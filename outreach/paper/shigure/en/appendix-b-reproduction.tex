@@ -1,0 +1,142 @@
+\chapter{Experimental Reproduction Procedures (ArchSig, Geth, and Cross-Domain Models)}\label{app:B}
+
+This appendix collects the inputs, pinned revisions, commands, and cross-check keys needed to reproduce all computational experiments and real-code evaluations in Parts~I--III.
+The Lean formalization and verification procedure are given in Appendix~\ref{app:A}, and additional computational examples outside the main text appear in Appendix~\ref{app:C}.
+All reproduction assets (CSV data, ArchSig inputs, Geth verification harnesses, Python scripts, audio files, and auxiliary Lean files) are archived in the companion Zenodo deposit for this paper and mirrored in the \href{https://github.com/iroha1203/AlgebraicArchitectureTheoryV2}{AlgebraicArchitectureTheoryV2 repository} under \texttt{outreach/\allowbreak{}paper/\allowbreak{}shigure/}.
+Relative paths cited below and in the chapter-end ``Sources and Reproduction Materials'' subsections refer to paths inside that reproduction archive (no relative file links are embedded in the PDF, so all references remain valid on both arXiv and Zenodo).
+
+\section{ArchSig computations and reproduction}\label{sec:B.1}
+
+Even on the same withdrawal example, predicting balances from a configuration and choosing an edit from observed balances permit different values as input.
+Below we document what information was supplied to ArchSig in each experiment and how the responses were independently verified.
+
+\subsection*{Where each answer was obtained}
+
+Build \href{https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/tree/cdd60d6e4ea338f4f752fc9295c9bf0b7f64e8ee/tools/archsig}{released ArchSig~v0.6.0} from the pinned source following \texttt{geth/\allowbreak{}reproduce.md}.
+Each referenced directory or script contains the input generators, commands, and recorded outputs; follow the instructions there for per-run arguments and temporary directories.
+
+\begin{xltabular}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.18\linewidth}LL@{}}
+\toprule
+Text & Input supplied to ArchSig & CLI output and independent check \\
+\midrule
+\endhead
+Sections~\ref{sec:2.3}--\ref{sec:2.6}, \ref{sec:7.2} & Three coefficients, withdrawal amounts, post-transaction and entry balances (\texttt{geth/\allowbreak{}reproduce.md}) & Compares \texttt{verify} violations against measured final balances. Reconstructs feasibility for all 64 permitted scopes from the eight impossibility certificates of \texttt{solve --optimize scope} (\texttt{geth/\allowbreak{}check\_\allowbreak{}scopes.py}) and compares against binary enumeration. \\
+\addlinespace[3pt]
+Sections~\ref{sec:4.5}--\ref{sec:4.7}, \ref{sec:7.2}--\ref{sec:7.3} & Two requirement directions, permitted scopes, and candidate observations (\texttt{geth/\allowbreak{}directions/\allowbreak{}README.md}) & Checks \texttt{solve --future-req} and rank, \texttt{--optimize scope,cost} and decomposition of degrees of freedom, and \texttt{plan-obs --check-fibers} with the partition of the four requirement vectors (right-hand sides). \\
+\addlinespace[3pt]
+Sections~\ref{sec:5.1}--\ref{sec:5.3}, \ref{sec:7.3} & Per-assignee candidates, edits, and migration rules (\texttt{geth/\allowbreak{}composition/\allowbreak{}README.md}) & Compares \texttt{compose} publication conditions, assembly, composition, and migration against enumeration; separates experiments where each assignee varies published values from those where one verifier checks all reports. \\
+\addlinespace[3pt]
+Sections~\ref{sec:5.4}, \ref{sec:7.5} & Pre-change lockfile (snapshot of dependencies and constraints) and post-change files (\texttt{geth/\allowbreak{}impact/\allowbreak{}README.md}) & Compares partial re-verification guided by \texttt{diff --impact} against full \texttt{verify}; Python combines the verdicts. \\
+\addlinespace[3pt]
+Sections~\ref{sec:6.5}, \ref{sec:7.4} & Digits recovered from increments (\texttt{geth/\allowbreak{}positions/\allowbreak{}README.md}) & Cross-checks \texttt{solve} candidates against all 27 edits, selects the minimal plan, and re-verifies; the original configuration is withheld from prediction. \\
+\addlinespace[3pt]
+Section~\ref{sec:7.5} & Local elimination vs.\ global elimination on the same rational linear system (\texttt{geth/\allowbreak{}elimination/\allowbreak{}README.md}) & Global elimination used an instrumented modification. Cross-checks the local side against the unmodified build and substitutes both solutions back into the original equations. \\
+\addlinespace[3pt]
+Part~III & Twelve cross-domain examples (\texttt{applications/\allowbreak{}replay/\allowbreak{}README.md}) and withdrawal applications (\texttt{geth/\allowbreak{}fibers/\allowbreak{}README.md}) & Compares follow-up test selection, configuration and history identification, trace reconstruction, integer obstructions, and first Tor against finite enumeration, direct substitution, and alternative Geth inputs. \\
+\bottomrule
+\end{xltabular}
+
+\subsection*{How the same value was written (numeric notation and cost fields)}
+
+In ArchSig~v0.6.0, integer notation (such as \texttt{7}) and unit-denominator rational notation (such as \texttt{7/1}) yield different cost-field tallies for the same numerical value; accordingly, Section~\ref{sec:2.5} compared pre- and post-edit values directly rather than relying on the cost field.
+The table below compares both notations on the addition-omitted configuration (see \texttt{geth/\allowbreak{}reproduce.md} for the two-input procedure and \texttt{geth/\allowbreak{}directions/\allowbreak{}README.md} for the recomputed responses).
+
+\begin{center}
+\begin{tabular}{@{}llrr@{}}
+\toprule
+Repair plan & Locations with changed coefficient & Cost (integer notation) & Cost (rational notation) \\
+\midrule
+$C$ & $C$ & 3 & 1 \\
+$GV$ & $G$, $V$ & 3 & 2 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The minimal scopes of the certificates and the coefficients of each solution were identical; under integer notation, even unchanged coefficients entered \texttt{changed\_scope}.
+We verified the same discrepancy by building from both the released v0.6.0 source (\texttt{geth/\allowbreak{}results.md}) and the reference commit from Appendix~\ref{app:A}.
+Merely declaring a rational value domain does not eliminate this notational effect.
+
+\subsection*{Reading undecided results and counterexamples}
+
+In Section~\ref{sec:6.5}, we used a three-valued enumeration type for add, keep, and remove.
+During cost optimization, the \href{https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/blob/cdd60d6e4ea338f4f752fc9295c9bf0b7f64e8ee/tools/archsig/crates/compiler/src/solve/optimize_lower.rs}{routine reading pre-edit values} (\texttt{optimize\_\allowbreak{}lower.rs}) does not treat enumeration types as numeric, so the three fields initialized to keep were reported as unobserved (\texttt{geth/\allowbreak{}positions/\allowbreak{}data/\allowbreak{}optimization.json}).
+Next, we encoded the edits as integers constrained to $[-1, 1]$; in all seven cases ArchSig's constraint solver did not support integer inequalities (reported as out of scope; \texttt{geth/\allowbreak{}directions/\allowbreak{}int.law}) and returned no solution.
+Neither outcome can be read as nonexistence of an edit; minimality of the seven plans in the text rests on Proposition~\ref{prop:6.1} and exhaustive enumeration (\texttt{geth/\allowbreak{}positions/\allowbreak{}predict.py}).
+
+In Section~\ref{sec:8.6}, passing all 81 candidates obtained by varying four ternary digits freely exceeded the solver's computation limit and returned undecided.
+We therefore narrowed to the candidates consistent with the first-round reading before comparing second-round tests.
+The adaptive-observation log (\texttt{geth/\allowbreak{}fibers/\allowbreak{}README.md}) separates the global verdict (whether one common solution exists) from the decision-tree check (whether a solution can be selected using the readings); refutation of the former and satisfaction of the latter coexist consistently.
+
+\section{Reproducing the Geth experiments}\label{sec:B.2}
+
+\subsection*{Which versions were used and what was changed}
+
+The \href{https://github.com/ethereum/go-ethereum/commit/2b57a27d9e2865d3a82ab8f57eb1d80e23e1cd3c}{pre-EIP-4895 version}~\cite{GethPre} cannot accept a withdrawal list as an argument.
+The \href{https://github.com/ethereum/go-ethereum/commit/2a2b0419fb966c54fb86b17bbccea743a45b4d2a}{introduced version}~\cite{GethIntro} adds withdrawal amounts in the shared function.
+The addition-omitted baseline---obtained by removing only the addition loop from the introduced version---serves as the starting point for configuration repairs and branch merges; these synthetic variants are distinct from historical upstream bugs.
+
+\begin{enumerate}
+\item Obtain both revisions and verify their parent commits following \texttt{geth/\allowbreak{}reproduce.md}.
+  Experiments run on a local test chain; the Geth test node requires an ephemeral port.
+\item In \texttt{geth/\allowbreak{}variants.py}, toggle the presence of the introduced version's addition loop independently at the shared function~$C$, generation path~$G$, and replay path~$V$.
+  The input hashes (\texttt{geth/\allowbreak{}results/\allowbreak{}inputs.json}) and two-account balance table (\texttt{geth/\allowbreak{}results/\allowbreak{}balances.csv}) form the baseline for the first comparison.
+\item Following \texttt{geth/\allowbreak{}transitions/\allowbreak{}README.md}, obtain multipliers, independent branch diffs, two-parent merges, block serialization and replay, and upstream test results.
+  The same procedure imports withdrawal-list generation and expected balances from the \href{https://github.com/ethereum/hive/blob/e2595c839552ef340940f82de36096e6f36225f9/simulators/ethereum/engine/suites/withdrawals/tests.go}{Ethereum Hive withdrawals simulator}~\cite{Hive} and cross-checks in-process JSON-RPC against direct calls.
+\item Per-item toggling (\texttt{geth/\allowbreak{}positions/\allowbreak{}README.md}) is a separate test modification: all 64 configurations for 2 items, and 8 uniform configurations plus 64 fixed samples for 16 items.
+  The entry, follow-up, migration, and history measurements (\texttt{geth/\allowbreak{}probes/\allowbreak{}README.md}) preserve this distinction; a history is the order in which versions are inspected from the same parent state, not the progression of a live production chain.
+\item In the transaction-and-withdrawal sequences (\texttt{geth/\allowbreak{}fibers/\allowbreak{}README.md}), sequences of length up to 3 used for estimation are separated from length-4 sequences used for testing, with initial balance and configuration aligned at the start of each sequence.
+\end{enumerate}
+
+\subsection*{Reconstructing a row in the tables}
+
+\begin{xltabular}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.19\linewidth}LL@{}}
+\toprule
+Location & Linking key across records & Unit of comparison \\
+\midrule
+\endhead
+Section~\ref{sec:7.2} & Configuration, input, recipient (\texttt{geth/\allowbreak{}results/\allowbreak{}balances.csv}) & 112 cases across both paths; four interval residuals per case. \\
+\addlinespace[3pt]
+Section~\ref{sec:7.3} & Producer and consumer identifiers, response hash (\texttt{geth/\allowbreak{}reuse/\allowbreak{}README.md}) & Deduplicated at the consumer; follow-up experiments are excluded from this ratio. \\
+\addlinespace[3pt]
+Section~\ref{sec:7.3} (requirement changes) & Origin, amount, change rate, and scope of the linear computation (\texttt{geth/\allowbreak{}directions/\allowbreak{}comparisons.csv}) vs.\ target multiplier of binary reachability (\texttt{geth/\allowbreak{}transitions/\allowbreak{}data/\allowbreak{}reach.csv}) & Target multiplier equals $1$ plus the change rate; only rows with matching conditions are compared. \\
+\addlinespace[3pt]
+Section~\ref{sec:7.4} & Configuration identifier (\texttt{geth/\allowbreak{}positions/\allowbreak{}data/\allowbreak{}outcomes.csv}) and confirmation input & 136 configurations $\times$ 4 inputs, including 6 configurations requiring no edit. \\
+\addlinespace[3pt]
+Section~\ref{sec:7.5} & Change, target, and rule of the impact scope (\texttt{geth/\allowbreak{}impact/\allowbreak{}README.md}) & 28 cases per path under 8 conditions; measured final balances are used for cross-checking only. \\
+\addlinespace[3pt]
+Sections~\ref{sec:8.6}, \ref{sec:9.7}, \ref{sec:10.8} & Configuration, flip width, history, and version (\texttt{geth/\allowbreak{}probes/\allowbreak{}README.md}) and observation condition (\texttt{geth/\allowbreak{}fibers/\allowbreak{}README.md}) & Counts pairs retaining different answers under the same reading; separates three-version experiments from arbitrary-length proofs. \\
+\bottomrule
+\end{xltabular}
+
+Two caveats apply when reconstructing these tables:
+\begin{itemize}
+\item \textbf{Reproducibility of timing and memory:} Wall-clock runtimes fluctuate even on the same machine.
+  Verify verdicts, re-extracted items, inputs, and outputs first, and aggregate wall-clock time and maximum resident set size (max RSS) per measurement run.
+\item \textbf{Pre-validation rejection vs.\ zero increment:} Balance differences are undefined when a block is rejected before validation, which must be distinguished from a recorded increment of $0$ on a zero-withdrawal execution.
+\end{itemize}
+
+In the reuse tally of Section~\ref{sec:7.3}, the 26,719 stored individual records include Q1's two rules, which have no preceding question and are therefore excluded from the denominator.
+Joining the 11,361 producer--consumer reuse links and 5,437 trial responses against the individual records reproduces every column broken down by consumer and producer (Figure~5 and the summary table).
+Before deduplicating identical inputs, the raw result-reuse rate is $757 / 5{,}437$ ($13.92\%$).
+
+\section{Reproducing the cross-domain computational experiments (Part~III)}\label{sec:B.3}
+
+All 12 computational examples and the rhythm follow-up in Part~III (Chapters~\ref{chap:8}--\ref{chap:10}) are reproducible using \href{https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/releases/tag/v0.6.0}{ArchSig~v0.6.0}~\cite{ArchSig060} and independent Python verification scripts.
+Each example is an idealized model and does not involve physical apparatus measurements or Lean formalization of general theorems (except Theorem~\ref{thm:8.2} in Chapter~\ref{chap:8}).
+
+\begin{xltabular}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.18\linewidth}>{\raggedright\arraybackslash}p{0.22\linewidth}LL@{}}
+\toprule
+Chapter / Section & Subject & Input generation and check scripts & Expected outputs and data excerpts \\
+\midrule
+\endhead
+Chapter~\ref{chap:8} (Section~\ref{sec:8.1}) & Rhythms (8-step and 16-step) & \texttt{related-work/\allowbreak{}rhythm.py}, \texttt{compare\_\allowbreak{}fibers.py} & \texttt{related-work/\allowbreak{}rhythm.csv} \\
+\addlinespace[3pt]
+Chapter~\ref{chap:8} (Sections~\ref{sec:8.2}--\ref{sec:8.5}) & Five cards, single clock, two clocks, red--blue box & \texttt{applications/\allowbreak{}replay/\allowbreak{}observations.py}, \texttt{bridges.py}, \texttt{designs.py} & \texttt{applications/\allowbreak{}data/\allowbreak{}results.csv}, \texttt{clock.csv} \\
+\addlinespace[3pt]
+Chapter~\ref{chap:9} (Sections~\ref{sec:9.1}--\ref{sec:9.6}) & Three shadows, Bell cube, two flaggers, ring of sound sources, silence constraints & \texttt{applications/\allowbreak{}replay/\allowbreak{}repairs.py}, \texttt{audio.py}, \texttt{bridges.py}, \texttt{designs.py} & \texttt{applications/\allowbreak{}data/\allowbreak{}results.csv}, \texttt{mixers.csv}, \texttt{demo4.wav} \\
+\addlinespace[3pt]
+Chapter~\ref{chap:10} (Sections~\ref{sec:10.1}--\ref{sec:10.8}) & Two rods, twin stage, masked carousel, 3-item history search & \texttt{applications/\allowbreak{}replay/\allowbreak{}motion.py}, \texttt{bridges.py}, \texttt{history.py} & \texttt{applications/\allowbreak{}data/\allowbreak{}results.csv}, \texttt{paths.csv}, \texttt{carousel.csv}, \texttt{history.csv} \\
+\bottomrule
+\end{xltabular}
+
+Batch reproduction steps and the full command list are collected in \texttt{applications/\allowbreak{}replay/\allowbreak{}README.md}, and design notes for the 12 examples together with their correspondence to withdrawal processing appear in \texttt{applications/\allowbreak{}experiments.md}.

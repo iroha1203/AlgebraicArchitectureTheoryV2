@@ -1,0 +1,1034 @@
+\chapter{Geometry of Repair and Composition}\label{chap:9}
+
+\section*{Overview of the Chapter}
+
+Chapter~\ref{chap:8} examined when required decisions can be extracted from test
+design and observation (02). This chapter shifts perspective to design agreement
+(01), repair (03), and staged migration under specification change (04),
+extending the division-of-labor problem from Chapter~\ref{chap:5} to
+cross-domain models. When two developers split the repair of withdrawal
+processing, even if each matches the balance on their own path, their
+implementations cannot be integrated unless they agree on whether the shared
+function credits the withdrawal. Here we study how to extract the values
+requiring cross-team agreement from the constraints. In a model reading color
+differences along cube edges, we show that both the single-step repair scopes
+(one corner or seven corners) and the simultaneous change width needed to
+migrate silently from all-white to all-black (flipping all eight corners at
+once) arise from the same connected components. We next derive the signaling
+condition when two parties choose based on separate inputs, and in a ring of
+audio sources we show that a single cross-team relation simultaneously yields
+three answers: global consistency requires one comparison, a broken order is
+repaired by adjusting one output, and migrating between valid orders requires
+moving two outputs at once.
+
+Finally, we return to Geth's withdrawal processing, confirm the condition for
+checking shared-function coefficients, and show that even when migration between
+valid versions is known to be feasible, prescribing a concrete migration
+procedure requires distinguishing which scheme is currently deployed---a
+difference measurable at the entry balance of the shared function.
+
+\section{Three shadows --- if every pair agrees, do all three agree?}\label{sec:9.1}
+
+In Chapter~\ref{chap:5} we saw cases where each developer produces a valid local
+repair that nevertheless fails to integrate globally. Here we examine the naive
+assumption that pairwise local consistency implies global consistency, starting
+with the simplest setting that exhibits the obstruction: three shadows
+(photographs).
+
+Divide a transparent box into $2\times 2\times 2$ cells, each holding at most
+one ball. Suppose you are handed photographs from three orthogonal directions
+and asked to place balls to reproduce all three photographs, where each pixel
+records the sum of the two cells along the line of sight. You are told that any
+two photographs admit a unique placement. May you promise completion before
+seeing the third photograph?
+
+Index cells by $x,y,z\in\{0,1\}$ and occupancy by $u_{xyz}\in\{0,1\}$. For
+example, the $xy$ photograph is $P_{xy}(u)_{ij}=\sum_z u_{ijz}$. Compare the
+top-left pixel across the three photographs:
+
+\begin{xltabular}{\linewidth}{@{}p{0.18\linewidth}p{0.25\linewidth}L@{}}
+\toprule
+Photograph & Fixed coordinates & Two cells summed \\
+\midrule
+\endhead
+$xy$ & $x=y=0$ & $000$ and $001$ \\
+$yz$ & $y=z=0$ & $000$ and $100$ \\
+$xz$ & $x=z=0$ & $000$ and $010$ \\
+\bottomrule
+\end{xltabular}
+
+Cell $000$ appears in all three photographs, but paired with a different cell in
+each. Consider the following order, with both rows and columns indexed $0,1$:
+\[
+P_{xy}=P_{yz}=
+\begin{pmatrix}1&0\\0&1\end{pmatrix},
+\qquad
+P_{xz}=\begin{pmatrix}0&1\\1&0\end{pmatrix}.
+\]
+In $P_{xy}$, pixels with $x\ne y$ are $0$; since occupancy is nonnegative, all
+balls must lie in cells with $x=y$. Similarly, $P_{yz}$ forces $y=z$. The unique
+placement matching both is one ball at $000$ and one at $111$. Yet $P_{xz}$
+demands $x\ne z$, and since each photograph requires two balls, the empty box is
+not a solution either.
+
+\begin{xltabular}{\linewidth}{@{}p{0.20\linewidth}p{0.24\linewidth}L@{}}
+\toprule
+Photographs used & Unique placement & Diagonal seen in remaining photograph \\
+\midrule
+\endhead
+$xy, yz$ & $000, 111$ & $xz$ has main diagonal (top-left to bottom-right) \\
+$xy, xz$ & $001, 110$ & $yz$ has anti-diagonal (top-right to bottom-left) \\
+$yz, xz$ & $011, 100$ & $xy$ has anti-diagonal (top-right to bottom-left) \\
+\bottomrule
+\end{xltabular}
+
+In every pair, the remaining photograph disagrees with the order. If an allowed
+edit swaps the two diagonals of one photograph, any single photograph can be
+repaired.
+
+Notice the distinction between pairwise solvability and
+Proposition~\ref{prop:1.5} of Chapter~\ref{chap:1} (local models glue globally
+when they agree strictly on overlaps). The top two rows of the table agree on
+the $xy$ photograph, yet both determine all eight cells and already disagree on
+cell $000$. Sharing only photographs erases the distinction between variables
+that must actually take the same value---an instance of
+Proposition~\ref{prop:5.1} where agreement on published values fails to imply
+the required agreement. In \S\ref{sec:9.6}, allowing negative numbers in cells
+makes all three equations simultaneously solvable: both which values are shared
+and which values are permitted matter.
+
+\subsection*{Two placements remaining when all three photographs are all-ones}
+
+Now set every pixel of all three photographs to $1$. Along every line of sight,
+exactly one of the two cells is occupied. Viewing the eight cells as the eight
+vertices of a cube, occupancy flips across every edge. Fixing $000$ determines
+all remaining cells by the parity of the coordinate sum: there are two solutions
+(filling even-parity vertices or odd-parity vertices), separated by observing
+one corner.
+
+We gave ArchSig the binary cell constraints and pixel sums. Across ten
+conditions---all three photographs, the three pairs, three single-photograph
+repairs, all-ones, and all-ones with one corner fixed to $0$ or $1$---the
+returned solution sets matched exhaustive filtering of all $256$ placements
+(Sources, item~[1]).
+
+\section{The bell cube --- minimal flip scopes to silence the bells}\label{sec:9.2}
+
+In the box of \S\ref{sec:9.1}, color occupied cells black and empty cells white.
+When all three photographs are all-ones, every cube edge has endpoints of
+different colors. Now switch from nonnegative sums to modulo-2 agreement along
+edges (whether endpoints share a color) and study minimal repair scopes when
+some corners are frozen. Keeping only the parity of the sum at each edge, a bell
+rings when endpoints differ in color and stays silent when they match; all-white
+and all-black edges become indistinguishable.
+
+Suppose only the three bells meeting one corner are ringing. We want to silence
+all bells without seeing the colors. Flipping that corner clearly works, but if
+that corner lies inside a sealed housing and cannot be touched, what other
+repairs remain?
+
+\subsection*{The same linear map governs both observation and editing}
+
+Work on a finite undirected graph $G$ with vertex set $V_G$ and edge set $E_G$.
+Represent colors by $x\in\mathbb{F}_2^{V_G}$ and define the linear map reading
+edge differences by
+\[
+\partial:\mathbb{F}_2^{V_G}\longrightarrow \mathbb{F}_2^{E_G},\qquad
+(\partial x)_{ij}=x_i+x_j.
+\]
+The bell record is $b=\partial x$. Adding a flip vector $u$ ($1$ at flipped
+vertices) changes the record to $b+\partial u$, so silencing all bells requires
+\[
+\partial u = b.
+\]
+The equation for recovering the original coloring and the equation for finding
+a valid edit coincide, because the observation is linear, the target is $0$,
+and every element is its own additive inverse (flipping twice returns to the
+original state, so $+u$ and $-u$ agree). Every coloring producing the same $b$
+has the exact same set of valid edits, so taking the intersection in
+Proposition~\ref{prop:1.15} loses no options.
+
+\begin{proposition}[All repairs obtained from a bell record]\label{prop:9.1}
+A coloring realizing a bell record $b$ exists if and only if the sum of $b$
+around every cycle (closed path visiting no vertex twice) is $0$. When one
+exists, fixing any solution $u_0$, all repairs are obtained by adding to $u_0$ a
+vector that is constant on each connected component.
+\end{proposition}
+
+\begin{proof}
+Summing along a cycle cancels every vertex color twice. Conversely, pick a
+starting vertex in each component, set its color to $0$, and sum $b$ along a
+path to any target vertex. Going out along one path and returning along another
+forms a closed walk (allowing repeated vertices and edges), in which backtracks
+cancel and the remainder decomposes into cycles; hence the sum is independent of
+the path and satisfies the edge differences. The difference of any two solutions
+is constant across every edge, hence constant on each connected component.
+\end{proof}
+
+When $b$ comes from an actual coloring, the cycle condition holds automatically.
+When answers can contain errors (as in the five cards of Chapter~\ref{chap:8}),
+this cycle condition itself serves as the check.
+
+\subsection*{Recovering Ariadne's two scopes}
+
+Let $M\subseteq V_G$ be the permitted flip scope, imposing $u_i=0$ outside $M$.
+In Theorem~\ref{thm:4.7} of Chapter~\ref{chap:4}, taking the columns of
+$\partial$ as the effects of flipping each vertex extracts from sums of edge
+equations the defects that cannot be removed without permitting at least one
+vertex.
+
+Let $o$ be the corner where the three ringing edges meet. Summing the repair
+equations along any path from $o$ to another corner $j$ cancels intermediate
+variables twice, yielding
+\[
+u_o + u_j = 1.
+\]
+Thus $o$ and $j$ cannot both be frozen: every one of the seven pairs $\{o,j\}$
+must contain at least one permitted vertex. Conversely, satisfying this forces
+either permitting $o$ or permitting all corners other than $o$, and both scopes
+indeed repair the bells. By Proposition~\ref{prop:9.1}, on the connected cube
+these two solutions are exhaustive.
+
+\begin{xltabular}{\linewidth}{@{}Lp{0.34\linewidth}r@{}}
+\toprule
+Change condition & Inclusion-minimal permitted scopes & Minimum flips \\
+\midrule
+\endhead
+All corners selectable & $\{o\}$ and $V_G\setminus\{o\}$ & 1 \\
+$o$ frozen & $V_G\setminus\{o\}$ & 7 \\
+\bottomrule
+\end{xltabular}
+
+We gave ArchSig initial flip bits $0$ and the bell readings without passing the
+colors, eliminating post-change bell values along the three directions to check
+Ariadne's seven pairs and two scopes (Sources, item~[1]). Had we saved only the
+minimum-cardinality 1-corner repair, freezing $o$ would have forced a fresh
+search for the 7-corner repair---for the same reason Chapter~\ref{chap:4} could
+still return GV after freezing C.
+
+\section{Migrating silently --- simultaneous flip width from all-white to all-black}\label{sec:9.3}
+
+The two repairs above end at all-white and all-black. Rather than a single
+repair, we now impose the intermediate-version requirement that all constraints
+hold at the end of every step, and investigate how to migrate from one valid
+design to another (checking consistency at step endpoints only, without modeling
+mid-switch coexistence or zero-downtime deployment). Can we break the work into
+smaller steps without ringing any bell along the way?
+
+At each step, a set of vertices is flipped simultaneously, and constraints are
+checked upon completion of the step. Fix the edges to keep silent as
+$E_0\subseteq E_G$, and let $\partial_0$ be $\partial$ restricted to $E_0$.
+Starting from a silent state, the condition for the next flip is
+$\partial_0 u=0$. The kernel that gave differences between solutions in
+\S\ref{sec:9.2} (componentwise constant vectors) now becomes the entire set of
+permitted single-step operations.
+
+\begin{proposition}[Simultaneous changes required for migration]\label{prop:9.2}
+To migrate between two colorings silent on $E_0$ while remaining silent at every
+step, the minimum possible value of the maximum number of vertices flipped in a
+single step equals the maximum vertex count among connected components of
+$(V_G,E_0)$ on which the two colorings differ (and $0$ if the colorings are
+identical).
+\end{proposition}
+
+\begin{proof}
+Setting $b=0$ in Proposition~\ref{prop:9.1} shows that each step flips a union
+of connected components. Every component whose color changes must be flipped as
+a whole at least once; conversely, flipping those components one by one
+succeeds.
+\end{proof}
+
+When $k$ edge directions of the cube are kept silent, vertices reachable by
+varying only those $k$ coordinates form a component of size $2^k$:
+
+\begin{xltabular}{\linewidth}{@{}rp{0.32\linewidth}L@{}}
+\toprule
+Silent directions & Minimal step containing one corner & Migration from all-white to all-black \\
+\midrule
+\endhead
+1 & Two endpoints of one edge & Flip four parallel edges sequentially \\
+2 & Four corners of one face & Flip two opposite faces sequentially \\
+3 & All eight corners & Flip all eight corners simultaneously \\
+\bottomrule
+\end{xltabular}
+
+We used ArchSig to compute minimal single-step scopes containing a specified
+corner, and Python to verify agreement with all valid flip sets and intermediate
+states (Sources, item~[1]). With all three directions kept silent, a system
+where silencing a fault took one corner still requires flipping all eight
+corners to move between two valid states. Repair cancels a defect $b$; migration
+preserves $0$. Changing only the right-hand side changes what ``minimal change''
+means.
+
+\subsection*{Observations deciding reachability to a specified target under linear constraints}
+
+How much of the per-scope calculation from Chapter~\ref{chap:4} can be reused
+for migration? For bells, finding connected components sufficed. For general
+linear equations, merely counting how many sites differ between two solutions
+overestimates the required width: differences expressible as sums of smaller
+valid steps must be factored out first.
+
+For a system partitioned into modules $\mathcal{E}$ with configuration space
+$V$, restricting each deployment to touch at most $w$ modules yields the space
+$K_w$ of reachable differences defined below. Over a field $k$, decompose a
+finite-dimensional vector space $V=\bigoplus_{e\in\mathcal{E}} V_e$ over a
+finite index set $\mathcal{E}$ (allowing multiple variables per site). Fix a
+linear map $A:V\to W$ and a nonempty solution set $X=\{x:Ax=b\}$. As long as
+each step ends in $X$, variables at the modified sites may take arbitrary
+values. Write $V_M$ for the subspace vanishing outside $M$, and set
+\[
+K=\ker A,\qquad K_M=K\cap V_M,\qquad
+K_w=\sum_{\#M\le w} K_M.
+\]
+Here $w$ is the per-step change width, $K_M$ gives single-step differences, and
+$K_w$ gives differences reachable across multiple steps with varying scopes.
+
+\begin{theorem}[Migration and required observations]\label{thm:9.3}
+Let $x,y\in X$, with at most $w$ sites changed per step.
+\begin{enumerate}
+\item Moving from $x$ to $y$ is possible if and only if $y-x\in K_w$. Fixing a
+  base solution $x_0$, the set of mutually reachable equivalence classes
+  (islands) of solutions is in bijection with $K/K_w$.
+\item Suppose the current solution $x$ is read via a linear observation $O$, and
+  we wish to decide whether $x$ can migrate to an arbitrary target $y$ specified
+  afterward. This is possible if and only if $K\cap\ker O\subseteq K_w$. If one
+  arbitrary linear functional may be measured per round, the worst-case minimum
+  number of measurements is $\dim K-\dim K_w$, even when measurements are chosen
+  adaptively.
+\item To construct this minimum set of measurements, take a basis of linear
+  functionals on $K$ vanishing on $K_w$ and extend them to $V$. Any discrepancy
+  between $x$ and $y$ on one of these functionals witnesses infeasibility.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Each step's difference lies in some $K_M$ with $\#M\le w$, so summing gives
+$y-x\in K_w$; conversely, decomposing $y-x$ into such terms and adding them one
+by one keeps every intermediate state in $X$. Sending $x$ to the coset of
+$x-x_0$ proves~(1).
+
+If two solutions with the same observation cannot reach each other, choosing one
+as the target splits the verdict; conversely, if they can reach each other,
+reachability agrees for every target. Since differences of indistinguishable
+solutions form $K\cap\ker O$, the condition in~(2) follows.
+
+Extending a basis of $K_w$ to a basis of $K$ and reading the coordinates of the
+added basis vectors (extended by zero to a complement in $V$) decides
+reachability for all targets. Conversely, fix a target $y$, run an adaptive
+procedure on $x=y$, and collect the linear functionals it measures. Perturbing
+$x$ in their common kernel keeps all answers identical, so this common kernel
+inside $K$ must lie in $K_w$, forcing at least $\dim K-\dim K_w$ measurements.
+\end{proof}
+
+\subsection*{Which operations must be saved?}
+
+Theorem~\ref{thm:4.7} finds all inclusion-minimal scopes that cancel a given
+defect. Setting the right-hand side to $0$ alone would allow the empty scope. We
+add one requirement: \textbf{preserve $0$ while forcing a chosen site to move.}
+
+When each site holds one variable, the following procedure spans $K_w$:
+\begin{enumerate}
+\item For each site $e\in\mathcal{E}$, fix $u_e=1$. Writing $A_e$ for column $e$
+  of $A$, the remaining sites must satisfy $\sum_{j\ne e}A_j u_j=-A_e$.
+\item Apply Theorem~\ref{thm:4.7} to find all inclusion-minimal scopes for this
+  right-hand side, save one solution per scope, and restore $u_e=1$.
+\item Retain only those operations whose support (including $e$) has size at
+  most $w$.
+\end{enumerate}
+Indeed, for any nonzero $v\in K_M$ with support $S=\{j\in\mathcal{E}\mid v_j\ne 0\}\subseteq M$
+and any $e\in S$, $(v_j/v_e)_{j\ne e}$ solves the equation for $e$, so $S\setminus\{e\}$
+contains some minimal scope $T$. The saved operation $u$ for $T$ has support in
+$T\cup\{e\}\subseteq S$, so $v-v_e u$ vanishes at $e$ and introduces no new
+nonzero entries, strictly shrinking the support. Induction decomposes $v$ as a
+linear combination of saved operations. Saving one solution per scope worked
+precisely because we saved \textbf{all inclusion-minimal scopes}; keeping only
+minimum-cost scopes breaks this argument.
+
+\subsection*{Being repairable, being reachable, and knowing the procedure}
+
+For example, take four switches over $\mathbb{F}_2$ keeping the sums of the
+first two and last two equal to $0$. The solutions are $0000, 1100, 0011, 1111$:
+$0000$ and $1111$ differ in four sites yet connect in two width-2 steps. What if
+we drop the grouping and keep only the total sum equal to $0$?
+
+\begin{xltabular}{\linewidth}{@{}Lrrr@{}}
+\toprule
+Preserved condition & Solutions & Nonzero width-$\le 2$ ops & Width-2 equivalence classes \\
+\midrule
+\endhead
+All three adjacent pairs equal & 2 & 0 & 2 \\
+First pair equal, last pair equal & 4 & 2 & 1 \\
+Total sum is $0$ & 8 & 6 & 1 \\
+\bottomrule
+\end{xltabular}
+
+In the last row, any pair of sites may be flipped simultaneously. Fixing any
+site to move offers three equal-cost partners; saving only the paired operations
+$\{1,2\}$ and $\{3,4\}$ misses the path from $0000$ to $1010$, which simply flips
+sites $1$ and $3$.
+
+In the last two rows, every solution reaches every other, so deciding
+reachability needs no observation. Yet prescribing a fixed flip sequence to
+reach a target without re-reading mid-way still requires knowing the starting
+point (3 bits in the last row), because applying the same flips preserves the
+difference of two starting points. The same split between feasibility and
+correction from Theorem~\ref{thm:4.10} carries over from single repairs to full
+migration sequences.
+
+This linear theory assumes each step can be applied regardless of the current
+solution. Restricting variables to $\{0,1\}$ under rational addition breaks that
+assumption: $x_1+x_2+2x_3=2$ has only binary solutions $110$ and $001$. Over
+$\mathbb{Q}$, $(-1,-1,1)=(-1,1,0)+(0,-2,1)$, whose first step exits to $020$, so
+binary migration requires changing all three sites at once. When returning to
+binary withdrawal placements, we must re-check which arithmetic governs the
+moves.
+
+\section{Two flag-wavers --- signals for matching colors across all questions without consulting}\label{sec:9.4}
+
+In Chapter~\ref{chap:5}, the generation and replay teams brought their proposals
+together to check agreement on the shared function. What if two services must
+respond using only their local inputs, unable to consult before responding? Even
+when a consistent response exists for every input pair, separate response rules
+need not exist. Using two flag-wavers, we ask what information given to one side
+suffices for a globally consistent rule.
+
+On a $5\times 5$ board (rows and columns indexed $0$ to $4$), a moderator tells
+row $i$ only to $A$ and column $j$ only to $B$. $A$ must raise an even number of
+black flags in row $i$, and $B$ an odd number of black flags in column $j$ (the
+rest white); they win if the colors match at the intersection $(i,j)$. They may
+agree on deterministic response tables beforehand, with no communication after
+receiving $(i,j)$. This examines the parity magic-square game~\cite{Cleve04}
+restricted to deterministic responses plus an extra signal from the moderator.
+
+\subsection*{No universal response table exists without a signal}
+
+If every intersection is set to white, $A$ can raise all white flags, and $B$
+could raise a single black flag outside $(i,j)$ if $B$ knew $i$. The obstruction
+is how $B$ can choose ``outside $(i,j)$.''
+
+Without any signal, stacking $A$'s row responses and $B$'s column responses into
+$5\times 5$ grids must produce identical grids if every query succeeds. Yet the
+total number of black flags is even summed by rows and odd summed by columns, so
+at least one query fails. Conversely, if $B$ always places one black flag in row
+$0$ and $A$ places black flags in row $0$ at columns $1$--$4$ only, only
+$(0,0)$ fails, achieving the upper bound of $24$ out of $25$:
+
+\begin{xltabular}{\linewidth}{@{}Lrrrrr@{}}
+\toprule
+No signal (row 0; black = 1, white = 0; rows 1--4 all 0) & Col 0 & Col 1 & Col 2 & Col 3 & Col 4 \\
+\midrule
+\endhead
+Row 0 of $A$ & 0 & 1 & 1 & 1 & 1 \\
+Row 0 of each column of $B$ & 1 & 1 & 1 & 1 & 1 \\
+\bottomrule
+\end{xltabular}
+
+Now let the moderator tell $B$, solely in column $0$, whether $i=0$. If $i=0$,
+$B$ moves the black flag to row $1$; otherwise $B$ keeps it in row $0$. Every
+column of $B$ keeps one black flag, and every intersection matches $A$.
+
+\subsection*{Does every column need a signal?}
+
+Let the moderator send a value $s(i,j)$ only to $B$, who chooses a column
+response based on $(j,s(i,j))$. How small a distinction breaks the contradiction?
+
+\begin{proposition}[One-sided signal]\label{prop:9.4}
+On the $5\times 5$ board above, a deterministic strategy winning every query
+exists if and only if in at least one column $j_*$, the signal $s(i,j_*)$ is not
+constant in $i$.
+\end{proposition}
+
+\begin{proof}
+If $s(i,j)$ never depends on $i$, then $B$'s response depends only on $j$,
+reproducing the parity contradiction.
+
+Conversely, suppose column $j_*$ is partitioned into at least two nonempty
+groups of rows by the signal. In the other four columns, $B$ places a single
+black flag in row $0$, and $A$ places black flags at those exact four cells of
+row $0$ and white everywhere else. In column $j_*$, upon receiving the signal,
+$B$ knows $i$ lies in a proper subset of the five rows, picks a row
+\emph{outside} that candidate subset, and places a single black flag there. The
+intersection $(i,j_*)$ is then guaranteed white, matching $A$'s all-white column
+$j_*$.
+\end{proof}
+
+For example, light a lamp whenever $(i-j)\bmod 5\in\{0,1\}$. In every column,
+lamp-on leaves two candidate rows and lamp-off leaves three, so $B$ never knows
+$i$; under uniform independent queries, the lamp lights with probability $2/5$
+in every row and every column. Yet pairing the lamp with $j$ always lets $B$
+avoid $(i,j)$.
+
+In ArchSig we created five binary variables per row of $A$ and per pair
+$(j,\text{signal})$ of $B$, sharing variables across queries with the same
+information, and imposed parity and intersection agreement over $\mathbb{F}_2$.
+Across four conditions---no signal, flagging $(0,0)$, the lamp above, and a lamp
+depending only on $j$---ArchSig returned unsatisfiable, satisfiable,
+satisfiable, and unsatisfiable respectively (Sources, item~[1]). As in
+Proposition~\ref{prop:8.6}, which inputs share a choice determines feasibility.
+In distributed services, this shows that independent responses can stay
+consistent by passing a minimal signal (such as a 1-bit header) without sharing
+the full request identifier.
+
+\section{A ring of audio sources --- how many tracks can be specified independently?}\label{sec:9.5}
+
+So far, shared corners or intersections were visible directly in the problem
+statement. Now we drop the assumption that shared quantities are explicit,
+extracting hidden shared quantities from coupled linear equations.
+
+Arrange four audio sources $A,B,C,D$ in a ring, with four mixers summing
+adjacent sources. We want the first three mixers to output bell, bass, and flute
+tracks individually. Can the fourth mixer be silenced? Conversely, can it output
+percussion alone?
+
+Assume all sources are synchronized, adding rational sample values at each
+instant with no delay or clipping. At a fixed instant, write source values
+$A,B,C,D$ and outputs $X,Y,Z,W$:
+\[
+A+B=X,\qquad B+C=Y,\qquad C+D=Z,\qquad D+A=W.
+\]
+Subtracting the first two equations gives $A-C=X-Y$; the last two also give
+$A-C=W-Z$. Hence every choice of sources satisfies
+\[
+W = X - Y + Z.
+\]
+Conversely, choosing $A$ freely and solving for $B,C,D$ in turn realizes every
+output satisfying this relation. Only three tracks can be specified
+independently, and the fourth is silent if and only if $Y=X+Z$ at every instant.
+
+Figure~\ref{fig:9.1} compares the two paths connecting $A$ and $C$: both
+constrain the same difference, blocking independent choice of the fourth track.
+
+\begin{figure}[tbp]
+\centering
+\input{figures/05-mixers}
+\caption{Two paths around the four-source ring. The two pairs of mixers
+constrain the same difference $A-C$. Flipping the sign of the last input changes
+the second constraint to the sum $A+C$.}
+\label{fig:9.1}
+\end{figure}
+
+Now change only the last mixer to $D-A=W$. The second arc gives $A+C=Z-W$. From
+the difference and sum we solve for $A$ and $C$---for instance,
+$2A=X-Y+Z-W$---so all four tracks including percussion can be specified
+independently. Here we used division by $2$; over $\mathbb{F}_2$ (as in the flag
+problem), changing the sign leaves the equation unchanged.
+
+\subsection*{Varying source count and signs simultaneously}
+
+\begin{proposition}[Degrees of freedom of ring outputs]\label{prop:9.5}
+Over $\mathbb{Q}$, for $n\ge 3$ sources $a_i$ and fixed signs
+$s_i\in\{1,-1\}$, define cyclically $y_i=a_i+s_i a_{i+1}$. The maximum number of
+independently specifiable outputs is $n-1$ if $\prod_i(-s_i)=1$, and $n$
+otherwise.
+\end{proposition}
+
+\begin{proof}
+Eliminating cyclically via $a_{i+1}=s_i(y_i-a_i)$ around the ring yields
+$a_1$ multiplied by $\prod_i(-s_i)$ plus a linear combination of all $y_i$ with
+coefficients $\pm 1$. If the product is $1$, $a_1$ cancels, leaving one linear
+relation among the outputs in which each $y_i$ has nonzero coefficient; if the
+product is $-1$, $a_1$ is uniquely determined from any outputs.
+\end{proof}
+
+For $n=3$ and $n=4$ across all $8+16$ sign patterns, we tested specifying each
+single output to $1$ and all others to $0$ (which always violates the linear
+relation when present). Half the sign patterns succeed for each $n$, predicting
+$3\cdot 4+4\cdot 8=44$ successes; ArchSig found rational solutions in exactly
+$44$ of the $88$ queries (Sources, item~[1]).
+
+For three all-plus sources and four sources with a minus at the last mixer, we
+synthesized tracks using the solved weights on even integer samples (avoiding
+rounding halves). Across seven 3-second tracks at 24~kHz, all $504{,}000$
+samples matched their targets; the audio demonstration
+(\texttt{applications/\allowbreak{}data/\allowbreak{}demo4.wav}) plays the first three tracks followed by
+the fourth mixer under addition (mixing all three) and under subtraction
+(percussion alone). This verifies digital signal arithmetic, not acoustic
+cancellation in air.
+
+\subsection*{Can orders repairable over rationals also be repaired over integers?}
+
+Let us test changing the coefficient ring (Chapter~\ref{chap:1}) on the same
+wiring. In the four-source ring with a final subtraction, restrict both sources
+and outputs to integers. From $2A=X-Y+Z-W$, the right-hand side must be even,
+which is also sufficient since integer $A$ determines integer $B,C,D$ by
+subtraction. (Our seven-track test satisfied this by using even samples; all-odd
+outputs also work for four sources.)
+
+\begin{proposition}[Residues obstructing integer repair]\label{prop:9.6}
+Let $B_M$ be an integer matrix collecting the permitted edit columns, and let
+$o$ be an integer requirement vector. Perform invertible integer row and column
+operations to obtain the \textbf{Smith normal form}
+\[
+P B_M Q = \mathrm{diag}(d_1,\ldots,d_\ell,0,\ldots),
+\qquad d_i>0,\qquad d_i\mid d_{i+1},
+\]
+with zeros outside the first $\ell$ diagonal entries (called the \textbf{invariant
+factors}). An equation $B_M h=o$ solvable over $\mathbb{Q}$ is also solvable
+over $\mathbb{Z}$ if and only if $d_i\mid (Po)_i$ for every $i\le\ell$. Rational
+and integer solvability agree for all integer requirements $o$ if and only if
+all invariant factors equal $1$.
+\end{proposition}
+
+\begin{proof}
+Row/column swaps, sign flips, and adding an integer multiple of one row/column
+to another are invertible over $\mathbb{Z}$. For a nonzero matrix, place the
+smallest positive entry reachable by these operations at the top-left. Dividing
+the first row and column by it leaves zero remainders by minimality; if any
+remaining entry is not divisible by it, adding that row to the first row
+produces a smaller positive remainder. Inducting on the lower-right block yields
+the normal form.
+
+Setting $h'=Q^{-1}h$, rational solvability requires $(Po)_i=0$ for $i>\ell$,
+while integer solvability additionally requires $d_i\mid (Po)_i$ for $i\le\ell$.
+If some $d_i>1$, choosing $Po$ with $1$ in entry $i$ separates the two.
+\end{proof}
+
+Thus the integer cokernel (integer requirements modulo the image of integer
+edits) contains a part that vanishes over $\mathbb{Q}$: elements annihilated by
+some positive integer, forming the \textbf{torsion subgroup}
+$\bigoplus_{i=1}^\ell \mathbb{Z}/d_i\mathbb{Z}$. Reducing modulo a prime $p$
+drops the rank relative to $\mathbb{Q}$ by the number of invariant factors
+divisible by $p$.
+
+For the two-equation withdrawal matrix, as seen after Corollary~\ref{cor:4.8},
+every $2\times 2$ minor is $\pm 1$ and every nonzero entry is $1$, so no
+permitted scope has torsion (whether an integer solution stays binary is checked
+separately). For the four-source ring with final subtraction, eliminating
+$B,C,D$ leaves coefficient $2$ on the last row, giving invariant factors
+$1,1,1,2$---the same $2$ that erased polarity over $\mathbb{F}_2$.
+
+Varying each of the four outputs from $-2$ to $2$, comparing Cramer's-rule
+solutions against parity showed $313$ integer-solvable orders and $312$ orders
+requiring non-integer rationals among all $625$ orders (Sources, item~[5]). In
+ArchSig, $(1,0,0,0)$ was feasible over $\mathbb{Q}$ and infeasible over
+$\mathbb{Z}$ (with certificate showing infeasibility modulo $4$, while the
+equation already shows it modulo $2$), whereas $(2,0,0,0)$ had an integer
+solution; for withdrawals with target $(2,1)$ across three columns, the
+invariant factors were $1,1$ (Sources, item~[6]).
+
+\section{Constraints under silence --- extracting cross-team comparison equations from first $\mathrm{Tor}$}\label{sec:9.6}
+
+In \S\ref{sec:9.5}, changing the last mixer's sign altered how many tracks could
+be specified independently. What about when all four outputs are $0$ (silence)?
+Both wirings achieve silence by setting all sources to $0$. Can we distinguish
+the two wirings before a new track order arrives?
+
+Under all-plus, both the first two equations and the last two equations imply
+$A=C$. Splitting the four equations into two teams, the first team can re-choose
+$B$ internally and the second can re-choose $D$, yet the first fixes $X-Y$ and
+the second fixes $W-Z$---shared values that neither team can move unilaterally
+(Chapter~\ref{chap:5}).
+
+\subsection*{Equations shared by two sets of constraints}
+
+Let $R=\mathbb{Q}[A,B,C,D]$ be the polynomial ring representing quantities
+(Chapter~\ref{chap:1}), and let $I,J\subseteq R$ be the ideals generated by the
+two teams' residuals. Polynomial relations implied by both teams form $I\cap J$.
+However, even if two constraint sets are completely unrelated, $f=0$ and $g=0$
+mechanically imply $fg=0\in IJ$. Quotienting out these trivial products $IJ$
+leaves the essentially overlapping constraints, captured by the \textbf{first
+$\mathrm{Tor}$}:
+\[
+\mathrm{Tor}_1^R(R/I,R/J)\simeq (I\cap J)/IJ.
+\]
+We want quantities computable separately by each team and compared after outputs
+change. Here $A-C$ is a linear form in both $I$ and $J$. Under silence,
+residuals have no constant terms, so no polynomial combination of products in
+$IJ$ has a degree-1 term; thus $A-C$ survives on the right-hand side. All
+diagnostics below are computed directly from $(I\cap J)/IJ$.
+
+\emph{Remark on the $\mathrm{Tor}_1$ isomorphism (optional for computing the
+examples below).} Tensoring the short exact sequence $0\to J\to R\to R/J\to 0$
+with $R/I$ yields a long exact sequence in $\mathrm{Tor}$~\cite[Tag 00LY]{Stacks}.
+Since $R$ is free over itself, $\mathrm{Tor}_1^R(R/I,R)=0$, so
+$\mathrm{Tor}_1^R(R/I,R/J)$ is isomorphic to the kernel of $J/IJ\to R/I$, which
+consists precisely of elements of $J$ also lying in $I$, i.e.\ $(I\cap J)/IJ$.
+
+\begin{proposition}[Shared relations under silence and output changes]\label{prop:9.7}
+For finitely many rational variables, take two sets of homogeneous linear forms
+(no constant terms) spanning subspaces $L_1,L_2$, generating polynomial ideals
+$I,J$.
+\begin{enumerate}
+\item The degree-1 part of $\mathrm{Tor}_1^R(R/I,R/J)$ is $L_1\cap L_2$.
+  Moreover, if the degree-1 part vanishes, then $\mathrm{Tor}_1^R(R/I,R/J)=0$.
+\item Suppose the right-hand sides of both sets are changed while each set
+  remains individually solvable. A common solution exists if and only if the two
+  sets yield the same value on every linear form in $L_1\cap L_2$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+Elements of $IJ$ have no degree-1 terms, while the degree-1 part of $I$ (resp.\
+$J$) is $L_1$ (resp.\ $L_2$), giving the first statement. If $L_1\cap L_2=0$,
+extend a combined basis of $L_1$ and $L_2$ to a linear coordinate system; $I$
+and $J$ are then generated by disjoint variable sets, so every monomial in
+$I\cap J$ contains a variable from each set and hence lies in $IJ$.
+
+After changing right-hand sides, evaluating forms in $L_1$ on any solution of
+team~1 defines a linear functional $\lambda_1$ on $L_1$ independent of the
+chosen solution; similarly $\lambda_2$ on $L_2$. Any common solution forces
+$\lambda_1=\lambda_2$ on $L_1\cap L_2$. Conversely, when they agree on
+$L_1\cap L_2$,
+\[
+u+v\longmapsto \lambda_1(u)+\lambda_2(v)\qquad (u\in L_1,\ v\in L_2)
+\]
+is well defined on $L_1+L_2$. Extending it linearly to all linear forms and
+evaluating on the coordinate functions produces a common solution.
+\end{proof}
+
+\subsection*{Extracting what to compare next from the diagnostic}
+
+In the all-plus four-source ring, any two individual equations are linearly
+independent, so all six pairwise $\mathrm{Tor}_1$ groups vanish. Grouping into
+pairs, however, gives
+\begin{align*}
+L_1&=\langle A+B,\ B+C\rangle,\\
+L_2&=\langle C+D,\ D+A\rangle,\\
+L_1\cap L_2&=\langle A-C\rangle.
+\end{align*}
+Indeed, a shared form cannot involve $B$ or $D$; eliminating $B$ from $L_1$ or
+$D$ from $L_2$ leaves multiples of $A-C$. Flipping the last sign changes $L_2$'s
+eliminated form to $A+C$, making the intersection zero.
+
+\begin{xltabular}{\linewidth}{@{}p{0.18\linewidth}p{0.26\linewidth}p{0.24\linewidth}L@{}}
+\toprule
+Last equation & Pairwise single equations (silence) & Pairwise groups of two (silence) & Setting 1st output to 1 \\
+\midrule
+\endhead
+$D+A=W$ & 0 of 6 pairs nonzero & $A-C$ remains & No solution \\
+$D-A=W$ & 0 of 6 pairs nonzero & Zero & Unique solution \\
+\bottomrule
+\end{xltabular}
+
+ArchSig returned $A-C$ as a nonzero representative under silence, and separately
+solved the shifted right-hand sides (Sources, item~[1]). Silence itself is
+realizable even when $\mathrm{Tor}_1\ne 0$; setting only the first output to $1$
+triggers the conflict $A-C=1$ versus $A-C=0$, whereas setting both the first and
+last outputs to $1$ keeps both sides at $1$ and succeeds. What the diagnostic
+extracts is which quantity to compare when future orders arrive. What linked the
+two parts of Proposition~\ref{prop:9.7} was the homogeneous linear starting
+point and per-team solvability.
+
+\subsection*{What is missed when dividing into three or more teams}
+
+Without knowing in advance to group the mixers two by two, how can we check
+consistency as teams are added one at a time---never double-counting past
+checks while guaranteeing global consistency at the end?
+
+Let $V$ be the finite-dimensional space of variable assignments, and $V^*$ its
+\textbf{dual space} of linear forms (linear queries on variables; e.g.\ $A-C$
+reads the difference of two sources). Let $L_i\subseteq V^*$ be the span of
+linear forms handled by team~$i$, assuming each team's equations are solvable.
+As in Proposition~\ref{prop:9.7}, team~$i$'s target values define a linear
+functional $\lambda_i\in L_i^*$, which may be assigned arbitrarily on a basis of
+$L_i$. The following holds over any field.
+
+Assign each of the four equations in Figure~\ref{fig:9.1} to a separate team.
+Under all-plus, alternating signs on the left-hand sides sums identically to
+$0$, while the same combination of right-hand sides gives $X-Y+Z-W$: the
+relation depends only on the wiring, while its value depends on the order.
+
+In general, let $N$ be the space of tuples of forms (one per team) summing to
+$0$, and write $\delta_\lambda$ for the resulting sum of target values:
+\[
+N=\ker\left(\bigoplus_{i=1}^s L_i \longrightarrow V^*,\quad
+(u_i)_i\longmapsto\sum_i u_i\right),
+\qquad
+\delta_\lambda((u_i)_i)=\sum_i \lambda_i(u_i)\quad ((u_i)_i\in N).
+\]
+This value is invariant under each team re-choosing its internal solution.
+
+\begin{theorem}[All comparisons required for composition]\label{thm:9.8}
+Under the assumptions above:
+\begin{enumerate}
+\item There exists a single $v\in V$ satisfying all teams' requirements if and
+  only if $\delta_\lambda=0$ on $N$.
+\item Checking pairwise agreement (on $L_i\cap L_j$ for all pairs $i,j$)
+  guarantees global solvability for all requirements if and only if $N$ is
+  spanned by pairwise relations.
+\item If one arbitrary linear combination of all teams' requirement values may
+  be measured per round, the worst-case minimum number of measurements to decide
+  global solvability is $\dim N=\sum_i\dim L_i-\dim(\sum_i L_i)$, even
+  adaptively.
+\item Adding teams in any order, letting $P$ be the sum of previous teams'
+  subspaces and $L$ the next team's subspace, comparing values on a basis of
+  $P\cap L$ at each step achieves this minimum. For homogeneous linear
+  constraints over $\mathbb{Q}$, each step's space $P\cap L$ is the degree-1
+  part of first $\mathrm{Tor}$ in Proposition~\ref{prop:9.7}.
+\end{enumerate}
+\end{theorem}
+
+The key to the proof is bundling all teams' requirements in the dual space and
+reducing solvability, pairwise comparison, measurement lower bounds, and
+incremental construction to the single question of whether $\delta_\lambda$
+vanishes on $N$.
+
+\begin{proof}
+\emph{Common solution.} A common solution $v$ evaluates any zero-sum tuple to
+$0$. Conversely, if $\delta_\lambda=0$, mapping $\sum_i u_i$ to
+$\sum_i\lambda_i(u_i)$ is well defined on $\sum_i L_i$ and extends linearly to
+$V^*$, yielding a common solution as in Proposition~\ref{prop:9.7}.
+
+\emph{Pairwise sufficiency.} Pairwise relations have $u\in L_i\cap L_j$ in slot
+$i$, $-u$ in slot $j$, and $0$ elsewhere; let $N_2\subseteq N$ be their span.
+Pairwise agreement means $\delta_\lambda$ vanishes on $N_2$. If $N_2\ne N$,
+construct a linear functional on $\bigoplus_i L_i$ vanishing on $N_2$ and taking
+value $1$ on some element of $N$; restricting to each $L_i$ gives requirements
+that agree pairwise yet have no global solution.
+
+\emph{Linear measurement lower bound.} By the same extension,
+$\lambda\mapsto\delta_\lambda$ maps $\bigoplus_i L_i^*$ surjectively onto $N^*$,
+so the subspace of consistent requirements has codimension $\dim N$. Running any
+adaptive procedure on the all-zero requirement collects a sequence of linear
+measurements; any requirement in their common kernel receives $0$ at every step
+and cannot be distinguished from $0$. Hence this common kernel must lie in the
+consistent subspace, forcing at least $\dim N$ measurements. Measuring
+$\delta_\lambda$ on a basis of $N$ achieves this, and the rank-nullity theorem
+gives $\dim N=\sum_i\dim L_i-\dim(\sum_i L_i)$.
+
+\emph{Incremental construction.} Write $N^{(j)}$ for the relations among the
+first $j$ teams. Projecting to the $j$-th component yields the exact sequence
+\[
+0\longrightarrow N^{(j-1)}
+\longrightarrow N^{(j)}
+\longrightarrow (L_1+\cdots+L_{j-1})\cap L_j
+\longrightarrow 0.
+\]
+Indeed, the last component is minus the sum of the earlier ones, every element
+of the intersection lifts by decomposing its negative across earlier teams, and
+elements with zero last component are precisely $N^{(j-1)}$. Lifting a basis of
+the intersection at each step builds a basis of $N$ in any order.
+\end{proof}
+
+So far we assumed each team is individually solvable; Corollary~\ref{cor:10.3}
+in Chapter~\ref{chap:10} incorporates per-team obstructions as well.
+
+Here we counted linear combinations taken by a verifier seeing all teams'
+reports. Communication from individual teams is a separate question: for two
+teams, if team~1 sends linear measurements of its requirements and team~2
+decides feasibility using all of its own requirements, sending values on a basis
+of $L_1\cap L_2$ suffices. Conversely, if two reports of team~1 produce the same
+message while differing on $L_1\cap L_2$, team~2 can choose its requirements
+from a solution to one of them, splitting feasibility; thus team~1 must send at
+least $\dim(L_1\cap L_2)$ values. Observational sufficiency from
+Chapter~\ref{chap:8} here governs inter-team communication volume.
+
+\subsection*{One relation invariant under comparison order}
+
+Assign each of the four all-plus mixer equations to its own team. Any three
+equations are independent (removing one turns the ring into a path solvable from
+one end). Thus $N_2=0$: no comparison is needed for the first three teams, and a
+1-dimensional intersection appears only at the fourth, regardless of order.
+Grouping into two pairs first exposes the exact same relation as comparing the
+two values of $A-C$.
+
+Now pass this relation to Ariadne (Chapter~\ref{chap:4}). For the broken order
+$X=1$, $Y=Z=W=0$, allowing edits to selected outputs while keeping the wiring
+fixed restores consistency precisely when
+\[
+\Delta X - \Delta Y + \Delta Z - \Delta W = -1.
+\]
+Any single output can repair the order on its own, whereas a knob adjusting the
+first and last outputs equally changes two outputs without affecting the
+left-hand side at all. More generally, if adjustment $u$ shifts team
+requirements by $Bu$, we solve
+\[
+\delta_{Bu} = -\delta_\lambda \qquad (\delta_{Bu},\delta_\lambda\in N^*).
+\]
+Feeding the columns of $u\mapsto\delta_{Bu}$ to Theorem~\ref{thm:4.7} identifies
+minimal knob scopes for composition, and feeding its kernel to
+Theorem~\ref{thm:9.3} governs post-composition migration: adjusting one output
+at a time cannot move at all between valid orders, whereas adjusting two outputs
+at a time moves between any two valid orders (matching the first three outputs
+in turn while compensating with the fourth). From one extracted relation emerge
+three answers: \textbf{one comparison to check, one output to repair, two
+outputs to migrate.}
+
+\subsection*{Nonnegativity missed by linear equations in the three shadows}
+
+Does the same calculation suffice for the three shadows of \S\ref{sec:9.1}?
+Allowing rational numbers in the eight cells makes all three photographs
+simultaneously solvable: with $u_{000}=a$ and cells listed in binary order
+$000$ to $111$, all solutions are
+\[
+(a,\ 1-a,\ -a,\ a,\ 1-a,\ a-1,\ a,\ 1-a).
+\]
+Thus the linear checks of Theorem~\ref{thm:9.8} all pass. Yet
+$u_{010}+u_{101}=-1$, so nonnegativity alone eliminates all solutions. Missing a
+constraint by checking only pairs differs from missing a constraint by relaxing
+the value domain too far.
+
+\section{Returning to the division of labor in withdrawal processing}\label{sec:9.7}
+
+Suppose the developers owning block generation and replay choose their local
+credit counts $g,v$. For target multipliers $r,s$, the credit count $c$ each
+demands from the shared function \texttt{Finalize} is
+\[
+c = r - g,\qquad c = s - v.
+\]
+Both subspaces in Proposition~\ref{prop:9.7} are the 1-dimensional space reading
+$c$. Reporting only each team's final balance does not reveal whether these
+demands agree; communicating the demanded shared credit count $c$ does. If $g,v$
+may still be re-chosen, each team must compute its realizable set of $c$ values
+and take the intersection.
+
+By contrast, treating $g,v$ as free variables from the start makes $c+g$ and
+$c+v$ linearly independent. Merely calling a shared function in code does not
+automatically produce a nonzero first $\mathrm{Tor}$: which variables are fixed
+and how constraints are grouped both matter.
+
+We verified this distinction on rational equations specified by two Laws in
+ArchSig, checking existence of a common solution and vanishing of first
+$\mathrm{Tor}$ independently (Sources, item~[6]):
+
+\begin{xltabular}{\linewidth}{@{}p{0.28\linewidth}p{0.20\linewidth}p{0.18\linewidth}L@{}}
+\toprule
+Path-local coefficients & Multipliers $(r,s)$ & Common solution & First $\mathrm{Tor}$ \\
+\midrule
+\endhead
+Fixed at $g=v=0$ & $(1,1)$ & Yes & Nonzero, rep.\ $c-1$ \\
+Fixed at $g=v=0$ & $(1,0)$ & No & Zero \\
+$g,v$ both free & $(1,1)$ & Yes & Zero \\
+$g,v$ both free & $(1,0)$ & Yes & Zero \\
+\bottomrule
+\end{xltabular}
+
+In row~1, shifting variables to $c-1$ reproduces Proposition~\ref{prop:9.7} on
+the same linear form. In row~2, the ideals $(c-1)$ and $(c)$ are coprime, so
+their intersection equals their product---because no common starting solution
+satisfies $c-1=0$ and $c=0$ simultaneously, violating the hypothesis of
+Proposition~\ref{prop:9.7}. Inspecting first $\mathrm{Tor}$ only \emph{after}
+agreement has already broken hides the shared variable! Rows~3 and~4 shift a
+common solution to the origin and yield two independent linear forms.
+\textbf{What to compare under the next requirement must be extracted while the
+current requirement still agrees.}
+
+Through the lens of the flag-wavers, the order of choice also becomes clear: if
+the generation team chooses C or GV first and replay adapts, both schemes give
+the same generation final balance, yet replay must omit its own credit under C
+and include it under GV. Passing one bit indicating whether the shared function
+credits lets replay use a single rule for both; if both teams fix C up front,
+even that bit is unnecessary.
+
+\subsection*{How many bits must be read before migrating a valid version?}
+
+Returning from rational coefficients to the three binary switches per item of
+Chapter~\ref{chap:6}, requiring exactly one credit on each path reads
+\[
+c_i+g_i=1,\qquad c_i+v_i=1.
+\]
+For two binary variables, summing to $1$ means the same thing over $\mathbb{Z}$
+and over $\mathbb{F}_2$. Treating bit flips as $\mathbb{F}_2$-addition therefore
+restores the hypotheses of Theorem~\ref{thm:9.3} specifically for migration
+between valid configurations (though not for diagnosis distinguishing $0$ from
+$2$ credits).
+
+\begin{corollary}[Itemwise withdrawal migration]\label{cor:9.9}
+For $n\ge 1$ items, suppose each item is currently valid (either C or GV). At
+each step at most $w$ switches are flipped, and every item must remain valid at
+the end of every step. The starting version is unknown and the target version is
+specified afterward.
+\begin{center}
+\begin{tabularx}{\linewidth}{@{}Lp{0.28\linewidth}p{0.24\linewidth}@{}}
+\toprule
+Decision / prescription & $w<3$ & $w\ge 3$ \\
+\midrule
+Mutually reachable equivalence classes & $2^n$ & 1 \\
+Min.\ fixed record deciding reachability to any target & $n$ bits & 0 bits \\
+Min.\ fixed record selecting a valid flip sequence to target & Cannot move between versions & Min.\ $n$ bits \\
+\bottomrule
+\end{tabularx}
+\end{center}
+Here the record has fixed length, is read from the current version before the
+target is specified, no mid-migration re-reading is allowed, and overwriting a
+switch to a specified value (rather than flipping) is disallowed.
+\end{corollary}
+
+\begin{proof}
+Two valid solutions differ on each item either in all three bits or in none.
+Hence $K$ has basis given by the $n$ disjoint 3-bit item flips, and $K_w$ jumps
+from $0$ to $K$ at $w=3$. Theorem~\ref{thm:9.3} gives the equivalence classes.
+If two solutions in different classes share a record, picking one as target
+splits feasibility, giving the lower bound for any encoding. Even for $w\ge 3$,
+applying the same flip sequence to two different starting versions preserves
+their difference at the end. Conversely, reading each item's shared-function bit
+suffices to flip only the differing items one by one.
+\end{proof}
+
+Returning to Chapter~\ref{chap:6} testing, what does it cost to obtain these $n$
+bits from one balance reading? On valid versions, final balances on both paths
+never separate schemes for any amounts. Reading the generation balance just
+before entering the shared function, subtracting the known post-transaction
+balance, and scaling to Gwei yields
+\[
+\sum_i a_i g_i,
+\]
+the subset sum over items using GV. Choosing one sequence of positive integer
+amounts therefore requires a minimum total of $2^n-1$ Gwei: total $T$ allows at
+most $T+1$ integer readings, achieved by binary amounts $1,2,\ldots,2^{n-1}$
+(under the Chapter~\ref{chap:6} assumptions of no overflow and no other balance
+changes to the account).
+
+For two items, deciding signed edits from final balances needed at least $4$
+Gwei. Now the version is already known to be valid and needs no repair, yet
+reading the generation entry with $1,2$ Gwei gives increments $0,1,2,3$ that
+prescribe migrating to all-C by flipping none, item~1, item~2, or both.
+\textbf{The two valid schemes that repair could ignore still demand one bit per
+item to prescribe migration.}
+
+\subsection*{Executing flip sequences chosen from the entry balance}
+
+Proposition~\ref{prop:6.7} used both final increments and the generation entry
+increment to recover arbitrary faulty configurations; Corollary~\ref{cor:9.9}
+restricts to valid versions, so the entry increment alone suffices. At width
+$3$, feasibility needs $0$ bits, while prescribing the procedure needs $n$
+bits. Taking deduplicated valid post-repair configurations from \S\ref{sec:8.6}
+---all $4$ two-item configurations and $66$ sixteen-item configurations---we ran
+them in the test Geth implementation (Sources, item~[7]). With binary amounts,
+the final increment pairs had only $1$ distinct value for each $n$, whereas the
+generation entry increments took $4$ and $66$ distinct values respectively,
+decoding every GV item.
+
+To migrate every GV item to C, we applied G-removal, V-removal, and C-addition
+in order, measuring after each single operation at width $1$, after both
+removals and after C-addition at width $2$, and after all three operations at
+width $3$, counting steps where at least one path's increment deviated from the
+required total:
+
+\begin{xltabular}{\linewidth}{@{}Lrrr@{}}
+\toprule
+Starting versions & Width 1 violations / steps & Width 2 violations / steps & Width 3 violations / steps \\
+\midrule
+\endhead
+4 two-item configs & 8 / 12 & 4 / 8 & 0 / 4 \\
+66 sixteen-item configs & 1,024 / 1,536 & 512 / 1,024 & 0 / 512 \\
+\bottomrule
+\end{xltabular}
+
+Could changing the flip order avoid intermediate violations while staying at
+width $1$ or $2$? Across all $4$ two-item configurations and the all-GV 16-item
+configuration, we tested every first move flipping $1$ or $2$ switches: all $84$
+and $1{,}176$ moves respectively violated the balance requirement. General
+impossibility below width $3$ follows from Corollary~\ref{cor:9.9} (Sources,
+item~[4]).
+
+Here every intermediate stage between two schemes could be checked by the same
+linear equations. In real design changes under specification change (04),
+however, constraints themselves are often nonlinear, with linear equations
+appearing only for small perturbations. Chapter~\ref{chap:10} investigates
+whether a deformation chosen at one step extends to higher orders or around a
+full loop---indicating whether an existing design can track specification
+changes (04)---and derives test-design conditions for distinguishing change
+histories.
+
+\subsection*{Sources and reproduction materials}
+
+\begin{itemize}
+\item[{[1]}] Input generation and verification for cubes, flags, and audio sources (\texttt{applications/\allowbreak{}replay/\allowbreak{}repairs.py}), audio synthesis and checking (\texttt{applications/\allowbreak{}replay/\allowbreak{}audio.py}), diagnostics across $44$ conditions for $3$--$6$ sources (\texttt{applications/\allowbreak{}data/\allowbreak{}mixers.csv}), and reproduction steps (\texttt{applications/\allowbreak{}replay/\allowbreak{}README.md}).
+\item[{[2]}] Cleve, H{\o}yer, Toner, and Watrous~\cite[\S3.3]{Cleve04}. The original paper uses a $3\times 3$ grid where one player outputs a row or column and the other outputs a single cell; here we use a $5\times 5$ grid with one player outputting a row, the other a column, and compare signals from a moderator who knows both indices.
+\item[{[3]}] The Stacks Project~\cite[Tag 00LY]{Stacks} (definition of $\mathrm{Tor}$ and Lemma~10.75.2); intersection of two Laws and scope in Chapter~\ref{chap:9} (\texttt{claims.md}, Part~III evidence).
+\item[{[4]}] Combining small changes, three-shadow constraints, withdrawal migration, and entry records (\texttt{applications/\allowbreak{}replay/\allowbreak{}bridges.py}); additional checks in \S\ref{sec:9.3}, \S\ref{sec:9.6}, and \S\ref{sec:9.7} were run in Python.
+\item[{[5]}] Integer verification (\texttt{applications/\allowbreak{}replay/\allowbreak{}designs.py}), computing all minors of the withdrawal matrix and the determinant of the four-source ring, and checking denominators and parity across all $625$ orders.
+\item[{[6]}] Integer solutions and first $\mathrm{Tor}$ results (\texttt{geth/\allowbreak{}fibers/\allowbreak{}data/\allowbreak{}linear.csv}) and ArchSig inputs and instructions (\texttt{geth/\allowbreak{}fibers/\allowbreak{}README.md}).
+\item[{[7]}] Migration procedure generation and execution (\texttt{geth/\allowbreak{}probes/\allowbreak{}migrate.py}), per-step measurements (\texttt{geth/\allowbreak{}probes/\allowbreak{}data/\allowbreak{}migration.csv}), and instructions (\texttt{geth/\allowbreak{}probes/\allowbreak{}README.md}).
+\end{itemize}

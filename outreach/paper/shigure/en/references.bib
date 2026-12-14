@@ -1,0 +1,393 @@
+% SHIGURE paper -- bibliography.
+% Bibliographic data follow ../ja/13-references.md; each entry is tracked in ../references.csv.
+
+% 1. Prior theory, specifications, and implementations
+
+@misc{RisingSea,
+  author       = {Nakahata, Hiroyuki},
+  title        = {{Foundations of Algebraic Architecture Theory: A Rising Sea of Geometry, Transport, Comparison, and Reconstruction}},
+  howpublished = {arXiv:2609.27638v1},
+  month        = {September},
+  year         = {2026},
+  note         = {Zenodo DOI: 10.5281/zenodo.22913489},
+  url          = {https://arxiv.org/abs/2609.27638}
+}
+
+@misc{SAGA,
+  author       = {Nakahata, Hiroyuki},
+  title        = {{SAGA: A Comparison Theorem for Local-to-Global Software Architecture --- From Semantic Repair Cohomology to Algebraic-Geometric Descent}},
+  howpublished = {arXiv:2608.21458v1},
+  month        = {August 20,},
+  year         = {2026},
+  url          = {https://arxiv.org/abs/2608.21458}
+}
+
+@misc{ArchSig060,
+  author       = {Nakahata, Hiroyuki},
+  title        = {{ArchSig v0.6.0}},
+  howpublished = {GitHub Release v0.6.0, commit \texttt{cdd60d6e4ea338f4f752fc9295c9bf0b7f64e8ee}},
+  year         = {2026},
+  url          = {https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/releases/tag/v0.6.0}
+}
+
+@misc{EIP4895,
+  author       = {Stokes, Alex and Ryan, Danny},
+  title        = {{EIP-4895: Beacon chain push withdrawals as operations}},
+  howpublished = {Ethereum Improvement Proposals, commit \texttt{b56a299fbad4ee701e6d4cea025096effaf301fa}},
+  year         = {2022},
+  url          = {https://github.com/ethereum/EIPs/blob/b56a299fbad4ee701e6d4cea025096effaf301fa/EIPS/eip-4895.md}
+}
+
+@misc{GethPre,
+  author       = {{go-ethereum}},
+  title        = {{go-ethereum: version immediately prior to EIP-4895}},
+  howpublished = {GitHub commit \texttt{2b57a27d9e2865d3a82ab8f57eb1d80e23e1cd3c}},
+  year         = {2022},
+  url          = {https://github.com/ethereum/go-ethereum/blob/2b57a27d9e2865d3a82ab8f57eb1d80e23e1cd3c/consensus/beacon/consensus.go}
+}
+
+@misc{GethIntro,
+  author       = {{go-ethereum}},
+  title        = {{go-ethereum: EIP-4895 introduction version}},
+  howpublished = {GitHub commit \texttt{2a2b0419fb966c54fb86b17bbccea743a45b4d2a}},
+  year         = {2022},
+  url          = {https://github.com/ethereum/go-ethereum/blob/2a2b0419fb966c54fb86b17bbccea743a45b4d2a/consensus/beacon/consensus.go}
+}
+
+@misc{Hive,
+  author       = {{Ethereum Hive}},
+  title        = {{Engine API Withdrawals Simulator}},
+  howpublished = {GitHub commit \texttt{e2595c839552ef340940f82de36096e6f36225f9}},
+  year         = {2023},
+  url          = {https://github.com/ethereum/hive/blob/e2595c839552ef340940f82de36096e6f36225f9/simulators/ethereum/engine/suites/withdrawals/tests.go}
+}
+
+% 2. Diagnosis, repair, architectural evolution, and test design
+
+@article{Appuswamy13,
+  author       = {Appuswamy, Rathinakumar and Franceschetti, Massimo and Karamchandani, Nikhil and Zeger, Kenneth},
+  title        = {{Linear Codes, Target Function Classes, and Network Computing Capacity}},
+  journal      = {IEEE Transactions on Information Theory},
+  volume       = {59},
+  number       = {9},
+  pages        = {5741--5753},
+  year         = {2013},
+  doi          = {10.1109/TIT.2013.2252052},
+  url          = {https://arxiv.org/pdf/1101.0085}
+}
+
+@article{Bates19,
+  author       = {Bates, Daniel J. and Hauenstein, Jonathan D. and Meshkat, Nicolette},
+  title        = {{Identifiability and numerical algebraic geometry}},
+  journal      = {PLoS ONE},
+  volume       = {14},
+  number       = {12},
+  pages        = {e0226299},
+  year         = {2019},
+  doi          = {10.1371/journal.pone.0226299}
+}
+
+@article{Borrelli03,
+  author       = {Borrelli, Francesco and Bemporad, Alberto and Morari, Manfred},
+  title        = {{Geometric Algorithm for Multiparametric Linear Programming}},
+  journal      = {Journal of Optimization Theory and Applications},
+  volume       = {118},
+  pages        = {515--540},
+  year         = {2003},
+  doi          = {10.1023/B:JOTA.0000004869.66331.5c},
+  url          = {https://cse.lab.imtlucca.it/~bemporad/publications/papers/jota-mplp.pdf}
+}
+
+@inproceedings{Breese96,
+  author       = {Breese, John S. and Heckerman, David},
+  title        = {{Decision-Theoretic Troubleshooting: A Framework for Repair and Experiment}},
+  booktitle    = {Proceedings of the Twelfth Conference on Uncertainty in Artificial Intelligence (UAI 1996)},
+  pages        = {124--132},
+  year         = {1996},
+  note         = {Also MSR-TR-96-06},
+  url          = {https://arxiv.org/abs/1302.3563}
+}
+
+@inproceedings{Golovin10,
+  author       = {Golovin, Daniel and Krause, Andreas and Ray, Debajyoti},
+  title        = {{Near-Optimal Bayesian Active Learning with Noisy Observations}},
+  booktitle    = {Advances in Neural Information Processing Systems 23},
+  year         = {2010},
+  url          = {https://proceedings.neurips.cc/paper/2010/file/1e6e0a04d20f50967c64dac2d639a577-Paper.pdf}
+}
+
+@inproceedings{Huang05,
+  author       = {Huang, Jinbo and Darwiche, Adnan},
+  title        = {{On Compiling System Models for Faster and More Scalable Diagnosis}},
+  booktitle    = {Proceedings of the Twentieth National Conference on Artificial Intelligence (AAAI 2005)},
+  pages        = {300--306},
+  year         = {2005},
+  url          = {https://cdn.aaai.org/AAAI/2005/AAAI05-048.pdf}
+}
+
+@inproceedings{Javdani14,
+  author       = {Javdani, Shervin and Chen, Yuxin and Karbasi, Amin and Krause, Andreas and Bagnell, Drew and Srinivasa, Siddhartha},
+  title        = {{Near Optimal Bayesian Active Learning for Decision Making}},
+  booktitle    = {Proceedings of the Seventeenth International Conference on Artificial Intelligence and Statistics (AISTATS)},
+  series       = {PMLR},
+  volume       = {33},
+  pages        = {430--438},
+  year         = {2014},
+  url          = {https://proceedings.mlr.press/v33/javdani14.pdf}
+}
+
+@misc{Khovanova14,
+  author       = {Khovanova, Tanya},
+  title        = {{Attacking ApSimon's Mints}},
+  howpublished = {arXiv:1406.3012v1},
+  year         = {2014},
+  url          = {https://arxiv.org/pdf/1406.3012}
+}
+
+@article{Kretschmer21,
+  author       = {Kretschmer, Roland and Khelladi, Djamel Eddine and Lopez-Herrejon, Roberto Erick and Egyed, Alexander},
+  title        = {{Consistent change propagation within models}},
+  journal      = {Software and Systems Modeling},
+  volume       = {20},
+  pages        = {539--555},
+  year         = {2021},
+  doi          = {10.1007/s10270-020-00823-4}
+}
+
+@article{Lev11,
+  author       = {Lev, Vsevolod F. and Yuster, Raphael},
+  title        = {{On the size of dissociated bases}},
+  journal      = {Electronic Journal of Combinatorics},
+  volume       = {18},
+  pages        = {P117},
+  year         = {2011},
+  url          = {https://math.haifa.ac.il/raphy/papers/dissociated.pdf}
+}
+
+@article{Lindstrom65,
+  author       = {Lindstr{\"o}m, Bernt},
+  title        = {{On a Combinatorial Problem in Number Theory}},
+  journal      = {Canadian Mathematical Bulletin},
+  volume       = {8},
+  number       = {4},
+  pages        = {477--490},
+  year         = {1965},
+  doi          = {10.4153/CMB-1965-034-2}
+}
+
+@article{Marchezan23,
+  author       = {Marchezan, Luciano and Kretschmer, Roland and Assun{\c{c}}{\~a}o, Wesley K. G. and Reder, Alexander and Egyed, Alexander},
+  title        = {{Generating repairs for inconsistent models}},
+  journal      = {Software and Systems Modeling},
+  volume       = {22},
+  pages        = {297--329},
+  year         = {2023},
+  doi          = {10.1007/s10270-022-00996-0}
+}
+
+@article{Mechtaev18,
+  author       = {Mechtaev, Sergey and Gao, Xiang and Tan, Shin Hwei and Roychoudhury, Abhik},
+  title        = {{Test-Equivalence Analysis for Automatic Patch Generation}},
+  journal      = {ACM Transactions on Software Engineering and Methodology},
+  volume       = {27},
+  number       = {4},
+  pages        = {Article 15},
+  year         = {2018},
+  doi          = {10.1145/3241980},
+  url          = {https://discovery.ucl.ac.uk/id/eprint/10088928/1/tosem18.pdf}
+}
+
+@inproceedings{Narodytska18,
+  author       = {Narodytska, Nina and Bj{\o}rner, Nikolaj and Marinescu, Maria-Cristina and Sagiv, Mooly},
+  title        = {{Core-Guided Minimal Correction Set and Core Enumeration}},
+  booktitle    = {Proceedings of the Twenty-Seventh International Joint Conference on Artificial Intelligence (IJCAI 2018)},
+  pages        = {1353--1361},
+  year         = {2018},
+  url          = {https://ijcai.org/Proceedings/2018/0188.pdf}
+}
+
+@inproceedings{Nica10,
+  author       = {Nica, Mihai and Nica, Simona and Wotawa, Franz},
+  title        = {{Using distinguishing tests to reduce the number of fault candidates}},
+  booktitle    = {DX 2010, Annual Conference of the PHM Society},
+  volume       = {2},
+  number       = {2},
+  year         = {2010},
+  doi          = {10.36001/phmconf.2010.v2i1.1925}
+}
+
+@misc{OShea10,
+  author       = {O'Shea, Edwin},
+  title        = {{Bachet's Problem: as few weights to weigh them all}},
+  howpublished = {arXiv:1010.5486v1},
+  year         = {2010},
+  url          = {https://arxiv.org/pdf/1010.5486}
+}
+
+@inproceedings{Pucel08,
+  author       = {Pucel, Xavier and Trav{\'e}-Massuy{\`e}s, Louise and Pencol{\'e}, Yannick},
+  title        = {{Another Point of View on Diagnosability}},
+  booktitle    = {STAIRS 2008},
+  pages        = {151--162},
+  year         = {2008},
+  doi          = {10.3233/978-1-58603-893-9-151},
+  url          = {https://homepages.laas.fr/ypencole/papers/pucel_2008_refid82.pdf}
+}
+
+@article{Reiter87,
+  author       = {Reiter, Raymond},
+  title        = {{A Theory of Diagnosis from First Principles}},
+  journal      = {Artificial Intelligence},
+  volume       = {32},
+  number       = {1},
+  pages        = {57--95},
+  year         = {1987},
+  doi          = {10.1016/0004-3702(87)90062-2},
+  url          = {https://www.cs.ru.nl/P.Lucas/teaching/KeR/reiter.pdf}
+}
+
+@article{Rothermel97,
+  author       = {Rothermel, Gregg and Harrold, Mary Jean},
+  title        = {{A Safe, Efficient Regression Test Selection Technique}},
+  journal      = {ACM Transactions on Software Engineering and Methodology},
+  volume       = {6},
+  number       = {2},
+  pages        = {173--210},
+  year         = {1997},
+  doi          = {10.1145/248233.248262},
+  url          = {https://www.cs.purdue.edu/homes/xyzhang/spring07/Papers/p173-rothermel.pdf}
+}
+
+@inproceedings{Vidacs14,
+  author       = {Vid{\'a}cs, L{\'a}szl{\'o} and Besz{\'e}des, {\'A}rp{\'a}d and Tengeri, D{\'a}vid and Siket, Istv{\'a}n and Gyim{\'o}thy, Tibor},
+  title        = {{Test Suite Reduction for Fault Detection and Localization: A Combined Approach}},
+  booktitle    = {2014 Software Evolution Week --- IEEE Conference on Software Maintenance, Reengineering, and Reverse Engineering (CSMR-WCRE)},
+  pages        = {204--213},
+  year         = {2014},
+  doi          = {10.1109/CSMR-WCRE.2014.6747172},
+  url          = {https://www.inf.u-szeged.hu/~beszedes/research/CR-csmr18wcre21_submission_54.pdf}
+}
+
+@article{Wermelinger02,
+  author       = {Wermelinger, Michel and Fiadeiro, Jos{\'e} Luiz},
+  title        = {{A graph transformation approach to software architecture reconfiguration}},
+  journal      = {Science of Computer Programming},
+  volume       = {44},
+  number       = {2},
+  pages        = {133--155},
+  year         = {2002},
+  doi          = {10.1016/S0167-6423(02)00036-9},
+  url          = {https://oro.open.ac.uk/1165/1/wermelinger02scp.pdf}
+}
+
+% 3. Cross-domain models and mathematical foundations
+
+@article{Aldridge19,
+  author       = {Aldridge, Matthew and Johnson, Oliver and Scarlett, Jonathan},
+  title        = {{Group Testing: An Information Theory Perspective}},
+  journal      = {Foundations and Trends in Communications and Information Theory},
+  volume       = {15},
+  number       = {3--4},
+  pages        = {196--392},
+  year         = {2019},
+  note         = {arXiv:1902.06002},
+  url          = {https://arxiv.org/pdf/1902.06002}
+}
+
+@inproceedings{Cleve04,
+  author       = {Cleve, Richard and H{\o}yer, Peter and Toner, Ben and Watrous, John},
+  title        = {{Consequences and Limits of Nonlocal Strategies}},
+  booktitle    = {Proceedings of the 19th IEEE Annual Conference on Computational Complexity},
+  pages        = {236--249},
+  year         = {2004},
+  note         = {arXiv:quant-ph/0404076},
+  url          = {https://arxiv.org/pdf/quant-ph/0404076}
+}
+
+@misc{Conrad,
+  author       = {Conrad, Brian},
+  title        = {{Group cohomology and group extensions}},
+  howpublished = {Stanford Math 210B Handout},
+  url          = {https://math.stanford.edu/~conrad/210BPage/handouts/gpext.pdf}
+}
+
+@book{Hatcher02,
+  author       = {Hatcher, Allen},
+  title        = {{Algebraic Topology}},
+  publisher    = {Cambridge University Press},
+  year         = {2002},
+  url          = {https://pi.math.cornell.edu/~hatcher/AT/AT-doublepage.pdf}
+}
+
+@misc{Jedrzejewski13,
+  author       = {Jedrzejewski, Franck and Johnson, Tom},
+  title        = {{The Structure of Z-related sets}},
+  howpublished = {arXiv:1304.6608v1},
+  year         = {2013},
+  url          = {https://arxiv.org/pdf/1304.6608}
+}
+
+@misc{Kozen,
+  author       = {Kozen, Dexter},
+  title        = {{Partial Automata and Finitely Generated Congruences: An Extension of Nerode's Theorem}},
+  howpublished = {Manuscript, Cornell University},
+  url          = {https://www.cs.cornell.edu/kozen/Papers/anil.pdf}
+}
+
+@misc{Leanos11,
+  author       = {Lea{\~n}os, Jes{\'u}s and Moreno, Rutilo and Rivera-Mart{\'i}nez, Luis M.},
+  title        = {{On the number of $m$th roots of permutations}},
+  howpublished = {arXiv:1005.1531v4},
+  year         = {2011},
+  url          = {https://arxiv.org/pdf/1005.1531}
+}
+
+@article{Mandereau11,
+  author       = {Mandereau, John and Ghisi, Daniele and Amiot, Emmanuel and Andreatta, Moreno and Agon, Carlos},
+  title        = {{Discrete phase retrieval in musical structures}},
+  journal      = {Journal of Mathematics and Music},
+  volume       = {5},
+  number       = {2},
+  pages        = {99--116},
+  year         = {2011},
+  doi          = {10.1080/17459737.2011.608820},
+  url          = {https://math-musique.pages.math.unistra.fr/biblioth%C3%A8que/2012%20-%20MANDEREAU%2C%20GHISI%2C%20AMIOT%20-%20Discrete%20Phase%20Retrieval%20in%20Musical%20Structures.pdf}
+}
+
+@article{OBryant04,
+  author       = {O'Bryant, Kevin},
+  title        = {{A Complete Annotated Bibliography of Work Related to Sidon Sequences}},
+  journal      = {Electronic Journal of Combinatorics},
+  volume       = {Dynamic Survey DS11},
+  year         = {2004},
+  note         = {arXiv:math/0407117},
+  url          = {https://arxiv.org/pdf/math/0407117}
+}
+
+@inproceedings{Quattoni17,
+  author       = {Quattoni, Ariadna and Carreras, Xavier and Gall{\'e}, Matthias},
+  title        = {{A Maximum Matching Algorithm for Basis Selection in Spectral Learning}},
+  booktitle    = {Proceedings of the 20th International Conference on Artificial Intelligence and Statistics (AISTATS)},
+  series       = {PMLR},
+  volume       = {54},
+  pages        = {1477--1485},
+  year         = {2017},
+  url          = {https://proceedings.mlr.press/v54/quattoni17a/quattoni17a.pdf}
+}
+
+@article{Ramanujan19,
+  author       = {Ramanujan, Srinivasa},
+  title        = {{A proof of Bertrand's postulate}},
+  journal      = {Journal of the Indian Mathematical Society},
+  volume       = {11},
+  pages        = {181--182},
+  year         = {1919},
+  url          = {https://ramanujan.sirinudi.org/Volumes/published/ram24.html}
+}
+
+@misc{Stacks,
+  author       = {{The Stacks project authors}},
+  title        = {{The Stacks project}},
+  year         = {2026},
+  url          = {https://stacks.math.columbia.edu}
+}

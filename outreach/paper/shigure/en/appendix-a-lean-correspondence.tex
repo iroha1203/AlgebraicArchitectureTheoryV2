@@ -1,0 +1,102 @@
+\chapter{Correspondence with the Lean Formalization and Verification Procedure}\label{app:A}
+
+\section{How to read the correspondence tables}\label{sec:A.1}
+
+Each proposition in the main text comprises two parts: the step of formulating a modeling problem as a mathematical object (such as a linear map), and the mathematical property that holds on the formulated object.
+To make clear what is machine-verified in Lean, the tables below separate the data supplied as hypotheses on the Lean side, the conclusions proved by Lean, and the parts carried by the proofs in the text.
+For claims not listed in the tables, see the proofs in the main text.
+Execution of the ArchSig, Geth, and cross-domain computations and reproduction of numerical results are covered in Appendix~\ref{app:B}.
+
+\section{Correspondence with the existing theory}\label{sec:A.2}
+
+Declarations and hypotheses were checked against the \href{https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/tree/e1b1e8d55caaef4feb706c9b1110d993062c3ea7}{reference commit \texttt{e1b1e8d55caa}}.
+We did not rebuild the entire existing theory here.
+Because Lean files often place shared hypotheses (variables and typeclass constraints) in \texttt{variable} declarations earlier in the file rather than directly on each theorem, readers should inspect both the declaration arguments and the surrounding \texttt{variable} declarations at each linked file.
+
+\begin{xltabular}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.19\linewidth}LL@{}}
+\toprule
+Text & Declaration & Matching content and additional conditions \\
+\midrule
+\endhead
+Definitions~\ref{def:1.1}--\ref{def:1.3} & \href{https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/blob/e1b1e8d55caaef4feb706c9b1110d993062c3ea7/Formal/SHIGURE/Part1/Laws.lean}{\texttt{Law.\allowbreak{}input\allowbreak{}Set}}, \href{https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/blob/e1b1e8d55caaef4feb706c9b1110d993062c3ea7/Formal/SHIGURE/Part1/Laws.lean}{\texttt{Law.\allowbreak{}Holds}}, \href{https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/blob/e1b1e8d55caaef4feb706c9b1110d993062c3ea7/Formal/SHIGURE/Part1/RingEquations.lean}{\texttt{Ordered\allowbreak{}Equation.\allowbreak{}holds\_\allowbreak{}iff\_\allowbreak{}joint\allowbreak{}Inputs\_\allowbreak{}and\_\allowbreak{}residual\_\allowbreak{}zero}} & Inputs and satisfaction of positive formulas. For ring-valued equations, both sides are also required to be evaluable. \\
+\addlinespace[3pt]
+Propositions~\ref{prop:1.4} and~\ref{prop:1.5} & \href{https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/blob/e1b1e8d55caaef4feb706c9b1110d993062c3ea7/Formal/SHIGURE/Part1/StructureMaps.lean}{\texttt{Structure\allowbreak{}Map.\allowbreak{}holds\_\allowbreak{}map}}, \href{https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/blob/e1b1e8d55caaef4feb706c9b1110d993062c3ea7/Formal/SHIGURE/Part1/ContextGluing.lean}{\texttt{Declaration\allowbreak{}Cover.\allowbreak{}exists\allowbreak{}Unique\_\allowbreak{}glue}} & Forward preservation, and unique gluing on declaration covers with strict agreement on overlaps. \\
+\addlinespace[3pt]
+Proposition~\ref{prop:1.8} & \href{https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/blob/e1b1e8d55caaef4feb706c9b1110d993062c3ea7/Formal/SHIGURE/Part2/Quantities/Representation.lean}{\texttt{Presentation.\allowbreak{}model\allowbreak{}Affine\allowbreak{}Point\allowbreak{}Equiv}} & Quantity models and affine points for a fixed presentation. The expansion over dual numbers is carried by the proof in the text. \\
+\addlinespace[3pt]
+Propositions~\ref{prop:1.10} and~\ref{prop:1.12} & \href{https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/blob/e1b1e8d55caaef4feb706c9b1110d993062c3ea7/Formal/SHIGURE/Part2/Quotient/RealizationQuotientEquivalence.lean}{\texttt{realization\allowbreak{}Quotient\allowbreak{}Equivalence}}, \href{https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/blob/e1b1e8d55caaef4feb706c9b1110d993062c3ea7/Formal/SHIGURE/Part2/Quotient/RealizationAlgebraicStack.lean}{\texttt{realization\_\allowbreak{}is\allowbreak{}Algebraic\allowbreak{}Stack}} & Quotient presentation and algebraicity for realizations of fixed rank. Constructing a presentation from an open subset in Proposition~\ref{prop:1.10} is carried by the proof in the text. \\
+\addlinespace[3pt]
+Proposition~\ref{prop:1.13} & \href{https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/blob/e1b1e8d55caaef4feb706c9b1110d993062c3ea7/Formal/SHIGURE/Part2/StackQuantities/RelativeGeometry.lean}{\texttt{Stack\allowbreak{}Quantity\allowbreak{}Problem.\allowbreak{}fixed\allowbreak{}Structure\allowbreak{}Fiber}} & Fiber comparison given a compatible problem and atlas. Construction of the presentation and descent are carried by the proof in the text. \\
+\addlinespace[3pt]
+Propositions~\ref{prop:1.14} and~\ref{prop:1.15} & \href{https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/blob/e1b1e8d55caaef4feb706c9b1110d993062c3ea7/research/lean/ResearchLean/AG/RepairObservationDuality/FiberSufficiency.lean}{\texttt{decision\_\allowbreak{}sufficient\_\allowbreak{}iff}}, \href{https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/blob/e1b1e8d55caaef4feb706c9b1110d993062c3ea7/research/lean/ResearchLean/AG/RepairObservationDuality/FiberSufficiency.lean}{\texttt{numerical\_\allowbreak{}sufficient\_\allowbreak{}iff}} & Solvability and correction values for a fixed correction equation. Common selection on general sets is carried by the proof in the text. \\
+\addlinespace[3pt]
+Theorem~\ref{thm:4.4} & \href{https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/blob/e1b1e8d55caaef4feb706c9b1110d993062c3ea7/research/lean/ResearchLean/AG/RelativeRepairComposition/RelativeComplex.lean}{\texttt{repair\_\allowbreak{}nonempty\_\allowbreak{}iff\_\allowbreak{}obstruction\_\allowbreak{}zero}}, \href{https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/blob/e1b1e8d55caaef4feb706c9b1110d993062c3ea7/research/lean/ResearchLean/AG/RelativeRepairComposition/RelativeComplex.lean}{\texttt{h0\allowbreak{}Equiv}}, \href{https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/blob/e1b1e8d55caaef4feb706c9b1110d993062c3ea7/research/lean/ResearchLean/AG/RelativeRepairComposition/SupportedClassification.lean}{\texttt{repair\allowbreak{}Orbit\allowbreak{}Add\allowbreak{}Torsor}}, \href{https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/blob/e1b1e8d55caaef4feb706c9b1110d993062c3ea7/research/lean/ResearchLean/AG/RelativeRepairComposition/SupportedClassification.lean}{\texttt{aut\allowbreak{}H0\allowbreak{}Equiv}} & Supplies compatibility of faces and relations. Treating orbits of solutions within the permitted scope as a torsor assumes the existence of a solution. \\
+\addlinespace[3pt]
+Theorem~\ref{thm:4.7} & \href{https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/blob/e1b1e8d55caaef4feb706c9b1110d993062c3ea7/research/lean/ResearchLean/AG/RelativeRepairComposition/OriginalRangeClassification.lean}{\texttt{repair\_\allowbreak{}nonempty\_\allowbreak{}iff\_\allowbreak{}hits}} & Existence of a repair on the original change scope and the condition of hitting the support of every impossibility certificate. \\
+\bottomrule
+\end{xltabular}
+
+\section{Parts verified specifically for this paper}\label{sec:A.3}
+
+The six Lean files created for this paper are archived under \texttt{related-work/} in the companion Zenodo reproduction deposit (mirrored at \texttt{outreach/\allowbreak{}paper/\allowbreak{}shigure/\allowbreak{}related-work/} in the \href{https://github.com/iroha1203/AlgebraicArchitectureTheoryV2}{AlgebraicArchitectureTheoryV2 repository}).
+The namespace of each file is \texttt{ArchSigPaper} followed by the file name, except that \texttt{Amounts.lean} places its declarations directly under \texttt{ArchSigPaper}.
+Whenever theorems spanning multiple rows of the table are chained together, the text verifies that the conclusion of the preceding step satisfies the hypotheses of the next.
+
+\begin{xltabular}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.19\linewidth}LL@{}}
+\toprule
+Text & File and declarations & Hypotheses and conclusions \\
+\midrule
+\endhead
+Theorem~\ref{thm:4.4} & \texttt{Measurements.lean}: \texttt{repair\_\allowbreak{}exists\_\allowbreak{}iff}, \texttt{repair\allowbreak{}Class\_\allowbreak{}surjective}, \texttt{repair\allowbreak{}Class\_\allowbreak{}eq\_\allowbreak{}iff}, \texttt{translate\_\allowbreak{}repair}, \texttt{stabilizer} & Fixes the scope and assumes linear maps whose composition is zero. Proves existence via the cokernel, surjectivity onto the quotient and equivalence criterion given a base solution, preservation of solutions under re-identification, and the stabilizer group. Constructing the maps from paths and the groupoid description are carried by the proof in the text. \\
+\addlinespace[3pt]
+Theorem~\ref{thm:4.7}, Proposition~\ref{prop:4.9} & \texttt{Images.lean}: \texttt{mem\_\allowbreak{}iff\_\allowbreak{}correction}, \texttt{mem\_\allowbreak{}iff\_\allowbreak{}transversal}, \texttt{minimal\_\allowbreak{}iff\_\allowbreak{}feasible}, \texttt{all\_\allowbreak{}feasible\_\allowbreak{}iff\_\allowbreak{}ranges} & Starts from a finite permitted scope (\texttt{M : Finset E}) and the post-elimination linear maps of the candidates. Compares membership in the image, corrections, and the dual transversal condition; shows equivalence of matching minimal-scope families and matching feasibility across all scopes for two requirements, and relates all-requirement feasibility to individual images. \\
+\addlinespace[3pt]
+Counterexample to Proposition~\ref{prop:4.9} & Same file (\texttt{Images.lean}): \texttt{diagonal}, \texttt{changes\_\allowbreak{}after\_\allowbreak{}rotation}, \texttt{changes\_\allowbreak{}after\_\allowbreak{}scaling} & Three candidates over the rationals: an example where feasibility changes when the requirement is changed, and an example where all feasibility verdicts coincide yet the correction value changes. \\
+\addlinespace[3pt]
+Theorems~\ref{thm:4.10} and~\ref{thm:4.11} & \texttt{Measurements.lean}: \texttt{decides\_\allowbreak{}iff}, \texttt{fixes\_\allowbreak{}iff}, \texttt{rank\_\allowbreak{}bound}, \texttt{dimension\_\allowbreak{}identity} & For a linear problem shifted so that a solvable point sits at the origin: kernel criteria for deciding and fixing under a fixed observation, rank lower bound, and the finite-dimensional dimension identity before and after restriction. Lower bounds for adaptive queries are carried by the proof in the text. \\
+\addlinespace[3pt]
+Proposition~\ref{prop:6.1} & \texttt{Amounts.lean}: \texttt{nearest\_\allowbreak{}spec}, \texttt{delta\_\allowbreak{}iff}, \texttt{list\_\allowbreak{}nearest} & Three independent binary switches with equal flip cost: nearest (minimum-cost) valid configuration, pair of counts versus signed edit, and extension to lists. \\
+\addlinespace[3pt]
+Theorem~\ref{thm:6.2} & Same file (\texttt{Amounts.lean}): \texttt{detects\_\allowbreak{}iff}, \texttt{decides\allowbreak{}Count\_\allowbreak{}iff}, \texttt{detection\_\allowbreak{}bound}, \texttt{count\_\allowbreak{}bound}, \texttt{binary}, \texttt{ternary}, \texttt{detects\_\allowbreak{}pair}, \texttt{count\_\allowbreak{}pair}, \texttt{count\_\allowbreak{}iff\_\allowbreak{}paths}, \texttt{count\_\allowbreak{}iff\_\allowbreak{}edits} & Nonnegative integer amounts and a single additive observation: detection, count determination, and injectivity; lower bounds on total amount and attainment; transfer to two paths and comparison between count determination and edit determination. \\
+\addlinespace[3pt]
+Lemma~\ref{lem:6.3} & \texttt{UniqueWeights.lean}: \texttt{unique\_\allowbreak{}weights} & Assumes base at least $2$, injectivity on all digit sequences, and equality in the capacity bound; proves uniqueness of the weights up to permutation. \\
+\addlinespace[3pt]
+Corollary~\ref{cor:6.4}, Theorem~\ref{thm:6.5}, Proposition~\ref{prop:6.6} & \texttt{Blocks.lean}: \texttt{seven}, \texttt{capacity}, \texttt{exclusive}, \texttt{shared\_\allowbreak{}three} & Base-7 lower bound and multi-round capacity upper bound assuming injectivity on all digit sequences; for ternary digits, equality forces each column to be positive in exactly one row; injectivity of the concrete example distinguishing three items in two rounds. Reduction from configurations to digit sequences, the converse direction of equality, and optimality are carried by the proof in the text. \\
+\addlinespace[3pt]
+Theorem~\ref{thm:8.2} & \texttt{GroupReadout.lean}: \texttt{count\_\allowbreak{}iff\_\allowbreak{}sites}, \texttt{count\_\allowbreak{}iff\_\allowbreak{}even\allowbreak{}Relations}, \texttt{fiber\_\allowbreak{}injective}, \texttt{injective\_\allowbreak{}of\_\allowbreak{}no\allowbreak{}Two\allowbreak{}Torsion}, \texttt{torsion\_\allowbreak{}bound}, \texttt{binary\_\allowbreak{}bound} & Fixed additive observation valued in an abelian group on all ternary sequences: equivalence of count, sites, and even relations; injection from a readout fiber into the $2$-torsion subgroup and cardinality bound. The equality classification in Theorem~\ref{thm:8.5} is carried by the proof in the text. \\
+\bottomrule
+\end{xltabular}
+
+\section{Repeating the verification}\label{sec:A.4}
+
+On December~13, 2026, we verified the six files using the repository's Lean~4.28.0 (\texttt{lean-toolchain}) and pinned dependencies (\texttt{lake-manifest.json}).
+In an environment with the dependencies already built, execute the following commands one line at a time from the repository root, confirming that each command exits cleanly before proceeding to the next:
+
+{\small\begin{verbatim}
+lake env lean outreach/paper/shigure/related-work/Amounts.lean
+lake env lean outreach/paper/shigure/related-work/Images.lean
+lake env lean outreach/paper/shigure/related-work/Measurements.lean
+lake env lean outreach/paper/shigure/related-work/UniqueWeights.lean
+lake env lean outreach/paper/shigure/related-work/Blocks.lean
+lake env lean outreach/paper/shigure/related-work/GroupReadout.lean
+\end{verbatim}}
+
+All six files passed verification.
+The axiom dependencies of all 40 declarations checked by \texttt{\#print axioms} at the end of each file lie within Lean's standard axioms (\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}), with no unproven assumptions (\texttt{sorry}) and no custom axioms.
+These declarations do not cover the ArchSig implementation, the correctness of observation records, or the translation to Geth.
+
+The SHA-256 digests at verification time are listed below and can be compared from the paper directory via \texttt{shasum -a 256 related-work/\allowbreak{}*.lean}:
+
+\begin{xltabular}{\linewidth}{@{}p{0.62\linewidth}L@{}}
+\toprule
+SHA-256 digest & File \\
+\midrule
+\endhead
+\small\texttt{68df03c271ea7994de5526efef903697\allowbreak{}ac9190db6a389eceb7a8b0f04a340166} & \small\texttt{related-work/Amounts.lean} \\
+\small\texttt{b0c6545dff570bf789ef13c00b64d04a\allowbreak{}0192e8f20b0db7472d25ad964fc81322} & \small\texttt{related-work/Blocks.lean} \\
+\small\texttt{250c7233f10db844c095b9f775a89dbb\allowbreak{}5903b5f567dcf302b9ba02573247433e} & \small\texttt{related-work/GroupReadout.lean} \\
+\small\texttt{16ae26264537fadd79349bc4d21e512b\allowbreak{}574bcd019c527eb818b2059056f136bf} & \small\texttt{related-work/Images.lean} \\
+\small\texttt{0932c49b028489eaa6c915f294ee18bc\allowbreak{}8ebbb2ab3c936d2c7933db3b0a12a330} & \small\texttt{related-work/Measurements.lean} \\
+\small\texttt{c0e40a35cd4e989735a73a484bf56736\allowbreak{}3ac7434c63f92df0434f0a3ef578a1c0} & \small\texttt{related-work/UniqueWeights.lean} \\
+\bottomrule
+\end{xltabular}

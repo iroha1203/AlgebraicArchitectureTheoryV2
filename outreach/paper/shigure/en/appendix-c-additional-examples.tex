@@ -1,0 +1,102 @@
+\chapter{Additional Computational Examples (Magic, Music, and Exploratory Models)}\label{app:C}
+
+This appendix records standalone applied and exploratory examples not included in Part~III (Chapters~\ref{chap:8}--\ref{chap:10}).
+Each is a small model solved with the SHIGURE engine (ArchSig~v0.6.0~\cite{ArchSig060}) to test how the solution to one question behaves when reused for another; none of these examples are included in the Geth empirical tallies of Chapter~\ref{chap:7} or the Lean formalization of Appendix~\ref{app:A}.
+Relative repository paths below are rooted at \texttt{outreach/\allowbreak{}paper/\allowbreak{}shigure/}.
+
+\section{The indelible suit ($5 \times 5$ light panel)}\label{sec:C.1}
+
+A spectator chooses one of the four suits ($\spadesuit$, $\heartsuit$, $\clubsuit$, $\diamondsuit$).
+Seeing the chosen suit and the initial board, the magician directly flips a single lamp and hands the panel to the spectator.
+The spectator may press any buttons any number of times.
+Looking only at the final board, the magician names the chosen suit.
+
+The board is $5 \times 5$, with each lamp encoded as $0$ (off) or $1$ (on); pressing a button toggles itself and its orthogonal neighbors (addition over the binary field $\mathbb{F}_2$, i.e., XOR).
+Writing $x$ for the board column vector, $p$ for the parity vector of button presses, and $M$ for the matrix whose columns record the effect of each button, the resulting board is $x + Mp$.
+Supplying the all-off-to-all-off repair condition $Mp = 0$ to ArchSig's \texttt{solve} via \texttt{applications/\allowbreak{}panel/\allowbreak{}panel.atoms}, \texttt{panel.law}, and \texttt{panel.archmap} returns four solutions: the zero vector, patterns $A$ and $B$ shown below, and their sum $A + B$ (the rightmost grid shows the XOR change added to the readout value when a single lamp is flipped, with weight $1$ assigned to $A$ and weight $2$ to $B$ as explained below).
+
+\begin{center}
+\begin{tabular}{@{}c@{\hspace{2.5em}}c@{\hspace{2.5em}}c@{}}
+Pattern $A$ & Pattern $B$ & Single-lamp flip XOR weight \\
+\addlinespace[4pt]
+$\begin{array}{@{}ccccc@{}}
+\bullet & \cdot & \bullet & \cdot & \bullet \\
+\bullet & \cdot & \bullet & \cdot & \bullet \\
+\cdot   & \cdot & \cdot   & \cdot & \cdot   \\
+\bullet & \cdot & \bullet & \cdot & \bullet \\
+\bullet & \cdot & \bullet & \cdot & \bullet
+\end{array}$
+&
+$\begin{array}{@{}ccccc@{}}
+\bullet & \bullet & \cdot & \bullet & \bullet \\
+\cdot   & \cdot   & \cdot & \cdot   & \cdot   \\
+\bullet & \bullet & \cdot & \bullet & \bullet \\
+\cdot   & \cdot   & \cdot & \cdot   & \cdot   \\
+\bullet & \bullet & \cdot & \bullet & \bullet
+\end{array}$
+&
+$\begin{array}{@{}ccccc@{}}
+3 & 2 & 1 & 2 & 3 \\
+1 & 0 & 1 & 0 & 1 \\
+2 & 2 & 0 & 2 & 2 \\
+1 & 0 & 1 & 0 & 1 \\
+3 & 2 & 1 & 2 & 3
+\end{array}$
+\end{tabular}
+\end{center}
+
+Because button~$i$ toggles lamp~$j$ if and only if button~$j$ toggles lamp~$i$, the action matrix is symmetric ($M^T = M$).
+Letting $a, b$ be the column vectors of $A$ and $B$, the condition $Ma = 0$ implies that for every button-press vector~$p$,
+\[
+a^T(x + Mp) = a^T x + (M^T a)^T p = a^T x
+\]
+(and similarly for $b$).
+In other words, \textbf{repair solutions preserving the all-off board (button-press patterns) transfer via symmetry of the action to readout positions invariant under normal operations}.
+Assigning weight~$1$ to the parity on~$A$ and weight~$2$ to the parity on~$B$ encodes the four suits.
+Since the kernel of~$M$ (the degrees of freedom preserving all-off) has dimension~$2$ and the image of~$M$ (the boards reachable by normal button presses) has dimension~$23$, pairs of boards yielding the same readout coincide exactly with pairs reachable from one another by normal operations, so the readout exhausts all information that can be preserved.
+
+\section{Drums played by rests (supplement to the 8-step rhythm)}\label{sec:C.2}
+
+We supplement the triple-hit verdict for rhythms in Section~\ref{sec:8.1} as an ArchSig computational example.
+Starting from the 8-step cyclic rhythm \texttt{11100100}, consider removing three consecutive beats while preserving the two-point correlation $C(d) = \sum_i x_i x_{i+d}$ at every distance~$d$.
+Because the original rhythm has $4$ onsets---exactly half of the $8$ steps---its complement \texttt{00011011} (swapping onsets and rests) has the same two-point correlation and contains no three consecutive beats.
+Exhaustive search over all 256 binary patterns shows that the solutions are precisely its $8$ cyclic shifts.
+
+Adding as an observation the count of triple coincidences at positions $(i, i+1, i+d)$, we find that $d = 4$ gives count~$1$ for both the original rhythm and all $8$ solutions (no separation), whereas $d = 3$ gives $0$ for the original rhythm and $1$ for all $8$ solutions, completely separating the presence of three consecutive beats.
+On the 16-pattern set sharing the same two-point correlation, observing $d = 3$ determines the presence of a triple-hit with $0$ splits, while $8$ patterns remain in each fiber so the original onset pattern still cannot be reconstructed (\texttt{compare\_\allowbreak{}fibers.py}).
+
+\section{Two repairs for the same pitch drift (chords and tuning)}\label{sec:C.3}
+
+Take major triads with frequency ratio $4:5:6$ and minor triads with ratio $10:12:15$, and require shared notes across the six chords C, Dm, Em, F, G, and Am to agree in pitch modulo octaves.
+We compare two repairs for the same pitch drift of $80/81$ (the syntonic comma), varying what is held fixed and what is allowed to change:
+
+\begin{itemize}
+\item \textbf{The C that cannot return (repairing by extending the progression).}
+  Preserving adjacent shared notes along $\mathrm{C} \to \mathrm{F} \to \mathrm{Dm} \to \mathrm{G} \to \mathrm{C}$ lands on a final C pitched at $80/81$ of the initial C.
+  Keeping the first half fixed, we searched continuations returning to the original C within 5 transitions under the rules that adjacent chords must be distinct and share a common tone, and that no chord may immediately return to the chord two steps earlier (including across the loop seam).
+  Among 19 candidates, only \textbf{$\mathrm{Em} \to \mathrm{G} \to \mathrm{Dm} \to \mathrm{Am} \to \mathrm{C}$} contributes the reciprocal factor $81/80$ and restores the original pitch.
+  Dropping only the two-step no-return rule and re-enumerating yields 7 pitch-restoring continuations out of 133, including the reverse progression $\mathrm{G} \to \mathrm{Dm} \to \mathrm{F} \to \mathrm{C}$.
+\item \textbf{Breathing at D (repairing by relaxing one chord pair).}
+  Assign a single root pitch to each chord, require shared-tone agreement across all chord pairs available on the instrument, and allow relaxing a single pair.
+  With the four chords C, Am, Dm, and G, relaxing any of the four pairs suffices; adding both F and Em to the instrument closes alternate constraint loops (such as C--F--Am), leaving only the single option of shifting the pitch of D between Dm and G.
+  Chords never played in the piece thus narrow the tuning choices of the instrument as a whole.
+\end{itemize}
+
+\section{Exploratory examples (self-portraits and movie staircases)}\label{sec:C.4}
+
+We record two exploratory examples not used in the main argument; standalone reproduction input bundles are not included for these two items.
+
+\begin{itemize}
+\item \textbf{Self-portraits.}
+  In the template ``Snow paints~$\square$. Moon paints~$\square$. Flower paints~$\square$.'', consider all 27 assignments in which each of Snow, Moon, and Flower paints one of the three.
+  Recording only adjacent word pairs ensuring that all three are painted once leaves 6 solutions; forbidding self-portraits reduces this to 2 solutions; adding the fragment ``Snow ... Moon'' from ``Snow paints Moon'' pins down a unique solution (finite solving cross-checked against all 27 candidates).
+\item \textbf{Movie staircases.}
+  Given a script in which every cut along two loops $A \to B \to C \to A$ and $A \to B \to D \to A$ climbs by 1 floor, repair the elevation changes so that every location has a consistent height.
+  When elevation changes may vary over the rationals, Ariadne produces 5 inclusion-minimal change scopes, including the single shared cut.
+  If $D \to A$ instead climbs by 2 floors, the two loops demand conflicting values on the shared cut, raising the minimum to 2 cuts with 8 inclusion-minimal scopes.
+\end{itemize}
+
+\section{Scope of verification and reproduction}\label{sec:C.5}
+
+Detailed notes for Sections~\ref{sec:C.1}--\ref{sec:C.3} together with remarks on the WebAssembly prototype appear in \texttt{applications/\allowbreak{}README.md}, and the original notes for Section~\ref{sec:C.4} appear in \texttt{applications/\allowbreak{}experiments.md}.
+Sections~\ref{sec:C.1}--\ref{sec:C.3} can be verified in \texttt{outreach/\allowbreak{}paper/\allowbreak{}shigure/\allowbreak{}applications/} using Python~3.10 or later and \texttt{check.py}; passing \texttt{--archsig} with ArchSig~v0.6.0 re-solves and cross-checks the four solutions of the $5 \times 5$ light panel.

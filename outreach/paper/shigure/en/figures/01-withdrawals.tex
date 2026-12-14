@@ -1,0 +1,86 @@
+% Where can the withdrawal be credited?
+% Redrawn in TikZ from ../../figures/01-withdrawals.svg.
+\begin{tikzpicture}[
+    x=1mm, y=1mm,
+    arr/.style={-{Stealth[length=4.5pt]}, semithick, draw=black!65},
+    lane/.style={rounded corners=1.2mm, fill=black!4, draw=black!45, semithick},
+    branch/.style={rounded corners=1.2mm, fill=cyan!40!black, draw=cyan!40!black},
+    shared/.style={rounded corners=1.2mm, fill=teal!65!black, draw=teal!65!black},
+    sharedwrap/.style={rounded corners=1.6mm, fill=teal!6, draw=teal!55!black!65, semithick},
+    head/.style={font=\small\bfseries, text=black!88, anchor=west},
+    tag/.style={font=\small\bfseries, text=cyan!45!black},
+    site/.style={font=\small\bfseries, text=white},
+    body/.style={font=\small, text=black!85}
+  ]
+  % Before / After summary
+  \node[head] at (0,68) {Before};
+  \node[body] at (44,68) {No withdrawal list};
+  \draw[arr] (63,68) -- (91,68);
+  \node[body] at (119,68) {No credit to the account};
+  \draw[black!25] (0,62.5) -- (148,62.5);
+
+  \node[head] at (0,57) {After};
+  \node[body] at (44,57) {One withdrawal};
+  \draw[arr] (63,57) -- (91,57);
+  \node[body] at (119,57) {Credit 42 Gwei on each path};
+
+  % Column tags
+  \node[tag] at (39,47)  {After transactions};
+  \node[tag] at (68,47)  {Local code};
+  \node[tag] at (90,47)  {Entry};
+  \node[tag] at (112,47) {Finalize};
+  \node[tag] at (136,47) {Result};
+
+  % Generation & Replay lanes
+  \node[head] at (0,37) {Generation};
+  \node[head] at (0,21) {Replay};
+
+  \draw[lane] (26,32.5) rectangle (52,41.5);
+  \draw[lane] (26,16.5) rectangle (52,25.5);
+  \node[body] at (39,37) {Balance $B$};
+  \node[body] at (39,21) {Balance $B$};
+
+  \draw[arr] (52,37) -- (62,37);
+  \draw[arr] (52,21) -- (62,21);
+
+  \draw[branch] (62,32.5) rectangle (74,41.5);
+  \draw[branch] (62,16.5) rectangle (74,25.5);
+  \node[site] at (68,37) {$G$};
+  \node[site] at (68,21) {$V$};
+
+  \draw[arr] (74,37) -- (86,37);
+  \draw[arr] (74,21) -- (86,21);
+
+  \node[body] at (90,37) {$x$};
+  \node[body] at (90,21) {$y$};
+
+  \draw[arr] (94,37) -- (102,37);
+  \draw[arr] (94,21) -- (102,21);
+
+  % Shared Finalize block
+  \draw[sharedwrap] (102,15) rectangle (122,43);
+  \draw[shared] (106,33) rectangle (118,41);
+  \draw[shared] (106,17) rectangle (118,25);
+  \node[site] at (112,37) {$C$};
+  \node[site] at (112,21) {$C$};
+  \node[font=\small\bfseries, text=cyan!45!black] at (112,29) {Same code};
+
+  \draw[arr] (122,37) -- (131,37);
+  \draw[arr] (122,21) -- (131,21);
+
+  \node[body] at (136,37) {$F_G$};
+  \node[body] at (136,21) {$F_V$};
+
+  % Bottom legend
+  \draw[black!25] (0,11) -- (148,11);
+
+  \draw[shared] (0,2) rectangle (16,7.5);
+  \node[font=\small\bfseries, text=white] at (8,4.75) {$C$};
+  \node[body] at (66,4.75)  {Credit inside Finalize};
+  \node[body] at (122,4.75) {$x = y = B$};
+
+  \draw[branch] (0,-5.5) rectangle (16,0);
+  \node[font=\small\bfseries, text=white] at (8,-2.75) {$GV$};
+  \node[body] at (66,-2.75)  {Credit before each call};
+  \node[body] at (122,-2.75) {$x = y = B + 42$\,Gwei};
+\end{tikzpicture}

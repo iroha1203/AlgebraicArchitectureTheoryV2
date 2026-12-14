@@ -1,0 +1,64 @@
+% Chapter 4 at a glance.
+% Redrawn in TikZ from ../../figures/04-ariadne.svg.
+\begin{tikzpicture}[
+    x=1mm, y=1mm,
+    arr/.style={-{Stealth[length=4.5pt]}, semithick, draw=black!65},
+    line/.style={semithick, draw=black!65},
+    hdrbox/.style={rounded corners=1.5mm, fill=cyan!40!black, draw=cyan!40!black},
+    leftbox/.style={rounded corners=1.5mm, fill=teal!8, draw=teal!55!black!65, semithick},
+    rightbox/.style={rounded corners=1.5mm, fill=violet!8, draw=violet!55!black!60, semithick},
+    botbox/.style={rounded corners=1.5mm, fill=white, draw=cyan!40!black, semithick},
+    sec/.style={font=\small\bfseries, text=cyan!45!black},
+    secw/.style={font=\small\bfseries, text=teal!20!white},
+    name/.style={font=\small\bfseries, text=black!88},
+    body/.style={font=\small, text=black!82, align=center}
+  ]
+  % Top banner
+  \draw[hdrbox] (0,76) rectangle (148,90);
+  \node[secw] at (74,85.8) {\S\S\,4.1--4.2 $\cdot$ REPAIRS AND CHANGES OF COORDINATES};
+  \node[font=\small\bfseries, text=white] at (74,79.8)
+    {$C$ affects both paths. $G$ affects generation. $V$ affects replay.};
+
+  % Subtitle
+  \node[sec]  at (74,70.5) {\S\,4.3 $\cdot$ KEEP THE EQUATIONS FOR BOTH PATHS};
+  \node[body] at (74,65.2) {Recover local solutions after choosing which operations may change.};
+
+  % Branching arrows
+  \draw[line] (74,62) -- (74,58.5);
+  \draw[arr]  (74,58.5) -| (35.5,54);
+  \draw[arr]  (74,58.5) -| (112.5,54);
+
+  % Left box: Fix current defect
+  \draw[leftbox] (0,32) rectangle (71,54);
+  \node[sec]  at (35.5,49.5) {\S\,4.4 $\cdot$ FIX THE CURRENT DEFECT};
+  \node[body] at (35.5,43.2) {Both paths lack one credit.};
+  \node[font=\small\bfseries, text=teal!65!black] at (35.5,36.5)
+    {Allow $C$ or allow both $G$ and $V$};
+
+  % Right box: Vary requirement
+  \draw[rightbox] (77,32) rectangle (148,54);
+  \node[font=\small\bfseries, text=violet!60!black] at (112.5,49.5)
+    {\S\,4.5 $\cdot$ VARY THE REQUIREMENT};
+  \node[body] at (112.5,43.2) {Only generation needs an increase.};
+  \node[font=\small\bfseries, text=violet!60!black] at (112.5,36.5)
+    {Allow $G$ or allow both $C$ and $V$};
+
+  % Merging arrows
+  \draw[line] (35.5,32)  |- (74,28.5);
+  \draw[line] (112.5,32) |- (74,28.5);
+  \draw[arr]  (74,28.5) -- (74,25);
+
+  % Bottom box
+  \draw[botbox] (0,-4) rectangle (148,25);
+  \node[sec] at (74,20.5) {\S\,4.6 $\cdot$ WHAT MUST WE KNOW IF ONLY $C$ CAN CHANGE?};
+  \draw[black!25, semithick] (74,17.5) -- (74,5.5);
+  \draw[black!25, semithick] (4,4.5)   -- (144,4.5);
+
+  \node[name] at (37,14)  {Decide feasibility};
+  \node[body] at (37,8.5) {Are the two requested changes equal?};
+  \node[name] at (111,14)  {Give a correction};
+  \node[body] at (111,8.5) {If so, what is their common value?};
+
+  \node[body] at (74,0)
+    {\S\,4.7 $\cdot$ Freezing operations can restrict coordinates, remove designs or require more data.};
+\end{tikzpicture}

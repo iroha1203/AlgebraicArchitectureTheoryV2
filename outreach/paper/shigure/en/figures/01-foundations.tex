@@ -1,0 +1,57 @@
+% Chapter 1 at a glance.
+% Redrawn in TikZ from ../../figures/01-foundations.svg.
+\begin{tikzpicture}[
+    x=1mm, y=1mm,
+    arr/.style={-{Stealth[length=4.5pt]}, semithick, draw=black!65},
+    line/.style={semithick, draw=black!65},
+    hdrbox/.style={rounded corners=1.5mm, fill=cyan!40!black, draw=cyan!40!black},
+    leftbox/.style={rounded corners=1.5mm, fill=teal!6, draw=teal!55!black!65, semithick},
+    rightbox/.style={rounded corners=1.5mm, fill=black!4, draw=black!45, semithick},
+    botbox/.style={rounded corners=1.5mm, fill=white, draw=cyan!40!black, semithick},
+    sec/.style={font=\small\bfseries, text=cyan!45!black},
+    secw/.style={font=\small\bfseries, text=teal!20!white},
+    name/.style={font=\small\bfseries, text=black!88},
+    body/.style={font=\small, text=black!82, align=center}
+  ]
+  % Top banner
+  \draw[hdrbox] (0,72) rectangle (148,86);
+  \node[secw] at (74,81.8) {\S\S\,1.1--1.2 $\cdot$ ATOMS AND LAWS};
+  \node[font=\small\bfseries, text=white] at (74,76) {Which structures satisfy the required Laws?};
+
+  % Subtitle
+  \node[body] at (74,65.5) {\S\S\,1.3--1.4 $\cdot$ Comparing models and changing coefficients};
+
+  % Branching arrows
+  \draw[line] (74,62) -- (74,58.5);
+  \draw[arr]  (74,58.5) -| (35.5,54);
+  \draw[arr]  (74,58.5) -| (112.5,54);
+
+  % Left branch: Fixed structure
+  \draw[leftbox] (0,28) rectangle (71,54);
+  \node[sec]  at (35.5,49.5) {\S\,1.5 $\cdot$ USED IN CHAPTER 2};
+  \node[name] at (35.5,43.5) {Fixed structure};
+  \node[body] at (35.5,34.8) {The values of quantities are coordinates\\on an affine scheme.};
+
+  % Right branch: Varying structures
+  \draw[rightbox] (77,28) rectangle (148,54);
+  \node[sec]  at (112.5,49.5) {\S\S\,1.6--1.8};
+  \node[name] at (112.5,43.5) {Varying structures};
+  \node[body] at (112.5,34.8) {A stack records isomorphisms.\\Relative Spec adds quantities.};
+
+  % Merging arrows
+  \draw[line] (35.5,28)  |- (74,24);
+  \draw[line] (112.5,28) |- (74,24);
+  \draw[arr]  (74,24) -- (74,20);
+
+  % Bottom box: Observation fibers
+  \draw[botbox] (0,-10) rectangle (148,20);
+  \node[sec]  at (74,15.8) {\S\,1.9 $\cdot$ OBSERVATION FIBERS};
+  \node[body] at (74,10.5) {Group realizations that give the same observation.};
+  \draw[black!25, semithick] (4,6.5) -- (144,6.5);
+  \draw[black!25, semithick] (74,6.5) -- (74,-8);
+
+  \node[name] at (37,1.8)  {Decision};
+  \node[body] at (37,-4.2) {Is the answer constant on each fiber?};
+  \node[name] at (111,1.8)  {Repair};
+  \node[body] at (111,-4.2) {Does one edit work for the entire fiber?};
+\end{tikzpicture}

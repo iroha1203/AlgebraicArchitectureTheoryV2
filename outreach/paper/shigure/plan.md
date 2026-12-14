@@ -349,3 +349,32 @@ C だけを変更できるとき、左辺は `(u_C,u_C)` になる。両経路�
 - 表8（第10章）　序論で導入した対象と問いの二軸に沿って、問いを結ぶ条件と反例を示す。
 
 題材・比較手順は[実験計画](experiment.md)、仮定と根拠は[主張と証拠の対応](claims.md)で管理する。
+
+## 公開手順（Zenodo と arXiv）
+
+公開先は **Zenodo** と **arXiv** とする。Zenodo はディレクトリ構造を保持できないため、単一レコードへは次の 3 ファイル構成でアップロードする（Rising Sea / SAGA の運用規律に準拠）。
+
+| ファイル名 | 内容 | 役割 |
+| --- | --- | --- |
+| `shigure-paper.pdf` | `paper.py build` で生成した完成 PDF | Zenodo 上での閲覧用 |
+| `shigure-latex-source.zip` | `paper.py package outreach/paper/shigure/paper.json` の出力 | 論文の LaTeX ソース（arXiv 投稿用と同一） |
+| `shigure-reproduction-assets.zip` | `geth/`, `applications/`, `related-work/`, `claims.md`, `experiment.md`, `compare_fibers.py`, `references.csv`, `ai-use.md`, `SHA256SUMS.txt` | CSV・スクリプト・音声・追加 Lean ファイル一式（ルート直下に展開される構成とし、論文中の相対パスと一致させる） |
+
+### リンクと DOI を噛み合わせる手順
+
+arXiv 版 PDF に相対ファイルリンクを埋め込むとリンク切れになるため、英語 LaTeX 原稿（[en/](en/README.md)）ではすべての `\href` を `https://` に統一し、再現用アセットは Zenodo 再現アーカイブ内のパス（`\texttt{...}`）として記述している。公開時は次の順で進める。
+
+1. **Zenodo で DOI を事前予約（Reserve DOI）する。**
+   新規デポジット作成画面で「Reserve DOI」を押し、公開前に version DOI（`10.5281/zenodo.XXXXXXX`）を確定させる。
+2. **確定した Zenodo DOI を TeX に反映し、最終ビルドとパッケージ化を行う。**
+   [en/00-notation.tex](en/00-notation.tex)（P.4）および [en/appendix-b-reproduction.tex](en/appendix-b-reproduction.tex)（冒頭）の `companion Zenodo deposit` に `\href{https://doi.org/10.5281/zenodo.XXXXXXX}{...}` を追記し、以下を実行する。
+   ```bash
+   python3 outreach/paper/_tools/paper.py check outreach/paper/shigure/paper.json
+   python3 outreach/paper/_tools/paper.py build outreach/paper/shigure/paper.json --out .tmp/paper-shigure-release
+   python3 outreach/paper/_tools/paper.py check outreach/paper/shigure/paper.json --pdf .tmp/paper-shigure-release/build/main.pdf
+   python3 outreach/paper/_tools/paper.py package outreach/paper/shigure/paper.json --out .tmp/paper-shigure-source
+   ```
+3. **Zenodo へ 3 ファイルをアップロードして Publish する。**
+   `shigure-paper.pdf`、`shigure-latex-source.zip`、`shigure-reproduction-assets.zip`（`.DS_Store` や `__pycache__` を除外して作成）を予約済みレコードに上げ、プレビューでファイル数と一覧を確認してから公開する。
+4. **arXiv へ投稿する。**
+   手順 2 で生成した `shigure-latex-source.zip` を arXiv にアップロードし、Abstract 欄に [en/arxiv-abstract.txt](en/arxiv-abstract.txt)（1,920 文字以内・ASCII のみ）を貼り付ける。arXiv のプレビュー PDF で数式・図表・Zenodo DOI リンクを目視確認して完了する。

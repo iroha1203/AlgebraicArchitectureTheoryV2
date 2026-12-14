@@ -1,0 +1,77 @@
+% Nine questions about software evolution.
+% Redrawn in TikZ from ../../figures/02-questions.svg.
+\begin{tikzpicture}[
+    x=1mm, y=1mm,
+    arr/.style={-{Stealth[length=4.5pt]}, semithick, draw=black!65},
+    line/.style={semithick, draw=black!65},
+    qbox/.style={rounded corners=1.5mm, fill=black!4, draw=black!45, semithick},
+    fbox/.style={rounded corners=1.5mm, fill=cyan!40!black, draw=cyan!40!black},
+    cbox/.style={rounded corners=1.5mm, fill=teal!6, draw=teal!55!black!65, semithick},
+    qnum/.style={font=\small\bfseries, text=cyan!45!black},
+    fnum/.style={font=\small\bfseries, text=teal!20!white},
+    qtxt/.style={font=\small, text=black!85, align=center},
+    ftxt/.style={font=\small, text=white, align=center},
+    ctxt/.style={font=\small\bfseries, text=teal!60!black, align=center}
+  ]
+  % Row 1: Q1, Q2, Q3
+  \draw[qbox] (0,66) rectangle (42,82);
+  \node[qnum] at (21,78.8) {Q1};
+  \node[qtxt] at (21,71.5) {What must we\\preserve?};
+
+  \draw[qbox] (53,66) rectangle (95,82);
+  \node[qnum] at (74,78.8) {Q2};
+  \node[qtxt] at (74,71.5) {Which requirements\\are violated?};
+
+  \draw[qbox] (106,66) rectangle (148,82);
+  \node[qnum] at (127,78.8) {Q3};
+  \node[qtxt] at (127,71.5) {What must we\\observe?};
+
+  % Row 2: Q6, Q4 (focus), Q5
+  \draw[qbox] (0,44) rectangle (42,60);
+  \node[qnum] at (21,56.8) {Q6};
+  \node[qtxt] at (21,49.5) {What must teams\\share?};
+
+  \draw[fbox] (53,44) rectangle (95,60);
+  \node[fnum] at (74,56.8) {Q4};
+  \node[ftxt] at (74,49.5) {Which changes\\suffice for repair?};
+
+  \draw[qbox] (106,44) rectangle (148,60);
+  \node[qnum] at (127,56.8) {Q5};
+  \node[qtxt] at (127,49.5) {Can we adapt to\\new requirements?};
+
+  % Row 3: Q7, Evaluate, Run Geth
+  \draw[qbox] (0,22) rectangle (42,38);
+  \node[qnum] at (21,34.8) {Q7};
+  \node[qtxt] at (21,27.5) {Can we combine\\parallel changes?};
+
+  \draw[cbox] (53,22) rectangle (95,38);
+  \node[ctxt] at (74,33)   {Evaluate the model};
+  \node[qtxt] at (74,26.8) {Predicted balances};
+
+  \draw[cbox] (106,22) rectangle (148,38);
+  \node[ctxt] at (127,33)   {Run Geth with the repair};
+  \node[qtxt] at (127,26.8) {Measured balances};
+
+  % Row 4: Q8, Q9 (focus)
+  \draw[qbox] (0,0) rectangle (42,16);
+  \node[qnum] at (21,12.8) {Q8};
+  \node[qtxt] at (21,5.5)  {Can we migrate\\in stages?};
+
+  \draw[fbox] (79.5,0) rectangle (121.5,16);
+  \node[fnum] at (100.5,12.8) {Q9};
+  \node[ftxt] at (100.5,5.5)  {Do predictions match\\measurements?};
+
+  % Connecting arrows
+  \draw[arr]  (42,74)  -- (53,74);
+  \draw[arr]  (95,74)  -- (106,74);
+  \draw[arr]  (74,66)  -- (74,60);
+  \draw[arr]  (127,66) -- (127,63) -| (87,60);
+  \draw[arr]  (53,52)  -- (42,52);
+  \draw[arr]  (95,52)  -- (106,52);
+  \draw[arr]  (21,44)  -- (21,38);
+  \draw[arr]  (21,22)  -- (21,16);
+  \draw[arr]  (74,44)  -- (74,38);
+  \draw[arr]  (74,41)  -| (127,38);
+  \draw[line] (74,22)  -- (74,19) -- (127,19) -- (127,22);
+  \draw[arr]  (100.5,19) -- (100.5,16);
+\end{tikzpicture}

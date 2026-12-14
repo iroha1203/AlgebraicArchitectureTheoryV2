@@ -1,0 +1,63 @@
+% Decoding two edits from one block.
+% Redrawn in TikZ from ../../figures/03-decoding.svg.
+\begin{tikzpicture}[
+    x=1mm, y=1mm,
+    arr/.style={-{Stealth[length=4.5pt]}, semithick, draw=black!65},
+    hdr/.style={rounded corners=1.5mm, fill=cyan!40!black, draw=cyan!40!black},
+    col1/.style={rounded corners=1.5mm, fill=teal!8, draw=none},
+    col2/.style={rounded corners=1.5mm, fill=violet!8, draw=none},
+    edit1/.style={rounded corners=1.5mm, fill=teal!65!black, draw=teal!65!black},
+    edit2/.style={rounded corners=1.5mm, fill=violet!60!black, draw=violet!60!black},
+    lbl/.style={font=\small\bfseries, text=black!70},
+    num/.style={font=\normalsize\bfseries},
+    body/.style={font=\small, text=black!85}
+  ]
+  % Top banner
+  \draw[hdr] (0,56) rectangle (148,65);
+  \node[font=\small\bfseries, text=white] at (74,60.5)
+    {One block, one account, two withdrawals};
+
+  % Column backgrounds
+  \fill[col1] (48,13) rectangle (95,53);
+  \fill[col2] (99,13) rectangle (146,53);
+
+  % Column headings
+  \node[lbl] at (22,49) {BALANCE INCREASE};
+  \node[font=\small\bfseries, text=teal!65!black]   at (71.5,49)  {ITEM 1 $\cdot$ 1 GWEI};
+  \node[font=\small\bfseries, text=violet!60!black] at (122.5,49) {ITEM 2 $\cdot$ 3 GWEI};
+
+  % Horizontal dividers
+  \draw[black!25] (2,45) -- (146,45);
+  \draw[black!25] (2,33.5) -- (146,33.5);
+  \draw[black!25] (2,23) -- (146,23);
+
+  % Row 1: Generation
+  \node[body] at (22,39) {Generation $\cdot$ 4 Gwei};
+  \node[num, text=black!80]       at (45,39)    {$=$};
+  \node[num, text=teal!65!black]  at (71.5,39)  {$1 \times 1$};
+  \node[num, text=black!80]       at (97,39)    {$+$};
+  \node[num, text=violet!60!black] at (122.5,39) {$1 \times 3$};
+
+  % Row 2: Replay
+  \node[body] at (22,28) {Replay $\cdot$ 6 Gwei};
+  \node[num, text=black!80]       at (45,28)    {$=$};
+  \node[num, text=teal!65!black]  at (71.5,28)  {$0 \times 1$};
+  \node[num, text=black!80]       at (97,28)    {$+$};
+  \node[num, text=violet!60!black] at (122.5,28) {$2 \times 3$};
+
+  % Row 3: Counts by path
+  \node[lbl] at (22,18) {COUNTS BY PATH};
+  \node[num, text=teal!65!black]   at (71.5,18)  {$(1, 0)$};
+  \node[num, text=violet!60!black] at (122.5,18) {$(1, 2)$};
+
+  % Arrows to minimum edits
+  \draw[arr] (71.5,13)  -- (71.5,9);
+  \draw[arr] (122.5,13) -- (122.5,9);
+
+  % Bottom row: Minimum edits
+  \node[lbl] at (22,4.5) {MINIMUM EDIT};
+  \draw[edit1] (48,0) rectangle (95,9);
+  \node[font=\small\bfseries, text=white] at (71.5,4.5) {Add $V$};
+  \draw[edit2] (99,0) rectangle (146,9);
+  \node[font=\small\bfseries, text=white] at (122.5,4.5) {Remove $V$};
+\end{tikzpicture}

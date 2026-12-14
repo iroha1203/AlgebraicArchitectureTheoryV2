@@ -1,0 +1,31 @@
+In software development, design, test design, verification and repair, and
+specification change are often treated in separate frameworks, so analysis from
+an earlier stage fails to carry over to the next decision. In this paper we use
+\textbf{SHIGURE}, the edition of Algebraic Architecture Theory (AAT) that
+introduces schemes and stacks, to formulate structures, quantities, and
+permitted changes from a family of required rules (Laws) as a single geometric
+space. Contrasting observations with permitted edit operations on this same
+space determines when a repair can be chosen without uniquely identifying the
+implementation candidate, and conversely enables both the search for test inputs
+sufficient to prescribe a repair and the decision of whether an existing design
+can be retained under a specification change.
+
+Using \textbf{ArchSig}, a Rust command-line tool implementing part of the
+theory, we trace the withdrawal processing (EIP-4895) of the Ethereum client
+Geth from diagnosis through re-verification. In a model where three credit sites
+spanning the block-generation and replay paths are toggled independently per
+withdrawal item, when only the total balance increment on each path for a single
+recipient account is read once, we prove that the amount sequences that always
+identify the number of anomalies coincide with those that prescribe a
+minimum-cost edit (with minimum total amount $(3^n-1)/2$ Gwei for $n$ items).
+On a fault-injectable test implementation of Geth, we select minimum edits using
+ArchSig candidates and auxiliary procedures, and verify that the post-edit
+outputs agree with the EIP-4895 introduction version. We further extend the
+conditions for observation, division of labor, composition, and higher-order
+deformation to rhythms, clocks, audio mixers, and linkages, clarifying the
+separation between fixed and adaptive tests and the conditions under which a
+first-order deformation encounters an obstruction at second order.
+
+\medskip
+\noindent\textbf{Keywords:} software architecture, software evolution,
+algebraic geometry, observation, repair, test design.

@@ -1,0 +1,145 @@
+% Information used across questions.
+% Redrawn in TikZ from ../../figures/04-reuse.svg.
+\resizebox{\linewidth}{!}{\begin{tikzpicture}[
+    x=1.18mm, y=1.18mm,
+    hdr/.style={font=\small\bfseries, text=white},
+    grp/.style={font=\small\bfseries, text=black!85, anchor=west},
+    src/.style={font=\small\bfseries, text=black!65},
+    cell/.style={rounded corners=0.9mm, fill=white, draw=black!12},
+    hicell/.style={rounded corners=0.9mm, fill=teal!18, draw=teal!40},
+    dir/.style={font=\small\bfseries, text=teal!65!black},
+    chk/.style={font=\small\bfseries, text=blue!55!black},
+    trn/.style={font=\small\bfseries, text=orange!65!black},
+    num/.style={font=\small, text=black!85},
+    note/.style={font=\small, anchor=west}
+  ]
+  % Header bar
+  \fill[rounded corners=1.2mm, fill=cyan!40!black] (0,89) rectangle (148,96);
+  \node[hdr] at (11,92.5)  {Item};
+  \node[hdr] at (28,92.5)  {From};
+  \node[hdr] at (42,92.5)  {Q2};
+  \node[hdr] at (56,92.5)  {Q3};
+  \node[hdr] at (70,92.5)  {Q4};
+  \node[hdr] at (84,92.5)  {Q5};
+  \node[hdr] at (98,92.5)  {Q6};
+  \node[hdr] at (112,92.5) {Q7};
+  \node[hdr] at (126,92.5) {Q8};
+  \node[hdr] at (140,92.5) {Q9};
+
+  % --- Group 1: Observations ---
+  \fill[black!4]  (0,66) rectangle (148,88);
+  \fill[black!10] (0,59) rectangle (148,66);
+  \node[grp] at (2,84.3) {Observations};
+
+  % Obs from Q2 (y=80.8..87.6, center 84.2)
+  \node[src] at (28,84.2) {Q2};
+  \draw[cell] (49.5,80.8) rectangle (62.5,87.6);
+  \node[dir] at (56,85.7) {182 D};
+  \node[chk] at (56,82.6) {2 R};
+  \draw[cell] (63.5,80.8) rectangle (76.5,87.6);
+  \node[dir] at (70,84.2) {67 D};
+  \draw[cell] (77.5,80.8) rectangle (90.5,87.6);
+  \node[dir] at (84,85.7) {162 D};
+  \node[trn] at (84,82.6) {20 T};
+  \draw[cell] (91.5,80.8) rectangle (104.5,87.6);
+  \node[chk] at (98,84.2) {48 R};
+  \draw[cell] (105.5,80.8) rectangle (118.5,87.6);
+  \node[chk] at (112,84.2) {24 R};
+
+  % Obs from Q6 (y=73.6..80.4, center 77.0)
+  \node[src] at (28,77.0) {Q6};
+  \draw[cell] (105.5,73.6) rectangle (118.5,80.4);
+  \node[chk] at (112,77.0) {704 R};
+
+  % Obs from Q7 (y=66.4..73.2, center 69.8)
+  \node[src] at (28,69.8) {Q7};
+  \draw[cell] (133.5,66.4) rectangle (146.5,73.2);
+  \node[chk] at (140,69.8) {9,360 R};
+
+  % Obs New (y=59..66, center 62.5)
+  \node[src] at (28,62.5)  {New};
+  \node[num] at (42,62.5)  {774};
+  \node[num] at (56,62.5)  {0};
+  \node[num] at (70,62.5)  {0};
+  \node[num] at (84,62.5)  {0};
+  \node[num] at (98,62.5)  {1,362};
+  \node[num] at (112,62.5) {8,632};
+  \node[num] at (126,62.5) {156};
+  \node[num] at (140,62.5) {24};
+
+  % --- Group 2: Rules ---
+  \fill[black!4]  (0,35) rectangle (148,57);
+  \fill[black!10] (0,28) rectangle (148,35);
+  \node[grp] at (2,53.2) {Rules};
+
+  % Rules from Q1 (y=49.8..56.6, center 53.2)
+  \node[src] at (28,53.2) {Q1};
+  \draw[cell] (35.5,49.8) rectangle (48.5,56.6);
+  \node[dir] at (42,53.2) {2 D};
+  \draw[cell] (63.5,49.8) rectangle (76.5,56.6);
+  \node[dir] at (70,53.2) {2 D};
+  \draw[cell] (77.5,49.8) rectangle (90.5,56.6);
+  \node[trn] at (84,53.2) {3 T};
+  \draw[cell] (91.5,49.8) rectangle (104.5,56.6);
+  \node[trn] at (98,53.2) {1 T};
+  \draw[cell] (105.5,49.8) rectangle (118.5,56.6);
+  \node[dir] at (112,53.2) {2 D};
+
+  % Rules from Q4 (y=42.6..49.4, center 46.0)
+  \node[src] at (28,46.0) {Q4};
+  \draw[cell] (77.5,42.6) rectangle (90.5,49.4);
+  \node[trn] at (84,46.0) {2 T};
+  \draw[cell] (105.5,42.6) rectangle (118.5,49.4);
+  \node[dir] at (112,47.5) {1 D};
+  \node[trn] at (112,44.4) {2 T};
+
+  % Rules from Q7 (y=35.4..42.2, center 38.8)
+  \node[src] at (28,38.8) {Q7};
+  \draw[cell] (133.5,35.4) rectangle (146.5,42.2);
+  \node[dir] at (140,38.8) {2 D};
+
+  % Rules New (y=28..35, center 31.5)
+  \node[src] at (28,31.5)  {New};
+  \node[num] at (42,31.5)  {0};
+  \node[num] at (56,31.5)  {1};
+  \node[num] at (70,31.5)  {2};
+  \node[num] at (84,31.5)  {6};
+  \node[num] at (98,31.5)  {14};
+  \node[num] at (112,31.5) {0};
+  \node[num] at (126,31.5) {18};
+  \node[num] at (140,31.5) {0};
+
+  % --- Group 3: Results ---
+  \fill[black!4]  (0,11.5) rectangle (148,26);
+  \fill[black!10] (0,4.5)  rectangle (148,11.5);
+  \node[grp] at (2,22.2) {Results};
+
+  % Results from Q4 (y=18.8..25.6, center 22.2)
+  \node[src] at (28,22.2) {Q4};
+  \draw[hicell] (77.5,18.8) rectangle (90.5,25.6);
+  \node[dir] at (84,22.2) {1 D};
+
+  % Results from Q7 (y=11.8..18.6, center 15.2)
+  \node[src] at (28,15.2) {Q7};
+  \draw[hicell] (133.5,11.8) rectangle (146.5,18.6);
+  \node[dir] at (140,15.2) {756 D};
+
+  % Results New (y=4.5..11.5, center 8.0)
+  \node[src] at (28,8.0)  {New};
+  \node[num] at (42,8.0)  {48};
+  \node[num] at (56,8.0)  {6};
+  \node[num] at (70,8.0)  {20};
+  \node[num] at (84,8.0)  {160};
+  \node[num] at (98,8.0)  {128};
+  \node[num] at (112,8.0) {1,596};
+  \node[num] at (126,8.0) {19};
+  \node[num] at (140,8.0) {2,408};
+
+  % Legend
+  \node[note, text=teal!65!black]   at (2,-1)  {\textbf{D}\; Direct use};
+  \node[note, text=blue!55!black]   at (32,-1) {\textbf{R}\; Rechecked};
+  \node[note, text=orange!65!black] at (62,-1) {\textbf{T}\; Transformed};
+  \node[note, text=black!80]        at (95,-1) {\textbf{New}\; No earlier source};
+  \node[note, text=black!75]        at (2,-6)
+    {Only sources with recorded transfers are shown. Blank cells indicate no recorded transfer.};
+\end{tikzpicture}}

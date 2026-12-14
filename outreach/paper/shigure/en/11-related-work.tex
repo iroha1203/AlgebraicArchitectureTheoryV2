@@ -1,0 +1,127 @@
+\chapter*{Related Work}
+\addcontentsline{toc}{chapter}{Related Work}
+
+Under the SHIGURE framework, which introduces schemes and stacks into Algebraic Architecture Theory (AAT), this paper connects diagnosis, repair, task division, composition, migration, and test design accompanying a specification change on a single geometry.
+Among the preceding works \emph{Rising Sea}~\cite{RisingSea} and \emph{SAGA}~\cite{SAGA}, the former established the foundational theory for comparing designs by specifying observations and operations to be preserved, while the latter formulated the condition for part-by-part repairs to be globally compatible as cohomology.
+The distinctive feature of the present paper is that it connects these theories to an implementation (ArchSig~\cite{ArchSig060}) and a single open-source software case study (EIP-4895~\cite{EIP4895} in Geth~\cite{GethPre,GethIntro}), and simultaneously broadens the subject matter to other domains in order to isolate the hypotheses that sustain the links among questions.
+
+Below we organize the correspondence with prior work according to the main questions treated in Parts~I--III.
+Throughout, we distinguish known mathematical results, applications to specific subjects, and the propositions and empirical findings newly established in this paper.
+
+\section{Observational diagnosability and sufficiency of decisions}\label{sec:R.1}
+
+The criterion of whether a desired answer remains constant on a pair of realizations returning the same observed value (an observation fiber) corresponds directly to prior work in diagnosis and decision making.
+
+\paragraph{Diagnosability and preconditions for repair.}
+Pucel et al.~\cite[Definitions~4 and~5, \S4, \S5.3]{Pucel08} formulated diagnosability as the condition that the truth value of a target property does not split across states yielding the same observation (equivalently, that the set of states satisfying the property is a union of observational equivalence classes).
+They further distinguished identifying the fault type from knowing whether the precondition of a specific repair is satisfied.
+Proposition~\ref{prop:1.14} of this paper (constancy of an answer on observation fibers) coincides with this criterion when the question is Boolean.
+
+\paragraph{Common decisions across multiple candidates.}
+When multiple repair candidates exist, one must distinguish the existence of a solution for each candidate from the ability to select a single operation common to all candidates from the observation alone.
+Javdani et al.~\cite[eq.~(2)]{Javdani14} defined decision regions as sets of hypotheses for which the same decision is valid, allowing regions to overlap, and formulated the condition that all hypotheses remaining after an observation fall into a single region.
+Proposition~\ref{prop:1.15} of this paper (the condition for selecting a common repair) corresponds to this structure.
+In Chapter~\ref{chap:6}, because the single-item signed minimal edit under the specified cost is uniquely determined (Proposition~\ref{prop:6.1}), the common-selection problem reduces to determining a single value on each observation fiber.
+
+\paragraph{Parameter identifiability in algebraic models.}
+The question of when a specific function of parameters is identifiable from observations even if the original parameters cannot be uniquely recovered is also studied in algebraic geometry.
+Bates et al.~\cite[Definition~9]{Bates19} defined globally identifiable functions by factorization through the coefficients of input--output equations (the existence of a map recovering the target function from those coefficients).
+By contrast, Theorem~\ref{thm:6.2} in Chapter~\ref{chap:6} gives a worst-case necessary and sufficient condition holding without exception over all finitely many fault configurations, rather than asserting generic identifiability or factorization as a regular map.
+
+\section{Change scopes for repair and model repair}\label{sec:R.2}
+
+In the withdrawal processing with omitted additions, there are two ways to restore compliance: modifying the shared function~$C$ in one place, or modifying both the generation path~$G$ and the replay path~$V$ once each.
+Retaining not only the minimum number of edit locations, but also the structure of which locations render repair impossible when fixed, is the central point of Ariadne in Chapter~\ref{chap:4}.
+
+\paragraph{Minimal hitting sets and minimal correction sets.}
+Reiter~\cite[Theorem~4.4]{Reiter87} characterized diagnoses as minimal hitting sets intersecting every conflict set (every set of components that cannot simultaneously be assumed normal given the system description and observation).
+Theorem~\ref{thm:4.7} of this paper establishes a duality in which sets of locations whose simultaneous fixing makes repair impossible correspond one-to-one with inclusion-minimal scopes whose relaxation permits repair.
+Here the selected locations are not identifications of faulty components, but variables permitted to change in order to satisfy the requirements.
+Similarly, the minimal correction sets of Narodytska et al.~\cite[Definition~1]{Narodytska18} treat minimal sets of clauses (constraints) whose removal restores satisfiability.
+In this paper, we find the scope of constraints fixing each switch to its current value that must be relaxed, and re-verify concrete solutions while keeping all requirement-side constraints intact.
+
+\paragraph{Model repair and architectural reconfiguration.}
+Marchezan et al.~\cite[\S4.6, Algorithm~2]{Marchezan23} traverse the evaluation tree of consistency rules and generate repair trees from operations implicated in the inconsistency.
+In Chapter~\ref{chap:6} of this paper, while keeping the internal addition positions of the implementation hidden, we invert the observed values to obtain an edit common to all consistent candidates.
+Regarding architectural change and propagation, Wermelinger and Fiadeiro~\cite[Proposition~6]{Wermelinger02} gave conditions under which reconfiguration by graph transformation preserves architectural style, and Kretschmer et al.~\cite[\S4]{Kretschmer21} searched for repair sequences that resolve downstream inconsistencies while respecting a developer's initial change.
+In Chapter~\ref{chap:5}, we additionally compare on the same family of realizations the quantities that must be shared across assignees, violations arising when two individually valid changes are combined (merged), and the difference in input format between the pre-change and introduced versions.
+
+\section{Carryover of information, requirement changes, and re-verification}\label{sec:R.3}
+
+How far computational results obtained for one question can be reused for the next connects with knowledge compilation, multiparametric programming, and regression test selection.
+
+\paragraph{Pre-compilation and table lookup.}
+Huang and Darwiche~\cite{Huang05} compared the computational costs of compiling system models in advance to accelerate post-observation diagnosis.
+Chapter~\ref{chap:6} likewise uses a lookup table from pairs of addition counts to minimal edits without re-solving per position.
+This table lookup holds globally because the constraints at different positions are independent and the cost is additive.
+
+\paragraph{Requirement changes and parameter regions.}
+Borrelli et al.~\cite[\S2]{Borrelli03} distinguished feasible parameter regions, optimal values, and optimal solutions in multiparametric linear programming.
+In the second half of Chapter~\ref{chap:4} (Sections~\ref{sec:4.5}--\ref{sec:4.7}) and Section~\ref{sec:7.3}, we showed that carrying over prior feasibility verdicts directly under changes in requirement direction fails in 70 of 336 trials, whereas saving the image of directions each candidate can move reproduces feasibility for arbitrary requirement directions and permitted scopes (Proposition~\ref{prop:4.9}).
+
+\paragraph{Regression test selection.}
+Rothermel and Harrold~\cite[\S1]{Rothermel97} studied safe regression test selection that, under stated assumptions, does not omit any existing test capable of revealing a fault introduced by a change.
+The partial re-verification in Section~\ref{sec:7.5} shares this idea in carrying over verdicts outside the impact scope.
+On the other hand, packing multiple items into a single block in Chapter~\ref{chap:6} is not selection from an existing test suite but design of the test input itself; Chapter~\ref{chap:7} evaluates the two effects separately.
+
+\section{Test design for repair and identification of weighted sums}\label{sec:R.4}
+
+In Chapter~\ref{chap:6}, we derived lower bounds and constructions for the withdrawal amounts required in a single block for each question: anomaly detection, anomaly count, anomaly positions, and minimal edits.
+
+\paragraph{Fault discrimination and input design.}
+Breese and Heckerman~\cite[\S1]{Breese96} formulated the ordering of tests and repairs to minimize expected repair cost, and Nica et al.~\cite[Definition~6]{Nica10} narrowed fault candidates using inputs that produce different outputs across variants.
+Mechtaev et al.~\cite[Definition~1.1]{Mechtaev18} grouped patch candidates with identical test outcomes into equivalence classes to avoid redundant checks.
+In contrast, this paper reverses the direction and designs in advance an input guaranteed to distinguish every pair of configurations requiring different minimal edits.
+
+\paragraph{Comparison with test-suite reduction and adaptive selection.}
+Vid\'acs et al.~\cite[\S I]{Vidacs14} separated detection and localization when evaluating the reduction of an existing test suite, whereas this paper designs the input amounts of a single test, and the positions to be identified are indices in the withdrawal list rather than lines of code.
+Furthermore, Golovin et al.~\cite[\S3]{Golovin10} studied adaptive test selection under a prior distribution to determine equivalence classes of hypotheses.
+By contrast, Chapter~\ref{chap:6} minimizes the total amount of a single worst-case test that answers correctly on every configuration, while Section~\ref{sec:8.4} investigates the separation in power between non-adaptive (fixed in advance) and adaptive tests.
+
+\paragraph{Injectivity of weighted sums and balance problems.}
+The problem of making a weighted sum injective as coefficients vary over a fixed range corresponds to detecting sets in Lindstr\"om~\cite[eq.~(1.1)]{Lindstrom65}.
+The binary lower bound in Chapter~\ref{chap:6} corresponds to dissociated sets, whose subset sums are all distinct (Lev and Yuster~\cite[\S1]{Lev11}), and the ternary weights correspond to Bachet's problem of placing weights on both pans of a balance (O'Shea~\cite[Proposition~1 and the discussion immediately following]{OShea10}).
+ApSimon's mints problem (Khovanova~\cite[pp.~1--2]{Khovanova14}) treats multiple weighings and weight cost simultaneously, whereas in our setting generation and replay use the same sequence of amounts and the addition counts of the two paths are coupled through the shared function.
+
+\paragraph{Reduction from count determination to injectivity.}
+The proof technique in Chapter~\ref{chap:6} (Theorem~\ref{thm:6.2}), showing that any amount sequence that always determines the anomaly count must already identify the full count vector (and hence determine the minimal edit), is close in spirit to Appuswamy et al.~\cite[Theorem~III.6(a); preprint Theorem~4.8, eq.~(18)]{Appuswamy13}, who construct from a collision of inputs yielding the same observation another collision on which the target function value disagrees.
+Here, however, we use independent ternary switches ($0, 1, 2$) over the integers combined with halving even differences to establish the equivalence between count determination and edit determination.
+
+\section{Cross-domain models and mathematical tools in Part~III}\label{sec:R.5}
+
+In Part~III (Chapters~\ref{chap:8}--\ref{chap:10}), to examine under which assumptions the relations discovered in Part~II persist and where they break down, we drew on known settings and theorems from music theory, group testing, linear realization, nonlocal games, commutative algebra, algebraic topology, and automata theory.
+The derivations in these chapters do not claim novelty for these general mathematical theories; their purpose is to locate the boundary of each condition within the common SHIGURE framework.
+
+\paragraph{Rhythm correlations and reconstruction (Section~\ref{sec:8.1}).}
+Regarding the phenomenon in which two rhythms share the same counts of onset pairs at every distance (two-point correlation) yet cannot be reconstructed (Z-related sets), Mandereau et al.~\cite[preprint proof of Theorem~2.10, Definition~3.5]{Mandereau11} analyzed two 8-step rhythms differing in the presence of three consecutive beats together with higher-order correlations, and Jedrzejewski and Johnson~\cite[p.~5]{Jedrzejewski13} gave three distinct 16-step, 6-onset types modulo rotation and reflection.
+We use these examples to contrast the boundary where a specific verdict (presence of a triple-hit) is determined even without reconstructing the underlying type against minimal edits in Geth.
+
+\paragraph{Adaptive testing and reconstruction of linear models (Sections~\ref{sec:8.4}--\ref{sec:8.5}).}
+Selecting the next input based on intermediate observations corresponds to adaptive strategies in group testing (Aldridge et al.~\cite[\S1.5]{Aldridge19}).
+In Section~\ref{sec:8.4}, for modular observations of two clocks, we demonstrated via ArchSig verdicts and exhaustive Python strategy search a separation where count determination is impossible non-adaptively but becomes possible adaptively ($7\text{ ticks} \to 3\text{ ticks}$).
+The setting of Section~\ref{sec:8.5}, reconstructing a linear model from a log of operation sequences, corresponds to rank-preserving basis selection for Hankel matrices (Quattoni et al.~\cite[p.~1478]{Quattoni17}).
+In our setting, assuming a dimension bound, we construct a rational linear model and search for counterexamples on unobserved sequence lengths.
+
+\paragraph{Distributed agreement and shared relations in commutative algebra (Sections~\ref{sec:9.4} and~\ref{sec:9.6}).}
+The flaggers setting of Section~\ref{sec:9.4}, in which each participant knows only their own input and must match answers at the intersection, corresponds to a deterministic variant of the Mermin--Peres magic square in nonlocal games (Cleve et al.~\cite[\S3.3]{Cleve04}).
+We extend this to a $5 \times 5$ board and give a necessary and sufficient condition (Proposition~\ref{prop:9.4}) for a 1-bit signal to one side to surpass the fixed-script bound ($24/25$).
+In Section~\ref{sec:9.6}, extracting relations shared between two sets of constraints uses the long exact sequence of $\mathrm{Tor}$ arising from a short exact sequence in homological algebra (The Stacks Project~\cite[Tag 00LY, Lemma~10.75.2]{Stacks}).
+
+\paragraph{Higher-order deformations, coverings, group extensions, and minimal history state (Chapter~\ref{chap:10}).}
+In Chapter~\ref{chap:10}, we drew on known results from four areas according to the nature of each question:
+\begin{itemize}
+\item \textbf{Extension of higher-order deformations (Section~\ref{sec:10.2}):}
+  For conditions on regular sequences and the extension of first-order deformations (Proposition~\ref{prop:10.4}), we referred to minimal generating sets of the maximal ideal of a regular local ring, the first homology of the Koszul complex, and the relation between codimension and regular sequences (The Stacks Project~\cite[Tag 00NQ Lemma~10.106.3; Tag 09CC Lemma~15.31.7; Tag 02JN Lemma~10.104.2]{Stacks}).
+\item \textbf{Covering spaces and monodromy (Section~\ref{sec:10.4}):}
+  In the twin-stage model, we used path lifting for covering spaces (Hatcher~\cite[Proposition~1.30]{Hatcher02}) to contrast continuous monodromy with sign computation along finite paths.
+\item \textbf{Group extensions and roots of permutations (Sections~\ref{sec:10.5}--\ref{sec:10.6}):}
+  In the masked carousel, we referred to group extensions with abelian kernel and the obstruction to a section given by a $2$-cocycle (Conrad~\cite[\S2]{Conrad}) and to the existence criterion for $m$th roots of permutations (Lea\~nos et al.~\cite[Theorem~3]{Leanos11}), proving the transposition case directly and applying it to staging feasibility.
+\item \textbf{Minimal history memory and prime selection (Section~\ref{sec:10.8}):}
+  To determine the minimal memory needed to update a change history incrementally, we applied right-invariant equivalence relations from the Myhill--Nerode theorem (Kozen~\cite[\S1]{Kozen}) to retaining the current position and answering multiple questions; for the prime selection in Corollary~\ref{cor:10.11}, we used Bertrand's postulate that for every integer $n \ge 2$ there exists a prime $p$ with $n < p \le 2n$ (Ramanujan~\cite{Ramanujan19}).
+\end{itemize}
+
+\section*{Summary}
+
+Most prior work has treated diagnosability, model repair, regression test selection, adaptive testing, and individual mathematical obstructions within separate frameworks.
+The contribution of this paper is to pull these questions back to a single geometric question---how subsequent decisions and permitted operations behave on the family of realizations returning the same observation---and to trace both the conditions under which one stage's judgment carries over to the next and the counterexamples where it breaks, across both a real software case study and cross-domain models.
+Complete bibliographic details for all cited works appear in the References.

@@ -1,0 +1,893 @@
+\chapter{Empirical Evaluation}\label{chap:7}
+
+\section*{Overview of the Chapter}
+
+In this chapter we empirically evaluate the analyses of the nine questions
+spanning the four-stage development cycle (design, test design, implementation
+and verification, and specification change) and the test design developed in
+Chapters~\ref{chap:3}--\ref{chap:6}, using actual Geth code and ArchSig. Our
+evaluation rests on three pillars: (1)~verification of the nine questions and
+reuse of information across them; (2)~the repair effectiveness of itemwise
+testing; and (3)~measured runtime and computational cost.
+
+First, among $757$ computed results reused across the nine questions, $756$
+served solely for cross-checking; yet when holding requirements fixed and
+varying only which sites may be edited, certificates from eight solves decided
+all $64$ feasibility queries. Second, in the per-item credit-toggling
+experiment across $136$ configurations and four verification inputs each,
+agreement with the EIP-4895 introduction version rose from $54/544$ before
+repair to $544/544$ after repair. Third, diagnosing $16$ items in a single
+block reduced Geth test-process runtime relative to splitting across $16$
+blocks, whereas local elimination of partitioned linear systems reduced
+re-eliminated rows after a requirement change yet took longer overall than
+global elimination at all three tested scales.
+
+\section{How far were the nine questions answered?}\label{sec:7.1}
+
+From initial diagnosis through post-repair re-verification, where did answers
+to earlier questions suffice for the next decision? Table~\ref{tab:7.1}
+summarizes the whole-list experiments of Chapters~\ref{chap:3}--\ref{chap:5},
+recording what information was added and how each answer was verified. Itemwise
+toggling from Chapter~\ref{chap:6} is evaluated separately from
+\S\ref{sec:7.4} onward.
+
+\begin{xltabular}{\linewidth}{@{}p{0.18\linewidth}p{0.40\linewidth}L@{}}
+\caption{Answers to the nine questions and verification scope. Direct answers
+were cross-checked against measurements; conditional answers note input or
+operation restrictions and cases rejected before execution.}\label{tab:7.1} \\
+\toprule
+Question & Added information and answer & Verified scope and limitations \\
+\midrule
+\endfirsthead
+\caption[]{Answers to the nine questions and verification scope (continued).} \\
+\toprule
+Question & Added information and answer & Verified scope and limitations \\
+\midrule
+\endhead
+Q1 (\S\ref{sec:3.1}) What to preserve & Conditional. Add each recipient's total withdrawal to their post-transaction balance; preserve balance when withdrawals are absent. & Compared EIP-4895 spec and code. Pre-EIP-4895 lacks a withdrawal-list parameter, so same-list comparison does not apply. \\
+\addlinespace[3pt]
+Q2 (\S\ref{sec:3.2}) Where violations occur & Direct. Three-site placement and entry balances decided violations on both paths. & Removed final balances from inputs; matched measurement-based verdicts on $112$ cases. \\
+\addlinespace[3pt]
+Q3 (\S\ref{sec:3.3}) What to observe & Direct. For positive withdrawals, one path's entry balance separates the two valid designs. & Compared observations of both designs. With zero withdrawal, among the two entry balances and shared-function coefficient, only the coefficient separates them. \\
+\addlinespace[3pt]
+Q4 (\S\S\ref{sec:4.1}--\ref{sec:4.4}) Where to repair & Direct. From the no-credit version, $C$ or $GV$ can be chosen; freezing $C$ leaves only $GV$. & Enumerated all $8$ change scopes; cross-checked Law re-verification against implementation tests. \\
+\addlinespace[3pt]
+Q5 (\S\ref{sec:4.5}) Next requirement & Conditional. For positive withdrawals, doubling generation alone cannot be met by $C$ alone. & Matched ArchSig first-order computation and independent rank checks on $496$ cases, binary measurements on $64$ cases, and $3$ multiplier-modified builds. \\
+\addlinespace[3pt]
+Q6 (\S\ref{sec:5.1}) What to share & Conditional. Each developer's assumed shared-function credit flag suffices; for positive withdrawals, entry balance also suffices. & Cross-checked all publication combinations for $2$ and $3$ developers against ArchSig counterexamples and minimal schemes. \\
+\addlinespace[3pt]
+Q7 (\S\ref{sec:5.2}) Combining changes & Direct. Adding both $C$ and $GV$ causes double crediting. & Compared ArchSig composition, Git branch merges, post-merge balances, and upstream tests. \\
+\addlinespace[3pt]
+Q8 (\S\ref{sec:5.3}) Staged migration & Conditional. Mixed pre/intro versions cannot exchange blocks from activation onward. & Executed $16$ cross-version transfers; separately checked $9$ intra-version timestamp/list calls and configuration transitions. \\
+\addlinespace[3pt]
+Q9 (\S\ref{sec:5.4}) Post-change check & Direct. Omitting the move to $V$ was detected as a replay violation. & Eight conditions including no-op; matched partial and full re-checks against measurements on $224$ cases. \\
+\bottomrule
+\end{xltabular}
+
+For example, Q3 and Q6 both distinguish $C$ from $GV$: Q3 used one path's
+runtime entry balance, whereas Q6 compared uncombined proposals via each
+developer's assumed coefficient. The equations of Chapter~\ref{chap:3} apply to
+both, while the information available at decision time differs.
+
+\section{Did predictions from configurations match measurements?}\label{sec:7.2}
+
+We dissect the direct answers of Table~\ref{tab:7.1} by input type. Across the
+eight configurations varying only crediting-loop placement in the introduction
+version, we ran seven test cases---pre-activation, empty list, one withdrawal,
+two to the same recipient, two to distinct recipients, their reverse order, and
+withdrawals with an ordinary transaction---inspecting two accounts per
+case~[1].
+
+Each triple of configuration, case, and account counted as one verdict of
+whether both paths satisfied the requirement. Independently of ArchSig, we
+compared measured final balances on both paths against expected values.
+
+\begin{xltabular}{\linewidth}{@{}Lrrrr@{}}
+\toprule
+Withdrawals to recipient & Verdicts & Satisfied & Violated & Agreement \\
+\midrule
+\endhead
+Positive withdrawal & 56 & 14 & 42 & 56 \\
+No withdrawal & 56 & 56 & 0 & 56 \\
+\bottomrule
+\end{xltabular}
+
+In the $56$ zero-withdrawal cases, balances were preserved regardless of
+placement; these cannot be counted as detecting missing or doubled credits. In
+the $56$ positive-withdrawal cases, only $C$ and $GV$ satisfied the requirement
+for every case-account pair, and only those two of the eight configurations
+passed Geth's upstream withdrawal tests.
+
+From the no-credit version on the seven positive-withdrawal cases, we computed
+both unrestricted repairs ($C, GV$) and the $C$-frozen repair ($GV$),
+re-checking all $21$ proposals against the original Laws: all passed, and their
+coefficients and entry balances matched readings from the corresponding
+implementations. These represent repeated checks of the same two designs under
+varying inputs and scopes.
+
+\subsection*{Did segment-level errors cancel out?}
+
+Pass/fail agreement has two weaknesses: zero-withdrawal inputs pass under any
+configuration, and even on positive withdrawals errors before and after the
+entry point could cancel. We therefore verified the two segments from
+\S\ref{sec:3.2} separately against the measurement table~[5].
+
+Taking per-recipient totals from the list and site coefficients from the
+configuration specification, we compared post-transaction-to-entry increments
+against $G$ and $V$ predictions, and entry-to-final increments against $C$
+predictions, yielding four residuals $\eta_G,\eta_{C,G},\eta_V,\eta_{C,V}$ per
+row. All $448$ residuals across $112$ rows were $0$ ($224$ of them on positive
+amounts). Thus no row exhibited canceling errors across the two segments,
+though errors canceling within a single segment remain invisible to this check.
+
+Pairing the case sending $12$ and $30$~Gwei to two accounts with the same two
+withdrawals in reverse order across all $8$ configurations and $2$ accounts
+($16$ pairs), entry and final balances were unchanged on both paths while the
+withdrawals root changed in all $8$ configurations. Per-recipient totals
+suffice to explain balances under reordering, whereas predicting the
+withdrawals root from the same record yields two distinct ground truths for one
+record---precisely why \S\ref{sec:3.1} restricted which outputs use totals.
+
+On the single positive withdrawal, using the five observables (shared-function
+coefficient, both entry balances, and both final balances), we checked all $32$
+subsets for whether pass and fail configurations ever collided. The
+inclusion-minimal sufficient subsets matched the six sets of
+Proposition~\ref{prop:3.4}. This drops columns from the same table; actually
+removing entry instrumentation is timed on the itemwise build in
+\S\ref{sec:7.5}.
+
+\subsection*{How far can a single certificate answer later freezing constraints?}
+
+When a constraint such as ``freeze shared function $C$'' arrives mid-development,
+can the original certificate decide feasibility without re-invoking the solver?
+The $21$ checks above fixed the starting point to no-credit and varied inputs.
+We now fix the input to a single $42$~Gwei withdrawal with post-transaction
+balance $7$~wei and vary the starting configuration over all eight placements,
+including already-valid placements and single-path-valid placements.
+
+Using saved entry balances and each configuration's three coefficients, we
+invoked ArchSig \textbf{once per starting configuration} with all three sites
+permitted~[5], passing values as rationals with denominator~$1$. Each solve
+partitioned into two parts, eliminated two internal variables, and yielded a
+post-elimination cokernel of dimension~$2$. The table below lists the
+unfreezable site tuples returned by each certificate (paired configurations
+were solved independently and produced identical tuples).
+
+\begin{xltabular}{\linewidth}{@{}p{0.18\linewidth}p{0.24\linewidth}p{0.28\linewidth}r@{}}
+\toprule
+Starting config. & Unfreezable tuples & Inclusion-minimal scopes & Feasible scopes (each) \\
+\midrule
+\endhead
+$C, GV$ & None & $\varnothing$ & 8 \\
+$V, CG$ & $\{C,G\}$, $\{G,V\}$ & $\{G\}$ or $\{C,V\}$ & 5 \\
+$G, CV$ & $\{C,V\}$, $\{G,V\}$ & $\{V\}$ or $\{C,G\}$ & 5 \\
+None, $CGV$ & $\{C,G\}$, $\{C,V\}$ & $\{C\}$ or $\{G,V\}$ & 5 \\
+\bottomrule
+\end{xltabular}
+
+Across all $64$ combinations of $8$ starting configurations and $8$ permitted
+scopes, three decision methods agreed on every case ($46$ feasible, $18$
+infeasible):
+\begin{enumerate}
+\item \textbf{Certificate hitting check:} check whether the permitted scope
+  intersects every unfreezable tuple in the certificate.
+\item \textbf{Minimal-scope containment check:} check whether the permitted
+  scope contains at least one listed inclusion-minimal scope.
+\item \textbf{Direct binary enumeration:} without using certificate outputs,
+  enumerate all binary configurations keeping forbidden sites at their starting
+  values and test both path equations.
+\end{enumerate}
+The changed sites obtained by subtracting pre- and post-repair coefficients of
+each candidate also matched the inclusion-minimal scopes from enumeration.
+
+For instance, in the second row, permitting only $C$ satisfies generation alone,
+but combining both paths freezes both $G$ and $V$, violating $\{G,V\}$: the
+overlap discrepancy of \S\ref{sec:5.1} reappears here as the unfreezable pair
+$\{G,V\}$. Moreover, although $V$ and $CG$ share the same tuples, repairing via
+$\{G\}$ alone adds $G$ from $V$ and removes $G$ from $CG$---the reason
+Theorem~\ref{thm:3.5} retains signs. All $64$ scope-varying verdicts were
+computed from eight certificates without rewriting Laws per scope.
+
+\subsection*{How much was computed by ArchSig?}
+
+Table~\ref{tab:7.2} aligns our results with the theorems of
+Chapters~\ref{chap:4}--\ref{chap:5}. The middle column covers only the queries
+given to ArchSig~v0.6.0 on this withdrawal example; even where outputs
+correspond to paper proofs, finite outputs alone cannot verify a theorem's
+generality.
+
+\begin{xltabular}{\linewidth}{@{}p{0.24\linewidth}p{0.36\linewidth}L@{}}
+\caption{Theory of relative repair versus computations on the withdrawal
+example.}\label{tab:7.2} \\
+\toprule
+Theoretical result & Computed by ArchSig & Paper proof and auxiliary checks \\
+\midrule
+\endfirsthead
+\caption[]{Theory of relative repair versus computations on the withdrawal example (continued).} \\
+\toprule
+Theoretical result & Computed by ArchSig & Paper proof and auxiliary checks \\
+\midrule
+\endhead
+Repair classification (Thm.~\ref{thm:4.4}) & Repair candidates satisfying the original Laws and re-verification results & Isomorphism classes and automorphism groups before/after fixing entry coordinates computed on paper. \\
+\addlinespace[3pt]
+Recovery from local presentation (Thm.~\ref{thm:4.6}) & Counts of eliminated variables on two parts, post-elimination cokernel dimension, and candidate values including entry balances & Full recovery of solutions and morphisms proved on paper; individual candidates checked by substituting into entry equations. \\
+\addlinespace[3pt]
+Dual classification of scopes (Thm.~\ref{thm:4.7}) & Unfreezable tuples and inclusion-minimal permitted scopes & Auxiliary script computed all $64$ feasibility verdicts from certificates and checked against binary enumeration. \\
+\addlinespace[3pt]
+Measurement counts \& freedom decomposition (Thms.~\ref{thm:4.10}--\ref{thm:4.11}) & Three terms (lost relabelings, lost isomorphism-class freedom, added decision dimension) and feasibility measurement counts for all $8$ scopes with movable entry coordinates; concrete correction separation on $4$ right-hand sides & General formula for correction measurement counts and fixed-entry decomposition derived on paper. \\
+\addlinespace[3pt]
+Overlap discrepancy and global defect (Thm.~\ref{thm:5.2}) & Detected unrepairability by $C$ alone from the certificate & Derivation of the same impossibility via the connecting map from local repair differences done on paper. \\
+\bottomrule
+\end{xltabular}
+
+For example, permitting only $C$, the three terms of Theorem~\ref{thm:4.11}
+(lost relabelings, lost isomorphism-class freedom, added decision dimension)
+were $1, 0, 1$, summing to the $2$ frozen degrees of freedom~[6]. Restricting
+requirement changes to $(r,s)\in\{0,1\}^2$, we also tested which observations
+avoid split verdicts: while $r-s$ alone decides feasibility, the two zero-difference
+inputs $(0,0)$ and $(1,1)$ require corrections $0$ and $1$ respectively. Among
+five candidate observations (constant, $r-s$, $r$ only, $s$ only, and $(r,s)$),
+only reading both $(r,s)$ determined both feasibility and concrete correction.
+On this finite set, adding $r+2s$ would separate all four inputs in one reading;
+Theorem~\ref{thm:4.10} requires two measurements when all rational pairs are
+admitted.
+
+\section{Counting information reused in subsequent questions}\label{sec:7.3}
+
+Cross-checking predictions against measurements also references earlier
+computed results. How much does the reuse rate change when separating such
+check-only references from reuse that informs a new decision?
+
+The counts below classify observations, Laws, and computed results post hoc
+from our initial investigation of the nine questions~[2] (the $8$ certificate
+solves and $64$ verdicts added in \S\ref{sec:7.2} are excluded from both
+numerator and denominator). Here one item means: for an \textbf{observation},
+one field read for a configuration, test input, and recipient (e.g., generation
+entry balance); for a \textbf{Law}, one Law imposed on a path and condition;
+for a \textbf{computed result}, one ArchSig response to an input-and-query pair
+(a solve returning two proposals counts as one response). Each item is counted
+once per consumer, and Q1 (which has no predecessor) is excluded from the
+denominator. Using a prior item verbatim is \textbf{direct reuse}; re-measuring
+or re-checking the same content is \textbf{re-verified}; their sum is total
+reuse. Rewriting an item for a new consumer is \textbf{transformed}, and items
+with no predecessor are \textbf{new}; both are included in the denominator.
+
+{\small\setlength{\tabcolsep}{3.5pt}\begin{xltabular}{\linewidth}{@{}Lrrrrrr@{}}
+\toprule
+Kind & Direct (\%) & Re-verif. & Transf. & New & Reused / total & Excl.\ check-only \\
+\midrule
+\endhead
+Observation & 411 (1.91\%) & 10,138 & 20 & 10,948 & 10,549 / 21,517 (49.03\%) & 2,448 / 3,230 (75.79\%) \\
+Law & 9 (15.52\%) & 0 & 8 & 41 & 9 / 58 (15.52\%) & 9 / 58 (15.52\%) \\
+Result & 757 (14.72\%) & 0 & 0 & 4,385 & 757 / 5,142 (14.72\%) & 1 / 3,870 (0.026\%) \\
+\bottomrule
+\end{xltabular}}
+
+\begin{figure}[tbp]
+\centering
+\input{figures/04-reuse}
+\caption{Where information from earlier questions was used. Rows show sources
+and columns show consumers. Reuse includes direct reuse and re-verification;
+transformed items and new inputs are counted separately.}
+\label{fig:7.1}
+\end{figure}
+
+Because Q7 and Q9 spanned $8$ configurations $\times$ $88$ inputs $\times$
+multiple measurement points, the population is in the tens of thousands rather
+than the $112$ cases of \S\ref{sec:7.2}. Tracing sources in
+Figure~\ref{fig:7.1}, $756$ of the $757$ reused computed results flowed from Q7
+to Q9 solely to check post-change outputs; the single result used for a new
+decision was the Q4 solve whose two proposals were carried into Q5. Similarly,
+$9{,}360$ reused observations were concentrated in Q9 re-verification; excluding
+Q9, observation reuse is $1{,}189 / 12{,}133$ ($9.80\%$). Because these counts
+include re-executed items for re-verification, reuse rates do not measure
+savings in runtime or effort. Details of the $26{,}719$ individual records and
+reconciliation checks appear in \S\ref{sec:B.2} of Appendix~\ref{app:B}. What
+counts as informing a decision is a post hoc classification; reproducing the
+counts does not by itself validate the taxonomy.
+
+\subsection*{What happens when reusing repair scopes directly for the next requirement?}
+
+We compared blindly reusing Q4's feasibility verdict (``feasible iff $C$ is
+permitted or both $G$ and $V$ are permitted'') against the equations of
+\S\ref{sec:4.5}. For both $C$ and $GV$, we tested three conditions across seven
+examples and eight scopes ($112$ trials per condition)~[2].
+
+\begin{xltabular}{\linewidth}{@{}p{0.34\linewidth}Lr@{}}
+\toprule
+Withdrawal and requirement direction & Scopes where prediction differs & Mismatches \\
+\midrule
+\endhead
+Positive withdrawal, equal scaling on both paths & None & 0 / 112 \\
+Positive withdrawal, generation path only & $\{C\}$ infeasible; $\{G\}$ feasible & 28 / 112 \\
+No withdrawal, equal scaling on both paths & $\varnothing$, $\{G\}$, $\{V\}$ also feasible & 42 / 112 \\
+\bottomrule
+\end{xltabular}
+
+In $70$ of $336$ trials, the prior verdict failed. This counts discrepancies
+across chosen conditions rather than a probability of error on future
+specification changes; supplying the new direction and amount lets us
+recompute from the saved columns.
+
+\subsection*{Re-deciding after changing the requirement}
+
+Next, we retained the subspace of achievable changes for each permitted scope.
+By Proposition~\ref{prop:4.9}, for any right-hand side $o=(o_G,o_V)=(Dr,Ds)$ it
+suffices to check which of $o_G$, $o_V$, and $o_G-o_V$ vanish. Adding $160$
+trials with ratios $(0,0),(2,2),(2,0),(0,1),(1,2)$ to the $336$ above realized
+all five distinct feasibility profiles. Across all $496$ cases, this test
+agreed with both ArchSig's first-order computation and an independent linear
+algebra rank check (comparing coefficient and augmented matrix ranks over
+$\mathbb{Q}$)~[6].
+
+\paragraph*{Separating what the implementation can actually move.}
+On a $42$~Gwei withdrawal, we tested scaling both paths to $2\times$ and
+scaling generation alone to $2\times$. Among binary configurations, only $CGV$
+reaches the first target and only $CG$ reaches the second (adding $G$ from $C$,
+or adding $C$ and removing $V$ from $GV$). First-order rational calculation
+reports that increasing $G$ alone by $1$ suffices from either base, whereas
+actual binary switches cannot set $G$ to $2$ from $GV$ and must instead add $C$
+and remove $V$. Across $2$ proposals $\times$ $8$ scopes $\times$ $2$ targets
+$\times$ $2$ inputs ($64$ cases), binary enumeration and actual measurements
+agreed completely: $12/32$ feasible for positive withdrawals and $32/32$ for
+zero withdrawals (where balances cannot distinguish multipliers).
+
+We also modified Go's conversion multiplier directly; matching a hypothetical
+requirement does not imply passing existing upstream tests~[7].
+
+\begin{xltabular}{\linewidth}{@{}p{0.28\linewidth}rrp{0.18\linewidth}L@{}}
+\toprule
+Modification & Pred.\ (Gwei) & Meas.\ (Gwei) & State root & Upstream tests \\
+\midrule
+\endhead
+Double shared conversion in $C$ & $(84,84)$ & $(84,84)$ & Match & Fail \\
+Double both paths in $GV$ & $(84,84)$ & $(84,84)$ & Match & Fail \\
+Double generation only in $GV$ & $(84,42)$ & $(84,42)$ & Mismatch (rejected) & Fail \\
+\bottomrule
+\end{xltabular}
+
+The last row shows that even when the two target balances are computed, replay
+rejects a block whose state root disagrees with its own execution.
+
+\subsection*{Answers, certificates, or equations: what should be kept?}
+
+Excluding check-only references, only $1$ of $3{,}870$ computed results was
+reused, and it merely carried two candidate designs forward. How should we
+interpret this low number? Suppose a developer starting from the no-credit
+configuration faces two follow-up questions.
+
+\paragraph*{Can we still repair if the shared function is frozen?}
+Recording only ``repairable'' loses whether that answer relied on $C$. Keeping
+the unfreezable tuples $\{C,G\}$ and $\{C,V\}$, however, immediately reveals
+upon freezing $C$ that both $G$ and $V$ are necessary and sufficient. As long
+as the requirement stays fixed while freezing constraints vary, this
+certificate preserves all needed decision information---the mechanism behind
+deciding $64$ cases from $8$ certificates in \S\ref{sec:7.2}.
+
+\paragraph*{Can we double only the generation multiplier?}
+Now $C$ alone---sufficient under the old certificate---no longer works. In
+Theorem~\ref{thm:4.7}, which linear functionals constrain scopes depends on
+which functionals are nonzero on the requirement change. Equal scaling on both
+paths annihilates the difference functional; scaling generation alone does not,
+bringing $\{G,V\}$ into play. This condition is recoverable from the movable
+directions of each candidate: saving $A$ itself works, and for feasibility
+alone the images of Proposition~\ref{prop:4.9} suffice (concrete corrections
+also require how to form each direction).
+
+Thus what remains useful separates into three levels according to what changes
+later:
+\begin{itemize}
+\item \textbf{Keeping only the feasibility verdict:} breaks when conditions
+  change ($70/336$ mismatches).
+\item \textbf{Keeping the certificate (unfreezable tuples):} decides new
+  freezing constraints immediately for the same requirement ($64$ cases from
+  $8$ certificates).
+\item \textbf{Keeping movable-direction images or equations:} re-decides
+  feasibility under new requirement directions by substituting the right-hand
+  side into the eliminated system. If the linear part itself changes (such as
+  conversion multipliers), the transport map of Lemma~\ref{lem:4.2} must also
+  be re-checked.
+\end{itemize}
+
+This distinction also affects counting units: a fresh response obtained for a
+new requirement is not counted as direct reuse of an earlier response even when
+the same equations are shared, while reading an earlier response into a new
+question does not guarantee the old verdict remains valid ($70/336$
+mismatches). What we verified here are the conditions preserving the equations
+and the procedures deriving new verdicts from them; the fraction of shared
+equations and resulting time savings cannot be read from the table above.
+
+\subsection*{Matching local proposals, merging code, and switching versions}
+
+\paragraph*{Q6: Does showing the same output establish agreement?}
+Enumerating independent choices of $C$ or $GV$ by two developers ($4$ tuples)
+and by three developers reusing generation measurements for two generation
+developers ($8$ tuples), sharing only final balances misidentified mismatched
+assumptions as compatible in $2/4$ pairs and $6/8$ triples (these counts
+enumerate colliding combinations, not empirical developer error rates); ArchSig
+likewise returned counterexamples~[8]. When a central inspector compares all
+reports on a $42$~Gwei withdrawal, each developer must report either their
+shared-function coefficient or their entry balance, giving $4$ inclusion-minimal
+publication schemes for two developers and $8$ for three. On an empty list,
+entry balances do not differ, leaving only the single scheme reporting
+coefficients.
+
+\paragraph*{Q7: Does merging files cleanly preserve requirements?}
+From the no-credit base we created four independent Git branches and merged
+three pairs; all merged without textual conflicts and built cleanly~[7].
+
+\begin{xltabular}{\linewidth}{@{}p{0.24\linewidth}rp{0.22\linewidth}L@{}}
+\toprule
+Merged changes & Incr.\ for $42$~Gwei & State root & Post-merge upstream tests \\
+\midrule
+\endhead
+$C$ and $GV$ & $(84,84)$ & Match & Fail \\
+$G$ and $V$ & $(42,42)$ & Match & Pass \\
+$C$ and $G$ & $(84,42)$ & Mismatch & Fail \\
+\bottomrule
+\end{xltabular}
+
+In the first two rows, combining two individually passing branches failed,
+whereas combining two individually failing branches passed. In ArchSig,
+composing $C$ and $GV$ violated both paths, while composing $G$ and $V$
+(requiring only each branch's own path beforehand and both afterward) passed.
+On the cubic product of Corollary~\ref{cor:5.4}, all pairwise cross terms were
+$0$ while the cubic term was $1$~[8].
+
+\paragraph*{Q8: When is compatibility lost?}
+Passing eight blocks generated by the pre-EIP-4895 and introduction versions to
+both versions, all $8$ same-version transfers and $2$ pre-activation mixed
+transfers reproduced balances and state roots. At and after activation, $2$
+pre-to-intro transfers failed header checks (missing withdrawals root) and $4$
+intro-to-pre transfers failed decoding (excess header fields), leaving no
+replay balance~[7].
+
+Across the $9$ intra-version timestamp and list-format calls, ArchSig's
+permitted return values matched the $8$ successes and $1$ rejection. Importing
+withdrawal lists and expected balances from Ethereum's cross-client integration
+suite Hive~\cite{Hive}, both paths matched on $4$ inputs and $2$ accounts at
+activation. Passing an empty slice just before activation via in-process
+JSON-RPC, however, yielded \texttt{VALID} on block generation and
+\texttt{INVALID} on validation, neither returning the argument error expected
+by Hive; this comparison is specific to the two pinned revisions~[7].
+
+Even within the introduction version, migrating from $C$ to $GV$ across the
+four groupings of the three flips showed that zero intermediate violations
+cannot be achieved at width $1$ or $2$ and requires width $3$ (one step),
+whereas allowing one violating path yields minimum lengths $3, 2, 1$ steps for
+widths $1, 2, 3$---matching ArchSig's staged-migration check against
+exhaustive enumeration of the eight configurations~[8].
+
+\section{What changed after applying minimal edits?}\label{sec:7.4}
+
+We now evaluate the tests designed in Chapter~\ref{chap:6}, moving from
+whole-list toggles to per-item toggles. We tested all $64$ configurations for
+$2$ items, and for $16$ items all $8$ uniform configurations plus $64$
+pre-selected samples ($72$ total)~[3].
+
+The workflow proceeded in six steps:
+\textbf{136 configurations $\to$ ternary diagnosis $\to$ base-$7$ cross-check
+$\to$ disclosure and minimality check $\to$ edit application $\to$ verification
+on four inputs each}.
+
+The prediction script did not receive the ground-truth configuration; it
+decoded edits solely from ternary increment pairs. Independently, we ran a
+base-$7$ input ($a_i=7^i$~Gwei), where the base-$7$ digits of
+$\Delta_G+2\Delta_V$ directly give $z_i$ from \S\ref{sec:6.5}. After verifying
+both methods agreed and freezing predictions, we disclosed the configurations
+and checked minimality directly by comparing flip distances to $C$ and $GV$ per
+item. (Although the prediction script was blind to configurations, the
+experimenters knew the fault model and input generation rules, so this is not a
+fully blind evaluation on unknown bugs.)
+
+We then applied the predicted edits to the test switches and ran four
+verification inputs distinct from the diagnostic input: split recipients,
+ordinary transaction included, repeated single recipient, and positive head
+only. A comparison counted as matching the introduction version only if both
+accounts' balances and state roots on both paths, the withdrawals root, and
+gas used all agreed with the introduction version on the same input.
+
+\begin{xltabular}{\linewidth}{@{}p{0.28\linewidth}p{0.28\linewidth}L@{}}
+\toprule
+Verification input & Item $i$ amount (Gwei, 0-based) & Recipient \\
+\midrule
+\endhead
+Split recipients & $17+i^2+2i$ & Account~2 iff $i\equiv 1\pmod{3}$ \\
+With transaction & Same as above & Swap the two accounts above \\
+Repeated recipient & Cycling $8, 9, 10, 11$ & Account~1 \\
+Positive head only & $37$ for item~0, $0$ for rest & Account~1 \\
+\bottomrule
+\end{xltabular}
+
+\begin{xltabular}{\linewidth}{@{}lrrrrr@{}}
+\toprule
+Items & Configs. & Needing edit & Total flips & Pre-repair match & Post-repair match \\
+\midrule
+\endhead
+2 & 64 & 60 & 96 & 28 / 256 & 256 / 256 \\
+16 & 72 & 70 & 858 & 26 / 288 & 288 / 288 \\
+Total & 136 & 130 & 954 & 54 / 544 & 544 / 544 \\
+\bottomrule
+\end{xltabular}
+
+The $544$ comparisons cover all $136$ configurations, including $6$ already
+normal. On the positive-head-only input, $20$ of the $72$ configurations for
+$16$ items matched the introduction version before repair, even though only $2$
+were normal on all items: agreement on one input can hide faults on zero-amount
+items.
+
+\subsection*{Which agreements missed defects?}
+
+We break down the $54$ pre-repair matches by input and comparison criterion. In
+practice, teams often check whether generation and replay agree, yet identical
+faults on both paths pass such a consistency check. Below, ``Paths only''
+counts configurations whose generation and replay state roots matched each
+other while failing the full comparison against the introduction version.
+
+\begin{xltabular}{\linewidth}{@{}Lrrrr@{}}
+\toprule
+Verification input & 2-item intro & 2-item paths only & 16-item intro & 16-item paths only \\
+\midrule
+\endhead
+Split recipients & 4 & 12 & 2 & 2 \\
+Swapped, with transaction & 4 & 12 & 2 & 2 \\
+Repeated recipient & 4 & 12 & 2 & 3 \\
+Positive head only & 16 & 16 & 20 & 16 \\
+\bottomrule
+\end{xltabular}
+
+The identical counts across the first three rows for $2$ items follow from
+credit counts. The first two inputs separate recipients; the third sends $8$
+and $9$~Gwei to one account. Because per-item path differences satisfy
+$g_i-v_i\in\{-1,0,1\}$, amounts $8$ and $9$ cannot cancel across items (nor can
+deviations from expected values). Thus paths agree on $4^2=16$ configurations
+and match the specification on $2^2=4$, leaving $12$ configurations where both
+paths agree on the wrong balance. Implementation comparisons matched this exact
+breakdown (though equal balances alone do not in general prove equal state
+roots).
+
+With only item~0 positive ($37$~Gwei), item~1 never affects balances, giving
+$2\times 8=16$ matches with the introduction version and $(4-2)\times 8=16$
+path-only agreements. Across all $8^{16}$ configurations for $16$ items,
+$2\times 8^{15}$ would pass the head-only check; the $20$ in the table reflects
+our $72$-configuration sample.
+
+\subsection*{One configuration where the verdict changes three times}
+
+On $16$ items, path-only agreement rose from $2$ to $3$ solely on the repeated
+recipient input. Extracting that extra configuration revealed item~0 was $GV$
+with $12$ anomalous items overall~[5].
+
+\begin{xltabular}{\linewidth}{@{}p{0.34\linewidth}L@{}}
+\toprule
+Input given & What this configuration revealed \\
+\midrule
+\endhead
+Positive head only & Matched introduction version; remaining faults invisible \\
+Repeated single recipient & Differed from introduction version, yet both paths agreed \\
+Split recipients & Difference between generation and replay became visible \\
+Ternary & Itemwise minimal edits were uniquely determined \\
+\bottomrule
+\end{xltabular}
+
+Consider the second row, repeating $8, 9, 10, 11$~Gwei four times. Grouping
+the four items of each amount and summing their count deviations from $1$ gives:
+
+\begin{xltabular}{\linewidth}{@{}Lrrrrr@{}}
+\toprule
+Per-item amount (Gwei) & 8 & 9 & 10 & 11 & Weighted diff.\ (Gwei) \\
+\midrule
+\endhead
+Generation & 0 & $-3$ & 0 & 3 & 6 \\
+Replay & $-1$ & $-2$ & 1 & 2 & 6 \\
+Generation minus replay & 1 & $-1$ & $-1$ & 1 & 0 \\
+\bottomrule
+\end{xltabular}
+
+In the last row, $8-9-10+11=0$: both paths are predicted to credit $158$~Gwei
+instead of the required $152$~Gwei, and the measurement table records equal
+state roots on both paths while failing comparison against the introduction
+version---\textbf{distinct faults on different items summing to the same
+total}. Switching to split recipients with amounts $17+i^2+2i$~Gwei gives
+combined over-credits of $212$~Gwei on generation and $64$~Gwei on replay, and
+the measured state roots differ. (The weighted differences above are computed
+after disclosure; the recorded empirical outputs are state-root equality and
+introduction-version pass/fail.) After applying the $12$ flips decoded from the
+ternary test, all four verification inputs matched the introduction version.
+What the ternary test guarantees is stronger than revealing faults on a few
+inputs: no two count sequences can collide.
+
+\subsection*{Two examples editing Go source code directly}
+
+After observing the switch results, we selected two configurations, removed
+runtime switching, edited the Go loop conditions directly, and rebuilt before
+and after repair. On an example with all $16$ items anomalous ($16$ fixes),
+Geth's upstream withdrawal tests failed before repair and passed after. On an
+example with $13$ anomalous items, upstream tests passed even before repair,
+yet $3$ of the $4$ verification inputs disagreed with the introduction version
+before repair and all $4$ matched afterward~[3]. We do not estimate upstream
+test detection rates from two post hoc examples.
+
+\section{What reductions change runtime?}\label{sec:7.5}
+
+Our repair workflow reused a seven-row edit table per item and packed multiple
+items into a single block. To separate what actually affects runtime, we
+independently measure equation solving, post-change re-verification scope, and
+the number of test blocks.
+
+\subsection*{Does solving equations part by part make it faster?}
+
+Starting from no-credit, we solved for equal scaling ($1\times$ on both paths)
+and then changed the requirement to $2\times$ on generation alone. For $2$
+parts we used the rational input of \S\ref{sec:7.2}; for $8$ and $64$ parts we
+constructed synthetic inputs splitting each path into equal stages. Using an
+instrumented build of ArchSig~v0.6.0, we toggled standard local elimination
+against global elimination on identical inputs, cross-checking local outputs
+against the unmodified binary~[9].
+
+Across $3$ scales $\times$ $2$ requirements $\times$ $8$ scopes ($48$ cases),
+feasibility agreed completely, with inclusion-minimal scopes shifting from
+$\{C\},\{GV\}$ to $\{CG\},\{CV\},\{GV\}$. Substituting all $15$ obtained
+solutions into the original equations confirmed validity (negative rational
+coefficients are allowed here: e.g., the new $CV$ sets $C=2, V=-1$, which
+cannot be transferred directly to binary switches).
+
+\begin{xltabular}{\linewidth}{@{}rcccc@{}}
+\caption{Elimination of the same rational system (local / global). With cache
+enabled, initial and requirement-change runs were measured four times each.
+Re-eliminated rows count leaf equations re-eliminated on change (excluding
+higher-level composition). Times and peak RSS are medians per CLI
+process.}\label{tab:7.3} \\
+\toprule
+Parts & Initial (ms) & Re-elim.\ rows & On change (ms) & Peak RSS on change (MiB) \\
+\midrule
+\endfirsthead
+\caption[]{Elimination of the same rational system (continued).} \\
+\toprule
+Parts & Initial (ms) & Re-elim.\ rows & On change (ms) & Peak RSS on change (MiB) \\
+\midrule
+\endhead
+2 & 26.72 / 27.06 & 2 / 4 & 27.39 / 25.39 & 24.23 / 24.11 \\
+8 & 71.90 / 56.44 & 2 / 16 & 77.28 / 60.97 & 31.79 / 31.73 \\
+64 & 2661.61 / 525.54 & 2 / 128 & 2639.49 / 547.87 & 61.57 / 67.85 \\
+\bottomrule
+\end{xltabular}
+
+At $64$ parts, local elimination reused $63$ parts and $60$ compositions while
+recomputing $1$ part and $3$ compositions; nevertheless, local elimination was
+slower than global elimination on change at all three scales. Timings include
+partitioning and composition-order planning, and this comparison does not break
+down how many milliseconds each sub-step took. Repeating the post-change input
+verbatim at $64$ parts took $159.28 / 162.17$~ms. \textbf{Repeating an
+identical query and modifying a subset of equations reuse different parts of
+the computation.}
+
+\subsection*{What about re-checking only affected Laws?}
+
+Splitting $7$ cases $\times$ $2$ accounts across generation and replay gave
+$28$ saved pre-change verdicts. Under partial re-verification, an auxiliary
+script selects affected target-Law pairs from ArchSig's changed-site and impact
+outputs, re-checks those pairs with ArchSig, and inherits the remaining
+verdicts; full re-verification rebuilds all inputs from the modified files~[10].
+
+Across $8$ conditions ($224$ verdicts), partial re-verification re-checked
+$116$ and inherited $108$. On all $224$ verdicts, partial re-verification, full
+re-verification, and saved Geth final balances agreed (also with default
+caching enabled).
+
+\begin{xltabular}{\linewidth}{@{}p{0.22\linewidth}rrrrr@{}}
+\caption{Re-verification including impact computation. Re-extraction shows
+functions / values re-read by partial re-check (full always reads $3 / 56$).
+Time and RSS show partial / full with cache disabled: median of four runs after
+one warmup, and peak CLI RSS across all five runs.}\label{tab:7.4} \\
+\toprule
+Comparison & Re-extr. & Re-chk / 28 & Changed & Time (ms) & RSS (MiB) \\
+\midrule
+\endfirsthead
+\caption[]{Re-verification including impact computation (continued).} \\
+\toprule
+Comparison & Re-extr. & Re-chk / 28 & Changed & Time (ms) & RSS (MiB) \\
+\midrule
+\endhead
+No change & 0 / 0 & 0 & 0 & 61.89 / 866.48 & 14.97 / 17.69 \\
+Comment outside fn & 0 / 0 & 0 & 0 & 60.64 / 824.45 & 14.95 / 17.69 \\
+None $\to G$ & 1 / 7 & 14 & 7 & 458.64 / 823.50 & 16.69 / 17.69 \\
+None $\to V$ & 1 / 7 & 14 & 7 & 457.59 / 825.19 & 16.69 / 17.69 \\
+None $\to C$ & 2 / 0 & 28 & 14 & 843.53 / 846.11 & 16.70 / 16.16 \\
+Recipient change & 0 / 2 & 4 & 2 & 197.06 / 937.99 & 17.64 / 17.70 \\
+$C \to GV$ & 3 / 14 & 28 & 0 & 981.48 / 927.96 & 16.75 / 16.16 \\
+$C \to G$ & 2 / 7 & 28 & 7 & 834.74 / 817.61 & 17.62 / 17.69 \\
+\bottomrule
+\end{xltabular}
+
+Times include impact computation, re-extraction, locking, Law checking, and
+verdict assembly, excluding Geth execution and measurement file preparation.
+Freshness checks inspect all $59$ targets in both modes, so files are still
+read even when re-extraction is $0$. Single-path edits halved re-checks and
+reduced runtime, whereas migrating $C\to GV$ placed all $28$ verdicts in the
+impact scope even though $0$ verdicts changed, making partial re-verification
+slightly slower. Skipping verification on the assumption that migration
+preserves final balances would miss all $7$ positive-withdrawal replay
+violations in the last row ($C\to G$).
+
+\subsection*{Per-block total versus runtime}
+
+To cap per-block amounts, items can be split across multiple blocks. How does
+runtime vary with block count? On the same $72$ configurations of $16$ items,
+we varied the number of diagnostic blocks per configuration, keeping all $16$
+items in every block while assigning $1,3,9,\ldots$~Gwei to consecutive active
+items and $0$ to the rest (e.g., $4$ items with $1,3,9,27$~Gwei per block in
+the $4$-block scheme). All schemes decoded identical edits.
+
+Each run in Table~\ref{tab:7.5} executed all $72$ configurations in one
+process; after one warmup per scheme, we ran $10$ timed iterations rotating and
+reversing scheme order, and repeated the entire $10$-run experiment once
+more~[4].
+
+\begin{xltabular}{\linewidth}{@{}rrrr@{}}
+\caption{Amounts and Geth test-process runtime for $16$-item diagnosis across
+$72$ configurations.}\label{tab:7.5} \\
+\toprule
+Blocks / config. & Per-block total (Gwei) & Initial median (ms) & Replication median (ms) \\
+\midrule
+\endfirsthead
+\caption[]{Amounts and Geth test-process runtime (continued).} \\
+\toprule
+Blocks / config. & Per-block total (Gwei) & Initial median (ms) & Replication median (ms) \\
+\midrule
+\endhead
+1 & 21,523,360 & 93.61 & 94.84 \\
+2 & 3,280 & 136.29 & 135.75 \\
+4 & 40 & 216.68 & 214.98 \\
+8 & 4 & 382.51 & 374.94 \\
+16 & 1 & 707.38 & 696.68 \\
+\bottomrule
+\end{xltabular}
+
+Dividing the $16$-block median by the $1$-block median gives $7.56\times$
+initially and $7.35\times$ on replication. Timings cover Geth test-process
+startup, in-memory chain setup, generation, replay, output emission, and exit,
+excluding compilation, the seven ArchSig solves, Python decoding/checks, and
+repair application. This ratio does not tell us how much SHIGURE-engine solve
+time or end-to-end development time shrinks.
+
+\subsection*{Comparing theoretical lower bounds with runtime measurements}
+
+The first two columns of Table~\ref{tab:7.5} satisfy equality in
+Theorem~\ref{thm:6.5}. For example, in the $2$-block row, lowering either
+block's total by $1$~Gwei without raising the other leaves at most
+$6559\times 6561$ distinct values per path, below $3^{16}=6561^2$. That lower
+bound requires returning edits for all configurations beyond the $72$ tested;
+if only those $72$ were known in advance, the same lower bound would not apply.
+
+Runtime, meanwhile, depends on the target and environment. Across the $10$
+runs, min--max ranges were $92.27$--$97.46$~ms (initial) and
+$93.08$--$102.06$~ms (replication) for $1$ block, versus $684.27$--$722.23$~ms
+and $684.07$--$725.75$~ms for $16$ blocks~[5], with no overlap between any
+adjacent block counts in either run. Reducing blocks $16\times$ does not cut
+runtime $16\times$ because process startup, input assembly, and output happen
+in every scheme; we did not instrument those sub-intervals individually.
+
+Fixing $1$ block per configuration, we also tested whether amount magnitude
+(all $1$s, ternary, base-$7$) or adding the entry readout of \S\ref{sec:6.7}
+affects runtime, measuring $12$ interleaved runs after one warmup~[11].
+
+\begin{xltabular}{\linewidth}{@{}p{0.22\linewidth}rrr@{}}
+\toprule
+16-item amounts & Total (Gwei) & Without entry (median, ms) & With entry (median, ms) \\
+\midrule
+\endhead
+All $1$s & 16 & 92.74 & 94.24 \\
+Ternary & 21,523,360 & 93.62 & 93.65 \\
+Base-$7$ & 5,538,821,761,600 & 94.60 & 93.43 \\
+\bottomrule
+\end{xltabular}
+
+Across all $3\times 72=216$ runs, adding entry measurement left final increment
+pairs unchanged. Timing ranges overlapped with no consistent trend across
+amount magnitudes, though input/output formatting lengths vary so the effect
+cannot be declared strictly zero.
+
+\section{Summary of Part II}\label{sec:7.6}
+
+\paragraph*{Can information gathered for diagnosis prescribe a repair?}
+In Chapter~\ref{chap:3}, recording only violating paths failed to separate
+configurations needing opposite signs of edits. In Chapter~\ref{chap:4}, the
+same deficit admitted different repairs depending on permitted change scopes.
+In Chapter~\ref{chap:6}, fixing unit-cost flips at all sites narrowed repair
+distinctions to seven classes per item; choosing withdrawal amounts so both
+paths' final balances decode these seven classes prescribed minimal edits
+without knowing whether normal items used $C$ or $GV$.
+
+\paragraph*{Is information omitted for repair also unnecessary afterward?}
+In Chapter~\ref{chap:5}, what two developers needed to share was precisely the
+$C$-versus-$GV$ distinction omitted during minimal-edit selection. Under future
+requirements, reusing only prior feasibility verdicts failed in $70/336$ trials.
+When requirements stayed fixed and only freezing constraints changed, $8$
+certificates decided all $64$ cases; when requirements also changed, keeping
+each candidate's movable directions decided feasibility across all scopes from
+the right-hand side alone.
+
+\paragraph*{Can we switch designs while preserving final balances?}
+In the translation model of Chapter~\ref{chap:4}, moving from $C$ to $GV$ was
+an equivalent relabeling shifting the entry balance. Fixing the entry
+coordinate turned them into distinct designs, and restricting Chapter~\ref{chap:5}
+to one binary flip per step prevented connecting them through valid
+configurations at all. Only after specifying which observations are preserved
+and which operations connect versions can an answer be transferred to design or
+migration decisions.
+
+\paragraph*{Does skipping computation always save time?}
+Reducing block count and re-checking only affected single-path rules shortened
+runtime, whereas local elimination lengthened post-change total time despite
+re-eliminating fewer rows. Preserving answers and reducing runtime must be
+checked separately.
+
+\paragraph*{How far was this verified on implementation?}
+Both whole-list diagnosis and per-item repair matched model predictions against
+Geth executions; in the latter, post-repair agreement with the introduction
+version reached $544/544$. Our study covers one specification change in one
+codebase with faults injected relative to a known reference implementation; it
+does not evaluate bug-fixing rates on unknown defects or developer productivity
+including model authoring and maintenance.
+
+Ternary amounts worked because items were independent and per-path credit
+counts lay in $\{0,1,2\}$. By contrast, the principle of grouping candidates in
+an observation fiber and testing whether the required answer is constant on
+each fiber does not depend on withdrawal amounts. Across Part~II, connecting
+design, test design, implementation and verification, and specification change
+in one geometry showed that when prior answers alone fall short, retaining
+geometric structures---certificates and movable-direction images---enables
+re-decision. When we carry this framework to entirely different subjects, which
+relations survive and which assumptions, once relaxed, split the boundary? In
+Part~III we move to rhythms, five cards, clocks, a cube of bells, audio mixers,
+linkages, and twins on a circular stage to probe the universality and limits of
+these principles.
+
+\subsection*{Sources and Reproduction Materials}
+
+\begin{enumerate}
+\item[{[1]}] Seven-case measurement table (\texttt{geth/\allowbreak{}results/\allowbreak{}balances.csv}),
+  upstream tests (\texttt{geth/\allowbreak{}results/\allowbreak{}upstream.csv}), re-verification and
+  change-scope comparison (\texttt{geth/results.md}), and reproduction steps
+  (\texttt{geth/reproduce.md}).
+\item[{[2]}] Per-consumer reuse counts (\texttt{geth/\allowbreak{}reuse/\allowbreak{}summary.csv}),
+  source-by-consumer matrix for Figure~\ref{fig:7.1}
+  (\texttt{geth/\allowbreak{}reuse/\allowbreak{}matrix.csv}), requirement-scaling verdicts
+  (\texttt{geth/\allowbreak{}reuse/\allowbreak{}profiles.csv}), and classification scope and checks
+  (\texttt{geth/\allowbreak{}reuse/\allowbreak{}README.md}).
+\item[{[3]}] Configuration generation (\texttt{geth/\allowbreak{}positions/\allowbreak{}probe.py}),
+  frozen predictions (\texttt{geth/\allowbreak{}positions/\allowbreak{}data/\allowbreak{}predictions.csv}),
+  comparison definition (\texttt{geth/\allowbreak{}positions/\allowbreak{}evaluate.py}), per-configuration
+  results (\texttt{geth/\allowbreak{}positions/\allowbreak{}data/\allowbreak{}outcomes.csv}), and two direct Go
+  source-edit cases (\texttt{geth/\allowbreak{}positions/\allowbreak{}data/\allowbreak{}static/\allowbreak{}results.csv}).
+\item[{[4]}] Timing intervals and run ordering
+  (\texttt{geth/\allowbreak{}positions/\allowbreak{}batch.py}), initial
+  (\texttt{geth/\allowbreak{}positions/\allowbreak{}data/\allowbreak{}timings.csv}) and replication
+  (\texttt{geth/\allowbreak{}positions/\allowbreak{}data/\allowbreak{}replication.csv}) logs, and environment and
+  reproduction instructions (\texttt{geth/\allowbreak{}positions/\allowbreak{}README.md}). Measured on
+  macOS~27.2.1 arm64, Go~1.21.0, Python~3.14.0.
+\item[{[5]}] Segment residuals, observable selection, verification-input
+  breakdowns, and timing ranges (\texttt{geth/\allowbreak{}check\_\allowbreak{}part2.py}), eight-certificate
+  verification (\texttt{geth/\allowbreak{}check\_\allowbreak{}scopes.py}), and all-scope results
+  (\texttt{geth/\allowbreak{}results/\allowbreak{}scopes.csv}). The $16$-item example is
+  \texttt{tag=ac7b6a5620ee} from~[3]; the four input amounts follow
+  \texttt{geth/\allowbreak{}positions/\allowbreak{}position\_\allowbreak{}test.go}.
+\item[{[6]}] Requirement-direction checks and measurement-count verification
+  (\texttt{geth/\allowbreak{}directions/\allowbreak{}README.md}), per-scope verdicts
+  (\texttt{geth/\allowbreak{}directions/\allowbreak{}comparisons.csv}), and three-term decomposition
+  output (\texttt{geth/\allowbreak{}directions/\allowbreak{}conservation.csv}).
+\item[{[7]}] Multiplier edits, Git merges, pre/intro block transfers, and Hive
+  cross-checks (\texttt{geth/\allowbreak{}transitions/\allowbreak{}README.md}).
+\item[{[8]}] Published-field, composition, and staged-migration computations
+  (\texttt{geth/\allowbreak{}composition/\allowbreak{}README.md}).
+\item[{[9]}] Local-elimination instrumentation and reproduction
+  (\texttt{geth/\allowbreak{}elimination/\allowbreak{}README.md}) and cached/uncached comparison
+  (\texttt{geth/\allowbreak{}elimination/\allowbreak{}summary.csv}).
+\item[{[10]}] Impact-scope computation and re-verification
+  (\texttt{geth/\allowbreak{}impact/\allowbreak{}README.md}) and initial/repeated timings
+  (\texttt{geth/\allowbreak{}impact/\allowbreak{}summary.csv}).
+\item[{[11]}] Comparison with and without entry measurement
+  (\texttt{geth/\allowbreak{}probes/\allowbreak{}README.md}) and single-block timings
+  (\texttt{geth/\allowbreak{}probes/\allowbreak{}data/\allowbreak{}timings.csv}).
+\end{enumerate}

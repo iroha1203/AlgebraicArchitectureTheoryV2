@@ -1,0 +1,72 @@
+% Same visit counts, different endpoints.
+% Redrawn in TikZ from ../../figures/06-twins.svg.
+\begin{tikzpicture}[
+    x=1mm, y=1mm,
+    frame/.style={rounded corners=1.2mm, fill=black!5, draw=black!15},
+    track/.style={semithick, draw=black!55},
+    ltr/.style={font=\normalsize\bfseries, text=black!85},
+    possign/.style={font=\normalsize\bfseries, text=teal!65!black},
+    neg/.style={font=\normalsize\bfseries, text=red!65!black},
+    lbl/.style={font=\small, text=black!80},
+    head/.style={font=\small\bfseries},
+    xmark/.style={line width=1.2pt, line cap=round, draw=red!70!black}
+  ]
+  % Top banner
+  \fill[rounded corners=1.5mm, fill=cyan!40!black] (0,64) rectangle (148,73);
+  \node[font=\small\bfseries, text=white] at (74,68.5)
+    {BOTH WALKS $\cdot$ $A \times 3,\; B \times 2,\; C \times 1,\; D \times 1$};
+
+  % --- Track 1: One crossing ---
+  \node[head, text=red!65!black] at (74,58)
+    {ONE CROSSING $\cdot$ OPPOSITE POINT $(-5, 0)$};
+
+  \draw[track] (34,48) -- (136,48);
+  \foreach \x in {34,51,68,85,102,119,136} {
+    \draw[frame] (\x-4.5,38.5) rectangle (\x+4.5,52);
+  }
+  \node[lbl] at (13,48)   {Display};
+  \node[lbl] at (13,41.8) {Hidden sign};
+
+  \foreach \x/\l in {34/A,51/B,68/C,85/D,102/A,119/B,136/A} {
+    \node[ltr] at (\x,48) {$\l$};
+  }
+  \foreach \x in {34,51,68,85} {
+    \node[possign] at (\x,41.8) {$+$};
+  }
+  \foreach \x in {102,119,136} {
+    \node[neg] at (\x,41.8) {$-$};
+  }
+  % Crossing mark between D (85) and A (102)
+  \draw[xmark] (92.3,49.8) -- (94.7,46.2) (94.7,49.8) -- (92.3,46.2);
+
+  % Divider
+  \draw[black!25] (3,34.5) -- (145,34.5);
+
+  % --- Track 2: Two crossings ---
+  \node[head, text=teal!65!black] at (74,29)
+    {TWO CROSSINGS $\cdot$ STARTING POINT $(5, 0)$};
+
+  \draw[track] (34,19) -- (136,19);
+  \foreach \x in {34,51,68,85,102,119,136} {
+    \draw[frame] (\x-4.5,9.5) rectangle (\x+4.5,23);
+  }
+  \node[lbl] at (13,19)   {Display};
+  \node[lbl] at (13,12.8) {Hidden sign};
+
+  \foreach \x/\l in {34/A,51/B,68/C,85/B,102/A,119/D,136/A} {
+    \node[ltr] at (\x,19) {$\l$};
+  }
+  \foreach \x in {34,51,68,85,102,136} {
+    \node[possign] at (\x,12.8) {$+$};
+  }
+  \node[neg] at (119,12.8) {$-$};
+
+  % Crossing marks between A (102)--D (119) and D (119)--A (136)
+  \draw[xmark] (109.3,20.8) -- (111.7,17.2) (111.7,20.8) -- (109.3,17.2);
+  \draw[xmark] (126.3,20.8) -- (128.7,17.2) (128.7,20.8) -- (126.3,17.2);
+
+  % Legend
+  \draw[xmark] (23.8,4.3) -- (26.2,0.7) (26.2,4.3) -- (23.8,0.7);
+  \node[font=\small, text=black!85, anchor=west] at (29,2.5)
+    {Crossing $A$--$D$ in either direction reverses the hidden sign.};
+\end{tikzpicture}

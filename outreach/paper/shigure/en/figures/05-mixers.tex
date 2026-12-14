@@ -1,0 +1,53 @@
+% Two arcs of a four-source mixer.
+% Redrawn in TikZ from ../../figures/05-mixers.svg.
+\begin{tikzpicture}[
+    x=1mm, y=1mm,
+    src/.style={circle, fill=cyan!35!black, minimum size=8mm, inner sep=0pt, font=\small\bfseries, text=white},
+    srcb/.style={circle, fill=teal!65!black, minimum size=8mm, inner sep=0pt, font=\small\bfseries, text=white},
+    srcd/.style={circle, fill=violet!60!black, minimum size=8mm, inner sep=0pt, font=\small\bfseries, text=white},
+    wiretop/.style={line width=1.4pt, draw=teal!65!black},
+    wirebot/.style={line width=1.4pt, draw=violet!60!black},
+    panel/.style={rounded corners=1.5mm, draw=none},
+    head/.style={font=\small\bfseries},
+    eq/.style={font=\normalsize\bfseries}
+  ]
+  % Left: Four-source diamond
+  \node[head, text=cyan!35!black] at (36,71) {FOUR SOURCES $\cdot$ FOUR OUTPUTS};
+
+  \coordinate (A) at (10,44);
+  \coordinate (B) at (36,61);
+  \coordinate (C) at (62,44);
+  \coordinate (D) at (36,27);
+
+  \draw[wiretop] (A) -- (B) -- (C);
+  \draw[wirebot] (A) -- (D) -- (C);
+
+  \node[src]  at (A) {$A$};
+  \node[srcb] at (B) {$B$};
+  \node[src]  at (C) {$C$};
+  \node[srcd] at (D) {$D$};
+
+  \node[font=\small, text=teal!65!black]   at (15.5,57) {$X = A + B$};
+  \node[font=\small, text=teal!65!black]   at (56.5,57) {$Y = B + C$};
+  \node[font=\small, text=violet!60!black] at (15.5,30) {$W = D + A$};
+  \node[font=\small, text=violet!60!black] at (56.5,30) {$Z = C + D$};
+
+  % Right panels
+  \fill[panel, fill=teal!9] (75,55) rectangle (148,73);
+  \node[head, text=teal!65!black] at (111.5,68.5) {UPPER ARC $\cdot$ ELIMINATE $B$};
+  \node[eq, text=teal!65!black]   at (111.5,61)   {$A - C = X - Y$};
+
+  \fill[panel, fill=violet!9] (75,35) rectangle (148,53);
+  \node[head, text=violet!60!black] at (111.5,48.5) {LOWER ARC $\cdot$ ELIMINATE $D$};
+  \node[eq, text=violet!60!black]   at (111.5,41)   {$A - C = W - Z$};
+
+  \node[font=\small, text=black!82] at (111.5,29) {The differences must agree.};
+  \node[eq, text=cyan!35!black]            at (111.5,22.5) {$W = X - Y + Z$};
+
+  % Bottom banner
+  \fill[rounded corners=1.5mm, fill=cyan!40!black] (0,0) rectangle (148,15);
+  \node[font=\small\bfseries, text=teal!20!white] at (74,10.5)
+    {REVERSE ONE INPUT $\cdot$ $W = D - A$};
+  \node[font=\small, text=white] at (74,4.5)
+    {Now $A + C = Z - W$. Together with $A - C = X - Y$, this determines both sources.};
+\end{tikzpicture}

@@ -1,0 +1,673 @@
+\chapter{Computable Geometry --- ArchSig}\label{chap:2}
+
+\section*{Overview of the Chapter}
+
+We apply the fixed-structure quantity equations and observation-fiber criteria
+from the SHIGURE framework of Chapter~\ref{chap:1} to real software. The subject
+is the processing in Ethereum's execution client Geth that credits withdrawal
+amounts to recipient account balances. In the experiment we intentionally remove
+this credit loop and use ArchSig to compute the stages of the development cycle
+outlined in the Introduction---Law verification (03), design and repair search
+(01 and 03), and selection of separating observations (02)---on the same system
+of equations. Restricting the candidate sites for the credit loop to three
+locations yields two implementations that credit a positive withdrawal amount
+($D>0$) once on the block-generation path and once on the replay path: placing
+the credit inside the shared function \texttt{Finalize} called by both paths
+(the $C$ design), or placing one credit immediately before that call on each
+path (the $GV$ design). Both designs produce the same final balances, whereas
+observing the balance upon entering the shared function separates them. In a
+single-withdrawal experiment across all eight implementations obtained by
+toggling the credit loop at the three sites, final balances on both paths
+matched the model's predictions in every case.
+
+\textbf{ArchSig} is a command-line tool that checks design rules against
+software observation records to detect violations and compute repair candidates.
+Its computational core, the \textbf{SHIGURE engine}, implements part of the
+mathematical constructions of SHIGURE in Rust. In this chapter we fix the
+candidate credit sites, treat the credit counts and balances as quantities,
+solve the quantity equations (\S\ref{sec:1.5}) to obtain repair candidates, and
+inspect observation fibers (\S\ref{sec:1.9}) to determine which balance reading
+separates them.
+
+\section{Withdrawal specification and the two execution paths}\label{sec:2.1}
+
+To introduce withdrawals into Geth, at which stage of block processing should
+the recipient's balance be updated? The withdrawal specification
+EIP-4895~\cite{EIP4895} defines both the data included in each block and the
+procedure for updating balances from it.
+
+Once withdrawals are active, a block processed by Geth carries, in addition to
+ordinary transactions, a list of withdrawals specifying recipients and amounts.
+After executing all ordinary transactions, the execution client must add each
+withdrawal's amount to the designated account. Amounts in the list are given in
+Gwei, whereas account balances are in wei, with $1~\text{Gwei} = 10^9~\text{wei}$.
+
+We call the path that constructs a block the \textbf{generation path} and the
+path that re-executes a received block to recompute state the \textbf{replay
+path}. In the version of Geth that introduced withdrawals (the \emph{introduction
+version}), both paths invoke the same function \texttt{Finalize} after
+processing transactions~\cite{GethIntro}; we refer to this function as the
+\textbf{shared function}. We call the loop that iterates over the withdrawal
+list, converts amounts, and credits each recipient's balance the \textbf{credit
+loop}. In our experiment we restrict the candidate sites for the credit loop to
+the three locations below.
+
+\begin{xltabular}{\linewidth}{@{}p{0.10\linewidth}Lp{0.28\linewidth}@{}}
+\toprule
+Symbol & Credit site & Paths traversing this site \\
+\midrule
+\endhead
+$C$ & Inside the shared function \texttt{Finalize}, before finalizing state & Generation, Replay \\
+\addlinespace[3pt]
+$G$ & On the generation path, immediately before calling the shared function & Generation \\
+\addlinespace[3pt]
+$V$ & On the replay path, immediately before calling the shared function & Replay \\
+\bottomrule
+\end{xltabular}
+
+The introduction version places the credit loop only at $C$; we call this the
+\textbf{$C$ design}. Removing this loop from the introduction version produces
+the \textbf{no-credit version} used as the starting point for repair. Placing
+the removed loop at both $G$ and $V$ produces the \textbf{$GV$ design}. None of
+these versions alters the mechanism that passes the withdrawal list.
+
+\begin{figure}[tbp]
+\centering
+\input{figures/01-withdrawals}
+\caption{Where withdrawal amounts can be credited. Both copies start from the
+same post-transaction balance. The legacy interface prior to withdrawals has no
+withdrawal-list argument; $C$ in the extended interface of the introduction
+version represents the shared code called by both paths (migration from the
+legacy version is discussed in \S\ref{sec:2.6}).}
+\label{fig:2.1}
+\end{figure}
+
+As shown in Figure~\ref{fig:2.1}, what the two paths share is the code of the
+function. The test block contained no ordinary transactions and a single
+withdrawal, and generation and replay were given independent copies of the same
+initial state; hence in the $GV$ design each copy is credited once. With an
+initial recipient balance of $7~\text{wei}$ and a withdrawal of
+$42~\text{Gwei}$, the specification dictates a final balance of
+$7+42\times 10^9=42{,}000{,}000{,}007~\text{wei}$. We call the balance upon
+entering the shared function the \textbf{entry balance} and the balance upon
+leaving it the \textbf{final balance}. The table below shows the measured values
+on each path (all in wei).
+
+\begin{xltabular}{\linewidth}{@{}Lrrrr@{}}
+\toprule
+Configuration & Entry (Gen.) & Entry (Replay) & Final (Gen.) & Final (Replay) \\
+\midrule
+\endhead
+No credit & 7 & 7 & 7 & 7 \\
+$C$ design & 7 & 7 & 42,000,000,007 & 42,000,000,007 \\
+$GV$ design & 42,000,000,007 & 42,000,000,007 & 42,000,000,007 & 42,000,000,007 \\
+\bottomrule
+\end{xltabular}
+
+Even in the no-credit version, the final balances of the two paths agree with
+each other. Checking path-to-path agreement alone therefore cannot detect a
+missing credit; comparison against the specification's expected value is
+essential. Conversely, both the $C$ and $GV$ designs match the expected final
+balance. Their difference appears in the entry balance: upon entering the shared
+function, the $C$ design has not yet credited the withdrawal, whereas the $GV$
+design has already done so.
+
+\section{Realization space and observation fibers of credit placement}\label{sec:2.2}
+
+How far do measured final balances narrow down the credit placement? Here we
+treat the placement as unknown and derive by equations the values each candidate
+must return. Grouping candidates that return the same observation yields the
+observation fibers of \S\ref{sec:1.9}.
+
+Fix one post-activation block and one recipient. Let $B$ be the balance
+immediately after executing all ordinary transactions, and let $D$ be the total
+withdrawal amount to this recipient, both in wei and shared by both paths. At
+each site we allow either placing one credit loop or placing none, writing
+$(c,g,v)$ for $(C,G,V)$ with $1$ for present and $0$ for absent. We assume each
+loop processes the entire list once, with no other balance changes or overflows
+during this stage.
+
+Writing $x,y$ for the entry balances and $F_G,F_V$ for the final balances on the
+generation and replay paths respectively, execution order yields
+\[
+\begin{aligned}
+x &= B+gD, & F_G &= x+cD,\\
+y &= B+vD, & F_V &= y+cD.
+\end{aligned}
+\]
+The left equation in each row gives the entry balance and the right gives the
+final balance. Because both paths call the same shared function, the same
+coefficient $c$ appears in both right-hand equations.
+
+We take these four processing-order equations as the mandatory Laws. Once the
+placement is fixed, all four balances are uniquely determined, so we may
+identify the set of realizations with $U=\{0,1\}^3$. The no-credit placement
+$(0,0,0)$ satisfies all four equations; diagnosing missing credits requires
+retaining it in the candidate space.
+
+We then impose as an additional Law that both final balances equal the required
+value $B+D$. The requirement-satisfying subset is
+\[
+S=\{u\in U\mid F_G(u)=F_V(u)=B+D\}.
+\]
+When $D>0$, subtracting $B$ and dividing by $D$ on both paths gives
+\[
+c+g=1,\qquad c+v=1.
+\]
+If $c=1$ then $g=v=0$; if $c=0$ then $g=v=1$; and both satisfy the equations.
+These two points correspond to the $C$ and $GV$ designs of \S\ref{sec:2.1}.
+When $D=0$, all eight placements in $U$ satisfy the requirement---for instance
+on an empty withdrawal list, or when withdrawals exist only for other accounts
+so that this recipient's total is $0$, making a missing credit undetectable from
+this account's balance.
+
+\subsection*{Rational solutions versus implementable placements}
+
+Although each coefficient is $0$ or $1$ in the implementation, to work inside
+the polynomial-equation framework of \S\ref{sec:1.5} (ArchSig's computation
+engine), our ArchSig inputs in this chapter declare the three coefficients as
+rational numbers. For fixed $B,D$, the residuals of the four equations and the
+additional Law are polynomials over $\mathbb{Q}$. Assume $D>0$. Following
+Proposition~\ref{prop:1.8}, we quotient the polynomial ring by the ideal of
+residuals. Eliminating the entry and final balances via the four equations
+leaves $D(c+g-1)=0$ and $D(c+v-1)=0$; since $D$ is invertible in $\mathbb{Q}$,
+we divide by $D$ and obtain the coordinate ring of requirement-satisfying
+quantities:
+\[
+\mathbb{Q}[c,g,v]/(c+g-1,\ c+v-1)\ \cong\ \mathbb{Q}[c],
+\]
+via the substitution $g=v=1-c$. Over $\mathbb{Q}$ the solutions form a line,
+including points such as $c=g=v=1/2$. On this line, only the two points
+corresponding to the $C$ and $GV$ designs can be implemented by presence or
+absence of loops. Fixing $C$ to have no credit corresponds to imposing $c=0$ on
+this line.
+
+\subsection*{What observations determine}
+
+Restricting again to $U=\{0,1\}^3$ with $D>0$, observe the pair of final
+balances $q(u)=(F_G(u),F_V(u))$. The observation fiber over the expected pair
+$b_*=(B+D,B+D)$ is
+\[
+U_{b_*}=q^{-1}(\{b_*\})=S=\{(1,0,0),(0,1,1)\}.
+\]
+Requirement satisfaction is decided on every fiber simply by comparing the
+observed pair to $b_*$. On $U_{b_*}$, however, $c$ takes both values $1$ and
+$0$. By Proposition~\ref{prop:1.14}, the pair of final balances is sufficient to
+decide requirement satisfaction, yet insufficient to decide whether $C$ contains
+a credit loop.
+
+Next, discard the numerical values of the two final balances and observe only
+whether they agree. Both the no-credit placement $u_0=(0,0,0)$ and the
+all-three-sites placement $u_3=(1,1,1)$ return the observation ``agree,'' yet
+$u_0$ omits the credit on both paths while $u_3$ double-credits both paths.
+
+Allow three edit actions per site---add a loop, remove a loop, or keep
+unchanged---forbidding addition where a loop is already present and removal
+where none is present. Then $u_0$ is repaired by adding a loop at $C$, and $u_3$
+by removing the loop at $C$. However, $u_0$ has no site eligible for removal and
+$u_3$ has no site eligible for addition, so the only edit simultaneously
+applicable to both is keeping all three sites unchanged, which repairs neither.
+Hence $R(u_0)\cap R(u_3)=\varnothing$ in the notation of \S\ref{sec:1.9}. By
+Proposition~\ref{prop:1.15}, the observation ``agree'' alone cannot select a
+single repair valid for all compatible candidates.
+
+\section{Quantity declarations, observation records, and check rules}\label{sec:2.3}
+
+We now reverse the direction of computation: from the code-verified placement
+and measured entry balances, we predict the final balances and compare them
+against the requirement, reserving the measured final balances for a posteriori
+verification.
+
+To ArchSig v0.6.0~\cite{ArchSig060} we supplied three files: \textbf{Atom
+definitions} declaring what is observed and at which sorts, an \textbf{ArchMap}
+recording observed facts, and a \textbf{Law file} specifying the check rules and
+permitted changes. In addition to individual Laws in the sense of
+Definition~\ref{def:1.2}, the Law file records which quantities may be modified
+during repair and their edit costs.
+
+\subsection*{Atom definitions and ArchMap}
+
+In the Atom definitions we declared the sorts \texttt{Posting} (shared
+function), \texttt{Build} (generation path), and \texttt{Replay} (replay path),
+with all observed quantities typed as rational numbers. The ArchMap records each
+object's sort, quantity values, and provenance, attaching source locations to
+values read from code. Each computation targets one block and one recipient,
+with one object per sort. The table below lists the inputs used for the
+no-credit version of \S\ref{sec:2.1}.
+
+\begin{xltabular}{\linewidth}{@{}p{0.20\linewidth}Lp{0.16\linewidth}p{0.24\linewidth}@{}}
+\toprule
+Subject & Declared quantity & Recorded value & Provenance \\
+\midrule
+\endhead
+Shared function & Credit-loop count $c$ & 0 & Shared-function code \\
+\addlinespace[3pt]
+Gen.\ / Replay paths & Pre-call credit-loop counts $g,v$ & 0 each & Respective caller code \\
+\addlinespace[3pt]
+Shared function & Total withdrawal to recipient (unconverted) & 42 Gwei & Block withdrawal list \\
+\addlinespace[3pt]
+Gen.\ / Replay paths & Post-transaction balance $B$ & 7 wei each & Execution record \\
+\addlinespace[3pt]
+Gen.\ / Replay paths & Entry balances $x,y$ & 7 wei each & Execution record \\
+\bottomrule
+\end{xltabular}
+
+ArchMap distinguishes automatically extracted observation facts from candidate
+values transcribed from logs or records and adopted by the user. Here the three
+coefficients were recorded as static-analysis observation facts from code, while
+the withdrawal amount and balances were recorded as candidate values from the
+withdrawal list and execution logs and adopted (the 42~Gwei total is multiplied
+by $10^9$ inside the Laws to obtain $D$ in wei). Final balances are excluded
+from the ArchMap.
+
+\subsection*{Laws and residuals}
+
+Does the measured entry balance match the entry balance predicted from the
+credit placement? And does the final balance predicted by adding the shared
+function's effect to the measured entry balance match the required final
+balance? We check both on each path. Following \S\ref{sec:1.2}, subtracting
+right-hand sides from left-hand sides yields the entry residuals ($\mathrm{in}$)
+and final residuals ($\mathrm{out}$):
+\[
+\begin{aligned}
+\rho_{G,\mathrm{in}} &= x-(B+gD), &
+\rho_{G,\mathrm{out}} &= (x+cD)-(B+D),\\
+\rho_{V,\mathrm{in}} &= y-(B+vD), &
+\rho_{V,\mathrm{out}} &= (y+cD)-(B+D).
+\end{aligned}
+\]
+In Definition~\ref{def:1.2}, the generation-path Law has variable context
+$(b:\mathrm{Build},p:\mathrm{Posting})$, input condition $\top$, and
+satisfaction condition $\rho_{G,\mathrm{in}}=0\land\rho_{G,\mathrm{out}}=0$;
+the replay-path Law has variable context
+$(r:\mathrm{Replay},p:\mathrm{Posting})$ sharing the same object $p$, input
+condition $\top$, and satisfaction condition
+$\rho_{V,\mathrm{in}}=0\land\rho_{V,\mathrm{out}}=0$.
+
+Note the switch in roles between mandatory and additional Laws from
+\S\ref{sec:2.2} to \S\ref{sec:2.3}. In \S\ref{sec:2.2}, to place all eight
+configurations (including missing credits) in the comparison space $U$, only the
+four processing-order equations were mandatory Laws, while $F_G=F_V=B+D$ was an
+additional Law carving out $S$. In the ArchSig inputs of \S\ref{sec:2.3}, by
+contrast, the required value $B+D$ is substituted directly into the final
+balance equations, and all four residuals
+$\rho_{G,\mathrm{in}},\rho_{G,\mathrm{out}},\rho_{V,\mathrm{in}},\rho_{V,\mathrm{out}}=0$
+are supplied together as the post-repair mandatory Laws: diagnosis checks
+whether the observation record satisfies them, and repair searches for a
+placement that does.
+
+\subsection*{Permitted change scopes}
+
+During repair, the withdrawal amount and post-transaction balance are held
+fixed. We compare two settings: allowing changes at all three sites, versus
+keeping $C$ fixed at no credit and allowing changes only at $G$ and $V$. In both
+settings, $x$ and $y$ are recomputed according to the modified placement---if a
+credit is placed at $G$, then $x=B+D$, so freezing the pre-edit value $x=B$
+would eliminate valid solutions whenever $D>0$. We therefore assign cost $1$ per
+modified credit-loop coefficient and cost $0$ to recomputing the dependent entry
+balances $x,y$. This cost counts modified sites and is not an estimate of
+engineering time.
+
+\section{Computing diagnosis, repair, and separation}\label{sec:2.4}
+
+We first check the known placement, then vary the coefficients to find
+requirement-satisfying placements, and finally determine how to separate the
+remaining candidates when only the candidate set is known.
+
+\subsection*{Diagnosing the missing credit}
+
+In the no-credit version, $c=g=v=0$ and $x=y=B=7$. Substituting into the four
+residuals of \S\ref{sec:2.3} gives zero entry residuals on both paths, while
+the final residuals are
+\[
+\rho_{G,\mathrm{out}}=\rho_{V,\mathrm{out}}=-D=-42{,}000{,}000{,}000
+\]
+in wei. ArchSig reported two violations, one on the generation path and one on
+the replay path. Because the two equations share the coefficient $c$, the number
+of violations does not tell us how many sites must be changed.
+
+\subsection*{Change scopes required for repair}
+
+When credits are missing on both paths, which sites must be editable to enable a
+repair? We call a set of sites where credit placement may be changed a
+\textbf{change scope}; it is \textbf{inclusion-minimal} if a repair exists
+within that scope but not within any proper subset. On this input, ArchSig
+eliminates the entry balances from the equations and computes the
+inclusion-minimal change scopes. In Chapter~\ref{chap:4} we call the underlying
+repair theory \textbf{Ariadne}; here we compute the portion linking permitted
+changes to repair feasibility.
+
+Starting from the no-credit version, coefficients outside the change scope are
+fixed to $0$. With $D>0$ known, setting the four residuals to zero gives a
+linear system in $(c,g,v,x,y)$. Eliminating $x$ from the generation equations
+and $y$ from the replay equations leaves $c+g=1$ and $c+v=1$ from
+\S\ref{sec:2.2}. Satisfying the first equation requires editing at least one of
+$C,G$; satisfying the second requires editing at least one of $C,V$. If $C$ is
+editable, setting $c=1$ satisfies both; if $C$ is not editable, we must set
+$g=v=1$, which satisfies both. Thus there are exactly two inclusion-minimal
+change scopes, and each uniquely determines the coefficients and entry balances:
+
+\begin{xltabular}{\linewidth}{@{}p{0.32\linewidth}p{0.24\linewidth}L@{}}
+\toprule
+Inclusion-minimal change scope & Coefficients $(c,g,v)$ & Recomputed entry balances $(x,y)$ (wei) \\
+\midrule
+\endhead
+$\{C\}$ & $(1,0,0)$ & $(7,\ 7)$ \\
+$\{G,V\}$ & $(0,1,1)$ & $(42{,}000{,}000{,}007,\ 42{,}000{,}000{,}007)$ \\
+\bottomrule
+\end{xltabular}
+
+The eliminated equations above were derived on paper from the residuals of
+\S\ref{sec:2.3}. ArchSig's computation record (its \textbf{certificate}) does
+not print the eliminated equations directly, but records the number of
+eliminated internal variables and the tuples of sites whose simultaneous
+freezing prevents repair. On this input ArchSig eliminated two internal
+variables and reported $\{C,G\}$ and $\{C,V\}$ as the unrepairable frozen sets,
+matching our derivation; the recorded inclusion-minimal change scopes,
+coefficients, and recomputed entry balances also matched the table above. Even
+though coefficients are solved over $\mathbb{Q}$, both minimal scopes yield
+$0/1$ coefficients and are therefore directly implementable as loop placements.
+
+Allowing a site to be edited does not require changing it. When all three sites
+are editable, the $C$ design changes only one coefficient. Under the unit costs
+of \S\ref{sec:2.3}, cost equals the number of modified coefficients, so
+minimizing cost retains only the $C$ design. By contrast, although the $GV$
+design modifies two sites, neither $G$ nor $V$ can be dropped without losing
+repairability, so $\{G,V\}$ is \textbf{inclusion-minimal}. Re-running ArchSig
+with $C$ excluded from the change scope indeed returned the $GV$ design as the
+unique solution. Retaining only minimum-cardinality edits would discard the
+solution needed whenever the shared function cannot be modified.
+
+\subsection*{Observations separating the two designs}
+
+In diagnosis, the three coefficients read from code were known. Now suppose we
+know only that the post-repair placement is either the $C$ design or the $GV$
+design, with coefficients unknown. Given known $B$ and $D$, what additional
+observation separates the two designs?
+
+We restricted observable items to the two runtime entry balances $x,y$ and the
+code-level shared-function coefficient $c$. In the ArchMap, the two remaining
+candidates ($C$ and $GV$) were represented as separate hypotheses (branches),
+each carrying values for the three items, with the target property being
+``$C$ contains a credit loop'' ($c=1$). A single item separates the two designs
+precisely when its values differ between them; from \S\ref{sec:2.2} we obtain:
+
+\begin{xltabular}{\linewidth}{@{}Lrrr@{}}
+\toprule
+Observable item & $C$ design & $GV$ design & Condition for single-item separation \\
+\midrule
+\endhead
+Generation entry balance $x$ & $B$ & $B+D$ & $D>0$ \\
+Replay entry balance $y$ & $B$ & $B+D$ & $D>0$ \\
+Shared-function coefficient $c$ & $1$ & $0$ & Always (independent of $D$) \\
+\bottomrule
+\end{xltabular}
+
+The minimal separating observation sets returned by ArchSig were $\{x\}$,
+$\{y\}$, and $\{c\}$ for the 42~Gwei withdrawal, and only $\{c\}$ for an empty
+withdrawal list. Thus even without inspecting the source code, selecting a block
+with a positive withdrawal total to the target recipient allows separating the
+two designs by a single entry-balance measurement on either path.
+
+\section{Scope of verdicts and evidence}\label{sec:2.5}
+
+In \S\ref{sec:2.4} we computed diagnosis, repair, and separation. We now clarify
+which exact proposition ArchSig evaluated as established or refuted in each
+computation, and verify that solutions obtained after variable elimination
+satisfy the original Laws.
+
+For each input proposition, ArchSig returns \texttt{established},
+\texttt{refuted}, or \texttt{undetermined}. The verdict \texttt{undetermined}
+means no conclusion was reached under the given information and search bounds;
+hitting a search limit does not prove nonexistence of a repair. Care is needed
+in interpreting ``refuted'' in the table below. In particular, separation
+involves two distinct computations:
+\begin{itemize}
+\item \textbf{First computation (common-property check).} Check whether all
+  remaining candidates share the target property (here, ``$c=1$ in every
+  candidate''). While both $C$ and $GV$ remain, $c=0$ in the $GV$ design, so
+  this proposition is \texttt{refuted} (meaning $c=1$ cannot be asserted without
+  further observation).
+\item \textbf{Second computation (observation selection).} Triggered by that
+  refutation, find which observable items separate the $C$ and $GV$ designs.
+\end{itemize}
+
+\begin{xltabular}{\linewidth}{@{}p{0.24\linewidth}p{0.34\linewidth}L@{}}
+\toprule
+Computation & Evaluated proposition & Verdict and basis \\
+\midrule
+\endhead
+Diagnosis & The no-credit version satisfies both path Laws & Refuted: final-balance residuals are negative on both paths. \\
+\addlinespace[3pt]
+Repair & A placement satisfying both path Laws exists with $C$ fixed to no credit & Established: the $GV$ design satisfies the Laws. \\
+\addlinespace[3pt]
+Separation (common-property check) & Both candidates satisfy $c=1$ & Refuted: $c=0$ in the $GV$ design, so $c=1$ is not determined without further observation. \\
+\bottomrule
+\end{xltabular}
+
+Comparing the counterexample ($GV$) and the $C$ design from the first
+computation shows, as in the table of \S\ref{sec:2.4}, that for $D>0$ any of
+$x,y,c$ takes distinct values on the two designs; hence the second computation
+(observation selection) concludes that measuring any one of them determines
+whether $c=1$.
+
+\subsection*{Re-checking post-repair Laws}
+
+Substituting the eliminated solutions back into the original four equations of
+\S\ref{sec:2.3}: in the $C$ design, both entry balances are $B$ and predicted
+final balances are $B+1\cdot D$; in the $GV$ design, both entry balances are
+$B+D$ and predicted final balances are $(B+D)+0\cdot D$. All four residuals
+vanish in both designs. ArchSig likewise re-checked the two repairs obtained
+when all three sites are editable and the one repair obtained with $C$ fixed,
+returning \texttt{established} for all three. All checks up to this point are
+within the model; comparison with balances measured in modified Geth binaries is
+performed in \S\ref{sec:2.6}.
+
+In ArchSig v0.6.0 output, differences in numeric formatting of equal values
+affected the reported cost field; we therefore counted modified sites directly
+by comparing pre- and post-repair coefficient values (Appendix~\ref{app:B}).
+
+\section{Verification against implementation and scope of validity}\label{sec:2.6}
+
+\subsection*{All eight placements and measured values}
+
+Do the equations of \S\ref{sec:2.2} accurately predict final balances for
+placements other than the repair candidates? We built eight Geth variants by
+independently toggling the credit loop from the introduction version at $C$,
+$G$, and $V$, executed each in an in-memory test harness on the same single
+withdrawal as in \S\ref{sec:2.1}, and measured the final balances excluded from
+the ArchMap.
+
+To compare missing credits and double credits, we define the \textbf{credit
+multiplicity} on each path as the final-balance increment divided by $D$:
+$(F_G-B)/D$ on generation and $(F_V-B)/D$ on replay. By \S\ref{sec:2.2}, the
+predicted pair of credit multiplicities is $(c+g, c+v)$. Each pair in the table
+below is ordered (generation, replay). The rightmost column reports the result
+of Geth's built-in withdrawal test (\texttt{TestWithdrawals}) run separately on
+each variant; we call such developer-provided tests \textbf{upstream tests}.
+
+\begin{xltabular}{\linewidth}{@{}Lccc@{}}
+\toprule
+Credit sites & Predicted multiplicity & Measured multiplicity & Upstream test \\
+\midrule
+\endhead
+None & $(0,0)$ & $(0,0)$ & Fail \\
+$C$ & $(1,1)$ & $(1,1)$ & Pass \\
+$G$ & $(1,0)$ & $(1,0)$ & Fail \\
+$V$ & $(0,1)$ & $(0,1)$ & Fail \\
+$G, V$ & $(1,1)$ & $(1,1)$ & Pass \\
+$C, G$ & $(2,1)$ & $(2,1)$ & Fail \\
+$C, V$ & $(1,2)$ & $(1,2)$ & Fail \\
+$C, G, V$ & $(2,2)$ & $(2,2)$ & Fail \\
+\bottomrule
+\end{xltabular}
+
+\textbf{Prediction agreement is distinct from specification compliance.}
+Predicted and measured credit multiplicities agreed across all eight variants.
+Four variants had equal multiplicities on both paths: $0\times$ with no credit,
+and $2\times$ with all three sites active. Only the $C$ and $GV$ designs
+achieved the required $1\times$ on both paths, and precisely these two passed
+the upstream test. For both designs, the recomputed entry balances of
+\S\ref{sec:2.4} also matched the measurements of \S\ref{sec:2.1}.
+
+These results show that which balance to observe depends on the purpose of the
+test. Detecting missing or duplicate credits requires comparing each path's
+final balance against the expected value from the specification. Distinguishing
+at runtime which of the two passing designs is implemented requires measuring
+the entry balance of the shared function for a recipient with positive total
+withdrawal.
+
+Across these eight variants, only the placement of the existing credit loop was
+varied while withdrawal-list passing was kept fixed; recipient selection and
+modifications to the loop body are outside the scope of this check. Moreover,
+because ArchSig does not verify the correspondence between observation records
+and source code in this workflow, we verified the code revisions and input file
+hashes separately.
+
+\subsection*{Connecting the nine questions}
+
+Figure~\ref{fig:2.2} connects the nine developer questions from the
+Introduction. The starting point is what to preserve when adding withdrawal
+processing (Q1). In this chapter we formulated the requirement of crediting the
+specified amount to the post-transaction balance, localized the violating paths
+(Q2), found the observations separating the two designs (Q3), and determined the
+change scopes enabling repair (Q4). Moving right from Q4 leads to future
+requirements (Q5); moving left leads to division of labor, composition, and
+staged migration (Q6--Q8). The two downward arrows represent two procedures for
+computing balances from the same repair candidate: substituting the placement
+into the equations to predict balances, versus executing Geth with that
+placement to measure them. Checking their agreement is Q9.
+
+\begin{figure}[tbp]
+\centering
+\input{figures/02-questions}
+\caption{Nine questions on software evolution. Along the two paths from Q4 to
+Q9, model predictions for the same repair candidate are checked against balances
+measured in Geth.}
+\label{fig:2.2}
+\end{figure}
+
+Following an arrow in Figure~\ref{fig:2.2}, the answer to one question does not
+always uniquely determine the next. A placement uniquely determines balances,
+whereas inferring a placement from observed balances retains the entire
+observation fiber. The table below summarizes what information carries over at
+each transition and what additional conditions must be supplied.
+
+\begin{xltabular}{\linewidth}{@{}p{0.18\linewidth}p{0.36\linewidth}L@{}}
+\toprule
+Transition & Information carried over & Additional information or conditions required \\
+\midrule
+\endhead
+Q1 $\to$ Q2 & Post-transaction balance and properties preserved by prior processing & Withdrawal-list input format and per-recipient balance requirement \\
+\addlinespace[3pt]
+Q2 $\to$ Q3 & Pairs of candidates with the same observed value but different verdicts & Observable items and test inputs capable of separating those pairs \\
+\addlinespace[3pt]
+Q2, Q3 $\to$ Q4 & Requirement-satisfying placements and pre-repair placements compatible with observations & Permitted edits, frozen sites, and whether one edit must apply to all candidates \\
+\addlinespace[3pt]
+Q4 $\to$ Q5 & Repair candidate and the equations it satisfies & How requirements change and which coefficients may be adjusted \\
+\addlinespace[3pt]
+Q4 $\to$ Q6 & Maps extracting each team's quantities from a repair candidate & Quantities shared between teams and the agreement condition on their values \\
+\addlinespace[3pt]
+Q6 $\to$ Q7 & Each team's repair and the shared quantity values & Rules for combining edits against a common base version and post-merge requirements \\
+\addlinespace[3pt]
+Q7 $\to$ Q8 & Combined edit and operations preserved during migration & Per-version input formats, activation time, and permitted intermediate stages \\
+\addlinespace[3pt]
+Q4 $\to$ Q9 & Balances predicted from the repair candidate & Code implementing the candidate, identical test input, and measured balances \\
+\bottomrule
+\end{xltabular}
+
+Below we derive on paper, from the same equations, conditions for handling
+future requirement changes (Q5) and for dividing work across teams (Q6).
+
+\textbf{How far can changing requirements be accommodated (Q5)?} Suppose a
+future specification change calls for slightly shifting the credit
+multiplicities on generation and replay in rational directions $r$ and $s$,
+moving $(c+g,c+v)$ to $(1+\varepsilon r, 1+\varepsilon s)$ over the ring of dual
+numbers over $\mathbb{Q}$ (\S\ref{sec:1.5}) for $D>0$ around either the $C$ or
+$GV$ design. Adding first-order variations $\varepsilon w_C, \varepsilon w_G,
+\varepsilon w_V$ to the coefficients yields
+\[
+w_C+w_G=r,\qquad w_C+w_V=s.
+\]
+Adjusting $C$ alone ($w_G=w_V=0$) is possible if and only if $r=s$, reducing the
+system to $w_C=r=s$. Thus modifying only the shared function $C$ accommodates
+only equal proportional changes on both paths; differing changes on the two
+paths force edits to $G$ or $V$. This characterizes first-order rational
+deformability; reachability under discrete $0/1$ loop placements and actual
+implementation behavior are examined separately in Chapters~\ref{chap:4}
+and~\ref{chap:7}.
+
+\textbf{What must teams share when dividing work (Q6)?} Suppose the generation
+team chooses $(c,g)$ with $c+g=1$ and the replay team chooses $(c',v)$ with
+$c'+v=1$. If $c=c'$, the two local choices assemble into a single global design
+$(c,g,v)$; conversely, projecting any global design onto the two paths forces
+their shared-function coefficients to agree. Whether the two teams' designs
+integrate therefore depends on sharing and matching the shared-function
+coefficient $c$. Sharing only final balances fails to detect a mismatch when
+one team assumes the $C$ design and the other assumes the $GV$ design.
+
+Combining divided edits (Q7) further requires knowing where each team modified
+the common base version. Staged migration (Q8) further requires distinguishing
+which inputs each version accepts: immediately prior to EIP-4895, Geth's shared
+function did not take a withdrawal-list argument~\cite{GethPre}, so that legacy
+version cannot be fed the same input as our experimental no-credit version,
+which accepts the list and omits only the credit loop.
+
+\section{Summary of Part I}\label{sec:2.7}
+
+Part~I has shown that three core questions---whether requirements are satisfied,
+what must be observed to tell, and where to edit to restore satisfaction---can
+be treated on the same family of realizations. Starting from Atoms and Laws,
+Chapter~\ref{chap:1} represented the totality of quantities satisfying
+polynomial equations over a fixed structure as an affine scheme, and constructed
+a relative space of quantities over a stack recording structural isomorphisms
+when the structure also varies. Chapter~\ref{chap:2} applied the fixed-structure
+equations via ArchSig.
+
+\textbf{Whether an observation suffices depends on what one wishes to decide.}
+If every realization yielding the same observed value gives the same answer, the
+observation alone determines that answer (Proposition~\ref{prop:1.14}). In Geth
+withdrawal processing, given the post-transaction balance and total withdrawal,
+comparing final balances on both paths against the expected value decided
+whether the required amount was credited. Yet the passing $C$ and $GV$ designs
+return identical final balances; for a recipient with positive total withdrawal,
+their difference appears in the entry balance of the shared function.
+
+\textbf{Individual repairability does not guarantee a common repair.} Selecting
+one edit from an observed value alone requires an edit valid simultaneously for
+every compatible realization (Proposition~\ref{prop:1.15}). Observing only that
+the two paths' final balances agree leaves missing credits and double credits
+indistinguishable; each is individually repairable, yet no permitted edit of
+\S\ref{sec:2.2} repairs both. Even after missing credits are diagnosed, freezing
+the shared function leaves only the $GV$ design editing both caller paths.
+
+Thus, even when connecting design search (01), observation selection (02), and
+Law verification and repair (03) on one family of Laws and one realization
+space, one must explicitly track which candidates remain in the observation
+fiber and which edits are permitted. In Part~II, using the introduction of
+withdrawals in Geth as a unified stage, we trace the full development cycle end
+to end---including specification changes (04) and the inverse problem of test
+design (02)---and determine the exact conditions under which observations and
+computations from one stage carry over to the next.
+
+\subsection*{Sources and Reproduction Materials}
+
+\begin{itemize}
+\item Stokes and Ryan, EIP-4895~\cite{EIP4895} (version at introduction).
+  Withdrawal units and post-transaction state updates follow the sections
+  ``System-level operation'' and ``State transition.''
+\item Ethereum, \texttt{go-ethereum}: the EIP-4895 introduction
+  version~\cite{GethIntro} and the version immediately prior~\cite{GethPre}
+  (\href{https://github.com/ethereum/go-ethereum/blob/2b57a27d9e2865d3a82ab8f57eb1d80e23e1cd3c/consensus/beacon/consensus.go\#L318-L330}{\texttt{consensus/\allowbreak{}beacon/\allowbreak{}consensus.go}, lines 318--330}).
+  The generation path corresponds to \texttt{FinalizeAndAssemble}, the replay
+  path to \texttt{StateProcessor.Process}, and the shared function to
+  \texttt{Beacon.Finalize}.
+\item ArchSig v0.6.0~\cite{ArchSig060}, built from the same source as the
+  published release tag.
+\end{itemize}
+
+Experimental inputs, verdicts, and measurement tables are collected in
+Appendix~\ref{app:B} (and in the repository companion record
+\texttt{claims.md}); the execution environment and construction of the eight
+Geth variants are detailed in \texttt{geth/reproduce.md} and
+Appendix~\ref{app:B}.

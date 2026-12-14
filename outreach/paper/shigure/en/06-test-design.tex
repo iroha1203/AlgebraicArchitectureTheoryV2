@@ -1,0 +1,699 @@
+\chapter{Designing Tests from Observation and Repair}\label{chap:6}
+
+\section*{Overview of the Chapter}
+
+In Chapters~\ref{chap:3}--\ref{chap:5}, we placed candidate implementations
+first and asked which observations suffice for verification, repair, division
+of labor, and migration. In this chapter we reverse the direction and address
+test design (stage~02 of the development cycle): working backward to design
+test inputs (withdrawal amounts) so that implementation and verification
+(stage~03) can reliably prescribe a minimal repair. We toggle the crediting
+loop independently for each item in a withdrawal list, design withdrawal
+amounts to a single account, and read the generation and replay balance
+increments from a single block.
+
+For anomaly detection alone, binary amounts $1, 2, 4, \ldots$~Gwei achieve the
+minimum total. By contrast, although there are only $n+1$ possible anomaly
+counts for $n$ items, choosing amounts that determine the count for every fault
+configuration also uniquely determines the minimum-cost signed edit adding or
+removing credits per item (when additions and deletions are permitted at every
+site at unit cost), and ternary amounts $1, 3, 9, \ldots$~Gwei achieve the
+minimum total for both. When splitting measurements across multiple blocks, if
+the number of blocks divides the number of items then equal ternary blocks
+minimize the per-block maximum total, whereas for $3$ items in $2$ blocks
+including one item in both blocks lowers the maximum below any disjoint
+partition. Finally, measuring the generation-side entry balance as well reduces
+the minimum total back to binary amounts while recovering all switch settings.
+
+\section{Two repairs remain from the same balance}\label{sec:6.1}
+
+Up to Chapter~\ref{chap:5}, the crediting loop processed the entire withdrawal
+list at once. We now refine the granularity to individual items: when missing
+or doubled credits can occur independently per item, can the balance increments
+of a single block pinpoint which items to fix?
+
+Consider a simple two-item example showing why the choice of test amounts
+matters. Suppose we withdraw $1$~Gwei and $2$~Gwei to the same account, and
+both block generation and replay increase the balance by only $2$~Gwei instead
+of the expected $3$~Gwei. Which item should be fixed?
+
+\begin{xltabular}{\linewidth}{@{}p{0.34\linewidth}rrL@{}}
+\toprule
+What happened on both paths & Item~1 & Item~2 & Required repair \\
+\midrule
+\endhead
+Item~1 was dropped & 0 & 2 & Add credit for item~1 \\
+\addlinespace[3pt]
+Item~1 doubled, item~2 dropped & 2 & 0 & Remove extra credit for item~1; add credit for item~2 \\
+\bottomrule
+\end{xltabular}
+
+Increments are in Gwei. The first case (item~1 missing) requires fixing one
+item; the second (item~1 doubled, item~2 missing) requires fixing two. Leaving
+the code unchanged and changing the second amount to $3$~Gwei yields increment
+$3$~Gwei in the first case and $2$~Gwei in the second. Without changing what we
+observe, the choice of test input separates the two cases.
+
+As seen in Chapter~\ref{chap:1} (Propositions~\ref{prop:1.14} and
+\ref{prop:1.15}) and Chapter~\ref{chap:3} (Theorem~\ref{thm:3.5}), when all
+three sites are editable, returning a single signed edit valid for all
+candidates producing the same observed value is possible if and only if the
+observed value determines the credit counts on both paths. We therefore invert
+the question: \textbf{can we choose withdrawal amounts so that candidates
+requiring different edits never return the same balances?}
+
+The whole-list loops of Chapters~\ref{chap:2}--\ref{chap:5} cannot express
+dropping only item~1. We therefore added per-item switches in our test build of
+Geth to toggle crediting independently at $C$, $G$, and $V$ for each list item.
+Intentionally inducing faulty behavior in this way is called \textbf{fault
+injection}~[1]. What we seek here are instructions to repair these switches;
+edits to Go source code itself are evaluated separately in \S\ref{sec:7.4}.
+
+The three models applied to withdrawal processing so far differ in their unit
+of modeling and permitted operations. Before computing, we list their
+assumptions side by side.
+
+\begin{xltabular}{\linewidth}{@{}p{0.18\linewidth}p{0.18\linewidth}p{0.22\linewidth}p{0.20\linewidth}L@{}}
+\toprule
+Model & Unit & Permitted values \& operations & Observation & Target verdict \\
+\midrule
+\endhead
+Chapter~\ref{chap:2} (whole-list, discrete) & $3$ sites for whole list ($C,G,V$) & Global binary switches $\{0,1\}^3$ ($8$ configs.) & Final and entry balances on both paths & Anomaly presence, design separation, change scopes \\
+\addlinespace[3pt]
+\S\ref{sec:4.5} (whole-list, rational) & $3$ sites for whole list ($C,G,V$) & Rational coefficient changes \& first-order deformations & Linear response to requirement ratios $(r,s)$ & First-order feasibility and freedom under requirement change \\
+\addlinespace[3pt]
+\S\ref{sec:6.1} (itemwise, discrete) & $3$ sites per item for $n$ items & Independent binary switches per item ($8^n$ configs.), minimal signed edits & Single-block final increments on both paths (plus entry increment in \S\ref{sec:6.7}) & Anomaly presence, anomaly count, minimal-cost signed edit \\
+\bottomrule
+\end{xltabular}
+
+We index items in list order by $i=0,\ldots,n-1$ with $n\ge 1$. Each item's
+configuration $p_i=(c_i,g_i,v_i)\in\{0,1\}^3$ consists of three binary switches
+assumed independent of the withdrawal amounts. Write the generation and replay
+credit counts as
+\[
+(u_i,w_i)=A(p_i)=(c_i+g_i,c_i+v_i).
+\]
+The goal is to credit every item exactly once on each path. An item whose count
+differs from $1$ on at least one path is called \textbf{anomalous}, counted as
+one anomaly even if both paths differ. An item of amount $0$ credited twice is
+still anomalous even though it leaves no trace in the balance.
+
+\section{Seven distinctions needed to repair one item}\label{sec:6.2}
+
+Even after separating the two cases above, $C$ and $GV$ still return the same
+counts. Can a unique repair instruction be prescribed without knowing whether a
+normal item uses $C$ or $GV$?
+
+Take flipping a single switch of a single item as the elementary operation,
+permitting additions and deletions at all sites at cost $1$ per flip (flipping
+$C$ affects both paths and costs $1$). Recording additions as $1$, deletions as
+$-1$, and unchanged sites as $0$ in the order $(C,G,V)$ yields a \textbf{signed
+edit}, equal to the post-repair minus pre-repair configuration.
+
+\begin{proposition}\label{prop:6.1}
+The eight configurations of a single item are partitioned into the exact same
+seven classes by the pair of path credit counts and by the minimum-cost signed
+edit.
+\end{proposition}
+
+\begin{xltabular}{\linewidth}{@{}p{0.22\linewidth}p{0.24\linewidth}p{0.24\linewidth}L@{}}
+\toprule
+Counts (gen., replay) & Original config. & Minimal edit & Post-repair config. \\
+\midrule
+\endhead
+$(0,0)$ & None & Add $C$ & $C$ \\
+$(1,0)$ & $G$ & Add $V$ & $GV$ \\
+$(0,1)$ & $V$ & Add $G$ & $GV$ \\
+$(1,1)$ & $C$ or $GV$ & No change & Unchanged \\
+$(2,1)$ & $CG$ & Remove $G$ & $C$ \\
+$(1,2)$ & $CV$ & Remove $V$ & $C$ \\
+$(2,2)$ & $CGV$ & Remove $C$ & $GV$ \\
+\bottomrule
+\end{xltabular}
+
+\begin{proof}
+The two normal configurations $C$ and $GV$ differ at all three switches. Hence
+the sum of flip distances from any configuration to $C$ and to $GV$ is $3$: for
+a normal configuration the distances are $0$ and $3$, and for an anomalous
+configuration they are $1$ and $2$. The closer normal configuration is therefore
+always unique and reached by the edit in the table. All seven edits in the
+table are distinct, and configurations in the same row share the same edit.
+\end{proof}
+
+Among the two repairs from the no-credit configuration in Chapter~\ref{chap:4},
+only $C$ is selected here because all sites are editable and flip count is
+minimized; freezing $C$ changes the first row's instruction to adding $G$ and
+$V$.
+
+Assume there are no shared switches across items and no global cap on the
+number of edits. Since items are independent, failing to pick the minimal edit
+on any item allows lowering total cost by switching that item alone. Hence
+stacking the table's edits gives the unique global minimal edit, and its total
+number of flips equals the number of anomalous items.
+
+\subsection*{Can we reduce observations if we drop minimality?}
+
+With $8$ configurations per item there are $8^n$ implementations, whereas there
+are $7^n$ sequences of count pairs. A sequence with $j$ normal items $(1,1)$
+corresponds to exactly $2^j$ implementations, since each normal item can
+independently choose $C$ or $GV$; the number of indistinguishable
+implementations peaks when all items are normal.
+
+If we drop minimality and ask only for \emph{some} valid signed edit, can we
+collapse the $7^n$ count-pair sequences any further?
+
+Suppose a single signed edit repairs two implementations simultaneously. On any
+item left unchanged by the edit, both implementations must already be normal,
+so both have count pair $(1,1)$. On any edited item, because $C$ and $GV$ are
+opposite at all three switches, fixing even one post-edit switch value (to $1$
+for addition or $0$ for deletion) uniquely determines which normal
+configuration is reached; reversing the edit then determines all three pre-edit
+switches. This is the second claim of Theorem~\ref{thm:3.5}. Hence both
+implementations must have the same count pair on every item. Conversely, equal
+count-pair sequences share the minimal edit from the table.
+
+Thus \textbf{once we have enough information to prescribe any valid signed
+edit, optimizing cost under this metric requires no additional observation}.
+Equality holds for the \emph{required observational information}, not
+necessarily for the computational time to find the minimal edit. Moreover, if
+overwrites setting all three switches regardless of their current state are
+permitted, every configuration can be repaired by setting all items to $C$
+(Proposition~\ref{prop:3.6}). What counts as an edit and what preconditions it
+requires changes the conclusion.
+
+\section{What does a test that counts anomalies distinguish?}\label{sec:6.3}
+
+Knowing each item's count pair determines its edit. Yet bundling withdrawals to
+the same account into a single block reveals only the sum on each path. If we
+ask only for the \emph{number} of anomalous items, can we avoid distinguishing
+individual item counts?
+
+Use a single block containing no ordinary transactions. Let the amounts $a_i$
+paid to the same recipient be nonnegative integer Gwei with total
+$T=\sum_i a_i$. Run generation and replay from the same parent state and
+subtract the known initial balance from each final balance, assuming exact
+conversion to Gwei with no overflow. The observation consists solely of the two
+increments
+\[
+\Delta_G=\sum_i a_i u_i,\qquad \Delta_V=\sum_i a_i w_i.
+\]
+Entry balances, source code, and test pass/fail flags are not used. When all
+items are normal, $(\Delta_G,\Delta_V)=(T,T)$.
+
+Fix an amount sequence and group configurations returning the same increment
+pair. The sequence suffices for a question if and only if the answer is
+constant on every fiber (Proposition~\ref{prop:1.14}). Across all $64$
+configurations of two items, we counted how many distinct increment pairs had
+split answers~[2]; in the ``Anomaly locations'' column, an increment pair is
+counted whenever configurations in its fiber disagree on which items are
+anomalous.
+
+\medskip
+\noindent\textbf{Number of increment pairs with split verdicts.} In the five
+rightmost columns, $0$ means the answer is uniquely determined for all
+configurations (a $0$ under ``Anomaly count'' means no increment pair left the
+count ambiguous).
+
+\begin{xltabular}{\linewidth}{@{}p{0.16\linewidth}rrrrrr@{}}
+\toprule
+Amounts (Gwei) & Distinct pairs & Presence & Count & Locations & Min.\ edit & Orig.\ config. \\
+\midrule
+\endhead
+1, 1 & 19 & 1 & 7 & 7 & 13 & 13 \\
+1, 2 & 37 & 0 & 6 & 6 & 12 & 19 \\
+1, 3 & 49 & 0 & 0 & 0 & 0 & 13 \\
+1, 6 & 49 & 0 & 0 & 0 & 0 & 13 \\
+1, 7 & 49 & 0 & 0 & 0 & 0 & 13 \\
+\bottomrule
+\end{xltabular}
+
+With $1, 3$~Gwei there are $49$ distinct increment pairs, and every fiber
+determines the minimal edit while $13$ fibers leave the original configuration
+undetermined. Checking the $64$-configuration table in ArchSig confirmed that
+the increment pair decides whether each item's per-path credit count is $0$ or
+$2$, while full switch values cannot be recovered~[2].
+
+With $1, 2$~Gwei, anomalies are always detected, yet six increment
+pairs---including $(2,2)$ from \S\ref{sec:6.1}---split on the anomaly count.
+Observing $(\Delta_G,\Delta_V)=(1,2)$ under $1, 2$~Gwei does determine that
+both items are anomalous (since $\Delta_G=1$ forces generation count $0$ on
+item~2, and even $\Delta_V$ forces replay count $0$ or $2$ on item~1), yet two
+cases remain:
+\begin{itemize}
+\item item~1 is $G$ and item~2 is $V$: add $V$ on item~1 and add $G$ on item~2;
+\item item~1 is $CV$ and item~2 is none: remove $V$ on item~1 and add $C$ on
+  item~2.
+\end{itemize}
+Thus knowing the count for \emph{one} observed value does not guarantee knowing
+the edit for that value. Yet in the table, whenever the count column is $0$,
+the minimal-edit column is also $0$. Why does knowing the count for \emph{all}
+observed values suffice to determine the minimal edit? We prove this next.
+
+\section{Lower bounds on the required total withdrawal amount}\label{sec:6.4}
+
+We generalize the five sequences above to arbitrary length $n$ and nonnegative
+integer amounts chosen non-adaptively before knowing the configuration,
+requiring the right answer for every configuration.
+
+\begin{theorem}\label{thm:6.2}
+Under the assumptions of \S\S\ref{sec:6.1}--\ref{sec:6.3}, the minimum total
+withdrawal amount sufficient for each question is as follows:
+
+\begin{center}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Required answer & Achieving $a_i$ & Minimum total (Gwei) \\
+\midrule
+Anomaly presence & $2^i$ & $2^n-1$ \\
+Anomaly count, locations, or minimal signed edit & $3^i$ & $(3^n-1)/2$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent Moreover, the sets of amount sequences sufficient for the last three
+questions coincide regardless of total amount. No amount sequence always
+recovers the original configuration.
+\end{theorem}
+
+The key to the proof is that even a collision between two configurations with
+the same anomaly count can be converted, without changing the amount sequence,
+into a collision with different anomaly counts. We fix replay to be normal and
+vary only the generation count sequence.
+
+\begin{proof}
+Even when observing both paths simultaneously, we must distinguish
+configurations differing only on one path. Restricting each item to $V$, $C$,
+or $CG$ fixes replay to count $1$ while allowing generation to take counts
+$0, 1, 2$ independently. Hence every ternary sequence is realizable on
+generation while holding $\Delta_V=T$.
+
+\paragraph*{Detection distinguishes subset sums.}
+The generation deviation $\Delta_G-T$ equals the sum of amounts of
+double-credited items minus the sum of amounts of dropped items. If two
+distinct subsets of items have equal sum, discarding their intersection lets us
+double-credit one remainder and drop the other, crediting all other items once.
+Then an anomaly exists while $\Delta_G=T$, escaping detection when replay is
+normal.
+
+Conversely, if all $2^n$ subset sums are distinct, disjoint double-credited and
+dropped subsets have equal sum only when both are empty. Applying this to each
+path shows that $(\Delta_G,\Delta_V)=(T,T)$ characterizes normality. Since
+subset sums are integers in $\{0,\ldots,T\}$, distinguishing $2^n$ subsets
+requires $2^n\le T+1$. Taking $a_i=2^i$ achieves equality by uniqueness of
+binary representation.
+
+\paragraph*{Always determining the count distinguishes ternary sequences.}
+Suppose two distinct generation count sequences yield the same increment. Their
+anomaly counts might initially be equal; we construct from them two sequences
+with the same increment and \emph{different} anomaly counts.
+
+Let $b_i$ be the left sequence minus the right sequence at item $i$, so
+$\sum_i a_i b_i=0$ with not all $b_i=0$. If no item has $|b_i|=1$, then all
+$b_i\in\{-2,0,2\}$ are even, so divide all $b_i$ by $2$; the weighted sum stays
+$0$ and now some item has $|b_i|=1$. Using this $b_i$, define two new
+generation count sequences by the table below:
+
+\begin{center}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Difference $b_i$ & $-2$ & $-1$ & $0$ & $1$ & $2$ \\
+\midrule
+New left sequence & $0$ & $1$ & $1$ & $1$ & $2$ \\
+New right sequence & $2$ & $2$ & $1$ & $0$ & $0$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+In every column, ``new left minus new right'' equals $b_i$ (after halving if
+needed), so the weighted sum of differences remains $0$ and the two sequences
+still produce equal increments. Where $|b_i|=2$ both are anomalous; where
+$b_i=0$ both are normal; where $|b_i|=1$ only the right sequence is anomalous.
+Since at least one item has $|b_i|=1$, fixing replay to be normal produces two
+configurations with the same increment pair and strictly different anomaly
+counts.
+
+Hence always determining the anomaly count requires the map from ternary
+sequences to increments to be injective. Conversely, injectivity recovers each
+path's count sequence, which by Proposition~\ref{prop:6.1} determines the
+minimal edit, hence the anomaly locations, hence the anomaly count. Thus all
+three questions have the exact same set of sufficient amount sequences.
+
+Since there are $3^n$ ternary sequences and increments lie in $\{0,\ldots,2T\}$,
+injectivity requires $3^n\le 2T+1$. Taking $a_i=3^i$ reads off counts as base-$3$
+digits and achieves equality. Finally, swapping $C$ and $GV$ on one item leaves
+both paths' counts unchanged, so no amount sequence can distinguish those two
+configurations.
+\end{proof}
+
+\subsection*{Why did a small number of count answers yield a large lower bound?}
+
+The anomaly count takes only $n+1$ values ($0,1,\ldots,n$), while increment
+pairs take up to $(2T+1)^2$ values. Comparing these two cardinalities alone
+does not explain why an exponential total is needed; even counting all $7^n$
+edits only yields $2T+1\ge \sqrt{7}^{\,n}$, whereas Theorem~\ref{thm:6.2}
+proves the stronger bound $2T+1\ge 3^n$.
+
+Two ingredients drove the proof: first, $3^n$ sequences are realizable on one
+path while keeping the other path normal; second, because the measurement is a
+weighted sum, any collision can be halved if all differences are even and then
+reshaped into two sequences with unequal anomaly counts. Let us inspect this
+mechanism on small examples.
+
+For $1, 2$~Gwei, generation count sequences $(2,0)$ and $(0,1)$ both give
+increment $2$, with anomaly counts $2$ and $1$. For three items, a subtler
+collision occurs: under $1, 2, 3$~Gwei, $(2,2,0)$ and $(0,0,2)$ both give
+increment $6$ and both have $3$ anomalies. Halving their difference $(2,2,-2)$
+keeps the weighted sum $0$, yielding $(1,1,1)$ ($0$ anomalies) and $(0,0,2)$
+($3$ anomalies), both giving $6$~Gwei even with replay normal.
+
+This reshaping is valid because the same amount sequence must determine the
+count for \emph{every} configuration. Restricting the allowed configurations in
+advance can break the construction: if at most one item can be anomalous,
+setting all amounts to $1$~Gwei shifts at least one path's increment by $1$
+whenever an anomaly occurs. Since any item may fail, no amount may be $0$, so
+the minimum total is $n$, and detection already determines the count---though
+for $n\ge 2$ all-$1$ amounts still cannot localize the anomaly.
+
+\subsection*{Is the lower-bound-achieving sequence unique?}
+
+Given that ternary powers minimize the total, can the same total be distributed
+more evenly to lower the largest single-item amount? Binary and ternary cases
+follow from one lemma.
+
+\begin{lemma}[Uniqueness of weights]\label{lem:6.3}
+Let $b\ge 2$ be an integer. Suppose nonnegative integer weights $a_i$ map all
+digit sequences in $\{0,\ldots,b-1\}^n$ to distinct weighted sums. If
+$1+(b-1)\sum_i a_i=b^n$, then sorted in increasing order the weights must be
+$1,b,\ldots,b^{n-1}$.
+\end{lemma}
+
+\begin{proof}
+The number of available integer sums equals the number of sequences, so every
+integer from $0$ to $b^n-1$ occurs exactly once. Weight $0$ contradicts
+injectivity. Suppose the first $j$ weights are $1,b,\ldots,b^{j-1}$; they
+already represent $0,\ldots,b^j-1$ uniquely (for $j=0$, just $0$). If the next
+weight were smaller than $b^j$, using it once would collide with an already
+represented sum; if larger, all remaining weights would also exceed $b^j$,
+making $b^j$ unrepresentable. Thus the next weight must be $b^j$. Multiplying
+it by $0,\ldots,b-1$ and adding the previous interval fills $0,\ldots,b^{j+1}-1$
+without gaps. Induction completes the proof.
+\end{proof}
+
+Applying Lemma~\ref{lem:6.3} with $b=2$ (subset membership) gives detection in
+Theorem~\ref{thm:6.2}, and with $b=3$ (credit counts) gives anomaly count and
+edits. Thus, while staying at the minimum total, no freedom remains beyond
+reordering items. For $16$ items, a minimum-total test determining the minimal
+edit necessarily includes an item of $3^{15}=14{,}348{,}907$~Gwei. Minimizing
+the total and capping individual item amounts must be treated as distinct
+goals.
+
+\section{Reading out edits from a single block}\label{sec:6.5}
+
+Having chosen amounts achieving the lower bound, how do we turn the two
+observed numbers into edit instructions? Figure~\ref{fig:6.1} shows a measured
+two-item example~[3].
+
+\begin{figure}[tbp]
+\centering
+\input{figures/03-decoding}
+\caption{Reading out two edits from two balance increments. Read each path's
+increment in base~$3$, pair the digits of the same weight, and look up the
+edit.}
+\label{fig:6.1}
+\end{figure}
+
+Sending $1$ and $3$~Gwei yields increments of $4$~Gwei on generation and
+$6$~Gwei on replay. Since $4=1+3\times 1$ and $6=0+3\times 2$, the count pairs
+are $(1,0)$ for item~1 and $(1,2)$ for item~2. From Proposition~\ref{prop:6.1},
+we add $V$ on item~1 and remove $V$ on item~2---combining a $+1$~Gwei addition
+and a $-3$~Gwei deletion to reduce the replay total by $2$~Gwei.
+
+\subsection*{Reusing seven solves across every item}
+
+With ternary weights, we expand the two path increments separately in base~$3$,
+pair digits of the same weight, and look up each item in the same seven-row
+table. Here is how that table is generated.
+
+Encode one item's count pair as a single integer $z=u+2w$, which runs from $0$
+to $6$ down the table of \S\ref{sec:6.2}. For a signed edit $d=(d_C,d_G,d_V)$,
+adding $C$ increases both paths by $1$ and hence $z$ by $3$, while $G$ adds $1$
+and $V$ adds $2$. Since the normal value is $z=3$, we gave ArchSig the
+equation~[3]
+\[
+z+3d_C+d_G+2d_V=3,\qquad d_C,d_G,d_V\in\{-1,0,1\}.
+\]
+
+\begin{xltabular}{\linewidth}{@{}p{0.24\linewidth}p{0.34\linewidth}L@{}}
+\toprule
+Step & What is computed & What is verified \\
+\midrule
+\endhead
+1. ArchSig & Solve once for each of the seven values of $z$ & Candidate edits for each value \\
+\addlinespace[3pt]
+2. Auxiliary script & Enumerate all $27$ triples in $\{-1,0,1\}^3$ & Agreement of candidate sets; minimum-cost edit \\
+\addlinespace[3pt]
+3. ArchSig & Re-check the seven chosen edits against the equation & All seven satisfy the equation \\
+\bottomrule
+\end{xltabular}
+
+When we instead modeled edit operations as an enumerated type and asked the
+solver directly to minimize edit cost at $z=0$, the solver returned undecided;
+we therefore computed candidates from the integer equation above and selected
+the minimal edit (the relation between types and solving methods is detailed in
+Appendix~\ref{app:B}).
+
+The equation does not supply current switch values. For instance, at $z=1$,
+adding $C$ and $G$ while removing $V$ also satisfies the equation even though
+$G$ is already enabled and $V$ is disabled. For the minimal edit, however,
+$3-z=0$ gives no change, while $|3-z|\in\{1,2,3\}$ forces a unique single flip;
+checking against Proposition~\ref{prop:6.1} confirms that every added site is
+currently off and every removed site is currently on, so the edit is always
+applicable.
+
+For $16$ items as well, we expand the two increments \emph{separately} in
+base~$3$, form $z$ from each digit pair, and look up one of the seven edits.
+Forming $\Delta_G+2\Delta_V$ beforehand causes carries because each digit can
+reach $6$: indeed, across all $64$ two-item configurations under $1, 3$~Gwei,
+keeping only $\Delta_G+2\Delta_V$ left $19$ of $25$ observed values with split
+edits~[2].
+
+For $16$ items, the minimum total is $65{,}535$~Gwei for anomaly detection and
+$21{,}523{,}360$~Gwei for minimal-edit recovery; this difference concerns the
+total test input amount.
+
+\subsection*{What is lost by combining the two numbers first?}
+
+For a single item, $(u,w)$ and $z$ determine each other. For a whole block,
+reading the two increments separately before extracting items differs from
+combining them first. On two items, compare $(z_0,z_1)=(3,0)$ (normal, none)
+and $(0,1)$ (none, $G$): under $1, 3$~Gwei their increment pairs are $(1,1)$
+and $(3,0)$, yet $\Delta_G+2\Delta_V$ equals $3$ for both---even their anomaly
+counts differ.
+
+\begin{corollary}[Cost of keeping a single weighted sum]\label{cor:6.4}
+Restrict a single block's recorded output to $\Delta_G+2\Delta_V$ alone. The
+minimum total amount sufficient to choose a valid signed edit for every
+configuration is $(7^n-1)/6$, achieved uniquely (up to permutation) by
+$a_i=7^i$.
+\end{corollary}
+
+\begin{proof}
+We have $\Delta_G+2\Delta_V=\sum_i a_i z_i$, where each digit $z_i\in\{0,\ldots,6\}$
+is independently realizable. By \S\ref{sec:6.2}, a common valid edit exists if
+and only if every count pair---equivalently every $z_i$---is determined. This
+requires $7^n$ distinct values in $\{0,\ldots,6T\}$, achieved by base-$7$
+weights and unique by Lemma~\ref{lem:6.3}.
+\end{proof}
+
+What caused the jump from $3^n$ to $7^n$ is not encoding two integers into one
+per se---storing $\Delta_G+(2T+1)\Delta_V$ recovers both via quotient and
+remainder---but discarding information through an operation that creates
+carries before decoding items.
+
+\section{How far can adding blocks reduce the per-block total?}\label{sec:6.6}
+
+Testing $16$ items across four blocks by assigning $1, 3, 9, 27$~Gwei to four
+items per block determines the minimal edit at $40$~Gwei per block. Regardless
+of the sum across all four blocks, how low can the \textbf{maximum per-block
+total} be driven?
+
+Even at the single-block minimum, adding one item nearly triples the required
+total. Let us cap the per-block total and split testing across $k\ge 1$ blocks,
+keeping item count and order fixed while allowing $0$~Gwei on inactive items.
+Each block runs from the same parent state with the same fixed per-item
+switches, reading both paths' increments accurately; all amounts are chosen
+non-adaptively before knowing the configuration.
+
+Let $a_{ji}\ge 0$ be the integer amount for item $i$ in test $j\in\{1,\ldots,k\}$,
+with per-block total $T_j$. Writing $u,w$ for the column vectors of item counts
+and $A_*=(a_{ji})$ for the amount matrix, the observation is $(A_*u,A_*w)$. An
+item may receive positive amounts in multiple tests.
+
+\begin{theorem}[Total amounts required for multi-round testing]\label{thm:6.5}
+The following are equivalent: (i)~the anomaly count is determined for all
+configurations; (ii)~a valid signed edit is determined for all configurations;
+(iii)~$A_*$ is injective on $\{0,1,2\}^n$. When they hold,
+\[
+3^n\le\prod_{j=1}^k(2T_j+1)
+\le (2T_{\max}+1)^k,\qquad
+T_{\max}=\max_j T_j .
+\]
+If $k$ divides $n$, the minimum possible value of $T_{\max}$ is
+$(3^{n/k}-1)/2$. Equality holds if and only if each item receives a positive
+amount in exactly one test and each test assigns ternary weights to $n/k$
+items.
+\end{theorem}
+
+\begin{proof}
+If $A_*$ is not injective, some nonzero difference $b$ of two ternary vectors
+satisfies $A_*b=0$. The transformation in \S\ref{sec:6.4} either keeps $b$
+unchanged or divides all entries by $2$, preserving $A_*b=0$ in every row. Thus
+the reshaped pair collides on all $k$ tests while differing in anomaly count
+(with replay held normal). Returning a valid edit determines the count-pair
+sequence by \S\ref{sec:6.2} and hence the count; conversely, injectivity
+recovers both count sequences and the minimal edit.
+
+On one path, observations lie in the integer box $\prod_j\{0,\ldots,2T_j\}$,
+giving the counting inequality. When $m=n/k$ is an integer, partitioning into
+blocks of $m$ items with weights $1,3,\ldots,3^{m-1}$ (and $0$ elsewhere)
+achieves equality.
+
+Finally, suppose $T_{\max}$ equals the lower bound. Both inequalities are
+tight, so all $T_j$ are equal and every point of the box occurs exactly once.
+Consider points on the $j$th coordinate axis (arbitrary increment in test $j$
+and $0$ in all other tests). Since amounts and counts are nonnegative, any item
+with positive amount in another test must have count $0$ and cannot vary. There
+are $3^m$ points on the axis and only $3$ choices per item, so at least $m$
+items must appear exclusively in row $j$. Across all $k$ rows this accounts for
+all $km=n$ items; hence each item appears in exactly one row, whose weights are
+uniquely ternary by Lemma~\ref{lem:6.3}.
+\end{proof}
+
+We did not assume disjoint partitioning in advance: even when items may be
+shared across rounds, achieving the minimum cap forces disjointness when
+$k\mid n$. For $16$ items in $4$ rounds, capping each round at $39$~Gwei gives
+at most $79^4$ values per path, short of $3^{16}=81^4$, proving $40$~Gwei is
+minimum. Which four items are grouped together is free; in Chapter~\ref{chap:7}
+we group consecutive items.
+
+\subsection*{When reusing the same item across two tests helps}
+
+When $k$ does not divide $n$, balancing block sizes with ternary weights gives
+$T_{\max}\le (3^{\lceil n/k\rceil}-1)/2$, yet disjoint partitioning can now
+miss the optimum.
+
+\begin{proposition}[Item spanning two tests]\label{prop:6.6}
+Under the assumptions of Theorem~\ref{thm:6.5}, to determine the anomaly count
+for all configurations of $3$ items in $2$ tests, the minimum value of
+$T_{\max}$ is $3$~Gwei, and achieving it requires giving at least one item a
+positive amount in both tests. More generally, for $n=2r+3$ ($r\ge 0$), two
+tests achieve $T_{\max}=(7\cdot 3^r-1)/2$, strictly smaller than the minimum
+achievable when each item is tested with a positive amount only once.
+\end{proposition}
+
+\begin{proof}
+For $n=3$, $27\le (2T_{\max}+1)^2$ gives $T_{\max}\ge 3$. Under disjoint
+testing, one test must hold at least $2$ items, requiring at least $4$~Gwei.
+Instead, use:
+
+\begin{center}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Test & Item~1 & Item~2 & Item~3 & Total (Gwei) \\
+\midrule
+Test~1 & 1 & 2 & 0 & 3 \\
+Test~2 & 0 & 1 & 2 & 3 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+If $(b_0,b_1,b_2)\in\{-2,\ldots,2\}^3$ is a difference giving the same
+increments on one path, then $b_0+2b_1=b_1+2b_2=0$. Hence $b_1$ is even, while
+$|b_0|\le 2$ implies $|b_1|\le 1$, forcing $b_1=0$ and thus $b_0=b_2=0$. By
+Theorem~\ref{thm:6.5}, this matrix suffices.
+
+For $n=2r+3$, split the remaining $2r$ items into two groups of $r$, assigning
+$7\cdot 3^j$ ($0\le j<r$) to one group in each test and $0$ to the other. Since
+the first three items contribute at most $6$ in each test, reducing each
+increment modulo $7$ decodes the first three items via the table above, and
+expanding the quotient in base~$3$ decodes the remaining items. Each test has
+total $3+7(3^r-1)/2=(7\cdot 3^r-1)/2$. By contrast, any disjoint partition puts
+at least $r+2$ items in one test, whose minimum by Theorem~\ref{thm:6.2} is
+$(3^{r+2}-1)/2$, larger by $3^r$~Gwei.
+\end{proof}
+
+For $r>0$, no disjoint partition can match this construction; whether it is
+optimal among all overlapping two-round designs is not determined by this
+comparison.
+
+\section{How does measuring one entry point change test amounts?}\label{sec:6.7}
+
+Return to a single block. In Chapter~\ref{chap:4}, reading the entry to the
+shared function separated $C$ from $GV$. Does adding that readout also lower
+test amounts when faults are present?
+
+\begin{proposition}[Entry and two-path final balances]\label{prop:6.7}
+Under the assumptions of \S\ref{sec:6.3}, augment $(\Delta_G,\Delta_V)$ with
+the generation-side entry increment $\Delta_{\mathrm{in}}$ from the initial
+balance. The following are equivalent: (i)~the minimal signed edit is
+determined for all configurations; (ii)~the original configuration is recovered
+for all configurations; (iii)~all subset sums of the amounts are distinct. The
+minimum total is $2^n-1$~Gwei, achieved uniquely (up to permutation) by
+$a_i=2^i$.
+\end{proposition}
+
+\begin{proof}
+At the entry to $C$ on generation, only $G$'s credits have occurred, so linear
+combinations of the three increments isolate $C$, $G$, and $V$ individually:
+\[
+\Delta_{\mathrm{in}}=\sum_i a_i g_i,\qquad
+\Delta_G-\Delta_{\mathrm{in}}=\sum_i a_i c_i,\qquad
+\Delta_V-\Delta_G+\Delta_{\mathrm{in}}=\sum_i a_i v_i.
+\]
+If all subset sums are distinct, each sum recovers the active switch subset,
+and the configuration determines the edit by Proposition~\ref{prop:6.1}.
+Conversely, if two distinct subsets share the same sum, set $c_i=v_i=0$ for all
+items and enable $g_i$ on one subset or the other. All three readouts coincide,
+yet on any item belonging to only one subset the minimal edit is adding $C$
+(from none) versus adding $V$ (from $G$), so the edit is undetermined.
+Counting subsets yields the binary lower bound and achievability as in
+Theorem~\ref{thm:6.2}, and Lemma~\ref{lem:6.3} gives uniqueness.
+\end{proof}
+
+For instance, on the two configurations returning $(\Delta_G,\Delta_V)=(1,2)$
+under $1, 2$~Gwei in \S\ref{sec:6.3}, $\Delta_{\mathrm{in}}=1$ when item~1 is
+$G$ and $\Delta_{\mathrm{in}}=0$ when item~1 is $CV$. For $16$ items, two final
+balances alone require $21{,}523{,}360$~Gwei to determine the minimal edit,
+whereas adding the entry readout drops this to $65{,}535$~Gwei while
+recovering the full configuration. What drops here is the test amount; the
+implementation effort and runtime of measuring the entry point are not included
+in the amount.
+
+All bounds above also depend on per-path item counts being at most $2$: if
+triple crediting were possible, $3\times 1$~Gwei could not be separated from
+$1\times 3$~Gwei. In the next chapter, we evaluate the entire development cycle
+of Chapters~\ref{chap:3}--\ref{chap:6}---including applying the edits
+prescribed by these designed tests (stage~02) back to code and verifying them
+(stage~03)---on actual Geth code and ArchSig measurements.
+
+\subsection*{Sources and Reproduction Materials}
+
+\begin{enumerate}
+\item[{[1]}] Per-item credit toggling and test inputs
+  (\texttt{geth/\allowbreak{}positions/\allowbreak{}README.md},
+  \texttt{geth/\allowbreak{}positions/\allowbreak{}position\_\allowbreak{}test.go}). Item numbers refer to array
+  positions, distinct from the withdrawal record's \texttt{Index} field.
+\item[{[2]}] Recorded increment pairs
+  (\texttt{geth/\allowbreak{}positions/\allowbreak{}data/\allowbreak{}observed.csv}), configurations
+  (\texttt{geth/\allowbreak{}positions/\allowbreak{}data/\allowbreak{}outcomes.csv}), per-question re-aggregation
+  (\texttt{related-work/\allowbreak{}check.py}), increment pairs versus weighted sums
+  (\texttt{geth/\allowbreak{}positions/\allowbreak{}data/\allowbreak{}collisions.csv}), and ArchSig observational
+  sufficiency checks (\texttt{geth/\allowbreak{}positions/\allowbreak{}data/\allowbreak{}fibers.csv}). Anomaly
+  presence, count, and locations were aggregated after measurement.
+\item[{[3]}] Measurement and computation for Figure~\ref{fig:6.1}
+  (\texttt{claims.md}, Part~II evidence), edit equation
+  (\texttt{geth/\allowbreak{}positions/\allowbreak{}probe.law}), candidate verification and decoding
+  (\texttt{geth/\allowbreak{}positions/\allowbreak{}predict.py}), and seven-edit table
+  (\texttt{geth/\allowbreak{}positions/\allowbreak{}data/\allowbreak{}edits.csv}), where input \texttt{y} corresponds
+  to $z$ in this chapter.
+\end{enumerate}
