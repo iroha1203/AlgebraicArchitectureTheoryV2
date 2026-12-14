@@ -688,7 +688,8 @@ theorem original_merged_sort_base_not_injective :
   SHIGURE.PolynomialRealizations.FixedShared.rootedPrimitiveCoefficientSegal,
   SHIGURE.PolynomialRealizations.FixedShared.rootedPrimitiveCoefficientSegalInverse,
   SHIGURE.PolynomialRealizations.FixedShared.ObservationExample.accepted_not_isIso,
-  SHIGURE.PolynomialRealizations.FixedShared.ObservationExample.acceptedPath_not_isIso
+  SHIGURE.PolynomialRealizations.FixedShared.ObservationExample.acceptedPath_not_isIso,
+  SHIGURE.PolynomialRealizations.FixedShared.ObservationExample.not_rejects_rebased_state_collapse
 ]
 
 end SHIGURE.AxiomAudit.Part3PolynomialTotalMode

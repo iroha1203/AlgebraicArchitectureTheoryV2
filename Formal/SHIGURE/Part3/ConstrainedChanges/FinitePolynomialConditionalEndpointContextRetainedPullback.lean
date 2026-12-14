@@ -25,6 +25,19 @@ variable {k R : Type u} [CommRing k] [CommRing R] [Algebra k R]
   (Q : FiniteDiagramPresentation.{u}) (same : ∀ i, (P i).shape = Q)
   (T : OriginalDiagramIndex P Q same) (edge : Q.Edge) (side : EndpointChoice)
 
+/-- Construction 8.8 requires comparison invariance on the complete
+fixed-endpoint groupoid. Apply the same condition before and after
+restriction, including comparisons outside the image of the marked fiber. -/
+abbrev fixedEndpointProbesInvariant {K : Type u} [CommRing K] [Algebra R K] {q : ℕ}
+    (fixed : IndexedSemanticDiagram P (R := R))
+    (data : IndexedEndpointPolynomialProbes (S := R) P Q same
+      (selectedVertex Q edge side) fixed.1 q) : Prop :=
+  letI := indexedSemanticGroupoid (R := R) P Q same T
+  let endpoint := FinitePolynomialConditional.endpoint (R := R) P Q same T edge side
+  ∀ {x y : EndpointFiber endpoint (endpoint.obj fixed)}, (x ⟶ y) →
+    fixedEndpointProbeValue T edge side fixed (K := K) data x =
+      fixedEndpointProbeValue T edge side fixed (K := K) data y
+
 local notation "endpoint" => FinitePolynomialConditional.endpoint (R := R) P Q same T edge side
 local notation "vertex" => selectedVertex Q edge side
 
@@ -66,7 +79,6 @@ variable (support : IndexedEndpointQuotientSupport (I := I) P Q same T U A (Sigm
       extraSupport unitSupport) Q same (selectedVertex Q edge side) (Sigma.fst E) q)
 
 local notation "oldFiber" => EndpointFiber endpoint (Functor.obj endpoint E)
-local notation "newFiber" => EndpointFiber ctxEndpoint (Functor.obj ctxEndpoint (ctx E))
 local notation "selected" => supportedEndpointContextFunctor P Q same T edge side U trees closed
   fixedSorts fixedTotals fixedQuantities extraSupport unitSupport A E support
 
@@ -82,24 +94,13 @@ def forgetEndpointRepresentative :
     map_id := fun _ => rfl
     map_comp := fun _ _ => rfl }
 
-/-- The original evaluation is invariant on the complete original
-fixed-endpoint comparison groupoid. -/
-private abbrev originalProbeInvariant : Prop :=
-  letI := indexedSemanticGroupoid (R := R) P Q same T
-  ∀ {x y : oldFiber}, (x ⟶ y) →
-    fixedEndpointProbeValue T edge side E (K := K) original x = fixedEndpointProbeValue T edge side E (K := K) original y
-
-/-- The retained evaluation is invariant on the complete restricted
-fixed-endpoint comparison groupoid. -/
-private abbrev retainedProbeInvariant : Prop :=
-  letI := indexedSemanticGroupoid (R := R) Cctx Q same TCctx
-  ∀ {x y : newFiber}, (x ⟶ y) →
-    fixedEndpointProbeValue TCctx edge side (ctx E) (K := K) retained x =
-      fixedEndpointProbeValue TCctx edge side (ctx E) (K := K) retained y
-
-variable (originalInvariant : originalProbeInvariant P Q same T edge side E (K := K) original)
-  (retainedInvariant : retainedProbeInvariant P Q same T edge side U trees closed fixedSorts fixedTotals
-    fixedQuantities extraSupport unitSupport A E (K := K) retained)
+variable (originalInvariant : fixedEndpointProbesInvariant P Q same T edge side E (K := K) original)
+  (retainedInvariant : fixedEndpointProbesInvariant
+    (indexedDiagramContextSpecs P U trees closed fixedSorts fixedTotals fixedQuantities extraSupport unitSupport)
+    Q same (indexedContextOriginalDiagramIndex P Q same T U trees closed fixedSorts fixedTotals
+      fixedQuantities extraSupport unitSupport A) edge side
+    (indexedContextObject P U trees closed fixedSorts fixedTotals fixedQuantities
+      extraSupport unitSupport E) (K := K) retained)
 
 local notation "oldEvaluation" => fixedEndpointProbeEvaluation T edge side E (K := K) original originalInvariant
 local notation "newEvaluation" =>

@@ -67,4 +67,23 @@ theorem rejectsRebasedValueCollapse :
   exact rejectsConjugated_of_rejects p (A := object) (B := point.1) datumIso point.2.val point.2.property
     (ambientChange false) rejectsChangedValue
 
+/-- Conjugation carries any existing fiber arrow to the strict target.
+Prove the equation before specializing the functor to the polynomial reduct. -/
+private theorem conjugation_accepts {C E : Type*} [Category* C] [Category* E]
+    (p : C ⥤ E) {d d' : E} (e : d ≅ d')
+    (lift : ∀ A : p.Fiber d, Σ B : p.Fiber d', {u : A.val ≅ B.val //
+      p.map u.hom ≫ eqToHom B.property = eqToHom A.property ≫ e.hom})
+    (A : p.Fiber d) (a : A ⟶ A) :
+    ¬ rejectsConjugated p (A := A) (B := (lift A).1) (lift A).2.val a.val :=
+  fun h => h ⟨(conjugateFiberMaps p e lift).map a, rfl⟩
+
+/-- In Setting 7.1 the collapse fixing the designated value still gives a
+strict arrow after rebasing, so the same rejection test fails on it. -/
+theorem not_rejects_rebased_state_collapse :
+    ¬ rejectsConjugated (totalReduct chosen larger base) (A := object)
+      (B := (rebaseTotalPoint chosen larger datumIso object).1)
+      (rebaseTotalPoint chosen larger datumIso object).2.val (ambientChange true) :=
+  conjugation_accepts (totalReduct chosen larger base) datumIso
+    (rebaseTotalPoint chosen larger datumIso) object accepted
+
 end SHIGURE.PolynomialRealizations.FixedShared.ObservationExample

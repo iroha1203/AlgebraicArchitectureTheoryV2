@@ -1086,5 +1086,6 @@ import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafNaturalZ
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialReframing
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ZeroRankNaturalStructures
 import Formal.SHIGURE.Part3.SemanticChanges.StrictLetValueGraphs
+import Formal.SHIGURE.Part3.SemanticChanges.TensorExpressionLiftExamples
 
 /-! # Meaning-preserving changes and concrete coefficient families -/

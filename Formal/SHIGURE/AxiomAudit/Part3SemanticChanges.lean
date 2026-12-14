@@ -390,6 +390,7 @@ import Formal.SHIGURE.Part3.SemanticChanges.OrdinaryContextStateTests
 import Formal.SHIGURE.Part3.SemanticChanges.CopyingFixedReductTests
 import Formal.SHIGURE.Part3.SemanticChanges.NativeTotalNerveConsumersExamples
 import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedTensorTotalConsumersExamples
+import Formal.SHIGURE.Part3.SemanticChanges.TensorExpressionLiftExamples
 
 /-! # SHIGURE Part 3 (Chapter 7: semantic changes) kernel audit -/
 
@@ -2667,7 +2668,17 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.SemanticChanges.NativeCopyingChosenFixedComparisonExamples.positive_fixedHorizontal,
   SHIGURE.SemanticChanges.NativeCopyingChosenFixedComparisonExamples.negative_not_fixedHorizontal,
   SHIGURE.SemanticChanges.NativeCopyingChosenFixedComparisonExamples.emptyValueData,
-  SHIGURE.SemanticChanges.NativeCopyingChosenFixedComparisonExamples.source_not_emptyReduct
+  SHIGURE.SemanticChanges.NativeCopyingChosenFixedComparisonExamples.source_not_emptyReduct,
+  SHIGURE.SemanticChanges.TensorTheory.ExpressionLift,
+  SHIGURE.SemanticChanges.TensorTheory.ExpressionLiftExamples.constants,
+  SHIGURE.SemanticChanges.TensorTheory.ExpressionLiftExamples.allNames,
+  SHIGURE.SemanticChanges.TensorTheory.ExpressionLiftExamples.keepFalse,
+  SHIGURE.SemanticChanges.TensorTheory.ExpressionLiftExamples.retained_sort_false_and_not_true,
+  SHIGURE.SemanticChanges.TensorTheory.ExpressionLiftExamples.retained_total_false_and_not_true,
+  SHIGURE.SemanticChanges.TensorTheory.ExpressionLiftExamples.retained_quantity_false_and_not_true,
+  SHIGURE.SemanticChanges.TensorTheory.ExpressionLiftExamples.expression_lift_id_false_and_not_true,
+  SHIGURE.SemanticChanges.TheoryRowExamples.unit_natural_test,
+  SHIGURE.SemanticChanges.TheoryRowExamples.composition_natural_test
 ]
 
 end SHIGURE.AxiomAudit.Part3SemanticChanges

@@ -122,4 +122,26 @@ theorem composition_test :
     rw [one_mul, mul_one] at e
     exact flip_ne (inv_injective e)
 
+/-- For Setting 7.1 the unit square holds over all theory arrows in the
+untwisted family. A twist at the target breaks it on the proper inclusion. -/
+theorem unit_natural_test : (rows 1).UnitNatural 0 ∧ ¬ (rows flip).UnitNatural 0 := by
+  refine ⟨?_, fun h => unit_test.2 (h step)⟩
+  intro x y i
+  apply Cat.Hom₂.ext
+  apply NatTrans.ext
+  funext X
+  cases x <;> cases y <;> rfl
+
+/-- The all-arrow composition law of Setting 7.1 distinguishes the same
+families along the two successive coefficient changes. -/
+theorem composition_natural_test :
+    (rows 1).CompNatural firstChange nextChange ∧
+      ¬ (rows flip).CompNatural firstChange nextChange := by
+  refine ⟨?_, fun h => composition_test.2 (h step)⟩
+  intro x y i
+  apply Cat.Hom₂.ext
+  apply NatTrans.ext
+  funext X
+  cases x <;> cases y <;> exact (one_mul (1 : G)⁻¹).trans (mul_one _).symm
+
 end SHIGURE.SemanticChanges.TheoryRowExamples

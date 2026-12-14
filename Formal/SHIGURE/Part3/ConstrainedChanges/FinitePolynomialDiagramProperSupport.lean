@@ -3640,6 +3640,94 @@ open CategoryTheory Opposite MvPolynomial DeclarationContext
   SemanticChanges.CompletionCandidates
 open RichFixtureCanonical
 
+/-- Theorem 8.6, context restriction. Insert an intermediate formula mentioning
+the omitted observation in a derivation of the rich presentation.
+
+Implementation notes: projecting out the extra disjunction keeps both endpoints
+of the original tree fixed. Changing a translated operation would also change
+its graph, so a graph check alone could then detect the omission. -/
+private def observationCut {Γ : List RP.signature.SortType} {p q : Formula RP.signature Γ}
+    (d : Derivation RP.theory p q) : Derivation RP.theory p q :=
+  let hidden : Formula RP.signature Γ :=
+    .ex (s := .state) (.ex (s := .value)
+      (.atom (.graph (.total .observe) (fun i => .there (i.inLeft Γ)) .here)))
+  let w : Derivation RP.theory p (p.disj hidden) := Derivation.orLeft (T := RP.theory) (Γ := Γ) p hidden
+  (d.andIntro w).cut (Derivation.andLeft (T := RP.theory) (Γ := Γ) q (p.disj hidden))
+
+/-- The reader for Theorem 8.6 detects the internal cut formula for every
+input derivation, independently of the support of its two endpoints. -/
+private theorem observation_cut_detected {Γ : List RP.signature.SortType}
+    {p q : Formula RP.signature Γ} (d : Derivation RP.theory p q) :
+    treeObserves (observationCut d) = true := by
+  simp only [observationCut, treeObserves_cut, treeObserves_andIntro, formulaObserves,
+    Bool.or_true, Bool.true_or]
+
+/-- Theorem 8.6 support example. Keep the identity translation and replace
+only the totality tree of the retained operation `mix`. -/
+private def identityWithObservationCut : Interpretation RP.theory RP.theory :=
+  let I := Interpretation.identity RP.theory
+  { I with
+    total := fun f => match f with
+      | .mix => observationCut (I.total .mix)
+      | other => I.total other }
+
+/-- Theorem 8.6 support example. Keep the right unit comparison and insert
+the cut only in the backward tree at `mix`. -/
+private def rightUnitWithObservationCut :
+    ComparisonWitness (P := RP) (Q := RP) (Interpretation.identity RP.theory)
+      ((Interpretation.identity RP.theory).comp (Interpretation.identity RP.theory)) :=
+  let w := rightUnitWitness (P := RP) (Q := RP) (Interpretation.identity RP.theory)
+  { w with
+    operation := fun op => match op with
+      | .total .mix =>
+        let pair := w.operation (.total .mix)
+        ⟨pair.1, observationCut pair.2⟩
+      | other => w.operation other }
+
+/-- Theorem 8.6, representative support. The identity passes all seven checks.
+Its modified totality tree fails the checks and the original support condition
+in the same proper context. All support facts are derived from the fixture. -/
+theorem representative_checks_detect_observation :
+    representativeChecks (Interpretation.identity RP.theory) ∧
+    ¬ representativeChecks identityWithObservationCut ∧
+    ¬ RepresentativeSupported identityWithObservationCut proper proper := by
+  have mix : Declaration.total ActualModelExamples.Total.mix ∈ proper.declarations := by
+    intro h; cases h
+  have zero : Declaration.total ActualModelExamples.Total.zero ∈ proper.declarations := by
+    intro h; cases h
+  have qty : Declaration.quantity () ∈ proper.declarations := by intro h; cases h
+  have law : Declaration.law () ∈ proper.declarations := by intro h; cases h
+  have failed : ¬ RepresentativeSupported identityWithObservationCut proper proper := by
+    intro supported
+    have read : treeObserves (identityWithObservationCut.total .mix) = true :=
+      observation_cut_detected ((Interpretation.identity RP.theory).total .mix)
+    exact (supported.total .mix mix ((treeObserves_iff _).mp read)) rfl
+  refine ⟨?_, fun h => failed (representativeSupported_of_checks _ h), failed⟩
+  exact ⟨z_formula_quiet _ (z_identity_supported.operations (.total .mix) mix),
+    z_formula_quiet _ (z_identity_supported.operations (.total .zero) zero),
+    z_formula_quiet _ (z_identity_supported.operations (.quantity ()) qty),
+    b_check_of_supported _ (z_identity_supported.total .mix mix),
+    b_check_of_supported _ (z_identity_supported.total .zero zero),
+    b_check_of_supported _ (z_identity_supported.quantity () qty),
+    b_check_of_supported _ (z_identity_supported.preserves ⟨(), rfl⟩ law)⟩
+
+/-- Theorem 8.6, comparison support. The right unit passes all six checks.
+Changing just one backward tree violates both the checks and the original
+support condition, with both representatives fixed and no support input. -/
+theorem comparison_checks_detect_observation :
+    comparisonChecks (rightUnitWitness (P := RP) (Q := RP) (Interpretation.identity RP.theory)) ∧
+    ¬ comparisonChecks rightUnitWithObservationCut ∧
+    ¬ ComparisonSupported rightUnitWithObservationCut proper proper := by
+  have failed : ¬ ComparisonSupported rightUnitWithObservationCut proper proper := by
+    intro supported
+    have mix := supported.operation (.total .mix) (by intro h; cases h)
+    have read : treeObserves (rightUnitWithObservationCut.operation (.total .mix)).2 = true :=
+      observation_cut_detected ((rightUnitWitness (P := RP) (Q := RP)
+        (Interpretation.identity RP.theory)).operation (.total .mix)).2
+    exact (mix.2 ((treeObserves_iff _).mp read)) rfl
+  exact ⟨z_rightUnit_checks _ z_identity_supported,
+    fun h => failed (comparisonSupported_of_checks _ h), failed⟩
+
 /-- Exactly one original edge; no reverse edge or identity generator is invented. -/
 inductive OneEdge : Bool → Bool → Type
   | step : OneEdge false true

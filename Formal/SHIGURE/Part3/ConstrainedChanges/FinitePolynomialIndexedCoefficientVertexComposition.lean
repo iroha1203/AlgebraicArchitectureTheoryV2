@@ -32,9 +32,9 @@ private theorem coefficientConjugationTower (tower : F ⋙ G = H)
   simp only [Functor.comp_map, Functor.map_comp, eqToHom_map, Category.assoc, eqToHom_trans,
     eqToHom_trans_assoc]
 
-/-- The equality between a staged comparison and the direct comparison
-transported along the original source and target object equalities. -/
-private def CoefficientComparisonTransport {C : Type*} [Category C]
+/-- For the coefficient tower in Theorem 8.6, compare the staged arrow with the direct
+arrow transported along the two original vertex equalities. -/
+def CoefficientComparisonTransport {C : Type*} [Category C]
     {a b a₀ b₀ : C} (l : a = a₀) (r : b = b₀) (staged : a ⟶ b) (direct : a₀ ⟶ b₀) : Prop :=
   staged = eqToHom l ≫ direct ≫ eqToHom r.symm
 

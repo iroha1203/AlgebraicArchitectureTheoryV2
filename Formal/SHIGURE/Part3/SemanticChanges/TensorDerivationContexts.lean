@@ -266,10 +266,10 @@ private theorem sum_position_equiv_lift {A B : Type u} (f : A → B) (hf : Funct
       (e' ((Equiv.sumCongr (TensorPosition.mapEquiv f Γ) (TensorPosition.mapEquiv f Δ)).symm i)) = e i
     simp only [e', m, Equiv.trans_apply, Equiv.apply_symm_apply]
 
-/-- Existence package for restricting one supported expression, keeping both lifted
-boundaries and heterogeneous equality of the reembedded program. Varying boundaries are
-retained explicitly rather than forcing casts before existence is proved. -/
-private def ExpressionLift (U : Context P) {X Y : TensorShape P.signature.SortType}
+/-- In Setting 7.1, a tensor expression comes from the selected context with both boundary
+shapes and the entire renamed program preserved. Heterogeneous equality keeps the original
+program visible before the two boundary identifications are applied. -/
+def ExpressionLift (U : Context P) {X Y : TensorShape P.signature.SortType}
     (e : TensorExpression k P.signature X Y) : Prop :=
   ∃ (X' Y' : TensorShape U.selected.signature.SortType) (a : TensorExpression k U.selected.signature X' Y'),
     X'.rename U.names.val.onSort = X ∧ Y'.rename U.names.val.onSort = Y ∧
