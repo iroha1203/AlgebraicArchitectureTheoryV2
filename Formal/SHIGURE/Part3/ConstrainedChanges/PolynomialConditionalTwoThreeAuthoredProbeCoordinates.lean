@@ -11,6 +11,8 @@ namespace SHIGURE.PolynomialRealizations.SheafPolynomialTwoThreeDescentExamples
 open AlgebraicGeometry CategoryTheory SchemeDescent RealizationFamilies
 open ActualModelExamples SheafPolynomialQuadraticExamples
 
+/-- Frame each pulled state line by the rank-one unit module for the two matrix evaluations of
+Corollary 8.9. -/
 private def memberFrame (i : Fin 2) :
     Marked.freeModuleSheaf (localCover.X i) 1 ≅ (localUnframed i).str.carrier SortName.state :=
   Marked.Examples.twoThreeRankOneFreeIso (localCover.X i) ≪≫ (unitModulePullbackIso (localCover.f i)).symm
@@ -26,6 +28,8 @@ def twoThreeAuthoredMatrixProbeValue (i : Fin 2) : Γ(localCover.X i, ⊤) :=
       (fun _ : Unit => twoThreeOriginalMemberStateProbe i)
       (Int.castRingHom (Γ(localCover.X i, ⊤))) twoThreeEndpointProbePolynomial Sum.inl Sum.inr)
 
+/-- Use the same state frame in both directions to recover the original member probe from the chart
+polynomial of Corollary 8.9. -/
 private theorem twoThreeAuthoredMatrixProbeValue_eq_member (i : Fin 2) :
     twoThreeAuthoredMatrixProbeValue i = twoThreeOriginalMemberProbeValue i :=
   authoredEndpointChartPolynomial_aeval_originalEntries (memberFrame i) (memberFrame i)

@@ -16,6 +16,8 @@ open SemanticChanges SemanticChanges.CompletionCandidates PolynomialIndexedEndpo
 open SheafPolynomialTwoThreeDescentExamples QuadraticCoverExamples
 open RawPairwiseGL PolynomialCandidateComparisonFrames
 
+/-- A single sort without primitive symbols lets either rank-one sign preserve the vertex data of
+Definition 8.5. -/
 private abbrev signature : Signature.{0} where
   SortType := Unit
   Total := Empty
@@ -27,8 +29,12 @@ private abbrev signature : Signature.{0} where
   partialArity e := nomatch e
   quantityArity e := nomatch e
 
+/-- Use one arrow from false to true to test independent choices of endpoint signs in Definition
+8.5. -/
 private abbrev Generator (a b : Bool) := { _unit : Unit // a = false ∧ b = true }
 
+/-- Use two vertices and no path relations to isolate the generator equation in the example for
+Theorem 8.6. -/
 private def shape : FiniteDiagramPresentation.{0} where
   Vertex := Bool
   quiver := ⟨Generator⟩
@@ -88,13 +94,23 @@ abbrev spec : PolynomialDiagramSpec ℤ where
 
 /-- The original rank-one generator from the first vertex to the second. -/
 abbrev edge : spec.shape.Edge := ⟨false, true, ⟨(), rfl, rfl⟩⟩
-/-- The member of the cover obtained by inverting two. -/
+/-- Chart index for Theorem 8.6. Inverting two selects the first rank-one chart for comparing signs
+on the overlap with D(3). -/
 abbrev two : localCover.I₀ := (0 : Fin 2)
+/-- Choose D(3) as the second chart for testing the two signs on the overlap in Theorem 8.6. -/
 private abbrev three : localCover.I₀ := (1 : Fin 2)
+/-- Restrict the integral test to a cover member for evaluation of the rank-one candidate in Theorem
+8.6. -/
 private abbrev chartTest (r : localCover.I₀) := PolynomialEvaluationChart.coverTest integralTest localCover r
+/-- The chart section ring supplies coefficients for the local signs in the descent example of
+Theorem 8.6. -/
 private abbrev R (r : localCover.I₀) : Type := Γ(localCover.X r, ⊤)
+/-- Use sections on the double pullback to compare both restricted signs as required by Proposition
+7.9. -/
 private abbrev S (r l : localCover.I₀) : Type := Γ(pullback (localCover.f r) (localCover.f l), ⊤)
 
+/-- Use the identity matrix and two zero vectors over the integers to test comparisons in Definition
+8.5. -/
 private def originalData : spec.RawData ℤ where
   coefficients _ i := by
     rcases i with ⟨i, _, _⟩ | ⟨i, _, _⟩
@@ -102,29 +118,42 @@ private def originalData : spec.RawData ℤ where
   matrices _ _ := 1
   parameters _ _ := 0
 
+/-- Select the sole entry of either retained vector for the extra equation of Definition 8.5. -/
 private abbrev parameterCoordinate (b : Bool) : spec.Coordinate :=
   .inr (.inr ⟨b, 0⟩)
 
+/-- Read the chosen zero vector at its only entry to evaluate the parameter variable in Definition
+8.5. -/
 private theorem parameterValue (b : Bool) : originalData.coordinates (parameterCoordinate b) = (0 : ℤ) := rfl
 
+/-- Represent either retained entry by a coordinate variable for the difference equation of
+Definition 8.5. -/
 private def parameterPolynomial (b : Bool) : MvPolynomial spec.Coordinate ℤ :=
   X (parameterCoordinate b)
 
+/-- Use evaluation of a variable at the integral data to compute each term of the extra equation in
+Definition 8.5. -/
 private theorem parameterEval (b : Bool) :
     MvPolynomial.aeval (R := ℤ) originalData.coordinates (parameterPolynomial b) = (0 : ℤ) :=
   (MvPolynomial.aeval_X (R := ℤ) originalData.coordinates (parameterCoordinate b)).trans (parameterValue b)
 
+/-- Subtract the two zero parameter values to certify the integral candidate's extra equation in
+Definition 8.5. -/
 private theorem equationEval (i : spec.EquationName) :
     aeval originalData.coordinates (spec.extraEquation i) = 0 :=
   (map_sub (MvPolynomial.aeval (R := ℤ) originalData.coordinates)
     (parameterPolynomial false) (parameterPolynomial true)).trans
     ((congrArg₂ (fun a b : ℤ => a - b) (parameterEval false) (parameterEval true)).trans (sub_self 0))
 
+/-- Use one as its own inverse to supply the unit equation of Definition 8.5 for the constant
+polynomial. -/
 private theorem unitEval (i : spec.UnitName) :
     (1 : ℤ) * aeval originalData.coordinates (spec.unitValue i) = 1 := by
   change (1 : ℤ) * MvPolynomial.aeval (R := ℤ) originalData.coordinates 1 = 1
   rw [map_one, one_mul]
 
+/-- The integral equations suffice for the candidate of Theorem 8.6 since primitives and relations
+are absent. -/
 private def originalCandidate : CandidateDiagram spec ℤ where
   data := originalData
   laws _ i := Empty.elim i
@@ -137,16 +166,22 @@ private def originalCandidate : CandidateDiagram spec ℤ where
   unitInverse _ := 1
   unitEquation := unitEval
 
+/-- Convert the integral candidate after base change to a chart point for the cover example of
+Theorem 8.6. -/
 private def point (r : localCover.I₀) : OriginalCoverPoint spec integralTest localCover r := by
   letI : Algebra ℤ (R r) := SHIGURE.globalSectionsAlgebra (chartTest r)
   exact spec.chartPointCandidateEquiv.symm (originalCandidate.mapCoefficients (Algebra.ofId ℤ (R r)))
 
+/-- Cancel the chart equivalence to read local matrices and restrictions from the integral data in
+Theorem 8.6. -/
 private theorem point_read (r : localCover.I₀) :
     letI : Algebra ℤ (R r) := SHIGURE.globalSectionsAlgebra (chartTest r)
     spec.chartPointCandidateEquiv (point r) = originalCandidate.mapCoefficients (Algebra.ofId ℤ (R r)) := by
   letI : Algebra ℤ (R r) := SHIGURE.globalSectionsAlgebra (chartTest r)
   exact spec.chartPointCandidateEquiv.apply_symm_apply _
 
+/-- Use compatibility of integer algebra maps to identify iterated restrictions of the candidate in
+Theorem 8.6. -/
 private theorem constantRestriction {A B : Type} [CommRing A] [CommRing B] [Algebra ℤ A] [Algebra ℤ B]
     (f : A →ₐ[ℤ] B) :
     (originalCandidate.mapCoefficients (Algebra.ofId ℤ A)).mapCoefficients f =
@@ -154,6 +189,8 @@ private theorem constantRestriction {A B : Type} [CommRing A] [CommRing B] [Alge
   (originalCandidate.mapCoefficients_comp (Algebra.ofId ℤ A) f).trans
     (congrArg originalCandidate.mapCoefficients (AlgHom.ext (fun x => f.commutes x)))
 
+/-- Turn equality of candidates over a common algebra into an identity matrix comparison for descent
+in Theorem 8.6. -/
 private def identityComparisonOfEq {A : Type} [CommRing A] [Algebra ℤ A]
     {c d : CandidateDiagram spec A} (h : c = d) :
     {e : WholeDiagramMatrixComparison c.toSemantic d.toSemantic // ∀ v, e.matrices v = 1} := by
@@ -161,6 +198,8 @@ private def identityComparisonOfEq {A : Type} [CommRing A] [Algebra ℤ A]
   exact ⟨WholeDiagramMatrixComparison.refl c.toSemantic,
     fun v => congrFun (WholeDiagramMatrixComparison.refl_matrices c.toSemantic) v⟩
 
+/-- The same integral data restrict to both charts, giving identity transitions for Proposition 7.9.
+-/
 private def overlapIdentity (r l : localCover.I₀) :
     letI := SHIGURE.globalSectionsAlgebra (overlapTest r l)
     letI : Algebra ℤ (S r l) := SHIGURE.globalSectionsAlgebra (overlapTest r l)
@@ -191,6 +230,8 @@ def originalPairwise : RawPairwiseGL spec integralTest localCover :=
   RawPairwiseGL.ofIdentityComparisons spec integralTest localCover point
     (fun r l => (overlapIdentity r l).val) (fun r l v => (overlapIdentity r l).property v)
 
+/-- Specialize the identity transition to the unique sort to simplify the sign compatibility test in
+Theorem 8.6. -/
 private theorem transition_one (r l : localCover.I₀) (v : spec.shape.Vertex) :
     letI := SHIGURE.globalSectionsAlgebra (overlapTest r l)
     letI : Algebra ℤ (S r l) := SHIGURE.globalSectionsAlgebra (overlapTest r l)
@@ -208,6 +249,8 @@ def sign (neg : Bool) (r : localCover.I₀) (v : spec.shape.Vertex) :
   total_comm _ _ _ i := nomatch i
   quantity_comm _ _ _ i := nomatch i
 
+/-- Track the negative rank-one identity under both projection ring maps for descent in Proposition
+7.9. -/
 private theorem mapNegOne {A B : Type} [CommRing A] [CommRing B] (f : A →+* B) :
     Matrix.GeneralLinearGroup.map f (-1 : Matrix.GeneralLinearGroup (Fin 1) A) = -1 := by
   apply Units.ext
@@ -218,12 +261,16 @@ private theorem mapNegOne {A B : Type} [CommRing A] [CommRing B] (f : A →+* B)
   fin_cases j
   simp
 
+/-- Evaluate overlap sections via the common localization in the rationals for the sign test in
+Theorem 8.6. -/
 private def rationalTest : S two three →+* ℚ :=
   overlapToRational.comp
     ((Scheme.ΓSpecIso (.of OverlapRing)).commRingCatIsoToRingEquiv.toRingHom.comp
       (pullback.lift overlapToTwo overlapToThree
         (overlapToTwo_triangle.trans overlapToThree_triangle.symm)).appTop.hom)
 
+/-- Separate opposite signs by rational evaluation to refute compatibility of the mixed comparison
+in Theorem 8.6. -/
 private theorem one_ne_neg : (1 : S two three) ≠ -1 := by
   intro h
   have h' := congrArg (fun x => rationalTest x) h
@@ -266,6 +313,8 @@ theorem sign_overlap_negative :
   have entry := congrArg (fun G : Matrix.GeneralLinearGroup (Fin 1) (S two three) => G.val 0 0) h
   simpa only [Units.val_one, Units.val_neg, Matrix.neg_apply, Matrix.one_apply_eq] using entry
 
+/-- Use the base-changed identity matrix to reduce the generator square to equal signs in Definition
+8.5. -/
 private theorem generator_one (r : localCover.I₀) :
     ((originalPairwise.chartNativeData r).edge edge).val.matrices () = 1 := by
   letI : Algebra ℤ (R r) := SHIGURE.globalSectionsAlgebra (chartTest r)

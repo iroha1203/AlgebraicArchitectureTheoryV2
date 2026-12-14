@@ -11,12 +11,23 @@ open AlgebraicGeometry CategoryTheory CategoryTheory.Limits SchemeDescent Polyno
 open SemanticChanges SemanticChanges.CompletionCandidates GeneralQuadraticExamples
 open SheafPolynomialTwoThreeDescentExamples RawPairwiseGL
 
+/-- Fix the quadratic two-chart datum for testing recovery and overlap compatibility of the Theorem
+8.6 parameter. -/
 private abbrev D := originalPairwise
+/-- Select D(2) to test whether a zero global map can recover the Definition 8.5 parameter. -/
 private abbrev two : localCover.I₀ := (0 : Fin 2)
+/-- Use the unique retained name in the quadratic Definition 8.5 specification to index local maps.
+-/
 private abbrev p : quadraticSpec.Parameter := ()
+/-- Locate the descended carrier at the vertex prescribed by the quadratic Definition 8.5 parameter.
+-/
 private abbrev vertex := quadraticSpec.parameterVertex p
+/-- Select the parameter's declared sort for reading its rank-one frame in the Definition 8.5
+example. -/
 private abbrev sort := quadraticSpec.parameterSort p
 
+/-- Use coefficient transport of the quadratic candidate to recover one on either chart in the
+Theorem 8.6 example. -/
 private theorem memberParameter_one (r : localCover.I₀) :
     (D.chartNativeData r).parameters p (0 : Fin 1) = 1 := by
   letI : Algebra ℤ Γ(localCover.X r, ⊤) :=
@@ -29,6 +40,8 @@ private theorem memberParameter_one (r : localCover.I₀) :
   change algebraMap ℤ Γ(localCover.X r, ⊤) 1 = 1
   exact map_one _
 
+/-- Read a global map in the local free line and vertex counit to test Theorem 8.6 parameter
+recovery. -/
 private noncomputable abbrev restrictParameter (r : localCover.I₀)
     (H : RealizationFamilies.Marked.freeModuleSheaf integralTest.left 1 ⟶
       D.descendedParameterCarrier p) :
@@ -37,12 +50,16 @@ private noncomputable abbrev restrictParameter (r : localCover.I₀)
   (freeModuleSheafPullbackIso (localCover.f r) 1).inv ≫
     (Scheme.Modules.pullback (localCover.f r)).map H ≫ (D.parameterVertexCounit p r).hom
 
+/-- Extract the sole entry in the given quadratic carrier frame to distinguish Theorem 8.6 parameter
+maps. -/
 private noncomputable abbrev chartEntry (r : localCover.I₀)
     (H : RealizationFamilies.Marked.freeModuleSheaf (localCover.X r) 1 ⟶
       (D.model r vertex).str.carrier sort) : Γ(localCover.X r, ⊤) :=
   freeSheafLinearMapMatrixEquiv (localCover.X r) 1 1 (H ≫ (D.frame r vertex sort).inv)
     (0 : Fin 1) (0 : Fin 1)
 
+/-- Combine the frame formula with the chart value one to test Theorem 8.6 recovery on each member.
+-/
 private theorem localParameter_entry (r : localCover.I₀) :
     chartEntry r (D.parameter p r) = 1 := by
   have entry := congrArg
@@ -59,12 +76,16 @@ theorem originalQuadraticDescendedParameter_recovers (r : localCover.I₀) :
     D.originalDescendedParameter_recovers p r
   exact ⟨read, (congrArg (chartEntry r) read).trans (localParameter_entry r)⟩
 
+/-- Read the zero map on the free generator to rule it out as the recovered quadratic parameter in
+Theorem 8.6. -/
 private theorem freeMatrix_zero_entry (X : Scheme) :
     freeSheafLinearMapMatrixEquiv X 1 1 0 (0 : Fin 1) (0 : Fin 1) = 0 := by
   rw [freeSheafLinearMapMatrix_namedGenerator]
   change freeModuleSheafSectionsEquiv X ⊤ 1 0 (0 : Fin 1) = 0
   exact congrFun (map_zero (freeModuleSheafSectionsEquiv X ⊤ 1)) (0 : Fin 1)
 
+/-- Read D(2) sections through D(6) in the rationals to separate zero and one in the Theorem 8.6
+example. -/
 private noncomputable def twoRational : Γ(localCover.X two, ⊤) →+* ℚ :=
   overlapToRational.comp
     ((Scheme.ΓSpecIso (.of OverlapRing)).commRingCatIsoToRingEquiv.toRingHom.comp overlapToTwo.appTop.hom)
@@ -97,23 +118,33 @@ theorem originalQuadraticParameter_compatible :
     ParameterDatumCompatible localCover (D.originalParameterCarrierDatum p) (D.parameter p) :=
   fun {_} q {_ _} a b ha hb => D.parameterTestSquare p q a b ha hb
 
+/-- Use D(3) as the unchanged member when testing the Proposition 7.9 overlap condition. -/
 private abbrev three : localCover.I₀ := (1 : Fin 2)
 
+/-- Replace only the D(2) parameter by zero to test the need for Proposition 7.9 overlap
+compatibility. -/
 private noncomputable def parameterDatumWithoutTwo (r : localCover.I₀) :
     RealizationFamilies.Marked.freeModuleSheaf (localCover.X r) 1 ⟶
       ((D.originalParameterCarrierDatum p).obj r).obj :=
   if (show Fin 2 from r) = 0 then 0 else D.parameter p r
 
+/-- Reduce the D(2) side of the Proposition 7.9 test square to zero for the modified parameter
+family. -/
 private theorem parameterDatumWithoutTwo_atTwo : parameterDatumWithoutTwo two = 0 := by
   simp only [parameterDatumWithoutTwo, if_true]
 
+/-- Recover the unchanged D(3) map on the other side of the modified Proposition 7.9 test square. -/
 private theorem parameterDatumWithoutTwo_atThree :
     parameterDatumWithoutTwo three = D.parameter p three := by
   simp only [parameterDatumWithoutTwo, if_neg (by decide : (1 : Fin 2) ≠ 0)]
 
+/-- Compare the two pulled free lines on D(6) to cancel the source isomorphism in the Proposition
+7.9 test. -/
 private abbrev overlapSourceFrame :=
   freeModuleSheafPullbackIso overlapToTwo 1 ≪≫ (freeModuleSheafPullbackIso overlapToThree 1).symm
 
+/-- If the modified family satisfies Proposition 7.9 compatibility, its zero D(2) entry forces the
+D(3) map to vanish on D(6). -/
 private theorem pullbackAtThree_zero_of_compatible
     (compatible : ParameterDatumCompatible localCover (D.originalParameterCarrierDatum p)
       parameterDatumWithoutTwo) :

@@ -15,11 +15,17 @@ open SheafPolynomialTwoThreeDescentExamples
 
 attribute [local instance] diagramFixedRelEmpty diagramFixedPartialEmpty
 
+/-- Read the fixed block's inclusion from its declared names for the two-chart endpoint test of
+Definition 8.5. -/
 private abbrev inclusion (f : spec.FixedBlock) :=
   (spec.fixedNames f).val.toInterpretation (T := spec.theory (spec.fixedVertex f))
 
+/-- Use the prescribed integral fixed source as the common model whose restrictions enter the two
+local identifications of Definition 8.5. -/
 private abbrev fixedModel (f : spec.FixedBlock) := originalFixedSource spec integral f
 
+/-- Type the global endpoint isomorphism over the given fixed inclusion to compare the two descent
+constructions of Theorem 8.6. -/
 private abbrev Mark (f : spec.FixedBlock) :=
   SheafPolynomialEndpointIso (inclusion f) (fixedModel f) (diagram.model (spec.fixedVertex f))
 
@@ -32,6 +38,8 @@ noncomputable def twoThreeFixedLocal (f : spec.FixedBlock) (r : Fin 2) :
     (fun i => Fin.cases ((diagram.affineFixedIdentificationEquiv three f).symm
       (diagram.affineFixedIdentificationMatrices three f)) (fun j => Fin.elim0 j) i) r
 
+/-- Decode each of the two chart matrices to identify its endpoint with the restriction of the
+original mark in Theorem 8.6. -/
 private theorem twoThreeFixedLocal_recovers (f : spec.FixedBlock) (r : Fin 2) :
     twoThreeFixedLocal f r = (diagram.fixedMark f).pullback (localMap r) := by
   fin_cases r
@@ -45,8 +53,12 @@ noncomputable def twoThreeFixedDatum (f : spec.FixedBlock) :
   ⟨twoThreeFixedLocal f, endpointNativeCoverCompatible_of_readout localCover (twoThreeFixedLocal f)
     (diagram.fixedMark f) (fun r => (twoThreeFixedLocal_recovers f r).symm)⟩
 
+/-- Use the empty family of named relations to apply the whole execution counit in the two-chart
+example of Theorem 8.6. -/
 private theorem lawful : diagram.OriginalRelations := fun r => nomatch r
 
+/-- For a lawful diagram on an fppf cover, identify the execution counit's component with the model
+counit used for fixed marks in Theorem 8.6. -/
 private theorem wholeCounit_at {k : Type} [CommRing k] {P : PolynomialDiagramSpec k}
     {T : Over (Spec (.of k))} (B : IndependentMarkedDiagram P T) (U : FppfCover T.left)
     (h : B.OriginalRelations) (z : P.shape.Vertex) :

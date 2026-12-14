@@ -10,7 +10,11 @@ namespace SHIGURE.PolynomialRealizations.SheafPolynomialTwoThreeDescentExamples
 open AlgebraicGeometry CategoryTheory SemanticChanges
 open SHIGURE.ConstrainedChanges ActualModelExamples SheafPolynomialQuadraticExamples
 
+/-- Frame the three source sorts simultaneously for the chartwise solution condition of Equation
+(8.1). -/
 local instance twoThreeConditionalSourceFinite : Finite signature.SortType := twoThreeSharedSortFinite
+/-- Finiteness of the fixed theory's sorts lets the same affine charts test the target in Equation
+(8.1). -/
 local instance twoThreeConditionalTargetFinite : Finite theory.signature.SortType := twoThreeSharedSortFinite
 
 local notation "R" => fun _ : signature.SortType => 1
@@ -18,11 +22,15 @@ local notation "A" => polynomialDescendedModel actualEquations R quadraticBounds
 local notation "a" => Interpretation.identity theory
 local notation "Cᵣ" => sharedEndpointFrameCover actualEquations R quadraticBounds localCover localData globalModel
 local notation "Native" => LocallyFreePolynomialModels base theory
+/-- Use the category of locally free quadratic models to construct the original change and its
+source projection in Construction 8.8. -/
 local instance twoThreeOriginalModeCategory : Category Native :=
   LocallyFreePolynomialModels.category (X := base) (T := theory)
 
 local notation "forward" => fun _ : Unit => twoThreeForwardGlobalProbe
 local notation "reverse" => fun _ : Unit => twoThreeReverseGlobalProbe
+/-- Map the probe's integer coefficients into the base sections to evaluate the original signed
+solution in Equation (8.1). -/
 private abbrev probeCoefficients : ℤ →+* Γ(base, ⊤) :=
   Int.castRingHom _
 

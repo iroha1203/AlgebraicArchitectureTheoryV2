@@ -36,6 +36,8 @@ def chartTransportedPin (i : Fin 2) :
       (chartNativeTarget i) :=
   ⟨⟨SortName.state, (chartTransportedPinIso i).hom⟩, inferInstance⟩
 
+/-- Recover the framed signed isomorphism from its invertible pin so the probe transport formula
+applies in Construction 8.8. -/
 private theorem chartTransportedPin_asIso (i : Fin 2) :
     asIso (chartTransportedPinIso i).hom = chartTransportedPinIso i :=
   Iso.ext rfl

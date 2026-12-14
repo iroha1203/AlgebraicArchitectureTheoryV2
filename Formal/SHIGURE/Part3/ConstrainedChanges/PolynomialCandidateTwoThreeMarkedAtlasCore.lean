@@ -14,6 +14,8 @@ open PolynomialCandidatePointPairwise.RawPairwiseGL PolynomialCandidateCompariso
 open ActualModelExamples SheafPolynomialQuadraticExamples SheafPolynomialTwoThreeDescentExamples
 open AtlasExample (charts charts_cover_eq)
 
+/-- Use the identity loop and equal ranks to verify Definition 8.5 shared compatibility within
+either chart. -/
 private theorem local_shared_square (badShared badParameter : Bool)
     (r : localCover.I₀) (e : spec.shape.Edge) (s : (spec.signature e.1).SortType)
     (hs : s ∈ spec.sharedSorts e) :
@@ -23,6 +25,8 @@ private theorem local_shared_square (badShared badParameter : Bool)
   change (frame badShared r s).hom ≫ 𝟙 _ = (rankFrame rfl (frame badShared r s)).hom
   simp only [rankFrame, eqToIso_refl, Iso.refl_trans, Category.comp_id]
 
+/-- Carry the local Definition 8.5 shared frame equations to the affine presentation via the cover
+equality. -/
 private theorem local_shared_transferred {X : Scheme} {C D : FppfCover X} (same : C = D)
     (A : FramedNativeAtlas spec C)
     (h : ∀ r e s (hs : s ∈ spec.sharedSorts e),

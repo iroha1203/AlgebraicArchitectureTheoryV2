@@ -16,12 +16,18 @@ open ActualModelExamples SheafPolynomialTwoThreeDescentExamples
 
 attribute [local instance] chartNativeGroupoid
 
+/-- Read lawful state-marked diagrams on each localization to evaluate the admitted collapse in
+Construction 8.8. -/
 private abbrev chartRead (i : Fin 2) :=
   readIndependentLawfulObjects (P := fun _ : ChartIndex => stateSpec) (chartBase i)
 
+/-- Map the integer coefficients of the common probe polynomial into each chart's sections for
+Equation (8.1). -/
 private abbrev chartSectionCoeff (i : Fin 2) : ℤ →+* Γ(localCover.X i, ⊤) :=
   Int.castRingHom _
 
+/-- The discrete singleton index fixes the state label, making the chosen name compatible with
+comparisons in Construction 8.8. -/
 private theorem chartStateLabel_map {t u : ChartIndex} (f : t ⟶ u) :
     (originalFixedProbeLabels chartIndex (markedIndexedEndpointVertex collapseEdge .source)).labels.map f
       (stateLabel t) = stateLabel u := by
@@ -41,6 +47,8 @@ def chartGatedObservation (i : Fin 2) :
     1 stateLabel (fun _ => rfl) (chartProbeForward i) (chartProbeReverse i) (chartSectionCoeff i)
     twoThreeEndpointProbePolynomial chartStateLabel_map
 
+/-- Apply the signed endpoint map to the named state frame to compute the actual transported input
+of the Construction 8.8 probe. -/
 private theorem chartTransportedPin_read (i : Fin 2) :
     (PolynomialCandidateNativePins.functor (Marked.freeModuleSheaf (localCover.X i) 1)).map
       (chartNativeAlpha i).hom
@@ -52,15 +60,21 @@ private theorem chartTransportedPin_read (i : Fin 2) :
   (congrArg ((PolynomialCandidateNativePins.functor (Marked.freeModuleSheaf (localCover.X i) 1)).map
     (chartNativeAlpha i).hom) (chartNamedFixedPin i)).trans (chartNativeAlpha_pin i)
 
+/-- Read the selected collapse generator on all lawful marked records to define the evaluation
+before admission in Construction 8.8. -/
 private abbrev chartUnderlyingEdge (i : Fin 2) :=
   markedIndexedEdgeReadout (ofIndependentDiagrams
     (alignment := fun _ : ChartIndex => (rfl : stateSpec.shape = stateSpec.shape)) (chartRead i))
     chartIndex.theory (independentNamedPins chartIndex (chartRead i)) collapseEdge
 
+/-- Forget the proof of collapse admission while retaining the source identification to evaluate the
+underlying record in Construction 8.8. -/
 private def chartUnderlyingEndpoint (i : Fin 2) :
     RecordEndpointFiber (chartUnderlyingEdge i) .source (chartFixedTarget i) :=
   ⟨(chartGatedEndpoint i).fst.obj, (chartGatedEndpoint i).snd, (chartGatedEndpoint i).iso⟩
 
+/-- Use the transported rank-one pin to reduce the independent evaluation in Equation (8.1) to the
+original signed member value. -/
 private theorem chartIndependentObservation_value (i : Fin 2) :
     ((independentIndexedFixedProbeEvaluation chartIndex (chartRead i) collapseEdge .source (chartFixedTarget i)
         1 stateLabel (fun _ => rfl) (chartProbeForward i) (chartProbeReverse i) (chartSectionCoeff i)

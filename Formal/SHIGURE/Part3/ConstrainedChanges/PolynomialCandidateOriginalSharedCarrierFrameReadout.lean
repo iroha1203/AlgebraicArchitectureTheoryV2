@@ -10,6 +10,8 @@ namespace SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise.RawPairwis
 open AlgebraicGeometry CategoryTheory SchemeDescent PolynomialRealizations
 open SemanticChanges SemanticChanges.CompletionCandidates RealizationFamilies
 
+/-- Cancel the two outer isomorphisms of the pulled mark formula to recover the Proposition 7.9
+chart frame. -/
 private theorem cancelFrameCounit {C : Type*} [Category C] {U F A B : C}
     (f : U ≅ F) (a : U ≅ A) (ε : B ≅ A) (g : F ⟶ B)
     (read : g = (f.inv ≫ a.hom) ≫ ε.inv) : f.hom ≫ g ≫ ε.hom = a.hom := by
@@ -21,6 +23,8 @@ variable {k : Type u} [CommRing k] {P : PolynomialDiagramSpec k}
     (D : RawPairwiseGL P T cover) (z : P.shape.Vertex) (s : (P.signature z).SortType)
     (identity : D.OriginalCarrierOverlapOne z s)
 
+/-- Use the global free module of the prescribed sort rank to read the Proposition 7.9 identity
+frame locally. -/
 private noncomputable abbrev F := Marked.freeModuleSheaf T.left (P.rank z s)
 
 /-- The glued frame returns the original chart frame through the same vertex counit. -/

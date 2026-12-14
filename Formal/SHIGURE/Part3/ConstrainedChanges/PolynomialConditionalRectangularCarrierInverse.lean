@@ -11,6 +11,8 @@ namespace SHIGURE.PolynomialRealizations
 
 open AlgebraicGeometry CategoryTheory RealizationFamilies
 
+/-- A common free frame sends the carrier identity to the unit matrix for the inverse equations of
+Corollary 8.9. -/
 private theorem framedIdentityMatrix {X : Scheme.{u}} {M : X.Modules} {m : ℕ}
     (frame : Marked.freeModuleSheaf X m ≅ M) :
     freeChartLinearMapMatrixEquiv frame frame (𝟙 M) = 1 := by
@@ -20,6 +22,8 @@ private theorem framedIdentityMatrix {X : Scheme.{u}} {M : X.Modules} {m : ℕ}
 variable {X : Scheme.{u}} {M N : X.Modules} {m n : ℕ}
   (source : Marked.freeModuleSheaf X m ≅ M) (target : Marked.freeModuleSheaf X n ≅ N)
 
+/-- Use the source and target frames to translate one matrix product equation into the carrier
+retraction required by Corollary 8.9. -/
 private theorem framedLeftInverse_iff (f : M ⟶ N) (g : N ⟶ M) :
     freeChartLinearMapMatrixEquiv target source g * freeChartLinearMapMatrixEquiv source target f = 1 ↔
       f ≫ g = 𝟙 M := by

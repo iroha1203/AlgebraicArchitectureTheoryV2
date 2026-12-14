@@ -17,6 +17,8 @@ variable {k : Type u} [CommRing k] {P Q : PolynomialDiagramSpec k}
     (D : RawPairwiseGL P T cover) (E : RawPairwiseGL Q T cover)
     (shape : P.shape = Q.shape)
 
+/-- Match vertices by shape equality for the matrix test of pin preservation after evaluation in
+Theorem 8.6. -/
 private abbrev comparisonQuiver := PolynomialCandidateCommonShape.quiverOfEq shape
 
 variable

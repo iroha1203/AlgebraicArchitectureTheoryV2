@@ -19,7 +19,8 @@ open PolynomialCandidateIndexedExecution PolynomialSupportedTerminals
 
 /-- The translation group in Definition 8.5 may act trivially on names. -/
 private abbrev Index := SingleObj (Equiv.Perm Bool)
-/-- Use the same theory at each translation index. -/
+/-- Index for the singleton test of Construction 8.8. Holding the theory constant preserves the same
+translation loop as the allowed Boolean value changes. -/
 private abbrev index := constantOriginalDiagramIndex twoSignSpec Index
 /-- Retain the positive prescription of Definition 8.5. -/
 private abbrev decl (_ : Index) := twoSignDeclaration false

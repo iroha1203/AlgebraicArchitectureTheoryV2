@@ -14,6 +14,8 @@ open PolynomialRealizations SheafContextFamilies
 variable {X : Scheme.{u}} {P : PrimitivePresentation.{u}}
   [IsEmpty P.signature.Rel] [IsEmpty P.signature.Partial]
 
+/-- Use the selected theory's model morphisms to compare carrier probes before and after the context
+restriction of Corollary 8.9. -/
 local instance retainedProbeModeCategory (W : DeclarationContext P) :
     Category (LocallyFreePolynomialModels X (Selected.theory W)) :=
   LocallyFreePolynomialModels.category (X := X) (T := Selected.theory W)

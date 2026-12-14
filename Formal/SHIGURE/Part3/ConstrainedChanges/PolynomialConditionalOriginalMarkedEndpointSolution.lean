@@ -23,6 +23,8 @@ variable {C : Type w} [Groupoid.{z} C]
   {n : U.signature.SortType → ℕ} {e : SheafPolynomialDegreeBounds U.signature}
   (F : SheafPolynomialModel X U n e) (a : Interpretation (equationTheory E) U)
 
+/-- Use locally free models of the given equations to compare compatible local identifications in
+the Construction 8.8 fiber. -/
 local instance originalEquationModeCategory :
     Category (LocallyFreePolynomialModels X (equationTheory E)) :=
   LocallyFreePolynomialModels.category (X := X) (T := equationTheory E)

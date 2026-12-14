@@ -12,11 +12,16 @@ open AlgebraicGeometry CategoryTheory PolynomialRealizations RealizationFamilies
 open SheafPolynomialTwoThreeDescentExamples
 open SemanticChanges SemanticChanges.CompletionCandidates
 
+/-- View each localization over the integers as a base for Theorem 8.6 coefficient change. -/
 private abbrev chartBase (i : Fin 2) : Over (Spec (.of ℤ)) := Over.mk (localMap i)
 
+/-- Use the localization morphism over the integral base to pull back the Theorem 8.6 diagram and
+fixed marks. -/
 private def chartMap (i : Fin 2) : chartBase i ⟶ integral :=
   Over.homMk (localMap i) (Category.comp_id _)
 
+/-- Use the absence of named relations to form the signed diagram's execution for Theorem 8.6 base
+change. -/
 private theorem originalLawful : diagram.OriginalRelations := fun r => nomatch r
 
 /-- The whole original execution follows the actual signed diagram to each localization. -/

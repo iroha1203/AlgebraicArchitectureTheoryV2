@@ -10,12 +10,18 @@ open AlgebraicGeometry MvPolynomial PolynomialRealizations.SheafPolynomialQuadra
 open SemanticChanges SemanticChanges.CompletionCandidates
 open AtlasExample (charts)
 
+/-- Select the sole loop to read the shared identity matrix in the negative Definition 8.5 unit
+test. -/
 private abbrev edge : spec.shape.Edge := ⟨(), (), ()⟩
+/-- Locate the rank-one parameter entry forced to be one by the Definition 8.5 shared equation. -/
 private abbrev diagonal : spec.Coordinate := .inr (.inl ⟨edge, .parameter, 0, 0⟩)
 
+/-- Subtract one from the shared diagonal to make the proposed Definition 8.5 unit vanish. -/
 private def nonunitPolynomial (_ : Unit) : MvPolynomial spec.Coordinate ℤ :=
   X diagonal - 1
 
+/-- Keep the two unperturbed chart arrays and change the Definition 8.5 unit test to expose failure
+on D(3). -/
 private def nonunitAtlas :
     ExplicitAffineAtlas (spec.withUnitFamily Unit nonunitPolynomial) charts :=
   (atlas false false).withUnitFamily Unit nonunitPolynomial

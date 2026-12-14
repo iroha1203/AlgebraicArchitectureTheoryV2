@@ -24,11 +24,13 @@ open PrimitiveDiagramCoefficientContextExamples
 private abbrev Index := SingleObj (Equiv.Perm Bool)
 /-- The same theory and names remain at the two ends of the loop. -/
 private abbrev index := constantOriginalDiagramIndex twoSignSpec Index
-/-- The section giving value one on the two charts. -/
+/-- Declaration for the endpoint test of Construction 8.8. Keeping the positive section on both
+charts fixes the marked record whose identification is transported modulo two. -/
 private abbrev decl (_ : Index) := twoSignDeclaration false
 /-- The characteristic-two test of the integral record. -/
 private abbrev special : Over (Spec (.of ℤ)) := Over.mk reduction
-/-- The nonflat coefficient change of Theorem 8.6. -/
+/-- Base map for Theorem 8.6, step 5. Reduction modulo two over the integer spectrum tests transport
+of the fixed endpoint identification along a nonflat map. -/
 private def modTwo : special ⟶ integral := Over.homMk reduction (Category.comp_id _)
 
 local notation "G" => independentLawfulGroupoid index integral

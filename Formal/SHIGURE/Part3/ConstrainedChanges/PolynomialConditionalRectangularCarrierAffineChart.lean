@@ -15,6 +15,8 @@ open scoped BigOperators
 
 variable {R : Type u} [CommRing R] (m n : ℕ)
 
+/-- Index both square products separately to impose the inverse laws of Corollary 8.9 for
+independent carrier ranks. -/
 private abbrev InverseSlots := (Fin m × Fin m) ⊕ (Fin n × Fin n)
 
 /-- Enumerate both original arrays, keeping their independent row and column types. -/
@@ -22,12 +24,18 @@ def rectangularCarrierChartEnumeration :
     EndpointProbeChartSlots m n ≃ Fin (Fintype.card (EndpointProbeChartSlots m n)) :=
   Fintype.equivFin (EndpointProbeChartSlots m n)
 
+/-- Read the first block of chart coordinates as the forward map between the two prescribed frames
+of Corollary 8.9. -/
 private def chartForward (x : EndpointProbeChartSlots m n → R) : Matrix (Fin n) (Fin m) R :=
   Matrix.of (fun i j => x (.inl (i, j)))
 
+/-- Use the second block with reversed dimensions for the inverse identification required by
+Corollary 8.9. -/
 private def chartInverse (x : EndpointProbeChartSlots m n → R) : Matrix (Fin m) (Fin n) R :=
   Matrix.of (fun i j => x (.inr (i, j)))
 
+/-- Subtract the appropriate identity entry from each matrix product to impose both inverse laws in
+the chart of Corollary 8.9. -/
 private def inverseResidual (r : InverseSlots m n) :
     MvPolynomial (Fin (Fintype.card (EndpointProbeChartSlots m n))) R :=
   let X := MvPolynomial.X ∘ rectangularCarrierChartEnumeration m n
@@ -43,6 +51,8 @@ def rectangularCarrierChart : PolynomialEvaluationChart R where
   equation := inverseResidual m n ∘ (Fintype.equivFin (InverseSlots m n)).symm
   unitValue := Fin.elim0
 
+/-- Decode vanishing of the enumerated residuals as the two inverse laws needed to recover an
+endpoint in Corollary 8.9. -/
 private theorem rectangularCarrierPointCondition (x : Fin (Fintype.card (EndpointProbeChartSlots m n)) → R) :
     (rectangularCarrierChart (R := R) m n).PointCondition x ↔
       let z := x ∘ rectangularCarrierChartEnumeration m n

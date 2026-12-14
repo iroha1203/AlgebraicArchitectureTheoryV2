@@ -11,6 +11,8 @@ open AlgebraicGeometry CategoryTheory PolynomialRealizations
 open SemanticChanges SemanticChanges.CompletionCandidates
 open PolynomialCandidateComparisonFrames ActualModelExamples SheafPolynomialTwoThreeDescentExamples
 
+/-- Add one loop without relations to put both Definition 8.5 shared incidences alongside the signed
+fixed maps. -/
 private abbrev markedShape : FiniteDiagramPresentation where
   Vertex := Unit
   quiver := ⟨fun _ _ => Unit⟩

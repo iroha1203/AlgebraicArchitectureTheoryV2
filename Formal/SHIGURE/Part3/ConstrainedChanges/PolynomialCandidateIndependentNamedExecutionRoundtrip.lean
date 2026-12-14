@@ -11,6 +11,8 @@ namespace SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.IndependentM
 open AlgebraicGeometry CategoryTheory SchemeDescent PolynomialRealizations RealizationFamilies
 open SemanticChanges SemanticChanges.CompletionCandidates PolynomialCandidatePointPairwise
 
+/-- Given equal source and target models, recover a change from equality of its carrier maps in the
+affine round trip of Theorem 8.6. -/
 private theorem change_heq {X : Scheme.{u}} {S T : PolynomialTheory.{u}}
     {m : S.obj.signature.SortType → ℕ} {n : T.obj.signature.SortType → ℕ}
     {d : SheafPolynomialDegreeBounds S.obj.signature} {e : SheafPolynomialDegreeBounds T.obj.signature}
@@ -25,6 +27,8 @@ private theorem change_heq {X : Scheme.{u}} {S T : PolynomialTheory.{u}}
   cases eq_of_heq maps
   rfl
 
+/-- Lift agreement of changes over equal models to the corresponding primitive arrows of the total
+category in Theorem 8.6. -/
 private theorem primitiveEdge_heq {X : Scheme.{u}} {S T : PolynomialTheory.{u}}
     {m : S.obj.signature.SortType → ℕ} {n : T.obj.signature.SortType → ℕ}
     {d : SheafPolynomialDegreeBounds S.obj.signature} {e : SheafPolynomialDegreeBounds T.obj.signature}
@@ -39,6 +43,8 @@ private theorem primitiveEdge_heq {X : Scheme.{u}} {S T : PolynomialTheory.{u}}
   cases eq_of_heq maps
   rfl
 
+/-- Use endpoint equalities to compare a transported quiver arrow with its original value in the
+generator recovery of Theorem 8.6. -/
 private theorem transported_edge_heq {W : Type*} [Quiver W] {a a' b b' : W}
     (source : a = a') (target : b = b') (f : a' ⟶ b') :
     let g : a ⟶ b := Eq.recOn target.symm (Eq.recOn source.symm f)
@@ -47,6 +53,8 @@ private theorem transported_edge_heq {W : Type*} [Quiver W] {a a' b b' : W}
   cases target
   rfl
 
+/-- Combine object equalities and dependent edge equalities to recover the entire generator action
+of Definition 8.5. -/
 private theorem prefunctor_eq_of_heq {V W : Type*} [Quiver V] [Quiver W] {F G : V ⥤q W}
     (obj : ∀ x, F.obj x = G.obj x)
     (edge : ∀ x y (e : x ⟶ y), HEq (F.map e) (G.map e)) : F = G := by
@@ -102,6 +110,8 @@ noncomputable def affineChartCoreExecution : P.shape.Execution ⥤
     TotalCategory (sheafPolynomialDiagramSemantics (Spec (A.affineCover.X r))) :=
   P.shape.descend (Paths.lift (A.affineChartCoreEdges law r)) (A.affineChartCore_relations law r)
 
+/-- Use the two relation proofs to pass equality of recovered generator actions to the quotient
+execution in Theorem 8.6. -/
 private theorem descents_eq {W : Type*} [Category W]
     (F G : P.shape.Vertex ⥤q W) (same : F = G)
     (hF : P.shape.RespectsRelations (Paths.lift F)) (hG : P.shape.RespectsRelations (Paths.lift G)) :

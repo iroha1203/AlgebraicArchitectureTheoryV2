@@ -10,6 +10,8 @@ namespace SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.FixedOverlap
 open AlgebraicGeometry CategoryTheory
 open SemanticChanges SemanticChanges.CompletionCandidates PolynomialCandidateIndexedExecution
 
+/-- The equal executions yield an identity index, as required to test a single localized pin in
+Theorem 8.6. -/
 private theorem sameWhole_index : sameWhole.index = 𝟙 star := rfl
 
 /-- Disagreement at a rank-one original name rules out preservation by the

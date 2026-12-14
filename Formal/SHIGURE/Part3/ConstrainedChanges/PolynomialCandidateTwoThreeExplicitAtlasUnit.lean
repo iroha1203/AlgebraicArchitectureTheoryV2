@@ -12,8 +12,14 @@ open AlgebraicGeometry MvPolynomial PolynomialRealizations.SheafPolynomialQuadra
 open SemanticChanges SemanticChanges.CompletionCandidates
 open AtlasExample (charts)
 
+/-- Choose the identity loop whose shared parameter matrix supplies the Definition 8.5 unit
+coordinate. -/
 private abbrev generator : spec.shape.Edge := ⟨(), (), ()⟩
+/-- Select the only diagonal entry of the shared parameter matrix for the Definition 8.5 inverse
+equation. -/
 private abbrev diagonal : spec.Coordinate := .inr (.inl ⟨generator, .parameter, 0, 0⟩)
+/-- Require the shared identity entry itself to be invertible for the positive Definition 8.5 chart
+example. -/
 private def unitPolynomial (_ : Unit) : MvPolynomial spec.Coordinate ℤ := X diagonal
 
 /-- The sole declared extra unit is a literal entry of the original

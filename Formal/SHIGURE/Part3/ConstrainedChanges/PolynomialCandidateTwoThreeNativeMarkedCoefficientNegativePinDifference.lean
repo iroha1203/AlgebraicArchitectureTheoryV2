@@ -13,6 +13,8 @@ open PolynomialCandidatePointPairwise.RawPairwiseGL IndependentMarkedDiagram
 open PolynomialIndexedOriginalDiagrams PolynomialSupportedTerminals PolynomialCandidateIndexedExecution
 open PolynomialCandidateNativePins ActualModelExamples
 
+/-- At a common sort, extract column equality from heterogeneous point equality for the Definition
+8.5 pin rejection argument. -/
 private theorem column_eq_of_point_heq {S : Type*} {M : S → Type*} {s : S} {a b : M s}
     (h : HEq (⟨s, a⟩ : Sigma M) (⟨s, b⟩ : Sigma M)) : a = b :=
   eq_of_heq (Sigma.mk.inj_iff.mp (eq_of_heq h)).2

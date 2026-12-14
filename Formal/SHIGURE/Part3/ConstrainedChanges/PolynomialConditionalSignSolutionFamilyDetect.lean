@@ -23,7 +23,8 @@ open PolynomialCandidateIndexedExecution PolynomialSupportedTerminals
 private abbrev Index := SingleObj (Equiv.Perm Bool)
 /-- The same theory and names remain at the two ends of the loop. -/
 private abbrev index := constantOriginalDiagramIndex twoSignSpec Index
-/-- The section giving value one on the two charts. -/
+/-- Declaration for the family test of Corollary 8.9. Fixing the positive section lets the full and
+empty predicates be compared on the same integral input. -/
 private abbrev decl (_ : Index) := twoSignDeclaration false
 
 local notation "p" => 𝟙 (Spec (CommRingCat.of ℤ))

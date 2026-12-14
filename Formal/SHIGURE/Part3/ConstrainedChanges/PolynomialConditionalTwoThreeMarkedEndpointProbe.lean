@@ -11,7 +11,11 @@ namespace SHIGURE.PolynomialRealizations.SheafPolynomialTwoThreeDescentExamples
 open AlgebraicGeometry CategoryTheory Opposite SchemeDescent SemanticChanges RealizationFamilies
 open ActualModelExamples SheafPolynomialQuadraticExamples
 
+/-- Finiteness of the three source sorts supplies simultaneous frames for descent of the
+Construction 8.8 reference endpoint. -/
 local instance twoThreeMarkedSourceFinite : Finite signature.SortType := twoThreeSharedSortFinite
+/-- Use the fixed theory's three sorts to frame the target on the same charts for the Construction
+8.8 reference probe. -/
 local instance twoThreeMarkedTargetFinite : Finite theory.signature.SortType := twoThreeSharedSortFinite
 
 local notation "R" => fun _ : signature.SortType => 1
@@ -21,6 +25,8 @@ local notation "Cᵣ" => sharedEndpointFrameCover actualEquations R quadraticBou
 local notation "Lᵣ" => originalEndpointFamilyOnSharedFrames actualEquations R quadraticBounds localCover localData
   globalModel a originalFixedEndpoint
 
+/-- Pairwise compatibility on shared frames gives a unique global identification for the signed
+Construction 8.8 probe by Proposition 7.9. -/
 private theorem existsUniqueReferenceEndpoint :
     ∃! c : SheafPolynomialEndpointIso a A globalModel,
       originalCoverEndpoint actualEquations R quadraticBounds localCover localData globalModel a c =
@@ -28,9 +34,13 @@ private theorem existsUniqueReferenceEndpoint :
   originalEndpointFamily_recovers_of_sharedFrameOverlaps actualEquations R quadraticBounds
     localCover localData globalModel a originalFixedEndpoint twoThreeSharedEndpoint_pairwise
 
+/-- Choose the global endpoint recovering both signed local identifications to define the reference
+probes in Construction 8.8. -/
 private noncomputable def referenceEndpoint : SheafPolynomialEndpointIso a A globalModel :=
   existsUniqueReferenceEndpoint.exists.choose
 
+/-- Use the recovered state component to identify the descended carrier with the unit line for both
+probes of Construction 8.8. -/
 private noncomputable def referenceState : ((A).str.carrier SortName.state) ≅ unitModule base :=
   referenceEndpoint.onSort SortName.state
 
@@ -46,6 +56,8 @@ noncomputable def twoThreeReverseGlobalProbe :
   seed := 𝟙 _
   readout := referenceState.hom
 
+/-- The inverse identities of the reference state map give two unit contributions to the polynomial
+in Equation (8.1). -/
 private theorem reference_probeValue :
     endpointPolynomialProbeValue (referenceEndpoint.onSort SortName.state)
       (fun _ : Unit => twoThreeForwardGlobalProbe) (fun _ : Unit => twoThreeReverseGlobalProbe)

@@ -34,6 +34,8 @@ theorem framedMatrixReadout_apply (h : M ⟶ N) :
       probe.framedValue source target h :=
   rfl
 
+/-- Expand a linear probe over a commutative ring in finite matrix units to derive its coordinate
+polynomial for Corollary 8.9. -/
 private theorem matrixReadout_sum {R : Type*} [CommRing R] {m n : ℕ}
     (readout : Matrix (Fin n) (Fin m) R →ₗ[R] R) (matrix : Matrix (Fin n) (Fin m) R) :
     (∑ i : Fin n, ∑ j : Fin m, matrix i j * readout (Matrix.single i j 1)) = readout matrix := by
@@ -49,12 +51,16 @@ private theorem matrixReadout_sum {R : Type*} [CommRing R] {m n : ℕ}
       simp only [map_sum]
     _ = readout matrix := congrArg readout (Matrix.matrix_eq_sum_single matrix).symm
 
+/-- Weight each specified entry variable by the linear probe's value on its matrix unit for the
+chart of Corollary 8.9. -/
 private def matrixReadoutPolynomial {R : Type u} {Vars : Type v} [CommRing R] {m n : ℕ}
     (readout : Matrix (Fin n) (Fin m) R →ₗ[R] R) (entry : Fin n × Fin m → Vars) :
     MvPolynomial Vars R :=
   ∑ i : Fin n, ∑ j : Fin m, MvPolynomial.C (readout (Matrix.single i j 1)) *
     MvPolynomial.X (entry (i, j))
 
+/-- Use the matrix unit expansion to identify polynomial evaluation at any entry assignment with the
+framed probe of Corollary 8.9. -/
 private theorem matrixReadoutPolynomial_aeval {R : Type u} {Vars : Type v} [CommRing R] {m n : ℕ}
     (readout : Matrix (Fin n) (Fin m) R →ₗ[R] R) (entry : Fin n × Fin m → Vars)
     (values : Vars → R) :

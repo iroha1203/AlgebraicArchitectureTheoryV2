@@ -23,11 +23,13 @@ open PrimitiveDiagramCoefficientContextExamples
 private abbrev Index := SingleObj (Equiv.Perm Bool)
 /-- The same theory and names remain at the two ends of the loop. -/
 private abbrev index := constantOriginalDiagramIndex twoSignSpec Index
-/-- The section giving value one on the two charts. -/
+/-- Declaration for the reduced solutions of Corollary 8.9. The positive section fixes the
+transported record while the accepted singleton varies. -/
 private abbrev decl (_ : Index) := twoSignDeclaration false
 /-- The characteristic-two test of the integral record. -/
 private abbrev special : Over (Spec (.of ℤ)) := Over.mk reduction
-/-- The nonflat coefficient change of Theorem 8.6. -/
+/-- Map of tests for Construction 8.8. Reduction modulo two pulls the integral endpoint data to the
+characteristic-two fiber where the two singleton conditions are compared. -/
 private def modTwo : special ⟶ integral := Over.homMk reduction (Category.comp_id _)
 
 local notation "G" => independentLawfulGroupoid index integral

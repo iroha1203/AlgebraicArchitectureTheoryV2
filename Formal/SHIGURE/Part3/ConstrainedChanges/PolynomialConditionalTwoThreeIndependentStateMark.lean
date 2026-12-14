@@ -21,6 +21,8 @@ open SemanticChanges SemanticChanges.CompletionCandidates
 open ActualModelExamples SheafPolynomialTwoThreeDescentExamples
 open PolynomialCandidatePointPairwise PolynomialCandidatePointPairwise.RawPairwiseGL
 
+/-- Fix one sort with no operations or predicates to mark only a state line in the collapse example
+of Construction 8.8. -/
 private def stateSignature : Signature.{0} where
   SortType := Unit
   Total := Empty
@@ -32,6 +34,8 @@ private def stateSignature : Signature.{0} where
   partialArity f := nomatch f
   quantityArity f := nomatch f
 
+/-- Embed the single fixed sort as the state sort of the full model to identify the source column
+for Construction 8.8. -/
 private def stateNames : Subsignature stateSignature signature :=
   ⟨{ onSort := fun _ => .state
      onTotal := fun f => nomatch f
@@ -67,16 +71,22 @@ def chartStateFrame (i : Fin 2) :
     Marked.freeModuleSheaf (localCover.X i) 1 ≅ (localUnframed i).str.carrier SortName.state :=
   Marked.Examples.twoThreeRankOneFreeIso (localCover.X i) ≪≫ (unitModulePullbackIso (localCover.f i)).symm
 
+/-- The state-only signature has no relations, allowing the fixed source model used in Construction
+8.8. -/
 private theorem fixedRelEmpty (b : stateSpec.FixedBlock) :
     IsEmpty (stateSpec.fixedSignature b).emptyTheory.signature.Rel :=
   inferInstanceAs (IsEmpty Empty)
 
+/-- The state-only signature has no partial operations, so the Construction 8.8 fixed identification
+uses total polynomial models. -/
 private theorem fixedPartialEmpty (b : stateSpec.FixedBlock) :
     IsEmpty (stateSpec.fixedSignature b).emptyTheory.signature.Partial :=
   inferInstanceAs (IsEmpty Empty)
 
 attribute [local instance] fixedRelEmpty fixedPartialEmpty
 
+/-- Compose the inverse prescribed frame with the local state frame to mark the collapse record for
+Construction 8.8. -/
 private def localFixedMark (i : Fin 2) (b : stateSpec.FixedBlock) :
     SheafPolynomialEndpointIso ((stateSpec.fixedNames b).val.toInterpretation
       (T := stateSpec.theory (stateSpec.fixedVertex b)))
@@ -86,6 +96,8 @@ private def localFixedMark (i : Fin 2) (b : stateSpec.FixedBlock) :
     ⟨(fun f => nomatch f), (fun f => nomatch f), (fun p => nomatch p),
       (fun p => nomatch p), (fun q => nomatch q)⟩
 
+/-- Empty shared-sort sets at both ends discharge the shared frame obligations of the Construction
+8.8 collapse record. -/
 private theorem noShared (v : stateSpec.shape.Vertex) (s : (stateSpec.signature v).SortType) :
     ¬ IsOriginalSharedSort stateSpec v s := by
   rintro (⟨p, _⟩ | ⟨p, _⟩)

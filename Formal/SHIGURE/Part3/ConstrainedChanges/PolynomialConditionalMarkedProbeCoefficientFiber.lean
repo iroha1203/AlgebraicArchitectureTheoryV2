@@ -9,6 +9,8 @@ namespace SHIGURE.ConstrainedChanges
 
 open AlgebraicGeometry CategoryTheory PolynomialRealizations
 
+/-- Lift coefficient transport to Equation (8.1) using compatibility of evaluation and preservation
+of the allowed subset. -/
 private def mapEvaluatedCoefficients {D D' : Type*} [Groupoid D] [Groupoid D'] {E E' : Type*}
     (L : D ⥤ D') (source : D ⥤ Discrete E) (target : D' ⥤ Discrete E')
     (valueMap : E → E') (allowed : Set E) (allowed' : Set E')

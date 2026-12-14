@@ -12,12 +12,18 @@ open PolynomialCandidateIndexedExecution ActualModelExamples SheafPolynomialTwoT
 
 attribute [local instance] chartNativeGroupoid
 
+/-- Use each chart's global sections as the target ring of the coordinate-ring points in Corollary
+8.9. -/
 private abbrev chartSections (i : Fin 2) := Γ(localCover.X i, ⊤)
 
+/-- Require the unique probe coordinate to be invertible in the signed pin chart of Corollary 8.9.
+-/
 private abbrev chartUnitPolynomial (i : Fin 2) (_ : Fin 1) :
     MvPolynomial (Fin 1) (chartSections i) :=
   MvPolynomial.X (0 : Fin 1)
 
+/-- Use the free line and state frame with a single unit condition to decode affine points over the
+original pin in Corollary 8.9. -/
 private abbrev chartRingPoints (i : Fin 2) :=
   authoredRectangularAffineRingPointEquiv
     (Iso.refl (Marked.freeModuleSheaf (localCover.X i) 1)) (chartStateFrame i)

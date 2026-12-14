@@ -14,6 +14,8 @@ variable {C : Type u} [Groupoid.{hu} C] {D : Type v} [Category.{hv} D]
 
 variable (B : D)
 
+/-- Cancel the preserved source mark and use the endpoint triangle to prove invariance of the
+relative probe in Construction 8.8. -/
 private theorem relativeIso_eq {U V : A} (comparison : U ⟶ V)
     (source : U ≅ M) (nextSource : V ≅ M) (target : U ≅ K.obj B) (nextTarget : V ≅ K.obj B)
     (mark : comparison ≫ nextSource.hom = source.hom)

@@ -14,12 +14,16 @@ local notation "A" => polynomialDescendedModel actualEquations R quadraticBounds
 local notation "a" => Interpretation.identity theory
 local notation "forward" => fun _ : Unit => twoThreeForwardGlobalProbe
 local notation "reverse" => fun _ : Unit => twoThreeReverseGlobalProbe
+/-- Interpret the unchanged integer coefficients over the integral base for the zero condition test
+of Equation (8.1). -/
 private abbrev probeCoefficients : ℤ →+* Γ(base, ⊤) :=
   Int.castRingHom _
 
 local notation "coeff" => probeCoefficients
 local notation "p" => twoThreeEndpointProbePolynomial
 
+/-- Evaluate the original marked state identification in both directions to test whether its value
+can vanish in Equation (8.1). -/
 private abbrev observedProbeEvaluation :=
   markedEndpointProbeEvaluation twoThreeMarkedSourceReadout SortName.state
   ((A).str.carrier SortName.state) (LocallyFreePolynomialModels.interpretationPullback a (LocallyFreePolynomialModels.ofBounded globalModel))

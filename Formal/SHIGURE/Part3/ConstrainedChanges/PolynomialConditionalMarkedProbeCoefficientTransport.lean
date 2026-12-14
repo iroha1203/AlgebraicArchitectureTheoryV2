@@ -22,6 +22,8 @@ local notation "pullModel" => LocallyFreePolynomialModels.pullbackFunctor (T := 
 local notation "pulledMark" => Functor.obj (pullModule) M
 local notation "pulledTarget" => Functor.obj (pullModel) B
 
+/-- Pull the marked carrier along the scheme map while retaining the record for the endpoint
+transport in Construction 8.8. -/
 private abbrev pullSourceMark :
     EndpointFiber (R ⋙ sourceCarrier) M ⥤ EndpointFiber ((R ⋙ pullModel) ⋙ targetCarrier) pulledMark :=
   endpointFiberMap (𝟭 C) pullModule (Iso.refl _) M pulledMark (Iso.refl _)

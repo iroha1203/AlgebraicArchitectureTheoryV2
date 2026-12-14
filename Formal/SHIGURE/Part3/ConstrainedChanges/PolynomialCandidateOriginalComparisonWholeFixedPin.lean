@@ -16,6 +16,8 @@ variable {k : Type u} [CommRing k] {P Q : PolynomialDiagramSpec k}
     (D : RawPairwiseGL P T cover) (E : RawPairwiseGL Q T cover)
     (shape : P.shape = Q.shape)
 
+/-- Transport the fixed block's vertex along the common shape for the identification equation of
+Definition 8.5. -/
 private abbrev comparisonQuiver := PolynomialCandidateCommonShape.quiverOfEq shape
 
 variable
@@ -26,6 +28,8 @@ variable
       (α e.1).hom ≫ Theory.ofInterpretation
         (Q.interpretation (PolynomialCandidateGlobalHom.targetEdge (comparisonQuiver shape) e)))
 
+/-- Use chart laws and theory isomorphisms to type whole comparisons for the fixed mark test of
+Theorem 8.6. -/
 private abbrev wholeChartComparison :=
   PolynomialCandidateGlobalHom.Whole D.localDiagram E.localDiagram (comparisonQuiver shape)
     D.originalPointLocalLaws E.originalPointLocalLaws
@@ -40,10 +44,16 @@ variable (b : P.FixedBlock) (s : (P.fixedSignature b).SortType)
     (atSort : cast (congrArg (fun z => (Q.signature z).SortType) atVertex)
       ((Q.fixedNames b').val.onSort s') = (a (P.fixedVertex b)).onSort ((P.fixedNames b).val.onSort s))
 
+/-- Use the prescribed fixed inclusion to locate the source pin in the ambient carrier of Definition
+8.5. -/
 private abbrev fixedPinSort := (P.fixedNames b).val.onSort s
+/-- Locate the expected target of a source fixed vertex using the given shape equality of Definition
+8.5. -/
 private abbrev fixedPinTargetVertex := (comparisonQuiver shape).obj (P.fixedVertex b)
 
 include atVertex atSort ranks in
+/-- Use the matched vertex and sort with both rank conditions to align fixed pin matrices in Theorem
+8.6. -/
 private theorem comparisonFixedRank : Q.fixedRank b' s' = P.fixedRank b s :=
   fixedPinRankOfVertex b' s' atVertex atSort ((ranks (P.fixedVertex b) (fixedPinSort b s)).trans (P.fixedRanks b s))
 

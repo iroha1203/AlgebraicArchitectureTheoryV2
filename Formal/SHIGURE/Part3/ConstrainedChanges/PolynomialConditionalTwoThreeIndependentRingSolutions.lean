@@ -12,6 +12,8 @@ open PolynomialCandidateIndexedExecution PolynomialRealizations.SheafPolynomialT
 
 attribute [local instance] chartNativeGroupoid
 
+/-- Select invertible local sections as the subset in Equation (8.1) for comparison with
+coordinate-ring points. -/
 private abbrev unitValues (i : Fin 2) : Set (Γ(localCover.X i, ⊤) : Type) :=
   {v | IsUnit v}
 

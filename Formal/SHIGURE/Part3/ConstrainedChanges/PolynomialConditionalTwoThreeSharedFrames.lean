@@ -19,7 +19,11 @@ theorem twoThreeSharedSortFinite : Finite signature.SortType := by
   intro s t
   cases s <;> cases t <;> decide
 
+/-- Use one affine refinement of all three sorts of the quadratic source for the frame construction
+of Proposition 7.9. -/
 local instance twoThreeSharedFramesFinite : Finite signature.SortType := twoThreeSharedSortFinite
+/-- Use finiteness of the integral target's sorts to frame it together with both local sources in
+Proposition 7.9. -/
 local instance twoThreeSharedTargetFinite : Finite theory.signature.SortType := twoThreeSharedSortFinite
 
 /-- The generic construction selects the same affine opens for the original

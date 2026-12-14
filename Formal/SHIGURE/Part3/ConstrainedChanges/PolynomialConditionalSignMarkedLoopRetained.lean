@@ -24,7 +24,8 @@ private abbrev Index := SingleObj (Equiv.Perm Bool)
 private abbrev star : Index := SingleObj.star _
 /-- Constant translation data for the integral example of Theorem 8.6. -/
 private abbrev index := constantOriginalDiagramIndex twoSignSpec Index
-/-- Prescribe the positive section on both charts. -/
+/-- Declaration for the restriction test of Corollary 8.9. Both charts prescribe one so the fixed
+endpoint and its identification can be followed through the full context. -/
 private abbrev decl (_ : Index) := twoSignDeclaration false
 local notation "U0" => (fun v => full (diagramPresentation twoSignSpec v))
 local notation "t0" => defaultDiagramPathTrees twoSignSpec

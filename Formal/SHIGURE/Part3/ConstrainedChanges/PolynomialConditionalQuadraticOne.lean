@@ -23,7 +23,8 @@ open CategoryTheory CategoryTheory.Limits MvPolynomial PolynomialRealizations Se
 
 /-- The original quadratic family indexed by its singleton translation. -/
 private abbrev family := fun _ : Discrete PUnit.{1} => quadraticSpec
-/-- The common original quadratic diagram shape. -/
+/-- Shape for Construction 8.8. The singleton quadratic family keeps the marked endpoint fixed while
+the constant observation is tested for admissibility. -/
 private abbrev shape := quadraticSpec.shape
 /-- Each translation has the same original diagram shape. -/
 private abbrev same := fun _ : Discrete PUnit.{1} => (rfl : quadraticSpec.shape = shape)

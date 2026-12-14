@@ -16,6 +16,8 @@ variable {k : Type u} [CommRing k] {P Q : PolynomialDiagramSpec k}
     (D : RawPairwiseGL P T cover) (E : RawPairwiseGL Q T cover)
     (shape : P.shape = Q.shape)
 
+/-- Match vertices by shape equality to check parameters alongside the extra conditions of
+Definition 8.5. -/
 private abbrev parameterComparisonQuiver := PolynomialCandidateCommonShape.quiverOfEq shape
 
 variable
@@ -26,6 +28,8 @@ variable
       (α e.1).hom ≫ Theory.ofInterpretation
         (Q.interpretation (PolynomialCandidateGlobalHom.targetEdge (parameterComparisonQuiver shape) e)))
 
+/-- Use the prescribed theory components to keep one whole comparison throughout the affine tests of
+Theorem 8.6. -/
 private abbrev parameterWholeComparison :=
   PolynomialCandidateGlobalHom.Whole D.localDiagram E.localDiagram (parameterComparisonQuiver shape)
     D.originalPointLocalLaws E.originalPointLocalLaws
@@ -39,9 +43,13 @@ local notation "sourceVertex" => P.parameterVertex p
 local notation "sourceSort" => P.parameterSort p
 local notation "targetVertex" => wholeParameterTargetVertex (P := P) (Q := Q) shape p
 
+/-- Read the global comparison at the parameter vertex alongside the extra conditions of Definition
+8.5. -/
 private abbrev wholeParameterEndpoint :=
   D.originalWholeEndpoint E shape a α ha W sourceVertex
 
+/-- Use matching ranks to realize the recovered GL alongside the affine equations and unit data of
+Theorem 8.6. -/
 private abbrev chartParameterEndpoint (r : cover.I₀) :=
   D.chartVertexEndpoint E r sourceVertex targetVertex (a sourceVertex) (ranks sourceVertex)
     (D.originalWholeChartGL E shape a α ha W ranks sourceVertex r)

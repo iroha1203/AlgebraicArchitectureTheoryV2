@@ -14,6 +14,8 @@ namespace SHIGURE.ConstrainedChanges.PolynomialEvaluationChart.ZeroCoordinate
 
 open CategoryTheory CategoryTheory.Limits
 
+/-- Give the empty coordinate tuple integer automorphisms to test whether Construction 8.8 retains
+distinct comparisons at one spectrum point. -/
 local instance : Groupoid Coordinates :=
   InducedCategory.groupoid (SingleObj (Multiplicative ℤ))
     (fun _ : Coordinates => SingleObj.star (Multiplicative ℤ))

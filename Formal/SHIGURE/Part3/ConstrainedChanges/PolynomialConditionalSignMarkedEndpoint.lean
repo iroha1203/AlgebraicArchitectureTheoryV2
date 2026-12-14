@@ -24,7 +24,8 @@ private abbrev Index := SingleObj (Equiv.Perm Bool)
 private abbrev star : Index := SingleObj.star _
 /-- Constant translation data for the integral example of Theorem 8.6. -/
 private abbrev index := constantOriginalDiagramIndex twoSignSpec Index
-/-- Prescribe the positive section on both charts. -/
+/-- Declaration for the marked example of Construction 8.8. The positive section selects the
+integral record to which the external identity identification is attached. -/
 private abbrev decl (_ : Index) := twoSignDeclaration false
 local notation "G" => independentLawfulGroupoid index integral
 /-- Use both charts and the original equations of the integral model. -/

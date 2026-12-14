@@ -10,6 +10,8 @@ open CategoryTheory SemanticChanges PolynomialCandidateIndexedExecution
 
 attribute [local instance] chartNativeGroupoid
 
+/-- An arrow isomorphism transports invertibility under the pin functor, ruling out identity
+admission in the Construction 8.8 example. -/
 private theorem mapArrowIso_isIso {C : Type*} [Category* C] {D : Type*} [Category* D]
     (F : C ⥤ D) {a b : Arrow C} (e : a ≅ b) (invertible : IsIso (F.map a.hom)) : IsIso (F.map b.hom) := by
   letI := invertible

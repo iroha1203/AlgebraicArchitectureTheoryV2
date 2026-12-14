@@ -14,31 +14,53 @@ open PolynomialCandidatePointPairwise.RawPairwiseGL IndependentMarkedDiagram
 
 attribute [local instance] diagramFixedRelEmpty diagramFixedPartialEmpty
 
+/-- In the Definition 8.5 substitution test, each signed fixed signature inherits the diagram's
+absence of relations. -/
 local instance markedFixedRelEmpty (b : markedSpec.FixedBlock) :
     IsEmpty (markedSpec.fixedSignature b).emptyTheory.signature.Rel :=
   diagramFixedRelEmpty b
 
+/-- Use the absence of partial operations in both fixed blocks to compare the substituted marks of
+Definition 8.5 as total data. -/
 local instance markedFixedPartialEmpty (b : markedSpec.FixedBlock) :
     IsEmpty (markedSpec.fixedSignature b).emptyTheory.signature.Partial :=
   diagramFixedPartialEmpty b
 
+/-- Use D(3) to check that a mismatch of fixed values remains detectable after coefficient change in
+Theorem 8.6. -/
 private abbrev chartBase : Over (Spec (.of ℤ)) := Over.mk three.map
+/-- Localize both signed identifications along the same D(3) structure map in the Theorem 8.6 test.
+-/
 private def chartMap : chartBase ⟶ integral := Over.homMk three.map (Category.comp_id _)
 
+/-- Assign the negative mark to both names while keeping the execution unchanged to test the fixed
+equations of Definition 8.5. -/
 private def changed : IndependentMarkedDiagram markedSpec integral :=
   { markedDiagram with fixedMark := fun b => by cases b <;> exact markedDiagram.fixedMark .negative }
 
+/-- Pull back the original signed diagram to D(3) as the reference for the Theorem 8.6 column test.
+-/
 private abbrev originalPulled := markedDiagram.pullback chartMap
+/-- Pull back the substituted diagram to D(3) to compare values at the same original name in Theorem
+8.6. -/
 private abbrev changedPulled := changed.pullback chartMap
+/-- Use the prescribed positive block frame as a common source for the two localized columns of
+Definition 8.5. -/
 private abbrev fixedFrame :=
   (originalFixedFrame (P := markedSpec) (T := chartBase) .positive ()).hom
 
+/-- Read the positive identification in its D(3) frame to establish the reference column for the
+Definition 8.5 test. -/
 private abbrev originalFixedColumn :=
   fixedFrame ≫ ((originalPulled.fixedMark .positive).onSort ()).hom
 
+/-- Read the replacement in the same positive frame to isolate the effect of changing one value in
+Definition 8.5. -/
 private abbrev changedFixedColumn :=
   fixedFrame ≫ ((changedPulled.fixedMark .positive).onSort ()).hom
 
+/-- Distinct overlap matrices on D(6) separate the two D(3) marks in the fixed identification test
+of Definition 8.5. -/
 private theorem pulledFixedMarks_differ :
     (diagram.fixedMark .positive).pullback three.map ≠ (diagram.fixedMark .negative).pullback three.map := by
   intro eq

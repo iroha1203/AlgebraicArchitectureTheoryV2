@@ -15,7 +15,8 @@ private abbrev indexedExecutionVertex (Q : FiniteDiagramPresentation) (v : Q.Ver
   (@CategoryTheory.Quotient.functor (Paths Q.Vertex) (@Paths.categoryPaths Q.Vertex Q.quiver)
     Q.NamedRelation).obj v
 
-/-- The unique vertex of the original path quotient. -/
+/-- Vertex for the fixed mark test of Theorem 8.6. Passing the sole vertex to the execution quotient
+locates the component of the pulled comparison. -/
 abbrev selectedVertex : markedSpec.shape.Execution :=
   indexedExecutionVertex markedSpec.shape (show markedSpec.shape.Vertex from ())
 

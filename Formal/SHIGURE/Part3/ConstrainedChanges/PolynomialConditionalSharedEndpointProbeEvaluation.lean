@@ -33,6 +33,8 @@ local notation "Cᵣ" => sharedEndpointFrameCover E rank d cover D F
 local notation "Dᵣ" => sharedEndpointRefinedData E rank d cover D F
 local notation "A" => polynomialDescendedModel E rank d cover D
 
+/-- Apply the carrier functor to the refined descent counit to compare local and global endpoint
+probes in Construction 8.8. -/
 private noncomputable def sharedEndpointProbeSourceIso (i : (Cᵣ).I₀) (s : sig.SortType) :
     (Scheme.Modules.pullback ((Cᵣ).f i)).obj ((A).str.carrier s) ≅ ((Dᵣ).obj i).str.carrier s :=
   (sheafPolynomialCarrier (X := (Cᵣ).X i) (T := equationTheory E) (n := rank) (d := d) s).mapIso

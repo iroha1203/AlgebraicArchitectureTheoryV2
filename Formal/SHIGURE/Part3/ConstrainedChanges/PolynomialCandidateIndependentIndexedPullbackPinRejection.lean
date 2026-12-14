@@ -21,13 +21,21 @@ variable {k : Type u} [CommRing k] {I : Type u} [Groupoid.{u} I]
     (read : ∀ i, O i → {A : IndependentMarkedDiagram (P i) T // A.OriginalRelations})
     {i : I} {D E : O i}
 
+/-- Locate the quotient vertex used to test preservation of a name under an identity-index
+comparison in Definition 8.5. -/
 private abbrev atVertex (v : S.Vertex) := (Quotient.functor S.NamedRelation).obj v
 
+/-- Keep the original aligned readings to specify the component whose equality transport survives
+pullback in Theorem 8.6. -/
 private abbrev originalRows := ofIndependentDiagrams (alignment := same) read
 
+/-- Use the new readings to test the pulled comparison against the named equations of Definition
+8.5. -/
 private abbrev pulledRows :=
   ofIndependentDiagrams (alignment := same) (pullbackIndependentData f read)
 
+/-- Read both pin values after coefficient change so a mismatch there witnesses failure of
+preservation in Definition 8.5. -/
 private abbrev pulledPins := independentNamedPins J (pullbackIndependentData f read)
 
 /-- If the original comparison is an object transport at a vertex over the

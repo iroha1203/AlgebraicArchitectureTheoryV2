@@ -11,6 +11,8 @@ open PolynomialCandidateIndexedExecution ActualModelExamples SheafPolynomialTwoT
 
 attribute [local instance] chartNativeGroupoid
 
+/-- Recover the given transported isomorphism from its forward map to compare the affine probe with
+the admitted value in Equation (8.1). -/
 private theorem readout_iso (i : Fin 2) :
     (asIso (chartTransportedPinIso i).hom) = chartTransportedPinIso i :=
   Iso.ext rfl

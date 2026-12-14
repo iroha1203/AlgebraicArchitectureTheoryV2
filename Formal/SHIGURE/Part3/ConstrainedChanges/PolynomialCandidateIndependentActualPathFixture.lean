@@ -9,6 +9,8 @@ namespace SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.ActualPathEx
 open AlgebraicGeometry CategoryTheory PolynomialRealizations
 open SemanticChanges SemanticChanges.CompletionCandidates PolynomialIndexedOriginalDiagrams
 
+/-- When all shared sets are empty, rule out both endpoint sources of a shared frame obligation in
+Definition 8.5. -/
 private theorem noShared_of_empty {k : Type} [CommRing k] (Q : PolynomialDiagramSpec k)
     (empty : ∀ e, Q.sharedSorts e = ∅)
     (v : Q.shape.Vertex) (s : (Q.signature v).SortType) :
@@ -21,10 +23,14 @@ private theorem noShared_of_empty {k : Type} [CommRing k] (Q : PolynomialDiagram
   · exact noMem p.1.val p.2.val p.2.property
   · exact noMem p.1.val p.2.val p.2.property
 
+/-- Specialize the empty shared sets of the parallel-path example to discharge its vertex frame
+obligations in Definition 8.5. -/
 private theorem noShared (v : P.shape.Vertex) (s : (P.signature v).SortType) :
     ¬ IsOriginalSharedSort P v s :=
   noShared_of_empty P (fun _ => rfl) v s
 
+/-- Use the empty shared set on each generator to discharge shared commutation in the Definition 8.5
+path test. -/
 private theorem noSharedEdge (e : P.shape.Edge) (s : (P.signature e.1).SortType) :
     s ∉ P.sharedSorts e :=
   Set.notMem_empty s
