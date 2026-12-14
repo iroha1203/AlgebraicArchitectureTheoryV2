@@ -375,6 +375,6 @@ arXiv 版 PDF に相対ファイルリンクを埋め込むとリンク切れに
    python3 outreach/paper/_tools/paper.py package outreach/paper/shigure/paper.json --out .tmp/paper-shigure-source
    ```
 3. **Zenodo へ 3 ファイルをアップロードして Publish する。**
-   `shigure-paper.pdf`、`shigure-latex-source.zip`、`shigure-reproduction-assets.zip`（`.DS_Store` や `__pycache__` を除外して作成）を予約済みレコードに上げ、プレビューでファイル数と一覧を確認してから公開する。
+   手順 2 で生成された `main.pdf` を `shigure-paper.pdf` に、`paper.py package` が出力した `source.zip` を `shigure-latex-source.zip` にそれぞれ改名し、`shigure-reproduction-assets.zip`（`.DS_Store` や `__pycache__` を除外して作成）と合わせて予約済みレコードに上げる。プレビューでファイル数と一覧を確認してから公開する。
 4. **arXiv へ投稿する。**
-   手順 2 で生成した `shigure-latex-source.zip` を arXiv にアップロードし、Abstract 欄に [en/arxiv-abstract.txt](en/arxiv-abstract.txt)（1,920 文字以内・ASCII のみ）を貼り付ける。arXiv のプレビュー PDF で数式・図表・Zenodo DOI リンクを目視確認して完了する。
+   手順 2〜3 の `shigure-latex-source.zip`（元ファイル `source.zip`）を arXiv にアップロードし、Abstract 欄に [en/arxiv-abstract.txt](en/arxiv-abstract.txt)（1,920 文字以内・ASCII のみ）を貼り付ける。arXiv のプレビュー PDF で数式・図表・Zenodo DOI リンクを目視確認して完了する。

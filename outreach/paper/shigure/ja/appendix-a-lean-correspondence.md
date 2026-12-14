@@ -27,7 +27,7 @@
 |---|---|---|
 | 定理4.4 | [Measurements](../related-work/Measurements.lean) の `repair_exists_iff`、`repairClass_surjective`、`repairClass_eq_iff`、`translate_repair`、`stabilizer` | 範囲を固定し、合成が零の線形写像を与える。余核による存在判定、基準解を選んだときの商への全射と同値判定、再同定による解の保存と安定化群。経路からの写像の構成と亜群の記述は本文の証明による |
 | 定理4.7・命題4.9 | [Images](../related-work/Images.lean) の `mem_iff_correction`、`mem_iff_transversal`、`minimal_iff_feasible`、`all_feasible_iff_ranges` | 有限な許可範囲（`M : Finset E`）と消去後の候補の線形写像から出発。像への所属、補正、双対条件を比較。二つの要求での極小範囲族の一致と全範囲の可否の一致、全要求の可否と個々の像の関係 |
-| 命題4.9の反例 | 同じファイルの `diagonal`、`changes_after_rotation`、`changes_after_scaling` | 有理数上の三候補。要求を替えると可否が変わる例と、可否がすべて同じでも補正値が変わる例 |
+| 命題4.9に続くより強い主張への反例 | 同じファイルの `diagonal`、`changes_after_rotation`、`changes_after_scaling` | 有理数上の三候補。要求を替えると可否が変わる例と、可否がすべて同じでも補正値が変わる例 |
 | 定理4.10・4.11 | [Measurements](../related-work/Measurements.lean) の `decides_iff`、`fixes_iff`、`rank_bound`、`dimension_identity` | 可解な点を原点に移した線形問題で、固定観測の核による判定と階数下界。有限次元での制限前後の次元恒等式。適応的な質問の下界は本文の証明による |
 | 命題6.1 | [Amounts](../related-work/Amounts.lean) の `nearest_spec`、`delta_iff`、`list_nearest` | 三つの独立な二値スイッチ、等しい反転費用。最も近い（最小費用の）正常配置、回数対と符号付き編集、一覧への拡張 |
 | 定理6.2 | 同じファイルの `detects_iff`、`decidesCount_iff`、`detection_bound`、`count_bound`、`binary`、`ternary`、`detects_pair`、`count_pair`、`count_iff_paths`、`count_iff_edits` | 非負整数額、一回の加法観測。検出・件数と単射性、総額の下限と達成。二経路に移し、件数と編集を比較 |
