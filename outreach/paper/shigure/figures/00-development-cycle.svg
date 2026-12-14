@@ -1,0 +1,134 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 790" role="img" aria-labelledby="title desc" xml:lang="en">
+  <title id="title">Development cycle on a single geometry</title>
+  <desc id="desc">Four-stage development cycle shared between Human and AI Agent on the left and SHIGURE geometry via ArchSig on the right: 01 Design to Design search, 02 Test Design to Test selection, 03 Implementation and Verification to Law verification, branching to Violation and Repair back to 03 or Satisfied and Adopt, then when requirements change to 04 Specification Change and Impact check, looping back to 01 to change the design or to 02 if the design can be kept.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0 0 10 5 0 10Z" fill="#42596a"/>
+    </marker>
+    <style>
+      .flow { fill: none; stroke: #42596a; stroke-width: 2; stroke-linejoin: round; marker-end: url(#arrow) }
+      .line { fill: none; stroke: #42596a; stroke-width: 2; stroke-linejoin: round }
+      .hdr-left rect { fill: #125852; stroke: #125852 }
+      .hdr-right rect { fill: #184e87; stroke: #184e87 }
+      .hdr text { font: 700 18px Arial, Helvetica, sans-serif; fill: white; text-anchor: middle }
+      .left-box rect { fill: #eef8f6; stroke: #7aa8a0; stroke-width: 1.5 }
+      .right-box rect { fill: #f2f6fc; stroke: #8aa4c2; stroke-width: 1.5 }
+      .repair-box rect { fill: #fdf4e8; stroke: #d19a5a; stroke-width: 1.5 }
+      .adopt-box rect { fill: #eef8f6; stroke: #7aa8a0; stroke-width: 1.5 }
+      .banner rect { fill: #f4f7fa; stroke: #899daa; stroke-width: 1.5 }
+      .stage { font: 700 15px Arial, Helvetica, sans-serif; fill: #125852; text-anchor: middle }
+      .rstage { font: 700 15px Arial, Helvetica, sans-serif; fill: #184e87; text-anchor: middle }
+      .wstage { font: 700 15px Arial, Helvetica, sans-serif; fill: #9c5611; text-anchor: middle }
+      .body { font: 500 15.5px Arial, Helvetica, sans-serif; fill: #172f42; text-anchor: middle }
+      .label { font: 600 14px Arial, Helvetica, sans-serif; fill: #42596a; text-anchor: middle }
+      .banner-txt { font: 700 16px Arial, Helvetica, sans-serif; fill: #172f42; text-anchor: middle }
+    </style>
+  </defs>
+  <rect width="920" height="790" fill="white"/>
+
+  <!-- Column headers -->
+  <g class="hdr hdr-left" transform="translate(24 18)">
+    <rect width="400" height="44" rx="10"/>
+    <text x="200" y="28">Human &amp; AI Agent</text>
+  </g>
+  <g class="hdr hdr-right" transform="translate(496 18)">
+    <rect width="400" height="44" rx="10"/>
+    <text x="200" y="28">SHIGURE Geometry (ArchSig)</text>
+  </g>
+
+  <!-- Row 1: 01 Design -->
+  <g class="left-box" transform="translate(24 78)">
+    <rect width="400" height="92" rx="10"/>
+    <text class="stage" x="200" y="26">01 Design</text>
+    <text class="body" x="200" y="52">Encode desired properties as Laws<tspan x="200" dy="22">and set the editable scope</tspan></text>
+  </g>
+  <g class="right-box" transform="translate(496 78)">
+    <rect width="400" height="92" rx="10"/>
+    <text class="rstage" x="200" y="26">Design search</text>
+    <text class="body" x="200" y="52">Find candidate designs<tspan x="200" dy="22">satisfying all Laws</tspan></text>
+  </g>
+
+  <!-- Row 2: 02 Test Design -->
+  <g class="left-box" transform="translate(24 202)">
+    <rect width="400" height="92" rx="10"/>
+    <text class="stage" x="200" y="26">02 Test Design</text>
+    <text class="body" x="200" y="52">Choose a design and list<tspan x="200" dy="22">target faults or operations</tspan></text>
+  </g>
+  <g class="right-box" transform="translate(496 202)">
+    <rect width="400" height="92" rx="10"/>
+    <text class="rstage" x="200" y="26">Test selection</text>
+    <text class="body" x="200" y="52">Choose inputs and observation points<tspan x="200" dy="22">that separate faults</tspan></text>
+  </g>
+
+  <!-- Row 3: 03 Implementation & Verification -->
+  <g class="left-box" transform="translate(24 326)">
+    <rect width="400" height="92" rx="10"/>
+    <text class="stage" x="200" y="26">03 Implementation &amp; Verification</text>
+    <text class="body" x="200" y="52">Implement, run tests, and observe<tspan x="200" dy="22">code and runtime results (ArchMap)</tspan></text>
+  </g>
+  <g class="right-box" transform="translate(496 326)">
+    <rect width="400" height="92" rx="10"/>
+    <text class="rstage" x="200" y="26">Law verification</text>
+    <text class="body" x="200" y="52">Check observations against Laws<tspan x="200" dy="22">to detect violations</tspan></text>
+  </g>
+
+  <!-- Row 4: Branching (Violation -> Repair / Satisfied -> Adopt) -->
+  <g class="repair-box" transform="translate(24 454)">
+    <rect width="400" height="92" rx="10"/>
+    <text class="wstage" x="200" y="26">Violation &#8594; Repair</text>
+    <text class="body" x="200" y="52">Search for repair candidates;<tspan x="200" dy="22">human &amp; AI apply and return to 03</tspan></text>
+  </g>
+  <g class="adopt-box" transform="translate(496 454)">
+    <rect width="400" height="92" rx="10"/>
+    <text class="stage" x="200" y="26">Satisfied &#8594; Adopt</text>
+    <text class="body" x="200" y="52">Human reviews verification results<tspan x="200" dy="22">and adopts the change</tspan></text>
+  </g>
+
+  <!-- Transition label -->
+  <text class="label" x="460" y="582">When requirements change</text>
+
+  <!-- Row 5: 04 Specification Change -->
+  <g class="left-box" transform="translate(24 606)">
+    <rect width="400" height="92" rx="10"/>
+    <text class="stage" x="200" y="26">04 Specification Change</text>
+    <text class="body" x="200" y="52">Decide which Laws change<tspan x="200" dy="22">and which carry over</tspan></text>
+  </g>
+  <g class="right-box" transform="translate(496 606)">
+    <rect width="400" height="92" rx="10"/>
+    <text class="rstage" x="200" y="26">Impact check</text>
+    <text class="body" x="200" y="52">Check whether the existing design<tspan x="200" dy="22">satisfies the new Laws</tspan></text>
+  </g>
+
+  <!-- Bottom return banner -->
+  <g class="banner" transform="translate(24 726)">
+    <rect width="872" height="46" rx="10"/>
+    <text class="banner-txt" x="436" y="29">Change design &#8594; back to 01   /   Keep design &#8594; back to 02</text>
+  </g>
+
+  <!-- Arrows -->
+  <g>
+    <!-- Horizontal arrows -->
+    <path class="flow" d="M424 124H492"/>
+    <path class="flow" d="M424 248H492"/>
+    <path class="flow" d="M424 372H492"/>
+    <path class="flow" d="M424 652H492"/>
+
+    <!-- Vertical arrows between rows 1-3 -->
+    <path class="flow" d="M224 170V198"/>
+    <path class="flow" d="M696 170V198"/>
+    <path class="flow" d="M224 294V322"/>
+    <path class="flow" d="M696 294V322"/>
+
+    <!-- Branch from 03 Law verification -->
+    <path class="line" d="M696 418V436"/>
+    <path class="flow" d="M696 436H224V450"/>
+    <path class="flow" d="M696 436V450"/>
+
+    <!-- Transition from Satisfied -> Adopt to 04 Specification Change -->
+    <path class="line" d="M696 546V577H572"/>
+    <path class="flow" d="M348 577H224V602"/>
+
+    <!-- Impact check to bottom banner -->
+    <path class="flow" d="M696 698V722"/>
+  </g>
+</svg>

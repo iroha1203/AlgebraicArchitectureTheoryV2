@@ -5,7 +5,7 @@
 仕様変更を診断するために得た知識は、修復、分担、移行の判断にどこまで使えるか。
 対象そのものを替えたとき、問いを結ぶどの関係が残るか。
 
-[要旨と目次](ja/00-abstract.md)・[序論](ja/00-introduction.md)・[準備と記法](ja/00-notation.md)　AAT と SHIGURE の構想から、主要記号と用語の早見表、SHIGURE エンジンと ArchSig、三部全10章の成果と限界までを概観する。
+[要旨と目次](ja/00-abstract.md)・[序論](ja/00-introduction.md)・[準備と記法](ja/00-notation.md)　AAT と SHIGURE の構想、ひとつの幾何で回す開発サイクル（[開発サイクルの図](figures/00-development-cycle.svg)）、主要記号と用語の早見表、SHIGURE エンジンと ArchSig、三部全10章の成果と限界までを概観する。
 
 ## どこから読むか
 
@@ -55,7 +55,7 @@
 ## 関連研究・結論・参考文献・巻末付録
 
 - [関連研究](ja/11-related-work.md) — 診断可能性、極小修正集合、回帰テスト選択、重み付き和の識別、第III部の数学的道具との比較。
-- [結論と今後の展望](ja/12-conclusions-and-further-directions.md) — 四つの研究課題への回答、二つの汎用性の掛け合わせ、適用限界、*Rising Sea* への回帰。
+- [結論と今後の展望](ja/12-conclusions-and-further-directions.md) — 本稿の主要成果、今後の課題（導来代数幾何・HTT への展開を含む）、*Rising Sea* の先へ。
 - [参考文献](ja/13-references.md) — 本稿で引用した先行理論・仕様・実装・文献の一覧。
 - [付録A　命題から引く Lean の対応と検証手順](ja/appendix-a-lean-correspondence.md)
 - [付録B　実験の再現手順（ArchSig・Geth・異分野）](ja/appendix-b-reproduction.md)
@@ -67,7 +67,7 @@
 ## 論文の構成
 
 [論文設計と各章のプロット](plan.md#章構成)では、要旨・キーワード・目次に続く独立した序論で、
-仕様変更をめぐる九つの問いと[四つの研究課題](plan.md#読者と研究課題)を提示する。
+開発サイクルの全体像と仕様変更をめぐる九つの問い（[評価の観点](plan.md#読者と評価の観点)）を提示する。
 
 | 部 | 章 | 中心となる問い |
 |---|---|---|
