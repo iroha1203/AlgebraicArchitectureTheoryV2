@@ -213,7 +213,7 @@ Over Day 3 and Day 4, we looked at both sides of the SHIGURE Engine:
 - **Day 3 (Mathematics)**: how **one single geometry** (space $M$ and stacks) built from design Laws solves five core engineering problems simply by changing what number system is plugged in or what operation is applied.
 - **Day 4 (Pure Rust Architecture)**: how that one geometry maps directly onto **one Unified IR, an automatic problem compiler, and a shared coefficient trait**, backed by local elimination + tree-decomposition merge and four safety pillars inside a single pure-Rust binary.
 
-With the philosophy (Day 2), mathematics (Day 3), and engine architecture (Day 4) in place, tomorrow's **Day 5 — "Starting Implementation Checks from a Single PRD"** kicks off the practical use-case track, showing how to run ArchSig alongside AI coding agents without hand-writing math or DSLs from scratch.
+With the philosophy (Day 2), mathematics (Day 3), and engine architecture (Day 4) in place, tomorrow's **Day 5 — "[UC 1: Design] Exploring Designs Before Writing Code"** kicks off the practical use-case track, showing how to run ArchSig alongside AI coding agents without hand-writing math or DSLs from scratch.
 
 ---
 
