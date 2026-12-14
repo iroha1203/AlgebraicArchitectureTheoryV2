@@ -129,7 +129,7 @@ of actual code.
 To trace the four-stage development cycle end-to-end along one specification
 change, we organize developer decisions into nine questions (Q1--Q9).
 
-\begin{xltabular}{\linewidth}{@{}p{0.20\linewidth}p{0.26\linewidth}L@{}}
+\begin{xltabular}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.21\linewidth}>{\raggedright\arraybackslash}p{0.27\linewidth}L@{}}
 \toprule
 Phase & Cycle stages & Developer questions \\
 \midrule
@@ -144,40 +144,102 @@ Verification & 03 Implementation \& Verification & \textbf{Q9} Whether the post-
 \bottomrule
 \end{xltabular}
 
+\clearpage
 \section*{Summary of main results}
 
-\begin{xltabular}{\linewidth}{@{}p{0.15\linewidth}p{0.19\linewidth}Lp{0.15\linewidth}@{}}
+We organize the main results into three groups: \textbf{foundations and repair geometry}, \textbf{test design and Geth evaluation}, and \textbf{cross-domain observation, composition, and deformation}. Each entry states the core takeaway first, followed by its conditions and evidence kind (paper proof, Lean, or empirical measurement).
+
+\begingroup
+\renewcommand{\arraystretch}{1.12}
+\begin{xltabular}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.23\linewidth}L>{\raggedright\arraybackslash}p{0.13\linewidth}@{}}
 \toprule
-Area & Kind & Main result and conditions & Text / App. \\
+\textbf{Topic \& Kind} & \textbf{Main result and conditions} & \textbf{Ref.} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Topic \& Kind} & \textbf{Main result and conditions} (continued) & \textbf{Ref.} \\
 \midrule
 \endhead
-Diagnosis and repair & Math (formulation of known framework) & A repair can be prescribed without uniquely identifying the implementation if and only if there is an edit valid for all candidates compatible with the observed value. & Prop.~\ref{prop:1.15} \\
-\addlinespace[3pt]
-Repair scopes & Math (this paper; partly Lean) & In a finite linear model, the inclusion-minimal sets hitting every tuple whose simultaneous freezing prevents repair are the minimal repair scopes. & Thm.~\ref{thm:4.7} \\
-\addlinespace[3pt]
-Requirement change & Math (this paper; Lean) & When only the right-hand side of a linear system changes, saving the output subspace movable by each edit candidate suffices to re-decide repair feasibility for any requirement and permitted scope. & Prop.~\ref{prop:4.9} \\
-\addlinespace[3pt]
-Test design (inverse problem) & Math / SE (this paper; Lean) & Toggle three credit sites independently per withdrawal item to one account, reading each path's final balance increment once. Amount sequences identifying the anomaly count for all configurations coincide with those prescribing a minimum-edit repair; minimum total is $(3^n-1)/2$ Gwei for $n$ items. & Thm.~\ref{thm:6.2} \\
-\addlinespace[3pt]
-Geth evaluation & Measurement (finite sample) & On a fault-injectable test implementation across 136 configurations and 4 inputs each, outputs matched the EIP-4895 introduction version in 54/544 cases before editing and 544/544 cases after editing. & \S\ref{sec:7.4} \\
-\addlinespace[3pt]
-Local computation & Measurement (finite comparison) & On a 64-part linear system, re-eliminated rows fell from 128 to 2, but total runtime including splitting and composition exceeded global elimination (2639.49 ms vs.\ 547.87 ms). & \S\ref{sec:7.5}, Table~\ref{tab:7.3} \\
-\addlinespace[3pt]
-Adaptive testing & Cross-domain model (paper \& computation) & Under cyclic-dial readings (all 27 states of three buttons with fixed per-button step across two rounds, using a 7-tick and a 3-tick clock once each), no fixed schedule always decides the fault count, whereas an adaptive schedule choosing the 3-tick presses from the 7-tick reading succeeds. & \S\ref{sec:8.4} \\
-\addlinespace[3pt]
-Migration & Math / cross-domain (paper) & When linear constraints must hold at the end of each step, the per-step change width determines the reachable solutions, and the worst-case minimum number of single linear measurements to decide reachability to any specified target is determined. & Thm.~\ref{thm:9.3} \\
-\addlinespace[3pt]
-Composition & Math / cross-domain (degree-1 $\mathrm{Tor}_1$ for homogeneous linear pairs) & For locally solvable linear constraints across teams, the worst-case minimum number of single linear-combination measurements of team requirements needed to decide joint satisfiability equals the number of independent cross-team relations. & Thm.~\ref{thm:9.8} \\
-\addlinespace[3pt]
-Higher-order deformation & Math / cross-domain (paper) & Extending a chosen deformation of polynomial constraints to the next order is decided in two stages: eliminating errors within each team, and agreeing on corrections across teams. & Thm.~\ref{thm:10.2} \\
-\addlinespace[3pt]
-Symmetry & Math / cross-domain (permutation roots) & In a state-transition symmetry model (carousel), a show commuting with normal operation and returning after $n$ stations exists if and only if the full-turn label permutation has an $n$th root. & Prop.~\ref{prop:10.5} \\
-\addlinespace[3pt]
-Change history (back to withdrawals) & Math / SE / measurement (this paper; modified Sidon construction) & Starting from all-C and using the same positive-integer amount sequence across all inspected versions for one account, the per-version minimum total to track double-credit history via final increment pairs grows quadratically, cubically, and exponentially for step widths 1, 2, and unrestricted (width 1 also recovers all changes; unrestricted gives a lower bound for double-credit history detection). & \S\ref{sec:10.8}, Thm.~\ref{thm:10.9}--Cor.~\ref{cor:10.11} \\
-\addlinespace[3pt]
-Card/panel trick & Cross-domain application (ArchSig \& verification) & From toggles preserving the all-off state of a $5\times 5$ light panel, two readouts invariant under arbitrary spectator presses distinguish all four suits. & App.~\ref{sec:C.1} \\
+\midrule
+\multicolumn{3}{r@{}}{\small\color{black!62}Continued on next page} \\
+\endfoot
 \bottomrule
+\endlastfoot
+\multicolumn{3}{@{}l}{\textbf{\color{linkblue}I.\enspace Foundations and repair geometry (Parts~I--II, Chapters~1--5)}} \\*
+\addlinespace[4pt]
+\textbf{Diagnosis and repair} \newline {\small\color{black!62}Math (known framework)} &
+\textbf{Repair without full identification.} A repair can be prescribed without uniquely identifying the implementation if and only if a single edit is valid for every candidate compatible with the observed value. &
+Prop.~\ref{prop:1.15} \\
+\addlinespace[5pt]
+\textbf{Repair scopes} \newline {\small\color{black!62}Math (this paper; partly Lean)} &
+\textbf{All minimal repair scopes from impossibility certificates.} In a finite linear model, the inclusion-minimal sets hitting every tuple whose simultaneous freezing prevents repair coincide exactly with the inclusion-minimal repair scopes. &
+Thm.~\ref{thm:4.7} \\
+\addlinespace[5pt]
+\textbf{Requirement change} \newline {\small\color{black!62}Math (this paper; Lean)} &
+\textbf{Re-deciding feasibility without re-solving.} When only the right-hand side of a linear system changes, saving the output subspace movable by each edit candidate suffices to re-decide repair feasibility for any new requirement and permitted scope. &
+Prop.~\ref{prop:4.9} \\
+\addlinespace[5pt]
+\textbf{Frozen degrees of freedom} \newline {\small\color{black!62}Math (this paper; partly Lean)} &
+\textbf{Exact three-way conservation law.} In a finite linear repair model over all globally repairable requirements, restricting the scope splits the frozen freedom $\dim(C^1/C_M^1)$ exactly into lost re-identifications $\dim(C^0/C_M^0)$, lost repair classes $\dim H^1-\dim H_M^1$, and the minimum number of scalar linear measurements $m_{\mathrm{dec}}(M)$ (one arbitrary linear functional per step) newly required to decide feasibility. &
+Thm.~\ref{thm:4.11} \\
+\addlinespace[8pt]
+\multicolumn{3}{@{}l}{\textbf{\color{linkblue}II.\enspace Test design and Geth evaluation (Part~II, Chapters~6--7)}} \\*
+\addlinespace[4pt]
+\textbf{Test design (inverse problem)} \newline {\small\color{black!62}Math / SE (Thm.~\ref{thm:6.2} in Lean)} &
+\textbf{Anomaly counting coincides with minimum-edit repair; entry observation drops ternary to binary.} Toggling three credit sites independently per withdrawal item to one account and reading each path's final increment once, amount sequences deciding the anomaly count coincide with those prescribing a minimum-count signed edit, with ternary minimum total $(3^n-1)/2$~Gwei. Adding one entry-balance readout drops the minimum total to binary $2^n-1$~Gwei and recovers the exact configuration. &
+Thm.~\ref{thm:6.2}, \newline Prop.~\ref{prop:6.7} \\
+\addlinespace[5pt]
+\textbf{Reuse of structure} \newline {\small\color{black!62}Measurement (Geth Q1--Q9)} &
+\textbf{Structure, not answers, carries across stages.} Excluding check-only lookups, direct reuse of prior solver outputs was 1/3,870 and reusing prior verdicts failed in 70/336 trials; saving impossibility certificates (8 solves covering all 64 scope queries) or movable-direction images (496/496 matches) reproduced verdicts under changed scopes or requirements. &
+\S\S\ref{sec:7.2}--\ref{sec:7.3} \\
+\addlinespace[5pt]
+\textbf{Geth repair evaluation} \newline {\small\color{black!62}Measurement (finite sample)} &
+\textbf{Minimum edits restored full agreement across all 544 checks.} On a fault-injectable Geth test harness across 136 configurations and 4 inputs each, output agreement with the EIP-4895 introduction version rose from 54/544 before editing to 544/544 after editing (also confirmed on 2 direct Go source edits). &
+\S\ref{sec:7.4} \\
+\addlinespace[5pt]
+\textbf{Batching vs.\ local elimination} \newline {\small\color{black!62}Measurement (finite comparison)} &
+\textbf{Batching sped up testing sharply, while local elimination cost more runtime despite fewer rows.} Packing 16 items into 1 block sped up Geth test execution by $7.56\times$ (initial median). Conversely, on a 64-part linear system, local elimination cut re-eliminated rows from 128 to 2, yet total runtime including splitting and composition exceeded global elimination (2639.49\,ms vs.\ 547.87\,ms). &
+\S\ref{sec:7.5}, \newline Tables~\ref{tab:7.3}, \ref{tab:7.5} \\
+\addlinespace[8pt]
+\multicolumn{3}{@{}l}{\textbf{\color{linkblue}III.\enspace Cross-domain observation, composition, and deformation (Part~III \& App.)}} \\*
+\addlinespace[4pt]
+\textbf{Minimal cyclic clocks} \newline {\small\color{black!62}Math / cross-domain (paper \& comp.)} &
+\textbf{Even clocks compress the ternary bound by a third via the half-turn.} Under a fixed single cyclic readout on $n$ buttons (all ternary states), deciding the fault count needs at least $3^n$ ticks if odd, but only $2\cdot 3^{n-1}$ if even. Even minimal designs are completely classified, numbering $n!\,4^{n-1}\,3^{(n-1)(n-2)/2}$ (labeled buttons, modulo the dial); with $r$ even clocks ($0\le r\le n$), the minimum display count is $2^r 3^{n-r}$. &
+Thm.~\ref{thm:8.3}, \newline Cor.~\ref{cor:8.4}, \newline Thm.~\ref{thm:8.5} \\
+\addlinespace[5pt]
+\textbf{Adaptive testing and order} \newline {\small\color{black!62}Math / cross-domain (paper \& comp.)} &
+\textbf{Choosing the second round from the first beats every fixed schedule---in one order only.} On the 3-button cyclic model (27 states) using a 7-tick and a 3-tick clock once each, no fixed schedule always decides the fault count, whereas an adaptive schedule choosing the 3-tick presses from the 7-tick reading succeeds (the reverse order fails). &
+\S\ref{sec:8.4}, \newline Thm.~\ref{thm:8.7} \\
+\addlinespace[5pt]
+\textbf{Staged migration} \newline {\small\color{black!62}Math / cross-domain (paper)} &
+\textbf{Step width determines both reachable solution islands and measurement cost.} When linear constraints must hold after each step, the per-step change width $w$ determines the reachable displacement subspace $K_w$, and the worst-case minimum number of single linear measurements to decide reachability to any specified target equals $\dim K-\dim K_w$. &
+Thm.~\ref{thm:9.3} \\
+\addlinespace[5pt]
+\textbf{Composition and $\mathrm{Tor}_1$} \newline {\small\color{black!62}Math / cross-domain (degree-1 $\mathrm{Tor}_1$)} &
+\textbf{Minimum cross-team checks equal the independent shared relations.} For locally solvable linear constraints across teams, the worst-case minimum number of single linear-combination measurements of team requirements needed to decide joint satisfiability equals the number of independent cross-team relations. &
+Thm.~\ref{thm:9.8} \\
+\addlinespace[5pt]
+\textbf{Higher-order deformation} \newline {\small\color{black!62}Math / cross-domain (paper)} &
+\textbf{Extending a deformation to the next order splits into two exact checks.} For polynomial constraints, extending a chosen low-order deformation to the next order is decided in two stages: canceling the residual within each team, and agreeing on corrections across teams. &
+Thm.~\ref{thm:10.2} \\
+\addlinespace[5pt]
+\textbf{Symmetry (carousel)} \newline {\small\color{black!62}Math / cross-domain (perm.\ roots)} &
+\textbf{Commuting periodic shows exist if and only if the label permutation has an $n$th root.} In a state-transition symmetry model, a reversible one-station-per-step show commuting with normal operation and returning after $n$ stations exists if and only if the full-turn label permutation has an $n$th root. &
+Prop.~\ref{prop:10.5} \\
+\addlinespace[5pt]
+\textbf{Post-hoc sign record} \newline {\small\color{black!62}Math / cross-domain (paper)} &
+\textbf{Minimum fixed memory for post-hoc edge signs equals the independent cycle count.} On a connected graph with $v$ vertices and $e$ edges, the minimum fixed-length record of a closed walk deciding sign flips for any edge-sign assignment given afterward is $e-v+1$ bits (non-tree edges), updatable online. &
+Thm.~\ref{thm:10.8} \\
+\addlinespace[5pt]
+\textbf{Change history (withdrawals)} \newline {\small\color{black!62}Math / SE / meas.\ (modified Sidon)} &
+\textbf{Test cost jumps from quadratic to cubic to exponential as step width grows.} Starting from a version that credits all items in the shared function and reusing one positive-integer amount sequence across inspected versions for one account, the per-version minimum total to track double-credit history via final increment pairs grows as $\Theta(n^2)$, $\Theta(n^3)$, and exponentially for per-step switch-flip widths 1, 2, and unrestricted (width~1 also recovers all changes; unrestricted gives a lower bound for double-credit history detection). &
+\S\ref{sec:10.8}, \newline Thm.~\ref{thm:10.9}-- \newline Cor.~\ref{cor:10.11} \\
+\addlinespace[5pt]
+\textbf{Light-panel trick} \newline {\small\color{black!62}Cross-domain app.\ (ArchSig \& check)} &
+\textbf{Two press-invariant readouts distinguish all four suits.} From toggles preserving the all-off state of a $5\times 5$ light panel, two readouts invariant under arbitrary spectator presses distinguish all four suits. &
+App.~\ref{sec:C.1} \\
 \end{xltabular}
+\endgroup
 
 \section*{Roadmap of the paper}
 
