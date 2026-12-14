@@ -19,7 +19,8 @@ universe u v w x y z
 variable {A : Type u} {E : Type v} {H : Type w}
   [AddCommGroup A] [Group E] [Group H]
 
-/-- Edges have names independently of their endpoints. -/
+/-- Theorem 9.23 indexes corrections by edge name so parallel edges can receive independent kernel
+values. -/
 structure Graph where
   /-- Sort of vertices. -/
   Vertex : Type x
@@ -49,7 +50,8 @@ def word {G : Graph} {M : Type*} [Monoid M] (a : G.Edge → M) {v : G.Vertex} :
   | _, .nil => 1
   | _, .cons p e => a e.1 * word a p
 
-/-- The empty word evaluates to the identity. -/
+/-- The empty product rule in Theorem 9.23 simplifies path Laws with an empty side for any monoid of
+edge values. -/
 @[simp] theorem word_nil {G : Graph} {M : Type*} [Monoid M]
     (a : G.Edge → M) (v : G.Vertex) : word a (Quiver.Path.nil (a := v)) = 1 := rfl
 
@@ -143,7 +145,8 @@ def phi (a : G.Edge → E) {v : G.Vertex} : {w : G.Vertex} → Path G v w → (G
   | _, .nil, _ => 0
   | _, .cons p e, b => b e.1 + act S (a e.1) (phi a p b)
 
-/-- An empty path accumulates no edge correction. -/
+/-- The empty sum in Theorem 9.23 starts the recursion for transported corrections in the additive
+kernel. -/
 @[simp] theorem phi_nil (a : G.Edge → E) (v : G.Vertex) (b : G.Edge → A) :
     phi S a (Quiver.Path.nil (a := v)) b = 0 := rfl
 

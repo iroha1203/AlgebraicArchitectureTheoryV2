@@ -110,7 +110,8 @@ private theorem transport_comp (X : Model R) {u v w : V} (p : Path R u v) (q : P
   rw [Functor.map_comp]
   rfl
 
-/-- Reversing a path inverts its fiber bijection. -/
+/-- Definition 9.10 assigns bijections to paths, so the inverse path supplies the inverse needed for
+closure of holonomy. -/
 private theorem transport_inv (X : Model R) {u v : V} (p : Path R u v) :
     X.transport (Groupoid.inv p) = (X.transport p).symm := by
   ext z

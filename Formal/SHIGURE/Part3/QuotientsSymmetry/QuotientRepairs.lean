@@ -133,7 +133,8 @@ theorem factorFunction_operation (Q Q' : QuotientRepair A R) (h : Q.kernel ≤ Q
   rw [← Q.q.operation_comm, Q.factorFunction_over Q' h, Q.factorFunction_over Q' h,
     Q'.q.operation_comm]
 
-/-- The factor function preserves observations. -/
+/-- For Theorem 9.5, surjectivity supplies a representative and kernel inclusion lets both quotient
+observations reduce to its value. -/
 theorem factorFunction_observe (Q Q' : QuotientRepair A R) (h : Q.kernel ≤ Q'.kernel)
     (z : Q.target.State) :
     Q'.target.observe (Q.factorFunction Q' z) = Q.target.observe z := by
@@ -163,7 +164,8 @@ theorem nonempty_hom_iff (Q Q' : QuotientRepair A R) :
     Nonempty (Q ⟶ Q') ↔ Q.kernel ≤ Q'.kernel := by
   exact ⟨fun ⟨f⟩ => kernel_mono f, fun h => ⟨Q.factor Q' h⟩⟩
 
-/-- Every factor map is itself surjective. -/
+/-- The comparison equation in Definition 9.4 turns each preimage under the second quotient into a
+preimage under the factor. -/
 theorem factor_surjective {Q Q' : QuotientRepair A R} (f : Q ⟶ Q') :
     Function.Surjective f.map.toFun := by
   intro z

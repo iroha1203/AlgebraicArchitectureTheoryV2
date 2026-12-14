@@ -159,6 +159,8 @@ variable {J : Type j} [Category.{hj} J] {K : Type k} [Category.{hk} K]
   (ι : K ⥤ J) (fixed : K ⥤ A)
   {records₀ records₁ : C ⥤ DiagramCompletion ι fixed}
 
+/-- Include the strict completions of Theorem 8.12 in the given completion groupoid to vary the
+record comparison while fixing the selector witness. -/
 private abbrev strictInclusion := (IsStrictDiagramCompletion ι fixed).ι
 
 /-- Change the completion gluing by the actual comparison while retaining the original record. -/

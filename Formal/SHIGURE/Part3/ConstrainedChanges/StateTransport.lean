@@ -453,11 +453,13 @@ variable {V W : Type u} [Quiver.{u} V] [Quiver.{u} W]
 def Along (h : StateMap τ A B) (D : ∀ s, Set (B.State (τ.onSort s))) :=
   ∀ s, {m : D s → A.State s // ∀ x, h.mapState s (m x) = x.val}
 
-/-- API for the underlying arbitrary transport function at one sort. -/
+/-- Projection for Theorem 8.16. Extracting the chosen lift on one sort supplies the initial state
+for evaluating a word on the specified domain. -/
 def Along.map {h : StateMap τ A B} {D : ∀ s, Set (B.State (τ.onSort s))}
     (m : Along h D) (s : V) : D s → A.State s := (m s).val
 
-/-- Equation (8.3) at one state. -/
+/-- Pointwise form of equation (8.3). The lift witness recovers the old state under the semantic
+map, enabling substitution at the start of a translated word. -/
 theorem Along.comm {h : StateMap τ A B} {D : ∀ s, Set (B.State (τ.onSort s))}
     (m : Along h D) (s : V) (x : D s) : h.mapState s (m.map s x) = x.val :=
   (m s).property x

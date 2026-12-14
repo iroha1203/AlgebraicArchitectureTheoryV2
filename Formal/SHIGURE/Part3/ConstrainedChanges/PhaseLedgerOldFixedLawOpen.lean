@@ -11,15 +11,21 @@ namespace SHIGURE.ConstrainedChanges.PhaseLedger
 open CategoryTheory
 variable (k R : Type u) [CommRing k] [CommRing R] [Algebra k R]
 
+/-- Restrict a point along the localization map to read the original fixed-law parameters in Example
+8.15. -/
 private def restrictOpen (q : OldFixedUnitRing k →ₐ[k] R) : OldFixedRing k →ₐ[k] R where
   toRingHom := q.toRingHom.comp (algebraMap (OldFixedRing k) (OldFixedUnitRing k))
   commutes' a := q.commutes a
 
+/-- A point on the old-law unit locus in Example 8.15 sends 0 = 1 to the test algebra, forcing it to
+be trivial. -/
 private theorem point_subsingleton (q : OldFixedUnitRing k →ₐ[k] R) : Subsingleton R := by
   letI := oldFixedUnitRing_subsingleton k
   exact subsingleton_of_zero_eq_one
     ((map_zero q).symm.trans ((congrArg q (Subsingleton.elim 0 1)).trans (map_one q)))
 
+/-- Use triviality of the test algebra forced by an old-law open point to recover both unit
+witnesses in Example 8.15. -/
 private def readOpen (q : OldFixedUnitRing k →ₐ[k] R) : OldFixedUnitCandidate R := by
   letI := point_subsingleton k R q
   refine ⟨oldFixedPoints k R (restrictOpen k R q), ?_, ?_⟩
@@ -28,6 +34,8 @@ private def readOpen (q : OldFixedUnitRing k →ₐ[k] R) : OldFixedUnitCandidat
   · rw [Subsingleton.elim (((oldFixedPoints k R) (restrictOpen k R q)).val.mu) (1 : R)]
     exact isUnit_one
 
+/-- Construct the inverse point for the old-law open of Example 8.15 when the test algebra is the
+zero ring. -/
 private def writeOpen [Subsingleton R] : OldFixedUnitRing k →ₐ[k] R where
   toFun := fun _ => 0
   map_one' := Subsingleton.elim _ _

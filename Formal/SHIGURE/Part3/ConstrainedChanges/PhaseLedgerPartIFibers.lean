@@ -16,12 +16,18 @@ variable (R : Type u) [CommRing R]
 abbrev FinishPartIEndpoint := RecordEndpointFiber
   (finishPartIChangeFunctor R) .target ⟨fixedLedgerPartIModel R⟩
 
+/-- Project admitted changes of Example 8.15 to their named ledger targets before comparing endpoint
+identifications. -/
 private abbrev oldTarget :=
   finishChangeFunctor R ⋙ target (NamedPhaseModels R)
 
+/-- Take targets of the interpreted changes to form the Part I fixed-ledger fiber of Example 8.15.
+-/
 private abbrev newTarget :=
   finishPartIChangeFunctor R ⋙ target (PhaseLedgerPartIModels R)
 
+/-- Use the model equivalence on cores to carry the fixed-target equation of Construction 8.8 to the
+Part I ledger. -/
 private abbrev ledgerCore := (phaseLedgerPartIEquiv R).core.functor
 
 /-- Transport the actual fixed-target identification as well as the admitted record. -/

@@ -25,21 +25,36 @@ open CategoryTheory CategoryTheory.Limits SHIGURE.SemanticChanges
 
 variable (R : Type u) [CommRing R]
 
+/-- Use the proved endpoint equivalence to transfer coefficient change from the named records of
+Example 8.15 to Part I models. -/
 private def endpointPartIEquivalence : FinishEndpoint R ≌ FinishPartIEndpoint R := by
   letI := finishPartIEndpointMap_isEquivalence R
   exact (finishPartIEndpointMap R).asEquivalence
 
+/-- Use the equivalence on the fiber where δ and μ are units to transport the Part I solutions of
+Example 8.15. -/
 private def unitPartIEquivalence : FinishUnitFiber R ≌ FinishPartIUnitFiber R := by
   letI := finishPartIUnitMap_isEquivalence R
   exact (finishPartIUnitMap R).asEquivalence
 
+/-- Regard the fixed-target coefficient diagram of Example 8.15 as a pseudofunctor to transfer its
+action to Part I models. -/
 private abbrev oldEndpointFamily :=
   CategoryTheory.Functor.toPseudoFunctor' finishEndpointCoefficientDiagram
+/-- Use the existing coefficient diagram on the unit locus of Example 8.15 to supply the composition
+and unit comparisons for Part I. -/
 private abbrev oldUnitFamily :=
   CategoryTheory.Functor.toPseudoFunctor' finishUnitCoefficientDiagram
+/-- Use the fixed Part I ledger over each commutative ring as the target for the endpoint fiber of
+Example 8.15. -/
 private abbrev partIEndpoints (A : CommRingCat.{u}) := Cat.of (FinishPartIEndpoint A)
+/-- Take the Part I fiber with δ and μ invertible as the display of solutions in Example 8.15. -/
 private abbrev partIUnits (A : CommRingCat.{u}) := Cat.of (FinishPartIUnitFiber A)
+/-- Read Part I endpoints back as named records via the inverse equivalence before applying
+coefficient change in Example 8.15. -/
 private abbrev endpointPresentation (A : CommRingCat.{u}) := (endpointPartIEquivalence A).symm
+/-- Read Part I solutions back through the inverse unit fiber equivalence to transport both unit
+conditions of Example 8.15. -/
 private abbrev unitPresentation (A : CommRingCat.{u}) := (unitPartIEquivalence A).symm
 
 /-- The actual Part I endpoint fibers, with coherent coefficient change. -/
@@ -159,6 +174,8 @@ theorem finishPartICoefficientEvaluation_baseChange (f : R →+* S) :
   · intros
     exact Subsingleton.elim _ _
 
+/-- The counit comparison fixes the admitted record of Example 8.15, so inverse presentation
+recovers its original coefficients. -/
 private theorem unitPartIRecord (x : FinishPartIUnitFiber R) :
     ((unitPartIEquivalence R).inverse.obj x).fst.fst = x.fst.fst :=
   finishAdmitted_eq_of_hom R (((unitPartIEquivalence R).counitIso.app x).hom.fst.fst)

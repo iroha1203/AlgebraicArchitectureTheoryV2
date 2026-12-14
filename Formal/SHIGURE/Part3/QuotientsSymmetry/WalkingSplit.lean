@@ -31,14 +31,16 @@ inductive Vertex
   /-- Quotient object. -/
   | target
 
-/-- The two primitive arrows. -/
+/-- In §9.3 the two edges point in opposite directions so choosing a representative then taking its
+quotient forms a loop. -/
 inductive Edge : Vertex → Vertex → Type
   /-- The quotient arrow. -/
   | q : Edge .source .target
   /-- The representative-selection arrow. -/
   | s : Edge .target .source
 
-/-- The generator graph for `J_split`. -/
+/-- The quiver in §9.3 lets the free path category form composites of the two generators before
+imposing the section Law. -/
 instance quiver : Quiver Vertex := ⟨Edge⟩
 
 /-- The path that first chooses a representative and then takes its quotient. -/
@@ -51,20 +53,25 @@ inductive relations : HomRel (Paths Vertex)
   | section : relations sectionPath
       (Quiver.Path.nil : Quiver.Path Vertex.target Vertex.target)
 
-/-- Chapter 9.3's actual small category `J_split`. -/
+/-- The shape of §9.3 imposes the single section Law by quotienting paths, so each diagram
+interprets a splitting. -/
 abbrev Shape := CategoryTheory.Quotient relations
 
-/-- Original-state vertex in the quotient shape. -/
+/-- Vertex zero of §9.3 specifies the object held fixed when completions range over all splittings
+of a given source. -/
 def source : Shape := (CategoryTheory.Quotient.functor relations).obj Vertex.source
 
-/-- Quotient vertex in the quotient shape. -/
+/-- Vertex one of §9.3 records the quotient object where the section followed by the quotient must
+act as the identity. -/
 def target : Shape := (CategoryTheory.Quotient.functor relations).obj Vertex.target
 
-/-- The quotient generator in `J_split`. -/
+/-- The image of the forward edge in §9.3 is the arrow retained when a completion fixes the entire
+quotient diagram. -/
 def q : source ⟶ target :=
   (CategoryTheory.Quotient.functor relations).map (Quiver.Hom.toPath Edge.q)
 
-/-- The section generator in `J_split`. -/
+/-- The reverse generator in §9.3 is the missing arrow whose image selects representatives for a
+fixed quotient. -/
 def s : target ⟶ source :=
   (CategoryTheory.Quotient.functor relations).map (Quiver.Hom.toPath Edge.s)
 
@@ -120,7 +127,8 @@ private def comparisonComponent {Z Z' : Splitting C} (f : Z ⟶ Z') (x : Vertex)
     (edgeInterpretation Z).obj x ⟶ (edgeInterpretation Z').obj x :=
   match x with | .source => f.sourceMap | .target => f.targetMap
 
-/-- Generator comparison squares extend to all paths. -/
+/-- Path induction extends the two squares in (9.5) to the naturality needed for comparisons of
+split diagrams. -/
 private theorem comparison_path {Z Z' : Splitting C} (f : Z ⟶ Z')
     {x y : Paths Vertex} (p : x ⟶ y) :
     (Paths.lift (edgeInterpretation Z)).map p ≫ comparisonComponent f y =
@@ -223,7 +231,8 @@ inductive QuotientEdge : QuotientVertex → QuotientVertex → Type
   /-- Fixed quotient generator. -/
   | q : QuotientEdge .source .target
 
-/-- The fixed quotient-arrow generator graph. -/
+/-- The single forward edge in §9.3 fixes both endpoints and their quotient map while leaving the
+section for the completion. -/
 instance quotientQuiver : Quiver QuotientVertex := ⟨QuotientEdge⟩
 
 /-- The fixed quotient-arrow subcategory has no additional relations. -/

@@ -230,6 +230,8 @@ def finishSyntaxBaseChange (f : R →+* S) :
   syntaxTransport (finishPresentation R) (finishPresentation S)
     (finishComparisonBaseChange R f) (finishBaseChange_relations R f)
 
+/-- For any ring map, uniqueness of comparisons fixing the frame in Example 8.15 gives the generator
+compatibility of Proposition 8.2. -/
 private theorem finishBaseChange_generatorSound (f : R →+* S) :
     GeneratorTransportSound (finishComparisonBaseChange R f) (finishRawBaseChange R f)
       (fun _ => rfl) := by
@@ -261,6 +263,8 @@ def finishEvaluationBaseChangeIso (f : R →+* S) :
     (finishRawBaseChange R f) (fun _ => rfl) (finishRawBaseChange_allowed R f)
     (finishBaseChange_generatorSound R f)
 
+/-- The relations chosen for the finish syntax of Example 8.15 identify all parallel words,
+simplifying transport of comparisons in Definition 8.1. -/
 private theorem finishSyntaxHomSubsingleton (x y : SyntaxGroupoid (finishPresentation R)) :
     Subsingleton (x ⟶ y) := by
   constructor
@@ -268,6 +272,8 @@ private theorem finishSyntaxHomSubsingleton (x y : SyntaxGroupoid (finishPresent
   refine Quot.inductionOn f (fun p => Quot.inductionOn g (fun q => ?_))
   exact CategoryTheory.Quotient.sound _ (show True from trivial)
 
+/-- Induct on finish expressions to extend the identity action on the three named coefficients of
+Example 8.15 to all candidates. -/
 private theorem finishExpr_map_id {i : FinishKind} (x : RuleExpr (finishRuleData R) i) :
     (finishRuleBaseChange R (RingHom.id R)).expression x = x := by
   refine @RuleExpr.rec finishRuleShape (finishRuleData R)
@@ -282,6 +288,8 @@ private theorem finishExpr_map_id {i : FinishKind} (x : RuleExpr (finishRuleData
     exact congrArg (RuleExpr.app (R := finishRuleData R) FinishSymbol.coefficients p) (funext ih)
   · exact congrArg (RuleExpr.app (R := finishRuleData R) FinishSymbol.write p) (funext ih)
 
+/-- For two ring maps, propagate composition on the parameter triple through each rule of Example
+8.15 to compare candidate transports. -/
 private theorem finishExpr_map_comp (f : R →+* S) (g : S →+* T)
     {i : FinishKind} (x : RuleExpr (finishRuleData R) i) :
     (finishRuleBaseChange R (g.comp f)).expression x =
@@ -453,7 +461,8 @@ section LocalizationPoints
 variable {K C L A : Type u} [CommRing K] [CommRing C] [CommRing L] [CommRing A]
   [Algebra K C] [Algebra C L] [Algebra K L] [Algebra K A]
 
-/-- Restrict a point along the given localization map. -/
+/-- Point map for Example 8.15. Compatibility of the two coefficient maps makes precomposition along
+the localization a map of algebra points. -/
 private def restrictLocalizationPoint
     (coefficients : ∀ a : K, algebraMap K L a = algebraMap C L (algebraMap K C a))
     (q : L →ₐ[K] A) : C →ₐ[K] A where
@@ -514,6 +523,8 @@ private def unitAffineEquiv : {q : CandidateRing k →ₐ[k] R // IsUnit (q (eva
 def finishUnitPointEquiv : (UnitCandidateRing k →ₐ[k] R) ≃ UnitCandidate R :=
   (localizedPointEquiv R k).trans (unitAffineEquiv R k)
 
+/-- Restrict a point of the unit open to its affine candidate to check naturality of the point
+correspondence in Example 8.15. -/
 private theorem finishUnitPoint_value (q : UnitCandidateRing k →ₐ[k] R) :
     (finishUnitPointEquiv R k q).val = finishAffinePointEquiv R k (restrictUnitPoint R k q) :=
   rfl

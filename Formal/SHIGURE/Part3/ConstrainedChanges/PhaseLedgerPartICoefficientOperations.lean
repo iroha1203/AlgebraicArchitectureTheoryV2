@@ -12,6 +12,8 @@ open CategoryTheory
 
 variable (R : Type u) [CommRing R] {S : Type u} [CommRing S]
 
+/-- Use the transported Part I record along a ring map to identify the candidate controlling the
+Busy carrier and finish in Example 8.15. -/
 private theorem finishPartIUnitBaseChange_candidate (f : R →+* S) (x : FinishPartIUnitFiber R) :
     ((finishPartIUnitBaseChange R f).obj x).fst.fst.toCandidate S =
       Candidate.map R f (x.fst.fst.toCandidate R) := by
@@ -27,6 +29,8 @@ def finishPartIBusyBaseChange (f : R →+* S) (x : FinishPartIUnitFiber R)
   exact (coefficient_change_formulas R f (x.fst.fst.toCandidate R).val 0 z.val (0, 0)).1.trans
     ((congrArg f z.property).trans (map_zero f))
 
+/-- Choose the finish edge from Busy to Idle in Example 8.15 to read its operation in the extended
+Part I protocol. -/
 private def oneFinishPath : Quiver.Path (.busy : Phase R) .idle :=
   .cons .nil Operation.finish
 

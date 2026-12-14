@@ -99,7 +99,8 @@ noncomputable def totalOperation (A : PartialUnarySystem E O) (e : E) :
 def totalObserve (A : PartialUnarySystem E O) : Option A.State → Option O :=
   Option.map A.observe
 
-/-- Finite words in the separated totalization. -/
+/-- Construction 9.19 iterates total operations on optional states so a failed step remains visible
+through the rest of the word. -/
 noncomputable def totalRun (A : PartialUnarySystem E O) :
     List E → Option A.State → Option A.State
   | [], x => x

@@ -43,7 +43,8 @@ namespace Splitting
 
 variable {C}
 
-/-- API for Definition 9.7: the identity quotient and section form a splitting on every object. -/
+/-- Using the identity twice in Definition 9.7 gives a splitting for testing requests that identify
+only equal states. -/
 def identity (S : C) : Splitting C where
   source := S
   target := S
@@ -78,8 +79,8 @@ instance category : Category (Splitting C) where
   comp_id := by intros; apply Hom.ext <;> simp
   assoc := by intros; apply Hom.ext <;> simp [Category.assoc]
 
-/-- API for `Splitting`: interpret Definition 9.7 as mathlib `SplitEpi` data.
-The required retraction equation is exactly the stored section equation. -/
+/-- The chosen section in Definition 9.7 supplies mathlib's `SplitEpi` structure on the quotient via
+its retraction equation. -/
 def toSplitEpi (Z : Splitting C) : SplitEpi Z.q where
   section_ := Z.s
   id := Z.section_q
@@ -105,7 +106,8 @@ namespace CommutingIdempotent
 
 variable {C}
 
-/-- API for Definition 9.7: the ambient identity gives a preserving idempotent on every object. -/
+/-- The identity Law gives the idempotent of Definition 9.7 used to test which requests hold when
+the kernel is equality. -/
 def identity (S : C) : CommutingIdempotent C where
   source := S
   map := 𝟙 S

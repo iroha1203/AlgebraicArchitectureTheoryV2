@@ -104,7 +104,8 @@ theorem TotalHom.restrict_some {A B : PartialUnarySystem E O} (f : TotalHom A B)
   exact congrArg (fun g : TotalHom A B => g.toFun (some x))
     ((totalHomEquiv A B).apply_symm_apply f)
 
-/-- Construction 9.19's forward functor. -/
+/-- Construction 9.19 extends each map by fixing bottom, using domain preservation and reflection to
+commute with total operations. -/
 def totalizationFunctor : PartialUnarySystem E O ⥤ Totalization E O where
   obj A := ⟨A⟩
   map f := f.toTotalHom
@@ -117,7 +118,8 @@ def totalizationFunctor : PartialUnarySystem E O ⥤ Totalization E O where
     funext x
     cases x <;> rfl
 
-/-- Restriction preserves identities and composition. -/
+/-- In Construction 9.19 the hom equivalence gives the identity rule and cancellation of `some`
+gives composition. -/
 theorem restrict_functor_laws :
     (∀ A : Totalization E O, (𝟙 A : A ⟶ A).restrict = 𝟙 A.source) ∧
     (∀ {A B C : Totalization E O} (f : A ⟶ B) (g : B ⟶ C),
@@ -135,7 +137,8 @@ theorem restrict_functor_laws :
       _ = g.toFun (some (f.restrict.toFun x)) := congrArg g.toFun (f.restrict_some x).symm
       _ = some (g.restrict.toFun (f.restrict.toFun x)) := (g.restrict_some _).symm
 
-/-- Construction 9.19's inverse functor. -/
+/-- In Construction 9.19 the separate bottom observation lets restriction recover maps between the
+original partial systems. -/
 noncomputable def restrictionFunctor : Totalization E O ⥤ PartialUnarySystem E O where
   obj A := A.source
   map f := f.restrict

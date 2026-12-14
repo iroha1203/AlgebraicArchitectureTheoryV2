@@ -12,6 +12,8 @@ open CategoryTheory
 
 variable (R : Type u) [CommRing R]
 
+/-- Use the single finish edge in the phase-only execution category to evaluate the repaired
+operation of Example 8.15. -/
 private def singleLedgerFinishWord : Quiver.Path (.busy : Phase R) .idle :=
   .cons .nil Operation.finish
 
@@ -56,6 +58,8 @@ theorem finishSingleLedgerUnit_repaired (x : FinishSingleLedgerUnitFiber R) :
 
 variable {S : Type u} [CommRing S]
 
+/-- Read the mapped candidate from the transported single-ledger record to verify the Busy law and
+finish formula along any ring map in Example 8.15. -/
 private theorem singleLedgerUnitBaseChange_candidate (f : R →+* S) (x : FinishSingleLedgerUnitFiber R) :
     ((finishSingleLedgerUnitBaseChange R f).obj x).fst.fst.toCandidate S =
       Candidate.map R f (x.fst.fst.toCandidate R) := by

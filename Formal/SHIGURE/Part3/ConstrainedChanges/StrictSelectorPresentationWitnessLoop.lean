@@ -8,6 +8,8 @@ noncomputable section
 namespace SHIGURE.ConstrainedChanges.EvaluatedDiagramStrictificationExamples
 open CategoryTheory CategoryTheory.Limits NativeDecoratedTransport
 
+/-- Retain the independent cyclic witness on the Bool square with two fixed edges used to test
+Example 8.13. -/
 private abbrev OriginalSquare := OriginalDiagramRecordFiber inclusion fixedSquare squareRecords
 
 /-- Use the original pullback groupoid so the independent comparison loop remains invertible. -/
@@ -15,12 +17,18 @@ local instance originalSquareGroupoid : Groupoid OriginalSquare :=
   categoricalPullbackGroupoid (squareRecords ⋙ diagramRestriction inclusion)
     (Functor.fromPUnit (Core.mk fixedSquare))
 
+/-- Read the marked completion of Example 8.13 from the original record to compare shape and
+presentation transport. -/
 private def originalSquareReadout : OriginalSquare ⥤ DiagramCompletion inclusion fixedSquare :=
   originalDiagramRecordCompletionReader inclusion fixedSquare squareRecords
 
+/-- Select the value of the identity marking at false in the Bool instance of Example 8.13 to test
+the witness loop. -/
 private def falseSelector : Discrete PUnit.{1} ⥤ Discrete Bool :=
   Functor.fromPUnit (Discrete.mk false)
 
+/-- Pull back the marking evaluation along the false selector to follow the cyclic comparison
+through strictification of Example 8.13. -/
 private abbrev EvaluatedSquare := CategoricalPullback identificationEvaluation falseSelector
 
 /-- Install the same false-valued witness on the original square record. -/

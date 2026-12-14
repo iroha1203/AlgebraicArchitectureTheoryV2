@@ -25,14 +25,16 @@ open CategoryTheory CategoryTheory.Functor CategoryTheory.Limits SHIGURE.Constra
 
 variable {C : Type u} [Category.{v} C] {S Q : C} (f : S ⟶ Q)
 
-/-- Equation (8.2) at the original-state vertex. -/
+/-- At the source, (8.2) lets the fixed identification absorb the comparison when transporting a
+section in §9.3. -/
 theorem quotientComparison_source {D D' : FixedQuotientCompletion f} (β : D ⟶ D') :
     β.fst.iso.hom.app source ≫ (quotientSourceIso f D').hom =
       (quotientSourceIso f D).hom := by
   exact congrArg (fun e => e.hom.app QuotientVertex.source)
     (diagramCompletion_comparison quotientInclusion (quotientDiagram f) β)
 
-/-- Equation (8.2) at the quotient vertex. -/
+/-- At the quotient vertex, (8.2) relates the two identifications used to start the transported
+section at the fixed quotient. -/
 theorem quotientComparison_target {D D' : FixedQuotientCompletion f} (β : D ⟶ D') :
     β.fst.iso.hom.app target ≫ (quotientTargetIso f D').hom =
       (quotientTargetIso f D).hom := by

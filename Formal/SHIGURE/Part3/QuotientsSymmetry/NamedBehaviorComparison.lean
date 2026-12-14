@@ -51,7 +51,8 @@ def wordArrow (L : List E → List E → Prop) (w : List E) : star L ⟶ star L 
 def primitiveArrow (L : List E → List E → Prop) (e : E) : star L ⟶ star L :=
   wordArrow L [e]
 
-/-- The empty word induces the identity path. -/
+/-- For any path Laws in Construction 9.25, the monoid unit links the empty word of (9.1) to the
+identity path. -/
 theorem wordArrow_nil (L : List E → List E → Prop) : wordArrow L [] = 𝟙 (star L) := rfl
 
 /-- The path of concatenation is the composite in execution order. -/

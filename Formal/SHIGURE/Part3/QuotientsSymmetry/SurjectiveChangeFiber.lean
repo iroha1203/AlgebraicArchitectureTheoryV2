@@ -76,7 +76,8 @@ theorem comparison_source {x y : SurjectiveSourceFiber A} (f : x ⟶ y) :
     (endpointFiber_hom_condition surjectiveSource (⟨A⟩ : ModelGroupoid _) f)
   exact h
 
-/-- API for replacing the two source identifications in a comparison square. -/
+/-- In §9.2 the fiber comparison preserves source identifications, so cancelling one gives the
+inverse formula for strictification. -/
 theorem comparison_inverse_source {x y : SurjectiveSourceFiber A} (f : x ⟶ y) :
     x.identification.inv ≫ f.fst.hom.iso.hom.left = y.identification.inv := by
   apply (cancel_mono y.identification.hom).1

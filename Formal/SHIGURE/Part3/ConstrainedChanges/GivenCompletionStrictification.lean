@@ -91,7 +91,8 @@ abbrev GivenCompletionStrictDisplay :=
 local instance givenStrictCompletionGroupoid : Groupoid (StrictDiagramCompletion ι fixed) :=
   fullSubcategoryGroupoid (IsStrictDiagramCompletion ι fixed)
 
-/-- Both legs of the display pullback are groupoids. -/
+/-- Display instance for Theorem 8.12. Invertibility of admitted record comparisons and strict
+completion comparisons gives inverses over the same completion. -/
 local instance givenCompletionDisplayGroupoid : Groupoid (GivenCompletionStrictDisplay ι fixed records) :=
   categoricalPullbackGroupoid records (IsStrictDiagramCompletion ι fixed).ι
 

@@ -97,7 +97,8 @@ theorem kernel_mono {Q Q' : PartialQuotientRepair A R} (f : Q ⟶ Q') :
       | some x => exact congrArg some (f.over x)⟩
   exact QuotientRepair.kernel_mono g
 
-/-- Theorem 9.20's forward classification functor. -/
+/-- Theorem 9.20 sends each partial repair to its totalized kernel and uses the factor equation to
+obtain inclusion on arrows. -/
 noncomputable def kernelFunctor : PartialQuotientRepair A R ⥤ A.PartialRepairInterval R where
   obj Q := ⟨Q.kernel, Q.kernel_mem_interval⟩
   map f := homOfLE (kernel_mono f)

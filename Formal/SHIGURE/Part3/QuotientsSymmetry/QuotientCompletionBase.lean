@@ -35,11 +35,13 @@ def quotientIdentification (D : FixedQuotientCompletion f) :
     quotientInclusion ⋙ D.fst.of ≅ quotientDiagram f :=
   fixedIdentification quotientInclusion (quotientDiagram f) D
 
-/-- API for the actual identification of the original state vertex. -/
+/-- The source component of the identification in Definition 8.11 transports the output of the
+section in §9.3 to the fixed state object. -/
 def quotientSourceIso (D : FixedQuotientCompletion f) : D.fst.of.obj source ≅ S :=
   (quotientIdentification f D).app QuotientVertex.source
 
-/-- API for the actual identification of the quotient vertex. -/
+/-- The inverse target component of the identification in Definition 8.11 takes a fixed quotient
+input to the section in §9.3. -/
 def quotientTargetIso (D : FixedQuotientCompletion f) : D.fst.of.obj target ≅ Q :=
   (quotientIdentification f D).app QuotientVertex.target
 
