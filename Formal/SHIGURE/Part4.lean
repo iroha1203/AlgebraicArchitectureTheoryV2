@@ -29,5 +29,10 @@ import Formal.SHIGURE.Part4.HomologicalFoundations.MinorIdeal
 import Formal.SHIGURE.Part4.HomologicalFoundations.MinorProduct
 import Formal.SHIGURE.Part4.HomologicalFoundations.MinorStabilize
 import Formal.SHIGURE.Part4.HomologicalFoundations.MinorTensor
+import Formal.SHIGURE.Part4.HomologicalFoundations.FreeExamples
+import Formal.SHIGURE.Part4.HomologicalFoundations.FreeResolution
+import Formal.SHIGURE.Part4.HomologicalFoundations.LiftDifference
+import Formal.SHIGURE.Part4.HomologicalFoundations.TorComparison
+import Formal.SHIGURE.Part4.HomologicalFoundations.TorModel
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/

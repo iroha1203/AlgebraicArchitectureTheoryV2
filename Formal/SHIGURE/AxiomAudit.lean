@@ -1,3 +1,4 @@
+import Formal.SHIGURE.AxiomAudit.Part4FreeResolution
 import Formal.SHIGURE.AxiomAudit.Part4Fitting
 import Formal.SHIGURE.AxiomAudit.Part4Hensel
 import Formal.SHIGURE.AxiomAudit.Part4DerivedLimit
