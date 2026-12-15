@@ -1,7 +1,17 @@
 import Formal.SHIGURE.Part4.HomologicalFoundations.PrismHorizontal
 import Mathlib.LinearAlgebra.Finsupp.Defs
 
-/-! # Linearizing the horizontal faces of relative forms (C.1) -/
+/-! # Linearizing the horizontal faces of relative forms (C.1)
+
+## Implementation notes
+
+The general face family d need not come with degeneracies, and Step uses
+only face relations. We thus compute the two alternating sums directly
+on free modules, without requiring a simplicial object for the general
+argument. On the actual rows, labelModule supplies the simplicial object
+and boundary_eq identifies the differential with mathlib's alternating
+face differential.
+-/
 
 noncomputable section
 namespace SHIGURE.Transitivity.Prism
