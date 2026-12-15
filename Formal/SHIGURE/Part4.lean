@@ -290,5 +290,9 @@ import Formal.SHIGURE.Part4.DeformationsObstructions.SupportKernel
 import Formal.SHIGURE.Part4.DeformationsObstructions.SupportLaw
 import Formal.SHIGURE.Part4.DeformationsObstructions.SupportOrders
 import Formal.SHIGURE.Part4.DeformationsObstructions.SupportProducts
+import Formal.SHIGURE.Part4.DeformationsObstructions.QuotTorAugment
+import Formal.SHIGURE.Part4.DeformationsObstructions.QuotTorCriterion
+import Formal.SHIGURE.Part4.DeformationsObstructions.QuotTorExamples
+import Formal.SHIGURE.Part4.DeformationsObstructions.QuotTorModel
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
