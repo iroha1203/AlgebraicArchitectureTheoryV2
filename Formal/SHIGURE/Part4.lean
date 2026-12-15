@@ -75,5 +75,16 @@ import Formal.SHIGURE.Part4.HomologicalFoundations.JetRedundant
 import Formal.SHIGURE.Part4.HomologicalFoundations.JetResidual
 import Formal.SHIGURE.Part4.HomologicalFoundations.JetRing
 import Formal.SHIGURE.Part4.HomologicalFoundations.JetTangent
+import Formal.SHIGURE.Part4.HomologicalFoundations.PolynomialAction
+import Formal.SHIGURE.Part4.HomologicalFoundations.PolynomialCut
+import Formal.SHIGURE.Part4.HomologicalFoundations.PolynomialCycles
+import Formal.SHIGURE.Part4.HomologicalFoundations.PolynomialExact
+import Formal.SHIGURE.Part4.HomologicalFoundations.PolynomialExtra
+import Formal.SHIGURE.Part4.HomologicalFoundations.PolynomialFaces
+import Formal.SHIGURE.Part4.HomologicalFoundations.PolynomialGenerators
+import Formal.SHIGURE.Part4.HomologicalFoundations.PolynomialMoore
+import Formal.SHIGURE.Part4.HomologicalFoundations.PolynomialResolution
+import Formal.SHIGURE.Part4.HomologicalFoundations.PolynomialSimplex
+import Formal.SHIGURE.Part4.HomologicalFoundations.PolynomialStage
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
