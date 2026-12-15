@@ -55,7 +55,7 @@ theorem drop_point_succ (n i : ℕ) (hi : i ≤ n) (x : stage B (n+1)) :
   rw [point, map_sub, e, e, map_zero, point]
 
 /-- Prepend i + 1 extra names after removing i first faces.
-The unused indices above the dimension repeat the last piece. -/
+On stage n the prism uses only the indices i < n. -/
 def cone : ∀ n : ℕ, ℕ → stage B n → stage B (n+1)
   | 0, _ => point B 0
   | n+1, 0 => point B (n+1)
