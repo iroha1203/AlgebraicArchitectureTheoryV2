@@ -1,3 +1,4 @@
+import Formal.SHIGURE.AxiomAudit.Part4Grid
 import Formal.SHIGURE.AxiomAudit.Part4DoubleResolution
 import Formal.SHIGURE.AxiomAudit.Part4Stalk
 import Formal.SHIGURE.AxiomAudit.Part4Jacobian
