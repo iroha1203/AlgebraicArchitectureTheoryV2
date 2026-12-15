@@ -61,6 +61,7 @@ theorem plane_tor_vanish (n : ℕ) :
 
 /-- The comparison of Theorem 12.9 is a quasi-isomorphism for the two axes. -/
 theorem plane_comparison : QuasiIso (comparison (horizontal k) (vertical k)) :=
-  (comparison_iff _ _).mpr (plane_tor_vanish k)
+  comparison_of_regular (horizontal k) (vertical k) [(C X : k[X][X])] rfl
+    (plane_regular k) (quotient_regular k)
 
 end SHIGURE.LawIntersection.Axes
