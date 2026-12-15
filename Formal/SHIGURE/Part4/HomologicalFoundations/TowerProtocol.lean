@@ -42,7 +42,7 @@ theorem zero_class (R : Type u) [CommRing R] :
     (Submodule.Quotient.mk (fun _ => (0 : R)) : LimOne (doubling R)) = 0 :=
   (protocol_nonempty_iff _).mp ⟨𝟙 _⟩
 
-/-- The alternating request in Examples 12.8 and 13.6. -/
+/-- The alternating sequence of Example 12.8 and Proposition 13.7 for the protocol of Example 13.6. -/
 def alternating (n : ℕ) : ℤ := if n % 2 = 0 then 1 else 0
 
 /-- Proposition 13.7, any integral solution would make a nonzero absolute
