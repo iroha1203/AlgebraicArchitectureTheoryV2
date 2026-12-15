@@ -274,5 +274,10 @@ import Formal.SHIGURE.Part4.HomologicalFoundations.BridgeGrid
 import Formal.SHIGURE.Part4.HomologicalFoundations.BridgeNatural
 import Formal.SHIGURE.Part4.HomologicalFoundations.BridgeReturn
 import Formal.SHIGURE.Part4.HomologicalFoundations.BridgeStandard
+import Formal.SHIGURE.Part4.HomologicalFoundations.TriangleArrows
+import Formal.SHIGURE.Part4.HomologicalFoundations.TriangleExamples
+import Formal.SHIGURE.Part4.HomologicalFoundations.TriangleExtend
+import Formal.SHIGURE.Part4.HomologicalFoundations.TriangleMain
+import Formal.SHIGURE.Part4.HomologicalFoundations.TriangleTransport
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
