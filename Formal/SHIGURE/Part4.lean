@@ -307,5 +307,11 @@ import Formal.SHIGURE.Part4.DeformationsObstructions.AxesKoszul
 import Formal.SHIGURE.Part4.DeformationsObstructions.AxesPlane
 import Formal.SHIGURE.Part4.DeformationsObstructions.AxesPoint
 import Formal.SHIGURE.Part4.DeformationsObstructions.AxesTor
+import Formal.SHIGURE.Part4.DeformationsObstructions.JointDerived
+import Formal.SHIGURE.Part4.DeformationsObstructions.JointExampleLaw
+import Formal.SHIGURE.Part4.DeformationsObstructions.JointExamples
+import Formal.SHIGURE.Part4.DeformationsObstructions.JointFamily
+import Formal.SHIGURE.Part4.DeformationsObstructions.JointGenerators
+import Formal.SHIGURE.Part4.DeformationsObstructions.JointPoints
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/

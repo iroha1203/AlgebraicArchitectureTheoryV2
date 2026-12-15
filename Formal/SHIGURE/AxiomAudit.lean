@@ -1,3 +1,4 @@
+import Formal.SHIGURE.AxiomAudit.Part4Joint
 import Formal.SHIGURE.AxiomAudit.Part4Axes
 import Formal.SHIGURE.AxiomAudit.Part4Cross
 import Formal.SHIGURE.AxiomAudit.Part4QuotTor
