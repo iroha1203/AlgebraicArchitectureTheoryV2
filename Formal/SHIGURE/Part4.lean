@@ -70,5 +70,10 @@ import Formal.SHIGURE.Part4.HomologicalFoundations.SquareExamples
 import Formal.SHIGURE.Part4.HomologicalFoundations.SquareKernel
 import Formal.SHIGURE.Part4.HomologicalFoundations.SquarePoint
 import Formal.SHIGURE.Part4.HomologicalFoundations.SquareTorsor
+import Formal.SHIGURE.Part4.HomologicalFoundations.JetClass
+import Formal.SHIGURE.Part4.HomologicalFoundations.JetRedundant
+import Formal.SHIGURE.Part4.HomologicalFoundations.JetResidual
+import Formal.SHIGURE.Part4.HomologicalFoundations.JetRing
+import Formal.SHIGURE.Part4.HomologicalFoundations.JetTangent
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
