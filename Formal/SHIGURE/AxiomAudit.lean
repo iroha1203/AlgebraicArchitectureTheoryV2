@@ -1,3 +1,4 @@
+import Formal.SHIGURE.AxiomAudit.Part4Stalk
 import Formal.SHIGURE.AxiomAudit.Part4Jacobian
 import Formal.SHIGURE.AxiomAudit.Part4RegularQuotient
 import Formal.SHIGURE.AxiomAudit.Part4RegularLocal
