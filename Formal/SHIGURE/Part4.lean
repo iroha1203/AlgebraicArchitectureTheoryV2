@@ -232,5 +232,14 @@ import Formal.SHIGURE.Part4.HomologicalFoundations.PrismLinHorizontal
 import Formal.SHIGURE.Part4.HomologicalFoundations.PrismLinRows
 import Formal.SHIGURE.Part4.HomologicalFoundations.PrismLinSection
 import Formal.SHIGURE.Part4.HomologicalFoundations.PrismLinSweep
+import Formal.SHIGURE.Part4.HomologicalFoundations.RelativeAxis
+import Formal.SHIGURE.Part4.HomologicalFoundations.RelativeDerived
+import Formal.SHIGURE.Part4.HomologicalFoundations.RelativeExamples
+import Formal.SHIGURE.Part4.HomologicalFoundations.RelativeHoriz
+import Formal.SHIGURE.Part4.HomologicalFoundations.RelativeNormal
+import Formal.SHIGURE.Part4.HomologicalFoundations.RelativeRow
+import Formal.SHIGURE.Part4.HomologicalFoundations.RelativeTransport
+import Formal.SHIGURE.Part4.HomologicalFoundations.RelativeVert
+import Formal.SHIGURE.Part4.HomologicalFoundations.RelativeZero
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
