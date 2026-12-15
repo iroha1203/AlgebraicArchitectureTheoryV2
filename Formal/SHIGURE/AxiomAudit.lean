@@ -1,3 +1,4 @@
+import Formal.SHIGURE.AxiomAudit.Part4Third
 import Formal.SHIGURE.AxiomAudit.Part4Column
 import Formal.SHIGURE.AxiomAudit.Part4Relative
 import Formal.SHIGURE.AxiomAudit.Part4PrismLin

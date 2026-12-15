@@ -246,5 +246,13 @@ import Formal.SHIGURE.Part4.HomologicalFoundations.ColumnExamples
 import Formal.SHIGURE.Part4.HomologicalFoundations.ColumnFill
 import Formal.SHIGURE.Part4.HomologicalFoundations.ColumnFunctor
 import Formal.SHIGURE.Part4.HomologicalFoundations.ColumnKernel
+import Formal.SHIGURE.Part4.HomologicalFoundations.ThirdContract
+import Formal.SHIGURE.Part4.HomologicalFoundations.ThirdExact
+import Formal.SHIGURE.Part4.HomologicalFoundations.ThirdFree
+import Formal.SHIGURE.Part4.HomologicalFoundations.ThirdFunctor
+import Formal.SHIGURE.Part4.HomologicalFoundations.ThirdInsert
+import Formal.SHIGURE.Part4.HomologicalFoundations.ThirdPair
+import Formal.SHIGURE.Part4.HomologicalFoundations.ThirdSection
+import Formal.SHIGURE.Part4.HomologicalFoundations.ThirdStage
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
