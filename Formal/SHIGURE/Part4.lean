@@ -356,5 +356,9 @@ import Formal.SHIGURE.Part4.DeformationsObstructions.MarkedLiftObstruction
 import Formal.SHIGURE.Part4.DeformationsObstructions.MarkedLiftQuadratic
 import Formal.SHIGURE.Part4.DeformationsObstructions.MarkedLiftTorsor
 import Formal.SHIGURE.Part4.DeformationsObstructions.MarkedLiftTransport
+import Formal.SHIGURE.Part4.DeformationsObstructions.ForgetLiftAut
+import Formal.SHIGURE.Part4.DeformationsObstructions.ForgetLiftDiagram
+import Formal.SHIGURE.Part4.DeformationsObstructions.ForgetLiftFiber
+import Formal.SHIGURE.Part4.DeformationsObstructions.ForgetLiftSign
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
