@@ -342,5 +342,11 @@ import Formal.SHIGURE.Part4.DeformationsObstructions.ChangeChainsHomology
 import Formal.SHIGURE.Part4.DeformationsObstructions.ChangeChainsModel
 import Formal.SHIGURE.Part4.DeformationsObstructions.ChangeChainsSingle
 import Formal.SHIGURE.Part4.DeformationsObstructions.ChangeChainsZero
+import Formal.SHIGURE.Part4.DeformationsObstructions.ChangeExcessBoundary
+import Formal.SHIGURE.Part4.DeformationsObstructions.ChangeExcessElement
+import Formal.SHIGURE.Part4.DeformationsObstructions.ChangeExcessExample
+import Formal.SHIGURE.Part4.DeformationsObstructions.ChangeExcessFamily
+import Formal.SHIGURE.Part4.DeformationsObstructions.ChangeExcessModel
+import Formal.SHIGURE.Part4.DeformationsObstructions.ChangeExcessTensor
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
