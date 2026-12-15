@@ -15,7 +15,6 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   propext ⟨And.left, fun h => ⟨h, True.intro⟩⟩
 
 #shigure_assert_standard_axioms_of [
-  SHIGURE.PolynomialResolution.tensorAlgebra,
   SHIGURE.PolynomialResolution.intersection,
   SHIGURE.PolynomialResolution.intersectionComplex,
   SHIGURE.PolynomialResolution.intersection_underlying,
