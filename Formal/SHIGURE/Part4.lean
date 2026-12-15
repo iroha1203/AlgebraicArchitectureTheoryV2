@@ -264,5 +264,15 @@ import Formal.SHIGURE.Part4.HomologicalFoundations.RelabelOver
 import Formal.SHIGURE.Part4.HomologicalFoundations.RelabelPositive
 import Formal.SHIGURE.Part4.HomologicalFoundations.RelabelStage
 import Formal.SHIGURE.Part4.HomologicalFoundations.RelabelVertex
+import Formal.SHIGURE.Part4.HomologicalFoundations.BridgeBack
+import Formal.SHIGURE.Part4.HomologicalFoundations.BridgeCompare
+import Formal.SHIGURE.Part4.HomologicalFoundations.BridgeConstant
+import Formal.SHIGURE.Part4.HomologicalFoundations.BridgeDerived
+import Formal.SHIGURE.Part4.HomologicalFoundations.BridgeExamples
+import Formal.SHIGURE.Part4.HomologicalFoundations.BridgeFront
+import Formal.SHIGURE.Part4.HomologicalFoundations.BridgeGrid
+import Formal.SHIGURE.Part4.HomologicalFoundations.BridgeNatural
+import Formal.SHIGURE.Part4.HomologicalFoundations.BridgeReturn
+import Formal.SHIGURE.Part4.HomologicalFoundations.BridgeStandard
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
