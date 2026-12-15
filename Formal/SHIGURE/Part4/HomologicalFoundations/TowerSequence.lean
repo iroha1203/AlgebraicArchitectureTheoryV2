@@ -35,6 +35,7 @@ variable {R : Type u} [CommRing R] {A B C : Tower.{u,v} R}
   /-- The adjacent squares commute. -/
   comm : ∀ n x, app n (A.step n x) = B.step n (app (n+1) x)
 
+/-- The category of C.4 towers uses componentwise identities and composition. -/
 instance : Category (Tower.{u,v} R) where
   Hom := Hom
   id A := ⟨fun _ => LinearMap.id, fun _ _ => rfl⟩
