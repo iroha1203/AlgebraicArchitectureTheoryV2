@@ -360,11 +360,14 @@ import Formal.SHIGURE.Part4.DeformationsObstructions.ForgetLiftAut
 import Formal.SHIGURE.Part4.DeformationsObstructions.ForgetLiftDiagram
 import Formal.SHIGURE.Part4.DeformationsObstructions.ForgetLiftFiber
 import Formal.SHIGURE.Part4.DeformationsObstructions.ForgetLiftSign
+import Formal.SHIGURE.Part4.DeformationsObstructions.FamilyLiftArithmetic
+import Formal.SHIGURE.Part4.DeformationsObstructions.FamilyLiftArithmeticExample
 import Formal.SHIGURE.Part4.DeformationsObstructions.FamilyLiftExamples
 import Formal.SHIGURE.Part4.DeformationsObstructions.FamilyLiftFiber
 import Formal.SHIGURE.Part4.DeformationsObstructions.FamilyLiftMoving
 import Formal.SHIGURE.Part4.DeformationsObstructions.FamilyLiftNatural
 import Formal.SHIGURE.Part4.DeformationsObstructions.FamilyLiftObstruction
+import Formal.SHIGURE.Part4.DeformationsObstructions.FamilyLiftRealExample
 import Formal.SHIGURE.Part4.DeformationsObstructions.FamilyLiftRealization
 import Formal.SHIGURE.Part4.DeformationsObstructions.FamilyLiftTorsor
 
