@@ -1,6 +1,18 @@
 import Mathlib.Algebra.Category.CommAlgCat.Basic
 
-/-! # Towers of algebras over k with fixed augmentation target A (C.1) -/
+/-! # Towers of algebras over k with fixed augmentation target A (C.1)
+
+## Implementation notes
+
+A tower represents an arrow in the slice of k-algebras over A. We store
+P → Q and Q → A, so that the augmentation P → A is their composite
+by definition. In the two simplicial directions both levels can move
+while the coefficient algebra A stays fixed. Using `Arrow (Over A)`
+directly would give a separate augmentation for P and a commutativity
+proof. Here the composite supplies the scalar action on A for the lower
+forms directly, and `Hom.square` and `Hom.over` imply its compatibility
+with both level maps in `over_left`.
+-/
 
 namespace SHIGURE.Transitivity
 open CategoryTheory
