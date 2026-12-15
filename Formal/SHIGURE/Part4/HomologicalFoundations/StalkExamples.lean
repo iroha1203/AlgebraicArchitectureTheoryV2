@@ -34,4 +34,40 @@ theorem rational_spectrum_regular (y : Spec (CommRingCat.of ℚ)) :
   rw [Scheme.Hom.smoothLocus_eq_top]
   trivial
 
+/-- On the affine line over ℚ the section at zero gives a smooth point
+whose cotangent space over ℚ and local ring both have dimension one. -/
+theorem affine_line_origin :
+    let P := MvPolynomial Unit ℚ
+    let f := Spec.map (CommRingCat.ofHom (algebraMap ℚ P))
+    let s := Spec.map (CommRingCat.ofHom
+      (MvPolynomial.aeval (R := ℚ) (fun _ : Unit => (0 : ℚ))).toRingHom)
+    let y : Spec (CommRingCat.of ℚ) := ⟨⊥, inferInstance⟩
+    let S := (Spec (CommRingCat.of P)).presheaf.stalk (s y)
+    ∃ hr : Function.Bijective (f.residueFieldMap (s y)).hom,
+      letI := Module.compHom (CotangentSpace S) (pointFieldEquiv f (s y) hr).toRingHom
+      Module.finrank ℚ (CotangentSpace S) = 1 ∧ ringKrullDim S = 1 := by
+  intro P f s y S
+  have hs : s ≫ f = 𝟙 _ := by
+    unfold f s
+    rw [← Spec.map_comp, ← Spec.map_id]
+    congr 1
+    ext a
+    exact (MvPolynomial.aeval (R := ℚ) (fun _ : Unit => (0 : ℚ))).commutes a
+  have hr := section_rational f s hs y
+  have hf : Smooth f := by
+    apply HasRingHomProperty.Spec_iff.mpr
+    exact RingHom.smooth_algebraMap.mpr (show Algebra.Smooth ℚ P from ⟨inferInstance, inferInstance⟩)
+  have hdim : ringKrullDim S = 1 := by
+    letI : Algebra P S :=
+      inferInstanceAs (Algebra P ((Spec.structureSheaf P).presheaf.stalk (s y)))
+    letI : IsLocalization.AtPrime S (pointIdeal (fun _ : Unit => (0 : ℚ))) :=
+      inferInstanceAs (IsLocalization.AtPrime
+        ((Spec.structureSheaf P).presheaf.stalk (s y)) (s y).asIdeal)
+    simpa using local_dimension (fun _ : Unit => (0 : ℚ)) S
+  refine ⟨hr, ?_⟩
+  letI := Module.compHom (CotangentSpace S) (pointFieldEquiv f (s y) hr).toRingHom
+  have he := (smooth_iff_regular f (s y) hr).mp (by rw [f.smoothLocus_eq_top]; trivial)
+  rw [show ringKrullDim S = 1 from hdim] at he
+  exact ⟨by exact_mod_cast he, hdim⟩
+
 end SHIGURE.RationalPoint

@@ -18,6 +18,7 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.RationalPoint.essFiniteType_iff_regular,
   SHIGURE.RationalPoint.section_rational,
   SHIGURE.RationalPoint.rational_spectrum_regular,
+  SHIGURE.RationalPoint.affine_line_origin,
   SHIGURE.RationalPoint.baseStalk,
   SHIGURE.RationalPoint.residue_of_isField,
   SHIGURE.RationalPoint.pointFieldEquiv,
