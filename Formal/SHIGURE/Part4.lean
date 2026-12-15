@@ -241,5 +241,10 @@ import Formal.SHIGURE.Part4.HomologicalFoundations.RelativeRow
 import Formal.SHIGURE.Part4.HomologicalFoundations.RelativeTransport
 import Formal.SHIGURE.Part4.HomologicalFoundations.RelativeVert
 import Formal.SHIGURE.Part4.HomologicalFoundations.RelativeZero
+import Formal.SHIGURE.Part4.HomologicalFoundations.ColumnEdges
+import Formal.SHIGURE.Part4.HomologicalFoundations.ColumnExamples
+import Formal.SHIGURE.Part4.HomologicalFoundations.ColumnFill
+import Formal.SHIGURE.Part4.HomologicalFoundations.ColumnFunctor
+import Formal.SHIGURE.Part4.HomologicalFoundations.ColumnKernel
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
