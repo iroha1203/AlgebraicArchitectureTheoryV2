@@ -1,3 +1,4 @@
+import Formal.SHIGURE.AxiomAudit.Part4ForgetLift
 import Formal.SHIGURE.AxiomAudit.Part4MarkedLift
 import Formal.SHIGURE.AxiomAudit.Part4ChangeExcess
 import Formal.SHIGURE.AxiomAudit.Part4ChangeChains
