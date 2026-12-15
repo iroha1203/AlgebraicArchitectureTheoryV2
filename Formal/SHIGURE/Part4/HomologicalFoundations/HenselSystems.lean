@@ -25,7 +25,8 @@ def value (F : ι → MvPolynomial ι R) (a : ι → R) : ι → R := fun i => e
 def jacobian (F : ι → MvPolynomial ι R) (a : ι → R) : Matrix ι ι R :=
   Matrix.of fun i j => eval a (pderiv j (F i))
 
-/-- Entry formula for the Jacobian in C.12. -/
+/-- Normalize a Jacobian entry in C.12 to an evaluated partial derivative.
+The right side contains no Jacobian. -/
 @[simp] theorem jacobian_apply (F : ι → MvPolynomial ι R) (a : ι → R) (i j : ι) :
     jacobian F a i j = eval a (pderiv j (F i)) := rfl
 
