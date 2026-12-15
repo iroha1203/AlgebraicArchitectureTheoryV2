@@ -7,7 +7,10 @@ import Formal.SHIGURE.Part4.DeformationsObstructions.FlatTorComplex
 Implementation notes. First distribute extension over the tensor, then
 lift the first quotient isomorphism to the chosen free resolution and
 apply the second quotient isomorphism termwise. We extend coefficients
-in homological degrees before reindexing degree j as degree −j.
+in homological degrees before reindexing degree j as degree −j. This
+order lets us use complexIso and homologyIso on the original resolution.
+Extending the cochain complex instead would require a separate comparison
+between scalar extension and reindexing.
 -/
 
 noncomputable section
