@@ -16,6 +16,10 @@ abbrev Fixed (n : ℕ) := MvPolynomial Y (stage B (n+1))
 /-- The horizontal faces when all labels have already been identified. -/
 def fixedFace (n i : ℕ) : Fixed B Y (n+1) → Fixed B Y n := poly (face B n i) id
 
+/-- A fixed-label face only applies the ring map to coefficients. -/
+theorem fixedFace_apply (n i : ℕ) (x : Fixed B Y (n+1)) :
+    fixedFace B Y n i x = poly (face B n i) id x := rfl
+
 /-- With the labels fixed, each coefficient can be lifted separately. -/
 def pick (n : ℕ) : MvPolynomial Y B → Fixed B Y n :=
   coeffMap (chosen B (n+1)) (chosen_zero B (n+1))
@@ -26,6 +30,10 @@ def evalRing (n : ℕ) : stage B (n+1) →+* B := (pull B (empty (n+1))).toRingH
 /-- Evaluate the coefficients while keeping the labels fixed. -/
 def project (n : ℕ) : Fixed B Y n → MvPolynomial Y B :=
   poly (evalRing B n) id
+
+/-- The projection evaluates coefficients and leaves variables alone. -/
+theorem project_apply (n : ℕ) (x : Fixed B Y n) :
+    project B Y n x = poly (evalRing B n) id x := rfl
 
 /-- The chosen coefficient lifts are a section. -/
 theorem project_pick (n : ℕ) (x : MvPolynomial Y B) : project B Y n (pick B Y n x) = x := by

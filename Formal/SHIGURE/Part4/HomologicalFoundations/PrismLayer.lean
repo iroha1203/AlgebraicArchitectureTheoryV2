@@ -30,14 +30,16 @@ def restore (r : Retraction d a) (n : ℕ) : Fixed B Y n → Layers B X n :=
 /-- Evaluating the labels commutes with faces. -/
 theorem freeze_action (r : Retraction d a) (n i : ℕ) (hi : i ≤ n+1) (x : Layers B X (n+1)) :
     freeze B a n (action B d n i x) = fixedFace B Y n i (freeze B a (n+1) x) := by
-  unfold freeze action fixedFace
+  rw [action_apply, fixedFace_apply]
+  unfold freeze
   rw [poly_comp, poly_comp, show a n ∘ d n i = a (n+1) from funext (r.aug n i hi)]
   rfl
 
 /-- Restoring the labels commutes with faces. -/
 theorem action_restore (r : Retraction d a) (n i : ℕ) (hi : i ≤ n+1) (x : Fixed B Y (n+1)) :
     action B d n i (restore B d r (n+1) x) = restore B d r n (fixedFace B Y n i x) := by
-  unfold restore action fixedFace
+  rw [action_apply, fixedFace_apply]
+  unfold restore
   rw [poly_comp, poly_comp, show d n i ∘ r.s (n+1) = r.s n from funext (r.face n i hi)]
   rfl
 
@@ -50,8 +52,9 @@ def nextAug (a : ∀ n, X n → Y) (n : ℕ) : Layers B X n → MvPolynomial Y B
 theorem nextAug_eq (a : ∀ n, X n → Y) (n : ℕ) :
     nextAug B a n = project B Y n ∘ freeze B a n := by
   funext x
-  unfold nextAug project freeze
-  rw [Function.comp_apply, poly_comp]
+  rw [Function.comp_apply, project_apply]
+  unfold nextAug freeze
+  rw [poly_comp]
   rfl
 
 /-- Coefficient evaluation is invariant under all faces. -/
@@ -69,7 +72,8 @@ def nextLayer (r : Retraction d a) : Retraction (action B d) (nextAug B a) where
       exact poly_id _
     rw [nextAug_eq, Function.comp_apply, Function.comp_apply, e, project_pick]
   aug n i hi x := by
-    unfold nextAug action
+    rw [action_apply]
+    unfold nextAug
     rw [poly_comp, evalRing_face, show a n ∘ d n i = a (n+1) from funext (r.aug n i hi)]
   face n i hi x := by
     rw [Function.comp_apply, Function.comp_apply, action_restore B d r n i hi, fixedFace_pick _ _ _ _ hi]
@@ -79,7 +83,7 @@ def nextLayer (r : Retraction d a) : Retraction (action B d) (nextAug B a) where
     have e : (fun n => restore B d r n ∘ id ∘ freeze B a n) =
         rename B (X := X) (fun n => r.s n ∘ a n) := by
       funext n x
-      simp only [Function.comp_apply, id_eq, restore, freeze, rename, poly_comp]
+      simp only [Function.comp_apply, id_eq, restore, freeze, rename_apply, poly_comp]
       rfl
     rw [e] at p
     simp only [nextAug_eq]

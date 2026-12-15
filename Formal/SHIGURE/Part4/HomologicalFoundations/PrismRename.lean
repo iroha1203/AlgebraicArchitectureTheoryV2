@@ -8,7 +8,7 @@ import Formal.SHIGURE.Part4.HomologicalFoundations.PrismBasic
 Horizontal faces act by a ring homomorphism on coefficients and by a function
 on labels. Using `eval₂Hom` adds contributions from monomials that become equal.
 The extra degeneracy on coefficients only preserves zero, so we use
-`Finsupp.mapRange` with fixed labels. The example below explains why the
+`Finsupp.mapRange` with fixed labels. The example in PrismExamples explains why the
 coefficient contraction must be separated from the change of labels.
 -/
 
@@ -62,31 +62,5 @@ def coeffMap (v : R → S) (h : v 0 = 0) (p : MvPolynomial X R) : MvPolynomial X
 theorem coeff_coeffMap (v : R → S) (h : v 0 = 0) (p : MvPolynomial X R) (m : X →₀ ℕ) :
     MvPolynomial.coeff m (coeffMap v h p) = v (MvPolynomial.coeff m p) :=
   MvPolynomial.coeff_mapRange v h p m
-
-/-- Merging two labels before squaring coefficients gives linear coefficient four.
-Squaring first gives two, ruling out unrestricted commutation in the prism of C.1. -/
-theorem coeffMap_square_ne_poly :
-    coeffMap (fun z : ℤ => z * z) (zero_mul 0)
-        (poly (RingHom.id ℤ) (fun _ : Bool => ()) (MvPolynomial.X false + MvPolynomial.X true)) ≠
-      poly (RingHom.id ℤ) (fun _ : Bool => ())
-        (coeffMap (fun z : ℤ => z * z) (zero_mul 0) (MvPolynomial.X false + MvPolynomial.X true)) := by
-  have fixed : coeffMap (fun z : ℤ => z * z) (zero_mul 0)
-      (MvPolynomial.X false + MvPolynomial.X true) = MvPolynomial.X false + MvPolynomial.X true := by
-    apply MvPolynomial.ext
-    intro m
-    rw [coeff_coeffMap, MvPolynomial.coeff_add, MvPolynomial.coeff_X', MvPolynomial.coeff_X']
-    by_cases hm : Finsupp.single false 1 = m
-    · have ht : Finsupp.single true 1 ≠ m := by
-        rw [← hm, ne_eq, Finsupp.single_left_inj one_ne_zero]
-        decide
-      rw [if_pos hm, if_neg ht]
-      decide
-    · rw [if_neg hm]
-      split <;> decide
-  rw [fixed, map_add, poly_X, poly_X]
-  intro e
-  have c := congrArg (MvPolynomial.coeff (Finsupp.single () 1)) e
-  rw [coeff_coeffMap, MvPolynomial.coeff_add, MvPolynomial.coeff_X] at c
-  exact (by decide : (1 + 1 : ℤ) * (1 + 1) ≠ 1 + 1) c
 
 end SHIGURE.Transitivity.Prism

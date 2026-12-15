@@ -48,4 +48,36 @@ theorem no_path_zero [Nontrivial A] :
   intro p
   exact one_ne_zero (α := A) (path_vertex f p 1)
 
+/-- On the same initial labels, replacing the augmentation by zero
+precludes every possible section when the target is nonzero. -/
+theorem no_retraction_zero [Nontrivial A] :
+    IsEmpty (Retraction (labelFace f 0) (Y := A) (fun _ _ => 0)) :=
+  ⟨fun r => zero_ne_one (α := A) (r.split 0 1)⟩
+
+/-- Merging two labels before squaring coefficients gives linear coefficient four.
+Squaring first gives two, ruling out unrestricted commutation in the prism of C.1. -/
+theorem coeffMap_square_ne_poly :
+    coeffMap (fun z : ℤ => z * z) (zero_mul 0)
+        (poly (RingHom.id ℤ) (fun _ : Bool => ()) (MvPolynomial.X false + MvPolynomial.X true)) ≠
+      poly (RingHom.id ℤ) (fun _ : Bool => ())
+        (coeffMap (fun z : ℤ => z * z) (zero_mul 0) (MvPolynomial.X false + MvPolynomial.X true)) := by
+  have fixed : coeffMap (fun z : ℤ => z * z) (zero_mul 0)
+      (MvPolynomial.X false + MvPolynomial.X true) = MvPolynomial.X false + MvPolynomial.X true := by
+    apply MvPolynomial.ext
+    intro m
+    rw [coeff_coeffMap, MvPolynomial.coeff_add, MvPolynomial.coeff_X', MvPolynomial.coeff_X']
+    by_cases hm : Finsupp.single false 1 = m
+    · have ht : Finsupp.single true 1 ≠ m := by
+        rw [← hm, ne_eq, Finsupp.single_left_inj one_ne_zero]
+        decide
+      rw [if_pos hm, if_neg ht]
+      decide
+    · rw [if_neg hm]
+      split <;> decide
+  rw [fixed, map_add, poly_X, poly_X]
+  intro e
+  have c := congrArg (MvPolynomial.coeff (Finsupp.single () 1)) e
+  rw [coeff_coeffMap, MvPolynomial.coeff_add, MvPolynomial.coeff_X] at c
+  exact (by decide : (1 + 1 : ℤ) * (1 + 1) ≠ 1 + 1) c
+
 end SHIGURE.Transitivity.Prism
