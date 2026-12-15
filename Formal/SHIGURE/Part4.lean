@@ -335,5 +335,12 @@ import Formal.SHIGURE.Part4.DeformationsObstructions.ExtendQuotExample
 import Formal.SHIGURE.Part4.DeformationsObstructions.ExtendQuotIdeal
 import Formal.SHIGURE.Part4.DeformationsObstructions.ExtendQuotKernel
 import Formal.SHIGURE.Part4.DeformationsObstructions.ExtendQuotSquare
+import Formal.SHIGURE.Part4.DeformationsObstructions.ChangeChainsAugment
+import Formal.SHIGURE.Part4.DeformationsObstructions.ChangeChainsDegrees
+import Formal.SHIGURE.Part4.DeformationsObstructions.ChangeChainsExample
+import Formal.SHIGURE.Part4.DeformationsObstructions.ChangeChainsHomology
+import Formal.SHIGURE.Part4.DeformationsObstructions.ChangeChainsModel
+import Formal.SHIGURE.Part4.DeformationsObstructions.ChangeChainsSingle
+import Formal.SHIGURE.Part4.DeformationsObstructions.ChangeChainsZero
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
