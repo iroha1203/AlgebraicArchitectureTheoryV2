@@ -205,5 +205,12 @@ import Formal.SHIGURE.Part4.HomologicalFoundations.AssemblyKernel
 import Formal.SHIGURE.Part4.HomologicalFoundations.AssemblyLift
 import Formal.SHIGURE.Part4.HomologicalFoundations.AssemblyLower
 import Formal.SHIGURE.Part4.HomologicalFoundations.AssemblyStep
+import Formal.SHIGURE.Part4.HomologicalFoundations.BaseChain
+import Formal.SHIGURE.Part4.HomologicalFoundations.BaseDerived
+import Formal.SHIGURE.Part4.HomologicalFoundations.BaseExamples
+import Formal.SHIGURE.Part4.HomologicalFoundations.BaseInteger
+import Formal.SHIGURE.Part4.HomologicalFoundations.BaseModel
+import Formal.SHIGURE.Part4.HomologicalFoundations.BaseNatural
+import Formal.SHIGURE.Part4.HomologicalFoundations.BaseRow
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
