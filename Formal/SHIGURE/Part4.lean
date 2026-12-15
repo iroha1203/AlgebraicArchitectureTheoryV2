@@ -20,5 +20,14 @@ import Formal.SHIGURE.Part4.HomologicalFoundations.HenselExamples
 import Formal.SHIGURE.Part4.HomologicalFoundations.HenselSystems
 import Formal.SHIGURE.Part4.HomologicalFoundations.NewtonIteration
 import Formal.SHIGURE.Part4.HomologicalFoundations.NewtonLimit
+import Formal.SHIGURE.Part4.HomologicalFoundations.FittingComparison
+import Formal.SHIGURE.Part4.HomologicalFoundations.FittingExamples
+import Formal.SHIGURE.Part4.HomologicalFoundations.FittingIdeal
+import Formal.SHIGURE.Part4.HomologicalFoundations.MinorEquiv
+import Formal.SHIGURE.Part4.HomologicalFoundations.MinorExtend
+import Formal.SHIGURE.Part4.HomologicalFoundations.MinorIdeal
+import Formal.SHIGURE.Part4.HomologicalFoundations.MinorProduct
+import Formal.SHIGURE.Part4.HomologicalFoundations.MinorStabilize
+import Formal.SHIGURE.Part4.HomologicalFoundations.MinorTensor
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
