@@ -194,5 +194,16 @@ import Formal.SHIGURE.Part4.HomologicalFoundations.GridResolution
 import Formal.SHIGURE.Part4.HomologicalFoundations.GridShort
 import Formal.SHIGURE.Part4.HomologicalFoundations.GridSingle
 import Formal.SHIGURE.Part4.HomologicalFoundations.GridTotal
+import Formal.SHIGURE.Part4.HomologicalFoundations.AssemblyAugment
+import Formal.SHIGURE.Part4.HomologicalFoundations.AssemblyCollapse
+import Formal.SHIGURE.Part4.HomologicalFoundations.AssemblyConstant
+import Formal.SHIGURE.Part4.HomologicalFoundations.AssemblyEdge
+import Formal.SHIGURE.Part4.HomologicalFoundations.AssemblyExamples
+import Formal.SHIGURE.Part4.HomologicalFoundations.AssemblyFill
+import Formal.SHIGURE.Part4.HomologicalFoundations.AssemblyFlip
+import Formal.SHIGURE.Part4.HomologicalFoundations.AssemblyKernel
+import Formal.SHIGURE.Part4.HomologicalFoundations.AssemblyLift
+import Formal.SHIGURE.Part4.HomologicalFoundations.AssemblyLower
+import Formal.SHIGURE.Part4.HomologicalFoundations.AssemblyStep
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
