@@ -99,5 +99,13 @@ import Formal.SHIGURE.Part4.HomologicalFoundations.CotangentForms
 import Formal.SHIGURE.Part4.HomologicalFoundations.CotangentKProjective
 import Formal.SHIGURE.Part4.HomologicalFoundations.CotangentStage
 import Formal.SHIGURE.Part4.HomologicalFoundations.CotangentTerms
+import Formal.SHIGURE.Part4.HomologicalFoundations.TruncatedComplex
+import Formal.SHIGURE.Part4.HomologicalFoundations.TruncatedDifferential
+import Formal.SHIGURE.Part4.HomologicalFoundations.TruncatedExact
+import Formal.SHIGURE.Part4.HomologicalFoundations.TruncatedExamples
+import Formal.SHIGURE.Part4.HomologicalFoundations.TruncatedFace
+import Formal.SHIGURE.Part4.HomologicalFoundations.TruncatedLift
+import Formal.SHIGURE.Part4.HomologicalFoundations.TruncatedSquare
+import Formal.SHIGURE.Part4.HomologicalFoundations.TruncatedSurjection
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
