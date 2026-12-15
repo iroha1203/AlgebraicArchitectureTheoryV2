@@ -313,5 +313,12 @@ import Formal.SHIGURE.Part4.DeformationsObstructions.JointExamples
 import Formal.SHIGURE.Part4.DeformationsObstructions.JointFamily
 import Formal.SHIGURE.Part4.DeformationsObstructions.JointGenerators
 import Formal.SHIGURE.Part4.DeformationsObstructions.JointPoints
+import Formal.SHIGURE.Part4.DeformationsObstructions.FlatTorComplex
+import Formal.SHIGURE.Part4.DeformationsObstructions.FlatTorExamples
+import Formal.SHIGURE.Part4.DeformationsObstructions.FlatTorFirst
+import Formal.SHIGURE.Part4.DeformationsObstructions.FlatTorHomology
+import Formal.SHIGURE.Part4.DeformationsObstructions.FlatTorProduct
+import Formal.SHIGURE.Part4.DeformationsObstructions.FlatTorResolution
+import Formal.SHIGURE.Part4.DeformationsObstructions.FlatTorSecond
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
