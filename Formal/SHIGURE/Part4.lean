@@ -184,8 +184,11 @@ import Formal.SHIGURE.Part4.HomologicalFoundations.VaryFunctor
 import Formal.SHIGURE.Part4.HomologicalFoundations.VaryStage
 import Formal.SHIGURE.Part4.HomologicalFoundations.GridAlternating
 import Formal.SHIGURE.Part4.HomologicalFoundations.GridBasic
+import Formal.SHIGURE.Part4.HomologicalFoundations.GridCompare
+import Formal.SHIGURE.Part4.HomologicalFoundations.GridComparisonD
 import Formal.SHIGURE.Part4.HomologicalFoundations.GridExact
 import Formal.SHIGURE.Part4.HomologicalFoundations.GridExamples
+import Formal.SHIGURE.Part4.HomologicalFoundations.GridIso
 import Formal.SHIGURE.Part4.HomologicalFoundations.GridMap
 import Formal.SHIGURE.Part4.HomologicalFoundations.GridResolution
 import Formal.SHIGURE.Part4.HomologicalFoundations.GridShort

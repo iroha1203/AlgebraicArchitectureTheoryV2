@@ -1,8 +1,11 @@
 import Formal.SHIGURE.AssertStandardAxioms
 import Formal.SHIGURE.Part4.HomologicalFoundations.GridAlternating
 import Formal.SHIGURE.Part4.HomologicalFoundations.GridBasic
+import Formal.SHIGURE.Part4.HomologicalFoundations.GridCompare
+import Formal.SHIGURE.Part4.HomologicalFoundations.GridComparisonD
 import Formal.SHIGURE.Part4.HomologicalFoundations.GridExact
 import Formal.SHIGURE.Part4.HomologicalFoundations.GridExamples
+import Formal.SHIGURE.Part4.HomologicalFoundations.GridIso
 import Formal.SHIGURE.Part4.HomologicalFoundations.GridMap
 import Formal.SHIGURE.Part4.HomologicalFoundations.GridResolution
 import Formal.SHIGURE.Part4.HomologicalFoundations.GridShort
@@ -31,12 +34,26 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Transitivity.Grid.vv,
   SHIGURE.Transitivity.Grid.hv,
   SHIGURE.Transitivity.Grid.diagonal,
+  SHIGURE.Transitivity.Grid.singleLinear,
+  SHIGURE.Transitivity.Grid.compare,
+  SHIGURE.Transitivity.Grid.ι_compare,
+  SHIGURE.Transitivity.Grid.collect,
+  SHIGURE.Transitivity.Grid.collect_apply,
+  SHIGURE.Transitivity.Grid.collect_single,
+  SHIGURE.Transitivity.Grid.coordinate,
+  SHIGURE.Transitivity.Grid.collect_compare_apply,
+  SHIGURE.Transitivity.Grid.compareIso,
+  SHIGURE.Transitivity.Grid.compare_horizontal,
+  SHIGURE.Transitivity.Grid.compare_vertical,
   SHIGURE.Transitivity.Grid.onDiagonal_injective,
   SHIGURE.Transitivity.Grid.diagonal_lift,
   SHIGURE.Transitivity.Grid.onDiagonal_surjective,
   SHIGURE.Transitivity.Grid.onDiagonal_exact,
   SHIGURE.Transitivity.Grid.total_separates,
   SHIGURE.Transitivity.total_projection_separates,
+  SHIGURE.Transitivity.Grid.compare_d,
+  SHIGURE.Transitivity.Grid.totalIso,
+  SHIGURE.Transitivity.Grid.totalIso_ι,
   SHIGURE.Transitivity.Grid.component,
   SHIGURE.Transitivity.Grid.component_h,
   SHIGURE.Transitivity.Grid.component_v,
