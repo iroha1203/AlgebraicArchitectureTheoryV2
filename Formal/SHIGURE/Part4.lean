@@ -41,5 +41,14 @@ import Formal.SHIGURE.Part4.HomologicalFoundations.TorLow
 import Formal.SHIGURE.Part4.HomologicalFoundations.TorRepresentative
 import Formal.SHIGURE.Part4.HomologicalFoundations.TorSequence
 import Formal.SHIGURE.Part4.HomologicalFoundations.TorZero
+import Formal.SHIGURE.Part4.HomologicalFoundations.IntersectionCoker
+import Formal.SHIGURE.Part4.HomologicalFoundations.IntersectionExamples
+import Formal.SHIGURE.Part4.HomologicalFoundations.IntersectionGain
+import Formal.SHIGURE.Part4.HomologicalFoundations.IntersectionKernel
+import Formal.SHIGURE.Part4.HomologicalFoundations.IntersectionMap
+import Formal.SHIGURE.Part4.HomologicalFoundations.IntersectionNatural
+import Formal.SHIGURE.Part4.HomologicalFoundations.IntersectionPair
+import Formal.SHIGURE.Part4.HomologicalFoundations.IntersectionScalar
+import Formal.SHIGURE.Part4.HomologicalFoundations.IntersectionTor
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
