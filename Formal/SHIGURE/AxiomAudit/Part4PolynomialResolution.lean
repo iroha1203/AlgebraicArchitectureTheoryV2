@@ -3,6 +3,7 @@ import Formal.SHIGURE.Part4.HomologicalFoundations.PolynomialAction
 import Formal.SHIGURE.Part4.HomologicalFoundations.PolynomialCut
 import Formal.SHIGURE.Part4.HomologicalFoundations.PolynomialCycles
 import Formal.SHIGURE.Part4.HomologicalFoundations.PolynomialExact
+import Formal.SHIGURE.Part4.HomologicalFoundations.PolynomialExamples
 import Formal.SHIGURE.Part4.HomologicalFoundations.PolynomialExtra
 import Formal.SHIGURE.Part4.HomologicalFoundations.PolynomialFaces
 import Formal.SHIGURE.Part4.HomologicalFoundations.PolynomialGenerators
@@ -50,6 +51,7 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.PolynomialResolution.underlying,
   SHIGURE.PolynomialResolution.modules,
   SHIGURE.PolynomialResolution.extra,
+  SHIGURE.PolynomialResolution.integer_zero_name_lift,
   SHIGURE.PolynomialResolution.cut_delta_zero,
   SHIGURE.PolynomialResolution.cut_delta_one,
   SHIGURE.PolynomialResolution.cut_delta_succ,

@@ -79,6 +79,7 @@ import Formal.SHIGURE.Part4.HomologicalFoundations.PolynomialAction
 import Formal.SHIGURE.Part4.HomologicalFoundations.PolynomialCut
 import Formal.SHIGURE.Part4.HomologicalFoundations.PolynomialCycles
 import Formal.SHIGURE.Part4.HomologicalFoundations.PolynomialExact
+import Formal.SHIGURE.Part4.HomologicalFoundations.PolynomialExamples
 import Formal.SHIGURE.Part4.HomologicalFoundations.PolynomialExtra
 import Formal.SHIGURE.Part4.HomologicalFoundations.PolynomialFaces
 import Formal.SHIGURE.Part4.HomologicalFoundations.PolynomialGenerators
