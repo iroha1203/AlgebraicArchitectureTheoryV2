@@ -50,6 +50,7 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Koszul.free_terms,
   SHIGURE.Koszul.augmentation_quasiIso,
   SHIGURE.Koszul.quotientResolution,
+  SHIGURE.Koszul.quotientResolution_complex,
   SHIGURE.Koszul.tor_vanish
 ]
 
