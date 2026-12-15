@@ -63,5 +63,12 @@ import Formal.SHIGURE.Part4.HomologicalFoundations.NaiveDual
 import Formal.SHIGURE.Part4.HomologicalFoundations.NaiveExamples
 import Formal.SHIGURE.Part4.HomologicalFoundations.NaivePolynomial
 import Formal.SHIGURE.Part4.HomologicalFoundations.NaivePull
+import Formal.SHIGURE.Part4.HomologicalFoundations.SquareClass
+import Formal.SHIGURE.Part4.HomologicalFoundations.SquareCorrection
+import Formal.SHIGURE.Part4.HomologicalFoundations.SquareDescent
+import Formal.SHIGURE.Part4.HomologicalFoundations.SquareExamples
+import Formal.SHIGURE.Part4.HomologicalFoundations.SquareKernel
+import Formal.SHIGURE.Part4.HomologicalFoundations.SquarePoint
+import Formal.SHIGURE.Part4.HomologicalFoundations.SquareTorsor
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
