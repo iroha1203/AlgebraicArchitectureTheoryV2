@@ -3,7 +3,7 @@ import Formal.SHIGURE.Part4.HomologicalFoundations.TruncatedFace
 /-!
 # An algebra section for free algebras (Appendix C.1)
 
-The map taking an element to its name does not preserve zero. Naming
+For a nontrivial base ring, naming does not preserve zero. Naming
 just the variables and extending by substitution gives an algebra map.
 Iterate the free algebra functor on this section for the last extra degeneracy.
 -/
@@ -27,7 +27,7 @@ theorem freeSection_spec :
   rw [AlgHom.comp_apply, freeSection, aeval_X, evaluate_name]
   rfl
 
-/-- Even on the polynomial algebra, this section differs from the set section. -/
+/-- Over a nontrivial base ring the two sections differ even at zero. -/
 theorem freeSection_ne [Nontrivial k] :
     freeSection k ι 0 ≠ name (CommAlgCat.of k (MvPolynomial ι k)) 0 0 := by
   rw [map_zero]

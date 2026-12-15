@@ -1,5 +1,6 @@
 import Formal.SHIGURE.AssertStandardAxioms
 import Formal.SHIGURE.Part4.HomologicalFoundations.FreeAlgebraComparison
+import Formal.SHIGURE.Part4.HomologicalFoundations.FreeAlgebraExamples
 import Formal.SHIGURE.Part4.HomologicalFoundations.FreeAlgebraForms
 import Formal.SHIGURE.Part4.HomologicalFoundations.FreeAlgebraPositive
 import Formal.SHIGURE.Part4.HomologicalFoundations.FreeAlgebraSection
