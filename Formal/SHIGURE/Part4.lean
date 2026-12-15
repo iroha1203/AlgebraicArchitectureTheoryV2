@@ -143,5 +143,12 @@ import Formal.SHIGURE.Part4.HomologicalFoundations.RegularLocalExamples
 import Formal.SHIGURE.Part4.HomologicalFoundations.RegularLocalPrime
 import Formal.SHIGURE.Part4.HomologicalFoundations.RegularLocalRigidity
 import Formal.SHIGURE.Part4.HomologicalFoundations.RegularLocalStep
+import Formal.SHIGURE.Part4.HomologicalFoundations.RegularQuotientBase
+import Formal.SHIGURE.Part4.HomologicalFoundations.RegularQuotientCriterion
+import Formal.SHIGURE.Part4.HomologicalFoundations.RegularQuotientDrop
+import Formal.SHIGURE.Part4.HomologicalFoundations.RegularQuotientExamples
+import Formal.SHIGURE.Part4.HomologicalFoundations.RegularQuotientMap
+import Formal.SHIGURE.Part4.HomologicalFoundations.RegularQuotientParameter
+import Formal.SHIGURE.Part4.HomologicalFoundations.RegularQuotientSquare
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
