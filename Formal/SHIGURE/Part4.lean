@@ -157,5 +157,11 @@ import Formal.SHIGURE.Part4.HomologicalFoundations.JacobianExamples
 import Formal.SHIGURE.Part4.HomologicalFoundations.JacobianPolynomial
 import Formal.SHIGURE.Part4.HomologicalFoundations.JacobianResidue
 import Formal.SHIGURE.Part4.HomologicalFoundations.JacobianTensor
+import Formal.SHIGURE.Part4.HomologicalFoundations.StalkAlgebra
+import Formal.SHIGURE.Part4.HomologicalFoundations.StalkExamples
+import Formal.SHIGURE.Part4.HomologicalFoundations.StalkField
+import Formal.SHIGURE.Part4.HomologicalFoundations.StalkPresentation
+import Formal.SHIGURE.Part4.HomologicalFoundations.StalkScalars
+import Formal.SHIGURE.Part4.HomologicalFoundations.StalkSmooth
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
