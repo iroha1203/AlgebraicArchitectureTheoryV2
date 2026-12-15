@@ -294,5 +294,13 @@ import Formal.SHIGURE.Part4.DeformationsObstructions.QuotTorAugment
 import Formal.SHIGURE.Part4.DeformationsObstructions.QuotTorCriterion
 import Formal.SHIGURE.Part4.DeformationsObstructions.QuotTorExamples
 import Formal.SHIGURE.Part4.DeformationsObstructions.QuotTorModel
+import Formal.SHIGURE.Part4.DeformationsObstructions.CrossCover
+import Formal.SHIGURE.Part4.DeformationsObstructions.CrossDelta
+import Formal.SHIGURE.Part4.DeformationsObstructions.CrossExamples
+import Formal.SHIGURE.Part4.DeformationsObstructions.CrossFlat
+import Formal.SHIGURE.Part4.DeformationsObstructions.CrossIso
+import Formal.SHIGURE.Part4.DeformationsObstructions.CrossRange
+import Formal.SHIGURE.Part4.DeformationsObstructions.CrossSufficient
+import Formal.SHIGURE.Part4.DeformationsObstructions.CrossTensor
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
