@@ -348,5 +348,13 @@ import Formal.SHIGURE.Part4.DeformationsObstructions.ChangeExcessExample
 import Formal.SHIGURE.Part4.DeformationsObstructions.ChangeExcessFamily
 import Formal.SHIGURE.Part4.DeformationsObstructions.ChangeExcessModel
 import Formal.SHIGURE.Part4.DeformationsObstructions.ChangeExcessTensor
+import Formal.SHIGURE.Part4.DeformationsObstructions.MarkedLiftExamples
+import Formal.SHIGURE.Part4.DeformationsObstructions.MarkedLiftFiber
+import Formal.SHIGURE.Part4.DeformationsObstructions.MarkedLiftInverse
+import Formal.SHIGURE.Part4.DeformationsObstructions.MarkedLiftNatural
+import Formal.SHIGURE.Part4.DeformationsObstructions.MarkedLiftObstruction
+import Formal.SHIGURE.Part4.DeformationsObstructions.MarkedLiftQuadratic
+import Formal.SHIGURE.Part4.DeformationsObstructions.MarkedLiftTorsor
+import Formal.SHIGURE.Part4.DeformationsObstructions.MarkedLiftTransport
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
