@@ -1,3 +1,4 @@
+import Formal.SHIGURE.AxiomAudit.Part4FreeAlgebra
 import Formal.SHIGURE.AxiomAudit.Part4LowExt
 import Formal.SHIGURE.AxiomAudit.Part4DerivedComparison
 import Formal.SHIGURE.AxiomAudit.Part4Truncation
