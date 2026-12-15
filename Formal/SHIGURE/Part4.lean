@@ -127,5 +127,10 @@ import Formal.SHIGURE.Part4.HomologicalFoundations.FreeAlgebraForms
 import Formal.SHIGURE.Part4.HomologicalFoundations.FreeAlgebraPositive
 import Formal.SHIGURE.Part4.HomologicalFoundations.FreeAlgebraSection
 import Formal.SHIGURE.Part4.HomologicalFoundations.FreeAlgebraZero
+import Formal.SHIGURE.Part4.HomologicalFoundations.RationalDimension
+import Formal.SHIGURE.Part4.HomologicalFoundations.RationalExamples
+import Formal.SHIGURE.Part4.HomologicalFoundations.RationalHeight
+import Formal.SHIGURE.Part4.HomologicalFoundations.RationalQuotient
+import Formal.SHIGURE.Part4.HomologicalFoundations.RationalRegular
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
