@@ -302,5 +302,10 @@ import Formal.SHIGURE.Part4.DeformationsObstructions.CrossIso
 import Formal.SHIGURE.Part4.DeformationsObstructions.CrossRange
 import Formal.SHIGURE.Part4.DeformationsObstructions.CrossSufficient
 import Formal.SHIGURE.Part4.DeformationsObstructions.CrossTensor
+import Formal.SHIGURE.Part4.DeformationsObstructions.AxesClassical
+import Formal.SHIGURE.Part4.DeformationsObstructions.AxesKoszul
+import Formal.SHIGURE.Part4.DeformationsObstructions.AxesPlane
+import Formal.SHIGURE.Part4.DeformationsObstructions.AxesPoint
+import Formal.SHIGURE.Part4.DeformationsObstructions.AxesTor
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
