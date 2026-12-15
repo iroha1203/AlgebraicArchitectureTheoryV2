@@ -34,5 +34,12 @@ import Formal.SHIGURE.Part4.HomologicalFoundations.FreeResolution
 import Formal.SHIGURE.Part4.HomologicalFoundations.LiftDifference
 import Formal.SHIGURE.Part4.HomologicalFoundations.TorComparison
 import Formal.SHIGURE.Part4.HomologicalFoundations.TorModel
+import Formal.SHIGURE.Part4.HomologicalFoundations.TorChange
+import Formal.SHIGURE.Part4.HomologicalFoundations.TorExact
+import Formal.SHIGURE.Part4.HomologicalFoundations.TorExamples
+import Formal.SHIGURE.Part4.HomologicalFoundations.TorLow
+import Formal.SHIGURE.Part4.HomologicalFoundations.TorRepresentative
+import Formal.SHIGURE.Part4.HomologicalFoundations.TorSequence
+import Formal.SHIGURE.Part4.HomologicalFoundations.TorZero
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
