@@ -1,3 +1,4 @@
+import Formal.SHIGURE.AxiomAudit.Part4RegularQuotient
 import Formal.SHIGURE.AxiomAudit.Part4RegularLocal
 import Formal.SHIGURE.AxiomAudit.Part4Rational
 import Formal.SHIGURE.AxiomAudit.Part4FreeAlgebra
