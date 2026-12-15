@@ -182,5 +182,14 @@ import Formal.SHIGURE.Part4.HomologicalFoundations.VaryAction
 import Formal.SHIGURE.Part4.HomologicalFoundations.VaryExamples
 import Formal.SHIGURE.Part4.HomologicalFoundations.VaryFunctor
 import Formal.SHIGURE.Part4.HomologicalFoundations.VaryStage
+import Formal.SHIGURE.Part4.HomologicalFoundations.GridAlternating
+import Formal.SHIGURE.Part4.HomologicalFoundations.GridBasic
+import Formal.SHIGURE.Part4.HomologicalFoundations.GridExact
+import Formal.SHIGURE.Part4.HomologicalFoundations.GridExamples
+import Formal.SHIGURE.Part4.HomologicalFoundations.GridMap
+import Formal.SHIGURE.Part4.HomologicalFoundations.GridResolution
+import Formal.SHIGURE.Part4.HomologicalFoundations.GridShort
+import Formal.SHIGURE.Part4.HomologicalFoundations.GridSingle
+import Formal.SHIGURE.Part4.HomologicalFoundations.GridTotal
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
