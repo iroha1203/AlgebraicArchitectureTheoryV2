@@ -212,5 +212,17 @@ import Formal.SHIGURE.Part4.HomologicalFoundations.BaseInteger
 import Formal.SHIGURE.Part4.HomologicalFoundations.BaseModel
 import Formal.SHIGURE.Part4.HomologicalFoundations.BaseNatural
 import Formal.SHIGURE.Part4.HomologicalFoundations.BaseRow
+import Formal.SHIGURE.Part4.HomologicalFoundations.PrismBasic
+import Formal.SHIGURE.Part4.HomologicalFoundations.PrismCone
+import Formal.SHIGURE.Part4.HomologicalFoundations.PrismExamples
+import Formal.SHIGURE.Part4.HomologicalFoundations.PrismFixed
+import Formal.SHIGURE.Part4.HomologicalFoundations.PrismHorizontal
+import Formal.SHIGURE.Part4.HomologicalFoundations.PrismLayer
+import Formal.SHIGURE.Part4.HomologicalFoundations.PrismMove
+import Formal.SHIGURE.Part4.HomologicalFoundations.PrismPoint
+import Formal.SHIGURE.Part4.HomologicalFoundations.PrismRename
+import Formal.SHIGURE.Part4.HomologicalFoundations.PrismSigma
+import Formal.SHIGURE.Part4.HomologicalFoundations.PrismThrough
+import Formal.SHIGURE.Part4.HomologicalFoundations.PrismWalls
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/

@@ -1,3 +1,4 @@
+import Formal.SHIGURE.AxiomAudit.Part4Prism
 import Formal.SHIGURE.AxiomAudit.Part4Base
 import Formal.SHIGURE.AxiomAudit.Part4Assembly
 import Formal.SHIGURE.AxiomAudit.Part4Grid
