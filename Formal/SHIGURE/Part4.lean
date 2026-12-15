@@ -254,5 +254,14 @@ import Formal.SHIGURE.Part4.HomologicalFoundations.ThirdInsert
 import Formal.SHIGURE.Part4.HomologicalFoundations.ThirdPair
 import Formal.SHIGURE.Part4.HomologicalFoundations.ThirdSection
 import Formal.SHIGURE.Part4.HomologicalFoundations.ThirdStage
+import Formal.SHIGURE.Part4.HomologicalFoundations.RelabelAction
+import Formal.SHIGURE.Part4.HomologicalFoundations.RelabelAxis
+import Formal.SHIGURE.Part4.HomologicalFoundations.RelabelColumn
+import Formal.SHIGURE.Part4.HomologicalFoundations.RelabelExact
+import Formal.SHIGURE.Part4.HomologicalFoundations.RelabelFace
+import Formal.SHIGURE.Part4.HomologicalFoundations.RelabelOver
+import Formal.SHIGURE.Part4.HomologicalFoundations.RelabelPositive
+import Formal.SHIGURE.Part4.HomologicalFoundations.RelabelStage
+import Formal.SHIGURE.Part4.HomologicalFoundations.RelabelVertex
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
