@@ -121,5 +121,10 @@ import Formal.SHIGURE.Part4.HomologicalFoundations.LowExtQuotient
 import Formal.SHIGURE.Part4.HomologicalFoundations.LowExtResidual
 import Formal.SHIGURE.Part4.HomologicalFoundations.LowExtVanishing
 import Formal.SHIGURE.Part4.HomologicalFoundations.LowExtZero
+import Formal.SHIGURE.Part4.HomologicalFoundations.FreeAlgebraComparison
+import Formal.SHIGURE.Part4.HomologicalFoundations.FreeAlgebraForms
+import Formal.SHIGURE.Part4.HomologicalFoundations.FreeAlgebraPositive
+import Formal.SHIGURE.Part4.HomologicalFoundations.FreeAlgebraSection
+import Formal.SHIGURE.Part4.HomologicalFoundations.FreeAlgebraZero
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
