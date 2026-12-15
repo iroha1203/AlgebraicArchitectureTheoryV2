@@ -1,3 +1,4 @@
+import Formal.SHIGURE.AxiomAudit.Part4Support
 import Formal.SHIGURE.AxiomAudit.Part4Triangle
 import Formal.SHIGURE.AxiomAudit.Part4Bridge
 import Formal.SHIGURE.AxiomAudit.Part4Relabel
