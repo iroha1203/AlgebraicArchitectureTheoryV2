@@ -150,5 +150,12 @@ import Formal.SHIGURE.Part4.HomologicalFoundations.RegularQuotientExamples
 import Formal.SHIGURE.Part4.HomologicalFoundations.RegularQuotientMap
 import Formal.SHIGURE.Part4.HomologicalFoundations.RegularQuotientParameter
 import Formal.SHIGURE.Part4.HomologicalFoundations.RegularQuotientSquare
+import Formal.SHIGURE.Part4.HomologicalFoundations.JacobianAmbient
+import Formal.SHIGURE.Part4.HomologicalFoundations.JacobianCriterion
+import Formal.SHIGURE.Part4.HomologicalFoundations.JacobianDifferential
+import Formal.SHIGURE.Part4.HomologicalFoundations.JacobianExamples
+import Formal.SHIGURE.Part4.HomologicalFoundations.JacobianPolynomial
+import Formal.SHIGURE.Part4.HomologicalFoundations.JacobianResidue
+import Formal.SHIGURE.Part4.HomologicalFoundations.JacobianTensor
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
