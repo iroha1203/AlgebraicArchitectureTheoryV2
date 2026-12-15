@@ -30,6 +30,7 @@ def differential : ∀ n, term P (n+1) ⟶ term P n
   | 0 => ModuleCat.ofHom P.cotangentComplex
   | _+1 => 0
 
+/-- In (C.1) the higher of any two consecutive differentials is zero. -/
 private theorem square (n : ℕ) : differential P (n+1) ≫ differential P n = 0 := by
   rw [differential, zero_comp]
 
