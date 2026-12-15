@@ -62,6 +62,6 @@ theorem fittingIdeal_baseChange (R : Type u) [CommRing R] (S : Type w) [CommRing
     fittingIdeal S (S ⊗[R] M) i = Ideal.map (algebraMap R S) (fittingIdeal R M i) := by
   obtain ⟨_, _, D, p, hp, hd⟩ := exists_presentation R M
   obtain ⟨q, hq, he⟩ := presentation_baseChange S D p hp hd
-  rw [fittingIdeal_eq _ q hq he, fittingIdeal_eq D p hp hd, ofMatrix, ofMatrix, minors_map]
+  rw [fittingIdeal_eq _ q hq he, fittingIdeal_eq D p hp hd, ofMatrix_eq_minors, ofMatrix_eq_minors, minors_map]
 
 end SHIGURE.Fitting

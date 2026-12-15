@@ -45,7 +45,7 @@ theorem presentation_independent [Fintype n] [Fintype b]
   obtain ⟨e, h⟩ := compare_covers hp hq
   let p' := p.comp ((LinearMap.fst R _ _).comp f.toLinearMap)
   let q' := q.comp ((LinearMap.fst R _ _).comp g.toLinearMap)
-  rw [← hi i, ← hj i, ofMatrix, ofMatrix, hcard, hcard', Nat.add_comm (Fintype.card a)]
+  rw [← hi i, ← hj i, ofMatrix_eq_minors, ofMatrix_eq_minors, hcard, hcard', Nat.add_comm (Fintype.card a)]
   apply minors_of_equiv (p := p') (q := q') hd' he' (f.trans (e.trans g.symm))
   intro v
   change q (g (g.symm (e (f v)))).1 = p (f v).1

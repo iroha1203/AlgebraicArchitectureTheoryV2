@@ -37,6 +37,11 @@ theorem minors_le {D : Matrix m n R} {k : ℕ} {I : Ideal R}
 def ofMatrix [Fintype m] (D : Matrix m n R) (i : ℕ) : Ideal R :=
   minors D (Fintype.card m - i)
 
+/-- Compute the ideal of a presentation at any index by the minor order
+of C.11, including the truncation at zero. -/
+theorem ofMatrix_eq_minors [Fintype m] (D : Matrix m n R) (i : ℕ) :
+    ofMatrix D i = minors D (Fintype.card m - i) := rfl
+
 /-- At order zero the empty minor generates the whole ring. -/
 theorem minors_zero (D : Matrix m n R) : minors D 0 = ⊤ := by
   apply (Ideal.eq_top_iff_one _).mpr
@@ -107,16 +112,5 @@ theorem singleton (t : R) :
   · rw [Ideal.span_singleton_le_iff_mem]
     simpa only [det_fin_one, submatrix_apply, of_apply] using
       minor_mem (Matrix.of (fun _ _ : Fin 1 => t)) (id : Fin 1 → Fin 1) id
-
-/-- A unit relation already makes the zeroth ideal full. -/
-theorem unit_relation (R : Type u) [CommRing R] :
-    ofMatrix (Matrix.of (fun _ _ : Fin 1 => (1 : R))) 0 = ⊤ := by
-  rw [singleton, Ideal.span_singleton_one]
-
-/-- A zero relation on one generator does not make the zeroth ideal full. -/
-theorem zero_relation (R : Type u) [CommRing R] [Nontrivial R] :
-    ofMatrix (Matrix.of (fun _ _ : Fin 1 => (0 : R))) 0 ≠ ⊤ := by
-  rw [singleton, Ideal.span_singleton_eq_bot.mpr rfl]
-  exact bot_ne_top
 
 end SHIGURE.Fitting

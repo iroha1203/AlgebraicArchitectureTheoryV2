@@ -57,7 +57,7 @@ theorem exact_extend [Fintype n] {D : Matrix m n R} {p : (m → R) →ₗ[R] M}
 when both orders truncate to zero. -/
 theorem ofMatrix_extend [Fintype m] (D : Matrix m n R) (i : ℕ) :
     ofMatrix (extend D) i = ofMatrix D i := by
-  rw [ofMatrix, ofMatrix, Fintype.card_option]
+  rw [ofMatrix_eq_minors, ofMatrix_eq_minors, Fintype.card_option]
   by_cases hi : i ≤ Fintype.card m
   · rw [show Fintype.card m + 1 - i = Fintype.card m - i + 1 by omega, minors_extend]
   · rw [Nat.sub_eq_zero_of_le (by omega), Nat.sub_eq_zero_of_le (by omega), minors_zero,

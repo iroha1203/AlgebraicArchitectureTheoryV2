@@ -17,12 +17,23 @@ open Matrix
 universe u v
 variable {R : Type u} [CommRing R] {M : Type v} [AddCommGroup M] [Module R M]
 
+/-- A unit relation already makes the zeroth ideal full. -/
+theorem unit_relation (R : Type u) [CommRing R] :
+    ofMatrix (Matrix.of (fun _ _ : Fin 1 => (1 : R))) 0 = ⊤ := by
+  rw [singleton, Ideal.span_singleton_one]
+
+/-- A zero relation on one generator does not make the zeroth ideal full. -/
+theorem zero_relation (R : Type u) [CommRing R] [Nontrivial R] :
+    ofMatrix (Matrix.of (fun _ _ : Fin 1 => (0 : R))) 0 ≠ ⊤ := by
+  rw [singleton, Ideal.span_singleton_eq_bot.mpr rfl]
+  exact bot_ne_top
+
 /-- C.11 applied to the dimensions and transpose in Theorem 12.21(3). -/
 theorem transpose_presentation [Module.FinitePresentation R M] {r s : ℕ}
     (J : Matrix (Fin r) (Fin (s+r)) R) (p : (Fin (s+r) → R) →ₗ[R] M)
     (hp : Function.Surjective p) (h : Function.Exact Jᵀ.mulVecLin p) :
     fittingIdeal R M s = minors J r := by
-  rw [fittingIdeal_eq _ p hp h, ofMatrix, Fintype.card_fin, Nat.add_sub_cancel_left,
+  rw [fittingIdeal_eq _ p hp h, ofMatrix_eq_minors, Fintype.card_fin, Nat.add_sub_cancel_left,
     minors_transpose]
 
 /-- A zero module has full zeroth ideal. Use the empty presentation in C.11. -/

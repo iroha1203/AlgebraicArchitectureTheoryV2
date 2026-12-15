@@ -41,6 +41,7 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Fitting.minor_mem,
   SHIGURE.Fitting.minors_le,
   SHIGURE.Fitting.ofMatrix,
+  SHIGURE.Fitting.ofMatrix_eq_minors,
   SHIGURE.Fitting.minors_zero,
   SHIGURE.Fitting.ofMatrix_top,
   SHIGURE.Fitting.minors_embeddings,
