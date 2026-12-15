@@ -3,6 +3,7 @@ import Formal.SHIGURE.Part4.HomologicalFoundations.RelabelAction
 import Formal.SHIGURE.Part4.HomologicalFoundations.RelabelAxis
 import Formal.SHIGURE.Part4.HomologicalFoundations.RelabelColumn
 import Formal.SHIGURE.Part4.HomologicalFoundations.RelabelExact
+import Formal.SHIGURE.Part4.HomologicalFoundations.RelabelExamples
 import Formal.SHIGURE.Part4.HomologicalFoundations.RelabelFace
 import Formal.SHIGURE.Part4.HomologicalFoundations.RelabelOver
 import Formal.SHIGURE.Part4.HomologicalFoundations.RelabelPositive
