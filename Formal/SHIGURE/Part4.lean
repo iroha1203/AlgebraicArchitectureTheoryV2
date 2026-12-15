@@ -320,5 +320,14 @@ import Formal.SHIGURE.Part4.DeformationsObstructions.FlatTorHomology
 import Formal.SHIGURE.Part4.DeformationsObstructions.FlatTorProduct
 import Formal.SHIGURE.Part4.DeformationsObstructions.FlatTorResolution
 import Formal.SHIGURE.Part4.DeformationsObstructions.FlatTorSecond
+import Formal.SHIGURE.Part4.DeformationsObstructions.DeltaFlatBoundary
+import Formal.SHIGURE.Part4.DeformationsObstructions.DeltaFlatCycle
+import Formal.SHIGURE.Part4.DeformationsObstructions.DeltaFlatExamples
+import Formal.SHIGURE.Part4.DeformationsObstructions.DeltaFlatLift
+import Formal.SHIGURE.Part4.DeformationsObstructions.DeltaFlatLow
+import Formal.SHIGURE.Part4.DeformationsObstructions.DeltaFlatOrdinary
+import Formal.SHIGURE.Part4.DeformationsObstructions.DeltaFlatSequence
+import Formal.SHIGURE.Part4.DeformationsObstructions.DeltaFlatWitness
+import Formal.SHIGURE.Part4.DeformationsObstructions.DeltaFlatZero
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
