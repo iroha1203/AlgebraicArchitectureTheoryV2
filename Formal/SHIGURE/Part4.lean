@@ -93,5 +93,11 @@ import Formal.SHIGURE.Part4.HomologicalFoundations.NormalizedMap
 import Formal.SHIGURE.Part4.HomologicalFoundations.NormalizedProjective
 import Formal.SHIGURE.Part4.HomologicalFoundations.NormalizedQuotient
 import Formal.SHIGURE.Part4.HomologicalFoundations.NormalizedTor
+import Formal.SHIGURE.Part4.HomologicalFoundations.CotangentDerived
+import Formal.SHIGURE.Part4.HomologicalFoundations.CotangentExamples
+import Formal.SHIGURE.Part4.HomologicalFoundations.CotangentForms
+import Formal.SHIGURE.Part4.HomologicalFoundations.CotangentKProjective
+import Formal.SHIGURE.Part4.HomologicalFoundations.CotangentStage
+import Formal.SHIGURE.Part4.HomologicalFoundations.CotangentTerms
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
