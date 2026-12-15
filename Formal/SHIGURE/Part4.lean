@@ -279,5 +279,16 @@ import Formal.SHIGURE.Part4.HomologicalFoundations.TriangleExamples
 import Formal.SHIGURE.Part4.HomologicalFoundations.TriangleExtend
 import Formal.SHIGURE.Part4.HomologicalFoundations.TriangleMain
 import Formal.SHIGURE.Part4.HomologicalFoundations.TriangleTransport
+import Formal.SHIGURE.Part4.DeformationsObstructions.SupportChart
+import Formal.SHIGURE.Part4.DeformationsObstructions.SupportCoefficient
+import Formal.SHIGURE.Part4.DeformationsObstructions.SupportCriterion
+import Formal.SHIGURE.Part4.DeformationsObstructions.SupportDegree
+import Formal.SHIGURE.Part4.DeformationsObstructions.SupportExamples
+import Formal.SHIGURE.Part4.DeformationsObstructions.SupportIdeal
+import Formal.SHIGURE.Part4.DeformationsObstructions.SupportIntersection
+import Formal.SHIGURE.Part4.DeformationsObstructions.SupportKernel
+import Formal.SHIGURE.Part4.DeformationsObstructions.SupportLaw
+import Formal.SHIGURE.Part4.DeformationsObstructions.SupportOrders
+import Formal.SHIGURE.Part4.DeformationsObstructions.SupportProducts
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
