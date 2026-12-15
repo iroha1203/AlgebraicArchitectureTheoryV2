@@ -57,5 +57,11 @@ import Formal.SHIGURE.Part4.HomologicalFoundations.KoszulExamples
 import Formal.SHIGURE.Part4.HomologicalFoundations.KoszulRegular
 import Formal.SHIGURE.Part4.HomologicalFoundations.KoszulTensor
 import Formal.SHIGURE.Part4.HomologicalFoundations.KoszulTor
+import Formal.SHIGURE.Part4.HomologicalFoundations.NaiveComplex
+import Formal.SHIGURE.Part4.HomologicalFoundations.NaiveDerivation
+import Formal.SHIGURE.Part4.HomologicalFoundations.NaiveDual
+import Formal.SHIGURE.Part4.HomologicalFoundations.NaiveExamples
+import Formal.SHIGURE.Part4.HomologicalFoundations.NaivePolynomial
+import Formal.SHIGURE.Part4.HomologicalFoundations.NaivePull
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/

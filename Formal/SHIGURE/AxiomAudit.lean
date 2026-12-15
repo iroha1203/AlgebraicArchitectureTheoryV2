@@ -1,3 +1,4 @@
+import Formal.SHIGURE.AxiomAudit.Part4Conormal
 import Formal.SHIGURE.AxiomAudit.Part4Koszul
 import Formal.SHIGURE.AxiomAudit.Part4Intersection
 import Formal.SHIGURE.AxiomAudit.Part4TorSequence
