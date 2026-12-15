@@ -1,3 +1,4 @@
+import Formal.SHIGURE.AxiomAudit.Part4Intersection
 import Formal.SHIGURE.AxiomAudit.Part4TorSequence
 import Formal.SHIGURE.AxiomAudit.Part4FreeResolution
 import Formal.SHIGURE.AxiomAudit.Part4Fitting
