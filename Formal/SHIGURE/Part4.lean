@@ -329,5 +329,11 @@ import Formal.SHIGURE.Part4.DeformationsObstructions.DeltaFlatOrdinary
 import Formal.SHIGURE.Part4.DeformationsObstructions.DeltaFlatSequence
 import Formal.SHIGURE.Part4.DeformationsObstructions.DeltaFlatWitness
 import Formal.SHIGURE.Part4.DeformationsObstructions.DeltaFlatZero
+import Formal.SHIGURE.Part4.DeformationsObstructions.ExtendQuotAmbient
+import Formal.SHIGURE.Part4.DeformationsObstructions.ExtendQuotBase
+import Formal.SHIGURE.Part4.DeformationsObstructions.ExtendQuotExample
+import Formal.SHIGURE.Part4.DeformationsObstructions.ExtendQuotIdeal
+import Formal.SHIGURE.Part4.DeformationsObstructions.ExtendQuotKernel
+import Formal.SHIGURE.Part4.DeformationsObstructions.ExtendQuotSquare
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
