@@ -163,5 +163,24 @@ import Formal.SHIGURE.Part4.HomologicalFoundations.StalkField
 import Formal.SHIGURE.Part4.HomologicalFoundations.StalkPresentation
 import Formal.SHIGURE.Part4.HomologicalFoundations.StalkScalars
 import Formal.SHIGURE.Part4.HomologicalFoundations.StalkSmooth
+import Formal.SHIGURE.Part4.HomologicalFoundations.DoubleArrow
+import Formal.SHIGURE.Part4.HomologicalFoundations.DoubleExact
+import Formal.SHIGURE.Part4.HomologicalFoundations.DoubleExamples
+import Formal.SHIGURE.Part4.HomologicalFoundations.DoubleForms
+import Formal.SHIGURE.Part4.HomologicalFoundations.DoubleFunctor
+import Formal.SHIGURE.Part4.HomologicalFoundations.DoubleMap
+import Formal.SHIGURE.Part4.HomologicalFoundations.DoubleScalar
+import Formal.SHIGURE.Part4.HomologicalFoundations.DoubleStage
+import Formal.SHIGURE.Part4.HomologicalFoundations.DoubleTower
+import Formal.SHIGURE.Part4.HomologicalFoundations.TransExact
+import Formal.SHIGURE.Part4.HomologicalFoundations.TransExamples
+import Formal.SHIGURE.Part4.HomologicalFoundations.TransInjection
+import Formal.SHIGURE.Part4.HomologicalFoundations.TransMap
+import Formal.SHIGURE.Part4.HomologicalFoundations.TransNatural
+import Formal.SHIGURE.Part4.HomologicalFoundations.TransSequence
+import Formal.SHIGURE.Part4.HomologicalFoundations.VaryAction
+import Formal.SHIGURE.Part4.HomologicalFoundations.VaryExamples
+import Formal.SHIGURE.Part4.HomologicalFoundations.VaryFunctor
+import Formal.SHIGURE.Part4.HomologicalFoundations.VaryStage
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
