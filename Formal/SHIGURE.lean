@@ -534,6 +534,7 @@ import Formal.SHIGURE.Part2.StackQuantities.RelativeResidualSourceKernelSections
 import Formal.SHIGURE.Part2.StackQuantities.RelativeResidualTensorRange
 
 import Formal.SHIGURE.Part3
+import Formal.SHIGURE.Part4
 
 /-! # SHIGURE
 
