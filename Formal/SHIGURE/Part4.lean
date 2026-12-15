@@ -87,5 +87,11 @@ import Formal.SHIGURE.Part4.HomologicalFoundations.PolynomialMoore
 import Formal.SHIGURE.Part4.HomologicalFoundations.PolynomialResolution
 import Formal.SHIGURE.Part4.HomologicalFoundations.PolynomialSimplex
 import Formal.SHIGURE.Part4.HomologicalFoundations.PolynomialStage
+import Formal.SHIGURE.Part4.HomologicalFoundations.NormalizedAlgebra
+import Formal.SHIGURE.Part4.HomologicalFoundations.NormalizedExamples
+import Formal.SHIGURE.Part4.HomologicalFoundations.NormalizedMap
+import Formal.SHIGURE.Part4.HomologicalFoundations.NormalizedProjective
+import Formal.SHIGURE.Part4.HomologicalFoundations.NormalizedQuotient
+import Formal.SHIGURE.Part4.HomologicalFoundations.NormalizedTor
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/

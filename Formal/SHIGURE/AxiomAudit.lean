@@ -1,3 +1,4 @@
+import Formal.SHIGURE.AxiomAudit.Part4Normalization
 import Formal.SHIGURE.AxiomAudit.Part4PolynomialResolution
 import Formal.SHIGURE.AxiomAudit.Part4Jet
 import Formal.SHIGURE.AxiomAudit.Part4SquareZero
