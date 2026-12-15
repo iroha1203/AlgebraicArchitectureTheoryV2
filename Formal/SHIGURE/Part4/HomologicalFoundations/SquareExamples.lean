@@ -18,7 +18,7 @@ def modTwo : ZMod 4 →ₐ[ℤ] ZMod 2 :=
   { ZMod.castHom (by decide : 2 ∣ 4) (ZMod 2) with
     commutes' := fun r => by simp }
 
-/-- An extension with points that do and do not admit lifts. -/
+/-- An extension with both liftable and obstructed points. -/
 def four : Extension ℤ (ZMod 2) :=
   Extension.ofSurjective modTwo (ZMod.castHom_surjective (by decide : 2 ∣ 4))
 
