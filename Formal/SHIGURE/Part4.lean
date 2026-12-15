@@ -132,5 +132,16 @@ import Formal.SHIGURE.Part4.HomologicalFoundations.RationalExamples
 import Formal.SHIGURE.Part4.HomologicalFoundations.RationalHeight
 import Formal.SHIGURE.Part4.HomologicalFoundations.RationalQuotient
 import Formal.SHIGURE.Part4.HomologicalFoundations.RationalRegular
+import Formal.SHIGURE.Part4.HomologicalFoundations.RegularLocalAffine
+import Formal.SHIGURE.Part4.HomologicalFoundations.RegularLocalAvoid
+import Formal.SHIGURE.Part4.HomologicalFoundations.RegularLocalBasis
+import Formal.SHIGURE.Part4.HomologicalFoundations.RegularLocalBounds
+import Formal.SHIGURE.Part4.HomologicalFoundations.RegularLocalCoordinates
+import Formal.SHIGURE.Part4.HomologicalFoundations.RegularLocalDomain
+import Formal.SHIGURE.Part4.HomologicalFoundations.RegularLocalErase
+import Formal.SHIGURE.Part4.HomologicalFoundations.RegularLocalExamples
+import Formal.SHIGURE.Part4.HomologicalFoundations.RegularLocalPrime
+import Formal.SHIGURE.Part4.HomologicalFoundations.RegularLocalRigidity
+import Formal.SHIGURE.Part4.HomologicalFoundations.RegularLocalStep
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
