@@ -1,3 +1,4 @@
+import Formal.SHIGURE.AxiomAudit.Part4DerivedComparison
 import Formal.SHIGURE.AxiomAudit.Part4Truncation
 import Formal.SHIGURE.AxiomAudit.Part4Cotangent
 import Formal.SHIGURE.AxiomAudit.Part4Normalization

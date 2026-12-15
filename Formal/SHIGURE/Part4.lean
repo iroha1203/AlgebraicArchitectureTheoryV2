@@ -107,5 +107,12 @@ import Formal.SHIGURE.Part4.HomologicalFoundations.TruncatedFace
 import Formal.SHIGURE.Part4.HomologicalFoundations.TruncatedLift
 import Formal.SHIGURE.Part4.HomologicalFoundations.TruncatedSquare
 import Formal.SHIGURE.Part4.HomologicalFoundations.TruncatedSurjection
+import Formal.SHIGURE.Part4.HomologicalFoundations.ComparisonChange
+import Formal.SHIGURE.Part4.HomologicalFoundations.ComparisonCokernel
+import Formal.SHIGURE.Part4.HomologicalFoundations.ComparisonExamples
+import Formal.SHIGURE.Part4.HomologicalFoundations.ComparisonLow
+import Formal.SHIGURE.Part4.HomologicalFoundations.ComparisonNatural
+import Formal.SHIGURE.Part4.HomologicalFoundations.ComparisonProjection
+import Formal.SHIGURE.Part4.HomologicalFoundations.ComparisonTruncation
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
