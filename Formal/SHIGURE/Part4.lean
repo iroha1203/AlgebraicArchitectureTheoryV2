@@ -469,5 +469,12 @@ import Formal.SHIGURE.Part4.DoubleDescent.TensorLawsExample
 import Formal.SHIGURE.Part4.DoubleDescent.TensorLawsModels
 import Formal.SHIGURE.Part4.DoubleDescent.TensorLawsRank
 import Formal.SHIGURE.Part4.DoubleDescent.TensorLawsRestriction
+import Formal.SHIGURE.Part4.DoubleDescent.TensorMonoCokernel
+import Formal.SHIGURE.Part4.DoubleDescent.TensorMonoExample
+import Formal.SHIGURE.Part4.DoubleDescent.TensorMonoFlat
+import Formal.SHIGURE.Part4.DoubleDescent.TensorMonoLaws
+import Formal.SHIGURE.Part4.DoubleDescent.TensorMonoQuotient
+import Formal.SHIGURE.Part4.DoubleDescent.TensorMonoReflection
+import Formal.SHIGURE.Part4.DoubleDescent.TensorMonoSections
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
