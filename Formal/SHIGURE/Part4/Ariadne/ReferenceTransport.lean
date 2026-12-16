@@ -54,7 +54,7 @@ theorem edge_spec (e : Edge V) (a : R.A e.1) :
     R.base e ≫ arrow (R.iota (R.edgeRho e a)) = arrow (R.iota a) ≫ R.base e := by
   obtain ⟨x, y, e⟩ := e
   have h := R.rho_spec e.toPath a
-  rw [path, Operations.path_edge] at h
+  rw [R.path_edge] at h
   exact h
 
 end Selection

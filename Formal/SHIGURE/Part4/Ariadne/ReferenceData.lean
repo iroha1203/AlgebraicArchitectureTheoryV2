@@ -59,6 +59,10 @@ theorem base_projected (e : Edge V) : Strong q (p.map (R.base e)) := by
 /-- The actual reference path. -/
 def path (a : Path x y) := Operations.path R.base a
 
+/-- A one-edge reference path recovers exactly the specified base operation. -/
+theorem path_edge (e : x ⟶ y) : R.path e.toPath = R.base ⟨x, y, e⟩ :=
+  Operations.path_edge R.base e
+
 /-- Strong lifting over the composite for reference paths. -/
 theorem strong_path (a : Path x y) : Strong (p ⋙ q) (R.path a) :=
   Operations.path_strong _ R.base_strong a

@@ -30,6 +30,7 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Ariadne.Selection.base_strong,
   SHIGURE.Ariadne.Selection.base_projected,
   SHIGURE.Ariadne.Selection.path,
+  SHIGURE.Ariadne.Selection.path_edge,
   SHIGURE.Ariadne.Selection.strong_path,
   SHIGURE.Ariadne.Selection.projected_path,
   SHIGURE.Ariadne.Selection.first,
