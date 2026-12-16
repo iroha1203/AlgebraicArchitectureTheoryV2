@@ -1,5 +1,6 @@
 import Formal.SHIGURE.AxiomAudit.Part4TensorGridLaws
 import Formal.SHIGURE.AxiomAudit.Part4TensorGrid
+import Formal.SHIGURE.AxiomAudit.Part4Piece
 import Formal.SHIGURE.AxiomAudit.Part4Adjustment
 import Formal.SHIGURE.AxiomAudit.Part4Pasting
 import Formal.SHIGURE.AxiomAudit.Part4Reference
