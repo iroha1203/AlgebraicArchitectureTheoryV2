@@ -562,5 +562,14 @@ import Formal.SHIGURE.Part4.DoubleDescent.SheafSupportRestriction
 import Formal.SHIGURE.Part4.DoubleDescent.SheafSupportTest
 import Formal.SHIGURE.Part4.DoubleDescent.SheafSupportTuple
 import Formal.SHIGURE.Part4.DoubleDescent.SheafSupportWitness
+import Formal.SHIGURE.Part4.DoubleDescent.ConstSplitCharts
+import Formal.SHIGURE.Part4.DoubleDescent.ConstSplitExample
+import Formal.SHIGURE.Part4.DoubleDescent.ConstSplitNative
+import Formal.SHIGURE.Part4.DoubleDescent.ConstSplitPoint
+import Formal.SHIGURE.Part4.DoubleDescent.ConstSplitRead
+import Formal.SHIGURE.Part4.DoubleDescent.ConstSplitRefine
+import Formal.SHIGURE.Part4.DoubleDescent.ConstSplitSimultaneous
+import Formal.SHIGURE.Part4.DoubleDescent.ConstSplitStructure
+import Formal.SHIGURE.Part4.DoubleDescent.ConstSplitTable
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
