@@ -1338,5 +1338,17 @@ import Formal.SHIGURE.Part4.Ariadne.VisibleHidden
 import Formal.SHIGURE.Part4.Ariadne.VisibleRepair
 import Formal.SHIGURE.Part4.Ariadne.VisibleRows
 import Formal.SHIGURE.Part4.Ariadne.VisibleTest
+import Formal.SHIGURE.Part4.Ariadne.RecodeBasis
+import Formal.SHIGURE.Part4.Ariadne.RecodeCover
+import Formal.SHIGURE.Part4.Ariadne.RecodeData
+import Formal.SHIGURE.Part4.Ariadne.RecodeExample
+import Formal.SHIGURE.Part4.Ariadne.RecodeGlobalBasis
+import Formal.SHIGURE.Part4.Ariadne.RecodeGlobalSection
+import Formal.SHIGURE.Part4.Ariadne.RecodeReference
+import Formal.SHIGURE.Part4.Ariadne.RecodeReindex
+import Formal.SHIGURE.Part4.Ariadne.RecodeRestriction
+import Formal.SHIGURE.Part4.Ariadne.RecodeSection
+import Formal.SHIGURE.Part4.Ariadne.RecodeShift
+import Formal.SHIGURE.Part4.Ariadne.RecodeTest
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
