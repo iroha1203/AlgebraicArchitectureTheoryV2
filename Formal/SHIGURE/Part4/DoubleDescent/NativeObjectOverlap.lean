@@ -69,7 +69,7 @@ theorem across_sort (s : P.signature.SortType) (hs : Declaration.sort s ∈ W.de
     Models.onSort (across cover A a b).hom s hs x = cast (same_sort cover A a b s hs) x := by
   have h := transition_eq cover A s a b hs
   simp only [across_hom, chart, Models.comp_onSort, res_onSort, transportIso_hom_onSort,
-    transportIso_inv_onSort, readCarrier, selectedMap_apply, cast_cast]
+    transportIso_inv_onSort, readCarrier_apply, selectedMap_apply, cast_cast]
   simp only [component_apply] at h
   rw [← h, ← identify_symm]
   simp
