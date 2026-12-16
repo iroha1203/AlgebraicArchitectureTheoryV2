@@ -796,5 +796,13 @@ import Formal.SHIGURE.Part4.DoubleDescent.SheafGridExample
 import Formal.SHIGURE.Part4.DoubleDescent.SheafGridFaces
 import Formal.SHIGURE.Part4.DoubleDescent.SheafGridMixedExample
 import Formal.SHIGURE.Part4.DoubleDescent.SheafGridTests
+import Formal.SHIGURE.Part4.DoubleDescent.GridLawsComparison
+import Formal.SHIGURE.Part4.DoubleDescent.GridLawsData
+import Formal.SHIGURE.Part4.DoubleDescent.GridLawsDetection
+import Formal.SHIGURE.Part4.DoubleDescent.GridLawsExample
+import Formal.SHIGURE.Part4.DoubleDescent.GridLawsForget
+import Formal.SHIGURE.Part4.DoubleDescent.GridLawsLift
+import Formal.SHIGURE.Part4.DoubleDescent.GridLawsOrders
+import Formal.SHIGURE.Part4.DoubleDescent.GridLawsUnique
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
