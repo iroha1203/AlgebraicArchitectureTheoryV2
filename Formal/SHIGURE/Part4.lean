@@ -867,5 +867,17 @@ import Formal.SHIGURE.Part4.DoubleDescent.TensorExchangeExample
 import Formal.SHIGURE.Part4.DoubleDescent.TensorExchangeNames
 import Formal.SHIGURE.Part4.DoubleDescent.TensorExchangePieces
 import Formal.SHIGURE.Part4.DoubleDescent.TensorExchangeValidity
+import Formal.SHIGURE.Part4.DoubleDescent.TensorRetainComparison
+import Formal.SHIGURE.Part4.DoubleDescent.TensorRetainComposite
+import Formal.SHIGURE.Part4.DoubleDescent.TensorRetainDomains
+import Formal.SHIGURE.Part4.DoubleDescent.TensorRetainExample
+import Formal.SHIGURE.Part4.DoubleDescent.TensorRetainFields
+import Formal.SHIGURE.Part4.DoubleDescent.TensorRetainFrames
+import Formal.SHIGURE.Part4.DoubleDescent.TensorRetainInputs
+import Formal.SHIGURE.Part4.DoubleDescent.TensorRetainPrimitive
+import Formal.SHIGURE.Part4.DoubleDescent.TensorRetainRead
+import Formal.SHIGURE.Part4.DoubleDescent.TensorRetainRebuilt
+import Formal.SHIGURE.Part4.DoubleDescent.TensorRetainTotal
+import Formal.SHIGURE.Part4.DoubleDescent.TensorRetainUnary
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
