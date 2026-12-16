@@ -893,5 +893,24 @@ import Formal.SHIGURE.Part4.DoubleDescent.TensorAxisExchange
 import Formal.SHIGURE.Part4.DoubleDescent.TensorAxisMaps
 import Formal.SHIGURE.Part4.DoubleDescent.TensorAxisRestriction
 import Formal.SHIGURE.Part4.DoubleDescent.TensorAxisTests
+import Formal.SHIGURE.Part4.DoubleDescent.DomainRestrictionData
+import Formal.SHIGURE.Part4.DoubleDescent.DomainRestrictionExample
+import Formal.SHIGURE.Part4.DoubleDescent.DomainRestrictionGlobal
+import Formal.SHIGURE.Part4.DoubleDescent.DomainRestrictionJoint
+import Formal.SHIGURE.Part4.DoubleDescent.TensorGridCells
+import Formal.SHIGURE.Part4.DoubleDescent.TensorGridCoeff
+import Formal.SHIGURE.Part4.DoubleDescent.TensorGridCoeffChart
+import Formal.SHIGURE.Part4.DoubleDescent.TensorGridCoeffSquare
+import Formal.SHIGURE.Part4.DoubleDescent.TensorGridComparison
+import Formal.SHIGURE.Part4.DoubleDescent.TensorGridData
+import Formal.SHIGURE.Part4.DoubleDescent.TensorGridDecl
+import Formal.SHIGURE.Part4.DoubleDescent.TensorGridDeclChart
+import Formal.SHIGURE.Part4.DoubleDescent.TensorGridDeclOverlap
+import Formal.SHIGURE.Part4.DoubleDescent.TensorGridDeclSquare
+import Formal.SHIGURE.Part4.DoubleDescent.TensorGridExample
+import Formal.SHIGURE.Part4.DoubleDescent.TensorGridFaces
+import Formal.SHIGURE.Part4.DoubleDescent.TensorGridTests
+import Formal.SHIGURE.Part4.DoubleDescent.TensorGridTwistExample
+import Formal.SHIGURE.Part4.DoubleDescent.TensorGridZariski
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
