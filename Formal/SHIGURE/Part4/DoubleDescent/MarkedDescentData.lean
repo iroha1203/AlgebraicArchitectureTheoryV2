@@ -34,6 +34,11 @@ def onRestriction (X : EndpointFiber G b) (L : Lift R X.fst) :
     S.obj (F.obj L.obj) ≅ S.obj a :=
   (e.app L.obj).symm ≪≫ G.mapIso L.localIso ≪≫ X.iso ≪≫ δ.symm
 
+/-- The transported mark on arrows includes the inverse comparisons on both ends. -/
+theorem onRestriction_hom (X : EndpointFiber G b) (L : Lift R X.fst) :
+    (onRestriction e δ X L).hom =
+      e.inv.app L.obj ≫ G.map L.localIso.hom ≫ X.iso.hom ≫ δ.inv := rfl
+
 /-- Recover the marking and its inverse on the chosen record. -/
 def mark [S.Full] [S.Faithful] (X : EndpointFiber G b) (L : Lift R X.fst) :
     F.obj L.obj ≅ a :=

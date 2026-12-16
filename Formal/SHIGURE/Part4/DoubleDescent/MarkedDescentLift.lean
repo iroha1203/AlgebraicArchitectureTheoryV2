@@ -30,8 +30,8 @@ def recover (X : EndpointFiber G b) (L : Lift R X.fst) : Lift (restrict e δ) X 
       (y := X) L.localIso.hom ?_)
     change G.map L.localIso.hom ≫ X.iso.hom =
       e.hom.app L.obj ≫ S.map (mark e δ X L).hom ≫ δ.hom
-    rw [mark_formula]
-    simp [onRestriction]
+    rw [mark_formula, onRestriction_hom]
+    simp
 
 /-- The object projection of `recover` exposes the descended identification
 for the fixed endpoint in Theorem 10.8. -/

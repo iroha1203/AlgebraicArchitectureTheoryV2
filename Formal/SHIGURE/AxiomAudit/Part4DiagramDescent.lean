@@ -38,6 +38,7 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.MarkedDescent.restrict,
   SHIGURE.MarkedDescent.local_mark,
   SHIGURE.MarkedDescent.onRestriction,
+  SHIGURE.MarkedDescent.onRestriction_hom,
   SHIGURE.MarkedDescent.mark,
   SHIGURE.MarkedDescent.mark_formula,
   SHIGURE.MarkedDescent.essSurj,
