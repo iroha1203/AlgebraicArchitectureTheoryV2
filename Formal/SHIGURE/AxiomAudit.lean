@@ -1,3 +1,4 @@
+import Formal.SHIGURE.AxiomAudit.Part4NativeObject
 import Formal.SHIGURE.AxiomAudit.Part4NativeDescent
 import Formal.SHIGURE.AxiomAudit.Part4Inclusion
 import Formal.SHIGURE.AxiomAudit.Part4JacobianStalk
