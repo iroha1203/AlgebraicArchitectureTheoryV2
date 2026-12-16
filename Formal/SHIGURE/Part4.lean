@@ -476,5 +476,15 @@ import Formal.SHIGURE.Part4.DoubleDescent.TensorMonoLaws
 import Formal.SHIGURE.Part4.DoubleDescent.TensorMonoQuotient
 import Formal.SHIGURE.Part4.DoubleDescent.TensorMonoReflection
 import Formal.SHIGURE.Part4.DoubleDescent.TensorMonoSections
+import Formal.SHIGURE.Part4.DoubleDescent.TensorDomainsArrows
+import Formal.SHIGURE.Part4.DoubleDescent.TensorDomainsConstruction
+import Formal.SHIGURE.Part4.DoubleDescent.TensorDomainsExample
+import Formal.SHIGURE.Part4.DoubleDescent.TensorDomainsMaps
+import Formal.SHIGURE.Part4.DoubleDescent.TensorDomainsObjects
+import Formal.SHIGURE.Part4.DoubleDescent.TensorDomainsPrimitiveMaps
+import Formal.SHIGURE.Part4.DoubleDescent.TensorDomainsRead
+import Formal.SHIGURE.Part4.DoubleDescent.TensorDomainsRebuild
+import Formal.SHIGURE.Part4.DoubleDescent.TensorDomainsSignature
+import Formal.SHIGURE.Part4.DoubleDescent.TensorDomainsUnary
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
