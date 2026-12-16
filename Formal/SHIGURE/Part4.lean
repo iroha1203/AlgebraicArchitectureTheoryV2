@@ -1318,5 +1318,17 @@ import Formal.SHIGURE.Part4.Ariadne.AssemblyGroupoid
 import Formal.SHIGURE.Part4.Ariadne.AssemblyRead
 import Formal.SHIGURE.Part4.Ariadne.AssemblyScope
 import Formal.SHIGURE.Part4.Ariadne.AssemblyVertexTest
+import Formal.SHIGURE.Part4.Ariadne.UnifyData
+import Formal.SHIGURE.Part4.Ariadne.UnifyEquivalence
+import Formal.SHIGURE.Part4.Ariadne.UnifyExample
+import Formal.SHIGURE.Part4.Ariadne.UnifyGenerated
+import Formal.SHIGURE.Part4.Ariadne.UnifyInverse
+import Formal.SHIGURE.Part4.Ariadne.UnifyMaps
+import Formal.SHIGURE.Part4.Ariadne.UnifyNatural
+import Formal.SHIGURE.Part4.Ariadne.UnifyObjects
+import Formal.SHIGURE.Part4.Ariadne.UnifyProject
+import Formal.SHIGURE.Part4.Ariadne.UnifyScope
+import Formal.SHIGURE.Part4.Ariadne.UnifyTest
+import Formal.SHIGURE.Part4.Ariadne.UnifyValues
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
