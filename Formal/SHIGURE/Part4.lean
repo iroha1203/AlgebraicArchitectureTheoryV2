@@ -1132,5 +1132,13 @@ import Formal.SHIGURE.Part4.Ariadne.ThirdComparison
 import Formal.SHIGURE.Part4.Ariadne.ThirdModel
 import Formal.SHIGURE.Part4.Ariadne.ThirdShift
 import Formal.SHIGURE.Part4.Ariadne.ThirdTower
+import Formal.SHIGURE.Part4.Ariadne.FaithApplication
+import Formal.SHIGURE.Part4.Ariadne.FaithData
+import Formal.SHIGURE.Part4.Ariadne.FaithDescent
+import Formal.SHIGURE.Part4.Ariadne.FaithExample
+import Formal.SHIGURE.Part4.Ariadne.FaithImage
+import Formal.SHIGURE.Part4.Ariadne.FaithInclusion
+import Formal.SHIGURE.Part4.Ariadne.FaithPoints
+import Formal.SHIGURE.Part4.Ariadne.FaithTest
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
