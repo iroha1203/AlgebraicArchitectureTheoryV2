@@ -1,3 +1,4 @@
+import Formal.SHIGURE.AxiomAudit.Part4JacobianStalk
 import Formal.SHIGURE.AxiomAudit.Part4FirstOrder
 import Formal.SHIGURE.AxiomAudit.Part4ConditionalLift
 import Formal.SHIGURE.AxiomAudit.Part4FamilyLift
