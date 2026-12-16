@@ -1127,5 +1127,10 @@ import Formal.SHIGURE.Part4.Ariadne.MovedExample
 import Formal.SHIGURE.Part4.Ariadne.MovedGroupoid
 import Formal.SHIGURE.Part4.Ariadne.MovedRecovery
 import Formal.SHIGURE.Part4.Ariadne.MovedVertical
+import Formal.SHIGURE.Part4.Ariadne.ThirdAction
+import Formal.SHIGURE.Part4.Ariadne.ThirdComparison
+import Formal.SHIGURE.Part4.Ariadne.ThirdModel
+import Formal.SHIGURE.Part4.Ariadne.ThirdShift
+import Formal.SHIGURE.Part4.Ariadne.ThirdTower
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
