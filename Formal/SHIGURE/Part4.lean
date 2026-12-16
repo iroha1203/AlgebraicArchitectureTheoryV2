@@ -1092,5 +1092,12 @@ import Formal.SHIGURE.Part4.Ariadne.ChangePasting
 import Formal.SHIGURE.Part4.Ariadne.ChangeReference
 import Formal.SHIGURE.Part4.Ariadne.ChangeScope
 import Formal.SHIGURE.Part4.Ariadne.ChangeTorsor
+import Formal.SHIGURE.Part4.Ariadne.ShapeData
+import Formal.SHIGURE.Part4.Ariadne.ShapeDiagram
+import Formal.SHIGURE.Part4.Ariadne.ShapeExample
+import Formal.SHIGURE.Part4.Ariadne.ShapeNaturality
+import Formal.SHIGURE.Part4.Ariadne.ShapeRead
+import Formal.SHIGURE.Part4.Ariadne.ShapeRecovery
+import Formal.SHIGURE.Part4.Ariadne.ShapeUnique
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
