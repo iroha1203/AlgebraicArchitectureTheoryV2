@@ -1057,6 +1057,7 @@ import Formal.SHIGURE.Part4.Ariadne.RepairEquivalence
 import Formal.SHIGURE.Part4.Ariadne.RepairExample
 import Formal.SHIGURE.Part4.Ariadne.RepairGroupoid
 import Formal.SHIGURE.Part4.Ariadne.RepairInclusion
+import Formal.SHIGURE.Part4.Ariadne.RepairInverse
 import Formal.SHIGURE.Part4.Ariadne.RepairLoopExample
 import Formal.SHIGURE.Part4.Ariadne.RepairRealize
 import Formal.SHIGURE.Part4.Ariadne.RepairRecovery

@@ -53,10 +53,4 @@ theorem solve_isEquivalence (H : Frame K R) (L : Layout K) (S : Set L.Candidate)
   faithful := ⟨fun {A B} => (reidentEquiv A B).injective⟩
   essSurj := ⟨fun A => ⟨A.realize, ⟨eqToIso A.solve_realize⟩⟩⟩
 
-/-- The equivalence of groupoids in Theorem 11.5. -/
-def solutionEquivalence (H : Frame K R) (L : Layout K) (S : Set L.Candidate) :
-    Repair H L S ≌ Solution H L S :=
-  letI := solve_isEquivalence H L S
-  (solveFunctor H L S).asEquivalence
-
 end SHIGURE.Ariadne

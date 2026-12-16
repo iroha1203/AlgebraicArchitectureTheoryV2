@@ -7,6 +7,7 @@ import Formal.SHIGURE.Part4.Ariadne.RepairEquivalence
 import Formal.SHIGURE.Part4.Ariadne.RepairExample
 import Formal.SHIGURE.Part4.Ariadne.RepairGroupoid
 import Formal.SHIGURE.Part4.Ariadne.RepairInclusion
+import Formal.SHIGURE.Part4.Ariadne.RepairInverse
 import Formal.SHIGURE.Part4.Ariadne.RepairLoopExample
 import Formal.SHIGURE.Part4.Ariadne.RepairRealize
 import Formal.SHIGURE.Part4.Ariadne.RepairRecovery
@@ -45,7 +46,6 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Ariadne.Reident.vertex_comp,
   SHIGURE.Ariadne.solveFunctor,
   SHIGURE.Ariadne.solve_isEquivalence,
-  SHIGURE.Ariadne.solutionEquivalence,
   SHIGURE.Ariadne.ReferenceExample.solution,
   SHIGURE.Ariadne.ReferenceExample.repair,
   SHIGURE.Ariadne.ReferenceExample.no_repair,
@@ -66,6 +66,19 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Ariadne.solutionInclusion_id,
   SHIGURE.Ariadne.repairInclusion_comp,
   SHIGURE.Ariadne.solutionInclusion_comp,
+  SHIGURE.Ariadne.inverse_natural,
+  SHIGURE.Ariadne.Translation.realize,
+  SHIGURE.Ariadne.realizeFunctor,
+  SHIGURE.Ariadne.Reident.eqToHom_app,
+  SHIGURE.Ariadne.Translation.eqToHom_b,
+  SHIGURE.Ariadne.solve_realize_id,
+  SHIGURE.Ariadne.realize_solve_id,
+  SHIGURE.Ariadne.solutionEquivalence,
+  SHIGURE.Ariadne.solutionEquivalence_forward_inverse,
+  SHIGURE.Ariadne.solutionEquivalence_inverse_forward,
+  SHIGURE.Ariadne.solutionEquivalence_forward_app,
+  SHIGURE.Ariadne.solutionEquivalence_inverse_app,
+  SHIGURE.Ariadne.solutionEquivalence_inverse_lift,
   SHIGURE.Ariadne.ReferenceExample.freeLayout,
   SHIGURE.Ariadne.ReferenceExample.staticRepair,
   SHIGURE.Ariadne.ReferenceExample.loopAction,

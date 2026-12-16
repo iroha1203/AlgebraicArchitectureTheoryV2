@@ -35,7 +35,7 @@ structure Translation (A B : Solution H L S) where
   /-- The target cochain is obtained by translation. -/
   target : B.h = A.h + L.d0 R S b
 
-/-- At a fixed part, solutions give exactly the relative equation in (11.5). -/
+/-- At a fixed part, solutions give exactly the relative equation of Theorem 11.5. -/
 theorem Solution.relative (A : Solution H L S) (e : L.P.Fixed H) :
     L.d1 R S A.h = -L.P.defect H e := (L.equation_iff S H e A.h).mpr A.equation
 

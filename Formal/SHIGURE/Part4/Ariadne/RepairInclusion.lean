@@ -1,4 +1,4 @@
-import Formal.SHIGURE.Part4.Ariadne.RepairEquivalence
+import Formal.SHIGURE.Part4.Ariadne.RepairInverse
 
 /-! # Enlargement of the permission set in Theorem 11.5
 
@@ -80,5 +80,11 @@ theorem repairInclusion_comp {U : Set L.Candidate} (i : S ⊆ T) (j : T ⊆ U) :
 /-- Two successive permission increases give the same functor on solutions. -/
 theorem solutionInclusion_comp {U : Set L.Candidate} (i : S ⊆ T) (j : T ⊆ U) :
     solutionInclusion L H i ⋙ solutionInclusion L H j = solutionInclusion L H (i.trans j) := rfl
+
+/-- The inverse functor commutes strictly with permission enlargement
+on every solution and every vertex label. -/
+theorem inverse_natural (i : S ⊆ T) :
+    solutionInclusion L H i ⋙ (solutionEquivalence H L T).inverse =
+      (solutionEquivalence H L S).inverse ⋙ repairInclusion L H i := rfl
 
 end SHIGURE.Ariadne
