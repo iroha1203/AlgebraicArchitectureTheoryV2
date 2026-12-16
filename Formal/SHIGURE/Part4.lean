@@ -827,5 +827,6 @@ import Formal.SHIGURE.Part4.DoubleDescent.CoeffRestrictionJoint
 import Formal.SHIGURE.Part4.DoubleDescent.CoeffRestrictionPieces
 import Formal.SHIGURE.Part4.DoubleDescent.CoeffRestrictionPolynomial
 import Formal.SHIGURE.Part4.DoubleDescent.CoeffRestrictionPull
+import Formal.SHIGURE.Part4.DoubleDescent.CoeffRestrictionStrong
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/

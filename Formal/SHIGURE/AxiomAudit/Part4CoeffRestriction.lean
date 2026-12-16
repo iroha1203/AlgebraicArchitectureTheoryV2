@@ -9,6 +9,7 @@ import Formal.SHIGURE.Part4.DoubleDescent.CoeffRestrictionJoint
 import Formal.SHIGURE.Part4.DoubleDescent.CoeffRestrictionPieces
 import Formal.SHIGURE.Part4.DoubleDescent.CoeffRestrictionPolynomial
 import Formal.SHIGURE.Part4.DoubleDescent.CoeffRestrictionPull
+import Formal.SHIGURE.Part4.DoubleDescent.CoeffRestrictionStrong
 
 /-! # Kernel audit for detection on coefficient overlaps in Theorem 10.6 -/
 
@@ -40,7 +41,10 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.PolyBridge.pieces_faithful,
   SHIGURE.PolyBridge.diagram,
   SHIGURE.PolyBridge.diagramCut,
-  SHIGURE.CoeffPairs.Nerve.Restriction.pull_edge
+  SHIGURE.CoeffPairs.Nerve.Restriction.pull_edge,
+  SHIGURE.CoeffPairs.Nerve.Restriction.toStrongTrans,
+  SHIGURE.CoeffPairs.Nerve.Restriction.toStrongTrans_app,
+  SHIGURE.CoeffPairs.Nerve.Restriction.toStrongTrans_naturality
 ]
 
 end SHIGURE.AxiomAudit.Part4CoeffRestriction
