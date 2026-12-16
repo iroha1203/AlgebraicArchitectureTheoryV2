@@ -712,5 +712,12 @@ import Formal.SHIGURE.Part4.DoubleDescent.ManyAxesMaps
 import Formal.SHIGURE.Part4.DoubleDescent.ManyAxesResidual
 import Formal.SHIGURE.Part4.DoubleDescent.ManyAxesTransport
 import Formal.SHIGURE.Part4.DoubleDescent.ManyAxesUnitExample
+import Formal.SHIGURE.Part4.DoubleDescent.ExchangeCubeData
+import Formal.SHIGURE.Part4.DoubleDescent.ExchangeCubeEdge
+import Formal.SHIGURE.Part4.DoubleDescent.ExchangeCubeExample
+import Formal.SHIGURE.Part4.DoubleDescent.ExchangeCubeMixed
+import Formal.SHIGURE.Part4.DoubleDescent.ExchangeCubePaste
+import Formal.SHIGURE.Part4.DoubleDescent.ExchangeCubeRead
+import Formal.SHIGURE.Part4.DoubleDescent.ExchangeCubeResidual
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
