@@ -758,5 +758,11 @@ import Formal.SHIGURE.Part4.DoubleDescent.CoeffTestsExample
 import Formal.SHIGURE.Part4.DoubleDescent.CoeffTestsPolynomial
 import Formal.SHIGURE.Part4.DoubleDescent.CoeffTestsProduct
 import Formal.SHIGURE.Part4.DoubleDescent.CoeffTestsTensor
+import Formal.SHIGURE.Part4.DoubleDescent.SheafRestrictionData
+import Formal.SHIGURE.Part4.DoubleDescent.SheafRestrictionExample
+import Formal.SHIGURE.Part4.DoubleDescent.SheafRestrictionExchange
+import Formal.SHIGURE.Part4.DoubleDescent.SheafRestrictionGlobal
+import Formal.SHIGURE.Part4.DoubleDescent.SheafRestrictionJoint
+import Formal.SHIGURE.Part4.DoubleDescent.SheafRestrictionTests
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
