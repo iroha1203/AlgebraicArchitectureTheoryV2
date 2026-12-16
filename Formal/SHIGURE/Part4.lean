@@ -1264,5 +1264,20 @@ import Formal.SHIGURE.Part4.Ariadne.IntegrateDefect
 import Formal.SHIGURE.Part4.Ariadne.IntegrateExample
 import Formal.SHIGURE.Part4.Ariadne.IntegrateIndependence
 import Formal.SHIGURE.Part4.Ariadne.IntegrateTest
+import Formal.SHIGURE.Part4.Ariadne.ScalarData
+import Formal.SHIGURE.Part4.Ariadne.ScalarExample
+import Formal.SHIGURE.Part4.Ariadne.ScalarLocal
+import Formal.SHIGURE.Part4.Ariadne.ScalarPath
+import Formal.SHIGURE.Part4.Ariadne.ScalarPiece
+import Formal.SHIGURE.Part4.Ariadne.ScalarScript
+import Formal.SHIGURE.Part4.Ariadne.ScalarTest
+import Formal.SHIGURE.Part4.Ariadne.SpaceData
+import Formal.SHIGURE.Part4.Ariadne.SpaceEquation
+import Formal.SHIGURE.Part4.Ariadne.SpaceExample
+import Formal.SHIGURE.Part4.Ariadne.SpaceFinite
+import Formal.SHIGURE.Part4.Ariadne.SpaceGlobal
+import Formal.SHIGURE.Part4.Ariadne.SpaceLocal
+import Formal.SHIGURE.Part4.Ariadne.SpaceTerms
+import Formal.SHIGURE.Part4.Ariadne.SpaceTest
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
