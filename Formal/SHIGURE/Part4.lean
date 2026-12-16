@@ -486,5 +486,14 @@ import Formal.SHIGURE.Part4.DoubleDescent.TensorDomainsRead
 import Formal.SHIGURE.Part4.DoubleDescent.TensorDomainsRebuild
 import Formal.SHIGURE.Part4.DoubleDescent.TensorDomainsSignature
 import Formal.SHIGURE.Part4.DoubleDescent.TensorDomainsUnary
+import Formal.SHIGURE.Part4.DoubleDescent.DomainCoverComparison
+import Formal.SHIGURE.Part4.DoubleDescent.DomainCoverExample
+import Formal.SHIGURE.Part4.DoubleDescent.DomainCoverInputs
+import Formal.SHIGURE.Part4.DoubleDescent.DomainCoverInverses
+import Formal.SHIGURE.Part4.DoubleDescent.DomainCoverIso
+import Formal.SHIGURE.Part4.DoubleDescent.DomainCoverMaps
+import Formal.SHIGURE.Part4.DoubleDescent.DomainCoverRestriction
+import Formal.SHIGURE.Part4.DoubleDescent.DomainCoverUnary
+import Formal.SHIGURE.Part4.DoubleDescent.DomainCoverValid
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
