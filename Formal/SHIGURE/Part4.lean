@@ -642,5 +642,12 @@ import Formal.SHIGURE.Part4.DoubleDescent.MixedSquareDeclaration
 import Formal.SHIGURE.Part4.DoubleDescent.MixedSquareExample
 import Formal.SHIGURE.Part4.DoubleDescent.MixedSquareOverlap
 import Formal.SHIGURE.Part4.DoubleDescent.MixedSquareTwoThree
+import Formal.SHIGURE.Part4.DoubleDescent.TransitionChange
+import Formal.SHIGURE.Part4.DoubleDescent.TransitionData
+import Formal.SHIGURE.Part4.DoubleDescent.TransitionEquivalence
+import Formal.SHIGURE.Part4.DoubleDescent.TransitionEssential
+import Formal.SHIGURE.Part4.DoubleDescent.TransitionExample
+import Formal.SHIGURE.Part4.DoubleDescent.TransitionFull
+import Formal.SHIGURE.Part4.DoubleDescent.TransitionTransportExample
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
