@@ -22,6 +22,7 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Transition.Grid.Example.horizontalEdge,
   SHIGURE.Transition.Grid.Example.verticalEdge,
   SHIGURE.Transition.Grid.Example.cube_contrast,
+  SHIGURE.Transition.Grid.Example.no_marked_cube,
   SHIGURE.Transition.Cube.mixed_iff,
   SHIGURE.Transition.Change.paste_iff,
   SHIGURE.Transition.Grid.underlyingChange,

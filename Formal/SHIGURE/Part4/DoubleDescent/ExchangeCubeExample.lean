@@ -40,4 +40,26 @@ theorem cube_contrast (x : S) :
   rw [h, h, MixedSquare.Example.mixed_iff, MixedSquare.Example.mixed_iff]
   exact ⟨rfl, (swap_ne _ x).symm⟩
 
+/-- Keep every common refinement constant and change just one exchange. -/
+private def markedGrid (e : two S ≅ two S) :
+    Grid (ZariskiSheaf S) (ZariskiSheaf S) (ZariskiSheaf S) (ZariskiSheaf S) :=
+  let k := (Functor.const (ZariskiSheaf S)).obj (two S)
+  ⟨𝟭 _, 𝟭 _, 𝟭 _, 𝟭 _, k, k, k, k,
+    ⟨(Functor.const (ZariskiSheaf S)).mapIso e, Iso.refl _⟩,
+    ⟨Iso.refl _, Iso.refl _⟩⟩
+
+/-- With the third exchanges fixed to identities, the swap at just
+one vertex violates the two orders of exchange. -/
+theorem no_marked_cube (x : S) :
+    ¬ ∃ W : Cube (markedGrid S (Iso.refl _)) (markedGrid S (swap S))
+          (𝟭 _) (𝟭 _) (𝟭 _) (𝟭 _),
+      W.bottom.src.hom.app (two S) = 𝟙 (two S) ∧
+      W.back.src.hom.app (two S) = 𝟙 (two S) := by
+  rintro ⟨W, h, k⟩
+  have eq := W.left_src (two S)
+  change 𝟙 (two S) ≫ W.bottom.src.hom.app (two S) ≫ 𝟙 (two S) =
+    (swap S).hom ≫ 𝟙 (two S) ≫ W.back.src.hom.app (two S) at eq
+  rw [h, k] at eq
+  exact swap_ne S x (by simpa using eq.symm)
+
 end SHIGURE.Transition.Grid.Example
