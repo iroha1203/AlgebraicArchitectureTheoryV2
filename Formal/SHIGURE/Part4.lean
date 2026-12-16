@@ -381,5 +381,15 @@ import Formal.SHIGURE.Part4.DeformationsObstructions.ConditionalLiftNatural
 import Formal.SHIGURE.Part4.DeformationsObstructions.ConditionalLiftPoints
 import Formal.SHIGURE.Part4.DeformationsObstructions.ConditionalLiftSigma
 import Formal.SHIGURE.Part4.DeformationsObstructions.ConditionalLiftValue
+import Formal.SHIGURE.Part4.DeformationsObstructions.FirstOrderAxes
+import Formal.SHIGURE.Part4.DeformationsObstructions.FirstOrderEquations
+import Formal.SHIGURE.Part4.DeformationsObstructions.FirstOrderFiber
+import Formal.SHIGURE.Part4.DeformationsObstructions.FirstOrderLocal
+import Formal.SHIGURE.Part4.DeformationsObstructions.FirstOrderRealization
+import Formal.SHIGURE.Part4.DeformationsObstructions.FirstOrderRedundant
+import Formal.SHIGURE.Part4.DeformationsObstructions.FirstOrderRow
+import Formal.SHIGURE.Part4.DeformationsObstructions.FirstOrderScale
+import Formal.SHIGURE.Part4.DeformationsObstructions.FirstOrderSemantic
+import Formal.SHIGURE.Part4.DeformationsObstructions.FirstOrderTaylor
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
