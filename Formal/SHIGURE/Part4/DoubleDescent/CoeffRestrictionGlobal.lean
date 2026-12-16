@@ -14,7 +14,7 @@ isomorphism needs no choice of inverse to the descent equivalence.
 -/
 
 noncomputable section
-namespace SHIGURE.CoeffPairs.Nerve.Restriction
+namespace SHIGURE.CoeffPairs.Nerve.DiagramRestriction
 open AlgebraicGeometry CategoryTheory CategoryTheory.Limits CategoryTheory.Pseudofunctor
 open CategoryTheory.Pseudofunctor.LocallyDiscreteOpToCat Opposite SchemeDescent
 universe t u v a b w
@@ -37,7 +37,7 @@ private theorem canonical_square {D E : Type b} [Category.{a} D] [Category.{a} E
 
 variable {C : Type u} [Category.{v} C]
   {F G : Pseudofunctor (LocallyDiscrete Cᵒᵖ) Cat.{a,b}}
-  (R : Restriction F G) {X Y Z : C}
+  (R : DiagramRestriction F G) {X Y Z : C}
 
 /-- Theorem 10.6 uses the comparison of Definition 10.4 at a specified common
 composite, so either projection can supply the factorization. -/
@@ -107,4 +107,4 @@ theorem compareReductIso_hom_app (A : F.obj (.mk (op X))) (i : ι) :
 theorem compareReductIso_inv_app (A : F.obj (.mk (op X))) (i : ι) :
     ((R.compareReductIso f).inv.app A).app i = (R.exchange (f i)).inv.app A := rfl
 
-end SHIGURE.CoeffPairs.Nerve.Restriction
+end SHIGURE.CoeffPairs.Nerve.DiagramRestriction

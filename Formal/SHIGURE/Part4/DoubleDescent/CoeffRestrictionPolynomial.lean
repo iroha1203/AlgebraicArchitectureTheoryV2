@@ -16,7 +16,7 @@ abbrev diagram (U : DeclarationContext P) :=
   sheafPolynomialModelsPseudofunctor (theory U) (fun s => r s.val) (bounds b U)
 
 /-- Declaration restriction with the actual unit and composition isomorphisms. -/
-def diagramCut (h : V ≤ U) : Restriction (diagram r b U) (diagram r b V) where
+def diagramCut (h : V ≤ U) : DiagramRestriction (diagram r b U) (diagram r b V) where
   cut S := restriction r b S h
   exchange f := exchange f r b h
   unit A := exchangeAt_pullbackId h A

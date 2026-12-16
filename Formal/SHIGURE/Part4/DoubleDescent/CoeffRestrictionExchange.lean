@@ -19,9 +19,9 @@ universe t u v a b w
 variable {C : Type u} [Category.{v} C]
   {F G : Pseudofunctor (LocallyDiscrete Cᵒᵖ) Cat.{a,b}}
 
-namespace Restriction
+namespace DiagramRestriction
 variable [HasPullbacks C] {I : Type w} {D : I → Pseudofunctor (LocallyDiscrete Cᵒᵖ) Cat.{a,b}}
-  (R : ∀ i, Restriction F (D i)) {X : C} {ι : Type t} {U : ι → C} (f : ∀ i, U i ⟶ X)
+  (R : ∀ i, DiagramRestriction F (D i)) {X : C} {ι : Type t} {U : ι → C} (f : ∀ i, U i ⟶ X)
 
 /-- Both restriction orders for global objects agree on every overlap in (10.1). -/
 def jointExchange :
@@ -40,5 +40,5 @@ def jointExchange :
 theorem jointExchange_hom (A : F.obj (.mk (op X))) (i : I) (a : ι) :
     ((jointExchange R f).hom.app A).app i a = ((R i).exchange (f a)).hom.app A := rfl
 
-end Restriction
+end DiagramRestriction
 end SHIGURE.CoeffPairs.Nerve

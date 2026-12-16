@@ -19,9 +19,9 @@ universe t u v a b w
 variable {C : Type u} [Category.{v} C]
   {F G : Pseudofunctor (LocallyDiscrete Cᵒᵖ) Cat.{a,b}}
 
-namespace Restriction
+namespace DiagramRestriction
 variable [HasPullbacks C] {I : Type w} {D : I → Pseudofunctor (LocallyDiscrete Cᵒᵖ) Cat.{a,b}}
-  (R : ∀ i, Restriction F (D i)) {X : C} {ι : Type t} {U : ι → C} (f : ∀ i, U i ⟶ X)
+  (R : ∀ i, DiagramRestriction F (D i)) {X : C} {ι : Type t} {U : ι → C} (f : ∀ i, U i ⟶ X)
 
 /-- Conjugating the unit on a chart preserves and reflects its equation. -/
 private theorem unit_test {E : Type b} [Category.{a} E] {A B : E} (e : A ≅ B)
@@ -39,7 +39,7 @@ private theorem triple_test {E : Type b} [Category.{a} E] {A B C A' B' C' : E}
     ← Category.assoc, cancel_mono]
 
 /-- Preservation of the coefficient tests on a single declaration piece. -/
-theorem valid_move (L : Restriction F G) (A : Raw F f) (h : valid F f A) :
+theorem valid_move (L : DiagramRestriction F G) (A : Raw F f) (h : valid F f A) :
     valid G f ((L.reduct f).move A) := by
   constructor
   · intro i
@@ -74,5 +74,5 @@ theorem valid_iff_joint
     rw [(R a).pull_edge, (R a).pull_edge, (R a).pull_edge, triple_test] at h'
     exact h'
 
-end Restriction
+end DiagramRestriction
 end SHIGURE.CoeffPairs.Nerve

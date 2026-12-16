@@ -12,7 +12,7 @@ pullback comparisons required by Definition 10.4.
 -/
 
 noncomputable section
-namespace SHIGURE.CoeffPairs.Nerve.Restriction
+namespace SHIGURE.CoeffPairs.Nerve.DiagramRestriction
 open AlgebraicGeometry CategoryTheory CategoryTheory.Limits CategoryTheory.Pseudofunctor
 open CategoryTheory.Pseudofunctor.LocallyDiscreteOpToCat Opposite SchemeDescent
 universe t u v a b w
@@ -40,7 +40,7 @@ private theorem conjugate_pull {D D' E : Type b}
     H.map_id, Category.id_comp]
 
 variable {C : Type u} [Category.{v} C] [HasPullbacks C]
-  {F G : Pseudofunctor (LocallyDiscrete Cᵒᵖ) Cat.{a,b}} (R : Restriction F G)
+  {F G : Pseudofunctor (LocallyDiscrete Cᵒᵖ) Cat.{a,b}} (R : DiagramRestriction F G)
   {X : C} {ι : Type t} {U : ι → C} (f : ∀ i, U i ⟶ X)
 
 /-- Theorem 10.6, restriction API for the diagonal and triple tests. For
@@ -74,4 +74,4 @@ theorem pull_edge (A : Raw F f) (i j : ι) {Y : C} (g : Y ⟶ pullback (f i) (f 
     (R.comp l g (A.obj i)) (R.comp r g (A.obj j))
     ((R.exchange g).hom.naturality (edge A i j).hom)
 
-end SHIGURE.CoeffPairs.Nerve.Restriction
+end SHIGURE.CoeffPairs.Nerve.DiagramRestriction

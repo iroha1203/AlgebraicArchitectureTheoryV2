@@ -21,7 +21,7 @@ variable {C : Type u} [Category.{v} C]
 
 variable (F G) in
 /-- Restriction on all fibers with the two coherence equations of §10.3. -/
-structure Restriction where
+structure DiagramRestriction where
   cut (X : C) : F.obj (.mk (op X)) ⥤ G.obj (.mk (op X))
   exchange {X Y : C} (f : Y ⟶ X) :
     cut X ⋙ (G.map f.op.toLoc).toFunctor ≅ (F.map f.op.toLoc).toFunctor ⋙ cut Y
@@ -35,8 +35,8 @@ structure Restriction where
       (G.mapComp f.op.toLoc g.op.toLoc).inv.toNatTrans.app ((cut X).obj A) ≫
         (exchange (g ≫ f)).hom.app A
 
-namespace Restriction
-variable [HasPullbacks C] (R : Restriction F G)
+namespace DiagramRestriction
+variable [HasPullbacks C] (R : DiagramRestriction F G)
   {X : C} {ι : Type t} {U : ι → C} (f : ∀ i, U i ⟶ X)
 
 /-- Restrict each coefficient chart. -/
@@ -56,5 +56,5 @@ def reduct : Transition.Change (source F f) (target F f) (source G f) (target G 
       (Pi.eval (fun i => F.obj (.mk (op (U i)))) a.2)
       (R.exchange (pullback.snd (f a.1) (f a.2)))⟩
 
-end Restriction
+end DiagramRestriction
 end SHIGURE.CoeffPairs.Nerve

@@ -18,9 +18,9 @@ universe t u v a b w
 variable {C : Type u} [Category.{v} C]
   {F G : Pseudofunctor (LocallyDiscrete Cᵒᵖ) Cat.{a,b}}
 
-namespace Restriction
+namespace DiagramRestriction
 variable [HasPullbacks C] {I : Type w} {D : I → Pseudofunctor (LocallyDiscrete Cᵒᵖ) Cat.{a,b}}
-  (R : ∀ i, Restriction F (D i)) {X : C} {ι : Type t} {U : ι → C} (f : ∀ i, U i ⟶ X)
+  (R : ∀ i, DiagramRestriction F (D i)) {X : C} {ι : Type t} {U : ι → C} (f : ∀ i, U i ⟶ X)
 
 /-- A single change over all declaration pieces, retaining both projections. -/
 def jointChange : Transition.Change (source F f) (target F f)
@@ -47,5 +47,5 @@ theorem joint_faithful
     apply (Functor.pi' fun i => (R i).cut (U a)).map_injective
     exact funext fun i => congrArg (fun k => k.app i a) e
 
-end Restriction
+end DiagramRestriction
 end SHIGURE.CoeffPairs.Nerve

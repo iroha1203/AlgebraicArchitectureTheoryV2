@@ -5,7 +5,7 @@ import Formal.SHIGURE.Part4.DoubleDescent.CoeffRestrictionData
 ## Implementation notes
 
 The Chapter 7 comparisons go from iterated pullback to pullback along
-the composite. The component presentation in `Restriction` uses this
+the composite. The component presentation in `DiagramRestriction` uses this
 direction to compare raw edges before the unit and cocycle tests.
 Part II's descent functor works on already checked data. To use the
 same restriction with that API, invert the naturality isomorphisms
@@ -20,8 +20,8 @@ universe t u v a b w
 variable {C : Type u} [Category.{v} C]
   {F G : Pseudofunctor (LocallyDiscrete Cᵒᵖ) Cat.{a,b}}
 
-namespace Restriction
-variable (R : Restriction F G)
+namespace DiagramRestriction
+variable (R : DiagramRestriction F G)
 
 /-- With the coherent exchanges of §10.3 the declaration restriction is
 a strong transformation in the sense used for descent in Part II. -/
@@ -68,5 +68,5 @@ theorem toStrongTrans_app (X : C) :
 theorem toStrongTrans_naturality {X Y : C} (f : Y ⟶ X) :
     Cat.Hom.toNatIso (R.toStrongTrans.naturality f.op.toLoc) = (R.exchange f).symm := rfl
 
-end Restriction
+end DiagramRestriction
 end SHIGURE.CoeffPairs.Nerve
