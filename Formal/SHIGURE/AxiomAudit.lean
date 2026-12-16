@@ -1,3 +1,4 @@
+import Formal.SHIGURE.AxiomAudit.Part4DomainLaws
 import Formal.SHIGURE.AxiomAudit.Part4DomainCover
 import Formal.SHIGURE.AxiomAudit.Part4TensorDomains
 import Formal.SHIGURE.AxiomAudit.Part4TensorMono
