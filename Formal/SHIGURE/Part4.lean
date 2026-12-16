@@ -1076,5 +1076,21 @@ import Formal.SHIGURE.Part4.Ariadne.ClassifyObstruction
 import Formal.SHIGURE.Part4.Ariadne.ClassifyQuotient
 import Formal.SHIGURE.Part4.Ariadne.ClassifyRelax
 import Formal.SHIGURE.Part4.Ariadne.ClassifyTorsor
+import Formal.SHIGURE.Part4.Ariadne.ChangeAffine
+import Formal.SHIGURE.Part4.Ariadne.ChangeAllLifts
+import Formal.SHIGURE.Part4.Ariadne.ChangeClassification
+import Formal.SHIGURE.Part4.Ariadne.ChangeDifferential
+import Formal.SHIGURE.Part4.Ariadne.ChangeEquivalence
+import Formal.SHIGURE.Part4.Ariadne.ChangeExample
+import Formal.SHIGURE.Part4.Ariadne.ChangeFrame
+import Formal.SHIGURE.Part4.Ariadne.ChangeGroupoid
+import Formal.SHIGURE.Part4.Ariadne.ChangeInclusion
+import Formal.SHIGURE.Part4.Ariadne.ChangeObstruction
+import Formal.SHIGURE.Part4.Ariadne.ChangeObstructionExample
+import Formal.SHIGURE.Part4.Ariadne.ChangeOperations
+import Formal.SHIGURE.Part4.Ariadne.ChangePasting
+import Formal.SHIGURE.Part4.Ariadne.ChangeReference
+import Formal.SHIGURE.Part4.Ariadne.ChangeScope
+import Formal.SHIGURE.Part4.Ariadne.ChangeTorsor
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
