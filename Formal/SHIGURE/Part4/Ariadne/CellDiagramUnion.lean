@@ -51,8 +51,7 @@ theorem sub_union (i : I) : (U i).Sub (union U) :=
 theorem union_sub (W : Closed K) : (union U).Sub W ↔ ∀ i, (U i).Sub W := by
   constructor
   · intro h i
-    obtain ⟨v, e, f, g⟩ := sub_union U i
-    exact ⟨v.trans h.1, e.trans h.2.1, f.trans h.2.2.1, g.trans h.2.2.2⟩
+    exact (sub_union U i).trans h
   · intro h
     exact ⟨Set.iUnion_subset fun i => (h i).1, Set.iUnion_subset fun i => (h i).2.1,
       Set.iUnion_subset fun i => (h i).2.2.1, Set.iUnion_subset fun i => (h i).2.2.2⟩

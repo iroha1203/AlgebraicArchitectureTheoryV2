@@ -43,6 +43,10 @@ def whole (K : Cells V) : Closed K where
   face _ _ := ⟨trivial, trivial, along_all _, along_all _⟩
   triple _ _ := ⟨trivial, trivial, along_all _, along_all _, during_all _, during_all _⟩
 
+/-- Every part lies in the original presentation. -/
+theorem sub_whole (U : Closed K) : U.Sub (whole K) :=
+  ⟨Set.subset_univ _, Set.subset_univ _, Set.subset_univ _, Set.subset_univ _⟩
+
 /-- Pointwise coverage is the equality of the assembled presentation
 with the original one. -/
 theorem covers_iff {I : Type w} (U : I → Closed K) : Covers U ↔ union U = whole K := by

@@ -42,6 +42,14 @@ variable {K : Cells V} {I : Type w}
 def Sub (U W : Closed K) : Prop :=
   U.vertices ⊆ W.vertices ∧ U.edges ⊆ W.edges ∧ U.faces ⊆ W.faces ∧ U.triples ⊆ W.triples
 
+/-- Every generator belongs to the same region. -/
+theorem Sub.refl (U : Closed K) : Sub U U :=
+  ⟨fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h⟩
+
+/-- Chain inclusions of closed presentations degree by degree. -/
+theorem Sub.trans {U W T : Closed K} (h : Sub U W) (g : Sub W T) : Sub U T :=
+  ⟨h.1.trans g.1, h.2.1.trans g.2.1, h.2.2.1.trans g.2.2.1, h.2.2.2.trans g.2.2.2⟩
+
 /-- Coverage is checked on every cell, including isolated vertices. -/
 structure Covers (U : I → Closed K) : Prop where
   /-- All vertices occur. -/

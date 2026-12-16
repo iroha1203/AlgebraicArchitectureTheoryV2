@@ -21,12 +21,20 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
 #shigure_assert_standard_axioms_of [
   SHIGURE.Ariadne.Closed,
   SHIGURE.Ariadne.Closed.Sub,
+  SHIGURE.Ariadne.Closed.Sub.refl,
+  SHIGURE.Ariadne.Closed.Sub.trans,
   SHIGURE.Ariadne.Closed.Covers,
   SHIGURE.Ariadne.Closed.FiniteCover,
   SHIGURE.Ariadne.CellExample.boundary,
   SHIGURE.Ariadne.CellExample.misses,
   SHIGURE.Ariadne.CellExample.needs_face,
   SHIGURE.Ariadne.CellExample.covers,
+  SHIGURE.Ariadne.CellExample.missing_edge,
+  SHIGURE.Ariadne.CellExample.missing_face,
+  SHIGURE.Ariadne.CellExample.missing_trip,
+  SHIGURE.Ariadne.CellExample.strict_sub,
+  SHIGURE.Ariadne.CellExample.infinite_generators,
+  SHIGURE.Ariadne.CellExample.repeated,
   SHIGURE.Ariadne.Edge,
   SHIGURE.Ariadne.Faces,
   SHIGURE.Ariadne.Step,
@@ -66,6 +74,7 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Ariadne.during_all,
   SHIGURE.Ariadne.Closed.ext,
   SHIGURE.Ariadne.Closed.whole,
+  SHIGURE.Ariadne.Closed.sub_whole,
   SHIGURE.Ariadne.Closed.covers_iff
 ]
 
