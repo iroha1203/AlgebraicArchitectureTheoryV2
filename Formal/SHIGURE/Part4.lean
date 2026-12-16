@@ -1049,5 +1049,18 @@ import Formal.SHIGURE.Part4.Ariadne.ScopeNative
 import Formal.SHIGURE.Part4.Ariadne.ScopeNaturality
 import Formal.SHIGURE.Part4.Ariadne.ScopeRelative
 import Formal.SHIGURE.Part4.Ariadne.ScopeVertexExample
+import Formal.SHIGURE.Part4.Ariadne.RepairArrows
+import Formal.SHIGURE.Part4.Ariadne.RepairCoordinate
+import Formal.SHIGURE.Part4.Ariadne.RepairData
+import Formal.SHIGURE.Part4.Ariadne.RepairEquation
+import Formal.SHIGURE.Part4.Ariadne.RepairEquivalence
+import Formal.SHIGURE.Part4.Ariadne.RepairExample
+import Formal.SHIGURE.Part4.Ariadne.RepairGroupoid
+import Formal.SHIGURE.Part4.Ariadne.RepairInclusion
+import Formal.SHIGURE.Part4.Ariadne.RepairLoopExample
+import Formal.SHIGURE.Part4.Ariadne.RepairRealize
+import Formal.SHIGURE.Part4.Ariadne.RepairRecovery
+import Formal.SHIGURE.Part4.Ariadne.RepairSquare
+import Formal.SHIGURE.Part4.Ariadne.RepairTranslation
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
