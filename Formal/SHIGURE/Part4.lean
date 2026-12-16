@@ -838,5 +838,19 @@ import Formal.SHIGURE.Part4.DoubleDescent.PolyAxisFamilyExample
 import Formal.SHIGURE.Part4.DoubleDescent.PolyAxisIdentity
 import Formal.SHIGURE.Part4.DoubleDescent.PolyAxisMaps
 import Formal.SHIGURE.Part4.DoubleDescent.PolyAxisTests
+import Formal.SHIGURE.Part4.DoubleDescent.PolyGridCells
+import Formal.SHIGURE.Part4.DoubleDescent.PolyGridCoeff
+import Formal.SHIGURE.Part4.DoubleDescent.PolyGridCoeffChart
+import Formal.SHIGURE.Part4.DoubleDescent.PolyGridCoeffSquare
+import Formal.SHIGURE.Part4.DoubleDescent.PolyGridComparison
+import Formal.SHIGURE.Part4.DoubleDescent.PolyGridData
+import Formal.SHIGURE.Part4.DoubleDescent.PolyGridDecl
+import Formal.SHIGURE.Part4.DoubleDescent.PolyGridDeclChart
+import Formal.SHIGURE.Part4.DoubleDescent.PolyGridDeclOverlap
+import Formal.SHIGURE.Part4.DoubleDescent.PolyGridDeclSquare
+import Formal.SHIGURE.Part4.DoubleDescent.PolyGridExample
+import Formal.SHIGURE.Part4.DoubleDescent.PolyGridFaces
+import Formal.SHIGURE.Part4.DoubleDescent.PolyGridTests
+import Formal.SHIGURE.Part4.DoubleDescent.PolyGridZariski
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
