@@ -783,5 +783,18 @@ import Formal.SHIGURE.Part4.DoubleDescent.SheafAxisExchange
 import Formal.SHIGURE.Part4.DoubleDescent.SheafAxisGlobal
 import Formal.SHIGURE.Part4.DoubleDescent.SheafAxisSlots
 import Formal.SHIGURE.Part4.DoubleDescent.SheafAxisTests
+import Formal.SHIGURE.Part4.DoubleDescent.SheafGridCells
+import Formal.SHIGURE.Part4.DoubleDescent.SheafGridCoeff
+import Formal.SHIGURE.Part4.DoubleDescent.SheafGridCoeffSquare
+import Formal.SHIGURE.Part4.DoubleDescent.SheafGridComparison
+import Formal.SHIGURE.Part4.DoubleDescent.SheafGridData
+import Formal.SHIGURE.Part4.DoubleDescent.SheafGridDecl
+import Formal.SHIGURE.Part4.DoubleDescent.SheafGridDeclChart
+import Formal.SHIGURE.Part4.DoubleDescent.SheafGridDeclOverlap
+import Formal.SHIGURE.Part4.DoubleDescent.SheafGridDeclSquare
+import Formal.SHIGURE.Part4.DoubleDescent.SheafGridExample
+import Formal.SHIGURE.Part4.DoubleDescent.SheafGridFaces
+import Formal.SHIGURE.Part4.DoubleDescent.SheafGridMixedExample
+import Formal.SHIGURE.Part4.DoubleDescent.SheafGridTests
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
