@@ -1,5 +1,6 @@
 import Formal.SHIGURE.AxiomAudit.Part4TensorGridLaws
 import Formal.SHIGURE.AxiomAudit.Part4TensorGrid
+import Formal.SHIGURE.AxiomAudit.Part4Pasting
 import Formal.SHIGURE.AxiomAudit.Part4Reference
 import Formal.SHIGURE.AxiomAudit.Part4CellDiagram
 import Formal.SHIGURE.AxiomAudit.Part4StrongLift
