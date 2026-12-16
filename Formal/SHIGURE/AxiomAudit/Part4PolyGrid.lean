@@ -12,6 +12,7 @@ import Formal.SHIGURE.Part4.DoubleDescent.PolyGridDeclSquare
 import Formal.SHIGURE.Part4.DoubleDescent.PolyGridExample
 import Formal.SHIGURE.Part4.DoubleDescent.PolyGridFaces
 import Formal.SHIGURE.Part4.DoubleDescent.PolyGridTests
+import Formal.SHIGURE.Part4.DoubleDescent.PolyGridTwistExample
 import Formal.SHIGURE.Part4.DoubleDescent.PolyGridZariski
 
 /-! # Kernel audit for the polynomial grid and marked exchange in Theorem 10.6 -/
@@ -71,6 +72,8 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.PolyGrid.vertical,
   SHIGURE.PolyGrid.Double,
   SHIGURE.PolyGrid.groupDeclarations,
+  SHIGURE.PolyGrid.Example.horizontal_contrast,
+  SHIGURE.PolyGrid.Example.vertical_contrast,
   SHIGURE.PolyGrid.zariski_chart,
   SHIGURE.PolyGrid.zariski_unique
 ]
