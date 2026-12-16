@@ -7,6 +7,7 @@ import Formal.SHIGURE.Part4.Ariadne.BlocksFinite
 import Formal.SHIGURE.Part4.Ariadne.BlocksSection
 import Formal.SHIGURE.Part4.Ariadne.BlocksSplit
 import Formal.SHIGURE.Part4.Ariadne.BlocksTest
+import Formal.SHIGURE.Part4.Ariadne.PartitionCoverTest
 import Formal.SHIGURE.Part4.Ariadne.PartitionData
 import Formal.SHIGURE.Part4.Ariadne.PartitionEquivalence
 import Formal.SHIGURE.Part4.Ariadne.PartitionExample
@@ -50,6 +51,8 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Ariadne.Blocks.ofSplit_vertex,
   SHIGURE.Ariadne.ReferenceExample.loopSection,
   SHIGURE.Ariadne.ReferenceExample.loop_test,
+  SHIGURE.Ariadne.ReferenceExample.single_cover_values,
+  SHIGURE.Ariadne.ReferenceExample.double_cover_values,
   SHIGURE.Ariadne.Partition.internalEdges,
   SHIGURE.Ariadne.Partition.publicEdges,
   SHIGURE.Ariadne.Partition.classified,

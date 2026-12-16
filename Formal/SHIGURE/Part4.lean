@@ -1287,6 +1287,7 @@ import Formal.SHIGURE.Part4.Ariadne.BlocksFinite
 import Formal.SHIGURE.Part4.Ariadne.BlocksSection
 import Formal.SHIGURE.Part4.Ariadne.BlocksSplit
 import Formal.SHIGURE.Part4.Ariadne.BlocksTest
+import Formal.SHIGURE.Part4.Ariadne.PartitionCoverTest
 import Formal.SHIGURE.Part4.Ariadne.PartitionData
 import Formal.SHIGURE.Part4.Ariadne.PartitionEquivalence
 import Formal.SHIGURE.Part4.Ariadne.PartitionExample
