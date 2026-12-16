@@ -1187,5 +1187,12 @@ import Formal.SHIGURE.Part4.Ariadne.SectionsExtension
 import Formal.SHIGURE.Part4.Ariadne.SectionsFamily
 import Formal.SHIGURE.Part4.Ariadne.SectionsPair
 import Formal.SHIGURE.Part4.Ariadne.SectionsTest
+import Formal.SHIGURE.Part4.Ariadne.LocalKernelComplex
+import Formal.SHIGURE.Part4.Ariadne.LocalKernelData
+import Formal.SHIGURE.Part4.Ariadne.LocalKernelDefect
+import Formal.SHIGURE.Part4.Ariadne.LocalKernelExample
+import Formal.SHIGURE.Part4.Ariadne.LocalKernelNested
+import Formal.SHIGURE.Part4.Ariadne.LocalKernelProjection
+import Formal.SHIGURE.Part4.Ariadne.LocalKernelRestriction
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
