@@ -73,7 +73,7 @@ coverage readingには全 `point(x)` をrequired supportとし、visibilityを `
 
 具体的にこのequation systemの係数は、原始台帳の普遍残差環 `B_raw` の局所定数層を用いた `Observable(W)=Γ(U_W,underline(B_raw))` とする。Law index・role・Law Atomは原始宣言から取り、symbolic coordinateとdecode後の残差を対応する定数sectionの制限で与える。制限との可換性は定数sectionの制限則であり、連結かつ非空の `X_Γ` 上では大域定数を読む逆mapが元のLawを回復する。これでcontext preorder、equation system、signature、coverage、overlapという `AATSite` の全fieldが定まる。
 
-一般のadmissible generatorも全点を覆い、そのbaseのopen像は `X_Γ` である。pullbackでは上の交差式、合成ではopen被覆の合成により被覆性を保つ。従ってopen上の `Q,L,B,State` を全contextで読んだものは生成topologyの層となる。matching familyはopenのmatching familyであり、実open層の一意な貼合せがそのままcontext上の貼合せを与えるからである。
+一般のadmissible generatorも全点を覆い、そのbaseのopen像は `X_Γ` である。pullbackでは上の交差式、合成では開被覆の合成により被覆性を保つ。従ってopen上の `Q,L,B,State` を全contextで読んだものは生成topologyの層となる。matching familyはopenのmatching familyであり、実open層の一意な貼合せがそのままcontext上の貼合せを与えるからである。
 
 `MonomorphicOrderedCover` の省略指定は**全添字**で「open像の交差が空」とする。異なる三添字の交差は空だが、`(i,i,j)` や `(i,i,i)` を一律に省略しない。省略tripleの単調条件、ならびに後述の省略pair・triple上の零係数は、実交差と空openのsectionが零であることから従う。
 
@@ -97,7 +97,7 @@ o_b=[r]=[-b]\in H^1(\Gamma;R).
 
 G3の層を `ObstructionSheaf` として、[PartIVBridge](../../../Formal/AG/SemanticRepair/Saga/PartIVBridge.lean)の `SitePresheafData.ofObstructionSheaf` と `incToCoverRelativeH1` に渡す。前者のrestrictionは既に使った制限そのもの。後者の `hpair,htriple` は全添字で空交差の零sectionから成立する。したがって `IncH1` と `CoverRelativeHn 1` の相互逆mapはこの指定 `o_b` を運ぶ。
 
-このopen被覆で `U_i` 上のsectionは最小点 `i` のstalk評価であるため完全関手であり、非空な二重交差も一点なのでacyclicである。Čechから層cohomologyへの比較は同型となる。完全列G2の `1` の局所liftを取った連結準同型は、まさに右−左の差なので
+この開被覆で `U_i` 上のsectionは最小点 `i` のstalk評価であるため完全関手であり、非空な二重交差も一点なのでacyclicである。Čechから層cohomologyへの比較は同型となる。完全列G2の `1` の局所liftを取った連結準同型は、まさに右−左の差なので
 
 ```math
 o_b=\delta(1)\in H^1(X_\Gamma,\underline Rv).

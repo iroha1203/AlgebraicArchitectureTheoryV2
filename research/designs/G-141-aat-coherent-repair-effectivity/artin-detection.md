@@ -48,10 +48,10 @@ F2により、比較は `r<ν` で全Artin試験に通り、初回 `r=ν` で失
 ```math
 \text{全次数で同値}\ \Longleftrightarrow\ J=0
 \ \Longleftrightarrow\
-a\text{ のあるopen近傍で }M_P\to M_O\text{ が同型}.
+a\text{ のある開近傍で }M_P\to M_O\text{ が同型}.
 ```
 
-最後の同値では `J_u` の有限生成性を使う。stalkで各生成元が零なら、有限個の消去分母の積が零化するopen近傍を与える。全 `R` 上での同値は `J_u=0` と同値である。逆向きは各affine chartの普遍点へ適用してidealを零とすることで得る。
+最後の同値では `J_u` の有限生成性を使う。stalkで各生成元が零なら、有限個の消去分母の積が零化する開近傍を与える。全 `R` 上での同値は `J_u=0` と同値である。逆向きは各affine chartの普遍点へ適用してidealを零とすることで得る。
 
 ## 定理 F4 — 普遍初回拡大と相対障害
 

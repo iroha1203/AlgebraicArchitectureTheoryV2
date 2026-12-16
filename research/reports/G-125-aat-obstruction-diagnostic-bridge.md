@@ -125,7 +125,7 @@ GOAL commit / blobを固定版とする。Cycles 1–22の実装はPR
   patch包含とmapped edgeのoverlap包含から構成する。chart値をprecomposeし、mapped edge値を実restrictionで
   引き戻し、contracted edgeを零sectionへ送るactual Čech cochain mapを構成して`d⁰`可換性から
   `T_ob`をH¹へ降ろした。同じnerve morphism上の既存`generatedComparisonH1Map`を`T_diag`として、
-  coefficient比較の自然性からC1の可換平方を証明し、指定局所データ・actual class・diagnostic classの輸送まで導出した。
+  coefficient比較の自然性からC1の可換正方形を証明し、指定局所データ・actual class・diagnostic classの輸送まで導出した。
 - 完了: 選定refinementについてC0--C6を同じ有限nerveとsupportから証明し、既存
   `generatedComparisonH1Map_bijective`を適用する。診断類輸送と両readingのB2を組み合わせ、
   任意の粗い局所データとその輸送について指定actual障害類の零性同値C2を証明する。

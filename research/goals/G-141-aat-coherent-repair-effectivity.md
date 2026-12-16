@@ -252,7 +252,7 @@ marked実現の閉埋め込み、Realのfull faithfulな関手・essential image
 ついて、比較が自然同値であること、$`J\subseteq m^{r+1}`$、普遍観測変形$`A\to A/m^{r+1}`$がliftすることの
 同値を全$`r\ge 0`$で証明する。普遍商のArtin性も有限表示から証明する。
 $`J\ne 0`$なら$`\nu=\max\{n\mid J\subseteq m^n\}`$、$`J=0`$なら$`\nu =\infty`$とし、Krull交叉から最大値の存在、初回失敗$`r=\nu`$、
-全次数での同値 ⇔ $`J=0`$ ⇔ aのあるopen近傍での同型を導く。全R上の同値は$`\mathcal J _u=0`$で
+全次数での同値 ⇔ $`J=0`$ ⇔ aのある開近傍での同型を導く。全R上の同値は$`\mathcal J _u=0`$で
 判定する。曲線jetや有限サンプルによる試験とは量化を区別し、係数を動かすjet functorも
 含めてn1020 §10・15の先行理論と比較する。
 

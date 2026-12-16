@@ -25,7 +25,7 @@
   - **第11章（固定部分と変更範囲に相対的な修復の全体――アリアドネ）**：型付き 0–3 セル表示と圏の塔 $\mathcal E\xrightarrow p\mathcal B\xrightarrow q\mathcal D$ における強い opcartesian 因子分解・射影の核 $A_v$・核輸送 $\rho_e$・欠陥 $\delta_f$・3 次までの相対複体 $C_{\mathrm{fix}}^\bullet, C_S^\bullet$、修復 groupoid $\mathscr R_S(K)$ の分類と第 8 章の補完・条件付き変更族による回復、ホモトピー引き戻しと統合障害群 $\Omega$、任意体上の有限次元線形核における一度の局所生成 $\mathcal I_i$ と厳密合成 $\mathrm{Glue}_S(\mathcal I_i)$、双対空間による横断集合・極小範囲分類、外部と整合する内部置換と文脈同値、記号的生成と値更新、内部辺分割の不変性、アフィン操作の塔への実現と 5 つの数値例、原始操作比較のホモトピーファイバーと圏同値判定、凍結部分の双対完全列、ならびに閉部分表示からの不能証拠保存と外部非依存置換。
   - **第12章（変形・特異性・修復の障害）**：平方零拡大に沿う持ち上げ障害と余接複体 $\mathrm{Ext}^1_A(L_{A/k},M)$、完全体有理点での正則列・ヤコビ行列と滑らかさの同値判定、局所持ち上げの差の Čech 1-コサイクルと SAGA（修復語商と方程式残差商の自然同型、および原始巡回操作からの完全性・層条件の証明族）、可換自己同型の Čech 2-コサイクルと二重複体総微分・アフィン操作持ち上げ比較、複数 Law の導来交差 $\mathrm{Tor}_j^B(A_1,A_2)$、部分変更での恒等的保存と台・消滅次数、Law 生成余法係数 $\mathcal I/\mathcal I^2$ による指定切断の一次持ち上げ、二変更混合障害と三重障害集合・不定性、非可換重なりの周回・共役・補正による貼り合わせ、指定一次要求の障害、標準的な滑らかなチャートでのべき零/Hensel 持ち上げと Fitting イデアル、ならびに理論変更による障害除去の非表示同値。
   - **第13章（有限部分から大域へ）**：filtered 部分理論族からの対象・全射の逆極限圏同型と問い合わせ復元条件、cofiltered 有限解集合および可算全射塔からの大域存在、可算閉部分表示塔に対する導来逆極限 $R\!\lim D_n$ と短完全列 $0\to\lim^1 H^{q-1}\to H^q(D)\to\lim H^q\to 0$・Mittag–Leffler 消滅、交互列 protocol における Čech 類・$\lim^1$ 類・原始拡大 $\mathrm{Ext}^1$・余接複体平方零持ち上げの同一指定類比較、ならびに安定した塔での有限決定。
-  - **付録 C（C.1–C.4, C.8–C.9）**：関係加群と二項複体 $N_{A/k}$・単体的自由多項式解消による全余接複体 $L_{A/k}$ と 3 つの標準比較・低次数比較（補題 C.1）、有理点での局所判定（補題 C.2）、自由解消・導来テンソル・Tor・単体的代数解消一致・Koszul 複体（補題 C.3）、可算塔と導来逆極限・Mittag–Leffler 消滅（C.4）、テンソル後の交差の増分と Tor 連結射（命題 C.10）、有限表示からの Fitting イデアル（補題 C.11）、および単純根の一意性と完備局所環の Hensel 性（補題 C.12）。
+  - **付録 C（C.1–C.4, C.8–C.9）**：関係加群と二項複体 $N_{A/k}$・単体的自由多項式分解による全余接複体 $L_{A/k}$ と 3 つの標準比較・低次数比較（補題 C.1）、有理点での局所判定（補題 C.2）、自由分解・導来テンソル・Tor・単体的代数分解一致・Koszul 複体（補題 C.3）、可算塔と導来逆極限・Mittag–Leffler 消滅（C.4）、テンソル後の交差の増分と Tor 連結射（命題 C.10）、有限表示からの Fitting イデアル（補題 C.11）、および単純根の一意性と完備局所環の Hensel 性（補題 C.12）。
 - `Formal/SHIGURE/` 配下には第I部（`Part1/**`）、第II部（`Part2/**`）、第III部（`Part3/**` + `Part3.lean`）、および分割済み公理監査構造（`AxiomAudit/**` + 薄い集約入口 `AxiomAudit.lean`）が完了・マージ済みであり、`.github/workflows/lean.yml` の `SHIGURE build and kernel audit` ジョブが孤立 import 検査、`lake build +Formal.SHIGURE`、全宣言の構文/標準公理依存検査、およびカーネル公理監査を自動実行する。
 - Lean 環境は `leanprover/lean4:v4.28.0` / `mathlib v4.28.0` であり、`Formal/SHIGURE/Part4/` および `Formal/SHIGURE/Part4.lean` は未作成である。
 
@@ -95,7 +95,7 @@ Formal/
         ├── HomologicalFoundations/
         │   ├── CotangentComplex.lean         -- 付録 C.1: N_{A/k}, L_{A/k}, 標準比較, 補題 C.1
         │   ├── RegularSequenceSmooth.lean    -- 付録 C.2: 正則列, 補題 C.2
-        │   ├── DerivedTensorKoszul.lean      -- 付録 C.3: 自由解消, Tor, 単体的代数解消, 補題 C.3
+        │   ├── DerivedTensorKoszul.lean      -- 付録 C.3: 自由分解, Tor, 単体的代数分解, 補題 C.3
         │   ├── DerivedLimMittagLeffler.lean  -- 付録 C.4: 可算塔, Rlim, lim^1, Mittag–Leffler
         │   ├── IntersectionTorIncrement.lean -- 付録 C.8: 命題 C.10
         │   └── FittingAndHensel.lean         -- 付録 C.9: 補題 C.11, 補題 C.12
@@ -186,10 +186,10 @@ Formal/
 
 ### AC-09: 付録 C.1–C.3（余接複体・正則列と滑らかさ・導来テンソルと Koszul 複体）
 
-- **付録 C.1（関係加群と余接複体）**：任意の可換環 $k$ と小さい添字集合 $\Lambda$ による多項式全射 $P=k[x_\lambda\mid\lambda\in\Lambda]\twoheadrightarrow A$（核 $I$）に対する二項複体 $N_{A/k}=[I/I^2\xrightarrow d \Omega_{P/k}\otimes_P A]$（式 (C.1)）、単体的自由多項式解消による全余接複体 $L_{A/k}$（各項の射影性・$\mathrm{Ext}^i_A(L_{A/k},M)$ の定義）、および C.1 の 3 つの標準比較（$N_{A/k}\simeq\tau_{\ge -1}L_{A/k}$、多項式代数 $L_{B/k}\simeq\Omega_{B/k}[0]$、環射合成 $k\to B\to A$ の推移三角）を構成・証明する。
+- **付録 C.1（関係加群と余接複体）**：任意の可換環 $k$ と小さい添字集合 $\Lambda$ による多項式全射 $P=k[x_\lambda\mid\lambda\in\Lambda]\twoheadrightarrow A$（核 $I$）に対する二項複体 $N_{A/k}=[I/I^2\xrightarrow d \Omega_{P/k}\otimes_P A]$（式 (C.1)）、単体的自由多項式分解による全余接複体 $L_{A/k}$（各項の射影性・$\mathrm{Ext}^i_A(L_{A/k},M)$ の定義）、および C.1 の 3 つの標準比較（$N_{A/k}\simeq\tau_{\ge -1}L_{A/k}$、多項式代数 $L_{B/k}\simeq\Omega_{B/k}[0]$、環射合成 $k\to B\to A$ の推移三角）を構成・証明する。
 - **補題 C.1（持ち上げに必要な 2 次数と表示比較）**：任意の $A$-加群 $M$ に対する $\mathrm{Ext}^0_A(L_{A/k},M)\cong\mathrm{Der}_k(A,M)$ および $\mathrm{Ext}^1_A(L_{A/k},M)\cong\mathrm{coker}(\mathrm{Hom}_A(\Omega_{P/k}\otimes_P A,M)\to\mathrm{Hom}_A(I/I^2,M))$、二つの多項式表示 $P\twoheadrightarrow A,\ Q\twoheadrightarrow A$ 間の導分による鎖ホモトピー同値、および平方零拡大での残差・指定障害類の一致を証明する。
 - **補題 C.2（有理点での局所判定）**：正則列の定義、完全体 $k$ 上の有限型スキーム $X$ の有理点 $x$ における滑らかさと局所環 $\mathcal O_{X,x}$ の正則性（$\dim_k\mathfrak m/\mathfrak m^2=\dim\mathcal O_{X,x}$）の同値、および $n$ 変数多項式環の有理点局所環を長さ $r$ の正則列で割った商環の次元が $n-r$ であることを証明する（mathlib の正則列・次元・滑らかさ/微分加群 API へ接続）。
-- **付録 C.3（導来テンソルと Tor）**：自由 $B$-加群解消の構成、比較写像の鎖ホモトピー同値と $\mathrm{Tor}_j^B(N,M)$ の解消独立性、短完全列からの長完全列、平坦加群での正次数 Tor 消滅、および二つの商代数に対する自由単体的 $B$-代数解消の正規化複体ホモロジーと自由加群解消 Tor の一致を証明する。
+- **付録 C.3（導来テンソルと Tor）**：自由 $B$-加群分解の構成、比較写像の鎖ホモトピー同値と $\mathrm{Tor}_j^B(N,M)$ の分解独立性、短完全列からの長完全列、平坦加群での正次数 Tor 消滅、および二つの商代数に対する自由単体的 $B$-代数分解の正規化複体ホモロジーと自由加群分解 Tor の一致を証明する。
 - **補題 C.3（正則列と Koszul 複体）**：環 $B$ の元列 $f_1,\ldots,f_r$ が $B$-加群 $M$ 上で順に非零因子であるとき、Koszul 複体 $K_\bullet(f_1,\ldots,f_r)\otimes_B M$ の正次数ホモロジーがすべて $0$、0 次ホモロジーが $M/(f_1,\ldots,f_r)M$ であることを証明する。
 
 ### AC-10: 付録 C.4, C.8, C.9（導来逆極限と Mittag–Leffler・交差の増分・Fitting イデアル・Hensel 局所環）

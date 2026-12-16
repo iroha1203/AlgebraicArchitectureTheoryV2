@@ -784,7 +784,7 @@ d(\Phi(o))_{\mathrm{At}}\,e=e\,d(o)_{\mathrm{At}}
 ```
 
 を課す。$`e`$ 自身も $`C_A\to C_{H(A)}`$ のconfigurationの射を与えるため、
-式(1.9)はconfigurationの可換平方でもある。
+式(1.9)はconfigurationの可換正方形でもある。
 
 **方程式と検出.**
 文脈、方程式添字、値を取る環を対応づけ、その対応の下で座標・残差・detector codeを保つ。

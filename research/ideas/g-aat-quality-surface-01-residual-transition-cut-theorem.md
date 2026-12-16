@@ -44,7 +44,7 @@ Cycle 88 の residual-present / residual-free edge obstruction を、single edge
 
 ## 数学的興味
 
-semantic residual の obstruction locus を、点wise failure ではなく finite atlas edge family 上の cut witness として読む。
+semantic residual の obstruction locus を、pointwise failure ではなく finite atlas edge family 上の cut witness として読む。
 これは将来の obstruction-class frontier へ進む前段であり、residual support transport、edge closure、atlas-wide residual transition closure の境界を一つの有限対象に圧縮する。
 
 ## GOAL への前進

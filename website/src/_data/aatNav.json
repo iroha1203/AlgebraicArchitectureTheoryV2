@@ -80,7 +80,7 @@
     "items": [
       { "path": "/aat/appendix-a-positive-logic/", "en": "Appendix A · Positive Logic", "ja": "付録A 正の論理の導出と健全性" },
       { "path": "/aat/appendix-b-coefficients-and-descent/", "en": "Appendix B · Coefficients & Descent", "ja": "付録B 係数・アフィン構成・descent" },
-      { "path": "/aat/appendix-c-homological-constructions/", "en": "Appendix C · Homological Constructions", "ja": "付録C 関係・解消・整数障害" },
+      { "path": "/aat/appendix-c-homological-constructions/", "en": "Appendix C · Homological Constructions", "ja": "付録C 関係・分解・整数障害" },
       { "path": "/aat/appendix-d-finite-roots-and-stalks/", "en": "Appendix D · Finite Roots & Stalks", "ja": "付録D 有限根スキーム・診断次元" },
       { "path": "/aat/appendix-e-change-paths-and-costs/", "en": "Appendix E · Change Paths & Costs", "ja": "付録E 変更経路・移行幅・費用" },
       { "path": "/aat/related-work/", "en": "Related Work & Novelty", "ja": "関連研究と新規性" },
