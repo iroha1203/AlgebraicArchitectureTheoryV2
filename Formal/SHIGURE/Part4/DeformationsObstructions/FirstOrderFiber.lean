@@ -44,7 +44,8 @@ theorem realize_X (v : Directions x f) (i : ι) :
   aeval_X _ _
 
 omit [Fintype ι] in
-/-- Every reduction admits unique infinitesimal coordinates. -/
+/-- Every lift admits infinitesimal coordinates. Uniqueness follows from
+`jet_injective` in the injectivity proof of `tangent`. -/
 theorem coordinates (g : Deformations x I hx) :
     ∃ v : ι → k, g.val.comp (Ideal.Quotient.mkₐ k I) = aeval (fun i => jet (x i) (v i)) := by
   have h (i : ι) :
