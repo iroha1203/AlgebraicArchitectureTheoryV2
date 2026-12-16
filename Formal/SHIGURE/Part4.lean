@@ -1209,5 +1209,12 @@ import Formal.SHIGURE.Part4.Ariadne.LocalRepairPlan
 import Formal.SHIGURE.Part4.Ariadne.LocalRepairRatio
 import Formal.SHIGURE.Part4.Ariadne.LocalRepairRecovery
 import Formal.SHIGURE.Part4.Ariadne.LocalRepairRestrict
+import Formal.SHIGURE.Part4.Ariadne.LocalArrowData
+import Formal.SHIGURE.Part4.Ariadne.LocalArrowEquivalence
+import Formal.SHIGURE.Part4.Ariadne.LocalArrowExample
+import Formal.SHIGURE.Part4.Ariadne.LocalArrowGroupoid
+import Formal.SHIGURE.Part4.Ariadne.LocalArrowSquare
+import Formal.SHIGURE.Part4.Ariadne.LocalArrowTest
+import Formal.SHIGURE.Part4.Ariadne.LocalArrowTranslation
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
