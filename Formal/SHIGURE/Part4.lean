@@ -501,5 +501,14 @@ import Formal.SHIGURE.Part4.DoubleDescent.DomainLawsFamily
 import Formal.SHIGURE.Part4.DoubleDescent.DomainLawsInclusion
 import Formal.SHIGURE.Part4.DoubleDescent.DomainLawsIso
 import Formal.SHIGURE.Part4.DoubleDescent.DomainLawsPull
+import Formal.SHIGURE.Part4.DoubleDescent.SheafCoverComparison
+import Formal.SHIGURE.Part4.DoubleDescent.SheafCoverData
+import Formal.SHIGURE.Part4.DoubleDescent.SheafCoverEffective
+import Formal.SHIGURE.Part4.DoubleDescent.SheafCoverEquivalence
+import Formal.SHIGURE.Part4.DoubleDescent.SheafCoverExample
+import Formal.SHIGURE.Part4.DoubleDescent.SheafCoverFull
+import Formal.SHIGURE.Part4.DoubleDescent.SheafCoverInverse
+import Formal.SHIGURE.Part4.DoubleDescent.SheafCoverSquare
+import Formal.SHIGURE.Part4.DoubleDescent.SheafCoverTransition
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
