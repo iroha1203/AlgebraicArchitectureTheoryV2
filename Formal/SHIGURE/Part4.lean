@@ -1014,5 +1014,14 @@ import Formal.SHIGURE.Part4.Ariadne.ReferenceKernel
 import Formal.SHIGURE.Part4.Ariadne.ReferencePath
 import Formal.SHIGURE.Part4.Ariadne.ReferenceRejected
 import Formal.SHIGURE.Part4.Ariadne.ReferenceTransport
+import Formal.SHIGURE.Part4.Ariadne.PastingClosure
+import Formal.SHIGURE.Part4.Ariadne.PastingComposition
+import Formal.SHIGURE.Part4.Ariadne.PastingDifferential
+import Formal.SHIGURE.Part4.Ariadne.PastingExample
+import Formal.SHIGURE.Part4.Ariadne.PastingNegative
+import Formal.SHIGURE.Part4.Ariadne.PastingPositive
+import Formal.SHIGURE.Part4.Ariadne.PastingScript
+import Formal.SHIGURE.Part4.Ariadne.PastingStep
+import Formal.SHIGURE.Part4.Ariadne.PastingSuffix
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
