@@ -4,7 +4,7 @@ import Formal.SHIGURE.Part4.DoubleDescent.MixedSquareDeclaration
 /-! # Testing the original sheaf maps on the two contexts of Example 10.5 -/
 
 noncomputable section
-namespace SHIGURE.SheafSupport.Example
+namespace SHIGURE.SheafSupport.AxisExample
 open AlgebraicGeometry CategoryTheory Copying DeclarationContext.Selected SheafBridge MixedSquare.Example
 variable (S : Scheme.{0})
 
@@ -49,4 +49,4 @@ theorem contrast (x : S) :
   exact ⟨⟨fun _ _ _ => rfl, fun _ _ _ _ _ _ _ => Category.id_comp (𝟙 (two S))⟩,
     fun h => swap_ne S x (h.1 false none (shared false))⟩
 
-end SHIGURE.SheafSupport.Example
+end SHIGURE.SheafSupport.AxisExample
