@@ -116,7 +116,7 @@ Next Actions (1):
     no repair satisfies constraints within current allow scope
 ```
 
-ArchSig cleanly separates the rational reference (`ds = 1/2`, i.e., `50.5 G`) from the exact integer verdict (`integer_prime_power_unsolvable` at `mod 2^2 = 4`). We take the **orange return arrow**: loop back to **Day 5 (Design)** to either make the pool even or define a remainder rule before touching code.
+ArchSig cleanly separates the rational reference (adding `ds = 1/2` to the original `50 G` gives `50.5 G` per player) from the exact integer verdict (`integer_prime_power_unsolvable` at `mod 2^2 = 4`). We take the **orange return arrow**: loop back to **Day 5 (Design)** to either make the pool even or define a remainder rule before touching code.
 
 ---
 

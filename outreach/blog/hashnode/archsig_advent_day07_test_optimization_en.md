@@ -89,7 +89,7 @@ Candidates (1):
      changes: b1.ka=1, b1.kb=1
 ```
 
-`kernel_dim=0` confirms a unique integer repair: decrement A by 1 (`dka=-1`) and increment B by 1 (`dkb=1`), determined solely from one merged run.
+There are two steps here. Reading the wallet delta `2` in base 3 gives two grants of A and zero of B. With `ka=2, kb=0` recorded in the model, `solve` finds exactly one way to bring both counts back to one, `dka=-1, dkb=1`. **`kernel_dim=0` tells us that this repair is unique.**
 
 ---
 

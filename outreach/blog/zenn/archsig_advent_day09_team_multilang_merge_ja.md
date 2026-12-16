@@ -37,7 +37,7 @@ AI エージェントを複数並べて開発すると、生産性は一気に�
 Day 5〜8 で扱ったオンライン RPG の規模が大きくなり、次の 3 サービス・複数チーム体制になったとします。
 
 - **報酬サービス（Go）**: `services/reward/reward.go`（イベント報酬枠を管理）
-- **インベントリサービス（TypeScript）**: `services/inventory/bag.ts`（バッグ総容量 `bag_cap = 1000` のうち、報酬枠 `reward_slot` とクラフト枠 `craft_slot` を配分）
+- **インベントリサービス（TypeScript）**: `services/inventory/bag.ts`（バッグ総容量 `bag_cap = 1200` のうち、報酬枠 `reward_slot` とクラフト枠 `craft_slot` を配分）
 - **経済バランスサービス（Rust）**: `services/economy/cap.rs`（1 日の上限管理）
 
 ここで、2 つのチーム（または 2 体の AI エージェント）が同時に PR を出しました。
@@ -45,13 +45,13 @@ Day 5〜8 で扱ったオンライン RPG の規模が大きくなり、次の 3
 - **チーム A の PR**: イベントに合わせて、報酬枠を `500 → 700` へ引き上げたい（`GuildRules.pr_team_a`）。
 - **チーム B の PR**: 新クラフト機能に合わせて、クラフト枠を `500 → 600` へ引き上げたい（`GuildRules.pr_team_b`）。
 
-しかし、システム全体には **「報酬枠 + クラフト枠 <= バッグ総容量（1,000）」** という共通の Law（`GuildRules.bag_budget`）があります。
+しかし、システム全体には **「報酬枠 + クラフト枠 <= バッグ総容量（1,200）」** という共通の Law（`GuildRules.bag_budget`）があります。
 
 ```text
 // laws/guild.law（要点抜粋）
 law GuildRules using GuildSchema {
-  invariant required reward_target(i: InventorySvc) { i.reward_slot == 700 }
-  invariant required craft_target(i: InventorySvc)  { i.craft_slot == 600 }
+  invariant optional reward_target(i: InventorySvc) { i.reward_slot == 700 }
+  invariant optional craft_target(i: InventorySvc)  { i.craft_slot == 600 }
   invariant required bag_budget(i: InventorySvc)    { i.reward_slot + i.craft_slot <= i.bag_cap }
 
   // Go の報酬サービスと TypeScript のインベントリを対応づける
@@ -64,6 +64,8 @@ law GuildRules using GuildSchema {
   change pr_team_b(i: InventorySvc, dc: Q) { fix i.bag_cap; allow i.craft_slot = i.craft_slot + dc; }
 }
 ```
+
+常に守るのは `required` の `bag_budget` です。各チームが今回達成したい目標は `optional` にして、それぞれの `solve` で `--target` に指定します。
 
 ArchSig は言語固有のパーサを持たないため、Go・TypeScript・Rust のどれであっても、同じスキーマと Law へ記録して横断計算できます。
 
@@ -95,7 +97,7 @@ archsig solve --change GuildRules.pr_team_a \
 ```
 
 ```text
-[ESTABLISHED] solve (h_sol_f6461963da3a) — exit 0
+[ESTABLISHED] solve (h_sol_7dc4ec2e63ba) — exit 0
 Candidates (1):
   #0: [repair] dr=200 (cost=1)
      changes: i1.reward_slot=700
@@ -109,22 +111,29 @@ archsig solve --change GuildRules.pr_team_b \
 ```
 
 ```text
-[ESTABLISHED] solve (h_sol_bfb79f4de9ef) — exit 0
+[ESTABLISHED] solve (h_sol_bfe9ae12f08e) — exit 0
 Candidates (1):
   #0: [repair] dc=100 (cost=1)
      changes: i1.craft_slot=600
 ```
 
-どちらも単体では **`[ESTABLISHED]`（exit `0`）**、触っているフィールドも別（`reward_slot` と `craft_slot`）なので Git の行コンフリクトすら起きません。
+ここで `solve` が確認したのは、それぞれのチームの目標です。各候補を単独で適用したとき、共通の予算も守れているか検算しましょう。以下のハンドルは、手元の `solve` が返したものに読み替えてください。
+
+```sh
+archsig verify --on h_sol_7dc4ec2e63ba#0 --target GuildRules.bag_budget -H
+archsig verify --on h_sol_bfe9ae12f08e#0 --target GuildRules.bag_budget -H
+```
+
+A 単独なら `700 + 500 = 1,200`、B 単独なら `500 + 600 = 1,100`。どちらも上限以内で **`[ESTABLISHED]`** です。しかも触るフィールドが別なので、Git ではすんなりマージできそうです。
 
 ここで、2 つの候補ハンドルを **`archsig compose --merge`** で合流させます。
 
 ```sh
-archsig compose --merge h_sol_f6461963da3a#0 h_sol_bfb79f4de9ef#0 -H
+archsig compose --merge h_sol_7dc4ec2e63ba#0 h_sol_bfe9ae12f08e#0 -H
 ```
 
 ```text
-[REFUTED] compose (h_cmp_8550fd31ad85) — exit 1
+[REFUTED] compose (h_cmp_6bac6365c161) — exit 1
 Summary: GuildRules.bag_budget: invariant `GuildRules.bag_budget` violated at i=@v_ts/i1
 
 Findings (1):
@@ -133,7 +142,7 @@ Findings (1):
 
 **マージボタンを押す前に、`merged_invariant_violated` で確実に止まりました。**
 
-チーム A は `reward_slot = 700`、チーム B は `craft_slot = 600` にしたため、合流した瞬間に `700 + 600 = 1,300 > 1,000` となり、全体予算 `bag_budget` が破綻することを見抜いたのです。
+チーム A は `reward_slot = 700`、チーム B は `craft_slot = 600` にしたため、合流した瞬間に `700 + 600 = 1,300 > 1,200` となり、全体予算 `bag_budget` が破綻することを見抜いたのです。
 
 ---
 
