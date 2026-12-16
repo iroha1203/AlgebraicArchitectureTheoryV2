@@ -861,5 +861,11 @@ import Formal.SHIGURE.Part4.DoubleDescent.PolyGridLawsIntermediate
 import Formal.SHIGURE.Part4.DoubleDescent.PolyGridLawsOrders
 import Formal.SHIGURE.Part4.DoubleDescent.PolyGridLawsSupports
 import Formal.SHIGURE.Part4.DoubleDescent.PolyGridLawsUnique
+import Formal.SHIGURE.Part4.DoubleDescent.TensorExchangeApplications
+import Formal.SHIGURE.Part4.DoubleDescent.TensorExchangeDiagram
+import Formal.SHIGURE.Part4.DoubleDescent.TensorExchangeExample
+import Formal.SHIGURE.Part4.DoubleDescent.TensorExchangeNames
+import Formal.SHIGURE.Part4.DoubleDescent.TensorExchangePieces
+import Formal.SHIGURE.Part4.DoubleDescent.TensorExchangeValidity
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
