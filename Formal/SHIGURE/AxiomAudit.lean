@@ -1,5 +1,6 @@
 import Formal.SHIGURE.AxiomAudit.Part4TensorGridLaws
 import Formal.SHIGURE.AxiomAudit.Part4TensorGrid
+import Formal.SHIGURE.AxiomAudit.Part4LocalRepair
 import Formal.SHIGURE.AxiomAudit.Part4Mayer
 import Formal.SHIGURE.AxiomAudit.Part4LocalKernel
 import Formal.SHIGURE.AxiomAudit.Part4Sections
