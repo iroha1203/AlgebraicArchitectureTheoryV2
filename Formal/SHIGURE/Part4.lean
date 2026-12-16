@@ -817,5 +817,15 @@ import Formal.SHIGURE.Part4.DoubleDescent.PolyExchangeInputs
 import Formal.SHIGURE.Part4.DoubleDescent.PolyExchangeMaps
 import Formal.SHIGURE.Part4.DoubleDescent.PolyExchangeRestriction
 import Formal.SHIGURE.Part4.DoubleDescent.PolyExchangeValues
+import Formal.SHIGURE.Part4.DoubleDescent.CoeffRestrictionApplications
+import Formal.SHIGURE.Part4.DoubleDescent.CoeffRestrictionData
+import Formal.SHIGURE.Part4.DoubleDescent.CoeffRestrictionDetect
+import Formal.SHIGURE.Part4.DoubleDescent.CoeffRestrictionExample
+import Formal.SHIGURE.Part4.DoubleDescent.CoeffRestrictionExchange
+import Formal.SHIGURE.Part4.DoubleDescent.CoeffRestrictionGlobal
+import Formal.SHIGURE.Part4.DoubleDescent.CoeffRestrictionJoint
+import Formal.SHIGURE.Part4.DoubleDescent.CoeffRestrictionPieces
+import Formal.SHIGURE.Part4.DoubleDescent.CoeffRestrictionPolynomial
+import Formal.SHIGURE.Part4.DoubleDescent.CoeffRestrictionPull
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
