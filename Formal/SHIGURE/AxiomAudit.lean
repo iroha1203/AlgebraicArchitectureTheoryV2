@@ -1,3 +1,4 @@
+import Formal.SHIGURE.AxiomAudit.Part4Transition
 import Formal.SHIGURE.AxiomAudit.Part4MixedSquare
 import Formal.SHIGURE.AxiomAudit.Part4PolySupport
 import Formal.SHIGURE.AxiomAudit.Part4PolyBridge
