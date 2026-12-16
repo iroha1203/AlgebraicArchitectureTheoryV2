@@ -30,6 +30,6 @@ theorem essSurj (L : Change p q p' q' F G) [F.EssSurj] [G.Full] [G.Faithful] :
       (L.src.app A).symm ≪≫ p'.mapIso e ≪≫ X.iso ≪≫ (q'.mapIso e).symm ≪≫ L.tgt.app A
     let Y : Data p q := ⟨A, G.preimageIso i⟩
     refine ⟨Y, ⟨isoMk (A := L.apply.obj Y) (B := X) e ?_⟩⟩
-    simp [Change.apply, move, Y, i]
+    simp [apply_obj, move_iso_hom, move_obj, Y, i]
 
 end SHIGURE.Transition.Change

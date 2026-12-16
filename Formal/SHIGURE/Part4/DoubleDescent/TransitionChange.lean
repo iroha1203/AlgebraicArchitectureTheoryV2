@@ -54,6 +54,17 @@ def apply : Data p q ⥤ Data p' q' where
   map_id A := hom_ext (F.map_id A.obj)
   map_comp f g := hom_ext (F.map_comp f.app g.app)
 
+/-- The object action is transport by the two comparisons. -/
+theorem apply_obj (A : Data p q) : L.apply.obj A = L.move A := rfl
+
+/-- The changed chart is independent of the comparison isomorphisms. -/
+theorem move_obj (A : Data p q) : (L.move A).obj = F.obj A.obj := rfl
+
+/-- The overlap arrow uses the source comparison and the inverse target comparison. -/
+theorem move_iso_hom (A : Data p q) :
+    (L.move A).iso.hom =
+      L.src.hom.app A.obj ≫ G.map A.iso.hom ≫ L.tgt.inv.app A.obj := rfl
+
 /-- The original family of local maps is carried by the chart functor. -/
 theorem apply_app {A B : Data p q} (f : A ⟶ B) : (L.apply.map f).app = F.map f.app := rfl
 
