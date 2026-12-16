@@ -809,5 +809,13 @@ import Formal.SHIGURE.Part4.DoubleDescent.GridCopyData
 import Formal.SHIGURE.Part4.DoubleDescent.GridCopyExample
 import Formal.SHIGURE.Part4.DoubleDescent.GridCopyIntermediate
 import Formal.SHIGURE.Part4.DoubleDescent.GridCopyRestriction
+import Formal.SHIGURE.Part4.DoubleDescent.PolyExchangeCanonical
+import Formal.SHIGURE.Part4.DoubleDescent.PolyExchangeCoherence
+import Formal.SHIGURE.Part4.DoubleDescent.PolyExchangeExample
+import Formal.SHIGURE.Part4.DoubleDescent.PolyExchangeFields
+import Formal.SHIGURE.Part4.DoubleDescent.PolyExchangeInputs
+import Formal.SHIGURE.Part4.DoubleDescent.PolyExchangeMaps
+import Formal.SHIGURE.Part4.DoubleDescent.PolyExchangeRestriction
+import Formal.SHIGURE.Part4.DoubleDescent.PolyExchangeValues
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
