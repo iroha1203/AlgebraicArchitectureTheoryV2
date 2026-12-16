@@ -1004,5 +1004,15 @@ import Formal.SHIGURE.Part4.Ariadne.CellDiagramOverlap
 import Formal.SHIGURE.Part4.Ariadne.CellDiagramSupport
 import Formal.SHIGURE.Part4.Ariadne.CellDiagramUnion
 import Formal.SHIGURE.Part4.Ariadne.CellDiagramWhole
+import Formal.SHIGURE.Part4.Ariadne.ReferenceAgreement
+import Formal.SHIGURE.Part4.Ariadne.ReferenceData
+import Formal.SHIGURE.Part4.Ariadne.ReferenceDefect
+import Formal.SHIGURE.Part4.Ariadne.ReferenceDefectExample
+import Formal.SHIGURE.Part4.Ariadne.ReferenceExample
+import Formal.SHIGURE.Part4.Ariadne.ReferenceFaces
+import Formal.SHIGURE.Part4.Ariadne.ReferenceKernel
+import Formal.SHIGURE.Part4.Ariadne.ReferencePath
+import Formal.SHIGURE.Part4.Ariadne.ReferenceRejected
+import Formal.SHIGURE.Part4.Ariadne.ReferenceTransport
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
