@@ -1279,5 +1279,21 @@ import Formal.SHIGURE.Part4.Ariadne.SpaceGlobal
 import Formal.SHIGURE.Part4.Ariadne.SpaceLocal
 import Formal.SHIGURE.Part4.Ariadne.SpaceTerms
 import Formal.SHIGURE.Part4.Ariadne.SpaceTest
+import Formal.SHIGURE.Part4.Ariadne.BlocksActual
+import Formal.SHIGURE.Part4.Ariadne.BlocksColumns
+import Formal.SHIGURE.Part4.Ariadne.BlocksData
+import Formal.SHIGURE.Part4.Ariadne.BlocksExample
+import Formal.SHIGURE.Part4.Ariadne.BlocksFinite
+import Formal.SHIGURE.Part4.Ariadne.BlocksSection
+import Formal.SHIGURE.Part4.Ariadne.BlocksSplit
+import Formal.SHIGURE.Part4.Ariadne.BlocksTest
+import Formal.SHIGURE.Part4.Ariadne.PartitionData
+import Formal.SHIGURE.Part4.Ariadne.PartitionEquivalence
+import Formal.SHIGURE.Part4.Ariadne.PartitionExample
+import Formal.SHIGURE.Part4.Ariadne.PartitionFinite
+import Formal.SHIGURE.Part4.Ariadne.PartitionMask
+import Formal.SHIGURE.Part4.Ariadne.PartitionRegion
+import Formal.SHIGURE.Part4.Ariadne.PartitionTest
+import Formal.SHIGURE.Part4.Ariadne.PartitionValues
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
