@@ -879,5 +879,19 @@ import Formal.SHIGURE.Part4.DoubleDescent.TensorRetainRead
 import Formal.SHIGURE.Part4.DoubleDescent.TensorRetainRebuilt
 import Formal.SHIGURE.Part4.DoubleDescent.TensorRetainTotal
 import Formal.SHIGURE.Part4.DoubleDescent.TensorRetainUnary
+import Formal.SHIGURE.Part4.DoubleDescent.DomainNerveCompare
+import Formal.SHIGURE.Part4.DoubleDescent.DomainNerveData
+import Formal.SHIGURE.Part4.DoubleDescent.DomainNerveDiagonal
+import Formal.SHIGURE.Part4.DoubleDescent.DomainNerveExample
+import Formal.SHIGURE.Part4.DoubleDescent.DomainNerveMaps
+import Formal.SHIGURE.Part4.DoubleDescent.TensorAxisBase
+import Formal.SHIGURE.Part4.DoubleDescent.TensorAxisBundles
+import Formal.SHIGURE.Part4.DoubleDescent.TensorAxisCover
+import Formal.SHIGURE.Part4.DoubleDescent.TensorAxisEdge
+import Formal.SHIGURE.Part4.DoubleDescent.TensorAxisExample
+import Formal.SHIGURE.Part4.DoubleDescent.TensorAxisExchange
+import Formal.SHIGURE.Part4.DoubleDescent.TensorAxisMaps
+import Formal.SHIGURE.Part4.DoubleDescent.TensorAxisRestriction
+import Formal.SHIGURE.Part4.DoubleDescent.TensorAxisTests
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
