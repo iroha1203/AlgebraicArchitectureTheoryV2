@@ -22,11 +22,11 @@ variable {V : Type u} [Quiver.{v} V] {E : Type w} [Category.{t} E]
   {L : Layout K} {H : Frame K R} {J : Type l}
 
 /-- The public equation of a single member. -/
-abbrev values (C : Chart k L H) :=
+abbrev Values (C : Chart k L H) :=
   ↥(relation (actual k C.lin L C.O C.U H C.fixed))
 
 /-- All internal parameters of a single member. -/
-abbrev hidden (C : Chart k L H) :=
+abbrev Hidden (C : Chart k L H) :=
   ↥(internal (actual k C.lin L C.O C.U H C.fixed))
 
 variable (C : J → Chart k L H) (S : Set L.Candidate)
@@ -34,7 +34,7 @@ variable (C : J → Chart k L H) (S : Set L.Candidate)
 /-- Exactly the public requirements for the chosen permissions. -/
 structure Data where
   /-- Membership in the public relation on every member. -/
-  z : ∀ i, values (C i)
+  z : ∀ i, Values (C i)
   /-- Forbidden candidate names carry the zero value. -/
   zero : ∀ i (d : L.Candidate) (h : d.val ∈ (C i).U.edges), d ∉ S →
     (z i).val.val.val ⟨d.val, h⟩ = 0
@@ -43,7 +43,7 @@ structure Data where
     (z i).val.val.val ⟨d, hi⟩ = (z j).val.val.val ⟨d, hj⟩
 
 /-- Public data and arbitrary private parameters give exactly the strict families. -/
-def split : Glue C S ≃ Data C S × (∀ i, hidden (C i)) where
+def split : Glue C S ≃ Data C S × (∀ i, Hidden (C i)) where
   toFun a := (⟨fun i => (a.point i).point.1, a.allowed, a.agree⟩, fun i => (a.point i).point.2)
   invFun t := ⟨fun i => ⟨(t.1.z i, t.2 i)⟩, t.1.zero, t.1.shared⟩
   left_inv _ := rfl

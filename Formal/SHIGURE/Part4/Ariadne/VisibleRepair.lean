@@ -29,7 +29,7 @@ variable (C : J → Chart k L H)
 
 /-- Step 2 of Theorem 11.7. On a closed cover retaining all shared edges,
 the public tests and the unrestricted kernel entries classify actual repairs. -/
-def repairSplit : Repair H L S ≃ Data C S × (∀ i, hidden (C i)) :=
+def repairSplit : Repair H L S ≃ Data C S × (∀ i, Hidden (C i)) :=
   Equiv.trans {
     toFun := (coordinates C outside S).obj
     invFun := (recover C outside cover S).obj
@@ -51,7 +51,7 @@ variable {S}
 
 /-- The local projection of the inverse of `repairSplit` returns both
 coordinates of (11.9) on every member of the cover. -/
-theorem recover_point (d : Data C S) (a : ∀ i, hidden (C i)) (i : J) :
+theorem recover_point (d : Data C S) (a : ∀ i, Hidden (C i)) (i : J) :
     ((project (C i) S).obj ((repairSplit C outside cover S).symm (d, a))).point =
       (d.z i, a i) :=
   congrArg (fun p : (C i).Obj => p.point)
@@ -59,12 +59,12 @@ theorem recover_point (d : Data C S) (a : ∀ i, hidden (C i)) (i : J) :
 
 /-- Read a retained edge directly from the repair reconstructed by `repairSplit`.
 This includes every candidate and each shared always-allowed edge of (11.9). -/
-theorem recover_public (d : Data C S) (a : ∀ i, hidden (C i)) (i : J)
+theorem recover_public (d : Data C S) (a : ∀ i, Hidden (C i)) (i : J)
     (e : (C i).U.edges) (he : e.val ∈ Partition.publicEdges L (C i).O) :
     ((repairSplit C outside cover S).symm (d, a)).coord e.val = (d.z i).val.val.val e := by
   let p := (project (C i) S).obj ((repairSplit C outside cover S).symm (d, a))
   have h : (C i).value p e = (d.z i).val.val.val e :=
-    congrArg (fun z : values (C i) => z.val.val.val e)
+    congrArg (fun z : Values (C i) => z.val.val.val e)
       (congrArg Prod.fst (recover_point C outside cover d a i))
   rw [← correction (C i) _ e]
   rcases he with hc | ⟨_, ho⟩
@@ -76,7 +76,7 @@ For any compatible datum, projection onto the kernel entries enumerates
 the entire fiber without repetitions. -/
 def fiberEquiv (d : Data C S) :
     {A : Repair H L S // ∀ i, ((project (C i) S).obj A).point.1 = d.z i} ≃
-      (∀ i, hidden (C i)) where
+      (∀ i, Hidden (C i)) where
   toFun A i := ((project (C i) S).obj A.val).point.2
   invFun a := ⟨(repairSplit C outside cover S).symm (d, a),
     fun i => congrArg Prod.fst (recover_point C outside cover d a i)⟩
