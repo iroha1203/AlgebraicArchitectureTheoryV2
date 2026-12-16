@@ -608,7 +608,7 @@ Jacobianによる一次計算から、syzygyが担う高次の関係までをこ
 平方零liftの標準的な障害・torsor理論にはcotangent complexを使う
 ([Stacks 08S3](https://stacks.math.columbia.edu/tag/08S3))。
 AAT側での仕事は、実際の操作保存・観測保存の残差がその同じ障害類になることの証明である。
-群oidでは自己同型を次数 $`-1`$、補正を0、defectを1に置く規約で比較する。
+groupoidでは自己同型を次数 $`-1`$、補正を0、defectを1に置く規約で比較する。
 
 可算な有限fragmentの塔について、原始Lawから生成した複体を $`D_n`$ とする。
 元の変更の複体と $`R\!\lim D_n`$ の比較を構成した後で、

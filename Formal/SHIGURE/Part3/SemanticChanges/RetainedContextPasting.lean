@@ -6,7 +6,7 @@ import Formal.SHIGURE.Part3.SemanticChanges.EvaluatedTransportInterchangeCoheren
 /-! # 定理7.6–7.7 の通常 Tensor の文脈単位・合成と係数変更
 
 元の各文脈比較と交換同型は関手等式に由来する。全経路の評価でその貼合せを比較し、
-完全忠実性で元の経路へ戻す。係数単位・合成の比較には等式を仮定しない。 -/
+充満忠実性で元の経路へ戻す。係数単位・合成の比較には等式を仮定しない。 -/
 
 universe u j h x
 

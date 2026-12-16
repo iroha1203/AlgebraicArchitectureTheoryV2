@@ -53,7 +53,7 @@ rg -n "(\/Users\/|\/home\/|C:\\\\Users\\\\|Documents\/|HelloLean|private\/intern
 # Research import方向(本体から ResearchLean.AG への import 禁止。)
 rg -n "import ResearchLean\.AG" Formal Formal.lean
 # 語彙の禁止・置換表(docs/workflow/vocabulary.md を参照)
-rg -n "錨|正本|裁定|契約|右サイズ化|正枝|負枝|帳簿|玩具|衛生規則|足場衛生|湧|幻|裏取り|放電|正典|憲章|最安経路|空虚化|空洞化|蒸留|審判|反証面|資格喪失|有資格|起動資格|証拠保全|捏造|解禁|入力トライアド|合法状態" <changed-files>
+rg -n "錨|正本|裁定|契約|右サイズ化|正枝|負枝|帳簿|玩具|衛生規則|足場衛生|湧|幻|裏取り|放電|正典|憲章|最安経路|空虚化|空洞化|蒸留|審判|反証面|資格喪失|有資格|起動資格|証拠保全|捏造|解禁|入力トライアド|合法状態|群oid|点wise|open集合|open近傍|open被覆|field拡大|単位matrix|残差体|残留体|自由解消|可換平方|全忠実|完全忠実" <changed-files>
 ```
 
 Research import方向scanの判定規則: ヒットが**差分で新規に追加された行**なら

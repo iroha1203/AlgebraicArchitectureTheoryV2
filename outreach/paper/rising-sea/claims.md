@@ -99,7 +99,7 @@
 
 ## 固定版の例8.21と追加Lean宣言
 
-[固定版 `719f81f47d410701fd82c2bc88613cc140c59377` の例8.21](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/blob/719f81f47d410701fd82c2bc88613cc140c59377/outreach/paper/rising-sea/ja/11-local-reconstruction.md#L712)の冒頭は、構成5.37〜5.40が生成する一般semantic平方の元の幾何・二経路・`barAlpha`・`barBeta`・`e,d`と、全端点自己同型・可換平方を対象とする。三軸finiteAxisFoldの特例は既存の [IndependentAATPrimitiveReconstruction](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/blob/7e68ec6e77ef0249ede6a4c875715cfaf1cb3ee6/research/lean/ResearchLean/AG/LocalSemanticReconstruction/IndependentAATPrimitiveReconstruction.lean) にあり、追加宣言は一般生成入力を同じprimitive readingへ接続する。
+[固定版 `719f81f47d410701fd82c2bc88613cc140c59377` の例8.21](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/blob/719f81f47d410701fd82c2bc88613cc140c59377/outreach/paper/rising-sea/ja/11-local-reconstruction.md#L712)の冒頭は、構成5.37〜5.40が生成する一般semantic平方の元の幾何・二経路・`barAlpha`・`barBeta`・`e,d`と、全端点自己同型・可換正方形を対象とする。三軸finiteAxisFoldの特例は既存の [IndependentAATPrimitiveReconstruction](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/blob/7e68ec6e77ef0249ede6a4c875715cfaf1cb3ee6/research/lean/ResearchLean/AG/LocalSemanticReconstruction/IndependentAATPrimitiveReconstruction.lean) にあり、追加宣言は一般生成入力を同じprimitive readingへ接続する。
 
 | 固定本文の結論 | Lean宣言 |
 | --- | --- |
@@ -107,7 +107,7 @@
 | 完全幾何の全Homの読取りと一意な再組立て、全端点自己同型の回復 | 同moduleの `semanticComparisonHom_assemble_read`、`semanticComparisonHom_existsUnique`、`semanticComparisonDirectAutomorphismEquiv`、`semanticComparisonViaBaseAutomorphismEquiv` |
 | `barAlpha`の生成と既存G118の五因子式への接続 | 同moduleの `semanticComparisonAlphaNativeHom`、`semanticComparisonAlpha_eq_G118FiveFactor`、`semanticComparisonReadAlpha_eq_G118FiveFactor` |
 | `barBeta,e,d`の生成と(8.20)、`d barBeta=barBeta=barBeta e` | 同moduleの `semanticComparisonBetaNativeHom`、`semanticComparisonENativeHom`、`semanticComparisonDNativeHom`、`semanticComparisonBeta_factor`、`semanticComparisonE_idem`、`semanticComparisonD_idem`、`semanticComparisonAlpha_projector_natural`、`semanticComparisonBeta_projector_factorizations` |
-| 生成された各射のprimitive readbackと可換平方の保存・反映 | 同moduleの `semanticComparisonAlpha_assemble_read`、`semanticComparisonBeta_assemble_read`、`semanticComparisonE_assemble_read`、`semanticComparisonD_assemble_read`、`semanticComparisonGeneratedSquare_iff`、`semanticComparisonGeneratedLocalSquare_iff` |
+| 生成された各射のprimitive readbackと可換正方形の保存・反映 | 同moduleの `semanticComparisonAlpha_assemble_read`、`semanticComparisonBeta_assemble_read`、`semanticComparisonE_assemble_read`、`semanticComparisonD_assemble_read`、`semanticComparisonGeneratedSquare_iff`、`semanticComparisonGeneratedLocalSquare_iff` |
 | 三軸の選択・非選択cochain特例 | 既存moduleの `finiteAxisFoldBarBetaNativeHom_factor`、`finiteAxisFoldIdentityCochain_barBeta_eq_barAlpha_common`、`finiteAxisFoldBarBeta_read_point` |
 
 以下の表は、一般の輸送・lens・基底変換・比較群について、本文の対象・仮定とLean宣言を対応づける。
@@ -370,7 +370,7 @@ targetの同時再ラベル等を含む別の観測仕様である。
 | C5-04 | 構成5.10–命題5.12・例5.13 | Exactなpointed pullback、実際の二輸送経路と単位・余単位。指定比較との一致は三角形で判定 | [SemanticCoreBeckChevalleyMate][c5-bc-mate]、[SemanticCoreBeckChevalleyFactorization][c5-bc-exactness] | 三段のmateを記述し、三角形で特徴づけ、cleavageを替えた場合も端点同型の下で一致することを証明。既存mate宣言の有限presentation・Atom等号判定という入力と、本文のsemanticな構成範囲を区別する。本文では定理5.6・命題5.8から一般のexact squareに同じ構成を行う証明を与えた |
 | C5-05 | 定義5.14・定理5.15・例5.16 | Source有限表、既定値・有限例外、有限台Atom置換。正規化後に輸送したcode自体の等号を要求 | [Schema][c5-code]、[CoverageSchema][c5-coverage-schema]、[CoverageClassification][c5-coverage] | 抽出述語の評価の同値とcode等号を区別。端点の表示を選び直すcoverageと固定code間のHomを分け、第8章と条件を同期 |
 | C5-06 | 定義5.17・構成5.18 | 有限の底の図式、辺平方、sourceの強い辺lift、頂点でのcanonical輸送 | [IndexedBaseDiagram][c5-diagram]、[IndexedDiagnosticAssembly][c5-assembly] | 生成辺から道の自然性を帰納的に導出し、同じ平方で上段の辺を因子分解。合成・単位・貼り合わせを一意性から比較 |
-| C5-07 | 命題5.19・例5.20 | 変更前の関係、変更先の生の辺と可換平方の族。Epiは指定面の始点での消去に使用 | [IndexedRawFamilyClassification][c5-raw-family] | 面の両経路は頂点射との前合成後に等しいことを示す。本文の十分条件は指定面の始点だけにepiを要求し、既存Leanの生成辺の始点も含むSupportEpiより弱い条件で、本文内の消去証明を用いる。全対象・全平行射への一様な消去条件とepiの同値は、固定した図式の整合性の必要条件とは区別する。二点のsourceで非epiの失敗例と整合する対照例を構成 |
+| C5-07 | 命題5.19・例5.20 | 変更前の関係、変更先の生の辺と可換正方形の族。Epiは指定面の始点での消去に使用 | [IndexedRawFamilyClassification][c5-raw-family] | 面の両経路は頂点射との前合成後に等しいことを示す。本文の十分条件は指定面の始点だけにepiを要求し、既存Leanの生成辺の始点も含むSupportEpiより弱い条件で、本文内の消去証明を用いる。全対象・全平行射への一様な消去条件とepiの同値は、固定した図式の整合性の必要条件とは区別する。二点のsourceで非epiの失敗例と整合する対照例を構成 |
 | C5-08 | 構成5.21・定理5.22・例5.23 | 両端で関係を満たす固定図式、同じ入力から生成した辺と指定比較、全てのedge gauge | [EndpointExactness][c5-endpoint]、[CoherenceExactness][c5-coherence]、[ObstructionExactness][c5-obstruction]、[OrbitExactness][c5-orbit] | Fiber同値から終点群の同型を作り、cochain・再選択を両方向へ対応づける。標準比較とraw defectの自然性を示し、整合性、消滅する再選択の存在、任意cochainの軌道所属を保存・反映。S3の例は本文内の群による検算 |
 | C5-09 | 定義5.24・定理5.25 | 前向きの抽出保存、上段のexact条件、target coreが存在する選択点での抽出の反映 | [RealizedSupport][c5-realized]、[Refinement Projection][c5-ref-projection]、[Qualification][c5-qualification] | 実現台をcore fiberの非空性で定義。反映条件から逆再添字づけを作り、逆に任意のliftの選択族等式から反映を導く。空fiberの空虚な場合を明示 |
 | C5-10 | 構成5.26・命題5.27 | Exact cospanと一方のlegへのrefinement、compatibleなsource対。逆方向にはその点の実現台条件 | [Configuration][c5-ref-configuration]、[Regime][c5-regime]、[Mate][c5-ref-mate]、[Qualification][c5-qualification] | 前向きの平方を反映条件なしで作る。Exactな第一射影によるcore輸送で実現台を移し、二つの逆経路とmateを構成。全compatible点での分類と、恒等・合成の閉性を証明 |

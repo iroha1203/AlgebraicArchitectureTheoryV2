@@ -17,7 +17,7 @@ universe w
 variable {C D C' D' : CochainComplex (ModuleCat.{w} ℤ) ℕ}
 variable (f : C ⟶ D) (f' : C' ⟶ D') (α : C ⟶ C') (β : D ⟶ D')
 variable (h : f ≫ β = α ≫ f')
-/-- 可換平方の各次数で元の値が一致する。 -/
+/-- 可換正方形の各次数で元の値が一致する。 -/
 theorem square_component (h : f ≫ β = α ≫ f') (i : ℕ) (x : C.X i) : β.f i (f.f i x) = f'.f i (α.f i x) :=
   congrArg (fun g : C ⟶ D' => g.f i x) h
 /-- cochain射による元の閉性の保存。 -/
@@ -90,7 +90,7 @@ def squareCokernelMap : CorrectionCokernel f →+ CorrectionCokernel f' :=
 @[simp] theorem squareCokernelMap_mk (b : zeroCycles D) :
     squareCokernelMap f f' α β h (QuotientAddGroup.mk' _ b) =
       QuotientAddGroup.mk' _ (zeroCyclesMap β b) := rfl
-/-- 元の可換平方を標準零延長の可換平方へ送る。 -/
+/-- 元の可換正方形を標準零延長の可換正方形へ送る。 -/
 theorem zeroExtension_square (h : f ≫ β = α ≫ f') :
     zeroExtensionMap C D f ≫ zeroExtensionMap D D' β =
       zeroExtensionMap C C' α ≫ zeroExtensionMap C' D' f' := by

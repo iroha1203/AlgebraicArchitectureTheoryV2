@@ -344,14 +344,14 @@ APIの`*_val`・`*_mk`・`*_label`・`*_choice`は元の座標・実辺・頂点
 | 包含、全射、商写像、両逆、native構造、アンカー付き障害 | discharge-required・構成済み | 元の実修復往復・元d0/d1/d2・同じboundary商から生成。結果を入力fieldに受け取らない |
 
 受理依存はCycle 1–3とG-129の参照不変構成。参照変更の新しい固定物理条件、
-支持方程式・全射・native群oidと分類への接続は今回の宣言で証明する。
+支持方程式・全射・native groupoidと分類への接続は今回の宣言で証明する。
 完全な部分塔の制限、B–F・W1–W5は後続義務である。
 
 ```yaml
 result:
   proposed_result_type: proof-obligation-discharged
   proof_obligation_delta: "全範囲包含のnative複体/実関手/H1/H2/torsor/Aut/障害比較と、任意参照liftで同じ物理固定条件を移送した全対象・全射・分類・障害の往復"
-  exit_criteria_status: ["任意S⊆Uで元の対象・全射を保持する包含と全分類・障害の交換", "h'=h-a、h'fixed=-aの全修復往復", "新旧実作用と任意の元ラベル・native群oid同値", "focused check・全宣言axiom監査はPRへ固定"]
+  exit_criteria_status: ["任意S⊆Uで元の対象・全射を保持する包含と全分類・障害の交換", "h'=h-a、h'fixed=-aの全修復往復", "新旧実作用と任意の元ラベル・native groupoid同値", "focused check・全宣言axiom監査はPRへ固定"]
   split_reason: none
   completion_candidate: no
   lean_artifacts: [RangeMaps.lean, ReferenceShift.lean]
@@ -3049,7 +3049,7 @@ selection:
 共有値 `sharedNew` は新actual修復から保持された元辺のchoiceを直接読む。
 縮約による共有値の定義で結論を埋めず、両方向のliteral equalityを証明する。
 外部objectsのstrict貼合せは元strict objectsと新対象の全核との積に相互に対応し、全compatible arrowsの一意liftは外部arrowをそのまま保つ。
-unit/counitの全旧vertex labelは零であり、任意native external identityのlabel零を実群oidから導く。
+unit/counitの全旧vertex labelは零であり、任意native external identityのlabel零を実groupoidから導く。
 
 W4の元full affine operationは `a(x)=-x+h, b(x)=x+1` と独立に定義・分類した。
 元修復3件、新修復9件、両方の全同型類3件、全Autが恒等である。

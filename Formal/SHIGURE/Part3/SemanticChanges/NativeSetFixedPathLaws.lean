@@ -4,7 +4,7 @@ import Formal.SHIGURE.Part3.SemanticChanges.EvaluatedTransportCoherenceOfTargetE
 
 /-! # 第7章定理7.7。集合方式の全経路に対する両単位と結合律
 
-意味側は等号による輸送だけなので、既存の全忠実な評価と自然性の正方形を使い、
+意味側は等号による輸送だけなので、既存の充満忠実な評価と自然性の正方形を使い、
 元の貼合せの合成比較について三段階の一致を反映する。
 -/
 

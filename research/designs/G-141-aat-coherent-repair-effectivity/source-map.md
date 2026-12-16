@@ -89,7 +89,7 @@
 | Labelと零化図式 | F11の座標面判定。一般座標変更ではこの図式も運ぶ |
 | 有限候補の有効生成・全Lawとの同値 | D1–D2の全解算法。D8は候補数だけでは足りない反例 |
 | 有効な係数域 | D4の有限体・Z・Q、D5–D6のQ上の多項式計算。一般Noetherian基底の構成可能性と分離 |
-| 幾何点と有限型 | D7の構成可能像の全fiber、field拡大と四分類。指定R点の量化はG-140 E |
+| 幾何点と有限型 | D7の構成可能像の全fiber、体拡大と四分類。指定R点の量化はG-140 E |
 | 全参照を含む宣言cover | E7–E8・C7–C8の合法制限と実貼合せ。観測を分解して別の式へ変えない |
 | 同じ実層と全交差 | G3–G5のSAGA・Part IV比較、零類から実操作への回復 |
 | 固定 `p`・全domain・語翻訳・許容規則 | G・Hの台帳比較。旧Busy Lawを保持する規則と編集できる規則を区別 |
@@ -104,7 +104,7 @@
 - [Krull交叉, Stacks 00IP](https://stacks.math.columbia.edu/tag/00IP)：F3。Noetherian局所環での `∩m^n=0`。
 - [冪等元のlift, Stacks 00J9](https://stacks.math.columbia.edu/tag/00J9)：F13。Boolean分解の一意lift。E1のmatrix liftは同じ多項式をmatrixへ直接適用。
 - [Chevalley, Stacks 054K](https://stacks.math.columbia.edu/tag/054K)：D7。有限型射による構成可能集合の像。
-- [Nullstellensatz, Stacks 00FS](https://stacks.math.columbia.edu/tag/00FS)：D5–D7。幾何的空性とunit ideal、非空fiberの残留体witness。
+- [Nullstellensatz, Stacks 00FS](https://stacks.math.columbia.edu/tag/00FS)：D5–D7。幾何的空性とunit ideal、非空fiberの剰余体witness。
 - [de Fernex–Ein–Ishii, Jet closures and the local isomorphism problem](https://arxiv.org/abs/1704.07494)：F9。jet試験と全局所Artin試験の比較対象を区別する。
 
 G-139・G-140に依存する箇所は、それぞれの紙上証明に記した標準descent・表現結果への依存も引き継ぐ。本稿の有限算法は数学的な構成と停止性の証明であり、算法を実装したソフトウェアの実行記録ではない。
