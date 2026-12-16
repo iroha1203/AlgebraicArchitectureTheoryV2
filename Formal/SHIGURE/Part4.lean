@@ -1216,5 +1216,12 @@ import Formal.SHIGURE.Part4.Ariadne.LocalArrowGroupoid
 import Formal.SHIGURE.Part4.Ariadne.LocalArrowSquare
 import Formal.SHIGURE.Part4.Ariadne.LocalArrowTest
 import Formal.SHIGURE.Part4.Ariadne.LocalArrowTranslation
+import Formal.SHIGURE.Part4.Ariadne.PatchComposition
+import Formal.SHIGURE.Part4.Ariadne.PatchCoordinates
+import Formal.SHIGURE.Part4.Ariadne.PatchData
+import Formal.SHIGURE.Part4.Ariadne.PatchExample
+import Formal.SHIGURE.Part4.Ariadne.PatchGluing
+import Formal.SHIGURE.Part4.Ariadne.PatchMaps
+import Formal.SHIGURE.Part4.Ariadne.PatchObjects
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
