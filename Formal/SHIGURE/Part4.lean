@@ -586,5 +586,14 @@ import Formal.SHIGURE.Part4.DoubleDescent.CopyGlueComponent
 import Formal.SHIGURE.Part4.DoubleDescent.CopyGlueData
 import Formal.SHIGURE.Part4.DoubleDescent.CopyGlueExample
 import Formal.SHIGURE.Part4.DoubleDescent.CopyGlueRecover
+import Formal.SHIGURE.Part4.DoubleDescent.FiniteCopyCarrier
+import Formal.SHIGURE.Part4.DoubleDescent.FiniteCopyCommon
+import Formal.SHIGURE.Part4.DoubleDescent.FiniteCopyComparison
+import Formal.SHIGURE.Part4.DoubleDescent.FiniteCopyExample
+import Formal.SHIGURE.Part4.DoubleDescent.FiniteCopyFrames
+import Formal.SHIGURE.Part4.DoubleDescent.FiniteCopyRestriction
+import Formal.SHIGURE.Part4.DoubleDescent.FiniteCopySimultaneous
+import Formal.SHIGURE.Part4.DoubleDescent.FiniteCopySplit
+import Formal.SHIGURE.Part4.DoubleDescent.FiniteCopyTable
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
