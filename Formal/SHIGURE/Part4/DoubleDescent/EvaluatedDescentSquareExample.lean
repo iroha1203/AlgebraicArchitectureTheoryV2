@@ -23,6 +23,17 @@ theorem renamed (x : Bool) : x ∈ onlyFalse ↔ rename x ∈ ({true} : Set Bool
   change x = false ↔ rename x = true
   cases x <;> decide
 
+/-- Definition 10.7 holds for the transported subset. Keeping the old
+label instead breaks membership preservation at the original false point. -/
+theorem locality :
+    Local (Discrete.equivalence rename).functor
+      (fun x => x.as ∈ onlyFalse) (fun x => x.as ∈ ({true} : Set Bool)) ∧
+    ¬ Local (Discrete.equivalence rename).functor
+      (fun x => x.as ∈ onlyFalse) (fun x => x.as ∈ onlyFalse) := by
+  refine ⟨discrete_local rename onlyFalse {true} renamed, fun h => ?_⟩
+  have bad : true = false := (h.test (Discrete.mk false)).mp rfl
+  exact Bool.noConfusion bad
+
 /-- The record restrictions are identities, but the values are read in the new labels. -/
 def natural :
     MarkedDescent.restrict (F := boundary) (G := boundary) (R := 𝟭 _) (S := 𝟭 _)

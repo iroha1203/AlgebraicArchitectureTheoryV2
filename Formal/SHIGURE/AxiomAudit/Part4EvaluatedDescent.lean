@@ -67,6 +67,7 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.EvaluatedDescent.SquareExample.Solution,
   SHIGURE.EvaluatedDescent.SquareExample.rename,
   SHIGURE.EvaluatedDescent.SquareExample.renamed,
+  SHIGURE.EvaluatedDescent.SquareExample.locality,
   SHIGURE.EvaluatedDescent.SquareExample.natural,
   SHIGURE.EvaluatedDescent.SquareExample.rejected,
   SHIGURE.EvaluatedDescent.SquareExample.read,
