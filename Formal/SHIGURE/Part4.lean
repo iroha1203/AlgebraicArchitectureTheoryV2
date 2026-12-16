@@ -552,5 +552,15 @@ import Formal.SHIGURE.Part4.DoubleDescent.SheafBridgeStructure
 import Formal.SHIGURE.Part4.DoubleDescent.SheafBridgeTests
 import Formal.SHIGURE.Part4.DoubleDescent.SheafBridgeTuple
 import Formal.SHIGURE.Part4.DoubleDescent.SheafBridgeValue
+import Formal.SHIGURE.Part4.DoubleDescent.SheafSupportCompare
+import Formal.SHIGURE.Part4.DoubleDescent.SheafSupportExample
+import Formal.SHIGURE.Part4.DoubleDescent.SheafSupportModels
+import Formal.SHIGURE.Part4.DoubleDescent.SheafSupportNamed
+import Formal.SHIGURE.Part4.DoubleDescent.SheafSupportPartial
+import Formal.SHIGURE.Part4.DoubleDescent.SheafSupportPrimitive
+import Formal.SHIGURE.Part4.DoubleDescent.SheafSupportRestriction
+import Formal.SHIGURE.Part4.DoubleDescent.SheafSupportTest
+import Formal.SHIGURE.Part4.DoubleDescent.SheafSupportTuple
+import Formal.SHIGURE.Part4.DoubleDescent.SheafSupportWitness
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
