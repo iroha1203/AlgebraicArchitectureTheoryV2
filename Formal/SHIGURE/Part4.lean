@@ -738,5 +738,17 @@ import Formal.SHIGURE.Part4.DoubleDescent.SelectAxisFull
 import Formal.SHIGURE.Part4.DoubleDescent.SelectAxisPair
 import Formal.SHIGURE.Part4.DoubleDescent.SelectAxisReassembly
 import Formal.SHIGURE.Part4.DoubleDescent.SelectAxisRestore
+import Formal.SHIGURE.Part4.DoubleDescent.FiniteOrderAgreement
+import Formal.SHIGURE.Part4.DoubleDescent.FiniteOrderChain
+import Formal.SHIGURE.Part4.DoubleDescent.FiniteOrderComparison
+import Formal.SHIGURE.Part4.DoubleDescent.FiniteOrderData
+import Formal.SHIGURE.Part4.DoubleDescent.FiniteOrderEnumeration
+import Formal.SHIGURE.Part4.DoubleDescent.FiniteOrderExample
+import Formal.SHIGURE.Part4.DoubleDescent.FiniteOrderMarkedExample
+import Formal.SHIGURE.Part4.DoubleDescent.FiniteOrderRecovery
+import Formal.SHIGURE.Part4.DoubleDescent.FiniteOrderSequence
+import Formal.SHIGURE.Part4.DoubleDescent.FiniteOrderStep
+import Formal.SHIGURE.Part4.DoubleDescent.FiniteOrderSystem
+import Formal.SHIGURE.Part4.DoubleDescent.FiniteOrderUniqueness
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
