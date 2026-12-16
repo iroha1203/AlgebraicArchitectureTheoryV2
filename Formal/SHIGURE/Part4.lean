@@ -1202,5 +1202,12 @@ import Formal.SHIGURE.Part4.Ariadne.MayerDegrees
 import Formal.SHIGURE.Part4.Ariadne.MayerExact
 import Formal.SHIGURE.Part4.Ariadne.MayerExample
 import Formal.SHIGURE.Part4.Ariadne.MayerTest
+import Formal.SHIGURE.Part4.Ariadne.LocalRepairComposition
+import Formal.SHIGURE.Part4.Ariadne.LocalRepairData
+import Formal.SHIGURE.Part4.Ariadne.LocalRepairExample
+import Formal.SHIGURE.Part4.Ariadne.LocalRepairPlan
+import Formal.SHIGURE.Part4.Ariadne.LocalRepairRatio
+import Formal.SHIGURE.Part4.Ariadne.LocalRepairRecovery
+import Formal.SHIGURE.Part4.Ariadne.LocalRepairRestrict
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
