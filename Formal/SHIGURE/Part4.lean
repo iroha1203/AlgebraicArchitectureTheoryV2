@@ -571,5 +571,12 @@ import Formal.SHIGURE.Part4.DoubleDescent.ConstSplitRefine
 import Formal.SHIGURE.Part4.DoubleDescent.ConstSplitSimultaneous
 import Formal.SHIGURE.Part4.DoubleDescent.ConstSplitStructure
 import Formal.SHIGURE.Part4.DoubleDescent.ConstSplitTable
+import Formal.SHIGURE.Part4.DoubleDescent.CopyReadExample
+import Formal.SHIGURE.Part4.DoubleDescent.CopyReadFunctor
+import Formal.SHIGURE.Part4.DoubleDescent.CopyReadNatural
+import Formal.SHIGURE.Part4.DoubleDescent.CopyReadOverlap
+import Formal.SHIGURE.Part4.DoubleDescent.CopyReadPoint
+import Formal.SHIGURE.Part4.DoubleDescent.CopyReadRestriction
+import Formal.SHIGURE.Part4.DoubleDescent.CopyReadTransition
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
