@@ -1,3 +1,4 @@
+import Formal.SHIGURE.AxiomAudit.Part4PolyExchange
 import Formal.SHIGURE.AxiomAudit.Part4GridCopy
 import Formal.SHIGURE.AxiomAudit.Part4GridLaws
 import Formal.SHIGURE.AxiomAudit.Part4SheafGrid
