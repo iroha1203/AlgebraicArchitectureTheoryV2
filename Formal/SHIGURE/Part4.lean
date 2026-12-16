@@ -658,5 +658,14 @@ import Formal.SHIGURE.Part4.DoubleDescent.InterchangeOrders
 import Formal.SHIGURE.Part4.DoubleDescent.InterchangePack
 import Formal.SHIGURE.Part4.DoubleDescent.InterchangeTranspose
 import Formal.SHIGURE.Part4.DoubleDescent.InterchangeUnitExample
+import Formal.SHIGURE.Part4.DoubleDescent.ReconstructionDiagonal
+import Formal.SHIGURE.Part4.DoubleDescent.ReconstructionExample
+import Formal.SHIGURE.Part4.DoubleDescent.ReconstructionFaces
+import Formal.SHIGURE.Part4.DoubleDescent.ReconstructionFixed
+import Formal.SHIGURE.Part4.DoubleDescent.ReconstructionLift
+import Formal.SHIGURE.Part4.DoubleDescent.ReconstructionNatural
+import Formal.SHIGURE.Part4.DoubleDescent.ReconstructionOrders
+import Formal.SHIGURE.Part4.DoubleDescent.ReconstructionStage
+import Formal.SHIGURE.Part4.DoubleDescent.ReconstructionXi
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
