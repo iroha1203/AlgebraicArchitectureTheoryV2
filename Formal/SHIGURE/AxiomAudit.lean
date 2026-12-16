@@ -1,3 +1,4 @@
+import Formal.SHIGURE.AxiomAudit.Part4SelectAxis
 import Formal.SHIGURE.AxiomAudit.Part4EdgeTests
 import Formal.SHIGURE.AxiomAudit.Part4ExchangeCube
 import Formal.SHIGURE.AxiomAudit.Part4ManyAxes

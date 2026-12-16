@@ -730,5 +730,13 @@ import Formal.SHIGURE.Part4.DoubleDescent.EdgeTestsIntersections
 import Formal.SHIGURE.Part4.DoubleDescent.EdgeTestsReflect
 import Formal.SHIGURE.Part4.DoubleDescent.EdgeTestsStep
 import Formal.SHIGURE.Part4.DoubleDescent.EdgeTestsTransport
+import Formal.SHIGURE.Part4.DoubleDescent.SelectAxisData
+import Formal.SHIGURE.Part4.DoubleDescent.SelectAxisEmpty
+import Formal.SHIGURE.Part4.DoubleDescent.SelectAxisEquivalence
+import Formal.SHIGURE.Part4.DoubleDescent.SelectAxisExample
+import Formal.SHIGURE.Part4.DoubleDescent.SelectAxisFull
+import Formal.SHIGURE.Part4.DoubleDescent.SelectAxisPair
+import Formal.SHIGURE.Part4.DoubleDescent.SelectAxisReassembly
+import Formal.SHIGURE.Part4.DoubleDescent.SelectAxisRestore
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
