@@ -370,5 +370,16 @@ import Formal.SHIGURE.Part4.DeformationsObstructions.FamilyLiftObstruction
 import Formal.SHIGURE.Part4.DeformationsObstructions.FamilyLiftRealExample
 import Formal.SHIGURE.Part4.DeformationsObstructions.FamilyLiftRealization
 import Formal.SHIGURE.Part4.DeformationsObstructions.FamilyLiftTorsor
+import Formal.SHIGURE.Part4.DeformationsObstructions.ConditionalLiftAbsolute
+import Formal.SHIGURE.Part4.DeformationsObstructions.ConditionalLiftComponents
+import Formal.SHIGURE.Part4.DeformationsObstructions.ConditionalLiftCoordinate
+import Formal.SHIGURE.Part4.DeformationsObstructions.ConditionalLiftCriterion
+import Formal.SHIGURE.Part4.DeformationsObstructions.ConditionalLiftEndpoint
+import Formal.SHIGURE.Part4.DeformationsObstructions.ConditionalLiftExamples
+import Formal.SHIGURE.Part4.DeformationsObstructions.ConditionalLiftMarkedTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.ConditionalLiftNatural
+import Formal.SHIGURE.Part4.DeformationsObstructions.ConditionalLiftPoints
+import Formal.SHIGURE.Part4.DeformationsObstructions.ConditionalLiftSigma
+import Formal.SHIGURE.Part4.DeformationsObstructions.ConditionalLiftValue
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
