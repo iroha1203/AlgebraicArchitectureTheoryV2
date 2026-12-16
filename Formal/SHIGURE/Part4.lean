@@ -510,5 +510,11 @@ import Formal.SHIGURE.Part4.DoubleDescent.SheafCoverFull
 import Formal.SHIGURE.Part4.DoubleDescent.SheafCoverInverse
 import Formal.SHIGURE.Part4.DoubleDescent.SheafCoverSquare
 import Formal.SHIGURE.Part4.DoubleDescent.SheafCoverTransition
+import Formal.SHIGURE.Part4.DoubleDescent.SheafLawsCopying
+import Formal.SHIGURE.Part4.DoubleDescent.SheafLawsData
+import Formal.SHIGURE.Part4.DoubleDescent.SheafLawsExample
+import Formal.SHIGURE.Part4.DoubleDescent.SheafLawsFormula
+import Formal.SHIGURE.Part4.DoubleDescent.SheafLawsModels
+import Formal.SHIGURE.Part4.DoubleDescent.SheafLawsRecovery
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
