@@ -1330,5 +1330,13 @@ import Formal.SHIGURE.Part4.Ariadne.UnifyProject
 import Formal.SHIGURE.Part4.Ariadne.UnifyScope
 import Formal.SHIGURE.Part4.Ariadne.UnifyTest
 import Formal.SHIGURE.Part4.Ariadne.UnifyValues
+import Formal.SHIGURE.Part4.Ariadne.VisibleActual
+import Formal.SHIGURE.Part4.Ariadne.VisibleCompression
+import Formal.SHIGURE.Part4.Ariadne.VisibleData
+import Formal.SHIGURE.Part4.Ariadne.VisibleExample
+import Formal.SHIGURE.Part4.Ariadne.VisibleHidden
+import Formal.SHIGURE.Part4.Ariadne.VisibleRepair
+import Formal.SHIGURE.Part4.Ariadne.VisibleRows
+import Formal.SHIGURE.Part4.Ariadne.VisibleTest
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
