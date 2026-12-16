@@ -719,5 +719,16 @@ import Formal.SHIGURE.Part4.DoubleDescent.ExchangeCubeMixed
 import Formal.SHIGURE.Part4.DoubleDescent.ExchangeCubePaste
 import Formal.SHIGURE.Part4.DoubleDescent.ExchangeCubeRead
 import Formal.SHIGURE.Part4.DoubleDescent.ExchangeCubeResidual
+import Formal.SHIGURE.Part4.DoubleDescent.EdgeTestsCoherence
+import Formal.SHIGURE.Part4.DoubleDescent.EdgeTestsContext
+import Formal.SHIGURE.Part4.DoubleDescent.EdgeTestsData
+import Formal.SHIGURE.Part4.DoubleDescent.EdgeTestsDetection
+import Formal.SHIGURE.Part4.DoubleDescent.EdgeTestsExample
+import Formal.SHIGURE.Part4.DoubleDescent.EdgeTestsFamily
+import Formal.SHIGURE.Part4.DoubleDescent.EdgeTestsIdentity
+import Formal.SHIGURE.Part4.DoubleDescent.EdgeTestsIntersections
+import Formal.SHIGURE.Part4.DoubleDescent.EdgeTestsReflect
+import Formal.SHIGURE.Part4.DoubleDescent.EdgeTestsStep
+import Formal.SHIGURE.Part4.DoubleDescent.EdgeTestsTransport
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
