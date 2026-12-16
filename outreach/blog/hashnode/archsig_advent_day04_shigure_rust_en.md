@@ -66,7 +66,7 @@ Day 3's mathematical idea—"build one space ${M}$ from your Laws, then solve ev
 
 The ArchSig v0.6.0 workspace contains the `archsig` binary package and **eight library crates** under `crates/`. The diagram shows how those libraries share the work.
 
-![ArchSig v0.6.0 Crate Architecture: 8 library crates centered on the Unified IR](../assets/archsig_advent_day04_crates_en.png)
+![ArchSig v0.6.0 Crate Architecture: Eight library crates and their roles](../assets/archsig_advent_day04_crates_en.png)
 
 Shared types, the 50 SHIGURE resource limits, and cooperative cancellation live at the bottom in `crates/common`.
 
@@ -109,7 +109,7 @@ Here is how the exact five problems from Day 3 route automatically out of the Un
 
 1. **Repairs & contradiction proofs** (`solve` on polynomial constraints) → classified as polynomial and routed to the cofactor-tracking Gröbner basis solver.
 2. **Integer constraints & obstructions** (`solve` over `Z`) → classified as integer affine and routed to the integer Smith Normal Form (SNF) solver; if unsolvable, local prime-power diagnosis ($\mathbb{Z}/p^\alpha\mathbb{Z}$) runs automatically.
-3. **Resilience to the next small change** (`verify` / `diff` with future-requirement parameters) → routed to dual-number first-order lifting (Jacobian), syzygy checks, and higher-order deformation tests.
+3. **Resilience to the next small change** (`solve --future-req`) → in the Day 5 example, the solver uses the Jacobian to check whether the specified change in requirements admits a first-order lift.
 4. **Multi-team / multi-PR merging** (`compose`) → uses the IR's visibility cover and symmetry generators to run Čech cochain complexes, cohomology, and holonomy gluing diagnostics.
 5. **Infinite operation sequences & partial observation** (`verify --all-words` / `plan-obs`) → unguarded or finite-control polynomial operations enter the maximal safe scheme ascending chain, while unobserved slots route to strong Kleene partial evaluation and minimal hitting sets. Operations with general numeric guards (`if hp > 10`) are statically rejected as out-of-scope, returning `undetermined` with a `next_action` pointing to `archsig tla export`.
 

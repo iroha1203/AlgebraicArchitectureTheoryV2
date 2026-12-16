@@ -195,8 +195,10 @@ Here `h_sol_c29bf6f2ff9d` identifies the solve result and `#0` selects its first
 [ESTABLISHED] explain (h_sol_c29bf6f2ff9d) — exit 0
 Summary: explained `h_sol_c29bf6f2ff9d` (solve, verdict=established, ir_sync=matched, verified=true)
 
-1. Observed Facts & Sources (count=8/8, missing=0, ir_sync=matched):
+1. Observed Facts & Sources (count=3/3, missing=0, scope=dependency_scoped, ir_sync=matched):
    - @v_design/p1.base_gold = 600 [observed / static_analysis] at data/season1_rewards.json:2-5
+   - @v_design/p1.bonus_gold = 500 [observed / static_analysis] at data/season1_rewards.json:2-5
+   - @v_design/p1.cap_gold = 1000 [observed / static_analysis] at data/season1_rewards.json:2-5
 2. Applicability Checks (satisfied=true):
    - [PASS] algebraic_solve_reeval: verified 8 candidate(s)
 3. Backends & Evidence Summary:
