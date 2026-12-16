@@ -986,5 +986,13 @@ import Formal.SHIGURE.Part4.DoubleDescent.RealizedLocalSheaf
 import Formal.SHIGURE.Part4.DoubleDescent.RealizedLocalTensor
 import Formal.SHIGURE.Part4.DoubleDescent.RealizedLocalUnit
 import Formal.SHIGURE.Part4.DoubleDescent.RealizedLocalUnits
+import Formal.SHIGURE.Part4.Ariadne.StrongLiftBijective
+import Formal.SHIGURE.Part4.Ariadne.StrongLiftData
+import Formal.SHIGURE.Part4.Ariadne.StrongLiftDifference
+import Formal.SHIGURE.Part4.Ariadne.StrongLiftExample
+import Formal.SHIGURE.Part4.Ariadne.StrongLiftFactor
+import Formal.SHIGURE.Part4.Ariadne.StrongLiftKernel
+import Formal.SHIGURE.Part4.Ariadne.StrongLiftPath
+import Formal.SHIGURE.Part4.Ariadne.StrongLiftTransport
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
