@@ -994,5 +994,15 @@ import Formal.SHIGURE.Part4.Ariadne.StrongLiftFactor
 import Formal.SHIGURE.Part4.Ariadne.StrongLiftKernel
 import Formal.SHIGURE.Part4.Ariadne.StrongLiftPath
 import Formal.SHIGURE.Part4.Ariadne.StrongLiftTransport
+import Formal.SHIGURE.Part4.Ariadne.CellDiagramClosed
+import Formal.SHIGURE.Part4.Ariadne.CellDiagramCoverExample
+import Formal.SHIGURE.Part4.Ariadne.CellDiagramData
+import Formal.SHIGURE.Part4.Ariadne.CellDiagramExample
+import Formal.SHIGURE.Part4.Ariadne.CellDiagramIntermediate
+import Formal.SHIGURE.Part4.Ariadne.CellDiagramLemmas
+import Formal.SHIGURE.Part4.Ariadne.CellDiagramOverlap
+import Formal.SHIGURE.Part4.Ariadne.CellDiagramSupport
+import Formal.SHIGURE.Part4.Ariadne.CellDiagramUnion
+import Formal.SHIGURE.Part4.Ariadne.CellDiagramWhole
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
