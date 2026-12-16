@@ -522,5 +522,15 @@ import Formal.SHIGURE.Part4.DoubleDescent.DeclFieldsFull
 import Formal.SHIGURE.Part4.DoubleDescent.DeclFieldsInverse
 import Formal.SHIGURE.Part4.DoubleDescent.DeclFieldsRestriction
 import Formal.SHIGURE.Part4.DoubleDescent.DeclFieldsTransition
+import Formal.SHIGURE.Part4.DoubleDescent.DeclGlueChoice
+import Formal.SHIGURE.Part4.DoubleDescent.DeclGlueConditions
+import Formal.SHIGURE.Part4.DoubleDescent.DeclGlueEffective
+import Formal.SHIGURE.Part4.DoubleDescent.DeclGlueExample
+import Formal.SHIGURE.Part4.DoubleDescent.DeclGlueLocal
+import Formal.SHIGURE.Part4.DoubleDescent.DeclGlueMaps
+import Formal.SHIGURE.Part4.DoubleDescent.DeclGluePatch
+import Formal.SHIGURE.Part4.DoubleDescent.DeclGlueRecovered
+import Formal.SHIGURE.Part4.DoubleDescent.DeclGlueRestricted
+import Formal.SHIGURE.Part4.DoubleDescent.DeclGlueTransport
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
