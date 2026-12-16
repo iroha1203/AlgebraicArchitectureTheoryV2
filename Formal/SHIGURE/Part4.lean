@@ -609,5 +609,11 @@ import Formal.SHIGURE.Part4.DoubleDescent.TensorBridgeRead
 import Formal.SHIGURE.Part4.DoubleDescent.TensorBridgeTotal
 import Formal.SHIGURE.Part4.DoubleDescent.TensorBridgeWrite
 import Formal.SHIGURE.Part4.DoubleDescent.TensorBridgeWriteRound
+import Formal.SHIGURE.Part4.DoubleDescent.TensorSupportComparison
+import Formal.SHIGURE.Part4.DoubleDescent.TensorSupportExample
+import Formal.SHIGURE.Part4.DoubleDescent.TensorSupportLocalExample
+import Formal.SHIGURE.Part4.DoubleDescent.TensorSupportPrimitive
+import Formal.SHIGURE.Part4.DoubleDescent.TensorSupportRestriction
+import Formal.SHIGURE.Part4.DoubleDescent.TensorSupportWritten
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
