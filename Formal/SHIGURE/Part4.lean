@@ -961,5 +961,16 @@ import Formal.SHIGURE.Part4.DoubleDescent.EvaluatedDescentLift
 import Formal.SHIGURE.Part4.DoubleDescent.EvaluatedDescentLocality
 import Formal.SHIGURE.Part4.DoubleDescent.EvaluatedDescentOrders
 import Formal.SHIGURE.Part4.DoubleDescent.EvaluatedDescentSquareExample
+import Formal.SHIGURE.Part4.DoubleDescent.PrimitiveLocalData
+import Formal.SHIGURE.Part4.DoubleDescent.PrimitiveLocalDetection
+import Formal.SHIGURE.Part4.DoubleDescent.PrimitiveLocalExample
+import Formal.SHIGURE.Part4.DoubleDescent.PrimitiveLocalGenerators
+import Formal.SHIGURE.Part4.DoubleDescent.PrimitiveLocalLocality
+import Formal.SHIGURE.Part4.DoubleDescent.PrimitiveLocalPresentation
+import Formal.SHIGURE.Part4.DoubleDescent.PrimitiveLocalRestriction
+import Formal.SHIGURE.Part4.DoubleDescent.PrimitiveLocalRuleExample
+import Formal.SHIGURE.Part4.DoubleDescent.PrimitiveLocalRules
+import Formal.SHIGURE.Part4.DoubleDescent.PrimitiveLocalTransport
+import Formal.SHIGURE.Part4.DoubleDescent.PrimitiveLocalWitness
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
