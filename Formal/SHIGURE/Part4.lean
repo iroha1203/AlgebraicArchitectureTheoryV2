@@ -1356,5 +1356,13 @@ import Formal.SHIGURE.Part4.Ariadne.RecodeScalar
 import Formal.SHIGURE.Part4.Ariadne.RecodeSection
 import Formal.SHIGURE.Part4.Ariadne.RecodeShift
 import Formal.SHIGURE.Part4.Ariadne.RecodeTest
+import Formal.SHIGURE.Part4.Ariadne.RegionalData
+import Formal.SHIGURE.Part4.Ariadne.RegionalExample
+import Formal.SHIGURE.Part4.Ariadne.RegionalGluing
+import Formal.SHIGURE.Part4.Ariadne.RegionalMaps
+import Formal.SHIGURE.Part4.Ariadne.RegionalObjects
+import Formal.SHIGURE.Part4.Ariadne.RegionalScope
+import Formal.SHIGURE.Part4.Ariadne.RegionalTest
+import Formal.SHIGURE.Part4.Ariadne.RegionalUnionTest
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
