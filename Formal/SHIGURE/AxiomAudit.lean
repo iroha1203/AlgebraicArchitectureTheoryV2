@@ -1,5 +1,6 @@
 import Formal.SHIGURE.AxiomAudit.Part4TensorGridLaws
 import Formal.SHIGURE.AxiomAudit.Part4TensorGrid
+import Formal.SHIGURE.AxiomAudit.Part4RuleRecord
 import Formal.SHIGURE.AxiomAudit.Part4ActionLaw
 import Formal.SHIGURE.AxiomAudit.Part4Active
 import Formal.SHIGURE.AxiomAudit.Part4Faith
