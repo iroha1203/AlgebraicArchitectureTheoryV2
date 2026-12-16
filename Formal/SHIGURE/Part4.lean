@@ -667,5 +667,13 @@ import Formal.SHIGURE.Part4.DoubleDescent.ReconstructionNatural
 import Formal.SHIGURE.Part4.DoubleDescent.ReconstructionOrders
 import Formal.SHIGURE.Part4.DoubleDescent.ReconstructionStage
 import Formal.SHIGURE.Part4.DoubleDescent.ReconstructionXi
+import Formal.SHIGURE.Part4.DoubleDescent.ContextNerveComparison
+import Formal.SHIGURE.Part4.DoubleDescent.ContextNerveData
+import Formal.SHIGURE.Part4.DoubleDescent.ContextNerveEquivalence
+import Formal.SHIGURE.Part4.DoubleDescent.ContextNerveExample
+import Formal.SHIGURE.Part4.DoubleDescent.ContextNerveFields
+import Formal.SHIGURE.Part4.DoubleDescent.ContextNerveLawExample
+import Formal.SHIGURE.Part4.DoubleDescent.ContextNerveSupported
+import Formal.SHIGURE.Part4.DoubleDescent.ContextNerveTransport
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
