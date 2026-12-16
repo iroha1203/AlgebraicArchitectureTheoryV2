@@ -60,11 +60,16 @@ theorem required [Nontrivial A] (kept : Set (joint A).product.Index)
       | here => exact (hn hi).elim
       | there k => exact nomatch k
 
-/-- The original observation restricts exactly when both inputs are present. -/
-theorem can_read_iff [Nontrivial A] (kept : Set (joint A).product.Index) :
-    (∃ g, (joint A).RespectsRestriction kept g) ↔ first A ∈ kept ∧ second A ∈ kept := by
-  refine ⟨fun ⟨_,h⟩ => required kept h, fun ⟨hx,hy⟩ => ?_⟩
+/-- Keeping both inputs suffices even for a one-element group. -/
+theorem can_read (kept : Set (joint A).product.Index)
+    (hx : first A ∈ kept) (hy : second A ∈ kept) :
+    ∃ g, (joint A).RespectsRestriction kept g := by
   refine ⟨fun e => observe (A := A) (e ⟨first A,hx⟩, e ⟨second A,hy⟩), fun _ => rfl, Or.inl ?_⟩
   exact (joint A).restriction_surjective_of_nonempty kept ⟨pair ((0 : A),0)⟩
+
+/-- For a nontrivial group the two inputs are also necessary. -/
+theorem can_read_iff [Nontrivial A] (kept : Set (joint A).product.Index) :
+    (∃ g, (joint A).RespectsRestriction kept g) ↔ first A ∈ kept ∧ second A ∈ kept :=
+  ⟨fun ⟨_,h⟩ => required kept h, fun ⟨hx,hy⟩ => can_read kept hx hy⟩
 
 end SHIGURE.SumObservation

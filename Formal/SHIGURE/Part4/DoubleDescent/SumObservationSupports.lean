@@ -34,10 +34,17 @@ theorem no_split_reader [Nontrivial A] :
     ¬ ∃ i g, (joint A).RespectsRestriction (positions A (splitCover.piece i)) g :=
   fun h => not_together_split ((reader_iff A splitCover).mp h)
 
-/-- Retaining the quantity in the covered context ensures an actual local reader. -/
-theorem retained_reader [Nontrivial A]
-    (h : Declaration.quantity PUnit.unit ∈ U.declarations) :
-    ∃ i g, (joint A).RespectsRestriction (positions A (cover.piece i)) g :=
-  (reader_iff A cover).mpr (together_inputs_of_quantity cover h)
+/-- On every patch containing the quantity, the observation itself restricts. -/
+theorem read_on_piece (i : cover.Index)
+    (h : Declaration.quantity PUnit.unit ∈ (cover.piece i).declarations) :
+    ∃ g, (joint A).RespectsRestriction (positions A (cover.piece i)) g :=
+  can_read _ (sorts_of_quantity h).1 (sorts_of_quantity h).2.1
+
+/-- One patch retains the named quantity and its actual reader, for any group. -/
+theorem retained_reader (h : Declaration.quantity PUnit.unit ∈ U.declarations) :
+    ∃ i, Declaration.quantity PUnit.unit ∈ (cover.piece i).declarations ∧
+      ∃ g, (joint A).RespectsRestriction (positions A (cover.piece i)) g := by
+  obtain ⟨i, hi⟩ := cover.covers h
+  exact ⟨i, hi, read_on_piece A cover i hi⟩
 
 end SHIGURE.SumObservation

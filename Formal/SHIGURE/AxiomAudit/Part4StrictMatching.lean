@@ -77,10 +77,12 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.SumObservation.read_pair,
   SHIGURE.SumObservation.pair_read,
   SHIGURE.SumObservation.required,
+  SHIGURE.SumObservation.can_read,
   SHIGURE.SumObservation.can_read_iff,
   SHIGURE.SumObservation.positions,
   SHIGURE.SumObservation.reader_iff,
   SHIGURE.SumObservation.no_split_reader,
+  SHIGURE.SumObservation.read_on_piece,
   SHIGURE.SumObservation.retained_reader
 ]
 
