@@ -67,4 +67,24 @@ def realize : Whole S U :=
     (fun d => (localDomain A d).property) (embedding A)
     (fun p => (A.value (.partialOp p.val) p.property).value) (embedding_mono A)
 
+/-- Read the original total operation on the selected signature. -/
+theorem realize_total (f : Total U) :
+    (TensorDomains.original (realize A).obj).obj.total f = (underlying A).obj.total f :=
+  TensorDomains.original_ofDomains_total _ _ _ _ _ _ _
+
+/-- Read the original quantity on the selected signature. -/
+theorem realize_quantity (q : Quantity U) :
+    (TensorDomains.original (realize A).obj).obj.quantity q = (underlying A).obj.quantity q :=
+  TensorDomains.original_ofDomains_quantity _ _ _ _ _ _ _
+
+/-- The inclusion in the realized model is precisely the reindexed embedding. -/
+theorem realize_inclusion (d : TensorDomains.Slot (signature U)) :
+    TensorDomains.inclusion (realize A) d = embedding A d :=
+  TensorDomains.ofDomains_inclusion _ _ _ _ _ _ _
+
+/-- The partial value is read on the same specified domain. -/
+theorem realize_value (p : Partial U) :
+    TensorDomains.value (realize A).obj p = (A.value (.partialOp p.val) p.property).value :=
+  TensorDomains.ofDomains_value _ _ _ _ _ _ _
+
 end SHIGURE.TensorBridge

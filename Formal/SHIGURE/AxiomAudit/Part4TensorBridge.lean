@@ -58,6 +58,10 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.TensorBridge.embedding,
   SHIGURE.TensorBridge.embedding_mono,
   SHIGURE.TensorBridge.realize,
+  SHIGURE.TensorBridge.realize_total,
+  SHIGURE.TensorBridge.realize_quantity,
+  SHIGURE.TensorBridge.realize_inclusion,
+  SHIGURE.TensorBridge.realize_value,
   SHIGURE.TensorBridge.decompose_realize
 ]
 

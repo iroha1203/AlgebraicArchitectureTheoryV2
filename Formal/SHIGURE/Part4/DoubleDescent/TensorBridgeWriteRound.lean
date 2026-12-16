@@ -40,25 +40,20 @@ theorem decompose_realize (A : LocalData S U) : decompose (realize A) = A := by
     | law _ => exact PUnit.ext _ _
     | total f =>
       refine recoverTotal (totalIso (realize A) ⟨f,h⟩) (A.value (.total f) h) _ ?_
-      unfold realize
-      exact TensorDomains.original_ofDomains_total _ _ _ _ _ _ _
+      exact realize_total A _
     | quantity q =>
       refine recoverTotal (quantityIso (realize A) ⟨q,h⟩) (A.value (.quantity q) h) _ ?_
-      unfold realize
-      exact TensorDomains.original_ofDomains_quantity _ _ _ _ _ _ _
+      exact realize_quantity A _
     | relation r =>
       refine recoverPartial (relationIso (realize A) ⟨r,h⟩)
         (A.value (.relation r) h) _ _ 0 ?_ ?_
-      · unfold realize
-        exact TensorDomains.ofDomains_inclusion _ _ _ _ _ _ _
+      · exact realize_inclusion A _
       · exact (isZero_zero S.Modules).eq_of_tgt _ _
     | partialOp p =>
       refine recoverPartial (partialIso (realize A) ⟨p,h⟩)
         (A.value (.partialOp p) h) _ _ _ ?_ ?_
-      · unfold realize
-        exact TensorDomains.ofDomains_inclusion _ _ _ _ _ _ _
-      · unfold realize
-        exact TensorDomains.ofDomains_value _ _ _ _ _ _ _
+      · exact realize_inclusion A _
+      · exact realize_value A _
   exact congrArg (fun v => (⟨A.carrier, v⟩ : LocalData S U)) hv
 
 end SHIGURE.TensorBridge
