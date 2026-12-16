@@ -649,5 +649,14 @@ import Formal.SHIGURE.Part4.DoubleDescent.TransitionEssential
 import Formal.SHIGURE.Part4.DoubleDescent.TransitionExample
 import Formal.SHIGURE.Part4.DoubleDescent.TransitionFull
 import Formal.SHIGURE.Part4.DoubleDescent.TransitionTransportExample
+import Formal.SHIGURE.Part4.DoubleDescent.InterchangeConditions
+import Formal.SHIGURE.Part4.DoubleDescent.InterchangeDouble
+import Formal.SHIGURE.Part4.DoubleDescent.InterchangeExample
+import Formal.SHIGURE.Part4.DoubleDescent.InterchangeGrid
+import Formal.SHIGURE.Part4.DoubleDescent.InterchangeIterate
+import Formal.SHIGURE.Part4.DoubleDescent.InterchangeOrders
+import Formal.SHIGURE.Part4.DoubleDescent.InterchangePack
+import Formal.SHIGURE.Part4.DoubleDescent.InterchangeTranspose
+import Formal.SHIGURE.Part4.DoubleDescent.InterchangeUnitExample
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
