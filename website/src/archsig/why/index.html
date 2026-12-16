@@ -4,7 +4,7 @@ lang: en
 navSection: why
 docsLayout: false
 title: "Why ArchSig? — An AI-Native Rust CLI for Computable Architecture"
-description: "12 reasons engineering teams choose ArchSig—pairing AI coding agents with the deterministic SHIGURE mathematical engine—plus a comparison with linters, LLMs, TLA+, and Lean."
+description: "Why AI-speed development needs a deterministic engine alongside it—12 properties of ArchSig and how it fits with linters, LLMs, TLA+, and Lean."
 order: 201
 llmsLabel: "Why ArchSig (EN)"
 ---
@@ -12,11 +12,11 @@ llmsLabel: "Why ArchSig (EN)"
   <div class="arch-shell">
     <div class="arch-meta-strip">
       <span class="version-badge">WHY ARCHSIG</span>
-      <span class="coord">12 REASONS · TOOL COMPARISON</span>
+      <span class="coord">12 PROPERTIES · TOOL COMPARISON</span>
     </div>
-    <h1 class="arch-display">AI writes code faster than humans can review it.<br><span class="arch-accent">Keep every phase checkable by math.</span></h1>
+    <h1 class="arch-display">Why ArchSig?<br><span class="arch-accent">12 key properties and how it compares.</span></h1>
     <p class="arch-manifesto-sub">
-      Stop splitting design docs, test specs, linters, and impact reviews into disconnected tools. With one unified <strong>Law</strong> and the deterministic Rust <strong>SHIGURE engine</strong>, humans and AI handle reading and implementation while ArchSig computes design search, test selection, verification, minimal repairs, and spec-change impact.
+      When AI agents write code at high speed, non-deterministic reading and coding need a deterministic engine to keep your <strong>Laws</strong>. Here are 12 key properties of ArchSig and how it fits alongside existing tools.
     </p>
     <div class="pane-actions">
       <a class="btn btn-arch-primary" href="../quickstart/">Try in 5 Minutes →</a>
@@ -31,105 +31,105 @@ llmsLabel: "Why ArchSig (EN)"
     <div class="arch-section-head">
       <div>
         <span class="coord">01 // 12 REASONS</span>
-        <h2>12 Reasons to Choose ArchSig.</h2>
+        <h2>12 Properties of ArchSig</h2>
       </div>
-      <a class="btn btn-arch-ghost" href="../features/" style="color:var(--kurotetsu); border-color:var(--rule-arch-strong);">See All 31 Capabilities &amp; CLI →</a>
+      <a class="btn btn-arch-ghost" href="../features/" style="color:var(--kurotetsu); border-color:var(--rule-arch-strong);">See All 31 Capabilities →</a>
     </div>
 
     <div class="cap-grid">
       <article class="cap-cell">
-        <span class="coord">01 // POLYGLOT BY DESIGN</span>
-        <h3>Language &amp; framework agnostic</h3>
+        <span class="coord">01 // LANGUAGE-AGNOSTIC</span>
+        <h3>Independent of languages &amp; frameworks</h3>
         <p style="margin:0;">
-          Architecture rarely stops at one language boundary. Because AI agents and static analyzers handle language-specific reading while ArchSig computes over language-agnostic observations, one set of Laws verifies invariants spanning TypeScript, Go, Rust, Python, SQL, and config files—without waiting for dedicated language plugins.
+          Computes over a dedicated DSL rather than parsing source code directly. One Law covers stacks mixing backend, frontend, SQL, and config files.
         </p>
       </article>
 
       <article class="cap-cell">
-        <span class="coord">02 // ZERO RUNTIME OVERHEAD</span>
-        <h3>Single Rust binary, instant CI &amp; local runs</h3>
+        <span class="coord">02 // SINGLE BINARY</span>
+        <h3>Rust binary with zero runtime dependencies</h3>
         <p style="margin:0;">
-          Ships as one native executable for macOS (universal), Linux (<code>x86_64</code>/<code>arm64</code>), and Windows with zero JVM, Python, Node.js, or external solver setup. Drop it into local AI agent loops and CI pipelines with sub-second startup and deterministic exit codes.
+          Distributed as a single native binary for macOS, Linux, and Windows. No JVM, Python, or external solver setup is required—runs directly locally or in CI.
         </p>
       </article>
 
       <article class="cap-cell">
-        <span class="coord">03 // SHARED LAWS</span>
-        <h3>Select and carry Laws from design to spec change</h3>
+        <span class="coord">03 // LAWS AS ASSETS</span>
+        <h3>Written Laws accumulate as project assets</h3>
         <p style="margin:0;">
-          Select the relevant Laws from one shared suite for design search, test selection, verification, repair, and spec-change impact—without translating into separate tools or drifting specs.
+          Carry Laws written during design into test selection, verification, repair, and spec-change impact. Unlike throwaway prompts or stale design docs, Laws stay active and compound over time.
         </p>
       </article>
 
       <article class="cap-cell">
         <span class="coord">04 // EXACT ARITHMETIC</span>
-        <h3>Exact math with zero rounding drift</h3>
+        <h3>Zero floating-point rounding drift</h3>
         <p style="margin:0;">
-          Computes natively over exact integers (<code>Z</code>), rationals (<code>Q</code>), finite fields (<code>Fp</code>), algebraic data types, collections, and quantifiers. Financial splits, rate limits, and quota budgets are checked without floating-point drift or silent truncation.
+          Computes exactly over integers (<code>Z</code>), rationals (<code>Q</code>), finite fields (<code>Fp</code>), and sets. Billing splits and quota checks never suffer rounding errors or silent truncation.
         </p>
       </article>
 
       <article class="cap-cell">
-        <span class="coord">05 // AGENT-READY LOOP</span>
-        <h3>AI-native out of the box with 6 bundled SKILLs</h3>
+        <span class="coord">05 // AI-NATIVE</span>
+        <h3>6 bundled SKILLs for AI coding agents</h3>
         <p style="margin:0;">
-          Works directly inside Claude Code, Codex, Cursor, and Antigravity starting from a single PRD. Canonical JSON responses, typed handles, and structured next actions keep AI coding agents grounded in computed facts instead of guesswork.
+          Drop the bundled SKILLs into Claude Code, Codex, Cursor, or Antigravity. Commands return 1-line JSON and structured <code>next_actions</code> so agents act on computed facts instead of guesses.
         </p>
       </article>
 
       <article class="cap-cell">
-        <span class="coord">06 // HONEST UNCERTAINTY</span>
-        <h3>Explicit uncertainty on unread code</h3>
+        <span class="coord">06 // 3-VALUED VERDICTS</span>
+        <h3>Returns "undetermined" on unread code</h3>
         <p style="margin:0;">
-          Strict three-valued logic keeps established (<code>established</code>) and refuted (<code>refuted</code>) verdicts distinct from missing observations (<code>undetermined</code>)—never substituting <code>0</code> or <code>false</code>. When observations are incomplete, ArchSig pinpoints the minimal next slots to inspect.
+          In addition to <code>established</code> and <code>refuted</code>, missing information returns <code>undetermined</code>. Unread files are never silently passed—ArchSig points to the minimal next items to check.
         </p>
       </article>
 
       <article class="cap-cell">
-        <span class="coord">07 // COMPUTED REPAIRS</span>
-        <h3>Minimal repair candidates, not just red errors</h3>
+        <span class="coord">07 // MINIMAL REPAIRS</span>
+        <h3>Computes minimal repairs, not just errors</h3>
         <p style="margin:0;">
-          Rather than stopping at a failed check, the Ariadne solver computes minimal-scope and minimal-cost repairs, explains why alternative edits break invariants, and checks whether today's design leaves room for upcoming requirements.
+          Keep fixed parts untouched while computing the smallest, lowest-cost repair candidate. When no repair exists, ArchSig reports which Laws conflict.
         </p>
       </article>
 
       <article class="cap-cell">
-        <span class="coord">08 // SAFE PARALLEL PRS</span>
-        <h3>Verify multi-PR merges before hitting main</h3>
+        <span class="coord">08 // MULTI-PR MERGES</span>
+        <h3>Catch parallel PR collisions before merge</h3>
         <p style="margin:0;">
-          When multiple engineers or AI agents ship PRs in parallel, locally green changes can still collide at the architectural level. ArchSig checks cross-PR merge compatibility, internal replacements under public APIs, and staged rollouts ahead of merge.
+          PRs that pass tests individually can still break shared properties when merged. Check merge safety, API-preserving internal refactors, and intermediate rollout steps up front.
         </p>
       </article>
 
       <article class="cap-cell">
-        <span class="coord">09 // CODE AS SSOT</span>
-        <h3>Source code always stays the Single Source of Truth</h3>
+        <span class="coord">09 // CODE TRACKING</span>
+        <h3>Tracks line shifts and prevents model drift</h3>
         <p style="margin:0;">
-          Every observed fact anchors to an exact file and line range with a SHA-256 excerpt hash. Routine line shifts relocate automatically, and incremental diffing flags only the rules impacted by real code edits—preventing model drift.
+          Observed values anchor to files, line ranges, and SHA-256 hashes. Routine line shifts relocate automatically, and only real code edits flag impacted Laws.
         </p>
       </article>
 
       <article class="cap-cell">
-        <span class="coord">10 // TRUST SEPARATION</span>
-        <h3>Reconcile static analyzers and LLM reading cleanly</h3>
+        <span class="coord">10 // SOURCE SEPARATION</span>
+        <h3>Separate static analysis from AI readings</h3>
         <p style="margin:0;">
-          Keeps provenance explicit—distinguishing static analysis, runtime observations, LLM candidates, and human-adopted facts. When sources disagree, ArchSig isolates the minimal conflict core so teams resolve real discrepancies fast.
+          Tracks whether each value came from static analysis, runtime logs, AI reading, or human sign-off. When sources disagree, ArchSig isolates the minimal conflicting set.
         </p>
       </article>
 
       <article class="cap-cell">
-        <span class="coord">11 // CONCURRENCY BRIDGE</span>
-        <h3>Seamless round-trip with TLA+ (TLC)</h3>
+        <span class="coord">11 // TLA+ BRIDGE</span>
+        <h3>Export to TLA+ (TLC) and ingest results</h3>
         <p style="margin:0;">
-          Export concurrent state transitions directly into TLA+ specs for TLC model checking, then bring pass bounds and counterexample traces back into ArchSig with full provenance—gaining concurrency verification without maintaining duplicate models by hand.
+          Export concurrent state transitions directly to TLA+ for TLC checking, then ingest verdicts and counterexample traces back into <code>.archmap</code> without maintaining duplicate models by hand.
         </p>
       </article>
 
       <article class="cap-cell">
-        <span class="coord">12 // OFFLINE VISUALIZATION</span>
-        <h3>Shareable interactive architecture views</h3>
+        <span class="coord">12 // HTML VISUALIZATION</span>
+        <h3>Offline interactive diagrams in any browser</h3>
         <p style="margin:0;">
-          Turn architectural laws and line-anchored source evidence into a single self-contained HTML view. Review system boundaries, rules, and real code side by side in any browser—completely offline with zero server setup.
+          Generate a single HTML file linking Laws to real source lines. Opens offline with zero server setup for design reviews and onboarding.
         </p>
       </article>
     </div>
@@ -141,13 +141,13 @@ llmsLabel: "Why ArchSig (EN)"
     <div class="arch-section-head">
       <div>
         <span class="coord">02 // COMPARISON MATRIX</span>
-        <h2>How ArchSig fits alongside existing tools.</h2>
+        <h2>How ArchSig compares</h2>
       </div>
-      <span class="coord">ANALYZABLE · VERIFIABLE · PROVABLE · COMPUTABLE</span>
+      <span class="coord">ROLE COMPARISON</span>
     </div>
 
     <p style="max-width:78ch; color:var(--sumi-soft); margin:0 0 24px; font-size:0.96rem; line-height:1.72;">
-      Static analysis makes code <strong>analyzable</strong>, model checkers make specs <strong>verifiable</strong>, and Lean makes theorems <strong>provable</strong>. Existing approaches split into disconnected tools per phase; <strong>ArchSig</strong> uses <strong>shared Laws, one geometry, and one engine</strong> to make design search, test design, verification, repair, multi-PR merges, and spec changes <strong>computable</strong> end to end.
+      Static analysis parses code, model checkers verify state machines, and Lean proves theorems. Rather than replacing them, <strong>ArchSig</strong> uses shared Laws and the SHIGURE engine to make the development loop computable.
     </p>
 
     <div class="arch-compare-wrap">
@@ -169,7 +169,7 @@ llmsLabel: "Why ArchSig (EN)"
             <td>Ad-hoc prompts per phase</td>
             <td>Focused on state-model checks</td>
             <td>Per-theorem proofs</td>
-            <td class="col-archsig">Select &amp; reuse shared Laws across design, tests, verification, repair &amp; spec changes</td>
+            <td class="col-archsig">Carry shared Laws across design, tests, verification, repair &amp; spec changes</td>
           </tr>
           <tr>
             <td><strong>Primary target</strong></td>
@@ -177,22 +177,22 @@ llmsLabel: "Why ArchSig (EN)"
             <td>Diffs &amp; natural-language intent</td>
             <td>Standalone formal state models</td>
             <td>Mathematical propositions</td>
-            <td class="col-archsig">Software architecture (schemas, shared Laws &amp; anchored observations)</td>
+            <td class="col-archsig">Schemas, Laws, and line-anchored observations</td>
           </tr>
           <tr>
             <td><strong>Core question</strong></td>
-            <td>What syntactic properties are in this code?</td>
+            <td>What syntax/type properties hold?</td>
             <td>Does this diff look reasonable?</td>
-            <td>Does this state machine satisfy a property?</td>
-            <td>Can this theorem be proved in the kernel?</td>
+            <td>Does this state machine stay safe?</td>
+            <td>Can this theorem be proved?</td>
             <td class="col-archsig">What designs, tests, repairs, merges, or impacts follow from these Laws?</td>
           </tr>
           <tr>
             <td><strong>Test design &amp; fault separation</strong></td>
-            <td>Out of scope (static rules only)</td>
-            <td>Heuristic test generation (no coverage proof)</td>
+            <td>Out of scope</td>
+            <td>Heuristic generation (no guarantee)</td>
             <td>Counterexample traces only</td>
-            <td>Out of scope (theorem proofs only)</td>
+            <td>Out of scope</td>
             <td class="col-archsig">Finds fault-separating inputs &amp; checks test reductions for blind spots (<code>plan-obs</code>)</td>
           </tr>
           <tr>
@@ -205,7 +205,7 @@ llmsLabel: "Why ArchSig (EN)"
           </tr>
           <tr>
             <td><strong>Multi-PR merge safety</strong></td>
-            <td>Only catches compile/type clashes</td>
+            <td>Compile/type clashes only</td>
             <td>Often misses cross-PR interactions</td>
             <td>Must be modeled separately per case</td>
             <td>Constructed manually per case</td>
@@ -217,12 +217,12 @@ llmsLabel: "Why ArchSig (EN)"
             <td>Natural-language impact guesses</td>
             <td>Manual model update &amp; re-check</td>
             <td>Manual theorem &amp; proof rewrite</td>
-            <td class="col-archsig">Splits changed vs. carried Laws to decide keep vs. redesign (<code>diff --impact</code>)</td>
+            <td class="col-archsig">Pinpoints impacted Laws to decide keep vs. redesign (<code>diff --impact</code>)</td>
           </tr>
           <tr>
             <td><strong>Unread code handling</strong></td>
             <td>Requires full parseable AST</td>
-            <td>Silently assumes or hallucinates context</td>
+            <td>Silently assumes or guesses context</td>
             <td>Model must be complete up front</td>
             <td>All hypotheses must be stated up front</td>
             <td class="col-archsig">Returns <code>undetermined</code> + minimal next reads (<code>plan-obs</code>)</td>
@@ -246,12 +246,12 @@ llmsLabel: "Why ArchSig (EN)"
     <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:20px;">
       <div>
         <span class="coord">NEXT STEP</span>
-        <p style="margin:6px 0 0; color:#dce6ef; font-size:1rem;">Start with a single PRD and your repository in 5 minutes—zero math background required.</p>
+        <p style="margin:6px 0 0; color:#dce6ef; font-size:1rem;">Try it on your repository in 5 minutes—zero math background required.</p>
       </div>
       <div class="pane-actions">
         <a class="btn btn-arch-primary" href="../quickstart/">Try in 5 Minutes →</a>
         <a class="btn btn-arch-ghost" href="../features/">Explore 31 Features</a>
-        <a class="btn btn-arch-ghost" href="../architecture/">See Architecture &amp; Engine</a>
+        <a class="btn btn-arch-ghost" href="../architecture/">Under the Hood</a>
       </div>
     </div>
   </div>

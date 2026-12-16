@@ -34,15 +34,24 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   });
 
-  // 3. Copy-to-clipboard buttons
-  document.querySelectorAll("[data-copy-text]").forEach((btn) => {
+  // 3. Copy-to-clipboard buttons (supports data-copy-text or copying sibling/container <pre>)
+  document.querySelectorAll("[data-copy-text], [data-copy-code]").forEach((btn) => {
     btn.addEventListener("click", () => {
-      const text = btn.getAttribute("data-copy-text") || "";
-      navigator.clipboard?.writeText(text);
+      let text = btn.getAttribute("data-copy-text");
+      if (text === null) {
+        const wrap = btn.closest(".code-block-wrap, .primitive-card, .install-box");
+        const pre = wrap ? wrap.querySelector("pre") : null;
+        text = pre ? pre.innerText : "";
+      }
+      if (!text) return;
+      navigator.clipboard?.writeText(text.trimEnd());
       const prev = btn.textContent;
-      btn.textContent = "Copied";
+      const doneLabel = btn.getAttribute("data-copied-label") || "Copied";
+      btn.textContent = doneLabel;
+      btn.classList.add("is-copied");
       setTimeout(() => {
         btn.textContent = prev;
+        btn.classList.remove("is-copied");
       }, 1500);
     });
   });
