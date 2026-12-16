@@ -764,5 +764,15 @@ import Formal.SHIGURE.Part4.DoubleDescent.SheafRestrictionExchange
 import Formal.SHIGURE.Part4.DoubleDescent.SheafRestrictionGlobal
 import Formal.SHIGURE.Part4.DoubleDescent.SheafRestrictionJoint
 import Formal.SHIGURE.Part4.DoubleDescent.SheafRestrictionTests
+import Formal.SHIGURE.Part4.DoubleDescent.WholeContextChecked
+import Formal.SHIGURE.Part4.DoubleDescent.WholeContextComparison
+import Formal.SHIGURE.Part4.DoubleDescent.WholeContextData
+import Formal.SHIGURE.Part4.DoubleDescent.WholeContextEdges
+import Formal.SHIGURE.Part4.DoubleDescent.WholeContextExample
+import Formal.SHIGURE.Part4.DoubleDescent.WholeContextLift
+import Formal.SHIGURE.Part4.DoubleDescent.WholeContextPolynomial
+import Formal.SHIGURE.Part4.DoubleDescent.WholeContextSheaf
+import Formal.SHIGURE.Part4.DoubleDescent.WholeContextTensor
+import Formal.SHIGURE.Part4.DoubleDescent.WholeContextTests
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
