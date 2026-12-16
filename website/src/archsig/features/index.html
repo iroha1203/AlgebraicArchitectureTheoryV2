@@ -19,12 +19,12 @@ llmsLabel: "ArchSig Features (EN)"
     <p class="arch-manifesto-sub">
       ArchSig v0.6.0 connects observed facts and declared design rules in one offline Rust binary—from cross-language diagnosis and incomplete-information planning to Ariadne minimal repairs, multi-PR composition, and auditable CI trails.
     </p>
-    <div class="pane-actions" aria-label="Jump to capability pillar">
-      <a class="btn btn-arch-ghost" href="#pillar-a">A. Modeling Meaning (5)</a>
-      <a class="btn btn-arch-ghost" href="#pillar-b">B. Incomplete Info (5)</a>
-      <a class="btn btn-arch-ghost" href="#pillar-c">C. Computing Repairs (8)</a>
-      <a class="btn btn-arch-ghost" href="#pillar-d">D. Multiple Changes (6)</a>
-      <a class="btn btn-arch-ghost" href="#pillar-e">E. Continuous Dev (7)</a>
+    <div class="pillar-nav" aria-label="Jump to capability pillar">
+      <a href="#pillar-a"><span class="pillar-nav-code">A</span> Modeling Meaning (5)</a>
+      <a href="#pillar-b"><span class="pillar-nav-code">B</span> Incomplete Info (5)</a>
+      <a href="#pillar-c"><span class="pillar-nav-code">C</span> Computing Repairs (8)</a>
+      <a href="#pillar-d"><span class="pillar-nav-code">D</span> Multiple Changes (6)</a>
+      <a href="#pillar-e"><span class="pillar-nav-code">E</span> Continuous Dev (7)</a>
     </div>
   </div>
 </section>
@@ -36,9 +36,6 @@ llmsLabel: "ArchSig Features (EN)"
       <div>
         <span class="coord">PILLAR A · 5 CAPABILITIES // MODELING SOFTWARE MEANING</span>
         <h2>Capture business rules and provenance once, then check them across languages.</h2>
-        <p style="margin:8px 0 0; color:var(--sumi-soft); max-width:68ch;">
-          Separate design intent from framework syntax so static analysis, runtime logs, and LLM readings can be cross-checked against exact mathematical equations.
-        </p>
       </div>
       <a class="btn btn-arch-ghost" href="../docs/dsl/" style="color:var(--kurotetsu); border-color:var(--rule-arch-strong);">Law DSL Reference →</a>
     </div>
@@ -97,28 +94,6 @@ llmsLabel: "ArchSig Features (EN)"
         </div>
       </article>
     </div>
-
-    <article class="qs-step" style="margin-top:24px;">
-      <div class="qs-step-head">
-        <span class="qs-step-num">FLAGSHIP EXAMPLE // A</span>
-        <h3>Verify cross-file invariants and triage disagreeing sources</h3>
-      </div>
-<pre class="qs-code"><span class="tok-muted">$</span> archsig verify --snapshot v2 -H
-<span class="tok-err">[REFUTED]</span> verify (exit 1) — 1 invariant violation, 1 undetermined
-  <span class="tok-err">✗</span> BillingRules.balanced violated at inv_2
-    subtotal(1000) - discount(300) != total(800)
-    at <span class="tok-str">src/billing.ts:12-18</span> <span class="tok-muted">[observed / static_analysis]</span>
-
-<span class="tok-muted">$</span> archsig triage --snapshot v2 -H
-<span class="tok-err">[REFUTED]</span> triage (exit 1) — 1 minimal conflict set (MUS)
-  #1 <span class="tok-str">[high_llm_candidate]</span> static_analysis vs llm_candidate
-     inv_2.discount: 300 (<span class="tok-str">src/billing.ts:12-18</span>) vs 10 (<span class="tok-str">src/cfg.ts:4-6</span>)</pre>
-      <div class="pane-actions" style="margin-top:14px;">
-        <a class="engine-link" style="color:var(--seiji);" href="../docs/dsl/">Docs: Law DSL &amp; ArchMap →</a>
-        <a class="engine-link" style="color:var(--seiji);" href="../skills/">SKILL: archsig-spec-check →</a>
-        <a class="engine-link" style="color:var(--seiji);" href="../../aat/ch01-atoms-laws-theories/">AAT Ch. 1: Atoms &amp; Laws →</a>
-      </div>
-    </article>
   </div>
 </section>
 
@@ -129,9 +104,6 @@ llmsLabel: "ArchSig Features (EN)"
       <div>
         <span class="coord">PILLAR B · 5 CAPABILITIES // DECIDING UNDER INCOMPLETE INFORMATION</span>
         <h2 style="color:#f4f7fa;">Settle what you can locally, and plan the minimal next observation for unread code.</h2>
-        <p style="margin:8px 0 0; color:#a9b8c7; max-width:68ch;">
-          Large codebases and legacy specs are rarely 100% observed upfront. ArchSig distinguishes unread facts from confirmed absence and tells you the exact next slot to inspect.
-        </p>
       </div>
       <a class="btn btn-arch-ghost" href="../docs/use-cases/">Use Cases →</a>
     </div>
@@ -187,24 +159,6 @@ llmsLabel: "ArchSig Features (EN)"
         </div>
       </article>
     </div>
-
-    <article class="engine-card is-featured" style="margin-top:20px;">
-      <span class="coord" style="color:var(--seiji-bright);">FLAGSHIP EXAMPLE // B</span>
-      <h3>Turn an <code>undetermined</code> verdict into a minimal next-read plan</h3>
-<pre class="engine-cmd"><span class="tok-muted">$</span> archsig verify --snapshot v2 --closed-scope -H
-<span class="tok-str">[UNDETERMINED]</span> verify (exit 2) — BillingRules.refund_cap undetermined at inv_2
-  missing_slots: [inv_2.refunded] → handle <span class="tok-type">h_ver_a41c</span>
-
-<span class="tok-muted">$</span> archsig plan-obs --from h_ver_a41c --adaptive -H
-<span class="tok-type">[ESTABLISHED]</span> plan-obs (exit 0) — 1 minimal observation required
-  #1 inspect <span class="tok-str">inv_2.refunded</span> <span class="tok-muted">(settles BillingRules.refund_cap; cost=1)</span>
-  next_actions: <span class="tok-type">record observed slot → re-run verify --snapshot v2</span></pre>
-      <div class="engine-links">
-        <a class="engine-link" href="../docs/use-cases/">Docs: Incremental Observation →</a>
-        <a class="engine-link" href="../skills/">SKILL: archsig-observe →</a>
-        <a class="engine-link" href="../../aat/ch20-observation-sufficiency/">AAT Ch. 20: Observation Sufficiency →</a>
-      </div>
-    </article>
   </div>
 </section>
 
@@ -215,11 +169,8 @@ llmsLabel: "ArchSig Features (EN)"
       <div>
         <span class="coord">PILLAR C · 8 CAPABILITIES // COMPUTING REPAIRS DIRECTLY</span>
         <h2>Compute exact repairs, minimal edit scopes, unfixability proofs, and future-proof designs.</h2>
-        <p style="margin:8px 0 0; color:var(--sumi-soft); max-width:68ch;">
-          Go beyond reporting errors: ArchSig computes concrete repair values, enumerates every inclusion-minimal scope you could unlock, and explains why rejected options fail.
-        </p>
       </div>
-      <a class="btn btn-arch-ghost" href="../architecture/" style="color:var(--kurotetsu); border-color:var(--rule-arch-strong);">SHIGURE Solvers →</a>
+      <a class="btn btn-arch-ghost" href="../architecture/" style="color:var(--kurotetsu); border-color:var(--rule-arch-strong);">SHIGURE Engine →</a>
     </div>
 
     <div class="cap-grid">
@@ -302,25 +253,6 @@ llmsLabel: "ArchSig Features (EN)"
         </div>
       </article>
     </div>
-
-    <article class="qs-step" style="margin-top:24px;">
-      <div class="qs-step-head">
-        <span class="qs-step-num">FLAGSHIP EXAMPLE // C</span>
-        <h3>Enumerate Ariadne minimal scopes, Pareto fixes, and rejection reasons</h3>
-      </div>
-<pre class="qs-code"><span class="tok-muted">$</span> archsig solve --change BillingRules.fix_pair --snapshot v2 --optimize scope,cost -H
-<span class="tok-type">[ESTABLISHED]</span> solve (exit 0) — 2 Pareto-optimal candidates
-  <span class="tok-type">h_sol_7f10#0</span> inv_2.discount = 200 <span class="tok-muted">(scope=1, cost=1)</span>
-  h_sol_7f10#1 inv_2.total    = 700 <span class="tok-muted">(scope=1, cost=2)</span>
-
-<span class="tok-muted">$</span> archsig solve --change CellZR.fix_z --diagnose -H
-<span class="tok-err">[REFUTED]</span> unsat over Z (2*z == 1); solvable over Q (z = 1/2)</pre>
-      <div class="pane-actions" style="margin-top:14px;">
-        <a class="engine-link" style="color:var(--seiji);" href="../docs/use-cases/">Docs: Repair &amp; Diagnosis →</a>
-        <a class="engine-link" style="color:var(--seiji);" href="../skills/">SKILL: archsig-design-explore →</a>
-        <a class="engine-link" style="color:var(--seiji);" href="../../aat/ch11-ariadne-relative-repairs/">AAT Ch. 11: Ariadne Relative Repairs →</a>
-      </div>
-    </article>
   </div>
 </section>
 
@@ -331,9 +263,6 @@ llmsLabel: "ArchSig Features (EN)"
       <div>
         <span class="coord">PILLAR D · 6 CAPABILITIES // COMPOSING MULTIPLE CHANGES</span>
         <h2 style="color:#f4f7fa;">Compose team models, merge parallel PRs, and validate staged rollouts.</h2>
-        <p style="margin:8px 0 0; color:#a9b8c7; max-width:68ch;">
-          Changes that pass in isolation can still collide at merge time or mid-rollout. ArchSig checks semantic compatibility across teams, API boundaries, migration steps, and abstraction levels.
-        </p>
       </div>
       <a class="btn btn-arch-ghost" href="../docs/cli/">Compose CLI Flags →</a>
     </div>
@@ -395,25 +324,6 @@ llmsLabel: "ArchSig Features (EN)"
         </div>
       </article>
     </div>
-
-    <article class="engine-card is-featured" style="margin-top:20px;">
-      <span class="coord" style="color:var(--seiji-bright);">FLAGSHIP EXAMPLE // D</span>
-      <h3>Check concurrent PR merges, internal refactors, and staged rollouts</h3>
-<pre class="engine-cmd"><span class="tok-muted">$</span> archsig compose --merge h_pr1#0 h_pr2#0 -H
-<span class="tok-type">[ESTABLISHED]</span> compose --merge (exit 0) — shared laws hold
-
-<span class="tok-muted">$</span> archsig compose --internal-replace --expose LegacyApi.pub \
-    --before-law LegacyApi --after-law RefactoredApi -H
-<span class="tok-type">[ESTABLISHED]</span> observable behavior matches behind pub
-
-<span class="tok-muted">$</span> archsig compose --migrate OrgRules.rollout --max-steps 2 -H
-<span class="tok-type">[ESTABLISHED]</span> 1 valid 2-step rollout path within bridge cap</pre>
-      <div class="engine-links">
-        <a class="engine-link" href="../docs/use-cases/">Docs: Merge &amp; Migration →</a>
-        <a class="engine-link" href="../skills/">SKILL: archsig-diff-check →</a>
-        <a class="engine-link" href="../../aat/ch10-descent-of-realizations-and-changes/">AAT Ch. 10: Descent &amp; Composition →</a>
-      </div>
-    </article>
   </div>
 </section>
 
@@ -424,9 +334,6 @@ llmsLabel: "ArchSig Features (EN)"
       <div>
         <span class="coord">PILLAR E · 7 CAPABILITIES // CONTINUOUS DEVELOPMENT &amp; VERIFICATION</span>
         <h2>Stay fast after every edit, bridge to TLA+, and hand off cleanly between humans and AI.</h2>
-        <p style="margin:8px 0 0; color:var(--sumi-soft); max-width:68ch;">
-          Built for everyday iteration: detect stale facts, re-check only impacted rules, reuse cached subgraphs, integrate TLC model checking, and emit auditable evidence.
-        </p>
       </div>
       <a class="btn btn-arch-ghost" href="../docs/tla/" style="color:var(--kurotetsu); border-color:var(--rule-arch-strong);">TLA+ Bridge Guide →</a>
     </div>
@@ -506,29 +413,7 @@ llmsLabel: "ArchSig Features (EN)"
       </article>
     </div>
 
-    <article class="qs-step" style="margin-top:24px;">
-      <div class="qs-step-head">
-        <span class="qs-step-num">FLAGSHIP EXAMPLE // E</span>
-        <h3>Pinpoint edit impact and round-trip concurrent rules with TLA+/TLC</h3>
-      </div>
-<pre class="qs-code"><span class="tok-muted">$</span> archsig diff --impact --changed src/billing.ts -H
-<span class="tok-type">[ESTABLISHED]</span> 2 impacted rules: BillingRules.balanced, BillingRules.refund_cap
-
-<span class="tok-muted">$</span> archsig tla export --law-module SafeRules --snapshot v0 \
-    --bound bal=0..12 --param inc.d=1..4 --out .archsig/tla/v0 -H
-<span class="tok-type">[ESTABLISHED]</span> wrote SafeRules.tla, SafeRules.cfg, tla-mapping.json
-
-<span class="tok-muted">$</span> archsig tla ingest --mapping .archsig/tla/v0/tla-mapping.json \
-    --tlc-log .archsig/tla/v0/tlc.log --map maps/claim.archmap --snapshot tla_v0 -H
-<span class="tok-type">[ESTABLISHED]</span> ingested TLC verdict (proof_scope.bounded=true, via=runtime_observation)</pre>
-      <div class="pane-actions" style="margin-top:14px;">
-        <a class="engine-link" style="color:var(--seiji);" href="../docs/tla/">Docs: TLA+ Bidirectional Bridge →</a>
-        <a class="engine-link" style="color:var(--seiji);" href="../skills/#visualize-spotlight">SKILL: archsig-visualize →</a>
-        <a class="engine-link" style="color:var(--seiji);" href="../../aat/ch24-uniform-finiteness/">AAT Ch. 24: Uniform Finiteness →</a>
-      </div>
-    </article>
-
-    <p style="margin:28px 0 32px; padding:14px 18px; border-left:3px solid var(--seiji); background:rgba(250, 250, 248, 0.92); font-size:0.86rem; color:var(--sumi-soft);">
+    <p class="arch-callout" style="margin:28px 0 32px;">
       <strong>Scope note:</strong> Each capability applies to inputs satisfying its declared types, applicability conditions, and explicit deterministic computation bounds—see <a href="../docs/cli/">CLI Reference</a> and <a href="../docs/troubleshooting/">Troubleshooting</a>.
     </p>
 
@@ -541,7 +426,7 @@ llmsLabel: "ArchSig Features (EN)"
       <a class="arch-next-card" href="../skills/">
         <span class="coord">AI WORKFLOW // 6 SKILLS</span>
         <h3>Bundled SKILLs →</h3>
-        <p>Let Claude Code, Codex, Cursor, or Antigravity drive these commands from a single PRD.</p>
+        <p>Run these commands directly from Claude Code, Codex, Cursor, or Antigravity.</p>
       </a>
       <a class="arch-next-card" href="../docs/cli/">
         <span class="coord">REFERENCE // 16 COMMANDS</span>

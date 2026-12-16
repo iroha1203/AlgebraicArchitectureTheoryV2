@@ -81,9 +81,9 @@
           <h2 class="arch-title">ArchSig</h2>
           <p class="pane-lede">
             <strong>Shared Laws. One geometry. One engine across the entire dev loop.</strong>
-            A single-binary Rust CLI powered by SHIGURE. Humans and AI agents declare what
-            must hold as Laws—then select, reuse, and compose them across design search,
-            test design, verification, minimal repairs, and spec changes.
+            A single-binary Rust CLI powered by the SHIGURE engine. Declare what must hold as Laws once—then
+            reuse them across design search, test selection, cross-language verification,
+            minimal repairs, and spec changes.
           </p>
 
           <div class="arch-terminal">
@@ -91,15 +91,13 @@
               <span>laws/mission.law → verify / solve</span>
               <span class="status-pill status-violated"><span class="status-dot"></span>refuted → repair</span>
             </div>
-            <pre><span class="tok-kw">law</span> <span class="tok-type">MissionRules</span> <span class="tok-kw">using</span> Mission {
-  <span class="tok-kw">invariant required</span> reward_cap(b: MissionBoard) {
-    <span class="tok-kw">forall</span> m <span class="tok-kw">in</span> b.missions. m.reward &lt;= b.max_reward[m.tier]
-  }
+            <pre><span class="tok-kw">invariant required</span> budget_cap(m: Mission) {
+  m.base + m.bonus &lt;= m.budget
 }
 
 <span class="tok-muted">$ archsig verify --snapshot v1 -H</span>
-<span class="tok-err">[REFUTED]</span>      reward_cap(board1) <span class="tok-muted">m_intro.reward=250 &gt; max[Bronze]=100</span>
-<span class="tok-type">[ESTABLISHED]</span>  solve #0           <span class="tok-muted">m_intro.reward = 100 (cost=1, minimal)</span></pre>
+<span class="tok-err">[REFUTED]</span>      budget_cap <span class="tok-muted">60 + 90 &gt; 100 (missions.ts &amp; season2.json)</span>
+<span class="tok-type">[ESTABLISHED]</span>  solve #0   <span class="tok-muted">m_intro.bonus = 40 (cost=1, minimal)</span></pre>
           </div>
 
           <div class="pane-actions">

@@ -1,0 +1,214 @@
+/* archsig-ui.css — Readability, contrast refinements, code copy bars, callouts, and visual hierarchy for Site B (ArchSig). */
+
+/* 1. Contrast & typographic clarity on dark/light architectural planes */
+body[data-world="archsig"] section.surface-arch-dark .coord {
+  color: #9bb0c4;
+}
+body[data-world="archsig"] .arch-lede {
+  color: #c2d0de;
+  font-size: 1.04rem;
+  line-height: 1.78;
+}
+body[data-world="archsig"] .arch-manifesto-sub {
+  color: #c4d2e0;
+  font-size: 1.06rem;
+  line-height: 1.78;
+}
+body[data-world="archsig"] .engine-card p {
+  color: #bccad8;
+  line-height: 1.7;
+}
+body[data-world="archsig"] .cap-cell p,
+body[data-world="archsig"] .qs-step p {
+  line-height: 1.72;
+}
+
+/* 2. Subtle card polish & scannable accent hierarchy */
+body[data-world="archsig"] .cap-cell {
+  display: flex;
+  flex-direction: column;
+  transition: background-color 0.15s ease;
+}
+body[data-world="archsig"] .cap-cell:hover {
+  background: #ffffff;
+}
+body[data-world="archsig"] .cap-cell h3 {
+  line-height: 1.38;
+  letter-spacing: -0.015em;
+}
+body[data-world="archsig"] .cap-cell .cmd-chips {
+  margin-top: auto;
+  padding-top: 6px;
+}
+
+body[data-world="archsig"] .engine-card {
+  transition: border-color 0.15s ease, transform 0.12s ease;
+}
+body[data-world="archsig"] .engine-card:hover {
+  border-color: rgba(79, 209, 197, 0.45);
+}
+
+/* 3. Code block wrapper with title bar & one-click copy button */
+.code-block-wrap {
+  margin-top: 12px;
+  border: 1px solid var(--kurotetsu-rule);
+  background: #080c10;
+  overflow: hidden;
+}
+.code-block-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 14px;
+  background: #101821;
+  border-bottom: 1px solid var(--kurotetsu-rule);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  color: #9bb0c4;
+}
+.code-block-wrap > pre {
+  margin: 0;
+  border: 0;
+  background: transparent;
+}
+.code-block-wrap > pre.qs-code,
+.code-block-wrap > pre.engine-cmd,
+.code-block-wrap > pre.primitive-code {
+  margin: 0;
+  border: 0;
+}
+.code-block-wrap.is-output-ok {
+  border-left: 3px solid var(--seiji-bright);
+}
+.code-block-wrap.is-output-warn {
+  border-left: 3px solid var(--yamabuki-bright);
+}
+.code-block-wrap.is-output-err {
+  border-left: 3px solid var(--shu-bright);
+}
+
+.copy-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+.copy-btn.is-copied {
+  border-color: var(--seiji-bright);
+  color: var(--kurotetsu);
+  background: var(--seiji-bright);
+  font-weight: 600;
+}
+
+/* 4. Readable callout / takeaway boxes */
+.arch-callout {
+  margin: 14px 0 0;
+  padding: 12px 16px;
+  background: rgba(31, 122, 110, 0.08);
+  border-left: 3px solid var(--seiji);
+  font-size: 0.9rem;
+  line-height: 1.66;
+  color: var(--kurotetsu);
+}
+.arch-callout strong {
+  color: var(--kurotetsu);
+}
+.surface-arch-pipeline .arch-callout,
+section.surface-arch-dark .arch-callout {
+  background: rgba(79, 209, 197, 0.08);
+  border-left-color: var(--seiji-bright);
+  color: #dce6ef;
+}
+.surface-arch-pipeline .arch-callout strong,
+section.surface-arch-dark .arch-callout strong {
+  color: #ffffff;
+}
+.surface-arch-light .arch-callout {
+  background: rgba(31, 122, 110, 0.08);
+  border-left-color: var(--seiji);
+  color: var(--kurotetsu);
+}
+.surface-arch-light .arch-callout strong {
+  color: var(--kurotetsu);
+}
+
+/* 5. Pillar jump navigation pills (Features) */
+.pillar-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pillar-nav a {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  text-decoration: none;
+  font-size: 0.84rem;
+  font-weight: 500;
+  padding: 8px 13px;
+  border: 1px solid #304152;
+  background: rgba(255, 255, 255, 0.03);
+  color: #dce6ef;
+  border-radius: 2px;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+.pillar-nav a:hover {
+  border-color: var(--seiji-bright);
+  color: var(--seiji-bright);
+  background: rgba(79, 209, 197, 0.08);
+}
+.pillar-nav-code {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--seiji-bright);
+}
+
+/* 7. Pipeline connector arrow between Architecture steps */
+.pipeline-arrow {
+  display: flex;
+  justify-content: center;
+  margin: 22px 0 18px;
+}
+
+/* 7. Mobile flow indicator, 3-step workflow grid & quiet editorial Law intro */
+.law-intro-prose {
+  max-width: 72ch;
+}
+.law-intro-prose p {
+  margin: 0 0 14px;
+  font-size: 0.98rem;
+  line-height: 1.8;
+  color: var(--sumi-soft);
+}
+.law-intro-prose p:last-child {
+  margin-bottom: 0;
+}
+.law-intro-prose strong {
+  color: var(--kurotetsu);
+}
+.workflow-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+.hub-mobile-next {
+  display: none;
+}
+@media (max-width: 960px) {
+  .workflow-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hub-mobile-next {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    color: var(--seiji);
+    font-weight: 600;
+    margin-top: 4px;
+  }
+}

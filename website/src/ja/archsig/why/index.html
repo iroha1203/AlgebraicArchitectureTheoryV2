@@ -4,7 +4,7 @@ lang: ja
 navSection: why
 docsLayout: false
 title: "Why ArchSig? — アーキテクチャを計算可能にする AI ネイティブ Rust CLI"
-description: "開発チームが ArchSig を選ぶ 12 の理由（AI コーディングエージェントと決定論的 SHIGURE エンジンの分業）と、Linter・LLM・TLA+・Lean との比較表を解説します。"
+description: "AI が高速にコードを書く時代に決定論的なエンジンが必要な理由と、ArchSig の 12 の特徴・既存ツールとの違い。"
 order: 251
 llmsLabel: "Why ArchSig (JA)"
 ---
@@ -12,11 +12,11 @@ llmsLabel: "Why ArchSig (JA)"
   <div class="arch-shell">
     <div class="arch-meta-strip">
       <span class="version-badge">WHY ARCHSIG</span>
-      <span class="coord">12 の理由 · 他手法との比較</span>
+      <span class="coord">12 の特徴 · 既存ツールとの比較</span>
     </div>
-    <h1 class="arch-display arch-display-ja">AI の速度が、読解を超えた。<br><span class="arch-accent">設計ルールを計算して守る開発へ。</span></h1>
+    <h1 class="arch-display arch-display-ja">なぜ ArchSig なのか。</h1>
     <p class="arch-manifesto-sub">
-      設計書・テスト仕様・静的チェック・変更影響調査が別々に分裂する問題を、統一された <strong>Law</strong> と <strong>SHIGURE エンジン</strong> が解消します。読解と実装は人と AI、設計探索・テスト条件の選択・検証・最小修復・仕様変更の判定は ArchSig が一貫して担います。
+      AI エージェントが高速にコードを書く時代には、非決定論的な読解・実装と組んで <strong>Law</strong> を守れる決定論的なエンジンが必要です。ArchSig の 12 の特徴と、既存ツールとの役割の違いをまとめます。
     </p>
     <div class="pane-actions">
       <a class="btn btn-arch-primary" href="../quickstart/">5 分で試す →</a>
@@ -31,105 +31,105 @@ llmsLabel: "Why ArchSig (JA)"
     <div class="arch-section-head">
       <div>
         <span class="coord">01 // 12 REASONS</span>
-        <h2>ArchSig を選ぶ 12 の理由。</h2>
+        <h2>ArchSig の 12 の特徴</h2>
       </div>
-      <a class="btn btn-arch-ghost" href="../features/" style="color:var(--kurotetsu); border-color:var(--rule-arch-strong);">31 機能・CLI カタログを見る →</a>
+      <a class="btn btn-arch-ghost" href="../features/" style="color:var(--kurotetsu); border-color:var(--rule-arch-strong);">31 機能を見る →</a>
     </div>
 
     <div class="cap-grid">
       <article class="cap-cell">
-        <span class="coord">01 // 多言語横断モデル</span>
-        <h3>言語・フレームワーク非依存</h3>
+        <span class="coord">01 // 言語非依存</span>
+        <h3>言語・フレームワークに縛られない</h3>
         <p style="margin:0;">
-          アーキテクチャは単一言語の中で完結しません。言語ごとの読解は AI エージェントと静的解析が担い、ArchSig は言語非依存の観測事実の上で計算するため、TypeScript・Go・Rust・Python・SQL・設定ファイルをまたぐ Law を、言語専用プラグインなしでまとめて検証できます。
+          ソースコードを直接パースせず、専用の DSL を経由して計算します。バックエンド・フロントエンド・SQL・設定ファイルが混在しても、ひとつの Law で扱えます。
         </p>
       </article>
 
       <article class="cap-cell">
-        <span class="coord">02 // 外部ランタイム不要</span>
-        <h3>単体 Rust バイナリで即座に稼働</h3>
+        <span class="coord">02 // 単一バイナリ</span>
+        <h3>外部ランタイム不要の Rust バイナリ</h3>
         <p style="margin:0;">
-          macOS（universal）・Linux（<code>x86_64</code>/<code>arm64</code>）・Windows 向けの単一ネイティブバイナリで動作し、JVM・Python・Node.js・外部ソルバの構築は不要です。ローカルの AI エージェント循環にも CI パイプラインにもそのまま組み込めます。
+          macOS・Linux・Windows 向けの単一バイナリとして配布されます。JVM や Python、外部ソルバの環境構築は不要で、ローカルでも CI でもそのまま動きます。
         </p>
       </article>
 
       <article class="cap-cell">
-        <span class="coord">03 // 共通の Law 群</span>
-        <h3>設計から仕様変更まで、同じ Law 群を選び引き継げる</h3>
+        <span class="coord">03 // 資産になる Law</span>
+        <h3>書いた Law がプロジェクトの資産になる</h3>
         <p style="margin:0;">
-          設計探索に使った Law 群から、フェーズごとに必要な Law を選んでテスト設計・実装検証・修復・仕様変更の影響判定へ引き継げます。別形式への翻訳やドリフトが起きません。
+          設計時に書いた Law を、テスト設計、検証、修正、仕様変更の影響確認にそのまま引き継げます。プロンプトや設計書のように使い捨てにならず、開発を続けるほど資産として蓄積します。
         </p>
       </article>
 
       <article class="cap-cell">
-        <span class="coord">04 // 厳密数値計算</span>
-        <h3>丸め誤差ゼロの厳密計算</h3>
+        <span class="coord">04 // 厳密計算</span>
+        <h3>浮動小数点の丸め誤差がない</h3>
         <p style="margin:0;">
-          整数（<code>Z</code>）・有理数（<code>Q</code>）・有限体（<code>Fp</code>）・代数的データ型・コレクション・量化子をネイティブに扱います。課金配分やレート制限、クォータ上限を浮動小数点の丸め誤差や暗黙の切り捨てなしに厳密検証できます。
+          整数（<code>Z</code>）、有理数（<code>Q</code>）、有限体（<code>Fp</code>）、集合を厳密に計算します。金額配分や上限値のチェックで、誤差や暗黙の切り捨てが混ざりません。
         </p>
       </article>
 
       <article class="cap-cell">
-        <span class="coord">05 // 信頼できるエージェント循環</span>
-        <h3>6 本の同梱 SKILL で AI ネイティブに稼働</h3>
+        <span class="coord">05 // AI ネイティブ</span>
+        <h3>AI エージェントからそのまま使える 6 本の SKILL</h3>
         <p style="margin:0;">
-          Claude Code・Codex・Cursor・Antigravity の中で PRD 1 枚からすぐ動き出せます。正規 1 行 JSON・型付きハンドル・構造化された次のアクション指示により、AI エージェントが推測ではなく計算結果に沿って自律稼働します。
+          Claude Code や Codex、Cursor、Antigravity に同梱 SKILL を配置して動かします。コマンドは 1 行 JSON と次の手（<code>next_actions</code>）を返し、AI が推測に頼らず処理を進められます。
         </p>
       </article>
 
       <article class="cap-cell">
-        <span class="coord">06 // 誠実な 3 値判定</span>
-        <h3>未読コードは推測せず「未確定」と返す</h3>
+        <span class="coord">06 // 3 値判定</span>
+        <h3>未読のコードは推測せず「未確定」を返す</h3>
         <p style="margin:0;">
-          成立（<code>established</code>）・違反（<code>refuted</code>）と判定不能（<code>undetermined</code>）を厳格に分け、まだ読んでいない箇所を <code>0</code> や <code>false</code> で勝手に埋めません。情報が足りないときは、次に確認すべき最小の項目をピンポイントで示します。
+          成立（<code>established</code>）と違反（<code>refuted</code>）に加え、情報不足を <code>undetermined</code> として返します。未読の箇所を勝手に合格にせず、次に確認すべき最小の項目を示します。
         </p>
       </article>
 
       <article class="cap-cell">
-        <span class="coord">07 // 自動修復計算</span>
-        <h3>エラー指摘で終わらず最小の修正案まで算出</h3>
+        <span class="coord">07 // 最小修復</span>
+        <h3>違反の指摘だけでなく、最小の修正案まで出す</h3>
         <p style="margin:0;">
-          違反を赤く出して終わりではなく、Ariadne ソルバが最小範囲・最小コストの修正候補を自動算出します。「なぜ別案ではダメか」「将来の仕様変更で詰まらないか」まで一貫して見通せます。
+          変更したくない箇所を固定したまま、変更範囲とコストが最小の修正案を計算します。解がないときは、どの Law 同士が矛盾しているかを返します。
         </p>
       </article>
 
       <article class="cap-cell">
-        <span class="coord">08 // 安全な並行 PR</span>
-        <h3>複数 PR の仕様衝突をマージ前に検知</h3>
+        <span class="coord">08 // 複数 PR 合流</span>
+        <h3>並行する PR の衝突をマージ前に見つける</h3>
         <p style="margin:0;">
-          複数のエンジニアや AI エージェントが並行して PR を出すと、単体では CI が通る変更同士が仕様レベルで衝突します。ArchSig は複数 PR の合流可否、公開 API を守った内部リファクタ、段階移行の安全性をマージ前に判定します。
+          単体ではテストが通る複数の PR でも、合わせると守りたい性質が壊れることがあります。マージ前の合流可否や、公開 API を保った内部置換、段階移行の途中ステップを事前に判定します。
         </p>
       </article>
 
       <article class="cap-cell">
-        <span class="coord">09 // ソースコードが基準</span>
-        <h3>ソースコードが常に基準（SSOT）であり続ける</h3>
+        <span class="coord">09 // 実コード追従</span>
+        <h3>行ズレに追従し、設計との乖離を防ぐ</h3>
         <p style="margin:0;">
-          すべての記録はファイル・行範囲と SHA-256 ハッシュで実コードに紐づきます。単なる行ズレには自動追従し、中身が変わったときだけ影響を受けるルールを知らせるため、設計モデルとコードの乖離を防げます。
+          観測した値はファイル・行範囲・SHA-256 ハッシュで実コードに紐づきます。単なる行ズレは自動で追従し、中身が変わったときだけ影響を受ける Law を通知します。
         </p>
       </article>
 
       <article class="cap-cell">
-        <span class="coord">10 // 情報源ごとの信頼度管理</span>
+        <span class="coord">10 // 情報源の区別</span>
         <h3>静的解析と AI 読解の食い違いを切り分ける</h3>
         <p style="margin:0;">
-          静的解析・実行ログ・AI 読解候補・人間確認の区別を常に保ったまま管理します。情報源どうしが食い違ったときは矛盾の核（最小矛盾集合）だけを切り出し、本当に確認すべきズレを素早く解消できます。
+          静的解析、実行結果、AI 読解、人間確認のどれに由来する値かを区別して記録します。値が食い違ったときは、矛盾している最小の組み合わせだけを切り出します。
         </p>
       </article>
 
       <article class="cap-cell">
-        <span class="coord">11 // 並行検証ブリッジ</span>
-        <h3>TLA+（TLC）とのシームレスな往復</h3>
+        <span class="coord">11 // TLA+ 連携</span>
+        <h3>TLA+（TLC）へ出力し、結果を取り込める</h3>
         <p style="margin:0;">
-          並行状態遷移を TLA+ 仕様へそのまま書き出して TLC で検証し、検証範囲や反例トレースを来歴つきで ArchSig へ取り戻せます。手書き TLA+ モデルの二重管理なしに並行バグまで踏み込めます。
+          並行な状態遷移をそのまま TLA+ 仕様へ書き出して TLC で検査し、結果や反例トレースを <code>.archmap</code> へ取り込めます。TLA+ モデルを手書きで二重管理する必要はありません。
         </p>
       </article>
 
       <article class="cap-cell">
-        <span class="coord">12 // オフライン可視化</span>
-        <h3>ブラウザだけで共有できる対話的可視化</h3>
+        <span class="coord">12 // HTML 可視化</span>
+        <h3>ブラウザだけで開ける構成図を出力</h3>
         <p style="margin:0;">
-          設計ルールとソースコードの対応関係を、単一の自己完結 HTML レポートとして出力できます。サーバ構築不要・完全オフラインでブラウザから開けるため、設計レビューやオンボーディングにそのまま共有できます。
+          Law と実コードの対応関係を 1 枚の HTML ファイルとして出力します。サーバ不要・オフラインで開けるため、レビューやオンボーディングにそのまま共有できます。
         </p>
       </article>
     </div>
@@ -141,13 +141,13 @@ llmsLabel: "Why ArchSig (JA)"
     <div class="arch-section-head">
       <div>
         <span class="coord">02 // COMPARISON MATRIX</span>
-        <h2>他手法との比較――既存ツールと ArchSig の立ち位置。</h2>
+        <h2>既存ツールとの違い</h2>
       </div>
-      <span class="coord">解析可能 · 検証可能 · 証明可能 · 計算可能</span>
+      <span class="coord">役割の比較</span>
     </div>
 
     <p style="max-width:78ch; color:var(--sumi-soft); margin:0 0 24px; font-size:0.96rem; line-height:1.75;">
-      静的解析はコードを<strong>解析可能</strong>にし、モデル検査は仕様を<strong>検証可能</strong>にし、Lean は定理を<strong>証明可能</strong>にします。従来の手法はフェーズごとに別々の形式とツールへ分裂しますが、<strong>ArchSig</strong> は<strong>共通の Law 群・ひとつの幾何・ひとつのエンジン</strong>で、設計探索・テスト設計・実装検証・修復・複数 PR 合流・仕様変更までを一貫して<strong>計算可能</strong>にします。
+      静的解析はコードを解析し、モデル検査は状態遷移を検証し、Lean は定理を証明します。<strong>ArchSig</strong> はこれらを置き換えるのではなく、共通の Law と SHIGURE エンジンで一連の開発フローを計算可能にします。
     </p>
 
     <div class="arch-compare-wrap">
@@ -169,39 +169,39 @@ llmsLabel: "Why ArchSig (JA)"
             <td>各フェーズで都度プロンプト</td>
             <td>設計・状態遷移の検証中心</td>
             <td>個別定理の証明中心</td>
-            <td class="col-archsig">共通の Law 群から選択・引き継ぎ、設計・テスト・検証・修復・仕様変更まで一貫計算</td>
+            <td class="col-archsig">共通の Law を引き継ぎ、設計・テスト・検証・修復・仕様変更まで計算</td>
           </tr>
           <tr>
             <td><strong>主な対象</strong></td>
-            <td>ソースコードの構文・型</td>
+            <td>コードの構文・型</td>
             <td>差分と自然言語の意図</td>
             <td>独立した形式状態モデル</td>
             <td>数学的命題</td>
-            <td class="col-archsig">ソフトウェア設計（スキーマ・Law 群・行番号つき観測）</td>
+            <td class="col-archsig">スキーマ、Law、行番号つきの観測値</td>
           </tr>
           <tr>
             <td><strong>中心の問い</strong></td>
             <td>コードに何があるか？</td>
             <td>この差分は妥当そうか？</td>
-            <td>状態遷移は性質を満たすか？</td>
+            <td>状態遷移は安全か？</td>
             <td>この命題は証明できるか？</td>
-            <td class="col-archsig">どんな設計・テスト条件・修復・合流・影響が成立するか？</td>
+            <td class="col-archsig">どんな設計・テスト・修復・合流・影響が成立するか？</td>
           </tr>
           <tr>
             <td><strong>テスト設計・故障識別</strong></td>
-            <td>対象外（静的ルールのみ）</td>
+            <td>対象外</td>
             <td>推測生成（見逃し保証なし）</td>
             <td>反例トレースのみ</td>
-            <td>対象外（定理証明のみ）</td>
+            <td>対象外</td>
             <td class="col-archsig">故障を見分ける入力・観測点を探し、テスト削減の見逃しを検算（<code>plan-obs</code>）</td>
           </tr>
           <tr>
-            <td><strong>修復案の探索</strong></td>
+            <td><strong>修正案の探索</strong></td>
             <td>簡易な定型修正のみ</td>
             <td>推測ベースの修正提案</td>
-            <td>反例のみ（修復計算はなし）</td>
+            <td>反例のみ（修復計算なし）</td>
             <td>案件ごとに手動構成</td>
-            <td class="col-archsig">最小範囲・最小コストの修復案と詰まり原因を算出（<code>solve</code>）</td>
+            <td class="col-archsig">最小範囲・最小コストの修正案と不能原因を算出（<code>solve</code>）</td>
           </tr>
           <tr>
             <td><strong>複数 PR の合流確認</strong></td>
@@ -217,15 +217,15 @@ llmsLabel: "Why ArchSig (JA)"
             <td>影響範囲を自然言語で推測</td>
             <td>モデルを手動更新して再検査</td>
             <td>定理と証明を手動で書き直し</td>
-            <td class="col-archsig">変更／引継 Law を切り分け、設計維持か再設計かを判定（<code>diff --impact</code>）</td>
+            <td class="col-archsig">影響する Law を抽出し、設計維持か再設計かを判定（<code>diff --impact</code>）</td>
           </tr>
           <tr>
             <td><strong>未読コードの扱い</strong></td>
-            <td>全 AST の解析が必要</td>
+            <td>全ファイルの解析が必要</td>
             <td>未読箇所を推測で補完しがち</td>
             <td>事前に完全なモデルが必要</td>
             <td>全仮定を事前に明記が必要</td>
-            <td class="col-archsig"><code>undetermined</code> を返し <code>plan-obs</code> で最小の確認箇所を計算</td>
+            <td class="col-archsig"><code>undetermined</code> を返し <code>plan-obs</code> で最小の確認箇所を提示</td>
           </tr>
           <tr>
             <td><strong>再現性・決定論</strong></td>
@@ -233,7 +233,7 @@ llmsLabel: "Why ArchSig (JA)"
             <td>確率的で実行ごとに揺れる</td>
             <td>手書きモデル上で決定論的</td>
             <td>証明カーネルで厳密検証</td>
-            <td class="col-archsig">検算可能な <code>evidence</code> つきの決定論的 3 値判定</td>
+            <td class="col-archsig">検算可能な証跡（<code>evidence</code>）つきの決定論的 3 値判定</td>
           </tr>
         </tbody>
       </table>
@@ -246,12 +246,12 @@ llmsLabel: "Why ArchSig (JA)"
     <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:20px;">
       <div>
         <span class="coord">NEXT STEP</span>
-        <p style="margin:6px 0 0; color:#dce6ef; font-size:1rem;">手元の PRD 1 枚とリポジトリから 5 分で始められます。数学の前提知識は不要です。</p>
+        <p style="margin:6px 0 0; color:#dce6ef; font-size:1rem;">手元のリポジトリから 5 分で試せます。数学の前提知識は不要です。</p>
       </div>
       <div class="pane-actions">
         <a class="btn btn-arch-primary" href="../quickstart/">5 分で試す →</a>
         <a class="btn btn-arch-ghost" href="../features/">31 の機能を見る</a>
-        <a class="btn btn-arch-ghost" href="../architecture/">アーキテクチャと仕組みを見る</a>
+        <a class="btn btn-arch-ghost" href="../architecture/">内部の仕組みを見る</a>
       </div>
     </div>
   </div>

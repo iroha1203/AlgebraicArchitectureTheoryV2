@@ -79,8 +79,8 @@
           <h2 class="arch-title">ArchSig</h2>
           <p class="pane-lede">
             <strong>共通の Law、ひとつの幾何、ひとつのエンジンで、開発フロー全体を支える。</strong>
-            SHIGURE エンジンを搭載した単体 Rust CLI。人と AI エージェントが守りたい性質を Law 群として書けば、
-            フェーズごとに必要な Law を選びながら、設計探索・テスト設計・実装検証・修復・仕様変更まで一貫して計算できます。
+            SHIGURE エンジンを搭載した単体 Rust CLI。守りたいルール（Law）を一度書けば、
+            設計探索・テスト設計・言語をまたぐ検証・最小修正案の算出・仕様変更の影響確認まで一貫して計算できます。
           </p>
 
           <div class="arch-terminal">
@@ -88,15 +88,13 @@
               <span>laws/mission.law → verify / solve</span>
               <span class="status-pill status-violated"><span class="status-dot"></span>refuted → repair</span>
             </div>
-            <pre><span class="tok-kw">law</span> <span class="tok-type">MissionRules</span> <span class="tok-kw">using</span> Mission {
-  <span class="tok-kw">invariant required</span> reward_cap(b: MissionBoard) {
-    <span class="tok-kw">forall</span> m <span class="tok-kw">in</span> b.missions. m.reward &lt;= b.max_reward[m.tier]
-  }
+            <pre><span class="tok-kw">invariant required</span> budget_cap(m: Mission) {
+  m.base + m.bonus &lt;= m.budget
 }
 
 <span class="tok-muted">$ archsig verify --snapshot v1 -H</span>
-<span class="tok-err">[REFUTED]</span>      reward_cap(board1) <span class="tok-muted">m_intro.reward=250 &gt; max[Bronze]=100</span>
-<span class="tok-type">[ESTABLISHED]</span>  solve #0           <span class="tok-muted">m_intro.reward = 100 (cost=1, minimal)</span></pre>
+<span class="tok-err">[REFUTED]</span>      budget_cap <span class="tok-muted">60 + 90 &gt; 100 (missions.ts &amp; season2.json)</span>
+<span class="tok-type">[ESTABLISHED]</span>  solve #0   <span class="tok-muted">m_intro.bonus = 40 (cost=1, minimal)</span></pre>
           </div>
 
           <div class="pane-actions">

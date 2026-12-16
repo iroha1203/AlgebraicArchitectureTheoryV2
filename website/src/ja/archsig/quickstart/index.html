@@ -17,7 +17,7 @@ llmsLabel: "ArchSig Quick Start (JA)"
     </div>
     <h1 class="arch-display arch-display-ja">5 分で試す ArchSig。<br><span class="arch-accent">設計から仕様変更まで、手を動かして一周する。</span></h1>
     <p class="arch-manifesto-sub">
-      TypeScript と JSON にまたがるミッション報酬を題材に、<strong>01 設計探索</strong>・<strong>02 テスト設計（観測条件）</strong>・<strong>03 実装検証と最小修正</strong>・<strong>04 仕様変更の影響確認</strong>までを、同じ Law のまま 5 分で通し体験します。
+      TypeScript と JSON にまたがるミッション報酬を題材に、<strong>01 設計探索</strong>・<strong>02 テスト設計</strong>・<strong>03 実装検証と最小修正</strong>・<strong>04 仕様変更の影響確認</strong>までを、同じ Law のまま 5 分で通し体験します。
     </p>
     <div class="pane-actions">
       <a class="btn btn-arch-primary" href="{{ site.archsigReleaseUrl }}" target="_blank" rel="noopener noreferrer">{{ site.archsigVersion }} バイナリをダウンロード ↗</a>
@@ -40,13 +40,19 @@ llmsLabel: "ArchSig Quick Start (JA)"
     <div class="cap-grid">
       <div class="cap-cell" style="border-top:3px solid var(--seiji);">
         <span class="coord" style="color:var(--seiji);">最短コース // 2 分（実プロジェクト向け）</span>
-        <h3>PRD 1 枚と AI SKILL で始める</h3>
-        <p>AI が Law 作成とコード読解を担い、SHIGURE が厳密に計算します。<code>skills/</code> をエージェントへコピーしてプロンプトを打つだけです：</p>
+        <h3>同梱 AI SKILL で始める</h3>
+        <p>AI が Law 作成とコード読解を担い、SHIGURE エンジンが厳密に計算します。<code>skills/</code> をエージェントへコピーしてプロンプトを打つだけです：</p>
+        <div class="code-block-wrap">
+          <div class="code-block-bar">
+            <span>SKILL 配置とプロンプト例</span>
+            <button class="copy-btn" type="button" data-copy-code data-copied-label="コピー済み">コピー</button>
+          </div>
 <pre class="qs-code">cp -r /path/to/bundle/skills/_shared /path/to/bundle/skills/archsig-* .claude/skills/
 
-<span class="tok-muted"># 日本語でそのままプロンプトを打つ</span>
-$archsig-spec-check で src/ を docs/prd.md と照合して。
+<span class="tok-muted"># エージェントへそのまま指示する</span>
+$archsig-spec-check で src/ が設計ルールを満たすか確認して。
 違反があれば該当ファイルと行番号と最小修正案を教えて。</pre>
+        </div>
         <div class="pane-actions" style="margin-top:14px;">
           <a class="btn btn-arch-primary" href="../skills/">同梱 AI SKILL 6 本をセットアップ →</a>
         </div>
@@ -55,10 +61,16 @@ $archsig-spec-check で src/ を docs/prd.md と照合して。
       <div class="cap-cell">
         <span class="coord">CLI 体験コース // 5 分</span>
         <h3><code>/tmp/demo-archsig</code> で開発サイクルを一周する</h3>
-        <p><code>bin/archsig</code> に <code>PATH</code> を通す（またはソースからビルド）して動作確認し、下の 01〜04 を順に実行します：</p>
+        <p><code>bin/archsig</code> に <code>PATH</code> を通す（またはソースからビルド）して動作確認し、下の STEP 0〜4 を順に実行します：</p>
+        <div class="code-block-wrap">
+          <div class="code-block-bar">
+            <span>動作確認 / ソースビルド</span>
+            <button class="copy-btn" type="button" data-copy-code data-copied-label="コピー済み">コピー</button>
+          </div>
 <pre class="qs-code">archsig version
 <span class="tok-muted"># ソースからビルドする場合:</span>
 cargo build --manifest-path tools/archsig/Cargo.toml --release --locked</pre>
+        </div>
         <p style="margin-top:12px; margin-bottom:0; font-size:0.84rem; color:var(--sumi-soft);">チェックサム確認や環境別の注意点は <a href="../docs/troubleshooting/">トラブルシューティング</a> へ。</p>
       </div>
     </div>
@@ -103,7 +115,12 @@ cargo build --manifest-path tools/archsig/Cargo.toml --release --locked</pre>
           <span class="qs-step-num">STEP 0 // 準備（1 分）</span>
           <h3>ワークスペースと、全フェーズで使い回す Law を用意する</h3>
         </div>
-        <p>守りたい性質（<code>base + bonus == budget</code>）と変更可能範囲（<code>bonus</code> はコスト 1、<code>base</code> はコスト 3、<code>budget</code> は固定）を <code>laws/mission.law</code> に宣言します。以降の 01〜04 はすべてこの Law を使います：</p>
+        <p>守りたいルール（<code>base + bonus == budget</code>）と変更コスト（<code>bonus</code> はコスト 1、<code>base</code> はコスト 3、<code>budget</code> は固定）を <code>laws/mission.law</code> に宣言します。そのままコピーして実行できます：</p>
+        <div class="code-block-wrap">
+          <div class="code-block-bar">
+            <span>デモ環境と Law 一式を作成（bash / zsh）</span>
+            <button class="copy-btn" type="button" data-copy-code data-copied-label="コピー済み">一括コピー</button>
+          </div>
 <pre class="qs-code">mkdir -p /tmp/demo-archsig/src /tmp/demo-archsig/config &amp;&amp; cd /tmp/demo-archsig
 
 cat &lt;&lt;'EOF' &gt; src/missions.ts
@@ -156,6 +173,7 @@ workspace MissionDemo {
   maps ["maps/mission.archmap"];
 }
 EOF</pre>
+        </div>
       </div>
 
       <div class="qs-step">
@@ -163,17 +181,28 @@ EOF</pre>
           <span class="qs-step-num">STEP 1 // 01 設計</span>
           <h3>実装前に Law を満たす設計案を探索する</h3>
         </div>
-        <p>仮の設計値（<code>base=60, bonus=90, budget=100</code>）を <code>v_draft</code> に記録し、<code>solve</code> で Law を満たす設計案を範囲・コスト順に探索します：</p>
+        <p>仮の設計値（<code>base=60, bonus=90, budget=100</code>）を <code>v_draft</code> に記録し、<code>solve</code> で Law を満たす設計案を変更範囲・コスト順に探索します：</p>
+        <div class="code-block-wrap">
+          <div class="code-block-bar">
+            <span>実行コマンド</span>
+            <button class="copy-btn" type="button" data-copy-code data-copied-label="コピー済み">コピー</button>
+          </div>
 <pre class="qs-code">archsig record --map maps/mission.archmap --snapshot v_draft \
   --origin draft_spec --mode proposed --via human_adopted --at config/season2.json:1-3 \
   --subject m_intro:Mission --set base=60 --set bonus=90 --set budget=100
 
 archsig solve --change MissionRules.rebalance_reward --snapshot v_draft --optimize scope,cost -H</pre>
-<pre class="qs-code" style="margin-top:8px; border-left:3px solid var(--seiji-bright);"><span class="tok-type">[ESTABLISHED]</span> solve (h_sol_...) — <span class="tok-type">exit 0</span>
+        </div>
+        <div class="code-block-wrap is-output-ok">
+          <div class="code-block-bar">
+            <span>出力例</span>
+          </div>
+<pre class="qs-code"><span class="tok-type">[ESTABLISHED]</span> solve (h_sol_...) — <span class="tok-type">exit 0</span>
 Candidates (2):
   <span class="tok-type">#0: [repair] m_intro.bonus=40</span> (dn=-50, cost=1)   <span class="tok-muted">&lt;-- 最小変更範囲＆最小コスト（base 無変更）</span>
   #1: [repair] m_intro.base=10  (db=-50, cost=3)   <span class="tok-muted">&lt;-- 基礎バランスへ影響する案</span></pre>
-        <p style="margin:12px 0 0; padding:10px 14px; background:rgba(31,122,110,0.08); border-left:3px solid var(--seiji); font-size:0.88rem; color:var(--kurotetsu);"><strong>設計のポイント：</strong>コードを書く前に候補（<code>#0: bonus=40</code>）を比較し、<code>--why-not</code> で「なぜ別案は通らないか」まで確認できます。</p>
+        </div>
+        <p class="arch-callout"><strong>設計のポイント：</strong>コードを書く前に候補（<code>#0: bonus=40</code>）を比較でき、<code>--why-not</code> で「なぜ別案は通らないか」まで確認できます。</p>
       </div>
 
       <div class="qs-step">
@@ -181,7 +210,12 @@ Candidates (2):
           <span class="qs-step-num">STEP 2 // 02 テスト設計</span>
           <h3>判定に必要な観測条件を <code>plan-obs</code> で特定する</h3>
         </div>
-        <p><code>src/missions.ts</code> だけを観測した <code>v1</code> を検証すると、ArchSig は未観測のまま合格にせず <code>undetermined</code> を返し、<code>plan-obs</code> で不足している観測点を特定します：</p>
+        <p><code>src/missions.ts</code> だけを観測した <code>v1</code> を検証すると、ArchSig は未観測のまま合格にせず <code>undetermined</code> を返し、<code>plan-obs</code> で不足している確認箇所をピンポイントで示します：</p>
+        <div class="code-block-wrap">
+          <div class="code-block-bar">
+            <span>実行コマンド</span>
+            <button class="copy-btn" type="button" data-copy-code data-copied-label="コピー済み">コピー</button>
+          </div>
 <pre class="qs-code">archsig record --map maps/mission.archmap --snapshot v1 \
   --origin obs_ts --mode observed --via static_analysis --at src/missions.ts:1-4 \
   --subject m_intro:Mission --set base=60 --set bonus=90
@@ -190,9 +224,15 @@ archsig verify --snapshot v1 -H
 <span class="tok-str"># [UNDETERMINED] verify (h_ver_...) — exit 2 (missing_slots: m_intro.budget)</span>
 
 archsig plan-obs --from &lt;h_ver_...&gt; -H</pre>
-<pre class="qs-code" style="margin-top:8px; border-left:3px solid var(--yamabuki-bright);"><span class="tok-type">[ESTABLISHED]</span> plan-obs — exit 0
+        </div>
+        <div class="code-block-wrap is-output-warn">
+          <div class="code-block-bar">
+            <span>出力例</span>
+          </div>
+<pre class="qs-code"><span class="tok-type">[ESTABLISHED]</span> plan-obs — exit 0
 Next observation needed: <span class="tok-str">m_intro.budget</span>  (1 missing slot settles the verdict)</pre>
-        <p style="margin:12px 0 0; padding:10px 14px; background:rgba(31,122,110,0.08); border-left:3px solid var(--seiji); font-size:0.88rem; color:var(--kurotetsu);"><strong>テスト設計のポイント：</strong>「どの入力・観測点を押さえれば判定が確定するか」を計算で導けます。テスト削減時の見逃し検算（<code>plan-obs --check-fibers</code>）も同じ枠組みで行えます。</p>
+        </div>
+        <p class="arch-callout"><strong>テスト設計のポイント：</strong>「どの入力・観測点を押さえれば判定が確定するか」を計算で導けます。テスト削減時の見逃し検算（<code>plan-obs --check-fibers</code>）も同じ枠組みで行えます。</p>
       </div>
 
       <div class="qs-step">
@@ -201,16 +241,32 @@ Next observation needed: <span class="tok-str">m_intro.budget</span>  (1 missing
           <h3>ファイル横断バグを行番号つきで検出し、最小修復して再検証する</h3>
         </div>
         <p>不足していた <code>config/season2.json</code> を <code>v2</code> に追記して <code>verify</code> すると、TypeScript と JSON にまたがる違反を行番号つきで検出します：</p>
+        <div class="code-block-wrap">
+          <div class="code-block-bar">
+            <span>違反の検出</span>
+            <button class="copy-btn" type="button" data-copy-code data-copied-label="コピー済み">コピー</button>
+          </div>
 <pre class="qs-code">archsig record --map maps/mission.archmap --snapshot v2 --extends v1 \
   --origin obs_cfg --mode observed --via static_analysis --at config/season2.json:1-3 \
   --subject m_intro:Mission --set budget=100
 
 archsig verify --snapshot v2 -H</pre>
-<pre class="qs-code" style="margin-top:8px; border-left:3px solid var(--shu-bright);"><span class="tok-err">[REFUTED]</span> verify (h_ver_...) — <span class="tok-err">exit 1</span>
+        </div>
+        <div class="code-block-wrap is-output-err">
+          <div class="code-block-bar">
+            <span>出力例</span>
+          </div>
+<pre class="qs-code"><span class="tok-err">[REFUTED]</span> verify (h_ver_...) — <span class="tok-err">exit 1</span>
   1. [violation / blocking] invariant `MissionRules.budget_balanced` violated at m=@v2/m_intro
      at <span class="tok-str">src/missions.ts:1-4</span> [observed / static_analysis]
      at <span class="tok-str">config/season2.json:1-3</span> [observed / static_analysis]</pre>
-        <p style="margin-top:12px;">同じ Law で最小修復案を計算し、<code>verify --on</code> で編集前に検算してから <code>src/missions.ts</code> を直し、<code>v3</code> と <code>diff</code> で解消を確認します：</p>
+        </div>
+        <p style="margin-top:14px;">同じ Law で最小修復案を計算し、<code>verify --on</code> で編集前に検算してから <code>src/missions.ts</code> を直し、<code>v3</code> と <code>diff</code> で解消を確認します：</p>
+        <div class="code-block-wrap">
+          <div class="code-block-bar">
+            <span>最小修復の計算・適用・再検証</span>
+            <button class="copy-btn" type="button" data-copy-code data-copied-label="コピー済み">コピー</button>
+          </div>
 <pre class="qs-code">archsig solve --change MissionRules.rebalance_reward --snapshot v2 --optimize scope,cost -H
 archsig verify --on &lt;h_sol_...&gt;#0 -H   <span class="tok-type"># 編集前に候補 #0（bonus=40）を検算 -&gt; exit 0</span>
 
@@ -227,6 +283,7 @@ archsig record --map maps/mission.archmap --snapshot v3 --extends v2 \
 
 archsig verify --snapshot v3 -H   <span class="tok-type"># exit 0（[ESTABLISHED]）</span>
 archsig diff v2 v3 -H             <span class="tok-type"># invariant_fixed を確認</span></pre>
+        </div>
       </div>
 
       <div class="qs-step">
@@ -235,6 +292,11 @@ archsig diff v2 v3 -H             <span class="tok-type"># invariant_fixed を�
           <h3>仕様変更の影響を特定し、設計を維持するか再設計するか判定する</h3>
         </div>
         <p>シーズン更新で <code>config/season2.json</code> の予算が <code>100 → 120</code> に変わったとします。<code>status --freshness</code> と <code>diff --impact</code> で影響を受ける Law だけを抽出し、新スナップショット <code>v4</code> を検証します：</p>
+        <div class="code-block-wrap">
+          <div class="code-block-bar">
+            <span>仕様変更の影響確認と次サイクル</span>
+            <button class="copy-btn" type="button" data-copy-code data-copied-label="コピー済み">コピー</button>
+          </div>
 <pre class="qs-code">cat &lt;&lt;'EOF' &gt; config/season2.json
 {
   "tutorial_budget": 120
@@ -251,7 +313,8 @@ archsig record --map maps/mission.archmap --snapshot v4 --extends v3 \
 archsig verify --snapshot v4 -H   <span class="tok-err"># exit 1（既存設計 60+40 != 120 のため 01 設計へ戻る）</span>
 archsig solve --change MissionRules.rebalance_reward --snapshot v4 --optimize scope,cost -H
 <span class="tok-type"># -&gt; #0: m_intro.bonus=60 (cost=1) を算出して次のサイクルへ</span></pre>
-        <p style="margin:12px 0 0; padding:10px 14px; background:rgba(31,122,110,0.08); border-left:3px solid var(--seiji); font-size:0.88rem; color:var(--kurotetsu);"><strong>仕様変更のポイント：</strong>既存設計が新しい Law を満たせば <strong>02 テスト設計</strong>へ、満たさなければ <strong>01 設計（<code>solve</code>）</strong>へ――ずっと同じ Law 群のまま開発サイクルが閉じます。</p>
+        </div>
+        <p class="arch-callout"><strong>仕様変更のポイント：</strong>既存設計が新しい Law を満たせば <strong>02 テスト設計</strong>へ、満たさなければ <strong>01 設計（<code>solve</code>）</strong>へ――ずっと共通の Law のまま開発サイクルが閉じます。</p>
       </div>
     </div>
   </div>
@@ -269,9 +332,15 @@ archsig solve --change MissionRules.rebalance_reward --snapshot v4 --optimize sc
     <p class="arch-manifesto-sub" style="margin-bottom:16px;">
       同梱の 31 シナリオ（<code>compose --merge</code>・<code>compose --internal-replace</code>・トリアージ等）を一括検証できます。詳細は <a href="../architecture/" style="color:var(--seiji-bright); text-decoration:underline;">アーキテクチャ</a> と <a href="../docs/concepts/" style="color:var(--seiji-bright); text-decoration:underline;">基本概念</a> を参照してください：
     </p>
-<pre class="qs-code" style="margin:0;"><span class="tok-muted"># 同梱の実践シナリオアセット（全 31 ケース）を一時ディレクトリで一括検証</span>
+    <div class="code-block-wrap">
+      <div class="code-block-bar">
+        <span>全 31 シナリオの一括スモークテスト</span>
+        <button class="copy-btn" type="button" data-copy-code data-copied-label="コピー済み">コピー</button>
+      </div>
+<pre class="qs-code"><span class="tok-muted"># 同梱の実践シナリオアセット（全 31 ケース）を一時ディレクトリで一括検証</span>
 sh skills/_shared/scripts/verify-assets.sh ./bin/archsig /tmp/archsig-smoke
 <span class="tok-type"># -&gt; ALL CHECKS PASSED (31 cases)</span></pre>
+    </div>
   </div>
 </section>
 
@@ -281,7 +350,7 @@ sh skills/_shared/scripts/verify-assets.sh ./bin/archsig /tmp/archsig-smoke
       <a class="arch-next-card" href="../skills/">
         <span class="coord">AI AGENT WORKFLOW</span>
         <h3>同梱 AI SKILL 6 本 →</h3>
-        <p>Claude Code・Codex・Cursor・Antigravity に配置し、PRD 1 枚から検証を始める。</p>
+        <p>Claude Code・Codex・Cursor・Antigravity に配置して、手元のリポジトリで検証を始める。</p>
       </a>
       <a class="arch-next-card" href="../docs/use-cases/">
         <span class="coord">PRACTICAL PLAYBOOKS</span>
