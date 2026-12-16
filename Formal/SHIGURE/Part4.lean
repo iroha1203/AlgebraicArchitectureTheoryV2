@@ -703,5 +703,14 @@ import Formal.SHIGURE.Part4.DoubleDescent.ProductNervePolynomial
 import Formal.SHIGURE.Part4.DoubleDescent.ProductNerveSheaf
 import Formal.SHIGURE.Part4.DoubleDescent.ProductNerveTensor
 import Formal.SHIGURE.Part4.DoubleDescent.ProductNerveTransport
+import Formal.SHIGURE.Part4.DoubleDescent.ManyAxesAssemble
+import Formal.SHIGURE.Part4.DoubleDescent.ManyAxesChange
+import Formal.SHIGURE.Part4.DoubleDescent.ManyAxesData
+import Formal.SHIGURE.Part4.DoubleDescent.ManyAxesEquivalence
+import Formal.SHIGURE.Part4.DoubleDescent.ManyAxesExample
+import Formal.SHIGURE.Part4.DoubleDescent.ManyAxesMaps
+import Formal.SHIGURE.Part4.DoubleDescent.ManyAxesResidual
+import Formal.SHIGURE.Part4.DoubleDescent.ManyAxesTransport
+import Formal.SHIGURE.Part4.DoubleDescent.ManyAxesUnitExample
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
