@@ -4,10 +4,9 @@ import Formal.SHIGURE.Part4.DoubleDescent.PolyExchangeMaps
 
 ## Implementation notes
 
-The coefficient pullback of a polynomial model does not strictly
-commute with restriction of its declaration names. Use the inverse
-exchange at each endpoint of the transition and only then read
-the maps on the common sorts.
+The comparison transports the endpoints along the model equality
+proved in `reduct_pull`. Use the inverse exchange at each endpoint
+of the transition and only then read the maps on the common sorts.
 -/
 
 noncomputable section
