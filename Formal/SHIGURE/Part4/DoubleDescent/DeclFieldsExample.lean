@@ -50,7 +50,7 @@ def endomorphism : two S (𝟙 _) ⟶ two S (𝟙 _) where
     | total _ => exact (Category.id_comp _).trans (Category.comp_id _).symm
     | _ => trivial
 
-/-- The noninvertible map enters the descent category of Definition 10.2. -/
+/-- The collapse gives a descent arrow. It is noninvertible on a nonempty base. -/
 def restricted := (comparison (rules S) primitiveCover).map (endomorphism S)
 
 /-- Replacing one operation by the constant true operation rules out the same collapse. -/
