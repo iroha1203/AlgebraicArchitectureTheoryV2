@@ -1,6 +1,9 @@
 /* archsig-ui.css — Readability, contrast refinements, code copy bars, callouts, and visual hierarchy for Site B (ArchSig). */
 
 /* 1. Contrast & typographic clarity on dark/light architectural planes */
+body[data-world="archsig"] .arch-display-ja {
+  max-width: 30ch;
+}
 body[data-world="archsig"] section.surface-arch-dark .coord {
   color: #9bb0c4;
 }
