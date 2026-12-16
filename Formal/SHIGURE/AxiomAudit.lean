@@ -1,3 +1,4 @@
+import Formal.SHIGURE.AxiomAudit.Part4PolyGridLaws
 import Formal.SHIGURE.AxiomAudit.Part4PolyGrid
 import Formal.SHIGURE.AxiomAudit.Part4PolyAxis
 import Formal.SHIGURE.AxiomAudit.Part4CoeffRestriction

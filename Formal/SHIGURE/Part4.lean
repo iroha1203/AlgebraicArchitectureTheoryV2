@@ -853,5 +853,13 @@ import Formal.SHIGURE.Part4.DoubleDescent.PolyGridFaces
 import Formal.SHIGURE.Part4.DoubleDescent.PolyGridTests
 import Formal.SHIGURE.Part4.DoubleDescent.PolyGridTwistExample
 import Formal.SHIGURE.Part4.DoubleDescent.PolyGridZariski
+import Formal.SHIGURE.Part4.DoubleDescent.PolyGridLawsComparison
+import Formal.SHIGURE.Part4.DoubleDescent.PolyGridLawsData
+import Formal.SHIGURE.Part4.DoubleDescent.PolyGridLawsEquations
+import Formal.SHIGURE.Part4.DoubleDescent.PolyGridLawsExample
+import Formal.SHIGURE.Part4.DoubleDescent.PolyGridLawsIntermediate
+import Formal.SHIGURE.Part4.DoubleDescent.PolyGridLawsOrders
+import Formal.SHIGURE.Part4.DoubleDescent.PolyGridLawsSupports
+import Formal.SHIGURE.Part4.DoubleDescent.PolyGridLawsUnique
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
