@@ -694,5 +694,14 @@ import Formal.SHIGURE.Part4.DoubleDescent.SheafNerveData
 import Formal.SHIGURE.Part4.DoubleDescent.SheafNerveEquivalence
 import Formal.SHIGURE.Part4.DoubleDescent.SheafNerveExample
 import Formal.SHIGURE.Part4.DoubleDescent.SheafNerveTransport
+import Formal.SHIGURE.Part4.DoubleDescent.ProductNerveComparison
+import Formal.SHIGURE.Part4.DoubleDescent.ProductNerveContext
+import Formal.SHIGURE.Part4.DoubleDescent.ProductNerveData
+import Formal.SHIGURE.Part4.DoubleDescent.ProductNerveEquivalence
+import Formal.SHIGURE.Part4.DoubleDescent.ProductNerveExample
+import Formal.SHIGURE.Part4.DoubleDescent.ProductNervePolynomial
+import Formal.SHIGURE.Part4.DoubleDescent.ProductNerveSheaf
+import Formal.SHIGURE.Part4.DoubleDescent.ProductNerveTensor
+import Formal.SHIGURE.Part4.DoubleDescent.ProductNerveTransport
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
