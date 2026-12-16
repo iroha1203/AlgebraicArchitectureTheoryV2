@@ -1063,5 +1063,18 @@ import Formal.SHIGURE.Part4.Ariadne.RepairRealize
 import Formal.SHIGURE.Part4.Ariadne.RepairRecovery
 import Formal.SHIGURE.Part4.Ariadne.RepairSquare
 import Formal.SHIGURE.Part4.Ariadne.RepairTranslation
+import Formal.SHIGURE.Part4.Ariadne.ClassifyAction
+import Formal.SHIGURE.Part4.Ariadne.ClassifyAutomorphisms
+import Formal.SHIGURE.Part4.Ariadne.ClassifyComponents
+import Formal.SHIGURE.Part4.Ariadne.ClassifyDifference
+import Formal.SHIGURE.Part4.Ariadne.ClassifyExample
+import Formal.SHIGURE.Part4.Ariadne.ClassifyGroups
+import Formal.SHIGURE.Part4.Ariadne.ClassifyNative
+import Formal.SHIGURE.Part4.Ariadne.ClassifyNativeZero
+import Formal.SHIGURE.Part4.Ariadne.ClassifyNaturality
+import Formal.SHIGURE.Part4.Ariadne.ClassifyObstruction
+import Formal.SHIGURE.Part4.Ariadne.ClassifyQuotient
+import Formal.SHIGURE.Part4.Ariadne.ClassifyRelax
+import Formal.SHIGURE.Part4.Ariadne.ClassifyTorsor
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
