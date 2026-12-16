@@ -1,3 +1,4 @@
+import Formal.SHIGURE.AxiomAudit.Part4TensorDecl
 import Formal.SHIGURE.AxiomAudit.Part4FiniteCopy
 import Formal.SHIGURE.AxiomAudit.Part4CopyGlue
 import Formal.SHIGURE.AxiomAudit.Part4CopyRead

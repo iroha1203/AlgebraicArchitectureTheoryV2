@@ -595,5 +595,11 @@ import Formal.SHIGURE.Part4.DoubleDescent.FiniteCopyRestriction
 import Formal.SHIGURE.Part4.DoubleDescent.FiniteCopySimultaneous
 import Formal.SHIGURE.Part4.DoubleDescent.FiniteCopySplit
 import Formal.SHIGURE.Part4.DoubleDescent.FiniteCopyTable
+import Formal.SHIGURE.Part4.DoubleDescent.TensorDeclChange
+import Formal.SHIGURE.Part4.DoubleDescent.TensorDeclExample
+import Formal.SHIGURE.Part4.DoubleDescent.TensorDeclFactor
+import Formal.SHIGURE.Part4.DoubleDescent.TensorDeclField
+import Formal.SHIGURE.Part4.DoubleDescent.TensorDeclRelationExample
+import Formal.SHIGURE.Part4.DoubleDescent.TensorDeclRules
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
