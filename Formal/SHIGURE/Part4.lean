@@ -444,5 +444,15 @@ import Formal.SHIGURE.Part4.DoubleDescent.CoeffPairsMaps
 import Formal.SHIGURE.Part4.DoubleDescent.CoeffPairsModules
 import Formal.SHIGURE.Part4.DoubleDescent.CoeffPairsRecovery
 import Formal.SHIGURE.Part4.DoubleDescent.CoeffPairsRestriction
+import Formal.SHIGURE.Part4.DoubleDescent.PolyCoverArithmetic
+import Formal.SHIGURE.Part4.DoubleDescent.PolyCoverArithmeticExample
+import Formal.SHIGURE.Part4.DoubleDescent.PolyCoverChartLaws
+import Formal.SHIGURE.Part4.DoubleDescent.PolyCoverComparison
+import Formal.SHIGURE.Part4.DoubleDescent.PolyCoverExample
+import Formal.SHIGURE.Part4.DoubleDescent.PolyCoverGluing
+import Formal.SHIGURE.Part4.DoubleDescent.PolyCoverInverses
+import Formal.SHIGURE.Part4.DoubleDescent.PolyCoverPrimitives
+import Formal.SHIGURE.Part4.DoubleDescent.PolyCoverRecoveryExample
+import Formal.SHIGURE.Part4.DoubleDescent.PolyCoverZariski
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
