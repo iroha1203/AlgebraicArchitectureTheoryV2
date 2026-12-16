@@ -403,5 +403,17 @@ import Formal.SHIGURE.Part4.DeformationsObstructions.JacobianStalkPowers
 import Formal.SHIGURE.Part4.DeformationsObstructions.JacobianStalkRelations
 import Formal.SHIGURE.Part4.DeformationsObstructions.JacobianStalkResidual
 import Formal.SHIGURE.Part4.DeformationsObstructions.JacobianStalkSurjection
+import Formal.SHIGURE.Part4.DoubleDescent.InclusionBound
+import Formal.SHIGURE.Part4.DoubleDescent.InclusionData
+import Formal.SHIGURE.Part4.DoubleDescent.InclusionExample
+import Formal.SHIGURE.Part4.DoubleDescent.InclusionIntersections
+import Formal.SHIGURE.Part4.DoubleDescent.InclusionIso
+import Formal.SHIGURE.Part4.DoubleDescent.InclusionMathlib
+import Formal.SHIGURE.Part4.DoubleDescent.InclusionNative
+import Formal.SHIGURE.Part4.DoubleDescent.InclusionPairs
+import Formal.SHIGURE.Part4.DoubleDescent.InclusionPull
+import Formal.SHIGURE.Part4.DoubleDescent.InclusionRead
+import Formal.SHIGURE.Part4.DoubleDescent.InclusionRecovery
+import Formal.SHIGURE.Part4.DoubleDescent.InclusionRestriction
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
