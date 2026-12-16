@@ -436,5 +436,13 @@ import Formal.SHIGURE.Part4.DoubleDescent.SupportCoverReferences
 import Formal.SHIGURE.Part4.DoubleDescent.SupportCoverTranslation
 import Formal.SHIGURE.Part4.DoubleDescent.SupportCoverTranslationExample
 import Formal.SHIGURE.Part4.DoubleDescent.SupportCoverWitness
+import Formal.SHIGURE.Part4.DoubleDescent.CoeffPairsCategory
+import Formal.SHIGURE.Part4.DoubleDescent.CoeffPairsEquivalence
+import Formal.SHIGURE.Part4.DoubleDescent.CoeffPairsExample
+import Formal.SHIGURE.Part4.DoubleDescent.CoeffPairsFunctor
+import Formal.SHIGURE.Part4.DoubleDescent.CoeffPairsMaps
+import Formal.SHIGURE.Part4.DoubleDescent.CoeffPairsModules
+import Formal.SHIGURE.Part4.DoubleDescent.CoeffPairsRecovery
+import Formal.SHIGURE.Part4.DoubleDescent.CoeffPairsRestriction
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
