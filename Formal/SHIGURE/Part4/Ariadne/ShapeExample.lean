@@ -35,4 +35,12 @@ theorem original_diagram_iff (g : G) :
     exact ⟨⟨(selection G).base, fun f => ((frame g).compare f).val,
       fun f => ((frame g).delta_zero_iff f).mp ((delta_iff g f).mpr h)⟩, rfl, rfl⟩
 
+/-- The empty word is equal to itself in the quotient, but that pair
+is not a generating relation of Proposition 11.5a. Each left side
+of a generator ends in a comparison letter. -/
+theorem empty_not_generator :
+    ¬ Shape.Rel cells (𝟙 (node cells CellExample.vertex)) (𝟙 _) := by
+  intro h
+  cases h
+
 end SHIGURE.Ariadne.ReferenceExample

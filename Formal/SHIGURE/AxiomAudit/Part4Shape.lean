@@ -37,6 +37,7 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Ariadne.ReferenceExample.repairedDiagram,
   SHIGURE.Ariadne.ReferenceExample.repaired_comparison,
   SHIGURE.Ariadne.ReferenceExample.original_diagram_iff,
+  SHIGURE.Ariadne.ReferenceExample.empty_not_generator,
   SHIGURE.Ariadne.Shape.natTransOfGenerators,
   SHIGURE.Ariadne.Shape.natTransOfGenerators_app,
   SHIGURE.Ariadne.Shape.naturality_iff,
