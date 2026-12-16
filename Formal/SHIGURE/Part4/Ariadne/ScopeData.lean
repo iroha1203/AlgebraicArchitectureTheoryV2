@@ -68,6 +68,14 @@ def C1 : AddSubgroup R.C1 where
 the forbidden edge labels under reidentification. -/
 def C0 : AddSubgroup R.C0 := L.P.rel0 R ⊓ (L.C1 R S).comap R.d0
 
+/-- Membership is exactly the fixed and forbidden edge conditions in (11.4). -/
+theorem mem_C1 (h : R.C1) : h ∈ L.C1 R S ↔
+    h ∈ L.P.rel1 R ∧ ∀ e : L.Candidate, e ∉ S → h e.val = 0 := Iff.rfl
+
+/-- The vertex condition in (11.4) tests its differential on forbidden edges. -/
+theorem mem_C0 (b : R.C0) : b ∈ L.C0 R S ↔
+    b ∈ L.P.rel0 R ∧ R.d0 b ∈ L.C1 R S := Iff.rfl
+
 /-- Equation (11.4) has no further restriction on faces. -/
 abbrev C2 := L.P.rel2 R
 

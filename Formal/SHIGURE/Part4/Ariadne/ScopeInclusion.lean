@@ -72,17 +72,16 @@ theorem inc1_trans (h : S ⊆ T) (k : T ⊆ U) (a : L.C1 R S) :
 
 /-- With every candidate permitted, (11.4) requires only vanishing on fixed edges. -/
 theorem C1_univ : L.C1 R Set.univ = L.P.rel1 R := by
-  apply le_antisymm
-  · intro a ha
-    exact ha.1
-  · intro a ha
-    exact ⟨ha, fun e he => (he (Set.mem_univ e)).elim⟩
+  ext a
+  rw [L.mem_C1]
+  exact ⟨And.left, fun ha => ⟨ha, fun e he => (he (Set.mem_univ e)).elim⟩⟩
 
 /-- At full permission, closure of the fixed part makes the inverse image
 condition in (11.4) automatic for every relative vertex cochain. -/
 theorem C0_univ : L.C0 R Set.univ = L.P.rel0 R := by
-  rw [C0, L.C1_univ R, inf_eq_left]
-  intro b hb
+  ext b
+  rw [L.mem_C0, L.C1_univ R]
+  refine ⟨And.left, fun hb => ⟨hb, ?_⟩⟩
   change L.P.cut1 R (R.d0 b) = 0
   rw [← L.P.d0_cut R, show L.P.cut0 R b = 0 from hb, map_zero]
 

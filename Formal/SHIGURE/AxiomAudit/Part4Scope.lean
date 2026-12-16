@@ -1,9 +1,12 @@
 import Formal.SHIGURE.AssertStandardAxioms
+import Formal.SHIGURE.Part4.Ariadne.ScopeArrow
 import Formal.SHIGURE.Part4.Ariadne.ScopeComplex
 import Formal.SHIGURE.Part4.Ariadne.ScopeData
 import Formal.SHIGURE.Part4.Ariadne.ScopeExample
 import Formal.SHIGURE.Part4.Ariadne.ScopeFixed
+import Formal.SHIGURE.Part4.Ariadne.ScopeFour
 import Formal.SHIGURE.Part4.Ariadne.ScopeInclusion
+import Formal.SHIGURE.Part4.Ariadne.ScopeNative
 import Formal.SHIGURE.Part4.Ariadne.ScopeNaturality
 import Formal.SHIGURE.Part4.Ariadne.ScopeRelative
 import Formal.SHIGURE.Part4.Ariadne.ScopeVertexExample
@@ -17,6 +20,19 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   propext ⟨And.left, fun h => ⟨h, True.intro⟩⟩
 
 #shigure_assert_standard_axioms_of [
+  SHIGURE.Ariadne.Layout.terms,
+  SHIGURE.Ariadne.Layout.maps,
+  SHIGURE.Ariadne.Layout.component,
+  SHIGURE.Ariadne.Layout.component_comm,
+  SHIGURE.Ariadne.Layout.scopeMap,
+  SHIGURE.Ariadne.Layout.scopeMap_f,
+  SHIGURE.Ariadne.Layout.scopeMap_zero,
+  SHIGURE.Ariadne.Layout.scopeMap_one,
+  SHIGURE.Ariadne.Layout.scopeMap_two,
+  SHIGURE.Ariadne.Layout.scopeMap_three,
+  SHIGURE.Ariadne.Layout.scopeMap_tail,
+  SHIGURE.Ariadne.Layout.scopeMap_id,
+  SHIGURE.Ariadne.Layout.scopeMap_comp,
   SHIGURE.Ariadne.Layout.d0,
   SHIGURE.Ariadne.Layout.d1,
   SHIGURE.Ariadne.Layout.d2,
@@ -33,6 +49,8 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Ariadne.Layout.disjoint,
   SHIGURE.Ariadne.Layout.C1,
   SHIGURE.Ariadne.Layout.C0,
+  SHIGURE.Ariadne.Layout.mem_C1,
+  SHIGURE.Ariadne.Layout.mem_C0,
   SHIGURE.Ariadne.Layout.C2,
   SHIGURE.Ariadne.Layout.C3,
   SHIGURE.Ariadne.ReferenceExample.fixed_test,
@@ -47,6 +65,13 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Ariadne.Closed.Fixed,
   SHIGURE.Ariadne.Closed.fixed_iff,
   SHIGURE.Ariadne.Closed.defect,
+  SHIGURE.Ariadne.Four.raised,
+  SHIGURE.Ariadne.Four.raised_down,
+  SHIGURE.Ariadne.Four.obj,
+  SHIGURE.Ariadne.Four.diff,
+  SHIGURE.Ariadne.Four.sq,
+  SHIGURE.Ariadne.Four.bundle,
+  SHIGURE.Ariadne.Four.bundle_d,
   SHIGURE.Ariadne.Layout.C1_mono,
   SHIGURE.Ariadne.Layout.C0_mono,
   SHIGURE.Ariadne.Layout.inc0,
@@ -61,6 +86,10 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Ariadne.Layout.inc1_trans,
   SHIGURE.Ariadne.Layout.C1_univ,
   SHIGURE.Ariadne.Layout.C0_univ,
+  SHIGURE.Ariadne.Closed.relative,
+  SHIGURE.Ariadne.Closed.relative_d,
+  SHIGURE.Ariadne.Layout.scopedComplex,
+  SHIGURE.Ariadne.Layout.scoped_d,
   SHIGURE.Ariadne.Layout.d0_inc0,
   SHIGURE.Ariadne.Layout.d1_inc1,
   SHIGURE.Ariadne.Layout.mem_C0_of_difference,

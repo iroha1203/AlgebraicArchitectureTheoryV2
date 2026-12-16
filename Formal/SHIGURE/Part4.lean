@@ -1038,11 +1038,14 @@ import Formal.SHIGURE.Part4.Ariadne.PieceDifferential
 import Formal.SHIGURE.Part4.Ariadne.PieceExample
 import Formal.SHIGURE.Part4.Ariadne.PieceLocality
 import Formal.SHIGURE.Part4.Ariadne.PieceNested
+import Formal.SHIGURE.Part4.Ariadne.ScopeArrow
 import Formal.SHIGURE.Part4.Ariadne.ScopeComplex
 import Formal.SHIGURE.Part4.Ariadne.ScopeData
 import Formal.SHIGURE.Part4.Ariadne.ScopeExample
 import Formal.SHIGURE.Part4.Ariadne.ScopeFixed
+import Formal.SHIGURE.Part4.Ariadne.ScopeFour
 import Formal.SHIGURE.Part4.Ariadne.ScopeInclusion
+import Formal.SHIGURE.Part4.Ariadne.ScopeNative
 import Formal.SHIGURE.Part4.Ariadne.ScopeNaturality
 import Formal.SHIGURE.Part4.Ariadne.ScopeRelative
 import Formal.SHIGURE.Part4.Ariadne.ScopeVertexExample
