@@ -415,5 +415,11 @@ import Formal.SHIGURE.Part4.DoubleDescent.InclusionPull
 import Formal.SHIGURE.Part4.DoubleDescent.InclusionRead
 import Formal.SHIGURE.Part4.DoubleDescent.InclusionRecovery
 import Formal.SHIGURE.Part4.DoubleDescent.InclusionRestriction
+import Formal.SHIGURE.Part4.DoubleDescent.NativeDescentCarrier
+import Formal.SHIGURE.Part4.DoubleDescent.NativeDescentComponent
+import Formal.SHIGURE.Part4.DoubleDescent.NativeDescentExamples
+import Formal.SHIGURE.Part4.DoubleDescent.NativeDescentInverse
+import Formal.SHIGURE.Part4.DoubleDescent.NativeDescentMaps
+import Formal.SHIGURE.Part4.DoubleDescent.NativeDescentTransition
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
