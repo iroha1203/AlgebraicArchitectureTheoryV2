@@ -621,5 +621,14 @@ import Formal.SHIGURE.Part4.DoubleDescent.PolyDeclField
 import Formal.SHIGURE.Part4.DoubleDescent.PolyDeclRank
 import Formal.SHIGURE.Part4.DoubleDescent.PolyDeclRecovery
 import Formal.SHIGURE.Part4.DoubleDescent.PolyDeclRules
+import Formal.SHIGURE.Part4.DoubleDescent.PolyBridgeCollapse
+import Formal.SHIGURE.Part4.DoubleDescent.PolyBridgeEquivalence
+import Formal.SHIGURE.Part4.DoubleDescent.PolyBridgeExample
+import Formal.SHIGURE.Part4.DoubleDescent.PolyBridgeInputs
+import Formal.SHIGURE.Part4.DoubleDescent.PolyBridgeMaps
+import Formal.SHIGURE.Part4.DoubleDescent.PolyBridgeRead
+import Formal.SHIGURE.Part4.DoubleDescent.PolyBridgeSquare
+import Formal.SHIGURE.Part4.DoubleDescent.PolyBridgeTests
+import Formal.SHIGURE.Part4.DoubleDescent.PolyBridgeWrite
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
