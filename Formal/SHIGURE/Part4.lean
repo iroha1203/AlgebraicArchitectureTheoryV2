@@ -578,5 +578,13 @@ import Formal.SHIGURE.Part4.DoubleDescent.CopyReadOverlap
 import Formal.SHIGURE.Part4.DoubleDescent.CopyReadPoint
 import Formal.SHIGURE.Part4.DoubleDescent.CopyReadRestriction
 import Formal.SHIGURE.Part4.DoubleDescent.CopyReadTransition
+import Formal.SHIGURE.Part4.DoubleDescent.CopyGlueArrow
+import Formal.SHIGURE.Part4.DoubleDescent.CopyGlueAssembly
+import Formal.SHIGURE.Part4.DoubleDescent.CopyGlueChart
+import Formal.SHIGURE.Part4.DoubleDescent.CopyGlueCompare
+import Formal.SHIGURE.Part4.DoubleDescent.CopyGlueComponent
+import Formal.SHIGURE.Part4.DoubleDescent.CopyGlueData
+import Formal.SHIGURE.Part4.DoubleDescent.CopyGlueExample
+import Formal.SHIGURE.Part4.DoubleDescent.CopyGlueRecover
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
