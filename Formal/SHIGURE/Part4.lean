@@ -949,5 +949,17 @@ import Formal.SHIGURE.Part4.DoubleDescent.MarkedDescentExample
 import Formal.SHIGURE.Part4.DoubleDescent.MarkedDescentExchange
 import Formal.SHIGURE.Part4.DoubleDescent.MarkedDescentFull
 import Formal.SHIGURE.Part4.DoubleDescent.MarkedDescentLift
+import Formal.SHIGURE.Part4.DoubleDescent.EvaluatedDescentConditional
+import Formal.SHIGURE.Part4.DoubleDescent.EvaluatedDescentData
+import Formal.SHIGURE.Part4.DoubleDescent.EvaluatedDescentDiscrete
+import Formal.SHIGURE.Part4.DoubleDescent.EvaluatedDescentDiscreteOrders
+import Formal.SHIGURE.Part4.DoubleDescent.EvaluatedDescentEquivalence
+import Formal.SHIGURE.Part4.DoubleDescent.EvaluatedDescentExample
+import Formal.SHIGURE.Part4.DoubleDescent.EvaluatedDescentExchange
+import Formal.SHIGURE.Part4.DoubleDescent.EvaluatedDescentFull
+import Formal.SHIGURE.Part4.DoubleDescent.EvaluatedDescentLift
+import Formal.SHIGURE.Part4.DoubleDescent.EvaluatedDescentLocality
+import Formal.SHIGURE.Part4.DoubleDescent.EvaluatedDescentOrders
+import Formal.SHIGURE.Part4.DoubleDescent.EvaluatedDescentSquareExample
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
