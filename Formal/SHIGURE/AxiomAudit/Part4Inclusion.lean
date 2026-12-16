@@ -1,8 +1,10 @@
 import Formal.SHIGURE.AssertStandardAxioms
+import Formal.SHIGURE.Part4.DoubleDescent.InclusionBound
 import Formal.SHIGURE.Part4.DoubleDescent.InclusionData
 import Formal.SHIGURE.Part4.DoubleDescent.InclusionExample
 import Formal.SHIGURE.Part4.DoubleDescent.InclusionIntersections
 import Formal.SHIGURE.Part4.DoubleDescent.InclusionIso
+import Formal.SHIGURE.Part4.DoubleDescent.InclusionMathlib
 import Formal.SHIGURE.Part4.DoubleDescent.InclusionNative
 import Formal.SHIGURE.Part4.DoubleDescent.InclusionPairs
 import Formal.SHIGURE.Part4.DoubleDescent.InclusionPull
@@ -19,6 +21,7 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   propext ⟨And.left, fun h => ⟨h, True.intro⟩⟩
 
 #shigure_assert_standard_axioms_of [
+  SHIGURE.Inclusion.Meets.isGLB,
   SHIGURE.Inclusion.Data,
   SHIGURE.Inclusion.Data.Hom,
   SHIGURE.Inclusion.Data.identity,
@@ -32,6 +35,11 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Inclusion.Native.originalPairs,
   SHIGURE.Inclusion.Data.isoMk,
   SHIGURE.Inclusion.Data.isIso_iff_isIso_app,
+  SHIGURE.Inclusion.Standard,
+  SHIGURE.Inclusion.standardData,
+  SHIGURE.Inclusion.toMathlibDescentData,
+  SHIGURE.Inclusion.toMathlibDescentData_hom,
+  SHIGURE.Inclusion.toMathlibDescentData_map,
   SHIGURE.Inclusion.Native.comparison,
   SHIGURE.Inclusion.Native.comparison_project,
   SHIGURE.Inclusion.Native.comparison_carrier,

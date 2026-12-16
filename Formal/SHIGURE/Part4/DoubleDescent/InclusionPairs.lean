@@ -6,6 +6,9 @@ import Formal.SHIGURE.Part4.DoubleDescent.InclusionPull
 
 Use the chosen intersections of the given preorder. In particular this
 works with Chapter 3's declaration intersection and its inclusion proofs.
+The base needs only a preorder. Keeping the chosen representative and
+both legs gives the original reducts without transporting between
+equivalent choices of greatest lower bounds.
 -/
 
 noncomputable section

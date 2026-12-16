@@ -9,6 +9,10 @@ Test an overlap on each common subcontext. Compatibility with further
 restriction makes these exactly the isomorphisms induced by their values
 on the binary intersections when those exist. This presentation avoids
 choosing differently parenthesized triple intersections.
+Writing restrictions using the strict presheaf equalities of Chapter 3
+gives direct formulas on retained carriers. The comparison in
+`InclusionMathlib` sends the same overlap maps and arrows to the descent
+category of the associated mathlib pseudofunctor.
 -/
 
 noncomputable section
