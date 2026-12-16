@@ -1,6 +1,15 @@
 import Formal.SHIGURE.Part4.DoubleDescent.TensorSupportWritten
 
-/-! # Restricting tensor models and their structure maps to a closed context -/
+/-! # Restricting tensor models and their structure maps to a closed context
+
+## Implementation notes
+
+An arbitrary quasi-inverse of the field equivalence recovers a model
+only up to isomorphism. Fixing the object map to `reduct h` with
+`copyObj` and `Functor.Faithful.div` keeps the original sort carriers
+definitionally unchanged. This lets `restriction_map` compare the
+underlying linear maps directly.
+-/
 
 noncomputable section
 namespace SHIGURE.TensorSupport
