@@ -1,5 +1,6 @@
 import Formal.SHIGURE.AxiomAudit.Part4TensorGridLaws
 import Formal.SHIGURE.AxiomAudit.Part4TensorGrid
+import Formal.SHIGURE.AxiomAudit.Part4RealizedLocal
 import Formal.SHIGURE.AxiomAudit.Part4PrimitiveLocal
 import Formal.SHIGURE.AxiomAudit.Part4EvaluatedDescent
 import Formal.SHIGURE.AxiomAudit.Part4DiagramDescent
