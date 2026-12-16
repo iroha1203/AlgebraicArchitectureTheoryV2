@@ -4,7 +4,7 @@ Writing notes (docs/outreach/guideline.md Section 1)
 - Target audience: Rust engineers, compiler/CLI/tooling builders, and software architects curious about how Day 3's "one geometry" is engineered into a reliable single-binary CLI.
 - Takeaways:
   1. How Day 3's "one geometry solving five software engineering problems" maps directly onto one Unified Architecture IR, an automatic problem compiler, and a shared coefficient trait in Rust.
-  2. Why ArchSig builds its own pure-Rust calculation kernel depending only on `num-bigint`—and where it draws a clean boundary to hand off bounded concurrency checks to TLA+ (TLC).
+  2. Why ArchSig builds its own pure-Rust calculation kernel using `num-bigint`, `num-integer`, and `num-traits`—and where it draws a clean boundary to hand off bounded concurrency checks to TLA+ (TLC).
   3. How local elimination + tree-decomposition merge (Ariadne method) keeps large models scalable, and how 4 safety pillars (strict 3-valued verdicts, 50 limits + TLS/RAII cooperative cancellation, independent re-evaluation, and byte-identical 2-tier caching) keep exact algebra rock-solid in production CLIs.
 -->
 
@@ -22,7 +22,7 @@ Hearing that, you might assume the tool shells out to a heavyweight computer alg
 
 Yet the **SHIGURE Engine**—the core of the language-agnostic CLI **ArchSig** (v0.6.0)—uses zero external solvers and zero external runtimes. It ships as a **single pure-Rust binary** whose algebraic core depends solely on arbitrary-precision integers.
 
-Today's question is: **how do you turn Day 3's "one geometry" into a pure-Rust, single-binary CLI that never guesses, never silently hangs, and checks its own answers?** Instead of drowning in line-by-line code listings, we will walk through the 8-crate workspace, the Unified IR and problem compiler that embody that single geometry in code, how local elimination scales across modules, and the four safety pillars that keep exact algebra rock-solid in daily engineering.
+Today's question is: **how do you turn Day 3's "one geometry" into a pure-Rust, single-binary CLI that never guesses, never silently hangs, and checks its own answers?** Instead of drowning in line-by-line code listings, we will walk through the eight library crates, the Unified IR and problem compiler that embody that single geometry in code, how local elimination scales across modules, and the four safety pillars that keep exact algebra rock-solid in daily engineering.
 
 ---
 
@@ -53,20 +53,20 @@ Why build this from scratch instead of wrapping an existing solver? Four practic
 
 Owning the algebraic core does not mean hitting every nail with the same hammer:
 
-- **SHIGURE Engine (pure Rust, self-contained)**: structural invariants, integer/rational/polynomial repairs, change resilience (smoothness vs. singularities), multi-PR gluing, minimal observation planning, and all-word safety for unguarded or finite-control polynomial operations.
+- **SHIGURE Engine (pure Rust, self-contained)**: structural invariants, integer/rational/polynomial repairs, change resilience (first-order lifting and higher-order tests), multi-PR gluing, minimal observation planning, and all-word safety for unguarded or finite-control polynomial operations.
 - **TLA+ / TLC (optional downstream hub)**: bounded model checking of concurrent state transitions and deadlocks with arbitrary numeric guards (such as `if hp > 10`).
 
 Where uniform finiteness does not hold, the engine draws an explicit boundary, exports `.tla` / `.cfg` directly from the Unified IR, and ingests TLC's counterexamples back as raw facts without manual dual maintenance.
 
 ---
 
-## 2. Overall Architecture: One Geometry Reflected as 8 Crates and a Single Pipeline
+## 2. Overall Architecture: One Geometry Reflected as 8 Library Crates and a Single Pipeline
 
-Day 3's mathematical idea—"build one space $M$ from your Laws, then solve every problem by changing what you plug into or do with $M$"—maps directly onto ArchSig's software architecture: **every command flows through one Unified IR**.
+Day 3's mathematical idea—"build one space ${M}$ from your Laws, then solve every problem by changing what you plug into or do with ${M}$"—maps directly onto ArchSig's software architecture: **every command flows through one Unified IR**.
 
-The ArchSig v0.6.0 workspace is split into **8 crates** with strictly one-way dependencies:
+The ArchSig v0.6.0 workspace contains the `archsig` binary package and **eight library crates** under `crates/`. The diagram shows how those libraries share the work.
 
-![ArchSig v0.6.0 Crate Architecture: 8 crates with one-way dependencies centered on the Unified IR](../assets/archsig_advent_day04_crates_en.png)
+![ArchSig v0.6.0 Crate Architecture: 8 library crates centered on the Unified IR](../assets/archsig_advent_day04_crates_en.png)
 
 Shared types, the 50 SHIGURE resource limits, and cooperative cancellation live at the bottom in `crates/common`.
 
@@ -210,7 +210,7 @@ Two small infrastructure details turn the engine into a smooth building block fo
 
 Over Day 3 and Day 4, we looked at both sides of the SHIGURE Engine:
 
-- **Day 3 (Mathematics)**: how **one single geometry** (space $M$ and stacks) built from design Laws solves five core engineering problems simply by changing what number system is plugged in or what operation is applied.
+- **Day 3 (Mathematics)**: how **one single geometry** (space ${M}$ and stacks) built from design Laws solves five core engineering problems simply by changing what number system is plugged in or what operation is applied.
 - **Day 4 (Pure Rust Architecture)**: how that one geometry maps directly onto **one Unified IR, an automatic problem compiler, and a shared coefficient trait**, backed by local elimination + tree-decomposition merge and four safety pillars inside a single pure-Rust binary.
 
 With the philosophy (Day 2), mathematics (Day 3), and engine architecture (Day 4) in place, tomorrow's **Day 5 — "[UC 1: Design] Exploring Designs Before Writing Code"** kicks off the practical use-case track, showing how to run ArchSig alongside AI coding agents without hand-writing math or DSLs from scratch.

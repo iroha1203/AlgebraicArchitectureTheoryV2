@@ -74,6 +74,20 @@ law RewardRules using QuestVaultSchema {
     allow p.base_gold = p.base_gold + db cost 1;
     allow p.bonus_gold = p.bonus_gold + dn cost 3;
   }
+
+  change impossible_cut(p: RewardPost, db: Q) {
+    fix p.cap_gold;
+    fix p.bonus_gold;
+    allow p.base_gold = p.base_gold + db;
+    goal p.base_gold' <= 0;
+  }
+}
+
+// Alternative for the design comparison
+law AltRewardRules using QuestVaultSchema {
+  invariant required within_cap(p: RewardPost) {
+    p.base_gold + p.bonus_gold == p.cap_gold and p.base_gold == 700
+  }
 }
 ```
 
@@ -165,9 +179,16 @@ The verdict is crystal clear:
 
 ## 5. Bonus Capability: Pre-Verify and Explain Any Candidate Offline via Handles
 
-Every candidate returned by ArchSig carries a deterministic **handle ID** such as `h_sol_c29bf6f2ff9d#0`, letting you chain commands cleanly:
+Run `solve` without `--why-not` to find allocations that meet the cap.
 
-- **`archsig verify --on h_sol_c29bf6f2ff9d#0 -H`**: Pre-verify that applying the candidate satisfies every invariant before touching production files.
+```sh
+archsig solve --change RewardRules.tune_reward --snapshot v_design \
+  --target RewardRules.within_cap -H
+```
+
+Here `h_sol_c29bf6f2ff9d` identifies the solve result and `#0` selects its first candidate. Substitute the handle printed by your own run.
+
+- **`archsig verify --on h_sol_c29bf6f2ff9d#0 --target RewardRules.within_cap -H`**: Pre-verify that applying the candidate satisfies `within_cap` before touching production files.
 - **`archsig explain h_sol_c29bf6f2ff9d -H`**: Audit offline which observed facts, calculation backends, and independent re-evaluation checks produced that candidate.
 
 ```text

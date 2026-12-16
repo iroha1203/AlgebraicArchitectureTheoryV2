@@ -37,7 +37,6 @@ AI エージェントに機能実装を任せると、コードは一瞬で出�
 ゲーム開発では、報酬額や上限値をコードに直書きせず、**マスターデータ（JSON や CSV）** に外出しするのが一般的です。AI エージェントがマスターデータ `data/season1_rewards.json` と、それを読み込む `src/reward_post.ts` を実装してくれました。
 
 ```json
-// data/season1_rewards.json
 {
   "season": 1,
   "daily_cap": 1000,
@@ -153,7 +152,13 @@ archsig verify --on h_sol_c29bf6f2ff9d#0 --target RewardRules.within_cap -H
 Summary: all 1 invariant(s) established on `v_design` (1 assignment tuple(s) checked)
 ```
 
-事前検算が通ってから `data/season1_rewards.json` を書き換え、新しいスナップショット `v2` を記録して `archsig diff v1 v2` を走らせれば、「違反が解消し（`invariant_fixed`）、他のルールに退行（`invariant_regression`）がない」ことまで一貫して確認できます。
+事前検算が通ったら `data/season1_rewards.json` を書き換え、新しいスナップショット `v2` を記録します。Day 5 の比較用に置いた `AltRewardRules` もあるので、ここでは採用した案の `within_cap` に絞ります。
+
+```sh
+archsig diff v_design v2 --target RewardRules.within_cap -H
+```
+
+`invariant_fixed` が出れば、上限ルールの違反が解消したことを確認できます。
 
 ---
 

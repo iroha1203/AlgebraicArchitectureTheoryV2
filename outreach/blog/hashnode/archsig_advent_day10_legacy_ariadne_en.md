@@ -134,7 +134,7 @@ Once you have a partial map, hand the workspace to the bundled **`archsig-visual
 
 Today we tackled undocumented legacy code step by step without reading everything upfront, using `undetermined` verdicts, adaptive observation planning, and log-based model reconstruction.
 
-Tomorrow on **Day 11 — "[UC 7: Concurrency & State Machines] Model Checking Without Hand-Writing TLA+"**, we close the practical use-case track by fulfilling Day 2's promise: catching a two-device concurrent reward-claim gold duplication race by auto-exporting `.tla` from our unified Law and ingesting TLC's results back cleanly.
+Tomorrow on **Day 11 — "[UC 7: Concurrency & State Machines] Model Checking Without Hand-Writing TLA+"**, we close the practical use-case track by fulfilling Day 2's promise: catching a repeat-claim bug that lets players collect gold twice by auto-exporting `.tla` from our unified Law and ingesting TLC's results back cleanly.
 
 ---
 

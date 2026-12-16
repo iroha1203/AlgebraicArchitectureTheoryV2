@@ -31,7 +31,7 @@ When services span Go, TypeScript, and Rust, no single language linter or type c
 Our online RPG has grown into three services:
 
 - **Reward Service (Go)**: `services/reward/reward.go`
-- **Inventory Service (TypeScript)**: `services/inventory/bag.ts` (shared `bag_cap = 1000`, split between `reward_slot` and `craft_slot`)
+- **Inventory Service (TypeScript)**: `services/inventory/bag.ts` (shared `bag_cap = 1200`, split between `reward_slot` and `craft_slot`)
 - **Economy Service (Rust)**: `services/economy/cap.rs`
 
 Two teams (or two AI agents) open parallel PRs:
@@ -39,7 +39,9 @@ Two teams (or two AI agents) open parallel PRs:
 - **Team A**: Raise `reward_slot` from `500` to `700` (`GuildRules.pr_team_a`).
 - **Team B**: Raise `craft_slot` from `500` to `600` (`GuildRules.pr_team_b`).
 
-Both are bound by a shared global budget Law (`GuildRules.bag_budget`): **`reward_slot + craft_slot <= bag_cap` (`1000`)**.
+Both are bound by a shared global budget Law (`GuildRules.bag_budget`): **`reward_slot + craft_slot <= bag_cap` (`1200`)**.
+
+Mark `bag_budget` as `required`. Declare `reward_target` and `craft_target` as `optional` so each team can select its own goal with `--target`.
 
 Because ArchSig is language-agnostic, Go, TypeScript, and Rust facts all land in the same schema and Law.
 
@@ -59,33 +61,40 @@ archsig compose --assemble \
 
 ## 3. Step 2: Catch the Collision Before Merging (`compose --merge`)
 
-First, both PRs pass individually:
+First, solve for each team's goal separately.
 
 ```sh
 # Team A PR
 archsig solve --change GuildRules.pr_team_a --target GuildRules.reward_target --snapshot v_ts -H
-# -> [ESTABLISHED] solve (h_sol_f6461963da3a) — changes: i1.reward_slot=700
+# -> [ESTABLISHED] solve (h_sol_7dc4ec2e63ba) — changes: i1.reward_slot=700
 
 # Team B PR
 archsig solve --change GuildRules.pr_team_b --target GuildRules.craft_target --snapshot v_ts -H
-# -> [ESTABLISHED] solve (h_sol_bfb79f4de9ef) — changes: i1.craft_slot=600
+# -> [ESTABLISHED] solve (h_sol_bfe9ae12f08e) — changes: i1.craft_slot=600
 ```
 
-They touch different fields, so Git merges them cleanly. Now we run **`archsig compose --merge`** on the two handles:
+Now check each candidate against the shared budget. Use the handles returned by your own `solve` runs.
 
 ```sh
-archsig compose --merge h_sol_f6461963da3a#0 h_sol_bfb79f4de9ef#0 -H
+archsig verify --on h_sol_7dc4ec2e63ba#0 --target GuildRules.bag_budget -H
+archsig verify --on h_sol_bfe9ae12f08e#0 --target GuildRules.bag_budget -H
+```
+
+Team A uses `700 + 500 = 1,200` slots and Team B uses `500 + 600 = 1,100`. **Both checks pass.** The PRs even touch different fields. What happens when we run `archsig compose --merge`?
+
+```sh
+archsig compose --merge h_sol_7dc4ec2e63ba#0 h_sol_bfe9ae12f08e#0 -H
 ```
 
 ```text
-[REFUTED] compose (h_cmp_8550fd31ad85) — exit 1
+[REFUTED] compose (h_cmp_6bac6365c161) — exit 1
 Summary: GuildRules.bag_budget: invariant `GuildRules.bag_budget` violated at i=@v_ts/i1
 
 Findings (1):
   1. [obstruction / blocking] GuildRules.bag_budget: invariant `GuildRules.bag_budget` violated at i=@v_ts/i1 (merged_invariant_violated)
 ```
 
-ArchSig blocks the merge before it happens: `700 + 600 = 1,300 > 1,000` violates `bag_budget`.
+ArchSig blocks the merge before it happens: `700 + 600 = 1,300 > 1,200` violates `bag_budget`.
 
 ---
 
