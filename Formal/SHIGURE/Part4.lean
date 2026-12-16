@@ -601,5 +601,13 @@ import Formal.SHIGURE.Part4.DoubleDescent.TensorDeclFactor
 import Formal.SHIGURE.Part4.DoubleDescent.TensorDeclField
 import Formal.SHIGURE.Part4.DoubleDescent.TensorDeclRelationExample
 import Formal.SHIGURE.Part4.DoubleDescent.TensorDeclRules
+import Formal.SHIGURE.Part4.DoubleDescent.TensorBridgeDomain
+import Formal.SHIGURE.Part4.DoubleDescent.TensorBridgeEquivalence
+import Formal.SHIGURE.Part4.DoubleDescent.TensorBridgeExample
+import Formal.SHIGURE.Part4.DoubleDescent.TensorBridgeMaps
+import Formal.SHIGURE.Part4.DoubleDescent.TensorBridgeRead
+import Formal.SHIGURE.Part4.DoubleDescent.TensorBridgeTotal
+import Formal.SHIGURE.Part4.DoubleDescent.TensorBridgeWrite
+import Formal.SHIGURE.Part4.DoubleDescent.TensorBridgeWriteRound
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
