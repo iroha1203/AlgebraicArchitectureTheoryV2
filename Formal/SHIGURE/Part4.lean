@@ -1223,5 +1223,13 @@ import Formal.SHIGURE.Part4.Ariadne.PatchExample
 import Formal.SHIGURE.Part4.Ariadne.PatchGluing
 import Formal.SHIGURE.Part4.Ariadne.PatchMaps
 import Formal.SHIGURE.Part4.Ariadne.PatchObjects
+import Formal.SHIGURE.Part4.Ariadne.BinaryData
+import Formal.SHIGURE.Part4.Ariadne.BinaryEssential
+import Formal.SHIGURE.Part4.Ariadne.BinaryExample
+import Formal.SHIGURE.Part4.Ariadne.BinaryFull
+import Formal.SHIGURE.Part4.Ariadne.BinaryMove
+import Formal.SHIGURE.Part4.Ariadne.BinaryPair
+import Formal.SHIGURE.Part4.Ariadne.BinaryStrict
+import Formal.SHIGURE.Part4.Ariadne.BinaryTest
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
