@@ -1,3 +1,4 @@
+import Formal.SHIGURE.AxiomAudit.Part4PolyCover
 import Formal.SHIGURE.AxiomAudit.Part4CoeffPairs
 import Formal.SHIGURE.AxiomAudit.Part4SupportCover
 import Formal.SHIGURE.AxiomAudit.Part4NativeObject
