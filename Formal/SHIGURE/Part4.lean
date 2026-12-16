@@ -1244,5 +1244,11 @@ import Formal.SHIGURE.Part4.Ariadne.GapCriterion
 import Formal.SHIGURE.Part4.Ariadne.GapData
 import Formal.SHIGURE.Part4.Ariadne.GapExample
 import Formal.SHIGURE.Part4.Ariadne.GapTest
+import Formal.SHIGURE.Part4.Ariadne.ConnectData
+import Formal.SHIGURE.Part4.Ariadne.ConnectDifferential
+import Formal.SHIGURE.Part4.Ariadne.ConnectExample
+import Formal.SHIGURE.Part4.Ariadne.ConnectLift
+import Formal.SHIGURE.Part4.Ariadne.ConnectTest
+import Formal.SHIGURE.Part4.Ariadne.ConnectValue
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
