@@ -804,5 +804,10 @@ import Formal.SHIGURE.Part4.DoubleDescent.GridLawsForget
 import Formal.SHIGURE.Part4.DoubleDescent.GridLawsLift
 import Formal.SHIGURE.Part4.DoubleDescent.GridLawsOrders
 import Formal.SHIGURE.Part4.DoubleDescent.GridLawsUnique
+import Formal.SHIGURE.Part4.DoubleDescent.GridCopyComparison
+import Formal.SHIGURE.Part4.DoubleDescent.GridCopyData
+import Formal.SHIGURE.Part4.DoubleDescent.GridCopyExample
+import Formal.SHIGURE.Part4.DoubleDescent.GridCopyIntermediate
+import Formal.SHIGURE.Part4.DoubleDescent.GridCopyRestriction
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
