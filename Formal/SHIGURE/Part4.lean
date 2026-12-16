@@ -675,5 +675,13 @@ import Formal.SHIGURE.Part4.DoubleDescent.ContextNerveFields
 import Formal.SHIGURE.Part4.DoubleDescent.ContextNerveLawExample
 import Formal.SHIGURE.Part4.DoubleDescent.ContextNerveSupported
 import Formal.SHIGURE.Part4.DoubleDescent.ContextNerveTransport
+import Formal.SHIGURE.Part4.DoubleDescent.CoeffNerveComparison
+import Formal.SHIGURE.Part4.DoubleDescent.CoeffNerveData
+import Formal.SHIGURE.Part4.DoubleDescent.CoeffNerveEquivalence
+import Formal.SHIGURE.Part4.DoubleDescent.CoeffNerveExample
+import Formal.SHIGURE.Part4.DoubleDescent.CoeffNerveModuleExample
+import Formal.SHIGURE.Part4.DoubleDescent.CoeffNerveModules
+import Formal.SHIGURE.Part4.DoubleDescent.CoeffNerveSquare
+import Formal.SHIGURE.Part4.DoubleDescent.CoeffNerveTransport
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
