@@ -636,5 +636,11 @@ import Formal.SHIGURE.Part4.DoubleDescent.PolySupportLocalExample
 import Formal.SHIGURE.Part4.DoubleDescent.PolySupportRestriction
 import Formal.SHIGURE.Part4.DoubleDescent.PolySupportScalar
 import Formal.SHIGURE.Part4.DoubleDescent.PolySupportWritten
+import Formal.SHIGURE.Part4.DoubleDescent.MixedSquareCoefficient
+import Formal.SHIGURE.Part4.DoubleDescent.MixedSquareCore
+import Formal.SHIGURE.Part4.DoubleDescent.MixedSquareDeclaration
+import Formal.SHIGURE.Part4.DoubleDescent.MixedSquareExample
+import Formal.SHIGURE.Part4.DoubleDescent.MixedSquareOverlap
+import Formal.SHIGURE.Part4.DoubleDescent.MixedSquareTwoThree
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
