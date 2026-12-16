@@ -57,8 +57,8 @@ theorem component_hom (A : (retainedContext S P).Raw K) (i j : K.Index)
   erw [square_inv h (A.obj j) t, square_hom g (A.obj i) t,
     Category.id_comp, Category.comp_id]
 
-/-- For the tensor models with domains of Theorem 10.6 with fixed ranks and
-degree bounds, the declaration equations of Definition 10.4 are equivalent
+/-- For tensor models with domains in Theorem 10.6, the declaration
+equations of Definition 10.4 are equivalent
 to the unit and cocycle equations on the original modules. -/
 theorem valid_iff_edges (A : (retainedContext S P).Raw K) :
     (retainedContext S P).valid K A ↔
