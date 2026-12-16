@@ -925,5 +925,18 @@ import Formal.SHIGURE.Part4.DoubleDescent.LocalFlatExample
 import Formal.SHIGURE.Part4.DoubleDescent.LocalFlatMaps
 import Formal.SHIGURE.Part4.DoubleDescent.LocalFlatUnit
 import Formal.SHIGURE.Part4.DoubleDescent.LocalFlatUniversal
+import Formal.SHIGURE.Part4.DoubleDescent.StrictMatchingAssembly
+import Formal.SHIGURE.Part4.DoubleDescent.StrictMatchingData
+import Formal.SHIGURE.Part4.DoubleDescent.StrictMatchingDetection
+import Formal.SHIGURE.Part4.DoubleDescent.StrictMatchingEndpoints
+import Formal.SHIGURE.Part4.DoubleDescent.StrictMatchingExample
+import Formal.SHIGURE.Part4.DoubleDescent.StrictMatchingPin
+import Formal.SHIGURE.Part4.DoubleDescent.SumObservationCorrections
+import Formal.SHIGURE.Part4.DoubleDescent.SumObservationCover
+import Formal.SHIGURE.Part4.DoubleDescent.SumObservationData
+import Formal.SHIGURE.Part4.DoubleDescent.SumObservationExample
+import Formal.SHIGURE.Part4.DoubleDescent.SumObservationNative
+import Formal.SHIGURE.Part4.DoubleDescent.SumObservationRestriction
+import Formal.SHIGURE.Part4.DoubleDescent.SumObservationSupports
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
