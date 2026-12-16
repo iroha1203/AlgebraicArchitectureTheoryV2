@@ -16,17 +16,17 @@ Writing notes (docs/outreach/guideline.md Section 1)
 > Across 14 days (Dec 12–25), this series explores **ArchSig v0.6.0**. This is the finale of our 7-day practical use-case track. It stands on its own—even if you haven't read earlier days.
 > For an overview and documentation, see the [ArchSig website (iroha1203.dev/archsig)](https://iroha1203.dev/archsig/).
 
-![Two hands simultaneously tapping Claim on phone and desktop while a crystal robot freezes the race condition in a TLA+ timeline observatory](../assets/archsig_advent_day11_cover.png)
+![Two hands simultaneously tapping Claim on phone and desktop while a crystal robot traces the repeated claim in a TLA+ timeline observatory](../assets/archsig_advent_day11_cover.png)
 
 Back on Day 2, we argued that TLA+ is unmatched for catching concurrent race conditions and deadlocks—yet rarely adopted day-to-day because hand-writing and dual-maintaining a separate `.tla` model is too expensive.
 
-Today we fulfill that promise: catching a **two-device simultaneous "Claim All" gold duplication race** in our RPG Reward Post **without hand-writing a single line of TLA+**.
+Today we’ll catch a **repeat-claim bug** in our RPG Reward Post **without hand-writing a single line of TLA+**.
 
 ---
 
-## 1. The Scenario: Concurrent "Claim All" Gold Duplication
+## 1. What Happens If You Tap "Claim All" Twice?
 
-Even if single-threaded reward claiming passes every test, a player tapping "Claim All" on a phone and PC at the same instant can bypass a missing lock and push `gold` past the `10` cap:
+A player claims a reward on their phone, then taps "Claim All" on their PC and gets paid again. Even two consecutive taps on one device reproduce the bug. We model each claim as one atomic step and ask whether the balance can exceed `10`, starting from `gold = 6` and `post_open = true`. This model leaves out interleavings within a claim.
 
 ```text
 law ConcurrencyRules using VaultConcSchema {
@@ -55,7 +55,7 @@ archsig verify --snapshot v0 \
 ```
 
 ```text
-[UNDETERMINED] verify (h_ver_a1ed84d11b2c) — exit 2
+[UNDETERMINED] verify (h_ver_aae21c06442e) — exit 2
 Summary: guarded operation(s) [ConcurrencyRules.claim] depend on unbounded numeric/non-finite state in guard or branch; uniform word-length bound does not exist (Prop 24.7)
 
 Next Actions (1):
@@ -77,7 +77,7 @@ archsig tla export --law-module ConcurrencyRules --snapshot v0 \
 ```
 
 ```text
-[ESTABLISHED] tla export (h_tla_ae8621ea9ef6) — exit 0
+[ESTABLISHED] tla export (h_tla_22518e660f49) — exit 0
 Summary: exported TLA+ module `ConcurrencyRules_v0` (2 variables, 1 actions, 1 invariants, finite_model_bounded)
 ```
 
@@ -107,7 +107,7 @@ Zero hand-written TLA+. Zero dual maintenance.
 
 ## 4. Step 3: Ingest TLC Counterexamples and Bounded Passes (`tla ingest`)
 
-Running TLC catches the double-claim trace (`gold = 6 -> 10 -> 11`, violating `Inv_no_gold_duplication`). We feed TLC's log straight back into ArchSig:
+One counterexample TLC can find is `6 → 7 → 11`. After the first claim adds `1`, `post_open` is still true. Another claim adds `4` and breaks the cap. We feed the log back into ArchSig.
 
 ```sh
 archsig tla ingest \
@@ -117,7 +117,7 @@ archsig tla ingest \
 ```
 
 ```text
-[REFUTED] tla ingest (h_tla_f6106e25dc8a) — exit 1
+[REFUTED] tla ingest (h_tla_af14cbf30c5c) — exit 1
 Summary: TLC found counterexample violating `ConcurrencyRules.no_gold_duplication` -> snapshot `tla_ce`
 
 Next Actions (1):
@@ -128,7 +128,7 @@ Next Actions (1):
 `tla ingest` writes back only the **raw counterexample state values** (`gold = 11, post_open = true`)—never conclusion labels—so `archsig verify --snapshot tla_ce` independently re-verifies the original Law:
 
 ```text
-[REFUTED] verify (h_ver_18625faac4ae) — exit 1
+[REFUTED] verify (h_ver_c738a8402f8b) — exit 1
 Summary: 1 invariant violation(s) found on snapshot `tla_ce`: invariant `ConcurrencyRules.no_gold_duplication` violated at w=@tla_ce/w1_ce
 ```
 
@@ -139,10 +139,23 @@ Even better, if TLC hits the edge of your declared finite bound (`TypeOK`), Arch
 Summary: TLC exceeded TypeOK bound -> snapshot `tla_bound` (not a Law refutation)
 ```
 
-After adding proper locking and re-running TLC, ingesting the passing log gives:
+Let’s check the cap and close the post in the same step that credits the wallet. That leaves no enabled action after the claim, so TLC reports `Deadlock reached` with its default settings. Since the closed post is an intended terminal state, we model it explicitly with a `done` action that leaves the state unchanged.
 
 ```text
-[ESTABLISHED] tla ingest (h_tla_7d4bc7e299f9) — exit 0
+operation claim(w: Wallet, amount: Z) when w.post_open and amount >= 1 and w.gold + amount <= 10 {
+  w.gold' = w.gold + amount;
+  w.post_open' = false;
+}
+
+operation done(w: Wallet) when not w.post_open {
+  w.gold' = w.gold;
+}
+```
+
+Replace `claim` in `ConcurrencyRules` with these two operations, export again with the same bounds, and rerun TLC. Run `tla ingest` with the updated mapping, `--tlc-log tlc-pass.log` and `--snapshot tla_pass`. This time the check passes.
+
+```text
+[ESTABLISHED] tla ingest (h_tla_7edb21a570f8) — exit 0
 Summary: TLC bounded pass (bounded_vars=2) for `ConcurrencyRules_v0` -> snapshot `tla_pass`
 
 Scope: bounded_model_check | backends=[tla_bridge] | bounded=true | verified=true

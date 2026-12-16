@@ -20,30 +20,30 @@ published: false
 > 12/12〜12/25 の全 14 日間で、アーキテクチャ検証 CLI **ArchSig v0.6.0** を紹介しています。実践ユースケース編の最終回です。昨日までの記事を読んでいなくても、この記事単体で読めます。
 > ArchSig の概要やドキュメントは [公式サイト（iroha1203.dev/archsig）](https://iroha1203.dev/archsig/) もあわせてご覧ください。
 
-![スマホとPCの2端末から同時に報酬ポストを連打するレースコンディションをTLA+で捉えるイメージ](../assets/archsig_advent_day11_cover.png)
+![スマホとPCの2端末から報酬を二重に受け取るバグをTLA+で捉えるイメージ](../assets/archsig_advent_day11_cover.png)
 
 Day 2（思想編）で、こんなお話をしました。
 
 > 「TLA+ は並行処理やデッドロックの網羅探索で圧倒的に強力。ただ、独立した `.tla` ファイルを手書きしてコードと二重管理するのが重すぎた。ソースコードを SSOT にする ArchSig なら、必要なときだけ `.tla` を自動生成して結果だけを還流できる」
 
-今日はその予告を回収する回です。**TLA+ を 1 行も手書きせず**、オンライン RPG の報酬ポストで起きる **「2 端末同時連打によるゴールド増殖バグ（レースコンディション）」** をモデル検査で仕留めます。
+今日はその予告を回収する回です。**TLA+ を 1 行も手書きせず**、オンライン RPG の報酬ポストで起きる **「受け取ったはずの報酬がもう一度もらえるバグ」** をモデル検査で仕留めます。
 
 ---
 
-## 1. 今回の現場：2 端末同時「まとめて受け取る」で起きる増殖バグ
+## 1. 今回の現場：「まとめて受け取る」を 2 回押すと？
 
-Day 5〜7 で扱った報酬ポストの受領処理を思い出してください。単体では正しく動いていても、スマートフォンと PC の 2 端末から同時に「まとめて受け取る」ボタンを押されると、ロック漏れで **上限（`gold <= 10`）を突き抜けて二重付与される** ことがあります。
+Day 5〜7 で扱った報酬ポストの受領処理を思い出してください。スマホで受け取った直後に PC でもボタンを押したら、ゴールドがまた増えました。実はこのバグ、同じ端末で順に 2 回押しても再現します。
 
 ```ts
 // src/concurrent_claim.ts
 export function claimReward(claimedGold: number, amount: number, open: boolean): number {
   if (!open || amount < 1) return claimedGold;
-  // 2 端末が同時にこのチェックを抜けると上限を超えて加算される！
+  // 加算してもポストが開いたままなので、次の受領も通ってしまう
   return claimedGold + amount;
 }
 ```
 
-これを、いつも通りの ArchSig の Law（`laws/vault_conc.law`）で書きます。
+今回は 1 回の受領を 1 つの操作として、所持金が **上限 10 を超える手順** を探します。端末ごとの処理の割り込みは扱いません。初期状態は `gold = 6`、`post_open = true` です。
 
 ```text
 law ConcurrencyRules using VaultConcSchema {
@@ -72,7 +72,7 @@ archsig verify --snapshot v0 \
 ```
 
 ```text
-[UNDETERMINED] verify (h_ver_a1ed84d11b2c) — exit 2
+[UNDETERMINED] verify (h_ver_aae21c06442e) — exit 2
 Summary: guarded operation(s) [ConcurrencyRules.claim] depend on unbounded numeric/non-finite state in guard or branch; uniform word-length bound does not exist (Prop 24.7)
 
 Findings (1):
@@ -98,7 +98,7 @@ archsig tla export --law-module ConcurrencyRules --snapshot v0 \
 ```
 
 ```text
-[ESTABLISHED] tla export (h_tla_ae8621ea9ef6) — exit 0
+[ESTABLISHED] tla export (h_tla_22518e660f49) — exit 0
 Summary: exported TLA+ module `ConcurrencyRules_v0` (2 variables, 1 actions, 1 invariants, finite_model_bounded)
 ```
 
@@ -136,7 +136,7 @@ Inv_no_gold_duplication == (gold <= 10)
 
 ## 4. ステップ③：TLC の反例と通過結果を、元のモデルへ還流する（`tla ingest`）
 
-生成した仕様へ TLA+ のモデル検査器 **TLC** を走らせると、「初期値 `gold = 6` → 1 回目の受領で `gold = 10` → ロックが効かず 2 回目の受領が通って **`gold = 11` で不変条件違反**」という反例トレースがログに出ます。
+生成した仕様を **TLC** で検査すると、たとえば `6 → 7 → 11` という反例が見つかります。最初に 1 を受け取った後も `post_open` が真のままなので、さらに 4 を受け取れてしまい、**上限 10 を超えました**。
 
 その TLC ログを、そのまま **`archsig tla ingest`** へ戻します。
 
@@ -148,12 +148,13 @@ archsig tla ingest \
 ```
 
 ```text
-[REFUTED] tla ingest (h_tla_f6106e25dc8a) — exit 1
+[REFUTED] tla ingest (h_tla_af14cbf30c5c) — exit 1
 Summary: TLC found counterexample violating `ConcurrencyRules.no_gold_duplication` -> snapshot `tla_ce`
 
 Findings (1):
-  1. [counterexample / blocking] TLC counterexample violated `ConcurrencyRules.no_gold_duplication` (tla_invariant_violated)
-     at tlc-ce.log:14-16 [proposed / runtime_observation]
+  1. [counterexample / blocking] TLC counterexample violated `ConcurrencyRules.no_gold_duplication` (Inv_no_gold_duplication) (tla_invariant_violated)
+     at tlc-ce.log:12-12 [proposed / runtime_observation]
+     at tlc-ce.log:22-24 [proposed / runtime_observation]
 
 Next Actions (1):
   - [run_command] archsig verify --snapshot tla_ce
@@ -164,7 +165,7 @@ Next Actions (1):
 
 ```text
 $ archsig verify --snapshot tla_ce --target ConcurrencyRules.no_gold_duplication -H
-[REFUTED] verify (h_ver_18625faac4ae) — exit 1
+[REFUTED] verify (h_ver_c738a8402f8b) — exit 1
 Summary: 1 invariant violation(s) found on snapshot `tla_ce`: invariant `ConcurrencyRules.no_gold_duplication` violated at w=@tla_ce/w1_ce
 ```
 
@@ -175,10 +176,23 @@ Summary: 1 invariant violation(s) found on snapshot `tla_ce`: invariant `Concurr
 Summary: TLC exceeded TypeOK bound -> snapshot `tla_bound` (not a Law refutation)
 ```
 
-その後、実装に排他制御（上限チェック＋受領後クローズ）を入れて再び TLC を通し、通過ログを `tla ingest` すると次の結果が返ります。
+では直しましょう。上限を超える受領を防ぎ、加算と同時にポストを閉じます。ところが、このままだと閉じた後に実行できる操作がなく、既定の TLC は `Deadlock reached` と報告します。今回はそこで正常終了なので、閉じた状態でだけ何も変えずに待機できる `done` も用意します。
 
 ```text
-[ESTABLISHED] tla ingest (h_tla_7d4bc7e299f9) — exit 0
+operation claim(w: Wallet, amount: Z) when w.post_open and amount >= 1 and w.gold + amount <= 10 {
+  w.gold' = w.gold + amount;
+  w.post_open' = false;
+}
+
+operation done(w: Wallet) when not w.post_open {
+  w.gold' = w.gold;
+}
+```
+
+`ConcurrencyRules` の `claim` を上の 2 操作に差し替え、同じ範囲で `tla export` と TLC を再実行します。先ほどの `tla ingest` のログと保存先を `--tlc-log tlc-pass.log`、`--snapshot tla_pass` に変えると、今度は通りました。
+
+```text
+[ESTABLISHED] tla ingest (h_tla_7edb21a570f8) — exit 0
 Summary: TLC bounded pass (bounded_vars=2) for `ConcurrencyRules_v0` -> snapshot `tla_pass`
 
 Next Actions (1):

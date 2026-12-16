@@ -122,7 +122,7 @@ ArchSig runs completely standalone as a single binary, while also acting as a hu
 - **Downstream (Bidirectional TLA+ / TLC Integration)**: For concurrency, interleavings, and deadlock checks where bounded model checking shines, ArchSig automatically exports TLA+ specs (`.tla` / `.cfg`) and ingests TLC pass results or counterexample traces back with full provenance—no hand-maintained TLA+ copies required.
 
 ### 8. Beyond Bug-Finding: 16 Commands That Compute the Next Step
-Finding a violation is only step one. ArchSig connects rule checking, observation planning, repair search, design comparison, parallel PR merge checks, internal refactoring equivalence, staged rollouts, conflict triage, and impact analysis across 16 unified commands. We will walk through these workflows in detail starting from Day 6.
+Finding a violation is only step one. ArchSig connects rule checking, observation planning, repair search, design comparison, parallel PR merge checks, internal refactoring equivalence, staged rollouts, conflict triage, and impact analysis across 16 unified commands. We will walk through these workflows in detail starting from Day 5.
 
 ---
 
@@ -441,14 +441,14 @@ Over the next 13 days, we will unpack every topic introduced today in depth:
 | 2 | Dec 13 (Sun) | Philosophy | AI-Driven Development Meets Formal Methods |
 | 3 | Dec 14 (Mon) | Engine I | Inside the SHIGURE Engine (Part 1: The Mathematics) |
 | 4 | Dec 15 (Tue) | Engine II | Inside the SHIGURE Engine (Part 2: The Rust Implementation) |
-| 5 | Dec 16 (Wed) | AI Design | What "AI-Native" Actually Means in ArchSig |
-| 6 | Dec 17 (Thu) | Use Case I | Checking Code Against a Single PRD |
-| 7 | Dec 18 (Fri) | Use Case II | Reinforcing Daily PR Reviews with Math |
-| 8 | Dec 19 (Sat) | Use Case III | Refactoring Without Breaking Public Contracts |
-| 9 | Dec 20 (Sun) | Use Case IV | Catching Architectural Failure Before Writing Code |
-| 10 | Dec 21 (Mon) | Use Case V | Preventing "Passes Alone, Breaks on Merge" |
-| 11 | Dec 22 (Tue) | Use Case VI | Model Checking Without Hand-Writing TLA+ |
-| 12 | Dec 23 (Wed) | Use Case VII | Tackling Undocumented Legacy Code (Ariadne's Geometry) |
+| 5 | Dec 16 (Wed) | Use Case I | Exploring Designs Before Writing Code |
+| 6 | Dec 17 (Thu) | Use Case II | Verifying and Repairing an Implementation with the Same Law |
+| 7 | Dec 18 (Fri) | Use Case III | Merging Tests Without Missing Bugs |
+| 8 | Dec 19 (Sat) | Use Case IV | When to Refactor and When to Redesign |
+| 9 | Dec 20 (Sun) | Use Case V | Preventing "Passes Alone, Breaks on Merge" |
+| 10 | Dec 21 (Mon) | Use Case VI | Tackling Undocumented Legacy Code (Ariadne's Geometry) |
+| 11 | Dec 22 (Tue) | Use Case VII | Model Checking Without Hand-Writing TLA+ |
+| 12 | Dec 23 (Wed) | Special | ArchSig Cup — Card Magic and Music with ArchSig |
 | 13 | Dec 24 (Thu) | Paper | Deep Dive into the New ArchSig Paper |
 | 14 | Dec 25 (Fri) | Finale | Looking Back on a Year of AAT |
 

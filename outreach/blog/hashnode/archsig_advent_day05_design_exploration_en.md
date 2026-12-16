@@ -74,6 +74,20 @@ law RewardRules using QuestVaultSchema {
     allow p.base_gold = p.base_gold + db cost 1;
     allow p.bonus_gold = p.bonus_gold + dn cost 3;
   }
+
+  change impossible_cut(p: RewardPost, db: Q) {
+    fix p.cap_gold;
+    fix p.bonus_gold;
+    allow p.base_gold = p.base_gold + db;
+    goal p.base_gold' <= 0;
+  }
+}
+
+// Alternative for the design comparison
+law AltRewardRules using QuestVaultSchema {
+  invariant required within_cap(p: RewardPost) {
+    p.base_gold + p.bonus_gold == p.cap_gold and p.base_gold == 700
+  }
 }
 ```
 
@@ -165,17 +179,26 @@ The verdict is crystal clear:
 
 ## 5. Bonus Capability: Pre-Verify and Explain Any Candidate Offline via Handles
 
-Every candidate returned by ArchSig carries a deterministic **handle ID** such as `h_sol_c29bf6f2ff9d#0`, letting you chain commands cleanly:
+Run `solve` without `--why-not` to find allocations that meet the cap.
 
-- **`archsig verify --on h_sol_c29bf6f2ff9d#0 -H`**: Pre-verify that applying the candidate satisfies every invariant before touching production files.
+```sh
+archsig solve --change RewardRules.tune_reward --snapshot v_design \
+  --target RewardRules.within_cap -H
+```
+
+Here `h_sol_c29bf6f2ff9d` identifies the solve result and `#0` selects its first candidate. Substitute the handle printed by your own run.
+
+- **`archsig verify --on h_sol_c29bf6f2ff9d#0 --target RewardRules.within_cap -H`**: Pre-verify that applying the candidate satisfies `within_cap` before touching production files.
 - **`archsig explain h_sol_c29bf6f2ff9d -H`**: Audit offline which observed facts, calculation backends, and independent re-evaluation checks produced that candidate.
 
 ```text
 [ESTABLISHED] explain (h_sol_c29bf6f2ff9d) — exit 0
 Summary: explained `h_sol_c29bf6f2ff9d` (solve, verdict=established, ir_sync=matched, verified=true)
 
-1. Observed Facts & Sources (count=8/8, missing=0, ir_sync=matched):
+1. Observed Facts & Sources (count=3/3, missing=0, scope=dependency_scoped, ir_sync=matched):
    - @v_design/p1.base_gold = 600 [observed / static_analysis] at data/season1_rewards.json:2-5
+   - @v_design/p1.bonus_gold = 500 [observed / static_analysis] at data/season1_rewards.json:2-5
+   - @v_design/p1.cap_gold = 1000 [observed / static_analysis] at data/season1_rewards.json:2-5
 2. Applicability Checks (satisfied=true):
    - [PASS] algebraic_solve_reeval: verified 8 candidate(s)
 3. Backends & Evidence Summary:

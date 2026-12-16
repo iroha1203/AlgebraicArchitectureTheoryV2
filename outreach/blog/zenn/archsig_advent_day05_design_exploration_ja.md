@@ -81,6 +81,20 @@ law RewardRules using QuestVaultSchema {
     allow p.base_gold = p.base_gold + db cost 1;
     allow p.bonus_gold = p.bonus_gold + dn cost 3;
   }
+
+  change impossible_cut(p: RewardPost, db: Q) {
+    fix p.cap_gold;
+    fix p.bonus_gold;
+    allow p.base_gold = p.base_gold + db;
+    goal p.base_gold' <= 0;
+  }
+}
+
+// 設計比較用の代替案
+law AltRewardRules using QuestVaultSchema {
+  invariant required within_cap(p: RewardPost) {
+    p.base_gold + p.bonus_gold == p.cap_gold and p.base_gold == 700
+  }
 }
 ```
 
@@ -176,24 +190,32 @@ Candidates (1):
 - **現行案（`RewardRules`）**: `smooth=true, liftable=true` — 将来 `boost` が動いても、設計を壊さず滑らかに追従できる。
 - **代替案（`AltRewardRules`）**: `new_tangent_dim=0` — `base_gold == 700` と固定してしまったせいで、将来の変更を受け止める自由度（接方向）が 1 本失われて 0 になる。
 
-（Day 3 の数学編で見た「滑らかさと特異点」が、ここでは **「次の仕様変更を受け止められる余白が何本残っているか」** として現れています。）
+（Day 3 の数学編で見た「微小な変更への追従」が、ここでは **「次の仕様変更を受け止められる余白が何本残っているか」** として現れています。）
 
 ---
 
 ## 5. こんなこともできる：設計候補を「ハンドル」で事前検算＆オフライン説明
 
-ArchSig が返した設計候補には `h_sol_c29bf6f2ff9d#0` のような **ハンドル ID** が付きます。このハンドルを次のコマンドへ数珠つなぎに渡せるのが便利です。
+今度は `--why-not` を外して、上限を守れる配分を探します。
 
-- **`archsig verify --on h_sol_c29bf6f2ff9d#0 -H`**: コードを書き換える前に、その候補を適用した仮想状態がすべての Law を満たすか事前検算する。
+```sh
+archsig solve --change RewardRules.tune_reward --snapshot v_design \
+  --target RewardRules.within_cap -H
+```
+
+この例では `solve` のハンドルが `h_sol_c29bf6f2ff9d`、最初の候補が `#0` です。手元で試すときは、実行結果に表示されたハンドルを使ってください。
+
+- **`archsig verify --on h_sol_c29bf6f2ff9d#0 --target RewardRules.within_cap -H`**: コードを書き換える前に、その候補を適用した仮想状態が合計と上限の一致を保つか事前検算する。
 - **`archsig explain h_sol_c29bf6f2ff9d -H`**: 後からオフラインで「どの観測事実・どの計算バックエンド・どの検算を通ってこの設計案が出たか」をそのまま照会する。
 
 ```text
 [ESTABLISHED] explain (h_sol_c29bf6f2ff9d) — exit 0
 Summary: explained `h_sol_c29bf6f2ff9d` (solve, verdict=established, ir_sync=matched, verified=true)
 
-1. Observed Facts & Sources (count=8/8, missing=0, ir_sync=matched):
+1. Observed Facts & Sources (count=3/3, missing=0, scope=dependency_scoped, ir_sync=matched):
    - @v_design/p1.base_gold = 600 [observed / static_analysis] at data/season1_rewards.json:2-5
    - @v_design/p1.bonus_gold = 500 [observed / static_analysis] at data/season1_rewards.json:2-5
+   - @v_design/p1.cap_gold = 1000 [observed / static_analysis] at data/season1_rewards.json:2-5
 2. Applicability Checks (satisfied=true):
    - [PASS] algebraic_solve_reeval: verified 8 candidate(s)
 3. Backends & Evidence Summary:

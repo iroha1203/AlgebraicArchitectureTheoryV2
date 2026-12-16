@@ -40,13 +40,13 @@ Rather than tackling these five problems with disconnected tools and heuristics,
 
 ---
 
-## 2. Building "One Geometry" (Space $M$) First
+## 2. Building "One Geometry" (Space ${M}$) First
 
 Before looking at any abstract definitions, let us build the central geometric object of SHIGURE on a tiny, hand-computable example.
 
 ### From Testing (Sampling Points) to Schemes (Grasping the Space)
 
-Consider an RPG quest reward split. A total quest budget $B$ is divided among vanguard share $x$, rearguard share $y$, and bonus pool $z$, governed by two design rules (**Laws**):
+Consider an RPG quest reward split. A total quest budget ${B}$ is divided among vanguard share ${x}$, rearguard share ${y}$, and bonus pool ${z}$, governed by two design rules (**Laws**):
 
 1. Shares sum to the total budget: $x + y + z = B$
 2. The vanguard receives twice the rearguard's share: $x = 2y$
@@ -57,36 +57,36 @@ $$
 f_1 = x + y + z - B, \qquad f_2 = x - 2y
 $$
 
-Satisfying the rules means $f_1 = 0$ and $f_2 = 0$. The set of all algebraic consequences implied by these polynomials is called an **ideal**, written $I = (f_1, f_2)$. Quotienting the polynomial ring $A$ by $I$ to form $A / I$ simply means doing algebra in a world where $f_1 = 0$ and $f_2 = 0$—treating every mismatch implied by the rules as zero.
+Satisfying the rules means $f_1 = 0$ and $f_2 = 0$. The set of all algebraic consequences implied by these polynomials is called an **ideal**, written $I = (f_1, f_2)$. Quotienting the polynomial ring ${A}$ by ${I}$ to form $A / I$ simply means doing algebra in a world where $f_1 = 0$ and $f_2 = 0$—treating every mismatch implied by the rules as zero.
 
 Viewing this rule-baked algebraic world $A / I$ directly as a single geometric space gives us an **affine scheme**: $M = \mathrm{Spec}(A / I)$.
 
 Conventional tests sample a handful of points from an infinite input space. By contrast, the scheme $M = \mathrm{Spec}(A / I)$ captures **the entire space of valid implementations and repairs** using finitely many polynomials.
 
-### One Space $M$, Five Engineering Problems
+### One Space ${M}$, Five Engineering Problems
 
-This is the key idea of the entire article. SHIGURE does not bolt together five unrelated branches of mathematics. **Once you build the single space $M$ from your Laws, all five problems from Section 1 are solved by changing what you plug into—or do with—that exact same space $M$.**
+This is the key idea of the entire article. SHIGURE does not bolt together five unrelated branches of mathematics. **Once you build the single space ${M}$ from your Laws, all five problems from Section 1 are solved by changing what you plug into—or do with—that exact same space ${M}$.**
 
-| Engineering Question | Operation on the Same Space $M$ | What You Get |
+| Engineering Question | Operation on the Same Space ${M}$ | What You Get |
 | --- | --- | --- |
-| 1. All valid repairs / why it is impossible | Inspect the shape of $M$ and whether it is empty ($1 = 0$) | Full family of repairs (degrees of freedom) or a checkable contradiction proof |
-| 2. Solvable over integers, not just fractions? | Switch the number system plugged into $M$ from $\mathbb{Q}$ to $\mathbb{Z}$ | Exact integer solution family, or a verifiable integer obstruction |
-| 3. Will it survive the next small change? | Plug infinitesimal numbers $\varepsilon$ ($\varepsilon^2 = 0$) into $M$ | Smooth (adaptable) vs. singular (brittle) designs |
+| 1. All valid repairs / why it is impossible | Inspect the shape of ${M}$ and whether it is empty ($1 = 0$) | Full family of repairs (degrees of freedom) or a checkable contradiction proof |
+| 2. Solvable over integers, not just fractions? | Switch the number system plugged into ${M}$ from $\mathbb{Q}$ to $\mathbb{Z}$ | Exact integer solution family, or a verifiable integer obstruction |
+| 3. Will it survive the next small change? | Plug infinitesimal numbers $\varepsilon$ ($\varepsilon^2 = 0$) into ${M}$ | Whether the change admits a first-order lift |
 | 4. Merging multiple teams / PRs | Glue local spaces without collapsing symmetries (stacks) | Global merge obstructions even when every pair passes |
-| 5. Infinite operation sequences & partial reads | Pull $M$ back through operations / test $M$ with missing slots | Finite-step safety proofs and minimal next observations |
+| 5. Infinite operation sequences & partial reads | Pull ${M}$ back through operations / test ${M}$ with missing slots | Finite-step safety proofs and minimal next observations |
 
-Let us walk through all five problems on this single space $M$.
+Let us walk through all five problems on this single space ${M}$.
 
 ---
 
 ## 3. Solving Five Software Engineering Problems on the Same Geometry
 
-### 3.1 [Inspecting the Shape & Emptiness of $M$] Repair Spaces and Proofs of Contradiction
+### 3.1 [Inspecting the Shape & Emptiness of ${M}$] Repair Spaces and Proofs of Contradiction
 
 First, we inspect $M = \mathrm{Spec}(A/I)$ directly. Fix the quest budget to $B = 100$ in our reward split ($f_1 = x + y + z - B,\ f_2 = x - 2y$).
 
-- **From checking a point to computing a family of repairs**: Leaving $y$ free immediately yields the entire 1-parameter repair family $x = 2y$, $z = 100 - 3y$.
-- **Adding constraints enlarges the ideal**: Adding "fix the bonus pool to $z = 10$" simply adds $z - 10$ to $I$, narrowing the space to the unique point $(x, y, z) = (60, 30, 10)$.
+- **From checking a point to computing a family of repairs**: Leaving ${y}$ free immediately yields the entire 1-parameter repair family $x = 2y$, $z = 100 - 3y$.
+- **Adding constraints enlarges the ideal**: Adding "fix the bonus pool to $z = 10$" simply adds $z - 10$ to ${I}$, narrowing the space to the unique point $(x, y, z) = (60, 30, 10)$.
 
 Even more valuable is what happens when **no fix exists (the space is empty)**.
 
@@ -95,7 +95,7 @@ Suppose another team adds two more constraints on top of $f_1 = x + y + z - 100$
 - $g_1 = x + y - 90 = 0$ (vanguard + rearguard must equal 90)
 - $g_2 = z - 20 = 0$ (bonus pool must equal 20)
 
-Intuitively, $90 + 20 = 110 \neq 100$. In the language of ideals, this contradiction appears as an explicit polynomial combination producing the constant $1$:
+Intuitively, $90 + 20 = 110 \neq 100$. In the language of ideals, this contradiction appears as an explicit polynomial combination producing the constant ${1}$:
 
 $$
 \frac{1}{10}\,f_1 - \frac{1}{10}\,g_1 - \frac{1}{10}\,g_2
@@ -103,7 +103,7 @@ $$
 = 1
 $$
 
-If every rule holds ($f_1 = g_1 = g_2 = 0$), the left-hand side must be $0$, forcing $0 = 1$.
+If every rule holds ($f_1 = g_1 = g_2 = 0$), the left-hand side must be ${0}$, forcing $0 = 1$.
 
 The weight vector $(1/10,\,-1/10,\,-1/10)$—the **cofactors**—is a machine-checkable certificate showing *exactly which design rules collided and how*. Instead of returning an opaque "no solution found," ideal computation returns an independently verifiable proof of impossibility.
 
@@ -111,30 +111,30 @@ The weight vector $(1/10,\,-1/10,\,-1/10)$—the **cofactors**—is a machine-ch
 
 ### 3.2 [Switching the Number System from $\mathbb{Q}$ to $\mathbb{Z}$] Solvable Over Rationals, Impossible Over Integers
 
-Next, we use the exact same geometric mechanism—building a space $M$ from design rules—and change only one thing: **the number system (coefficient ring) we plug into it**.
+Next, we use the exact same geometric mechanism—building a space ${M}$ from design rules—and change only one thing: **the number system (coefficient ring) we plug into it**.
 
 Software engineering constantly hits a wall that continuous approximations gloss over: **whether a value may be a fraction ($\mathbb{Q}$) or must be an integer ($\mathbb{Z}$)**.
 
-In the same RPG, consider equipment skill slots. Suppose a player equips $a$ heavy skills and $b$ support skills, each consuming 2 slots:
+In the same RPG, consider equipment skill slots. Suppose a player equips ${a}$ heavy skills and ${b}$ support skills, each consuming 2 slots:
 
-- **Total budget = 6** ($2a + 2b = 6$): Dividing by 2 gives $a + b = 3$, yielding an infinite family of integer solutions $(a, b) = (3 - k, k)$ for any integer $k$.
+- **Total budget = 6** ($2a + 2b = 6$): Dividing by 2 gives $a + b = 3$, yielding an infinite family of integer solutions $(a, b) = (3 - k, k)$ for any integer ${k}$.
 - **Total budget = 5** ($2a + 2b = 5$): Plugging in the **rationals ($\mathbb{Q}$)** produces plenty of solutions—for instance, $(a, b) = (1, 3/2)$.
 
 But players cannot equip "1.5 support skills." Yet continuous optimizers and intuitive LLM suggestions routinely slip past integer walls by proposing "close enough" values or rounding.
 
-Over the **integers ($\mathbb{Z}$)**, $2a + 2b$ is always even and can never equal the odd number $5$. Reducing modulo $2$ immediately yields $0 \equiv 1 \pmod 2$, proving an **integer obstruction**. The exact same equations behave completely differently over $\mathbb{Z}$ than over $\mathbb{Q}$.
+Over the **integers ($\mathbb{Z}$)**, $2a + 2b$ is always even and can never equal the odd number ${5}$. Reducing modulo ${2}$ immediately yields $0 \equiv 1 \pmod 2$, proving an **integer obstruction**. The exact same equations behave completely differently over $\mathbb{Z}$ than over $\mathbb{Q}$.
 
 In real systems with dozens of coupled constraints, parity mismatches are invisible to the naked eye. The SHIGURE Engine converts integer linear systems into **Smith Normal Form (SNF)**—a standard diagonalization using only invertible integer transformations—which decouples the system into independent divisibility checks $d_i \mid b'_i$. When solutions exist, SNF returns a particular solution plus all integer degrees of freedom with zero floating-point rounding. When a system is solvable over $\mathbb{Q}$ but blocked over $\mathbb{Z}$, the engine runs local prime-power tests over $\mathbb{Z}/p^\alpha\mathbb{Z}$ to return a verifiable obstruction witness pinpointing the exact prime modulus that failed.
 
 ---
 
-### 3.3 [Plugging Infinitesimal Changes $\varepsilon$ into $M$] Passes Today, Breaks Tomorrow
+### 3.3 [Plugging Infinitesimal Changes $\varepsilon$ into ${M}$] Passes Today, Breaks Tomorrow
 
-Now we plug a third, more surprising number system into the space $M$ built from our design rules. This reveals the decisive reason SHIGURE uses **schemes** rather than ordinary solution sets (classical algebraic varieties).
+Now we plug a third, more surprising number system into the space ${M}$ built from our design rules. This reveals the decisive reason SHIGURE uses **schemes** rather than ordinary solution sets (classical algebraic varieties).
 
 #### Two Designs That No Current Test Can Tell Apart
 
-Compare two candidate designs that adjust an internal tuning parameter $x$ in response to a difficulty offset $t$:
+Compare two candidate designs that adjust an internal tuning parameter ${x}$ in response to a difficulty offset ${t}$:
 
 - **Design A**: $x - t = 0$
 - **Design B**: $x^2 - t = 0$
@@ -146,24 +146,26 @@ In the current release, the difficulty offset is $t = 0$. Plugging in $t = 0$ gi
 
 If you only look at the *set of solutions* over ordinary numbers, both Design A and Design B collapse to the exact same single point **$x = 0$**. You could write a hundred tests against today's spec and never observe a single behavioral difference between them.
 
-#### Probing $M$ with an Infinitesimal Requirement Change $\varepsilon$
+#### Probing ${M}$ with an Infinitesimal Requirement Change $\varepsilon$
 
-Now imagine a small requirement tweak arriving in the next sprint. Just as we switched from $\mathbb{Q}$ to $\mathbb{Z}$, we plug the **ring of dual numbers** $k[\varepsilon]/(\varepsilon^2)$—where $\varepsilon^2 = 0$ discards second-order terms so we can inspect pure first-order change—into the same space $M$, and nudge the requirement to $t = \varepsilon$:
+Now imagine a small requirement tweak arriving in the next sprint. Just as we switched from $\mathbb{Q}$ to $\mathbb{Z}$, we plug the **ring of dual numbers** $k[\varepsilon]/(\varepsilon^2)$—where $\varepsilon^2 = 0$ discards second-order terms so we can inspect pure first-order change—into the same space ${M}$, and nudge the requirement to $t = \varepsilon$:
 
-- **Design A** ($x - \varepsilon = 0$): Setting $x = \varepsilon$ satisfies the equation cleanly at first order. Geometrically, $(0, 0)$ is a **smooth point**.
-- **Design B** ($x^2 - \varepsilon = 0$): For *any* first-order adjustment $x = c\varepsilon$, we get $(c\varepsilon)^2 - \varepsilon = c^2\varepsilon^2 - \varepsilon = -\varepsilon \neq 0$. No first-order lift exists. Geometrically, $(0, 0)$ is a **singular point** (a point that cannot absorb a small change at first order—a first-order lifting obstruction).
+- **Design A** ($x - \varepsilon = 0$): Setting $x = \varepsilon$ satisfies the equation cleanly at first order.
+- **Design B** ($x^2 - \varepsilon = 0$): For *any* first-order adjustment $x = c\varepsilon$, we get $(c\varepsilon)^2 - \varepsilon = c^2\varepsilon^2 - \varepsilon = -\varepsilon \neq 0$. No first-order lift exists.
 
-![Smooth vs. Singular Designs Under Schemes: identical at t = 0, but Design A follows t = ε while Design B hits a first-order obstruction](../assets/archsig_advent_day03_smooth_vs_singular_en.png)
+Both curves are smooth at the origin. What differs is **the projection onto the ${t}$-axis**. In Design B, $t = x^2$, so a first-order change in ${x}$ at zero produces no first-order change in ${t}$. The projection fails to be smooth there, and we just saw the resulting **first-order lifting obstruction**.
+
+![Identical at t = 0, but Design A follows t = ε while Design B hits a first-order obstruction](../assets/archsig_advent_day03_smooth_vs_singular_en.png)
 
 Because a scheme retains the quotient ring $A/I$ rather than throwing away the algebra to keep only point sets, it preserves **nilpotent directions** (the difference between $x = 0$ and $x^2 = 0$).
 
-That familiar engineering intuition—"it passes all tests today, yet the moment requirements move an inch the whole architecture fractures"—becomes a computable property on $M$: smoothness versus singularity, checked via first-order linearization (the Jacobian matrix, the multivariable derivative). The same deformation machinery extends naturally to **multi-change interference**, where two PRs that each lift cleanly on their own collide via second- or third-order mixed obstructions when combined.
+That familiar engineering intuition—"it passes all tests today, yet the moment requirements move an inch the whole architecture fractures"—becomes a computable property on ${M}$: whether a requirement change lifts, checked via first-order linearization (the Jacobian matrix, the multivariable derivative). The same deformation machinery extends naturally to **multi-change interference**, where two PRs that each lift cleanly on their own collide via second- or third-order mixed obstructions when combined.
 
 ---
 
 ### 3.4 [Gluing Local Spaces Together] Multi-Team and Multi-PR Merging (Stacks)
 
-So far we have examined a single module's space $M$. In real projects, multiple teams and PRs evolve overlapping local spaces $M_1, M_2, M_3$ in parallel and merge at shared interfaces.
+So far we have examined a single module's space ${M}$. In real projects, multiple teams and PRs evolve overlapping local spaces $M_1, M_2, M_3$ in parallel and merge at shared interfaces.
 
 #### Collapsing Isomorphic Designs Destroys Orientation
 
@@ -192,11 +194,11 @@ SHIGURE builds a **Čech cochain complex** from pairwise and triple patch overla
 
 ---
 
-### 3.5 [Pulling $M$ Back Through Operations & Testing Incomplete Spaces] Infinite Sequences and Partial Observation
+### 3.5 [Pulling ${M}$ Back Through Operations & Testing Incomplete Spaces] Infinite Sequences and Partial Observation
 
-Finally, the same space $M$ overcomes two classic scaling barriers in large codebases: **infinitely many operation sequences** and **codebases too large to read in full**.
+Finally, the same space ${M}$ overcomes two classic scaling barriers in large codebases: **infinitely many operation sequences** and **codebases too large to read in full**.
 
-#### Pulling $M$ Back Through Operations: Proving All Sequences Safe in Finite Steps (Maximal Safe Scheme)
+#### Pulling ${M}$ Back Through Operations: Proving All Sequences Safe in Finite Steps (Maximal Safe Scheme)
 
 In stateful systems—such as acquiring, spending, and upgrading items—we often want to know whether *any* sequence of operations of *any* length can ever violate an invariant. Because there are infinitely many sequences, naive enumeration never terminates.
 
@@ -208,16 +210,16 @@ $$
 
 ![Pullback Ascending Chain and Maximal Safe Scheme: Noetherian stabilization proves safety for all operation sequences at finite word length m₀](../assets/archsig_advent_day03_safe_scheme_chain_en.png)
 
-Try it by hand on an invariant $I_0 = (x - y)$ requiring displayed attack $x$ to equal actual attack $y$:
+Try it by hand on an invariant $I_0 = (x - y)$ requiring displayed attack ${x}$ to equal actual attack ${y}$:
 
-- **Safe operation**: $T(x, y) = (2x,\, x + y)$. Pulling $x - y$ back gives $2x - (x + y) = x - y \in I_0$. The chain stabilizes at **$m_0 = 0$**—proving that if $x = y$ initially, repeating $T$ a million times can never break the invariant.
+- **Safe operation**: $T(x, y) = (2x,\, x + y)$. Pulling $x - y$ back gives $2x - (x + y) = x - y \in I_0$. The chain stabilizes at **$m_0 = 0$**—proving that if $x = y$ initially, repeating ${T}$ a million times can never break the invariant.
 - **Broken operation**: $T(x, y) = (x + 1,\, y + 2)$. Pulling back adds $(x + 1) - (y + 2) = x - y - 1$. Subtracting gives $(x - y) - (x - y - 1) = 1$, collapsing the ideal to the whole ring and proving immediately that *no* initial state survives even one step.
 
 For unguarded polynomial operations (and piecewise polynomial operations with finite control states), stabilization is guaranteed at a finite word length $m_0$, yielding the **maximal safe scheme** of all safe initial states. When operations contain general numeric guards (like `if hp > 10`), uniform finiteness does not hold in general; the engine refuses to approximate, returns `undetermined`, and hands off automatically to **TLA+ (TLC)** for bounded model checking.
 
 #### Deciding When the Space Still Has Holes (Partial Observation Without Guessing)
 
-Reading every line of a large codebase before checking a single rule is unrealistic. When slots remain unobserved (`missing`), the space $M$ is only partially specified—and ArchSig strictly refuses to conflate "unobserved" with `0` or `false`.
+Reading every line of a large codebase before checking a single rule is unrealistic. When slots remain unobserved (`missing`), the space ${M}$ is only partially specified—and ArchSig strictly refuses to conflate "unobserved" with `0` or `false`.
 
 Partial evaluation uses **strong Kleene three-valued logic** (true, false, unknown). On top of that, the engine evaluates a four-level quantifier hierarchy across all possible completions of the missing slots—checking whether *some* completion has a fix, whether *every* completion has a fix, or whether *one single fix* works across all completions. This cleanly separates cases already refuted by known facts (`refuted`) from genuinely open cases (`undetermined`), and in the latter case computes the **minimal set of additional slots to inspect** (minimal hitting sets) to settle the answer.
 
@@ -225,18 +227,18 @@ Partial evaluation uses **strong Kleene three-valued logic** (true, false, unkno
 
 ## 4. The Reveal: Why One Geometry Unifies All Five Problems
 
-Why did all five problems above fit cleanly onto the exact same space $M$? Here are the four formal building blocks of SHIGURE that tie everything together underneath.
+Why did all five problems above fit cleanly onto the exact same space ${M}$? Here are the four formal building blocks of SHIGURE that tie everything together underneath.
 
-### (1) Signature $\Sigma$ and Structure $A$ (Vocabulary and Implementation)
+### (1) Signature $\Sigma$ and Structure ${A}$ (Vocabulary and Implementation)
 
 We first declare what kinds of entities, operations, relations, and quantities exist as a **signature** $\Sigma$, consisting of a set of types (sorts) and four families of declarations:
 
 1. **Total operations** $f : (s_1, \dots, s_n) \to t$ (defined on all inputs)
 2. **Partial operations** $p : (s_1, \dots, s_n) \rightharpoonup t$ (defined only on inputs satisfying a guard or precondition)
-3. **Relations** $r \subseteq (s_1, \dots, s_n)$ (structural constraints or dependencies)
-4. **Quantities** $q : (s_1, \dots, s_n) \to v$ (observed values such as reward points or costs, landing in a value sort $v$)
+3. **Relations** ${r}$ with argument sorts $(s_1, \dots, s_n)$ (structural constraints or dependencies)
+4. **Quantities** $q : (s_1, \dots, s_n) \to v$ (observed values such as reward points or costs, landing in a value sort ${v}$)
 
-Assigning a concrete set (carrier) $X_s(A)$ to each sort $s$ together with concrete maps, partial-operation domains $D_p^A$, and relation subsets yields a **structure** $A$. In engineering terms, the signature is the schema (`*.atoms`), and a structure is a concrete implementation or architectural snapshot.
+Assigning a concrete set (carrier) $X_s(A)$ to each sort ${s}$ together with concrete maps, partial-operation domains $D_p^A$, and relation subsets yields a **structure** ${A}$. For example, ${r}$ is interpreted as a subset $r^A \subseteq X_{s_1}(A) \times \cdots \times X_{s_n}(A)$. In engineering terms, the signature is the schema (`*.atoms`), and a structure is a concrete implementation or architectural snapshot.
 
 ### (2) Law and Model (Formalizing What Must Stay True)
 
@@ -246,13 +248,13 @@ $$
 \iota_\ell \ \vdash_{\Gamma_\ell}\ \chi_\ell
 $$
 
-Letting $I_\ell^A = \{ \gamma \in X_{\Gamma_\ell}(A) \mid A \models \iota_\ell(\gamma) \}$ be the set of inputs satisfying the precondition, structure $A$ satisfies Law $\ell$ ($A \models \ell$) if and only if:
+Letting $I_\ell^A = \{ \gamma \in X_{\Gamma_\ell}(A) \mid A \models \iota_\ell(\gamma) \}$ be the set of inputs satisfying the precondition, structure ${A}$ satisfies Law $\ell$ ($A \models \ell$) if and only if:
 
 $$
 A \models \ell \quad\Longleftrightarrow\quad \forall \gamma \in I_\ell^A,\ A \models \chi_\ell(\gamma)
 $$
 
-Unconditional equational laws (like $x + y + z = B$ or a state-update law $g(p(a, v)) = v$) simply set $\iota_\ell = \top$. A **theory** $\mathbb{T}$ is a signature $\Sigma$ paired with its required Laws, and a **model** is any structure $A$ satisfying all of them.
+Unconditional equational laws (like $x + y + z = B$ or a state-update law $g(p(a, v)) = v$) simply set $\iota_\ell = \top$. A **theory** $\mathbb{T}$ is a signature $\Sigma$ paired with its required Laws, and a **model** is any structure ${A}$ satisfying all of them.
 
 ### (3) Structure-Preserving Morphisms $h : A \to B$ (Changes and Symmetries)
 
@@ -269,7 +271,7 @@ When a model carries a public observation (such as a public API $o_A : X_s(A) \t
 
 For an equational Law $\ell = (\iota_\ell \vdash_{\Gamma_\ell} t = t')$ whose value sort carries a commutative ring, we form its **residual** $\rho_{\ell, A}(\gamma) = \mathrm{ev}_A(t, \gamma) - \mathrm{ev}_A(t', \gamma)$.
 
-Fixing the state structure $S$, assigning a formal variable to each quantity $q_j$ to form a polynomial ring $A_S$, and taking the ideal $I_S = (\rho_\ell(\gamma))$ generated by all required residuals gives the affine scheme $M_S = \mathrm{Spec}(A_S / I_S)$. Then, for *every* commutative coefficient ring ($k$-algebra) $R$, the set $\mathrm{QMod}_S(R)$ of all quantity models over $R$ satisfying the required Laws is in natural bijection with morphisms into $M_S$ (**representability**):
+Fix the state structure ${S}$ and consider polynomial equations whose inputs are determined by ${S}$ alone. Build the polynomial ring $A_S$ with one variable $t_{j,x}$ for each value $q_j(x)$ of a quantity at an input. The ideal $I_S = (\rho_\ell(\gamma))$ generated by all required residuals gives the affine scheme $M_S = \mathrm{Spec}(A_S / I_S)$. Then, for *every* commutative coefficient ring (${k}$-algebra) ${R}$, the set $\mathrm{QMod}_S(R)$ of all quantity models over ${R}$ satisfying the required Laws is in natural bijection with morphisms into $M_S$ (**representability**):
 
 $$
 \mathrm{QMod}_S(R) \ \cong\ \mathrm{Hom}_{k\text{-}\mathrm{Alg}}(A_S / I_S,\, R) \ \cong\ \mathrm{Hom}_k(\mathrm{Spec}\,R,\, M_S)
@@ -279,11 +281,11 @@ Everything we did in Section 3 flows straight out of this single equation:
 
 - Plug in $R = \mathbb{Q}$ to get the **repair space** and **contradiction cofactors** (Section 3.1).
 - Switch to $R = \mathbb{Z}$ or $\mathbb{Z}/p^\alpha\mathbb{Z}$ on the exact same $M_S$ to get **integer solutions and integer obstructions** (Section 3.2).
-- Plug in $R = k[\varepsilon]/(\varepsilon^2)$ on the exact same $M_S$ to distinguish **smooth vs. singular designs** under the next small change (Section 3.3).
+- Plug in $R = k[\varepsilon]/(\varepsilon^2)$ on the exact same $M_S$ to distinguish **which designs can adapt at first order** to the next small change (Section 3.3).
 - Bundle local spaces $M_S$ together with their structure-preserving symmetries to get **multi-PR gluing via stacks** (Section 3.4).
 - Pull the same ideal $I_S$ back through operations to get the **maximal safe scheme**, or leave unobserved slots open to get **minimal observation plans** (Section 3.5).
 
-The moment you declare your Laws, one single geometric object $M_S$ emerges as the universal vessel for every number system $R$ and every structural check. That is why one geometry can compute so many different software engineering problems.
+The moment you declare your Laws, one single geometric object $M_S$ emerges as the universal vessel for every number system ${R}$ and every structural check. That is why one geometry can compute so many different software engineering problems.
 
 ---
 

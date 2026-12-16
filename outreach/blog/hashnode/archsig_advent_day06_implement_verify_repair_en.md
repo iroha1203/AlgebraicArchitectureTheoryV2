@@ -33,7 +33,6 @@ Yesterday on Day 5, we captured the rules for our online RPG's Reward Post (Ques
 In real game backends, reward values live in **master data (JSON/CSV)** rather than hardcoded constants. Suppose the AI agent creates `data/season1_rewards.json` and the claim handler `src/reward_post.ts`:
 
 ```json
-// data/season1_rewards.json
 {
   "season": 1,
   "daily_cap": 1000,
@@ -147,7 +146,13 @@ archsig verify --on h_sol_c29bf6f2ff9d#0 --target RewardRules.within_cap -H
 Summary: all 1 invariant(s) established on `v_design` (1 assignment tuple(s) checked)
 ```
 
-Once applied, record snapshot `v2` and run `archsig diff v1 v2` to confirm the violation is fixed (`invariant_fixed`) with zero regressions (`invariant_regression`).
+After applying the patch, record snapshot `v2`. Since Day 5 also defined `AltRewardRules` for comparison, select the invariant from the design we adopted.
+
+```sh
+archsig diff v_design v2 --target RewardRules.within_cap -H
+```
+
+Look for `invariant_fixed` to confirm that the cap violation is gone.
 
 ---
 

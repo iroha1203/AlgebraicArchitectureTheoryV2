@@ -37,7 +37,6 @@ AI エージェントに機能実装を任せると、コードは一瞬で出�
 ゲーム開発では、報酬額や上限値をコードに直書きせず、**マスターデータ（JSON や CSV）** に外出しするのが一般的です。AI エージェントがマスターデータ `data/season1_rewards.json` と、それを読み込む `src/reward_post.ts` を実装してくれました。
 
 ```json
-// data/season1_rewards.json
 {
   "season": 1,
   "daily_cap": 1000,
@@ -142,7 +141,7 @@ Next Actions (1):
 
 `cap_gold = 1000` を固定したまま、基本報酬を `-100`（`500 G`）にしてボーナス `500 G` を保つ案 `#0` などが、独立した再評価検算（`verified=true`）を通った状態で返ってきます。
 
-AI エージェントはこの候補を人間に提示し、人間が選んだ案を **パッチ適用前に `archsig verify --on h_sol_c29bf6f2ff9d#0` で事前検算** します。
+AI エージェントが提示した候補から人間が案 `#0` を選んだら、パッチを当てる前に次のコマンドで `RewardRules.within_cap` を検算します。
 
 ```sh
 archsig verify --on h_sol_c29bf6f2ff9d#0 --target RewardRules.within_cap -H
@@ -153,7 +152,13 @@ archsig verify --on h_sol_c29bf6f2ff9d#0 --target RewardRules.within_cap -H
 Summary: all 1 invariant(s) established on `v_design` (1 assignment tuple(s) checked)
 ```
 
-事前検算が通ってから `data/season1_rewards.json` を書き換え、新しいスナップショット `v2` を記録して `archsig diff v1 v2` を走らせれば、「違反が解消し（`invariant_fixed`）、他のルールに退行（`invariant_regression`）がない」ことまで一貫して確認できます。
+事前検算が通ったら `data/season1_rewards.json` を書き換え、新しいスナップショット `v2` を記録します。Day 5 の比較用に置いた `AltRewardRules` もあるので、ここでは採用した案の `within_cap` に絞ります。
+
+```sh
+archsig diff v_design v2 --target RewardRules.within_cap -H
+```
+
+`invariant_fixed` が出れば、上限ルールの違反が解消したことを確認できます。
 
 ---
 
@@ -168,7 +173,7 @@ Summary: all 1 invariant(s) established on `v_design` (1 assignment tuple(s) che
 
 ## 5. このワークフローの適用範囲
 
-- **モデル上の検算と実コード確認の区別**: `solve` が返す `verified=true` は、あくまで「記述した Law のモデル上で全制約を満たす」ことの確認です。実コードへパッチを当てた後は、必ずテスト実行と再観測による `verify` で現実のコードと突き合わせます。
+- **モデル上の検算と実コード確認の区別**: `solve` が返す `verified=true` は、あくまで「モデル上で検査対象にした制約を満たす」ことの確認です。実コードへパッチを当てた後は、必ずテスト実行と再観測による `verify` で現実のコードと突き合わせます。
 - **テストコードは観測しない**: `observed` として記録するのは本番の実装コードだけです。テスト用のモックや仮値を混ぜないことで、観測のノイズを防ぎます。
 
 ---
