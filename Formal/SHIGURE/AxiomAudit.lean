@@ -1,3 +1,4 @@
+import Formal.SHIGURE.AxiomAudit.Part4GridLaws
 import Formal.SHIGURE.AxiomAudit.Part4SheafGrid
 import Formal.SHIGURE.AxiomAudit.Part4SheafAxis
 import Formal.SHIGURE.AxiomAudit.Part4WholeContext
