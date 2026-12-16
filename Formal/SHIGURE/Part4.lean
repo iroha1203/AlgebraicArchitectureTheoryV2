@@ -421,5 +421,14 @@ import Formal.SHIGURE.Part4.DoubleDescent.NativeDescentExamples
 import Formal.SHIGURE.Part4.DoubleDescent.NativeDescentInverse
 import Formal.SHIGURE.Part4.DoubleDescent.NativeDescentMaps
 import Formal.SHIGURE.Part4.DoubleDescent.NativeDescentTransition
+import Formal.SHIGURE.Part4.DoubleDescent.NativeObjectEffective
+import Formal.SHIGURE.Part4.DoubleDescent.NativeObjectEquiv
+import Formal.SHIGURE.Part4.DoubleDescent.NativeObjectExample
+import Formal.SHIGURE.Part4.DoubleDescent.NativeObjectLaws
+import Formal.SHIGURE.Part4.DoubleDescent.NativeObjectMatching
+import Formal.SHIGURE.Part4.DoubleDescent.NativeObjectOverlap
+import Formal.SHIGURE.Part4.DoubleDescent.NativeObjectSwap
+import Formal.SHIGURE.Part4.DoubleDescent.NativeObjectTransport
+import Formal.SHIGURE.Part4.DoubleDescent.NativeObjectView
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
