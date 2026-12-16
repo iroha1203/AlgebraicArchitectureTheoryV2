@@ -1030,5 +1030,13 @@ import Formal.SHIGURE.Part4.Ariadne.AdjustmentFace
 import Formal.SHIGURE.Part4.Ariadne.AdjustmentPath
 import Formal.SHIGURE.Part4.Ariadne.AdjustmentScript
 import Formal.SHIGURE.Part4.Ariadne.AdjustmentVertex
+import Formal.SHIGURE.Part4.Ariadne.PieceAction
+import Formal.SHIGURE.Part4.Ariadne.PieceComplex
+import Formal.SHIGURE.Part4.Ariadne.PieceCoordinates
+import Formal.SHIGURE.Part4.Ariadne.PieceData
+import Formal.SHIGURE.Part4.Ariadne.PieceDifferential
+import Formal.SHIGURE.Part4.Ariadne.PieceExample
+import Formal.SHIGURE.Part4.Ariadne.PieceLocality
+import Formal.SHIGURE.Part4.Ariadne.PieceNested
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
