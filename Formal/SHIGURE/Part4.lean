@@ -1250,5 +1250,12 @@ import Formal.SHIGURE.Part4.Ariadne.ConnectExample
 import Formal.SHIGURE.Part4.Ariadne.ConnectLift
 import Formal.SHIGURE.Part4.Ariadne.ConnectTest
 import Formal.SHIGURE.Part4.Ariadne.ConnectValue
+import Formal.SHIGURE.Part4.Ariadne.OmegaData
+import Formal.SHIGURE.Part4.Ariadne.OmegaEquivalence
+import Formal.SHIGURE.Part4.Ariadne.OmegaExample
+import Formal.SHIGURE.Part4.Ariadne.OmegaKernel
+import Formal.SHIGURE.Part4.Ariadne.OmegaRange
+import Formal.SHIGURE.Part4.Ariadne.OmegaTest
+import Formal.SHIGURE.Part4.Ariadne.OmegaValue
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
