@@ -1109,5 +1109,13 @@ import Formal.SHIGURE.Part4.Ariadne.RigidExample
 import Formal.SHIGURE.Part4.Ariadne.RigidForward
 import Formal.SHIGURE.Part4.Ariadne.RigidGroupoid
 import Formal.SHIGURE.Part4.Ariadne.RigidObjects
+import Formal.SHIGURE.Part4.Ariadne.RestrictApplication
+import Formal.SHIGURE.Part4.Ariadne.RestrictBack
+import Formal.SHIGURE.Part4.Ariadne.RestrictCompletion
+import Formal.SHIGURE.Part4.Ariadne.RestrictCompletionExample
+import Formal.SHIGURE.Part4.Ariadne.RestrictData
+import Formal.SHIGURE.Part4.Ariadne.RestrictDiagram
+import Formal.SHIGURE.Part4.Ariadne.RestrictExample
+import Formal.SHIGURE.Part4.Ariadne.RestrictStrict
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
