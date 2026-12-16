@@ -391,5 +391,17 @@ import Formal.SHIGURE.Part4.DeformationsObstructions.FirstOrderRow
 import Formal.SHIGURE.Part4.DeformationsObstructions.FirstOrderScale
 import Formal.SHIGURE.Part4.DeformationsObstructions.FirstOrderSemantic
 import Formal.SHIGURE.Part4.DeformationsObstructions.FirstOrderTaylor
+import Formal.SHIGURE.Part4.DeformationsObstructions.JacobianStalkAxes
+import Formal.SHIGURE.Part4.DeformationsObstructions.JacobianStalkCriterion
+import Formal.SHIGURE.Part4.DeformationsObstructions.JacobianStalkDimension
+import Formal.SHIGURE.Part4.DeformationsObstructions.JacobianStalkHypersurface
+import Formal.SHIGURE.Part4.DeformationsObstructions.JacobianStalkJet
+import Formal.SHIGURE.Part4.DeformationsObstructions.JacobianStalkLinear
+import Formal.SHIGURE.Part4.DeformationsObstructions.JacobianStalkLocalization
+import Formal.SHIGURE.Part4.DeformationsObstructions.JacobianStalkMap
+import Formal.SHIGURE.Part4.DeformationsObstructions.JacobianStalkPowers
+import Formal.SHIGURE.Part4.DeformationsObstructions.JacobianStalkRelations
+import Formal.SHIGURE.Part4.DeformationsObstructions.JacobianStalkResidual
+import Formal.SHIGURE.Part4.DeformationsObstructions.JacobianStalkSurjection
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
