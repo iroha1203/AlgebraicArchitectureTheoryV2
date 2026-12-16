@@ -495,5 +495,11 @@ import Formal.SHIGURE.Part4.DoubleDescent.DomainCoverMaps
 import Formal.SHIGURE.Part4.DoubleDescent.DomainCoverRestriction
 import Formal.SHIGURE.Part4.DoubleDescent.DomainCoverUnary
 import Formal.SHIGURE.Part4.DoubleDescent.DomainCoverValid
+import Formal.SHIGURE.Part4.DoubleDescent.DomainLawsCombined
+import Formal.SHIGURE.Part4.DoubleDescent.DomainLawsExample
+import Formal.SHIGURE.Part4.DoubleDescent.DomainLawsFamily
+import Formal.SHIGURE.Part4.DoubleDescent.DomainLawsInclusion
+import Formal.SHIGURE.Part4.DoubleDescent.DomainLawsIso
+import Formal.SHIGURE.Part4.DoubleDescent.DomainLawsPull
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
