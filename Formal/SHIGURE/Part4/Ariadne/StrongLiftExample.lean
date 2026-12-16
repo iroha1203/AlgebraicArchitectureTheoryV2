@@ -71,4 +71,13 @@ theorem not_injective [Nontrivial G] :
     (target_unique G _ _)
   exact hg (congrArg arrow e)
 
+/-- For the constant projection the same edge fails the strong property:
+the identity of its source would have to factor through the new object. -/
+theorem not_strong_const :
+    ¬ Strong ((Functor.const (WithTerminal (SingleObj G))).obj (source G)) (edge G) := by
+  intro h
+  obtain ⟨f, _⟩ := Strong.factor h (𝟙 (source G)) (𝟙 (source G))
+    (by simp)
+  exact (f : PEmpty).elim
+
 end SHIGURE.Ariadne.TerminalExample

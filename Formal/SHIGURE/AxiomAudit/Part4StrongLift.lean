@@ -38,6 +38,7 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Ariadne.TerminalExample.source_comm,
   SHIGURE.Ariadne.TerminalExample.target_unique,
   SHIGURE.Ariadne.TerminalExample.not_injective,
+  SHIGURE.Ariadne.TerminalExample.not_strong_const,
   SHIGURE.Ariadne.Strong.factor,
   SHIGURE.Ariadne.Strong.cancel,
   SHIGURE.Ariadne.Strong.comp,

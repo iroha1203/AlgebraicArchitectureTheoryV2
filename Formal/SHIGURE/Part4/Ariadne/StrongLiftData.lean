@@ -29,7 +29,7 @@ abbrev Vertical (F : E ⥤ B) (X : E) := (F.mapAut X).ker
 /-- The arrow underlying a vertical automorphism. -/
 abbrev arrow {F : E ⥤ B} (a : Vertical F X) : X ⟶ X := a.val.hom
 
-/-- The membership equation on actual arrows. -/
+/-- Simplify the projected arrow of a vertical automorphism to the identity. -/
 @[simp] theorem map_arrow {F : E ⥤ B} (a : Vertical F X) : F.map (arrow a) = 𝟙 _ :=
   congrArg (fun b : Aut (F.obj X) => b.hom) (show F.mapAut X a.val = 1 from a.property)
 
