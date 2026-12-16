@@ -1296,5 +1296,17 @@ import Formal.SHIGURE.Part4.Ariadne.PartitionMask
 import Formal.SHIGURE.Part4.Ariadne.PartitionRegion
 import Formal.SHIGURE.Part4.Ariadne.PartitionTest
 import Formal.SHIGURE.Part4.Ariadne.PartitionValues
+import Formal.SHIGURE.Part4.Ariadne.FiberActual
+import Formal.SHIGURE.Part4.Ariadne.FiberCoordinate
+import Formal.SHIGURE.Part4.Ariadne.FiberData
+import Formal.SHIGURE.Part4.Ariadne.FiberExample
+import Formal.SHIGURE.Part4.Ariadne.FiberFunctor
+import Formal.SHIGURE.Part4.Ariadne.FiberGroupoid
+import Formal.SHIGURE.Part4.Ariadne.FiberInverse
+import Formal.SHIGURE.Part4.Ariadne.FiberLabels
+import Formal.SHIGURE.Part4.Ariadne.FiberLoop
+import Formal.SHIGURE.Part4.Ariadne.FiberMove
+import Formal.SHIGURE.Part4.Ariadne.FiberRecover
+import Formal.SHIGURE.Part4.Ariadne.FiberTest
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
