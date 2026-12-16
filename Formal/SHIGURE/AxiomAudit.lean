@@ -1,5 +1,6 @@
 import Formal.SHIGURE.AxiomAudit.Part4TensorGridLaws
 import Formal.SHIGURE.AxiomAudit.Part4TensorGrid
+import Formal.SHIGURE.AxiomAudit.Part4Rigid
 import Formal.SHIGURE.AxiomAudit.Part4Shape
 import Formal.SHIGURE.AxiomAudit.Part4Change
 import Formal.SHIGURE.AxiomAudit.Part4Classify

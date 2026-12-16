@@ -1099,5 +1099,15 @@ import Formal.SHIGURE.Part4.Ariadne.ShapeNaturality
 import Formal.SHIGURE.Part4.Ariadne.ShapeRead
 import Formal.SHIGURE.Part4.Ariadne.ShapeRecovery
 import Formal.SHIGURE.Part4.Ariadne.ShapeUnique
+import Formal.SHIGURE.Part4.Ariadne.RigidBack
+import Formal.SHIGURE.Part4.Ariadne.RigidComparison
+import Formal.SHIGURE.Part4.Ariadne.RigidData
+import Formal.SHIGURE.Part4.Ariadne.RigidEdge
+import Formal.SHIGURE.Part4.Ariadne.RigidEdgeExample
+import Formal.SHIGURE.Part4.Ariadne.RigidEquivalence
+import Formal.SHIGURE.Part4.Ariadne.RigidExample
+import Formal.SHIGURE.Part4.Ariadne.RigidForward
+import Formal.SHIGURE.Part4.Ariadne.RigidGroupoid
+import Formal.SHIGURE.Part4.Ariadne.RigidObjects
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
