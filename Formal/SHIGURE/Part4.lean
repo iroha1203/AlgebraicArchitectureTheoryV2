@@ -1238,5 +1238,11 @@ import Formal.SHIGURE.Part4.Ariadne.StrictifyExample
 import Formal.SHIGURE.Part4.Ariadne.StrictifyGauge
 import Formal.SHIGURE.Part4.Ariadne.StrictifyNecessary
 import Formal.SHIGURE.Part4.Ariadne.StrictifyTest
+import Formal.SHIGURE.Part4.Ariadne.GapClass
+import Formal.SHIGURE.Part4.Ariadne.GapComparison
+import Formal.SHIGURE.Part4.Ariadne.GapCriterion
+import Formal.SHIGURE.Part4.Ariadne.GapData
+import Formal.SHIGURE.Part4.Ariadne.GapExample
+import Formal.SHIGURE.Part4.Ariadne.GapTest
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
