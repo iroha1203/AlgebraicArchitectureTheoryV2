@@ -1165,5 +1165,11 @@ import Formal.SHIGURE.Part4.Ariadne.RuleRecordPresentation
 import Formal.SHIGURE.Part4.Ariadne.RuleRecordRules
 import Formal.SHIGURE.Part4.Ariadne.RuleRecordTest
 import Formal.SHIGURE.Part4.Ariadne.RuleRecordTransport
+import Formal.SHIGURE.Part4.Ariadne.FromActionData
+import Formal.SHIGURE.Part4.Ariadne.FromActionEquivalence
+import Formal.SHIGURE.Part4.Ariadne.FromActionExample
+import Formal.SHIGURE.Part4.Ariadne.FromActionForget
+import Formal.SHIGURE.Part4.Ariadne.FromActionSolution
+import Formal.SHIGURE.Part4.Ariadne.FromActionTest
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
