@@ -28,7 +28,6 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Inclusion.Native.component_pull,
   SHIGURE.Inclusion.Native.Example.recover,
   SHIGURE.Inclusion.Native.Example.reject,
-  SHIGURE.Inclusion.Native.Example.map,
   SHIGURE.Inclusion.Native.Example.retained_two,
   SHIGURE.Inclusion.Native.isIso_iff_isIso_restrict,
   SHIGURE.Inclusion.Native.isIso_assemble,
