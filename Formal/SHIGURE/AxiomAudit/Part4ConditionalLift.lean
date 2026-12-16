@@ -5,6 +5,7 @@ import Formal.SHIGURE.Part4.DeformationsObstructions.ConditionalLiftCoordinate
 import Formal.SHIGURE.Part4.DeformationsObstructions.ConditionalLiftCriterion
 import Formal.SHIGURE.Part4.DeformationsObstructions.ConditionalLiftEndpoint
 import Formal.SHIGURE.Part4.DeformationsObstructions.ConditionalLiftExamples
+import Formal.SHIGURE.Part4.DeformationsObstructions.ConditionalLiftMarkedTest
 import Formal.SHIGURE.Part4.DeformationsObstructions.ConditionalLiftNatural
 import Formal.SHIGURE.Part4.DeformationsObstructions.ConditionalLiftPoints
 import Formal.SHIGURE.Part4.DeformationsObstructions.ConditionalLiftSigma
@@ -45,6 +46,7 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.ConditionalLift.onePoint,
   SHIGURE.ConditionalLift.noTwo,
   SHIGURE.ConditionalLift.contrast,
+  SHIGURE.ConditionalLift.MarkedTest.marked_contrast,
   SHIGURE.ConditionalLift.endpointLifts_val,
   SHIGURE.ConditionalLift.endpointLifts_natural,
   SHIGURE.ConditionalLift.reduce_iff,
