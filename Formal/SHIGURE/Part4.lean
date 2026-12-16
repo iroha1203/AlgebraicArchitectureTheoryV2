@@ -828,5 +828,15 @@ import Formal.SHIGURE.Part4.DoubleDescent.CoeffRestrictionPieces
 import Formal.SHIGURE.Part4.DoubleDescent.CoeffRestrictionPolynomial
 import Formal.SHIGURE.Part4.DoubleDescent.CoeffRestrictionPull
 import Formal.SHIGURE.Part4.DoubleDescent.CoeffRestrictionStrong
+import Formal.SHIGURE.Part4.DoubleDescent.PolyAxisBase
+import Formal.SHIGURE.Part4.DoubleDescent.PolyAxisBundles
+import Formal.SHIGURE.Part4.DoubleDescent.PolyAxisCover
+import Formal.SHIGURE.Part4.DoubleDescent.PolyAxisEdge
+import Formal.SHIGURE.Part4.DoubleDescent.PolyAxisExample
+import Formal.SHIGURE.Part4.DoubleDescent.PolyAxisExchange
+import Formal.SHIGURE.Part4.DoubleDescent.PolyAxisFamilyExample
+import Formal.SHIGURE.Part4.DoubleDescent.PolyAxisIdentity
+import Formal.SHIGURE.Part4.DoubleDescent.PolyAxisMaps
+import Formal.SHIGURE.Part4.DoubleDescent.PolyAxisTests
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
