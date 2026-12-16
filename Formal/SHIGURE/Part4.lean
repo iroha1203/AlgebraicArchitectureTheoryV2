@@ -920,5 +920,10 @@ import Formal.SHIGURE.Part4.DoubleDescent.TensorGridLawsIntermediate
 import Formal.SHIGURE.Part4.DoubleDescent.TensorGridLawsOrders
 import Formal.SHIGURE.Part4.DoubleDescent.TensorGridLawsSupports
 import Formal.SHIGURE.Part4.DoubleDescent.TensorGridLawsUnique
+import Formal.SHIGURE.Part4.DoubleDescent.LocalFlatData
+import Formal.SHIGURE.Part4.DoubleDescent.LocalFlatExample
+import Formal.SHIGURE.Part4.DoubleDescent.LocalFlatMaps
+import Formal.SHIGURE.Part4.DoubleDescent.LocalFlatUnit
+import Formal.SHIGURE.Part4.DoubleDescent.LocalFlatUniversal
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
