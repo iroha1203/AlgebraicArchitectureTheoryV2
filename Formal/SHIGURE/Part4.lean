@@ -912,5 +912,13 @@ import Formal.SHIGURE.Part4.DoubleDescent.TensorGridFaces
 import Formal.SHIGURE.Part4.DoubleDescent.TensorGridTests
 import Formal.SHIGURE.Part4.DoubleDescent.TensorGridTwistExample
 import Formal.SHIGURE.Part4.DoubleDescent.TensorGridZariski
+import Formal.SHIGURE.Part4.DoubleDescent.TensorGridLawsComparison
+import Formal.SHIGURE.Part4.DoubleDescent.TensorGridLawsData
+import Formal.SHIGURE.Part4.DoubleDescent.TensorGridLawsEquations
+import Formal.SHIGURE.Part4.DoubleDescent.TensorGridLawsExample
+import Formal.SHIGURE.Part4.DoubleDescent.TensorGridLawsIntermediate
+import Formal.SHIGURE.Part4.DoubleDescent.TensorGridLawsOrders
+import Formal.SHIGURE.Part4.DoubleDescent.TensorGridLawsSupports
+import Formal.SHIGURE.Part4.DoubleDescent.TensorGridLawsUnique
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/

@@ -1,3 +1,4 @@
+import Formal.SHIGURE.AxiomAudit.Part4TensorGridLaws
 import Formal.SHIGURE.AxiomAudit.Part4TensorGrid
 import Formal.SHIGURE.AxiomAudit.Part4TensorAxes
 import Formal.SHIGURE.AxiomAudit.Part4TensorRetain
