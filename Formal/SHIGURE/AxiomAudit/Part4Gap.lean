@@ -25,6 +25,7 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Ariadne.Gap.overlapClass,
   SHIGURE.Ariadne.Gap.reident_iff,
   SHIGURE.Ariadne.Gap.between,
+  SHIGURE.Ariadne.Gap.d0_eq_between_iff,
   SHIGURE.Ariadne.Gap.closed,
   SHIGURE.Ariadne.Gap.z,
   SHIGURE.Ariadne.Gap.z_eq,

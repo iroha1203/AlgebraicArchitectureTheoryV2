@@ -17,12 +17,8 @@ theorem arrow_iff (A B : LocalRepair H P U) :
     Nonempty (A ⟶ B) ↔ ∃ v, LocalKernel.d0 P U R v = between A B := by
   constructor
   · rintro ⟨f⟩
-    refine ⟨f.vertex, ?_⟩
-    unfold between
-    rw [f.translate.target, add_sub_cancel_left]
-    rfl
+    exact ⟨f.vertex, (d0_eq_between_iff A B f.vertex).mpr f.translate.target⟩
   · rintro ⟨v, h⟩
-    refine ⟨(localReidentEquiv A B).symm ⟨v, ?_⟩⟩
-    rw [h, between, add_comm, sub_add_cancel]
+    exact ⟨(localReidentEquiv A B).symm ⟨v, (d0_eq_between_iff A B v).mp h⟩⟩
 
 end SHIGURE.Ariadne.Gap

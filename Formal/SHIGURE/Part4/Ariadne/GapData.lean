@@ -23,6 +23,13 @@ variable {V : Type u} [Quiver.{v} V] {E : Type w} [Category.{t} E]
 def between (A B : LocalRepair H P U) : LocalKernel.C1 P U R :=
   B.solve.h - A.solve.h
 
+/-- The vertex equation for the difference is exactly the target condition
+on a translation between the two prescribed solutions of Theorem 11.6. -/
+theorem d0_eq_between_iff (A B : LocalRepair H P U) (v : LocalKernel.C0 P U R) :
+    LocalKernel.d0 P U R v = between A B ↔
+      B.solve.h = A.solve.h + LocalKernel.d0 P U R v := by
+  rw [between, eq_sub_iff_add_eq, add_comm, eq_comm]
+
 /-- The two copies of the local defect cancel. -/
 theorem closed (A B : LocalRepair H P U) :
     LocalKernel.d1 P U R (between A B) = 0 := by
