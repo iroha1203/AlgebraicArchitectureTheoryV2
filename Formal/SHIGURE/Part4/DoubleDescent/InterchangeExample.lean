@@ -24,7 +24,7 @@ def labels : Grid (ZariskiSheaf S × ZariskiSheaf S) (ZariskiSheaf S × ZariskiS
 theorem compare (e : two S ≅ two S) :
     (labels S).Mixed (X := (two S, two S)) ((Iso.refl _).prod e) (Iso.refl _) ↔
       (edges S e).Mixed := by
-  rw [mixed_iff]
+  rw [MixedSquare.Example.mixed_iff]
   change 𝟙 _ ≫ 𝟙 _ ≫ e.hom ≫ 𝟙 _ = (𝟙 _ ≫ 𝟙 _ ≫ 𝟙 _) ≫ 𝟙 _ ↔ _
   simp [eq_comm]
 
@@ -32,7 +32,7 @@ theorem compare (e : two S ≅ two S) :
 theorem contrast (x : S) :
     (labels S).Mixed (X := (two S, two S)) ((Iso.refl _).prod (Iso.refl (two S))) (Iso.refl _) ∧
     ¬ (labels S).Mixed (X := (two S, two S)) ((Iso.refl _).prod (swap S)) (Iso.refl _) := by
-  rw [compare, compare, mixed_iff, mixed_iff]
+  rw [compare, compare, MixedSquare.Example.mixed_iff, MixedSquare.Example.mixed_iff]
   exact ⟨rfl, (swap_ne _ x).symm⟩
 
 end SHIGURE.Transition.Grid.Example
