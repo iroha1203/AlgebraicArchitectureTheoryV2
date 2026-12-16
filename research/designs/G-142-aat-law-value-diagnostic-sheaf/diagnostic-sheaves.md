@@ -85,7 +85,7 @@ g^{-1}(p_{\sigma,\ell})_*\underline\Lambda
 
 各 `ℓ` について `S` のpartition `π_ℓ` を取り、全体を `π` とする。各blockの代表を選び、同block内の全 `f_(ℓ,s)−f_(ℓ,t)` を零、異なるblock代表間の全差をunitとするlocally closed subscheme `B_π` を作る。差の有限積のprincipal openと、有限生成idealの閉部分の交差である。
 
-各scheme点では残留体での値の等号が一意のpartitionを与える。従って `|B_π|` は互いに素で全 `|B|` を覆う有限分割となる。これは点集合の分割であり、冪零方向を異なる層別schemeへ自動的に分けるものではない。
+各scheme点では剰余体での値の等号が一意のpartitionを与える。従って `|B_π|` は互いに素で全 `|B|` を覆う有限分割となる。これは点集合の分割であり、冪零方向を異なる層別schemeへ自動的に分けるものではない。
 
 `B_π` 上で、各cellに現れるblockの共通値を `a_B`、その重複度を `m_B` とすれば
 

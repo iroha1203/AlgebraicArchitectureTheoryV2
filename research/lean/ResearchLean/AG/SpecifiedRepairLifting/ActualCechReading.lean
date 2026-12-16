@@ -1,5 +1,5 @@
 import ResearchLean.AG.SpecifiedRepairLifting.ActualCechLifting
-/-! # 元の reading 射から指定補正の可換平方を生成する
+/-! # 元の reading 射から指定補正の可換正方形を生成する
 
 Implementation notes: 実 Čech 側は既存の次数0・1の pullback を使い、
 次数2以上の空添字に対する一意な射を用いる。診断側は独立に生成された
@@ -103,7 +103,7 @@ theorem actualCoefficient0_reading (a : (P.faceEmptyCechComplex V).Cn 0) :
       (P.presentationPullback0 M (P.faceEmptyCechCochain0Equiv V a)))) = _
   rw [AddEquiv.apply_symm_apply]
   exact P.coefficientCochain0_presentationPullback M ha hb _
-/-- 元の reading と独立診断 reading が同じ実比較の可換平方を与える。 -/
+/-- 元の reading と独立診断 reading が同じ実比較の可換正方形を与える。 -/
 theorem actualReading_square :
     actualComparison P V ha ≫ diagnosticNativeMap (M.generatedComparisonHom laws ha hb) =
       actualReadingMap P V W M ≫ actualComparison P W hb := by

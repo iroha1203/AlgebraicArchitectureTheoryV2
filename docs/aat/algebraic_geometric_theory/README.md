@@ -20,7 +20,7 @@ Algebraic Architecture Theory（AAT）は、Atom と Law によって意味の�
 - [第VII部 再構成と有限決定](#第vii部-再構成と有限決定)：第22–24章。
 - [付録A 正の論理の導出と健全性](appendix_a_positive_logic.md)：理論解釈に用いる正の論理の導出規則と健全性。
 - [付録B 係数・アフィン構成・descent](appendix_b_coefficients_and_descent.md)：第II部で用いる係数変更、アフィン構成、および局所からの組み立て。
-- [付録C 関係・解消・逆極限・整数障害](appendix_c_homological_constructions.md)：余接複体、正則列と形式的滑らかさ、導来逆極限、Tor と交差、整数修復の有限算術判定、調和レギュレータ、Fittingイデアルと単純根。
+- [付録C 関係・分解・逆極限・整数障害](appendix_c_homological_constructions.md)：余接複体、正則列と形式的滑らかさ、導来逆極限、Tor と交差、整数修復の有限算術判定、調和レギュレータ、Fittingイデアルと単純根。
 - [付録D 有限根スキーム・診断次元・降下](appendix_d_finite_roots_and_stalks.md)：診断次元の原始実現、幾何点の茎、スペクトル根診断の降下と選択。
 - [付録E 変更経路・移行幅・費用](appendix_e_change_paths_and_costs.md)：移行の一時資源、有限グラフの最適語、時間を含む局所費用合成と全比較の再構成。
 

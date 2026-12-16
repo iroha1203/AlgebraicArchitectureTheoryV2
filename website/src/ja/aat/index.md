@@ -27,7 +27,7 @@ Algebraic Architecture Theory（AAT）は、Atom と Law によって意味の�
 - [共通記号](notation/)：対象、写像、係数、文脈に用いる記号の一覧と使い分け。
 - [付録A 正の論理の導出と健全性](appendix-a-positive-logic/)：理論解釈に用いる正の論理の導出規則と健全性。
 - [付録B 係数・アフィン構成・descent](appendix-b-coefficients-and-descent/)：第II部で用いる係数変更、アフィン構成、および局所からの組み立て。
-- [付録C 関係・解消・逆極限・整数障害](appendix-c-homological-constructions/)：余接複体、正則列と形式的滑らかさ、導来逆極限、$\mathrm{Tor}$ と交差、整数修復の有限算術判定、調和レギュレータ、Fitting イデアルと単純根。
+- [付録C 関係・分解・逆極限・整数障害](appendix-c-homological-constructions/)：余接複体、正則列と形式的滑らかさ、導来逆極限、$\mathrm{Tor}$ と交差、整数修復の有限算術判定、調和レギュレータ、Fitting イデアルと単純根。
 - [付録D 有限根スキーム・診断次元・降下](appendix-d-finite-roots-and-stalks/)：診断次元の原始実現、幾何点の茎、スペクトル根診断の降下と選択。
 - [付録E 変更経路・移行幅・費用](appendix-e-change-paths-and-costs/)：移行の一時資源、有限グラフの最適語、時間を含む局所費用合成と全比較の再構成。
 - [関連研究と新規性](related-work/)：institution、層の意味論、contextuality、抽象解釈、関手的データ移送、lens、sketch 等との位置づけと比較。

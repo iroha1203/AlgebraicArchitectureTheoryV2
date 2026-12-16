@@ -224,7 +224,7 @@ h_{\rm out}\mu_e=\mu'_e(h_{v_1}\otimes\cdots\otimes h_{v_r})
 
 を課す。その成分idealの閉部分schemeは、任意test上でまさに `Mod_P` の全Homを表す。0入力では右辺のtensorは恒等なので選択値保存の式になる。matrixの行列式をinvertしていないため、非単射・非全射も含む。
 
-identityは単位matrix、合成はmatrix積。上の保存式を二段に代入すれば合成保存が従い、単位・結合はmatrixの等式である。有限projective Homのbase changeと式の係数変更から全環射に自然である。自己同型に限定したopen部分がP4のinertiaであり、商stackの同型だけでこの全Homを置き換えていない。
+identityは単位行列、合成はmatrix積。上の保存式を二段に代入すれば合成保存が従い、単位・結合はmatrixの等式である。有限projective Homのbase changeと式の係数変更から全環射に自然である。自己同型に限定したopen部分がP4のinertiaであり、商stackの同型だけでこの全Homを置き換えていない。
 
 ## 定理 P6 — 図式・比較・評価の成分表示
 
