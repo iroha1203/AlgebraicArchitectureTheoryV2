@@ -430,5 +430,11 @@ import Formal.SHIGURE.Part4.DoubleDescent.NativeObjectOverlap
 import Formal.SHIGURE.Part4.DoubleDescent.NativeObjectSwap
 import Formal.SHIGURE.Part4.DoubleDescent.NativeObjectTransport
 import Formal.SHIGURE.Part4.DoubleDescent.NativeObjectView
+import Formal.SHIGURE.Part4.DoubleDescent.SupportCoverExample
+import Formal.SHIGURE.Part4.DoubleDescent.SupportCoverPrimitives
+import Formal.SHIGURE.Part4.DoubleDescent.SupportCoverReferences
+import Formal.SHIGURE.Part4.DoubleDescent.SupportCoverTranslation
+import Formal.SHIGURE.Part4.DoubleDescent.SupportCoverTranslationExample
+import Formal.SHIGURE.Part4.DoubleDescent.SupportCoverWitness
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
