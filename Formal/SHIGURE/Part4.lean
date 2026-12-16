@@ -689,5 +689,10 @@ import Formal.SHIGURE.Part4.DoubleDescent.LayeredCoverPolynomial
 import Formal.SHIGURE.Part4.DoubleDescent.LayeredCoverTensor
 import Formal.SHIGURE.Part4.DoubleDescent.LayeredCoverTests
 import Formal.SHIGURE.Part4.DoubleDescent.LayeredCoverTransport
+import Formal.SHIGURE.Part4.DoubleDescent.SheafNerveComparison
+import Formal.SHIGURE.Part4.DoubleDescent.SheafNerveData
+import Formal.SHIGURE.Part4.DoubleDescent.SheafNerveEquivalence
+import Formal.SHIGURE.Part4.DoubleDescent.SheafNerveExample
+import Formal.SHIGURE.Part4.DoubleDescent.SheafNerveTransport
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
