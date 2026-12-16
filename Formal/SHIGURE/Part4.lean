@@ -938,5 +938,16 @@ import Formal.SHIGURE.Part4.DoubleDescent.SumObservationExample
 import Formal.SHIGURE.Part4.DoubleDescent.SumObservationNative
 import Formal.SHIGURE.Part4.DoubleDescent.SumObservationRestriction
 import Formal.SHIGURE.Part4.DoubleDescent.SumObservationSupports
+import Formal.SHIGURE.Part4.DoubleDescent.DiagramDescentCompletion
+import Formal.SHIGURE.Part4.DoubleDescent.DiagramDescentData
+import Formal.SHIGURE.Part4.DoubleDescent.DiagramDescentExample
+import Formal.SHIGURE.Part4.DoubleDescent.DiagramDescentExchange
+import Formal.SHIGURE.Part4.DoubleDescent.DiagramDescentVertices
+import Formal.SHIGURE.Part4.DoubleDescent.MarkedDescentData
+import Formal.SHIGURE.Part4.DoubleDescent.MarkedDescentEquivalence
+import Formal.SHIGURE.Part4.DoubleDescent.MarkedDescentExample
+import Formal.SHIGURE.Part4.DoubleDescent.MarkedDescentExchange
+import Formal.SHIGURE.Part4.DoubleDescent.MarkedDescentFull
+import Formal.SHIGURE.Part4.DoubleDescent.MarkedDescentLift
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
