@@ -20,7 +20,7 @@ theorem local_square (i j : cover.Index) {W : DeclarationContext P}
       (DeclarationContext.res b).map (localIso cover A j).hom ≫ (A.iso i j a b).hom := by
   change eqToHom (((global cover A).restrict_comp (cover.subset j) b).trans
     ((global cover A).restrict_comp (cover.subset i) a).symm) ≫ _ = _
-  simp only [localIso, Iso.trans_hom, eqToIso.hom, Functor.map_comp, eqToHom_map,
+  simp only [localIso_hom, Functor.map_comp, eqToHom_map,
     Category.assoc, aligned_square, eqToHom_trans_assoc]
 
 /-- The global native model realizes the specified descent datum up to

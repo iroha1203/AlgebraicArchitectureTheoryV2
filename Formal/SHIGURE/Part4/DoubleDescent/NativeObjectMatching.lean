@@ -23,7 +23,7 @@ theorem aligned_square :
   have h := strict_hom (across cover A a b) (aligned_eq cover A a b)
     (same_sort cover A a b) (across_sort cover A a b)
   rw [← h]
-  simp [across]
+  simp [across_hom]
   exact congrArg (_ ≫ ·) (Category.comp_id _).symm
 
 /-- The hypotheses of Chapter 3 now hold for objects. -/
@@ -43,5 +43,9 @@ theorem global_piece (i : cover.Index) :
 def localIso (i : cover.Index) :
     (global cover A).restrict (cover.subset i) ≅ pieceModel cover A i :=
   eqToIso (global_piece cover A i) ≪≫ chart cover A i
+
+/-- Forward comparison between a global restriction and the specified model. -/
+theorem localIso_hom (i : cover.Index) :
+    (localIso cover A i).hom = eqToHom (global_piece cover A i) ≫ (chart cover A i).hom := rfl
 
 end SHIGURE.Inclusion.Native

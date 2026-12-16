@@ -34,6 +34,27 @@ def across : (aligned cover A j).restrict b ≅ (aligned cover A i).restrict a :
   (DeclarationContext.res b).mapIso (chart cover A j) ≪≫ A.iso i j a b ≪≫
     ((DeclarationContext.res a).mapIso (chart cover A i)).symm
 
+/-- Forward map of the comparison in the aligned coordinates. -/
+theorem across_hom :
+    (across cover A a b).hom =
+      (DeclarationContext.res b).map (chart cover A j).hom ≫ (A.iso i j a b).hom ≫
+        (DeclarationContext.res a).map (chart cover A i).inv := rfl
+
+/-- Reading a retained point first forgets selection and then changes coordinates. -/
+theorem readCarrier_apply (M : Models U) (X : P.signature.SortType → Type u)
+    (e : ∀ s, Declaration.sort s ∈ U.declarations → X s ≃ M.obj.carrier s)
+    (s : P.signature.SortType) (hs : Declaration.sort s ∈ U.declarations)
+    (x : selectedCarrier U X s) :
+    readCarrier M X e s hs x = e s hs (selectedMap U X s hs x) := rfl
+
+/-- Evaluate an overlap component before and after the restriction casts. -/
+theorem component_apply {V : DeclarationContext P} {M : Models U} {N : Models V}
+    {c : W ≤ U} {d : W ≤ V} (f : M.restrict c ⟶ N.restrict d)
+    (s : P.signature.SortType) (hs : Declaration.sort s ∈ W.declarations)
+    (x : M.obj.carrier s) :
+    component f s hs x = cast (N.obj.restrict_carrier d hs) (Models.onSort f s hs
+      (cast (M.obj.restrict_carrier c hs).symm x)) := rfl
+
 /-- After transport both sides retain precisely the same carrier. -/
 theorem same_sort (s : P.signature.SortType) (hs : Declaration.sort s ∈ W.declarations) :
     ((aligned cover A j).restrict b).obj.carrier s = ((aligned cover A i).restrict a).obj.carrier s :=
@@ -47,10 +68,9 @@ theorem across_sort (s : P.signature.SortType) (hs : Declaration.sort s ∈ W.de
     (x : ((aligned cover A j).restrict b).obj.carrier s) :
     Models.onSort (across cover A a b).hom s hs x = cast (same_sort cover A a b s hs) x := by
   have h := transition_eq cover A s a b hs
-  simp only [across, chart, Iso.trans_hom, Iso.symm_hom, Functor.mapIso_hom,
-    Functor.mapIso_inv, Models.comp_onSort, res_onSort, transportIso_hom_onSort,
+  simp only [across_hom, chart, Models.comp_onSort, res_onSort, transportIso_hom_onSort,
     transportIso_inv_onSort, readCarrier, selectedMap_apply, cast_cast]
-  simp only [component] at h
+  simp only [component_apply] at h
   rw [← h, ← identify_symm]
   simp
 
