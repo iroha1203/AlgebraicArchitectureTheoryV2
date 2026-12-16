@@ -1148,5 +1148,13 @@ import Formal.SHIGURE.Part4.Ariadne.ActiveInitial
 import Formal.SHIGURE.Part4.Ariadne.ActiveMap
 import Formal.SHIGURE.Part4.Ariadne.ActiveRegular
 import Formal.SHIGURE.Part4.Ariadne.ActiveTest
+import Formal.SHIGURE.Part4.Ariadne.ActionLawArrows
+import Formal.SHIGURE.Part4.Ariadne.ActionLawData
+import Formal.SHIGURE.Part4.Ariadne.ActionLawExample
+import Formal.SHIGURE.Part4.Ariadne.ActionLawFaces
+import Formal.SHIGURE.Part4.Ariadne.ActionLawObjects
+import Formal.SHIGURE.Part4.Ariadne.ActionLawSquare
+import Formal.SHIGURE.Part4.Ariadne.ActionLawSupport
+import Formal.SHIGURE.Part4.Ariadne.ActionLawTest
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
