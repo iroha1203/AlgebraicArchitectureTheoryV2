@@ -1023,5 +1023,12 @@ import Formal.SHIGURE.Part4.Ariadne.PastingPositive
 import Formal.SHIGURE.Part4.Ariadne.PastingScript
 import Formal.SHIGURE.Part4.Ariadne.PastingStep
 import Formal.SHIGURE.Part4.Ariadne.PastingSuffix
+import Formal.SHIGURE.Part4.Ariadne.AdjustmentDefect
+import Formal.SHIGURE.Part4.Ariadne.AdjustmentEdge
+import Formal.SHIGURE.Part4.Ariadne.AdjustmentExample
+import Formal.SHIGURE.Part4.Ariadne.AdjustmentFace
+import Formal.SHIGURE.Part4.Ariadne.AdjustmentPath
+import Formal.SHIGURE.Part4.Ariadne.AdjustmentScript
+import Formal.SHIGURE.Part4.Ariadne.AdjustmentVertex
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
