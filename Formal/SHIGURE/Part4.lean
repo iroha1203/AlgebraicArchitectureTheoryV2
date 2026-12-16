@@ -972,5 +972,19 @@ import Formal.SHIGURE.Part4.DoubleDescent.PrimitiveLocalRuleExample
 import Formal.SHIGURE.Part4.DoubleDescent.PrimitiveLocalRules
 import Formal.SHIGURE.Part4.DoubleDescent.PrimitiveLocalTransport
 import Formal.SHIGURE.Part4.DoubleDescent.PrimitiveLocalWitness
+import Formal.SHIGURE.Part4.DoubleDescent.RealizedLocalChange
+import Formal.SHIGURE.Part4.DoubleDescent.RealizedLocalCompletion
+import Formal.SHIGURE.Part4.DoubleDescent.RealizedLocalConditional
+import Formal.SHIGURE.Part4.DoubleDescent.RealizedLocalCopy
+import Formal.SHIGURE.Part4.DoubleDescent.RealizedLocalEndpoint
+import Formal.SHIGURE.Part4.DoubleDescent.RealizedLocalExample
+import Formal.SHIGURE.Part4.DoubleDescent.RealizedLocalExchange
+import Formal.SHIGURE.Part4.DoubleDescent.RealizedLocalInput
+import Formal.SHIGURE.Part4.DoubleDescent.RealizedLocalLaw
+import Formal.SHIGURE.Part4.DoubleDescent.RealizedLocalPolynomial
+import Formal.SHIGURE.Part4.DoubleDescent.RealizedLocalSheaf
+import Formal.SHIGURE.Part4.DoubleDescent.RealizedLocalTensor
+import Formal.SHIGURE.Part4.DoubleDescent.RealizedLocalUnit
+import Formal.SHIGURE.Part4.DoubleDescent.RealizedLocalUnits
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
