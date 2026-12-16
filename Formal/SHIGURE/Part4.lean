@@ -630,5 +630,11 @@ import Formal.SHIGURE.Part4.DoubleDescent.PolyBridgeRead
 import Formal.SHIGURE.Part4.DoubleDescent.PolyBridgeSquare
 import Formal.SHIGURE.Part4.DoubleDescent.PolyBridgeTests
 import Formal.SHIGURE.Part4.DoubleDescent.PolyBridgeWrite
+import Formal.SHIGURE.Part4.DoubleDescent.PolySupportComparison
+import Formal.SHIGURE.Part4.DoubleDescent.PolySupportExample
+import Formal.SHIGURE.Part4.DoubleDescent.PolySupportLocalExample
+import Formal.SHIGURE.Part4.DoubleDescent.PolySupportRestriction
+import Formal.SHIGURE.Part4.DoubleDescent.PolySupportScalar
+import Formal.SHIGURE.Part4.DoubleDescent.PolySupportWritten
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
