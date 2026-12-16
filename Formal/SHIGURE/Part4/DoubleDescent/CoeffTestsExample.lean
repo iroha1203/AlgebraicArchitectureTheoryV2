@@ -2,7 +2,7 @@ import Formal.SHIGURE.Part4.DoubleDescent.CoeffTestsEquations
 import Formal.SHIGURE.Part4.DoubleDescent.CoeffNerveExample
 import Formal.SHIGURE.Part4.DoubleDescent.EdgeTestsIdentity
 
-/-! # Detecting the forbidden swap on the diagonal of Example 10.5 -/
+/-! # Diagonal normalization using the two labels of Example 10.5 -/
 
 noncomputable section
 namespace SHIGURE.CoeffPairs.Nerve.Example
