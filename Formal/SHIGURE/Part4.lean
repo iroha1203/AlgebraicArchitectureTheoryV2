@@ -1180,5 +1180,12 @@ import Formal.SHIGURE.Part4.Ariadne.CarriedOps
 import Formal.SHIGURE.Part4.Ariadne.CarriedPhysical
 import Formal.SHIGURE.Part4.Ariadne.CarriedTest
 import Formal.SHIGURE.Part4.Ariadne.CarriedTriples
+import Formal.SHIGURE.Part4.Ariadne.SectionsData
+import Formal.SHIGURE.Part4.Ariadne.SectionsExact
+import Formal.SHIGURE.Part4.Ariadne.SectionsExample
+import Formal.SHIGURE.Part4.Ariadne.SectionsExtension
+import Formal.SHIGURE.Part4.Ariadne.SectionsFamily
+import Formal.SHIGURE.Part4.Ariadne.SectionsPair
+import Formal.SHIGURE.Part4.Ariadne.SectionsTest
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
