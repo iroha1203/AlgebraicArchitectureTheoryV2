@@ -1,3 +1,4 @@
+import Formal.SHIGURE.AxiomAudit.Part4CoeffTests
 import Formal.SHIGURE.AxiomAudit.Part4FiniteOrder
 import Formal.SHIGURE.AxiomAudit.Part4SelectAxis
 import Formal.SHIGURE.AxiomAudit.Part4EdgeTests

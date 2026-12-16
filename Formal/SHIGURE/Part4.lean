@@ -750,5 +750,13 @@ import Formal.SHIGURE.Part4.DoubleDescent.FiniteOrderSequence
 import Formal.SHIGURE.Part4.DoubleDescent.FiniteOrderStep
 import Formal.SHIGURE.Part4.DoubleDescent.FiniteOrderSystem
 import Formal.SHIGURE.Part4.DoubleDescent.FiniteOrderUniqueness
+import Formal.SHIGURE.Part4.DoubleDescent.CoeffTestsDetection
+import Formal.SHIGURE.Part4.DoubleDescent.CoeffTestsDomainExample
+import Formal.SHIGURE.Part4.DoubleDescent.CoeffTestsEdge
+import Formal.SHIGURE.Part4.DoubleDescent.CoeffTestsEquations
+import Formal.SHIGURE.Part4.DoubleDescent.CoeffTestsExample
+import Formal.SHIGURE.Part4.DoubleDescent.CoeffTestsPolynomial
+import Formal.SHIGURE.Part4.DoubleDescent.CoeffTestsProduct
+import Formal.SHIGURE.Part4.DoubleDescent.CoeffTestsTensor
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
