@@ -1364,5 +1364,15 @@ import Formal.SHIGURE.Part4.Ariadne.RegionalObjects
 import Formal.SHIGURE.Part4.Ariadne.RegionalScope
 import Formal.SHIGURE.Part4.Ariadne.RegionalTest
 import Formal.SHIGURE.Part4.Ariadne.RegionalUnionTest
+import Formal.SHIGURE.Part4.Ariadne.ReassembleCoordinates
+import Formal.SHIGURE.Part4.Ariadne.ReassembleData
+import Formal.SHIGURE.Part4.Ariadne.ReassembleEquivalence
+import Formal.SHIGURE.Part4.Ariadne.ReassembleExample
+import Formal.SHIGURE.Part4.Ariadne.ReassembleFull
+import Formal.SHIGURE.Part4.Ariadne.ReassembleMaps
+import Formal.SHIGURE.Part4.Ariadne.ReassembleObjects
+import Formal.SHIGURE.Part4.Ariadne.ReassembleRegion
+import Formal.SHIGURE.Part4.Ariadne.ReassembleScope
+import Formal.SHIGURE.Part4.Ariadne.ReassembleTest
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
