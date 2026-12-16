@@ -1,6 +1,11 @@
 import Formal.SHIGURE.Part4.DoubleDescent.PolyExchangeValues
 
-/-! # Base change of the two primitive fields of the polynomial realization -/
+/-! # Base change of the two primitive fields of the polynomial realization in Setting 10.1
+
+The total polynomial fragment has prescribed ranks and degree bounds.
+The two formulas compute the fields needed for the comparison of
+Definition 10.4 along an arbitrary coefficient map.
+-/
 
 noncomputable section
 namespace SHIGURE.PolyBridge
@@ -14,7 +19,7 @@ variable {P : PrimitivePresentation.{u}} {U V : DeclarationContext P}
 open SheafBridge (includeSort inclusion)
 variable (A : Whole r b S U)
 
-/-- Pull a total operation at its own declared profile, with all repeated positions. -/
+/-- For Definition 10.4 pull a total operation at its own declared profile, with all repeated positions. -/
 theorem pull_total (p : Total U) :
     ((decompose (A.pullback f)).value (.total p.val) p.property).val =
       pullOperation f (fun s => A.str.carrier (includeSort (inside p.property) s))
@@ -25,7 +30,7 @@ theorem pull_total (p : Total U) :
     (congrArg Arity.inputs ((inclusion (inside p.property)).totalArity
       ⟨p.val, SheafBridge.retained _⟩)) (A.str.total p)
 
-/-- The same exchange for quantities, in particular for a designated element. -/
+/-- The exchange of Definition 10.4 for quantities, in particular for a designated element. -/
 theorem pull_quantity (p : Quantity U) :
     ((decompose (A.pullback f)).value (.quantity p.val) p.property).val =
       pullOperation f (fun s => A.str.carrier (includeSort (inside p.property) s))
