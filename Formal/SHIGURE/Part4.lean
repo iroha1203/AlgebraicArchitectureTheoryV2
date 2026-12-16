@@ -1308,5 +1308,15 @@ import Formal.SHIGURE.Part4.Ariadne.FiberLoop
 import Formal.SHIGURE.Part4.Ariadne.FiberMove
 import Formal.SHIGURE.Part4.Ariadne.FiberRecover
 import Formal.SHIGURE.Part4.Ariadne.FiberTest
+import Formal.SHIGURE.Part4.Ariadne.AssemblyCharts
+import Formal.SHIGURE.Part4.Ariadne.AssemblyCompare
+import Formal.SHIGURE.Part4.Ariadne.AssemblyData
+import Formal.SHIGURE.Part4.Ariadne.AssemblyEdgeTest
+import Formal.SHIGURE.Part4.Ariadne.AssemblyExample
+import Formal.SHIGURE.Part4.Ariadne.AssemblyFamily
+import Formal.SHIGURE.Part4.Ariadne.AssemblyGroupoid
+import Formal.SHIGURE.Part4.Ariadne.AssemblyRead
+import Formal.SHIGURE.Part4.Ariadne.AssemblyScope
+import Formal.SHIGURE.Part4.Ariadne.AssemblyVertexTest
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
