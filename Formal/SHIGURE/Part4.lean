@@ -1117,5 +1117,15 @@ import Formal.SHIGURE.Part4.Ariadne.RestrictData
 import Formal.SHIGURE.Part4.Ariadne.RestrictDiagram
 import Formal.SHIGURE.Part4.Ariadne.RestrictExample
 import Formal.SHIGURE.Part4.Ariadne.RestrictStrict
+import Formal.SHIGURE.Part4.Ariadne.MovedComparison
+import Formal.SHIGURE.Part4.Ariadne.MovedCompletion
+import Formal.SHIGURE.Part4.Ariadne.MovedConjugation
+import Formal.SHIGURE.Part4.Ariadne.MovedConstruction
+import Formal.SHIGURE.Part4.Ariadne.MovedData
+import Formal.SHIGURE.Part4.Ariadne.MovedEquivalence
+import Formal.SHIGURE.Part4.Ariadne.MovedExample
+import Formal.SHIGURE.Part4.Ariadne.MovedGroupoid
+import Formal.SHIGURE.Part4.Ariadne.MovedRecovery
+import Formal.SHIGURE.Part4.Ariadne.MovedVertical
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
