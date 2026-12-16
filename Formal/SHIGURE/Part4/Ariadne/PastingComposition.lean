@@ -15,6 +15,18 @@ variable {K : Cells V} {R : Selection p q X} (H : Frame K R)
 
 variable {a b d : Path x y} (c : Script K.toFaces a b) (e : Script K.toFaces b d)
 
+/-- The whole comparison, like each individual rewrite, commutes with
+every kernel action at the final vertex in Lemma 11.3. -/
+theorem paste_central {a b : Path x y} (c : Script K.toFaces a b) (d : R.A y) :
+    R.act d ≫ arrow (H.paste c) = arrow (H.paste c) ≫ R.act d := by
+  induction c with
+  | nil =>
+    change R.act d ≫ 𝟙 _ = 𝟙 _ ≫ R.act d
+    simp
+  | cons c e ih =>
+    rw [paste, arrow_mul, ← Category.assoc, ih, Category.assoc, H.move_central,
+      Category.assoc]
+
 /-- Composition of actual comparisons follows the order of application. -/
 theorem paste_comp :
     H.paste (@Path.comp _ (K.toFaces.steps x y) _ _ _ c e) = H.paste e * H.paste c := by

@@ -21,6 +21,7 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Ariadne.Frame.paste_eq_iff,
   SHIGURE.Ariadne.Frame.coherent_iff,
   SHIGURE.Ariadne.Frame.closed,
+  SHIGURE.Ariadne.Frame.paste_central,
   SHIGURE.Ariadne.Frame.paste_comp,
   SHIGURE.Ariadne.Frame.total_comp,
   SHIGURE.Ariadne.Selection.C2,
