@@ -1171,5 +1171,14 @@ import Formal.SHIGURE.Part4.Ariadne.FromActionExample
 import Formal.SHIGURE.Part4.Ariadne.FromActionForget
 import Formal.SHIGURE.Part4.Ariadne.FromActionSolution
 import Formal.SHIGURE.Part4.Ariadne.FromActionTest
+import Formal.SHIGURE.Part4.Ariadne.CarriedConstraint
+import Formal.SHIGURE.Part4.Ariadne.CarriedData
+import Formal.SHIGURE.Part4.Ariadne.CarriedExample
+import Formal.SHIGURE.Part4.Ariadne.CarriedGamma
+import Formal.SHIGURE.Part4.Ariadne.CarriedModels
+import Formal.SHIGURE.Part4.Ariadne.CarriedOps
+import Formal.SHIGURE.Part4.Ariadne.CarriedPhysical
+import Formal.SHIGURE.Part4.Ariadne.CarriedTest
+import Formal.SHIGURE.Part4.Ariadne.CarriedTriples
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
