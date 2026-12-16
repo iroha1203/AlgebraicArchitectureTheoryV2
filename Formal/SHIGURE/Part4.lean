@@ -454,5 +454,14 @@ import Formal.SHIGURE.Part4.DoubleDescent.PolyCoverInverses
 import Formal.SHIGURE.Part4.DoubleDescent.PolyCoverPrimitives
 import Formal.SHIGURE.Part4.DoubleDescent.PolyCoverRecoveryExample
 import Formal.SHIGURE.Part4.DoubleDescent.PolyCoverZariski
+import Formal.SHIGURE.Part4.DoubleDescent.TensorCoverAssembly
+import Formal.SHIGURE.Part4.DoubleDescent.TensorCoverCarriers
+import Formal.SHIGURE.Part4.DoubleDescent.TensorCoverEffective
+import Formal.SHIGURE.Part4.DoubleDescent.TensorCoverEquivalence
+import Formal.SHIGURE.Part4.DoubleDescent.TensorCoverExample
+import Formal.SHIGURE.Part4.DoubleDescent.TensorCoverMaps
+import Formal.SHIGURE.Part4.DoubleDescent.TensorCoverModels
+import Formal.SHIGURE.Part4.DoubleDescent.TensorCoverOperations
+import Formal.SHIGURE.Part4.DoubleDescent.TensorCoverRecoveryExample
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/

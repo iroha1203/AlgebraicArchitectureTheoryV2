@@ -1,3 +1,4 @@
+import Formal.SHIGURE.AxiomAudit.Part4TensorCover
 import Formal.SHIGURE.AxiomAudit.Part4PolyCover
 import Formal.SHIGURE.AxiomAudit.Part4CoeffPairs
 import Formal.SHIGURE.AxiomAudit.Part4SupportCover
