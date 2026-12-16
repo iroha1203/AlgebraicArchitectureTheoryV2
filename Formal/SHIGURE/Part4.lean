@@ -532,5 +532,14 @@ import Formal.SHIGURE.Part4.DoubleDescent.DeclGluePatch
 import Formal.SHIGURE.Part4.DoubleDescent.DeclGlueRecovered
 import Formal.SHIGURE.Part4.DoubleDescent.DeclGlueRestricted
 import Formal.SHIGURE.Part4.DoubleDescent.DeclGlueTransport
+import Formal.SHIGURE.Part4.DoubleDescent.SheafDeclArrow
+import Formal.SHIGURE.Part4.DoubleDescent.SheafDeclChange
+import Formal.SHIGURE.Part4.DoubleDescent.SheafDeclExample
+import Formal.SHIGURE.Part4.DoubleDescent.SheafDeclMove
+import Formal.SHIGURE.Part4.DoubleDescent.SheafDeclPredicates
+import Formal.SHIGURE.Part4.DoubleDescent.SheafDeclRules
+import Formal.SHIGURE.Part4.DoubleDescent.SheafDeclSquares
+import Formal.SHIGURE.Part4.DoubleDescent.SheafDeclTuple
+import Formal.SHIGURE.Part4.DoubleDescent.SheafDeclValue
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
