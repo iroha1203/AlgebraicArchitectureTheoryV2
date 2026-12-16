@@ -1257,5 +1257,12 @@ import Formal.SHIGURE.Part4.Ariadne.OmegaKernel
 import Formal.SHIGURE.Part4.Ariadne.OmegaRange
 import Formal.SHIGURE.Part4.Ariadne.OmegaTest
 import Formal.SHIGURE.Part4.Ariadne.OmegaValue
+import Formal.SHIGURE.Part4.Ariadne.IntegrateChoice
+import Formal.SHIGURE.Part4.Ariadne.IntegrateCriterion
+import Formal.SHIGURE.Part4.Ariadne.IntegrateData
+import Formal.SHIGURE.Part4.Ariadne.IntegrateDefect
+import Formal.SHIGURE.Part4.Ariadne.IntegrateExample
+import Formal.SHIGURE.Part4.Ariadne.IntegrateIndependence
+import Formal.SHIGURE.Part4.Ariadne.IntegrateTest
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
