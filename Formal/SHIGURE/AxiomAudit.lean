@@ -1,3 +1,4 @@
+import Formal.SHIGURE.AxiomAudit.Part4SheafBridge
 import Formal.SHIGURE.AxiomAudit.Part4SheafDecl
 import Formal.SHIGURE.AxiomAudit.Part4DeclGlue
 import Formal.SHIGURE.AxiomAudit.Part4DeclFields
