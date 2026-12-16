@@ -774,5 +774,14 @@ import Formal.SHIGURE.Part4.DoubleDescent.WholeContextPolynomial
 import Formal.SHIGURE.Part4.DoubleDescent.WholeContextSheaf
 import Formal.SHIGURE.Part4.DoubleDescent.WholeContextTensor
 import Formal.SHIGURE.Part4.DoubleDescent.WholeContextTests
+import Formal.SHIGURE.Part4.DoubleDescent.SheafAxisBase
+import Formal.SHIGURE.Part4.DoubleDescent.SheafAxisCounit
+import Formal.SHIGURE.Part4.DoubleDescent.SheafAxisCover
+import Formal.SHIGURE.Part4.DoubleDescent.SheafAxisEdge
+import Formal.SHIGURE.Part4.DoubleDescent.SheafAxisExample
+import Formal.SHIGURE.Part4.DoubleDescent.SheafAxisExchange
+import Formal.SHIGURE.Part4.DoubleDescent.SheafAxisGlobal
+import Formal.SHIGURE.Part4.DoubleDescent.SheafAxisSlots
+import Formal.SHIGURE.Part4.DoubleDescent.SheafAxisTests
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
