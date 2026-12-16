@@ -57,7 +57,8 @@ theorem coord_spec (e : Edge V) :
 
 /-- These coordinates recover the original lifts. -/
 theorem newLift_coord (e : Edge V) : R.newLift A.coord e = A.lift e := by
-  rw [Selection.newLift, A.coord_spec, inv_mul_cancel_right]
+  change R.iota (A.coord e) * R.lift e = A.lift e
+  rw [A.coord_spec, inv_mul_cancel_right]
 
 /-- They also recover the original edge operations. -/
 theorem adjusted_coord : R.adjusted A.coord = A.op := by

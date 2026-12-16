@@ -25,7 +25,8 @@ theorem Selection.square_edge_iff (R : Selection p q X) (h k : R.C1) (b : R.C0)
   have transport : R.base e ≫ R.act (R.edgeRho e (b e.1)) = R.act (b e.1) ≫ R.base e :=
     R.edge_spec e (b e.1)
   have hl : Strong p (R.base e) := Strong.first (R.base_strong e) (R.base_projected e)
-  unfold Selection.adjusted
+  change (R.base e ≫ R.act (h e)) ≫ R.act (b e.2.1) =
+    R.act (b e.1) ≫ R.base e ≫ R.act (k e) ↔ _
   rw [Category.assoc, ← Category.assoc (R.act (b e.1)), ← transport, Category.assoc,
     ← R.act_add, ← R.act_add, R.d0_edge, ← add_sub_assoc, eq_sub_iff_add_eq,
     add_comm (h e) (b e.2.1)]

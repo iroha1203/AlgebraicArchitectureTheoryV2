@@ -26,7 +26,8 @@ theorem Selection.adjusted_eq_base (R : Selection p q X) (h : R.C1) (e : Edge V)
     rw [R.act_zero, Category.comp_id]
     exact a
   · intro a
-    rw [Selection.adjusted, a, R.act_zero, Category.comp_id]
+    change R.base e ≫ R.act (h e) = R.base e
+    rw [a, R.act_zero, Category.comp_id]
 
 /-- The forward construction from an allowed solution to actual repair data. -/
 def Solution.realize (A : Solution H L S) : Repair H L S where
