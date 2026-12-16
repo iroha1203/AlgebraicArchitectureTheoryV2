@@ -1194,5 +1194,13 @@ import Formal.SHIGURE.Part4.Ariadne.LocalKernelExample
 import Formal.SHIGURE.Part4.Ariadne.LocalKernelNested
 import Formal.SHIGURE.Part4.Ariadne.LocalKernelProjection
 import Formal.SHIGURE.Part4.Ariadne.LocalKernelRestriction
+import Formal.SHIGURE.Part4.Ariadne.MayerComponents
+import Formal.SHIGURE.Part4.Ariadne.MayerCoordinates
+import Formal.SHIGURE.Part4.Ariadne.MayerCriterion
+import Formal.SHIGURE.Part4.Ariadne.MayerData
+import Formal.SHIGURE.Part4.Ariadne.MayerDegrees
+import Formal.SHIGURE.Part4.Ariadne.MayerExact
+import Formal.SHIGURE.Part4.Ariadne.MayerExample
+import Formal.SHIGURE.Part4.Ariadne.MayerTest
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
