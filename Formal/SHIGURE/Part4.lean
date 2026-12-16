@@ -1140,5 +1140,13 @@ import Formal.SHIGURE.Part4.Ariadne.FaithImage
 import Formal.SHIGURE.Part4.Ariadne.FaithInclusion
 import Formal.SHIGURE.Part4.Ariadne.FaithPoints
 import Formal.SHIGURE.Part4.Ariadne.FaithTest
+import Formal.SHIGURE.Part4.Ariadne.ActiveCategory
+import Formal.SHIGURE.Part4.Ariadne.ActiveComparison
+import Formal.SHIGURE.Part4.Ariadne.ActiveData
+import Formal.SHIGURE.Part4.Ariadne.ActiveExample
+import Formal.SHIGURE.Part4.Ariadne.ActiveInitial
+import Formal.SHIGURE.Part4.Ariadne.ActiveMap
+import Formal.SHIGURE.Part4.Ariadne.ActiveRegular
+import Formal.SHIGURE.Part4.Ariadne.ActiveTest
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
