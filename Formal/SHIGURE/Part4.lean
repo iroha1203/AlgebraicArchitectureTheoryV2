@@ -615,5 +615,11 @@ import Formal.SHIGURE.Part4.DoubleDescent.TensorSupportLocalExample
 import Formal.SHIGURE.Part4.DoubleDescent.TensorSupportPrimitive
 import Formal.SHIGURE.Part4.DoubleDescent.TensorSupportRestriction
 import Formal.SHIGURE.Part4.DoubleDescent.TensorSupportWritten
+import Formal.SHIGURE.Part4.DoubleDescent.PolyDeclChange
+import Formal.SHIGURE.Part4.DoubleDescent.PolyDeclExample
+import Formal.SHIGURE.Part4.DoubleDescent.PolyDeclField
+import Formal.SHIGURE.Part4.DoubleDescent.PolyDeclRank
+import Formal.SHIGURE.Part4.DoubleDescent.PolyDeclRecovery
+import Formal.SHIGURE.Part4.DoubleDescent.PolyDeclRules
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/

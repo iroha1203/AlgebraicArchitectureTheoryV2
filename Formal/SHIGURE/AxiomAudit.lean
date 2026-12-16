@@ -1,3 +1,4 @@
+import Formal.SHIGURE.AxiomAudit.Part4PolyDecl
 import Formal.SHIGURE.AxiomAudit.Part4TensorSupport
 import Formal.SHIGURE.AxiomAudit.Part4TensorBridge
 import Formal.SHIGURE.AxiomAudit.Part4TensorDecl
