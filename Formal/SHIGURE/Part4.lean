@@ -463,5 +463,11 @@ import Formal.SHIGURE.Part4.DoubleDescent.TensorCoverMaps
 import Formal.SHIGURE.Part4.DoubleDescent.TensorCoverModels
 import Formal.SHIGURE.Part4.DoubleDescent.TensorCoverOperations
 import Formal.SHIGURE.Part4.DoubleDescent.TensorCoverRecoveryExample
+import Formal.SHIGURE.Part4.DoubleDescent.TensorLawsBundles
+import Formal.SHIGURE.Part4.DoubleDescent.TensorLawsEquivalence
+import Formal.SHIGURE.Part4.DoubleDescent.TensorLawsExample
+import Formal.SHIGURE.Part4.DoubleDescent.TensorLawsModels
+import Formal.SHIGURE.Part4.DoubleDescent.TensorLawsRank
+import Formal.SHIGURE.Part4.DoubleDescent.TensorLawsRestriction
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
