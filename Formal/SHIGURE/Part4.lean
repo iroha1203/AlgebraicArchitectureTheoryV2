@@ -1231,5 +1231,12 @@ import Formal.SHIGURE.Part4.Ariadne.BinaryMove
 import Formal.SHIGURE.Part4.Ariadne.BinaryPair
 import Formal.SHIGURE.Part4.Ariadne.BinaryStrict
 import Formal.SHIGURE.Part4.Ariadne.BinaryTest
+import Formal.SHIGURE.Part4.Ariadne.StrictifyAgreement
+import Formal.SHIGURE.Part4.Ariadne.StrictifyData
+import Formal.SHIGURE.Part4.Ariadne.StrictifyDescent
+import Formal.SHIGURE.Part4.Ariadne.StrictifyExample
+import Formal.SHIGURE.Part4.Ariadne.StrictifyGauge
+import Formal.SHIGURE.Part4.Ariadne.StrictifyNecessary
+import Formal.SHIGURE.Part4.Ariadne.StrictifyTest
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
