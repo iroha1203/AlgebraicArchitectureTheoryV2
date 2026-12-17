@@ -1,5 +1,6 @@
 import Formal.SHIGURE.AxiomAudit.Part4TensorGridLaws
 import Formal.SHIGURE.AxiomAudit.Part4TensorGrid
+import Formal.SHIGURE.AxiomAudit.Part4FaceQuotient
 import Formal.SHIGURE.AxiomAudit.Part4Transversal
 import Formal.SHIGURE.AxiomAudit.Part4Restore
 import Formal.SHIGURE.AxiomAudit.Part4Demand
