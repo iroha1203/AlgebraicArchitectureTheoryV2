@@ -1956,5 +1956,9 @@ import Formal.SHIGURE.Part4.Ariadne.LoopDivideDiff
 import Formal.SHIGURE.Part4.Ariadne.LoopDivideOperations
 import Formal.SHIGURE.Part4.Ariadne.LoopDivideRead
 import Formal.SHIGURE.Part4.Ariadne.LoopDivideRecovery
+import Formal.SHIGURE.Part4.Ariadne.LoopFixedArrows
+import Formal.SHIGURE.Part4.Ariadne.LoopFixedData
+import Formal.SHIGURE.Part4.Ariadne.LoopFixedFailure
+import Formal.SHIGURE.Part4.Ariadne.LoopFixedTable
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/

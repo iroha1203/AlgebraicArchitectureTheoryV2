@@ -1,5 +1,6 @@
 import Formal.SHIGURE.AxiomAudit.Part4TensorGridLaws
 import Formal.SHIGURE.AxiomAudit.Part4TensorGrid
+import Formal.SHIGURE.AxiomAudit.Part4LoopFixed
 import Formal.SHIGURE.AxiomAudit.Part4LoopDivide
 import Formal.SHIGURE.AxiomAudit.Part4LoopInput
 import Formal.SHIGURE.AxiomAudit.Part4CyclePull
