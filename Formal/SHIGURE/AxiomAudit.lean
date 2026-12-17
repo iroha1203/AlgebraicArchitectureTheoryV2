@@ -1,5 +1,6 @@
 import Formal.SHIGURE.AxiomAudit.Part4TensorGridLaws
 import Formal.SHIGURE.AxiomAudit.Part4TensorGrid
+import Formal.SHIGURE.AxiomAudit.Part4SequenceCech
 import Formal.SHIGURE.AxiomAudit.Part4SequenceClass
 import Formal.SHIGURE.AxiomAudit.Part4SequenceLocal
 import Formal.SHIGURE.AxiomAudit.Part4CellCoverQuasi
