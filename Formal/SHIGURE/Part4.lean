@@ -1556,5 +1556,19 @@ import Formal.SHIGURE.Part4.Ariadne.RenameEdge
 import Formal.SHIGURE.Part4.Ariadne.RenameExample
 import Formal.SHIGURE.Part4.Ariadne.RenameFace
 import Formal.SHIGURE.Part4.Ariadne.RenamePath
+import Formal.SHIGURE.Part4.Ariadne.ExportedData
+import Formal.SHIGURE.Part4.Ariadne.ExportedEdges
+import Formal.SHIGURE.Part4.Ariadne.ExportedExample
+import Formal.SHIGURE.Part4.Ariadne.ExportedExternal
+import Formal.SHIGURE.Part4.Ariadne.ExportedRead
+import Formal.SHIGURE.Part4.Ariadne.ExportedVertices
+import Formal.SHIGURE.Part4.Ariadne.ExposeCandidate
+import Formal.SHIGURE.Part4.Ariadne.ExposeCompose
+import Formal.SHIGURE.Part4.Ariadne.ExposeData
+import Formal.SHIGURE.Part4.Ariadne.ExposeExample
+import Formal.SHIGURE.Part4.Ariadne.ExposeExternal
+import Formal.SHIGURE.Part4.Ariadne.ExposeForward
+import Formal.SHIGURE.Part4.Ariadne.ExposeRead
+import Formal.SHIGURE.Part4.Ariadne.ExposeStrict
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
