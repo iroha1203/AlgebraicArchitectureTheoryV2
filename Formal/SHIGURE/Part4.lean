@@ -1502,5 +1502,15 @@ import Formal.SHIGURE.Part4.Ariadne.TransversalMinimal
 import Formal.SHIGURE.Part4.Ariadne.TransversalRepair
 import Formal.SHIGURE.Part4.Ariadne.TransversalSeparate
 import Formal.SHIGURE.Part4.Ariadne.TransversalZero
+import Formal.SHIGURE.Part4.Ariadne.FaceQuotientAdditive
+import Formal.SHIGURE.Part4.Ariadne.FaceQuotientClasses
+import Formal.SHIGURE.Part4.Ariadne.FaceQuotientComparison
+import Formal.SHIGURE.Part4.Ariadne.FaceQuotientData
+import Formal.SHIGURE.Part4.Ariadne.FaceQuotientDifferential
+import Formal.SHIGURE.Part4.Ariadne.FaceQuotientExample
+import Formal.SHIGURE.Part4.Ariadne.FaceQuotientLinear
+import Formal.SHIGURE.Part4.Ariadne.FaceQuotientObstruction
+import Formal.SHIGURE.Part4.Ariadne.FaceQuotientSign
+import Formal.SHIGURE.Part4.Ariadne.FaceQuotientTest
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
