@@ -1922,5 +1922,10 @@ import Formal.SHIGURE.Part4.Ariadne.CycleClassClasses
 import Formal.SHIGURE.Part4.Ariadne.CycleClassData
 import Formal.SHIGURE.Part4.Ariadne.CycleClassMoves
 import Formal.SHIGURE.Part4.Ariadne.CycleClassRepresent
+import Formal.SHIGURE.Part4.Ariadne.CycleTableCounts
+import Formal.SHIGURE.Part4.Ariadne.CycleTableGroups
+import Formal.SHIGURE.Part4.Ariadne.CycleTableObjects
+import Formal.SHIGURE.Part4.Ariadne.CycleTableShear
+import Formal.SHIGURE.Part4.Ariadne.CycleTableStraight
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
