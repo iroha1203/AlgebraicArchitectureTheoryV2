@@ -2143,5 +2143,28 @@ import Formal.SHIGURE.Part4.Ariadne.ReplacementVectorData
 import Formal.SHIGURE.Part4.Ariadne.ReplacementVectorLaws
 import Formal.SHIGURE.Part4.Ariadne.ReplacementVectorRead
 import Formal.SHIGURE.Part4.Ariadne.ReplacementVectorTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.CechCoverCoefficients
+import Formal.SHIGURE.Part4.DeformationsObstructions.CechCoverData
+import Formal.SHIGURE.Part4.DeformationsObstructions.CechCoverFaces
+import Formal.SHIGURE.Part4.DeformationsObstructions.CechCoverFinite
+import Formal.SHIGURE.Part4.DeformationsObstructions.CechCoverTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.CechCoverVertex
+import Formal.SHIGURE.Part4.DeformationsObstructions.CechDiffClass
+import Formal.SHIGURE.Part4.DeformationsObstructions.CechDiffComplex
+import Formal.SHIGURE.Part4.DeformationsObstructions.CechDiffData
+import Formal.SHIGURE.Part4.DeformationsObstructions.CechDiffLow
+import Formal.SHIGURE.Part4.DeformationsObstructions.CechDiffMap
+import Formal.SHIGURE.Part4.DeformationsObstructions.CechDiffSigns
+import Formal.SHIGURE.Part4.DeformationsObstructions.CechDiffSquare
+import Formal.SHIGURE.Part4.DeformationsObstructions.CechDiffTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.CechLiftClass
+import Formal.SHIGURE.Part4.DeformationsObstructions.CechLiftData
+import Formal.SHIGURE.Part4.DeformationsObstructions.CechLiftDifference
+import Formal.SHIGURE.Part4.DeformationsObstructions.CechLiftGlobal
+import Formal.SHIGURE.Part4.DeformationsObstructions.CechLiftMatching
+import Formal.SHIGURE.Part4.DeformationsObstructions.CechLiftRestrict
+import Formal.SHIGURE.Part4.DeformationsObstructions.CechLiftTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.CechLiftTranslate
+import Formal.SHIGURE.Part4.DeformationsObstructions.CechLiftTriple
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
