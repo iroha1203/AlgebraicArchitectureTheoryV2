@@ -1800,5 +1800,11 @@ import Formal.SHIGURE.Part4.Ariadne.SubdivisionDualExample
 import Formal.SHIGURE.Part4.Ariadne.SubdivisionDualLists
 import Formal.SHIGURE.Part4.Ariadne.SubdivisionDualMinimal
 import Formal.SHIGURE.Part4.Ariadne.SubdivisionDualSupport
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionLocalData
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionLocalEquiv
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionLocalExample
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionLocalFace
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionLocalPadding
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionLocalSolutions
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
