@@ -1,6 +1,7 @@
 import Formal.SHIGURE.Part4.Ariadne.AffineBasisFace
 import Formal.SHIGURE.Part4.Ariadne.AffineDiffEdge
 import Formal.SHIGURE.Part4.Ariadne.AffineDiffVertex
+import Formal.SHIGURE.Part4.Ariadne.ScopeData
 
 /-! # Equations on primitive affine tables in Theorem 11.13
 
@@ -10,7 +11,7 @@ A row of corrections has one vector per named edge. The vertex test is
 on all edges, including forbidden ones. Thus a vector stabilizing all
 operations is retained as a morphism. Neither type needs a chosen
 solution, bases, an enumeration of paths, or a decision procedure.
- -/
+-/
 
 noncomputable section
 namespace SHIGURE.Ariadne.AffineTower
