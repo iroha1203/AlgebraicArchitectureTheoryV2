@@ -1830,5 +1830,12 @@ import Formal.SHIGURE.Part4.Ariadne.AffineRealMoves
 import Formal.SHIGURE.Part4.Ariadne.AffineRealObjects
 import Formal.SHIGURE.Part4.Ariadne.AffineRealRecovery
 import Formal.SHIGURE.Part4.Ariadne.AffineRealTests
+import Formal.SHIGURE.Part4.Ariadne.AffineGenerationCharts
+import Formal.SHIGURE.Part4.Ariadne.AffineGenerationExample
+import Formal.SHIGURE.Part4.Ariadne.AffineGenerationFinite
+import Formal.SHIGURE.Part4.Ariadne.AffineGenerationGluing
+import Formal.SHIGURE.Part4.Ariadne.AffineGenerationMembers
+import Formal.SHIGURE.Part4.Ariadne.AffineGenerationTables
+import Formal.SHIGURE.Part4.Ariadne.AffineGenerationTests
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
