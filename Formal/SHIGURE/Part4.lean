@@ -1663,5 +1663,21 @@ import Formal.SHIGURE.Part4.Ariadne.SymbolicFiberMove
 import Formal.SHIGURE.Part4.Ariadne.SymbolicFiberPoint
 import Formal.SHIGURE.Part4.Ariadne.SymbolicFiberSlice
 import Formal.SHIGURE.Part4.Ariadne.SymbolicFiberUpdate
+import Formal.SHIGURE.Part4.Ariadne.SymbolicCoverChart
+import Formal.SHIGURE.Part4.Ariadne.SymbolicCoverCompare
+import Formal.SHIGURE.Part4.Ariadne.SymbolicCoverConstant
+import Formal.SHIGURE.Part4.Ariadne.SymbolicCoverFamily
+import Formal.SHIGURE.Part4.Ariadne.SymbolicCoverFunctor
+import Formal.SHIGURE.Part4.Ariadne.SymbolicCoverGlobal
+import Formal.SHIGURE.Part4.Ariadne.SymbolicCoverGroupoid
+import Formal.SHIGURE.Part4.Ariadne.SymbolicCoverInverse
+import Formal.SHIGURE.Part4.Ariadne.SymbolicCoverMap
+import Formal.SHIGURE.Part4.Ariadne.SymbolicCoverObjects
+import Formal.SHIGURE.Part4.Ariadne.SymbolicCoverOperation
+import Formal.SHIGURE.Part4.Ariadne.SymbolicCoverPlan
+import Formal.SHIGURE.Part4.Ariadne.SymbolicCoverRead
+import Formal.SHIGURE.Part4.Ariadne.SymbolicCoverReconstruct
+import Formal.SHIGURE.Part4.Ariadne.SymbolicCoverScope
+import Formal.SHIGURE.Part4.Ariadne.SymbolicCoverValues
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
