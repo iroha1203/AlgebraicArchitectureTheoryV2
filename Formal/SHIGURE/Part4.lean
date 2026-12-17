@@ -1819,5 +1819,10 @@ import Formal.SHIGURE.Part4.Ariadne.SubdivisionFiberExample
 import Formal.SHIGURE.Part4.Ariadne.SubdivisionFiberPoints
 import Formal.SHIGURE.Part4.Ariadne.SubdivisionFiberPrivate
 import Formal.SHIGURE.Part4.Ariadne.SubdivisionFiberSolutions
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionRestoreData
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionRestoreExample
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionRestoreInverse
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionRestoreMembers
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionRestorePublic
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
