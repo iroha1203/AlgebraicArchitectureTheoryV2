@@ -1475,5 +1475,13 @@ import Formal.SHIGURE.Part4.Ariadne.StrictListHom
 import Formal.SHIGURE.Part4.Ariadne.StrictListLocal
 import Formal.SHIGURE.Part4.Ariadne.StrictListMatch
 import Formal.SHIGURE.Part4.Ariadne.StrictListObjects
+import Formal.SHIGURE.Part4.Ariadne.DemandCriterion
+import Formal.SHIGURE.Part4.Ariadne.DemandData
+import Formal.SHIGURE.Part4.Ariadne.DemandEquation
+import Formal.SHIGURE.Part4.Ariadne.DemandExample
+import Formal.SHIGURE.Part4.Ariadne.DemandMaps
+import Formal.SHIGURE.Part4.Ariadne.DemandPreimage
+import Formal.SHIGURE.Part4.Ariadne.DemandSplit
+import Formal.SHIGURE.Part4.Ariadne.DemandSupport
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
