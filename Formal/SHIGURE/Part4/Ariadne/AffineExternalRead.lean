@@ -35,7 +35,8 @@ theorem read_move {p q : Repair (frame L R K c align) D S} (f : p ⟶ q) (x : W)
   reident_action L R K c align f (b x)
 
 /-- The projected set contains exactly the corrections of actual
-repairs. No consistency hypothesis or initial row is needed. -/
+repairs. Given aligned face linear parts, no separate three-cell
+coherence, fixed-face law or initial row is needed. -/
 theorem read_range :
     Set.range (fun p : Repair (frame L R K c align) D S => Pin.value D L R c align p ∘ a) =
       sharedRows (table ∘ R) K c D S a :=
