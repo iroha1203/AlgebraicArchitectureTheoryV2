@@ -1773,5 +1773,11 @@ import Formal.SHIGURE.Part4.Ariadne.SubdivisionPairInverse
 import Formal.SHIGURE.Part4.Ariadne.SubdivisionPairIso
 import Formal.SHIGURE.Part4.Ariadne.SubdivisionPairLabels
 import Formal.SHIGURE.Part4.Ariadne.SubdivisionPairObjects
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionEquivComponent
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionEquivExample
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionEquivFunctors
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionEquivHolonomy
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionEquivInclusion
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionEquivNatural
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
