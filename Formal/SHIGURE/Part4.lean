@@ -1380,5 +1380,11 @@ import Formal.SHIGURE.Part4.Ariadne.BlockStepExample
 import Formal.SHIGURE.Part4.Ariadne.BlockStepProjection
 import Formal.SHIGURE.Part4.Ariadne.BlockStepRefinement
 import Formal.SHIGURE.Part4.Ariadne.BlockStepTest
+import Formal.SHIGURE.Part4.Ariadne.LevelData
+import Formal.SHIGURE.Part4.Ariadne.LevelExample
+import Formal.SHIGURE.Part4.Ariadne.LevelRegion
+import Formal.SHIGURE.Part4.Ariadne.LevelStep
+import Formal.SHIGURE.Part4.Ariadne.LevelTest
+import Formal.SHIGURE.Part4.Ariadne.LevelUnique
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
