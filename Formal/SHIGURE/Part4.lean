@@ -1734,5 +1734,12 @@ import Formal.SHIGURE.Part4.Ariadne.SubdivisionFrameMove
 import Formal.SHIGURE.Part4.Ariadne.SubdivisionFramePaste
 import Formal.SHIGURE.Part4.Ariadne.SubdivisionFrameTotal
 import Formal.SHIGURE.Part4.Ariadne.SubdivisionFrameWeight
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionCoordData
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionCoordDifferential
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionCoordEdge
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionCoordExample
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionCoordOperation
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionCoordPath
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionCoordVertex
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
