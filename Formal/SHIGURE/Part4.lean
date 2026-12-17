@@ -1887,5 +1887,12 @@ import Formal.SHIGURE.Part4.Ariadne.NetworkDualProjection
 import Formal.SHIGURE.Part4.Ariadne.NetworkDualQuotient
 import Formal.SHIGURE.Part4.Ariadne.NetworkDualSplit
 import Formal.SHIGURE.Part4.Ariadne.NetworkDualStraight
+import Formal.SHIGURE.Part4.Ariadne.PathScopeArrows
+import Formal.SHIGURE.Part4.Ariadne.PathScopeCover
+import Formal.SHIGURE.Part4.Ariadne.PathScopeData
+import Formal.SHIGURE.Part4.Ariadne.PathScopeInput
+import Formal.SHIGURE.Part4.Ariadne.PathScopeLayout
+import Formal.SHIGURE.Part4.Ariadne.PathScopeMotion
+import Formal.SHIGURE.Part4.Ariadne.PathScopePairs
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
