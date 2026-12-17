@@ -1432,5 +1432,15 @@ import Formal.SHIGURE.Part4.Ariadne.CollectOrder
 import Formal.SHIGURE.Part4.Ariadne.CollectParentEdge
 import Formal.SHIGURE.Part4.Ariadne.CollectParentLabel
 import Formal.SHIGURE.Part4.Ariadne.CollectSupports
+import Formal.SHIGURE.Part4.Ariadne.ReplanAssemble
+import Formal.SHIGURE.Part4.Ariadne.ReplanCoordinate
+import Formal.SHIGURE.Part4.Ariadne.ReplanCover
+import Formal.SHIGURE.Part4.Ariadne.ReplanData
+import Formal.SHIGURE.Part4.Ariadne.ReplanDivide
+import Formal.SHIGURE.Part4.Ariadne.ReplanExample
+import Formal.SHIGURE.Part4.Ariadne.ReplanExtend
+import Formal.SHIGURE.Part4.Ariadne.ReplanInput
+import Formal.SHIGURE.Part4.Ariadne.ReplanSelect
+import Formal.SHIGURE.Part4.Ariadne.ReplanSeparate
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
