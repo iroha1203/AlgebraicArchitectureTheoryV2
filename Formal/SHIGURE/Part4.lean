@@ -1726,5 +1726,13 @@ import Formal.SHIGURE.Part4.Ariadne.SubdivisionFactorLoop
 import Formal.SHIGURE.Part4.Ariadne.SubdivisionFactorPath
 import Formal.SHIGURE.Part4.Ariadne.SubdivisionFactorRho
 import Formal.SHIGURE.Part4.Ariadne.SubdivisionFactorTransport
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionFrameCoordinates
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionFrameData
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionFrameExample
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionFrameFixed
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionFrameMove
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionFramePaste
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionFrameTotal
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionFrameWeight
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
