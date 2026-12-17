@@ -2012,6 +2012,7 @@ import Formal.SHIGURE.Part4.Ariadne.TowerRepairData
 import Formal.SHIGURE.Part4.Ariadne.TowerRepairRead
 import Formal.SHIGURE.Part4.Ariadne.FiberActualArrows
 import Formal.SHIGURE.Part4.Ariadne.FiberActualData
+import Formal.SHIGURE.Part4.Ariadne.FiberActualTest
 import Formal.SHIGURE.Part4.Ariadne.FiberClassesAction
 import Formal.SHIGURE.Part4.Ariadne.FiberClassesAut
 import Formal.SHIGURE.Part4.Ariadne.FiberClassesDifference
@@ -2024,5 +2025,11 @@ import Formal.SHIGURE.Part4.Ariadne.FiberConeProjection
 import Formal.SHIGURE.Part4.Ariadne.FiberInputData
 import Formal.SHIGURE.Part4.Ariadne.FiberInputMap
 import Formal.SHIGURE.Part4.Ariadne.FiberInputTest
+import Formal.SHIGURE.Part4.Ariadne.FiberStandardCommutes
+import Formal.SHIGURE.Part4.Ariadne.FiberStandardCoordinates
+import Formal.SHIGURE.Part4.Ariadne.FiberStandardDifferential
+import Formal.SHIGURE.Part4.Ariadne.FiberStandardExtension
+import Formal.SHIGURE.Part4.Ariadne.FiberStandardIso
+import Formal.SHIGURE.Part4.Ariadne.FiberStandardTerms
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/

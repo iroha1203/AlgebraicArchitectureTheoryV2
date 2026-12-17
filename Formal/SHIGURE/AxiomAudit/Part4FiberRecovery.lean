@@ -1,6 +1,7 @@
 import Formal.SHIGURE.AssertStandardAxioms
 import Formal.SHIGURE.Part4.Ariadne.FiberActualArrows
 import Formal.SHIGURE.Part4.Ariadne.FiberActualData
+import Formal.SHIGURE.Part4.Ariadne.FiberActualTest
 import Formal.SHIGURE.Part4.Ariadne.FiberClassesAction
 import Formal.SHIGURE.Part4.Ariadne.FiberClassesAut
 import Formal.SHIGURE.Part4.Ariadne.FiberClassesDifference
@@ -13,6 +14,12 @@ import Formal.SHIGURE.Part4.Ariadne.FiberConeProjection
 import Formal.SHIGURE.Part4.Ariadne.FiberInputData
 import Formal.SHIGURE.Part4.Ariadne.FiberInputMap
 import Formal.SHIGURE.Part4.Ariadne.FiberInputTest
+import Formal.SHIGURE.Part4.Ariadne.FiberStandardCommutes
+import Formal.SHIGURE.Part4.Ariadne.FiberStandardCoordinates
+import Formal.SHIGURE.Part4.Ariadne.FiberStandardDifferential
+import Formal.SHIGURE.Part4.Ariadne.FiberStandardExtension
+import Formal.SHIGURE.Part4.Ariadne.FiberStandardIso
+import Formal.SHIGURE.Part4.Ariadne.FiberStandardTerms
 
 /-! # Kernel audit for the homotopy fiber of Theorem 11.21 -/
 
@@ -34,6 +41,11 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Ariadne.Recovery.realize,
   SHIGURE.Ariadne.Recovery.pairs,
   SHIGURE.Ariadne.Recovery.nonempty_iff,
+  SHIGURE.Ariadne.Recovery.Test.unitTarget,
+  SHIGURE.Ariadne.Recovery.Test.fiber_zero_nonempty,
+  SHIGURE.Ariadne.Recovery.Test.fiber_one_empty,
+  SHIGURE.Ariadne.Recovery.Test.obstruction_zero_target,
+  SHIGURE.Ariadne.Recovery.Test.obstruction_one_target,
   SHIGURE.Ariadne.Recovery.gap_zero,
   SHIGURE.Ariadne.Recovery.fromPoint,
   SHIGURE.Ariadne.Recovery.addCycle,
@@ -102,7 +114,22 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Ariadne.Recovery.Test.origin,
   SHIGURE.Ariadne.Recovery.Test.impossible,
   SHIGURE.Ariadne.Recovery.Test.loop,
-  SHIGURE.Ariadne.Recovery.Test.distinct
+  SHIGURE.Ariadne.Recovery.Test.distinct,
+  SHIGURE.Ariadne.Recovery.Cone.collapse_d,
+  SHIGURE.Ariadne.Recovery.Cone.coords,
+  SHIGURE.Ariadne.Recovery.Cone.coords_d,
+  SHIGURE.Ariadne.Recovery.Cone.extended,
+  SHIGURE.Ariadne.Recovery.Cone.readN,
+  SHIGURE.Ariadne.Recovery.Cone.readN_d,
+  SHIGURE.Ariadne.Recovery.Cone.readN_map,
+  SHIGURE.Ariadne.Recovery.Cone.negative,
+  SHIGURE.Ariadne.Recovery.Cone.standard,
+  SHIGURE.Ariadne.Recovery.Cone.readCone,
+  SHIGURE.Ariadne.Recovery.Cone.readCone_d,
+  SHIGURE.Ariadne.Recovery.Cone.standardIso,
+  SHIGURE.Ariadne.Recovery.Cone.atMinusOne,
+  SHIGURE.Ariadne.Recovery.Cone.below,
+  SHIGURE.Ariadne.Recovery.Cone.collapse
 ]
 
 end SHIGURE.AxiomAudit.Part4FiberRecovery
