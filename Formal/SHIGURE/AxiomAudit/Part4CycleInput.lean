@@ -20,6 +20,7 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Ariadne.RoundTrip.moves,
   SHIGURE.Ariadne.RoundTrip.move_action,
   SHIGURE.Ariadne.RoundTrip.result,
+  SHIGURE.Ariadne.RoundTrip.result_apply,
   SHIGURE.Ariadne.RoundTrip.result_move,
   SHIGURE.Ariadne.RoundTrip.part,
   SHIGURE.Ariadne.RoundTrip.cover,
