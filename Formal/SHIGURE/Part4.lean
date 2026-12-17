@@ -2358,5 +2358,20 @@ import Formal.SHIGURE.Part4.DeformationsObstructions.CellCoverData
 import Formal.SHIGURE.Part4.DeformationsObstructions.CellCoverMeet
 import Formal.SHIGURE.Part4.DeformationsObstructions.CellCoverSupport
 import Formal.SHIGURE.Part4.DeformationsObstructions.CellCoverTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.CellCoverEquation
+import Formal.SHIGURE.Part4.DeformationsObstructions.CellCoverEquivalence
+import Formal.SHIGURE.Part4.DeformationsObstructions.CellCoverMarked
+import Formal.SHIGURE.Part4.DeformationsObstructions.CellCoverMarkedTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.CellCoverQuasi
+import Formal.SHIGURE.Part4.DeformationsObstructions.CellCoverQuasiTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.CellCoverRow
+import Formal.SHIGURE.Part4.DeformationsObstructions.CellCoverRowEdge
+import Formal.SHIGURE.Part4.DeformationsObstructions.CellCoverRowFace
+import Formal.SHIGURE.Part4.DeformationsObstructions.CellCoverRowTriple
+import Formal.SHIGURE.Part4.DeformationsObstructions.CellCoverSolvable
+import Formal.SHIGURE.Part4.DeformationsObstructions.CellCoverTail
+import Formal.SHIGURE.Part4.DeformationsObstructions.FreeCellsGlobal
+import Formal.SHIGURE.Part4.DeformationsObstructions.FreeCellsLocal
+import Formal.SHIGURE.Part4.DeformationsObstructions.FreeCellsTest
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
