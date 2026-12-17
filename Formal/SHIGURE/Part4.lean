@@ -1796,5 +1796,9 @@ import Formal.SHIGURE.Part4.Ariadne.SubdivisionDemandAvailable
 import Formal.SHIGURE.Part4.Ariadne.SubdivisionDemandExample
 import Formal.SHIGURE.Part4.Ariadne.SubdivisionDemandQuotient
 import Formal.SHIGURE.Part4.Ariadne.SubdivisionDemandSlot
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionDualExample
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionDualLists
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionDualMinimal
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionDualSupport
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
