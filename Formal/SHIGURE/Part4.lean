@@ -1493,5 +1493,14 @@ import Formal.SHIGURE.Part4.Ariadne.RestoreProjection
 import Formal.SHIGURE.Part4.Ariadne.RestoreRealize
 import Formal.SHIGURE.Part4.Ariadne.RestoreSection
 import Formal.SHIGURE.Part4.Ariadne.RestoreStrict
+import Formal.SHIGURE.Part4.Ariadne.TransversalCriterion
+import Formal.SHIGURE.Part4.Ariadne.TransversalData
+import Formal.SHIGURE.Part4.Ariadne.TransversalExample
+import Formal.SHIGURE.Part4.Ariadne.TransversalFrozen
+import Formal.SHIGURE.Part4.Ariadne.TransversalImpossible
+import Formal.SHIGURE.Part4.Ariadne.TransversalMinimal
+import Formal.SHIGURE.Part4.Ariadne.TransversalRepair
+import Formal.SHIGURE.Part4.Ariadne.TransversalSeparate
+import Formal.SHIGURE.Part4.Ariadne.TransversalZero
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
