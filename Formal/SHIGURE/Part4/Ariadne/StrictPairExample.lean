@@ -14,7 +14,7 @@ variable {I : Type u} [Groupoid.{v} I] {I' : Type w} [Groupoid.{t} I']
 
 /-- A single candidate with value one is forbidden exactly outside
 the scope, independently of any choice of shared arrow. -/
-theorem allow_one {G : Type u} [Group G] (S : Set Unit) (x : SingleObj G) :
+theorem allow_one {G : Type u} (S : Set Unit) (x : SingleObj G) :
     x ∈ allowed (fun (_ : Unit) (_ : SingleObj G) => (1 : ℕ)) S ↔ () ∈ S := by
   constructor
   · intro h
