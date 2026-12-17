@@ -2195,5 +2195,21 @@ import Formal.SHIGURE.Part4.DeformationsObstructions.SagaLiftMarked
 import Formal.SHIGURE.Part4.DeformationsObstructions.SagaLiftTorsor
 import Formal.SHIGURE.Part4.DeformationsObstructions.SagaOrbitAction
 import Formal.SHIGURE.Part4.DeformationsObstructions.SagaOrbitFree
+import Formal.SHIGURE.Part4.DeformationsObstructions.TurnGraphCover
+import Formal.SHIGURE.Part4.DeformationsObstructions.TurnGraphCoverTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.TurnGraphData
+import Formal.SHIGURE.Part4.DeformationsObstructions.TurnGraphReach
+import Formal.SHIGURE.Part4.DeformationsObstructions.TurnGraphTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.TurnStepData
+import Formal.SHIGURE.Part4.DeformationsObstructions.TurnStepEvaluation
+import Formal.SHIGURE.Part4.DeformationsObstructions.TurnStepPeriod
+import Formal.SHIGURE.Part4.DeformationsObstructions.TurnStepRead
+import Formal.SHIGURE.Part4.DeformationsObstructions.TurnStepTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.TurnTreeCut
+import Formal.SHIGURE.Part4.DeformationsObstructions.TurnTreeLaw
+import Formal.SHIGURE.Part4.DeformationsObstructions.TurnTreeRoot
+import Formal.SHIGURE.Part4.DeformationsObstructions.TurnTreeSum
+import Formal.SHIGURE.Part4.DeformationsObstructions.TurnTreeTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.TurnTreeUnique
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
