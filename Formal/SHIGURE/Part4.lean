@@ -1813,5 +1813,11 @@ import Formal.SHIGURE.Part4.Ariadne.SubdivisionPublicExt
 import Formal.SHIGURE.Part4.Ariadne.SubdivisionPublicLine
 import Formal.SHIGURE.Part4.Ariadne.SubdivisionPublicProjection
 import Formal.SHIGURE.Part4.Ariadne.SubdivisionPublicRelation
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionFiberBlocks
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionFiberData
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionFiberExample
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionFiberPoints
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionFiberPrivate
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionFiberSolutions
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
