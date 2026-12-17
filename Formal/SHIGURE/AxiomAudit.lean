@@ -1,5 +1,6 @@
 import Formal.SHIGURE.AxiomAudit.Part4TensorGridLaws
 import Formal.SHIGURE.AxiomAudit.Part4TensorGrid
+import Formal.SHIGURE.AxiomAudit.Part4CycleClass
 import Formal.SHIGURE.AxiomAudit.Part4CycleInput
 import Formal.SHIGURE.AxiomAudit.Part4PathPull
 import Formal.SHIGURE.AxiomAudit.Part4PathSeam

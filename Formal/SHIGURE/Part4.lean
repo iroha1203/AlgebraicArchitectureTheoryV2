@@ -1917,5 +1917,10 @@ import Formal.SHIGURE.Part4.Ariadne.CycleInputMotion
 import Formal.SHIGURE.Part4.Ariadne.CycleInputOps
 import Formal.SHIGURE.Part4.Ariadne.CycleInputPairs
 import Formal.SHIGURE.Part4.Ariadne.CycleInputShear
+import Formal.SHIGURE.Part4.Ariadne.CycleClassAut
+import Formal.SHIGURE.Part4.Ariadne.CycleClassClasses
+import Formal.SHIGURE.Part4.Ariadne.CycleClassData
+import Formal.SHIGURE.Part4.Ariadne.CycleClassMoves
+import Formal.SHIGURE.Part4.Ariadne.CycleClassRepresent
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
