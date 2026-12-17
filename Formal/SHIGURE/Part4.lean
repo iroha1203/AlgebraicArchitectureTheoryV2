@@ -2211,5 +2211,17 @@ import Formal.SHIGURE.Part4.DeformationsObstructions.TurnTreeRoot
 import Formal.SHIGURE.Part4.DeformationsObstructions.TurnTreeSum
 import Formal.SHIGURE.Part4.DeformationsObstructions.TurnTreeTest
 import Formal.SHIGURE.Part4.DeformationsObstructions.TurnTreeUnique
+import Formal.SHIGURE.Part4.DeformationsObstructions.TurnMatchData
+import Formal.SHIGURE.Part4.DeformationsObstructions.TurnMatchEntry
+import Formal.SHIGURE.Part4.DeformationsObstructions.TurnMatchGlue
+import Formal.SHIGURE.Part4.DeformationsObstructions.TurnMatchTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.TurnStateChoice
+import Formal.SHIGURE.Part4.DeformationsObstructions.TurnStateData
+import Formal.SHIGURE.Part4.DeformationsObstructions.TurnStateRestriction
+import Formal.SHIGURE.Part4.DeformationsObstructions.TurnStateTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.TurnUniformData
+import Formal.SHIGURE.Part4.DeformationsObstructions.TurnUniformDifference
+import Formal.SHIGURE.Part4.DeformationsObstructions.TurnUniformRatio
+import Formal.SHIGURE.Part4.DeformationsObstructions.TurnUniformTest
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
