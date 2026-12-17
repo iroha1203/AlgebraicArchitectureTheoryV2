@@ -1374,5 +1374,11 @@ import Formal.SHIGURE.Part4.Ariadne.ReassembleObjects
 import Formal.SHIGURE.Part4.Ariadne.ReassembleRegion
 import Formal.SHIGURE.Part4.Ariadne.ReassembleScope
 import Formal.SHIGURE.Part4.Ariadne.ReassembleTest
+import Formal.SHIGURE.Part4.Ariadne.BlockStepComparison
+import Formal.SHIGURE.Part4.Ariadne.BlockStepData
+import Formal.SHIGURE.Part4.Ariadne.BlockStepExample
+import Formal.SHIGURE.Part4.Ariadne.BlockStepProjection
+import Formal.SHIGURE.Part4.Ariadne.BlockStepRefinement
+import Formal.SHIGURE.Part4.Ariadne.BlockStepTest
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/

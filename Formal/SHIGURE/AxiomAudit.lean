@@ -1,5 +1,6 @@
 import Formal.SHIGURE.AxiomAudit.Part4TensorGridLaws
 import Formal.SHIGURE.AxiomAudit.Part4TensorGrid
+import Formal.SHIGURE.AxiomAudit.Part4BlockStep
 import Formal.SHIGURE.AxiomAudit.Part4Reassemble
 import Formal.SHIGURE.AxiomAudit.Part4Regional
 import Formal.SHIGURE.AxiomAudit.Part4Recode
