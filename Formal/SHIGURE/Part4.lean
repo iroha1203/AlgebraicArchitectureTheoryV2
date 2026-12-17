@@ -2395,5 +2395,25 @@ import Formal.SHIGURE.Part4.DeformationsObstructions.SequenceIndependent
 import Formal.SHIGURE.Part4.DeformationsObstructions.SequenceInvert
 import Formal.SHIGURE.Part4.DeformationsObstructions.SequenceOrder
 import Formal.SHIGURE.Part4.DeformationsObstructions.SequenceThree
+import Formal.SHIGURE.Part4.DeformationsObstructions.SequenceCechIso
+import Formal.SHIGURE.Part4.DeformationsObstructions.SequenceCechResult
+import Formal.SHIGURE.Part4.DeformationsObstructions.SequenceCechTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.SequenceCechValue
+import Formal.SHIGURE.Part4.DeformationsObstructions.SequenceChoices
+import Formal.SHIGURE.Part4.DeformationsObstructions.SequenceCochain
+import Formal.SHIGURE.Part4.DeformationsObstructions.SequenceCochainTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.SequenceCode
+import Formal.SHIGURE.Part4.DeformationsObstructions.SequenceDiagram
+import Formal.SHIGURE.Part4.DeformationsObstructions.SequenceDiagramTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.SequenceExact
+import Formal.SHIGURE.Part4.DeformationsObstructions.SequenceGlobal
+import Formal.SHIGURE.Part4.DeformationsObstructions.SequenceGlue
+import Formal.SHIGURE.Part4.DeformationsObstructions.SequenceImage
+import Formal.SHIGURE.Part4.DeformationsObstructions.SequenceIntegral
+import Formal.SHIGURE.Part4.DeformationsObstructions.SequenceNames
+import Formal.SHIGURE.Part4.DeformationsObstructions.SequencePrimitive
+import Formal.SHIGURE.Part4.DeformationsObstructions.SequenceRegion
+import Formal.SHIGURE.Part4.DeformationsObstructions.SequenceRegionEq
+import Formal.SHIGURE.Part4.DeformationsObstructions.SequenceStrict
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
