@@ -16,7 +16,7 @@ variable (A : Ideals O)
 
 variable (h : A.Local J)
 
-/-- The projection to the reduced quotient kills the square. -/
+/-- The projection to the quotient by the ideal kills its square. -/
 theorem kills_square (hA : A.Local J) (X : Cᵒᵖ) (x : O.obj X)
     (hx : x ∈ (A.square J).atObj X) : (A.project J).app X x = 0 :=
   (A.project_zero J hA x).mpr (A.square_le J hA X hx)
