@@ -26,6 +26,8 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.AffineReduction.Core.Constants.universalFamily,
   SHIGURE.AffineReduction.Core.Constants.atFamily,
   SHIGURE.AffineReduction.Core.Constants.atFamily_apply,
+  SHIGURE.AffineReduction.Core.Constants.fill_apply_of_mem,
+  SHIGURE.AffineReduction.Core.Constants.fill_apply_of_notMem,
   SHIGURE.AffineReduction.Core.Constants.operations,
   SHIGURE.AffineReduction.Core.Constants.values_operations,
   SHIGURE.AffineReduction.Core.Constants.fill_record,

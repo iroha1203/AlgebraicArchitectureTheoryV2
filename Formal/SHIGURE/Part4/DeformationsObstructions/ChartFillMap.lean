@@ -31,9 +31,9 @@ theorem fill_map (b : Moving P K L → T) :
   funext e
   change (f.restrictScalars k).toLinearMap.rTensor (P.A e.2.1) (c.fill T b e) = _
   by_cases h : e ∈ L.P.edges
-  · rw [fill,fill,dif_pos h,dif_pos h]
+  · rw [c.fill_apply_of_mem T b h,c.fill_apply_of_mem D _ h]
     exact c.over_edge f ⟨e,h⟩
-  · rw [fill,fill,dif_neg h,dif_neg h,Chart.write_map]
+  · rw [c.fill_apply_of_notMem T b h,c.fill_apply_of_notMem D _ h,Chart.write_map]
     rfl
 
 variable [Finite (Edge V)]
