@@ -18,7 +18,7 @@ variable [Finite I]
 
 /-- Row exactness is a consequence of the cell presentations, which can
 have different index types and coefficient groups in different degrees. -/
-theorem exactRows (P : ∀ q, Coordinates.{0,v,w,t,z,w} (A.row q) (K.X q) (A.cuts q)) :
+theorem exact_rows (P : ∀ q, Coordinates.{0,v,w,t,z,w} (A.row q) (K.X q) (A.cuts q)) :
     A.augmentation.Exact where
   injective q := (P q).injective
   glue q := (P q).glue
@@ -27,7 +27,7 @@ theorem exactRows (P : ∀ q, Coordinates.{0,v,w,t,z,w} (A.row q) (K.X q) (A.cut
 /-- No contraction needs to commute with the internal differential. -/
 theorem quasi (P : ∀ q, Coordinates.{0,v,w,t,z,w} (A.row q) (K.X q) (A.cuts q)) :
     QuasiIso A.compare :=
-  A.augmentation.quasi (A.exactRows P)
+  A.augmentation.quasi (A.exact_rows P)
 
 end Atlas
 

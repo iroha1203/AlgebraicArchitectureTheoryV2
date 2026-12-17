@@ -34,7 +34,7 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Cech.Atlas.compare,
   SHIGURE.Cech.Atlas.compare_one,
   SHIGURE.Cech.Atlas.compare_zero,
-  SHIGURE.Cech.Atlas.exactRows,
+  SHIGURE.Cech.Atlas.exact_rows,
   SHIGURE.Cech.Atlas.quasi,
   SHIGURE.Cech.Test.duplicate_quasi,
   SHIGURE.Cech.Test.no_global,
