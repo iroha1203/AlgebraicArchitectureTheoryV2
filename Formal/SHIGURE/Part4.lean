@@ -1965,5 +1965,10 @@ import Formal.SHIGURE.Part4.Ariadne.ParallelInputData
 import Formal.SHIGURE.Part4.Ariadne.ParallelInputDiff
 import Formal.SHIGURE.Part4.Ariadne.ParallelInputLayout
 import Formal.SHIGURE.Part4.Ariadne.ParallelInputOps
+import Formal.SHIGURE.Part4.Ariadne.ParallelRepairData
+import Formal.SHIGURE.Part4.Ariadne.ParallelRepairGlobal
+import Formal.SHIGURE.Part4.Ariadne.ParallelRepairLocal
+import Formal.SHIGURE.Part4.Ariadne.ParallelRepairPlans
+import Formal.SHIGURE.Part4.Ariadne.ParallelRepairTable
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
