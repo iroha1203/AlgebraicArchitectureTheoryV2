@@ -28,7 +28,7 @@ def pinnedAut (a : Pinned S) : Unique (Aut a) where
   default := 1
   uniq _ := Aut.ext ((pinned_unique S a a).allEq _ _)
 
-/-- The nine actual objects remain distinct even after taking classes. -/
+/-- Every isomorphism class contains exactly one repair at any scope. -/
 def pinnedClasses : Quotient (isIsomorphicSetoid (Pinned S)) ≃ Pinned S where
   toFun := Quotient.lift id fun _ _ ⟨e⟩ => pinned_eq S e.hom
   invFun a := Quotient.mk _ a
