@@ -47,7 +47,7 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Ariadne.Freeze.widen,
   SHIGURE.Ariadne.Freeze.charactersEquiv,
   SHIGURE.Ariadne.Freeze.fractions_eq_torsionBy,
-  SHIGURE.Ariadne.Freeze.restrictChar_eq_compHom,
+  SHIGURE.Ariadne.Freeze.restrictChar_eq_compHom',
   SHIGURE.Ariadne.Freeze.pull,
   SHIGURE.Ariadne.Freeze.pull_injective,
   SHIGURE.Ariadne.Freeze.descends,
