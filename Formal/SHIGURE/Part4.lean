@@ -1706,5 +1706,16 @@ import Formal.SHIGURE.Part4.Ariadne.ParameterBlockScope
 import Formal.SHIGURE.Part4.Ariadne.ParameterBlockSplit
 import Formal.SHIGURE.Part4.Ariadne.ParameterBlockSystem
 import Formal.SHIGURE.Part4.Ariadne.ParameterBlockTarget
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionShapeCover
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionShapeExample
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionShapeFinite
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionShapeGraph
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionShapeLayout
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionShapeNames
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionShapePart
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionShapePermissionExample
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionShapeProject
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionShapeSupport
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionShapeWord
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
