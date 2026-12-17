@@ -2166,5 +2166,14 @@ import Formal.SHIGURE.Part4.DeformationsObstructions.CechLiftRestrict
 import Formal.SHIGURE.Part4.DeformationsObstructions.CechLiftTest
 import Formal.SHIGURE.Part4.DeformationsObstructions.CechLiftTranslate
 import Formal.SHIGURE.Part4.DeformationsObstructions.CechLiftTriple
+import Formal.SHIGURE.Part4.DeformationsObstructions.SagaEquationData
+import Formal.SHIGURE.Part4.DeformationsObstructions.SagaEquationResidual
+import Formal.SHIGURE.Part4.DeformationsObstructions.SagaEquationRestriction
+import Formal.SHIGURE.Part4.DeformationsObstructions.SagaReadingData
+import Formal.SHIGURE.Part4.DeformationsObstructions.SagaReadingTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.SagaReadingTestData
+import Formal.SHIGURE.Part4.DeformationsObstructions.SagaReadingWords
+import Formal.SHIGURE.Part4.DeformationsObstructions.SagaWordData
+import Formal.SHIGURE.Part4.DeformationsObstructions.SagaWordQuotient
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
