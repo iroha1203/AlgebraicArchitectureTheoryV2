@@ -15,8 +15,8 @@ def emptyUnique : Unique (Repairs ∅) where
   default := baseRepair
   uniq _ := ((pairs ∅).trans nonePairs).injective (Subsingleton.elim _ _)
 
-/-- The sole global repair has exactly one automorphism, whereas
-the ordinary pullback has three objects and no nonidentity arrows. -/
+/-- The sole global repair has exactly one automorphism. The ordinary
+pullback has three objects. Its discreteness is proved in `ordinaryEquivalence`. -/
 theorem discrepancy :
     Nat.card (Repairs ∅) = 1 ∧ Nat.card Ordinary = 3 ∧
     Subsingleton (Aut baseRepair) :=
