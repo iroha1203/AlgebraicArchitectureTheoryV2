@@ -1779,5 +1779,12 @@ import Formal.SHIGURE.Part4.Ariadne.SubdivisionEquivFunctors
 import Formal.SHIGURE.Part4.Ariadne.SubdivisionEquivHolonomy
 import Formal.SHIGURE.Part4.Ariadne.SubdivisionEquivInclusion
 import Formal.SHIGURE.Part4.Ariadne.SubdivisionEquivNatural
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionSharedCandidate
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionSharedExample
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionSharedExternal
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionSharedFixed
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionSharedOperation
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionSharedRead
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionSharedUnit
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
