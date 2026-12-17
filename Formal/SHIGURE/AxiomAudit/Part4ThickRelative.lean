@@ -35,6 +35,7 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.AffineReduction.Core.Source.same_edge,
   SHIGURE.AffineReduction.Core.Source.keeps_iff,
   SHIGURE.AffineReduction.Core.vanishOn,
+  SHIGURE.AffineReduction.Core.vanishOn_eq_pi,
   SHIGURE.AffineReduction.Core.locked,
   SHIGURE.AffineReduction.Core.allowed,
   SHIGURE.AffineReduction.Core.vertices,

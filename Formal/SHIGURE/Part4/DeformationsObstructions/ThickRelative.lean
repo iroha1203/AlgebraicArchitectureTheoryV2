@@ -1,7 +1,16 @@
 import Formal.SHIGURE.Part4.DeformationsObstructions.ThickScript
 import Formal.SHIGURE.Part4.Ariadne.ScopeData
 
-/-! # Relative coefficients with the actual permission set (Section 12.4) -/
+/-! # Relative coefficients with the actual permission set (Section 12.4)
+
+## Implementation notes
+
+Membership exposes the pointwise equation at every fixed or forbidden
+cell directly. This lets the path and script inductions apply a section's
+vanishing proof to the named cell and its membership proof. The lemma
+`vanishOn_eq_pi` identifies this presentation with the usual dependent
+product of zero submodules on the specified subset.
+-/
 
 noncomputable section
 namespace SHIGURE.AffineReduction
@@ -22,6 +31,15 @@ def vanishOn {I : Type*} (A : I → ModuleCat.{v} k) (U : Set I) :
   zero_mem' := fun _ _ => rfl
   add_mem' ha hb i hi := by rw [Pi.add_apply,ha i hi,hb i hi,add_zero]
   smul_mem' a _ h i hi := by rw [Pi.smul_apply,h i hi,smul_zero]
+
+/-- The pointwise zero condition agrees with the standard product
+constraint on exactly the indicated cells. -/
+theorem vanishOn_eq_pi {I : Type*} (A : I → ModuleCat.{v} k) (U : Set I) :
+    vanishOn A U = Submodule.pi U (fun i => (⊥ : Submodule k (A i))) := by
+  apply Submodule.ext
+  intro a
+  simp only [Submodule.mem_pi,Submodule.mem_bot]
+  rfl
 
 /-- Edges where a modification must be zero, including the fixed edges. -/
 def locked : Set (Edge V) :=
