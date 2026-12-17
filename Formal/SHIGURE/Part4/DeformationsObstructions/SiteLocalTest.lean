@@ -17,6 +17,14 @@ theorem full : Kernel (𝟙 integerFunctions) (0 : integerFunctions ⟶ integerF
   mono _ := Function.injective_id
   exact _ x := ⟨fun _ => ⟨x,rfl⟩,fun _ => rfl⟩
 
+/-- In (12.6) two identities cannot give the required exactness,
+since the section one has a preimage but does not vanish. -/
+theorem not_kernel_id_id : ¬ Kernel (𝟙 integerFunctions) (𝟙 integerFunctions) := by
+  intro h
+  let x : Unit → ℤ := fun _ => 1
+  have e := (h.exact Unit x).mpr ⟨x,rfl⟩
+  exact one_ne_zero (α := ℤ) (congrFun e ())
+
 /-- The pair of distinct local values lies over the zero section. -/
 def localMark : Choices two (0 : integerFunctions ⟶ integerFunctions) 0 :=
   ⟨fun _ => mark,by rw [map_zero]; rfl⟩

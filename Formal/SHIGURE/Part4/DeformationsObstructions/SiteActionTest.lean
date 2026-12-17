@@ -18,6 +18,14 @@ open Kernel
 def base : Fiber (0 : integerFunctions ⟶ integerFunctions) (0 : Unit → ℤ) :=
   ⟨0,rfl⟩
 
+/-- The domain in Theorem 12.13 can be proper. For the same zero
+map the section one has no lift even on the single cover member. -/
+theorem one_not_liftable : (fun _ : Unit => (1 : ℤ)) ∉
+    liftable two (0 : integerFunctions ⟶ integerFunctions) := by
+  rintro ⟨x⟩
+  have e := congrFun (congrFun x.property ()) true
+  exact zero_ne_one (α := ℤ) e
+
 /-- A local choice with nonzero differences and the zero global lift
 give the same connecting value. -/
 theorem connecting_zero :
