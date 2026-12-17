@@ -1415,5 +1415,14 @@ import Formal.SHIGURE.Part4.Ariadne.EffectiveExample
 import Formal.SHIGURE.Part4.Ariadne.EffectiveLoop
 import Formal.SHIGURE.Part4.Ariadne.EffectiveMatch
 import Formal.SHIGURE.Part4.Ariadne.EffectiveRaw
+import Formal.SHIGURE.Part4.Ariadne.SharedTestArrows
+import Formal.SHIGURE.Part4.Ariadne.SharedTestCatalog
+import Formal.SHIGURE.Part4.Ariadne.SharedTestChecks
+import Formal.SHIGURE.Part4.Ariadne.SharedTestData
+import Formal.SHIGURE.Part4.Ariadne.SharedTestEquality
+import Formal.SHIGURE.Part4.Ariadne.SharedTestExample
+import Formal.SHIGURE.Part4.Ariadne.SharedTestGlue
+import Formal.SHIGURE.Part4.Ariadne.SharedTestObjects
+import Formal.SHIGURE.Part4.Ariadne.SharedTestPermission
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
