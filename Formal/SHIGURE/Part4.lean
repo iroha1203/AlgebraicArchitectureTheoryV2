@@ -2513,5 +2513,14 @@ import Formal.SHIGURE.Part4.DeformationsObstructions.ChartScript
 import Formal.SHIGURE.Part4.DeformationsObstructions.ChartSpecialize
 import Formal.SHIGURE.Part4.DeformationsObstructions.ChartSpecified
 import Formal.SHIGURE.Part4.DeformationsObstructions.ChartWrite
+import Formal.SHIGURE.Part4.DeformationsObstructions.ChartFixedEval
+import Formal.SHIGURE.Part4.DeformationsObstructions.ChartFixedNames
+import Formal.SHIGURE.Part4.DeformationsObstructions.ChartFixedPoint
+import Formal.SHIGURE.Part4.DeformationsObstructions.ChartFixedRead
+import Formal.SHIGURE.Part4.DeformationsObstructions.ChartFixedRelations
+import Formal.SHIGURE.Part4.DeformationsObstructions.ChartFixedRing
+import Formal.SHIGURE.Part4.DeformationsObstructions.ChartFixedRingTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.ChartFixedVanish
+import Formal.SHIGURE.Part4.DeformationsObstructions.ChartPolynomial
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
