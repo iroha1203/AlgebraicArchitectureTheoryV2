@@ -1,6 +1,6 @@
 import Formal.SHIGURE.Part4.HomologicalFoundations.LowExtResidual
 
-/-! # Reading the specified Ext class in a polynomial presentation -/
+/-! # Reading the specified Ext class in Lemma C.1 and Theorem 12.2 -/
 
 noncomputable section
 namespace SHIGURE.AffineReduction
@@ -13,8 +13,9 @@ variable {S T D ι : Type u} [CommRing S] [CommRing T] [CommRing D]
   (f : T →ₐ[S] D) (hp : Function.Surjective f)
 
 
-/-- Applying the inverse of the presentation isomorphism reads the
-specified Ext class on any ambient lift. -/
+/-- For the surjection f, any ambient lift F represents the specified class
+of Theorem 12.2 via the presentation comparison of Lemma C.1. Coefficients
+here are conormal. Identifying them with the kernel later uses square-zero. -/
 theorem read_specified (G : Generators S A ι) :
     letI := y.toAlgebra
     ∀ F : G.toExtension.Hom (Extension.ofSurjective f hp),

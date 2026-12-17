@@ -1,6 +1,6 @@
 import Formal.SHIGURE.Part4.DeformationsObstructions.ChartShiftedExt
 
-/-! # The two existence criteria over the prescribed fixed coefficient ring -/
+/-! # Existence over the prescribed fixed coefficient ring in Section 12.4 -/
 
 noncomputable section
 namespace SHIGURE.AffineReduction
@@ -21,8 +21,10 @@ variable {P π K} {a : (P.extend B).C2 K} (src : P.Source π K a)
   [Finite (Edge V)] [Finite K.F] [∀ x, Module.Free k (P.A x)] [∀ x, Module.Finite k (P.A x)]
 
 
-/-- Both specified classes vanish exactly for a lift of the same original
-operations with all prescribed comparisons and fixed edges. -/
+/-- In Section 12.4 both specified classes vanish exactly for lifts of the
+original operations over the square-zero extension. The fixed laws r,
+linear face identities e and three-cell coherence h make the prescribed
+coefficients a point of the fixed base ring used in Theorem 12.2. -/
 theorem fixed_detected (hp : Function.Surjective π) (sq : RingHom.ker π ^ 2 = ⊥)
     (r : src.Respects L) (e : (P.extend B).Aligned K) (h : P.Coherent K B src.family a) :
     let v := src.constants_valid L r e h

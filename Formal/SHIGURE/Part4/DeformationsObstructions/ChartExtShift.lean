@@ -1,6 +1,6 @@
 import Formal.SHIGURE.Part4.DeformationsObstructions.ChartExtValue
 
-/-! # The specified Ext class in the deformation grading -/
+/-! # The sign-preserving shift of the specified class in Section 12.4 -/
 
 noncomputable section
 namespace SHIGURE.AffineReduction
@@ -31,8 +31,9 @@ variable (hp : Function.Surjective f) (sq : RingHom.ker f ^ 2 = ⊥)
   (e : (P.extend T).Aligned K)
 
 
-/-- The cohomological shift transports the specified class without
-changing the sign of the representative. -/
+/-- Section 12.4 transports the specified class with unchanged sign.
+The fixed laws r give a relative cochain, linear alignment e gives the
+complex, and the actual three-cell coherence h gives closedness. -/
 theorem ext_shift (r : src.Respects L) (h : P.Coherent K T src.family a) :
     let s := ((P.tensor (Kernel (f.restrictScalars k))).degreeOne K L Set.univ
       (P.aligned_kernel (f.restrictScalars k) K e)).symm
