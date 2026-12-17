@@ -1642,5 +1642,16 @@ import Formal.SHIGURE.Part4.Ariadne.PinPointImage
 import Formal.SHIGURE.Part4.Ariadne.PinPointRecover
 import Formal.SHIGURE.Part4.Ariadne.PinPointRepair
 import Formal.SHIGURE.Part4.Ariadne.PinPointValue
+import Formal.SHIGURE.Part4.Ariadne.PinThreeAuto
+import Formal.SHIGURE.Part4.Ariadne.PinThreeEquation
+import Formal.SHIGURE.Part4.Ariadne.PinThreeExtra
+import Formal.SHIGURE.Part4.Ariadne.PinThreeFinite
+import Formal.SHIGURE.Part4.Ariadne.PinThreeGraph
+import Formal.SHIGURE.Part4.Ariadne.PinThreeImage
+import Formal.SHIGURE.Part4.Ariadne.PinThreeInternal
+import Formal.SHIGURE.Part4.Ariadne.PinThreeRegion
+import Formal.SHIGURE.Part4.Ariadne.PinThreeScopes
+import Formal.SHIGURE.Part4.Ariadne.PinThreeShared
+import Formal.SHIGURE.Part4.Ariadne.PinThreeValues
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
