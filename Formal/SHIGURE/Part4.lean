@@ -1878,5 +1878,14 @@ import Formal.SHIGURE.Part4.Ariadne.NetworkPublicKernel
 import Formal.SHIGURE.Part4.Ariadne.NetworkPublicPrivate
 import Formal.SHIGURE.Part4.Ariadne.NetworkPublicRead
 import Formal.SHIGURE.Part4.Ariadne.NetworkPublicRelations
+import Formal.SHIGURE.Part4.Ariadne.NetworkDualAlways
+import Formal.SHIGURE.Part4.Ariadne.NetworkDualColumns
+import Formal.SHIGURE.Part4.Ariadne.NetworkDualData
+import Formal.SHIGURE.Part4.Ariadne.NetworkDualFamily
+import Formal.SHIGURE.Part4.Ariadne.NetworkDualMinimal
+import Formal.SHIGURE.Part4.Ariadne.NetworkDualProjection
+import Formal.SHIGURE.Part4.Ariadne.NetworkDualQuotient
+import Formal.SHIGURE.Part4.Ariadne.NetworkDualSplit
+import Formal.SHIGURE.Part4.Ariadne.NetworkDualStraight
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
