@@ -1,5 +1,6 @@
 import Formal.SHIGURE.AxiomAudit.Part4TensorGridLaws
 import Formal.SHIGURE.AxiomAudit.Part4TensorGrid
+import Formal.SHIGURE.AxiomAudit.Part4FreezeLoss
 import Formal.SHIGURE.AxiomAudit.Part4FreezeDual
 import Formal.SHIGURE.AxiomAudit.Part4FiberTransport
 import Formal.SHIGURE.AxiomAudit.Part4Compare
