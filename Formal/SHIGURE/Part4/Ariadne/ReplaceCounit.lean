@@ -15,7 +15,11 @@ the exterior. The two shared comparison isomorphisms cancel. -/
 def counitAt (x : CategoricalPullback β' γ) :
     (forward F γ α).obj ((backward F α γ).obj x) ≅ x :=
   CategoricalPullback.mkIso (F.counitIso.app x.fst) (Iso.refl _) (by
-    simp [forward, backward, ConstrainedChanges.pullbackMap, reverse_hom])
+    rw [matching, backward_matching]
+    change β'.map (F.counitIso.hom.app x.fst) ≫ x.iso.hom =
+      (α.hom.app (F.inverse.obj x.fst) ≫ (reverseIso F α).hom.app x.fst ≫ x.iso.hom) ≫
+        γ.map (𝟙 x.snd)
+    simp [reverse_hom])
 
 /-- The counit of the two induced functors acts trivially outside. -/
 def counit (α : F.functor ⋙ β' ≅ β) :

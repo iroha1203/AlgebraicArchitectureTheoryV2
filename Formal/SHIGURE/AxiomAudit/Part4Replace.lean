@@ -19,6 +19,7 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Ariadne.Replace.reverseIso,
   SHIGURE.Ariadne.Replace.backward,
   SHIGURE.Ariadne.Replace.reverse_hom,
+  SHIGURE.Ariadne.Replace.backward_matching,
   SHIGURE.Ariadne.Replace.counitAt,
   SHIGURE.Ariadne.Replace.counit,
   SHIGURE.Ariadne.Replace.essential,

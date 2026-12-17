@@ -27,4 +27,10 @@ theorem reverse_hom (x : I') :
       α.inv.app (F.inverse.obj x) ≫ β'.map (F.counitIso.hom.app x) := by
   simp [reverseIso]
 
+/-- The reverse functor composes the inverse comparison with the
+given gluing isomorphism in Theorem 11.9. -/
+theorem backward_matching (x : CategoricalPullback β' γ) :
+    ((backward F α γ).obj x).iso = (reverseIso F α).app x.fst ≪≫ x.iso :=
+  matching F.symm (reverseIso F α) γ x
+
 end SHIGURE.Ariadne.Replace

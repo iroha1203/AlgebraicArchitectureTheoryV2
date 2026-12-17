@@ -26,7 +26,8 @@ def unitAt (x : CategoricalPullback β γ) :
     x ≅ (backward F α γ).obj ((forward F γ α).obj x) :=
   CategoricalPullback.mkIso (F.unitIso.app x.fst) (Iso.refl _) (by
     have h := congrArg (fun g => g ≫ x.iso.hom) (unit_shared F α x.fst)
-    simpa [backward, forward, ConstrainedChanges.pullbackMap] using h)
+    rw [backward_matching, matching]
+    simpa [internal, external] using h)
 
 /-- The induced unit is natural on pairs of compatible arrows. -/
 def unit (α : F.functor ⋙ β' ≅ β) :
