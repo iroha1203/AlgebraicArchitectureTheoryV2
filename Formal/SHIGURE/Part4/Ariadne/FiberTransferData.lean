@@ -2,7 +2,23 @@ import Formal.SHIGURE.Part4.Ariadne.CompareApplyChange
 import Formal.SHIGURE.Part4.Ariadne.FiberActualData
 import Formal.SHIGURE.Part4.Ariadne.FiberSquareEquivalence
 
-/-! # The square identifying a repair comparison with a cochain map -/
+/-! # The square identifying a repair comparison with a cochain map
+
+## Implementation notes
+
+`Endpoint.transport` accepts a natural isomorphism around the square.
+Its component contributes a label to the transported identification.
+The native, raised, contraction and composite squares commute strictly
+after identifying their defects. Recording this equality in `Reading`
+makes the extra label zero, as used in `Reading.identification`.
+
+Only full faithfulness on the target is needed to recover isomorphisms
+between the specified images. The constructor `reading` takes the stronger
+equivalence already obtained by reading the actual repairs through
+`read_equivalence` or `raised_read_equivalence` and extracts that part.
+The source object bijection comes from `read_bijective` or
+`raised_read_bijective`, independently of the fiber classification.
+-/
 
 noncomputable section
 namespace SHIGURE.Ariadne.Recovery
