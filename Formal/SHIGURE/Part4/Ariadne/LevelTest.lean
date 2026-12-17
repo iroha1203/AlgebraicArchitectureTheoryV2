@@ -9,8 +9,10 @@ open CellExample CategoryTheory Assembly Recode BlockStep Level
 universe u
 variable (k : Type u) [Field k]
 
-/-- The first step for three repeated leaves is completely determined by
-one genuine assembly and one singleton child. -/
+/-- Test of Theorem 11.7, step 4 on the repeated three-leaf closed cover.
+The map firstPair gives one parent with two children and another with one.
+The scalar model supplies linear transport and finite dimensionality,
+so the two local computations characterize the functor at every scope. -/
 theorem paired_step (S : Set hiddenLayout.Candidate) :
     letI := scalar_finite k
     let H := frame (1 : Multiplicative k)

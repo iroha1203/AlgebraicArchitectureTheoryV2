@@ -17,8 +17,10 @@ variable {V : Type u} [Quiver.{v} V] {E : Type w} [Category.{t} E]
 open BlockStep
 variable (r : I → P)
 
-/-- A functor is the comparison of these levels exactly when it computes
-each parent by the actual local assembly, on objects and morphisms. -/
+/-- Recognition lemma for Theorem 11.7, step 4. Starting from the original
+closed cover h, leaf assignment σ and parent map r, the local computations
+on objects and arrows determine the comparison on the entire level.
+No agreement on a preselected global solution is assumed. -/
 theorem step_iff (S : Set L.Candidate)
     (F : Glue (nodes k lin L H e fin U σ) S ⥤ Glue (nodes k lin L H e fin U (r ∘ σ)) S) :
     F = changeTo (coding k lin L H e fin U h σ S) (coding k lin L H e fin U h (r ∘ σ) S) ↔

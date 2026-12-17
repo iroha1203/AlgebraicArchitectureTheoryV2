@@ -18,8 +18,10 @@ variable {V : Type u} [Quiver.{v} V] {E : Type w} [Category.{t} E]
 open BlockStep
 variable (r : I → P) (a : P)
 
-/-- Read off the children of a chosen parent, then glue the actual
-operations and labels and compute the parent's new private coordinates. -/
+/-- Local construction in Theorem 11.7, step 4. The original family U,
+leaf assignment σ and parent map r determine the children and their shared
+edges. Glue their actual operations and labels before computing (11.9)
+at the parent, with its new private coordinates. -/
 def assembleAt (S : Set L.Candidate) :
     Glue (nodes k lin L H e fin U σ) S ⥤ (nodes k lin L H e fin U (r ∘ σ) a).Scoped S :=
   BlockStep.select (nodes k lin L H e fin U σ) S (fun i : {i : I // r i = a} => i.val) ⋙
@@ -27,8 +29,10 @@ def assembleAt (S : Set L.Candidate) :
       (siblings k lin L H e fin U σ r a) (nodes k lin L H e fin U (r ∘ σ) a)
       (Level.join U σ r a) S
 
-/-- The comparison of entire levels computes the simultaneous local
-assemblies, also on the morphisms of the strict family. -/
+/-- Theorem 11.7, step 4, one layer of the assembly tree. The closed cover
+hypothesis h on the leaves gives coverage at both levels. The fibers of r
+provide the child families and their unions, so the comparison computes
+each local assembly, including all morphisms. -/
 theorem step (S : Set L.Candidate) :
     changeTo (coding k lin L H e fin U h σ S) (coding k lin L H e fin U h (r ∘ σ) S) ⋙
         member (nodes k lin L H e fin U (r ∘ σ)) S a =
