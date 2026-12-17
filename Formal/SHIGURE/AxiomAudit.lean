@@ -1,5 +1,6 @@
 import Formal.SHIGURE.AxiomAudit.Part4TensorGridLaws
 import Formal.SHIGURE.AxiomAudit.Part4TensorGrid
+import Formal.SHIGURE.AxiomAudit.Part4SubdivisionPair
 import Formal.SHIGURE.AxiomAudit.Part4SubdivisionClass
 import Formal.SHIGURE.AxiomAudit.Part4SubdivisionNative
 import Formal.SHIGURE.AxiomAudit.Part4SubdivisionRelative

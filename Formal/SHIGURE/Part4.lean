@@ -1766,5 +1766,12 @@ import Formal.SHIGURE.Part4.Ariadne.SubdivisionClassObstruction
 import Formal.SHIGURE.Part4.Ariadne.SubdivisionClassOne
 import Formal.SHIGURE.Part4.Ariadne.SubdivisionClassTwo
 import Formal.SHIGURE.Part4.Ariadne.SubdivisionClassZero
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionPairBackward
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionPairExample
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionPairForward
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionPairInverse
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionPairIso
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionPairLabels
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionPairObjects
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
