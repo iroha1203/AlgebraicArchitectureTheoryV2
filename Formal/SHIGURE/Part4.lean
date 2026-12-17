@@ -1386,5 +1386,14 @@ import Formal.SHIGURE.Part4.Ariadne.LevelRegion
 import Formal.SHIGURE.Part4.Ariadne.LevelStep
 import Formal.SHIGURE.Part4.Ariadne.LevelTest
 import Formal.SHIGURE.Part4.Ariadne.LevelUnique
+import Formal.SHIGURE.Part4.Ariadne.TreeData
+import Formal.SHIGURE.Part4.Ariadne.TreeEnds
+import Formal.SHIGURE.Part4.Ariadne.TreeExample
+import Formal.SHIGURE.Part4.Ariadne.TreeInverse
+import Formal.SHIGURE.Part4.Ariadne.TreeMixed
+import Formal.SHIGURE.Part4.Ariadne.TreePath
+import Formal.SHIGURE.Part4.Ariadne.TreeRun
+import Formal.SHIGURE.Part4.Ariadne.TreeScope
+import Formal.SHIGURE.Part4.Ariadne.TreeTest
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
