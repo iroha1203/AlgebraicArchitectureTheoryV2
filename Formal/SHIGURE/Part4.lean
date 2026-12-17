@@ -1442,5 +1442,12 @@ import Formal.SHIGURE.Part4.Ariadne.ReplanExtend
 import Formal.SHIGURE.Part4.Ariadne.ReplanInput
 import Formal.SHIGURE.Part4.Ariadne.ReplanSelect
 import Formal.SHIGURE.Part4.Ariadne.ReplanSeparate
+import Formal.SHIGURE.Part4.Ariadne.RepresentAffine
+import Formal.SHIGURE.Part4.Ariadne.RepresentData
+import Formal.SHIGURE.Part4.Ariadne.RepresentExample
+import Formal.SHIGURE.Part4.Ariadne.RepresentHidden
+import Formal.SHIGURE.Part4.Ariadne.RepresentInput
+import Formal.SHIGURE.Part4.Ariadne.RepresentReference
+import Formal.SHIGURE.Part4.Ariadne.RepresentRestore
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
