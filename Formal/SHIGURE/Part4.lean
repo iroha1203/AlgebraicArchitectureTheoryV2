@@ -2087,5 +2087,20 @@ import Formal.SHIGURE.Part4.Ariadne.FreezeRestrictData
 import Formal.SHIGURE.Part4.Ariadne.FreezeRestrictExact
 import Formal.SHIGURE.Part4.Ariadne.FreezeRestrictLoss
 import Formal.SHIGURE.Part4.Ariadne.FreezeRestrictRange
+import Formal.SHIGURE.Part4.Ariadne.FreezeFieldClass
+import Formal.SHIGURE.Part4.Ariadne.FreezeFieldData
+import Formal.SHIGURE.Part4.Ariadne.FreezeFieldImages
+import Formal.SHIGURE.Part4.Ariadne.FreezeFieldMap
+import Formal.SHIGURE.Part4.Ariadne.FreezeFieldSequence
+import Formal.SHIGURE.Part4.Ariadne.FreezeIntegerCharacters
+import Formal.SHIGURE.Part4.Ariadne.FreezeIntegerData
+import Formal.SHIGURE.Part4.Ariadne.FreezeIntegerExponent
+import Formal.SHIGURE.Part4.Ariadne.FreezeIntegerSequence
+import Formal.SHIGURE.Part4.Ariadne.FreezeParameterAut
+import Formal.SHIGURE.Part4.Ariadne.FreezeParameterImage
+import Formal.SHIGURE.Part4.Ariadne.FreezeSupportData
+import Formal.SHIGURE.Part4.Ariadne.FreezeSupportDual
+import Formal.SHIGURE.Part4.Ariadne.FreezeSupportFinite
+import Formal.SHIGURE.Part4.Ariadne.FreezeSupportKernel
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
