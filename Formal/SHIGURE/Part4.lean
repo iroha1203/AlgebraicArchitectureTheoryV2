@@ -2031,5 +2031,19 @@ import Formal.SHIGURE.Part4.Ariadne.FiberStandardDifferential
 import Formal.SHIGURE.Part4.Ariadne.FiberStandardExtension
 import Formal.SHIGURE.Part4.Ariadne.FiberStandardIso
 import Formal.SHIGURE.Part4.Ariadne.FiberStandardTerms
+import Formal.SHIGURE.Part4.Ariadne.CompareAllCriterion
+import Formal.SHIGURE.Part4.Ariadne.CompareAllLift
+import Formal.SHIGURE.Part4.Ariadne.CompareAllNecessary
+import Formal.SHIGURE.Part4.Ariadne.CompareAllObjects
+import Formal.SHIGURE.Part4.Ariadne.CompareApplyChange
+import Formal.SHIGURE.Part4.Ariadne.CompareApplyRaised
+import Formal.SHIGURE.Part4.Ariadne.CompareApplyRename
+import Formal.SHIGURE.Part4.Ariadne.CompareApplySquare
+import Formal.SHIGURE.Part4.Ariadne.CompareLowData
+import Formal.SHIGURE.Part4.Ariadne.CompareLowPositive
+import Formal.SHIGURE.Part4.Ariadne.CompareLowZero
+import Formal.SHIGURE.Part4.Ariadne.CompareRealArrows
+import Formal.SHIGURE.Part4.Ariadne.CompareRealData
+import Formal.SHIGURE.Part4.Ariadne.CompareRealLift
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
