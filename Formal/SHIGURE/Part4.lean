@@ -1970,5 +1970,9 @@ import Formal.SHIGURE.Part4.Ariadne.ParallelRepairGlobal
 import Formal.SHIGURE.Part4.Ariadne.ParallelRepairLocal
 import Formal.SHIGURE.Part4.Ariadne.ParallelRepairPlans
 import Formal.SHIGURE.Part4.Ariadne.ParallelRepairTable
+import Formal.SHIGURE.Part4.Ariadne.ParallelRelativeClass
+import Formal.SHIGURE.Part4.Ariadne.ParallelRelativeCycles
+import Formal.SHIGURE.Part4.Ariadne.ParallelRelativeDiagonal
+import Formal.SHIGURE.Part4.Ariadne.ParallelRelativeProjection
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
