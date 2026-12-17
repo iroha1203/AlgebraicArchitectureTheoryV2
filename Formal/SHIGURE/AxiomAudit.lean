@@ -1,5 +1,6 @@
 import Formal.SHIGURE.AxiomAudit.Part4TensorGridLaws
 import Formal.SHIGURE.AxiomAudit.Part4TensorGrid
+import Formal.SHIGURE.AxiomAudit.Part4ParallelRelative
 import Formal.SHIGURE.AxiomAudit.Part4ParallelRepair
 import Formal.SHIGURE.AxiomAudit.Part4ParallelInput
 import Formal.SHIGURE.AxiomAudit.Part4LoopFixed
