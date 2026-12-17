@@ -1528,5 +1528,12 @@ import Formal.SHIGURE.Part4.Ariadne.ReplaceEquivalence
 import Formal.SHIGURE.Part4.Ariadne.ReplaceExample
 import Formal.SHIGURE.Part4.Ariadne.ReplaceFull
 import Formal.SHIGURE.Part4.Ariadne.ReplaceUnit
+import Formal.SHIGURE.Part4.Ariadne.StrictPairArrow
+import Formal.SHIGURE.Part4.Ariadne.StrictPairCounit
+import Formal.SHIGURE.Part4.Ariadne.StrictPairData
+import Formal.SHIGURE.Part4.Ariadne.StrictPairEquivalence
+import Formal.SHIGURE.Part4.Ariadne.StrictPairExample
+import Formal.SHIGURE.Part4.Ariadne.StrictPairMap
+import Formal.SHIGURE.Part4.Ariadne.StrictPairUnit
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
