@@ -57,6 +57,7 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Ariadne.Freeze.Projection.sequence,
   SHIGURE.Ariadne.Freeze.quotient_range,
   SHIGURE.Ariadne.Freeze.Projection.lostDual,
+  SHIGURE.Ariadne.Freeze.Projection.lostDual_apply,
   SHIGURE.Ariadne.Freeze.sums,
   SHIGURE.Ariadne.Freeze.Projection.smallDual,
   SHIGURE.Ariadne.Freeze.Projection.restrict_zero,

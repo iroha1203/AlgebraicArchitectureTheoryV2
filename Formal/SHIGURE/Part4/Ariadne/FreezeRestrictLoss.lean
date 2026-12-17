@@ -29,6 +29,19 @@ def Projection.lostDual
       (quotient_range W j).symm)).trans
         (LinearEquiv.ofInjective _ (pull_injective W _ j.range.mkQ_surjective)).symm)
 
+/-- Evaluate the comparison on representatives of both quotients. -/
+theorem Projection.lostDual_apply
+    (k : ∀ P : Submodule R H, Function.Surjective (pull W P.subtype))
+    (hj : Function.Injective j) (φ : supported W G U) (z : Z) :
+    p.lostDual W s j e h k hj (Submodule.Quotient.mk φ) (j.range.mkQ (p.q z)) =
+      φ.val z.val := by
+  let b := LinearEquiv.ofInjective _ (pull_injective W _ j.range.mkQ_surjective)
+  let y := LinearEquiv.ofEq _ _ ((p.sequence W s j e h k hj).2.1.linearMap_ker_eq.symm.trans
+    (quotient_range W j).symm)
+    (LinearEquiv.ofInjective _ (p.into_injective W U) (Submodule.Quotient.mk φ))
+  have hy := congrArg Subtype.val (b.apply_symm_apply y)
+  exact (DFunLike.congr_fun hy (p.q z)).trans (p.into_apply W φ z)
+
 /-- Each term in the small-scope quotient is a sum of annihilators.
 In particular, both the numerator and denominator acquire the frozen summand. -/
 theorem sums (G Z U : Submodule R V)
