@@ -1927,5 +1927,16 @@ import Formal.SHIGURE.Part4.Ariadne.CycleTableGroups
 import Formal.SHIGURE.Part4.Ariadne.CycleTableObjects
 import Formal.SHIGURE.Part4.Ariadne.CycleTableShear
 import Formal.SHIGURE.Part4.Ariadne.CycleTableStraight
+import Formal.SHIGURE.Part4.Ariadne.CycleLocalArrows
+import Formal.SHIGURE.Part4.Ariadne.CycleLocalCollapse
+import Formal.SHIGURE.Part4.Ariadne.CycleLocalCompose
+import Formal.SHIGURE.Part4.Ariadne.CycleLocalData
+import Formal.SHIGURE.Part4.Ariadne.CycleLocalDelooping
+import Formal.SHIGURE.Part4.Ariadne.CycleLocalGroup
+import Formal.SHIGURE.Part4.Ariadne.CycleLocalOverlap
+import Formal.SHIGURE.Part4.Ariadne.CycleLocalRead
+import Formal.SHIGURE.Part4.Ariadne.CycleLocalRestrict
+import Formal.SHIGURE.Part4.Ariadne.CycleLocalShift
+import Formal.SHIGURE.Part4.Ariadne.CycleLocalTest
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/

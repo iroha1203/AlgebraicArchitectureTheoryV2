@@ -1,5 +1,6 @@
 import Formal.SHIGURE.AxiomAudit.Part4TensorGridLaws
 import Formal.SHIGURE.AxiomAudit.Part4TensorGrid
+import Formal.SHIGURE.AxiomAudit.Part4CycleLocal
 import Formal.SHIGURE.AxiomAudit.Part4CycleTable
 import Formal.SHIGURE.AxiomAudit.Part4CycleClass
 import Formal.SHIGURE.AxiomAudit.Part4CycleInput
