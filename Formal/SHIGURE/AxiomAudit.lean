@@ -1,5 +1,6 @@
 import Formal.SHIGURE.AxiomAudit.Part4TensorGridLaws
 import Formal.SHIGURE.AxiomAudit.Part4TensorGrid
+import Formal.SHIGURE.AxiomAudit.Part4TotalQuasi
 import Formal.SHIGURE.AxiomAudit.Part4BandGlobal
 import Formal.SHIGURE.AxiomAudit.Part4BandData
 import Formal.SHIGURE.AxiomAudit.Part4SquareMarked
