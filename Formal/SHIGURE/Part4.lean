@@ -1899,5 +1899,10 @@ import Formal.SHIGURE.Part4.Ariadne.PathCountClasses
 import Formal.SHIGURE.Part4.Ariadne.PathCountObjects
 import Formal.SHIGURE.Part4.Ariadne.PathCountStrict
 import Formal.SHIGURE.Part4.Ariadne.PathCountTable
+import Formal.SHIGURE.Part4.Ariadne.PathSeamData
+import Formal.SHIGURE.Part4.Ariadne.PathSeamGroup
+import Formal.SHIGURE.Part4.Ariadne.PathSeamOverlap
+import Formal.SHIGURE.Part4.Ariadne.PathSeamRestrict
+import Formal.SHIGURE.Part4.Ariadne.PathSeamRigid
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
