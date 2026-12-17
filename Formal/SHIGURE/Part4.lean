@@ -1905,5 +1905,9 @@ import Formal.SHIGURE.Part4.Ariadne.PathSeamOverlap
 import Formal.SHIGURE.Part4.Ariadne.PathSeamRestrict
 import Formal.SHIGURE.Part4.Ariadne.PathSeamRigid
 import Formal.SHIGURE.Part4.Ariadne.PathSeamTest
+import Formal.SHIGURE.Part4.Ariadne.PathPullArrows
+import Formal.SHIGURE.Part4.Ariadne.PathPullData
+import Formal.SHIGURE.Part4.Ariadne.PathPullDiscrete
+import Formal.SHIGURE.Part4.Ariadne.PathPullFailure
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
