@@ -1512,5 +1512,14 @@ import Formal.SHIGURE.Part4.Ariadne.FaceQuotientLinear
 import Formal.SHIGURE.Part4.Ariadne.FaceQuotientObstruction
 import Formal.SHIGURE.Part4.Ariadne.FaceQuotientSign
 import Formal.SHIGURE.Part4.Ariadne.FaceQuotientTest
+import Formal.SHIGURE.Part4.Ariadne.WitnessListData
+import Formal.SHIGURE.Part4.Ariadne.WitnessListExample
+import Formal.SHIGURE.Part4.Ariadne.WitnessListFinite
+import Formal.SHIGURE.Part4.Ariadne.WitnessListGlobal
+import Formal.SHIGURE.Part4.Ariadne.WitnessListInput
+import Formal.SHIGURE.Part4.Ariadne.WitnessListMinimal
+import Formal.SHIGURE.Part4.Ariadne.WitnessListRepair
+import Formal.SHIGURE.Part4.Ariadne.WitnessListSupports
+import Formal.SHIGURE.Part4.Ariadne.WitnessListTests
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
