@@ -1741,5 +1741,12 @@ import Formal.SHIGURE.Part4.Ariadne.SubdivisionCoordExample
 import Formal.SHIGURE.Part4.Ariadne.SubdivisionCoordOperation
 import Formal.SHIGURE.Part4.Ariadne.SubdivisionCoordPath
 import Formal.SHIGURE.Part4.Ariadne.SubdivisionCoordVertex
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionRelativeDifferential
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionRelativeEdges
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionRelativeExample
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionRelativeFaces
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionRelativeInclusion
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionRelativeRestrict
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionRelativeVertex
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
