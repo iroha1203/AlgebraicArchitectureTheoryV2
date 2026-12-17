@@ -2,7 +2,18 @@ import Formal.SHIGURE.Part4.DeformationsObstructions.TurnUniformData
 import Formal.SHIGURE.Part4.DeformationsObstructions.SagaEquationData
 import Mathlib.Algebra.Ring.Pi
 
-/-! # Uniform observations on the intersection diagram of Section 12.4 -/
+/-! # Uniform observations on the intersection diagram of Section 12.4
+
+## Implementation notes
+
+A case split between the integers on a nonempty closed graph and the
+zero ring on an empty one would require transporting ring elements along
+each restriction. Instead, represent a scalar by a uniform function on
+vertices. A nonempty closed graph has a vertex, and evaluation there
+recovers the scalar. Restriction simply forgets components. The empty
+graph has only the empty function, so both its observation ring and the
+underlying set used for readings have a unique element.
+-/
 
 noncomputable section
 namespace SHIGURE.Rotation
