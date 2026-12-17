@@ -2522,5 +2522,18 @@ import Formal.SHIGURE.Part4.DeformationsObstructions.ChartFixedRing
 import Formal.SHIGURE.Part4.DeformationsObstructions.ChartFixedRingTest
 import Formal.SHIGURE.Part4.DeformationsObstructions.ChartFixedVanish
 import Formal.SHIGURE.Part4.DeformationsObstructions.ChartPolynomial
+import Formal.SHIGURE.Part4.DeformationsObstructions.ChartAmbient
+import Formal.SHIGURE.Part4.DeformationsObstructions.ChartFill
+import Formal.SHIGURE.Part4.DeformationsObstructions.ChartFillMap
+import Formal.SHIGURE.Part4.DeformationsObstructions.ChartModels
+import Formal.SHIGURE.Part4.DeformationsObstructions.ChartMoving
+import Formal.SHIGURE.Part4.DeformationsObstructions.ChartMovingTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.ChartOver
+import Formal.SHIGURE.Part4.DeformationsObstructions.ChartRelations
+import Formal.SHIGURE.Part4.DeformationsObstructions.ChartRepresent
+import Formal.SHIGURE.Part4.DeformationsObstructions.ChartRepresentTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.ChartResidual
+import Formal.SHIGURE.Part4.DeformationsObstructions.ChartResidualLaw
+import Formal.SHIGURE.Part4.DeformationsObstructions.ChartVanish
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
