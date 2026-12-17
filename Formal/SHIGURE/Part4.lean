@@ -1997,5 +1997,18 @@ import Formal.SHIGURE.Part4.Ariadne.TowerScopeData
 import Formal.SHIGURE.Part4.Ariadne.TowerScopeDiff
 import Formal.SHIGURE.Part4.Ariadne.TowerScopeFixed
 import Formal.SHIGURE.Part4.Ariadne.TowerScopeRelative
+import Formal.SHIGURE.Part4.Ariadne.TowerComposeCells
+import Formal.SHIGURE.Part4.Ariadne.TowerComposeData
+import Formal.SHIGURE.Part4.Ariadne.TowerComposeFunctors
+import Formal.SHIGURE.Part4.Ariadne.TowerComposeIdentity
+import Formal.SHIGURE.Part4.Ariadne.TowerContractAction
+import Formal.SHIGURE.Part4.Ariadne.TowerContractCompare
+import Formal.SHIGURE.Part4.Ariadne.TowerContractData
+import Formal.SHIGURE.Part4.Ariadne.TowerContractFaces
+import Formal.SHIGURE.Part4.Ariadne.TowerRenameData
+import Formal.SHIGURE.Part4.Ariadne.TowerRenameScope
+import Formal.SHIGURE.Part4.Ariadne.TowerRepairAction
+import Formal.SHIGURE.Part4.Ariadne.TowerRepairData
+import Formal.SHIGURE.Part4.Ariadne.TowerRepairRead
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
