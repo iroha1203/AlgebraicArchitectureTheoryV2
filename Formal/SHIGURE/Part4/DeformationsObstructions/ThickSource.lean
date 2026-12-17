@@ -2,7 +2,7 @@ import Formal.SHIGURE.Part4.DeformationsObstructions.ThickFace
 import Formal.SHIGURE.Part4.DeformationsObstructions.ThickAlignment
 import Formal.SHIGURE.Part4.DeformationsObstructions.ThickFiberIso
 
-/-! # Reading the face defect in the actual kernel -/
+/-! # Reading the face defect in the actual kernel (Section 12.4) -/
 
 noncomputable section
 namespace SHIGURE.AffineReduction
@@ -26,7 +26,7 @@ The actual law is required only of the reduced family. -/
 structure Source (c : (P.extend B).C2 K) where
   /-- The original operation over the smaller ring. -/
   original : P.Family R
-  /-- The specified comparisons make the reduced face law true. -/
+  /-- Section 12.4 assumes the law only over the smaller algebra, with the reduced comparisons. -/
   law : P.Law K R (P.lower π K c) original
   /-- Reference lifts, without imposing any face equations. -/
   lift : ∀ e, Fiber π (P.ρ e) (original e)
@@ -41,7 +41,7 @@ def family : P.Family B := fun e => (S.lift e).val
 theorem reduced (i : K.F) :
     reduce π (P.A (K.tgt i)) (P.residual K B c S.family i) = 0 := by
   have red (e : Edge V) : Reduces π (P.ρ e) (S.family e) (S.original e) := (S.lift e).property
-  rw [residual,map_sub,map_add,P.reduce_word π _ _ red,P.reduce_word π _ _ red]
+  rw [residual_apply,map_sub,map_add,P.reduce_word π _ _ red,P.reduce_word π _ _ red]
   exact sub_eq_zero.mpr (S.law i _)
 
 variable [∀ x, Module.Free k (P.A x)]

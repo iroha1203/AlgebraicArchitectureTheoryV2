@@ -1,6 +1,6 @@
 import Formal.SHIGURE.Part4.DeformationsObstructions.ThickSource
 
-/-! # Corrections on the full family of reference edges -/
+/-! # Corrections on the full family of reference edges (Section 12.4) -/
 
 noncomputable section
 namespace SHIGURE.AffineReduction
@@ -33,7 +33,8 @@ theorem change_zero : S.changeBy 0 = S.family := by
   apply (translation (P.ρ e) B).injective
   exact (move_zero π (S.lift e) 0).trans (by rw [map_zero,zero_add]; rfl)
 
-/-- A prescribed change of edge values propagates through every path. -/
+/-- The path calculation of Lemma 11.3 propagates the prescribed changes of
+Section 12.4 through every path, with values in the reduction kernel. -/
 theorem change_word (h : (P.tensor (Kernel π)).Values) (p : Path x y) (a : B ⊗[k] P.A x) :
     P.word B (S.changeBy h) p a = insert π (P.A y) ((P.tensor (Kernel π)).accumulate h p) +
       P.word B S.family p a := by

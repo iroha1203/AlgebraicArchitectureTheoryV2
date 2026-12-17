@@ -1,7 +1,7 @@
 import Formal.SHIGURE.Part4.DeformationsObstructions.ThickWordReduce
 import Formal.SHIGURE.Part4.DeformationsObstructions.ThickScript
 
-/-! # Inclusion of coefficient values along actual scripts -/
+/-! # Inclusion of coefficient values along actual scripts (Section 12.4) -/
 
 noncomputable section
 namespace SHIGURE.AffineReduction
@@ -46,7 +46,8 @@ theorem insert_replay (l : Script K.toFaces p q) (a : (P.tensor (Kernel π)).C2 
         (P.extend B).replay K l (P.insertFaces π K a)
     rw [map_add,P.insert_weight,ih]
 
-/-- Compare the two scripts after inclusion. -/
+/-- The two scripts in Lemma 11.3 give the same signed difference before
+and after including the kernel coefficients of Section 12.4. -/
 theorem insert_d2 (a : (P.tensor (Kernel π)).C2 K) (i : K.G) :
     insert π (P.A (K.finish i)) ((P.tensor (Kernel π)).d2 K a i) =
       (P.extend B).d2 K (P.insertFaces π K a) i := by

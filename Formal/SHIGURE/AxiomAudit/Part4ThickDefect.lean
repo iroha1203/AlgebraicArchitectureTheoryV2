@@ -31,6 +31,7 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.AffineReduction.Core.Source.repair_iff,
   SHIGURE.AffineReduction.Core.Law,
   SHIGURE.AffineReduction.Core.residual,
+  SHIGURE.AffineReduction.Core.residual_apply,
   SHIGURE.AffineReduction.Core.residual_eq,
   SHIGURE.AffineReduction.Core.law_iff,
   SHIGURE.AffineReduction.Test.agree,

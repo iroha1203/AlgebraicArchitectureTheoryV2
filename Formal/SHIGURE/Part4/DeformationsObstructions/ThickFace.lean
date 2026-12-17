@@ -31,6 +31,13 @@ def Law (c : (P.extend T).C2 K) (f : P.Family T) : Prop :=
 def residual (c : (P.extend T).C2 K) (f : P.Family T) : (P.extend T).C2 K :=
   fun i => (c i : T ⊗[k] P.A (K.tgt i)) + P.word T f (K.left i) 0 - P.word T f (K.right i) 0
 
+/-- Evaluate the Section 12.4 residual on a single face before reduction
+or a change of reference family. -/
+theorem residual_apply (c : (P.extend T).C2 K) (f : P.Family T) (i : K.F) :
+    P.residual K T c f i =
+      (c i : T ⊗[k] P.A (K.tgt i)) + P.word T f (K.left i) 0 - P.word T f (K.right i) 0 :=
+  rfl
+
 /-- The primitive equations for the chart in Section 12.4. -/
 theorem residual_eq (c : (P.extend T).C2 K) (f : P.Family T) :
     P.residual K T c f = c + (P.extend T).d1 K (P.values T f) := by

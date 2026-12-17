@@ -1,6 +1,6 @@
 import Formal.SHIGURE.Part4.DeformationsObstructions.ThickPaste
 
-/-! # The actual three-cell condition and the second differential -/
+/-! # The actual three-cell condition and the second differential (Section 12.4) -/
 
 noncomputable section
 namespace SHIGURE.AffineReduction
@@ -14,7 +14,7 @@ universe r s
 variable (K : Cells.{w,t,r,s} V)
 variable (T : Type u) [CommRing T] [Algebra k T]
 
-/-- The lifted comparisons agree as affine maps exactly when their values are closed. -/
+/-- For the three-cells of Setting 11.1 in Section 12.4, the lifted comparisons agree as affine maps exactly when their values are closed. -/
 theorem coherent_iff (f : P.Family T) (c : (P.extend T).C2 K) :
     P.Coherent K T f c ↔ (P.extend T).d2 K c = 0 := by
   constructor

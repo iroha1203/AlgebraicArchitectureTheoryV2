@@ -27,7 +27,7 @@ theorem change_residual (h : (P.tensor (Kernel π)).Values) (i : K.F) :
   rw [Pi.add_apply,map_add,defect_apply]
   change _ = _ + insert π _ ((P.tensor (Kernel π)).accumulate h (K.left i) -
     (P.tensor (Kernel π)).accumulate h (K.right i))
-  rw [map_sub,residual,residual,change_word,change_word]
+  rw [map_sub,residual_apply,residual_apply,change_word,change_word]
   abel
 
 /-- Every face law on all inputs is equivalent to the one coefficient equation. -/
