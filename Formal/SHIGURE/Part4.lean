@@ -1570,5 +1570,21 @@ import Formal.SHIGURE.Part4.Ariadne.ExposeExternal
 import Formal.SHIGURE.Part4.Ariadne.ExposeForward
 import Formal.SHIGURE.Part4.Ariadne.ExposeRead
 import Formal.SHIGURE.Part4.Ariadne.ExposeStrict
+import Formal.SHIGURE.Part4.Ariadne.AffineLawCoherence
+import Formal.SHIGURE.Part4.Ariadne.AffineLawDefect
+import Formal.SHIGURE.Part4.Ariadne.AffineLawExample
+import Formal.SHIGURE.Part4.Ariadne.AffineLawFixed
+import Formal.SHIGURE.Part4.Ariadne.AffineLawFrame
+import Formal.SHIGURE.Part4.Ariadne.AffineLawPath
+import Formal.SHIGURE.Part4.Ariadne.AffineLawReident
+import Formal.SHIGURE.Part4.Ariadne.AffineLawRepair
+import Formal.SHIGURE.Part4.Ariadne.AffineTowerCentral
+import Formal.SHIGURE.Part4.Ariadne.AffineTowerCompose
+import Formal.SHIGURE.Part4.Ariadne.AffineTowerData
+import Formal.SHIGURE.Part4.Ariadne.AffineTowerExample
+import Formal.SHIGURE.Part4.Ariadne.AffineTowerKernel
+import Formal.SHIGURE.Part4.Ariadne.AffineTowerSelection
+import Formal.SHIGURE.Part4.Ariadne.AffineTowerSpace
+import Formal.SHIGURE.Part4.Ariadne.AffineTowerTransport
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
