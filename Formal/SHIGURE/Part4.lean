@@ -2297,5 +2297,16 @@ import Formal.SHIGURE.Part4.DeformationsObstructions.BandTag
 import Formal.SHIGURE.Part4.DeformationsObstructions.BandTransition
 import Formal.SHIGURE.Part4.DeformationsObstructions.BandTriple
 import Formal.SHIGURE.Part4.DeformationsObstructions.BandTripleExample
+import Formal.SHIGURE.Part4.DeformationsObstructions.BandAssoc
+import Formal.SHIGURE.Part4.DeformationsObstructions.BandClass
+import Formal.SHIGURE.Part4.DeformationsObstructions.BandClosed
+import Formal.SHIGURE.Part4.DeformationsObstructions.BandEffective
+import Formal.SHIGURE.Part4.DeformationsObstructions.BandExampleClass
+import Formal.SHIGURE.Part4.DeformationsObstructions.BandExampleEffective
+import Formal.SHIGURE.Part4.DeformationsObstructions.BandGlobal
+import Formal.SHIGURE.Part4.DeformationsObstructions.BandIdentification
+import Formal.SHIGURE.Part4.DeformationsObstructions.BandKill
+import Formal.SHIGURE.Part4.DeformationsObstructions.BandMissing
+import Formal.SHIGURE.Part4.DeformationsObstructions.BandTrivialize
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
