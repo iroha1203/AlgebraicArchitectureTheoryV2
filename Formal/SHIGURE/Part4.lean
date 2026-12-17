@@ -2068,6 +2068,7 @@ import Formal.SHIGURE.Part4.Ariadne.FreezeCardValues
 import Formal.SHIGURE.Part4.Ariadne.FreezeCharData
 import Formal.SHIGURE.Part4.Ariadne.FreezeCharExtend
 import Formal.SHIGURE.Part4.Ariadne.FreezeCharRead
+import Formal.SHIGURE.Part4.Ariadne.FreezeExactComparison
 import Formal.SHIGURE.Part4.Ariadne.FreezeExactData
 import Formal.SHIGURE.Part4.Ariadne.FreezeExactField
 import Formal.SHIGURE.Part4.Ariadne.FreezeExactFinite

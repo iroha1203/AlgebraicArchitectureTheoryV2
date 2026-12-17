@@ -6,6 +6,7 @@ import Formal.SHIGURE.Part4.Ariadne.FreezeCardValues
 import Formal.SHIGURE.Part4.Ariadne.FreezeCharData
 import Formal.SHIGURE.Part4.Ariadne.FreezeCharExtend
 import Formal.SHIGURE.Part4.Ariadne.FreezeCharRead
+import Formal.SHIGURE.Part4.Ariadne.FreezeExactComparison
 import Formal.SHIGURE.Part4.Ariadne.FreezeExactData
 import Formal.SHIGURE.Part4.Ariadne.FreezeExactField
 import Formal.SHIGURE.Part4.Ariadne.FreezeExactFinite
@@ -45,6 +46,8 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Ariadne.Freeze.narrow,
   SHIGURE.Ariadne.Freeze.widen,
   SHIGURE.Ariadne.Freeze.charactersEquiv,
+  SHIGURE.Ariadne.Freeze.fractions_eq_torsionBy,
+  SHIGURE.Ariadne.Freeze.restrictChar_eq_compHom,
   SHIGURE.Ariadne.Freeze.pull,
   SHIGURE.Ariadne.Freeze.pull_injective,
   SHIGURE.Ariadne.Freeze.descends,
