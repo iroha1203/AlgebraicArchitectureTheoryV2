@@ -1,5 +1,6 @@
 import Formal.SHIGURE.AxiomAudit.Part4TensorGridLaws
 import Formal.SHIGURE.AxiomAudit.Part4TensorGrid
+import Formal.SHIGURE.AxiomAudit.Part4ThickPath
 import Formal.SHIGURE.AxiomAudit.Part4ThickFiber
 import Formal.SHIGURE.AxiomAudit.Part4SequenceCech
 import Formal.SHIGURE.AxiomAudit.Part4SequenceClass
