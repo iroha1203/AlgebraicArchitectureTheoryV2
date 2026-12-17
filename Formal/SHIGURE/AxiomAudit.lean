@@ -1,5 +1,6 @@
 import Formal.SHIGURE.AxiomAudit.Part4TensorGridLaws
 import Formal.SHIGURE.AxiomAudit.Part4TensorGrid
+import Formal.SHIGURE.AxiomAudit.Part4NetworkPublic
 import Formal.SHIGURE.AxiomAudit.Part4NetworkSplit
 import Formal.SHIGURE.AxiomAudit.Part4NetworkCount
 import Formal.SHIGURE.AxiomAudit.Part4NetworkRows

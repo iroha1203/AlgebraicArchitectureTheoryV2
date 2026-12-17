@@ -1871,5 +1871,12 @@ import Formal.SHIGURE.Part4.Ariadne.NetworkSplitMoves
 import Formal.SHIGURE.Part4.Ariadne.NetworkSplitOperations
 import Formal.SHIGURE.Part4.Ariadne.NetworkSplitTable
 import Formal.SHIGURE.Part4.Ariadne.NetworkSplitWitness
+import Formal.SHIGURE.Part4.Ariadne.NetworkPublicBlocks
+import Formal.SHIGURE.Part4.Ariadne.NetworkPublicData
+import Formal.SHIGURE.Part4.Ariadne.NetworkPublicGlue
+import Formal.SHIGURE.Part4.Ariadne.NetworkPublicKernel
+import Formal.SHIGURE.Part4.Ariadne.NetworkPublicPrivate
+import Formal.SHIGURE.Part4.Ariadne.NetworkPublicRead
+import Formal.SHIGURE.Part4.Ariadne.NetworkPublicRelations
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
