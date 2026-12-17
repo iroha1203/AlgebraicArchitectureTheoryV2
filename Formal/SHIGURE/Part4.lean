@@ -1938,5 +1938,11 @@ import Formal.SHIGURE.Part4.Ariadne.CycleLocalRead
 import Formal.SHIGURE.Part4.Ariadne.CycleLocalRestrict
 import Formal.SHIGURE.Part4.Ariadne.CycleLocalShift
 import Formal.SHIGURE.Part4.Ariadne.CycleLocalTest
+import Formal.SHIGURE.Part4.Ariadne.CyclePullArrows
+import Formal.SHIGURE.Part4.Ariadne.CyclePullAut
+import Formal.SHIGURE.Part4.Ariadne.CyclePullClasses
+import Formal.SHIGURE.Part4.Ariadne.CyclePullData
+import Formal.SHIGURE.Part4.Ariadne.CyclePullDifference
+import Formal.SHIGURE.Part4.Ariadne.CyclePullFailure
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
