@@ -2061,5 +2061,20 @@ import Formal.SHIGURE.Part4.Ariadne.FiberTransferClasses
 import Formal.SHIGURE.Part4.Ariadne.FiberTransferData
 import Formal.SHIGURE.Part4.Ariadne.FiberTransferGroups
 import Formal.SHIGURE.Part4.Ariadne.FiberTransferTorsor
+import Formal.SHIGURE.Part4.Ariadne.FreezeCardEvaluate
+import Formal.SHIGURE.Part4.Ariadne.FreezeCardFinite
+import Formal.SHIGURE.Part4.Ariadne.FreezeCardGenerator
+import Formal.SHIGURE.Part4.Ariadne.FreezeCardValues
+import Formal.SHIGURE.Part4.Ariadne.FreezeCharData
+import Formal.SHIGURE.Part4.Ariadne.FreezeCharExtend
+import Formal.SHIGURE.Part4.Ariadne.FreezeCharRead
+import Formal.SHIGURE.Part4.Ariadne.FreezeExactComparison
+import Formal.SHIGURE.Part4.Ariadne.FreezeExactData
+import Formal.SHIGURE.Part4.Ariadne.FreezeExactField
+import Formal.SHIGURE.Part4.Ariadne.FreezeExactFinite
+import Formal.SHIGURE.Part4.Ariadne.FreezeInputData
+import Formal.SHIGURE.Part4.Ariadne.FreezeInputInjection
+import Formal.SHIGURE.Part4.Ariadne.FreezeInputIntersection
+import Formal.SHIGURE.Part4.Ariadne.FreezeInputQuotient
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
