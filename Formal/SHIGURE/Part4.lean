@@ -2138,5 +2138,10 @@ import Formal.SHIGURE.Part4.Ariadne.ReplacementPairInverse
 import Formal.SHIGURE.Part4.Ariadne.ReplacementPairIso
 import Formal.SHIGURE.Part4.Ariadne.ReplacementPairObjects
 import Formal.SHIGURE.Part4.Ariadne.ReplacementPairTest
+import Formal.SHIGURE.Part4.Ariadne.ReplacementVectorCompare
+import Formal.SHIGURE.Part4.Ariadne.ReplacementVectorData
+import Formal.SHIGURE.Part4.Ariadne.ReplacementVectorLaws
+import Formal.SHIGURE.Part4.Ariadne.ReplacementVectorRead
+import Formal.SHIGURE.Part4.Ariadne.ReplacementVectorTest
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/

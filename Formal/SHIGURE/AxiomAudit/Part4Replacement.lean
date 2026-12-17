@@ -20,6 +20,11 @@ import Formal.SHIGURE.Part4.Ariadne.ReplacementPairInverse
 import Formal.SHIGURE.Part4.Ariadne.ReplacementPairIso
 import Formal.SHIGURE.Part4.Ariadne.ReplacementPairObjects
 import Formal.SHIGURE.Part4.Ariadne.ReplacementPairTest
+import Formal.SHIGURE.Part4.Ariadne.ReplacementVectorCompare
+import Formal.SHIGURE.Part4.Ariadne.ReplacementVectorData
+import Formal.SHIGURE.Part4.Ariadne.ReplacementVectorLaws
+import Formal.SHIGURE.Part4.Ariadne.ReplacementVectorRead
+import Formal.SHIGURE.Part4.Ariadne.ReplacementVectorTest
 
 /-! # Kernel audit for strict gluing and arbitrary exteriors in Corollary 11.25 -/
 
@@ -101,7 +106,20 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Ariadne.Replacement.gluing,
   SHIGURE.Ariadne.Replacement.objects,
   SHIGURE.Ariadne.Replacement.witness,
-  SHIGURE.Ariadne.Replacement.forbidden
+  SHIGURE.Ariadne.Replacement.forbidden,
+  SHIGURE.Ariadne.Replacement.vector_compare,
+  SHIGURE.Ariadne.Replacement.vector_detect,
+  SHIGURE.Ariadne.Replacement.vector_points,
+  SHIGURE.Ariadne.Replacement.Common,
+  SHIGURE.Ariadne.Replacement.vector,
+  SHIGURE.Ariadne.Replacement.local_shift,
+  SHIGURE.Ariadne.Replacement.vector_shared,
+  SHIGURE.Ariadne.Replacement.vector_inside,
+  SHIGURE.Ariadne.Replacement.vector_injective,
+  SHIGURE.Ariadne.Replacement.vector_exists,
+  SHIGURE.Ariadne.Replacement.wholeCommon,
+  SHIGURE.Ariadne.Replacement.incompatible,
+  SHIGURE.Ariadne.Replacement.incompatible_over
 ]
 
 end SHIGURE.AxiomAudit.Part4Replacement
