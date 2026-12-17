@@ -2327,5 +2327,24 @@ import Formal.SHIGURE.Part4.DeformationsObstructions.TotalSquare
 import Formal.SHIGURE.Part4.DeformationsObstructions.TotalTerms
 import Formal.SHIGURE.Part4.DeformationsObstructions.TotalTest
 import Formal.SHIGURE.Part4.DeformationsObstructions.TotalZero
+import Formal.SHIGURE.Part4.DeformationsObstructions.CellRowAugment
+import Formal.SHIGURE.Part4.DeformationsObstructions.CellRowData
+import Formal.SHIGURE.Part4.DeformationsObstructions.CellRowDelta
+import Formal.SHIGURE.Part4.DeformationsObstructions.CellRowExact
+import Formal.SHIGURE.Part4.DeformationsObstructions.CellRowExtend
+import Formal.SHIGURE.Part4.DeformationsObstructions.CellRowRead
+import Formal.SHIGURE.Part4.DeformationsObstructions.CellRowTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.ConeBefore
+import Formal.SHIGURE.Part4.DeformationsObstructions.ConeContract
+import Formal.SHIGURE.Part4.DeformationsObstructions.ConeData
+import Formal.SHIGURE.Part4.DeformationsObstructions.ConeFaces
+import Formal.SHIGURE.Part4.DeformationsObstructions.ConeFirst
+import Formal.SHIGURE.Part4.DeformationsObstructions.ConeInsert
+import Formal.SHIGURE.Part4.DeformationsObstructions.ConeLinear
+import Formal.SHIGURE.Part4.DeformationsObstructions.ConeLowerTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.ConeSum
+import Formal.SHIGURE.Part4.DeformationsObstructions.ConeSupport
+import Formal.SHIGURE.Part4.DeformationsObstructions.ConeTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.ConeZero
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
