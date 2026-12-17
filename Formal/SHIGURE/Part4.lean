@@ -2117,5 +2117,31 @@ import Formal.SHIGURE.Part4.Ariadne.ObserveLinearImage
 import Formal.SHIGURE.Part4.Ariadne.ObserveLinearPath
 import Formal.SHIGURE.Part4.Ariadne.ObserveLinearPull
 import Formal.SHIGURE.Part4.Ariadne.ObserveLinearSeparate
+import Formal.SHIGURE.Part4.Ariadne.ReplacementAllData
+import Formal.SHIGURE.Part4.Ariadne.ReplacementAllExternal
+import Formal.SHIGURE.Part4.Ariadne.ReplacementAllGlobal
+import Formal.SHIGURE.Part4.Ariadne.ReplacementAllMark
+import Formal.SHIGURE.Part4.Ariadne.ReplacementAllOver
+import Formal.SHIGURE.Part4.Ariadne.ReplacementAllReading
+import Formal.SHIGURE.Part4.Ariadne.ReplacementAllRecode
+import Formal.SHIGURE.Part4.Ariadne.ReplacementAllScopes
+import Formal.SHIGURE.Part4.Ariadne.ReplacementAllSwap
+import Formal.SHIGURE.Part4.Ariadne.ReplacementExistAffine
+import Formal.SHIGURE.Part4.Ariadne.ReplacementExistCompare
+import Formal.SHIGURE.Part4.Ariadne.ReplacementExistData
+import Formal.SHIGURE.Part4.Ariadne.ReplacementLawData
+import Formal.SHIGURE.Part4.Ariadne.ReplacementLawPieces
+import Formal.SHIGURE.Part4.Ariadne.ReplacementLawTest
+import Formal.SHIGURE.Part4.Ariadne.ReplacementPairArrows
+import Formal.SHIGURE.Part4.Ariadne.ReplacementPairData
+import Formal.SHIGURE.Part4.Ariadne.ReplacementPairInverse
+import Formal.SHIGURE.Part4.Ariadne.ReplacementPairIso
+import Formal.SHIGURE.Part4.Ariadne.ReplacementPairObjects
+import Formal.SHIGURE.Part4.Ariadne.ReplacementPairTest
+import Formal.SHIGURE.Part4.Ariadne.ReplacementVectorCompare
+import Formal.SHIGURE.Part4.Ariadne.ReplacementVectorData
+import Formal.SHIGURE.Part4.Ariadne.ReplacementVectorLaws
+import Formal.SHIGURE.Part4.Ariadne.ReplacementVectorRead
+import Formal.SHIGURE.Part4.Ariadne.ReplacementVectorTest
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
