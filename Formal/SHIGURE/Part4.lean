@@ -1758,5 +1758,13 @@ import Formal.SHIGURE.Part4.Ariadne.SubdivisionNativeLift
 import Formal.SHIGURE.Part4.Ariadne.SubdivisionNativeRetract
 import Formal.SHIGURE.Part4.Ariadne.SubdivisionNativeSquares
 import Formal.SHIGURE.Part4.Ariadne.SubdivisionNativeTerms
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionClassCycles
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionClassDescent
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionClassExample
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionClassNaturality
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionClassObstruction
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionClassOne
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionClassTwo
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionClassZero
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
