@@ -4,6 +4,7 @@ import Formal.SHIGURE.Part4.Ariadne.PathSeamGroup
 import Formal.SHIGURE.Part4.Ariadne.PathSeamOverlap
 import Formal.SHIGURE.Part4.Ariadne.PathSeamRestrict
 import Formal.SHIGURE.Part4.Ariadne.PathSeamRigid
+import Formal.SHIGURE.Part4.Ariadne.PathSeamTest
 
 /-! # Kernel audit for the local groupoids at empty scope in Example 11.15 -/
 
@@ -38,7 +39,8 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Ariadne.TwoStep.frozen_eq,
   SHIGURE.Ariadne.TwoStep.fixed_middle,
   SHIGURE.Ariadne.TwoStep.edge_id,
-  SHIGURE.Ariadne.TwoStep.sideUnique
+  SHIGURE.Ariadne.TwoStep.sideUnique,
+  SHIGURE.Ariadne.TwoStep.not_frozen_left
 ]
 
 end SHIGURE.AxiomAudit.Part4PathSeam

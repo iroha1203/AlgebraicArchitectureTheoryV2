@@ -3,7 +3,16 @@ import Formal.SHIGURE.Part4.Ariadne.PathScopePairs
 import Formal.SHIGURE.Part4.Ariadne.BinaryData
 import Formal.SHIGURE.Part4.Ariadne.AssemblyScope
 
-/-! # Local restrictions at empty scope in Example 11.15 -/
+/-! # Local restrictions at empty scope in Example 11.15
+
+## Implementation notes
+
+The full subcategory selects objects satisfying the empty permission
+condition and retains every comparison between them. Deleting a forbidden
+edge would discard the square constraining the middle vertex. Replacing
+each side in advance by a singleton would assume the rigidity that must
+be proved from those squares.
+-/
 
 noncomputable section
 namespace SHIGURE.Ariadne.TwoStep
