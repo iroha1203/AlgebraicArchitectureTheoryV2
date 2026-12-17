@@ -1521,5 +1521,12 @@ import Formal.SHIGURE.Part4.Ariadne.WitnessListMinimal
 import Formal.SHIGURE.Part4.Ariadne.WitnessListRepair
 import Formal.SHIGURE.Part4.Ariadne.WitnessListSupports
 import Formal.SHIGURE.Part4.Ariadne.WitnessListTests
+import Formal.SHIGURE.Part4.Ariadne.ReplaceBackward
+import Formal.SHIGURE.Part4.Ariadne.ReplaceCounit
+import Formal.SHIGURE.Part4.Ariadne.ReplaceData
+import Formal.SHIGURE.Part4.Ariadne.ReplaceEquivalence
+import Formal.SHIGURE.Part4.Ariadne.ReplaceExample
+import Formal.SHIGURE.Part4.Ariadne.ReplaceFull
+import Formal.SHIGURE.Part4.Ariadne.ReplaceUnit
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
