@@ -1864,5 +1864,12 @@ import Formal.SHIGURE.Part4.Ariadne.NetworkCountSigns
 import Formal.SHIGURE.Part4.Ariadne.NetworkCountStraight
 import Formal.SHIGURE.Part4.Ariadne.NetworkCountTable
 import Formal.SHIGURE.Part4.Ariadne.NetworkCountUpdate
+import Formal.SHIGURE.Part4.Ariadne.NetworkSplitClasses
+import Formal.SHIGURE.Part4.Ariadne.NetworkSplitData
+import Formal.SHIGURE.Part4.Ariadne.NetworkSplitLabels
+import Formal.SHIGURE.Part4.Ariadne.NetworkSplitMoves
+import Formal.SHIGURE.Part4.Ariadne.NetworkSplitOperations
+import Formal.SHIGURE.Part4.Ariadne.NetworkSplitTable
+import Formal.SHIGURE.Part4.Ariadne.NetworkSplitWitness
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
