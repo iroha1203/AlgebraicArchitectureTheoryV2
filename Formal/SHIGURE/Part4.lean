@@ -1974,5 +1974,9 @@ import Formal.SHIGURE.Part4.Ariadne.ParallelRelativeClass
 import Formal.SHIGURE.Part4.Ariadne.ParallelRelativeCycles
 import Formal.SHIGURE.Part4.Ariadne.ParallelRelativeDiagonal
 import Formal.SHIGURE.Part4.Ariadne.ParallelRelativeProjection
+import Formal.SHIGURE.Part4.Ariadne.ParallelOmegaData
+import Formal.SHIGURE.Part4.Ariadne.ParallelOmegaOverlap
+import Formal.SHIGURE.Part4.Ariadne.ParallelOmegaRegions
+import Formal.SHIGURE.Part4.Ariadne.ParallelOmegaValue
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
