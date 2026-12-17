@@ -52,7 +52,7 @@ variable [∀ x, Module.Free k (P.A x)] [∀ x, Module.Finite k (P.A x)]
 /-- Passing from the fixed ring to any algebra preserves all the constraints. -/
 theorem valid_map (h : c.Valid) : (c.map π).Valid where
   aligned := P.aligned_map π K h.aligned
-  law i hi := by rw [map_defect,Change.faces,h.law i hi,map_zero]
+  law i hi := by rw [map_defect,Change.faces_apply,h.law i hi,map_zero]
   coherent := by
     funext i
     rw [map_coherent,h.coherent,Pi.zero_apply,map_zero,Pi.zero_apply]

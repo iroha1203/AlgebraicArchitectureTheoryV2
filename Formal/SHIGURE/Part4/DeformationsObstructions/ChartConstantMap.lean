@@ -16,8 +16,27 @@ universe r s
 variable (K : Cells.{w,t,r,s} V)
 variable (L : Layout K)
 
+universe a b
+namespace Change
+variable {P} {D : Type a} [CommRing D] {Q : Core.{a,b,w,t} D V} (F : Change P Q)
+
+/-- Read the image of one edge without expanding the comparison. -/
+theorem edges_apply (h : P.Values) (e : Edge V) :
+    F.edges h e = F.atVertex e.2.1 (h e) := rfl
+
+/-- Read the image of one face in the target vertex. -/
+theorem faces_apply (z : P.C2 K) (i : K.F) :
+    F.faces K z i = F.atVertex (K.tgt i) (z i) := rfl
+
+end Change
+
 namespace Constants
 variable {P K L} (c : P.Constants K L B)
+
+/-- The completion vanishes away from the prescribed edges. -/
+theorem pad_apply_of_notMem (e : Edge V) (h : e ∉ L.P.edges) : c.pad e = 0 := by
+  classical
+  exact dif_neg h
 
 /-- Substitute into both the fixed edge and comparison coefficients. -/
 def map : P.Constants K L R where
@@ -30,15 +49,15 @@ theorem map_pad :
   classical
   funext i
   by_cases h : i ∈ L.P.edges
-  · rw [pad_apply _ i h,Change.edges,c.pad_apply i h]
+  · rw [pad_apply _ i h,Change.edges_apply,c.pad_apply i h]
     rfl
-  · rw [pad,Change.edges,pad,dif_neg h,dif_neg h,map_zero]
+  · rw [pad_apply_of_notMem _ i h,Change.edges_apply,c.pad_apply_of_notMem i h,map_zero]
 
 /-- The affine discrepancy of a fixed face specializes componentwise. -/
 theorem map_defect :
     (c.map π).defect = (Change.ofLinear P π.toLinearMap).faces K c.defect := by
   funext i
-  rw [defect,map_pad,Change.faces,defect,Pi.add_apply,Pi.add_apply,map_add,Change.d1]
+  rw [defect,map_pad,Change.faces_apply,defect,Pi.add_apply,Pi.add_apply,map_add,Change.d1]
   rfl
 
 /-- The comparisons on the upper and lower scripts specialize together. -/
