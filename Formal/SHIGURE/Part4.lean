@@ -2415,5 +2415,18 @@ import Formal.SHIGURE.Part4.DeformationsObstructions.SequencePrimitive
 import Formal.SHIGURE.Part4.DeformationsObstructions.SequenceRegion
 import Formal.SHIGURE.Part4.DeformationsObstructions.SequenceRegionEq
 import Formal.SHIGURE.Part4.DeformationsObstructions.SequenceStrict
+import Formal.SHIGURE.Part4.DeformationsObstructions.ThickCorrection
+import Formal.SHIGURE.Part4.DeformationsObstructions.ThickData
+import Formal.SHIGURE.Part4.DeformationsObstructions.ThickFiber
+import Formal.SHIGURE.Part4.DeformationsObstructions.ThickFiberIso
+import Formal.SHIGURE.Part4.DeformationsObstructions.ThickKernel
+import Formal.SHIGURE.Part4.DeformationsObstructions.ThickNatural
+import Formal.SHIGURE.Part4.DeformationsObstructions.ThickOperation
+import Formal.SHIGURE.Part4.DeformationsObstructions.ThickOperationTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.ThickReduces
+import Formal.SHIGURE.Part4.DeformationsObstructions.ThickTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.ThickVertex
+import Formal.SHIGURE.Part4.DeformationsObstructions.ThickVertexIso
+import Formal.SHIGURE.Part4.DeformationsObstructions.ThickVertexTest
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
