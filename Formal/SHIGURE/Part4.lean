@@ -1837,5 +1837,11 @@ import Formal.SHIGURE.Part4.Ariadne.AffineGenerationGluing
 import Formal.SHIGURE.Part4.Ariadne.AffineGenerationMembers
 import Formal.SHIGURE.Part4.Ariadne.AffineGenerationTables
 import Formal.SHIGURE.Part4.Ariadne.AffineGenerationTests
+import Formal.SHIGURE.Part4.Ariadne.AffineSplitCompose
+import Formal.SHIGURE.Part4.Ariadne.AffineSplitData
+import Formal.SHIGURE.Part4.Ariadne.AffineSplitExample
+import Formal.SHIGURE.Part4.Ariadne.AffineSplitLabels
+import Formal.SHIGURE.Part4.Ariadne.AffineSplitMoves
+import Formal.SHIGURE.Part4.Ariadne.AffineSplitSegments
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
