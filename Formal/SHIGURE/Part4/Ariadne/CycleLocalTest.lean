@@ -9,7 +9,7 @@ open AffineTower Quiver
 open Piece
 
 /-- The translation by (1,0) on the outward edge solves the face equations
-and becomes permitted precisely when this edge is allowed. -/
+and is permitted at full scope but rejected at empty scope. -/
 theorem permission_test (T : A ≃ₗ[F] A) :
     ∃ a : LocalRepair (diagram T) emptyPart (part false),
       permitted T Set.univ (part false) a ∧ ¬ permitted T ∅ (part false) a := by

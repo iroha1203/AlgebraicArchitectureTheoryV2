@@ -36,7 +36,7 @@ def sideTranslation (a b : Side T S i) : (a.obj.solve ⟶ b.obj.solve) ≃ A whe
     · rfl
   right_inv t := read_endpoints T i _ t .t
 
-/-- Read all actual local comparisons by their common target vertex t. -/
+/-- Read all actual local comparisons by the translation at the shared vertex t. -/
 def sideHom (a b : Side T S i) : (a ⟶ b) ≃ A :=
   ((ObjectProperty.fullyFaithfulι (permitted T S (part i))).homEquiv.trans
     (localReidentEquiv a.obj b.obj)).trans (sideTranslation T S i a b)
