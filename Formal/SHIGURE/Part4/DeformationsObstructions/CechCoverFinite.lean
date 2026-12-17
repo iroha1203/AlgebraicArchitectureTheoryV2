@@ -1,4 +1,5 @@
 import Formal.SHIGURE.Part4.DeformationsObstructions.CechCoverData
+import Mathlib.Data.Finite.Prod
 import Mathlib.Data.Finset.Sort
 import Mathlib.SetTheory.Cardinal.Finite
 
