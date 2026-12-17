@@ -13,9 +13,9 @@ variable {x y z : V}
 variable (T : Edge V → A → A)
 
 /-- A lookup per edge, irrespective of invertibility of the input tables. -/
-def walk : ∀ {x y : V}, Quiver.Path x y → A → A
-  | _, _, .nil => id
-  | _, _, .cons a b => T ⟨_, _, b⟩ ∘ walk a
+def walk {x : V} : ∀ {y : V}, Quiver.Path x y → A → A
+  | _, .nil => id
+  | _, .cons a b => T ⟨_, _, b⟩ ∘ walk a
 
 /-- The table produced by composition is the whole affine word. -/
 theorem walk_table (p : Quiver.Path x y) :
