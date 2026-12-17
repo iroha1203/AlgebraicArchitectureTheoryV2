@@ -1909,5 +1909,13 @@ import Formal.SHIGURE.Part4.Ariadne.PathPullArrows
 import Formal.SHIGURE.Part4.Ariadne.PathPullData
 import Formal.SHIGURE.Part4.Ariadne.PathPullDiscrete
 import Formal.SHIGURE.Part4.Ariadne.PathPullFailure
+import Formal.SHIGURE.Part4.Ariadne.CycleInputArrows
+import Formal.SHIGURE.Part4.Ariadne.CycleInputCover
+import Formal.SHIGURE.Part4.Ariadne.CycleInputData
+import Formal.SHIGURE.Part4.Ariadne.CycleInputLayout
+import Formal.SHIGURE.Part4.Ariadne.CycleInputMotion
+import Formal.SHIGURE.Part4.Ariadne.CycleInputOps
+import Formal.SHIGURE.Part4.Ariadne.CycleInputPairs
+import Formal.SHIGURE.Part4.Ariadne.CycleInputShear
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
