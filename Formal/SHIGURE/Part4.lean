@@ -1622,5 +1622,25 @@ import Formal.SHIGURE.Part4.Ariadne.PinShapePath
 import Formal.SHIGURE.Part4.Ariadne.PinShapePermission
 import Formal.SHIGURE.Part4.Ariadne.PinShapeScript
 import Formal.SHIGURE.Part4.Ariadne.PinShapeSupport
+import Formal.SHIGURE.Part4.Ariadne.PinContextActual
+import Formal.SHIGURE.Part4.Ariadne.PinContextAll
+import Formal.SHIGURE.Part4.Ariadne.PinContextDetect
+import Formal.SHIGURE.Part4.Ariadne.PinContextEmpty
+import Formal.SHIGURE.Part4.Ariadne.PinContextFamily
+import Formal.SHIGURE.Part4.Ariadne.PinContextGenerated
+import Formal.SHIGURE.Part4.Ariadne.PinContextJoin
+import Formal.SHIGURE.Part4.Ariadne.PinContextPin
+import Formal.SHIGURE.Part4.Ariadne.PinContextRegion
+import Formal.SHIGURE.Part4.Ariadne.PinContextRestrict
+import Formal.SHIGURE.Part4.Ariadne.PinContextStrict
+import Formal.SHIGURE.Part4.Ariadne.PinContextStrictTest
+import Formal.SHIGURE.Part4.Ariadne.PinPointCriterion
+import Formal.SHIGURE.Part4.Ariadne.PinPointExample
+import Formal.SHIGURE.Part4.Ariadne.PinPointExtend
+import Formal.SHIGURE.Part4.Ariadne.PinPointForcing
+import Formal.SHIGURE.Part4.Ariadne.PinPointImage
+import Formal.SHIGURE.Part4.Ariadne.PinPointRecover
+import Formal.SHIGURE.Part4.Ariadne.PinPointRepair
+import Formal.SHIGURE.Part4.Ariadne.PinPointValue
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
