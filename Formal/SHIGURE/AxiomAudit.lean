@@ -1,5 +1,6 @@
 import Formal.SHIGURE.AxiomAudit.Part4TensorGridLaws
 import Formal.SHIGURE.AxiomAudit.Part4TensorGrid
+import Formal.SHIGURE.AxiomAudit.Part4Effective
 import Formal.SHIGURE.AxiomAudit.Part4Eliminate
 import Formal.SHIGURE.AxiomAudit.Part4Tree
 import Formal.SHIGURE.AxiomAudit.Part4Level

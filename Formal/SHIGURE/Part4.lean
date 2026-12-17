@@ -1406,5 +1406,14 @@ import Formal.SHIGURE.Part4.Ariadne.EliminateRows
 import Formal.SHIGURE.Part4.Ariadne.EliminateSearch
 import Formal.SHIGURE.Part4.Ariadne.EliminateSection
 import Formal.SHIGURE.Part4.Ariadne.EliminateTest
+import Formal.SHIGURE.Part4.Ariadne.EffectiveArrows
+import Formal.SHIGURE.Part4.Ariadne.EffectiveCheck
+import Formal.SHIGURE.Part4.Ariadne.EffectiveCorrespondence
+import Formal.SHIGURE.Part4.Ariadne.EffectiveCriterion
+import Formal.SHIGURE.Part4.Ariadne.EffectiveData
+import Formal.SHIGURE.Part4.Ariadne.EffectiveExample
+import Formal.SHIGURE.Part4.Ariadne.EffectiveLoop
+import Formal.SHIGURE.Part4.Ariadne.EffectiveMatch
+import Formal.SHIGURE.Part4.Ariadne.EffectiveRaw
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
