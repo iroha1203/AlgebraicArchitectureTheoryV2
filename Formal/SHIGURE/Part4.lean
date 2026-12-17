@@ -1466,5 +1466,14 @@ import Formal.SHIGURE.Part4.Ariadne.GlobalListObjects
 import Formal.SHIGURE.Part4.Ariadne.GlobalListRepairs
 import Formal.SHIGURE.Part4.Ariadne.GlobalListScope
 import Formal.SHIGURE.Part4.Ariadne.GlobalListVertices
+import Formal.SHIGURE.Part4.Ariadne.StrictListArrows
+import Formal.SHIGURE.Part4.Ariadne.StrictListBasis
+import Formal.SHIGURE.Part4.Ariadne.StrictListChart
+import Formal.SHIGURE.Part4.Ariadne.StrictListComparison
+import Formal.SHIGURE.Part4.Ariadne.StrictListExample
+import Formal.SHIGURE.Part4.Ariadne.StrictListHom
+import Formal.SHIGURE.Part4.Ariadne.StrictListLocal
+import Formal.SHIGURE.Part4.Ariadne.StrictListMatch
+import Formal.SHIGURE.Part4.Ariadne.StrictListObjects
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
