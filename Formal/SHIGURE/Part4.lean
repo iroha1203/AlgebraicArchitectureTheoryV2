@@ -2611,5 +2611,15 @@ import Formal.SHIGURE.Part4.DeformationsObstructions.ConormalSquare
 import Formal.SHIGURE.Part4.DeformationsObstructions.ConormalSums
 import Formal.SHIGURE.Part4.DeformationsObstructions.ConormalTest
 import Formal.SHIGURE.Part4.DeformationsObstructions.ConormalTrivial
+import Formal.SHIGURE.Part4.DeformationsObstructions.ConormalFactor
+import Formal.SHIGURE.Part4.DeformationsObstructions.ConormalKernel
+import Formal.SHIGURE.Part4.DeformationsObstructions.ConormalProjection
+import Formal.SHIGURE.Part4.DeformationsObstructions.ConormalProjectionTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.ConormalQuotient
+import Formal.SHIGURE.Part4.DeformationsObstructions.ConormalQuotientTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.ConormalRaw
+import Formal.SHIGURE.Part4.DeformationsObstructions.ConormalRepresentatives
+import Formal.SHIGURE.Part4.DeformationsObstructions.ConormalUniversal
+import Formal.SHIGURE.Part4.DeformationsObstructions.ConormalZero
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
