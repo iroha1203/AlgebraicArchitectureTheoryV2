@@ -34,6 +34,7 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Cech.Coordinates,
   SHIGURE.Cech.Coordinates.piece_component,
   SHIGURE.Cech.Coordinates.read_delta,
+  SHIGURE.Cech.Coordinates.delta_augment,
   SHIGURE.Cech.Coordinates.closed,
   SHIGURE.Cech.Coordinates.glue,
   SHIGURE.Cech.Coordinates.positive,

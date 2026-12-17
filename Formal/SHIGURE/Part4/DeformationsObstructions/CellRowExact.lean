@@ -18,6 +18,17 @@ variable [Finite I]
 include P
 
 omit [Finite I] in
+/-- Global values agree on all overlaps, giving the other inclusion
+in exactness at cover degree zero. -/
+theorem delta_augment (y : Y) : delta M 0 (augment cut y) = 0 := by
+  apply P.determine
+  intro j
+  rw [P.read_delta,P.read_augment,P.read_zero]
+  funext s hs
+  rw [d_zero]
+  exact sub_self _
+
+omit [Finite I] in
 /-- A closed cochain restricts to a closed row for each cell. -/
 theorem closed (x : Cochains M n) (h : delta M n x = 0) (j : P.J) :
     d (P.read x j) = fun _ _ => 0 := by
