@@ -30,9 +30,7 @@ theorem vector_shared (x : LocalRepair H M.P J) (hx : Regional.Allowed M σ x) :
     exact ⟨e,rfl⟩
   have hz (e : Edge V) (h : x.op (Pin.link C.map e) = (selection P Q).base (Pin.link C.map e)) :
       vector C P a x e = 0 := by
-    unfold vector
-    dsimp only
-    rw [h,base,sub_self]
+    rw [vector_apply,h,base,sub_self]
   rw [Pin.mem_value_iff]
   refine ⟨?_,fun e he => hz e (x.fixed _ (C.fixed e he)),fun e he => ?_⟩
   · intro f

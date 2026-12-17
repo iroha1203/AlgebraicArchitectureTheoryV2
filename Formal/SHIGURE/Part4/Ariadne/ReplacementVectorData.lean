@@ -38,6 +38,11 @@ def vector (x : LocalRepair H M.P J) (e : Edge V) : A :=
   let b := Pin.link C.map e
   (show A ≃ᵃ[k] A from x.op b) 0 - Q b 0
 
+/-- Each shared edge reads the difference of the two operations at zero. -/
+theorem vector_apply (x : LocalRepair H M.P J) (e : Edge V) :
+    vector C P a x e =
+      (show A ≃ᵃ[k] A from x.op (Pin.link C.map e)) 0 - Q (Pin.link C.map e) 0 := rfl
+
 /-- Recover a local affine operation from its displacement. -/
 theorem local_shift (x : LocalRepair H M.P J) (b : Edge Y) :
     (show A ≃ᵃ[k] A from x.op b) =

@@ -1,6 +1,16 @@
 import Mathlib.CategoryTheory.Category.Cat
 
-/-! # Strict inversion of a functor bijective on objects and arrows for Corollary 11.25 -/
+/-! # Strict inversion of a functor bijective on objects and arrows for Corollary 11.25
+
+## Implementation notes
+
+Unify.inverse takes a chosen fully faithful structure and uses its
+preimage operation. Here the proofs for the original restriction and
+for the change of shared coordinates both give bijections on hom sets.
+Choosing directly from these proofs exposes the transported arrow in
+lift_map and lets the existence test use back with only the object
+bijection. This avoids a separate choice of fully faithful structure.
+-/
 
 noncomputable section
 namespace SHIGURE.Ariadne.Replacement

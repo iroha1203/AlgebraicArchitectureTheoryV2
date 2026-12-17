@@ -112,6 +112,7 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Ariadne.Replacement.vector_points,
   SHIGURE.Ariadne.Replacement.Common,
   SHIGURE.Ariadne.Replacement.vector,
+  SHIGURE.Ariadne.Replacement.vector_apply,
   SHIGURE.Ariadne.Replacement.local_shift,
   SHIGURE.Ariadne.Replacement.vector_shared,
   SHIGURE.Ariadne.Replacement.vector_inside,
