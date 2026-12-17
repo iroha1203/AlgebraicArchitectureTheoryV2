@@ -1894,5 +1894,10 @@ import Formal.SHIGURE.Part4.Ariadne.PathScopeInput
 import Formal.SHIGURE.Part4.Ariadne.PathScopeLayout
 import Formal.SHIGURE.Part4.Ariadne.PathScopeMotion
 import Formal.SHIGURE.Part4.Ariadne.PathScopePairs
+import Formal.SHIGURE.Part4.Ariadne.PathCountAction
+import Formal.SHIGURE.Part4.Ariadne.PathCountClasses
+import Formal.SHIGURE.Part4.Ariadne.PathCountObjects
+import Formal.SHIGURE.Part4.Ariadne.PathCountStrict
+import Formal.SHIGURE.Part4.Ariadne.PathCountTable
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
