@@ -2278,5 +2278,24 @@ import Formal.SHIGURE.Part4.DeformationsObstructions.SquareMarkedTest
 import Formal.SHIGURE.Part4.DeformationsObstructions.SquareMarkedValue
 import Formal.SHIGURE.Part4.DeformationsObstructions.SquarePrimitive
 import Formal.SHIGURE.Part4.DeformationsObstructions.SquareSum
+import Formal.SHIGURE.Part4.DeformationsObstructions.BandAdjust
+import Formal.SHIGURE.Part4.DeformationsObstructions.BandAll
+import Formal.SHIGURE.Part4.DeformationsObstructions.BandCoherent
+import Formal.SHIGURE.Part4.DeformationsObstructions.BandData
+import Formal.SHIGURE.Part4.DeformationsObstructions.BandDiagram
+import Formal.SHIGURE.Part4.DeformationsObstructions.BandExample
+import Formal.SHIGURE.Part4.DeformationsObstructions.BandExampleData
+import Formal.SHIGURE.Part4.DeformationsObstructions.BandFaces
+import Formal.SHIGURE.Part4.DeformationsObstructions.BandFormula
+import Formal.SHIGURE.Part4.DeformationsObstructions.BandOnPair
+import Formal.SHIGURE.Part4.DeformationsObstructions.BandOrder
+import Formal.SHIGURE.Part4.DeformationsObstructions.BandRatio
+import Formal.SHIGURE.Part4.DeformationsObstructions.BandRestriction
+import Formal.SHIGURE.Part4.DeformationsObstructions.BandReverse
+import Formal.SHIGURE.Part4.DeformationsObstructions.BandShift
+import Formal.SHIGURE.Part4.DeformationsObstructions.BandTag
+import Formal.SHIGURE.Part4.DeformationsObstructions.BandTransition
+import Formal.SHIGURE.Part4.DeformationsObstructions.BandTriple
+import Formal.SHIGURE.Part4.DeformationsObstructions.BandTripleExample
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
