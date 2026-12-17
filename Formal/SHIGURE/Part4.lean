@@ -1449,5 +1449,12 @@ import Formal.SHIGURE.Part4.Ariadne.RepresentHidden
 import Formal.SHIGURE.Part4.Ariadne.RepresentInput
 import Formal.SHIGURE.Part4.Ariadne.RepresentReference
 import Formal.SHIGURE.Part4.Ariadne.RepresentRestore
+import Formal.SHIGURE.Part4.Ariadne.ListingArrows
+import Formal.SHIGURE.Part4.Ariadne.ListingBasis
+import Formal.SHIGURE.Part4.Ariadne.ListingData
+import Formal.SHIGURE.Part4.Ariadne.ListingExample
+import Formal.SHIGURE.Part4.Ariadne.ListingLabels
+import Formal.SHIGURE.Part4.Ariadne.ListingLoop
+import Formal.SHIGURE.Part4.Ariadne.ListingObjects
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
