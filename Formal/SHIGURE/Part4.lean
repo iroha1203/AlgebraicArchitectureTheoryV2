@@ -1980,5 +1980,22 @@ import Formal.SHIGURE.Part4.Ariadne.ParallelOmegaRegions
 import Formal.SHIGURE.Part4.Ariadne.ParallelOmegaValue
 import Formal.SHIGURE.Part4.Ariadne.ParallelAbsoluteImage
 import Formal.SHIGURE.Part4.Ariadne.ParallelAbsoluteZero
+import Formal.SHIGURE.Part4.Ariadne.TowerNativeData
+import Formal.SHIGURE.Part4.Ariadne.TowerNativeMap
+import Formal.SHIGURE.Part4.Ariadne.TowerNativeRaised
+import Formal.SHIGURE.Part4.Ariadne.TowerNativeSame
+import Formal.SHIGURE.Part4.Ariadne.TowerPathCorrection
+import Formal.SHIGURE.Part4.Ariadne.TowerPathData
+import Formal.SHIGURE.Part4.Ariadne.TowerPathScript
+import Formal.SHIGURE.Part4.Ariadne.TowerPathTransport
+import Formal.SHIGURE.Part4.Ariadne.TowerPrimitiveData
+import Formal.SHIGURE.Part4.Ariadne.TowerPrimitiveIdentity
+import Formal.SHIGURE.Part4.Ariadne.TowerPrimitiveKernel
+import Formal.SHIGURE.Part4.Ariadne.TowerPrimitiveProjection
+import Formal.SHIGURE.Part4.Ariadne.TowerPrimitiveTest
+import Formal.SHIGURE.Part4.Ariadne.TowerScopeData
+import Formal.SHIGURE.Part4.Ariadne.TowerScopeDiff
+import Formal.SHIGURE.Part4.Ariadne.TowerScopeFixed
+import Formal.SHIGURE.Part4.Ariadne.TowerScopeRelative
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
