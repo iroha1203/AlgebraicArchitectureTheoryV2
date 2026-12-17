@@ -1679,5 +1679,16 @@ import Formal.SHIGURE.Part4.Ariadne.SymbolicCoverRead
 import Formal.SHIGURE.Part4.Ariadne.SymbolicCoverReconstruct
 import Formal.SHIGURE.Part4.Ariadne.SymbolicCoverScope
 import Formal.SHIGURE.Part4.Ariadne.SymbolicCoverValues
+import Formal.SHIGURE.Part4.Ariadne.ParameterLawCoefficient
+import Formal.SHIGURE.Part4.Ariadne.ParameterLawCore
+import Formal.SHIGURE.Part4.Ariadne.ParameterLawEdge
+import Formal.SHIGURE.Part4.Ariadne.ParameterLawEquations
+import Formal.SHIGURE.Part4.Ariadne.ParameterLawExample
+import Formal.SHIGURE.Part4.Ariadne.ParameterLawFace
+import Formal.SHIGURE.Part4.Ariadne.ParameterLawFixed
+import Formal.SHIGURE.Part4.Ariadne.ParameterLawLocusExample
+import Formal.SHIGURE.Part4.Ariadne.ParameterLawRealize
+import Formal.SHIGURE.Part4.Ariadne.ParameterLawScript
+import Formal.SHIGURE.Part4.Ariadne.ParameterLawWord
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
