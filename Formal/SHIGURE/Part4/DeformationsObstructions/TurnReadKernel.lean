@@ -33,7 +33,7 @@ theorem exact_reading (w : FreeAbelianGroup (atoms m X.unop.val)) :
     funext v
     exact (extend_apply U X w v).trans (by rw [h]; exact atZero_one)
 
-/-- Hypothesis five in the formulation of the semantic presentation. -/
+/-- The kernel condition of hypothesis five, strengthened to equality. -/
 theorem complete :
     ((reading m U).extend X).ker = (presentation m U).rel X :=
   SetLike.ext fun w => AddMonoidHom.mem_ker.trans (exact_reading U X w)
