@@ -33,7 +33,8 @@ def reduce : B ⊗[k] A →ₗ[k] R ⊗[k] A := π.toLinearMap.rTensor A
 /-- Reduction on a pure tensor. -/
 theorem reduce_pure (b : B) (x : A) : reduce π A (b ⊗ₜ[k] x) = π b ⊗ₜ[k] x := rfl
 
-/-- The vertex coefficient module of the relative complex embeds as translations. -/
+/-- Map the vertex coefficients to translations. For a free vertex
+module this map is injective by `faithful` in ThickKernel. -/
 def insert : A ⊗[k] Kernel π →ₗ[k] B ⊗[k] A :=
   (TensorProduct.comm k A B).toLinearMap.comp ((LinearMap.ker π.toLinearMap).subtype.lTensor A)
 
