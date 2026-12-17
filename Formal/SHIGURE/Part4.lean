@@ -2603,5 +2603,13 @@ import Formal.SHIGURE.Part4.DeformationsObstructions.SiteMap
 import Formal.SHIGURE.Part4.DeformationsObstructions.SiteSpecified
 import Formal.SHIGURE.Part4.DeformationsObstructions.SiteSubgroup
 import Formal.SHIGURE.Part4.DeformationsObstructions.SiteVanish
+import Formal.SHIGURE.Part4.DeformationsObstructions.ConormalClosure
+import Formal.SHIGURE.Part4.DeformationsObstructions.ConormalGenerated
+import Formal.SHIGURE.Part4.DeformationsObstructions.ConormalGenerators
+import Formal.SHIGURE.Part4.DeformationsObstructions.ConormalSheaf
+import Formal.SHIGURE.Part4.DeformationsObstructions.ConormalSquare
+import Formal.SHIGURE.Part4.DeformationsObstructions.ConormalSums
+import Formal.SHIGURE.Part4.DeformationsObstructions.ConormalTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.ConormalTrivial
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
