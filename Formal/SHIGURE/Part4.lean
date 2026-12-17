@@ -1960,5 +1960,10 @@ import Formal.SHIGURE.Part4.Ariadne.LoopFixedArrows
 import Formal.SHIGURE.Part4.Ariadne.LoopFixedData
 import Formal.SHIGURE.Part4.Ariadne.LoopFixedFailure
 import Formal.SHIGURE.Part4.Ariadne.LoopFixedTable
+import Formal.SHIGURE.Part4.Ariadne.ParallelInputCover
+import Formal.SHIGURE.Part4.Ariadne.ParallelInputData
+import Formal.SHIGURE.Part4.Ariadne.ParallelInputDiff
+import Formal.SHIGURE.Part4.Ariadne.ParallelInputLayout
+import Formal.SHIGURE.Part4.Ariadne.ParallelInputOps
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
