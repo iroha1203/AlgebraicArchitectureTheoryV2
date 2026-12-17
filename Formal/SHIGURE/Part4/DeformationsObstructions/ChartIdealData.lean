@@ -40,6 +40,13 @@ def idealFaces (v : c.Valid) : (P.tensor c.relations).C2 K :=
   fun i => TensorProduct.comm k c.relations (P.A (K.tgt i))
     ((Chart.read k (P.A (K.tgt i)) c.relations).symm (c.entry v i))
 
+/-- Reading back one coordinate gives the corresponding generator in the ideal. -/
+theorem idealFaces_entry (v : c.Valid) (i : K.F) (j : Fin (Module.finrank k (P.A (K.tgt i)))) :
+    Chart.read k (P.A (K.tgt i)) c.relations
+      (TensorProduct.comm k _ _ (c.idealFaces v i)) j = c.entry v i j := by
+  rw [idealFaces,← TensorProduct.comm_symm k c.relations (P.A (K.tgt i)),
+    LinearEquiv.symm_apply_apply,LinearEquiv.apply_symm_apply]
+
 /-- The inclusion of the relation ideal recovers the universal discrepancy. -/
 theorem recover_faces (v : c.Valid) :
     (Change.realize P c.includeIdeal).faces K (c.idealFaces v) = c.polynomialDefect := by
@@ -48,8 +55,7 @@ theorem recover_faces (v : c.Valid) :
   funext j
   change Chart.read k (P.A (K.tgt i)) _ (c.includeIdeal.rTensor _
     (TensorProduct.comm k _ _ (c.idealFaces v i))) j = _
-  rw [Chart.read_map,idealFaces,← TensorProduct.comm_symm k c.relations (P.A (K.tgt i)),
-    LinearEquiv.symm_apply_apply,LinearEquiv.apply_symm_apply]
+  rw [Chart.read_map,idealFaces_entry]
   rfl
 
 end Constants

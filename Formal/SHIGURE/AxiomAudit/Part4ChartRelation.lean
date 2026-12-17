@@ -40,6 +40,7 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.AffineReduction.Core.Constants.includeIdeal,
   SHIGURE.AffineReduction.Core.Constants.entry,
   SHIGURE.AffineReduction.Core.Constants.idealFaces,
+  SHIGURE.AffineReduction.Core.Constants.idealFaces_entry,
   SHIGURE.AffineReduction.Core.Constants.recover_faces,
   SHIGURE.AffineReduction.Relation.member,
   SHIGURE.AffineReduction.Relation.narrow,

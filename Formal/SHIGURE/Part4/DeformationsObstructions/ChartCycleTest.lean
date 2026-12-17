@@ -36,7 +36,7 @@ theorem detected :
   apply nonzero_polynomial
   rw [← fixed.recover_faces (valid fixed),z]
   funext i
-  rw [Core.Change.faces,Pi.zero_apply,map_zero,Pi.zero_apply]
+  rw [Core.Change.faces_apply,Pi.zero_apply,map_zero,Pi.zero_apply]
 
 /-- On the same equations the zero functional gives zero. -/
 theorem erased :
