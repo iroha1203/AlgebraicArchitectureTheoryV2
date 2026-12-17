@@ -1586,5 +1586,24 @@ import Formal.SHIGURE.Part4.Ariadne.AffineTowerKernel
 import Formal.SHIGURE.Part4.Ariadne.AffineTowerSelection
 import Formal.SHIGURE.Part4.Ariadne.AffineTowerSpace
 import Formal.SHIGURE.Part4.Ariadne.AffineTowerTransport
+import Formal.SHIGURE.Part4.Ariadne.AffineBasisData
+import Formal.SHIGURE.Part4.Ariadne.AffineBasisExample
+import Formal.SHIGURE.Part4.Ariadne.AffineBasisFace
+import Formal.SHIGURE.Part4.Ariadne.AffineBasisInverse
+import Formal.SHIGURE.Part4.Ariadne.AffineBasisPath
+import Formal.SHIGURE.Part4.Ariadne.AffineBasisReplayExample
+import Formal.SHIGURE.Part4.Ariadne.AffineBasisScript
+import Formal.SHIGURE.Part4.Ariadne.AffineBasisStep
+import Formal.SHIGURE.Part4.Ariadne.AffineBasisTable
+import Formal.SHIGURE.Part4.Ariadne.AffineBasisUnique
+import Formal.SHIGURE.Part4.Ariadne.AffineDiffCoordinates
+import Formal.SHIGURE.Part4.Ariadne.AffineDiffEdge
+import Formal.SHIGURE.Part4.Ariadne.AffineDiffExample
+import Formal.SHIGURE.Part4.Ariadne.AffineDiffFace
+import Formal.SHIGURE.Part4.Ariadne.AffineDiffGenerate
+import Formal.SHIGURE.Part4.Ariadne.AffineDiffMatrix
+import Formal.SHIGURE.Part4.Ariadne.AffineDiffReadback
+import Formal.SHIGURE.Part4.Ariadne.AffineDiffRelative
+import Formal.SHIGURE.Part4.Ariadne.AffineDiffVertex
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
