@@ -1605,5 +1605,22 @@ import Formal.SHIGURE.Part4.Ariadne.AffineDiffMatrix
 import Formal.SHIGURE.Part4.Ariadne.AffineDiffReadback
 import Formal.SHIGURE.Part4.Ariadne.AffineDiffRelative
 import Formal.SHIGURE.Part4.Ariadne.AffineDiffVertex
+import Formal.SHIGURE.Part4.Ariadne.PinFrameData
+import Formal.SHIGURE.Part4.Ariadne.PinFrameDefect
+import Formal.SHIGURE.Part4.Ariadne.PinFrameExample
+import Formal.SHIGURE.Part4.Ariadne.PinFrameFixed
+import Formal.SHIGURE.Part4.Ariadne.PinFramePath
+import Formal.SHIGURE.Part4.Ariadne.PinFrameScript
+import Formal.SHIGURE.Part4.Ariadne.PinShapeExample
+import Formal.SHIGURE.Part4.Ariadne.PinShapeFaces
+import Formal.SHIGURE.Part4.Ariadne.PinShapeFinite
+import Formal.SHIGURE.Part4.Ariadne.PinShapeGraph
+import Formal.SHIGURE.Part4.Ariadne.PinShapeLayout
+import Formal.SHIGURE.Part4.Ariadne.PinShapeNames
+import Formal.SHIGURE.Part4.Ariadne.PinShapePart
+import Formal.SHIGURE.Part4.Ariadne.PinShapePath
+import Formal.SHIGURE.Part4.Ariadne.PinShapePermission
+import Formal.SHIGURE.Part4.Ariadne.PinShapeScript
+import Formal.SHIGURE.Part4.Ariadne.PinShapeSupport
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
