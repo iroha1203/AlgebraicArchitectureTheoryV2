@@ -43,6 +43,8 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Rotation.Graph.vertex,
   SHIGURE.Rotation.Graph.not_loop,
   SHIGURE.Rotation.Graph.Test.single,
+  SHIGURE.Rotation.Graph.Test.directed,
+  SHIGURE.Rotation.Graph.Test.no_reverse,
   SHIGURE.Rotation.Graph.Test.closed,
   SHIGURE.Rotation.Graph.Test.missing,
   SHIGURE.Rotation.Graph.Test.separated,

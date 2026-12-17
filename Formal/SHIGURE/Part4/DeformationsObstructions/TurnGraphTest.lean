@@ -12,6 +12,14 @@ namespace Graph.Test
 /-- A single arrow from false to true. -/
 def single : Graph Bool Unit := ⟨fun _ => false, fun _ => true⟩
 
+/-- Incidence retains the orientation of the single edge. -/
+theorem directed : single.arrow Set.univ false true := ⟨(),trivial,rfl,rfl⟩
+
+/-- Symmetric reachability does not reverse the original directed edge. -/
+theorem no_reverse : ¬ single.arrow Set.univ true false := by
+  rintro ⟨_,_,h,_⟩
+  exact Bool.false_ne_true h
+
 /-- Retaining all cells is closed. -/
 theorem closed : single.Closed Set.univ := fun _ _ => ⟨trivial,trivial⟩
 
