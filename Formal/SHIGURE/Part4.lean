@@ -2387,5 +2387,13 @@ import Formal.SHIGURE.Part4.DeformationsObstructions.SequencePeriodic
 import Formal.SHIGURE.Part4.DeformationsObstructions.SequencePoints
 import Formal.SHIGURE.Part4.DeformationsObstructions.SequenceTest
 import Formal.SHIGURE.Part4.DeformationsObstructions.SequenceUnits
+import Formal.SHIGURE.Part4.DeformationsObstructions.SequenceClass
+import Formal.SHIGURE.Part4.DeformationsObstructions.SequenceClassTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.SequenceDivisible
+import Formal.SHIGURE.Part4.DeformationsObstructions.SequenceHomogeneous
+import Formal.SHIGURE.Part4.DeformationsObstructions.SequenceIndependent
+import Formal.SHIGURE.Part4.DeformationsObstructions.SequenceInvert
+import Formal.SHIGURE.Part4.DeformationsObstructions.SequenceOrder
+import Formal.SHIGURE.Part4.DeformationsObstructions.SequenceThree
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
