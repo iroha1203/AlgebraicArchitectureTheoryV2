@@ -2451,5 +2451,13 @@ import Formal.SHIGURE.Part4.DeformationsObstructions.ThickPaste
 import Formal.SHIGURE.Part4.DeformationsObstructions.ThickPasteTest
 import Formal.SHIGURE.Part4.DeformationsObstructions.ThickSource
 import Formal.SHIGURE.Part4.DeformationsObstructions.ThickSuffix
+import Formal.SHIGURE.Part4.DeformationsObstructions.ThickEdges
+import Formal.SHIGURE.Part4.DeformationsObstructions.ThickFixed
+import Formal.SHIGURE.Part4.DeformationsObstructions.ThickGauge
+import Formal.SHIGURE.Part4.DeformationsObstructions.ThickGaugeComp
+import Formal.SHIGURE.Part4.DeformationsObstructions.ThickGaugeTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.ThickReference
+import Formal.SHIGURE.Part4.DeformationsObstructions.ThickReferenceTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.ThickSquare
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
