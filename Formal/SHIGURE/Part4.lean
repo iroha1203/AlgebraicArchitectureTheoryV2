@@ -1786,5 +1786,11 @@ import Formal.SHIGURE.Part4.Ariadne.SubdivisionSharedFixed
 import Formal.SHIGURE.Part4.Ariadne.SubdivisionSharedOperation
 import Formal.SHIGURE.Part4.Ariadne.SubdivisionSharedRead
 import Formal.SHIGURE.Part4.Ariadne.SubdivisionSharedUnit
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionLinearBlock
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionLinearCollapse
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionLinearExample
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionLinearScalars
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionLinearScope
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionLinearTransport
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
