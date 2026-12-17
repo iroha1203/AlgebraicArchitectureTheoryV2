@@ -42,7 +42,7 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Ariadne.Symbolic.restore,
   SHIGURE.Ariadne.Symbolic.change_label,
   SHIGURE.Ariadne.Symbolic.evaluate_record,
-  SHIGURE.Ariadne.Symbolic.frozen_section,
+  SHIGURE.Ariadne.Symbolic.frozenSection,
   SHIGURE.Ariadne.Symbolic.frozen_layers,
   SHIGURE.Ariadne.Symbolic.empty_parameters,
   SHIGURE.Ariadne.Symbolic.gamma_eq,

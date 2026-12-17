@@ -12,7 +12,7 @@ universe o
 variable (k : Type o) [Field k]
 
 /-- Generate the section from the fixed two-loop presentation. -/
-def frozen_section : Blocks.Section (k := k)
+def frozenSection : Blocks.Section (k := k)
     (X := Partition.Private k frozen ∅ (Closed.whole CellExample.cells)
       (selection (Multiplicative k)))
     (V := Space.C2 k frozen.P (Closed.whole CellExample.cells)
@@ -24,11 +24,11 @@ def frozen_section : Blocks.Section (k := k)
 /-- The two comparisons give opposite tests on the very same object.
 There is no object over the comparison by one, for this section. -/
 theorem frozen_layers :
-    (∃ a, over (frozenSystem k 0) LinearMap.id (frozen_section k) (frozenSystem k 0).r a ∧
-      ¬ over (frozenSystem k 0) LinearMap.id (frozen_section k) (frozenSystem k 1).r a) ∧
-    IsEmpty (Layer (frozenSystem k 0) LinearMap.id (frozen_section k) (frozenSystem k 1).r) := by
-  have no (a : Object (generate (frozenSystem k 0) LinearMap.id) (frozen_section k))
-      (h : over (frozenSystem k 0) LinearMap.id (frozen_section k) (frozenSystem k 1).r a) :
+    (∃ a, over (frozenSystem k 0) LinearMap.id (frozenSection k) (frozenSystem k 0).r a ∧
+      ¬ over (frozenSystem k 0) LinearMap.id (frozenSection k) (frozenSystem k 1).r a) ∧
+    IsEmpty (Layer (frozenSystem k 0) LinearMap.id (frozenSection k) (frozenSystem k 1).r) := by
+  have no (a : Object (generate (frozenSystem k 0) LinearMap.id) (frozenSection k))
+      (h : over (frozenSystem k 0) LinearMap.id (frozenSection k) (frozenSystem k 1).r a) :
       False := by
     apply one_ne_zero (α := k)
     apply (frozen_fiber k 1).mp
