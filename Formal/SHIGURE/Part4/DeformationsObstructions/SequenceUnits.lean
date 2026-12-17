@@ -1,7 +1,7 @@
 import Formal.SHIGURE.Part4.DeformationsObstructions.SequenceDenominator
 import Mathlib.Tactic.NormNum
 
-/-! # The inverses used in Examples 12.8 and 13.7 -/
+/-! # The inverses used in Example 12.8 and Proposition 13.7 -/
 
 noncomputable section
 namespace SHIGURE.Alternating
