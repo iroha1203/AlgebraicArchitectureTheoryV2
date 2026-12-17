@@ -9,7 +9,7 @@ open AffineTower Quiver
 
 open CategoryTheory
 
-/-- At the updated input, two distinct expansions still admit
+/-- At the updated input, two distinct expansions are linked by
 a reidentification because the first component alone controls it. -/
 theorem two_expansions :
     ∃ a b' : Expanded 0 1 {b}, a ≠ b' ∧ Nonempty (a ⟶ b') := by
