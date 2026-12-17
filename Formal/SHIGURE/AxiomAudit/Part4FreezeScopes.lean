@@ -71,6 +71,7 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Ariadne.Freeze.parameters,
   SHIGURE.Ariadne.Freeze.parameters_apply,
   SHIGURE.Ariadne.Freeze.retain,
+  SHIGURE.Ariadne.Freeze.retain_apply,
   SHIGURE.Ariadne.Freeze.frozen,
   SHIGURE.Ariadne.Freeze.mem_frozen,
   SHIGURE.Ariadne.Freeze.retain_twice,

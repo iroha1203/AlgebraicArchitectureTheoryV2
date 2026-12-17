@@ -23,9 +23,9 @@ theorem sum_retain_singleton [Fintype (Edge V)] (x : L.C1 R T) :
     AddMonoidHom.mk' (fun y => y.val f) (fun _ _ => rfl)
   change ev (∑ e : Edge V, retain L R T {e} x) = x.val f
   rw [map_sum, Finset.sum_eq_single_of_mem f (Finset.mem_univ _)]
-  · simp [ev, retain]
+  · simp [ev, retain_apply]
   · intro e _ he
-    simp [ev, retain, Ne.symm he]
+    simp [ev, retain_apply, Ne.symm he]
 
 /-- Theorem 11.23 for the finite presentation of Setting 11.1.
 An additive functional annihilates the smaller scope exactly when its
@@ -42,8 +42,8 @@ theorem annihilates_allowed_iff_singleton [Finite (Edge V)]
     funext f
     by_cases hf : f = e
     · subst f
-      simp [retain, he]
-    simp [retain, hf]
+      simp [retain_apply, he]
+    simp [retain_apply, hf]
   · intro h x hx
     letI := Fintype.ofFinite (Edge V)
     rw [← sum_retain_singleton L R x, map_sum]
@@ -51,14 +51,14 @@ theorem annihilates_allowed_iff_singleton [Finite (Edge V)]
     intro e _
     by_cases he : e ∈ frozen L S T
     · have hx' := congrFun (congrArg Subtype.val ((retain_zero L R i x).mpr hx)) e
-      have hxe : x.val e = 0 := by simpa [retain, he] using hx'
+      have hxe : x.val e = 0 := by simpa [retain_apply, he] using hx'
       have hz : retain L R T {e} x = 0 := by
         apply Subtype.ext
         funext f
         by_cases hf : f = e
         · subst f
-          simp [retain, hxe]
-        simp [retain, hf]
+          simp [retain_apply, hxe]
+        simp [retain_apply, hf]
       rw [hz, map_zero]
     exact h e he x
 

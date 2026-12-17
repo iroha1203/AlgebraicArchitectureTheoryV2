@@ -29,6 +29,11 @@ def retain (T : Set L.Candidate) (W : Set (Edge V)) : L.C1 R T →+ L.C1 R T := 
     simp only [AddSubgroup.coe_add, Pi.add_apply]
     split <;> simp
 
+open scoped Classical in
+/-- Evaluate the projection on any edge in the original coordinates. -/
+theorem retain_apply (W : Set (Edge V)) (x : L.C1 R T) (e : Edge V) :
+    (retain L R T W x).val e = if e ∈ W then x.val e else 0 := rfl
+
 /-- Exactly the named edges released by going from S to T. -/
 def frozen (S T : Set L.Candidate) : Set (Edge V) :=
   Subtype.val '' (T \ S)
@@ -47,6 +52,6 @@ theorem retain_twice (W : Set (Edge V)) (x : L.C1 R T) :
     retain L R T W (retain L R T W x) = retain L R T W x := by
   apply Subtype.ext
   funext e
-  by_cases he : e ∈ W <;> simp [retain, he]
+  by_cases he : e ∈ W <;> simp [retain_apply, he]
 
 end SHIGURE.Ariadne.Freeze

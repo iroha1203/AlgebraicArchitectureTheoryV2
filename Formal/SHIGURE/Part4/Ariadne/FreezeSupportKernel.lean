@@ -20,15 +20,15 @@ theorem retain_zero (x : L.C1 R T) :
     refine ⟨x.property.1, fun e he => ?_⟩
     by_cases ht : e ∈ T
     · have h := congrFun (congrArg Subtype.val hx) e.val
-      simpa [retain, mem_frozen, he, ht] using h
+      simpa [retain_apply, mem_frozen, he, ht] using h
     exact x.property.2 e ht
   · intro hx
     apply Subtype.ext
     funext e
     by_cases he : e ∈ frozen L S T
     · obtain ⟨f,hf,rfl⟩ := he
-      simp [retain,hx.2 f hf.2]
-    simp [retain,he]
+      simp [retain_apply,hx.2 f hf.2]
+    simp [retain_apply,he]
 
 /-- A functional descends to the frozen coordinates if and only if it
 is insensitive to every correction in the smaller scope. -/
