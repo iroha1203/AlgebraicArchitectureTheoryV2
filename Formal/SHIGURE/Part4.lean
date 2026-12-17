@@ -1944,5 +1944,11 @@ import Formal.SHIGURE.Part4.Ariadne.CyclePullClasses
 import Formal.SHIGURE.Part4.Ariadne.CyclePullData
 import Formal.SHIGURE.Part4.Ariadne.CyclePullDifference
 import Formal.SHIGURE.Part4.Ariadne.CyclePullFailure
+import Formal.SHIGURE.Part4.Ariadne.LoopInputClasses
+import Formal.SHIGURE.Part4.Ariadne.LoopInputData
+import Formal.SHIGURE.Part4.Ariadne.LoopInputDiff
+import Formal.SHIGURE.Part4.Ariadne.LoopInputLayout
+import Formal.SHIGURE.Part4.Ariadne.LoopInputOps
+import Formal.SHIGURE.Part4.Ariadne.LoopInputRepair
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
