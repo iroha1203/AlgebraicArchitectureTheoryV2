@@ -2496,5 +2496,22 @@ import Formal.SHIGURE.Part4.DeformationsObstructions.ThickObstructionTest
 import Formal.SHIGURE.Part4.DeformationsObstructions.ThickSelf
 import Formal.SHIGURE.Part4.DeformationsObstructions.ThickTorsor
 import Formal.SHIGURE.Part4.DeformationsObstructions.ThickTranslate
+import Formal.SHIGURE.Part4.DeformationsObstructions.ChartBasis
+import Formal.SHIGURE.Part4.DeformationsObstructions.ChartBasisTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.ChartChange
+import Formal.SHIGURE.Part4.DeformationsObstructions.ChartChangeTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.ChartConstantMap
+import Formal.SHIGURE.Part4.DeformationsObstructions.ChartConstantValid
+import Formal.SHIGURE.Part4.DeformationsObstructions.ChartConstants
+import Formal.SHIGURE.Part4.DeformationsObstructions.ChartConstantsTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.ChartFactors
+import Formal.SHIGURE.Part4.DeformationsObstructions.ChartInverse
+import Formal.SHIGURE.Part4.DeformationsObstructions.ChartLinearFace
+import Formal.SHIGURE.Part4.DeformationsObstructions.ChartLinearTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.ChartPath
+import Formal.SHIGURE.Part4.DeformationsObstructions.ChartScript
+import Formal.SHIGURE.Part4.DeformationsObstructions.ChartSpecialize
+import Formal.SHIGURE.Part4.DeformationsObstructions.ChartSpecified
+import Formal.SHIGURE.Part4.DeformationsObstructions.ChartWrite
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
