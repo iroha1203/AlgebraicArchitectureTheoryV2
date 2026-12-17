@@ -1,4 +1,5 @@
-import Formal.SHIGURE.Part4.Ariadne.SubdivisionLocalData
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionLocalEquiv
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionRelativeFaces
 import Formal.SHIGURE.Part4.Ariadne.SubdivisionCoordDifferential
 import Formal.SHIGURE.Part4.Ariadne.SubdivisionFrameData
 
@@ -51,6 +52,67 @@ theorem fold_equation (H : Frame K R)
     U.d1_cut R (F.collapse b)
   rw [hd, hf]
   exact F.cut_faces_equation U H _
+
+/-- Read the same old face in a closed piece. Its fixed test
+is unchanged since both face sets use the same inclusion. -/
+def localFaces : LocalKernel.C2 (layout e L).P (part e U) F.selection ≃+
+    LocalKernel.C2 L.P U R where
+  toFun c := ⟨fun f => c.val ⟨.inl f.val, f.val, f.property, rfl⟩, by
+    apply (mem_relative (fun f : K.F => R.A (K.tgt f)) L.P.faces _).mpr
+    intro f hf
+    exact (mem_relative (fun g : (shape e K).F => F.selection.A ((shape e K).tgt g))
+      (layout e L).P.faces _).mp c.property ⟨.inl f.val, f.val, f.property, rfl⟩
+        ⟨f.val, hf, rfl⟩⟩
+  invFun c := LocalKernel.cut2 (layout e L).P (part e U) F.selection
+    (F.faceScope L (inflate _ L.P.faces U.faces c))
+  left_inv c := by
+    apply Subtype.ext
+    funext g
+    rcases g with ⟨_, f, hf, rfl⟩
+    exact extend_mem (fun f : K.F => R.A (K.tgt f))
+      (fun a : U.faces => c.val ⟨.inl a.val, a.val, a.property, rfl⟩) hf
+  right_inv c := Subtype.ext (cut_extend _ c.val)
+  map_add' _ _ := rfl
+
+/-- Theorem 11.12 on each local relative differential. The
+supplement contributes zero to every face. -/
+theorem fold_d1 (a : LocalKernel.C1 (layout e L).P (part e U) F.selection) :
+    F.localFaces L U (LocalKernel.d1 (layout e L).P (part e U) F.selection a) =
+      LocalKernel.d1 L.P U R (F.foldLocal L h U a) := by
+  apply Subtype.ext
+  funext f
+  have eq := congrFun (F.collapse_d1 K (extend _ (part e U).edges a.val)) (.inl f.val)
+  change F.selection.d1 (shape e K) (extend _ (part e U).edges a.val) (.inl f.val) =
+    R.d1 K (extend _ U.edges (F.foldLocal L h U a).val) f.val
+  rw [F.extend_fold]
+  exact eq
+
+/-- The local equation comparison works with an arbitrary relative
+right hand side, whether or not it arises as a signed defect. -/
+theorem local_equation (r : LocalKernel.C2 L.P U R)
+    (a : LocalKernel.C1 (layout e L).P (part e U) F.selection) :
+    LocalKernel.d1 (layout e L).P (part e U) F.selection a = (F.localFaces L U).symm r ↔
+      LocalKernel.d1 L.P U R (F.foldLocal L h U a) = r := by
+  rw [← (F.localFaces L U).injective.eq_iff, F.fold_d1, AddEquiv.apply_symm_apply]
+
+/-- All fibers of the local linear equation have the same extra
+parameter as the signed equation in Theorem 11.12. -/
+def localFiber (r : LocalKernel.C2 L.P U R) :
+    {a // LocalKernel.d1 (layout e L).P (part e U) F.selection a = (F.localFaces L U).symm r} ≃
+      {a // LocalKernel.d1 L.P U R a = r} × F.parameter U where
+  toFun a := (⟨F.foldLocal L h U a.val, (F.local_equation L h U r a.val).mp a.property⟩,
+    F.firstLocal L U a.val)
+  invFun p := ⟨(F.localEdges L h U).symm (p.1.val, p.2), by
+    apply (F.local_equation L h U r _).mpr
+    change LocalKernel.d1 L.P U R
+      (F.localEdges L h U ((F.localEdges L h U).symm (p.1.val, p.2))).1 = r
+    rw [AddEquiv.apply_symm_apply]
+    exact p.1.property⟩
+  left_inv a := Subtype.ext (F.unfold_fold L h U a.val)
+  right_inv p := by
+    have old := congrArg Prod.fst (F.fold_unfold L h U p.1.val p.2)
+    have new := congrArg Prod.snd (F.fold_unfold L h U p.1.val p.2)
+    exact Prod.ext (Subtype.ext old) new
 
 end Factor
 

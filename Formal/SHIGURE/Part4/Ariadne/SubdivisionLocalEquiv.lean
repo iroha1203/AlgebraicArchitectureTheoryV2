@@ -42,12 +42,34 @@ theorem fold_unfold (a : LocalKernel.C1 L.P U R) (b : F.parameter U) :
 
 /-- Theorem 11.12 on arbitrary pieces, with the new factor present
 exactly on the pieces containing the subdivided edge. -/
-def localEdges : LocalKernel.C1 (layout e L).P (part e U) F.selection ≃
+def localEdges : LocalKernel.C1 (layout e L).P (part e U) F.selection ≃+
     LocalKernel.C1 L.P U R × F.parameter U where
   toFun a := (F.foldLocal L h U a, F.firstLocal L U a)
   invFun p := F.unfoldLocal L h U p.1 p.2
   left_inv := F.unfold_fold L h U
   right_inv p := F.fold_unfold L h U p.1 p.2
+  map_add' a b := by
+    have he : extend _ (part e U).edges (a + b).val =
+        extend _ (part e U).edges a.val + extend _ (part e U).edges b.val :=
+      map_add _ a.val b.val
+    refine Prod.ext (Subtype.ext ?_) (Subtype.ext ?_)
+    · change U.cut1 R (F.collapse (extend _ (part e U).edges (a + b).val)) = _
+      rw [he, map_add, map_add]
+      rfl
+    · change extend _ (part e U).edges (a + b).val (first e) = _
+      rw [he]
+      rfl
+
+/-- On a region containing the edge, the first restored segment
+carries exactly the specified additional coordinate. -/
+theorem unfold_first (a : LocalKernel.C1 L.P U R) (b : F.parameter U) (he : e ∈ U.edges) :
+    (F.unfoldLocal L h U a b).val ⟨first e, he⟩ = b.val := rfl
+
+/-- The second restored segment compensates the transported label. -/
+theorem unfold_second (a : LocalKernel.C1 L.P U R) (b : F.parameter U) (he : e ∈ U.edges) :
+    (F.unfoldLocal L h U a b).val ⟨second e, he⟩ =
+      a.val ⟨e, he⟩ - F.rhoRight b.val :=
+  congrArg (· - F.rhoRight b.val) (extend_mem _ a.val he)
 
 end Factor
 
