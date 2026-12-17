@@ -2346,5 +2346,17 @@ import Formal.SHIGURE.Part4.DeformationsObstructions.ConeSum
 import Formal.SHIGURE.Part4.DeformationsObstructions.ConeSupport
 import Formal.SHIGURE.Part4.DeformationsObstructions.ConeTest
 import Formal.SHIGURE.Part4.DeformationsObstructions.ConeZero
+import Formal.SHIGURE.Part4.DeformationsObstructions.AtlasCuts
+import Formal.SHIGURE.Part4.DeformationsObstructions.AtlasData
+import Formal.SHIGURE.Part4.DeformationsObstructions.AtlasEquation
+import Formal.SHIGURE.Part4.DeformationsObstructions.AtlasMap
+import Formal.SHIGURE.Part4.DeformationsObstructions.AtlasQuasi
+import Formal.SHIGURE.Part4.DeformationsObstructions.AtlasQuasiTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.AtlasTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.CellCoverAtlas
+import Formal.SHIGURE.Part4.DeformationsObstructions.CellCoverData
+import Formal.SHIGURE.Part4.DeformationsObstructions.CellCoverMeet
+import Formal.SHIGURE.Part4.DeformationsObstructions.CellCoverSupport
+import Formal.SHIGURE.Part4.DeformationsObstructions.CellCoverTest
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/

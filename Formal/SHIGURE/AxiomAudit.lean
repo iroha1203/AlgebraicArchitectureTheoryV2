@@ -1,5 +1,6 @@
 import Formal.SHIGURE.AxiomAudit.Part4TensorGridLaws
 import Formal.SHIGURE.AxiomAudit.Part4TensorGrid
+import Formal.SHIGURE.AxiomAudit.Part4CechAtlas
 import Formal.SHIGURE.AxiomAudit.Part4CechCone
 import Formal.SHIGURE.AxiomAudit.Part4TotalQuasi
 import Formal.SHIGURE.AxiomAudit.Part4BandGlobal
