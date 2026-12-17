@@ -1848,5 +1848,10 @@ import Formal.SHIGURE.Part4.Ariadne.AffineExternalExample
 import Formal.SHIGURE.Part4.Ariadne.AffineExternalPins
 import Formal.SHIGURE.Part4.Ariadne.AffineExternalRead
 import Formal.SHIGURE.Part4.Ariadne.AffineExternalSpecialize
+import Formal.SHIGURE.Part4.Ariadne.NetworkInputData
+import Formal.SHIGURE.Part4.Ariadne.NetworkInputLayout
+import Formal.SHIGURE.Part4.Ariadne.NetworkInputOperations
+import Formal.SHIGURE.Part4.Ariadne.NetworkInputRecovery
+import Formal.SHIGURE.Part4.Ariadne.NetworkInputWords
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/

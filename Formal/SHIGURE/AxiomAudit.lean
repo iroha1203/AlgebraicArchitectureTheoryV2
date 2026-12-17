@@ -1,5 +1,6 @@
 import Formal.SHIGURE.AxiomAudit.Part4TensorGridLaws
 import Formal.SHIGURE.AxiomAudit.Part4TensorGrid
+import Formal.SHIGURE.AxiomAudit.Part4NetworkInput
 import Formal.SHIGURE.AxiomAudit.Part4AffineExternal
 import Formal.SHIGURE.AxiomAudit.Part4AffineSplit
 import Formal.SHIGURE.AxiomAudit.Part4AffineGeneration
