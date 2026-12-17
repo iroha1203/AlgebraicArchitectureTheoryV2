@@ -2373,5 +2373,19 @@ import Formal.SHIGURE.Part4.DeformationsObstructions.CellCoverTail
 import Formal.SHIGURE.Part4.DeformationsObstructions.FreeCellsGlobal
 import Formal.SHIGURE.Part4.DeformationsObstructions.FreeCellsLocal
 import Formal.SHIGURE.Part4.DeformationsObstructions.FreeCellsTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.SequenceAction
+import Formal.SHIGURE.Part4.DeformationsObstructions.SequenceAway
+import Formal.SHIGURE.Part4.DeformationsObstructions.SequenceCover
+import Formal.SHIGURE.Part4.DeformationsObstructions.SequenceCoverTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.SequenceData
+import Formal.SHIGURE.Part4.DeformationsObstructions.SequenceDenominator
+import Formal.SHIGURE.Part4.DeformationsObstructions.SequenceDyadic
+import Formal.SHIGURE.Part4.DeformationsObstructions.SequenceNatural
+import Formal.SHIGURE.Part4.DeformationsObstructions.SequenceOverlap
+import Formal.SHIGURE.Part4.DeformationsObstructions.SequenceOverlapTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.SequencePeriodic
+import Formal.SHIGURE.Part4.DeformationsObstructions.SequencePoints
+import Formal.SHIGURE.Part4.DeformationsObstructions.SequenceTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.SequenceUnits
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
