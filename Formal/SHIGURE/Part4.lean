@@ -2254,5 +2254,19 @@ import Formal.SHIGURE.Part4.DeformationsObstructions.TurnReadTest
 import Formal.SHIGURE.Part4.DeformationsObstructions.TurnSagaActions
 import Formal.SHIGURE.Part4.DeformationsObstructions.TurnSagaCompare
 import Formal.SHIGURE.Part4.DeformationsObstructions.TurnSagaLocal
+import Formal.SHIGURE.Part4.DeformationsObstructions.SquareControl
+import Formal.SHIGURE.Part4.DeformationsObstructions.SquareCoordinate
+import Formal.SHIGURE.Part4.DeformationsObstructions.SquareCover
+import Formal.SHIGURE.Part4.DeformationsObstructions.SquareData
+import Formal.SHIGURE.Part4.DeformationsObstructions.SquareDelta
+import Formal.SHIGURE.Part4.DeformationsObstructions.SquareEdges
+import Formal.SHIGURE.Part4.DeformationsObstructions.SquareGlobal
+import Formal.SHIGURE.Part4.DeformationsObstructions.SquareLabel
+import Formal.SHIGURE.Part4.DeformationsObstructions.SquareMeet
+import Formal.SHIGURE.Part4.DeformationsObstructions.SquarePairs
+import Formal.SHIGURE.Part4.DeformationsObstructions.SquareSlots
+import Formal.SHIGURE.Part4.DeformationsObstructions.SquareTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.SquareTriple
+import Formal.SHIGURE.Part4.DeformationsObstructions.SquareVertices
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
