@@ -1,7 +1,18 @@
 import Formal.SHIGURE.Part4.DeformationsObstructions.SquarePrimitive
 import Formal.SHIGURE.Part4.DeformationsObstructions.CechDiffComplex
 
-/-! # Descending the signed sum along the actual Čech projection -/
+/-! # Descending the signed sum along the actual Čech projection
+
+## Implementation notes
+
+Section 12.4 computes the signed sum on a representative of a class.
+Using classOf_surjective lets us choose that representative in the
+cochain complex underlying the existing mathlib cohomology group. A
+separate quotient of four-tuples would require another comparison with
+the target of the specified obstruction. The equivalence class_iff shows
+that any two representatives give the same sum, so value_class applies
+to the particular lifts used to compute the obstruction.
+-/
 
 noncomputable section
 namespace SHIGURE.Rotation.Square
