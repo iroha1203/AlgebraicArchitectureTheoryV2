@@ -1,5 +1,6 @@
 import Formal.SHIGURE.AxiomAudit.Part4TensorGridLaws
 import Formal.SHIGURE.AxiomAudit.Part4TensorGrid
+import Formal.SHIGURE.AxiomAudit.Part4SquareMarked
 import Formal.SHIGURE.AxiomAudit.Part4SquareCover
 import Formal.SHIGURE.AxiomAudit.Part4TurnSaga
 import Formal.SHIGURE.AxiomAudit.Part4TurnRing

@@ -2268,5 +2268,15 @@ import Formal.SHIGURE.Part4.DeformationsObstructions.SquareSlots
 import Formal.SHIGURE.Part4.DeformationsObstructions.SquareTest
 import Formal.SHIGURE.Part4.DeformationsObstructions.SquareTriple
 import Formal.SHIGURE.Part4.DeformationsObstructions.SquareVertices
+import Formal.SHIGURE.Part4.DeformationsObstructions.SquareHIso
+import Formal.SHIGURE.Part4.DeformationsObstructions.SquareHTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.SquareHValue
+import Formal.SHIGURE.Part4.DeformationsObstructions.SquareMarkedData
+import Formal.SHIGURE.Part4.DeformationsObstructions.SquareMarkedResult
+import Formal.SHIGURE.Part4.DeformationsObstructions.SquareMarkedSemantic
+import Formal.SHIGURE.Part4.DeformationsObstructions.SquareMarkedTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.SquareMarkedValue
+import Formal.SHIGURE.Part4.DeformationsObstructions.SquarePrimitive
+import Formal.SHIGURE.Part4.DeformationsObstructions.SquareSum
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
