@@ -2309,6 +2309,7 @@ import Formal.SHIGURE.Part4.DeformationsObstructions.BandKill
 import Formal.SHIGURE.Part4.DeformationsObstructions.BandMissing
 import Formal.SHIGURE.Part4.DeformationsObstructions.BandTrivialize
 import Formal.SHIGURE.Part4.DeformationsObstructions.TotalAugment
+import Formal.SHIGURE.Part4.DeformationsObstructions.TotalBicomplex
 import Formal.SHIGURE.Part4.DeformationsObstructions.TotalComplex
 import Formal.SHIGURE.Part4.DeformationsObstructions.TotalData
 import Formal.SHIGURE.Part4.DeformationsObstructions.TotalDiff

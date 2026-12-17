@@ -1,5 +1,6 @@
 import Formal.SHIGURE.AssertStandardAxioms
 import Formal.SHIGURE.Part4.DeformationsObstructions.TotalAugment
+import Formal.SHIGURE.Part4.DeformationsObstructions.TotalBicomplex
 import Formal.SHIGURE.Part4.DeformationsObstructions.TotalComplex
 import Formal.SHIGURE.Part4.DeformationsObstructions.TotalData
 import Formal.SHIGURE.Part4.DeformationsObstructions.TotalDiff
@@ -27,6 +28,14 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   propext ⟨And.left, fun h => ⟨h, True.intro⟩⟩
 
 #shigure_assert_standard_axioms_of [
+  SHIGURE.Totalization.Grid.column,
+  SHIGURE.Totalization.Grid.across,
+  SHIGURE.Totalization.Grid.toBicomplex,
+  SHIGURE.Totalization.Grid.horizontal,
+  SHIGURE.Totalization.Grid.vertical,
+  SHIGURE.Totalization.Grid.ofBicomplex,
+  SHIGURE.Totalization.Grid.of_to,
+  SHIGURE.Totalization.Grid.toOfIso,
   SHIGURE.Totalization.Augmentation,
   SHIGURE.Totalization.Augmentation.insert,
   SHIGURE.Totalization.Augmentation.insert_zero,
