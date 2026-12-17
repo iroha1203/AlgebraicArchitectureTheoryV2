@@ -36,8 +36,7 @@ theorem compare_difference :
     B.equationLifts.difference B.applied =
       act B.phi.hom 1 (B.semanticLifts.difference B.states) := by
   funext z
-  unfold Lifts.difference
-  rw [compare_end,compare_end]
+  rw [Lifts.difference_apply,compare_end,compare_end]
   exact B.compare_sub _ _ _
 
 /-- The correction for the independently specified lifts has the positive sign. -/
