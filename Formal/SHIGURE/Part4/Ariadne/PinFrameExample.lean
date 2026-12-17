@@ -16,7 +16,7 @@ variable {x y : V}
 
 open CellExample
 
-/-- The nonfixed loop of the example in Definition 11.4. -/
+/-- The nonfixed loop of `ReferenceExample.layout` in `ScopeExample`. -/
 def second : Free ReferenceExample.layout :=
   ⟨⟨vertex, vertex, true⟩, Ne.symm Bool.false_ne_true⟩
 

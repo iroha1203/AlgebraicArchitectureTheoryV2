@@ -92,6 +92,8 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Ariadne.Pin.vertex_part,
   SHIGURE.Ariadne.Pin.edge_part,
   SHIGURE.Ariadne.Pin.copy_outside,
+  SHIGURE.Ariadne.Pin.along_embed_iff,
+  SHIGURE.Ariadne.Pin.during_embed_iff,
   SHIGURE.Ariadne.Substitute,
   SHIGURE.Ariadne.Substitute.path,
   SHIGURE.Ariadne.Substitute.path_nil,

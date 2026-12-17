@@ -1,7 +1,7 @@
 import Formal.SHIGURE.Part4.Ariadne.PinShapeNames
 import Formal.SHIGURE.Part4.Ariadne.ScopeExample
 
-/-! # One copy in the two-loop model of Proposition 11.10 -/
+/-! # Applying Proposition 11.10 to the two loops of `ReferenceExample.layout` -/
 
 namespace SHIGURE.Ariadne.Pin
 open Quiver

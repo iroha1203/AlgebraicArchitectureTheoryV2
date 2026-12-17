@@ -47,4 +47,36 @@ theorem copy_outside (U : Closed K) (e : Free D) : copy D e ∉ (part D U).edges
   rintro ⟨a, _, h⟩
   exact old_ne_copy D a e h
 
+/-- The single-step inclusion of Proposition 11.10 preserves and
+reflects path support, even for an arbitrary set of old edge names. -/
+theorem along_embed_iff {x y : V} (U : Set (Edge V)) (p : Path x y) :
+    Along (old D '' U) ((embed D).path p) ↔ Along U p := by
+  induction p with
+  | nil => exact Iff.rfl
+  | @cons y z p e ih =>
+    exact and_congr ih (show old D ⟨y, z, e⟩ ∈ old D '' U ↔ _ from (old_injective D).mem_set_image)
+
+/-- Proposition 11.10. Testing a script on the images of two
+arbitrary sets detects exactly its old faces and the edges of
+both contexts. Neither orientation adds a support requirement. -/
+theorem during_embed_iff {x y : V} {a b : Path x y} (U : Set (Edge V)) (F : Set K.F)
+    (l : Script K.toFaces a b) :
+    During (old D '' U) (Sum.inl '' F) ((embed D).script K (extra D) l) ↔ During U F l := by
+  induction l with
+  | nil => exact Iff.rfl
+  | cons l e ih =>
+    change Step K.toFaces _ _ at e
+    refine and_congr ih ?_
+    change Step.inside (D := (embed D).faces K (extra D)) (old D '' U) (Sum.inl '' F)
+      ((embed D).step K (extra D) e) ↔ Step.inside U F e
+    cases e with
+    | positive f p q =>
+      rw [Substitute.step_positive, Substitute.inside_reindex]
+      exact and_congr (Sum.inl_injective.mem_set_image)
+        (and_congr (along_embed_iff D U p) (along_embed_iff D U q))
+    | negative f p q =>
+      rw [Substitute.step_negative, Substitute.inside_reindex]
+      exact and_congr (Sum.inl_injective.mem_set_image)
+        (and_congr (along_embed_iff D U p) (along_embed_iff D U q))
+
 end SHIGURE.Ariadne.Pin

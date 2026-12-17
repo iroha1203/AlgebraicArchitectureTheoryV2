@@ -53,7 +53,7 @@ theorem core_copy (a : Free D) :
       map_mul AffineEquiv.linearHom _ _, shift_linear, one_mul]
 
 /-- Proposition 11.10. The actual upper lift is the product
-of the translation with the original core reselection. -/
+of the translation with the original reference lift. -/
 theorem lift_copy (a : Free D) :
     (selection (source D L) (reference D R v)).lift (copy D a) =
       upper (shift k (v a.val)) * (selection L R).lift a.val := by
