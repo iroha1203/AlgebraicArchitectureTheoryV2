@@ -2102,5 +2102,20 @@ import Formal.SHIGURE.Part4.Ariadne.FreezeSupportData
 import Formal.SHIGURE.Part4.Ariadne.FreezeSupportDual
 import Formal.SHIGURE.Part4.Ariadne.FreezeSupportFinite
 import Formal.SHIGURE.Part4.Ariadne.FreezeSupportKernel
+import Formal.SHIGURE.Part4.Ariadne.ObserveFailureDiagonal
+import Formal.SHIGURE.Part4.Ariadne.ObserveFailurePair
+import Formal.SHIGURE.Part4.Ariadne.ObserveFailureRead
+import Formal.SHIGURE.Part4.Ariadne.ObserveFailureSheaf
+import Formal.SHIGURE.Part4.Ariadne.ObserveFailureShift
+import Formal.SHIGURE.Part4.Ariadne.ObserveInputData
+import Formal.SHIGURE.Part4.Ariadne.ObserveInputQuotient
+import Formal.SHIGURE.Part4.Ariadne.ObserveInputRestriction
+import Formal.SHIGURE.Part4.Ariadne.ObserveInputTest
+import Formal.SHIGURE.Part4.Ariadne.ObserveLinearData
+import Formal.SHIGURE.Part4.Ariadne.ObserveLinearGlobal
+import Formal.SHIGURE.Part4.Ariadne.ObserveLinearImage
+import Formal.SHIGURE.Part4.Ariadne.ObserveLinearPath
+import Formal.SHIGURE.Part4.Ariadne.ObserveLinearPull
+import Formal.SHIGURE.Part4.Ariadne.ObserveLinearSeparate
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
