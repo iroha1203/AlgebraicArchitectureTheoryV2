@@ -2235,5 +2235,16 @@ import Formal.SHIGURE.Part4.DeformationsObstructions.TurnWordNormal
 import Formal.SHIGURE.Part4.DeformationsObstructions.TurnWordRestriction
 import Formal.SHIGURE.Part4.DeformationsObstructions.TurnWordTest
 import Formal.SHIGURE.Part4.DeformationsObstructions.TurnWordUnique
+import Formal.SHIGURE.Part4.DeformationsObstructions.TurnRingCut
+import Formal.SHIGURE.Part4.DeformationsObstructions.TurnRingData
+import Formal.SHIGURE.Part4.DeformationsObstructions.TurnRingEquations
+import Formal.SHIGURE.Part4.DeformationsObstructions.TurnRingKernel
+import Formal.SHIGURE.Part4.DeformationsObstructions.TurnRingNatural
+import Formal.SHIGURE.Part4.DeformationsObstructions.TurnRingQuotient
+import Formal.SHIGURE.Part4.DeformationsObstructions.TurnRingReduction
+import Formal.SHIGURE.Part4.DeformationsObstructions.TurnRingTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.TurnShiftData
+import Formal.SHIGURE.Part4.DeformationsObstructions.TurnShiftOrbit
+import Formal.SHIGURE.Part4.DeformationsObstructions.TurnShiftTest
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
