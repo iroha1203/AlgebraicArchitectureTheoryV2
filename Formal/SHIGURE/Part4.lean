@@ -1858,5 +1858,11 @@ import Formal.SHIGURE.Part4.Ariadne.NetworkRowsData
 import Formal.SHIGURE.Part4.Ariadne.NetworkRowsDifferential
 import Formal.SHIGURE.Part4.Ariadne.NetworkRowsEquivalence
 import Formal.SHIGURE.Part4.Ariadne.NetworkRowsTests
+import Formal.SHIGURE.Part4.Ariadne.NetworkCountNine
+import Formal.SHIGURE.Part4.Ariadne.NetworkCountReflection
+import Formal.SHIGURE.Part4.Ariadne.NetworkCountSigns
+import Formal.SHIGURE.Part4.Ariadne.NetworkCountStraight
+import Formal.SHIGURE.Part4.Ariadne.NetworkCountTable
+import Formal.SHIGURE.Part4.Ariadne.NetworkCountUpdate
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
