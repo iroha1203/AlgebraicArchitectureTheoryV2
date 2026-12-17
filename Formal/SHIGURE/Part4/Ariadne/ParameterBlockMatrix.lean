@@ -1,6 +1,15 @@
 import Formal.SHIGURE.Part4.Ariadne.ParameterBlockData
 
-/-! # Local coefficient matrices before evaluation in Theorem 11.11 -/
+/-! # Local coefficient matrices before evaluation in Theorem 11.11
+
+## Implementation notes
+
+Choosing a valid frame to obtain a chain condition would require an
+admissible point before the symbolic plan could be formed. Only core
+agreement is needed for this condition. In its absence there is no
+admissible evaluation, so use the zero face map to keep the plan
+defined without asserting a chain identity for inconsistent paths.
+-/
 
 noncomputable section
 namespace SHIGURE.Ariadne.AffineFamily

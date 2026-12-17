@@ -1,6 +1,15 @@
 import Formal.SHIGURE.Part4.Ariadne.ParameterBlockData
 
-/-! # The symbolic right hand side of Theorem 11.11 -/
+/-! # The symbolic right hand side of Theorem 11.11
+
+## Implementation notes
+
+Requiring the fixed equations on the ambient space would rule out
+families where only some parameters obey them. Projecting away the
+fixed rows gives an affine map into the relative space everywhere.
+The original equations are still tested on the locus, so this
+projection does not alter any admissible right hand side.
+-/
 
 noncomputable section
 namespace SHIGURE.Ariadne.AffineFamily
