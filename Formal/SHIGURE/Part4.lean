@@ -2076,5 +2076,16 @@ import Formal.SHIGURE.Part4.Ariadne.FreezeInputData
 import Formal.SHIGURE.Part4.Ariadne.FreezeInputInjection
 import Formal.SHIGURE.Part4.Ariadne.FreezeInputIntersection
 import Formal.SHIGURE.Part4.Ariadne.FreezeInputQuotient
+import Formal.SHIGURE.Part4.Ariadne.FreezeAnnData
+import Formal.SHIGURE.Part4.Ariadne.FreezeAnnField
+import Formal.SHIGURE.Part4.Ariadne.FreezeAnnFinite
+import Formal.SHIGURE.Part4.Ariadne.FreezeAnnSum
+import Formal.SHIGURE.Part4.Ariadne.FreezeQuotData
+import Formal.SHIGURE.Part4.Ariadne.FreezeQuotEquiv
+import Formal.SHIGURE.Part4.Ariadne.FreezeQuotMap
+import Formal.SHIGURE.Part4.Ariadne.FreezeRestrictData
+import Formal.SHIGURE.Part4.Ariadne.FreezeRestrictExact
+import Formal.SHIGURE.Part4.Ariadne.FreezeRestrictLoss
+import Formal.SHIGURE.Part4.Ariadne.FreezeRestrictRange
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
