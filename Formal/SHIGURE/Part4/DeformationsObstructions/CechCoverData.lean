@@ -39,6 +39,10 @@ variable {n : ℕ}
 def overlap (s : Simplex I n) : Region U :=
   ⟨{x | ∀ i, x ∈ U (s i)}, Set.range s, Set.range_nonempty _, by ext x; simp⟩
 
+/-- Membership in an ordered intersection tests every selected member. -/
+theorem mem_overlap (s : Simplex I n) (x : X) :
+    x ∈ (overlap U s).val ↔ ∀ i, x ∈ U (s i) := Iff.rfl
+
 /-- Containment in any selected cover member. -/
 theorem overlap_le (s : Simplex I n) (i : Fin (n+1)) :
     overlap U s ≤ piece U (s i) :=

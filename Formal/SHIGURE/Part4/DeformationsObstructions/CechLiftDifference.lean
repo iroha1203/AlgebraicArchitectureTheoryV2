@@ -22,6 +22,11 @@ def difference (p : L.Choices) : Cochains M 1 :=
   letI := L.torsor
   fun s => L.endValue p s 0 -ᵥ L.endValue p s 1
 
+/-- Evaluate the difference on one ordered pair of members. -/
+theorem difference_apply (p : L.Choices) (s : Simplex I 1) :
+    letI := L.torsor
+    L.difference p s = L.endValue p s 0 -ᵥ L.endValue p s 1 := rfl
+
 /-- The local translation taking the earlier lift to the later one is unique. -/
 theorem unique (p : L.Choices) (s : Simplex I 1) (a : sections M (overlap U s)) :
     letI := L.torsor

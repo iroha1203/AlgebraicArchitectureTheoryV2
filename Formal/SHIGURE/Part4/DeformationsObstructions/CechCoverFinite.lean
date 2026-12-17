@@ -53,6 +53,6 @@ theorem exists_overlap_eq (A : Region U) :
   rw [← hr] at hA
   refine ⟨n, hf.toFinset.orderEmbOfFin hn, Subtype.ext (Eq.trans ?_ hA.symm)⟩
   ext x
-  simp only [overlap, Set.mem_setOf_eq, Set.mem_iInter, Set.forall_mem_range]
+  simp only [mem_overlap, Set.mem_iInter, Set.forall_mem_range]
 
 end SHIGURE.Cech

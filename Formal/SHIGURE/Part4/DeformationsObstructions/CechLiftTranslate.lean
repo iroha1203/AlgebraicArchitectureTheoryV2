@@ -34,7 +34,7 @@ theorem difference_translate (p : L.Choices) (a : Cochains M 0) :
   letI := L.torsor
   funext s
   rw [Pi.add_apply,delta_zero]
-  unfold difference
+  rw [difference_apply,difference_apply]
   rw [end_translate,end_translate,vsub_vadd_eq_vsub_sub,vadd_vsub_assoc,add_comm,add_sub_assoc]
 
 end Lifts
