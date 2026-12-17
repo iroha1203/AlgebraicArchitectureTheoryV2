@@ -1853,5 +1853,10 @@ import Formal.SHIGURE.Part4.Ariadne.NetworkInputLayout
 import Formal.SHIGURE.Part4.Ariadne.NetworkInputOperations
 import Formal.SHIGURE.Part4.Ariadne.NetworkInputRecovery
 import Formal.SHIGURE.Part4.Ariadne.NetworkInputWords
+import Formal.SHIGURE.Part4.Ariadne.NetworkRowsArrows
+import Formal.SHIGURE.Part4.Ariadne.NetworkRowsData
+import Formal.SHIGURE.Part4.Ariadne.NetworkRowsDifferential
+import Formal.SHIGURE.Part4.Ariadne.NetworkRowsEquivalence
+import Formal.SHIGURE.Part4.Ariadne.NetworkRowsTests
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
