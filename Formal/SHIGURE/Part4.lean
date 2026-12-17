@@ -2223,5 +2223,17 @@ import Formal.SHIGURE.Part4.DeformationsObstructions.TurnUniformData
 import Formal.SHIGURE.Part4.DeformationsObstructions.TurnUniformDifference
 import Formal.SHIGURE.Part4.DeformationsObstructions.TurnUniformRatio
 import Formal.SHIGURE.Part4.DeformationsObstructions.TurnUniformTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.TurnActData
+import Formal.SHIGURE.Part4.DeformationsObstructions.TurnActLaws
+import Formal.SHIGURE.Part4.DeformationsObstructions.TurnActTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.TurnAtomData
+import Formal.SHIGURE.Part4.DeformationsObstructions.TurnAtomPresentation
+import Formal.SHIGURE.Part4.DeformationsObstructions.TurnAtomRelations
+import Formal.SHIGURE.Part4.DeformationsObstructions.TurnWordData
+import Formal.SHIGURE.Part4.DeformationsObstructions.TurnWordKernel
+import Formal.SHIGURE.Part4.DeformationsObstructions.TurnWordNormal
+import Formal.SHIGURE.Part4.DeformationsObstructions.TurnWordRestriction
+import Formal.SHIGURE.Part4.DeformationsObstructions.TurnWordTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.TurnWordUnique
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
