@@ -2439,5 +2439,17 @@ import Formal.SHIGURE.Part4.DeformationsObstructions.ThickTelescope
 import Formal.SHIGURE.Part4.DeformationsObstructions.ThickWord
 import Formal.SHIGURE.Part4.DeformationsObstructions.ThickWordReduce
 import Formal.SHIGURE.Part4.DeformationsObstructions.ThickWordTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.ThickClosed
+import Formal.SHIGURE.Part4.DeformationsObstructions.ThickCoherence
+import Formal.SHIGURE.Part4.DeformationsObstructions.ThickDefectTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.ThickEquation
+import Formal.SHIGURE.Part4.DeformationsObstructions.ThickFace
+import Formal.SHIGURE.Part4.DeformationsObstructions.ThickFaceTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.ThickInsertScript
+import Formal.SHIGURE.Part4.DeformationsObstructions.ThickMove
+import Formal.SHIGURE.Part4.DeformationsObstructions.ThickPaste
+import Formal.SHIGURE.Part4.DeformationsObstructions.ThickPasteTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.ThickSource
+import Formal.SHIGURE.Part4.DeformationsObstructions.ThickSuffix
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
