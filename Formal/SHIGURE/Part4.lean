@@ -2565,5 +2565,15 @@ import Formal.SHIGURE.Part4.DeformationsObstructions.ChartPresentationLift
 import Formal.SHIGURE.Part4.DeformationsObstructions.ChartPrimitive
 import Formal.SHIGURE.Part4.DeformationsObstructions.ChartPrimitiveTest
 import Formal.SHIGURE.Part4.DeformationsObstructions.ChartTensorValue
+import Formal.SHIGURE.Part4.DeformationsObstructions.ChartDerivation
+import Formal.SHIGURE.Part4.DeformationsObstructions.ChartDescend
+import Formal.SHIGURE.Part4.DeformationsObstructions.ChartExtMap
+import Formal.SHIGURE.Part4.DeformationsObstructions.ChartExtRead
+import Formal.SHIGURE.Part4.DeformationsObstructions.ChartExtShift
+import Formal.SHIGURE.Part4.DeformationsObstructions.ChartExtValue
+import Formal.SHIGURE.Part4.DeformationsObstructions.ChartExtZero
+import Formal.SHIGURE.Part4.DeformationsObstructions.ChartShiftedExt
+import Formal.SHIGURE.Part4.DeformationsObstructions.ChartShiftedTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.ChartShiftedZero
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
