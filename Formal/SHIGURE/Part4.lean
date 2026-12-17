@@ -1978,5 +1978,7 @@ import Formal.SHIGURE.Part4.Ariadne.ParallelOmegaData
 import Formal.SHIGURE.Part4.Ariadne.ParallelOmegaOverlap
 import Formal.SHIGURE.Part4.Ariadne.ParallelOmegaRegions
 import Formal.SHIGURE.Part4.Ariadne.ParallelOmegaValue
+import Formal.SHIGURE.Part4.Ariadne.ParallelAbsoluteImage
+import Formal.SHIGURE.Part4.Ariadne.ParallelAbsoluteZero
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
