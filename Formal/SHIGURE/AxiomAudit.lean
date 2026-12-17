@@ -1,5 +1,6 @@
 import Formal.SHIGURE.AxiomAudit.Part4TensorGridLaws
 import Formal.SHIGURE.AxiomAudit.Part4TensorGrid
+import Formal.SHIGURE.AxiomAudit.Part4PinPoint
 import Formal.SHIGURE.AxiomAudit.Part4PinShape
 import Formal.SHIGURE.AxiomAudit.Part4AffineBasis
 import Formal.SHIGURE.AxiomAudit.Part4AffineTower
