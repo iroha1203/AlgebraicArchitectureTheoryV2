@@ -1456,5 +1456,15 @@ import Formal.SHIGURE.Part4.Ariadne.ListingExample
 import Formal.SHIGURE.Part4.Ariadne.ListingLabels
 import Formal.SHIGURE.Part4.Ariadne.ListingLoop
 import Formal.SHIGURE.Part4.Ariadne.ListingObjects
+import Formal.SHIGURE.Part4.Ariadne.GlobalListArrows
+import Formal.SHIGURE.Part4.Ariadne.GlobalListAutomorphisms
+import Formal.SHIGURE.Part4.Ariadne.GlobalListBasis
+import Formal.SHIGURE.Part4.Ariadne.GlobalListData
+import Formal.SHIGURE.Part4.Ariadne.GlobalListExample
+import Formal.SHIGURE.Part4.Ariadne.GlobalListFinite
+import Formal.SHIGURE.Part4.Ariadne.GlobalListObjects
+import Formal.SHIGURE.Part4.Ariadne.GlobalListRepairs
+import Formal.SHIGURE.Part4.Ariadne.GlobalListScope
+import Formal.SHIGURE.Part4.Ariadne.GlobalListVertices
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
