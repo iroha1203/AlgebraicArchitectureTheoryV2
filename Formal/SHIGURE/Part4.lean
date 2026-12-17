@@ -1806,5 +1806,12 @@ import Formal.SHIGURE.Part4.Ariadne.SubdivisionLocalExample
 import Formal.SHIGURE.Part4.Ariadne.SubdivisionLocalFace
 import Formal.SHIGURE.Part4.Ariadne.SubdivisionLocalPadding
 import Formal.SHIGURE.Part4.Ariadne.SubdivisionLocalSolutions
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionPublicCriterion
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionPublicData
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionPublicExample
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionPublicExt
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionPublicLine
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionPublicProjection
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionPublicRelation
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
