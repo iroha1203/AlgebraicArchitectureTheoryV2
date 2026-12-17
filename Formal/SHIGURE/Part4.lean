@@ -1653,5 +1653,15 @@ import Formal.SHIGURE.Part4.Ariadne.PinThreeRegion
 import Formal.SHIGURE.Part4.Ariadne.PinThreeScopes
 import Formal.SHIGURE.Part4.Ariadne.PinThreeShared
 import Formal.SHIGURE.Part4.Ariadne.PinThreeValues
+import Formal.SHIGURE.Part4.Ariadne.SymbolicFiberData
+import Formal.SHIGURE.Part4.Ariadne.SymbolicFiberExample
+import Formal.SHIGURE.Part4.Ariadne.SymbolicFiberGroupoid
+import Formal.SHIGURE.Part4.Ariadne.SymbolicFiberInsert
+import Formal.SHIGURE.Part4.Ariadne.SymbolicFiberInverse
+import Formal.SHIGURE.Part4.Ariadne.SymbolicFiberLayerTest
+import Formal.SHIGURE.Part4.Ariadne.SymbolicFiberMove
+import Formal.SHIGURE.Part4.Ariadne.SymbolicFiberPoint
+import Formal.SHIGURE.Part4.Ariadne.SymbolicFiberSlice
+import Formal.SHIGURE.Part4.Ariadne.SymbolicFiberUpdate
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
