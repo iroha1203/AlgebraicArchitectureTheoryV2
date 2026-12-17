@@ -1843,5 +1843,10 @@ import Formal.SHIGURE.Part4.Ariadne.AffineSplitExample
 import Formal.SHIGURE.Part4.Ariadne.AffineSplitLabels
 import Formal.SHIGURE.Part4.Ariadne.AffineSplitMoves
 import Formal.SHIGURE.Part4.Ariadne.AffineSplitSegments
+import Formal.SHIGURE.Part4.Ariadne.AffineExternalArrows
+import Formal.SHIGURE.Part4.Ariadne.AffineExternalExample
+import Formal.SHIGURE.Part4.Ariadne.AffineExternalPins
+import Formal.SHIGURE.Part4.Ariadne.AffineExternalRead
+import Formal.SHIGURE.Part4.Ariadne.AffineExternalSpecialize
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
