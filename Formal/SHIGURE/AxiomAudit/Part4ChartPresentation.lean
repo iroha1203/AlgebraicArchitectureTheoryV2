@@ -23,6 +23,7 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.AffineReduction.Core.Constants.Comparison.displacement,
   SHIGURE.AffineReduction.Core.Constants.Comparison.displaced,
   SHIGURE.AffineReduction.Test.AmbientTest.ambient_only,
+  SHIGURE.AffineReduction.Core.Constants.Comparison.ambientEquiv_atFamily,
   SHIGURE.AffineReduction.Core.Constants.Comparison.point,
   SHIGURE.AffineReduction.Core.Constants.Comparison.over_point,
   SHIGURE.AffineReduction.Core.Constants.Comparison.reference_over,

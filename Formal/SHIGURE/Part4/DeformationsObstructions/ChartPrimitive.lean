@@ -35,8 +35,10 @@ variable [Algebra c.Ring D] [IsScalarTower S c.Ring D]
   (p : IsScalarTower.toAlgHom S c.Ring D = point f src idn v)
 
 
-/-- On a general ambient lift the relative cochain is the original defect
-plus the first differential of its displacement from the chosen family. -/
+/-- Section 12.4 for an arbitrary ambient lift F. The condition p identifies
+the algebra structure with the specified point of Theorem 12.2. Its
+square-zero hypothesis sq identifies conormal values with kernel elements.
+The result is the original defect plus the differential of the displacement. -/
 theorem translated
     (F : (quotientGenerators c.relations).toExtension.Hom (Extension.ofSurjective f hp)) :
     (c.conormal f hp v sq (Extension.Cotangent.map F)).val.val =
@@ -47,8 +49,9 @@ theorem translated
   rw [conormal_value,← src.change_residual,displaced,congrArg Constants.face idn]
   rfl
 
-/-- In particular the representative given by the reference lift is
-exactly the specified defect, with its original sign. -/
+/-- Section 12.4 for the reference lift in the square-zero extension sq.
+At the specified point p of Theorem 12.2 this representative gives the
+original defect with its positive sign. -/
 theorem primitive :
     (c.conormal f hp v sq (Extension.Cotangent.map
       (presentationLift f src idn v hp p))).val.val = src.defect := by
@@ -56,7 +59,7 @@ theorem primitive :
   apply faithful (f.restrictScalars k) (P.A (K.tgt i))
   rw [conormal_value,src.defect_apply,congrArg Constants.face idn]
   change P.residual K T a (c.ambientEquiv T (c.atFamily T (reference f src idn))).val i = _
-  rw [atFamily,Equiv.apply_symm_apply]
+  rw [ambientEquiv_atFamily]
   rfl
 
 end Comparison

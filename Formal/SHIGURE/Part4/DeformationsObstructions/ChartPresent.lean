@@ -36,6 +36,12 @@ variable [∀ x, Module.Free k (P.A x)] [∀ x, Module.Finite k (P.A x)]
   [Finite (Edge V)] (v : c.Valid)
 
 
+/-- Recover the whole edge family from its ambient polynomial map in Section 12.4. -/
+theorem ambientEquiv_atFamily (c : P.Constants K L S) (T : Type u) [CommRing T]
+    [Algebra k T] [Algebra S T] [IsScalarTower k S T] (g : c.Extensions T) :
+    c.ambientEquiv T (c.atFamily T g) = g :=
+  (c.ambientEquiv T).apply_symm_apply g
+
 /-- The point used for the application of Theorem 12.2. -/
 def point : c.Ring →ₐ[S] D := (c.represent D v).symm (original f src idn)
 
@@ -63,7 +69,7 @@ theorem over_point (g : Ambient P K L S →ₐ[S] T) :
 /-- The reference family supplies an ambient lift even for an obstructed point. -/
 theorem reference_over :
     f.comp (c.atFamily T (reference f src idn)) = (point f src idn v).comp c.project := by
-  rw [over_point,atFamily,Equiv.apply_symm_apply]
+  rw [over_point,ambientEquiv_atFamily]
   exact fun e => (src.lift e).property
 
 end Comparison

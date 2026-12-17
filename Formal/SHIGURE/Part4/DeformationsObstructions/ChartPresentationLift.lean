@@ -43,8 +43,10 @@ theorem projection_eq (c : P.Constants K L S) (z : Ambient P K L S) :
     rfl
   exact (G.algebraMap_apply z).trans (DFunLike.congr_fun a z)
 
-/-- An ambient map lifting the point gives the morphism used to
-evaluate the specified obstruction of Theorem 12.2. -/
+/-- Construct the morphism of extensions from the reference edge lifts of
+Section 12.4. The equation p fixes the algebra structure at the specified
+point of Theorem 12.2. This construction only uses surjectivity of f,
+before the square-zero condition enters the conormal evaluation. -/
 def presentationLift (hp : Function.Surjective f)
     (p : IsScalarTower.toAlgHom S c.Ring D = point f src idn v) :
     (quotientGenerators c.relations).toExtension.Hom (Extension.ofSurjective f hp) := by
