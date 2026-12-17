@@ -1824,5 +1824,11 @@ import Formal.SHIGURE.Part4.Ariadne.SubdivisionRestoreExample
 import Formal.SHIGURE.Part4.Ariadne.SubdivisionRestoreInverse
 import Formal.SHIGURE.Part4.Ariadne.SubdivisionRestoreMembers
 import Formal.SHIGURE.Part4.Ariadne.SubdivisionRestorePublic
+import Formal.SHIGURE.Part4.Ariadne.AffineRealData
+import Formal.SHIGURE.Part4.Ariadne.AffineRealExample
+import Formal.SHIGURE.Part4.Ariadne.AffineRealMoves
+import Formal.SHIGURE.Part4.Ariadne.AffineRealObjects
+import Formal.SHIGURE.Part4.Ariadne.AffineRealRecovery
+import Formal.SHIGURE.Part4.Ariadne.AffineRealTests
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
