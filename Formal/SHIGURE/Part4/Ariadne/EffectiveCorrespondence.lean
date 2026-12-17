@@ -1,7 +1,7 @@
 import Formal.SHIGURE.Part4.Ariadne.EffectiveRaw
 import Formal.SHIGURE.Part4.Ariadne.EffectiveMatch
 
-/-! # The two effective tests admit corresponding objects and arrows -/
+/-! # Correspondence of the two finite tests on objects and arrows in Theorem 11.7 -/
 
 namespace SHIGURE.Ariadne.Effective
 open Blocks
