@@ -1717,5 +1717,14 @@ import Formal.SHIGURE.Part4.Ariadne.SubdivisionShapePermissionExample
 import Formal.SHIGURE.Part4.Ariadne.SubdivisionShapeProject
 import Formal.SHIGURE.Part4.Ariadne.SubdivisionShapeSupport
 import Formal.SHIGURE.Part4.Ariadne.SubdivisionShapeWord
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionFactorBijective
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionFactorData
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionFactorExample
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionFactorFamily
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionFactorIdentity
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionFactorLoop
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionFactorPath
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionFactorRho
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionFactorTransport
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
