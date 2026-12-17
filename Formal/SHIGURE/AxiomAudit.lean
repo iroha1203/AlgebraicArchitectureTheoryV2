@@ -1,5 +1,6 @@
 import Formal.SHIGURE.AxiomAudit.Part4TensorGridLaws
 import Formal.SHIGURE.AxiomAudit.Part4TensorGrid
+import Formal.SHIGURE.AxiomAudit.Part4ThickTensor
 import Formal.SHIGURE.AxiomAudit.Part4ThickRelative
 import Formal.SHIGURE.AxiomAudit.Part4ThickGauge
 import Formal.SHIGURE.AxiomAudit.Part4ThickDefect
