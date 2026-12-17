@@ -36,6 +36,7 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Saga.Test.even_iff,
   SHIGURE.Saga.Test.same_zero,
   SHIGURE.Saga.Test.different,
+  SHIGURE.Saga.Test.survives,
   SHIGURE.Saga.Test.collapse,
   SHIGURE.Saga.Test.parity,
   SHIGURE.Saga.Test.label,

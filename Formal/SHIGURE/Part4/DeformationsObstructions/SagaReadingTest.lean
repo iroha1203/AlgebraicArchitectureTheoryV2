@@ -30,6 +30,31 @@ theorem different : (collapse C).project A (FreeAbelianGroup.of (1 : ℤ)) = 0 �
   ⟨((collapse C).project_zero A _).mpr (AddSubgroup.mem_top _),
     mt (even_iff A 1).mp (by decide)⟩
 
+/-- Keep exactly the total integer label, independently of any equations. -/
+private def summed (C : Type u) [Category.{v} C] : Presentation.{u,v,0} C where
+  S := (Functor.const Cᵒᵖ).obj ℤ
+  rel _ := (FreeAbelianGroup.lift (id : ℤ → ℤ)).ker
+  stable _ := by
+    intro x hx
+    change FreeAbelianGroup.map (id : ℤ → ℤ) x ∈
+      (FreeAbelianGroup.lift (id : ℤ → ℤ)).ker
+    rw [FreeAbelianGroup.map_id]
+    exact hx
+
+/-- Quotient and restriction kill the zero-labelled generator but preserve
+a nonzero generator, for every restriction in the diagram. -/
+theorem survives {B : Cᵒᵖ} (f : A ⟶ B) :
+    (summed C).cut f ((summed C).project A (FreeAbelianGroup.of (0 : ℤ))) = 0 ∧
+    (summed C).cut f ((summed C).project A (FreeAbelianGroup.of (1 : ℤ))) ≠ 0 := by
+  have test (n : ℤ) :
+      (summed C).cut f ((summed C).project A (FreeAbelianGroup.of n)) = 0 ↔ n = 0 := by
+    rw [Presentation.cut_project,Presentation.project_zero]
+    change FreeAbelianGroup.lift (id : ℤ → ℤ)
+      (FreeAbelianGroup.map id (FreeAbelianGroup.of n)) = 0 ↔ _
+    rw [FreeAbelianGroup.map_id,AddMonoidHom.id_apply,FreeAbelianGroup.lift_apply_of]
+    rfl
+  exact ⟨(test 0).mpr rfl,mt (test 1).mp one_ne_zero⟩
+
 end Test
 
 end SHIGURE.Saga
