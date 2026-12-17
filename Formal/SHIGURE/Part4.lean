@@ -2575,5 +2575,20 @@ import Formal.SHIGURE.Part4.DeformationsObstructions.ChartExtZero
 import Formal.SHIGURE.Part4.DeformationsObstructions.ChartShiftedExt
 import Formal.SHIGURE.Part4.DeformationsObstructions.ChartShiftedTest
 import Formal.SHIGURE.Part4.DeformationsObstructions.ChartShiftedZero
+import Formal.SHIGURE.Part4.DeformationsObstructions.SiteCochains
+import Formal.SHIGURE.Part4.DeformationsObstructions.SiteCompatible
+import Formal.SHIGURE.Part4.DeformationsObstructions.SiteComplex
+import Formal.SHIGURE.Part4.DeformationsObstructions.SiteComplexTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.SiteDelete
+import Formal.SHIGURE.Part4.DeformationsObstructions.SiteDifference
+import Formal.SHIGURE.Part4.DeformationsObstructions.SiteEntries
+import Formal.SHIGURE.Part4.DeformationsObstructions.SiteGlobal
+import Formal.SHIGURE.Part4.DeformationsObstructions.SiteGlue
+import Formal.SHIGURE.Part4.DeformationsObstructions.SiteLow
+import Formal.SHIGURE.Part4.DeformationsObstructions.SiteNerve
+import Formal.SHIGURE.Part4.DeformationsObstructions.SiteNerveTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.SitePair
+import Formal.SHIGURE.Part4.DeformationsObstructions.SiteReindex
+import Formal.SHIGURE.Part4.DeformationsObstructions.SiteSquare
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
