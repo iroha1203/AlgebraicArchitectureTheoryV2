@@ -19,12 +19,13 @@ the face hypothesis of Theorem 11.13. -/
 theorem fixed_iff (P : Closed K) :
     P.Fixed (frame L R K c align) ↔
       ∀ f ∈ P.faces, c f + word R (K.left f) 0 = word R (K.right f) 0 := by
-  unfold Closed.Fixed
-  apply forall_congr'
-  intro f
-  apply forall_congr'
-  intro _
-  rw [← (frame L R K c align).delta_zero_iff,
-    ← (label L R (K.tgt f)).injective.eq_iff, map_zero, delta, sub_eq_zero]
+  rw [P.fixed_iff, funext_iff]
+  have test (f : P.faces) :
+      P.delta (frame L R K c align) f = 0 ↔
+        c f.val + word R (K.left f.val) 0 = word R (K.right f.val) 0 := by
+    rw [Closed.delta_apply, ← (label L R (K.tgt f.val)).injective.eq_iff,
+      map_zero, delta, sub_eq_zero]
+  exact ⟨fun h f hf => (test ⟨f, hf⟩).mp (h ⟨f, hf⟩),
+    fun h f => (test f).mpr (h f.val f.property)⟩
 
 end SHIGURE.Ariadne.AffineTower

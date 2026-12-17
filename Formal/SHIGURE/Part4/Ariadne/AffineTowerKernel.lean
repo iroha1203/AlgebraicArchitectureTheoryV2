@@ -28,7 +28,7 @@ theorem linear_one (g : A ≃ᵃ[k] A) :
 def vector (a : Vertical (linear k A) (point k A)) : A :=
   (show A ≃ᵃ[k] A from arrow a) 0
 
-/-- No translation is lost at the first projection. -/
+/-- Evaluating a vertical translation at zero recovers its vector. -/
 theorem vector_translate (x : A) : vector (translate k x) = x :=
   add_zero x
 

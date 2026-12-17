@@ -15,7 +15,8 @@ even before imposing the face laws and scope restrictions. -/
 theorem adjusted_apply (h : (selection L R).C1) (e : Edge V) (x : A) :
     (show A ≃ᵃ[k] A from (selection L R).adjusted h e) x =
       (R e).linear x + R e 0 + label L R e.2.1 (h e) := by
-  rw [Selection.adjusted, base, action]
+  change (show A ≃ᵃ[k] A from (selection L R).base e ≫ (selection L R).act (h e)) x = _
+  rw [base, action]
   change label L R e.2.1 (h e) + R e x = _
   rw [add_comm, evaluate (R e) x]
 

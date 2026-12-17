@@ -3,7 +3,16 @@ import Mathlib.Algebra.Group.Equiv.TypeTags
 import Mathlib.Algebra.Module.TransferInstance
 import Mathlib.LinearAlgebra.FiniteDimensional.Basic
 
-/-! # The kernel at every vertex in Theorem 11.13 -/
+/-! # The kernel at every vertex in Theorem 11.13
+
+## Implementation notes
+
+The repair complex uses the addition, actions and transport of
+`Selection.A`. Replacing those coefficients with the input space
+would require a separate comparison of complexes. Transferring
+only the scalar action along `label` preserves these operations
+and makes the calculation on the original space available via `line`.
+-/
 
 noncomputable section
 namespace SHIGURE.Ariadne.AffineTower
