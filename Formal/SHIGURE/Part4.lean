@@ -1535,5 +1535,26 @@ import Formal.SHIGURE.Part4.Ariadne.StrictPairEquivalence
 import Formal.SHIGURE.Part4.Ariadne.StrictPairExample
 import Formal.SHIGURE.Part4.Ariadne.StrictPairMap
 import Formal.SHIGURE.Part4.Ariadne.StrictPairUnit
+import Formal.SHIGURE.Part4.Ariadne.ConjugateDefect
+import Formal.SHIGURE.Part4.Ariadne.ConjugateExample
+import Formal.SHIGURE.Part4.Ariadne.ConjugateInverse
+import Formal.SHIGURE.Part4.Ariadne.ConjugateKernel
+import Formal.SHIGURE.Part4.Ariadne.ConjugateProjection
+import Formal.SHIGURE.Part4.Ariadne.ConjugateTransport
+import Formal.SHIGURE.Part4.Ariadne.ConjugateVertical
+import Formal.SHIGURE.Part4.Ariadne.RelabelArrows
+import Formal.SHIGURE.Part4.Ariadne.RelabelData
+import Formal.SHIGURE.Part4.Ariadne.RelabelExample
+import Formal.SHIGURE.Part4.Ariadne.RelabelInverse
+import Formal.SHIGURE.Part4.Ariadne.RelabelLift
+import Formal.SHIGURE.Part4.Ariadne.RelabelObjects
+import Formal.SHIGURE.Part4.Ariadne.RelabelSupport
+import Formal.SHIGURE.Part4.Ariadne.RelabelVertex
+import Formal.SHIGURE.Part4.Ariadne.RenameData
+import Formal.SHIGURE.Part4.Ariadne.RenameDefect
+import Formal.SHIGURE.Part4.Ariadne.RenameEdge
+import Formal.SHIGURE.Part4.Ariadne.RenameExample
+import Formal.SHIGURE.Part4.Ariadne.RenameFace
+import Formal.SHIGURE.Part4.Ariadne.RenamePath
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
