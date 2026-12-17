@@ -1395,5 +1395,16 @@ import Formal.SHIGURE.Part4.Ariadne.TreePath
 import Formal.SHIGURE.Part4.Ariadne.TreeRun
 import Formal.SHIGURE.Part4.Ariadne.TreeScope
 import Formal.SHIGURE.Part4.Ariadne.TreeTest
+import Formal.SHIGURE.Part4.Ariadne.EliminateActual
+import Formal.SHIGURE.Part4.Ariadne.EliminateBasis
+import Formal.SHIGURE.Part4.Ariadne.EliminateData
+import Formal.SHIGURE.Part4.Ariadne.EliminateExample
+import Formal.SHIGURE.Part4.Ariadne.EliminateImage
+import Formal.SHIGURE.Part4.Ariadne.EliminateLoop
+import Formal.SHIGURE.Part4.Ariadne.EliminatePivot
+import Formal.SHIGURE.Part4.Ariadne.EliminateRows
+import Formal.SHIGURE.Part4.Ariadne.EliminateSearch
+import Formal.SHIGURE.Part4.Ariadne.EliminateSection
+import Formal.SHIGURE.Part4.Ariadne.EliminateTest
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
