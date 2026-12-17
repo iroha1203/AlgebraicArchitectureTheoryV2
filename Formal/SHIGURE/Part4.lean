@@ -1748,5 +1748,15 @@ import Formal.SHIGURE.Part4.Ariadne.SubdivisionRelativeFaces
 import Formal.SHIGURE.Part4.Ariadne.SubdivisionRelativeInclusion
 import Formal.SHIGURE.Part4.Ariadne.SubdivisionRelativeRestrict
 import Formal.SHIGURE.Part4.Ariadne.SubdivisionRelativeVertex
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionNativeCone
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionNativeContract
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionNativeData
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionNativeDecomposition
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionNativeDisk
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionNativeExample
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionNativeLift
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionNativeRetract
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionNativeSquares
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionNativeTerms
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
