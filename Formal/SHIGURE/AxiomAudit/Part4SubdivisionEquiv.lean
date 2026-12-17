@@ -20,6 +20,7 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Ariadne.Subdivision.Factor.restoreAt_old,
   SHIGURE.Ariadne.Subdivision.Factor.restoreAt_mid,
   SHIGURE.Ariadne.Subdivision.Factor.changed_object,
+  SHIGURE.Ariadne.Subdivision.loop_change,
   SHIGURE.Ariadne.Subdivision.Factor.shrink,
   SHIGURE.Ariadne.Subdivision.Factor.insertZero,
   SHIGURE.Ariadne.Subdivision.Factor.insertZero_shrink,
