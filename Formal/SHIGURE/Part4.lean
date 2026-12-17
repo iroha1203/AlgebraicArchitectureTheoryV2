@@ -1483,5 +1483,15 @@ import Formal.SHIGURE.Part4.Ariadne.DemandMaps
 import Formal.SHIGURE.Part4.Ariadne.DemandPreimage
 import Formal.SHIGURE.Part4.Ariadne.DemandSplit
 import Formal.SHIGURE.Part4.Ariadne.DemandSupport
+import Formal.SHIGURE.Part4.Ariadne.RestoreAssemble
+import Formal.SHIGURE.Part4.Ariadne.RestoreData
+import Formal.SHIGURE.Part4.Ariadne.RestoreExample
+import Formal.SHIGURE.Part4.Ariadne.RestoreExtract
+import Formal.SHIGURE.Part4.Ariadne.RestoreFormula
+import Formal.SHIGURE.Part4.Ariadne.RestoreInverse
+import Formal.SHIGURE.Part4.Ariadne.RestoreProjection
+import Formal.SHIGURE.Part4.Ariadne.RestoreRealize
+import Formal.SHIGURE.Part4.Ariadne.RestoreSection
+import Formal.SHIGURE.Part4.Ariadne.RestoreStrict
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
