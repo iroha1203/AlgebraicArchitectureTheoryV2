@@ -2175,5 +2175,25 @@ import Formal.SHIGURE.Part4.DeformationsObstructions.SagaReadingTestData
 import Formal.SHIGURE.Part4.DeformationsObstructions.SagaReadingWords
 import Formal.SHIGURE.Part4.DeformationsObstructions.SagaWordData
 import Formal.SHIGURE.Part4.DeformationsObstructions.SagaWordQuotient
+import Formal.SHIGURE.Part4.DeformationsObstructions.SagaActionData
+import Formal.SHIGURE.Part4.DeformationsObstructions.SagaActionExtend
+import Formal.SHIGURE.Part4.DeformationsObstructions.SagaActionKernel
+import Formal.SHIGURE.Part4.DeformationsObstructions.SagaActionLocal
+import Formal.SHIGURE.Part4.DeformationsObstructions.SagaActionTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.SagaActionTestData
+import Formal.SHIGURE.Part4.DeformationsObstructions.SagaActionTests
+import Formal.SHIGURE.Part4.DeformationsObstructions.SagaDescentIso
+import Formal.SHIGURE.Part4.DeformationsObstructions.SagaDescentMap
+import Formal.SHIGURE.Part4.DeformationsObstructions.SagaExampleAction
+import Formal.SHIGURE.Part4.DeformationsObstructions.SagaExampleClass
+import Formal.SHIGURE.Part4.DeformationsObstructions.SagaExampleData
+import Formal.SHIGURE.Part4.DeformationsObstructions.SagaExampleLocal
+import Formal.SHIGURE.Part4.DeformationsObstructions.SagaLiftClass
+import Formal.SHIGURE.Part4.DeformationsObstructions.SagaLiftCompare
+import Formal.SHIGURE.Part4.DeformationsObstructions.SagaLiftIso
+import Formal.SHIGURE.Part4.DeformationsObstructions.SagaLiftMarked
+import Formal.SHIGURE.Part4.DeformationsObstructions.SagaLiftTorsor
+import Formal.SHIGURE.Part4.DeformationsObstructions.SagaOrbitAction
+import Formal.SHIGURE.Part4.DeformationsObstructions.SagaOrbitFree
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
