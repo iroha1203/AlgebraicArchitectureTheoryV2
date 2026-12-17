@@ -1,5 +1,6 @@
 import Formal.SHIGURE.AxiomAudit.Part4TensorGridLaws
 import Formal.SHIGURE.AxiomAudit.Part4TensorGrid
+import Formal.SHIGURE.AxiomAudit.Part4Collect
 import Formal.SHIGURE.AxiomAudit.Part4SharedTest
 import Formal.SHIGURE.AxiomAudit.Part4Effective
 import Formal.SHIGURE.AxiomAudit.Part4Eliminate

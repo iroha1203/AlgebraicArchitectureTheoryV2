@@ -1424,5 +1424,13 @@ import Formal.SHIGURE.Part4.Ariadne.SharedTestExample
 import Formal.SHIGURE.Part4.Ariadne.SharedTestGlue
 import Formal.SHIGURE.Part4.Ariadne.SharedTestObjects
 import Formal.SHIGURE.Part4.Ariadne.SharedTestPermission
+import Formal.SHIGURE.Part4.Ariadne.CollectData
+import Formal.SHIGURE.Part4.Ariadne.CollectDecode
+import Formal.SHIGURE.Part4.Ariadne.CollectExample
+import Formal.SHIGURE.Part4.Ariadne.CollectGlobal
+import Formal.SHIGURE.Part4.Ariadne.CollectOrder
+import Formal.SHIGURE.Part4.Ariadne.CollectParentEdge
+import Formal.SHIGURE.Part4.Ariadne.CollectParentLabel
+import Formal.SHIGURE.Part4.Ariadne.CollectSupports
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
