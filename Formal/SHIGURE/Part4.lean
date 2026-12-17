@@ -1792,5 +1792,9 @@ import Formal.SHIGURE.Part4.Ariadne.SubdivisionLinearExample
 import Formal.SHIGURE.Part4.Ariadne.SubdivisionLinearScalars
 import Formal.SHIGURE.Part4.Ariadne.SubdivisionLinearScope
 import Formal.SHIGURE.Part4.Ariadne.SubdivisionLinearTransport
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionDemandAvailable
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionDemandExample
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionDemandQuotient
+import Formal.SHIGURE.Part4.Ariadne.SubdivisionDemandSlot
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
