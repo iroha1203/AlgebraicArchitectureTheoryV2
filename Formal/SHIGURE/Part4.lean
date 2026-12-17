@@ -2483,5 +2483,18 @@ import Formal.SHIGURE.Part4.DeformationsObstructions.ThickTensorPath
 import Formal.SHIGURE.Part4.DeformationsObstructions.ThickTensorScript
 import Formal.SHIGURE.Part4.DeformationsObstructions.ThickTensorTest
 import Formal.SHIGURE.Part4.DeformationsObstructions.ThickTensorVertices
+import Formal.SHIGURE.Part4.DeformationsObstructions.ThickAut
+import Formal.SHIGURE.Part4.DeformationsObstructions.ThickAutTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.ThickGap
+import Formal.SHIGURE.Part4.DeformationsObstructions.ThickGapAction
+import Formal.SHIGURE.Part4.DeformationsObstructions.ThickGapOnto
+import Formal.SHIGURE.Part4.DeformationsObstructions.ThickGapTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.ThickGapZero
+import Formal.SHIGURE.Part4.DeformationsObstructions.ThickGroupoid
+import Formal.SHIGURE.Part4.DeformationsObstructions.ThickObstruction
+import Formal.SHIGURE.Part4.DeformationsObstructions.ThickObstructionTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.ThickSelf
+import Formal.SHIGURE.Part4.DeformationsObstructions.ThickTorsor
+import Formal.SHIGURE.Part4.DeformationsObstructions.ThickTranslate
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
