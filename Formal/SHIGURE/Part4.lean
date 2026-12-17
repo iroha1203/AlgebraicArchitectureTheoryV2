@@ -2045,5 +2045,21 @@ import Formal.SHIGURE.Part4.Ariadne.CompareLowZero
 import Formal.SHIGURE.Part4.Ariadne.CompareRealArrows
 import Formal.SHIGURE.Part4.Ariadne.CompareRealData
 import Formal.SHIGURE.Part4.Ariadne.CompareRealLift
+import Formal.SHIGURE.Part4.Ariadne.FiberContractAfter
+import Formal.SHIGURE.Part4.Ariadne.FiberContractApply
+import Formal.SHIGURE.Part4.Ariadne.FiberContractComposite
+import Formal.SHIGURE.Part4.Ariadne.FiberContractData
+import Formal.SHIGURE.Part4.Ariadne.FiberSquareArrows
+import Formal.SHIGURE.Part4.Ariadne.FiberSquareData
+import Formal.SHIGURE.Part4.Ariadne.FiberSquareEquivalence
+import Formal.SHIGURE.Part4.Ariadne.FiberSquareObjects
+import Formal.SHIGURE.Part4.Ariadne.FiberTowerNative
+import Formal.SHIGURE.Part4.Ariadne.FiberTowerRaised
+import Formal.SHIGURE.Part4.Ariadne.FiberTowerRead
+import Formal.SHIGURE.Part4.Ariadne.FiberTowerResults
+import Formal.SHIGURE.Part4.Ariadne.FiberTransferClasses
+import Formal.SHIGURE.Part4.Ariadne.FiberTransferData
+import Formal.SHIGURE.Part4.Ariadne.FiberTransferGroups
+import Formal.SHIGURE.Part4.Ariadne.FiberTransferTorsor
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
