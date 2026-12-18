@@ -401,6 +401,7 @@ import Formal.SHIGURE.AxiomAudit.Part6ContextEquivalence
 import Formal.SHIGURE.AxiomAudit.Part6AuxiliaryAttributes
 import Formal.SHIGURE.AxiomAudit.Part6IntegerSmithNormalForm
 import Formal.SHIGURE.AxiomAudit.Part6PartialPresentations
+import Formal.SHIGURE.AxiomAudit.Part6Supervaluation
 
 /-! # SHIGURE kernel audit entry point
 
