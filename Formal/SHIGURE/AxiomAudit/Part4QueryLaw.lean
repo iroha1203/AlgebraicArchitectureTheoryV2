@@ -37,6 +37,7 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Queries.all,
   SHIGURE.Queries.Test.definedAt,
   SHIGURE.Queries.Test.witness,
+  SHIGURE.Queries.Test.supplied_contrast,
   SHIGURE.Queries.realization_iff,
   SHIGURE.Queries.realize,
   SHIGURE.Queries.realize_at,

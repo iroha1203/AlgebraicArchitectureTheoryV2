@@ -29,6 +29,20 @@ theorem witness :
   · apply Part.eq_some_iff.mpr
     exact ⟨rfl,rfl⟩
 
+/-- An explicit negative domain answer is present in the singleton
+record. The empty record gives no answer on the same input. -/
+theorem supplied_contrast :
+    let a : Sheet Answer ({probe} : Set (Input (sig := sig) (model true).carrier)) :=
+      fun k _ => read (model false) k
+    let b : Sheet Answer (∅ : Set (Input (sig := sig) (model true).carrier)) :=
+      fun k _ => read (model false) k
+    supplied a probe (Part.none : Part Bool) ∧
+      ¬ ∃ y, supplied b probe y := by
+  dsimp only
+  refine ⟨⟨rfl,contrast.2.2⟩,?_⟩
+  rintro ⟨_,h,_⟩
+  exact h
+
 end Test
 
 end SHIGURE.Queries
