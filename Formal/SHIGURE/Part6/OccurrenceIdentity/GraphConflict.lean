@@ -2,7 +2,7 @@ import Formal.SHIGURE.Part6.OccurrenceIdentity.CompleteRecords
 
 /-! # Identity operation with and without negative graph rows (§17.2)
 
-Adding the complement of the graph defeats (17.4) even though every generated
+Adding the complement of the graph defeats the sufficiency of (17.4) even though every generated
 reading is constant. The same vocabulary is used in both tests.
 -/
 

@@ -1,16 +1,13 @@
-import Formal.SHIGURE.Part6.OccurrenceIdentity.GraphReadings
-import Formal.SHIGURE.Part6.OccurrenceIdentity.NoGreatest
+import Formal.SHIGURE.Part6.OccurrenceIdentity.CompleteRecords
 
-/-! # Domain readings and strict substitution in Setting 17.5
+/-! # Domain readings in Setting 17.5
 
 ## Implementation notes
 
 Chapter 1 stores a separate domain only for a partial operation. For a
 literal list of all domain readings, the total and quantity domains can
 be included as a single constant truth reading on each input sort. The
-ordinary partial-domain readings require no such addition. On the
-signature of Example 17.7 we also test the distinction between a false
-answer and undefined evaluation.
+ordinary partial-domain readings require no such addition.
 -/
 
 namespace SHIGURE.Occurrence
@@ -40,55 +37,4 @@ theorem total_pullback (θ : ∀ s, Setoid (A.carrier s)) (t : σ.Total) :
 
 end Complete
 
-namespace NoGreatest
-open Point
-
-/-- Complete the partial table by declaring that the operation is defined only at a. -/
-abbrev actual : Structure partialSig where
-  carrier := fun _ => Point
-  total := fun t => nomatch t
-  partialDomain := fun _ x => x.head = a
-  partialValue := fun _ _ => a
-  relation := fun r => nomatch r
-  quantity := fun q => nomatch q
-
-/-- The complete version of the first table of Example 17.7 retains no extra evaluations. -/
-def completed : Complete actual where
-  fixed := ∅
-  quantity_fixed := fun q => nomatch q
-  request := fun _ _ _ => False
-  extra := fun _ _ _ => False
-
-/-- The only designated subset is a nonempty proper domain. -/
-theorem designated_tests :
-    Designated actual [()] (actual.partialDomain ()) ∧ ¬ Designated actual [()] ∅ := by
-  have nonempty : ∀ {Γ Q}, Designated actual Γ Q → Set.Nonempty Q := by
-    intro Γ Q h
-    cases h with
-    | domain _ => exact ⟨.cons a .empty, rfl⟩
-    | relation r => nomatch r
-  exact ⟨.domain (), fun h => Set.not_nonempty_empty (nonempty h)⟩
-
-/-- The primitive domain question at b answers false. Asking it after the
-partial operation at b has no answer, even though its value at a exists. -/
-theorem strict_reading :
-    let k : Hole actual.carrier [()] () := .first .empty
-    let f := fun x => truth.{0} (k.fill x ∈ actual.partialDomain ())
-    let g := fun x => (actual.applyOp (.partialOp ()) (k.fill x)).bind f
-    Generated completed () _ g ∧ f b = truth.{0} False ∧ (g a).Dom ∧ ¬ (g b).Dom := by
-  intro k f g
-  exact ⟨.substOp (.partialOp ()) k (.domain () k),
-    (truth_eq_iff _ _).mpr (iff_of_false (by change b ≠ a; decide) id),
-    ⟨rfl, trivial⟩, fun h => Point.noConfusion h.1⟩
-
-/-- Adding all tests supplies equality and graph readings missing from this table. -/
-theorem optional_tests :
-    let F := { completed with extra := fun _ _ _ => True }
-    F.EqRead () ∧ F.GraphRead (.partialOp ()) ∧
-    ¬ completed.EqRead () ∧ ¬ completed.GraphRead (.partialOp ()) :=
-  ⟨(completed.all_readings).1 (), (completed.all_readings).2 _,
-    completed.not_eqRead_empty (s := ()) a,
-    completed.not_graphRead_empty (.partialOp ()) (.cons a .empty)⟩
-
-end NoGreatest
 end SHIGURE.Occurrence
