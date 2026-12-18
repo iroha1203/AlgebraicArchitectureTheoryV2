@@ -22,7 +22,7 @@ omit [LinearOrder I] in
 /-- Reading the transported map on a common region. -/
 theorem at_vertices (f : x ⟶ y) {A : Region U} {i : I} (hi : A ≤ piece U i) :
     atVertex (V.vertices e d f) hi = inv (e.read hi) ≫ V.read A f ≫ d.read hi := by
-  rw [atVertex,vertices,D.cut_comp,D.cut_inv,D.cut_comp,V.cut]
+  rw [atVertex_apply,vertices,D.cut_comp,D.cut_inv,D.cut_comp,V.cut]
   rfl
 
 /-- The transported family intertwines all the corrected transitions. -/

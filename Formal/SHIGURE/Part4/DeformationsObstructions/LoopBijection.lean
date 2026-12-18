@@ -17,7 +17,7 @@ variable [LinearOrder I] (g : Transitions D) (e : Identification D x) (d : Ident
 the original objects, recovers each restriction of the global arrow. -/
 theorem unpack_comparison (f : x ⟶ y) (i : I) :
     unpack g e d (V.comparison g e d f) i = V.read (piece U i) f := by
-  rw [unpack,comparison_apply]
+  rw [unpack_apply,comparison_apply]
   simp only [Category.assoc,IsIso.hom_inv_id_assoc,IsIso.hom_inv_id,Category.comp_id]
 
 /-- Descent gives a bijection on each hom set, with no uniqueness
@@ -32,7 +32,7 @@ theorem bijective (h : V.Descent) : Function.Bijective (V.comparison g e d) := b
     obtain ⟨f,hf,_⟩ := h x y _ (unpack_match g e d b)
     refine ⟨f,Fixed.ext fun i => ?_⟩
     change component (V.comparison g e d f) i = component b i
-    rw [comparison_apply,hf,unpack]
+    rw [comparison_apply,hf,unpack_apply]
     simp only [Category.assoc,IsIso.inv_hom_id_assoc,IsIso.inv_hom_id,Category.comp_id]
 
 end View

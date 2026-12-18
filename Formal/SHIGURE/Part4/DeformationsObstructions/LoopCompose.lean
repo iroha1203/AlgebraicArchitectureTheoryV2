@@ -16,14 +16,14 @@ variable {x y z : Fixed g}
 def identity (x : Fixed g) : Arrow x x where
   app _ := 𝟙 _
   square hi hj := by
-    rw [atVertex,atVertex,D.cut_id,D.cut_id]
+    rw [atVertex_apply,atVertex_apply,D.cut_id,D.cut_id]
     exact (Category.comp_id (x.edges.entry hi hj)).trans (Category.id_comp _).symm
 
 /-- Commuting squares compose on each double overlap. -/
 def compose (f : Arrow x y) (b : Arrow y z) : Arrow x z where
   app i := f.app i ≫ b.app i
   square hi hj := by
-    simp only [atVertex,D.cut_comp]
+    simp only [atVertex_apply,D.cut_comp]
     change _ ≫ atVertex f.app hi ≫ atVertex b.app hi =
       (atVertex f.app hj ≫ atVertex b.app hj) ≫ _
     rw [← Category.assoc,f.square,Category.assoc,b.square,Category.assoc]
@@ -32,7 +32,7 @@ def compose (f : Arrow x y) (b : Arrow y z) : Arrow x z where
 def reverse (f : Arrow x y) : Arrow y x where
   app i := inv (f.app i)
   square hi hj := by
-    simp only [atVertex,D.cut_inv]
+    simp only [atVertex_apply,D.cut_inv]
     change _ ≫ inv (atVertex f.app hi) = inv (atVertex f.app hj) ≫ _
     rw [← cancel_mono (atVertex f.app hi),Category.assoc,IsIso.inv_hom_id,
       Category.comp_id,Category.assoc,f.square,IsIso.inv_hom_id_assoc]

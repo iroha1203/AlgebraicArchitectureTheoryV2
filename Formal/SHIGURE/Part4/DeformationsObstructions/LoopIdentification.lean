@@ -23,7 +23,7 @@ omit [LinearOrder I] in
 restriction of the same object. -/
 theorem read_vertices (hi : A ≤ piece U i) :
     atVertex (compareVertices e d) hi = inv (e.read hi) ≫ d.read hi := by
-  rw [atVertex,compareVertices,D.cut_comp,D.cut_inv]
+  rw [atVertex_apply,compareVertices,D.cut_comp,D.cut_inv]
   rfl
 
 /-- A change of local identifications determines a comparison in the

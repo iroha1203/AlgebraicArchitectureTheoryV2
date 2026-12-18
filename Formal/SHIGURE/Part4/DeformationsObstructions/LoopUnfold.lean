@@ -18,6 +18,11 @@ def unpack (f : induced g e ⟶ induced g d) : Pieces D x y :=
   fun i => e i ≫ component f i ≫ inv (d i)
 
 omit [Groupoid D.G] in
+/-- Evaluate the comparison on one member in the original coordinates. -/
+theorem unpack_apply (f : induced g e ⟶ induced g d) (i : I) :
+    unpack g e d f i = e i ≫ component f i ≫ inv (d i) := rfl
+
+omit [Groupoid D.G] in
 /-- Take a comparison back to the original objects over a smaller region. -/
 theorem cut_unpack (f : induced g e ⟶ induced g d)
     {A : Region U} {i : I} (hi : A ≤ piece U i) :

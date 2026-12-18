@@ -112,12 +112,14 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Banded.Loop.Fixed.coherent,
   SHIGURE.Banded.Loop.Fixed.Vertices,
   SHIGURE.Banded.Loop.Fixed.atVertex,
+  SHIGURE.Banded.Loop.Fixed.atVertex_apply,
   SHIGURE.Banded.Loop.Fixed.Arrow,
   SHIGURE.Banded.Loop.Fixed.ext,
   SHIGURE.Banded.Loop.Ordered,
   SHIGURE.Banded.Loop.ordered_iff,
   SHIGURE.Banded.Loop.all_iff,
   SHIGURE.Banded.Loop.View.unpack,
+  SHIGURE.Banded.Loop.View.unpack_apply,
   SHIGURE.Banded.Loop.View.cut_unpack,
   SHIGURE.Banded.Loop.View.unpack_match
 ]

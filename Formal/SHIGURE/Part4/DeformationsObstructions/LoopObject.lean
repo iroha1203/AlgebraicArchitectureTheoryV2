@@ -40,6 +40,11 @@ def atVertex (b : Vertices D) (hi : A ≤ piece U i) :
     D.obj (here i hi) ⟶ D.obj (here i hi) :=
   D.cut hi (b i)
 
+omit [LinearOrder I] in
+/-- Evaluate a vertex comparison by restriction to the common domain. -/
+theorem atVertex_apply (b : Vertices D) (hi : A ≤ piece U i) :
+    atVertex b hi = D.cut hi (b i) := rfl
+
 /-- The explicit squares on all double overlaps. -/
 structure Arrow (x y : Fixed g) where
   /-- An automorphism on each member. -/
