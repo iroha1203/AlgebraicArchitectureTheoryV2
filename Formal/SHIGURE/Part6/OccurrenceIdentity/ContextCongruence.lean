@@ -95,8 +95,8 @@ theorem separated_of_le_agreement
 
 /-- Theorem 17.6, evaluations descend with their domains independently of requests.
 Setting 17.5 gives these readings by partial maps. -/
-theorem agreement_descends (s) (c : Reading (A.carrier s)) (hc : c ∈ D.vocabulary.uses s) :
-    c.Descends (D.vocabulary.agreement s) :=
+theorem agreement_descends (s) (c : Reading A.carrier s) (hc : c ∈ D.vocabulary.uses s) :
+    c.Descends D.vocabulary.agreement :=
   (c.descends_iff (hc.2 _)).mpr fun _ _ h => h c hc
 
 /-- Theorem 17.6, a candidate is sound precisely when it satisfies the requests

@@ -41,7 +41,7 @@ theorem eq_top_of_merges {θ : Unit → Setoid Point} (ha : mergeAC ≤ θ) (hb 
   exact Setoid.eq_top_iff.mpr fun x y => (θ ()).trans (hc x) ((θ ()).symm (hc y))
 
 /-- The total constant reading of Example 17.7 and its prescribed quotient evaluation. -/
-def constant : Reading Point where
+def constant {S : Type} (s : S) : Reading (fun _ => Point) s where
   Result := Unit
   read := fun _ => Part.some ()
   prescribed := fun _ => some fun _ => Part.some ()
@@ -49,7 +49,7 @@ def constant : Reading Point where
 /-- Example 17.7 has only the constant reading and no designated full subsets. -/
 def vocabulary (σ : Signature.{0}) : Vocabulary (σ := σ) (fun _ => Point) where
   subsets := fun _ => ∅
-  uses := fun _ => {constant}
+  uses := fun s => {constant s}
 
 /-- For the constant vocabulary of Example 17.7, conditions 2 and 3 of
 Definition 17.4 hold for every partition. -/
@@ -59,7 +59,7 @@ private theorem sound_iff {σ : Signature.{0}} (P : System (σ := σ) (fun _ => 
   rw [← P.separated_iff_compatible]
   refine ⟨And.left, fun h => ⟨h, fun _ _ hQ => False.elim hQ, ?_⟩⟩
   intro s f hf
-  obtain rfl : f = constant := hf
+  obtain rfl : f = constant s := hf
   exact ⟨fun _ => Part.some (), fun _ hg => (Option.some.inj hg).symm, fun _ => rfl⟩
 
 /-- One unary partial symbol `p` in the first system of Example 17.7. -/

@@ -20,8 +20,8 @@ variable {σ : Signature.{u}} {E : σ.SortType → Type u}
 /-- An individual comparison from conditions 2 and 3 of Definition 17.4. -/
 inductive Test (V : Vocabulary (σ := σ) E) where
   | subset (Γ) (Q : Set (Assignment E Γ)) (hq : Q ∈ V.subsets Γ) (x y : Assignment E Γ)
-  | reading (s) (c : Reading (E s)) (hc : c ∈ V.uses s) (x y : E s)
-  | syntaxEval (s) (c : Reading (E s)) (hc : c ∈ V.uses s) (x : E s)
+  | reading (s) (c : Reading E s) (hc : c ∈ V.uses s) (x y : E s)
+  | syntaxEval (s) (c : Reading E s) (hc : c ∈ V.uses s) (x : E s)
 
 namespace Test
 
@@ -31,13 +31,14 @@ variable {V : Vocabulary (σ := σ) E} (θ : ∀ s, Setoid (E s))
 def Passes : Test V → Prop
   | .subset _ Q _ x y => Related θ x y → (x ∈ Q ↔ y ∈ Q)
   | .reading s c _ x y => (θ s).r x y → c.read x = c.read y
-  | .syntaxEval s c _ x => ∀ f ∈ c.prescribed (θ s), c.read x = f (Quotient.mk (θ s) x)
+  | .syntaxEval s c _ x => ∀ f ∈ c.prescribed θ, c.read x = f (Quotient.mk (θ s) x)
 
 /-- Descending a reading decides both its class comparisons and its prescribed comparisons. -/
-theorem reading_iff {X : Type u} (c : Reading X) (φ : Setoid X) :
+theorem reading_iff {S : Type u} {E : S → Type u} {s : S} (c : Reading E s)
+    (φ : ∀ i, Setoid (E i)) :
     c.Descends φ ↔
-      (∀ x y, φ.r x y → c.read x = c.read y) ∧
-      ∀ x f, f ∈ c.prescribed φ → c.read x = f (Quotient.mk φ x) := by
+      (∀ x y, (φ s).r x y → c.read x = c.read y) ∧
+      ∀ x f, f ∈ c.prescribed φ → c.read x = f (Quotient.mk (φ s) x) := by
   constructor
   · rintro ⟨f, h, k⟩
     refine ⟨fun x y hxy => ?_, fun x g hg => ?_⟩
@@ -63,8 +64,8 @@ theorem sound_iff (P : System (σ := σ) E) (W : Vocabulary (σ := σ) E) :
       rw [e]
       change project θ x ∈ T ↔ project θ y ∈ T
       rw [(project_eq_iff θ x y).mpr hxy]
-    · exact ((reading_iff c (θ s)).mp (h.2.2 s c hc)).1 x y
-    · exact ((reading_iff c (θ s)).mp (h.2.2 s c hc)).2 x
+    · exact ((reading_iff c θ).mp (h.2.2 s c hc)).1 x y
+    · exact ((reading_iff c θ).mp (h.2.2 s c hc)).2 x
   · rintro ⟨h, k⟩
     refine ⟨h, ?_, ?_⟩
     · intro Γ Q hQ
@@ -72,7 +73,7 @@ theorem sound_iff (P : System (σ := σ) E) (W : Vocabulary (σ := σ) E) :
       rintro ⟨y, hy, e⟩
       exact (k (.subset Γ Q hQ y x) ((project_eq_iff θ y x).mp e)).mp hy
     · intro s c hc
-      exact (reading_iff c (θ s)).mpr
+      exact (reading_iff c θ).mpr
         ⟨fun x y => k (.reading s c hc x y), fun x => k (.syntaxEval s c hc x)⟩
 
 end Test

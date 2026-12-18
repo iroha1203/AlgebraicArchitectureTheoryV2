@@ -10,7 +10,9 @@ comparison below realizes the extra undefined value of (17.2). Subsets are
 indexed by their contexts, allowing any selection of domains and relations.
 
 A prescribed quotient evaluator, when present, must itself agree with the reading.
-Mere constancy on classes would not test the evaluation of a specified expression.
+Its input is the whole family of setoids, since an expression may compare
+outputs of a different sort from its argument. Mere constancy on classes
+would not test the evaluation of a specified expression.
 -/
 
 namespace SHIGURE.Occurrence
@@ -20,25 +22,25 @@ universe u v
 variable {σ : Signature.{u}} {E : σ.SortType → Type u}
 
 /-- A reading with its own result set, including the case of empty domain. -/
-structure Reading (X : Type u) where
+structure Reading {S : Type u} (E : S → Type u) (s : S) where
   /-- Fixed set of possible results. -/
   Result : Type u
   /-- Domain and evaluation before taking a quotient. -/
-  read : X → Part Result
+  read : E s → Part Result
   /-- An optional prescribed evaluation on each quotient, e.g. from syntax. -/
-  prescribed : (θ : Setoid X) → Option (Quotient θ → Part Result) := fun _ => none
+  prescribed : (θ : ∀ i, Setoid (E i)) → Option (Quotient (θ s) → Part Result) := fun _ => none
 
 namespace Reading
 
-variable {X : Type u} (c : Reading X)
+variable {S : Type u} {E : S → Type u} {s : S} (c : Reading E s)
 
 /-- The extra summand of (17.2) separates undefined from every genuine value. -/
-noncomputable def total (x : X) : Option c.Result := by
+noncomputable def total (x : E s) : Option c.Result := by
   classical
   exact (c.read x).toOption
 
 /-- Comparison between (17.2) and Chapter 1 partial evaluation. -/
-theorem total_eq_iff (x y : X) : c.total x = c.total y ↔ c.read x = c.read y := by
+theorem total_eq_iff (x y : E s) : c.total x = c.total y ↔ c.read x = c.read y := by
   classical
   constructor
   · intro h
@@ -51,15 +53,15 @@ theorem total_eq_iff (x y : X) : c.total x = c.total y ↔ c.read x = c.read y :
     rw [h]
 
 /-- Condition 3 of Definition 17.4 includes any prescribed evaluation on syntax. -/
-def Descends (θ : Setoid X) : Prop :=
-  ∃ f : Quotient θ → Part c.Result,
-    (∀ g ∈ c.prescribed θ, g = f) ∧ ∀ x, c.read x = f (Quotient.mk θ x)
+def Descends (θ : ∀ i, Setoid (E i)) : Prop :=
+  ∃ f : Quotient (θ s) → Part c.Result,
+    (∀ g ∈ c.prescribed θ, g = f) ∧ ∀ x, c.read x = f (Quotient.mk (θ s) x)
 
 /-- Statement of domain pullback and value preservation for an actual evaluator. -/
-theorem evaluation_iff (θ : Setoid X) (f : Quotient θ → Part c.Result) :
-    (∀ x, c.read x = f (Quotient.mk θ x)) ↔
-      (∀ x, (c.read x).Dom ↔ (f (Quotient.mk θ x)).Dom) ∧
-      (∀ x h k, (c.read x).get h = (f (Quotient.mk θ x)).get k) := by
+theorem evaluation_iff (θ : ∀ i, Setoid (E i)) (f : Quotient (θ s) → Part c.Result) :
+    (∀ x, c.read x = f (Quotient.mk (θ s) x)) ↔
+      (∀ x, (c.read x).Dom ↔ (f (Quotient.mk (θ s) x)).Dom) ∧
+      (∀ x h k, (c.read x).get h = (f (Quotient.mk (θ s) x)).get k) := by
   constructor
   · intro h
     refine ⟨fun x => by rw [h x], fun x => ?_⟩
@@ -68,8 +70,8 @@ theorem evaluation_iff (θ : Setoid X) (f : Quotient θ → Part c.Result) :
   · exact fun h x => Part.ext' (h.1 x) (h.2 x)
 
 /-- An arbitrary partial reading descends exactly when it is constant on classes. -/
-theorem descends_iff {θ : Setoid X} (h : c.prescribed θ = none) :
-    c.Descends θ ↔ ∀ x y, θ.r x y → c.read x = c.read y := by
+theorem descends_iff {θ : ∀ i, Setoid (E i)} (h : c.prescribed θ = none) :
+    c.Descends θ ↔ ∀ x y, (θ s).r x y → c.read x = c.read y := by
   constructor
   · rintro ⟨f, _, hf⟩ x y hxy
     rw [hf, hf, Quotient.sound hxy]
@@ -83,7 +85,7 @@ structure Vocabulary {σ : Signature.{u}} (E : σ.SortType → Type u) where
   /-- Full subsets to be preserved and reflected, distinct from individual signed rows. -/
   subsets : ∀ Γ, Set (Set (Assignment E Γ))
   /-- Permitted contexts at each sort. -/
-  uses : ∀ s, Set (Reading (E s))
+  uses : ∀ s, Set (Reading E s)
 
 namespace Vocabulary
 
@@ -107,7 +109,7 @@ theorem agreement_iff (s) (x y : E s) :
 def Sound (P : System (σ := σ) E) (θ : ∀ s, Setoid (E s)) : Prop :=
   (P.Extends θ ∧ P.Functional θ ∧ P.Separated θ) ∧
   (∀ Γ Q, Q ∈ V.subsets Γ → ∃ T, Q = project θ ⁻¹' T) ∧
-  ∀ s c, c ∈ V.uses s → c.Descends (θ s)
+  ∀ s c, c ∈ V.uses s → c.Descends θ
 
 /-- Equation (17.3) for arbitrary partial records and arbitrary contexts. -/
 theorem Sound.bounds {V : Vocabulary (σ := σ) E} {P : System (σ := σ) E}

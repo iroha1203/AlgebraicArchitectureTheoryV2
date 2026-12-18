@@ -18,7 +18,7 @@ namespace SHIGURE.Occurrence.ComparisonExamples
 open RecordExamples
 
 /-- The reading of Definition 17.4 with an optional prescribed constant. -/
-def recognizesA (p : Option Bool) : Reading (carrier ()) where
+def recognizesA (p : Option Bool) : Reading carrier () where
   Result := Bool
   read x := Part.some (x == a)
   prescribed _ := p.map fun v _ => Part.some v
@@ -80,8 +80,8 @@ the merged pair. The witness is the actual comparison on `a` and `b`. -/
 theorem reading_comparison :
     let t : Test (vocabulary none) := .reading () (recognizesA none) rfl a b
     Test.Passes equality t ∧ ¬ Test.Passes partition t ∧
-    (recognizesA none).Descends (equality ()) ∧
-    ¬ (recognizesA none).Descends (partition ()) := by
+    (recognizesA none).Descends equality ∧
+    ¬ (recognizesA none).Descends partition := by
   have h := (inspection none).correct mergeAB _ inspection_results.2.1
   exact ⟨(inspection none).complete discrete inspection_results.1 _, h,
     ((recognizesA none).descends_iff rfl).mpr (fun _ _ e => congrArg _ e),
@@ -92,7 +92,7 @@ the quotient identifies no distinct occurrences. -/
 theorem incorrect_prescription :
     ¬ Test.Passes equality (.syntaxEval (V := vocabulary (some false)) ()
       (recognizesA (some false)) rfl a) ∧
-    ¬ (recognizesA (some false)).Descends (equality ()) := by
+    ¬ (recognizesA (some false)).Descends equality := by
   have h := (inspection (some false)).correct discrete _ inspection_results.2.2
   exact ⟨h, fun d => h (((Test.reading_iff _ _).mp d).2 a)⟩
 
