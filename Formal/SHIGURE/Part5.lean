@@ -112,6 +112,7 @@ import Formal.SHIGURE.Part5.Transport.ExactTerms
 import Formal.SHIGURE.Part5.Transport.ExactTests
 import Formal.SHIGURE.Part5.Transport.ExactTransport
 import Formal.SHIGURE.Part5.Transport.ExactValues
+import Formal.SHIGURE.Part5.Transport.ModeCarrier
 import Formal.SHIGURE.Part5.Transport.ModeComposition
 import Formal.SHIGURE.Part5.Transport.ModeCoordinates
 import Formal.SHIGURE.Part5.Transport.ModeCopying
@@ -121,7 +122,15 @@ import Formal.SHIGURE.Part5.Transport.ModeDomainComposition
 import Formal.SHIGURE.Part5.Transport.ModeDomainInputs
 import Formal.SHIGURE.Part5.Transport.ModeDomainRow
 import Formal.SHIGURE.Part5.Transport.ModeDomainTheory
+import Formal.SHIGURE.Part5.Transport.ModeDomainWriting
 import Formal.SHIGURE.Part5.Transport.ModeEvaluation
+import Formal.SHIGURE.Part5.Transport.ModeFixed
+import Formal.SHIGURE.Part5.Transport.ModeFixedCoordinates
+import Formal.SHIGURE.Part5.Transport.ModeFixedCopying
+import Formal.SHIGURE.Part5.Transport.ModeFixedDomain
+import Formal.SHIGURE.Part5.Transport.ModeFixedPolynomial
+import Formal.SHIGURE.Part5.Transport.ModeFixedTensor
+import Formal.SHIGURE.Part5.Transport.ModeFixedTest
 import Formal.SHIGURE.Part5.Transport.ModeInteger
 import Formal.SHIGURE.Part5.Transport.ModeIntegerTest
 import Formal.SHIGURE.Part5.Transport.ModeIntegerValue
@@ -130,6 +139,7 @@ import Formal.SHIGURE.Part5.Transport.ModeObservation
 import Formal.SHIGURE.Part5.Transport.ModePermissionTest
 import Formal.SHIGURE.Part5.Transport.ModePolynomial
 import Formal.SHIGURE.Part5.Transport.ModePolynomialRow
+import Formal.SHIGURE.Part5.Transport.ModePositiveTest
 import Formal.SHIGURE.Part5.Transport.ModeProbe
 import Formal.SHIGURE.Part5.Transport.ModeReading
 import Formal.SHIGURE.Part5.Transport.ModeRow
@@ -137,6 +147,7 @@ import Formal.SHIGURE.Part5.Transport.ModeSquare
 import Formal.SHIGURE.Part5.Transport.ModeTensor
 import Formal.SHIGURE.Part5.Transport.ModeTensorRow
 import Formal.SHIGURE.Part5.Transport.ModeTensorTheory
+import Formal.SHIGURE.Part5.Transport.ModeTensorWriting
 import Formal.SHIGURE.Part5.Transport.ModeTheory
 import Formal.SHIGURE.Part5.Transport.ModeTransport
 
