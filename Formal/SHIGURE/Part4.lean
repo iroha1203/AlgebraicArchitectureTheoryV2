@@ -2898,5 +2898,11 @@ import Formal.SHIGURE.Part4.DeformationsObstructions.FutureOrder
 import Formal.SHIGURE.Part4.DeformationsObstructions.FuturePoints
 import Formal.SHIGURE.Part4.DeformationsObstructions.FuturePublic
 import Formal.SHIGURE.Part4.DeformationsObstructions.FutureTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.AxisLawLine
+import Formal.SHIGURE.Part4.DeformationsObstructions.AxisLawPoint
+import Formal.SHIGURE.Part4.DeformationsObstructions.AxisLawQuotient
+import Formal.SHIGURE.Part4.DeformationsObstructions.AxisLawRing
+import Formal.SHIGURE.Part4.DeformationsObstructions.AxisLawTangent
+import Formal.SHIGURE.Part4.DeformationsObstructions.AxisLawTest
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
