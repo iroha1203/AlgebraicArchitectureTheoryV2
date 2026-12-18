@@ -2936,5 +2936,22 @@ import Formal.SHIGURE.Part4.FragmentsGlobalization.FragmentTower
 import Formal.SHIGURE.Part4.FragmentsGlobalization.FragmentTowerFixed
 import Formal.SHIGURE.Part4.FragmentsGlobalization.FragmentTowerLimit
 import Formal.SHIGURE.Part4.FragmentsGlobalization.FragmentVisible
+import Formal.SHIGURE.Part4.FragmentsGlobalization.QueryAlong
+import Formal.SHIGURE.Part4.FragmentsGlobalization.QueryDecode
+import Formal.SHIGURE.Part4.FragmentsGlobalization.QueryFacts
+import Formal.SHIGURE.Part4.FragmentsGlobalization.QueryFactsTest
+import Formal.SHIGURE.Part4.FragmentsGlobalization.QueryFixed
+import Formal.SHIGURE.Part4.FragmentsGlobalization.QueryGlobal
+import Formal.SHIGURE.Part4.FragmentsGlobalization.QueryInput
+import Formal.SHIGURE.Part4.FragmentsGlobalization.QueryLaw
+import Formal.SHIGURE.Part4.FragmentsGlobalization.QueryLawTest
+import Formal.SHIGURE.Part4.FragmentsGlobalization.QueryMerge
+import Formal.SHIGURE.Part4.FragmentsGlobalization.QueryModel
+import Formal.SHIGURE.Part4.FragmentsGlobalization.QueryPair
+import Formal.SHIGURE.Part4.FragmentsGlobalization.QueryRaw
+import Formal.SHIGURE.Part4.FragmentsGlobalization.QuerySemantics
+import Formal.SHIGURE.Part4.FragmentsGlobalization.QueryStages
+import Formal.SHIGURE.Part4.FragmentsGlobalization.QuerySupport
+import Formal.SHIGURE.Part4.FragmentsGlobalization.QueryWitness
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
