@@ -2748,5 +2748,14 @@ import Formal.SHIGURE.Part4.DeformationsObstructions.MultiTripleAdjust
 import Formal.SHIGURE.Part4.DeformationsObstructions.MultiTripleExists
 import Formal.SHIGURE.Part4.DeformationsObstructions.MultiTriplePoint
 import Formal.SHIGURE.Part4.DeformationsObstructions.MultiTripleValue
+import Formal.SHIGURE.Part4.DeformationsObstructions.MultiCompareClasses
+import Formal.SHIGURE.Part4.DeformationsObstructions.MultiCompareQuotient
+import Formal.SHIGURE.Part4.DeformationsObstructions.MultiCompareSet
+import Formal.SHIGURE.Part4.DeformationsObstructions.MultiCompareTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.MultiDirectionCorrections
+import Formal.SHIGURE.Part4.DeformationsObstructions.MultiDirectionPair
+import Formal.SHIGURE.Part4.DeformationsObstructions.MultiDirectionPoint
+import Formal.SHIGURE.Part4.DeformationsObstructions.MultiDirectionTriple
+import Formal.SHIGURE.Part4.DeformationsObstructions.MultiDual
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
