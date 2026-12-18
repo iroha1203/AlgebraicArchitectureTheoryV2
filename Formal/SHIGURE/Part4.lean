@@ -2922,5 +2922,19 @@ import Formal.SHIGURE.Part4.FragmentsGlobalization.FragmentMatch
 import Formal.SHIGURE.Part4.FragmentsGlobalization.FragmentStageTest
 import Formal.SHIGURE.Part4.FragmentsGlobalization.FragmentStages
 import Formal.SHIGURE.Part4.FragmentsGlobalization.FragmentUnique
+import Formal.SHIGURE.Part4.FragmentsGlobalization.FragmentCofinal
+import Formal.SHIGURE.Part4.FragmentsGlobalization.FragmentDetection
+import Formal.SHIGURE.Part4.FragmentsGlobalization.FragmentFinite
+import Formal.SHIGURE.Part4.FragmentsGlobalization.FragmentFiniteTest
+import Formal.SHIGURE.Part4.FragmentsGlobalization.FragmentFixed
+import Formal.SHIGURE.Part4.FragmentsGlobalization.FragmentPreserve
+import Formal.SHIGURE.Part4.FragmentsGlobalization.FragmentPreserveTest
+import Formal.SHIGURE.Part4.FragmentsGlobalization.FragmentRules
+import Formal.SHIGURE.Part4.FragmentsGlobalization.FragmentRulesNegative
+import Formal.SHIGURE.Part4.FragmentsGlobalization.FragmentRulesTest
+import Formal.SHIGURE.Part4.FragmentsGlobalization.FragmentTower
+import Formal.SHIGURE.Part4.FragmentsGlobalization.FragmentTowerFixed
+import Formal.SHIGURE.Part4.FragmentsGlobalization.FragmentTowerLimit
+import Formal.SHIGURE.Part4.FragmentsGlobalization.FragmentVisible
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/

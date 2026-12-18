@@ -1,5 +1,6 @@
 import Formal.SHIGURE.AxiomAudit.Part4TensorGridLaws
 import Formal.SHIGURE.AxiomAudit.Part4TensorGrid
+import Formal.SHIGURE.AxiomAudit.Part4FragmentFixed
 import Formal.SHIGURE.AxiomAudit.Part4FragmentLimit
 import Formal.SHIGURE.AxiomAudit.Part4AxisLawExt
 import Formal.SHIGURE.AxiomAudit.Part4AxisLawPoint
