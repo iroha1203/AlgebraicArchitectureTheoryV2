@@ -20,21 +20,21 @@ def lookupOne : Constraint (fun _ : ℕ => ℕ) :=
 theorem lookupOne_iff (x : ℕ → ℕ) : lookupOne.test x ↔ x (x 0 + 1) = 1 := Iff.rfl
 
 /-- Every target can change the result while all other entries stay fixed. -/
-theorem target_required {S} (h : Depends S lookupOne.test) (n : ℕ) : n + 1 ∈ S := by
+theorem target_required {S} (h : DependsOn lookupOne.test S) (n : ℕ) : n + 1 ∈ S := by
   by_contra hn
   let x (i : ℕ) := if i = 0 then n else 0
   let y (i : ℕ) := if i = n + 1 then 1 else x i
-  have he := h x y fun i hi => (if_neg (show i ≠ n + 1 from fun e => hn (e ▸ hi))).symm
+  have he := h (x := x) (y := y) fun i hi => (if_neg (show i ≠ n + 1 from fun e => hn (e ▸ hi))).symm
   have hx : ¬ lookupOne.test x := by simp [lookupOne_iff, x]
   have hy : lookupOne.test y := by simp [lookupOne_iff, y, x]
   exact hx (he.mpr hy)
 
 /-- The selector and all candidate targets together suffice. -/
-theorem lookup_support : Depends (insert 0 (Set.range Nat.succ)) lookupOne.test :=
-  lookupOne.depends
+theorem lookup_support : DependsOn lookupOne.test (insert 0 (Set.range Nat.succ)) :=
+  Constraint.reference_local (X := fun _ : ℕ => ℕ) 0 id Nat.succ (fun _ n => n = 1)
 
 /-- Keeping only the selector and the target for selector zero loses locality. -/
-theorem first_target_insufficient : ¬ Depends {0, 1} lookupOne.test := by
+theorem first_target_insufficient : ¬ DependsOn lookupOne.test {0, 1} := by
   intro h
   have := target_required h 1
   simp at this

@@ -26,7 +26,7 @@ variable {ι : Type u} {X : ι → Type v} {B : Type w} {Z : Type t}
 /-- Locality API for Setting 19.3. Reading a family of primitive entries
 requires only their coordinates, including when the family is empty. -/
 theorem depends_readings (i : B → ι) (read : ∀ b, X (i b) → Z) :
-    Depends (Set.range i) (fun x => fun b => read b (x (i b))) := by
+    DependsOn (fun x => fun b => read b (x (i b))) (Set.range i) := by
   intro x y h
   exact funext fun b => congrArg (read b) (h (i b) (Set.mem_range_self b))
 
@@ -34,12 +34,12 @@ theorem depends_readings (i : B → ι) (read : ∀ b, X (i b) → Z) :
 Each candidate computation uses its own support. Agreement on the union
 preserves the selection and then the selected computation. -/
 theorem depends_select (r : ι) (select : X r → B) (S : B → Set ι)
-    (f : B → ((i : ι) → X i) → Z) (hf : ∀ b, Depends (S b) (f b)) :
-    Depends (insert r (⋃ b, S b)) (fun x => f (select (x r)) x) := by
+    (f : B → ((i : ι) → X i) → Z) (hf : ∀ b, DependsOn (f b) (S b)) :
+    DependsOn (fun x => f (select (x r)) x) (insert r (⋃ b, S b)) := by
   intro x y h
   dsimp only
   rw [h r (Set.mem_insert _ _)]
-  exact hf _ x y fun j hj => h j (Set.mem_insert_of_mem _ (Set.mem_iUnion.mpr ⟨_, hj⟩))
+  exact hf _ (x := x) (y := y) fun j hj => h j (Set.mem_insert_of_mem _ (Set.mem_iUnion.mpr ⟨_, hj⟩))
 
 namespace Constraint
 
@@ -49,8 +49,11 @@ at a fixed input. The projections reduce to this edge and implication. -/
 def graphUnique (i : B → ι) (read : ∀ b, X (i b) → Prop) (b c : B) : Constraint X where
   support := {i b, i c}
   test x := read b (x (i b)) → read c (x (i c)) → b = c
-  depends x y h := by
-    dsimp only
+
+/-- The declared support suffices for the graphUnique test. -/
+theorem graphUnique_local (i : B → ι) (read : ∀ b, X (i b) → Prop) (b c : B) :
+    DependsOn (graphUnique i read b c).test (graphUnique i read b c).support := fun {x y} h => by
+    simp only [graphUnique_test]
     rw [h (i b) (Or.inl rfl), h (i c) (Or.inr rfl)]
 
 /-- Setting 19.3 joins all candidates at an input of a total operation
@@ -59,7 +62,11 @@ or quantity. The projections reduce to the row and its existence test. -/
 def graphTotal (i : B → ι) (read : ∀ b, X (i b) → Prop) : Constraint X where
   support := Set.range i
   test x := ∃ b, read b (x (i b))
-  depends x y h := congrArg Exists (depends_readings i read x y h)
+
+/-- The declared support suffices for the graphTotal test. -/
+theorem graphTotal_local (i : B → ι) (read : ∀ b, X (i b) → Prop) :
+    DependsOn (graphTotal i read).test (graphTotal i read).support :=
+  fun {x y} h => congrArg Exists (depends_readings i read (x := x) (y := y) h)
 
 /-- Setting 19.3 links the partial domain entry to the whole graph row.
 The projections expose the enlarged support and the two-way test. -/
@@ -68,8 +75,14 @@ def graphDomain (i : B → ι) (read : ∀ b, X (i b) → Prop)
     (d : ι) (domain : X d → Prop) : Constraint X where
   support := insert d (Set.range i)
   test x := domain (x d) ↔ ∃ b, read b (x (i b))
-  depends x y h := congrArg₂ Iff (congrArg domain (h d (Set.mem_insert _ _)))
-    (congrArg Exists (depends_readings i read x y fun j hj => h j (Set.mem_insert_of_mem _ hj)))
+
+/-- The declared support suffices for the graphDomain test. -/
+theorem graphDomain_local (i : B → ι) (read : ∀ b, X (i b) → Prop)
+    (d : ι) (domain : X d → Prop) :
+    DependsOn (graphDomain i read d domain).test (graphDomain i read d domain).support :=
+  fun {x y} h => congrArg₂ Iff (congrArg domain (h d (Set.mem_insert _ _)))
+    (congrArg Exists (depends_readings i read (x := x) (y := y) fun j hj =>
+      h j (Set.mem_insert_of_mem _ hj)))
 
 section Graph
 
@@ -113,7 +126,10 @@ The projections expose the joint support and equality at each occurrence. -/
 def sharedSlot (s : ι) (i : B → ι) (read : ∀ b, X (i b) → X s) : Constraint X where
   support := insert s (Set.range i)
   test x := ∀ b, read b (x (i b)) = x s
-  depends x y h := by
+
+/-- The declared support suffices for the sharedSlot test. -/
+theorem sharedSlot_local (s : ι) (i : B → ι) (read : ∀ b, X (i b) → X s) :
+    DependsOn (sharedSlot s i read).test (sharedSlot s i read).support := fun {x y} h => by
     apply propext
     apply forall_congr'
     intro b
@@ -126,10 +142,15 @@ def reference (r : ι) (select : X r → B) (target : B → ι)
     (accept : ∀ b, X (target b) → Prop) : Constraint X where
   support := insert r (Set.range target)
   test x := accept (select (x r)) (x (target (select (x r))))
-  depends := by
+
+/-- The declared support suffices for the reference test. -/
+theorem reference_local (r : ι) (select : X r → B) (target : B → ι)
+    (accept : ∀ b, X (target b) → Prop) :
+    DependsOn (reference r select target accept).test (reference r select target accept).support := by
+    rw [reference_support]
     rw [← Set.iUnion_singleton_eq_range]
     apply depends_select r select (fun b => {target b}) (fun b x => accept b (x (target b)))
-    exact fun b x y h => congrArg (accept b) (h _ rfl)
+    exact fun b {_ _} h => congrArg (accept b) (h _ rfl)
 
 end Constraint
 end SHIGURE.Observation.Revision

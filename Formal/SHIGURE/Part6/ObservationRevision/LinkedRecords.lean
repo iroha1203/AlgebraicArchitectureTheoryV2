@@ -63,11 +63,20 @@ theorem mem_side (b) (w : World frame) :
 def link : Constraint (fun _ : Fin 3 => Fin 2) where
   support := {0, 1}
   test x := x 0 = x 1
-  depends _ _ h := congrArg₂ Eq (h 0 (Or.inl rfl)) (h 1 (Or.inr rfl))
+
+/-- The equality only reads the two linked coordinates. -/
+theorem link_local : DependsOn link.test link.support :=
+  fun {_ _} h => congrArg₂ Eq (h 0 (Or.inl rfl)) (h 1 (Or.inr rfl))
 
 /-- Only the direct prescription changes between the two sides. -/
 def system (b : Fin 2) : Endpoint (fun _ : Fin 3 => Fin 2) :=
   ⟨{link}, fun i => if i = 0 then some b else none⟩
+
+/-- Each rule used by the replacement has the promised support. -/
+theorem system_local (b) : (system b).Local := by
+  rintro c (hc : c = link)
+  subst c
+  exact link_local
 
 /-- The common equality and the changing record in primitive coordinates. -/
 theorem mem_system (b) (x) :

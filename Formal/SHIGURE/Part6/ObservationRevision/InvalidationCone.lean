@@ -1,4 +1,5 @@
 import Mathlib.Data.Set.Lattice
+import Mathlib.Logic.Function.DependsOn
 
 /-! # Semantic invalidation by support closure (Setting 19.3)
 
@@ -12,18 +13,8 @@ Changed value specifications are handled separately in the seed.
 
 namespace SHIGURE.Observation.Revision
 
-universe u v w
-variable {ι : Type u} {X : ι → Type v} {Z : Type w}
-
-/-- A function on the coordinate product factors through agreement on S. -/
-def Depends (S : Set ι) (f : ((i : ι) → X i) → Z) : Prop :=
-  ∀ x y, (∀ i ∈ S, x i = y i) → f x = f y
-
-/-- The same condition stated using the projection to S. -/
-theorem depends_iff (S : Set ι) (f : ((i : ι) → X i) → Z) :
-    Depends S f ↔ ∀ x y, S.restrict x = S.restrict y → f x = f y :=
-  ⟨fun h x y he => h x y (fun i hi => congrFun he ⟨i, hi⟩),
-    fun h x y he => h x y (funext fun i => he i i.property)⟩
+universe u v
+variable {ι : Type u} {X : ι → Type v}
 
 /-- One constraint, including the support supplied with it in Setting 19.3. -/
 structure Constraint (X : ι → Type v) where
@@ -31,8 +22,6 @@ structure Constraint (X : ι → Type v) where
   support : Set ι
   /-- Truth on the entire product. -/
   test : ((i : ι) → X i) → Prop
-  /-- Sufficient information for the test. -/
-  depends : Depends support test
 
 /-- Closure under every support meeting the region, as in (19.2). -/
 def Closed (edges : Set (Set ι)) (C : Set ι) : Prop :=

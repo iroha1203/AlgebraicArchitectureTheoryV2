@@ -44,16 +44,23 @@ theorem off_cone : readZ '' (side 0).Comp = readZ '' (side 1).Comp := by
   have hw : ({2} : Set (Fin 3)) ⊆ ((system 0).region (system 1))ᶜ := by
     rw [region_eq, Set.singleton_subset_iff]
     simp
-  exact completion_image_eq (side 0) (side 1) (system 0) (system 1) World.slot
+  exact completion_image_eq (side 0) (side 1) (system 0) (system 1)
+    (system_local 0) (system_local 1) World.slot
     (image_eq 0) (image_eq 1) ⟨_, realizes 0 0⟩ ⟨_, realizes 1 0⟩ hw (fun x => x 2)
-    (fun _ _ h => h 2 rfl)
+    (fun {_ _} h => h 2 rfl)
 
 /-- Looking at ξ alone omits an essential input to the equality constraint. -/
-theorem insufficient : ¬ Depends ({0} : Set (Fin 3)) link.test := by
+theorem insufficient : ¬ DependsOn link.test ({0} : Set (Fin 3)) := by
   intro h
   let x : Fin 3 → Fin 2 := fun _ => 0
   let y : Fin 3 → Fin 2 := fun i => if i = 1 then 1 else 0
-  have he := h x y (by rintro i (hi : i = 0); subst i; rfl)
+  have he := h (x := x) (y := y) (by rintro i (hi : i = 0); subst i; rfl)
   exact (by decide : (0 : Fin 2) ≠ 1) (show link.test y from he.mp (by rfl))
+
+/-- Dropping η from the support of the same constraint violates Setting 19.3. -/
+theorem not_local :
+    ¬ (Endpoint.mk (X := fun _ : Fin 3 => Fin 2) {{ link with support := {0} }}
+      (system 0).specified).Local :=
+  fun h => insufficient (h _ rfl)
 
 end SHIGURE.Observation.LinkedRecords

@@ -27,6 +27,12 @@ namespace Endpoint
 
 variable (P Q : Endpoint X)
 
+/-- The locality hypothesis of Setting 19.3, independent of the endpoint data. -/
+def Local : Prop := ∀ c ∈ P.rules, DependsOn c.test c.support
+
+/-- It suffices to compare assignments on each declared support. -/
+theorem local_iff : P.Local ↔ ∀ c ∈ P.rules, DependsOn c.test c.support := Iff.rfl
+
 /-- The coordinate vectors satisfying every constraint and specification. -/
 def solutions : Set ((i : ι) → X i) :=
   {x | (∀ c ∈ P.rules, c.test x) ∧ ∀ i y, P.specified i = some y → x i = y}

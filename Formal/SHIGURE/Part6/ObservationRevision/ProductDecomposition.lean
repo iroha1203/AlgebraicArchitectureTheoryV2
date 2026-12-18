@@ -33,24 +33,24 @@ def outside (C : Set ι) : Set ((i : ↥Cᶜ) → X i) :=
     ∀ i ∈ Cᶜ, ∀ y, P.specified i = some y → x i = y}
 
 /-- Support dependence in Setting 19.3 reduces the tests for `inside` to one extension. -/
-theorem restrict_mem_inside_iff (C : Set ι) (x : (i : ι) → X i) :
+theorem restrict_mem_inside_iff (hl : P.Local) (C : Set ι) (x : (i : ι) → X i) :
     C.restrict x ∈ P.inside C ↔
     (∀ c ∈ P.rules, c.support ⊆ C → c.test x) ∧
     ∀ i ∈ C, ∀ y, P.specified i = some y → x i = y := by
   refine ⟨fun h => h x rfl, fun h z he => ⟨?_, ?_⟩⟩
   · intro c hc hs
-    rw [c.depends z x fun i hi => congrFun he ⟨i, hs hi⟩]
+    rw [hl c hc (x := z) (y := x) fun i hi => congrFun he ⟨i, hs hi⟩]
     exact h.1 c hc hs
   · exact fun i hi y hy => (congrFun he ⟨i, hi⟩).trans (h.2 i hi y hy)
 
 /-- Support dependence in Setting 19.3 reduces the tests for `outside` to one extension. -/
-theorem restrict_mem_outside_iff (C : Set ι) (x : (i : ι) → X i) :
+theorem restrict_mem_outside_iff (hl : P.Local) (C : Set ι) (x : (i : ι) → X i) :
     Cᶜ.restrict x ∈ P.outside C ↔
     (∀ c ∈ P.rules, c.support.Nonempty → c.support ⊆ Cᶜ → c.test x) ∧
     ∀ i ∈ Cᶜ, ∀ y, P.specified i = some y → x i = y := by
   refine ⟨fun h => h x rfl, fun h z he => ⟨?_, ?_⟩⟩
   · intro c hc hn hs
-    rw [c.depends z x fun i hi => congrFun he ⟨i, hs hi⟩]
+    rw [hl c hc (x := z) (y := x) fun i hi => congrFun he ⟨i, hs hi⟩]
     exact h.1 c hc hn hs
   · exact fun i hi y hy => (congrFun he ⟨i, hi⟩).trans (h.2 i hi y hy)
 
@@ -70,7 +70,7 @@ theorem outside_eq : P.outside (P.region Q) = Q.outside (P.region Q) := by
   · exact forall_congr' fun i => forall_congr' fun hi => by rw [P.specified_eq Q hi]
 
 /-- A support partition as in (19.2) gives a product for one endpoint. -/
-theorem solutions_product_of_split (C : Set ι)
+theorem solutions_product_of_split (hl : P.Local) (C : Set ι)
     (hs : ∀ c ∈ P.rules, c.support ⊆ C ∨ c.support ⊆ Cᶜ) :
     (fun x => (C.restrict x, Cᶜ.restrict x)) '' P.solutions =
       P.inside C ×ˢ P.outside C := by
@@ -79,7 +79,7 @@ theorem solutions_product_of_split (C : Set ι)
     (Equiv.piEquivPiSubtypeProd (· ∈ C) X).bijective).mp
   ext x
   change x ∈ P.solutions ↔ C.restrict x ∈ P.inside C ∧ Cᶜ.restrict x ∈ P.outside C
-  rw [P.mem_solutions, P.restrict_mem_inside_iff, P.restrict_mem_outside_iff]
+  rw [P.mem_solutions, P.restrict_mem_inside_iff hl, P.restrict_mem_outside_iff hl]
   constructor
   · exact fun h => ⟨⟨fun c hc _ => h.1 c hc, fun i _ => h.2 i⟩,
       ⟨fun c hc _ _ => h.1 c hc, fun i _ => h.2 i⟩⟩
@@ -95,6 +95,9 @@ theorem solutions_product_of_split (C : Set ι)
       · exact hin.2 i hi
       · exact hout.2 i hi
 
+variable (hl : P.Local) (hk : Q.Local)
+include hl hk
+
 /-- Theorem 19.4 decomposes both solution sets with a single exterior factor. -/
 theorem solutions_product :
     (fun x => ((P.region Q).restrict x, (P.region Q)ᶜ.restrict x)) '' P.solutions =
@@ -102,15 +105,15 @@ theorem solutions_product :
     (fun x => ((P.region Q).restrict x, (P.region Q)ᶜ.restrict x)) '' Q.solutions =
       Q.inside (P.region Q) ×ˢ P.outside (P.region Q) := by
   constructor
-  · exact P.solutions_product_of_split _ fun _ hc => P.split Q (Or.inl hc)
+  · exact P.solutions_product_of_split hl _ fun _ hc => P.split Q (Or.inl hc)
   · rw [P.outside_eq Q]
-    exact Q.solutions_product_of_split _ fun _ hc => P.split Q (Or.inr hc)
+    exact Q.solutions_product_of_split hk _ fun _ hc => P.split Q (Or.inr hc)
 
 /-- In Theorem 19.4 each nonempty endpoint projects onto the common exterior. -/
 theorem restrict_image_compl (hp : P.solutions.Nonempty) (hq : Q.solutions.Nonempty) :
     (P.region Q)ᶜ.restrict '' P.solutions = P.outside (P.region Q) ∧
     (P.region Q)ᶜ.restrict '' Q.solutions = P.outside (P.region Q) := by
-  obtain ⟨h₁, h₂⟩ := P.solutions_product Q
+  obtain ⟨h₁, h₂⟩ := P.solutions_product Q hl hk
   let f := fun x : (i : ι) → X i => ((P.region Q).restrict x, (P.region Q)ᶜ.restrict x)
   have h₁' := hp.image f
   have h₂' := hq.image f
@@ -128,7 +131,7 @@ Both nonemptiness hypotheses allow projection away from the inside factors. -/
 theorem restrict_image_eq (hp : P.solutions.Nonempty) (hq : Q.solutions.Nonempty)
     {W : Set ι} (hw : W ⊆ (P.region Q)ᶜ) :
     W.restrict '' P.solutions = W.restrict '' Q.solutions := by
-  obtain ⟨h₁, h₂⟩ := P.restrict_image_compl Q hp hq
+  obtain ⟨h₁, h₂⟩ := P.restrict_image_compl Q hl hk hp hq
   have h := congrArg (Set.image (Set.restrict₂ (π := X) hw)) (h₁.trans h₂.symm)
   rw [Set.image_image, Set.image_image] at h
   exact h

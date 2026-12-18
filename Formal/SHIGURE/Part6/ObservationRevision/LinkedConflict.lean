@@ -16,11 +16,18 @@ open Revision
 def extra : Constraint (fun _ : Fin 3 => Fin 2) where
   support := {0}
   test x := x 0 = 1
-  depends _ _ h := congrArg (· = 1) (h 0 rfl)
 
 /-- The coordinate presentation of the simultaneous prescriptions. -/
 def conflict : Endpoint (fun _ : Fin 3 => Fin 2) :=
   ⟨insert extra (system 0).rules, (system 0).specified⟩
+
+/-- Both supports remain valid even when the two prescriptions disagree. -/
+theorem conflict_local : conflict.Local := by
+  rintro c (hc | hc)
+  · change c = extra at hc
+    subst c
+    exact fun {_ _} h => congrArg (· = 1) (h 0 rfl)
+  · exact system_local 0 c hc
 
 /-- As for the old endpoint, the coordinate solutions are exact. -/
 theorem conflict_image : World.slot '' both.Comp = conflict.solutions := by
