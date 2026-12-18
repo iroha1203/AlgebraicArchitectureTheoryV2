@@ -2976,5 +2976,12 @@ import Formal.SHIGURE.Part4.FragmentsGlobalization.SolutionRulesTest
 import Formal.SHIGURE.Part4.FragmentsGlobalization.SolutionSteps
 import Formal.SHIGURE.Part4.FragmentsGlobalization.SolutionTower
 import Formal.SHIGURE.Part4.FragmentsGlobalization.SolutionTowerTest
+import Formal.SHIGURE.Part4.FragmentsGlobalization.SolutionArrow
+import Formal.SHIGURE.Part4.FragmentsGlobalization.SolutionClassTest
+import Formal.SHIGURE.Part4.FragmentsGlobalization.SolutionClasses
+import Formal.SHIGURE.Part4.FragmentsGlobalization.SolutionExhaustive
+import Formal.SHIGURE.Part4.FragmentsGlobalization.SolutionModel
+import Formal.SHIGURE.Part4.FragmentsGlobalization.SolutionRecordTest
+import Formal.SHIGURE.Part4.FragmentsGlobalization.SolutionRecords
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
