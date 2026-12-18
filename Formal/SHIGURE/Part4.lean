@@ -2703,5 +2703,11 @@ import Formal.SHIGURE.Part4.DeformationsObstructions.MultiReadTest
 import Formal.SHIGURE.Part4.DeformationsObstructions.MultiStep
 import Formal.SHIGURE.Part4.DeformationsObstructions.MultiSum
 import Formal.SHIGURE.Part4.DeformationsObstructions.MultiSymmetry
+import Formal.SHIGURE.Part4.DeformationsObstructions.MultiCokernel
+import Formal.SHIGURE.Part4.DeformationsObstructions.MultiDirection
+import Formal.SHIGURE.Part4.DeformationsObstructions.MultiEvaluation
+import Formal.SHIGURE.Part4.DeformationsObstructions.MultiSpace
+import Formal.SHIGURE.Part4.DeformationsObstructions.MultiSpaceTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.MultiZero
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
