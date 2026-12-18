@@ -2681,5 +2681,16 @@ import Formal.SHIGURE.Part4.DeformationsObstructions.TriangleNonzero
 import Formal.SHIGURE.Part4.DeformationsObstructions.TriangleRepeat
 import Formal.SHIGURE.Part4.DeformationsObstructions.TriangleSigned
 import Formal.SHIGURE.Part4.DeformationsObstructions.TriangleTriple
+import Formal.SHIGURE.Part4.DeformationsObstructions.MultiArithmetic
+import Formal.SHIGURE.Part4.DeformationsObstructions.MultiData
+import Formal.SHIGURE.Part4.DeformationsObstructions.MultiExt
+import Formal.SHIGURE.Part4.DeformationsObstructions.MultiIso
+import Formal.SHIGURE.Part4.DeformationsObstructions.MultiLift
+import Formal.SHIGURE.Part4.DeformationsObstructions.MultiPack
+import Formal.SHIGURE.Part4.DeformationsObstructions.MultiPair
+import Formal.SHIGURE.Part4.DeformationsObstructions.MultiTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.MultiTop
+import Formal.SHIGURE.Part4.DeformationsObstructions.MultiTriple
+import Formal.SHIGURE.Part4.DeformationsObstructions.MultiVariables
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
