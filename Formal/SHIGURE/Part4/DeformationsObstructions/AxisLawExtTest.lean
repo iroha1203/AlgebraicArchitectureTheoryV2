@@ -23,7 +23,7 @@ theorem counts :
   letI := (Polynomial.aeval (R := k) (0 : k)).toAlgebra
   exact ⟨(Nat.card_congr (oldExt k).toEquiv).trans
     (Nat.card_eq_fintype_card.trans (ZMod.card 2)),
-    Nat.card_eq_one_iff_unique.mpr ⟨newExt k,⟨0⟩⟩⟩
+    Nat.card_eq_one_iff_unique.mpr ⟨new_ext_subsingleton k,⟨0⟩⟩⟩
 
 end Test
 

@@ -19,7 +19,7 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
 
 #shigure_assert_standard_axioms_of [
   SHIGURE.AxisLaw.oldExt,
-  SHIGURE.AxisLaw.newExt,
+  SHIGURE.AxisLaw.new_ext_subsingleton,
   SHIGURE.AxisLaw.different,
   SHIGURE.AxisLaw.Test.counts,
   SHIGURE.AxisLaw.readLine,

@@ -20,7 +20,7 @@ def oldExt :
     (node k)).trans (obstructionLine k).toAddEquiv
 
 /-- The full first Ext at the new origin is trivial. -/
-theorem newExt :
+theorem new_ext_subsingleton :
     letI := (Polynomial.aeval (R := k) (0 : k)).toAlgebra
     Subsingleton (Cotangent.extGroup (CommAlgCat.of k k[X]) (ModuleCat.of k[X] k) 1) := by
   letI := (Polynomial.aeval (R := k) (0 : k)).toAlgebra
@@ -36,7 +36,7 @@ theorem different :
       Cotangent.extGroup (CommAlgCat.of k k[X]) (ModuleCat.of k[X] k) 1) := by
   letI := (old k).toAlgebra
   letI := (Polynomial.aeval (R := k) (0 : k)).toAlgebra
-  letI := newExt k
+  letI := new_ext_subsingleton k
   exact ⟨fun e => not_subsingleton k
     (((oldExt k).symm.toEquiv.trans e).injective.subsingleton)⟩
 
