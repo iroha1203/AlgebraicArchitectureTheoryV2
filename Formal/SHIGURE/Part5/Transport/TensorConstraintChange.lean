@@ -29,6 +29,12 @@ theorem Constraint.eval_change (p : Constraint k σ X) (hc : p.Compatible R A) :
   induction p with
   | rel r => exact change_submodule R A.carrier _ (A.rel r)
   | graph p => exact change_graph R A.carrier _ (A.dom p) (A.partialValue p) (h p)
+  | @tensor X Y Z W p q hp hq =>
+    rw [change, eval, eval, ← hp hc.1, ← hq hc.2]
+    apply map_baseChange_bilinear
+    intro x y
+    exact Prod.ext (shapeBaseChange_tensor_tmul A.toTensorStructure X Z 1 x.1 y.1)
+      (shapeBaseChange_tensor_tmul A.toTensorStructure Y W 1 x.2 y.2)
   | ker f => exact map_baseChange_ker _ _ _ _ (f.eval_change R A h) hc
   | both p q hp hq =>
     rw [eval, change, eval, map_baseChange_inf _ _ _ hc.2.2, hp hc.1, hq hc.2.1]

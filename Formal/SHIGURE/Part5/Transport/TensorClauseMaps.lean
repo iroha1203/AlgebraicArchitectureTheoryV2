@@ -77,6 +77,12 @@ theorem Constraint.map_mem (p : Constraint k σ X) (f : A ⟶ B) :
     rintro _ ⟨z,rfl⟩
     obtain ⟨g, hg, hv⟩ := dom_factor f p
     exact ⟨g z, Prod.ext (LinearMap.congr_fun hg z) (LinearMap.congr_fun hv z)⟩
+  | @tensor X Y Z W p q hp hq =>
+    let L : Space S T := .pair (.shape (.tensor X Z)) (.shape (.tensor Y W))
+    change (p.tensor q).eval A ≤ ((p.tensor q).eval B).comap (L.map σ f)
+    rw [eval, Submodule.map₂_le]
+    intro x hx y hy
+    exact Submodule.apply_mem_map₂ tensorPairs (hp hx) (hq hy)
   | ker t =>
     intro x hx
     change t.eval A x = 0 at hx

@@ -1,3 +1,4 @@
+import Formal.SHIGURE.Part5.Transport.TensorPairGraphs
 import Formal.SHIGURE.Part5.Transport.TensorDomains
 import Formal.SHIGURE.Part5.Transport.FlatDomains
 
@@ -57,6 +58,11 @@ inductive Constraint (k : Type u) [CommRing k] (σ : S.SortType → T.SortType) 
   /-- 翻訳先の部分操作のグラフ。 -/
   | graph (p : T.Partial) : Constraint k σ
       (.pair (.shape (.arguments (T.partialArity p).inputs)) (.shape (.sort (T.partialArity p).output)))
+  /-- グラフのテンソル積。両方の入力と両方の値をそれぞれ合わせる。 -/
+  | tensor {X Y Z W}
+      (p : Constraint k σ (.pair (.shape X) (.shape Y)))
+      (q : Constraint k σ (.pair (.shape Z) (.shape W))) :
+      Constraint k σ (.pair (.shape (.tensor X Z)) (.shape (.tensor Y W)))
   /-- 線形項の核。 -/
   | ker {X Y} (f : Term k σ X Y) : Constraint k σ X
   /-- 交差。 -/
@@ -107,6 +113,7 @@ def Constraint.eval (A : Diagrams k T) :
     {X : Space S T} → Constraint k σ X → Submodule k (X.module σ A)
   | _, .rel r => A.rel r
   | _, .graph p => valueGraph (A.dom p) (A.partialValue p)
+  | _, .tensor p q => Submodule.map₂ tensorPairs (p.eval A) (q.eval A)
   | _, .ker f => LinearMap.ker (f.eval A)
   | _, .both p q => p.eval A ⊓ q.eval A
   | _, .image f p => (p.eval A).map (f.eval A)
@@ -129,6 +136,7 @@ def Constraint.change (b : k →+* R) :
     {X : Space S T} → Constraint k σ X → Constraint R σ X
   | _, .rel r => .rel r
   | _, .graph p => .graph p
+  | _, .tensor p q => .tensor (p.change b) (q.change b)
   | _, .ker f => .ker (f.change b)
   | _, .both p q => .both (p.change b) (q.change b)
   | _, .image f p => .image (f.change b) (p.change b)
@@ -139,6 +147,7 @@ def Constraint.change (b : k →+* R) :
 def Constraint.Compatible (R : Type u) [CommRing R] [Algebra k R] (A : Diagrams k T) :
     {X : Space S T} → Constraint k σ X → Prop
   | _, .rel _ | _, .graph _ => True
+  | _, .tensor p q => p.Compatible R A ∧ q.Compatible R A
   | _, .ker f => (LinearMap.ker (f.eval A)).baseChange R = LinearMap.ker ((f.eval A).baseChange R)
   | _, .both p q => p.Compatible R A ∧ q.Compatible R A ∧
       (p.eval A ⊓ q.eval A).baseChange R = (p.eval A).baseChange R ⊓ (q.eval A).baseChange R
@@ -152,6 +161,7 @@ theorem Constraint.compatible_of_flat (R : Type u) [CommRing R] [Algebra k R] [M
     (A : Diagrams k T) (p : Constraint k σ X) : p.Compatible R A := by
   induction p with
   | rel | graph => trivial
+  | tensor p q hp hq => exact ⟨hp, hq⟩
   | ker f => exact (LinearDomain.ker_baseChange R (f.eval A)).symm
   | both p q hp hq => exact ⟨hp, hq, LinearDomain.baseChange_inf R _ _⟩
   | image f p ih => exact ih

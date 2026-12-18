@@ -156,7 +156,7 @@ private theorem towerDomain_mem (D : Submodule k (InputTensor k M Γ))
     obtain ⟨w, rfl⟩ := (TensorRealization.scalarTower (k := k) (R := R) (S := S) (M := D)).surjective z
     exact ⟨q.baseChange S w, (towerInputs (R := R) (S := S) M Γ).injective ((towerDomain_point D w).trans hz)⟩
 
-/-- 中間の像の包含をさらに係数変更したときの単射性は、合成した係数変更だけで判定できる。 -/
+/-- 合成した係数変更で包含が単射ならば、中間の像の包含も次の係数変更で単射となる。 -/
 theorem tensor_image_injective (R : Type u) [CommRing R] [Algebra k R] [Algebra R S]
     [IsScalarTower k R S] (D : Submodule k (InputTensor k M Γ))
     (h : Function.Injective (D.subtype.baseChange S)) :
