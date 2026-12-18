@@ -81,4 +81,10 @@ theorem needs_observation : ¬ Sufficient (translated 1) ∅ := by
   rw [one_mulVec, sub_eq_zero] at hd
   exact (one_ne_zero : (1 : ℤ) ≠ 0) (congrFun hd 0)
 
+/-- A representation by no rows would identify the readings at zero and one. -/
+theorem no_zero_row_reading : ¬ Nonempty (coordinates.LinearSlots 0) := by
+  rintro ⟨L⟩
+  have h := (L.compare () (atValue 1) (atValue 0)).mpr (fun j => Fin.elim0 j)
+  exact (one_ne_zero : (1 : ℤ) ≠ 0) h
+
 end SHIGURE.Observation.AffineExample
