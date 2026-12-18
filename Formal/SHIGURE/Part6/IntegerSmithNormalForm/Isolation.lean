@@ -55,24 +55,17 @@ def advance (A : Mat R (m+1) (n+1)) (ha : D.normal (A 0 0)) :
         exact .inr ⟨k.mat, (f.trans t.change).trans k.change,
           k.spec.1, by simpa only [e] using k.spec.2⟩
 
-/-- The strategy determines the well-founded order, even when a ring admits
-more than one reduction method. -/
-private structure Key (D : Strategy R) where
-  value : R
-
-/-- Pull back the pivot order to a key carrying its strategy. -/
-private instance : WellFoundedRelation (Key D) :=
-  ⟨_, InvImage.wf Key.value D.wf⟩
-
-/-- Repeat until the leading entry divides the remaining block. -/
+/-- Repeat until the leading entry divides the remaining block. The recursion
+is on the matrix ordered by its pivot, with a proof that the pivot is normalized
+at every recursive call. -/
 def isolate (A : Mat R (m+1) (n+1)) (ha : D.normal (A 0 0)) : Split D A :=
-  match D.advance A ha with
-  | .inl s => s
-  | .inr r =>
-    let t := isolate r.mat r.spec.1
-    ⟨t.pivot, t.rest, t.normal, t.divides, r.change.trans t.change⟩
-termination_by (⟨A 0 0⟩ : Key D)
-decreasing_by exact r.spec.2
+  let wf := InvImage.wf (fun B : Mat R (m+1) (n+1) => B 0 0) D.wf
+  wf.fix (C := fun B => D.normal (B 0 0) → Split D B) (fun B recur hb =>
+    match D.advance B hb with
+    | .inl s => s
+    | .inr r =>
+      let t := recur r.mat r.spec.2 r.spec.1
+      ⟨t.pivot, t.rest, t.normal, t.divides, r.change.trans t.change⟩) A ha
 
 end Strategy
 end SHIGURE.Smith
