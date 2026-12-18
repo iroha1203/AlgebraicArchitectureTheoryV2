@@ -2856,5 +2856,10 @@ import Formal.SHIGURE.Part4.DeformationsObstructions.ChartMinorReduction
 import Formal.SHIGURE.Part4.DeformationsObstructions.ChartNewton
 import Formal.SHIGURE.Part4.DeformationsObstructions.ChartSimpleTest
 import Formal.SHIGURE.Part4.DeformationsObstructions.ChartTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.PatchAway
+import Formal.SHIGURE.Part4.DeformationsObstructions.PatchMinor
+import Formal.SHIGURE.Part4.DeformationsObstructions.PatchPoint
+import Formal.SHIGURE.Part4.DeformationsObstructions.PatchRing
+import Formal.SHIGURE.Part4.DeformationsObstructions.PatchTest
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
