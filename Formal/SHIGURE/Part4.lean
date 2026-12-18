@@ -2709,5 +2709,22 @@ import Formal.SHIGURE.Part4.DeformationsObstructions.MultiEvaluation
 import Formal.SHIGURE.Part4.DeformationsObstructions.MultiSpace
 import Formal.SHIGURE.Part4.DeformationsObstructions.MultiSpaceTest
 import Formal.SHIGURE.Part4.DeformationsObstructions.MultiZero
+import Formal.SHIGURE.Part4.DeformationsObstructions.MultiAugmentation
+import Formal.SHIGURE.Part4.DeformationsObstructions.MultiChange
+import Formal.SHIGURE.Part4.DeformationsObstructions.MultiCoefficient
+import Formal.SHIGURE.Part4.DeformationsObstructions.MultiDescend
+import Formal.SHIGURE.Part4.DeformationsObstructions.MultiLine
+import Formal.SHIGURE.Part4.DeformationsObstructions.MultiLower
+import Formal.SHIGURE.Part4.DeformationsObstructions.MultiLowerTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.MultiNatural
+import Formal.SHIGURE.Part4.DeformationsObstructions.MultiPairLine
+import Formal.SHIGURE.Part4.DeformationsObstructions.MultiPoint
+import Formal.SHIGURE.Part4.DeformationsObstructions.MultiPointClass
+import Formal.SHIGURE.Part4.DeformationsObstructions.MultiPointTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.MultiPointZero
+import Formal.SHIGURE.Part4.DeformationsObstructions.MultiProjection
+import Formal.SHIGURE.Part4.DeformationsObstructions.MultiRepresentative
+import Formal.SHIGURE.Part4.DeformationsObstructions.MultiScalar
+import Formal.SHIGURE.Part4.DeformationsObstructions.MultiTripleLine
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
