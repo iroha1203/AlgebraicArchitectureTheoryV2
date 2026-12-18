@@ -1,6 +1,11 @@
 import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalFree
 
-/-! # The free two-term chain model in cohomological degrees -/
+/-! # The free two-term chain model in cohomological degrees
+
+Regrading API for Proposition 13.7(4). Use the embedding of
+Appendix C.1 on the signed free presentation. This step works over
+any commutative ring and is reused at the integral point.
+-/
 
 noncomputable section
 namespace SHIGURE.Universal

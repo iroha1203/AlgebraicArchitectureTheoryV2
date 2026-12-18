@@ -1,6 +1,11 @@
 import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalConeSquare
 
-/-! # The two signs on the actual absolute basis vectors -/
+/-! # The two signs on the actual absolute basis vectors
+
+Basis tests for the two components of Proposition 13.7(4).
+The absolute terms from Appendix C.1 have specified polynomial bases.
+Evaluation over the integers distinguishes the two signs.
+-/
 
 noncomputable section
 namespace SHIGURE.Universal

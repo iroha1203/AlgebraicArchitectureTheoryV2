@@ -2,7 +2,12 @@ import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalAbsoluteBasis
 import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalPolynomial
 import Formal.SHIGURE.Part4.FragmentsGlobalization.DyadicFree
 
-/-! # The absolute map in the transitivity computation -/
+/-! # The absolute map in the transitivity computation
+
+First calculation of Proposition 13.7(4). The polynomial vertices
+of the transitivity triangle in Appendix C.1 give the two modules.
+The structure map is the one induced by the original equations.
+-/
 
 noncomputable section
 namespace SHIGURE.Universal
@@ -28,13 +33,16 @@ theorem dy_apply (n : ℕ) : dy n = (1 : A) ⊗ₜ[S] D ℤ S (y n) := by
 theorem dc_apply (n : ℕ) : dc n = D ℤ A (c n) := by
   rw [dc,absoluteBasis_apply,polynomial_X]
 
-/-- The differential of the structural image of a parameter. -/
+/-- Generator calculation for Proposition 13.7(4). The prescribed structural
+image of each parameter determines both terms by the Leibniz rule. -/
 theorem parameter_forms (n : ℕ) :
     formMap (dy n) = dc n - (2 : A) • dc (n+1) := by
   rw [formMap,dy_apply,mapBaseChange_tmul,one_smul,map_D,parameter,two_mul,
     map_sub,map_add,dc_apply,dc_apply,two_smul]
 
-/-- Thus on the absolute side the map is b, with the positive sign. -/
+/-- Main basis comparison in Proposition 13.7(4). The polynomial
+presentations give free bases, so the column calculation determines
+the whole map with its positive sign. -/
 theorem forms_b :
     dc.repr.toLinearMap.comp formMap = (b A).comp dy.repr.toLinearMap := by
   apply dy.ext

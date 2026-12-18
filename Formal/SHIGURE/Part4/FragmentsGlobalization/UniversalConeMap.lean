@@ -1,6 +1,11 @@
 import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalConeTerms
 
-/-! # Reading the actual cone differential with its sign -/
+/-! # Reading the actual cone differential with its sign
+
+Sign calculation for Proposition 13.7(4). Appendix C.1 gives
+absolute terms concentrated in degree zero. The cone formula for a
+map in any abelian category determines the sign before choosing bases.
+-/
 
 noncomputable section
 namespace SHIGURE.Universal

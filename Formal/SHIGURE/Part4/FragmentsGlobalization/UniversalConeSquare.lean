@@ -4,13 +4,16 @@ import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalFormMap
 
 /-! # The two signed basis identifications in the cone
 
+Compatibility calculation for Proposition 13.7(4). Use the
+absolute terms of Appendix C.1 for the actual polynomial family and
+compare them with the bases from the signed presentation.
+
 ## Implementation notes
 
 The signed equation represents the positive parameter in degree
 minus one. Its relative differential is negative, so the changes in
 degree zero must be negated when passing to the cone. The other
-simultaneous choice of signs would reverse the residual cochain.
--/
+simultaneous choice of signs would reverse the residual cochain.-/
 
 noncomputable section
 namespace SHIGURE.Universal

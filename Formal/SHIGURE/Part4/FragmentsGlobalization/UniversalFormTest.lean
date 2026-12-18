@@ -1,6 +1,11 @@
 import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalFormMap
 
-/-! # The first two entries of the transitivity map -/
+/-! # The first two entries of the transitivity map
+
+Column tests for Proposition 13.7(4). The actual integral
+polynomial coordinates from the Appendix C.1 comparison distinguish
+a nonzero column from a zero map by evaluation at the origin.
+-/
 
 noncomputable section
 namespace SHIGURE.Universal

@@ -25,6 +25,8 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Universal.absoluteBasis,
   SHIGURE.Universal.absoluteBasis_apply,
   SHIGURE.Universal.coneIso,
+  SHIGURE.Universal.coneIso_hom_f_minus_one,
+  SHIGURE.Universal.coneIso_hom_f_zero,
   SHIGURE.Universal.derivedCone,
   SHIGURE.Universal.SingleCone.minusOne,
   SHIGURE.Universal.SingleCone.zero,

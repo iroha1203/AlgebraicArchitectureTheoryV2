@@ -1,6 +1,11 @@
 import Mathlib.Algebra.Homology.HomotopyCategory.MappingCone
 
-/-! # Isomorphisms of complexes in degrees minus one and zero -/
+/-! # Isomorphisms of complexes in degrees minus one and zero
+
+Assembly lemma for Proposition 13.7(4). The vanishing supplied
+by the two-term presentation and the cone on the absolute terms of
+Appendix C.1 leaves one square to check in the abelian category.
+-/
 
 noncomputable section
 namespace SHIGURE.Universal

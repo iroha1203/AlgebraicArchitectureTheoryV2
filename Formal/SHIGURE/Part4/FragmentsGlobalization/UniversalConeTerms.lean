@@ -3,11 +3,14 @@ import Mathlib.Algebra.Homology.Single
 
 /-! # The mapping cone on a map between single objects
 
+Cone API for Proposition 13.7(4). The polynomial case of Appendix
+C.1 reduces the absolute terms to single objects. Only an abelian
+category and a map are needed for the degree calculations here.
+
 ## Implementation notes
 
 Use the actual cone injections, projections and differential. Checking
-the two nonzero terms alone would not determine the sign in the square.
--/
+the two nonzero terms alone would not determine the sign in the square.-/
 
 noncomputable section
 namespace SHIGURE.Universal
