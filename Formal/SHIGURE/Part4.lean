@@ -3210,5 +3210,24 @@ import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalDegrees
 import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalFormMap
 import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalFormTest
 import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalTwoTerms
+import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalAugmentation
+import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalFreeProjective
+import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalHom
+import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalHomBase
+import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalHomCocycle
+import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalHomRows
+import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalHomSigns
+import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalHomSupport
+import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalHomTest
+import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalOriginPull
+import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalPullBasis
+import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalPullIso
+import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalPullMap
+import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalPullTest
+import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalResolution
+import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalResolutionClass
+import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalResolutionSignTest
+import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalSignedExact
+import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalTransport
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
