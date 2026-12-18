@@ -2757,5 +2757,14 @@ import Formal.SHIGURE.Part4.DeformationsObstructions.MultiDirectionPair
 import Formal.SHIGURE.Part4.DeformationsObstructions.MultiDirectionPoint
 import Formal.SHIGURE.Part4.DeformationsObstructions.MultiDirectionTriple
 import Formal.SHIGURE.Part4.DeformationsObstructions.MultiDual
+import Formal.SHIGURE.Part4.DeformationsObstructions.MultiCharTwo
+import Formal.SHIGURE.Part4.DeformationsObstructions.MultiCubic
+import Formal.SHIGURE.Part4.DeformationsObstructions.MultiCubicObstruction
+import Formal.SHIGURE.Part4.DeformationsObstructions.MultiCubicPairs
+import Formal.SHIGURE.Part4.DeformationsObstructions.MultiCubicRing
+import Formal.SHIGURE.Part4.DeformationsObstructions.MultiCubicSolution
+import Formal.SHIGURE.Part4.DeformationsObstructions.MultiCubicTangent
+import Formal.SHIGURE.Part4.DeformationsObstructions.MultiCubicTriple
+import Formal.SHIGURE.Part4.DeformationsObstructions.MultiDiscrete
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
