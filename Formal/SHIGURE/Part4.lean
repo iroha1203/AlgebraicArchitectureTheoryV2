@@ -3087,5 +3087,14 @@ import Formal.SHIGURE.Part4.FragmentsGlobalization.ProtocolScheme
 import Formal.SHIGURE.Part4.FragmentsGlobalization.ProtocolSchemeTest
 import Formal.SHIGURE.Part4.FragmentsGlobalization.ProtocolStage
 import Formal.SHIGURE.Part4.FragmentsGlobalization.ProtocolStageTest
+import Formal.SHIGURE.Part4.FragmentsGlobalization.ProtocolAction
+import Formal.SHIGURE.Part4.FragmentsGlobalization.ProtocolKernel
+import Formal.SHIGURE.Part4.FragmentsGlobalization.ProtocolLocal
+import Formal.SHIGURE.Part4.FragmentsGlobalization.ProtocolMarked
+import Formal.SHIGURE.Part4.FragmentsGlobalization.ProtocolMarkedTest
+import Formal.SHIGURE.Part4.FragmentsGlobalization.ProtocolOpens
+import Formal.SHIGURE.Part4.FragmentsGlobalization.ProtocolOrigins
+import Formal.SHIGURE.Part4.FragmentsGlobalization.ProtocolSections
+import Formal.SHIGURE.Part4.FragmentsGlobalization.ProtocolSheaf
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
