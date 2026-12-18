@@ -1,5 +1,6 @@
 import Formal.SHIGURE.AxiomAudit.Part4TensorGridLaws
 import Formal.SHIGURE.AxiomAudit.Part4TensorGrid
+import Formal.SHIGURE.AxiomAudit.Part4ProtocolForms
 import Formal.SHIGURE.AxiomAudit.Part4ProtocolTriangle
 import Formal.SHIGURE.AxiomAudit.Part4ProtocolConormal
 import Formal.SHIGURE.AxiomAudit.Part4ProtocolUniversal
