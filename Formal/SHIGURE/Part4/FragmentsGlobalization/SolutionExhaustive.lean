@@ -6,7 +6,7 @@ noncomputable section
 namespace SHIGURE.Solutions
 universe u v w t r z
 open CategoryTheory Opposite Queries
-variable {I : Type w} [Preorder I] {F : Iᵒᵖ ⥤ Type t} [Nonempty I] [IsDirectedOrder I]
+variable {I : Type w} [Category.{z} I] {F : Iᵒᵖ ⥤ Type t} [IsFiltered I]
   [∀ i, Nonempty (F.obj i)] [∀ i, Finite (F.obj i)]
   {T : Theory.{u}} {X : T.signature.SortType → Type u}
   {S : I → Set (Input (sig := T.signature) X)}
@@ -19,7 +19,7 @@ The hypothesis refers only to local solutions and their transitions. -/
 theorem Records.exhaustive
     (test : ∀ l (e : Assignment X (T.law l).context) i (a : F.obj (op i)),
       verified (supplied (r.data i a)) (T.law l).input e →
-      ∃ j, ∃ h : i ≤ j, ∀ b : F.obj (op j), F.map (homOfLE h).op b = a →
+      ∃ j, ∃ h : i ⟶ j, ∀ b : F.obj (op j), F.map h.op b = a →
         verified (supplied (r.data j b)) (T.law l).conclusion e) :
     ∃ x : F.sections, ∃ A : Model T, ∃ h : A.obj.carrier = X,
       ∀ i k (p : k ∈ S i),
@@ -27,6 +27,6 @@ theorem Records.exhaustive
   apply r.model cov
   intro x l e i a
   obtain ⟨j,h,t⟩ := test l e i (x.val (op i)) a
-  exact ⟨j,h,t _ (x.property (homOfLE h).op)⟩
+  exact ⟨j,⟨h⟩,t _ (x.property h.op)⟩
 
 end SHIGURE.Solutions

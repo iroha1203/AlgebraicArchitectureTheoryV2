@@ -17,7 +17,7 @@ def oneSheet : Unitᵒᵖ ⥤ Type := (CategoryTheory.Functor.const _).obj Unit
 /-- The only observed function on the underlying sort is the identity. -/
 def recorded (b : Bool) : Records oneSheet (Target (A := model true) (model b))
     (fun _ => Set.univ) where
-  inc _ _ _ := le_rfl
+  inc _ _ _ := trivial
   data i _ := ids b i
   cut _ _ _ _ := rfl
 

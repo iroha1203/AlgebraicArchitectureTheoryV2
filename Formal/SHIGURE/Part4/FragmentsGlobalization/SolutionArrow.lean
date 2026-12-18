@@ -7,7 +7,7 @@ noncomputable section
 namespace SHIGURE.Solutions
 universe u v w t r z
 open CategoryTheory Opposite Queries
-variable {I : Type w} [Preorder I] {F : Iᵒᵖ ⥤ Type t} [Nonempty I] [IsDirectedOrder I]
+variable {I : Type w} [Category.{z} I] {F : Iᵒᵖ ⥤ Type t} [IsFiltered I]
   [∀ i, Nonempty (F.obj i)] [∀ i, Finite (F.obj i)]
   {sig : Signature.{u}} {A B : Structure sig} {S : I → Set (State A)}
   (r : Records F (Target (A := A) B) S) (cov : ∀ k, ∃ i, k ∈ S i)
