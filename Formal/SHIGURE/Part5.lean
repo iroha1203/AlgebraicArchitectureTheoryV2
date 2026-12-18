@@ -174,5 +174,23 @@ import Formal.SHIGURE.Part5.Transport.GlobalPolynomial
 import Formal.SHIGURE.Part5.Transport.GlobalRead
 import Formal.SHIGURE.Part5.Transport.GlobalTests
 import Formal.SHIGURE.Part5.Transport.GlobalTransport
+import Formal.SHIGURE.Part5.Transport.RecordCoherence
+import Formal.SHIGURE.Part5.Transport.RecordComparison
+import Formal.SHIGURE.Part5.Transport.RecordCondition
+import Formal.SHIGURE.Part5.Transport.RecordDescent
+import Formal.SHIGURE.Part5.Transport.RecordDiagram
+import Formal.SHIGURE.Part5.Transport.RecordExample
+import Formal.SHIGURE.Part5.Transport.RecordFixed
+import Formal.SHIGURE.Part5.Transport.RecordFunctions
+import Formal.SHIGURE.Part5.Transport.RecordGraph
+import Formal.SHIGURE.Part5.Transport.RecordKeepTest
+import Formal.SHIGURE.Part5.Transport.RecordLift
+import Formal.SHIGURE.Part5.Transport.RecordObservation
+import Formal.SHIGURE.Part5.Transport.RecordProjections
+import Formal.SHIGURE.Part5.Transport.RecordRelation
+import Formal.SHIGURE.Part5.Transport.RecordScalars
+import Formal.SHIGURE.Part5.Transport.RecordSquare
+import Formal.SHIGURE.Part5.Transport.RecordTensor
+import Formal.SHIGURE.Part5.Transport.RecordWitness
 
 /-! # 第V部　輸送・比較・診断 -/
