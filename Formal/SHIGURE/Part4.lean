@@ -2913,5 +2913,14 @@ import Formal.SHIGURE.Part4.DeformationsObstructions.AxisLawPrincipal
 import Formal.SHIGURE.Part4.DeformationsObstructions.AxisLawProduct
 import Formal.SHIGURE.Part4.DeformationsObstructions.AxisLawRecovery
 import Formal.SHIGURE.Part4.DeformationsObstructions.AxisLawRelation
+import Formal.SHIGURE.Part4.FragmentsGlobalization.FragmentAssemble
+import Formal.SHIGURE.Part4.FragmentsGlobalization.FragmentCarrier
+import Formal.SHIGURE.Part4.FragmentsGlobalization.FragmentCollapseTest
+import Formal.SHIGURE.Part4.FragmentsGlobalization.FragmentLegs
+import Formal.SHIGURE.Part4.FragmentsGlobalization.FragmentLimit
+import Formal.SHIGURE.Part4.FragmentsGlobalization.FragmentMatch
+import Formal.SHIGURE.Part4.FragmentsGlobalization.FragmentStageTest
+import Formal.SHIGURE.Part4.FragmentsGlobalization.FragmentStages
+import Formal.SHIGURE.Part4.FragmentsGlobalization.FragmentUnique
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
