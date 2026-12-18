@@ -33,6 +33,7 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Banded.Loop.Test.exampleSheaf,
   SHIGURE.Banded.Loop.Test.swaps,
   SHIGURE.Banded.Loop.Test.nontrivial,
+  SHIGURE.Banded.Loop.Test.strict_restriction,
   SHIGURE.Banded.Loop.Within,
   SHIGURE.Banded.Loop.system,
   SHIGURE.Banded.Loop.restrict,
