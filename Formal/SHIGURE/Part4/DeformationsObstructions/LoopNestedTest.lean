@@ -1,5 +1,6 @@
 import Formal.SHIGURE.Part4.DeformationsObstructions.LoopEquivalence
 import Formal.SHIGURE.Part4.DeformationsObstructions.BandExampleData
+import Formal.SHIGURE.Part4.DeformationsObstructions.BandOnPair
 
 /-! # A cover with a proper inclusion in Proposition 12.18 -/
 
