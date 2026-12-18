@@ -2621,5 +2621,24 @@ import Formal.SHIGURE.Part4.DeformationsObstructions.ConormalRaw
 import Formal.SHIGURE.Part4.DeformationsObstructions.ConormalRepresentatives
 import Formal.SHIGURE.Part4.DeformationsObstructions.ConormalUniversal
 import Formal.SHIGURE.Part4.DeformationsObstructions.ConormalZero
+import Formal.SHIGURE.Part4.DeformationsObstructions.ConormalActionTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.ConormalAdditive
+import Formal.SHIGURE.Part4.DeformationsObstructions.ConormalBijective
+import Formal.SHIGURE.Part4.DeformationsObstructions.ConormalBundle
+import Formal.SHIGURE.Part4.DeformationsObstructions.ConormalCompare
+import Formal.SHIGURE.Part4.DeformationsObstructions.ConormalCriterion
+import Formal.SHIGURE.Part4.DeformationsObstructions.ConormalExact
+import Formal.SHIGURE.Part4.DeformationsObstructions.ConormalIso
+import Formal.SHIGURE.Part4.DeformationsObstructions.ConormalIsoTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.ConormalIsoValue
+import Formal.SHIGURE.Part4.DeformationsObstructions.ConormalLaws
+import Formal.SHIGURE.Part4.DeformationsObstructions.ConormalNormal
+import Formal.SHIGURE.Part4.DeformationsObstructions.ConormalSequence
+import Formal.SHIGURE.Part4.DeformationsObstructions.ConormalShort
+import Formal.SHIGURE.Part4.DeformationsObstructions.ConormalSite
+import Formal.SHIGURE.Part4.DeformationsObstructions.ConormalSubgroup
+import Formal.SHIGURE.Part4.DeformationsObstructions.ConormalUnit
+import Formal.SHIGURE.Part4.DeformationsObstructions.ConormalZeroFiber
+import Formal.SHIGURE.Part4.DeformationsObstructions.ConormalZeroSheaf
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
