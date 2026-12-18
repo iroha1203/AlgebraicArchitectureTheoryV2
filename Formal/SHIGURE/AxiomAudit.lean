@@ -1,5 +1,6 @@
 import Formal.SHIGURE.AxiomAudit.Part4TensorGridLaws
 import Formal.SHIGURE.AxiomAudit.Part4TensorGrid
+import Formal.SHIGURE.AxiomAudit.Part4ProtocolExtension
 import Formal.SHIGURE.AxiomAudit.Part4ProtocolConnecting
 import Formal.SHIGURE.AxiomAudit.Part4ProtocolPadic
 import Formal.SHIGURE.AxiomAudit.Part4ProtocolCohomology

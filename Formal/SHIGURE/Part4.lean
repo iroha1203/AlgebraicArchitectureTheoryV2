@@ -3137,5 +3137,25 @@ import Formal.SHIGURE.Part4.FragmentsGlobalization.CoefficientSequence
 import Formal.SHIGURE.Part4.FragmentsGlobalization.CoefficientTest
 import Formal.SHIGURE.Part4.FragmentsGlobalization.CoefficientTransport
 import Formal.SHIGURE.Part4.FragmentsGlobalization.CoefficientValue
+import Formal.SHIGURE.Part4.FragmentsGlobalization.DyadicClass
+import Formal.SHIGURE.Part4.FragmentsGlobalization.DyadicClassTest
+import Formal.SHIGURE.Part4.FragmentsGlobalization.DyadicEquivalence
+import Formal.SHIGURE.Part4.FragmentsGlobalization.DyadicExtension
+import Formal.SHIGURE.Part4.FragmentsGlobalization.DyadicExtensionTest
+import Formal.SHIGURE.Part4.FragmentsGlobalization.DyadicFractions
+import Formal.SHIGURE.Part4.FragmentsGlobalization.DyadicFree
+import Formal.SHIGURE.Part4.FragmentsGlobalization.DyadicInjective
+import Formal.SHIGURE.Part4.FragmentsGlobalization.DyadicIso
+import Formal.SHIGURE.Part4.FragmentsGlobalization.DyadicLift
+import Formal.SHIGURE.Part4.FragmentsGlobalization.DyadicNaturality
+import Formal.SHIGURE.Part4.FragmentsGlobalization.DyadicNormal
+import Formal.SHIGURE.Part4.FragmentsGlobalization.DyadicOnto
+import Formal.SHIGURE.Part4.FragmentsGlobalization.DyadicProjection
+import Formal.SHIGURE.Part4.FragmentsGlobalization.DyadicResolution
+import Formal.SHIGURE.Part4.FragmentsGlobalization.DyadicRetraction
+import Formal.SHIGURE.Part4.FragmentsGlobalization.DyadicStage
+import Formal.SHIGURE.Part4.FragmentsGlobalization.DyadicTest
+import Formal.SHIGURE.Part4.FragmentsGlobalization.DyadicTransition
+import Formal.SHIGURE.Part4.FragmentsGlobalization.DyadicZero
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
