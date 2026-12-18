@@ -17,7 +17,7 @@ open Alternating
 namespace Extension
 variable (a : ℕ → ℤ)
 
-/-- Evaluate the constant sequence on any finite linear combination. -/
+/-- Evaluate the sequence of row constants on a finite linear combination. -/
 def evaluate : F ℤ →ₗ[ℤ] ℤ := Finsupp.lift ℤ ℤ ℕ a
 
 /-- Evaluation at a generator returns the original integer. -/
