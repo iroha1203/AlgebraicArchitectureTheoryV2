@@ -2817,5 +2817,11 @@ import Formal.SHIGURE.Part4.DeformationsObstructions.LoopNativeTest
 import Formal.SHIGURE.Part4.DeformationsObstructions.LoopNativeView
 import Formal.SHIGURE.Part4.DeformationsObstructions.LoopRegions
 import Formal.SHIGURE.Part4.DeformationsObstructions.LoopRestrict
+import Formal.SHIGURE.Part4.DeformationsObstructions.LoopAdditive
+import Formal.SHIGURE.Part4.DeformationsObstructions.LoopAdditiveTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.LoopBand
+import Formal.SHIGURE.Part4.DeformationsObstructions.LoopRecovery
+import Formal.SHIGURE.Part4.DeformationsObstructions.SevenObjects
+import Formal.SHIGURE.Part4.DeformationsObstructions.SevenUpper
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
