@@ -3011,5 +3011,17 @@ import Formal.SHIGURE.Part4.FragmentsGlobalization.ExhaustionStageTest
 import Formal.SHIGURE.Part4.FragmentsGlobalization.ExhaustionStages
 import Formal.SHIGURE.Part4.FragmentsGlobalization.ExhaustionSurjective
 import Formal.SHIGURE.Part4.FragmentsGlobalization.ExhaustionTransfer
+import Formal.SHIGURE.Part4.FragmentsGlobalization.ExhaustionActual
+import Formal.SHIGURE.Part4.FragmentsGlobalization.ExhaustionArrows
+import Formal.SHIGURE.Part4.FragmentsGlobalization.ExhaustionComparison
+import Formal.SHIGURE.Part4.FragmentsGlobalization.ExhaustionDefects
+import Formal.SHIGURE.Part4.FragmentsGlobalization.ExhaustionLimit
+import Formal.SHIGURE.Part4.FragmentsGlobalization.ExhaustionLocality
+import Formal.SHIGURE.Part4.FragmentsGlobalization.ExhaustionProjections
+import Formal.SHIGURE.Part4.FragmentsGlobalization.ExhaustionRelative
+import Formal.SHIGURE.Part4.FragmentsGlobalization.ExhaustionRelativeTest
+import Formal.SHIGURE.Part4.FragmentsGlobalization.ExhaustionRepairTest
+import Formal.SHIGURE.Part4.FragmentsGlobalization.ExhaustionRepairs
+import Formal.SHIGURE.Part4.FragmentsGlobalization.ExhaustionWords
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
