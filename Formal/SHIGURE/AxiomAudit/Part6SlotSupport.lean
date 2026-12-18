@@ -31,6 +31,7 @@ theorem check_no_solution : Observation.CoreExample.searchOutput false = none :=
   SHIGURE.Observation.AffineExample.decideReading,
   SHIGURE.Observation.AffineExample.constant_minimum,
   SHIGURE.Observation.AffineExample.needs_observation,
+  SHIGURE.Observation.AffineExample.no_zero_row_reading,
   SHIGURE.Observation.Affine.LinearSlots,
   SHIGURE.Observation.Affine.output,
   SHIGURE.Observation.Affine.output_eq_iff,
