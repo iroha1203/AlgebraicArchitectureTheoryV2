@@ -27,8 +27,10 @@ theorem relative_ideal (s : ℕ) :
   letI := finite F
   exact base_change B C (Base F) D s
 
-/-- In particular the Fitting open after base change is the preimage
-of the union of charts of Theorem 12.21(3). -/
+/-- The Fitting open after base change is the preimage of the original
+Fitting open at any index s. When Fintype.card V = n + s, the theorem
+`cover` identifies that original open with the union of the charts
+of Theorem 12.21(3). -/
 theorem relative_open (s : ℕ) :
     letI := relative_finite F C D
     comap (algebraMap (Base F) D) ⁻¹' locus F s =
