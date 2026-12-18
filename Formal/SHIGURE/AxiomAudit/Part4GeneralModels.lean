@@ -2,6 +2,7 @@ import Formal.SHIGURE.AssertStandardAxioms
 import Formal.SHIGURE.Part4.FragmentsGlobalization.GeneralDiagram
 import Formal.SHIGURE.Part4.FragmentsGlobalization.GeneralGlobal
 import Formal.SHIGURE.Part4.FragmentsGlobalization.GeneralLimit
+import Formal.SHIGURE.Part4.FragmentsGlobalization.GeneralNegativeTest
 import Formal.SHIGURE.Part4.FragmentsGlobalization.GeneralOrder
 import Formal.SHIGURE.Part4.FragmentsGlobalization.GeneralParallelTest
 import Formal.SHIGURE.Part4.FragmentsGlobalization.GeneralReading
@@ -29,6 +30,7 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Fragments.General.universal,
   SHIGURE.Fragments.General.iso,
   SHIGURE.Fragments.General.iso_at,
+  SHIGURE.Fragments.General.Test.no_inclusions,
   SHIGURE.Fragments.General.reach,
   SHIGURE.Fragments.General.directed,
   SHIGURE.Fragments.General.ordered,
