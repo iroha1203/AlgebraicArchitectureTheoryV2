@@ -25,17 +25,17 @@ abbrev copyingFamily : CoefficientTheoryFamily Scheme.{u}ᵒᵖ Theory.{u} :=
 
 /-- 関手の同定を一つの担体へ射影すると、成分の輸送は担体の同定だけで決まる。 -/
 private theorem functor_sort {F G : Models T X ⥤ Models S Y} (p : F = G)
-    (A : Models T X) (s : S.signature.SortType)
-    (q : (F.obj A).obj.carrier s = (G.obj A).obj.carrier s) :
-    ((eqToIso p).hom.app A).hom.onSort s = eqToHom q := by
+    (A : Models T X) (s : S.signature.SortType) :
+    HEq (((eqToIso p).hom.app A).hom.onSort s) (𝟙 ((F.obj A).obj.carrier s)) := by
   cases p
-  rfl
+  exact HEq.rfl
 
 /-- 局所分裂実現上の大域比較は、原始担体の層で恒等になる。 -/
 theorem copy_interchange_sort (A : Models T X) (s : S.signature.SortType) :
     ((CopyingTheory.interchange i f).hom.app A).hom.onSort s =
-      𝟙 (((restrictCopyingCoefficients T f).obj A).obj.carrier (i.onSort s)) :=
-  functor_sort (CopyingTheory.coefficient_square i f) A s rfl
+      𝟙 (((restrictCopyingCoefficients T f).obj A).obj.carrier (i.onSort s)) := by
+  unfold CopyingTheory.interchange
+  exact eq_of_heq (functor_sort (CopyingTheory.coefficient_square i f) A s)
 
 /-- 基底変更と理論変更の順を交換しても、重なりでの同一視は同じ写像である。
 各 sort 上で任意の状態の置換を許す。 -/
