@@ -3169,5 +3169,23 @@ import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalOrigin
 import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalPolynomial
 import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalRead
 import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalTest
+import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalAgreement
+import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalAgreementTest
+import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalAmbient
+import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalBasis
+import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalCoefficient
+import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalConormal
+import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalConormalTest
+import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalCorrection
+import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalDifferential
+import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalExtraction
+import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalFull
+import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalFunctionals
+import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalInverse
+import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalLinear
+import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalQuotient
+import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalResidualTest
+import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalSquare
+import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalVariables
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
