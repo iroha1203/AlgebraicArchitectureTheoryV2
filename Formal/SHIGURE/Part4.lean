@@ -3074,5 +3074,10 @@ import Formal.SHIGURE.Part4.FragmentsGlobalization.MilnorSequenceTest
 import Formal.SHIGURE.Part4.FragmentsGlobalization.MilnorShort
 import Formal.SHIGURE.Part4.FragmentsGlobalization.MilnorTransport
 import Formal.SHIGURE.Part4.FragmentsGlobalization.MilnorVanishing
+import Formal.SHIGURE.Part4.FragmentsGlobalization.MilnorCone
+import Formal.SHIGURE.Part4.FragmentsGlobalization.MilnorConeCriterion
+import Formal.SHIGURE.Part4.FragmentsGlobalization.MilnorConeTest
+import Formal.SHIGURE.Part4.FragmentsGlobalization.MilnorDoublingTest
+import Formal.SHIGURE.Part4.FragmentsGlobalization.MilnorNotHit
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
