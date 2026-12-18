@@ -6,9 +6,10 @@ import Formal.SHIGURE.Part6.IntegerSmithNormalForm.FieldPivot
 
 ## Implementation notes
 
-The separate Boolean results distinguish an empty image, several local
-values, and several lifts of the queried value. A returned lift can be
-checked directly against both equations by `findLift_some`.
+The four tests check whether the image is a singleton, whether the
+queried value occurs, whether it has exactly one lift, and whether the
+global equation has exactly one solution. Use `imagePoint_none_iff` to
+detect an empty image and `findLift_some` to check a computed lift.
 -/
 
 namespace SHIGURE.Observation.Repair

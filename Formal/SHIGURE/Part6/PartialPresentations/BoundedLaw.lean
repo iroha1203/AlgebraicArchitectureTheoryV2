@@ -4,11 +4,12 @@ import Formal.SHIGURE.Part6.PartialPresentations.BoundedFormula
 
 ## Implementation notes
 
-Input ranges are indexed by variable positions rather than sorts. The
-two sides of a sequent each carry their own existential restrictions.
+Each input position has its own range. Both sides of a sequent
+carry independent existential restrictions.
 This makes the coverage hypothesis independent of which assignments
-satisfy the antecedent. No restriction is imposed on intermediate term
-values beyond the full substructure conditions.
+satisfy the antecedent. Bounds apply to every existential in the Part 1
+syntax, including auxiliary variables introduced by expanding term
+abbreviations such as `Formula.termEq`.
 -/
 
 namespace SHIGURE.Observation
