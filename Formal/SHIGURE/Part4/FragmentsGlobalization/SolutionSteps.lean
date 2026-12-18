@@ -13,7 +13,9 @@ def step (n : ℕ) : F.obj (op (n+1)) → F.obj (op n) :=
   F.map (homOfLE (Nat.le_succ n)).op
 
 /-- An initial value and surjectivity between neighbors suffice.
-The recursive choice is over natural numbers only. -/
+Countable dependent choice would suffice for one chain. Here classical
+choice first supplies a right inverse on the entire target of each step.
+The recursion using these functions is over the natural numbers. -/
 theorem choose_chain (onto : ∀ n, Function.Surjective (step F n)) (x : F.obj (op 0)) :
     ∃ a : ∀ n : ℕ, F.obj (op n), a 0 = x ∧ ∀ n, step F n (a (n+1)) = a n := by
   choose lift back using onto
