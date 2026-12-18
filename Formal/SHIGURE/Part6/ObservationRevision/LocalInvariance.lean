@@ -1,11 +1,15 @@
 import Formal.SHIGURE.Part6.ObservationRevision.ProductDecomposition
 import Formal.SHIGURE.Part6.PartialPresentations.Supervaluation
 import Formal.SHIGURE.Part6.PartialPresentations.PresentationCompletion
+import Mathlib.Logic.Function.DependsOn
 
 /-! # Possibilities and definite answers off the cone (Theorem 19.4)
 
 ## Implementation notes
 
+Depends names the support first and binds both tuples explicitly for
+pointwise proofs of the graph conditions. Its exact correspondence
+with mathlib's DependsOn lets us use factorization through restriction.
 No extension of a function on realized observations is needed. Lift
 each observed tuple directly from the other endpoint. For a relation
 table the output is the whole table, preserving correlations across
@@ -19,12 +23,17 @@ universe u v w t
 variable {ι : Type u} {X : ι → Type v} {Z : Type w}
 variable {S T : Set ((i : ι) → X i)} {W : Set ι}
 
+/-- Explicit tuples in Setting 19.3 give exactly mathlib's locality condition. -/
+theorem depends_iff_dependsOn (f : ((i : ι) → X i) → Z) :
+    Depends W f ↔ DependsOn f W :=
+  ⟨fun h {_ _} he => h _ _ he, fun h _ _ he => h he⟩
+
 /-- A projected tuple from either family can be realized in the other. -/
 theorem Depends.image_subset {f : ((i : ι) → X i) → Z} (hf : Depends W f)
     (h : W.restrict '' S ⊆ W.restrict '' T) : f '' S ⊆ f '' T := by
   rintro _ ⟨x, hx, rfl⟩
   obtain ⟨y, hy, he⟩ := h ⟨x, hx, rfl⟩
-  exact ⟨y, hy, (depends_iff W f).mp hf _ _ he⟩
+  exact ⟨y, hy, dependsOn_iff_factorsThrough.mp ((depends_iff_dependsOn f).mp hf) he⟩
 
 namespace Endpoint
 
