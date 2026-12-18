@@ -41,6 +41,7 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Banded.Loop.Native.alignment_read,
   SHIGURE.Banded.Loop.Native.Test.sourceObject,
   SHIGURE.Banded.Loop.Native.Test.comparisons,
+  SHIGURE.Banded.Loop.Native.Test.swap_recovered,
   SHIGURE.Banded.Loop.Native.patchesIso,
   SHIGURE.Banded.Loop.Native.descend,
   SHIGURE.Banded.Loop.Native.recover,
