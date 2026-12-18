@@ -15,12 +15,18 @@ universe u
 variable {R : Type u} [CommRing R] {M : Type u} [AddCommGroup M] [Module R M]
   (S : Type u) [CommRing S] [Algebra R S] (U V : Submodule R M)
 
+/-- 交差増分の判定に用いる一般の部分商の消滅条件。 -/
+private theorem portion_subsingleton_iff {A E : Type u} [CommRing A]
+    [AddCommGroup E] [Module A E] (J I : Submodule A E) (h : I ≤ J) :
+    Subsingleton (portion J I) ↔ I = J := by
+  rw [portion, Submodule.Quotient.subsingleton_iff, Submodule.comap_subtype_eq_top]
+  exact ⟨fun k => le_antisymm h k, fun k => k.ge⟩
+
 /-- 定理14.13 の左辺が零であることを周囲加群内で判定する。 -/
 theorem gain_subsingleton_iff :
     Subsingleton (Gain S U V) ↔
-      (U ⊓ V : Submodule R M).baseChange S = U.baseChange S ⊓ V.baseChange S := by
-  rw [Gain, portion, Submodule.Quotient.subsingleton_iff, Submodule.comap_subtype_eq_top]
-  exact ⟨fun h => le_antisymm (baseChange_inf_le S U V) h, fun h => h.ge⟩
+      (U ⊓ V : Submodule R M).baseChange S = U.baseChange S ⊓ V.baseChange S :=
+  portion_subsingleton_iff _ _ (baseChange_inf_le S U V)
 
 /-- 定理14.13。自然同型 C.10 により交差の保存は Tor 上の差の全射性と同値。 -/
 theorem baseChange_inf_iff_surjective :
