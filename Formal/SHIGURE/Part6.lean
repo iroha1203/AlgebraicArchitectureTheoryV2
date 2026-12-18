@@ -5,6 +5,7 @@ import Formal.SHIGURE.Part6.OccurrenceIdentity.ConflictSearch
 import Formal.SHIGURE.Part6.OccurrenceIdentity.ContextCongruence
 import Formal.SHIGURE.Part6.OccurrenceIdentity.ContextEquivalence
 import Formal.SHIGURE.Part6.OccurrenceIdentity.DerivationExamples
+import Formal.SHIGURE.Part6.OccurrenceIdentity.DomainExamples
 import Formal.SHIGURE.Part6.OccurrenceIdentity.DomainReadings
 import Formal.SHIGURE.Part6.OccurrenceIdentity.EmptyOutput
 import Formal.SHIGURE.Part6.OccurrenceIdentity.EvaluationTests
@@ -19,6 +20,7 @@ import Formal.SHIGURE.Part6.OccurrenceIdentity.GraphConflict
 import Formal.SHIGURE.Part6.OccurrenceIdentity.GraphReadings
 import Formal.SHIGURE.Part6.OccurrenceIdentity.NoGreatest
 import Formal.SHIGURE.Part6.OccurrenceIdentity.OnePoint
+import Formal.SHIGURE.Part6.OccurrenceIdentity.OutputEquality
 import Formal.SHIGURE.Part6.OccurrenceIdentity.PrimitiveOccurrences
 import Formal.SHIGURE.Part6.OccurrenceIdentity.QuotientEvaluation
 import Formal.SHIGURE.Part6.OccurrenceIdentity.QuotientModel

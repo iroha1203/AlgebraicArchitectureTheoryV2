@@ -3,6 +3,7 @@ import Formal.SHIGURE.Part6.OccurrenceIdentity.ComparisonExamples
 import Formal.SHIGURE.Part6.OccurrenceIdentity.CompleteRecords
 import Formal.SHIGURE.Part6.OccurrenceIdentity.ContextCongruence
 import Formal.SHIGURE.Part6.OccurrenceIdentity.ContextEquivalence
+import Formal.SHIGURE.Part6.OccurrenceIdentity.DomainExamples
 import Formal.SHIGURE.Part6.OccurrenceIdentity.DomainReadings
 import Formal.SHIGURE.Part6.OccurrenceIdentity.EvaluationTests
 import Formal.SHIGURE.Part6.OccurrenceIdentity.FiniteCandidates
@@ -13,6 +14,7 @@ import Formal.SHIGURE.Part6.OccurrenceIdentity.GraphConflict
 import Formal.SHIGURE.Part6.OccurrenceIdentity.GraphReadings
 import Formal.SHIGURE.Part6.OccurrenceIdentity.NoGreatest
 import Formal.SHIGURE.Part6.OccurrenceIdentity.OnePoint
+import Formal.SHIGURE.Part6.OccurrenceIdentity.OutputEquality
 import Formal.SHIGURE.Part6.OccurrenceIdentity.QuotientEvaluation
 import Formal.SHIGURE.Part6.OccurrenceIdentity.QuotientModel
 import Formal.SHIGURE.Part6.OccurrenceIdentity.RefinementBound
@@ -28,7 +30,7 @@ import Formal.SHIGURE.Part6.OccurrenceIdentity.UnarySpecialization
 
 namespace SHIGURE.AxiomAudit.Part6ContextEquivalence
 
-/-- The final partition in Proposition 17.8 separates every distinct pair. -/
+/-- The final partition in the three-point example after Proposition 17.8 separates every distinct pair. -/
 theorem check_refinement (x y : Fin 3) :
     (Occurrence.Unary.RefinementExample.records.vocabulary.agreement PUnit.unit).r x y ↔ x = y :=
   Occurrence.Unary.RefinementExample.agreement_iff x y
@@ -78,14 +80,17 @@ theorem check_refinement (x y : Fin 3) :
   SHIGURE.Occurrence.Vocabulary.agreement_iff,
   SHIGURE.Occurrence.Vocabulary.Sound,
   SHIGURE.Occurrence.Vocabulary.Sound.bounds,
-  SHIGURE.Occurrence.Complete.withTotalDomains,
-  SHIGURE.Occurrence.Complete.generated_domain,
-  SHIGURE.Occurrence.Complete.total_pullback,
   SHIGURE.Occurrence.NoGreatest.actual,
   SHIGURE.Occurrence.NoGreatest.completed,
   SHIGURE.Occurrence.NoGreatest.designated_tests,
   SHIGURE.Occurrence.NoGreatest.strict_reading,
   SHIGURE.Occurrence.NoGreatest.optional_tests,
+  SHIGURE.Occurrence.NoGreatest.meetsDomain,
+  SHIGURE.Occurrence.NoGreatest.range_tests,
+  SHIGURE.Occurrence.NoGreatest.quotient_range,
+  SHIGURE.Occurrence.Complete.withTotalDomains,
+  SHIGURE.Occurrence.Complete.generated_domain,
+  SHIGURE.Occurrence.Complete.total_pullback,
   SHIGURE.Occurrence.Test,
   SHIGURE.Occurrence.Test.Passes,
   SHIGURE.Occurrence.Test.reading_iff,
@@ -182,6 +187,20 @@ theorem check_refinement (x y : Fin 3) :
   SHIGURE.Occurrence.Unary.OnePoint.sound,
   SHIGURE.Occurrence.Unary.OnePoint.quotientEquiv,
   SHIGURE.Occurrence.Unary.OnePoint.one_point,
+  SHIGURE.Occurrence.OutputEquality.sig,
+  SHIGURE.Occurrence.OutputEquality.model,
+  SHIGURE.Occurrence.OutputEquality.data,
+  SHIGURE.Occurrence.OutputEquality.quotientOp,
+  SHIGURE.Occurrence.OutputEquality.bothEqual,
+  SHIGURE.Occurrence.OutputEquality.quotientRead,
+  SHIGURE.Occurrence.OutputEquality.equality,
+  SHIGURE.Occurrence.OutputEquality.vocabulary,
+  SHIGURE.Occurrence.OutputEquality.structural,
+  SHIGURE.Occurrence.OutputEquality.quotient_equality_iff,
+  SHIGURE.Occurrence.OutputEquality.descends_iff,
+  SHIGURE.Occurrence.OutputEquality.sound_iff,
+  SHIGURE.Occurrence.OutputEquality.candidate,
+  SHIGURE.Occurrence.OutputEquality.sound_pair,
   SHIGURE.StructureMap.lift_graph_value,
   SHIGURE.StructureMap.lift_evaluates,
   SHIGURE.Occurrence.Complete.quotient_evaluates_iff,
