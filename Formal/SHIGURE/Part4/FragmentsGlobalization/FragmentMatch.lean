@@ -10,7 +10,7 @@ variable {P : PrimitivePresentation.{u}} {U : DeclarationContext P}
   {c : DeclarationCover U} [Preorder c.Index]
   (h : Filtered c)
 
-/-- Use the Chapter 2 isomorphism including its strict inverse. -/
+/-- Use the strict inverse of the isomorphism in Theorem 3.5, equation (3.3). -/
 def matched : Limits.Cone (diagram h) :=
   (cone h).extend c.ordinaryModelIso.inv
 
