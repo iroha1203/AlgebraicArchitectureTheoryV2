@@ -68,4 +68,14 @@ def restriction (single : SingleOutput P) : Models P C ⥤ Models P A := by
   exact (modelsProperty P A).lift ((modelsProperty P C).ι ⋙ forgetScalars A P.signature)
     (laws P single b)
 
+/-- 制限関手の対象は各 sort と操作をもとの係数へ制限した構造である。 -/
+theorem restriction_obj_obj (M : Models P C) :
+    letI : Algebra A C := b.hom.toRingHom.toAlgebra
+    ((restriction P b single).obj M).obj = restrict A M.obj := rfl
+
+/-- 制限関手の射は各成分の線形写像のスカラー制限である。 -/
+theorem restriction_map_hom {M N : Models P C} (h : M ⟶ N) :
+    letI : Algebra A C := b.hom.toRingHom.toAlgebra
+    ((restriction P b single).map h).hom = restrictMap A h.hom := rfl
+
 end SHIGURE.Transport.Multilinear

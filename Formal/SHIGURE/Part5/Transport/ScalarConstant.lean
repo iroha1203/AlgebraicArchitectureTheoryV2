@@ -37,14 +37,14 @@ theorem designated :
     restricted.obj.designated () rfl ≠ (0 : ℚ) := rationalModel_designates_one
 
 /-- 同じ署名で一つの sort の二乗テンソル上に交換則を課す。 -/
-def exchanged (k : Type) [CommRing k] : SemanticChanges.TensorTheory.Presentation k where
+def exchanged (k : Type) : SemanticChanges.TensorTheory.Presentation k where
   signature := signature
   fullDomain := theory.fullDomain
   LawName := Unit
   law _ := equation (.swap (.sort false) (.sort false)) (.id _)
 
 /-- 同じ sort を二回出力する式は単一出力の条件に入らない。 -/
-theorem excluded (k : Type) [CommRing k] : ¬ SingleOutput (exchanged k) := by
+theorem excluded (k : Type) : ¬ SingleOutput (exchanged k) := by
   intro h
   obtain ⟨s,e⟩ := h ()
   cases e

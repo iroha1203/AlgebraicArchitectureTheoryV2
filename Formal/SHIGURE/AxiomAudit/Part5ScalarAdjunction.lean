@@ -42,6 +42,8 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Transport.Multilinear.holds_restrict,
   SHIGURE.Transport.Multilinear.laws,
   SHIGURE.Transport.Multilinear.restriction,
+  SHIGURE.Transport.Multilinear.restriction_obj_obj,
+  SHIGURE.Transport.Multilinear.restriction_map_hom,
   SHIGURE.Transport.Multilinear.linear,
   SHIGURE.Transport.Multilinear.linear_apply,
   SHIGURE.Transport.Multilinear.linear_symm,
