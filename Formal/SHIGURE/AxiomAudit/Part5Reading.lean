@@ -6,6 +6,8 @@ import Formal.SHIGURE.Part5.Transport.Presentation
 import Formal.SHIGURE.Part5.Transport.Reflection
 import Formal.SHIGURE.Part5.Transport.Residual
 import Formal.SHIGURE.Part5.Transport.RetainedReading
+import Formal.SHIGURE.Part5.Transport.ObservedValues
+import Formal.SHIGURE.Part5.Transport.WitnessExamples
 
 /-! # 第14章 §14.1　観測と係数変更の公理監査 -/
 
@@ -64,7 +66,16 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Transport.Selection.map_retained_fact,
   SHIGURE.Transport.Selection.retained_law_support,
   SHIGURE.Transport.Selection.read_retained_law,
-  SHIGURE.Transport.Selection.read_retained_inputs
+  SHIGURE.Transport.Selection.read_retained_inputs,
+  SHIGURE.Transport.changeShape,
+  SHIGURE.Transport.changeValues,
+  SHIGURE.Transport.observed_arrow_iff,
+  SHIGURE.Transport.changeValues_components,
+  SHIGURE.Transport.projectObservation,
+  SHIGURE.Transport.project_changeValues,
+  SHIGURE.Transport.WitnessExample.complement_witness,
+  SHIGURE.Transport.WitnessExample.wrong_value,
+  SHIGURE.Transport.WitnessExample.no_witness
 ]
 
 end SHIGURE.AxiomAudit.Part5Reading

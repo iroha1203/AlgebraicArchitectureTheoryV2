@@ -14,5 +14,7 @@ import Formal.SHIGURE.Part5.Transport.Presentation
 import Formal.SHIGURE.Part5.Transport.Reflection
 import Formal.SHIGURE.Part5.Transport.Residual
 import Formal.SHIGURE.Part5.Transport.RetainedReading
+import Formal.SHIGURE.Part5.Transport.ObservedValues
+import Formal.SHIGURE.Part5.Transport.WitnessExamples
 
 /-! # 第V部　輸送・比較・診断 -/
