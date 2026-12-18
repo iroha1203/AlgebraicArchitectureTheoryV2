@@ -3079,5 +3079,13 @@ import Formal.SHIGURE.Part4.FragmentsGlobalization.MilnorConeCriterion
 import Formal.SHIGURE.Part4.FragmentsGlobalization.MilnorConeTest
 import Formal.SHIGURE.Part4.FragmentsGlobalization.MilnorDoublingTest
 import Formal.SHIGURE.Part4.FragmentsGlobalization.MilnorNotHit
+import Formal.SHIGURE.Part4.FragmentsGlobalization.ProtocolCoordinate
+import Formal.SHIGURE.Part4.FragmentsGlobalization.ProtocolLine
+import Formal.SHIGURE.Part4.FragmentsGlobalization.ProtocolPoints
+import Formal.SHIGURE.Part4.FragmentsGlobalization.ProtocolRestriction
+import Formal.SHIGURE.Part4.FragmentsGlobalization.ProtocolScheme
+import Formal.SHIGURE.Part4.FragmentsGlobalization.ProtocolSchemeTest
+import Formal.SHIGURE.Part4.FragmentsGlobalization.ProtocolStage
+import Formal.SHIGURE.Part4.FragmentsGlobalization.ProtocolStageTest
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
