@@ -6,11 +6,15 @@ import Formal.SHIGURE.Part5.Transport.RecordDescent
 import Formal.SHIGURE.Part5.Transport.RecordDiagram
 import Formal.SHIGURE.Part5.Transport.RecordExample
 import Formal.SHIGURE.Part5.Transport.RecordFixed
+import Formal.SHIGURE.Part5.Transport.RecordFunctions
 import Formal.SHIGURE.Part5.Transport.RecordGraph
+import Formal.SHIGURE.Part5.Transport.RecordKeepTest
 import Formal.SHIGURE.Part5.Transport.RecordLift
 import Formal.SHIGURE.Part5.Transport.RecordObservation
 import Formal.SHIGURE.Part5.Transport.RecordProjections
+import Formal.SHIGURE.Part5.Transport.RecordRelation
 import Formal.SHIGURE.Part5.Transport.RecordScalars
+import Formal.SHIGURE.Part5.Transport.RecordSquare
 import Formal.SHIGURE.Part5.Transport.RecordTensor
 import Formal.SHIGURE.Part5.Transport.RecordWitness
 
@@ -71,16 +75,23 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Transport.Exact.Record.subdiagram_standard,
   SHIGURE.Transport.Exact.Record.subdiagram_factor,
   SHIGURE.Transport.Exact.Record.factor_fixed,
+  SHIGURE.Transport.Exact.Record.Keep,
   SHIGURE.Transport.Exact.Record.restrict,
   SHIGURE.Transport.Exact.Record.restrictMove,
+  SHIGURE.Transport.Exact.Record.restrictMove_val,
   SHIGURE.Transport.Exact.Record.restrict_standard,
   SHIGURE.Transport.Exact.Record.restrict_factor,
+  SHIGURE.Transport.Exact.Witnesses.functions,
+  SHIGURE.Transport.Exact.Witnesses.functions_apply,
+  SHIGURE.Transport.Exact.Integer.graphValues,
   SHIGURE.Transport.Exact.Integer.graphs,
   SHIGURE.Transport.Exact.Integer.graphSource,
   SHIGURE.Transport.Exact.Integer.graphTarget,
   SHIGURE.Transport.Exact.Integer.graphZero,
   SHIGURE.Transport.Exact.Integer.wrong_graph,
   SHIGURE.Transport.Exact.Integer.transported_graph,
+  SHIGURE.Transport.Exact.Integer.keepFunction,
+  SHIGURE.Transport.Exact.Integer.no_constant,
   SHIGURE.Transport.Exact.Record.lift,
   SHIGURE.Transport.Exact.Record.atBase,
   SHIGURE.Transport.Exact.Record.comparison_val,
@@ -96,10 +107,21 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Transport.Exact.Record.observe_identity,
   SHIGURE.Transport.Exact.Record.change_comparison,
   SHIGURE.Transport.Exact.Record.change_identity,
+  SHIGURE.Transport.Exact.Witnesses,
+  SHIGURE.Transport.Exact.Witnesses.Elements,
+  SHIGURE.Transport.Exact.Witnesses.forget,
+  SHIGURE.Transport.Exact.Witnesses.points,
   SHIGURE.Transport.Exact.Record.retained_product,
   SHIGURE.Transport.Exact.Record.retained_map,
   SHIGURE.Transport.Exact.Record.retained_exchange,
   SHIGURE.Transport.Exact.Record.retained_natural,
+  SHIGURE.Transport.Exact.Integer.elements,
+  SHIGURE.Transport.Exact.Integer.endomaps,
+  SHIGURE.Transport.Exact.Integer.squareSource,
+  SHIGURE.Transport.Exact.Integer.marked,
+  SHIGURE.Transport.Exact.Integer.multiple,
+  SHIGURE.Transport.Exact.Integer.rejects_constant,
+  SHIGURE.Transport.Exact.Integer.factor_marked,
   SHIGURE.Transport.Exact.TensorTest.linearPart,
   SHIGURE.Transport.Exact.TensorTest.compare_scalars,
   SHIGURE.Transport.Exact.Record.projection,

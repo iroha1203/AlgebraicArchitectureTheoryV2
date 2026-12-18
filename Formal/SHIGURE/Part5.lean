@@ -181,11 +181,15 @@ import Formal.SHIGURE.Part5.Transport.RecordDescent
 import Formal.SHIGURE.Part5.Transport.RecordDiagram
 import Formal.SHIGURE.Part5.Transport.RecordExample
 import Formal.SHIGURE.Part5.Transport.RecordFixed
+import Formal.SHIGURE.Part5.Transport.RecordFunctions
 import Formal.SHIGURE.Part5.Transport.RecordGraph
+import Formal.SHIGURE.Part5.Transport.RecordKeepTest
 import Formal.SHIGURE.Part5.Transport.RecordLift
 import Formal.SHIGURE.Part5.Transport.RecordObservation
 import Formal.SHIGURE.Part5.Transport.RecordProjections
+import Formal.SHIGURE.Part5.Transport.RecordRelation
 import Formal.SHIGURE.Part5.Transport.RecordScalars
+import Formal.SHIGURE.Part5.Transport.RecordSquare
 import Formal.SHIGURE.Part5.Transport.RecordTensor
 import Formal.SHIGURE.Part5.Transport.RecordWitness
 
