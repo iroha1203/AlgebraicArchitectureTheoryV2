@@ -67,11 +67,11 @@ theorem duplicate :
 theorem constant_after_flip :
     ¬ IsIso (arrow (fun _ => false)) ∧
       Function.Bijective (Ariadne.precompLift (Total.projection _ (native Unit))
-        (Native.canonical reading flip).lift.hom (Z := reading) (arrow (fun _ => false))) :=
-  ⟨not_exact, (Native.canonical reading flip).bijective reading _⟩
+        (Native.canonical reading flip).lift.hom (Z := (Native.canonical reading flip).target) (arrow (fun _ => false))) :=
+  ⟨not_exact, (Native.canonical reading flip).bijective _ _⟩
 
 /-- 値表示を等式で同定したときの元の計算。 -/
-private theorem frame_value (x y : Structure values) (e : x = y)
+theorem frame_value (x y : Structure values) (e : x = y)
     (s : values.SortType) (v : x.carrier s) :
     Values.point (eqToIso (congrArg (Values.mk base.lang) e)).hom ⟨s,v⟩ =
       ⟨s,cast (congrArg (fun a => a.carrier s) e) v⟩ := by

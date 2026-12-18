@@ -8,6 +8,8 @@ import Formal.SHIGURE.Part1.FixedModels
 
 観測は第2章の観測付きモデルの表示と同様に、値 sort への原始写像として扱う。
 観測した入力の添字と宣言名を分離し、同じ宣言を複数の入力で読めるようにする。
+係数を含む等式も値 sort の定数と演算を使う正の式として書く。外部の係数等式を
+状態署名だけに射影すると結論が真に置き換わるため、その射影は受け取らない。
 Law の導出可能性と宣言支持の包含は命題である。外部の報告元はここに含めない。
 -/
 
@@ -19,6 +21,8 @@ open CategoryTheory
 structure Vocabulary (I : Type u) where
   /-- 原始宣言と Law の表示。 -/
   P : PrimitivePresentation.{u}
+  /-- 値 sort を含む署名で、全ての結論が正の式に展開されている。 -/
+  expanded (i : P.laws.LawName) : P.coefficientWriting i = none
   /-- 値の演算と定数の署名。 -/
   V : Signature.{u}
   /-- 値の宣言を元の署名に含める。 -/
@@ -37,6 +41,11 @@ structure Vocabulary (I : Type u) where
 
 namespace Vocabulary
 variable {I : Type u} {a b c : Vocabulary I}
+
+/-- 表示の正の式は元の宣言の結論そのものである。 -/
+theorem conclusion (a : Vocabulary I) (i : a.P.laws.LawName) :
+    a.P.declaredConclusion i = .native (a.P.laws.statement i).conclusion := by
+  rw [PrimitivePresentation.declaredConclusion, a.expanded]
 
 /-- 同種の宣言間の型付き対応。必須 Law に限り翻訳後の導出を要求する。 -/
 structure Hom (a b : Vocabulary I) where

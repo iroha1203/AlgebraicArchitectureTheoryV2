@@ -74,7 +74,7 @@ def data : Structure values where
 
 /-- 一つの量の値グラフを読む底。 -/
 def base : Base (fun _ : Unit => ℤ) where
-  lang := ⟨presentation, values, inclusion, fun _ => false, fun _ => true, fun _ => rfl,
+  lang := ⟨presentation, fun _ => rfl, values, inclusion, fun _ => false, fun _ => true, fun _ => rfl,
     Unit, fun _ => .quantity ()⟩
   data := data
   fixed _ := rfl
