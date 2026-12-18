@@ -10,8 +10,9 @@ universe u v w t r z
 open CategoryTheory HomologicalComplex CountableTower CountableTower.Tower
 namespace Test
 
-/-- The second column of an incoming differential would solve the
-alternating shift equation of Appendix C.4. -/
+/-- Since the product differential vanishes, the first component of a
+primitive for the difference would solve (13.4) for the alternating
+sequence of Proposition 13.7. -/
 theorem not_hit (i : ℤ) :
     ¬ ∃ t, homologyMap (limitToTotal levels twice) i t =
       project _ i (alternatingPair i) := by
