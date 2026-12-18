@@ -136,5 +136,21 @@ import Formal.SHIGURE.Part5.Transport.ModeRow
 import Formal.SHIGURE.Part5.Transport.ModeSquare
 import Formal.SHIGURE.Part5.Transport.ModeTheory
 import Formal.SHIGURE.Part5.Transport.ModeTransport
+import Formal.SHIGURE.Part5.Transport.ModeDomain
+import Formal.SHIGURE.Part5.Transport.ModeDomainComposition
+import Formal.SHIGURE.Part5.Transport.ModeDomainInputs
+import Formal.SHIGURE.Part5.Transport.ModeDomainRow
+import Formal.SHIGURE.Part5.Transport.ModeDomainTheory
+import Formal.SHIGURE.Part5.Transport.ModeDomainWriting
+import Formal.SHIGURE.Part5.Transport.ModeFixedDomain
+import Formal.SHIGURE.Part5.Transport.ModeFixedTensor
+import Formal.SHIGURE.Part5.Transport.ModePermissionTest
+import Formal.SHIGURE.Part5.Transport.ModePositiveTest
+import Formal.SHIGURE.Part5.Transport.ModeSupportTest
+import Formal.SHIGURE.Part5.Transport.ModeTensor
+import Formal.SHIGURE.Part5.Transport.ModeTensorRow
+import Formal.SHIGURE.Part5.Transport.ModeTensorSupport
+import Formal.SHIGURE.Part5.Transport.ModeTensorTheory
+import Formal.SHIGURE.Part5.Transport.ModeTensorWriting
 
 /-! # 第V部　輸送・比較・診断 -/
