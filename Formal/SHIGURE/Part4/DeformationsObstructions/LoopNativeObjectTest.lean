@@ -10,6 +10,8 @@ universe u v w t r z
 open CategoryTheory DeclarationContext Chapter3.OmittedLaw
 namespace Native.Test
 
+/-- Orient the edge of the two-operation cover by the underlying Boolean
+order so the ordered correction criterion applies. -/
 local instance : LinearOrder primitiveCover.Index := inferInstanceAs (LinearOrder Bool)
 
 /-- Reassemble the two local models on the primitive cover and

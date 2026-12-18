@@ -9,6 +9,8 @@ universe u v w t r z
 open CategoryTheory DeclarationContext Chapter3.OmittedLaw
 namespace Native.Test
 
+/-- Use the Boolean order to choose the increasing pair of the split
+cover when comparing automorphisms through the equivalence. -/
 local instance mapTestOrder : LinearOrder primitiveCover.Index := inferInstanceAs (LinearOrder Bool)
 
 /-- The primitive-only model witnesses an object on the global side. -/
