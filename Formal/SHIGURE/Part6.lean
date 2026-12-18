@@ -77,5 +77,26 @@ import Formal.SHIGURE.Part6.OccurrenceIdentity.TradeoffSearch
 import Formal.SHIGURE.Part6.OccurrenceIdentity.UnaryClassification
 import Formal.SHIGURE.Part6.OccurrenceIdentity.UnarySpecialization
 import Formal.SHIGURE.Part6.OccurrenceIdentity.Undominated
+import Formal.SHIGURE.Part6.PartialPresentations.AffineCompletion
+import Formal.SHIGURE.Part6.PartialPresentations.AffineDeletion
+import Formal.SHIGURE.Part6.PartialPresentations.AffineExample
+import Formal.SHIGURE.Part6.PartialPresentations.CertificateExamples
+import Formal.SHIGURE.Part6.PartialPresentations.CoreExample
+import Formal.SHIGURE.Part6.PartialPresentations.Deletion
+import Formal.SHIGURE.Part6.PartialPresentations.EmptyOutput
+import Formal.SHIGURE.Part6.PartialPresentations.EntryTest
+import Formal.SHIGURE.Part6.PartialPresentations.FiniteCompletion
+import Formal.SHIGURE.Part6.PartialPresentations.FiniteWorld
+import Formal.SHIGURE.Part6.PartialPresentations.LawExample
+import Formal.SHIGURE.Part6.PartialPresentations.MinimalInconsistency
+import Formal.SHIGURE.Part6.PartialPresentations.Obstruction
+import Formal.SHIGURE.Part6.PartialPresentations.PartialExamples
+import Formal.SHIGURE.Part6.PartialPresentations.PresentationCompletion
+import Formal.SHIGURE.Part6.PartialPresentations.RecordFamily
+import Formal.SHIGURE.Part6.PartialPresentations.RowExample
+import Formal.SHIGURE.Part6.PartialPresentations.RowFilter
+import Formal.SHIGURE.Part6.PartialPresentations.TableTest
+import Formal.SHIGURE.Part6.PartialPresentations.World
+import Formal.SHIGURE.Part6.PartialPresentations.WorldEquivalence
 
 /-! # Part VI. Observation and repair -/
