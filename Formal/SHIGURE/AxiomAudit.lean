@@ -1,5 +1,6 @@
 import Formal.SHIGURE.AxiomAudit.Part4TensorGridLaws
 import Formal.SHIGURE.AxiomAudit.Part4TensorGrid
+import Formal.SHIGURE.AxiomAudit.Part4GeneralModels
 import Formal.SHIGURE.AxiomAudit.Part4SolutionQuery
 import Formal.SHIGURE.AxiomAudit.Part4SolutionTower
 import Formal.SHIGURE.AxiomAudit.Part4QueryMaps

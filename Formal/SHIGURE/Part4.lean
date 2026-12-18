@@ -2988,5 +2988,13 @@ import Formal.SHIGURE.Part4.FragmentsGlobalization.SolutionRecordTest
 import Formal.SHIGURE.Part4.FragmentsGlobalization.SolutionRecords
 import Formal.SHIGURE.Part4.FragmentsGlobalization.SolutionSameTest
 import Formal.SHIGURE.Part4.FragmentsGlobalization.SolutionTogether
+import Formal.SHIGURE.Part4.FragmentsGlobalization.GeneralDiagram
+import Formal.SHIGURE.Part4.FragmentsGlobalization.GeneralGlobal
+import Formal.SHIGURE.Part4.FragmentsGlobalization.GeneralLimit
+import Formal.SHIGURE.Part4.FragmentsGlobalization.GeneralOrder
+import Formal.SHIGURE.Part4.FragmentsGlobalization.GeneralParallelTest
+import Formal.SHIGURE.Part4.FragmentsGlobalization.GeneralReading
+import Formal.SHIGURE.Part4.FragmentsGlobalization.GeneralRecoveryTest
+import Formal.SHIGURE.Part4.FragmentsGlobalization.GeneralValid
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
