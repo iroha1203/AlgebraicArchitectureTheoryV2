@@ -399,6 +399,7 @@ import Formal.SHIGURE.AxiomAudit.Part3FinitePolynomialConditionalAffine
 import Formal.SHIGURE.AxiomAudit.Part6OccurrenceIdentity
 import Formal.SHIGURE.AxiomAudit.Part6ContextEquivalence
 import Formal.SHIGURE.AxiomAudit.Part6AuxiliaryAttributes
+import Formal.SHIGURE.AxiomAudit.Part6IntegerSmithNormalForm
 
 /-! # SHIGURE kernel audit entry point
 
