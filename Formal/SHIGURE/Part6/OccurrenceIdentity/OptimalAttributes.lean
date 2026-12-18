@@ -36,7 +36,7 @@ theorem separating_minimum
   have eq : products p b = (fun s => Setoid.ker (p s) ⊓ V.agreement s) :=
     funext fun s => joint_attributeCode _ _
   refine ⟨_, b, ?_, eq, fun _ => mk_out _, fun _ _ ha s => ?_⟩
-  · unfold Vocabulary.Separates
+  · rw [Vocabulary.separates_iff]
     rw [eq]
     exact ⟨h, fun _ => inf_le_right⟩
   · rw [mk_out]
@@ -58,7 +58,7 @@ theorem sound_minimum (h : V.Sound P θ) (hp : θ ≤ fun s => Setoid.ker (p s))
   let b := fun s => attributeCode (p s) (θ s)
   have eq : products p b = θ := funext fun s => joint_attributeCode_eq _ _ (hp s)
   refine ⟨_, b, ?_, eq, fun _ => mk_out _, fun _ _ ha s => ?_⟩
-  · unfold Vocabulary.SoundProduct
+  · rw [Vocabulary.soundProduct_iff]
     rwa [eq]
   · rw [mk_out]
     exact realized_lower ha s

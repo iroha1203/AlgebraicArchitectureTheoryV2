@@ -52,7 +52,7 @@ of the two entries by at least one attribute. -/
 theorem soundProduct_iff {U : Bool → Type*} (a : ∀ s, Bool → U s) :
     vocabulary.SoundProduct records initial a ↔
       a false false ≠ a false true ∨ a true false ≠ a true true := by
-  rw [Vocabulary.SoundProduct, Vocabulary.Sound, records.separated_iff_compatible,
+  rw [Vocabulary.soundProduct_iff, Vocabulary.Sound, records.separated_iff_compatible,
     ← not_and_or]
   constructor
   · rintro h ⟨h₀, h₁⟩

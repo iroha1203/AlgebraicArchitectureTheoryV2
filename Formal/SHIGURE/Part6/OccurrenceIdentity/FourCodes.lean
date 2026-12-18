@@ -14,6 +14,7 @@ open Point
 /-- All four occurrences, in the order of the table in Example 17.12. -/
 def table : List Point := [a, b, c, d]
 
+/-- Compare the values of a concrete column to decide its kernel relation. -/
 private def compareBy {Y : Type} [DecidableEq Y] (f : Point → Y) :
     DecidableRel (Setoid.ker f).r := fun x y => decEq (f x) (f y)
 

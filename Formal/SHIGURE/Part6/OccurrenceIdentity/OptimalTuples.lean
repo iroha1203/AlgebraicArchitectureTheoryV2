@@ -32,11 +32,11 @@ theorem realizes_sizes (c : Candidate (σ := σ) E) (hc : c ∈ I.eligible p d) 
     funext s
     apply Setoid.ext
     intro x y
-    rw [products, products, joint_iff, joint_iff]
+    rw [products_iff, products_iff]
     exact and_congr_right fun _ => ⟨fun h => congrArg ULift.down h, congrArg ULift.up⟩
   rw [(I.codes_sound p d c hc).2] at eq
   refine ⟨_, b, ?_, eq, fun _ => rfl⟩
-  unfold Vocabulary.SoundProduct
+  rw [Vocabulary.soundProduct_iff]
   rw [eq]
   exact ((I.mem_eligible p d c).mp hc).1
 

@@ -151,7 +151,7 @@ theorem no_soundProduct_iff :
     have he : products p a = θ := by
       funext s
       refine Setoid.ext fun x y => ?_
-      rw [products, joint_iff]
+      rw [products_iff]
       exact ⟨fun h => Quotient.exact h.2, fun h => ⟨hp s h, Quotient.sound h⟩⟩
     exact ⟨fun s => Quotient (θ s), a, show V.Sound P (products p a) from he.symm ▸ hs⟩
 

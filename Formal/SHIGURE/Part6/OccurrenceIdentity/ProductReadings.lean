@@ -30,6 +30,11 @@ variable {σ : Signature.{u}} {E : σ.SortType → Type u}
 def products (p : ∀ s, E s → W s) (a : ∀ s, E s → U s) (s) : Setoid (E s) :=
   joint (p s) (a s)
 
+/-- Access either component of the joint kernel in a specified sort. -/
+theorem products_iff (p : ∀ s, E s → W s) (a : ∀ s, E s → U s) (s) (x y : E s) :
+    (products p a s).r x y ↔ p s x = p s y ∧ a s x = a s y :=
+  joint_iff _ _ _ _
+
 namespace Vocabulary
 
 variable (V : Vocabulary (σ := σ) E) (P : System (σ := σ) E)
@@ -40,6 +45,13 @@ def Separates : Prop := P.Extends (products p a) ∧ products p a ≤ V.agreemen
 
 /-- Setting 17.9, retain the initial reading and satisfy all of Definition 17.4. -/
 def SoundProduct : Prop := V.Sound P (products p a)
+
+/-- The two conditions in the evaluation-only problem of Setting 17.9. -/
+theorem separates_iff :
+    V.Separates P p a ↔ P.Extends (products p a) ∧ products p a ≤ V.agreement := Iff.rfl
+
+/-- Test the entire joint kernel against the three conditions of Definition 17.4. -/
+theorem soundProduct_iff : V.SoundProduct P p a ↔ V.Sound P (products p a) := Iff.rfl
 
 variable {V P p a}
 
