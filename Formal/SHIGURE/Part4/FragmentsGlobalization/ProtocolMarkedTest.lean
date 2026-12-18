@@ -16,7 +16,7 @@ theorem local_only :
     Nonempty (Y (away 3)) ∧ IsEmpty (Y ℤ) :=
   ⟨fun n => ⟨(terminal _ n).symm 0⟩,⟨leftPoint⟩,⟨rightPoint⟩,empty_integral⟩
 
-/-- The chosen geometric points fail to glue even though they are actual
+/-- The chosen local sections fail to glue even though they are actual
 solutions on opens covering the base. -/
 theorem distinct_points :
     specOverMap fromThree.toIntAlgHom ≫ rightPoint ≠

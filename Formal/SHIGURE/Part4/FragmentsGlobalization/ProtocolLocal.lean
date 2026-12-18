@@ -14,7 +14,7 @@ variable (S : Type) [CommRing S]
 /-- The actual alternating fiber on an arbitrary affine test. -/
 abbrev Y := specOver (k := ℤ) S ⟶ scheme alternating
 
-/-- Identify geometric points with the solutions of Example 12.8. -/
+/-- Identify S-valued points with the solutions of Example 12.8. -/
 def read : Y S ≃ Lifts S :=
   (pointsEquiv alternating S).trans
     (Equiv.subtypeEquivRight fun c => by
