@@ -30,7 +30,7 @@ theorem directional [Fintype ι] (v : ι → k) :
     rw [← terms_unique a _ ((symmetric a p).nextTerm a p i) ((expands a p).nextTerm i),
       row_mul,row_X,aeval_X,add_dotProduct,smul_dotProduct,smul_dotProduct,
       single_one_dotProduct,smul_eq_mul,smul_eq_mul,← hp]
-    simp only [Terms.nextTerm]
+    rw [Terms.nextTerm_d]
     rw [add_comm,mul_comm ((terms a p).d v)]
 
 end SHIGURE.Mixed

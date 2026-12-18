@@ -24,6 +24,17 @@ def pairAt (u v x : ι → k) (i : ι) : Pair k := pack₂ (a i) (u i) (v i) (x 
 def tripleAt (u v w x y z t : ι → k) (i : ι) : Triple k :=
   pack₃ (a i) (u i) (v i) (w i) (x i) (y i) (z i) (t i)
 
+omit [CommRing k] in
+/-- Read the four components at a single coordinate. -/
+theorem pairAt_apply (u v x : ι → k) (i : ι) :
+    pairAt a u v x i = pack₂ (a i) (u i) (v i) (x i) := rfl
+
+omit [CommRing k] in
+/-- Read the eight components at a single coordinate. -/
+theorem tripleAt_apply (u v w x y z t : ι → k) (i : ι) :
+    tripleAt a u v w x y z t i =
+      pack₃ (a i) (u i) (v i) (w i) (x i) (y i) (z i) (t i) := rfl
+
 /-- Unbundled first, second and third coefficients, before imposing symmetry. -/
 structure Terms (ι : Type v) (k : Type u) where
   /-- Directional coefficient. -/
@@ -42,6 +53,13 @@ def pair (u v x : ι → k) : k := F.d x + F.b u v
 /-- The residual of Theorem 12.16 before the last correction. -/
 def residual (u v w x y z : ι → k) : k :=
   F.c u v w + F.b u z + F.b v y + F.b w x
+
+/-- Separate the first-order correction from the mixed coefficient. -/
+theorem pair_eq (u v x : ι → k) : F.pair u v x = F.d x + F.b u v := rfl
+
+/-- Each pair correction is coupled with the remaining direction. -/
+theorem residual_eq (u v w x y z : ι → k) :
+    F.residual u v w x y z = F.c u v w + F.b u z + F.b v y + F.b w x := rfl
 
 /-- Both substitutions, including all corrections, evaluate as claimed. -/
 structure Expands : Prop where

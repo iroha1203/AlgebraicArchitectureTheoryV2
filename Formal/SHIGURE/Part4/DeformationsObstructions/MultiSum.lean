@@ -16,10 +16,10 @@ variable {a p} {F G : Terms ι k}
 theorem empty_expands (a : ι → k) (r : k) : Expands a (C r) (empty ι k) := by
   constructor
   · intro u v x
-    simp only [aeval_C, pair_constant, pair, empty, add_zero]
+    simp only [aeval_C, pair_constant, pair_eq, empty_d, empty_b, add_zero]
     rfl
   · intro u v w x y z t
-    simp only [aeval_C, triple_constant, pair, residual, empty, add_zero]
+    simp only [aeval_C, triple_constant, pair_eq, residual_eq, empty_d, empty_b, empty_c, add_zero]
     rfl
 
 /-- Adding two polynomials adds their coefficients even after correcting the inputs. -/
@@ -28,11 +28,11 @@ theorem Expands.plus {q : MvPolynomial ι k} (h : F.Expands a p) (g : G.Expands 
   constructor
   · intro u v x
     rw [map_add,h.two,g.two,pack₂_add,map_add,pack₂_eq]
-    simp only [Terms.plus,pair,true_and]
+    simp only [plus_d,plus_b,pair_eq,true_and]
     ring
   · intro u v w x y z t
     rw [map_add,h.three,g.three,pack₃_add,map_add,pack₃_eq]
-    simp only [Terms.plus,pair,residual,true_and]
+    simp only [plus_d,plus_b,plus_c,pair_eq,residual_eq,true_and]
     exact ⟨by ring, by ring, by ring, by ring⟩
 
 end Terms

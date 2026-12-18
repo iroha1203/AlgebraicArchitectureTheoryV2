@@ -66,13 +66,13 @@ hypothesis handles the old factors. Swapping directions permutes the terms
 in which the new coordinate supplies one of those directions. -/
 theorem Symmetric.nextTerm (h : F.Symmetric) (i : ι) : (F.nextTerm a p i).Symmetric where
   swap u v := by
-    simp only [Terms.nextTerm]
+    rw [nextTerm_b,nextTerm_b]
     rw [h.swap u v, add_comm (F.d u * v i) (F.d v * u i)]
   left u v w := by
-    simp only [Terms.nextTerm]
+    simp only [nextTerm_c]
     rw [h.swap u v, h.left u v w, add_right_comm (F.b v u * w i) (F.b u w * v i)]
   right u v w := by
-    simp only [Terms.nextTerm]
+    simp only [nextTerm_c]
     rw [h.swap v w, h.right u v w, add_comm (F.b u v * w i) (F.b u w * v i)]
   first := (coordinate_form i (aeval a p)).sum (h.first.mulRight (a i))
   second v := ((h.first.mulRight (v i)).sum (coordinate_form i (F.d v))).sum
