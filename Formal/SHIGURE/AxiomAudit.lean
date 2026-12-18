@@ -1,5 +1,6 @@
 import Formal.SHIGURE.AxiomAudit.Part4TensorGridLaws
 import Formal.SHIGURE.AxiomAudit.Part4TensorGrid
+import Formal.SHIGURE.AxiomAudit.Part4RequestInjection
 import Formal.SHIGURE.AxiomAudit.Part4Request
 import Formal.SHIGURE.AxiomAudit.Part4LoopAbelian
 import Formal.SHIGURE.AxiomAudit.Part4LoopNative
