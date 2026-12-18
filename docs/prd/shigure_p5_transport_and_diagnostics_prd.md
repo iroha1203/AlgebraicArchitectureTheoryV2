@@ -1,4 +1,4 @@
-# SHIGURE Lean 形式化 PRD（第V部：輸送・比較・診断 + 付録C後半・付録D）
+# SHIGURE Lean 形式化 PRD（第V部：輸送・比較・診断 + 付録C（C.5–C.7）・付録D）
 
 | 項目 | 内容 |
 | --- | --- |
@@ -20,7 +20,7 @@
 
 ## 2. 現状診断
 
-- 数学本文 `docs/aat/algebraic_geometric_theory/` において、第V部（第14–16章、2,179 行）、付録 C 後半（C.5–C.7、170 行）、および付録 D（D.1–D.6、261 行）は、第I–IV部の構造・モデル・宣言被覆・係数変更・モジュライ商スタック $[X_{\boldsymbol n}/G_{\boldsymbol n}]$・条件付き変更族 $\mathcal F^\partial_{a,H,V}$・アリアドネ相対複体・Tor と交差の増分（命題 C.10）・Čech 障害の上に、以下を構成する：
+- 数学本文 `docs/aat/algebraic_geometric_theory/` において、第V部（第14–16章、2,179 行）、付録 C（C.5–C.7、170 行）、および付録 D（D.1–D.6、261 行）は、第I–IV部の構造・モデル・宣言被覆・係数変更・モジュライ商スタック $[X_{\boldsymbol n}/G_{\boldsymbol n}]$・条件付き変更族 $\mathcal F^\partial_{a,H,V}$・アリアドネ相対複体・Tor と交差の増分（命題 C.10）・Čech 障害の上に、以下を構成する：
   - **第14章（reading と係数に沿う輸送）**：複製・テンソル・有限局所自由多項式の 3 方式での理論引き戻しと係数変更の自然同型 $\chi_{b,u,A}:B_bu^*A\xrightarrow{\sim}u^*B_bA$、完全な reading に対する強い opcartesian 輸送 $e_!\dashv e^*$ と図式・記録・合成整合、単一可変 sort 出力の多重線形等式理論に対するテンソル拡張・スカラー制限随伴 $B_b\dashv U_b$ および理論解釈左随伴 $L_u^R\dashv u_R^*$ と混合比較、条件付き解族 $\mathcal F^\partial_{a,H,V}$ の輸送と圏同値判定（完全 reading・protocol 辺忘却・多項式制約係数変更への適用）、ならびに線形定義域の交差増分（命題 C.10 接続）・部分操作値降下の Tor 判定・平坦変更での交換性。
   - **第15章（生成比較と正規化）**：第14章の随伴正方形から生成する Beck–Chevalley mate $\alpha:D\Rightarrow V$ と正方形合成・非可逆混合例、冪等射・Karoubi 圏 $\mathrm{Kar}(\mathcal E)$・正規化分解 $\beta=d\alpha$、冪等付き比較圏と正規化関手 $\mathcal N$、中心化群積から作る群準同型 $r:G\to Q$ による適合性反映と右 $L$-torsor 持ち上げ分類、群切断ずれと非可逆変更の矢印圏 core 2-ファイバー、同型比較の端点観測核分類 $\Psi:K/L\xrightarrow{\sim}K_Y$、および自然性の非自動性反例。
   - **第16章（診断の族と障害の比較）**：有限支持と Law 値診断複体 $D_q^\bullet$・原始セル比較からのコチェイン写像 $F_m$・宣言被覆細分構成、写像錐と 2 段階比較の 6 項完全列・相殺写像、順像係数複体 $P^\bullet$ と局所ファイバー適合空間 $\mathscr R$・連結射 $\tau$ の 5 項完全列、有限根スキーム上の小 étale 層複体 $\mathscr D_B^\bullet$ と値の合流 Mayer–Vietoris 列、原始生成元と関係から作る局所 $M$-torsor 不一致の可視閉路零性反映、双対完全ペアリング・有限 Hilbert 複体上の Hodge 分解と最小残差、写像錐による指定補正の持ち上げと残差、支持を保つ基本変形（三角形追加・辺分割再三角形化・両逆パターン復元）の明示的鎖ホモトピー同値、実セル交差による Mayer–Vietoris 列と大域一次比較の蛇の補題分類、Source 別全組複体の $H^1$ 消滅、構成可能な診断次元の実現と pseudo-coherent 導来ファイバーとの対比、整数修復行列と元比較を保持する有限素数冪零性反映、ならびに原始自己準同型のスペクトル根診断と商スタック降下・モノドロミーによる根の選択。
@@ -120,7 +120,7 @@ Formal/
 ### AC-01: 第14章 14.1（設定 14.1・定理 14.2・例 14.3）
 
 - **設定 14.1（比較する入力）**：理論解釈 $u:\mathbb T\to\mathbb T'$、翻訳支持を含む文脈対、実現方式 $\sigma$、可換環射 $b:R\to R'$、reading データ（読み取る宣言・入力組族、観測写像 $o_A:X_s(A)\to O$、Law 値指定）、観測値域変更 $v:O\to O'$、閉文脈制限、一般 reading 射（$o'_{FA}h_A=vo_A$）、および観測された Atom 事実（翻訳項の値グラフと内部原始操作出現の区別、存在式 witness の保持）を定義する（`Part1` 定理 2.4・`Part2` 第 4 章 $B_b$・`Part3` 設定 7.1 接続）。
-- **定理 14.2（理論引き戻しと実現・観測の整合）**：(1) 複製方式（局所分裂実現・正の式解釈・貼り合わせ同型 $\phi_{ij}$ 整合）、(2) テンソル方式（テンソル式翻訳・部分加群包含の単射性保持と交差/核の係数変更交換性・生成元表示 $R^{m_s}/K_s$ の明示比較・有限局所自由担体の貼り合わせ）、(3) 有限局所自由多項式方式（多項式項翻訳・全係数代数上の多項式恒等式・基底変更降下）の 3 方式で、原始担体から自然同型 $\chi_{b,u,A}:B_bu^*A\xrightarrow{\sim}u^*B_bA$ を構成し、全域操作・量・指定定義域と部分操作・Law 評価・Atom 観測の保存、恒等および 2/3 段階合成整合、ならびに native からの実現関手に対する自然同型 $\mathrm{Real}_{\sigma,R}(u^*A)\cong u^*\mathrm{Real}_{\sigma,R}(A)$（テンソル方式は命題 4.10 の普遍入力条件）を証明する。
+- **定理 14.2（理論引き戻しと実現・観測の整合）**：(1) 複製方式（局所分裂実現・正の式解釈・貼り合わせ同型 $\phi_{ij}$ 整合）、(2) テンソル方式（テンソル式翻訳・部分加群包含の単射性保持と交差/核の係数変更交換性［分裂定義域の名前対応による自動充足を含む］・生成元表示 $R^{m_s}/K_s$ の明示比較・有限局所自由担体の貼り合わせ）、(3) 有限局所自由多項式方式（全域操作の多項式項翻訳・翻訳後の次数を許容する対象クラス・全係数代数上の多項式恒等式・基底変更降下）の 3 方式で、原始担体から自然同型 $\chi_{b,u,A}:B_bu^*A\xrightarrow{\sim}u^*B_bA$ を構成し、全域操作・量・指定定義域と部分操作・Law 評価・環値残差・Atom 観測の保存（可逆対応での反映含む）、恒等および 2/3 段階合成整合、ならびに native からの実現関手に対する自然同型 $\mathrm{Real}_{\sigma,R}(u^*A)\cong u^*\mathrm{Real}_{\sigma,R}(A)$（テンソル方式は命題 4.10 の普遍入力条件）を証明する。
 - **例 14.3（定義域と情報の変化）**：$2\mathbb Z\hookrightarrow\mathbb Z$ に $\mathbb Z\to\mathbb F_2$ をテンソルすると零写像になり単射性も核交換性も破れること、および $2:\mathbb Z\to\mathbb Z$ が $\mathbb Q$ への係数拡張で同型になることにより係数拡張関手が一般に圏同値でないことを証明する。
 
 ### AC-02: 第14章 14.2–14.3 前半（構成 14.4・定理 14.5・系 14.5a・命題 14.6）
@@ -138,7 +138,7 @@ Formal/
 
 ### AC-04: 第14章 14.4–14.5（例 14.7・例 14.8・設定 14.9・定理 14.10・系 14.10a・構成 14.10b・構成 14.10c）
 
-- **例 14.7（名前・view・生成辺）**：(1) Atom 名全単射による完全輸送と合成、(2) lens の view 制限関手（GetPut・PutGet・PutPut の保存と $V=\{0,1\}, W=\{0\}$ での非含状態）、(3) protocol 生成グラフ制限と 2 点交換操作の辺忘却で定数写像が構造保存射となる非反映反例を証明する。
+- **例 14.7（名前・view・生成辺）**：(1) Atom 名全単射による完全輸送と合成、(2) lens の view 制限関手（GetPut・PutGet・PutPut の保存、および $V=\{0,1\}, W=\{0\}$ で取り除かれた view に対応する状態が関手の値に含まれないこと）、(3) protocol 生成グラフ制限と 2 点交換操作の辺忘却で定数写像が構造保存射となる非反映反例を証明する。
 - **例 14.8（台帳の公開量と係数）**：分割台帳 $R^2$ の $q(x,y)=x+y$・$\mathrm{apply}$・冪等射 $h(x,y)=(x+y,0)$（read と apply 保存）・$\mathrm{compact}$ の空語翻訳・環射 $b:R\to R'$ の可換正方形を証明する。
 - **設定 14.9（原始制約を運ぶデータ）**：意味圏関手 $F:\mathcal A\to\mathcal A'$・$a'=F(a)$・許容規則 $H,H'$ の間の 4 項目（(1) 記録と規則の輸送 $F_H:\mathcal B_H\to\mathcal B_{H'}$、(2) 端点比較 $\kappa_c^\partial:\partial'F_Hc\xrightarrow{\sim}F(\partial c)$ と固定図式輸送、(3) 比較不変な原始読み取りと有限演算による評価と $j(V)\subseteq V'$、(4) 宣言制限・係数変更可換式）を定義する。
 - **定理 14.10（reading と条件付き解族の輸送）**：設定 14.9 から $\partial=s,t$ 双方の関手 $F^\partial_{a,H,V}:\mathcal F^\partial_{a,H,V}\to\mathcal F^\partial_{Fa,H',V'}$ を構成し、評価輸送式 $\widetilde v'(F_Hc,F(\alpha)\kappa_c^\partial)=j\widetilde v(c,\alpha)$、固定図式・宣言制限・係数変更との整合、記録合成の自然同型 $F_H\mu_H\cong\mu_{H'}(F_H\times F_H)$、および $F_H,F$ 圏同値 + $Q_*,V$ 保存反映下での圏同値性（値写像 $j$ の単射性不要）を証明する。
@@ -186,7 +186,7 @@ Formal/
 ### AC-10: 第16章 16.3（構成 16.5・定理 16.6・例 16.7）
 
 - **構成 16.5（順像係数と局所ファイバー）**：細セルの $E_v,E_h,F_v,F_m,F_h$ 分類（退化面三辺の 3 パターン導出）、各粗セル上のファイバー $\Phi_c,\Gamma_e,\Psi_F$、順像係数系 $G(c),G(e),G(F)$ と係数射の整合性、順像係数複体 $P^\bullet$、および $\eta:C\to P$ と各次数単射 $\varepsilon:P\to C'$ による分解 $u=\varepsilon\eta$ を構成・証明する。
-- **定理 16.6（係数差と局所ファイバーの分解）**：退化部分複体 $L_\bullet$（$H_0(L)=0$）と双対短完全列 $0\to P\xrightarrow\varepsilon C'\to Q\to 0$、ブロック行列 $(A,B_0; V,D,0; 0,B,H)$ による $\kappa:\ker B\to\bigoplus_c H_1(\Phi_c)$ と自然同型 $H^1(Q)\cong\mathscr R=\ker\kappa^\vee$、連結射 $\tau(r)=[\lambda H]\in H^2(P)$ の明示式と代表独立性、5 項完全列、核等号 $\ker T=\ker a$ と余核短完全列 $0\to\operatorname{coker}a\to\operatorname{coker}T\to\ker\tau\to 0$、次元公式、同型必要十分条件、および連結・単点・$H^1(\Phi_c)=0$ 十分条件を証明する。
+- **定理 16.6（係数差と局所ファイバーの分解）**：退化部分複体 $L_\bullet$（$H_0(L)=0$）と双対短完全列 $0\to P\xrightarrow\varepsilon C'\to Q\to 0$、ブロック行列表示 $\partial_1=(A\ B_0),\ \partial_2=\begin{pmatrix}V&D&0\\0&B&H\end{pmatrix}$ による $\kappa:\ker B\to\bigoplus_c H_1(\Phi_c)$ と自然同型 $H^1(Q)\cong\mathscr R=\ker\kappa^\vee$、連結射 $\tau(r)=[\lambda H]\in H^2(P)$ の明示式と代表独立性、5 項完全列、核等号 $\ker T=\ker a$ と余核短完全列 $0\to\operatorname{coker}a\to\operatorname{coker}T\to\ker\tau\to 0$、次元公式、同型必要十分条件、および全 $\Phi_c,\Gamma_e$ が非空かつ連結・全 $\Psi_F$ が 1 点・全 $H^1(\Phi_c)=0$ の十分条件を証明する。
 - **例 16.7（局所ファイバーだけが増える場合）**：粗側 1 点・細側無面三角形・全退化辺における $\Phi_c, P, \mathscr R=\mathbb Q, \tau=0$ と余核一致を証明する。
 
 ### AC-11: 第16章 16.5（構成 16.12・定理 16.13・例 16.14）
@@ -219,7 +219,7 @@ Formal/
 - **補題 C.4（整数多項式による分母とねじれの上界）**：整数基底付き有限自由有界複体 $C^\bullet$ に対し、$h_n(z)=0\iff z\in\operatorname{im}d^{n-1}_{\mathbb R}\iff[z]\in\operatorname{Tor}H^n(C)$ を証明し、$g_n=\det'(A^\top A)\in\mathbb Z_{>0}$（空積 $1$）と整数多項式 $Q(t)$ から $u=A^\top Q(P)z$ を構成して $Au=g_nz$、既約分母の $g_n$ 整除、$g_n\operatorname{Tor}H^n(C)=0$、および標準内積での最小ノルム解性を証明する。
 - **定理 C.5（有限個の素数冪による整数修復判定）**：任意の整数コサイクル $z\in Z^n$ に対する整数修復存在と「$h_n(z)=0$ かつ $\forall p^\alpha\parallel g_n,\ [z\bmod p^\alpha]=0\in H^n(C\otimes\mathbb Z/p^\alpha\mathbb Z)$」（$g_n=1$ の空条件含む）との同値、中国剰余定理による合同解からの実整数解復元、および節末の $A=(1,1)^\top$ 例（$g_n=2$ かつ無ねじれ）を証明する。
 - **補題 C.6（直交射影と格子体積）**：正定値内積空間の全格子 $L$ と飽和部分格子 $M$（整数基底延長含む）に対し、直交射影像 $\pi L$ の全格子性、積公式 $\operatorname{vol}(L)=\operatorname{vol}(M)\operatorname{vol}(\pi L)$（零次元体積 $1$）、および有限指数部分格子 $M'\subseteq M$ の $\operatorname{vol}(M')=[M:M']\operatorname{vol}(M)$ を証明する。
-- **定理 C.7（ねじれと調和レギュレータの積公式）**：任意正定値内積の下で $\det'(\Delta_n)=\eta_{n-1}\eta_n$、交互積公式 $\prod_{n=0}^m\det'(\Delta_n)^{(-1)^{n+1}n}=\prod R_n^{2(-1)^n}\prod t_n^{2(-1)^{n-1}}\prod\nu_n^{2(-1)^{n+1}}$、正規直交基底時の $\nu_n=1$・正整数性、および標準内積での $g_n=t_n^2\operatorname{vol}(B^n_{\mathrm{sat}})^2\operatorname{vol}(Z^{n-1})^2$ と $t_n^2\mid g_n,\ |T^n|\le\sqrt{g_n}$ を証明する。
+- **定理 C.7（ねじれと調和レギュレータの積公式）**：$C^n=0\ (n<0,\ n>m)$ と任意正定値内積の下で $\det'(\Delta_n)=\eta_{n-1}\eta_n$、交互積公式 $\prod_{n=0}^m\det'(\Delta_n)^{(-1)^{n+1}n}=\prod_{n=0}^m R_n^{2(-1)^n}\prod_{n=1}^m t_n^{2(-1)^{n-1}}\prod_{n=0}^m\nu_n^{2(-1)^{n+1}}$（範囲外 $1$・一般有界複体の次数シフト適用含む）、正規直交基底時の $\nu_n=1$・正整数性、および標準内積での $g_n=t_n^2\operatorname{vol}(B^n_{\mathrm{sat}})^2\operatorname{vol}(Z^{n-1})^2$ と $t_n^2\mid g_n,\ |T^n|\le\sqrt{g_n}$ を証明する。
 - **例 C.8（規格化の二つの確認）**：(1) 2 項複体 $[\mathbb Z\xrightarrow m\mathbb Z]$（$m\ne 0$）での両辺 $=m^2$、(2) 無面向き付き三角形での $\eta_0=9, R_0=\sqrt 3, R_1=1/\sqrt 3, g_1=9$ と既約分母 $3$ を証明する。
 - **命題 C.9（周期が与える量的な分離）**：双対整数チェイン複体 $C_n^\vee$ と $H_n(C^\vee)/\operatorname{Tor}$ 基底 $c_1,\ldots,c_\beta$・$L=\max_i\|c_i\|_*$ に対し、$\beta>0$ で全整数コサイクル $z$ が $h_n(z)=0$ または $\|h_n(z)\|\ge L^{-1}$ を満たし、$\beta=0$ で全 $h_n(z)=0$ であることを証明する。
 
@@ -234,7 +234,7 @@ Formal/
 - **補題 D.1（有限根スキームの茎と基底変更）**：小 étale site 上の定数層 $\underline\Lambda$・幾何点茎・厳密局所環 $A^{\mathrm{sh}}$ を構成し、アフィン $B=\mathrm{Spec}\,A$ と $f_1,\ldots,f_m\in A$ に対する $Z=\mathrm{Spec}\,A[z]/\prod_{i=1}^m(z-f_i)$（$m=0$ で空スキーム）について、任意の診断係数環 $\Lambda$・任意の幾何点 $\bar b:\mathrm{Spec}\,\Omega\to B$ での自然同型 $(p_*\underline\Lambda)_{\bar b}\cong\Lambda^{\{f_1(\bar b),\ldots,f_m(\bar b)\}}$、任意射 $g:B'\to B$ の基底変更同型 $g^{-1}p_*\underline\Lambda\cong p'_*\underline\Lambda$、部分族閉埋込みと値集合制限の可換性、および $A=k[\epsilon]/(\epsilon^2)$ の $0,\epsilon$ による重複・冪零厚み除去を証明する。
 - **付録 D.2（チャートの比較）**：同じ読み出しを持つアフィンチャートの重なり上の基底変更同型の三重コサイクル整合と根の層・診断複体の大域貼り合わせを証明する。
 - **構成 16.8（原始的な正則読み出しと根スキーム）**：第 6 章実現族アフィンチャート $B=\mathrm{Spec}\,A$・有限支持 $S_\sigma$・正則スカラー読み出し $f_{\ell,s}\in A$（トレース基底変更不変性含む）から $Z_{\sigma,\ell}, p_{\sigma,\ell}$ と小 étale 層複体 $\mathscr D_B^\bullet$（$d^2=0$）を構成する。
-- **定理 16.9（実現族上の診断と茎）**：任意幾何点での茎 $(\mathscr D_B)_{\bar b}$ と定義 16.1 の Law 値診断複体の自然同型、任意基底変更 $g^{-1}\mathscr D_B\cong\mathscr D_{B'}$ の微分・比較整合、およびアフィン空間からの引き戻し・同値分割局所閉部分スキーム上の体係数一定次元性を証明する。
+- **定理 16.9（実現族上の診断と茎）**：任意幾何点での茎 $(\mathscr D_B)_{\bar b}$ と定義 16.1 の Law 値診断複体の自然同型、任意基底変更 $g^{-1}\mathscr D_B\cong\mathscr D_{B'}$ の微分・比較整合、固定ラベルでの平坦診断係数変更 $H^n(D)\otimes_\Lambda\Lambda'\cong H^n(D\otimes_\Lambda\Lambda')$、およびアフィン空間からの引き戻し・同値分割局所閉部分スキーム上の体係数一定次元性を証明する。
 - **命題 16.10（値の合流による完全列）**：合流ブロック $U=K_a\cup K_b,\ I=K_a\cap K_b$ の短完全列 $0\to C^\bullet(U;\Lambda)\xrightarrow r C^\bullet(K_a;\Lambda)\oplus C^\bullet(K_b;\Lambda)\xrightarrow\rho C^\bullet(I;\Lambda)\to 0$、$H^1(r)$ 同型 $\iff(H^0(\rho)$ 全射 $\land H^1(\rho)=0)$、および 3 値以上同時合流の有限 Mayer–Vietoris 交代複体と順序独立性を証明する。
 - **例 16.11（台帳の意味保存族と診断の跳躍）**：$B=\mathrm{Spec}\,k[t]$ 上の分割台帳意味同型族 $h_t(x,y)=(x,y+tx)$ における (1) $t\ne 0\ (H^1=0)$ から $t=0\ (H^1\cong\Lambda)$ への増加跳躍と $H^0(\rho)$ 余核、(2) $t\ne 0\ (\dim=2)$ から $t=0\ (\dim=1)$ への減少跳躍と対角 $H^1(r)$・非零 $H^1(\rho)$ を証明する。
 
@@ -249,8 +249,8 @@ Formal/
 ### AC-19: 付録 D.5–D.6 + 第16章 16.13（補題 D.6・構成 D.7・定理 D.8・命題 D.9・例 D.10・構成 16.31・定理 16.32）
 
 - **補題 D.6（一般の有限根スキーム）**：任意スキーム $B$ 上のモニック多項式 $P(z)\in\Gamma(B,\mathcal O_B)[z]$（$P=1$ 許容）と $Z=\mathrm{Spec}_B(\mathcal O_B[z]/(P))$ に対し、厳密局所環 $A^{\mathrm{sh}}$ 上の有限自由代数 $E=A^{\mathrm{sh}}[z]/(P)$ での冪等元一意持ち上げ（$e^2-e=0$ の Jacobian $(2e-1)^2=1$）による茎同型 $(p_*\underline\Lambda)_{\bar b}\cong\Lambda^{\{a\in\Omega\mid P_{\bar b}(a)=0\}}$、任意基底変更可換性、および $Q\mid P$ 閉埋込み制限可換性を証明する。
-- **構成 D.7・構成 16.31（原始自己準同型のスペクトル根診断）**：第 6 章有限局所自由実現族上の原始自己準同型 $A_{\ell,s}$ からの $P_{\sigma,\ell}(z)=\prod_{s\in S_\sigma}\det(z1-A_{\ell,s})$（階数 0・空支持で $1$）・$Z_{\sigma,\ell}$ と小 étale 層複体 $\mathscr D_{\mathrm{sp}}^\bullet$ を構成する。
-- **定理 D.8・定理 16.32 前半（スペクトル診断の茎・基底変更・商スタックへの降下）**：各幾何点での相異なる固有値和集合上の関数複体復元、任意基底変更 $g^{-1}\mathscr D_{\mathrm{sp},B}\cong\mathscr D_{\mathrm{sp},B'}$、式 (6.4) 右作用の共役不変性による商スタック $[X_{\boldsymbol n}/G_{\boldsymbol n}]$（滑らかな試験スキームと étale 被覆の site）上の層複体への降下と引き戻し一致、および D.5 末尾の非不変成分 $A_{11}$ 反例 vs 不変量 $\varphi(Av)$ を証明する。
+- **構成 D.7（原始自己準同型のスペクトル診断）・構成 16.31（原始操作からのスペクトル根診断）**：第 6 章有限局所自由実現族上で、原始単項線形演算および多重線形演算の 1 引数以外を 0 項生成切断に固定した単項線形写像の合成・和・スカラー倍から得る原始自己準同型 $A_{\ell,s}$ に対し、$P_{\sigma,\ell}(z)=\prod_{s\in S_\sigma}\det(z1-A_{\ell,s})$（階数 0・空支持で $1$）・$Z_{\sigma,\ell}$ と小 étale 層複体 $\mathscr D_{\mathrm{sp}}^\bullet$ を構成する。
+- **定理 D.8（スペクトル診断の茎・基底変更・降下）・定理 16.32 前半（茎・基底変更・商スタックへの降下）**：各幾何点での相異なる固有値和集合上の関数複体復元、任意基底変更 $g^{-1}\mathscr D_{\mathrm{sp},B}\cong\mathscr D_{\mathrm{sp},B'}$、式 (6.4) 右作用の共役不変性による商スタック $[X_{\boldsymbol n}/G_{\boldsymbol n}]$（滑らかな試験スキームと étale 被覆の site）上の層複体への降下と引き戻し一致（不変スカラー読み出しの構成 16.8 を $1\times 1$ 自己準同型として降下させる場合を含む）、および D.5 末尾の非不変成分 $A_{11}$ 反例 vs 不変量 $\varphi(Av)$ を証明する。
 - **命題 D.9・定理 16.32 後半（大域的な根の選択）**：幾何基点付き連結基底 $U$ 上の有限 étale $R\to U$ と冪零イデアル定義の閉埋込み $R\hookrightarrow Z_U$（$Z_U$ 有限 étale なら $R=Z_U$）に対し、番号付け $\mathfrak S_r$-torsor $W\to U$・モノドロミー作用・大域切断 $U\to R$ と固定点の一対一対応・置換加群局所系 $\Lambda^E$、および D.6 末尾の反例（$U=\mathrm{Spec}\,k[\epsilon]/(\epsilon^2)$ 上の $z^2-\epsilon$ は全幾何点で 1 根だが大域切断・有限 étale $R$ 不存在）を証明する。
 - **例 D.10（分裂する二根と交換される二根）**：$\operatorname{char}k\ne 2$・$U=\mathrm{Spec}\,k[t,t^{-1}]$ での $z(z-t)$（大域 2 切断・自明モノドロミー）vs $z^2-t$（連結有限 étale 2 重被覆・交換モノドロミー・付値矛盾による大域切断不存在）、$\mathbb A_k^1$ 延長の $t=0$ 単一根、および診断係数で $2$ 可逆時の不変/反対称直和分解・不変部分完全性 vs $\Lambda=\mathbb F_2$ での和写像非完全性、ならびに幾何標数 $2$ との区別を証明する。
 
