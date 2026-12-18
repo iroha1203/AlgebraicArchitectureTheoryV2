@@ -30,7 +30,12 @@ import Formal.SHIGURE.Part5.Transport.TensorDomains
 import Formal.SHIGURE.Part5.Transport.TensorGraph
 import Formal.SHIGURE.Part5.Transport.TensorGraphChange
 import Formal.SHIGURE.Part5.Transport.TensorLocus
+import Formal.SHIGURE.Part5.Transport.TensorMixedExample
+import Formal.SHIGURE.Part5.Transport.TensorMixedModel
+import Formal.SHIGURE.Part5.Transport.TensorMixedTerm
 import Formal.SHIGURE.Part5.Transport.TensorNamed
+import Formal.SHIGURE.Part5.Transport.TensorPairGraphs
+import Formal.SHIGURE.Part5.Transport.TensorPairValues
 import Formal.SHIGURE.Part5.Transport.TensorStage
 import Formal.SHIGURE.Part5.Transport.TensorStageExamples
 import Formal.SHIGURE.Part5.Transport.TensorStagePair
@@ -232,6 +237,27 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Transport.tensor_locus,
   SHIGURE.Transport.tensorLocusEquiv,
   SHIGURE.Transport.tensor_locus_graph,
+  SHIGURE.Transport.TensorClause.Mixed.unpack,
+  SHIGURE.Transport.TensorClause.Mixed.mixed_iff,
+  SHIGURE.Transport.TensorClause.Mixed.unique,
+  SHIGURE.Transport.TensorClause.Mixed.product_iff,
+  SHIGURE.Transport.TensorClause.Mixed.graph_test,
+  SHIGURE.Transport.TensorClause.Mixed.rational,
+  SHIGURE.Transport.TensorClause.Mixed.carriers,
+  SHIGURE.Transport.TensorClause.Mixed.single,
+  SHIGURE.Transport.TensorClause.Mixed.combine,
+  SHIGURE.Transport.TensorClause.Mixed.productMap,
+  SHIGURE.Transport.TensorClause.Mixed.model,
+  SHIGURE.Transport.TensorClause.Mixed.multiply_apply,
+  SHIGURE.Transport.TensorClause.Mixed.parallel_graph,
+  SHIGURE.Transport.TensorClause.Mixed.target,
+  SHIGURE.Transport.TensorClause.Mixed.source,
+  SHIGURE.Transport.TensorClause.Mixed.two,
+  SHIGURE.Transport.TensorClause.Mixed.two_sorts,
+  SHIGURE.Transport.TensorClause.Mixed.names,
+  SHIGURE.Transport.TensorClause.Mixed.multiply,
+  SHIGURE.Transport.TensorClause.Mixed.mixed,
+  SHIGURE.Transport.TensorClause.Mixed.translation,
   SHIGURE.Transport.tensor_named_relation_iff,
   SHIGURE.Transport.tensor_named_graph_iff,
   SHIGURE.Transport.tensor_named_split_relation,
@@ -242,6 +268,11 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Transport.extendTensorDiagramAt,
   SHIGURE.Transport.tensorNamedIso,
   SHIGURE.Transport.tensorNamedIso_onSort,
+  SHIGURE.Transport.TensorClause.tensorPairs,
+  SHIGURE.Transport.TensorClause.map_baseChange_bilinear,
+  SHIGURE.Transport.TensorClause.tensorPairs_diagonal,
+  SHIGURE.Transport.TensorClause.diagonal,
+  SHIGURE.Transport.TensorClause.diagonal_eval,
   SHIGURE.Transport.TensorClause.Stage,
   SHIGURE.Transport.TensorClause.Stage.of_flat,
   SHIGURE.Transport.TensorClause.Stage.model,

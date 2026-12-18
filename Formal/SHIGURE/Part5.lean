@@ -77,7 +77,12 @@ import Formal.SHIGURE.Part5.Transport.TensorDomains
 import Formal.SHIGURE.Part5.Transport.TensorGraph
 import Formal.SHIGURE.Part5.Transport.TensorGraphChange
 import Formal.SHIGURE.Part5.Transport.TensorLocus
+import Formal.SHIGURE.Part5.Transport.TensorMixedExample
+import Formal.SHIGURE.Part5.Transport.TensorMixedModel
+import Formal.SHIGURE.Part5.Transport.TensorMixedTerm
 import Formal.SHIGURE.Part5.Transport.TensorNamed
+import Formal.SHIGURE.Part5.Transport.TensorPairGraphs
+import Formal.SHIGURE.Part5.Transport.TensorPairValues
 import Formal.SHIGURE.Part5.Transport.TensorStage
 import Formal.SHIGURE.Part5.Transport.TensorStageExamples
 import Formal.SHIGURE.Part5.Transport.TensorStagePair
