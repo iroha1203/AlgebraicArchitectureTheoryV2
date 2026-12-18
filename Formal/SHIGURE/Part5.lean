@@ -192,5 +192,16 @@ import Formal.SHIGURE.Part5.Transport.RecordScalars
 import Formal.SHIGURE.Part5.Transport.RecordSquare
 import Formal.SHIGURE.Part5.Transport.RecordTensor
 import Formal.SHIGURE.Part5.Transport.RecordWitness
+import Formal.SHIGURE.Part5.Transport.ScalarAdjunction
+import Formal.SHIGURE.Part5.Transport.ScalarConstant
+import Formal.SHIGURE.Part5.Transport.ScalarHom
+import Formal.SHIGURE.Part5.Transport.ScalarLaws
+import Formal.SHIGURE.Part5.Transport.ScalarLift
+import Formal.SHIGURE.Part5.Transport.ScalarQuantity
+import Formal.SHIGURE.Part5.Transport.ScalarRestriction
+import Formal.SHIGURE.Part5.Transport.ScalarShape
+import Formal.SHIGURE.Part5.Transport.ScalarSwap
+import Formal.SHIGURE.Part5.Transport.ScalarTest
+import Formal.SHIGURE.Part5.Transport.ScalarUnit
 
 /-! # 第V部　輸送・比較・診断 -/
