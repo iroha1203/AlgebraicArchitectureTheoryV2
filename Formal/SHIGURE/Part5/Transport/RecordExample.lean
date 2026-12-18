@@ -24,7 +24,7 @@ def number : Index ⥤ Type where
   map_comp _ _ := rfl
 
 /-- 一頂点の図式に値を記録する。 -/
-abbrev numbers := Diagram.projection row.projection (Discrete Unit) ⋙ number
+abbrev numbers := Witnesses.points (Diagram.projection row.projection (Discrete Unit) ⋙ number)
 
 /-- 量の指定入力 1 とその表示値 1。 -/
 def source : numbers.Elements :=

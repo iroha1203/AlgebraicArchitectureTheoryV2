@@ -17,12 +17,12 @@ noncomputable section
 namespace SHIGURE.Transport.Exact.Record
 
 variable {E : Type u} {B : Type v} [Category.{w} E] [Category.{z} B]
-  {p : E ⥤ B} {J : Type i} [Category.{j} J] (W : Diagram p J ⥤ Type r)
+  {p : E ⥤ B} {J : Type i} [Category.{j} J] (W : Witnesses.{_,_,r} (Diagram p J))
   {C : Type l} [Category.{m} C] {k k' : J}
 
 /-- 指定した位置の実現から値・事実などの観測を取り出す。 -/
 def observe (k : J) (R : E ⥤ C) : W.Elements ⥤ C :=
-  CategoryOfElements.π W ⋙ Diagram.vertex p k ⋙ R
+  W.forget ⋙ Diagram.vertex p k ⋙ R
 
 /-- 任意の辺を取り出す。比較射の成分はその辺を含む可換正方形になる。 -/
 def change (h : k ⟶ k') : W.Elements ⥤ Arrow E where

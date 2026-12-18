@@ -11,7 +11,7 @@ import Formal.SHIGURE.Part5.Transport.RecordWitness
 条件を、標準射による因子分解の前後で比較できる。
 
 witness を全て忘れる制限と、一部を残す制限を扱う。後者で残す成分の取り出しは
-自然変換で表し、その自然性から輸送された witness の一致を導く。
+比較射の保存で表し、同じ図式の上で輸送した証人を同型で比較する。
 -/
 
 open CategoryTheory CategoryTheory.Functor
@@ -57,11 +57,11 @@ end Diagram
 
 namespace Record
 
-variable {W : Diagram p J ⥤ Type r}
+variable {W : Witnesses.{_,_,r} (Diagram p J)}
 
 /-- 系14.5a で記録から指定した部分図式を取り出す射影。 -/
-abbrev subdiagram (W : Diagram p J ⥤ Type r) (ι : K ⥤ J) : W.Elements ⥤ Diagram p K :=
-  CategoryOfElements.π W ⋙ Diagram.restrict p ι
+abbrev subdiagram (W : Witnesses.{_,_,r} (Diagram p J)) (ι : K ⥤ J) : W.Elements ⥤ Diagram p K :=
+  W.forget ⋙ Diagram.restrict p ι
 
 variable (ι : K ⥤ J) (X : W.Elements) {b : B} {e : X.fst.base ≅ b} (F : FiberLift p e)
   {Z : W.Elements}
@@ -102,37 +102,45 @@ theorem factor_fixed {d : K ⥤ p.Fiber X.fst.base} {d' : K ⥤ p.Fiber Z.fst.ba
   exact fixed.trans (congrArg (fun u => u ≫ g)
     (Diagram.standard_identify ((subdiagram W ι).obj X) F a).symm)
 
-variable {V : Diagram p K ⥤ Type r}
+variable {V : Witnesses.{_,_,r} (Diagram p K)}
 
-/-- 系14.5a で残す witness を指定した射影。自然性により比較射も制限できる。 -/
-def restrict (ι : K ⥤ J) (ρ : W ⟶ Diagram.restrict p ι ⋙ V) : W.Elements ⥤ V.Elements where
+/-- 指定した証人だけを取り出す。比較射は残った証人を保つ。 -/
+structure Keep (W : Witnesses.{_,_,r} (Diagram p J)) (ι : K ⥤ J)
+    (V : Witnesses.{_,_,r} (Diagram p K)) where
+  /-- 各図式で残す証人。 -/
+  app (D : Diagram p J) : W.obj D → V.obj ((Diagram.restrict p ι).obj D)
+  /-- 残る部分の比較条件。 -/
+  preserves {D E : Diagram p J} {f : D ⟶ E} {x : W.obj D} {y : W.obj E} :
+    W.keeps f x y → V.keeps ((Diagram.restrict p ι).map f) (app D x) (app E y)
+
+/-- 証人の一部を残す忘却射影。 -/
+def restrict (ι : K ⥤ J) (ρ : Keep W ι V) : W.Elements ⥤ V.Elements where
   obj X := ⟨(subdiagram W ι).obj X, ρ.app X.fst X.snd⟩
-  map {X Y} h := ⟨(subdiagram W ι).map h, by
-    exact (FunctorToTypes.naturality _ _ ρ h.val X.snd).symm.trans
-      (congrArg (fun t => ρ.app Y.fst t) h.property)⟩
+  map h := ⟨(subdiagram W ι).map h, ρ.preserves h.property⟩
   map_id _ := rfl
   map_comp _ _ := rfl
 
-/-- 系14.5a で残る witness は、制限後に輸送しても同じになる。
-図式の恒等射がこの一致を記録の同型として実現する。 -/
-def restrictMove (ι : K ⥤ J) (ρ : W ⟶ Diagram.restrict p ι ⋙ V) (X : W.Elements)
+/-- 系14.5a で残る証人を制限後に輸送した結果との同型。 -/
+def restrictMove (ι : K ⥤ J) (ρ : Keep W ι V) (X : W.Elements)
     {b : B} {e : X.fst.base ≅ b} (F : FiberLift p e) :
     (restrict ι ρ).obj (move X F) ≅ move ((restrict ι ρ).obj X) F :=
-  CategoryOfElements.isoMk _ _ (Iso.refl _) (by
-    rw [Iso.refl_hom, FunctorToTypes.map_id_apply]
-    exact FunctorToTypes.naturality _ _ ρ (X.fst.standard F).hom X.snd)
+  ((restrict ι ρ).mapIso (standard X F)).symm ≪≫ standard ((restrict ι ρ).obj X) F
 
-/-- 系14.5a の標準同型は、残る witness の一致を通じて制限後の標準同型になる。 -/
-theorem restrict_standard (ρ : W ⟶ Diagram.restrict p ι ⋙ V) :
+/-- 証人の比較を忘れると同じ制限図式の恒等射を得る。 -/
+theorem restrictMove_val (ρ : Keep W ι V) :
+    (restrictMove ι ρ X F).hom.val = 𝟙 ((subdiagram W ι).obj (move X F)) :=
+  (((subdiagram W ι).obj X).standard F).inv_hom_id
+
+/-- 系14.5a の標準同型は、残る証人の同定を通じて制限後の標準同型になる。 -/
+theorem restrict_standard (ρ : Keep W ι V) :
     (restrict ι ρ).mapIso (standard X F) ≪≫ restrictMove ι ρ X F =
       standard ((restrict ι ρ).obj X) F := by
   apply Iso.ext
-  apply Subtype.ext
-  exact Category.comp_id (((subdiagram W ι).obj X).standard F).hom
+  exact Iso.hom_inv_id_assoc ((restrict ι ρ).mapIso (standard X F)) _
 
 /-- 系14.5a と第11章の塔。witness を一部残した記録でも、元の因子を制限した射と
 制限した比較射から標準同型の逆射で求めた因子が一致する。 -/
-theorem restrict_factor (ρ : W ⟶ Diagram.restrict p ι ⋙ V) {h : X ⟶ Z} {k : move X F ⟶ Z}
+theorem restrict_factor (ρ : Keep W ι V) {h : X ⟶ Z} {k : move X F ⟶ Z}
     (hk : (standard X F).hom ≫ k = h) :
     (restrictMove ι ρ X F).inv ≫ (restrict ι ρ).map k =
       (standard ((restrict ι ρ).obj X) F).inv ≫ (restrict ι ρ).map h := by

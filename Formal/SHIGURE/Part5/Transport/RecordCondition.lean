@@ -18,7 +18,7 @@ noncomputable section
 namespace SHIGURE.Transport.Exact.Record
 
 variable {E : Type u} {B : Type v} [Category.{w} E] [Category.{z} B]
-  {p : E ⥤ B} {J : Type i} [Category.{j} J] {W : Diagram p J ⥤ Type r}
+  {p : E ⥤ B} {J : Type i} [Category.{j} J] {W : Witnesses.{_,_,r} (Diagram p J)}
   (P : ObjectProperty W.Elements) [P.IsClosedUnderIsomorphisms]
   {a b : B} {e : a ≅ b} (F : FiberLift p e)
 

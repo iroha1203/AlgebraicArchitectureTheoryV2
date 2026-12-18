@@ -1,5 +1,5 @@
 import Formal.SHIGURE.Part5.Transport.RecordScalars
-import Formal.SHIGURE.Part5.Transport.RecordLift
+import Formal.SHIGURE.Part5.Transport.RecordComparison
 import Formal.SHIGURE.Part5.Transport.ModeFixedTensor
 
 /-!

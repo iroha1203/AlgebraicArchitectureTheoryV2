@@ -1,4 +1,4 @@
-import Formal.SHIGURE.Part5.Transport.RecordLift
+import Formal.SHIGURE.Part5.Transport.RecordComparison
 import Formal.SHIGURE.Part4.DoubleDescent.ReconstructionOrders
 
 /-!

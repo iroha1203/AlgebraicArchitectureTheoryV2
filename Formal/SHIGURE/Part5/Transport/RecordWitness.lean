@@ -1,13 +1,11 @@
-import Formal.SHIGURE.Part5.Transport.RecordDiagram
-import Mathlib.CategoryTheory.Elements
+import Formal.SHIGURE.Part5.Transport.RecordRelation
 
 /-!
 # 系14.5a　証人付き記録の輸送と忘却
 
 ## Implementation notes
 
-記録の証人を、図式の比較で動く型の元として表す。圏の射には全ての証人を
-保存するという条件が必要なので、型の圏への関手の元の圏を用いる。
+記録の証人は図式の標準同型で運ぶ。一般の比較には証人の保存だけを課す。
 第11章で二つの射影に対して必要な持ち上げを同じ標準同型から取り出す。
 -/
 
@@ -17,31 +15,34 @@ noncomputable section
 namespace SHIGURE.Transport.Exact.Record
 
 variable {E : Type u} {B : Type v} [Category.{w} E] [Category.{z} B]
-  {p : E ⥤ B} {J : Type i} [Category.{j} J] {W : Diagram p J ⥤ Type r}
+  {p : E ⥤ B} {J : Type i} [Category.{j} J] {W : Witnesses.{_,_,r} (Diagram p J)}
 
 /-- 証人を忘れてから図式の底を取る。 -/
-def projection (W : Diagram p J ⥤ Type r) : W.Elements ⥤ B :=
-  CategoryOfElements.π W ⋙ Diagram.projection p J
+def projection (W : Witnesses.{_,_,r} (Diagram p J)) : W.Elements ⥤ B :=
+  W.forget ⋙ Diagram.projection p J
 
 variable (X : W.Elements) {b : B} {e : X.fst.base ≅ b} (F : FiberLift p e)
 
 /-- 証人を全成分の標準射に沿って送る。 -/
 def move (X : W.Elements) {e : X.fst.base ≅ b} (F : FiberLift p e) : W.Elements :=
-  ⟨X.fst.move F, W.map (X.fst.standard F).hom X.snd⟩
+  ⟨X.fst.move F, W.transport (X.fst.standard F) X.snd⟩
 
 /-- 証人を戻す逆射も持つ標準比較。 -/
 def standard (X : W.Elements) {e : X.fst.base ≅ b} (F : FiberLift p e) :
-    X ≅ move X F :=
-  CategoryOfElements.isoMk _ _ (X.fst.standard F) rfl
+    X ≅ move X F where
+  hom := ⟨(X.fst.standard F).hom,W.forward _ X.snd⟩
+  inv := ⟨(X.fst.standard F).inv,W.backward _ X.snd⟩
+  hom_inv_id := Subtype.ext (X.fst.standard F).hom_inv_id
+  inv_hom_id := Subtype.ext (X.fst.standard F).inv_hom_id
 
 /-- 証人を忘れると同じ図式の標準射を得る。 -/
 theorem forget_standard :
-    (CategoryOfElements.π W).map (standard X F).hom = (X.fst.standard F).hom := rfl
+    (W.forget).map (standard X F).hom = (X.fst.standard F).hom := rfl
 
 /-- 記録の標準射は塔の第一射影、第二射影と全射影で強い。 -/
 theorem tower :
-    Ariadne.Strong (CategoryOfElements.π W) (standard X F).hom ∧
-    Ariadne.Strong (Diagram.projection p J) ((CategoryOfElements.π W).map (standard X F).hom) ∧
+    Ariadne.Strong (W.forget) (standard X F).hom ∧
+    Ariadne.Strong (Diagram.projection p J) ((W.forget).map (standard X F).hom) ∧
     Ariadne.Strong (projection W) (standard X F).hom :=
   ⟨Ariadne.Strong.iso _ (standard X F), Ariadne.Strong.iso _ (X.fst.standard F),
     Ariadne.Strong.iso _ (standard X F)⟩

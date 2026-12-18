@@ -15,8 +15,11 @@ noncomputable section
 namespace SHIGURE.Transport.Exact.Integer
 
 /-- テンソル実現の全ての入力・出力グラフを証人の候補にする。 -/
-abbrev graphs := Diagram.vertex row.projection (Discrete.mk ()) ⋙
+abbrev graphValues := Diagram.vertex row.projection (Discrete.mk ()) ⋙
   row.evaluation.observe ⋙ Total.underlying _ _ ⋙ Native.facts Empty
+
+/-- グラフの像との一致を証人の保存とする。 -/
+abbrev graphs := Witnesses.points graphValues
 
 /-- 指定した入力 1 における実際の値グラフ。 -/
 def graphSource : graphs.Elements := ⟨source.fst,reading.data.atom ()⟩
@@ -32,9 +35,10 @@ def graphZero : graphSource ⟶ graphTarget (zeroReading.data.atom ()) :=
 theorem wrong_graph :
     ¬ ∃ m : graphSource ⟶ graphTarget (reading.data.atom ()), m.val = zeroRecord.val := by
   rintro ⟨m,h⟩
-  have a := m.property
+  have a : graphValues.map m.val graphSource.snd = reading.data.atom () := m.property
   rw [h] at a
-  have b : zeroReading.data.atom () = reading.data.atom () := graphZero.property.symm.trans a
+  have b : zeroReading.data.atom () = reading.data.atom () := (show graphValues.map zeroRecord.val graphSource.snd = zeroReading.data.atom () from
+    graphZero.property).symm.trans a
   change EvaluationAtom.quantity (A := raw) () zeroInput _ rfl =
     EvaluationAtom.quantity (A := raw) () input _ rfl at b
   have inj (x y : Assignment raw.carrier [()]) (h :
@@ -49,7 +53,7 @@ theorem transported_graph :
     let H := row.standard (sign ≪≫ sign)
     let m := ((Record.lift graphs F).comparison (Record.lift graphs F)
       (Record.lift graphs H)).hom.app (Record.atBase graphSource)
-    graphs.map m.val.val (Record.move (Record.move graphSource F) F).snd =
+    graphValues.map m.val.val (Record.move (Record.move graphSource F) F).snd =
       (Record.move graphSource H).snd := by
   intro F H m
   exact m.val.property
