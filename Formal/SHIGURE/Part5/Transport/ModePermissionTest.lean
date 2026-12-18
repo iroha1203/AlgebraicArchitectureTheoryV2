@@ -52,33 +52,41 @@ def diagram : TensorDomainStructure.Diagrams ℤ quantitySignature where
   dom i := nomatch i
   partialValue i := nomatch i
 
-/-- 量の自己等式を要求する図式と、それに対する名前の許可。 -/
-theorem accepts :
-    DomainTest.Permitted pair (fun _ => {theory.law ()}) ∧
-    DomainTest.valid pair (fun _ => {theory.law ()}) true diagram := by
-  constructor
-  · intro a b f l hl
-    change l.rename (.identity quantitySignature) ∈ ({theory.law ()} : Set (TensorLaw ℤ quantitySignature))
-    rw [← Substitution.ofNames_equation,substitution_equation_identity]
-    exact hl
-  · refine ⟨fun _ _ _ => rfl,?_⟩
-    intro l hl
-    obtain rfl : l = theory.law () := hl
-    rfl
+/-- 同じ式を一方で必須、もう一方で導出とする図式。 -/
+def marked (b : Bool) : TensorTest.Equations ℤ (DomainTest.core quantitySignature) where
+  fullDomain := ⟨inferInstanceAs (IsEmpty PEmpty),inferInstanceAs (IsEmpty PEmpty)⟩
+  LawName := { _i : Unit // b = false }
+  law _ := equation (.quantity ()) (.quantity ())
 
-/-- 元の図式が偽の式を満たさず、名前の恒等対応も許可条件に違反する。 -/
-theorem rejects :
-    ¬ DomainTest.valid pair (fun _ => {fails}) false diagram ∧
-    ¬ DomainTest.Permitted pair (fun b => {if b then theory.law () else fails}) := by
-  have hn : ¬ fails.holds integerQuantity :=
-    fun h => Int.one_ne_zero (LinearMap.congr_fun h (1 : ℤ))
-  refine ⟨fun h => hn (h.2 fails rfl),?_⟩
+/-- 宣言は両側で一つ。元で必須の式は先で反射律から導出する。 -/
+def book : DomainTest.PresentationData pair marked where
+  index := (CategoryTheory.Functor.const _).obj Unit
+  statement _ _ := equation (.quantity ()) (.quantity ())
+  required _ := ⟨Subtype.val,Subtype.val_injective⟩
+  original _ _ := rfl
+  proved _ _ := ⟨_,.refl _⟩
+  written _ _ := by
+    let q : TensorLaw ℤ (DomainTest.core quantitySignature) := equation (.quantity ()) (.quantity ())
+    change q.rename (.identity _) = q
+    exact (Substitution.ofNames_equation _ q).symm.trans (substitution_equation_identity q)
+
+/-- 相手側に必須式が一つもない場合でも許可射に沿って引き戻せる。 -/
+theorem accepts :
+    IsEmpty (marked true).LawName ∧ DomainTest.valid pair marked true diagram ∧
+      DomainTest.valid pair marked false
+        ((DomainTest.pull pair marked book (homOfLE (show false ≤ true by decide))).obj
+          ⟨diagram,⟨fun _ _ _ => rfl,fun _ => rfl⟩⟩).obj :=
+  ⟨⟨fun i => Bool.noConfusion i.property⟩,⟨fun _ _ _ => rfl,fun _ => rfl⟩,
+    ((DomainTest.pull pair marked book (homOfLE (show false ≤ true by decide))).obj
+      ⟨diagram,⟨fun _ _ _ => rfl,fun _ => rfl⟩⟩).property⟩
+
+/-- 図式に恒等と零の等式を要求する。 -/
+def impossible : TensorTest.Equations ℤ (DomainTest.core quantitySignature) :=
+  ⟨(marked false).fullDomain,Unit,fun _ => equation (.id (.sort ())) (.zero _ _)⟩
+
+/-- 元の図式は偽のテンソル式を満たさない。 -/
+theorem rejects : ¬ DomainTest.valid pair (fun _ => impossible) false diagram := by
   intro h
-  have e : fails.rename (.identity quantitySignature) = theory.law () :=
-    h (homOfLE (show false ≤ true by decide)) fails rfl
-  rw [← Substitution.ofNames_equation,substitution_equation_identity] at e
-  apply hn
-  rw [e]
-  rfl
+  exact Int.one_ne_zero (LinearMap.congr_fun (h.2 ()) (1 : ℤ))
 
 end SHIGURE.Transport.Exact.Integer
