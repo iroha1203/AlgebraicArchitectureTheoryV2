@@ -1,5 +1,6 @@
 import Formal.SHIGURE.AxiomAudit.Part4TensorGridLaws
 import Formal.SHIGURE.AxiomAudit.Part4TensorGrid
+import Formal.SHIGURE.AxiomAudit.Part4SmoothPatch
 import Formal.SHIGURE.AxiomAudit.Part4SimpleRoot
 import Formal.SHIGURE.AxiomAudit.Part4RequestInjection
 import Formal.SHIGURE.AxiomAudit.Part4Request
