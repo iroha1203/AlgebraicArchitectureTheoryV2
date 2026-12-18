@@ -2766,5 +2766,17 @@ import Formal.SHIGURE.Part4.DeformationsObstructions.MultiCubicSolution
 import Formal.SHIGURE.Part4.DeformationsObstructions.MultiCubicTangent
 import Formal.SHIGURE.Part4.DeformationsObstructions.MultiCubicTriple
 import Formal.SHIGURE.Part4.DeformationsObstructions.MultiDiscrete
+import Formal.SHIGURE.Part4.DeformationsObstructions.LoopAutomorphism
+import Formal.SHIGURE.Part4.DeformationsObstructions.LoopConjugation
+import Formal.SHIGURE.Part4.DeformationsObstructions.LoopDiagramTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.LoopDomain
+import Formal.SHIGURE.Part4.DeformationsObstructions.LoopFour
+import Formal.SHIGURE.Part4.DeformationsObstructions.LoopLocal
+import Formal.SHIGURE.Part4.DeformationsObstructions.LoopNatural
+import Formal.SHIGURE.Part4.DeformationsObstructions.LoopPermutation
+import Formal.SHIGURE.Part4.DeformationsObstructions.LoopPresheaf
+import Formal.SHIGURE.Part4.DeformationsObstructions.LoopSheaf
+import Formal.SHIGURE.Part4.DeformationsObstructions.LoopTriangle
+import Formal.SHIGURE.Part4.DeformationsObstructions.LoopVertex
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
