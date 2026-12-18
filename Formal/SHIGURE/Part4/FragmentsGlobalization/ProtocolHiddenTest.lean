@@ -1,4 +1,4 @@
-import Formal.SHIGURE.Part4.FragmentsGlobalization.ProtocolMilnor
+import Formal.SHIGURE.Part4.FragmentsGlobalization.ProtocolLeftMap
 
 /-! # Tests for the prescribed class in Proposition 13.7 -/
 
@@ -22,6 +22,15 @@ theorem alternating_hidden :
   refine ⟨h,hidden alternating, x,?_,hx⟩
   intro e
   exact h (hx.symm.trans (by rw [e,map_zero]))
+
+/-- The explicit preimage in the fixed terminal coordinates is nonzero. -/
+theorem alternating_preimage :
+    toL1 (Milnor.cohomology level restriction 0) (stageClasses alternating) ≠ 0 ∧
+    exactRow.f (toL1 (Milnor.cohomology level restriction 0) (stageClasses alternating)) =
+      classMap alternating := by
+  refine ⟨?_,left_apply alternating⟩
+  intro h
+  exact alternating_hidden.1 ((left_apply alternating).symm.trans (by rw [h,map_zero]))
 
 /-- The homogeneous choice gives zero in the very same global group. -/
 theorem homogeneous_zero : classMap 0 = 0 := map_zero _

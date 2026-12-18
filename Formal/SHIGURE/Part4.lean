@@ -3096,13 +3096,17 @@ import Formal.SHIGURE.Part4.FragmentsGlobalization.ProtocolOpens
 import Formal.SHIGURE.Part4.FragmentsGlobalization.ProtocolOrigins
 import Formal.SHIGURE.Part4.FragmentsGlobalization.ProtocolSections
 import Formal.SHIGURE.Part4.FragmentsGlobalization.ProtocolSheaf
+import Formal.SHIGURE.Part4.FragmentsGlobalization.ProtocolDefect
+import Formal.SHIGURE.Part4.FragmentsGlobalization.ProtocolDefectValue
 import Formal.SHIGURE.Part4.FragmentsGlobalization.ProtocolFinite
 import Formal.SHIGURE.Part4.FragmentsGlobalization.ProtocolGlobal
 import Formal.SHIGURE.Part4.FragmentsGlobalization.ProtocolHiddenTest
 import Formal.SHIGURE.Part4.FragmentsGlobalization.ProtocolKernelMap
+import Formal.SHIGURE.Part4.FragmentsGlobalization.ProtocolLeftMap
 import Formal.SHIGURE.Part4.FragmentsGlobalization.ProtocolMilnor
 import Formal.SHIGURE.Part4.FragmentsGlobalization.ProtocolOne
 import Formal.SHIGURE.Part4.FragmentsGlobalization.ProtocolPair
+import Formal.SHIGURE.Part4.FragmentsGlobalization.ProtocolPrimitives
 import Formal.SHIGURE.Part4.FragmentsGlobalization.ProtocolStageCohomology
 import Formal.SHIGURE.Part4.FragmentsGlobalization.ProtocolTerminal
 import Formal.SHIGURE.Part4.FragmentsGlobalization.ProtocolZero
