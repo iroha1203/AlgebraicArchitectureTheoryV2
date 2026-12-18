@@ -118,7 +118,7 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Transport.Exact.Integer.elements,
   SHIGURE.Transport.Exact.Integer.endomaps,
   SHIGURE.Transport.Exact.Integer.squareSource,
-  SHIGURE.Transport.Exact.Integer.marked,
+  SHIGURE.Transport.Exact.Integer.functionTarget,
   SHIGURE.Transport.Exact.Integer.multiple,
   SHIGURE.Transport.Exact.Integer.rejects_constant,
   SHIGURE.Transport.Exact.Integer.factor_marked,
