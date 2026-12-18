@@ -3058,5 +3058,15 @@ import Formal.SHIGURE.Part4.FragmentsGlobalization.MilnorDistribute
 import Formal.SHIGURE.Part4.FragmentsGlobalization.MilnorProduct
 import Formal.SHIGURE.Part4.FragmentsGlobalization.MilnorProductTest
 import Formal.SHIGURE.Part4.FragmentsGlobalization.MilnorShift
+import Formal.SHIGURE.Part4.FragmentsGlobalization.MilnorDescent
+import Formal.SHIGURE.Part4.FragmentsGlobalization.MilnorExact
+import Formal.SHIGURE.Part4.FragmentsGlobalization.MilnorExactTest
+import Formal.SHIGURE.Part4.FragmentsGlobalization.MilnorFirst
+import Formal.SHIGURE.Part4.FragmentsGlobalization.MilnorLeft
+import Formal.SHIGURE.Part4.FragmentsGlobalization.MilnorMiddle
+import Formal.SHIGURE.Part4.FragmentsGlobalization.MilnorProductDifferential
+import Formal.SHIGURE.Part4.FragmentsGlobalization.MilnorProjection
+import Formal.SHIGURE.Part4.FragmentsGlobalization.MilnorRight
+import Formal.SHIGURE.Part4.FragmentsGlobalization.MilnorSecond
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
