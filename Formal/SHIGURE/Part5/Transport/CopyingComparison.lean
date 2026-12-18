@@ -23,18 +23,19 @@ variable {S T : Theory.{u}} {X Y : Scheme.{u}} (i : Interpretation S T) (f : Y �
 abbrev copyingFamily : CoefficientTheoryFamily Scheme.{u}ᵒᵖ Theory.{u} :=
   copyingRows.assemble copyingUnitNatural copyingCompNatural
 
-/-- 設定7.1の交換同型で使う担体写像を求めるための射影。 -/
-private theorem sort_transport {A D : Models T X} (h : A = D) (s : T.signature.SortType) :
-    (eqToHom h).hom.onSort s = eqToHom (congrArg (fun M : Models T X => M.obj.carrier s) h) := by
-  cases h
+/-- 関手の同定を一つの担体へ射影すると、成分の輸送は担体の同定だけで決まる。 -/
+private theorem functor_sort {F G : Models T X ⥤ Models S Y} (p : F = G)
+    (A : Models T X) (s : S.signature.SortType)
+    (q : (F.obj A).obj.carrier s = (G.obj A).obj.carrier s) :
+    ((eqToIso p).hom.app A).hom.onSort s = eqToHom q := by
+  cases p
   rfl
 
 /-- 局所分裂実現上の大域比較は、原始担体の層で恒等になる。 -/
 theorem copy_interchange_sort (A : Models T X) (s : S.signature.SortType) :
     ((CopyingTheory.interchange i f).hom.app A).hom.onSort s =
-      𝟙 (((restrictCopyingCoefficients T f).obj A).obj.carrier (i.onSort s)) := by
-  simp only [CopyingTheory.interchange, eqToIso.hom, eqToHom_app, sort_transport]
-  rfl
+      𝟙 (((restrictCopyingCoefficients T f).obj A).obj.carrier (i.onSort s)) :=
+  functor_sort (CopyingTheory.coefficient_square i f) A s rfl
 
 /-- 基底変更と理論変更の順を交換しても、重なりでの同一視は同じ写像である。
 各 sort 上で任意の状態の置換を許す。 -/
