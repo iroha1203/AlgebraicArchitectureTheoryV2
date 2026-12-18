@@ -400,6 +400,7 @@ import Formal.SHIGURE.AxiomAudit.Part6OccurrenceIdentity
 import Formal.SHIGURE.AxiomAudit.Part6ContextEquivalence
 import Formal.SHIGURE.AxiomAudit.Part6AuxiliaryAttributes
 import Formal.SHIGURE.AxiomAudit.Part6IntegerSmithNormalForm
+import Formal.SHIGURE.AxiomAudit.Part6PartialPresentations
 
 /-! # SHIGURE kernel audit entry point
 
