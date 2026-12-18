@@ -1,6 +1,18 @@
 import Formal.SHIGURE.Part4.DeformationsObstructions.ConormalProjection
 
-/-! # The additive quotient of sections before sheafification -/
+/-! # The additive quotient of sections before sheafification
+
+## Implementation notes
+
+The denominator is pulled back along the subtype of ideal sections.
+For an arbitrary restriction-stable family this is an intersection,
+since taking the local closure of the product may enlarge it beyond
+the original ideal. Under Local, square_le identifies the denominator
+with the entire locally generated square as in (12.6). Products on a
+single domain need not exhaust that square, and representatives may
+only exist on a cover. We therefore sheafify the presheaf of additive
+quotients before identifying it with the kernel.
+-/
 
 noncomputable section
 namespace SHIGURE.Conormal
