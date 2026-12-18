@@ -3053,5 +3053,10 @@ import Formal.SHIGURE.Part4.FragmentsGlobalization.MilnorQuasi
 import Formal.SHIGURE.Part4.FragmentsGlobalization.MilnorRelative
 import Formal.SHIGURE.Part4.FragmentsGlobalization.MilnorRepresentatives
 import Formal.SHIGURE.Part4.FragmentsGlobalization.MilnorSurjective
+import Formal.SHIGURE.Part4.FragmentsGlobalization.MilnorAssemble
+import Formal.SHIGURE.Part4.FragmentsGlobalization.MilnorDistribute
+import Formal.SHIGURE.Part4.FragmentsGlobalization.MilnorProduct
+import Formal.SHIGURE.Part4.FragmentsGlobalization.MilnorProductTest
+import Formal.SHIGURE.Part4.FragmentsGlobalization.MilnorShift
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
