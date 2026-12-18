@@ -8,17 +8,18 @@ import Formal.SHIGURE.Part5.Transport.ExactCoordinate
 import Formal.SHIGURE.Part5.Transport.ExactExample
 import Formal.SHIGURE.Part5.Transport.ExactFactor
 import Formal.SHIGURE.Part5.Transport.ExactFiber
+import Formal.SHIGURE.Part5.Transport.ExactFixed
 import Formal.SHIGURE.Part5.Transport.ExactLawValues
 import Formal.SHIGURE.Part5.Transport.ExactLaws
 import Formal.SHIGURE.Part5.Transport.ExactLift
 import Formal.SHIGURE.Part5.Transport.ExactMaps
-import Formal.SHIGURE.Part5.Transport.ExactMode
 import Formal.SHIGURE.Part5.Transport.ExactNames
 import Formal.SHIGURE.Part5.Transport.ExactNative
 import Formal.SHIGURE.Part5.Transport.ExactNativeExample
 import Formal.SHIGURE.Part5.Transport.ExactReading
 import Formal.SHIGURE.Part5.Transport.ExactReadout
 import Formal.SHIGURE.Part5.Transport.ExactReindex
+import Formal.SHIGURE.Part5.Transport.ExactScalarExample
 import Formal.SHIGURE.Part5.Transport.ExactTerms
 import Formal.SHIGURE.Part5.Transport.ExactTests
 import Formal.SHIGURE.Part5.Transport.ExactTransport
@@ -94,10 +95,10 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Transport.Exact.Sample.values_eq,
   SHIGURE.Transport.Exact.Sample.frame,
   SHIGURE.Transport.Exact.Sample.frame_fixed,
+  SHIGURE.Transport.Exact.Sample.frame_value,
   SHIGURE.Transport.Exact.Sample.reading,
   SHIGURE.Transport.Exact.Sample.duplicate,
   SHIGURE.Transport.Exact.Sample.constant_after_flip,
-  SHIGURE.Transport.Exact.Sample.frame_value,
   SHIGURE.Transport.Exact.Sample.observed_true,
   SHIGURE.Transport.Exact.Sample.observed_false,
   SHIGURE.Transport.Exact.Sample.collapseState,
@@ -119,6 +120,14 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Transport.Exact.FiberLift.equivalence,
   SHIGURE.Transport.Exact.FiberLift.equivalence_unit_app_val,
   SHIGURE.Transport.Exact.FiberLift.equivalence_counit_app_val,
+  SHIGURE.Transport.Exact.Values.scalars,
+  SHIGURE.Transport.Exact.Values.Fixes,
+  SHIGURE.Transport.Exact.Values.Fixes.apply,
+  SHIGURE.Transport.Exact.Values.fixes_id,
+  SHIGURE.Transport.Exact.Values.Fixes.comp,
+  SHIGURE.Transport.Exact.Values.Fixes.inv,
+  SHIGURE.Transport.Exact.Values.fixes_prescribed,
+  SHIGURE.Transport.Exact.Values.fixes_read,
   SHIGURE.Transport.Exact.declarations,
   SHIGURE.Transport.Exact.depends_iff,
   SHIGURE.Transport.Exact.context,
@@ -144,15 +153,6 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Transport.Exact.overId_apply,
   SHIGURE.Transport.Exact.overComp,
   SHIGURE.Transport.Exact.overComp_apply,
-  SHIGURE.Transport.Exact.Mode.language,
-  SHIGURE.Transport.Exact.Mode.names,
-  SHIGURE.Transport.Exact.Mode.Reindex,
-  SHIGURE.Transport.Exact.Mode.choose,
-  SHIGURE.Transport.Exact.Mode.reindex,
-  SHIGURE.Transport.Exact.Mode.reindex_obj,
-  SHIGURE.Transport.Exact.Mode.standard,
-  SHIGURE.Transport.Exact.Mode.transport,
-  SHIGURE.Transport.Exact.Mode.strong,
   SHIGURE.Transport.Exact.Vocabulary,
   SHIGURE.Transport.Exact.Vocabulary.conclusion,
   SHIGURE.Transport.Exact.Vocabulary.Hom,
@@ -186,6 +186,8 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Transport.Exact.Total.comp,
   SHIGURE.Transport.Exact.Total.Hom.ext,
   SHIGURE.Transport.Exact.Total.projection,
+  SHIGURE.Transport.Exact.Total.map_fixes,
+  SHIGURE.Transport.Exact.Total.scalar_eq,
   SHIGURE.Transport.Exact.Total.underlying,
   SHIGURE.Transport.Exact.Total.reports,
   SHIGURE.Transport.Exact.Total.reports_range,
@@ -197,6 +199,7 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Transport.Exact.Native.quantityPoint_map,
   SHIGURE.Transport.Exact.Native.observe,
   SHIGURE.Transport.Exact.Native.observe_map,
+  SHIGURE.Transport.Exact.Native.scalar_carrier,
   SHIGURE.Transport.Exact.Native.scalar_map,
   SHIGURE.Transport.Exact.Native.restrict_roundtrip,
   SHIGURE.Transport.Exact.Native.restrict_holds_iff,
@@ -206,6 +209,12 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Transport.Exact.Native.reindexIso_hom_lang,
   SHIGURE.Transport.Exact.Native.reindexIso_inv,
   SHIGURE.Transport.Exact.Native.reindexIso_hom_apply,
+  SHIGURE.Transport.Exact.Sample.edit,
+  SHIGURE.Transport.Exact.Sample.chart,
+  SHIGURE.Transport.Exact.Sample.sign,
+  SHIGURE.Transport.Exact.Sample.chart_test,
+  SHIGURE.Transport.Exact.Sample.swapped,
+  SHIGURE.Transport.Exact.Sample.fixed_one,
   SHIGURE.Transport.Exact.Native.readValue,
   SHIGURE.Transport.Exact.Native.readValue_map,
   SHIGURE.Transport.Exact.Native.term_map,
@@ -223,7 +232,10 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Transport.Exact.atBase,
   SHIGURE.Transport.Exact.lifts,
   SHIGURE.Transport.Exact.Native.names,
+  SHIGURE.Transport.Exact.Native.reindex_fixes,
   SHIGURE.Transport.Exact.Native.canonical,
+  SHIGURE.Transport.Exact.Native.Chart,
+  SHIGURE.Transport.Exact.Native.Chart.fixes,
   SHIGURE.Transport.Exact.Native.coordinates,
   SHIGURE.Transport.Exact.Native.standardLifts,
   SHIGURE.Transport.Exact.Native.transport,
