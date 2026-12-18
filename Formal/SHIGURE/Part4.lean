@@ -2861,5 +2861,18 @@ import Formal.SHIGURE.Part4.DeformationsObstructions.PatchMinor
 import Formal.SHIGURE.Part4.DeformationsObstructions.PatchPoint
 import Formal.SHIGURE.Part4.DeformationsObstructions.PatchRing
 import Formal.SHIGURE.Part4.DeformationsObstructions.PatchTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.PatchDerivative
+import Formal.SHIGURE.Part4.DeformationsObstructions.PatchEtale
+import Formal.SHIGURE.Part4.DeformationsObstructions.PatchEvaluation
+import Formal.SHIGURE.Part4.DeformationsObstructions.PatchExistence
+import Formal.SHIGURE.Part4.DeformationsObstructions.PatchFreedom
+import Formal.SHIGURE.Part4.DeformationsObstructions.PatchHensel
+import Formal.SHIGURE.Part4.DeformationsObstructions.PatchLift
+import Formal.SHIGURE.Part4.DeformationsObstructions.PatchNilpotent
+import Formal.SHIGURE.Part4.DeformationsObstructions.PatchRecover
+import Formal.SHIGURE.Part4.DeformationsObstructions.PatchReduced
+import Formal.SHIGURE.Part4.DeformationsObstructions.PatchSplit
+import Formal.SHIGURE.Part4.DeformationsObstructions.PatchSubstitution
+import Formal.SHIGURE.Part4.DeformationsObstructions.PatchSystem
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
