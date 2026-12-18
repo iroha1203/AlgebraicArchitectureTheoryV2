@@ -2778,5 +2778,28 @@ import Formal.SHIGURE.Part4.DeformationsObstructions.LoopPresheaf
 import Formal.SHIGURE.Part4.DeformationsObstructions.LoopSheaf
 import Formal.SHIGURE.Part4.DeformationsObstructions.LoopTriangle
 import Formal.SHIGURE.Part4.DeformationsObstructions.LoopVertex
+import Formal.SHIGURE.Part4.DeformationsObstructions.LoopArrowTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.LoopBijection
+import Formal.SHIGURE.Part4.DeformationsObstructions.LoopCompare
+import Formal.SHIGURE.Part4.DeformationsObstructions.LoopCompose
+import Formal.SHIGURE.Part4.DeformationsObstructions.LoopCorrectionTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.LoopDescent
+import Formal.SHIGURE.Part4.DeformationsObstructions.LoopDescentTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.LoopEdges
+import Formal.SHIGURE.Part4.DeformationsObstructions.LoopEquivalence
+import Formal.SHIGURE.Part4.DeformationsObstructions.LoopExpression
+import Formal.SHIGURE.Part4.DeformationsObstructions.LoopFamily
+import Formal.SHIGURE.Part4.DeformationsObstructions.LoopFunctor
+import Formal.SHIGURE.Part4.DeformationsObstructions.LoopGlobal
+import Formal.SHIGURE.Part4.DeformationsObstructions.LoopGluing
+import Formal.SHIGURE.Part4.DeformationsObstructions.LoopGroupoid
+import Formal.SHIGURE.Part4.DeformationsObstructions.LoopIdentification
+import Formal.SHIGURE.Part4.DeformationsObstructions.LoopInduced
+import Formal.SHIGURE.Part4.DeformationsObstructions.LoopLocalTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.LoopNestedTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.LoopNestedViewTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.LoopObject
+import Formal.SHIGURE.Part4.DeformationsObstructions.LoopOrdered
+import Formal.SHIGURE.Part4.DeformationsObstructions.LoopUnfold
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
