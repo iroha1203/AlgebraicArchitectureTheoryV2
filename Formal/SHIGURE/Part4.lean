@@ -3157,5 +3157,17 @@ import Formal.SHIGURE.Part4.FragmentsGlobalization.DyadicStage
 import Formal.SHIGURE.Part4.FragmentsGlobalization.DyadicTest
 import Formal.SHIGURE.Part4.FragmentsGlobalization.DyadicTransition
 import Formal.SHIGURE.Part4.FragmentsGlobalization.DyadicZero
+import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalClassification
+import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalData
+import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalDual
+import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalDualTest
+import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalElimination
+import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalFinite
+import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalIdeal
+import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalKernel
+import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalOrigin
+import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalPolynomial
+import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalRead
+import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalTest
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
