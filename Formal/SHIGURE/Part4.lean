@@ -3125,5 +3125,17 @@ import Formal.SHIGURE.Part4.FragmentsGlobalization.BinaryRecursion
 import Formal.SHIGURE.Part4.FragmentsGlobalization.BinaryResidue
 import Formal.SHIGURE.Part4.FragmentsGlobalization.BinarySum
 import Formal.SHIGURE.Part4.FragmentsGlobalization.BinaryTest
+import Formal.SHIGURE.Part4.FragmentsGlobalization.CoefficientComplex
+import Formal.SHIGURE.Part4.FragmentsGlobalization.CoefficientData
+import Formal.SHIGURE.Part4.FragmentsGlobalization.CoefficientDescent
+import Formal.SHIGURE.Part4.FragmentsGlobalization.CoefficientExact
+import Formal.SHIGURE.Part4.FragmentsGlobalization.CoefficientLift
+import Formal.SHIGURE.Part4.FragmentsGlobalization.CoefficientOrigins
+import Formal.SHIGURE.Part4.FragmentsGlobalization.CoefficientProduct
+import Formal.SHIGURE.Part4.FragmentsGlobalization.CoefficientRepresentative
+import Formal.SHIGURE.Part4.FragmentsGlobalization.CoefficientSequence
+import Formal.SHIGURE.Part4.FragmentsGlobalization.CoefficientTest
+import Formal.SHIGURE.Part4.FragmentsGlobalization.CoefficientTransport
+import Formal.SHIGURE.Part4.FragmentsGlobalization.CoefficientValue
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
