@@ -2848,5 +2848,13 @@ import Formal.SHIGURE.Part4.DeformationsObstructions.RequestRange
 import Formal.SHIGURE.Part4.DeformationsObstructions.RequestRedundant
 import Formal.SHIGURE.Part4.DeformationsObstructions.RequestSpecified
 import Formal.SHIGURE.Part4.DeformationsObstructions.RequestTransport
+import Formal.SHIGURE.Part4.DeformationsObstructions.ChartComplete
+import Formal.SHIGURE.Part4.DeformationsObstructions.ChartDifference
+import Formal.SHIGURE.Part4.DeformationsObstructions.ChartLift
+import Formal.SHIGURE.Part4.DeformationsObstructions.ChartLocal
+import Formal.SHIGURE.Part4.DeformationsObstructions.ChartMinorReduction
+import Formal.SHIGURE.Part4.DeformationsObstructions.ChartNewton
+import Formal.SHIGURE.Part4.DeformationsObstructions.ChartSimpleTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.ChartTest
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
