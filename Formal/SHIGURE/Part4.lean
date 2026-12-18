@@ -2889,5 +2889,14 @@ import Formal.SHIGURE.Part4.DeformationsObstructions.PatchPrimeTest
 import Formal.SHIGURE.Part4.DeformationsObstructions.PatchRelative
 import Formal.SHIGURE.Part4.DeformationsObstructions.PatchRelativeTest
 import Formal.SHIGURE.Part4.DeformationsObstructions.PatchTransport
+import Formal.SHIGURE.Part4.DeformationsObstructions.FutureCoker
+import Formal.SHIGURE.Part4.DeformationsObstructions.FutureDemand
+import Formal.SHIGURE.Part4.DeformationsObstructions.FutureFiber
+import Formal.SHIGURE.Part4.DeformationsObstructions.FutureFourth
+import Formal.SHIGURE.Part4.DeformationsObstructions.FutureJacobian
+import Formal.SHIGURE.Part4.DeformationsObstructions.FutureOrder
+import Formal.SHIGURE.Part4.DeformationsObstructions.FuturePoints
+import Formal.SHIGURE.Part4.DeformationsObstructions.FuturePublic
+import Formal.SHIGURE.Part4.DeformationsObstructions.FutureTest
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
