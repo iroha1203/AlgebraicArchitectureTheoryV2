@@ -32,6 +32,7 @@ import Formal.SHIGURE.Part6.ObservationRevision.Endpoints
 import Formal.SHIGURE.Part6.ObservationRevision.FiniteCone
 import Formal.SHIGURE.Part6.ObservationRevision.FiniteRevision
 import Formal.SHIGURE.Part6.ObservationRevision.InvalidationCone
+import Formal.SHIGURE.Part6.ObservationRevision.LinkedConflict
 import Formal.SHIGURE.Part6.ObservationRevision.LinkedImpact
 import Formal.SHIGURE.Part6.ObservationRevision.LinkedInvariance
 import Formal.SHIGURE.Part6.ObservationRevision.LinkedRecords
