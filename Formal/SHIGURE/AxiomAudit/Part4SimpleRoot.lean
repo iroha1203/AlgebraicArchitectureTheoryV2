@@ -29,6 +29,7 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.SimpleRoot.nilpotent_lift,
   SHIGURE.SimpleRoot.ChartTest.two_lifts,
   SHIGURE.SimpleRoot.ChartTest.simple_lifts,
+  SHIGURE.SimpleRoot.ChartTest.complete_simple_lifts,
   SHIGURE.SimpleRoot.ChartTest.singular
 ]
 

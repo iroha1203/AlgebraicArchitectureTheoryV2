@@ -1,3 +1,5 @@
+import Mathlib.Algebra.Field.ZMod
+import Formal.SHIGURE.Part4.DeformationsObstructions.ChartComplete
 import Formal.SHIGURE.Part4.DeformationsObstructions.ChartTest
 import Formal.SHIGURE.Part4.DeformationsObstructions.ChartNewton
 import Formal.SHIGURE.Part4.HomologicalFoundations.SquareExamples
@@ -23,6 +25,52 @@ theorem simple_lifts :
     ∃! b : Fin 1 → ZMod 4, mk (RingHom.ker modTwo) ∘ b = 0 ∧
       value (fun _ => X 0 - C 2) b = 0 := by
   apply nilpotent_lift _ (N := (RingHom.ker modTwo)) ⟨2,four_square⟩
+  · intro i
+    have h : mk (RingHom.ker modTwo) (2 : ZMod 4) = 0 :=
+      eq_zero_iff_mem.mpr (by change modTwo 2 = 0; decide)
+    rw [eval₂_sub,eval₂_X,eval₂_C,h,Pi.zero_apply,sub_zero]
+  · rw [Matrix.det_fin_one,reducedMatrix_apply,map_sub,pderiv_X_self,pderiv_C,
+      sub_zero,eval₂_one]
+    exact isUnit_one
+
+open IsLocalRing Submodule
+
+/-- In this ring every odd element is a unit. -/
+private theorem fourLocal : IsLocalRing (ZMod 4) :=
+  haveI : Fact (1 < (4 : ℕ)) := ⟨by decide⟩
+  IsLocalRing.of_isUnit_or_isUnit_one_sub_self (by
+    intro x
+    have odd : x * x = 1 ∨ (1-x)*(1-x) = 1 := by revert x; decide
+    exact odd.imp (fun h => IsUnit.of_mul_eq_one x h) (fun h => IsUnit.of_mul_eq_one _ h))
+
+attribute [local instance] fourLocal
+
+/-- The maximal ideal is precisely the kernel of reduction. -/
+private theorem maximal_four : maximalIdeal (ZMod 4) = RingHom.ker modTwo :=
+  (IsLocalRing.eq_maximalIdeal (RingHom.ker_isMaximal_of_surjective modTwo
+    (ZMod.castHom_surjective (by decide : 2 ∣ 4)))).symm
+
+/-- Every Cauchy sequence in this ring stabilizes at its second term. -/
+private theorem completeFour : IsAdicComplete (maximalIdeal (ZMod 4)) (ZMod 4) where
+  haus' x h := by
+    have e : maximalIdeal (ZMod 4) ^ 2 = ⊥ := maximal_four.symm ▸ four_square
+    simpa only [e, bot_smul, SModEq.bot] using h 2
+  prec' f h := by
+    refine ⟨f 2,fun n => ?_⟩
+    rcases le_total n 2 with a | b
+    · exact h a
+    · have e : maximalIdeal (ZMod 4) ^ 2 = ⊥ := maximal_four.symm ▸ four_square
+      have t := h b
+      rw [e, bot_smul, SModEq.bot] at t
+      rw [t]
+
+attribute [local instance] completeFour
+
+/-- Recover the same prescribed solution by the complete local argument. -/
+theorem complete_simple_lifts :
+    ∃! b : Fin 1 → ZMod 4, mk (RingHom.ker modTwo) ∘ b = 0 ∧
+      value (fun _ => X 0 - C 2) b = 0 := by
+  apply complete_lift _ maximal_four.ge
   · intro i
     have h : mk (RingHom.ker modTwo) (2 : ZMod 4) = 0 :=
       eq_zero_iff_mem.mpr (by change modTwo 2 = 0; decide)
