@@ -1,3 +1,4 @@
+import Formal.SHIGURE.Part4.FragmentsGlobalization.MilnorDifference
 import Formal.SHIGURE.Part4.FragmentsGlobalization.MilnorProductDifferential
 
 /-! # The second-column cocycle in the sequence of Theorem 13.5
