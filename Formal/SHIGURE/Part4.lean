@@ -3110,5 +3110,20 @@ import Formal.SHIGURE.Part4.FragmentsGlobalization.ProtocolPrimitives
 import Formal.SHIGURE.Part4.FragmentsGlobalization.ProtocolStageCohomology
 import Formal.SHIGURE.Part4.FragmentsGlobalization.ProtocolTerminal
 import Formal.SHIGURE.Part4.FragmentsGlobalization.ProtocolZero
+import Formal.SHIGURE.Part4.FragmentsGlobalization.BinaryAdjust
+import Formal.SHIGURE.Part4.FragmentsGlobalization.BinaryAlternating
+import Formal.SHIGURE.Part4.FragmentsGlobalization.BinaryCohomology
+import Formal.SHIGURE.Part4.FragmentsGlobalization.BinaryCover
+import Formal.SHIGURE.Part4.FragmentsGlobalization.BinaryExpansion
+import Formal.SHIGURE.Part4.FragmentsGlobalization.BinaryInjection
+import Formal.SHIGURE.Part4.FragmentsGlobalization.BinaryInjectionTest
+import Formal.SHIGURE.Part4.FragmentsGlobalization.BinaryIntegral
+import Formal.SHIGURE.Part4.FragmentsGlobalization.BinaryIntersection
+import Formal.SHIGURE.Part4.FragmentsGlobalization.BinaryMarked
+import Formal.SHIGURE.Part4.FragmentsGlobalization.BinaryQuotient
+import Formal.SHIGURE.Part4.FragmentsGlobalization.BinaryRecursion
+import Formal.SHIGURE.Part4.FragmentsGlobalization.BinaryResidue
+import Formal.SHIGURE.Part4.FragmentsGlobalization.BinarySum
+import Formal.SHIGURE.Part4.FragmentsGlobalization.BinaryTest
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
