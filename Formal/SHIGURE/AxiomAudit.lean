@@ -1,5 +1,6 @@
 import Formal.SHIGURE.AxiomAudit.Part4TensorGridLaws
 import Formal.SHIGURE.AxiomAudit.Part4TensorGrid
+import Formal.SHIGURE.AxiomAudit.Part4MilnorCone
 import Formal.SHIGURE.AxiomAudit.Part4MilnorOriginal
 import Formal.SHIGURE.AxiomAudit.Part4MilnorExact
 import Formal.SHIGURE.AxiomAudit.Part4MilnorProduct
