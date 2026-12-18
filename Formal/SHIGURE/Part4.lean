@@ -3229,5 +3229,13 @@ import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalResolutionClass
 import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalResolutionSignTest
 import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalSignedExact
 import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalTransport
+import Formal.SHIGURE.Part4.FragmentsGlobalization.DeterminationNative
+import Formal.SHIGURE.Part4.FragmentsGlobalization.DeterminationSections
+import Formal.SHIGURE.Part4.FragmentsGlobalization.DeterminationStableTest
+import Formal.SHIGURE.Part4.FragmentsGlobalization.DeterminationTail
+import Formal.SHIGURE.Part4.FragmentsGlobalization.DeterminationUnique
+import Formal.SHIGURE.Part4.FragmentsGlobalization.DeterminationWordLimit
+import Formal.SHIGURE.Part4.FragmentsGlobalization.DeterminationWordTest
+import Formal.SHIGURE.Part4.FragmentsGlobalization.DeterminationWords
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
