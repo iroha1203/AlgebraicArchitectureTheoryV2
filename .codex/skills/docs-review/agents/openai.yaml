@@ -1,4 +1,4 @@
 interface:
   display_name: "Docs Review"
-  short_description: "docs差分の敵対レビュー・冗長削減・drift保守"
-  default_prompt: "$docs-reviewで、docs差分があれば敵対レビューし、差分指定がなければrepo全体のdriftと冗長記述を保守してください。"
+  short_description: "docs差分の非編集品質レビュー（読みやすさ・言葉・正確さ・TPO）"
+  default_prompt: "$docs-reviewで、対象ドキュメントを読みやすさ最優先・言葉の正しさ・誤りや抜け漏れ・TPOの観点で非編集レビューしてください。"

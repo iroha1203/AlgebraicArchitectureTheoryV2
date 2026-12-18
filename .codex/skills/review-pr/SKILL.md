@@ -1,12 +1,12 @@
 ---
 name: review-pr
-description: 実装完了後の最終スナップショットを対象に、GitHub PR番号を受け取り、Issue・変更責務を確認し、対応する敵対レビューSKILLへ委譲して内容レビューを統合し、監査コメントを投稿する。CI確認とマージ実行は呼び出し側の責務。"$review-pr PR-number"、最終PRレビュー、内容のマージ可否判定で使う。
+description: 実装完了後の最終スナップショットを対象に、GitHub PR番号を受け取り、Issue・変更責務を確認し、対応する分野別レビューSKILLへ委譲して内容レビューを統合し、監査コメントを投稿する。CI確認とマージ実行は呼び出し側の責務。"$review-pr PR-number"、最終PRレビュー、内容のマージ可否判定で使う。
 ---
 
 # Review PR
 
 GitHub PR の内容レビューゲート。紐づく Issue の受け入れ要件の照合は本体で
-行い、**内容レビューは分野別の敵対レビュー SKILL へ渡す**。
+行い、**内容レビューは分野別のレビュー SKILL へ渡す**（数学・実装・公開面は敵対レビュー、ドキュメントは読者目線の品質レビュー）。
 CI 状態の確認とマージの実行はこのゲートの責務に含めない。マージ実行側
 (prd-loop または人間)が `gh pr checks` で別途確認する。判定 `Mergeable` は
 内容合格を意味し、CI green を含意しない。内容レビューは CI の完走を
@@ -57,10 +57,11 @@ fail-closed、反証試行、証拠要件、統合出力を適用する。
    | 分野 | 対象 | 委譲先 |
    | --- | --- | --- |
    | 論文 | `outreach/paper/**` の原稿、検算、書誌、証拠対応、付録などをまとめた差分 | 数学的主張・証明・論文固有の Lean を含む場合は `$math-lean-review` の[論文査読](../math-lean-review/references/reviewer-lanes.md#論文査読)、それ以外は `$docs-review` |
+   | ブログ | `outreach/blog/**` の記事原稿・素材 | `$docs-review`（[ブログ執筆ガイドライン](../../../docs/outreach/guideline.md) と TPO 基準を適用） |
    | AAT / Lean / 数学claim | `Formal/`、数学本文、研究GOAL、一次仕様、数学claim、および Lean 実装変更に伴う `docs/aat/` 台帳整合 | `$math-lean-review` |
    | Tooling | `tools/`、`docs/tool/` | `$tool-review` |
    | Website | `website/`、`docs/website/` | `$website-review` |
-   | Docs / governance | docs-onlyの`docs/aat/`台帳、`docs/sft/`、非数学的な`docs/note/`、PRD、README、`AGENTS.md`、`docs/workflow/`、`.codex/skills/`、文章主体のIssue / PR template、cross-domain docs | `$docs-review`(レビューモード) |
+   | Docs / governance | docs-onlyの`docs/aat/`台帳、`docs/sft/`、非数学的な`docs/note/`、PRD、README、`AGENTS.md`、`docs/workflow/`、`.codex/skills/`、文章主体のIssue / PR template、cross-domain docs | `$docs-review` |
 
    - 論文の差分は上表の論文欄を優先し、同じ論文の README・書誌などを重ねて委譲しない。
      論文以外の変更を含む場合は、残りの差分に通常の分野判定を適用する。
@@ -119,7 +120,7 @@ fail-closed、反証試行、証拠要件、統合出力を適用する。
    - 分野別レビューの結論、finding、反証試行、coverage limits。
      これらを取得できない分野はレビュー未完了として扱い、`Mergeable`
      として統合しない。
-   - 共有手順を満たす反証試行記録
+   - 共有手順を満たす反証試行記録（`$docs-review` では文書種別・想定読者の前提と確認した観点・一次資料の記録）
    - Issue 受け入れ要件の照合結果(満たした / 未達)
    - 実行した検証(コマンドと結果)、coverage / 残リスク
    共有手順の適用条件を満たさない監査コメントは、後続のフル

@@ -1,160 +1,115 @@
 ---
 name: docs-review
-description: 実装完了後のdocs-only差分やPR packetを対象に、docs/sft、非数学docs/note、PRD、README、.codex/skills、Lean差分を含まないdocs/aat台帳のclaim・整合・情報密度・冗長記述を独立 1 lane で非編集レビューする。"$docs-review"単独で明示されたdrift点検では保守を行う。数学本文・GOAL・数学claimはmath-lean-reviewを使う。
+description: 実装完了後のdocs-only差分やPR packetを対象に、docs/sft、非数学docs/note、outreach/blog、文書主体の論文差分、PRD、README、.codex/skills、Lean差分を含まないdocs/aat台帳を、読みやすさ最優先・正しい言葉・誤りや抜け漏れ・TPOの観点で独立 1 lane で非編集レビューする。数学本文・GOAL・数学claimはmath-lean-reviewを使う。
 ---
 
 # Docs Review
 
-docs 分野のレビューと保守。分野の所有範囲は `docs/aat/` 台帳のみ、
-`docs/sft/`, 非数学的な `docs/note/`, PRD, `.codex/skills/`, cross-domain docs,
-README 類。Lean 実装(`Formal/`)を含む PR の `docs/aat/` 台帳差分は
-math-lean-review が statement と一体で扱う。Lean 実装を含まない
-docs-only の `docs/aat/` 台帳差分はこの skill のレビューモードで扱う。
-数学本文・研究GOAL・一次仕様・数学claimの変更は、Lean差分の有無に
-かかわらず math-lean-review が扱う。
-論文の委譲先は [review-pr の分野判定](../review-pr/SKILL.md)に従う。
-文書だけの論文査読では [論文ガイドライン](../../../docs/paper/guideline.md)を適用する。
-`docs/tool/` は tool-review、`docs/website/` は website-review の所有。
+ドキュメント分野の非編集・品質レビュー。
+所有範囲は `docs/aat/` 台帳のみ（Lean 差分を含まない場合）、`docs/sft/`、
+非数学的な `docs/note/`、`outreach/blog/`、文書主体の論文差分、PRD、
+`.codex/skills/`、cross-domain docs、README 類。
 
-2つのモードを持つ。docs-only diff / docs review packet が渡された場合は
-常にレビューモードであり、保守モードはユーザーの単独起動時のみ。
+- Lean 実装（`Formal/`）を含む PR の `docs/aat/` 台帳差分は `math-lean-review` が
+  statement と一体で扱う。
+- 数学本文・研究 GOAL・一次仕様・数学 claim の変更は、Lean 差分の有無に
+  かかわらず `math-lean-review` が扱う。
+- 論文の委譲先は [review-pr の分野判定](../review-pr/SKILL.md) に従う。
+  文書だけの論文査読では [論文作成ガイドライン](../../../docs/paper/guideline.md) を適用する。
+- `docs/tool/` は `tool-review`、`docs/website/` は `website-review` の所有。
 
-## レビューモード(敵対レビュー)
+## 基本方針（読者目線の品質レビュー）
 
-`.codex/skills/_shared/review-protocol.md` と
-`.codex/skills/_shared/refutation-checklist.md` の全体を読み、
-非編集・独立査読（履歴なし `fork_turns: "none"`）・fail-closed・報告形式をそのまま適用する。
-AAT / Lean status・theorem・GOALを扱う場合だけ
-`.codex/skills/_shared/lean-refutation-checklist.md`も読む。
+基本方針は [Workflow guideline「ドキュメントの品質とレビュー方針」](../../../docs/workflow/guideline.md#ドキュメントの品質とレビュー方針) に従う。
+ドキュメントレビューの目的は敵対的なあら探しではなく、**想定読者にとって読みやすく、言葉が正しく、事実の誤りや抜け漏れがなく、TPO に合った文書にすること**である。対象ファイルは編集しない。
 
-### 査読体制（独立 1 lane）
+- 実行手続きの枠組み（非編集・独立 1 lane・履歴なし `fork_turns: "none"`・
+  `Major` / `Minor` 区分・修正後確認）は `.codex/skills/_shared/review-protocol.md` を参照する。
+- 横断機械 scan と参照先の実在確認には `.codex/skills/_shared/refutation-checklist.md` §5–§6 を
+  使用する。ただし §4（no-go 定理の宣言名要求など）は AAT 台帳・仕様書など厳密な
+  scope 記載が求められる文書に限定し、ブログや構想ノートに機械的に当てはめない。
+- AAT / Lean の status・theorem・GOAL を扱う場合だけ
+  `.codex/skills/_shared/lean-refutation-checklist.md` も読む。
+
+## 査読体制（独立 1 lane）
 
 - 実装セッションの履歴・期待結論を引き継がない新規 subagent を **1本** 起動し、
-  差分・関連文書全体を通して一貫した視点で監査する。
-- 1本の subagent 内で、以下の4つの確認軸を漏れなく反証的に検査する。
+  想定読者の立場で差分・関連文書全体を通読してレビューする。
+- 1本の subagent 内で、以下の4つの確認軸を漏れなく確認する。
 
-### 確認軸
+## 確認軸
 
-1. **保護対象と責務分離**
-   - [保護対象](../../../docs/workflow/guideline.md#保護対象3条件)への明示依頼なしの変更を疑う。
-   - AAT / SFT / Tooling / Website の責務と完了条件の混同、
-     Archive の source of truth 化を疑う。
+1. **読みやすさ（最優先）**
+   - 想定読者が一度で筋道を追える構成・文体・説明順になっているかを確認する。
+   - 次のような**読みにくさ**を見つけたら、該当箇所と理由を具体的に指摘する:
+     - 1文が長すぎる、修飾や括弧書き・但し書きが多重に入れ子になっている。
+     - 主語や接続が抜けており、読者が関係を復元しなければならない。
+     - 冒頭や本文に防衛的な免責・手続き宣言・メタ説明が並び、本題に入るまでが遠い。
+     - 必要な背景や具体例が抜けて話が飛んでいる、あるいは同じ内容の言い換え反復が多い。
+   - 修正提案で文章を硬くしたり、不要な但し書きを増やしたりしない。
+     「より短く・自然に・分かりやすく伝えるにはどう書くか」を優先する。
 
-2. **完了・claim 規律**
-   - Issue / PRD / acceptance test が要求する concrete condition 以外を
-     完了判定に持ち込んでいないかを疑う。
-   - AAT の完了レビューに source extraction / ArchMap observation /
-     tooling validation の完全性を `non-conclusion`・残タスク・証明不能な
-     限界として持ち込んでいないかを疑う(source-observation layer は
-     AAT theorem package の外側にある)。
-   - 実装・証明・具体例提示を要求する条件を docs 記載だけで完了側へ動かす
-     差分(記載だけの完了扱い)を疑う。処置ラベルの降格は PRD の許容リストと
-     照合する。
-   - scope記載(「〜とは主張しない」等)には checklist §4 の記載要件を
-     適用する。Research 側に受理済み theorem がある欠落はscope制限ではなく
-     `unported (Research-proved)` と書かれているかを疑う。
+2. **言葉の正しさ**
+   - **正しい日本語**: 文法・助詞・主述の対応・句読点・表記の揺れに不自然さがないか。
+     英語の直訳によるぎこちない表現や、意味の通らない造語・略語がないか。
+   - **正しい数学用語**: 標準的な数学用語をその分野の正しい意味・定着訳で使っているか
+     （誤訳や、英単語の途中切断による不自然な混ぜ書きがないか）。
+   - **正しいエンジニア技術用語**: ソフトウェア開発の標準用語を正確に使っているか。
+   - `docs/`・`research/`・`.codex/skills/`・PR / Issue の新規追記では
+     [語彙ルール](../../../docs/workflow/vocabulary.md) を適用する
+     （`outreach/`・`website/` の記事本文には機械的な語彙制限を当てない）。
 
-3. **整合・追跡可能性**
-   - Issue、PRD、AC、実装状態、docs ledger 間の drift を疑う。
-   - status table、リンク、参照先、用語、章構成が現在の実装・タスク状態と
-     一致するかを突合する。帰属(部・定理番号)は checklist §5 で検査する。
-   - 監査カバレッジの主張(「lint 済み」「監査済み」)は実際の検査対象
-     リストと突合する。
+3. **記述の誤り・抜け漏れ・事実関係**
+   - 事実関係のミス（数値、引用、定理・節番号、コマンド名、ファイルパス、リンク切れ、
+     実装状態や証明状態の誤記）がないかを一次資料と照合して確認する。
+   - 読者が理解・実行するために必要な前提、条件、手順、例外の抜け漏れがないかを確認する。
+   - Issue・PRD・受け入れ要件・現行仕様・台帳との間に意図しない不整合（drift）がないかを確認する。
+   - [保護対象](../../../docs/workflow/guideline.md#保護対象3条件) への明示依頼なしの変更がないか、
+     公開文面や差分にローカルパス・個人環境名などの privacy 露出がないかを確認する
+     （checklist §6）。
+   - 実装・証明・具体例提示を要求する完了条件を、ドキュメント記載だけで完了扱いしていないかを確認する。
 
-4. **情報密度・公開品質・privacy**
-   - 文書の目的、問い、要件、判定、証拠、制約、失敗防止規則のいずれにも
-     寄与しない記述を疑う。長さだけで冗長と判定せず、各記述が防いでいる
-     失敗、保持する判断、追加する証拠、必要な例外を確認する。
-   - 同じ規則・説明・template・検証手順が複数箇所にあり、定義元への参照で
-     置き換えられる重複を探す。削除候補には残す定義元を明記する。
-   - `.codex/skills/` では、skill固有でない一般規律、別skillの手順再説明、
-     必要stageより前に読む長いreference、起動後にしか読まれない使用条件を疑う。
-   - PRDでは「問い」・達成条件・Failure Contract・設計判断に影響しない
-     経緯説明、研究文書ではclaim・証拠・未解決事項・次の判断に影響しない
-     進行談を疑う。日付入りの改訂経緯や過去事案は、現行規則の意味に必要な
-     場合を除き、runtime promptから外す。
-   - AATが比喩ではないこと、禁止語のhard stop、仮定の解消、anti-weakeningなど、
-     実際の失敗を防ぐ固有規則は、同じ保護を別の基準文書が提供すると証明できない
-     限り冗長扱いしない。
-   - 読者向けの構成、根拠、用語、説明順を疑う。
-   - public-facing text の private name / path / 内部事情を疑う
-     (checklist §6)。
-   - 主張が強すぎる場合・不要な免責事項の羅列になっている場合を疑う。
+4. **TPO（文書の種類・読者に合った厳密さとトーン）**
+   - 文書の種類と想定読者にふさわしいトーン・厳密さ・情報密度になっているかを確認する。
+     文書種別ごとの基準は次のとおりとする:
 
-### 統合判定
+     | 文書種別 | 参照ガイドライン | 重視すること | 求めないこと / 避けること |
+     | --- | --- | --- | --- |
+     | ブログ（`outreach/blog/`） | [ブログ執筆ガイドライン](../../../docs/outreach/guideline.md) | 読者の理解、面白さ、流れの自然さ、適切な具体例 | 論文並みの厳密な全仮定列挙、防衛的な但し書きの羅列 |
+     | 論文（`outreach/paper/`） | [論文作成ガイドライン](../../../docs/paper/guideline.md) | 学術的な正確さ、客観性、初見の読者への明晰さ、根拠との対応 | 誇張、おおげさな表現、根拠のない最上級、内部管理用語の混入 |
+     | 構想ノート・メモ（`docs/note/`） | — | アイデア・見通し・設計意図が素直に伝わること | Tier 1/2 や仕様書並みの手続き宣言、過剰な免責の羅列 |
+     | ガイドライン・仕様書・README・PRD・SKILL | [Workflow guideline](../../../docs/workflow/guideline.md) / [docs/README.md](../../../docs/README.md) | 迷わず使える明快さ、重複のなさ（定義元への参照）、責務や条件の抜け漏れ防止 | 現行規則の理解に寄与しない長い経緯説明、複数箇所への同じ規則の再掲 |
+     | AAT 台帳・status 記載 | [AAT guideline](../../../docs/aat/guideline.md) | 状態語彙（`proved`、`unported (Research-proved)` 等）と実装・証明事実の一致 | 読みやすさを損なう過剰な注記や旧語彙への退行 |
+
+## Subagent プロンプト（docs-review 専用）
+
+`docs-review` の独立 subagent には、共有手順の敵対レビュー用プロンプトではなく、次のプロンプトを使う。
+
+```text
+対象ドキュメントを想定読者の立場で通読し、品質レビューしてください。
+目的はあら探しではなく、読みやすく、言葉が正しく、事実の誤りや抜け漏れがなく、
+TPO に合った文書にすることです。ファイルは編集しないでください。
+
+次の4軸を確認してください（最優先は 1. 読みやすさ）:
+1. 読みやすさ: 読みにくい文、長すぎる一文、多重の括弧書き・但し書き、防衛的な前置き、
+   説明の飛躍や反復があれば具体的に指摘する。
+2. 言葉の正しさ: 日本語・数学用語・エンジニア技術用語の誤用や不自然な訳・表記揺れを指摘する。
+3. 誤り・抜け漏れ・事実関係: 事実ミス、数値・引用・リンク・参照先の誤り、前提や手順の抜け漏れ、
+   実装・台帳との不整合、privacy 露出を一次資料と照合して確認する。
+4. TPO: 文書の種類（ブログ／論文／構想ノート／仕様書・ガイドライン／台帳）と読者に合った
+   厳密さとトーンになっているか確認する（例: ブログに過度な厳密さを求めない、論文に誇張を許さない）。
+
+日本語で次を返してください。
+1. Findings: 重大度順。各 finding に Major/Minor の区分、ファイルと行、観点（読みやすさ / 言葉 / 誤り・抜け漏れ / TPO）、
+   具体的な理由と改善の方向性を含める。
+2. Checks performed: どの文書種別・想定読者として通読し、どの事実・参照先・機械検査を確認したか。
+3. Coverage limits: 未確認範囲と残リスク。
+
+件数を先に固定しないでください。担当外でも privacy leak を発見した場合は報告してください。
+```
+
+## 統合判定
 
 共有手順の統合出力に従い、判定を
 `Needs changes` / `No major findings` / `Blocked / cannot determine` で返す。
-
-## 保守モード(単独起動時のみ)
-
-旧 `docs-consistency-review` の機能を継承する。ユーザーが drift 点検・
-docs 保守を単独で依頼した場合に使う。
-
-### 手順
-
-1. 作業ベースを確認する(`git status --short --branch`。未コミット変更は
-   ユーザー変更として扱い、勝手に戻さない)。PR 化する作業なら `main` を
-   最新化し、短い docs 用ブランチを切る。
-2. **repo 全体を棚卸しする**(diff に紐づかない sweep):
-   - `rg --files docs Formal tools .github | sort`
-   - status / task marker: `Lean status`, `proved`, `defined only`,
-     `future proof obligation`, `empirical hypothesis`,
-     `packaged (assumption-relative)`, `statement-only`,
-     `unported (Research-proved)`, `Issue`, `TODO`, `完了`, `証明済み`
-   - Lean declaration: `rg -n "^(def|theorem|lemma|structure|class|inductive|abbrev)\s+" Formal`
-   - placeholder: `rg -n "\b(axiom|admit|sorry|unsafe)\b" Formal docs`
-3. docs の主張を実装と照合する。`proved`・status 引き上げ・具体例提示を主張する行は
-   宣言名の存在確認で済ませず、サンプルで statement を実読する
-   (`lean-refutation-checklist.md` §1–§2を適用)。tooling claim は `tools/` の README・
-   source・tests を確認する。
-
-### 分類基準(旧 docs-consistency-review を継承)
-
-- **軽微な docs drift**: wording が古い、実装済み API が索引にない、
-  完了済み項目が future のまま。→ 直接修正する。
-- **冗長記述**: 本筋に寄与せず、固有の失敗防止規則・判断・証拠・例外を
-  持たない重複や経緯説明。残す定義元を特定できる場合だけ直接削除または参照へ
-  置換する。保護規則か判断できない場合は削除せずfindingとして報告する。
-- **claim scope の明確化**: docs が実装より強い theorem や未定義 contract を
-  示唆している。正しい書き方が明確なら直接修正する。scopeを書く場合は
-  checklist §4 の記載要件を満たすこと。
-- **status 降格を伴う乖離**: docs / 台帳が `proved`・status 引き上げ・具体例提示を主張するが
-  実装が支えていない場合、そのラベルが PRD / Issue の実装要求に対応する
-  なら docs 側を弱めて閉じず「複雑な gap」として報告する。
-  実装要求と無関係な純粋な docs 誇張だけ、status を
-  正直な値へ弱めて直接修正してよい。Research 側に受理済み theorem が
-  ある場合の正直な値は `unported (Research-proved)` である。
-- **複雑な gap**: 新しい Lean theorem、tooling 変更、設計判断が必要。
-  勝手に直さず、根拠と follow-up を報告する。
-- **意図的な非主張**: `empirical hypothesis`, `future proof obligation`,
-  tooling scope と明示されているもの。維持する。
-
-### 修正方針
-
-- 明示的な依頼がない限り docs-only にする。
-- 実装が支えていない研究主張を強めない。必要以上に弱めもしない。
-- Lean status vocabulary は `docs/aat/guideline.md` の Lean status 節が正。
-  三分化タグ(`packaged (assumption-relative)` / `statement-only`)や
-  `unported (Research-proved)` の併記を、旧語彙への回帰として
-  「修正」しない(退行修正の禁止)。
-- `ArchitectureSignature` は単一スコアではなく多軸診断として扱う。
-- 観測出力と数学上の対象は、対応の根拠や適用条件の確認なしに同一視しない。
-- equivalence chain が部分実装なら、次に分けて書く:
-  無条件に `proved` な事実/finite universe 下で `proved` な事実/
-  `future proof obligation`。
-- `proof_obligations` 台帳は task / status ledger として扱い、
-  GitHub Issues の完全な複製にはしない。
-- 大きな rewrite より、小さな wording update、status table、索引追加を
-  優先する。
-- 修正後は checklist §6 の横断機械 scan を実行する。Lean 検証は
-  `docs/aat/guideline.md`「Lean build 運用(hard rule)」に従う(本体のフル
-  `lake build` はPR作成後のCIで確認、subagentの`lake build`は全面禁止、
-  focused checkは単一file制限)。該当cargo testは変更範囲に応じて実行する。
-
-### 報告
-
-編集したファイル、修正した軽微 drift、あえて残した複雑な gap、
-実行した検証を簡潔に報告する。PR を作る場合はリポジトリの PR template に
-従い、日本語で書き、`Closes #N` を入れ、`gh pr checks --watch` で CI を
-確認する。
+`Major` の目安は「事実関係の誤り、重大な抜け漏れ、明らかな用語誤用、読者が主題を追えない深刻な読みにくさ、明確な TPO 逸脱（論文の誇張、保護対象の無断変更、privacy 露出など）」とし、細部の文体改善や軽微な表記揺れは `Minor` とする。
