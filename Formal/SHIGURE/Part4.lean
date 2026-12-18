@@ -2882,5 +2882,12 @@ import Formal.SHIGURE.Part4.DeformationsObstructions.PatchGenerators
 import Formal.SHIGURE.Part4.DeformationsObstructions.PatchOpen
 import Formal.SHIGURE.Part4.DeformationsObstructions.PatchOpenTest
 import Formal.SHIGURE.Part4.DeformationsObstructions.PatchSpan
+import Formal.SHIGURE.Part4.DeformationsObstructions.PatchBaseChange
+import Formal.SHIGURE.Part4.DeformationsObstructions.PatchBaseTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.PatchOpenChange
+import Formal.SHIGURE.Part4.DeformationsObstructions.PatchPrimeTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.PatchRelative
+import Formal.SHIGURE.Part4.DeformationsObstructions.PatchRelativeTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.PatchTransport
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
