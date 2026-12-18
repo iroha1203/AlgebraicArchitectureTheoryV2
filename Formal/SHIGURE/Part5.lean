@@ -20,26 +20,31 @@ import Formal.SHIGURE.Part5.Transport.CopyingComparison
 import Formal.SHIGURE.Part5.Transport.CopyingNative
 import Formal.SHIGURE.Part5.Transport.CopyingPoints
 import Formal.SHIGURE.Part5.Transport.CopyingResidual
-import Formal.SHIGURE.Part5.Transport.DomainTestExamples
-import Formal.SHIGURE.Part5.Transport.DomainTests
+import Formal.SHIGURE.Part5.Transport.CopyingScalar
+import Formal.SHIGURE.Part5.Transport.CopyingScalarOverlap
+import Formal.SHIGURE.Part5.Transport.CopyingScalarSections
+import Formal.SHIGURE.Part5.Transport.CopyingSelection
 import Formal.SHIGURE.Part5.Transport.ObservedInterchange
 import Formal.SHIGURE.Part5.Transport.PolynomialArithmetic
 import Formal.SHIGURE.Part5.Transport.PolynomialCharts
 import Formal.SHIGURE.Part5.Transport.PolynomialComparison
 import Formal.SHIGURE.Part5.Transport.PolynomialContexts
 import Formal.SHIGURE.Part5.Transport.PolynomialDegrees
+import Formal.SHIGURE.Part5.Transport.PolynomialRealizationFree
+import Formal.SHIGURE.Part5.Transport.PolynomialRealizationModules
+import Formal.SHIGURE.Part5.Transport.PolynomialSelection
 import Formal.SHIGURE.Part5.Transport.PolynomialSquare
 import Formal.SHIGURE.Part5.Transport.PolynomialTests
+import Formal.SHIGURE.Part5.Transport.SelectionTransport
 import Formal.SHIGURE.Part5.Transport.TensorCharts
-import Formal.SHIGURE.Part5.Transport.TensorClauses
-import Formal.SHIGURE.Part5.Transport.TensorDomains
 import Formal.SHIGURE.Part5.Transport.TensorFrames
 import Formal.SHIGURE.Part5.Transport.TensorInputs
-import Formal.SHIGURE.Part5.Transport.TensorLocus
-import Formal.SHIGURE.Part5.Transport.TensorNamed
 import Formal.SHIGURE.Part5.Transport.TensorObservation
 import Formal.SHIGURE.Part5.Transport.TensorResidual
+import Formal.SHIGURE.Part5.Transport.TensorSelection
 import Formal.SHIGURE.Part5.Transport.TensorUniversal
+import Formal.SHIGURE.Part5.Transport.TensorValueExample
+import Formal.SHIGURE.Part5.Transport.TensorValues
 import Formal.SHIGURE.Part5.Transport.TripleInterchange
 
 /-! # 第V部　輸送・比較・診断 -/

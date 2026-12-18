@@ -3,26 +3,31 @@ import Formal.SHIGURE.Part5.Transport.CopyingComparison
 import Formal.SHIGURE.Part5.Transport.CopyingNative
 import Formal.SHIGURE.Part5.Transport.CopyingPoints
 import Formal.SHIGURE.Part5.Transport.CopyingResidual
-import Formal.SHIGURE.Part5.Transport.DomainTestExamples
-import Formal.SHIGURE.Part5.Transport.DomainTests
+import Formal.SHIGURE.Part5.Transport.CopyingScalar
+import Formal.SHIGURE.Part5.Transport.CopyingScalarOverlap
+import Formal.SHIGURE.Part5.Transport.CopyingScalarSections
+import Formal.SHIGURE.Part5.Transport.CopyingSelection
 import Formal.SHIGURE.Part5.Transport.ObservedInterchange
 import Formal.SHIGURE.Part5.Transport.PolynomialArithmetic
 import Formal.SHIGURE.Part5.Transport.PolynomialCharts
 import Formal.SHIGURE.Part5.Transport.PolynomialComparison
 import Formal.SHIGURE.Part5.Transport.PolynomialContexts
 import Formal.SHIGURE.Part5.Transport.PolynomialDegrees
+import Formal.SHIGURE.Part5.Transport.PolynomialRealizationFree
+import Formal.SHIGURE.Part5.Transport.PolynomialRealizationModules
+import Formal.SHIGURE.Part5.Transport.PolynomialSelection
 import Formal.SHIGURE.Part5.Transport.PolynomialSquare
 import Formal.SHIGURE.Part5.Transport.PolynomialTests
+import Formal.SHIGURE.Part5.Transport.SelectionTransport
 import Formal.SHIGURE.Part5.Transport.TensorCharts
-import Formal.SHIGURE.Part5.Transport.TensorClauses
-import Formal.SHIGURE.Part5.Transport.TensorDomains
 import Formal.SHIGURE.Part5.Transport.TensorFrames
 import Formal.SHIGURE.Part5.Transport.TensorInputs
-import Formal.SHIGURE.Part5.Transport.TensorLocus
-import Formal.SHIGURE.Part5.Transport.TensorNamed
 import Formal.SHIGURE.Part5.Transport.TensorObservation
 import Formal.SHIGURE.Part5.Transport.TensorResidual
+import Formal.SHIGURE.Part5.Transport.TensorSelection
 import Formal.SHIGURE.Part5.Transport.TensorUniversal
+import Formal.SHIGURE.Part5.Transport.TensorValueExample
+import Formal.SHIGURE.Part5.Transport.TensorValues
 import Formal.SHIGURE.Part5.Transport.TripleInterchange
 
 /-! # 第14章 §14.1　三方式の比較の公理監査 -/
@@ -41,20 +46,35 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Transport.sectionRead,
   SHIGURE.Transport.copying_atoms,
   SHIGURE.Transport.copy_locus,
-  SHIGURE.Transport.copy_component,
+  SHIGURE.Transport.copyComponent,
   SHIGURE.Transport.copyingNative,
   SHIGURE.Transport.point_reindex,
   SHIGURE.Transport.copy_formula,
   SHIGURE.Transport.copy_graph,
   SHIGURE.Transport.copying_residual,
   SHIGURE.Transport.copying_residual_map,
-  SHIGURE.LinearDomain.Formula.kernel_tests,
-  SHIGURE.LinearDomain.Formula.Compatible,
-  SHIGURE.LinearDomain.Formula.named,
-  SHIGURE.LinearDomain.Formula.solutions_named,
-  SHIGURE.LinearDomain.Formula.compatible_named,
-  SHIGURE.LinearDomain.Formula.compatible_of_flat,
-  SHIGURE.LinearDomain.Formula.compare_solutions,
+  SHIGURE.Transport.copyingScalar,
+  SHIGURE.Transport.copyingScalar_sum,
+  SHIGURE.Transport.copyingScalar_map,
+  SHIGURE.Transport.copying_labelCoefficients_comap,
+  SHIGURE.Transport.copyingScalar_change,
+  SHIGURE.Transport.copyingScalar_sub,
+  SHIGURE.Transport.copyingScalar_pullback_residual,
+  SHIGURE.Transport.copyingScalar_change_residual,
+  SHIGURE.Transport.copyingTransition,
+  SHIGURE.Transport.copyingTransition_apply,
+  SHIGURE.Transport.copyingChartInput_values,
+  SHIGURE.Transport.copyingTransition_values,
+  SHIGURE.Transport.copyingCommonChart,
+  SHIGURE.Transport.copyingScalar_overlap_residual,
+  SHIGURE.Transport.copyingSectionRestriction,
+  SHIGURE.Transport.copyingChartInput,
+  SHIGURE.Transport.copyingChartInput_restrict,
+  SHIGURE.Transport.copyingAffineTestMap,
+  SHIGURE.Transport.copyingAffineInput,
+  SHIGURE.Transport.copyingAffineInput_eq_comap,
+  SHIGURE.Transport.copyingScalar_local_residual,
+  SHIGURE.Transport.copying_selected,
   SHIGURE.Transport.evaluationAtoms,
   SHIGURE.Transport.interchangeAtoms,
   SHIGURE.Transport.send_fact,
@@ -81,6 +101,13 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Transport.polynomial_degree_iff_chart,
   SHIGURE.Transport.polynomial_law_iff_cover_algebras,
   SHIGURE.Transport.polynomial_spec_chart_coefficients,
+  SHIGURE.Transport.polynomial_free_realization_apply,
+  SHIGURE.Transport.polynomial_free_realization_test,
+  SHIGURE.Transport.polynomialModule,
+  SHIGURE.Transport.polynomialModuleIso,
+  SHIGURE.Transport.polynomialScalarExtension,
+  SHIGURE.Transport.polynomial_realization_scalar,
+  SHIGURE.Transport.polynomial_selected,
   SHIGURE.Transport.polynomial_native_square,
   SHIGURE.Transport.polynomialTestIso,
   SHIGURE.Transport.polynomial_test_apply,
@@ -88,24 +115,16 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Transport.polynomial_formula_iff,
   SHIGURE.Transport.polynomial_atom_interchange,
   SHIGURE.Transport.polynomial_atoms,
+  SHIGURE.Transport.selected_fact,
+  SHIGURE.Transport.selected_input,
+  SHIGURE.Transport.selected_law,
+  SHIGURE.Transport.previousWitness,
+  SHIGURE.Transport.selected_witness,
+  SHIGURE.Transport.readingIso,
   SHIGURE.Transport.tensorChart_cover,
   SHIGURE.Transport.tensorChart_glue_iff,
   SHIGURE.Transport.tensor_interchange_onSort,
   SHIGURE.Transport.tensor_interchange_glue_iff,
-  SHIGURE.Transport.TensorClauses,
-  SHIGURE.Transport.TensorClauses.original,
-  SHIGURE.Transport.TensorClauses.recomputed,
-  SHIGURE.Transport.TensorClauses.square,
-  SHIGURE.Transport.TensorClauses.comparison,
-  SHIGURE.Transport.tensorPartialAt,
-  SHIGURE.Transport.tensorPartialAt_apply,
-  SHIGURE.Transport.extendTensorAt,
-  SHIGURE.Transport.tensor_comap_injective,
-  SHIGURE.Transport.tensor_named_injective,
-  SHIGURE.Transport.tensor_named_point,
-  SHIGURE.Transport.tensor_named_mem_iff,
-  SHIGURE.Transport.tensor_named_value,
-  SHIGURE.Transport.tensor_named_square,
   SHIGURE.Transport.tensorFrame,
   SHIGURE.Transport.tensorFrame_tmul,
   SHIGURE.Transport.tensorFrame_mkQ,
@@ -116,19 +135,6 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Transport.tensorChart_cocycle,
   SHIGURE.Transport.collect_coefficients,
   SHIGURE.Transport.distribute_coefficient,
-  SHIGURE.Transport.tensor_locus,
-  SHIGURE.Transport.tensor_locus_equiv,
-  SHIGURE.Transport.tensor_locus_graph,
-  SHIGURE.Transport.tensor_named_relation_iff,
-  SHIGURE.Transport.tensor_named_graph_iff,
-  SHIGURE.Transport.tensor_named_split_relation,
-  SHIGURE.Transport.tensor_split_admits,
-  SHIGURE.Transport.tensor_named_split,
-  SHIGURE.Transport.extendTensorMapAt,
-  SHIGURE.Transport.extendTensorMapAt_onSort,
-  SHIGURE.Transport.extendTensorDiagramAt,
-  SHIGURE.Transport.tensorNamedIso,
-  SHIGURE.Transport.tensorNamedIso_onSort,
   SHIGURE.Transport.tensorState,
   SHIGURE.Transport.tensorRead,
   SHIGURE.Transport.tensorFamily,
@@ -136,7 +142,18 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Transport.tensor_scalar_eval,
   SHIGURE.Transport.tensor_translation_eval,
   SHIGURE.Transport.tensor_residual,
+  SHIGURE.Transport.tensor_selected,
   SHIGURE.Transport.native_tensor_law,
+  SHIGURE.Transport.quantitySignature,
+  SHIGURE.Transport.integerQuantity,
+  SHIGURE.Transport.quantityIdentity,
+  SHIGURE.Transport.integer_quantity_nonzero,
+  SHIGURE.Transport.tensorScalar,
+  SHIGURE.Transport.tensorScalar_unit,
+  SHIGURE.Transport.tensor_sort_eval,
+  SHIGURE.Transport.tensor_sort_residual,
+  SHIGURE.Transport.tensor_quantity_scalar,
+  SHIGURE.Transport.tensor_term_residual,
   SHIGURE.Transport.coefficient_triple,
   SHIGURE.Transport.theory_triple
 ]
