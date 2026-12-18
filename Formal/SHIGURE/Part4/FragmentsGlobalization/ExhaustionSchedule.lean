@@ -6,7 +6,7 @@ import Mathlib.Data.Set.Finite.Basic
 noncomputable section
 namespace SHIGURE.Exhaustion
 universe u v w t r z
-open CategoryTheory Ariadne.Piece
+open Ariadne.Piece
 namespace Equations
 variable {I : Type u} {J : Type v} {A : I → Type w} {B : J → Type t}
   [∀ i, AddCommGroup (A i)] [∀ j, AddCommGroup (B j)]
