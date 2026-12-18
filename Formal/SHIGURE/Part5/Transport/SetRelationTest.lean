@@ -14,9 +14,13 @@ open CategoryTheory
 noncomputable section
 namespace SHIGURE.Transport.Equational.Existence
 
+/-- 構成14.6b の自己等式の理論に部分操作記号がないことを PEmpty から得る。 -/
 local instance : IsEmpty diagonal.{0}.signature.Partial := inferInstanceAs (IsEmpty PEmpty)
+/-- 構成14.6b の自己等式の理論に関係記号がないことを PEmpty から得る。 -/
 local instance : IsEmpty diagonal.{0}.signature.Rel := inferInstanceAs (IsEmpty PEmpty)
+/-- 構成14.6b の集合の理論に部分操作記号がないことを PEmpty から得る。 -/
 local instance : IsEmpty sets.{0}.signature.Partial := inferInstanceAs (IsEmpty PEmpty)
+/-- 構成14.6b の集合の理論に関係記号がないことを PEmpty から得る。 -/
 local instance : IsEmpty sets.{0}.signature.Rel := inferInstanceAs (IsEmpty PEmpty)
 
 /-- 集合の理論から変数の自己等式だけを課す理論への解釈。 -/
@@ -57,7 +61,9 @@ def thin : Theory.{0} where
   LawName := PUnit
   law _ := Law.equality (Γ := [PUnit.unit,PUnit.unit]) (.var .here) (.var (.there .here))
 
+/-- 構成14.6b の二変数の等式を課す理論に部分操作記号がないことを PEmpty から得る。 -/
 local instance : IsEmpty thin.signature.Partial := inferInstanceAs (IsEmpty PEmpty)
+/-- 構成14.6b の二変数の等式を課す理論に関係記号がないことを PEmpty から得る。 -/
 local instance : IsEmpty thin.signature.Rel := inferInstanceAs (IsEmpty PEmpty)
 
 /-- 二変数の等式を加える解釈。 -/

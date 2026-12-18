@@ -14,7 +14,9 @@ import Formal.SHIGURE.Part1.NameOnlyModelReadout
 noncomputable section
 namespace SHIGURE.Transport.Equational.Pair
 
+/-- 構成14.6b の単項操作の例に関係記号がないことを Empty から得る。 -/
 local instance : IsEmpty signature.emptyTheory.signature.Rel := inferInstanceAs (IsEmpty Empty)
+/-- 構成14.6b の単項操作の例に部分操作記号がないことを Empty から得る。 -/
 local instance : IsEmpty signature.emptyTheory.signature.Partial := inferInstanceAs (IsEmpty Empty)
 
 /-- 二つの sort と一つの演算記号をそのまま保つ解釈。 -/
