@@ -3200,5 +3200,15 @@ import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalSignTest
 import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalSigns
 import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalSingle
 import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalTriangle
+import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalAbsoluteBasis
+import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalConeIso
+import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalConeMap
+import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalConeSignTest
+import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalConeSquare
+import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalConeTerms
+import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalDegrees
+import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalFormMap
+import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalFormTest
+import Formal.SHIGURE.Part4.FragmentsGlobalization.UniversalTwoTerms
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
