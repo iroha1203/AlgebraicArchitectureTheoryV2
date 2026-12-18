@@ -5,6 +5,9 @@ import Formal.SHIGURE.Part4.FragmentsGlobalization.ExhaustionComparison
 import Formal.SHIGURE.Part4.FragmentsGlobalization.ExhaustionDefects
 import Formal.SHIGURE.Part4.FragmentsGlobalization.ExhaustionLimit
 import Formal.SHIGURE.Part4.FragmentsGlobalization.ExhaustionLocality
+import Formal.SHIGURE.Part4.FragmentsGlobalization.ExhaustionPermissions
+import Formal.SHIGURE.Part4.FragmentsGlobalization.ExhaustionPermissionsTest
+import Formal.SHIGURE.Part4.FragmentsGlobalization.ExhaustionPermittedArrows
 import Formal.SHIGURE.Part4.FragmentsGlobalization.ExhaustionProjections
 import Formal.SHIGURE.Part4.FragmentsGlobalization.ExhaustionRelative
 import Formal.SHIGURE.Part4.FragmentsGlobalization.ExhaustionRelativeTest
@@ -40,6 +43,17 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Exhaustion.limitIso_hom,
   SHIGURE.Exhaustion.path_stage,
   SHIGURE.Exhaustion.script_stage,
+  SHIGURE.Exhaustion.Permitted,
+  SHIGURE.Exhaustion.projectPermitted,
+  SHIGURE.Exhaustion.permitted_bijective,
+  SHIGURE.Exhaustion.solutions,
+  SHIGURE.Exhaustion.Test.permitted,
+  SHIGURE.Exhaustion.Test.forbidden,
+  SHIGURE.Exhaustion.Test.recover_identity,
+  SHIGURE.Exhaustion.PermittedArrows,
+  SHIGURE.Exhaustion.keepArrows,
+  SHIGURE.Exhaustion.permittedArrows,
+  SHIGURE.Exhaustion.translations,
   SHIGURE.Exhaustion.evaluate,
   SHIGURE.Exhaustion.evaluate_step,
   SHIGURE.Exhaustion.comparison_evaluate,

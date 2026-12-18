@@ -3017,6 +3017,9 @@ import Formal.SHIGURE.Part4.FragmentsGlobalization.ExhaustionComparison
 import Formal.SHIGURE.Part4.FragmentsGlobalization.ExhaustionDefects
 import Formal.SHIGURE.Part4.FragmentsGlobalization.ExhaustionLimit
 import Formal.SHIGURE.Part4.FragmentsGlobalization.ExhaustionLocality
+import Formal.SHIGURE.Part4.FragmentsGlobalization.ExhaustionPermissions
+import Formal.SHIGURE.Part4.FragmentsGlobalization.ExhaustionPermissionsTest
+import Formal.SHIGURE.Part4.FragmentsGlobalization.ExhaustionPermittedArrows
 import Formal.SHIGURE.Part4.FragmentsGlobalization.ExhaustionProjections
 import Formal.SHIGURE.Part4.FragmentsGlobalization.ExhaustionRelative
 import Formal.SHIGURE.Part4.FragmentsGlobalization.ExhaustionRelativeTest
