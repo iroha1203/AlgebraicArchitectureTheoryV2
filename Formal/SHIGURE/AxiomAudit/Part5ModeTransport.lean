@@ -194,6 +194,7 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Transport.Exact.Integer.falseBase,
   SHIGURE.Transport.Exact.Integer.rejects_false,
   SHIGURE.Transport.Exact.Integer.names,
+  SHIGURE.Transport.Exact.Integer.additional,
   SHIGURE.Transport.Exact.Integer.simultaneous,
   SHIGURE.Transport.Exact.Integer.accepts_true,
   SHIGURE.Transport.Exact.Probe.primitives,

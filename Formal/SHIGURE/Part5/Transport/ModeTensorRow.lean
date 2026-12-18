@@ -22,7 +22,7 @@ variable {k : Type u} [CommRing k] {I : Type u} {K : I → Type u} {J : Type j} 
   (d : PresentationData r L) (R : CommAlgCat.{u} k)
 
 /-- 許可された対応は第7章の解釈の条件を満たす。 -/
-def permitted (W : PresentationData r L) : Permitted r L :=
+theorem permitted (W : PresentationData r L) : Permitted r L :=
   fun f i => W.derives f i
 
 /-- 第7章の全モデルと射を固定係数で引き戻す。 -/

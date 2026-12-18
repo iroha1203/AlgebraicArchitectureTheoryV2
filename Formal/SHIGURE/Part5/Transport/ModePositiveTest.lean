@@ -5,7 +5,7 @@ import Formal.SHIGURE.Part5.Transport.ModePermissionTest
 
 ## Implementation notes
 
-量の自己等式とその導出を固定し、正の表示の結論だけを変える。
+量の自己等式を必須として、整数上で偽になる追加式の名前も保持する。
 同じ整数モデルで、正しい結論を持つ表示の輸送と偽の結論の棄却を確認する。
 -/
 
@@ -26,7 +26,7 @@ def falseBase : Base (fun _ : Empty => ℤ) where
   data := embed.val.restrict raw
   fixed i := nomatch i
 
-/-- 量の自己等式は底の正の必須式を置き換えられない。 -/
+/-- 同じ量の自己等式が成立しても、底の正の必須式に反するモデルを排除する。 -/
 theorem rejects_false :
     ¬ TensorTest.valid ((CategoryTheory.Functor.const Bool).obj falseBase)
       (fun _ => selected (theory.law ())) (CommAlgCat.of ℤ ℤ) true model := by
@@ -35,17 +35,32 @@ theorem rejects_false :
     Assignment.cons (1 : ℤ) (Assignment.cons (0 : ℤ) .empty)
   exact Int.one_ne_zero (h ⟨(),rfl⟩ xs trivial)
 
-/-- 同じ量に対する線形写像の等式の宣言。 -/
+/-- 量の自己等式を必須、恒等と零の等式を追加とする。 -/
 def names : TensorTest.PresentationData bases (fun _ => selected (theory.law ())) where
-  index := (CategoryTheory.Functor.const _).obj Unit
-  statement _ _ := theory.law ()
-  required _ := Function.Embedding.refl Unit
+  index := (CategoryTheory.Functor.const _).obj Bool
+  statement _ i := if (show Bool from i) then theory.law () else fails
+  required _ := ⟨fun _ => true,fun x y _ => @Subsingleton.elim Unit _ x y⟩
   original _ _ := rfl
-  proved _ _ := ⟨_,.required ()⟩
-  written _ _ := by
+  derived _ := ∅
+  separate _ _ h := h
+  proof _ _ h := False.elim h
+  translated _ _ := ⟨_,.required ()⟩
+  written _ i := by
     open SemanticChanges.TensorTheory in
       exact (Substitution.ofNames_equation (SignatureNames.identity _) _).symm.trans
-        (substitution_equation_identity (theory.law ()))
+        (substitution_equation_identity (if (show Bool from i) then theory.law () else fails))
+
+/-- 同じ表示の追加名を保ちつつ、追加式には導出を要求しない。 -/
+theorem additional :
+    (names.equiv sign) false = false ∧
+    (show names.index.obj index from false) ∉ Set.range (names.required index) ∧
+    (show names.index.obj index from false) ∉ names.derived index ∧
+    ¬ ∃ d, SemanticChanges.TensorTheory.Valid theory d (names.statement index false) := by
+  refine ⟨rfl,?_,fun h => h,?_⟩
+  · rintro ⟨i,h⟩
+    exact Bool.noConfusion (show true = false from h)
+  · rintro ⟨d,h⟩
+    exact Int.one_ne_zero (LinearMap.congr_fun (h.sound ℤ model) (1 : ℤ))
 
 /-- テンソル式と正の式をともに満たす指定付きモデル。 -/
 def simultaneous :

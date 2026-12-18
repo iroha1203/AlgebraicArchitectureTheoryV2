@@ -64,7 +64,10 @@ def book : DomainTest.PresentationData pair marked where
   statement _ _ := equation (.quantity ()) (.quantity ())
   required _ := ⟨Subtype.val,Subtype.val_injective⟩
   original _ _ := rfl
-  proved _ _ := ⟨_,.refl _⟩
+  derived b := { _i | b = true }
+  separate _ i h := Bool.noConfusion (i.property.symm.trans h)
+  proof _ _ _ := ⟨_,.refl _⟩
+  translated _ _ := ⟨_,.refl _⟩
   written _ _ := by
     let q : TensorLaw ℤ (DomainTest.core quantitySignature) := equation (.quantity ()) (.quantity ())
     change q.rename (.identity _) = q
