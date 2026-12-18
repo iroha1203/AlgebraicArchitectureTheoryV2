@@ -18,10 +18,9 @@ theorem periodic : remainder alternating 2 = total alternating := by
 
 /-- The two initial recurrence identities fix the sign of the geometric sum. -/
 theorem triple : 3 * total alternating = -1 := by
-  have zero : remainder alternating 0 = total alternating := by simp [remainder]
   have p := recurrence alternating 0
   have q := recurrence alternating 1
-  rw [zero,show alternating 0 = 1 from rfl,Int.cast_one] at p
+  rw [remainder_zero,show alternating 0 = 1 from rfl,Int.cast_one] at p
   rw [periodic,show alternating 1 = 0 from rfl,Int.cast_zero] at q
   rw [sub_eq_zero.mp q] at p
   calc

@@ -12,8 +12,7 @@ open Filter Topology
 theorem divisible {a : ℕ → ℤ} {m : ℤ} (h : total a = m) (n : ℕ) :
     (2 : ℤ)^n ∣ m - partialSum a n := by
   have t := telescope a (remainder a) (recurrence a) n
-  have e : remainder a 0 = m := by simpa [remainder] using h
-  rw [e,← Int.cast_sub] at t
+  rw [remainder_zero,h,← Int.cast_sub] at t
   have v : (2 : ℤ_[2])^n ∣ ((m - partialSum a n : ℤ) : ℤ_[2]) := ⟨_,t⟩
   simpa only [Nat.cast_ofNat] using
     (PadicInt.pow_p_dvd_int_iff (p := 2) n (m - partialSum a n)).mp (by simpa using v)
@@ -27,7 +26,7 @@ theorem primitive_eq {a : ℕ → ℤ} {m : ℤ} (h : total a = m) (n : ℕ) :
   apply mul_left_cancel₀ (show (2 : ℤ)^n ≠ 0 by positivity)
   rw [mul_sub,← mul_assoc,← pow_succ,primitive,primitive,
     Int.mul_ediv_cancel' (divisible h n),Int.mul_ediv_cancel' (divisible h (n+1)),
-    partialSum,partialSum,Finset.sum_range_succ]
+    partialSum_succ]
   abel
 
 /-- The integer image of the difference operator is the exact

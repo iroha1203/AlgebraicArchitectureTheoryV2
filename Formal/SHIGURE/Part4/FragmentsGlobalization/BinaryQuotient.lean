@@ -21,8 +21,8 @@ abbrev Classes := ℤ_[2] ⧸ integers
 /-- Pass to a class modulo ordinary integers. -/
 def project : ℤ_[2] →+ Classes := QuotientAddGroup.mk' integers
 
-/-- The two representatives differ by an ordinary integer precisely when
-they give the same element of the quotient. -/
+/-- A representative gives the zero class exactly when it is the image
+of an ordinary integer. -/
 theorem project_zero (x : ℤ_[2]) : project x = 0 ↔ ∃ m : ℤ, x = m := by
   have e : project x = 0 ↔ ∃ m : ℤ, (m : ℤ_[2]) = x := QuotientAddGroup.eq_zero_iff x
   exact e.trans (exists_congr fun _ => eq_comm)

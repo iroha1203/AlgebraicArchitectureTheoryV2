@@ -68,6 +68,8 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Binary.comparison_apply,
   SHIGURE.Binary.partialSum,
   SHIGURE.Binary.remainder,
+  SHIGURE.Binary.remainder_zero,
+  SHIGURE.Binary.partialSum_succ,
   SHIGURE.Binary.recurrence,
   SHIGURE.Binary.telescope,
   SHIGURE.Binary.initial,

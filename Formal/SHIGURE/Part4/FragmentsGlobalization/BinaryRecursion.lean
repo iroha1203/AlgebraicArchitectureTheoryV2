@@ -14,6 +14,15 @@ def partialSum (a : ℕ → ℤ) (n : ℕ) : ℤ := ∑ i ∈ Finset.range n, 2^
 /-- The remainder sequence in the complete ring. -/
 def remainder (a : ℕ → ℤ) (n : ℕ) : ℤ_[2] := total (fun i => a (n+i))
 
+/-- The initial remainder is the entire weighted sum. -/
+theorem remainder_zero (a : ℕ → ℤ) : remainder a 0 = total a := by
+  simp [remainder]
+
+/-- The next prefix adds precisely the next weighted coefficient. -/
+theorem partialSum_succ (a : ℕ → ℤ) (n : ℕ) :
+    partialSum a (n+1) = partialSum a n + 2^n * a n :=
+  Finset.sum_range_succ _ _
+
 /-- Splitting off the constant term gives the preservation equation. -/
 theorem recurrence (a : ℕ → ℤ) (n : ℕ) :
     remainder a n - 2 * remainder a (n+1) = a n := by
@@ -33,7 +42,7 @@ theorem telescope (a : ℕ → ℤ) (c : ℕ → ℤ_[2])
   induction n with
   | zero => simp [partialSum]
   | succ n ih =>
-    rw [partialSum,Finset.sum_range_succ,Int.cast_add,← sub_sub,← partialSum,ih,
+    rw [partialSum_succ,Int.cast_add,← sub_sub,ih,
       Int.cast_mul,Int.cast_pow,Int.cast_ofNat,← mul_sub,← e n]
     rw [sub_sub_cancel,pow_succ,mul_assoc]
 
