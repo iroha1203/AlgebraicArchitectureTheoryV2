@@ -3038,5 +3038,20 @@ import Formal.SHIGURE.Part4.FragmentsGlobalization.ExhaustionProduct
 import Formal.SHIGURE.Part4.FragmentsGlobalization.ExhaustionRows
 import Formal.SHIGURE.Part4.FragmentsGlobalization.ExhaustionRun
 import Formal.SHIGURE.Part4.FragmentsGlobalization.ExhaustionSchedule
+import Formal.SHIGURE.Part4.FragmentsGlobalization.MilnorColumnTest
+import Formal.SHIGURE.Part4.FragmentsGlobalization.MilnorColumns
+import Formal.SHIGURE.Part4.FragmentsGlobalization.MilnorCycles
+import Formal.SHIGURE.Part4.FragmentsGlobalization.MilnorDifference
+import Formal.SHIGURE.Part4.FragmentsGlobalization.MilnorInjective
+import Formal.SHIGURE.Part4.FragmentsGlobalization.MilnorKernel
+import Formal.SHIGURE.Part4.FragmentsGlobalization.MilnorLinear
+import Formal.SHIGURE.Part4.FragmentsGlobalization.MilnorMap
+import Formal.SHIGURE.Part4.FragmentsGlobalization.MilnorNatural
+import Formal.SHIGURE.Part4.FragmentsGlobalization.MilnorNormalize
+import Formal.SHIGURE.Part4.FragmentsGlobalization.MilnorOriginal
+import Formal.SHIGURE.Part4.FragmentsGlobalization.MilnorQuasi
+import Formal.SHIGURE.Part4.FragmentsGlobalization.MilnorRelative
+import Formal.SHIGURE.Part4.FragmentsGlobalization.MilnorRepresentatives
+import Formal.SHIGURE.Part4.FragmentsGlobalization.MilnorSurjective
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
