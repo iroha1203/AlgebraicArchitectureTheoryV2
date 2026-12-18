@@ -14,7 +14,7 @@ import Formal.SHIGURE.Part6.OccurrenceIdentity.RecordExamples
 
 namespace SHIGURE.AxiomAudit.Part6OccurrenceIdentity
 
-/-- Exercise quotient consistency on the empty-output example of §17.1. -/
+/-- Check nonexistence of a total extension in the empty-output example of §17.1. -/
 theorem check_nonempty :
     ¬ ∃ A : Structure Occurrence.EmptyOutput.sig, A.carrier = Occurrence.EmptyOutput.carrier :=
   Occurrence.EmptyOutput.no_extension
@@ -60,6 +60,7 @@ theorem check_nonempty :
   SHIGURE.Occurrence.coordinates,
   SHIGURE.Occurrence.coordinates_iff,
   SHIGURE.Occurrence.coordinates_related,
+  SHIGURE.Occurrence.Rule,
   SHIGURE.Occurrence.Rule.trace,
   SHIGURE.Occurrence.Rule.trace_induction,
   SHIGURE.Occurrence.Rule.trace_step,
