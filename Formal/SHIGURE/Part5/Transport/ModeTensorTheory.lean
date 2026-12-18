@@ -48,7 +48,9 @@ theorem same {P Q : Presentation k} (i j : SemanticChanges.TensorTheory.Interpre
 /-- 固定した署名に書かれたテンソル理論の必須式の族。 -/
 structure Equations (k : Type u) (S : Signature.{u}) where
   fullDomain : FullDomainTensorSignature S
+  /-- 構成14.4 で翻訳後の導出を要する必須式の名前。追加・導出を含む全名の中に埋め込む。 -/
   LawName : Type u
+  /-- 各必須名に対応し、入出力の形が揃ったテンソル式の両辺を保持する。 -/
   law : LawName → TensorLaw k S
 
 /-- 第7章のテンソル理論。 -/
