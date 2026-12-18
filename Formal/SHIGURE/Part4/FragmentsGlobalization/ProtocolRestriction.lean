@@ -42,19 +42,10 @@ theorem finite_restrict (n : ℕ) (p : specOver (k := R) S ⟶ scheme a) :
     finitePoints a S n (p ≫ projection a n) =
       FiniteFragment.restrictHom n (represented a S p) := by
   apply (terminal _ n).injective
-  rw [restrict_terminal]
-  simp only [represented,finitePoints,Equiv.trans_apply,Equiv.apply_symm_apply]
+  rw [restrict_terminal,arrows_represented]
+  simp only [finitePoints,Equiv.trans_apply,Equiv.apply_symm_apply]
   obtain ⟨f,rfl⟩ := (affineAlgebraPointEquiv (R := R) (Coordinate a) S).symm.surjective p
-  rw [affineAlgebraPointEquiv_symm,value_natural]
-  simp only [projection,value,Equiv.trans_apply,
-    evaluate,Equiv.coe_fn_mk,pointsEquiv,algebraPoints_apply]
-  let q : Polynomial R →ₐ[R] Coordinate a :=
-    Polynomial.aeval (Ideal.Quotient.mk (relations a) (MvPolynomial.X n))
-  exact (congrArg (fun k : Polynomial R →ₐ[R] Coordinate a => f (k Polynomial.X))
-      (affineAlgebraPointEquiv_specOverMap _ _ q)).trans
-    ((congrArg f (Polynomial.aeval_X _)).trans
-      (congrArg (fun k : Coordinate a →ₐ[R] S =>
-        k (Ideal.Quotient.mk (relations a) (MvPolynomial.X n)))
-        (affineAlgebraPointEquiv_specOverMap _ _ f)).symm)
+  rw [affineAlgebraPointEquiv_symm,value_natural,projection,value_specOverMap,
+    Polynomial.aeval_X,pointsEquiv_specOverMap]
 
 end SHIGURE.Protocol

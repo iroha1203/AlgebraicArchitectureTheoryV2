@@ -34,4 +34,16 @@ def represented :
         SemanticChanges.AffineProtocol.fixedModel S (algebraMap R S ∘ a)) :=
   (pointsEquiv a S).trans (arrows _).symm
 
+/-- Reading the represented native arrow recovers the entire sequence. -/
+theorem arrows_represented (p : specOver (k := R) S ⟶ scheme a) :
+    arrows _ (represented a S p) = pointsEquiv a S p :=
+  (arrows _).apply_symm_apply _
+
+/-- A point presented by a ring map reads each actual quotient variable. -/
+theorem pointsEquiv_specOverMap (f : Coordinate a →ₐ[R] S) (n : ℕ) :
+    (pointsEquiv a S (specOverMap f)).val n =
+      f (Ideal.Quotient.mk (relations a) (MvPolynomial.X n)) := by
+  change (algebraPoints a S (affineAlgebraPointEquiv _ _ (specOverMap f))).val n = _
+  rw [affineAlgebraPointEquiv_specOverMap,algebraPoints_apply]
+
 end SHIGURE.Protocol

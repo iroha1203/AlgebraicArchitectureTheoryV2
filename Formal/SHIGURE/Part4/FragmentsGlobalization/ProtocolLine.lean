@@ -27,6 +27,13 @@ def evaluate : (R[X] →ₐ[R] S) ≃ S where
 def value : (specOver (k := R) S ⟶ line R) ≃ S :=
   (affineAlgebraPointEquiv (R := R) R[X] S).trans (evaluate S)
 
+/-- The value of a point specified by an algebra map is the image of X. -/
+theorem value_specOverMap (f : R[X] →ₐ[R] S) :
+    value S (specOverMap f) = f X := by
+  change evaluate S (affineAlgebraPointEquiv _ _ (specOverMap f)) = _
+  rw [affineAlgebraPointEquiv_specOverMap]
+  rfl
+
 /-- Changing coefficients transports the same terminal coordinate. -/
 theorem value_natural {T : Type u} [CommRing T] [Algebra R T]
     (g : S →ₐ[R] T) (p : specOver (k := R) S ⟶ line R) :
