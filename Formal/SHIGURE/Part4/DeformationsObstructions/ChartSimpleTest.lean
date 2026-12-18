@@ -36,22 +36,23 @@ theorem simple_lifts :
 open IsLocalRing Submodule
 
 /-- In this ring every odd element is a unit. -/
-private theorem fourLocal : IsLocalRing (ZMod 4) :=
+private theorem four_local : IsLocalRing (ZMod 4) :=
   haveI : Fact (1 < (4 : ℕ)) := ⟨by decide⟩
   IsLocalRing.of_isUnit_or_isUnit_one_sub_self (by
     intro x
     have odd : x * x = 1 ∨ (1-x)*(1-x) = 1 := by revert x; decide
     exact odd.imp (fun h => IsUnit.of_mul_eq_one x h) (fun h => IsUnit.of_mul_eq_one _ h))
 
-attribute [local instance] fourLocal
+attribute [local instance] four_local
 
 /-- The maximal ideal is precisely the kernel of reduction. -/
 private theorem maximal_four : maximalIdeal (ZMod 4) = RingHom.ker modTwo :=
   (IsLocalRing.eq_maximalIdeal (RingHom.ker_isMaximal_of_surjective modTwo
     (ZMod.castHom_surjective (by decide : 2 ∣ 4)))).symm
 
-/-- Every Cauchy sequence in this ring stabilizes at its second term. -/
-private theorem completeFour : IsAdicComplete (maximalIdeal (ZMod 4)) (ZMod 4) where
+/-- A sequence compatible modulo the successive ideal powers is constant
+from index 2 onwards because the second power vanishes. -/
+private theorem complete_four : IsAdicComplete (maximalIdeal (ZMod 4)) (ZMod 4) where
   haus' x h := by
     have e : maximalIdeal (ZMod 4) ^ 2 = ⊥ := maximal_four.symm ▸ four_square
     simpa only [e, bot_smul, SModEq.bot] using h 2
@@ -64,7 +65,7 @@ private theorem completeFour : IsAdicComplete (maximalIdeal (ZMod 4)) (ZMod 4) w
       rw [e, bot_smul, SModEq.bot] at t
       rw [t]
 
-attribute [local instance] completeFour
+attribute [local instance] complete_four
 
 /-- Recover the same prescribed solution by the complete local argument. -/
 theorem complete_simple_lifts :
