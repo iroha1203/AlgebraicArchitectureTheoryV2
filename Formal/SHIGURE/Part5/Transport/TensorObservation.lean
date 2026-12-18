@@ -8,7 +8,7 @@ import Formal.SHIGURE.Part5.Transport.ObservedInterchange
 ## Implementation notes
 
 全域の項と量を第4章の nativeStructure で読み取る。関係と部分操作の
-指定部分加群を持つ場合の所属と値グラフは TensorNamed で別に比較する。
+指定部分加群を持つ場合には所属と値グラフの比較も別途必要となる。
 第7章の Law を満たす対象と、その間のすべての射を観測に用いる。
 -/
 

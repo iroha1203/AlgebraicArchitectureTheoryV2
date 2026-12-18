@@ -58,7 +58,7 @@ private theorem model_transport {C : Type*} [Category* C] {P : Theory.{u}}
   cases e
   exact HEq.rfl
 
-/-- 元の構造との自然同型は第7章の関手等式に eqToIso を適用し、、翻訳先での入力位置と値をそのまま使う。 -/
+/-- 元の構造との自然同型は第7章の関手等式に eqToIso を適用し、翻訳先での入力位置と値をそのまま使う。 -/
 theorem polynomial_native_apply (q : W ⟶ X) (A : LocallyFreePolynomialModels X T)
     (s : S.signature.SortType) (x) :
     ((eqToIso (interpretationPullbackFunctor_evaluate i W q)).hom.app A).hom.onSort s x = x :=

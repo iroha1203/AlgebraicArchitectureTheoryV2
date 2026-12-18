@@ -44,7 +44,7 @@ theorem copy_locus {Γ : List S.signature.SortType} (p : Formula T.signature (Γ
   exact h (nativeAssignmentAt (i.pullback.obj M).obj a z)
 
 /-- ネイティブモデルの比較同型。部分操作も同じ切断上で比較する。 -/
-def copy_component : (red).obj ≅ tr := by
+def copyComponent : (red).obj ≅ tr := by
   refine SheafStructure.isoOfCarrier (fun _ => Iso.refl _) ?_ ?_ ?_ ?_ ?_
   · intro f
     ext U a
@@ -77,7 +77,7 @@ def copy_component : (red).obj ≅ tr := by
 def copyingNative :
     i.pullback ⋙ constantCopyingModelFunctor S R ≅
       constantCopyingModelFunctor T R ⋙ SemanticChanges.CopyingTheory.pullback i base :=
-  NatIso.ofComponents (fun N => (zariskiCopyingProperty S base).isoMk (copy_component i R N))
+  NatIso.ofComponents (fun N => (zariskiCopyingProperty S base).isoMk (copyComponent i R N))
     (by
       intro X Y f
       apply ObjectProperty.hom_ext
