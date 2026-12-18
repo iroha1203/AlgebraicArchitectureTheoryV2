@@ -2640,5 +2640,21 @@ import Formal.SHIGURE.Part4.DeformationsObstructions.ConormalSubgroup
 import Formal.SHIGURE.Part4.DeformationsObstructions.ConormalUnit
 import Formal.SHIGURE.Part4.DeformationsObstructions.ConormalZeroFiber
 import Formal.SHIGURE.Part4.DeformationsObstructions.ConormalZeroSheaf
+import Formal.SHIGURE.Part4.DeformationsObstructions.TriangleAmbient
+import Formal.SHIGURE.Part4.DeformationsObstructions.TriangleCompose
+import Formal.SHIGURE.Part4.DeformationsObstructions.TriangleConnected
+import Formal.SHIGURE.Part4.DeformationsObstructions.TriangleGenerated
+import Formal.SHIGURE.Part4.DeformationsObstructions.TriangleIdeal
+import Formal.SHIGURE.Part4.DeformationsObstructions.TriangleLaw
+import Formal.SHIGURE.Part4.DeformationsObstructions.TriangleMultiplier
+import Formal.SHIGURE.Part4.DeformationsObstructions.TriangleNerve
+import Formal.SHIGURE.Part4.DeformationsObstructions.TriangleOpen
+import Formal.SHIGURE.Part4.DeformationsObstructions.TriangleRead
+import Formal.SHIGURE.Part4.DeformationsObstructions.TriangleRing
+import Formal.SHIGURE.Part4.DeformationsObstructions.TriangleSections
+import Formal.SHIGURE.Part4.DeformationsObstructions.TriangleSpace
+import Formal.SHIGURE.Part4.DeformationsObstructions.TriangleSquare
+import Formal.SHIGURE.Part4.DeformationsObstructions.TriangleSquares
+import Formal.SHIGURE.Part4.DeformationsObstructions.TriangleWhole
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
