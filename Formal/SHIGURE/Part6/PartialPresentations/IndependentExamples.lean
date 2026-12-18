@@ -104,18 +104,18 @@ theorem sat_congr {linked : Bool} (i : Bool) {w z : World frame}
   rw [sat_iff hw, sat_iff hz, he i List.mem_cons_self]
 
 /-- Read-once syntax is independent of the choice of background. -/
-theorem slots_nodup : (implication.slots use).Nodup := by
+theorem slots_nodup : (implication.atoms.flatMap use).Nodup := by
   change [false, true].Nodup
   decide
 
 /-- Every product assignment extends when the background is unrestricted. -/
-theorem independent : implication.Independent (presentation false) use := by
+theorem independent : implication.Independent (presentation false) (fun a => {i | i ∈ use a}) := by
   intro x _
   exact ⟨candidate x, (candidate_mem_iff _ _).mpr (fun h => (Bool.false_ne_true h).elim),
     fun _ _ => rfl⟩
 
 /-- The assignment refuting the implication is realizable leaf by leaf only. -/
-theorem not_independent : ¬ implication.Independent (presentation true) use := by
+theorem not_independent : ¬ implication.Independent (presentation true) (fun a => {i | i ∈ use a}) := by
   intro h
   have hleaf : ∀ a ∈ implication.atoms, ∃ w ∈ (presentation true).Comp,
       ∀ i ∈ use a, w.slot i = !i := by
@@ -125,8 +125,8 @@ theorem not_independent : ¬ implication.Independent (presentation true) use := 
     obtain rfl := List.mem_singleton.mp hi
     rfl
   obtain ⟨w, hw, he⟩ := h Bool.not hleaf
-  have hf : w.slot false = true := he false List.mem_cons_self
-  have ht : w.slot true = false := he true (List.mem_cons_of_mem _ List.mem_cons_self)
+  have hf : w.slot false = true := he false (Or.inl List.mem_cons_self)
+  have ht : w.slot true = false := he true (Or.inr List.mem_cons_self)
   have hlink := ((mem_comp_iff _ _).mp hw).1 rfl
   rw [hf, ht] at hlink
   exact Bool.false_ne_true hlink.symm
@@ -135,7 +135,8 @@ theorem not_independent : ¬ implication.Independent (presentation true) use := 
 theorem complete :
     value (presentation false).Comp (implication.Holds sat) =
       some (implication.eval (fun _ => .unknown)) := by
-  exact implication.complete use sat _ (comp_nonempty false) slots_nodup
+  exact implication.complete (fun a => {i | i ∈ use a}) sat _ (comp_nonempty false)
+    (implication.disjoint_of_nodup use slots_nodup)
     (fun i _ _ hw _ hz => sat_congr i hw hz)
     (fun i _ => atom_complete false i) independent
 

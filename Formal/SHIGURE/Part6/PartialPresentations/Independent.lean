@@ -1,15 +1,19 @@
 import Formal.SHIGURE.Part6.PartialPresentations.Connectives
 import Formal.SHIGURE.Part6.PartialPresentations.PresentationCompletion
 import Mathlib.Data.List.Nodup
+import Mathlib.Data.Set.Lattice
 
 /-! # Read-once completeness over independent slots (Theorem 18.8)
 
 ## Implementation notes
 
 The atoms are parameters so that the classical and three-valued readings
-can be supplied at a fixed input. Lists retain slot occurrences even within
-an atom. Taking a union of sets would lose this information. The frame and
-the completion family can both be infinite.
+can be supplied at a fixed input. The list of leaf occurrences is finite.
+Each leaf can use an arbitrary
+set of slots, for example when an unknown input selects a table entry.
+Pairwise disjointness is imposed across leaf occurrences. The proof
+works even if a leaf internally repeats a slot, provided its own reading
+is exact. A corollary handles finite lists without repeated slots.
 
 Independence concerns the product of the realizable assignments of whole
 atoms. Individual slots of one atom may be correlated. Using a total
@@ -39,17 +43,27 @@ def atoms : QF α → List α
   | .neg p => p.atoms
   | .conj p q | .disj p q => p.atoms ++ q.atoms
 
-/-- Slot occurrences for the read-once test of Theorem 18.8. -/
-def slots (φ : QF α) (use : α → List β) : List β :=
+/-- All slots used by some leaf, including arbitrary infinite supports. -/
+def slots (φ : QF α) (use : α → Set β) : Set β :=
   match φ with
   | .atom a => use a
   | .neg p => p.slots use
-  | .conj p q | .disj p q => p.slots use ++ q.slots use
+  | .conj p q | .disj p q => p.slots use ∪ q.slots use
 
-/-- The slot list flattens the per-atom lists without removing repetitions. -/
-theorem slots_eq_flatMap (φ : QF α) (use : α → List β) :
-    φ.slots use = φ.atoms.flatMap use := by
-  induction φ <;> simp [atoms, slots, *]
+/-- Every slot belongs to the support of a specific occurrence. -/
+theorem mem_slots (φ : QF α) (use : α → Set β) (i : β) :
+    i ∈ φ.slots use ↔ ∃ a ∈ φ.atoms, i ∈ use a := by
+  induction φ <;> simp [atoms, slots, *, or_and_right, exists_or]
+
+/-- Disjoint supports across the two lists imply disjoint unions of supports. -/
+theorem disjoint_slots {p q : QF α} {use : α → Set β}
+    (h : ∀ a ∈ p.atoms, ∀ b ∈ q.atoms, Disjoint (use a) (use b)) :
+    Disjoint (p.slots use) (q.slots use) := by
+  apply Set.disjoint_left.mpr
+  intro i hi hj
+  obtain ⟨a, ha, hia⟩ := (p.mem_slots use i).mp hi
+  obtain ⟨b, hb, hib⟩ := (q.mem_slots use i).mp hj
+  exact Set.disjoint_left.mp (h a ha b hb) hia hib
 
 /-- Classical semantics at a completion, for comparison with (18.2). -/
 def Holds (φ : QF α) (sat : α → World F → Prop) (w : World F) : Prop :=
@@ -68,12 +82,12 @@ def eval (φ : QF α) (test : α → Truth) : Truth :=
   | .disj p q => (p.eval test).disj (q.eval test)
 
 /-- Extension of the product of atomic projections in Theorem 18.8. -/
-def Independent (φ : QF α) (P : Presentation F) (use : α → List F.Slot) : Prop :=
+def Independent (φ : QF α) (P : Presentation F) (use : α → Set F.Slot) : Prop :=
   ∀ x : (i : F.Slot) → F.Value i,
     (∀ a ∈ φ.atoms, ∃ w ∈ P.Comp, ∀ i ∈ use a, w.slot i = x i) →
       ∃ w ∈ P.Comp, ∀ i ∈ φ.slots use, w.slot i = x i
 
-variable {P : Presentation F} {use : α → List F.Slot} {sat : α → World F → Prop}
+variable {P : Presentation F} {use : α → Set F.Slot} {sat : α → World F → Prop}
 
 /-- Locality of atomic truth in Theorem 18.8 propagates through all connectives. -/
 theorem holds_congr (φ : QF α) {w z : World F}
@@ -84,7 +98,7 @@ theorem holds_congr (φ : QF α) {w z : World F}
   | atom a => exact hl a List.mem_cons_self he
   | neg p ih => exact not_congr (ih hl he)
   | conj p q ihp ihq | disj p q ihp ihq =>
-    simp only [atoms, slots, List.mem_append, or_imp, forall_and] at hl he
+    simp only [atoms, slots, Set.mem_union, List.mem_append, or_imp, forall_and] at hl he
     first
     | exact and_congr (ihp hl.1 he.1) (ihq hl.2 he.2)
     | exact or_congr (ihp hl.1 he.1) (ihq hl.2 he.2)
@@ -93,7 +107,7 @@ theorem holds_congr (φ : QF α) {w z : World F}
 realizable atom by atom thus has a single simultaneous extension. -/
 theorem Independent.extend_pair {p q : QF α}
     (he : (p.conj q).Independent P use)
-    (hd : List.Disjoint (p.slots use) (q.slots use))
+    (hd : Disjoint (p.slots use) (q.slots use))
     (x y : (i : F.Slot) → F.Value i)
     (hx : ∀ a ∈ p.atoms, ∃ w ∈ P.Comp, ∀ i ∈ use a, w.slot i = x i)
     (hy : ∀ a ∈ q.atoms, ∃ w ∈ P.Comp, ∀ i ∈ use a, w.slot i = y i) :
@@ -102,10 +116,9 @@ theorem Independent.extend_pair {p q : QF α}
   classical
   let f (i : F.Slot) := if i ∈ p.slots use then x i else y i
   have left (i) (hi : i ∈ p.slots use) : f i = x i := if_pos hi
-  have right (i) (hi : i ∈ q.slots use) : f i = y i := if_neg (fun h => hd h hi)
+  have right (i) (hi : i ∈ q.slots use) : f i = y i := if_neg (fun h => Set.disjoint_left.mp hd h hi)
   have mem {r : QF α} {a i} (ha : a ∈ r.atoms) (hi : i ∈ use a) : i ∈ r.slots use := by
-    rw [slots_eq_flatMap]
-    exact List.mem_flatMap.mpr ⟨a, ha, hi⟩
+    exact (r.mem_slots use i).mpr ⟨a, ha, hi⟩
   have hf : ∀ a ∈ (p.conj q).atoms, ∃ w ∈ P.Comp, ∀ i ∈ use a, w.slot i = f i := by
     intro a ha
     rcases List.mem_append.mp ha with h | h
@@ -114,12 +127,12 @@ theorem Independent.extend_pair {p q : QF α}
     · obtain ⟨w, hw, hwi⟩ := hy a h
       exact ⟨w, hw, fun i hi => (hwi i hi).trans (right i (mem h hi)).symm⟩
   obtain ⟨w, hw, hwi⟩ := he f hf
-  exact ⟨w, hw, fun i hi => (hwi i (List.mem_append_left _ hi)).trans (left i hi),
-    fun i hi => (hwi i (List.mem_append_right _ hi)).trans (right i hi)⟩
+  exact ⟨w, hw, fun i hi => (hwi i (Or.inl hi)).trans (left i hi),
+    fun i hi => (hwi i (Or.inr hi)).trans (right i hi)⟩
 
 /-- On a nonempty fiber, each factor inherits the extension property of Theorem 18.8. -/
 theorem Independent.factors {p q : QF α} (he : (p.conj q).Independent P use)
-    (hd : List.Disjoint (p.slots use) (q.slots use)) (hne : P.Comp.Nonempty) :
+    (hd : Disjoint (p.slots use) (q.slots use)) (hne : P.Comp.Nonempty) :
     p.Independent P use ∧ q.Independent P use := by
   obtain ⟨w, hw⟩ := hne
   constructor
@@ -133,7 +146,7 @@ theorem Independent.factors {p q : QF α} (he : (p.conj q).Independent P use)
 /-- The product step in Theorem 18.8. Any two realizable classical outcomes
 of the subformulas are realized together in a completion. -/
 theorem Independent.combine {p q : QF α} (he : (p.conj q).Independent P use)
-    (hd : List.Disjoint (p.slots use) (q.slots use))
+    (hd : Disjoint (p.slots use) (q.slots use))
     (hl : ∀ a ∈ p.atoms ++ q.atoms, ∀ w ∈ P.Comp, ∀ z ∈ P.Comp,
       (∀ i ∈ use a, w.slot i = z.slot i) → (sat a w ↔ sat a z))
     (w) (hw : w ∈ P.Comp) (z) (hz : z ∈ P.Comp) :
@@ -201,17 +214,17 @@ theorem value_disj (hne : S.Nonempty) (hp : value S p = some a) (hq : value S q 
     intro w hw z hz
     obtain ⟨v, hv, h, k⟩ := mix w hw z hz
     exact ⟨v, hv, not_congr h, not_congr k⟩)
-  simpa only [Truth.disj, not_and_or, not_not] using value_neg hne dual
+  simpa only [Truth.disj_eq_neg_conj_neg, not_and_or, not_not] using value_neg hne dual
 
 end Values
 
 /-- Theorem 18.8. On a nonempty completion fiber, read-once syntax, atomic locality,
 exact atomic readings and extension of the product of atomic slot assignments imply
-exact strong Kleene evaluation. The single nodup test includes disjointness between
-distinct leaves and excludes repetitions within a leaf. -/
-theorem complete (φ : QF α) {P : Presentation F} (use : α → List F.Slot)
+exact strong Kleene evaluation. The proof uses only disjointness between
+distinct leaves once atomic completeness is supplied. -/
+theorem complete (φ : QF α) {P : Presentation F} (use : α → Set F.Slot)
     (sat : α → World F → Prop) (test : α → Truth)
-    (hne : P.Comp.Nonempty) (ho : (φ.slots use).Nodup)
+    (hne : P.Comp.Nonempty) (ho : φ.atoms.Pairwise fun a b => Disjoint (use a) (use b))
     (hl : ∀ a ∈ φ.atoms, ∀ w ∈ P.Comp, ∀ z ∈ P.Comp,
       (∀ i ∈ use a, w.slot i = z.slot i) → (sat a w ↔ sat a z))
     (ha : ∀ a ∈ φ.atoms, value P.Comp (sat a) = some (test a))
@@ -222,15 +235,24 @@ theorem complete (φ : QF α) {P : Presentation F} (use : α → List F.Slot)
   | neg p ih => exact value_neg hne (ih ho hl ha he)
   | conj p q ihp ihq | disj p q ihp ihq =>
     change (p.conj q).Independent P use at he
-    change (p.slots use ++ q.slots use).Nodup at ho
-    have mix := he.combine (sat := sat) ho.disjoint hl
-    obtain ⟨hep, heq⟩ := he.factors ho.disjoint hne
+    change (p.atoms ++ q.atoms).Pairwise (fun a b => Disjoint (use a) (use b)) at ho
+    obtain ⟨hpw, hqw, hd⟩ := List.pairwise_append.mp ho
+    have dis := disjoint_slots (p := p) (q := q) (use := use) hd
+    have mix := he.combine (sat := sat) dis hl
+    obtain ⟨hep, heq⟩ := he.factors dis hne
     simp only [atoms, List.mem_append, or_imp, forall_and] at hl ha
-    have hp := ihp ho.of_append_left hl.1 ha.1 hep
-    have hq := ihq ho.of_append_right hl.2 ha.2 heq
+    have hp := ihp hpw hl.1 ha.1 hep
+    have hq := ihq hqw hl.2 ha.2 heq
     first
     | exact value_conj hne hp hq mix
     | exact value_disj hne hp hq mix
+
+/-- With explicit finite lists of slot occurrences the no-repetition test
+implies the separation required by Theorem 18.8. -/
+theorem disjoint_of_nodup (φ : QF α) (use : α → List β)
+    (h : (φ.atoms.flatMap use).Nodup) :
+    φ.atoms.Pairwise fun a b => Disjoint {i | i ∈ use a} {i | i ∈ use b} :=
+  (List.nodup_flatMap.mp h).2.imp fun hd => Set.disjoint_left.mpr fun _ ha hb => hd ha hb
 
 end QF
 end SHIGURE.Observation

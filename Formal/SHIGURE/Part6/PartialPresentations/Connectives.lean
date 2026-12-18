@@ -26,6 +26,9 @@ def conj : Truth → Truth → Truth
 /-- Disjunction is dual to conjunction. -/
 def disj (a b : Truth) : Truth := (a.neg.conj b.neg).neg
 
+/-- De Morgan equation for reasoning about supervaluation by duality. -/
+theorem disj_eq_neg_conj_neg (a b : Truth) : a.disj b = (a.neg.conj b.neg).neg := rfl
+
 /-- Compatibility with classical negation. -/
 theorem allows_neg {a : Truth} {p : Prop} (ha : a.Allows p) : a.neg.Allows (¬ p) := by
   cases a <;> simp_all [neg]

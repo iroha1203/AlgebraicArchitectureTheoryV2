@@ -47,7 +47,7 @@ theorem computed_difference :
 /-- With a single leaf and its one assigned slot the product extension condition holds.
 The original term within this leaf still reads the same slot twice. -/
 theorem atomic_independent :
-    (QF.atom ()).Independent presentation (fun _ => [()]) := by
+    (QF.atom ()).Independent presentation (fun _ => {()}) := by
   intro x _
   obtain ⟨w, hw, e⟩ := realizes (x ())
   exact ⟨w, hw, fun i _ => by cases i; exact e⟩
