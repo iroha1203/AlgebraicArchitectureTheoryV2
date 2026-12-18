@@ -1,5 +1,5 @@
 import Formal.SHIGURE.Part6.OccurrenceIdentity.FiniteRefinement
-import Formal.SHIGURE.Part6.OccurrenceIdentity.FiniteRecords
+import Formal.SHIGURE.Part6.OccurrenceIdentity.TestEnumeration
 
 /-! # Enumerating one-coordinate sections for Proposition 17.8
 
@@ -18,21 +18,6 @@ universe u
 
 variable {σ : Signature.{u}} {A : Structure σ} {D : Complete A}
   (I : Enumeration D.system)
-
-/-- All assignments of the fixed arguments, including the empty product. -/
-def tuples : (Γ : List σ.SortType) → List (Assignment A.carrier Γ)
-  | [] => [.empty]
-  | s :: Γ => (I.values s).flatMap fun x => (tuples Γ).map (Assignment.cons x)
-
-/-- Every typed assignment occurs in the finite Cartesian product. -/
-theorem mem_tuples {Γ : List σ.SortType} (x : Assignment A.carrier Γ) :
-    x ∈ I.tuples Γ := by
-  induction Γ with
-  | nil => exact List.mem_singleton.mpr x.eq_empty
-  | cons s Γ ih =>
-    rw [tuples]
-    exact List.mem_flatMap.mpr ⟨x.head, I.mem_values s _,
-      List.mem_map.mpr ⟨x.tail, ih _, x.cons_head_tail⟩⟩
 
 variable [DecidableEq σ.SortType]
 
