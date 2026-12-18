@@ -1,3 +1,5 @@
+import Formal.SHIGURE.Part6.OccurrenceIdentity.Aliases
+import Formal.SHIGURE.Part6.OccurrenceIdentity.AttributeSearch
 import Formal.SHIGURE.Part6.OccurrenceIdentity.ClosureRules
 import Formal.SHIGURE.Part6.OccurrenceIdentity.ComparisonExamples
 import Formal.SHIGURE.Part6.OccurrenceIdentity.CompleteRecords
@@ -9,19 +11,30 @@ import Formal.SHIGURE.Part6.OccurrenceIdentity.DomainExamples
 import Formal.SHIGURE.Part6.OccurrenceIdentity.DomainReadings
 import Formal.SHIGURE.Part6.OccurrenceIdentity.EmptyOutput
 import Formal.SHIGURE.Part6.OccurrenceIdentity.EvaluationTests
+import Formal.SHIGURE.Part6.OccurrenceIdentity.FiberCardinality
+import Formal.SHIGURE.Part6.OccurrenceIdentity.FiberLabels
 import Formal.SHIGURE.Part6.OccurrenceIdentity.FiniteCandidates
+import Formal.SHIGURE.Part6.OccurrenceIdentity.FiniteCapacity
 import Formal.SHIGURE.Part6.OccurrenceIdentity.FiniteClosureDerivation
 import Formal.SHIGURE.Part6.OccurrenceIdentity.FiniteRecords
 import Formal.SHIGURE.Part6.OccurrenceIdentity.FiniteRefinement
 import Formal.SHIGURE.Part6.OccurrenceIdentity.FiniteSaturation
 import Formal.SHIGURE.Part6.OccurrenceIdentity.FiniteSections
+import Formal.SHIGURE.Part6.OccurrenceIdentity.FourCodes
+import Formal.SHIGURE.Part6.OccurrenceIdentity.FourMinima
+import Formal.SHIGURE.Part6.OccurrenceIdentity.FourOccurrences
 import Formal.SHIGURE.Part6.OccurrenceIdentity.GeneratedInspection
 import Formal.SHIGURE.Part6.OccurrenceIdentity.GraphConflict
 import Formal.SHIGURE.Part6.OccurrenceIdentity.GraphReadings
+import Formal.SHIGURE.Part6.OccurrenceIdentity.InitialSearch
+import Formal.SHIGURE.Part6.OccurrenceIdentity.JointTradeoff
 import Formal.SHIGURE.Part6.OccurrenceIdentity.NoGreatest
 import Formal.SHIGURE.Part6.OccurrenceIdentity.OnePoint
+import Formal.SHIGURE.Part6.OccurrenceIdentity.OptimalAttributes
+import Formal.SHIGURE.Part6.OccurrenceIdentity.OptimalTuples
 import Formal.SHIGURE.Part6.OccurrenceIdentity.OutputEquality
 import Formal.SHIGURE.Part6.OccurrenceIdentity.PrimitiveOccurrences
+import Formal.SHIGURE.Part6.OccurrenceIdentity.ProductReadings
 import Formal.SHIGURE.Part6.OccurrenceIdentity.QuotientEvaluation
 import Formal.SHIGURE.Part6.OccurrenceIdentity.QuotientModel
 import Formal.SHIGURE.Part6.OccurrenceIdentity.QuotientRecords
@@ -32,7 +45,9 @@ import Formal.SHIGURE.Part6.OccurrenceIdentity.SoundReports
 import Formal.SHIGURE.Part6.OccurrenceIdentity.SoundSearch
 import Formal.SHIGURE.Part6.OccurrenceIdentity.StructuralCheck
 import Formal.SHIGURE.Part6.OccurrenceIdentity.TestEnumeration
+import Formal.SHIGURE.Part6.OccurrenceIdentity.TradeoffSearch
 import Formal.SHIGURE.Part6.OccurrenceIdentity.UnaryClassification
 import Formal.SHIGURE.Part6.OccurrenceIdentity.UnarySpecialization
+import Formal.SHIGURE.Part6.OccurrenceIdentity.Undominated
 
 /-! # Part VI. Observation and repair -/

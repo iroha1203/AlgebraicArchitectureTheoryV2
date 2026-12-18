@@ -398,6 +398,7 @@ import Formal.SHIGURE.AxiomAudit.Part3NativeConditionalFamilies
 import Formal.SHIGURE.AxiomAudit.Part3FinitePolynomialConditionalAffine
 import Formal.SHIGURE.AxiomAudit.Part6OccurrenceIdentity
 import Formal.SHIGURE.AxiomAudit.Part6ContextEquivalence
+import Formal.SHIGURE.AxiomAudit.Part6AuxiliaryAttributes
 
 /-! # SHIGURE kernel audit entry point
 
