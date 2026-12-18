@@ -203,5 +203,20 @@ import Formal.SHIGURE.Part5.Transport.ScalarShape
 import Formal.SHIGURE.Part5.Transport.ScalarSwap
 import Formal.SHIGURE.Part5.Transport.ScalarTest
 import Formal.SHIGURE.Part5.Transport.ScalarUnit
+import Formal.SHIGURE.Part5.Transport.TreeAdjunction
+import Formal.SHIGURE.Part5.Transport.TreeConstant
+import Formal.SHIGURE.Part5.Transport.TreeEvaluation
+import Formal.SHIGURE.Part5.Transport.TreeExample
+import Formal.SHIGURE.Part5.Transport.TreeFactor
+import Formal.SHIGURE.Part5.Transport.TreeFree
+import Formal.SHIGURE.Part5.Transport.TreeIdeal
+import Formal.SHIGURE.Part5.Transport.TreeKernel
+import Formal.SHIGURE.Part5.Transport.TreeLawTest
+import Formal.SHIGURE.Part5.Transport.TreeLift
+import Formal.SHIGURE.Part5.Transport.TreeModel
+import Formal.SHIGURE.Part5.Transport.TreeQuotient
+import Formal.SHIGURE.Part5.Transport.TreeRelations
+import Formal.SHIGURE.Part5.Transport.TreeSurjection
+import Formal.SHIGURE.Part5.Transport.TreeUnit
 
 /-! # 第V部　輸送・比較・診断 -/
