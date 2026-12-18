@@ -18,8 +18,8 @@ namespace SHIGURE.Transport.Exact.DomainTest
 open TensorRealization TensorDomainStructure SemanticChanges.TensorTheory
 
 variable {k : Type u} [CommRing k] {I : Type u} {K : I → Type u} {J : Type j} [Category.{h} J]
-  (r : J ⥤ Base K) (L : ∀ a, Set (TensorLaw k (r.obj a).lang.P.signature))
-  (d : Permitted r L)
+  (r : J ⥤ Base K) (L : ∀ a, TensorTest.Equations k (core (r.obj a).lang.P.signature))
+  (d : PresentationData r L)
 
 /-- 充満部分圏への関手の等式を、性質の証明を忘れて確認する。 -/
 private theorem compare {X Y : Type*} [Category* X] [Category* Y] (P : ObjectProperty Y)

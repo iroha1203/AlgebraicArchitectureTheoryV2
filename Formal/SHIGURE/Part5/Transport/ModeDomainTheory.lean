@@ -1,5 +1,5 @@
 import Formal.SHIGURE.Part5.Transport.ModeDomainComposition
-import Formal.SHIGURE.Part2.Families.SignatureRenameEvaluation
+import Formal.SHIGURE.Part5.Transport.ModeDomainWriting
 
 /-!
 # 構成14.4　指定定義域付きモデルの理論引き戻し
@@ -8,8 +8,7 @@ import Formal.SHIGURE.Part2.Families.SignatureRenameEvaluation
 
 指定部分加群への所属や部分操作のグラフを使う正の Law と、
 テンソル式の線形写像としての等式を同時に課す。
-式の集合には導出された式を含めてよい。後者の名前変更には第4章の
-式の評価との比較を、前者には底射の導出可能性を使う。
+前者には第1章の導出可能性、後者には第7章の導出木を使う。
 -/
 
 open CategoryTheory
@@ -44,19 +43,14 @@ theorem pull_comp (n : SignatureNames S T) (m : SignatureNames T V) :
   Functor.hext (composition n m) fun A B _ => arrow (composition n m A) (composition n m B) HEq.rfl
 
 variable {I : Type u} {K : I → Type u} {J : Type j} [Category.{h} J]
-  (r : J ⥤ Base K) (L : ∀ a, Set (TensorLaw k (r.obj a).lang.P.signature))
-
-/-- テンソル式の族への許可解釈の条件。固定係数で全ての翻訳式を含む。 -/
-abbrev Permitted :=
-  ∀ {a b} (f : a ⟶ b) (l : TensorLaw k (r.obj a).lang.P.signature), l ∈ L a →
-    l.rename (r.map f).lang.names ∈ L b
+  (r : J ⥤ Base K) (L : ∀ a, TensorTest.Equations k (core (r.obj a).lang.P.signature))
 
 /-- 正の Law とテンソル式の両方で切り出す充満部分圏。 -/
 def valid (a : J) : ObjectProperty (Diagrams k (r.obj a).lang.P.signature) :=
   fun A => (r.obj a).lang.P.theory.Holds (tensorDomainStructure A) ∧
-    ∀ l ∈ L a, l.holds A.toTensorStructure
+    modelsProperty (L a).presentation k (underlying A.toTensorStructure)
 
-variable (d : Permitted r L) {a b : J}
+variable (d : PresentationData r L) {a b : J}
 
 /-- 名前による引き戻しの後、指定部分加群を含む構造で全必須 Law が成り立つ。 -/
 def pull (f : a ⟶ b) : (valid r L b).FullSubcategory ⥤ (valid r L a).FullSubcategory :=
@@ -70,9 +64,6 @@ def pull (f : a ⟶ b) : (valid r L b).FullSubcategory ⥤ (valid r L a).FullSub
       rw [← n.toInterpretation_pullback_obj_restrict B]
       exact ((interpretation (S := (r.obj a).lang.P.theory) (T := (r.obj b).lang.P.theory)
         n (r.map f).lang.derives).pullback.obj B).property
-    · intro l hl
-      change l.holds (structurePullback (.ofNames n) A.obj.toTensorStructure)
-      rw [structurePullback_ofNames, ← TensorLaw.holds_rename_iff]
-      exact A.property.2 _ (d f l hl))
+    · exact tensor_laws r L d f A.obj A.property.2)
 
 end SHIGURE.Transport.Exact.DomainTest
