@@ -103,4 +103,18 @@ theorem polynomial_chart_law_iff (b : R →+* R') (E : ActualPolynomialEquation 
   change (∀ j m, coeff m (E.residual (B.baseChange b) j) = 0) ↔ _
   simp only [ActualPolynomialEquation.residual_coeff_baseChange, B]
 
+/-- 環値残差を指定した入力で計算する。基底を取り直して翻訳した各成分で、
+元の残差の環射による像は、写した入力における変更後の残差と一致する。 -/
+theorem polynomial_chart_residual (b : R →+* R') (E : ActualPolynomialEquation S.signature)
+    (j : Fin (n (i.onSort E.result))) (x : InputCoordinate (n ∘ i.onSort) E.context → R) :
+    eval (b ∘ x) (E.residual (((A.baseChange b).changeBasis
+        (PolynomialBasisFamily.mapRing b G)).interpretationPullback i).val j) =
+      b (eval x (E.residual
+        ((A.interpretationPullback i).changeBasis (fun s => G (i.onSort s))).val j)) := by
+  rw [← NaturalModel.changeBasis_baseChange, NaturalModel.interpretationPullback_baseChange,
+    polynomial_interpretation_basis]
+  let B := ((A.interpretationPullback i).changeBasis (fun s => G (i.onSort s))).val
+  change eval (b ∘ x) (E.residual (B.baseChange b) j) = b (eval x (E.residual B j))
+  rw [ActualPolynomialEquation.residual_baseChange, MvPolynomial.eval_map, MvPolynomial.eval₂_comp]
+
 end SHIGURE.Transport
