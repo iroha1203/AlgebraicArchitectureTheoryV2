@@ -2670,5 +2670,16 @@ import Formal.SHIGURE.Part4.DeformationsObstructions.TriangleReduced
 import Formal.SHIGURE.Part4.DeformationsObstructions.TriangleRepresentatives
 import Formal.SHIGURE.Part4.DeformationsObstructions.TriangleSheaf
 import Formal.SHIGURE.Part4.DeformationsObstructions.TriangleTwoLaws
+import Formal.SHIGURE.Part4.DeformationsObstructions.TriangleClass
+import Formal.SHIGURE.Part4.DeformationsObstructions.TriangleClosed
+import Formal.SHIGURE.Part4.DeformationsObstructions.TriangleEncode
+import Formal.SHIGURE.Part4.DeformationsObstructions.TriangleEntries
+import Formal.SHIGURE.Part4.DeformationsObstructions.TriangleExact
+import Formal.SHIGURE.Part4.DeformationsObstructions.TriangleLabels
+import Formal.SHIGURE.Part4.DeformationsObstructions.TriangleLow
+import Formal.SHIGURE.Part4.DeformationsObstructions.TriangleNonzero
+import Formal.SHIGURE.Part4.DeformationsObstructions.TriangleRepeat
+import Formal.SHIGURE.Part4.DeformationsObstructions.TriangleSigned
+import Formal.SHIGURE.Part4.DeformationsObstructions.TriangleTriple
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
