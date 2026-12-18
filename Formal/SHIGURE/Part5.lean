@@ -159,5 +159,20 @@ import Formal.SHIGURE.Part5.Transport.CoordinateExample
 import Formal.SHIGURE.Part5.Transport.CoordinatePolynomial
 import Formal.SHIGURE.Part5.Transport.CoordinateTensor
 import Formal.SHIGURE.Part5.Transport.CoordinateTransport
+import Formal.SHIGURE.Part5.Transport.GlobalAgreement
+import Formal.SHIGURE.Part5.Transport.GlobalCharts
+import Formal.SHIGURE.Part5.Transport.GlobalChoices
+import Formal.SHIGURE.Part5.Transport.GlobalCopying
+import Formal.SHIGURE.Part5.Transport.GlobalDetection
+import Formal.SHIGURE.Part5.Transport.GlobalExample
+import Formal.SHIGURE.Part5.Transport.GlobalFamily
+import Formal.SHIGURE.Part5.Transport.GlobalFrame
+import Formal.SHIGURE.Part5.Transport.GlobalLift
+import Formal.SHIGURE.Part5.Transport.GlobalMatch
+import Formal.SHIGURE.Part5.Transport.GlobalObservation
+import Formal.SHIGURE.Part5.Transport.GlobalPolynomial
+import Formal.SHIGURE.Part5.Transport.GlobalRead
+import Formal.SHIGURE.Part5.Transport.GlobalTests
+import Formal.SHIGURE.Part5.Transport.GlobalTransport
 
 /-! # 第V部　輸送・比較・診断 -/
