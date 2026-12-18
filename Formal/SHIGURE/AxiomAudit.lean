@@ -403,6 +403,7 @@ import Formal.SHIGURE.AxiomAudit.Part5TensorDomains
 import Formal.SHIGURE.AxiomAudit.Part5ExactTransport
 import Formal.SHIGURE.AxiomAudit.Part5ModeTransport
 import Formal.SHIGURE.AxiomAudit.Part5ModeTensorTransport
+import Formal.SHIGURE.AxiomAudit.Part5Coordinates
 import Formal.SHIGURE.AxiomAudit.Part6OccurrenceIdentity
 import Formal.SHIGURE.AxiomAudit.Part6ContextEquivalence
 import Formal.SHIGURE.AxiomAudit.Part6AuxiliaryAttributes
