@@ -2801,5 +2801,21 @@ import Formal.SHIGURE.Part4.DeformationsObstructions.LoopNestedViewTest
 import Formal.SHIGURE.Part4.DeformationsObstructions.LoopObject
 import Formal.SHIGURE.Part4.DeformationsObstructions.LoopOrdered
 import Formal.SHIGURE.Part4.DeformationsObstructions.LoopUnfold
+import Formal.SHIGURE.Part4.DeformationsObstructions.LoopNames
+import Formal.SHIGURE.Part4.DeformationsObstructions.LoopNativeDiagram
+import Formal.SHIGURE.Part4.DeformationsObstructions.LoopNativeEdge
+import Formal.SHIGURE.Part4.DeformationsObstructions.LoopNativeEquivalence
+import Formal.SHIGURE.Part4.DeformationsObstructions.LoopNativeIdentify
+import Formal.SHIGURE.Part4.DeformationsObstructions.LoopNativeMapTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.LoopNativeMaps
+import Formal.SHIGURE.Part4.DeformationsObstructions.LoopNativeMeet
+import Formal.SHIGURE.Part4.DeformationsObstructions.LoopNativeObjectTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.LoopNativePairs
+import Formal.SHIGURE.Part4.DeformationsObstructions.LoopNativeRealize
+import Formal.SHIGURE.Part4.DeformationsObstructions.LoopNativeSquare
+import Formal.SHIGURE.Part4.DeformationsObstructions.LoopNativeTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.LoopNativeView
+import Formal.SHIGURE.Part4.DeformationsObstructions.LoopRegions
+import Formal.SHIGURE.Part4.DeformationsObstructions.LoopRestrict
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
