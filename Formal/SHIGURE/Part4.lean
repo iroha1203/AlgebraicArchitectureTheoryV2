@@ -2823,5 +2823,18 @@ import Formal.SHIGURE.Part4.DeformationsObstructions.LoopBand
 import Formal.SHIGURE.Part4.DeformationsObstructions.LoopRecovery
 import Formal.SHIGURE.Part4.DeformationsObstructions.SevenObjects
 import Formal.SHIGURE.Part4.DeformationsObstructions.SevenUpper
+import Formal.SHIGURE.Part4.DeformationsObstructions.RequestBase
+import Formal.SHIGURE.Part4.DeformationsObstructions.RequestCriterion
+import Formal.SHIGURE.Part4.DeformationsObstructions.RequestData
+import Formal.SHIGURE.Part4.DeformationsObstructions.RequestExt
+import Formal.SHIGURE.Part4.DeformationsObstructions.RequestLift
+import Formal.SHIGURE.Part4.DeformationsObstructions.RequestLiftTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.RequestProjection
+import Formal.SHIGURE.Part4.DeformationsObstructions.RequestRead
+import Formal.SHIGURE.Part4.DeformationsObstructions.RequestRelative
+import Formal.SHIGURE.Part4.DeformationsObstructions.RequestRing
+import Formal.SHIGURE.Part4.DeformationsObstructions.RequestTaylor
+import Formal.SHIGURE.Part4.DeformationsObstructions.RequestTest
+import Formal.SHIGURE.Part4.DeformationsObstructions.RequestTorsor
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
