@@ -2964,5 +2964,17 @@ import Formal.SHIGURE.Part4.FragmentsGlobalization.QueryMapIff
 import Formal.SHIGURE.Part4.FragmentsGlobalization.QueryProfile
 import Formal.SHIGURE.Part4.FragmentsGlobalization.QueryProfileTest
 import Formal.SHIGURE.Part4.FragmentsGlobalization.QueryProfileValue
+import Formal.SHIGURE.Part4.FragmentsGlobalization.SolutionConditions
+import Formal.SHIGURE.Part4.FragmentsGlobalization.SolutionCone
+import Formal.SHIGURE.Part4.FragmentsGlobalization.SolutionFinite
+import Formal.SHIGURE.Part4.FragmentsGlobalization.SolutionNative
+import Formal.SHIGURE.Part4.FragmentsGlobalization.SolutionNativeTest
+import Formal.SHIGURE.Part4.FragmentsGlobalization.SolutionParallelTest
+import Formal.SHIGURE.Part4.FragmentsGlobalization.SolutionRealize
+import Formal.SHIGURE.Part4.FragmentsGlobalization.SolutionRules
+import Formal.SHIGURE.Part4.FragmentsGlobalization.SolutionRulesTest
+import Formal.SHIGURE.Part4.FragmentsGlobalization.SolutionSteps
+import Formal.SHIGURE.Part4.FragmentsGlobalization.SolutionTower
+import Formal.SHIGURE.Part4.FragmentsGlobalization.SolutionTowerTest
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
