@@ -218,5 +218,21 @@ import Formal.SHIGURE.Part5.Transport.TreeQuotient
 import Formal.SHIGURE.Part5.Transport.TreeRelations
 import Formal.SHIGURE.Part5.Transport.TreeSurjection
 import Formal.SHIGURE.Part5.Transport.TreeUnit
+import Formal.SHIGURE.Part5.Transport.SetAdjunction
+import Formal.SHIGURE.Part5.Transport.SetCongruence
+import Formal.SHIGURE.Part5.Transport.SetEvaluation
+import Formal.SHIGURE.Part5.Transport.SetExistence
+import Formal.SHIGURE.Part5.Transport.SetFactor
+import Formal.SHIGURE.Part5.Transport.SetFree
+import Formal.SHIGURE.Part5.Transport.SetInclusion
+import Formal.SHIGURE.Part5.Transport.SetLift
+import Formal.SHIGURE.Part5.Transport.SetNoAdjoint
+import Formal.SHIGURE.Part5.Transport.SetOperationTest
+import Formal.SHIGURE.Part5.Transport.SetPair
+import Formal.SHIGURE.Part5.Transport.SetQuotient
+import Formal.SHIGURE.Part5.Transport.SetRelationTest
+import Formal.SHIGURE.Part5.Transport.SetRelations
+import Formal.SHIGURE.Part5.Transport.SetTerms
+import Formal.SHIGURE.Part5.Transport.SetUnit
 
 /-! # 第V部　輸送・比較・診断 -/
