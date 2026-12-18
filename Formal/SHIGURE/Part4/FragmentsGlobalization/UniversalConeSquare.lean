@@ -13,7 +13,8 @@ compare them with the bases from the signed presentation.
 The signed equation represents the positive parameter in degree
 minus one. Its relative differential is negative, so the changes in
 degree zero must be negated when passing to the cone. The other
-simultaneous choice of signs would reverse the residual cochain.-/
+simultaneous choice of signs would reverse the residual cochain.
+-/
 
 noncomputable section
 namespace SHIGURE.Universal

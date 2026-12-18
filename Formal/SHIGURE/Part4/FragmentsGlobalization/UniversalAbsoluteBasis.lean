@@ -11,7 +11,8 @@ Its kernel vanishes, so no independent freeness hypothesis is needed.
 The variables of the absolute polynomial presentation are the changes.
 They need not share the algebra structure of the parameter ring even
 when their indexing types agree. Transport the actual differentials
-along the presentation isomorphism to distinguish these maps.-/
+along the presentation isomorphism to distinguish these maps.
+-/
 
 noncomputable section
 namespace SHIGURE.Universal

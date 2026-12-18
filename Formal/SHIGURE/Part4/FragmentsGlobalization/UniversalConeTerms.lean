@@ -10,7 +10,8 @@ category and a map are needed for the degree calculations here.
 ## Implementation notes
 
 Use the actual cone injections, projections and differential. Checking
-the two nonzero terms alone would not determine the sign in the square.-/
+the two nonzero terms alone would not determine the sign in the square.
+-/
 
 noncomputable section
 namespace SHIGURE.Universal
