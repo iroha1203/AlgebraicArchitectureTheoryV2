@@ -1,5 +1,6 @@
 import Formal.SHIGURE.AxiomAudit.Part4TensorGridLaws
 import Formal.SHIGURE.AxiomAudit.Part4TensorGrid
+import Formal.SHIGURE.AxiomAudit.Part4ExhaustionEquations
 import Formal.SHIGURE.AxiomAudit.Part4ExhaustionLimit
 import Formal.SHIGURE.AxiomAudit.Part4ExhaustionCells
 import Formal.SHIGURE.AxiomAudit.Part4GeneralModels

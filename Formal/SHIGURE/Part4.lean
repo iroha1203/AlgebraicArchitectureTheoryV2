@@ -3026,5 +3026,17 @@ import Formal.SHIGURE.Part4.FragmentsGlobalization.ExhaustionRelativeTest
 import Formal.SHIGURE.Part4.FragmentsGlobalization.ExhaustionRepairTest
 import Formal.SHIGURE.Part4.FragmentsGlobalization.ExhaustionRepairs
 import Formal.SHIGURE.Part4.FragmentsGlobalization.ExhaustionWords
+import Formal.SHIGURE.Part4.FragmentsGlobalization.ExhaustionEquationLimit
+import Formal.SHIGURE.Part4.FragmentsGlobalization.ExhaustionEquationOnto
+import Formal.SHIGURE.Part4.FragmentsGlobalization.ExhaustionEquationRecovery
+import Formal.SHIGURE.Part4.FragmentsGlobalization.ExhaustionEquationTest
+import Formal.SHIGURE.Part4.FragmentsGlobalization.ExhaustionEquationTower
+import Formal.SHIGURE.Part4.FragmentsGlobalization.ExhaustionPair
+import Formal.SHIGURE.Part4.FragmentsGlobalization.ExhaustionPairMap
+import Formal.SHIGURE.Part4.FragmentsGlobalization.ExhaustionPairTest
+import Formal.SHIGURE.Part4.FragmentsGlobalization.ExhaustionProduct
+import Formal.SHIGURE.Part4.FragmentsGlobalization.ExhaustionRows
+import Formal.SHIGURE.Part4.FragmentsGlobalization.ExhaustionRun
+import Formal.SHIGURE.Part4.FragmentsGlobalization.ExhaustionSchedule
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
