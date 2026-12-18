@@ -88,10 +88,16 @@ theorem observe_map (f : X ⟶ Y) (q : X.obj.lang.P.signature.Quantity)
   rw [h, Values.point_comp]
   rfl
 
-/-- 固定係数 sort では同定後の担体写像は恒等である。 -/
-theorem scalar_map (f : X ⟶ Y) (j : I) (x : X.base.data.carrier (X.base.lang.coeff j)) :
-    HEq (Base.point f.base ⟨X.base.lang.coeff j,x⟩).2 x :=
-  f.base.scalar j x
+/-- 実現の固定係数 sort の担体は指定した K である。 -/
+theorem scalar_carrier (X : Total K (native I)) (j : I) :
+    X.obj.model.obj.carrier (X.obj.lang.embed.val.onSort (X.obj.lang.coeff j)) = K j :=
+  X.scalar_eq j
+
+/-- 実現の担体写像そのものが固定係数上で恒等となる。 -/
+theorem scalar_map (f : X ⟶ Y) (j : I)
+    (x : X.obj.model.obj.carrier (X.obj.lang.embed.val.onSort (X.obj.lang.coeff j))) :
+    HEq (f.map.state.onSort (X.obj.lang.embed.val.onSort (X.obj.lang.coeff j)) x) x :=
+  ((Values.fixes_read f.map).mp (Total.map_fixes f) j).2 x
 
 end Native
 end SHIGURE.Transport.Exact

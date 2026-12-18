@@ -27,6 +27,8 @@ structure Choice (X : Total K R) (e : X.base ≅ b) where
   obj : C
   /-- 指定する座標の同型。 -/
   iso : X.obj ≅ obj
+  /-- 座標同型は係数の担体と各元を固定する。 -/
+  scalar : Values.Fixes (R.values.map iso.hom)
   /-- 対応先と同じ名前を用いる。 -/
   same : (R.values.obj obj).lang = b.lang
   /-- 座標の同型は与えられた名前対応上にある。 -/
@@ -38,19 +40,19 @@ namespace Choice
 variable {X : Total K R} {e : X.base ≅ b} (t : Choice X e)
 
 /-- 指定した座標で、値と Atom を含む実現を計算する。 -/
-def target (t : Choice X e) := Total.move e t.iso t.same t.over
+def target (t : Choice X e) := Total.move e t.iso t.scalar t.same t.over
 
 /-- 定理14.5 の標準射を含む全体圏の同型。 -/
-def lift (t : Choice X e) : X ≅ t.target := Total.standard e t.iso t.same t.over
+def lift (t : Choice X e) : X ≅ t.target := Total.standard e t.iso t.scalar t.same t.over
 
 /-- 任意の後続の底射に対する一意的な因子分解。 -/
 theorem bijective (Z : Total K R) (v : b ⟶ Z.base) :
     Function.Bijective (Ariadne.precompLift (Total.projection K R) t.lift.hom (Z := Z) v) :=
-  Total.bijective e t.iso t.same t.over Z v
+  Total.bijective e t.iso t.scalar t.same t.over Z v
 
 /-- 指定を加えた射影についての強い opcartesian 性。 -/
 theorem strong : Ariadne.Strong (Total.projection K R) t.lift.hom :=
-  Total.strong e t.iso t.same t.over
+  Total.strong e t.iso t.scalar t.same t.over
 
 end Choice
 
@@ -77,18 +79,53 @@ variable (X : Total K (native I)) (e : X.base ≅ b)
 def names : X.obj.lang ≅ b.lang :=
   (Values.vocabulary I).mapIso X.frame ≪≫ (Base.vocabulary K).mapIso e
 
+/-- 再添字づけは固定係数の担体と各元を変えない。 -/
+theorem reindex_fixes {A : Native I} (d : A.lang ≅ b.lang) :
+    Values.Fixes ((Values.read I).map (reindexIso d).hom) := by
+  apply (Values.fixes_read _).mpr
+  intro j
+  refine ⟨?_,fun x => reindexIso_hom_apply d _ x⟩
+  have h : d.inv.names.onSort (b.lang.embed.val.onSort (b.lang.coeff j)) =
+      A.lang.embed.val.onSort (A.lang.coeff j) :=
+    (congrArg (fun f => f.onSort (b.lang.coeff j)) d.inv.include_values).trans
+      (congrArg A.lang.embed.val.onSort (d.inv.coeff j))
+  exact congrArg A.model.obj.carrier h.symm
+
 /-- 逆の名前で原始演算、関係、部分定義域、量、全必須 Law を読む標準表示。 -/
 def canonical : Choice X e where
   obj := reindex (names X e)
   iso := reindexIso (names X e)
+  scalar := reindex_fixes (b := b) (names X e)
   same := rfl
   over := by rw [eqToHom_refl, Category.comp_id]; rfl
 
+/-- 構成14.4 で指定できる座標。固定係数の座標は恒等に限る。 -/
+structure Chart (A : Native I) where
+  /-- 新たな担体。 -/
+  Y : A.lang.P.signature.SortType → Type u
+  /-- 各担体の同型。 -/
+  t : ∀ s, A.model.obj.carrier s ≃ Y s
+  /-- 固定係数の担体は同じ型である。 -/
+  same (j : I) : A.model.obj.carrier (A.lang.embed.val.onSort (A.lang.coeff j)) =
+    Y (A.lang.embed.val.onSort (A.lang.coeff j))
+  /-- 固定係数の元を変えない。 -/
+  fixed (j : I) (x : A.model.obj.carrier (A.lang.embed.val.onSort (A.lang.coeff j))) :
+    HEq (t (A.lang.embed.val.onSort (A.lang.coeff j)) x) x
+
+/-- 同型の値成分は実現の係数を固定する。 -/
+theorem Chart.fixes {A : Native I} (c : Chart A) :
+    Values.Fixes ((Values.read I).map (changeIso A c.Y c.t).hom) := by
+  apply (Values.fixes_read _).mpr
+  exact fun j => ⟨c.same j,fun x =>
+    (heq_of_eq (changeIso_hom_apply A c.Y c.t _ x)).trans (c.fixed j x)⟩
+
 /-- 各 sort の担体と同型を指定して原始構造を共役する表示。 -/
-def coordinates (Y : b.lang.P.signature.SortType → Type u)
-    (t : ∀ s, (canonical X e).obj.model.obj.carrier s ≃ Y s) : Choice X e where
-  obj := change (canonical X e).obj Y t
-  iso := (canonical X e).iso ≪≫ changeIso (canonical X e).obj Y t
+def coordinates (c : Chart (canonical X e).obj) : Choice X e where
+  obj := change (canonical X e).obj c.Y c.t
+  iso := (canonical X e).iso ≪≫ changeIso (canonical X e).obj c.Y c.t
+  scalar := by
+    rw [Iso.trans_hom, CategoryTheory.Functor.map_comp]
+    exact (canonical X e).scalar.comp c.fixes
   same := rfl
   over := by rw [eqToHom_refl, Category.comp_id]; rfl
 

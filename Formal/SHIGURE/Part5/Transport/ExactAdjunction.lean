@@ -52,12 +52,11 @@ variable {I : Type u} {K : I → Type u} {a b : Base K} (e : a ≅ b)
 /-- 標準再添字づけの後の各 sort で選ぶ同じ種類の担体と座標の同型。 -/
 abbrev Coordinates :=
   ∀ X : (Total.projection K (native I)).Fiber a,
-    Σ Y : b.lang.P.signature.SortType → Type u,
-      ∀ s, (canonical X.val (atBase e X)).obj.model.obj.carrier s ≃ Y s
+    Chart (canonical X.val (atBase e X)).obj
 
 /-- 各対象での座標の選び直しを射の共役に使う。 -/
 def chosenLifts (t : Coordinates e) : FiberLift (Total.projection K (native I)) e :=
-  lifts e fun X => coordinates X.val (atBase e X) (t X).1 (t X).2
+  lifts e fun X => coordinates X.val (atBase e X) (t X)
 
 /-- 構成14.4 の二つの順方向の関手の自然同型。 -/
 def coordinateIso (t : Coordinates e) :

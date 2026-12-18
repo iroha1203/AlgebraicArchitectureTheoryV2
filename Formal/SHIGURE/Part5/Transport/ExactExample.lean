@@ -41,6 +41,14 @@ theorem frame_fixed : frame.hom.lang = 𝟙 base.lang := by
       (eqToIso (congrArg f e)).hom.lang = 𝟙 base.lang := by cases e; rfl
   exact h _ _ values_eq
 
+/-- 値表示を等式で同定したときの元の計算。 -/
+theorem frame_value (x y : Structure values) (e : x = y)
+    (s : values.SortType) (v : x.carrier s) :
+    Values.point (eqToIso (congrArg (Values.mk base.lang) e)).hom ⟨s,v⟩ =
+      ⟨s,cast (congrArg (fun a => a.carrier s) e) v⟩ := by
+  cases e
+  exact Sigma.ext rfl (heq_of_eq (overId_apply (StructureMap.id _) s v))
+
 /-- 真の入力とその観測値を一つの事実として保持した実現。 -/
 def reading : Total (fun _ : Unit => ℤ) (native Unit) where
   base := base
@@ -48,6 +56,7 @@ def reading : Total (fun _ : Unit => ℤ) (native Unit) where
   frame := frame
   same := rfl
   fixed := frame_fixed
+  scalar j := ⟨rfl,fun x => (Sigma.mk.inj (frame_value _ _ values_eq false x)).2⟩
   atom := ⟨fun _ => EvaluationAtom.quantity (A := observed) () input true rfl,
     fun i j _ => (@Subsingleton.elim Unit _ i j)⟩
   labelled _ := by
@@ -69,14 +78,6 @@ theorem constant_after_flip :
       Function.Bijective (Ariadne.precompLift (Total.projection _ (native Unit))
         (Native.canonical reading flip).lift.hom (Z := (Native.canonical reading flip).target) (arrow (fun _ => false))) :=
   ⟨not_exact, (Native.canonical reading flip).bijective _ _⟩
-
-/-- 値表示を等式で同定したときの元の計算。 -/
-theorem frame_value (x y : Structure values) (e : x = y)
-    (s : values.SortType) (v : x.carrier s) :
-    Values.point (eqToIso (congrArg (Values.mk base.lang) e)).hom ⟨s,v⟩ =
-      ⟨s,cast (congrArg (fun a => a.carrier s) e) v⟩ := by
-  cases e
-  exact Sigma.ext rfl (heq_of_eq (overId_apply (StructureMap.id _) s v))
 
 /-- 元の観測は真を返す。 -/
 theorem observed_true : Native.observe reading () input = ⟨true,true⟩ :=

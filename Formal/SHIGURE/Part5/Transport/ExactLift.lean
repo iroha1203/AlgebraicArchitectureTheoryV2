@@ -69,7 +69,7 @@ theorem movedFacts_label (j : b.lang.Index) :
   rw [X.labelled]
   exact e.hom.lang.label k
 
-variable (same : (R.values.obj Y).lang = b.lang)
+variable (hi : Values.Fixes (R.values.map i.hom)) (same : (R.values.obj Y).lang = b.lang)
   (over : (Values.vocabulary I).map (R.values.map i.hom) ≫ eqToHom same =
     (Values.vocabulary I).map X.frame.hom ≫ (Base.vocabulary K).map e.hom)
 
@@ -83,11 +83,13 @@ def move : Total K R where
     let j := (R.values ⋙ Values.vocabulary I).mapIso i
     apply (cancel_epi j.hom).mp
     exact (movedFrame_names e i).trans over.symm
+  scalar := (Values.Fixes.inv (R.values.mapIso i) hi).comp
+    (X.scalar.comp (Values.fixes_prescribed e.hom))
   atom := movedFacts e i
   labelled := movedFacts_label e i
 
 /-- 底射と担体同型からできる標準射とその逆。 -/
-def standard : X ≅ move e i same over where
+def standard : X ≅ move e i hi same over where
   hom := ⟨e.hom,i.hom,movedFrame_square e i,fun j => (movedFacts_apply e i j).symm⟩
   inv := {
     base := e.inv
@@ -105,13 +107,13 @@ def standard : X ≅ move e i same over where
   inv_hom_id := Hom.ext e.inv_hom_id i.inv_hom_id
 
 /-- 定理14.5 の強い opcartesian 性。 -/
-theorem strong : Ariadne.Strong (projection K R) (standard e i same over).hom :=
+theorem strong : Ariadne.Strong (projection K R) (standard e i hi same over).hom :=
   Ariadne.Strong.iso _ _
 
 /-- 任意の後続の底射に対する前合成の全単射。 -/
 theorem bijective (Z : Total K R) (v : b ⟶ Z.base) :
-    Function.Bijective (Ariadne.precompLift (projection K R) (standard e i same over).hom
+    Function.Bijective (Ariadne.precompLift (projection K R) (standard e i hi same over).hom
       (Z := Z) v) :=
-  (Ariadne.strong_iff _ _).mp (strong e i same over) Z v
+  (Ariadne.strong_iff _ _).mp (strong e i hi same over) Z v
 
 end SHIGURE.Transport.Exact.Total

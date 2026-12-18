@@ -1,4 +1,4 @@
-import Formal.SHIGURE.Part5.Transport.ExactValues
+import Formal.SHIGURE.Part5.Transport.ExactFixed
 import Formal.SHIGURE.Part5.Transport.ExactAtom
 
 /-!
@@ -6,7 +6,9 @@ import Formal.SHIGURE.Part5.Transport.ExactAtom
 
 ## Implementation notes
 
-実現方式を固定し、実現の圏から値の部分構造と Atom を取り出す。
+値の部分構造と Atom を取り出す関手がある圏への共通構成を与える。
+Law の確認はこの入力を作る側で行う。集合値の実現では Native の各対象に
+全必須 Law の証明があり、native がその実現の構造と評価を使う。
 値の表示と指定値の同定を名前を変えない同型で与え、任意の表示で
 観測の可換性を課す。指定された事実には重複のない添字を用いる。
 外部の報告はこの添字への写像として別に保持できる。
@@ -51,7 +53,7 @@ def native (I : Type u) : Display I (Native I) where
 structure Total (K : I → Type u) (R : Display I C) where
   /-- 底の宣言と値。 -/
   base : Base K
-  /-- 実現方式の全ての Law を満たす対象。 -/
+  /-- 指定を加える前の圏の対象。 -/
   obj : C
   /-- 実現の値の表示と指定値の同定。 -/
   frame : R.values.obj obj ≅ (Values.prescribed K).obj base
@@ -59,6 +61,8 @@ structure Total (K : I → Type u) (R : Display I C) where
   same : (R.values.obj obj).lang = base.lang
   /-- 同定は名前を変えない。 -/
   fixed : frame.hom.lang = eqToHom same
+  /-- 実現自体の係数担体も指定のものと一致し、同定は全ての元を固定する。 -/
+  scalar : Values.Fixes frame.hom
   /-- 報告元を忘れた後の観測事実。 -/
   atom : base.lang.Index ↪ R.facts.obj obj
   /-- 事実を指定した宣言で読む。 -/
@@ -73,7 +77,7 @@ variable {K : I → Type u} {R : Display I C} {X Y Z : Total K R}
 structure Hom (X Y : Total K R) where
   /-- 底射。 -/
   base : X.base ⟶ Y.base
-  /-- 実現方式における構造保存射。 -/
+  /-- 指定を加える前の圏の射。 -/
   map : X.obj ⟶ Y.obj
   /-- 宣言および全ての値対象についての可換式。 -/
   square : R.values.map map ≫ Y.frame.hom = X.frame.hom ≫ (Values.prescribed K).map base
@@ -117,6 +121,18 @@ def projection (K : I → Type u) (R : Display I C) : Total K R ⥤ Base K where
   map f := f.base
   map_id _ := rfl
   map_comp _ _ := rfl
+
+/-- 表示を忘れても全体圏の各射は実現の係数担体で恒等となる。 -/
+theorem map_fixes (f : X ⟶ Y) : Values.Fixes (R.values.map f.map) := by
+  have h := (X.scalar.comp (Values.fixes_prescribed f.base)).comp
+    (Values.Fixes.inv Y.frame Y.scalar)
+  rw [← f.square, Category.assoc, Y.frame.hom_inv_id, Category.comp_id] at h
+  exact h
+
+/-- 各実現の固定係数 sort の担体は指定された型である。 -/
+theorem scalar_eq (X : Total K R) (j : I) :
+    (R.values.obj X.obj).scalars j = K j :=
+  (X.scalar j).1.trans (X.base.fixed j)
 
 /-- 指定を忘れた実現の射。 -/
 def underlying (K : I → Type u) (R : Display I C) : Total K R ⥤ C where
