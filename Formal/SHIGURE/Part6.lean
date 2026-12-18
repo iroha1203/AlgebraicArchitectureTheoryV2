@@ -81,6 +81,8 @@ import Formal.SHIGURE.Part6.PartialPresentations.AffineCompletion
 import Formal.SHIGURE.Part6.PartialPresentations.AffineDecision
 import Formal.SHIGURE.Part6.PartialPresentations.AffineDeletion
 import Formal.SHIGURE.Part6.PartialPresentations.AffineExample
+import Formal.SHIGURE.Part6.PartialPresentations.AffineSlotExamples
+import Formal.SHIGURE.Part6.PartialPresentations.AffineSlots
 import Formal.SHIGURE.Part6.PartialPresentations.AffineValue
 import Formal.SHIGURE.Part6.PartialPresentations.ArgumentEstimates
 import Formal.SHIGURE.Part6.PartialPresentations.AtomicExamples
@@ -99,8 +101,10 @@ import Formal.SHIGURE.Part6.PartialPresentations.FiniteCompletion
 import Formal.SHIGURE.Part6.PartialPresentations.FiniteWorld
 import Formal.SHIGURE.Part6.PartialPresentations.FirstValues
 import Formal.SHIGURE.Part6.PartialPresentations.GraphGap
+import Formal.SHIGURE.Part6.PartialPresentations.HierarchyExamples
 import Formal.SHIGURE.Part6.PartialPresentations.Independent
 import Formal.SHIGURE.Part6.PartialPresentations.IndependentExamples
+import Formal.SHIGURE.Part6.PartialPresentations.KernelInclusion
 import Formal.SHIGURE.Part6.PartialPresentations.Kleene
 import Formal.SHIGURE.Part6.PartialPresentations.LawExample
 import Formal.SHIGURE.Part6.PartialPresentations.MinimalInconsistency
@@ -116,7 +120,16 @@ import Formal.SHIGURE.Part6.PartialPresentations.RecordFamily
 import Formal.SHIGURE.Part6.PartialPresentations.RecordedReadings
 import Formal.SHIGURE.Part6.PartialPresentations.RowExample
 import Formal.SHIGURE.Part6.PartialPresentations.RowFilter
+import Formal.SHIGURE.Part6.PartialPresentations.SlotExamples
+import Formal.SHIGURE.Part6.PartialPresentations.SlotSearch
+import Formal.SHIGURE.Part6.PartialPresentations.SlotSupport
+import Formal.SHIGURE.Part6.PartialPresentations.SlotTable
+import Formal.SHIGURE.Part6.PartialPresentations.SlotTransversal
+import Formal.SHIGURE.Part6.PartialPresentations.SolutionExamples
+import Formal.SHIGURE.Part6.PartialPresentations.SolutionHierarchy
+import Formal.SHIGURE.Part6.PartialPresentations.SolutionQuantification
 import Formal.SHIGURE.Part6.PartialPresentations.StrictExamples
+import Formal.SHIGURE.Part6.PartialPresentations.SubsetSearch
 import Formal.SHIGURE.Part6.PartialPresentations.Supervaluation
 import Formal.SHIGURE.Part6.PartialPresentations.TableTest
 import Formal.SHIGURE.Part6.PartialPresentations.TermAtoms
