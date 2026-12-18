@@ -25,6 +25,7 @@ import Formal.SHIGURE.Part6.IntegerSmithNormalForm.SignExample
 import Formal.SHIGURE.Part6.IntegerSmithNormalForm.SmithNormalForm
 import Formal.SHIGURE.Part6.IntegerSmithNormalForm.Solve
 import Formal.SHIGURE.Part6.IntegerSmithNormalForm.Transform
+import Formal.SHIGURE.Part6.IntegerSmithNormalForm.ZeroObstructions
 import Formal.SHIGURE.Part6.OccurrenceIdentity.Aliases
 import Formal.SHIGURE.Part6.OccurrenceIdentity.AttributeSearch
 import Formal.SHIGURE.Part6.OccurrenceIdentity.ClosureRules

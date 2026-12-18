@@ -26,6 +26,7 @@ import Formal.SHIGURE.Part6.IntegerSmithNormalForm.SignExample
 import Formal.SHIGURE.Part6.IntegerSmithNormalForm.SmithNormalForm
 import Formal.SHIGURE.Part6.IntegerSmithNormalForm.Solve
 import Formal.SHIGURE.Part6.IntegerSmithNormalForm.Transform
+import Formal.SHIGURE.Part6.IntegerSmithNormalForm.ZeroObstructions
 
 /-! # Kernel audit for integer elimination and invariant factors (§21.12 and §19.3) -/
 
@@ -233,7 +234,10 @@ theorem check_residue :
   SHIGURE.Smith.Transform.cols,
   SHIGURE.Smith.Transform.mulVec_injective,
   SHIGURE.Smith.Transform.solve_iff,
-  SHIGURE.Smith.Transform.all_solutions
+  SHIGURE.Smith.Transform.all_solutions,
+  SHIGURE.Smith.ZeroObstructions.no_unit,
+  SHIGURE.Smith.ZeroObstructions.no_progress,
+  SHIGURE.Smith.ZeroObstructions.no_split
 ]
 
 end SHIGURE.AxiomAudit.Part6IntegerSmithNormalForm
