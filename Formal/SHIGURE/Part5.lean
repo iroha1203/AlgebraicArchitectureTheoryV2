@@ -152,5 +152,12 @@ import Formal.SHIGURE.Part5.Transport.ModeTensorRow
 import Formal.SHIGURE.Part5.Transport.ModeTensorSupport
 import Formal.SHIGURE.Part5.Transport.ModeTensorTheory
 import Formal.SHIGURE.Part5.Transport.ModeTensorWriting
+import Formal.SHIGURE.Part5.Transport.CoordinateChart
+import Formal.SHIGURE.Part5.Transport.CoordinateCopying
+import Formal.SHIGURE.Part5.Transport.CoordinateDomain
+import Formal.SHIGURE.Part5.Transport.CoordinateExample
+import Formal.SHIGURE.Part5.Transport.CoordinatePolynomial
+import Formal.SHIGURE.Part5.Transport.CoordinateTensor
+import Formal.SHIGURE.Part5.Transport.CoordinateTransport
 
 /-! # 第V部　輸送・比較・診断 -/
