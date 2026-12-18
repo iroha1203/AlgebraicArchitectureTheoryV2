@@ -2997,5 +2997,19 @@ import Formal.SHIGURE.Part4.FragmentsGlobalization.GeneralParallelTest
 import Formal.SHIGURE.Part4.FragmentsGlobalization.GeneralReading
 import Formal.SHIGURE.Part4.FragmentsGlobalization.GeneralRecoveryTest
 import Formal.SHIGURE.Part4.FragmentsGlobalization.GeneralValid
+import Formal.SHIGURE.Part4.FragmentsGlobalization.ExhaustionCells
+import Formal.SHIGURE.Part4.FragmentsGlobalization.ExhaustionConstraintTest
+import Formal.SHIGURE.Part4.FragmentsGlobalization.ExhaustionCoordinates
+import Formal.SHIGURE.Part4.FragmentsGlobalization.ExhaustionDegrees
+import Formal.SHIGURE.Part4.FragmentsGlobalization.ExhaustionGlue
+import Formal.SHIGURE.Part4.FragmentsGlobalization.ExhaustionIntegerTower
+import Formal.SHIGURE.Part4.FragmentsGlobalization.ExhaustionRaised
+import Formal.SHIGURE.Part4.FragmentsGlobalization.ExhaustionRealize
+import Formal.SHIGURE.Part4.FragmentsGlobalization.ExhaustionRecovery
+import Formal.SHIGURE.Part4.FragmentsGlobalization.ExhaustionRecoveryTest
+import Formal.SHIGURE.Part4.FragmentsGlobalization.ExhaustionStageTest
+import Formal.SHIGURE.Part4.FragmentsGlobalization.ExhaustionStages
+import Formal.SHIGURE.Part4.FragmentsGlobalization.ExhaustionSurjective
+import Formal.SHIGURE.Part4.FragmentsGlobalization.ExhaustionTransfer
 
 /-! # Part IV. Local changes, repairs, obstructions and globalization -/
