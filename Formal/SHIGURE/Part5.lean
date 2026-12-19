@@ -1035,5 +1035,19 @@ import Formal.SHIGURE.Part5.Operations.PrimitiveLabel
 import Formal.SHIGURE.Part5.Operations.PrimitiveRead
 import Formal.SHIGURE.Part5.Operations.PrimitiveRestore
 import Formal.SHIGURE.Part5.Operations.PrimitiveTest
+import Formal.SHIGURE.Part5.Operations.Actual
+import Formal.SHIGURE.Part5.Operations.ActualClass
+import Formal.SHIGURE.Part5.Operations.Graph
+import Formal.SHIGURE.Part5.Operations.GraphTest
+import Formal.SHIGURE.Part5.Operations.GraphWeight
+import Formal.SHIGURE.Part5.Operations.Mismatch
+import Formal.SHIGURE.Part5.Operations.ReadClass
+import Formal.SHIGURE.Part5.Operations.ReadComplex
+import Formal.SHIGURE.Part5.Operations.ReadCorrection
+import Formal.SHIGURE.Part5.Operations.ReadInduced
+import Formal.SHIGURE.Part5.Operations.ReadMap
+import Formal.SHIGURE.Part5.Operations.ReadTarget
+import Formal.SHIGURE.Part5.Operations.ReadTest
+import Formal.SHIGURE.Part5.Operations.ReadVisible
 
 /-! # 第V部　輸送・比較・診断 -/
