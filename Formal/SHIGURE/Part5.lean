@@ -343,5 +343,8 @@ import Formal.SHIGURE.Part5.Transport.CompositionTransport
 import Formal.SHIGURE.Part5.Transport.CompositionWitness
 import Formal.SHIGURE.Part5.Transport.CompositionWordTest
 import Formal.SHIGURE.Part5.Transport.CompositionWords
+import Formal.SHIGURE.Part5.Transport.CompositionAdmitted
+import Formal.SHIGURE.Part5.Transport.CompositionDistinct
+import Formal.SHIGURE.Part5.Transport.CompositionSeparate
 
 /-! # 第V部　輸送・比較・診断 -/

@@ -14,6 +14,9 @@ import Formal.SHIGURE.Part5.Transport.CompositionTransport
 import Formal.SHIGURE.Part5.Transport.CompositionWitness
 import Formal.SHIGURE.Part5.Transport.CompositionWordTest
 import Formal.SHIGURE.Part5.Transport.CompositionWords
+import Formal.SHIGURE.Part5.Transport.CompositionAdmitted
+import Formal.SHIGURE.Part5.Transport.CompositionDistinct
+import Formal.SHIGURE.Part5.Transport.CompositionSeparate
 
 /-! # 第14章 §14.5　記録の合成と輸送の公理監査 -/
 
@@ -116,7 +119,22 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Transport.Composition.word_square,
   SHIGURE.Transport.Composition.translation_pasting,
   SHIGURE.Transport.Composition.word_pasting,
-  SHIGURE.Transport.Composition.state_pasting
+  SHIGURE.Transport.Composition.state_pasting,
+  SHIGURE.Transport.Composition.admittedIso,
+  SHIGURE.Transport.Composition.witnesses,
+  SHIGURE.Transport.Composition.witnesses_after,
+  SHIGURE.Transport.Composition.witnesses_before,
+  SHIGURE.Transport.Composition.witnesses_agree,
+  SHIGURE.Transport.Composition.witnesses_map,
+  SHIGURE.Transport.Composition.Distinct.edges,
+  SHIGURE.Transport.Composition.Distinct.display,
+  SHIGURE.Transport.Composition.Distinct.square,
+  SHIGURE.Transport.Composition.Distinct.pair,
+  SHIGURE.Transport.Composition.Distinct.no_shared,
+  SHIGURE.Transport.Composition.Distinct.keeps,
+  SHIGURE.Transport.Composition.separate,
+  SHIGURE.Transport.Composition.separate_map,
+  SHIGURE.Transport.Composition.separate_witnesses
 ]
 
 end SHIGURE.AxiomAudit.Part5SolutionComposition
