@@ -1,5 +1,6 @@
 import Formal.SHIGURE.Part5.Diagnostics.ScalarRestore
 import Formal.SHIGURE.Part5.Operations.CircuitHidden
+import Formal.SHIGURE.Part5.Operations.CircuitRepair
 import Formal.SHIGURE.Part5.Diagnostics.HodgeTriadTest
 
 /-!
@@ -14,8 +15,28 @@ open CategoryTheory TensorProduct
 universe u v w z r
 noncomputable section
 namespace SHIGURE.Diagnostic.Scalar
-variable (𝕜 : Type r) [RCLike 𝕜]
 open Triangle Hodge.Triad Operation Operation.Circuit
+
+section
+variable (𝕜 : Type r) [Field 𝕜] [CharZero 𝕜]
+
+/-- 例16.14 の周期 1 の辺値は係数拡大後も非零類を与える。 -/
+theorem expanded_pulse :
+    toClass 𝕜 (expandE 𝕜 input (1 ⊗ₜ[ℚ] readEdge input preserves ℚ pulse)) ≠ 0 := by
+  rw [expand_readEdge,read_pulse]
+  exact first_one_ne_zero 𝕜
+
+/-- 例16.14 の第二の遷移は係数拡大後も同じ整数補正で微分像に入る。 -/
+theorem expanded_balanced :
+    expandE 𝕜 input (1 ⊗ₜ[ℚ] readEdge input preserves ℚ balanced) =
+      (input.complex 𝕜).d 0 1 (readVertex input preserves 𝕜 fixState) := by
+  have hfix := fixState_diff
+  rw [mismatch_zero] at hfix
+  rw [expand_readEdge,← hfix,read_diff]
+
+end
+
+variable (𝕜 : Type r) [RCLike 𝕜]
 
 /-- 系16.16a の三角形の実際の不一致は、標準内積での診断の最小残差を与える。 -/
 theorem triangle_magnitude (ξ : cells.E → Moves noneRelated) :
