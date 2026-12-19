@@ -1,6 +1,5 @@
 import Formal.SHIGURE.AssertStandardAxioms
 import Formal.SHIGURE.Part5.Transport.ConstraintBasis
-import Formal.SHIGURE.Part5.Transport.ConstraintClosure
 import Formal.SHIGURE.Part5.Transport.ConstraintCoordinates
 import Formal.SHIGURE.Part5.Transport.ConstraintDiagram
 import Formal.SHIGURE.Part5.Transport.ConstraintDiagramChange
@@ -8,7 +7,6 @@ import Formal.SHIGURE.Part5.Transport.ConstraintDomainTest
 import Formal.SHIGURE.Part5.Transport.ConstraintDomains
 import Formal.SHIGURE.Part5.Transport.ConstraintEdge
 import Formal.SHIGURE.Part5.Transport.ConstraintEntries
-import Formal.SHIGURE.Part5.Transport.ConstraintEquations
 import Formal.SHIGURE.Part5.Transport.ConstraintExecution
 import Formal.SHIGURE.Part5.Transport.ConstraintFixed
 import Formal.SHIGURE.Part5.Transport.ConstraintFixedTest
@@ -24,12 +22,7 @@ import Formal.SHIGURE.Part5.Transport.ConstraintMatrices
 import Formal.SHIGURE.Part5.Transport.ConstraintMeaning
 import Formal.SHIGURE.Part5.Transport.ConstraintNormalLabel
 import Formal.SHIGURE.Part5.Transport.ConstraintObservationTest
-import Formal.SHIGURE.Part5.Transport.ConstraintPinned
 import Formal.SHIGURE.Part5.Transport.ConstraintRaw
-import Formal.SHIGURE.Part5.Transport.ConstraintRawComparisonTest
-import Formal.SHIGURE.Part5.Transport.ConstraintRawGroupoid
-import Formal.SHIGURE.Part5.Transport.ConstraintRawReading
-import Formal.SHIGURE.Part5.Transport.ConstraintRawRestriction
 import Formal.SHIGURE.Part5.Transport.ConstraintRawRules
 import Formal.SHIGURE.Part5.Transport.ConstraintRawTest
 import Formal.SHIGURE.Part5.Transport.ConstraintReading
@@ -37,8 +30,6 @@ import Formal.SHIGURE.Part5.Transport.ConstraintSelect
 import Formal.SHIGURE.Part5.Transport.ConstraintSolutionTest
 import Formal.SHIGURE.Part5.Transport.ConstraintSolutions
 import Formal.SHIGURE.Part5.Transport.ConstraintTest
-import Formal.SHIGURE.Part5.Transport.ConstraintTestAgreement
-import Formal.SHIGURE.Part5.Transport.ConstraintTested
 import Formal.SHIGURE.Part5.Transport.ConstraintValueTest
 import Formal.SHIGURE.Part5.Transport.ConstraintValues
 import Formal.SHIGURE.Part5.Transport.ConstraintVertex
@@ -62,12 +53,6 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Transport.Constraint.mapBasis_one,
   SHIGURE.Transport.Constraint.mapBasis_mul,
   SHIGURE.Transport.Constraint.mapBasis_pull,
-  SHIGURE.Transport.Constraint.Closed,
-  SHIGURE.Transport.Constraint.Invariant,
-  SHIGURE.Transport.Constraint.label_symm_map,
-  SHIGURE.Transport.Constraint.tested_identity,
-  SHIGURE.Transport.Constraint.tested_comp,
-  SHIGURE.Transport.Constraint.tested_inverse,
   SHIGURE.Transport.Constraint.Inputs,
   SHIGURE.Transport.Constraint.read,
   SHIGURE.Transport.Constraint.read_map,
@@ -96,16 +81,6 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Transport.Constraint.change_coordinate,
   SHIGURE.Transport.Constraint.assemble,
   SHIGURE.Transport.Constraint.assemble_eq,
-  SHIGURE.Transport.Constraint.MatrixSlot,
-  SHIGURE.Transport.Constraint.RawSlot,
-  SHIGURE.Transport.Constraint.Slot,
-  SHIGURE.Transport.Constraint.Equations,
-  SHIGURE.Transport.Constraint.rawValues,
-  SHIGURE.Transport.Constraint.matrixValues,
-  SHIGURE.Transport.Constraint.assign,
-  SHIGURE.Transport.Constraint.assign_map,
-  SHIGURE.Transport.Constraint.matchesAll,
-  SHIGURE.Transport.Constraint.matchesAll_map,
   SHIGURE.Transport.Constraint.Native,
   SHIGURE.Transport.Constraint.nativeGroupoid,
   SHIGURE.Transport.Constraint.diagram,
@@ -197,34 +172,12 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Transport.Constraint.Test.signArrow,
   SHIGURE.Transport.Constraint.Test.varying,
   SHIGURE.Transport.Constraint.Test.varying_not_fixed,
-  SHIGURE.Transport.Constraint.pinned,
-  SHIGURE.Transport.Constraint.pinned_iff,
-  SHIGURE.Transport.Constraint.pinned_closed,
-  SHIGURE.Transport.Constraint.pinned_invariant,
   SHIGURE.Transport.Constraint.Raw,
   SHIGURE.Transport.Constraint.valid,
   SHIGURE.Transport.Constraint.normal,
   SHIGURE.Transport.Constraint.rawMap,
   SHIGURE.Transport.Constraint.normal_change,
   SHIGURE.Transport.Constraint.valid_map,
-  SHIGURE.Transport.Constraint.Test.doubled_identity,
-  SHIGURE.Transport.Constraint.Test.doubled_mismatch,
-  SHIGURE.Transport.Constraint.Test.unrestricted_not_invariant,
-  SHIGURE.Transport.Constraint.Test.impossible_not_closed,
-  SHIGURE.Transport.Constraint.Test.doubled_identity_mod_two,
-  SHIGURE.Transport.Constraint.Test.doubled_tested,
-  SHIGURE.Transport.Constraint.Test.doubled_not_tested,
-  SHIGURE.Transport.Constraint.Test.restricted_reduction,
-  SHIGURE.Transport.Constraint.rawGroupoid,
-  SHIGURE.Transport.Constraint.rawFunctor,
-  SHIGURE.Transport.Constraint.rawRules,
-  SHIGURE.Transport.Constraint.rawReading,
-  SHIGURE.Transport.Constraint.rawReading_raw,
-  SHIGURE.Transport.Constraint.admitted_normal,
-  SHIGURE.Transport.Constraint.admitted_normal_map,
-  SHIGURE.Transport.Constraint.admitted_unique,
-  SHIGURE.Transport.Constraint.expand,
-  SHIGURE.Transport.Constraint.expand_change,
   SHIGURE.Transport.Constraint.rawData,
   SHIGURE.Transport.Constraint.rawChange,
   SHIGURE.Transport.Constraint.rawQ,
@@ -260,14 +213,6 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Transport.Constraint.Test.good,
   SHIGURE.Transport.Constraint.Test.bad,
   SHIGURE.Transport.Constraint.Test.transport,
-  SHIGURE.Transport.Constraint.tested_of_matches,
-  SHIGURE.Transport.Constraint.matches_of_tested,
-  SHIGURE.Transport.Constraint.tested,
-  SHIGURE.Transport.Constraint.tested_invariant,
-  SHIGURE.Transport.Constraint.label_id,
-  SHIGURE.Transport.Constraint.tested_normal,
-  SHIGURE.Transport.Constraint.tested_iff,
-  SHIGURE.Transport.Constraint.tested_map,
   SHIGURE.Transport.Constraint.Test.parameter,
   SHIGURE.Transport.Constraint.Test.input,
   SHIGURE.Transport.Constraint.Test.parameter_eq,
