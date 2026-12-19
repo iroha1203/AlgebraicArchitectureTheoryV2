@@ -1541,5 +1541,22 @@ import Formal.SHIGURE.Part5.Geometry.EtaleStrict
 import Formal.SHIGURE.Part5.Geometry.EtaleUnits
 import Formal.SHIGURE.Part5.Geometry.EtaleAffineTest
 import Formal.SHIGURE.Part5.Geometry.EtaleSplitSet
+import Formal.SHIGURE.Part5.Geometry.EtaleCompare
+import Formal.SHIGURE.Part5.Geometry.EtaleDual
+import Formal.SHIGURE.Part5.Geometry.EtaleFiber
+import Formal.SHIGURE.Part5.Geometry.EtaleFiberTest
+import Formal.SHIGURE.Part5.Geometry.EtaleInjective
+import Formal.SHIGURE.Part5.Geometry.EtaleParameter
+import Formal.SHIGURE.Part5.Geometry.EtaleRestrict
+import Formal.SHIGURE.Part5.Geometry.EtaleRootAbove
+import Formal.SHIGURE.Part5.Geometry.EtaleRootAffine
+import Formal.SHIGURE.Part5.Geometry.EtaleRootChange
+import Formal.SHIGURE.Part5.Geometry.EtaleRootFiber
+import Formal.SHIGURE.Part5.Geometry.EtaleRootStalk
+import Formal.SHIGURE.Part5.Geometry.EtaleSeparate
+import Formal.SHIGURE.Part5.Geometry.EtaleSingleton
+import Formal.SHIGURE.Part5.Geometry.EtaleSubfamily
+import Formal.SHIGURE.Part5.Geometry.EtaleValues
+import Formal.SHIGURE.Part5.Geometry.RootComposition
 
 /-! # 第V部　輸送・比較・診断 -/
