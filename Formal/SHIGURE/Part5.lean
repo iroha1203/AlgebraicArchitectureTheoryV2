@@ -542,6 +542,7 @@ import Formal.SHIGURE.Part5.Transport.IntertwiningCompositionSingle
 import Formal.SHIGURE.Part5.Transport.IntertwiningFailure
 import Formal.SHIGURE.Part5.Transport.IntertwiningGraph
 import Formal.SHIGURE.Part5.Transport.IntertwiningGroupoid
+import Formal.SHIGURE.Part5.Transport.IntertwiningHidden
 import Formal.SHIGURE.Part5.Transport.IntertwiningIdentity
 import Formal.SHIGURE.Part5.Transport.IntertwiningIso
 import Formal.SHIGURE.Part5.Transport.IntertwiningMap
@@ -555,6 +556,7 @@ import Formal.SHIGURE.Part5.Transport.IntertwiningRecovery
 import Formal.SHIGURE.Part5.Transport.IntertwiningRestriction
 import Formal.SHIGURE.Part5.Transport.IntertwiningSign
 import Formal.SHIGURE.Part5.Transport.IntertwiningSquare
+import Formal.SHIGURE.Part5.Transport.IntertwiningUnitRestriction
 import Formal.SHIGURE.Part5.Transport.IntertwiningVertex
 import Formal.SHIGURE.Part5.Transport.IntertwiningWitness
 

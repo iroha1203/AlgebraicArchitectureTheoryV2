@@ -9,6 +9,7 @@ import Formal.SHIGURE.Part5.Transport.IntertwiningCompositionSingle
 import Formal.SHIGURE.Part5.Transport.IntertwiningFailure
 import Formal.SHIGURE.Part5.Transport.IntertwiningGraph
 import Formal.SHIGURE.Part5.Transport.IntertwiningGroupoid
+import Formal.SHIGURE.Part5.Transport.IntertwiningHidden
 import Formal.SHIGURE.Part5.Transport.IntertwiningIdentity
 import Formal.SHIGURE.Part5.Transport.IntertwiningIso
 import Formal.SHIGURE.Part5.Transport.IntertwiningMap
@@ -22,6 +23,7 @@ import Formal.SHIGURE.Part5.Transport.IntertwiningRecovery
 import Formal.SHIGURE.Part5.Transport.IntertwiningRestriction
 import Formal.SHIGURE.Part5.Transport.IntertwiningSign
 import Formal.SHIGURE.Part5.Transport.IntertwiningSquare
+import Formal.SHIGURE.Part5.Transport.IntertwiningUnitRestriction
 import Formal.SHIGURE.Part5.Transport.IntertwiningVertex
 import Formal.SHIGURE.Part5.Transport.IntertwiningWitness
 
@@ -95,6 +97,14 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Transport.Constraint.Intertwining.coherent_iff,
   SHIGURE.Transport.Constraint.Intertwining.allGroupoid,
   SHIGURE.Transport.Constraint.Intertwining.allFunctor,
+  SHIGURE.Transport.Constraint.Intertwining.Collapse.withUnit,
+  SHIGURE.Transport.Constraint.Intertwining.Collapse.entry,
+  SHIGURE.Transport.Constraint.Intertwining.Collapse.collapse,
+  SHIGURE.Transport.Constraint.Intertwining.Collapse.same_decision,
+  SHIGURE.Transport.Constraint.Intertwining.Collapse.same_graph,
+  SHIGURE.Transport.Constraint.Intertwining.Collapse.units_one,
+  SHIGURE.Transport.Constraint.Intertwining.Collapse.not_units_zero,
+  SHIGURE.Transport.Constraint.Intertwining.Collapse.no_correspondence,
   SHIGURE.Transport.Constraint.Intertwining.sameTerms,
   SHIGURE.Transport.Constraint.Intertwining.freeTheory,
   SHIGURE.Transport.Constraint.Intertwining.preserves_id,
@@ -145,9 +155,13 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Transport.Constraint.Intertwining.Example.flip_fails,
   SHIGURE.Transport.Constraint.Intertwining.Example.flip_not_matches,
   SHIGURE.Transport.Constraint.Intertwining.square_iff,
+  SHIGURE.Transport.Constraint.Intertwining.unit_restriction,
   SHIGURE.Transport.Constraint.Intertwining.graph_iff_exists_vertexHom,
+  SHIGURE.Transport.Constraint.Intertwining.units,
+  SHIGURE.Transport.Constraint.Intertwining.units_of_valid,
   SHIGURE.Transport.Constraint.Intertwining.Corresponds,
   SHIGURE.Transport.Constraint.Intertwining.invariant,
+  SHIGURE.Transport.Constraint.Intertwining.units_iff,
   SHIGURE.Transport.Constraint.Intertwining.corresponds_of_invariant,
   SHIGURE.Transport.Constraint.Intertwining.corresponds_iff,
   SHIGURE.Transport.Constraint.Intertwining.corresponds_normal,
