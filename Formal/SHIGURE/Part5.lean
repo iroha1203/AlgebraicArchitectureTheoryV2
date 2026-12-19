@@ -1067,5 +1067,31 @@ import Formal.SHIGURE.Part5.Operations.GraphSingle
 import Formal.SHIGURE.Part5.Operations.GraphSum
 import Formal.SHIGURE.Part5.Operations.GraphTestReflect
 import Formal.SHIGURE.Part5.Operations.GraphTreeSum
+import Formal.SHIGURE.Part5.Operations.Cover
+import Formal.SHIGURE.Part5.Operations.CoverChart
+import Formal.SHIGURE.Part5.Operations.CoverChartEquiv
+import Formal.SHIGURE.Part5.Operations.CoverCoeff
+import Formal.SHIGURE.Part5.Operations.CoverConstant
+import Formal.SHIGURE.Part5.Operations.CoverDelta
+import Formal.SHIGURE.Part5.Operations.CoverDifference
+import Formal.SHIGURE.Part5.Operations.CoverEdge
+import Formal.SHIGURE.Part5.Operations.CoverEdgeEquiv
+import Formal.SHIGURE.Part5.Operations.CoverGlobal
+import Formal.SHIGURE.Part5.Operations.CoverGlue
+import Formal.SHIGURE.Part5.Operations.CoverGlueTest
+import Formal.SHIGURE.Part5.Operations.CoverLifts
+import Formal.SHIGURE.Part5.Operations.CoverMatching
+import Formal.SHIGURE.Part5.Operations.CoverPairs
+import Formal.SHIGURE.Part5.Operations.CoverRegion
+import Formal.SHIGURE.Part5.Operations.CoverRestrict
+import Formal.SHIGURE.Part5.Operations.CoverRestrictGlobal
+import Formal.SHIGURE.Part5.Operations.CoverSheaf
+import Formal.SHIGURE.Part5.Operations.CoverSheafTest
+import Formal.SHIGURE.Part5.Operations.CoverSign
+import Formal.SHIGURE.Part5.Operations.CoverSpecified
+import Formal.SHIGURE.Part5.Operations.CoverTest
+import Formal.SHIGURE.Part5.Operations.CoverTopology
+import Formal.SHIGURE.Part5.Operations.CoverTrivial
+import Formal.SHIGURE.Part5.Operations.CoverTwist
 
 /-! # 第V部　輸送・比較・診断 -/
