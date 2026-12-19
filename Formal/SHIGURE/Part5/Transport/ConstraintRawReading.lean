@@ -23,10 +23,10 @@ variable {k R S U : Type u} [CommRing k] [CommRing R] [CommRing S] [CommRing U]
 variable [Algebra k R] [Algebra k S]
 variable (D : Input k) (E : Equations D)
     (h : Closed D E R) (h' : Closed D E S)
-    (a : Invariant D E R) (a' : Invariant D E S)
+
 
 /-- 全生記録を出力型に持つ定義8.1 の規則。 -/
-def rawRules (a : Invariant D E R) :
+def rawRules :
     letI : Groupoid.{u} ((rawData D R).Data (indexedDiagramRuleShape D.spec).outputType) :=
       rawGroupoid D E h
     Rules (rawData D R) (.atom (indexedDiagramRuleShape D.spec).outputType) := by
@@ -34,7 +34,7 @@ def rawRules (a : Invariant D E R) :
     rawGroupoid D E h
   exact {
     Q := rawQ D R
-    invariant f := a f.property
+    invariant f := tested_invariant D E f.property
     syntaxData := recordComparisonPresentation (rawData D R)
     witness x := x }
 
@@ -51,13 +51,13 @@ def rawReading (b : R →ₐ[k] S) :
       rawGroupoid D E h
     letI : Groupoid.{u} ((rawData D S).Data (indexedDiagramRuleShape D.spec).outputType) :=
       rawGroupoid D E h'
-    Solution.Reading (rawRules D E h a) (rawRules D E h' a') := by
+    Solution.Reading (rawRules D E h) (rawRules D E h') := by
   letI : Groupoid.{u} ((rawData D R).Data (indexedDiagramRuleShape D.spec).outputType) :=
     rawGroupoid D E h
   letI : Groupoid.{u} ((rawData D S).Data (indexedDiagramRuleShape D.spec).outputType) :=
     rawGroupoid D E h'
   let c : Comparisons (rawChange D b) := {
-    send f := ⟨_,matchesAll_map D E b f.property⟩
+    send f := ⟨_,tested_map D E b f.property⟩
     identity x := Subtype.ext (Label.map_identity b.toRingHom x.index)
     composition f g := Subtype.ext (Label.map_trans b.toRingHom f.val g.val) }
   let g : RuleComparisonMap (rawChange D b)

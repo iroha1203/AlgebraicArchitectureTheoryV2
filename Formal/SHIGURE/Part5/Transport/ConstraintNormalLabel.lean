@@ -1,4 +1,4 @@
-import Formal.SHIGURE.Part5.Transport.ConstraintRawGroupoid
+import Formal.SHIGURE.Part5.Transport.ConstraintEquations
 import Formal.SHIGURE.Part5.Transport.ConstraintMatrices
 
 /-!
