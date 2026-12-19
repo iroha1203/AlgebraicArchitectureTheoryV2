@@ -1499,5 +1499,24 @@ import Formal.SHIGURE.Part5.Diagnostics.ConfluenceSign
 import Formal.SHIGURE.Part5.Diagnostics.ConfluenceTest
 import Formal.SHIGURE.Part5.Diagnostics.ConfluenceTotal
 import Formal.SHIGURE.Part5.Diagnostics.ConfluenceUnion
+import Formal.SHIGURE.Part5.Geometry.RootClopen
+import Formal.SHIGURE.Part5.Geometry.RootCoordinates
+import Formal.SHIGURE.Part5.Geometry.RootCoordinatesTest
+import Formal.SHIGURE.Part5.Geometry.RootDual
+import Formal.SHIGURE.Part5.Geometry.RootEtale
+import Formal.SHIGURE.Part5.Geometry.RootEvaluation
+import Formal.SHIGURE.Part5.Geometry.RootLift
+import Formal.SHIGURE.Part5.Geometry.RootNilpotent
+import Formal.SHIGURE.Part5.Geometry.RootPoints
+import Formal.SHIGURE.Part5.Geometry.RootPolynomial
+import Formal.SHIGURE.Part5.Geometry.RootRepresent
+import Formal.SHIGURE.Part5.Geometry.RootRestriction
+import Formal.SHIGURE.Part5.Geometry.RootScheme
+import Formal.SHIGURE.Part5.Geometry.RootSquare
+import Formal.SHIGURE.Part5.Geometry.RootTensor
+import Formal.SHIGURE.Part5.Geometry.RootJacobian
+import Formal.SHIGURE.Part5.Geometry.RootKernel
+import Formal.SHIGURE.Part5.Geometry.RootLocal
+import Formal.SHIGURE.Part5.Geometry.RootUnique
 
 /-! # 第V部　輸送・比較・診断 -/
