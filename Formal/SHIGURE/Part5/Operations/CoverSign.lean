@@ -50,7 +50,7 @@ theorem signedClass_surjective : Function.Surjective (signedClass K R h) := by
   exact congrArg (Cech.classOf _ 1) (Subtype.ext hg)
 
 /-- 構成16.12 の単純グラフに対する `signEquiv` の核の比較。
-頂点補正を符号反転すると定理12.5 の境界を与え、頂点座標の全射性から逆も従う。 -/
+頂点補正を符号反転すると定理12.5 の零次微分の像を与え、頂点座標の全射性から逆も従う。 -/
 theorem toEdgeClass_zero_iff_signedClass (g : K.E → Moves R) :
     toEdgeClass K R g = 0 ↔ signedClass K R h g = 0 := by
   rw [toEdgeClass_apply, edgeClass_zero_iff, signedClass_apply, Cech.classOf_zero _ (n := 0),
