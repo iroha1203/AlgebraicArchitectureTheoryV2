@@ -376,5 +376,14 @@ import Formal.SHIGURE.Part5.Transport.CompleteRestriction
 import Formal.SHIGURE.Part5.Transport.CompleteTest
 import Formal.SHIGURE.Part5.Transport.CompleteTestTypes
 import Formal.SHIGURE.Part5.Transport.CompleteValues
+import Formal.SHIGURE.Part5.Transport.CompleteCommutes
+import Formal.SHIGURE.Part5.Transport.CompleteContextIso
+import Formal.SHIGURE.Part5.Transport.CompleteEndpointRoute
+import Formal.SHIGURE.Part5.Transport.CompleteInverse
+import Formal.SHIGURE.Part5.Transport.CompleteInverseRelations
+import Formal.SHIGURE.Part5.Transport.CompleteMarkedSquare
+import Formal.SHIGURE.Part5.Transport.CompleteMovedRoute
+import Formal.SHIGURE.Part5.Transport.CompleteRouteIso
+import Formal.SHIGURE.Part5.Transport.CompleteRoutes
 
 /-! # 第V部　輸送・比較・診断 -/

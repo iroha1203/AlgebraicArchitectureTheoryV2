@@ -29,6 +29,15 @@ import Formal.SHIGURE.Part5.Transport.CompleteRestriction
 import Formal.SHIGURE.Part5.Transport.CompleteTest
 import Formal.SHIGURE.Part5.Transport.CompleteTestTypes
 import Formal.SHIGURE.Part5.Transport.CompleteValues
+import Formal.SHIGURE.Part5.Transport.CompleteCommutes
+import Formal.SHIGURE.Part5.Transport.CompleteContextIso
+import Formal.SHIGURE.Part5.Transport.CompleteEndpointRoute
+import Formal.SHIGURE.Part5.Transport.CompleteInverse
+import Formal.SHIGURE.Part5.Transport.CompleteInverseRelations
+import Formal.SHIGURE.Part5.Transport.CompleteMarkedSquare
+import Formal.SHIGURE.Part5.Transport.CompleteMovedRoute
+import Formal.SHIGURE.Part5.Transport.CompleteRouteIso
+import Formal.SHIGURE.Part5.Transport.CompleteRoutes
 
 /-! # 第14章 §14.5　完全対応と解族の同値の公理監査 -/
 
@@ -207,7 +216,38 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Transport.Solution.Complete.Evaluation.natural,
   SHIGURE.Transport.Solution.Complete.Evaluation.maps,
   SHIGURE.Transport.Solution.Complete.Evaluation.reverseSquare,
-  SHIGURE.Transport.Solution.Complete.Evaluation.vertical
+  SHIGURE.Transport.Solution.Complete.Evaluation.vertical,
+  SHIGURE.Transport.Solution.Complete.Reindex.commutes,
+  SHIGURE.Transport.Solution.Complete.Coordinates.down_raw,
+  SHIGURE.Transport.Solution.Complete.Coordinates.down_data,
+  SHIGURE.Transport.Solution.Complete.Coordinates.original,
+  SHIGURE.Transport.Solution.Complete.Coordinates.contextIso,
+  SHIGURE.Transport.Solution.Complete.Coordinates.lift_equivalence,
+  SHIGURE.Transport.Solution.Complete.Coordinates.horizontalSolutions,
+  SHIGURE.Transport.Solution.Complete.Coordinates.source_route,
+  SHIGURE.Transport.Solution.Complete.Coordinates.target_route,
+  SHIGURE.Transport.Solution.Complete.Coordinates.inverseEdges,
+  SHIGURE.Transport.Solution.Complete.Coordinates.free_back,
+  SHIGURE.Transport.Solution.Complete.Coordinates.free_forth,
+  SHIGURE.Transport.Solution.Complete.Coordinates.inverse_sound,
+  SHIGURE.Transport.Solution.Complete.Coordinates.image_relation_inverse_iff,
+  SHIGURE.Transport.Solution.Complete.Coordinates.image_relation_iff,
+  SHIGURE.Transport.Solution.Complete.Coordinates.inverse_relations,
+  SHIGURE.Transport.Solution.Complete.Coordinates.syntax_back,
+  SHIGURE.Transport.Solution.Complete.Coordinates.syntax_forth,
+  SHIGURE.Transport.Solution.Complete.Reindex.marks,
+  SHIGURE.Transport.Solution.Complete.Reindex.markedSquare,
+  SHIGURE.Transport.Solution.Complete.Reindex.lift,
+  SHIGURE.Transport.Solution.Complete.Reindex.moved,
+  SHIGURE.Transport.Solution.Complete.Reindex.change,
+  SHIGURE.Transport.Solution.Complete.Reindex.change_valid,
+  SHIGURE.Transport.Solution.Complete.Reindex.horizontal,
+  SHIGURE.Transport.Solution.Complete.Reindex.valid,
+  SHIGURE.Transport.Solution.Complete.Reindex.solutionIso,
+  SHIGURE.Transport.Solution.Complete.Reindex.stage,
+  SHIGURE.Transport.Solution.Complete.Reindex.across,
+  SHIGURE.Transport.Solution.Complete.Reindex.down,
+  SHIGURE.Transport.Solution.Complete.Reindex.compare
 ]
 
 end SHIGURE.AxiomAudit.Part5CompleteSolutions
