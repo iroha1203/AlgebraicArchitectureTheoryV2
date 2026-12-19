@@ -988,5 +988,20 @@ import Formal.SHIGURE.Part5.Diagnostics.QuotSequence
 import Formal.SHIGURE.Part5.Diagnostics.QuotTest
 import Formal.SHIGURE.Part5.Diagnostics.QuotTwo
 import Formal.SHIGURE.Part5.Diagnostics.QuotZero
+import Formal.SHIGURE.Part5.Diagnostics.LocalCharacter
+import Formal.SHIGURE.Part5.Diagnostics.LocalCircuit
+import Formal.SHIGURE.Part5.Diagnostics.LocalCoker
+import Formal.SHIGURE.Part5.Diagnostics.LocalDual
+import Formal.SHIGURE.Part5.Diagnostics.LocalLift
+import Formal.SHIGURE.Part5.Diagnostics.LocalMiddle
+import Formal.SHIGURE.Part5.Diagnostics.LocalNaturality
+import Formal.SHIGURE.Part5.Diagnostics.LocalPair
+import Formal.SHIGURE.Part5.Diagnostics.LocalPi
+import Formal.SHIGURE.Part5.Diagnostics.LocalProjection
+import Formal.SHIGURE.Part5.Diagnostics.LocalRelation
+import Formal.SHIGURE.Part5.Diagnostics.LocalSum
+import Formal.SHIGURE.Part5.Diagnostics.LocalTest
+import Formal.SHIGURE.Part5.Diagnostics.LocalUp
+import Formal.SHIGURE.Part5.Diagnostics.LocalVertical
 
 /-! # 第V部　輸送・比較・診断 -/
