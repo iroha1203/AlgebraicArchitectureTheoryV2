@@ -408,6 +408,7 @@ import Formal.SHIGURE.AxiomAudit.Part5GlobalValues
 import Formal.SHIGURE.AxiomAudit.Part5Records
 import Formal.SHIGURE.AxiomAudit.Part5ScalarAdjunction
 import Formal.SHIGURE.AxiomAudit.Part5TreeAdjunction
+import Formal.SHIGURE.AxiomAudit.Part5SetAdjunction
 import Formal.SHIGURE.AxiomAudit.Part6OccurrenceIdentity
 import Formal.SHIGURE.AxiomAudit.Part6ContextEquivalence
 import Formal.SHIGURE.AxiomAudit.Part6AuxiliaryAttributes
