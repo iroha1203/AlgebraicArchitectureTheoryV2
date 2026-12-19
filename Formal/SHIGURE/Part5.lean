@@ -1338,5 +1338,19 @@ import Formal.SHIGURE.Part5.Arithmetic.ReflectionImage
 import Formal.SHIGURE.Part5.Arithmetic.ReflectionMatrix
 import Formal.SHIGURE.Part5.Arithmetic.ReflectionProjection
 import Formal.SHIGURE.Part5.Arithmetic.ReflectionTest
+import Formal.SHIGURE.Part5.Arithmetic.LatticeExtend
+import Formal.SHIGURE.Part5.Arithmetic.LatticeFormula
+import Formal.SHIGURE.Part5.Arithmetic.LatticeFull
+import Formal.SHIGURE.Part5.Arithmetic.LatticeGram
+import Formal.SHIGURE.Part5.Arithmetic.LatticeImage
+import Formal.SHIGURE.Part5.Arithmetic.LatticeIndex
+import Formal.SHIGURE.Part5.Arithmetic.LatticeMeasure
+import Formal.SHIGURE.Part5.Arithmetic.LatticePositive
+import Formal.SHIGURE.Part5.Arithmetic.LatticeProduct
+import Formal.SHIGURE.Part5.Arithmetic.LatticeProject
+import Formal.SHIGURE.Part5.Arithmetic.LatticeSaturated
+import Formal.SHIGURE.Part5.Arithmetic.LatticeSmith
+import Formal.SHIGURE.Part5.Arithmetic.LatticeTest
+import Formal.SHIGURE.Part5.Arithmetic.LatticeVolume
 
 /-! # 第V部　輸送・比較・診断 -/
