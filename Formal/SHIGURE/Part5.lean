@@ -291,5 +291,31 @@ import Formal.SHIGURE.Part5.Transport.SolutionReading
 import Formal.SHIGURE.Part5.Transport.SolutionReadingTest
 import Formal.SHIGURE.Part5.Transport.SolutionRuleTest
 import Formal.SHIGURE.Part5.Transport.SolutionRules
+import Formal.SHIGURE.Part5.Transport.ContextAligned
+import Formal.SHIGURE.Part5.Transport.ContextChange
+import Formal.SHIGURE.Part5.Transport.ContextCoherence
+import Formal.SHIGURE.Part5.Transport.ContextExample
+import Formal.SHIGURE.Part5.Transport.ContextExampleChange
+import Formal.SHIGURE.Part5.Transport.ContextExampleFamily
+import Formal.SHIGURE.Part5.Transport.ContextFamily
+import Formal.SHIGURE.Part5.Transport.ContextFixed
+import Formal.SHIGURE.Part5.Transport.ContextModels
+import Formal.SHIGURE.Part5.Transport.ContextNatural
+import Formal.SHIGURE.Part5.Transport.ContextPaste
+import Formal.SHIGURE.Part5.Transport.ContextReading
+import Formal.SHIGURE.Part5.Transport.ContextRecords
+import Formal.SHIGURE.Part5.Transport.ContextRoute
+import Formal.SHIGURE.Part5.Transport.ContextRuleFamily
+import Formal.SHIGURE.Part5.Transport.ContextRun
+import Formal.SHIGURE.Part5.Transport.ContextRunTest
+import Formal.SHIGURE.Part5.Transport.ContextSquare
+import Formal.SHIGURE.Part5.Transport.ContextStage
+import Formal.SHIGURE.Part5.Transport.ContextStrict
+import Formal.SHIGURE.Part5.Transport.ContextSystem
+import Formal.SHIGURE.Part5.Transport.ContextTyped
+import Formal.SHIGURE.Part5.Transport.ContextTypedTest
+import Formal.SHIGURE.Part5.Transport.ContextUnit
+import Formal.SHIGURE.Part5.Transport.ContextValues
+import Formal.SHIGURE.Part5.Transport.ContextValuesTest
 
 /-! # 第V部　輸送・比較・診断 -/
