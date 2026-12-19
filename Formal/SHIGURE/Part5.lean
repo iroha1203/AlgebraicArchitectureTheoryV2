@@ -275,5 +275,21 @@ import Formal.SHIGURE.Part5.Transport.RenameFacts
 import Formal.SHIGURE.Part5.Transport.ViewFunctor
 import Formal.SHIGURE.Part5.Transport.ViewProduct
 import Formal.SHIGURE.Part5.Transport.ViewRestriction
+import Formal.SHIGURE.Part5.Transport.SolutionAdmissible
+import Formal.SHIGURE.Part5.Transport.SolutionComparisonTest
+import Formal.SHIGURE.Part5.Transport.SolutionEndpoint
+import Formal.SHIGURE.Part5.Transport.SolutionEvaluationEquivalence
+import Formal.SHIGURE.Part5.Transport.SolutionFiber
+import Formal.SHIGURE.Part5.Transport.SolutionFiberEquivalence
+import Formal.SHIGURE.Part5.Transport.SolutionFiberTest
+import Formal.SHIGURE.Part5.Transport.SolutionFixed
+import Formal.SHIGURE.Part5.Transport.SolutionFixedReading
+import Formal.SHIGURE.Part5.Transport.SolutionFixedTest
+import Formal.SHIGURE.Part5.Transport.SolutionFormula
+import Formal.SHIGURE.Part5.Transport.SolutionFormulaTest
+import Formal.SHIGURE.Part5.Transport.SolutionReading
+import Formal.SHIGURE.Part5.Transport.SolutionReadingTest
+import Formal.SHIGURE.Part5.Transport.SolutionRuleTest
+import Formal.SHIGURE.Part5.Transport.SolutionRules
 
 /-! # 第V部　輸送・比較・診断 -/

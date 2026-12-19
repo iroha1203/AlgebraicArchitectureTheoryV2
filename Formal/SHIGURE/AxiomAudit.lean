@@ -411,6 +411,7 @@ import Formal.SHIGURE.AxiomAudit.Part5TreeAdjunction
 import Formal.SHIGURE.AxiomAudit.Part5SetAdjunction
 import Formal.SHIGURE.AxiomAudit.Part5MixedAdjunction
 import Formal.SHIGURE.AxiomAudit.Part5ReadingExamples
+import Formal.SHIGURE.AxiomAudit.Part5SolutionTransport
 import Formal.SHIGURE.AxiomAudit.Part6OccurrenceIdentity
 import Formal.SHIGURE.AxiomAudit.Part6ContextEquivalence
 import Formal.SHIGURE.AxiomAudit.Part6AuxiliaryAttributes
