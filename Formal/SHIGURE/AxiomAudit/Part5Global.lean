@@ -123,6 +123,8 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Diagnostic.Gluing.Global.pair_enter,
   SHIGURE.Diagnostic.Gluing.Global.lost_one,
   SHIGURE.Diagnostic.Gluing.Global.kerMap_failure,
+  SHIGURE.Diagnostic.Gluing.Global.Snake.onKer_injective,
+  SHIGURE.Diagnostic.Gluing.Area.snake_first_injective,
   SHIGURE.Diagnostic.Gluing.Area.snakeSecond,
   SHIGURE.Diagnostic.Gluing.Area.snakeDelta,
   SHIGURE.Diagnostic.Gluing.Area.snake_lift,

@@ -6,7 +6,7 @@ import Formal.SHIGURE.Part5.Diagnostics.GlobalQuot
 
 ## Implementation notes
 
-式(16.24b) の二つの長完全列から、局所同型を仮定する前に蛇の列を作る。二種類の連結射を区別し、蛇の列の代表元を同じ領域の j と t で記述する。
+式(16.24b) の二つの長完全列から、局所同型を仮定する前に蛇の列を作る。右端の p の単射性は局所同型時に得る。一般の第一射の単射性には粗側の j の単射性だけで足りる。二種類の連結射を区別し、蛇の列の代表元を同じ領域の j と t で記述する。
 -/
 
 open CategoryTheory
@@ -15,6 +15,19 @@ noncomputable section
 namespace SHIGURE.Diagnostic.Gluing
 variable {K M N : Cells.{u}} {T : Type v} {U : Type w} {I : Type i}
 open HomologicalComplex Global Defect
+namespace Global.Snake
+
+/-- 定理16.25 の蛇の列の第一射は、左の正方形と粗側の j の単射性だけで単射。 -/
+theorem onKer_injective {k A B D E : Type*} [Field k]
+    [AddCommGroup A] [Module k A] [AddCommGroup B] [Module k B]
+    [AddCommGroup D] [Module k D] [AddCommGroup E] [Module k E]
+    (j : A →ₗ[k] B) (j' : D →ₗ[k] E) (q : A →ₗ[k] D) (u : B →ₗ[k] E)
+    (hj : Function.Injective j) (a : ∀ x, u (j x) = j' (q x)) :
+    Function.Injective (onKer j j' q u a) :=
+  fun _ _ h => Subtype.ext (hj (congrArg Subtype.val h))
+
+end Global.Snake
+
 namespace Area
 variable (P : Area K T I) (Q : Area M U I) (k : Type r) [Field k]
     (m : CellMap K M) (ρ : T → U) (hm : m.Compatible)
@@ -22,6 +35,11 @@ variable (P : Area K T I) (Q : Area M U I) (k : Type r) [Field k]
     (hv : ∀ l, Set.MapsTo ρ (P.values l) (Q.values l)) (A B : Set U)
     (ha : Function.Bijective (P.comparisonOne Q k m ρ hm hs hv A))
     (hb : Function.Bijective (P.comparisonOne Q k m ρ hm hs hv B))
+
+/-- 定理16.25 の一般比較での第一射の単射性。粗側の完全列と比較の自然性を使う。 -/
+theorem snake_first_injective :
+    Function.Injective (Snake.onKer _ _ _ _ (P.compare_j Q k m ρ hm hs hv A B)) :=
+  Snake.onKer_injective _ _ _ _ (Q.j_injective k A B) (P.compare_j Q k m ρ hm hs hv A B)
 
 /-- 定理16.25 の蛇の列の第二射。 -/
 abbrev snakeSecond := Snake.onSecond _ _ _ _ (P.compare_t Q k m ρ hm hs hv A B)
