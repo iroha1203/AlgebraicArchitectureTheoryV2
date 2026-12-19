@@ -1480,5 +1480,24 @@ import Formal.SHIGURE.Part5.Operations.IntegralExtend
 import Formal.SHIGURE.Part5.Operations.IntegralRaised
 import Formal.SHIGURE.Part5.Operations.IntegralRead
 import Formal.SHIGURE.Part5.Operations.IntegralTest
+import Formal.SHIGURE.Part5.Diagnostics.ConfluenceAlternating
+import Formal.SHIGURE.Part5.Diagnostics.ConfluenceComplex
+import Formal.SHIGURE.Part5.Diagnostics.ConfluenceContract
+import Formal.SHIGURE.Part5.Diagnostics.ConfluenceCoordinates
+import Formal.SHIGURE.Part5.Diagnostics.ConfluenceEval
+import Formal.SHIGURE.Part5.Diagnostics.ConfluenceExact
+import Formal.SHIGURE.Part5.Diagnostics.ConfluenceFamily
+import Formal.SHIGURE.Part5.Diagnostics.ConfluenceIndex
+import Formal.SHIGURE.Part5.Diagnostics.ConfluenceInput
+import Formal.SHIGURE.Part5.Diagnostics.ConfluenceNatural
+import Formal.SHIGURE.Part5.Diagnostics.ConfluenceOrder
+import Formal.SHIGURE.Part5.Diagnostics.ConfluenceProduct
+import Formal.SHIGURE.Part5.Diagnostics.ConfluenceResolution
+import Formal.SHIGURE.Part5.Diagnostics.ConfluenceRestriction
+import Formal.SHIGURE.Part5.Diagnostics.ConfluenceRow
+import Formal.SHIGURE.Part5.Diagnostics.ConfluenceSign
+import Formal.SHIGURE.Part5.Diagnostics.ConfluenceTest
+import Formal.SHIGURE.Part5.Diagnostics.ConfluenceTotal
+import Formal.SHIGURE.Part5.Diagnostics.ConfluenceUnion
 
 /-! # 第V部　輸送・比較・診断 -/
