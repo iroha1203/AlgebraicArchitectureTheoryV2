@@ -870,5 +870,22 @@ import Formal.SHIGURE.Part5.Diagnostics.TriangleCohomology
 import Formal.SHIGURE.Part5.Diagnostics.TrianglePeriod
 import Formal.SHIGURE.Part5.Diagnostics.TrianglePrimitive
 import Formal.SHIGURE.Part5.Diagnostics.TriangleRank
+import Formal.SHIGURE.Part5.Diagnostics.OrderedFormula
+import Formal.SHIGURE.Part5.Diagnostics.OrderedInputs
+import Formal.SHIGURE.Part5.Diagnostics.OrderedMate
+import Formal.SHIGURE.Part5.Diagnostics.OrderedMateCompare
+import Formal.SHIGURE.Part5.Diagnostics.OrderedMoveCompare
+import Formal.SHIGURE.Part5.Diagnostics.OrderedMoveInput
+import Formal.SHIGURE.Part5.Diagnostics.OrderedMovePair
+import Formal.SHIGURE.Part5.Diagnostics.OrderedRange
+import Formal.SHIGURE.Part5.Diagnostics.OrderedRecord
+import Formal.SHIGURE.Part5.Diagnostics.OrderedRecordCover
+import Formal.SHIGURE.Part5.Diagnostics.OrderedRename
+import Formal.SHIGURE.Part5.Diagnostics.OrderedRetained
+import Formal.SHIGURE.Part5.Diagnostics.OrderedTuple
+import Formal.SHIGURE.Part5.Diagnostics.OrderedTupleCompare
+import Formal.SHIGURE.Part5.Diagnostics.OrderedTupleExample
+import Formal.SHIGURE.Part5.Diagnostics.OrderedTupleSupport
+import Formal.SHIGURE.Part5.Diagnostics.OrderedWitness
 
 /-! # 第V部　輸送・比較・診断 -/
