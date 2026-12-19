@@ -58,6 +58,17 @@ theorem incidence :
     (cells (K := K) e).e12 none = some none :=
   ⟨rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
 
+/-- 定理16.22 の三角形追加では旧辺の両端が保たれる。 -/
+theorem old_ends (a : K.E) :
+    (cells (K := K) e).s (some (some a)) = some (K.s a) ∧
+    (cells (K := K) e).t (some (some a)) = some (K.t a) := ⟨rfl,rfl⟩
+
+/-- 定理16.22 の三角形追加では旧面の各位置の辺が保たれる。 -/
+theorem old_sides (g : K.F) :
+    (cells (K := K) e).e01 (some g) = some (some (K.e01 g)) ∧
+    (cells (K := K) e).e02 (some g) = some (some (K.e02 g)) ∧
+    (cells (K := K) e).e12 (some g) = some (some (K.e12 g)) := ⟨rfl,rfl,rfl⟩
+
 /-- 定理16.22 の三角形追加の支持。新頂点と c には始点、b と面には e の支持を移す。 -/
 def support : Support (cells (K := K) e) T where
   v

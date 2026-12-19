@@ -82,15 +82,31 @@ def pattern (e : K.E) (U : Support K T) : Pattern (support e U) where
   sf := rfl
   incident a := by
     change Option (Option K.E) at a
-    rcases a with _ | (_ | a) <;> simp [cells]
+    rcases a with _ | (_ | a) <;> simp [incidence,old_ends] <;> intro h <;> cases h
   at_c g i := by
     change Option K.F at g
-    cases g <;> match i with
-    | 0 | 1 | 2 => simp [side,cells]
+    match i with
+    | 0 =>
+      change (cells (K := K) e).e01 g = none ↔ _
+      cases g <;> simp [incidence,old_sides]
+    | 1 =>
+      change (cells (K := K) e).e02 g = none ↔ _
+      cases g <;> simp [incidence,old_sides]
+    | 2 =>
+      change (cells (K := K) e).e12 g = none ↔ _
+      cases g <;> simp [incidence,old_sides]
   at_b g i := by
     change Option K.F at g
-    cases g <;> match i with
-    | 0 | 1 | 2 => simp [side,cells]
+    match i with
+    | 0 =>
+      change (cells (K := K) e).e01 g = some none ↔ _
+      cases g <;> simp [incidence,old_sides] <;> intro h <;> cases h
+    | 1 =>
+      change (cells (K := K) e).e02 g = some none ↔ _
+      cases g <;> simp [incidence,old_sides] <;> intro h <;> cases h
+    | 2 =>
+      change (cells (K := K) e).e12 g = some none ↔ _
+      cases g <;> simp [incidence,old_sides] <;> intro h <;> cases h
 
 end Addition
 

@@ -29,6 +29,13 @@ theorem sparse_pattern :
       p.rename.e (some none) = some none ∧ p.rename.f none = none :=
   (pattern () sparse).rename_new
 
+/-- 定理16.22 の同じ逆パターンで元のループは残り、追加された二辺は残らない。 -/
+theorem sparse_stays :
+    let p := pattern () sparse
+    p.Stays p.e ∧ ¬ p.Stays p.c ∧ ¬ p.Stays p.b := by
+  intro p
+  exact ⟨⟨p.ec,p.eb⟩,fun h => h.1 rfl,fun h => h.2 rfl⟩
+
 /-- 定理16.22 の例。ループへの追加で実際に両鎖写像とホモトピーの支持が保たれる。 -/
 theorem sparse_supported (Λ : Type*) [CommRing Λ] :
     (strong (K := loop) () Λ).Supported sparse (support (K := loop) () sparse) :=
