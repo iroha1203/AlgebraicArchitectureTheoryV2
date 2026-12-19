@@ -442,6 +442,7 @@ import Formal.SHIGURE.AxiomAudit.Part5ImageFiber
 import Formal.SHIGURE.AxiomAudit.Part5Block
 import Formal.SHIGURE.AxiomAudit.Part5Quot
 import Formal.SHIGURE.AxiomAudit.Part5Local
+import Formal.SHIGURE.AxiomAudit.Part5Transgression
 import Formal.SHIGURE.AxiomAudit.Part6OccurrenceIdentity
 import Formal.SHIGURE.AxiomAudit.Part6ContextEquivalence
 import Formal.SHIGURE.AxiomAudit.Part6AuxiliaryAttributes
