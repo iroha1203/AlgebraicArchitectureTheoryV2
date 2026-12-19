@@ -795,5 +795,22 @@ import Formal.SHIGURE.Part5.Diagnostics.LawSum
 import Formal.SHIGURE.Part5.Diagnostics.Three
 import Formal.SHIGURE.Part5.Diagnostics.ThreeMap
 import Formal.SHIGURE.Part5.Diagnostics.Visible
+import Formal.SHIGURE.Part5.Transport.Lift
+import Formal.SHIGURE.Part5.Transport.LiftExample
+import Formal.SHIGURE.Part5.Transport.LiftReflection
+import Formal.SHIGURE.Part5.Transport.LiftTorsor
+import Formal.SHIGURE.Part5.Transport.Marked
+import Formal.SHIGURE.Part5.Transport.MarkedAut
+import Formal.SHIGURE.Part5.Transport.MarkedDelta
+import Formal.SHIGURE.Part5.Transport.MarkedExample
+import Formal.SHIGURE.Part5.Transport.MarkedFiber
+import Formal.SHIGURE.Part5.Transport.MarkedGroup
+import Formal.SHIGURE.Part5.Transport.MarkedGroupExample
+import Formal.SHIGURE.Part5.Transport.MarkedImage
+import Formal.SHIGURE.Part5.Transport.MarkedNatural
+import Formal.SHIGURE.Part5.Transport.MarkedPair
+import Formal.SHIGURE.Part5.Transport.MarkedPreserve
+import Formal.SHIGURE.Part5.Transport.MarkedSquare
+import Formal.SHIGURE.Part5.Transport.MarkedTrivial
 
 /-! # 第V部　輸送・比較・診断 -/
