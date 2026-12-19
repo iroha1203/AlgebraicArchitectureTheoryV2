@@ -1378,5 +1378,31 @@ import Formal.SHIGURE.Part5.Arithmetic.SpectralStandard
 import Formal.SHIGURE.Part5.Arithmetic.SpectralSum
 import Formal.SHIGURE.Part5.Arithmetic.SpectralTest
 import Formal.SHIGURE.Part5.Arithmetic.SpectralVolume
+import Formal.SHIGURE.Part5.Arithmetic.Alternating
+import Formal.SHIGURE.Part5.Arithmetic.AlternatingVolume
+import Formal.SHIGURE.Part5.Arithmetic.Metric
+import Formal.SHIGURE.Part5.Arithmetic.MetricBound
+import Formal.SHIGURE.Part5.Arithmetic.MetricGlobal
+import Formal.SHIGURE.Part5.Arithmetic.MetricInteger
+import Formal.SHIGURE.Part5.Arithmetic.MetricLocal
+import Formal.SHIGURE.Part5.Arithmetic.MetricOutside
+import Formal.SHIGURE.Part5.Arithmetic.MetricStandard
+import Formal.SHIGURE.Part5.Arithmetic.MetricTerms
+import Formal.SHIGURE.Part5.Arithmetic.ScalarLaplacian
+import Formal.SHIGURE.Part5.Arithmetic.ScalarProduct
+import Formal.SHIGURE.Part5.Arithmetic.ScalarSpectrum
+import Formal.SHIGURE.Part5.Arithmetic.ScalarTorsion
+import Formal.SHIGURE.Part5.Arithmetic.ScalarTwo
+import Formal.SHIGURE.Part5.Arithmetic.Triangle
+import Formal.SHIGURE.Part5.Arithmetic.TriangleHarmonic
+import Formal.SHIGURE.Part5.Arithmetic.TriangleInitial
+import Formal.SHIGURE.Part5.Arithmetic.TriangleOne
+import Formal.SHIGURE.Part5.Arithmetic.TriangleProjection
+import Formal.SHIGURE.Part5.Arithmetic.TriangleRepair
+import Formal.SHIGURE.Part5.Arithmetic.TriangleSpectrum
+import Formal.SHIGURE.Part5.Arithmetic.TriangleTorsion
+import Formal.SHIGURE.Part5.Arithmetic.TriangleZero
+import Formal.SHIGURE.Part5.Arithmetic.Two
+import Formal.SHIGURE.Part5.Arithmetic.TwoProduct
 
 /-! # 第V部　輸送・比較・診断 -/
