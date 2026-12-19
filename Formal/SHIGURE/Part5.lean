@@ -961,5 +961,21 @@ import Formal.SHIGURE.Part5.Diagnostics.ImageSum
 import Formal.SHIGURE.Part5.Diagnostics.ImageSurjective
 import Formal.SHIGURE.Part5.Diagnostics.ImageTarget
 import Formal.SHIGURE.Part5.Diagnostics.ImageTotal
+import Formal.SHIGURE.Part5.Diagnostics.BlockBasis
+import Formal.SHIGURE.Part5.Diagnostics.BlockChain
+import Formal.SHIGURE.Part5.Diagnostics.BlockCircuit
+import Formal.SHIGURE.Part5.Diagnostics.BlockFiber
+import Formal.SHIGURE.Part5.Diagnostics.BlockFiberA
+import Formal.SHIGURE.Part5.Diagnostics.BlockFiberV
+import Formal.SHIGURE.Part5.Diagnostics.BlockHorizontal
+import Formal.SHIGURE.Part5.Diagnostics.BlockInclude
+import Formal.SHIGURE.Part5.Diagnostics.BlockMatrix
+import Formal.SHIGURE.Part5.Diagnostics.BlockMixed
+import Formal.SHIGURE.Part5.Diagnostics.BlockMono
+import Formal.SHIGURE.Part5.Diagnostics.BlockProduct
+import Formal.SHIGURE.Part5.Diagnostics.BlockRange
+import Formal.SHIGURE.Part5.Diagnostics.BlockSub
+import Formal.SHIGURE.Part5.Diagnostics.BlockTest
+import Formal.SHIGURE.Part5.Diagnostics.BlockVertical
 
 /-! # 第V部　輸送・比較・診断 -/
