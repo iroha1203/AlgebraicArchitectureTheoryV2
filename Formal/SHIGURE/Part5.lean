@@ -825,5 +825,16 @@ import Formal.SHIGURE.Part5.Diagnostics.CellMapReindex
 import Formal.SHIGURE.Part5.Diagnostics.CellMapSupport
 import Formal.SHIGURE.Part5.Diagnostics.CellMapVisible
 import Formal.SHIGURE.Part5.Diagnostics.CellMapVisibleLaws
+import Formal.SHIGURE.Part5.Transport.AllLifts
+import Formal.SHIGURE.Part5.Transport.AllLiftsExample
+import Formal.SHIGURE.Part5.Transport.AllLiftsHom
+import Formal.SHIGURE.Part5.Transport.AllLiftsObject
+import Formal.SHIGURE.Part5.Transport.AllLiftsSquare
+import Formal.SHIGURE.Part5.Transport.SectionCriterion
+import Formal.SHIGURE.Part5.Transport.SectionDefect
+import Formal.SHIGURE.Part5.Transport.SectionFour
+import Formal.SHIGURE.Part5.Transport.SectionLift
+import Formal.SHIGURE.Part5.Transport.SectionOrder
+import Formal.SHIGURE.Part5.Transport.SectionProduct
 
 /-! # 第V部　輸送・比較・診断 -/
