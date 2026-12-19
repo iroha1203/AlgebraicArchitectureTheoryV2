@@ -49,7 +49,6 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.IntegerRegulator.reduced_gram_one,
   SHIGURE.IntegerRegulator.modulus_one,
   SHIGURE.IntegerRegulator.repair_one,
-  SHIGURE.IntegerRegulator.modulus_one_solution_contrast,
   SHIGURE.IntegerRegulator.gram_correction,
   SHIGURE.IntegerRegulator.repairMatrix_mul,
   SHIGURE.IntegerRegulator.repair_image,
@@ -63,8 +62,6 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.IntegerRegulator.rationalRepair_den_dvd,
   SHIGURE.IntegerRegulator.rationalRepair_spec_iff,
   SHIGURE.IntegerRegulator.rationalRepair_of_range,
-  SHIGURE.IntegerRegulator.Example.half,
-  SHIGURE.IntegerRegulator.Example.half_den,
   SHIGURE.IntegerRegulator.Example.twice,
   SHIGURE.IntegerRegulator.Example.gram_twice,
   SHIGURE.IntegerRegulator.Example.poly_twice,
@@ -72,7 +69,10 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.IntegerRegulator.Example.has_solution,
   SHIGURE.IntegerRegulator.Example.no_solution,
   SHIGURE.IntegerRegulator.Example.correction_twice,
-  SHIGURE.IntegerRegulator.Example.scaled_solution
+  SHIGURE.IntegerRegulator.Example.scaled_solution,
+  SHIGURE.IntegerRegulator.Example.half,
+  SHIGURE.IntegerRegulator.Example.half_den,
+  SHIGURE.IntegerRegulator.modulus_one_solution_contrast
 ]
 
 end SHIGURE.AxiomAudit.Part5Repair
