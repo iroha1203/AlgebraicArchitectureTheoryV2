@@ -1194,5 +1194,20 @@ import Formal.SHIGURE.Part5.Diagnostics.DeformSeriesNatural
 import Formal.SHIGURE.Part5.Diagnostics.DeformSquare
 import Formal.SHIGURE.Part5.Diagnostics.DeformStage
 import Formal.SHIGURE.Part5.Diagnostics.DeformTripDual
+import Formal.SHIGURE.Part5.Diagnostics.DeformAddMap
+import Formal.SHIGURE.Part5.Diagnostics.DeformCellMap
+import Formal.SHIGURE.Part5.Diagnostics.DeformCoherent
+import Formal.SHIGURE.Part5.Diagnostics.DeformCoherentComp
+import Formal.SHIGURE.Part5.Diagnostics.DeformCoherentStep
+import Formal.SHIGURE.Part5.Diagnostics.DeformCoherentTest
+import Formal.SHIGURE.Part5.Diagnostics.DeformComponent
+import Formal.SHIGURE.Part5.Diagnostics.DeformDivideMap
+import Formal.SHIGURE.Part5.Diagnostics.DeformNested
+import Formal.SHIGURE.Part5.Diagnostics.DeformNestedLaw
+import Formal.SHIGURE.Part5.Diagnostics.DeformNestedNatural
+import Formal.SHIGURE.Part5.Diagnostics.DeformNestedTest
+import Formal.SHIGURE.Part5.Diagnostics.DeformPrimitive
+import Formal.SHIGURE.Part5.Diagnostics.DeformVisibleMap
+import Formal.SHIGURE.Part5.Diagnostics.DeformWiden
 
 /-! # 第V部　輸送・比較・診断 -/

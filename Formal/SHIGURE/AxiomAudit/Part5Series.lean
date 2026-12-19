@@ -15,6 +15,21 @@ import Formal.SHIGURE.Part5.Diagnostics.DeformSeriesNatural
 import Formal.SHIGURE.Part5.Diagnostics.DeformSquare
 import Formal.SHIGURE.Part5.Diagnostics.DeformStage
 import Formal.SHIGURE.Part5.Diagnostics.DeformTripDual
+import Formal.SHIGURE.Part5.Diagnostics.DeformAddMap
+import Formal.SHIGURE.Part5.Diagnostics.DeformCellMap
+import Formal.SHIGURE.Part5.Diagnostics.DeformCoherent
+import Formal.SHIGURE.Part5.Diagnostics.DeformCoherentComp
+import Formal.SHIGURE.Part5.Diagnostics.DeformCoherentStep
+import Formal.SHIGURE.Part5.Diagnostics.DeformCoherentTest
+import Formal.SHIGURE.Part5.Diagnostics.DeformComponent
+import Formal.SHIGURE.Part5.Diagnostics.DeformDivideMap
+import Formal.SHIGURE.Part5.Diagnostics.DeformNested
+import Formal.SHIGURE.Part5.Diagnostics.DeformNestedLaw
+import Formal.SHIGURE.Part5.Diagnostics.DeformNestedNatural
+import Formal.SHIGURE.Part5.Diagnostics.DeformNestedTest
+import Formal.SHIGURE.Part5.Diagnostics.DeformPrimitive
+import Formal.SHIGURE.Part5.Diagnostics.DeformVisibleMap
+import Formal.SHIGURE.Part5.Diagnostics.DeformWiden
 
 /-! # 定理16.22 の有限列と十分な細分の公理監査 -/
 
@@ -117,7 +132,67 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Diagnostic.Deformation.Stage.finer_data,
   SHIGURE.Diagnostic.Deformation.RoundTrip.pull_hom₀,
   SHIGURE.Diagnostic.Deformation.RoundTrip.pull_hom₁,
-  SHIGURE.Diagnostic.Deformation.RoundTrip.pull_hom₂
+  SHIGURE.Diagnostic.Deformation.RoundTrip.pull_hom₂,
+  SHIGURE.Diagnostic.Deformation.Addition.cellMap,
+  SHIGURE.Diagnostic.Deformation.Addition.cellMap_new,
+  SHIGURE.Diagnostic.Deformation.Addition.cellMap_old,
+  SHIGURE.Diagnostic.Deformation.Addition.compatible,
+  SHIGURE.Diagnostic.Deformation.Addition.maps,
+  SHIGURE.Diagnostic.Deformation.Addition.r_eq,
+  SHIGURE.Diagnostic.Deformation.fromMap,
+  SHIGURE.Diagnostic.Deformation.fromMap_single,
+  SHIGURE.Diagnostic.Deformation.fromMap_ext,
+  SHIGURE.Diagnostic.Deformation.fromMap_pull,
+  SHIGURE.Diagnostic.Deformation.Both.Coherent,
+  SHIGURE.Diagnostic.Deformation.Both.Coherent.ident,
+  SHIGURE.Diagnostic.Deformation.Both.Coherent.symm,
+  SHIGURE.Diagnostic.Deformation.Strong.coherent,
+  SHIGURE.Diagnostic.Deformation.Both.Coherent.trans,
+  SHIGURE.Diagnostic.Deformation.Basic.coherent,
+  SHIGURE.Diagnostic.Deformation.inverse_coherent,
+  SHIGURE.Diagnostic.Deformation.loop_coherent,
+  SHIGURE.Diagnostic.Deformation.loop_zero,
+  SHIGURE.Diagnostic.Deformation.loop_incoherent,
+  SHIGURE.Diagnostic.Deformation.Chain.Supported.inter,
+  SHIGURE.Diagnostic.Deformation.component_eq_pull,
+  SHIGURE.Diagnostic.Deformation.Division.cellMap,
+  SHIGURE.Diagnostic.Deformation.Division.cellMap_v,
+  SHIGURE.Diagnostic.Deformation.Division.cellMap_e,
+  SHIGURE.Diagnostic.Deformation.Division.cellMap_f,
+  SHIGURE.Diagnostic.Deformation.Division.compatible,
+  SHIGURE.Diagnostic.Deformation.Division.maps,
+  SHIGURE.Diagnostic.Deformation.Division.r_eq,
+  SHIGURE.Diagnostic.Deformation.Upper,
+  SHIGURE.Diagnostic.Deformation.Stage.widen,
+  SHIGURE.Diagnostic.Deformation.Stage.upstairs,
+  SHIGURE.Diagnostic.Deformation.Stage.widen_data,
+  SHIGURE.Diagnostic.Deformation.Stage.upstairs_val,
+  SHIGURE.Diagnostic.Deformation.Nested,
+  SHIGURE.Diagnostic.Deformation.Nested.upper,
+  SHIGURE.Diagnostic.Deformation.Stage.region_mono,
+  SHIGURE.Diagnostic.Deformation.Stage.inc,
+  SHIGURE.Diagnostic.Deformation.Stage.move_coherent,
+  SHIGURE.Diagnostic.Deformation.Stage.region_finer,
+  SHIGURE.Diagnostic.Deformation.Stage.finer_coherent,
+  SHIGURE.Diagnostic.Deformation.Series.coherent,
+  SHIGURE.Diagnostic.Deformation.Nested.coherent,
+  SHIGURE.Diagnostic.Deformation.Sample.emptyStart,
+  SHIGURE.Diagnostic.Deformation.Sample.emptyFine,
+  SHIGURE.Diagnostic.Deformation.Sample.emptyRoute,
+  SHIGURE.Diagnostic.Deformation.Sample.pair,
+  SHIGURE.Diagnostic.Deformation.Sample.pair_coherent,
+  SHIGURE.Diagnostic.Deformation.Sample.pair_fails,
+  SHIGURE.Diagnostic.Deformation.Sample.actual_component,
+  SHIGURE.Diagnostic.Deformation.Strong.Supported.inter,
+  SHIGURE.Diagnostic.Deformation.Addition.expanded,
+  SHIGURE.Diagnostic.Deformation.Addition.expanded_eq,
+  SHIGURE.Diagnostic.Deformation.Addition.component,
+  SHIGURE.Diagnostic.Deformation.Division.expanded,
+  SHIGURE.Diagnostic.Deformation.Division.expanded_eq,
+  SHIGURE.Diagnostic.Deformation.Division.component,
+  SHIGURE.Diagnostic.Deformation.restrict_eq_fromMap,
+  SHIGURE.Diagnostic.Deformation.Route.full,
+  SHIGURE.Diagnostic.Deformation.Route.full_coherent
 ]
 
 end SHIGURE.AxiomAudit.Part5Series
