@@ -1328,5 +1328,15 @@ import Formal.SHIGURE.Part5.Arithmetic.ResidueDifference
 import Formal.SHIGURE.Part5.Arithmetic.ResiduePrimes
 import Formal.SHIGURE.Part5.Arithmetic.ResidueRecover
 import Formal.SHIGURE.Part5.Arithmetic.ResidueTest
+import Formal.SHIGURE.Part5.Arithmetic.Reflection
+import Formal.SHIGURE.Part5.Arithmetic.ReflectionBasis
+import Formal.SHIGURE.Part5.Arithmetic.ReflectionCone
+import Formal.SHIGURE.Part5.Arithmetic.ReflectionCriterion
+import Formal.SHIGURE.Part5.Arithmetic.ReflectionFinite
+import Formal.SHIGURE.Part5.Arithmetic.ReflectionFiniteTest
+import Formal.SHIGURE.Part5.Arithmetic.ReflectionImage
+import Formal.SHIGURE.Part5.Arithmetic.ReflectionMatrix
+import Formal.SHIGURE.Part5.Arithmetic.ReflectionProjection
+import Formal.SHIGURE.Part5.Arithmetic.ReflectionTest
 
 /-! # 第V部　輸送・比較・診断 -/
