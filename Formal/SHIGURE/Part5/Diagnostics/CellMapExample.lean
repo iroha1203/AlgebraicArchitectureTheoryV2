@@ -29,7 +29,7 @@ theorem fails_support :
   obtain ⟨⟨t,ht,he⟩,hn⟩ := spurious_edge false
   exact hn ⟨t, h.edge (true, false) (true, false) rfl ht, he⟩
 
-/-- 命題16.2 の面条件を検査する。三回同じ辺が現れる面だけをつぶす。 -/
+/-- 命題16.2 の面条件を検査する。辺を保ち、全ての面をつぶす。否定例では同じ辺が三回現れる面を使う。 -/
 def eraseFace : CellMap diagram.cells diagram.cells := ⟨id, some, fun _ => none⟩
 
 /-- 命題16.2 の否定例。三辺が残ると整数の交代和が消えない。 -/

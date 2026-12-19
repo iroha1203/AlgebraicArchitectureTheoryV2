@@ -30,11 +30,11 @@ def atom (Λ : Type*) [CommRing Λ] {X : Type*} : Option X → (X →₀ Λ)
   | none => 0
   | some x => Finsupp.single x 1
 
-/-- 命題16.2 の退化の規約。 -/
+/-- 命題16.2 の退化の規約。atom Λ none を 0 に簡約する。 -/
 @[simp] theorem atom_none (Λ : Type*) [CommRing Λ] {X : Type*} :
     atom Λ (none : Option X) = 0 := rfl
 
-/-- 命題16.2 の退化しない場合の規約。 -/
+/-- 命題16.2 の退化しない場合の規約。atom Λ (some x) を Finsupp.single x 1 に簡約する。 -/
 @[simp] theorem atom_some (Λ : Type*) [CommRing Λ] {X : Type*} (x : X) :
     atom Λ (some x) = Finsupp.single x 1 := rfl
 
