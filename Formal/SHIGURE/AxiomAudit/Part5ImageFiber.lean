@@ -16,7 +16,16 @@ import Formal.SHIGURE.Part5.Diagnostics.ImagePhi
 import Formal.SHIGURE.Part5.Diagnostics.ImagePoint
 import Formal.SHIGURE.Part5.Diagnostics.ImagePointFactor
 import Formal.SHIGURE.Part5.Diagnostics.ImagePointFiber
+import Formal.SHIGURE.Part5.Diagnostics.ImageSlice
+import Formal.SHIGURE.Part5.Diagnostics.ImageSliceComplex
+import Formal.SHIGURE.Part5.Diagnostics.ImageSliceNaturality
+import Formal.SHIGURE.Part5.Diagnostics.ImageSlicePull
+import Formal.SHIGURE.Part5.Diagnostics.ImageSliceTest
+import Formal.SHIGURE.Part5.Diagnostics.ImageSliceTotal
+import Formal.SHIGURE.Part5.Diagnostics.ImageSliceVisible
 import Formal.SHIGURE.Part5.Diagnostics.ImageSource
+import Formal.SHIGURE.Part5.Diagnostics.ImageSquare
+import Formal.SHIGURE.Part5.Diagnostics.ImageSum
 import Formal.SHIGURE.Part5.Diagnostics.ImageSurjective
 import Formal.SHIGURE.Part5.Diagnostics.ImageTarget
 import Formal.SHIGURE.Part5.Diagnostics.ImageTotal
@@ -154,8 +163,76 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Diagnostic.Image.Point.fiber_ends,
   SHIGURE.Diagnostic.Image.Point.center,
   SHIGURE.Diagnostic.Image.Point.fiber_connected,
+  SHIGURE.Diagnostic.Image.Slice.phiMap,
+  SHIGURE.Diagnostic.Image.Slice.keep_other,
+  SHIGURE.Diagnostic.Image.Slice.gammaMap,
+  SHIGURE.Diagnostic.Image.Slice.phiMap_part,
+  SHIGURE.Diagnostic.Image.Slice.gammaMap_part,
+  SHIGURE.Diagnostic.Image.Keep.map,
+  SHIGURE.Diagnostic.Image.Keep.compatible,
+  SHIGURE.Diagnostic.Image.Slice.keep,
+  SHIGURE.Diagnostic.Image.Slice.restrict,
+  SHIGURE.Diagnostic.Image.Slice.restrict_zero,
+  SHIGURE.Diagnostic.Image.Slice.restrict_one,
+  SHIGURE.Diagnostic.Image.Slice.restrict_two,
+  SHIGURE.Diagnostic.Image.Slice.keep_project,
+  SHIGURE.Diagnostic.Image.Slice.factor_keep,
+  SHIGURE.Diagnostic.Image.Slice.eta_restrict,
+  SHIGURE.Diagnostic.Image.Slice.restrict_eps,
+  SHIGURE.Diagnostic.Image.Slice.res0,
+  SHIGURE.Diagnostic.Image.Slice.res1,
+  SHIGURE.Diagnostic.Image.Slice.res2,
+  SHIGURE.Diagnostic.Image.Slice.res0_apply,
+  SHIGURE.Diagnostic.Image.Slice.res1_apply,
+  SHIGURE.Diagnostic.Image.Slice.res2_apply,
+  SHIGURE.Diagnostic.Image.Slice.res_Src,
+  SHIGURE.Diagnostic.Image.Slice.res_Tgt,
+  SHIGURE.Diagnostic.Image.Slice.res_01,
+  SHIGURE.Diagnostic.Image.Slice.res_02,
+  SHIGURE.Diagnostic.Image.Slice.res_12,
+  SHIGURE.Diagnostic.Image.Point.slice,
+  SHIGURE.Diagnostic.Image.Point.slice_full,
+  SHIGURE.Diagnostic.Image.Point.slice_empty,
+  SHIGURE.Diagnostic.Image.Point.slice_center,
+  SHIGURE.Diagnostic.Image.Point.no_slice,
+  SHIGURE.Diagnostic.Image.Slice.vertices,
+  SHIGURE.Diagnostic.Image.Slice.links,
+  SHIGURE.Diagnostic.Image.Slice.tiles,
+  SHIGURE.Diagnostic.Image.Slice.vertices_mark,
+  SHIGURE.Diagnostic.Image.Slice.link_eq,
+  SHIGURE.Diagnostic.Image.Slice.links_link,
+  SHIGURE.Diagnostic.Image.Slice.links_start,
+  SHIGURE.Diagnostic.Image.Slice.links_finish,
+  SHIGURE.Diagnostic.Image.Slice.tiles_01,
+  SHIGURE.Diagnostic.Image.Slice.tiles_02,
+  SHIGURE.Diagnostic.Image.Slice.tiles_12,
+  SHIGURE.Diagnostic.Image.keepVisible,
+  SHIGURE.Diagnostic.Image.visibleSlice,
   SHIGURE.Diagnostic.Image.src,
   SHIGURE.Diagnostic.Image.src_part,
+  SHIGURE.Diagnostic.Image.Keep,
+  SHIGURE.Diagnostic.Image.Slice,
+  SHIGURE.Diagnostic.Image.Slice.vertex,
+  SHIGURE.Diagnostic.Image.Slice.edge,
+  SHIGURE.Diagnostic.Image.Slice.face,
+  SHIGURE.Diagnostic.Image.Slice.mixed,
+  SHIGURE.Diagnostic.Family.map_f_injective,
+  SHIGURE.Diagnostic.Family.map_sum_zero,
+  SHIGURE.Diagnostic.Family.map_sum_one,
+  SHIGURE.Diagnostic.Family.map_sum_two,
+  SHIGURE.Diagnostic.Input.labelMiddle,
+  SHIGURE.Diagnostic.Input.etaBlock,
+  SHIGURE.Diagnostic.Input.epsBlock,
+  SHIGURE.Diagnostic.Input.three_map_etaBlock,
+  SHIGURE.Diagnostic.Input.three_map_epsBlock,
+  SHIGURE.Diagnostic.Input.component_eq_etaBlock_comp_epsBlock,
+  SHIGURE.Diagnostic.Input.comparison_decompose,
+  SHIGURE.Diagnostic.Input.epsBlock_map_injective,
+  SHIGURE.Diagnostic.Input.comparison_sum_zero,
+  SHIGURE.Diagnostic.Input.comparison_sum_one,
+  SHIGURE.Diagnostic.Input.comparison_sum_two,
+  SHIGURE.Diagnostic.Input.comparison_restrict_decompose,
+  SHIGURE.Diagnostic.Input.comparison_restrictSupport_decompose,
   SHIGURE.Diagnostic.Image.factor_v_surjective,
   SHIGURE.Diagnostic.Image.factor_e_surjective,
   SHIGURE.Diagnostic.Image.factor_f_surjective,

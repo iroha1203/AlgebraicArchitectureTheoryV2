@@ -948,7 +948,16 @@ import Formal.SHIGURE.Part5.Diagnostics.ImagePhi
 import Formal.SHIGURE.Part5.Diagnostics.ImagePoint
 import Formal.SHIGURE.Part5.Diagnostics.ImagePointFactor
 import Formal.SHIGURE.Part5.Diagnostics.ImagePointFiber
+import Formal.SHIGURE.Part5.Diagnostics.ImageSlice
+import Formal.SHIGURE.Part5.Diagnostics.ImageSliceComplex
+import Formal.SHIGURE.Part5.Diagnostics.ImageSliceNaturality
+import Formal.SHIGURE.Part5.Diagnostics.ImageSlicePull
+import Formal.SHIGURE.Part5.Diagnostics.ImageSliceTest
+import Formal.SHIGURE.Part5.Diagnostics.ImageSliceTotal
+import Formal.SHIGURE.Part5.Diagnostics.ImageSliceVisible
 import Formal.SHIGURE.Part5.Diagnostics.ImageSource
+import Formal.SHIGURE.Part5.Diagnostics.ImageSquare
+import Formal.SHIGURE.Part5.Diagnostics.ImageSum
 import Formal.SHIGURE.Part5.Diagnostics.ImageSurjective
 import Formal.SHIGURE.Part5.Diagnostics.ImageTarget
 import Formal.SHIGURE.Part5.Diagnostics.ImageTotal
