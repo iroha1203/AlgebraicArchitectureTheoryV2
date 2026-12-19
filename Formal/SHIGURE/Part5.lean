@@ -1514,5 +1514,9 @@ import Formal.SHIGURE.Part5.Geometry.RootRestriction
 import Formal.SHIGURE.Part5.Geometry.RootScheme
 import Formal.SHIGURE.Part5.Geometry.RootSquare
 import Formal.SHIGURE.Part5.Geometry.RootTensor
+import Formal.SHIGURE.Part5.Geometry.RootJacobian
+import Formal.SHIGURE.Part5.Geometry.RootKernel
+import Formal.SHIGURE.Part5.Geometry.RootLocal
+import Formal.SHIGURE.Part5.Geometry.RootUnique
 
 /-! # 第V部　輸送・比較・診断 -/

@@ -14,6 +14,10 @@ import Formal.SHIGURE.Part5.Geometry.RootRestriction
 import Formal.SHIGURE.Part5.Geometry.RootScheme
 import Formal.SHIGURE.Part5.Geometry.RootSquare
 import Formal.SHIGURE.Part5.Geometry.RootTensor
+import Formal.SHIGURE.Part5.Geometry.RootJacobian
+import Formal.SHIGURE.Part5.Geometry.RootKernel
+import Formal.SHIGURE.Part5.Geometry.RootLocal
+import Formal.SHIGURE.Part5.Geometry.RootUnique
 
 /-! # 補題D.1 と D.6 の有限根代数の公理監査 -/
 
@@ -126,7 +130,20 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.FiniteRoot.tensorEquiv_map,
   SHIGURE.FiniteRoot.tensorEquiv_symm_map,
   SHIGURE.FiniteRoot.coordinates_tensorEquiv_symm_map,
-  SHIGURE.FiniteRoot.equations_tensorEquiv_symm_zero_iff
+  SHIGURE.FiniteRoot.equations_tensorEquiv_symm_zero_iff,
+  SHIGURE.FiniteRoot.idempotent_increment,
+  SHIGURE.FiniteRoot.idempotent_involutive,
+  SHIGURE.FiniteRoot.jacobian,
+  SHIGURE.FiniteRoot.jacobian_apply,
+  SHIGURE.FiniteRoot.jacobian_symm_apply,
+  SHIGURE.FiniteRoot.ker_adjoinRoot_map,
+  SHIGURE.FiniteRoot.unique_root_lift,
+  SHIGURE.FiniteRoot.existsUnique_root_lift,
+  SHIGURE.FiniteRoot.sq_two_mul_sub_one_of_isIdempotentElem,
+  SHIGURE.FiniteRoot.isUnit_add_sub_one_of_mk_eq,
+  SHIGURE.FiniteRoot.idempotent_eq_of_mk_eq,
+  SHIGURE.FiniteRoot.map_maximalIdeal_le_jacobson,
+  SHIGURE.FiniteRoot.idempotent_eq_of_residue_eq
 ]
 
 end SHIGURE.AxiomAudit.Part5FiniteRoot

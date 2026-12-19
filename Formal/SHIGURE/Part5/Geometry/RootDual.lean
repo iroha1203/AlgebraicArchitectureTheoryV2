@@ -13,7 +13,7 @@ noncomputable section
 namespace SHIGURE.FiniteRoot
 variable {A B Ω : Type*} [CommRing A] [CommRing B] [Field Ω]
 
-variable (k : Type*) [Field k]
+variable (k : Type*) [CommRing k]
 
 /-- 補題D.1 の双対数環 k[ε]/(ε²)。 -/
 abbrev Dual := AdjoinRoot (X ^ 2 : k[X])
@@ -25,8 +25,8 @@ def epsilon : Dual k := AdjoinRoot.root (X ^ 2 : k[X])
 theorem epsilon_sq : epsilon k ^ 2 = 0 := by
   rw [epsilon, ← AdjoinRoot.mk_X, ← map_pow, AdjoinRoot.mk_self]
 
-/-- 補題D.1 の基底上で ε と零は区別される。係数体の非自明性を用いる。 -/
-theorem epsilon_ne_zero : epsilon k ≠ 0 := by
+/-- 補題D.1 の基底上で ε と零は区別される。係数環の非自明性を用いる。 -/
+theorem epsilon_ne_zero [Nontrivial k] : epsilon k ≠ 0 := by
   rw [epsilon, ← AdjoinRoot.mk_X]
   apply AdjoinRoot.mk_ne_zero_of_natDegree_lt (monic_X.pow 2) X_ne_zero
   simp
@@ -43,6 +43,7 @@ def pair : Bool → Dual k
 /-- 補題D.1 の正負例。二つの異なる読み出しから幾何点では一つの値だけを得る。 -/
 theorem pair_test (b : Dual k →+* Ω) :
     pair k true ≠ pair k false ∧ values (split (pair k)) b = {0} := by
+  letI : Nontrivial k := (b.comp (AdjoinRoot.of _)).domain_nontrivial
   refine ⟨epsilon_ne_zero k, ?_⟩
   rw [values_split]
   ext x
