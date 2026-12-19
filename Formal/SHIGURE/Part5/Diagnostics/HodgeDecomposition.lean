@@ -71,7 +71,7 @@ theorem existsUnique_decomposition (h : b.comp a = 0) (v : V) :
   exact Prod.ext (Subtype.ext (huwt.1.symm.trans px))
     (Prod.ext (Subtype.ext (huwt.2.1.symm.trans py)) (Subtype.ext (huwt.2.2.symm.trans pz)))
 
-/-- 定理16.16 の直交分解に用いるエネルギー等式。本文の内積の順で、
+/-- 定理16.16 の直交分解に用いるエネルギー等式。本文と引数を逆にした内積でも、
 複素係数でも虚部が消え、両ノルムの平方和そのものが得られる。 -/
 theorem inner_laplacian (x : V) : ⟪x, laplacian a b x⟫_𝕜 =
     (‖a.adjoint x‖ : 𝕜) ^ 2 + (‖b x‖ : 𝕜) ^ 2 := by
