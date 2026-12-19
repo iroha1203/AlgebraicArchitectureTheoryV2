@@ -48,6 +48,7 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.IntegerRegulator.Lattice.projectedBasis_apply,
   SHIGURE.IntegerRegulator.Lattice.Saturated,
   SHIGURE.IntegerRegulator.Lattice.Saturated.mem,
+  SHIGURE.IntegerRegulator.Lattice.saturated_iff_toAddSubgroup,
   SHIGURE.IntegerRegulator.Lattice.saturated_iff,
   SHIGURE.IntegerRegulator.Lattice.smith_coeff_ne_zero,
   SHIGURE.IntegerRegulator.Lattice.saturated_iff_isUnit_smith_coeff,
