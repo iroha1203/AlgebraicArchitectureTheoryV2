@@ -40,6 +40,10 @@ variable (p : K.V → Moves R)
 /-- 構成16.12 の実際の不一致。 -/
 def mismatch (e : K.E) : Moves R := ξ e + p (K.s e) - p (K.t e)
 
+/-- 構成16.12 の原点表示での不一致の座標。辺値の計算には単純性を要しない。 -/
+theorem mismatch_coord (e : K.E) :
+    mismatch K R ξ p e = ξ e + p (K.s e) - p (K.t e) := rfl
+
 /-- 構成16.12 の不一致は輸送した状態から到着側の状態を引いた値。 -/
 theorem mismatch_apply (h : Simple K) (e : K.E) :
     mismatch K R ξ p e = transition K R ξ (K.s e) (K.t e) (p (K.s e)) - p (K.t e) := by
@@ -47,6 +51,10 @@ theorem mismatch_apply (h : Simple K) (e : K.E) :
 
 /-- 構成16.12 の指定された実際の障害。 -/
 def obstruction := edgeClass K R (mismatch K R ξ p)
+
+/-- 構成16.12 の実際の障害は指定した不一致の類である。 -/
+theorem obstruction_eq_edgeClass :
+    obstruction K R ξ p = edgeClass K R (mismatch K R ξ p) := rfl
 
 /-- 構成16.12 の補正後の不一致の変化。 -/
 theorem mismatch_add (n : K.V → Moves R) :

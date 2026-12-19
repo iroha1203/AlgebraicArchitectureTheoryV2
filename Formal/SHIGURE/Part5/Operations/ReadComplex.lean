@@ -7,6 +7,8 @@ import Mathlib.Algebra.Module.ULift
 ## Implementation notes
 
 実際の操作の側を診断と同じ宇宙に移し、診断側では整数スカラーに制限する。両側を同じ加群の圏で比較できるので定理16.20 にも適用できる。
+両側の宇宙を初めから共通に固定すると Law 値の型の大きさによって実際の操作の入力まで制限される。
+そこで実複体の座標だけを ULift で移して同じ頂点差を保つ。
 -/
 
 open CategoryTheory

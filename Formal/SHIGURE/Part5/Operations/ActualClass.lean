@@ -52,7 +52,7 @@ theorem obstruction_add (n : K.V → Moves R) :
 theorem mismatch_changeOrigin (n : K.V → Moves R) :
     mismatch K R (ξ - diff K R n) (p - n) = mismatch K R ξ p := by
   funext e
-  simp only [mismatch, Pi.sub_apply, diff_apply]
+  simp only [mismatch_coord, Pi.sub_apply, diff_apply]
   abel
 
 /-- 構成16.12 の指定障害は局所 torsor の原点を任意に取り替えても保存される。 -/
@@ -73,7 +73,7 @@ theorem diff_eq_mismatch_iff (h : Simple K) (n : K.V → Moves R) :
 theorem obstruction_zero_iff (h : Simple K) :
     obstruction K R ξ p = 0 ↔
       ∃ n, ∀ e, transition K R ξ (K.s e) (K.t e) ((p + n) (K.s e)) = (p + n) (K.t e) := by
-  rw [obstruction, edgeClass_zero_iff]
+  rw [obstruction_eq_edgeClass, edgeClass_zero_iff]
   exact exists_congr (diff_eq_mismatch_iff K R ξ p h)
 
 end SHIGURE.Diagnostic.Operation

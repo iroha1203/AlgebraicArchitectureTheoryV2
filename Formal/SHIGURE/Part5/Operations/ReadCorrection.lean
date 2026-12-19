@@ -38,7 +38,7 @@ theorem diag_zero_iff (hk : Simple K) :
     diag P h Λ hk ξ p = 0 ↔ ∃ b : Family.C0 P.visible Λ, ∀ a (e : (P.visible a).E),
       (readout D R h (mismatch K R ξ p e.val) a : Λ) =
         b a ((P.visible a).t e) - b a ((P.visible a).s e) := by
-  rw [diag,visibleClass_zero]
+  rw [diag_eq_visibleClass,visibleClass_zero]
   constructor
   · rintro ⟨b,hb⟩
     refine ⟨b, fun a e => ?_⟩

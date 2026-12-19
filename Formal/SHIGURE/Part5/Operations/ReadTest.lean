@@ -35,7 +35,7 @@ def pulse (e : cells.E) : Moves noneRelated :=
 theorem mismatch_zero (ξ : cells.E → Moves noneRelated) :
     mismatch cells noneRelated ξ 0 = ξ := by
   funext e
-  simp [mismatch]
+  simp [mismatch_coord]
 
 /-- 例16.14 の単位遷移は構成16.2a の第一辺の値 1 に読まれる。 -/
 theorem read_pulse (Λ : Type*) [CommRing Λ] :
@@ -52,7 +52,7 @@ theorem read_pulse (Λ : Type*) [CommRing Λ] :
 theorem induced_pulse :
     induced input preserves ℚ triangle_simple (obstruction cells noneRelated pulse 0) =
       toClass ℚ (first ℚ 1) := by
-  rw [obstruction,mismatch_zero,induced_apply,read_pulse]
+  rw [obstruction_eq_edgeClass,mismatch_zero,induced_apply,read_pulse]
   rfl
 
 /-- 例16.14 の単位遷移の診断類は非零。 -/
@@ -69,7 +69,7 @@ theorem obstruction_pulse : obstruction cells noneRelated pulse 0 ≠ 0 := by
 /-- 構成16.12 の同じ三角形で零遷移なら任意の状態で診断類が消える。 -/
 theorem diag_zero (p : cells.V → Moves noneRelated) :
     diag input preserves ℚ triangle_simple 0 p = 0 := by
-  rw [diag_eq, ← zero_add p,obstruction_add,obstruction,mismatch_zero]
+  rw [diag_eq, ← zero_add p,obstruction_add,obstruction_eq_edgeClass,mismatch_zero]
   change induced _ _ _ _ (toEdgeClass cells noneRelated 0) = _
   rw [map_zero,map_zero]
 

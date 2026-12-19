@@ -7,6 +7,8 @@ import Formal.SHIGURE.Part5.Operations.ActualClass
 ## Implementation notes
 
 実際の遷移から計算した不一致を直接読み取る。二つの表示の同型で移した一次の誘導写像について、全ての辺関数の代表上でこの読み取りと一致することを示す。
+代表上の商写像だけを与える方法では、定理16.20 の写像錐に必要な複体射が得られない。
+ReadClass と ReadTarget の同型を介して複体射の誘導写像を元の二つの一次類の間で比較する。
 -/
 
 open CategoryTheory
@@ -61,6 +63,10 @@ variable (ξ : K.E → Moves R) (p : K.V → Moves R)
 
 /-- 構成16.12 の診断類。遷移と状態から計算した不一致の読み取りを代表とする。 -/
 def diag := visibleClass P Λ hk (readEdge P h Λ (mismatch K R ξ p))
+
+/-- 構成16.12 の診断類の代表は同じ不一致の可視辺での値である。 -/
+theorem diag_eq_visibleClass :
+    diag P h Λ hk ξ p = visibleClass P Λ hk (readEdge P h Λ (mismatch K R ξ p)) := rfl
 
 /-- 構成16.12 の指定された実際の障害と診断類を F の誘導写像で結ぶ。 -/
 theorem diag_eq : diag P h Λ hk ξ p = induced P h Λ hk (obstruction K R ξ p) :=
