@@ -5,7 +5,7 @@ import Formal.SHIGURE.Part5.Diagnostics.Triangle
 
 ## Implementation notes
 
-三辺の値を巡回順に加える。実例の頂点差は相殺し、一辺だけ値 1 の閉元は零類にならない。
+三辺の値を巡回順に加える。実例の頂点差は相殺し、非自明な係数環では一辺だけ値 1 の閉元は零類にならない。
 -/
 
 open CategoryTheory
