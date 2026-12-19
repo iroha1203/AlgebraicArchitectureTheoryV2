@@ -1,4 +1,5 @@
-import Formal.SHIGURE.Part5.Transport.ConstraintEquations
+import Formal.SHIGURE.Part5.Transport.ConstraintLabel
+import Formal.SHIGURE.Part5.Transport.ConstraintRaw
 import Formal.SHIGURE.Part5.Transport.ConstraintMatrices
 
 /-!
