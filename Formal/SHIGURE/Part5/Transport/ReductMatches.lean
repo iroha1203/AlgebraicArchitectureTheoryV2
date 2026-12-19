@@ -47,7 +47,7 @@ theorem structural (h : Matches (original C) x y f) :
   erw [← labelSelect_symm C f]
   exact forward C h.2
 
-/-- 定義8.1の同一環内で逆元の正しい構造比較に対する許容性の不変性があれば、
+/-- 同一環内で逆元の正しい全構造比較に対する許容性の不変性があれば、
 任意の生記録の比較は逆元の判定も含めて制限できる。 -/
 theorem qualified_select (hi : ∀ {A : Type u} [CommRing A] [Algebra k A] {a b : Raw (smaller C) A}
       {l : Label (smaller C) A a.index b.index}, Matches (selected C) a b l → units a → units b →

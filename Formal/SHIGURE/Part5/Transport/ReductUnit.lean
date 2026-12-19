@@ -34,7 +34,8 @@ theorem units_select (x : Raw D R) (b : R →ₐ[k] S) :
     A.extra A.units x.data x.inverse b
 
 /-- 構造の比較を与えれば、逆元の各特殊化の照合は制限前の判定から従う。
-許容条件の比較不変性は定義8.1の同一係数での条件である。 -/
+ここでの十分条件は、逆元欄の正しい全構造比較に対する許容性の不変性である。
+指定した射だけについての定義8.1(3) の不変性からは従わない。 -/
 theorem qualified {x y : Raw D R} {f : Label D R x.index y.index}
     (hi : ∀ {A : Type u} [CommRing A] [Algebra k A] {a b : Raw (smaller C) A}
       {l : Label (smaller C) A a.index b.index}, Matches (selected C) a b l → units a → units b →

@@ -8,6 +8,7 @@ import Formal.SHIGURE.Part5.Transport.RestrictionProper
 
 第8章の二頂点の図式で逆元だけを零に置き換える。宣言を外し二元体に特殊化しても
 逆元の誤りを含む記録を正しい記録に比較できないことを確認する。
+追加式に現れる状態座標は固定されていないため、ここでは個別の記録のみを検査する。
 -/
 
 open CategoryTheory
