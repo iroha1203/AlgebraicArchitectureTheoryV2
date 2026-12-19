@@ -1178,5 +1178,21 @@ import Formal.SHIGURE.Part5.Diagnostics.DivideStrong
 import Formal.SHIGURE.Part5.Diagnostics.DivideSupport
 import Formal.SHIGURE.Part5.Diagnostics.DivideSupported
 import Formal.SHIGURE.Part5.Diagnostics.DivideTest
+import Formal.SHIGURE.Part5.Diagnostics.DeformBasic
+import Formal.SHIGURE.Part5.Diagnostics.DeformBasicTest
+import Formal.SHIGURE.Part5.Diagnostics.DeformBoth
+import Formal.SHIGURE.Part5.Diagnostics.DeformBothComp
+import Formal.SHIGURE.Part5.Diagnostics.DeformBothDual
+import Formal.SHIGURE.Part5.Diagnostics.DeformBothTest
+import Formal.SHIGURE.Part5.Diagnostics.DeformInverseSquare
+import Formal.SHIGURE.Part5.Diagnostics.DeformLaw
+import Formal.SHIGURE.Part5.Diagnostics.DeformMixTest
+import Formal.SHIGURE.Part5.Diagnostics.DeformPreimage
+import Formal.SHIGURE.Part5.Diagnostics.DeformRoute
+import Formal.SHIGURE.Part5.Diagnostics.DeformSeries
+import Formal.SHIGURE.Part5.Diagnostics.DeformSeriesNatural
+import Formal.SHIGURE.Part5.Diagnostics.DeformSquare
+import Formal.SHIGURE.Part5.Diagnostics.DeformStage
+import Formal.SHIGURE.Part5.Diagnostics.DeformTripDual
 
 /-! # 第V部　輸送・比較・診断 -/
