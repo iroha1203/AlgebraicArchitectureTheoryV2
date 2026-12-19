@@ -328,5 +328,23 @@ import Formal.SHIGURE.Part5.Transport.ContextGridCandidateTest
 import Formal.SHIGURE.Part5.Transport.ContextGridWitness
 import Formal.SHIGURE.Part5.Transport.ContextGridWitnessTest
 import Formal.SHIGURE.Part5.Transport.ContextLifts
+import Formal.SHIGURE.Part5.Transport.CompositionAction
+import Formal.SHIGURE.Part5.Transport.CompositionComparison
+import Formal.SHIGURE.Part5.Transport.CompositionExecution
+import Formal.SHIGURE.Part5.Transport.CompositionInsert
+import Formal.SHIGURE.Part5.Transport.CompositionLedger
+import Formal.SHIGURE.Part5.Transport.CompositionLedgerTest
+import Formal.SHIGURE.Part5.Transport.CompositionPairs
+import Formal.SHIGURE.Part5.Transport.CompositionSolution
+import Formal.SHIGURE.Part5.Transport.CompositionStandard
+import Formal.SHIGURE.Part5.Transport.CompositionTest
+import Formal.SHIGURE.Part5.Transport.CompositionTotal
+import Formal.SHIGURE.Part5.Transport.CompositionTransport
+import Formal.SHIGURE.Part5.Transport.CompositionWitness
+import Formal.SHIGURE.Part5.Transport.CompositionWordTest
+import Formal.SHIGURE.Part5.Transport.CompositionWords
+import Formal.SHIGURE.Part5.Transport.CompositionAdmitted
+import Formal.SHIGURE.Part5.Transport.CompositionDistinct
+import Formal.SHIGURE.Part5.Transport.CompositionSeparate
 
 /-! # 第V部　輸送・比較・診断 -/
