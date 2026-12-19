@@ -37,6 +37,7 @@ def repairMatrix : Matrix I J ℤ := Aᵀ * aeval (gram A) (correction A)
 /-- 補題C.4 の z に対する整数元 u。 -/
 def repair (z : J → ℤ) := repairMatrix A *ᵥ z
 
+omit [Fintype J] [DecidableEq J] in
 /-- 補題C.4 の終域の積を転置で計算する。 -/
 theorem gram_eq :
     gram A = A * Aᵀ := rfl
