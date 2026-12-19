@@ -1428,5 +1428,23 @@ import Formal.SHIGURE.Part5.Arithmetic.IntegerLayout
 import Formal.SHIGURE.Part5.Arithmetic.IntegerLoops
 import Formal.SHIGURE.Part5.Arithmetic.IntegerSolution
 import Formal.SHIGURE.Part5.Arithmetic.IntegerTransport
+import Formal.SHIGURE.Part5.Arithmetic.ScopedBases
+import Formal.SHIGURE.Part5.Arithmetic.ScopedCriterion
+import Formal.SHIGURE.Part5.Arithmetic.ScopedDegree
+import Formal.SHIGURE.Part5.Arithmetic.ScopedDifference
+import Formal.SHIGURE.Part5.Arithmetic.ScopedDifferential
+import Formal.SHIGURE.Part5.Arithmetic.ScopedEdges
+import Formal.SHIGURE.Part5.Arithmetic.ScopedForbidden
+import Formal.SHIGURE.Part5.Arithmetic.ScopedPath
+import Formal.SHIGURE.Part5.Arithmetic.ScopedReident
+import Formal.SHIGURE.Part5.Arithmetic.ScopedRemove
+import Formal.SHIGURE.Part5.Arithmetic.ScopedRepair
+import Formal.SHIGURE.Part5.Arithmetic.ScopedRows
+import Formal.SHIGURE.Part5.Arithmetic.ScopedScript
+import Formal.SHIGURE.Part5.Arithmetic.ScopedSmith
+import Formal.SHIGURE.Part5.Arithmetic.ScopedStandard
+import Formal.SHIGURE.Part5.Arithmetic.ScopedTest
+import Formal.SHIGURE.Part5.Arithmetic.ScopedTransport
+import Formal.SHIGURE.Part5.Arithmetic.ScopedVertexBasis
 
 /-! # 第V部　輸送・比較・診断 -/
