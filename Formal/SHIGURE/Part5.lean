@@ -931,5 +931,35 @@ import Formal.SHIGURE.Part5.Diagnostics.PeriodPlane
 import Formal.SHIGURE.Part5.Diagnostics.PeriodPlaneSpan
 import Formal.SHIGURE.Part5.Diagnostics.PeriodSpan
 import Formal.SHIGURE.Part5.Diagnostics.PeriodTriangle
+import Formal.SHIGURE.Part5.Diagnostics.ImageApplication
+import Formal.SHIGURE.Part5.Diagnostics.ImageCases
+import Formal.SHIGURE.Part5.Diagnostics.ImageCoefficients
+import Formal.SHIGURE.Part5.Diagnostics.ImageCompatible
+import Formal.SHIGURE.Part5.Diagnostics.ImageComponent
+import Formal.SHIGURE.Part5.Diagnostics.ImageFactor
+import Formal.SHIGURE.Part5.Diagnostics.ImageGamma
+import Formal.SHIGURE.Part5.Diagnostics.ImageIndices
+import Formal.SHIGURE.Part5.Diagnostics.ImageInjective
+import Formal.SHIGURE.Part5.Diagnostics.ImageMaps
+import Formal.SHIGURE.Part5.Diagnostics.ImageMiddle
+import Formal.SHIGURE.Part5.Diagnostics.ImageMixedExample
+import Formal.SHIGURE.Part5.Diagnostics.ImagePartition
+import Formal.SHIGURE.Part5.Diagnostics.ImagePhi
+import Formal.SHIGURE.Part5.Diagnostics.ImagePoint
+import Formal.SHIGURE.Part5.Diagnostics.ImagePointFactor
+import Formal.SHIGURE.Part5.Diagnostics.ImagePointFiber
+import Formal.SHIGURE.Part5.Diagnostics.ImageSlice
+import Formal.SHIGURE.Part5.Diagnostics.ImageSliceComplex
+import Formal.SHIGURE.Part5.Diagnostics.ImageSliceNaturality
+import Formal.SHIGURE.Part5.Diagnostics.ImageSlicePull
+import Formal.SHIGURE.Part5.Diagnostics.ImageSliceTest
+import Formal.SHIGURE.Part5.Diagnostics.ImageSliceTotal
+import Formal.SHIGURE.Part5.Diagnostics.ImageSliceVisible
+import Formal.SHIGURE.Part5.Diagnostics.ImageSource
+import Formal.SHIGURE.Part5.Diagnostics.ImageSquare
+import Formal.SHIGURE.Part5.Diagnostics.ImageSum
+import Formal.SHIGURE.Part5.Diagnostics.ImageSurjective
+import Formal.SHIGURE.Part5.Diagnostics.ImageTarget
+import Formal.SHIGURE.Part5.Diagnostics.ImageTotal
 
 /-! # 第V部　輸送・比較・診断 -/
