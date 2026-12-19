@@ -455,6 +455,7 @@ import Formal.SHIGURE.AxiomAudit.Part5Division
 import Formal.SHIGURE.AxiomAudit.Part5Series
 import Formal.SHIGURE.AxiomAudit.Part5Copy
 import Formal.SHIGURE.AxiomAudit.Part5Glue
+import Formal.SHIGURE.AxiomAudit.Part5Mayer
 import Formal.SHIGURE.AxiomAudit.Part6OccurrenceIdentity
 import Formal.SHIGURE.AxiomAudit.Part6ContextEquivalence
 import Formal.SHIGURE.AxiomAudit.Part6AuxiliaryAttributes

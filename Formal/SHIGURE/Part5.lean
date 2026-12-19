@@ -1239,5 +1239,18 @@ import Formal.SHIGURE.Part5.Diagnostics.GlueShort
 import Formal.SHIGURE.Part5.Diagnostics.GlueSquare
 import Formal.SHIGURE.Part5.Diagnostics.GlueTest
 import Formal.SHIGURE.Part5.Diagnostics.GlueUnit
+import Formal.SHIGURE.Part5.Diagnostics.MayerArea
+import Formal.SHIGURE.Part5.Diagnostics.MayerBiprod
+import Formal.SHIGURE.Part5.Diagnostics.MayerCone
+import Formal.SHIGURE.Part5.Diagnostics.MayerDelta
+import Formal.SHIGURE.Part5.Diagnostics.MayerExact
+import Formal.SHIGURE.Part5.Diagnostics.MayerLaw
+import Formal.SHIGURE.Part5.Diagnostics.MayerLong
+import Formal.SHIGURE.Part5.Diagnostics.MayerMaps
+import Formal.SHIGURE.Part5.Diagnostics.MayerRegions
+import Formal.SHIGURE.Part5.Diagnostics.MayerRow
+import Formal.SHIGURE.Part5.Diagnostics.MayerShort
+import Formal.SHIGURE.Part5.Diagnostics.MayerSum
+import Formal.SHIGURE.Part5.Diagnostics.MayerTest
 
 /-! # 第V部　輸送・比較・診断 -/
