@@ -62,12 +62,13 @@ theorem input_plan
       diagramPresentation (P.spec (modelOf x).1) (atVertex (modelOf x) (i.obj j)))
     (q : ∀ j, HEq (C.val ((side false).obj j))
       ((A.atIndex (modelOf x).1).names (atVertex (modelOf x) (i.obj j))))
-    (t : side false ⋙ chosenTheory D C =
-      (i ⋙ Constraint.diagram (smaller A) ((narrow A R).obj (modelOf x))) ⋙
-        Pseudofunctor.CoGrothendieck.forget (polynomialTotalSemantics R)) :
+    (o : ∀ {j m : K} (f : j ⟶ m),
+      Origin (A.atIndex (modelOf x).1) (P.same (modelOf x).1) (i.map f)
+      (B := D.presentation ((side false).obj j))
+      (E := D.presentation ((side false).obj m)) (D.rep ((side false).map f))) :
     side false ⋙ diagram (cut D C (inputRow D i α h)) =
       (Constraint.select (smaller A) i R).obj (chosenRecord A x) :=
-  (plan_rows D A (modelOf x) i (side false) C (inputRow D i α h) (input_left D i α h) p q t).trans
+  (plan_rows D A (modelOf x) i (side false) C (inputRow D i α h) (input_left D i α h) p q o).trans
     (admitted_cut A i x)
 
 end SHIGURE.Transport.Constraint.Compatibility.Supported

@@ -67,12 +67,13 @@ theorem input_admitted
       diagramPresentation (P.spec (modelOf x).1) (atVertex (modelOf x) (i.obj j)))
     (q : ∀ j, HEq (C.val ((side false).obj j))
       ((A.atIndex (modelOf x).1).names (atVertex (modelOf x) (i.obj j))))
-    (t : side false ⋙ chosenTheory D C =
-      (i ⋙ Constraint.diagram (smaller A) ((narrow A R).obj (modelOf x))) ⋙
-        Pseudofunctor.CoGrothendieck.forget (polynomialTotalSemantics R))
+    (o : ∀ {j m : K} (f : j ⟶ m),
+      Origin (A.atIndex (modelOf x).1) (P.same (modelOf x).1) (i.map f)
+      (B := D.presentation ((side false).obj j))
+      (E := D.presentation ((side false).obj m)) (D.rep ((side false).map f)))
     (b : R →ₐ[k] S) :
     let X := inputRow D i α h
-    let m := input_plan D A i α h C p q t
+    let m := input_plan D A i α h C p q o
     let β := (eqToIso m).symm ≪≫ across (diagram (cut D C X))
     HEq ((selectIso (smaller A) i b).app (chosenRecord A x) ≪≫
       isoWhiskerRight β (totalFunctor b.toRingHom))
@@ -80,7 +81,7 @@ theorem input_admitted
   selected_image (P := smaller A) i (chosenRecord A x) b
     (F := diagram (cut D C (inputRow D i α h)))
     (G := diagram (cut D C (changeRing b.toRingHom (inputRow D i α h))))
-    (input_plan D A i α h C p q t)
+    (input_plan D A i α h C p q o)
     ((changeRing_diagram b.toRingHom (cut D C (inputRow D i α h))).symm.trans
       (congrArg diagram (cut_change D b.toRingHom C (inputRow D i α h))))
 

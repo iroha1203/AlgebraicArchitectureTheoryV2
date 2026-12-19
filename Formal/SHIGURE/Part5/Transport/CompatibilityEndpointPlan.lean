@@ -48,19 +48,15 @@ theorem endpoint_source (D : SetTheory.ChosenInterpretations.{u} P.shape.Executi
     (p : ∀ j, D.presentation j =
       diagramPresentation (P.spec (modelOf x).1) (atVertex (modelOf x) j))
     (q : ∀ j, HEq (W.val j) ((A.atIndex (modelOf x).1).names (atVertex (modelOf x) j)))
-    (t : chosenTheory D W =
-      Constraint.diagram (smaller A) ((narrow A R).obj (modelOf x)) ⋙
-        Pseudofunctor.CoGrothendieck.forget (polynomialTotalSemantics R))
+    (o : ∀ {j m : P.shape.Execution} (f : j ⟶ m),
+      Origin (A.atIndex (modelOf x).1) (P.same (modelOf x).1) f
+      (B := D.presentation j) (E := D.presentation m) (D.rep f))
     : diagram (further D h (cut D U X)) = (Constraint.all (smaller A) R).obj (chosenRecord A x) := by
   let I := 𝟭 P.shape.Execution
   have a' := (CategoryTheory.Functor.id_comp (diagram X)).trans
     (a.trans (congrArg (fun T => T ⋙ byName R)
       (CategoryTheory.Functor.id_comp (Constraint.diagram P (modelOf x))).symm))
-  have t' := (CategoryTheory.Functor.id_comp (chosenTheory D W)).trans
-    (t.trans (congrArg (fun T => T ⋙ Pseudofunctor.CoGrothendieck.forget
-      (polynomialTotalSemantics R)) (CategoryTheory.Functor.id_comp
-        (Constraint.diagram (smaller A) ((narrow A R).obj (modelOf x)))).symm))
-  have y := plan_rows D A (modelOf x) I I W X a' p q t'
+  have y := plan_rows D A (modelOf x) I I W X a' p q o
   have z := admitted_cut A I x
   have z' : (Constraint.select (smaller A) I R).obj (chosenRecord A x) =
       (Constraint.all (smaller A) R).obj (chosenRecord A x) :=
@@ -77,15 +73,15 @@ theorem endpoint_plan (D : SetTheory.ChosenInterpretations.{u} P.shape.Execution
     (p : ∀ j, D.presentation j =
       diagramPresentation (P.spec (modelOf x).1) (atVertex (modelOf x) j))
     (q : ∀ j, HEq (W.val j) ((A.atIndex (modelOf x).1).names (atVertex (modelOf x) j)))
-    (t : chosenTheory D W =
-      Constraint.diagram (smaller A) ((narrow A R).obj (modelOf x)) ⋙
-        Pseudofunctor.CoGrothendieck.forget (polynomialTotalSemantics R))
+    (o : ∀ {j m : P.shape.Execution} (f : j ⟶ m),
+      Origin (A.atIndex (modelOf x).1) (P.same (modelOf x).1) f
+      (B := D.presentation j) (E := D.presentation m) (D.rep f))
     (e : P.shape.Edge) (b : R →ₐ[k] S) :
     HEq ((endpoints (smaller A) e b).hom.app (chosenRecord A x)).iso
       (Arrow.isoOfNatIso (eqToIso (via_cut D X h b.toRingHom)).symm (letter (smaller A) e)) := by
   exact endpoint_row (smaller A) e (chosenRecord A x) b
     (Y := diagram (further D h (cut D U X)))
     (G := diagram (cut D W (changeRing b.toRingHom X)))
-    (endpoint_source A x D X h a p q t) (via_cut D X h b.toRingHom)
+    (endpoint_source A x D X h a p q o) (via_cut D X h b.toRingHom)
 
 end SHIGURE.Transport.Constraint.Compatibility.Supported

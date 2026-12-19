@@ -1,3 +1,4 @@
+import Formal.SHIGURE.Part5.Transport.CompatibilityPlanProjection
 import Formal.SHIGURE.Part5.Transport.CompatibilityRecover
 import Formal.SHIGURE.Part5.Transport.CompatibilityPlanVertex
 import Formal.SHIGURE.Part5.Transport.CompatibilityKeep
@@ -44,10 +45,12 @@ theorem plan_rows (C : D.ClosedContextFamily) (X : Row R (original D))
     (e : l ⋙ diagram X = (i ⋙ Constraint.diagram P x) ⋙ byName R)
     (p : ∀ j, D.presentation (l.obj j) = diagramPresentation (P.spec x.1) (atVertex x (i.obj j)))
     (q : ∀ j, HEq (C.val (l.obj j)) ((A.atIndex x.1).names (atVertex x (i.obj j))))
-    (t : l ⋙ chosenTheory D C =
-      (i ⋙ Constraint.diagram (smaller A) ((narrow A R).obj x)) ⋙
-        Pseudofunctor.CoGrothendieck.forget (polynomialTotalSemantics R)) :
+    (o : ∀ {j m : K} (f : j ⟶ m),
+      Origin (A.atIndex x.1) (P.same x.1) (i.map f)
+      (B := D.presentation (l.obj j)) (E := D.presentation (l.obj m))
+      (D.rep (l.map f))) :
     l ⋙ diagram (cut D C X) = i ⋙ Constraint.diagram (smaller A) ((narrow A R).obj x) := by
+  have t := plan_projection D A x i l C p q o
   have u := (congrArg (fun T => l ⋙ T) (projection (cut D C X))).trans t
   refine recover (G := l ⋙ diagram (cut D C X))
     (Z := i ⋙ Constraint.diagram (smaller A) ((narrow A R).obj x)) e u
