@@ -559,5 +559,20 @@ import Formal.SHIGURE.Part5.Transport.IntertwiningSquare
 import Formal.SHIGURE.Part5.Transport.IntertwiningUnitRestriction
 import Formal.SHIGURE.Part5.Transport.IntertwiningVertex
 import Formal.SHIGURE.Part5.Transport.IntertwiningWitness
+import Formal.SHIGURE.Part5.Transport.RestrictionArithmetic
+import Formal.SHIGURE.Part5.Transport.RestrictionCandidate
+import Formal.SHIGURE.Part5.Transport.RestrictionCoefficient
+import Formal.SHIGURE.Part5.Transport.RestrictionCoefficientComparison
+import Formal.SHIGURE.Part5.Transport.RestrictionComparison
+import Formal.SHIGURE.Part5.Transport.RestrictionData
+import Formal.SHIGURE.Part5.Transport.RestrictionExtract
+import Formal.SHIGURE.Part5.Transport.RestrictionLabel
+import Formal.SHIGURE.Part5.Transport.RestrictionParameter
+import Formal.SHIGURE.Part5.Transport.RestrictionPlan
+import Formal.SHIGURE.Part5.Transport.RestrictionProper
+import Formal.SHIGURE.Part5.Transport.RestrictionRaw
+import Formal.SHIGURE.Part5.Transport.RestrictionSlots
+import Formal.SHIGURE.Part5.Transport.RestrictionTree
+import Formal.SHIGURE.Part5.Transport.RestrictionWitness
 
 /-! # 第V部　輸送・比較・診断 -/

@@ -420,6 +420,7 @@ import Formal.SHIGURE.AxiomAudit.Part5ProtocolBase
 import Formal.SHIGURE.AxiomAudit.Part5ProtocolPolynomial
 import Formal.SHIGURE.AxiomAudit.Part5Constraint
 import Formal.SHIGURE.AxiomAudit.Part5Intertwining
+import Formal.SHIGURE.AxiomAudit.Part5Restriction
 import Formal.SHIGURE.AxiomAudit.Part6OccurrenceIdentity
 import Formal.SHIGURE.AxiomAudit.Part6ContextEquivalence
 import Formal.SHIGURE.AxiomAudit.Part6AuxiliaryAttributes
