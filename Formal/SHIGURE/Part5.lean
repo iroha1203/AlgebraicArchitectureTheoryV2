@@ -1112,5 +1112,20 @@ import Formal.SHIGURE.Part5.Diagnostics.HodgeTriadRead
 import Formal.SHIGURE.Part5.Diagnostics.HodgeTriadTest
 import Formal.SHIGURE.Part5.Diagnostics.HodgeTriangle
 import Formal.SHIGURE.Part5.Diagnostics.HodgeUnitary
+import Formal.SHIGURE.Part5.Diagnostics.ScalarAdjoint
+import Formal.SHIGURE.Part5.Diagnostics.ScalarCells
+import Formal.SHIGURE.Part5.Diagnostics.ScalarClass
+import Formal.SHIGURE.Part5.Diagnostics.ScalarCoords
+import Formal.SHIGURE.Part5.Diagnostics.ScalarDiagnostic
+import Formal.SHIGURE.Part5.Diagnostics.ScalarExact
+import Formal.SHIGURE.Part5.Diagnostics.ScalarFive
+import Formal.SHIGURE.Part5.Diagnostics.ScalarImage
+import Formal.SHIGURE.Part5.Diagnostics.ScalarKernel
+import Formal.SHIGURE.Part5.Diagnostics.ScalarRead
+import Formal.SHIGURE.Part5.Diagnostics.ScalarResidual
+import Formal.SHIGURE.Part5.Diagnostics.ScalarRestore
+import Formal.SHIGURE.Part5.Diagnostics.ScalarSquare
+import Formal.SHIGURE.Part5.Diagnostics.ScalarTest
+import Formal.SHIGURE.Part5.Diagnostics.ScalarTranspose
 
 /-! # 第V部　輸送・比較・診断 -/
