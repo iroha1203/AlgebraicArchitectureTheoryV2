@@ -1253,5 +1253,25 @@ import Formal.SHIGURE.Part5.Diagnostics.MayerShort
 import Formal.SHIGURE.Part5.Diagnostics.MayerStandard
 import Formal.SHIGURE.Part5.Diagnostics.MayerSum
 import Formal.SHIGURE.Part5.Diagnostics.MayerTest
+import Formal.SHIGURE.Part5.Diagnostics.GlobalActualTest
+import Formal.SHIGURE.Part5.Diagnostics.GlobalArea
+import Formal.SHIGURE.Part5.Diagnostics.GlobalCoker
+import Formal.SHIGURE.Part5.Diagnostics.GlobalComponent
+import Formal.SHIGURE.Part5.Diagnostics.GlobalConjugate
+import Formal.SHIGURE.Part5.Diagnostics.GlobalCount
+import Formal.SHIGURE.Part5.Diagnostics.GlobalCriterion
+import Formal.SHIGURE.Part5.Diagnostics.GlobalExact
+import Formal.SHIGURE.Part5.Diagnostics.GlobalFocus
+import Formal.SHIGURE.Part5.Diagnostics.GlobalIso
+import Formal.SHIGURE.Part5.Diagnostics.GlobalKernel
+import Formal.SHIGURE.Part5.Diagnostics.GlobalLaw
+import Formal.SHIGURE.Part5.Diagnostics.GlobalLocal
+import Formal.SHIGURE.Part5.Diagnostics.GlobalLost
+import Formal.SHIGURE.Part5.Diagnostics.GlobalQuot
+import Formal.SHIGURE.Part5.Diagnostics.GlobalRow
+import Formal.SHIGURE.Part5.Diagnostics.GlobalSnake
+import Formal.SHIGURE.Part5.Diagnostics.GlobalSquare
+import Formal.SHIGURE.Part5.Diagnostics.GlobalSum
+import Formal.SHIGURE.Part5.Diagnostics.GlobalTest
 
 /-! # 第V部　輸送・比較・診断 -/
