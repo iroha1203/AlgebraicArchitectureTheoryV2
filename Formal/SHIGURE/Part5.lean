@@ -1137,5 +1137,29 @@ import Formal.SHIGURE.Part5.Diagnostics.SpecifiedResidual
 import Formal.SHIGURE.Part5.Diagnostics.SpecifiedTest
 import Formal.SHIGURE.Part5.Diagnostics.SpecifiedTorsor
 import Formal.SHIGURE.Part5.Diagnostics.SpecifiedZero
+import Formal.SHIGURE.Part5.Diagnostics.AddApplication
+import Formal.SHIGURE.Part5.Diagnostics.AddCells
+import Formal.SHIGURE.Part5.Diagnostics.AddChain
+import Formal.SHIGURE.Part5.Diagnostics.AddInverseTest
+import Formal.SHIGURE.Part5.Diagnostics.AddPattern
+import Formal.SHIGURE.Part5.Diagnostics.AddRecover
+import Formal.SHIGURE.Part5.Diagnostics.AddRename
+import Formal.SHIGURE.Part5.Diagnostics.AddStrong
+import Formal.SHIGURE.Part5.Diagnostics.AddSupported
+import Formal.SHIGURE.Part5.Diagnostics.AddTest
+import Formal.SHIGURE.Part5.Diagnostics.DeformChain
+import Formal.SHIGURE.Part5.Diagnostics.DeformComp
+import Formal.SHIGURE.Part5.Diagnostics.DeformCompose
+import Formal.SHIGURE.Part5.Diagnostics.DeformCut
+import Formal.SHIGURE.Part5.Diagnostics.DeformDual
+import Formal.SHIGURE.Part5.Diagnostics.DeformHomotopy
+import Formal.SHIGURE.Part5.Diagnostics.DeformNatural
+import Formal.SHIGURE.Part5.Diagnostics.DeformRename
+import Formal.SHIGURE.Part5.Diagnostics.DeformRestrict
+import Formal.SHIGURE.Part5.Diagnostics.DeformSupport
+import Formal.SHIGURE.Part5.Diagnostics.DeformSupportTest
+import Formal.SHIGURE.Part5.Diagnostics.DeformTest
+import Formal.SHIGURE.Part5.Diagnostics.RenameChain
+import Formal.SHIGURE.Part5.Diagnostics.RenameTest
 
 /-! # 第V部　輸送・比較・診断 -/
