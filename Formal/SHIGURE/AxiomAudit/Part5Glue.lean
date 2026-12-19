@@ -43,6 +43,8 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Diagnostic.Gluing.Area.meetMap,
   SHIGURE.Diagnostic.Gluing.Area.meetMap_eq,
   SHIGURE.Diagnostic.Gluing.ofInput,
+  SHIGURE.Diagnostic.Gluing.ofInput_support,
+  SHIGURE.Diagnostic.Gluing.ofInput_values,
   SHIGURE.Diagnostic.Gluing.ofInput_partMap_eq_comparison,
   SHIGURE.Diagnostic.Gluing.Area.map_zero_apply,
   SHIGURE.Diagnostic.Gluing.Area.map_one_apply,
