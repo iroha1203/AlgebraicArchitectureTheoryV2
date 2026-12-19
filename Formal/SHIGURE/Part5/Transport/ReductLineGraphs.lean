@@ -50,7 +50,9 @@ theorem accepts {A : Type} [CommRing A] [Algebra ℤ A] {x : Raw (smaller plan) 
     (fun e => nomatch e.2.2),(fun e => nomatch e.2.2),(fun r => nomatch r),
     (fun b => nomatch b),(fun n => nomatch n),h⟩⟩
 
-/-- 同一環の任意の構造比較で逆元が正しければ、許容性は不変。 -/
+/-- 同一環の任意の構造比較で逆元が正しければ、許容性は不変。
+`qualified_select` と `restrictRaw` の引数 `hi` の型に合わせて比較を受け取る。
+この例では `accepts` により、比較を使わずに結論が得られる。 -/
 theorem stable {A : Type} [CommRing A] [Algebra ℤ A] {a b : Raw (smaller plan) A}
     {l : Label (smaller plan) A a.index b.index} (_ : Matches (selected plan) a b l)
     (ha : units a) (hb : units b) : valid (smaller plan) a ↔ valid (smaller plan) b :=
