@@ -1518,5 +1518,28 @@ import Formal.SHIGURE.Part5.Geometry.RootJacobian
 import Formal.SHIGURE.Part5.Geometry.RootKernel
 import Formal.SHIGURE.Part5.Geometry.RootLocal
 import Formal.SHIGURE.Part5.Geometry.RootUnique
+import Formal.SHIGURE.Part5.Geometry.EtaleAffine
+import Formal.SHIGURE.Part5.Geometry.EtaleChangePoint
+import Formal.SHIGURE.Part5.Geometry.EtaleConstant
+import Formal.SHIGURE.Part5.Geometry.EtaleContinuous
+import Formal.SHIGURE.Part5.Geometry.EtaleCover
+import Formal.SHIGURE.Part5.Geometry.EtaleEvaluate
+import Formal.SHIGURE.Part5.Geometry.EtaleGerm
+import Formal.SHIGURE.Part5.Geometry.EtaleHenselian
+import Formal.SHIGURE.Part5.Geometry.EtaleIdempotent
+import Formal.SHIGURE.Part5.Geometry.EtaleInverse
+import Formal.SHIGURE.Part5.Geometry.EtaleKan
+import Formal.SHIGURE.Part5.Geometry.EtaleLocal
+import Formal.SHIGURE.Part5.Geometry.EtaleLocalRing
+import Formal.SHIGURE.Part5.Geometry.EtaleLocally
+import Formal.SHIGURE.Part5.Geometry.EtalePoint
+import Formal.SHIGURE.Part5.Geometry.EtalePointTest
+import Formal.SHIGURE.Part5.Geometry.EtalePolynomial
+import Formal.SHIGURE.Part5.Geometry.EtaleRefine
+import Formal.SHIGURE.Part5.Geometry.EtaleSimpleRoot
+import Formal.SHIGURE.Part5.Geometry.EtaleStrict
+import Formal.SHIGURE.Part5.Geometry.EtaleUnits
+import Formal.SHIGURE.Part5.Geometry.EtaleAffineTest
+import Formal.SHIGURE.Part5.Geometry.EtaleSplitSet
 
 /-! # 第V部　輸送・比較・診断 -/
