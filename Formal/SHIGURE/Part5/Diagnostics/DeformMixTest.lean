@@ -21,8 +21,8 @@ variable {p q z : Stage.{u,v,s,t,j} D}
 open Example
 
 /-- 定理16.22 の三重出現を分割して復元する有限列。 -/
-def loop_series : Series.{0,0,0} supported (Division.pattern () supported).oldSupport :=
-  .cons loop_step (.cons loop_join (.nil _))
+def loopSeries : Series.{0,0,0} supported (Division.pattern () supported).oldSupport :=
+  .cons loopStep (.cons loopJoin (.nil _))
 
 /-- 定理16.22 の列の各段階で face 単調性が維持されることの検査。 -/
 theorem impossible_series : IsEmpty (Series.{0,0,0} supported unsupported) :=
@@ -37,7 +37,7 @@ def start : Stage.{0,0} data := ⟨diagram.cells,Unit,input,Set.univ⟩
 /-- 定理16.22 の細分。二つの Source を別々に読む。 -/
 def fine := start.finer id Function.surjective_id CoverExample.q rfl
 
-/-- 定理16.22 の細分後の可視ループを三つの出現ごとに再三角形化する。 -/
+/-- 定理16.22 の細分後の可視ループを分割し、一面内の三重出現を含む全4出現を再三角形化する。 -/
 def split : Basic.{0,0,0} fine.P.support
     (Division.support (false,false) fine.P.support) := .divide _ _
 

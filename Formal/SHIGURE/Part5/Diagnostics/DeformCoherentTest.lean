@@ -23,7 +23,7 @@ theorem loop_coherent :
   Both.Coherent.ident _
 
 /-- 定理16.22 の可換性の反例で使う零鎖写像。 -/
-def loop_zero : Chain loop loop ℤ where
+def loopZero : Chain loop loop ℤ where
   v := 0
   e := 0
   f := 0
@@ -33,7 +33,7 @@ def loop_zero : Chain loop loop ℤ where
 /-- 定理16.22 の空列の片端でのみ鎖を消すと可換性が破れる。 -/
 theorem loop_incoherent :
     ¬ (Strong.ident loop ℤ).both.Coherent (Strong.ident loop ℤ).both
-      loop_zero (Chain.ident loop ℤ) := by
+      loopZero (Chain.ident loop ℤ) := by
   intro h
   have e := congrArg (fun a : Chain loop loop ℤ => a.v (single () 1)) h.maps.1
   change single () (1 : ℤ) = 0 at e

@@ -19,16 +19,16 @@ variable {K L M : Cells.{u}} {Λ : Type r} [CommRing Λ]
 open Example
 
 /-- 定理16.22 の三重出現を分割する一歩。 -/
-def loop_step : Basic.{0,0,0} supported (Division.support () supported) :=
+def loopStep : Basic.{0,0,0} supported (Division.support () supported) :=
   .divide supported ()
 
 /-- 定理16.22 の分割したループを全出現から復元する一歩。 -/
-def loop_join : Basic.{0,0,0} (Division.support () supported)
+def loopJoin : Basic.{0,0,0} (Division.support () supported)
     (Division.pattern () supported).oldSupport := .join (Division.pattern () supported)
 
 /-- 定理16.22 の三重出現を復元する一歩を全支持で双対化する。 -/
-def loop_reverse :=
-  (loop_join.both ℤ (loop_step.mono supported_mono) Set.univ).pullEquiv
+def loopReverse :=
+  (loopJoin.both ℤ (loopStep.mono supported_mono) Set.univ).pullEquiv
 
 /-- 定理16.22 の単調なループから、辺だけが見える表への操作は存在しない。 -/
 theorem impossible_step : IsEmpty (Basic.{0,0,0} supported unsupported) :=
