@@ -532,5 +532,32 @@ import Formal.SHIGURE.Part5.Transport.ConstraintTest
 import Formal.SHIGURE.Part5.Transport.ConstraintValueTest
 import Formal.SHIGURE.Part5.Transport.ConstraintValues
 import Formal.SHIGURE.Part5.Transport.ConstraintVertex
+import Formal.SHIGURE.Part5.Transport.IntertwiningAction
+import Formal.SHIGURE.Part5.Transport.IntertwiningChart
+import Formal.SHIGURE.Part5.Transport.IntertwiningClosure
+import Formal.SHIGURE.Part5.Transport.IntertwiningCollapse
+import Formal.SHIGURE.Part5.Transport.IntertwiningComparisonTest
+import Formal.SHIGURE.Part5.Transport.IntertwiningComposition
+import Formal.SHIGURE.Part5.Transport.IntertwiningCompositionSingle
+import Formal.SHIGURE.Part5.Transport.IntertwiningFailure
+import Formal.SHIGURE.Part5.Transport.IntertwiningGraph
+import Formal.SHIGURE.Part5.Transport.IntertwiningGroupoid
+import Formal.SHIGURE.Part5.Transport.IntertwiningHidden
+import Formal.SHIGURE.Part5.Transport.IntertwiningIdentity
+import Formal.SHIGURE.Part5.Transport.IntertwiningIso
+import Formal.SHIGURE.Part5.Transport.IntertwiningMap
+import Formal.SHIGURE.Part5.Transport.IntertwiningMarks
+import Formal.SHIGURE.Part5.Transport.IntertwiningMaximal
+import Formal.SHIGURE.Part5.Transport.IntertwiningNormal
+import Formal.SHIGURE.Part5.Transport.IntertwiningPins
+import Formal.SHIGURE.Part5.Transport.IntertwiningQualified
+import Formal.SHIGURE.Part5.Transport.IntertwiningReading
+import Formal.SHIGURE.Part5.Transport.IntertwiningRecovery
+import Formal.SHIGURE.Part5.Transport.IntertwiningRestriction
+import Formal.SHIGURE.Part5.Transport.IntertwiningSign
+import Formal.SHIGURE.Part5.Transport.IntertwiningSquare
+import Formal.SHIGURE.Part5.Transport.IntertwiningUnitRestriction
+import Formal.SHIGURE.Part5.Transport.IntertwiningVertex
+import Formal.SHIGURE.Part5.Transport.IntertwiningWitness
 
 /-! # 第V部　輸送・比較・診断 -/
