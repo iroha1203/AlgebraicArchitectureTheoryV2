@@ -234,5 +234,32 @@ import Formal.SHIGURE.Part5.Transport.SetRelationTest
 import Formal.SHIGURE.Part5.Transport.SetRelations
 import Formal.SHIGURE.Part5.Transport.SetTerms
 import Formal.SHIGURE.Part5.Transport.SetUnit
+import Formal.SHIGURE.Part5.Transport.MixedApply
+import Formal.SHIGURE.Part5.Transport.MixedBase
+import Formal.SHIGURE.Part5.Transport.MixedCanonical
+import Formal.SHIGURE.Part5.Transport.MixedCoefficients
+import Formal.SHIGURE.Part5.Transport.MixedCoherence
+import Formal.SHIGURE.Part5.Transport.MixedComparison
+import Formal.SHIGURE.Part5.Transport.MixedCoordinates
+import Formal.SHIGURE.Part5.Transport.MixedDelta
+import Formal.SHIGURE.Part5.Transport.MixedExample
+import Formal.SHIGURE.Part5.Transport.MixedHorizontal
+import Formal.SHIGURE.Part5.Transport.MixedInterpretations
+import Formal.SHIGURE.Part5.Transport.MixedNames
+import Formal.SHIGURE.Part5.Transport.MixedOperation
+import Formal.SHIGURE.Part5.Transport.MixedPaste
+import Formal.SHIGURE.Part5.Transport.MixedPaths
+import Formal.SHIGURE.Part5.Transport.MixedRename
+import Formal.SHIGURE.Part5.Transport.MixedRenameSquare
+import Formal.SHIGURE.Part5.Transport.MixedScalar
+import Formal.SHIGURE.Part5.Transport.MixedScalarTriple
+import Formal.SHIGURE.Part5.Transport.MixedSign
+import Formal.SHIGURE.Part5.Transport.MixedSquare
+import Formal.SHIGURE.Part5.Transport.MixedTensor
+import Formal.SHIGURE.Part5.Transport.MixedTriple
+import Formal.SHIGURE.Part5.Transport.MixedUnit
+import Formal.SHIGURE.Part5.Transport.MixedUnitSquare
+import Formal.SHIGURE.Part5.Transport.MixedValues
+import Formal.SHIGURE.Part5.Transport.MixedWhisker
 
 /-! # 第V部　輸送・比較・診断 -/
