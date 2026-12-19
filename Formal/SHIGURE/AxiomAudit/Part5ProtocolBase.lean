@@ -5,10 +5,21 @@ import Formal.SHIGURE.Part5.Transport.ProtocolBaseCopy
 import Formal.SHIGURE.Part5.Transport.ProtocolBaseCopyCharts
 import Formal.SHIGURE.Part5.Transport.ProtocolBaseCopyComp
 import Formal.SHIGURE.Part5.Transport.ProtocolBaseCopyComparison
+import Formal.SHIGURE.Part5.Transport.ProtocolBaseCopyEnds
+import Formal.SHIGURE.Part5.Transport.ProtocolBaseCopyEndsTest
 import Formal.SHIGURE.Part5.Transport.ProtocolBaseCopyFailure
 import Formal.SHIGURE.Part5.Transport.ProtocolBaseCopyGlue
+import Formal.SHIGURE.Part5.Transport.ProtocolBaseCopyNonsplit
 import Formal.SHIGURE.Part5.Transport.ProtocolBaseCopyProtocol
 import Formal.SHIGURE.Part5.Transport.ProtocolBaseCopyRoutes
+import Formal.SHIGURE.Part5.Transport.ProtocolBaseCopySplit
+import Formal.SHIGURE.Part5.Transport.ProtocolBaseCopySplitFailure
+import Formal.SHIGURE.Part5.Transport.ProtocolBaseCopySplitFixed
+import Formal.SHIGURE.Part5.Transport.ProtocolBaseCopySplitIso
+import Formal.SHIGURE.Part5.Transport.ProtocolBaseCopySplitKeep
+import Formal.SHIGURE.Part5.Transport.ProtocolBaseCopySplitPull
+import Formal.SHIGURE.Part5.Transport.ProtocolBaseCopySplitSolutions
+import Formal.SHIGURE.Part5.Transport.ProtocolBaseCopySplitSquare
 import Formal.SHIGURE.Part5.Transport.ProtocolBaseFixed
 import Formal.SHIGURE.Part5.Transport.ProtocolBaseFixedIdentification
 import Formal.SHIGURE.Part5.Transport.ProtocolBaseFixedRecords
@@ -78,6 +89,14 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Transport.Execution.Marked.Change.Copy.mark_comp,
   SHIGURE.Transport.Execution.Marked.Change.Copy.value_id,
   SHIGURE.Transport.Execution.Marked.Change.Copy.mark_value_comp,
+  SHIGURE.Transport.Execution.Marked.Change.Copy.ends,
+  SHIGURE.Transport.Execution.Marked.Change.Copy.ends_unit,
+  SHIGURE.Transport.Execution.Marked.Change.Copy.ends_compose,
+  SHIGURE.Transport.Execution.Marked.Change.Copy.onCopies,
+  SHIGURE.Transport.Execution.Marked.Change.Copy.RealTest.allValues,
+  SHIGURE.Transport.Execution.Marked.Change.Copy.RealTest.witnessAt,
+  SHIGURE.Transport.Execution.Marked.Change.Copy.RealTest.positive,
+  SHIGURE.Transport.Execution.Marked.Change.Copy.RealTest.negative,
   SHIGURE.Transport.Execution.Marked.Change.Copy.Failure.base,
   SHIGURE.Transport.Execution.Marked.Change.Copy.Failure.pair,
   SHIGURE.Transport.Execution.Marked.Change.Copy.Failure.flip,
@@ -92,12 +111,57 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Transport.Execution.Marked.Change.Copy.restrict_glue,
   SHIGURE.Transport.Execution.Marked.Change.Copy.map_glue,
   SHIGURE.Transport.Execution.Marked.Change.Copy.separated,
+  SHIGURE.Transport.Execution.Marked.Change.Copy.RealTest.base,
+  SHIGURE.Transport.Execution.Marked.Change.Copy.RealTest.probe,
+  SHIGURE.Transport.Execution.Marked.Change.Copy.RealTest.no_point,
+  SHIGURE.Transport.Execution.Marked.Change.Copy.RealTest.lift,
+  SHIGURE.Transport.Execution.Marked.Change.Copy.RealTest.diagram,
+  SHIGURE.Transport.Execution.Marked.Change.Copy.RealTest.failure,
   SHIGURE.Transport.Execution.Marked.Change.Copy.solutions,
   SHIGURE.Transport.Execution.Marked.Change.Copy.mark_send,
   SHIGURE.Transport.Execution.Marked.Change.Copy.value,
   SHIGURE.Transport.Execution.Marked.Change.Copy.comparison_glue,
   SHIGURE.Transport.Execution.Marked.Change.Copy.observation_glue,
   SHIGURE.Transport.Execution.Marked.Change.Copy.solutionIso,
+  SHIGURE.Transport.Execution.Marked.Change.Copy.labels,
+  SHIGURE.Transport.Execution.Marked.Change.Copy.Chart,
+  SHIGURE.Transport.Execution.Marked.Change.Copy.split,
+  SHIGURE.Transport.Execution.Marked.Change.Copy.constantChart,
+  SHIGURE.Transport.Execution.Marked.Change.Copy.constant_split,
+  SHIGURE.Transport.Execution.Marked.Change.Copy.Failure.paths_flip,
+  SHIGURE.Transport.Execution.Marked.Change.Copy.Failure.split_loop,
+  SHIGURE.Transport.Execution.Marked.Change.Copy.Failure.split_not_full,
+  SHIGURE.Transport.Execution.Marked.Change.Copy.split_endpoint,
+  SHIGURE.Transport.Execution.Marked.Change.Copy.split_fixed,
+  SHIGURE.Transport.Execution.Marked.Change.Copy.fixed_across_split,
+  SHIGURE.Transport.Execution.Marked.Change.Copy.fixed_down_split,
+  SHIGURE.Transport.Execution.Marked.Change.Copy.Chart.ofIso,
+  SHIGURE.Transport.Execution.Marked.Change.Copy.split_isClosedUnderIsomorphisms,
+  SHIGURE.Transport.Execution.Marked.Change.Copy.split_iff_of_iso,
+  SHIGURE.Transport.Execution.Marked.Change.Copy.ends_iff_of_comparison,
+  SHIGURE.Transport.Execution.Marked.Change.Copy.onCopies_iff_of_comparison,
+  SHIGURE.Transport.Execution.Marked.Change.Copy.split_iff_fixed,
+  SHIGURE.Transport.Execution.Marked.Change.Copy.Chart.reindex,
+  SHIGURE.Transport.Execution.Marked.Change.Copy.split_reindex,
+  SHIGURE.Transport.Execution.Marked.Change.Copy.split_select,
+  SHIGURE.Transport.Execution.Marked.Change.Copy.ends_keep,
+  SHIGURE.Transport.Execution.Marked.Change.Copy.pullIso,
+  SHIGURE.Transport.Execution.Marked.Change.Copy.onPiece,
+  SHIGURE.Transport.Execution.Marked.Change.Copy.onPiece_app,
+  SHIGURE.Transport.Execution.Marked.Change.Copy.pasting,
+  SHIGURE.Transport.Execution.Marked.Change.Copy.pull_labels,
+  SHIGURE.Transport.Execution.Marked.Change.Copy.pull_observation,
+  SHIGURE.Transport.Execution.Marked.Change.Copy.Chart.change,
+  SHIGURE.Transport.Execution.Marked.Change.Copy.split_pull,
+  SHIGURE.Transport.Execution.Marked.Change.Copy.selectSplit,
+  SHIGURE.Transport.Execution.Marked.Change.Copy.modelsSplit,
+  SHIGURE.Transport.Execution.Marked.Change.Copy.ends_send,
+  SHIGURE.Transport.Execution.Marked.Change.Copy.keepSolutions,
+  SHIGURE.Transport.Execution.Marked.Change.Copy.pullSolutions,
+  SHIGURE.Transport.Execution.Marked.Change.Copy.fullIso,
+  SHIGURE.Transport.Execution.Marked.Change.Copy.keepPull,
+  SHIGURE.Transport.Execution.Marked.Change.Copy.pullKeep,
+  SHIGURE.Transport.Execution.Marked.Change.Copy.splitSolutionIso,
   SHIGURE.Transport.Execution.Marked.Change.diagramIso,
   SHIGURE.Transport.Execution.Marked.Change.fixed,
   SHIGURE.Transport.Execution.Marked.Change.fixed_app,
