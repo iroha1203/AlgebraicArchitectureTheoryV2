@@ -428,6 +428,7 @@ import Formal.SHIGURE.AxiomAudit.Part5Mate
 import Formal.SHIGURE.AxiomAudit.Part5Normalize
 import Formal.SHIGURE.AxiomAudit.Part5MateFree
 import Formal.SHIGURE.AxiomAudit.Part5Repair
+import Formal.SHIGURE.AxiomAudit.Part5Diagnostic
 import Formal.SHIGURE.AxiomAudit.Part6OccurrenceIdentity
 import Formal.SHIGURE.AxiomAudit.Part6ContextEquivalence
 import Formal.SHIGURE.AxiomAudit.Part6AuxiliaryAttributes
