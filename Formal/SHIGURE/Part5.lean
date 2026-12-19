@@ -1093,5 +1093,24 @@ import Formal.SHIGURE.Part5.Operations.CoverTest
 import Formal.SHIGURE.Part5.Operations.CoverTopology
 import Formal.SHIGURE.Part5.Operations.CoverTrivial
 import Formal.SHIGURE.Part5.Operations.CoverTwist
+import Formal.SHIGURE.Part5.Diagnostics.HodgeBase
+import Formal.SHIGURE.Part5.Diagnostics.HodgeClass
+import Formal.SHIGURE.Part5.Diagnostics.HodgeCoordinates
+import Formal.SHIGURE.Part5.Diagnostics.HodgeDecomposition
+import Formal.SHIGURE.Part5.Diagnostics.HodgeEquiv
+import Formal.SHIGURE.Part5.Diagnostics.HodgeInput
+import Formal.SHIGURE.Part5.Diagnostics.HodgeKernel
+import Formal.SHIGURE.Part5.Diagnostics.HodgeMinimum
+import Formal.SHIGURE.Part5.Diagnostics.HodgeResidual
+import Formal.SHIGURE.Part5.Diagnostics.HodgeShear
+import Formal.SHIGURE.Part5.Diagnostics.HodgeTest
+import Formal.SHIGURE.Part5.Diagnostics.HodgeTransport
+import Formal.SHIGURE.Part5.Diagnostics.HodgeTriadMinimum
+import Formal.SHIGURE.Part5.Diagnostics.HodgeTriadNorm
+import Formal.SHIGURE.Part5.Diagnostics.HodgeTriadProjection
+import Formal.SHIGURE.Part5.Diagnostics.HodgeTriadRead
+import Formal.SHIGURE.Part5.Diagnostics.HodgeTriadTest
+import Formal.SHIGURE.Part5.Diagnostics.HodgeTriangle
+import Formal.SHIGURE.Part5.Diagnostics.HodgeUnitary
 
 /-! # 第V部　輸送・比較・診断 -/
