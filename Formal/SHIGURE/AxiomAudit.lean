@@ -437,6 +437,7 @@ import Formal.SHIGURE.AxiomAudit.Part5Endpoint
 import Formal.SHIGURE.AxiomAudit.Part5Refinement
 import Formal.SHIGURE.AxiomAudit.Part5RefinementRename
 import Formal.SHIGURE.AxiomAudit.Part5ConeDefect
+import Formal.SHIGURE.AxiomAudit.Part5Period
 import Formal.SHIGURE.AxiomAudit.Part6OccurrenceIdentity
 import Formal.SHIGURE.AxiomAudit.Part6ContextEquivalence
 import Formal.SHIGURE.AxiomAudit.Part6AuxiliaryAttributes

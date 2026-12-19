@@ -919,5 +919,17 @@ import Formal.SHIGURE.Part5.Diagnostics.DefectNatural
 import Formal.SHIGURE.Part5.Diagnostics.DefectRepresentative
 import Formal.SHIGURE.Part5.Diagnostics.DefectSix
 import Formal.SHIGURE.Part5.Diagnostics.DefectSupport
+import Formal.SHIGURE.Part5.Diagnostics.PeriodAdjoint
+import Formal.SHIGURE.Part5.Diagnostics.PeriodChain
+import Formal.SHIGURE.Part5.Diagnostics.PeriodComparison
+import Formal.SHIGURE.Part5.Diagnostics.PeriodDual
+import Formal.SHIGURE.Part5.Diagnostics.PeriodExtension
+import Formal.SHIGURE.Part5.Diagnostics.PeriodKernel
+import Formal.SHIGURE.Part5.Diagnostics.PeriodPair
+import Formal.SHIGURE.Part5.Diagnostics.PeriodPerfect
+import Formal.SHIGURE.Part5.Diagnostics.PeriodPlane
+import Formal.SHIGURE.Part5.Diagnostics.PeriodPlaneSpan
+import Formal.SHIGURE.Part5.Diagnostics.PeriodSpan
+import Formal.SHIGURE.Part5.Diagnostics.PeriodTriangle
 
 /-! # 第V部　輸送・比較・診断 -/
