@@ -836,5 +836,20 @@ import Formal.SHIGURE.Part5.Transport.SectionFour
 import Formal.SHIGURE.Part5.Transport.SectionLift
 import Formal.SHIGURE.Part5.Transport.SectionOrder
 import Formal.SHIGURE.Part5.Transport.SectionProduct
+import Formal.SHIGURE.Part5.Transport.EndpointClass
+import Formal.SHIGURE.Part5.Transport.EndpointConj
+import Formal.SHIGURE.Part5.Transport.EndpointKernel
+import Formal.SHIGURE.Part5.Transport.EndpointMarked
+import Formal.SHIGURE.Part5.Transport.EndpointNormalization
+import Formal.SHIGURE.Part5.Transport.EndpointQuotient
+import Formal.SHIGURE.Part5.Transport.EndpointRelabel
+import Formal.SHIGURE.Part5.Transport.EndpointSix
+import Formal.SHIGURE.Part5.Transport.EndpointTest
+import Formal.SHIGURE.Part5.Transport.EndpointThree
+import Formal.SHIGURE.Part5.Transport.TagAction
+import Formal.SHIGURE.Part5.Transport.TagChange
+import Formal.SHIGURE.Part5.Transport.TagComponents
+import Formal.SHIGURE.Part5.Transport.TagModel
+import Formal.SHIGURE.Part5.Transport.TagNatural
 
 /-! # 第V部　輸送・比較・診断 -/
