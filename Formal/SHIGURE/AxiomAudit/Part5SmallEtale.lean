@@ -20,6 +20,8 @@ import Formal.SHIGURE.Part5.Geometry.EtaleRefine
 import Formal.SHIGURE.Part5.Geometry.EtaleSimpleRoot
 import Formal.SHIGURE.Part5.Geometry.EtaleStrict
 import Formal.SHIGURE.Part5.Geometry.EtaleUnits
+import Formal.SHIGURE.Part5.Geometry.EtaleAffineTest
+import Formal.SHIGURE.Part5.Geometry.EtaleSplitSet
 
 /-! # 補題D.1 の小エタールサイトと厳密局所環の公理監査 -/
 
@@ -137,7 +139,10 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.SmallEtale.lift_simple,
   SHIGURE.SmallEtale.strict_simple,
   SHIGURE.SmallEtale.residue_isSepClosed,
-  SHIGURE.SmallEtale.exists_unit
+  SHIGURE.SmallEtale.exists_unit,
+  SHIGURE.SmallEtale.not_affineNeighborhood_whole_sigma,
+  SHIGURE.SmallEtale.affineNeighborhood_sigma_component,
+  SHIGURE.SmallEtale.locallyConstantPresheaf_eq_splitSetPresheaf
 ]
 
 end SHIGURE.AxiomAudit.Part5SmallEtale

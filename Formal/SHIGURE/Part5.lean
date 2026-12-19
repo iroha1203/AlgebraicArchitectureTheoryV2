@@ -1539,5 +1539,7 @@ import Formal.SHIGURE.Part5.Geometry.EtaleRefine
 import Formal.SHIGURE.Part5.Geometry.EtaleSimpleRoot
 import Formal.SHIGURE.Part5.Geometry.EtaleStrict
 import Formal.SHIGURE.Part5.Geometry.EtaleUnits
+import Formal.SHIGURE.Part5.Geometry.EtaleAffineTest
+import Formal.SHIGURE.Part5.Geometry.EtaleSplitSet
 
 /-! # 第V部　輸送・比較・診断 -/
