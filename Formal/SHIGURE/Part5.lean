@@ -1161,5 +1161,22 @@ import Formal.SHIGURE.Part5.Diagnostics.DeformSupportTest
 import Formal.SHIGURE.Part5.Diagnostics.DeformTest
 import Formal.SHIGURE.Part5.Diagnostics.RenameChain
 import Formal.SHIGURE.Part5.Diagnostics.RenameTest
+import Formal.SHIGURE.Part5.Diagnostics.DivideApplication
+import Formal.SHIGURE.Part5.Diagnostics.DivideCells
+import Formal.SHIGURE.Part5.Diagnostics.DivideForward
+import Formal.SHIGURE.Part5.Diagnostics.DivideInverseTest
+import Formal.SHIGURE.Part5.Diagnostics.DivideNames
+import Formal.SHIGURE.Part5.Diagnostics.DivideOccurrence
+import Formal.SHIGURE.Part5.Diagnostics.DivideOldSupport
+import Formal.SHIGURE.Part5.Diagnostics.DividePattern
+import Formal.SHIGURE.Part5.Diagnostics.DivideRecover
+import Formal.SHIGURE.Part5.Diagnostics.DivideRename
+import Formal.SHIGURE.Part5.Diagnostics.DivideRetract
+import Formal.SHIGURE.Part5.Diagnostics.DivideSection
+import Formal.SHIGURE.Part5.Diagnostics.DivideSectionSupport
+import Formal.SHIGURE.Part5.Diagnostics.DivideStrong
+import Formal.SHIGURE.Part5.Diagnostics.DivideSupport
+import Formal.SHIGURE.Part5.Diagnostics.DivideSupported
+import Formal.SHIGURE.Part5.Diagnostics.DivideTest
 
 /-! # 第V部　輸送・比較・診断 -/
