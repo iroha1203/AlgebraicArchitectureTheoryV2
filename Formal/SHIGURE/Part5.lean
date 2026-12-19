@@ -1415,5 +1415,18 @@ import Formal.SHIGURE.Part5.Arithmetic.PeriodReal
 import Formal.SHIGURE.Part5.Arithmetic.PeriodSeparate
 import Formal.SHIGURE.Part5.Arithmetic.PeriodTest
 import Formal.SHIGURE.Part5.Arithmetic.PeriodTriangleBound
+import Formal.SHIGURE.Part5.Arithmetic.IntegerAffine
+import Formal.SHIGURE.Part5.Arithmetic.IntegerAffineDouble
+import Formal.SHIGURE.Part5.Arithmetic.IntegerAffineKernel
+import Formal.SHIGURE.Part5.Arithmetic.IntegerComparison
+import Formal.SHIGURE.Part5.Arithmetic.IntegerCoordinates
+import Formal.SHIGURE.Part5.Arithmetic.IntegerDifferential
+import Formal.SHIGURE.Part5.Arithmetic.IntegerDoubleMap
+import Formal.SHIGURE.Part5.Arithmetic.IntegerFrame
+import Formal.SHIGURE.Part5.Arithmetic.IntegerLaw
+import Formal.SHIGURE.Part5.Arithmetic.IntegerLayout
+import Formal.SHIGURE.Part5.Arithmetic.IntegerLoops
+import Formal.SHIGURE.Part5.Arithmetic.IntegerSolution
+import Formal.SHIGURE.Part5.Arithmetic.IntegerTransport
 
 /-! # 第V部　輸送・比較・診断 -/
