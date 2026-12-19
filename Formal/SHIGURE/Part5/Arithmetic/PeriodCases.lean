@@ -5,7 +5,7 @@ import Formal.SHIGURE.Part5.Arithmetic.PeriodBound
 
 ## Implementation notes
 
-非空基底では基底元の非零性を整数の段階で取り出す。空基底では射影格子の全格子性を使って、整数閉元の消滅を実調和空間全体に拡張する。
+非空基底では基底元の非零性を整数の段階で取り出す。空基底では、各整数閉元の調和射影が零になることと射影格子の全格子性から、実調和空間が零であることを導く。
 -/
 
 open CategoryTheory Module
