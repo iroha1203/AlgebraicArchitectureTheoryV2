@@ -897,5 +897,27 @@ import Formal.SHIGURE.Part5.Diagnostics.OrderedTupleCompare
 import Formal.SHIGURE.Part5.Diagnostics.OrderedTupleExample
 import Formal.SHIGURE.Part5.Diagnostics.OrderedTupleSupport
 import Formal.SHIGURE.Part5.Diagnostics.OrderedWitness
+import Formal.SHIGURE.Part5.Diagnostics.ConeComparison
+import Formal.SHIGURE.Part5.Diagnostics.ConeCoordinates
+import Formal.SHIGURE.Part5.Diagnostics.ConeDelta
+import Formal.SHIGURE.Part5.Diagnostics.ConeLong
+import Formal.SHIGURE.Part5.Diagnostics.ConeLow
+import Formal.SHIGURE.Part5.Diagnostics.ConeProduct
+import Formal.SHIGURE.Part5.Diagnostics.ConeSequence
+import Formal.SHIGURE.Part5.Diagnostics.ConeShorten
+import Formal.SHIGURE.Part5.Diagnostics.ConeTest
+import Formal.SHIGURE.Part5.Diagnostics.DefectComparison
+import Formal.SHIGURE.Part5.Diagnostics.DefectDimension
+import Formal.SHIGURE.Part5.Diagnostics.DefectExact
+import Formal.SHIGURE.Part5.Diagnostics.DefectExample
+import Formal.SHIGURE.Part5.Diagnostics.DefectExampleRank
+import Formal.SHIGURE.Part5.Diagnostics.DefectFinite
+import Formal.SHIGURE.Part5.Diagnostics.DefectInduced
+import Formal.SHIGURE.Part5.Diagnostics.DefectIso
+import Formal.SHIGURE.Part5.Diagnostics.DefectLabels
+import Formal.SHIGURE.Part5.Diagnostics.DefectNatural
+import Formal.SHIGURE.Part5.Diagnostics.DefectRepresentative
+import Formal.SHIGURE.Part5.Diagnostics.DefectSix
+import Formal.SHIGURE.Part5.Diagnostics.DefectSupport
 
 /-! # 第V部　輸送・比較・診断 -/
