@@ -777,5 +777,23 @@ import Formal.SHIGURE.Part5.Arithmetic.RepairPolynomial
 import Formal.SHIGURE.Part5.Arithmetic.RepairRational
 import Formal.SHIGURE.Part5.Arithmetic.RepairSolution
 import Formal.SHIGURE.Part5.Arithmetic.RepairTest
+import Formal.SHIGURE.Part5.Diagnostics.CellComplex
+import Formal.SHIGURE.Part5.Diagnostics.CellDual
+import Formal.SHIGURE.Part5.Diagnostics.CellExample
+import Formal.SHIGURE.Part5.Diagnostics.CellHomology
+import Formal.SHIGURE.Part5.Diagnostics.Cells
+import Formal.SHIGURE.Part5.Diagnostics.CoverCells
+import Formal.SHIGURE.Part5.Diagnostics.CoverCellsExample
+import Formal.SHIGURE.Part5.Diagnostics.Family
+import Formal.SHIGURE.Part5.Diagnostics.FamilyMap
+import Formal.SHIGURE.Part5.Diagnostics.FamilySum
+import Formal.SHIGURE.Part5.Diagnostics.LawApplication
+import Formal.SHIGURE.Part5.Diagnostics.LawDescent
+import Formal.SHIGURE.Part5.Diagnostics.LawFamily
+import Formal.SHIGURE.Part5.Diagnostics.LawRead
+import Formal.SHIGURE.Part5.Diagnostics.LawSum
+import Formal.SHIGURE.Part5.Diagnostics.Three
+import Formal.SHIGURE.Part5.Diagnostics.ThreeMap
+import Formal.SHIGURE.Part5.Diagnostics.Visible
 
 /-! # 第V部　輸送・比較・診断 -/
