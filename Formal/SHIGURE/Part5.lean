@@ -1352,5 +1352,31 @@ import Formal.SHIGURE.Part5.Arithmetic.LatticeSaturated
 import Formal.SHIGURE.Part5.Arithmetic.LatticeSmith
 import Formal.SHIGURE.Part5.Arithmetic.LatticeTest
 import Formal.SHIGURE.Part5.Arithmetic.LatticeVolume
+import Formal.SHIGURE.Part5.Arithmetic.IntegralClass
+import Formal.SHIGURE.Part5.Arithmetic.IntegralCycles
+import Formal.SHIGURE.Part5.Arithmetic.IntegralLattice
+import Formal.SHIGURE.Part5.Arithmetic.IntegralMap
+import Formal.SHIGURE.Part5.Arithmetic.IntegralQuotient
+import Formal.SHIGURE.Part5.Arithmetic.IntegralSat
+import Formal.SHIGURE.Part5.Arithmetic.IntegralStandard
+import Formal.SHIGURE.Part5.Arithmetic.IntegralTorsion
+import Formal.SHIGURE.Part5.Arithmetic.IntegralVolume
+import Formal.SHIGURE.Part5.Arithmetic.LatticeHarmonic
+import Formal.SHIGURE.Part5.Arithmetic.LatticeIntegral
+import Formal.SHIGURE.Part5.Arithmetic.LatticeIntersection
+import Formal.SHIGURE.Part5.Arithmetic.LatticeKernel
+import Formal.SHIGURE.Part5.Arithmetic.LatticeQuotient
+import Formal.SHIGURE.Part5.Arithmetic.LatticeSection
+import Formal.SHIGURE.Part5.Arithmetic.Spectral
+import Formal.SHIGURE.Part5.Arithmetic.SpectralGram
+import Formal.SHIGURE.Part5.Arithmetic.SpectralImage
+import Formal.SHIGURE.Part5.Arithmetic.SpectralLaplacian
+import Formal.SHIGURE.Part5.Arithmetic.SpectralMul
+import Formal.SHIGURE.Part5.Arithmetic.SpectralPos
+import Formal.SHIGURE.Part5.Arithmetic.SpectralRestrict
+import Formal.SHIGURE.Part5.Arithmetic.SpectralStandard
+import Formal.SHIGURE.Part5.Arithmetic.SpectralSum
+import Formal.SHIGURE.Part5.Arithmetic.SpectralTest
+import Formal.SHIGURE.Part5.Arithmetic.SpectralVolume
 
 /-! # 第V部　輸送・比較・診断 -/
