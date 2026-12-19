@@ -64,8 +64,8 @@ theorem baseId_natural {x y : Admitted d O P} (a : x ⟶ y) :
     (meaning d (O ⋙ pull f) Q).map ((baseReading f η d O).admitted.map a) ≫
       (baseId f η d O y).hom =
     (baseId f η d O x).hom ≫ (mapChanges (pullModel f d O)).map ((meaning d O P).map a) := by
-  rw [base_naturality]
-  exact (Category.comp_id _).trans (Category.id_comp _).symm
+  simp only [baseId, Iso.refl_hom, Category.comp_id, Category.id_comp]
+  exact base_naturality f η d O a
 
 /-- 係数変更後の意味射は各端の加群層を引き戻したもの。 -/
 def baseEndpoints :

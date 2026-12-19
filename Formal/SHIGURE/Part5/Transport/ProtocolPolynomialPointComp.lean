@@ -44,17 +44,22 @@ private theorem sectionPull_comp (f : Y ⟶ X) (k : Z ⟶ Y) {M : X.Modules}
 
 variable {q : T ⟶ X} {p : S ⟶ X} {r : R ⟶ X}
 
+/-- 三角形の比較を加える前に、切断の逆像から構造射の比較を分ける。 -/
+private theorem pull_formula (a : S ⟶ T) (E : X.Modules) (x : ModulePoint E q) :
+    modulePointPullback q a E x = sectionPull a x ≫ (Scheme.Modules.pullbackComp a q).hom.app E :=
+  (Category.assoc (unitModulePullbackIso a).inv ((Scheme.Modules.pullback a).map x)
+    ((Scheme.Modules.pullbackComp a q).hom.app E)).symm
+
 /-- 相対テストでの引き戻しを切断の逆像と三角形の比較に分解する。 -/
 private theorem point_formula (t : Over.mk p ⟶ Over.mk q) (E : X.Modules) (x : ModulePoint E q) :
     modulePointPullbackOver t E x =
       sectionPull t.left x ≫ (Scheme.Modules.pullbackComp t.left q).hom.app E ≫
         (Scheme.Modules.pullbackCongr (Over.w t)).hom.app E := by
-  let a := (unitModulePullbackIso t.left).inv
-  let b := (Scheme.Modules.pullback t.left).map x
-  let c := (Scheme.Modules.pullbackComp t.left q).hom.app E
-  let m := (Scheme.Modules.pullbackCongr (Over.w t)).hom.app E
-  change (a ≫ b ≫ c) ≫ m = (a ≫ b) ≫ c ≫ m
-  rw [Category.assoc,Category.assoc,Category.assoc]
+  obtain ⟨a,ha,rfl⟩ := Over.homMk_surjective t
+  change S ⟶ T at a
+  change a ≫ q = p at ha
+  subst p
+  exact (congrArg (fun h => h ≫ 𝟙 _) (pull_formula a E x)).trans (Category.assoc _ _ _)
 
 /-- 構成14.10b の印の合成で、二つの相対テストの三角形を貼り合わせる。 -/
 theorem point_comp (t : Over.mk p ⟶ Over.mk q) (l : Over.mk r ⟶ Over.mk p)

@@ -59,8 +59,8 @@ theorem piece_natural (O : Paths V ⥤ Carrier X) {x y : Core (Model d O)} (h : 
     ((pullModel f d O).core ⋙ (Piece.take d (O ⋙ pull f) i).core).map h ≫
       (pieceId f d i O y).hom =
     (pieceId f d i O x).hom ≫ ((Piece.take d O i).core ⋙ (Piece.change f (i ⋙ O)).core).map h := by
-  rw [piece_map]
-  exact (Category.comp_id _).trans (Category.id_comp _).symm
+  simp only [pieceId, Iso.refl_hom, Category.comp_id, Category.id_comp]
+  exact piece_map f d i O h
 
 /-- 線形同型の制限と係数変更を意味圏で比較する。 -/
 def pieceIso (O : Paths V ⥤ Carrier X) :
