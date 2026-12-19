@@ -53,4 +53,8 @@ theorem comp_id (f : X ⟶ Y) :
   rw [canonical_congr adj (Category.comp_id f),canonical_right (adj f),before (adj f)]
   simp only [canonical_trans]
 
+/-- 混合底の合成比較を引き戻しの合成により計算する。 -/
+theorem comp_eq_canonical (f : X ⟶ Y) (g : Y ⟶ Z) : comp f g =
+    canonical ((adj f).comp (adj g)) (adj (f ≫ g)) (pull_comp f g) := rfl
+
 end SHIGURE.Transport.Multilinear.Mixed.Base

@@ -22,7 +22,7 @@ variable {k : Type u} [CommRing k] {P Q : SemanticChanges.TensorTheory.Presentat
     (p : SingleOutput P) (q : SingleOutput Q) {A B : CommAlgCat.{u} k} (b : A ⟶ B)
 
 /-- 引き戻した単位の終域の同定。 -/
-theorem unitTarget (M : Models Q A) :
+theorem unit_target_eq (M : Models Q A) :
     (restriction P b p).obj
           ((coefficientChange P b).obj ((modelPullback i A).obj M)) =
           (modelPullback i A).obj ((restriction Q b q).obj ((coefficientChange Q b).obj M)) :=
@@ -33,13 +33,13 @@ theorem unitTarget (M : Models Q A) :
 theorem pull_unit (M : Models Q A) :
     (modelPullback i A).map ((adjunction Q q b).unit.app M) =
       (adjunction P p b).unit.app ((modelPullback i A).obj M) ≫
-        eqToHom (unitTarget i p q b M) := by
+        eqToHom (unit_target_eq i p q b M) := by
   apply ObjectProperty.hom_ext
   apply TensorStructure.Hom.ext
   funext s
   apply LinearMap.ext
   intro x
-  exact (transport (unitTarget i p q b M) s
+  exact (transport (unit_target_eq i p q b M) s
     (((adjunction P p b).unit.app ((modelPullback i A).obj M)).hom.onSort s x)
     (((modelPullback i A).map ((adjunction Q q b).unit.app M)).hom.onSort s x) HEq.rfl).symm
 
@@ -51,7 +51,7 @@ theorem rename_square :
         ((adjunction P p b).comp (renameAdj i v l r B)) (square i p q b).symm := by
   exact inverse_square (cancel i v l A) (cancel v i r A) (cancel i v l B) (cancel v i r B)
     (adjunction P p b) (adjunction Q q b) (model_coefficient_square v b)
-    (square i p q b) (unitTarget i p q b) (pull_unit i p q b)
+    (square i p q b) (unit_target_eq i p q b) (pull_unit i p q b)
 
 /-- 標準座標での比較は、木の商の比較を再添字づけで表示したものになる。 -/
 theorem reindex_delta :
@@ -59,7 +59,7 @@ theorem reindex_delta :
       eqToIso (model_coefficient_square v b) =
     delta i p q b ≪≫ Functor.isoWhiskerLeft (coefficientChange P b) (reindex i v l r B q) := by
   rw [rename_square i v l r p q b,delta_eq]
-  unfold mixed reindex
+  simp only [mixed_eq,reindex_eq_canonical]
   rw [before (adjunction P p b),after _ _ _ (adjunction Q q b),canonical_trans,canonical_trans]
 
 end SHIGURE.Transport.Multilinear.Mixed

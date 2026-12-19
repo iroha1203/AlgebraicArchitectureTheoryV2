@@ -71,4 +71,10 @@ theorem coordinate_tmul (M : Models P A) (s) (x : Y M s) (r : B) :
   rw [tensor_interchange_onSort]
   rfl
 
+/-- 座標の正方形を標準座標の同型の共役で表す。 -/
+theorem coordinateSquare_eq : coordinateSquare v b Y t Z u =
+    (Functor.isoWhiskerRight (coordinates v Y t) (coefficientChange Q b)).symm ≪≫
+      eqToIso (model_coefficient_square v b) ≪≫
+      Functor.isoWhiskerLeft (coefficientChange P b) (coordinates v Z u) := rfl
+
 end SHIGURE.Transport.Multilinear.Mixed

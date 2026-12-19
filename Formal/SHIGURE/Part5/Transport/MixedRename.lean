@@ -51,4 +51,8 @@ def renameAdj : modelPullback v A ⊣ modelPullback i A :=
 def reindex (q : SingleOutput Q) : Relative.left i q A ≅ modelPullback v A :=
   canonical (Relative.adjunction i q A) (renameAdj i v l r A) rfl
 
+/-- 再添字づけを逆関手による随伴の比較として計算する。 -/
+theorem reindex_eq_canonical (q : SingleOutput Q) : reindex i v l r A q =
+    canonical (Relative.adjunction i q A) (renameAdj i v l r A) rfl := rfl
+
 end SHIGURE.Transport.Multilinear.Mixed

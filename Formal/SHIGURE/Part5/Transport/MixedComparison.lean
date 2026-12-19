@@ -66,4 +66,13 @@ def compose (c : B ⟶ C) :
   canonical ((mixed i q b).comp (mixed j w c)) (mixed (j.comp i) w (b ≫ c))
     (right_comp i j q w b c)
 
+/-- 混合随伴は解釈の随伴とスカラー拡張の随伴の合成に等しい。 -/
+theorem mixed_eq : mixed i q b =
+    (Relative.adjunction i q A).comp (adjunction Q q b) := rfl
+
+/-- 二つの混合射をまとめる比較は、右随伴の合成に付随する標準比較。 -/
+theorem compose_eq_canonical (c : B ⟶ C) : compose i j q w b c =
+    canonical ((mixed i q b).comp (mixed j w c)) (mixed (j.comp i) w (b ≫ c))
+      (right_comp i j q w b c) := rfl
+
 end SHIGURE.Transport.Multilinear.Mixed

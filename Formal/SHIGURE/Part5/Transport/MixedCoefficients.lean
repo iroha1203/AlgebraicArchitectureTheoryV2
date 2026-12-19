@@ -38,7 +38,7 @@ theorem delta_tower (c : B ⟶ C) :
   let n := adjunction Q q b
   let o := adjunction Q q c
   rw [scalar_comp Q q,scalar_comp P p,delta_eq,delta_eq,delta_eq]
-  unfold mixed
+  simp only [mixed_eq]
   rw [canonical_assoc a n o,canonical_assoc l d o,canonical_assoc l m e,
     canonical_symm,before a,after _ _ _ o,before l,after _ _ _ e]
   simp only [a,d,e,l,m,n,o,canonical_trans]
@@ -52,7 +52,7 @@ theorem delta_id (A : CommAlgCat.{u} k) :
       Functor.rightUnitor (Relative.left i q A) := by
   let a := Relative.adjunction i q A
   rw [scalar_id P p,scalar_id Q q,delta_eq]
-  unfold mixed
+  simp only [mixed_eq]
   rw [canonical_right a,canonical_left a,before a,after _ _ _ a]
   simp only [a,canonical_trans]
 

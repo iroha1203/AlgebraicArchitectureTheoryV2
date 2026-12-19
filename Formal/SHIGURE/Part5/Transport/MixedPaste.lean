@@ -45,9 +45,9 @@ theorem compose_eq (c : B ⟶ C) :
   let k' := adjunction W w c
   let d := Relative.adjunction j w A
   let e := adjunction W w b
-  unfold compose
+  rw [compose_eq_canonical]
   rw [delta_eq,composite_eq,scalar_comp W w]
-  unfold mixed
+  simp only [mixed_eq]
   rw [canonical_assoc (f.comp g) h k',canonical_assoc f g h,canonical_assoc f d e,
     canonical_assoc (f.comp d) e k',canonical_symm,canonical_symm,canonical_symm,
     before f,after _ _ _ k',after _ _ _ k',after _ _ _ k',after _ _ _ (e.comp k'),

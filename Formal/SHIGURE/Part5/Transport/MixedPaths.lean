@@ -32,7 +32,8 @@ theorem represented_comp (X Y Z : Base k)
       Functor.isoWhiskerLeft (push (arrow X Y i b)) (represented Y Z j c) ≪≫
       comp (arrow X Y i b) (arrow Y Z j c) =
     compose i j Y.1.property Z.1.property b c ≪≫ represented X Z (j.comp i) (b ≫ c) := by
-  unfold represented comp compose
+  unfold represented
+  rw [comp_eq_canonical,compose_eq_canonical]
   rw [← Iso.trans_assoc,canonical_horizontal,canonical_trans,canonical_trans]
   rfl
 
@@ -46,7 +47,8 @@ theorem squareIso_eq (p : X ⟶ Y) (s : Y ⟶ W) (q : X ⟶ Z) (t : Z ⟶ W)
     (e : p ≫ s = q ≫ t) :
     squareIso p s q t e = canonical ((adj p).comp (adj s)) ((adj q).comp (adj t))
       ((pull_comp p s).trans ((congrArg pull e).trans (pull_comp q t).symm)) := by
-  unfold squareIso comp
+  unfold squareIso
+  rw [comp_eq_canonical,comp_eq_canonical]
   rw [canonical_congr adj e,canonical_symm,canonical_trans,canonical_trans]
 
 end SHIGURE.Transport.Multilinear.Mixed.Base

@@ -39,7 +39,7 @@ theorem injective :
 theorem unit_one :
     ((mixed same Constant.allowed Constant.rational).unit.app source).hom.onSort false (1 : ℚ) =
       (1 : ℚ) ⊗ₜ[ℤ] Relative.image same source false (1 : ℚ) := by
-  unfold mixed
+  simp only [mixed_eq]
   rw [Adjunction.comp_unit_app]
   rfl
 

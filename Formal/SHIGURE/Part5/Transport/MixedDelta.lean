@@ -31,7 +31,7 @@ theorem mixed_apply {F : Models P A ⥤ Models Q B} {G : Models Q B ⥤ Models P
   letI : Algebra A B := b.hom.toRingHom.toAlgebra
   have h := canonical_comp_apply (Relative.adjunction i q A) (adjunction Q q b) d e M s x y hy
   rw [pull_map,pull_map,Relative.unit_apply] at h
-  unfold mixed
+  simp only [mixed_eq]
   exact h
 
 /-- 係数を先に拡張する合成随伴の単位。 -/

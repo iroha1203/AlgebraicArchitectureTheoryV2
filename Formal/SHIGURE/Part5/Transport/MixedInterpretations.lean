@@ -40,7 +40,7 @@ theorem delta_composite :
   let m := adjunction Q q b
   let n := adjunction W w b
   rw [composite_eq,composite_eq,delta_eq,delta_eq,delta_eq]
-  unfold mixed
+  simp only [mixed_eq]
   rw [canonical_assoc a d n,canonical_assoc a m d',canonical_assoc l a' d',
     canonical_symm,canonical_symm,after _ _ _ n,before l,before a,after _ _ _ d']
   simp only [a,d,a',d',l,m,n,canonical_trans]
@@ -54,7 +54,7 @@ theorem delta_identity :
       Functor.leftUnitor (coefficientChange P b) := by
   let l := adjunction P p b
   rw [identity_eq,identity_eq,delta_eq]
-  unfold mixed
+  simp only [mixed_eq]
   rw [canonical_right l,canonical_left l,before l,after _ _ _ l]
   simp only [l,canonical_trans]
 

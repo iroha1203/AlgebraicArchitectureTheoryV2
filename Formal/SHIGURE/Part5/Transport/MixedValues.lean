@@ -23,7 +23,7 @@ variable {k : Type u} [CommRing k] {P Q W : SemanticChanges.TensorTheory.Present
 /-- 右随伴の交換は各 sort で元を変えない。 -/
 theorem exchange_apply (M : Models Q B) (s) (x : M.obj.carrier (i.onSort s)) :
     ((exchange i p q b).hom.app M).hom.onSort s x = x := by
-  rw [exchange,eqToIso.hom,eqToHom_app]
+  rw [exchange_eq,eqToIso.hom,eqToHom_app]
   exact transport (Functor.congr_obj (square i p q b) M) s x x HEq.rfl
 
 /-- 混合随伴の単位は 1 を付けた葉である。 -/
@@ -32,7 +32,7 @@ theorem mixed_unit (M : Models P A) (s) (x : M.obj.carrier s) :
     ((mixed i q b).unit.app M).hom.onSort s x =
       (1 : B) ⊗ₜ[A] Relative.image i M s x := by
   letI : Algebra A B := b.hom.toRingHom.toAlgebra
-  unfold mixed
+  simp only [mixed_eq]
   rw [Adjunction.comp_unit_app]
   rfl
 

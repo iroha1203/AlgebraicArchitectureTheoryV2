@@ -38,7 +38,7 @@ theorem coordinate_delta :
       coordinateSquare v b Y t Z u =
     delta i p q b ≪≫ Functor.isoWhiskerLeft (coefficientChange P b) (reindex i v l r B q) ≪≫
       Functor.isoWhiskerLeft (coefficientChange P b) (coordinates v Z u) := by
-  unfold coordinateSquare
+  rw [coordinateSquare_eq]
   rw [← Iso.trans_assoc (Functor.isoWhiskerRight (coordinates v Y t) _),
     Iso.self_symm_id,Iso.refl_trans,← Iso.trans_assoc,reindex_delta,Iso.trans_assoc]
 

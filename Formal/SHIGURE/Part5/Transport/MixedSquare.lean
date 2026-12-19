@@ -89,4 +89,7 @@ def exchange :
     modelPullback i B ⋙ restriction P b p ≅ restriction Q b q ⋙ modelPullback i A :=
   eqToIso (square i p q b)
 
+/-- 交換の自然同型は関手の等式による輸送である。 -/
+theorem exchange_eq : exchange i p q b = eqToIso (square i p q b) := rfl
+
 end SHIGURE.Transport.Multilinear.Mixed
