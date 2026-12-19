@@ -1,5 +1,4 @@
 import Formal.SHIGURE.Part5.Transport.ConstraintLedger
-import Mathlib.Data.ZMod.Basic
 
 /-!
 # 構成14.10c　公開量を固定した台帳の評価と条件付き解
@@ -137,19 +136,5 @@ theorem mapConditional_id (x : Conditional R) : mapConditional (RingHom.id R) x 
 /-- 構成14.10c の合成環射による条件付き解の輸送。 -/
 theorem mapConditional_comp (β : R →+* S) (γ : S →+* T) (x : Conditional R) :
     mapConditional (γ.comp β) x = mapConditional γ (mapConditional β x) := rfl
-
-/-- 構成14.10c の保存の例。整数上の圧縮係数 3 の解を標数 2 で実際に評価する。 -/
-theorem modTwo_preserves :
-    evaluation (mapConditional (Int.castRingHom (ZMod 2))
-      ⟨split (0 : ℤ) 3, rfl⟩).val = (0, 1) := by
-  rw [evaluation_mapConditional]
-  exact Prod.ext rfl (show Int.castRingHom (ZMod 2) (3 : ℤ) = 1 by decide)
-
-/-- 構成14.10c の反映の失敗。更新係数 2 は整数上で非零だが標数 2 で消える。 -/
-theorem modTwo_not_reflects :
-    evaluation (split (2 : ℤ) 3) ∉ V ℤ ∧
-      evaluation (mapFixed (Int.castRingHom (ZMod 2)) (split (2 : ℤ) 3)) ∈ V (ZMod 2) := by
-  rw [mapFixed_split, evaluation_split_mem_V_iff, evaluation_split_mem_V_iff]
-  decide
 
 end SHIGURE.Transport.Constraint.Ledger
