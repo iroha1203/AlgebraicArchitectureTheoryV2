@@ -433,6 +433,7 @@ import Formal.SHIGURE.AxiomAudit.Part5Lift
 import Formal.SHIGURE.AxiomAudit.Part5Marked
 import Formal.SHIGURE.AxiomAudit.Part5CellMap
 import Formal.SHIGURE.AxiomAudit.Part5AllLifts
+import Formal.SHIGURE.AxiomAudit.Part5Endpoint
 import Formal.SHIGURE.AxiomAudit.Part6OccurrenceIdentity
 import Formal.SHIGURE.AxiomAudit.Part6ContextEquivalence
 import Formal.SHIGURE.AxiomAudit.Part6AuxiliaryAttributes
