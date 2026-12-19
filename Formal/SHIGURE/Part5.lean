@@ -1299,5 +1299,20 @@ import Formal.SHIGURE.Part5.Diagnostics.SplitTest
 import Formal.SHIGURE.Part5.Diagnostics.Tuples
 import Formal.SHIGURE.Part5.Diagnostics.TuplesRoot
 import Formal.SHIGURE.Part5.Diagnostics.TuplesTest
+import Formal.SHIGURE.Part5.Arithmetic.Based
+import Formal.SHIGURE.Part5.Arithmetic.BasedBound
+import Formal.SHIGURE.Part5.Arithmetic.BasedChange
+import Formal.SHIGURE.Part5.Arithmetic.BasedHarmonic
+import Formal.SHIGURE.Part5.Arithmetic.BasedMinimum
+import Formal.SHIGURE.Part5.Arithmetic.BasedRepair
+import Formal.SHIGURE.Part5.Arithmetic.BasedTensor
+import Formal.SHIGURE.Part5.Arithmetic.BasedTest
+import Formal.SHIGURE.Part5.Arithmetic.BasedTorsion
+import Formal.SHIGURE.Part5.Arithmetic.RepairMinimum
+import Formal.SHIGURE.Part5.Arithmetic.RepairPair
+import Formal.SHIGURE.Part5.Arithmetic.RepairRank
+import Formal.SHIGURE.Part5.Arithmetic.RepairSign
+import Formal.SHIGURE.Part5.Arithmetic.RepairSpectrum
+import Formal.SHIGURE.Part5.Arithmetic.RepairTranspose
 
 /-! # 第V部　輸送・比較・診断 -/
