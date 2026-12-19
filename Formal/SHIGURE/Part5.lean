@@ -851,5 +851,24 @@ import Formal.SHIGURE.Part5.Transport.TagChange
 import Formal.SHIGURE.Part5.Transport.TagComponents
 import Formal.SHIGURE.Part5.Transport.TagModel
 import Formal.SHIGURE.Part5.Transport.TagNatural
+import Formal.SHIGURE.Part5.Diagnostics.OrderedCells
+import Formal.SHIGURE.Part5.Diagnostics.OrderedComp
+import Formal.SHIGURE.Part5.Diagnostics.OrderedComparison
+import Formal.SHIGURE.Part5.Diagnostics.OrderedCompatible
+import Formal.SHIGURE.Part5.Diagnostics.OrderedExample
+import Formal.SHIGURE.Part5.Diagnostics.OrderedInput
+import Formal.SHIGURE.Part5.Diagnostics.OrderedLayers
+import Formal.SHIGURE.Part5.Diagnostics.OrderedPair
+import Formal.SHIGURE.Part5.Diagnostics.OrderedProjection
+import Formal.SHIGURE.Part5.Diagnostics.OrderedReadExample
+import Formal.SHIGURE.Part5.Diagnostics.OrderedReading
+import Formal.SHIGURE.Part5.Diagnostics.OrderedSort
+import Formal.SHIGURE.Part5.Diagnostics.OrderedSupport
+import Formal.SHIGURE.Part5.Diagnostics.OrderedThree
+import Formal.SHIGURE.Part5.Diagnostics.Triangle
+import Formal.SHIGURE.Part5.Diagnostics.TriangleCohomology
+import Formal.SHIGURE.Part5.Diagnostics.TrianglePeriod
+import Formal.SHIGURE.Part5.Diagnostics.TrianglePrimitive
+import Formal.SHIGURE.Part5.Diagnostics.TriangleRank
 
 /-! # 第V部　輸送・比較・診断 -/
