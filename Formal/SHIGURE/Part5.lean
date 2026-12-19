@@ -747,5 +747,11 @@ import Formal.SHIGURE.Part5.Transport.MatePaste
 import Formal.SHIGURE.Part5.Transport.MatePure
 import Formal.SHIGURE.Part5.Transport.MateRational
 import Formal.SHIGURE.Part5.Transport.MateRepresent
+import Formal.SHIGURE.Part5.Transport.Normalize
+import Formal.SHIGURE.Part5.Transport.NormalizeExample
+import Formal.SHIGURE.Part5.Transport.NormalizeFour
+import Formal.SHIGURE.Part5.Transport.NormalizeInternal
+import Formal.SHIGURE.Part5.Transport.NormalizeLedger
+import Formal.SHIGURE.Part5.Transport.NormalizeSection
 
 /-! # 第V部　輸送・比較・診断 -/
