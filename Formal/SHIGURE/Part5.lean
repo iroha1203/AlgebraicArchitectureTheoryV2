@@ -1127,5 +1127,15 @@ import Formal.SHIGURE.Part5.Diagnostics.ScalarRestore
 import Formal.SHIGURE.Part5.Diagnostics.ScalarSquare
 import Formal.SHIGURE.Part5.Diagnostics.ScalarTest
 import Formal.SHIGURE.Part5.Diagnostics.ScalarTranspose
+import Formal.SHIGURE.Part5.Diagnostics.SpecifiedActual
+import Formal.SHIGURE.Part5.Diagnostics.SpecifiedBase
+import Formal.SHIGURE.Part5.Diagnostics.SpecifiedCoker
+import Formal.SHIGURE.Part5.Diagnostics.SpecifiedEdge
+import Formal.SHIGURE.Part5.Diagnostics.SpecifiedEven
+import Formal.SHIGURE.Part5.Diagnostics.SpecifiedQuot
+import Formal.SHIGURE.Part5.Diagnostics.SpecifiedResidual
+import Formal.SHIGURE.Part5.Diagnostics.SpecifiedTest
+import Formal.SHIGURE.Part5.Diagnostics.SpecifiedTorsor
+import Formal.SHIGURE.Part5.Diagnostics.SpecifiedZero
 
 /-! # 第V部　輸送・比較・診断 -/
