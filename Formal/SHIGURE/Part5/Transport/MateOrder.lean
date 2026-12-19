@@ -2,7 +2,7 @@ import Formal.SHIGURE.Part5.Transport.MateFormula
 import Mathlib.CategoryTheory.Category.Preorder
 
 /-!
-# 定理15.2　二点の順序圏における可逆性の境界
+# 定理15.2　二点の順序圏における可逆な成分と非可逆な成分
 
 ## Implementation notes
 
