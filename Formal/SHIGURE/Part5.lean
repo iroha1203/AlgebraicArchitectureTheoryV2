@@ -261,5 +261,19 @@ import Formal.SHIGURE.Part5.Transport.MixedUnit
 import Formal.SHIGURE.Part5.Transport.MixedUnitSquare
 import Formal.SHIGURE.Part5.Transport.MixedValues
 import Formal.SHIGURE.Part5.Transport.MixedWhisker
+import Formal.SHIGURE.Part5.Transport.LedgerComparison
+import Formal.SHIGURE.Part5.Transport.LedgerExample
+import Formal.SHIGURE.Part5.Transport.LedgerOperations
+import Formal.SHIGURE.Part5.Transport.LedgerSquare
+import Formal.SHIGURE.Part5.Transport.LedgerWords
+import Formal.SHIGURE.Part5.Transport.ProtocolRestriction
+import Formal.SHIGURE.Part5.Transport.ProtocolSwap
+import Formal.SHIGURE.Part5.Transport.RenameBase
+import Formal.SHIGURE.Part5.Transport.RenameComposition
+import Formal.SHIGURE.Part5.Transport.RenameExample
+import Formal.SHIGURE.Part5.Transport.RenameFacts
+import Formal.SHIGURE.Part5.Transport.ViewFunctor
+import Formal.SHIGURE.Part5.Transport.ViewProduct
+import Formal.SHIGURE.Part5.Transport.ViewRestriction
 
 /-! # 第V部　輸送・比較・診断 -/
