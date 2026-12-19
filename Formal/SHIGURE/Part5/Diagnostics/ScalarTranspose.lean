@@ -11,7 +11,7 @@ import Mathlib.Data.Finite.Sigma
 定理16.15 の双対チェイン写像に線形双対の転置公式を適用する。粗側と細側の
 可視セル数は異なり得るので、基底の添字には別々の有限型を使う。具体的な基底は
 ラベルと可視セルの依存対で添字付けし、番号への付け替えで出現の情報を失わずに
-命題16.2 の `CellMap.atom` で転置行列の列を記述する。
+構成16.28 の整数係数でも同じ基底が使えるよう基底の係数を可換環とし、命題16.2 の `CellMap.atom` で転置行列の列を記述する。
 -/
 
 open Module Matrix
@@ -37,29 +37,29 @@ theorem toMatrix_dualComparison (n : ℤ) {I J : Type*} [Fintype I] [Fintype J]
 
 section Basis
 
-variable {I : Type*} (J : I → Type*) [Finite (Σ i, J i)]
+variable (R : Type r) [CommRing R] {I : Type*} (J : I → Type*) [Finite (Σ i, J i)]
 
-/-- 系16.16a のラベル付きセル基底。添字の有限性は定義16.1 の有限ラベルと有限セル系から得る。 -/
-def visibleBasis : Basis (Σ i, J i) Λ (∀ i, J i → Λ) :=
-  Basis.ofEquivFun (LinearEquiv.piCurry Λ (fun i (_ : J i) => Λ)).symm
+/-- 構成16.28・系16.16a のラベル付きセル基底。添字の有限性は定義16.1 の有限ラベルと有限セル系から得る。 -/
+def visibleBasis : Basis (Σ i, J i) R (∀ i, J i → R) :=
+  Basis.ofEquivFun (LinearEquiv.piCurry R (fun i (_ : J i) => R)).symm
 
 /-- 系16.16a の `visibleBasis` の座標。有限なラベル付きセルの各出現で値を読む。 -/
-theorem visibleBasis_repr (x : ∀ i, J i → Λ) (i : I) (a : J i) :
-    (visibleBasis Λ J).repr x ⟨i, a⟩ = x i a :=
+theorem visibleBasis_repr (x : ∀ i, J i → R) (i : I) (a : J i) :
+    (visibleBasis R J).repr x ⟨i, a⟩ = x i a :=
   Basis.ofEquivFun_repr_apply _ _ _
 
 /-- 系16.16a の `visibleBasis` の評価。有限なラベル付きセルの間で同じ出現だけが寄与する。 -/
 theorem visibleBasis_apply (j : Σ i, J i) (i : I) (a : J i) :
-    visibleBasis Λ J j i a = Finsupp.single ⟨i, a⟩ (1 : Λ) j := by
-  rw [← visibleBasis_repr Λ J (visibleBasis Λ J j) i a, Basis.repr_self]
+    visibleBasis R J j i a = Finsupp.single ⟨i, a⟩ (1 : R) j := by
+  rw [← visibleBasis_repr R J (visibleBasis R J j) i a, Basis.repr_self]
   simp only [Finsupp.single_apply, eq_comm]
 
 /-- 系16.16a の辺・面共通の計算。命題16.2 の退化記号を含む像を自由チェインの係数へ移す。 -/
-private theorem visibleBasis_option (j : Σ i, J i) (i : I) (a : Option (J i)) :
-    (a.map (visibleBasis Λ J j i)).getD 0 = CellMap.atom Λ (a.map (Sigma.mk i)) j := by
+theorem visibleBasis_option (j : Σ i, J i) (i : I) (a : Option (J i)) :
+    (a.map (visibleBasis R J j i)).getD 0 = CellMap.atom R (a.map (Sigma.mk i)) j := by
   cases a with
   | none => rfl
-  | some b => exact visibleBasis_apply Λ J j i b
+  | some b => exact visibleBasis_apply R J j i b
 
 end Basis
 

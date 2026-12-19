@@ -76,6 +76,7 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Diagnostic.Input.visibleBasis,
   SHIGURE.Diagnostic.Input.visibleBasis_repr,
   SHIGURE.Diagnostic.Input.visibleBasis_apply,
+  SHIGURE.Diagnostic.Input.visibleBasis_option,
   SHIGURE.Diagnostic.Input.toMatrix_dualComparison_zero,
   SHIGURE.Diagnostic.Input.toMatrix_dualComparison_one,
   SHIGURE.Diagnostic.Input.toMatrix_dualComparison_two,
