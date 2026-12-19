@@ -1,3 +1,4 @@
+import Formal.SHIGURE.Part5.Transport.IntertwiningClosure
 import Formal.SHIGURE.Part5.Transport.IntertwiningChart
 import Formal.SHIGURE.Part5.Transport.IntertwiningVertex
 
