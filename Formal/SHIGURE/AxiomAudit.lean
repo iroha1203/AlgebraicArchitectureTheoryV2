@@ -470,6 +470,7 @@ import Formal.SHIGURE.AxiomAudit.Part5IntegerAffine
 import Formal.SHIGURE.AxiomAudit.Part5Scoped
 import Formal.SHIGURE.AxiomAudit.Part5AffineDetection
 import Formal.SHIGURE.AxiomAudit.Part5PrimitiveReflection
+import Formal.SHIGURE.AxiomAudit.Part5IntegralDiagnostic
 import Formal.SHIGURE.AxiomAudit.Part6OccurrenceIdentity
 import Formal.SHIGURE.AxiomAudit.Part6ContextEquivalence
 import Formal.SHIGURE.AxiomAudit.Part6AuxiliaryAttributes

@@ -1469,5 +1469,16 @@ import Formal.SHIGURE.Part5.Arithmetic.PrimitiveScript
 import Formal.SHIGURE.Part5.Arithmetic.PrimitiveTarget
 import Formal.SHIGURE.Part5.Arithmetic.PrimitiveTest
 import Formal.SHIGURE.Part5.Arithmetic.PrimitiveVertex
+import Formal.SHIGURE.Part5.Diagnostics.IntegralCells
+import Formal.SHIGURE.Part5.Diagnostics.IntegralComparison
+import Formal.SHIGURE.Part5.Diagnostics.IntegralMetric
+import Formal.SHIGURE.Part5.Diagnostics.IntegralRational
+import Formal.SHIGURE.Part5.Diagnostics.IntegralVisible
+import Formal.SHIGURE.Part5.Operations.IntegralCast
+import Formal.SHIGURE.Part5.Operations.IntegralComponents
+import Formal.SHIGURE.Part5.Operations.IntegralExtend
+import Formal.SHIGURE.Part5.Operations.IntegralRaised
+import Formal.SHIGURE.Part5.Operations.IntegralRead
+import Formal.SHIGURE.Part5.Operations.IntegralTest
 
 /-! # 第V部　輸送・比較・診断 -/
