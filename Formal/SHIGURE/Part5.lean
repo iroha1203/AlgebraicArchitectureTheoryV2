@@ -1454,5 +1454,20 @@ import Formal.SHIGURE.Part5.Arithmetic.AffinePair
 import Formal.SHIGURE.Part5.Arithmetic.AffineReal
 import Formal.SHIGURE.Part5.Arithmetic.AffineReflection
 import Formal.SHIGURE.Part5.Arithmetic.AffineResidue
+import Formal.SHIGURE.Part5.Arithmetic.PrimitiveAction
+import Formal.SHIGURE.Part5.Arithmetic.PrimitiveActual
+import Formal.SHIGURE.Part5.Arithmetic.PrimitiveApplication
+import Formal.SHIGURE.Part5.Arithmetic.PrimitiveBase
+import Formal.SHIGURE.Part5.Arithmetic.PrimitiveComparison
+import Formal.SHIGURE.Part5.Arithmetic.PrimitiveCoordinates
+import Formal.SHIGURE.Part5.Arithmetic.PrimitiveFinite
+import Formal.SHIGURE.Part5.Arithmetic.PrimitiveFixed
+import Formal.SHIGURE.Part5.Arithmetic.PrimitiveIdentity
+import Formal.SHIGURE.Part5.Arithmetic.PrimitiveMap
+import Formal.SHIGURE.Part5.Arithmetic.PrimitiveNative
+import Formal.SHIGURE.Part5.Arithmetic.PrimitiveScript
+import Formal.SHIGURE.Part5.Arithmetic.PrimitiveTarget
+import Formal.SHIGURE.Part5.Arithmetic.PrimitiveTest
+import Formal.SHIGURE.Part5.Arithmetic.PrimitiveVertex
 
 /-! # 第V部　輸送・比較・診断 -/
