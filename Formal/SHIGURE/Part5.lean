@@ -1049,5 +1049,23 @@ import Formal.SHIGURE.Part5.Operations.ReadMap
 import Formal.SHIGURE.Part5.Operations.ReadTarget
 import Formal.SHIGURE.Part5.Operations.ReadTest
 import Formal.SHIGURE.Part5.Operations.ReadVisible
+import Formal.SHIGURE.Part5.Operations.CircuitDifference
+import Formal.SHIGURE.Part5.Operations.CircuitFixed
+import Formal.SHIGURE.Part5.Operations.CircuitHidden
+import Formal.SHIGURE.Part5.Operations.CircuitInteger
+import Formal.SHIGURE.Part5.Operations.CircuitPair
+import Formal.SHIGURE.Part5.Operations.CircuitRepair
+import Formal.SHIGURE.Part5.Operations.GraphBridge
+import Formal.SHIGURE.Part5.Operations.GraphCorrection
+import Formal.SHIGURE.Part5.Operations.GraphCycleSum
+import Formal.SHIGURE.Part5.Operations.GraphForest
+import Formal.SHIGURE.Part5.Operations.GraphHidden
+import Formal.SHIGURE.Part5.Operations.GraphOffTree
+import Formal.SHIGURE.Part5.Operations.GraphPotential
+import Formal.SHIGURE.Part5.Operations.GraphReflect
+import Formal.SHIGURE.Part5.Operations.GraphSingle
+import Formal.SHIGURE.Part5.Operations.GraphSum
+import Formal.SHIGURE.Part5.Operations.GraphTestReflect
+import Formal.SHIGURE.Part5.Operations.GraphTreeSum
 
 /-! # 第V部　輸送・比較・診断 -/

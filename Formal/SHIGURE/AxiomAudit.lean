@@ -445,6 +445,7 @@ import Formal.SHIGURE.AxiomAudit.Part5Local
 import Formal.SHIGURE.AxiomAudit.Part5Transgression
 import Formal.SHIGURE.AxiomAudit.Part5Operations
 import Formal.SHIGURE.AxiomAudit.Part5Readout
+import Formal.SHIGURE.AxiomAudit.Part5Reflection
 import Formal.SHIGURE.AxiomAudit.Part6OccurrenceIdentity
 import Formal.SHIGURE.AxiomAudit.Part6ContextEquivalence
 import Formal.SHIGURE.AxiomAudit.Part6AuxiliaryAttributes
