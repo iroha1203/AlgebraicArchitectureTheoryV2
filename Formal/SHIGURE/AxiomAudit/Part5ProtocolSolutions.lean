@@ -5,12 +5,15 @@ import Formal.SHIGURE.Part5.Transport.MarkedProtocolComparison
 import Formal.SHIGURE.Part5.Transport.MarkedProtocolEdges
 import Formal.SHIGURE.Part5.Transport.MarkedProtocolEndpoint
 import Formal.SHIGURE.Part5.Transport.MarkedProtocolEvaluation
+import Formal.SHIGURE.Part5.Transport.MarkedProtocolFailure
 import Formal.SHIGURE.Part5.Transport.MarkedProtocolFixed
 import Formal.SHIGURE.Part5.Transport.MarkedProtocolFixedSolutions
+import Formal.SHIGURE.Part5.Transport.MarkedProtocolFixedTest
 import Formal.SHIGURE.Part5.Transport.MarkedProtocolInvariant
 import Formal.SHIGURE.Part5.Transport.MarkedProtocolJoin
 import Formal.SHIGURE.Part5.Transport.MarkedProtocolJoinTest
 import Formal.SHIGURE.Part5.Transport.MarkedProtocolKeep
+import Formal.SHIGURE.Part5.Transport.MarkedProtocolLawTest
 import Formal.SHIGURE.Part5.Transport.MarkedProtocolLaws
 import Formal.SHIGURE.Part5.Transport.MarkedProtocolMeaning
 import Formal.SHIGURE.Part5.Transport.MarkedProtocolNative
@@ -19,6 +22,8 @@ import Formal.SHIGURE.Part5.Transport.MarkedProtocolReading
 import Formal.SHIGURE.Part5.Transport.MarkedProtocolRestriction
 import Formal.SHIGURE.Part5.Transport.MarkedProtocolRules
 import Formal.SHIGURE.Part5.Transport.MarkedProtocolSolutions
+import Formal.SHIGURE.Part5.Transport.MarkedProtocolState
+import Formal.SHIGURE.Part5.Transport.MarkedProtocolStateMap
 import Formal.SHIGURE.Part5.Transport.MarkedProtocolStep
 import Formal.SHIGURE.Part5.Transport.MarkedProtocolSwap
 import Formal.SHIGURE.Part5.Transport.MarkedProtocolTree
@@ -43,7 +48,9 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Transport.Execution.Marked.steps_comp,
   SHIGURE.Transport.Execution.Marked.allowed_unit,
   SHIGURE.Transport.Execution.Marked.arrow_unit,
+  SHIGURE.Transport.Execution.Marked.same_model,
   SHIGURE.Transport.Execution.Marked.middle_eq_app,
+  SHIGURE.Transport.Execution.Marked.middle_obs,
   SHIGURE.Transport.Execution.Marked.compose_components,
   SHIGURE.Transport.Execution.Marked.allowed_compose,
   SHIGURE.Transport.Execution.Marked.arrow_compose,
@@ -72,17 +79,31 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Transport.Execution.Marked.Probe.compose_value,
   SHIGURE.Transport.Execution.Marked.Probe.compose_mem,
   SHIGURE.Transport.Execution.Marked.Probe.formula,
+  SHIGURE.Transport.Execution.Marked.Swap.probe,
+  SHIGURE.Transport.Execution.Marked.Swap.point,
+  SHIGURE.Transport.Execution.Marked.Swap.identitySolution,
+  SHIGURE.Transport.Execution.Marked.Swap.constantSolution,
+  SHIGURE.Transport.Execution.Marked.Swap.not_essSurj,
   SHIGURE.Transport.Execution.Marked.diagram,
   SHIGURE.Transport.Execution.Marked.diagramIso,
   SHIGURE.Transport.Execution.Marked.Fixed,
   SHIGURE.Transport.Execution.Marked.fixed,
   SHIGURE.Transport.Execution.Marked.fixed_app,
+  SHIGURE.Transport.Execution.Marked.fixed_observation,
   SHIGURE.Transport.Execution.Marked.Probe.forget,
   SHIGURE.Transport.Execution.Marked.Probe.WithFixed,
   SHIGURE.Transport.Execution.Marked.Probe.fixedSolutions,
   SHIGURE.Transport.Execution.Marked.Probe.fixed_solutions_obj,
   SHIGURE.Transport.Execution.Marked.Probe.fixed_solutions_app,
   SHIGURE.Transport.Execution.Marked.Probe.fixed_solutions_map,
+  SHIGURE.Transport.Execution.Marked.Probe.solution_observation,
+  SHIGURE.Transport.Execution.Marked.Check.probe,
+  SHIGURE.Transport.Execution.Marked.Check.condition,
+  SHIGURE.Transport.Execution.Marked.Check.admitted,
+  SHIGURE.Transport.Execution.Marked.Check.solution,
+  SHIGURE.Transport.Execution.Marked.Check.fixedPoint,
+  SHIGURE.Transport.Execution.Marked.Check.no_flip,
+  SHIGURE.Transport.Execution.Marked.Check.fixed_value,
   SHIGURE.Transport.Execution.Marked.Step.valid_of_arrow,
   SHIGURE.Transport.Execution.Marked.Step.valid_of_comparison,
   SHIGURE.Transport.Execution.Marked.Step.valid_iff,
@@ -108,16 +129,21 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Transport.Execution.Marked.allowed,
   SHIGURE.Transport.Execution.Marked.allowed_restrict,
   SHIGURE.Transport.Execution.Marked.restrict_main,
+  SHIGURE.Transport.Execution.Marked.Check.bits,
+  SHIGURE.Transport.Execution.Marked.Check.mismatch,
+  SHIGURE.Transport.Execution.Marked.Check.unlawful,
+  SHIGURE.Transport.Execution.Marked.Check.bad,
+  SHIGURE.Transport.Execution.Marked.Check.preserves,
+  SHIGURE.Transport.Execution.Marked.Check.invalid,
+  SHIGURE.Transport.Execution.Marked.Check.lawful_after,
+  SHIGURE.Transport.Execution.Marked.Check.valid_after,
+  SHIGURE.Transport.Execution.Marked.Check.good,
+  SHIGURE.Transport.Execution.Marked.Check.marked,
   SHIGURE.Transport.Execution.Marked.finite_slots,
   SHIGURE.Transport.Execution.Marked.Step.endpoint_laws,
   SHIGURE.Transport.Execution.Marked.meaning,
   SHIGURE.Transport.Execution.Marked.endpoints,
   SHIGURE.Transport.Execution.Marked.native,
-  SHIGURE.Transport.Execution.Marked.Swap.probe,
-  SHIGURE.Transport.Execution.Marked.Swap.point,
-  SHIGURE.Transport.Execution.Marked.Swap.identitySolution,
-  SHIGURE.Transport.Execution.Marked.Swap.constantSolution,
-  SHIGURE.Transport.Execution.Marked.Swap.not_essSurj,
   SHIGURE.Transport.Execution.Marked.Swap.equal_values,
   SHIGURE.Transport.Execution.Marked.Swap.no_lift,
   SHIGURE.Transport.Execution.Marked.rules,
@@ -148,6 +174,23 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Transport.Execution.Marked.Probe.solutions_value,
   SHIGURE.Transport.Execution.Marked.Probe.solutions_record,
   SHIGURE.Transport.Execution.Marked.Probe.solutions_map,
+  SHIGURE.Transport.Execution.Marked.State,
+  SHIGURE.Transport.Execution.Marked.State.Hom,
+  SHIGURE.Transport.Execution.Marked.State.Hom.ext,
+  SHIGURE.Transport.Execution.Marked.State.identity,
+  SHIGURE.Transport.Execution.Marked.State.comp,
+  SHIGURE.Transport.Execution.Marked.State.category,
+  SHIGURE.Transport.Execution.Marked.State.atPoint,
+  SHIGURE.Transport.Execution.Marked.State.underlying,
+  SHIGURE.Transport.Execution.Marked.State.Lawful,
+  SHIGURE.Transport.Execution.Marked.State.lawful,
+  SHIGURE.Transport.Execution.Marked.State.model,
+  SHIGURE.Transport.Execution.Marked.State.vertex,
+  SHIGURE.Transport.Execution.Marked.State.transfer,
+  SHIGURE.Transport.Execution.Marked.State.realize,
+  SHIGURE.Transport.Execution.Marked.State.realizeIso,
+  SHIGURE.Transport.Execution.Marked.State.pull,
+  SHIGURE.Transport.Execution.Marked.State.lawful_pull,
   SHIGURE.Transport.Execution.Marked.Step,
   SHIGURE.Transport.Execution.Marked.Step.Valid,
   SHIGURE.Transport.Execution.Marked.Step.path,

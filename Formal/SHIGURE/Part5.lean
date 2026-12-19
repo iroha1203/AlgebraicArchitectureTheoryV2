@@ -391,12 +391,15 @@ import Formal.SHIGURE.Part5.Transport.MarkedProtocolComparison
 import Formal.SHIGURE.Part5.Transport.MarkedProtocolEdges
 import Formal.SHIGURE.Part5.Transport.MarkedProtocolEndpoint
 import Formal.SHIGURE.Part5.Transport.MarkedProtocolEvaluation
+import Formal.SHIGURE.Part5.Transport.MarkedProtocolFailure
 import Formal.SHIGURE.Part5.Transport.MarkedProtocolFixed
 import Formal.SHIGURE.Part5.Transport.MarkedProtocolFixedSolutions
+import Formal.SHIGURE.Part5.Transport.MarkedProtocolFixedTest
 import Formal.SHIGURE.Part5.Transport.MarkedProtocolInvariant
 import Formal.SHIGURE.Part5.Transport.MarkedProtocolJoin
 import Formal.SHIGURE.Part5.Transport.MarkedProtocolJoinTest
 import Formal.SHIGURE.Part5.Transport.MarkedProtocolKeep
+import Formal.SHIGURE.Part5.Transport.MarkedProtocolLawTest
 import Formal.SHIGURE.Part5.Transport.MarkedProtocolLaws
 import Formal.SHIGURE.Part5.Transport.MarkedProtocolMeaning
 import Formal.SHIGURE.Part5.Transport.MarkedProtocolNative
@@ -405,6 +408,8 @@ import Formal.SHIGURE.Part5.Transport.MarkedProtocolReading
 import Formal.SHIGURE.Part5.Transport.MarkedProtocolRestriction
 import Formal.SHIGURE.Part5.Transport.MarkedProtocolRules
 import Formal.SHIGURE.Part5.Transport.MarkedProtocolSolutions
+import Formal.SHIGURE.Part5.Transport.MarkedProtocolState
+import Formal.SHIGURE.Part5.Transport.MarkedProtocolStateMap
 import Formal.SHIGURE.Part5.Transport.MarkedProtocolStep
 import Formal.SHIGURE.Part5.Transport.MarkedProtocolSwap
 import Formal.SHIGURE.Part5.Transport.MarkedProtocolTree
