@@ -1178,5 +1178,36 @@ import Formal.SHIGURE.Part5.Diagnostics.DivideStrong
 import Formal.SHIGURE.Part5.Diagnostics.DivideSupport
 import Formal.SHIGURE.Part5.Diagnostics.DivideSupported
 import Formal.SHIGURE.Part5.Diagnostics.DivideTest
+import Formal.SHIGURE.Part5.Diagnostics.DeformBasic
+import Formal.SHIGURE.Part5.Diagnostics.DeformBasicTest
+import Formal.SHIGURE.Part5.Diagnostics.DeformBoth
+import Formal.SHIGURE.Part5.Diagnostics.DeformBothComp
+import Formal.SHIGURE.Part5.Diagnostics.DeformBothDual
+import Formal.SHIGURE.Part5.Diagnostics.DeformBothTest
+import Formal.SHIGURE.Part5.Diagnostics.DeformInverseSquare
+import Formal.SHIGURE.Part5.Diagnostics.DeformLaw
+import Formal.SHIGURE.Part5.Diagnostics.DeformMixTest
+import Formal.SHIGURE.Part5.Diagnostics.DeformPreimage
+import Formal.SHIGURE.Part5.Diagnostics.DeformRoute
+import Formal.SHIGURE.Part5.Diagnostics.DeformSeries
+import Formal.SHIGURE.Part5.Diagnostics.DeformSeriesNatural
+import Formal.SHIGURE.Part5.Diagnostics.DeformSquare
+import Formal.SHIGURE.Part5.Diagnostics.DeformStage
+import Formal.SHIGURE.Part5.Diagnostics.DeformTripDual
+import Formal.SHIGURE.Part5.Diagnostics.DeformAddMap
+import Formal.SHIGURE.Part5.Diagnostics.DeformCellMap
+import Formal.SHIGURE.Part5.Diagnostics.DeformCoherent
+import Formal.SHIGURE.Part5.Diagnostics.DeformCoherentComp
+import Formal.SHIGURE.Part5.Diagnostics.DeformCoherentStep
+import Formal.SHIGURE.Part5.Diagnostics.DeformCoherentTest
+import Formal.SHIGURE.Part5.Diagnostics.DeformComponent
+import Formal.SHIGURE.Part5.Diagnostics.DeformDivideMap
+import Formal.SHIGURE.Part5.Diagnostics.DeformNested
+import Formal.SHIGURE.Part5.Diagnostics.DeformNestedLaw
+import Formal.SHIGURE.Part5.Diagnostics.DeformNestedNatural
+import Formal.SHIGURE.Part5.Diagnostics.DeformNestedTest
+import Formal.SHIGURE.Part5.Diagnostics.DeformPrimitive
+import Formal.SHIGURE.Part5.Diagnostics.DeformVisibleMap
+import Formal.SHIGURE.Part5.Diagnostics.DeformWiden
 
 /-! # 第V部　輸送・比較・診断 -/
