@@ -10,6 +10,7 @@ import Formal.SHIGURE.Part5.Diagnostics.MayerMaps
 import Formal.SHIGURE.Part5.Diagnostics.MayerRegions
 import Formal.SHIGURE.Part5.Diagnostics.MayerRow
 import Formal.SHIGURE.Part5.Diagnostics.MayerShort
+import Formal.SHIGURE.Part5.Diagnostics.MayerStandard
 import Formal.SHIGURE.Part5.Diagnostics.MayerSum
 import Formal.SHIGURE.Part5.Diagnostics.MayerTest
 
@@ -34,6 +35,7 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Diagnostic.Gluing.inr_coneSum_inv,
   SHIGURE.Diagnostic.Gluing.coneMap,
   SHIGURE.Diagnostic.Gluing.coneMap_apply,
+  SHIGURE.Diagnostic.Gluing.coneMap_eq_mappingCone_map,
   SHIGURE.Diagnostic.Gluing.connecting,
   SHIGURE.Diagnostic.Gluing.connecting_eq,
   SHIGURE.Diagnostic.Gluing.connecting_natural,
@@ -49,6 +51,8 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Diagnostic.Gluing.Area.toMeet,
   SHIGURE.Diagnostic.Gluing.Area.delta,
   SHIGURE.Diagnostic.Gluing.Area.toLocal_eq,
+  SHIGURE.Diagnostic.Gluing.Area.toLocal_eq_homologyMap_comp,
+  SHIGURE.Diagnostic.Gluing.Area.toMeet_eq_comp_homologyMap,
   SHIGURE.Diagnostic.Gluing.Area.toMeet_eq,
   SHIGURE.Diagnostic.Gluing.Area.regionIso,
   SHIGURE.Diagnostic.Gluing.Area.regions,

@@ -28,6 +28,14 @@ def toLocal := homologyMap (P.row Λ A B).f n ≫ (P.localIso Λ A B n).hom
 /-- 式(16.24b) の差制限の誘導射。 -/
 def toMeet := (P.localIso Λ A B n).inv ≫ homologyMap (P.row Λ A B).g n
 
+/-- 式(16.24b) の制限を、誘導射の後で直和同型を取る形に戻す。 -/
+theorem toLocal_eq_homologyMap_comp :
+    P.toLocal Λ A B n = homologyMap (P.row Λ A B).f n ≫ (P.localIso Λ A B n).hom := rfl
+
+/-- 式(16.24b) の差制限を、直和同型の逆の後で誘導射を取る形に戻す。 -/
+theorem toMeet_eq_comp_homologyMap :
+    P.toMeet Λ A B n = (P.localIso Λ A B n).inv ≫ homologyMap (P.row Λ A B).g n := rfl
+
 /-- 式(16.24b) の連結射。 -/
 abbrev delta := connecting (P.short Λ A B) n
 

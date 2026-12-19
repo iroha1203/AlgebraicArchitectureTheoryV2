@@ -41,7 +41,8 @@ theorem toLocal_natural :
         P.toLocal Λ (ρ ⁻¹' X) (ρ ⁻¹' Y) n := by
   have h := (long_natural (P.rowMap Q Λ m ρ hm hs hv X Y) n).1
   rw [rowMap_τ₁, rowMap_τ₂] at h
-  unfold toLocal localMap localIso
+  rw [toLocal_eq_homologyMap_comp, toLocal_eq_homologyMap_comp]
+  unfold localMap localIso
   rw [Category.assoc, ← homologySum_natural, ← Category.assoc, h, Category.assoc]
 
 /-- 定理16.24 の式(16.24b) で交差への差制限は比較と可換。 -/
@@ -51,7 +52,8 @@ theorem toMeet_natural :
   have h := (long_natural (P.rowMap Q Λ m ρ hm hs hv X Y) n).2
   rw [rowMap_τ₃, rowMap_τ₂] at h
   apply (cancel_epi (Q.localIso Λ X Y n).hom).mp
-  unfold toMeet localMap
+  rw [toMeet_eq_comp_homologyMap, toMeet_eq_comp_homologyMap]
+  unfold localMap
   rw [← Category.assoc, Iso.hom_inv_id_assoc, ← Category.assoc, ← homologySum_natural,
     Category.assoc, Iso.hom_inv_id_assoc, h]
 

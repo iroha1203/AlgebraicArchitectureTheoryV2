@@ -1250,6 +1250,7 @@ import Formal.SHIGURE.Part5.Diagnostics.MayerMaps
 import Formal.SHIGURE.Part5.Diagnostics.MayerRegions
 import Formal.SHIGURE.Part5.Diagnostics.MayerRow
 import Formal.SHIGURE.Part5.Diagnostics.MayerShort
+import Formal.SHIGURE.Part5.Diagnostics.MayerStandard
 import Formal.SHIGURE.Part5.Diagnostics.MayerSum
 import Formal.SHIGURE.Part5.Diagnostics.MayerTest
 
