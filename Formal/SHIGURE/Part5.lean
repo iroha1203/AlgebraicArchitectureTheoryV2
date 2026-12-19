@@ -1026,5 +1026,14 @@ import Formal.SHIGURE.Part5.Diagnostics.TransNatural
 import Formal.SHIGURE.Part5.Diagnostics.TransRep
 import Formal.SHIGURE.Part5.Diagnostics.TransSufficient
 import Formal.SHIGURE.Part5.Diagnostics.TransTest
+import Formal.SHIGURE.Part5.Operations.Primitive
+import Formal.SHIGURE.Part5.Operations.PrimitiveAction
+import Formal.SHIGURE.Part5.Operations.PrimitiveBasis
+import Formal.SHIGURE.Part5.Operations.PrimitiveEquiv
+import Formal.SHIGURE.Part5.Operations.PrimitiveInjective
+import Formal.SHIGURE.Part5.Operations.PrimitiveLabel
+import Formal.SHIGURE.Part5.Operations.PrimitiveRead
+import Formal.SHIGURE.Part5.Operations.PrimitiveRestore
+import Formal.SHIGURE.Part5.Operations.PrimitiveTest
 
 /-! # 第V部　輸送・比較・診断 -/
