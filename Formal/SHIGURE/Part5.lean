@@ -1003,5 +1003,28 @@ import Formal.SHIGURE.Part5.Diagnostics.LocalSum
 import Formal.SHIGURE.Part5.Diagnostics.LocalTest
 import Formal.SHIGURE.Part5.Diagnostics.LocalUp
 import Formal.SHIGURE.Part5.Diagnostics.LocalVertical
+import Formal.SHIGURE.Part5.Diagnostics.PointActual
+import Formal.SHIGURE.Part5.Diagnostics.PointComplex
+import Formal.SHIGURE.Part5.Diagnostics.PointPeriod
+import Formal.SHIGURE.Part5.Diagnostics.PointResidual
+import Formal.SHIGURE.Part5.Diagnostics.PointSummary
+import Formal.SHIGURE.Part5.Diagnostics.TransApplication
+import Formal.SHIGURE.Part5.Diagnostics.TransBalance
+import Formal.SHIGURE.Part5.Diagnostics.TransBase
+import Formal.SHIGURE.Part5.Diagnostics.TransChoice
+import Formal.SHIGURE.Part5.Diagnostics.TransCoker
+import Formal.SHIGURE.Part5.Diagnostics.TransCompare
+import Formal.SHIGURE.Part5.Diagnostics.TransCorrection
+import Formal.SHIGURE.Part5.Diagnostics.TransDelta
+import Formal.SHIGURE.Part5.Diagnostics.TransDifferential
+import Formal.SHIGURE.Part5.Diagnostics.TransDimension
+import Formal.SHIGURE.Part5.Diagnostics.TransExact
+import Formal.SHIGURE.Part5.Diagnostics.TransFormula
+import Formal.SHIGURE.Part5.Diagnostics.TransIso
+import Formal.SHIGURE.Part5.Diagnostics.TransLift
+import Formal.SHIGURE.Part5.Diagnostics.TransNatural
+import Formal.SHIGURE.Part5.Diagnostics.TransRep
+import Formal.SHIGURE.Part5.Diagnostics.TransSufficient
+import Formal.SHIGURE.Part5.Diagnostics.TransTest
 
 /-! # 第V部　輸送・比較・診断 -/
