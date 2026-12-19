@@ -28,7 +28,7 @@ def tiles (f : Tiles m) : Tiles n := ⟨r.j.f f.1,r.face f.1 f.2⟩
 
 /-- 構成16.5 の細頂点の像を制限と交換する。 -/
 theorem vertices_mark (x : K.V) : r.vertices hm hn (mark m hm x) = mark n hn (r.i.v x) :=
-  (mark_eq n hn _ (r.v x)).symm
+  (mark_eq n hn _ (r.property.v x)).symm
 
 /-- 構成16.5 で同じ細辺に付随する成分は粗辺の表示によらない。 -/
 theorem link_eq {a b : K.E} {e d : M.E} (ha : m.e a = some e) (hb : m.e b = some d)
@@ -40,7 +40,7 @@ theorem link_eq {a b : K.E} {e d : M.E} (ha : m.e a = some e) (hb : m.e b = some
 /-- 構成16.5 の持ち上げた辺の制限を代表で計算する。 -/
 theorem links_link (a : K.E) (e : M.E) (h : m.e a = some e) :
     r.links hm hn (link m hm a e h) =
-      link n hn (r.i.e a) (r.j.e e) (by rw [r.e,h]; rfl) := rfl
+      link n hn (r.i.e a) (r.j.e e) (by rw [r.property.e,h]; rfl) := rfl
 
 /-- 構成16.5 の始点成分の制限は端点を保つ。 -/
 theorem links_start (x : Links m hm) :
@@ -49,7 +49,7 @@ theorem links_start (x : Links m hm) :
   obtain ⟨a,rfl⟩ := part_surjective (gamma m hm e) u
   change start _ _ (r.links hm hn (link m hm a.val e a.property)) =
     r.vertices hm hn (start m hm (link m hm a.val e a.property))
-  rw [links_link, start_link, start_link, vertices_mark, r.i.s]
+  rw [links_link, start_link, start_link, vertices_mark, r.property.fine.s]
 
 /-- 構成16.5 の終点成分の制限は端点を保つ。 -/
 theorem links_finish (x : Links m hm) :
@@ -58,25 +58,25 @@ theorem links_finish (x : Links m hm) :
   obtain ⟨a,rfl⟩ := part_surjective (gamma m hm e) u
   change finish _ _ (r.links hm hn (link m hm a.val e a.property)) =
     r.vertices hm hn (finish m hm (link m hm a.val e a.property))
-  rw [links_link, finish_link, finish_link, vertices_mark, r.i.t]
+  rw [links_link, finish_link, finish_link, vertices_mark, r.property.fine.t]
 
 /-- 構成16.5 の持ち上げた面の制限は辺 01 を保つ。 -/
 theorem tiles_01 (x : Tiles m) :
     side01 n hn (r.tiles x) = r.links hm hn (side01 m hm x) := by
-  rw [side01, side01, links_link]
-  exact link_eq hn _ _ (r.i.first x.2.val)
+  rw [side01_link, side01_link, links_link]
+  exact link_eq hn _ _ (r.property.fine.first x.2.val)
 
 /-- 構成16.5 の持ち上げた面の制限は辺 02 を保つ。 -/
 theorem tiles_02 (x : Tiles m) :
     side02 n hn (r.tiles x) = r.links hm hn (side02 m hm x) := by
-  rw [side02, side02, links_link]
-  exact link_eq hn _ _ (r.i.second x.2.val)
+  rw [side02_link, side02_link, links_link]
+  exact link_eq hn _ _ (r.property.fine.second x.2.val)
 
 /-- 構成16.5 の持ち上げた面の制限は辺 12 を保つ。 -/
 theorem tiles_12 (x : Tiles m) :
     side12 n hn (r.tiles x) = r.links hm hn (side12 m hm x) := by
-  rw [side12, side12, links_link]
-  exact link_eq hn _ _ (r.i.last x.2.val)
+  rw [side12_link, side12_link, links_link]
+  exact link_eq hn _ _ (r.property.fine.last x.2.val)
 
 end Slice
 

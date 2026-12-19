@@ -30,32 +30,34 @@ theorem factor_keep :
     change (sendEdge m hm a).bind _ = sendEdge n hn (r.i.e a)
     cases h : m.e a with
     | none =>
-      rw [sendEdge_none m hm a h, sendEdge_none n hn _ (by rw [r.e,h]; rfl)]
+      rw [sendEdge_none m hm a h, sendEdge_none n hn _ (by rw [r.property.e,h]; rfl)]
       rfl
     | some e =>
-      rw [sendEdge_some m hm a e h, sendEdge_some n hn _ (r.j.e e) (by rw [r.e,h]; rfl)]
+      rw [sendEdge_some m hm a e h, sendEdge_some n hn _ (r.j.e e) (by rw [r.property.e,h]; rfl)]
       exact congrArg some (r.links_link hm hn a e h)
   · funext x
     change (sendFace m x).bind _ = sendFace n (r.i.f x)
     cases h : m.f x with
     | none =>
-      rw [sendFace_none m x h, sendFace_none n _ (by rw [r.f,h]; rfl)]
+      rw [sendFace_none m x h, sendFace_none n _ (by rw [r.property.f,h]; rfl)]
       rfl
     | some b =>
-      rw [sendFace_some m x b h, sendFace_some n _ (r.j.f b) (by rw [r.f,h]; rfl)]
+      rw [sendFace_some m x b h, sendFace_some n _ (r.j.f b) (by rw [r.property.f,h]; rfl)]
       rfl
 
 /-- 構成16.5 の定数による持ち上げは制限と可換。 -/
 theorem eta_restrict :
-    eta n hn ≫ r.restrict hm hn = original r.j.map r.j.compatible ≫ eta m hm := by
-  rw [restrict, original, original, eta, eta, ← Three.map_comp, ← Three.map_comp,
+    eta n hn ≫ r.restrict hm hn = original r.j.map (r.j.compatible r.property.coarse) ≫ eta m hm := by
+  rw [restrict_original, original_three, original_three, eta_three, eta_three,
+    ← Three.map_comp, ← Three.map_comp,
     ← CellMap.shortMap_thenMap, ← CellMap.shortMap_thenMap]
   exact congrArg Three.map (Input.shortMap_congr ℚ (r.keep_project hm hn))
 
 /-- 構成16.5 の成分の評価は制限と可換。 -/
 theorem restrict_eps :
-    r.restrict hm hn ≫ eps m hm = eps n hn ≫ original r.i.map r.i.compatible := by
-  rw [restrict, original, original, eps, eps, ← Three.map_comp, ← Three.map_comp,
+    r.restrict hm hn ≫ eps m hm = eps n hn ≫ original r.i.map (r.i.compatible r.property.fine) := by
+  rw [restrict_original, original_three, original_three, eps_three, eps_three,
+    ← Three.map_comp, ← Three.map_comp,
     ← CellMap.shortMap_thenMap, ← CellMap.shortMap_thenMap]
   exact congrArg Three.map (Input.shortMap_congr ℚ (r.factor_keep hm hn))
 

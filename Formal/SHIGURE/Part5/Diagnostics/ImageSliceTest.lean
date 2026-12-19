@@ -42,6 +42,25 @@ theorem no_slice : ¬ Nonempty (Slice (CellMap.identity Triangle.cells) collapse
   rintro ⟨r⟩
   exact (r.j.e (0 : Fin 3)).elim
 
+/-- 構成16.5 で辺の写像だけを巡回させると、始点の保存が破れる。 -/
+theorem shifted_not_preserves :
+    ¬ (⟨id,fun x : Fin 3 => x + 1,id⟩ : Keep Triangle.cells Triangle.cells).Preserves := by
+  intro h
+  have e : (1 : Fin 3) = 0 := h.s (0 : Fin 3)
+  exact (by decide : (1 : Fin 3) ≠ 0) e
+
+/-- 構成16.5 の各側の出現を保っても、細側だけを回転すると恒等比較と可換にならない。 -/
+theorem turn_not_commutes :
+    let k : Keep Triangle.cells Triangle.cells := ⟨fun x : Fin 3 => x + 1,
+      fun x : Fin 3 => x + 1,id⟩
+    let j : Keep Triangle.cells Triangle.cells := ⟨id,id,id⟩
+    let m := CellMap.identity Triangle.cells
+    k.Preserves ∧ j.Preserves ∧ ¬ (Square.mk k j).Commutes m m := by
+  refine ⟨⟨fun _ => rfl,fun _ => rfl,fun x => x.elim,fun x => x.elim,fun x => x.elim⟩,
+    ⟨fun _ => rfl,fun _ => rfl,fun _ => rfl,fun _ => rfl,fun _ => rfl⟩,?_⟩
+  intro h
+  exact (by decide : (1 : Fin 3) ≠ 0) (h.v (0 : Fin 3))
+
 end Point
 
 end SHIGURE.Diagnostic.Image

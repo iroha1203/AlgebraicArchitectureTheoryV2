@@ -22,6 +22,10 @@ def keepVisible (h : S.FaceMono) (A B : Set T) :
   v x := ⟨x.val,by obtain ⟨t,ht,ha⟩ := x.property; exact ⟨t,ht.1,ha⟩⟩
   e x := ⟨x.val,by obtain ⟨t,ht,ha⟩ := x.property; exact ⟨t,ht.1,ha⟩⟩
   f x := ⟨x.val,by obtain ⟨t,ht,ha⟩ := x.property; exact ⟨t,ht.1,ha⟩⟩
+
+/-- 構成16.5 の可視セルの包含は出現を保つ。 -/
+theorem keepVisible_preserves (h : S.FaceMono) (A B : Set T) :
+    (keepVisible h A B).Preserves where
   s _ := rfl
   t _ := rfl
   first _ := rfl
@@ -33,9 +37,10 @@ def keepVisible (h : S.FaceMono) (A B : Set T) :
 def visibleSlice {A : Set T} {C : Set U} (h : S.FaceMono) (k : R.FaceMono)
     (hs : m.MapsSupport ρ S R) (ha : Set.MapsTo ρ A C) (B : Set U) :
     Slice (m.visibleMap (h.restrict (ρ ⁻¹' B)) (k.restrict B)
-      (hs.restrict (Set.mapsTo_preimage ρ B)) ha) (m.visibleMap h k hs ha) where
-  i := keepVisible h A (ρ ⁻¹' B)
-  j := keepVisible k C B
+      (hs.restrict (Set.mapsTo_preimage ρ B)) ha) (m.visibleMap h k hs ha) :=
+  ⟨⟨keepVisible h A (ρ ⁻¹' B), keepVisible k C B⟩, {
+  fine := keepVisible_preserves h A (ρ ⁻¹' B)
+  coarse := keepVisible_preserves k C B
   v _ := rfl
   e a := by
     apply Option.map_injective Subtype.val_injective
@@ -44,6 +49,6 @@ def visibleSlice {A : Set T} {C : Set U} (h : S.FaceMono) (k : R.FaceMono)
   f a := by
     apply Option.map_injective Subtype.val_injective
     rw [CellMap.visibleMap_f, Option.map_map]
-    exact (m.visibleMap_f _ _ _ _ a).symm
+    exact (m.visibleMap_f _ _ _ _ a).symm }⟩
 
 end SHIGURE.Diagnostic.Image
