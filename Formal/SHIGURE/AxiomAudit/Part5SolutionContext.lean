@@ -25,6 +25,17 @@ import Formal.SHIGURE.Part5.Transport.ContextTypedTest
 import Formal.SHIGURE.Part5.Transport.ContextUnit
 import Formal.SHIGURE.Part5.Transport.ContextValues
 import Formal.SHIGURE.Part5.Transport.ContextValuesTest
+import Formal.SHIGURE.Part5.Transport.ContextAlong
+import Formal.SHIGURE.Part5.Transport.ContextColor
+import Formal.SHIGURE.Part5.Transport.ContextColorChange
+import Formal.SHIGURE.Part5.Transport.ContextColorFamily
+import Formal.SHIGURE.Part5.Transport.ContextColorGrid
+import Formal.SHIGURE.Part5.Transport.ContextGrid
+import Formal.SHIGURE.Part5.Transport.ContextGridCandidate
+import Formal.SHIGURE.Part5.Transport.ContextGridCandidateTest
+import Formal.SHIGURE.Part5.Transport.ContextGridWitness
+import Formal.SHIGURE.Part5.Transport.ContextGridWitnessTest
+import Formal.SHIGURE.Part5.Transport.ContextLifts
 
 /-! # 第14章 §14.5　解族の宣言制限と係数変更の公理監査 -/
 
@@ -161,7 +172,75 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Transport.Solution.Formula.Example.fails,
   SHIGURE.Transport.Solution.Formula.Example.incoherent,
   SHIGURE.Transport.Solution.Formula.Example.works,
-  SHIGURE.Transport.Solution.Formula.Example.rejects
+  SHIGURE.Transport.Solution.Formula.Example.rejects,
+  SHIGURE.Transport.Solution.Along,
+  SHIGURE.Transport.Solution.Exchange,
+  SHIGURE.Transport.Solution.Vertical,
+  SHIGURE.Transport.Solution.Vertical.records,
+  SHIGURE.Transport.Solution.Grid,
+  SHIGURE.Transport.Solution.TwoColors.Color,
+  SHIGURE.Transport.Solution.TwoColors.Entry,
+  SHIGURE.Transport.Solution.TwoColors.shape,
+  SHIGURE.Transport.Solution.TwoColors.data,
+  SHIGURE.Transport.Solution.TwoColors.typeGroup,
+  SHIGURE.Transport.Solution.TwoColors.paramGroup,
+  SHIGURE.Transport.Solution.TwoColors.color_ext,
+  SHIGURE.Transport.Solution.TwoColors.thin,
+  SHIGURE.Transport.Solution.TwoColors.rule,
+  SHIGURE.Transport.Solution.TwoColors.tint,
+  SHIGURE.Transport.Solution.TwoColors.paint,
+  SHIGURE.Transport.Solution.TwoColors.shift,
+  SHIGURE.Transport.Solution.TwoColors.lift,
+  SHIGURE.Transport.Solution.TwoColors.edges,
+  SHIGURE.Transport.Solution.TwoColors.stroke,
+  SHIGURE.Transport.Solution.TwoColors.unique,
+  SHIGURE.Transport.Solution.TwoColors.meaning,
+  SHIGURE.Transport.Solution.TwoColors.system,
+  SHIGURE.Transport.Solution.TwoColors.action,
+  SHIGURE.Transport.Solution.TwoColors.retained,
+  SHIGURE.Transport.Solution.TwoColors.read,
+  SHIGURE.Transport.Solution.TwoColors.aligned,
+  SHIGURE.Transport.Solution.TwoColors.comparison,
+  SHIGURE.Transport.Solution.TwoColors.paramThin,
+  SHIGURE.Transport.Solution.TwoColors.vertical,
+  SHIGURE.Transport.Solution.TwoColors.colors,
+  SHIGURE.Transport.Solution.TwoColors.grid,
+  SHIGURE.Transport.Solution.TwoColors.blank,
+  SHIGURE.Transport.Solution.TwoColors.obstruction,
+  SHIGURE.Transport.Solution.Grid.change,
+  SHIGURE.Transport.Solution.Grid.change_output,
+  SHIGURE.Transport.Solution.RuleNode,
+  SHIGURE.Transport.Solution.RuleNode.parameter,
+  SHIGURE.Transport.Solution.RuleNode.map,
+  SHIGURE.Transport.Solution.RuleNode.parameter_map,
+  SHIGURE.Transport.Solution.Exchange.evaluated,
+  SHIGURE.Transport.Solution.Exchange.evaluated_hom,
+  SHIGURE.Transport.Solution.Exchange.evaluated_one,
+  SHIGURE.Transport.Solution.Exchange.evaluated_two,
+  SHIGURE.Transport.Solution.Grid.parameter,
+  SHIGURE.Transport.Solution.Grid.candidate,
+  SHIGURE.Transport.Solution.TwoColors.nullary,
+  SHIGURE.Transport.Solution.TwoColors.nullary_eval,
+  SHIGURE.Transport.Solution.TwoColors.nullary_parameter,
+  SHIGURE.Transport.Solution.TwoColors.eval_paint,
+  SHIGURE.Transport.Solution.TwoColors.nullary_comparison,
+  SHIGURE.Transport.Solution.Witness.Leaf,
+  SHIGURE.Transport.Solution.Witness.Leaf.get,
+  SHIGURE.Transport.Solution.Witness.Leaf.value_ext,
+  SHIGURE.Transport.Solution.Witness.Leaf.get_map,
+  SHIGURE.Transport.Solution.Witness.Leaf.path,
+  SHIGURE.Transport.Solution.Grid.witnessIso,
+  SHIGURE.Transport.Solution.Grid.witnessArrow,
+  SHIGURE.Transport.Solution.Grid.witnessArrow_eq,
+  SHIGURE.Transport.Solution.Grid.witness_unit,
+  SHIGURE.Transport.Solution.Grid.step_leaf,
+  SHIGURE.Transport.Solution.Grid.witness_comp,
+  SHIGURE.Transport.Solution.TwoColors.witness_components,
+  SHIGURE.Transport.Solution.LiftMap,
+  SHIGURE.Transport.Solution.LiftMap.act,
+  SHIGURE.Transport.Solution.LiftMap.records,
+  SHIGURE.Transport.Solution.LiftReading,
+  SHIGURE.Transport.Solution.LiftReading.read
 ]
 
 end SHIGURE.AxiomAudit.Part5SolutionContext

@@ -317,5 +317,16 @@ import Formal.SHIGURE.Part5.Transport.ContextTypedTest
 import Formal.SHIGURE.Part5.Transport.ContextUnit
 import Formal.SHIGURE.Part5.Transport.ContextValues
 import Formal.SHIGURE.Part5.Transport.ContextValuesTest
+import Formal.SHIGURE.Part5.Transport.ContextAlong
+import Formal.SHIGURE.Part5.Transport.ContextColor
+import Formal.SHIGURE.Part5.Transport.ContextColorChange
+import Formal.SHIGURE.Part5.Transport.ContextColorFamily
+import Formal.SHIGURE.Part5.Transport.ContextColorGrid
+import Formal.SHIGURE.Part5.Transport.ContextGrid
+import Formal.SHIGURE.Part5.Transport.ContextGridCandidate
+import Formal.SHIGURE.Part5.Transport.ContextGridCandidateTest
+import Formal.SHIGURE.Part5.Transport.ContextGridWitness
+import Formal.SHIGURE.Part5.Transport.ContextGridWitnessTest
+import Formal.SHIGURE.Part5.Transport.ContextLifts
 
 /-! # 第V部　輸送・比較・診断 -/
