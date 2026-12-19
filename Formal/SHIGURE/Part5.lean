@@ -1209,5 +1209,20 @@ import Formal.SHIGURE.Part5.Diagnostics.DeformNestedTest
 import Formal.SHIGURE.Part5.Diagnostics.DeformPrimitive
 import Formal.SHIGURE.Part5.Diagnostics.DeformVisibleMap
 import Formal.SHIGURE.Part5.Diagnostics.DeformWiden
+import Formal.SHIGURE.Part5.Diagnostics.CopyBase
+import Formal.SHIGURE.Part5.Diagnostics.CopyCoker
+import Formal.SHIGURE.Part5.Diagnostics.CopyCompare
+import Formal.SHIGURE.Part5.Diagnostics.CopyDifference
+import Formal.SHIGURE.Part5.Diagnostics.CopyFailure
+import Formal.SHIGURE.Part5.Diagnostics.CopyFull
+import Formal.SHIGURE.Part5.Diagnostics.CopyHidden
+import Formal.SHIGURE.Part5.Diagnostics.CopyLow
+import Formal.SHIGURE.Part5.Diagnostics.CopySelected
+import Formal.SHIGURE.Part5.Diagnostics.CopySplit
+import Formal.SHIGURE.Part5.Diagnostics.CopyTest
+import Formal.SHIGURE.Part5.Diagnostics.CopyTop
+import Formal.SHIGURE.Part5.Diagnostics.CopyTriangle
+import Formal.SHIGURE.Part5.Diagnostics.CopyTriangleAfter
+import Formal.SHIGURE.Part5.Diagnostics.CopyVisible
 
 /-! # 第V部　輸送・比較・診断 -/
