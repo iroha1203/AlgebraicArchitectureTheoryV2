@@ -977,5 +977,16 @@ import Formal.SHIGURE.Part5.Diagnostics.BlockRange
 import Formal.SHIGURE.Part5.Diagnostics.BlockSub
 import Formal.SHIGURE.Part5.Diagnostics.BlockTest
 import Formal.SHIGURE.Part5.Diagnostics.BlockVertical
+import Formal.SHIGURE.Part5.Diagnostics.QuotApplication
+import Formal.SHIGURE.Part5.Diagnostics.QuotDual
+import Formal.SHIGURE.Part5.Diagnostics.QuotLink
+import Formal.SHIGURE.Part5.Diagnostics.QuotLong
+import Formal.SHIGURE.Part5.Diagnostics.QuotLow
+import Formal.SHIGURE.Part5.Diagnostics.QuotMap
+import Formal.SHIGURE.Part5.Diagnostics.QuotOne
+import Formal.SHIGURE.Part5.Diagnostics.QuotSequence
+import Formal.SHIGURE.Part5.Diagnostics.QuotTest
+import Formal.SHIGURE.Part5.Diagnostics.QuotTwo
+import Formal.SHIGURE.Part5.Diagnostics.QuotZero
 
 /-! # 第V部　輸送・比較・診断 -/
