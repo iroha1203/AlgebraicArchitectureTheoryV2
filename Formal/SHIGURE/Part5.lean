@@ -346,5 +346,35 @@ import Formal.SHIGURE.Part5.Transport.CompositionWords
 import Formal.SHIGURE.Part5.Transport.CompositionAdmitted
 import Formal.SHIGURE.Part5.Transport.CompositionDistinct
 import Formal.SHIGURE.Part5.Transport.CompositionSeparate
+import Formal.SHIGURE.Part5.Transport.CompleteAtoms
+import Formal.SHIGURE.Part5.Transport.CompleteBits
+import Formal.SHIGURE.Part5.Transport.CompleteBitsTest
+import Formal.SHIGURE.Part5.Transport.CompleteComposition
+import Formal.SHIGURE.Part5.Transport.CompleteCoordinates
+import Formal.SHIGURE.Part5.Transport.CompleteEdges
+import Formal.SHIGURE.Part5.Transport.CompleteEquivalence
+import Formal.SHIGURE.Part5.Transport.CompleteEvaluation
+import Formal.SHIGURE.Part5.Transport.CompleteFixed
+import Formal.SHIGURE.Part5.Transport.CompleteFixedSolutions
+import Formal.SHIGURE.Part5.Transport.CompleteFromRow
+import Formal.SHIGURE.Part5.Transport.CompleteInterchange
+import Formal.SHIGURE.Part5.Transport.CompleteMeaning
+import Formal.SHIGURE.Part5.Transport.CompleteMixed
+import Formal.SHIGURE.Part5.Transport.CompleteModeComparison
+import Formal.SHIGURE.Part5.Transport.CompleteModeFamily
+import Formal.SHIGURE.Part5.Transport.CompleteModes
+import Formal.SHIGURE.Part5.Transport.CompleteObservation
+import Formal.SHIGURE.Part5.Transport.CompletePrimitive
+import Formal.SHIGURE.Part5.Transport.CompletePrimitiveEvaluation
+import Formal.SHIGURE.Part5.Transport.CompletePrimitiveLaws
+import Formal.SHIGURE.Part5.Transport.CompletePrimitiveTest
+import Formal.SHIGURE.Part5.Transport.CompleteRaw
+import Formal.SHIGURE.Part5.Transport.CompleteReading
+import Formal.SHIGURE.Part5.Transport.CompleteRecords
+import Formal.SHIGURE.Part5.Transport.CompleteRelations
+import Formal.SHIGURE.Part5.Transport.CompleteRestriction
+import Formal.SHIGURE.Part5.Transport.CompleteTest
+import Formal.SHIGURE.Part5.Transport.CompleteTestTypes
+import Formal.SHIGURE.Part5.Transport.CompleteValues
 
 /-! # 第V部　輸送・比較・診断 -/
