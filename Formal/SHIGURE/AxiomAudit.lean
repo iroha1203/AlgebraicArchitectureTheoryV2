@@ -416,6 +416,7 @@ import Formal.SHIGURE.AxiomAudit.Part5SolutionContext
 import Formal.SHIGURE.AxiomAudit.Part5SolutionComposition
 import Formal.SHIGURE.AxiomAudit.Part5CompleteSolutions
 import Formal.SHIGURE.AxiomAudit.Part5ProtocolSolutions
+import Formal.SHIGURE.AxiomAudit.Part5ProtocolBase
 import Formal.SHIGURE.AxiomAudit.Part6OccurrenceIdentity
 import Formal.SHIGURE.AxiomAudit.Part6ContextEquivalence
 import Formal.SHIGURE.AxiomAudit.Part6AuxiliaryAttributes

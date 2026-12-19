@@ -415,5 +415,36 @@ import Formal.SHIGURE.Part5.Transport.MarkedProtocolSwap
 import Formal.SHIGURE.Part5.Transport.MarkedProtocolTree
 import Formal.SHIGURE.Part5.Transport.MarkedProtocolTreeMap
 import Formal.SHIGURE.Part5.Transport.MarkedProtocolTwice
+import Formal.SHIGURE.Part5.Transport.ProtocolBaseCompare
+import Formal.SHIGURE.Part5.Transport.ProtocolBaseComposition
+import Formal.SHIGURE.Part5.Transport.ProtocolBaseCopy
+import Formal.SHIGURE.Part5.Transport.ProtocolBaseCopyCharts
+import Formal.SHIGURE.Part5.Transport.ProtocolBaseCopyComp
+import Formal.SHIGURE.Part5.Transport.ProtocolBaseCopyComparison
+import Formal.SHIGURE.Part5.Transport.ProtocolBaseCopyFailure
+import Formal.SHIGURE.Part5.Transport.ProtocolBaseCopyGlue
+import Formal.SHIGURE.Part5.Transport.ProtocolBaseCopyProtocol
+import Formal.SHIGURE.Part5.Transport.ProtocolBaseCopyRoutes
+import Formal.SHIGURE.Part5.Transport.ProtocolBaseFixed
+import Formal.SHIGURE.Part5.Transport.ProtocolBaseFixedIdentification
+import Formal.SHIGURE.Part5.Transport.ProtocolBaseFixedRecords
+import Formal.SHIGURE.Part5.Transport.ProtocolBaseFixedRoutes
+import Formal.SHIGURE.Part5.Transport.ProtocolBaseFixedSquare
+import Formal.SHIGURE.Part5.Transport.ProtocolBaseInterchange
+import Formal.SHIGURE.Part5.Transport.ProtocolBaseJoin
+import Formal.SHIGURE.Part5.Transport.ProtocolBaseLoop
+import Formal.SHIGURE.Part5.Transport.ProtocolBaseReading
+import Formal.SHIGURE.Part5.Transport.ProtocolBaseRoutes
+import Formal.SHIGURE.Part5.Transport.ProtocolBaseSolutions
+import Formal.SHIGURE.Part5.Transport.ProtocolBaseSquare
+import Formal.SHIGURE.Part5.Transport.ProtocolBaseState
+import Formal.SHIGURE.Part5.Transport.ProtocolBaseStep
+import Formal.SHIGURE.Part5.Transport.ProtocolBaseTensor
+import Formal.SHIGURE.Part5.Transport.ProtocolBaseTensorComparison
+import Formal.SHIGURE.Part5.Transport.ProtocolBaseTensorFailure
+import Formal.SHIGURE.Part5.Transport.ProtocolBaseTensorMark
+import Formal.SHIGURE.Part5.Transport.ProtocolBaseTensorRoutes
+import Formal.SHIGURE.Part5.Transport.ProtocolBaseTensorTest
+import Formal.SHIGURE.Part5.Transport.ProtocolBaseValues
 
 /-! # 第V部　輸送・比較・診断 -/
