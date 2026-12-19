@@ -85,16 +85,4 @@ theorem repair_one (z : J → ℤ) : repair (1 : Matrix J J ℤ) z = z := by
     show (constantTerm (1 : Matrix J J ℤ)).natAbs = 1 from modulus_one,
     Nat.cast_one, map_one, Matrix.one_mulVec]
 
-/-- 定理C.5 の法 1 の比較。整数基底が一元のとき、同じ右辺 1 は
-恒等微分で修復できるが、零微分では修復できない。 -/
-theorem modulus_one_solution_contrast :
-    let A : Matrix (Fin 1) (Fin 1) ℤ := 1
-    let B : Matrix (Fin 1) (Fin 1) ℤ := 0
-    let z : Fin 1 → ℤ := fun _ => 1
-    modulus A = 1 ∧ modulus B = 1 ∧ A *ᵥ repair A z = z ∧ ¬ ∃ x, B *ᵥ x = z := by
-  refine ⟨modulus_one, modulus_zero, ?_, ?_⟩
-  · rw [Matrix.one_mulVec, repair_one]
-  · rw [zero_has_solution_iff]
-    exact fun h => one_ne_zero (congrFun h 0)
-
 end SHIGURE.IntegerRegulator

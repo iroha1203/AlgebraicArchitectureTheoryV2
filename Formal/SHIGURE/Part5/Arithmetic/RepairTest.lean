@@ -1,4 +1,5 @@
-import Formal.SHIGURE.Part5.Arithmetic.Repair
+import Formal.SHIGURE.Part5.Arithmetic.RepairEmpty
+import Formal.SHIGURE.Part5.Arithmetic.RepairRational
 import Mathlib.Tactic.NormNum
 
 /-!
@@ -69,5 +70,34 @@ theorem scaled_solution :
   funext j
   norm_num [Matrix.mulVec, dotProduct, twice]
 
+
+/-- 例16.30 の右辺 1 では、整数解が存在しなくても補題C.4 の有理解は −1/2 となる。 -/
+theorem half (i : Fin 1) : rationalRepair twice (fun _ => 1) i = -1 / 2 := by
+  have h := congrFun ((rationalRepair_spec_iff twice _).mpr scaled_solution) i
+  simp [Matrix.mulVec, dotProduct, twice] at h
+  exact (eq_div_iff (by norm_num : (2 : ℚ) ≠ 0)).mpr (by
+    rw [mul_comm, ← neg_inj, neg_neg, Subsingleton.elim i 0]
+    exact h)
+
+/-- 例16.30 の右辺 1 では、既約分母は 2 であり補題C.4 の上界 4 より小さい。 -/
+theorem half_den (i : Fin 1) : (rationalRepair twice (fun _ => 1) i).den = 2 := by
+  rw [half]
+  apply Int.ofNat_inj.mp
+  simpa using Rat.den_div_eq_of_coprime (a := -1) (b := 2) (by norm_num) (by decide)
+
 end Example
+
+
+/-- 定理C.5 の法 1 の比較。整数基底が一元のとき、同じ右辺 1 は
+恒等微分で修復できるが、零微分では修復できない。 -/
+theorem modulus_one_solution_contrast :
+    let A : Matrix (Fin 1) (Fin 1) ℤ := 1
+    let B : Matrix (Fin 1) (Fin 1) ℤ := 0
+    let z : Fin 1 → ℤ := fun _ => 1
+    modulus A = 1 ∧ modulus B = 1 ∧ A *ᵥ repair A z = z ∧ ¬ ∃ x, B *ᵥ x = z := by
+  refine ⟨modulus_one, modulus_zero, ?_, ?_⟩
+  · rw [Matrix.one_mulVec, repair_one]
+  · rw [zero_has_solution_iff]
+    exact fun h => one_ne_zero (congrFun h 0)
+
 end SHIGURE.IntegerRegulator
