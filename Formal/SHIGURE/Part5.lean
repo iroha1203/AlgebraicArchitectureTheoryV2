@@ -1446,5 +1446,13 @@ import Formal.SHIGURE.Part5.Arithmetic.ScopedStandard
 import Formal.SHIGURE.Part5.Arithmetic.ScopedTest
 import Formal.SHIGURE.Part5.Arithmetic.ScopedTransport
 import Formal.SHIGURE.Part5.Arithmetic.ScopedVertexBasis
+import Formal.SHIGURE.Part5.Arithmetic.AffineClass
+import Formal.SHIGURE.Part5.Arithmetic.AffineDegree
+import Formal.SHIGURE.Part5.Arithmetic.AffineDetection
+import Formal.SHIGURE.Part5.Arithmetic.AffineMatrix
+import Formal.SHIGURE.Part5.Arithmetic.AffinePair
+import Formal.SHIGURE.Part5.Arithmetic.AffineReal
+import Formal.SHIGURE.Part5.Arithmetic.AffineReflection
+import Formal.SHIGURE.Part5.Arithmetic.AffineResidue
 
 /-! # 第V部　輸送・比較・診断 -/
