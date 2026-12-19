@@ -1558,5 +1558,27 @@ import Formal.SHIGURE.Part5.Geometry.EtaleSingleton
 import Formal.SHIGURE.Part5.Geometry.EtaleSubfamily
 import Formal.SHIGURE.Part5.Geometry.EtaleValues
 import Formal.SHIGURE.Part5.Geometry.RootComposition
+import Formal.SHIGURE.Part5.Geometry.CellChange
+import Formal.SHIGURE.Part5.Geometry.CellDifferential
+import Formal.SHIGURE.Part5.Geometry.CellTerm
+import Formal.SHIGURE.Part5.Geometry.EtaleAdditive
+import Formal.SHIGURE.Part5.Geometry.RootBase
+import Formal.SHIGURE.Part5.Geometry.RootComplexChange
+import Formal.SHIGURE.Part5.Geometry.RootProduct
+import Formal.SHIGURE.Part5.Geometry.RootProductChange
+import Formal.SHIGURE.Part5.Geometry.RootProductTest
+import Formal.SHIGURE.Part5.Geometry.RootSystem
+import Formal.SHIGURE.Part5.Geometry.RootSystemChange
+import Formal.SHIGURE.Part5.Geometry.RootTransition
+import Formal.SHIGURE.Part5.Geometry.RootTransitionComp
+import Formal.SHIGURE.Part5.Geometry.ScalarCocycle
+import Formal.SHIGURE.Part5.Geometry.ScalarCommon
+import Formal.SHIGURE.Part5.Geometry.ScalarGlobal
+import Formal.SHIGURE.Part5.Geometry.ScalarGlue
+import Formal.SHIGURE.Part5.Geometry.ScalarOverlap
+import Formal.SHIGURE.Part5.Geometry.ScalarRealization
+import Formal.SHIGURE.Part5.Geometry.ScalarRegular
+import Formal.SHIGURE.Part5.Geometry.ScalarTrace
+import Formal.SHIGURE.Part5.Geometry.ScalarTraceChange
 
 /-! # 第V部　輸送・比較・診断 -/

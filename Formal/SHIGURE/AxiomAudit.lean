@@ -475,6 +475,7 @@ import Formal.SHIGURE.AxiomAudit.Part5Confluence
 import Formal.SHIGURE.AxiomAudit.Part5FiniteRoot
 import Formal.SHIGURE.AxiomAudit.Part5SmallEtale
 import Formal.SHIGURE.AxiomAudit.Part5RootStalk
+import Formal.SHIGURE.AxiomAudit.Part5RootChart
 import Formal.SHIGURE.AxiomAudit.Part6OccurrenceIdentity
 import Formal.SHIGURE.AxiomAudit.Part6ContextEquivalence
 import Formal.SHIGURE.AxiomAudit.Part6AuxiliaryAttributes
