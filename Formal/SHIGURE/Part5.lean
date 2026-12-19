@@ -498,5 +498,30 @@ import Formal.SHIGURE.Part5.Transport.ProtocolPolynomialSolutionTest
 import Formal.SHIGURE.Part5.Transport.ProtocolPolynomialSolutions
 import Formal.SHIGURE.Part5.Transport.ProtocolPolynomialSquare
 import Formal.SHIGURE.Part5.Transport.ProtocolPolynomialTwice
+import Formal.SHIGURE.Part5.Transport.ConstraintCoordinates
+import Formal.SHIGURE.Part5.Transport.ConstraintDiagram
+import Formal.SHIGURE.Part5.Transport.ConstraintDiagramChange
+import Formal.SHIGURE.Part5.Transport.ConstraintDomainTest
+import Formal.SHIGURE.Part5.Transport.ConstraintDomains
+import Formal.SHIGURE.Part5.Transport.ConstraintEdge
+import Formal.SHIGURE.Part5.Transport.ConstraintEntries
+import Formal.SHIGURE.Part5.Transport.ConstraintExecution
+import Formal.SHIGURE.Part5.Transport.ConstraintFixed
+import Formal.SHIGURE.Part5.Transport.ConstraintFixedTest
+import Formal.SHIGURE.Part5.Transport.ConstraintFormula
+import Formal.SHIGURE.Part5.Transport.ConstraintInput
+import Formal.SHIGURE.Part5.Transport.ConstraintLedger
+import Formal.SHIGURE.Part5.Transport.ConstraintLedgerFixed
+import Formal.SHIGURE.Part5.Transport.ConstraintLedgerValues
+import Formal.SHIGURE.Part5.Transport.ConstraintMatrices
+import Formal.SHIGURE.Part5.Transport.ConstraintMeaning
+import Formal.SHIGURE.Part5.Transport.ConstraintReading
+import Formal.SHIGURE.Part5.Transport.ConstraintSelect
+import Formal.SHIGURE.Part5.Transport.ConstraintSolutionTest
+import Formal.SHIGURE.Part5.Transport.ConstraintSolutions
+import Formal.SHIGURE.Part5.Transport.ConstraintTest
+import Formal.SHIGURE.Part5.Transport.ConstraintValueTest
+import Formal.SHIGURE.Part5.Transport.ConstraintValues
+import Formal.SHIGURE.Part5.Transport.ConstraintVertex
 
 /-! # 第V部　輸送・比較・診断 -/
