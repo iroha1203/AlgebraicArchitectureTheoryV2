@@ -458,6 +458,7 @@ import Formal.SHIGURE.AxiomAudit.Part5Glue
 import Formal.SHIGURE.AxiomAudit.Part5Mayer
 import Formal.SHIGURE.AxiomAudit.Part5Global
 import Formal.SHIGURE.AxiomAudit.Part5Split
+import Formal.SHIGURE.AxiomAudit.Part5Tuples
 import Formal.SHIGURE.AxiomAudit.Part6OccurrenceIdentity
 import Formal.SHIGURE.AxiomAudit.Part6ContextEquivalence
 import Formal.SHIGURE.AxiomAudit.Part6AuxiliaryAttributes

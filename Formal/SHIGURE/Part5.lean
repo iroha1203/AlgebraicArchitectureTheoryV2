@@ -1296,5 +1296,8 @@ import Formal.SHIGURE.Part5.Diagnostics.SplitSequence
 import Formal.SHIGURE.Part5.Diagnostics.SplitSpaces
 import Formal.SHIGURE.Part5.Diagnostics.SplitTerms
 import Formal.SHIGURE.Part5.Diagnostics.SplitTest
+import Formal.SHIGURE.Part5.Diagnostics.Tuples
+import Formal.SHIGURE.Part5.Diagnostics.TuplesRoot
+import Formal.SHIGURE.Part5.Diagnostics.TuplesTest
 
 /-! # 第V部　輸送・比較・診断 -/
