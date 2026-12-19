@@ -597,5 +597,36 @@ import Formal.SHIGURE.Part5.Transport.ReductTerms
 import Formal.SHIGURE.Part5.Transport.ReductTest
 import Formal.SHIGURE.Part5.Transport.ReductUnit
 import Formal.SHIGURE.Part5.Transport.ReductVertex
+import Formal.SHIGURE.Part5.Transport.CompatibilityAction
+import Formal.SHIGURE.Part5.Transport.CompatibilityArrow
+import Formal.SHIGURE.Part5.Transport.CompatibilityCandidate
+import Formal.SHIGURE.Part5.Transport.CompatibilityContext
+import Formal.SHIGURE.Part5.Transport.CompatibilityDiagram
+import Formal.SHIGURE.Part5.Transport.CompatibilityEndpoints
+import Formal.SHIGURE.Part5.Transport.CompatibilityExample
+import Formal.SHIGURE.Part5.Transport.CompatibilityExternalChange
+import Formal.SHIGURE.Part5.Transport.CompatibilityExternalEndpoints
+import Formal.SHIGURE.Part5.Transport.CompatibilityExternalEquality
+import Formal.SHIGURE.Part5.Transport.CompatibilityExternalMixed
+import Formal.SHIGURE.Part5.Transport.CompatibilityExternalPaths
+import Formal.SHIGURE.Part5.Transport.CompatibilityExternalRestriction
+import Formal.SHIGURE.Part5.Transport.CompatibilityExternalSquare
+import Formal.SHIGURE.Part5.Transport.CompatibilityFixed
+import Formal.SHIGURE.Part5.Transport.CompatibilityFixedMarks
+import Formal.SHIGURE.Part5.Transport.CompatibilityFunctor
+import Formal.SHIGURE.Part5.Transport.CompatibilityImage
+import Formal.SHIGURE.Part5.Transport.CompatibilityInterface
+import Formal.SHIGURE.Part5.Transport.CompatibilityMarks
+import Formal.SHIGURE.Part5.Transport.CompatibilityMeaning
+import Formal.SHIGURE.Part5.Transport.CompatibilityNarrow
+import Formal.SHIGURE.Part5.Transport.CompatibilityProper
+import Formal.SHIGURE.Part5.Transport.CompatibilitySelection
+import Formal.SHIGURE.Part5.Transport.CompatibilityStrict
+import Formal.SHIGURE.Part5.Transport.CompatibilityTower
+import Formal.SHIGURE.Part5.Transport.CompatibilityValueInputs
+import Formal.SHIGURE.Part5.Transport.CompatibilityValueMaps
+import Formal.SHIGURE.Part5.Transport.CompatibilityValueObservations
+import Formal.SHIGURE.Part5.Transport.CompatibilityValuePull
+import Formal.SHIGURE.Part5.Transport.CompatibilityValueSquare
 
 /-! # 第V部　輸送・比較・診断 -/
