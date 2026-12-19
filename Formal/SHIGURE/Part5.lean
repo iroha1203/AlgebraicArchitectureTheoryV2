@@ -1224,5 +1224,20 @@ import Formal.SHIGURE.Part5.Diagnostics.CopyTop
 import Formal.SHIGURE.Part5.Diagnostics.CopyTriangle
 import Formal.SHIGURE.Part5.Diagnostics.CopyTriangleAfter
 import Formal.SHIGURE.Part5.Diagnostics.CopyVisible
+import Formal.SHIGURE.Part5.Diagnostics.GlueActualTest
+import Formal.SHIGURE.Part5.Diagnostics.GlueArea
+import Formal.SHIGURE.Part5.Diagnostics.GlueComparison
+import Formal.SHIGURE.Part5.Diagnostics.GlueCoords
+import Formal.SHIGURE.Part5.Diagnostics.GlueDegree
+import Formal.SHIGURE.Part5.Diagnostics.GlueExact
+import Formal.SHIGURE.Part5.Diagnostics.GlueFocus
+import Formal.SHIGURE.Part5.Diagnostics.GlueFunctions
+import Formal.SHIGURE.Part5.Diagnostics.GlueMap
+import Formal.SHIGURE.Part5.Diagnostics.GlueProd
+import Formal.SHIGURE.Part5.Diagnostics.GlueRow
+import Formal.SHIGURE.Part5.Diagnostics.GlueShort
+import Formal.SHIGURE.Part5.Diagnostics.GlueSquare
+import Formal.SHIGURE.Part5.Diagnostics.GlueTest
+import Formal.SHIGURE.Part5.Diagnostics.GlueUnit
 
 /-! # 第V部　輸送・比較・診断 -/
