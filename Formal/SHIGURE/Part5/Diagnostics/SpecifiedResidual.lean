@@ -60,7 +60,7 @@ theorem low_f_residual :
     (classOf D 0 (residualCocycle F z b hb a₀ ha))).trans ?_
   refine (homologyMap_classOf (mappingCone.inr F) 0
     (residualCocycle F z b hb a₀ ha)).trans ?_
-  rw [obstruction, eq_comm, ← sub_eq_zero, ← map_sub, classOf_eq_zero_iff,
+  rw [obstruction_eq_classOf, eq_comm, ← sub_eq_zero, ← map_sub, classOf_eq_zero_iff,
     Submodule.coe_sub, mapCocycle_val]
   exact ⟨_, (marked_sub_inr F z b hb a₀ ha).symm⟩
 

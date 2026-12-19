@@ -28,6 +28,7 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Diagnostic.Specified.marked,
   SHIGURE.Diagnostic.Specified.marked_apply,
   SHIGURE.Diagnostic.Specified.obstruction,
+  SHIGURE.Diagnostic.Specified.obstruction_eq_classOf,
   SHIGURE.Diagnostic.Specified.solution_d,
   SHIGURE.Diagnostic.Specified.Edge.hZeroEquiv,
   SHIGURE.Diagnostic.Specified.Edge.hZeroEquiv_classOf,

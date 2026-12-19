@@ -25,7 +25,7 @@ variable {C D : CochainComplex (ModuleCat.{u} ℤ) ℤ} (F : C ⟶ D)
 theorem obstruction_eq_zero_iff_exists :
     obstruction F z b hb = 0 ↔
       ∃ a : C.X 0, C.d 0 1 a = z.val ∧ b - F.f 0 a ∈ LinearMap.range (D.d (-1) 0).hom := by
-  rw [obstruction, classOf_eq_zero_iff]
+  rw [obstruction_eq_classOf, classOf_eq_zero_iff]
   change (marked F z b hb).val ∈ LinearMap.range ((mappingCone F).d (-1) 0).hom ↔ _
   constructor
   · rintro ⟨w, hw⟩

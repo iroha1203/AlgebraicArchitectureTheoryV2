@@ -6,7 +6,7 @@ import Formal.SHIGURE.Part5.Diagnostics.CellHomology
 
 ## Implementation notes
 
-アーベル群を整数加群として扱う。解集合には元の二つの方程式を使い、指定類は定理16.3 と同じ写像錐で定義する。
+アーベル群を整数加群として扱う。解集合には元の二つの方程式を使い、指定類は§16.2 と同じ写像錐で定義する。
 -/
 
 open CategoryTheory CategoryTheory.Limits CochainComplex
@@ -40,6 +40,10 @@ theorem marked_apply :
 
 /-- 定理16.20 の指定解の存在判定に用いる類。 -/
 def obstruction := classOf (mappingCone F) 0 (marked F z b hb)
+
+/-- 定理16.20 の指定類を適合式から作った閉代表の類として読む。 -/
+theorem obstruction_eq_classOf :
+    obstruction F z b hb = classOf (mappingCone F) 0 (marked F z b hb) := rfl
 
 /-- 定理16.20 の指定解から得る次数 −1 の原像の微分。 -/
 theorem solution_d (a : Solutions F z b) :
