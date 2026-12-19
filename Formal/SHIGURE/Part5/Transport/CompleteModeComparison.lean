@@ -34,7 +34,8 @@ variable {S : RuleShape.{u}} {R : RuleData.{u,v} S} [Groupoid.{w} (R.Data S.outp
     {P : A ⥤ J} {b b' : J} {e : b ≅ b'} {E E' : Type m}
 
 /-- 系14.10a。構成14.4 の座標を選び直すと、解の固定同定は
-実現の比較同型と可換であり、記録と評価値は両経路で一致する。 -/
+実現の比較同型と可換である。記録の座標 C、内部の配置 l と値写像 j は共通に
+固定し、意味圏の持ち上げだけを変える。このとき記録と評価値が一致する。 -/
 theorem solutions_compare (F G : Exact.FiberLift P e) (L : Exact.FiberLift P e.symm)
     (Φ : AdmissibleGroupoid R H.Q ⥤ ChangeGroupoid (P.Fiber b))
     (p : EndpointChoice) (a : ModelGroupoid (P.Fiber b))
@@ -59,7 +60,8 @@ theorem solutions_compare (F G : Exact.FiberLift P e) (L : Exact.FiberLift P e.s
       x.fst.iso.hom.iso.hom, rfl, rfl⟩
 
 /-- 系14.10a の座標比較。評価条件を課す前の任意の同定付き記録でも、
-二つの座標で運んだ有限式を評価すると同じ値になる。 -/
+記録の座標 C、内部の配置 l と値写像 j を固定して意味圏の持ち上げを変えると、
+対応する二つの記録で有限式の値が一致する。 -/
 theorem formula_compare (F G : Exact.FiberLift P e) (L : Exact.FiberLift P e.symm)
     (Φ : AdmissibleGroupoid R H.Q ⥤ ChangeGroupoid (P.Fiber b))
     (p : EndpointChoice) (a : ModelGroupoid (P.Fiber b))
