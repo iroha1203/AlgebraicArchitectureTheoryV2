@@ -25,6 +25,18 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   propext ⟨And.left, fun h => ⟨h, True.intro⟩⟩
 
 #shigure_assert_standard_axioms_of [
+  SHIGURE.Diagnostic.Deformation.RoundTrip.trans_h₀_apply,
+  SHIGURE.Diagnostic.Deformation.RoundTrip.trans_h₁_apply,
+  SHIGURE.Diagnostic.Deformation.Both.trans_hom,
+  SHIGURE.Diagnostic.Deformation.Both.trans_inv,
+  SHIGURE.Diagnostic.Deformation.Both.trans_left,
+  SHIGURE.Diagnostic.Deformation.Both.trans_right,
+  SHIGURE.Diagnostic.Deformation.Both.pullEquiv_hom,
+  SHIGURE.Diagnostic.Deformation.Both.pullEquiv_inv,
+  SHIGURE.Diagnostic.Deformation.Both.pullEquiv_homotopyHomInvId,
+  SHIGURE.Diagnostic.Deformation.Both.pullEquiv_homotopyInvHomId,
+  SHIGURE.Diagnostic.Deformation.Series.cohomologyIso_hom,
+  SHIGURE.Diagnostic.Deformation.Series.cohomologyIso_inv,
   SHIGURE.Diagnostic.Deformation.Basic,
   SHIGURE.Diagnostic.Deformation.Rename.mono,
   SHIGURE.Diagnostic.Deformation.Basic.mono,
