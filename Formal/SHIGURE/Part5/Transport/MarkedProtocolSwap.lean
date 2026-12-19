@@ -18,14 +18,15 @@ open SHIGURE.Transport.Execution.Swap
 
 /-- 交換を持つ両端に同じ印を置く恒等記録。 -/
 def same : Step observation (𝟭 (Type)) where
-  src := protocol
-  dst := protocol
+  src := State.underlying protocol
+  dst := State.underlying protocol
   h _ := 𝟙 _
   mark _ := false
 
 /-- 恒等写像は交換の辺と観測をともに保つ。 -/
 theorem same_valid : same.Valid :=
-  ⟨fun _ => (Category.comp_id _).trans (Category.id_comp _).symm,fun _ => Category.id_comp _⟩
+  ⟨State.lawful protocol,State.lawful protocol,
+    fun _ => (Category.comp_id _).trans (Category.id_comp _).symm,fun _ => Category.id_comp _⟩
 
 /-- 状態を一つに潰す、同じ両端と印を持つ記録。 -/
 def collapse : Step observation (𝟭 (Type)) :=
@@ -34,11 +35,13 @@ def collapse : Step observation (𝟭 (Type)) :=
 /-- 交換の生成辺で保存式が破れる。 -/
 theorem collapse_invalid : ¬ collapse.Valid := by
   intro h
-  exact Bool.false_ne_true (congrFun (h.1 (Quiver.SingleObj.toHom ())) false)
+  exact Bool.false_ne_true (congrFun (h.edge (Quiver.SingleObj.toHom ())) false)
 
 /-- 取り除いた辺の式は制限先で要求されない。 -/
 theorem collapse_valid : (collapse.keep inclusion).Valid :=
-  ⟨fun e => False.elim e.property,fun _ => rfl⟩
+  ⟨State.lawful_pull (paths inclusion) (State.lawful protocol),
+    State.lawful_pull (paths inclusion) (State.lawful protocol),
+    fun e => False.elim e.property,fun _ => rfl⟩
 
 /-- 許容記録から得た実際の定数射は例14.7 の制限の像に入らない。 -/
 theorem not_in_image :

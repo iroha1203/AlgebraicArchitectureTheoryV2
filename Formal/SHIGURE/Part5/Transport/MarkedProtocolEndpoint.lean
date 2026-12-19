@@ -41,9 +41,9 @@ theorem identification_comp (x : d.Sol p a) :
 
 /-- 固定部分の同定の各成分は変化しない。 -/
 theorem fixed_identification {K : Type v'} [Category.{w'} K]
-    (b : K ⥤ Paths U) (s : EndpointChoice) (Z : K ⥤ C)
+    (b : K ⥤ Paths U) (s : EndpointChoice) (Z : Over (b ⋙ paths j ⋙ O))
     (x : d.WithFixed p a (b ⋙ paths j) s Z) (t : K) :
-    HEq (((d.fixedSolutions j p a b s Z).obj x).iso.hom.app t) (x.iso.hom.app t) := by
+    HEq (((d.fixedSolutions j p a b s Z).obj x).iso.hom.left.app t) (x.iso.hom.left.app t) := by
   rw [fixed_solutions_app]
   cases s <;> exact heq_of_eq (Category.id_comp _)
 

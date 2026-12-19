@@ -22,20 +22,34 @@ def meaning (O : Paths V ⥤ C) (P : C ⥤ Type m) : Admitted O P ⥤ ChangeGrou
   obj x := change _ ((step x).arrow (valid x))
   map {x y} f :=
     let a := (main O P).map f
-    ⟨Arrow.isoMk a.left a.right (Step.arrow_comm a (valid x) (valid y)).symm⟩
+    ⟨Arrow.isoMk (State.realizeIso a.left (valid x).src (valid y).src)
+      (State.realizeIso a.right (valid x).dst (valid y).dst)
+      (Step.arrow_comm a (valid x) (valid y)).symm⟩
   map_id x := by
     apply Core.hom_ext
     apply Arrow.hom_ext
-    · exact congrArg (fun t : (main O P).obj x ⟶ (main O P).obj x => t.left.hom)
+    · apply Over.OverMorphism.ext
+      apply NatTrans.ext
+      funext i
+      exact congrArg (fun t : (main O P).obj x ⟶ (main O P).obj x => t.left.hom.app i)
         ((main O P).map_id x)
-    · exact congrArg (fun t : (main O P).obj x ⟶ (main O P).obj x => t.right.hom)
+    · apply Over.OverMorphism.ext
+      apply NatTrans.ext
+      funext i
+      exact congrArg (fun t : (main O P).obj x ⟶ (main O P).obj x => t.right.hom.app i)
         ((main O P).map_id x)
   map_comp {x y z} f g := by
     apply Core.hom_ext
     apply Arrow.hom_ext
-    · exact congrArg (fun t : (main O P).obj x ⟶ (main O P).obj z => t.left.hom)
+    · apply Over.OverMorphism.ext
+      apply NatTrans.ext
+      funext i
+      exact congrArg (fun t : (main O P).obj x ⟶ (main O P).obj z => t.left.hom.app i)
         ((main O P).map_comp f g)
-    · exact congrArg (fun t : (main O P).obj x ⟶ (main O P).obj z => t.right.hom)
+    · apply Over.OverMorphism.ext
+      apply NatTrans.ext
+      funext i
+      exact congrArg (fun t : (main O P).obj x ⟶ (main O P).obj z => t.right.hom.app i)
         ((main O P).map_comp f g)
 
 variable {U : Type u} [Quiver.{u} U] (j : U ⥤q V)
@@ -49,9 +63,15 @@ def endpoints (O : Paths V ⥤ C) (P : C ⥤ Type m) :
     refine (Category.comp_id _).trans (Eq.trans ?_ (Category.id_comp _).symm)
     apply Core.hom_ext
     apply Arrow.hom_ext
-    · exact congrArg (fun t : (steps j O P).obj (step x) ⟶
-        (steps j O P).obj (step y) => t.left.hom) (main_map j f)
-    · exact congrArg (fun t : (steps j O P).obj (step x) ⟶
-        (steps j O P).obj (step y) => t.right.hom) (main_map j f))
+    · apply Over.OverMorphism.ext
+      apply NatTrans.ext
+      funext i
+      exact congrArg (fun t : (steps j O P).obj (step x) ⟶
+        (steps j O P).obj (step y) => t.left.hom.app i) (main_map j f)
+    · apply Over.OverMorphism.ext
+      apply NatTrans.ext
+      funext i
+      exact congrArg (fun t : (steps j O P).obj (step x) ⟶
+        (steps j O P).obj (step y) => t.right.hom.app i) (main_map j f))
 
 end SHIGURE.Transport.Execution.Marked

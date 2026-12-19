@@ -21,14 +21,14 @@ variable {U : Type u} [Quiver.{u} U] (j : U ⥤q V)
 def steps (O : Paths V ⥤ C) (P : C ⥤ Type m) : Step O P ⥤ Step (paths j ⋙ O) P where
   obj := Step.keep j
   map f := {
-    left := (select j O).mapIso f.left
-    right := (select j O).mapIso f.right
+    left := (State.pull (paths j) O).mapIso f.left
+    right := (State.pull (paths j) O).mapIso f.right
     square a := f.square ((paths j).obj a)
     points a := f.points ((paths j).obj a) }
-  map_id _ := Step.Comparison.ext (Iso.ext ((select j O).map_id _))
-    (Iso.ext ((select j O).map_id _))
-  map_comp _ _ := Step.Comparison.ext (Iso.ext ((select j O).map_comp _ _))
-    (Iso.ext ((select j O).map_comp _ _))
+  map_id _ := Step.Comparison.ext (Iso.ext ((State.pull (paths j) O).map_id _))
+    (Iso.ext ((State.pull (paths j) O).map_id _))
+  map_comp _ _ := Step.Comparison.ext (Iso.ext ((State.pull (paths j) O).map_comp _ _))
+    (Iso.ext ((State.pull (paths j) O).map_comp _ _))
 
 /-- 証人の木を含む全ての生記録に作用する制限関手。 -/
 def restrict (O : Paths V ⥤ C) (P : C ⥤ Type m) : Raw O P ⥤ Raw (paths j ⋙ O) P :=

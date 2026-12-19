@@ -22,11 +22,11 @@ abbrev Start (O : Paths V ⥤ C) (P : C ⥤ Type m) :=
 
 /-- 指定した図式と印を持つ恒等記録。 -/
 def unit (s : Start O P) : Raw O P :=
-  Tree.single ⟨s.1,s.1,fun _ => 𝟙 _,s.2⟩
+  Tree.single ⟨State.underlying s.1,State.underlying s.1,fun _ => 𝟙 _,s.2⟩
 
 /-- 中間図式の等式を各頂点で状態の同定として読む。 -/
-def middle {A B : Over O} (h : A = B) (a : Paths V) : A.left.obj a ⟶ B.left.obj a :=
-  eqToHom (congrArg (fun Z : Over O => Z.left.obj a) h)
+def middle {A B : State O} (h : A = B) (a : Paths V) : A.left.obj a ⟶ B.left.obj a :=
+  eqToHom (congrArg (fun Z : State O => Z.left.obj a) h)
 
 /-- 二段の合成規則の適用域。 -/
 structure Fits (x y : Raw O P) : Prop where
@@ -51,7 +51,7 @@ theorem unit_restrict (s : Start O P) : (restrict j O P).obj (unit s) = unit (st
 /-- 中間同一性と印の適合性は制限先で保たれる。 -/
 theorem Fits.keep {x y : Raw O P} (h : Fits x y) :
     Fits ((restrict j O P).obj x) ((restrict j O P).obj y) :=
-  ⟨congrArg (select j O).obj h.same,fun a => h.next ((paths j).obj a)⟩
+  ⟨congrArg (State.pull (paths j) O).obj h.same,fun a => h.next ((paths j).obj a)⟩
 
 /-- 成分抽出は主成分と補助証人の全てにわたって合成を保つ。 -/
 theorem compose_restrict (x y : Raw O P) (h : Fits x y) :

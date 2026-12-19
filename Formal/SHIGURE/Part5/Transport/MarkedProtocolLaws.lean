@@ -8,7 +8,7 @@ import Mathlib.Data.Fintype.Option
 ## Implementation notes
 
 形に関する帰納法により各記録の補助成分は有限となる。
-生成辺での許容判定より先に両端の図式は protocol の全ての Law を満たす。
+許容判定から両端の図式が protocol の全ての Law を満たすことを得る。
 -/
 
 open CategoryTheory
@@ -26,9 +26,9 @@ theorem finite_slots (s : Shape) : Finite (Slot s) := by
 
 /-- 集合モデルの記録の両端における恒等、合成、観測の Law。 -/
 theorem Step.endpoint_laws {V : Type u} [Quiver.{u} V] {O : Paths V ⥤ Type u}
-    (x : Step O (𝟭 (Type u))) (n : Protocol.LawName (Paths V)) :
-    (Protocol.law n).Holds (Protocol.action x.src).toStructure ∧
-      (Protocol.law n).Holds (Protocol.action x.dst).toStructure :=
-  ⟨(Protocol.toAction x.src).property n,(Protocol.toAction x.dst).property n⟩
+    (x : Step O (𝟭 (Type u))) (h : x.Valid) (n : Protocol.LawName (Paths V)) :
+    (Protocol.law n).Holds (Protocol.action (x.src.model h.src)).toStructure ∧
+      (Protocol.law n).Holds (Protocol.action (x.dst.model h.dst)).toStructure :=
+  ⟨(Protocol.toAction (x.src.model h.src)).property n,(Protocol.toAction (x.dst.model h.dst)).property n⟩
 
 end SHIGURE.Transport.Execution.Marked

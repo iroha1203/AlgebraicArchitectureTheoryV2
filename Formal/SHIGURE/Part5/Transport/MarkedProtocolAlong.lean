@@ -39,14 +39,14 @@ def along (i : Paths U ⥤ Paths V) (O : Paths V ⥤ C) : Over O ⥤ Over (i ⋙
 /-- 印と状態写像を経路関手で制限する。 -/
 def alongStep (i : Paths U ⥤ Paths V) (O : Paths V ⥤ C) (P : C ⥤ Type m) :
     Step O P ⥤ Step (i ⋙ O) P where
-  obj x := ⟨(along i O).obj x.src,(along i O).obj x.dst,
+  obj x := ⟨(State.pull i O).obj x.src,(State.pull i O).obj x.dst,
     fun a => x.h (i.obj a),fun a => x.mark (i.obj a)⟩
-  map f := ⟨(along i O).mapIso f.left,(along i O).mapIso f.right,
+  map f := ⟨(State.pull i O).mapIso f.left,(State.pull i O).mapIso f.right,
     fun a => f.square (i.obj a),fun a => f.points (i.obj a)⟩
-  map_id _ := Step.Comparison.ext (Iso.ext ((along i O).map_id _))
-    (Iso.ext ((along i O).map_id _))
-  map_comp _ _ := Step.Comparison.ext (Iso.ext ((along i O).map_comp _ _))
-    (Iso.ext ((along i O).map_comp _ _))
+  map_id _ := Step.Comparison.ext (Iso.ext ((State.pull i O).map_id _))
+    (Iso.ext ((State.pull i O).map_id _))
+  map_comp _ _ := Step.Comparison.ext (Iso.ext ((State.pull i O).map_comp _ _))
+    (Iso.ext ((State.pull i O).map_comp _ _))
 
 /-- 二段の制限は直接の制限と図式の全比較で一致する。 -/
 theorem select_comp (O : Paths V ⥤ C) :

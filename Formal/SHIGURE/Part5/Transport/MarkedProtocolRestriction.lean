@@ -30,14 +30,15 @@ variable (x : Step O P)
 
 /-- 生記録から残る成分だけを取り出す。 -/
 def keep : Step (paths j ⋙ O) P where
-  src := (select j O).obj x.src
-  dst := (select j O).obj x.dst
+  src := (State.pull (paths j) O).obj x.src
+  dst := (State.pull (paths j) O).obj x.dst
   h a := x.h ((paths j).obj a)
   mark a := x.mark ((paths j).obj a)
 
 /-- 選択した辺の保存式と観測式は元の条件から直接得られる。 -/
 theorem valid_keep (h : x.Valid) : (x.keep j).Valid :=
-  ⟨fun e => h.1 (j.map e),fun a => h.2 ((paths j).obj a)⟩
+  ⟨State.lawful_pull _ h.src,State.lawful_pull _ h.dst,
+    fun e => h.edge (j.map e),fun a => h.observe ((paths j).obj a)⟩
 
 /-- 許容記録が表す意味射の制限。 -/
 theorem arrow_keep (h : x.Valid) :

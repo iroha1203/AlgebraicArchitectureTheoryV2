@@ -28,7 +28,7 @@ theorem equal_values (f : x.keep inclusion ⟶ collapse.keep inclusion)
   exact (congrFun (f.square vertex) a).trans (congrFun (f.square vertex) b).symm
 
 /-- 交換を終域に持つ元の許容記録からは、定数記録に比較できない。 -/
-theorem no_lift (h : x.Valid) (α : x.dst ≅ protocol)
+theorem no_lift (h : x.Valid) (α : x.dst.model h.dst ≅ protocol)
     (f : x.keep inclusion ⟶ collapse.keep inclusion) : False := by
   let v := (paths inclusion).obj vertex
   let a : x.src.left.obj v := x.mark v

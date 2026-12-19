@@ -24,9 +24,9 @@ structure Comparison (x y : Step O P) where
   /-- 終域の比較。 -/
   right : x.dst ≅ y.dst
   /-- 状態写像の可換性。 -/
-  square (a) : x.h a ≫ right.hom.left.app a = left.hom.left.app a ≫ y.h a
+  square (a) : x.h a ≫ right.hom.app a = left.hom.app a ≫ y.h a
   /-- 始域の印の保存。 -/
-  points (a) : P.map (left.hom.left.app a) (x.mark a) = y.mark a
+  points (a) : P.map (left.hom.app a) (x.mark a) = y.mark a
 
 namespace Comparison
 
@@ -51,17 +51,17 @@ def trans (f : Comparison x y) (g : Comparison y z) : Comparison x z where
   left := f.left ≪≫ g.left
   right := f.right ≪≫ g.right
   square a := by
-    change x.h a ≫ f.right.hom.left.app a ≫ g.right.hom.left.app a =
-      (f.left.hom.left.app a ≫ g.left.hom.left.app a) ≫ z.h a
+    change x.h a ≫ f.right.hom.app a ≫ g.right.hom.app a =
+      (f.left.hom.app a ≫ g.left.hom.app a) ≫ z.h a
     rw [← Category.assoc,f.square,Category.assoc,g.square,Category.assoc]
   points a := by
-    change P.map (f.left.hom.left.app a ≫ g.left.hom.left.app a) _ = _
+    change P.map (f.left.hom.app a ≫ g.left.hom.app a) _ = _
     rw [P.map_comp]
-    exact (congrArg (P.map (g.left.hom.left.app a)) (f.points a)).trans (g.points a)
+    exact (congrArg (P.map (g.left.hom.app a)) (f.points a)).trans (g.points a)
 
 /-- 各頂点での同型。 -/
-def atVertex {A B : Over O} (f : A ≅ B) (a : Paths V) : A.left.obj a ≅ B.left.obj a :=
-  ((Over.forget O).mapIso f).app a
+def atVertex {A B : State O} (f : A ≅ B) (a : Paths V) : A.left.obj a ≅ B.left.obj a :=
+  State.vertex f a
 
 /-- 比較を逆にしても可換式と印が保たれる。 -/
 def symm (f : Comparison x y) : Comparison y x where
