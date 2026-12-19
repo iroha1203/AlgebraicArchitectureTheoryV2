@@ -464,6 +464,7 @@ import Formal.SHIGURE.AxiomAudit.Part5Residues
 import Formal.SHIGURE.AxiomAudit.Part5IntegerReflection
 import Formal.SHIGURE.AxiomAudit.Part5Lattice
 import Formal.SHIGURE.AxiomAudit.Part5Spectral
+import Formal.SHIGURE.AxiomAudit.Part5Regulator
 import Formal.SHIGURE.AxiomAudit.Part6OccurrenceIdentity
 import Formal.SHIGURE.AxiomAudit.Part6ContextEquivalence
 import Formal.SHIGURE.AxiomAudit.Part6AuxiliaryAttributes
