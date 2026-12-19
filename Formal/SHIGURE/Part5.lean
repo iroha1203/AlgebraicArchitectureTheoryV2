@@ -635,6 +635,10 @@ import Formal.SHIGURE.Part5.Transport.CompatibilityMeaning
 import Formal.SHIGURE.Part5.Transport.CompatibilityNames
 import Formal.SHIGURE.Part5.Transport.CompatibilityNaming
 import Formal.SHIGURE.Part5.Transport.CompatibilityNarrow
+import Formal.SHIGURE.Part5.Transport.CompatibilityOrigin
+import Formal.SHIGURE.Part5.Transport.CompatibilityOriginMap
+import Formal.SHIGURE.Part5.Transport.CompatibilityPathTheory
+import Formal.SHIGURE.Part5.Transport.CompatibilityPlanProjection
 import Formal.SHIGURE.Part5.Transport.CompatibilityPlanRows
 import Formal.SHIGURE.Part5.Transport.CompatibilityPlanVertex
 import Formal.SHIGURE.Part5.Transport.CompatibilityPointLaws
@@ -642,10 +646,13 @@ import Formal.SHIGURE.Part5.Transport.CompatibilityProper
 import Formal.SHIGURE.Part5.Transport.CompatibilityRecover
 import Formal.SHIGURE.Part5.Transport.CompatibilityRepresentatives
 import Formal.SHIGURE.Part5.Transport.CompatibilityRetained
+import Formal.SHIGURE.Part5.Transport.CompatibilityRouteFailure
+import Formal.SHIGURE.Part5.Transport.CompatibilityRouteTest
 import Formal.SHIGURE.Part5.Transport.CompatibilityRow
 import Formal.SHIGURE.Part5.Transport.CompatibilityRowArrow
 import Formal.SHIGURE.Part5.Transport.CompatibilityRowChange
 import Formal.SHIGURE.Part5.Transport.CompatibilityRowPaste
+import Formal.SHIGURE.Part5.Transport.CompatibilitySameProgram
 import Formal.SHIGURE.Part5.Transport.CompatibilitySelection
 import Formal.SHIGURE.Part5.Transport.CompatibilitySides
 import Formal.SHIGURE.Part5.Transport.CompatibilityStrict

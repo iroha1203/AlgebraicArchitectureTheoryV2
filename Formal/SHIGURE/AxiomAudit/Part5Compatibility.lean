@@ -37,6 +37,10 @@ import Formal.SHIGURE.Part5.Transport.CompatibilityMeaning
 import Formal.SHIGURE.Part5.Transport.CompatibilityNames
 import Formal.SHIGURE.Part5.Transport.CompatibilityNaming
 import Formal.SHIGURE.Part5.Transport.CompatibilityNarrow
+import Formal.SHIGURE.Part5.Transport.CompatibilityOrigin
+import Formal.SHIGURE.Part5.Transport.CompatibilityOriginMap
+import Formal.SHIGURE.Part5.Transport.CompatibilityPathTheory
+import Formal.SHIGURE.Part5.Transport.CompatibilityPlanProjection
 import Formal.SHIGURE.Part5.Transport.CompatibilityPlanRows
 import Formal.SHIGURE.Part5.Transport.CompatibilityPlanVertex
 import Formal.SHIGURE.Part5.Transport.CompatibilityPointLaws
@@ -44,10 +48,13 @@ import Formal.SHIGURE.Part5.Transport.CompatibilityProper
 import Formal.SHIGURE.Part5.Transport.CompatibilityRecover
 import Formal.SHIGURE.Part5.Transport.CompatibilityRepresentatives
 import Formal.SHIGURE.Part5.Transport.CompatibilityRetained
+import Formal.SHIGURE.Part5.Transport.CompatibilityRouteFailure
+import Formal.SHIGURE.Part5.Transport.CompatibilityRouteTest
 import Formal.SHIGURE.Part5.Transport.CompatibilityRow
 import Formal.SHIGURE.Part5.Transport.CompatibilityRowArrow
 import Formal.SHIGURE.Part5.Transport.CompatibilityRowChange
 import Formal.SHIGURE.Part5.Transport.CompatibilityRowPaste
+import Formal.SHIGURE.Part5.Transport.CompatibilitySameProgram
 import Formal.SHIGURE.Part5.Transport.CompatibilitySelection
 import Formal.SHIGURE.Part5.Transport.CompatibilitySides
 import Formal.SHIGURE.Part5.Transport.CompatibilityStrict
@@ -214,6 +221,20 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Transport.Constraint.Compatibility.nativeIso,
   SHIGURE.Transport.Constraint.Compatibility.narrow_unit,
   SHIGURE.Transport.Constraint.Compatibility.narrow_comp,
+  SHIGURE.Transport.Constraint.Compatibility.Supported.route,
+  SHIGURE.Transport.Constraint.Compatibility.Supported.route_exists,
+  SHIGURE.Transport.Constraint.Compatibility.Supported.startAt,
+  SHIGURE.Transport.Constraint.Compatibility.Supported.Origin,
+  SHIGURE.Transport.Constraint.Compatibility.Supported.from_path,
+  SHIGURE.Transport.Constraint.Compatibility.Supported.path_map,
+  SHIGURE.Transport.Constraint.Compatibility.Supported.supported_eq,
+  SHIGURE.Transport.Constraint.Compatibility.Supported.origin_map,
+  SHIGURE.Transport.Constraint.Compatibility.Supported.pathsRel,
+  SHIGURE.Transport.Constraint.Compatibility.Supported.pathsPartial,
+  SHIGURE.Transport.Constraint.Compatibility.Supported.pathFamily,
+  SHIGURE.Transport.Constraint.Compatibility.Supported.path_theory,
+  SHIGURE.Transport.Constraint.Compatibility.Supported.origin_obj,
+  SHIGURE.Transport.Constraint.Compatibility.Supported.plan_projection,
   SHIGURE.Transport.Constraint.Compatibility.Supported.projection,
   SHIGURE.Transport.Constraint.Compatibility.Supported.plan_rows,
   SHIGURE.Transport.Constraint.Compatibility.Supported.atVertex,
@@ -238,6 +259,10 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Transport.Constraint.Compatibility.Supported.retained,
   SHIGURE.Transport.Constraint.Compatibility.Supported.inc,
   SHIGURE.Transport.Constraint.Compatibility.Supported.retained_match,
+  SHIGURE.Transport.Constraint.Compatibility.Supported.cyclic,
+  SHIGURE.Transport.Constraint.Compatibility.Supported.lost_identification,
+  SHIGURE.Transport.Constraint.Compatibility.Supported.all_paths,
+  SHIGURE.Transport.Constraint.Compatibility.Supported.observation_paths,
   SHIGURE.Transport.Constraint.Compatibility.Supported.Row,
   SHIGURE.Transport.Constraint.Compatibility.Supported.diagram,
   SHIGURE.Transport.Constraint.Compatibility.Supported.display,
@@ -256,6 +281,9 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Transport.Constraint.Compatibility.Supported.further_change_unit,
   SHIGURE.Transport.Constraint.Compatibility.Supported.further_change_comp,
   SHIGURE.Transport.Constraint.Compatibility.Supported.cut_change_comp,
+  SHIGURE.Transport.Constraint.Compatibility.Supported.same_program,
+  SHIGURE.Transport.Constraint.Compatibility.Supported.keptTheory,
+  SHIGURE.Transport.Constraint.Compatibility.Supported.kept_eq,
   SHIGURE.Transport.Constraint.Compatibility.selection_unit,
   SHIGURE.Transport.Constraint.Compatibility.selection_comp,
   SHIGURE.Transport.Constraint.Compatibility.Supported.Sides,
