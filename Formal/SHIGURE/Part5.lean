@@ -719,5 +719,33 @@ import Formal.SHIGURE.Part5.Transport.ConstraintTensorTranslate
 import Formal.SHIGURE.Part5.Transport.ConstraintTensorTrees
 import Formal.SHIGURE.Part5.Transport.ConstraintTensorValues
 import Formal.SHIGURE.Part5.Transport.ConstraintTensorWitness
+import Formal.SHIGURE.Part5.Transport.Mate
+import Formal.SHIGURE.Part5.Transport.MateBase
+import Formal.SHIGURE.Part5.Transport.MateBaseId
+import Formal.SHIGURE.Part5.Transport.MateBaseVId
+import Formal.SHIGURE.Part5.Transport.MateCanonical
+import Formal.SHIGURE.Part5.Transport.MateChange
+import Formal.SHIGURE.Part5.Transport.MateCompare
+import Formal.SHIGURE.Part5.Transport.MateComplete
+import Formal.SHIGURE.Part5.Transport.MateConjugate
+import Formal.SHIGURE.Part5.Transport.MateDelta
+import Formal.SHIGURE.Part5.Transport.MateFormula
+import Formal.SHIGURE.Part5.Transport.MateFull
+import Formal.SHIGURE.Part5.Transport.MateFullChange
+import Formal.SHIGURE.Part5.Transport.MateFullId
+import Formal.SHIGURE.Part5.Transport.MateFullPaste
+import Formal.SHIGURE.Part5.Transport.MateFullPasting
+import Formal.SHIGURE.Part5.Transport.MateFullUnit
+import Formal.SHIGURE.Part5.Transport.MateGenerator
+import Formal.SHIGURE.Part5.Transport.MateIdentity
+import Formal.SHIGURE.Part5.Transport.MateIso
+import Formal.SHIGURE.Part5.Transport.MateMixed
+import Formal.SHIGURE.Part5.Transport.MateMixedPaste
+import Formal.SHIGURE.Part5.Transport.MateMixedUnit
+import Formal.SHIGURE.Part5.Transport.MateOrder
+import Formal.SHIGURE.Part5.Transport.MatePaste
+import Formal.SHIGURE.Part5.Transport.MatePure
+import Formal.SHIGURE.Part5.Transport.MateRational
+import Formal.SHIGURE.Part5.Transport.MateRepresent
 
 /-! # 第V部　輸送・比較・診断 -/
