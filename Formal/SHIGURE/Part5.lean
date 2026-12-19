@@ -753,5 +753,20 @@ import Formal.SHIGURE.Part5.Transport.NormalizeFour
 import Formal.SHIGURE.Part5.Transport.NormalizeInternal
 import Formal.SHIGURE.Part5.Transport.NormalizeLedger
 import Formal.SHIGURE.Part5.Transport.NormalizeSection
+import Formal.SHIGURE.Part5.Transport.MateFree
+import Formal.SHIGURE.Part5.Transport.MateFreeAdj
+import Formal.SHIGURE.Part5.Transport.MateFreeBase
+import Formal.SHIGURE.Part5.Transport.MateFreeChoices
+import Formal.SHIGURE.Part5.Transport.MateFreeConstant
+import Formal.SHIGURE.Part5.Transport.MateFreeCriterion
+import Formal.SHIGURE.Part5.Transport.MateFreeGenerator
+import Formal.SHIGURE.Part5.Transport.MateFreeGrading
+import Formal.SHIGURE.Part5.Transport.MateFreeRelations
+import Formal.SHIGURE.Part5.Transport.MateFreeRestrict
+import Formal.SHIGURE.Part5.Transport.MateFreeScalar
+import Formal.SHIGURE.Part5.Transport.MateFreeSigma
+import Formal.SHIGURE.Part5.Transport.MateFreeSquare
+import Formal.SHIGURE.Part5.Transport.MateFreeWords
+import Formal.SHIGURE.Part5.Transport.MateFreeZero
 
 /-! # 第V部　輸送・比較・診断 -/

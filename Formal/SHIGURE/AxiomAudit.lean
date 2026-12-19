@@ -426,6 +426,7 @@ import Formal.SHIGURE.AxiomAudit.Part5Compatibility
 import Formal.SHIGURE.AxiomAudit.Part5ConstraintTensor
 import Formal.SHIGURE.AxiomAudit.Part5Mate
 import Formal.SHIGURE.AxiomAudit.Part5Normalize
+import Formal.SHIGURE.AxiomAudit.Part5MateFree
 import Formal.SHIGURE.AxiomAudit.Part6OccurrenceIdentity
 import Formal.SHIGURE.AxiomAudit.Part6ContextEquivalence
 import Formal.SHIGURE.AxiomAudit.Part6AuxiliaryAttributes
