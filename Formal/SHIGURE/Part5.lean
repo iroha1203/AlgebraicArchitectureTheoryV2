@@ -1280,5 +1280,21 @@ import Formal.SHIGURE.Part5.Diagnostics.GlobalLift
 import Formal.SHIGURE.Part5.Diagnostics.GlobalMiddle
 import Formal.SHIGURE.Part5.Diagnostics.GlobalParallel
 import Formal.SHIGURE.Part5.Diagnostics.GlobalTree
+import Formal.SHIGURE.Part5.Diagnostics.SplitBiprod
+import Formal.SHIGURE.Part5.Diagnostics.SplitCell
+import Formal.SHIGURE.Part5.Diagnostics.SplitDefect
+import Formal.SHIGURE.Part5.Diagnostics.SplitHomology
+import Formal.SHIGURE.Part5.Diagnostics.SplitInclude
+import Formal.SHIGURE.Part5.Diagnostics.SplitKernel
+import Formal.SHIGURE.Part5.Diagnostics.SplitLabel
+import Formal.SHIGURE.Part5.Diagnostics.SplitLaw
+import Formal.SHIGURE.Part5.Diagnostics.SplitLost
+import Formal.SHIGURE.Part5.Diagnostics.SplitMap
+import Formal.SHIGURE.Part5.Diagnostics.SplitProject
+import Formal.SHIGURE.Part5.Diagnostics.SplitRow
+import Formal.SHIGURE.Part5.Diagnostics.SplitSequence
+import Formal.SHIGURE.Part5.Diagnostics.SplitSpaces
+import Formal.SHIGURE.Part5.Diagnostics.SplitTerms
+import Formal.SHIGURE.Part5.Diagnostics.SplitTest
 
 /-! # 第V部　輸送・比較・診断 -/
