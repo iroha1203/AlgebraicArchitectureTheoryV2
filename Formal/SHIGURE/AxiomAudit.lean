@@ -431,6 +431,7 @@ import Formal.SHIGURE.AxiomAudit.Part5Repair
 import Formal.SHIGURE.AxiomAudit.Part5Diagnostic
 import Formal.SHIGURE.AxiomAudit.Part5Lift
 import Formal.SHIGURE.AxiomAudit.Part5Marked
+import Formal.SHIGURE.AxiomAudit.Part5CellMap
 import Formal.SHIGURE.AxiomAudit.Part6OccurrenceIdentity
 import Formal.SHIGURE.AxiomAudit.Part6ContextEquivalence
 import Formal.SHIGURE.AxiomAudit.Part6AuxiliaryAttributes

@@ -812,5 +812,18 @@ import Formal.SHIGURE.Part5.Transport.MarkedPair
 import Formal.SHIGURE.Part5.Transport.MarkedPreserve
 import Formal.SHIGURE.Part5.Transport.MarkedSquare
 import Formal.SHIGURE.Part5.Transport.MarkedTrivial
+import Formal.SHIGURE.Part5.Diagnostics.CellComparison
+import Formal.SHIGURE.Part5.Diagnostics.CellComparisonComp
+import Formal.SHIGURE.Part5.Diagnostics.CellComparisonExample
+import Formal.SHIGURE.Part5.Diagnostics.CellComparisonLabels
+import Formal.SHIGURE.Part5.Diagnostics.CellComparisonSupport
+import Formal.SHIGURE.Part5.Diagnostics.CellMap
+import Formal.SHIGURE.Part5.Diagnostics.CellMapComp
+import Formal.SHIGURE.Part5.Diagnostics.CellMapDual
+import Formal.SHIGURE.Part5.Diagnostics.CellMapExample
+import Formal.SHIGURE.Part5.Diagnostics.CellMapReindex
+import Formal.SHIGURE.Part5.Diagnostics.CellMapSupport
+import Formal.SHIGURE.Part5.Diagnostics.CellMapVisible
+import Formal.SHIGURE.Part5.Diagnostics.CellMapVisibleLaws
 
 /-! # 第V部　輸送・比較・診断 -/
