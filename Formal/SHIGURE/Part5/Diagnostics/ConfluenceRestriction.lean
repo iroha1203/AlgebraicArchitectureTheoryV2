@@ -48,8 +48,8 @@ theorem delta_restrict (h : C ⊆ D) (z : Row D n Λ) :
   have he : S.val.erase i ⊆ C := (erase_subset i S.val).trans S.property.1
   have hc : (S.val.erase i).card = n := by
     rw [card_erase_of_mem hi, S.property.2.1, Nat.add_sub_cancel]
-  rw [eval, dif_pos ⟨he,hc,S.property.2.2⟩,
-    eval, dif_pos ⟨he.trans h,hc,S.property.2.2.mono h⟩]
-  rfl
+  apply congrArg (_ * ·)
+  exact (eval_index (restrict n h Λ z) ⟨_,he,hc,S.property.2.2⟩).trans
+    (eval_index z ⟨_,he.trans h,hc,S.property.2.2.mono h⟩).symm
 
 end SHIGURE.Diagnostic.Confluence

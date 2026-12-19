@@ -36,7 +36,7 @@ theorem pair_delta (z : Row (univ : Finset Bool) 1 ℤ) :
     delta (univ : Finset Bool) 1 ℤ z ⟨{false,true},by decide⟩ =
       z ⟨{false},by decide⟩ - z ⟨{true},by decide⟩ := by
   change alt (eval z) {false,true} = _
-  rw [alt, Finset.sum_insert (by simp), Finset.sum_singleton]
+  rw [alt_eq_sum, Finset.sum_insert (by simp), Finset.sum_singleton]
   rw [show ({false,true} : Finset Bool).erase false = {true} by decide,
     show ({false,true} : Finset Bool).erase true = {false} by decide,
     show (({false,true} : Finset Bool).filter (false < ·)).card = 1 by decide,

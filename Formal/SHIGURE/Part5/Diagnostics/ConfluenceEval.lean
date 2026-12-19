@@ -23,13 +23,13 @@ theorem eval_delta [LinearOrder ι] {C : Finset ι} {n : ℕ} (z : Row C n Λ)
     (S : Finset ι) (h : S ⊆ C) : eval (delta C n Λ z) S = alt (eval z) S := by
   by_cases hs : S ⊆ C ∧ S.card = n + 1 ∧ C.Nonempty
   · exact eval_index (delta C n Λ z) ⟨S, hs⟩
-  rw [eval, dif_neg hs, alt]
+  rw [eval_eq_zero_of_not_index _ _ hs, alt_eq_sum]
   symm
   refine sum_eq_zero fun i hi => ?_
   have he : ¬ (S.erase i ⊆ C ∧ (S.erase i).card = n ∧ C.Nonempty) := by
     intro he
     exact hs ⟨h, (card_erase_add_one hi).symm.trans (congrArg (· + 1) he.2.1), he.2.2⟩
-  rw [eval, dif_neg he, mul_zero]
+  rw [eval_eq_zero_of_not_index _ _ he, mul_zero]
 
 variable [DecidableEq ι]
 
@@ -40,11 +40,11 @@ def contract (C : Finset ι) (n : ℕ) (Λ : Type*) [CommRing Λ] (a : ι) :
   toFun z S := if a ∈ S.val then 0 else eval z (insert a S.val)
   map_add' z y := by
     funext S
-    simp only [Pi.add_apply, eval]
+    simp only [Pi.add_apply, eval_add]
     split_ifs <;> simp
   map_smul' r z := by
     funext S
-    simp only [Pi.smul_apply, RingHom.id_apply, eval]
+    simp only [Pi.smul_apply, RingHom.id_apply, eval_smul]
     split_ifs <;> simp
 
 /-- 命題16.10 の `contract` の評価補題。セルを含むブロックから頂点 a を選ぶと、
@@ -54,11 +54,11 @@ theorem eval_contract {C : Finset ι} {n : ℕ} (z : Row C (n+1) Λ) (S : Finset
     eval (contract C n Λ a z) S = if a ∈ S then 0 else eval z (insert a S) := by
   by_cases hs : S.card = n
   · exact eval_index (contract C n Λ a z) ⟨S, h, hs, a, ha⟩
-  rw [eval, dif_neg (fun e => hs e.2.1)]
+  rw [eval_eq_zero_of_not_index _ _ (fun e => hs e.2.1)]
   split
   · rfl
   · next hmem =>
-    rw [eval, dif_neg]
+    rw [eval_eq_zero_of_not_index]
     intro e
     exact hs (Nat.succ.inj ((card_insert_of_notMem hmem).symm.trans e.2.1))
 

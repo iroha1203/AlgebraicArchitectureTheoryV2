@@ -23,7 +23,7 @@ private theorem alt_contract_of_mem_max {C : Finset ι} {n : ℕ} (hc : C.Nonemp
     alt (eval (contract C n Λ (C.max' hc) z)) S = eval z S := by
   have htop : S.filter (C.max' hc < ·) = ∅ :=
     filter_eq_empty_iff.mpr fun i hi => (C.le_max' i (h hi)).not_gt
-  rw [alt, sum_eq_single (C.max' hc)]
+  rw [alt_eq_sum, sum_eq_single (C.max' hc)]
   · rw [htop, card_empty, pow_zero, one_mul,
       eval_contract z _ ((erase_subset _ _).trans h) _ (C.max'_mem hc),
       if_neg (notMem_erase _ _), insert_erase ha]
@@ -66,6 +66,6 @@ theorem contract_delta_zero {C : Finset ι} (hc : C.Nonempty) (z : Row C 0 Λ) :
     eval_contract _ _ h _ ha, eval_delta _ _ (insert_subset ha h),
     card_eq_zero.mp S.property.2.1, if_neg (notMem_empty _),
     alt_insert_max _ _ _ (by simp)]
-  simp [alt]
+  rw [alt_empty, sub_zero]
 
 end SHIGURE.Diagnostic.Confluence

@@ -27,8 +27,8 @@ theorem alt_insert_max (f : Finset ι → Λ) (a : ι) (S : Finset ι) (ha : ∀
     rcases mem_insert.mp hi with rfl | hi
     · exact lt_irrefl _
     · exact (ha i hi).not_gt
-  rw [alt, sum_insert h, htop, card_empty, pow_zero, one_mul, erase_insert h,
-    sub_eq_add_neg, alt, ← sum_neg_distrib]
+  rw [alt_eq_sum, sum_insert h, htop, card_empty, pow_zero, one_mul, erase_insert h,
+    sub_eq_add_neg, alt_eq_sum, ← sum_neg_distrib]
   refine congrArg (f S + ·) (sum_congr rfl ?_)
   intro i hi
   have hmem : a ∉ S.filter (i < ·) := fun hm => h (mem_filter.mp hm).1
@@ -39,11 +39,11 @@ theorem alt_insert_max (f : Finset ι → Λ) (a : ι) (S : Finset ι) (ha : ∀
 定義16.1 の任意の係数環と交差の添字の任意の全順序で成立する。 -/
 theorem alt_alt (f : Finset ι → Λ) (S : Finset ι) : alt (alt f) S = 0 := by
   induction S using Finset.induction_on_max generalizing f with
-  | h0 => simp [alt]
+  | h0 => exact alt_empty _
   | step a S ha ih =>
     have e : alt (fun T => alt f (insert a T)) S =
         alt f S - alt (alt (fun T => f (insert a T))) S := by
-      unfold alt
+      simp only [alt_eq_sum]
       rw [← sum_sub_distrib]
       refine sum_congr rfl ?_
       intro i _

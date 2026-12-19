@@ -38,11 +38,37 @@ def eval {C : Finset ι} {n : ℕ} (z : Row C n Λ) (S : Finset ι) : Λ :=
 theorem eval_index {C : Finset ι} {n : ℕ} (z : Row C n Λ) (S : Index C n) :
     eval z S.val = z S := dif_pos S.property
 
+/-- 命題16.10 の零延長。部分集合・個数・非空性の条件を満たさないときに消える。 -/
+theorem eval_eq_zero_of_not_index {C : Finset ι} {n : ℕ} (z : Row C n Λ) (S : Finset ι)
+    (h : ¬ (S ⊆ C ∧ S.card = n ∧ C.Nonempty)) : eval z S = 0 := dif_neg h
+
+/-- 命題16.10 の零延長は係数環上の関数の加法を保つ。 -/
+theorem eval_add {C : Finset ι} {n : ℕ} (z y : Row C n Λ) :
+    eval (z + y) = eval z + eval y := by
+  funext S
+  simp only [eval, Pi.add_apply]
+  split <;> simp
+
+/-- 命題16.10 の零延長は係数環のスカラー倍を保つ。 -/
+theorem eval_smul {C : Finset ι} {n : ℕ} (a : Λ) (z : Row C n Λ) :
+    eval (a • z) = a • eval z := by
+  funext S
+  simp only [eval, Pi.smul_apply]
+  split <;> simp
+
 variable [LinearOrder ι]
 
 /-- 命題16.10 の交代和。添字を右から数え、二つの値のとき左から右を引く。 -/
 def alt (f : Finset ι → Λ) (S : Finset ι) : Λ :=
   ∑ i ∈ S, (-1 : Λ) ^ (S.filter (i < ·)).card * f (S.erase i)
+
+/-- 命題16.10 の交代和の符号は、除いた添字より大きい添字の個数から決まる。 -/
+theorem alt_eq_sum (f : Finset ι → Λ) (S : Finset ι) :
+    alt f S = ∑ i ∈ S, (-1 : Λ) ^ (S.filter (i < ·)).card * f (S.erase i) := rfl
+
+/-- 命題16.10 の空添字に対する交代和は零となる。 -/
+theorem alt_empty (f : Finset ι → Λ) : alt f ∅ = 0 := by
+  rw [alt_eq_sum, sum_empty]
 
 /-- 命題16.10 の交代微分。各交差から一添字を除いた交差上の値を使う。 -/
 def delta (C : Finset ι) (n : ℕ) (Λ : Type*) [CommRing Λ] :
