@@ -40,7 +40,7 @@ abbrev incidence := differential ((input.complex 𝕜).d 0 1) (vertices 𝕜) (e
 /-- 系16.16a の頂点座標での微分は構成16.2a の微分を同じ順の辺座標へ送る。 -/
 theorem incidence_vertices (x : Family.C0 input.visible 𝕜) :
     incidence 𝕜 (vertices 𝕜 x) = edges 𝕜 ((input.complex 𝕜).d 0 1 x) :=
-  differential_apply _ _ _ x
+  differential_apply ((input.complex 𝕜).d 0 1) (vertices 𝕜) (edges 𝕜) x
 
 /-- 系16.16a の標準内積座標での端点差は循環順で得られる。 -/
 theorem incidence_apply (x : Space 𝕜) (i : Fin 3) :
