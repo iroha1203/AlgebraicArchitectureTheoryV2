@@ -1314,5 +1314,19 @@ import Formal.SHIGURE.Part5.Arithmetic.RepairRank
 import Formal.SHIGURE.Part5.Arithmetic.RepairSign
 import Formal.SHIGURE.Part5.Arithmetic.RepairSpectrum
 import Formal.SHIGURE.Part5.Arithmetic.RepairTranspose
+import Formal.SHIGURE.Part5.Arithmetic.BasedColumn
+import Formal.SHIGURE.Part5.Arithmetic.BasedCorrect
+import Formal.SHIGURE.Part5.Arithmetic.BasedCriterion
+import Formal.SHIGURE.Part5.Arithmetic.BasedError
+import Formal.SHIGURE.Part5.Arithmetic.BasedRecover
+import Formal.SHIGURE.Part5.Arithmetic.BasedResidue
+import Formal.SHIGURE.Part5.Arithmetic.Residue
+import Formal.SHIGURE.Part5.Arithmetic.ResidueColumn
+import Formal.SHIGURE.Part5.Arithmetic.ResidueCorrection
+import Formal.SHIGURE.Part5.Arithmetic.ResidueCriterion
+import Formal.SHIGURE.Part5.Arithmetic.ResidueDifference
+import Formal.SHIGURE.Part5.Arithmetic.ResiduePrimes
+import Formal.SHIGURE.Part5.Arithmetic.ResidueRecover
+import Formal.SHIGURE.Part5.Arithmetic.ResidueTest
 
 /-! # 第V部　輸送・比較・診断 -/
