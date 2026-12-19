@@ -19,6 +19,13 @@ import Formal.SHIGURE.Part5.Diagnostics.GlobalSnake
 import Formal.SHIGURE.Part5.Diagnostics.GlobalSquare
 import Formal.SHIGURE.Part5.Diagnostics.GlobalSum
 import Formal.SHIGURE.Part5.Diagnostics.GlobalTest
+import Formal.SHIGURE.Part5.Diagnostics.GlobalConnecting
+import Formal.SHIGURE.Part5.Diagnostics.GlobalCycle
+import Formal.SHIGURE.Part5.Diagnostics.GlobalFailure
+import Formal.SHIGURE.Part5.Diagnostics.GlobalLift
+import Formal.SHIGURE.Part5.Diagnostics.GlobalMiddle
+import Formal.SHIGURE.Part5.Diagnostics.GlobalParallel
+import Formal.SHIGURE.Part5.Diagnostics.GlobalTree
 
 /-! # 定理16.25 の大域一次比較の核と余核の公理監査 -/
 
@@ -115,7 +122,41 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Diagnostic.Gluing.Area.map_f_two_comp_sumEquiv2,
   SHIGURE.Diagnostic.Gluing.Global.pair_enter,
   SHIGURE.Diagnostic.Gluing.Global.lost_one,
-  SHIGURE.Diagnostic.Gluing.Global.kerMap_failure
+  SHIGURE.Diagnostic.Gluing.Global.kerMap_failure,
+  SHIGURE.Diagnostic.Gluing.Area.snakeSecond,
+  SHIGURE.Diagnostic.Gluing.Area.snakeDelta,
+  SHIGURE.Diagnostic.Gluing.Area.snake_lift,
+  SHIGURE.Diagnostic.Gluing.Area.snake_representative,
+  SHIGURE.Diagnostic.Gluing.Area.snake_middle,
+  SHIGURE.Diagnostic.Gluing.Area.snakeDelta_zero,
+  SHIGURE.Diagnostic.Gluing.ParallelExample.fine_union_nontrivial,
+  SHIGURE.Diagnostic.Gluing.ParallelExample.union_not_surjective,
+  SHIGURE.Diagnostic.Gluing.ParallelExample.lost_trivial,
+  SHIGURE.Diagnostic.Gluing.ParallelExample.q_not_surjective,
+  SHIGURE.Diagnostic.Gluing.ParallelExample.union_not_bijective,
+  SHIGURE.Diagnostic.Gluing.Global.Snake.onSecond,
+  SHIGURE.Diagnostic.Gluing.Global.Snake.onSecond_val,
+  SHIGURE.Diagnostic.Gluing.Global.Snake.connecting,
+  SHIGURE.Diagnostic.Gluing.Global.Snake.unique_preimage,
+  SHIGURE.Diagnostic.Gluing.Global.Snake.connecting_eq,
+  SHIGURE.Diagnostic.Gluing.Global.Snake.connecting_zero,
+  SHIGURE.Diagnostic.Gluing.Global.Snake.exact_second,
+  SHIGURE.Diagnostic.Gluing.Global.Snake.exact_connecting,
+  SHIGURE.Diagnostic.Gluing.Global.Snake.connecting_exact,
+  SHIGURE.Diagnostic.Gluing.ParallelExample.graph,
+  SHIGURE.Diagnostic.Gluing.ParallelExample.fine,
+  SHIGURE.Diagnostic.Gluing.ParallelExample.coarse,
+  SHIGURE.Diagnostic.Gluing.ParallelExample.fold,
+  SHIGURE.Diagnostic.Gluing.ParallelExample.fold_compatible,
+  SHIGURE.Diagnostic.Gluing.ParallelExample.fold_maps,
+  SHIGURE.Diagnostic.Gluing.ParallelExample.fold_values,
+  SHIGURE.Diagnostic.Gluing.ParallelExample.fine_local_edge,
+  SHIGURE.Diagnostic.Gluing.ParallelExample.fine_union_edge,
+  SHIGURE.Diagnostic.Gluing.ParallelExample.coarse_edge,
+  SHIGURE.Diagnostic.Gluing.ParallelExample.coarse_subsingleton,
+  SHIGURE.Diagnostic.Gluing.ParallelExample.fine_local_subsingleton,
+  SHIGURE.Diagnostic.Gluing.ParallelExample.local_bijective,
+  SHIGURE.Diagnostic.Gluing.ParallelExample.coarse_meet_subsingleton
 ]
 
 end SHIGURE.AxiomAudit.Part5Global

@@ -1273,5 +1273,12 @@ import Formal.SHIGURE.Part5.Diagnostics.GlobalSnake
 import Formal.SHIGURE.Part5.Diagnostics.GlobalSquare
 import Formal.SHIGURE.Part5.Diagnostics.GlobalSum
 import Formal.SHIGURE.Part5.Diagnostics.GlobalTest
+import Formal.SHIGURE.Part5.Diagnostics.GlobalConnecting
+import Formal.SHIGURE.Part5.Diagnostics.GlobalCycle
+import Formal.SHIGURE.Part5.Diagnostics.GlobalFailure
+import Formal.SHIGURE.Part5.Diagnostics.GlobalLift
+import Formal.SHIGURE.Part5.Diagnostics.GlobalMiddle
+import Formal.SHIGURE.Part5.Diagnostics.GlobalParallel
+import Formal.SHIGURE.Part5.Diagnostics.GlobalTree
 
 /-! # 第V部　輸送・比較・診断 -/
