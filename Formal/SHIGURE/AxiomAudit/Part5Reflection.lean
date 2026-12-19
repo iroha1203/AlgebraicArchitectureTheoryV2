@@ -1,5 +1,6 @@
 import Formal.SHIGURE.AssertStandardAxioms
 import Formal.SHIGURE.Part5.Operations.CircuitDifference
+import Formal.SHIGURE.Part5.Operations.CircuitFixed
 import Formal.SHIGURE.Part5.Operations.CircuitHidden
 import Formal.SHIGURE.Part5.Operations.CircuitInteger
 import Formal.SHIGURE.Part5.Operations.CircuitPair
@@ -34,6 +35,7 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Diagnostic.Operation.Circuit.gap_cycle,
   SHIGURE.Diagnostic.Operation.Circuit.read_gap,
   SHIGURE.Diagnostic.Operation.Circuit.gap_failure,
+  SHIGURE.Diagnostic.Operation.Circuit.fixed_endpoints_counterexample,
   SHIGURE.Diagnostic.Operation.Circuit.hidden,
   SHIGURE.Diagnostic.Operation.Circuit.hidden_vertex_visible,
   SHIGURE.Diagnostic.Operation.Circuit.hidden_edge_visible_iff,

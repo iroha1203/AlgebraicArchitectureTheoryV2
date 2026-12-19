@@ -1050,6 +1050,7 @@ import Formal.SHIGURE.Part5.Operations.ReadTarget
 import Formal.SHIGURE.Part5.Operations.ReadTest
 import Formal.SHIGURE.Part5.Operations.ReadVisible
 import Formal.SHIGURE.Part5.Operations.CircuitDifference
+import Formal.SHIGURE.Part5.Operations.CircuitFixed
 import Formal.SHIGURE.Part5.Operations.CircuitHidden
 import Formal.SHIGURE.Part5.Operations.CircuitInteger
 import Formal.SHIGURE.Part5.Operations.CircuitPair
