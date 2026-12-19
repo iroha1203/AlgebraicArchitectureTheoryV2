@@ -768,5 +768,14 @@ import Formal.SHIGURE.Part5.Transport.MateFreeSigma
 import Formal.SHIGURE.Part5.Transport.MateFreeSquare
 import Formal.SHIGURE.Part5.Transport.MateFreeWords
 import Formal.SHIGURE.Part5.Transport.MateFreeZero
+import Formal.SHIGURE.Part5.Arithmetic.Repair
+import Formal.SHIGURE.Part5.Arithmetic.RepairAnnihilate
+import Formal.SHIGURE.Part5.Arithmetic.RepairChange
+import Formal.SHIGURE.Part5.Arithmetic.RepairEmpty
+import Formal.SHIGURE.Part5.Arithmetic.RepairIdentity
+import Formal.SHIGURE.Part5.Arithmetic.RepairPolynomial
+import Formal.SHIGURE.Part5.Arithmetic.RepairRational
+import Formal.SHIGURE.Part5.Arithmetic.RepairSolution
+import Formal.SHIGURE.Part5.Arithmetic.RepairTest
 
 /-! # 第V部　輸送・比較・診断 -/
