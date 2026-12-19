@@ -579,6 +579,11 @@ import Formal.SHIGURE.Part5.Transport.ReductCoefficients
 import Formal.SHIGURE.Part5.Transport.ReductEdges
 import Formal.SHIGURE.Part5.Transport.ReductFunctor
 import Formal.SHIGURE.Part5.Transport.ReductGraph
+import Formal.SHIGURE.Part5.Transport.ReductLineArrow
+import Formal.SHIGURE.Part5.Transport.ReductLineEntries
+import Formal.SHIGURE.Part5.Transport.ReductLineGraphs
+import Formal.SHIGURE.Part5.Transport.ReductLineTest
+import Formal.SHIGURE.Part5.Transport.ReductLines
 import Formal.SHIGURE.Part5.Transport.ReductMatches
 import Formal.SHIGURE.Part5.Transport.ReductNormal
 import Formal.SHIGURE.Part5.Transport.ReductOperations
@@ -586,6 +591,7 @@ import Formal.SHIGURE.Part5.Transport.ReductPins
 import Formal.SHIGURE.Part5.Transport.ReductPreserves
 import Formal.SHIGURE.Part5.Transport.ReductProper
 import Formal.SHIGURE.Part5.Transport.ReductSpecified
+import Formal.SHIGURE.Part5.Transport.ReductSpecifiedNormal
 import Formal.SHIGURE.Part5.Transport.ReductSquare
 import Formal.SHIGURE.Part5.Transport.ReductTerms
 import Formal.SHIGURE.Part5.Transport.ReductTest
