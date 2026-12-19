@@ -882,6 +882,16 @@ import Formal.SHIGURE.Part5.Diagnostics.OrderedRecord
 import Formal.SHIGURE.Part5.Diagnostics.OrderedRecordCover
 import Formal.SHIGURE.Part5.Diagnostics.OrderedRename
 import Formal.SHIGURE.Part5.Diagnostics.OrderedRetained
+import Formal.SHIGURE.Part5.Diagnostics.OrderedRowData
+import Formal.SHIGURE.Part5.Diagnostics.OrderedRowExample
+import Formal.SHIGURE.Part5.Diagnostics.OrderedRowLaw
+import Formal.SHIGURE.Part5.Diagnostics.OrderedRows
+import Formal.SHIGURE.Part5.Diagnostics.OrderedRowsCompare
+import Formal.SHIGURE.Part5.Diagnostics.OrderedRowsMate
+import Formal.SHIGURE.Part5.Diagnostics.OrderedSlot
+import Formal.SHIGURE.Part5.Diagnostics.OrderedSlotEval
+import Formal.SHIGURE.Part5.Diagnostics.OrderedSlotsCompare
+import Formal.SHIGURE.Part5.Diagnostics.OrderedSlotsExample
 import Formal.SHIGURE.Part5.Diagnostics.OrderedTuple
 import Formal.SHIGURE.Part5.Diagnostics.OrderedTupleCompare
 import Formal.SHIGURE.Part5.Diagnostics.OrderedTupleExample

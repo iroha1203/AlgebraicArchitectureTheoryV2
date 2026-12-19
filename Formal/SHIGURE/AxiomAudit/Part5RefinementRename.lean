@@ -11,6 +11,16 @@ import Formal.SHIGURE.Part5.Diagnostics.OrderedRecord
 import Formal.SHIGURE.Part5.Diagnostics.OrderedRecordCover
 import Formal.SHIGURE.Part5.Diagnostics.OrderedRename
 import Formal.SHIGURE.Part5.Diagnostics.OrderedRetained
+import Formal.SHIGURE.Part5.Diagnostics.OrderedRowData
+import Formal.SHIGURE.Part5.Diagnostics.OrderedRowExample
+import Formal.SHIGURE.Part5.Diagnostics.OrderedRowLaw
+import Formal.SHIGURE.Part5.Diagnostics.OrderedRows
+import Formal.SHIGURE.Part5.Diagnostics.OrderedRowsCompare
+import Formal.SHIGURE.Part5.Diagnostics.OrderedRowsMate
+import Formal.SHIGURE.Part5.Diagnostics.OrderedSlot
+import Formal.SHIGURE.Part5.Diagnostics.OrderedSlotEval
+import Formal.SHIGURE.Part5.Diagnostics.OrderedSlotsCompare
+import Formal.SHIGURE.Part5.Diagnostics.OrderedSlotsExample
 import Formal.SHIGURE.Part5.Diagnostics.OrderedTuple
 import Formal.SHIGURE.Part5.Diagnostics.OrderedTupleCompare
 import Formal.SHIGURE.Part5.Diagnostics.OrderedTupleExample
@@ -96,6 +106,49 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Diagnostic.Refinement.Retained.restrictionComparison,
   SHIGURE.Diagnostic.Refinement.Retained.observationComparison,
   SHIGURE.Diagnostic.Refinement.Retained.restricted_comparison,
+  SHIGURE.Diagnostic.Refinement.sourceEquiv,
+  SHIGURE.Diagnostic.Refinement.sourceEquiv_apply,
+  SHIGURE.Diagnostic.Refinement.moveRows,
+  SHIGURE.Diagnostic.Refinement.moveRead,
+  SHIGURE.Diagnostic.Refinement.moveRead_eq,
+  SHIGURE.Diagnostic.Refinement.rowData,
+  SHIGURE.Diagnostic.Refinement.moveData_eq,
+  SHIGURE.Diagnostic.Refinement.Concrete.row_compare_swap,
+  SHIGURE.Diagnostic.Refinement.rowLaw,
+  SHIGURE.Diagnostic.Refinement.movedLaw,
+  SHIGURE.Diagnostic.Refinement.movedLaw_eq,
+  SHIGURE.Diagnostic.Refinement.rowLawData_eq,
+  SHIGURE.Diagnostic.Refinement.Slot.refs,
+  SHIGURE.Diagnostic.Refinement.Slot.refs_move,
+  SHIGURE.Diagnostic.Refinement.Entries,
+  SHIGURE.Diagnostic.Refinement.moveSlots,
+  SHIGURE.Diagnostic.Refinement.rowEquiv,
+  SHIGURE.Diagnostic.Refinement.rowRefs,
+  SHIGURE.Diagnostic.Refinement.rowRefs_move,
+  SHIGURE.Diagnostic.Refinement.rows_compare,
+  SHIGURE.Diagnostic.Refinement.mate_rows_compare,
+  SHIGURE.Diagnostic.Refinement.Slot,
+  SHIGURE.Diagnostic.Refinement.Slot.Value,
+  SHIGURE.Diagnostic.Refinement.Slot.move,
+  SHIGURE.Diagnostic.Refinement.Slot.reindex,
+  SHIGURE.Diagnostic.Refinement.Slot.reindex_fact,
+  SHIGURE.Diagnostic.Refinement.Slot.reindex_args,
+  SHIGURE.Diagnostic.Refinement.Slot.reindex_observe,
+  SHIGURE.Diagnostic.Refinement.Slot.reindex_law,
+  SHIGURE.Diagnostic.Refinement.Slot.reindex_evidence,
+  SHIGURE.Diagnostic.Refinement.rowEquiv_symm_cast,
+  SHIGURE.Diagnostic.Refinement.rowEquiv_symm_observe,
+  SHIGURE.Diagnostic.Refinement.rowEquiv_symm_law,
+  SHIGURE.Diagnostic.Refinement.Concrete.pos,
+  SHIGURE.Diagnostic.Refinement.Concrete.lawAt,
+  SHIGURE.Diagnostic.Refinement.Concrete.slot_pos,
+  SHIGURE.Diagnostic.Refinement.Concrete.samples_law,
+  SHIGURE.Diagnostic.Refinement.Concrete.samples_compare,
+  SHIGURE.Diagnostic.Refinement.Concrete.slots,
+  SHIGURE.Diagnostic.Refinement.Concrete.samples,
+  SHIGURE.Diagnostic.Refinement.Concrete.samples_test,
+  SHIGURE.Diagnostic.Refinement.Concrete.samples_refs,
+  SHIGURE.Diagnostic.Refinement.Concrete.samples_move,
   SHIGURE.Diagnostic.Refinement.Tuple,
   SHIGURE.Diagnostic.Refinement.tupleEquiv,
   SHIGURE.Diagnostic.Refinement.tupleEquiv_fact,
