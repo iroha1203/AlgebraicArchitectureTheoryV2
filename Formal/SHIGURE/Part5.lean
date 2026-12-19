@@ -1404,5 +1404,16 @@ import Formal.SHIGURE.Part5.Arithmetic.TriangleTorsion
 import Formal.SHIGURE.Part5.Arithmetic.TriangleZero
 import Formal.SHIGURE.Part5.Arithmetic.Two
 import Formal.SHIGURE.Part5.Arithmetic.TwoProduct
+import Formal.SHIGURE.Part5.Arithmetic.PeriodBasis
+import Formal.SHIGURE.Part5.Arithmetic.PeriodBound
+import Formal.SHIGURE.Part5.Arithmetic.PeriodCases
+import Formal.SHIGURE.Part5.Arithmetic.PeriodCircuit
+import Formal.SHIGURE.Part5.Arithmetic.PeriodCircuitNorm
+import Formal.SHIGURE.Part5.Arithmetic.PeriodFree
+import Formal.SHIGURE.Part5.Arithmetic.PeriodHarmonic
+import Formal.SHIGURE.Part5.Arithmetic.PeriodReal
+import Formal.SHIGURE.Part5.Arithmetic.PeriodSeparate
+import Formal.SHIGURE.Part5.Arithmetic.PeriodTest
+import Formal.SHIGURE.Part5.Arithmetic.PeriodTriangleBound
 
 /-! # 第V部　輸送・比較・診断 -/
