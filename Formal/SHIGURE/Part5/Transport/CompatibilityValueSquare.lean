@@ -50,6 +50,22 @@ theorem read_select_comp (B : Plan (smaller C))
   rw [read_select_map, read_select_map]
   exact values_comp b.toRingHom c.toRingHom _
 
+/-- 同じ原始式を保持する直接の宣言制限と二段の宣言制限は、係数変更を含めて
+同じ最終値になる。保持した他の宣言が違っても、この式の支持だけで比較できる。 -/
+theorem evaluate_select_direct (B : Plan (smaller C)) (F : Plan D)
+    (g : ∀ i j, (↑(selectedInputs C q h i j).vars : Set ((smaller C).spec i).Coordinate) ⊆
+      retainedDiagramCoordinates ((smaller C).spec i) (B.atIndex i).names)
+    (a : ∀ i j, (↑(q i j).vars : Set (D.spec i).Coordinate) ⊆
+      retainedDiagramCoordinates (D.spec i) (F.atIndex i).names)
+    (p : Fin m → MvPolynomial (Fin n) k)
+    (b : R →ₐ[k] S) (c : S →ₐ[k] U) (x : Record D R) :
+    evaluate p (read (smaller B) (selectedInputs B (selectedInputs C q h) g)
+      ((Restriction.select B U).obj ((send (smaller C) c).obj
+        ((Restriction.select C S).obj ((send D b).obj x))))) =
+    evaluate p (read (smaller F) (selectedInputs F q a)
+      ((Restriction.select F U).obj ((send D (c.comp b)).obj x))) := by
+  rw [read_select_comp, read_select_map]
+
 /-- 構成14.10c の係数正方形と宣言制限。原始値を第一経路で運ぶ途中に制限しても、
 元の最終値に第二経路を作用させた組が得られる。 -/
 theorem evaluate_select_square (p : Fin m → MvPolynomial (Fin n) k)
