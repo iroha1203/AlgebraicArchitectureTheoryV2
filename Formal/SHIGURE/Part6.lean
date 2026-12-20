@@ -676,6 +676,16 @@ import Formal.SHIGURE.Part6.RepairObservation.ScopeExamples.One
 import Formal.SHIGURE.Part6.RepairObservation.ScopeExamples.Right
 import Formal.SHIGURE.Part6.RepairObservation.ScopeExamples.Sum
 import Formal.SHIGURE.Part6.RepairObservation.ScopeExamples.Tests
+import Formal.SHIGURE.Part6.RepairObservation.Selected.Adaptive
+import Formal.SHIGURE.Part6.RepairObservation.Selected.Costs
+import Formal.SHIGURE.Part6.RepairObservation.Selected.Examples
+import Formal.SHIGURE.Part6.RepairObservation.Selected.Law
+import Formal.SHIGURE.Part6.RepairObservation.Selected.Minimum
+import Formal.SHIGURE.Part6.RepairObservation.Selected.Primitive
+import Formal.SHIGURE.Part6.RepairObservation.Selected.Queries
+import Formal.SHIGURE.Part6.RepairObservation.Selected.Static
+import Formal.SHIGURE.Part6.RepairObservation.Selected.Weight
+import Formal.SHIGURE.Part6.RepairObservation.Selected.Weighted
 import Formal.SHIGURE.Part6.RepairObservation.Specialization.Checks
 import Formal.SHIGURE.Part6.RepairObservation.Specialization.Counts
 import Formal.SHIGURE.Part6.RepairObservation.Specialization.Example
