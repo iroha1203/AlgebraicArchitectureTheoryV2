@@ -118,4 +118,4 @@ reading と係数に沿う輸送、生成される比較と正規化、および
 
 ## 数学の基礎と参照先
 
-モノグラフでは[共通記号](notation/)で基礎となる規約を定め、各結果に必要な仮定を明示する。先行研究との比較、Lean 4 での形式化の範囲、対応する宣言は、それぞれ[関連研究と新規性](related-work/)、[Lean 4 証明状況](status/)、[Formal Anchors 監査索引](formal-anchors/) にまとめている。
+モノグラフでは[共通記号](notation/)で基礎となる規約を定め、各結果に必要な仮定を明示する。理論と ArchSig および実証評価を結ぶ公開論文は [arXiv:2612.22869](https://arxiv.org/abs/2612.22869) と [Zenodo 再現パッケージ](https://zenodo.org/records/25205222) を参照できる。先行研究との比較、Lean 4 での形式化の範囲、対応する宣言は、それぞれ[関連研究と新規性](related-work/)、[Lean 4 証明状況](status/)、[Formal Anchors 監査索引](formal-anchors/) にまとめている。

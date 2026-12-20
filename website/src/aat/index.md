@@ -118,4 +118,4 @@ Reconstructs objects, all morphisms, constrained changes, and the entire space o
 
 ## Foundations and references
 
-The monograph builds on the foundational conventions in [Common Notation](notation/) and states the hypotheses used in each result. For comparisons with earlier work, Lean coverage and individual declarations, see [Related Work](related-work/), [Lean 4 Status](status/), and [Formal Anchors Audit](formal-anchors/).
+The monograph builds on the foundational conventions in [Common Notation](notation/) and states the hypotheses used in each result. For the published SHIGURE paper connecting the theory with ArchSig and empirical evaluations, see [arXiv:2612.22869](https://arxiv.org/abs/2612.22869) and the [Zenodo reproduction package](https://zenodo.org/records/25205222). For comparisons with earlier work, Lean coverage and individual declarations, see [Related Work](related-work/), [Lean 4 Status](status/), and [Formal Anchors Audit](formal-anchors/).
