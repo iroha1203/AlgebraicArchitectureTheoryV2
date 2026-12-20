@@ -1666,5 +1666,21 @@ import Formal.SHIGURE.Part5.Geometry.BettiOpen
 import Formal.SHIGURE.Part5.Geometry.BettiRank
 import Formal.SHIGURE.Part5.Geometry.BettiSpecialize
 import Formal.SHIGURE.Part5.Geometry.BettiTest
+import Formal.SHIGURE.Part5.Geometry.BettiCompute
+import Formal.SHIGURE.Part5.Geometry.BettiDerived
+import Formal.SHIGURE.Part5.Geometry.BettiExact
+import Formal.SHIGURE.Part5.Geometry.BettiFiber
+import Formal.SHIGURE.Part5.Geometry.BettiFree
+import Formal.SHIGURE.Part5.Geometry.BettiLocal
+import Formal.SHIGURE.Part5.Geometry.BettiLocalTest
+import Formal.SHIGURE.Part5.Geometry.BettiMatrix
+import Formal.SHIGURE.Part5.Geometry.BettiProjective
+import Formal.SHIGURE.Part5.Geometry.BettiResidue
+import Formal.SHIGURE.Part5.Geometry.BettiRestrict
+import Formal.SHIGURE.Part5.Geometry.BettiStalk
+import Formal.SHIGURE.Part5.Geometry.BettiStalkTest
+import Formal.SHIGURE.Part5.Geometry.BettiTransport
+import Formal.SHIGURE.Part5.Geometry.BettiUpper
+import Formal.SHIGURE.Part5.Geometry.BettiRankOneTest
 
 /-! # 第V部　輸送・比較・診断 -/
