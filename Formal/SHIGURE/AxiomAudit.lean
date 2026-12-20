@@ -497,6 +497,7 @@ import Formal.SHIGURE.AxiomAudit.Part5NumberMonodromy
 import Formal.SHIGURE.AxiomAudit.Part5NumberRoots
 import Formal.SHIGURE.AxiomAudit.Part5NumberLocal
 import Formal.SHIGURE.AxiomAudit.Part5NumberLaurent
+import Formal.SHIGURE.AxiomAudit.Part5Swap
 import Formal.SHIGURE.AxiomAudit.Part6OccurrenceIdentity
 import Formal.SHIGURE.AxiomAudit.Part6ContextEquivalence
 import Formal.SHIGURE.AxiomAudit.Part6AuxiliaryAttributes
