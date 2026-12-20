@@ -542,6 +542,7 @@ import Formal.SHIGURE.AxiomAudit.Part6RepairTargets
 import Formal.SHIGURE.AxiomAudit.Part6WeightedDecisions
 import Formal.SHIGURE.AxiomAudit.Part6IntegerObstruction
 import Formal.SHIGURE.AxiomAudit.Part6IntegerRepair
+import Formal.SHIGURE.AxiomAudit.Part6OverwriteNetwork
 
 /-! # SHIGURE kernel audit entry point
 
