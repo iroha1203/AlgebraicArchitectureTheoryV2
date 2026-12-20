@@ -489,6 +489,7 @@ import Formal.SHIGURE.AxiomAudit.Part5Frame
 import Formal.SHIGURE.AxiomAudit.Part5Spectrum
 import Formal.SHIGURE.AxiomAudit.Part5TestSite
 import Formal.SHIGURE.AxiomAudit.Part5TestComplex
+import Formal.SHIGURE.AxiomAudit.Part5TestDescent
 import Formal.SHIGURE.AxiomAudit.Part6OccurrenceIdentity
 import Formal.SHIGURE.AxiomAudit.Part6ContextEquivalence
 import Formal.SHIGURE.AxiomAudit.Part6AuxiliaryAttributes

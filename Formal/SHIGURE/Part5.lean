@@ -1748,5 +1748,12 @@ import Formal.SHIGURE.Part5.Spectral.TestRoots
 import Formal.SHIGURE.Part5.Spectral.TestSections
 import Formal.SHIGURE.Part5.Spectral.TestSystem
 import Formal.SHIGURE.Part5.Spectral.TestZero
+import Formal.SHIGURE.Part5.Spectral.TestAction
+import Formal.SHIGURE.Part5.Spectral.TestAtlas
+import Formal.SHIGURE.Part5.Spectral.TestDescent
+import Formal.SHIGURE.Part5.Spectral.TestFrames
+import Formal.SHIGURE.Part5.Spectral.TestProduct
+import Formal.SHIGURE.Part5.Spectral.TestRealization
+import Formal.SHIGURE.Part5.Spectral.TestRecover
 
 /-! # 第V部　輸送・比較・診断 -/
