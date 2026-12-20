@@ -239,7 +239,8 @@ SHIGURE v1 のアリアドネ（数学本文 第11章・第21章 定理21.17）�
      \pi_{\mathrm{Kempf}}: \; \widetilde{X}_{p,q,r} = \mathrm{Tot}\Bigl(\mathcal{S}_r^{\oplus p} \longrightarrow \mathrm{Gr}(r, q)_{\mathbb{Z}}\Bigr) \;\longrightarrow\; X_{p,q,\le r}, \qquad \mathbf{R}\pi_{\mathrm{Kempf},*}\mathcal{O}_{\widetilde{X}_{p,q,r}} \;\xrightarrow{\;\sim\;}\; \mathcal{O}_{X_{p,q,\le r}}
      ```
      と同型になる（$`r=1`$ のとき $`\mathcal{S}_1 = \mathcal{O}_{\mathbb{P}^{q-1}}(-1)`$ であり、例外ファイバー $`\mathbb{P}^{q-1}`$ 上の 1 点を選ぶ操作が中間インターフェース仕様［contract］の固定に 1 対 1 対応する）。
-   - *構造層の導来順像保存と不能証拠の最小横断数の減少（閉形式 $`K^*`$）*：外部公開セパレータ上の正則関数関係の保存（$`\Delta\Phi_{\mathrm{ext}} = 0`$）は導来順像同値 $`\mathbf{R}\pi_*\mathcal{O} \simeq \mathcal{O}`$ という**双有理不変性**で決まるのに対し、不能証拠の支持ハイパーグラフ $`\mathcal{H}_o`$ は**セル表示と余接複体の組 $`(\mathcal{U}, \mathbb{L})`$ に依存し双有理不変ではない**。このため $`\pi_{\mathrm{Kempf}}`$ は公開セパレータ上の意味を一切変えずに余接複体の Tor 振幅を $`[0,0]`$ とし、不能証拠の支持ハイパーグラフの最小横断数を $`p \to 1`$（全終点一斉変更では $`pq \to p+q`$）へ減少させて許容変更幅 $`1 \le b < p`$ のもとでの修復を可能にする。ここから導入費用 $`C_{\mathrm{init}}`$ とステップ費用減少量 $`\Delta c_k = \Delta c_0 + \gamma k`$ に対する損益分岐回数の閉形式 $`K^* = \bigl\lceil(-B + \sqrt{B^2 + 4AC_{\mathrm{init}}})/(2A)\bigr\rceil`$（$`A=\gamma/2,\ B=\Delta c_0+\gamma/2`$；[n1026](n1026_archsig_v0_6_0_technical_debt_first_principles.md) の $`K^*=3`$ および `Core 0` の $`K^* = \lceil 112/23 \rceil = 5`$）が導かれる。
+   - *構造層の導来順像保存と不能証拠の最小横断数の減少（統一閉形式 $`K^*`$）*：外部公開セパレータ上の正則関数関係の保存（$`\Delta\Phi_{\mathrm{ext}} = 0`$）は導来順像同値 $`\mathbf{R}\pi_*\mathcal{O} \simeq \mathcal{O}`$ という**双有理不変性**で決まるのに対し、不能証拠の支持ハイパーグラフ $`\mathcal{H}_o`$ は**セル表示と余接複体の組 $`(\mathcal{U}, \mathbb{L})`$ に依存し双有理不変ではない**。このため $`\pi_{\mathrm{Kempf}}`$ は公開セパレータ上の意味を一切変えずに余接複体の Tor 振幅を $`[0,0]`$ とし、不能証拠の支持ハイパーグラフの最小横断数を $`p \to 1`$（全終点一斉変更では $`pq \to p+q`$）へ減少させて許容変更幅 $`1 \le b < p`$ のもとでの修復を可能にする。
+     ここから導入費用 $`C_{\mathrm{init}} > 0`$ とステップ費用減少量 $`\Delta c_k = \Delta c_0 + \gamma k`$（$`\Delta c_0 \ge 0,\ \gamma \ge 0,\ (\Delta c_0, \gamma) \neq (0, 0)`$）に対する損益分岐回数のゼロ除算を含まない統一閉形式 $`K^* = \bigl\lceil 2 C_{\mathrm{init}} / (B + \sqrt{B^2 + 4AC_{\mathrm{init}}})\bigr\rceil`$（$`A=\gamma/2,\ B=\Delta c_0+\gamma/2`$；[n1026](n1026_archsig_v0_6_0_technical_debt_first_principles.md) の $`\gamma > 0`$ 二次成長ケース $`K^*=3`$ および定常削減 $`\gamma = 0`$ の `Core 0` ケース $`K^* = \lceil C_{\mathrm{init}}/\Delta c_0\rceil = \lceil 112/23 \rceil = 5`$ をともに包含）が導かれる。
    - *余接推移完全三角による抽象化投資対効果の上界不等式 $`\Delta E + \Delta G \le k`$*：一方、状態分割やラッパー追加のように前商の正味仮想次元を $`k > 0`$ 個増やす準正則拡張 $`i: \mathcal{M} \hookrightarrow \widetilde{\mathcal{M}}`$ に対しては、相対余接複体の推移完全三角 $`\mathbf{L}i^*\mathbb{L}_{\widetilde{\mathcal{M}}/\mathcal{L}} \to \mathbb{L}_{\mathcal{M}/\mathcal{L}} \to \mathbb{L}_{\mathcal{M}/\widetilde{\mathcal{M}}} \xrightarrow{+1}`$ から、可解要求次元の増分 $`\Delta E`$・導来障害解消数 $`\Delta O`$・ファイバー方向の内部自由度の増分 $`\Delta G`$・有効新規対称次元 $`d_G^{\mathrm{eff}} \ge 0`$ の間に上界不等式
      ```math
      \Delta E \ge 0, \qquad \Delta G \ge 0, \qquad \Delta E + \Delta G \;\le\; \Delta O + \Delta G \;=\; k - d_G^{\mathrm{eff}} \;\le\; k
@@ -265,12 +266,12 @@ SHIGURE v1 のアリアドネ（数学本文 第11章・第21章 定理21.17）�
      ```
      は $`\partial_{\mathrm{leak}}(1) = [1] \neq 0 \in \check{H}^1(\mathcal{U}; \mathscr{N}_\ell) \cong \mathbb{F}_2`$ として複数出力の突合漏洩（Leaky Together）を必要十分に捕捉し、アリアドネ双対から極小サニタイザ位置を全列挙する。さらに標数 $`2`$ では $`\lvert\mathbb{F}_2\rvert = 2 < m`$ の Vandermonde 非可逆性により Zariski 位相で不成立となる $`(t,m)`$-閾値秘密分散（$`2 \le t \le m-1`$）が**有限エタール拡大 $`\mathbb{F}_{2^d}/\mathbb{F}_2`$（$`2^d > m`$）上の Weil 制限・ねじれ降下**として実現され、外部の非公開パラメータ上で**等濃度 torsor ファイバー**を保つシンドローム射が Shannon 相互情報量 **`0.000` bit** の非公開情報を漏らさない原因特定を与える。
 2. **PTVV $`(-1)`$-シフト・シンプレクティック導来臨界軌跡の Hasse–Schmidt 二次精錬と、退化成分の導来余接引き戻し定理**：
-   - *標数不問の 2 次障害形式と冗長系の 4 類型分類*：任意の基礎環 $`R`$（$`\mathbb{Z}, \mathbb{F}_2`$ を含む）上の Law 系 $`F(t,z) = 0`$ に対し、ラグランジュ乗数空間上の普遍ラグランジュ関数 $`\mathcal{W}(t; z,\lambda) = \langle\lambda, F(t,z)\rangle`$ の**導来臨界軌跡 $`\mathbb{R}\mathrm{Crit}_{\mathcal{L}}(\mathcal{W}) \simeq T^*[-1]\mathbb{R}Z(F)`$**（PTVV 2013）を取ると、臨界点 $`(z_0, \omega)`$（$`\omega \in \Omega := \ker J_z^\top \cong H^1(\mathbb{T})^\vee`$）における $`(-1)`$-シフト・シンプレクティック自己双対接複体の微分は対称ブロック行列 $`\begin{pmatrix}\mathbf{H}_\omega(z_0) & J_z^\top \\ J_z & 0\end{pmatrix}`$ となる。
-     標数 $`2`$ では対角二乗項 $`z^2`$ に対して古典 Hessian ブロック $`\mathbf{H}_\omega`$ が $`2 \equiv 0`$ で消滅するが、$`R[\varepsilon]/(\varepsilon^3)`$ 上の**除算を含まない Hasse–Schmidt 2 次障害形式（Connelly のプレストレス二次形式に対応）$`Q_\omega(u) := \langle\omega, F^{(2)}(t_0,z_0; u)\rangle`$** は極化恒等式 $`u^\top\mathbf{H}_\omega v = Q_\omega(u+v)-Q_\omega(u)-Q_\omega(v)`$ を満たす**二次精錬**（$`B_\omega(u,u) = 2Q_\omega(u)`$）として全標数で非零の 2 次障害を保持する。ここから、$`s = \dim\mathrm{coker}\,J_z > 0`$ の冗長系は次の 4 類型へ完全に分類される：
-     - **① 健全な多層防御（形式的滑らかさと 2 次孤立性）**：$`\mathrm{Fitt}_{s-1}=0,\ \mathrm{Fitt}_s(\mathrm{coker}\,J_z) = (1)`$、独立基底式の生成イデアルに従属防御式が属する単一定義元（Single Source of Truth: SSOT）整合、かつ $`\{Q_\omega\}`$ が $`\ker J_z`$ 上で共通の非零等方ベクトルを持たない領域。全次数の Hensel 要求変形に障害ゼロで追従しつつ、データ破損方向の 1 次変位を次数 $`\nu=2`$ で阻止する。
-     - **② 高次障害が消滅する協調変形**：$`Q_\omega|_{\ker J_z} \equiv 0`$ となり、ミウラ折りのような滑らかな協調変形自由度を持つ領域。
+   - *標数不問の 2 次障害形式と冗長系の代表的な 4 類型の特徴づけ*：任意の基礎環 $`R`$（$`\mathbb{Z}, \mathbb{F}_2`$ を含む）上の Law 系 $`F(t,z) = 0`$（多項式相対ヤコビ行列 $`\mathcal{J}_z := \partial F/\partial z`$、評価点 $`(t_0, z_0)`$ でのヤコビ行列 $`J_z := \mathcal{J}_z(t_0, z_0)`$）に対し、ラグランジュ乗数空間上の普遍ラグランジュ関数 $`\mathcal{W}(t; z,\lambda) = \langle\lambda, F(t,z)\rangle`$ の**導来臨界軌跡 $`\mathbb{R}\mathrm{Crit}_{\mathcal{L}}(\mathcal{W}) \simeq T^*[-1]\mathbb{R}Z(F)`$**（PTVV 2013）を取ると、臨界点 $`(z_0, \omega)`$（$`\omega \in \Omega := \ker J_z^\top \cong H^1(\mathbb{T})^\vee`$）における $`(-1)`$-シフト・シンプレクティック自己双対接複体の微分は対称ブロック行列 $`\begin{pmatrix}\mathbf{H}_\omega(z_0) & J_z^\top \\ J_z & 0\end{pmatrix}`$ となる。
+     標数 $`2`$ では対角二乗項 $`z^2`$ に対して古典 Hessian ブロック $`\mathbf{H}_\omega`$ が $`2 \equiv 0`$ で消滅するが、$`R[\varepsilon]/(\varepsilon^3)`$ 上の**除算を含まない Hasse–Schmidt 2 次障害形式（Connelly のプレストレス二次形式に対応）$`Q_\omega(u) := \langle\omega, F^{(2)}(t_0,z_0; u)\rangle`$** は極化恒等式 $`u^\top\mathbf{H}_\omega v = Q_\omega(u+v)-Q_\omega(u)-Q_\omega(v)`$ を満たす**二次精錬**（$`B_\omega(u,u) = 2Q_\omega(u)`$）として全標数で非零の 2 次障害を保持する。ここから、解軌跡成分 $`\mathcal{M}_0`$ の生成点余核次元 $`s_{\mathrm{gen}} > 0`$（$`\mathrm{Fitt}_{s_{\mathrm{gen}}-1}(\mathrm{coker}\,\mathcal{J}_z)|_{\mathcal{M}_0} = 0`$）を持つ冗長系において、次の代表的な 4 つの局所変形類型が代数的に特徴づけられる（なお部分等方な $`Q_\omega`$、$`Q_\omega \equiv 0`$ で $`\nu \ge 3`$ の高次障害が残る数学本文 第12章 例12.22、1 次直交だが $`\nu \ge 2`$ で要求障害が出る中間領域も下記各条件の成否の組合せとして識別される）：
+     - **① 健全な多層防御（形式的滑らかさと 2 次孤立性）**：$`\mathrm{Fitt}_{s_{\mathrm{gen}}}(\mathrm{coker}\,\mathcal{J}_z)_{(t_0, z_0)} = (1)`$（点別余核次元 $`s(t_0, z_0) = s_{\mathrm{gen}}`$）、独立基底式の生成イデアルに従属防御式が属する単一定義元（Single Source of Truth: SSOT）整合、かつ $`\ker J_z \neq \{0\}`$ 上で $`\{Q_\omega\}`$ が共通の非零等方ベクトルを持たない領域。全次数の Hensel 要求変形に障害ゼロで追従しつつ、データ破損方向の非零 1 次変位を次数 $`\nu=2`$ で阻止する。
+     - **② 高次障害が消滅する協調変形**：$`\mathrm{Fitt}_{s_{\mathrm{gen}}}(\mathrm{coker}\,\mathcal{J}_z)_{(t_0, z_0)} = (1)`$ のもとで要求固定ファイバー上の従属式が独立基底式の局所イデアルに属し、$`Q_\omega|_{\ker J_z} \equiv 0`$ を含む全次数 $`\nu \ge 2`$ の Hasse–Schmidt ファイバー障害が恒等消滅して、ミウラ折りのような次元 $`(N - m) + s_{\mathrm{gen}}`$ の滑らかな協調変形自由度を持つ領域。
      - **③ 脆い DRY 違反・無統制な定数アサーションによる硬直化**：$`J_t(\mathcal{D}_{\mathrm{req}})\not\subseteq \Omega^\perp`$ となって次数 $`\nu=1`$ で持ち上げ不能となる領域。要求パラメータを参照しない定数アサーションを $`k`$ 本追加すると、可解要求空間の次元が $`d_0 - \mathrm{rank}((d_t g_r - c_r^\top J_{t,0})|_{\mathcal{E}_0}) \to 0`$ に従って $`0`$ に退化する。
-     - **④ ヤコビ行列の階数低下（Fitting 退化軌跡）**：$`\mathrm{Fitt}_s(\mathrm{coker}\,J_z) \neq (1)`$ の特異軌跡へ達し、変更感度が急増する領域。
+     - **④ ヤコビ行列の階数低下（Fitting 退化軌跡）**：$`\mathrm{Fitt}_{s_{\mathrm{gen}}}(\mathrm{coker}\,\mathcal{J}_z)_{(t_0, z_0)} \neq (1)`$（すなわち点別余核次元が $`s(t_0, z_0) > s_{\mathrm{gen}}`$ へ真に増加）の特異軌跡へ達し、変更感度が急増する領域。
    - *古典 $`\Omega^1`$ の $`\mathrm{Tor}_1`$ が消滅する余分な退化成分の反例と、導来余接ファイバー $`H^{-1}(\mathbf{L}\iota_y^*\mathbb{L})`$ の不可欠性*：なぜ古典的な Kähler 微分加群 $`\Omega^1_{A/B}`$ ではなく**導来余接複体 $`\mathbb{L}_{\mathbb{R}\mathcal{M}/\mathcal{U}}`$** が不可欠なのかを示す反例がある。典型的なゼロ乗算モック退化 $`B = k[t],\ A = k[t,z]/(tz)`$（一般要求 $`t \neq 0`$ では $`z=0`$ 上 $`J_z = (t) \neq 0`$ で生成点余核次元 $`s_{\mathrm{gen}} = 0`$）において、不整合を残したまま `0 == 0` で通過する余分な既約成分（退化成分）上の点 $`y = (t=0,\, z=1) \in \mathrm{Spec}\,A`$ を取ると、ヤコビ行列は $`J_z(0,1) = 0`$ へ階数低下（$`\Delta s_{\mathrm{deg}}(y) = 1 > 0`$）しているにもかかわらず、局所環 $`A_y`$ では $`z`$ が単元となって $`t=0`$ が強制されるため **$`(\Omega^1_{A/B})_y \cong A_y\,dz`$ が自由加群になり、古典的な $`\mathrm{Tor}_1^A(\Omega^1_{A/B}, \kappa(y)) = 0`$ は退化を見逃す**。
      これに対し、**導来余接複体の引き戻しファイバー**は生成解軌跡の閉包外にある余分な退化成分や 1 変数摂動を素通りする 2 乗退化 $`F \in I_{\mathrm{deg}}^2`$（`(\mathrm{fx}-1)\cdot\mathrm{fee} = 0` 等）に対しても無条件の厳密等式
      ```math
@@ -356,7 +357,7 @@ SHIGURE v1 のアリアドネ（数学本文 第11章・第21章 定理21.17）�
 
 ### 2.7 二段構えの研究ロードマップ：自己解剖直結の `Core 0` + 即戦力 `v2 Core` と長期課題 `v2 Horizon`
 
-この HTT × DAG の数学体系を一気に全部作るのではなく、まず 6 大 OSS 実測（[n1024](n1024_archsig_v0_6_0_oss_empirical_insights.md)）と `tools/archsig` 自己解剖（[n1026 §3](n1026_archsig_v0_6_0_technical_debt_first_principles.md)）が導いた共通ハブ **`Core 0`** を最初に敷く（既知 7 件＋新規 6 件の全 13 欠陥を一掃し、5 機能目で導入コストを回収 $`K^* = \lceil 112/23 \rceil = 5`$）。その上で、Quasicategory 全体の巨大基盤を待たずに `Mathlib` の有限複体・交叉加群・Koszul 代数・Smith 標準形だけで `Formal/SHIGURE/` の Lean 4 証明と高速 Rust 実装へ直結できる **6 本の即戦力コア（v2 Core 1〜6）** と、純粋数学・理論 CS の大問題として挑む **5 つの長期課題（v2 Horizon）** の二段構えで進める。
+この HTT × DAG の数学体系を一気に全部作るのではなく、まず 6 大 OSS 実測（[n1024](n1024_archsig_v0_6_0_oss_empirical_insights.md)）と `tools/archsig` 自己解剖（[n1026 §3](n1026_archsig_v0_6_0_technical_debt_first_principles.md)）が導いた共通ハブ **`Core 0`** を最初に敷く（既知 7 件＋新規 6 件の全 13 欠陥を一掃し、5 機能目で導入コストを回収 $`K^* = \lceil 112/23 \rceil = 5`$）。その上で、Quasicategory 全体の巨大基盤を待たずに、既存の `Mathlib`（ホモロジー代数・多項式環・双圏・ガロア体など）と現行 `Formal/SHIGURE/`（`Part1`〜`Part6` で構築済みの商スタック・Koszul 複体・Fitting イデアル・整数行列 Smith 標準形など）の上に有限複体の MC 単体的集合や Whitehead 交叉加群などの小規模な代数構造体を新設するだけで Lean 4 証明と高速 Rust 実装へ直結できる **6 本の即戦力コア（v2 Core 1〜6）** と、純粋数学・理論 CS の大問題として挑む **5 つの長期課題（v2 Horizon）** の二段構えで進める。
 
 ```mermaid
 flowchart LR
@@ -364,7 +365,7 @@ flowchart LR
     C0["Core 0: UnifiedSoundnessGate (.lawロック・complete統一・全13欠陥閉鎖)\n+ CoiPatchSparseIr (セパレータCOI前段スライス & パッチ局所疎IR)"]
   end
 
-  subgraph Core["Phase 1-2: SHIGURE v2 Core (Mathlib直結 Lean 4 形式化 + ArchSig v0.7.0)"]
+  subgraph Core["Phase 1-2: SHIGURE v2 Core (既存 Formal/SHIGURE + Mathlib 接続 Lean 4 形式化 + ArchSig v0.7.0)"]
     C1["Core 1 [Ariadne-∞ & Janus局所核]: 1ms未満 Nice木印付きSchur補元\n導来4項/SNF問い合わせ保存則・シフト臨界4類型 Q_ω と退化成分 H^-1(Li*L)"]
     C2["Core 2 [半代数 & 対数モノイド核]: 冪零保持・厳密有理LDL^T SOS\n2段単位イデアル AG EF・サイフォン保護・多エンティティ直接TLA+"]
     C3["Core 3 [Ariadne-∞高次合流核]: 穿孔k-立方体干渉 o_k (O(k^2 2^k))\n作用射pushout・非可換Peiffer 2-アリアドネ & C_2自己双対ねじれ"]
@@ -398,7 +399,7 @@ flowchart LR
   C5 -.-> H4
 ```
 
-- **Core 0 ＋ v2 Core（まず形にする土台＋6 本柱）**：**Ariadne-$`\infty`$**・**Daedalus**・**Janus** の有限切断核（印付き Kan 引き戻しの $`n \le 2`$ 交叉加群と任意長 Dold–Kan 鎖複体、3 項自由接複体と SNF 単因子還元補題、穿孔 $`k`$-立方体環 `SquarefreeJetRing`、1-圏／二重圏上の離散曲率閉形式と Kempf Plücker チャート、除算を含まない Hasse–Schmidt 二次形式 $`Q_\omega`$ と 2 項導来余接引き戻し、有限 Alexandrov 空間上の Recollement 完全列）は、すべて現行 `Mathlib` のホモロジー代数・PID 上の単因子基底・多項式環・2-圏基盤のみで未証明の仮定を残さない Lean 4 定理とミリ秒級 Rust 実装へ直結する。
+- **Core 0 ＋ v2 Core（まず形にする土台＋6 本柱）**：**Ariadne-$`\infty`$**・**Daedalus**・**Janus** の有限切断核（印付き Kan 引き戻しの $`n \le 2`$ 交叉加群と任意長 Dold–Kan 鎖複体、3 項自由接複体と SNF 単因子還元補題、穿孔 $`k`$-立方体環 `SquarefreeJetRing`、1-圏／二重圏上の離散曲率閉形式と Kempf Plücker チャート、除算を含まない Hasse–Schmidt 二次形式 $`Q_\omega`$ と 2 項導来余接引き戻し、有限 Alexandrov 空間上の Recollement 完全列）は、すべて既存の `Mathlib`（ホモロジー代数・多項式環・双圏・有限体基盤）および現行 `Formal/SHIGURE/`（`Part1`〜`Part6` の商スタック・Koszul 複体・Fitting イデアル・整数行列 Smith 標準形）の上に小規模な有限代数構造体を新設するだけで、追加公理ゼロの Lean 4 定理とミリ秒級 Rust 実装へ直結する。
 - **v2 Horizon（長期の 5 大課題）**：① $`\mathrm{Ani}(\mathrm{CAlg}_{\mathbb{Z}})`$ 上の無限単体次数余接複体・Brantner–Mathew 分割 Lie 代数・大域 PTVV 閉シフト 2-形式の完全形式化、② Beilinson–Saito のエタール超局所層論（構成可能診断層の特異台 $`SS \subset T^*B`$ とラグランジュ関数 $`\mathcal{W}`$ の消滅サイクル $`\mathbf{R}\Phi_{\mathcal{W}}`$ の接続）、③ $`\overline{\mathrm{Spec}\,\mathbb{Z}}`$ 上の高次 Arakelov 算術交差理論と局所大域原理の Tate–Shafarevich 型丸め障害群、④ 普遍コホモロジー実現を備えたアーキテクチャ・モチーフ $`\infty`$-圏の建設、⑤ 高次単体上の $`(\infty,2)`$-Lax コヒーレンスの完全形式化と非可換 CEGAR 限界・相関スウォーム相転移の大規模実証——を、純粋数学と理論 CS の双方に新しい章を開く長期目標として掲げる。
 
 ---
@@ -530,7 +531,7 @@ JavaScript から TypeScript へ少しずつ型を足していける段階的型
 - $`(X_0, \mathcal{F}_{\mathrm{exh}})`$：今わかっている開世界の要素集合と、「ここだけは漏れなく列挙済み（`complete`）」と宣言した網羅ファイバー族
 - $`P`$：未観測箇所を自由変数として残した部分観測（ArchMap）
 - $`(\mathcal{L}, S)`$：今適用している Law の集合と、変更してよい許可範囲 $`S`$
-- $`\mathcal{K}`$：許容する残差（ずれ）の錐（試作モード $`\mathcal{K} = E`$ ⊇ 移行・許容誤差モード $`\mathcal{K}_\tau`$ ⊇ 厳密ゼロモード $`\mathcal{K} = \{0\}`$）
+- $`\mathcal{K}`$：Law ごとに直積分解された許容残差（ずれ）の錐 $`\mathcal{K} = \prod_{\ell} \mathcal{K}_\ell`$（試作モード $`\mathcal{K} = Y`$ ⊇ 移行・許容誤差モード $`\mathcal{K}_\tau = \prod_{\ell} \mathcal{K}_{\tau,\ell}`$ ⊇ 厳密ゼロモード $`\mathcal{K} = \{0\}`$）
 
 **Janus** の開閉 Recollement $`(\mathcal{U}_{\mathrm{obs}} \hookrightarrow \mathcal{X} \hookleftarrow \mathcal{Z}_{\mathrm{unobs}})`$ の Fracture ホモトピー引き戻し正方形から、「後から Law や観測を足しても前の確定判断が覆らない」**段階的単調保証**が従う。
 1. **未規定領域のゼロノイズ分離**：選んだ Law の影響範囲の外側では Fracture 正方形が大域切断の直積 $`B_{\mathrm{law}} \times U_{\mathrm{free}}`$ へ分解するため、残り 95% の未観測コードを自由に書き換えても偽陽性アラートは出ない。
@@ -577,7 +578,7 @@ Medusa での敵対的パッチ実測（[n1024 §3.1](n1024_archsig_v0_6_0_oss_e
 
 #### ⑧ Proof-Carrying Change（`.pcc`）と 3 ビュー決定論的逆翻訳
 AI が提出する PR を「単なる文字列 diff」から「数学的な根拠証跡を添付した変更オブジェクト」へ進化させるため、5 段の依存一般化代数理論（GAT）$`\mathbb{G}_{\mathrm{PCC}}`$ を構成する。
-- AI 側の重い探索ソルバと、ArchSig 内の小さな検証カーネルを完全に分離する。検証カーネルはリポジトリ全体を再走査せず、添付された `.pcc` の多項式恒等式・疎行列・有理 $`LDL^\top`$ 証明書を局所検算するだけで、① Law の維持、② 影響範囲外の 99% のコードへの影響ゼロ、③ 見かけ上の退化修正でないことを数ミリ秒で確認する。影響範囲と変更範囲が交わらない並列 PR どうしは、再計算ゼロでそのまま並列合成（$`\boxplus`$）できる。
+- AI 側の重い探索ソルバと、ArchSig 内の小さな検証カーネルを完全に分離する。検証カーネルはリポジトリ全体を再走査せず、Law ごとの直積残差錐のもとで添付された `.pcc` の多項式恒等式・疎行列・有理 $`LDL^\top`$ 証明書を局所検算するだけで、① Law の維持、② 影響範囲外の 99% のコードへの影響ゼロ、③ 見かけ上の退化修正でないことを数ミリ秒で確認する。影響範囲と変更範囲が交わらない並列 PR どうしは、再計算ゼロでそのまま並列合成（$`\boxplus`$）できる。
 - さらに内部の幾何学的根拠データ（`GeometricWitnessIR`）と `.pcc` は情報落ちゼロで 1 対 1 に対応し、そこから **LLM の要約を一切挟まない決定論的レンダラ**が「バイブコーダー向け」「AI エージェント向け」「監査担当者向け」の 3 つのビューを同時に出力する。
 
 ---
@@ -754,7 +755,7 @@ flowchart TD
 5. **【Janus / HTT 側】開閉 Recollement 双対・セパレータ相対複体の $`H^2`$-ねじれによる SNF 合同保持・出力・秘密保存核 $`\mathscr{N}_\ell`$ の完全列（[n1027 定理4.1–4.3](n1027_shigure_v2_mathematical_foundations.md)）**
    開・閉 Recollement は Artin–Grothendieck–Verdier・Lurie（*HA* §A.8）に、非可換 $`H^1`$ 完全列は Giraud（1971）に帰属する。SHIGURE v2 は Fracture 正方形から開世界の三値判定単調性を導き、Alexandrov 空間上で人間の Leray 焦点商 $`\mathcal{Q}^*_F`$ と極小セパレータ局在 $`\mathcal{C}^*_T`$ を双対構成して対 $`(W, \Sigma_\partial)`$ の相対コホモロジーねじれ $`H^2(W, \Sigma_\partial)_{\mathrm{tors}}`$ が外部全深さの SNF 剰余合同を復元することを示し、さらに出力・秘密保存核 $`\mathscr{N}_\ell`$ の接続写像 $`\partial_{\mathrm{leak}}`$ と有限エタール分散・相互情報量 `0.000` bit の原因特定を確立する。
 6. **【Janus / DAG 側 & 半代数層】PTVV $`(-1)`$-シフト臨界軌跡の除算を含まない二次形式 $`Q_\omega`$・退化成分の導来余接監査・構文的有理 SOS（[n1027 定理4.4–5.1d](n1027_shigure_v2_mathematical_foundations.md)）**
-   導来臨界軌跡のシフト・シンプレクティック構造は PTVV（2013）に、プレストレス安定性は Connelly に帰属する。SHIGURE v2 は標数 $`2`$ でも消えない除算なしの Hasse–Schmidt 二次精錬 $`Q_\omega`$ による冗長系 4 類型分類、古典 $`\mathrm{Tor}_1^A(\Omega^1_{A/B}, \kappa(y)) = 0`$ が見逃す余分な退化成分（命題4.5）を捕捉する導来余接ファイバー等式 $`\Delta s_{\mathrm{deg}}(y) = \dim H^{-1}(\mathbf{L}\iota_y^*\mathbb{L}) - s_{\mathrm{gen}}`$、および双対数ジェットを保つ構文的有理 $`LDL^\top`$ SOS と対数モノイドスキーム上の最小初期資源数 $`k^*`$ の理論を与える。
+   導来臨界軌跡のシフト・シンプレクティック構造は PTVV（2013）に、プレストレス安定性は Connelly に帰属する。SHIGURE v2 は標数 $`2`$ でも消えない除算なしの Hasse–Schmidt 二次精錬 $`Q_\omega`$ による冗長系の代表的な 4 類型の特徴づけ、古典 $`\mathrm{Tor}_1^A(\Omega^1_{A/B}, \kappa(y)) = 0`$ が見逃す余分な退化成分（命題4.5）を捕捉する導来余接ファイバー等式 $`\Delta s_{\mathrm{deg}}(y) = \dim H^{-1}(\mathbf{L}\iota_y^*\mathbb{L}) - s_{\mathrm{gen}}`$、および双対数ジェットを保つ構文的有理 $`LDL^\top`$ SOS と対数モノイドスキーム上の最小初期資源数 $`k^*`$ の理論を与える。
 
 ---
 
