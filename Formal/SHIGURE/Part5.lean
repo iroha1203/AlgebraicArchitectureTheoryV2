@@ -1636,5 +1636,18 @@ import Formal.SHIGURE.Part5.Geometry.IndicatorIntegral
 import Formal.SHIGURE.Part5.Geometry.IndicatorPeriods
 import Formal.SHIGURE.Part5.Geometry.IndicatorRead
 import Formal.SHIGURE.Part5.Geometry.IndicatorTest
+import Formal.SHIGURE.Part5.Geometry.LineAct
+import Formal.SHIGURE.Part5.Geometry.LineCoordinate
+import Formal.SHIGURE.Part5.Geometry.LineDiagnostic
+import Formal.SHIGURE.Part5.Geometry.LineIdeal
+import Formal.SHIGURE.Part5.Geometry.LineIndicator
+import Formal.SHIGURE.Part5.Geometry.LineInput
+import Formal.SHIGURE.Part5.Geometry.LineLaw
+import Formal.SHIGURE.Part5.Geometry.LinePolynomial
+import Formal.SHIGURE.Part5.Geometry.LineRead
+import Formal.SHIGURE.Part5.Geometry.LineRealization
+import Formal.SHIGURE.Part5.Geometry.LineRing
+import Formal.SHIGURE.Part5.Geometry.LineScheme
+import Formal.SHIGURE.Part5.Geometry.LineTest
 
 /-! # 第V部　輸送・比較・診断 -/
