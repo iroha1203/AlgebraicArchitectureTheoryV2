@@ -28,7 +28,7 @@ attribute [local instance] hasSheafifyModule
 local notation "F" => system t (product (linear a)) (product_dvd (linear a)) Λ
 local notation "G" => system t' (product (linear a')) (product_dvd (linear a')) Λ
 
-/-- 定理16.9 の任意の基底変更。アフィン基底からの任意の射 g には
+/-- 定理16.9 の任意の基底変更。アフィン基底 B = Spec A への任意の射 g : B' ⟶ B には
 t と b を恒等射として t' に g を取れる。 -/
 def changeScalarIso :
     (((change g).sheafPullback (ModuleCat.{u+1} Λ)
