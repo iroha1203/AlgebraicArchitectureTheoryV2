@@ -24,11 +24,11 @@ def globalRoots :
   roots k (RingHom.id _) (𝟙 (torus k)) (by rw [ofHom_id, Spec.map_id])
 
 /-- The coordinate read from any proposed global section is necessarily invertible. -/
-theorem globalUnit (s : Section (square k)) : IsUnit (globalRoots k s).val :=
+theorem isUnit_globalRoots (s : Section (square k)) : IsUnit (globalRoots k s).val :=
   roots_unit k (RingHom.id _) (𝟙 (torus k)) (by rw [ofHom_id, Spec.map_id]) s
 
 /-- The Laurent unit obstruction rules out every global regular section. -/
 theorem no_global : IsEmpty (Section (square k)) :=
-  ⟨fun s => unit_square_ne (globalUnit k s) (globalRoots k s).property⟩
+  ⟨fun s => unit_square_ne (isUnit_globalRoots k s) (globalRoots k s).property⟩
 
 end SHIGURE.Query.Geometric

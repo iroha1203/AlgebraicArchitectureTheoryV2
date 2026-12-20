@@ -8,8 +8,11 @@ import Formal.SHIGURE.Part6.ObservationSufficiency.Geometric.Points
 ## Implementation notes
 
 Compare local choice at the same scheme point for two classes of
-neighborhood maps. The étale witnesses are the actual cover and its
-diagonal. Every Zariski witness would be a section over a nonempty open.
+covering maps. We use the topology in Example 20.11. A point need only
+belong to the image of the map. We impose no isomorphism of residue
+fields at a chosen lift, which would give a stronger condition at the
+generic point. The étale witnesses are the actual cover and its diagonal.
+Every Zariski witness would be a section over a nonempty open.
 The last assertion also compares lifted geometric points with the image
 of evaluation of regular global sections.
 -/
@@ -21,17 +24,18 @@ open SHIGURE.Diagnostic.Numbering
 universe u
 variable (k : Type u) [Field k]
 
-/-- Local choice at a point, for a specified class of neighborhood maps. -/
+/-- Local choice on a map of the specified class whose image contains
+the point. The residue field of a point above it may be larger. -/
 def LocalAt (P : MorphismProperty Scheme.{u}) (p : torus k) : Prop :=
   ∃ (X : Scheme.{u}) (i : X ⟶ torus k), P i ∧ p ∈ Set.range i ∧
     Nonempty (Section (pullback.fst i (square k)))
 
-/-- At every point an étale neighborhood admits a regular choice. -/
+/-- The square cover carries a regular choice above every point. -/
 theorem etale_local (h₂ : (2 : k) ≠ 0) (p : torus k) : LocalAt k @Etale p := by
   letI := surjective k
   exact ⟨torus k, square k, etale k h₂, (square k).surjective p, ⟨diagonal k⟩⟩
 
-/-- At no point can a Zariski neighborhood admit a regular choice. -/
+/-- There is no regular choice on a Zariski neighborhood of any point. -/
 theorem zariski_local_impossible (p : torus k) : ¬ LocalAt k @IsOpenImmersion p := by
   rintro ⟨X,i,hi,⟨x,_⟩,⟨s⟩⟩
   letI : IsOpenImmersion i := hi

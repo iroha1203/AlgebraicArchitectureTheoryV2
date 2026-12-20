@@ -49,7 +49,7 @@ theorem check_section (k : Type) [Field k] :
   SHIGURE.Query.Geometric.generic_empty,
   SHIGURE.Query.Geometric.generic_range,
   SHIGURE.Query.Geometric.globalRoots,
-  SHIGURE.Query.Geometric.globalUnit,
+  SHIGURE.Query.Geometric.isUnit_globalRoots,
   SHIGURE.Query.Geometric.no_global,
   SHIGURE.Query.Geometric.low,
   SHIGURE.Query.Geometric.high,
