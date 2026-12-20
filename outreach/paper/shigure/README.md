@@ -1,6 +1,11 @@
 # SHIGURE
 
-**仮題　SHIGURE ― ひとつの幾何でソフトウェアアーキテクチャの解析と進化を結ぶ**
+**SHIGURE ― ひとつの幾何でソフトウェアアーキテクチャの解析と進化を結ぶ**
+（英語版タイトル: *SHIGURE: Connecting Software Architecture Analysis and Evolution in One Geometry*）
+
+- **公開版（arXiv）**: [arXiv:2612.22869](https://arxiv.org/abs/2612.22869)（`cs.SE`）
+- **再現パッケージ・公開資料（Zenodo）**: [zenodo.org/records/25205222](https://zenodo.org/records/25205222)（DOI: `10.5281/zenodo.25205222`）
+- **投稿・公開記録**: [submission.md](submission.md)
 
 仕様変更を診断するために得た知識は、修復、分担、移行の判断にどこまで使えるか。
 対象そのものを替えたとき、問いを結ぶどの関係が残るか。
@@ -126,7 +131,7 @@
 日本語稿と英語稿の執筆・査読には[SHIGURE 論文の執筆ルール](vocabulary.md)を使う。
 [部の要旨・章の要約・部のまとめ](vocabulary.md#部と章の構成)の役割を区別し、部ごとに[通読とレビュー](vocabulary.md#通読とレビュー)を行う。
 
-論文 ID は `shigure`、状態は `drafting`。論文は未公開である。
+論文 ID は `shigure`、状態は `published`（[arXiv:2612.22869](https://arxiv.org/abs/2612.22869) / [Zenodo DOI: 10.5281/zenodo.25205222](https://zenodo.org/records/25205222)）。投稿・公開記録は [submission.md](submission.md) にある。
 企画の編集元はこのディレクトリの Markdown と CSV、Geth 実験の編集元は `geth/`、付録の入力と検算は `applications/` に置く。
 日本語稿で論旨を確認してから英訳し、公開する英語版を LaTeX で組む。日本語を `ja/`、
 英語を `en/`、書誌を `en/references.bib`、図の編集元を `figures/` に置く。
