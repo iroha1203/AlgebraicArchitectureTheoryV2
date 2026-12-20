@@ -489,13 +489,22 @@ import Formal.SHIGURE.Part6.RepairObservation.Effective.Dual
 import Formal.SHIGURE.Part6.RepairObservation.Effective.FiniteEvidence
 import Formal.SHIGURE.Part6.RepairObservation.Effective.RepairEvidence
 import Formal.SHIGURE.Part6.RepairObservation.Linear.Complex
+import Formal.SHIGURE.Part6.RepairObservation.Linear.Counts
 import Formal.SHIGURE.Part6.RepairObservation.Linear.Diagonal
+import Formal.SHIGURE.Part6.RepairObservation.Linear.Dual
 import Formal.SHIGURE.Part6.RepairObservation.Linear.Equation
 import Formal.SHIGURE.Part6.RepairObservation.Linear.Evaluation
 import Formal.SHIGURE.Part6.RepairObservation.Linear.Evidence
+import Formal.SHIGURE.Part6.RepairObservation.Linear.Fiber
+import Formal.SHIGURE.Part6.RepairObservation.Linear.Kernel
 import Formal.SHIGURE.Part6.RepairObservation.Linear.Native
+import Formal.SHIGURE.Part6.RepairObservation.Linear.Output
 import Formal.SHIGURE.Part6.RepairObservation.Linear.Period
 import Formal.SHIGURE.Part6.RepairObservation.Linear.Probes
+import Formal.SHIGURE.Part6.RepairObservation.Linear.Questions
+import Formal.SHIGURE.Part6.RepairObservation.Linear.Rank
+import Formal.SHIGURE.Part6.RepairObservation.Linear.Rows
+import Formal.SHIGURE.Part6.RepairObservation.Linear.Static
 import Formal.SHIGURE.Part6.RepairObservation.Network.AffineFace
 import Formal.SHIGURE.Part6.RepairObservation.Network.AffinePath
 import Formal.SHIGURE.Part6.RepairObservation.Network.Conditional
@@ -526,6 +535,12 @@ import Formal.SHIGURE.Part6.RepairObservation.Network.Spaces
 import Formal.SHIGURE.Part6.RepairObservation.Network.ThreeCells
 import Formal.SHIGURE.Part6.RepairObservation.Network.Translation
 import Formal.SHIGURE.Part6.RepairObservation.Network.Transport
+import Formal.SHIGURE.Part6.RepairObservation.Readings.Frozen
+import Formal.SHIGURE.Part6.RepairObservation.Readings.Ledger
+import Formal.SHIGURE.Part6.RepairObservation.Readings.Local
+import Formal.SHIGURE.Part6.RepairObservation.Readings.Permission
+import Formal.SHIGURE.Part6.RepairObservation.Readings.Probes
+import Formal.SHIGURE.Part6.RepairObservation.Readings.Reference
 import Formal.SHIGURE.Part6.RepairObservation.Restore.Coordinates
 
 /-! # Part VI. Observation and repair -/
