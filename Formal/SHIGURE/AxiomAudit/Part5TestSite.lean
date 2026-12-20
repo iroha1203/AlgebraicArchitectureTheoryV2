@@ -83,7 +83,9 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Diagnostic.Tests.universalTransfer_left,
   SHIGURE.Diagnostic.Tests.universalTransfer_right,
   SHIGURE.Diagnostic.Tests.universalTransfer_bijective,
-  SHIGURE.Diagnostic.Tests.representFiber
+  SHIGURE.Diagnostic.Tests.representFiber,
+  SHIGURE.Diagnostic.Tests.representFiber_total,
+  SHIGURE.Diagnostic.Tests.representFiber_projection
 ]
 
 end SHIGURE.AxiomAudit.Part5TestSite
