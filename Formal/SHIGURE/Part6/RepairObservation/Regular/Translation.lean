@@ -44,38 +44,40 @@ variable (φ : R →+* U)
 
 /-- Intertwining of the edge input coefficients. -/
 theorem map_T (v : N → R) :
-    castVec φ A ∘ D.network.T v = (D.change φ).network.T (castVec φ N v) :=
-  funext fun e => castVec_mulVec φ (D.T e) v
+    φ.toAddMonoidHom.compLeft A ∘ D.network.T v =
+      (D.change φ).network.T (φ.toAddMonoidHom.compLeft N v) :=
+  funext fun e => compLeft_mulVec φ (D.T e) v
 
 /-- Intertwining of the comparison input coefficients. -/
 theorem map_C (v : N → R) :
-    castVec φ A ∘ D.network.C v = (D.change φ).network.C (castVec φ N v) :=
-  funext fun f => castVec_mulVec φ (D.C f) v
+    φ.toAddMonoidHom.compLeft A ∘ D.network.C v =
+      (D.change φ).network.C (φ.toAddMonoidHom.compLeft N v) :=
+  funext fun f => compLeft_mulVec φ (D.C f) v
 
 /-- The signed discrepancy at zero is determined over the base ring. -/
 theorem map_delta_zero :
-    castVec φ A ∘ D.network.delta 0 = (D.change φ).network.delta 0 := by
+    φ.toAddMonoidHom.compLeft A ∘ D.network.delta 0 = (D.change φ).network.delta 0 := by
   rw [D.network.delta_zero, (D.change φ).network.delta_zero]
-  exact map_signedDefect D.network.M K (D.change φ).network.M (castVec φ A)
+  exact map_signedDefect D.network.M K (D.change φ).network.M (φ.toAddMonoidHom.compLeft A)
     (D.map_M φ) D.t₀ D.c₀
 
 /-- The signed input coefficient of the discrepancy specializes as well. -/
 theorem map_defectMap (v : N → R) :
-    castVec φ A ∘ D.network.defectMap v =
-      (D.change φ).network.defectMap (castVec φ N v) := by
-  have h := map_signedDefect D.network.M K (D.change φ).network.M (castVec φ A)
+    φ.toAddMonoidHom.compLeft A ∘ D.network.defectMap v =
+      (D.change φ).network.defectMap (φ.toAddMonoidHom.compLeft N v) := by
+  have h := map_signedDefect D.network.M K (D.change φ).network.M (φ.toAddMonoidHom.compLeft A)
     (D.map_M φ) (D.network.T v) (D.network.C v)
   rw [D.map_T, D.map_C] at h
   exact h
 
 /-- The discrepancy of an arbitrary input is preserved under specialization. -/
 theorem map_delta (v : N → R) :
-    castVec φ A ∘ D.network.delta v =
-      (D.change φ).network.delta (castVec φ N v) := by
+    φ.toAddMonoidHom.compLeft A ∘ D.network.delta v =
+      (D.change φ).network.delta (φ.toAddMonoidHom.compLeft N v) := by
   rw [D.network.delta_affine, ← D.network.delta_zero, (D.change φ).network.delta_affine,
     ← (D.change φ).network.delta_zero]
   funext f
-  exact (map_add (castVec φ A) _ _).trans
+  exact (map_add (φ.toAddMonoidHom.compLeft A) _ _).trans
     (congrArg₂ (· + ·) (congrFun (D.map_delta_zero φ) f) (congrFun (D.map_defectMap φ v) f))
 
 end SHIGURE.Ariadne.Regular.Data

@@ -54,19 +54,20 @@ variable [DecidableEq N] (φ : R →+* U)
 
 /-- Changing coefficients preserves transport in the forward direction. -/
 theorem map_M (e : Edge V) (a : A → R) :
-    castVec φ A (D.network.M e a) = (D.change φ).network.M e (castVec φ A a) :=
-  castVec_mulVec φ (D.forward e) a
+    φ.toAddMonoidHom.compLeft A (D.network.M e a) =
+      (D.change φ).network.M e (φ.toAddMonoidHom.compLeft A a) :=
+  compLeft_mulVec φ (D.forward e) a
 
 /-- Changing coefficients preserves backward transport as well. -/
 theorem map_inverse (e : Edge V) (a : A → R) :
-    castVec φ A ((D.network.M e).symm a) =
-      ((D.change φ).network.M e).symm (castVec φ A a) :=
-  castVec_mulVec φ (D.backward e) a
+    φ.toAddMonoidHom.compLeft A ((D.network.M e).symm a) =
+      ((D.change φ).network.M e).symm (φ.toAddMonoidHom.compLeft A a) :=
+  compLeft_mulVec φ (D.backward e) a
 
 /-- Each path matrix specializes entry by entry. -/
 theorem core_map (p : Path x y) : (D.change φ).core p = (D.core p).map φ :=
   matrix_map φ _ _ (map_linearPart D.network.M (D.change φ).network.M
-    (castVec φ A) (D.map_M φ) p)
+    (φ.toAddMonoidHom.compLeft A) (D.map_M φ) p)
 
 /-- Core equality holds on the base-changed network. -/
 theorem aligned_map (h : D.Aligned) : (D.change φ).Aligned := by

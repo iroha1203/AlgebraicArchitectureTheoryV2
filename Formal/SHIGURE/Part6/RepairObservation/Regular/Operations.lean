@@ -22,10 +22,11 @@ variable {V : Type w} [Quiver.{t} V] {K : Cells.{w,t,r,s} V}
 
 /-- Each original edge commutes with specialization on arbitrary states. -/
 theorem map_edge (φ : R →+* U) (v : N → R) (e : Edge V) (a : A → R) :
-    castVec φ A (D.network.edge v e a) =
-      (D.change φ).network.edge (castVec φ N v) e (castVec φ A a) := by
-  rw [D.edge_apply, (D.change φ).edge_apply, map_add, map_add, castVec_mulVec,
-    castVec_mulVec]
+    φ.toAddMonoidHom.compLeft A (D.network.edge v e a) =
+      (D.change φ).network.edge (φ.toAddMonoidHom.compLeft N v) e
+        (φ.toAddMonoidHom.compLeft A a) := by
+  rw [D.edge_apply, (D.change φ).edge_apply, map_add, map_add, compLeft_mulVec,
+    compLeft_mulVec]
   rfl
 
 variable [Fintype (Edge V)] [DecidableEq (Edge V)]
@@ -50,7 +51,7 @@ theorem operation_unchanged (φ : R →+* U) (y : J → U) (v : N → U) (e : Ed
 response and on the current input and state. -/
 theorem operation_map (φ : R →+* U) (hφ : Realizes p.conditions t φ)
     (ψ : U →+* T) (y : J → U) (v : N → U) (e : Edge V) (a : A → U) :
-    castVec ψ A (D.operation B S p φ y v e a) =
+    ψ.toAddMonoidHom.compLeft A (D.operation B S p φ y v e a) =
       D.operation B S p (ψ.comp φ) (ψ ∘ y) (ψ ∘ v) e (ψ ∘ a) := by
   have hs := congrFun (map_spread B S ψ (p.correction φ y)) e
   rw [Function.comp_apply, p.map_correction φ hφ] at hs
@@ -71,7 +72,7 @@ theorem restored_map
     (hy : (fun j => (D.change φ).network.read v ((D.change φ).probe j)) = y)
     (ok : p.correctionBlock.residual ((D.equations B S).map φ).D (p.rhs φ y) = 0)
     (ψ : k →+* T) (e : Edge V) (a : A → k) :
-    castVec ψ A ((show (A → k) ≃ᵃ[k] (A → k) from
+    ψ.toAddMonoidHom.compLeft A ((show (A → k) ≃ᵃ[k] (A → k) from
       (D.restore B S p num φ hφ aligned L y v hv hy ok).op e) a) =
       D.operation B S p (ψ.comp φ) (ψ ∘ y) (ψ ∘ v) e (ψ ∘ a) := by
   rw [D.restore_apply B S]

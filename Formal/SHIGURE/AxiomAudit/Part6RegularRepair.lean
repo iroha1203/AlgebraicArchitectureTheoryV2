@@ -35,9 +35,8 @@ theorem check_specialization (k : Type) [Field k] :
   specialization k
 
 #shigure_assert_standard_axioms_of [
-  SHIGURE.Ariadne.Regular.castVec,
-  SHIGURE.Ariadne.Regular.castVec_single,
-  SHIGURE.Ariadne.Regular.castVec_mulVec,
+  SHIGURE.Ariadne.Regular.compLeft_single,
+  SHIGURE.Ariadne.Regular.compLeft_mulVec,
   SHIGURE.Ariadne.Regular.matrix_map,
   SHIGURE.Ariadne.Regular.castRow,
   SHIGURE.Ariadne.Regular.castRow_apply,
@@ -48,7 +47,6 @@ theorem check_specialization (k : Type) [Field k] :
   SHIGURE.Ariadne.Regular.Data.chart_repair_iff,
   SHIGURE.Ariadne.Regular.Data.restore,
   SHIGURE.Ariadne.Regular.Data.restore_apply,
-  SHIGURE.Ariadne.Regular.groupByCell,
   SHIGURE.Ariadne.Regular.Data.rhsMatrix,
   SHIGURE.Ariadne.Regular.Data.rhsConstant,
   SHIGURE.Ariadne.Regular.Data.rhs_apply,

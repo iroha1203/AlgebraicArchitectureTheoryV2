@@ -59,7 +59,7 @@ theorem spread_zero (h : Columns A B S → R) (e : Edge V) (he : e ∉ enabled B
 
 /-- Specialization preserves the support and values of the chosen correction. -/
 theorem map_spread (φ : R →+* U) (h : Columns A B S → R) :
-    castVec φ A ∘ spread B S R A h = spread B S U A (φ ∘ h) := by
+    φ.toAddMonoidHom.compLeft A ∘ spread B S R A h = spread B S U A (φ ∘ h) := by
   funext e
   by_cases he : e ∈ enabled B S
   · funext a
@@ -73,7 +73,7 @@ variable [DecidableEq (Edge V)] [DecidableEq A]
 differential with the original edge name. -/
 theorem spread_single (p : Columns A B S) :
     spread B S R A (Pi.single p 1) =
-      groupByCell R (Edge V) A (Pi.single (p.1.val,p.2) 1) := by
+      LinearEquiv.curry R R (Edge V) A (Pi.single (p.1.val,p.2) 1) := by
   rcases p with ⟨⟨e,he⟩,a⟩
   funext d b
   change _ = (Pi.single (e,a) 1 : Edge V × A → R) (d,b)
@@ -91,9 +91,9 @@ variable [Fintype A] [Fintype N] [DecidableEq N] [Fintype (Edge V)]
 /-- The selected columns are the actual differential on the extended
 edge labels, evaluated on all the named faces. -/
 theorem selected_apply (h : Columns A B S → R) :
-    groupByCell R K.F A ((D.equations B S).D *ᵥ h) =
+    LinearEquiv.curry R R K.F A ((D.equations B S).D *ᵥ h) =
       faceMap D.network.M K (spread B S R A h) := by
-  let F := (groupByCell R K.F A).symm.toLinearMap.comp
+  let F := (LinearEquiv.curry R R K.F A).symm.toLinearMap.comp
     ((faceMap D.network.M K).comp (spread B S R A))
   have he : (D.equations B S).D = LinearMap.toMatrix' F := by
     ext i p
@@ -102,13 +102,13 @@ theorem selected_apply (h : Columns A B S → R) :
     rw [spread_single]
     rfl
   rw [he, LinearMap.toMatrix'_mulVec]
-  exact (groupByCell R K.F A).apply_symm_apply _
+  exact (LinearEquiv.curry R R K.F A).apply_symm_apply _
 
 /-- The matrix equation means exactly cancellation of the signed defect. -/
 theorem solution_iff (v : N → R) (h : Columns A B S → R) :
     (D.equations B S).D *ᵥ h = (D.equations B S).b + (D.equations B S).B *ᵥ v ↔
       faceMap D.network.M K (spread B S R A h) = -D.network.delta v := by
-  rw [← (groupByCell R K.F A).injective.eq_iff, D.selected_apply B S, ← D.rhs_apply]
+  rw [← (LinearEquiv.curry R R K.F A).injective.eq_iff, D.selected_apply B S, ← D.rhs_apply]
   rfl
 
 /-- Over the coefficient ring itself this equation is equivalent to all

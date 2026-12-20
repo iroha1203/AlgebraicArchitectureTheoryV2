@@ -21,24 +21,24 @@ variable {V : Type w} [Quiver.{t} V] {K : Cells.{w,t,r,s} V}
 
 /-- Changing the coefficients of the constant comparison sums. -/
 theorem map_comparison_zero :
-    castVec φ A ∘ tripleMap D.network.M K D.c₀ =
+    φ.toAddMonoidHom.compLeft A ∘ tripleMap D.network.M K D.c₀ =
       tripleMap (D.change φ).network.M K (D.change φ).c₀ :=
-  map_tripleMap D.network.M K (D.change φ).network.M (castVec φ A)
+  map_tripleMap D.network.M K (D.change φ).network.M (φ.toAddMonoidHom.compLeft A)
     (D.map_M φ) D.c₀
 
 /-- The coefficient of each three-cell equation commutes with specialization. -/
 theorem map_comparisonMap (v : N → R) :
-    castVec φ A ∘ D.network.comparisonMap v =
-      (D.change φ).network.comparisonMap (castVec φ N v) := by
-  have h := map_tripleMap D.network.M K (D.change φ).network.M (castVec φ A)
+    φ.toAddMonoidHom.compLeft A ∘ D.network.comparisonMap v =
+      (D.change φ).network.comparisonMap (φ.toAddMonoidHom.compLeft N v) := by
+  have h := map_tripleMap D.network.M K (D.change φ).network.M (φ.toAddMonoidHom.compLeft A)
     (D.map_M φ) (D.network.C v)
   rw [D.map_C] at h
   exact h
 
 /-- All rows of the linear input map specialize along the same ring map. -/
 theorem map_conditions (v : N → R) :
-    castVec φ (Rows I A B) (D.conditions B v) =
-      (D.change φ).conditions B (castVec φ N v) := by
+    φ.toAddMonoidHom.compLeft (Rows I A B) (D.conditions B v) =
+      (D.change φ).conditions B (φ.toAddMonoidHom.compLeft N v) := by
   funext row
   rcases row with i | (⟨f,a⟩ | ⟨g,a⟩)
   · exact φ.map_mulVec D.known v i
@@ -57,7 +57,7 @@ theorem map_targets : φ ∘ D.targets B = (D.change φ).targets B := by
 
 /-- Valid inputs remain valid through every change of coefficients. -/
 theorem valid_map (v : N → R) (h : D.Valid B v) :
-    (D.change φ).Valid B (castVec φ N v) := by
+    (D.change φ).Valid B (φ.toAddMonoidHom.compLeft N v) := by
   rw [← conditions_iff] at h ⊢
   rw [← D.map_conditions, h]
   exact D.map_targets B φ

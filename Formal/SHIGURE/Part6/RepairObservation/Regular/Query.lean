@@ -45,15 +45,15 @@ variable (φ : R →+* U)
 arbitrary scalar specialization, including the allowed linear combinations. -/
 theorem map_functional (v : N → R) (q : Probe R (N → R) (A → R) K) :
     φ (D.network.functional q v) =
-      (D.change φ).network.functional (castProbe φ q) (castVec φ N v) := by
+      (D.change φ).network.functional (castProbe φ q) (φ.toAddMonoidHom.compLeft N v) := by
   induction q with
   | edge e a ℓ =>
     change φ (ℓ (D.network.T v e)) =
-      castRow φ ℓ ((D.change φ).network.T (castVec φ N v) e)
+      castRow φ ℓ ((D.change φ).network.T (φ.toAddMonoidHom.compLeft N v) e)
     rw [← D.map_T, Function.comp_apply, castRow_apply]
   | face f a ℓ =>
     change φ (ℓ (D.network.C v f)) =
-      castRow φ ℓ ((D.change φ).network.C (castVec φ N v) f)
+      castRow φ ℓ ((D.change φ).network.C (φ.toAddMonoidHom.compLeft N v) f)
     rw [← D.map_C, Function.comp_apply, castRow_apply]
   | parameter ℓ => exact (castRow_apply φ ℓ v).symm
   | add q q' h h' =>
