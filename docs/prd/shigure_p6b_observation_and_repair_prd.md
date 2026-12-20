@@ -5,7 +5,7 @@
 | 状態 | Draft |
 | 対象配置 | `Formal/SHIGURE.lean`, `Formal/SHIGURE/Part6.lean`, `Formal/SHIGURE/Part6/ObservationSufficiency/**`, `Formal/SHIGURE/Part6/LocalVisibilityGluing/**`, `Formal/SHIGURE/Part6/RepairObservation/**`, `Formal/SHIGURE/Part6/IntegerAffineRepair/**`, `Formal/SHIGURE/Part6/OverwritePareto/**`, `Formal/SHIGURE/AxiomAudit/Part6*.lean`, `Formal/SHIGURE/AxiomAudit.lean` |
 | 親計画 Issue | GitHub Issue `#6439` |
-| 数学本文（Tier 1 参照先） | [第20章](../aat/algebraic_geometric_theory/part_6/chapter_20_observation_sufficiency_and_selection.md)（20.1–20.7, 20.9–20.11節）, [第21章](../aat/algebraic_geometric_theory/part_6/chapter_21_repair_and_observation.md)（21.1–21.14節、補題21.24を除く）, [共通記号](../aat/algebraic_geometric_theory/notation.md) |
+| 数学本文（Tier 1 参照先） | [第20章](../aat/algebraic_geometric_theory/part_6/chapter_20_observation_sufficiency_and_selection.md)（20.1–20.7, 20.9–20.11節）, [第21章](../aat/algebraic_geometric_theory/part_6/chapter_21_repair_and_observation.md)（21.1–21.14節、補題 21.24 を除く）, [共通記号](../aat/algebraic_geometric_theory/notation.md) |
 | 適用ガイドライン | [AAT guideline](../aat/guideline.md), [Lean 品質基準](../aat/lean_quality_standard.md), [Workflow guideline](../workflow/guideline.md), [PRD guideline](guideline.md), [語彙ルール](../workflow/vocabulary.md) |
 | 実行ループ | `$lean-prd-loop` |
 | CI 変更要否 | 不要（既存の `.github/workflows/lean.yml` ジョブ `SHIGURE build and kernel audit` が `Formal/SHIGURE/**`、`Formal/SHIGURE.lean`、`Formal/SHIGURE/AxiomAudit/**` を自動対象とする） |
@@ -14,16 +14,18 @@
 
 ## 1. 問い
 
-> 既存の `Formal/SHIGURE/Part1/**`〜`Part5/**`、`Formal/SHIGURE/Part6/` の第VI部前半モジュール（`IntegerSmithNormalForm/**`, `OccurrenceIdentity/**`, `PartialPresentations/**`, `ObservationRevision/**`）、および現行の `Formal/SHIGURE` 独立 CI・分割公理監査基盤の上で、`Formal/AG/`・`Formal/Util/`・`research/lean/ResearchLean/` を一切 import せずに、数学本文の第VI部後半（第20章［20.1–20.7, 20.9–20.11節］および第21章［補題21.24を除く］）に含まれるすべての定義・構成・設定（12 件）、番号付き証明付き主張（30 件、ならびに節内の明示補足主張・アルゴリズム構成・既存部への接続）、および番号付き具体例（15 件、ならびに本文中の無番号具体例・反例）を、仮定の追加や結論の弱化なしに Lean カーネルで検証できるか。
+> 既存の `Formal/SHIGURE/Part1/**`〜`Part5/**`、第VI部前半モジュール（`IntegerSmithNormalForm/**`, `OccurrenceIdentity/**`, `PartialPresentations/**`, `ObservationRevision/**`）、および現行の独立 CI・分割公理監査基盤の上で、`Formal/AG/`・`Formal/Util/`・`research/lean/ResearchLean/` を一切 import せずに、数学本文の第VI部後半を仮定の追加や結論の弱化なしに Lean カーネルで検証できるか。
+
+対象は第20章（20.1–20.7, 20.9–20.11 節）と第21章（補題 21.24 を除く全節）の計 57 必須項目（定義・構成・設定 12 件、番号付き証明付き主張 30 件、番号付き具体例 15 件）および節内の明示補足主張・アルゴリズム構成・無番号反例である。
 
 ---
 
 ## 2. 現状診断
 
-- 数学本文 `docs/aat/algebraic_geometric_theory/` において、第VI部後半（第20章 719 行・第21章 1,077 行、計 1,796 行；うち 20.8 節の系 20.17 は第VII部依存のため対象外、21.12 節の補題 21.24 は先行形式化済み）は、第I〜V部および第VI部前半の基盤の上で以下を構成する：
-  - **第20章（観測の十分性と選択：20.1–20.7, 20.9–20.11節）**：評価状態・印を指定した問い合わせと Law 読み出し・トレース不変性、出力の因子化と群準同型の核条件、変更元を動かす解の族と 2-ファイバー圏同値、共通候補の量化順序と係数変更・同型輸送、群作用の安定化部分群による最適問い合わせ数、有限原始表からの安全な粗視化と自己同型固定元による自然な選択、幾何ファイバーと正則切断（$p:\mathbb G_m\to\mathbb G_m$）、全十分 Law 族と支持安全性および任意有限幅 $k$ での分離・交差零次連結射、端点観測核による同型比較の適合性判定、許容変更軌道上の局所可視性（式 (20.6)）、原始条件からの局所候補・共有照合の忠実性（式 (20.8)）、ならびに分離集合と有限アフィン表示（体・整数環）による最小公開補完（式 (20.9)）。
-  - **第21章（修復と観測：補題 21.24 を除く全節）**：第11章アリアドネ設定・アフィン網からの線形補正方程式（式 (21.1)–(21.2)）と実際の修復 groupoid との圏同値、任意次元体上の残存障害・不能双対証拠、既知情報ファイバー $F_s$ 上の可否判定と数値補正の二核条件（式 (21.5)）・有限観測の双対表示（式 (21.6)）・適応手続きを含む最適問い合わせ数（式 (21.7)）、有限座標での四段階求解・実際修復復元・有限体列挙、有限型アフィンスキーム $T=\mathrm{Spec}\,A$ 上の正則行列族に対する構成可能分割（式 (21.10)–(21.11)）と小行列式チャート上の正則求解（式 (21.12)）、範囲拡大の単調性と全線形汎関数での階数公式（式 (21.13)）、非線形判定族（選択ビット判定）における適応 2 対非適応 $m+1$ の分離、凍結範囲の三項保存則（体上の次元等式と有限アーベル群の位数積等式）、有限候補の重み付き静的横断集合・適応決定木 $V(A)$ とアフィン族の重み付き核条件、整数アフィン修復の二核条件（式 (21.15)）と既存単因子分解（補題 21.24）による自由障害・剰余障害分解（式 (21.17)）および 2 点反証対生成、平行移動補正と具体的な上書き置換（式 (21.18)–(21.21)）の比較、ならびに範囲・観測費用の単調性・パレート最適化（式 (21.22)）。
-- `Formal/SHIGURE/` 配下には第I部（`Part1/**`）、第II部（`Part2/**`）、第III部（`Part3/**` + `Part3.lean`）、第IV部（`Part4/**` + `Part4.lean`）、第V部（`Part5/**` + `Part5.lean`）、第VI部前半（`Part6/IntegerSmithNormalForm/**`, `Part6/OccurrenceIdentity/**`, `Part6/PartialPresentations/**`, `Part6/ObservationRevision/**` + `Part6.lean`）、および分割済み公理監査構造（`AxiomAudit/**` + 薄い集約入口 `AxiomAudit.lean`）が完了・マージ済みである。
+- 数学本文 `docs/aat/algebraic_geometric_theory/` の第VI部後半は、第20章（719 行）と第21章（1,077 行）の計 1,796 行からなる（20.8 節の系 20.17 は第VII部依存のため対象外、21.12 節の補題 21.24 は先行形式化済み）。
+  - **第20章（観測の十分性と選択：20.1–20.7, 20.9–20.11 節）**：状態観測・Law 読み出しから実現族の観測と解の族を構成し、出力の因子化、共通候補、群作用の最適問い合わせ数、安全な粗視化と自然な選択、有限幅観測の分離、端点観測核、許容変更軌道上の局所可視性、共有照合の忠実性、および最小公開補完を扱う。
+  - **第21章（修復と観測：補題 21.24 を除く全節）**：第11章アリアドネ設定から線形補正方程式と修復 groupoid の比較を構成し、可否判定と数値補正の二核条件・最適問い合わせ数、有限座標求解、アフィンスキーム上の構成可能分割と小行列式チャート求解、範囲拡大、非線形適応判定、凍結範囲の三項保存則、重み付き静的・適応決定木、整数アフィン修復と単因子による剰余障害分解、上書き置換、および範囲・観測費用のパレート最適化を扱う。
+- `Formal/SHIGURE/` 配下には第I部（`Part1/**`）、第II部（`Part2/**`）、第III部（`Part3/**` + `Part3.lean`）、第IV部（`Part4/**` + `Part4.lean`）、第V部（`Part5/**` + `Part5.lean`）、第VI部前半（`Part6/{IntegerSmithNormalForm,OccurrenceIdentity,PartialPresentations,ObservationRevision}/**` + `Part6.lean`）、および分割済み公理監査構造（`AxiomAudit/**` + 薄い集約入口 `AxiomAudit.lean`）が完了・マージ済みである。
 - `.github/workflows/lean.yml` の `SHIGURE build and kernel audit` ジョブが孤立 import 検査、`lake build +Formal.SHIGURE`、全宣言の構文・標準公理依存検査、およびカーネル公理監査を自動実行する。
 - Lean 環境は `leanprover/lean4:v4.28.0` / `mathlib v4.28.0` であり、第VI部後半に対応する `Formal/SHIGURE/Part6/` 配下のモジュール群は未作成である。
 
@@ -34,7 +36,7 @@
 ### 3.1 完全独立の不変条件（`Formal/AG` 等との非依存）
 
 - `Formal/SHIGURE/**` および `Formal/SHIGURE.lean` が import できるのは `Mathlib.*`、`Std.*`、`Lean.*`、`Formal.SHIGURE.*`（`AssertStandardAxiomsTest` を除く）のみとする（既存の `check_shigure_imports.lean` による機械検査を維持する）。
-- `Formal/SHIGURE/Part6/**` の新規モジュールからは、既存の `Part1`（定理 1.8・定理 2.6・第3章依存に閉じた宣言被覆）、`Part3`（第8章 構成 8.8・定理 8.6・例 8.7）、`Part4`（第10章 定義 10.7・定理 10.8、第11章 設定 11.1・補題 11.3・命題 11.5a・例 11.14–11.16・定理 11.21–11.23）、`Part5`（第15章 保存反映持ち上げ・定理 15.12、第16章 定義 16.1・命題 16.2・定理 16.15・定理 16.22・定理 16.25）、および第VI部前半の `Part6/IntegerSmithNormalForm/**`（補題 21.24 と整数核・像・格子求解 API）を直接再利用して接続する。
+- `Formal/SHIGURE/Part6/**` の新規モジュールからは、既存の `Part1`（定理 1.8・定理 2.6）、`Part3`（第8章 構成 8.8・例 8.7）、`Part4`（第10章 定義 10.7・定理 10.8、第11章 設定 11.1・補題 11.3・命題 11.5a・例 11.14–11.16・定理 11.23）、`Part5`（第15章 保存反映持ち上げ・定理 15.12、第16章 定義 16.1・命題 16.2・定理 16.15・定理 16.22・定理 16.25）、および第VI部前半の `Part6/IntegerSmithNormalForm/**`（補題 21.24 と整数核・像・格子求解 API）を直接再利用して接続する。
 - `Formal/SHIGURE/AxiomAudit/` の既存 Part 1–5 および第VI部前半の監査ファイルは編集せず、新規モジュール `Formal/SHIGURE/AxiomAudit/Part6*.lean` を追加し、`Formal/SHIGURE/AxiomAudit.lean` に import を追加する（[AAT guideline](../aat/guideline.md#shigure-の形式化) に従う）。
 - `Formal.lean`、`Formal/AG/`、`Formal/Util/`、`research/lean/`、`.github/workflows/lean.yml` は本 PRD では変更しない。
 
@@ -44,13 +46,13 @@
   - **§1.1 material premise の三分類申告**：PR 本文で各定理の仮定を「本文由来（部・定理番号つき）」「解消済み（解消宣言名つき）」「未解消」に分類して申告する。未解消仮定を持つ定理は本 PRD の完了根拠としない。
   - **§1.2 premise 使用性**：未使用引数を残さない。
   - **§1.3–§2.3 API 接続義務と mathlib 重複実装の禁止**：
-    - mathlib v4.28.0 に存在する概念（`CategoryTheory.Groupoid`, `CategoryTheory.Equivalence`, `MulAction`, `MulAction.stabilizer`, `Subgroup`, `MonoidHom`, `LinearMap`, `Module.Dual`, `Submodule`, `Submodule.Quotient`, `Matrix`, `Matrix.trace`, `Matrix.rank`, `Matrix.submatrix`, `Matrix.det`, `PrimeSpectrum`, `IsConstructible`, `LaurentPolynomial`, `Rat`, `ENat`, `EReal`, `Fintype`, `Finset`, `ZMod` 等）はそのまま用いるか、やむを得ず別表現を選ぶ場合は `Implementation notes` に理由を明記し comparison 同値・同型で直接接続する。
+    - mathlib v4.28.0 に存在する概念（`CategoryTheory.Groupoid`, `CategoryTheory.Equivalence`, `MulAction`, `MulAction.stabilizer`, `Subgroup`, `MonoidHom`, `LinearMap`, `Module.Dual`, `Submodule`, `Submodule.Quotient`, `Matrix`, `Matrix.trace`, `Matrix.rank`, `Matrix.submatrix`, `Matrix.det`, `PrimeSpectrum`, `IsConstructible`, `LaurentPolynomial`, `Rat`, `ENat`, `EReal`, `Fintype`, `Finset`, `ZMod` 等）はそのまま用いるか、やむを得ず別表現を選ぶ場合は `Implementation notes` に理由を明記し comparison map による同値・同型で直接接続する。
     - 問い合わせ・Law 読み出し・解の族、安全な粗視化と自己同型輸送、有限幅診断比較、局所可視性・共有照合・最小公開補完、線形補正方程式・適応決定的手続き、正則行列族の構成可能分割・小行列式チャート求解、凍結範囲三項保存則、重み付き静的/適応決定木、整数アフィン修復・剰余障害分解、上書き置換・パレート最適化は `Formal/SHIGURE/Part6/` 内に小さく定義し、mathlib および既存 `Part1`–`Part6`（特に `Part3`・`Part4`・`Part5`・`Part6/IntegerSmithNormalForm`）との明示的な接続定理を備える。
   - **§1.4 instance ペア**：新規の `Prop` 述語・出力十分性・共通候補存在・粗視化安全性・自然な選択・局所可視性・共有照合忠実性・判定/数値補正十分性・上書き有効性・パレート極小性に対し、肯定・否定の双方の witness を備える（本文の番号付き 15 例および無番号具体例・反例を直接形式化する）。
   - **§2.1–§2.5**：小さい定義、data と `Prop` の分離、definitional escape 禁止、API 設計規律（mathlib 準拠：公開の主要定義に `ext` / `@[simps]` / constructor / destructor / 特徴づけ補題を定義と合わせて提供）、自明でない表現選択への `Implementation notes` 記載。
   - **§4.1 標準公理検査**：許容するカーネル公理は `propext`, `Classical.choice`, `Quot.sound` のみ。`axiom`, `admit`, `sorry`, `unsafe`, `native_decide`, `debug.skipKernelTC` を禁止する。
 - **一般性・基礎環・有限計算の規約**（[共通記号](../aat/algebraic_geometric_theory/notation.md)・第20–21章）：
-  - 定理 20.4（任意集合 $U_s,Z,B$・任意群 $G$）、定理 20.7(1)–(2)（任意群 $G$・任意集合 $X$・無限問い合わせ集合許容）、定理 20.19・定理 20.22（任意可換環 $R$・非単射 $A$ 許容）、定理 21.3・定理 21.4・系 21.5・定理 21.6・定理 21.21（任意体 $k$・任意次元線形空間・無限 $J_0$ 許容［系 21.5 は有限 $J$、定理 21.21 は有限 $J_0$］）、定理 21.23（任意部分群 $N\le\mathbb Z^n$・任意アーベル群値準同型 $O_J$）、定理 21.32（任意入力族 $U$）では、本文で有限と明記された箇所を除き勝手な有限次元化・有限集合化・非空化・単射化を行わない。
+  - 本文で有限と明記された箇所を除き、勝手な有限次元化・有限集合化・非空化・単射化を行わない。具体的には、任意集合・任意群（定理 20.4、定理 20.7(1)–(2)）、任意可換環と非単射写像 $A$（定理 20.19、定理 20.22）、任意体・任意次元線形空間（定理 21.3、定理 21.4、系 21.5［有限 $J$］、定理 21.6、定理 21.21［有限 $J_0$］）、任意部分群 $N\le\mathbb Z^n$ とアーベル群準同型観測（定理 21.23）、任意入力族 $U$（定理 21.32）の一般性を保つ。
   - 適応的な決定的手続きを扱う定理（定理 20.7(2)、定理 21.6、命題 21.16、定理 21.20、定理 21.21、定理 21.23、定理 21.32）では、静的な部分集合の最小値と同一視せず、返答履歴から次の問い合わせまたは最終出力を返す決定的手続き（決定木・履歴関数）を明示的に定義し、重複問い合わせを含む実行長・最悪費用に対して下限と上限の双方を証明する。
   - 有限計算・アルゴリズムを主張する定理・命題（定理 20.7(3)、構成 20.8、定理 20.9、定理 20.25、命題 20.26、命題 21.9、定理 21.20、定理 21.25、定理 21.34）では、存在証明だけで済ませず、本文の前提（有限表・決定可能等号・実効体演算・非負有理数費用・有限生成格子等）の下で計算可能な構成・判定関数（および不存在時の反証データ生成）とその停止性・健全性・完全性を証明する。
   - 補題 21.24 は既存の `Formal/SHIGURE/Part6/IntegerSmithNormalForm/**` を直接再利用し、整数消去の再実装を行わない。
@@ -109,6 +111,16 @@ Formal/
 
 （1 ファイルが過大になる場合や elaboration 時間が 30 秒に近づく場合は責務ごと・例ごとにさらに細分化し、集約入口 `Formal/SHIGURE/Part6.lean` を通じて `Formal/SHIGURE.lean` から到達可能にする。）
 
+### 3.4 実装計画（依存順と並列トラック）
+
+`$lean-prd-loop` の Phase 1 で各トラックの公開型・インターフェースを先行固定し、Phase 2 は次の依存順で並列に進める（個別の Issue / PR 分割はループ側で判断する）。
+
+1. **第20章基礎・診断トラック**：AC-01（20.1–20.3）を起点に、AC-02（20.4–20.5）および AC-03（20.6–20.7、`Part5` 接続）を並行展開する。
+2. **第20章局所可視性・公開補完トラック**：AC-04（20.9–20.10、定理 20.4 に依存）→ AC-05（20.11、AC-04 と既存 `Part6/IntegerSmithNormalForm` に依存）。
+3. **第21章線形修復・観測トラック**：AC-06（21.1–21.2、`Part4` 接続）→ AC-07（21.3–21.5、定理 20.4・AC-06 に依存）→ AC-08（21.6）・AC-09（21.7–21.9）・AC-10（21.10）を並行展開する。
+4. **第21章整数修復・上書き・パレートトラック**：AC-11（21.11–21.12、既存 `Part6/IntegerSmithNormalForm` に依存）と AC-06/07 を合流させ、AC-12（21.13–21.14）を実装する。
+5. **統合・監査**：AC-01〜AC-12 完了後に AC-13（`Part6.lean` 集約・`AxiomAudit/Part6*.lean` 登録・CI 確認）を閉じる。
+
 ---
 
 ## 4. 一次仕様（Target Statements）と受け入れ条件（Acceptance Criteria）
@@ -117,7 +129,9 @@ Formal/
 
 ### AC-01: 第20章 20.1–20.3（構成 20.1・命題 20.2・例 20.3・定理 20.4・構成 20.5・例 20.6）
 
-- **構成 20.1（評価状態を指定した問い合わせ）**：実現とその同型からなる族 $\mathcal U$、状態集合 $X_s(A)$、同型可換な状態観測 $o_A:X_t(A)\to O$、状態付き族 $\mathcal X_s\to\mathcal U$、自然な評価状態切断 $s_j(A)\in X_s(A)$ を持つ型付き有限操作語 $w_j:s\to t$ の問い合わせ式 (20.1) $q_j(A)=o_A(w_{j,A}(s_j(A)))$（複数入力の有限積含む）、Law の読み出し（両辺・残差・指定量の評価値 $v_\ell(A)\in Y_\ell(A)$、同型輸送 $T_\phi$、固定値域読み出し $r_A:Y_\ell(A)\to O_\ell$、値保持の自然な切断、必須 Law 残差が全モデルで $0$ であること）、および自然な切断を持たない場合の許された印の集合 $M_j(A)\subseteq\mathrm{dom}(w_{j,A})$ による印付き問い合わせと印忘却条件（非空性＋全印恒常性との同値、空状態集合・空値域での非存在注意含む）を定義する。
+- **構成 20.1（評価状態を指定した問い合わせ）**：実現とその同型からなる族 $\mathcal U$、状態集合 $X_s(A)$、同型可換な状態観測 $o_A:X_t(A)\to O$、状態付き族 $\mathcal X_s\to\mathcal U$ を与える。自然な評価状態切断 $s_j(A)\in X_s(A)$ を持つ型付き有限操作語 $w_j:s\to t$ について問い合わせ式 (20.1) $q_j(A)=o_A(w_{j,A}(s_j(A)))$（複数入力の有限積含む）を定義する。
+  - Law の読み出しでは、両辺・残差・指定量の評価値 $v_\ell(A)\in Y_\ell(A)$、同型輸送 $T_\phi$、固定値域読み出し $r_A:Y_\ell(A)\to O_\ell$、値保持の自然な切断、および必須 Law 残差が全モデルで $0$ であることを扱う。
+  - 自然な切断を持たない場合は、許された印の集合 $M_j(A)\subseteq\mathrm{dom}(w_{j,A})$ による印付き問い合わせと印忘却条件（非空性＋全印恒常性との同値、空状態集合・空値域での非存在注意含む）を定義する。
 - **命題 20.2（生成した観測の自然性）**：構成 20.1 の問い合わせと固定値域への不変な Law 読み出し（印忘却成分の非空・恒常仮定下）が同型不変な観測関手 $q:\mathcal U\to B$（$B$ は積または像の離散 groupoid）を誘導すること（`Part1` 定理 1.8・定理 2.6 接続）、係数変更との可換仮定下で $q$ が係数変更に関して自然であること、および値保持の Law 評価が $Y_\ell$ 上の自然な切断になることを証明する。あわせて 20.1 節末尾の補足（有限自由加群の線形自己準同型 $M$ のトレースの基底変更不変性 $\mathrm{tr}(gMg^{-1})=\mathrm{tr}(M)$ と、特定行列成分の基底変更非不変性）を証明する。
 - **例 20.3（台帳の状態と未知係数）**：[例 8.7](../aat/algebraic_geometric_theory/part_3/chapter_8_constrained_changes_and_completions.md)（`Part3` 接続）の台帳モデル $p(B,C)=B+C$, $\mathrm{apply}_u$, $\mathrm{compact}_t$ において、公開値読み出しが $B+C+u, B+C$ となり $\lambda,\mu$ に依存しないことと、基底・零状態固定での入力 $1$ 第一座標読み出しが $\lambda,\mu$ を返すことを証明する。
 - **定理 20.4（出力の因子化）**：任意集合 $U_s,Z$・観測 $q:U_s\to B$・出力 $f:U_s\to Z$ に対する「一意な $\bar f:q(U_s)\to Z$ による $f=\bar f q$」とファイバー恒常性の同値（述語 $Z=\{0,1\}$ 含む）、および任意群準同型 $O:G\to Q$・部分群 $\Gamma\le G$ に対する「$g\in\Gamma$ 判定の十分性 $\iff \ker O\subseteq\Gamma$」を証明する。
@@ -135,7 +149,7 @@ Formal/
 
 ### AC-03: 第20章 20.6–20.7（定理 20.13・定理 20.14・例 20.15・系 20.16）
 
-- **定理 20.13（全十分 Law 族と支持安全性）**：`Part5` 定義 16.1・命題 16.2 の有限 Source・reading $q_c=\rho q_f$・支持セル系・体 $\Lambda$ 上の比較 $u_A$ に対し、「全 $A\subseteq T_c$ で $H^1(u_A)$ 同型（安全性）」と「$q_c$ に十分な任意の有限 Law 評価族（$T_c\to\{0,1\}$ 指示関数を含む）で生成された Law 値診断の一次比較が同型」との同値を証明する（直和分解 $D_{q_c}^\bullet=\bigoplus_a C_\bullet(K_c[A_a];\Lambda)^\vee$ 接続）。
+- **定理 20.13（全十分 Law 族と支持安全性）**：`Part5` 定義 16.1・命題 16.2 の有限 Source・reading $q_c=\rho q_f$・支持セル系・体 $\Lambda$ 上の比較 $u_A$ に対し、「全 $A\subseteq T_c$ で $H^1(u_A)$ 同型（安全性）」と「$q_c$ に十分な任意の有限 Law 評価族（$T_c\to\{0,1\}$ 指示関数を含む）で生成された Law 値診断の一次比較が同型」との同値を証明する（直和分解 $D_{q_c}^\bullet=\bigoplus_a C_\bullet(K_c[A_a];\Lambda)^\vee$ 接続）。あわせて 20.6 節の帰結として、`Part5` 定理 16.22 の基本変形が任意の十分 Law 族に対して安全であることを証明する。
 - **定理 20.14（任意の有限幅に対する分離）**：各 $k\ge 0$（$k=0$ 含む）に対し、$n=\max(2,k+1)$, $C=\mathbb Z/n\mathbb Z$, $S=C\times\{0,1\}$ 上の閉路側・道側の2原始比較を構成し、$|A|\le k$ のすべての $H^1(u_A)$ 比較および支持包含制限射が一致し幅 $k$ 以下の任意の十分 Law 族の一次診断比較も一致する一方、全支持 $A=C$ では道側が安全（$H^1=0$）・閉路側が非安全（周期写像 $\mathrm{per}$ により $H^1\cong\Lambda$、定数 Law の診断欠損 $(0,0)$ vs $(0,1)$）であることを証明する。あわせて $n=2, A=\{0\}$ での $H^0$ 比較の相違（閉路側 $\Lambda$ vs 道側 $\Lambda^2$）を証明する。
 - **例 20.15（有限幅で見えない類を交差の零次で読む）**：定理 20.14 の閉路側を $A=\{0\}, B=C\setminus\{0\}$ に分割したとき、$A\cap B=\varnothing$ だが実セル交差が $\{w_{-1},w_0\}$ となり、差制限 $r_c^0, r_f^0$ から $Q_c=0, Q_f\cong\Lambda, q:0\to\Lambda, Z=0$、定理 16.25（`Part5` 接続）の余核が $\mathrm{coker}\,q$ に一致し、交差零次類 $z=(0,1)$ の連結射像が $a_0$ で値 $1$（周期 $1$）の非零 $H^1$ 類を生成することを証明する。
 - **系 20.16（同型比較の適合性を観測から判定する条件）**：`Part5` 定理 15.12 の観測関手 $O$ と同型比較 $c:X\to Y$ において、未知入力 $(a,b)\in G_X\times G_Y$・観測 $r(a,b)=(O(a),O(b))$ に対する $bc=ca$ の判定十分性が終点観測準同型 $r_Y$ の単射性（$K_Y=1$）と同値であること、成立時は $O(b)O(c)=O(c)O(a)$ で判定でき、さらに $K_X=K_Y=1$ より $r$ 自体が単射で端点変更が一意に回復されることを証明する。
@@ -182,7 +196,9 @@ Formal/
 
 - **定理 21.15（範囲拡大と自由な線形問い合わせ）**：体上有限次元で $S\subseteq S'$ かつ $F_s$ に $S$-可解入力があるとき、$\mathcal J_{\mathrm{dec}}(S)\subseteq\mathcal J_{\mathrm{dec}}(S')$・$m_{\mathrm{dec}}(S')\le m_{\mathrm{dec}}(S)$・$\mathcal J_{\mathrm{num}}(S)=\mathcal J_{\mathrm{num}}(S')$・$m_{\mathrm{num}}(S)=m_{\mathrm{num}}(S')$ を証明し、さらに問い合わせ候補を全線形汎関数 $P_{\mathrm{in}}^*$（単位費用 $1$）とするとき式 (21.13) の階数等式を証明する。あわせて 21.7 節末尾の 2 反例（(a) $\mathbb F_2^3$ 座標評価のみ・右辺 $v_1+v_2+v_3$ で 1 次元補正追加により判定が $3\to 0$・数値補正は $3$ のまま、(b) 右辺 $(1,v)\in k^2$ で零補正の全不能 $0$ 回から全空間補正の $1$ 回へ増える例）を証明する。
 - **命題 21.16（選択されたビットの判定）**：任意の整数 $m\ge 2$ に対し、sort $\mathbf 1, I=\{1,\ldots,m\}, B=\mathbb F_2$ と原始単項操作 $\sigma:\mathbf 1\to I, \beta:I\to B$ および単一 Law $\beta\sigma=0$ から判定対象 $b_s=0$ を原始構成し、最悪時最適問い合わせ数が適応的には $2$、非適応的には $m+1$ であることを証明する。
-- **定理 21.17（三項保存則）**：第11章の範囲付き複体（$V=C_{\mathsf E}^1, U=C_S^1, G=\mathrm{im}\,d^0, Z=\ker d^1$）において、三段部分群列 $0\subseteq(G+U)/U\subseteq(Z+U)/U\subseteq V/U$ から、(1) 体上有限次元で未知欠陥 $\delta\in\mathrm{im}\,d_{\mathsf E}^1$・全線形汎関数問い合わせの下で $m_{\mathrm{dec}}(S)=\dim(\mathrm{im}\,d_{\mathsf E}^1/\mathrm{im}\,d_S^1)$ および $\dim(C_{\mathsf E}^0/C_S^0)+(\dim H^1(C_{\mathsf E})-\dim H^1(C_S))+m_{\mathrm{dec}}(S)=\sum_{e\in\mathsf E\setminus S}\dim A_{t(e)}$、(2) 共通指数 $m$ の有限アーベル群での位数積等式 $|C_{\mathsf E}^0/C_S^0|\cdot(|H^1(C_{\mathsf E})|/|H^1(C_S)|)\cdot|\mathrm{im}\,d_{\mathsf E}^1/\mathrm{im}\,d_S^1|=\prod_{e\in\mathsf E\setminus S}|A_{t(e)}|$ を証明する（`Part4` 定理 11.23 の双対接続注記を含む）。
+- **定理 21.17（三項保存則）**：第11章の範囲付き複体（$V=C_{\mathsf E}^1, U=C_S^1, G=\mathrm{im}\,d^0, Z=\ker d^1$）の三段部分群列 $0\subseteq(G+U)/U\subseteq(Z+U)/U\subseteq V/U$ から、次の 2 等式を証明する（`Part4` 定理 11.23 の双対接続注記を含む）。
+  1. 体上有限次元で未知欠陥 $\delta\in\mathrm{im}\,d_{\mathsf E}^1$・全線形汎関数問い合わせの下で、$m_{\mathrm{dec}}(S)=\dim(\mathrm{im}\,d_{\mathsf E}^1/\mathrm{im}\,d_S^1)$ および $\dim(C_{\mathsf E}^0/C_S^0)+(\dim H^1(C_{\mathsf E})-\dim H^1(C_S))+m_{\mathrm{dec}}(S)=\sum_{e\in\mathsf E\setminus S}\dim A_{t(e)}$。
+  2. 共通指数 $m$ の有限アーベル群での位数積等式 $|C_{\mathsf E}^0/C_S^0|\cdot(|H^1(C_{\mathsf E})|/|H^1(C_S)|)\cdot|\mathrm{im}\,d_{\mathsf E}^1/\mathrm{im}\,d_S^1|=\prod_{e\in\mathsf E\setminus S}|A_{t(e)}|$。
 - **例 21.18（有限変換網での保存量）**：`Part4` の例 11.14（$\mathbb F_3^4$、4 範囲の表と有限群積 $1\cdot 3\cdot 3=9, 1\cdot 3\cdot 1=3, 1=1$、座標問い合わせ $x,y$ のみとの比較）、例 11.15（二辺経路の三項 $(1,1,0),(1,0,0),(0,0,0)$ と積 $9,3$）、および例 11.16（剪断の三項 $(3,1,0),(2,0,0)$ と $H^0\simeq\mathbb F_3$ 不変）をすべて証明する。
 
 ### AC-10: 第21章 21.10（設定 21.19・定理 21.20・定理 21.21）
@@ -195,7 +211,9 @@ Formal/
 
 - **設定 21.22（整数入力族と具体的な出力）**：整数行列 $D:\mathbb Z^p\to\mathbb Z^q,\ B:\mathbb Z^n\to\mathbb Z^q,\ b_0\in\mathbb Z^q$ とアフィン整数入力族 $F_s=v_0+N\ (N\le\mathbb Z^n)$ に対する式 (21.14) $Dh=b_0+Bv$、具体的な整数ベクトル $h$ または $\bot$ の出力有効性、およびアーベル群への準同型観測 $O_J:\mathbb Z^n\to G_J$（整数線形読取りおよび正整数法による剰余読取りを含む）を定義する（構成 21.1 の整数自由加群版への接続を含む）。
 - **定理 21.23（整数修復の二つの核条件）**：$F_s$ に可解入力 $v_*$ が存在するとき、式 (21.15)（可否判定十分 $\iff B(N\cap\ker O_J)\subseteq\mathrm{im}_{\mathbb Z}D$、具体的整数出力十分 $\iff N\cap\ker O_J\subseteq\ker_{\mathbb Z}B$）と、有限候補・非負費用における適応手続きを含む最適最悪費用の静的最小費用一致（十分集合なしで $\infty$、可解入力なしで $0$）を証明する。
-- **定理 21.25（障害の分解・剰余観測・反証対）**：既存 `Formal/SHIGURE/Part6/IntegerSmithNormalForm/**` の補題 21.24（式 (21.16) $UDV=\operatorname{diag}(d_1,\ldots,d_r,0,\ldots,0)$）を用い、式 (21.17) の $\Gamma_D=\bigoplus_{i=1}^r\mathbb Z/d_i\mathbb Z\oplus\mathbb Z^{q-r}$ と $\omega_D(b)$ が余核 $\mathbb Z^q/\mathrm{im}\,D\xrightarrow{\sim}\Gamma_D$ を誘導すること、可否判定核条件の $(UBM_J)_i\subseteq d_i\mathbb Z\ (i\le r)$ と $(UBM_J)_i=0\ (i>r)$ への分解、自由成分零時の有限剰余読取り十分性、および有限生成格子 $N=\mathrm{im}\,T$・整数線形/剰余問い合わせに対する可解入力存在判定・二十分性判定・失敗時の 2 点反証対 $(v_*,v_*+n)$ 生成・実行時代表入力求解の有限計算を証明する。
+- **定理 21.25（障害の分解・剰余観測・反証対）**：既存 `Formal/SHIGURE/Part6/IntegerSmithNormalForm/**` の補題 21.24（式 (21.16) $UDV=\operatorname{diag}(d_1,\ldots,d_r,0,\ldots,0)$）を用い、式 (21.17) の $\Gamma_D=\bigoplus_{i=1}^r\mathbb Z/d_i\mathbb Z\oplus\mathbb Z^{q-r}$ と $\omega_D(b)$ が余核 $\mathbb Z^q/\mathrm{im}\,D\xrightarrow{\sim}\Gamma_D$ を誘導することを証明する。
+  - 可否判定核条件の $(UBM_J)_i\subseteq d_i\mathbb Z\ (i\le r)$ と $(UBM_J)_i=0\ (i>r)$ への分解、および自由成分零時の有限剰余読取り十分性を証明する。
+  - 有限生成格子 $N=\mathrm{im}\,T$ と整数線形/剰余問い合わせに対し、可解入力存在判定・二十分性判定・失敗時の 2 点反証対 $(v_*,v_*+n)$ 生成・実行時代表入力求解を有限計算で構成・証明する。
 - **例 21.26（偶奇・数値出力・自由障害）**：(1) $2h=v\ (v\in\mathbb Z)$ で可否は $v\bmod 2$ で決まるが $v=0,2$ に共通整数解がなく数値出力には整数値 $v$ が必要であること、(2) $D=\binom{2}{0}, b_0+Bv=\binom{v}{0}$ で余核は $\mathbb Z/2\mathbb Z\oplus\mathbb Z$ だが自由成分障害が常に零であり剰余のみで足りること、(3) $0h=v\ (v\in\mathbb Z)$ で任意の有限個の固定剰余読取りでも法公倍数 $m>0$ による $v=0,m$ の一致から可否を決定不能であることを証明する。
 
 ### AC-12: 第21章 21.13–21.14（構成 21.27・定理 21.28・例 21.29・命題 21.30・定義 21.31・定理 21.32・例 21.33・定理 21.34）
@@ -207,7 +225,9 @@ Formal/
 - **定義 21.31（範囲内で選べる置換）**：入力族 $U$・問い合わせ候補と費用・許可範囲 $S$ に対する修復出力 $(K,a)\ (K\subseteq S)$ および不能出力 $\bot$ の有効性、ならびに可解入力集合 $\operatorname{Solv}_S\subseteq U$ を定義する。
 - **定理 21.32（正答戦略の保存による単調性）**：$S\subseteq S'$ で有効出力 $(K,a)$ が保存されるとき $\operatorname{Solv}_S\subseteq\operatorname{Solv}_{S'}$ であり、$\operatorname{Solv}_S=\operatorname{Solv}_{S'}$（特に全入力 $S$-可解）なら $S$ の任意の正答手続きがそのまま $S'$ の正答手続きとなり静的・適応的いずれの最適観測費用も増加しないことを証明する。
 - **例 21.33（不能出力の再検査）**：$\mathbb F_2$ 上入力 $t$・二独立面の修復条件 $a=1, 0=t$ において、空範囲では全不能で観測費用 $0$ だが、第一面辺を許可すると $t=0$ で $a=1$, $t=1$ で $\bot$ となり最適観測費用が $1$ へ増えることを証明する。
-- **定理 21.34（範囲・観測費用のパレート最適化）**：有限範囲族 $\mathcal S$・有限問い合わせ集合 $J_0$・非負有理数費用 $w(S), c_j$ と各 $(S,J)$ の十分性判定/構成の下で、パレート極小対が有限 $m(S)$（式 (21.22)）を持つ非支配対 $(w(S),m(S))$ と一致すること、全パレート極小対および任意の正有理重み $(\alpha,\beta)$ での $\alpha w(S)+\beta c(J)$ 最小解（ならびに十分組不存在判定）の有限計算を証明し、さらに2つの入力クラス（(1) 指定集合全上書きの体/整数有限アフィン表示、(2) 範囲内上書き集合選択の有限入力表＋各辺集合の体/整数有限アフィン修復方程式）で仮定を満たすことを構成・証明する。あわせて節末の非凸パレート極小例（費用対 $(0,3),(2,2),(3,0)$ で $(2,2)$ はパレート極小だが任意の正重み $\alpha,\beta>0$ の最小解にならないこと）を証明する。
+- **定理 21.34（範囲・観測費用のパレート最適化）**：有限範囲族 $\mathcal S$・有限問い合わせ集合 $J_0$・非負有理数費用 $w(S), c_j$ と各 $(S,J)$ の十分性判定/構成を前提とする。パレート極小対が有限 $m(S)$（式 (21.22)）を持つ非支配対 $(w(S),m(S))$ と一致すること、および全パレート極小対・任意の正有理重み $(\alpha,\beta)$ での $\alpha w(S)+\beta c(J)$ 最小解・十分組不存在判定の有限計算を証明する。
+  - さらに、2 つの入力クラス（(1) 指定集合全上書きの体/整数有限アフィン表示、(2) 範囲内上書き集合選択の有限入力表＋各辺集合の体/整数有限アフィン修復方程式）で仮定を満たすことを構成・証明する。
+  - あわせて節末の非凸パレート極小例（費用対 $(0,3),(2,2),(3,0)$ で $(2,2)$ はパレート極小だが任意の正重み $\alpha,\beta>0$ の最小解にならないこと）を証明する。
 
 ### AC-13: 集約入口・監査登録・CI・全体性能確認
 
@@ -223,8 +243,10 @@ Formal/
 
 1. `Formal/SHIGURE/**` または `Formal/SHIGURE.lean` に `Formal.AG`、`Formal.Util`、`ResearchLean` への import、または `axiom` / `admit` / `sorry` / `unsafe` / `native_decide` / `debug.skipKernelTC` が 1 件でも存在する。
 2. AC-01〜AC-12 のいずれかの定義・構成・設定・証明付き主張・具体例（節内の明示補足主張・無番号反例を含む）が未実装・未証明、または監査モジュールへ未登録である。
-3. 数学本文（第20章［20.1–20.7, 20.9–20.11節］・第21章［補題 21.24 除く］）にない material premise を追加したまま未解消で閉じる、結論を弱化する、対象を無断で縮小する（例：一般集合・任意群・任意可換環・任意体・任意次元線形空間を有限化、適応的決定的手続きを静的集合最小値で代替、命題 20.26 に大域解存在を事前仮定、定理 20.14 で $k=0$ を除外、定理 21.17 で有限アーベル群の位数積等式を省略、有限計算アルゴリズムを古典的存在証明で代替）、または wrapper / alias / repackage で通している。
-4. 結論相当の性質を定義フィールドや構成選択に埋め込む definitional escape（例：構成 20.8 で安全性の自己同型不変性を仮定フィールドにする、定理 20.13 で支持安全性を直接仮定して Law 族へ流す、定理 21.3 で不能双対証拠の存在を仮定する、定理 21.12 で構成可能分割や階数等式を前提に含める、命題 21.13 で $B=U_JQ_J$ を入力フィールドにする、定理 21.25 で単因子分解済み行列だけを入力にし既存の `IntegerSmithNormalForm` 補題 21.24 と接続しない等）、または mathlib・既存 `Part1`–`Part6` と接続しない閉じたラッパーで済ませている。
+3. 数学本文（第20章［20.1–20.7, 20.9–20.11節］・第21章［補題 21.24 除く］）にない material premise を追加したまま未解消で閉じる、結論を弱化する、対象を無断で縮小する、または wrapper / alias / repackage で通している。
+   - 対象縮小・弱化の典型例：一般集合・任意群・任意可換環・任意体・任意次元線形空間の有限化、適応的決定的手続きの静的集合最小値による代替、命題 20.26 への大域解存在の事前仮定、定理 20.14 での $k=0$ 除外、定理 21.17 での有限アーベル群位数積等式の省略、有限計算アルゴリズムの古典的存在証明による代替。
+4. 結論相当の性質を定義フィールドや構成選択に埋め込む definitional escape、または mathlib・既存 `Part1`–`Part6` と接続しない閉じたラッパーで済ませている。
+   - definitional escape の典型例：構成 20.8 での安全性自己同型不変性の仮定フィールド化、定理 20.13 での支持安全性の直接仮定、定理 21.3 での不能双対証拠存在の仮定、定理 21.12 での構成可能分割や階数等式の前提化、命題 21.13 での $B=U_JQ_J$ の入力フィールド化、定理 21.25 での単因子分解済み行列のみの入力（既存 `IntegerSmithNormalForm` 補題 21.24 との未接続）。
 5. PRD 完了前に、本 PRD への参照がリポジトリ内の他文書・コードに残っている、または恒久規律の更新漏れがある。
 
 ---
