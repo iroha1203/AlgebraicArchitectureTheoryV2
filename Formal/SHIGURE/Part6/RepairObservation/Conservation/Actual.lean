@@ -110,4 +110,18 @@ theorem actual_cost {U J : Type*} {A : J → Type*} (ask : ∀ j, U → A j)
     adaptiveCount ask (fun x => Valid (h.repairs L S) (b x)) :=
   read_count_eq _ (target_bijective L S h e e')
 
+/-- The actual repair comparison identifies the optimal procedures
+by converting only the terminal output of a rule. -/
+theorem actual_optimal_iff {U J : Type*} {A : J → Type*} (ask : ∀ j, U → A j)
+    (b : U → Repair H' L S) (rule : Rule A (Reply (h.repairs L S))) :
+    let reading := h.raisedReading L S e e'
+    let mapped := recode (readReply reading (target_bijective L S h e e')) rule
+    let valid := fun x => Valid (Recovery.compare (h.raised L S) (ULift.up (actualDefect L S e)))
+      (reading.target.obj (b x))
+    (Correct ask valid mapped ∧ worstCount ask mapped = adaptiveCount ask valid) ↔
+      (Correct ask (fun x => Valid (h.repairs L S) (b x)) rule ∧
+        worstCount ask rule = adaptiveCount ask (fun x => Valid (h.repairs L S) (b x))) :=
+  read_optimal_iff (b := b) (q := ask) (h.raisedReading L S e e')
+    (target_bijective L S h e e') rule
+
 end SHIGURE.Ariadne.Conservation.Target

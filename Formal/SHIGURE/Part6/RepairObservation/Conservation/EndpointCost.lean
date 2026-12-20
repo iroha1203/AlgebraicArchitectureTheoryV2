@@ -1,14 +1,16 @@
 import Formal.SHIGURE.Part6.RepairObservation.Conservation.Procedures
-import Mathlib.Logic.Equiv.Option
+import Formal.SHIGURE.Part6.RepairObservation.Linear.OptimalTransfer
+import Formal.SHIGURE.Part6.RepairObservation.Linear.Recode
 
 /-! # Cost preservation for complete target recovery in §21.9
 
 ## Implementation notes
 
 The comparisons of the two menus may be different in each direction.
-The proof uses two inequalities on the true adaptive optima, including
-the infinite value when there is no correct rule. The specialization to
-the reading of Theorem 11.21 transports the original repair witnesses.
+Two inequalities on the adaptive optima handle even the infinite
+value when there is no correct rule. For the reading of Theorem 11.21
+at a fixed menu, the output equivalence acts directly on each final
+instruction and leaves the history unchanged.
 -/
 
 noncomputable section
@@ -36,6 +38,25 @@ theorem count_eq [s.EssSurj] [t.Full] [t.Faithful]
       adaptiveCount q' (fun x => Valid Q (b' x)) :=
   le_antisymm (count_le s' t' e' u' i' decode' answers' target')
     (count_le s t e u i decode answers target)
+
+include answers target in
+/-- The two comparisons transport any given optimal procedure to a
+correct optimal procedure, with the prescribed target isomorphism.
+The reverse transfer follows by interchanging the comparisons. -/
+theorem optimal_transfer [DecidableEq J] [DecidableEq J'] [s.EssSurj] [t.Full] [t.Faithful]
+    (s' : C ⥤ A) (t' : D ⥤ B) (e' : s' ⋙ P ≅ Q ⋙ t')
+    [s'.EssSurj] [t'.Full] [t'.Faithful]
+    (u' : U → U') (i' : J' → J) (decode' : ∀ j', Y (i' j') → Y' j')
+    (answers' : ∀ j' x, decode' j' (q (i' j') x) = q' j' (u' x))
+    (target' : ∀ x, t'.obj (b' (u' x)) = b x) {r : Rule Y (Reply P)}
+    (ok : Correct q (fun x => Valid P (b x)) r)
+    (best : worstCount q r = adaptiveCount q (fun x => Valid P (b x))) :
+    Correct q' (fun x => Valid Q (b' x)) (translateRule i decode (send s t e) r) ∧
+      worstCount q' (translateRule i decode (send s t e) r) =
+        adaptiveCount q' (fun x => Valid Q (b' x)) :=
+  translate_optimal u i decode (send s t e) answers
+    (transport_answer s t e u target) u' i' decode' (send s' t' e') answers'
+    (transport_answer s' t' e' u' target') ok best
 
 open Recovery
 universe w
@@ -81,14 +102,28 @@ include hb in
 query menu may be held fixed while the entire output is reexpressed. -/
 theorem read_count_eq :
     adaptiveCount q (fun x => Valid (Recovery.compare F δ) (r.target.obj (b x))) =
-      adaptiveCount q (fun x => Valid P (b x)) := by
-  classical
-  apply le_antisymm
-  · exact read_count_le (b := b) id id (fun _ => id) (fun _ _ => rfl) r
-  · apply adaptiveCount_le_of_translation id id (fun _ => id) (readReply r hb).symm
-      (fun _ _ => rfl)
-    intro x z h
-    apply (readReply_valid r hb (b x) _).mpr
-    rwa [Equiv.apply_symm_apply]
+      adaptiveCount q (fun x => Valid P (b x)) :=
+  adaptive_eq_of_recode (readReply r hb) (fun x => readReply_valid r hb (b x))
+    (fun js => (js.length : ℕ∞))
+
+/-- The fiber comparison preserves and reflects runs at every history
+and undoing the reading restores the entire original rule. -/
+theorem read_rule (rule : Rule Y (Reply P)) :
+    recode (readReply r hb).symm (recode (readReply r hb) rule) = rule ∧
+      ∀ (x : U) h js z, Runs q (recode (readReply r hb) rule) x h js (readReply r hb z) ↔
+        Runs q rule x h js z :=
+  ⟨recode_symm _ _,fun _ _ _ _ => runs_recode_equiv_iff _ _⟩
+
+/-- The comparison of endpoint fibers identifies individual correct
+and optimal procedures in both directions. -/
+theorem read_optimal_iff (rule : Rule Y (Reply P)) :
+    let mapped := recode (readReply r hb) rule
+    let valid := fun x => Valid (Recovery.compare F δ) (r.target.obj (b x))
+    (Correct q valid mapped ∧ worstCount q mapped = adaptiveCount q valid) ↔
+      (Correct q (fun x => Valid P (b x)) rule ∧
+        worstCount q rule = adaptiveCount q (fun x => Valid P (b x))) := by
+  dsimp only
+  rw [correct_recode_iff _ (fun x => readReply_valid r hb (b x)),
+    worstCount_recode, read_count_eq r hb]
 
 end SHIGURE.Ariadne.Conservation.Target
