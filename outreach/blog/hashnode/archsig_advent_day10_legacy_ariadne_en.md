@@ -20,23 +20,18 @@ Writing notes (docs/outreach/guideline.md Section 1)
 
 "Sure, Laws sound great for greenfield apps. What about my **5-year-old legacy codebase with zero documentation**?"
 
-Asking a team to read and model tens of thousands of lines upfront is a non-starter. ArchSig takes the opposite approach: start with what you already know, refuse to guess what you haven't read, and compute **the single cheapest observation that settles your question**.
+> **Storyline Position (Stage 6: Year-5 Legacy Codebase)**
+> Asking a team to read and model tens of thousands of lines upfront is a non-starter. Applying Day 4's "solve locally" philosophy to reading order, ArchSig starts with what you already know, refuses to guess unread values, and computes **the single cheapest observation that settles your question**.
 
 ---
 
-## 1. The Scenario: A 5-Year-Old Damage & Buff Engine
+## 1. The Scenario: A 5-Year-Old Multi-Module Damage & Buff Engine
 
-In our RPG, `src/legacy_damage.py` has no spec and outdated comments:
+Imagine a sprawling combat engine accumulated over five years of RPG seasons—tens of thousands of lines across multiple modules, with no up-to-date spec. Reading every file before answering a single safety question is not an option.
 
-```python
-# src/legacy_damage.py
-BASE_ATK = 100
-# TODO: check hidden_buff_bonus in season0_patch.py (no spec left)
-def calc_damage(hidden_buff_bonus: int, aura_mode: int) -> int:
-    return BASE_ATK + hidden_buff_bonus
-```
+Instead, we record only `base_atk = 100` from the entry module (`combat/damage_pipeline.py`) and leave a dozen cross-file modifiers (`hidden_buff`, `aura_mode`, event multipliers, VIP tiers) explicitly **unobserved (`missing`)**. All we want to know right now is whether `base_atk + hidden_buff <= 150` (`BuffRules.damage_capped`).
 
-We only want to know whether `base_atk + hidden_buff <= 150` (`BuffRules.damage_capped`), and we haven't tracked down `hidden_buff` yet (`missing`).
+In real-world OSS validation on Python's `rq/rq` (`12,364` lines), this exact partial-observation workflow narrowed the required reading to just **52 lines (`0.42%` of the codebase)** to settle the verdict.
 
 ---
 
@@ -78,7 +73,7 @@ Instead of auditing the whole module, the AI agent reads just the one file defin
 
 ## 3. Step 2: Distinguish Competing Hypotheses Cheaply (`plan-obs --adaptive`)
 
-Often two plausible theories exist: "Season 0 nerfed `hidden_buff` to `30` (safe)" vs. "the patch was missed and it's still `90` (broken)." Checking `hidden_buff` costs `2`, while tracing `aura_mode` costs `5`.
+Often two plausible theories exist: "Season 0 nerfed `hidden_buff` to `30` (safe)" vs. "an emergency maintenance rollback reverted it to `90` (broken)." Checking `hidden_buff` costs `2`, while tracing `aura_mode` costs `5`.
 
 ```sh
 archsig plan-obs --interpretation buff_interp \
@@ -95,7 +90,7 @@ Candidates (4):
   ...
 ```
 
-ArchSig confirms the two hypotheses disagree on safety and surfaces `c1.hidden_buff` (`cost=2`) as the cheapest decisive check. If zero interpretations match the recorded facts, it reports an empty fiber (`undetermined`) rather than falsely claiming "safe across all interpretations."
+ArchSig confirms the two hypotheses disagree on safety and surfaces `c1.hidden_buff` (`cost=2`) as the cheapest decisive check. If zero interpretations match the recorded facts, it reports `undetermined` rather than falsely claiming "safe across all interpretations."
 
 ---
 
@@ -116,14 +111,29 @@ Candidates (1):
   #0: [hankel_sort_realization] LegacyCombatSchema.ComboState (rank 2)
 ```
 
-Once you have a partial map, hand the workspace to the bundled **`archsig-visualize`** skill to generate a **self-contained interactive HTML diagram** (zero external CDNs):
+Here `rank 2` means the minimal model consistent with the logs needs just two internal states. Once you have a partial map, hand the workspace to the bundled **`archsig-observe`** and **`archsig-visualize`** skills to generate a **self-contained interactive HTML diagram** (zero external CDNs):
 
 - **Bidirectional Layer 1 (code structure) ↔ Layer 2+ (Law boundaries, violations, and unobserved fog)**: click any boundary to jump straight to its real source lines.
-- **Built-in 2–4 step guided tour**: lets new teammates grasp in one minute what is already verified and what remains unread.
+- **Built-in 2–4 step guided tour** (Step 1: verified structure -> Step 2: unobserved fog -> Step 3: next line to read): lets new teammates grasp the map in one minute.
 
 ---
 
-## 5. Scope and Limits
+## 5. What Else It Can Do: Why Starting with a Cheap Question Beats Any Static Checklist
+
+When hypotheses and inspection costs multiply, `plan-obs --adaptive` can beat static checklists in a counterintuitive way.
+
+In a **static audit plan** (fixing all checks upfront), a cheap `cost=1` flag that cannot settle the root cause on its own never appears in any optimal checklist, forcing a heavier batch of checks (say, total cost `6`). Yet in an **adaptive decision tree (`--adaptive`)**, that exact `cost=1` check becomes the **optimal first question (the root)**, cutting worst-case total cost from `6` to `4` (**33% less effort**):
+
+```mermaid
+flowchart TD
+  S["Static Checklist: Batch All Checks (Cost 6)"]
+  A["Adaptive First Step: Cheap Check (Cost 1)"] -->|"Outcome A"| B["Inspect Target X Only (Cost 3 / Total 4)"]
+  A -->|"Outcome B"| C["Inspect Target Y Only (Cost 3 / Total 4)"]
+```
+
+---
+
+## 6. Scope and Limits
 
 - **Honest unknowns**: Unread slots are never coerced to `0` or "safe."
 - **Bounded trace realization**: `--from-trace` reconstructs the minimal linear state model consistent with your finite observed logs (`bounded=true`); it cannot guarantee unobserved edge cases (e.g., a special branch triggered only on hit #100).
@@ -132,9 +142,15 @@ Once you have a partial map, hand the workspace to the bundled **`archsig-visual
 
 ## Summary and What's Next
 
+### Try It in 1 Minute (Bundled SKILL Prompt)
+
+- **SKILL**: `archsig-observe` + `archsig-visualize`
+- **Prompt**: "Don't read the whole legacy module—use `plan-obs` to find the single cheapest slot to inspect next, then visualize the map in HTML."
+- **What to look at**: `[UNDETERMINED]` -> `plan-obs --from` candidates and the guided-tour HTML output.
+
 Today we tackled undocumented legacy code step by step without reading everything upfront, using `undetermined` verdicts, adaptive observation planning, and log-based model reconstruction.
 
-Tomorrow on **Day 11 — "[UC 7: Concurrency & State Machines] Model Checking Without Hand-Writing TLA+"**, we close the practical use-case track by fulfilling Day 2's promise: catching a repeat-claim bug that lets players collect gold twice by auto-exporting `.tla` from our unified Law and ingesting TLC's results back cleanly.
+Tomorrow on **Day 11 — "[UC 7: Concurrency & State Machines] Model Checking Without Hand-Writing TLA+"**, we close the practical use-case track by fulfilling Day 2's promise: catching a peak-load lease-timeout + retry double-grant bug by auto-exporting `.tla` from our unified Law and ingesting TLC's results back cleanly.
 
 ---
 
