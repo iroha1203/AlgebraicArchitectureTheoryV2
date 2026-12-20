@@ -98,7 +98,7 @@ theorem check_correction :
   SHIGURE.SolutionFamily.changeComp,
   SHIGURE.SolutionFamily.changeComp_base,
   SHIGURE.SolutionFamily.changeComp_fac,
-  SHIGURE.SolutionFamily.Evaluation.conditionalAt,
+  SHIGURE.SolutionFamily.Evaluation.family_obj_eq_conditionalFiber,
   SHIGURE.SolutionFamily.Evaluation.conditionalStrict,
   SHIGURE.SolutionFamily.Evaluation.conditionalStrict_bijective,
   SHIGURE.SolutionFamily.Evaluation.conditionalStrict_map,

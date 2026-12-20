@@ -35,7 +35,7 @@ local instance recordGroupoid (a : U) : Groupoid (R.changes.obj ⟨a⟩) :=
 
 /-- Construction 20.5, the original category assigned to an input is literally
 the two successive pullbacks of Construction 8.8. -/
-theorem conditionalAt (a : U) :
+theorem family_obj_eq_conditionalFiber (a : U) :
     A.family.obj ⟨a⟩ =
       Cat.of (ConditionalFiber (R.endpoint.app a) (R.input a) (A.atPoint a) (A.allowed.obj a)) :=
   rfl
