@@ -1782,5 +1782,12 @@ import Formal.SHIGURE.Part5.Numbering.NumberPower
 import Formal.SHIGURE.Part5.Numbering.NumberTorsor
 import Formal.SHIGURE.Part5.Numbering.NumberTuple
 import Formal.SHIGURE.Part5.Numbering.NumberTupleTest
+import Formal.SHIGURE.Part5.Numbering.NumberComponent
+import Formal.SHIGURE.Part5.Numbering.NumberDeck
+import Formal.SHIGURE.Part5.Numbering.NumberFixed
+import Formal.SHIGURE.Part5.Numbering.NumberMonoTest
+import Formal.SHIGURE.Part5.Numbering.NumberMonodromy
+import Formal.SHIGURE.Part5.Numbering.NumberSection
+import Formal.SHIGURE.Part5.Numbering.NumberStabilizer
 
 /-! # 第V部　輸送・比較・診断 -/
