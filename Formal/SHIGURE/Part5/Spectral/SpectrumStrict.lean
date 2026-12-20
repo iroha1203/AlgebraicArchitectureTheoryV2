@@ -36,6 +36,7 @@ def parameterGerm (y : (lifts x).obj V) (r : (overBase V).left ⟶ Spec (.of D))
     D →+* strictRing x :=
   (sectionGerm x y).comp ((Scheme.ΓSpecIso (.of D)).inv ≫ r.appTop).hom
 
+omit [Algebra Γ(B, ⊤) D] in
 /-- 補題D.6 のパラメータを近傍の関数に移してから芽を取る計算則。 -/
 theorem parameterGerm_apply (y : (lifts x).obj V) (r : (overBase V).left ⟶ Spec (.of D))
     (d : D) : parameterGerm x y r d =
