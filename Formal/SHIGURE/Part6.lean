@@ -485,17 +485,33 @@ import Formal.SHIGURE.Part6.PartialPresentations.World
 import Formal.SHIGURE.Part6.PartialPresentations.WorldEquivalence
 import Formal.SHIGURE.Part6.RepairObservation.Network.AffineFace
 import Formal.SHIGURE.Part6.RepairObservation.Network.AffinePath
+import Formal.SHIGURE.Part6.RepairObservation.Network.Conditional
 import Formal.SHIGURE.Part6.RepairObservation.Network.Coordinates
 import Formal.SHIGURE.Part6.RepairObservation.Network.Defect
+import Formal.SHIGURE.Part6.RepairObservation.Network.Differentials
+import Formal.SHIGURE.Part6.RepairObservation.Network.Equation
+import Formal.SHIGURE.Part6.RepairObservation.Network.Equivalence
 import Formal.SHIGURE.Part6.RepairObservation.Network.Examples
 import Formal.SHIGURE.Part6.RepairObservation.Network.Family
 import Formal.SHIGURE.Part6.RepairObservation.Network.Fixed
+import Formal.SHIGURE.Part6.RepairObservation.Network.GeneratedRepair
 import Formal.SHIGURE.Part6.RepairObservation.Network.Generation
 import Formal.SHIGURE.Part6.RepairObservation.Network.Input
+import Formal.SHIGURE.Part6.RepairObservation.Network.Linear
 import Formal.SHIGURE.Part6.RepairObservation.Network.NativeProbes
+import Formal.SHIGURE.Part6.RepairObservation.Network.Paths
 import Formal.SHIGURE.Part6.RepairObservation.Network.Primitive
 import Formal.SHIGURE.Part6.RepairObservation.Network.Probes
+import Formal.SHIGURE.Part6.RepairObservation.Network.Realization
+import Formal.SHIGURE.Part6.RepairObservation.Network.Recovery
+import Formal.SHIGURE.Part6.RepairObservation.Network.Reidentification
+import Formal.SHIGURE.Part6.RepairObservation.Network.Restriction
+import Formal.SHIGURE.Part6.RepairObservation.Network.Restrictions
+import Formal.SHIGURE.Part6.RepairObservation.Network.Scope
+import Formal.SHIGURE.Part6.RepairObservation.Network.Solutions
+import Formal.SHIGURE.Part6.RepairObservation.Network.Spaces
 import Formal.SHIGURE.Part6.RepairObservation.Network.ThreeCells
 import Formal.SHIGURE.Part6.RepairObservation.Network.Translation
+import Formal.SHIGURE.Part6.RepairObservation.Network.Transport
 
 /-! # Part VI. Observation and repair -/

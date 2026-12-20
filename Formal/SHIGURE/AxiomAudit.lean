@@ -525,6 +525,7 @@ import Formal.SHIGURE.AxiomAudit.Part6Intersection
 import Formal.SHIGURE.AxiomAudit.Part6PublicCompletion
 import Formal.SHIGURE.AxiomAudit.Part6AffineCompletion
 import Formal.SHIGURE.AxiomAudit.Part6AffineNetwork
+import Formal.SHIGURE.AxiomAudit.Part6RepairGroupoid
 
 /-! # SHIGURE kernel audit entry point
 
