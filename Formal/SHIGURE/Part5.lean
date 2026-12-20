@@ -1734,5 +1734,19 @@ import Formal.SHIGURE.Part5.Spectral.TestRestriction
 import Formal.SHIGURE.Part5.Spectral.TestSheaf
 import Formal.SHIGURE.Part5.Spectral.TestSmooth
 import Formal.SHIGURE.Part5.Spectral.TestTransfer
+import Formal.SHIGURE.Part5.Spectral.TestAbove
+import Formal.SHIGURE.Part5.Spectral.TestChain
+import Formal.SHIGURE.Part5.Spectral.TestCompare
+import Formal.SHIGURE.Part5.Spectral.TestComplexId
+import Formal.SHIGURE.Part5.Spectral.TestEval
+import Formal.SHIGURE.Part5.Spectral.TestEvalComplex
+import Formal.SHIGURE.Part5.Spectral.TestFace
+import Formal.SHIGURE.Part5.Spectral.TestGlobal
+import Formal.SHIGURE.Part5.Spectral.TestGlobalCompare
+import Formal.SHIGURE.Part5.Spectral.TestIdentity
+import Formal.SHIGURE.Part5.Spectral.TestRoots
+import Formal.SHIGURE.Part5.Spectral.TestSections
+import Formal.SHIGURE.Part5.Spectral.TestSystem
+import Formal.SHIGURE.Part5.Spectral.TestZero
 
 /-! # 第V部　輸送・比較・診断 -/
