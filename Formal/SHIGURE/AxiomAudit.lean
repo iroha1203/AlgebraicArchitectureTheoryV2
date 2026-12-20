@@ -520,6 +520,7 @@ import Formal.SHIGURE.AxiomAudit.Part6LawSupport
 import Formal.SHIGURE.AxiomAudit.Part6SquareCover
 import Formal.SHIGURE.AxiomAudit.Part6SolutionConnections
 import Formal.SHIGURE.AxiomAudit.Part6FaceSafety
+import Formal.SHIGURE.AxiomAudit.Part6FiniteWidth
 
 /-! # SHIGURE kernel audit entry point
 
