@@ -544,6 +544,7 @@ import Formal.SHIGURE.AxiomAudit.Part6IntegerObstruction
 import Formal.SHIGURE.AxiomAudit.Part6IntegerRepair
 import Formal.SHIGURE.AxiomAudit.Part6OverwriteNetwork
 import Formal.SHIGURE.AxiomAudit.Part6SpecifiedOverwrite
+import Formal.SHIGURE.AxiomAudit.Part6Pareto
 
 /-! # SHIGURE kernel audit entry point
 
