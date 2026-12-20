@@ -18,7 +18,8 @@ namespace SHIGURE.AxiomAudit.Part6SpecifiedOverwrite
 open Ariadne.Overwrite
 open scoped SHIGURE.Ariadne.Overwrite
 
-/-- Proposition 21.30. Parity cannot determine the required integer replacement. -/
+/-- An integer example for Theorem 21.28, equation (21.21).
+Parity cannot determine the required integer replacement. -/
 theorem check_parity :
     ¬ Query.Selects (fun x : {v : ℤ | v - 0 ∈ (⊤ : AddSubgroup ℤ)} => (x.val : ZMod 2))
       (fun x => ((Parallel.data ℤ).overwriteSystem first).Valid x.val) :=
