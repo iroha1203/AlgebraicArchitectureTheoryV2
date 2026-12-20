@@ -540,6 +540,7 @@ import Formal.SHIGURE.AxiomAudit.Part6FrozenConservation
 import Formal.SHIGURE.AxiomAudit.Part6ConservationExamples
 import Formal.SHIGURE.AxiomAudit.Part6RepairTargets
 import Formal.SHIGURE.AxiomAudit.Part6WeightedDecisions
+import Formal.SHIGURE.AxiomAudit.Part6IntegerObstruction
 
 /-! # SHIGURE kernel audit entry point
 
