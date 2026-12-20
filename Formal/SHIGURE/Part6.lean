@@ -665,5 +665,22 @@ import Formal.SHIGURE.Part6.RepairObservation.Specialization.Law
 import Formal.SHIGURE.Part6.RepairObservation.Specialization.Loop
 import Formal.SHIGURE.Part6.RepairObservation.Specialization.Query
 import Formal.SHIGURE.Part6.RepairObservation.Specialization.Ring
+import Formal.SHIGURE.Part6.RepairObservation.Strata.Counts
+import Formal.SHIGURE.Part6.RepairObservation.Strata.Example
+import Formal.SHIGURE.Part6.RepairObservation.Strata.Fiber
+import Formal.SHIGURE.Part6.RepairObservation.Strata.Geometric
+import Formal.SHIGURE.Part6.RepairObservation.Strata.Input
+import Formal.SHIGURE.Part6.RepairObservation.Strata.Joint
+import Formal.SHIGURE.Part6.RepairObservation.Strata.Kernel
+import Formal.SHIGURE.Part6.RepairObservation.Strata.Network
+import Formal.SHIGURE.Part6.RepairObservation.Strata.OneQuery
+import Formal.SHIGURE.Part6.RepairObservation.Strata.Optimum
+import Formal.SHIGURE.Part6.RepairObservation.Strata.Partition
+import Formal.SHIGURE.Part6.RepairObservation.Strata.Problem
+import Formal.SHIGURE.Part6.RepairObservation.Strata.Recovery
+import Formal.SHIGURE.Part6.RepairObservation.Strata.Scalar
+import Formal.SHIGURE.Part6.RepairObservation.Strata.Screen
+import Formal.SHIGURE.Part6.RepairObservation.Strata.States
+import Formal.SHIGURE.Part6.RepairObservation.Strata.Tuples
 
 /-! # Part VI. Observation and repair -/
