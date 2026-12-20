@@ -536,6 +536,7 @@ import Formal.SHIGURE.AxiomAudit.Part6RegularRepair
 import Formal.SHIGURE.AxiomAudit.Part6RepairStrata
 import Formal.SHIGURE.AxiomAudit.Part6RepairScope
 import Formal.SHIGURE.AxiomAudit.Part6SelectedBit
+import Formal.SHIGURE.AxiomAudit.Part6FrozenConservation
 
 /-! # SHIGURE kernel audit entry point
 
