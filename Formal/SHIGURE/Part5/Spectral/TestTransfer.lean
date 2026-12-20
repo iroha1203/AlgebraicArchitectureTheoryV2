@@ -10,7 +10,9 @@ import Formal.SHIGURE.Part2.Quotient.RealizationAlgebraicStack
 フレーム関手で商へ移す。両脚の同型で比較射を運び、任意の試験スキームで
 可逆な比較射全体を保ち、引き戻しと可換することを確認する。
 これにより商の 2-ファイバー積そのものを表す。単に同型類に移ると比較射を失う。
-表示の第1射影は普遍点の左成分と一致する射を選ぶ。
+表示の第1射影は普遍点の左成分と一致する射を選ぶ。表示を展開したまま
+同型の可換性を調べるとカーネル検査が重いため、表現可能な擬関手間の比較へ分離する。
+生成する simp 補題は表示の全空間と射影を引数のスキームと射へ簡約する。
 -/
 
 open CategoryTheory CategoryTheory.Limits AlgebraicGeometry Opposite
@@ -182,6 +184,14 @@ def universalTransfer :
   ((twoFiberProduct (schemePoint H y) (schemePoint H s)).map
     e.hom.op.toLoc).toFunctor.obj (transfer J ex et z)
 
+/-- 定理D.8 の普遍点の第1射影。全空間の同型で元の射影を引き戻す。 -/
+theorem universalTransfer_left :
+    (universalTransfer J ex et z e).obj.left.down.as = e.hom ≫ z.obj.left.down.as := rfl
+
+/-- 定理D.8 の普遍点の第2射影。全空間の同型で元の射影を引き戻す。 -/
+theorem universalTransfer_right :
+    (universalTransfer J ex et z e).obj.right.down.as = e.hom ≫ z.obj.right.down.as := rfl
+
 /-- 定理D.8 の普遍点の API。定理6.7 の充満忠実性と元の表示による全単射を使う。 -/
 theorem universalTransfer_bijective
     (hJ : (J.app (.mk (op U))).toFunctor.FullyFaithful)
@@ -218,7 +228,22 @@ private theorem representedExt (X : Scheme.{u}) (a : LocallyDiscrete (Scheme.{u}
     {x y : (representedScheme X).obj a} (f g : x ⟶ y) : f = g :=
   @Subsingleton.elim (x.down ⟶ y.down) inferInstance f g
 
+/-- 定理D.8 の補助。表現可能な擬関手間の同型を点ごとに与える。
+射の可換性は値の圏の離散性で従う。 -/
+private def representedIso
+    (L R : (representedScheme Z).StrongTrans (representedScheme X))
+    (h : ∀ a f, (L.app a).toFunctor.obj f = (R.app a).toFunctor.obj f) :
+    TransIso L R := by
+  apply Pseudofunctor.StrongTrans.isoMk (fun a => Cat.Hom.isoMk
+    (NatIso.ofComponents (fun f => eqToIso (h a f)) (by intros; exact representedExt X a _ _))) ?_
+  intro a b k
+  apply Cat.Hom₂.ext
+  apply NatTrans.ext
+  funext f
+  exact representedExt X b _ _
+
 /-- 定理D.8 の補助。普遍点による表示の第1射影を点ごとの等式から復元する。 -/
+@[simps! total projection]
 def representFiber
     (z' : Fiber (twoFiberProduct (schemePoint H y) (schemePoint H s)) Z)
     (p : Z ⟶ X) (hp : z'.obj.left.down.as = p)
@@ -230,18 +255,12 @@ def representFiber
   projection := p
   equivalence := SchemeDescent.PseudofunctorEquivalenceOfFibers.equivalence (schemePoint _ z')
     (fun a => discreteEquiv _ (hz a.as.unop)) (fun _ => Iso.refl _)
-  over := by
-    apply Pseudofunctor.StrongTrans.isoMk (fun a => Cat.Hom.isoMk
-      (NatIso.ofComponents (fun f => eqToIso (by
-        apply ULift.ext
-        apply Discrete.ext
-        change f.down.as ≫ z'.obj.left.down.as = f.down.as ≫ p
-        rw [hp])) (by intros; exact representedExt X a _ _))) ?_
-    intro a b k
-    apply Cat.Hom₂.ext
-    apply NatTrans.ext
-    funext f
-    exact representedExt X b _ _
+  over := representedIso _ _ (by
+    intro a f
+    apply ULift.ext
+    apply Discrete.ext
+    change f.down.as ≫ z'.obj.left.down.as = f.down.as ≫ p
+    rw [hp])
 
 end Change
 
