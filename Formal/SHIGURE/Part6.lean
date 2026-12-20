@@ -124,6 +124,7 @@ import Formal.SHIGURE.Part6.ObservationSufficiency.Family.Example
 import Formal.SHIGURE.Part6.ObservationSufficiency.Family.Fixed
 import Formal.SHIGURE.Part6.ObservationSufficiency.Family.Interchange
 import Formal.SHIGURE.Part6.ObservationSufficiency.Family.Moving
+import Formal.SHIGURE.Part6.ObservationSufficiency.Family.Parameters
 import Formal.SHIGURE.Part6.ObservationSufficiency.Family.Polynomial
 import Formal.SHIGURE.Part6.ObservationSufficiency.Family.Projection
 import Formal.SHIGURE.Part6.ObservationSufficiency.Family.Records

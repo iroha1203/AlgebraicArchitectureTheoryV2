@@ -12,6 +12,7 @@ import Formal.SHIGURE.Part6.ObservationSufficiency.Family.Example
 import Formal.SHIGURE.Part6.ObservationSufficiency.Family.Fixed
 import Formal.SHIGURE.Part6.ObservationSufficiency.Family.Interchange
 import Formal.SHIGURE.Part6.ObservationSufficiency.Family.Moving
+import Formal.SHIGURE.Part6.ObservationSufficiency.Family.Parameters
 import Formal.SHIGURE.Part6.ObservationSufficiency.Family.Polynomial
 import Formal.SHIGURE.Part6.ObservationSufficiency.Family.Projection
 import Formal.SHIGURE.Part6.ObservationSufficiency.Family.Records
@@ -183,6 +184,16 @@ theorem check_correction :
   SHIGURE.SolutionFamily.Evaluation.total_isGroupoid,
   SHIGURE.SolutionFamily.Evaluation.strictEquivalence,
   SHIGURE.SolutionFamily.Evaluation.twoEquivalence,
+  SHIGURE.SolutionFamily.Matches,
+  SHIGURE.SolutionFamily.matches_iff,
+  SHIGURE.SolutionFamily.matches_map,
+  SHIGURE.SolutionFamily.entry_valid_map,
+  SHIGURE.SolutionFamily.record,
+  SHIGURE.SolutionFamily.record_carry,
+  SHIGURE.SolutionFamily.matches_record,
+  SHIGURE.SolutionFamily.candidateCompletion,
+  SHIGURE.SolutionFamily.candidateCompletion_val,
+  SHIGURE.SolutionFamily.candidate_valid_map,
   SHIGURE.SolutionFamily.Polynomial.recover,
   SHIGURE.SolutionFamily.Polynomial.recover_comparisons,
   SHIGURE.SolutionFamily.Polynomial.generated,
@@ -243,6 +254,11 @@ theorem check_correction :
   SHIGURE.SolutionFamily.TwoPoint.matchesBit_iff,
   SHIGURE.SolutionFamily.TwoPoint.fixed_tests,
   SHIGURE.SolutionFamily.TwoPoint.fixed_validity,
+  SHIGURE.SolutionFamily.TwoPoint.bit,
+  SHIGURE.SolutionFamily.TwoPoint.bit_eval,
+  SHIGURE.SolutionFamily.TwoPoint.label,
+  SHIGURE.SolutionFamily.TwoPoint.label_iff,
+  SHIGURE.SolutionFamily.TwoPoint.typed_validity,
   SHIGURE.SolutionFamily.Evaluation.Completions,
   SHIGURE.SolutionFamily.Evaluation.Valid,
   SHIGURE.SolutionFamily.Evaluation.valid_iff,

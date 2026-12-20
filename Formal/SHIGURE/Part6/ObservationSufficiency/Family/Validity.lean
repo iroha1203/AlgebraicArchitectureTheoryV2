@@ -10,6 +10,7 @@ other parameters and the identification of the endpoint unspecified.
 
 ## Implementation notes
 
+The candidate type may depend on the coefficient object and input.
 The test may be relational, so parameters need not be unique and different
 records over the same parameter need not be isomorphic. We retain the full
 subtype of solutions and act on each of them by the actual change functor.
@@ -25,20 +26,20 @@ namespace SHIGURE.SolutionFamily.Evaluation
 open CategoryTheory
 
 variable {U : Type b} [Category.{h} U] {R : Records.{b,h,v,u,w,m} U}
-    (A : Evaluation.{b,h,v,u,w,m,k} R) {C : Type p} {C' : Type r}
+    (A : Evaluation.{b,h,v,u,w,m,k} R) {C : U → Type p} {C' : U → Type r}
 
 /-- Section 20.3. Every solution whose independent record and endpoint
 mark instantiate the proposed parameter is retained. -/
-abbrev Completions (test : ∀ i, C → R.Marked i → Prop) (i : U) (c : C) :=
+abbrev Completions (test : ∀ i, C i → R.Marked i → Prop) (i : U) (c : C i) :=
   {x : A.family.obj ⟨i⟩ // test i c x.fst}
 
 /-- Validity is existence of one such completion, with no chosen witness. -/
-def Valid (test : ∀ i, C → R.Marked i → Prop) (i : U) (c : C) : Prop :=
+def Valid (test : ∀ i, C i → R.Marked i → Prop) (i : U) (c : C i) : Prop :=
   Nonempty (A.Completions test i c)
 
 /-- The condition can be checked directly on marked changes before
 forming the conditional family. -/
-theorem valid_iff (test : ∀ i, C → R.Marked i → Prop) (i : U) (c : C) :
+theorem valid_iff (test : ∀ i, C i → R.Marked i → Prop) (i : U) (c : C i) :
     A.Valid test i c ↔
       ∃ x : R.Marked i, test i c x ∧ A.read i x.fst x.iso ∈ A.allowed.obj i := by
   constructor
@@ -47,8 +48,8 @@ theorem valid_iff (test : ∀ i, C → R.Marked i → Prop) (i : U) (c : C) :
   · rintro ⟨x, h, e⟩
     exact ⟨A.atInputObj i x.fst x.iso ⟨_, e⟩ rfl, h⟩
 
-variable {test : ∀ i, C → R.Marked i → Prop} {test' : ∀ i, C' → R.Marked i → Prop}
-    {i j : U} {c : C} {d : C'}
+variable {test : ∀ i, C i → R.Marked i → Prop} {test' : ∀ i, C' i → R.Marked i → Prop}
+    {i j : U} {c : C i} {d : C' j}
 
 /-- Carry the entire record, the identification and the witness in V.
 The hypothesis concerns only the part specified by the parameter. -/
@@ -88,8 +89,8 @@ def compareCommon (tests : ∀ a : B, ∀ i, P a → R.Marked i → Prop)
       tests a' (e i).val (f c) ((R.carry (τ i).hom).obj x))
     (backward : ∀ i c y, tests a' (e i).val (f c) y →
       tests a i.val c ((R.carry (τ i).inv).obj y)) :
-    Query.common q (fun b => A.Valid (tests b)) a ≃
-      Query.common q (fun b => A.Valid (tests b)) a' :=
+    Query.common q (fun b => A.Valid (C := fun _ => P b) (tests b)) a ≃
+      Query.common q (fun b => A.Valid (C := fun _ => P b) (tests b)) a' :=
   Query.commonEquiv e f (fun i c => A.valid_iso (τ i) (forward i c) (backward i c))
 
 /-- The underlying comparison of parameters is unchanged. -/
@@ -100,7 +101,7 @@ theorem compareCommon_val (tests : ∀ a : B, ∀ i, P a → R.Marked i → Prop
       tests a' (e i).val (f c) ((R.carry (τ i).hom).obj x))
     (backward : ∀ i c y, tests a' (e i).val (f c) y →
       tests a i.val c ((R.carry (τ i).inv).obj y))
-    (c : Query.common q (fun b => A.Valid (tests b)) a) :
+    (c : Query.common q (fun b => A.Valid (C := fun _ => P b) (tests b)) a) :
     (A.compareCommon tests e f τ forward backward c).val = f c.val := rfl
 
 end SHIGURE.SolutionFamily.Evaluation
