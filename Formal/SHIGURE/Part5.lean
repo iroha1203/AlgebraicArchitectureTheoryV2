@@ -1704,5 +1704,21 @@ import Formal.SHIGURE.Part5.Spectral.FramePoint
 import Formal.SHIGURE.Part5.Spectral.FrameSwap
 import Formal.SHIGURE.Part5.Spectral.FrameTest
 import Formal.SHIGURE.Part5.Spectral.FrameUnary
+import Formal.SHIGURE.Part5.Spectral.SpectrumChange
+import Formal.SHIGURE.Part5.Spectral.SpectrumChartPoint
+import Formal.SHIGURE.Part5.Spectral.SpectrumComplex
+import Formal.SHIGURE.Part5.Spectral.SpectrumGeneral
+import Formal.SHIGURE.Part5.Spectral.SpectrumPointChange
+import Formal.SHIGURE.Part5.Spectral.SpectrumProduct
+import Formal.SHIGURE.Part5.Spectral.SpectrumScalar
+import Formal.SHIGURE.Part5.Spectral.SpectrumStalk
+import Formal.SHIGURE.Part5.Spectral.SpectrumTest
+import Formal.SHIGURE.Part5.Spectral.SpectrumTransfer
+import Formal.SHIGURE.Part5.Spectral.SpectrumValues
+import Formal.SHIGURE.Part5.Spectral.SpectrumIndicator
+import Formal.SHIGURE.Part5.Spectral.SpectrumLift
+import Formal.SHIGURE.Part5.Spectral.SpectrumRead
+import Formal.SHIGURE.Part5.Spectral.SpectrumRefinement
+import Formal.SHIGURE.Part5.Spectral.SpectrumStrict
 
 /-! # 第V部　輸送・比較・診断 -/
