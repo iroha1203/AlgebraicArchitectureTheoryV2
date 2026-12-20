@@ -45,7 +45,8 @@ def graph : (op : Operation σ) → Assignment M.carrier op.arity.inputs →
       @decide (M.partialValue p ⟨xs, h⟩ = y) (T.equal _ _ _)
     else false
 
-/-- The graph check agrees with the graph relation of Definition 1.3. -/
+/-- The graph check agrees with the primitive operation graph of §1.2,
+which occurs in the value graph of a compound term in (1.3). -/
 theorem graph_iff (op : Operation σ) (xs : Assignment M.carrier op.arity.inputs)
     (y : M.carrier op.arity.output) :
     T.graph op xs y = true ↔ M.Graph op xs y := by
