@@ -21,6 +21,18 @@ import Formal.SHIGURE.Part5.Geometry.ScalarRealization
 import Formal.SHIGURE.Part5.Geometry.ScalarRegular
 import Formal.SHIGURE.Part5.Geometry.ScalarTrace
 import Formal.SHIGURE.Part5.Geometry.ScalarTraceChange
+import Formal.SHIGURE.Part5.Geometry.CellComposition
+import Formal.SHIGURE.Part5.Geometry.EtaleAboveComp
+import Formal.SHIGURE.Part5.Geometry.EtaleAdjunctionComp
+import Formal.SHIGURE.Part5.Geometry.EtaleCompareComp
+import Formal.SHIGURE.Part5.Geometry.RootCompositionIso
+import Formal.SHIGURE.Part5.Geometry.ScalarChartMap
+import Formal.SHIGURE.Part5.Geometry.ScalarChartPath
+import Formal.SHIGURE.Part5.Geometry.ScalarComparePaths
+import Formal.SHIGURE.Part5.Geometry.ScalarComplexPath
+import Formal.SHIGURE.Part5.Geometry.ScalarDescent
+import Formal.SHIGURE.Part5.Geometry.ScalarOverlapComp
+import Formal.SHIGURE.Part5.Geometry.ScalarRestriction
 
 /-! # 構成16.8 と付録D.2 の根の層と診断複体の公理監査 -/
 
@@ -148,7 +160,57 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Diagnostic.Scalar.finiteLocallyFree_baseChange,
   SHIGURE.Diagnostic.Scalar.projectiveTrace_baseChange,
   SHIGURE.Diagnostic.Scalar.affineEnd_baseChange,
-  SHIGURE.Diagnostic.Scalar.affineTrace_baseChange
+  SHIGURE.Diagnostic.Scalar.affineTrace_baseChange,
+  SHIGURE.Diagnostic.CellSheaf.compIso,
+  SHIGURE.Diagnostic.CellSheaf.compIso_hom_f,
+  SHIGURE.Diagnostic.CellSheaf.termIso_comp,
+  SHIGURE.Diagnostic.CellSheaf.complexIso_comp,
+  SHIGURE.SmallEtale.changeComp,
+  SHIGURE.SmallEtale.changeComp_fst_fst,
+  SHIGURE.SmallEtale.compareAbove_comp,
+  SHIGURE.SmallEtale.leftComp,
+  SHIGURE.SmallEtale.leftComp_eq,
+  SHIGURE.SmallEtale.forward,
+  SHIGURE.SmallEtale.backward,
+  SHIGURE.SmallEtale.inverseAdj,
+  SHIGURE.SmallEtale.forwardComp,
+  SHIGURE.SmallEtale.backwardComp,
+  SHIGURE.SmallEtale.compareAdj_comp,
+  SHIGURE.SmallEtale.compare_comp,
+  SHIGURE.Diagnostic.RootFamily.changeSystemIso_comp,
+  SHIGURE.Diagnostic.RootFamily.changeComplexIso_comp,
+  SHIGURE.Diagnostic.Scalar.toChartMap,
+  SHIGURE.Diagnostic.Scalar.toChartMap_spec,
+  SHIGURE.Diagnostic.Scalar.toChartMap_apply,
+  SHIGURE.Diagnostic.Scalar.overlapMap_toChartMap,
+  SHIGURE.Diagnostic.Scalar.overlapMap_via,
+  SHIGURE.Diagnostic.Scalar.chartSystem,
+  SHIGURE.Diagnostic.Scalar.chartComplex,
+  SHIGURE.Diagnostic.Scalar.viaChart,
+  SHIGURE.Diagnostic.Scalar.viaSystem,
+  SHIGURE.Diagnostic.Scalar.globalSystem,
+  SHIGURE.Diagnostic.Scalar.globalSystem_eq,
+  SHIGURE.Diagnostic.Scalar.chartSystem_comp,
+  SHIGURE.Diagnostic.Scalar.viaSystem_overlap,
+  SHIGURE.Diagnostic.Scalar.map_comparison,
+  SHIGURE.Diagnostic.Scalar.glue_comparison,
+  SHIGURE.Diagnostic.Scalar.viaChartComplex,
+  SHIGURE.Diagnostic.Scalar.viaComplex,
+  SHIGURE.Diagnostic.Scalar.globalComplex,
+  SHIGURE.Diagnostic.Scalar.globalComplex_eq,
+  SHIGURE.Diagnostic.Scalar.chartComplex_comp,
+  SHIGURE.Diagnostic.Scalar.viaComplex_overlap,
+  SHIGURE.Diagnostic.Scalar.compatible,
+  SHIGURE.Diagnostic.Scalar.viaSystem_compare,
+  SHIGURE.Diagnostic.Scalar.viaComplex_compare,
+  SHIGURE.Diagnostic.Scalar.overlapMap_comp,
+  SHIGURE.Diagnostic.Scalar.overlapMap_comp_apply,
+  SHIGURE.Diagnostic.Scalar.overlapSystem_comp,
+  SHIGURE.Diagnostic.Scalar.overlapComplex_comp,
+  SHIGURE.Diagnostic.Scalar.compareSystems_reindex,
+  SHIGURE.Diagnostic.Scalar.compareSystems_restrict,
+  SHIGURE.Diagnostic.Scalar.compareComplexes_reindex,
+  SHIGURE.Diagnostic.Scalar.compareComplexes_restrict
 ]
 
 end SHIGURE.AxiomAudit.Part5RootChart

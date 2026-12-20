@@ -1580,5 +1580,17 @@ import Formal.SHIGURE.Part5.Geometry.ScalarRealization
 import Formal.SHIGURE.Part5.Geometry.ScalarRegular
 import Formal.SHIGURE.Part5.Geometry.ScalarTrace
 import Formal.SHIGURE.Part5.Geometry.ScalarTraceChange
+import Formal.SHIGURE.Part5.Geometry.CellComposition
+import Formal.SHIGURE.Part5.Geometry.EtaleAboveComp
+import Formal.SHIGURE.Part5.Geometry.EtaleAdjunctionComp
+import Formal.SHIGURE.Part5.Geometry.EtaleCompareComp
+import Formal.SHIGURE.Part5.Geometry.RootCompositionIso
+import Formal.SHIGURE.Part5.Geometry.ScalarChartMap
+import Formal.SHIGURE.Part5.Geometry.ScalarChartPath
+import Formal.SHIGURE.Part5.Geometry.ScalarComparePaths
+import Formal.SHIGURE.Part5.Geometry.ScalarComplexPath
+import Formal.SHIGURE.Part5.Geometry.ScalarDescent
+import Formal.SHIGURE.Part5.Geometry.ScalarOverlapComp
+import Formal.SHIGURE.Part5.Geometry.ScalarRestriction
 
 /-! # 第V部　輸送・比較・診断 -/
