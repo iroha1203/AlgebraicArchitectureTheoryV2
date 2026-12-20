@@ -459,6 +459,13 @@ import Formal.SHIGURE.Part6.OverwritePareto.Choice.Selection
 import Formal.SHIGURE.Part6.OverwritePareto.Choice.Strategy
 import Formal.SHIGURE.Part6.OverwritePareto.Choice.Table
 import Formal.SHIGURE.Part6.OverwritePareto.Choice.Validity
+import Formal.SHIGURE.Part6.OverwritePareto.Examples.Chain
+import Formal.SHIGURE.Part6.OverwritePareto.Examples.Costs
+import Formal.SHIGURE.Part6.OverwritePareto.Examples.Counterexample
+import Formal.SHIGURE.Part6.OverwritePareto.Examples.Independent
+import Formal.SHIGURE.Part6.OverwritePareto.Examples.Parallel
+import Formal.SHIGURE.Part6.OverwritePareto.Examples.Queries
+import Formal.SHIGURE.Part6.OverwritePareto.Examples.Translation
 import Formal.SHIGURE.Part6.OverwritePareto.Network.Cancellation
 import Formal.SHIGURE.Part6.OverwritePareto.Network.Equation
 import Formal.SHIGURE.Part6.OverwritePareto.Network.Examples
