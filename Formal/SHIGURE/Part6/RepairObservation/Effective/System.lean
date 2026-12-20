@@ -50,7 +50,7 @@ theorem project_mulVec {d : ℕ} (x : Fin (k + d) → R) :
 theorem system_iff (y : J → R) (x : Fin (k + S.card) → R) :
     P.system O S *ᵥ x = P.values O S y ↔
       O.matrix S *ᵥ P.input x - O.moduli S *ᵥ tailRows x = Rows.restrict S y := by
-  rw [system_mulVec, values, eq_sub_iff_add_eq, input, point, Matrix.mulVec_add,
+  rw [system_mulVec, values, eq_sub_iff_add_eq, input, point_eq, Matrix.mulVec_add,
     add_comm (O.matrix S *ᵥ P.v₀), add_sub_right_comm]
 
 end SHIGURE.Correction.Effective.Data

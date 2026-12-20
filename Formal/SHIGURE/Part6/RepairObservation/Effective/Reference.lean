@@ -31,7 +31,7 @@ theorem joint_iff (x : Fin (p + k) → R) :
     P.joint *ᵥ x = P.target P.v₀ ↔ P.E.D (P.restore x).2 = P.E.rhs (P.restore x).1 := by
   change difference P.D (P.B * P.T) *ᵥ x = P.target P.v₀ ↔
     P.D *ᵥ headRows x = P.target (P.point (tailRows x))
-  rw [difference_mulVec, sub_eq_iff_eq_add, point, target, target,
+  rw [difference_mulVec, sub_eq_iff_eq_add, point_eq, target, target,
     Matrix.mulVec_add, Matrix.mulVec_mulVec, add_assoc]
 
 /-- Existence in the reference system is exactly existence of a solvable input. -/

@@ -48,7 +48,7 @@ theorem representative_eq_of {y z : J → R} (he : ∀ j ∈ S, y j = z j) :
 /-- The whole numerical output depends only on the selected replies. -/
 theorem output_eq_of {y z : J → R} (he : ∀ j ∈ S, y j = z j) :
     P.output σ O S y = P.output σ O S z := by
-  rw [output, output, P.representative_eq_of σ O S he]
+  rw [output_eq_bind, output_eq_bind, P.representative_eq_of σ O S he]
 
 /-- An explicitly restricted execution uses exactly the selected reply vector. -/
 def onSelected (y : S → R) : Option (Fin p → R) :=

@@ -37,6 +37,12 @@ variable (O : Rows R J n) (S : Finset J) (y : J → R)
 def output : Option (Fin p → R) :=
   (P.representative σ O S y).bind (P.correct σ)
 
+omit [IsDomain R] in
+/-- A selected reply is processed by first finding a representative
+and then solving the correction equation at that point. -/
+theorem output_eq_bind :
+    P.output σ O S y = (P.representative σ O S y).bind (P.correct σ) := rfl
+
 /-- Inconsistent replies do not produce a spurious correction. -/
 theorem output_of_inconsistent (h : ¬ ∃ v ∈ P.F, O.Matches S y v) :
     P.output σ O S y = none := by

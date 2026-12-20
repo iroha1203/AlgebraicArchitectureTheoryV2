@@ -41,7 +41,7 @@ theorem anchor_dual (h : P.anchor (fieldStrategy K) = none) :
     obtain ⟨z, rfl⟩ := (P.mem_F_iff v).mp hv
     have hzero : ψ ((P.B * P.T) *ᵥ z) = 0 := by
       simpa only [Matrix.mulVec_zero, zero_sub, map_neg, neg_eq_zero] using hz' 0 z
-    rw [point, P.E.rhs_add, map_add]
+    rw [point_eq, P.E.rhs_add, map_add]
     change ψ (P.target P.v₀) + ψ (P.B *ᵥ (P.T *ᵥ z)) ≠ 0
     rwa [Matrix.mulVec_mulVec, hzero, add_zero]
 

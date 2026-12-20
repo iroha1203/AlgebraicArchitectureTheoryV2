@@ -59,6 +59,9 @@ def F : Set (Fin n → R) := {v | v - P.v₀ ∈ P.N}
 /-- Input parametrization with arbitrary generators. -/
 def point (z : Fin k → R) : Fin n → R := P.v₀ + P.T *ᵥ z
 
+/-- Evaluation of the affine parametrization on the supplied generators. -/
+theorem point_eq (z : Fin k → R) : P.point z = P.v₀ + P.T *ᵥ z := rfl
+
 /-- Right hand side computed in the original coordinates. -/
 def target (v : Fin n → R) : Fin q → R := P.b + P.B *ᵥ v
 

@@ -67,7 +67,7 @@ the computed representative. -/
 theorem output_dual {v} (hv : P.representative (fieldStrategy K) O S y = some v)
     (h : P.output (fieldStrategy K) O S y = none) :
     ∃ ψ, dual P.D (P.target v) = some ψ ∧ ψ.comp P.E.D = 0 ∧ ψ (P.E.rhs v) ≠ 0 := by
-  rw [output, hv] at h
+  rw [output_eq_bind, hv] at h
   exact P.correct_dual v h
 
 /-- Even an inconsistent reply vector comes with an effective dual
