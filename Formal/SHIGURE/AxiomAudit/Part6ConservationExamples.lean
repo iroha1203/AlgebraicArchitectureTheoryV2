@@ -20,6 +20,7 @@ import Formal.SHIGURE.Part6.RepairObservation.Conservation.ShearOrders
 namespace SHIGURE.AxiomAudit.Part6ConservationExamples
 
 open Ariadne.Network
+open scoped SHIGURE.Ariadne.AffineTower
 
 /-- Example 21.18. One free linear query suffices and is necessary in empty scope. -/
 theorem check_reflection (x y : F) :
