@@ -25,7 +25,7 @@ theorem constant_feasibility :
 
 /-- The constant observation does not determine the input as an output. -/
 theorem constant_not_sufficient : ¬ Sufficient (fun _ : Bool => ()) id :=
-  fun h => Bool.false_ne_true (h (x := false) (y := true) rfl)
+  fun h => Bool.false_ne_true (@h false true rfl)
 
 /-- The identity query in Example 20.6 gives exactly a singleton set of
 valid candidates at either feasible reading. -/

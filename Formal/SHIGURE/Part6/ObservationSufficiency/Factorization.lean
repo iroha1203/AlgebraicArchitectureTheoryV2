@@ -1,5 +1,6 @@
 import Mathlib.Data.Set.Image
 import Mathlib.Logic.ExistsUnique
+import Mathlib.Logic.Function.Basic
 
 /-! # Outputs from observations on the actual image
 
@@ -12,6 +13,8 @@ is required, even when the output type is empty.
 An output function and a relation of valid outputs have distinct interfaces.
 Only the former descends uniquely. Indexing common candidates by a reading
 also lets the parameter type change with that reading, as in (20.3).
+The notation for sufficiency puts the observation first, as in selection,
+and uses mathlib's factors-through predicate.
 -/
 
 namespace SHIGURE.Query
@@ -20,8 +23,8 @@ universe u v w z
 variable {U : Type u} {B : Type v} {Z : Type w}
 
 /-- Theorem 20.4(2). The output agrees on every observation fiber. -/
-def Sufficient (q : U → B) (f : U → Z) : Prop :=
-  ∀ ⦃x y⦄, q x = q y → f x = f y
+abbrev Sufficient (q : U → B) (f : U → Z) : Prop :=
+  Function.FactorsThrough f q
 
 /-- Theorem 20.4. Existence and uniqueness on the image are equivalent
 to fiberwise constancy, including the empty image. -/

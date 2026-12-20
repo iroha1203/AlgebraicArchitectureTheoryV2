@@ -31,6 +31,11 @@ noncomputable def leftValue : (states A e.result).sections :=
     exact (φ.eval_get_map e.left (x i).val (x i).property.2.1).trans
       (congrArg (e.leftValue (A.obj j)) (hx f))⟩
 
+/-- The left reading uses exactly the chosen input. -/
+@[simp]
+theorem leftValue_apply (i : U) :
+    (leftValue A e x hx).val i = e.leftValue (A.obj i) (x i) := rfl
+
 /-- The right side evaluated at the very same inputs. -/
 noncomputable def rightValue : (states A e.result).sections :=
   ⟨fun i => e.rightValue (A.obj i) (x i), by
@@ -38,6 +43,11 @@ noncomputable def rightValue : (states A e.result).sections :=
     let φ : StructureMap (A.obj i) (A.obj j) := A.map f
     exact (φ.eval_get_map e.right (x i).val (x i).property.2.2).trans
       (congrArg (e.rightValue (A.obj j)) (hx f))⟩
+
+/-- The right reading uses exactly the chosen input. -/
+@[simp]
+theorem rightValue_apply (i : U) :
+    (rightValue A e x hx).val i = e.rightValue (A.obj i) (x i) := rfl
 
 variable [∀ i, CommRing ((A.obj i).carrier e.result)]
   (ρ : ∀ {i j}, (i ⟶ j) → (A.obj i).carrier e.result →+* (A.obj j).carrier e.result)
@@ -50,6 +60,11 @@ noncomputable def residualValue : (states A e.result).sections :=
     let φ : StructureMap (A.obj i) (A.obj j) := A.map f
     exact (e.residual_map φ (ρ f) (hρ f) (x i)).trans
       (congrArg (e.residual (A.obj j)) (hx f))⟩
+
+/-- The residual retains the declared order of the two sides. -/
+@[simp]
+theorem residualValue_apply (i : U) :
+    (residualValue A e x hx ρ hρ).val i = e.residual (A.obj i) (x i) := rfl
 
 /-- An imposed Law cannot distinguish models by its residual at the
 selected joint input. Zero is taken in the particular target ring. -/
@@ -72,5 +87,11 @@ def truthValue [Groupoid.{w} U] (A : U ⥤ Structure σ) {Γ : List σ.SortType}
     exact (show StructureMap _ _ from A.map f).holds_map p (x i) h
   exact ⟨fun i => p.Holds (A.obj i) (x i), fun f =>
     propext ⟨forward f, forward (Groupoid.inv f)⟩⟩
+
+/-- Truth at the chosen tuple is precisely the positive formula reading. -/
+@[simp]
+theorem truthValue_iff [Groupoid.{w} U] (A : U ⥤ Structure σ) {Γ : List σ.SortType}
+    (p : Formula σ Γ) (x : ∀ i, Assignment (A.obj i).carrier Γ) (hx) (i : U) :
+    (truthValue A p x hx).val i ↔ p.Holds (A.obj i) (x i) := Iff.rfl
 
 end SHIGURE.Query

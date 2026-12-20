@@ -1,4 +1,5 @@
-import Formal.SHIGURE.Part6.ObservationSufficiency.Sections
+import Formal.SHIGURE.Part6.ObservationSufficiency.CoefficientChange
+import Mathlib.CategoryTheory.Subfunctor.Basic
 import Mathlib.CategoryTheory.Elements
 
 /-! # Pointed states and permitted marks
@@ -27,26 +28,16 @@ abbrev pointedStates (s : σ.SortType) : (states A s).Elements ⥤ U :=
 
 /-- The family of marks for a word, with its domain and action specified. -/
 structure Marks where
-  /-- Allowed states at each input. -/
-  allowed : ∀ i, Set ((A.obj i).carrier s)
+  /-- Permitted states, with transport induced by the original state functor. -/
+  allowed : Subfunctor (states A s)
   /-- The marked word is defined. -/
-  inside : ∀ i, allowed i ⊆ p.domain (A.obj i)
-  /-- Input maps preserve permitted marks. -/
-  stable : ∀ {i j} (f : i ⟶ j) ⦃x⦄, x ∈ allowed i → (states A s).map f x ∈ allowed j
+  inside : ∀ i, allowed.obj i ⊆ p.domain (A.obj i)
 
 namespace Marks
 variable {A p} (M : Marks A p)
 
-/-- The restricted family, with the action induced by the state functor. -/
-def family : U ⥤ Type u where
-  obj i := M.allowed i
-  map f x := ⟨(states A s).map f x.val, M.stable f x.property⟩
-  map_id i := by
-    funext x
-    exact Subtype.ext (FunctorToTypes.map_id_apply (states A s) x.val)
-  map_comp f g := by
-    funext x
-    exact Subtype.ext (FunctorToTypes.map_comp_apply (states A s) f g x.val)
+/-- The restricted family with the original action on states. -/
+abbrev family : U ⥤ Type u := M.allowed.toFunctor
 
 /-- The action of each realization isomorphism is a bijection on marks. -/
 def transport {i j : U} (φ : i ≅ j) : M.family.obj i ≃ M.family.obj j :=
@@ -57,7 +48,7 @@ abbrev projection : M.family.Elements ⥤ U := CategoryOfElements.π M.family
 
 /-- Its image is precisely the family with at least one allowed mark. -/
 theorem mem_range_projection (i : U) :
-    i ∈ Set.range M.projection.obj ↔ Nonempty (M.allowed i) := by
+    i ∈ Set.range M.projection.obj ↔ Nonempty (M.allowed.obj i) := by
   constructor
   · rintro ⟨⟨j, x⟩, rfl⟩
     exact ⟨x⟩
@@ -76,7 +67,7 @@ include comm in
 theorem reading_map {i j : U} (f : i ⟶ j) (x : M.family.obj i) :
     M.reading o j (M.family.map f x) = M.reading o i x :=
   readWord_map p (show StructureMap _ _ from A.map f) (o i) (o j) id (comm f)
-    ⟨x.val, M.inside i x.property⟩ ⟨_, M.inside j (M.stable f x.property)⟩ rfl
+    ⟨x.val, M.inside i x.property⟩ ⟨_, M.inside j (M.allowed.map f x.property)⟩ rfl
 
 /-- The marked query exists even if some of the fibers are empty. -/
 noncomputable def marked : M.family.Elements ⥤ Discrete O where
@@ -97,5 +88,39 @@ theorem marked_factors (inh : ∀ i, Nonempty (M.family.obj i))
   · intros
     exact Subsingleton.elim _ _
 
+section Moving
+variable {B : U ⥤ Type u} (r : states A t ⟶ B)
+
+/-- The marked word determines a natural transformation to a changing
+value sort. Theorem 2.6 supplies the word comparison even over a
+noninvertible coefficient change. -/
+noncomputable def movingReading : M.family ⟶ B where
+  app i x := readWord p (A.obj i) (r.app i) ⟨x.val, M.inside i x.property⟩
+  naturality i j f := by
+    funext x
+    exact readWord_map p (show StructureMap _ _ from A.map f)
+      (r.app i) (r.app j) (B.map f) (FunctorToTypes.naturality _ _ r f)
+      ⟨x.val, M.inside i x.property⟩ ⟨_, M.inside j (M.allowed.map f x.property)⟩ rfl
+
+/-- A component of the marked transformation evaluates the original word. -/
+@[simp]
+theorem movingReading_apply (i : U) (x : M.family.obj i) :
+    (M.movingReading r).app i x =
+      readWord p (A.obj i) (r.app i) ⟨x.val, M.inside i x.property⟩ := rfl
+
+/-- The section over coefficients from a marked word. Its construction
+uses no natural section of the input states. -/
+noncomputable def movingQuery (inh : ∀ i, Nonempty (M.family.obj i))
+    (same : ∀ i x y, (M.movingReading r).app i x = (M.movingReading r).app i y) :
+    B.sections :=
+  descendMoving (M.movingReading r) inh same
+
+/-- Every representative computes this coefficient-wise common value. -/
+theorem movingQuery_apply (inh same) (i : U) (x : M.family.obj i) :
+    (M.movingQuery r inh same).val i =
+      readWord p (A.obj i) (r.app i) ⟨x.val, M.inside i x.property⟩ :=
+  (descendMoving_apply (M.movingReading r) inh same i x).symm
+
+end Moving
 end Marks
 end SHIGURE.Query

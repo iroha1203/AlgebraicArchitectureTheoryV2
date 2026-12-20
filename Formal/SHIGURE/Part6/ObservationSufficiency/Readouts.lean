@@ -1,5 +1,6 @@
 import Formal.SHIGURE.Part1.OperationWords
-import Formal.SHIGURE.Part6.ObservationSufficiency.Factorization
+import Mathlib.Data.Set.Image
+import Mathlib.Logic.ExistsUnique
 
 /-! # Defined evaluation and forgetting a mark
 

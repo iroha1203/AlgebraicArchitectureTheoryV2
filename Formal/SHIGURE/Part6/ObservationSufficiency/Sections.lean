@@ -45,6 +45,11 @@ noncomputable def wordValue {s t : σ.SortType} (p : OperationWord σ s t)
     rw [eq] at hy
     exact Part.mem_unique ((p.mem_eval_iff _ _ _).mpr hy) ⟨_, rfl⟩⟩
 
+/-- The transported word section retains the value on its graph domain. -/
+theorem wordValue_mem {s t : σ.SortType} (p : OperationWord σ s t)
+    (x : (states A s).sections) (h : ∀ i, x.val i ∈ p.domain (A.obj i)) (i : U) :
+    (wordValue A p x h).val i ∈ p.eval (A.obj i) (x.val i) := ⟨_, rfl⟩
+
 /-- Theorem 1.8(2) evaluates a selected term on a natural tuple of
 inputs. This also handles a designated quantity with its own domain. -/
 noncomputable def termValue {Γ : List σ.SortType} {s : σ.SortType}
@@ -76,6 +81,11 @@ def readSection {Y : U ⥤ Type u} (v : Y.sections) (r : ∀ i, Y.obj i → O)
     ((Functor.const U).obj O).sections :=
   ⟨fun i => r i (v.val i), fun {i j} f =>
     (comm f (v.val i)).symm.trans (congrArg (r j) (v.property f))⟩
+
+/-- Evaluate the fixed reading in its own value sort. -/
+@[simp]
+theorem readSection_apply {Y : U ⥤ Type u} (v : Y.sections) (r : ∀ i, Y.obj i → O)
+    (comm) (i : U) : (readSection v r comm).val i = r i (v.val i) := rfl
 
 /-- Apply the commuting terminal observation to the specified word. -/
 noncomputable def wordQuery {s t : σ.SortType} (p : OperationWord σ s t)
@@ -111,6 +121,12 @@ restriction on the index of observations. -/
 def bundle {J : Type*} {Z : J → Type t} (q : ∀ j, ((Functor.const U).obj (Z j)).sections) :
     ((Functor.const U).obj (∀ j, Z j)).sections :=
   ⟨fun x j => (q j).val x, fun f => funext fun j => (q j).property f⟩
+
+/-- Each product coordinate is evaluated at the same input. -/
+@[simp]
+theorem bundle_apply {J : Type*} {Z : J → Type t}
+    (q : ∀ j, ((Functor.const U).obj (Z j)).sections) (i : U) (j : J) :
+    (bundle q).val i j = (q j).val i := rfl
 
 /-- Proposition 20.2 with the entire value product as discrete target. -/
 @[simps]

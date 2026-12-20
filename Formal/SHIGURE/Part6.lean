@@ -74,12 +74,14 @@ import Formal.SHIGURE.Part6.ObservationSufficiency.BasisChange
 import Formal.SHIGURE.Part6.ObservationSufficiency.CandidateExamples
 import Formal.SHIGURE.Part6.ObservationSufficiency.CoefficientChange
 import Formal.SHIGURE.Part6.ObservationSufficiency.CommonTransport
+import Formal.SHIGURE.Part6.ObservationSufficiency.DiagonalExample
 import Formal.SHIGURE.Part6.ObservationSufficiency.EntryExample
 import Formal.SHIGURE.Part6.ObservationSufficiency.Factorization
 import Formal.SHIGURE.Part6.ObservationSufficiency.GroupTest
 import Formal.SHIGURE.Part6.ObservationSufficiency.Image
 import Formal.SHIGURE.Part6.ObservationSufficiency.LawSections
 import Formal.SHIGURE.Part6.ObservationSufficiency.MarkExamples
+import Formal.SHIGURE.Part6.ObservationSufficiency.MarkedTerms
 import Formal.SHIGURE.Part6.ObservationSufficiency.Pointed
 import Formal.SHIGURE.Part6.ObservationSufficiency.Readouts
 import Formal.SHIGURE.Part6.ObservationSufficiency.Sections

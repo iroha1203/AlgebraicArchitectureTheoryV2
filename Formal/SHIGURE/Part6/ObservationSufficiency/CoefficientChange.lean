@@ -21,10 +21,13 @@ variable {U : Type v} [Category.{w} U]
   {Y O : U ⥤ Type u}
 
 /-- Read the selected quantity in the transported value sort. -/
-def readMoving (y : Y.sections) (r : Y ⟶ O) : O.sections :=
-  ⟨fun i => r.app i (y.val i), fun {i j} f =>
-    (FunctorToTypes.naturality Y O r f (y.val i)).symm.trans
-      (congrArg (r.app j) (y.property f))⟩
+abbrev readMoving (y : Y.sections) (r : Y ⟶ O) : O.sections :=
+  (Functor.sectionsFunctor U).map r y
+
+/-- Naturality sends each transported input value through that input's readout. -/
+@[simp]
+theorem readMoving_apply (y : Y.sections) (r : Y ⟶ O) (i : U) :
+    (readMoving y r).val i = r.app i (y.val i) := rfl
 
 /-- Equation (20.1) with its coefficient maps. -/
 theorem readMoving_word {σ : Signature.{u}} {A : U ⥤ Structure σ}
@@ -53,6 +56,7 @@ variable {J : Type z} (V : J → U ⥤ Type t)
 
 /-- Products of coefficient value functors. Identity and composition act
 component by component by the original comparisons. -/
+@[simps]
 def valueProduct : U ⥤ Type (max z t) where
   obj i := ∀ j, (V j).obj i
   map f v j := (V j).map f (v j)
@@ -66,6 +70,11 @@ def valueProduct : U ⥤ Type (max z t) where
 /-- Joint naturality of all generated observations. -/
 def bundleMoving (q : ∀ j, (V j).sections) : (valueProduct V).sections :=
   ⟨fun i j => (q j).val i, fun f => funext fun j => (q j).property f⟩
+
+/-- Each reading is retained at its own index. -/
+@[simp]
+theorem bundleMoving_apply (q : ∀ j, (V j).sections) (i : U) (j : J) :
+    (bundleMoving V q).val i j = (q j).val i := rfl
 
 /-- The one-step and two-step comparisons of the generated reading
 agree with the comparisons of its original components. -/
