@@ -1806,5 +1806,14 @@ import Formal.SHIGURE.Part5.Numbering.NumberRead
 import Formal.SHIGURE.Part5.Numbering.NumberRootLocal
 import Formal.SHIGURE.Part5.Numbering.NumberTransition
 import Formal.SHIGURE.Part5.Numbering.NumberTrivial
+import Formal.SHIGURE.Part5.Numbering.NumberDegree
+import Formal.SHIGURE.Part5.Numbering.NumberEtale
+import Formal.SHIGURE.Part5.Numbering.NumberLaurent
+import Formal.SHIGURE.Part5.Numbering.NumberLine
+import Formal.SHIGURE.Part5.Numbering.NumberRadical
+import Formal.SHIGURE.Part5.Numbering.NumberSeparated
+import Formal.SHIGURE.Part5.Numbering.NumberStandard
+import Formal.SHIGURE.Part5.Numbering.NumberTwoValues
+import Formal.SHIGURE.Part5.Numbering.NumberValuation
 
 /-! # 第V部　輸送・比較・診断 -/
