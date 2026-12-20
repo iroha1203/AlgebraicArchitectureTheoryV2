@@ -547,6 +547,7 @@ import Formal.SHIGURE.AxiomAudit.Part6SpecifiedOverwrite
 import Formal.SHIGURE.AxiomAudit.Part6Pareto
 import Formal.SHIGURE.AxiomAudit.Part6OverwriteExamples
 import Formal.SHIGURE.AxiomAudit.Part6OverwritePlans
+import Formal.SHIGURE.AxiomAudit.Part6UniformCorrection
 
 /-! # SHIGURE kernel audit entry point
 
