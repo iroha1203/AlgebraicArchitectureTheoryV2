@@ -14,7 +14,7 @@ noncomputable section
 namespace SHIGURE.Diagnostic.Jump
 open RootFamily
 
-variable {k Ω : Type} [Field k] [Field Ω] [IsAlgClosed Ω] (Λ : Type)
+variable {k Ω : Type} [CommRing k] [Field Ω] [IsAlgClosed Ω] (Λ : Type)
   (x : Spec (.of Ω) ⟶ Spec (.of k[X]))
 
 section Ring

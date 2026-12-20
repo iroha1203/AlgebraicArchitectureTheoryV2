@@ -5,9 +5,9 @@ import Formal.SHIGURE.Part5.Geometry.JumpDimension
 
 ## Implementation notes
 
-基底の体から幾何点の体への係数射を一つ固定し、変数の像だけを変える。
+基礎環から幾何点の体への係数射を一つ固定し、変数の像だけを変える。
 多項式の値だけでは茎を取れないため、評価準同型に `Spec.map` を施して
-二つの診断に共通の点を作る。基底の体にも Ω を取る場合は `RingHom.id Ω` を使える。
+二つの診断に共通の点を作る。基礎環にも Ω を取る場合は `RingHom.id Ω` を使える。
 二点間の特殊化射は用いない。
 -/
 
@@ -15,7 +15,7 @@ open CategoryTheory AlgebraicGeometry CommRingCat Polynomial SHIGURE.SmallEtale
 noncomputable section
 namespace SHIGURE.Diagnostic.Jump
 
-variable {k Ω : Type} [Field k] [Field Ω] (φ : k →+* Ω)
+variable {k Ω : Type} [CommRing k] [Field Ω] (φ : k →+* Ω)
 
 /-- 例16.11 の基底上の Ω 値点。φ は点の係数への制限、t は変数の像を指定する。 -/
 def parameterPoint (t : Ω) : Spec (.of Ω) ⟶ Spec (.of k[X]) :=

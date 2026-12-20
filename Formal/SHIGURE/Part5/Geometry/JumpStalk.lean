@@ -17,7 +17,7 @@ noncomputable section
 namespace SHIGURE.Diagnostic.Jump
 open RootFamily
 
-variable {k Ω : Type} [Field k] [Field Ω] (Λ : Type)
+variable {k Ω : Type} [CommRing k] [Field Ω] (Λ : Type)
   (x : Spec (.of Ω) ⟶ Spec (.of k[X]))
 
 /-- 例16.11 の増加例で、幾何点ごとに操作の係数を読む。 -/
