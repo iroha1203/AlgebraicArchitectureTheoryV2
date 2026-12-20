@@ -49,9 +49,9 @@ def augment : Mat R (b + size q) n :=
 value and the selected additions, padded by zeros. -/
 theorem augment_mulVec (x : Fin n → R) :
     augment B A s *ᵥ x =
-      join (B *ᵥ x) (pack q fun i => if i ∈ s then A i *ᵥ x else 0) := by
+      Fin.append (B *ᵥ x) (pack q fun i => if i ∈ s then A i *ᵥ x else 0) := by
   rw [augment, appendRows_mulVec, stackRows_mulVec]
-  apply congrArg (join (B *ᵥ x))
+  apply congrArg (Fin.append (B *ᵥ x))
   apply congrArg (pack q)
   funext i
   split
@@ -62,7 +62,7 @@ theorem augment_mulVec (x : Fin n → R) :
 theorem augment_eq_iff (x y : Fin n → R) :
     augment B A s *ᵥ x = augment B A s *ᵥ y ↔
       B *ᵥ x = B *ᵥ y ∧ ∀ i ∈ s, A i *ᵥ x = A i *ᵥ y := by
-  rw [augment_mulVec, augment_mulVec, join_eq_iff, pack_eq_iff]
+  rw [augment_mulVec, augment_mulVec, append_eq_iff, pack_eq_iff]
   apply and_congr_right
   intro _
   constructor

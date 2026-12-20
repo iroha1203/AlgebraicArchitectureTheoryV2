@@ -70,7 +70,7 @@ theorem addLocal_eq_iff (j : J) (i : I) (x y : Fin (D.n i) → R) :
         (∀ d, M.firstRows j i d *ᵥ x = M.firstRows j i d *ᵥ y) ∧
         (∀ d, M.secondRows j i d *ᵥ x = M.secondRows j i d *ᵥ y) := by
   unfold addLocal addDim
-  simp only [appendRows_mulVec, join_eq_iff, stackRows_eq_iff]
+  simp only [appendRows_mulVec, append_eq_iff, stackRows_eq_iff]
 
 variable [Fintype J] [LinearOrder J] (s : Finset J)
 

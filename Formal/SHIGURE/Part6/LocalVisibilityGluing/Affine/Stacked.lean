@@ -7,10 +7,11 @@ Setting 20.24 and Proposition 20.26.
 
 ## Implementation notes
 
-The matrices are formed by concatenating row families. The inverse
-coordinate maps also work on arbitrary vectors, so later extraction of
-shared readings is defined on the whole public codomain. In particular
-no nonempty block or chosen candidate is needed for a projection.
+Use `Fin.append` on rows and read out each block by projecting the
+inverse of `Fin.appendEquiv`. Sharing these coordinate maps with the
+vector operations makes the projections total on the public codomain,
+including when either block is empty. This avoids choosing a candidate
+to recover the components of a public value.
 -/
 
 namespace SHIGURE.LocalVisibility.Affine
@@ -20,51 +21,44 @@ open Matrix Smith
 universe r i
 variable {R : Type r} {m n k : ℕ}
 
-/-- Concatenate two public reading vectors. -/
-def join (x : Fin m → R) (y : Fin k → R) (i : Fin (m + k)) : R :=
-  Sum.elim x y (finSumFinEquiv.symm i)
+/-- The first projection of the inverse of mathlib's tuple concatenation. -/
+def headRows (x : Fin (m + k) → R) : Fin m → R :=
+  ((Fin.appendEquiv m k).symm x).1
 
-/-- Extract the first block, of the prescribed length. -/
-def headRows (x : Fin (m + k) → R) (i : Fin m) : R :=
-  x (finSumFinEquiv (.inl i : Fin m ⊕ Fin k))
-
-/-- Extract the second block, of the prescribed length. -/
-def tailRows (x : Fin (m + k) → R) (i : Fin k) : R :=
-  x (finSumFinEquiv (.inr i : Fin m ⊕ Fin k))
+/-- The second projection of the same inverse, for the added readings. -/
+def tailRows (x : Fin (m + k) → R) : Fin k → R :=
+  ((Fin.appendEquiv m k).symm x).2
 
 /-- Projection onto the first public component. -/
-theorem headRows_join (x : Fin m → R) (y : Fin k → R) : headRows (join x y) = x := by
-  funext i
-  rw [headRows, join, Equiv.symm_apply_apply]
-  rfl
+theorem headRows_append (x : Fin m → R) (y : Fin k → R) :
+    headRows (Fin.append x y) = x :=
+  funext (Fin.append_left x y)
 
 /-- Projection onto the second public component. -/
-theorem tailRows_join (x : Fin m → R) (y : Fin k → R) : tailRows (join x y) = y := by
-  funext i
-  rw [tailRows, join, Equiv.symm_apply_apply]
-  rfl
+theorem tailRows_append (x : Fin m → R) (y : Fin k → R) :
+    tailRows (Fin.append x y) = y :=
+  funext (Fin.append_right x y)
 
 /-- Equality of concatenated public readings is componentwise equality. -/
-theorem join_eq_iff {x x' : Fin m → R} {y y' : Fin k → R} :
-    join x y = join x' y' ↔ x = x' ∧ y = y' := by
-  constructor
-  · intro h
-    exact ⟨(headRows_join x y).symm.trans ((congrArg headRows h).trans (headRows_join x' y')),
-      (tailRows_join x y).symm.trans ((congrArg tailRows h).trans (tailRows_join x' y'))⟩
-  · rintro ⟨rfl, rfl⟩
-    rfl
+theorem append_eq_iff {x x' : Fin m → R} {y y' : Fin k → R} :
+    Fin.append x y = Fin.append x' y' ↔ x = x' ∧ y = y' := by
+  change Fin.appendEquiv m k (x, y) = Fin.appendEquiv m k (x', y') ↔ _
+  rw [Equiv.apply_eq_iff_eq, Prod.mk.injEq]
 
 /-- Append the rows of the second matrix to those of the first. -/
 def appendRows (A : Mat R m n) (B : Mat R k n) : Mat R (m + k) n :=
-  Matrix.of (join (fun i => A i) (fun i => B i))
+  Matrix.of (Fin.append A B)
 
 /-- The generated stacked matrix computes exactly the two intended readings. -/
 theorem appendRows_mulVec [CommRing R] (A : Mat R m n) (B : Mat R k n) (x : Fin n → R) :
-    appendRows A B *ᵥ x = join (A *ᵥ x) (B *ᵥ x) := by
-  funext i
-  change join (fun j => A j) (fun j => B j) i ⬝ᵥ x = _
-  rw [join, join]
-  cases finSumFinEquiv.symm i <;> rfl
+    appendRows A B *ᵥ x = Fin.append (A *ᵥ x) (B *ᵥ x) := by
+  refine funext (Fin.addCases (fun i => ?_) fun j => ?_)
+  · change Fin.append A B (Fin.castAdd k i) ⬝ᵥ x = _
+    rw [Fin.append_left, Fin.append_left]
+    rfl
+  · change Fin.append A B (Fin.natAdd m j) ⬝ᵥ x = _
+    rw [Fin.append_right, Fin.append_right]
+    rfl
 
 variable {I : Type i} [Fintype I] [LinearOrder I] (q : I → ℕ)
 

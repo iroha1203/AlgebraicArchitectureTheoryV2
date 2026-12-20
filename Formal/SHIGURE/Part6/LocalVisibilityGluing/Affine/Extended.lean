@@ -33,7 +33,7 @@ theorem readFirst_mulVec (j : J) (d : E) (x : Fin (D.n (D.left d)) → R) :
     M.readFirst j d (M.addLocal j (D.left d) *ᵥ x) =
       M.extraShared j d *ᵥ (D.first d *ᵥ x) := by
   unfold readFirst addLocal addDim
-  rw [appendRows_mulVec, tailRows_join, appendRows_mulVec, headRows_join, stackRows_mulVec,
+  rw [appendRows_mulVec, tailRows_append, appendRows_mulVec, headRows_append, stackRows_mulVec,
     unpack_pack, firstRows, place_self, Matrix.mulVec_mulVec]
 
 /-- The copied rows on the second patch reproduce the same shared reading. -/
@@ -41,7 +41,7 @@ theorem readSecond_mulVec (j : J) (d : E) (x : Fin (D.n (D.right d)) → R) :
     M.readSecond j d (M.addLocal j (D.right d) *ᵥ x) =
       M.extraShared j d *ᵥ (D.second d *ᵥ x) := by
   unfold readSecond addLocal addDim
-  rw [appendRows_mulVec, tailRows_join, appendRows_mulVec, tailRows_join, stackRows_mulVec,
+  rw [appendRows_mulVec, tailRows_append, appendRows_mulVec, tailRows_append, stackRows_mulVec,
     unpack_pack, secondRows, place_self, Matrix.mulVec_mulVec]
 
 /-- Setting 20.24. Every additional shared reading is included in both
@@ -60,7 +60,7 @@ def extract (i : I) (d : E) (f : (Fin (M.b₀ i) → R) → Fin (M.q₀ d) → R
     (g : ∀ j, (Fin (M.addDim j i) → R) → Fin (M.q j d) → R)
     (y : Fin (M.b₀ i + size (fun j => M.addDim j i)) → R) :
     Fin (M.q₀ d + size (fun j => M.q j d)) → R :=
-  join (f (headRows y)) (pack (fun j => M.q j d) fun j =>
+  Fin.append (f (headRows y)) (pack (fun j => M.q j d) fun j =>
     if j ∈ s then g j (unpack (fun j => M.addDim j i) (tailRows y) j) else 0)
 
 /-- Decoding on a selected local reading gives the selected shared reading
@@ -71,8 +71,8 @@ theorem extract_mulVec (i : I) (d : E) (f : (Fin (M.b₀ i) → R) → Fin (M.q�
     (hf : f (M.initialLocal i *ᵥ x) = M.initialShared d *ᵥ z)
     (hg : ∀ j ∈ s, g j (M.addLocal j i *ᵥ x) = M.extraShared j d *ᵥ z) :
     M.extract s i d f g (M.localMatrix s i *ᵥ x) = M.sharedMatrix s d *ᵥ z := by
-  rw [localMatrix, sharedMatrix, augment_mulVec, augment_mulVec, extract, headRows_join,
-    tailRows_join, unpack_pack, hf, join_eq_iff, pack_eq_iff]
+  rw [localMatrix, sharedMatrix, augment_mulVec, augment_mulVec, extract, headRows_append,
+    tailRows_append, unpack_pack, hf, append_eq_iff, pack_eq_iff]
   refine ⟨rfl, fun j => ?_⟩
   by_cases hj : j ∈ s
   · simpa only [if_pos hj] using hg j hj
