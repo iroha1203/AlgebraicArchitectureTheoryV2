@@ -62,6 +62,21 @@ include pull in
 theorem reading_apply (i : U) : (reading A x z pull).val i =
     pairing _ n (x.val i) (chainClass _ n (z i)) := rfl
 
+/-- Construction 20.1 for compatible dual homology classes. The chosen
+family need not have strictly compatible cycle representatives. -/
+def readingOfClasses (w : ∀ i, (dualChain (A.obj i)).homology n)
+    (compat : ∀ {i j} (f : i ⟶ j),
+      homologyMap (dualChainMap (A.map f)) n (w j) = w i) :
+    ((Functor.const U).obj k).sections :=
+  readSection x (fun i y => pairing (A.obj i) n y (w i))
+    (fun f y => (adjoint (A.map f) n y _).trans (by rw [compat f]))
+
+/-- Evaluating the resulting reading uses the prescribed class itself. -/
+theorem readingOfClasses_apply (w : ∀ i, (dualChain (A.obj i)).homology n)
+    (compat : ∀ {i j} (f : i ⟶ j),
+      homologyMap (dualChainMap (A.map f)) n (w j) = w i) (i : U) :
+    (readingOfClasses A x w compat).val i = pairing _ n (x.val i) (w i) := rfl
+
 end Comparisons
 
 variable {J : Type*} (z : J → Cycle D n)

@@ -60,4 +60,14 @@ theorem effective_enlarge (e : Γ = Γ') : (enlarge r h δ).solutions.IsEquivale
   letI : (enlarge r h δ).models.Faithful := inferInstanceAs (𝟭 (Discrete Q)).Faithful
   exact (enlarge r h δ).effective ((enlarge_local r h δ).mpr e)
 
+/-- The visible change 1 modulo 2, with and without reflection of the
+allowed-value test. The model, raw records and evaluation map agree. -/
+theorem enlarge_localValues_pair :
+    let x : (⊤ : Subgroup (Multiplicative (ZMod 2))) := ⟨Multiplicative.ofAdd 1, trivial⟩
+    (enlarge (MonoidHom.id _) (le_refl (⊥ : Subgroup (Multiplicative (ZMod 2)))) x).LocalValues ∧
+      ¬ (enlarge (MonoidHom.id _)
+        (show (⊥ : Subgroup (Multiplicative (ZMod 2))) ≤ ⊤ from bot_le) x).LocalValues := by
+  intro x
+  exact ⟨(enlarge_local _ _ _).mpr rfl, fun h => bot_ne_top ((enlarge_local _ _ _).mp h)⟩
+
 end SHIGURE.SolutionFamily.Lifts
