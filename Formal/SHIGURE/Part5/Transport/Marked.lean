@@ -44,10 +44,10 @@ instance category : Category.{v} (Marked C) where
 /-- 構成15.6 の端点の射の外延性。 -/
 @[ext] theorem hom_ext {a b : X ⟶ Y} (h : a.f = b.f) : a = b := Hom.ext h
 
-/-- 構成15.6 の恒等変更の成分。 -/
+/-- 構成15.6 の正規化前の恒等変更について、`simp` はその成分を元の圏の恒等射に簡約する。 -/
 @[simp] theorem id_f (X : Marked C) : (𝟙 X : X ⟶ X).f = 𝟙 X.point.X := rfl
 
-/-- 構成15.6 の合成変更の成分。 -/
+/-- 構成15.6 の合成変更について、`simp` は合成の成分を元の圏での各成分の合成に簡約する。 -/
 @[simp] theorem comp_f (a : X ⟶ Y) (b : Y ⟶ Z) : (a ≫ b).f = a.f ≫ b.f := rfl
 
 /-- 構成15.6 の比較を元の圏に戻すための端点の忘却関手。 -/
