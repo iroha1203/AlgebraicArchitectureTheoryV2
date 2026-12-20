@@ -63,7 +63,7 @@ theorem defect_eq (v : P) (f : K.F) :
   change D.comparisons v f + word (D.ref v) (K.left f) 0 -
     word (D.ref v) (K.right f) 0 = _
   rw [D.word_apply, D.word_apply]
-  exact (defect_apply D.M K (D.translations v) (D.comparisons v) f).symm
+  exact (signedDefect_apply D.M K (D.translations v) (D.comparisons v) f).symm
 
 variable {a b : Path x y}
 

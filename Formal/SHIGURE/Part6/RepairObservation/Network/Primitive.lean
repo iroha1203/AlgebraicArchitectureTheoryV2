@@ -64,7 +64,7 @@ theorem evaluate_cons_edge {x y z : V} (v : P) (w : Path x y) (e : y ⟶ z) (a :
       D.edge v ⟨y, z, e⟩ (evaluate D.M (D.translations v) w a) := rfl
 
 /-- Actual signed face discrepancies from (21.2). -/
-def delta (v : P) : K.F → A := defect D.M K (D.translations v) (D.comparisons v)
+def delta (v : P) : K.F → A := signedDefect D.M K (D.translations v) (D.comparisons v)
 
 /-- Input coefficients of all face discrepancies, computed using the paths. -/
 def defectMap : P →ₗ[R] (K.F → A) := defectLinear D.M K D.T D.C
@@ -78,11 +78,11 @@ theorem defectMap_apply (v : P) (f : K.F) :
 /-- Construction 21.1. The primitive composition determines both affine
 coefficients of the defect, including when the origin fails a fixed law. -/
 theorem delta_affine (v : P) :
-    D.delta v = defect D.M K D.t₀ D.c₀ + D.defectMap v :=
-  defect_affine D.M K D.T D.C D.t₀ D.c₀ v
+    D.delta v = signedDefect D.M K D.t₀ D.c₀ + D.defectMap v :=
+  signedDefect_affine D.M K D.T D.C D.t₀ D.c₀ v
 
 /-- Read the computed constant term as an actual discrepancy at input zero. -/
-theorem delta_zero : D.delta 0 = defect D.M K D.t₀ D.c₀ := by
+theorem delta_zero : D.delta 0 = signedDefect D.M K D.t₀ D.c₀ := by
   rw [D.delta_affine, map_zero, add_zero]
 
 /-- An edge correction postcomposes the operation of this particular input. -/

@@ -33,11 +33,11 @@ theorem faceMap_apply (h : Edge V → A) (f : K.F) :
     faceMap M K h f = translation M (K.left f) h - translation M (K.right f) h := rfl
 
 /-- The signed defect in (21.2) before imposing the fixed and three-cell tests. -/
-def defect (t : Edge V → A) (c : K.F → A) : K.F → A := c + faceMap M K t
+def signedDefect (t : Edge V → A) (c : K.F → A) : K.F → A := c + faceMap M K t
 
 /-- The formula of Construction 21.1 recovers the named face coordinate. -/
-theorem defect_apply (t : Edge V → A) (c : K.F → A) (f : K.F) :
-    defect M K t c f = c f + translation M (K.left f) t - translation M (K.right f) t :=
+theorem signedDefect_apply (t : Edge V → A) (c : K.F → A) (f : K.F) :
+    signedDefect M K t c f = c f + translation M (K.left f) t - translation M (K.right f) t :=
   (add_sub_assoc _ _ _).symm
 
 /-- Construction 21.1. State evaluation produces the calculated defect
@@ -45,15 +45,15 @@ whenever the two face paths have the specified common linear part. -/
 theorem evaluate_defect (t : Edge V → A) (c : K.F → A) (f : K.F)
     (align : linearPart M (K.left f) = linearPart M (K.right f)) (a : A) :
     c f + evaluate M t (K.left f) a =
-      defect M K t c f + evaluate M t (K.right f) a := by
-  rw [evaluate_eq, evaluate_eq, align, defect_apply, add_left_comm, add_left_comm
+      signedDefect M K t c f + evaluate M t (K.right f) a := by
+  rw [evaluate_eq, evaluate_eq, align, signedDefect_apply, add_left_comm, add_left_comm
     (c f + _ - _), sub_add_cancel]
 
 /-- The vanishing test compares the operations themselves in (21.2). -/
 theorem face_law_iff (t : Edge V → A) (c : K.F → A) (f : K.F)
     (align : linearPart M (K.left f) = linearPart M (K.right f)) :
     (∀ a, c f + evaluate M t (K.left f) a = evaluate M t (K.right f) a) ↔
-      defect M K t c f = 0 := by
+      signedDefect M K t c f = 0 := by
   constructor
   · intro h
     exact add_right_cancel ((evaluate_defect M K t c f align 0).symm.trans
@@ -65,13 +65,13 @@ theorem face_law_iff (t : Edge V → A) (c : K.F → A) (f : K.F)
 theorem laws_iff (t : Edge V → A) (c : K.F → A)
     (align : ∀ f, linearPart M (K.left f) = linearPart M (K.right f)) :
     (∀ f a, c f + evaluate M t (K.left f) a = evaluate M t (K.right f) a) ↔
-      defect M K t c = 0 :=
+      signedDefect M K t c = 0 :=
   (forall_congr' fun f => face_law_iff M K t c f (align f)).trans funext_iff.symm
 
 /-- The effect of postcomposing each actual operation by its translation
 is independent of the reference translations, as in Lemma 11.3. -/
-theorem defect_add (t : Edge V → A) (c : K.F → A) (h : Edge V → A) :
-    defect M K (t + h) c = defect M K t c + faceMap M K h := by
+theorem signedDefect_add (t : Edge V → A) (c : K.F → A) (h : Edge V → A) :
+    signedDefect M K (t + h) c = signedDefect M K t c + faceMap M K h := by
   change c + faceMap M K (t + h) = c + faceMap M K t + faceMap M K h
   rw [map_add, add_assoc]
 
@@ -80,8 +80,8 @@ choice of a scope. This version also works over the integers. -/
 theorem corrected_laws_iff (t : Edge V → A) (c : K.F → A) (h : Edge V → A)
     (align : ∀ f, linearPart M (K.left f) = linearPart M (K.right f)) :
     (∀ f a, c f + evaluate M (t + h) (K.left f) a = evaluate M (t + h) (K.right f) a) ↔
-      faceMap M K h = -defect M K t c := by
-  rw [laws_iff M K _ _ align, defect_add, add_comm, ← eq_neg_iff_add_eq_zero]
+      faceMap M K h = -signedDefect M K t c := by
+  rw [laws_iff M K _ _ align, signedDefect_add, add_comm, ← eq_neg_iff_add_eq_zero]
 
 variable {P : Type*} [AddCommGroup P] [Module R P]
   (T : P →ₗ[R] (Edge V → A)) (C : P →ₗ[R] (K.F → A))
@@ -91,8 +91,8 @@ def defectLinear : P →ₗ[R] (K.F → A) := C + (faceMap M K).comp T
 
 /-- Construction 21.1. Both edge coefficients and face coefficients
 contribute to the actual defect at an arbitrary parameter. -/
-theorem defect_affine (t : Edge V → A) (c : K.F → A) (v : P) :
-    defect M K (t + T v) (c + C v) = defect M K t c + defectLinear M K T C v := by
+theorem signedDefect_affine (t : Edge V → A) (c : K.F → A) (v : P) :
+    signedDefect M K (t + T v) (c + C v) = signedDefect M K t c + defectLinear M K T C v := by
   change c + C v + faceMap M K (t + T v) = c + faceMap M K t + (C v + faceMap M K (T v))
   rw [map_add, add_add_add_comm]
 
@@ -110,10 +110,10 @@ theorem map_faceMap (t : Edge V → A) :
 
 include comm in
 /-- Specializing edge and comparison translations preserves the signed defect. -/
-theorem map_defect (t : Edge V → A) (c : K.F → A) :
-    g ∘ defect M K t c = defect M' K (g ∘ t) (g ∘ c) := by
+theorem map_signedDefect (t : Edge V → A) (c : K.F → A) :
+    g ∘ signedDefect M K t c = signedDefect M' K (g ∘ t) (g ∘ c) := by
   funext f
-  rw [Function.comp_apply, defect_apply, defect_apply, map_sub, map_add,
+  rw [Function.comp_apply, signedDefect_apply, signedDefect_apply, map_sub, map_add,
     map_translation M M' g comm, map_translation M M' g comm]
   rfl
 
