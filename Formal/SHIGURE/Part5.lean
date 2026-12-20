@@ -1773,5 +1773,14 @@ import Formal.SHIGURE.Part5.Numbering.NumberLift
 import Formal.SHIGURE.Part5.Numbering.NumberPoint
 import Formal.SHIGURE.Part5.Numbering.NumberSingle
 import Formal.SHIGURE.Part5.Numbering.NumberTest
+import Formal.SHIGURE.Part5.Numbering.NumberAction
+import Formal.SHIGURE.Part5.Numbering.NumberGraph
+import Formal.SHIGURE.Part5.Numbering.NumberMove
+import Formal.SHIGURE.Part5.Numbering.NumberOpen
+import Formal.SHIGURE.Part5.Numbering.NumberOrder
+import Formal.SHIGURE.Part5.Numbering.NumberPower
+import Formal.SHIGURE.Part5.Numbering.NumberTorsor
+import Formal.SHIGURE.Part5.Numbering.NumberTuple
+import Formal.SHIGURE.Part5.Numbering.NumberTupleTest
 
 /-! # 第V部　輸送・比較・診断 -/

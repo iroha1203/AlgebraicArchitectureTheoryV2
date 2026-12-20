@@ -492,6 +492,7 @@ import Formal.SHIGURE.AxiomAudit.Part5TestComplex
 import Formal.SHIGURE.AxiomAudit.Part5TestDescent
 import Formal.SHIGURE.AxiomAudit.Part5Invariant
 import Formal.SHIGURE.AxiomAudit.Part5NumberFiber
+import Formal.SHIGURE.AxiomAudit.Part5NumberOrder
 import Formal.SHIGURE.AxiomAudit.Part6OccurrenceIdentity
 import Formal.SHIGURE.AxiomAudit.Part6ContextEquivalence
 import Formal.SHIGURE.AxiomAudit.Part6AuxiliaryAttributes
