@@ -14,6 +14,7 @@ import Formal.SHIGURE.Part5.Geometry.BettiStalk
 import Formal.SHIGURE.Part5.Geometry.BettiStalkTest
 import Formal.SHIGURE.Part5.Geometry.BettiTransport
 import Formal.SHIGURE.Part5.Geometry.BettiUpper
+import Formal.SHIGURE.Part5.Geometry.BettiRankOneTest
 
 /-! # 補題D.4 の導来ファイバーと一次 Betti 数の上半連続性の公理監査 -/
 
@@ -75,7 +76,10 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Diagnostic.Betti.transportBasis_apply,
   SHIGURE.Diagnostic.Betti.transportBasis_matrix,
   SHIGURE.Diagnostic.Betti.finite_derivedFiber,
-  SHIGURE.Diagnostic.Betti.upperSemicontinuous_betti
+  SHIGURE.Diagnostic.Betti.upperSemicontinuous_betti,
+  SHIGURE.Diagnostic.Betti.lineComplex,
+  SHIGURE.Diagnostic.Betti.perfect_lineComplex,
+  SHIGURE.Diagnostic.Betti.line_test
 ]
 
 end SHIGURE.AxiomAudit.Part5DerivedBetti
