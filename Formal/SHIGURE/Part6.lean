@@ -627,6 +627,22 @@ import Formal.SHIGURE.Part6.RepairObservation.Readings.Local
 import Formal.SHIGURE.Part6.RepairObservation.Readings.Permission
 import Formal.SHIGURE.Part6.RepairObservation.Readings.Probes
 import Formal.SHIGURE.Part6.RepairObservation.Readings.Reference
+import Formal.SHIGURE.Part6.RepairObservation.Regular.Arrows
+import Formal.SHIGURE.Part6.RepairObservation.Regular.Chart
+import Formal.SHIGURE.Part6.RepairObservation.Regular.Coefficients
+import Formal.SHIGURE.Part6.RepairObservation.Regular.Comparison
+import Formal.SHIGURE.Part6.RepairObservation.Regular.Conditions
+import Formal.SHIGURE.Part6.RepairObservation.Regular.Data
+import Formal.SHIGURE.Part6.RepairObservation.Regular.Equations
+import Formal.SHIGURE.Part6.RepairObservation.Regular.Generation
+import Formal.SHIGURE.Part6.RepairObservation.Regular.Operations
+import Formal.SHIGURE.Part6.RepairObservation.Regular.Paths
+import Formal.SHIGURE.Part6.RepairObservation.Regular.Point
+import Formal.SHIGURE.Part6.RepairObservation.Regular.Query
+import Formal.SHIGURE.Part6.RepairObservation.Regular.Relative
+import Formal.SHIGURE.Part6.RepairObservation.Regular.Restore
+import Formal.SHIGURE.Part6.RepairObservation.Regular.Solution
+import Formal.SHIGURE.Part6.RepairObservation.Regular.Translation
 import Formal.SHIGURE.Part6.RepairObservation.Restore.Action
 import Formal.SHIGURE.Part6.RepairObservation.Restore.Actual
 import Formal.SHIGURE.Part6.RepairObservation.Restore.Columns
@@ -642,5 +658,12 @@ import Formal.SHIGURE.Part6.RepairObservation.Restore.Primitive
 import Formal.SHIGURE.Part6.RepairObservation.Restore.Result
 import Formal.SHIGURE.Part6.RepairObservation.Restore.Tables
 import Formal.SHIGURE.Part6.RepairObservation.Restore.Values
+import Formal.SHIGURE.Part6.RepairObservation.Specialization.Checks
+import Formal.SHIGURE.Part6.RepairObservation.Specialization.Counts
+import Formal.SHIGURE.Part6.RepairObservation.Specialization.Example
+import Formal.SHIGURE.Part6.RepairObservation.Specialization.Law
+import Formal.SHIGURE.Part6.RepairObservation.Specialization.Loop
+import Formal.SHIGURE.Part6.RepairObservation.Specialization.Query
+import Formal.SHIGURE.Part6.RepairObservation.Specialization.Ring
 
 /-! # Part VI. Observation and repair -/
