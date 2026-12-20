@@ -519,6 +519,7 @@ import Formal.SHIGURE.AxiomAudit.Part6Visibility
 import Formal.SHIGURE.AxiomAudit.Part6LawSupport
 import Formal.SHIGURE.AxiomAudit.Part6SquareCover
 import Formal.SHIGURE.AxiomAudit.Part6SolutionConnections
+import Formal.SHIGURE.AxiomAudit.Part6FaceSafety
 
 /-! # SHIGURE kernel audit entry point
 
