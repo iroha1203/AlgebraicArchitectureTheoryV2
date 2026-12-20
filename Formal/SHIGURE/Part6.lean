@@ -483,5 +483,19 @@ import Formal.SHIGURE.Part6.PartialPresentations.TermEstimate
 import Formal.SHIGURE.Part6.PartialPresentations.UniqueSolution
 import Formal.SHIGURE.Part6.PartialPresentations.World
 import Formal.SHIGURE.Part6.PartialPresentations.WorldEquivalence
+import Formal.SHIGURE.Part6.RepairObservation.Network.AffineFace
+import Formal.SHIGURE.Part6.RepairObservation.Network.AffinePath
+import Formal.SHIGURE.Part6.RepairObservation.Network.Coordinates
+import Formal.SHIGURE.Part6.RepairObservation.Network.Defect
+import Formal.SHIGURE.Part6.RepairObservation.Network.Examples
+import Formal.SHIGURE.Part6.RepairObservation.Network.Family
+import Formal.SHIGURE.Part6.RepairObservation.Network.Fixed
+import Formal.SHIGURE.Part6.RepairObservation.Network.Generation
+import Formal.SHIGURE.Part6.RepairObservation.Network.Input
+import Formal.SHIGURE.Part6.RepairObservation.Network.NativeProbes
+import Formal.SHIGURE.Part6.RepairObservation.Network.Primitive
+import Formal.SHIGURE.Part6.RepairObservation.Network.Probes
+import Formal.SHIGURE.Part6.RepairObservation.Network.ThreeCells
+import Formal.SHIGURE.Part6.RepairObservation.Network.Translation
 
 /-! # Part VI. Observation and repair -/
