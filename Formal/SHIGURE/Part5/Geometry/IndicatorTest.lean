@@ -38,7 +38,7 @@ theorem active_one : Active (sample 1 x) (testLabel 1 x) := by
   · intro j
     apply ULift.ext
     change atPoint x (testRead 1 (some j)) = 0
-    simp [testRead, read]
+    simp [testRead, read_some]
     exact fun hp hq => (hp.ne hq.symm).elim
 
 omit [IsAlgClosed Ω] in

@@ -36,7 +36,7 @@ theorem active_zeroLabel_iff :
   · rintro ⟨hg, hh⟩
     refine ⟨Ne.symm hh, fun j => ?_⟩
     change read g h (some j) = 0
-    simp [read, hg]
+    simp [read_some, hg]
 
 /-- 補題D.2 の指示条件は周期のあるブロックの存在と同値。 -/
 theorem exists_active_iff :

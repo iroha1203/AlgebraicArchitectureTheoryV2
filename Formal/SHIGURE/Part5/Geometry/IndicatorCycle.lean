@@ -86,7 +86,7 @@ theorem vertex_incident (x : ((diagram a).visible i).V) :
 
 include h in
 /-- 補題D.2 の全支持と異なる値では、三角形の異なる二辺に共通する Source がない。 -/
-theorem emptyFaces : IsEmpty ((diagram a).visible i).F := by
+theorem isEmpty_visible_faces : IsEmpty ((diagram a).visible i).F := by
   constructor
   intro f
   obtain ⟨j, hj, _⟩ := seen_some a i h ((support r).f f.val) f.property

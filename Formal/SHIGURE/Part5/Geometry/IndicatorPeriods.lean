@@ -45,7 +45,7 @@ theorem periods_surjective : Function.Surjective (periods a Λ) := by
     rw [Family.d1_apply]
     by_cases p : Active a i
     · funext f
-      exact ((emptyFaces a i p.1).false f).elim
+      exact ((isEmpty_visible_faces a i p.1).false f).elim
     · change ((diagram a).visible i).d1 Λ (z i) = 0
       simp only [z, dif_neg p, map_zero]
   · funext i

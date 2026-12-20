@@ -42,6 +42,11 @@ def read {R : Type v} [Zero R] (g : Fin r → R) (h : R) : Source r → R
 /-- 補題D.2 の全支持の値。 -/
 theorem read_none [Zero W] (g : Fin r → W) (h : W) : read g h none = h := rfl
 
+/-- 補題D.2 の任意の閉路辺の読み出し。条件を置かない余った辺でも零を返す。 -/
+theorem read_some [Zero W] (g : Fin r → W) (h : W) (j : Vertex r) :
+    read g h (some j) =
+      if p : 0 < j.val ∧ j.val ≤ r then g ⟨j.val - 1, by omega⟩ else 0 := rfl
+
 /-- 補題D.2 の最初の辺に割り当てた零。 -/
 theorem read_zero [Zero W] (g : Fin r → W) (h : W) : read g h (some 0) = 0 := by
   simp [read]

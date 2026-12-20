@@ -27,7 +27,7 @@ theorem evalAt_read :
   cases s with
   | none => rfl
   | some j =>
-    dsimp only [Scalar.evalAt, readings, read]
+    dsimp only [Scalar.evalAt, readings, read_some]
     split
     · rfl
     · rw [map_zero]
