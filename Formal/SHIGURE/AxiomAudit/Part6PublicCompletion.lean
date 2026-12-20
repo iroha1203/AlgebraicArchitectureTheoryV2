@@ -17,6 +17,7 @@ import Formal.SHIGURE.Part6.LocalVisibilityGluing.Supplement.Minimum
 import Formal.SHIGURE.Part6.LocalVisibilityGluing.Supplement.Monotone
 import Formal.SHIGURE.Part6.LocalVisibilityGluing.Supplement.Prices
 import Formal.SHIGURE.Part6.LocalVisibilityGluing.Supplement.PricesReal
+import Formal.SHIGURE.Part6.LocalVisibilityGluing.Supplement.Realized
 import Formal.SHIGURE.Part6.LocalVisibilityGluing.Supplement.Removal
 import Formal.SHIGURE.Part6.LocalVisibilityGluing.Supplement.Search
 import Formal.SHIGURE.Part6.LocalVisibilityGluing.Supplement.Separators
@@ -104,7 +105,6 @@ theorem check_plane (K J : Type) [Field K] (ok : Unit → Set K) :
   SHIGURE.LocalVisibility.Supplement.Menu.checkTable,
   SHIGURE.LocalVisibility.Supplement.Menu.tableDecision,
   SHIGURE.LocalVisibility.Supplement.Menu.checkTable_success_iff,
-  SHIGURE.LocalVisibility.Supplement.Menu.eqCopy,
   SHIGURE.LocalVisibility.Supplement.Menu.eqGeneratedLocal,
   SHIGURE.LocalVisibility.Supplement.Menu.eqGeneratedShared,
   SHIGURE.LocalVisibility.Supplement.Menu.solveReadings,
@@ -180,6 +180,15 @@ theorem check_plane (K J : Type) [Field K] (ok : Unit → Set K) :
   SHIGURE.LocalVisibility.Supplement.Completions.real_minimum,
   SHIGURE.LocalVisibility.Supplement.Menu.minimum_separation,
   SHIGURE.LocalVisibility.Supplement.Menu.minimum_attained,
+  SHIGURE.LocalVisibility.Supplement.Prices.readings,
+  SHIGURE.LocalVisibility.Supplement.Prices.priced,
+  SHIGURE.LocalVisibility.Supplement.Prices.available,
+  SHIGURE.LocalVisibility.Supplement.Prices.reflects,
+  SHIGURE.LocalVisibility.Supplement.Prices.separates,
+  SHIGURE.LocalVisibility.Supplement.Prices.sufficient_eq,
+  SHIGURE.LocalVisibility.Supplement.Prices.expensive,
+  SHIGURE.LocalVisibility.Supplement.Prices.cheapest,
+  SHIGURE.LocalVisibility.Supplement.Prices.different_outputs,
   SHIGURE.LocalVisibility.Supplement.minimal_iff_erase,
   SHIGURE.LocalVisibility.Supplement.prune_minimal,
   SHIGURE.LocalVisibility.Supplement.byDeletion,

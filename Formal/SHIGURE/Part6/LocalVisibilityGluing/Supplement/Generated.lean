@@ -21,23 +21,15 @@ variable {I : Type i} {E : Type d} {X : I → Type x} {W : E → Type w} {J : Ty
 variable {S : Shared X W} [DecidableEq I] [DecidableEq E] [Fintype E]
 variable {A : J → Type a} (initial : Publication S) (c : ∀ j, Reading X W (A j))
 
-/-- Decide equality of two copies present exactly when the patch
-is an endpoint. The type of values may itself be empty. -/
-def eqCopy (p : Prop) [Decidable p] (V : Type a) [DecidableEq V] :
-    DecidableEq (p → V) := fun x y =>
-  if h : p then
-    decidable_of_iff (x h = y h) ⟨fun e => funext fun _ => e, fun e => congrFun e h⟩
-  else isTrue (funext fun a => (h a).elim)
-
 variable [∀ j, DecidableEq (A j)]
 
 /-- Compare the direct part and the two families of shared copies. -/
 def eqGeneratedLocal (j : J) (i : I) :
     DecidableEq (((ofReadings initial c).extra j).localValue i) :=
   letI : ∀ d, DecidableEq (S.left d = i → Option (A j)) :=
-    fun _ => eqCopy _ _
+    fun d => Function.decidableEqPFun (S.left d = i) (fun _ => Option (A j))
   letI : ∀ d, DecidableEq (S.right d = i → Option (A j)) :=
-    fun _ => eqCopy _ _
+    fun d => Function.decidableEqPFun (S.right d = i) (fun _ => Option (A j))
   inferInstanceAs (DecidableEq
     (Option (A j) × (∀ d, S.left d = i → Option (A j)) × (∀ d, S.right d = i → Option (A j))))
 

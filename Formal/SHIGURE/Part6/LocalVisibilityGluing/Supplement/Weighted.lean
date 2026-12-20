@@ -10,7 +10,9 @@ Theorem 20.25 and Proposition 20.26.
 The enumeration and argument minimization reuse the static search of
 Theorem 20.7. Its deduplicated sublists visit every candidate subset,
 including the empty set. The test can be the table scan or the matrix
-algorithm. Neither procedure needs a listing of all unknown inputs.
+algorithm. The table test uses the supplied enumeration of each
+patch and constructs all local solution families. The subset search
+only calls the test. It needs no further enumeration of inputs.
 -/
 
 namespace SHIGURE.LocalVisibility.Supplement

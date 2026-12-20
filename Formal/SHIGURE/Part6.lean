@@ -59,6 +59,7 @@ import Formal.SHIGURE.Part6.LocalVisibilityGluing.Supplement.Minimum
 import Formal.SHIGURE.Part6.LocalVisibilityGluing.Supplement.Monotone
 import Formal.SHIGURE.Part6.LocalVisibilityGluing.Supplement.Prices
 import Formal.SHIGURE.Part6.LocalVisibilityGluing.Supplement.PricesReal
+import Formal.SHIGURE.Part6.LocalVisibilityGluing.Supplement.Realized
 import Formal.SHIGURE.Part6.LocalVisibilityGluing.Supplement.Removal
 import Formal.SHIGURE.Part6.LocalVisibilityGluing.Supplement.Search
 import Formal.SHIGURE.Part6.LocalVisibilityGluing.Supplement.Separators
