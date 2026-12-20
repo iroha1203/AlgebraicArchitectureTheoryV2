@@ -1,3 +1,17 @@
+import Formal.SHIGURE.Part6.IntegerAffineRepair.Obstruction.Components
+import Formal.SHIGURE.Part6.IntegerAffineRepair.Obstruction.Diagonal
+import Formal.SHIGURE.Part6.IntegerAffineRepair.Obstruction.Examples
+import Formal.SHIGURE.Part6.IntegerAffineRepair.Obstruction.Free
+import Formal.SHIGURE.Part6.IntegerAffineRepair.Obstruction.Hom
+import Formal.SHIGURE.Part6.IntegerAffineRepair.Obstruction.Kernel
+import Formal.SHIGURE.Part6.IntegerAffineRepair.Obstruction.Parity
+import Formal.SHIGURE.Part6.IntegerAffineRepair.Obstruction.Period
+import Formal.SHIGURE.Part6.IntegerAffineRepair.Obstruction.Quotient
+import Formal.SHIGURE.Part6.IntegerAffineRepair.Obstruction.Residues
+import Formal.SHIGURE.Part6.IntegerAffineRepair.Obstruction.Split
+import Formal.SHIGURE.Part6.IntegerAffineRepair.Obstruction.Surjective
+import Formal.SHIGURE.Part6.IntegerAffineRepair.Obstruction.Tests
+import Formal.SHIGURE.Part6.IntegerAffineRepair.Obstruction.Torsion
 import Formal.SHIGURE.Part6.IntegerSmithNormalForm.AffineSystems
 import Formal.SHIGURE.Part6.IntegerSmithNormalForm.Axes
 import Formal.SHIGURE.Part6.IntegerSmithNormalForm.BezoutPivot
