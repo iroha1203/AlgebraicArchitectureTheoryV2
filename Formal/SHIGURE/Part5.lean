@@ -1815,5 +1815,12 @@ import Formal.SHIGURE.Part5.Numbering.NumberSeparated
 import Formal.SHIGURE.Part5.Numbering.NumberStandard
 import Formal.SHIGURE.Part5.Numbering.NumberTwoValues
 import Formal.SHIGURE.Part5.Numbering.NumberValuation
+import Formal.SHIGURE.Part5.Numbering.SwapAction
+import Formal.SHIGURE.Part5.Numbering.SwapCriterion
+import Formal.SHIGURE.Part5.Numbering.SwapExact
+import Formal.SHIGURE.Part5.Numbering.SwapGeometry
+import Formal.SHIGURE.Part5.Numbering.SwapProjector
+import Formal.SHIGURE.Part5.Numbering.SwapTest
+import Formal.SHIGURE.Part5.Numbering.SwapTwo
 
 /-! # 第V部　輸送・比較・診断 -/
