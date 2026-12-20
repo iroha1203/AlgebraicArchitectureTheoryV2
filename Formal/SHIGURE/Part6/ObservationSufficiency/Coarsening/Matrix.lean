@@ -6,7 +6,7 @@ import Formal.SHIGURE.Part6.ObservationSufficiency.Coarsening.Elimination
 
 ## Implementation notes
 
-頂点、辺をそれぞれ番号付けし、有限座標で補題21.24 の体上の消去を使う。
+頂点、辺をそれぞれ番号付けし、有限座標で補題19.6 の体上の消去を使う。
 消去で選ぶ列には番号順の影響があるので、基底を一意と見なさず、任意の番号付けに
 対して余核の線形同値を証明する。基底元には計算可能な辺関数の代表を与える。
 -/
