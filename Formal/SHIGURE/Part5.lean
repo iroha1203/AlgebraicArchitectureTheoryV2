@@ -1649,5 +1649,15 @@ import Formal.SHIGURE.Part5.Geometry.LineRealization
 import Formal.SHIGURE.Part5.Geometry.LineRing
 import Formal.SHIGURE.Part5.Geometry.LineScheme
 import Formal.SHIGURE.Part5.Geometry.LineTest
+import Formal.SHIGURE.Part5.Geometry.CopyBetti
+import Formal.SHIGURE.Part5.Geometry.CopyDimension
+import Formal.SHIGURE.Part5.Geometry.CopyExistence
+import Formal.SHIGURE.Part5.Geometry.CopyFamily
+import Formal.SHIGURE.Part5.Geometry.CopyFiber
+import Formal.SHIGURE.Part5.Geometry.CopyHomology
+import Formal.SHIGURE.Part5.Geometry.CopyRealization
+import Formal.SHIGURE.Part5.Geometry.CopyStrata
+import Formal.SHIGURE.Part5.Geometry.CopyTerms
+import Formal.SHIGURE.Part5.Geometry.CopyTest
 
 /-! # 第V部　輸送・比較・診断 -/
