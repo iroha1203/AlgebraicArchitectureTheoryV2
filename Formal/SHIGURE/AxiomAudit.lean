@@ -530,6 +530,7 @@ import Formal.SHIGURE.AxiomAudit.Part6RepairObstruction
 import Formal.SHIGURE.AxiomAudit.Part6ObservationKernels
 import Formal.SHIGURE.AxiomAudit.Part6Enumeration
 import Formal.SHIGURE.AxiomAudit.Part6EffectiveRepair
+import Formal.SHIGURE.AxiomAudit.Part6RepairProcedures
 
 /-! # SHIGURE kernel audit entry point
 
