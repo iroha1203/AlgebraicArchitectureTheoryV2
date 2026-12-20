@@ -484,6 +484,7 @@ import Formal.SHIGURE.AxiomAudit.Part5Copies
 import Formal.SHIGURE.AxiomAudit.Part5Betti
 import Formal.SHIGURE.AxiomAudit.Part5DerivedBetti
 import Formal.SHIGURE.AxiomAudit.Part5Plane
+import Formal.SHIGURE.AxiomAudit.Part5Unary
 import Formal.SHIGURE.AxiomAudit.Part6OccurrenceIdentity
 import Formal.SHIGURE.AxiomAudit.Part6ContextEquivalence
 import Formal.SHIGURE.AxiomAudit.Part6AuxiliaryAttributes
