@@ -26,14 +26,20 @@ lifts and all the free coordinates. -/
 theorem U_representative (g : Gamma D) :
     U D *ᵥ representative D g =
       assemble (rank_le_rows D) (fun i => ZMod.cast (g.1 i)) g.2 := by
-  rw [U, representative, Matrix.mulVec_mulVec, Units.val_inv, Matrix.one_mulVec]
+  have cancel : U D * (integerForm D).change.left.inv = 1 :=
+    (integerForm D).change.left.val_inv
+  rw [representative, Matrix.mulVec_mulVec, cancel, Matrix.one_mulVec]
 
 /-- A section of the obstruction map, valid for arbitrary rank. -/
 theorem omega_representative (g : Gamma D) : omega D (representative D g) = g := by
   apply Prod.ext
   · funext i
     change torsion D _ i = _
-    rw [torsion_apply, U_representative, pivot, assemble_head, ZMod.intCast_zmod_cast]
+    have entry :
+        assemble (rank_le_rows D) (fun j => ZMod.cast (g.1 j)) g.2 (pivot D i) =
+          (ZMod.cast (g.1 i) : ℤ) :=
+      assemble_head (rank_le_rows D) _ _ i
+    rw [torsion_apply, U_representative, entry, ZMod.intCast_zmod_cast]
   · change suffix (rank_le_rows D) (U D *ᵥ representative D g) = g.2
     rw [U_representative, suffix_assemble]
 
