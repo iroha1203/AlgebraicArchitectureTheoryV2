@@ -52,13 +52,20 @@
   pointer-events: none;
   opacity: 0.42;
 }
-.pane-top { position: relative; z-index: 2; }
+.pane-top {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
 
 .pane-eyebrow {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+  min-height: 40px;
   padding-bottom: 14px;
   margin-bottom: 24px;
   border-bottom: 1px solid var(--rule-washi);
@@ -166,13 +173,14 @@
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
+  margin-top: auto;
 }
 .portal-sublinks {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 16px;
+  gap: 8px 14px;
   margin-top: 14px;
-  font-size: 0.82rem;
+  font-size: 0.78rem;
 }
 .split-pane-washi .portal-sublinks a {
   color: var(--sumi-soft);
@@ -202,6 +210,31 @@
   grid-template-columns: 1.05fr 0.95fr;
   gap: 40px;
   align-items: start;
+}
+.portal-paper-card {
+  background: var(--washi-paper);
+  border: 1px solid var(--rule-washi-strong);
+  border-left: 3px solid var(--ai);
+  padding: 18px 20px;
+  margin-bottom: 16px;
+}
+.portal-paper-card h3 {
+  font-family: var(--font-serif);
+  font-size: 1.16rem;
+  font-weight: 600;
+  line-height: 1.38;
+  margin: 6px 0 8px;
+}
+.portal-paper-card h3 a {
+  color: var(--ai);
+  text-decoration: none;
+}
+.portal-paper-card h3 a:hover { text-decoration: underline; }
+.portal-paper-card p {
+  margin: 0;
+  font-size: 0.89rem;
+  color: var(--sumi-soft);
+  line-height: 1.62;
 }
 .portal-outreach-card {
   display: block;
@@ -476,6 +509,8 @@
   font-family: var(--font-mono);
   font-size: 0.74rem;
   font-weight: 500;
+  color: var(--ai);
+  text-decoration: none;
   margin: 0;
   border-bottom: 1px solid rgba(29, 53, 87, 0.3);
 }

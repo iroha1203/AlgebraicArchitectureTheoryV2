@@ -45,6 +45,7 @@ We formalize results from the SHIGURE monograph in **Lean 4**. The kernel checks
 
 ## Where to Go Next
 
+- Read the [SHIGURE Paper (arXiv:2612.22869)](https://arxiv.org/abs/2612.22869) and [Zenodo reproduction package](https://zenodo.org/records/25205222)
 - Read the [SHIGURE Monograph](../aat/) (7 parts, 24 chapters, Appendices A–E)
 - Inspect [Lean 4 Verification Status](../aat/status/)
 - Try the [ArchSig v0.6.0 Engine](../archsig/)
