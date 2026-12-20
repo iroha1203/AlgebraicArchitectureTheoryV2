@@ -1682,5 +1682,9 @@ import Formal.SHIGURE.Part5.Geometry.BettiStalkTest
 import Formal.SHIGURE.Part5.Geometry.BettiTransport
 import Formal.SHIGURE.Part5.Geometry.BettiUpper
 import Formal.SHIGURE.Part5.Geometry.BettiRankOneTest
+import Formal.SHIGURE.Part5.Geometry.PlaneComparison
+import Formal.SHIGURE.Part5.Geometry.PlaneObstruction
+import Formal.SHIGURE.Part5.Geometry.PlanePoints
+import Formal.SHIGURE.Part5.Geometry.PlaneRealization
 
 /-! # 第V部　輸送・比較・診断 -/
