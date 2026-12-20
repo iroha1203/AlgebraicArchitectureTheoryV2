@@ -1796,5 +1796,15 @@ import Formal.SHIGURE.Part5.Numbering.NumberNil
 import Formal.SHIGURE.Part5.Numbering.NumberQuadratic
 import Formal.SHIGURE.Part5.Numbering.NumberSpectrum
 import Formal.SHIGURE.Part5.Numbering.NumberValues
+import Formal.SHIGURE.Part5.Numbering.NumberAbove
+import Formal.SHIGURE.Part5.Numbering.NumberChart
+import Formal.SHIGURE.Part5.Numbering.NumberConstant
+import Formal.SHIGURE.Part5.Numbering.NumberLabel
+import Formal.SHIGURE.Part5.Numbering.NumberLocal
+import Formal.SHIGURE.Part5.Numbering.NumberLocally
+import Formal.SHIGURE.Part5.Numbering.NumberRead
+import Formal.SHIGURE.Part5.Numbering.NumberRootLocal
+import Formal.SHIGURE.Part5.Numbering.NumberTransition
+import Formal.SHIGURE.Part5.Numbering.NumberTrivial
 
 /-! # 第V部　輸送・比較・診断 -/
