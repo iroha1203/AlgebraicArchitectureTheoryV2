@@ -528,6 +528,7 @@ import Formal.SHIGURE.AxiomAudit.Part6AffineNetwork
 import Formal.SHIGURE.AxiomAudit.Part6RepairGroupoid
 import Formal.SHIGURE.AxiomAudit.Part6RepairObstruction
 import Formal.SHIGURE.AxiomAudit.Part6ObservationKernels
+import Formal.SHIGURE.AxiomAudit.Part6Enumeration
 
 /-! # SHIGURE kernel audit entry point
 
