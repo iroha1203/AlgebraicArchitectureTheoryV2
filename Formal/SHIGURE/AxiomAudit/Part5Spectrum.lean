@@ -10,6 +10,11 @@ import Formal.SHIGURE.Part5.Spectral.SpectrumStalk
 import Formal.SHIGURE.Part5.Spectral.SpectrumTest
 import Formal.SHIGURE.Part5.Spectral.SpectrumTransfer
 import Formal.SHIGURE.Part5.Spectral.SpectrumValues
+import Formal.SHIGURE.Part5.Spectral.SpectrumIndicator
+import Formal.SHIGURE.Part5.Spectral.SpectrumLift
+import Formal.SHIGURE.Part5.Spectral.SpectrumRead
+import Formal.SHIGURE.Part5.Spectral.SpectrumRefinement
+import Formal.SHIGURE.Part5.Spectral.SpectrumStrict
 
 /-! # 構成D.7・定理D.8 のスペクトル根診断の公理監査 -/
 
@@ -70,7 +75,19 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Diagnostic.Spectral.values_polynomial,
   SHIGURE.Diagnostic.Spectral.valueSystemIso,
   SHIGURE.Diagnostic.Spectral.valueSystemIso_hom_app_apply,
-  SHIGURE.Diagnostic.Spectral.valueSystemIso_inv_app_apply
+  SHIGURE.Diagnostic.Spectral.valueSystemIso_inv_app_apply,
+  SHIGURE.Diagnostic.Spectral.exists_strict_indicator,
+  SHIGURE.Diagnostic.Spectral.finite_global_values,
+  SHIGURE.Diagnostic.Spectral.globalStalk_symm_sum,
+  SHIGURE.SmallEtale.strictImage,
+  SHIGURE.SmallEtale.strictImage_apply,
+  SHIGURE.SmallEtale.strictImage_unique,
+  SHIGURE.Diagnostic.Spectral.globalStalk_indicator,
+  SHIGURE.SmallEtale.parameter_chart,
+  SHIGURE.SmallEtale.res_whole,
+  SHIGURE.SmallEtale.parameterGerm,
+  SHIGURE.SmallEtale.parameterGerm_apply,
+  SHIGURE.SmallEtale.strict_chart
 ]
 
 end SHIGURE.AxiomAudit.Part5Spectrum
