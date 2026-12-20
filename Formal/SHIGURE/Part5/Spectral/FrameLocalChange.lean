@@ -27,7 +27,7 @@ theorem frameChar_eq_of_frame
     frameChar A f e = frameChar A f e' := by
   have h : inFrame A f e =
       (e ≪≫ e'.symm).hom ≫ inFrame A f e' ≫ (e ≪≫ e'.symm).inv := by
-    simp only [inFrame, Iso.trans_hom, Iso.trans_inv, Iso.symm_hom, Iso.symm_inv,
+    simp only [inFrame_eq, Iso.trans_hom, Iso.trans_inv, Iso.symm_hom, Iso.symm_inv,
       Category.assoc, Iso.inv_hom_id_assoc]
   exact (congrArg (freeChar T n) h).trans (freeChar_conj T n (e ≪≫ e'.symm) _)
 
@@ -52,7 +52,7 @@ theorem inFrame_pullbackFrame (g : U ⟶ T) :
       (SchemeDescent.freeModuleSheafPullbackIso g n).inv ≫
         (Scheme.Modules.pullback g).map (inFrame A f e) ≫
           (SchemeDescent.freeModuleSheafPullbackIso g n).hom := by
-  simp only [inFrame, pullbackFrame, Iso.trans_hom, Iso.trans_inv, Iso.symm_hom, Iso.symm_inv,
+  simp only [inFrame_eq, pullbackFrame, Iso.trans_hom, Iso.trans_inv, Iso.symm_hom, Iso.symm_inv,
     Functor.mapIso_hom, Functor.mapIso_inv, Iso.app_hom, Iso.app_inv,
     Functor.map_comp, Category.assoc]
   rw [(Scheme.Modules.pullbackComp g f).inv.naturality_assoc, Iso.hom_inv_id_app_assoc,

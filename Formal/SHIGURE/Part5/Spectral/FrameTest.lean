@@ -22,7 +22,7 @@ variable (B : Scheme.{u})
 /-- 構成D.7 の階数一の恒等射は、指定した基底で z − 1 を与える。 -/
 theorem freeChar_id_one :
     freeChar B 1 1 = X - 1 := by
-  rw [freeChar, map_one, Matrix.charpoly_one, Fintype.card_fin, pow_one]
+  rw [freeChar_eq, map_one, Matrix.charpoly_one, Fintype.card_fin, pow_one]
 
 /-- 構成16.31 の根の判定の実例。1 と 0 の区別にだけ非自明性を使う。 -/
 theorem root_id_one [Nontrivial Γ(B, ⊤)] :

@@ -41,6 +41,10 @@ theorem mat_aut (g : Aut (Marked.freeModuleSheaf X n)) :
 /-- 構成D.7 の局所表示に使うモニック多項式。 -/
 def freeChar (f : End (Marked.freeModuleSheaf X n)) := (mat X n f).charpoly
 
+/-- 構成D.7 の自由表示での特性多項式を、標準基底の行列で計算する。 -/
+theorem freeChar_eq (f : End (Marked.freeModuleSheaf X n)) :
+    freeChar X n f = (mat X n f).charpoly := rfl
+
 /-- 構成D.7 の自由表示でのモニック性は一般の可換環で成立する。 -/
 theorem freeChar_monic (f : End (Marked.freeModuleSheaf X n)) :
     (freeChar X n f).Monic := Matrix.charpoly_monic _

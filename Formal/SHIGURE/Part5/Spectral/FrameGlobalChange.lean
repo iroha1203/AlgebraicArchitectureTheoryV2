@@ -31,7 +31,7 @@ theorem characteristic_map (hM : SchemeDescent.IsFiniteLocallyFreeOfRank M n) (f
   refine (characteristic_frame hM A (g ≫ f)
     (e ≪≫ (Scheme.Modules.pullbackComp g f).app M)).trans ?_
   apply congrArg (freeChar (𝒰.X i) n)
-  simp only [inFrame, Iso.trans_hom, Iso.trans_inv, Iso.app_hom, Iso.app_inv, Category.assoc]
+  simp only [inFrame_eq, Iso.trans_hom, Iso.trans_inv, Iso.app_hom, Iso.app_inv, Category.assoc]
   rw [(Scheme.Modules.pullbackComp g f).inv.naturality_assoc, Iso.hom_inv_id_app_assoc,
     Functor.comp_map]
 
@@ -48,7 +48,7 @@ theorem characteristic_eq_of_iso (hM : SchemeDescent.IsFiniteLocallyFreeOfRank M
   rw [characteristic_frame hM A f e,
     characteristic_frame (hM.ofIso α) A' f (e ≪≫ (Scheme.Modules.pullback f).mapIso α)]
   apply congrArg (freeChar (𝒰.X i) n)
-  simp only [inFrame, Iso.trans_hom, Iso.trans_inv, Functor.mapIso_hom, Functor.mapIso_inv,
+  simp only [inFrame_eq, Iso.trans_hom, Iso.trans_inv, Functor.mapIso_hom, Functor.mapIso_inv,
     Category.assoc]
   rw [← Functor.map_comp_assoc, ← h, ← Functor.map_comp_assoc, Category.assoc,
     Iso.hom_inv_id, Category.comp_id]

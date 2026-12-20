@@ -35,7 +35,7 @@ theorem mat_conj :
 式 (6.4) の任意のフレーム変更で特性多項式の全係数が一致する。 -/
 theorem freeChar_conj :
     freeChar X n (g.hom ≫ A ≫ g.inv) = freeChar X n A := by
-  rw [freeChar, mat_conj, Matrix.charpoly_units_conj']
+  rw [freeChar_eq, mat_conj, Matrix.charpoly_units_conj']
   rfl
 
 end Conjugation
@@ -57,7 +57,7 @@ theorem freeChar_pullback :
     freeChar Y n ((SchemeDescent.freeModuleSheafPullbackIso f n).inv ≫
       (Scheme.Modules.pullback f).map A ≫ (SchemeDescent.freeModuleSheafPullbackIso f n).hom) =
         (freeChar X n A).map f.appTop.hom := by
-  rw [freeChar, mat_pullback, Matrix.charpoly_map]
+  rw [freeChar_eq, mat_pullback, Matrix.charpoly_map]
   rfl
 
 end SHIGURE.Diagnostic.Spectral

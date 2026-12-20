@@ -23,6 +23,9 @@ variable {B T U : Scheme.{u}} {M : B.Modules} {n : ℕ} (A : End M) (f : T ⟶ B
 def inFrame : End (Marked.freeModuleSheaf T n) :=
   e.hom ≫ (Scheme.Modules.pullback f).map A ≫ e.inv
 
+/-- 構成D.7 の指定フレーム表示は、引き戻した自己射を基底同型で移したもの。 -/
+theorem inFrame_eq : inFrame A f e = e.hom ≫ (Scheme.Modules.pullback f).map A ≫ e.inv := rfl
+
 /-- 構成16.31 の各フレームでの特性多項式。 -/
 def frameChar := freeChar T n (inFrame A f e)
 

@@ -30,7 +30,7 @@ theorem characteristic_basis {M : B.Modules} {n : ℕ}
   change Polynomial.map (RingHom.id _) _ = _ at h
   rw [Polynomial.map_id] at h
   refine h.trans (congrArg (freeChar B n) ?_)
-  simp only [inFrame, Iso.trans_hom, Iso.trans_inv, Iso.symm_hom, Iso.symm_inv,
+  simp only [inFrame_eq, Iso.trans_hom, Iso.trans_inv, Iso.symm_hom, Iso.symm_inv,
     Iso.app_hom, Iso.app_inv, Category.assoc]
   rw [(Scheme.Modules.pullbackId B).hom.naturality_assoc, Iso.inv_hom_id_app_assoc]
   rfl
