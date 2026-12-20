@@ -1626,5 +1626,15 @@ import Formal.SHIGURE.Part5.Geometry.JumpSupport
 import Formal.SHIGURE.Part5.Geometry.JumpTest
 import Formal.SHIGURE.Part5.Geometry.JumpValues
 import Formal.SHIGURE.Part5.Geometry.JumpVisible
+import Formal.SHIGURE.Part5.Geometry.IndicatorActive
+import Formal.SHIGURE.Part5.Geometry.IndicatorCells
+import Formal.SHIGURE.Part5.Geometry.IndicatorCycle
+import Formal.SHIGURE.Part5.Geometry.IndicatorDimension
+import Formal.SHIGURE.Part5.Geometry.IndicatorFiber
+import Formal.SHIGURE.Part5.Geometry.IndicatorFull
+import Formal.SHIGURE.Part5.Geometry.IndicatorIntegral
+import Formal.SHIGURE.Part5.Geometry.IndicatorPeriods
+import Formal.SHIGURE.Part5.Geometry.IndicatorRead
+import Formal.SHIGURE.Part5.Geometry.IndicatorTest
 
 /-! # 第V部　輸送・比較・診断 -/
