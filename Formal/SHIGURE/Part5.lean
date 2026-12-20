@@ -1691,5 +1691,18 @@ import Formal.SHIGURE.Part5.Spectral.UnaryChange
 import Formal.SHIGURE.Part5.Spectral.UnaryNatural
 import Formal.SHIGURE.Part5.Spectral.UnarySections
 import Formal.SHIGURE.Part5.Spectral.UnaryTest
+import Formal.SHIGURE.Part5.Spectral.FrameBased
+import Formal.SHIGURE.Part5.Spectral.FrameChange
+import Formal.SHIGURE.Part5.Spectral.FrameComponent
+import Formal.SHIGURE.Part5.Spectral.FrameGlobal
+import Formal.SHIGURE.Part5.Spectral.FrameGlobalChange
+import Formal.SHIGURE.Part5.Spectral.FrameGlue
+import Formal.SHIGURE.Part5.Spectral.FrameLocal
+import Formal.SHIGURE.Part5.Spectral.FrameLocalChange
+import Formal.SHIGURE.Part5.Spectral.FrameMatrix
+import Formal.SHIGURE.Part5.Spectral.FramePoint
+import Formal.SHIGURE.Part5.Spectral.FrameSwap
+import Formal.SHIGURE.Part5.Spectral.FrameTest
+import Formal.SHIGURE.Part5.Spectral.FrameUnary
 
 /-! # 第V部　輸送・比較・診断 -/
