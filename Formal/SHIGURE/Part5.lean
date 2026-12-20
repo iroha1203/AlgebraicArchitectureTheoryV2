@@ -1765,5 +1765,13 @@ import Formal.SHIGURE.Part5.Spectral.InvariantProduct
 import Formal.SHIGURE.Part5.Spectral.InvariantSection
 import Formal.SHIGURE.Part5.Spectral.InvariantTest
 import Formal.SHIGURE.Part5.Spectral.InvariantValue
+import Formal.SHIGURE.Part5.Numbering.NumberComponents
+import Formal.SHIGURE.Part5.Numbering.NumberDetect
+import Formal.SHIGURE.Part5.Numbering.NumberEqual
+import Formal.SHIGURE.Part5.Numbering.NumberFiber
+import Formal.SHIGURE.Part5.Numbering.NumberLift
+import Formal.SHIGURE.Part5.Numbering.NumberPoint
+import Formal.SHIGURE.Part5.Numbering.NumberSingle
+import Formal.SHIGURE.Part5.Numbering.NumberTest
 
 /-! # 第V部　輸送・比較・診断 -/
