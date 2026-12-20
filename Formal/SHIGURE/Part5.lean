@@ -1720,5 +1720,19 @@ import Formal.SHIGURE.Part5.Spectral.SpectrumLift
 import Formal.SHIGURE.Part5.Spectral.SpectrumRead
 import Formal.SHIGURE.Part5.Spectral.SpectrumRefinement
 import Formal.SHIGURE.Part5.Spectral.SpectrumStrict
+import Formal.SHIGURE.Part5.Spectral.TestAtlasFiber
+import Formal.SHIGURE.Part5.Spectral.TestCompatible
+import Formal.SHIGURE.Part5.Spectral.TestContinuous
+import Formal.SHIGURE.Part5.Spectral.TestCoverage
+import Formal.SHIGURE.Part5.Spectral.TestExample
+import Formal.SHIGURE.Part5.Spectral.TestFamilies
+import Formal.SHIGURE.Part5.Spectral.TestLocal
+import Formal.SHIGURE.Part5.Spectral.TestOrbit
+import Formal.SHIGURE.Part5.Spectral.TestPoint
+import Formal.SHIGURE.Part5.Spectral.TestPreserves
+import Formal.SHIGURE.Part5.Spectral.TestRestriction
+import Formal.SHIGURE.Part5.Spectral.TestSheaf
+import Formal.SHIGURE.Part5.Spectral.TestSmooth
+import Formal.SHIGURE.Part5.Spectral.TestTransfer
 
 /-! # 第V部　輸送・比較・診断 -/
