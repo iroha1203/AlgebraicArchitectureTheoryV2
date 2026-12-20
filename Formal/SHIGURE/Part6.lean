@@ -483,6 +483,19 @@ import Formal.SHIGURE.Part6.PartialPresentations.TermEstimate
 import Formal.SHIGURE.Part6.PartialPresentations.UniqueSolution
 import Formal.SHIGURE.Part6.PartialPresentations.World
 import Formal.SHIGURE.Part6.PartialPresentations.WorldEquivalence
+import Formal.SHIGURE.Part6.RepairObservation.Effective.Cokernel
+import Formal.SHIGURE.Part6.RepairObservation.Effective.DiagonalEvidence
+import Formal.SHIGURE.Part6.RepairObservation.Effective.Dual
+import Formal.SHIGURE.Part6.RepairObservation.Effective.FiniteEvidence
+import Formal.SHIGURE.Part6.RepairObservation.Effective.RepairEvidence
+import Formal.SHIGURE.Part6.RepairObservation.Linear.Complex
+import Formal.SHIGURE.Part6.RepairObservation.Linear.Diagonal
+import Formal.SHIGURE.Part6.RepairObservation.Linear.Equation
+import Formal.SHIGURE.Part6.RepairObservation.Linear.Evaluation
+import Formal.SHIGURE.Part6.RepairObservation.Linear.Evidence
+import Formal.SHIGURE.Part6.RepairObservation.Linear.Native
+import Formal.SHIGURE.Part6.RepairObservation.Linear.Period
+import Formal.SHIGURE.Part6.RepairObservation.Linear.Probes
 import Formal.SHIGURE.Part6.RepairObservation.Network.AffineFace
 import Formal.SHIGURE.Part6.RepairObservation.Network.AffinePath
 import Formal.SHIGURE.Part6.RepairObservation.Network.Conditional
@@ -513,5 +526,6 @@ import Formal.SHIGURE.Part6.RepairObservation.Network.Spaces
 import Formal.SHIGURE.Part6.RepairObservation.Network.ThreeCells
 import Formal.SHIGURE.Part6.RepairObservation.Network.Translation
 import Formal.SHIGURE.Part6.RepairObservation.Network.Transport
+import Formal.SHIGURE.Part6.RepairObservation.Restore.Coordinates
 
 /-! # Part VI. Observation and repair -/
