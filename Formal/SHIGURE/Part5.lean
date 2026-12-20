@@ -1755,5 +1755,15 @@ import Formal.SHIGURE.Part5.Spectral.TestFrames
 import Formal.SHIGURE.Part5.Spectral.TestProduct
 import Formal.SHIGURE.Part5.Spectral.TestRealization
 import Formal.SHIGURE.Part5.Spectral.TestRecover
+import Formal.SHIGURE.Part5.Spectral.InvariantBased
+import Formal.SHIGURE.Part5.Spectral.InvariantChart
+import Formal.SHIGURE.Part5.Spectral.InvariantComplex
+import Formal.SHIGURE.Part5.Spectral.InvariantLocal
+import Formal.SHIGURE.Part5.Spectral.InvariantOrbit
+import Formal.SHIGURE.Part5.Spectral.InvariantPaste
+import Formal.SHIGURE.Part5.Spectral.InvariantProduct
+import Formal.SHIGURE.Part5.Spectral.InvariantSection
+import Formal.SHIGURE.Part5.Spectral.InvariantTest
+import Formal.SHIGURE.Part5.Spectral.InvariantValue
 
 /-! # 第V部　輸送・比較・診断 -/
