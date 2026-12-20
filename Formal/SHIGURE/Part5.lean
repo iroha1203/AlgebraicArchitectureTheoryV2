@@ -1608,5 +1608,23 @@ import Formal.SHIGURE.Part5.Geometry.ScalarStratum
 import Formal.SHIGURE.Part5.Geometry.ScalarTerm
 import Formal.SHIGURE.Part5.Geometry.ScalarTest
 import Formal.SHIGURE.Part5.Geometry.ScalarUniversal
+import Formal.SHIGURE.Part5.Geometry.JumpBlocks
+import Formal.SHIGURE.Part5.Geometry.JumpCokernel
+import Formal.SHIGURE.Part5.Geometry.JumpDimension
+import Formal.SHIGURE.Part5.Geometry.JumpFall
+import Formal.SHIGURE.Part5.Geometry.JumpHomology
+import Formal.SHIGURE.Part5.Geometry.JumpIntegral
+import Formal.SHIGURE.Part5.Geometry.JumpLedger
+import Formal.SHIGURE.Part5.Geometry.JumpMap
+import Formal.SHIGURE.Part5.Geometry.JumpMerged
+import Formal.SHIGURE.Part5.Geometry.JumpPeriod
+import Formal.SHIGURE.Part5.Geometry.JumpPoints
+import Formal.SHIGURE.Part5.Geometry.JumpRead
+import Formal.SHIGURE.Part5.Geometry.JumpRise
+import Formal.SHIGURE.Part5.Geometry.JumpStalk
+import Formal.SHIGURE.Part5.Geometry.JumpSupport
+import Formal.SHIGURE.Part5.Geometry.JumpTest
+import Formal.SHIGURE.Part5.Geometry.JumpValues
+import Formal.SHIGURE.Part5.Geometry.JumpVisible
 
 /-! # 第V部　輸送・比較・診断 -/
