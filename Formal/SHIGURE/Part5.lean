@@ -1592,5 +1592,21 @@ import Formal.SHIGURE.Part5.Geometry.ScalarComplexPath
 import Formal.SHIGURE.Part5.Geometry.ScalarDescent
 import Formal.SHIGURE.Part5.Geometry.ScalarOverlapComp
 import Formal.SHIGURE.Part5.Geometry.ScalarRestriction
+import Formal.SHIGURE.Part5.Geometry.CellGenerated
+import Formal.SHIGURE.Part5.Geometry.RootGenerated
+import Formal.SHIGURE.Part5.Geometry.RootStalkComplex
+import Formal.SHIGURE.Part5.Geometry.RootValueSystem
+import Formal.SHIGURE.Part5.Geometry.ScalarDifferential
+import Formal.SHIGURE.Part5.Geometry.ScalarDimension
+import Formal.SHIGURE.Part5.Geometry.ScalarExtend
+import Formal.SHIGURE.Part5.Geometry.ScalarFlat
+import Formal.SHIGURE.Part5.Geometry.ScalarInput
+import Formal.SHIGURE.Part5.Geometry.ScalarPartition
+import Formal.SHIGURE.Part5.Geometry.ScalarReindex
+import Formal.SHIGURE.Part5.Geometry.ScalarStalk
+import Formal.SHIGURE.Part5.Geometry.ScalarStratum
+import Formal.SHIGURE.Part5.Geometry.ScalarTerm
+import Formal.SHIGURE.Part5.Geometry.ScalarTest
+import Formal.SHIGURE.Part5.Geometry.ScalarUniversal
 
 /-! # 第V部　輸送・比較・診断 -/
