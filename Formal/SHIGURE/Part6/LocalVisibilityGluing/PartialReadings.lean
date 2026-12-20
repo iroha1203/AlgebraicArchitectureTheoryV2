@@ -1,16 +1,18 @@
 import Formal.SHIGURE.Part3.ConstrainedChanges.AdmissibleRules
 import Formal.SHIGURE.Part6.LocalVisibilityGluing.Visibility
 
-/-! # Definedness and the change orbit of Chapter 8
+/-! # Definedness and outputs of Chapter 8 expressions
 
 Setting 20.18 with the candidates of Definition 8.1.
 
 ## Implementation notes
 
 An optional evaluation records the definedness bit without introducing
-a distinguished element of the original codomain. For the change orbit,
-the output of a rule may still be a record. A second map sends such a
+a distinguished element of the original codomain. The
+output of a rule may still be a record. A second map sends such a
 record to the resulting object, so multiple records may reach one object.
+This auxiliary image ignores admissibility and the source. The file
+`RuleOrbit` restricts to admissible records at a specified source.
 -/
 
 namespace SHIGURE.LocalVisibility
@@ -68,7 +70,7 @@ theorem ruleTargets_subset (Q : AdmissibleData R) (sound : LocallySound R Q) :
   rintro _ ⟨_, ⟨a, rfl⟩, rfl⟩
   exact ⟨a.eval, a.admissible Q sound, rfl⟩
 
-/-- Setting 20.18 on the actual Chapter 8 orbit. One can test sufficiency
+/-- On the full image of Chapter 8 outputs one can test sufficiency
 on all evaluable expressions with no injectivity premise on their outcomes. -/
 theorem visible_ruleTargets_iff (r : X → O) (e : X → Z) :
     Visible ((ruleTargets R outcome).restrict r) ((ruleTargets R outcome).restrict e) ↔

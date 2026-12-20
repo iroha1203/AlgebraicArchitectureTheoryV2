@@ -83,7 +83,7 @@ def region (U : Closed K) : Set (Cell K)
   | .inr (.inr (.inr g)) => g ∈ U.triples
 
 /-- The coordinates compared on overlaps are exactly the shared
-declarations in Construction 11.2. -/
+declarations of the intersection in Corollary 11.25. -/
 theorem region_inter (U W : Closed K) :
     region (U.inter W) = region U ∩ region W := by
   apply Set.ext

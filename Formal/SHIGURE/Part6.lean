@@ -33,9 +33,12 @@ import Formal.SHIGURE.Part6.LocalVisibilityGluing.FieldElimination
 import Formal.SHIGURE.Part6.LocalVisibilityGluing.Gluing
 import Formal.SHIGURE.Part6.LocalVisibilityGluing.LocalCandidates
 import Formal.SHIGURE.Part6.LocalVisibilityGluing.MatchingExamples
+import Formal.SHIGURE.Part6.LocalVisibilityGluing.OrbitExamples
 import Formal.SHIGURE.Part6.LocalVisibilityGluing.PartialReadings
+import Formal.SHIGURE.Part6.LocalVisibilityGluing.RecordOrbit
 import Formal.SHIGURE.Part6.LocalVisibilityGluing.RowCriterion
 import Formal.SHIGURE.Part6.LocalVisibilityGluing.RowTests
+import Formal.SHIGURE.Part6.LocalVisibilityGluing.RuleOrbit
 import Formal.SHIGURE.Part6.LocalVisibilityGluing.SharedExamples
 import Formal.SHIGURE.Part6.LocalVisibilityGluing.SharedValues
 import Formal.SHIGURE.Part6.LocalVisibilityGluing.SupportCovers

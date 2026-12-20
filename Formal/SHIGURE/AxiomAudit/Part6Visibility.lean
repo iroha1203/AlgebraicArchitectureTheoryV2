@@ -6,9 +6,12 @@ import Formal.SHIGURE.Part6.LocalVisibilityGluing.FieldElimination
 import Formal.SHIGURE.Part6.LocalVisibilityGluing.Gluing
 import Formal.SHIGURE.Part6.LocalVisibilityGluing.LocalCandidates
 import Formal.SHIGURE.Part6.LocalVisibilityGluing.MatchingExamples
+import Formal.SHIGURE.Part6.LocalVisibilityGluing.OrbitExamples
 import Formal.SHIGURE.Part6.LocalVisibilityGluing.PartialReadings
+import Formal.SHIGURE.Part6.LocalVisibilityGluing.RecordOrbit
 import Formal.SHIGURE.Part6.LocalVisibilityGluing.RowCriterion
 import Formal.SHIGURE.Part6.LocalVisibilityGluing.RowTests
+import Formal.SHIGURE.Part6.LocalVisibilityGluing.RuleOrbit
 import Formal.SHIGURE.Part6.LocalVisibilityGluing.SharedExamples
 import Formal.SHIGURE.Part6.LocalVisibilityGluing.SharedValues
 import Formal.SHIGURE.Part6.LocalVisibilityGluing.SupportCovers
@@ -136,11 +139,24 @@ theorem check_plane (K : Type) [Field K] :
   SHIGURE.LocalVisibility.Examples.Sum.extra_faithful,
   SHIGURE.LocalVisibility.Examples.Sum.extra_visible,
   SHIGURE.LocalVisibility.Examples.Sum.extra_unique_gluing,
+  SHIGURE.LocalVisibility.OrbitExamples.identities,
+  SHIGURE.LocalVisibility.OrbitExamples.allowed,
+  SHIGURE.LocalVisibility.OrbitExamples.sound,
+  SHIGURE.LocalVisibility.OrbitExamples.evaluated,
+  SHIGURE.LocalVisibility.OrbitExamples.orbit_eq,
+  SHIGURE.LocalVisibility.OrbitExamples.fixed_visible,
+  SHIGURE.LocalVisibility.OrbitExamples.mixed_hidden,
+  SHIGURE.LocalVisibility.OrbitExamples.rejected,
   SHIGURE.LocalVisibility.visible_partial_iff,
   SHIGURE.LocalVisibility.ruleTargets,
   SHIGURE.LocalVisibility.mem_ruleTargets,
   SHIGURE.LocalVisibility.ruleTargets_subset,
   SHIGURE.LocalVisibility.visible_ruleTargets_iff,
+  SHIGURE.LocalVisibility.recordTarget,
+  SHIGURE.LocalVisibility.recordTarget_eq,
+  SHIGURE.LocalVisibility.recordOrbit,
+  SHIGURE.LocalVisibility.mem_recordOrbit,
+  SHIGURE.LocalVisibility.visible_recordOrbit_iff,
   SHIGURE.LocalVisibility.matrix_visible_iff,
   SHIGURE.LocalVisibility.matrix_ker_le_iff,
   SHIGURE.LocalVisibility.ker_le_of_row_le,
@@ -161,6 +177,16 @@ theorem check_plane (K : Type) [Field K] :
   SHIGURE.LocalVisibility.Examples.same_rows,
   SHIGURE.LocalVisibility.Examples.missing_direction,
   SHIGURE.LocalVisibility.Examples.no_columns,
+  SHIGURE.LocalVisibility.reached,
+  SHIGURE.LocalVisibility.reached_val,
+  SHIGURE.LocalVisibility.reached_surjective,
+  SHIGURE.LocalVisibility.visible_reached_iff,
+  SHIGURE.LocalVisibility.applications,
+  SHIGURE.LocalVisibility.mem_applications,
+  SHIGURE.LocalVisibility.ruleOrbit,
+  SHIGURE.LocalVisibility.mem_ruleOrbit,
+  SHIGURE.LocalVisibility.mem_ruleOrbit_of_sound,
+  SHIGURE.LocalVisibility.visible_ruleOrbit_iff,
   SHIGURE.LocalVisibility.Examples.ThirdPatch.patches,
   SHIGURE.LocalVisibility.Examples.ThirdPatch.rules,
   SHIGURE.LocalVisibility.Examples.ThirdPatch.inside,
