@@ -1,4 +1,4 @@
-import Formal.SHIGURE.Part6.RepairObservation.Linear.Equation
+import Formal.SHIGURE.Part6.RepairObservation.Linear.Evaluation
 import Mathlib.LinearAlgebra.Dual.Lemmas
 
 /-! # Impossibility detected by a linear functional
@@ -56,11 +56,11 @@ theorem all_zero_iff (n : V) :
   · intro h
     by_contra bad
     have hn : ¬ ({ E with b := 0 } : Correction R V H Y).Solvable n := by
-      rw [solvable_iff_mem, rhs, zero_add]
+      rw [solvable_iff_mem, E.homogeneous_rhs]
       exact bad
     obtain ⟨ψ, hψ, ne⟩ := (({ E with b := 0 } : Correction R V H Y).impossible_iff n).mp hn
     apply ne
-    rw [rhs, zero_add]
+    rw [E.homogeneous_rhs]
     exact h ψ hψ
   · rintro ⟨x, hx⟩ ψ hψ
     rw [← hx]

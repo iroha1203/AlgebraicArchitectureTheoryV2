@@ -53,7 +53,7 @@ def period (v : V) (z : Cycle E.complex 1) : R :=
 recovers the period of the obstruction. -/
 theorem period_eq (v : V) (z : Cycle E.complex 1) :
     E.period v z = z.val E.b + z.val (E.B v) := by
-  rw [period, E.cohomology_obstruction, pairing_class, E.closed_val, rhs, map_add]
+  rw [period, E.cohomology_obstruction, pairing_class, E.closed_val, E.rhs_apply, map_add]
 
 /-- Comparison with the permitted query indexed by an annihilator. -/
 theorem period_query (v : V) (ψ : Dual R Y) (h : ψ.comp E.D = 0) :
