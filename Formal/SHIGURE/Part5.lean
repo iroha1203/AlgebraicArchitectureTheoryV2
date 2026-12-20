@@ -1686,5 +1686,10 @@ import Formal.SHIGURE.Part5.Geometry.PlaneComparison
 import Formal.SHIGURE.Part5.Geometry.PlaneObstruction
 import Formal.SHIGURE.Part5.Geometry.PlanePoints
 import Formal.SHIGURE.Part5.Geometry.PlaneRealization
+import Formal.SHIGURE.Part5.Spectral.Unary
+import Formal.SHIGURE.Part5.Spectral.UnaryChange
+import Formal.SHIGURE.Part5.Spectral.UnaryNatural
+import Formal.SHIGURE.Part5.Spectral.UnarySections
+import Formal.SHIGURE.Part5.Spectral.UnaryTest
 
 /-! # 第V部　輸送・比較・診断 -/
