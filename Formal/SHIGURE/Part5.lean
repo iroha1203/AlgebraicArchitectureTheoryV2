@@ -1822,5 +1822,18 @@ import Formal.SHIGURE.Part5.Numbering.SwapGeometry
 import Formal.SHIGURE.Part5.Numbering.SwapProjector
 import Formal.SHIGURE.Part5.Numbering.SwapTest
 import Formal.SHIGURE.Part5.Numbering.SwapTwo
+import Formal.SHIGURE.Part5.Arithmetic.RepairAll
+import Formal.SHIGURE.Part5.Arithmetic.RepairFiber
+import Formal.SHIGURE.Part5.Arithmetic.RepairPrimitive
+import Formal.SHIGURE.Part5.Arithmetic.RepairRead
+import Formal.SHIGURE.Part5.Arithmetic.RepairSpecified
+import Formal.SHIGURE.Part5.Geometry.RootPartition
+import Formal.SHIGURE.Part5.Numbering.NumberDiscriminant
+import Formal.SHIGURE.Part5.Transport.AllLiftsConditional
+import Formal.SHIGURE.Part5.Transport.AllLiftsConditionalTest
+import Formal.SHIGURE.Part5.Transport.ApplyHolonomy
+import Formal.SHIGURE.Part5.Transport.MarkedFixed
+import Formal.SHIGURE.Part5.Transport.PartialTransport
+import Formal.SHIGURE.Part5.Transport.PartialTransportTest
 
 /-! # 第V部　輸送・比較・診断 -/
