@@ -15,6 +15,15 @@ namespace SHIGURE.Correction.Effective.Data
 
 open Matrix Smith Query Query.Decision Query.Enumeration LocalVisibility.Affine
 universe j
+
+/-- An immediate stop executes with zero budget for any replies, including
+those outside the image of the observation. -/
+private theorem execute_empty {I : Type*} {A : I → Type*} {Z : Type*}
+    {r : Rule A Z} {z : Z} (d : r [] = some (.inr z)) (y : ∀ i, A i) :
+    execute r y [] 0 = some z := by
+  have h : Runs (fun i (_ : Unit) => y i) r () [] [] z := .stop d
+  exact h.execute_eq (le_refl 0)
+
 variable {n p q k : ℕ} {J : Type j} [DecidableEq J] (P : Data ℤ n p q k) (O : Rows ℤ J n)
 
 local notation "Q" => (fun j (v : P.F) => O.ask j (Subtype.val v))
@@ -48,7 +57,7 @@ theorem no_anchor_programs (h : P.anchor integerStrategy = none) :
       have e : b = false := Bool.eq_false_iff.mpr fun ht =>
         bad ⟨_, x.property, dec.mp ht⟩
       subst b
-      exact ⟨r, rfl, fun _ => by rw [execute, runs_nil_iff.mp run]⟩
+      exact ⟨r, rfl, execute_empty (runs_nil_iff.mp run)⟩
   · cases g : P.solveIntegerNumerical O cols all with
     | inl pair =>
       obtain ⟨_, hv, _, _, sol, _⟩ := P.solveIntegerNumerical_negative O cols all g
@@ -61,7 +70,7 @@ theorem no_anchor_programs (h : P.anchor integerStrategy = none) :
       subst js
       obtain ⟨b, run, _, valid⟩ := P.solveIntegerNumerical_runs O cols all g x
       cases b with
-      | none => exact ⟨r, rfl, fun _ => by rw [execute, runs_nil_iff.mp run]⟩
+      | none => exact ⟨r, rfl, execute_empty (runs_nil_iff.mp run)⟩
       | some a => exact (bad ⟨_, x.property, a, valid⟩).elim
 
 end SHIGURE.Correction.Effective.Data
