@@ -483,6 +483,13 @@ import Formal.SHIGURE.Part6.PartialPresentations.TermEstimate
 import Formal.SHIGURE.Part6.PartialPresentations.UniqueSolution
 import Formal.SHIGURE.Part6.PartialPresentations.World
 import Formal.SHIGURE.Part6.PartialPresentations.WorldEquivalence
+import Formal.SHIGURE.Part6.RepairObservation.Linear.Complex
+import Formal.SHIGURE.Part6.RepairObservation.Linear.Diagonal
+import Formal.SHIGURE.Part6.RepairObservation.Linear.Equation
+import Formal.SHIGURE.Part6.RepairObservation.Linear.Evidence
+import Formal.SHIGURE.Part6.RepairObservation.Linear.Native
+import Formal.SHIGURE.Part6.RepairObservation.Linear.Period
+import Formal.SHIGURE.Part6.RepairObservation.Linear.Probes
 import Formal.SHIGURE.Part6.RepairObservation.Network.AffineFace
 import Formal.SHIGURE.Part6.RepairObservation.Network.AffinePath
 import Formal.SHIGURE.Part6.RepairObservation.Network.Conditional
