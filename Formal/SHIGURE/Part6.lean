@@ -467,6 +467,17 @@ import Formal.SHIGURE.Part6.OverwritePareto.Network.Replacement
 import Formal.SHIGURE.Part6.OverwritePareto.Network.System
 import Formal.SHIGURE.Part6.OverwritePareto.Network.Translation
 import Formal.SHIGURE.Part6.OverwritePareto.Network.TwoEdges
+import Formal.SHIGURE.Part6.OverwritePareto.Specified.Answers
+import Formal.SHIGURE.Part6.OverwritePareto.Specified.Comparison
+import Formal.SHIGURE.Part6.OverwritePareto.Specified.Costs
+import Formal.SHIGURE.Part6.OverwritePareto.Specified.Dual
+import Formal.SHIGURE.Part6.OverwritePareto.Specified.Examples
+import Formal.SHIGURE.Part6.OverwritePareto.Specified.Finite
+import Formal.SHIGURE.Part6.OverwritePareto.Specified.Impossible
+import Formal.SHIGURE.Part6.OverwritePareto.Specified.Input
+import Formal.SHIGURE.Part6.OverwritePareto.Specified.Kernel
+import Formal.SHIGURE.Part6.OverwritePareto.Specified.Matrix
+import Formal.SHIGURE.Part6.OverwritePareto.Specified.Network
 import Formal.SHIGURE.Part6.PartialPresentations.AffineCompletion
 import Formal.SHIGURE.Part6.PartialPresentations.AffineDecision
 import Formal.SHIGURE.Part6.PartialPresentations.AffineDeletion
