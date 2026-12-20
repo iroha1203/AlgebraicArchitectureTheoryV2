@@ -1659,5 +1659,12 @@ import Formal.SHIGURE.Part5.Geometry.CopyRealization
 import Formal.SHIGURE.Part5.Geometry.CopyStrata
 import Formal.SHIGURE.Part5.Geometry.CopyTerms
 import Formal.SHIGURE.Part5.Geometry.CopyTest
+import Formal.SHIGURE.Part5.Geometry.BettiBlock
+import Formal.SHIGURE.Part5.Geometry.BettiFinrank
+import Formal.SHIGURE.Part5.Geometry.BettiMinor
+import Formal.SHIGURE.Part5.Geometry.BettiOpen
+import Formal.SHIGURE.Part5.Geometry.BettiRank
+import Formal.SHIGURE.Part5.Geometry.BettiSpecialize
+import Formal.SHIGURE.Part5.Geometry.BettiTest
 
 /-! # 第V部　輸送・比較・診断 -/
