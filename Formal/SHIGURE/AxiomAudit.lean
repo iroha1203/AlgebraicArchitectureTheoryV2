@@ -515,6 +515,7 @@ import Formal.SHIGURE.AxiomAudit.Part6Decision
 import Formal.SHIGURE.AxiomAudit.Part6Coarsening
 import Formal.SHIGURE.AxiomAudit.Part6Families
 import Formal.SHIGURE.AxiomAudit.Part6Selection
+import Formal.SHIGURE.AxiomAudit.Part6Visibility
 
 /-! # SHIGURE kernel audit entry point
 
