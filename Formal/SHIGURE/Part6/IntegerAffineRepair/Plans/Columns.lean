@@ -29,6 +29,8 @@ universe j
 /-- Read from an already computed vector. -/
 private def readVector {n : ℕ} (v : Vector ℤ n) (i : Fin n) : ℤ := v[i]
 
+/-- For the stored directions in Theorem 21.25, reading back preserves
+all integer coordinates, also when the index type is empty. -/
 private theorem readVector_ofFn {n : ℕ} (v : Fin n → ℤ) : readVector (Vector.ofFn v) = v := by
   funext i
   simp [readVector]
@@ -37,6 +39,8 @@ private theorem readVector_ofFn {n : ℕ} (v : Fin n → ℤ) : readVector (Vect
 private def entries {l m : ℕ} (rows : Vector (Vector ℤ m) l) : Mat ℤ l m :=
   Matrix.of fun i j => rows[i][j]
 
+/-- In Theorem 21.25 storing the equations preserves the entire matrix
+passed to the elimination algorithm of Lemma 21.24. -/
 private theorem entries_eq {l m : ℕ} (A : Mat ℤ l m) :
     entries (Vector.ofFn fun i => Vector.ofFn (A i)) = A := by
   ext i j
@@ -46,6 +50,9 @@ private theorem entries_eq {l m : ℕ} (A : Mat ℤ l m) :
 private def applyNonzero {l m : ℕ} (V : Mat ℤ l m) (y : Fin m → ℤ) (i : Fin l) : ℤ :=
   ∑ j, if y j = 0 then 0 else V i j * y j
 
+/-- For the representative in Theorem 21.25, omitting a zero term
+preserves the change of coordinates of Lemma 21.24, independently
+of which coordinates are free. -/
 private theorem applyNonzero_eq {l m : ℕ} (V : Mat ℤ l m) (y : Fin m → ℤ) :
     applyNonzero V y = V *ᵥ y := by
   funext i
@@ -84,6 +91,9 @@ private def projectFree {l : ℕ} (A : Mat ℤ l (k + l))
   let x : Vector ℤ k := Vector.ofFn (headRows v)
   Vector.ofFn (P.T *ᵥ readVector x)
 
+/-- In the lattice test of Theorem 21.25 the auxiliary variables disappear
+under projection. Each retained column is the corresponding direction
+computed by the general test, in the same order. -/
 private theorem projectFree_eq (i) :
     readVector (P.projectFree (P.system O S) i) = (P.generators integerStrategy O S).col i := by
   let t := integerForm (P.system O S)
