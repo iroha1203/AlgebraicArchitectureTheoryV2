@@ -15,11 +15,11 @@ open CategoryTheory Diagnostic HomologicalComplex
 universe r t j
 
 /-- 定理20.14 で幅零の観測に含まれる支持部分集合は空集合だけ。 -/
-theorem only_empty (A : Set (C 0)) : A.ncard ≤ 0 ↔ A = ∅ :=
-  Nat.le_zero.trans (Set.ncard_eq_zero (Set.toFinite A))
+theorem only_empty (A : Set (C 0)) : A.encard ≤ 0 ↔ A = ∅ :=
+  nonpos_iff_eq_zero.trans Set.encard_eq_zero
 
 /-- 定理20.14 の幅零で使える十分 Law 族は実現ラベルを持たない族で尽くされる。 -/
-theorem only_empty_labels {L : Type} [Finite L] {W : L → Type t}
+theorem only_empty_labels {L : Type} {W : L → Type t}
     (D : ReadingData.{0,t,j} (Source 0) L W) (h : Sufficient D.value (read 0)) :
     Width (read 0) (read_surj 0) D 0 ↔ IsEmpty (Label D.value) :=
   width_zero_iff _ _ D h

@@ -23,7 +23,7 @@ variable (k : ℕ) (Λ : Type r) [Field Λ]
 /-- 幅 k の全範囲で両方の細い側の H¹ は零。 -/
 theorem small_zero (closed : Bool) (A : Bounded (C k) k) :
     Subsingleton (((fine closed A.val).cochains Λ).homology 1) := by
-  obtain ⟨i, hi⟩ := missing A.property
+  obtain ⟨i, hi⟩ := missing ((bounded_iff_ncard _ _).mp A.property)
   exact proper_zero Λ closed (fun h => hi (h.symm ▸ Set.mem_univ i))
 
 /-- 定理20.14 の幅 k の観測族の自然同型。左右両端の全包含制限とも可換。 -/

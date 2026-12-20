@@ -21,8 +21,14 @@ open CategoryTheory Diagnostic HomologicalComplex
 universe s u v w r
 noncomputable section
 
-/-- 定理20.14 の幅 k で読む支持部分集合。順序は包含。 -/
-abbrev Bounded (U : Type w) (k : ℕ) := {A : Set U // A.ncard ≤ k}
+/-- 定理20.14 の有限標的で読む k 元以下の支持部分集合。順序は包含。
+標的を一般化しても `Set.encard` によって無限の支持は入らない。 -/
+abbrev Bounded (U : Type w) (k : ℕ) := {A : Set U // A.encard ≤ k}
+
+/-- 有限標的での `Bounded` の所属条件は自然数の濃度による幅と同値。 -/
+theorem bounded_iff_ncard {U : Type w} [Finite U] (A : Set U) (k : ℕ) :
+    A.encard ≤ k ↔ A.ncard ≤ k :=
+  Set.encard_le_coe_iff_finite_ncard_le.trans (and_iff_right (Set.toFinite A))
 
 namespace Primitive
 
