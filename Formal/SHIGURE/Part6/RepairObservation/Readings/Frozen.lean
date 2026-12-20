@@ -112,4 +112,47 @@ theorem frozen_numerical :
     ((Diagonal.solvable F 0 0).mpr rfl)]
   exact right_hand_side_count
 
+/-- The two Boolean answers exchange validity off the soluble diagonal. -/
+theorem decision_pair :
+    (E₀).Decision (1,1) true ∧ ¬ (E₀).Decision (1,1) false ∧
+      (E₀).Decision (0,1) false ∧ ¬ (E₀).Decision (0,1) true := by
+  obtain ⟨good, bad, _⟩ := Diagonal.contrast F
+  exact ⟨((E₀).decide_true _).mpr good, fun h => ((E₀).decide_false _).mp h good,
+    ((E₀).decide_false _).mpr bad, fun h => bad (((E₀).decide_true _).mp h)⟩
+
+/-- The failure symbol is correct only at the second of these inputs. -/
+theorem failure_pair : ¬ (E₀).Valid (1,1) none ∧ (E₀).Valid (0,1) none := by
+  obtain ⟨good, bad, _⟩ := Diagonal.contrast F
+  exact ⟨fun h => ((E₀).valid_none _).mp h good, ((E₀).valid_none _).mpr bad⟩
+
+/-- The difference detects the obstruction but leaves a numerical
+ambiguity. Two coordinates remove it, and an empty family misses both. -/
+theorem covers_pair :
+    covers query ⊤ (E₀).direction {none} ∧ ¬ covers query ⊤ (E₀).direction ∅ ∧
+      covers query ⊤ (E₀).B {some false, some true} ∧ ¬ covers query ⊤ (E₀).B {none} := by
+  refine ⟨difference_works, ?_, two_cover, ?_⟩
+  · intro h
+    have he := (covers_iff _ _ _ _).mp h (0,1) Submodule.mem_top (by simp)
+    rw [Correction.direction_eq_zero, ← difference_kernel] at he
+    exact one_ne_zero ((sub_zero (1 : F)).symm.trans he)
+  · intro h
+    have enough := two_needed (s := {none}) h
+    simp at enough
+
+/-- Both sides of the decision and numerical selection tests on the
+actual observation images for these same query sets. -/
+theorem selection_pair :
+    Query.Selects (observe (ask Set.univ query) ({none} : Finset (Option Bool)))
+      (fun v => (E₀).Decision v.val) ∧
+    ¬ Query.Selects (observe (ask Set.univ query) (∅ : Finset (Option Bool)))
+      (fun v => (E₀).Decision v.val) ∧
+    Query.Selects (observe (ask Set.univ query) ({some false, some true} : Finset (Option Bool)))
+      (fun v => (E₀).Valid v.val) ∧
+    ¬ Query.Selects (observe (ask Set.univ query) ({none} : Finset (Option Bool)))
+      (fun v => (E₀).Valid v.val) := by
+  have dec := (E₀).decides_iff query whole (x := ⟨(1,1), trivial⟩) (Diagonal.contrast F).1
+  have num := (E₀).corrects_iff query whole (x := ⟨(1,1), trivial⟩) (Diagonal.contrast F).1
+  obtain ⟨d, nd, n, nn⟩ := covers_pair
+  exact ⟨(dec _).mpr d, fun h => nd ((dec _).mp h), (num _).mpr n, fun h => nn ((num _).mp h)⟩
+
 end SHIGURE.Ariadne.Network.Readings
