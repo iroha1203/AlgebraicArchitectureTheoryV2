@@ -510,6 +510,7 @@ import Formal.SHIGURE.AxiomAudit.Part6Coverage
 import Formal.SHIGURE.AxiomAudit.Part6Revision
 import Formal.SHIGURE.AxiomAudit.Part6RightHandSide
 import Formal.SHIGURE.AxiomAudit.Part6Provenance
+import Formal.SHIGURE.AxiomAudit.Part6Observations
 
 /-! # SHIGURE kernel audit entry point
 
