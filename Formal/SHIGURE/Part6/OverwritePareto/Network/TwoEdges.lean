@@ -84,7 +84,8 @@ def pathF : Path () () := Path.nil.cons false
 /-- The second path of length one. -/
 def pathG : Path () () := Path.nil.cons true
 
-/-- A finite presentation with the displayed faces and no higher constraints. -/
+/-- A presentation with faces indexed by `B` and no higher constraints.
+It is finite when `B` is finite, as in Examples 21.29 and 21.33. -/
 abbrev diagram {B : Type} (l r : B → Path () ()) : Cells.{0,0,0,0} Unit where
   F := B
   src _ := ()

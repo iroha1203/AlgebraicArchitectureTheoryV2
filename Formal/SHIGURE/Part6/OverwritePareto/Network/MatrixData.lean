@@ -105,8 +105,9 @@ theorem decode_single [DecidableEq E] (p : J ≃ E) (j : J) (a : R) :
   · have ne : p.symm e ≠ j := fun he => h (p.symm_apply_eq.mp he)
     rw [Pi.single_eq_of_ne ne, Pi.single_eq_of_ne h]
 
-/-- The ordered single vector in a block matrix is supported on exactly
-its original edge and state coordinate. -/
+/-- For the scalar columns in (21.19), decoding puts the coefficient at
+the edge and state coordinate named by the order. All other entries
+vanish, and a zero coefficient gives the zero vector. -/
 theorem blockOrder_single [DecidableEq E] [DecidableEq ι] (c : J ≃ E × ι)
     (j : J) (a : R) :
     (blockOrder R c).symm (Pi.single j a) =
