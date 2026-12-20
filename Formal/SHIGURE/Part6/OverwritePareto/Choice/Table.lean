@@ -44,7 +44,7 @@ variable {law : ∀ k, U → V k → Prop} {ks : List E}
 
 /-- Theorem 21.34(2). Compute an input representative and a common
 answer from a recorded history alone. -/
-def respond (d : SystemSolver law) (q : ∀ j, U → A j)
+def respond (d : SystemSolver U V) (q : ∀ j, U → A j)
     (us : List U) (ks : List E) (js : List J) (h : History A) :
     Option U × Option (Output V) :=
   let xs := fiberRows q us js h
@@ -52,7 +52,7 @@ def respond (d : SystemSolver law) (q : ∀ j, U → A j)
 
 /-- Theorem 21.34(2). Every actual history has a computed representative
 with the same observations, independently of the feasibility of repair. -/
-theorem representative (d : SystemSolver law) (rows : ∀ x, x ∈ us)
+theorem representative (d : SystemSolver U V) (rows : ∀ x, x ∈ us)
     (ks : List E) (js : List J) (x : U) :
     ∃ y, (respond d q us ks js (record q x js)).1 = some y ∧
       observe q (js.toFinset : Set J) x = observe q js.toFinset y := by
@@ -65,24 +65,24 @@ theorem representative (d : SystemSolver law) (rows : ∀ x, x ∈ us)
     rw [eq]
     exact List.mem_cons_self
 
-variable [Preorder E] {s : E} {d : SystemSolver law}
+variable [Preorder E] {s : E} {d : SystemSolver U V}
 
 /-- Theorem 21.34(2). A returned answer works on the entire observation
 fiber, including the representative and the actual input. -/
-theorem respond_some (rows : ∀ x, x ∈ us) (allowed : ∀ k, k ∈ ks ↔ k ≤ s)
+theorem respond_some (ok : SolvesSystems law d) (rows : ∀ x, x ∈ us) (allowed : ∀ k, k ∈ ks ↔ k ≤ s)
     {z : Output V} (e : (respond d q us ks js (record q x js)).2 = some z) :
     ∀ y, observe q (js.toFinset : Set J) x = observe q js.toFinset y → valid law s y z :=
-  fun y h => choose_some d allowed e y ((mem_fiberRows rows).mpr h)
+  fun y h => choose_some ok allowed e y ((mem_fiberRows rows).mpr h)
 
 /-- Theorem 21.34(2). A failing fiber has no valid common answer of
 either kind. A witness is an observation, with no need for a single
 pair of incompatible rows to explain the whole obstruction. -/
-theorem respond_none_iff (d : SystemSolver law) (rows : ∀ x, x ∈ us)
+theorem respond_none_iff (ok : SolvesSystems law d) (rows : ∀ x, x ∈ us)
     (allowed : ∀ k, k ∈ ks ↔ k ≤ s) :
     (respond d q us ks js (record q x js)).2 = none ↔
       ¬ ∃ z, ∀ y, observe q (js.toFinset : Set J) x = observe q js.toFinset y →
         valid law s y z := by
   change choose d ks (fiberRows q us js (record q x js)) = none ↔ _
-  simp only [choose_none_iff d allowed, mem_fiberRows rows]
+  simp only [choose_none_iff ok allowed, mem_fiberRows rows]
 
 end SHIGURE.Overwrite.Choice

@@ -127,6 +127,24 @@ theorem price_pair :
     have e := low.2 h ⟨by decide +kernel, le_rfl⟩
     exact (by decide +kernel : ¬ (2 : ℚ≥0) ≤ 0) e.1
 
+/-- A realized minimum and a realized nonminimum on the same table.
+The second price wastes a query on a scope with a constant reply. -/
+theorem minimal_pair :
+    Minimal (· ∈ attainable read target scopeCost (fun _ => 3)) (2, 0) ∧
+      (2, 3) ∈ attainable read target scopeCost (fun _ => 3) ∧
+      ¬ Minimal (· ∈ attainable read target scopeCost (fun _ => 3)) (2, 3) := by
+  have rows : ∀ s : Bool, s ∈ [false, true] := by decide
+  have cols : ∀ j : Unit, j ∈ [()] := by decide
+  exact ⟨(solves_test.frontier_prices rows cols scopeCost (fun _ => 3) (2, 0)).mp
+    (by decide +kernel), price_pair.2.2.1,
+    fun h => price_pair.2.1 ((minimal_iff_reduced _ _ _ _ _).mp h).1⟩
+
+/-- Check the filter on the original prices, before minimizing within
+the scope. The dominated price is removed and both tradeoffs survive. -/
+theorem filter_dominated :
+    frontier id [(2, 3), (0, 3), (2, 0)] = [(0, 3), (2, 0)] := by
+  decide +kernel
+
 /-- An input table on which every available question is constant. -/
 def hidden (_ : Unit) (_ : Bool) : Bool := false
 

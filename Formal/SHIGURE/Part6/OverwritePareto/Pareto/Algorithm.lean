@@ -23,8 +23,9 @@ universe u i w e z
 variable {U : Type u} {J : Type i} {A : J → Type w} {S : Type e} {Z : S → Type z}
 variable [DecidableEq J]
 
-/-- Theorem 21.34. Return a list of obstruction tests or all Pareto plans
-with a designated weighted minimizer. -/
+/-- Theorem 21.34. Return obstruction tests or plans covering every Pareto
+minimal price, with a designated weighted minimizer. The search keeps one
+least-cost schedule per feasible scope occurrence. -/
 def solve (oracle : Solver A Z) (w : S → ℚ≥0) (c : J → ℚ≥0)
     (scopes : List S) (cols : List J) (α β : ℚ≥0) :
     List (S × List J) ⊕ (List (Plan A Z) × Plan A Z) :=

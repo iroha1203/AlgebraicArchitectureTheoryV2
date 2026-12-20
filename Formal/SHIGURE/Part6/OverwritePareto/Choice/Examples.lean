@@ -60,16 +60,20 @@ theorem new_row :
   exact ⟨old, fresh, fun f => valid_none.mp (f _ none (valid_none.mpr old)) fresh⟩
 
 /-- A direct simultaneous test of the finite three-row law. -/
-def test : SystemSolver condition where
-  solve k xs :=
-    if ∀ x ∈ xs, x = some (flag k) then some (flag k) else none
+def test : SystemSolver (Option Bool) (fun _ : Finset Unit => Bool) :=
+  fun k xs => if ∀ x ∈ xs, x = some (flag k) then some (flag k) else none
+
+/-- The positive case computes exactly the simultaneous solution test. -/
+theorem test_spec : SolvesSystems condition test where
   none_iff k xs := by
+    rw [test]
     split
     · rename_i yes
       exact ⟨fun e => (nomatch e), fun h => (h ⟨flag k, fun x hx => ⟨yes x hx, rfl⟩⟩).elim⟩
     · rename_i no
       exact ⟨fun _ ⟨_, h⟩ => no (fun x hx => (h x hx).1), fun _ => rfl⟩
   sound k xs a h := by
+    rw [test] at h
     split at h
     · rename_i yes
       cases h
@@ -79,16 +83,25 @@ def test : SystemSolver condition where
 /-- On this singleton, neither a false rejection nor a flipped
 coefficient can be certified as a simultaneous equation solver. -/
 theorem solver_pair :
-    test.solve {()} [some true] = some true ∧
-    ¬ (∃ d : SystemSolver condition, d.solve {()} [some true] = none) ∧
-    ¬ (∃ d : SystemSolver condition, d.solve {()} [some true] = some false) := by
+    test {()} [some true] = some true ∧
+      ¬ (∃ d, SolvesSystems condition d ∧ d {()} [some true] = none) ∧
+      ¬ (∃ d, SolvesSystems condition d ∧ d {()} [some true] = some false) := by
   refine ⟨rfl, ?_, ?_⟩
-  · rintro ⟨d, h⟩
-    refine ((d.none_iff _ _).mp h) ⟨true, ?_⟩
+  · rintro ⟨d, ok, h⟩
+    refine ((ok.none_iff _ _).mp h) ⟨true, ?_⟩
     rw [List.forall_mem_singleton]
     exact condition_pair.1
-  · rintro ⟨d, h⟩
-    exact condition_pair.2.2 (d.sound _ _ _ h _ List.mem_cons_self)
+  · rintro ⟨d, ok, h⟩
+    exact condition_pair.2.2 (ok.sound _ _ _ h _ List.mem_cons_self)
+
+/-- Verify the same predicate directly on the actual test, a solver
+that rejects every system and one that returns the wrong bit. -/
+theorem systems_pair :
+    SolvesSystems condition test ∧
+      ¬ SolvesSystems condition (fun _ _ => none) ∧
+      ¬ SolvesSystems condition (fun _ _ => some false) :=
+  ⟨test_spec, fun h => solver_pair.2.1 ⟨_, h, rfl⟩,
+    fun h => solver_pair.2.2 ⟨_, h, rfl⟩⟩
 
 /-- The three input rows in a fixed order. -/
 def rows : List (Option Bool) := [some false, some true, none]
@@ -144,21 +157,21 @@ theorem scalar_pair :
 /-- Theorem 21.34(2). Each singleton admits a computed coefficient, but
 the stacked equations for inputs zero and one have no common solution. -/
 theorem scalar_solver :
-    (∀ x, (integerSolver scalar).solve () [x] = some (fun _ => x)) ∧
-      (integerSolver scalar).solve () [0, 1] = none := by
+    (∀ x, integerSolver scalar () [x] = some (fun _ => x)) ∧
+      integerSolver scalar () [0, 1] = none := by
   constructor
   · intro x
-    cases e : (integerSolver scalar).solve () [x] with
+    cases e : integerSolver scalar () [x] with
     | none =>
       apply False.elim
-      apply ((integerSolver scalar).none_iff () [x]).mp e
+      apply ((integerSolver_spec scalar).none_iff () [x]).mp e
       refine ⟨fun _ => x, ?_⟩
       rw [List.forall_mem_singleton, scalar_iff]
       rfl
     | some a =>
-      have h := (integerSolver scalar).sound () [x] a e x List.mem_cons_self
+      have h := (integerSolver_spec scalar).sound () [x] a e x List.mem_cons_self
       exact congrArg some ((scalar_iff x a).mp h)
-  · apply ((integerSolver scalar).none_iff () [0, 1]).mpr
+  · apply ((integerSolver_spec scalar).none_iff () [0, 1]).mpr
     rintro ⟨a, ha⟩
     have eq := (scalar_iff 0 a).mp (ha 0 List.mem_cons_self)
     exact scalar_pair.2 (eq ▸ ha 1 (by simp))

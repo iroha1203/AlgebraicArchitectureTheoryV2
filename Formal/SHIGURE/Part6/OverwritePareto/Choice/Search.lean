@@ -22,13 +22,13 @@ variable {law : ∀ k, U → V k → Prop} {q : ∀ j, U → A j}
 variable {us : List U} {ks : List E} {js : List J}
 
 /-- Theorem 21.34(2). Find an actual observation fiber having no common answer. -/
-def obstruction (d : SystemSolver law) (q : ∀ j, U → A j)
+def obstruction (d : SystemSolver U V) (q : ∀ j, U → A j)
     (us : List U) (ks : List E) (js : List J) : Option U :=
   us.find? fun x => (respond d q us ks js (record q x js)).2.isNone
 
 /-- Theorem 21.34(2). Build the requested procedure for every scope
 and schedule. The negative case is decided before the decoder is run. -/
-def solver (d : SystemSolver law) (q : ∀ j, U → A j) (us : List U)
+def solver (d : SystemSolver U V) (q : ∀ j, U → A j) (us : List U)
     (sets : S → List E) : Pareto.Solver A (fun _ : S => Output V) :=
   fun s js =>
     match obstruction d q us (sets s) js with
@@ -36,24 +36,24 @@ def solver (d : SystemSolver law) (q : ∀ j, U → A j) (us : List U)
     | none => some (fun h => (respond d q us (sets s) js h).2)
 
 /-- Rejection returns a particular input row whose fiber has no response. -/
-theorem solver_none_iff (d : SystemSolver law) (q : ∀ j, U → A j)
+theorem solver_none_iff (d : SystemSolver U V) (q : ∀ j, U → A j)
     (us : List U) (sets : S → List E) (s : S) (js : List J) :
     solver d q us sets s js = none ↔
       ∃ x, obstruction d q us (sets s) js = some x := by
   rw [solver]
   cases obstruction d q us (sets s) js <;> simp
 
-variable [Preorder E] {s : E} {d : SystemSolver law}
+variable [Preorder E] {s : E} {d : SystemSolver U V}
 
 /-- Theorem 21.34(2). The returned row witnesses a fiber for which
 each possible output fails on at least one row. -/
-theorem obstruction_some (rows : ∀ x, x ∈ us) (allowed : ∀ k, k ∈ ks ↔ k ≤ s)
+theorem obstruction_some (ok : SolvesSystems law d) (rows : ∀ x, x ∈ us) (allowed : ∀ k, k ∈ ks ↔ k ≤ s)
     {x : U} (e : obstruction d q us ks js = some x) :
     ∀ z, ∃ y, observe q (js.toFinset : Set J) x = observe q js.toFinset y ∧
       ¬ valid law s y z := by
   rw [obstruction] at e
   have bad := List.find?_some e
-  have h := (respond_none_iff d rows allowed).mp (Option.isNone_iff_eq_none.mp bad)
+  have h := (respond_none_iff ok rows allowed).mp (Option.isNone_iff_eq_none.mp bad)
   intro z
   by_contra hn
   apply h
@@ -62,7 +62,7 @@ theorem obstruction_some (rows : ∀ x, x ∈ us) (allowed : ∀ k, k ∈ ks ↔
   exact hn ⟨y, hy, hbad⟩
 
 /-- Theorem 21.34(2). A successful scan recognizes exactly static sufficiency. -/
-theorem obstruction_none_iff (d : SystemSolver law) (rows : ∀ x, x ∈ us)
+theorem obstruction_none_iff (ok : SolvesSystems law d) (rows : ∀ x, x ∈ us)
     (allowed : ∀ k, k ∈ ks ↔ k ≤ s) :
     obstruction d q us ks js = none ↔
       Selects (observe q (js.toFinset : Set J)) (valid law s) := by
@@ -70,16 +70,16 @@ theorem obstruction_none_iff (d : SystemSolver law) (rows : ∀ x, x ∈ us)
   constructor
   · intro h x
     by_contra hf
-    exact h x (rows x) (Option.isNone_iff_eq_none.mpr ((respond_none_iff d rows allowed).mpr hf))
+    exact h x (rows x) (Option.isNone_iff_eq_none.mpr ((respond_none_iff ok rows allowed).mpr hf))
   · intro h x _ he
-    exact (respond_none_iff d rows allowed).mp (Option.isNone_iff_eq_none.mp he) (h x)
+    exact (respond_none_iff ok rows allowed).mp (Option.isNone_iff_eq_none.mp he) (h x)
 
 variable {scope : S → E} {sets : S → List E} {a : S}
 variable {finish : History A → Option (Output V)}
 
 /-- Theorem 21.34(2). A successful decoder computes an actual matching
 representative and the same answer on every row of the observation fiber. -/
-theorem solver_some (rows : ∀ x, x ∈ us) (allowed : ∀ k, k ∈ sets a ↔ k ≤ scope a)
+theorem solver_some (ok : SolvesSystems law d) (rows : ∀ x, x ∈ us) (allowed : ∀ k, k ∈ sets a ↔ k ≤ scope a)
     (e : solver d q us sets a js = some finish) (x : U) :
     ∃ y z, respond d q us (sets a) js (record q x js) = (some y, some z) ∧
       observe q (js.toFinset : Set J) x = observe q js.toFinset y ∧
@@ -95,21 +95,21 @@ theorem solver_some (rows : ∀ x, x ∈ us) (allowed : ∀ k, k ∈ sets a ↔ 
     obtain ⟨y, hy, eq⟩ := representative (q := q) d rows (sets a) js x
     cases out : (respond d q us (sets a) js (record q x js)).2 with
     | none =>
-      have sel := (obstruction_none_iff d rows allowed).mp h
-      exact ((respond_none_iff d rows allowed).mp out ((selects_iff_common _ _).mp sel x)).elim
+      have sel := (obstruction_none_iff ok rows allowed).mp h
+      exact ((respond_none_iff ok rows allowed).mp out ((selects_iff_common _ _).mp sel x)).elim
     | some z =>
-      exact ⟨y, z, Prod.ext hy out, eq, out, respond_some rows allowed out⟩
+      exact ⟨y, z, Prod.ext hy out, eq, out, respond_some ok rows allowed out⟩
 
 /-- Theorem 21.34(2). This finite fiber algorithm meets the complete
 decision and construction contract of the Pareto search. -/
-theorem solves (d : SystemSolver law) (q : ∀ j, U → A j) (rows : ∀ x, x ∈ us)
+theorem solves (ok : SolvesSystems law d) (q : ∀ j, U → A j) (rows : ∀ x, x ∈ us)
     (allowed : ∀ a k, k ∈ sets a ↔ k ≤ scope a) :
     Pareto.Solves q (fun a => valid law (scope a)) (solver d q us sets) where
   none_iff a js := by
-    rw [← obstruction_none_iff d rows (allowed a), solver_none_iff]
+    rw [← obstruction_none_iff ok rows (allowed a), solver_none_iff]
     cases obstruction d q us (sets a) js <;> simp
   sound a js finish e x := by
-    obtain ⟨_, z, _, _, out, ok⟩ := solver_some rows (allowed a) e x
-    exact ⟨z, out, ok x rfl⟩
+    obtain ⟨_, z, _, _, out, hz⟩ := solver_some ok rows (allowed a) e x
+    exact ⟨z, out, hz x rfl⟩
 
 end SHIGURE.Overwrite.Choice

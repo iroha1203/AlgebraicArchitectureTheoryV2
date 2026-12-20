@@ -86,12 +86,15 @@ theorem stack_iff (k : E) (xs : List U) (a : Fin (T.cols k) → R) :
 
 variable [IsDomain R] [DecidableEq R]
 
-/-- Theorem 21.34(2). Direct reduction of the stacked matrix meets both
-parts of the simultaneous solver specification. -/
-def simultaneous (D : Strategy R) : SystemSolver T.law where
-  solve k xs := (D.reduce (T.stack k xs)).solve (T.target k xs)
+/-- Theorem 21.34(2). Reduce the full stacked matrix once for this list. -/
+def simultaneous (D : Strategy R) : SystemSolver U (fun k => Fin (T.cols k) → R) :=
+  fun k xs => (D.reduce (T.stack k xs)).solve (T.target k xs)
+
+/-- Both tests of exactness follow from the row equations and the
+reduction of their common matrix. -/
+theorem simultaneous_spec (D : Strategy R) : SolvesSystems T.law (T.simultaneous D) where
   none_iff k xs := by
-    rw [Form.solve_none_iff]
+    rw [simultaneous, Form.solve_none_iff]
     exact not_congr (exists_congr (T.stack_iff k xs))
   sound k xs a h :=
     (T.stack_iff k xs a).mp ((D.reduce (T.stack k xs)).solve_some _ h)
@@ -99,11 +102,21 @@ def simultaneous (D : Strategy R) : SystemSolver T.law where
 end Equations
 
 /-- Theorem 21.34(2). The integer solver uses the Smith reduction of Lemma 21.24. -/
-def integerSolver (T : Equations U E ℤ) : SystemSolver T.law :=
+def integerSolver (T : Equations U E ℤ) : SystemSolver U (fun k => Fin (T.cols k) → ℤ) :=
   T.simultaneous integerStrategy
 
+/-- Theorem 21.34(2). The integer test is sound and complete on every list. -/
+theorem integerSolver_spec (T : Equations U E ℤ) : SolvesSystems T.law (integerSolver T) :=
+  T.simultaneous_spec integerStrategy
+
 /-- Theorem 21.34(2). Over an effective field use the elimination of Lemma 19.6. -/
-def fieldSolver [Field R] [DecidableEq R] (T : Equations U E R) : SystemSolver T.law :=
+def fieldSolver [Field R] [DecidableEq R] (T : Equations U E R) :
+    SystemSolver U (fun k => Fin (T.cols k) → R) :=
   T.simultaneous (fieldStrategy R)
+
+/-- Theorem 21.34(2). The field computation decides the original simultaneous system. -/
+theorem fieldSolver_spec [Field R] [DecidableEq R] (T : Equations U E R) :
+    SolvesSystems T.law (fieldSolver T) :=
+  T.simultaneous_spec (fieldStrategy R)
 
 end SHIGURE.Overwrite.Choice
