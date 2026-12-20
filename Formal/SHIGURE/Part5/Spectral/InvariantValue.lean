@@ -23,7 +23,7 @@ variable {S : Scheme.{u}} {G : Grp (Over S)} {X : Over S} (a : RightSchemeAction
   (hi : a.action.left ≫ h = (fst X G.X).left ≫ h)
 
 include hi in
-/-- 定理D.8 の不変な読み出しは、任意の同変 torsor 上で試験スキームから一意に降りる。 -/
+/-- 定理D.8 の不変な読み出しは、任意の同変 torsor の全空間から試験スキームへ一意に降りる。 -/
 theorem existsUnique_value (Q : QuotientObject a T) :
     ∃! d : T ⟶ Z, Q.torsor.total.hom ≫ d = Q.map.left ≫ h := by
   obtain ⟨C, ht⟩ := Q.torsor.locallyTrivial

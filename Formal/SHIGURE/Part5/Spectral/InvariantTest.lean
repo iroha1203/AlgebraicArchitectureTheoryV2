@@ -6,7 +6,7 @@ import Formal.SHIGURE.Part2.Quotient.RankOneEquationExamples
 
 ## Implementation notes
 
-作用を自明に固定し、係数基底から二点のスキームに向かう射を二本取る。
+作用を自明に固定し、Spec ℤ の二つのコピーの直和への各成分の包含を取る。
 正則 torsor の単位切断で読み出しを復元できるため、二つの値の混同を検出できる。
 -/
 
