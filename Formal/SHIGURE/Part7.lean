@@ -43,8 +43,13 @@ import Formal.SHIGURE.Part7.FiniteDetermination.RepairStored
 import Formal.SHIGURE.Part7.FiniteDetermination.RootLocalization
 import Formal.SHIGURE.Part7.FiniteDetermination.RootReading
 import Formal.SHIGURE.Part7.FiniteDetermination.RootTests
+import Formal.SHIGURE.Part7.FiniteDetermination.UnaryPowers
 import Formal.SHIGURE.Part7.LocalReconstruction.ConstantValues
+import Formal.SHIGURE.Part7.LocalReconstruction.EquivalenceComparisons
+import Formal.SHIGURE.Part7.LocalReconstruction.EquivalenceFamilies
+import Formal.SHIGURE.Part7.LocalReconstruction.EquivalenceTotalMaps
 import Formal.SHIGURE.Part7.LocalReconstruction.ExpandedSignatures
+import Formal.SHIGURE.Part7.LocalReconstruction.FamilyComparisons
 import Formal.SHIGURE.Part7.LocalReconstruction.FiniteSamples
 import Formal.SHIGURE.Part7.LocalReconstruction.FiniteTables
 import Formal.SHIGURE.Part7.LocalReconstruction.FixedReconstruction
@@ -54,6 +59,7 @@ import Formal.SHIGURE.Part7.LocalReconstruction.LensReconstruction
 import Formal.SHIGURE.Part7.LocalReconstruction.LocalExamples
 import Formal.SHIGURE.Part7.LocalReconstruction.LocalMaps
 import Formal.SHIGURE.Part7.LocalReconstruction.LocalObjects
+import Formal.SHIGURE.Part7.LocalReconstruction.LocalTheorySemantics
 import Formal.SHIGURE.Part7.LocalReconstruction.MixedTables
 import Formal.SHIGURE.Part7.LocalReconstruction.ModuleGraphBaseChange
 import Formal.SHIGURE.Part7.LocalReconstruction.ModuleGraphCoherence
@@ -65,6 +71,7 @@ import Formal.SHIGURE.Part7.LocalReconstruction.ModuleGraphs
 import Formal.SHIGURE.Part7.LocalReconstruction.MultilinearGraphs
 import Formal.SHIGURE.Part7.LocalReconstruction.NamedChoice
 import Formal.SHIGURE.Part7.LocalReconstruction.NativeReconstruction
+import Formal.SHIGURE.Part7.LocalReconstruction.OrdinaryTotalIso
 import Formal.SHIGURE.Part7.LocalReconstruction.ParallelFragments
 import Formal.SHIGURE.Part7.LocalReconstruction.PartialChange
 import Formal.SHIGURE.Part7.LocalReconstruction.PartialTables
@@ -77,6 +84,7 @@ import Formal.SHIGURE.Part7.LocalReconstruction.ReadingFunctor
 import Formal.SHIGURE.Part7.LocalReconstruction.ReadingLaws
 import Formal.SHIGURE.Part7.LocalReconstruction.ReadingTransport
 import Formal.SHIGURE.Part7.LocalReconstruction.Restrictions
+import Formal.SHIGURE.Part7.LocalReconstruction.SetFamilyComparisons
 import Formal.SHIGURE.Part7.LocalReconstruction.SubmoduleChange
 import Formal.SHIGURE.Part7.LocalReconstruction.SubmoduleCoherence
 import Formal.SHIGURE.Part7.LocalReconstruction.SubmoduleComparison
@@ -101,6 +109,9 @@ import Formal.SHIGURE.Part7.LocalReconstruction.TensorGraphQuotientCoherence
 import Formal.SHIGURE.Part7.LocalReconstruction.TensorGraphRestrictions
 import Formal.SHIGURE.Part7.LocalReconstruction.TensorGraphTransport
 import Formal.SHIGURE.Part7.LocalReconstruction.TensorSubmoduleChange
+import Formal.SHIGURE.Part7.LocalReconstruction.TotalReading
+import Formal.SHIGURE.Part7.LocalReconstruction.TotalReadingExamples
+import Formal.SHIGURE.Part7.LocalReconstruction.TranslationEvaluation
 import Formal.SHIGURE.Part7.MinimalRealizationHankel.HankelExamples
 import Formal.SHIGURE.Part7.MinimalRealizationHankel.HankelFactors
 import Formal.SHIGURE.Part7.MinimalRealizationHankel.HankelTables
