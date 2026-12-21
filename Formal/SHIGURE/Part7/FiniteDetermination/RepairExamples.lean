@@ -26,23 +26,31 @@ theorem field_advance_finishes (A : Mat K (m+1) (n+1)) (h : A 0 0 = 1) :
   | inl s => exact ⟨s, rfl⟩
   | inr t => exact False.elim t.spec.2
 
+/-- A nonzero rectangular input has an initial pivot and the remaining rank
+is the rank of its reduced block. This is the nonempty equation for the
+field reduction in Theorem 23.2. -/
+theorem fieldForm_rank_step (A : Mat K (m+1) (n+1)) (hne : A ≠ 0) :
+    ∃ B : Mat K m n, (fieldForm A).diag.rank = (fieldForm B).diag.rank + 1 := by
+  change ∃ B : Mat K m n, ((fieldStrategy K).reduce A).diag.rank =
+    (fieldForm B).diag.rank + 1
+  rw [Strategy.reduce.eq_3]
+  split
+  · rename_i h _
+    exact (hne (Matrix.ext h)).elim
+  · rename_i x _
+    let r := (fieldStrategy K).toArithmetic.start A x.val.1 x.val.2 x.property
+    let s := (fieldStrategy K).isolate r.mat r.spec
+    exact ⟨s.rest, rfl⟩
+
 /-- Each nonzero pivot in the actual reduction consumes one row and one column.
 The smaller recursive call preserves precisely the number of free parameters. -/
 theorem field_pivot_step (A : Mat K (m+1) (n+1)) (hne : A ≠ 0) :
     ∃ B : Mat K m n, (fieldForm A).diag.rank = (fieldForm B).diag.rank + 1 ∧
       nullity A = nullity B := by
-  have h : ∃ B : Mat K m n, (fieldForm A).diag.rank = (fieldForm B).diag.rank + 1 := by
-    unfold fieldForm
-    rw [Strategy.reduce]
-    split
-    · rename_i h _
-      exact (hne (Matrix.ext h)).elim
-    · rename_i x _
-      let r := (fieldStrategy K).toArithmetic.start A x.val.1 x.val.2 x.property
-      let s := (fieldStrategy K).isolate r.mat r.spec
-      exact ⟨s.rest, rfl⟩
-  obtain ⟨B, hr⟩ := h
-  exact ⟨B, hr, by rw [nullity, nullity, hr, Nat.succ_sub_succ_eq_sub]⟩
+  obtain ⟨B, hr⟩ := fieldForm_rank_step A hne
+  refine ⟨B, hr, ?_⟩
+  change n + 1 - (fieldForm A).diag.rank = n - (fieldForm B).diag.rank
+  rw [hr, Nat.succ_sub_succ_eq_sub]
 
 end SHIGURE.RepairMatrices
 

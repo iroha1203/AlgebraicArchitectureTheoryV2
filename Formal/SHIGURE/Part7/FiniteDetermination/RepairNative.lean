@@ -56,7 +56,8 @@ Other conclusions accept the signed face coordinates directly, without a chart o
 theorem repair_matrix_demand {np : ℕ} (g : P ≃ₗ[k] (Fin np → k)) :
     y (R) = y (F.baseTerm L k (fixed 0)) + coordinateMatrix g y (F.inputMap L k C fixed aff) *ᵥ
       g v := by
-  rw [coordinateMatrix_encode, rhs, map_add]
+  rw [coordinateMatrix_encode]
+  exact map_add y (F.baseTerm L k (fixed 0)) (F.inputMap L k C fixed aff v)
 
 local notation "M" => F.repairSystem L k lin S a c z b y
 
