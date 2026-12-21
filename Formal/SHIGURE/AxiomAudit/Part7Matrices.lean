@@ -1,5 +1,6 @@
 import Formal.SHIGURE.AssertStandardAxioms
 import Formal.SHIGURE.Part7.FiniteDetermination.RepairAction
+import Formal.SHIGURE.Part7.FiniteDetermination.RepairActualPair
 import Formal.SHIGURE.Part7.FiniteDetermination.RepairAlgorithm
 import Formal.SHIGURE.Part7.FiniteDetermination.RepairBases
 import Formal.SHIGURE.Part7.FiniteDetermination.RepairCertificateTests
@@ -37,6 +38,7 @@ theorem check_rational_failure :
   SHIGURE.RepairMatrices.actionEquivalence_label,
   SHIGURE.RepairMatrices.stabilizerEquiv,
   SHIGURE.RepairMatrices.stabilizerEquiv_label,
+  SHIGURE.Ariadne.Network.Tests.repair_matrix_actual_pair,
   SHIGURE.RepairMatrices.System.table,
   SHIGURE.RepairMatrices.System.run,
   SHIGURE.RepairMatrices.System.run_left,
@@ -112,6 +114,7 @@ theorem check_rational_failure :
   SHIGURE.Ariadne.InputFamily.repair_matrix_chain,
   SHIGURE.Ariadne.InputFamily.repair_matrix_labels,
   SHIGURE.RepairMatrices.field_advance_finishes,
+  SHIGURE.RepairMatrices.fieldForm_rank_step,
   SHIGURE.RepairMatrices.field_pivot_step,
   SHIGURE.RepairMatrices.Test.computed_demands,
   SHIGURE.RepairMatrices.Test.computed_labels,

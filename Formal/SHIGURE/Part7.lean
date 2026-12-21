@@ -24,6 +24,7 @@ import Formal.SHIGURE.Part7.FiniteDetermination.InfiniteRoots
 import Formal.SHIGURE.Part7.FiniteDetermination.LensDetermination
 import Formal.SHIGURE.Part7.FiniteDetermination.ProductLensReading
 import Formal.SHIGURE.Part7.FiniteDetermination.RepairAction
+import Formal.SHIGURE.Part7.FiniteDetermination.RepairActualPair
 import Formal.SHIGURE.Part7.FiniteDetermination.RepairAlgorithm
 import Formal.SHIGURE.Part7.FiniteDetermination.RepairBases
 import Formal.SHIGURE.Part7.FiniteDetermination.RepairCertificateTests
