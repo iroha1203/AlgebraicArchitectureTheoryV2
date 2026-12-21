@@ -91,6 +91,7 @@ theorem check_guard (B : ℕ) :
   SHIGURE.PolynomialDynamics.safety_base_change,
   SHIGURE.PolynomialDynamics.SquareZero.scheme_eq,
   SHIGURE.PolynomialDynamics.SquareZero.epsilon_test,
+  SHIGURE.PolynomialDynamics.SquareZero.scheme_example_iff,
   SHIGURE.PolynomialDynamics.SquareZero.field_scheme_example,
   SHIGURE.PolynomialDynamics.quotient_factor_iff,
   SHIGURE.PolynomialDynamics.wordPoint_iff,
