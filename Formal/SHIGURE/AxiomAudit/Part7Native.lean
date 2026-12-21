@@ -1,6 +1,7 @@
 import Formal.SHIGURE.AssertStandardAxioms
 import Formal.SHIGURE.Part7.LocalReconstruction.ConstantValues
 import Formal.SHIGURE.Part7.LocalReconstruction.ExpandedSignatures
+import Formal.SHIGURE.Part7.LocalReconstruction.FiniteSamples
 import Formal.SHIGURE.Part7.LocalReconstruction.FiniteTables
 import Formal.SHIGURE.Part7.LocalReconstruction.FixedReconstruction
 import Formal.SHIGURE.Part7.LocalReconstruction.FragmentReconstruction
@@ -11,6 +12,7 @@ import Formal.SHIGURE.Part7.LocalReconstruction.LocalMaps
 import Formal.SHIGURE.Part7.LocalReconstruction.LocalObjects
 import Formal.SHIGURE.Part7.LocalReconstruction.NamedChoice
 import Formal.SHIGURE.Part7.LocalReconstruction.NativeReconstruction
+import Formal.SHIGURE.Part7.LocalReconstruction.ParallelFragments
 import Formal.SHIGURE.Part7.LocalReconstruction.PrimitiveTables
 import Formal.SHIGURE.Part7.LocalReconstruction.ProtocolReconstruction
 import Formal.SHIGURE.Part7.LocalReconstruction.Restrictions
@@ -48,6 +50,12 @@ theorem check_named_choice :
   SHIGURE.Reconstruction.Fixed.named_choice,
   SHIGURE.Reconstruction.Fixed.named_total,
   SHIGURE.Reconstruction.Fixed.observation,
+  SHIGURE.Reconstruction.Samples.turn,
+  SHIGURE.Reconstruction.Samples.inside,
+  SHIGURE.Reconstruction.Samples.middle,
+  SHIGURE.Reconstruction.Samples.lens,
+  SHIGURE.Reconstruction.Samples.exchange,
+  SHIGURE.Reconstruction.Samples.missed_state,
   SHIGURE.Reconstruction.Tables.value,
   SHIGURE.Reconstruction.Tables.value_eq,
   SHIGURE.Reconstruction.Tables.ext,
@@ -88,6 +96,7 @@ theorem check_named_choice :
   SHIGURE.Reconstruction.Stages.stageIso,
   SHIGURE.Reconstruction.Stages.diagram,
   SHIGURE.Reconstruction.Stages.transition,
+  SHIGURE.Reconstruction.Stages.parallel,
   SHIGURE.Reconstruction.Stages.diagramIso,
   SHIGURE.Reconstruction.Stages.cone,
   SHIGURE.Reconstruction.Stages.limit,
@@ -95,6 +104,7 @@ theorem check_named_choice :
   SHIGURE.Reconstruction.Stages.comparison_at,
   SHIGURE.Reconstruction.Stages.homEquiv,
   SHIGURE.Reconstruction.Stages.homEquiv_apply,
+  SHIGURE.Reconstruction.Stages.orderLimit,
   SHIGURE.Reconstruction.GraphExamples.signature,
   SHIGURE.Reconstruction.GraphExamples.theory,
   SHIGURE.Reconstruction.GraphExamples.data,
@@ -193,6 +203,8 @@ theorem check_named_choice :
   SHIGURE.Reconstruction.LocalModel.separation,
   SHIGURE.Reconstruction.LocalModel.extension,
   SHIGURE.Reconstruction.LocalModel.unique_model,
+  SHIGURE.Reconstruction.Stages.parallel_test,
+  SHIGURE.Reconstruction.Stages.recovery_test,
   SHIGURE.Reconstruction.Slot.Value,
   SHIGURE.Reconstruction.Primitive,
   SHIGURE.Reconstruction.Primitive.relation,
