@@ -17,6 +17,8 @@ theorem check_unattained :
   ⟨distance_eq_zero, not_attained⟩
 
 #shigure_assert_standard_axioms_of [
+  SHIGURE.AdmissiblePathsCosts.costOrderIso,
+  SHIGURE.AdmissiblePathsCosts.costOrderIso_apply,
   SHIGURE.AdmissiblePathsCosts.StepCost,
   SHIGURE.AdmissiblePathsCosts.ofInvariant,
   SHIGURE.AdmissiblePathsCosts.comparison_cost,
