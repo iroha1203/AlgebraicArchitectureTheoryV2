@@ -555,6 +555,7 @@ import Formal.SHIGURE.AxiomAudit.Part7Syntax
 import Formal.SHIGURE.AxiomAudit.Part7Artin
 import Formal.SHIGURE.AxiomAudit.Part7Colimit
 import Formal.SHIGURE.AxiomAudit.Part7Bound
+import Formal.SHIGURE.AxiomAudit.Part7Safety
 
 /-! # SHIGURE kernel audit entry point
 
