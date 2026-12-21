@@ -1,5 +1,9 @@
+import Formal.SHIGURE.Part7.ChangePathsCosts.AdmissiblePathsCosts
 import Formal.SHIGURE.Part7.ChangePathsCosts.FiniteGraphOptimization
 import Formal.SHIGURE.Part7.ChangePathsCosts.FiniteGraphOptimizationExamples
+import Formal.SHIGURE.Part7.ChangePathsCosts.LoopAction
+import Formal.SHIGURE.Part7.ChangePathsCosts.LoopCohomology
+import Formal.SHIGURE.Part7.ChangePathsCosts.LoopCoordinates
 import Formal.SHIGURE.Part7.ChangePathsCosts.NamedConnectionConsequences
 import Formal.SHIGURE.Part7.ChangePathsCosts.NamedConnectionMigration
 import Formal.SHIGURE.Part7.ChangePathsCosts.NamedConnectionSearch
