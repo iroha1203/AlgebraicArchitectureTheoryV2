@@ -93,11 +93,15 @@ def assembleMap (f : A ⟶ B) : A.assemble ⟶ B.assemble where
 def readMap (f : A.assemble ⟶ B.assemble) : A ⟶ B where
   onSort s := Local.graph (A := A.carrier s) (B := B.carrier s) (f.onSort s)
   total i x := by
-    simp only [Local.graph, value_ofFun]
-    exact f.preservesTotal i x
+    rw [Local.graph_apply]
+    exact (f.preservesTotal i x).trans (congrArg (value (B.total i).val)
+      (funext fun j => (Local.graph_apply (A := A.carrier j.1) (B := B.carrier j.1)
+        (f.onSort j.1) (x j)).symm))
   quantity q x := by
-    simp only [Local.graph, value_ofFun]
-    exact f.preservesQuantity q x
+    rw [Local.graph_apply]
+    exact (f.preservesQuantity q x).trans (congrArg (value (B.quantity q).val)
+      (funext fun j => (Local.graph_apply (A := A.carrier j.1) (B := B.carrier j.1)
+        (f.onSort j.1) (x j)).symm))
 
 /-- Recover each comparison exactly, without identifying different maps on a kernel. -/
 def homEquiv (A B : Object R σ) : (A ⟶ B) ≃ (A.assemble ⟶ B.assemble) where

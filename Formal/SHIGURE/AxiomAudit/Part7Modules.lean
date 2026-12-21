@@ -51,6 +51,7 @@ theorem check_named_quantity :
   SHIGURE.Reconstruction.ModuleGraphs.Local.linear,
   SHIGURE.Reconstruction.ModuleGraphs.Local.graph,
   SHIGURE.Reconstruction.ModuleGraphs.Local.linear_graph,
+  SHIGURE.Reconstruction.ModuleGraphs.Local.graph_apply,
   SHIGURE.Reconstruction.ModuleGraphs.Local.graph_linear,
   SHIGURE.Reconstruction.ModuleGraphs.Local.linear_iff,
   SHIGURE.Reconstruction.ModuleGraphs.Local.homEquiv,

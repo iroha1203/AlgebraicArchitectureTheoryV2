@@ -92,6 +92,11 @@ def graph (f : A.assemble →ₗ[R] B.assemble) : A ⟶ B :=
     linear (graph (A := A) (B := B) f) = f :=
   LinearMap.ext fun x => value_ofFun f x
 
+/-- Evaluate a linear map's graph at a carrier element, removing the graph constructor. -/
+theorem graph_apply (f : A.assemble →ₗ[R] B.assemble) (x : A.carrier) :
+    value (graph (A := A) (B := B) f).val x = f x :=
+  DFunLike.congr_fun (linear_graph (A := A) (B := B) f) x
+
 /-- Reading the assembled comparison recovers all its finite graph entries. -/
 @[simp] theorem graph_linear (f : A ⟶ B) : graph (linear f) = f :=
   Subtype.ext (ofFun_value f.val)
