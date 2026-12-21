@@ -537,6 +537,7 @@ import Formal.SHIGURE.Part3
 import Formal.SHIGURE.Part4
 import Formal.SHIGURE.Part5
 import Formal.SHIGURE.Part6
+import Formal.SHIGURE.Part7
 
 /-! # SHIGURE
 
