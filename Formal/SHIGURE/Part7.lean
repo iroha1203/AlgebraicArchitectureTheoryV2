@@ -1,3 +1,7 @@
+import Formal.SHIGURE.Part7.FiniteDetermination.GraphFiniteDetermination
+import Formal.SHIGURE.Part7.FiniteDetermination.GraphFiniteExtension
+import Formal.SHIGURE.Part7.FiniteDetermination.LensDetermination
+import Formal.SHIGURE.Part7.FiniteDetermination.ProductLensReading
 import Formal.SHIGURE.Part7.LocalReconstruction.ConstantValues
 import Formal.SHIGURE.Part7.LocalReconstruction.ExpandedSignatures
 import Formal.SHIGURE.Part7.LocalReconstruction.FiniteSamples
