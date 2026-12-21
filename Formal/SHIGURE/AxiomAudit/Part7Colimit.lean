@@ -1,0 +1,128 @@
+import Formal.SHIGURE.AssertStandardAxioms
+import Formal.SHIGURE.Part7.FiniteDetermination.InfiniteRoots
+import Formal.SHIGURE.Part7.FiniteDetermination.RootLocalization
+import Formal.SHIGURE.Part7.FiniteDetermination.RootReading
+import Formal.SHIGURE.Part7.FiniteDetermination.RootTests
+
+/-! # Kernel audit for indistinguishable Artin tests in the infinite presentation (Example 23.5) -/
+
+namespace SHIGURE.AxiomAudit.Part7Colimit
+
+open InfiniteRoots
+
+/-- The quotient kills the first root and retains a nonzero square-zero second root. -/
+theorem check_quotient (k : Type) [Field k] :
+    impose k (t k 0) = 0 ∧ impose k (t k 1) ≠ 0 ∧ impose k (t k 1) ^ 2 = 0 :=
+  ⟨impose_zero k, quotient_nilpotent k⟩
+
+#shigure_assert_standard_axioms_of [
+  SHIGURE.InfiniteRoots.changeStage,
+  SHIGURE.InfiniteRoots.changeStage_succ,
+  SHIGURE.InfiniteRoots.changeStage_injective,
+  SHIGURE.InfiniteRoots.directed,
+  SHIGURE.InfiniteRoots.Limit,
+  SHIGURE.InfiniteRoots.leg,
+  SHIGURE.InfiniteRoots.leg_change,
+  SHIGURE.InfiniteRoots.leg_injective,
+  SHIGURE.InfiniteRoots.algebra,
+  SHIGURE.InfiniteRoots.leg_C,
+  SHIGURE.InfiniteRoots.stage,
+  SHIGURE.InfiniteRoots.exists_stage,
+  SHIGURE.InfiniteRoots.common_stage,
+  SHIGURE.InfiniteRoots.domain,
+  SHIGURE.InfiniteRoots.coordinate,
+  SHIGURE.InfiniteRoots.coordinate_ne_zero,
+  SHIGURE.InfiniteRoots.coordinate_at,
+  SHIGURE.InfiniteRoots.coordinate_square,
+  SHIGURE.InfiniteRoots.iterate,
+  SHIGURE.InfiniteRoots.stage_evaluation,
+  SHIGURE.InfiniteRoots.evaluate,
+  SHIGURE.InfiniteRoots.evaluate_stage,
+  SHIGURE.InfiniteRoots.hom_ext,
+  SHIGURE.InfiniteRoots.presentationEquiv,
+  SHIGURE.InfiniteRoots.origin,
+  SHIGURE.InfiniteRoots.origin_stage,
+  SHIGURE.InfiniteRoots.origin_coordinate,
+  SHIGURE.InfiniteRoots.originIdeal,
+  SHIGURE.InfiniteRoots.origin_ker,
+  SHIGURE.InfiniteRoots.originIdeal_maximal,
+  SHIGURE.InfiniteRoots.Local,
+  SHIGURE.InfiniteRoots.atOrigin,
+  SHIGURE.InfiniteRoots.local_domain,
+  SHIGURE.InfiniteRoots.atOrigin_injective,
+  SHIGURE.InfiniteRoots.origin_unit,
+  SHIGURE.InfiniteRoots.residue,
+  SHIGURE.InfiniteRoots.residue_atOrigin,
+  SHIGURE.InfiniteRoots.t,
+  SHIGURE.InfiniteRoots.t_ne_zero,
+  SHIGURE.InfiniteRoots.t_square,
+  SHIGURE.InfiniteRoots.residue_t,
+  SHIGURE.InfiniteRoots.originIdeal_map,
+  SHIGURE.InfiniteRoots.t_mem,
+  SHIGURE.InfiniteRoots.originIdeal_idempotent,
+  SHIGURE.InfiniteRoots.maximalIdeal_idempotent,
+  SHIGURE.InfiniteRoots.stage_obstruction,
+  SHIGURE.InfiniteRoots.common_positive_stage,
+  SHIGURE.InfiniteRoots.denominator_obstruction,
+  SHIGURE.InfiniteRoots.t_zero_not_dvd_one,
+  SHIGURE.InfiniteRoots.lawIdeal,
+  SHIGURE.InfiniteRoots.After,
+  SHIGURE.InfiniteRoots.impose,
+  SHIGURE.InfiniteRoots.impose_zero,
+  SHIGURE.InfiniteRoots.impose_one_ne_zero,
+  SHIGURE.InfiniteRoots.quotient_nilpotent,
+  SHIGURE.InfiniteRoots.no_ring_equiv,
+  SHIGURE.InfiniteRoots.Reading.signature,
+  SHIGURE.InfiniteRoots.Reading.partial_empty,
+  SHIGURE.InfiniteRoots.Reading.name,
+  SHIGURE.InfiniteRoots.Reading.product,
+  SHIGURE.InfiniteRoots.Reading.equation,
+  SHIGURE.InfiniteRoots.Reading.theory,
+  SHIGURE.InfiniteRoots.Reading.added,
+  SHIGURE.InfiniteRoots.Reading.extension,
+  SHIGURE.InfiniteRoots.Reading.data,
+  SHIGURE.InfiniteRoots.Reading.equation_iff,
+  SHIGURE.InfiniteRoots.Reading.added_iff,
+  SHIGURE.InfiniteRoots.Reading.zero_reading,
+  SHIGURE.InfiniteRoots.Reading.one_reading,
+  SHIGURE.InfiniteRoots.Reading.model,
+  SHIGURE.InfiniteRoots.Reading.extendedModel,
+  SHIGURE.InfiniteRoots.Reading.read_value,
+  SHIGURE.InfiniteRoots.Reading.map,
+  SHIGURE.InfiniteRoots.Reading.zero_preserved,
+  SHIGURE.InfiniteRoots.Reading.before,
+  SHIGURE.InfiniteRoots.Reading.images_square,
+  SHIGURE.InfiniteRoots.Reading.quotientModel,
+  SHIGURE.InfiniteRoots.Reading.after,
+  SHIGURE.InfiniteRoots.Reading.primitive_values,
+  SHIGURE.InfiniteRoots.Reading.distinguish,
+  SHIGURE.InfiniteRoots.Reading.quotientArrow,
+  SHIGURE.InfiniteRoots.Reading.quotient_read,
+  SHIGURE.InfiniteRoots.Reading.no_reverse,
+  SHIGURE.InfiniteRoots.Reading.finite_tests_and_reading,
+  SHIGURE.InfiniteRoots.afterResidue,
+  SHIGURE.InfiniteRoots.afterResidue_comp,
+  SHIGURE.InfiniteRoots.after_isLocalRing,
+  SHIGURE.InfiniteRoots.impose_local,
+  SHIGURE.InfiniteRoots.augmentation_unique,
+  SHIGURE.InfiniteRoots.observations_determine,
+  SHIGURE.InfiniteRoots.reduction_before,
+  SHIGURE.InfiniteRoots.reduction_after,
+  SHIGURE.InfiniteRoots.map_iterate,
+  SHIGURE.InfiniteRoots.vanishes_of_order,
+  SHIGURE.InfiniteRoots.restrict,
+  SHIGURE.InfiniteRoots.factor_local,
+  SHIGURE.InfiniteRoots.testEquiv,
+  SHIGURE.InfiniteRoots.testEquiv_apply,
+  SHIGURE.InfiniteRoots.artin_order,
+  SHIGURE.InfiniteRoots.artin_vanishes,
+  SHIGURE.InfiniteRoots.artin_factors_origin,
+  SHIGURE.InfiniteRoots.artin_bijective,
+  SHIGURE.InfiniteRoots.pointed_bijective,
+  SHIGURE.InfiniteRoots.postcompose,
+  SHIGURE.InfiniteRoots.comparison_natural
+]
+
+end SHIGURE.AxiomAudit.Part7Colimit
+
+#shigure_assert_standard_axioms_only SHIGURE.AxiomAudit.Part7Colimit
