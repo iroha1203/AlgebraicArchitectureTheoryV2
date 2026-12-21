@@ -61,12 +61,13 @@ theorem finite_test_iff_of_ideal_eq {L : ℕ} (h : allIdeal op ρ = wordIdeal op
       ∀ i w, aeval (wordAction op w x) (ρ i) = 0 := by
   rw [← wordIdeal_le_eval_iff, ← allIdeal_le_eval_iff, h]
 
-/-- Safety at a stationary stage persists after an arbitrary word of operations. -/
+/-- A finite test generating the full ideal ensures that after any word,
+all residuals vanish for every subsequent word, with no length restriction. -/
 theorem safe_after_word {L : ℕ} (h : allIdeal op ρ = wordIdeal op ρ L)
     (x : σ → S) (hx : ∀ i w, List.length w ≤ L → aeval (wordAction op w x) (ρ i) = 0)
     (v : List (Fin m)) :
-    ∀ i w, List.length w ≤ L → aeval (wordAction op w (wordAction op v x)) (ρ i) = 0 := by
-  intro i w _
+    ∀ i w, aeval (wordAction op w (wordAction op v x)) (ρ i) = 0 := by
+  intro i w
   rw [← wordAction_append]
   exact (finite_test_iff_of_ideal_eq op ρ h x).mp hx i _
 

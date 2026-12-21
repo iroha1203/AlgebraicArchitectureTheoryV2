@@ -164,6 +164,33 @@ theorem epsilon_test [Nontrivial k] (L : ℕ) :
   refine ⟨(stage_test_iff _ _ L _).mpr (fun i w _ => epsilon_safe k i w), ?_⟩
   exact fun h => epsilon_lost k ((quotientι_test_iff _ _).mp h)
 
+/-- Example 24.6, with the base allowed to be an arbitrary commutative ring.
+The radical is the coordinate ideal and the reduction loses the dual-number
+point jointly exactly over the nonzero reduced bases. Field-valued points
+agree independently of the base. -/
+theorem scheme_example_iff (L : ℕ) :
+    ((square k).radical = linear k ∧
+      (∀ (F : Type u) [Field F] [Algebra k F] (x : Fin 1 → F),
+        (∃ t, t ≫ quotientι (square k).radical = testArrow k x) ↔
+          ∃ t, t ≫ quotientι (square k) = testArrow k x) ∧
+      (∃ t, t ≫ stageι (operation k) (residual k) L = testArrow k (fun _ : Fin 1 => epsilon k)) ∧
+      ¬ ∃ t, t ≫ quotientι (square k).radical = testArrow k (fun _ : Fin 1 => epsilon k)) ↔
+      IsReduced k ∧ Nontrivial k := by
+  constructor
+  · rintro ⟨hr, _, _, h⟩
+    refine ⟨(radical_eq_iff k).mp hr, ?_⟩
+    rcases subsingleton_or_nontrivial k with ht | hn
+    · letI : Subsingleton k := ht
+      letI : Subsingleton (MvPolynomial (Fin 1) k ⧸ square k) :=
+        (algebraMap k _).codomain_trivial
+      exact False.elim (h ((quotientι_test_iff _ _).mpr
+        fun _ _ => RingHom.mem_ker.mpr (Subsingleton.elim _ _)))
+    · exact hn
+  · rintro ⟨hr, hn⟩
+    exact ⟨(radical_eq_iff k).mpr hr,
+      fun _ _ _ x => quotientι_radical_test_iff (square k) (aeval x).toRingHom,
+      epsilon_test k L⟩
+
 /-- Example 24.6 over an arbitrary field. The closed subscheme defined by the
 radical is the origin. It agrees on all field-valued points and loses the
 displayed point of the safety scheme over the dual numbers. -/
@@ -174,9 +201,7 @@ theorem field_scheme_example (K : Type u) [Field K] (L : ℕ) :
         ∃ t, t ≫ quotientι (square K) = testArrow K x) ∧
     (∃ t, t ≫ stageι (operation K) (residual K) L = testArrow K (fun _ : Fin 1 => epsilon K)) ∧
     ¬ ∃ t, t ≫ quotientι (square K).radical = testArrow K (fun _ : Fin 1 => epsilon K) :=
-  ⟨(radical_eq_iff K).mpr inferInstance,
-    fun _ _ _ x => quotientι_radical_test_iff (square K) (aeval x).toRingHom,
-    epsilon_test K L⟩
+  (scheme_example_iff K L).mpr ⟨inferInstance, inferInstance⟩
 
 end
 
