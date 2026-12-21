@@ -50,6 +50,7 @@ theorem check_guard (B : ℕ) :
   SHIGURE.PolynomialDynamics.AffineLine.integer_identity,
   SHIGURE.PolynomialDynamics.AffineLine.pull_identity,
   SHIGURE.PolynomialDynamics.AffineLine.stage_one,
+  SHIGURE.PolynomialDynamics.AffineLine.stable_pair,
   SHIGURE.PolynomialDynamics.AffineLine.stable,
   SHIGURE.PolynomialDynamics.AffineLine.allIdeal_eq,
   SHIGURE.PolynomialDynamics.AffineLine.test_iff,
