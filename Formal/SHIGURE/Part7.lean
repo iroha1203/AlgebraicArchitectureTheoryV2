@@ -1,5 +1,8 @@
 import Formal.SHIGURE.Part7.ChangePathsCosts.FiniteGraphOptimization
 import Formal.SHIGURE.Part7.ChangePathsCosts.FiniteGraphOptimizationExamples
+import Formal.SHIGURE.Part7.ChangePathsCosts.NamedConnectionConsequences
+import Formal.SHIGURE.Part7.ChangePathsCosts.NamedConnectionMigration
+import Formal.SHIGURE.Part7.ChangePathsCosts.NamedConnectionSearch
 import Formal.SHIGURE.Part7.FiniteDetermination.ArtinDegree
 import Formal.SHIGURE.Part7.FiniteDetermination.ArtinDetermination
 import Formal.SHIGURE.Part7.FiniteDetermination.ArtinElimination
