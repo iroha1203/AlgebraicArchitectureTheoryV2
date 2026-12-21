@@ -1,6 +1,7 @@
 import Formal.SHIGURE.AssertStandardAxioms
 import Formal.SHIGURE.Part7.ChangePathsCosts.NamedConnectionConsequences
 import Formal.SHIGURE.Part7.ChangePathsCosts.NamedConnectionMigration
+import Formal.SHIGURE.Part7.ChangePathsCosts.NamedConnectionSearch
 
 /-! # Kernel audit for temporary connection resources and required width (Appendix E.3–E.4 and E.7) -/
 
