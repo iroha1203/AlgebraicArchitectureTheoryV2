@@ -1,3 +1,5 @@
+import Formal.SHIGURE.Part7.FiniteDetermination.CountableSyntaxLimits
+import Formal.SHIGURE.Part7.FiniteDetermination.FragmentTotalityContrasts
 import Formal.SHIGURE.Part7.FiniteDetermination.GraphFiniteDetermination
 import Formal.SHIGURE.Part7.FiniteDetermination.GraphFiniteExtension
 import Formal.SHIGURE.Part7.FiniteDetermination.LensDetermination
