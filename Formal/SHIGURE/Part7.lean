@@ -1,3 +1,12 @@
+import Formal.SHIGURE.Part7.FiniteDetermination.ArtinDegree
+import Formal.SHIGURE.Part7.FiniteDetermination.ArtinDetermination
+import Formal.SHIGURE.Part7.FiniteDetermination.ArtinElimination
+import Formal.SHIGURE.Part7.FiniteDetermination.ArtinLocalization
+import Formal.SHIGURE.Part7.FiniteDetermination.ArtinQuotient
+import Formal.SHIGURE.Part7.FiniteDetermination.ArtinResidual
+import Formal.SHIGURE.Part7.FiniteDetermination.ArtinSpecified
+import Formal.SHIGURE.Part7.FiniteDetermination.ArtinSquareChain
+import Formal.SHIGURE.Part7.FiniteDetermination.ArtinTests
 import Formal.SHIGURE.Part7.FiniteDetermination.CountableSyntaxLimits
 import Formal.SHIGURE.Part7.FiniteDetermination.FragmentTotalityContrasts
 import Formal.SHIGURE.Part7.FiniteDetermination.GraphFiniteDetermination
