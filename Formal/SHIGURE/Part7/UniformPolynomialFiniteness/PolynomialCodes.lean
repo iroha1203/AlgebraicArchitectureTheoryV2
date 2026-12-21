@@ -205,7 +205,8 @@ def sum (f : Fin k → PolyCode n) : PolyCode n := (List.finRange k).flatMap f
 def product (f : Fin k → PolyCode n) : PolyCode n :=
   (List.finRange k).foldr (fun i t => times (f i) t) (constant 1)
 
-/-- The product of no factors is the constant one, including when the dimension is zero. -/
+/-- Simplify the interpretation of a coded product to the finite product of the
+interpretations of its factors. The empty product is one, including in dimension zero. -/
 @[simp] theorem denote_product (f : Fin k → PolyCode n) :
     denote (product f) = ∏ i, denote (f i) := by
   rw [product, Fin.prod_univ_def]
