@@ -24,8 +24,9 @@ variable {R M : Type u} [CommRing R] [AddCommGroup M] [Module R M]
   (S : Type u) [CommRing S] [Algebra R S]
   {X : Type u} [AddCommGroup X] [Module S X]
 
-/-- Retraction in the actual image module, relative to the chosen
-presentation of the new ambient space. -/
+/-- Extend a map into the domain to the actual image module in the chosen
+ambient presentation. If `p` is a left inverse of the original inclusion, this
+map is a left inverse of the new inclusion, as used in `Split.change`. -/
 def retract (D : DomainTables R M) (e : S ⊗[R] M ≃ₗ[S] X) (h : D.Admits S)
     (p : M →ₗ[R] D.native) : X →ₗ[S] (D.change S e).native :=
   (D.domainEquiv S e h).toLinearMap.comp ((p.baseChange S).comp e.symm.toLinearMap)
