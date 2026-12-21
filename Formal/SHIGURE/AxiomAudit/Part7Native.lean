@@ -1,4 +1,5 @@
 import Formal.SHIGURE.AssertStandardAxioms
+import Formal.SHIGURE.Part7.LocalReconstruction.ConstantValues
 import Formal.SHIGURE.Part7.LocalReconstruction.ExpandedSignatures
 import Formal.SHIGURE.Part7.LocalReconstruction.FiniteTables
 import Formal.SHIGURE.Part7.LocalReconstruction.FixedReconstruction
@@ -26,6 +27,15 @@ theorem check_named_choice :
   ChoiceExample.no_native_switch
 
 #shigure_assert_standard_axioms_of [
+  SHIGURE.Reconstruction.ConstantValues.signature,
+  SHIGURE.Reconstruction.ConstantValues.data,
+  SHIGURE.Reconstruction.ConstantValues.model,
+  SHIGURE.Reconstruction.ConstantValues.value_test,
+  SHIGURE.Reconstruction.ConstantValues.inconsistent,
+  SHIGURE.Reconstruction.ConstantValues.valid_iff,
+  SHIGURE.Reconstruction.ConstantValues.graph_test,
+  SHIGURE.Reconstruction.ConstantValues.finite_queries,
+  SHIGURE.Reconstruction.ConstantValues.identity_iff,
   SHIGURE.Reconstruction.Expansion.theory,
   SHIGURE.Reconstruction.Expansion.underlying,
   SHIGURE.Reconstruction.Expansion.forget,
@@ -36,6 +46,7 @@ theorem check_named_choice :
   SHIGURE.Reconstruction.Expansion.forget_assembly,
   SHIGURE.Reconstruction.Fixed.quantity,
   SHIGURE.Reconstruction.Fixed.named_choice,
+  SHIGURE.Reconstruction.Fixed.named_total,
   SHIGURE.Reconstruction.Fixed.observation,
   SHIGURE.Reconstruction.Tables.value,
   SHIGURE.Reconstruction.Tables.value_eq,
@@ -74,8 +85,6 @@ theorem check_named_choice :
   SHIGURE.Reconstruction.Fixed.modelIso,
   SHIGURE.Reconstruction.Fixed.homEquiv,
   SHIGURE.Reconstruction.Fixed.homEquiv_apply,
-  SHIGURE.Reconstruction.Stages.transport,
-  SHIGURE.Reconstruction.Stages.transportIso,
   SHIGURE.Reconstruction.Stages.stageIso,
   SHIGURE.Reconstruction.Stages.diagram,
   SHIGURE.Reconstruction.Stages.transition,
@@ -107,6 +116,9 @@ theorem check_named_choice :
   SHIGURE.Reconstruction.LensTables.unchanged_fails,
   SHIGURE.Reconstruction.LensTables.homEquiv,
   SHIGURE.Reconstruction.LensTables.map_components,
+  SHIGURE.Reconstruction.LensTables.fixedIso,
+  SHIGURE.Reconstruction.LensTables.fixedHomEquiv,
+  SHIGURE.Reconstruction.LensTables.fixed_state,
   SHIGURE.Reconstruction.LensTables.coordinates,
   SHIGURE.Reconstruction.LensTables.coordinate_graphs,
   SHIGURE.Reconstruction.GraphExamples.term,
@@ -127,6 +139,7 @@ theorem check_named_choice :
   SHIGURE.Reconstruction.GraphExamples.constant,
   SHIGURE.Reconstruction.GraphExamples.fixed_test,
   SHIGURE.Reconstruction.LocalModel.Hom.ext,
+  SHIGURE.Reconstruction.LocalModel.Hom.constant,
   SHIGURE.Reconstruction.LocalModel.Hom.diagonal_outputs,
   SHIGURE.Reconstruction.LocalModel.Hom.diagonal,
   SHIGURE.Reconstruction.LocalModel.Hom.compose_outputs,
@@ -190,6 +203,7 @@ theorem check_named_choice :
   SHIGURE.Reconstruction.Primitive.valid_read,
   SHIGURE.Reconstruction.Primitive.assemble,
   SHIGURE.Reconstruction.Primitive.graph_assemble,
+  SHIGURE.Reconstruction.Primitive.assemble_constant,
   SHIGURE.Reconstruction.Primitive.read_assemble,
   SHIGURE.Reconstruction.Primitive.assemble_read,
   SHIGURE.Reconstruction.ProtocolTables.Tables,

@@ -1,3 +1,4 @@
+import Formal.SHIGURE.Part7.LocalReconstruction.ConstantValues
 import Formal.SHIGURE.Part7.LocalReconstruction.ExpandedSignatures
 import Formal.SHIGURE.Part7.LocalReconstruction.FiniteTables
 import Formal.SHIGURE.Part7.LocalReconstruction.FixedReconstruction
