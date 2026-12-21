@@ -1,4 +1,4 @@
-import Formal.SHIGURE.Part7.ChangePathsCosts.NamedConnectionMigration
+import Formal.SHIGURE.Part7.ChangePathsCosts.NamedConnectionSearch
 import Mathlib.Combinatorics.SimpleGraph.Hasse
 import Mathlib.CategoryTheory.Limits.Shapes.IsTerminal
 
