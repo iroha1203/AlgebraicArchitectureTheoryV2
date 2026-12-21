@@ -559,6 +559,7 @@ import Formal.SHIGURE.AxiomAudit.Part7Safety
 import Formal.SHIGURE.AxiomAudit.Part7Optimal
 import Formal.SHIGURE.AxiomAudit.Part7Migration
 import Formal.SHIGURE.AxiomAudit.Part7Costs
+import Formal.SHIGURE.AxiomAudit.Part7Modules
 
 /-! # SHIGURE kernel audit entry point
 
