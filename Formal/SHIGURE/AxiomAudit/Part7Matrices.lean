@@ -15,6 +15,7 @@ import Formal.SHIGURE.Part7.FiniteDetermination.RepairInfeasible
 import Formal.SHIGURE.Part7.FiniteDetermination.RepairKernel
 import Formal.SHIGURE.Part7.FiniteDetermination.RepairMatrices
 import Formal.SHIGURE.Part7.FiniteDetermination.RepairNative
+import Formal.SHIGURE.Part7.FiniteDetermination.RepairStored
 
 /-! # Kernel audit for finite matrix reconstruction over effective fields (Theorem 23.2) -/
 
@@ -26,6 +27,15 @@ open Matrix Smith RepairMatrices
 theorem check_rational_failure :
     ∃ ψ, eliminate (0 : Mat ℚ 1 1) 1 = .inr ψ ∧ ψ ⬝ᵥ 1 ≠ 0 :=
   rational_zero_row.2
+
+/-- Identical rational matrices produce a solution table and a dual row on
+distinct inputs with the stored implementation. -/
+theorem check_stored_network :
+    (∃ x, (Test.network ℚ).runStored 0 = .inl ((Test.network ℚ).table x)) ∧
+    ∃ ψ, (Test.network ℚ).runStored 1 = .inr ψ ∧
+      ψ ᵥ* (Test.network ℚ).D = 0 ∧ ψ ⬝ᵥ 1 ≠ 0 := by
+  simp only [System.runStored_eq]
+  exact Test.computed_demands ℚ
 
 #shigure_assert_standard_axioms_of [
   SHIGURE.RepairMatrices.distinct_translations,
@@ -39,6 +49,7 @@ theorem check_rational_failure :
   SHIGURE.RepairMatrices.stabilizerEquiv,
   SHIGURE.RepairMatrices.stabilizerEquiv_label,
   SHIGURE.Ariadne.Network.Tests.repair_matrix_actual_pair,
+  SHIGURE.Ariadne.Network.Tests.computed_pair_zero_false,
   SHIGURE.RepairMatrices.System.table,
   SHIGURE.RepairMatrices.System.run,
   SHIGURE.RepairMatrices.System.run_left,
@@ -167,7 +178,9 @@ theorem check_rational_failure :
   SHIGURE.Ariadne.InputFamily.repair_matrix_demand,
   SHIGURE.Ariadne.InputFamily.repair_matrix_success,
   SHIGURE.Ariadne.InputFamily.repair_matrix_corrections,
-  SHIGURE.Ariadne.InputFamily.repair_matrix_failure
+  SHIGURE.Ariadne.InputFamily.repair_matrix_failure,
+  SHIGURE.RepairMatrices.System.runStored,
+  SHIGURE.RepairMatrices.System.runStored_eq
 ]
 
 end SHIGURE.AxiomAudit.Part7Matrices

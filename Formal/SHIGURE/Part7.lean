@@ -39,6 +39,7 @@ import Formal.SHIGURE.Part7.FiniteDetermination.RepairInfeasible
 import Formal.SHIGURE.Part7.FiniteDetermination.RepairKernel
 import Formal.SHIGURE.Part7.FiniteDetermination.RepairMatrices
 import Formal.SHIGURE.Part7.FiniteDetermination.RepairNative
+import Formal.SHIGURE.Part7.FiniteDetermination.RepairStored
 import Formal.SHIGURE.Part7.FiniteDetermination.RootLocalization
 import Formal.SHIGURE.Part7.FiniteDetermination.RootReading
 import Formal.SHIGURE.Part7.FiniteDetermination.RootTests
