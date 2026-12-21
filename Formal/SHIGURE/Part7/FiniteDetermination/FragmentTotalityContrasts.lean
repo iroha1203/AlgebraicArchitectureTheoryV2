@@ -15,6 +15,11 @@ agree. Their terminal coordinates produce an infinite arrow on the original
 carriers. The two-point protocol allows independent
 permutations. Finally the finite graph squares test only membership, so
 their limit can lack a value even when each square extends separately.
+
+Starting with a sequence of terminal coordinates would leave a separate
+comparison with the finite-fragment morphisms of Chapter 13. Comparing
+successive restrictions as arrows keeps all inputs in scope, so the inverse
+laws verify recovery of the given maps on every state and parameter.
 -/
 
 universe u

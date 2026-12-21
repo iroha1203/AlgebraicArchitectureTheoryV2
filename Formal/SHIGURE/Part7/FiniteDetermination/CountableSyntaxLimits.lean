@@ -18,6 +18,12 @@ Theorem 23.1 and check multiplication at the level of whole permutations.
 The coordinates on the product of two-element groups are computed by
 evaluating at false. The diagonal construction differs from the n-th interpretation on the
 n-th coordinate for every n.
+
+`Presentation` keeps arrow expressions indexed by both endpoints. Forgetting
+the endpoints would lose the distinction between expressions in different
+hom sets. Assuming countability of the combined syntax up front would skip
+the passage from the separate hypotheses of Proposition 23.6 to the
+countability of the dependent sum.
 -/
 
 universe u v
