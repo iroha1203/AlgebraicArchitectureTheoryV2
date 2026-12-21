@@ -101,6 +101,10 @@ import Formal.SHIGURE.Part7.LocalReconstruction.TensorGraphQuotientCoherence
 import Formal.SHIGURE.Part7.LocalReconstruction.TensorGraphRestrictions
 import Formal.SHIGURE.Part7.LocalReconstruction.TensorGraphTransport
 import Formal.SHIGURE.Part7.LocalReconstruction.TensorSubmoduleChange
+import Formal.SHIGURE.Part7.MinimalRealizationHankel.HankelExamples
+import Formal.SHIGURE.Part7.MinimalRealizationHankel.HankelFactors
+import Formal.SHIGURE.Part7.MinimalRealizationHankel.HankelTables
+import Formal.SHIGURE.Part7.MinimalRealizationHankel.HankelUniqueness
 import Formal.SHIGURE.Part7.UniformPolynomialFiniteness.BoundedEnumeration
 import Formal.SHIGURE.Part7.UniformPolynomialFiniteness.GuardedOperations
 import Formal.SHIGURE.Part7.UniformPolynomialFiniteness.PolynomialCodes
