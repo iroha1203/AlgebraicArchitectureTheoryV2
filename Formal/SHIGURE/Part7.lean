@@ -83,6 +83,16 @@ import Formal.SHIGURE.Part7.LocalReconstruction.ReadingComparisons
 import Formal.SHIGURE.Part7.LocalReconstruction.ReadingFunctor
 import Formal.SHIGURE.Part7.LocalReconstruction.ReadingLaws
 import Formal.SHIGURE.Part7.LocalReconstruction.ReadingTransport
+import Formal.SHIGURE.Part7.LocalReconstruction.RelativeChanges
+import Formal.SHIGURE.Part7.LocalReconstruction.RelativeDiagrams
+import Formal.SHIGURE.Part7.LocalReconstruction.RelativeEvaluations
+import Formal.SHIGURE.Part7.LocalReconstruction.RelativeFibers
+import Formal.SHIGURE.Part7.LocalReconstruction.RelativePredicateExamples
+import Formal.SHIGURE.Part7.LocalReconstruction.RelativeRecords
+import Formal.SHIGURE.Part7.LocalReconstruction.RelativeRuleComparisons
+import Formal.SHIGURE.Part7.LocalReconstruction.RelativeRuleExamples
+import Formal.SHIGURE.Part7.LocalReconstruction.RelativeRules
+import Formal.SHIGURE.Part7.LocalReconstruction.RelativeStrictification
 import Formal.SHIGURE.Part7.LocalReconstruction.Restrictions
 import Formal.SHIGURE.Part7.LocalReconstruction.SetFamilyComparisons
 import Formal.SHIGURE.Part7.LocalReconstruction.SubmoduleChange
