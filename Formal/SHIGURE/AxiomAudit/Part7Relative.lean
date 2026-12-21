@@ -1,14 +1,30 @@
 import Formal.SHIGURE.AssertStandardAxioms
+import Formal.SHIGURE.Part7.LocalReconstruction.GeometryRowExamples
+import Formal.SHIGURE.Part7.LocalReconstruction.GeometryRows
+import Formal.SHIGURE.Part7.LocalReconstruction.RelativeActualRecords
+import Formal.SHIGURE.Part7.LocalReconstruction.RelativeBaseFields
+import Formal.SHIGURE.Part7.LocalReconstruction.RelativeCarrierFields
 import Formal.SHIGURE.Part7.LocalReconstruction.RelativeChanges
+import Formal.SHIGURE.Part7.LocalReconstruction.RelativeCommaFields
+import Formal.SHIGURE.Part7.LocalReconstruction.RelativeDecorationFields
 import Formal.SHIGURE.Part7.LocalReconstruction.RelativeDiagrams
+import Formal.SHIGURE.Part7.LocalReconstruction.RelativeEntryFields
 import Formal.SHIGURE.Part7.LocalReconstruction.RelativeEvaluations
 import Formal.SHIGURE.Part7.LocalReconstruction.RelativeFibers
+import Formal.SHIGURE.Part7.LocalReconstruction.RelativeFields
+import Formal.SHIGURE.Part7.LocalReconstruction.RelativeInvariantNames
+import Formal.SHIGURE.Part7.LocalReconstruction.RelativeOutputComparisons
+import Formal.SHIGURE.Part7.LocalReconstruction.RelativeOutputFields
 import Formal.SHIGURE.Part7.LocalReconstruction.RelativePredicateExamples
+import Formal.SHIGURE.Part7.LocalReconstruction.RelativePrimitiveOutputs
 import Formal.SHIGURE.Part7.LocalReconstruction.RelativeRecords
 import Formal.SHIGURE.Part7.LocalReconstruction.RelativeRuleComparisons
 import Formal.SHIGURE.Part7.LocalReconstruction.RelativeRuleExamples
 import Formal.SHIGURE.Part7.LocalReconstruction.RelativeRules
 import Formal.SHIGURE.Part7.LocalReconstruction.RelativeStrictification
+import Formal.SHIGURE.Part7.LocalReconstruction.RelativeStructureFields
+import Formal.SHIGURE.Part7.LocalReconstruction.RelativeWitnessTests
+import Formal.SHIGURE.Part7.LocalReconstruction.RelativeWordFields
 
 /-! # Kernel audit for admissibility, evaluation and marked comparisons (Setting 22.4 and Theorem 22.5) -/
 
@@ -22,7 +38,65 @@ theorem check_allowed :
       values.promotes values id ∧ ¬ values.promotes values Bool.not :=
   ⟨allowed_test.1, allowed_test.2, promotion_test⟩
 
+open Reconstruction.Relative.WitnessTests
+open ConstrainedChanges.VariableNativeRecords
+
+/-- The actual two-point rule yields both an admitted and a rejected output. -/
+theorem check_raw_test :
+    let d := Reconstruction.Relative.VariableWords.declaration marks ops
+    let q := ops.predicates (Q marks (fun _ => True)) (fun _ => Set.univ)
+    d.labels.data none (marked id false) ∈ (d.labels.view q).predicates none ∧
+      d.labels.data none (marked (fun _ => false) false) ∉ (d.labels.view q).predicates none :=
+  admission_test
+
 #shigure_assert_standard_axioms_of [
+  SHIGURE.Reconstruction.Geometry.RowExamples.directed,
+  SHIGURE.Reconstruction.Geometry.RowExamples.directed_outputs,
+  SHIGURE.Reconstruction.Geometry.RowExamples.identity_valid,
+  SHIGURE.Reconstruction.Geometry.RowExamples.collapse_rejected,
+  SHIGURE.Reconstruction.Geometry.RowExamples.identity_recovered,
+  SHIGURE.Reconstruction.Geometry.Rows.point,
+  SHIGURE.Reconstruction.Geometry.Rows.entries,
+  SHIGURE.Reconstruction.Geometry.Rows.graph,
+  SHIGURE.Reconstruction.Geometry.Rows.graphs,
+  SHIGURE.Reconstruction.Geometry.Rows.compose,
+  SHIGURE.Reconstruction.Geometry.Rows.family,
+  SHIGURE.Reconstruction.Geometry.Rows.pair,
+  SHIGURE.Reconstruction.Geometry.Rows.next,
+  SHIGURE.Reconstruction.Geometry.Rows.pack,
+  SHIGURE.Reconstruction.Geometry.Rows.check,
+  SHIGURE.Reconstruction.Geometry.Rows.check_roundTrip,
+  SHIGURE.Reconstruction.Geometry.Rows.InversePair,
+  SHIGURE.Reconstruction.Geometry.Rows.bijection,
+  SHIGURE.Reconstruction.Geometry.Rows.bijection_forward,
+  SHIGURE.Reconstruction.Geometry.Rows.bijection_backward,
+  SHIGURE.Reconstruction.Relative.FixedWords.declaration,
+  SHIGURE.Reconstruction.Relative.FixedWords.accepted_iff,
+  SHIGURE.Reconstruction.Relative.FixedWords.fixed,
+  SHIGURE.Reconstruction.Relative.VariableWords.raw,
+  SHIGURE.Reconstruction.Relative.VariableWords.comparison,
+  SHIGURE.Reconstruction.Relative.VariableWords.declaration,
+  SHIGURE.Reconstruction.Relative.VariableWords.accepted_iff,
+  SHIGURE.Reconstruction.Relative.VariableWords.renamed_iff,
+  SHIGURE.Reconstruction.Relative.VariableWords.fixed,
+  SHIGURE.Reconstruction.Relative.Fields.squares,
+  SHIGURE.Reconstruction.Relative.Fields.square_components,
+  SHIGURE.Reconstruction.Relative.Fields.variableBase,
+  SHIGURE.Reconstruction.Relative.Fields.variable_base_entry,
+  SHIGURE.Reconstruction.Relative.Fields.variable_base_squares,
+  SHIGURE.Reconstruction.Relative.Fields.variable_base_comparison_iff,
+  SHIGURE.Reconstruction.Relative.Fields.VariableBaseExamples.powerState,
+  SHIGURE.Reconstruction.Relative.Fields.VariableBaseExamples.power_comparison_iff,
+  SHIGURE.Reconstruction.Relative.Fields.VariableBaseExamples.comparison_before_preservation,
+  SHIGURE.Reconstruction.Relative.Fields.VariableBaseExamples.state_mismatch,
+  SHIGURE.Reconstruction.Relative.Fields.carriers,
+  SHIGURE.Reconstruction.Relative.Fields.carriers_graph_iff,
+  SHIGURE.Reconstruction.Relative.Fields.carriers_comp,
+  SHIGURE.Reconstruction.Relative.Fields.nativeBase,
+  SHIGURE.Reconstruction.Relative.Fields.native_base_state,
+  SHIGURE.Reconstruction.Relative.Fields.native_base_graph,
+  SHIGURE.Reconstruction.Relative.Fields.native_base_square,
+  SHIGURE.Reconstruction.Relative.Fields.native_base_comparison_test,
   SHIGURE.Reconstruction.Relative.Changes.Identification,
   SHIGURE.Reconstruction.Relative.Changes.identification,
   SHIGURE.Reconstruction.Relative.Changes.names,
@@ -37,6 +111,17 @@ theorem check_allowed :
   SHIGURE.Reconstruction.Relative.Changes.strictify,
   SHIGURE.Reconstruction.Relative.Changes.native,
   SHIGURE.Reconstruction.Relative.Changes.native_change,
+  SHIGURE.Reconstruction.Relative.Fields.comma,
+  SHIGURE.Reconstruction.Relative.Fields.comma_object,
+  SHIGURE.Reconstruction.Relative.Fields.comma_components,
+  SHIGURE.Reconstruction.Relative.Fields.comma_square_iff,
+  SHIGURE.Reconstruction.Relative.Fields.probes,
+  SHIGURE.Reconstruction.Relative.Fields.probe_iff,
+  SHIGURE.Reconstruction.Relative.Fields.named,
+  SHIGURE.Reconstruction.Relative.Fields.dependent,
+  SHIGURE.Reconstruction.Relative.Fields.decorated,
+  SHIGURE.Reconstruction.Relative.Fields.base_value,
+  SHIGURE.Reconstruction.Relative.Fields.witness_value,
   SHIGURE.Reconstruction.Relative.Diagrams.reading,
   SHIGURE.Reconstruction.Relative.Diagrams.reading_refl,
   SHIGURE.Reconstruction.Relative.Diagrams.diagram,
@@ -46,6 +131,11 @@ theorem check_allowed :
   SHIGURE.Reconstruction.Relative.Diagrams.core,
   SHIGURE.Reconstruction.Relative.Diagrams.isEquivalence,
   SHIGURE.Reconstruction.Relative.Diagrams.postcompose_isEquivalence,
+  SHIGURE.Reconstruction.Relative.Fields.entries,
+  SHIGURE.Reconstruction.Relative.Fields.entry_word,
+  SHIGURE.Reconstruction.Relative.Fields.entry_endpoints,
+  SHIGURE.Reconstruction.Relative.Fields.entry_state_graph_iff,
+  SHIGURE.Reconstruction.Relative.Fields.entry_state_table_iff,
   SHIGURE.Reconstruction.Relative.EvaluationTables.allowed,
   SHIGURE.Reconstruction.Relative.EvaluationTables.evaluation,
   SHIGURE.Reconstruction.Relative.EvaluationTables.promotes,
@@ -76,6 +166,38 @@ theorem check_allowed :
   SHIGURE.Reconstruction.Relative.Endpoint.isEquivalence,
   SHIGURE.Reconstruction.Relative.Endpoint.homEquiv,
   SHIGURE.Reconstruction.Relative.Endpoint.homEquiv_fst,
+  SHIGURE.Reconstruction.Relative.Fields.isomorphisms,
+  SHIGURE.Reconstruction.Relative.Fields.core,
+  SHIGURE.Reconstruction.Relative.Fields.directions,
+  SHIGURE.Reconstruction.Relative.Fields.comparison_test,
+  SHIGURE.Reconstruction.Relative.Criteria.invariant_iff,
+  SHIGURE.Reconstruction.Relative.Criteria.renaming_of_invariant,
+  SHIGURE.Reconstruction.Relative.Criteria.rule,
+  SHIGURE.Reconstruction.Relative.Criteria.rule_iff,
+  SHIGURE.Reconstruction.Relative.Criteria.rule_renaming,
+  SHIGURE.Reconstruction.Relative.Criteria.rule_equivalence,
+  SHIGURE.Reconstruction.Relative.RuleFields.membership,
+  SHIGURE.Reconstruction.Relative.RuleFields.relations,
+  SHIGURE.Reconstruction.Relative.RuleFields.Admitted,
+  SHIGURE.Reconstruction.Relative.RuleFields.admittedReading,
+  SHIGURE.Reconstruction.Relative.RuleFields.read_map,
+  SHIGURE.Reconstruction.Relative.RuleFields.admittedReadingIsEquivalence,
+  SHIGURE.Reconstruction.Relative.RuleFields.returnRecord,
+  SHIGURE.Reconstruction.Relative.RuleFields.restore,
+  SHIGURE.Reconstruction.Relative.RuleFields.actual,
+  SHIGURE.Reconstruction.Relative.RuleFields.forgetComparison,
+  SHIGURE.Reconstruction.Relative.RuleFields.fixed_records,
+  SHIGURE.Reconstruction.Relative.RuleFields.install,
+  SHIGURE.Reconstruction.Relative.RuleFields.install_output,
+  SHIGURE.Reconstruction.Relative.RuleFields.labels,
+  SHIGURE.Reconstruction.Relative.RuleFields.maps,
+  SHIGURE.Reconstruction.Relative.RuleFields.answerGroupoid,
+  SHIGURE.Reconstruction.Relative.RuleFields.assembly,
+  SHIGURE.Reconstruction.Relative.RuleFields.fullyFaithful,
+  SHIGURE.Reconstruction.Relative.RuleFields.reading,
+  SHIGURE.Reconstruction.Relative.RuleFields.reading_assembly,
+  SHIGURE.Reconstruction.Relative.RuleFields.assembly_reading,
+  SHIGURE.Reconstruction.Relative.RuleFields.readingIsEquivalence,
   SHIGURE.Reconstruction.Relative.PredicateExamples.chooseName,
   SHIGURE.Reconstruction.Relative.PredicateExamples.selected,
   SHIGURE.Reconstruction.Relative.PredicateExamples.sameLabel,
@@ -83,11 +205,20 @@ theorem check_allowed :
   SHIGURE.Reconstruction.Relative.PredicateExamples.inverse_test,
   SHIGURE.Reconstruction.Relative.PredicateExamples.object_test,
   SHIGURE.Reconstruction.Relative.PredicateExamples.comparison_test,
+  SHIGURE.Reconstruction.Relative.PredicateExamples.rejected_name,
+  SHIGURE.Reconstruction.Relative.PredicateExamples.invariant_names,
   SHIGURE.Reconstruction.Relative.PredicateExamples.values,
   SHIGURE.Reconstruction.Relative.PredicateExamples.evaluation_test,
   SHIGURE.Reconstruction.Relative.PredicateExamples.allowed_test,
   SHIGURE.Reconstruction.Relative.PredicateExamples.promotion_test,
   SHIGURE.Reconstruction.Relative.PredicateExamples.identification_test,
+  SHIGURE.Reconstruction.Relative.RuleFields.outputs,
+  SHIGURE.Reconstruction.Relative.RuleFields.outputTables,
+  SHIGURE.Reconstruction.Relative.RuleFields.comparisonTables,
+  SHIGURE.Reconstruction.Relative.RuleFields.output_iff,
+  SHIGURE.Reconstruction.Relative.Displayed.raw,
+  SHIGURE.Reconstruction.Relative.Displayed.admission,
+  SHIGURE.Reconstruction.Relative.Displayed.fixed,
   SHIGURE.Reconstruction.Relative.Criteria.underlying,
   SHIGURE.Reconstruction.Relative.Criteria.read,
   SHIGURE.Reconstruction.Relative.Criteria.assembly,
@@ -154,7 +285,28 @@ theorem check_allowed :
   SHIGURE.Reconstruction.Relative.Expanded.replacement,
   SHIGURE.Reconstruction.Relative.Expanded.strictification,
   SHIGURE.Reconstruction.Relative.Expanded.strictification_record,
-  SHIGURE.Reconstruction.Relative.Expanded.isEquivalence
+  SHIGURE.Reconstruction.Relative.Expanded.isEquivalence,
+  SHIGURE.Reconstruction.Relative.Fields.structures,
+  SHIGURE.Reconstruction.Relative.Fields.structures_tables,
+  SHIGURE.Reconstruction.Relative.Fields.structures_law,
+  SHIGURE.Reconstruction.Relative.Fields.structures_graph,
+  SHIGURE.Reconstruction.Relative.Fields.structures_law_test,
+  SHIGURE.Reconstruction.Relative.Fields.structures_graph_test,
+  SHIGURE.Reconstruction.Relative.WitnessTests.points,
+  SHIGURE.Reconstruction.Relative.WitnessTests.marks,
+  SHIGURE.Reconstruction.Relative.WitnessTests.marked,
+  SHIGURE.Reconstruction.Relative.WitnessTests.witness_test,
+  SHIGURE.Reconstruction.Relative.WitnessTests.accepts_identity,
+  SHIGURE.Reconstruction.Relative.WitnessTests.shape,
+  SHIGURE.Reconstruction.Relative.WitnessTests.ops,
+  SHIGURE.Reconstruction.Relative.WitnessTests.domain_outputs,
+  SHIGURE.Reconstruction.Relative.WitnessTests.admission_test,
+  SHIGURE.Reconstruction.Relative.WitnessTests.evaluated_test,
+  SHIGURE.Reconstruction.Relative.Fields.words,
+  SHIGURE.Reconstruction.Relative.Fields.words_sort_graph,
+  SHIGURE.Reconstruction.Relative.Fields.words_translation,
+  SHIGURE.Reconstruction.Relative.Fields.words_derivations,
+  SHIGURE.Reconstruction.Relative.Fields.words_power_test
 ]
 
 end SHIGURE.AxiomAudit.Part7Relative
