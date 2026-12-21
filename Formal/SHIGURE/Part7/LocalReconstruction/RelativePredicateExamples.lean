@@ -1,4 +1,4 @@
-import Formal.SHIGURE.Part7.LocalReconstruction.RelativeRecords
+import Formal.SHIGURE.Part7.LocalReconstruction.RelativeInvariantNames
 import Formal.SHIGURE.Part7.LocalReconstruction.RelativeEvaluations
 import Mathlib.CategoryTheory.CodiscreteCategory
 import Mathlib.CategoryTheory.Types.Basic
@@ -81,6 +81,25 @@ theorem comparison_test :
     sameLabel.Renaming CategoryTheory.Equivalence.refl ∧
       ¬ sameLabel.Renaming (chooseName true) :=
   ⟨fun _ _ => ⟨trivial, rfl⟩, fun h => Bool.false_ne_true (h ⟨false⟩ trivial).2⟩
+
+/-- The one-sided test is satisfied and still changes the answer on a rejected
+name. The same comparison witnesses failure of the stronger hypothesis. -/
+theorem rejected_name :
+    selected.Renaming (chooseName true) ∧
+    ¬ selected.objects.value ⟨false⟩ ∧
+    (selected.read (chooseName true)).objects.value
+      ((chooseName true).functor.obj ⟨false⟩) ∧
+    ¬ ∀ {x y : Codiscrete Bool}, (x ⟶ y) →
+      (selected.objects.value x ↔ selected.objects.value y) := by
+  refine ⟨object_test.1, Bool.false_ne_true, rfl, ?_⟩
+  intro h
+  exact Bool.false_ne_true ((h (show (⟨false⟩ : Codiscrete Bool) ⟶ ⟨true⟩ from ())).mpr rfl)
+
+/-- On the same change of names the comparison-invariant predicate succeeds. -/
+theorem invariant_names (x : Codiscrete Bool) :
+    comparable.objects.value x ↔
+      (comparable.read (chooseName true)).objects.value ((chooseName true).functor.obj x) :=
+  comparable.invariant_iff _ (fun _ => Iff.rfl) x
 
 /-- The evaluation of a marked Boolean is its actual value. -/
 def values : EvaluationTables (Discrete Bool) Bool :=
