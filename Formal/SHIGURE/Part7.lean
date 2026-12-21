@@ -35,8 +35,16 @@ import Formal.SHIGURE.Part7.LocalReconstruction.PrimitiveTables
 import Formal.SHIGURE.Part7.LocalReconstruction.ProtocolReconstruction
 import Formal.SHIGURE.Part7.LocalReconstruction.Restrictions
 import Formal.SHIGURE.Part7.UniformPolynomialFiniteness.BoundedEnumeration
+import Formal.SHIGURE.Part7.UniformPolynomialFiniteness.GuardedOperations
 import Formal.SHIGURE.Part7.UniformPolynomialFiniteness.PolynomialCodes
 import Formal.SHIGURE.Part7.UniformPolynomialFiniteness.PolynomialNoetherian
+import Formal.SHIGURE.Part7.UniformPolynomialFiniteness.SafetyAffine
+import Formal.SHIGURE.Part7.UniformPolynomialFiniteness.SafetyBaseChange
+import Formal.SHIGURE.Part7.UniformPolynomialFiniteness.SafetyExamples
+import Formal.SHIGURE.Part7.UniformPolynomialFiniteness.SafetyIdeals
+import Formal.SHIGURE.Part7.UniformPolynomialFiniteness.SafetyIteration
+import Formal.SHIGURE.Part7.UniformPolynomialFiniteness.SafetyQuotients
+import Formal.SHIGURE.Part7.UniformPolynomialFiniteness.SafetySchemes
 import Formal.SHIGURE.Part7.UniformPolynomialFiniteness.UniversalOperations
 import Formal.SHIGURE.Part7.UniformPolynomialFiniteness.UniversalWordBound
 import Formal.SHIGURE.Part7.UniformPolynomialFiniteness.WordCertificates
