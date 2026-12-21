@@ -3,6 +3,7 @@ import Mathlib.Algebra.BigOperators.Fin
 import Mathlib.CategoryTheory.CodiscreteCategory
 import Mathlib.CategoryTheory.Types.Basic
 import Mathlib.Data.ENNReal.Inv
+import Mathlib.Data.EReal.Basic
 import Mathlib.Data.Set.Finite.Basic
 
 /-! # Costs and infima of admissible paths (Appendix E.1)
@@ -19,6 +20,11 @@ The comparison with `GeneralFixedEvaluatedPath` below makes the §8.4 case
 explicit. Taking the infimum over these sets allows unbounded lengths and an
 arbitrary universe of witnesses.
 
+Costs use `ℝ≥0∞` so nonnegativity is automatic under finite sums and arbitrary
+infima, including the infimum of the empty set. The order isomorphism
+`costOrderIso` compares this value type directly with the nonnegative part of
+`EReal`. It preserves and reflects the order used to characterize the infimum.
+
 The counterexample uses distinct constant functions from a singleton to the
 natural numbers. Their endpoints have different cardinalities. This rules
 out unintended composites even after allowing arbitrary connecting isomorphisms.
@@ -32,6 +38,18 @@ namespace SHIGURE.AdmissiblePathsCosts
 
 open CategoryTheory SHIGURE.SemanticChanges SHIGURE.ConstrainedChanges
 open scoped ENNReal
+
+/-- The nonnegative extended reals used in E.1 identify with the entire
+nonnegative interval in `EReal`, including its top element. -/
+def costOrderIso : ℝ≥0∞ ≃o Set.Ici (0 : EReal) where
+  toFun x := ⟨x, EReal.coe_ennreal_nonneg x⟩
+  invFun y := y.val.toENNReal
+  left_inv x := EReal.toENNReal_coe x
+  right_inv y := Subtype.ext (EReal.coe_toENNReal y.property)
+  map_rel_iff' := EReal.coe_ennreal_le_coe_ennreal_iff
+
+/-- Simplification reads a cost in the ambient order by the canonical coercion. -/
+@[simp] theorem costOrderIso_apply (x : ℝ≥0∞) : (costOrderIso x).val = (x : EReal) := rfl
 
 variable {C : Type c} [Category.{ch} C] {E : Type e} [Groupoid.{eh} E]
 
