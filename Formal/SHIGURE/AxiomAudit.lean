@@ -551,6 +551,7 @@ import Formal.SHIGURE.AxiomAudit.Part6UniformCorrection
 import Formal.SHIGURE.AxiomAudit.Part6RationalObstruction
 import Formal.SHIGURE.AxiomAudit.Part7Native
 import Formal.SHIGURE.AxiomAudit.Part7Graph
+import Formal.SHIGURE.AxiomAudit.Part7Syntax
 
 /-! # SHIGURE kernel audit entry point
 

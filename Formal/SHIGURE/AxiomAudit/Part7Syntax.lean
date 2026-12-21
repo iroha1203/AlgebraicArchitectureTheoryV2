@@ -1,0 +1,123 @@
+import Formal.SHIGURE.AssertStandardAxioms
+import Formal.SHIGURE.Part7.FiniteDetermination.CountableSyntaxLimits
+import Formal.SHIGURE.Part7.FiniteDetermination.FragmentTotalityContrasts
+
+/-! # Kernel audit for finite fragments, totality and countable syntax (§§23.2–23.3) -/
+
+namespace SHIGURE.AxiomAudit.Part7Syntax
+
+open FiniteDetermination
+
+/-- Diagonalization on the two-point protocol defeats even an enumeration of its arrows. -/
+theorem check_missing (d : ℕ → TwoPoint.AutVert) :
+    (∃ p : TwoPoint.AutVert, ∀ i, d i ≠ p) ∧
+      (∀ i, (TwoPoint.flips (TwoPoint.diagonal d)).val (i, false) ≠ (d i).val (i, false)) :=
+  ⟨TwoPoint.omitted d, TwoPoint.diagonal_differs d⟩
+
+#shigure_assert_standard_axioms_of [
+  SHIGURE.FiniteDetermination.TwoPoint.graph,
+  SHIGURE.FiniteDetermination.TwoPoint.State,
+  SHIGURE.FiniteDetermination.TwoPoint.observe,
+  SHIGURE.FiniteDetermination.TwoPoint.vertexFixed,
+  SHIGURE.FiniteDetermination.TwoPoint.AutVert,
+  SHIGURE.FiniteDetermination.TwoPoint.internal_swap,
+  SHIGURE.FiniteDetermination.TwoPoint.visible_swap,
+  SHIGURE.FiniteDetermination.TwoPoint.ProtocolChange,
+  SHIGURE.FiniteDetermination.TwoPoint.changeEquiv,
+  SHIGURE.FiniteDetermination.TwoPoint.changeEquiv_symm_val,
+  SHIGURE.FiniteDetermination.TwoPoint.productEquiv,
+  SHIGURE.FiniteDetermination.TwoPoint.productEquiv_apply,
+  SHIGURE.FiniteDetermination.TwoPoint.bit,
+  SHIGURE.FiniteDetermination.TwoPoint.bit_action,
+  SHIGURE.FiniteDetermination.TwoPoint.offset,
+  SHIGURE.FiniteDetermination.TwoPoint.offset_mul,
+  SHIGURE.FiniteDetermination.TwoPoint.offsetsEquiv,
+  SHIGURE.FiniteDetermination.TwoPoint.coordinates,
+  SHIGURE.FiniteDetermination.TwoPoint.coordinates_apply,
+  SHIGURE.FiniteDetermination.TwoPoint.action,
+  SHIGURE.FiniteDetermination.TwoPoint.member,
+  SHIGURE.FiniteDetermination.TwoPoint.member_iff,
+  SHIGURE.FiniteDetermination.TwoPoint.flips,
+  SHIGURE.FiniteDetermination.TwoPoint.flips_coordinate,
+  SHIGURE.FiniteDetermination.TwoPoint.flips_action,
+  SHIGURE.FiniteDetermination.TwoPoint.flips_of_mem,
+  SHIGURE.FiniteDetermination.TwoPoint.flips_of_notMem,
+  SHIGURE.FiniteDetermination.TwoPoint.flips_inv,
+  SHIGURE.FiniteDetermination.TwoPoint.support,
+  SHIGURE.FiniteDetermination.TwoPoint.support_flips,
+  SHIGURE.FiniteDetermination.TwoPoint.flips_support,
+  SHIGURE.FiniteDetermination.TwoPoint.subsets,
+  SHIGURE.FiniteDetermination.TwoPoint.existsUnique_flips,
+  SHIGURE.FiniteDetermination.TwoPoint.diagonal,
+  SHIGURE.FiniteDetermination.TwoPoint.diagonal_differs,
+  SHIGURE.FiniteDetermination.TwoPoint.empty_not_surjective,
+  SHIGURE.FiniteDetermination.TwoPoint.omitted,
+  SHIGURE.FiniteDetermination.TwoPoint.countable_not_surjective,
+  SHIGURE.FiniteDetermination.TwoPoint.uncountable,
+  SHIGURE.FiniteDetermination.TwoPoint.words_not_surjective,
+  SHIGURE.FiniteDetermination.TwoPoint.star,
+  SHIGURE.FiniteDetermination.TwoPoint.comp_apply,
+  SHIGURE.FiniteDetermination.TwoPoint.Presentation.Morphisms,
+  SHIGURE.FiniteDetermination.TwoPoint.Presentation.Combined,
+  SHIGURE.FiniteDetermination.TwoPoint.Presentation.morphisms_countable,
+  SHIGURE.FiniteDetermination.TwoPoint.Presentation.combined_countable,
+  SHIGURE.FiniteDetermination.TwoPoint.Presentation.combined_not_surjective,
+  SHIGURE.FiniteDetermination.TwoPoint.Presentation.interpret,
+  SHIGURE.FiniteDetermination.TwoPoint.Presentation.missing_arrow,
+  SHIGURE.FiniteDetermination.TwoPoint.Presentation.typed_not_surjective,
+  SHIGURE.FiniteDetermination.TwoPoint.Presentation.sum_not_surjective,
+  SHIGURE.FiniteDetermination.Affine.Compatible,
+  SHIGURE.FiniteDetermination.Affine.compatible_zero,
+  SHIGURE.FiniteDetermination.Affine.not_compatible_alternating,
+  SHIGURE.FiniteDetermination.Affine.stage_solution,
+  SHIGURE.FiniteDetermination.Affine.Family,
+  SHIGURE.FiniteDetermination.Affine.points,
+  SHIGURE.FiniteDetermination.Affine.compatible_restrictions,
+  SHIGURE.FiniteDetermination.Affine.allStages,
+  SHIGURE.FiniteDetermination.Affine.allStages_state,
+  SHIGURE.FiniteDetermination.Affine.compatible_iff_existsUnique,
+  SHIGURE.FiniteDetermination.Affine.family_iff_class_zero,
+  SHIGURE.FiniteDetermination.Affine.alternating_obstruction,
+  SHIGURE.FiniteDetermination.TwoPoint.starAction,
+  SHIGURE.FiniteDetermination.TwoPoint.nativeEquiv,
+  SHIGURE.FiniteDetermination.TwoPoint.nativeEquiv_state,
+  SHIGURE.FiniteDetermination.TwoPoint.native_not_surjective,
+  SHIGURE.FiniteDetermination.TwoPoint.sequenceEquiv,
+  SHIGURE.FiniteDetermination.TwoPoint.allBooleanTables,
+  SHIGURE.FiniteDetermination.TwoPoint.allBooleanTables_entry,
+  SHIGURE.FiniteDetermination.TwoPoint.recover_boolean,
+  SHIGURE.FiniteDetermination.TwoPoint.allRowTables,
+  SHIGURE.FiniteDetermination.TwoPoint.allRowTables_entry,
+  SHIGURE.FiniteDetermination.TwoPoint.uncountable_families,
+  SHIGURE.FiniteDetermination.TwoPoint.uncountable_boolean,
+  SHIGURE.FiniteDetermination.TwoPoint.outside_flip,
+  SHIGURE.FiniteDetermination.TwoPoint.no_separation,
+  SHIGURE.FiniteDetermination.TwoPoint.every_table_extends,
+  SHIGURE.FiniteDetermination.TwoPoint.no_determining,
+  SHIGURE.FiniteDetermination.TwoPoint.infinite_components,
+  SHIGURE.FiniteDetermination.Squares.Carrier,
+  SHIGURE.FiniteDetermination.Squares.Slot,
+  SHIGURE.FiniteDetermination.Squares.slot,
+  SHIGURE.FiniteDetermination.Squares.square,
+  SHIGURE.FiniteDetermination.Squares.slot_mem,
+  SHIGURE.FiniteDetermination.Squares.cofinal,
+  SHIGURE.FiniteDetermination.Squares.raw,
+  SHIGURE.FiniteDetermination.Squares.right_unique,
+  SHIGURE.FiniteDetermination.Squares.missing_zero,
+  SHIGURE.FiniteDetermination.Squares.square_iff,
+  SHIGURE.FiniteDetermination.Squares.compatible,
+  SHIGURE.FiniteDetermination.Squares.stage_map,
+  SHIGURE.FiniteDetermination.Squares.finite_realization,
+  SHIGURE.FiniteDetermination.Squares.not_total,
+  SHIGURE.FiniteDetermination.Squares.no_map_table,
+  SHIGURE.FiniteDetermination.Squares.no_square_realization,
+  SHIGURE.FiniteDetermination.Support.ones,
+  SHIGURE.FiniteDetermination.Support.finite_realization,
+  SHIGURE.FiniteDetermination.Support.infinite_support,
+  SHIGURE.FiniteDetermination.Support.numeric_finite_realization,
+  SHIGURE.FiniteDetermination.Support.numeric_support
+]
+
+end SHIGURE.AxiomAudit.Part7Syntax
+
+#shigure_assert_standard_axioms_only SHIGURE.AxiomAudit.Part7Syntax
