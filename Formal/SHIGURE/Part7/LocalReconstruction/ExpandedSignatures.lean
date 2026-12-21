@@ -94,6 +94,12 @@ theorem quantity (f : a ⟶ b) (q : T.signature.Quantity)
       b.ambient.tables.value (.quantity q (x.map f.arrow.table.apply)) :=
   (f.arrow.operation (.quantity q) x _ rfl).symm
 
+/-- The two sides of a nullary preservation equation have the same empty input. -/
+private theorem empty_eq {Γ : List T.signature.SortType} (h : Γ = [])
+    {X : T.signature.SortType → Type u} (x y : Assignment X Γ) : x = y := by
+  subst Γ
+  rw [Assignment.eq_empty x, Assignment.eq_empty y]
+
 /-- A state, parameter or chosen witness declared as a nullary quantity is carried to its namesake. -/
 theorem named_choice (f : a ⟶ b) (q : T.signature.Quantity)
     (nullary : (T.signature.quantityArity q).inputs = [])
@@ -101,10 +107,17 @@ theorem named_choice (f : a ⟶ b) (q : T.signature.Quantity)
     (y : Assignment b.ambient.carrier (T.signature.quantityArity q).inputs) :
     f.arrow.table.apply _ (a.ambient.tables.value (.quantity q x)) =
       b.ambient.tables.value (.quantity q y) := by
-  rw [quantity f q x, same nullary (x.map f.arrow.table.apply) y]
-where
-  same {Γ : List T.signature.SortType} (h : Γ = []) (u v : Assignment b.ambient.carrier Γ) :
-      u = v := by subst Γ; rw [Assignment.eq_empty u, Assignment.eq_empty v]
+  rw [quantity f q x, empty_eq nullary (x.map f.arrow.table.apply) y]
+
+/-- A chosen witness declared by a nullary total symbol is retained independently of
+the spelling of the empty tuple on the target carrier. -/
+theorem named_total (f : a ⟶ b) (i : T.signature.Total)
+    (hi : (T.signature.totalArity i).inputs = [])
+    (x : Assignment a.ambient.carrier (T.signature.totalArity i).inputs)
+    (y : Assignment b.ambient.carrier (T.signature.totalArity i).inputs) :
+    f.arrow.table.apply _ (a.ambient.tables.value (.constant i hi x)) =
+      b.ambient.tables.value (.constant i hi y) := by
+  rw [f.arrow.constant i hi x, empty_eq hi (x.map f.arrow.table.apply) y]
 
 /-- Observations with fixed output are identical after transporting to the common value sort. -/
 theorem observation (f : a ⟶ b) (o : T.signature.Total) (s : σ.SortType)

@@ -1,5 +1,7 @@
 import Formal.SHIGURE.Part7.LocalReconstruction.NativeReconstruction
+import Formal.SHIGURE.Part7.LocalReconstruction.FixedReconstruction
 import Formal.SHIGURE.Part1.LensCoordinates
+import Formal.SHIGURE.Part1.LensFixed
 
 /-! # Reading lenses, their three Laws and all comparisons (Example 22.3)
 
@@ -78,6 +80,22 @@ theorem map_components {L M : Lens.{u}} (f : L ⟶ M) :
     (Lens.toModelHom_source_apply f x),
    fun v => (LocalModel.readHom_apply (Lens.toModelHom f) .view v).trans
     (Lens.toModelHom_view_apply f v)⟩
+
+/-- In the fiber over V, use exactly the fixed view data from Theorem 2.9. -/
+def fixedIso (V : Type u) : Cat.of (Lens.Fixed V) ≅
+    Cat.of (Fixed Chapter1.Lens.theory Lens.Fixed.viewInclusion (Lens.Fixed.viewData V)) :=
+  Lens.Fixed.modelIso V ≪≫ Fixed.modelIso _ _ _
+
+/-- Even when the view type is fixed the full Hom is read, including noninjective state maps. -/
+def fixedHomEquiv {V : Type u} (A B : Lens.Fixed V) :
+    (A ⟶ B) ≃ (Fixed.read (Lens.Fixed.toFixedModel A) ⟶ Fixed.read (Lens.Fixed.toFixedModel B)) :=
+  (Lens.Fixed.modelHomEquiv A B).trans (Fixed.homEquiv _ _)
+
+/-- A fixed-view comparison reads the state map of the actual fiber arrow. -/
+theorem fixed_state {V : Type u} {A B : Lens.Fixed V} (f : A ⟶ B) (x : A.val.State) :
+    (fixedHomEquiv A B f).arrow.table.apply .source x =
+      (Functor.Fiber.fiberInclusion.map f).state x :=
+  (map_components (Functor.Fiber.fiberInclusion.map f)).1 x
 
 /-- A chosen view gives the exact fiber on the reconstructed lens. -/
 def coordinates (a : Tables.{u}) (v₀ : a.carrier .view) :

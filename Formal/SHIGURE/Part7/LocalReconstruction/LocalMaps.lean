@@ -45,6 +45,14 @@ namespace Hom
   cases e
   rfl
 
+/-- Preservation of the graph forces preservation of the constant value slot. -/
+theorem constant (f : Hom a b) (i : T.signature.Total)
+    (hi : (T.signature.totalArity i).inputs = []) (x) :
+    f.table.apply _ (a.tables.value (.constant i hi x)) =
+      b.tables.value (.constant i hi (x.map f.table.apply)) :=
+  (b.valid.total i).1 (f.operation (.total i) x _ (a.valid.constant i hi x))
+    (b.valid.constant i hi _)
+
 /-- All outputs of the diagonal graph agree simultaneously with the identity family. -/
 theorem diagonal_outputs (a : LocalModel T) :
     (MapTable.read (X := a.carrier) (Y := a.carrier) fun _ => id).apply = fun _ => id :=

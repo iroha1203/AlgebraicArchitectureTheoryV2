@@ -25,6 +25,12 @@ def Primitive.restrict (n : SignatureNames σ τ) (a : Primitive (σ := τ) X) :
   | .total f x y => a.value (.total (n.onTotal f)
       (congrArg Arity.inputs (n.totalArity f) ▸ x.mapSorts n.onSort)
       (cast (congrArg X (congrArg Arity.output (n.totalArity f))) y))
+  | .constant f hf x => cast (congrArg (fun arity => X arity.output) (n.totalArity f).symm)
+      (a.value (.constant (n.onTotal f)
+        ((congrArg Arity.inputs (n.totalArity f)).symm.trans (by
+          change (σ.totalArity f).inputs.map n.onSort = []
+          rw [hf]; rfl))
+        (congrArg Arity.inputs (n.totalArity f) ▸ x.mapSorts n.onSort)))
   | .relation r x => a.value (.relation (n.onRel r) (n.relInputs r ▸ x.mapSorts n.onSort))
   | .domain p x => a.value (.domain (n.onPartial p)
       (congrArg Arity.inputs (n.partialArity p) ▸ x.mapSorts n.onSort))
@@ -45,7 +51,7 @@ theorem Primitive.restrict_read (n : SignatureNames σ τ) (A : Structure τ) :
     exact congrArg ULift.up (propext (n.restrict_graph_iff A (.total f) x y).symm)
   | partialOp p x y =>
     exact congrArg ULift.up (propext (n.restrict_graph_iff A (.partialOp p) x y).symm)
-  | quantity | relation | domain => rfl
+  | constant | quantity | relation | domain => rfl
 
 /-- Theorem 22.2. Valid restricted tables read precisely the reduct of the recovered structure. -/
 theorem Primitive.restrict_assemble (n : SignatureNames σ τ)

@@ -8,9 +8,10 @@ import Formal.SHIGURE.Part1.Models
 The carriers vary with the object and never with its finite support.
 Membership uses a lifted proposition, with its two possible values by
 propositional extensionality. This avoids a decidability requirement on
-the original relations. Quantities, including nullary parameters, have
-slots in their own output types. A nullary unmarked operation still has
-a total graph, whose unique output is its constant value.
+the original relations. Quantities and nullary total operations
+have slots in their own output types. The value of a constant is a
+second way to read the same output as its total graph. We check the
+two entries against each other in condition 1, using only singletons.
 -/
 
 universe u
@@ -21,6 +22,9 @@ namespace SHIGURE.Reconstruction
 inductive Slot {σ : Signature.{u}} (X : σ.SortType → Type u) : Type u
   /-- Every pair of arguments and candidate result for a total operation. -/
   | total (f : σ.Total) (x : Assignment X (σ.totalArity f).inputs) (y : X (σ.totalArity f).output)
+  /-- A constant value can be read without listing candidate outputs. -/
+  | constant (f : σ.Total) (nullary : (σ.totalArity f).inputs = [])
+      (x : Assignment X (σ.totalArity f).inputs)
   /-- Truth of a relation at this tuple. -/
   | relation (r : σ.Rel) (x : Assignment X (σ.relInputs r))
   /-- The domain bit is independent of the partial graph before validation. -/
@@ -36,6 +40,7 @@ variable {σ : Signature.{u}} {X : σ.SortType → Type u}
 /-- Membership bits and actual output values can occur in the same table. -/
 def Slot.Value : Slot (σ := σ) X → Type u
   | .total .. | .relation .. | .domain .. | .partialOp .. => ULift.{u} Prop
+  | .constant f _ _ => X (σ.totalArity f).output
   | .quantity q _ => X (σ.quantityArity q).output
 
 /-- The table data in Construction 22.1 before any conditions on operations or Laws. -/
@@ -60,10 +65,13 @@ def graph (a : Primitive (σ := σ) X) (o : Operation σ) :
   | .partialOp p => fun x y => (a.value (.partialOp p x y)).down
   | .quantity q => fun x y => a.value (.quantity q x) = y
 
-/-- Conditions 1 and 2 from Construction 22.1 constrain only raw graph slots. -/
+/-- Conditions 1 and 2 use only the entries of the table. For arity zero the
+recorded value is required to be the unique output in condition 1. -/
 structure Valid (a : Primitive (σ := σ) X) : Prop where
   /-- Every total graph is single-valued and everywhere defined. -/
   total : ∀ f, GraphPresentation.IsTotal (graph a (.total f))
+  /-- The two readings of a nullary symbol name the same value. -/
+  constant : ∀ f h x, graph a (.total f) x (a.value (.constant f h x))
   /-- Every partial graph has exactly the marked domain and is single-valued there. -/
   partialOp : ∀ p, GraphPresentation.IsPartial (domain a p) (graph a (.partialOp p))
 
@@ -71,6 +79,7 @@ structure Valid (a : Primitive (σ := σ) X) : Prop where
 def read (A : Structure σ) : Primitive (σ := σ) A.carrier :=
   Tables.read fun s => match s with
   | .total f x y => ULift.up (A.Graph (.total f) x y)
+  | .constant f _ x => A.total f x
   | .relation r x => ULift.up (x ∈ A.relation r)
   | .domain p x => ULift.up (x ∈ A.partialDomain p)
   | .partialOp p x y => ULift.up (A.Graph (.partialOp p) x y)
@@ -85,7 +94,8 @@ theorem graph_read (A : Structure σ) (o : Operation σ) (x y) :
 
 /-- A structure supplies both graph conditions directly by Equation (1.1). -/
 theorem valid_read (A : Structure σ) : Valid (read A) :=
-  ⟨GraphPresentation.total_valid A, GraphPresentation.partial_valid A⟩
+  ⟨GraphPresentation.total_valid A, fun f _ x => (A.graph_total_iff f x _).mpr rfl,
+    GraphPresentation.partial_valid A⟩
 
 /-- Assemble from unique outputs. No operation or witness is supplied to this function. -/
 noncomputable def assemble (a : Primitive (σ := σ) X) (h : Valid a) : Structure σ where
@@ -118,6 +128,13 @@ theorem graph_assemble (a : Primitive (σ := σ) X) (h : Valid a) (o : Operation
     · rintro ⟨hx, rfl⟩
       exact h₁ hx
 
+/-- The value reconstructed from the total graph is the value recorded in a single slot. -/
+theorem assemble_constant (a : Primitive (σ := σ) X) (h : Valid a)
+    (f : σ.Total) (hf : (σ.totalArity f).inputs = []) (x) :
+    (assemble a h).total f x = a.value (.constant f hf x) :=
+  ((assemble a h).graph_total_iff f x _).mp
+    ((graph_assemble a h (.total f) x _).mp (h.constant f hf x))
+
 /-- Theorem 22.2. Restriction compatibility upgrades singleton recovery to every finite support. -/
 theorem read_assemble (a : Primitive (σ := σ) X) (h : Valid a) :
     read (assemble a h) = a := by
@@ -125,6 +142,7 @@ theorem read_assemble (a : Primitive (σ := σ) X) (h : Valid a) :
   intro s
   cases s with
   | relation | domain | quantity => rfl
+  | constant f hf x => exact assemble_constant a h f hf x
   | total f x y => exact congrArg ULift.up (propext (graph_assemble a h (.total f) x y).symm)
   | partialOp p x y =>
     exact congrArg ULift.up (propext (graph_assemble a h (.partialOp p) x y).symm)

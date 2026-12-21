@@ -73,6 +73,7 @@ theorem sequent_test :
 def damaged : Primitive (σ := signature) (data false).carrier :=
   Tables.read fun s => match s with
   | .total _ x y => ULift.up (x.head = false ∧ x.head = y)
+  | .constant _ h _ => nomatch h
   | .domain p x => (Primitive.read (data false)).value (.domain p x)
   | .relation r x => (Primitive.read (data false)).value (.relation r x)
   | .partialOp p x y => (Primitive.read (data false)).value (.partialOp p x y)

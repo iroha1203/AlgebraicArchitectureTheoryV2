@@ -14,32 +14,11 @@ actual reading. Thus its effect on maps is fixed as well as on objects.
 
 noncomputable section
 
-universe u v w z
+universe u
 
 namespace SHIGURE.Reconstruction.Stages
 
 open CategoryTheory CategoryTheory.Limits Opposite DeclarationContext StrictMatching
-
-section Transport
-
-variable {J : Type v} [Category.{w} J] {C : Type u} [Category.{z} C]
-    (D : J ⥤ C) {L : J → C} (e : ∀ i, D.obj i ≅ L i)
-
-/-- Transport the arrows of a diagram to prescribed isomorphic vertices. -/
-def transport : J ⥤ C where
-  obj := L
-  map {i j} f := (e i).inv ≫ D.map f ≫ (e j).hom
-  map_id i := by rw [D.map_id, Category.id_comp, Iso.inv_hom_id]
-  map_comp {i j k} f g := by
-    rw [D.map_comp, Category.assoc, Category.assoc, Category.assoc, Iso.hom_inv_id_assoc]
-
-/-- The diagram comparison uses exactly the supplied isomorphism at each vertex. -/
-def transportIso : D ≅ transport D e :=
-  NatIso.ofComponents e fun {i j} f => by
-    change D.map f ≫ (e j).hom = (e i).hom ≫ (e i).inv ≫ D.map f ≫ (e j).hom
-    rw [Iso.hom_inv_id_assoc]
-
-end Transport
 
 variable {P : PrimitivePresentation.{u}} {U : DeclarationContext P}
   {c : DeclarationCover U} [Preorder c.Index] (h : Fragments.Filtered c)
@@ -51,7 +30,7 @@ def stageIso (i : c.Indexᵒᵖ) :
 
 /-- The inverse system consists of independently defined local categories. -/
 def diagram : c.Indexᵒᵖ ⥤ Cat.{u, u+1} :=
-  transport (Fragments.diagram h) (stageIso h)
+  (Fragments.diagram h).copyObj _ (stageIso h)
 
 /-- The transition maps assemble, restrict along actual names and read at the earlier stage. -/
 theorem transition {i j : c.Index} (f : i ≤ j) :
@@ -62,7 +41,7 @@ theorem transition {i j : c.Index} (f : i ≤ j) :
 
 /-- Stagewise reading is a natural isomorphism, including on arbitrary arrows. -/
 def diagramIso : Fragments.diagram h ≅ diagram h :=
-  transportIso (Fragments.diagram h) (stageIso h)
+  (Fragments.diagram h).isoCopyObj _ (stageIso h)
 
 /-- The cone with the original native models at the vertex. -/
 def cone : Cone (diagram h) :=
