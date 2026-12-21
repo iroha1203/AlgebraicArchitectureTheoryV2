@@ -25,6 +25,8 @@ theorem check_endpoints :
   SHIGURE.FiniteDetermination.determining_iff_existsUnique,
   SHIGURE.FiniteDetermination.Graph.VisibleAut.refl,
   SHIGURE.FiniteDetermination.Graph.VisibleAut.toPrefunctor,
+  SHIGURE.FiniteDetermination.Graph.VisibleAut.toQuivIso,
+  SHIGURE.FiniteDetermination.Graph.VisibleAut.toQuivIso_hom,
   SHIGURE.FiniteDetermination.Graph.step,
   SHIGURE.FiniteDetermination.Graph.Coherent,
   SHIGURE.FiniteDetermination.Graph.coherent_iff_squares,
