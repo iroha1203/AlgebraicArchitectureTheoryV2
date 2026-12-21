@@ -63,7 +63,7 @@ private def chart (X : Type*) [AddCommGroup X] [Module ℚ X] [FiniteDimensional
 
 /-- A single system computed from the given coordinates returns a table and
 a separating row on the two specified inputs. -/
-private def computedPair : Prop :=
+private def ComputedPair : Prop :=
     ∃ (nv nf ne nh ny : ℕ) (a : (F.op 0).C0 ≃ₗ[ℚ] (Fin nv → ℚ))
       (c : L.P.C0 (F.op 0) ≃ₗ[ℚ] (Fin nf → ℚ))
       (z : (F.op 0).C1 ≃ₗ[ℚ] (Fin ne → ℚ)) (b : edges L (R := F.op 0) ℚ S ≃ₗ[ℚ] (Fin nh → ℚ))
@@ -78,7 +78,7 @@ include same in
 private theorem compute_pair (fin : K.IsFinite)
     [∀ x, FiniteDimensional ℚ ((F.op 0).A x)]
     (h : Nonempty (Repair (F.frame 0) L S)) (g : ¬ Nonempty (Repair (F.frame v) L S)) :
-    computedPair F L lin C fixed aff S v := by
+    ComputedPair F L lin C fixed aff S v := by
   classical
   letI := fin.vertices
   letI := fin.edges
@@ -137,15 +137,15 @@ private def skeleton : Closed cells where
 private def scope : Layout cells := ⟨skeleton, ∅, fun _ h => False.elim h⟩
 
 /-- The comparison at the origin obeys the fixed conditions. -/
-private theorem fixedZero : ∀ f ∈ scope.P.faces, (D).delta 0 f = 0 :=
+private theorem fixed_zero : ∀ f ∈ scope.P.faces, (D).delta 0 f = 0 :=
   fun _ h => False.elim h
 
 /-- The initial three-cell script agrees. -/
-private theorem pastedZero : tripleMap (D).M cells (D).c₀ = 0 := map_zero _
+private theorem pasted_zero : tripleMap (D).M cells (D).c₀ = 0 := map_zero _
 
 /-- The nonzero input passes both input tests, including the actual script. -/
 private def alternate : (D).input scope.P :=
-  ⟨(0, 1, 0), ((D).mem_input_iff scope.P fixedZero pastedZero _).mpr
+  ⟨(0, 1, 0), ((D).mem_input_iff scope.P fixed_zero pasted_zero _).mpr
     ⟨fun _ h => False.elim h, funext fun _ => pasted_value ℚ _⟩⟩
 
 local notation "𝓕" => Primitives.family (data ℚ) L (Layout.P scope) (aligned ℚ)
@@ -153,7 +153,7 @@ local notation "hρ" => Primitives.lin (data ℚ) L (Layout.P scope) (aligned �
 local notation "hσ" => Primitives.same (data ℚ) L (Layout.P scope) (aligned ℚ)
 local notation "C" => Primitives.coefficient (data ℚ) L (Layout.P scope)
 local notation "h₀" =>
-  Primitives.family_fixed (data ℚ) L (Layout.P scope) (aligned ℚ) fixedZero pastedZero
+  Primitives.family_fixed (data ℚ) L (Layout.P scope) (aligned ℚ) fixed_zero pasted_zero
 local notation "hδ" => Primitives.affine (data ℚ) L (Layout.P scope) (aligned ℚ)
 
 /-- Both inputs belong to the same original input family, with opposite outcomes. -/
@@ -185,10 +185,17 @@ theorem repair_matrix_actual_pair :
     alternate.val = (0, 1, 0) ∧
     Nonempty (Repair ((𝓕).frame 0) scope ∅) ∧
     ¬ Nonempty (Repair ((𝓕).frame alternate) scope ∅) ∧
-    computedPair 𝓕 scope hρ C h₀ hδ ∅ alternate := by
+    ComputedPair 𝓕 scope hρ C h₀ hδ ∅ alternate := by
   letI : ∀ x, FiniteDimensional ℚ (((𝓕).op 0).A x) :=
     fun x => AffineTower.finite L L x
   exact ⟨rfl, repairs.1, repairs.2, compute_pair 𝓕 scope hρ hσ C h₀ hδ ∅ alternate
     finite_cells repairs.1 repairs.2⟩
+
+/-- Repeating the first input in the same family cannot give both branches,
+regardless of the choice of coordinates. -/
+theorem computed_pair_zero_false :
+    ¬ ComputedPair 𝓕 scope hρ C h₀ hδ ∅ 0 := by
+  rintro ⟨_, _, _, _, _, _, _, _, _, _, ⟨_, hp, _⟩, _, hn, _⟩
+  cases hp.symm.trans hn
 
 end SHIGURE.Ariadne.Network.Tests
