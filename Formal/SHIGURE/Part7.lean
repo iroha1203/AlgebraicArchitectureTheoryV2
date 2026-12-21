@@ -34,5 +34,11 @@ import Formal.SHIGURE.Part7.LocalReconstruction.ParallelFragments
 import Formal.SHIGURE.Part7.LocalReconstruction.PrimitiveTables
 import Formal.SHIGURE.Part7.LocalReconstruction.ProtocolReconstruction
 import Formal.SHIGURE.Part7.LocalReconstruction.Restrictions
+import Formal.SHIGURE.Part7.UniformPolynomialFiniteness.BoundedEnumeration
+import Formal.SHIGURE.Part7.UniformPolynomialFiniteness.PolynomialCodes
+import Formal.SHIGURE.Part7.UniformPolynomialFiniteness.PolynomialNoetherian
+import Formal.SHIGURE.Part7.UniformPolynomialFiniteness.UniversalOperations
+import Formal.SHIGURE.Part7.UniformPolynomialFiniteness.UniversalWordBound
+import Formal.SHIGURE.Part7.UniformPolynomialFiniteness.WordCertificates
 
 /-! # Part VII. Reconstruction, finite determination and change paths -/
