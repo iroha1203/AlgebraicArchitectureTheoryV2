@@ -44,7 +44,7 @@ nonnegative interval in `EReal`, including its top element. -/
 def costOrderIso : ℝ≥0∞ ≃o Set.Ici (0 : EReal) where
   toFun x := ⟨x, EReal.coe_ennreal_nonneg x⟩
   invFun y := y.val.toENNReal
-  left_inv x := EReal.toENNReal_coe x
+  left_inv x := EReal.toENNReal_coe (x := x)
   right_inv y := Subtype.ext (EReal.coe_toENNReal y.property)
   map_rel_iff' := EReal.coe_ennreal_le_coe_ennreal_iff
 
