@@ -1,5 +1,6 @@
 import Formal.SHIGURE.Part1.ProtocolGenerated
 import Formal.SHIGURE.Part7.LocalReconstruction.FiniteTables
+import Mathlib.CategoryTheory.Category.Quiv
 import Mathlib.Combinatorics.SimpleGraph.Connectivity.Connected
 import Mathlib.Data.Fintype.EquivFin
 import Mathlib.Data.Set.Finite.Range
@@ -15,6 +16,12 @@ A quiver keeps the names, directions, loops and parallel edges of the protocol.
 Its visible automorphism acts on both vertices and names. A change starts with an
 actual permutation of the total state space, so the permutations on the fibers
 must be recovered. The visible vertex is the observation.
+
+As in the renaming data of Part IV, the vertex and typed edge equivalences are
+explicit inputs. This keeps the action on each retained name computable without
+transporting the endpoints of an inverse arrow. Here only a single quiver is
+involved, so we need no other renaming data. `VisibleAut.toQuivIso` uses
+mathlib's `Quiv.isoOfEquiv` and its forward map is the prefunctor used on paths.
 
 An embedding indexes independently specified rows of a table. This permits
 the same proof for the full graph and a finite induced subgraph, even when
@@ -61,6 +68,14 @@ def VisibleAut.refl (V : Type u) [Quiver.{v} V] : VisibleAut V :=
 def VisibleAut.toPrefunctor (σ : VisibleAut V) : V ⥤q V where
   obj := σ.vertex
   map := σ.edge
+
+/-- The supplied permutations give an automorphism in mathlib's category of quivers. -/
+def VisibleAut.toQuivIso (σ : VisibleAut V) : Quiv.of V ≅ Quiv.of V :=
+  Quiv.isoOfEquiv σ.vertex (fun _ _ => σ.edge)
+
+/-- The isomorphism acts on vertices and named edges by the given renaming. -/
+theorem VisibleAut.toQuivIso_hom (σ : VisibleAut V) :
+    σ.toQuivIso.hom = σ.toPrefunctor.toQuivHom := rfl
 
 /-- Theorem 23.1 specifies identity transport in the internal coordinate for every name. -/
 def step {a b : V} (_e : a ⟶ b) (x : K) : K := x
