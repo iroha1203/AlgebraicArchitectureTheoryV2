@@ -277,6 +277,7 @@ theorem check_fixed_choice :
   SHIGURE.FiniteDetermination.Search.FixedValueExample.result,
   SHIGURE.FiniteDetermination.Search.FixedValueExample.condition_test,
   SHIGURE.FiniteDetermination.Search.FixedValueExample.exchange_failure,
+  SHIGURE.FiniteDetermination.Search.FixedValueExample.forged_reason,
   SHIGURE.FiniteDetermination.Search.FixedValueExample.positive,
   SHIGURE.FiniteDetermination.Search.FixedValueExample.negative,
   SHIGURE.FiniteDetermination.Search.FixedValueExample.evaluated_test,
