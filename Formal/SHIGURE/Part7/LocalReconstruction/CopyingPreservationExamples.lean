@@ -143,7 +143,7 @@ theorem translated_pair [Nontrivial k] :
       (Functor.congr_obj (CopyingTheory.pullback_identity _) M)).trans ha
   exact no_exchange k ha hb (modelHomEquiv i A A q).hom
     (label k true) (label k false) HEq.rfl HEq.rfl
-    ((onSort i A A q PUnit.unit (whole k) (label k true)).trans (exchange_value k))
+    ((modelHomEquiv_onSort_apply i A A q PUnit.unit (whole k) (label k true)).trans (exchange_value k))
 
 end
 

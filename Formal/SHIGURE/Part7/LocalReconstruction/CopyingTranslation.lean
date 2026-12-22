@@ -46,11 +46,13 @@ theorem translate_equivalent (i j : Interpretation S T) (h : i.Equivalent j) (X 
 
 /-- The translation square agrees with the actual copying coefficient square. -/
 theorem translate_pull (i : Interpretation S T) (f : Y ⟶ X) :
-    translate i X ⋙ pull S f = pull T f ⋙ translate i Y := by
-  change assembly T X ⋙ CopyingTheory.pullback i X ⋙ (reading S X ⋙ pull S f) =
-    (pull T f ⋙ assembly T Y) ⋙ CopyingTheory.pullback i Y ⋙ reading S Y
-  rw [reading_pull, pull_assembly, ← Functor.assoc (CopyingTheory.pullback i X),
-    CopyingTheory.coefficient_square, Functor.assoc, Functor.assoc]
+    translate i X ⋙ pull S f = pull T f ⋙ translate i Y :=
+  (ChangeTables.along_comp (iso T X) (iso S X) (iso S Y)
+    (CopyingTheory.pullback i X) (restrictCopyingCoefficients S f)).trans
+    ((congrArg (ChangeTables.along (iso T X) (iso S Y))
+      (CopyingTheory.coefficient_square i f)).trans
+      (ChangeTables.along_comp (iso T X) (iso T Y) (iso S Y)
+        (restrictCopyingCoefficients T f) (CopyingTheory.pullback i Y)).symm)
 
 variable (i : Interpretation S T) (A : Models S X) (B : Models T X)
 
@@ -146,7 +148,7 @@ def modelHomEquiv : Comparison i A B ≃
   (primitiveEquiv i A B).trans (CopyingTheory.PrimitiveModelMap.modelHomEquiv _ _ _)
 
 /-- The recovered morphism still has precisely the initial singleton outputs. -/
-theorem onSort (d : Comparison i A B) (s : S.signature.SortType) (U : (Over X)ᵒᵖ)
+theorem modelHomEquiv_onSort_apply (d : Comparison i A B) (s : S.signature.SortType) (U : (Over X)ᵒᵖ)
     (x : (A.obj.carrier s).val.obj U) :
     (((modelHomEquiv i A B d).hom.onSort s).val.app U x) = SheafGraph.value (d.val s) U x := rfl
 

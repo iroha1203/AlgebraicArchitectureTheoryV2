@@ -141,7 +141,7 @@ theorem check_components :
   SHIGURE.Reconstruction.CopyingTables.Comparison,
   SHIGURE.Reconstruction.CopyingTables.primitiveEquiv,
   SHIGURE.Reconstruction.CopyingTables.modelHomEquiv,
-  SHIGURE.Reconstruction.CopyingTables.onSort,
+  SHIGURE.Reconstruction.CopyingTables.modelHomEquiv_onSort_apply,
   SHIGURE.Reconstruction.CopyingTables.localHomEquiv,
   SHIGURE.Reconstruction.SheafTables.ArrowIndex,
   SHIGURE.Reconstruction.SheafTables.TransportTable,
