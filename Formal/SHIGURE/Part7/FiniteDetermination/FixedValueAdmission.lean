@@ -179,10 +179,7 @@ def logScan :
 private theorem log_valid {A : Type u} [Groupoid.{v} A] (D : Restrictions A B)
     (s : Scan D.objects.valid) (e : Enumeration (A × B)) :
     (s.log e).all (fun row => !row.isEmpty) = true ↔ IsEmpty D.Record := by
-  have h := s.replay_log e
-  change (decide (s.log e = s.log e) && (s.log e).all (fun row => !row.isEmpty)) = true ↔ _ at h
-  rw [Bool.and_eq_true, decide_eq_true_iff, and_iff_right rfl] at h
-  exact h.trans ⟨fun hn => ⟨fun x => hn ⟨x.data,x.valid⟩⟩,
+  exact (s.rejects_iff e).trans ⟨fun hn => ⟨fun x => hn ⟨x.data,x.valid⟩⟩,
     fun hn ⟨x,hx⟩ => hn.false ⟨x,hx⟩⟩
 
 /-- The executable source or target algorithm uses the original catalogues,

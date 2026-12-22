@@ -326,6 +326,30 @@ theorem exchange_failure :
   compare_logs step (point true) catalogue catalogue theoryEquality witnesses
     fixed policy_laws (ambient true).procedure (entry true) rfl rfl
 
+/-- Replacing a named-state rejection by an evaluation rejection at the
+same position changes the certificate without changing its length. -/
+private theorem false_reason {A : Type} [Groupoid.{0} A] (r : Run A) {i : Nat}
+    (hi : r.finalLog[i]? = some [.fixedState]) :
+    r.replay (r.prefixLog,r.finalLog.set i [.evaluation]) = false := by
+  obtain ⟨hlt,_⟩ := List.getElem?_eq_some_iff.mp hi
+  apply Bool.eq_false_iff.mpr
+  intro h
+  have he : r.finalLog.set i [.evaluation] = r.finalLog :=
+    congrArg Prod.snd ((r.replay_iff _).mp h).1
+  have he' := congrArg (fun rows : Block => rows[i]?) he
+  change (r.finalLog.set i [.evaluation])[i]? = r.finalLog[i]? at he'
+  rw [List.getElem?_set_self hlt,hi] at he'
+  contradiction
+
+/-- Replay rejects a forged nonempty reason at the actual exchange witness,
+even when all structural logs and all other final rows are unchanged. -/
+theorem forged_reason :
+    ∃ i : Nat, (result true).finalLog[i]? = some [.fixedState] ∧
+      (result true).replay ((result true).prefixLog,
+        (result true).finalLog.set i [.evaluation]) = false := by
+  obtain ⟨i,_,_,hi⟩ := exchange_failure
+  exact ⟨i,hi,false_reason _ hi⟩
+
 /-- The qualifying identity identification gives a record in the computed list. -/
 private def accepted : fixed.Output policy_laws .source (point false) (ambient false).procedure :=
   ⟨entry false,entry_valid false,fixed.preserves_id (point false),True.intro⟩

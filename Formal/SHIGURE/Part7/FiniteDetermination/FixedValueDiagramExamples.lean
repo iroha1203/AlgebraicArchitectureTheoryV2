@@ -116,8 +116,9 @@ private def sample (a b c e : Bool) : ((pins c).fixed equality).Solution :=
       · exact 𝟙 (point true)⟩
   ⟨raw,(((pins c).fixed equality).scan.correct raw).mp (by cases a <;> cases c <;> rfl)⟩
 
-/-- Theorem 23.2 on the same two loops. Vary the identification alone,
-or collapse only the second loop, keeping both fixed diagrams unchanged. -/
+/-- Theorem 23.2 on the same two loops. Vary the first vertex choice and its
+identification while leaving the loop actions unchanged, or collapse the
+second loop. The two prescribed diagrams stay fixed in both tests. -/
 theorem diagram_test :
     fixed.DiagramValid (sample true true false false) ∧
     ¬ fixed.DiagramValid (sample false true false false) ∧
