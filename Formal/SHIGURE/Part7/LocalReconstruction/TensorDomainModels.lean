@@ -17,6 +17,31 @@ models or introduce choices. At a fixed ring even an unsplit domain is allowed.
 noncomputable section
 universe u
 
+universe v
+
+namespace SHIGURE.Reconstruction.ReadingFunctor
+
+open CategoryTheory
+
+variable {L C : Type u} [Category.{v} L] [Category.{v} C]
+    {A : L ⥤ C} {P : ObjectProperty L} {Q : ObjectProperty C}
+    (tests : ∀ X, P X ↔ Q (A.obj X))
+    (N : C → L) (recover : ∀ X, A.obj (N X) = X)
+    (a : A.FullyFaithful) (back : ∀ X, N (A.obj X) = X)
+
+/-- The forward functor keeps the supplied reading on the underlying object.
+Use the generic computation before instantiating the dependent tensor tables. -/
+theorem restrictIso_hom_obj (X : Q.FullSubcategory) :
+    (((restrictIso tests N recover a back).hom.toFunctor).obj X).obj = N X.obj := rfl
+
+/-- Restricting the comparison preserves the original assembly on the left
+of the inverse law. -/
+theorem restrictIso_assembly_reading :
+    restrict tests ⋙ (restrictIso tests N recover a back).hom.toFunctor = 𝟭 _ :=
+  congrArg Cat.Hom.toFunctor (restrictIso tests N recover a back).inv_hom_id
+
+end SHIGURE.Reconstruction.ReadingFunctor
+
 namespace SHIGURE.Reconstruction.TensorDomains
 
 open CategoryTheory
@@ -99,7 +124,10 @@ def reading : TensorDomainStructure.EquationModels R laws ⥤ Models laws R :=
 
 /-- Reading a model uses precisely the relations, domains and values of its diagram. -/
 theorem reading_obj (X : TensorDomainStructure.EquationModels R laws) :
-    ((reading laws R).obj X).obj = Object.read X.obj := rfl
+    ((reading laws R).obj X).obj = Object.read X.obj :=
+  ReadingFunctor.restrictIso_hom_obj (A := Object.assembly R σ) (P := conditions laws R)
+    (Q := native laws R) (conditions_iff laws R) Object.read Object.assemble_read
+    (Object.fullyFaithful R σ) Object.read_assemble X
 
 /-- Native Law models and their full comparisons return unchanged. -/
 theorem reading_assembly : reading laws R ⋙ assembly laws R = 𝟭 _ :=
@@ -107,7 +135,9 @@ theorem reading_assembly : reading laws R ⋙ assembly laws R = 𝟭 _ :=
 
 /-- Local Law models and their full comparison graphs return unchanged. -/
 theorem assembly_reading : assembly laws R ⋙ reading laws R = 𝟭 _ :=
-  congrArg Cat.Hom.toFunctor (modelIso laws R).inv_hom_id
+  ReadingFunctor.restrictIso_assembly_reading (A := Object.assembly R σ) (P := conditions laws R)
+    (Q := native laws R) (conditions_iff laws R) Object.read Object.assemble_read
+    (Object.fullyFaithful R σ) Object.read_assemble
 
 end Equations
 

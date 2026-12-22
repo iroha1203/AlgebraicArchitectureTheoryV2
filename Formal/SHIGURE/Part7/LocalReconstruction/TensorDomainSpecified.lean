@@ -56,7 +56,10 @@ def reading : Specified.Models P R ⥤ Models P R := (modelIso P R).hom.toFuncto
 
 /-- Every specified diagram is read by the same membership and value graphs. -/
 theorem reading_obj (A : Specified.Models P R) :
-    ((reading P R).obj A).obj = Object.read A.obj := rfl
+    ((reading P R).obj A).obj = Object.read A.obj :=
+  ReadingFunctor.restrictIso_hom_obj (A := Object.assembly R P.signature) (P := conditions P R)
+    (Q := Specified.modelProperty P R) (conditions_iff P R) Object.read Object.assemble_read
+    (Object.fullyFaithful R P.signature) Object.read_assemble A
 
 /-- Every diagram arrow is assembled from its ordinary carrier comparison and tests. -/
 theorem assembly_map {X Y : Models P R} (f : X ⟶ Y) :
@@ -68,7 +71,9 @@ theorem reading_assembly : reading P R ⋙ assembly P R = 𝟭 _ :=
 
 /-- Local models and their comparisons return unchanged as tables. -/
 theorem assembly_reading : assembly P R ⋙ reading P R = 𝟭 _ :=
-  congrArg Cat.Hom.toFunctor (modelIso P R).inv_hom_id
+  ReadingFunctor.restrictIso_assembly_reading (A := Object.assembly R P.signature)
+    (P := conditions P R) (Q := Specified.modelProperty P R) (conditions_iff P R)
+    Object.read Object.assemble_read (Object.fullyFaithful R P.signature) Object.read_assemble
 
 variable {R} {S T : CommAlgCat.{u} k}
 

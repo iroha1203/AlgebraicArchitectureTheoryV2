@@ -133,9 +133,16 @@ def reading (R : Type u) [CommRing R] (σ : Signature.{u}) :
     TensorDomainStructure.Diagrams R σ ⥤ Object R σ :=
   (categoryIso R σ).hom.toFunctor
 
+/-- Apply the object projection before expanding the dependent diagram. -/
+private theorem reading_value {L C : Type (u + 1)} [Category.{u} L] [Category.{u} C]
+    {F : L ⥤ C} (f : F.FullyFaithful) (N : C → L)
+    (r : ∀ X, F.obj (N X) = X) (s : ∀ X, N (F.obj X) = X) (X : C) :
+    ((ReadingFunctor.iso f N r s).hom.toFunctor.obj X) = N X := rfl
+
 /-- The reading functor uses the componentwise records of the object comparison. -/
 theorem reading_obj (X : TensorDomainStructure.Diagrams R σ) :
-    (reading R σ).obj X = read X := rfl
+    (reading R σ).obj X = read X :=
+  reading_value (fullyFaithful R σ) read assemble_read read_assemble X
 
 /-- Recovery of the original submodule diagrams, on objects and all arrows. -/
 theorem reading_assembly (R : Type u) [CommRing R] (σ : Signature.{u}) :
@@ -145,6 +152,6 @@ theorem reading_assembly (R : Type u) [CommRing R] (σ : Signature.{u}) :
 /-- Recovery of the independent primitive records, on objects and all arrows. -/
 theorem assembly_reading (R : Type u) [CommRing R] (σ : Signature.{u}) :
     assembly R σ ⋙ reading R σ = 𝟭 _ :=
-  congrArg Cat.Hom.toFunctor (categoryIso R σ).inv_hom_id
+  ReadingFunctor.assembly_reading (fullyFaithful R σ) read assemble_read read_assemble
 
 end SHIGURE.Reconstruction.TensorDomains.Object

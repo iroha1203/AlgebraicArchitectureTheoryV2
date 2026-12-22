@@ -127,6 +127,14 @@ def quotientAt (A : Specified.Models P R) :
 def quotientChange : Specified.Models P R ⥤ Specified.Models P S :=
   (Specified.coefficientChange P f).copyObj (quotientModel P f) (fun A => (quotientAt P f A).symm)
 
+/-- Project both directions of the comparison on admitted objects before
+substituting the dependent diagrams and the scalar-extension functor. -/
+private theorem lift_components {C : Type*} [Category C] {Q : ObjectProperty C}
+    {A B : Q.FullSubcategory} {U : C} (e : A.obj ≅ U) (i : U = B.obj) :
+    let t := Q.isoMk (X := A) (Y := B) (e ≪≫ eqToIso i)
+    t.hom.hom = e.hom ≫ eqToHom i ∧ t.inv.hom = eqToHom i.symm ≫ e.inv :=
+  ⟨rfl, rfl⟩
+
 /-- The map on a specified model is the previously constructed diagram map on
 generators, without any change to the original carrier comparisons. -/
 theorem quotientChange_map {A B : Specified.Models P R} (g : A ⟶ B) :
@@ -141,10 +149,16 @@ theorem quotientChange_map {A B : Specified.Models P R} (g : A ⟶ B) :
   have e := (conj_eqToHom_iff_heq (Extension.changeMap S a b g.hom)
     ((Specified.coefficientChange P f).map g).hom (change_obj P f A) (change_obj P f B)).mpr
       (change_map P f g)
-  change (u ≫ eqToHom (change_obj P f A)) ≫ ((Specified.coefficientChange P f).map g).hom ≫
-      eqToHom (change_obj P f B).symm ≫ v = u ≫ Extension.changeMap S a b g.hom ≫ v
-  rw [e]
-  simp only [Category.assoc]
+  have qA : (quotientAt P f A).hom.hom = u ≫ eqToHom (change_obj P f A) :=
+    (lift_components (A := quotientModel P f A) (B := (Specified.coefficientChange P f).obj A)
+      (Extension.quotientIso S A.obj a) (change_obj P f A)).1
+  have qB : (quotientAt P f B).inv.hom = eqToHom (change_obj P f B).symm ≫ v :=
+    (lift_components (A := quotientModel P f B) (B := (Specified.coefficientChange P f).obj B)
+      (Extension.quotientIso S B.obj b) (change_obj P f B)).2
+  have q : ((quotientChange P f).map g).hom = (quotientAt P f A).hom.hom ≫
+      ((Specified.coefficientChange P f).map g).hom ≫ (quotientAt P f B).inv.hom := rfl
+  rw [q, qA, qB, Extension.presentedMap_eq, e]
+  simp only [Category.assoc, u, v]
 
 /-- The functor comparing the actual Chapter 7 scalar extension and the quotient. -/
 def quotientNative : quotientChange P f ≅ Specified.coefficientChange P f :=

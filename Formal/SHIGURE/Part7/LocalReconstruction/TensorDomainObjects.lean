@@ -133,8 +133,8 @@ theorem read_ordinary (A : TensorDomainStructure.Diagrams R σ) :
 
 /-- Simplification removes assembly followed by reading on all local entries. -/
 @[simp] theorem read_assemble (A : Object R σ) : read A.assemble = A := by
-  rw [← equiv_apply A]
-  exact (equiv R σ).symm_apply_apply A
+  apply (equiv R σ).injective
+  rw [equiv_apply, equiv_apply, assemble_read]
 
 /-- Reading recovers the actual relation, with its type transported along
 the equality of reconstructed ordinary tensor structures. -/

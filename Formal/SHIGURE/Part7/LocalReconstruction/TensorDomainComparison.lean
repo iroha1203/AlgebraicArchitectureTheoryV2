@@ -31,6 +31,12 @@ def presentedMap (a : Allows S A) (b : Allows S B) (f : A ⟶ B) :
     presented S A a ⟶ presented S B b :=
   (quotientIso S A a).hom ≫ changeMap S a b f ≫ (quotientIso S B b).inv
 
+/-- The presentation square identifies each comparison with the transported
+linear map, including the proofs for every relation and partial operation. -/
+theorem presentedMap_eq (a : Allows S A) (b : Allows S B) (f : A ⟶ B) :
+    presentedMap S a b f = (quotientIso S A a).hom ≫ changeMap S a b f ≫
+      (quotientIso S B b).inv := rfl
+
 /-- The linear maps just constructed agree with those independently induced by
 the graph maps on all generators modulo the three module relations. -/
 theorem presentedMap_sort (a : Allows S A) (b : Allows S B) (f : A ⟶ B) (s : σ.SortType) :
