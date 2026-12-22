@@ -29,7 +29,7 @@ def signedMap (m : Mode) :
   ⟨collapse, SignedLaw.identity laws, (projection m).val.context, OnArrows.identity _,
     chartMap m (RingHom.fst ℤ ℤ), RealMap.identity _ _⟩
 
-/-- The exact comparisons still admit the noninjective coefficient projection. -/
+/-- The noninjective coefficient projection passes all exact comparison tests. -/
 theorem signed_valid (m : Mode) (diagrams : Bool) : (signedMap m).Valid diagrams := by
   have h := (projection m).property
   have k := OnArrows.returns_id arrows_valid

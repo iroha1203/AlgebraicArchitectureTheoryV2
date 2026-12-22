@@ -4,7 +4,7 @@ import Formal.SHIGURE.Part7.LocalReconstruction.GeometrySignedConditions
 
 ## Implementation notes
 
-The same six-layer objects admit several notions of comparison. Use a
+Several notions of comparison apply to the same six-layer objects. Use a
 separate object type for the two-context convention to keep category
 instances unambiguous. The diagram parameter controls preservation of
 specified families of arrows. The gluing parameter controls extension on
