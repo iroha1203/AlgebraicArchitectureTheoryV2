@@ -9,17 +9,33 @@ import Formal.SHIGURE.Part7.LocalReconstruction.TensorDomainEquationChange
 import Formal.SHIGURE.Part7.LocalReconstruction.TensorDomainExamples
 import Formal.SHIGURE.Part7.LocalReconstruction.TensorDomainExtension
 import Formal.SHIGURE.Part7.LocalReconstruction.TensorDomainExtensionMaps
+import Formal.SHIGURE.Part7.LocalReconstruction.TensorDomainFlatLawPresentation
+import Formal.SHIGURE.Part7.LocalReconstruction.TensorDomainFlatPresentation
 import Formal.SHIGURE.Part7.LocalReconstruction.TensorDomainFunctors
+import Formal.SHIGURE.Part7.LocalReconstruction.TensorDomainInclusion
+import Formal.SHIGURE.Part7.LocalReconstruction.TensorDomainInclusionChange
+import Formal.SHIGURE.Part7.LocalReconstruction.TensorDomainInclusionExamples
+import Formal.SHIGURE.Part7.LocalReconstruction.TensorDomainInclusionFunctors
+import Formal.SHIGURE.Part7.LocalReconstruction.TensorDomainInclusionModels
+import Formal.SHIGURE.Part7.LocalReconstruction.TensorDomainInclusionNames
+import Formal.SHIGURE.Part7.LocalReconstruction.TensorDomainInclusionPresentation
+import Formal.SHIGURE.Part7.LocalReconstruction.TensorDomainInclusionRestriction
+import Formal.SHIGURE.Part7.LocalReconstruction.TensorDomainInclusionTests
+import Formal.SHIGURE.Part7.LocalReconstruction.TensorDomainInclusionTower
 import Formal.SHIGURE.Part7.LocalReconstruction.TensorDomainLawCoherence
 import Formal.SHIGURE.Part7.LocalReconstruction.TensorDomainLocalCoherence
 import Formal.SHIGURE.Part7.LocalReconstruction.TensorDomainModels
 import Formal.SHIGURE.Part7.LocalReconstruction.TensorDomainObjects
 import Formal.SHIGURE.Part7.LocalReconstruction.TensorDomainPresentation
+import Formal.SHIGURE.Part7.LocalReconstruction.TensorDomainPresentationCoherence
 import Formal.SHIGURE.Part7.LocalReconstruction.TensorDomainQuotientModels
 import Formal.SHIGURE.Part7.LocalReconstruction.TensorDomainRenaming
 import Formal.SHIGURE.Part7.LocalReconstruction.TensorDomainRestrictions
 import Formal.SHIGURE.Part7.LocalReconstruction.TensorDomainSpecified
 import Formal.SHIGURE.Part7.LocalReconstruction.TensorDomainSpecifiedCoherence
+import Formal.SHIGURE.Part7.LocalReconstruction.TensorDomainSpecifiedPresentation
+import Formal.SHIGURE.Part7.LocalReconstruction.TensorDomainSplitLawPresentation
+import Formal.SHIGURE.Part7.LocalReconstruction.TensorDomainSplitPresentation
 import Formal.SHIGURE.Part7.LocalReconstruction.TensorDomainTower
 import Formal.SHIGURE.Part7.LocalReconstruction.TensorDomainTransport
 import Formal.SHIGURE.Part7.LocalReconstruction.TensorDomainUnit
@@ -33,6 +49,11 @@ open Reconstruction.TensorDomains Reconstruction.TensorDomains.IntegerTests
 /-- The unit tensor cannot be mapped from the top relation to the zero relation. -/
 theorem check_relation : IsEmpty (Object.Hom (table ⊤ ⊤) (table ⊥ ⊤)) :=
   cannot_shrink_relation
+
+/-- In the split case the inclusion Law still rejects the zero partial domain. -/
+theorem check_inclusion :
+    ¬ Inclusions.conditions joint .split ℤ (table ⊤ ⊥) :=
+  (joint_tables .split).2
 
 #shigure_assert_standard_axioms_of [
   SHIGURE.Reconstruction.TensorDomains.Object.onInput,
@@ -56,8 +77,8 @@ theorem check_relation : IsEmpty (Object.Hom (table ⊤ ⊤) (table ⊥ ⊤)) :=
   SHIGURE.Reconstruction.TensorDomains.Extension.split_square,
   SHIGURE.Reconstruction.TensorDomains.Extension.flat_tables_square,
   SHIGURE.Reconstruction.TensorDomains.Extension.split_tables_square,
-  SHIGURE.Reconstruction.TensorDomains.Extension.flat_quotient_square,
-  SHIGURE.Reconstruction.TensorDomains.Extension.split_quotient_square,
+  SHIGURE.Reconstruction.TensorDomains.Extension.flatQuotientSquare,
+  SHIGURE.Reconstruction.TensorDomains.Extension.splitQuotientSquare,
   SHIGURE.Reconstruction.TensorDomains.Extension.Declarations.names,
   SHIGURE.Reconstruction.TensorDomains.Extension.Declarations.names_scalars,
   SHIGURE.Reconstruction.TensorDomains.Extension.Declarations.law,
@@ -185,6 +206,29 @@ theorem check_relation : IsEmpty (Object.Hom (table ⊤ ⊤) (table ⊥ ⊤)) :=
   SHIGURE.Reconstruction.TensorDomains.Extension.changeMap_comp,
   SHIGURE.Reconstruction.TensorDomains.Extension.map_heq,
   SHIGURE.Reconstruction.TensorDomains.Extension.changeMap_eq,
+  SHIGURE.Reconstruction.TensorDomains.Extension.presentedFlatLawTables,
+  SHIGURE.Reconstruction.TensorDomains.Extension.presented_flat_law_squares,
+  SHIGURE.Reconstruction.TensorDomains.Extension.presentedFlatLawTablesUnit,
+  SHIGURE.Reconstruction.TensorDomains.Extension.presented_flat_law_unit_square,
+  SHIGURE.Reconstruction.TensorDomains.Extension.presented_flat_law_unit_transport,
+  SHIGURE.Reconstruction.TensorDomains.Extension.presentedFlatLawTablesTower,
+  SHIGURE.Reconstruction.TensorDomains.Extension.presented_flat_law_tower_square,
+  SHIGURE.Reconstruction.TensorDomains.Extension.presented_flat_law_tower_transport,
+  SHIGURE.Reconstruction.TensorDomains.Extension.presented_flat_law_first,
+  SHIGURE.Reconstruction.TensorDomains.Extension.presented_flat_law_second,
+  SHIGURE.Reconstruction.TensorDomains.Extension.presented_flat_law_three,
+  SHIGURE.Reconstruction.TensorDomains.Extension.FlatPresentation.native,
+  SHIGURE.Reconstruction.TensorDomains.Extension.FlatPresentation.change,
+  SHIGURE.Reconstruction.TensorDomains.Extension.FlatPresentation.squares,
+  SHIGURE.Reconstruction.TensorDomains.Extension.FlatPresentation.unit,
+  SHIGURE.Reconstruction.TensorDomains.Extension.FlatPresentation.unit_square,
+  SHIGURE.Reconstruction.TensorDomains.Extension.FlatPresentation.unit_transport,
+  SHIGURE.Reconstruction.TensorDomains.Extension.FlatPresentation.tower,
+  SHIGURE.Reconstruction.TensorDomains.Extension.FlatPresentation.tower_square,
+  SHIGURE.Reconstruction.TensorDomains.Extension.FlatPresentation.tower_transport,
+  SHIGURE.Reconstruction.TensorDomains.Extension.FlatPresentation.unit_first,
+  SHIGURE.Reconstruction.TensorDomains.Extension.FlatPresentation.unit_second,
+  SHIGURE.Reconstruction.TensorDomains.Extension.FlatPresentation.tower_three,
   SHIGURE.Reconstruction.TensorDomains.Extension.SplitDiagrams,
   SHIGURE.Reconstruction.TensorDomains.Extension.localSplit,
   SHIGURE.Reconstruction.TensorDomains.Extension.SplitTables,
@@ -196,6 +240,91 @@ theorem check_relation : IsEmpty (Object.Hom (table ⊤ ⊤) (table ⊥ ⊤)) :=
   SHIGURE.Reconstruction.TensorDomains.Extension.law_change,
   SHIGURE.Reconstruction.TensorDomains.Extension.lawChange,
   SHIGURE.Reconstruction.TensorDomains.Extension.flatLawChange,
+  SHIGURE.Reconstruction.TensorDomains.Inclusions.slot,
+  SHIGURE.Reconstruction.TensorDomains.Inclusions.declared,
+  SHIGURE.Reconstruction.TensorDomains.Inclusions.Holds,
+  SHIGURE.Reconstruction.TensorDomains.Inclusions.field,
+  SHIGURE.Reconstruction.TensorDomains.Inclusions.entry,
+  SHIGURE.Reconstruction.TensorDomains.Inclusions.Tests,
+  SHIGURE.Reconstruction.TensorDomains.Inclusions.declared_mk,
+  SHIGURE.Reconstruction.TensorDomains.Inclusions.slot_relation,
+  SHIGURE.Reconstruction.TensorDomains.Inclusions.slot_partial,
+  SHIGURE.Reconstruction.TensorDomains.Inclusions.entry_iff,
+  SHIGURE.Reconstruction.TensorDomains.Inclusions.holds_iff,
+  SHIGURE.Reconstruction.TensorDomains.Inclusions.tests_iff,
+  SHIGURE.Reconstruction.TensorDomains.Inclusions.Holds.change,
+  SHIGURE.Reconstruction.TensorDomains.Inclusions.Holds.presented,
+  SHIGURE.Reconstruction.TensorDomains.IntegerTests.inclusion,
+  SHIGURE.Reconstruction.TensorDomains.IntegerTests.converse,
+  SHIGURE.Reconstruction.TensorDomains.IntegerTests.bottom_split,
+  SHIGURE.Reconstruction.TensorDomains.IntegerTests.same_ordinary,
+  SHIGURE.Reconstruction.TensorDomains.IntegerTests.inclusion_models,
+  SHIGURE.Reconstruction.TensorDomains.IntegerTests.inclusion_tests,
+  SHIGURE.Reconstruction.TensorDomains.Inclusions.composite,
+  SHIGURE.Reconstruction.TensorDomains.Inclusions.keeps,
+  SHIGURE.Reconstruction.TensorDomains.Inclusions.tensor,
+  SHIGURE.Reconstruction.TensorDomains.Inclusions.tables,
+  SHIGURE.Reconstruction.TensorDomains.Inclusions.squares,
+  SHIGURE.Reconstruction.TensorDomains.Inclusions.quotientModel,
+  SHIGURE.Reconstruction.TensorDomains.Inclusions.quotient,
+  SHIGURE.Reconstruction.TensorDomains.Inclusions.quotient_point,
+  SHIGURE.Reconstruction.TensorDomains.Inclusions.native,
+  SHIGURE.Reconstruction.TensorDomains.Inclusions.presentedTables,
+  SHIGURE.Reconstruction.TensorDomains.Inclusions.quotient_squares,
+  SHIGURE.Reconstruction.TensorDomains.Inclusions.comparison,
+  SHIGURE.Reconstruction.TensorDomains.Inclusions.conditions,
+  SHIGURE.Reconstruction.TensorDomains.Inclusions.valid,
+  SHIGURE.Reconstruction.TensorDomains.Inclusions.Models,
+  SHIGURE.Reconstruction.TensorDomains.Inclusions.Tables,
+  SHIGURE.Reconstruction.TensorDomains.Inclusions.conditions_iff,
+  SHIGURE.Reconstruction.TensorDomains.Inclusions.assembly,
+  SHIGURE.Reconstruction.TensorDomains.Inclusions.homEquiv,
+  SHIGURE.Reconstruction.TensorDomains.Inclusions.homEquiv_apply,
+  SHIGURE.Reconstruction.TensorDomains.Inclusions.modelIso,
+  SHIGURE.Reconstruction.TensorDomains.Inclusions.reading,
+  SHIGURE.Reconstruction.TensorDomains.Inclusions.reading_obj,
+  SHIGURE.Reconstruction.TensorDomains.Inclusions.reading_assembly,
+  SHIGURE.Reconstruction.TensorDomains.Inclusions.assembly_reading,
+  SHIGURE.Reconstruction.TensorDomains.Inclusions.renameAt,
+  SHIGURE.Reconstruction.TensorDomains.Inclusions.rename,
+  SHIGURE.Reconstruction.TensorDomains.Inclusions.declared_pullback,
+  SHIGURE.Reconstruction.TensorDomains.Inclusions.holds_rename_iff,
+  SHIGURE.Reconstruction.TensorDomains.Inclusions.presentedUnit,
+  SHIGURE.Reconstruction.TensorDomains.Inclusions.presented_unit_square,
+  SHIGURE.Reconstruction.TensorDomains.Inclusions.presented_unit_transport,
+  SHIGURE.Reconstruction.TensorDomains.Inclusions.presentedTower,
+  SHIGURE.Reconstruction.TensorDomains.Inclusions.presented_tower_square,
+  SHIGURE.Reconstruction.TensorDomains.Inclusions.presented_tower_transport,
+  SHIGURE.Reconstruction.TensorDomains.Inclusions.presented_first,
+  SHIGURE.Reconstruction.TensorDomains.Inclusions.presented_second,
+  SHIGURE.Reconstruction.TensorDomains.Inclusions.presented_three,
+  SHIGURE.Reconstruction.TensorDomains.Inclusions.Selection.valid_pull,
+  SHIGURE.Reconstruction.TensorDomains.Inclusions.Selection.pull,
+  SHIGURE.Reconstruction.TensorDomains.Inclusions.Selection.pull_forget,
+  SHIGURE.Reconstruction.TensorDomains.Inclusions.Selection.reindex,
+  SHIGURE.Reconstruction.TensorDomains.Inclusions.Selection.squares,
+  SHIGURE.Reconstruction.TensorDomains.Inclusions.Selection.reindex_obj,
+  SHIGURE.Reconstruction.TensorDomains.Inclusions.Selection.reindex_map,
+  SHIGURE.Reconstruction.TensorDomains.Inclusions.Selection.reindex_tests_iff,
+  SHIGURE.Reconstruction.TensorDomains.Inclusions.Selection.eq_of_comp_inclusion,
+  SHIGURE.Reconstruction.TensorDomains.Inclusions.Selection.tensor_square,
+  SHIGURE.Reconstruction.TensorDomains.Inclusions.Selection.tables_square,
+  SHIGURE.Reconstruction.TensorDomains.Inclusions.Selection.quotientSquare,
+  SHIGURE.Reconstruction.TensorDomains.Inclusions.Selection.quotient_square_comparison,
+  SHIGURE.Reconstruction.TensorDomains.IntegerTests.joint,
+  SHIGURE.Reconstruction.TensorDomains.IntegerTests.joint_models,
+  SHIGURE.Reconstruction.TensorDomains.IntegerTests.joint_tables,
+  SHIGURE.Reconstruction.TensorDomains.IntegerTests.rejects_reduction,
+  SHIGURE.Reconstruction.TensorDomains.IntegerTests.reduction,
+  SHIGURE.Reconstruction.TensorDomains.Inclusions.tensorUnit,
+  SHIGURE.Reconstruction.TensorDomains.Inclusions.tablesUnit,
+  SHIGURE.Reconstruction.TensorDomains.Inclusions.unit_squares,
+  SHIGURE.Reconstruction.TensorDomains.Inclusions.tensorTower,
+  SHIGURE.Reconstruction.TensorDomains.Inclusions.tablesTower,
+  SHIGURE.Reconstruction.TensorDomains.Inclusions.tower_squares,
+  SHIGURE.Reconstruction.TensorDomains.Inclusions.first,
+  SHIGURE.Reconstruction.TensorDomains.Inclusions.second,
+  SHIGURE.Reconstruction.TensorDomains.Inclusions.three,
   SHIGURE.Reconstruction.TensorDomains.Extension.flatLaw_first,
   SHIGURE.Reconstruction.TensorDomains.Extension.flatLaw_second,
   SHIGURE.Reconstruction.TensorDomains.Extension.splitLaw_first,
@@ -245,6 +374,15 @@ theorem check_relation : IsEmpty (Object.Hom (table ⊤ ⊤) (table ⊥ ⊤)) :=
   SHIGURE.Reconstruction.TensorDomains.Extension.presented_graph,
   SHIGURE.Reconstruction.TensorDomains.Extension.quotientIso,
   SHIGURE.Reconstruction.TensorDomains.Extension.quotient_generator,
+  SHIGURE.Reconstruction.PresentationCoherence.inducedUnit,
+  SHIGURE.Reconstruction.PresentationCoherence.inducedUnit_square,
+  SHIGURE.Reconstruction.PresentationCoherence.inducedTower,
+  SHIGURE.Reconstruction.PresentationCoherence.inducedTower_square,
+  SHIGURE.Reconstruction.PresentationCoherence.induced_first,
+  SHIGURE.Reconstruction.PresentationCoherence.induced_second,
+  SHIGURE.Reconstruction.PresentationCoherence.induced_three,
+  SHIGURE.Reconstruction.PresentationCoherence.unit_induced,
+  SHIGURE.Reconstruction.PresentationCoherence.composition_induced,
   SHIGURE.Reconstruction.TensorDomains.Extension.presented_admits,
   SHIGURE.Reconstruction.TensorDomains.Extension.presented_laws,
   SHIGURE.Reconstruction.TensorDomains.Extension.presentedFlatModel,
@@ -312,6 +450,40 @@ theorem check_relation : IsEmpty (Object.Hom (table ⊤ ⊤) (table ⊥ ⊤)) :=
   SHIGURE.Reconstruction.TensorDomains.SpecifiedTables.unit_first,
   SHIGURE.Reconstruction.TensorDomains.SpecifiedTables.unit_second,
   SHIGURE.Reconstruction.TensorDomains.SpecifiedTables.tower_three,
+  SHIGURE.Reconstruction.TensorDomains.SpecifiedTables.quotientTables,
+  SHIGURE.Reconstruction.TensorDomains.SpecifiedTables.quotient_tables_reading,
+  SHIGURE.Reconstruction.TensorDomains.SpecifiedTables.quotient_tables_assembly,
+  SHIGURE.Reconstruction.TensorDomains.SpecifiedTables.quotientUnit,
+  SHIGURE.Reconstruction.TensorDomains.SpecifiedTables.quotientTower,
+  SHIGURE.Reconstruction.TensorDomains.SpecifiedTables.quotient_unit_square,
+  SHIGURE.Reconstruction.TensorDomains.SpecifiedTables.quotient_tower_square,
+  SHIGURE.Reconstruction.TensorDomains.SpecifiedTables.quotient_unit_transport,
+  SHIGURE.Reconstruction.TensorDomains.SpecifiedTables.quotient_tower_transport,
+  SHIGURE.Reconstruction.TensorDomains.SpecifiedTables.quotient_unit_first,
+  SHIGURE.Reconstruction.TensorDomains.SpecifiedTables.quotient_unit_second,
+  SHIGURE.Reconstruction.TensorDomains.SpecifiedTables.quotient_tower_three,
+  SHIGURE.Reconstruction.TensorDomains.Extension.presentedSplitLawTables,
+  SHIGURE.Reconstruction.TensorDomains.Extension.presented_split_law_squares,
+  SHIGURE.Reconstruction.TensorDomains.Extension.presentedSplitLawTablesUnit,
+  SHIGURE.Reconstruction.TensorDomains.Extension.presented_split_law_unit_square,
+  SHIGURE.Reconstruction.TensorDomains.Extension.presented_split_law_unit_transport,
+  SHIGURE.Reconstruction.TensorDomains.Extension.presentedSplitLawTablesTower,
+  SHIGURE.Reconstruction.TensorDomains.Extension.presented_split_law_tower_square,
+  SHIGURE.Reconstruction.TensorDomains.Extension.presented_split_law_tower_transport,
+  SHIGURE.Reconstruction.TensorDomains.Extension.presented_split_law_first,
+  SHIGURE.Reconstruction.TensorDomains.Extension.presented_split_law_second,
+  SHIGURE.Reconstruction.TensorDomains.Extension.presented_split_law_three,
+  SHIGURE.Reconstruction.TensorDomains.Extension.SplitPresentation.change,
+  SHIGURE.Reconstruction.TensorDomains.Extension.SplitPresentation.squares,
+  SHIGURE.Reconstruction.TensorDomains.Extension.SplitPresentation.unit,
+  SHIGURE.Reconstruction.TensorDomains.Extension.SplitPresentation.unit_square,
+  SHIGURE.Reconstruction.TensorDomains.Extension.SplitPresentation.unit_transport,
+  SHIGURE.Reconstruction.TensorDomains.Extension.SplitPresentation.tower,
+  SHIGURE.Reconstruction.TensorDomains.Extension.SplitPresentation.tower_square,
+  SHIGURE.Reconstruction.TensorDomains.Extension.SplitPresentation.tower_transport,
+  SHIGURE.Reconstruction.TensorDomains.Extension.SplitPresentation.unit_first,
+  SHIGURE.Reconstruction.TensorDomains.Extension.SplitPresentation.unit_second,
+  SHIGURE.Reconstruction.TensorDomains.Extension.SplitPresentation.tower_three,
   SHIGURE.Reconstruction.TensorDomains.Extension.allows_iff,
   SHIGURE.Reconstruction.TensorDomains.Extension.keeps_iff,
   SHIGURE.Reconstruction.TensorDomains.Extension.keeps_all,
