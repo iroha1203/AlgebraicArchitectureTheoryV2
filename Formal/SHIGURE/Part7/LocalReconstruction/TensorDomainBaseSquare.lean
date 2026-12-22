@@ -160,7 +160,7 @@ theorem split_tables_square :
     (split_square i R)
 
 /-- For generator classes the flat square uses the two canonical tensor comparisons. -/
-def flat_quotient_square [Module.Flat k R] :
+def flatQuotientSquare [Module.Flat k R] :
     reindex i ⋙ ReadingTransport.transport (Object.categoryIso k σ) (Object.categoryIso R σ)
       (presentedFlat k R σ) ≅
     ReadingTransport.transport (Object.categoryIso k τ) (Object.categoryIso R τ)
@@ -169,7 +169,7 @@ def flat_quotient_square [Module.Flat k R] :
     eqToIso (flat_tables_square i R) ≪≫ Functor.isoWhiskerRight (flatComparison k R τ).symm _
 
 /-- The free presentation also intertwines arbitrary scalar changes on split tables. -/
-def split_quotient_square :
+def splitQuotientSquare :
     splitReindex i ⋙ ReadingTransport.transport (splitIso k σ) (splitIso R σ)
       (presentedSplit k R σ) ≅
     ReadingTransport.transport (splitIso k τ) (splitIso R τ)
