@@ -576,6 +576,7 @@ import Formal.SHIGURE.AxiomAudit.Part7Comparison
 import Formal.SHIGURE.AxiomAudit.Part7Domains
 import Formal.SHIGURE.AxiomAudit.Part7ModuleSheaf
 import Formal.SHIGURE.AxiomAudit.Part7SchemeDomains
+import Formal.SHIGURE.AxiomAudit.Part7Sheaves
 
 /-! # SHIGURE kernel audit entry point
 
