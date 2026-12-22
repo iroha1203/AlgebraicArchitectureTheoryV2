@@ -44,11 +44,20 @@ theorem fixed_base (x : D.Solution R) (α : ι ⋙ x.diagram ≅ F.diagram) (a :
       (vertex K a)).hom.base) = (α.app (vertex K a)).hom.base :=
   e.base d (x.node (atVertex ι a)) (F.values.node a) (α.app (vertex K a)).hom
 
+/-- Transport a dependent pair via its two forward maps. Keeping this formula
+explicit avoids reducing the inverse identifications of large functor types. -/
+private def transfer {A B : Type*} {U : A → Type*} {V : B → Type*}
+    (f : A ≃ B) (g : ∀ a, U a ≃ V (f a)) : (Σ a, U a) ≃ (Σ b, V b) where
+  toFun p := ⟨f p.1, g p.1 p.2⟩
+  invFun := (Equiv.sigmaCongr f g).symm
+  left_inv p := (Equiv.sigmaCongr f g).symm_apply_apply p
+  right_inv p := (Equiv.sigmaCongr f g).apply_symm_apply p
+
 /-- Theorem 23.2 for the fixed diagram before the independent parameter tests.
 The inverse applies to arbitrary native functors and their allowed fixed identifications. -/
 noncomputable def completionEquiv : F.Solution ≃ e.Completion d F :=
-  F.nativeEquiv.trans (Equiv.sigmaCongr (e.ambient D R) fun x =>
-    Equiv.sigmaCongrRight fun _ =>
+  F.nativeEquiv.trans (transfer (e.ambient D R) fun x =>
+    transfer (Equiv.refl _) fun _ =>
       Equiv.subtypeEquiv ((Functor.isoWhiskerLeft ι (e.ambientIso x)).isoCongr (d.fixedIso F))
         fun α => forall_congr' fun a =>
           ⟨fun h => heq_of_eq ((e.fixed_base d F x α a).trans h),
@@ -61,16 +70,26 @@ diagram, the fixed diagram and the entire natural identification together. -/
 noncomputable def movedCompletion : DiagramCompletion ι (d.fixedDiagram F) :=
   Alias.completion (d.fixedIso F) x.obj (e.ambientIso x.raw.ambient)
 
+/-- The forward map on a native point projects to the given ambient solution. -/
+private theorem native_index : (F.nativeEquiv x).1 = x.raw.ambient := rfl
+
+/-- Native identification is read back without changing a component. -/
+private theorem native_identification :
+    (F.nativeEquiv x).2.2.val = fixedIdentification ι F.diagram x.obj := rfl
+
 /-- The semantic two-fiber transport and the object equivalence induce the same
 renamed functor on every arrow of the presented ambient category. -/
 theorem moved_completion_diagram :
-    (e.movedCompletion d x).fst.of = (e.completionEquiv d F x).1.2.val := rfl
+    (e.movedCompletion d x).fst.of = (e.completionEquiv d F x).1.2.val :=
+  congrArg (fun a => (e.ambient D R a).2.val) (native_index x).symm
 
 /-- The two transports also agree on the entire chosen natural identification. -/
 theorem moved_completion_identification :
     fixedIdentification ι (d.fixedDiagram F) (e.movedCompletion d x) =
-      (e.completionEquiv d F x).2.2.val :=
-  Alias.completion_identification (d.fixedIso F) x.obj (e.ambientIso x.raw.ambient)
+      (e.completionEquiv d F x).2.2.val := by
+  apply (Alias.completion_identification (d.fixedIso F) x.obj (e.ambientIso x.raw.ambient)).trans
+  exact congrArg ((Functor.isoWhiskerLeft ι (e.ambientIso x.raw.ambient)).isoCongr
+    (d.fixedIso F)) (native_identification x).symm
 
 /-- All actual comparisons over the permitted theory tuples. The fixed equation
 is imposed in Definition 8.11, hence on both the theory and state components. -/
