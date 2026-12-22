@@ -1,5 +1,8 @@
 import Formal.SHIGURE.AssertStandardAxioms
 import Formal.SHIGURE.Part7.LocalReconstruction.SheafDegreeRestrictions
+import Formal.SHIGURE.Part7.LocalReconstruction.SheafPolynomialBoundedEmbeddings
+import Formal.SHIGURE.Part7.LocalReconstruction.SheafPolynomialBoundedRestrictions
+import Formal.SHIGURE.Part7.LocalReconstruction.SheafPolynomialBoundedSquares
 import Formal.SHIGURE.Part7.LocalReconstruction.SheafPolynomialBounds
 import Formal.SHIGURE.Part7.LocalReconstruction.SheafPolynomialCategory
 import Formal.SHIGURE.Part7.LocalReconstruction.SheafPolynomialCoefficients
@@ -13,6 +16,7 @@ import Formal.SHIGURE.Part7.LocalReconstruction.SheafPolynomialMaps
 import Formal.SHIGURE.Part7.LocalReconstruction.SheafPolynomialModels
 import Formal.SHIGURE.Part7.LocalReconstruction.SheafPolynomialPullbacks
 import Formal.SHIGURE.Part7.LocalReconstruction.SheafPolynomialRestrictions
+import Formal.SHIGURE.Part7.LocalReconstruction.SheafPolynomialRetainedSquares
 import Formal.SHIGURE.Part7.LocalReconstruction.SheafPolynomialSquares
 import Formal.SHIGURE.Part7.LocalReconstruction.SheafPolynomialWitnesses
 
@@ -47,6 +51,43 @@ theorem check_quartic :
   SHIGURE.Reconstruction.SheafPolynomial.ModelTable.boundedRestrictionComp,
   SHIGURE.Reconstruction.SheafPolynomial.ModelTable.boundedRestrictionChange,
   SHIGURE.Reconstruction.SheafPolynomial.ModelTable.boundedRestrictionCompChange,
+  SHIGURE.Reconstruction.SheafPolynomial.ModelTable.boundedAssemble_forget,
+  SHIGURE.Reconstruction.SheafPolynomial.ModelTable.boundedAssembly_forget,
+  SHIGURE.Reconstruction.SheafPolynomial.ModelTable.inverse_square,
+  SHIGURE.Reconstruction.SheafPolynomial.ModelTable.boundedReading_forget,
+  SHIGURE.Reconstruction.SheafPolynomial.ModelTable.cancel_embedding,
+  SHIGURE.Reconstruction.SheafPolynomial.ModelTable.boundedEmbedding_cancel,
+  SHIGURE.Reconstruction.SheafPolynomial.ModelTable.boundedPullback_forget,
+  SHIGURE.Reconstruction.SheafPolynomial.ModelTable.boundedPullback_assembly,
+  SHIGURE.Reconstruction.SheafPolynomial.ModelTable.boundedReading_pullback,
+  SHIGURE.Reconstruction.SheafPolynomial.ModelTable.restriction_assembly,
+  SHIGURE.Reconstruction.SheafPolynomial.ModelTable.reading_restriction,
+  SHIGURE.Reconstruction.SheafPolynomial.ModelTable.restrictedModel,
+  SHIGURE.Reconstruction.SheafPolynomial.ModelTable.boundedNativeRestriction,
+  SHIGURE.Reconstruction.SheafPolynomial.ModelTable.boundedNativeRestriction_forget,
+  SHIGURE.Reconstruction.SheafPolynomial.ModelTable.boundedRestriction_forget,
+  SHIGURE.Reconstruction.SheafPolynomial.ModelTable.boundedRestriction_assembly,
+  SHIGURE.Reconstruction.SheafPolynomial.ModelTable.boundedReading_restriction,
+  SHIGURE.Reconstruction.SheafPolynomial.ModelTable.boundedNativeRestriction_id,
+  SHIGURE.Reconstruction.SheafPolynomial.ModelTable.boundedNativeRestriction_comp,
+  SHIGURE.Reconstruction.SheafPolynomial.ModelTable.boundedNativeRestriction_pullback,
+  SHIGURE.Reconstruction.SheafPolynomial.ModelTable.boundedOnSort,
+  SHIGURE.Reconstruction.SheafPolynomial.ModelTable.boundedOnSort_ext,
+  SHIGURE.Reconstruction.SheafPolynomial.ModelTable.bounded_comp_onSort,
+  SHIGURE.Reconstruction.SheafPolynomial.ModelTable.bounded_eqToHom_onSort,
+  SHIGURE.Reconstruction.SheafPolynomial.ModelTable.boundedAssembly_onSort,
+  SHIGURE.Reconstruction.SheafPolynomial.ModelTable.boundedPullbackId_hom_onSort,
+  SHIGURE.Reconstruction.SheafPolynomial.ModelTable.boundedPullbackComp_hom_onSort,
+  SHIGURE.Reconstruction.SheafPolynomial.ModelTable.model_eqToHom_onSort,
+  SHIGURE.Reconstruction.SheafPolynomial.ModelTable.onSort_boundedReading,
+  SHIGURE.Reconstruction.SheafPolynomial.ModelTable.boundedAssembly_pullback_id,
+  SHIGURE.Reconstruction.SheafPolynomial.ModelTable.boundedReading_pullback_id,
+  SHIGURE.Reconstruction.SheafPolynomial.ModelTable.boundedAssembly_pullback_comp,
+  SHIGURE.Reconstruction.SheafPolynomial.ModelTable.boundedReading_pullback_comp,
+  SHIGURE.Reconstruction.SheafPolynomial.ModelTable.boundedAssembly_pullback_id_iso,
+  SHIGURE.Reconstruction.SheafPolynomial.ModelTable.boundedReading_pullback_id_iso,
+  SHIGURE.Reconstruction.SheafPolynomial.ModelTable.boundedAssembly_pullback_comp_iso,
+  SHIGURE.Reconstruction.SheafPolynomial.ModelTable.boundedReading_pullback_comp_iso,
   SHIGURE.Reconstruction.SheafPolynomial.Primitives.Bounded,
   SHIGURE.Reconstruction.SheafPolynomial.Primitives.bounded_iff,
   SHIGURE.Reconstruction.SheafPolynomial.Primitives.bounded_read_iff,
@@ -245,11 +286,32 @@ theorem check_quartic :
   SHIGURE.Reconstruction.SheafPolynomial.ModelTable.restriction_comp,
   SHIGURE.Reconstruction.SheafPolynomial.ModelTable.restriction_pullback,
   SHIGURE.Reconstruction.SheafPolynomial.ModelTable.supported_square,
+  SHIGURE.Reconstruction.SheafPolynomial.forget_injective,
+  SHIGURE.Reconstruction.SheafPolynomial.liftComparison_transport,
+  SHIGURE.Reconstruction.SheafPolynomial.left_transport,
+  SHIGURE.Reconstruction.SheafPolynomial.retainUnit_eq,
+  SHIGURE.Reconstruction.SheafPolynomial.retainUnit_transport,
+  SHIGURE.Reconstruction.SheafPolynomial.retainComposite_eq,
+  SHIGURE.Reconstruction.SheafPolynomial.retainComposite_transport,
+  SHIGURE.Reconstruction.SheafPolynomial.retainSquare_eq,
+  SHIGURE.Reconstruction.SheafPolynomial.retainSquare_transport,
+  SHIGURE.Reconstruction.SheafPolynomial.transport_paste,
+  SHIGURE.Reconstruction.SheafPolynomial.ModelTable.boundedRestriction_id,
+  SHIGURE.Reconstruction.SheafPolynomial.ModelTable.boundedRestriction_id_iso,
+  SHIGURE.Reconstruction.SheafPolynomial.ModelTable.boundedRestriction_comp,
+  SHIGURE.Reconstruction.SheafPolynomial.ModelTable.boundedRestriction_comp_iso,
+  SHIGURE.Reconstruction.SheafPolynomial.ModelTable.boundedRestriction_pullback,
+  SHIGURE.Reconstruction.SheafPolynomial.ModelTable.boundedRestriction_pullback_iso,
+  SHIGURE.Reconstruction.SheafPolynomial.ModelTable.boundedRestriction_comp_pullback_iso,
   SHIGURE.Reconstruction.SheafPolynomial.ModelTable.assembly_onSort,
   SHIGURE.Reconstruction.SheafPolynomial.ModelTable.assembly_pullback_id,
   SHIGURE.Reconstruction.SheafPolynomial.ModelTable.reading_pullback_id,
   SHIGURE.Reconstruction.SheafPolynomial.ModelTable.assembly_pullback_comp,
   SHIGURE.Reconstruction.SheafPolynomial.ModelTable.reading_pullback_comp,
+  SHIGURE.Reconstruction.SheafPolynomial.ModelTable.unit_preserved,
+  SHIGURE.Reconstruction.SheafPolynomial.ModelTable.inverse_unit,
+  SHIGURE.Reconstruction.SheafPolynomial.ModelTable.comp_preserved,
+  SHIGURE.Reconstruction.SheafPolynomial.ModelTable.inverse_comp,
   SHIGURE.Reconstruction.SheafPolynomial.ModelTable.assembly_pullback_id_iso,
   SHIGURE.Reconstruction.SheafPolynomial.ModelTable.reading_pullback_id_iso,
   SHIGURE.Reconstruction.SheafPolynomial.ModelTable.assembly_pullback_comp_iso,

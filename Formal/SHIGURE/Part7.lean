@@ -328,6 +328,9 @@ import Formal.SHIGURE.Part7.LocalReconstruction.SheafLawRestriction
 import Formal.SHIGURE.Part7.LocalReconstruction.SheafLogic
 import Formal.SHIGURE.Part7.LocalReconstruction.SheafLogicExamples
 import Formal.SHIGURE.Part7.LocalReconstruction.SheafMixedTables
+import Formal.SHIGURE.Part7.LocalReconstruction.SheafPolynomialBoundedEmbeddings
+import Formal.SHIGURE.Part7.LocalReconstruction.SheafPolynomialBoundedRestrictions
+import Formal.SHIGURE.Part7.LocalReconstruction.SheafPolynomialBoundedSquares
 import Formal.SHIGURE.Part7.LocalReconstruction.SheafPolynomialBounds
 import Formal.SHIGURE.Part7.LocalReconstruction.SheafPolynomialCategory
 import Formal.SHIGURE.Part7.LocalReconstruction.SheafPolynomialCoefficients
@@ -341,6 +344,7 @@ import Formal.SHIGURE.Part7.LocalReconstruction.SheafPolynomialMaps
 import Formal.SHIGURE.Part7.LocalReconstruction.SheafPolynomialModels
 import Formal.SHIGURE.Part7.LocalReconstruction.SheafPolynomialPullbacks
 import Formal.SHIGURE.Part7.LocalReconstruction.SheafPolynomialRestrictions
+import Formal.SHIGURE.Part7.LocalReconstruction.SheafPolynomialRetainedSquares
 import Formal.SHIGURE.Part7.LocalReconstruction.SheafPolynomialSquares
 import Formal.SHIGURE.Part7.LocalReconstruction.SheafPolynomialWitnesses
 import Formal.SHIGURE.Part7.LocalReconstruction.SheafPredicates
