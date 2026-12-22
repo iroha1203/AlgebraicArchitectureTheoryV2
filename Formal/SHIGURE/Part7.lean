@@ -31,6 +31,7 @@ import Formal.SHIGURE.Part7.FiniteDetermination.EnumerationCompletion
 import Formal.SHIGURE.Part7.FiniteDetermination.EnumerationConditional
 import Formal.SHIGURE.Part7.FiniteDetermination.EnumerationDiagramComparisons
 import Formal.SHIGURE.Part7.FiniteDetermination.EnumerationDiagramExamples
+import Formal.SHIGURE.Part7.FiniteDetermination.EnumerationDiagramFailures
 import Formal.SHIGURE.Part7.FiniteDetermination.EnumerationDiagramTypes
 import Formal.SHIGURE.Part7.FiniteDetermination.EnumerationDiagrams
 import Formal.SHIGURE.Part7.FiniteDetermination.EnumerationEvaluated

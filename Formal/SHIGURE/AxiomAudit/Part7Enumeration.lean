@@ -13,6 +13,7 @@ import Formal.SHIGURE.Part7.FiniteDetermination.EnumerationCompletion
 import Formal.SHIGURE.Part7.FiniteDetermination.EnumerationConditional
 import Formal.SHIGURE.Part7.FiniteDetermination.EnumerationDiagramComparisons
 import Formal.SHIGURE.Part7.FiniteDetermination.EnumerationDiagramExamples
+import Formal.SHIGURE.Part7.FiniteDetermination.EnumerationDiagramFailures
 import Formal.SHIGURE.Part7.FiniteDetermination.EnumerationDiagramTypes
 import Formal.SHIGURE.Part7.FiniteDetermination.EnumerationDiagrams
 import Formal.SHIGURE.Part7.FiniteDetermination.EnumerationEvaluated
@@ -347,6 +348,15 @@ theorem check_endpoint_search :
   SHIGURE.FiniteDetermination.Search.DiagramExamples.symmetry,
   SHIGURE.FiniteDetermination.Search.DiagramExamples.equality,
   SHIGURE.FiniteDetermination.Search.DiagramExamples.fixed_comparison_test,
+  SHIGURE.FiniteDetermination.Search.DiagramExamples.Types.exchangeLoop,
+  SHIGURE.FiniteDetermination.Search.DiagramExamples.Types.no_exchange_chart,
+  SHIGURE.FiniteDetermination.Search.DiagramExamples.Types.chart_test,
+  SHIGURE.FiniteDetermination.Search.DiagramExamples.Types.K,
+  SHIGURE.FiniteDetermination.Search.DiagramExamples.Types.constantDiagram,
+  SHIGURE.FiniteDetermination.Search.DiagramExamples.Types.constantTypes,
+  SHIGURE.FiniteDetermination.Search.DiagramExamples.Types.constantPins,
+  SHIGURE.FiniteDetermination.Search.DiagramExamples.Types.no_mixed_components,
+  SHIGURE.FiniteDetermination.Search.DiagramExamples.Types.natural_test,
   SHIGURE.FiniteDetermination.Search.Diagram.FunctorTypes.respects,
   SHIGURE.FiniteDetermination.Search.Diagram.FunctorTypes.ambient,
   SHIGURE.FiniteDetermination.Search.Diagram.FunctorTypes.ambient_eq,
