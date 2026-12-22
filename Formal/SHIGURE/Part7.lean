@@ -183,6 +183,12 @@ import Formal.SHIGURE.Part7.LocalReconstruction.FiniteSamples
 import Formal.SHIGURE.Part7.LocalReconstruction.FiniteTables
 import Formal.SHIGURE.Part7.LocalReconstruction.FixedReconstruction
 import Formal.SHIGURE.Part7.LocalReconstruction.FragmentReconstruction
+import Formal.SHIGURE.Part7.LocalReconstruction.GeometryActionCellExamples
+import Formal.SHIGURE.Part7.LocalReconstruction.GeometryActionCells
+import Formal.SHIGURE.Part7.LocalReconstruction.GeometryActionComposition
+import Formal.SHIGURE.Part7.LocalReconstruction.GeometryActionExamples
+import Formal.SHIGURE.Part7.LocalReconstruction.GeometryActionRestrictions
+import Formal.SHIGURE.Part7.LocalReconstruction.GeometryActionTables
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryAdmissions
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryArrowTests
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryBase
@@ -207,6 +213,7 @@ import Formal.SHIGURE.Part7.LocalReconstruction.GeometryExampleComparisons
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryExampleData
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryExtensionExamples
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryExtractionExamples
+import Formal.SHIGURE.Part7.LocalReconstruction.GeometryFiberActions
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryFormationExamples
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryGenerationMaps
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryGluedMaps
@@ -246,6 +253,7 @@ import Formal.SHIGURE.Part7.LocalReconstruction.GeometrySensorExamples
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometrySensorMapExamples
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometrySensorMaps
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometrySensorRows
+import Formal.SHIGURE.Part7.LocalReconstruction.GeometrySignedActions
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometrySignedCategory
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometrySignedConditions
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometrySignedExamples

@@ -1,4 +1,10 @@
 import Formal.SHIGURE.AssertStandardAxioms
+import Formal.SHIGURE.Part7.LocalReconstruction.GeometryActionCellExamples
+import Formal.SHIGURE.Part7.LocalReconstruction.GeometryActionCells
+import Formal.SHIGURE.Part7.LocalReconstruction.GeometryActionComposition
+import Formal.SHIGURE.Part7.LocalReconstruction.GeometryActionExamples
+import Formal.SHIGURE.Part7.LocalReconstruction.GeometryActionRestrictions
+import Formal.SHIGURE.Part7.LocalReconstruction.GeometryActionTables
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryArrowTests
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryBaseMaps
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryChartMaps
@@ -7,6 +13,7 @@ import Formal.SHIGURE.Part7.LocalReconstruction.GeometryComparison
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryContextMaps
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryContextReturns
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryExampleComparisons
+import Formal.SHIGURE.Part7.LocalReconstruction.GeometryFiberActions
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryGenerationMaps
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryGluedMaps
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryInvariants
@@ -25,6 +32,7 @@ import Formal.SHIGURE.Part7.LocalReconstruction.GeometryReturnGluing
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryRuleMapExamples
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometrySensorMapExamples
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometrySensorMaps
+import Formal.SHIGURE.Part7.LocalReconstruction.GeometrySignedActions
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometrySignedCategory
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometrySignedConditions
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometrySignedExamples
@@ -48,6 +56,60 @@ theorem check_comparison (m : Mode) :
   components_pair m
 
 #shigure_assert_standard_axioms_of [
+  SHIGURE.Reconstruction.Geometry.Examples.ActionCellTests.signed_cells_valid,
+  SHIGURE.Reconstruction.Geometry.Examples.ActionCellTests.undesignated_support_fits,
+  SHIGURE.Reconstruction.Geometry.Examples.ActionCellTests.extra_support_invalid,
+  SHIGURE.Reconstruction.Geometry.Examples.ActionCellTests.missing_axis_invalid,
+  SHIGURE.Reconstruction.Geometry.Examples.ActionCellTests.twoContexts,
+  SHIGURE.Reconstruction.Geometry.Examples.ActionCellTests.includeFalse,
+  SHIGURE.Reconstruction.Geometry.Examples.ActionCellTests.extraName,
+  SHIGURE.Reconstruction.Geometry.Examples.ActionCellTests.extra_name_invalid,
+  SHIGURE.Reconstruction.Geometry.Examples.ActionCellTests.reversed_observable_invalid,
+  SHIGURE.Reconstruction.Geometry.ActionBlock,
+  SHIGURE.Reconstruction.Geometry.ActionBlock.graph,
+  SHIGURE.Reconstruction.Geometry.ActionBlock.names,
+  SHIGURE.Reconstruction.Geometry.ActionBlock.graph_iff,
+  SHIGURE.Reconstruction.Geometry.ActionBlock.fits_iff,
+  SHIGURE.Reconstruction.Geometry.ActionBlock.rows,
+  SHIGURE.Reconstruction.Geometry.ActionBlock.slot,
+  SHIGURE.Reconstruction.Geometry.ActionCells.read,
+  SHIGURE.Reconstruction.Geometry.ActionCells.valid_iff,
+  SHIGURE.Reconstruction.Geometry.ActionCells.rows,
+  SHIGURE.Reconstruction.Geometry.RealMap.support_comp_graph,
+  SHIGURE.Reconstruction.Geometry.RealMap.axis_comp_graph,
+  SHIGURE.Reconstruction.Geometry.RealMap.observable_comp_graph,
+  SHIGURE.Reconstruction.Geometry.Examples.FiberActions.flipSupport,
+  SHIGURE.Reconstruction.Geometry.Examples.FiberActions.flip_restriction,
+  SHIGURE.Reconstruction.Geometry.Examples.FiberActions.signed_recovers_flip,
+  SHIGURE.Reconstruction.Geometry.Examples.FiberActions.pointed,
+  SHIGURE.Reconstruction.Geometry.Examples.FiberActions.pointed_valid,
+  SHIGURE.Reconstruction.Geometry.Examples.FiberActions.support_test_independent,
+  SHIGURE.Reconstruction.Geometry.Examples.FiberActions.axis_test_independent,
+  SHIGURE.Reconstruction.Geometry.Examples.FiberActions.observable_test_independent,
+  SHIGURE.Reconstruction.Geometry.Examples.FiberActions.constant,
+  SHIGURE.Reconstruction.Geometry.Examples.FiberActions.selected_test_independent,
+  SHIGURE.Reconstruction.Geometry.Examples.FiberActions.observable_order,
+  SHIGURE.Reconstruction.Geometry.Examples.FiberActions.flippedProjection,
+  SHIGURE.Reconstruction.Geometry.Examples.FiberActions.same_designated_actions,
+  SHIGURE.Reconstruction.Geometry.Examples.FiberActions.conjugation_distinguishes,
+  SHIGURE.Reconstruction.Geometry.FiberArrow.Restriction.identity,
+  SHIGURE.Reconstruction.Geometry.FiberArrow.Restriction.comp,
+  SHIGURE.Reconstruction.Geometry.RealMap.Exact.transport_restriction,
+  SHIGURE.Reconstruction.Geometry.RealMap.Exact.restriction_of_transport,
+  SHIGURE.Reconstruction.Geometry.RealMap.Exact.transport_restriction_iff,
+  SHIGURE.Reconstruction.Geometry.RealMap.actionTables,
+  SHIGURE.Reconstruction.Geometry.RealMap.answers,
+  SHIGURE.Reconstruction.Geometry.RealMap.answers_unique,
+  SHIGURE.Reconstruction.Geometry.RealMap.table_value,
+  SHIGURE.Reconstruction.Geometry.RealMap.table_support,
+  SHIGURE.Reconstruction.Geometry.RealMap.table_axis,
+  SHIGURE.Reconstruction.Geometry.RealMap.table_observable,
+  SHIGURE.Reconstruction.Geometry.RealMap.support_graph,
+  SHIGURE.Reconstruction.Geometry.RealMap.axis_graph,
+  SHIGURE.Reconstruction.Geometry.RealMap.observable_graph,
+  SHIGURE.Reconstruction.Geometry.RealMap.withActions,
+  SHIGURE.Reconstruction.Geometry.RealMap.withActions_assemble,
+  SHIGURE.Reconstruction.Geometry.RealMap.extension_unique,
   SHIGURE.Reconstruction.Geometry.Examples.contextMap_pair,
   SHIGURE.Reconstruction.Geometry.Examples.components_pair,
   SHIGURE.Reconstruction.Geometry.Examples.fixed_pair,
@@ -133,6 +195,20 @@ theorem check_comparison (m : Mode) :
   SHIGURE.Reconstruction.Geometry.Examples.exchange_distinct,
   SHIGURE.Reconstruction.Geometry.Examples.noninjective,
   SHIGURE.Reconstruction.Geometry.Examples.projection_not_iso,
+  SHIGURE.Reconstruction.Geometry.FiberArrow.identity,
+  SHIGURE.Reconstruction.Geometry.FiberArrow.comp,
+  SHIGURE.Reconstruction.Geometry.FiberArrow.ofEdge,
+  SHIGURE.Reconstruction.Geometry.FiberArrow.ofEdge_restriction,
+  SHIGURE.Reconstruction.Geometry.RealMap.transport,
+  SHIGURE.Reconstruction.Geometry.RealMap.transport_support,
+  SHIGURE.Reconstruction.Geometry.RealMap.transport_axis,
+  SHIGURE.Reconstruction.Geometry.RealMap.transport_observable,
+  SHIGURE.Reconstruction.Geometry.RealMap.transport_unique,
+  SHIGURE.Reconstruction.Geometry.RealMap.identity_transport,
+  SHIGURE.Reconstruction.Geometry.RealMap.comp_transport,
+  SHIGURE.Reconstruction.Geometry.RealMap.transport_identity,
+  SHIGURE.Reconstruction.Geometry.RealMap.transport_comp,
+  SHIGURE.Reconstruction.Geometry.RealMap.Preserves.transport_edge,
   SHIGURE.Reconstruction.Geometry.BaseMap.reflects_id,
   SHIGURE.Reconstruction.Geometry.BaseMap.Reflects.comp,
   SHIGURE.Reconstruction.Geometry.BaseMap.mem_family_iff,
@@ -350,6 +426,16 @@ theorem check_comparison (m : Mode) :
   SHIGURE.Reconstruction.Geometry.Sensors.Preserves.comp,
   SHIGURE.Reconstruction.Geometry.Sensors.Preserves.answers_iff,
   SHIGURE.Reconstruction.Geometry.Sensors.Preserves.observation_iff,
+  SHIGURE.Reconstruction.Geometry.SignedRecord.action,
+  SHIGURE.Reconstruction.Geometry.SignedRecord.action_designated,
+  SHIGURE.Reconstruction.Geometry.SignedRecord.action_restriction,
+  SHIGURE.Reconstruction.Geometry.SignedRecord.action_id,
+  SHIGURE.Reconstruction.Geometry.SignedRecord.action_comp,
+  SHIGURE.Reconstruction.Geometry.SignedRecord.actions,
+  SHIGURE.Reconstruction.Geometry.SignedRecord.actions_assemble,
+  SHIGURE.Reconstruction.Geometry.SignedRecord.actions_unique,
+  SHIGURE.Reconstruction.Geometry.SignedRecord.action_slots,
+  SHIGURE.Reconstruction.Geometry.SignedRecord.action_slots_comp,
   SHIGURE.Reconstruction.Geometry.SignedRecord.rows,
   SHIGURE.Reconstruction.Geometry.SignedRecord.category,
   SHIGURE.Reconstruction.Geometry.SignedRecord.comparisons,
