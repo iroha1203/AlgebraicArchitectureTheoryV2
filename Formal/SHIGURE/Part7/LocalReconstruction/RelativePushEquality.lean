@@ -20,7 +20,7 @@ open CategoryTheory CategoryTheory.Limits ConstrainedChanges SolutionFamily
 
 /-- With a discrete second leg the first equality arrow forces equality
 of the whole triple and of the comparison carrying its mark. -/
-private theorem discrete_pullback {C D : Type*} [Category* C] [Category* D]
+theorem discrete_pullback {C D : Type*} [Category* C] [Category* D]
     {I : Type*} {F : C ⥤ D} {G : Discrete I ⥤ D} {x y : CategoricalPullback F G}
     (f : x ⟶ y) (hf : ∃ e : x.fst = y.fst, f.fst = eqToHom e) :
     ∃ h : x = y, f = eqToHom h := by
