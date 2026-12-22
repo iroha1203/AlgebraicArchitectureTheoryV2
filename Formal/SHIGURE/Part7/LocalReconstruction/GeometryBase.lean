@@ -1,4 +1,4 @@
-import Formal.SHIGURE.Part7.LocalReconstruction.GeometryRows
+import Formal.SHIGURE.Part7.LocalReconstruction.GeometryAdmissions
 import Mathlib.Data.Set.Finite.Basic
 
 /-! # Source, extraction and finite Atom families (Example 22.2b)
@@ -25,8 +25,8 @@ structure Base (S A : Type u) where
   point : S
   /-- Normalization on every source. -/
   normalize : S → S
-  /-- Extraction tested on a source and an Atom. -/
-  extract : S × A → Prop
+  /-- Selected parameter types, values and all four admission tests. -/
+  admission : Admission S A
   /-- Membership of the selected family. -/
   member : A → Prop
 
@@ -34,17 +34,30 @@ namespace Base
 
 variable {S A : Type u}
 
+/-- Normalize before applying the selected admission tests. -/
+def extracts (b : Base S A) (x : S) (a : A) : Prop :=
+  b.admission.allows (b.normalize x) a
+
+/-- Each test is evaluated at its declared parameter and the same normalized source. -/
+theorem extracts_iff (b : Base S A) (x : S) (a : A) :
+    b.extracts x a ↔
+      b.admission.tests.vocabulary b.admission.parameters.vocabulary.value a ∧
+      b.admission.tests.meaning b.admission.parameters.meaning.value (b.normalize x) a ∧
+      b.admission.tests.resolution b.admission.parameters.resolution.value (b.normalize x) a ∧
+      b.admission.tests.source (b.normalize x) a :=
+  b.admission.allows_iff (b.normalize x) a
+
 /-- The extracted family must be finite as a whole. -/
 def Valid (b : Base S A) : Prop :=
-  (∀ a, b.member a ↔ b.extract (b.normalize b.point, a)) ∧
+  (∀ a, b.member a ↔ b.extracts b.point a) ∧
     Set.Finite {a | b.member a}
 
 /-- All the primitive rows, before imposing the two tests. -/
 def entries (S A : Type u) : Rows (Base S A) :=
   ((Rows.point S).pair ((Rows.graph S S).pair
-    ((Rows.entries fun _ : S × A => Prop).pair (Rows.entries fun _ : A => Prop)))).pack
+    ((Admission.rows S A).pair (Rows.entries fun _ : A => Prop)))).pack
     { toFun := fun p => ⟨p.1, p.2.1, p.2.2.1, p.2.2.2⟩
-      invFun := fun b => (b.point, b.normalize, b.extract, b.member)
+      invFun := fun b => (b.point, b.normalize, b.admission, b.member)
       left_inv := fun _ => rfl
       right_inv := fun _ => rfl }
 
@@ -62,23 +75,28 @@ def finiteFamilies (A : Type u) : {s : Set A // s.Finite} ≃ Finset A where
 def selected (b : {b : Base S A // b.Valid}) : Finset A :=
   finiteFamilies A ⟨{a | b.val.member a}, b.property.2⟩
 
+/-- Membership in the recovered finite set agrees with the designated bit. -/
+theorem mem_selected_iff (b : {b : Base S A // b.Valid}) (a : A) :
+    a ∈ selected b ↔ b.val.member a :=
+  Set.Finite.mem_toFinset _
+
 /-- In every finite query the recovered family answers the original membership bit. -/
 theorem mem_selected (t : (rows S A).Data) (a : A) (D : Finset A) (ha : a ∈ D) :
     a ∈ selected ((rows S A).assemble t) ↔ t.val.2.2.2.entry D a ha := by
   rw [← Tables.value_eq]
-  exact Set.Finite.mem_toFinset _
+  exact mem_selected_iff _ _
 
 /-- A singleton source with any finite or infinite Atom type can select the empty family. -/
 def empty (A : Type u) : Base (ULift.{u} Unit) A :=
-  ⟨⟨()⟩, id, fun _ => False, fun _ => False⟩
+  ⟨⟨()⟩, id, Admission.direct fun _ _ => False, fun _ => False⟩
 
 /-- The empty family passes both tests. -/
 theorem empty_valid (A : Type u) : (empty A).Valid :=
-  ⟨fun _ => Iff.rfl, Set.finite_empty⟩
+  ⟨fun a => (Admission.direct_iff (fun _ _ => False) (ULift.up ()) a).symm, Set.finite_empty⟩
 
 /-- On the same singleton source one may select all natural-number Atoms. -/
 def unbounded : Base (ULift Unit) ℕ :=
-  ⟨⟨()⟩, id, fun _ => True, fun _ => True⟩
+  ⟨⟨()⟩, id, Admission.direct fun _ _ => True, fun _ => True⟩
 
 /-- Finiteness of each query alone fails the test on the recovered whole family. -/
 theorem unbounded_invalid :

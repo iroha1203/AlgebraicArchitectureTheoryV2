@@ -1,4 +1,4 @@
-import Formal.SHIGURE.Part7.LocalReconstruction.GeometryRows
+import Formal.SHIGURE.Part7.LocalReconstruction.GeometryConfigurations
 
 /-! # Object formation and operations on Atoms (Example 22.2b)
 
@@ -8,8 +8,9 @@ The endpoints of an operation are the two indices of its carrier. This
 retains all parallel operations. Composition and its laws are used again
 for the category of contexts. Relations and identifications on a finite
 family are arbitrary membership tables subject to support on that family.
-Every finite family has a formation query, including the selected one of
-the first layer.
+Composition fills in both relations on a finite family. Formation also
+accepts all other configurations. All three components at the endpoints
+are tested for each individual operation.
 -/
 
 noncomputable section
@@ -66,8 +67,8 @@ structure Operations (A : Type u) {I : Type u} (E : I → I → Type u) where
   related : Finset A → A → A → Prop
   /-- Identifications of the same family. -/
   identified : Finset A → A → A → Prop
-  /-- The object formed from that family and its specified relations. -/
-  form : Finset A → I
+  /-- Object formation for all configurations, including compositions. -/
+  formation : Formation A I
   /-- Identity and composition operations on the typed operation sets. -/
   compose : Composition E
   /-- Each operation acts on individual Atoms. -/
@@ -77,10 +78,34 @@ namespace Operations
 
 variable {A I : Type u} {E : I → I → Type u}
 
+/-- Compose one finite input family with its two independently specified relations. -/
+def configuration (o : Operations A E) (F : Finset A) : Configuration A :=
+  ⟨fun a => a ∈ F, o.related F, o.identified F⟩
+
+/-- The three primitive projections of a finite composition. -/
+theorem configuration_entries (o : Operations A E) (F : Finset A) :
+    (o.configuration F).member = (fun a => a ∈ F) ∧
+    (o.configuration F).related = o.related F ∧
+    (o.configuration F).identified = o.identified F :=
+  ⟨rfl, rfl, rfl⟩
+
+/-- Form the object at the computed configuration. -/
+def generated (o : Operations A E) (F : Finset A) : I :=
+  o.formation.form (o.configuration F)
+
+/-- The generated name is the formation value on the specified composition. -/
+theorem generated_eq (o : Operations A E) (F : Finset A) :
+    o.generated F = o.formation.form (o.configuration F) := rfl
+
 /-- Primitive conditions on relations, object operations and their Atom actions. -/
 structure Valid (o : Operations A E) : Prop where
   /-- No relation involves an Atom outside its family. -/
   support : ∀ F a b, o.related F a b ∨ o.identified F a b → a ∈ F ∧ b ∈ F
+  /-- A formed object retains the entire input configuration. -/
+  formation : ∀ c, o.formation.config (o.formation.form c) = c
+  /-- The actual action of each selected operation preserves all three predicates. -/
+  action : ∀ {i j} (f : E i j), (o.formation.config i).Preserves
+    (o.formation.config j) (o.act f)
   /-- The chosen operations compose associatively and have identities. -/
   category : o.compose.Valid
   /-- Identity action. -/
@@ -88,6 +113,18 @@ structure Valid (o : Operations A E) : Prop where
   /-- Action on every composable pair. -/
   mul : ∀ {i j k} (f : E i j) (g : E j k) a,
     o.act (o.compose.mul f g) a = o.act g (o.act f a)
+
+/-- Formation distinguishes inputs even when they have the same Atom family. -/
+theorem Valid.form_injective {o : Operations A E} (h : o.Valid) :
+    Function.Injective o.formation.form :=
+  Function.LeftInverse.injective h.formation
+
+/-- At a generated object the three configuration entries are precisely
+the membership, composition and identification queries on the input family. -/
+theorem Valid.generated_config {o : Operations A E} (h : o.Valid) (F : Finset A) :
+    o.formation.config (o.generated F) =
+      (⟨fun a => a ∈ F, o.related F, o.identified F⟩ : Configuration A) :=
+  h.formation _
 
 /-- One independent membership query for every triple of a family and two Atoms. -/
 def relation (A : Type u) : Rows (Finset A → A → A → Prop) :=
@@ -107,11 +144,11 @@ def action (A : Type u) (E : I → I → Type u) : Rows (∀ i j, E i j → A �
 
 /-- All graphs are specified before testing support, category and action laws. -/
 def entries (A : Type u) (E : I → I → Type u) : Rows (Operations A E) :=
-  ((relation A).pair ((relation A).pair ((Rows.graph (Finset A) I).pair
+  ((relation A).pair ((relation A).pair ((Formation.rows A I).pair
     ((Composition.rows E).pair (action A E))))).pack
     { toFun := fun t =>
         ⟨t.1, t.2.1, t.2.2.1, t.2.2.2.1, fun {i j} => t.2.2.2.2 i j⟩
-      invFun := fun o => (o.related, o.identified, o.form, o.compose, @o.act)
+      invFun := fun o => (o.related, o.identified, o.formation, o.compose, @o.act)
       left_inv := fun _ => rfl
       right_inv := fun _ => rfl }
 
