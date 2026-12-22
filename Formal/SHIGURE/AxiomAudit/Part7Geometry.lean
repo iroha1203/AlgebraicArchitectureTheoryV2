@@ -2,12 +2,18 @@ import Formal.SHIGURE.AssertStandardAxioms
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryActionRecovery
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryAdditionalChoices
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryAuxiliary
+import Formal.SHIGURE.Part7.LocalReconstruction.GeometryChangedBit
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryChoiceTables
+import Formal.SHIGURE.Part7.LocalReconstruction.GeometryClassFragments
+import Formal.SHIGURE.Part7.LocalReconstruction.GeometryClassMaps
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryClassRecovery
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryComparisonRows
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryConditionExamples
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryDiagramFunctor
+import Formal.SHIGURE.Part7.LocalReconstruction.GeometryDirectedFragments
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryExamples
+import Formal.SHIGURE.Part7.LocalReconstruction.GeometryFamilyQueries
+import Formal.SHIGURE.Part7.LocalReconstruction.GeometryFragmentExamples
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryGluedSections
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryLawPointGraphs
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryLocalActions
@@ -19,7 +25,14 @@ import Formal.SHIGURE.Part7.LocalReconstruction.GeometryReconstruction
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryRefinedClasses
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryRefinedRecovery
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryRowCategories
+import Formal.SHIGURE.Part7.LocalReconstruction.GeometrySignedActionQueries
+import Formal.SHIGURE.Part7.LocalReconstruction.GeometrySignedFragments
+import Formal.SHIGURE.Part7.LocalReconstruction.GeometrySignedGraphSlots
+import Formal.SHIGURE.Part7.LocalReconstruction.GeometrySignedPoints
+import Formal.SHIGURE.Part7.LocalReconstruction.GeometrySignedQueries
+import Formal.SHIGURE.Part7.LocalReconstruction.GeometrySignedRawQueries
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometrySignedRecovery
+import Formal.SHIGURE.Part7.LocalReconstruction.GeometrySignedSeparation
 
 /-! # Kernel audit for the two reconstructions of complete geometry records and the quotient of comparison data (Example 22.2b) -/
 
@@ -41,6 +54,9 @@ theorem check_noniso (m : Mode) : ¬ IsIso (localProjection m) := local_not_iso 
   SHIGURE.Reconstruction.Geometry.Refined.choices,
   SHIGURE.Reconstruction.Geometry.SignedRecord.Witness,
   SHIGURE.Reconstruction.Geometry.SignedRecord.choices,
+  SHIGURE.Reconstruction.Geometry.ChoiceData.Available,
+  SHIGURE.Reconstruction.Geometry.Choices,
+  SHIGURE.Reconstruction.Geometry.Choices.available,
   SHIGURE.Reconstruction.Geometry.Choices.Representative,
   SHIGURE.Reconstruction.Geometry.Choices.same,
   SHIGURE.Reconstruction.Geometry.Choices.Arrows,
@@ -73,6 +89,9 @@ theorem check_noniso (m : Mode) : ¬ IsIso (localProjection m) := local_not_iso 
   SHIGURE.Reconstruction.Geometry.Auxiliary.iso,
   SHIGURE.Reconstruction.Geometry.Auxiliary.invHomEquiv_eq,
   SHIGURE.Reconstruction.Geometry.Auxiliary.same_reading,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.read_entry,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.onClass_pair,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.changed_bit,
   SHIGURE.Reconstruction.Geometry.ChoiceTables.along,
   SHIGURE.Reconstruction.Geometry.ChoiceTables.tables,
   SHIGURE.Reconstruction.Geometry.ChoiceTables.representatives,
@@ -83,6 +102,28 @@ theorem check_noniso (m : Mode) : ¬ IsIso (localProjection m) := local_not_iso 
   SHIGURE.Reconstruction.Geometry.ChoiceTables.classes_multiply,
   SHIGURE.Reconstruction.Geometry.ChoiceTables.iso,
   SHIGURE.Reconstruction.Geometry.ChoiceTables.invHomEquiv_eq,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.At,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.pull,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.pull_answer,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.onClass,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.onClass_mk,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.onClass_injective,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.onClass_read,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.onClass_identity,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.onClass_multiply,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.jointTables,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.jointTables_entry,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.localFragment,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.localFragment_eq,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.local_finite_support,
+  SHIGURE.Reconstruction.Geometry.ChoiceTables.erase_classes_read,
+  SHIGURE.Reconstruction.Geometry.ChoiceTables.assemble_read_class,
+  SHIGURE.Reconstruction.Geometry.ChoiceTables.principal,
+  SHIGURE.Reconstruction.Geometry.ChoiceTables.principal_eq,
+  SHIGURE.Reconstruction.Geometry.ChoiceTables.principal_identity,
+  SHIGURE.Reconstruction.Geometry.ChoiceTables.principal_multiply,
+  SHIGURE.Reconstruction.Geometry.ChoiceTables.classEquiv_identity,
+  SHIGURE.Reconstruction.Geometry.ChoiceTables.classEquiv_comp,
   SHIGURE.Reconstruction.Geometry.ChoiceTables.representatives_identity,
   SHIGURE.Reconstruction.Geometry.ChoiceTables.representatives_comp,
   SHIGURE.Reconstruction.Geometry.ChoiceTables.same_reading,
@@ -106,6 +147,7 @@ theorem check_noniso (m : Mode) : ¬ IsIso (localProjection m) := local_not_iso 
   SHIGURE.Reconstruction.Geometry.LocalRecord.datum_inverse,
   SHIGURE.Reconstruction.Geometry.LocalRecord.relation_inverse,
   SHIGURE.Reconstruction.Geometry.LocalRecord.realization_inverses,
+  SHIGURE.Reconstruction.Geometry.Examples.inverseChoices,
   SHIGURE.Reconstruction.Geometry.Examples.availability_pair,
   SHIGURE.Reconstruction.Geometry.Examples.principal_pair,
   SHIGURE.Reconstruction.Geometry.TablePresentation.transfer,
@@ -118,6 +160,14 @@ theorem check_noniso (m : Mode) : ¬ IsIso (localProjection m) := local_not_iso 
   SHIGURE.Reconstruction.Geometry.Examples.missing_diagram,
   SHIGURE.Reconstruction.Geometry.Examples.missing_diagram_local,
   SHIGURE.Reconstruction.Geometry.Examples.missing_diagram_classes,
+  SHIGURE.Reconstruction.Geometry.PairAt,
+  SHIGURE.Reconstruction.Geometry.Choices.points,
+  SHIGURE.Reconstruction.Geometry.Choices.points_identity,
+  SHIGURE.Reconstruction.Geometry.Choices.points_multiply,
+  SHIGURE.Reconstruction.Geometry.Choices.finite_points,
+  SHIGURE.Reconstruction.Geometry.LocalRecord.points_iff,
+  SHIGURE.Reconstruction.Geometry.ChoiceTables.points_iff,
+  SHIGURE.Reconstruction.Geometry.LocalRefined.points_iff,
   SHIGURE.Reconstruction.Geometry.Examples.localProjection,
   SHIGURE.Reconstruction.Geometry.Examples.projection_recovered,
   SHIGURE.Reconstruction.Geometry.Examples.local_not_iso,
@@ -128,6 +178,16 @@ theorem check_noniso (m : Mode) : ¬ IsIso (localProjection m) := local_not_iso 
   SHIGURE.Reconstruction.Geometry.Examples.classGraph,
   SHIGURE.Reconstruction.Geometry.Examples.classGraph_eq,
   SHIGURE.Reconstruction.Geometry.Examples.projection_after_quotient,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.family_iff,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.finite_family_iff,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.configuration_iff,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.configuration_object,
+  SHIGURE.Reconstruction.Geometry.Examples.datum_pair,
+  SHIGURE.Reconstruction.Geometry.Examples.family_pair,
+  SHIGURE.Reconstruction.Geometry.Examples.source_pair,
+  SHIGURE.Reconstruction.Geometry.Examples.local_datum_pair,
+  SHIGURE.Reconstruction.Geometry.Examples.FiberActions.action_pair,
+  SHIGURE.Reconstruction.Geometry.Examples.FiberActions.finite_difference,
   SHIGURE.Reconstruction.Geometry.LocalRecord.recordGlued,
   SHIGURE.Reconstruction.Geometry.LocalRecord.record_glued_square,
   SHIGURE.Reconstruction.Geometry.LocalRecord.glued_square,
@@ -201,8 +261,6 @@ theorem check_noniso (m : Mode) : ¬ IsIso (localProjection m) := local_not_iso 
   SHIGURE.Reconstruction.Geometry.LocalRecord.source_id,
   SHIGURE.Reconstruction.Geometry.LocalRecord.source_comp,
   SHIGURE.Reconstruction.Geometry.LocalRecord.map_roundTrips,
-  SHIGURE.Reconstruction.Geometry.ChoiceTables.erase_classes_read,
-  SHIGURE.Reconstruction.Geometry.ChoiceTables.assemble_read_class,
   SHIGURE.Reconstruction.Geometry.Choices.full_forget_comp_iff,
   SHIGURE.Reconstruction.Geometry.Examples.refinedProjection_after_quotient,
   SHIGURE.Reconstruction.Geometry.Examples.refinedProjection_class_not_iso,
@@ -223,12 +281,82 @@ theorem check_noniso (m : Mode) : ¬ IsIso (localProjection m) := local_not_iso 
   SHIGURE.Reconstruction.Geometry.TablePresentation.assembly_map,
   SHIGURE.Reconstruction.Geometry.TablePresentation.iso,
   SHIGURE.Reconstruction.Geometry.TablePresentation.homEquiv,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.support_iff_action,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.axis_iff_action,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.observable_iff_action,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.support_assemble_iff,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.axis_assemble_iff,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.observable_assemble_iff,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.fragment,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.fragment_eq_iff,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.point_support,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.fragment_points,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.finite_support,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.source_slot,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.atom_slots,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.object_slot,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.operation_slot,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.law_slots,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.input_slot,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.term_slot,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.result_slot,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.detector_slot,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.quantity_slot,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.predicate_slot,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.signature_slot,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.coordinate_slots,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.context_slot,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.arrow_slot,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.observable_slots,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.coefficient_slot,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.return_context_slot,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.return_arrow_slot,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.support_fixed_slot,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.axis_fixed_slot,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.realized_fixed_slot,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.support_explicit_slots,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.axis_explicit_slots,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.realized_explicit_slots,
+  SHIGURE.Reconstruction.Geometry.Renaming.total,
+  SHIGURE.Reconstruction.Geometry.Renaming.total_apply,
+  SHIGURE.Reconstruction.Geometry.Renaming.total_comp,
+  SHIGURE.Reconstruction.Geometry.SignedMap.forward,
+  SHIGURE.Reconstruction.Geometry.SignedMap.reverse,
+  SHIGURE.Reconstruction.Geometry.SignedMap.forward_identity,
+  SHIGURE.Reconstruction.Geometry.SignedMap.reverse_identity,
+  SHIGURE.Reconstruction.Geometry.SignedMap.forward_comp,
+  SHIGURE.Reconstruction.Geometry.SignedMap.reverse_comp,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.evaluate,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.answer,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.forward_iff,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.reverse_iff,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.answer_injective,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.identity,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.comp,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.support_iff,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.axis_iff,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.observable_iff,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.variableName_inverse_iff,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.variableName_iff,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.datum_inverse_iff,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.datum_iff,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.datum_fiber_iff,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.datum_fiber_inverse_iff,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.relation_inverse_iff,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.relation_iff,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.linkRows,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.linkRows_eq,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.variableName_slots,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.datum_slots,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.datum_total_slots,
+  SHIGURE.Reconstruction.Geometry.SignedQuery.relation_slots,
   SHIGURE.Reconstruction.Geometry.Examples.localSignedProjection,
   SHIGURE.Reconstruction.Geometry.Examples.signedProjection_recovered,
   SHIGURE.Reconstruction.Geometry.Examples.localSignedProjection_not_iso,
   SHIGURE.Reconstruction.Geometry.Examples.signed_different_choices,
   SHIGURE.Reconstruction.Geometry.Examples.signedProjection_after_quotient,
-  SHIGURE.Reconstruction.Geometry.Examples.actionProjection_after_quotient
+  SHIGURE.Reconstruction.Geometry.Examples.actionProjection_after_quotient,
+  SHIGURE.Reconstruction.Geometry.SignedMap.points_ext
 ]
 
 end SHIGURE.AxiomAudit.Part7Geometry
