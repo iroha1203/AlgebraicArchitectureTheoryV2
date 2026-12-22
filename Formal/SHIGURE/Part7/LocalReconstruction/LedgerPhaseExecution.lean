@@ -77,7 +77,7 @@ theorem trials_injective : Function.Injective (trials (R := R)) := by
   exact Evaluated.units.symm.injective
     (Prod.ext (Units.ext (congrArg Prod.fst e)) (Units.ext (congrArg Prod.snd e)))
 
-/-- The query answer agrees with the actual target evaluation witness in (8.8). -/
+/-- The trials give the evaluation witness in Construction 8.8, Equation (8.1). -/
 theorem trials_record (x : FinishSingleLedgerUnitFiber R) :
     trials (record x) = x.snd.as.val := by
   rw [trials_eq]
