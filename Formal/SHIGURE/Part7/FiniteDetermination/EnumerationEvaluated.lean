@@ -5,6 +5,13 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalFiber
 
 /-! # Recovering the evaluated conditional groupoid of Theorem 23.2
 
+This construction uses the ambient model category of Chapter 7. A
+fixed endpoint here means a chosen identification with the given model.
+When a problem also prescribes the identity on certain observation or
+parameter sorts, this is a separate condition on the action in each
+direction, including the two maps of that identification. The ambient
+test for a permitted theory label alone does not impose this condition.
+
 ## Implementation notes
 
 Use the actual two successive categorical pullbacks of Construction 8.8.
