@@ -6,7 +6,7 @@ import Formal.SHIGURE.Part7.LocalReconstruction.PolynomialModelMaps
 
 The rank family is retained literally on both sides of Theorem 22.2a(3).
 The two functor equations use only the induced rank casts for equal models.
-These casts are identities on the original finite carriers. Thus every
+These casts are identities on the original carriers of finite rank. Thus every
 component of every arrow is recovered without choosing representatives up
 to isomorphism or requiring the state map to be invertible.
 -/
