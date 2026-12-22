@@ -117,6 +117,42 @@ theorem type_test :
     Diagram.Solution.typed (pair false) ∧ ¬ Diagram.Solution.typed (pair true) :=
   ⟨fun _ => rfl, fun h => Bool.false_ne_true (h root)⟩
 
+/-- The loop translation comes from the constant theory functor. -/
+def inputs : diagram.FunctorTypes free where
+  graph := graph
+  equations := freeTests.equations
+  chart _ := ⟨(CategoryTheory.Functor.const _).obj theory,rfl⟩
+
+/-- Prescribe the identity sort comparison over the entire fixed graph.
+The fixed interpretation and the candidate interpretation are the identity. -/
+def prescribed : Diagram.FixedTypes inputs (𝟭 (Shape free)) where
+  graph := graph
+  route e := Quiver.Path.nil.cons e.2.2
+  route_eq _ := rfl
+  values := {
+    node := fun _ => node
+    word := diagram.word .star
+    state := fun e => ⟨x.raw.state e,x.valid.2.1 e⟩ }
+  lawful e := False.elim e.2.2.property
+  pin _ _ := false
+  natural p := by
+    refine ⟨assembleEdges _ _ (fun _ => Iso.refl theory) (fun e => ?_),fun _ => ?_⟩
+    · exact (congrArg (fun h => h ≫ 𝟙 theory) (Category.id_comp (𝟙 theory))).trans
+        (congrArg (fun h => 𝟙 theory ≫ h) (Category.id_comp (𝟙 theory))).symm
+    · exact (labels.word_id .star).symm
+
+/-- All state components are identities in both trials. Only the sort
+comparison of the fixed identification changes. -/
+def trial (f : Node.Arrow node node) : (prescribed.fixed eqTest).Raw :=
+  ⟨x, fun _ => f⟩
+
+/-- The fixed vertex check detects the exchange before using any
+generator equalities. The identity passes all three checks. -/
+theorem prescribed_test :
+    (prescribed.fixed eqTest).scan.failures (trial (Node.identity node)) = [] ∧
+    (prescribed.fixed eqTest).scan.failures (trial swap) = [.fixedTheory] :=
+  ⟨rfl,rfl⟩
+
 end Types
 
 /-- Choose the same vertex component between the identity and any free loop. -/
@@ -134,9 +170,9 @@ theorem naturality_test :
 /-- A prescribed identification has to be natural on the fixed generator as well. -/
 theorem fixed_generator_test :
     (fixedTest id).commutes generator ∧ ¬ (fixedTest Bool.not).commutes generator := by
-  refine ⟨(specified.scan.correct _).mp generator_pass generator, fun h => ?_⟩
+  refine ⟨((specified.scan.correct _).mp generator_pass).2 generator, fun h => ?_⟩
   have e := (specified.scan.correct (fixedTest Bool.not)).mpr
-    (fun i => (only_generator i).symm ▸ h)
+    ⟨fun _ => rfl, fun i => (only_generator i).symm ▸ h⟩
   exact List.cons_ne_nil Check.fixedState [] (generator_reject.symm.trans e)
 
 /-- Take the identity action with the prescribed identity identification. -/

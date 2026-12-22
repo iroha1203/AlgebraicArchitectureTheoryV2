@@ -1,4 +1,4 @@
-import Formal.SHIGURE.Part7.FiniteDetermination.EnumerationAlgorithm
+import Formal.SHIGURE.Part7.FiniteDetermination.EnumerationDiagramTypes
 import Formal.SHIGURE.Part7.FiniteDetermination.EnumerationExamples
 
 /-! # Executing both finite-carrier searches of Theorem 23.2
@@ -223,7 +223,7 @@ private def diagram : Diagram labels (Discrete Unit) V where
   square _ _ := rfl
 
 /-- Only one path pair is traversed, even though the free path category is infinite. -/
-private def tests : diagram.Tests R where
+private def ambientTypes : diagram.FunctorTypes R where
   graph := graph
   equations := {
     values := [⟨root,root,(loop,stationary),rfl,rfl⟩]
@@ -233,20 +233,17 @@ private def tests : diagram.Tests R where
       change q = stationary at hq
       subst p q
       exact .head _ }
-  test _ _ := true
-  correct := by
-    rintro _ ⟨a,b,⟨p,q⟩,hp,hq⟩
-    change p = loop at hp
-    change q = stationary at hq
-    subst p q
-    exact iff_of_true rfl (Category.id_comp (𝟙 OnePoint.theory))
+  chart _ := ⟨(CategoryTheory.Functor.const _).obj OnePoint.theory,rfl⟩
+
+/-- These tests use only the specified functor for the theory of the loop. -/
+private def tests : diagram.Tests R := ambientTypes.tests
 
 /-- The separate fixed vertex specifies the underlying object of the loop. -/
 private def inclusion : Shape K ⥤ Shape R :=
   (CategoryTheory.Functor.const _).obj (vertex R root)
 
 /-- There are no named fixed arrows. The fixed model is still checked in both directions. -/
-private def fixed : diagram.Fixed inclusion where
+private def pinned : Diagram.FixedTypes ambientTypes inclusion where
   graph := {
     vertices := ⟨[mark],fun x => List.mem_singleton.mpr (by cases x; rfl)⟩
     vertexEq := inferInstance
@@ -259,8 +256,12 @@ private def fixed : diagram.Fixed inclusion where
     word := fun e => nomatch e.2.2
     state := fun e => nomatch e.2.2 }
   lawful e := False.elim e.2.2.property
-  test _ e := nomatch e.2.2
-  correct _ e := nomatch e.2.2
+  pin _ _ := eqToHom (Subsingleton.elim _ _)
+  natural _ := ⟨assembleEdges _ _ (fun _ => Iso.refl OnePoint.theory)
+    (fun e => nomatch e.2.2),fun _ => rfl⟩
+
+/-- The vertex condition is compiled from its prescribed theory comparison. -/
+private def fixed : diagram.Fixed inclusion := pinned.fixed eqTest
 
 /-- The requested evaluation tests the partial-operation table at the fixed vertex. -/
 private def absentDomain (x : fixed.Solution) : Bool :=
@@ -268,7 +269,7 @@ private def absentDomain (x : fixed.Solution) : Bool :=
 
 /-- Request a value of the domain observation and execute the entire completion search. -/
 def diagramRun (want : Bool) :=
-  completion fixed tests catalogue catalogue eqTest witnesses (filters absentDomain want)
+  pinned.run eqTest catalogue catalogue witnesses (filters absentDomain want)
 
 /-- Compute the loop constraint on the prescribed empty table. -/
 private def loopValue : diagram.Solution R :=
@@ -374,8 +375,9 @@ def specified : pairDiagram.Fixed (𝟭 (Shape free)) where
     word := pairDiagram.word one
     state := fun e => ⟨(pairRaw id).state e,(pairSolution id).valid.2.1 e⟩ }
   lawful e := False.elim e.2.2.property
+  accept _ _ _ := true
   test _ _ _ _ := true
-  correct _ _ _ _ := iff_of_true rfl
+  correct _ _ _ _ _ _ := iff_of_true rfl
     (congrArg (fun h => h ≫ 𝟙 OnePoint.theory) (Category.id_comp (𝟙 OnePoint.theory)))
 
 /-- Keep the same identity component on the fixed vertex for both actions. -/

@@ -321,7 +321,7 @@ def completion (F : D.Fixed ι) (t : D.Tests R) (J : Catalogue I) (C : Catalogue
 /-- The permitted actual fixed natural isomorphisms of a given ambient diagram. -/
 noncomputable abbrev Diagram.Fixed.Fixing (F : D.Fixed ι) (x : D.Solution R) :=
   Σ g : F.Types x, {α : ι ⋙ x.diagram ≅ F.diagram //
-    ∀ a, (α.app (vertex K a)).hom.base = (L.theoryIso (g a)).hom}
+    ∀ a, (α.app (vertex K a)).hom.base = (L.theoryIso (g a).val).hom}
 
 /-- The full object correspondence ranges over original functors on the presented
 category and all fixed natural isomorphisms covering permitted comparisons. -/

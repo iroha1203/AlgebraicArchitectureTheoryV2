@@ -13,7 +13,9 @@ bound on the number of paths and no enumeration of the fixed relations.
 A generator route computes the restricted state map using the original finite words.
 The supplied fixed input is already a diagram of Definition 8.11. Rechecking it by
 traversing all relations of its category would require a finiteness hypothesis absent
-from Theorem 23.2.
+from Theorem 23.2. Each type can prescribe the projection of the fixed
+identification at every vertex. Hence a square test is needed only on permitted
+components, even when a fixed edge has a noninvertible interpretation.
 -/
 
 universe u v w r s t z k l
@@ -80,14 +82,20 @@ structure Fixed where
   /-- These prescribed tables are a diagram on the fixed shape. -/
   lawful : ∀ e : Equation K, (Paths.lift values.quiver).map e.2.2.val.1 =
     (Paths.lift values.quiver).map e.2.2.val.2
-  /-- Specified terminating test for the theory component of each fixed square. -/
+  /-- Permitted projections of the identification for the given type.
+  A fixed natural isomorphism in the type restricts each component separately. -/
+  accept : ∀ (p : P) (a : W),
+    ((D.index (atVertex ι a)).obj p ⟶ (values.node a).index) → Bool
+  /-- Test for the theory component of a square with permitted endpoints. -/
   test : ∀ (p : P) (e : Generators.Edge W),
     ((D.index (atVertex ι e.1)).obj p ⟶ (values.node e.1).index) →
     ((D.index (atVertex ι e.2.1)).obj p ⟶ (values.node e.2.1).index) → Bool
-  /-- The test computes equality of the original interpretation classes. -/
-  correct : ∀ p e f g, test p e f g = true ↔
+  /-- On allowed components the test computes equality of the original
+  interpretation classes. There is no requirement at rejected components. -/
+  correct : ∀ p (e : Generators.Edge W) f g,
+    accept p e.1 f = true → accept p e.2.1 g = true → (test p e f g = true ↔
     (Paths.lift (D.theory p)).map (route e) ≫ (L.theoryIso g).hom =
-      (L.theoryIso f).hom ≫ Theory.ofInterpretation (values.word e)
+      (L.theoryIso f).hom ≫ Theory.ofInterpretation (values.word e))
 
 namespace Fixed
 
@@ -151,11 +159,17 @@ def stateTest (e : Generators.Edge W) : Bool :=
     (Node.forward (x.ident e.2.1) ∘ x.ambient.raw.pathAct (F.route e))
     (F.values.act e ∘ Node.forward (x.ident e.1))
 
-/-- Both tests are necessary and jointly sufficient for the semantic fixed square. -/
-theorem commutes_iff (e : Generators.Edge W) :
+/-- Read the permitted type at a fixed vertex, including isolated vertices. -/
+def accepts (a : W) : Bool :=
+  F.accept x.ambient.raw.tag a (x.ident a).1
+
+/-- After checking the fixed type, the two tests are jointly sufficient
+and necessary for the semantic fixed square. -/
+theorem commutes_iff (h : ∀ a, x.accepts a = true) (e : Generators.Edge W) :
     x.commutes e ↔ x.typeTest e = true ∧ x.stateTest e = true := by
   rw [commutes, CategoryTheory.Functor.comp_map, ← F.route_eq e, typeTest, stateTest,
-    F.correct, Inventory.same_iff, Total.eq_iff, Total.action_comp, Total.action_comp,
+    F.correct x.ambient.raw.tag e (x.ident e.1).1 (x.ident e.2.1).1 (h e.1) (h e.2.1), Inventory.same_iff, Total.eq_iff,
+    Total.action_comp, Total.action_comp,
     x.ambient.diagram_action, F.edge_action]
   refine and_congr ?_ Iff.rfl
   change (x.ambient.diagram.map (path R (F.route e))).base ≫
@@ -165,28 +179,36 @@ theorem commutes_iff (e : Generators.Edge W) :
 
 end Raw
 
-/-- Execute every fixed test independently, retaining a separate theory and state tag. -/
-def scan : Scan (fun x : F.Raw => ∀ e, x.commutes e) :=
-  Scan.each (P := fun e (x : F.Raw) => x.commutes e) F.graph.edges fun e =>
-    let th : Scan (fun x : F.Raw => x.typeTest e = true) :=
-      Scan.test .fixedTheory (fun x => x.typeTest e) (fun _ => Iff.rfl)
-    let st : Scan (fun x : F.Raw => x.stateTest e = true) :=
-      Scan.test .fixedState (fun x => x.stateTest e) (fun _ => Iff.rfl)
-    (th.both st).iff fun x => (x.commutes_iff e).symm
+/-- Check vertices independently of generators, then compare each generator
+on both its theory and state components. The former can already follow
+from the type of the fixed identification. -/
+def scan : Scan (fun x : F.Raw => (∀ a, x.accepts a = true) ∧ ∀ e, x.commutes e) :=
+  let vertices := Scan.each (P := fun a (x : F.Raw) => x.accepts a = true)
+    F.graph.vertices fun a => Scan.test .fixedTheory (fun x => x.accepts a) (fun _ => Iff.rfl)
+  let edges := Scan.each (P := fun e (x : F.Raw) => x.typeTest e = true ∧ x.stateTest e = true)
+    F.graph.edges fun e =>
+      let th : Scan (fun x : F.Raw => x.typeTest e = true) :=
+        Scan.test .fixedTheory (fun x => x.typeTest e) (fun _ => Iff.rfl)
+      let st : Scan (fun x : F.Raw => x.stateTest e = true) :=
+        Scan.test .fixedState (fun x => x.stateTest e) (fun _ => Iff.rfl)
+      th.both st
+  (vertices.both edges).iff fun x =>
+    ⟨fun h => ⟨h.1, fun e => (x.commutes_iff h.1 e).mpr (h.2 e)⟩,
+     fun h => ⟨h.1, fun e => (x.commutes_iff h.1 e).mp (h.2 e)⟩⟩
 
 /-- An enumerated completion with its fixed identification. -/
 structure Solution where
   /-- Every component table is retained. -/
   raw : F.Raw
-  /-- The fixed identification satisfies all generator squares. -/
-  natural : ∀ e, raw.commutes e
+  /-- Every vertex has a permitted type and all generator squares commute. -/
+  checks : (∀ a, raw.accepts a = true) ∧ ∀ e, raw.commutes e
 
 /-- The complete finite list of diagrams and their prescribed identifications. -/
 def enumerate (t : D.Tests R) (J : Catalogue I) (C : Catalogue P) :
     Enumeration F.Solution :=
   recode (F.scan.solutions (F.candidates t J C))
     { toFun := fun x => ⟨x.val,x.property⟩
-      invFun := fun x => ⟨x.raw,x.natural⟩
+      invFun := fun x => ⟨x.raw,x.checks⟩
       left_inv := fun _ => rfl
       right_inv := fun _ => rfl }
 
@@ -195,7 +217,7 @@ theorem missing_iff (t : D.Tests R) (J : Catalogue I) (C : Catalogue P) :
     F.scan.replay (F.candidates t J C) (F.scan.log (F.candidates t J C)) = true ↔
       IsEmpty F.Solution := by
   rw [Scan.replay_log]
-  exact ⟨fun h => ⟨fun x => h ⟨x.raw,x.natural⟩⟩, fun h ⟨x,hx⟩ => h.false ⟨x,hx⟩⟩
+  exact ⟨fun h => ⟨fun x => h ⟨x.raw,x.checks⟩⟩, fun h ⟨x,hx⟩ => h.false ⟨x,hx⟩⟩
 
 namespace Solution
 
@@ -204,7 +226,7 @@ variable {F} (x : F.Solution)
 /-- Naturality on all arrows, using the separately specified generators of the fixed graph. -/
 noncomputable def identification : ι ⋙ x.raw.ambient.diagram ≅ F.diagram :=
   assembleEdges (ι ⋙ x.raw.ambient.diagram) F.diagram
-    (fun a => Node.realize (x.raw.ident a)) x.natural
+    (fun a => Node.realize (x.raw.ident a)) x.checks.2
 
 /-- The actual fixed completion in the sense of Definition 8.11. -/
 noncomputable def obj : DiagramCompletion ι F.diagram :=
@@ -217,35 +239,36 @@ theorem identification_app (a : W) :
 
 end Solution
 
-/-- All permitted type components of a fixed identification, independently chosen. -/
+/-- All components satisfying the specified type of the identification. -/
 abbrev Types (x : D.Solution R) :=
-  ∀ a : W, (x.node (atVertex ι a)).index ⟶ (F.values.node a).index
+  ∀ a : W, {g : (x.node (atVertex ι a)).index ⟶ (F.values.node a).index //
+    F.accept x.raw.tag a g = true}
 
 /-- Actual natural isomorphisms, with no generator-level naturality hypothesis.
 The independent diagram correspondence supplies every possible ambient object. -/
 noncomputable abbrev Native := Σ x : D.Solution R, Σ g : F.Types x,
   {α : ι ⋙ x.diagram ≅ F.diagram //
-    ∀ a, (α.app (vertex K a)).hom.base = (L.theoryIso (g a)).hom}
+    ∀ a, (α.app (vertex K a)).hom.base = (L.theoryIso (g a).val).hom}
 
 /-- Retain both the ambient label and all labels on the fixed comparison. -/
 noncomputable def toNative (x : F.Solution) : F.Native :=
-  ⟨x.raw.ambient, fun a => (x.raw.ident a).1, x.identification, fun a =>
+  ⟨x.raw.ambient, fun a => ⟨(x.raw.ident a).1, x.checks.1 a⟩, x.identification, fun a =>
     Node.realize_base (x.raw.ident a)⟩
 
 /-- Recover the original isomorphism tables from their semantic components. -/
 noncomputable def recoverRaw (p : F.Native) : F.Raw :=
-  ⟨p.1, fun a => ⟨p.2.1 a, (L.isoEquiv (p.2.1 a) (p.1.node (atVertex ι a)).value
+  ⟨p.1, fun a => ⟨(p.2.1 a).val, (L.isoEquiv (p.2.1 a).val (p.1.node (atVertex ι a)).value
     (F.values.node a).value).symm ⟨p.2.2.val.app (vertex K a),p.2.2.property a⟩⟩⟩
 
 /-- Readback restores every fixed component exactly. -/
 theorem recover_component (p : F.Native) (a : W) :
     Node.realize ((F.recoverRaw p).ident a) = p.2.2.val.app (vertex K a) :=
-  congrArg Subtype.val ((L.isoEquiv (p.2.1 a) (p.1.node (atVertex ι a)).value
+  congrArg Subtype.val ((L.isoEquiv (p.2.1 a).val (p.1.node (atVertex ι a)).value
     (F.values.node a).value).apply_symm_apply ⟨_,p.2.2.property a⟩)
 
 /-- A native natural identification always passes the fixed checks. -/
 noncomputable def recover (p : F.Native) : F.Solution := by
-  refine ⟨F.recoverRaw p, fun e => ?_⟩
+  refine ⟨F.recoverRaw p, fun a => (p.2.1 a).property, fun e => ?_⟩
   unfold Raw.commutes
   rw [F.recover_component, F.recover_component]
   exact p.2.2.val.hom.naturality (edge K e.2.2)
