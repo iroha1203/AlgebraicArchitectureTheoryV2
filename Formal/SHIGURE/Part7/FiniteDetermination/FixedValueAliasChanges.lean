@@ -78,9 +78,15 @@ exactly the raw tests of Definition 8.1 at both ends of a change. -/
 theorem change_check_eq (f : x ⟶ y) :
     e.changeCheck d m (e.changeSquares d x y f) =
       (m.check f.val.val.2.1 && m.check f.val.val.2.2) := by
-  rw [changeCheck]
-  exact congrArg₂ Bool.and (e.check_iso_congr e m f.val.val.2.1)
-    (e.check_iso_congr e m f.val.val.2.2)
+  have l : Arrow.leftFunc.mapIso (e.changeSquares d x y f).2.val.fst.iso =
+      (e.iso x.step.source).isoCongr (e.iso y.step.source) (Node.realize f.val.val.2.1) := by
+    apply Iso.ext
+    rfl
+  have r : Arrow.rightFunc.mapIso (e.changeSquares d x y f).2.val.fst.iso =
+      (e.iso x.step.target).isoCongr (e.iso y.step.target) (Node.realize f.val.val.2.2) := by
+    apply Iso.ext
+    rfl
+  rw [changeCheck, l, r, check_iso_congr, check_iso_congr]
 
 /-- Every renamed square, including one given independently on the native
 endpoints, is checked on both of its complete comparison isomorphisms. -/
