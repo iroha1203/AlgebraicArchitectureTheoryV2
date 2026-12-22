@@ -566,6 +566,7 @@ import Formal.SHIGURE.AxiomAudit.Part7Scalars
 import Formal.SHIGURE.AxiomAudit.Part7Uniqueness
 import Formal.SHIGURE.AxiomAudit.Part7Total
 import Formal.SHIGURE.AxiomAudit.Part7Relative
+import Formal.SHIGURE.AxiomAudit.Part7Enumeration
 
 /-! # SHIGURE kernel audit entry point
 
