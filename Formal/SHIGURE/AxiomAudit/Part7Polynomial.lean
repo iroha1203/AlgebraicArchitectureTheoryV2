@@ -160,6 +160,7 @@ theorem check_quartic :
   SHIGURE.Reconstruction.Polynomial.ModelTable.nativeReduct_evaluate,
   SHIGURE.Reconstruction.Polynomial.ModelTable.nativeReductMap,
   SHIGURE.Reconstruction.Polynomial.ModelTable.nativeRestriction,
+  SHIGURE.Reconstruction.Polynomial.ModelTable.nativeRestriction_val,
   SHIGURE.Reconstruction.Polynomial.ModelTable.nativeRestriction_id,
   SHIGURE.Reconstruction.Polynomial.ModelTable.nativeRestriction_comp,
   SHIGURE.Reconstruction.Polynomial.ModelTable.nativeRestriction_coefficients,

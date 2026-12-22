@@ -53,20 +53,33 @@ def nativeRestriction (R : Type u) [CommRing R] (h : U ≤ V) :
     NaturalModels R (Selected.theory V) ⥤ NaturalModels R (Selected.theory U) where
   obj := nativeReduct h
   map := nativeReductMap h
-  map_id _ := NaturalModels.hom_ext fun _ _ _ _ _ => rfl
-  map_comp _ _ := NaturalModels.hom_ext fun _ _ _ _ _ => rfl
+  map_id _ := Subtype.ext rfl
+  map_comp _ _ := Subtype.ext rfl
+
+/-- Restricted families are selected by the original sort map, before
+evaluating at a test algebra or choosing a basis. -/
+theorem nativeRestriction_val (h : U ≤ V) {A B : NaturalModels R (Selected.theory V)}
+    (f : A ⟶ B) :
+    ((nativeRestriction R h).map f).val = fun s => f.val ((Selected.namesOfLE h).onSort s) :=
+  rfl
+
+/-- With equal endpoint models, equality of the underlying linear families
+suffices for equality of arrows after the prescribed transports. -/
+private theorem conjugate_linear {T : Theory.{u}} [IsEmpty T.signature.Rel]
+    [IsEmpty T.signature.Partial] {A B C D : NaturalModels R T}
+    (p : A = C) (q : B = D) (f : A ⟶ B) (g : C ⟶ D) (same : HEq f.val g.val) :
+    f = eqToHom p ≫ g ≫ eqToHom q.symm := by
+  subst C D
+  rw [eqToHom_refl, eqToHom_refl, Category.id_comp, Category.comp_id]
+  exact Subtype.ext (eq_of_heq same)
 
 /-- Identity support keeps the entire natural model and all arrow components. -/
 theorem nativeRestriction_id (R : Type u) [CommRing R] (U : DeclarationContext P) :
     nativeRestriction R (le_refl U) = 𝟭 (NaturalModels R (Selected.theory U)) := by
   have e (A : NaturalModels R (Selected.theory U)) : nativeReduct (le_refl U) A = A :=
     Sigma.ext rfl (heq_of_eq (Subtype.ext A.2.val.restrict_identity))
-  refine CategoryTheory.Functor.ext e ?_
-  intro A B f
-  apply NaturalModels.hom_ext
-  intro K _ _ s x
-  simp only [NaturalModels.comp_apply, NaturalModels.eqToHom_apply]
-  rfl
+  exact CategoryTheory.Functor.ext e fun A B f =>
+    conjugate_linear (e A) (e B) ((nativeRestriction R (le_refl U)).map f) f HEq.rfl
 
 /-- Composing two supported restrictions keeps the literal composite ranks and arrows. -/
 theorem nativeRestriction_comp (R : Type u) [CommRing R] (h : U ≤ V) (k : V ≤ W) :
@@ -75,12 +88,11 @@ theorem nativeRestriction_comp (R : Type u) [CommRing R] (h : U ≤ V) (k : V �
       nativeReduct h (nativeReduct k A) = nativeReduct (h.trans k) A :=
     Sigma.ext rfl (heq_of_eq (Subtype.ext
       (A.2.val.restrict_comp (Selected.namesOfLE h) (Selected.namesOfLE k))))
-  refine CategoryTheory.Functor.ext e ?_
-  intro A B f
-  apply NaturalModels.hom_ext
-  intro K _ _ s x
-  simp only [NaturalModels.comp_apply, NaturalModels.eqToHom_apply]
-  rfl
+  refine CategoryTheory.Functor.ext e fun A B f =>
+    conjugate_linear (e A) (e B) ((nativeRestriction R k ⋙ nativeRestriction R h).map f)
+      ((nativeRestriction R (h.trans k)).map f) ?_
+  simp only [Functor.comp_map, nativeRestriction_val]
+  exact HEq.rfl
 
 /-- The support square in Part 3 commutes with every coefficient change. -/
 theorem nativeRestriction_coefficients (φ : R →+* S) (h : U ≤ V) :
