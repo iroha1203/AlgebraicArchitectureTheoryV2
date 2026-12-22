@@ -51,7 +51,7 @@ def release (p : Parameters R) : Polynomial.Graph R (Fin 3) (Fin 2) :=
 def observeIdle (R : Type u) [CommRing R] : Polynomial.Graph R (Fin 2) (Fin 1) :=
   Polynomial.Graph.readPolynomial (fun _ => X 0 + X 1)
 
-/-- The busy observation on all ambient states, omitting only the snapshot. -/
+/-- The busy observation returns the sum of the balances on every ambient state. -/
 def observeBusy (R : Type u) [CommRing R] : Polynomial.Graph R (Fin 3) (Fin 1) :=
   Polynomial.Graph.readPolynomial (fun _ => X 0 + X 1)
 
@@ -88,7 +88,7 @@ theorem observeIdle_apply (R : Type u) [CommRing R] [Algebra R S] (x : Fin 2 →
   rw [observeIdle, Polynomial.Graph.app_readPolynomial, map_add, aeval_X, aeval_X]
   rfl
 
-/-- The busy observation retains the original two balances without the snapshot. -/
+/-- The sum of the two balances is the busy observation, independent of the snapshot. -/
 theorem observeBusy_apply (R : Type u) [CommRing R] [Algebra R S] (x : Fin 3 → S) :
     (observeBusy R).app S x 0 = readBusy S (triple x) := by
   rw [observeBusy, Polynomial.Graph.app_readPolynomial, map_add, aeval_X, aeval_X]

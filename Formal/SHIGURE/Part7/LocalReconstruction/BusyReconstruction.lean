@@ -165,7 +165,8 @@ theorem factors_iff_words :
       Closed R p ∧ AllWordsPreserved R p :=
   (factors_iff p).trans (closed_all_words_iff R p).symm
 
-/-- Applying the old finish rule at two unit parameters fails the test. -/
+/-- Over the integers with δ = μ = 1 and ρ = 0, the Busy update `apply`
+does not factor through the Busy state. -/
 theorem old_rejected :
     ¬ ∃ G : Equation.Graph (withInput (oldParameters ℤ 1 1)) (state (oldParameters ℤ 1 1)),
       G.Factors (update (oldParameters ℤ 1 1)) := by
