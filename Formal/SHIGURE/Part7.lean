@@ -774,6 +774,7 @@ import Formal.SHIGURE.Part7.MinimalRealizationHankel.HankelTablePullback
 import Formal.SHIGURE.Part7.MinimalRealizationHankel.HankelTableRank
 import Formal.SHIGURE.Part7.MinimalRealizationHankel.HankelTables
 import Formal.SHIGURE.Part7.MinimalRealizationHankel.HankelUniqueness
+import Formal.SHIGURE.Part7.MinimalRealizationHankel.IntegerObservationImage
 import Formal.SHIGURE.Part7.UniformPolynomialFiniteness.BoundedEnumeration
 import Formal.SHIGURE.Part7.UniformPolynomialFiniteness.GuardedOperations
 import Formal.SHIGURE.Part7.UniformPolynomialFiniteness.PolynomialCodes
