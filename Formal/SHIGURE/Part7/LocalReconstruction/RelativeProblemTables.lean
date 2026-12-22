@@ -2,7 +2,7 @@ import Formal.SHIGURE.Part7.LocalReconstruction.RelativePrimitiveFamilies
 import Formal.SHIGURE.Part7.LocalReconstruction.RelativeRuleTransportFields
 import Formal.SHIGURE.Part7.LocalReconstruction.RelativeValueTables
 
-/-! # Primitive inputs for the whole relative problem (Setting 22.4)
+/-! # Semantic inputs for the relative problem (Setting 22.4)
 
 ## Implementation notes
 
@@ -31,7 +31,8 @@ variable {U : Type b} [Category.{h} U] {S : RuleShape.{r}}
 def predicates : Rows (∀ a : U, AdmissibleData (H a)) :=
   Rows.family fun a => Rows.family fun i => Rows.entries fun _ : (H a).Data i => Prop
 
-/-- The data of a moving problem at fixed rule and model signatures. -/
+/-- Semantic data at fixed rule and model signatures. The syntax transport and its
+agreement with this action form a further block in the moving-rule problem. -/
 abbrev Specification :=
   Σ Q : ∀ a, AdmissibleData (H a), Σ T : RuleRecordTransport Q,
     Σ B : FamilyComparison (semanticRuleFamily T) M,

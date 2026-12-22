@@ -64,7 +64,7 @@ def evaluation : Evaluation.{b,h,j,i,l,n,k} P.localRecords where
       (x := endpointFiberObj _ _ c α) (y := endpointFiberObj _ _ d α') γ h)
   natural τ c α := P.natural A τ (endpointFiberObj _ _ c α)
 
-/-- The two independently evaluated solution fibers of Chapter 6. -/
+/-- The two independently evaluated solution fibers of Construction 20.5. -/
 def atInput (a : U) : A.family.obj ⟨a⟩ ≌ (P.evaluation A).family.obj ⟨a⟩ :=
   (P.fiberEquivalence A a).symm
 

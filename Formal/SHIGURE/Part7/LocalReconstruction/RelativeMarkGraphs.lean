@@ -28,7 +28,7 @@ theorem realization_pair :
     (P.realizationMark τ).val =
       ((P.localRecords.mark τ).inv, (P.localRecords.mark τ).hom) := rfl
 
-/-- All records are queried, independently of any test of admissibility. -/
+/-- Query each record in the given family, before testing the marked value against V. -/
 theorem endpoint_pair (x : P.records a) :
     ((P.endpointMarks τ).value x).val =
       (((P.localRecords.endpoint.naturality τ).app x).hom,

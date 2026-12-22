@@ -32,8 +32,8 @@ def native (T : Theory.{u}) : Row (Model T) := Row.ofIso (LocalModel.modelIso T)
 /-- The native mode with varying theories retains every interpretation. -/
 def total : Row TotalModel.{u} := Row.ofIso Translated.totalIso
 
-/-- The ordinary total-model instance of Theorem 22.5 reads the actual two maps of the chosen
-endpoint identification. -/
+/-- With a fixed endpoint, Theorem 22.5 reads the underlying change and its base
+interpretation in the ordinary total-model category. -/
 theorem native_fixed (p : EndpointChoice) (a : ModelGroupoid TotalModel.{u})
     (x : EndpointFiber (p.functor _) a) :
     let f := ((total.fixed p a).functor.obj x).fst.of.hom
