@@ -1,4 +1,10 @@
 import Formal.SHIGURE.Part7.ChangePathsCosts.AdmissiblePathsCosts
+import Formal.SHIGURE.Part7.ChangePathsCosts.CommonExtensionCosts
+import Formal.SHIGURE.Part7.ChangePathsCosts.CommonExtensionModels
+import Formal.SHIGURE.Part7.ChangePathsCosts.CommonExtensionPaths
+import Formal.SHIGURE.Part7.ChangePathsCosts.CommonExtensionReducts
+import Formal.SHIGURE.Part7.ChangePathsCosts.CostEquivalence
+import Formal.SHIGURE.Part7.ChangePathsCosts.CostPathFamily
 import Formal.SHIGURE.Part7.ChangePathsCosts.FiniteGraphOptimization
 import Formal.SHIGURE.Part7.ChangePathsCosts.FiniteGraphOptimizationExamples
 import Formal.SHIGURE.Part7.ChangePathsCosts.LoopAction
@@ -7,6 +13,11 @@ import Formal.SHIGURE.Part7.ChangePathsCosts.LoopCoordinates
 import Formal.SHIGURE.Part7.ChangePathsCosts.NamedConnectionConsequences
 import Formal.SHIGURE.Part7.ChangePathsCosts.NamedConnectionMigration
 import Formal.SHIGURE.Part7.ChangePathsCosts.NamedConnectionSearch
+import Formal.SHIGURE.Part7.ChangePathsCosts.PrimitiveRenaming
+import Formal.SHIGURE.Part7.ChangePathsCosts.RenamedParallel
+import Formal.SHIGURE.Part7.ChangePathsCosts.RenamedPathComparisons
+import Formal.SHIGURE.Part7.ChangePathsCosts.RenamedPathCosts
+import Formal.SHIGURE.Part7.ChangePathsCosts.RenamedPathObjects
 import Formal.SHIGURE.Part7.ChangePathsCosts.TimedClockTree
 import Formal.SHIGURE.Part7.ChangePathsCosts.TimedPathBounds
 import Formal.SHIGURE.Part7.ChangePathsCosts.TimedPathCandidates
