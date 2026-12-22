@@ -573,6 +573,7 @@ import Formal.SHIGURE.AxiomAudit.Part7Queries
 import Formal.SHIGURE.AxiomAudit.Part7Trees
 import Formal.SHIGURE.AxiomAudit.Part7Timed
 import Formal.SHIGURE.AxiomAudit.Part7Comparison
+import Formal.SHIGURE.AxiomAudit.Part7Domains
 
 /-! # SHIGURE kernel audit entry point
 
