@@ -35,9 +35,9 @@ variable {C : Type u} [Category.{v} C] (Q : ChoiceTables C) (P : TablePresentati
 
 /-- The chosen identity graphs recover the specified identity witnesses. -/
 theorem representatives_identity :
-    Q.representatives P X X ⟨𝟙 X, (Q.tables P).unit X⟩ =
-      ⟨𝟙 (P.realize X), Q.native.unit (P.realize X)⟩ :=
-  decode_pair (fun f => Q.fields f) (P.assembly.map_id X) (Q.native.unit (P.realize X))
+    Q.representatives P X X ⟨𝟙 X, (Q.tables P).val.unit X⟩ =
+      ⟨𝟙 (P.realize X), Q.native.val.unit (P.realize X)⟩ :=
+  decode_pair (fun f => Q.fields f) (P.assembly.map_id X) (Q.native.val.unit (P.realize X))
 
 /-- Assembly respects composition even before quotienting the representatives. -/
 theorem representatives_comp (a : (Q.tables P).Representative X Y)
@@ -45,7 +45,7 @@ theorem representatives_comp (a : (Q.tables P).Representative X Y)
     Q.representatives P X Z ((Q.tables P).compose a b) =
       Q.native.compose (Q.representatives P X Y a) (Q.representatives P Y Z b) :=
   decode_pair (fun f => Q.fields f) (P.assembly.map_comp a.1 b.1)
-    (Q.native.comp _ _ ((Q.fields _).assemble a.2) ((Q.fields _).assemble b.2))
+    (Q.native.val.comp _ _ ((Q.fields _).assemble a.2) ((Q.fields _).assemble b.2))
 
 /-- The quotient comparison gives the original functor on principal graphs. -/
 theorem same_reading :

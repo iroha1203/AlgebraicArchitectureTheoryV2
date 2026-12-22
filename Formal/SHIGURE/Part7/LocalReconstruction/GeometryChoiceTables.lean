@@ -26,7 +26,7 @@ structure ChoiceTables (C : Type u) [Category.{v} C] where
   /-- The auxiliary data on original comparisons. -/
   native : Choices C
   /-- One row format for the auxiliary data at each given comparison. -/
-  fields : ∀ {X Y : C} (f : X ⟶ Y), Rows.{v,v} (native.Extra f)
+  fields : ∀ {X Y : C} (f : X ⟶ Y), Rows.{v,v} (native.val.Extra f)
 
 namespace ChoiceTables
 
@@ -36,14 +36,14 @@ variable {C D : Type u} [Category.{v} C] [Category.{v} D]
 /-- Pull back the extra data along a functor retaining all relevant components. -/
 def along (F : D ⥤ C) : ChoiceTables D where
   native :=
-    { Extra := fun f => Q.native.Extra (F.map f)
-      available := fun f => Q.native.available (F.map f)
-      unit := fun X => by
-        rw [CategoryTheory.Functor.map_id]
-        exact Q.native.unit _
-      comp := fun f g a b => by
-        rw [Functor.map_comp]
-        exact Q.native.comp _ _ a b }
+    ⟨{ Extra := fun f => Q.native.val.Extra (F.map f)
+       unit := fun X => by
+         rw [CategoryTheory.Functor.map_id]
+         exact Q.native.val.unit _
+       comp := fun f g a b => by
+         rw [Functor.map_comp]
+         exact Q.native.val.comp _ _ a b },
+      fun f => Q.native.available (F.map f)⟩
   fields f := Q.fields (F.map f)
 
 variable (P : TablePresentation C)
@@ -51,15 +51,16 @@ variable (P : TablePresentation C)
 /-- On tables use the graph answers for the principal comparison computed from
 the component tables. Neither a global witness nor its uniqueness is assumed. -/
 def tables : Choices P.Object where
-  Extra f := (Q.fields (P.assembly.map f)).Data
-  available f := (Q.native.available _).map (Q.fields (P.assembly.map f)).assemble.symm
-  unit X := by
-    rw [CategoryTheory.Functor.map_id]
-    exact (Q.fields _).assemble.symm (Q.native.unit _)
-  comp f g a b := by
-    rw [Functor.map_comp]
-    exact (Q.fields _).assemble.symm (Q.native.comp _ _
-      ((Q.fields (P.assembly.map f)).assemble a) ((Q.fields (P.assembly.map g)).assemble b))
+  val :=
+    { Extra := fun f => (Q.fields (P.assembly.map f)).Data
+      unit := fun X => by
+        rw [CategoryTheory.Functor.map_id]
+        exact (Q.fields _).assemble.symm (Q.native.val.unit _)
+      comp := fun f g a b => by
+        rw [Functor.map_comp]
+        exact (Q.fields _).assemble.symm (Q.native.val.comp _ _
+          ((Q.fields (P.assembly.map f)).assemble a) ((Q.fields (P.assembly.map g)).assemble b)) }
+  property := fun f => (Q.native.available _).map (Q.fields (P.assembly.map f)).assemble.symm
 
 variable (X Y Z : P.Object)
 

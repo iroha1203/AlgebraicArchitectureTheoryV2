@@ -6,21 +6,37 @@ import Formal.SHIGURE.Part7.LocalReconstruction.GeometryExamples
 
 The same noninvertible projection admits distinct auxiliary choices.
 Forgetting a choice identifies its representatives, while changing an
-explicit chart identification changes the principal class.
+explicit chart identification changes the principal class. Requiring
+a two-sided inverse gives a composable candidate that fails availability.
 -/
 
 noncomputable section
 
 namespace SHIGURE.Reconstruction.Geometry.Examples
 
-/-- The concrete comparison has choices. A proposed family missing this very arrow
-cannot be a presentation of all comparisons. -/
+open CategoryTheory
+
+universe u v
+
+/-- A proposed presentation retains a two-sided inverse. It admits identity
+and composite presentations even when some arrows are unrepresented. -/
+def inverseChoices (C : Type u) [Category.{v} C] : ChoiceData C where
+  Extra {X Y} f := {g : Y ⟶ X // f ≫ g = 𝟙 X ∧ g ≫ f = 𝟙 Y}
+  unit X := ⟨𝟙 X, Category.id_comp _, Category.id_comp _⟩
+  comp f g a b := by
+    refine ⟨b.val ≫ a.val, ?_, ?_⟩
+    · rw [Category.assoc, ← Category.assoc g, b.property.1, Category.id_comp, a.property.1]
+    · rw [Category.assoc, ← Category.assoc a.val, a.property.2, Category.id_comp, b.property.2]
+
+/-- The same projection admits invariant identifications but no inverse.
+Thus closure under composition and units does not imply availability. -/
 theorem availability_pair (m : Mode) :
-    Nonempty ((witnesses m).Extra (projection m)) ∧
-      ¬ ∃ P : Choices (Record.{0,0} m true Unit), IsEmpty (P.Extra (projection m)) := by
-  refine ⟨(witnesses m).available _, ?_⟩
-  rintro ⟨P, h⟩
-  exact h.false (Classical.choice (P.available (projection m)))
+    (witnesses m).val.Available ∧
+      ¬ (inverseChoices (Record.{0,0} m true Unit)).Available := by
+  refine ⟨(witnesses m).property, ?_⟩
+  intro h
+  obtain ⟨g, h₁, h₂⟩ := h (projection m)
+  exact projection_not_iso m ⟨⟨g, h₁, h₂⟩⟩
 
 /-- Equality of principal maps forgets auxiliary identifications but still distinguishes
 different explicit chart links. -/

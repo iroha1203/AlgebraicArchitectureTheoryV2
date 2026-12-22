@@ -48,10 +48,10 @@ choosing any inverse to the source, structure object or coefficient maps. -/
 def choices (m : Mode) (glue diagrams : Bool) (L : Type u) :
     ChoiceTables (SignedRecord.{u,v} m glue diagrams L) where
   native :=
-    { Extra := fun f => ULift.{v} (Witness f)
-      available := fun f => (LawMap.Witness.exists_of_preserves f.property.law).map ULift.up
-      unit := fun X => ⟨LawMap.Witness.identity X.record.basic.data.quantities⟩
-      comp := fun _ _ a b => ⟨a.down.comp b.down⟩ }
+    ⟨{ Extra := fun f => ULift.{v} (Witness f)
+       unit := fun X => ⟨LawMap.Witness.identity X.record.basic.data.quantities⟩
+       comp := fun _ _ a b => ⟨a.down.comp b.down⟩ },
+      fun f => (LawMap.Witness.exists_of_preserves f.property.law).map ULift.up⟩
   fields {X Y} f :=
     (LawMap.Witness.rows f.val.law.toLaw f.val.base.objects.obj
       X.record.basic.data.quantities Y.record.basic.data.quantities).raised

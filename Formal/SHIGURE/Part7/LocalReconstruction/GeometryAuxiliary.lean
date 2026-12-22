@@ -26,19 +26,28 @@ namespace SHIGURE.Reconstruction.Geometry
 open CategoryTheory
 
 /-- Auxiliary presentations for an arbitrary family of comparisons. -/
-structure Choices (C : Type u) [Category.{v} C] where
+structure ChoiceData (C : Type u) [Category.{v} C] where
   /-- Data forgotten by the quotient. -/
   Extra : ∀ {X Y : C}, (X ⟶ Y) → Type v
-  /-- No principal comparison is lost. -/
-  available : ∀ {X Y : C} (f : X ⟶ Y), Nonempty (Extra f)
   /-- A presentation of each identity. -/
   unit : ∀ X, Extra (𝟙 X)
   /-- The actual chosen presentations can be composed. -/
   comp : ∀ {X Y Z : C} (f : X ⟶ Y) (g : Y ⟶ Z), Extra f → Extra g → Extra (f ≫ g)
 
+/-- Every principal comparison has an auxiliary presentation. This condition
+is tested on candidates already closed under identities and composition. -/
+def ChoiceData.Available {C : Type u} [Category.{v} C] (P : ChoiceData C) : Prop :=
+  ∀ {X Y : C} (f : X ⟶ Y), Nonempty (P.Extra f)
+
+/-- Candidates passing the independent availability test. -/
+abbrev Choices (C : Type u) [Category.{v} C] := {P : ChoiceData C // P.Available}
+
 namespace Choices
 
 variable {C : Type u} [Category.{v} C] (P : Choices C)
+
+/-- Apply availability at the chosen arrow without selecting a preferred representative. -/
+theorem available {X Y : C} (f : X ⟶ Y) : Nonempty (P.val.Extra f) := P.property f
 
 /-- The represented objects carry the original names. -/
 structure Object (P : Choices C) where
@@ -46,7 +55,7 @@ structure Object (P : Choices C) where
   obj : C
 
 /-- Both the principal comparison and the actual choice are retained before quotienting. -/
-abbrev Representative (X Y : C) := Σ f : X ⟶ Y, P.Extra f
+abbrev Representative (X Y : C) := Σ f : X ⟶ Y, P.val.Extra f
 
 /-- The equivalence relation ignores exactly the presentation choice. -/
 def same (X Y : C) : Setoid (P.Representative X Y) where
@@ -65,7 +74,7 @@ theorem equal_iff (a b : P.Representative X Y) :
 
 /-- Before quotienting, compose the witnesses as well as the principal components. -/
 def compose (a : P.Representative X Y) (b : P.Representative Y Z) : P.Representative X Z :=
-  ⟨a.1 ≫ b.1, P.comp a.1 b.1 a.2 b.2⟩
+  ⟨a.1 ≫ b.1, P.val.comp a.1 b.1 a.2 b.2⟩
 
 /-- Auxiliary choices are a congruence for composition. -/
 theorem congruence (a a' : P.Representative X Y) (b b' : P.Representative Y Z)
@@ -86,7 +95,7 @@ def erase (X Y : C) : P.Arrows X Y ≃ (X ⟶ Y) where
   right_inv _ := rfl
 
 /-- The identity class is independent of any other representative. -/
-def identity (X : C) : P.Arrows X X := Quotient.mk _ ⟨𝟙 X, P.unit X⟩
+def identity (X : C) : P.Arrows X X := Quotient.mk _ ⟨𝟙 X, P.val.unit X⟩
 
 /-- Erasure reads the actual identity from the class. -/
 theorem erase_identity (X : C) : P.erase X X (P.identity X) = 𝟙 X := rfl
@@ -170,27 +179,29 @@ def rows {X Y : Record.{u,v} m glue L} (f : X ⟶ Y) : Rows (Data f) :=
 
 /-- On the native side the choices are actual commuting identifications. -/
 def native (m : Mode) (glue : Bool) (L : Type u) : Choices (Record.{u,v} m glue L) where
-  Extra f := ULift.{v} (Data f)
-  available f := (LawMap.Witness.exists_of_preserves f.property.law).map ULift.up
-  unit X := ⟨LawMap.Witness.identity X.data.quantities⟩
-  comp _ _ a b := ⟨a.down.comp b.down⟩
+  val :=
+    { Extra := fun f => ULift.{v} (Data f)
+      unit := fun X => ⟨LawMap.Witness.identity X.data.quantities⟩
+      comp := fun _ _ a b => ⟨a.down.comp b.down⟩ }
+  property := fun f => (LawMap.Witness.exists_of_preserves f.property.law).map ULift.up
 
 /-- On the table side the witnesses are specified by the inverse graphs.
 There is no new existence hypothesis on any local comparison. -/
 def tables (m : Mode) (glue : Bool) (L : Type u) : Choices (LocalRecord.{u,v} m glue L) where
-  Extra f := ULift.{v} (rows ((LocalRecord.assembly m glue L).map f)).Data
-  available f := by
+  val :=
+    { Extra := fun f => ULift.{v} (rows ((LocalRecord.assembly m glue L).map f)).Data
+      unit := fun X => by
+        rw [CategoryTheory.Functor.map_id]
+        exact ⟨(rows _).assemble.symm (LawMap.Witness.identity X.realize.data.quantities)⟩
+      comp := fun f g a b => by
+        rw [Functor.map_comp]
+        exact ⟨(rows _).assemble.symm
+          (((rows ((LocalRecord.assembly m glue L).map f)).assemble a.down).comp
+            ((rows ((LocalRecord.assembly m glue L).map g)).assemble b.down))⟩ }
+  property := fun f => by
     let g := (LocalRecord.assembly m glue L).map f
     exact (LawMap.Witness.exists_of_preserves g.property.law).map
       (fun z => ULift.up ((rows g).assemble.symm z))
-  unit X := by
-    rw [CategoryTheory.Functor.map_id]
-    exact ⟨(rows _).assemble.symm (LawMap.Witness.identity X.realize.data.quantities)⟩
-  comp f g a b := by
-    rw [Functor.map_comp]
-    exact ⟨(rows _).assemble.symm
-      (((rows ((LocalRecord.assembly m glue L).map f)).assemble a.down).comp
-        ((rows ((LocalRecord.assembly m glue L).map g)).assemble b.down))⟩
 
 variable (X Y : LocalRecord.{u,v} m glue L)
 
