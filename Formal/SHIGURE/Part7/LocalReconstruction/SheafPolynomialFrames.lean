@@ -203,7 +203,7 @@ variable (G : Graph E F) (qcE : IsQuasiCoherentModule E) (qcF : IsQuasiCoherentM
   (bF' : SectionFrame F U.1 κ')
 
 /-- Theorem 22.2a(3). Frame change precomposes by the input transition and
-postcomposes by the inverse output transition on every finite graph. -/
+postcomposes by the inverse output transition on every finite part of the graph. -/
 theorem chart_frame :
     G.chart qcE qcF U bE' bF' =
       ((frame qcE U bE bE').graph.comp (G.chart qcE qcF U bE bF)).comp

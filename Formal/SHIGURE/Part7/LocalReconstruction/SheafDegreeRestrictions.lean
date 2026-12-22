@@ -12,6 +12,9 @@ Reindex the typed projection tuple, so repeated positions and the empty
 tuple need no special arity arguments. The natural-map degree theorem
 then gives the required bound from the ambient one. This argument avoids
 a separate translated-term hypothesis for declaration inclusions.
+We first restrict squares of arbitrary functors to full subcategories.
+This avoids normalizing iterated sheaf functors and lets the affine
+projective models use precisely the same comparison maps.
 -/
 
 universe u
@@ -147,6 +150,40 @@ def liftComparison {C D : Type*} [Category C] [Category D] {P : ObjectProperty D
     {F G : C ⥤ P.FullSubcategory} (e : F ⋙ P.ι ≅ G ⋙ P.ι) : F ≅ G :=
   (P.fullyFaithfulι.whiskeringRight C).preimageIso e
 
+section Comparisons
+
+variable {A B C D : Type*} [Category A] [Category B] [Category C] [Category D]
+
+/-- Restrict a unit comparison at the level of abstract full subcategories. -/
+def retainUnit (p : ObjectProperty A) {F : A ⥤ A} (e : F ≅ 𝟭 A)
+    (h : ∀ a : p.FullSubcategory, p (F.obj a.obj)) :
+    p.lift (p.ι ⋙ F) h ≅ 𝟭 _ :=
+  liftComparison (Functor.isoWhiskerLeft p.ι e)
+
+/-- The comparison of a composite needs only preservation of the
+three predicates by the three indicated functors. -/
+def retainComposite (p : ObjectProperty A) (q : ObjectProperty B) (r : ObjectProperty C)
+    {F : A ⥤ B} {G : B ⥤ C} {H : A ⥤ C} (e : F ⋙ G ≅ H)
+    (hF : ∀ a : p.FullSubcategory, q (F.obj a.obj))
+    (hG : ∀ b : q.FullSubcategory, r (G.obj b.obj))
+    (hH : ∀ a : p.FullSubcategory, r (H.obj a.obj)) :
+    q.lift (p.ι ⋙ F) hF ⋙ r.lift (q.ι ⋙ G) hG ≅ r.lift (p.ι ⋙ H) hH :=
+  liftComparison (Functor.isoWhiskerLeft p.ι e)
+
+/-- Restrict the entire comparison square before inserting the actual presentations. -/
+def retainSquare (p : ObjectProperty A) (q : ObjectProperty B)
+    (r : ObjectProperty C) (s : ObjectProperty D)
+    {F : A ⥤ B} {G : B ⥤ D} {H : A ⥤ C} {K : C ⥤ D} (e : F ⋙ G ≅ H ⋙ K)
+    (hF : ∀ a : p.FullSubcategory, q (F.obj a.obj))
+    (hG : ∀ b : q.FullSubcategory, s (G.obj b.obj))
+    (hH : ∀ a : p.FullSubcategory, r (H.obj a.obj))
+    (hK : ∀ c : r.FullSubcategory, s (K.obj c.obj)) :
+    q.lift (p.ι ⋙ F) hF ⋙ s.lift (q.ι ⋙ G) hG ≅
+      r.lift (p.ι ⋙ H) hH ⋙ s.lift (r.ι ⋙ K) hK :=
+  liftComparison (Functor.isoWhiskerLeft p.ι e)
+
+end Comparisons
+
 namespace ModelTable
 
 open Selection
@@ -175,8 +212,8 @@ def boundedPullbackId (X : Scheme.{u}) (T : Theory.{u})
     [IsEmpty T.signature.Rel] [IsEmpty T.signature.Partial]
     (rank : T.signature.SortType → ℕ) (d : SheafPolynomialDegreeBounds T.signature) :
     boundedPullback T rank d (𝟙 X) ≅ 𝟭 _ :=
-  liftComparison (Functor.isoWhiskerLeft (tableCondition X T rank d).ι
-    (pullbackId (T := T) X))
+  retainUnit (tableCondition X T rank d) (pullbackId (T := T) X)
+    (fun A => pullback_degrees (𝟙 _) A.obj A.property)
 
 /-- The same composition comparison applies after imposing independent degree caps. -/
 def boundedPullbackComp (T : Theory.{u})
@@ -184,8 +221,22 @@ def boundedPullbackComp (T : Theory.{u})
     (rank : T.signature.SortType → ℕ) (d : SheafPolynomialDegreeBounds T.signature)
     (f : Y ⟶ X) (g : Z ⟶ Y) :
     boundedPullback T rank d f ⋙ boundedPullback T rank d g ≅ boundedPullback T rank d (g ≫ f) :=
-  liftComparison (Functor.isoWhiskerLeft (tableCondition X T rank d).ι
-    (pullbackComp (T := T) f g))
+  retainComposite (tableCondition X T rank d) (tableCondition Y T rank d)
+    (tableCondition Z T rank d) (pullbackComp (T := T) f g)
+    (fun A => pullback_degrees f A.obj A.property)
+    (fun A => pullback_degrees g A.obj A.property)
+    (fun A => pullback_degrees (g ≫ f) A.obj A.property)
+
+/-- The degree and rank requirements hold on the retained primitive graphs. -/
+theorem restriction_degrees (h : U ≤ V) {rank : Selected.SortName V → ℕ}
+    {d : SheafPolynomialDegreeBounds (Selected.signature V)}
+    (A : ModelTable X (Selected.theory V)) (ha : tableCondition X (Selected.theory V) rank d A) :
+    tableCondition X (Selected.theory U) (rank ∘ (Selected.namesOfLE h).onSort) (degrees h d)
+      ((restriction X h).obj A) :=
+  ⟨congrArg (fun r => r ∘ (Selected.namesOfLE h).onSort) ha.1,
+    (Primitives.bounded_read_iff
+      ((SheafContextFamilies.contextRestrictionFunctor h).obj A.assemble).str _).mpr
+      (context_degrees h A.assemble ((A.data.bounded_iff d).mp ha.2))⟩
 
 /-- Support restriction retains every original slot with its actual rank
 and degree cap, without an additional preservation assumption. -/
@@ -194,18 +245,15 @@ def boundedRestriction (X : Scheme.{u}) (h : U ≤ V) (rank : Selected.SortName 
     Bounded X (Selected.theory V) rank d ⥤
       Bounded X (Selected.theory U) (rank ∘ (Selected.namesOfLE h).onSort) (degrees h d) :=
   (tableCondition X (Selected.theory U) _ _).lift
-    ((tableCondition X (Selected.theory V) rank d).ι ⋙ restriction X h) fun A =>
-      ⟨congrArg (fun r => r ∘ (Selected.namesOfLE h).onSort) A.property.1,
-        (Primitives.bounded_read_iff
-          ((SheafContextFamilies.contextRestrictionFunctor h).obj A.obj.assemble).str _).mpr
-          (context_degrees h A.obj.assemble ((A.obj.data.bounded_iff d).mp A.property.2))⟩
+    ((tableCondition X (Selected.theory V) rank d).ι ⋙ restriction X h)
+      fun A => restriction_degrees h A.obj A.property
 
 /-- Retaining every name acts by the same bounded identity. -/
 def boundedRestrictionId (X : Scheme.{u}) (U : DeclarationContext P) (rank : Selected.SortName U → ℕ)
     (d : SheafPolynomialDegreeBounds (Selected.signature U)) :
     boundedRestriction X (le_refl U) rank d ≅ 𝟭 _ :=
-  liftComparison (Functor.isoWhiskerLeft (tableCondition X (Selected.theory U) rank d).ι
-    (eqToIso (restriction_id X U)))
+  retainUnit (tableCondition X (Selected.theory U) rank d) (eqToIso (restriction_id X U))
+    (fun A => restriction_degrees (le_refl U) A.obj A.property)
 
 /-- Two successive inclusions preserve exactly the degree labels of the direct restriction. -/
 def boundedRestrictionComp (X : Scheme.{u}) (h : U ≤ V) (k : V ≤ W)
@@ -213,8 +261,13 @@ def boundedRestrictionComp (X : Scheme.{u}) (h : U ≤ V) (k : V ≤ W)
     boundedRestriction X k rank d ⋙
       boundedRestriction X h (rank ∘ (Selected.namesOfLE k).onSort) (degrees k d) ≅
       boundedRestriction X (h.trans k) rank d :=
-  liftComparison (Functor.isoWhiskerLeft (tableCondition X (Selected.theory W) rank d).ι
-    (eqToIso (restriction_comp X h k)))
+  retainComposite (tableCondition X (Selected.theory W) rank d)
+    (tableCondition X (Selected.theory V) (rank ∘ (Selected.namesOfLE k).onSort) (degrees k d))
+    (tableCondition X (Selected.theory U) (rank ∘ (Selected.namesOfLE (h.trans k)).onSort)
+      (degrees (h.trans k) d)) (eqToIso (restriction_comp X h k))
+    (fun A => restriction_degrees k A.obj A.property)
+    (fun A => restriction_degrees h A.obj A.property)
+    (fun A => restriction_degrees (h.trans k) A.obj A.property)
 
 /-- Theorem 22.2a(3). Coefficient change commutes with supported declaration
 restriction on all models and arrows at the prescribed ranks and bounds. -/
@@ -223,8 +276,14 @@ def boundedRestrictionChange (h : U ≤ V) (rank : Selected.SortName V → ℕ)
     boundedRestriction X h rank d ⋙
       boundedPullback (Selected.theory U) (rank ∘ (Selected.namesOfLE h).onSort) (degrees h d) f ≅
       boundedPullback (Selected.theory V) rank d f ⋙ boundedRestriction Y h rank d :=
-  liftComparison (Functor.isoWhiskerLeft (tableCondition X (Selected.theory V) rank d).ι
-    (eqToIso (restriction_pullback h f)))
+  retainSquare (tableCondition X (Selected.theory V) rank d)
+    (tableCondition X (Selected.theory U) (rank ∘ (Selected.namesOfLE h).onSort) (degrees h d))
+    (tableCondition Y (Selected.theory V) rank d)
+    (tableCondition Y (Selected.theory U) (rank ∘ (Selected.namesOfLE h).onSort) (degrees h d))
+    (eqToIso (restriction_pullback h f)) (fun A => restriction_degrees h A.obj A.property)
+    (fun A => pullback_degrees f A.obj A.property)
+    (fun A => pullback_degrees f A.obj A.property)
+    (fun A => restriction_degrees h A.obj A.property)
 
 /-- The comparison from a double restriction followed by pullback to
 pullback followed by the direct restriction uses the original

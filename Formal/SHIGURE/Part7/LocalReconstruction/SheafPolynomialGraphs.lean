@@ -6,10 +6,10 @@ import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomi
 
 ## Implementation notes
 
-Theorem 22.2a(3) uses all test schemes over the base. The table index
-therefore retains a test scheme and its structure morphism. Its singleton
-conditions are ordinary naturality, without a coefficient or a chosen
-frame. We impose degree by the high-coefficient tests of the free formula
+In the sheaf version of Theorem 22.2a(3) we use all test schemes
+as in Part 3. The table index retains the test scheme and its structure
+morphism. The outputs of singleton tables satisfy ordinary naturality
+without any chosen coefficients or frames. We impose degree by the high-coefficient tests of the free formula
 on every affine frame. This is a proposition about the whole family.
 -/
 
