@@ -147,6 +147,8 @@ theorem check_endpoint_search :
   SHIGURE.FiniteDetermination.Search.Conditional.homEquiv,
   SHIGURE.FiniteDetermination.Search.Conditional.native,
   SHIGURE.FiniteDetermination.Search.Conditional.underlying,
+  SHIGURE.FiniteDetermination.Search.Presentation.assembleEdges,
+  SHIGURE.FiniteDetermination.Search.Presentation.assembleEdges_app,
   SHIGURE.FiniteDetermination.Search.Diagram.Solution.Pair,
   SHIGURE.FiniteDetermination.Search.Diagram.Solution.pairs,
   SHIGURE.FiniteDetermination.Search.Diagram.Solution.edge_action,

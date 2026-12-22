@@ -203,8 +203,8 @@ variable {F} (x : F.Solution)
 
 /-- Naturality on all arrows, using the separately specified generators of the fixed graph. -/
 noncomputable def identification : ι ⋙ x.raw.ambient.diagram ≅ F.diagram :=
-  comparisonEquiv (ι ⋙ x.raw.ambient.diagram) F.diagram
-    ⟨fun a => Node.realize (x.raw.ident a), fun a b f => x.natural ⟨a,b,f⟩⟩
+  assembleEdges (ι ⋙ x.raw.ambient.diagram) F.diagram
+    (fun a => Node.realize (x.raw.ident a)) x.natural
 
 /-- The actual fixed completion in the sense of Definition 8.11. -/
 noncomputable def obj : DiagramCompletion ι F.diagram :=

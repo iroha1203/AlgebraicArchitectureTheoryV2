@@ -23,6 +23,26 @@ variable {I : Type w} [Groupoid.{v} I] {L : Labeling.{u,v,w} I}
 variable {P : Type r} [Groupoid.{s} P] {V : Type t} [Quiver.{z} V]
 variable {D : Diagram L P V} {R : HomRel (Paths V)}
 
+namespace Presentation
+
+/-- Assemble the generator family before specializing to total models.
+Using the same edge index as the test avoids repeated reduction of the
+quotient path functor while checking the dependent pair projections. -/
+def assembleEdges {C : Type*} [Category* C] (F G : Shape R ⥤ C)
+    (v : ∀ a, F.obj (vertex R a) ≅ G.obj (vertex R a))
+    (t : ∀ e : Generators.Edge V, F.map (edge R e.2.2) ≫ (v e.2.1).hom =
+      (v e.1).hom ≫ G.map (edge R e.2.2)) : F ≅ G :=
+  comparisonEquiv F G ⟨v, fun a b e => t ⟨a,b,e⟩⟩
+
+/-- Read back exactly the designated isomorphism, including its inverse. -/
+theorem assembleEdges_app {C : Type*} [Category* C] (F G : Shape R ⥤ C)
+    (v : ∀ a, F.obj (vertex R a) ≅ G.obj (vertex R a))
+    (t : ∀ e : Generators.Edge V, F.map (edge R e.2.2) ≫ (v e.2.1).hom =
+      (v e.1).hom ≫ G.map (edge R e.2.2)) (a : V) :
+    (assembleEdges F G v t).app (vertex R a) = v a := rfl
+
+end Presentation
+
 namespace Diagram.Solution
 
 variable (x y : D.Solution R)
@@ -104,8 +124,7 @@ theorem passes (f : x.Pair y) (iso : x.diagram ≅ y.diagram)
 
 /-- Extend every surviving comparison to a natural isomorphism of the whole diagram. -/
 noncomputable def realize (f : Comparison x y) : x.diagram ≅ y.diagram :=
-  comparisonEquiv x.diagram y.diagram
-    ⟨fun a => Node.realize (f.val.2 a), fun a b e => f.property.2 ⟨a,b,e⟩⟩
+  assembleEdges x.diagram y.diagram (fun a => Node.realize (f.val.2 a)) f.property.2
 
 /-- Readback at each vertex still has exactly the original two maps. -/
 theorem realize_app (f : Comparison x y) (a : V) :
