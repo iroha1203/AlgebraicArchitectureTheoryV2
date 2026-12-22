@@ -252,6 +252,17 @@ import Formal.SHIGURE.Part7.LocalReconstruction.PresentationCoherence
 import Formal.SHIGURE.Part7.LocalReconstruction.PrimitiveTables
 import Formal.SHIGURE.Part7.LocalReconstruction.PrincipalEqualizer
 import Formal.SHIGURE.Part7.LocalReconstruction.PrincipalTestCover
+import Formal.SHIGURE.Part7.LocalReconstruction.ProjectiveAffineSections
+import Formal.SHIGURE.Part7.LocalReconstruction.ProjectiveAssignments
+import Formal.SHIGURE.Part7.LocalReconstruction.ProjectiveGraphWitnesses
+import Formal.SHIGURE.Part7.LocalReconstruction.ProjectiveSheafGraphs
+import Formal.SHIGURE.Part7.LocalReconstruction.ProjectiveSpectrumTests
+import Formal.SHIGURE.Part7.LocalReconstruction.ProjectiveSummandPoints
+import Formal.SHIGURE.Part7.LocalReconstruction.ProjectiveTensorGraphs
+import Formal.SHIGURE.Part7.LocalReconstruction.ProjectiveTestNaturality
+import Formal.SHIGURE.Part7.LocalReconstruction.ProjectiveTestSections
+import Formal.SHIGURE.Part7.LocalReconstruction.ProjectiveTestSplitting
+import Formal.SHIGURE.Part7.LocalReconstruction.ProjectiveTestUnit
 import Formal.SHIGURE.Part7.LocalReconstruction.ProtocolReconstruction
 import Formal.SHIGURE.Part7.LocalReconstruction.QuotientBaseChange
 import Formal.SHIGURE.Part7.LocalReconstruction.QuotientCoefficients
