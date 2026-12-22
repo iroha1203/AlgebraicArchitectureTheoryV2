@@ -110,6 +110,7 @@ theorem check_linear :
   SHIGURE.Reconstruction.ProjectiveTests.LinearGraph.assemble_read,
   SHIGURE.Reconstruction.ProjectiveTests.LinearGraph.read_assemble,
   SHIGURE.Reconstruction.ProjectiveTests.LinearGraph.equiv,
+  SHIGURE.Reconstruction.ProjectiveTests.LinearGraph.graph_comp,
   SHIGURE.Reconstruction.ProjectiveTests.testMap,
   SHIGURE.Reconstruction.ProjectiveTests.pullUnit_comp,
   SHIGURE.Reconstruction.ProjectiveTests.pullSections,

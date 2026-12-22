@@ -199,6 +199,16 @@ theorem read_assemble (G : LinearGraph M N) : read G.assemble = G := by
 def equiv (M N : ModuleCat.{u} R) : (M ⟶ N) ≃ LinearGraph M N :=
   ⟨read, assemble, assemble_read, read_assemble⟩
 
+/-- The Hom correspondence preserves relational composition of all the
+finite linear comparison tables, including maps between different ranks. -/
+theorem graph_comp (G : LinearGraph M N) (K : LinearGraph N P) :
+    (read (G.assemble ≫ K.assemble)).graph = G.graph.comp K.graph := by
+  apply Graph.ext
+  intro A x
+  rw [read_app, ModuleCat.hom_comp, LinearMap.baseChange_comp, LinearMap.comp_apply,
+    ← G.testMap_eq, ← K.testMap_eq, Graph.comp_app]
+  rfl
+
 end LinearGraph
 
 end
