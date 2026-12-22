@@ -777,6 +777,7 @@ theorem check_endpoint_search :
   SHIGURE.FiniteDetermination.Search.Scan.replay,
   SHIGURE.FiniteDetermination.Search.Scan.replay_iff,
   SHIGURE.FiniteDetermination.Search.Scan.replay_log,
+  SHIGURE.FiniteDetermination.Search.Scan.rejects_iff,
   SHIGURE.FiniteDetermination.Search.Scan.run,
   SHIGURE.FiniteDetermination.Search.Inventory.candidates,
   SHIGURE.FiniteDetermination.Search.Inventory.exhaustive,

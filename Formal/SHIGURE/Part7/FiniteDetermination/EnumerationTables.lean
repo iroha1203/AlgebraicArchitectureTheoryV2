@@ -16,6 +16,8 @@ For a negative answer each candidate is identified by its position in the
 input traversal. The log lists the checks that failed there. Replay compares
 the entire recomputed list in order and requires a failure at every position.
 No equality on semantic models or on whole candidate records is needed.
+Use Boolean list equality so that comparing long matching prefixes in the
+interpreter does not build a recursive chain of equality decisions.
 -/
 
 universe u v w
@@ -157,12 +159,12 @@ def log : List (List Check) := e.values.map s.failures
 
 /-- Re-evaluate all tests and compare the log, retaining no unchecked success claims. -/
 def replay (rows : List (List Check)) : Bool :=
-  decide (rows = s.log e) && rows.all (fun row => !row.isEmpty)
+  (rows == s.log e) && rows.all (fun row => !row.isEmpty)
 
 /-- Even if the log has been supplied externally, successful replay proves nonexistence. -/
 theorem replay_iff (rows : List (List Check)) :
     s.replay e rows = true ↔ rows = s.log e ∧ ¬ ∃ a, P a := by
-  rw [replay, Bool.and_eq_true, decide_eq_true_iff]
+  rw [replay, Bool.and_eq_true, beq_iff_eq]
   refine and_congr_right fun h => ?_
   rw [h, log, List.all_map, all_iff, not_exists]
   simp only [Function.comp_apply, Bool.not_eq_true', ← Bool.not_eq_true, List.isEmpty_iff, s.correct]
@@ -170,6 +172,14 @@ theorem replay_iff (rows : List (List Check)) :
 /-- A failed exhaustive search has a certificate whose entries can all be recomputed. -/
 theorem replay_log : s.replay e (s.log e) = true ↔ ¬ ∃ a, P a :=
   (s.replay_iff e _).trans (and_iff_right rfl)
+
+/-- The ordered list contains a failure at each position precisely when
+the range of the search contains no acceptable candidate. -/
+theorem rejects_iff :
+    (s.log e).all (fun row => !row.isEmpty) = true ↔ ¬ ∃ a, P a := by
+  have h := s.replay_log e
+  rw [replay, Bool.and_eq_true, beq_iff_eq, and_iff_right rfl] at h
+  exact h
 
 /-- A search either returns all records and a first one, or returns a complete rejection log. -/
 inductive Answer (d : Scan P) (candidates : Enumeration A)

@@ -135,15 +135,16 @@ variable {A : Type u} [Groupoid.{v} A] (d : Run A)
 /-- The full ordered certificate, even when a later traversal is empty. -/
 def certificate : List Block × Block := (d.prefixLog,d.finalLog)
 
-/-- Replay every earlier check and every final test, requiring exhaustive rejection. -/
+/-- Replay every earlier check and every final test, requiring exhaustive rejection.
+Boolean equality compares the full lists even for large finite catalogues. -/
 def replay (log : List Block × Block) : Bool :=
-  decide (log = d.certificate) && log.2.all (fun row => !row.isEmpty)
+  (log == d.certificate) && log.2.all (fun row => !row.isEmpty)
 
 /-- An externally supplied certificate checks precisely in the absence of a solution
 and when all recorded entries coincide with the recomputed ones. -/
 theorem replay_iff (log : List Block × Block) :
     d.replay log = true ↔ log = d.certificate ∧ IsEmpty A := by
-  rw [replay,Bool.and_eq_true,decide_eq_true_iff]
+  rw [replay,Bool.and_eq_true,beq_iff_eq]
   refine and_congr_right fun h => ?_
   rw [h]
   exact d.correct
@@ -195,8 +196,8 @@ def restrict {B : Type b} [Groupoid.{c} B] (a : Batch A) (witnesses : Batch B)
   finalLog := d.objects.scan.log (product a.objects witnesses.objects)
   correct := by
     have h := d.missing_iff a.objects witnesses.objects
-    rw [Scan.replay, Bool.and_eq_true, decide_eq_true_iff, and_iff_right rfl] at h
-    exact h
+    rw [Scan.replay_log] at h
+    exact (d.objects.scan.rejects_iff (product a.objects witnesses.objects)).trans h
 
 end Run
 
