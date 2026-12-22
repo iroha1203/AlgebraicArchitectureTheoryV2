@@ -23,8 +23,8 @@ noncomputable section
 
 variable {R : Type u} [CommRing R] {P Q : Presentation R} (C : Cover P Q)
 
-/-- Classes in the global quotient admit a bounded representative exactly
-when all the restricted classes do, even with unrelated choices of lifts. -/
+/-- A class has a bounded representative globally exactly when every
+restriction has one, even with unrelated choices of local lifts. -/
 theorem classes_iff (x : P.Coord) (d : ℕ) :
     x ∈ P.classes d ↔ ∀ i : C.opens,
       P.mapCoord (Localization.Away i.val) x ∈
