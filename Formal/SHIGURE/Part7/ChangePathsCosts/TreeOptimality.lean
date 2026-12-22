@@ -130,19 +130,34 @@ private noncomputable def pick (ho : P.Ordered) (t : T) (s : Z t) (hs : A.entry 
     {y : Y t // y ∈ A.stored t ∧ A.read t y = s} :=
   Classical.indefiniteDescription _ ((A.exists_stored_iff ho t s).mpr hs)
 
-/-- To prove nonemptiness, follow one stored choice at each parent, from the root down.
-The actual computation of all combinations uses `assemble`. -/
-private noncomputable def selected (ho : P.Ordered) (σ : Z P.root)
-    (hf : A.entry P.root σ ≠ ⊤) (t : T) : {y : Y t // y ∈ A.stored t} :=
+/-- A root reads the external input. Each other bag receives the value sent
+by its parent, which has strictly smaller depth. -/
+private noncomputable def selectRow (ho : P.Ordered) (σ : Z P.root)
+    (hf : A.entry P.root σ ≠ ⊤) (t : T)
+    (above : ∀ u, P.depth u < P.depth t → {y : Y u // y ∈ A.stored u}) :
+    {y : Y t // y ∈ A.stored t} :=
   if h : t = P.root then
     let row := A.pick ho t (h.symm ▸ σ) (by subst t; exact hf)
     ⟨row.1, row.2.1⟩
   else
-    let p := selected ho σ hf (P.parent t)
+    let p := above (P.parent t) (ho t h)
     let row := A.pick ho t (A.send t h p.1) (A.child_finite h p.2)
     ⟨row.1, row.2.1⟩
-termination_by P.depth t
-decreasing_by exact ho t h
+
+/-- To prove nonemptiness, choose by induction on depth. The explicit
+well-founded recursor makes the choice at each bag depend only on rows at
+smaller depths. The computation of all combinations uses `assemble`. -/
+private noncomputable def selected (ho : P.Ordered) (σ : Z P.root)
+    (hf : A.entry P.root σ ≠ ⊤) (t : T) : {y : Y t // y ∈ A.stored t} :=
+  (measure P.depth).wf.fix (C := fun u => {y : Y u // y ∈ A.stored u})
+    (A.selectRow ho σ hf) t
+
+/-- The induction satisfies the same local choice rule at every bag. -/
+private theorem selected_eq (ho : P.Ordered) (σ : Z P.root)
+    (hf : A.entry P.root σ ≠ ⊤) (t : T) :
+    A.selected ho σ hf t = A.selectRow ho σ hf t (fun u _ => A.selected ho σ hf u) :=
+  WellFounded.fix_eq (measure P.depth).wf (C := fun u => {y : Y u // y ∈ A.stored u})
+    (A.selectRow ho σ hf) t
 
 /-- The choices used in the existence proof agree at every separator. -/
 private theorem selected_linked (ho : P.Ordered) (σ : Z P.root)
@@ -150,12 +165,12 @@ private theorem selected_linked (ho : P.Ordered) (σ : Z P.root)
     A.Linked σ (fun t => (A.selected ho σ hf t).1) := by
   constructor
   · change A.read P.root (A.selected ho σ hf P.root).1 = σ
-    rw [selected, dif_pos rfl]
+    rw [selected_eq, selectRow, dif_pos rfl]
     exact (A.pick ho _ σ hf).2.2
   · intro t ht
     change A.read t (A.selected ho σ hf t).1 =
       A.send t ht (A.selected ho σ hf (P.parent t)).1
-    rw [selected, dif_neg ht]
+    rw [selected_eq, selectRow, dif_neg ht]
     let p := A.selected ho σ hf (P.parent t)
     exact (A.pick ho t (A.send t ht p.1) (A.child_finite ht p.2)).2.2
 
