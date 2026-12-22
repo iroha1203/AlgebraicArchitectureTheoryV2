@@ -19,6 +19,8 @@ import Formal.SHIGURE.Part7.LocalReconstruction.RelativeFamilyTables
 import Formal.SHIGURE.Part7.LocalReconstruction.RelativeFamilyTransport
 import Formal.SHIGURE.Part7.LocalReconstruction.RelativeGeneratorGraphs
 import Formal.SHIGURE.Part7.LocalReconstruction.RelativeInput
+import Formal.SHIGURE.Part7.LocalReconstruction.RelativeInputTransport
+import Formal.SHIGURE.Part7.LocalReconstruction.RelativeLocalTransport
 import Formal.SHIGURE.Part7.LocalReconstruction.RelativeMarkCoherence
 import Formal.SHIGURE.Part7.LocalReconstruction.RelativeMarkExamples
 import Formal.SHIGURE.Part7.LocalReconstruction.RelativeMarkGraphs
@@ -26,6 +28,7 @@ import Formal.SHIGURE.Part7.LocalReconstruction.RelativeMarked
 import Formal.SHIGURE.Part7.LocalReconstruction.RelativeMovingSolutions
 import Formal.SHIGURE.Part7.LocalReconstruction.RelativeMovingTables
 import Formal.SHIGURE.Part7.LocalReconstruction.RelativeNamedModes
+import Formal.SHIGURE.Part7.LocalReconstruction.RelativeNamedOutputExamples
 import Formal.SHIGURE.Part7.LocalReconstruction.RelativeNativeModes
 import Formal.SHIGURE.Part7.LocalReconstruction.RelativePolynomialModes
 import Formal.SHIGURE.Part7.LocalReconstruction.RelativePrimitiveFamilies
@@ -33,8 +36,11 @@ import Formal.SHIGURE.Part7.LocalReconstruction.RelativeProblemCoefficients
 import Formal.SHIGURE.Part7.LocalReconstruction.RelativeProblemSolutions
 import Formal.SHIGURE.Part7.LocalReconstruction.RelativeProblemTables
 import Formal.SHIGURE.Part7.LocalReconstruction.RelativeProjectiveModes
+import Formal.SHIGURE.Part7.LocalReconstruction.RelativePushEquality
 import Formal.SHIGURE.Part7.LocalReconstruction.RelativeRealizationModes
 import Formal.SHIGURE.Part7.LocalReconstruction.RelativeReconstruction
+import Formal.SHIGURE.Part7.LocalReconstruction.RelativeRecordAssembly
+import Formal.SHIGURE.Part7.LocalReconstruction.RelativeRecordCoherence
 import Formal.SHIGURE.Part7.LocalReconstruction.RelativeReindex
 import Formal.SHIGURE.Part7.LocalReconstruction.RelativeRestrictions
 import Formal.SHIGURE.Part7.LocalReconstruction.RelativeRuleFamilies
@@ -51,6 +57,7 @@ import Formal.SHIGURE.Part7.LocalReconstruction.RelativeTransportGraphs
 import Formal.SHIGURE.Part7.LocalReconstruction.RelativeTypeExamples
 import Formal.SHIGURE.Part7.LocalReconstruction.RelativeTypeGraphs
 import Formal.SHIGURE.Part7.LocalReconstruction.RelativeTypeTransport
+import Formal.SHIGURE.Part7.LocalReconstruction.RelativeTypedSolutions
 import Formal.SHIGURE.Part7.LocalReconstruction.RelativeValueExamples
 import Formal.SHIGURE.Part7.LocalReconstruction.RelativeValueFields
 import Formal.SHIGURE.Part7.LocalReconstruction.RelativeValueTables
@@ -75,6 +82,12 @@ theorem check_exchange_entries :
     ((AuxiliaryAction.table AuxiliaryAction.standard).1.1 AuxiliaryAction.point
       AuxiliaryAction.point AuxiliaryAction.exchange).val.2.graph true false true :=
   AuxiliaryAction.exchange_entries.2.2
+
+/-- Distinct parameter names remain distinct on the actual local tables. -/
+theorem check_parameter_names :
+    NamedOutputExamples.candidate false ≠ NamedOutputExamples.candidate true ∧
+      NamedOutputExamples.record false ≠ NamedOutputExamples.record true :=
+  ⟨NamedOutputExamples.candidate_ne, NamedOutputExamples.record_ne⟩
 
 #shigure_assert_standard_axioms_of [
   SHIGURE.Reconstruction.Relative.RuleFamily.presentation,
@@ -285,6 +298,14 @@ theorem check_exchange_entries :
   SHIGURE.Reconstruction.Relative.Presentation.boundary_formula,
   SHIGURE.Reconstruction.Relative.Presentation.carryIso_mark,
   SHIGURE.Reconstruction.Relative.Presentation.carry_mark,
+  SHIGURE.Reconstruction.Relative.Problem.final_entries,
+  SHIGURE.Reconstruction.Relative.Problem.final_candidate,
+  SHIGURE.Reconstruction.Relative.Problem.local_entries,
+  SHIGURE.Reconstruction.Relative.Problem.record_inverse,
+  SHIGURE.Reconstruction.Relative.Problem.actual_transport,
+  SHIGURE.Reconstruction.Relative.Problem.actual_comparison,
+  SHIGURE.Reconstruction.Relative.Problem.actual_candidate,
+  SHIGURE.Reconstruction.Relative.Problem.actual_push,
   SHIGURE.Reconstruction.Relative.Presentation.endpointTable,
   SHIGURE.Reconstruction.Relative.Presentation.endpointTable_entries,
   SHIGURE.Reconstruction.Relative.Presentation.endpointTable_assemble,
@@ -321,7 +342,6 @@ theorem check_exchange_entries :
   SHIGURE.Reconstruction.Relative.Problem.local_admission,
   SHIGURE.Reconstruction.Relative.Problem.moving_push,
   SHIGURE.Reconstruction.Relative.Problem.moving_candidate,
-  SHIGURE.Reconstruction.Relative.Problem.moving_solutions,
   SHIGURE.Reconstruction.Relative.Problem.responses,
   SHIGURE.Reconstruction.Relative.Problem.moving,
   SHIGURE.Reconstruction.Relative.Problem.ambient,
@@ -344,6 +364,27 @@ theorem check_exchange_entries :
   SHIGURE.Reconstruction.Relative.Named.recovery,
   SHIGURE.Reconstruction.Relative.Named.projection,
   SHIGURE.Reconstruction.Relative.Named.unique_name,
+  SHIGURE.Reconstruction.Relative.NamedOutputExamples.point,
+  SHIGURE.Reconstruction.Relative.NamedOutputExamples.rules,
+  SHIGURE.Reconstruction.Relative.NamedOutputExamples.allowed,
+  SHIGURE.Reconstruction.Relative.NamedOutputExamples.transport,
+  SHIGURE.Reconstruction.Relative.NamedOutputExamples.fields,
+  SHIGURE.Reconstruction.Relative.NamedOutputExamples.presentation,
+  SHIGURE.Reconstruction.Relative.NamedOutputExamples.admitted,
+  SHIGURE.Reconstruction.Relative.NamedOutputExamples.record,
+  SHIGURE.Reconstruction.Relative.NamedOutputExamples.candidate,
+  SHIGURE.Reconstruction.Relative.NamedOutputExamples.candidate_eval,
+  SHIGURE.Reconstruction.Relative.NamedOutputExamples.record_ne,
+  SHIGURE.Reconstruction.Relative.NamedOutputExamples.candidate_ne,
+  SHIGURE.Reconstruction.Relative.NamedOutputExamples.comparison,
+  SHIGURE.Reconstruction.Relative.NamedOutputExamples.transport_id,
+  SHIGURE.Reconstruction.Relative.NamedOutputExamples.transported_names,
+  SHIGURE.Reconstruction.Relative.NamedOutputExamples.inverse_names,
+  SHIGURE.Reconstruction.Relative.NamedOutputExamples.evaluation,
+  SHIGURE.Reconstruction.Relative.NamedOutputExamples.solution,
+  SHIGURE.Reconstruction.Relative.NamedOutputExamples.representatives_identify,
+  SHIGURE.Reconstruction.Relative.NamedOutputExamples.solution_names,
+  SHIGURE.Reconstruction.Relative.NamedOutputExamples.solution_comparison,
   SHIGURE.Reconstruction.Relative.Modes.native,
   SHIGURE.Reconstruction.Relative.Modes.total,
   SHIGURE.Reconstruction.Relative.Modes.native_fixed,
@@ -388,6 +429,7 @@ theorem check_exchange_entries :
   SHIGURE.Reconstruction.Relative.Modes.projective_equation_iff,
   SHIGURE.Reconstruction.Relative.Modes.projective_equation_arrow,
   SHIGURE.Reconstruction.Relative.Modes.projective_equation_mark,
+  SHIGURE.Reconstruction.Relative.Presentation.total_push_eq,
   SHIGURE.Reconstruction.Relative.Modes.affine,
   SHIGURE.Reconstruction.Relative.Modes.affine_arrow,
   SHIGURE.Reconstruction.Relative.Modes.affine_identification,
@@ -415,6 +457,22 @@ theorem check_exchange_entries :
   SHIGURE.Reconstruction.Relative.Presentation.totalHom_apply,
   SHIGURE.Reconstruction.Relative.Presentation.homOver,
   SHIGURE.Reconstruction.Relative.Presentation.unique_lift,
+  SHIGURE.Reconstruction.Relative.Labels.decode,
+  SHIGURE.Reconstruction.Relative.Labels.restrict_decode,
+  SHIGURE.Reconstruction.Relative.Labels.decode_restrict,
+  SHIGURE.Reconstruction.Relative.Labels.reverse,
+  SHIGURE.Reconstruction.Relative.Labels.reverse_restrict,
+  SHIGURE.Reconstruction.Relative.Labels.restrict_reverse,
+  SHIGURE.Reconstruction.Relative.Labels.records,
+  SHIGURE.Reconstruction.Relative.RuleFields.exactRecords,
+  SHIGURE.Reconstruction.Relative.RuleFields.exactRecords_inverse_obj,
+  SHIGURE.Reconstruction.Relative.RuleFields.exactRecords_inverse_map,
+  SHIGURE.Reconstruction.Relative.RuleFamily.record_unit,
+  SHIGURE.Reconstruction.Relative.RuleFamily.record_counit,
+  SHIGURE.Reconstruction.Relative.RuleFamily.recordReading_naturality,
+  SHIGURE.Reconstruction.Relative.RuleFamily.recordAssembly_naturality,
+  SHIGURE.Reconstruction.Relative.RuleFamily.record_mapId,
+  SHIGURE.Reconstruction.Relative.RuleFamily.record_mapComp,
   SHIGURE.Reconstruction.Relative.Reindex.faithful,
   SHIGURE.Reconstruction.Relative.Reindex.full,
   SHIGURE.Reconstruction.Relative.Reindex.inclusion,
@@ -457,6 +515,9 @@ theorem check_exchange_entries :
   SHIGURE.Reconstruction.Relative.Row.rules,
   SHIGURE.Reconstruction.Relative.Row.rules_data,
   SHIGURE.Reconstruction.Relative.Row.rules_map,
+  SHIGURE.Reconstruction.Relative.Row.rules_inverse,
+  SHIGURE.Reconstruction.Relative.Row.rules_read_assemble,
+  SHIGURE.Reconstruction.Relative.Row.rules_assemble_read,
   SHIGURE.Reconstruction.Relative.Row.presentation,
   SHIGURE.Reconstruction.Relative.Row.reconstruct,
   SHIGURE.Reconstruction.Relative.Row.reconstruct_base,
@@ -573,6 +634,9 @@ theorem check_exchange_entries :
   SHIGURE.Reconstruction.Relative.TypeGraphs.expression,
   SHIGURE.Reconstruction.Relative.TypeGraphs.candidate,
   SHIGURE.Reconstruction.Relative.TypeGraphs.candidate_inverse,
+  SHIGURE.Reconstruction.Relative.Problem.reading_push,
+  SHIGURE.Reconstruction.Relative.Problem.final_reading,
+  SHIGURE.Reconstruction.Relative.Problem.moving_solutions,
   SHIGURE.Reconstruction.Relative.Examples.two_point_value_fields,
   SHIGURE.Reconstruction.Relative.Examples.trivial_action_not_valid,
   SHIGURE.Reconstruction.Relative.Examples.singleton_permission_not_valid,
