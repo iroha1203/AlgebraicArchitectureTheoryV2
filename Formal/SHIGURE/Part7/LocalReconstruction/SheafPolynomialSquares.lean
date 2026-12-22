@@ -94,14 +94,14 @@ variable {A B C P Q U : Type (u + 1)}
   [Category.{w} P] [Category.{w} Q] [Category.{w} U]
 
 /-- Pointwise preservation of a unit gives equality of the two natural isomorphisms. -/
-private theorem unit_preserved (E : A ⥤ P) {F : A ⥤ A} {H : P ⥤ P}
+theorem unit_preserved (E : A ⥤ P) {F : A ⥤ A} {H : P ⥤ P}
     (q : E ⋙ H = F ⋙ E) (v : F ≅ 𝟭 _) (w : H ≅ 𝟭 _)
     (h : ∀ a, (eqToHom q).app a ≫ E.map (v.hom.app a) = w.hom.app (E.obj a)) :
     eqToIso q ≪≫ isoWhiskerRight v E = isoWhiskerLeft E w :=
   Iso.ext (NatTrans.ext (funext h))
 
 /-- Pointwise preservation in the direction of assembly controls the entire unit diagram. -/
-private theorem inverse_unit (E : A ⥤ P) {F : A ⥤ A} {H : P ⥤ P}
+theorem inverse_unit (E : A ⥤ P) {F : A ⥤ A} {H : P ⥤ P}
     (q : F ⋙ E = E ⋙ H) (v : F ≅ 𝟭 _) (w : H ≅ 𝟭 _)
     (h : ∀ a, (eqToHom q).app a ≫ w.hom.app (E.obj a) = E.map (v.hom.app a)) :
     eqToIso q ≪≫ isoWhiskerLeft E w = isoWhiskerRight v E :=
@@ -111,7 +111,7 @@ variable (E : A ⥤ P) (D : B ⥤ Q) (L : C ⥤ U)
   {F : A ⥤ B} {G : B ⥤ C} {M : A ⥤ C} {H : P ⥤ Q} {K : Q ⥤ U} {N : P ⥤ U}
 
 /-- Assemble the componentwise reading square into the comparison of natural isomorphisms. -/
-private theorem comp_preserved (q : E ⋙ H = F ⋙ D) (r : D ⋙ K = G ⋙ L)
+theorem comp_preserved (q : E ⋙ H = F ⋙ D) (r : D ⋙ K = G ⋙ L)
     (t : E ⋙ N = M ⋙ L) (v : F ⋙ G ≅ M) (w : H ⋙ K ≅ N)
     (h : ∀ a, w.hom.app (E.obj a) ≫ (eqToHom t).app a =
       K.map ((eqToHom q).app a) ≫ (eqToHom r).app (F.obj a) ≫ L.map (v.hom.app a)) :
@@ -128,7 +128,7 @@ private theorem comp_preserved (q : E ⋙ H = F ⋙ D) (r : D ⋙ K = G ⋙ L)
   exact h a
 
 /-- The reverse composition diagram is determined by its components as well. -/
-private theorem inverse_comp (q : F ⋙ D = E ⋙ H) (r : G ⋙ L = D ⋙ K)
+theorem inverse_comp (q : F ⋙ D = E ⋙ H) (r : G ⋙ L = D ⋙ K)
     (t : M ⋙ L = E ⋙ N) (v : F ⋙ G ≅ M) (w : H ⋙ K ≅ N)
     (h : ∀ a, L.map (v.hom.app a) ≫ (eqToHom t).app a =
       (eqToHom r).app (F.obj a) ≫ K.map ((eqToHom q).app a) ≫ w.hom.app (E.obj a)) :
