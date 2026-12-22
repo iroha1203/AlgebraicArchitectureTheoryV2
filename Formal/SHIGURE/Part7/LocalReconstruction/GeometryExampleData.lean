@@ -1,10 +1,11 @@
-import Formal.SHIGURE.Part7.LocalReconstruction.GeometryRecords
+import Formal.SHIGURE.Part7.LocalReconstruction.GeometryRefined
+import Formal.SHIGURE.Part7.LocalReconstruction.GeometryFormationExamples
 
 /-! # Complete chart records and failures of the point tests (Example 22.2b)
 
 ## Implementation notes
 
-The selected source and the structure objects each have two points.
+The source has two points and each configuration has two object names.
 The unique context has two distinct endomorphisms. Its specified cover
 has actual pair and triple overlaps, and the root represents the matching
 families. The chart has a variable, dependent local data and a genuine
@@ -40,8 +41,8 @@ abbrev realizationTypes : RealTypes Unit :=
 abbrev names (R : Type) : Declarations Unit where
   Source := Bool
   Atom := Bool
-  Object := Bool
-  Op _ _ := Unit
+  Object := Tagged
+  Op := Step
   law := laws
   Ctx := Unit
   Arrow _ _ := Bool
@@ -51,46 +52,48 @@ abbrev names (R : Type) : Declarations Unit where
   real := realizationTypes
 
 /-- Every Atom belongs to the selected family. -/
-def base : Base Bool Bool := ⟨false, id, fun _ => True, fun _ => True⟩
+def base : Base Bool Bool := ⟨false, id, Admission.direct fun _ _ => True, fun _ => True⟩
 
 /-- The two-point source meets the extraction and whole-family finiteness tests. -/
-theorem base_valid : base.Valid := ⟨fun _ => Iff.rfl, Set.finite_univ⟩
-
-/-- A unique operation at each ordered pair of objects. -/
-def operations : Operations Bool (fun _ _ : Bool => Unit) where
-  related F x y := x ∈ F ∧ y ∈ F
-  identified F x y := x ∈ F ∧ y ∈ F ∧ x = y
-  form _ := false
-  compose := ⟨fun _ => (), fun _ _ => ()⟩
-  act _ := id
-
-/-- All operations act by identity and preserve the finite family relations. -/
-theorem operations_valid : operations.Valid where
-  support _ _ _ h := h.elim id fun p => ⟨p.1, p.2.1⟩
-  category := ⟨fun _ => rfl, fun _ => rfl, fun _ _ _ => rfl⟩
-  unit _ _ := rfl
-  mul _ _ _ := rfl
-
-/-- Keeping exactly the same endpoints while collapsing an identity action fails. -/
-theorem action_invalid :
-    ¬ Operations.Valid { operations with act := fun _ _ => false } :=
-  fun h => Bool.false_ne_true (h.unit false true)
+theorem base_valid : base.Valid :=
+  ⟨fun a => (Admission.direct_iff (fun _ _ => True) false a).symm, Set.finite_univ⟩
 
 /-- Two distinct terms agree on every designated input. -/
 def equations : Equations laws :=
-  ⟨fun _ => (false, true), fun _ _ => True, fun _ _ x => x,
-    fun _ => true, fun _ d x => d = x⟩
+  ⟨fun _ => .required, fun _ => (false, true), fun _ _ => True, fun _ _ x y => x = y,
+    fun _ => true, fun _ d _ => d = false⟩
 
 /-- All inputs are actually tested. -/
-theorem equations_valid : equations.Valid := fun _ _ _ => rfl
+theorem equations_valid : equations.Valid :=
+  ⟨fun _ _ _ _ _ hy hz => hy.symm.trans hz, fun _ x _ => ⟨x, rfl, rfl⟩⟩
 
 /-- Replacing evaluation by the term name violates the law. -/
 theorem evaluation_invalid :
-    ¬ Equations.Valid { equations with eval := fun _ t _ => t } :=
-  fun h => Bool.false_ne_true (h () false trivial)
+    ¬ Equations.Valid { equations with eval := fun _ t _ y => t = y } := by
+  intro h
+  obtain ⟨_, l, r⟩ := h.holds () false trivial
+  exact Bool.false_ne_true (l.trans r.symm)
+
+/-- The selected label rejects everything. The other accepts the empty list exactly.
+Both term inputs are annotated by that list. -/
+def sensors : Sensors Bool laws where
+  code _ l := if l then .reject else .exactly []
+  answers _ l d := l = false ∧ d = []
+  sample _ _ := some []
+
+/-- Every label and input, including the unselected label, has the stipulated answer. -/
+theorem sensors_valid : sensors.Valid equations where
+  bits _ l d := by
+    cases l
+    · exact ⟨fun h => h.2.symm, fun h => ⟨rfl, Eq.symm h⟩⟩
+    · exact ⟨fun h => False.elim (Bool.false_ne_true h.1.symm),
+        fun h => False.elim (Circuit.Code.reject_never _ h)⟩
+  input _ _ d h l := by
+    cases Option.some.inj h
+    exact ⟨fun e => ⟨e, rfl⟩, And.left⟩
 
 /-- The only observed invariant value is none, so auxiliary choices need not be unique. -/
-def quantities : Quantities Bool laws :=
+def quantities : Quantities Tagged laws :=
   ⟨fun _ _ => none, fun _ _ => True, fun _ => True, fun _ _ => false⟩
 
 /-- A monoid of two actual parallel arrows, with true as identity. -/
@@ -137,19 +140,22 @@ def coverage (R : Type) : Coverage (names R).Need (names R).Arrow :=
   ⟨fun _ _ => True, fun _ _ => True, fun d => d = cover⟩
 
 /-- Coverage includes both the overlap equations and existence of visible pieces. -/
-theorem coverage_valid (R : Type) : (coverage R).Valid arrows := by
+theorem coverage_valid (R : Type) :
+    (coverage R).Valid arrows Declarations.Need.allowPair Declarations.Need.context := by
   intro d hd
   change d = cover at hd
   subst d
   exact ⟨⟨fun _ _ => rfl, fun _ _ _ => rfl, fun _ _ _ => rfl, fun _ _ _ => rfl⟩,
-    fun _ _ => ⟨(), trivial⟩⟩
+    fun _ _ => Or.inl ⟨(), trivial⟩, fun _ _ => trivial⟩
 
 /-- With exactly the same chosen cover, making support invisible fails the test. -/
 theorem visibility_invalid :
-    ¬ Coverage.Valid { coverage ℤ with visible := fun _ _ => False } arrows := by
+    ¬ Coverage.Valid { coverage ℤ with visible := fun _ _ => False } arrows
+      Declarations.Need.allowPair Declarations.Need.context := by
   intro h
-  obtain ⟨_, p⟩ := (h cover rfl).2 (.support false) trivial
-  exact p
+  rcases (h cover rfl).2.1 (.support false) trivial with ⟨_, p⟩ | ⟨hrole, _⟩
+  · exact p
+  · exact hrole
 
 /-- All support, axis and observable predicates are inhabited. -/
 def realization : Realization Bool (fun _ _ : Unit => Bool) realizationTypes :=
@@ -203,14 +209,17 @@ theorem extend (R : Type) [CommRing R] : (raw R).Extends (raw_valid R) cover := 
 def exampleRecord (m : Mode) (R : Type) [CommRing R] : Record m true Unit where
   names := names R
   data :=
-    ⟨base, operations, equations, quantities, context R, coverage R, inferInstanceAs (CommRing R),
-      raw R, realization⟩
+    ⟨base, operations, equations, sensors, quantities, context R, coverage R,
+      inferInstanceAs (CommRing R), raw R, realization⟩
   valid :=
     { base := base_valid
       operations := operations_valid
       equations := equations_valid
+      sensors := sensors_valid
+      sound := fun _ _ d _ h => False.elim (Circuit.Code.reject_never d h)
       context := context_valid R
       coverage := coverage_valid R
+      role := fun _ _ _ _ => rfl
       raw := raw_valid R
       gluing := by
         intro _ d hd
@@ -218,5 +227,16 @@ def exampleRecord (m : Mode) (R : Type) [CommRing R] : Record m true Unit where
         subst d
         exact extend R
       realization := realization_valid }
+
+/-- With just one context there is a unique choice of overlap names,
+even though the two parallel arrows give different maps of diagrams. -/
+def refinedRecord (m : Mode) (R : Type) [CommRing R] : Refined m true Unit where
+  basic := exampleRecord m R
+  rule _ := ()
+  valid :=
+    { lower := fun _ _ _ _ _ => ⟨⟨true⟩, ⟨true⟩, ⟨true⟩⟩
+      lift := fun _ _ _ _ _ _ _ _ => ⟨true⟩
+      pair := fun _ _ _ _ => rfl
+      triple := fun _ _ _ _ _ => ⟨true⟩ }
 
 end SHIGURE.Reconstruction.Geometry.Examples

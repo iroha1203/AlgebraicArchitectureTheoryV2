@@ -4,7 +4,7 @@ import Formal.SHIGURE.Part7.LocalReconstruction.GeometryExampleData
 
 ## Implementation notes
 
-The same two-point structure tests both successful and failed recovery.
+The same tagged structure tests both successful and failed recovery.
 Changing one identity or one evaluation isolates the violated equation
 while preserving all the primitive carrier declarations.
 -/
@@ -42,7 +42,7 @@ theorem arrow_pair :
 theorem entries_pair (m : Mode) :
     (exampleRecord m ℤ).data.Valid true ∧
       ¬ Entries.Valid { (exampleRecord m ℤ).data with
-        equations := { equations with eval := fun _ t _ => t } } true :=
+        equations := { equations with eval := fun _ t _ y => t = y } } true :=
   ⟨(exampleRecord m ℤ).valid, fun h => evaluation_invalid h.equations⟩
 
 /-- On the complete two-point realization every Atom is read. Replacing the base
@@ -60,10 +60,45 @@ theorem replace_base_iff (m : Mode) (R : Type) [CommRing R] (b : Base Bool Bool)
 /-- The singleton is a valid finite extraction by itself. It fails only when
 the support of the realization reads the other Atom. -/
 theorem missing_atom (m : Mode) :
-    let b : Base Bool Bool := ⟨false, id, fun p => p.2 = false, fun a => a = false⟩
+    let b : Base Bool Bool := ⟨false, id, Admission.direct fun _ a => a = false, fun a => a = false⟩
     b.Valid ∧ ¬ Entries.Valid { (exampleRecord m ℤ).data with base := b } true := by
   intro b
-  refine ⟨⟨fun _ => Iff.rfl, Set.toFinite _⟩, ?_⟩
+  refine ⟨⟨fun a => (Admission.direct_iff (fun _ a => a = false) false a).symm,
+    Set.toFinite _⟩, ?_⟩
   exact fun h => (Ne.symm Bool.false_ne_true) (((replace_base_iff m ℤ b).mp h).2 true)
+
+/-- Two defined values at a single input violate functionality even when
+both terms have a common value at every designated input. -/
+theorem multivalued :
+    ¬ Equations.Valid { equations with eval := fun _ _ _ _ => True } :=
+  fun h => Bool.false_ne_true (h.unique () true true false true trivial trivial)
+
+/-- A required coordinate cannot request an optional or derived law.
+The test does not depend on whether a given input is detected. -/
+theorem role_pair (m : Mode) :
+    (exampleRecord m ℤ).data.Valid true ∧
+    ¬ Entries.Valid { (exampleRecord m ℤ).data with
+      equations := { equations with role := fun _ => .optional } } true ∧
+    ¬ Entries.Valid { (exampleRecord m ℤ).data with
+      equations := { equations with role := fun _ => .derived } } true := by
+  refine ⟨(exampleRecord m ℤ).valid, ?_, ?_⟩ <;> intro h <;>
+    cases h.role () () true trivial
+
+/-- If only a symbolic witness is requested, any role is permitted. -/
+theorem witness_role (m : Mode) (r : Role) :
+    Entries.Valid { (exampleRecord m ℤ).data with
+      equations := { equations with role := fun _ => r }
+      coverage := { coverage ℤ with required := fun _ n => n = .witness () false } } true := by
+  refine { (exampleRecord m ℤ).valid with
+    equations := ⟨equations_valid.unique, equations_valid.holds⟩
+    sensors := ⟨sensors_valid.bits, sensors_valid.input⟩
+    sound := (exampleRecord m ℤ).valid.sound
+    coverage := ?_
+    role := ?_ }
+  · intro d h
+    have p := coverage_valid ℤ d h
+    exact ⟨p.1, fun n _ => p.2.1 n trivial, p.2.2⟩
+  · intro c i x h
+    cases h
 
 end SHIGURE.Reconstruction.Geometry.Examples

@@ -3,6 +3,8 @@ import Formal.SHIGURE.Part7.LocalReconstruction.GeometryBase
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryContext
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryRawMaps
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryGluing
+import Formal.SHIGURE.Part7.LocalReconstruction.GeometryIntersections
+import Formal.SHIGURE.Part7.LocalReconstruction.GeometrySensorRows
 
 /-! # The six layers of a complete geometry record (Example 22.2b)
 
@@ -37,6 +39,8 @@ structure Entries {L : Type u} (D : Declarations.{u,v} L) where
   operations : Operations D.Atom D.Op
   /-- Terms, evaluation, inputs and detectors. -/
   equations : Equations D.law
+  /-- Syntax and probe answers on signed observations. -/
+  sensors : Sensors D.Atom D.law
   /-- Invariants and signature. -/
   quantities : Quantities D.Object D.law
   /-- The context operations, observable rings and readouts. -/
@@ -54,6 +58,17 @@ namespace Entries
 
 variable {L : Type u} {D : Declarations.{u,v} L}
 
+/-- A failure has a witness among the actual context and Atom coordinates.
+This predicate has no independent local bit. -/
+def Fails (a : Entries D) (o : D.Object) (i : D.law.Index) : Prop :=
+  ∃ c x, a.context.read c (.residual o i x) ≠ (letI := a.context.ring c; (0 : D.Obs c))
+
+/-- Having a nonzero coordinate is exactly the negation of simultaneous vanishing. -/
+theorem fails_iff (a : Entries D) (o : D.Object) (i : D.law.Index) :
+    a.Fails o i ↔
+      ¬ ∀ c x, a.context.read c (.residual o i x) = (letI := a.context.ring c; (0 : D.Obs c)) := by
+  simp only [Fails, not_forall]
+
 /-- Complete list of the tests on the collected lower-level answers. -/
 structure Valid (a : Entries D) (glue : Bool) : Prop where
   /-- Finiteness of the recovered selected family and its extraction equation. -/
@@ -62,10 +77,18 @@ structure Valid (a : Entries D) (glue : Bool) : Prop where
   operations : a.operations.Valid
   /-- All designated inputs satisfy the law tests. -/
   equations : a.equations.Valid
+  /-- Syntax and observed responses agree. -/
+  sensors : a.sensors.Valid a.equations
+  /-- Every accepted matching datum refutes the actual residual equations. -/
+  sound : a.sensors.Sound a.equations a.operations.formation.config a.Fails
   /-- Category, readout and observable restriction equations. -/
   context : a.context.Valid
   /-- The designated covers meet their stated conditions. -/
-  coverage : a.coverage.Valid a.context.compose
+  coverage : a.coverage.Valid a.context.compose Declarations.Need.allowPair
+    Declarations.Need.context
+  /-- Only coordinates of required laws can be demanded as equation coordinates.
+  Witness requirements have their own independent domain. -/
+  role : ∀ c i x, a.coverage.required c (.equation i x) → a.equations.role i = .required
   /-- Substitution and stability on raw relation generators. -/
   raw : letI := a.ring
         a.raw.Valid a.context.compose
@@ -83,13 +106,14 @@ def polynomialRows (D : Declarations.{u,v} L) :
 /-- Each component of this product comes from its independent primitive rows. -/
 def rows (D : Declarations.{u,v} L) : Rows (Entries D) :=
   let core := ((Base.entries D.Source D.Atom).pair (Operations.entries D.Atom D.Op)).pair
-    ((Equations.entries D.law).pair (Quantities.rows D.Object D.law))
-  let site := (Context.entries D.Reading D.Arrow D.Obs).pair (Coverage.entries D.Need D.Arrow)
+    ((Equations.entries D.law).pair ((Sensors.rows D.Atom D.law).pair
+      (Quantities.rows D.Object D.law)))
+  let site := (Context.entries D.Reading D.Arrow D.Obs).pair (Coverage.separated D.Need D.Arrow)
   (core.pair (site.pair ((polynomialRows D).pair
     (Realization.entries D.Atom D.Arrow D.real)))).pack
-    { toFun := fun p => ⟨p.1.1.1, p.1.1.2, p.1.2.1, p.1.2.2, p.2.1.1, p.2.1.2,
-        p.2.2.1.1, p.2.2.1.2, p.2.2.2⟩
-      invFun := fun a => (((a.base, a.operations), (a.equations, a.quantities)),
+    { toFun := fun p => ⟨p.1.1.1, p.1.1.2, p.1.2.1, p.1.2.2.1, p.1.2.2.2, p.2.1.1,
+        p.2.1.2, p.2.2.1.1, p.2.2.1.2, p.2.2.2⟩
+      invFun := fun a => (((a.base, a.operations), (a.equations, a.sensors, a.quantities)),
         (a.context, a.coverage), ⟨a.ring, a.raw⟩, a.realization)
       left_inv := fun _ => rfl
       right_inv := fun _ => rfl }
@@ -121,7 +145,37 @@ def rows (m : Mode) (glue : Bool) (L : Type u) : Rows (Record.{u,v} m glue L) :=
 
 /-- Selected structure object obtained from the actual recovered finite family. -/
 def selected (X : Record.{u,v} m glue L) : X.names.Object :=
-  X.data.operations.form (Base.selected ⟨X.data.base, X.valid.base⟩)
+  X.data.operations.generated (Base.selected ⟨X.data.base, X.valid.base⟩)
+
+/-- Formation retains all three inputs computed from the selected family. -/
+theorem selected_config (X : Record.{u,v} m glue L) :
+    X.data.operations.formation.config X.selected =
+      X.data.operations.configuration (Base.selected ⟨X.data.base, X.valid.base⟩) :=
+  X.valid.operations.generated_config _
+
+/-- The actual generated object has exactly the recovered finite family. -/
+theorem selected_member_iff (X : Record.{u,v} m glue L) (a : X.names.Atom) :
+    (X.data.operations.formation.config X.selected).member a ↔ X.data.base.member a := by
+  rw [selected_config, (X.data.operations.configuration_entries _).1]
+  exact Base.mem_selected_iff _ _
+
+/-- A transported support along any specified inclusion can read only Atoms
+of the generated object. No extra choice of support witness enters a cover. -/
+theorem non_generating (X : Record.{u,v} m glue L) (p : Cover X.names.Arrow)
+    (i : p.Index) (z : X.names.real.Support (p.piece i)) (a : X.names.Atom)
+    (ha : X.data.realization.supports p.root (X.data.realization.push (p.inclusion i) z) a) :
+    (X.data.operations.formation.config X.selected).member a :=
+  (X.selected_member_iff a).mpr (X.valid.realization.selected _ _ _ ha)
+
+/-- Acceptance of a matching list yields a nonzero actual residual.
+This applies even to lists not used as input annotations. -/
+theorem residual (X : Record.{u,v} m glue L) (o : X.names.Object)
+    (i : X.names.law.Index) (d : Circuit.Datum X.names.Atom)
+    (h : Circuit.Matches d (X.data.operations.formation.config o))
+    (p : X.data.sensors.answers i (X.data.equations.detector i) d) :
+    ∃ c x, X.data.context.read c (.residual o i x) ≠
+      (letI := X.data.context.ring c; (0 : X.names.Obs c)) :=
+  (X.valid.sensors.sound_iff _ _).mp X.valid.sound i o d h p
 
 /-- Every selected cover has pairwise agreement for all sections. -/
 theorem agrees (X : Record.{u,v} m glue L) (d : Cover X.names.Arrow)
