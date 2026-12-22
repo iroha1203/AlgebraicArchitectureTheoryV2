@@ -585,6 +585,7 @@ import Formal.SHIGURE.AxiomAudit.Part7ProjectivePoints
 import Formal.SHIGURE.AxiomAudit.Part7Projective
 import Formal.SHIGURE.AxiomAudit.Part7ProjectiveQuotient
 import Formal.SHIGURE.AxiomAudit.Part7GeometryRecords
+import Formal.SHIGURE.AxiomAudit.Part7GeometryArrows
 
 /-! # SHIGURE kernel audit entry point
 
