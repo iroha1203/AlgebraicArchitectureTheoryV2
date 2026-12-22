@@ -1,15 +1,19 @@
 import Formal.SHIGURE.AssertStandardAxioms
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryAdmissions
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryBase
+import Formal.SHIGURE.Part7.LocalReconstruction.GeometryCandidateRows
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryChartQuotients
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryCharts
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryCircuits
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryConfigurations
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryContext
+import Formal.SHIGURE.Part7.LocalReconstruction.GeometryContextFieldRows
+import Formal.SHIGURE.Part7.LocalReconstruction.GeometryContextFields
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryCoverRows
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryCoverage
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryDeclarations
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryExampleData
+import Formal.SHIGURE.Part7.LocalReconstruction.GeometryExtensionExamples
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryExtractionExamples
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryFormationExamples
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryGluing
@@ -27,6 +31,7 @@ import Formal.SHIGURE.Part7.LocalReconstruction.GeometryRefinedExamples
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryRelationTests
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryRestrictions
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryRings
+import Formal.SHIGURE.Part7.LocalReconstruction.GeometryRoleQueries
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometrySensorExamples
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometrySensorRows
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryStructure
@@ -51,6 +56,18 @@ theorem check_detection (m : Mode) :
     (detected m 1).Valid true ∧ ¬ (detected m 0).Valid true :=
   detection_pair m
 
+/-- The extension alone can separate the reconstructed tables in either convention. -/
+theorem check_extension (m : Mode) :
+    (Refined.rows m true Unit).assemble.symm (Extensions.variant m false) ≠
+      (Refined.rows m true Unit).assemble.symm (Extensions.variant m true) :=
+  Extensions.separates m
+
+/-- The witness remains legal when the unrequested optional coordinate is hidden. -/
+theorem check_visibility (m : Mode) :
+    (Roles.entries m .optional false).Valid true ∧
+      ¬ (Roles.entries m .optional true).Valid true :=
+  ⟨(Roles.witness_role m).1 .optional, (Roles.witness_role m).2.2.1⟩
+
 #shigure_assert_standard_axioms_of [
   SHIGURE.Reconstruction.Geometry.Parameters.rows,
   SHIGURE.Reconstruction.Geometry.Tests.rows,
@@ -72,6 +89,16 @@ theorem check_detection (m : Mode) :
   SHIGURE.Reconstruction.Geometry.Base.empty_valid,
   SHIGURE.Reconstruction.Geometry.Base.unbounded,
   SHIGURE.Reconstruction.Geometry.Base.unbounded_invalid,
+  SHIGURE.Reconstruction.Geometry.Overlap.Probes.Valid.matches_iff,
+  SHIGURE.Reconstruction.Geometry.Overlap.Probes.Valid.context_iff,
+  SHIGURE.Reconstruction.Geometry.Overlap.Probes.Valid.name_iff,
+  SHIGURE.Reconstruction.Geometry.Overlap.Probes.read,
+  SHIGURE.Reconstruction.Geometry.Overlap.Probes.valid_read,
+  SHIGURE.Reconstruction.Geometry.Overlap.Probes.Valid.eq_read,
+  SHIGURE.Reconstruction.Geometry.Overlap.Probes.entries,
+  SHIGURE.Reconstruction.Geometry.Overlap.Probes.rows,
+  SHIGURE.Reconstruction.Geometry.Overlap.Probes.slot_iff,
+  SHIGURE.Reconstruction.Geometry.Overlap.Probes.failure,
   SHIGURE.Reconstruction.Geometry.Chart.relations,
   SHIGURE.Reconstruction.Geometry.Chart.Ring,
   SHIGURE.Reconstruction.Geometry.Chart.project,
@@ -132,6 +159,20 @@ theorem check_detection (m : Mode) :
   SHIGURE.Reconstruction.Geometry.Context.recover_presheaf,
   SHIGURE.Reconstruction.Geometry.Context.sheafRows,
   SHIGURE.Reconstruction.Geometry.Context.recover_sheaf,
+  SHIGURE.Reconstruction.Geometry.ContextFields.rows,
+  SHIGURE.Reconstruction.Geometry.ContextFields.inactive,
+  SHIGURE.Reconstruction.Geometry.ContextFields.rows_eq_iff,
+  SHIGURE.Reconstruction.Geometry.Entries.fieldRows,
+  SHIGURE.Reconstruction.Geometry.Entries.assemble_fieldRows,
+  SHIGURE.Reconstruction.Geometry.Entries.read_fields,
+  SHIGURE.Reconstruction.Geometry.Entries.fieldRows_eq_iff,
+  SHIGURE.Reconstruction.Geometry.ContextFields.answer,
+  SHIGURE.Reconstruction.Geometry.ContextFields.extension_iff,
+  SHIGURE.Reconstruction.Geometry.ContextFields.support_iff,
+  SHIGURE.Reconstruction.Geometry.ContextFields.axis_iff,
+  SHIGURE.Reconstruction.Geometry.ContextFields.observable_iff,
+  SHIGURE.Reconstruction.Geometry.ContextFields.eq_iff,
+  SHIGURE.Reconstruction.Geometry.ContextFields.ne_iff,
   SHIGURE.Reconstruction.Geometry.Cover.vertices,
   SHIGURE.Reconstruction.Geometry.Cover.faces,
   SHIGURE.Reconstruction.Geometry.Cover.rows,
@@ -187,6 +228,17 @@ theorem check_detection (m : Mode) :
   SHIGURE.Reconstruction.Geometry.Examples.extend,
   SHIGURE.Reconstruction.Geometry.Examples.exampleRecord,
   SHIGURE.Reconstruction.Geometry.Examples.refinedRecord,
+  SHIGURE.Reconstruction.Geometry.Examples.Extensions.atPoint,
+  SHIGURE.Reconstruction.Geometry.Examples.Extensions.lawful,
+  SHIGURE.Reconstruction.Geometry.Examples.Extensions.changed,
+  SHIGURE.Reconstruction.Geometry.Examples.Extensions.differs,
+  SHIGURE.Reconstruction.Geometry.Examples.Extensions.variant,
+  SHIGURE.Reconstruction.Geometry.Examples.Extensions.separates,
+  SHIGURE.Reconstruction.Geometry.Examples.Extensions.probe_pair,
+  SHIGURE.Reconstruction.Geometry.Examples.Extensions.false_rejection,
+  SHIGURE.Reconstruction.Geometry.Examples.Extensions.flags,
+  SHIGURE.Reconstruction.Geometry.Examples.Extensions.injective,
+  SHIGURE.Reconstruction.Geometry.Examples.Extensions.mixed,
   SHIGURE.Reconstruction.Geometry.Examples.vocabulary,
   SHIGURE.Reconstruction.Geometry.Examples.vocabulary_valid,
   SHIGURE.Reconstruction.Geometry.Examples.different_parameters,
@@ -281,11 +333,25 @@ theorem check_detection (m : Mode) :
   SHIGURE.Reconstruction.Geometry.Examples.missing_atom,
   SHIGURE.Reconstruction.Geometry.Examples.multivalued,
   SHIGURE.Reconstruction.Geometry.Examples.role_pair,
-  SHIGURE.Reconstruction.Geometry.Examples.witness_role,
+  SHIGURE.Reconstruction.Geometry.Examples.Roles.named,
+  SHIGURE.Reconstruction.Geometry.Examples.Roles.witnessOnly,
+  SHIGURE.Reconstruction.Geometry.Examples.Roles.covered,
+  SHIGURE.Reconstruction.Geometry.Examples.Roles.active_iff,
+  SHIGURE.Reconstruction.Geometry.Examples.Roles.typed,
+  SHIGURE.Reconstruction.Geometry.Examples.Roles.untyped,
+  SHIGURE.Reconstruction.Geometry.Examples.Roles.entries,
+  SHIGURE.Reconstruction.Geometry.Examples.Roles.valid_iff,
+  SHIGURE.Reconstruction.Geometry.Examples.Roles.witness_role,
+  SHIGURE.Reconstruction.Geometry.Examples.Roles.active_pair,
+  SHIGURE.Reconstruction.Geometry.Entries.fields,
+  SHIGURE.Reconstruction.Geometry.Entries.extension_iff,
   SHIGURE.Reconstruction.Geometry.Entries.Fails,
   SHIGURE.Reconstruction.Geometry.Entries.fails_iff,
+  SHIGURE.Reconstruction.Geometry.Entries.role_iff,
   SHIGURE.Reconstruction.Geometry.Entries.polynomialRows,
   SHIGURE.Reconstruction.Geometry.Entries.rows,
+  SHIGURE.Reconstruction.Geometry.Entries.extension_slot,
+  SHIGURE.Reconstruction.Geometry.Entries.Valid.support,
   SHIGURE.Reconstruction.Geometry.Record.rows,
   SHIGURE.Reconstruction.Geometry.Record.selected,
   SHIGURE.Reconstruction.Geometry.Record.selected_config,
@@ -296,6 +362,11 @@ theorem check_detection (m : Mode) :
   SHIGURE.Reconstruction.Geometry.Record.glueIso,
   SHIGURE.Reconstruction.Geometry.Refined.rows,
   SHIGURE.Reconstruction.Geometry.Refined.candidate_iff,
+  SHIGURE.Reconstruction.Geometry.Refined.field_iff,
+  SHIGURE.Reconstruction.Geometry.Refined.matching_iff,
+  SHIGURE.Reconstruction.Geometry.Refined.matching_tables_iff,
+  SHIGURE.Reconstruction.Geometry.Refined.rejection,
+  SHIGURE.Reconstruction.Geometry.Refined.flag_iff_graph,
   SHIGURE.Reconstruction.Geometry.Refined.pair,
   SHIGURE.Reconstruction.Geometry.Refined.unique_lift,
   SHIGURE.Reconstruction.Geometry.Refined.triple_iff,
@@ -336,6 +407,15 @@ theorem check_detection (m : Mode) :
   SHIGURE.Reconstruction.Geometry.RingData.iso,
   SHIGURE.Reconstruction.Geometry.RingData.id_preserves,
   SHIGURE.Reconstruction.Geometry.RingData.zero_invalid,
+  SHIGURE.Reconstruction.Geometry.ByRole.Active,
+  SHIGURE.Reconstruction.Geometry.ByRole.read,
+  SHIGURE.Reconstruction.Geometry.ByRole.active_read,
+  SHIGURE.Reconstruction.Geometry.ByRole.read_equation,
+  SHIGURE.Reconstruction.Geometry.ByRole.restrict,
+  SHIGURE.Reconstruction.Geometry.ByRole.restrict_read,
+  SHIGURE.Reconstruction.Geometry.ByRole.read_restrict_iff,
+  SHIGURE.Reconstruction.Geometry.ByRole.equiv,
+  SHIGURE.Reconstruction.Geometry.ByRole.active_iff,
   SHIGURE.Reconstruction.Geometry.Examples.probe,
   SHIGURE.Reconstruction.Geometry.Examples.probe_pair,
   SHIGURE.Reconstruction.Geometry.Examples.endpoint_pair,

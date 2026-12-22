@@ -185,15 +185,19 @@ import Formal.SHIGURE.Part7.LocalReconstruction.FixedReconstruction
 import Formal.SHIGURE.Part7.LocalReconstruction.FragmentReconstruction
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryAdmissions
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryBase
+import Formal.SHIGURE.Part7.LocalReconstruction.GeometryCandidateRows
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryChartQuotients
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryCharts
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryCircuits
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryConfigurations
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryContext
+import Formal.SHIGURE.Part7.LocalReconstruction.GeometryContextFieldRows
+import Formal.SHIGURE.Part7.LocalReconstruction.GeometryContextFields
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryCoverRows
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryCoverage
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryDeclarations
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryExampleData
+import Formal.SHIGURE.Part7.LocalReconstruction.GeometryExtensionExamples
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryExtractionExamples
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryFormationExamples
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryGluing
@@ -211,6 +215,7 @@ import Formal.SHIGURE.Part7.LocalReconstruction.GeometryRefinedExamples
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryRelationTests
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryRestrictions
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryRings
+import Formal.SHIGURE.Part7.LocalReconstruction.GeometryRoleQueries
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryRowExamples
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryRows
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometrySensorExamples
