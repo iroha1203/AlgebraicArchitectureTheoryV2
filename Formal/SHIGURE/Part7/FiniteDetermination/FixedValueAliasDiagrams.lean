@@ -83,8 +83,15 @@ noncomputable def fixedCheck (p : e.Completion d F) (a : W) : Bool :=
 /-- Independent renamings of the two diagrams preserve and reflect the
 two fixed-identification checks at every vertex, including isolated ones. -/
 theorem fixed_check_eq (x : F.Solution) (a : W) :
-    e.fixedCheck d v (e.completionEquiv d F x) a = v.check (x.raw.ident a) :=
-  e.check_iso_congr d v (x.raw.ident a)
+    e.fixedCheck d v (e.completionEquiv d F x) a = v.check (x.raw.ident a) := by
+  let b := atVertex ι a
+  let p := e.completionEquiv d F x
+  let u := x.raw.ambient.node b
+  let w := F.values.node a
+  let g : (e.node u).obj ≅ (d.node w).obj := p.2.2.val.app (vertex K a)
+  have h : g = (e.iso u).isoCongr (d.iso w) (Node.realize (x.raw.ident a)) := Iso.ext rfl
+  have eq : e.fixedCheck d v p a = e.checkIso d v u w g := rfl
+  rw [eq, h, check_iso_congr]
 
 /-- The native fixed-value check on the two finite generator lists and
 all components of the independently renamed fixed identification. -/
