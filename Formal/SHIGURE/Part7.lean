@@ -146,6 +146,17 @@ import Formal.SHIGURE.Part7.FiniteDetermination.RootLocalization
 import Formal.SHIGURE.Part7.FiniteDetermination.RootReading
 import Formal.SHIGURE.Part7.FiniteDetermination.RootTests
 import Formal.SHIGURE.Part7.FiniteDetermination.UnaryPowers
+import Formal.SHIGURE.Part7.LocalReconstruction.AffineAssemblySquares
+import Formal.SHIGURE.Part7.LocalReconstruction.AffineCopying
+import Formal.SHIGURE.Part7.LocalReconstruction.AffineCopyingChange
+import Formal.SHIGURE.Part7.LocalReconstruction.AffineCopyingRows
+import Formal.SHIGURE.Part7.LocalReconstruction.AffineEqualizerExamples
+import Formal.SHIGURE.Part7.LocalReconstruction.AffineRowDetection
+import Formal.SHIGURE.Part7.LocalReconstruction.AffineTestChange
+import Formal.SHIGURE.Part7.LocalReconstruction.AffineTestCoherence
+import Formal.SHIGURE.Part7.LocalReconstruction.AffineTestReconstruction
+import Formal.SHIGURE.Part7.LocalReconstruction.AffineTestRestrictions
+import Formal.SHIGURE.Part7.LocalReconstruction.AffineTestSite
 import Formal.SHIGURE.Part7.LocalReconstruction.ConstantValues
 import Formal.SHIGURE.Part7.LocalReconstruction.CopyingHom
 import Formal.SHIGURE.Part7.LocalReconstruction.CopyingHomChange
@@ -154,6 +165,10 @@ import Formal.SHIGURE.Part7.LocalReconstruction.CopyingPreservationExamples
 import Formal.SHIGURE.Part7.LocalReconstruction.CopyingReconstruction
 import Formal.SHIGURE.Part7.LocalReconstruction.CopyingRestriction
 import Formal.SHIGURE.Part7.LocalReconstruction.CopyingTranslation
+import Formal.SHIGURE.Part7.LocalReconstruction.DensePrimitiveExtension
+import Formal.SHIGURE.Part7.LocalReconstruction.DensePrimitiveLogic
+import Formal.SHIGURE.Part7.LocalReconstruction.DensePrimitiveRestriction
+import Formal.SHIGURE.Part7.LocalReconstruction.DenseSmallSheaf
 import Formal.SHIGURE.Part7.LocalReconstruction.EquivalenceComparisons
 import Formal.SHIGURE.Part7.LocalReconstruction.EquivalenceFamilies
 import Formal.SHIGURE.Part7.LocalReconstruction.EquivalenceTotalMaps
@@ -215,6 +230,8 @@ import Formal.SHIGURE.Part7.LocalReconstruction.PartialChange
 import Formal.SHIGURE.Part7.LocalReconstruction.PartialTables
 import Formal.SHIGURE.Part7.LocalReconstruction.PresentationCoherence
 import Formal.SHIGURE.Part7.LocalReconstruction.PrimitiveTables
+import Formal.SHIGURE.Part7.LocalReconstruction.PrincipalEqualizer
+import Formal.SHIGURE.Part7.LocalReconstruction.PrincipalTestCover
 import Formal.SHIGURE.Part7.LocalReconstruction.ProtocolReconstruction
 import Formal.SHIGURE.Part7.LocalReconstruction.ReadingCoherence
 import Formal.SHIGURE.Part7.LocalReconstruction.ReadingComparisons
@@ -269,6 +286,7 @@ import Formal.SHIGURE.Part7.LocalReconstruction.SchemeDomainSections
 import Formal.SHIGURE.Part7.LocalReconstruction.SchemeDomainSelection
 import Formal.SHIGURE.Part7.LocalReconstruction.SchemeDomainSelectionPullback
 import Formal.SHIGURE.Part7.LocalReconstruction.SetFamilyComparisons
+import Formal.SHIGURE.Part7.LocalReconstruction.SheafAdmissibilityExamples
 import Formal.SHIGURE.Part7.LocalReconstruction.SheafCarriers
 import Formal.SHIGURE.Part7.LocalReconstruction.SheafChange
 import Formal.SHIGURE.Part7.LocalReconstruction.SheafGraphExamples
