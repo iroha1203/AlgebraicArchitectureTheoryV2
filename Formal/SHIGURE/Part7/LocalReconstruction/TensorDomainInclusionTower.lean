@@ -9,7 +9,8 @@ The mode controls the single-map hypotheses. For Theorem 22.2a(1) the
 binary comparison uses preservation of inclusions at the first map and
 of partial domains at the composite. Both facts follow from the two
 successive permissions, so the source and the target of each comparison
-are functors on the original category of models.
+are functors on the original category of models. At an identity map
+flatness is unconditional, so the mode test is immaterial there.
 -/
 
 noncomputable section
@@ -24,12 +25,12 @@ variable {k : Type u} [CommRing k] {σ : Signature.{u}} (P : Laws k σ) (m : Mod
   [IsScalarTower k R S] (a : m = .flat → Module.Flat R S)
 
 /-- The identity scalar change on the full Law subcategory. -/
-def tensorUnit : tensor P m R R (identity m R) ≅ 𝟭 _ :=
+def tensorUnit : tensor P m R R (fun _ => inferInstance) ≅ 𝟭 _ :=
   NatIso.ofComponents (fun A => ObjectProperty.isoMk _ (unitIso A.obj))
     (fun f => ObjectProperty.hom_ext _ (unit_natural f.hom))
 
 /-- The unit of scalar change on primitive tables. -/
-def tablesUnit : tables P m R R (identity m R) ≅ 𝟭 _ :=
+def tablesUnit : tables P m R R (fun _ => inferInstance) ≅ 𝟭 _ :=
   ReadingTransport.unit (modelIso P m R) (tensorUnit P m R)
 
 /-- Both reconstruction functors preserve this unit. -/
@@ -75,20 +76,20 @@ theorem tower_squares :
 
 /-- An initial identity acts by extending the unit of the given table. -/
 theorem first :
-    (tablesTower P m R R (identity m R) S a).hom =
+    (tablesTower P m R R (fun _ => inferInstance) S a).hom =
       Functor.whiskerRight (tablesUnit P m R).hom (tables P m R S a) ≫
         (Functor.leftUnitor (tables P m R S a)).hom :=
   (ReadingTransport.unit_first (modelIso P m R) (modelIso P m S) (F := tensor P m R S a)
-    (tensorUnit P m R) (tensorTower P m R R (identity m R) S a)).mpr
+    (tensorUnit P m R) (tensorTower P m R R (fun _ => inferInstance) S a)).mpr
       fun A => ObjectProperty.hom_ext _ (unit_first S (keeps P m R S a A.property).2)
 
 /-- A final identity acts by the unit at the changed table. -/
 theorem second :
-    (tablesTower P m R S a S (identity m S)).hom =
+    (tablesTower P m R S a S (fun _ => inferInstance)).hom =
       Functor.whiskerLeft (tables P m R S a) (tablesUnit P m S).hom ≫
         (Functor.rightUnitor (tables P m R S a)).hom :=
   (ReadingTransport.unit_second (modelIso P m R) (modelIso P m S) (F := tensor P m R S a)
-    (tensorUnit P m S) (tensorTower P m R S a S (identity m S))).mpr
+    (tensorUnit P m S) (tensorTower P m R S a S (fun _ => inferInstance))).mpr
       fun A => ObjectProperty.hom_ext _ (unit_second S (keeps P m R S a A.property))
 
 variable (U : Type u) [CommRing U] [Algebra k U] [Algebra R U] [Algebra S U] [Algebra T U]

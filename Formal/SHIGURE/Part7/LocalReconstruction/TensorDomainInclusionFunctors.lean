@@ -24,10 +24,6 @@ variable {k : Type u} [CommRing k] {σ : Signature.{u}} (P : Laws k σ) (m : Mod
   (R S : Type u) [CommRing R] [CommRing S] [Algebra k R] [Algebra k S] [Algebra R S]
   [IsScalarTower k R S] (a : m = .flat → Module.Flat R S)
 
-/-- An identity coefficient change works in either category. -/
-theorem identity (m : Mode) (R : Type u) [CommRing R] : m = .flat → Module.Flat R R :=
-  fun _ => inferInstance
-
 /-- Successive admissible maps give a direct admissible map, without
 requiring a separate flatness input on the composite. -/
 theorem composite {m : Mode} {R S T : Type u} [CommRing R] [CommRing S] [CommRing T]
