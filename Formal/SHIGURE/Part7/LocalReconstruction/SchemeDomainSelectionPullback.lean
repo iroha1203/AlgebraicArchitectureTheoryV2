@@ -71,7 +71,7 @@ def selectPullback : select n X ⋙ pullback f ≅ pullback f ⋙ select n Y :=
 
 /-- Lifting a square through fully faithful assembly recovers its
 given comparison after composing with the target identification. -/
-private theorem assembly_preimage {C D E : Type (u + 1)}
+theorem assembly_preimage {C D E : Type (u + 1)}
     [Category.{u} C] [Category.{u} D] [Category.{u} E]
     {F G : C ⥤ D} {A : D ⥤ E} (h : A.FullyFaithful) {K L : C ⥤ E}
     (e : F ⋙ A ≅ K) (s : K ≅ L) (d : G ⋙ A ≅ L) :
