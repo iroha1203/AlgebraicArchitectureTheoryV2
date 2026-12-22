@@ -4,7 +4,7 @@ import Formal.SHIGURE.Part7.LocalReconstruction.GeometryBase
 
 ## Implementation notes
 
-Both vocabulary choices admit every Atom. The corresponding tables must
+Both vocabulary choices allow every Atom. The corresponding tables must
 still be distinct. Changing only the resolution test then separates two
 normalized inputs without changing any of the declared carriers.
 -/
