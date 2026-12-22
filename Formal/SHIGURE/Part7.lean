@@ -7,6 +7,17 @@ import Formal.SHIGURE.Part7.ChangePathsCosts.LoopCoordinates
 import Formal.SHIGURE.Part7.ChangePathsCosts.NamedConnectionConsequences
 import Formal.SHIGURE.Part7.ChangePathsCosts.NamedConnectionMigration
 import Formal.SHIGURE.Part7.ChangePathsCosts.NamedConnectionSearch
+import Formal.SHIGURE.Part7.ChangePathsCosts.TreeAssignments
+import Formal.SHIGURE.Part7.ChangePathsCosts.TreeBacktrack
+import Formal.SHIGURE.Part7.ChangePathsCosts.TreeCostComparison
+import Formal.SHIGURE.Part7.ChangePathsCosts.TreeCostUnits
+import Formal.SHIGURE.Part7.ChangePathsCosts.TreeEnumeration
+import Formal.SHIGURE.Part7.ChangePathsCosts.TreeLayout
+import Formal.SHIGURE.Part7.ChangePathsCosts.TreeOptimality
+import Formal.SHIGURE.Part7.ChangePathsCosts.TreeOptimization
+import Formal.SHIGURE.Part7.ChangePathsCosts.TreeSubtree
+import Formal.SHIGURE.Part7.ChangePathsCosts.TreeSubtreeAssignments
+import Formal.SHIGURE.Part7.ChangePathsCosts.TreeTerms
 import Formal.SHIGURE.Part7.FiniteDetermination.ArtinDegree
 import Formal.SHIGURE.Part7.FiniteDetermination.ArtinDetermination
 import Formal.SHIGURE.Part7.FiniteDetermination.ArtinElimination
