@@ -319,6 +319,17 @@ import Formal.SHIGURE.Part7.LocalReconstruction.GeometryTermLaws
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryThinEquivalences
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryVisibilityExamples
 import Formal.SHIGURE.Part7.LocalReconstruction.GraphExamples
+import Formal.SHIGURE.Part7.LocalReconstruction.LedgerComparisons
+import Formal.SHIGURE.Part7.LocalReconstruction.LedgerGraphs
+import Formal.SHIGURE.Part7.LocalReconstruction.LedgerGroupoid
+import Formal.SHIGURE.Part7.LocalReconstruction.LedgerNative
+import Formal.SHIGURE.Part7.LocalReconstruction.LedgerPhase
+import Formal.SHIGURE.Part7.LocalReconstruction.LedgerPhaseExact
+import Formal.SHIGURE.Part7.LocalReconstruction.LedgerPhaseExecution
+import Formal.SHIGURE.Part7.LocalReconstruction.LedgerPhaseFiber
+import Formal.SHIGURE.Part7.LocalReconstruction.LedgerProjection
+import Formal.SHIGURE.Part7.LocalReconstruction.LedgerTests
+import Formal.SHIGURE.Part7.LocalReconstruction.LedgerWhole
 import Formal.SHIGURE.Part7.LocalReconstruction.LensReconstruction
 import Formal.SHIGURE.Part7.LocalReconstruction.LocalExamples
 import Formal.SHIGURE.Part7.LocalReconstruction.LocalMaps

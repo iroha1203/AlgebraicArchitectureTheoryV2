@@ -592,6 +592,7 @@ import Formal.SHIGURE.AxiomAudit.Part7TypedRules
 import Formal.SHIGURE.AxiomAudit.Part7FixedFamilies
 import Formal.SHIGURE.AxiomAudit.Part7Coverage
 import Formal.SHIGURE.AxiomAudit.Part7Repairs
+import Formal.SHIGURE.AxiomAudit.Part7Ledger
 
 /-! # SHIGURE kernel audit entry point
 
