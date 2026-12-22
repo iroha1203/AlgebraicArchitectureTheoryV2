@@ -7,7 +7,8 @@ import Formal.SHIGURE.Part7.LocalReconstruction.RelativeProblemSolutions
 
 The action on local rules is formed using just the typed graphs and the
 primitive formats at the two inputs. Its output component computes every
-record in a pushed solution, including records without a syntax tree.
+record read after a push in the original problem, including records
+without a syntax tree.
 If the record comes from a local expression, we can also compute the
 push by transporting that actual tree with all its parameters. This last
 calculation does not enter the equivalence of all solutions.
@@ -75,22 +76,5 @@ theorem moving_candidate (x : (A).Total) {a : U} (τ : x.base ⟶ a)
     (hc : (((D).total A).obj x).fiber.fst.fst.obj = c.eval) :
     (((D).total A).obj (push x τ)).fiber.fst.fst.obj = ((localAction H p d τ).candidate c).eval := by
   rw [(moving_push H p d models x τ).1, hc, RuleMap.eval_candidate]
-
-/-- Equation (22.4) over the primitive base reading, with the graph of the
-typed rule transport checked on the record of every pushed solution. -/
-theorem moving_solutions (N : Row.{b,h,i,j} U) :
-    let F := (D).reading A N.reading
-    F.IsEquivalence ∧
-      F ⋙ Grothendieck.forget ((D).family A N.reading) =
-        (A).projection ⋙ N.reading.functor ∧
-      ∃ η : (D).total A ≅ F ⋙ includeAlong ((D).evaluation A).family N.reading.inverse,
-        (∀ x, (η.hom.app x).base = N.reading.unitIso.hom.app x.base) ∧
-        ∀ (x : (A).Total) (a : U) (τ : x.base ⟶ a),
-          let c := ((D).total A).obj x
-          let y := ((D).total A).obj (push x τ)
-          y.fiber.fst.fst.obj = (localAction H p d τ).onData S.outputType c.fiber.fst.fst.obj := by
-  refine ⟨((D).equivalence A N.reading).isEquivalence_functor, (D).projection A N.reading,
-    (D).inputNames A N.reading, (D).inputNames_base A N.reading, ?_⟩
-  exact fun x _ τ => (moving_push H p d models x τ).1
 
 end SHIGURE.Reconstruction.Relative.Problem

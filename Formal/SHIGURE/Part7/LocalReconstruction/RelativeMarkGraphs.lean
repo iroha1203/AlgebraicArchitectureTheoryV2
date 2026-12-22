@@ -89,7 +89,7 @@ theorem moveMark_inverse (x : P.records a)
   dsimp only
   rw [← Category.assoc, (P.realizationMark τ).property.1, Category.id_comp]
 
-/-- Assembly of the two moved graphs recovers the native formula (20.2a). -/
+/-- Assembly recovers the transported mark supplied to the evaluation in (20.2a). -/
 theorem moveMark_assemble (x : P.Fixed a) :
     (Changes.identification _ _).symm (P.moveMark τ x.fst (Changes.identification _ _ x.iso)) =
       ((P.readFixed b).obj ((R.carry τ).obj ((P.assembleFixed a).obj x))).iso :=

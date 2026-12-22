@@ -11,8 +11,9 @@ the evaluation is specified, even for a moving rule.
 ## Implementation notes
 
 Use the specified pseudofunctors of records and models over the joint base in Setting
-22.4. Whiskering their structural comparisons gives Equation (20.2a). Independently
-selecting marks at each object would not ensure compatibility with a moving rule.
+22.4. Whiskering their structural comparisons transports the mark used in (20.2a).
+The equality of values also uses naturality of the evaluation. Choosing marks
+independently at each object would not ensure compatibility with a moving rule.
 -/
 
 noncomputable section
@@ -99,8 +100,9 @@ theorem boundary_formula {a b : U} (τ : a ⟶ b) (x : P.records a) :
         (P.modelReading.naturality τ).app ((R.endpoint.app a).obj
           ((P.record a).inverse.obj x)) := rfl
 
-/-- Equation (20.2a) as a commuting square. Composing with the given comparison of
-the input exposes the comparison of endpoints and the transported identification. -/
+/-- The square of endpoint identifications used as arguments in (20.2a). Composing
+with the given comparison of inputs exposes the comparison of endpoints and the
+transported identification. -/
 theorem carryIso_mark {a b : U} (τ : a ⟶ b) (c : R.changes.obj ⟨a⟩)
     (α : (R.endpoint.app a).obj c ≅ R.input a) :
     (R.carryIso τ c α).hom ≫ (R.mark τ).hom =

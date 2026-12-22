@@ -1,4 +1,5 @@
 import Formal.SHIGURE.Part7.LocalReconstruction.RelativeRecords
+import Formal.SHIGURE.Part7.LocalReconstruction.RelativeRecordAssembly
 import Formal.SHIGURE.Part7.LocalReconstruction.RelativeDiagrams
 import Formal.SHIGURE.Part7.LocalReconstruction.RelativeReconstruction
 
@@ -12,6 +13,7 @@ constructors apply to every category comparison of §22.2.
 
 ## Implementation notes
 
+Use exact record assembly to keep isomorphic parameters with different names distinct.
 Build the rows in Setting 22.4 before imposing a mark or testing an allowed value. A
 strict comparison supplies its own round-trip arrow in the criterion. For a general
 equivalence automatic invariance under all isomorphisms would be stronger than the
@@ -173,8 +175,7 @@ local instance : Groupoid.{z} ((d.view Q).rules.Data S.outputType) :=
 /-- From the raw Hom correspondence, the type and parameter labels and
 the declared rule tables. No comparison on solutions enters this row. -/
 def rules : Row (AdmissibleGroupoid R Q) :=
-  letI := d.isEquivalence Q F objects
-  ofEquivalence (d.restrict Q F objects).asEquivalence
+  ofEquivalence (d.records Q F objects)
 
 /-- The object entry is computed by the raw reading, including on records
 that have no generating rule expression. -/
@@ -185,6 +186,20 @@ theorem rules_data (x : AdmissibleGroupoid R Q) :
 /-- All declared comparison components are read by their given map. -/
 theorem rules_map {x y : AdmissibleGroupoid R Q} (f : x ⟶ y) :
     ((rules Q d F objects).reading.functor.map f).hom = F.map f.hom := rfl
+
+/-- A local record is assembled using the inverse label at its own name. -/
+theorem rules_inverse (x : AdmissibleGroupoid (d.view Q).rules (d.view Q).predicates) :
+    ((rules Q d F objects).reading.inverse.obj x).obj = (d.data S.outputType).symm x.obj := rfl
+
+/-- Every original admissible record and comparison is restored. -/
+theorem rules_read_assemble :
+    (rules Q d F objects).reading.functor ⋙ (rules Q d F objects).reading.inverse = 𝟭 _ :=
+  d.restrict_reverse Q F objects
+
+/-- Every local admissible record and comparison is restored. -/
+theorem rules_assemble_read :
+    (rules Q d F objects).reading.inverse ⋙ (rules Q d F objects).reading.functor = 𝟭 _ :=
+  d.reverse_restrict Q F objects
 
 end Rules
 
