@@ -64,6 +64,7 @@ def entries (d : Coverage names.Need names.Arrow) : Entries names where
   quantities := ⟨fun _ _ => (), fun _ _ => True, fun _ => True, fun _ _ => ()⟩
   context := ⟨composition, fun _ => inferInstanceAs (CommRing ℤ),
     fun _ => RingHom.id ℤ, fun _ _ => (0 : ℤ)⟩
+  extension := fun c => ⟨Bool × Bool, c⟩
   coverage := d
   ring := inferInstanceAs (CommRing ℤ)
   raw := charts
@@ -84,7 +85,7 @@ theorem entries_valid_iff (d : Coverage names.Need names.Arrow) :
         (entries d).Fails
       context := ⟨lawful, fun _ _ => rfl, fun _ _ _ => rfl, fun _ _ => rfl⟩
       coverage := hd
-      role := fun _ _ _ _ => rfl
+      role := fun _ => ⟨fun _ _ _ => rfl, fun _ _ _ => rfl⟩
       raw := charts_valid
       gluing := fun h => (Bool.false_ne_true h).elim
       realization := ⟨fun _ _ _ _ => trivial, fun _ _ _ => id, fun _ _ => id, fun _ _ => id,

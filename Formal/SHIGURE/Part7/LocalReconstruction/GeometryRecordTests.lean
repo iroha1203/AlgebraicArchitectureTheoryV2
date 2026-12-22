@@ -82,23 +82,89 @@ theorem role_pair (m : Mode) :
     ¬ Entries.Valid { (exampleRecord m ℤ).data with
       equations := { equations with role := fun _ => .derived } } true := by
   refine ⟨(exampleRecord m ℤ).valid, ?_, ?_⟩ <;> intro h <;>
-    cases h.role () () true trivial
+    cases (h.role ()).1 () true trivial
 
-/-- If only a symbolic witness is requested, any role is permitted. -/
-theorem witness_role (m : Mode) (r : Role) :
-    Entries.Valid { (exampleRecord m ℤ).data with
-      equations := { equations with role := fun _ => r }
-      coverage := { coverage ℤ with required := fun _ n => n = .witness () false } } true := by
+namespace Roles
+
+/-- Reassign the role without changing the term or detector inputs. -/
+def named (r : Role) : Equations laws := { equations with role := fun _ => r }
+
+/-- The two visibility tables differ only at the coordinate of the false Atom.
+Neither table requests any equation coordinate. -/
+def witnessOnly (b : Bool) : Coverage (names ℤ).Need (names ℤ).Arrow where
+  required _ n := n = .witness () false
+  visible _ n := n = .witness () false ∨ n = .context () ∨
+    (n = .equation () false ∧ b = true)
+  chosen d := d = cover
+
+/-- All visibility, face and root tests on the chosen diagram pass for either bit. -/
+theorem covered (b : Bool) :
+    (witnessOnly b).Valid arrows Declarations.Need.allowPair Declarations.Need.context := by
+  intro d h
+  change d = cover at h
+  subst d
+  exact ⟨(coverage_valid ℤ cover rfl).1, fun _ hn => Or.inl ⟨(), Or.inl hn⟩,
+    fun _ _ => Or.inr (Or.inl rfl)⟩
+
+/-- The bit for an unrequested coordinate is still subject to its role. -/
+theorem active_iff (r : Role) (b : Bool) :
+    ByRole.Active (named r) ((witnessOnly b).visible ()) ↔ (b = true → r = .required) := by
+  constructor
+  · exact fun h hb => h () false (Or.inr (Or.inr ⟨rfl, hb⟩))
+  · intro h i x p
+    rcases p with h' | h' | ⟨_, hb⟩
+    · cases h'
+    · cases h'
+    · exact h hb
+
+/-- A single visible witness and root have a unique typed preimage for any role. -/
+theorem typed (r : Role) :
+    ∃! p : ByRole (names ℤ) (named r), p.read = (witnessOnly false).visible () :=
+  (ByRole.active_iff _ _).mp ((active_iff _ _).mpr fun h => False.elim (Bool.false_ne_true h))
+
+/-- The positive equation observation for an optional law cannot come from any
+typed visibility profile, even in the presence of the corresponding witness. -/
+theorem untyped :
+    ¬ ∃ p : ByRole (names ℤ) (named .optional), p.read = (witnessOnly true).visible () := by
+  rintro ⟨p, h⟩
+  have q := (active_iff .optional true).mp (h ▸ p.active_read) rfl
+  cases q
+
+/-- Keep all other fields of the example, including the single cover. -/
+def entries (m : Mode) (r : Role) (b : Bool) : Entries (names ℤ) :=
+  { (exampleRecord m ℤ).data with equations := named r, coverage := witnessOnly b }
+
+/-- The full record is valid precisely when the same one-bit implication holds. -/
+theorem valid_iff (m : Mode) (r : Role) (b : Bool) :
+    (entries m r b).Valid true ↔ (b = true → r = .required) := by
+  refine ⟨fun h => (active_iff r b).mp (h.role ()).2, fun hb => ?_⟩
   refine { (exampleRecord m ℤ).valid with
     equations := ⟨equations_valid.unique, equations_valid.holds⟩
     sensors := ⟨sensors_valid.bits, sensors_valid.input⟩
     sound := (exampleRecord m ℤ).valid.sound
-    coverage := ?_
-    role := ?_ }
-  · intro d h
-    have p := coverage_valid ℤ d h
-    exact ⟨p.1, fun n _ => p.2.1 n trivial, p.2.2⟩
-  · intro c i x h
-    cases h
+    coverage := covered b
+    role := fun _ => ⟨?_, (active_iff r b).mpr hb⟩ }
+  intro i x h
+  cases h
+
+/-- Requiring just a witness allows any role. The visible equation bit
+distinguishes the required law from the two other roles. -/
+theorem witness_role (m : Mode) :
+    (∀ r, (entries m r false).Valid true) ∧
+      (entries m .required true).Valid true ∧
+      ¬ (entries m .optional true).Valid true ∧ ¬ (entries m .derived true).Valid true := by
+  refine ⟨fun r => (valid_iff _ _ _).mpr fun h => False.elim (Bool.false_ne_true h),
+    (valid_iff _ _ _).mpr fun _ => rfl, ?_, ?_⟩ <;> intro h <;>
+    cases (valid_iff _ _ _).mp h rfl
+
+/-- The domain test itself succeeds and fails on the same carrier, role and witness. -/
+theorem active_pair :
+    ByRole.Active (named .derived) ((witnessOnly false).visible ()) ∧
+      ¬ ByRole.Active (named .derived) ((witnessOnly true).visible ()) := by
+  refine ⟨(active_iff _ _).mpr fun h => False.elim (Bool.false_ne_true h), ?_⟩
+  intro h
+  cases (active_iff _ _).mp h rfl
+
+end Roles
 
 end SHIGURE.Reconstruction.Geometry.Examples

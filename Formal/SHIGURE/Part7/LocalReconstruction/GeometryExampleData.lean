@@ -209,8 +209,8 @@ theorem extend (R : Type) [CommRing R] : (raw R).Extends (raw_valid R) cover := 
 def exampleRecord (m : Mode) (R : Type) [CommRing R] : Record m true Unit where
   names := names R
   data :=
-    ⟨base, operations, equations, sensors, quantities, context R, coverage R,
-      inferInstanceAs (CommRing R), raw R, realization⟩
+    ⟨base, operations, equations, sensors, quantities, context R, (fun _ => ⟨Bool, false⟩),
+      coverage R, inferInstanceAs (CommRing R), raw R, realization⟩
   valid :=
     { base := base_valid
       operations := operations_valid
@@ -219,7 +219,7 @@ def exampleRecord (m : Mode) (R : Type) [CommRing R] : Record m true Unit where
       sound := fun _ _ d _ h => False.elim (Circuit.Code.reject_never d h)
       context := context_valid R
       coverage := coverage_valid R
-      role := fun _ _ _ _ => rfl
+      role := fun _ => ⟨fun _ _ _ => rfl, fun _ _ _ => rfl⟩
       raw := raw_valid R
       gluing := by
         intro _ d hd

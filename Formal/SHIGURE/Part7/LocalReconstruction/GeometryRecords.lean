@@ -1,4 +1,5 @@
-import Formal.SHIGURE.Part7.LocalReconstruction.GeometryDeclarations
+import Formal.SHIGURE.Part7.LocalReconstruction.GeometryRoleQueries
+import Formal.SHIGURE.Part7.LocalReconstruction.GeometryContextFields
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryBase
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryContext
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryRawMaps
@@ -45,6 +46,8 @@ structure Entries {L : Type u} (D : Declarations.{u,v} L) where
   quantities : Quantities D.Object D.law
   /-- The context operations, observable rings and readouts. -/
   context : Context D.Reading D.Arrow D.Obs
+  /-- The additional type and point of every context, independent of its realization. -/
+  extension : D.Ctx → Selection.{u}
   /-- Required and visible readings and designated overlap diagrams. -/
   coverage : Coverage D.Need D.Arrow
   /-- The coefficient ring. -/
@@ -57,6 +60,16 @@ structure Entries {L : Type u} (D : Declarations.{u,v} L) where
 namespace Entries
 
 variable {L : Type u} {D : Declarations.{u,v} L}
+
+/-- The original primitive context, built from separate carrier, point and predicate rows. -/
+def fields (a : Entries D) (c : D.Ctx) : ContextFields D.Atom :=
+  ⟨D.real.Support c, D.real.Axis c, D.real.Observable c,
+    a.realization.supports c, a.realization.axes c, a.realization.observables c, a.extension c⟩
+
+/-- Every extension query is answered from the independent pair of type and point. -/
+theorem extension_iff (a : Entries D) (c : D.Ctx) (w : Selection.{u}) :
+    (a.fields c).answer (.extension w.Carrier w.value) ↔ w = a.extension c :=
+  (a.fields c).extension_iff w
 
 /-- A failure has a witness among the actual context and Atom coordinates.
 This predicate has no independent local bit. -/
@@ -86,9 +99,10 @@ structure Valid (a : Entries D) (glue : Bool) : Prop where
   /-- The designated covers meet their stated conditions. -/
   coverage : a.coverage.Valid a.context.compose Declarations.Need.allowPair
     Declarations.Need.context
-  /-- Only coordinates of required laws can be demanded as equation coordinates.
-  Witness requirements have their own independent domain. -/
-  role : ∀ c i x, a.coverage.required c (.equation i x) → a.equations.role i = .required
+  /-- Both requirements and visibility retain exactly the declared coordinate domains,
+  even for unrequired readings and for contexts outside the chosen covers. -/
+  role : ∀ c, ByRole.Active a.equations (a.coverage.required c) ∧
+    ByRole.Active a.equations (a.coverage.visible c)
   /-- Substitution and stability on raw relation generators. -/
   raw : letI := a.ring
         a.raw.Valid a.context.compose
@@ -97,6 +111,15 @@ structure Valid (a : Entries D) (glue : Bool) : Prop where
            glue = true → ∀ d, a.coverage.chosen d → a.raw.Extends raw d
   /-- The three actions and their reading conditions. -/
   realization : a.realization.Valid a.context.compose a.base.member
+
+/-- The role condition is exactly unique recovery of both sets of primitive fields
+at every context. The two tables need not make the same choices. -/
+theorem role_iff (a : Entries D) :
+    (∀ c, ByRole.Active a.equations (a.coverage.required c) ∧
+      ByRole.Active a.equations (a.coverage.visible c)) ↔
+    ∀ c, (∃! p : ByRole D a.equations, p.read = a.coverage.required c) ∧
+      ∃! p : ByRole D a.equations, p.read = a.coverage.visible c := by
+  simp only [ByRole.active_iff]
 
 /-- The polynomial table type depends on the ring actually recovered at the previous stage. -/
 def polynomialRows (D : Declarations.{u,v} L) :
@@ -108,15 +131,27 @@ def rows (D : Declarations.{u,v} L) : Rows (Entries D) :=
   let core := ((Base.entries D.Source D.Atom).pair (Operations.entries D.Atom D.Op)).pair
     ((Equations.entries D.law).pair ((Sensors.rows D.Atom D.law).pair
       (Quantities.rows D.Object D.law)))
-  let site := (Context.entries D.Reading D.Arrow D.Obs).pair (Coverage.separated D.Need D.Arrow)
+  let site := (Context.entries D.Reading D.Arrow D.Obs).pair
+    ((Rows.family fun _ : D.Ctx => Selection.rows.{u}).pair (Coverage.separated D.Need D.Arrow))
   (core.pair (site.pair ((polynomialRows D).pair
     (Realization.entries D.Atom D.Arrow D.real)))).pack
     { toFun := fun p => ⟨p.1.1.1, p.1.1.2, p.1.2.1, p.1.2.2.1, p.1.2.2.2, p.2.1.1,
-        p.2.1.2, p.2.2.1.1, p.2.2.1.2, p.2.2.2⟩
+        p.2.1.2.1, p.2.1.2.2, p.2.2.1.1, p.2.2.1.2, p.2.2.2⟩
       invFun := fun a => (((a.base, a.operations), (a.equations, a.sensors, a.quantities)),
-        (a.context, a.coverage), ⟨a.ring, a.raw⟩, a.realization)
+        (a.context, a.extension, a.coverage), ⟨a.ring, a.raw⟩, a.realization)
       left_inv := fun _ => rfl
       right_inv := fun _ => rfl }
+
+/-- At any candidate context the recovered value is the one supplied by the
+corresponding extension tables, independent of every other field. -/
+theorem extension_slot (t : (rows D).Data) (c : D.Ctx) :
+    ((rows D).assemble t).extension c = Selection.rows.assemble (t.2.1.2.1 c) := rfl
+
+/-- The support test on a recovered context uses the actual selected family. -/
+theorem Valid.support {a : Entries D} {glue : Bool} (h : a.Valid glue)
+    (c : D.Ctx) (x : (a.fields c).Support) (b : D.Atom)
+    (p : (a.fields c).supports x b) : a.base.member b :=
+  h.realization.selected c x b p
 
 end Entries
 
