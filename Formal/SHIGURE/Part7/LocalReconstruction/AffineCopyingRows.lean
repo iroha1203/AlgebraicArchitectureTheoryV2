@@ -91,19 +91,21 @@ theorem all_functions_iff (R : Type u) [CommRing R] :
   refine Iff.trans (forall_congr' fun X => forall_congr' fun Y => ?_) (CopyingRows.all_functions_iff R)
   exact Equiv.comp_bijective _ (graphs R X Y)
 
-/-- Restriction on the algebra graphs themselves, using the retained tests. -/
+/-- Restrict the singleton answers to the retained tests and recover every
+finite part from them. Naturality uses the same arrow with the new base map. -/
 def pull (g : R →+* S) (d : SheafGraph (carrier R X) (carrier R Y)) :
     SheafGraph (carrier S X) (carrier S Y) :=
-  SheafGraph.read ((DenseTests.res (base (CommRingCat.ofHom g)) (topology _) (topology _)).map
-    (SheafGraph.assemble d))
+  ⟨MapTable.read (fun U => SheafGraph.value d ((base (CommRingCat.ofHom g)).op.obj U)), by
+    intro U V i x
+    rw [MapTable.apply_read, MapTable.apply_read]
+    exact SheafGraph.naturality d ((base (CommRingCat.ofHom g)).op.map i) x⟩
 
 /-- Evaluation after changing the structural map uses the original algebra graph. -/
 theorem pull_value (g : R →+* S) (d : SheafGraph (carrier R X) (carrier R Y))
     (U : (Site (CommRingCat.of S))ᵒᵖ) (a : (carrier S X).val.obj U) :
     SheafGraph.value (pull g d) U a =
-      SheafGraph.value d ((base (CommRingCat.ofHom g)).op.obj U) a := by
-  rw [pull, SheafGraph.value_read]
-  rfl
+      SheafGraph.value d ((base (CommRingCat.ofHom g)).op.obj U) a :=
+  MapTable.apply_read _ _ _
 
 /-- Changing a structural morphism by an equality leaves the output on that scheme unchanged. -/
 theorem value_congr (d : SheafGraph (CopyingRows.Split R X) (CopyingRows.Split R Y))
