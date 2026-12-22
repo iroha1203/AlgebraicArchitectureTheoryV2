@@ -79,9 +79,7 @@ private theorem scalar {f : R} (B : Frame (P.change (Localization.Away f)))
     (L : Equation.Graph B.free D.free) :
     PreservesScalars (A := Q.Coord) (B := P.Coord) f (B.onSections D L) := by
   intro r
-  rw [← D.chartSections_coord, ← B.chartSections_coord, Frame.onSections_apply,
-    Presentation.mapCoord_scalar, Presentation.mapCoord_scalar,
-    D.coord.commutes, B.coord.commutes, L.pull.commutes]
+  rw [Frame.onSections_scalar (P := P) (Q := Q) (f := f) B D L r]
 
 /-- Every chart operation satisfies the coefficient test by polynomial evaluation. -/
 theorem maps_preserve (L : C.Family) (i : C.opens) :

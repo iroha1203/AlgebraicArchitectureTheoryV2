@@ -156,8 +156,9 @@ theorem coincident (C : Cover (origin R) (origin R)) :
     C.sheafEquiv (C.equiv (retain R 0).restricted) =
       C.sheafEquiv (C.equiv (retain R (𝟙 _)).restricted) := rfl
 
-/-- A finite free cover exists even here. On any such cover every compatible
-family determines exactly one actual map of quotient algebra sheaves. -/
+/-- There is a finite free cover on which each compatible family determines
+exactly one map of quotient algebra sheaves. For an arbitrary cover the
+corresponding uniqueness and existence statement is `Cover.glue`. -/
 theorem genuine_gluing [Nontrivial R] :
     IsEmpty (Frame (origin R)) ∧ ∃ C : Cover (origin R) (origin R),
       ∀ L : C.Family, C.Compatible L →
