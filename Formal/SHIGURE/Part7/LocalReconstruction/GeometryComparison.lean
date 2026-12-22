@@ -159,7 +159,7 @@ theorem assoc (a : Components X Y) (b : Components Y Z) (c : Components Z W) :
 end Components
 
 /-- The full category of comparisons of the selected convention, including noninvertible maps. -/
-instance recordCategory : Category.{max u v} (Record.{u,v} m glue L) where
+instance Components.recordCategory : Category.{max u v} (Record.{u,v} m glue L) where
   Hom X Y := {a : Components X Y // a.Valid}
   id X := ⟨Components.identity X, Components.valid_id X⟩
   comp a b := ⟨a.val.comp b.val, a.property.comp b.property⟩
