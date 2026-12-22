@@ -1,4 +1,4 @@
-import Formal.SHIGURE.Part7.LocalReconstruction.GeometryClassRecovery
+import Formal.SHIGURE.Part7.LocalReconstruction.GeometryClassMaps
 import Formal.SHIGURE.Part7.LocalReconstruction.GeometryRefinedRecovery
 
 /-! # Intersection names on quotient comparisons (Example 22.2b)
@@ -20,27 +20,6 @@ universe u v
 namespace SHIGURE.Reconstruction.Geometry
 
 open CategoryTheory
-
-/-- For the quotient in Example 22.2b, the principal graph of a class determines
-its assembled comparison at the two recovered endpoints. The endpoint equalities
-come from the object tables of the given presentation. -/
-theorem ChoiceTables.erase_classes_read {C : Type u} [Category.{v} C]
-    (Q : ChoiceTables C) (P : TablePresentation C) {X Y : C} (f : X ⟶ Y)
-    (c : (Q.tables P).Arrows (P.read X) (P.read Y))
-    (h : (Q.tables P).erase (P.read X) (P.read Y) c = P.homEquiv X Y f) :
-    Q.native.erase _ _ (Q.classes P (P.read X) (P.read Y) c) =
-      eqToHom (P.realize_read X) ≫ f ≫ eqToHom (P.realize_read Y).symm := by
-  rw [Q.erase_classes, h]
-  exact ReadingFunctor.map P.fullyFaithful P.read P.realize_read f
-
-/-- On the actual quotient isomorphism the erased comparison is the
-original morphism transported along the two object recovery equalities. -/
-theorem ChoiceTables.assemble_read_class {C : Type u} [Category.{v} C]
-    (Q : ChoiceTables C) (P : TablePresentation C) {X Y : C} (f : X ⟶ Y) :
-    Q.native.erase _ _
-      (Q.classes P (P.read X) (P.read Y) (Q.classEquiv P X Y f)) =
-        eqToHom (P.realize_read X) ≫ f ≫ eqToHom (P.realize_read Y).symm :=
-  Q.erase_classes_read P f _ ((Q.class_iff P X Y f _).2 rfl)
 
 /-- The quotient of Example 22.2b leaves the test for fullness of any subsequent
 functor unchanged, since each principal object has the same name on the quotient. -/
