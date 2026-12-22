@@ -146,12 +146,14 @@ import Formal.SHIGURE.Part7.FiniteDetermination.RootLocalization
 import Formal.SHIGURE.Part7.FiniteDetermination.RootReading
 import Formal.SHIGURE.Part7.FiniteDetermination.RootTests
 import Formal.SHIGURE.Part7.FiniteDetermination.UnaryPowers
+import Formal.SHIGURE.Part7.LocalReconstruction.AffineAssemblySquares
 import Formal.SHIGURE.Part7.LocalReconstruction.AffineCopying
 import Formal.SHIGURE.Part7.LocalReconstruction.AffineCopyingChange
 import Formal.SHIGURE.Part7.LocalReconstruction.AffineCopyingRows
 import Formal.SHIGURE.Part7.LocalReconstruction.AffineEqualizerExamples
 import Formal.SHIGURE.Part7.LocalReconstruction.AffineRowDetection
 import Formal.SHIGURE.Part7.LocalReconstruction.AffineTestChange
+import Formal.SHIGURE.Part7.LocalReconstruction.AffineTestCoherence
 import Formal.SHIGURE.Part7.LocalReconstruction.AffineTestReconstruction
 import Formal.SHIGURE.Part7.LocalReconstruction.AffineTestRestrictions
 import Formal.SHIGURE.Part7.LocalReconstruction.AffineTestSite

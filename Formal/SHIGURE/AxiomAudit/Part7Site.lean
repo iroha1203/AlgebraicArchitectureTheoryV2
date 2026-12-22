@@ -1,10 +1,12 @@
 import Formal.SHIGURE.AssertStandardAxioms
+import Formal.SHIGURE.Part7.LocalReconstruction.AffineAssemblySquares
 import Formal.SHIGURE.Part7.LocalReconstruction.AffineCopying
 import Formal.SHIGURE.Part7.LocalReconstruction.AffineCopyingChange
 import Formal.SHIGURE.Part7.LocalReconstruction.AffineCopyingRows
 import Formal.SHIGURE.Part7.LocalReconstruction.AffineEqualizerExamples
 import Formal.SHIGURE.Part7.LocalReconstruction.AffineRowDetection
 import Formal.SHIGURE.Part7.LocalReconstruction.AffineTestChange
+import Formal.SHIGURE.Part7.LocalReconstruction.AffineTestCoherence
 import Formal.SHIGURE.Part7.LocalReconstruction.AffineTestReconstruction
 import Formal.SHIGURE.Part7.LocalReconstruction.AffineTestRestrictions
 import Formal.SHIGURE.Part7.LocalReconstruction.AffineTestSite
@@ -29,6 +31,13 @@ theorem check_empty_cover :
   ⟨zero_cover, integer_not_cover⟩
 
 #shigure_assert_standard_axioms_of [
+  SHIGURE.Reconstruction.AffineTests.assemblySquare_app,
+  SHIGURE.Reconstruction.AffineTests.assemblySquare_counit,
+  SHIGURE.Reconstruction.AffineTests.assemblySquare_unit,
+  SHIGURE.Reconstruction.AffineTests.readingSquare_id,
+  SHIGURE.Reconstruction.AffineTests.assemblySquare_id,
+  SHIGURE.Reconstruction.AffineTests.readingSquare_comp,
+  SHIGURE.Reconstruction.AffineTests.assemblySquare_comp,
   SHIGURE.Reconstruction.AffineTests.extendedTables,
   SHIGURE.Reconstruction.AffineTests.copying,
   SHIGURE.Reconstruction.AffineTests.CopyingModels,
@@ -104,6 +113,23 @@ theorem check_empty_cover :
   SHIGURE.Reconstruction.AffineTests.reading_pull,
   SHIGURE.Reconstruction.AffineTests.pull_sections,
   SHIGURE.Reconstruction.AffineTests.pull_value,
+  SHIGURE.Reconstruction.AffineTests.scheme_change_id,
+  SHIGURE.Reconstruction.AffineTests.scheme_change_comp,
+  SHIGURE.Reconstruction.AffineTests.pull_assembly,
+  SHIGURE.Reconstruction.AffineTests.readTests_id,
+  SHIGURE.Reconstruction.AffineTests.pull_assembly_id,
+  SHIGURE.Reconstruction.AffineTests.readTests_comp,
+  SHIGURE.Reconstruction.AffineTests.pull_assembly_comp,
+  SHIGURE.Reconstruction.AffineTests.law_reading_id,
+  SHIGURE.Reconstruction.AffineTests.pullLaws_assembly_id,
+  SHIGURE.Reconstruction.AffineTests.law_reading_comp,
+  SHIGURE.Reconstruction.AffineTests.pullLaws_assembly_comp,
+  SHIGURE.Reconstruction.AffineTests.copying_change_id,
+  SHIGURE.Reconstruction.AffineTests.copying_change_comp,
+  SHIGURE.Reconstruction.AffineTests.copying_reading_id,
+  SHIGURE.Reconstruction.AffineTests.pullCopying_assembly_id,
+  SHIGURE.Reconstruction.AffineTests.copying_reading_comp,
+  SHIGURE.Reconstruction.AffineTests.pullCopying_assembly_comp,
   SHIGURE.Reconstruction.AffineTests.AlgebraCarrier,
   SHIGURE.Reconstruction.AffineTests.carrierEquiv,
   SHIGURE.Reconstruction.AffineTests.membershipEquiv,
