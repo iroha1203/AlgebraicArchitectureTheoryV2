@@ -157,6 +157,11 @@ import Formal.SHIGURE.Part7.LocalReconstruction.AffineTestCoherence
 import Formal.SHIGURE.Part7.LocalReconstruction.AffineTestReconstruction
 import Formal.SHIGURE.Part7.LocalReconstruction.AffineTestRestrictions
 import Formal.SHIGURE.Part7.LocalReconstruction.AffineTestSite
+import Formal.SHIGURE.Part7.LocalReconstruction.BusyCoefficients
+import Formal.SHIGURE.Part7.LocalReconstruction.BusyGraphs
+import Formal.SHIGURE.Part7.LocalReconstruction.BusyOperations
+import Formal.SHIGURE.Part7.LocalReconstruction.BusyReconstruction
+import Formal.SHIGURE.Part7.LocalReconstruction.BusyWitnesses
 import Formal.SHIGURE.Part7.LocalReconstruction.ConstantValues
 import Formal.SHIGURE.Part7.LocalReconstruction.CopyingHom
 import Formal.SHIGURE.Part7.LocalReconstruction.CopyingHomChange
@@ -235,6 +240,7 @@ import Formal.SHIGURE.Part7.LocalReconstruction.PolynomialCycles
 import Formal.SHIGURE.Part7.LocalReconstruction.PolynomialDegreeRestrictions
 import Formal.SHIGURE.Part7.LocalReconstruction.PolynomialDegrees
 import Formal.SHIGURE.Part7.LocalReconstruction.PolynomialGraphs
+import Formal.SHIGURE.Part7.LocalReconstruction.PolynomialIdeals
 import Formal.SHIGURE.Part7.LocalReconstruction.PolynomialModelCategory
 import Formal.SHIGURE.Part7.LocalReconstruction.PolynomialModelMaps
 import Formal.SHIGURE.Part7.LocalReconstruction.PolynomialModelRestrictions
@@ -247,6 +253,17 @@ import Formal.SHIGURE.Part7.LocalReconstruction.PrimitiveTables
 import Formal.SHIGURE.Part7.LocalReconstruction.PrincipalEqualizer
 import Formal.SHIGURE.Part7.LocalReconstruction.PrincipalTestCover
 import Formal.SHIGURE.Part7.LocalReconstruction.ProtocolReconstruction
+import Formal.SHIGURE.Part7.LocalReconstruction.QuotientBaseChange
+import Formal.SHIGURE.Part7.LocalReconstruction.QuotientCoefficients
+import Formal.SHIGURE.Part7.LocalReconstruction.QuotientCoherence
+import Formal.SHIGURE.Part7.LocalReconstruction.QuotientComposition
+import Formal.SHIGURE.Part7.LocalReconstruction.QuotientDiagrams
+import Formal.SHIGURE.Part7.LocalReconstruction.QuotientExamples
+import Formal.SHIGURE.Part7.LocalReconstruction.QuotientGraphs
+import Formal.SHIGURE.Part7.LocalReconstruction.QuotientLinear
+import Formal.SHIGURE.Part7.LocalReconstruction.QuotientMaps
+import Formal.SHIGURE.Part7.LocalReconstruction.QuotientTransitions
+import Formal.SHIGURE.Part7.LocalReconstruction.QuotientWitnesses
 import Formal.SHIGURE.Part7.LocalReconstruction.ReadingCoherence
 import Formal.SHIGURE.Part7.LocalReconstruction.ReadingComparisons
 import Formal.SHIGURE.Part7.LocalReconstruction.ReadingFunctor
