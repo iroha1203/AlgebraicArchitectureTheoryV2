@@ -8,9 +8,9 @@ import Formal.SHIGURE.Part7.LocalReconstruction.SheafCarriers
 
 The agreement equations use the very same ring maps constructed from the
 variable images. Matching families form a subring, so gluing along the
-specified overlaps is computed even when a separate ring at the root
-is absent from a presentation. If the root is required to represent the
-matching families, the unique extension test gives a ring isomorphism.
+specified overlaps can be computed before testing the map from the
+already specified root ring. When the presentation requires the root to
+represent matching families, unique extension gives a ring isomorphism.
 The sheaf condition on any supplied site is the matching-family test of
 Theorem 22.2a, applied to the recovered diagram.
 -/

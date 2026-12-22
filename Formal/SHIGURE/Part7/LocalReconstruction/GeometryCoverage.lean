@@ -9,7 +9,9 @@ overlaps and the actual arrows between them. A membership table selects
 such diagrams. Selection is tested on the primitive composition table.
 In particular a cone with the right vertices and the wrong arrows fails.
 The requirement type can distinguish support, equations, witnesses, axes
-and context visibility. Coverage tests every required point at the root.
+and context visibility. Only the equation and witness roles may be
+discharged on a pair. Each pair must make its root context visible.
+The extra universal condition for ordered contexts is imposed separately.
 -/
 
 noncomputable section
@@ -151,7 +153,7 @@ end Cover
 structure Coverage (N : Type u) {C : Type u} (E : C → C → Type u) where
   /-- Required readings at a root. -/
   required : C → N → Prop
-  /-- Visibility at a particular piece. -/
+  /-- Visibility at a piece or an overlap. -/
   visible : C → N → Prop
   /-- Which diagrams are selected. -/
   chosen : Cover E → Prop
@@ -161,9 +163,12 @@ namespace Coverage
 variable {N C : Type u} {E : C → C → Type u}
 
 /-- The actual coverage condition, independent of any reconstructed sheaf. -/
-def Valid (d : Coverage N E) (s : Composition E) : Prop :=
+def Valid (d : Coverage N E) (s : Composition E) (allowPair : N → Prop)
+    (context : C → N) : Prop :=
   ∀ p, d.chosen p → p.Valid s ∧
-    ∀ n, d.required p.root n → ∃ i, d.visible (p.piece i) n
+    (∀ n, d.required p.root n → (∃ i, d.visible (p.piece i) n) ∨
+      (allowPair n ∧ ∃ i j, d.visible (p.pair i j) n)) ∧
+    ∀ i j, d.visible (p.pair i j) (context p.root)
 
 /-- Arbitrary sets of candidate diagrams are tabulated before the conditions are checked. -/
 def entries (N : Type u) (E : C → C → Type u) : Rows (Coverage N E) :=
@@ -176,8 +181,9 @@ def entries (N : Type u) (E : C → C → Type u) : Rows (Coverage N E) :=
       right_inv := fun _ => rfl }
 
 /-- Exact reconstruction on all names and all actual overlap arrows. -/
-def rows (N : Type u) (s : Composition E) : Rows {d : Coverage N E // d.Valid s} :=
-  (entries N E).check (fun d => d.Valid s)
+def rows (N : Type u) (s : Composition E) (allowPair : N → Prop) (context : C → N) :
+    Rows {d : Coverage N E // d.Valid s allowPair context} :=
+  (entries N E).check (fun d => d.Valid s allowPair context)
 
 end Coverage
 

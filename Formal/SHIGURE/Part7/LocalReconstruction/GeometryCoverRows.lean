@@ -116,11 +116,15 @@ theorem selected (t : (separated N E).Data) (z : (Cover.rows E).Data) :
   rw [Equiv.symm_apply_apply]
 
 /-- The exact validity condition on the independent point answers. -/
-theorem valid_iff (t : (separated N E).Data) (s : Composition E) :
-    ((separated N E).assemble t).Valid s ↔
+theorem valid_iff (t : (separated N E).Data) (s : Composition E)
+    (allowPair : N → Prop) (context : C → N) :
+    ((separated N E).assemble t).Valid s allowPair context ↔
       ∀ z : (Cover.rows E).Data, t.2.2.value z →
         let d := (Cover.rows E).assemble z
-        d.Valid s ∧ ∀ n, t.1.value (d.root, n) → ∃ i, t.2.1.value (d.piece i, n) := by
+        d.Valid s ∧
+          (∀ n, t.1.value (d.root, n) → (∃ i, t.2.1.value (d.piece i, n)) ∨
+            (allowPair n ∧ ∃ i j, t.2.1.value (d.pair i j, n))) ∧
+          ∀ i j, t.2.1.value (d.pair i j, context d.root) := by
   constructor
   · intro h z hz
     exact h _ ((selected t z).mpr hz)
@@ -129,9 +133,11 @@ theorem valid_iff (t : (separated N E).Data) (s : Composition E) :
     exact h z ((selected t z).mp hd)
 
 /-- These checked tables and those used in the complete record are interchangeable. -/
-def separatedEquiv (N : Type u) (s : Composition E) :
-    ((separated N E).check (fun d => d.Valid s)).Data ≃ (rows N s).Data :=
-  (Rows.assemble _).trans (rows N s).assemble.symm
+def separatedEquiv (N : Type u) (s : Composition E) (allowPair : N → Prop)
+    (context : C → N) :
+    ((separated N E).check (fun d => d.Valid s allowPair context)).Data ≃
+      (rows N s allowPair context).Data :=
+  (Rows.assemble _).trans (rows N s allowPair context).assemble.symm
 
 end Coverage
 

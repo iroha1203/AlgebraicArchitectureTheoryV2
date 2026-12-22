@@ -118,6 +118,19 @@ inductive Need (a : Declarations.{u,v} L) : Type u
   /-- Visibility of a context. -/
   | context (i : a.Ctx)
 
+/-- Only equation coordinates and symbolic witnesses can be discharged on an overlap. -/
+def Need.allowPair {a : Declarations.{u,v} L} : a.Need → Prop
+  | .equation _ _ | .witness _ _ => True
+  | .support _ | .axis _ | .context _ => False
+
+/-- The role test is completely determined by the name of the primitive requirement. -/
+theorem Need.allowPair_iff {a : Declarations.{u,v} L} (n : a.Need) :
+    n.allowPair ↔ ∃ i x, n = .equation i x ∨ n = .witness i x := by
+  cases n with
+  | equation i x => exact iff_of_true trivial ⟨i, x, Or.inl rfl⟩
+  | witness i x => exact iff_of_true trivial ⟨i, x, Or.inr rfl⟩
+  | _ => simp [allowPair]
+
 end Declarations
 
 end SHIGURE.Reconstruction.Geometry
