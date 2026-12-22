@@ -588,6 +588,7 @@ import Formal.SHIGURE.AxiomAudit.Part7GeometryRecords
 import Formal.SHIGURE.AxiomAudit.Part7GeometryArrows
 import Formal.SHIGURE.AxiomAudit.Part7Geometry
 import Formal.SHIGURE.AxiomAudit.Part7FamilyBase
+import Formal.SHIGURE.AxiomAudit.Part7TypedRules
 
 /-! # SHIGURE kernel audit entry point
 
