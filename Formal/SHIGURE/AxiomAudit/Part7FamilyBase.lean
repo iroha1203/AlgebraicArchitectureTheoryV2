@@ -9,6 +9,7 @@ import Formal.SHIGURE.Part7.LocalReconstruction.RelativeContextSolutions
 import Formal.SHIGURE.Part7.LocalReconstruction.RelativeContextTables
 import Formal.SHIGURE.Part7.LocalReconstruction.RelativeDiagramGraphs
 import Formal.SHIGURE.Part7.LocalReconstruction.RelativeExamples
+import Formal.SHIGURE.Part7.LocalReconstruction.RelativeFamilyExamples
 import Formal.SHIGURE.Part7.LocalReconstruction.RelativeFamilyMap
 import Formal.SHIGURE.Part7.LocalReconstruction.RelativeFamilyTables
 import Formal.SHIGURE.Part7.LocalReconstruction.RelativeFamilyTransport
@@ -43,6 +44,14 @@ theorem check_compositor :
       (fun _ _ f => M.map f.toLoc)
       (fun a => M.mapId ⟨a⟩, fun _ _ _ f g => N.mapComp f.toLoc g.toLoc) :=
   Reconstruction.Relative.Examples.mismatched_coefficients_not_valid
+
+open Reconstruction.Relative.FamilyExamples
+
+/-- Changing only one of the two inverse pairs violates the connecting comparison. -/
+theorem check_fixed_naturality :
+    NaturalEntries family family (entries (fun _ => false)) ∧
+      ¬ NaturalEntries family family (entries id) :=
+  natural_check
 
 #shigure_assert_standard_axioms_of [
   SHIGURE.Reconstruction.Relative.Examples.twisted_coefficients_valid,
@@ -119,6 +128,16 @@ theorem check_compositor :
   SHIGURE.Reconstruction.Relative.Examples.renamed_parameter,
   SHIGURE.Reconstruction.Relative.Examples.moving_map,
   SHIGURE.Reconstruction.Relative.Examples.expansion_needed,
+  SHIGURE.Reconstruction.Relative.FamilyExamples.Index,
+  SHIGURE.Reconstruction.Relative.FamilyExamples.family,
+  SHIGURE.Reconstruction.Relative.FamilyExamples.maps,
+  SHIGURE.Reconstruction.Relative.FamilyExamples.proposed,
+  SHIGURE.Reconstruction.Relative.FamilyExamples.functor_check,
+  SHIGURE.Reconstruction.Relative.FamilyExamples.permutation,
+  SHIGURE.Reconstruction.Relative.FamilyExamples.entries,
+  SHIGURE.Reconstruction.Relative.FamilyExamples.natural_check,
+  SHIGURE.Reconstruction.Relative.FamilyExamples.distinct_of_equivalence,
+  SHIGURE.Reconstruction.Relative.FamilyExamples.presentation_check,
   SHIGURE.Reconstruction.Relative.FamilyMap.component,
   SHIGURE.Reconstruction.Relative.FamilyMap.unit,
   SHIGURE.Reconstruction.Relative.FamilyMap.composition,
@@ -199,6 +218,7 @@ theorem check_compositor :
   SHIGURE.Reconstruction.Relative.Marked.restore,
   SHIGURE.Reconstruction.Relative.Marked.recover,
   SHIGURE.Reconstruction.Relative.Marked.equivalence,
+  SHIGURE.Reconstruction.Relative.Presentation.discrete_pullback,
   SHIGURE.Reconstruction.Relative.Presentation.total_push_eq,
   SHIGURE.Reconstruction.Relative.Presentation.total,
   SHIGURE.Reconstruction.Relative.Presentation.total_projection,

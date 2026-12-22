@@ -469,6 +469,7 @@ import Formal.SHIGURE.Part7.LocalReconstruction.RelativeDiagrams
 import Formal.SHIGURE.Part7.LocalReconstruction.RelativeEntryFields
 import Formal.SHIGURE.Part7.LocalReconstruction.RelativeEvaluations
 import Formal.SHIGURE.Part7.LocalReconstruction.RelativeExamples
+import Formal.SHIGURE.Part7.LocalReconstruction.RelativeFamilyExamples
 import Formal.SHIGURE.Part7.LocalReconstruction.RelativeFamilyMap
 import Formal.SHIGURE.Part7.LocalReconstruction.RelativeFamilyTables
 import Formal.SHIGURE.Part7.LocalReconstruction.RelativeFamilyTransport
