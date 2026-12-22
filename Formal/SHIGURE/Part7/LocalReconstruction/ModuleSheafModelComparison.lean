@@ -53,17 +53,17 @@ def modelRebaseComparison {a c : X ⟶ Spec (CommRingCat.of k)} (h : a = c) :
   subst c
   exact Iso.refl _
 
-/-- The comparison for equal base maps recovers every structure map
-after applying the forgetful comparison from Definition 6.1. -/
-@[reassoc]
+/-- The base comparison remains invisible after postcomposition with
+any underlying structure map out of the given realization. -/
 theorem model_rebase_comparison_map {a c : X ⟶ Spec (CommRingCat.of k)} (h : a = c)
-    (A : Models P n a) {M : SchemeRealization P n a} (m : (modelAssembly P n a).obj A ⟶ M) :
+    (A : Models P n a) {M : SchemeRealization P n a} (m : (modelAssembly P n a).obj A ⟶ M)
+    {K : SchemeTensorStructure X σ} (g : M.obj ⟶ K) :
     ((modelRebaseComparison P n h).hom.app A).hom ≫
       ((schemeRealizationBaseMapCongr P n h).functor.map m).hom ≫
-      (schemeRealizationBaseMapCongrForgetIso P n h).hom.app M = m.hom := by
+      (schemeRealizationBaseMapCongrForgetIso P n h).hom.app M ≫ g = m.hom ≫ g := by
   subst c
-  change 𝟙 _ ≫ m.hom ≫ 𝟙 _ = _
-  rw [Category.id_comp, Category.comp_id]
+  change 𝟙 _ ≫ m.hom ≫ 𝟙 _ ≫ g = _
+  simp only [Category.id_comp]
 
 /-- Theorem 22.2a, unit diagram. For every model of the prescribed Laws
 and ranks, assembly takes the table unit to the realization unit via
@@ -78,7 +78,7 @@ theorem model_comparison_unit (A : Models P n b) :
   apply Iso.ext
   apply ObjectProperty.hom_ext
   refine (congrArg (fun m => m.hom) (assembly_unit A.obj)).trans ?_
-  exact (model_rebase_comparison_map_assoc P n (Category.id_comp b)
+  exact (model_rebase_comparison_map P n (Category.id_comp b)
     ((modelPullback P n b (𝟙 X)).obj A)
     (M := (schemeRealizationPullback P n b (𝟙 X)).obj ((modelAssembly P n b).obj A))
     ((modelComparison P n b (𝟙 X)).hom.app A)
@@ -99,7 +99,7 @@ theorem model_comparison_comp (f : Z ⟶ Y) (g : Y ⟶ X) (A : Models P n b) :
   apply Iso.ext
   apply ObjectProperty.hom_ext
   refine (congrArg (fun m => m.hom) (assembly_composite f g A.obj)).trans ?_
-  exact (model_rebase_comparison_map_assoc P n (Category.assoc f g b).symm
+  exact (model_rebase_comparison_map P n (Category.assoc f g b).symm
     ((modelPullback P n (g ≫ b) f).obj ((modelPullback P n b g).obj A))
     (M := (schemeRealizationPullback P n (g ≫ b) f).obj
       ((schemeRealizationPullback P n b g).obj ((modelAssembly P n b).obj A)))
