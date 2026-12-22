@@ -80,7 +80,7 @@ theorem reading_reduct :
     Diagram.reading_reduct, Functor.assoc (restriction n h X), reading_forget,
     ← Functor.assoc (restriction n h X), restriction_forget, Functor.assoc]
 
-/-- Assembly recovers the given restriction on native models. -/
+/-- Assembly recovers the given restriction on sheaf models. -/
 theorem reduct_assembly :
     reduct n h X ⋙ assembly S X = assembly T X ⋙ restriction n h X := by
   apply into_full (Diagram.semanticLaws S _)
