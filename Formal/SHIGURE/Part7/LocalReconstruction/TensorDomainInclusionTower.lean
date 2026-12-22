@@ -97,7 +97,7 @@ variable (U : Type u) [CommRing U] [Algebra k U] [Algebra R U] [Algebra S U] [Al
   [IsScalarTower R S U] [IsScalarTower R T U] [IsScalarTower S T U]
   (c : m = .flat → Module.Flat T U)
 
-/-- In either mode, three successive maps admit a single coherent direct comparison. -/
+/-- In either mode, three successive maps yield a single coherent direct comparison. -/
 theorem three :
     Functor.whiskerRight (tablesTower P m R S a T b).hom (tables P m T U c) ≫
         (tablesTower P m R T (composite a b) U c).hom =

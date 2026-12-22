@@ -24,7 +24,7 @@ def joint : Laws ℤ signature where
   Inclusion := Unit
   inclusion _ := inclusion
 
-/-- Both modes admit the full-domain test and reject the zero-domain test. -/
+/-- Both modes accept the full-domain test and reject the zero-domain test. -/
 theorem joint_models (m : Mode) :
     valid joint m ℤ (table ⊤ ⊤).assemble ∧ ¬ valid joint m ℤ (table ⊤ ⊥).assemble :=
   ⟨⟨fun _ => same_ordinary.2.1, fun _ => rfl, fun _ => inclusion_models.1⟩,
