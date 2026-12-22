@@ -1,4 +1,4 @@
-# ArchSig v0.6.1 PRD（セルフホスティング開発・第VII部再構成エンジン・Law 駆動 QA テスト設計・TLA+ 疎結合連携強化・実機バグ修正・ソルバ強化・構造再利用・高速化）
+# ArchSig v0.6.1 PRD（第VII部再構成・Law 駆動 QA・TLA+ 疎結合強化・セルフホスティング）
 
 | 項目 | 内容 |
 | --- | --- |
@@ -14,7 +14,12 @@
 
 ## 1. 問い
 
-> 既存の 16 CLI コマンド体系・統一 DSL（文法・スキーマを可能な限り変えない）・統一出力封筒（`archsig.response/1`）・三層分離・後段ツール／テストフレームワークとの疎結合性・`undetermined` 規律を一切崩さずに、**ArchSig 自身のアーキテクチャを ArchSig 自身でモデル化・検証しながら開発するセルフホスティング体制**を確立しつつ、**SHIGURE 第VII部「再構成」エンジン（有限決定［分離 vs 延長］・局所表からの大域モデル／再同定 groupoid 復元・最小実現ハンドルの全コマンド直結・`record --on` 閉ループ）**、設計・実装後の統一 Law をそのまま活用する **Law 駆動 QA テスト設計（開発サイクル 02）**、**幾何学的構造の再利用**、**局所消去の高速化**、**TLA+（TLC）疎結合双方向連携の実戦強化**、および **実機ドッグフーディングと監査で特定した重大バグ・ソルバ崖・UX 摩擦** を ArchSig v0.6.1 のエンジン強化と同梱 SKILL へ統合し、Python 補助スクリプトや手書き TLA+・手書き QA テスト表に頼っていた主要ワークフローを ArchSig 単体（および疎結合な外部 TLC／各言語テストランナー）で決定論的・高速・正確に完結させられるか。
+> 既存の 16 CLI コマンド体系・統一 DSL・統一出力封筒（`archsig.response/1`）・三層分離・外部ツールとの疎結合性・`undetermined` 規律を一切崩さずに、次の 4 領域を ArchSig v0.6.1 のエンジン強化と同梱 SKILL へ統合し、Python 補助スクリプトや手書き TLA+・手書き QA 表に頼っていた主要ワークフローを決定論的・高速・正確に完結させられるか。
+>
+> - **基盤と性能**: 実機ドッグフーディングで特定した重大バグ修正、ソルバ表現力拡張、幾何学的構造の再利用、局所消去の高速化、`-H` 出力品質改善
+> - **第VII部「再構成」エンジン**: 有限決定（分離 vs 延長）、局所表からの復元・再同定 groupoid、最小実現ハンドルの全コマンド直結、`record --on` 閉ループ
+> - **Law 駆動 QA テスト設計と TLA+ 疎結合強化**: 統一 Law からの境界値・ネガティブ・カバレッジ・`diff`/`tla` 連動 QA 計画、および DSL 非汚染な TLA+ 表現力・全ステップ反例還流の拡充
+> - **セルフホスティング開発**: ArchSig 自身のアーキテクチャ規律を統一 DSL セルフモデルとして管理し、ArchSig 自身で検証しながら開発する体制の確立
 
 ---
 
@@ -34,10 +39,10 @@ ArchSig v0.6.0（`cdd60d6e` 相当）は統一 DSL・統一 IR・25 種の内部
    * [status_findings.rs](../../tools/archsig/crates/ir/src/status_findings.rs) が SKILL 禁止の裸 `archsig lock --rehash` を出し、`lock --check` が `line_shifted` のみでも `lock --relocate` ではなく失敗する `archsig lock` を案内する。
    * [export.rs](../../tools/archsig/crates/tla/src/export.rs) が `tlc ... && archsig tla ingest ...` を出して反例発見時（TLC 非 0 終了）に `ingest` を飛ばす。
    * `solve` の `tla export` 提案が `<MOD>` プレースホルダのままになっており、分離ワークスペースの `--workspace`/`--root` も `next_actions[]` から欠落している。
-3. **Law 駆動 QA テスト設計（開発サイクル 02）の未統合**
+3. **Law 駆動 QA テスト設計の未統合**
    * 論文第6章・8.6節の「目標粒度（検出 / 判定 / 最小編集 / 状態復元）に応じたテスト条件比較」「初回観測値によるファイバー自動絞り込み→2手目の適応選択」「観測値からの最小編集復号」が本体になく Python 補助スクリプトに依存していた。
    * 設計・実装後に既存の統一 Law をそのまま QA テスト設計へ流す仕組み（境界値・同値分割・ガード分岐ケース導出、不変条件ごとの最小ネガティブケース、操作列／TLC 反例リグレッションシナリオ、仕様［Law］識別カバレッジ診断、`diff --impact` 連動の最小 QA リグレッション計画、言語非依存 Given/When/Then テスト設計仕様出力）が欠けていた。
-   * `plan-obs --adaptive` で同値分割の重複排除と到達不能層の枝刈りがなく、`stratum limit (128)` や 16 クエリ上限に容易に到達した。また同梱 SKILL に 02 テスト設計・QA 担当の SKILL が欠けていた。
+   * `plan-obs --adaptive` で同値分割の重複排除と到達不能層の枝刈りがなく、`stratum limit (128)` や 16 クエリ上限に容易に到達した。また同梱 SKILL にテスト設計・QA 担当の SKILL が欠けていた。
 4. **ソルバの表現力・診断の崖**
    * **Issue `#6249`**: `Z` 型パラメータの有界整数・差分不等式（$x_i - x_j \le c$、$-1 \le d \le 1$ 等）が未対応で、初期化順序問題や論文 6.5 節の 7 件最小編集表が直接解けない。
    * `Q` 半空間ソルバ（[halfspace.rs](../../tools/archsig/crates/shigure/src/algebra/halfspace.rs)）が等式を 2 本の不等式へ展開し固定逆順で消去するため行爆発を起こしやすく、厳密不等式 `<`/`>` も未対応。
@@ -70,7 +75,6 @@ ArchSig v0.6.0（`cdd60d6e` 相当）は統一 DSL・統一 IR・25 種の内部
 4. **`--no-cache` バイト完全一致不変条件と後方互換性**: キャッシュや局所／全体消去の自動切替によって出力封筒・証跡の意味が変わってはならない。既存の v0.6.0 ワークスペース入力との後方互換性を維持する。
 5. **後段ツール（TLA+ / TLC・各言語テストフレームワーク）との疎結合性の厳守**: `archsig tla export` / `archsig tla ingest` は純粋 Rust のファイル生成・解析のみに徹し、Java / TLC ランタイムの要求や直接起動による密結合を持ち込まない。統一 DSL（`.atoms` / `.law` / `.archmap`）へ TLA+ 固有構文を混入させず、活性・制約・境界指定は `tla export` の射影設定として疎結合に与える。同様に、QA テスト設計でも本体へ特定言語のテストコード生成器（pytest / JUnit / Vitest / Playwright 等）を持ち込まず、言語非依存の構造化テスト設計仕様（Given / When / Then）の出力までに徹し、各言語のテストコード化や手動 QA 表化は同梱 SKILL（`archsig-test-design`）側へ疎結合に委ねる。
 6. **仕様同期**: 新規フラグ・出力フィールド・理由コード・計算範囲の拡張は、実装と同じ変更の中で [ArchSig I/O 仕様](../tool/archsig_v0_6_0_io/README.md)（v0.6.1 追補）・[TLA+ 連携仕様](../tool/archsig_tla_bridge.md) および関連文書へ同期する。
-
 7. **セルフホスティングの原則（ArchSig で ArchSig を開発する）**: v0.6.1 以降、ArchSig 自身の設計仕様・変更影響・QA テスト観点を ArchSig 自身の統一 DSL ワークスペース（セルフモデル）で管理し、実コードへのソースアンカー同期と自己検証を回しながら開発を進める（結論注入は禁止し、実コードの原始観測から Law を計算する）。
 
 ---
@@ -87,7 +91,7 @@ ArchSig v0.6.0（`cdd60d6e` 相当）は統一 DSL・統一 IR・25 種の内部
 * **A4（`compose` / `diff` / `status` の実機バグ修正）**:
   1. **3 方向以上の `compose --merge`**: `triple_lift` / `multi_lift` へ進む前に、全ハンドル間の離散スロット衝突（同一スロットへの異なる値代入）を必ず検査し、衝突がある場合は `REFUTED`（exit `1`）と衝突詳細（実際のハンドル／変更名付き）を返す。
   2. **`compose --assemble --join`**: `EntityA.field==EntityB.field` 書式（および修飾名）でスナップショット間の同値類を正しく結合できるように修正する。
-  3. **`compose --internal-replace` の棄却根拠出力**: `REFUTED` 時に 0-finding で終わらせず、具体的な反例・障害 witness および理由を `findings[]` と `explain` へ出力する。
+  3. **`compose --internal-replace` の反証根拠出力**: `REFUTED` 時に 0-finding で終わらせず、具体的な反例・障害 witness および理由を `findings[]` と `explain` へ出力する。
   4. **`diff v1 v2` の継承 `Ref<T>` 比較**: `extends` で継承され変更されていない `Ref<T>` フィールドを、スナップショット接頭辞（`@v1/subj` vs `@v2/subj`）の差だけで `slot_changed` と誤報告しないようにする。
   5. **`status` の宣言一覧網羅**: 他宣言から参照されていない `view` / `operation` / `change` / `correspondence` / `migration` を落とさず、全宣言を正確に数え一覧する。
 * **A5（`next_actions[]` と CLI 案内の罠修正）**:
@@ -131,7 +135,7 @@ ArchSig v0.6.0（`cdd60d6e` 相当）は統一 DSL・統一 IR・25 種の内部
   * `plan-obs --test-cases --from-diff <diff-handle>`（および `diff --impact` からの `next_actions[]` 連携）により、PR の変更差分で影響を受ける `invariant`・`operation`・ソースアンカーのみを対象にした最小費用の QA リグレッションテスト計画を自動生成する（先行ハンドル不一致は fail-closed、未モデル化変更パスは `unmodeled_changed_path` 警告を引き継ぐ）。
 * **B11（同梱 SKILL `archsig-test-design` の新設と疎結合なテストコード／QA 表化）**:
   * ArchSig 本体へ特定言語のテストコード生成器を持ち込まない疎結合性を維持し、`tools/archsig/skills/archsig-test-design/SKILL.md`（および必要参照）を新設する。
-  * 開発サイクル 02（設計・実装後の Law から `plan-obs --test-cases` / `--coverage` / `--from-diff` / `--from-tla` で QA テスト設計仕様を生成 → リポジトリ言語の自動テストコードまたは手動 QA チェックリストへ変換 → 実測・`record` → テスト失敗時に故障モデル＋`--observe` による 2 手目選択・原因特定・最小編集の復号と検証）を AI エージェントが一気通貫で実行できる手順を整備する。既存 `archsig-help`・`_shared` からも導線を接続する。
+  * 設計・実装後のテスト設計・QA ワークフロー（統一 Law から `plan-obs --test-cases` / `--coverage` / `--from-diff` / `--from-tla` で QA テスト設計仕様を生成 → リポジトリ言語の自動テストコードまたは手動 QA チェックリストへ変換 → 実測・`record` → テスト失敗時に故障モデル＋`--observe` による 2 手目選択・原因特定・最小編集の復号と検証）を AI エージェントが一気通貫で実行できる手順を整備する。既存 `archsig-help`・`_shared` からも導線を接続する。
 
 ### Group C：`solve` / `triage` / `verify` 表現力と診断の拡張
 * **C1（Issue `#6249` A 案：有界整数・差分不等式の `solve` 対応）**:
@@ -208,7 +212,7 @@ ArchSig の純粋 Rust・Java/TLC 非依存・統一 DSL 非汚染という疎�
   * `--human` (`-H`) で欠測スロット・`RecordObservation` の `suggested_locations`（`path:L1-L2`）を出力する。
   * `solve --why-not` の生 IR AST ダンプ（および 3 重出力）を表面 DSL 表記へ置換する。
   * `-H` で小さな配列・行列・分岐名・反例引数・`certificates` 要約を `array(1 item(s))` / `object(4 keys: ...)` に潰さず直接表示し、内部マングル名（`v_Schema_Entity_field`, `ext_...`）を `Entity.field` へ復元する。
-  * `explain` の言語統一・人間可読な `reevaluation` 要約・`ir_sync == "drifted"` 時の `NextAction` 明示を行う。
+  * `explain` の言語統一・人間可読な `reevaluation` 要約・`ir_sync == "drifted"` 時の `next_actions[]` 明示を行う。
   * 生 JSON 埋め込みエラー文字列の解消、typo（`verify --all-words` の `一次非減性`）修正、`help`/`init`/`status` の `[candidate_solution]` 誤タグおよび `diff --impact` の `[regression]` 誤タグ修正、`init --name` の CLI 引数バリデーション（架空ファイル構文エラー廃止）、`compose --help` の必須／任意フラグ表記修正を行う。
 
 ### Group H：ArchSig セルフホスティング開発基盤（ArchSig で ArchSig を開発・検証する）
@@ -217,12 +221,12 @@ ArchSig の純粋 Rust・Java/TLC 非依存・統一 DSL 非汚染という疎�
 * **H2（ブートストラップ開発ループと自己検証）**:
   * v0.6.1 の各実装ステップにおいて、ArchSig 自身（現行ビルドおよび新ビルド）で `lock --check`・`diff --impact`・`verify`・`plan-obs --test-cases` / `--coverage` を回しながら変更影響と不変条件を確認して開発を進める。
   * 実装完了後、新たにビルドした v0.6.1 バイナリ自身で `tools/archsig/self_model/` を自己検証し、`verify` が `established`（exit `0`）かつ `lock --check` 陳腐化ゼロであることを一次証拠として固定する。
-* **H3（テスト・恒久ガイドラインへの組み込み）**:
-  * `tools/archsig/self_model/` の自己検証（`verify`・`lock --check`）を ArchSig の自動テストスイートへ軽量に組み込み（CI 合計 3 分以内を維持）、[Tooling 編集ガイドライン](../tool/guideline.md) に「ArchSig 自身の変更時はセルフモデルを同期・自己検証する」運用規律を恒久ルールとして反映する。
+* **H3（テストへの組み込みとガイドライン手順同期）**:
+  * `tools/archsig/self_model/` の自己検証（`verify`・`lock --check`）を ArchSig の自動テストスイートへ軽量に組み込み（CI 合計 3 分以内を維持）、[Tooling 編集ガイドライン](../tool/guideline.md) のセルフホスティング運用規律に沿って実パスや検証手順を同期する。
 
 ### Group I：バージョン・仕様書・マニュアル・実測同期
-* `tools/archsig/Cargo.toml` および CLI `version` 出力を `0.6.1` へ更新する。
-* `docs/tool/archsig_v0_6_0_io/`（`README.md`, `execution.md`, `computations.md`, `results.md`, `validation.md`）、`docs/tool/archsig_tla_bridge.md`、`tools/archsig/README*.md`、`tools/archsig/manual/`、および関連 SKILL を v0.6.1 の挙動と完全同期する。
+* **I1（バージョン更新）**: `tools/archsig/Cargo.toml` および CLI `version` 出力を `0.6.1` へ更新する。
+* **I2（恒久仕様書・マニュアル・SKILL 同期）**: `docs/tool/archsig_v0_6_0_io/`（`README.md`, `execution.md`, `computations.md`, `results.md`, `validation.md`）、`docs/tool/archsig_tla_bridge.md`、`tools/archsig/README*.md`、`tools/archsig/manual/`、および関連 SKILL を v0.6.1 の挙動と完全同期する。
 
 ---
 
@@ -243,7 +247,7 @@ ArchSig の純粋 Rust・Java/TLC 非依存・統一 DSL 非汚染という疎�
 | **AC11** | **SHIGURE 第VII部「再構成」エンジン（DSL 非変更）**: (1) 操作グラフの有限決定（定理 23.1）で分離不足（$j$ 非全射）と延長障害（$j$ 非単射・3頂点道 $0-1-2$ 反例等）を正確に分離診断し、最小追加観測を提示する。(2) 局所観測表からの大域モデル・射復元（定理 22.2 / 22.5）と有限行列修復の再同定 groupoid（$C_S^0$ 作用・$\ker d^0$・不能時 $\psi$、定理 23.2）が動作する。(3) `plan-obs --from-trace` の最小実現復元ハンドルを `verify --on <handle> --all-words` / `solve --on <handle>` / `tla export --on <handle>` / `plan-obs --test-cases --on <handle>` へ直接渡せる（語長不足・非線形は fail-closed）。(4) `record --on <handle>#<idx>` が `proposed` スナップショットを原子的に実体化し（`observed` 非汚染）、`verify --all-words` が定理 24.3 の所属恒等式証明を証跡出力する。 | 単体・統合・CLI E2E テスト（正例＋定理 23.1 / 23.2 / 23.9 反例テスト） |
 | **AC12** | **TLA+（TLC）疎結合双方向連携の大幅強化**: (1) `tla export` が `match`/`let`/`rem`/`Option<T>`、複数エンティティ・複数主体インターリービング、`--op`・`--state-constraint`・`--eventually`＋`--fairness`（DSL 非汚染）を純粋 Rust・Java/TLC 非依存のまま正確に出力する（未対応構文・未観測は引き続き fail-closed）。(2) `tla ingest` が反例トレース全ステップ（`trace_steps[]`・アクション名・状態差分・lasso 開始点）を構造化証跡と `-H` タイムラインへ出力し、活性違反（`liveness_violated`）を安全性違反・デッドロック・`TypeOK` 超過・有限通過と厳密分離する。(3) `tla export` の不足 `--bound`/`--param` 一括報告・`--from-mapping` 引き継ぎ、および `tla ingest` の `TypeOK` 超過変数特定＋拡張済み `--bound` コマンド提案が動作する。 | TLA+ 単体・統合・CLI E2E テスト（TLC ログフィクスチャ＋実 TLC 通過・反例・デッドロック・活性違反・境界超過の 5 区分検証） |
 | **AC13** | **`diff --impact`・`-H`/`explain` 品質改善**: (1) `diff --impact` が未モデル化パスを `unmodeled_changed_path` として報告し、`--changed -` と単一パス増分再検証が全件 `verify` と一致する。(2) `-H` が欠測スロット `suggested_locations`・表面 DSL `why-not`・展開済み小配列/分岐名/非マングル名を表示し、誤タグ・typo・生 JSON 埋め込み・`init --name` 構文エラー・`explain` 言語混在/`drifted` 警告漏れが解消する。 | CLI E2E テスト |
-| **AC14** | **セルフホスティング・自己検証（ArchSig で ArchSig を開発する）**: (1) `tools/archsig/self_model/` に ArchSig 自身のアーキテクチャ規律が統一 DSL（原始観測＋実コードアンカー、結論注入なし）として整備されている。(2) 新ビルドした ArchSig v0.6.1 バイナリ自身による自己検証（`verify`・`lock --check`・`diff --impact`・`plan-obs --test-cases`）が通過し（`verify` `established` かつ陳腐化ゼロ）、自動テストおよび `docs/tool/guideline.md` の恒久運用規律へ組み込まれている。 | セルフモデル自己検証ログ＋自動テスト＋ガイドライン差分 |
+| **AC14** | **セルフホスティング・自己検証（ArchSig で ArchSig を開発する）**: (1) `tools/archsig/self_model/` に ArchSig 自身のアーキテクチャ規律が統一 DSL（原始観測＋実コードアンカー、結論注入なし）として整備されている。(2) 新ビルドした ArchSig v0.6.1 バイナリ自身による自己検証（`verify`・`lock --check`・`diff --impact`・`plan-obs --test-cases`）が通過し（`verify` `established` かつ陳腐化ゼロ）、自動テストへ組み込まれ、`docs/tool/guideline.md` の運用規律と整合している。 | セルフモデル自己検証ログ＋自動テスト＋ガイドライン照合 |
 | **AC15** | **仕様同期・非破壊・品質基準**: 新規 CLI サブコマンドが追加されていない（16 コマンド維持）、統一 DSL の破壊的変更がない、`cargo test` / `clippy` / `fmt` / `git diff --check` / 不可視 Unicode 検査が全通過し、恒久仕様書（`archsig_tla_bridge.md`・`guideline.md` 含む）・README・manual・SKILL が v0.6.1 実装と同期している。 | CI 実行ログ＋差分監査＋独立 2 lane `prd-completion-review` |
 
 ---
@@ -259,10 +263,11 @@ ArchSig の純粋 Rust・Java/TLC 非依存・統一 DSL 非汚染という疎�
 5. 有界整数差分不等式（#6249 A 案）で、`CandidateSpace` を解集合へすり替えたり、通常 Evaluator による全件再検査を省いたりした。
 6. 局所消去の高速化・自動切替により、`--no-cache` との出力一致不変条件や解の健全性が崩れた、またはコード読解のみで実測ベンチマークを取らずに完了とした。
 7. 既存の v0.6.0 統合テスト・E2E テストの退行、アサーション弱化、または CI 合計時間 3 分超過が発生した。
-8. TLA+ 連携または QA テスト設計の拡張において、Java / TLC ランタイムや特定言語テストフレームワーク（pytest / JUnit / Vitest 等）への密結合依存を持ち込んだ、統一 DSL へ TLA+ 固有構文を混入させた、通常 Evaluator 未検証の境界値・ネガティブテストケースを期待判定付きで出力した、または活性違反・`TypeOK` 超過・有限通過（`bounded=true`）を安全性違反や無条件証明と混同した。
-9. 第VII部「再構成」エンジンの統合において、統一 DSL の不要な文法変更・破壊的変更を行った、語長不足・無限担体・非実効域を誤って再構成成立とした、または `record --on <handle>#<idx>` が元の `observed` 由来を汚染した。
-10. ArchSig 自身のセルフモデル（`tools/archsig/self_model/`）が v0.6.1 バイナリ自身の `verify` / `lock --check` を通過しない、または結論注入で自己検証を形骸化させた。
-11. 恒久仕様書（`docs/tool/archsig_v0_6_0_io/`・`docs/tool/archsig_tla_bridge.md`・`docs/tool/guideline.md` 等）や同梱 SKILL を更新せず実装のみ先行させた。
+8. TLA+ 連携の拡張において、Java / TLC ランタイムへの密結合依存を持ち込んだ、統一 DSL へ TLA+ 固有構文を混入させた、または活性違反・`TypeOK` 超過・有限通過（`bounded=true`）を安全性違反や無条件証明と混同した。
+9. QA テスト設計の拡張において、特定言語のテストフレームワーク（pytest / JUnit / Vitest 等）への密結合依存を持ち込んだ、または通常 Evaluator 未検証の境界値・ネガティブテストケースを期待判定付きで出力した。
+10. 第VII部「再構成」エンジンの統合において、統一 DSL の不要な文法変更・破壊的変更を行った、語長不足・無限担体・非実効域を誤って再構成成立とした、または `record --on <handle>#<idx>` が元の `observed` 由来を汚染した。
+11. ArchSig 自身のセルフモデル（`tools/archsig/self_model/`）が v0.6.1 バイナリ自身の `verify` / `lock --check` を通過しない、または結論注入で自己検証を形骸化させた。
+12. 恒久仕様書（`docs/tool/archsig_v0_6_0_io/`・`docs/tool/archsig_tla_bridge.md`・`docs/tool/guideline.md` 等）や同梱 SKILL を更新せず実装のみ先行させた。
 
 ---
 
@@ -287,7 +292,7 @@ ArchSig の純粋 Rust・Java/TLC 非依存・統一 DSL 非汚染という疎�
 7. **Step 7（PR 影響分析・`-H` 出力品質の磨き込み：Group G）**
    * `diff --impact` の未モデル化検知・`--changed -`・単一パス増分再検証、`-H`/`explain`/`why-not`/`init --name`/`compose --help` の抜本磨き込みを実装する。
 8. **Step 8（自己検証の完了・仕様同期・バージョン更新・最終 QA：Group H2–H3 / Group I）**
-   * 新ビルドした v0.6.1 バイナリ自身で `tools/archsig/self_model/` の自己検証（`verify`・`lock --check`・`diff --impact`・`plan-obs --test-cases`）を完了・自動テストと `docs/tool/guideline.md` へ組み込み、`0.6.1` バージョン更新、恒久仕様書・README・manual・SKILL 同期、`archsig-qa-loop` 相当の通し実測、および独立 2 lane `$prd-completion-review` を経て本 PRD を削除する。
+   * 新ビルドした v0.6.1 バイナリ自身で `tools/archsig/self_model/` の自己検証（`verify`・`lock --check`・`diff --impact`・`plan-obs --test-cases`）を完了して自動テストへ組み込み、`docs/tool/guideline.md` の手順同期、`0.6.1` バージョン更新、恒久仕様書・README・manual・SKILL 同期、`archsig-qa-loop` 相当の通し実測、および独立 2 lane `$prd-completion-review` を経て本 PRD を削除する。
 
 ---
 
