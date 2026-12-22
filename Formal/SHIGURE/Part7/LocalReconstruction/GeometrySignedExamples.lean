@@ -39,8 +39,8 @@ theorem signed_valid (m : Mode) (diagrams : Bool) : (signedMap m).Valid diagrams
     fun _ => h.coverage.chosen, fun _ _ _ => ⟨true, true, rfl, rfl⟩,
     h.raw, h.realization, RealMap.exact_id m realization⟩
 
-/-- The invalid graph changes a single source output, with exactly the same witnesses
-available for the invariant values. -/
+/-- Replacing the source component by the constant true map changes its value at
+both Boolean inputs. The witnesses for the invariant values remain available. -/
 theorem signed_invalid (m : Mode) (diagrams : Bool) :
     ¬ SignedMap.Valid { signedMap m with
       base := { collapse with source := fun _ => true } } diagrams :=

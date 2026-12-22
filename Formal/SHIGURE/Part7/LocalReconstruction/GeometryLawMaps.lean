@@ -94,8 +94,8 @@ structure Preserves (f : LawMap L M) (a : A → B) (e : Equations L) (q : Quanti
   right : ∀ i, f.term i (e.sides i).2 = (e'.sides (f.index i)).2
   /-- The image of a designated input is designated. -/
   specified : ∀ i x, e.specified i x → e'.specified (f.index i) (f.input i x)
-  /-- Every defined value gives the corresponding defined value.
-  No output is invented for an undefined source input. -/
+  /-- Each defined source value has a corresponding target value.
+  If a term is undefined at a source input, this clause imposes no constraint on that pair. -/
   eval : ∀ i t x y, e.eval i t x y →
     e'.eval (f.index i) (f.term i t) (f.input i x) (f.result i y)
   /-- The selected detectors correspond. -/

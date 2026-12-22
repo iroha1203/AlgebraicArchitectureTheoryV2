@@ -69,8 +69,9 @@ def presentedInput (A : Diagrams R σ) (Γ : List σ.SortType) :
       InputTensor S (PresentedExtension.carriers S A.carrier) Γ :=
   (inputTensorBaseChange R A.carrier S Γ).trans (compareInputs S A Γ).symm
 
-/-- All values in a changed partial graph are generator classes of the
-original linear output after transport of its scalar coefficients. -/
+/-- The input and output of a graph entry come from one tensor in the extended domain.
+For a sum of pure tensors, the value is the corresponding S-linear combination
+of the generator classes of the original outputs. -/
 def presentedOp (A : Diagrams R σ) (a : Allows S A) (p : σ.Partial) :=
   (opTable A p).change S (presentedInput S A (σ.partialArity p).inputs)
     (PresentedExtension.tensorEquiv R S (A.carrier (σ.partialArity p).output)).symm (a p)
