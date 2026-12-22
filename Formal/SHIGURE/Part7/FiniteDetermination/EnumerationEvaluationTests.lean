@@ -192,7 +192,7 @@ private def raw (i a b : Bool) : S.Raw :=
   ⟨⟨i⟩,(OnePoint.world two a false false).val,(OnePoint.world two b false false).val,
     fun _ x => x⟩
 
-/-- Empty predicates and domains admit this step at each type label. -/
+/-- Empty predicates and domains allow this step at each type label. -/
 private def given (i : Bool) : S.Solution :=
   ⟨raw i false false,(S.scan.correct _).mp rfl⟩
 
