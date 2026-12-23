@@ -1,10 +1,20 @@
-{% set base = site.repository + '/blob/' + leanIndex.revision + '/Formal/SHIGURE/' %}
-{% for part in leanIndex.parts %}
-## Part {{ part.number }}
+{% set base = site.repository + '/blob/' + theoremIndex.revision + '/Formal/SHIGURE/' %}
+<nav class="theorem-index-nav" aria-label="{{ '部ごとの移動' if lang == 'ja' else 'Jump to part' }}">
+{%- for part in theoremIndex.parts %}
+  <a href="#part-{{ part.number | lower }}">{{ '第' + part.number + '部' if lang == 'ja' else 'Part ' + part.number }}</a>
+{%- endfor %}
+</nav>
 
-| {{ '本文の節' if lang == 'ja' else 'Section' }} | {{ 'Lean 宣言とソース' if lang == 'ja' else 'Lean declaration and source' }} | {{ '監査登録' if lang == 'ja' else 'Audit' }} |
-| --- | --- | --- |
-{% for item in part.items -%}
-| [§{{ item.section }} {{ item[lang] }}](../{{ item.path }}/#{{ item.anchor[lang] }}) | [`{{ item.declaration }}`]({{ base }}{{ item.source }} "{{ item.source }}") | [{{ '登録行' if lang == 'ja' else 'Entry' }}]({{ base }}AxiomAudit/{{ item.audit }} "AxiomAudit/{{ item.audit }}") |
+{% for part in theoremIndex.parts %}
+<h3 id="part-{{ part.number | lower }}">{{ '第' + part.number + '部　' + part.ja if lang == 'ja' else 'Part ' + part.number + ' · ' + part.en }}</h3>
+
+{% for ch in part.chapters %}
+<h4><a href="../{{ ch.slug }}/">{{ ch[lang] }}</a></h4>
+
+| {{ '本文の定理・命題' if lang == 'ja' else 'Monograph result' }} | {{ 'Lean 4 宣言（ソース）' if lang == 'ja' else 'Lean 4 declaration (source)' }} | {{ 'ファイル数' if lang == 'ja' else 'Files' }} |
+| --- | --- | ---: |
+{% for item in ch.items -%}
+| [{{ item[lang].kind }} {{ item.number }}：{{ item[lang].title }}](../{{ ch.slug }}/#{{ item[lang].anchor }}) | [`{{ item.declaration }}`]({{ base }}{{ item.source }} "{{ item.source }}") | {{ item.fileCount }} |
+{% endfor %}
 {% endfor %}
 {% endfor %}

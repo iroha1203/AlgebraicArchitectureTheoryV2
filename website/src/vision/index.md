@@ -41,7 +41,7 @@ Missing observations can still leave a question settled. In a finite repair prob
 
 ## Lean 4 — Machine-Checked Proofs
 
-We formalize results from the SHIGURE monograph in **Lean 4**. The kernel checks each formalized proof under the hypotheses stated in its theorem. The [verification status](../aat/status/) describes coverage by part, and the [declaration index](../aat/formal-anchors/) links to examples and their axiom checks.
+All 7 parts of the SHIGURE monograph (Chapters 1–24 and Appendices A–E) are formalized in **Lean 4** with zero `sorry`, audited under standard axioms only. The kernel checks each formalized proof under the hypotheses stated in its theorem. [Lean 4 Verification Status](../aat/status/) summarizes coverage, source counts, axiom checks, and the chapter-by-chapter mapping of all 221 theorems.
 
 ## Where to Go Next
 

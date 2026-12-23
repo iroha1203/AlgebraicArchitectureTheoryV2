@@ -57,8 +57,7 @@ SEO 用の `sitemap.xml`・`llms.txt`・`hreflang` は Eleventy collections と 
 | `/aat/appendix-d-finite-roots-and-stalks/` | `/ja/aat/appendix-d-finite-roots-and-stalks/` | `research.njk` (`monographLayout`) | Appendix D: Finite Root Schemes, Diagnostic Dimension, and Descent |
 | `/aat/appendix-e-change-paths-and-costs/` | `/ja/aat/appendix-e-change-paths-and-costs/` | `research.njk` (`monographLayout`) | Appendix E: Change Paths, Migration Width, and Costs |
 | `/aat/related-work/` | `/ja/aat/related-work/` | `research.njk` (`monographLayout`) | Related Work and Novelty |
-| `/aat/status/` | `/ja/aat/status/` | `research.njk` | Lean 4 Verification Status（`Formal/SHIGURE/` 基準） |
-| `/aat/formal-anchors/` | `/ja/aat/formal-anchors/` | `research.njk` | Formal Anchors Audit Index（定理 ↔ Lean 宣言対応表） |
+| `/aat/status/` | `/ja/aat/status/` | `research.njk` | Lean 4 Verification Status（`Formal/SHIGURE/` 基準・全 221 定理対応索引を統合） |
 
 ## 3. サイトB：ArchSig v0.6.0（現代和建築のプロダクトサイト）
 

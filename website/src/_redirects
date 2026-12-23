@@ -35,3 +35,7 @@
 /archsig/reference/* /archsig/docs/cli/ 301
 /archsig/archview/* /archsig/skills/ 301
 /archsig/visualize/* /archsig/skills/ 301
+
+# Formal Anchors index merged into Lean 4 Verification Status
+/aat/formal-anchors/* /aat/status/ 301
+/ja/aat/formal-anchors/* /ja/aat/status/ 301

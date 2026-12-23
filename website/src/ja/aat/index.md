@@ -31,7 +31,7 @@ Algebraic Architecture Theory（AAT）は、Atom と Law によって意味の�
 - [付録D 有限根スキーム・診断次元・降下](appendix-d-finite-roots-and-stalks/)：診断次元の原始実現、幾何点の茎、スペクトル根診断の降下と選択。
 - [付録E 変更経路・移行幅・費用](appendix-e-change-paths-and-costs/)：移行の一時資源、有限グラフの最適語、時間を含む局所費用合成と全比較の再構成。
 - [関連研究と新規性](related-work/)：institution、層の意味論、contextuality、抽象解釈、関手的データ移送、lens、sketch 等との位置づけと比較。
-- [Lean 4 証明状況](status/) および [Formal Anchors 監査索引](formal-anchors/)：各部の形式化の範囲、代表的な Lean 宣言と公理監査。
+- [Lean 4 証明状況](status/)：全7部の形式化状況、ソース集計、公理検査、および全 221 定理の章別対応索引。
 
 ## 全7部24章の構成
 
@@ -118,4 +118,4 @@ reading と係数に沿う輸送、生成される比較と正規化、および
 
 ## 数学の基礎と参照先
 
-モノグラフでは[共通記号](notation/)で基礎となる規約を定め、各結果に必要な仮定を明示する。理論と ArchSig および実証評価を結ぶ公開論文は [arXiv:2612.22869](https://arxiv.org/abs/2612.22869) と [Zenodo 再現パッケージ](https://zenodo.org/records/25205222) を参照できる。先行研究との比較、Lean 4 での形式化の範囲、対応する宣言は、それぞれ[関連研究と新規性](related-work/)、[Lean 4 証明状況](status/)、[Formal Anchors 監査索引](formal-anchors/) にまとめている。
+モノグラフでは[共通記号](notation/)で基礎となる規約を定め、各結果に必要な仮定を明示する。理論と ArchSig および実証評価を結ぶ公開論文は [arXiv:2612.22869](https://arxiv.org/abs/2612.22869) と [Zenodo 再現パッケージ](https://zenodo.org/records/25205222) を参照できる。先行研究との比較や全 221 定理の Lean 4 形式化対応は、それぞれ[関連研究と新規性](related-work/)および[Lean 4 証明状況](status/)にまとめている。
