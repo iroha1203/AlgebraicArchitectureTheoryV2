@@ -31,7 +31,7 @@ The two central questions of this monograph are:
 - [Appendix D · Finite Root Schemes, Diagnostic Dimension, and Descent](appendix-d-finite-roots-and-stalks/): Primitive realizations of diagnostic dimension, stalks at geometric points, and descent and selection of spectral root diagnostics.
 - [Appendix E · Change Paths, Migration Width, and Costs](appendix-e-change-paths-and-costs/): Temporary migration resources, optimal words in finite graphs, time-indexed local cost composition, and reconstruction of all comparisons.
 - [Related Work and Novelty](related-work/): Positioning of AAT relative to institutions, sheaf semantics, contextuality, abstract interpretation, functorial data migration, lenses, and sketches.
-- [Lean 4 Verification Status](status/) and [Formal Anchors Audit](formal-anchors/): Coverage by part, selected Lean declarations and their axiom checks.
+- [Lean 4 Verification Status](status/): Coverage across all 7 parts, source counts, axiom checks, and chapter-by-chapter index of all 221 formalized theorems.
 
 ## Structure of the 7-Part Monograph
 
@@ -118,4 +118,4 @@ Reconstructs objects, all morphisms, constrained changes, and the entire space o
 
 ## Foundations and references
 
-The monograph builds on the foundational conventions in [Common Notation](notation/) and states the hypotheses used in each result. For the published SHIGURE paper connecting the theory with ArchSig and empirical evaluations, see [arXiv:2612.22869](https://arxiv.org/abs/2612.22869) and the [Zenodo reproduction package](https://zenodo.org/records/25205222). For comparisons with earlier work, Lean coverage and individual declarations, see [Related Work](related-work/), [Lean 4 Status](status/), and [Formal Anchors Audit](formal-anchors/).
+The monograph builds on the foundational conventions in [Common Notation](notation/) and states the hypotheses used in each result. For the published SHIGURE paper connecting the theory with ArchSig and empirical evaluations, see [arXiv:2612.22869](https://arxiv.org/abs/2612.22869) and the [Zenodo reproduction package](https://zenodo.org/records/25205222). For comparisons with earlier work and the Lean 4 formalization of all 221 theorems, see [Related Work](related-work/) and [Lean 4 Status](status/).

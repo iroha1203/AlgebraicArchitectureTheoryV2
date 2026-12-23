@@ -256,6 +256,27 @@
 }
 .part-card li { margin-bottom: 5px; }
 
+/* Theorem-to-Lean Formalization Index */
+.theorem-index-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 18px 0 28px;
+}
+.theorem-index-nav a {
+  display: inline-block;
+  padding: 5px 12px;
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  text-decoration: none;
+  color: var(--ai);
+  background: var(--washi-paper);
+  border: 1px solid var(--rule-washi);
+}
+.theorem-index-nav a:hover {
+  border-color: var(--ai);
+}
+
 @media (max-width: 1120px) {
   .monograph-shell { grid-template-columns: 240px minmax(0, 1fr); }
   .mono-rail { display: none; }

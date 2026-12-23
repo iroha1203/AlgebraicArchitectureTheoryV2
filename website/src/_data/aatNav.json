@@ -84,8 +84,7 @@
       { "path": "/aat/appendix-d-finite-roots-and-stalks/", "en": "Appendix D · Finite Roots & Stalks", "ja": "付録D 有限根スキーム・診断次元" },
       { "path": "/aat/appendix-e-change-paths-and-costs/", "en": "Appendix E · Change Paths & Costs", "ja": "付録E 変更経路・移行幅・費用" },
       { "path": "/aat/related-work/", "en": "Related Work & Novelty", "ja": "関連研究と新規性" },
-      { "path": "/aat/status/", "en": "Lean 4 Status", "ja": "Lean 4 証明状況" },
-      { "path": "/aat/formal-anchors/", "en": "Formal Anchors Audit", "ja": "Formal Anchors 監査索引" }
+      { "path": "/aat/status/", "en": "Lean 4 Status", "ja": "Lean 4 証明状況" }
     ]
   }
 ]

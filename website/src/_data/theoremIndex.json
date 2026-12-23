@@ -1,0 +1,3794 @@
+{
+  "revision": "3c2a82c71d1d2e8eda8dca481f6f8e3ac4b250fc",
+  "totalTheorems": 221,
+  "parts": [
+    {
+      "number": "I",
+      "en": "Foundations of Laws and Meaning",
+      "ja": "Lawと意味の基礎",
+      "chapters": [
+        {
+          "slug": "ch01-atoms-laws-theories",
+          "en": "Chapter 1: Atoms, Laws, and Theories",
+          "ja": "第1章 Atom・Law・理論の指定",
+          "items": [
+            {
+              "number": "1.8",
+              "en": {
+                "kind": "Theorem",
+                "title": "Substitution, Evaluation, and Preservation by Structure Morphisms",
+                "anchor": "14-presentations-substitutions-and-morphisms-of-theories"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "代入・評価・構造射による保存",
+                "anchor": "14-表示代入理論の射"
+              },
+              "declaration": "SHIGURE.StructureMap.inputSet_image_subset",
+              "source": "Part1/StructureMaps.lean#L202",
+              "fileCount": 4
+            }
+          ]
+        },
+        {
+          "slug": "ch02-models-and-morphisms",
+          "en": "Chapter 2: Semantic Objects and Morphisms",
+          "ja": "第2章 意味の対象と射",
+          "items": [
+            {
+              "number": "2.3",
+              "en": {
+                "kind": "Proposition",
+                "title": "Forgetful Functor for Additional Laws",
+                "anchor": "22-models-satisfying-laws-and-observations"
+              },
+              "ja": {
+                "kind": "命題",
+                "title": "追加 Law による忘却",
+                "anchor": "22-lawを満たすモデルと観測"
+              },
+              "declaration": "SHIGURE.Chapter2.IdempotentSwap.forget_not_essSurj",
+              "source": "Part1/Chapter2Examples.lean#L107",
+              "fileCount": 2
+            },
+            {
+              "number": "2.4",
+              "en": {
+                "kind": "Theorem",
+                "title": "Satisfaction Preservation and Pullback along Theory Interpretations",
+                "anchor": "23-structure-preserving-morphisms-and-theory-interpretations"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "理論解釈による充足保存と引戻し",
+                "anchor": "23-構造保存射と理論の解釈"
+              },
+              "declaration": "SHIGURE.Theory.modelPullback_inv_hom",
+              "source": "Part1/ModelSemantics.lean#L42",
+              "fileCount": 3
+            },
+            {
+              "number": "2.6",
+              "en": {
+                "kind": "Theorem",
+                "title": "Preservation of All Operation Words",
+                "anchor": "24-extension-of-preservation-to-all-operation-words"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "すべての操作語の保存",
+                "anchor": "24-すべての操作語への保存の延長"
+              },
+              "declaration": "SHIGURE.OperationWord.translated_domain_eq_preimage",
+              "source": "Part1/OperationWords.lean#L306",
+              "fileCount": 2
+            },
+            {
+              "number": "2.9",
+              "en": {
+                "kind": "Theorem",
+                "title": "Recovery of All Lens Objects and Morphisms",
+                "anchor": "25-construction-and-recovery-from-independent-semantics"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "lens の対象とすべての射の回復",
+                "anchor": "25-独立な意味論からの構成と回復"
+              },
+              "declaration": "SHIGURE.Lens.Fixed.Semantic",
+              "source": "Part1/LensFixed.lean#L92",
+              "fileCount": 3
+            },
+            {
+              "number": "2.10",
+              "en": {
+                "kind": "Proposition",
+                "title": "Product Presentation via a Base View and Normal Form of Morphisms",
+                "anchor": "25-construction-and-recovery-from-independent-semantics"
+              },
+              "ja": {
+                "kind": "命題",
+                "title": "基準 view による積表示と射の標準形",
+                "anchor": "25-独立な意味論からの構成と回復"
+              },
+              "declaration": "SHIGURE.Lens.BooleanExample.flip_independent_basepoints",
+              "source": "Part1/LensCoordinates.lean#L170",
+              "fileCount": 1
+            },
+            {
+              "number": "2.12",
+              "en": {
+                "kind": "Theorem",
+                "title": "Recovery of Protocol Objects, All Morphisms, and Generating Paths",
+                "anchor": "25-construction-and-recovery-from-independent-semantics"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "protocol の対象・すべての射・生成経路の回復",
+                "anchor": "25-独立な意味論からの構成と回復"
+              },
+              "declaration": "SHIGURE.Protocol.ofActions_comp_toActions",
+              "source": "Part1/Protocol.lean#L188",
+              "fileCount": 2
+            }
+          ]
+        },
+        {
+          "slug": "ch03-contexts-and-local-models",
+          "en": "Chapter 3: Contexts and Local Models",
+          "ja": "第3章 文脈と局所モデル",
+          "items": [
+            {
+              "number": "3.2",
+              "en": {
+                "kind": "Proposition",
+                "title": "Restriction and Evaluation",
+                "anchor": "32-restriction-of-models-morphisms-and-evaluations"
+              },
+              "ja": {
+                "kind": "命題",
+                "title": "制限と評価",
+                "anchor": "32-モデル射評価の制限"
+              },
+              "declaration": "SHIGURE.ContextStructure.Hom.restrictOnSort_apply",
+              "source": "Part1/ContextMorphisms.lean#L124",
+              "fileCount": 7
+            },
+            {
+              "number": "3.4",
+              "en": {
+                "kind": "Theorem",
+                "title": "Strict Assembly over a Declaration Cover",
+                "anchor": "33-covers-and-locally-compatible-data"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "宣言被覆上の厳密な組立て",
+                "anchor": "33-被覆と局所整合データ"
+              },
+              "declaration": "SHIGURE.DeclarationContext.Match.toPieceCarrier_apply",
+              "source": "Part1/ContextGluing.lean#L59",
+              "fileCount": 2
+            },
+            {
+              "number": "3.5",
+              "en": {
+                "kind": "Theorem",
+                "title": "Local Assembly of Structure-Preserving Morphisms",
+                "anchor": "33-covers-and-locally-compatible-data"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "構造保存射の局所組立て",
+                "anchor": "33-被覆と局所整合データ"
+              },
+              "declaration": "SHIGURE.DeclarationContext.Match.arrowView_apply",
+              "source": "Part1/ContextGluingMaps.lean#L28",
+              "fileCount": 3
+            },
+            {
+              "number": "3.6",
+              "en": {
+                "kind": "Proposition",
+                "title": "Declaration-Direction Assembly of Finite Locally Free Realizations",
+                "anchor": "33-covers-and-locally-compatible-data"
+              },
+              "ja": {
+                "kind": "命題",
+                "title": "有限局所自由実現の宣言方向の組立て",
+                "anchor": "33-被覆と局所整合データ"
+              },
+              "declaration": "SHIGURE.Marked.MatchingRealizations.existsUnique_glue",
+              "source": "Part1/MarkedRealizations.lean#L152",
+              "fileCount": 10
+            },
+            {
+              "number": "3.11",
+              "en": {
+                "kind": "Proposition",
+                "title": "Direction of Coordinate Rings Corresponding to Declaration Forgetting",
+                "anchor": "35-declaration-restriction-and-geometric-localization"
+              },
+              "ja": {
+                "kind": "命題",
+                "title": "宣言忘却に対応する座標環の向き",
+                "anchor": "35-宣言の制限と幾何の局所化"
+              },
+              "declaration": "SHIGURE.PolynomialPresentation.Inclusion.assignmentEquiv_symm_precomp",
+              "source": "Part1/CoordinateRings.lean#L202",
+              "fileCount": 1
+            }
+          ]
+        },
+        {
+          "slug": "appendix-a-positive-logic",
+          "en": "Appendix A: Positive Logic Deduction and Soundness",
+          "ja": "付録A 正の論理の導出と健全性",
+          "items": [
+            {
+              "number": "A.1",
+              "en": {
+                "kind": "Proposition",
+                "title": "Soundness of derivations",
+                "anchor": "a2-soundness"
+              },
+              "ja": {
+                "kind": "命題",
+                "title": "導出の健全性",
+                "anchor": "a2-健全性"
+              },
+              "declaration": "SHIGURE.Derivation.sound",
+              "source": "Part1/Derivations.lean#L92",
+              "fileCount": 4
+            },
+            {
+              "number": "A.2",
+              "en": {
+                "kind": "Proposition",
+                "title": "Translation of derivations",
+                "anchor": "a3-translation-and-derivations"
+              },
+              "ja": {
+                "kind": "命題",
+                "title": "導出の翻訳",
+                "anchor": "a3-翻訳と導出"
+              },
+              "declaration": "SHIGURE.Derivation.termGraphFunctional",
+              "source": "Part1/GraphDerivations.lean#L211",
+              "fileCount": 2
+            },
+            {
+              "number": "A.3",
+              "en": {
+                "kind": "Lemma",
+                "title": "Comparison of translations of terms and formulas",
+                "anchor": "a3-translation-and-derivations"
+              },
+              "ja": {
+                "kind": "補題",
+                "title": "項と式の翻訳の比較",
+                "anchor": "a3-翻訳と導出"
+              },
+              "declaration": "SHIGURE.Translation.comp_formula_equivalent",
+              "source": "Part1/CompositionComparison.lean#L228",
+              "fileCount": 5
+            },
+            {
+              "number": "A.4",
+              "en": {
+                "kind": "Proposition",
+                "title": "The category of theories",
+                "anchor": "a3-translation-and-derivations"
+              },
+              "ja": {
+                "kind": "命題",
+                "title": "理論の圏",
+                "anchor": "a3-翻訳と導出"
+              },
+              "declaration": "SHIGURE.Interpretation.comp",
+              "source": "Part1/PositiveLogic.lean#L54",
+              "fileCount": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "number": "II",
+      "en": "Families of Realizations and Law Geometry",
+      "ja": "実現の族とLawの幾何",
+      "chapters": [
+        {
+          "slug": "ch04-coefficient-realizations",
+          "en": "Chapter 4: Coefficient Realizations and Semantic Recovery",
+          "ja": "第4章 係数的実現と意味の回復",
+          "items": [
+            {
+              "number": "4.3",
+              "en": {
+                "kind": "Theorem",
+                "title": "All morphisms of copying representations",
+                "anchor": "42-coalgebras-preserving-copying-and-discarding"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "複製表示のすべての射",
+                "anchor": "42-複製消去を保つ余代数"
+              },
+              "declaration": "SHIGURE.Copying.counit_eq_sum",
+              "source": "Part2/Copying/Coalgebra.lean#L104",
+              "fileCount": 6
+            },
+            {
+              "number": "4.6",
+              "en": {
+                "kind": "Theorem",
+                "title": "Recovery and composition via all support profiles",
+                "anchor": "43-infinite-carriers-and-totality"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "すべての台プロファイルによる回復と合成",
+                "anchor": "43-無限担体と全域性"
+              },
+              "declaration": "SHIGURE.Copying.SupportProfile.chartComp_points",
+              "source": "Part2/Profiles/SchemeComposition.lean#L76",
+              "fileCount": 4
+            },
+            {
+              "number": "4.9",
+              "en": {
+                "kind": "Theorem",
+                "title": "Natural comparison of the two schemes",
+                "anchor": "44-tensor-realizations-of-modules-and-comparison"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "二つの方式の自然な比較",
+                "anchor": "44-加群のテンソル実現と比較"
+              },
+              "declaration": "SHIGURE.TensorRealization.compareCopyingPoint_changeBase",
+              "source": "Part2/Tensor/CopyingComparison.lean#L80",
+              "fileCount": 2
+            },
+            {
+              "number": "4.10",
+              "en": {
+                "kind": "Proposition",
+                "title": "Condition for Laws to extend in the tensor scheme",
+                "anchor": "44-tensor-realizations-of-modules-and-comparison"
+              },
+              "ja": {
+                "kind": "命題",
+                "title": "テンソル方式で Law が延びる条件",
+                "anchor": "44-加群のテンソル実現と比較"
+              },
+              "declaration": "SHIGURE.SemanticChanges.TensorTheory.Specified.coefficient_square",
+              "source": "Part3/SemanticChanges/SpecifiedTensorDomainFamily.lean#L670",
+              "fileCount": 5
+            },
+            {
+              "number": "4.12",
+              "en": {
+                "kind": "Theorem",
+                "title": "Recovery of copying realizations with primitive structure",
+                "anchor": "45-recovery-of-objects-all-morphisms-and-laws"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "原始構造を含む複製実現の回復",
+                "anchor": "45-対象すべての射lawの回復"
+              },
+              "declaration": "SHIGURE.SemanticChanges.CopyingTheory.pullback_property",
+              "source": "Part3/SemanticChanges/CopyingTheorySemantics.lean#L733",
+              "fileCount": 1
+            },
+            {
+              "number": "4.13",
+              "en": {
+                "kind": "Proposition",
+                "title": "Objects and all linear morphisms of tensor realizations",
+                "anchor": "45-recovery-of-objects-all-morphisms-and-laws"
+              },
+              "ja": {
+                "kind": "命題",
+                "title": "テンソル実現の対象とすべての線形射",
+                "anchor": "45-対象すべての射lawの回復"
+              },
+              "declaration": "SHIGURE.TensorDomainStructure.NaturalDomainHom.nativeEquiv",
+              "source": "Part2/Tensor/DomainNativeMaps.lean#L118",
+              "fileCount": 2
+            }
+          ]
+        },
+        {
+          "slug": "ch05-quantities-and-law-geometry",
+          "en": "Chapter 5: Relative Geometry from Quantities and Laws",
+          "ja": "第5章 量とLawから生じる相対幾何",
+          "items": [
+            {
+              "number": "5.3",
+              "en": {
+                "kind": "Lemma",
+                "title": "Evaluation of native expressions and universal residuals",
+                "anchor": "52-universal-quantities-residuals-and-generated-ideals"
+              },
+              "ja": {
+                "kind": "補題",
+                "title": "元の式と普遍残差の評価",
+                "anchor": "52-普遍量残差生成イデアル"
+              },
+              "declaration": "SHIGURE.Quantities.WrittenLaws.Interpretation.evaluate_residual",
+              "source": "Part2/Quantities/WrittenModels.lean#L108",
+              "fileCount": 2
+            },
+            {
+              "number": "5.4",
+              "en": {
+                "kind": "Theorem",
+                "title": "Relative representability of quantity-Law models",
+                "anchor": "53-representability-and-recovery-of-ordinary-affine-geometry"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "量・Law モデルの相対表現",
+                "anchor": "53-表現と通常のアフィン幾何の回復"
+              },
+              "declaration": "SHIGURE.Quantities.Presentation.modelAffinePointEquiv_natural",
+              "source": "Part2/Quantities/Representation.lean#L114",
+              "fileCount": 1
+            },
+            {
+              "number": "5.5",
+              "en": {
+                "kind": "Theorem",
+                "title": "Unique factorization through the Lawful locus",
+                "anchor": "53-representability-and-recovery-of-ordinary-affine-geometry"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "Lawful locus への一意な因子分解",
+                "anchor": "53-表現と通常のアフィン幾何の回復"
+              },
+              "declaration": "SHIGURE.Quantities.Presentation.ambientCandidate_holds_iff_pulledResidualIdeal_eq_bot",
+              "source": "Part2/Quantities/LawfulLocus.lean#L117",
+              "fileCount": 1
+            },
+            {
+              "number": "5.8",
+              "en": {
+                "kind": "Theorem",
+                "title": "Contravariant comparison of quantities via structure morphisms",
+                "anchor": "54-structure-morphisms-and-pullback-of-quantities"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "構造射による反変な量の比較",
+                "anchor": "54-構造射と量の引き戻し"
+              },
+              "declaration": "SHIGURE.Quantities.WrittenLaws.Interpretation.lawMap",
+              "source": "Part2/QuantityTransport/WrittenLaws.lean#L48",
+              "fileCount": 1
+            },
+            {
+              "number": "5.9",
+              "en": {
+                "kind": "Proposition",
+                "title": "Correspondence space enforcing equality of quantities",
+                "anchor": "54-structure-morphisms-and-pullback-of-quantities"
+              },
+              "ja": {
+                "kind": "命題",
+                "title": "量の一致を課す対応空間",
+                "anchor": "54-構造射と量の引き戻し"
+              },
+              "declaration": "SHIGURE.Quantities.QuantityMap.targetProjection_isIso_iff",
+              "source": "Part2/QuantityTransport/Correspondences.lean#L240",
+              "fileCount": 2
+            },
+            {
+              "number": "5.11",
+              "en": {
+                "kind": "Theorem",
+                "title": "Classification of regular extensions",
+                "anchor": "55-coefficient-extension-of-residuals"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "正則な拡張の分類",
+                "anchor": "55-残差の係数拡張"
+              },
+              "declaration": "SHIGURE.Quantities.extensionFunctor",
+              "source": "Part2/QuantityTransport/ExtensionColimit.lean#L163",
+              "fileCount": 3
+            }
+          ]
+        },
+        {
+          "slug": "ch06-families-and-moduli",
+          "en": "Chapter 6: Families of Structures and Moduli of Realizations",
+          "ja": "第6章 構造の族と実現のモジュライ",
+          "items": [
+            {
+              "number": "6.2",
+              "en": {
+                "kind": "Lemma",
+                "title": "Coefficient descent of modules, operations, and morphisms",
+                "anchor": "61-families-of-coefficient-realizations-and-isomorphisms"
+              },
+              "ja": {
+                "kind": "補題",
+                "title": "加群・演算・射の係数 descent",
+                "anchor": "61-係数実現の族と同型"
+              },
+              "declaration": "SHIGURE.RealizationFamilies.satisfiesSchemeLaws_of_fppf_cover",
+              "source": "Part2/Families/FppfLawReflection.lean#L154",
+              "fileCount": 9
+            },
+            {
+              "number": "6.5",
+              "en": {
+                "kind": "Theorem",
+                "title": "Scheme presentation of marked realizations",
+                "anchor": "63-gluing-charts-and-the-universal-realization"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "生成元付き実現のスキーム表示",
+                "anchor": "63-チャートの接着と普遍実現"
+              },
+              "declaration": "SHIGURE.RealizationFamilies.Marked.universalMarkedPullback_injective",
+              "source": "Part2/Marked/MarkedPointInjectivity.lean#L143",
+              "fileCount": 6
+            },
+            {
+              "number": "6.7",
+              "en": {
+                "kind": "Theorem",
+                "title": "Realization groupoid and quotient stack",
+                "anchor": "64-frames-automorphisms-and-quotient-stacks"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "実現 groupoid と商スタック",
+                "anchor": "64-フレーム自己同型商スタック"
+              },
+              "declaration": "SHIGURE.StackGeometry.RightTorsor.exists_fppfCover_affine_pullbacks",
+              "source": "Part2/Quotient/AffineTorsors.lean#L30",
+              "fileCount": 17
+            },
+            {
+              "number": "6.10",
+              "en": {
+                "kind": "Theorem",
+                "title": "Relative geometry of quantities and Laws over the stack of structures",
+                "anchor": "65-relative-spec-and-conditions-for-representability"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "構造のスタック上の量・Law の相対幾何",
+                "anchor": "65-相対specと表示の成立条件"
+              },
+              "declaration": "SHIGURE.StackQuantities.StackQuantityProblem.relativeSpec_isFppfStack",
+              "source": "Part2/StackQuantities/RelativeGeometry.lean#L592",
+              "fileCount": 15
+            },
+            {
+              "number": "6.12",
+              "en": {
+                "kind": "Theorem",
+                "title": "Grassmannian presentation of minimal realizations",
+                "anchor": "66-intrinsic-generators-from-input-words-and-minimal-realizations"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "最小実現の Grassmann 表示",
+                "anchor": "66-入力語による内在的生成元と最小実現"
+              },
+              "declaration": "SHIGURE.MinimalScheme.universalPullbackFunctor_isEquivalence",
+              "source": "Part2/MinimalScheme/Geometry.lean#L34",
+              "fileCount": 10
+            }
+          ]
+        },
+        {
+          "slug": "appendix-b-coefficients-and-descent",
+          "en": "Appendix B: Coefficients, Affine Constructions, and Descent",
+          "ja": "付録B 係数・アフィン構成・descent",
+          "items": [
+            {
+              "number": "B.1",
+              "en": {
+                "kind": "Lemma",
+                "title": "Clopen partitions and idempotents",
+                "anchor": "b1-coefficients-and-affine-constructions"
+              },
+              "ja": {
+                "kind": "補題",
+                "title": "開閉分割と冪等元",
+                "anchor": "b1-係数とアフィン構成"
+              },
+              "declaration": "SHIGURE.coe_clopenOfIdempotent",
+              "source": "Part2/AffineFoundations.lean#L44",
+              "fileCount": 2
+            },
+            {
+              "number": "B.2",
+              "en": {
+                "kind": "Lemma",
+                "title": "Polynomials, symmetric algebras, and Spec on arbitrary sets",
+                "anchor": "b1-coefficients-and-affine-constructions"
+              },
+              "ja": {
+                "kind": "補題",
+                "title": "任意集合の多項式・対称代数・Spec",
+                "anchor": "b1-係数とアフィン構成"
+              },
+              "declaration": "SHIGURE.polynomialPointEquiv_apply",
+              "source": "Part2/AffineFoundations.lean#L173",
+              "fileCount": 1
+            },
+            {
+              "number": "B.3",
+              "en": {
+                "kind": "Lemma",
+                "title": "Base change and equations",
+                "anchor": "b1-coefficients-and-affine-constructions"
+              },
+              "ja": {
+                "kind": "補題",
+                "title": "係数変更と方程式",
+                "anchor": "b1-係数とアフィン構成"
+              },
+              "declaration": "SHIGURE.baseChangeDirectSum_tmul_lof",
+              "source": "Part2/AffineBaseChange.lean#L40",
+              "fileCount": 26
+            },
+            {
+              "number": "B.4",
+              "en": {
+                "kind": "Lemma",
+                "title": "Effective descent for modules and all linear maps",
+                "anchor": "b2-faithfully-flat-coefficient-descent"
+              },
+              "ja": {
+                "kind": "補題",
+                "title": "加群とすべての写像の有効 descent",
+                "anchor": "b2-忠実平坦な係数descent"
+              },
+              "declaration": "SHIGURE.CoefficientDescent.scalarExtensionPullHomAt_comp",
+              "source": "Part2/Descent/ScalarChangeProjection.lean#L38",
+              "fileCount": 8
+            },
+            {
+              "number": "B.5",
+              "en": {
+                "kind": "Lemma",
+                "title": "Finite local freeness, tensors, and operations",
+                "anchor": "b2-faithfully-flat-coefficient-descent"
+              },
+              "ja": {
+                "kind": "補題",
+                "title": "有限局所自由性、テンソルと演算",
+                "anchor": "b2-忠実平坦な係数descent"
+              },
+              "declaration": "SHIGURE.CoefficientDescent.finite_baseChange_ker_of_surjective",
+              "source": "Part2/Descent/FiniteLocallyFree.lean#L49",
+              "fileCount": 8
+            },
+            {
+              "number": "B.6",
+              "en": {
+                "kind": "Lemma",
+                "title": "Gluing of open charts",
+                "anchor": "b3-sheaves-charts-and-relative-spec"
+              },
+              "ja": {
+                "kind": "補題",
+                "title": "開チャートの接着",
+                "anchor": "b3-層チャートと相対spec"
+              },
+              "declaration": "SHIGURE.SchemeDescent.ModuleGluingData.compatibleModule_quasiCoherent",
+              "source": "Part2/Schemes/QuasiCoherentZariski.lean#L79",
+              "fileCount": 5
+            },
+            {
+              "number": "B.7",
+              "en": {
+                "kind": "Lemma",
+                "title": "Relative Spec of a quasi-coherent algebra",
+                "anchor": "b3-sheaves-charts-and-relative-spec"
+              },
+              "ja": {
+                "kind": "補題",
+                "title": "準連接代数の相対 Spec",
+                "anchor": "b3-層チャートと相対spec"
+              },
+              "declaration": "SHIGURE.SchemeDescent.isQuasiCoherentSheafAlgebra_iff_eachAlgebraPresentation",
+              "source": "Part2/Schemes/AffineAlgebraPresentations.lean#L195",
+              "fileCount": 13
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "number": "III",
+      "en": "Semantics-Preserving Changes",
+      "ja": "意味を保つ変更の全体",
+      "chapters": [
+        {
+          "slug": "ch07-semantic-changes-and-composition",
+          "en": "Chapter 7: Semantics-Preserving Changes and Composition",
+          "ja": "第7章 意味保存変更と合成の幾何",
+          "items": [
+            {
+              "number": "7.2",
+              "en": {
+                "kind": "Theorem",
+                "title": "Preservation of all translated operation words",
+                "anchor": "72-translation-of-operation-words-and-partial-operations"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "翻訳された操作語全体の保存",
+                "anchor": "72-操作語の翻訳と部分操作"
+              },
+              "declaration": "SHIGURE.SemanticChanges.WordTranslation.word_nil",
+              "source": "Part3/SemanticChanges/OperationWordTranslation.lean#L89",
+              "fileCount": 2
+            },
+            {
+              "number": "7.6",
+              "en": {
+                "kind": "Theorem",
+                "title": "Presentation and recovery of the full morphism set",
+                "anchor": "73-the-functor-of-all-changes-and-comparison-presentations"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "射集合全体の表示と回復",
+                "anchor": "73-すべての変更からなる関手と比較表示"
+              },
+              "declaration": "SHIGURE.SemanticChanges.CoefficientTheoryFamily.fixedPresentationUnit_paste",
+              "source": "Part3/SemanticChanges/FixedPrimitiveCoefficientPasting.lean#L69",
+              "fileCount": 212
+            },
+            {
+              "number": "7.7",
+              "en": {
+                "kind": "Theorem",
+                "title": "Composable changes and the nerve",
+                "anchor": "74-identities-composition-and-the-nerve"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "合成可能な変更の全体と nerve",
+                "anchor": "74-恒等射合成と-nerve"
+              },
+              "declaration": "SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.fixedCoefficientPaths_unit_triangles",
+              "source": "Part3/SemanticChanges/NativeCopyingFixedPathUnits.lean#L68",
+              "fileCount": 182
+            },
+            {
+              "number": "7.8",
+              "en": {
+                "kind": "Theorem",
+                "title": "Affine representation of linear state morphisms",
+                "anchor": "75-conditions-for-geometric-representation-and-recovery-of-original-changes"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "線形状態射のアフィン表示",
+                "anchor": "75-幾何的表現の条件と元の変更への回復"
+              },
+              "declaration": "SHIGURE.PolynomialRealizations.fixesSharedSorts_iff_fixedMatrices",
+              "source": "Part3/SemanticChanges/PolynomialRealizations/FixedLinearChanges.lean#L84",
+              "fileCount": 18
+            },
+            {
+              "number": "7.9",
+              "en": {
+                "kind": "Proposition",
+                "title": "Charts, basis changes, and coefficient descent for polynomial families",
+                "anchor": "75-conditions-for-geometric-representation-and-recovery-of-original-changes"
+              },
+              "ja": {
+                "kind": "命題",
+                "title": "多項式族のチャート・基底変更・係数 descent",
+                "anchor": "75-幾何的表現の条件と元の変更への回復"
+              },
+              "declaration": "SHIGURE.PolynomialRealizations.NaturalLinearModelIso.arithmetic_map",
+              "source": "Part3/SemanticChanges/PolynomialRealizations/ArithmeticModelIso.lean#L23",
+              "fileCount": 112
+            }
+          ]
+        },
+        {
+          "slug": "ch08-constrained-changes-and-completions",
+          "en": "Chapter 8: Constrained Changes and Diagram Completions",
+          "ja": "第8章 条件を満たす変更と図式補完",
+          "items": [
+            {
+              "number": "8.2",
+              "en": {
+                "kind": "Proposition",
+                "title": "Soundness of generation rules and the evaluation functor",
+                "anchor": "81-syntax-semantics-and-identification-of-admissibility-rules"
+              },
+              "ja": {
+                "kind": "命題",
+                "title": "生成規則の健全性と評価関手",
+                "anchor": "81-許容規則の構文意味同一視"
+              },
+              "declaration": "SHIGURE.ConstrainedChanges.RuleCandidate.evaluates",
+              "source": "Part3/ConstrainedChanges/AdmissibleRules.lean#L129",
+              "fileCount": 11
+            },
+            {
+              "number": "8.4",
+              "en": {
+                "kind": "Lemma",
+                "title": "Extraction of coefficients and matrices via generic elements",
+                "anchor": "82-candidate-generation-and-constrained-change-families"
+              },
+              "ja": {
+                "kind": "補題",
+                "title": "一般元による係数と行列の抽出",
+                "anchor": "82-候補生成と条件付き変更族"
+              },
+              "declaration": "SHIGURE.ConstrainedChanges.FinitePolynomialConditionalAffine.FullOriginalExamples.MarkedEndpoint.chart_value_of_original",
+              "source": "Part3/ConstrainedChanges/FinitePolynomialConditionalAffineMarkedEndpoint.lean#L173",
+              "fileCount": 8
+            },
+            {
+              "number": "8.6",
+              "en": {
+                "kind": "Theorem",
+                "title": "Completeness of candidate generation for finite free polynomial families",
+                "anchor": "82-candidate-generation-and-constrained-change-families"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "有限自由多項式族の候補生成の完全性",
+                "anchor": "82-候補生成と条件付き変更族"
+              },
+              "declaration": "SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.selectedNativeVertex_atShape",
+              "source": "Part3/ConstrainedChanges/PolynomialCandidateColumnsAtShape.lean#L58",
+              "fileCount": 546
+            },
+            {
+              "number": "8.9",
+              "en": {
+                "kind": "Corollary",
+                "title": "All independent solutions and recovery from candidates",
+                "anchor": "82-candidate-generation-and-constrained-change-families"
+              },
+              "ja": {
+                "kind": "系",
+                "title": "独立なすべての解と候補からの回復",
+                "anchor": "82-候補生成と条件付き変更族"
+              },
+              "declaration": "SHIGURE.ConstrainedChanges.liftSyntaxEndpointComparison_hom_app_fst",
+              "source": "Part3/ConstrainedChanges/PolynomialConditionalLiftSyntaxEndpoint.lean#L52",
+              "fileCount": 160
+            },
+            {
+              "number": "8.12",
+              "en": {
+                "kind": "Theorem",
+                "title": "All completions from primitive presentations and naturality",
+                "anchor": "83-completions-preserving-fixed-diagrams-and-trivializations"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "原始表示からのすべての補完と自然性",
+                "anchor": "83-固定図式と自明化を保つ補完の全体"
+              },
+              "declaration": "SHIGURE.ConstrainedChanges.CopyingSchemeCompletionFixture.restricted_le_retained",
+              "source": "Part3/ConstrainedChanges/CopyingSchemeCompletionNativeDiagram.lean#L26",
+              "fileCount": 54
+            },
+            {
+              "number": "8.16",
+              "en": {
+                "kind": "Theorem",
+                "title": "All operation words after transport and composition",
+                "anchor": "85-state-transport-and-lifting-of-operation-domains"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "移送後のすべての操作語と合成",
+                "anchor": "85-状態移送と操作の定義域の持ち上げ"
+              },
+              "declaration": "SHIGURE.ConstrainedChanges.NativeModelTransport.word_dom",
+              "source": "Part3/ConstrainedChanges/NativeModelStateTransport.lean#L41",
+              "fileCount": 5
+            },
+            {
+              "number": "8.18",
+              "en": {
+                "kind": "Proposition",
+                "title": "The family of all transports and naturality of comparisons",
+                "anchor": "85-state-transport-and-lifting-of-operation-domains"
+              },
+              "ja": {
+                "kind": "命題",
+                "title": "すべての移送の族と比較の自然性",
+                "anchor": "85-状態移送と操作の定義域の持ち上げ"
+              },
+              "declaration": "SHIGURE.ConstrainedChanges.natural_transport_word_dom",
+              "source": "Part3/ConstrainedChanges/NaturalStateTransport.lean#L158",
+              "fileCount": 6
+            }
+          ]
+        },
+        {
+          "slug": "ch09-quotients-symmetry-and-lifts",
+          "en": "Chapter 9: Quotients, Symmetry, and Classification of Lifts",
+          "ja": "第9章 商・対称性・持ち上げの分類",
+          "items": [
+            {
+              "number": "9.2",
+              "en": {
+                "kind": "Proposition",
+                "title": "Generated congruence and greatest observation-preserving congruence",
+                "anchor": "91-operational-congruences-and-observational-equivalence"
+              },
+              "ja": {
+                "kind": "命題",
+                "title": "生成合同関係と最大の観測保存合同関係",
+                "anchor": "91-操作合同関係と観測同値"
+              },
+              "declaration": "SHIGURE.QuotientsSymmetry.UnarySystem.id_toFun",
+              "source": "Part3/QuotientsSymmetry/Congruences.lean#L63",
+              "fileCount": 1
+            },
+            {
+              "number": "9.5",
+              "en": {
+                "kind": "Theorem",
+                "title": "Classification of all quotient repairs",
+                "anchor": "92-the-interval-of-quotient-repairs-and-composition-of-requirements"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "すべての商修復の分類",
+                "anchor": "92-商修復の区間と要求の合成"
+              },
+              "declaration": "SHIGURE.QuotientsSymmetry.UnarySystem.Hom.word_comm",
+              "source": "Part3/QuotientsSymmetry/Congruences.lean#L128",
+              "fileCount": 4
+            },
+            {
+              "number": "9.6",
+              "en": {
+                "kind": "Proposition",
+                "title": "Composition of families of requirements",
+                "anchor": "92-the-interval-of-quotient-repairs-and-composition-of-requirements"
+              },
+              "ja": {
+                "kind": "命題",
+                "title": "要求族の合成",
+                "anchor": "92-商修復の区間と要求の合成"
+              },
+              "declaration": "SHIGURE.QuotientsSymmetry.generated_union",
+              "source": "Part3/QuotientsSymmetry/Congruences.lean#L335",
+              "fileCount": 1
+            },
+            {
+              "number": "9.8",
+              "en": {
+                "kind": "Theorem",
+                "title": "Representative selection and splitting of idempotents",
+                "anchor": "93-preserving-sections-idempotents-and-splittings"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "代表選択と冪等射の分裂",
+                "anchor": "93-保存切断冪等射分裂"
+              },
+              "declaration": "SHIGURE.QuotientsSymmetry.Splitting.composite_idempotent",
+              "source": "Part3/QuotientsSymmetry/SplittingIdempotents.lean#L90",
+              "fileCount": 4
+            },
+            {
+              "number": "9.11",
+              "en": {
+                "kind": "Lemma",
+                "title": "Generation of holonomy by named edges",
+                "anchor": "94-holonomy-and-centralizers"
+              },
+              "ja": {
+                "kind": "補題",
+                "title": "名前付き辺による holonomy の生成",
+                "anchor": "94-holonomy-と中心化群"
+              },
+              "declaration": "SHIGURE.Holonomy.holonomy_generated",
+              "source": "Part3/QuotientsSymmetry/HolonomyLifts.lean#L484",
+              "fileCount": 2
+            },
+            {
+              "number": "9.12",
+              "en": {
+                "kind": "Theorem",
+                "title": "Reconstruction of all lifts at the roots",
+                "anchor": "94-holonomy-and-centralizers"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "すべての持ち上げの根での復元",
+                "anchor": "94-holonomy-と中心化群"
+              },
+              "declaration": "SHIGURE.Holonomy.change_mul",
+              "source": "Part3/QuotientsSymmetry/HolonomyLifts.lean#L395",
+              "fileCount": 2
+            },
+            {
+              "number": "9.13",
+              "en": {
+                "kind": "Corollary",
+                "title": "Group of vertical changes",
+                "anchor": "94-holonomy-and-centralizers"
+              },
+              "ja": {
+                "kind": "系",
+                "title": "垂直変更群",
+                "anchor": "94-holonomy-と中心化群"
+              },
+              "declaration": "SHIGURE.Holonomy.vertical_centralizers",
+              "source": "Part3/QuotientsSymmetry/HolonomyLifts.lean#L689",
+              "fileCount": 3
+            },
+            {
+              "number": "9.14",
+              "en": {
+                "kind": "Proposition",
+                "title": "Total change group and lift torsors",
+                "anchor": "95-lift-fibers-and-coherence-of-choices"
+              },
+              "ja": {
+                "kind": "命題",
+                "title": "変更全体の群と持ち上げの torsor",
+                "anchor": "95-持ち上げのファイバーと選択の整合"
+              },
+              "declaration": "SHIGURE.Holonomy.lift_fiber_equivalence",
+              "source": "Part3/QuotientsSymmetry/HolonomyLifts.lean#L382",
+              "fileCount": 4
+            },
+            {
+              "number": "9.15",
+              "en": {
+                "kind": "Proposition",
+                "title": "Coherence with the choice of roots and paths",
+                "anchor": "95-lift-fibers-and-coherence-of-choices"
+              },
+              "ja": {
+                "kind": "命題",
+                "title": "根と経路の選択への整合",
+                "anchor": "95-持ち上げのファイバーと選択の整合"
+              },
+              "declaration": "SHIGURE.Holonomy.changeRoots_formula",
+              "source": "Part3/QuotientsSymmetry/HolonomyLifts.lean#L787",
+              "fileCount": 2
+            },
+            {
+              "number": "9.20",
+              "en": {
+                "kind": "Theorem",
+                "title": "Interval of domain-preserving quotients and all factorization morphisms",
+                "anchor": "96-quotients-and-preserving-sections-for-unary-partial-operations"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "定義域を保つ商の区間と全因子射",
+                "anchor": "96-単項部分操作の商と保存切断"
+              },
+              "declaration": "SHIGURE.QuotientsSymmetry.PartialQuotientRepair.kernel_mem_interval",
+              "source": "Part3/QuotientsSymmetry/PartialQuotients.lean#L86",
+              "fileCount": 3
+            },
+            {
+              "number": "9.21",
+              "en": {
+                "kind": "Theorem",
+                "title": "Splittings and idempotents preserving partial operations",
+                "anchor": "96-quotients-and-preserving-sections-for-unary-partial-operations"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "部分操作を保つ分裂と冪等射",
+                "anchor": "96-単項部分操作の商と保存切断"
+              },
+              "declaration": "SHIGURE.QuotientsSymmetry.CommutingIdempotent.partial_image_fixed",
+              "source": "Part3/QuotientsSymmetry/PartialSplittings.lean#L34",
+              "fileCount": 2
+            },
+            {
+              "number": "9.23",
+              "en": {
+                "kind": "Theorem",
+                "title": "Abelian-kernel repair from primitive path Laws",
+                "anchor": "97-lifts-in-group-extensions-with-abelian-kernel"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "原始経路 Law からの可換核修復",
+                "anchor": "97-可換核を持つ群拡大の持ち上げ"
+              },
+              "declaration": "SHIGURE.AbelianKernelLifts.word_nil",
+              "source": "Part3/QuotientsSymmetry/AbelianKernelLifts.lean#L55",
+              "fileCount": 2
+            },
+            {
+              "number": "9.26",
+              "en": {
+                "kind": "Proposition",
+                "title": "Image of reachable models and minimal realizations",
+                "anchor": "98-all-word-behavior-and-observational-quotients-of-reachable-models"
+              },
+              "ja": {
+                "kind": "命題",
+                "title": "到達モデルの像と最小実現",
+                "anchor": "98-全語の行動と到達モデルの観測商"
+              },
+              "declaration": "SHIGURE.FinalBehavior.total_reachable_quotient_equiv",
+              "source": "Part3/QuotientsSymmetry/FinalBehavior.lean#L633",
+              "fileCount": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "number": "IV",
+      "en": "Local Changes, Repairs, and Obstructions",
+      "ja": "局所変更・修復・障害",
+      "chapters": [
+        {
+          "slug": "ch10-descent-of-realizations-and-changes",
+          "en": "Chapter 10: Descent of Realizations and Changes",
+          "ja": "第10章 実現と変更のdescent",
+          "items": [
+            {
+              "number": "10.3",
+              "en": {
+                "kind": "Theorem",
+                "title": "Descent of objects and all morphisms",
+                "anchor": "101-descent-in-the-context-and-coefficient-directions"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "対象とすべての射のdescent",
+                "anchor": "101-文脈係数それぞれのdescent"
+              },
+              "declaration": "SHIGURE.CoeffPairs.isIso_iff",
+              "source": "Part4/DoubleDescent/CoeffPairsMaps.lean#L44",
+              "fileCount": 108
+            },
+            {
+              "number": "10.6",
+              "en": {
+                "kind": "Theorem",
+                "title": "Two-direction descent and commutation of order",
+                "anchor": "103-commutation-of-globalization-order"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "2方向descentと順序の交換",
+                "anchor": "103-大域化順序の交換"
+              },
+              "declaration": "SHIGURE.PolyBridge.coefficient_tests",
+              "source": "Part4/DoubleDescent/CoeffRestrictionApplications.lean#L27",
+              "fileCount": 186
+            },
+            {
+              "number": "10.8",
+              "en": {
+                "kind": "Theorem",
+                "title": "Descent of all completions and constrained changes",
+                "anchor": "104-diagram-completions-and-constrained-fibers"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "すべての補完・条件付き変更のdescent",
+                "anchor": "104-図式補完と条件付きファイバー"
+              },
+              "declaration": "SHIGURE.EvaluatedDescent.faithful",
+              "source": "Part4/DoubleDescent/EvaluatedDescentFull.lean#L27",
+              "fileCount": 27
+            },
+            {
+              "number": "10.10",
+              "en": {
+                "kind": "Proposition",
+                "title": "Strict matching",
+                "anchor": "105-matching-and-globalization"
+              },
+              "ja": {
+                "kind": "命題",
+                "title": "厳密matching",
+                "anchor": "105-matchingと大域化"
+              },
+              "declaration": "SHIGURE.StrictMatching.strict_union",
+              "source": "Part4/DoubleDescent/StrictMatchingAssembly.lean#L41",
+              "fileCount": 6
+            }
+          ]
+        },
+        {
+          "slug": "ch11-ariadne-relative-repairs",
+          "en": "Chapter 11: Relative Repairs — Ariadne",
+          "ja": "第11章 相対的な修復の全体――アリアドネ",
+          "items": [
+            {
+              "number": "11.3",
+              "en": {
+                "kind": "Lemma",
+                "title": "Differentials and modification of operations",
+                "anchor": "111-primitive-operations-projection-kernels-and-fixed-parts"
+              },
+              "ja": {
+                "kind": "補題",
+                "title": "微分と操作の修正",
+                "anchor": "111-原始的な操作射影の核固定部分"
+              },
+              "declaration": "SHIGURE.Ariadne.Frame.adjusted_spec",
+              "source": "Part4/Ariadne/AdjustmentDefect.lean#L29",
+              "fileCount": 23
+            },
+            {
+              "number": "11.5",
+              "en": {
+                "kind": "Theorem",
+                "title": "Ariadne: classification of repairs",
+                "anchor": "112-scoped-repairs-and-cohomological-classification"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "アリアドネ：修復の分類",
+                "anchor": "112-範囲付き修復とコホモロジー分類"
+              },
+              "declaration": "SHIGURE.Ariadne.Selection.liftDifference_spec",
+              "source": "Part4/Ariadne/ChangeAllLifts.lean#L36",
+              "fileCount": 60
+            },
+            {
+              "number": "11.6",
+              "en": {
+                "kind": "Theorem",
+                "title": "Ariadne: gluing of projection-kernel corrections",
+                "anchor": "113-descent-of-projection-kernel-corrections-and-integration-obstructions"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "アリアドネ：射影の核による補正の貼り合わせ",
+                "anchor": "113-射影の核による補正のdescentと統合障害"
+              },
+              "declaration": "SHIGURE.Ariadne.Binary.split_full",
+              "source": "Part4/Ariadne/BinaryFull.lean#L33",
+              "fileCount": 72
+            },
+            {
+              "number": "11.7",
+              "en": {
+                "kind": "Theorem",
+                "title": "Ariadne: once-only generation over an arbitrary field and complete recovery",
+                "anchor": "114-once-only-local-generation-across-all-scopes-and-strict-assembly"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "アリアドネ：任意体での一度の生成と完全な復元",
+                "anchor": "114-すべての許可範囲に共通する局所生成と厳密な組立て"
+              },
+              "declaration": "SHIGURE.Ariadne.Assembly.Chart.allowed_move_iff",
+              "source": "Part4/Ariadne/AssemblyScope.lean#L36",
+              "fileCount": 191
+            },
+            {
+              "number": "11.8",
+              "en": {
+                "kind": "Theorem",
+                "title": "Ariadne: dual classification of all permitted scopes",
+                "anchor": "115-feasibility-impossibility-witnesses-and-minimal-scopes"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "アリアドネ：すべての許可範囲の双対分類",
+                "anchor": "115-可否不能証拠極小範囲"
+              },
+              "declaration": "SHIGURE.Ariadne.Demand.repair_iff",
+              "source": "Part4/Ariadne/DemandCriterion.lean#L47",
+              "fileCount": 52
+            },
+            {
+              "number": "11.9",
+              "en": {
+                "kind": "Theorem",
+                "title": "Ariadne: replacements compatible with the exterior",
+                "anchor": "116-presentation-comparison-internal-replacement-and-contextual-equivalence"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "アリアドネ：外部と整合する置換",
+                "anchor": "116-表示比較内部置換文脈同値"
+              },
+              "declaration": "SHIGURE.Ariadne.Conjugate.defect",
+              "source": "Part4/Ariadne/ConjugateDefect.lean#L25",
+              "fileCount": 63
+            },
+            {
+              "number": "11.10",
+              "en": {
+                "kind": "Proposition",
+                "title": "Contextual equivalence in affine families over an arbitrary field",
+                "anchor": "116-presentation-comparison-internal-replacement-and-contextual-equivalence"
+              },
+              "ja": {
+                "kind": "命題",
+                "title": "任意体のアフィン族における文脈同値",
+                "anchor": "116-表示比較内部置換文脈同値"
+              },
+              "declaration": "SHIGURE.Ariadne.Pin.strict_actual",
+              "source": "Part4/Ariadne/PinContextActual.lean#L34",
+              "fileCount": 51
+            },
+            {
+              "number": "11.11",
+              "en": {
+                "kind": "Theorem",
+                "title": "Ariadne: generation prior to acquiring values",
+                "anchor": "117-symbolic-generation-and-value-updates"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "アリアドネ：値を得る前の生成",
+                "anchor": "117-記号的生成と値更新"
+              },
+              "declaration": "SHIGURE.Ariadne.AffineFamily.plans_eq",
+              "source": "Part4/Ariadne/ParameterBlockCover.lean#L33",
+              "fileCount": 55
+            },
+            {
+              "number": "11.12",
+              "en": {
+                "kind": "Theorem",
+                "title": "Ariadne: invariance under subdivision",
+                "anchor": "118-internal-edge-subdivision"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "アリアドネ：分割の不変性",
+                "anchor": "118-内部辺分割"
+              },
+              "declaration": "SHIGURE.Ariadne.Subdivision.Factor.gap_eq",
+              "source": "Part4/Ariadne/SubdivisionCoordVertex.lean#L35",
+              "fileCount": 124
+            },
+            {
+              "number": "11.13",
+              "en": {
+                "kind": "Theorem",
+                "title": "Ariadne: complete construction for affine operations",
+                "anchor": "119-realization-in-affine-operations-and-examples"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "アリアドネ：アフィン操作に対する一連の構成",
+                "anchor": "119-アフィン操作への実現と例"
+              },
+              "declaration": "SHIGURE.Ariadne.AffineTower.realize_sample",
+              "source": "Part4/Ariadne/AffineBasisData.lean#L49",
+              "fileCount": 63
+            },
+            {
+              "number": "11.21",
+              "en": {
+                "kind": "Theorem",
+                "title": "Homotopy fiber over a designated repair",
+                "anchor": "1110-comparison-of-primitive-operations-and-fibers-of-designated-repairs"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "指定修復上のホモトピーファイバー",
+                "anchor": "1110-原始操作の比較と指定修復のファイバー"
+              },
+              "declaration": "SHIGURE.Ariadne.Recovery.nonempty_iff",
+              "source": "Part4/Ariadne/FiberActualData.lean#L53",
+              "fileCount": 21
+            },
+            {
+              "number": "11.22",
+              "en": {
+                "kind": "Theorem",
+                "title": "Comparison of all repairs and all re-identifications",
+                "anchor": "1110-comparison-of-primitive-operations-and-fibers-of-designated-repairs"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "すべての修復とすべての再同定の比較",
+                "anchor": "1110-原始操作の比較と指定修復のファイバー"
+              },
+              "declaration": "SHIGURE.Ariadne.Recovery.criterion",
+              "source": "Part4/Ariadne/CompareAllCriterion.lean#L16",
+              "fileCount": 12
+            },
+            {
+              "number": "11.23",
+              "en": {
+                "kind": "Theorem",
+                "title": "Scope freezing and the dual exact sequence",
+                "anchor": "1111-dual-cycles-of-frozen-scopes"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "範囲凍結と双対完全列",
+                "anchor": "1111-凍結部分の双対サイクル"
+              },
+              "declaration": "SHIGURE.Ariadne.Freeze.character_count",
+              "source": "Part4/Ariadne/FreezeCardFinite.lean#L40",
+              "fileCount": 30
+            },
+            {
+              "number": "11.24",
+              "en": {
+                "kind": "Theorem",
+                "title": "Preservation of impossibility witnesses from closed subpresentations",
+                "anchor": "1112-impossibility-witnesses-from-partial-observation-and-environment-independent-replacement"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "閉部分表示からの不能証拠の保存",
+                "anchor": "1112-部分観測の不能証拠と任意の外部への置換"
+              },
+              "declaration": "SHIGURE.Ariadne.Observation.restrictClass_fullClass",
+              "source": "Part4/Ariadne/ObserveInputQuotient.lean#L48",
+              "fileCount": 7
+            },
+            {
+              "number": "11.25",
+              "en": {
+                "kind": "Corollary",
+                "title": "Environment-independent replacement via shared declarations",
+                "anchor": "1112-impossibility-witnesses-from-partial-observation-and-environment-independent-replacement"
+              },
+              "ja": {
+                "kind": "系",
+                "title": "共有宣言を通じた外部に依存しない置換",
+                "anchor": "1112-部分観測の不能証拠と任意の外部への置換"
+              },
+              "declaration": "SHIGURE.Ariadne.Replacement.MissingLaw.not_cover",
+              "source": "Part4/Ariadne/ReplacementLawPieces.lean#L24",
+              "fileCount": 22
+            }
+          ]
+        },
+        {
+          "slug": "ch12-deformations-and-obstructions",
+          "en": "Chapter 12: Deformations, Singularities, and Obstructions",
+          "ja": "第12章 変形・特異性・修復の障害",
+          "items": [
+            {
+              "number": "12.2",
+              "en": {
+                "kind": "Theorem",
+                "title": "Local lifting and designated obstruction",
+                "anchor": "122-local-lifting-primitive-residuals-and-the-cotangent-complex"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "局所的な持ち上げと指定障害",
+                "anchor": "122-局所的な持ち上げ原始残差余接複体"
+              },
+              "declaration": "SHIGURE.AffineReduction.Core.Source.fixed_zero_iff",
+              "source": "Part4/DeformationsObstructions/ChartBasedZero.lean#L25",
+              "fileCount": 47
+            },
+            {
+              "number": "12.4",
+              "en": {
+                "kind": "Theorem",
+                "title": "First-order semantic deformations and the Jacobian matrix",
+                "anchor": "123-tangent-spaces-smooth-points-and-singularities"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "意味の一次変形とヤコビ行列",
+                "anchor": "123-接空間滑らかな点特異点"
+              },
+              "declaration": "SHIGURE.FirstOrder.marked_coordinate",
+              "source": "Part4/DeformationsObstructions/FirstOrderRealization.lean#L42",
+              "fileCount": 17
+            },
+            {
+              "number": "12.5",
+              "en": {
+                "kind": "Theorem",
+                "title": "Differences of local lifts",
+                "anchor": "124-gluing-local-lifts-and-semantic-comparison"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "局所的な持ち上げの差",
+                "anchor": "124-局所的な持ち上げの貼り合わせと意味比較"
+              },
+              "declaration": "SHIGURE.Cech.Lifts.specified_zero",
+              "source": "Part4/DeformationsObstructions/CechLiftGlobal.lean#L30",
+              "fileCount": 17
+            },
+            {
+              "number": "12.6",
+              "en": {
+                "kind": "Theorem",
+                "title": "SAGA: comparison of generated quotients, repair words, and designated classes",
+                "anchor": "124-gluing-local-lifts-and-semantic-comparison"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "SAGA：生成商・修復語・指定類の比較",
+                "anchor": "124-局所的な持ち上げの貼り合わせと意味比較"
+              },
+              "declaration": "SHIGURE.Saga.Actions.quotient_orbit",
+              "source": "Part4/DeformationsObstructions/SagaOrbitFree.lean#L33",
+              "fileCount": 33
+            },
+            {
+              "number": "12.7",
+              "en": {
+                "kind": "Proposition",
+                "title": "Abelian automorphisms and bigrading",
+                "anchor": "124-gluing-local-lifts-and-semantic-comparison"
+              },
+              "ja": {
+                "kind": "命題",
+                "title": "可換自己同型と二重次数",
+                "anchor": "124-局所的な持ち上げの貼り合わせと意味比較"
+              },
+              "declaration": "SHIGURE.Banded.Transitions.Coherent.entry_comp",
+              "source": "Part4/DeformationsObstructions/BandAll.lean#L40",
+              "fileCount": 14
+            },
+            {
+              "number": "12.9",
+              "en": {
+                "kind": "Theorem",
+                "title": "Derived intersection of primitive Laws",
+                "anchor": "125-derived-intersections-of-multiple-laws-and-tor"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "原始Lawの導来交差",
+                "anchor": "125-複数lawの導来交差とtor"
+              },
+              "declaration": "SHIGURE.LawIntersection.chainChange_quasiIso",
+              "source": "Part4/DeformationsObstructions/ChangeChainsHomology.lean#L43",
+              "fileCount": 51
+            },
+            {
+              "number": "12.11",
+              "en": {
+                "kind": "Theorem",
+                "title": "Identical preservation under partial changes",
+                "anchor": "126-support-and-order-of-vanishing-of-change-interactions"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "部分変更での恒等的保存",
+                "anchor": "126-変更の相互作用の台と消滅次数"
+              },
+              "declaration": "SHIGURE.PartialChange.partial_change_iff",
+              "source": "Part4/DeformationsObstructions/SupportCriterion.lean#L35",
+              "fileCount": 10
+            },
+            {
+              "number": "12.13",
+              "en": {
+                "kind": "Theorem",
+                "title": "First-order lifting with Law-generated conormal coefficients",
+                "anchor": "127-law-generated-conormal-coefficients-and-first-order-lifting-of-designated-sections"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "Law生成余法係数による一次持ち上げ",
+                "anchor": "127-lawが生成する余法係数と指定切断の一次持ち上げ"
+              },
+              "declaration": "SHIGURE.SiteCech.Kernel.specified_add",
+              "source": "Part4/DeformationsObstructions/SiteAdd.lean#L37",
+              "fileCount": 18
+            },
+            {
+              "number": "12.16",
+              "en": {
+                "kind": "Theorem",
+                "title": "Triple obstruction set and indeterminacy",
+                "anchor": "128-mixed-obstructions-of-two-changes-and-triple-lifting"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "三重障害集合と不定性",
+                "anchor": "128-二変更の混合障害と三重持ち上げ"
+              },
+              "declaration": "SHIGURE.Mixed.mixed_zero",
+              "source": "Part4/DeformationsObstructions/MultiPairPoint.lean#L18",
+              "fileCount": 53
+            },
+            {
+              "number": "12.18",
+              "en": {
+                "kind": "Proposition",
+                "title": "Gluing from monodromy, conjugation, and correction",
+                "anchor": "129-non-abelian-overlaps-and-triple-coherence"
+              },
+              "ja": {
+                "kind": "命題",
+                "title": "周回・共役・補正からの貼り合わせ",
+                "anchor": "129-非可換な重なりと三重整合"
+              },
+              "declaration": "SHIGURE.Banded.Loop.defect",
+              "source": "Part4/DeformationsObstructions/LoopAutomorphism.lean#L30",
+              "fileCount": 52
+            },
+            {
+              "number": "12.20",
+              "en": {
+                "kind": "Proposition",
+                "title": "Obstruction to a specified first-order requirement",
+                "anchor": "1210-lifting-specified-requirements-and-smooth-open-sets"
+              },
+              "ja": {
+                "kind": "命題",
+                "title": "指定された一次要求の障害",
+                "anchor": "1210-指定要求の持ち上げと滑らかな開集合"
+              },
+              "declaration": "SHIGURE.Request.injection_specified",
+              "source": "Part4/DeformationsObstructions/RequestSpecified.lean#L36",
+              "fileCount": 26
+            },
+            {
+              "number": "12.21",
+              "en": {
+                "kind": "Theorem",
+                "title": "Realizing requirements on a standard smooth chart",
+                "anchor": "1210-lifting-specified-requirements-and-smooth-open-sets"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "標準的な滑らかなチャートでの要求実現",
+                "anchor": "1210-指定要求の持ち上げと滑らかな開集合"
+              },
+              "declaration": "SHIGURE.SimpleRoot.complete_lift",
+              "source": "Part4/DeformationsObstructions/ChartComplete.lean#L17",
+              "fileCount": 41
+            },
+            {
+              "number": "12.23",
+              "en": {
+                "kind": "Proposition",
+                "title": "Eliminating an obstruction by changing the theory loses directions",
+                "anchor": "1210-lifting-specified-requirements-and-smooth-open-sets"
+              },
+              "ja": {
+                "kind": "命題",
+                "title": "理論を変えて取り除く障害と失う方向",
+                "anchor": "1210-指定要求の持ち上げと滑らかな開集合"
+              },
+              "declaration": "SHIGURE.AxisLaw.quotientEquiv_comp_mk",
+              "source": "Part4/DeformationsObstructions/AxisLawQuotient.lean#L44",
+              "fileCount": 15
+            }
+          ]
+        },
+        {
+          "slug": "ch13-fragments-and-globalization",
+          "en": "Chapter 13: From Finite Fragments to Globalization",
+          "ja": "第13章 有限部分から大域へ",
+          "items": [
+            {
+              "number": "13.2",
+              "en": {
+                "kind": "Theorem",
+                "title": "Reconstruction of all objects and all morphisms",
+                "anchor": "131-fragments-and-restriction-towers"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "すべての対象・すべての射の復元",
+                "anchor": "131-断片と制限の塔"
+              },
+              "declaration": "SHIGURE.Fragments.Rules.visible_of_finite_support",
+              "source": "Part4/FragmentsGlobalization/FragmentVisible.lean#L36",
+              "fileCount": 21
+            },
+            {
+              "number": "13.3",
+              "en": {
+                "kind": "Theorem",
+                "title": "Global existence from nonempty finite solution sets",
+                "anchor": "132-realizability-of-compatible-families"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "非空有限解集合からの大域存在",
+                "anchor": "132-整合族の実現可能性"
+              },
+              "declaration": "SHIGURE.Solutions.Test.realization_iff_id",
+              "source": "Part4/FragmentsGlobalization/SolutionNativeTest.lean#L32",
+              "fileCount": 25
+            },
+            {
+              "number": "13.5",
+              "en": {
+                "kind": "Theorem",
+                "title": "Exact sequence of additional coherence obstructions",
+                "anchor": "133-derived-inverse-limits-and-additional-obstructions"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "追加整合障害の完全列",
+                "anchor": "133-導来逆極限と追加障害"
+              },
+              "declaration": "SHIGURE.Milnor.comparison_injective",
+              "source": "Part4/FragmentsGlobalization/MilnorInjective.lean#L35",
+              "fileCount": 26
+            },
+            {
+              "number": "13.7",
+              "en": {
+                "kind": "Proposition",
+                "title": "Three presentations of the same designated class",
+                "anchor": "134-comparison-of-local-solutions-all-finite-stage-solutions-and-global-solutions"
+              },
+              "ja": {
+                "kind": "命題",
+                "title": "同じ指定類の三つの表示",
+                "anchor": "134-局所解すべての有限段の解大域解の比較"
+              },
+              "declaration": "SHIGURE.Universal.signedQuotient_apply",
+              "source": "Part4/FragmentsGlobalization/UniversalQuotient.lean#L46",
+              "fileCount": 72
+            },
+            {
+              "number": "13.9",
+              "en": {
+                "kind": "Proposition",
+                "title": "Finite determination in a stabilized tower",
+                "anchor": "135-stability-and-conditions-for-finite-determination"
+              },
+              "ja": {
+                "kind": "命題",
+                "title": "安定した塔での有限決定",
+                "anchor": "135-安定性と有限決定への条件"
+              },
+              "declaration": "SHIGURE.Determination.Stable.evaluation",
+              "source": "Part4/FragmentsGlobalization/DeterminationSections.lean#L55",
+              "fileCount": 5
+            }
+          ]
+        },
+        {
+          "slug": "appendix-c-homological-constructions",
+          "en": "Appendix C: Homological Constructions and Integer Obstructions",
+          "ja": "付録C 関係・分解・逆極限・整数障害",
+          "items": [
+            {
+              "number": "C.1",
+              "en": {
+                "kind": "Lemma",
+                "title": "Two degrees needed for lifting and presentation comparison",
+                "anchor": "c1-relation-modules-and-the-cotangent-complex"
+              },
+              "ja": {
+                "kind": "補題",
+                "title": "持ち上げに必要な2次数と表示比較",
+                "anchor": "c1-関係加群と余接複体"
+              },
+              "declaration": "SHIGURE.Transitivity.Grid.transposeDiagonal_apply",
+              "source": "Part4/HomologicalFoundations/AssemblyFlip.lean#L43",
+              "fileCount": 33
+            },
+            {
+              "number": "C.2",
+              "en": {
+                "kind": "Lemma",
+                "title": "Local criterion at a rational point",
+                "anchor": "c2-regular-sequences-and-smoothness"
+              },
+              "ja": {
+                "kind": "補題",
+                "title": "有理点での局所判定",
+                "anchor": "c2-正則列と滑らかさ"
+              },
+              "declaration": "SHIGURE.RationalPoint.regular_dimension",
+              "source": "Part4/HomologicalFoundations/RationalQuotient.lean#L14",
+              "fileCount": 14
+            },
+            {
+              "number": "C.3",
+              "en": {
+                "kind": "Lemma",
+                "title": "Regular sequences and the Koszul complex",
+                "anchor": "c3-derived-tensor-products-and-tor"
+              },
+              "ja": {
+                "kind": "補題",
+                "title": "正則列とKoszul複体",
+                "anchor": "c3-導来テンソルとtor"
+              },
+              "declaration": "SHIGURE.DerivedTensor.cover_generator",
+              "source": "Part4/HomologicalFoundations/FreeResolution.lean#L26",
+              "fileCount": 18
+            },
+            {
+              "number": "C.4",
+              "en": {
+                "kind": "Lemma",
+                "title": "Denominator and torsion bound via an integral polynomial",
+                "anchor": "c5-harmonic-projection-of-integral-complexes-and-finite-arithmetic-criteria"
+              },
+              "ja": {
+                "kind": "補題",
+                "title": "整数多項式による分母とねじれの上界",
+                "anchor": "c5-整数複体の調和射影と有限算術判定"
+              },
+              "declaration": "SHIGURE.CountableTower.shiftDifference_apply",
+              "source": "Part4/HomologicalFoundations/CountableTower.lean#L33",
+              "fileCount": 64
+            },
+            {
+              "number": "C.5",
+              "en": {
+                "kind": "Theorem",
+                "title": "Integral repair criterion via finitely many prime powers",
+                "anchor": "c5-harmonic-projection-of-integral-complexes-and-finite-arithmetic-criteria"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "有限個の素数冪による整数修復判定",
+                "anchor": "c5-整数複体の調和射影と有限算術判定"
+              },
+              "declaration": "SHIGURE.IntegerRegulator.Example.matrix_column",
+              "source": "Part5/Arithmetic/BasedColumn.lean#L29",
+              "fileCount": 23
+            },
+            {
+              "number": "C.6",
+              "en": {
+                "kind": "Lemma",
+                "title": "Orthogonal projection and lattice volumes",
+                "anchor": "c6-lattice-volumes-regulators-and-laplacians"
+              },
+              "ja": {
+                "kind": "補題",
+                "title": "直交射影と格子体積",
+                "anchor": "c6-格子体積レギュレータラプラシアン"
+              },
+              "declaration": "SHIGURE.IntegerRegulator.Lattice.exists_basis_extension_of_saturated",
+              "source": "Part5/Arithmetic/LatticeExtend.lean#L23",
+              "fileCount": 27
+            },
+            {
+              "number": "C.7",
+              "en": {
+                "kind": "Theorem",
+                "title": "Product formula for torsion and harmonic regulators",
+                "anchor": "c6-lattice-volumes-regulators-and-laplacians"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "ねじれと調和レギュレータの積公式",
+                "anchor": "c6-格子体積レギュレータラプラシアン"
+              },
+              "declaration": "SHIGURE.IntegerRegulator.alternating_laplacian",
+              "source": "Part5/Arithmetic/Alternating.lean#L18",
+              "fileCount": 47
+            },
+            {
+              "number": "C.9",
+              "en": {
+                "kind": "Proposition",
+                "title": "Quantitative separation via periods",
+                "anchor": "c7-integral-periods-and-lower-bounds-on-nonzero-harmonic-norms"
+              },
+              "ja": {
+                "kind": "命題",
+                "title": "周期が与える量的な分離",
+                "anchor": "c7-整数周期と非零調和ノルムの下界"
+              },
+              "declaration": "SHIGURE.IntegerRegulator.Period.exists_cycle_basis",
+              "source": "Part5/Arithmetic/PeriodBasis.lean#L21",
+              "fileCount": 25
+            },
+            {
+              "number": "C.10",
+              "en": {
+                "kind": "Proposition",
+                "title": "Intersection increments and the connecting map of Tor",
+                "anchor": "c8-intersection-increments-after-tensoring"
+              },
+              "ja": {
+                "kind": "命題",
+                "title": "交差の増分とTorの連結射",
+                "anchor": "c8-テンソル後の交差の増分"
+              },
+              "declaration": "SHIGURE.Intersection.cokerEquiv_natural",
+              "source": "Part4/HomologicalFoundations/IntersectionCoker.lean#L49",
+              "fileCount": 13
+            },
+            {
+              "number": "C.11",
+              "en": {
+                "kind": "Lemma",
+                "title": "Fitting ideals from a finite presentation",
+                "anchor": "c9-fitting-ideals-and-lifting-simple-roots"
+              },
+              "ja": {
+                "kind": "補題",
+                "title": "有限表示からのFittingイデアル",
+                "anchor": "c9-fittingイデアルと単純根の持ち上げ"
+              },
+              "declaration": "SHIGURE.Fitting.compare_covers",
+              "source": "Part4/HomologicalFoundations/FittingComparison.lean#L22",
+              "fileCount": 8
+            },
+            {
+              "number": "C.12",
+              "en": {
+                "kind": "Lemma",
+                "title": "Uniqueness of simple roots and complete local rings",
+                "anchor": "c9-fitting-ideals-and-lifting-simple-roots"
+              },
+              "ja": {
+                "kind": "補題",
+                "title": "単純根の一意性と完備局所環",
+                "anchor": "c9-fittingイデアルと単純根の持ち上げ"
+              },
+              "declaration": "SHIGURE.SimpleRoot.difference_row",
+              "source": "Part4/HomologicalFoundations/HenselDifference.lean#L22",
+              "fileCount": 4
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "number": "V",
+      "en": "Transport, Comparison, and Diagnostics",
+      "ja": "輸送・比較・診断",
+      "chapters": [
+        {
+          "slug": "ch14-transport-along-readings",
+          "en": "Chapter 14: Transport along Readings and Coefficients",
+          "ja": "第14章 reading と係数に沿う輸送",
+          "items": [
+            {
+              "number": "14.2",
+              "en": {
+                "kind": "Theorem",
+                "title": "Compatibility of theory pullback with realizations and observations",
+                "anchor": "141-theory-pullback-and-coefficient-realizations-readings-and-atom-observations"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "理論引き戻しと実現・観測の整合",
+                "anchor": "141-理論引き戻しと係数実現readingatom-観測"
+              },
+              "declaration": "SHIGURE.Transport.copying_labelCoefficients_comap",
+              "source": "Part5/Transport/CopyingScalar.lean#L66",
+              "fileCount": 76
+            },
+            {
+              "number": "14.5",
+              "en": {
+                "kind": "Theorem",
+                "title": "Strong opcartesianness of exact transport",
+                "anchor": "142-universality-of-transport"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "完全な輸送の強い opcartesian 性",
+                "anchor": "142-輸送の普遍性"
+              },
+              "declaration": "SHIGURE.Transport.Exact.PolynomialTest.move_laws",
+              "source": "Part5/Transport/CoordinatePolynomial.lean#L49",
+              "fileCount": 39
+            },
+            {
+              "number": "14.6",
+              "en": {
+                "kind": "Proposition",
+                "title": "Coherence of canonical comparisons",
+                "anchor": "143-identities-composition-and-projections"
+              },
+              "ja": {
+                "kind": "命題",
+                "title": "標準比較の整合",
+                "anchor": "143-恒等合成射影"
+              },
+              "declaration": "SHIGURE.Transport.Exact.FiberLift.identityComparison_val",
+              "source": "Part5/Transport/RecordCoherence.lean#L39",
+              "fileCount": 14
+            },
+            {
+              "number": "14.10",
+              "en": {
+                "kind": "Theorem",
+                "title": "Transport of readings and constrained solution families",
+                "anchor": "145-transport-to-constrained-solution-families"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "reading と条件付き解族の輸送",
+                "anchor": "145-制約付き解族への輸送"
+              },
+              "declaration": "SHIGURE.Transport.Composition.map_composite",
+              "source": "Part5/Transport/CompositionTotal.lean#L29",
+              "fileCount": 61
+            },
+            {
+              "number": "14.13",
+              "en": {
+                "kind": "Theorem",
+                "title": "Intersection increment for linear domains",
+                "anchor": "146-intersections-and-value-maps-of-linear-domains"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "線形定義域の交差増分",
+                "anchor": "146-線形定義域の交差と値写像"
+              },
+              "declaration": "SHIGURE.Intersection.integralLines_torMap_zero",
+              "source": "Part5/Transport/IntegralLines.lean#L139",
+              "fileCount": 3
+            },
+            {
+              "number": "14.15",
+              "en": {
+                "kind": "Proposition",
+                "title": "Criterion for descent of partial-operation values",
+                "anchor": "146-intersections-and-value-maps-of-linear-domains"
+              },
+              "ja": {
+                "kind": "命題",
+                "title": "部分操作の値が降りる条件",
+                "anchor": "146-線形定義域の交差と値写像"
+              },
+              "declaration": "SHIGURE.LinearDomain.even_repair_contrast",
+              "source": "Part5/Transport/PartialTransportTest.lean#L21",
+              "fileCount": 6
+            },
+            {
+              "number": "14.16",
+              "en": {
+                "kind": "Proposition",
+                "title": "Flat base change and construction of linear domains",
+                "anchor": "146-intersections-and-value-maps-of-linear-domains"
+              },
+              "ja": {
+                "kind": "命題",
+                "title": "平坦変更と線形な定義域の構成",
+                "anchor": "146-線形定義域の交差と値写像"
+              },
+              "declaration": "SHIGURE.LinearDomain.range_baseChange",
+              "source": "Part5/Transport/FlatDomains.lean#L19",
+              "fileCount": 6
+            }
+          ]
+        },
+        {
+          "slug": "ch15-generated-comparisons",
+          "en": "Chapter 15: Generated Comparisons and Normalization",
+          "ja": "第15章 生成比較と正規化",
+          "items": [
+            {
+              "number": "15.2",
+              "en": {
+                "kind": "Theorem",
+                "title": "Generated Beck–Chevalley comparison",
+                "anchor": "151-two-paths-and-canonical-comparison"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "生成された Beck–Chevalley 比較",
+                "anchor": "151-2本の経路と標準比較"
+              },
+              "declaration": "SHIGURE.Transport.Beck.compare",
+              "source": "Part5/Transport/MateCompare.lean#L38",
+              "fileCount": 28
+            },
+            {
+              "number": "15.4",
+              "en": {
+                "kind": "Theorem",
+                "title": "Normalization decomposition and isomorphism of images",
+                "anchor": "152-idempotent-normalization-and-images"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "正規化分解と像の同型",
+                "anchor": "152-冪等正規化と像"
+              },
+              "declaration": "SHIGURE.Transport.Normalization.induced_idem",
+              "source": "Part5/Transport/Normalize.lean#L27",
+              "fileCount": 5
+            },
+            {
+              "number": "15.8",
+              "en": {
+                "kind": "Theorem",
+                "title": "Reflection and all lifts",
+                "anchor": "154-preservation-reflection-and-lifts"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "反映とすべての持ち上げ",
+                "anchor": "154-保存反映持ち上げ"
+              },
+              "declaration": "SHIGURE.Transport.Lifting.liftProjectionEquiv_apply",
+              "source": "Part5/Transport/ApplyHolonomy.lean#L35",
+              "fileCount": 11
+            },
+            {
+              "number": "15.12",
+              "en": {
+                "kind": "Theorem",
+                "title": "Classification by endpoint observation kernels",
+                "anchor": "156-information-loss-of-isomorphic-comparisons-and-endpoint-observation-kernels"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "端点観測核による分類",
+                "anchor": "156-同型比較の情報損失と端点観測核"
+              },
+              "declaration": "SHIGURE.Transport.Endpoint.ker_project",
+              "source": "Part5/Transport/EndpointClass.lean#L22",
+              "fileCount": 11
+            }
+          ]
+        },
+        {
+          "slug": "ch16-diagnostic-families",
+          "en": "Chapter 16: Diagnostic Families and Obstruction Comparison",
+          "ja": "第16章 診断の族と障害の比較",
+          "items": [
+            {
+              "number": "16.2",
+              "en": {
+                "kind": "Proposition",
+                "title": "Cochain maps from primitive comparisons",
+                "anchor": "161-designated-repair-problems-and-diagnostic-complexes-from-law-evaluation"
+              },
+              "ja": {
+                "kind": "命題",
+                "title": "原始比較からのコチェイン写像",
+                "anchor": "161-指定修復問題と-law-評価からの診断複体"
+              },
+              "declaration": "SHIGURE.Diagnostic.Input.maps_label",
+              "source": "Part5/Diagnostics/CellComparison.lean#L26",
+              "fileCount": 128
+            },
+            {
+              "number": "16.3",
+              "en": {
+                "kind": "Theorem",
+                "title": "Composition of defects",
+                "anchor": "162-kernels-cokernels-mapping-cones-and-composition"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "欠損の合成",
+                "anchor": "162-核余核写像錐と合成"
+              },
+              "declaration": "SHIGURE.Diagnostic.Input.oneMap_thenMap",
+              "source": "Part5/Diagnostics/DefectComparison.lean#L28",
+              "fileCount": 20
+            },
+            {
+              "number": "16.6",
+              "en": {
+                "kind": "Theorem",
+                "title": "Decomposition into coefficient difference and local fibers",
+                "anchor": "163-decomposition-by-coefficients-fibers-and-local-gluing"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "係数差と局所ファイバーの分解",
+                "anchor": "163-係数ファイバー局所貼り合わせによる分解"
+              },
+              "declaration": "SHIGURE.Diagnostic.Image.join_inl",
+              "source": "Part5/Diagnostics/BlockBasis.lean#L33",
+              "fileCount": 63
+            },
+            {
+              "number": "16.9",
+              "en": {
+                "kind": "Theorem",
+                "title": "Diagnostics over realization families and stalks",
+                "anchor": "164-realization-families-and-value-coalescence"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "実現族上の診断と茎",
+                "anchor": "164-実現族と値の合流"
+              },
+              "declaration": "SHIGURE.Diagnostic.CellSheaf.termIso_hom_proj",
+              "source": "Part5/Geometry/CellChange.lean#L46",
+              "fileCount": 36
+            },
+            {
+              "number": "16.10",
+              "en": {
+                "kind": "Proposition",
+                "title": "Exact sequence for value coalescence",
+                "anchor": "164-realization-families-and-value-coalescence"
+              },
+              "ja": {
+                "kind": "命題",
+                "title": "値の合流による完全列",
+                "anchor": "164-実現族と値の合流"
+              },
+              "declaration": "SHIGURE.Diagnostic.Confluence.occurrence_subsingleton",
+              "source": "Part5/Diagnostics/ConfluenceAlternating.lean#L20",
+              "fileCount": 27
+            },
+            {
+              "number": "16.13",
+              "en": {
+                "kind": "Theorem",
+                "title": "Zero-reflection of actual obstructions via visible cycles",
+                "anchor": "165-comparison-of-actual-obstructions-and-zero-reflection"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "可視閉路による実際の障害の零性反映",
+                "anchor": "165-実際の障害の比較と零性反映"
+              },
+              "declaration": "SHIGURE.Diagnostic.Operation.reachable_deleteEdges_of_not_isBridge",
+              "source": "Part5/Operations/GraphBridge.lean#L23",
+              "fileCount": 26
+            },
+            {
+              "number": "16.15",
+              "en": {
+                "kind": "Theorem",
+                "title": "Perfect pairing and comparison",
+                "anchor": "166-dual-evaluation-and-readout-via-finite-hilbert-complexes"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "完全ペアリングと比較",
+                "anchor": "166-双対評価と有限-hilbert-複体による読取り"
+              },
+              "declaration": "SHIGURE.Diagnostic.Period.dualChainMap_id",
+              "source": "Part5/Diagnostics/PeriodAdjoint.lean#L22",
+              "fileCount": 15
+            },
+            {
+              "number": "16.16",
+              "en": {
+                "kind": "Theorem",
+                "title": "Hodge decomposition, harmonic representatives, and minimal residuals",
+                "anchor": "166-dual-evaluation-and-readout-via-finite-hilbert-complexes"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "Hodge 分解・調和代表・最小残差",
+                "anchor": "166-双対評価と有限-hilbert-複体による読取り"
+              },
+              "declaration": "SHIGURE.Diagnostic.Hodge.laplacian_apply",
+              "source": "Part5/Diagnostics/HodgeBase.lean#L24",
+              "fileCount": 17
+            },
+            {
+              "number": "16.20",
+              "en": {
+                "kind": "Theorem",
+                "title": "Designated corrections, full solution set, and residuals",
+                "anchor": "167-lifting-a-designated-correction-directly"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "指定補正、全解、残差",
+                "anchor": "167-指定した補正をそのまま持ち上げる"
+              },
+              "declaration": "SHIGURE.Diagnostic.Specified.compatible",
+              "source": "Part5/Diagnostics/SpecifiedActual.lean#L27",
+              "fileCount": 12
+            },
+            {
+              "number": "16.22",
+              "en": {
+                "kind": "Theorem",
+                "title": "Support-preserving elementary moves",
+                "anchor": "168-support-compatible-changes-of-presentation"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "支持を保つ基本変形",
+                "anchor": "168-支持と整合する表示変更"
+              },
+              "declaration": "SHIGURE.Diagnostic.Deformation.Addition.Pattern.strong_supported",
+              "source": "Part5/Diagnostics/AddApplication.lean#L40",
+              "fileCount": 72
+            },
+            {
+              "number": "16.24",
+              "en": {
+                "kind": "Theorem",
+                "title": "Mayer–Vietoris sequence and comparison",
+                "anchor": "169-gluing-two-regions-via-actual-cell-intersections"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "Mayer–Vietoris 列と比較",
+                "anchor": "169-実セル交差による二領域の貼り合わせ"
+              },
+              "declaration": "SHIGURE.Diagnostic.Gluing.Area.cells_part",
+              "source": "Part5/Diagnostics/GlueArea.lean#L40",
+              "fileCount": 43
+            },
+            {
+              "number": "16.25",
+              "en": {
+                "kind": "Theorem",
+                "title": "Necessary and sufficient condition for global degree-$1$ comparison",
+                "anchor": "169-gluing-two-regions-via-actual-cell-intersections"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "大域一次比較の必要十分条件",
+                "anchor": "169-実セル交差による二領域の貼り合わせ"
+              },
+              "declaration": "SHIGURE.Diagnostic.Gluing.Area.j_mk",
+              "source": "Part5/Diagnostics/GlobalArea.lean#L36",
+              "fileCount": 46
+            },
+            {
+              "number": "16.26",
+              "en": {
+                "kind": "Lemma",
+                "title": "Vanishing of all-tuple generation preserving Sources",
+                "anchor": "1610-source-indexed-complexes-generating-all-ordered-tuples"
+              },
+              "ja": {
+                "kind": "補題",
+                "title": "Source を保持した全組生成の消滅",
+                "anchor": "1610-全順序組を生成する-source-別複体"
+              },
+              "declaration": "SHIGURE.Diagnostic.SourceTuples.d",
+              "source": "Part5/Diagnostics/Tuples.lean#L52",
+              "fileCount": 3
+            },
+            {
+              "number": "16.27",
+              "en": {
+                "kind": "Theorem",
+                "title": "Realization of constructible diagnostic dimensions",
+                "anchor": "1611-geometry-realizing-diagnostic-dimensions"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "構成可能な診断次元の実現",
+                "anchor": "1611-診断次元を実現する幾何"
+              },
+              "declaration": "SHIGURE.Diagnostic.Copies.exists_realization",
+              "source": "Part5/Geometry/CopyExistence.lean#L20",
+              "fileCount": 3
+            },
+            {
+              "number": "16.29",
+              "en": {
+                "kind": "Theorem",
+                "title": "Finite condition for zero-reflection preserving the original comparison",
+                "anchor": "1612-integer-obstructions-finite-prime-powers-and-designated-comparisons"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "元の比較を保持する零性反映の有限条件",
+                "anchor": "1612-整数障害有限素数冪指定比較"
+              },
+              "declaration": "SHIGURE.Ariadne.IntegerAffine.pair_second",
+              "source": "Part5/Arithmetic/AffinePair.lean#L23",
+              "fileCount": 35
+            },
+            {
+              "number": "16.32",
+              "en": {
+                "kind": "Theorem",
+                "title": "Stalks, base change, and descent to the quotient stack",
+                "anchor": "1613-eigenvalue-root-diagnostics-and-selection-on-quotients"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "茎・基底変更・商スタックへの降下",
+                "anchor": "1613-固有値の根診断と商上の選択"
+              },
+              "declaration": "SHIGURE.Diagnostic.Spectral.values_scalar_product",
+              "source": "Part5/Spectral/SpectrumScalar.lean#L56",
+              "fileCount": 3
+            }
+          ]
+        },
+        {
+          "slug": "appendix-d-finite-roots-and-stalks",
+          "en": "Appendix D: Finite Root Schemes, Diagnostic Dimension, and Descent",
+          "ja": "付録D 有限根スキーム・診断次元・降下",
+          "items": [
+            {
+              "number": "D.1",
+              "en": {
+                "kind": "Lemma",
+                "title": "Stalks and Base Change for Finite Root Schemes",
+                "anchor": "d1-sections-of-finite-root-schemes"
+              },
+              "ja": {
+                "kind": "補題",
+                "title": "有限根スキームの茎と基底変更",
+                "anchor": "d1-有限根スキームの切断"
+              },
+              "declaration": "SHIGURE.SmallEtale.exists_affine",
+              "source": "Part5/Geometry/EtaleAffine.lean#L23",
+              "fileCount": 74
+            },
+            {
+              "number": "D.2",
+              "en": {
+                "kind": "Lemma",
+                "title": "Indicator Function of a Locally Closed Set",
+                "anchor": "d3-primitive-realization-of-diagnostic-dimension"
+              },
+              "ja": {
+                "kind": "補題",
+                "title": "局所閉集合の指示関数",
+                "anchor": "d3-診断次元の原始的な実現"
+              },
+              "declaration": "SHIGURE.Diagnostic.Indicator.eq_zeroLabel",
+              "source": "Part5/Geometry/IndicatorActive.lean#L22",
+              "fileCount": 19
+            },
+            {
+              "number": "D.3",
+              "en": {
+                "kind": "Theorem",
+                "title": "Realization of Finite-Valued Diagnostic Dimensions",
+                "anchor": "d3-primitive-realization-of-diagnostic-dimension"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "有限値の診断次元の実現",
+                "anchor": "d3-診断次元の原始的な実現"
+              },
+              "declaration": "SHIGURE.Diagnostic.Copies.pieces_mono",
+              "source": "Part5/Geometry/CopyBetti.lean#L25",
+              "fileCount": 25
+            },
+            {
+              "number": "D.4",
+              "en": {
+                "kind": "Lemma",
+                "title": "Upper Semicontinuity of the First Betti Number",
+                "anchor": "d4-difference-from-dimensions-of-derived-fibers"
+              },
+              "ja": {
+                "kind": "補題",
+                "title": "一次 Betti 数の上半連続性",
+                "anchor": "d4-導来ファイバーの次元との相違"
+              },
+              "declaration": "SHIGURE.Diagnostic.Betti.map_block",
+              "source": "Part5/Geometry/BettiBlock.lean#L25",
+              "fileCount": 23
+            },
+            {
+              "number": "D.5",
+              "en": {
+                "kind": "Proposition",
+                "title": "Impossibility of Pseudo-Coherent Realization on All Fibers",
+                "anchor": "d4-difference-from-dimensions-of-derived-fibers"
+              },
+              "ja": {
+                "kind": "命題",
+                "title": "全ファイバーでの pseudo-coherent 実現不能性",
+                "anchor": "d4-導来ファイバーの次元との相違"
+              },
+              "declaration": "SHIGURE.Diagnostic.Plane.not_upperSemicontinuous",
+              "source": "Part5/Geometry/PlaneObstruction.lean#L18",
+              "fileCount": 7
+            },
+            {
+              "number": "D.6",
+              "en": {
+                "kind": "Lemma",
+                "title": "General Finite Root Schemes",
+                "anchor": "d5-general-monic-polynomials-and-spectral-roots"
+              },
+              "ja": {
+                "kind": "補題",
+                "title": "一般の有限根スキーム",
+                "anchor": "d5-一般のモニック多項式とスペクトル根"
+              },
+              "declaration": "SHIGURE.SmallEtale.parameterMap_fst",
+              "source": "Part5/Geometry/RootComposition.lean#L29",
+              "fileCount": 66
+            },
+            {
+              "number": "D.8",
+              "en": {
+                "kind": "Theorem",
+                "title": "Stalks, Base Change, and Descent of Spectral Diagnostics",
+                "anchor": "d5-general-monic-polynomials-and-spectral-roots"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "スペクトル診断の茎・基底変更・降下",
+                "anchor": "d5-一般のモニック多項式とスペクトル根"
+              },
+              "declaration": "SHIGURE.Diagnostic.Spectral.freeChar_conj",
+              "source": "Part5/Spectral/FrameChange.lean#L36",
+              "fileCount": 65
+            },
+            {
+              "number": "D.9",
+              "en": {
+                "kind": "Proposition",
+                "title": "Global Root Selection",
+                "anchor": "d6-monodromy-and-selection-of-distinct-roots"
+              },
+              "ja": {
+                "kind": "命題",
+                "title": "大域的な根の選択",
+                "anchor": "d6-相異なる根のモノドロミーと選択"
+              },
+              "declaration": "SHIGURE.Diagnostic.Numbering.aboveSection_fst",
+              "source": "Part5/Numbering/NumberAbove.lean#L27",
+              "fileCount": 49
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "number": "VI",
+      "en": "Observation and Necessary Information",
+      "ja": "観測と必要情報",
+      "chapters": [
+        {
+          "slug": "ch17-occurrence-identity",
+          "en": "Chapter 17: Occurrence Identity and Observation Vocabulary",
+          "ja": "第17章 出現の同定と観測語彙",
+          "items": [
+            {
+              "number": "17.2",
+              "en": {
+                "kind": "Theorem",
+                "title": "Minimal Functional Closure and Record Conflicts",
+                "anchor": "171-primitive-occurrences-and-functional-identification"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "最小機能閉包と記録の衝突",
+                "anchor": "171-原始出現と機能的な同一視"
+              },
+              "declaration": "SHIGURE.Occurrence.System.closure_imageRows_singleValued",
+              "source": "Part6/OccurrenceIdentity/QuotientRecords.lean#L46",
+              "fileCount": 9
+            },
+            {
+              "number": "17.3",
+              "en": {
+                "kind": "Proposition",
+                "title": "Finite Closure and Conflict Derivation Sequences",
+                "anchor": "171-primitive-occurrences-and-functional-identification"
+              },
+              "ja": {
+                "kind": "命題",
+                "title": "有限閉包と破綻の導出列",
+                "anchor": "171-原始出現と機能的な同一視"
+              },
+              "declaration": "SHIGURE.Occurrence.Enumeration.findConflict_sound",
+              "source": "Part6/OccurrenceIdentity/ConflictSearch.lean#L89",
+              "fileCount": 10
+            },
+            {
+              "number": "17.6",
+              "en": {
+                "kind": "Theorem",
+                "title": "Maximum Quotient from Context Closure",
+                "anchor": "172-usage-contexts-and-sound-quotients"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "文脈閉性からの最大商",
+                "anchor": "172-使用文脈と健全な商"
+              },
+              "declaration": "SHIGURE.Occurrence.Complete.agreement_eval",
+              "source": "Part6/OccurrenceIdentity/ContextCongruence.lean#L19",
+              "fileCount": 10
+            },
+            {
+              "number": "17.8",
+              "en": {
+                "kind": "Proposition",
+                "title": "Decidability for Finite Contexts and Separating Contexts",
+                "anchor": "172-usage-contexts-and-sound-quotients"
+              },
+              "ja": {
+                "kind": "命題",
+                "title": "有限文脈の判定と分離文脈",
+                "anchor": "172-使用文脈と健全な商"
+              },
+              "declaration": "SHIGURE.Occurrence.Enumeration.allCandidates_complete",
+              "source": "Part6/OccurrenceIdentity/FiniteCandidates.lean#L133",
+              "fileCount": 15
+            },
+            {
+              "number": "17.10",
+              "en": {
+                "kind": "Theorem",
+                "title": "Minimal Attribute Range for Evaluation Separation",
+                "anchor": "173-minimal-value-ranges-of-auxiliary-attributes"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "評価分離の最小属性値域",
+                "anchor": "173-補助属性の最小値域"
+              },
+              "declaration": "SHIGURE.Occurrence.joint_attributeCode",
+              "source": "Part6/OccurrenceIdentity/FiberCardinality.lean#L69",
+              "fileCount": 3
+            },
+            {
+              "number": "17.11",
+              "en": {
+                "kind": "Theorem",
+                "title": "Realization of Sound Identification and Simultaneous Optimization",
+                "anchor": "173-minimal-value-ranges-of-auxiliary-attributes"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "健全な同定の実現と同時最適化",
+                "anchor": "173-補助属性の最小値域"
+              },
+              "declaration": "SHIGURE.Occurrence.Enumeration.sizes_eq",
+              "source": "Part6/OccurrenceIdentity/AttributeSearch.lean#L34",
+              "fileCount": 11
+            }
+          ]
+        },
+        {
+          "slug": "ch18-partial-presentations",
+          "en": "Chapter 18: Partial Presentations, Missing Data, and Open Domains",
+          "ja": "第18章 部分提示・欠測と開領域の確定評価",
+          "items": [
+            {
+              "number": "18.3",
+              "en": {
+                "kind": "Theorem",
+                "title": "Consistency Decidability for Finite Representations and Minimal Inconsistent Presentations",
+                "anchor": "181-named-slots-and-completion-fibers"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "有限表示の整合性判定と極小不整合提示",
+                "anchor": "181-名前付きスロットと補完ファイバー"
+              },
+              "declaration": "SHIGURE.Observation.Family.minimize_spec",
+              "source": "Part6/PartialPresentations/MinimalInconsistency.lean#L39",
+              "fileCount": 20
+            },
+            {
+              "number": "18.6",
+              "en": {
+                "kind": "Theorem",
+                "title": "Soundness of Three-Valued Evaluation",
+                "anchor": "182-supervaluation-and-three-valued-evaluation"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "三値評価の健全性",
+                "anchor": "182-超評価と三値評価"
+              },
+              "declaration": "SHIGURE.Observation.KFormula.sound",
+              "source": "Part6/PartialPresentations/Kleene.lean#L71",
+              "fileCount": 5
+            },
+            {
+              "number": "18.8",
+              "en": {
+                "kind": "Theorem",
+                "title": "Read-Once Completeness on Independent Slots",
+                "anchor": "182-supervaluation-and-three-valued-evaluation"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "独立スロット上の read-once 完全性",
+                "anchor": "182-超評価と三値評価"
+              },
+              "declaration": "SHIGURE.Observation.QF.holds_congr",
+              "source": "Part6/PartialPresentations/Independent.lean#L93",
+              "fileCount": 6
+            },
+            {
+              "number": "18.9",
+              "en": {
+                "kind": "Proposition",
+                "title": "Definite Evaluation via Affine Normalization",
+                "anchor": "182-supervaluation-and-three-valued-evaluation"
+              },
+              "ja": {
+                "kind": "命題",
+                "title": "アフィン正規化による確定評価",
+                "anchor": "182-超評価と三値評価"
+              },
+              "declaration": "SHIGURE.Observation.Affine.value_eq_testValue",
+              "source": "Part6/PartialPresentations/AffineDecision.lean#L45",
+              "fileCount": 6
+            },
+            {
+              "number": "18.11",
+              "en": {
+                "kind": "Proposition",
+                "title": "Hierarchy of Uniqueness and Incomparability",
+                "anchor": "183-quantification-of-solutions-and-required-slots"
+              },
+              "ja": {
+                "kind": "命題",
+                "title": "一意性の階層と比較不能",
+                "anchor": "183-解の量化と必要なスロット"
+              },
+              "declaration": "SHIGURE.Observation.Problem.Global.locallyUnique",
+              "source": "Part6/PartialPresentations/SolutionHierarchy.lean#L23",
+              "fileCount": 3
+            },
+            {
+              "number": "18.12",
+              "en": {
+                "kind": "Theorem",
+                "title": "Slots Required for a Determined Output",
+                "anchor": "183-quantification-of-solutions-and-required-slots"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "確定出力に必要なスロット",
+                "anchor": "183-解の量化と必要なスロット"
+              },
+              "declaration": "SHIGURE.Observation.Affine.LinearSlots.sufficient_iff_kernel",
+              "source": "Part6/PartialPresentations/AffineSlots.lean#L67",
+              "fileCount": 9
+            },
+            {
+              "number": "18.14",
+              "en": {
+                "kind": "Proposition",
+                "title": "Preservation of Positive Formulas and Concrete Counterexamples",
+                "anchor": "184-open-carrier-domains-and-local-exhaustiveness"
+              },
+              "ja": {
+                "kind": "命題",
+                "title": "正の式と具体的反例の保存",
+                "anchor": "184-担体の開領域と局所網羅"
+              },
+              "declaration": "SHIGURE.Observation.FullEmbedding.evaluates_lift",
+              "source": "Part6/PartialPresentations/FullTerms.lean#L79",
+              "fileCount": 2
+            },
+            {
+              "number": "18.16",
+              "en": {
+                "kind": "Theorem",
+                "title": "Agreement of Law Evaluation via Local Exhaustiveness",
+                "anchor": "184-open-carrier-domains-and-local-exhaustiveness"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "局所網羅による Law 評価の一致",
+                "anchor": "184-担体の開領域と局所網羅"
+              },
+              "declaration": "SHIGURE.Observation.FullEmbedding.bounded_iff",
+              "source": "Part6/PartialPresentations/BoundedFormula.lean#L74",
+              "fileCount": 5
+            },
+            {
+              "number": "18.17",
+              "en": {
+                "kind": "Proposition",
+                "title": "Adding Constraints and Free Parameters",
+                "anchor": "185-external-constraints-and-repair-fibers"
+              },
+              "ja": {
+                "kind": "命題",
+                "title": "制約追加と自由パラメータ",
+                "anchor": "185-外部制約と修復ファイバー"
+              },
+              "declaration": "SHIGURE.Observation.Repair.restrict_subsingleton",
+              "source": "Part6/PartialPresentations/RepairUniqueness.lean#L23",
+              "fileCount": 2
+            },
+            {
+              "number": "18.18",
+              "en": {
+                "kind": "Theorem",
+                "title": "Image of Restriction and Unique Repairs",
+                "anchor": "185-external-constraints-and-repair-fibers"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "制限の像と一意修復",
+                "anchor": "185-外部制約と修復ファイバー"
+              },
+              "declaration": "SHIGURE.Observation.Repair.mem_lifts_iff_sub_mem",
+              "source": "Part6/PartialPresentations/RepairDirections.lean#L40",
+              "fileCount": 9
+            }
+          ]
+        },
+        {
+          "slug": "ch19-observation-revision",
+          "en": "Chapter 19: Observation Revision, Invalidation, and Multi-Source Integration",
+          "ja": "第19章 観測の改訂・無効化範囲と多源統合",
+          "items": [
+            {
+              "number": "19.2",
+              "en": {
+                "kind": "Proposition",
+                "title": "Preservation of Definite Values under Nonempty Appending",
+                "anchor": "191-information-addition-and-revision-spans"
+              },
+              "ja": {
+                "kind": "命題",
+                "title": "非空な追記での確定値保存",
+                "anchor": "191-情報追加と改訂スパン"
+              },
+              "declaration": "SHIGURE.Observation.value_of_subset",
+              "source": "Part6/ObservationRevision/DefiniteAddition.lean#L24",
+              "fileCount": 2
+            },
+            {
+              "number": "19.4",
+              "en": {
+                "kind": "Theorem",
+                "title": "Invariance of Projections and Evaluations Outside the Cone",
+                "anchor": "192-invalidation-cones-from-structural-constraints"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "錐外の射影像と評価の不変性",
+                "anchor": "192-構造制約から作る無効化錐"
+              },
+              "declaration": "SHIGURE.Observation.Revision.completion_image_eq",
+              "source": "Part6/ObservationRevision/LocalInvariance.lean#L84",
+              "fileCount": 4
+            },
+            {
+              "number": "19.6",
+              "en": {
+                "kind": "Lemma",
+                "title": "Invariant Factor Form over a Principal Ideal Domain",
+                "anchor": "193-repair-computation-separating-operator-and-right-hand-side"
+              },
+              "ja": {
+                "kind": "補題",
+                "title": "単項イデアル整域上の単因子表示",
+                "anchor": "193-作用素と右辺を分離した修復計算"
+              },
+              "declaration": "SHIGURE.Smith.Form.kernel_decomposition",
+              "source": "Part6/ObservationRevision/KernelDecomposition.lean#L24",
+              "fileCount": 1
+            },
+            {
+              "number": "19.7",
+              "en": {
+                "kind": "Theorem",
+                "title": "Recovering the Full Solution Fiber under Right-Hand-Side Revision",
+                "anchor": "193-repair-computation-separating-operator-and-right-hand-side"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "右辺改訂による全解ファイバーの復元",
+                "anchor": "193-作用素と右辺を分離した修復計算"
+              },
+              "declaration": "SHIGURE.Smith.Form.kernel_decomposition",
+              "source": "Part6/ObservationRevision/KernelDecomposition.lean#L24",
+              "fileCount": 6
+            },
+            {
+              "number": "19.9",
+              "en": {
+                "kind": "Theorem",
+                "title": "Finite Enumeration of Minimal Conflict Sets",
+                "anchor": "194-multi-source-presentations-and-higher-order-structural-conflicts"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "極小衝突集合の有限列挙",
+                "anchor": "194-多源提示と高次の構造衝突"
+              },
+              "declaration": "SHIGURE.Observation.Sources.minimal_conflict_iff",
+              "source": "Part6/ObservationRevision/ConflictSearch.lean#L25",
+              "fileCount": 4
+            },
+            {
+              "number": "19.11",
+              "en": {
+                "kind": "Theorem",
+                "title": "Minimal Provenance Support and Post-Verification Stability",
+                "anchor": "195-minimal-items-sustaining-a-conclusion-after-verification"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "最小由来支持と検証後の安定性",
+                "anchor": "195-検証後に結論を支える最小項目"
+              },
+              "declaration": "SHIGURE.Observation.DifferenceRecords.minimal_iff",
+              "source": "Part6/ObservationRevision/DifferenceSupports.lean#L59",
+              "fileCount": 3
+            },
+            {
+              "number": "19.12",
+              "en": {
+                "kind": "Proposition",
+                "title": "Finite Decidability and Divergent Verification Outcomes",
+                "anchor": "195-minimal-items-sustaining-a-conclusion-after-verification"
+              },
+              "ja": {
+                "kind": "命題",
+                "title": "有限判定と異なる検証結果",
+                "anchor": "195-検証後に結論を支える最小項目"
+              },
+              "declaration": "SHIGURE.Observation.Enumeration.mem_minimals",
+              "source": "Part6/ObservationRevision/MinimalSearch.lean#L34",
+              "fileCount": 6
+            },
+            {
+              "number": "19.14",
+              "en": {
+                "kind": "Proposition",
+                "title": "Reaching a Complete Consistent Record",
+                "anchor": "196-connection-to-reconstruction-from-all-finite-tables"
+              },
+              "ja": {
+                "kind": "命題",
+                "title": "完全な整合記録への到達",
+                "anchor": "196-全有限表からの再構成への接続"
+              },
+              "declaration": "SHIGURE.Reconstruction.Coverage.unique_across_assignments",
+              "source": "Part7/LocalReconstruction/CoverageAssignments.lean#L95",
+              "fileCount": 10
+            }
+          ]
+        },
+        {
+          "slug": "ch20-observation-sufficiency",
+          "en": "Chapter 20: Observation Sufficiency and Selection",
+          "ja": "第20章 観測の十分性と選択",
+          "items": [
+            {
+              "number": "20.2",
+              "en": {
+                "kind": "Proposition",
+                "title": "Naturality of generated observations",
+                "anchor": "201-from-state-observations-and-law-readouts-to-observations-on-families-of-realizations"
+              },
+              "ja": {
+                "kind": "命題",
+                "title": "生成した観測の自然性",
+                "anchor": "201-状態観測law-の読み出しから実現族の観測へ"
+              },
+              "declaration": "SHIGURE.Query.readWord_map",
+              "source": "Part6/ObservationSufficiency/Readouts.lean#L38",
+              "fileCount": 5
+            },
+            {
+              "number": "20.4",
+              "en": {
+                "kind": "Theorem",
+                "title": "Factorization of outputs",
+                "anchor": "202-known-information-observation-fibers-and-output-sufficiency"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "出力の因子化",
+                "anchor": "202-既知情報観測ファイバーと出力十分性"
+              },
+              "declaration": "SHIGURE.LocalVisibility.visible_iff",
+              "source": "Part6/LocalVisibilityGluing/Visibility.lean#L34",
+              "fileCount": 10
+            },
+            {
+              "number": "20.7",
+              "en": {
+                "kind": "Theorem",
+                "title": "Observing an action and optimal query count",
+                "anchor": "204-minimal-observations-and-finite-queries"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "作用の観測と最適問い合わせ数",
+                "anchor": "204-最小観測と有限問い合わせ"
+              },
+              "declaration": "SHIGURE.Query.Decision.Action.observe_one_eq_iff",
+              "source": "Part6/ObservationSufficiency/Decision/GroupAction.lean#L57",
+              "fileCount": 6
+            },
+            {
+              "number": "20.9",
+              "en": {
+                "kind": "Theorem",
+                "title": "Natural maximal safe elements and fixed elements",
+                "anchor": "205-safe-resolutions-and-the-three-selection-problems"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "自然な極大安全元と固定元",
+                "anchor": "205-安全な解像度と選択の三つの問題"
+              },
+              "declaration": "SHIGURE.Coarsening.Table.solveCanonical_success",
+              "source": "Part6/ObservationSufficiency/Coarsening/Canonical.lean#L40",
+              "fileCount": 11
+            },
+            {
+              "number": "20.13",
+              "en": {
+                "kind": "Theorem",
+                "title": "All sufficient Law families and support safety",
+                "anchor": "206-safety-for-all-law-families-and-finite-width-observations"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "全十分 Law 族と支持安全性",
+                "anchor": "206-全-law-族に対する安全性と有限幅観測"
+              },
+              "declaration": "SHIGURE.LawSupport.coordinates_bijective",
+              "source": "Part6/ObservationSufficiency/LawSupport/Blocks.lean#L28",
+              "fileCount": 15
+            },
+            {
+              "number": "20.14",
+              "en": {
+                "kind": "Theorem",
+                "title": "Separation for arbitrary finite width",
+                "anchor": "206-safety-for-all-law-families-and-finite-width-observations"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "任意の有限幅に対する分離",
+                "anchor": "206-全-law-族に対する安全性と有限幅観測"
+              },
+              "declaration": "SHIGURE.LawSupport.Cycle.unionMap_eq",
+              "source": "Part6/ObservationSufficiency/LawSupport/Bridge.lean#L52",
+              "fileCount": 30
+            },
+            {
+              "number": "20.16",
+              "en": {
+                "kind": "Corollary",
+                "title": "Condition for deciding compliance of an isomorphism comparison from observations",
+                "anchor": "207-endpoint-observation-kernels-and-deciding-compliance"
+              },
+              "ja": {
+                "kind": "系",
+                "title": "同型比較の適合性を観測から判定する条件",
+                "anchor": "207-端点観測核と適合性の判定"
+              },
+              "declaration": "SHIGURE.LawSupport.Endpoint.mem_changes",
+              "source": "Part6/ObservationSufficiency/LawSupport/Endpoint.lean#L28",
+              "fileCount": 2
+            },
+            {
+              "number": "20.17",
+              "en": {
+                "kind": "Corollary",
+                "title": "Finite queries determining minimal linear realizations",
+                "anchor": "208-public-observations-of-realizations-by-finite-words"
+              },
+              "ja": {
+                "kind": "系",
+                "title": "最小線形実現を決定する有限問い合わせ",
+                "anchor": "208-有限語による実現の公開観測"
+              },
+              "declaration": "SHIGURE.MinimalScheme.QueryPath.mem_image_iff",
+              "source": "Part7/MinimalRealizationHankel/HankelQueryImage.lean#L76",
+              "fileCount": 8
+            },
+            {
+              "number": "20.19",
+              "en": {
+                "kind": "Theorem",
+                "title": "Kernel condition for visibility on a change orbit",
+                "anchor": "209-local-visibility-across-all-admissible-changes"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "変更軌道上の可視性の核条件",
+                "anchor": "209-許容変更全体での局所可視性"
+              },
+              "declaration": "SHIGURE.LocalVisibility.Affine.field_rows",
+              "source": "Part6/LocalVisibilityGluing/Affine/Field.lean#L30",
+              "fileCount": 7
+            },
+            {
+              "number": "20.22",
+              "en": {
+                "kind": "Theorem",
+                "title": "Faithfulness of shared matching and the affine kernel condition",
+                "anchor": "2010-publicly-shared-values-and-gluing-of-solutions"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "共有照合の忠実性とアフィン核条件",
+                "anchor": "2010-公開された共有値と解の貼り合わせ"
+              },
+              "declaration": "SHIGURE.LocalVisibility.Rules.faithful_iff_ker",
+              "source": "Part6/LocalVisibilityGluing/AffineMatching.lean#L193",
+              "fileCount": 5
+            },
+            {
+              "number": "20.25",
+              "en": {
+                "kind": "Theorem",
+                "title": "Minimal public completion via separating sets",
+                "anchor": "2011-minimal-public-completion-and-concrete-examples-of-insufficiency"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "分離集合による最小公開補完",
+                "anchor": "2011-最小公開補完と不十分性の具体例"
+              },
+              "declaration": "SHIGURE.LocalVisibility.Supplement.Menu.obstruction_empty",
+              "source": "Part6/LocalVisibilityGluing/Supplement/Certificate.lean#L49",
+              "fileCount": 26
+            },
+            {
+              "number": "20.26",
+              "en": {
+                "kind": "Proposition",
+                "title": "Completion algorithm from finite affine presentations",
+                "anchor": "2011-minimal-public-completion-and-concrete-examples-of-insufficiency"
+              },
+              "ja": {
+                "kind": "命題",
+                "title": "有限アフィン表示からの補完算法",
+                "anchor": "2011-最小公開補完と不十分性の具体例"
+              },
+              "declaration": "SHIGURE.LocalVisibility.Affine.Data.faithful_iff_parameters",
+              "source": "Part6/LocalVisibilityGluing/Affine/Connection.lean#L54",
+              "fileCount": 36
+            }
+          ]
+        },
+        {
+          "slug": "ch21-repair-and-observation",
+          "en": "Chapter 21: Repair and Observation",
+          "ja": "第21章 修復と観測",
+          "items": [
+            {
+              "number": "21.2",
+              "en": {
+                "kind": "Proposition",
+                "title": "Comparison Between the Equation and All Actual Repairs",
+                "anchor": "211-correction-equations-from-actual-operations"
+              },
+              "ja": {
+                "kind": "命題",
+                "title": "方程式とすべての実際の修復との比較",
+                "anchor": "211-実際の操作からの補正方程式"
+              },
+              "declaration": "SHIGURE.Ariadne.InputFamily.equivalence_hom_bijective",
+              "source": "Part6/RepairObservation/Network/Equivalence.lean#L78",
+              "fileCount": 19
+            },
+            {
+              "number": "21.3",
+              "en": {
+                "kind": "Theorem",
+                "title": "Solvability, Input Directions, and Insolvability Certificates",
+                "anchor": "212-residual-obstruction-and-dual-observation"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "可解性・入力方向・不能証拠",
+                "anchor": "212-残存障害と双対観測"
+              },
+              "declaration": "SHIGURE.Correction.Effective.Data.correct_dual",
+              "source": "Part6/RepairObservation/Effective/Field.lean#L59",
+              "fileCount": 8
+            },
+            {
+              "number": "21.4",
+              "en": {
+                "kind": "Theorem",
+                "title": "Two Kernel Conditions for Judgment and Numerical Correction",
+                "anchor": "213-sufficiency-conditioned-on-known-information"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "判定と数値補正の二つの核条件",
+                "anchor": "213-既知情報を条件とする十分性"
+              },
+              "declaration": "SHIGURE.Correction.numerical_iff_section_decoder",
+              "source": "Part6/RepairObservation/Linear/SectionFactor.lean#L41",
+              "fileCount": 9
+            },
+            {
+              "number": "21.5",
+              "en": {
+                "kind": "Corollary",
+                "title": "Dual Representation for Finite Observations",
+                "anchor": "213-sufficiency-conditioned-on-known-information"
+              },
+              "ja": {
+                "kind": "系",
+                "title": "有限観測の双対表示",
+                "anchor": "213-既知情報を条件とする十分性"
+              },
+              "declaration": "SHIGURE.Correction.matrix_iff_rows",
+              "source": "Part6/RepairObservation/Linear/Rows.lean#L60",
+              "fileCount": 3
+            },
+            {
+              "number": "21.6",
+              "en": {
+                "kind": "Theorem",
+                "title": "Optimal Additional Query Count by Output Type",
+                "anchor": "214-judgment-numerical-correction-and-repair-expressions"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "出力別の最適追加問い合わせ数",
+                "anchor": "214-判定数値補正修正式"
+              },
+              "declaration": "SHIGURE.Ariadne.Conservation.unrestricted_eq",
+              "source": "Part6/RepairObservation/Conservation/Conservation.lean#L28",
+              "fileCount": 13
+            },
+            {
+              "number": "21.9",
+              "en": {
+                "kind": "Proposition",
+                "title": "Solving in Finite Coordinates and Recovery of Actual Repairs",
+                "anchor": "215-recovery-of-actual-repairs-from-optimal-observations"
+              },
+              "ja": {
+                "kind": "命題",
+                "title": "有限座標での求解と実際の修復への復元",
+                "anchor": "215-最適観測から実際の修復への復元"
+              },
+              "declaration": "SHIGURE.Correction.coordinateMatrix_eq_iff",
+              "source": "Part6/RepairObservation/Restore/Coordinates.lean#L43",
+              "fileCount": 88
+            },
+            {
+              "number": "21.12",
+              "en": {
+                "kind": "Theorem",
+                "title": "Constructible Partition for Sufficient Sets and Optimal Query Counts",
+                "anchor": "216-structural-parameters-and-stratification-of-necessary-information"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "十分集合と最適問い合わせ数の構成可能分割",
+                "anchor": "216-構造パラメータと必要情報の層別化"
+              },
+              "declaration": "SHIGURE.RepairCharts.Equations.defect_range",
+              "source": "Part6/RepairObservation/Charts/Kernel.lean#L61",
+              "fileCount": 20
+            },
+            {
+              "number": "21.13",
+              "en": {
+                "kind": "Proposition",
+                "title": "Regular Solving and Repair on Minor Charts",
+                "anchor": "216-structural-parameters-and-stratification-of-necessary-information"
+              },
+              "ja": {
+                "kind": "命題",
+                "title": "小行列式のチャート上の求解と修復",
+                "anchor": "216-構造パラメータと必要情報の層別化"
+              },
+              "declaration": "SHIGURE.RepairCharts.ThickPoint.eps_ne_zero",
+              "source": "Part6/RepairObservation/Charts/Nilpotent.lean#L22",
+              "fileCount": 24
+            },
+            {
+              "number": "21.15",
+              "en": {
+                "kind": "Theorem",
+                "title": "Scope Enlargement and Unrestricted Linear Queries",
+                "anchor": "217-scope-enlargement-and-the-two-necessary-information-quantities"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "範囲拡大と自由な線形問い合わせ",
+                "anchor": "217-範囲拡大と二つの必要情報"
+              },
+              "declaration": "SHIGURE.Ariadne.Freeze.edgeD_range_mono",
+              "source": "Part6/RepairObservation/Scope/Native.lean#L27",
+              "fileCount": 19
+            },
+            {
+              "number": "21.16",
+              "en": {
+                "kind": "Proposition",
+                "title": "Judgment of a Selected Bit",
+                "anchor": "218-nonlinear-judgment-families-and-adaptive-queries"
+              },
+              "ja": {
+                "kind": "命題",
+                "title": "選択されたビットの判定",
+                "anchor": "218-非線形な判定族と適応的問い合わせ"
+              },
+              "declaration": "SHIGURE.Query.Selected.correct_strategy",
+              "source": "Part6/RepairObservation/Selected/Adaptive.lean#L33",
+              "fileCount": 9
+            },
+            {
+              "number": "21.17",
+              "en": {
+                "kind": "Theorem",
+                "title": "Three-Term Conservation Law",
+                "anchor": "219-frozen-scopes-and-the-three-term-conservation-law"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "三項保存則",
+                "anchor": "219-凍結範囲と必要情報の三項保存則"
+              },
+              "declaration": "SHIGURE.Ariadne.Conservation.decision_count",
+              "source": "Part6/RepairObservation/Conservation/Conservation.lean#L60",
+              "fileCount": 15
+            },
+            {
+              "number": "21.20",
+              "en": {
+                "kind": "Theorem",
+                "title": "Static Hitting Sets and Adaptive Optimal Cost",
+                "anchor": "2110-weighted-observation-of-finite-candidates"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "静的な横断集合と適応的な最適値",
+                "anchor": "2110-有限候補の重み付き観測"
+              },
+              "declaration": "SHIGURE.Query.DecisionTree.solve_negative",
+              "source": "Part6/RepairObservation/DecisionTree/Algorithm.lean#L47",
+              "fileCount": 19
+            },
+            {
+              "number": "21.21",
+              "en": {
+                "kind": "Theorem",
+                "title": "Weighted Kernel Condition for Affine Families",
+                "anchor": "2110-weighted-observation-of-finite-candidates"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "アフィン族の重み付き核条件",
+                "anchor": "2110-有限候補の重み付き観測"
+              },
+              "declaration": "SHIGURE.Ariadne.Network.Primitives.overwrite_dual_costs",
+              "source": "Part6/OverwritePareto/Specified/Dual.lean#L116",
+              "fileCount": 4
+            },
+            {
+              "number": "21.23",
+              "en": {
+                "kind": "Theorem",
+                "title": "Two Kernel Conditions for Integer Repairs",
+                "anchor": "2111-observation-sufficiency-for-integer-affine-repairs"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "整数修復の二つの核条件",
+                "anchor": "2111-整数アフィン修復の観測十分性"
+              },
+              "declaration": "SHIGURE.Correction.Integral.Data.decision_cost",
+              "source": "Part6/IntegerAffineRepair/Affine/Costs.lean#L36",
+              "fileCount": 8
+            },
+            {
+              "number": "21.24",
+              "en": {
+                "kind": "Lemma",
+                "title": "Integer Elimination and Construction of All Solutions",
+                "anchor": "2112-free-obstructions-and-congruence-obstructions-via-invariant-factors"
+              },
+              "ja": {
+                "kind": "補題",
+                "title": "整数消去と全解の構成",
+                "anchor": "2112-単因子による自由障害と剰余障害"
+              },
+              "declaration": "SHIGURE.Smith.System.integer_none_iff",
+              "source": "Part6/IntegerSmithNormalForm/AffineSystems.lean#L104",
+              "fileCount": 25
+            },
+            {
+              "number": "21.25",
+              "en": {
+                "kind": "Theorem",
+                "title": "Decomposition of Obstructions, Congruence Observations, and Refutation Pairs",
+                "anchor": "2112-free-obstructions-and-congruence-obstructions-via-invariant-factors"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "障害の分解・剰余観測・反証対",
+                "anchor": "2112-単因子による自由障害と剰余障害"
+              },
+              "declaration": "SHIGURE.Correction.Integral.Data.decision_iff_rows",
+              "source": "Part6/IntegerAffineRepair/Affine/Hidden.lean#L30",
+              "fileCount": 55
+            },
+            {
+              "number": "21.28",
+              "en": {
+                "kind": "Theorem",
+                "title": "Concrete Replacements and Necessary Observations",
+                "anchor": "2113-translation-corrections-and-concrete-overwrite-replacements"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "具体的な置換と必要観測",
+                "anchor": "2113-平行移動補正と具体的な上書き置換"
+              },
+              "declaration": "SHIGURE.Ariadne.Network.Primitives.common_iff",
+              "source": "Part6/OverwritePareto/Network/Fiber.lean#L34",
+              "fileCount": 14
+            },
+            {
+              "number": "21.30",
+              "en": {
+                "kind": "Proposition",
+                "title": "Observation Comparison Between Specified Overwrite Sets",
+                "anchor": "2113-translation-corrections-and-concrete-overwrite-replacements"
+              },
+              "ja": {
+                "kind": "命題",
+                "title": "指定上書き集合間の観測比較",
+                "anchor": "2113-平行移動補正と具体的な上書き置換"
+              },
+              "declaration": "SHIGURE.Ariadne.Network.Primitives.overwrite_hidden_mono",
+              "source": "Part6/OverwritePareto/Specified/Comparison.lean#L35",
+              "fileCount": 7
+            },
+            {
+              "number": "21.32",
+              "en": {
+                "kind": "Theorem",
+                "title": "Monotonicity by Preservation of Correct Strategies",
+                "anchor": "2114-joint-optimization-of-admissible-scope-and-observation-cost"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "正答戦略の保存による単調性",
+                "anchor": "2114-許可範囲と観測費用の同時最適化"
+              },
+              "declaration": "SHIGURE.Overwrite.Choice.preserve_repair",
+              "source": "Part6/OverwritePareto/Choice/Scope.lean#L20",
+              "fileCount": 5
+            },
+            {
+              "number": "21.34",
+              "en": {
+                "kind": "Theorem",
+                "title": "Pareto Optimization of Scope and Observation Cost",
+                "anchor": "2114-joint-optimization-of-admissible-scope-and-observation-cost"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "範囲・観測費用のパレート最適化",
+                "anchor": "2114-許可範囲と観測費用の同時最適化"
+              },
+              "declaration": "SHIGURE.Ariadne.Network.Primitives.physicalSolver_spec",
+              "source": "Part6/OverwritePareto/Network/CompileTable.lean#L71",
+              "fileCount": 41
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "number": "VII",
+      "en": "Reconstruction and Finite Determination",
+      "ja": "再構成と有限決定",
+      "chapters": [
+        {
+          "slug": "ch22-reconstruction-from-local-models",
+          "en": "Chapter 22: Reconstruction from Local Models",
+          "ja": "第22章 局所モデルからの再構成",
+          "items": [
+            {
+              "number": "22.2",
+              "en": {
+                "kind": "Theorem",
+                "title": "Reconstruction from primitive local models",
+                "anchor": "222-assembly-of-objects-and-morphisms"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "原始局所モデルからの再構成",
+                "anchor": "222-対象と射の組み立て"
+              },
+              "declaration": "SHIGURE.Reconstruction.Fixed.reading_assembly",
+              "source": "Part7/LocalReconstruction/FixedReconstruction.lean#L120",
+              "fileCount": 30
+            },
+            {
+              "number": "22.5",
+              "en": {
+                "kind": "Theorem",
+                "title": "Relative reconstruction of constrained changes and all repairs",
+                "anchor": "223-relative-reconstruction-of-constrained-changes-and-all-repairs"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "条件付き変更と修復全体の相対再構成",
+                "anchor": "223-条件付き変更と修復全体の相対再構成"
+              },
+              "declaration": "SHIGURE.Reconstruction.Relative.Modes.native_fixed",
+              "source": "Part7/LocalReconstruction/RelativeNativeModes.lean#L37",
+              "fileCount": 59
+            }
+          ]
+        },
+        {
+          "slug": "ch23-finite-determination",
+          "en": "Chapter 23: Finite Determination and Minimal Realizations",
+          "ja": "第23章 有限決定と最小実現の復元",
+          "items": [
+            {
+              "number": "23.1",
+              "en": {
+                "kind": "Theorem",
+                "title": "Finite determination via operation graphs",
+                "anchor": "231-finite-determination-and-executable-reconstruction"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "操作グラフによる有限決定",
+                "anchor": "231-有限決定と実行可能な復元"
+              },
+              "declaration": "SHIGURE.FiniteDetermination.Graph.Change.factorization",
+              "source": "Part7/FiniteDetermination/GraphFiniteDetermination.lean#L137",
+              "fileCount": 6
+            },
+            {
+              "number": "23.2",
+              "en": {
+                "kind": "Theorem",
+                "title": "Exact reconstruction of all solutions from finite tables",
+                "anchor": "231-finite-determination-and-executable-reconstruction"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "有限表からのすべての解の正確な復元",
+                "anchor": "231-有限決定と実行可能な復元"
+              },
+              "declaration": "SHIGURE.FiniteDetermination.Search.Labeling.exists_arrow",
+              "source": "Part7/FiniteDetermination/EnumerationAdmission.lean#L57",
+              "fileCount": 70
+            },
+            {
+              "number": "23.3",
+              "en": {
+                "kind": "Proposition",
+                "title": "Degree bound from primitive formulas and finite Artin tests",
+                "anchor": "232-all-finite-fragments-finite-order-tests-and-global-recovery"
+              },
+              "ja": {
+                "kind": "命題",
+                "title": "原始式からの次数上界と有限 Artin 試験",
+                "anchor": "232-すべての有限断片有限次数試験と大域的回復"
+              },
+              "declaration": "SHIGURE.FiniteArtin.hiddenPower_extension_iff",
+              "source": "Part7/FiniteDetermination/ArtinDegree.lean#L153",
+              "fileCount": 7
+            },
+            {
+              "number": "23.6",
+              "en": {
+                "kind": "Proposition",
+                "title": "Non-existence of a full automorphism presentation from countable syntax",
+                "anchor": "233-countable-syntax-and-all-automorphisms"
+              },
+              "ja": {
+                "kind": "命題",
+                "title": "可算構文からの全自己同型表示は存在しない",
+                "anchor": "233-可算構文と全自己同型"
+              },
+              "declaration": "SHIGURE.FiniteDetermination.TwoPoint.flips_action",
+              "source": "Part7/FiniteDetermination/CountableSyntaxLimits.lean#L180",
+              "fileCount": 3
+            },
+            {
+              "number": "23.8",
+              "en": {
+                "kind": "Lemma",
+                "title": "Reachability and dual observation at word length $N-1$",
+                "anchor": "234-minimal-realizations-from-finite-hankel-tables"
+              },
+              "ja": {
+                "kind": "補題",
+                "title": "語長 $N-1$ での到達と双対観測",
+                "anchor": "234-有限ハンケル表からの最小実現"
+              },
+              "declaration": "SHIGURE.MinimalScheme.HankelChart.image_dual_epi_of_minors",
+              "source": "Part7/MinimalRealizationHankel/HankelRank.lean#L193",
+              "fileCount": 5
+            },
+            {
+              "number": "23.9",
+              "en": {
+                "kind": "Theorem",
+                "title": "Unique isomorphism from bounded-length public values",
+                "anchor": "234-minimal-realizations-from-finite-hankel-tables"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "有界長公開値からの一意な同型",
+                "anchor": "234-有限ハンケル表からの最小実現"
+              },
+              "declaration": "SHIGURE.MinimalScheme.minimalIsoOfTable_mapScalars",
+              "source": "Part7/MinimalRealizationHankel/HankelGrassmann.lean#L103",
+              "fileCount": 6
+            },
+            {
+              "number": "23.10",
+              "en": {
+                "kind": "Theorem",
+                "title": "Existence conditions and reconstruction from finite Hankel tables",
+                "anchor": "234-minimal-realizations-from-finite-hankel-tables"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "有限ハンケル表の存在条件と復元",
+                "anchor": "234-有限ハンケル表からの最小実現"
+              },
+              "declaration": "SHIGURE.MinimalScheme.RankOneHankel.identityTable_independence",
+              "source": "Part7/MinimalRealizationHankel/HankelRankExamples.lean#L149",
+              "fileCount": 29
+            }
+          ]
+        },
+        {
+          "slug": "ch24-uniform-finiteness",
+          "en": "Chapter 24: Uniform Finiteness of Polynomial Operations",
+          "ja": "第24章 全域多項式操作の一様有限性",
+          "items": [
+            {
+              "number": "24.2",
+              "en": {
+                "kind": "Lemma",
+                "title": "Finite generation and ascending chains",
+                "anchor": "242-finite-generation-in-polynomial-rings"
+              },
+              "ja": {
+                "kind": "補題",
+                "title": "有限生成性と上昇列",
+                "anchor": "242-多項式環の有限生成性"
+              },
+              "declaration": "SHIGURE.PolynomialDynamics.submodule_fg",
+              "source": "Part7/UniformPolynomialFiniteness/PolynomialNoetherian.lean#L310",
+              "fileCount": 1
+            },
+            {
+              "number": "24.3",
+              "en": {
+                "kind": "Theorem",
+                "title": "Universal finite-generation word length",
+                "anchor": "243-universal-coefficients-and-computable-uniform-word-length"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "普遍的な有限生成語長",
+                "anchor": "243-普遍係数と計算可能な一様語長"
+              },
+              "declaration": "SHIGURE.PolynomialDynamics.Universal.denote_expression",
+              "source": "Part7/UniformPolynomialFiniteness/UniversalOperations.lean#L55",
+              "fileCount": 6
+            },
+            {
+              "number": "24.4",
+              "en": {
+                "kind": "Theorem",
+                "title": "Uniform word length and maximal safe state scheme",
+                "anchor": "244-maximal-safe-state-scheme-and-coefficient-change"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "一様語長と最大安全状態スキーム",
+                "anchor": "244-最大安全状態スキームと係数変更"
+              },
+              "declaration": "SHIGURE.PolynomialDynamics.wordIdeal_succ",
+              "source": "Part7/UniformPolynomialFiniteness/PolynomialNoetherian.lean#L204",
+              "fileCount": 6
+            },
+            {
+              "number": "24.7",
+              "en": {
+                "kind": "Proposition",
+                "title": "No uniform word length exists for guarded operations",
+                "anchor": "246-guarded-operations-and-uniformity"
+              },
+              "ja": {
+                "kind": "命題",
+                "title": "ガード付き操作では一様語長が存在しない",
+                "anchor": "246-ガード付き操作と一様性"
+              },
+              "declaration": "SHIGURE.PolynomialDynamics.Guarded.iterate_le",
+              "source": "Part7/UniformPolynomialFiniteness/GuardedOperations.lean#L25",
+              "fileCount": 1
+            }
+          ]
+        },
+        {
+          "slug": "appendix-e-change-paths-and-costs",
+          "en": "Appendix E: Change Paths, Migration Width, and Costs",
+          "ja": "付録E 変更経路・移行幅・費用",
+          "items": [
+            {
+              "number": "E.4",
+              "en": {
+                "kind": "Theorem",
+                "title": "Exact Minimum of Migration Width and Connection Resources",
+                "anchor": "e2-laws-simultaneous-change-width-and-temporary-resources"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "移行幅と接続資源の厳密な最小値",
+                "anchor": "e2-law同時変更数一時資源"
+              },
+              "declaration": "SHIGURE.NamedConnectionMigration.isLeast_cutPeak",
+              "source": "Part7/ChangePathsCosts/NamedConnectionSearch.lean#L148",
+              "fileCount": 3
+            },
+            {
+              "number": "E.5",
+              "en": {
+                "kind": "Theorem",
+                "title": "Resources, Costs, and All Optimal Words on a Finite Graph",
+                "anchor": "e3-optimization-on-finite-state-graphs"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "有限グラフの資源・費用・すべての最適語",
+                "anchor": "e3-有限状態グラフの最適化"
+              },
+              "declaration": "SHIGURE.CommonExtension.external_costs",
+              "source": "Part7/ChangePathsCosts/CommonExtensionCosts.lean#L73",
+              "fileCount": 6
+            },
+            {
+              "number": "E.6",
+              "en": {
+                "kind": "Theorem",
+                "title": "Composition of Local Costs and Optimal Path Groupoid",
+                "anchor": "e4-time-indexed-local-composition-and-all-minimal-solutions"
+              },
+              "ja": {
+                "kind": "定理",
+                "title": "局所費用の合成と最適経路groupoid",
+                "anchor": "e4-時間を含む局所合成と全最小解"
+              },
+              "declaration": "SHIGURE.TimedPaths.Lengths.merge_value",
+              "source": "Part7/ChangePathsCosts/TimedPathBounds.lean#L31",
+              "fileCount": 34
+            },
+            {
+              "number": "E.7",
+              "en": {
+                "kind": "Proposition",
+                "title": "Concrete Minimality of Connections and Cost Comparison",
+                "anchor": "e5-connections-between-theories-and-types-of-minimality"
+              },
+              "ja": {
+                "kind": "命題",
+                "title": "接続の具体的な最小性と費用比較",
+                "anchor": "e5-理論間の接続と最小性の種類"
+              },
+              "declaration": "SHIGURE.PathCostComparison.values_eq",
+              "source": "Part7/ChangePathsCosts/CostEquivalence.lean#L93",
+              "fileCount": 9
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
