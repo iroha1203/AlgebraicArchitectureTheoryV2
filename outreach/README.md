@@ -5,7 +5,8 @@
 
 ## 構成
 
-ブログの執筆・レビュー時は [ブログ執筆ガイドライン](../docs/outreach/guideline.md) を参照する。
+ブログの執筆・レビュー時は [ブログ執筆ガイドライン](../docs/outreach/guideline.md) を、
+公開・配信・SEO・ソース配置の方針は [Outreach 公開・配信方針](../docs/website/OUTREACH.md) を参照する。
 
 - `blog/hashnode/`: 英語記事(Hashnode ほか英語媒体向け、技術系)
 - `blog/zenn/`: 日本語記事・下書き(Zenn ほか日本語媒体向け)
