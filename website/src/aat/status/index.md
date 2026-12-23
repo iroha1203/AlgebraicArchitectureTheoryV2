@@ -7,15 +7,13 @@ katex: true
 title: "Lean 4 Verification Status — AAT"
 heading: "Lean 4 Verification Status"
 eyebrow: "AAT // FORMAL VERIFICATION"
-abstract: "All 7 parts of SHIGURE (Chapters 1–24, Appendices A–E, 221 numbered results) are formalized in Lean 4 with zero sorry—including source counts, axiom checks, and the chapter-by-chapter theorem index."
+abstract: "Lean 4 formalization status and chapter-by-chapter theorem index for all 7 parts of SHIGURE (Chapters 1–24, Appendices A–E; 221 results)."
 description: "Lean 4 formalization status of the SHIGURE monograph: coverage across all 7 parts, source counts, axiom checks, and chapter-by-chapter mapping of all 221 theorems."
 order: 148
 llmsLabel: "Lean 4 Verification Status (EN)"
 ---
 
 ## Coverage by part
-
-The Lean kernel checks each proof against its stated type, including its hypotheses. Every numbered theorem, proposition, corollary, and lemma across all 7 parts (**{{ theoremIndex.totalTheorems }} results** in Chapters 1–24 and Appendices A–E) is formalized under `Formal/SHIGURE/`.
 
 | Part | Chapters | Formalized theorems |
 | --- | --- | --- |
@@ -27,24 +25,17 @@ The Lean kernel checks each proof against its stated type, including its hypothe
 | VI · Observation | 17–21 | [Occurrence identity, partial presentations, revision, sufficiency and repair](#part-vi) |
 | VII · Reconstruction | 22–24, Appendix E | [Local reconstruction, Hankel realizations, uniform finiteness and change paths](#part-vii) |
 
-## Source inventory
+## Inventory and axiom checks
 
-[Revision {{ theoremIndex.revision | truncate(9, true, "") }}]({{ site.repository }}/tree/{{ theoremIndex.revision }}/Formal/SHIGURE) contains the following `.lean` files under `Formal/SHIGURE/`. The top level includes `Part3.lean`–`Part7.lean` and the audit tests.
+Counts cover `.lean` files under `Formal/SHIGURE/` at [revision {{ theoremIndex.revision | truncate(9, true, "") }}]({{ site.repository }}/tree/{{ theoremIndex.revision }}/Formal/SHIGURE) (including auxiliary declarations).
 
 {% include "lean-counts.njk" %}
 
-The last two columns count source lines beginning with `theorem` or `lemma`, and with `def`, `structure`, `inductive`, `class` or `abbrev` respectively, after stripping comments, whitespace, attributes and modifiers. These figures include auxiliary declarations. One monograph theorem may use many such declarations.
-
-## Axiom checks
-
-The [audit command]({{ site.repository }}/blob/{{ theoremIndex.revision }}/Formal/SHIGURE/AssertStandardAxioms.lean) checks transitive dependencies against `propext`, `Classical.choice` and `Quot.sound`. The [audit entry point]({{ site.repository }}/blob/{{ theoremIndex.revision }}/Formal/SHIGURE/AxiomAudit.lean) imports the topic-specific checks across all seven parts. The source contains zero `sorry` placeholders. Its one custom axiom belongs to a [negative test]({{ site.repository }}/blob/{{ theoremIndex.revision }}/Formal/SHIGURE/AssertStandardAxiomsTest.lean#L34) that checks whether the audit rejects a forbidden dependency.
-
-## From proof to computation
-
-A mathematical proof establishes a result under its hypotheses. [ArchSig](../../archsig/) evaluates a particular query on supplied data. Its verdicts are `established`, `refuted` and `undetermined`. Missing observations, an empty completion fiber, unmet applicability conditions or a computation limit can leave a query undetermined. A measured zero is a numerical result.
+- **Zero `sorry` placeholders.** The sole custom axiom is a [negative test]({{ site.repository }}/blob/{{ theoremIndex.revision }}/Formal/SHIGURE/AssertStandardAxiomsTest.lean#L34) verifying that the audit rejects forbidden dependencies.
+- The [axiom audit]({{ site.repository }}/blob/{{ theoremIndex.revision }}/Formal/SHIGURE/AxiomAudit.lean) ([audit command]({{ site.repository }}/blob/{{ theoremIndex.revision }}/Formal/SHIGURE/AssertStandardAxioms.lean)) checks across all seven parts that transitive dependencies use only `propext`, `Classical.choice`, and `Quot.sound`.
 
 ## Theorem-to-Lean Index (All {{ theoremIndex.totalTheorems }} Results)
 
-Each row links a numbered theorem, proposition, corollary, or lemma in the monograph to its primary Lean 4 declaration in `Formal/SHIGURE/` at [revision {{ theoremIndex.revision | truncate(9, true, "") }}]({{ site.repository }}/tree/{{ theoremIndex.revision }}/Formal/SHIGURE). The rightmost column notes how many Lean files in that chapter's formalization contribute to that result.
+Each row links a numbered monograph result to its primary Lean 4 declaration in `Formal/SHIGURE/`.
 
 {% include "lean-anchors.njk" %}
