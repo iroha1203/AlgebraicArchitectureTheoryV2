@@ -4,7 +4,8 @@
 レビュー基準を定める。日本語原稿・英語原稿の両方に適用する。
 適用対象は新しく執筆する記事に限る（既存記事への遡及修正は対象外）。
 
-記事本文と素材の配置は [Outreach README](../../outreach/README.md) に、
+記事本文と素材の配置・公開チャネル・SEO 方針は [Outreach 公開・配信方針](../website/OUTREACH.md) および
+[Outreach README](../../outreach/README.md) に、
 リポジトリ作業の横断規律は [Workflow guideline](../workflow/guideline.md) にある。
 論文の執筆は [Paper guideline](../paper/guideline.md)、公開 website の編集は
 [Website guideline](../website/guideline.md) が扱う。

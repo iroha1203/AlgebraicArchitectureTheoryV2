@@ -8,6 +8,7 @@
 - [guideline.md](guideline.md): 編集方針、stack / path ルール、CSS 分割規律、ビルド・検証手順。
 - [SITEMAP.md](SITEMAP.md): 全公開ルート（EN / JA 対称）とレイアウト対応一覧。
 - [DESIGN.md](DESIGN.md): 「2つの世界、1人の作者（和紙 × 現代和建築）」デザイン仕様と Site A / Site B ページ契約。
+- [OUTREACH.md](OUTREACH.md): `/outreach/` の公開・配信方針（自前ブログ、論文個別ページ、外部チャネル分担、OGP・SEO）。
 
 ## Tone Guide
 
