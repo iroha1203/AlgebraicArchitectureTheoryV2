@@ -208,6 +208,7 @@ pub struct RecordOpts {
 #[derive(Clone, Debug, Default)]
 pub struct VerifyOpts {
     pub snapshot: Option<String>,
+    pub law_module: Option<String>,
     pub targets: Vec<String>,
     pub eval_view: Option<String>,
     pub bindings: Vec<String>,
@@ -227,6 +228,7 @@ pub struct VerifyOpts {
 pub struct SolveOpts {
     pub change: Option<String>,
     pub snapshot: Option<String>,
+    pub law_module: Option<String>,
     pub targets: Vec<String>,
     pub bindings: Vec<String>,
     pub diagnose: bool,
@@ -1056,6 +1058,7 @@ fn build_verify_opts(args: &[String]) -> IrResult<VerifyOpts> {
     for (k, v) in parsed.flags {
         match k {
             "--snapshot" => out.snapshot = Some(v.into_string()),
+            "--law-module" => out.law_module = Some(v.into_string()),
             "--target" => push_csv(&mut out.targets, v.as_str()),
             "--eval" => out.eval_view = Some(v.into_string()),
             "--bind" => out.bindings.push(v.into_string()),
@@ -1150,6 +1153,7 @@ fn build_solve_opts(args: &[String]) -> IrResult<SolveOpts> {
         match k {
             "--change" => out.change = Some(v.into_string()),
             "--snapshot" => out.snapshot = Some(v.into_string()),
+            "--law-module" => out.law_module = Some(v.into_string()),
             "--target" => push_csv(&mut out.targets, v.as_str()),
             "--bind" => out.bindings.push(v.into_string()),
             "--diagnose" => out.diagnose = true,

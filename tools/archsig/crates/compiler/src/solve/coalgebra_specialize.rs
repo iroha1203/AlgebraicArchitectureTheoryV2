@@ -109,6 +109,7 @@ pub(crate) fn lower_change_branches_tup(
             &bargs,
             out.equalities,
             out.inequalities_le_zero,
+            out.invertibles,
             out.missing_acc,
         ) {
             return Some(early);
@@ -136,6 +137,7 @@ pub(crate) fn lower_change_branches_tup(
             Ok(poly) => out.invertibles.push(LoweredConstraint {
                 label: lp,
                 poly,
+                strict: false,
                 locations: Vec::new(),
             }),
             Err(early) => return Some(early),
@@ -179,6 +181,7 @@ pub(crate) fn lower_invariant_branches_tup(
         &bargs,
         out.equalities,
         out.inequalities_le_zero,
+        out.invertibles,
         out.missing_acc,
     )
 }
@@ -237,6 +240,7 @@ pub(crate) fn lower_fixed_view_branches_tup(
     equalities.push(LoweredConstraint {
         label,
         poly: diff,
+        strict: false,
         locations: Vec::new(),
     });
     None
@@ -282,17 +286,19 @@ pub(crate) fn lower_allow_value_across_branches(
     Ok((lin, bpolys))
 }
 
-/// 論理式を各直交冪等枝で特殊化・低下し、等式・不等式それぞれを定理 4.3 の冪等結合式へ統合する。
+/// 論理式を各直交冪等枝で特殊化・低下し、等式・不等式・可逆制約それぞれを定理 4.3 の冪等結合式へ統合する。
 pub(crate) fn lower_formula_across_branches(
     expr: &TypedExpr,
     args: &BranchFormulaLowerArgs<'_>,
     equalities: &mut Vec<LoweredConstraint>,
     inequalities_le_zero: &mut Vec<LoweredConstraint>,
+    invertibles: &mut Vec<LoweredConstraint>,
     missing_acc: &mut BTreeSet<SlotKey>,
 ) -> Option<SolveLowerOutcome> {
     let sctx = args.sctx;
     let mut br_eqs = Vec::with_capacity(args.branches.len());
     let mut br_ineqs = Vec::with_capacity(args.branches.len());
+    let mut br_invs = Vec::with_capacity(args.branches.len());
 
     for (bi, br) in args.branches.iter().enumerate() {
         let local_env = build_discrete_eval_env(sctx.snap_id, args.tup, &br.assignments);
@@ -313,6 +319,7 @@ pub(crate) fn lower_formula_across_branches(
         });
         let mut one_eq = Vec::new();
         let mut one_ineq = Vec::new();
+        let mut one_inv = Vec::new();
         let mut acc = FormulaLowerAcc {
             ir: sctx.ir,
             snap_id: sctx.snap_id,
@@ -331,6 +338,8 @@ pub(crate) fn lower_formula_across_branches(
             collector: None,
             equalities: &mut one_eq,
             inequalities_le_zero: &mut one_ineq,
+            invertibles: Some(&mut one_inv),
+            fixed_locals: BTreeMap::new(),
             missing_acc,
         };
         if let Some(early) =
@@ -340,6 +349,7 @@ pub(crate) fn lower_formula_across_branches(
         }
         br_eqs.push(one_eq);
         br_ineqs.push(one_ineq);
+        br_invs.push(one_inv);
     }
 
     equalities.extend(linearize_branch_constraints(
@@ -354,6 +364,13 @@ pub(crate) fn lower_formula_across_branches(
         &br_ineqs,
         args.single_inds,
         &format!("{}_ineq", args.label_prefix),
+        sctx.domain,
+    ));
+    invertibles.extend(crate::solve::coalgebra_lower::linearize_branch_invertibles(
+        args.branches,
+        &br_invs,
+        args.single_inds,
+        &format!("{}_inv", args.label_prefix),
         sctx.domain,
     ));
     None
@@ -924,7 +941,11 @@ fn match_typed_pattern(
     }
 }
 
-fn ir_value_to_typed_expr(ir: &UnifiedIr, val: &IrValue, ty: &ResolvedType) -> Option<TypedExpr> {
+pub(crate) fn ir_value_to_typed_expr(
+    ir: &UnifiedIr,
+    val: &IrValue,
+    ty: &ResolvedType,
+) -> Option<TypedExpr> {
     let kind = match val {
         IrValue::Unit => TypedExprKind::Unit,
         IrValue::Bool(b) => TypedExprKind::Bool(*b),

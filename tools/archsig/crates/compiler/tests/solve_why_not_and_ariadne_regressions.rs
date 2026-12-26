@@ -1196,6 +1196,7 @@ archmap TowerM using TowerS {
             change: "TowerL.adj_chain".to_owned(),
             snapshot: Some("v0".to_owned()),
             targets: vec!["TowerL.chain_step".to_owned()],
+            law_module: None,
             bindings: chain_bindings,
             mode: SolveMode::Standard {
                 diagnose: true,
@@ -1324,6 +1325,7 @@ archmap StrictTowerM using StrictTowerS {
                 "StrictTowerL.chain_step".to_owned(),
                 "StrictTowerL.start_zero".to_owned(),
             ],
+            law_module: None,
             bindings: b_bnd,
             mode: SolveMode::Standard {
                 diagnose: true,
@@ -1347,6 +1349,7 @@ archmap StrictTowerM using StrictTowerS {
             change: "StrictTowerL.adj".to_owned(),
             snapshot: Some("v_cyc".to_owned()),
             targets: vec!["StrictTowerL.chain_step".to_owned()],
+            law_module: None,
             bindings: b_cyc,
             mode: SolveMode::Standard {
                 diagnose: true,

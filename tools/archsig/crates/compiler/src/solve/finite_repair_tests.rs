@@ -253,6 +253,7 @@ law L using S {
         FiniteRepairOptions {
             max_candidates: Some(4),
             base_overlay: None,
+            law_module: None,
         },
         Some(&Control::unlimited()),
     )
@@ -295,6 +296,7 @@ law L using S {
         FiniteRepairOptions {
             max_candidates: Some(4),
             base_overlay: None,
+            law_module: None,
         },
         Some(&Control::unlimited()),
     )
@@ -356,6 +358,7 @@ law L using S {
         FiniteRepairOptions {
             max_candidates: Some(2),
             base_overlay: None,
+            law_module: None,
         },
         Some(&Control::unlimited()),
     )
@@ -476,6 +479,7 @@ law L using S {
         FiniteRepairOptions {
             max_candidates: Some(1),
             base_overlay: None,
+            law_module: None,
         },
         Some(&Control::unlimited()),
     )
@@ -756,6 +760,7 @@ archmap M using S {
         FiniteRepairOptions {
             max_candidates: None,
             base_overlay: Some(&base_ov),
+            law_module: None,
         },
         None,
     )

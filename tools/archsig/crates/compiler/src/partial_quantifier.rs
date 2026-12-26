@@ -136,6 +136,7 @@ pub(crate) fn analyze_repair_quantifier_hierarchy(
             FiniteRepairOptions {
                 max_candidates: None,
                 base_overlay: Some(&completion_overlay),
+                law_module: None,
             },
             Some(ctx.control),
         );

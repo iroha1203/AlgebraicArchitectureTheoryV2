@@ -297,27 +297,28 @@ pub(crate) const COMMAND_SPECS: &[CommandSpec] = &[
     },
     CommandSpec {
         name: "verify",
-        usage: "archsig verify [--snapshot ID] [--target DECL]... [--max-violations N | --all-violations] [--eval VIEW | --on H | --all-words | --closed-scope]",
+        usage: "archsig verify [--snapshot ID] [--law-module MOD] [--target DECL]... [--max-violations N | --all-violations] [--eval VIEW | --on H | --all-words | --closed-scope]",
         modes: &[
             (
                 "default",
-                "[--snapshot ID] [--target DECL]... [--bind P=@SNAP/SUBJ]... [--on H] [--max-violations N | --all-violations]",
+                "[--snapshot ID] [--law-module MOD] [--target DECL]... [--bind P=@SNAP/SUBJ]... [--on H] [--max-violations N | --all-violations]",
             ),
             (
                 "eval",
-                "--eval VIEW [--snapshot ID] [--bind P=@SNAP/SUBJ]... [--on H]",
+                "--eval VIEW [--snapshot ID] [--law-module MOD] [--bind P=@SNAP/SUBJ]... [--on H]",
             ),
             (
                 "all-words",
-                "--all-words [--snapshot ID] [--target DECL]... [--entity TYPE] [--param-val P=V]... [--dual-probe]",
+                "--all-words [--snapshot ID] [--law-module MOD] [--target DECL]... [--entity TYPE] [--param-val P=V]... [--dual-probe]",
             ),
             (
                 "closed-scope",
-                "--closed-scope --expose DECL... [--change DECL] [--target DECL]... [--snapshot ID]",
+                "--closed-scope --expose DECL... [--law-module MOD] [--change DECL] [--target DECL]... [--snapshot ID]",
             ),
         ],
         flags: &[
             FlagSpec::value_flag("--snapshot"),
+            FlagSpec::value_flag("--law-module"),
             FlagSpec::aliases("--target", &["--target", "--targets"]),
             FlagSpec::value_flag("--eval"),
             FlagSpec::value_flag("--bind"),
@@ -336,28 +337,29 @@ pub(crate) const COMMAND_SPECS: &[CommandSpec] = &[
     },
     CommandSpec {
         name: "solve",
-        usage: "archsig solve --change DECL [--snapshot ID] [--diagnose] [--optimize ...] [--future-req DECL] [--why-not SUBJ.FIELD=VAL] [--rational-relax]",
+        usage: "archsig solve --change DECL [--snapshot ID] [--law-module MOD] [--diagnose] [--optimize ...] [--future-req DECL] [--why-not SUBJ.FIELD=VAL] [--rational-relax]",
         modes: &[
             (
                 "default",
-                "--change DECL [--snapshot ID] [--target DECL]... [--bind P=@SNAP/SUBJ]... [--diagnose] [--rational-relax] [--max-candidates N]",
+                "--change DECL [--snapshot ID] [--law-module MOD] [--target DECL]... [--bind P=@SNAP/SUBJ]... [--diagnose] [--rational-relax] [--max-candidates N]",
             ),
             (
                 "optimize",
-                "--change DECL --optimize scope|cost [--snapshot ID] [--target DECL]... [--bind ...]",
+                "--change DECL --optimize scope|cost [--snapshot ID] [--law-module MOD] [--target DECL]... [--bind ...]",
             ),
             (
                 "future-req",
-                "--change DECL --future-req DECL [--req-dir P=V]... [--compare-law MOD]... [--snapshot ID] [--target DECL]...",
+                "--change DECL --future-req DECL [--req-dir P=V]... [--compare-law MOD]... [--snapshot ID] [--law-module MOD] [--target DECL]...",
             ),
             (
                 "why-not",
-                "--change DECL --why-not SUBJ.FIELD=VAL [--why-not ...] [--snapshot ID] [--target DECL]... [--bind ...]",
+                "--change DECL --why-not SUBJ.FIELD=VAL [--why-not ...] [--snapshot ID] [--law-module MOD] [--target DECL]... [--bind ...]",
             ),
         ],
         flags: &[
             FlagSpec::value_flag("--change"),
             FlagSpec::value_flag("--snapshot"),
+            FlagSpec::value_flag("--law-module"),
             FlagSpec::aliases("--target", &["--target", "--targets"]),
             FlagSpec::value_flag("--bind"),
             FlagSpec::bool_flag("--diagnose"),

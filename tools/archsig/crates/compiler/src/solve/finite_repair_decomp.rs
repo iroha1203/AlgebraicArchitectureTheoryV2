@@ -26,6 +26,7 @@ pub(crate) struct DecomposedRepairArgs<'a> {
     pub snap_id: &'a str,
     pub ch: &'a IrChange,
     pub effective_targets: &'a [String],
+    pub skip_invariants: bool,
     pub bindings: &'a BTreeMap<String, (String, String)>,
     pub base_overlay: Option<&'a SnapshotOverlay>,
     pub when_active_tuples: Option<&'a [BTreeMap<String, IrValue>]>,
@@ -393,7 +394,9 @@ pub(crate) fn solve_decomposed_finite_repair(
     args: DecomposedRepairArgs<'_>,
 ) -> EvalResult<FiniteRepairOutcome> {
     let snap = &args.ir.object_model.snapshots[args.snap_id];
-    let invs: Vec<&IrInvariant> = if args.effective_targets.is_empty() {
+    let invs: Vec<&IrInvariant> = if args.skip_invariants {
+        Vec::new()
+    } else if args.effective_targets.is_empty() {
         args.ir
             .constraint_system
             .invariants
@@ -821,7 +824,11 @@ fn verify_global_candidate(
         overlay: Some(overlay),
         excluded_subjects: None,
     };
-    let inv_outcomes = evaluate_invariants(args.ir, &opts, args.control)?;
+    let inv_outcomes = if args.skip_invariants {
+        Vec::new()
+    } else {
+        evaluate_invariants(args.ir, &opts, args.control)?
+    };
     if inv_outcomes
         .iter()
         .any(|o| matches!(o.status, InvariantStatus::Refuted { .. }))

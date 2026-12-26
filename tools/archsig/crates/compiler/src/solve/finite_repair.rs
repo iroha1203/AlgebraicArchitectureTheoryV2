@@ -1,7 +1,7 @@
 //! 有限修復核（部品表現＋`scopes`・費用計算・独立再評価検算）。
 
 use crate::solve::finite_repair_helpers::{
-    FixedViewBaseline, check_fixed_views_preserved, collect_effective_targets,
+    FixedViewBaseline, check_fixed_views_preserved, collect_effective_targets_in_module,
     collect_finite_entity_tuples, collect_finite_scalar_envs, collect_fixed_views,
     evaluate_change_when_with_scalar, overlay_with_base,
 };
@@ -78,6 +78,7 @@ pub fn resolve_change_decl<'a>(ir: &'a UnifiedIr, target: &str) -> EvalResult<&'
 pub struct FiniteRepairOptions<'a> {
     pub max_candidates: Option<usize>,
     pub base_overlay: Option<&'a SnapshotOverlay>,
+    pub law_module: Option<&'a str>,
 }
 
 /// 変更可能スロット定義。
@@ -158,7 +159,9 @@ pub fn solve_finite_repair_with_options(
         });
     }
 
-    let effective_targets = collect_effective_targets(ir, ch, targets)?;
+    let effective_targets =
+        collect_effective_targets_in_module(ir, ch, targets, options.law_module)?;
+    let skip_invariants = options.law_module.is_some() && effective_targets.is_empty();
     let (fixed_views, view_missing) =
         collect_fixed_views(ir, &snap_id, ch, options.base_overlay, control)?;
     if !view_missing.is_empty() {
@@ -281,6 +284,7 @@ pub fn solve_finite_repair_with_options(
                     snap_id: &snap_id,
                     ch,
                     effective_targets: &effective_targets,
+                    skip_invariants,
                     bindings,
                     base_overlay: options.base_overlay,
                     when_active_tuples: when_active_tuples.as_deref(),
@@ -316,6 +320,7 @@ pub fn solve_finite_repair_with_options(
             snap_id: &snap_id,
             ch,
             targets: &effective_targets,
+            skip_invariants,
             bindings,
             base_overlay: options.base_overlay,
             when_active_tuples: when_active_tuples.as_deref(),
@@ -598,6 +603,7 @@ struct RepairSearchCtx<'a> {
     snap_id: &'a str,
     ch: &'a IrChange,
     targets: &'a [String],
+    skip_invariants: bool,
     bindings: &'a BTreeMap<String, (String, String)>,
     base_overlay: Option<&'a SnapshotOverlay>,
     when_active_tuples: Option<&'a [BTreeMap<String, IrValue>]>,
@@ -659,7 +665,11 @@ fn enumerate_repairs(
             overlay: Some(overlay),
             excluded_subjects: None,
         };
-        let inv_outcomes = evaluate_invariants(rctx.ir, &opts, rctx.control)?;
+        let inv_outcomes = if rctx.skip_invariants {
+            Vec::new()
+        } else {
+            evaluate_invariants(rctx.ir, &opts, rctx.control)?
+        };
         if inv_outcomes
             .iter()
             .any(|o| matches!(o.status, InvariantStatus::Refuted { .. }))

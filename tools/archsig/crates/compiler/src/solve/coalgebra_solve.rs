@@ -592,6 +592,7 @@ fn substitute_branch_problem(
             .map(|c| LoweredConstraint {
                 label: c.label.clone(),
                 poly: subst_poly_params(&c.poly, subst),
+                strict: c.strict,
                 locations: c.locations.clone(),
             })
             .collect()
@@ -618,26 +619,54 @@ fn eval_zero_var_branch(
     bindings: &ExprBindings,
 ) -> IrResult<BranchOutcome> {
     match &sub_prob.domain {
-        CoeffDomain::Z => match expand_z_polys(ctx, sub_prob, bindings) {
-            Ok((eqs, invs)) => {
-                let ok = eqs.iter().all(|e| e.constant_value().is_zero())
-                    && invs.iter().all(|g| g.constant_value().abs().is_one());
-                Ok(if ok {
-                    BranchOutcome::Solutions {
-                        param_sets: vec![BTreeMap::new()],
-                        branch_freedom: false,
-                    }
-                } else {
-                    BranchOutcome::Refuted
+        CoeffDomain::Z => {
+            let (eqs, invs) = match expand_z_polys(ctx, sub_prob, bindings) {
+                Ok(p) => p,
+                Err(e) => return eval_err_to_branch_stop(e),
+            };
+            let ineqs_z = match run_shigure_guarded(ctx.ir, ctx.control, || {
+                sub_prob
+                    .inequalities_le_zero
+                    .iter()
+                    .map(|c| Poly::from_expr_z(&c.poly, bindings).map(|p| (p, c.strict)))
+                    .collect::<Result<Vec<_>, _>>()
+            }) {
+                Ok(Ok(v)) => v,
+                Ok(Err(e)) => {
+                    return eval_err_to_branch_stop(algebra_err_to_eval_err_in_snapshot(
+                        Some(&sub_prob.snapshot_id),
+                        e,
+                    ));
+                }
+                Err(e) => return eval_err_to_branch_stop(e),
+            };
+            let zero_z = num_bigint::BigInt::from(0);
+            let ok = eqs.iter().all(|e| e.constant_value().is_zero())
+                && ineqs_z.iter().all(|(p, strict)| {
+                    let v = p.constant_value();
+                    if *strict { v < zero_z } else { v <= zero_z }
                 })
-            }
-            Err(e) => eval_err_to_branch_stop(e),
-        },
+                && invs.iter().all(|g| g.constant_value().abs().is_one());
+            Ok(if ok {
+                BranchOutcome::Solutions {
+                    param_sets: vec![BTreeMap::new()],
+                    branch_freedom: false,
+                }
+            } else {
+                BranchOutcome::Refuted
+            })
+        }
         CoeffDomain::Q => match expand_q_polys(ctx, sub_prob, bindings) {
             Ok((eqs, ineqs, invs)) => {
                 let zero_r = Rat::zero();
                 let ok = eqs.iter().all(|e| e.constant_value().coeff_is_zero())
-                    && ineqs.iter().all(|q| q.constant_value() <= zero_r)
+                    && ineqs
+                        .iter()
+                        .zip(&sub_prob.inequalities_le_zero)
+                        .all(|(q, c)| {
+                            let v = q.constant_value();
+                            if c.strict { v < zero_r } else { v <= zero_r }
+                        })
                     && invs.iter().all(|g| !g.constant_value().coeff_is_zero());
                 Ok(if ok {
                     BranchOutcome::Solutions {
@@ -751,6 +780,7 @@ fn solve_numeric_branch(
         max_enum_points: limits.max_enum_points,
         max_fp_points: limits.max_fp_points,
         fp_mode: FpSolveMode::Algebraic,
+        allow_q_affine_with_invs: true,
         ..SystemCascadeOptions::default()
     };
     match &sub_prob.domain {
@@ -801,19 +831,98 @@ fn solve_numeric_branch_z(
     opts: &SystemCascadeOptions<'_>,
     limits: &archsig_shigure::limits::ShigureLimits,
 ) -> IrResult<BranchOutcome> {
-    if !sub_prob.inequalities_le_zero.is_empty() {
-        return Ok(BranchOutcome::Undetermined {
-            code: UndeterminedCode::IntegerInequalityOutOfScope,
-            limit_info: None,
-            detail: "integer inequality repair is out of Z SNF scope".to_owned(),
-            missing_slots: BTreeSet::new(),
-            guarded_operations: Vec::new(),
-        });
-    }
     let (eqs_z, invs_z) = match expand_z_polys(ctx, sub_prob, bindings) {
         Ok(p) => p,
         Err(e) => return eval_err_to_branch_stop(e),
     };
+    if !sub_prob.inequalities_le_zero.is_empty() {
+        if !invs_z.is_empty() {
+            return Ok(BranchOutcome::Undetermined {
+                code: UndeterminedCode::IntegerInequalityOutOfScope,
+                limit_info: None,
+                detail: "integer inequalities with invertibles are outside bounded integer branch"
+                    .to_owned(),
+                missing_slots: BTreeSet::new(),
+                guarded_operations: Vec::new(),
+            });
+        }
+        let ineqs_z: Vec<(Poly<num_bigint::BigInt>, bool, String)> =
+            match run_shigure_guarded(ctx.ir, ctx.control, || {
+                sub_prob
+                    .inequalities_le_zero
+                    .iter()
+                    .map(|c| {
+                        Poly::from_expr_z(&c.poly, bindings).map(|p| (p, c.strict, c.label.clone()))
+                    })
+                    .collect::<Result<Vec<_>, _>>()
+            }) {
+                Ok(Ok(v)) => v,
+                Ok(Err(e)) => {
+                    return eval_err_to_branch_stop(algebra_err_to_eval_err_in_snapshot(
+                        Some(&sub_prob.snapshot_id),
+                        e,
+                    ));
+                }
+                Err(e) => return eval_err_to_branch_stop(e),
+            };
+        let outcome = match run_shigure_guarded(ctx.ir, ctx.control, || {
+            crate::solve::bounded_int::solve_bounded_int_system(
+                &eqs_z,
+                &ineqs_z,
+                var_order,
+                limits,
+                ctx.control,
+            )
+        }) {
+            Ok(Ok(o)) => o,
+            Ok(Err(e)) => {
+                return eval_err_to_branch_stop(algebra_err_to_eval_err_in_snapshot(
+                    Some(&sub_prob.snapshot_id),
+                    e,
+                ));
+            }
+            Err(e) => return eval_err_to_branch_stop(e),
+        };
+        return Ok(match outcome {
+            crate::solve::bounded_int::BoundedIntSolveOutcome::Solutions { solutions, .. } => {
+                let branch_freedom = solutions.len() > 1;
+                let param_sets = solutions
+                    .iter()
+                    .take(opts.max_candidates)
+                    .map(|pt| bigint_slice_to_param_map(var_order.vars(), pt))
+                    .collect();
+                BranchOutcome::Solutions {
+                    param_sets,
+                    branch_freedom,
+                }
+            }
+            crate::solve::bounded_int::BoundedIntSolveOutcome::Infeasible { .. } => {
+                BranchOutcome::Refuted
+            }
+            crate::solve::bounded_int::BoundedIntSolveOutcome::OutOfScope { detail } => {
+                BranchOutcome::Undetermined {
+                    code: UndeterminedCode::IntegerInequalityOutOfScope,
+                    limit_info: None,
+                    detail,
+                    missing_slots: BTreeSet::new(),
+                    guarded_operations: Vec::new(),
+                }
+            }
+            crate::solve::bounded_int::BoundedIntSolveOutcome::LimitExceeded {
+                limit_info,
+                detail,
+            } => BranchOutcome::Undetermined {
+                code: UndeterminedCode::ResourceLimitExceeded,
+                limit_info: Some(limit_info),
+                detail,
+                missing_slots: BTreeSet::new(),
+                guarded_operations: Vec::new(),
+            },
+            crate::solve::bounded_int::BoundedIntSolveOutcome::Interrupted { signal, detail } => {
+                BranchOutcome::Interrupted(signal, detail)
+            }
+        });
+    }
     match run_shigure_guarded(ctx.ir, ctx.control, || {
         solve_z_system_cascade(&eqs_z, &invs_z, var_order, opts, limits)
     }) {
@@ -873,6 +982,7 @@ fn solve_numeric_branch_q(
                 label: format!("b_eq_{i}"),
                 coeffs,
                 rhs,
+                strict: false,
             });
         }
         let mut ineq_rows = Vec::with_capacity(ineqs_q.len());
@@ -887,10 +997,15 @@ fn solve_numeric_branch_q(
                     guarded_operations: Vec::new(),
                 });
             };
+            let strict = sub_prob
+                .inequalities_le_zero
+                .get(i)
+                .is_some_and(|c| c.strict);
             ineq_rows.push(HalfspaceConstraint {
                 label: format!("b_ineq_{i}"),
                 coeffs,
                 rhs,
+                strict,
             });
         }
         return Ok(

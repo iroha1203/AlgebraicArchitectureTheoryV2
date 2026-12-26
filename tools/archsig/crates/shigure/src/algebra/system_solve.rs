@@ -14,7 +14,7 @@ use crate::algebra::linear::{
     AffineSolutionQ, AffineSolutionZ, SystemPointOutcome, solve_affine_q, solve_affine_z,
     solve_fp_enumeration, solve_polynomial_system_q,
 };
-use crate::algebra::poly::{AlgebraError, ExprBindings, Poly, VarOrder, try_affine_rows};
+use crate::algebra::poly::{AlgebraError, ExprBindings, Monomial, Poly, VarOrder, try_affine_rows};
 use crate::algebra::scalar::{FpElem, Rat, RingCoeff};
 use crate::control::check_cancelled;
 use crate::ir::change::PointDomain;
@@ -95,6 +95,11 @@ pub enum SystemEmptyWitness {
     },
     AffineQ {
         certificate: Vec<Rat>,
+        verified: bool,
+    },
+    AffineQInvertibleVanishes {
+        invertible_index: usize,
+        kernel_dim: usize,
         verified: bool,
     },
     Nullstellensatz {
@@ -349,7 +354,7 @@ pub fn solve_q_system_cascade(
                 verified,
             } => {
                 let is_unique = kernel_basis.is_empty();
-                if invs_q.is_empty() || is_unique {
+                if invs_q.is_empty() {
                     let points = sample_affine_points_q(
                         &particular,
                         &kernel_basis,
@@ -365,12 +370,73 @@ pub fn solve_q_system_cascade(
                         },
                     });
                 }
-                let pts = sample_affine_points_q(
-                    &particular,
-                    &kernel_basis,
-                    invs_q,
-                    opts.max_enum_points,
-                );
+                if is_unique {
+                    let mut vanishing_idx = None;
+                    for (idx, g) in invs_q.iter().enumerate() {
+                        check_cancelled("q_affine_unique_invertible")?;
+                        let v = g.eval_at(&particular)?;
+                        limits.check_coeff(&v, "q_affine_unique_invertible")?;
+                        if v.coeff_is_zero() {
+                            vanishing_idx = Some(idx);
+                            break;
+                        }
+                    }
+                    if let Some(invertible_index) = vanishing_idx {
+                        return Ok(SystemCascadeOutcome::Inconsistent(
+                            SystemEmptyWitness::AffineQInvertibleVanishes {
+                                invertible_index,
+                                kernel_dim: 0,
+                                verified,
+                            },
+                        ));
+                    }
+                    return Ok(SystemCascadeOutcome::SolutionsQ {
+                        points: vec![particular],
+                        has_freedom: false,
+                        witness: SystemQSuccessWitness::AffineQ {
+                            kernel_dim: 0,
+                            verified,
+                        },
+                    });
+                }
+                // 厳密記号検査: V = p + span(K) 上で q_i(t) = g_i(p + K t) を構成し、
+                // いずれかが恒等的に 0 なら即 Inconsistent、全て非零なら帰納的座標固定で厳密標本点を得る。
+                let mut composed_q = Vec::with_capacity(invs_q.len());
+                let mut symbolic_ok = true;
+                for (invertible_index, g) in invs_q.iter().enumerate() {
+                    check_cancelled("q_affine_invertible_compose")?;
+                    match compose_poly_on_affine_subspace_q(g, &particular, &kernel_basis, limits) {
+                        Ok(q) => {
+                            if q.is_zero() {
+                                return Ok(SystemCascadeOutcome::Inconsistent(
+                                    SystemEmptyWitness::AffineQInvertibleVanishes {
+                                        invertible_index,
+                                        kernel_dim: kernel_basis.len(),
+                                        verified,
+                                    },
+                                ));
+                            }
+                            composed_q.push(q);
+                        }
+                        Err(AlgebraError::ResourceLimitExceeded { .. }) => {
+                            symbolic_ok = false;
+                            break;
+                        }
+                        Err(e) => return Err(e),
+                    }
+                }
+                let pts = if symbolic_ok {
+                    find_affine_witnesses_q(
+                        &particular,
+                        &kernel_basis,
+                        invs_q,
+                        &composed_q,
+                        opts.max_candidates,
+                        limits,
+                    )?
+                } else {
+                    sample_affine_points_q(&particular, &kernel_basis, invs_q, opts.max_candidates)
+                };
                 if !pts.is_empty() {
                     return Ok(SystemCascadeOutcome::SolutionsQ {
                         points: pts,
@@ -589,6 +655,217 @@ pub fn solve_poly_expr_system_cascade(
     }
 }
 
+/// 多項式 `g(x)` をアフィン部分空間 `x = particular + sum_j t_j * kernel_basis[j]` 上へ
+/// 厳密に合成し、自由パラメータ `t_0, ..., t_{d-1}` の多項式 `q(t)` を返す。
+fn compose_poly_on_affine_subspace_q(
+    g: &Poly<Rat>,
+    particular: &[Rat],
+    kernel_basis: &[Vec<Rat>],
+    limits: &ShigureLimits,
+) -> Result<Poly<Rat>, AlgebraError> {
+    let n = g.num_vars();
+    let d = kernel_basis.len();
+    if particular.len() != n {
+        return Err(AlgebraError::ArityMismatch {
+            expected: n,
+            actual: particular.len(),
+        });
+    }
+    let zero_q = Rat::zero();
+    let mut replacements: Vec<Poly<Rat>> = Vec::with_capacity(n);
+    for (i, p_i) in particular.iter().enumerate() {
+        let mut lin = Poly::constant(d, p_i.clone());
+        for (j, k_vec) in kernel_basis.iter().enumerate() {
+            if k_vec.len() != n {
+                return Err(AlgebraError::ArityMismatch {
+                    expected: n,
+                    actual: k_vec.len(),
+                });
+            }
+            if !k_vec[i].coeff_is_zero() {
+                lin.add_term(Monomial::var(d, j), k_vec[i].clone());
+            }
+        }
+        replacements.push(lin);
+    }
+
+    let mut acc = Poly::zero(d, zero_q);
+    for (mono, coeff) in g.terms() {
+        check_cancelled("q_affine_invertible_compose")?;
+        limits.check_coeff(coeff, "q_affine_invertible_compose")?;
+        let mut term = Poly::constant(d, coeff.clone());
+        for (idx, &e) in mono.exps().iter().enumerate() {
+            if e > 0 {
+                let powered = replacements[idx].checked_pow_bounded(
+                    e,
+                    limits,
+                    "q_affine_invertible_compose",
+                )?;
+                term = term.checked_mul_bounded(&powered, limits, "q_affine_invertible_compose")?;
+            }
+        }
+        acc = acc.checked_add_bounded(&term, limits, "q_affine_invertible_compose")?;
+    }
+    Ok(acc)
+}
+
+/// 1 変数 `var_idx` へ整数値 `val` を代入して縮約した多項式を返す。
+fn partial_eval_one_q(
+    poly: &Poly<Rat>,
+    var_idx: usize,
+    val: &Rat,
+    limits: &ShigureLimits,
+) -> Result<Poly<Rat>, AlgebraError> {
+    let mut out = Poly::zero(poly.num_vars(), Rat::zero());
+    for (mono, coeff) in poly.terms() {
+        check_cancelled("q_affine_witness_partial_eval")?;
+        let e = mono.exps()[var_idx];
+        let mut new_exps = mono.exps().to_vec();
+        new_exps[var_idx] = 0;
+        let next_coeff = if e == 0 {
+            coeff.clone()
+        } else if val.coeff_is_zero() {
+            continue;
+        } else {
+            let mut pow_val = Rat::one();
+            let mut base = val.clone();
+            let mut exp = e;
+            while exp > 0 {
+                if exp & 1 == 1 {
+                    pow_val = pow_val * base.clone();
+                    limits.check_coeff(&pow_val, "q_affine_witness_partial_eval")?;
+                }
+                exp >>= 1;
+                if exp > 0 {
+                    base = base.clone() * base;
+                    limits.check_coeff(&base, "q_affine_witness_partial_eval")?;
+                }
+            }
+            let c = coeff.clone() * pow_val;
+            limits.check_coeff(&c, "q_affine_witness_partial_eval")?;
+            c
+        };
+        out.add_term(Monomial::from_exps(new_exps), next_coeff);
+        limits.check_poly_terms(out.terms().len(), "q_affine_witness_partial_eval")?;
+    }
+    Ok(out)
+}
+
+/// 全 `composed_q[i](t) ≢ 0` が確定しているアフィン部分空間上で、
+/// `invs_q` を全て非零にする有理点を決定論的かつ確実に生成する。
+fn find_affine_witnesses_q(
+    particular: &[Rat],
+    kernel_basis: &[Vec<Rat>],
+    invs_q: &[Poly<Rat>],
+    composed_q: &[Poly<Rat>],
+    max_candidates: usize,
+    limits: &ShigureLimits,
+) -> Result<Vec<Vec<Rat>>, AlgebraError> {
+    if max_candidates == 0 {
+        return Ok(Vec::new());
+    }
+    let mut samples = sample_affine_points_q(particular, kernel_basis, invs_q, max_candidates);
+    if samples.len() >= max_candidates {
+        return Ok(samples);
+    }
+
+    // 帰納的座標固定: 標数 0 では各変数 t_k について全 q_i が非零を保つ値が
+    // 必ず最初の (Σ deg_{t_k}(q_i) + 1) 個の整数の中に存在する。
+    let d = kernel_basis.len();
+    let mut active: Vec<Poly<Rat>> = composed_q.to_vec();
+    let mut chosen_t: Vec<Rat> = Vec::with_capacity(d);
+    for k in 0..d {
+        let mut found_val: Option<(Rat, Vec<Poly<Rat>>)> = None;
+        let max_deg_sum: usize = active
+            .iter()
+            .map(|p| {
+                p.terms()
+                    .keys()
+                    .map(|m| m.exps()[k] as usize)
+                    .max()
+                    .unwrap_or(0)
+            })
+            .sum();
+        let max_trials = max_deg_sum + 2;
+        for step in 0..=max_trials {
+            check_cancelled("q_affine_inductive_witness")?;
+            let c_int: i64 = if step == 0 {
+                0
+            } else if step % 2 == 1 {
+                (step.div_ceil(2)) as i64
+            } else {
+                -((step / 2) as i64)
+            };
+            let c_rat = Rat::from_int(BigInt::from(c_int));
+            let mut next_active = Vec::with_capacity(active.len());
+            let mut all_nonzero = true;
+            for p in &active {
+                let reduced = partial_eval_one_q(p, k, &c_rat, limits)?;
+                if reduced.is_zero() {
+                    all_nonzero = false;
+                    break;
+                }
+                next_active.push(reduced);
+            }
+            if all_nonzero {
+                found_val = Some((c_rat, next_active));
+                break;
+            }
+        }
+        let Some((c_rat, next_active)) = found_val else {
+            return Ok(samples);
+        };
+        chosen_t.push(c_rat);
+        active = next_active;
+    }
+
+    let eval_point = |t: &[Rat]| -> Vec<Rat> {
+        let mut pt = particular.to_vec();
+        for (coeff, k_vec) in t.iter().zip(kernel_basis) {
+            if coeff.coeff_is_zero() {
+                continue;
+            }
+            for (slot, delta) in pt.iter_mut().zip(k_vec) {
+                if !delta.coeff_is_zero() {
+                    *slot = slot.clone() + coeff.clone() * delta.clone();
+                }
+            }
+        }
+        pt
+    };
+    let satisfies_invs = |pt: &[Rat]| -> bool {
+        invs_q
+            .iter()
+            .all(|g| g.eval_at(pt).is_ok_and(|v| !v.coeff_is_zero()))
+    };
+
+    let base_pt = eval_point(&chosen_t);
+    if satisfies_invs(&base_pt) && !samples.iter().any(|p| p == &base_pt) {
+        samples.push(base_pt);
+    }
+    if samples.len() >= max_candidates {
+        return Ok(samples);
+    }
+
+    // 見つかった非零基準点 chosen_t の周囲で 1 座標ずつずらして追加候補を収集する。
+    let shifts = [1i64, -1, 2, -2, 3, -3];
+    'more: for k in 0..d {
+        for &delta in &shifts {
+            if samples.len() >= max_candidates {
+                break 'more;
+            }
+            check_cancelled("q_affine_witness_neighbors")?;
+            let mut t_try = chosen_t.clone();
+            t_try[k] = t_try[k].clone() + Rat::from_int(BigInt::from(delta));
+            let cand = eval_point(&t_try);
+            if satisfies_invs(&cand) && !samples.iter().any(|p| p == &cand) {
+                samples.push(cand);
+            }
+        }
+    }
+    Ok(samples)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -680,6 +957,76 @@ mod tests {
                 assert_eq!(total_found, 2);
             }
             other => panic!("expected Fp solutions, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn q_affine_with_invertibles_fast_path_handles_unique_vanishing_and_diagonal() {
+        let limits = ShigureLimits::default();
+        let opts = SystemCascadeOptions {
+            allow_q_affine_with_invs: true,
+            ..SystemCascadeOptions::default()
+        };
+
+        // 1. Unique solution violating invertible: x - 1 = 0, x - 1 != 0 -> Inconsistent
+        let vo1 = VarOrder::new(vec!["x".to_owned()]).unwrap();
+        let b1 = ExprBindings::params_only(&vo1);
+        let eq1 = vec![PolyExpr::diff(
+            PolyExpr::param("x"),
+            PolyExpr::rat(1, 1).unwrap(),
+        )];
+        let inv1 = vec![PolyExpr::diff(
+            PolyExpr::param("x"),
+            PolyExpr::rat(1, 1).unwrap(),
+        )];
+        assert!(matches!(
+            solve_poly_expr_system_cascade(&CoeffDomain::Q, &eq1, &inv1, &vo1, &b1, &opts, &limits)
+                .unwrap(),
+            SystemCascadeOutcome::Inconsistent(_)
+        ));
+
+        // 2. Positive-dim affine space where invertible vanishes identically:
+        //    x - y = 0, inv: x - y != 0 -> Inconsistent without Groebner
+        let vo2 = VarOrder::new(vec!["x".to_owned(), "y".to_owned()]).unwrap();
+        let b2 = ExprBindings::params_only(&vo2);
+        let eq2 = vec![PolyExpr::diff(PolyExpr::param("x"), PolyExpr::param("y"))];
+        let inv2 = vec![PolyExpr::diff(PolyExpr::param("x"), PolyExpr::param("y"))];
+        assert!(matches!(
+            solve_poly_expr_system_cascade(&CoeffDomain::Q, &eq2, &inv2, &vo2, &b2, &opts, &limits)
+                .unwrap(),
+            SystemCascadeOutcome::Inconsistent(_)
+        ));
+
+        // 3. Free 2D space (0 eqs), inv: x * y != 0 -> axis sampling hits 0,
+        //    inductive coordinate fixing finds non-zero witness (1, 1) via AffineQ fast path.
+        let inv_prod = vec![PolyExpr::prod(PolyExpr::param("x"), PolyExpr::param("y"))];
+        match solve_poly_expr_system_cascade(
+            &CoeffDomain::Q,
+            &[],
+            &inv_prod,
+            &vo2,
+            &b2,
+            &opts,
+            &limits,
+        )
+        .unwrap()
+        {
+            SystemCascadeOutcome::SolutionsQ {
+                points,
+                has_freedom,
+                witness,
+            } => {
+                assert!(has_freedom);
+                assert!(matches!(
+                    witness,
+                    SystemQSuccessWitness::AffineQ { kernel_dim: 2, .. }
+                ));
+                assert!(!points.is_empty());
+                for pt in &points {
+                    assert!(!pt[0].coeff_is_zero() && !pt[1].coeff_is_zero());
+                }
+            }
+            other => panic!("expected AffineQ witness for x*y != 0, got {other:?}"),
         }
     }
 }

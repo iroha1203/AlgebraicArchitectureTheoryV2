@@ -15,7 +15,7 @@ use crate::solve::SolveRequest;
 use crate::solve::finite_repair::collect_fixed_slots;
 use crate::solve::finite_repair_helpers::{
     ChangeSlotInfoOutcome, FiniteChangeSlotInfo, FiniteOverlayCheckOutcome, OverlayGoalCheckArgs,
-    check_fixed_views_and_goals_on_overlay, collect_change_slot_info, collect_effective_targets,
+    check_fixed_views_and_goals_on_overlay, collect_change_slot_info,
 };
 use crate::solve::lower::{
     LoweredConstraint, LoweredSolveProblem, SolveLowerOutcome, lower_solve_problem_for_why_not,
@@ -421,9 +421,13 @@ pub(crate) fn run_solve_why_not(
             .map(|p| p.active_targets.clone()),
     ) {
         (Some(t), _) | (None, Some(t)) => t,
-        (None, None) => {
-            collect_effective_targets(ctx.ir, ch, &req.targets).map_err(eval_err_to_ir)?
-        }
+        (None, None) => crate::solve::finite_repair_helpers::collect_effective_targets_in_module(
+            ctx.ir,
+            ch,
+            &req.targets,
+            req.law_module.as_deref(),
+        )
+        .map_err(eval_err_to_ir)?,
     };
     let eff_targets_tmp = state.eff_targets.clone();
     if let StageStep::Done(early) =
@@ -1271,17 +1275,21 @@ fn evaluate_required_invariants(
 ) -> StageStep {
     let ctx = wctx.ctx;
     let mut inv_undetermined = false;
-    let eval_res = evaluate_invariants(
-        ctx.ir,
-        &VerifyEvalOptions {
-            snapshot: Some(wctx.snap_id.to_owned()),
-            targets: eff_targets.to_vec(),
-            bindings: wctx.req.bindings.clone(),
-            overlay: Some(overlay),
-            excluded_subjects: None,
-        },
-        Some(ctx.control),
-    );
+    let eval_res = if wctx.req.law_module.is_some() && eff_targets.is_empty() {
+        Ok(Vec::new())
+    } else {
+        evaluate_invariants(
+            ctx.ir,
+            &VerifyEvalOptions {
+                snapshot: Some(wctx.snap_id.to_owned()),
+                targets: eff_targets.to_vec(),
+                bindings: wctx.req.bindings.clone(),
+                overlay: Some(overlay),
+                excluded_subjects: None,
+            },
+            Some(ctx.control),
+        )
+    };
     match eval_res {
         Ok(outcomes) => {
             for (idx, out) in outcomes.iter().enumerate() {
@@ -1871,6 +1879,7 @@ archmap M using S {
             change: "L.step2_ok".to_owned(),
             snapshot: Some("v1".to_owned()),
             targets: Vec::new(),
+            law_module: None,
             bindings: BTreeMap::new(),
             mode: crate::solve::SolveMode::WhyNot {
                 assignments: assigns_ok,
@@ -1891,6 +1900,7 @@ archmap M using S {
             change: "L.q_shift".to_owned(),
             snapshot: Some("v1".to_owned()),
             targets: Vec::new(),
+            law_module: None,
             bindings: BTreeMap::new(),
             mode: crate::solve::SolveMode::WhyNot {
                 assignments: assigns_q,
@@ -1911,6 +1921,7 @@ archmap M using S {
             change: "L.step2_inv".to_owned(),
             snapshot: Some("v1".to_owned()),
             targets: Vec::new(),
+            law_module: None,
             bindings: BTreeMap::new(),
             mode: crate::solve::SolveMode::WhyNot {
                 assignments: assigns_odd,
@@ -1940,6 +1951,7 @@ archmap M using S {
             change: "L.step2_inv".to_owned(),
             snapshot: Some("v1".to_owned()),
             targets: Vec::new(),
+            law_module: None,
             bindings: BTreeMap::new(),
             mode: crate::solve::SolveMode::WhyNot {
                 assignments: assigns_multi,
@@ -1974,6 +1986,7 @@ archmap M using S {
             change: "L.step2_inv".to_owned(),
             snapshot: Some("v1".to_owned()),
             targets: Vec::new(),
+            law_module: None,
             bindings: BTreeMap::new(),
             mode: crate::solve::SolveMode::WhyNot {
                 assignments: assigns_miss,

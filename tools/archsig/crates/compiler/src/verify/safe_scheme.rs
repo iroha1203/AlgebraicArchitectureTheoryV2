@@ -147,12 +147,19 @@ pub fn run_verify_safe_scheme(
         .operation_system
         .operations
         .values()
-        .filter(|op| operation_targets_entity(op, &entity_qname))
+        .filter(|op| {
+            operation_targets_entity(op, &entity_qname)
+                && req.law_module.as_deref().is_none_or(|lm| op.module == lm)
+        })
         .collect();
     if ops.is_empty() {
+        let mod_note = req
+            .law_module
+            .as_deref()
+            .map_or(String::new(), |lm| format!(" in law module `{lm}`"));
         return Err(IrError::usage(
             "unknown_target",
-            format!("no operations found targeting entity `{entity_qname}`"),
+            format!("no operations found targeting entity `{entity_qname}`{mod_note}"),
         ));
     }
 
@@ -190,7 +197,12 @@ pub fn run_verify_safe_scheme(
         );
     }
 
-    let target_invs = collect_target_entity_invariants(ctx.ir, &entity_qname, &req.targets)?;
+    let target_invs = collect_target_entity_invariants(
+        ctx.ir,
+        &entity_qname,
+        &req.targets,
+        req.law_module.as_deref(),
+    )?;
     if let Some(guarded_inv) = target_invs.iter().find(|i| i.when_expr.is_some()) {
         return finalize_applicability_undet(
             ctx,
@@ -866,9 +878,15 @@ pub(super) fn collect_target_entity_invariants<'a>(
     ir: &'a UnifiedIr,
     entity_qname: &str,
     explicit_targets: &[String],
+    law_module: Option<&str>,
 ) -> IrResult<Vec<&'a IrInvariant>> {
     let mut out = Vec::new();
     for inv in ir.constraint_system.invariants.values() {
+        if let Some(lm) = law_module
+            && inv.module != lm
+        {
+            continue;
+        }
         if !explicit_targets.is_empty()
             && !explicit_targets
                 .iter()
@@ -887,9 +905,12 @@ pub(super) fn collect_target_entity_invariants<'a>(
         }
     }
     if out.is_empty() {
+        let mod_note = law_module.map_or(String::new(), |lm| format!(" in law module `{lm}`"));
         return Err(IrError::usage(
             "unknown_target",
-            format!("no single-entity invariant found on `{entity_qname}` for `--all-words`"),
+            format!(
+                "no single-entity invariant found on `{entity_qname}`{mod_note} for `--all-words`"
+            ),
         ));
     }
     Ok(out)

@@ -342,6 +342,28 @@ pub(crate) fn finalize_system_cascade_outcome(
                         prob.change_qname
                     )
                 }
+                SystemEmptyWitness::AffineQInvertibleVanishes {
+                    invertible_index,
+                    kernel_dim,
+                    verified,
+                } => {
+                    certs.insert(
+                        "empty_witness".to_owned(),
+                        WireJson::obj([
+                            (
+                                "kind",
+                                WireJson::Str("affine_q_invertible_vanishes".to_owned()),
+                            ),
+                            ("invertible_index", WireJson::Nat(invertible_index as u64)),
+                            ("kernel_dim", WireJson::Nat(kernel_dim as u64)),
+                            ("verified", WireJson::Bool(verified)),
+                        ]),
+                    );
+                    format!(
+                        "{}: invertible constraint #{invertible_index} vanishes identically on Q affine solution subspace (kernel_dim={kernel_dim})",
+                        prob.change_qname
+                    )
+                }
                 SystemEmptyWitness::Generic => {
                     format!("{}: algebraic system has no solution", prob.change_qname)
                 }

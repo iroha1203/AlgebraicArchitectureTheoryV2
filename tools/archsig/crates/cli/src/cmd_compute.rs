@@ -119,6 +119,7 @@ pub(crate) fn run_verify(
     };
     let req = VerifyRequest {
         snapshot: opts.snapshot.clone(),
+        law_module: opts.law_module.clone(),
         targets: opts.targets.clone(),
         bindings,
         on_handle: opts.on_handle.clone(),
@@ -153,6 +154,7 @@ pub(crate) fn run_solve(
         let req = SolveRequest::try_from(SolveRequestInput {
             change,
             snapshot: opts.snapshot.clone(),
+            law_module: opts.law_module.clone(),
             targets: opts.targets.clone(),
             bindings,
             diagnose: opts.diagnose,
@@ -185,6 +187,7 @@ pub(crate) fn run_solve(
     let req = SolveRequest::try_from(SolveRequestInput {
         change,
         snapshot: opts.snapshot.clone(),
+        law_module: opts.law_module.clone(),
         targets: opts.targets.clone(),
         bindings,
         diagnose: opts.diagnose,

@@ -185,7 +185,7 @@ fn enumerate_allowed_tuples(
             && !is_coord_in_candidates(lc, subj_id, fname)
             && let Some(subj) = lc.snap.subjects.get(subj_id)
             && let Some(FieldState::Known { value, ty, .. }) = subj.fields.get(fname)
-            && let Some(known_lit) = scalar_from_value_or_bool(value, ty, lc.coeff_domain)
+            && let Some(known_lit) = scalar_from_triage_value(lc.ir, value, ty, lc.coeff_domain)
         {
             vec![known_lit]
         } else {
@@ -801,6 +801,20 @@ pub(crate) fn is_scalar_coord_ty(ty: &ResolvedType) -> bool {
     )
 }
 
+pub(crate) fn is_finite_nullary_enum_ty(ir: &UnifiedIr, ty: &ResolvedType) -> bool {
+    let ResolvedType::Data(dq) = ty else {
+        return false;
+    };
+    ir.object_model
+        .data_types
+        .get(dq)
+        .is_some_and(|dt| !dt.ctors.is_empty() && dt.ctors.iter().all(|c| c.args.is_empty()))
+}
+
+pub(crate) fn is_triage_coord_ty(ir: &UnifiedIr, ty: &ResolvedType) -> bool {
+    is_scalar_coord_ty(ty) || is_finite_nullary_enum_ty(ir, ty)
+}
+
 pub(crate) fn scalar_from_value_or_bool(
     val: &IrValue,
     ty: &ResolvedType,
@@ -812,6 +826,37 @@ pub(crate) fn scalar_from_value_or_bool(
         return crate::poly_lower::int_to_scalar(&i64::from(*b).into(), domain).ok();
     }
     scalar_from_typed_ir_value(val, ty, domain)
+}
+
+pub(crate) fn scalar_from_triage_value(
+    ir: &UnifiedIr,
+    val: &IrValue,
+    ty: &ResolvedType,
+    domain: &CoeffDomain,
+) -> Option<ScalarLit> {
+    if let ResolvedType::Data(dq) = ty
+        && let Some(dt) = ir.object_model.data_types.get(dq)
+        && !dt.ctors.is_empty()
+        && dt.ctors.iter().all(|c| c.args.is_empty())
+    {
+        if let CoeffDomain::Fp(p) = domain
+            && &num_bigint::BigUint::from(dt.ctors.len()) > p
+        {
+            return None;
+        }
+        let IrValue::Ctor { path, args } = val else {
+            return None;
+        };
+        if !args.is_empty() {
+            return None;
+        }
+        let idx = dt
+            .ctors
+            .iter()
+            .position(|c| c.qname == *path || c.name == *path)?;
+        return crate::poly_lower::int_to_scalar(&num_bigint::BigInt::from(idx), domain).ok();
+    }
+    scalar_from_value_or_bool(val, ty, domain)
 }
 
 pub(crate) fn ir_rat_to_cost_lit(rat: &IrRat, _domain: &CoeffDomain) -> Option<ScalarLit> {

@@ -6,6 +6,7 @@ pub(crate) mod algebraic_finalize;
 pub(crate) mod ariadne_cache;
 pub(crate) mod ariadne_finalize;
 pub(crate) mod ariadne_solve;
+pub(crate) mod bounded_int;
 pub(crate) mod coalgebra_lower;
 pub(crate) mod coalgebra_solve;
 pub(crate) mod coalgebra_specialize;
@@ -23,6 +24,7 @@ pub(crate) mod optimize_lower;
 pub(crate) mod optimize_math;
 pub(crate) mod optimize_verify;
 pub(crate) mod restore;
+pub(crate) mod syzygy_diag;
 pub(crate) mod tor1_diag;
 pub(crate) mod tower_diag;
 pub(crate) mod why_not;
@@ -100,6 +102,7 @@ impl Default for SolveMode {
 pub struct SolveRequestInput {
     pub change: String,
     pub snapshot: Option<String>,
+    pub law_module: Option<String>,
     pub targets: Vec<String>,
     pub bindings: BTreeMap<String, (String, String)>,
     pub diagnose: bool,
@@ -117,6 +120,7 @@ pub struct SolveRequestInput {
 pub struct SolveRequest {
     pub change: String,
     pub snapshot: Option<String>,
+    pub law_module: Option<String>,
     pub targets: Vec<String>,
     pub bindings: BTreeMap<String, (String, String)>,
     pub mode: SolveMode,
@@ -188,6 +192,7 @@ impl TryFrom<SolveRequestInput> for SolveRequest {
         let req = Self {
             change: input.change,
             snapshot: input.snapshot,
+            law_module: input.law_module,
             targets: input.targets,
             bindings: input.bindings,
             mode,
@@ -318,6 +323,9 @@ impl SolveRequest {
                 max_candidates.map_or(WireJson::Null, |n| WireJson::Nat(n as u64)),
             ),
         ];
+        if let Some(lm) = &self.law_module {
+            pairs.push(("law_module", WireJson::Str(lm.clone())));
+        }
         if !why_not.is_empty() {
             pairs.push((
                 "why_not",
@@ -348,6 +356,23 @@ fn compile_and_run_solve_inner(
     req: &SolveRequest,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
     validate_solve_flags(req)?;
+    let mut eff_req = req.clone();
+    if let Some(lm) = eff_req.law_module.clone() {
+        crate::shigure_bridge::validate_law_module_exists(ctx.ir, &lm)?;
+        if !eff_req.change.contains('.')
+            && ctx
+                .ir
+                .change_model
+                .changes
+                .contains_key(&format!("{lm}.{}", eff_req.change))
+        {
+            eff_req.change = format!("{lm}.{}", eff_req.change);
+        }
+        eff_req.targets =
+            crate::shigure_bridge::resolve_law_module_targets(ctx.ir, &lm, &eff_req.targets)?;
+    }
+    let req = &eff_req;
+
     let snap_id =
         resolve_target_snapshot(ctx.ir, req.snapshot.as_deref()).map_err(eval_err_to_ir)?;
     let ch = resolve_change_decl(ctx.ir, &req.change).map_err(eval_err_to_ir)?;
@@ -504,6 +529,7 @@ fn run_finite_repair_path(
         FiniteRepairOptions {
             max_candidates: req.max_candidates(),
             base_overlay: None,
+            law_module: req.law_module.as_deref(),
         },
         Some(ctx.control),
     ) {

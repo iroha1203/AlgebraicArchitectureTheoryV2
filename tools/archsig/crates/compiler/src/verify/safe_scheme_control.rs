@@ -653,7 +653,12 @@ pub(super) fn try_run_finite_control_safe_scheme(
             "expected safe-scheme verify mode",
         ));
     };
-    let target_invs = collect_target_entity_invariants(ctx.ir, entity_qname, &req.targets)?;
+    let target_invs = collect_target_entity_invariants(
+        ctx.ir,
+        entity_qname,
+        &req.targets,
+        req.law_module.as_deref(),
+    )?;
 
     let control_fields =
         match stratify_safe_scheme_system(ctx.ir, entity_qname, ops, &target_invs, param_vals) {

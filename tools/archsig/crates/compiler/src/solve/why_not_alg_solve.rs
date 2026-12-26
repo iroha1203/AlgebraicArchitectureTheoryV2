@@ -389,6 +389,8 @@ pub(super) fn build_overlay_goals_and_invertibles(
                         collector: None,
                         equalities: &mut equalities,
                         inequalities_le_zero: &mut inequalities_le_zero,
+                        invertibles: Some(&mut invertibles),
+                        fixed_locals: BTreeMap::new(),
                         missing_acc: &mut missing_acc,
                     };
                     if let Some(early) =
@@ -406,6 +408,7 @@ pub(super) fn build_overlay_goals_and_invertibles(
                     invertibles.push(LoweredConstraint {
                         label: format!("invertible_{ii}_t{ti}"),
                         poly,
+                        strict: false,
                         locations: Vec::new(),
                     });
                 }

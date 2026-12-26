@@ -19,8 +19,8 @@ use crate::shigure_bridge::{
 };
 use crate::triage::aliases::run_triage_aliases;
 use crate::triage::lower::{
-    TriageLowerCtx, ir_rat_to_cost_lit, is_scalar_coord_ty, lower_triage_constraints_with_jobs,
-    scalar_from_value_or_bool,
+    TriageLowerCtx, ir_rat_to_cost_lit, is_triage_coord_ty, lower_triage_constraints_with_jobs,
+    scalar_from_triage_value,
 };
 use archsig_eval::resolve_target_snapshot;
 use archsig_ir::model::{FieldState, IrCandidate, IrRat, IrSnapshot, IrSubject};
@@ -276,7 +276,7 @@ fn run_triage_multisource(
             let ty = match fstate {
                 FieldState::Known { ty, .. } | FieldState::Missing { ty } => ty.clone(),
             };
-            if !is_scalar_coord_ty(&ty) {
+            if !is_triage_coord_ty(ctx.ir, &ty) {
                 continue;
             }
             field_types.insert(coord.clone(), ty.clone());
@@ -284,7 +284,7 @@ fn run_triage_multisource(
             if let FieldState::Known {
                 value, provenance, ..
             } = fstate
-                && let Some(lit) = scalar_from_value_or_bool(value, &ty, &coeff_domain)
+                && let Some(lit) = scalar_from_triage_value(ctx.ir, value, &ty, &coeff_domain)
             {
                 coord_domains
                     .entry(coord.clone())
@@ -316,7 +316,7 @@ fn run_triage_multisource(
         let Some(lit) = c
             .value
             .as_ref()
-            .and_then(|v| scalar_from_value_or_bool(v, &ty, &coeff_domain))
+            .and_then(|v| scalar_from_triage_value(ctx.ir, v, &ty, &coeff_domain))
         else {
             return finalize_undetermined_outcome(
                 ctx,
@@ -374,17 +374,36 @@ fn run_triage_multisource(
         });
     }
 
+    let mut enum_codecs: BTreeMap<String, Vec<String>> = BTreeMap::new();
     coord_domains.retain(|coord, dom| {
         if dom.is_empty() {
             return false;
         }
-        if matches!(field_types.get(coord), Some(ResolvedType::Bool)) {
-            if let Ok(z) = int_to_scalar(&BigInt::from(0), &coeff_domain) {
-                dom.insert(z);
+        match field_types.get(coord) {
+            Some(ResolvedType::Bool) => {
+                if let Ok(z) = int_to_scalar(&BigInt::from(0), &coeff_domain) {
+                    dom.insert(z);
+                }
+                if let Ok(o) = int_to_scalar(&BigInt::from(1), &coeff_domain) {
+                    dom.insert(o);
+                }
             }
-            if let Ok(o) = int_to_scalar(&BigInt::from(1), &coeff_domain) {
-                dom.insert(o);
+            Some(ResolvedType::Data(dq)) => {
+                if let Some(dt) = ctx.ir.object_model.data_types.get(dq)
+                    && !dt.ctors.is_empty()
+                    && dt.ctors.iter().all(|c| c.args.is_empty())
+                {
+                    let mut names = Vec::with_capacity(dt.ctors.len());
+                    for (idx, c) in dt.ctors.iter().enumerate() {
+                        names.push(c.name.clone());
+                        if let Ok(s) = int_to_scalar(&BigInt::from(idx), &coeff_domain) {
+                            dom.insert(s);
+                        }
+                    }
+                    enum_codecs.insert(coord.clone(), names);
+                }
             }
+            _ => {}
         }
         true
     });
@@ -678,6 +697,17 @@ fn run_triage_multisource(
     let mut findings = lowered.non_scalar_violations;
     let mut candidates_out = Vec::new();
     let mut certificates = BTreeMap::new();
+    if !enum_codecs.is_empty() {
+        certificates.insert(
+            "enum_codecs".to_owned(),
+            WireJson::obj(enum_codecs.iter().map(|(coord, names)| {
+                (
+                    coord.as_str(),
+                    WireJson::Arr(names.iter().cloned().map(WireJson::Str).collect()),
+                )
+            })),
+        );
+    }
 
     if let Some(detail) = &outcome.multisource() {
         certificates.insert("multisource".to_owned(), detail.to_json());

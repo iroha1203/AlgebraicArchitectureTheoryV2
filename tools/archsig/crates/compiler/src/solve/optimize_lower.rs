@@ -815,7 +815,26 @@ fn lower_sym_allow_posts(
                     .fixed_fields
                     .contains(&(subj.type_qname.clone(), field.clone()))
             {
-                let p = expr_to_poly(value, &env, 0).map_err(|e| {
+                let mut spec_missing = BTreeSet::new();
+                let ch_ent_params: Vec<(String, ResolvedType)> = base
+                    .ch
+                    .params
+                    .iter()
+                    .filter(|(_, t)| t.target_qname().is_some())
+                    .cloned()
+                    .collect();
+                let spec_val = base
+                    .lowerer
+                    .specialize_value_expr(
+                        &base.ch.module,
+                        &ch_ent_params,
+                        value,
+                        tup,
+                        &env,
+                        &mut spec_missing,
+                    )
+                    .map_err(solve_outcome_to_opt_err)?;
+                let p = expr_to_poly(&spec_val, &env, 0).map_err(|e| {
                     (
                         UndeterminedCode::ApplicabilityConditionNotMet,
                         format!("allow `{target}.{field}`: {}", e.message()),
@@ -881,6 +900,7 @@ fn lower_constraints_symbolic(
                 Some(collector),
                 &mut eqs,
                 &mut unused_ineqs,
+                None,
                 &mut missing,
             ) {
                 return Err(solve_outcome_to_opt_err(early));
@@ -905,6 +925,7 @@ fn lower_constraints_symbolic(
                 Some(collector),
                 &mut eqs,
                 &mut unused_ineqs,
+                None,
                 &mut missing,
             ) {
                 return Err(solve_outcome_to_opt_err(early));
