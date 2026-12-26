@@ -712,15 +712,61 @@ fn try_run_finite_optimize(
     }
     let has_discrete_allow = ch.allows.iter().any(|a| {
         let (tq, fname) = &a.type_field;
-        ctx.ir
+        let entity_field = ctx
+            .ir
             .object_model
             .entities
             .get(tq)
-            .and_then(|e| e.fields.iter().find(|f| f.name == *fname))
+            .and_then(|e| e.fields.iter().find(|f| f.name == *fname));
+        let arrow_field = ctx
+            .ir
+            .object_model
+            .arrows
+            .get(tq)
+            .and_then(|ar| ar.fields.iter().find(|f| f.name == *fname));
+        entity_field
+            .or(arrow_field)
             .is_some_and(|f| matches!(f.ty, ResolvedType::Data(_) | ResolvedType::Bool))
     });
     if !has_discrete_allow {
         return Ok(None);
+    }
+
+    // 未観測の allow 対象スロットは変更有無・真の最小費用を確定できないため fail-closed（UnobservedDependency）
+    if let Some(snap) = ctx.ir.object_model.snapshots.get(snap_id) {
+        let allow_type_fields: BTreeSet<&(String, String)> =
+            ch.allows.iter().map(|a| &a.type_field).collect();
+        let mut missing_allow_slots: BTreeSet<archsig_eval::SlotKey> = BTreeSet::new();
+        for (sid, subj) in &snap.subjects {
+            for (fname, fstate) in &subj.fields {
+                if fstate.is_missing()
+                    && allow_type_fields.contains(&(subj.type_qname.clone(), fname.clone()))
+                {
+                    missing_allow_slots.insert(archsig_eval::SlotKey::new(snap_id, sid, fname));
+                }
+            }
+        }
+        if !missing_allow_slots.is_empty() {
+            let detail = format!(
+                "finite optimization for `{}` requires baseline observation on all editable allow slots",
+                ch.qname
+            );
+            let acts = undet_actions_for_opt(UndeterminedCode::UnobservedDependency, &detail, None);
+            return Ok(Some(finalize_opt_undet(OptUndetArgs {
+                ctx,
+                snap_id,
+                canon,
+                cache_key,
+                ch,
+                code: UndeterminedCode::UnobservedDependency,
+                limit_info: None,
+                detail,
+                missing_slots: missing_allow_slots,
+                guarded_operations: Vec::new(),
+                acts,
+                inputs_doc,
+            })?));
+        }
     }
 
     let outcome = match solve_finite_repair_with_options(
@@ -788,6 +834,7 @@ fn try_run_finite_optimize(
                     .cmp(&b.total_cost)
                     .then_with(|| a.changed_scope.len().cmp(&b.changed_scope.len()))
                     .then_with(|| a.changed_scope.cmp(&b.changed_scope))
+                    .then_with(|| a.assignments.cmp(&b.assignments))
             });
             if let Some(lim) = max_candidates {
                 selected.truncate(lim);

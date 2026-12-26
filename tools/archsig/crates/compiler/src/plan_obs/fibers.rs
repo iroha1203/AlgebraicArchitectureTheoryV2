@@ -369,19 +369,24 @@ pub(crate) fn run_plan_obs_check_fibers(
         }
         let mut exposed_type_fields: BTreeSet<(String, String)> = BTreeSet::new();
         for obs in &resolved_observers {
-            if let ResolvedObserver::Expose(ex) = obs {
-                exposed_type_fields.extend(ex.reads_fields.iter().cloned());
+            match obs {
+                ResolvedObserver::Expose(ex) => {
+                    exposed_type_fields.extend(ex.reads_fields.iter().cloned());
+                    for opt in &ex.optional_reads {
+                        exposed_type_fields.extend(opt.fields.iter().cloned());
+                    }
+                }
+                ResolvedObserver::View(v) => {
+                    exposed_type_fields.extend(v.support_fields.iter().cloned());
+                }
             }
         }
-        let unexposed_fields: Vec<String> = if !exposed_type_fields.is_empty() {
-            inv.support_fields
-                .iter()
-                .filter(|tf| !exposed_type_fields.contains(*tf))
-                .map(|(tq, f)| format!("{tq}.{f}"))
-                .collect()
-        } else {
-            Vec::new()
-        };
+        let unexposed_fields: Vec<String> = inv
+            .support_fields
+            .iter()
+            .filter(|tf| !exposed_type_fields.contains(*tf))
+            .map(|(tq, f)| format!("{tq}.{f}"))
+            .collect();
         let mut target_warnings = Vec::new();
         if target_checked > 0 && target_checked < 2 {
             let msg = format!(

@@ -357,7 +357,11 @@ fn extract_module_prefix(name: &str) -> Option<&str> {
         .filter(|m| !m.is_empty())
 }
 
-fn infer_law_module_for_next_actions(ir: &UnifiedIr, inputs_doc: &WireJson) -> Option<String> {
+fn infer_law_module_for_next_actions(
+    ir: &UnifiedIr,
+    inputs_doc: &WireJson,
+    findings: &[Finding],
+) -> Option<String> {
     if let WireJson::Obj(map) = inputs_doc {
         if let Some(WireJson::Str(m)) = map.get("law_module")
             && !m.is_empty()
@@ -377,6 +381,31 @@ fn infer_law_module_for_next_actions(ir: &UnifiedIr, inputs_doc: &WireJson) -> O
                     if let WireJson::Str(s) = item
                         && let Some(m) = extract_module_prefix(s)
                     {
+                        return Some(m.to_owned());
+                    }
+                }
+            }
+        }
+    }
+    for f in findings {
+        if let WireJson::Obj(map) = &f.detail {
+            for key in ["guarded_operations", "operations", "invariants"] {
+                if let Some(WireJson::Arr(arr)) = map.get(key) {
+                    for item in arr {
+                        if let WireJson::Str(s) = item
+                            && let Some(m) = extract_module_prefix(s)
+                        {
+                            return Some(m.to_owned());
+                        }
+                    }
+                }
+            }
+            for key in ["law_module", "operation", "invariant", "change", "target"] {
+                if let Some(WireJson::Str(s)) = map.get(key) {
+                    if key == "law_module" && !s.is_empty() {
+                        return Some(s.clone());
+                    }
+                    if let Some(m) = extract_module_prefix(s) {
                         return Some(m.to_owned());
                     }
                 }
@@ -487,7 +516,7 @@ pub fn finalize_compute_outcome(
     } else {
         args.next_actions
     };
-    let law_module = infer_law_module_for_next_actions(ctx.ir, &args.inputs_doc);
+    let law_module = infer_law_module_for_next_actions(ctx.ir, &args.inputs_doc, &args.findings);
     let next_actions = resolve_next_actions_handles(
         args.command,
         &handle,

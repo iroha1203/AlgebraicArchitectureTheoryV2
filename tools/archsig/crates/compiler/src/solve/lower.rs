@@ -1013,8 +1013,21 @@ fn resolve_active_targets<'a>(
         for allow in &ch.allows {
             seed_types.insert(allow.type_field.0.clone());
         }
+        for (tq, _) in &ch.target_fields {
+            seed_types.insert(tq.clone());
+        }
         for (tq, _) in &ch.fixed_fields {
             seed_types.insert(tq.clone());
+        }
+        for view in &fixed_views {
+            for (_, pty) in &view.params {
+                if let Some(tq) = pty.target_qname() {
+                    seed_types.insert(tq.to_owned());
+                }
+            }
+            for (tq, _) in &view.support_fields {
+                seed_types.insert(tq.clone());
+            }
         }
         for q in &fixed_invs {
             if let Some(inv) = ir.constraint_system.invariants.get(q) {
@@ -1069,10 +1082,12 @@ fn resolve_active_targets<'a>(
             req_invs
                 .into_iter()
                 .filter(|inv| {
-                    inv.entity_params
-                        .iter()
-                        .filter_map(|(_, pty)| pty.target_qname())
-                        .any(|t| component.contains(t))
+                    (inv.entity_params.is_empty() && inv.support_fields.is_empty())
+                        || inv
+                            .entity_params
+                            .iter()
+                            .filter_map(|(_, pty)| pty.target_qname())
+                            .any(|t| component.contains(t))
                         || inv
                             .support_fields
                             .iter()

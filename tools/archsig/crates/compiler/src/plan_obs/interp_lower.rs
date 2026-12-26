@@ -173,6 +173,9 @@ pub(crate) fn resolve_interp_targets<'a>(
         for allow in &ch.allows {
             seed_types.insert(allow.type_field.0.clone());
         }
+        for (tq, _) in &ch.target_fields {
+            seed_types.insert(tq.clone());
+        }
     }
     let req_invs: Vec<&IrInvariant> = ir
         .constraint_system
@@ -209,10 +212,12 @@ pub(crate) fn resolve_interp_targets<'a>(
     Ok(req_invs
         .into_iter()
         .filter(|inv| {
-            inv.entity_params
-                .iter()
-                .filter_map(|(_, pty)| pty.target_qname())
-                .any(|t| component.contains(t))
+            (inv.entity_params.is_empty() && inv.support_fields.is_empty())
+                || inv
+                    .entity_params
+                    .iter()
+                    .filter_map(|(_, pty)| pty.target_qname())
+                    .any(|t| component.contains(t))
                 || inv
                     .support_fields
                     .iter()

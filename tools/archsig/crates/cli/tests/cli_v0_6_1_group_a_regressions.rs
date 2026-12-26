@@ -377,7 +377,7 @@ archmap ScopeMap using MixedWs {
 "#;
     ws.setup_ws(schema, law, map)?;
 
-    // (a) compose --visibility on pub_xy (only x, y in scope; unrelated_bool/unrelated_enum out of scope)
+    // (a) compose --visibility on pub_xy (only x, y in scope; unrelated_bool/unrelated_enum and unrelated ZOther out of scope)
     let vis_out = cli(
         &ws,
         &[
@@ -385,17 +385,19 @@ archmap ScopeMap using MixedWs {
             "--visibility",
             "--expose",
             "ScopeLaw.pub_xy",
+            "--change",
+            "ScopeLaw.fix_q",
             "--snapshot",
             "s0",
             "--no-cache",
         ],
     );
     let vis_env = parse_env(&vis_out)?;
-    assert_ne!(
-        vis_env.verdict,
-        Verdict::Undetermined,
-        "out-of-scope Bool/enum must not contaminate compose --visibility: {vis_env:?}"
+    assert!(
+        matches!(vis_env.verdict, Verdict::Established | Verdict::Refuted),
+        "out-of-scope Bool/enum/ZOther must not cause Invalid or Undetermined in compose --visibility: {vis_env:?}"
     );
+    assert!(vis_out.exit_code == 0 || vis_out.exit_code == 1);
 
     // (b) solve on fix_q (QBox) without explicit --target must NOT fail with Z/Q UnsupportedCoeffRing from ZOther
     let solve_out = cli(
@@ -434,9 +436,8 @@ archmap ScopeMap using MixedWs {
             .any(|f| f.code == "unsupported_coeff_ring" || f.code == "unobserved_dependency"),
         "expected neither Z/Q pollution nor pre-branch unobserved_dependency, got: {interp_env:?}"
     );
-    assert_ne!(
-        interp_env.verdict,
-        Verdict::Undetermined,
+    assert!(
+        matches!(interp_env.verdict, Verdict::Established | Verdict::Refuted),
         "interp_env={interp_env:?}"
     );
     Ok(())
@@ -1052,5 +1053,246 @@ archmap AdM using AdS {
             "{label} missing adaptive vs static cost:\n{txt}"
         );
     }
+    Ok(())
+}
+
+/// R1 監査で検出された健全性回帰（Major #1, #2, #3, #4, #6 + Minor #5）。
+#[test]
+fn ac_r1_audit_soundness_regressions() -> TRes {
+    // Major #1: 非パラメータ多 allow change で未変更の分岐代入スロットへ架空の 0 を捏造して偽 Established にしない
+    let ws1 = TempWs::new("r1_m1_no_fake_zero")?;
+    ws1.setup_ws(
+        "schema S1 version 1 { entity E \"e\" { x: Q \"x\"; y: Q \"y\"; } }\n",
+        r#"
+law L1 using S1 {
+  invariant required sum1(e: E) { e.x + e.y == 1 }
+  change patch_xy(e: E) {
+    allow e.x = 1 cost 1;
+    allow e.y = 2 cost 1;
+  }
+}
+"#,
+        r#"
+archmap M1 using S1 {
+  origin o specification via static_analysis note "fixture";
+  origin p proposed via llm_candidate note "branch";
+  snapshot s0 by o { subject e1: E {} }
+  interpretation hyp on s0 {
+    branch b1 by p { e1.x = 10; e1.y = 20; }
+    branch b2 by p { e1.x = 30; e1.y = 40; }
+  }
+}
+"#,
+    )?;
+    let r1 = cli(
+        &ws1,
+        &[
+            "plan-obs",
+            "--interpretation",
+            "hyp",
+            "--change",
+            "L1.patch_xy",
+            "--no-cache",
+        ],
+    );
+    let e1 = parse_env(&r1)?;
+    assert_ne!(
+        e1.verdict,
+        Verdict::Established,
+        "must not fabricate 0 for unmodified branch-assigned slot: {e1:?}"
+    );
+    assert_eq!(e1.verdict, Verdict::Undetermined, "r1={}", r1.stdout);
+
+    // Major #2: 未観測 enum allow スロットに対して solve --optimize scope,cost が偽 Established を返さない
+    let ws2 = TempWs::new("r1_m2_unobs_enum")?;
+    ws2.setup_ws(
+        r#"
+schema S2 version 1 {
+  data Role "r" { Guest "g"; Admin "a"; }
+  entity Item "i" { role: Role "role"; }
+}
+"#,
+        r#"
+law L2 using S2 {
+  invariant required ok(i: Item) { i.role == Role.Admin }
+  change patch_role(i: Item) { allow i.role = Role.Admin cost 1; }
+}
+"#,
+        r#"
+archmap M2 using S2 {
+  origin o specification via static_analysis note "fixture";
+  snapshot s0 by o { subject i1: Item {} }
+}
+"#,
+    )?;
+    let r2 = cli(
+        &ws2,
+        &[
+            "solve",
+            "--snapshot",
+            "s0",
+            "--change",
+            "L2.patch_role",
+            "--optimize",
+            "scope,cost",
+            "--no-cache",
+        ],
+    );
+    let e2 = parse_env(&r2)?;
+    assert_eq!(
+        e2.verdict,
+        Verdict::Undetermined,
+        "unobserved enum allow slot must fail-closed: {e2:?}"
+    );
+    assert!(
+        e2.findings
+            .iter()
+            .any(|f| f.code == "unobserved_dependency"),
+        "expected unobserved_dependency, got: {:?}",
+        e2.findings
+    );
+
+    // Major #3: data コンストラクタ内の Q 引数で 0 vs 0/1 が文脈型付けで同一視される
+    let ws3 = TempWs::new("r1_m3_ctor_q")?;
+    ws3.setup_ws(
+        r#"
+schema S3 version 1 {
+  data Price "p" { Fixed(Q) "fixed"; }
+  entity Item "i" { p: Price "p"; }
+}
+"#,
+        r#"
+law L3 using S3 {
+  invariant required zero_eq(i: Item) { i.p == Price.Fixed(0/1) and i.p == Price.Fixed(0) }
+}
+"#,
+        r#"
+archmap M3 using S3 {
+  origin o specification via static_analysis note "fixture";
+  snapshot s0 by o { subject i1: Item { p = Price.Fixed(0); } }
+}
+"#,
+    )?;
+    let r3 = cli(&ws3, &["verify", "--snapshot", "s0", "--no-cache"]);
+    assert_eq!(r3.exit_code, 0, "stdout={}", r3.stdout);
+    let e3 = parse_env(&r3)?;
+    assert_eq!(e3.verdict, Verdict::Established);
+
+    // Major #4: 孤立ロックエントリに対して失敗する `lock --rehash --anchor` を提案しない
+    let ws4 = TempWs::new("r1_m4_orphan_lock")?;
+    ws4.write("src/a.rs", "fn a() {}\n")?;
+    ws4.write("src/b.rs", "fn b() {}\n")?;
+    ws4.setup_ws(
+        "schema S4 version 1 { entity E \"e\" { x: Z \"x\"; } }\n",
+        "law L4 using S4 { invariant required ok(e: E) { e.x >= 0 } }\n",
+        r#"
+archmap M4 using S4 {
+  origin o1 observed via static_analysis @ "src/a.rs:1-1";
+  origin o2 observed via static_analysis @ "src/b.rs:1-1";
+  snapshot s0 by o1 { subject e1: E { x = 1 by o2; } }
+}
+"#,
+    )?;
+    assert_eq!(cli(&ws4, &["lock"]).exit_code, 0);
+    // Remove o2 anchor from archmap so src/b.rs:1-1 becomes an orphaned lock entry
+    ws4.write(
+        "maps/m.archmap",
+        r#"
+archmap M4 using S4 {
+  origin o1 observed via static_analysis @ "src/a.rs:1-1";
+  snapshot s0 by o1 { subject e1: E { x = 1; } }
+}
+"#,
+    )?;
+    let lc4 = cli(&ws4, &["lock", "--check"]);
+    let e4 = parse_env(&lc4)?;
+    assert_eq!(e4.verdict, Verdict::Refuted);
+    assert!(
+        !e4.next_actions.iter().any(|a| matches!(
+            a,
+            NextAction::RunCommand { command, .. } if command.contains("src/b.rs:1-1")
+        )),
+        "must not emit failing `--rehash --anchor` for orphaned lock entry: {:?}",
+        e4.next_actions
+    );
+
+    // Major #6: ベーススナップショット未観測スロットに対する 3 方向 --merge は偽 Refuted でなく Undetermined(UnobservedDependency)
+    let ws6 = TempWs::new("r1_m6_merge3_missing")?;
+    ws6.setup_ws(
+        "schema S6 version 1 { entity Cfg \"c\" { x: Q \"x\"; y: Q \"y\"; } }\n",
+        r#"
+law L6 using S6 {
+  invariant required ok(c: Cfg) { c.x - c.x == 0 }
+  change p1(c: Cfg, d: Q) { allow c.x = d cost 1; goal c.x' == 1; }
+  change p2(c: Cfg, d: Q) { allow c.x = d cost 1; goal c.x' == 2; }
+  change p3(c: Cfg, d: Q) { allow c.y = d cost 1; goal c.y' == 3; }
+}
+"#,
+        r#"
+archmap M6 using S6 {
+  origin o specification via static_analysis note "fixture";
+  snapshot s_known by o { subject c1: Cfg { x = 0; y = 0; } }
+  snapshot s_miss by o { subject c1: Cfg { y = 0; } }
+}
+"#,
+    )?;
+    let h1 = parse_env(&cli(
+        &ws6,
+        &["solve", "--snapshot", "s_known", "--change", "L6.p1"],
+    ))?
+    .handle
+    .expect("h1");
+    let h2 = parse_env(&cli(
+        &ws6,
+        &["solve", "--snapshot", "s_known", "--change", "L6.p2"],
+    ))?
+    .handle
+    .expect("h2");
+    let h3 = parse_env(&cli(
+        &ws6,
+        &["solve", "--snapshot", "s_known", "--change", "L6.p3"],
+    ))?
+    .handle
+    .expect("h3");
+    let m6 = cli(
+        &ws6,
+        &[
+            "compose",
+            "--merge",
+            &h1,
+            &h2,
+            &h3,
+            "--snapshot",
+            "s_miss",
+            "--no-cache",
+        ],
+    );
+    let e6 = parse_env(&m6)?;
+    assert_eq!(
+        e6.verdict,
+        Verdict::Undetermined,
+        "missing baseline slot in 3-way merge must be Undetermined, not Refuted: {e6:?}"
+    );
+    assert!(
+        e6.findings
+            .iter()
+            .any(|f| f.code == "unobserved_dependency"),
+        "expected unobserved_dependency, got: {:?}",
+        e6.findings
+    );
+
+    // Minor #5: 不正な --join 書式（空セグメント）を exit 64 (`invalid_join`) で拒否
+    let bad_join = cli(
+        &ws6,
+        &[
+            "compose",
+            "--assemble",
+            "--snapshot",
+            "s_known",
+            "--join",
+            ".x==Cfg.y",
+        ],
+    );
+    assert_eq!(bad_join.exit_code, 64, "stdout={}", bad_join.stdout);
     Ok(())
 }

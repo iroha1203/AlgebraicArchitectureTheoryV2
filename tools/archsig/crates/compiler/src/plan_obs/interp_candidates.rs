@@ -215,9 +215,15 @@ pub(crate) fn build_base_and_candidates(
                     cm.assignments
                         .insert(cv.clone(), CoordValue::Observed(known_val.clone()));
                 } else if branch_assigned_all.contains(raw_coord) {
-                    // 全分岐で代入済みのスロットは未観測扱いしない（候補変更対象外のときは 0 既定）
-                    cm.assignments
-                        .insert(cv.clone(), CoordValue::Observed(zero.clone()));
+                    return Err(InterpLowerStop::Undetermined {
+                        code: UndeterminedCode::ApplicabilityConditionNotMet,
+                        limit_info: None,
+                        missing_slots: BTreeSet::new(),
+                        detail: format!(
+                            "change `{}` candidate leaves branch-dependent slot `{raw_coord}` unmodified without a base observation; use a parametric change or bind all branch-assigned slots",
+                            ch.qname
+                        ),
+                    });
                 } else if let Some((su, fl)) = missing_in_snap.get(raw_coord) {
                     return Err(InterpLowerStop::Undetermined {
                         code: UndeterminedCode::UnobservedDependency,

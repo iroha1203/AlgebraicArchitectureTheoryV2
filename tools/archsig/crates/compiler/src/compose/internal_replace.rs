@@ -593,6 +593,34 @@ pub fn run_internal_replace(
             }
         }
     }
+    if matches!(
+        sh_out.verdict,
+        archsig_shigure::ir::result::Verdict::Refuted
+    ) && findings.is_empty()
+    {
+        let fallback_msg = format!(
+            "internal-replace `{before_mod}` -> `{after_mod}` refuted (no structured counterexample returned)"
+        );
+        findings.push(archsig_ir::Finding {
+            id: "f_internal_replace_refuted_fallback".to_owned(),
+            kind: archsig_ir::FindingKind::Obstruction,
+            severity: archsig_ir::Severity::Blocking,
+            code: archsig_ir::FindingCode::Domain(
+                archsig_ir::DomainFindingCode::InternalReplaceRefuted,
+            ),
+            title: fallback_msg.clone(),
+            detail: WireJson::obj([
+                ("before_law", WireJson::Str(before_mod.to_owned())),
+                ("after_law", WireJson::Str(after_mod.to_owned())),
+                (
+                    "reason",
+                    WireJson::Str("internal_replace_refuted".to_owned()),
+                ),
+                ("detail", WireJson::Str(fallback_msg)),
+            ]),
+            locations: Vec::new(),
+        });
+    }
 
     handle_compose_shigure_outcome(
         ctx,

@@ -430,18 +430,26 @@ pub(crate) fn run_lock(
                         .as_ref()
                         .map(lock_report_findings)
                         .unwrap_or_default();
+                    let next_actions = ctx
+                        .lock_report
+                        .as_ref()
+                        .map(lock_drift_next_actions)
+                        .filter(|acts| !acts.is_empty())
+                        .unwrap_or_else(|| {
+                            vec![NextAction::RunCommand {
+                                command: "archsig lock --relocate".to_owned(),
+                                reason: "follow uniquely shifted anchors, or inspect drifted content before `--rehash`"
+                                    .to_owned(),
+                            }]
+                        });
                     noncompute_envelope(
-                    "lock",
-                    Verdict::Refuted,
-                    e.message.clone(),
-                    findings,
-                    Vec::new(),
-                    vec![NextAction::RunCommand {
-                        command: "archsig lock --relocate".to_owned(),
-                        reason: "follow uniquely shifted anchors, or inspect drifted content before `--rehash`"
-                            .to_owned(),
-                    }],
-                )
+                        "lock",
+                        Verdict::Refuted,
+                        e.message.clone(),
+                        findings,
+                        Vec::new(),
+                        next_actions,
+                    )
                 }
                 Err(e) => Err(IrError::from(e)),
             }

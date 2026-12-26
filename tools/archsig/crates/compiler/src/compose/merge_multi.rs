@@ -712,25 +712,39 @@ fn check_multi_handle_slot_conflicts(
 
     let mut findings = Vec::new();
     let mut conflict_summaries = Vec::new();
+    let mut missing_keys: BTreeSet<archsig_eval::SlotKey> = BTreeSet::new();
     for key @ (sid, fld) in &all_slots {
         let base_val = match args.snap.subjects.get(sid).and_then(|s| s.fields.get(fld)) {
             Some(FieldState::Known { value, .. }) => {
                 Some(value.resolve_self_snap(args.snap_id).into_owned())
             }
-            _ => None,
+            Some(FieldState::Missing { .. }) => {
+                missing_keys.insert(archsig_eval::SlotKey::new(args.snap_id, sid, fld));
+                None
+            }
+            None => None,
         };
+        let mut slot_has_missing_overlay = false;
         let mut modifiers: Vec<(usize, archsig_ir::IrValue)> = Vec::new();
         for (idx, ov) in args.overlays.iter().enumerate() {
-            let Some(archsig_ir::OverlayEntry::Known(v)) = ov.get_override_key(key) else {
-                continue;
-            };
-            let resolved = v.resolve_self_snap(args.snap_id).into_owned();
-            let changed = base_val
-                .as_ref()
-                .is_none_or(|b| !values_equal(b, &resolved));
-            if changed {
-                modifiers.push((idx, resolved));
+            match ov.get_override_key(key) {
+                Some(archsig_ir::OverlayEntry::Missing) => {
+                    slot_has_missing_overlay = true;
+                    missing_keys.insert(archsig_eval::SlotKey::new(args.snap_id, sid, fld));
+                }
+                Some(archsig_ir::OverlayEntry::Known(v)) => {
+                    let resolved = v.resolve_self_snap(args.snap_id).into_owned();
+                    if let Some(b) = &base_val
+                        && !values_equal(b, &resolved)
+                    {
+                        modifiers.push((idx, resolved));
+                    }
+                }
+                None => {}
             }
+        }
+        if base_val.is_none() || slot_has_missing_overlay {
+            continue;
         }
         for a_i in 0..modifiers.len() {
             for b_i in (a_i + 1)..modifiers.len() {
@@ -769,6 +783,50 @@ fn check_multi_handle_slot_conflicts(
     }
 
     if findings.is_empty() {
+        if !missing_keys.is_empty() {
+            let missing_slots = crate::shigure_bridge::slot_keys_to_missing_slots(
+                args.ctx.ir,
+                args.snap_id,
+                &missing_keys,
+            );
+            let detail = format!(
+                "multi-handle merge requires baseline observation on {} slot(s) before deciding conflict",
+                missing_slots.len()
+            );
+            let res = crate::shigure_bridge::finalize_compute_outcome(
+                args.ctx,
+                args.cache_key,
+                crate::shigure_bridge::ComputeOutcomeArgs {
+                    command: "compose",
+                    canonical_args: args.canon,
+                    verdict: Verdict::Undetermined,
+                    interrupt_kind: None,
+                    summary: detail.clone(),
+                    findings: vec![crate::shigure_bridge::make_undetermined_finding(
+                        "f_merge_multi_unobserved",
+                        UndeterminedCode::UnobservedDependency,
+                        detail.clone(),
+                        detail.clone(),
+                        &missing_slots,
+                    )],
+                    candidates: Vec::new(),
+                    missing_slots,
+                    next_actions: Vec::new(),
+                    scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                    backends_used: vec![BackendKind::Localize, BackendKind::MultiLift],
+                    applicability_satisfied: false,
+                    bounded: false,
+                    vacuously_true_empty_fiber: false,
+                    reevaluation_verified: false,
+                    caveat: detail,
+                    applicability_checks: Vec::new(),
+                    certificates: BTreeMap::new(),
+                    reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(false))]),
+                    inputs_doc: args.inputs_doc.clone(),
+                },
+            )?;
+            return Ok(Some(res));
+        }
         return Ok(None);
     }
 

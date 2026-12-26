@@ -152,31 +152,39 @@ pub fn lock_drift_next_actions(rep: &LockCheckReport) -> Vec<NextAction> {
             ),
         });
         for anchor_spec in &stale_anchors {
+            let quoted = quote_shell_arg_posix(anchor_spec);
             next_actions.push(NextAction::RunCommand {
-                command: format!("archsig lock --rehash --anchor \"{anchor_spec}\""),
+                command: format!("archsig lock --rehash --anchor {quoted}"),
                 reason: format!(
                     "rehash `{anchor_spec}` only after verifying observed facts still match the modified source"
                 ),
             });
         }
     }
-    if !rep.schema_mismatches.is_empty() || !rep.stale_lock_only_anchors.is_empty() {
-        for (p, rng) in &rep.stale_lock_only_anchors {
-            next_actions.push(NextAction::RunCommand {
-                command: format!("archsig lock --rehash --anchor \"{p}:{rng}\""),
-                reason: format!("remove or rehash orphaned lock entry `{p}:{rng}`"),
-            });
-        }
-        if !rep.schema_mismatches.is_empty() {
-            next_actions.push(NextAction::AskHuman {
-                gate: crate::codes::HumanGate::ConfirmObservation,
-                options: vec!["review_schema_change_and_rehash".to_owned()],
-                reason: format!(
-                    "schema digest changed for {}; review schema impact before running `archsig lock --rehash`",
-                    rep.schema_mismatches.join(", ")
-                ),
-            });
-        }
+    if !rep.stale_lock_only_anchors.is_empty() {
+        let orphan_list: Vec<String> = rep
+            .stale_lock_only_anchors
+            .iter()
+            .map(|(p, rng)| format!("{p}:{rng}"))
+            .collect();
+        next_actions.push(NextAction::AskHuman {
+            gate: crate::codes::HumanGate::ConfirmObservation,
+            options: vec!["prune_orphaned_lock_entries".to_owned()],
+            reason: format!(
+                "orphaned lock entry/entries ({}) no longer exist in `.archmap`; review drift and run `archsig lock --rehash` once confirmed",
+                orphan_list.join(", ")
+            ),
+        });
+    }
+    if !rep.schema_mismatches.is_empty() {
+        next_actions.push(NextAction::AskHuman {
+            gate: crate::codes::HumanGate::ConfirmObservation,
+            options: vec!["review_schema_change_and_rehash".to_owned()],
+            reason: format!(
+                "schema digest changed for {}; review schema impact before running `archsig lock --rehash`",
+                rep.schema_mismatches.join(", ")
+            ),
+        });
     }
     if has_missing_file {
         next_actions.push(NextAction::RunCommand {
@@ -244,5 +252,18 @@ pub fn workspace_status_finding(
             ("freshness", WireJson::Str(freshness.as_str().to_owned())),
         ]),
         locations: Vec::new(),
+    }
+}
+
+fn quote_shell_arg_posix(raw: &str) -> String {
+    let is_safe_bare = !raw.is_empty()
+        && raw.chars().all(|c| {
+            c.is_ascii_alphanumeric()
+                || matches!(c, '_' | '.' | '/' | ':' | '@' | '%' | '+' | '=' | ',' | '-')
+        });
+    if is_safe_bare {
+        raw.to_owned()
+    } else {
+        format!("'{}'", raw.replace('\'', "'\\''"))
     }
 }

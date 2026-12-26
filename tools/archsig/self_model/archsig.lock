@@ -35,8 +35,8 @@ lock version 1 {
   }
 
   source "crates/cli/src/output.rs" {
-    digest "sha256:4140a5f8d9f5c1a7672926af1a0c34996c30693219499014c39526b6e773f36f";
-    bytes 7430;
+    digest "sha256:3409595721c389c895e0bdea0a741ae486f73ab412a0dd576959772778c32f0f";
+    bytes 7854;
     anchor "28-74" byte_span 951..2490 excerpt_digest "sha256:017804a16082486ea6737d78fca54ad4254b93220461178cf931c6eb6a8e94c7";
   }
 
