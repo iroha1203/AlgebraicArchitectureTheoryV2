@@ -1,0 +1,51 @@
+schema ArchSigArch version 1 {
+  data CrateLayer "architectural layer of an ArchSig workspace crate" {
+    CoreFoundation "layer 0 foundation crate (archsig-common)";
+    DslFrontend "layer 1 DSL frontend crate (archsig-lang)";
+    MathKernel "layer 1 pure math kernel crate (archsig-shigure)";
+    UnifiedIrLayer "layer 2 unified IR and envelope crate (archsig-ir)";
+    EvalLayer "layer 3 expression evaluator crate (archsig-eval)";
+    CompilerLayer "layer 4 unified problem compiler crate (archsig-compiler)";
+    ExternalBridge "layer 3 loosely coupled TLA+ hub crate (archsig-tla)";
+    CliSurface "layer 5 CLI surface crate (archsig-cli)";
+  }
+
+  entity CrateUnit "a Rust crate in the ArchSig workspace" {
+    layer: CrateLayer "architectural layer assigned to this crate";
+    layer_rank: Z "strictly ordered dependency rank (0 = foundation, 4 = CLI)";
+    depends_on_cli: Bool "whether Cargo.toml declares a runtime dependency on archsig-cli";
+    depends_on_tla: Bool "whether Cargo.toml declares a runtime dependency on archsig-tla";
+    depends_on_ir: Bool "whether Cargo.toml declares a runtime dependency on archsig-ir";
+    depends_on_lang: Bool "whether Cargo.toml declares a runtime dependency on archsig-lang";
+    invokes_external_runtime: Bool "whether the crate spawns Java/TLC or external test-runner processes";
+    embeds_lang_parser: Bool "whether the crate embeds a programming-language AST parser";
+    embeds_test_codegen: Bool "whether the crate embeds a language-specific test code generator";
+  }
+
+  entity DependencyEdge "a direct Cargo runtime dependency edge between two workspace crates" {
+    from_rank: Z "dependency rank of the dependent crate";
+    to_rank: Z "dependency rank of the target crate";
+    from_is_math_kernel: Bool "whether the dependent crate is the pure math kernel (archsig-shigure)";
+    to_is_foundation: Bool "whether the target crate is the foundation crate (archsig-common)";
+  }
+
+  entity CliSurface "CLI entry point, envelope gate, exit-code map, and handle loader facts" {
+    top_level_command_count: Z "number of top-level CLI subcommands in COMMAND_SPECS";
+    single_output_gate: Bool "whether CLI output passes through emit_result calling env.validate";
+    envelope_format_version: Z "major version integer of RESPONSE_FORMAT (archsig.response/N)";
+    defer_exit_code: Z "process exit code returned when applicability or observation is insufficient";
+    input_reject_exit_code: Z "process exit code returned on syntax, type, or lock rejection";
+    unsupported_exit_code: Z "process exit code returned on unsupported feature or projection";
+    enforces_input_origin_guard: Bool "whether front-end static checks enforce forbidden input identifier guard";
+    checks_handle_ir_digest: Bool "whether load_handle_checked verifies stored ir_digest equality";
+    uses_unified_ir_root: Bool "whether compute commands construct UnifiedIr as single shared input";
+  }
+
+  entity DslInputLayer "one of the three separated input DSL file formats" {
+    accepts_schema_types: Bool "whether grammar accepts schema entity/data type definitions";
+    accepts_rule_declarations: Bool "whether grammar accepts law invariant/operation/change declarations";
+    accepts_raw_observations: Bool "whether grammar accepts origin-tagged snapshot facts";
+    embeds_sha256_or_byte_span: Bool "whether author-written DSL requires SHA-256 or byte offsets";
+    accepts_tla_temporal_syntax: Bool "whether DSL grammar mixes in TLA+ temporal logic keywords";
+  }
+}

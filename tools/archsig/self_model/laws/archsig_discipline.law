@@ -1,0 +1,57 @@
+law ArchSigDiscipline using ArchSigArch {
+  expose crate_boundary(c: CrateUnit) {
+    reads c.layer, c.layer_rank, c.depends_on_cli, c.depends_on_tla, c.invokes_external_runtime, c.embeds_lang_parser, c.embeds_test_codegen;
+  }
+
+  expose cli_boundary(s: CliSurface) {
+    reads s.top_level_command_count, s.single_output_gate, s.envelope_format_version, s.defer_exit_code, s.enforces_input_origin_guard, s.checks_handle_ir_digest;
+  }
+
+  invariant required pure_math_kernel_isolation(e: DependencyEdge) when e.from_is_math_kernel {
+    e.to_is_foundation
+  }
+
+  invariant required acyclic_crate_layering(e: DependencyEdge) {
+    e.from_rank > e.to_rank
+  }
+
+  invariant required no_reverse_cli_dependency(c: CrateUnit) {
+    not c.depends_on_cli
+  }
+
+  invariant required loose_coupling_boundaries(c: CrateUnit) {
+    not c.invokes_external_runtime and not c.embeds_lang_parser and not c.embeds_test_codegen
+  }
+
+  invariant required compiler_tla_decoupled(c: CrateUnit) when c.layer == CompilerLayer {
+    not c.depends_on_tla and c.depends_on_ir
+  }
+
+  invariant required tla_bridge_uses_ir(c: CrateUnit) when c.layer == ExternalBridge {
+    c.depends_on_ir and not c.invokes_external_runtime
+  }
+
+  invariant required fixed_16_cli_commands(s: CliSurface) {
+    s.top_level_command_count == 16
+  }
+
+  invariant required unified_envelope_and_ir_gate(s: CliSurface) {
+    s.single_output_gate and s.envelope_format_version == 1 and s.uses_unified_ir_root and s.enforces_input_origin_guard and s.checks_handle_ir_digest
+  }
+
+  invariant required exit_code_discipline(s: CliSurface) {
+    s.defer_exit_code == 2 and s.input_reject_exit_code == 65 and s.unsupported_exit_code == 69
+  }
+
+  invariant required dsl_no_hash_or_tla_pollution(d: DslInputLayer) {
+    not d.embeds_sha256_or_byte_span and not d.accepts_tla_temporal_syntax
+  }
+
+  invariant required three_layer_dsl_separation(d: DslInputLayer) {
+    d.accepts_schema_types and not d.accepts_rule_declarations and not d.accepts_raw_observations or not d.accepts_schema_types and d.accepts_rule_declarations and not d.accepts_raw_observations or not d.accepts_schema_types and not d.accepts_rule_declarations and d.accepts_raw_observations
+  }
+
+  change adjust_cli_command_count(s: CliSurface, cmd_count: Z) {
+    allow s.top_level_command_count = cmd_count cost 1;
+  }
+}

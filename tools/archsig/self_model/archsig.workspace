@@ -1,0 +1,7 @@
+workspace ArchSigSelfModel {
+  root "..";
+  schemas ["schemas/archsig_arch.atoms"];
+  laws ["laws/archsig_discipline.law"];
+  maps ["maps/archsig_crates.archmap"];
+  default_snapshot current;
+}
