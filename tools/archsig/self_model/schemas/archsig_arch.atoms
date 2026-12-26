@@ -1,0 +1,55 @@
+schema ArchSigArch version 1 {
+  data CrateLayer "architectural layer of an ArchSig workspace package" {
+    CoreFoundation "foundation crate (archsig-common)";
+    DslFrontend "DSL frontend crate (archsig-lang)";
+    MathKernel "pure math kernel crate (archsig-shigure)";
+    UnifiedIrLayer "unified IR and envelope crate (archsig-ir)";
+    EvalLayer "expression evaluator crate (archsig-eval)";
+    ExternalBridge "loosely coupled TLA+ hub crate (archsig-tla)";
+    CompilerLayer "unified problem compiler crate (archsig-compiler)";
+    CliSurface "CLI library crate (archsig-cli)";
+    BinaryEntry "root binary package (archsig)";
+  }
+
+  entity CrateUnit "a Cargo package in the ArchSig workspace (including root binary package)" {
+    layer: CrateLayer "architectural layer assigned to this workspace package";
+    invokes_external_runtime: Bool "whether production entry modules in this package spawn Java/TLC or external test-runner processes";
+    embeds_lang_parser: Bool "whether production entry modules in this package embed a programming-language AST parser";
+    embeds_test_codegen: Bool "whether production entry modules in this package embed a language-specific test code generator";
+  }
+
+  entity DependencyEdge "a direct Cargo runtime dependency edge between two ArchSig workspace packages" {
+    from_crate: Ref<CrateUnit> "dependent workspace package";
+    to_crate: Ref<CrateUnit> "dependency target workspace package";
+  }
+
+  entity TlaPipelineStage "an export or ingest stage in archsig-tla" {
+    owner_crate: Ref<CrateUnit> "workspace crate implementing this TLA+ hub stage";
+    invokes_external_runtime: Bool "whether this TLA+ stage invokes Java or TLC as an external process";
+  }
+
+  entity CliSurface "CLI entry point, output gate, exit-code map, and handle loader facts" {
+    top_level_command_count: Z "number of top-level CLI subcommands defined in COMMAND_SPECS";
+    dispatch_routes_to_output_gate: Bool "whether run_cli_with_control routes normal command results through output::emit_result and early errors through output::render_standalone_error";
+    emit_result_validates_envelope: Bool "whether output::emit_result validates response envelopes via env.validate before rendering";
+    envelope_format_version: Z "major version integer of RESPONSE_FORMAT (archsig.response/N)";
+    defer_exit_code: Z "process exit code returned for applicability/observation deferral (Verdict::Undetermined)";
+    input_reject_exit_code: Z "process exit code returned on syntax, type, or lock rejection (Verdict::Invalid)";
+    unsupported_exit_code: Z "process exit code returned on unsupported feature or projection (Verdict::Unsupported)";
+    resource_limit_exit_code: Z "process exit code returned by error_envelope on ResourceLimitExceeded";
+    defines_forbidden_input_ident_guard: Bool "whether conclusion_injection module defines detect_conclusion_injection and reject_conclusion_injection";
+    schema_checks_forbidden_idents: Bool "whether schema static checker invokes reject_conclusion_injection on declared schema names";
+    archmap_checks_forbidden_idents: Bool "whether archmap static checker invokes reject_conclusion_injection on declared archmap/snapshot/interpretation/trace names";
+    checks_handle_ir_digest: Bool "whether load_handle_checked verifies stored ir_digest equality before returning a handle";
+    ir_lowering_via_unified_ir: Bool "whether LoadedContext::lower_ir constructs UnifiedIr once as the shared lowered IR";
+    compute_commands_lower_unified_ir: Bool "whether run_ir_compute invokes LoadedContext::lower_ir to build UnifiedIr before running workspace compute commands";
+  }
+
+  entity DslInputLayer "one of the three separated input DSL file formats parsed by archsig-lang" {
+    accepts_schema_types: Bool "whether this declaration dispatcher accepts schema entity/arrow/data/align items";
+    accepts_rule_declarations: Bool "whether this declaration dispatcher accepts the 7 law declaration kinds";
+    accepts_raw_observations: Bool "whether this declaration dispatcher accepts origin/snapshot/interpretation/trace items";
+    embeds_sha256_or_byte_span: Bool "whether author-written DSL header or source-anchor grammar requires SHA-256 digests or byte offsets";
+    accepts_tla_temporal_syntax: Bool "whether this declaration dispatcher mixes in TLA+ temporal logic keywords";
+  }
+}

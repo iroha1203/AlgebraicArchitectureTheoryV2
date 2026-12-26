@@ -1,0 +1,73 @@
+law ArchSigDiscipline using ArchSigArch {
+  view layer_rank(l: CrateLayer): Z = match l {
+    CrateLayer.CoreFoundation => 0;
+    CrateLayer.DslFrontend => 1;
+    CrateLayer.MathKernel => 1;
+    CrateLayer.UnifiedIrLayer => 2;
+    CrateLayer.EvalLayer => 3;
+    CrateLayer.ExternalBridge => 3;
+    CrateLayer.CompilerLayer => 4;
+    CrateLayer.CliSurface => 5;
+    CrateLayer.BinaryEntry => 6;
+  };
+
+  expose crate_boundary(c: CrateUnit) {
+    reads c.layer, c.invokes_external_runtime, c.embeds_lang_parser, c.embeds_test_codegen;
+  }
+
+  expose cli_boundary(s: CliSurface) {
+    reads s.top_level_command_count, s.dispatch_routes_to_output_gate, s.emit_result_validates_envelope, s.envelope_format_version, s.defer_exit_code, s.input_reject_exit_code, s.unsupported_exit_code, s.resource_limit_exit_code, s.defines_forbidden_input_ident_guard, s.schema_checks_forbidden_idents, s.archmap_checks_forbidden_idents, s.checks_handle_ir_digest, s.ir_lowering_via_unified_ir, s.compute_commands_lower_unified_ir;
+  }
+
+  invariant required pure_math_kernel_isolation(e: DependencyEdge) when e.from_crate.layer == CrateLayer.MathKernel {
+    e.to_crate.layer == CrateLayer.CoreFoundation
+  }
+
+  invariant required acyclic_crate_layering(e: DependencyEdge) {
+    layer_rank(e.from_crate.layer) > layer_rank(e.to_crate.layer)
+  }
+
+  invariant required no_edge_to_cli_from_library(e: DependencyEdge) when e.from_crate.layer != CrateLayer.BinaryEntry {
+    e.to_crate.layer != CrateLayer.CliSurface
+  }
+
+  invariant required no_edge_compiler_to_tla(e: DependencyEdge) when e.from_crate.layer == CrateLayer.CompilerLayer {
+    e.to_crate.layer != CrateLayer.ExternalBridge
+  }
+
+  invariant required loose_coupling_boundaries(c: CrateUnit) {
+    not c.invokes_external_runtime and not c.embeds_lang_parser and not c.embeds_test_codegen
+  }
+
+  invariant required tla_stages_no_external_runtime(t: TlaPipelineStage) {
+    t.owner_crate.layer == CrateLayer.ExternalBridge and not t.invokes_external_runtime
+  }
+
+  invariant required compiler_uses_ir(c: CrateUnit) when c.layer == CrateLayer.CompilerLayer {
+    exists e: DependencyEdge. e.from_crate == c and e.to_crate.layer == CrateLayer.UnifiedIrLayer
+  }
+
+  invariant required tla_bridge_uses_ir(c: CrateUnit) when c.layer == CrateLayer.ExternalBridge {
+    (exists e: DependencyEdge. e.from_crate == c and e.to_crate.layer == CrateLayer.UnifiedIrLayer) and not c.invokes_external_runtime
+  }
+
+  invariant required fixed_16_cli_commands(s: CliSurface) {
+    s.top_level_command_count == 16
+  }
+
+  invariant required unified_envelope_and_ir_gate(s: CliSurface) {
+    s.dispatch_routes_to_output_gate and s.emit_result_validates_envelope and s.envelope_format_version == 1 and s.ir_lowering_via_unified_ir and s.compute_commands_lower_unified_ir and s.defines_forbidden_input_ident_guard and s.schema_checks_forbidden_idents and s.archmap_checks_forbidden_idents and s.checks_handle_ir_digest
+  }
+
+  invariant required exit_code_and_limit_discipline(s: CliSurface) {
+    s.defer_exit_code == 2 and s.input_reject_exit_code == 65 and s.unsupported_exit_code == 69 and s.resource_limit_exit_code == 2
+  }
+
+  invariant required dsl_no_hash_or_tla_pollution(d: DslInputLayer) {
+    not d.embeds_sha256_or_byte_span and not d.accepts_tla_temporal_syntax
+  }
+
+  invariant required three_layer_dsl_separation(d: DslInputLayer) {
+    d.accepts_schema_types and not d.accepts_rule_declarations and not d.accepts_raw_observations or not d.accepts_schema_types and d.accepts_rule_declarations and not d.accepts_raw_observations or not d.accepts_schema_types and not d.accepts_rule_declarations and d.accepts_raw_observations
+  }
+}
