@@ -1,33 +1,49 @@
 law ArchSigDiscipline using ArchSigArch {
+  view layer_rank(l: CrateLayer): Z = match l {
+    CrateLayer.CoreFoundation => 0;
+    CrateLayer.DslFrontend => 1;
+    CrateLayer.MathKernel => 1;
+    CrateLayer.UnifiedIrLayer => 2;
+    CrateLayer.EvalLayer => 3;
+    CrateLayer.ExternalBridge => 3;
+    CrateLayer.CompilerLayer => 4;
+    CrateLayer.CliSurface => 5;
+    CrateLayer.BinaryEntry => 6;
+  };
+
   expose crate_boundary(c: CrateUnit) {
-    reads c.layer, c.layer_rank, c.depends_on_cli, c.depends_on_tla, c.invokes_external_runtime, c.embeds_lang_parser, c.embeds_test_codegen;
+    reads c.layer, c.depends_on_cli, c.depends_on_tla, c.depends_on_ir, c.invokes_external_runtime, c.embeds_lang_parser, c.embeds_test_codegen;
   }
 
   expose cli_boundary(s: CliSurface) {
-    reads s.top_level_command_count, s.single_output_gate, s.envelope_format_version, s.defer_exit_code, s.enforces_input_origin_guard, s.checks_handle_ir_digest;
+    reads s.top_level_command_count, s.compute_output_validated_in_emit_result, s.envelope_format_version, s.defer_exit_code, s.resource_limit_exit_code, s.checks_forbidden_input_idents, s.checks_handle_ir_digest;
   }
 
-  invariant required pure_math_kernel_isolation(e: DependencyEdge) when e.from_is_math_kernel {
-    e.to_is_foundation
+  invariant required pure_math_kernel_isolation(e: DependencyEdge) when e.from_crate.layer == CrateLayer.MathKernel {
+    e.to_crate.layer == CrateLayer.CoreFoundation
   }
 
   invariant required acyclic_crate_layering(e: DependencyEdge) {
-    e.from_rank > e.to_rank
+    layer_rank(e.from_crate.layer) > layer_rank(e.to_crate.layer)
   }
 
-  invariant required no_reverse_cli_dependency(c: CrateUnit) {
+  invariant required no_library_depends_on_cli(c: CrateUnit) when c.layer != CrateLayer.BinaryEntry {
     not c.depends_on_cli
+  }
+
+  invariant required no_edge_to_cli_from_library(e: DependencyEdge) when e.from_crate.layer != CrateLayer.BinaryEntry {
+    e.to_crate.layer != CrateLayer.CliSurface
   }
 
   invariant required loose_coupling_boundaries(c: CrateUnit) {
     not c.invokes_external_runtime and not c.embeds_lang_parser and not c.embeds_test_codegen
   }
 
-  invariant required compiler_tla_decoupled(c: CrateUnit) when c.layer == CompilerLayer {
+  invariant required compiler_tla_decoupled(c: CrateUnit) when c.layer == CrateLayer.CompilerLayer {
     not c.depends_on_tla and c.depends_on_ir
   }
 
-  invariant required tla_bridge_uses_ir(c: CrateUnit) when c.layer == ExternalBridge {
+  invariant required tla_bridge_uses_ir(c: CrateUnit) when c.layer == CrateLayer.ExternalBridge {
     c.depends_on_ir and not c.invokes_external_runtime
   }
 
@@ -36,11 +52,11 @@ law ArchSigDiscipline using ArchSigArch {
   }
 
   invariant required unified_envelope_and_ir_gate(s: CliSurface) {
-    s.single_output_gate and s.envelope_format_version == 1 and s.uses_unified_ir_root and s.enforces_input_origin_guard and s.checks_handle_ir_digest
+    s.compute_output_validated_in_emit_result and s.envelope_format_version == 1 and s.uses_unified_ir_root and s.checks_forbidden_input_idents and s.checks_handle_ir_digest
   }
 
-  invariant required exit_code_discipline(s: CliSurface) {
-    s.defer_exit_code == 2 and s.input_reject_exit_code == 65 and s.unsupported_exit_code == 69
+  invariant required exit_code_and_limit_discipline(s: CliSurface) {
+    s.defer_exit_code == 2 and s.input_reject_exit_code == 65 and s.unsupported_exit_code == 69 and s.resource_limit_exit_code == 2
   }
 
   invariant required dsl_no_hash_or_tla_pollution(d: DslInputLayer) {
@@ -49,9 +65,5 @@ law ArchSigDiscipline using ArchSigArch {
 
   invariant required three_layer_dsl_separation(d: DslInputLayer) {
     d.accepts_schema_types and not d.accepts_rule_declarations and not d.accepts_raw_observations or not d.accepts_schema_types and d.accepts_rule_declarations and not d.accepts_raw_observations or not d.accepts_schema_types and not d.accepts_rule_declarations and d.accepts_raw_observations
-  }
-
-  change adjust_cli_command_count(s: CliSurface, cmd_count: Z) {
-    allow s.top_level_command_count = cmd_count cost 1;
   }
 }

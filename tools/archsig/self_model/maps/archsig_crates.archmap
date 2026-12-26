@@ -1,225 +1,274 @@
 archmap ArchSigCrates using ArchSigArch {
-  origin manifest_common observed via static_analysis @ "crates/common/Cargo.toml:1-15";
+  origin manifest_root observed via static_analysis @ "Cargo.toml:1-54" note "extracted via cargo metadata --no-deps";
 
-  origin manifest_lang observed via static_analysis @ "crates/lang/Cargo.toml:1-22";
+  origin manifest_common observed via static_analysis @ "crates/common/Cargo.toml:1-15" note "extracted via cargo metadata --no-deps";
 
-  origin manifest_ir observed via static_analysis @ "crates/ir/Cargo.toml:1-21";
+  origin manifest_lang observed via static_analysis @ "crates/lang/Cargo.toml:1-22" note "extracted via cargo metadata --no-deps";
 
-  origin manifest_eval observed via static_analysis @ "crates/eval/Cargo.toml:1-22";
+  origin manifest_ir observed via static_analysis @ "crates/ir/Cargo.toml:1-21" note "extracted via cargo metadata --no-deps";
 
-  origin manifest_shigure observed via static_analysis @ "crates/shigure/Cargo.toml:1-11";
+  origin manifest_eval observed via static_analysis @ "crates/eval/Cargo.toml:1-22" note "extracted via cargo metadata --no-deps";
 
-  origin manifest_compiler observed via static_analysis @ "crates/compiler/Cargo.toml:1-24";
+  origin manifest_shigure observed via static_analysis @ "crates/shigure/Cargo.toml:1-11" note "extracted via cargo metadata --no-deps";
 
-  origin manifest_tla observed via static_analysis @ "crates/tla/Cargo.toml:1-20";
+  origin manifest_compiler observed via static_analysis @ "crates/compiler/Cargo.toml:1-24" note "extracted via cargo metadata --no-deps";
 
-  origin manifest_cli observed via static_analysis @ "crates/cli/Cargo.toml:1-20";
+  origin manifest_tla observed via static_analysis @ "crates/tla/Cargo.toml:1-20" note "extracted via cargo metadata --no-deps";
 
-  origin cli_spec_src observed via static_analysis @ "crates/cli/src/spec.rs:622-628";
+  origin manifest_cli observed via static_analysis @ "crates/cli/Cargo.toml:1-20" note "extracted via cargo metadata --no-deps";
 
-  origin cli_output_src observed via static_analysis @ "crates/cli/src/output.rs:28-43";
+  origin read_crate_layers observed via llm_candidate @ "Cargo.toml:8-29" note "workspace crate layer assignment read from Cargo.toml and crate sources";
 
-  origin ir_envelope_src observed via static_analysis @ "crates/ir/src/envelope.rs:15-16";
+  origin read_tla_export observed via llm_candidate @ "crates/tla/src/export.rs:110-150" note "pure Rust TLA+ file generation without Java/TLC process invocation";
 
-  origin ir_codes_src observed via static_analysis @ "crates/ir/src/codes.rs:327-347";
+  origin read_tla_ingest observed via llm_candidate @ "crates/tla/src/ingest.rs:138-175" note "pure Rust TLC log parsing without Java/TLC process invocation";
 
-  origin ir_model_src observed via static_analysis @ "crates/ir/src/model.rs:686-698";
+  origin read_parser_mod observed via llm_candidate @ "crates/lang/src/parser/mod.rs:1-40" note "DSL-only parser module without external language AST parser";
 
-  origin ir_store_src observed via static_analysis @ "crates/ir/src/store.rs:232-244";
+  origin read_cli_spec observed via llm_candidate @ "crates/cli/src/spec.rs:189-602" note "COMMAND_SPECS implementation defining 16 top-level CLI subcommands";
 
-  origin lang_ci_src observed via static_analysis @ "crates/lang/src/check/conclusion_injection.rs:81-115";
+  origin read_cli_lib observed via llm_candidate @ "crates/cli/src/lib.rs:33-160" note "CLI dispatch routing normal command outputs through emit_result and early errors through render_standalone_error";
 
-  origin lang_lib_src observed via static_analysis @ "crates/lang/src/lib.rs:1-17";
+  origin read_cli_output observed via llm_candidate @ "crates/cli/src/output.rs:11-66" note "output gate validating response envelopes in emit_result";
 
-  origin tla_lib_src observed via static_analysis @ "crates/tla/src/lib.rs:1-19";
+  origin read_cli_limit_err observed via llm_candidate @ "crates/cli/src/lib.rs:162-208" note "error_envelope mapping ResourceLimitExceeded to Verdict::Undetermined";
 
-  snapshot current by manifest_cli {
+  origin read_cli_compute observed via llm_candidate @ "crates/cli/src/cmd_compute.rs:54-85" note "run_ir_compute constructing UnifiedIr once as shared root";
+
+  origin read_ir_envelope observed via llm_candidate @ "crates/ir/src/envelope.rs:15-16" note "RESPONSE_FORMAT archsig.response/1 constant";
+
+  origin read_ir_codes observed via llm_candidate @ "crates/ir/src/codes.rs:327-347" note "resolve_exit_code mapping Undetermined=2, Invalid=65, Unsupported=69";
+
+  origin read_ir_store observed via llm_candidate @ "crates/ir/src/store.rs:232-244" note "load_handle_checked verifying stored ir_digest equality";
+
+  origin read_lang_ci observed via llm_candidate @ "crates/lang/src/check/conclusion_injection.rs:81-127" note "detect_conclusion_injection and reject_conclusion_injection implementation";
+
+  origin read_parser_schema observed via llm_candidate @ "crates/lang/src/parser/schema.rs:15-60" note "Schema DSL parser accepting entity/data type definitions only";
+
+  origin read_parser_law observed via llm_candidate @ "crates/lang/src/parser/law.rs:18-65" note "Law DSL parser accepting rule declarations only without TLA+ temporal keywords";
+
+  origin read_parser_archmap observed via llm_candidate @ "crates/lang/src/parser/archmap.rs:20-70" note "Observation DSL parser accepting origin-tagged snapshot facts only";
+
+  snapshot current by manifest_root {
     subject crate_common: CrateUnit by manifest_common {
-      layer = CoreFoundation;
-      layer_rank = 0;
+      layer = CoreFoundation by read_crate_layers;
       depends_on_cli = false;
       depends_on_tla = false;
       depends_on_ir = false;
-      depends_on_lang = false;
-      invokes_external_runtime = false;
-      embeds_lang_parser = false;
-      embeds_test_codegen = false;
+      invokes_external_runtime = false by read_crate_layers;
+      embeds_lang_parser = false by read_crate_layers;
+      embeds_test_codegen = false by read_crate_layers;
     }
 
     subject crate_lang: CrateUnit by manifest_lang {
-      layer = DslFrontend;
-      layer_rank = 1;
+      layer = DslFrontend by read_crate_layers;
       depends_on_cli = false;
       depends_on_tla = false;
       depends_on_ir = false;
-      depends_on_lang = false;
-      invokes_external_runtime = false;
-      embeds_lang_parser = false;
-      embeds_test_codegen = false;
+      invokes_external_runtime = false by read_parser_mod;
+      embeds_lang_parser = false by read_parser_mod;
+      embeds_test_codegen = false by read_parser_mod;
     }
 
     subject crate_shigure: CrateUnit by manifest_shigure {
-      layer = MathKernel;
-      layer_rank = 1;
+      layer = MathKernel by read_crate_layers;
       depends_on_cli = false;
       depends_on_tla = false;
       depends_on_ir = false;
-      depends_on_lang = false;
-      invokes_external_runtime = false;
-      embeds_lang_parser = false;
-      embeds_test_codegen = false;
+      invokes_external_runtime = false by read_crate_layers;
+      embeds_lang_parser = false by read_crate_layers;
+      embeds_test_codegen = false by read_crate_layers;
     }
 
     subject crate_ir: CrateUnit by manifest_ir {
-      layer = UnifiedIrLayer;
-      layer_rank = 2;
+      layer = UnifiedIrLayer by read_crate_layers;
       depends_on_cli = false;
       depends_on_tla = false;
       depends_on_ir = false;
-      depends_on_lang = true;
-      invokes_external_runtime = false;
-      embeds_lang_parser = false;
-      embeds_test_codegen = false;
+      invokes_external_runtime = false by read_crate_layers;
+      embeds_lang_parser = false by read_crate_layers;
+      embeds_test_codegen = false by read_crate_layers;
     }
 
     subject crate_eval: CrateUnit by manifest_eval {
-      layer = EvalLayer;
-      layer_rank = 3;
+      layer = EvalLayer by read_crate_layers;
       depends_on_cli = false;
       depends_on_tla = false;
       depends_on_ir = true;
-      depends_on_lang = true;
-      invokes_external_runtime = false;
-      embeds_lang_parser = false;
-      embeds_test_codegen = false;
+      invokes_external_runtime = false by read_crate_layers;
+      embeds_lang_parser = false by read_crate_layers;
+      embeds_test_codegen = false by read_crate_layers;
     }
 
     subject crate_compiler: CrateUnit by manifest_compiler {
-      layer = CompilerLayer;
-      layer_rank = 4;
+      layer = CompilerLayer by read_crate_layers;
       depends_on_cli = false;
       depends_on_tla = false;
       depends_on_ir = true;
-      depends_on_lang = true;
-      invokes_external_runtime = false;
-      embeds_lang_parser = false;
-      embeds_test_codegen = false;
+      invokes_external_runtime = false by read_crate_layers;
+      embeds_lang_parser = false by read_crate_layers;
+      embeds_test_codegen = false by read_crate_layers;
     }
 
     subject crate_tla: CrateUnit by manifest_tla {
-      layer = ExternalBridge;
-      layer_rank = 3;
+      layer = ExternalBridge by read_crate_layers;
       depends_on_cli = false;
       depends_on_tla = false;
       depends_on_ir = true;
-      depends_on_lang = true;
-      invokes_external_runtime = false by tla_lib_src;
-      embeds_lang_parser = false;
-      embeds_test_codegen = false;
+      invokes_external_runtime = false by read_tla_export;
+      embeds_lang_parser = false by read_tla_ingest;
+      embeds_test_codegen = false by read_tla_export;
     }
 
     subject crate_cli: CrateUnit by manifest_cli {
-      layer = CliSurface;
-      layer_rank = 5;
+      layer = CliSurface by read_crate_layers;
       depends_on_cli = false;
       depends_on_tla = true;
       depends_on_ir = true;
-      depends_on_lang = true;
-      invokes_external_runtime = false;
-      embeds_lang_parser = false;
-      embeds_test_codegen = false;
+      invokes_external_runtime = false by read_cli_lib;
+      embeds_lang_parser = false by read_cli_lib;
+      embeds_test_codegen = false by read_cli_lib;
     }
 
-    subject edge_lang_common: DependencyEdge by manifest_lang {
-      from_rank = 1;
-      to_rank = 0;
-      from_is_math_kernel = false;
-      to_is_foundation = true;
+    subject crate_archsig: CrateUnit by manifest_root {
+      layer = BinaryEntry by read_crate_layers;
+      depends_on_cli = true;
+      depends_on_tla = false;
+      depends_on_ir = true;
+      invokes_external_runtime = false by read_crate_layers;
+      embeds_lang_parser = false by read_crate_layers;
+      embeds_test_codegen = false by read_crate_layers;
     }
 
-    subject edge_shigure_common: DependencyEdge by manifest_shigure {
-      from_rank = 1;
-      to_rank = 0;
-      from_is_math_kernel = true;
-      to_is_foundation = true;
+    subject edge_archsig_cli: DependencyEdge by manifest_root {
+      from_crate = @current/crate_archsig;
+      to_crate = @current/crate_cli;
     }
 
-    subject edge_ir_common: DependencyEdge by manifest_ir {
-      from_rank = 2;
-      to_rank = 0;
-      from_is_math_kernel = false;
-      to_is_foundation = true;
+    subject edge_archsig_common: DependencyEdge by manifest_root {
+      from_crate = @current/crate_archsig;
+      to_crate = @current/crate_common;
     }
 
-    subject edge_ir_lang: DependencyEdge by manifest_ir {
-      from_rank = 2;
-      to_rank = 1;
-      from_is_math_kernel = false;
-      to_is_foundation = false;
+    subject edge_archsig_ir: DependencyEdge by manifest_root {
+      from_crate = @current/crate_archsig;
+      to_crate = @current/crate_ir;
     }
 
-    subject edge_eval_ir: DependencyEdge by manifest_eval {
-      from_rank = 3;
-      to_rank = 2;
-      from_is_math_kernel = false;
-      to_is_foundation = false;
-    }
-
-    subject edge_compiler_ir: DependencyEdge by manifest_compiler {
-      from_rank = 4;
-      to_rank = 2;
-      from_is_math_kernel = false;
-      to_is_foundation = false;
-    }
-
-    subject edge_compiler_eval: DependencyEdge by manifest_compiler {
-      from_rank = 4;
-      to_rank = 3;
-      from_is_math_kernel = false;
-      to_is_foundation = false;
-    }
-
-    subject edge_compiler_shigure: DependencyEdge by manifest_compiler {
-      from_rank = 4;
-      to_rank = 1;
-      from_is_math_kernel = false;
-      to_is_foundation = false;
-    }
-
-    subject edge_tla_ir: DependencyEdge by manifest_tla {
-      from_rank = 3;
-      to_rank = 2;
-      from_is_math_kernel = false;
-      to_is_foundation = false;
+    subject edge_cli_common: DependencyEdge by manifest_cli {
+      from_crate = @current/crate_cli;
+      to_crate = @current/crate_common;
     }
 
     subject edge_cli_compiler: DependencyEdge by manifest_cli {
-      from_rank = 5;
-      to_rank = 4;
-      from_is_math_kernel = false;
-      to_is_foundation = false;
+      from_crate = @current/crate_cli;
+      to_crate = @current/crate_compiler;
+    }
+
+    subject edge_cli_ir: DependencyEdge by manifest_cli {
+      from_crate = @current/crate_cli;
+      to_crate = @current/crate_ir;
+    }
+
+    subject edge_cli_lang: DependencyEdge by manifest_cli {
+      from_crate = @current/crate_cli;
+      to_crate = @current/crate_lang;
     }
 
     subject edge_cli_tla: DependencyEdge by manifest_cli {
-      from_rank = 5;
-      to_rank = 3;
-      from_is_math_kernel = false;
-      to_is_foundation = false;
+      from_crate = @current/crate_cli;
+      to_crate = @current/crate_tla;
     }
 
-    subject archsig_cli_surface: CliSurface by cli_spec_src {
-      top_level_command_count = 16 by cli_spec_src;
-      single_output_gate = true by cli_output_src;
-      envelope_format_version = 1 by ir_envelope_src;
-      defer_exit_code = 2 by ir_codes_src;
-      input_reject_exit_code = 65 by ir_codes_src;
-      unsupported_exit_code = 69 by ir_codes_src;
-      enforces_input_origin_guard = true by lang_ci_src;
-      checks_handle_ir_digest = true by ir_store_src;
-      uses_unified_ir_root = true by ir_model_src;
+    subject edge_compiler_common: DependencyEdge by manifest_compiler {
+      from_crate = @current/crate_compiler;
+      to_crate = @current/crate_common;
     }
 
-    subject schema_dsl: DslInputLayer by lang_lib_src {
+    subject edge_compiler_eval: DependencyEdge by manifest_compiler {
+      from_crate = @current/crate_compiler;
+      to_crate = @current/crate_eval;
+    }
+
+    subject edge_compiler_ir: DependencyEdge by manifest_compiler {
+      from_crate = @current/crate_compiler;
+      to_crate = @current/crate_ir;
+    }
+
+    subject edge_compiler_lang: DependencyEdge by manifest_compiler {
+      from_crate = @current/crate_compiler;
+      to_crate = @current/crate_lang;
+    }
+
+    subject edge_compiler_shigure: DependencyEdge by manifest_compiler {
+      from_crate = @current/crate_compiler;
+      to_crate = @current/crate_shigure;
+    }
+
+    subject edge_eval_common: DependencyEdge by manifest_eval {
+      from_crate = @current/crate_eval;
+      to_crate = @current/crate_common;
+    }
+
+    subject edge_eval_ir: DependencyEdge by manifest_eval {
+      from_crate = @current/crate_eval;
+      to_crate = @current/crate_ir;
+    }
+
+    subject edge_eval_lang: DependencyEdge by manifest_eval {
+      from_crate = @current/crate_eval;
+      to_crate = @current/crate_lang;
+    }
+
+    subject edge_ir_common: DependencyEdge by manifest_ir {
+      from_crate = @current/crate_ir;
+      to_crate = @current/crate_common;
+    }
+
+    subject edge_ir_lang: DependencyEdge by manifest_ir {
+      from_crate = @current/crate_ir;
+      to_crate = @current/crate_lang;
+    }
+
+    subject edge_lang_common: DependencyEdge by manifest_lang {
+      from_crate = @current/crate_lang;
+      to_crate = @current/crate_common;
+    }
+
+    subject edge_shigure_common: DependencyEdge by manifest_shigure {
+      from_crate = @current/crate_shigure;
+      to_crate = @current/crate_common;
+    }
+
+    subject edge_tla_common: DependencyEdge by manifest_tla {
+      from_crate = @current/crate_tla;
+      to_crate = @current/crate_common;
+    }
+
+    subject edge_tla_ir: DependencyEdge by manifest_tla {
+      from_crate = @current/crate_tla;
+      to_crate = @current/crate_ir;
+    }
+
+    subject edge_tla_lang: DependencyEdge by manifest_tla {
+      from_crate = @current/crate_tla;
+      to_crate = @current/crate_lang;
+    }
+
+    subject archsig_cli_surface: CliSurface by read_cli_spec {
+      top_level_command_count = 16 by read_cli_spec;
+      compute_output_validated_in_emit_result = true by read_cli_output;
+      envelope_format_version = 1 by read_ir_envelope;
+      defer_exit_code = 2 by read_ir_codes;
+      input_reject_exit_code = 65 by read_ir_codes;
+      unsupported_exit_code = 69 by read_ir_codes;
+      resource_limit_exit_code = 2 by read_cli_limit_err;
+      checks_forbidden_input_idents = true by read_lang_ci;
+      checks_handle_ir_digest = true by read_ir_store;
+      uses_unified_ir_root = true by read_cli_compute;
+    }
+
+    subject schema_dsl: DslInputLayer by read_parser_schema {
       accepts_schema_types = true;
       accepts_rule_declarations = false;
       accepts_raw_observations = false;
@@ -227,7 +276,7 @@ archmap ArchSigCrates using ArchSigArch {
       accepts_tla_temporal_syntax = false;
     }
 
-    subject law_dsl: DslInputLayer by lang_lib_src {
+    subject law_dsl: DslInputLayer by read_parser_law {
       accepts_schema_types = false;
       accepts_rule_declarations = true;
       accepts_raw_observations = false;
@@ -235,7 +284,7 @@ archmap ArchSigCrates using ArchSigArch {
       accepts_tla_temporal_syntax = false;
     }
 
-    subject archmap_dsl: DslInputLayer by lang_lib_src {
+    subject archmap_dsl: DslInputLayer by read_parser_archmap {
       accepts_schema_types = false;
       accepts_rule_declarations = false;
       accepts_raw_observations = true;
