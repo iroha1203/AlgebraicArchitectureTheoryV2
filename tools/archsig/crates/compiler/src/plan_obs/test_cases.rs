@@ -342,7 +342,7 @@ pub(crate) fn run_plan_obs_test_cases(
         })
         .collect();
 
-    let mut oracle_invs: Vec<&IrInvariant> = ctx
+    let mut oracle_map: BTreeMap<String, &IrInvariant> = ctx
         .ir
         .constraint_system
         .invariants
@@ -351,8 +351,12 @@ pub(crate) fn run_plan_obs_test_cases(
             inv.role == InvariantRole::Required
                 && req.law_module.as_deref().is_none_or(|lm| inv.module == lm)
         })
+        .map(|inv| (inv.qname.clone(), inv))
         .collect();
-    oracle_invs.sort_by(|a, b| a.qname.cmp(&b.qname));
+    for inv in &target_invs {
+        oracle_map.entry(inv.qname.clone()).or_insert(*inv);
+    }
+    let oracle_invs: Vec<&IrInvariant> = oracle_map.into_values().collect();
 
     if let Some(ref affected) = diff_affected_decls {
         target_invs.retain(|inv| affected.contains(&inv.qname));
@@ -572,10 +576,17 @@ pub(crate) fn run_plan_obs_test_cases(
             subject: m.subject.clone(),
             field: m.field.clone(),
             suggested_locations: m.suggested_locations.clone(),
-            reason: format!(
-                "observe missing slot `{}.{}` to complete omitted test cases",
-                m.subject, m.field
-            ),
+            reason: if suite.omitted.is_empty() {
+                format!(
+                    "observe missing base snapshot slot `{}.{}` referenced by Law predicates",
+                    m.subject, m.field
+                )
+            } else {
+                format!(
+                    "observe missing slot `{}.{}` to complete omitted test cases",
+                    m.subject, m.field
+                )
+            },
         })
         .collect();
     if !suite.cases.is_empty() {
@@ -1436,7 +1447,7 @@ pub(crate) fn derive_law_test_suite(
             }
         }
 
-        let same_entity_invs = collect_single_entity_invs_for_type(oracle_invs, ent_tq);
+        let same_entity_invs = collect_relevant_invs_for_type(oracle_invs, ent_tq);
         let inv_pool = per_inv_candidates.entry(inv.qname.clone()).or_default();
         for (fld, val, cat) in dedup {
             inv_pool.push(((base_sid.clone(), fld.clone()), val.clone(), cat));
@@ -1506,7 +1517,7 @@ pub(crate) fn derive_law_test_suite(
                 then_expected_verdict: expected_verdict.to_owned(),
                 then_detail: if violated.is_empty() {
                     format!(
-                        "all {} required invariant(s) on `{base_sid}` hold",
+                        "all {} checked invariant(s) on `{base_sid}` hold",
                         same_entity_invs.len()
                     )
                 } else {
@@ -1540,7 +1551,7 @@ pub(crate) fn derive_law_test_suite(
             continue;
         };
         let anchors = collect_subject_anchors(ctx, base_subj);
-        let same_entity_invs = collect_single_entity_invs_for_type(oracle_invs, ent_tq);
+        let same_entity_invs = collect_relevant_invs_for_type(oracle_invs, ent_tq);
 
         let pool = per_inv_candidates
             .get(&inv.qname)
@@ -1620,7 +1631,7 @@ pub(crate) fn derive_law_test_suite(
                 when: format!("mutate {}", when_parts.join(", ")),
                 then_expected_verdict: "refuted".to_owned(),
                 then_detail: format!(
-                    "exclusively violates `{}` on `{base_sid}` while all other {} required invariant(s) on `{base_sid}` remain established",
+                    "exclusively violates `{}` on `{base_sid}` while all other {} checked invariant(s) on `{base_sid}` remain established",
                     inv.qname,
                     same_entity_invs.len().saturating_sub(1)
                 ),
@@ -1685,7 +1696,7 @@ pub(crate) fn derive_law_test_suite(
             continue;
         };
         let anchors = collect_subject_anchors(ctx, base_subj);
-        let same_entity_invs = collect_single_entity_invs_for_type(oracle_invs, op_ent_tq);
+        let same_entity_invs = collect_relevant_invs_for_type(oracle_invs, op_ent_tq);
 
         let Some(when_expr) = &op.when_expr else {
             // ガードなし操作: スナップショット上で実行して事後状態を検算
@@ -1779,9 +1790,8 @@ pub(crate) fn derive_law_test_suite(
 
         let mut pass_emitted = false;
         let mut reject_emitted = false;
-        // まず現状スナップショット自体も候補に含める
-        let mut probe_overlays: Vec<(Option<(String, IrValue)>, SnapshotOverlay)> =
-            vec![(None, SnapshotOverlay::for_snapshot(snap_id))];
+        // 導出した境界候補を優先し、ベーススナップショット自体はフォールバック候補に含める
+        let mut probe_overlays: Vec<(Option<(String, IrValue)>, SnapshotOverlay)> = Vec::new();
         let mut seen_gc: BTreeSet<(String, String)> = BTreeSet::new();
         for (fld, val, _) in guard_cands {
             if seen_gc.insert((fld.clone(), format_ir_value(&val))) {
@@ -1790,6 +1800,7 @@ pub(crate) fn derive_law_test_suite(
                 probe_overlays.push((Some((fld, val)), ov));
             }
         }
+        probe_overlays.push((None, SnapshotOverlay::for_snapshot(snap_id)));
 
         for (mut_info, ov) in probe_overlays {
             if pass_emitted && reject_emitted {
@@ -1984,18 +1995,22 @@ fn subject_eval_env(snap_id: &str, sid: &str, pname: &str) -> BTreeMap<String, E
     )])
 }
 
-fn collect_single_entity_invs_for_type<'a>(
-    target_invs: &[&'a IrInvariant],
+fn collect_relevant_invs_for_type<'a>(
+    oracle_invs: &[&'a IrInvariant],
     ent_tq: &str,
 ) -> Vec<&'a IrInvariant> {
-    target_invs
+    oracle_invs
         .iter()
         .copied()
         .filter(|inv| {
-            inv.entity_params.len() == 1
-                && inv.scalar_params.is_empty()
-                && resolve_entity_type_name(&inv.entity_params[0].1)
-                    .is_some_and(|tq| type_qname_matches(tq, ent_tq))
+            inv.entity_params.is_empty()
+                || inv.entity_params.iter().any(|(_, ty)| {
+                    resolve_entity_type_name(ty).is_some_and(|tq| type_qname_matches(tq, ent_tq))
+                })
+                || inv
+                    .support_fields
+                    .iter()
+                    .any(|(tq, _)| type_qname_matches(tq, ent_tq))
         })
         .collect()
 }
@@ -2007,24 +2022,110 @@ fn evaluate_entity_invariants_for_subject(
     invs: &[&IrInvariant],
     overlay: Option<&SnapshotOverlay>,
 ) -> archsig_eval::EvalResult<Vec<archsig_eval::verify_eval::InvariantEvalOutcome>> {
+    let subj_type = ctx
+        .ir
+        .object_model
+        .snapshots
+        .get(snap_id)
+        .and_then(|s| s.subjects.get(sid))
+        .map(|s| s.type_qname.as_str())
+        .unwrap_or("");
     let mut out = Vec::with_capacity(invs.len());
     for inv in invs {
-        let mut bindings = BTreeMap::new();
-        if let Some((pname, _)) = inv.entity_params.first() {
-            bindings.insert(pname.clone(), (snap_id.to_owned(), sid.to_owned()));
+        let matching_params: Vec<&str> = inv
+            .entity_params
+            .iter()
+            .filter_map(|(pn, ty)| {
+                resolve_entity_type_name(ty)
+                    .filter(|tq| type_qname_matches(tq, subj_type))
+                    .map(|_| pn.as_str())
+            })
+            .collect();
+        if matching_params.is_empty() {
+            // `Ref<T>` 経由の他エンティティ不変条件または 0 引数全称不変条件
+            let recs = evaluate_invariants(
+                ctx.ir,
+                &VerifyEvalOptions {
+                    snapshot: Some(snap_id.to_owned()),
+                    targets: vec![inv.qname.clone()],
+                    bindings: BTreeMap::new(),
+                    overlay: overlay.cloned(),
+                    excluded_subjects: None,
+                },
+                Some(ctx.control),
+            )?;
+            out.extend(recs);
+        } else if matching_params.len() == 1 {
+            // 単一エンティティ不変条件（完全束縛）または複数エンティティ不変条件（対象引数のみ部分束縛）
+            let mut bindings = BTreeMap::new();
+            bindings.insert(
+                matching_params[0].to_owned(),
+                (snap_id.to_owned(), sid.to_owned()),
+            );
+            let recs = evaluate_invariants(
+                ctx.ir,
+                &VerifyEvalOptions {
+                    snapshot: Some(snap_id.to_owned()),
+                    targets: vec![inv.qname.clone()],
+                    bindings,
+                    overlay: overlay.cloned(),
+                    excluded_subjects: None,
+                },
+                Some(ctx.control),
+            )?;
+            out.extend(recs);
+        } else {
+            // 同一エンティティ型の引数を複数持つ不変条件（例: `(a: Account, b: Account)`）:
+            // 各引数位置へ `sid` を部分束縛した結果を Refuted > Undetermined > Established で統合する。
+            let mut merged: Option<archsig_eval::verify_eval::InvariantEvalOutcome> = None;
+            let mut merged_missing: BTreeSet<SlotKey> = BTreeSet::new();
+            for pname in matching_params {
+                let mut bindings = BTreeMap::new();
+                bindings.insert(pname.to_owned(), (snap_id.to_owned(), sid.to_owned()));
+                let recs = evaluate_invariants(
+                    ctx.ir,
+                    &VerifyEvalOptions {
+                        snapshot: Some(snap_id.to_owned()),
+                        targets: vec![inv.qname.clone()],
+                        bindings,
+                        overlay: overlay.cloned(),
+                        excluded_subjects: None,
+                    },
+                    Some(ctx.control),
+                )?;
+                for rec in recs {
+                    if let InvariantStatus::Undetermined {
+                        missing_slots: ms, ..
+                    } = &rec.status
+                    {
+                        merged_missing.extend(ms.iter().cloned());
+                    }
+                    let replace = match (&merged, &rec.status) {
+                        (None, _) => true,
+                        (Some(cur), InvariantStatus::Refuted { .. }) => {
+                            !matches!(cur.status, InvariantStatus::Refuted { .. })
+                        }
+                        (Some(cur), InvariantStatus::Undetermined { .. }) => {
+                            matches!(cur.status, InvariantStatus::Established { .. })
+                        }
+                        (Some(_), InvariantStatus::Established { .. }) => false,
+                    };
+                    if replace {
+                        merged = Some(rec);
+                    }
+                }
+            }
+            if let Some(mut final_rec) = merged {
+                if let InvariantStatus::Undetermined {
+                    ref mut missing_slots,
+                    ..
+                } = final_rec.status
+                {
+                    missing_slots.extend(merged_missing);
+                }
+                out.push(final_rec);
+            }
         }
-        let recs = evaluate_invariants(
-            ctx.ir,
-            &VerifyEvalOptions {
-                snapshot: Some(snap_id.to_owned()),
-                targets: vec![inv.qname.clone()],
-                bindings,
-                overlay: overlay.cloned(),
-                excluded_subjects: None,
-            },
-            Some(ctx.control),
-        )?;
-        out.extend(recs);
     }
     Ok(out)
 }
@@ -2159,7 +2260,7 @@ fn derive_minimal_transition_sequences(
             continue;
         };
         let anchors = collect_subject_anchors(ctx, base_subj);
-        let same_entity_invs = collect_single_entity_invs_for_type(target_invs, &ent_tq);
+        let same_entity_invs = collect_relevant_invs_for_type(target_invs, &ent_tq);
         let init_ov = SnapshotOverlay::for_snapshot(snap_id);
         let mut queue: VecDeque<(SnapshotOverlay, Vec<String>, SlotAssignMap)> = VecDeque::new();
         let mut visited: BTreeSet<String> = BTreeSet::new();

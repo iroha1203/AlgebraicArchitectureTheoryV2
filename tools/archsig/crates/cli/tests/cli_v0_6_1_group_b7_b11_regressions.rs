@@ -2543,3 +2543,203 @@ archmap GoalM using GoalS {
 
     Ok(())
 }
+
+/// R7 敵対的監査の回帰テスト（Major 1: `--target` 明示 `optional` 不変条件のオラクル包含、Major 2: 複数エンティティ不変条件のオラクル包含）。
+#[test]
+fn r7_audit_regressions_m1_m2() -> TRes {
+    // --- R7 Major 1: `--target` に `invariant optional` を指定しても違反境界が偽 `established` にならず、coverage も `fiber_unseparated` ---
+    let ws_m1 = TempWs::new("r7_m1_optional_target_oracle")?;
+    ws_m1.write("src/a.rs", "pub struct Account;\n")?;
+    ws_m1.setup_ws(
+        r#"
+schema OptS version 1 {
+  entity Account "account" {
+    balance: Z "balance";
+    tag: Z "coarse tag";
+  }
+}
+"#,
+        r#"
+law OptL using OptS {
+  invariant required non_neg(a: Account) {
+    a.balance >= 0
+  }
+  invariant optional soft_cap(a: Account) {
+    a.balance <= 100
+  }
+  expose coarse(a: Account) {
+    reads a.tag;
+  }
+}
+"#,
+        r#"
+archmap OptM using OptS {
+  origin o observed via static_analysis @ "src/a.rs:1-1";
+  snapshot v1 by o {
+    subject acc1: Account { balance = 50; tag = 1; }
+  }
+}
+"#,
+    )?;
+
+    let out_opt_tc = cli(
+        &ws_m1,
+        &[
+            "plan-obs",
+            "--test-cases",
+            "--target",
+            "OptL.soft_cap",
+            "--snapshot",
+            "v1",
+            "--no-cache",
+        ],
+    );
+    assert_eq!(out_opt_tc.exit_code, 0, "opt tc: {}", out_opt_tc.stdout);
+    let ev_opt = load_evidence(&ws_m1, &parse_env(&out_opt_tc)?);
+    let opt_cases = jarr(
+        jget(
+            jget(jget(&ev_opt, "certificates").unwrap(), "test_cases").unwrap(),
+            "cases",
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    assert!(
+        opt_cases.iter().any(|c| {
+            jget(c, "category").and_then(jstr) == Some("boundary_off_point")
+                && jget(c, "when").and_then(jstr) == Some("set acc1.balance = 101")
+                && jget(c, "then")
+                    .and_then(|t| jget(t, "expected_verdict"))
+                    .and_then(jstr)
+                    == Some("refuted")
+                && jget(c, "then")
+                    .and_then(|t| jget(t, "violated_invariants"))
+                    .and_then(jarr)
+                    .is_some_and(|vs| vs.iter().any(|v| jstr(v) == Some("OptL.soft_cap")))
+        }),
+        "R7 M1: off-point acc1.balance = 101 must be refuted for OptL.soft_cap: {opt_cases:?}"
+    );
+    assert!(
+        opt_cases.iter().any(|c| {
+            jget(c, "category").and_then(jstr) == Some("minimal_negative")
+                && jget(c, "law_decl").and_then(jstr) == Some("OptL.soft_cap")
+                && jget(c, "then")
+                    .and_then(|t| jget(t, "expected_verdict"))
+                    .and_then(jstr)
+                    == Some("refuted")
+        }),
+        "R7 M1: minimal_negative must succeed for targeted optional invariant OptL.soft_cap: {opt_cases:?}"
+    );
+
+    let out_opt_cov = cli(
+        &ws_m1,
+        &[
+            "plan-obs",
+            "--coverage",
+            "--target",
+            "OptL.soft_cap",
+            "--snapshot",
+            "v1",
+            "--expose",
+            "OptL.coarse",
+            "--no-cache",
+        ],
+    );
+    assert_eq!(
+        out_opt_cov.exit_code, 1,
+        "R7 M1: --coverage --target OptL.soft_cap must detect fiber_unseparated (exit 1): {}",
+        out_opt_cov.stdout
+    );
+
+    // --- R7 Major 2: 複数エンティティ `invariant required` (`within_reserve`) がオラクルから脱落しない ---
+    let ws_m2 = TempWs::new("r7_m2_multi_entity_oracle")?;
+    ws_m2.write("src/bank.rs", "pub struct Bank;\n")?;
+    ws_m2.setup_ws(
+        r#"
+schema BankS version 1 {
+  entity Account "account" {
+    balance: Z "balance";
+  }
+  entity Bank "bank" {
+    reserve: Z "reserve";
+  }
+}
+"#,
+        r#"
+law BankLaw using BankS {
+  invariant required cap(a: Account) {
+    a.balance <= 200
+  }
+  invariant required within_reserve(a: Account, b: Bank) {
+    a.balance <= b.reserve
+  }
+  operation deposit(a: Account) {
+    a.balance' = a.balance + 100;
+  }
+}
+"#,
+        r#"
+archmap BankM using BankS {
+  origin o observed via static_analysis @ "src/bank.rs:1-1";
+  snapshot v1 by o {
+    subject acc1: Account { balance = 50; }
+    subject bank1: Bank { reserve = 100; }
+  }
+}
+"#,
+    )?;
+
+    let out_bank = cli(
+        &ws_m2,
+        &["plan-obs", "--test-cases", "--snapshot", "v1", "--no-cache"],
+    );
+    assert_eq!(out_bank.exit_code, 0, "bank tc: {}", out_bank.stdout);
+    let ev_bank = load_evidence(&ws_m2, &parse_env(&out_bank)?);
+    let bank_cases = jarr(
+        jget(
+            jget(jget(&ev_bank, "certificates").unwrap(), "test_cases").unwrap(),
+            "cases",
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    assert!(
+        bank_cases.iter().any(|c| {
+            jget(c, "category").and_then(jstr) == Some("boundary_on_point")
+                && jget(c, "when").and_then(jstr) == Some("set acc1.balance = 200")
+                && jget(c, "then")
+                    .and_then(|t| jget(t, "expected_verdict"))
+                    .and_then(jstr)
+                    == Some("refuted")
+                && jget(c, "then")
+                    .and_then(|t| jget(t, "violated_invariants"))
+                    .and_then(jarr)
+                    .is_some_and(|vs| vs.iter().any(|v| jstr(v) == Some("BankLaw.within_reserve")))
+        }),
+        "R7 M2: acc1.balance = 200 must report BankLaw.within_reserve violation: {bank_cases:?}"
+    );
+    assert!(
+        bank_cases.iter().any(|c| {
+            jget(c, "category").and_then(jstr) == Some("transition_sequence")
+                && jget(c, "law_decl").and_then(jstr) == Some("BankLaw.deposit")
+                && jget(c, "then")
+                    .and_then(|t| jget(t, "expected_verdict"))
+                    .and_then(jstr)
+                    == Some("refuted")
+                && jget(c, "then")
+                    .and_then(|t| jget(t, "violated_invariants"))
+                    .and_then(jarr)
+                    .is_some_and(|vs| vs.iter().any(|v| jstr(v) == Some("BankLaw.within_reserve")))
+        }),
+        "R7 M2: deposit post-state (150 > 100) must report BankLaw.within_reserve violation: {bank_cases:?}"
+    );
+    assert!(
+        !bank_cases.iter().any(|c| {
+            jget(c, "category").and_then(jstr) == Some("minimal_negative")
+                && jget(c, "law_decl").and_then(jstr) == Some("BankLaw.cap")
+        }),
+        "R7 M2: BankLaw.cap (201) also violates within_reserve, so minimal_negative must not falsely claim exclusive violation: {bank_cases:?}"
+    );
+
+    Ok(())
+}

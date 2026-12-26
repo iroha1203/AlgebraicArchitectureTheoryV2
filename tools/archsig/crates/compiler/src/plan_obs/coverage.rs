@@ -255,7 +255,7 @@ pub(crate) fn run_plan_obs_coverage(
         collect_candidate_addition_pool(ctx, snap, req.law_module.as_deref(), &field_costs);
 
     // Law からの Evaluator 検証済み境界・負例・ガード分岐テストスイートを導出してカバレッジ判定の具体例に利用
-    let mut oracle_invs: Vec<&IrInvariant> = ctx
+    let mut oracle_map: BTreeMap<String, &IrInvariant> = ctx
         .ir
         .constraint_system
         .invariants
@@ -264,8 +264,12 @@ pub(crate) fn run_plan_obs_coverage(
             inv.role == InvariantRole::Required
                 && req.law_module.as_deref().is_none_or(|lm| inv.module == lm)
         })
+        .map(|inv| (inv.qname.clone(), inv))
         .collect();
-    oracle_invs.sort_by(|a, b| a.qname.cmp(&b.qname));
+    for inv in &target_invs {
+        oracle_map.entry(inv.qname.clone()).or_insert(*inv);
+    }
+    let oracle_invs: Vec<&IrInvariant> = oracle_map.into_values().collect();
 
     let suite =
         match derive_law_test_suite(ctx, &snap_id, snap, &target_invs, &oracle_invs, &target_ops) {
