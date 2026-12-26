@@ -2368,3 +2368,178 @@ archmap NodeM using NodeS {
 
     Ok(())
 }
+
+/// R6 敵対的監査の回帰テスト（M1: `--coverage --law-module` の越境観測リーク遮断、M2: `interpretation` 不在時の `--goal` 非 detect 黙殺禁止）。
+#[test]
+fn r6_audit_regressions_m1_m2() -> TRes {
+    // --- R6 M1: `--coverage --law-module BeforeLaw` で `AfterLaw.fine` が混入せず `fiber_unseparated` (exit 1) を検出 ---
+    let ws_m1 = TempWs::new("r6_m1_coverage_law_module_isolation")?;
+    ws_m1.write("src/acc.rs", "pub struct Account;\n")?;
+    ws_m1.write(
+        "schemas/s.atoms",
+        r#"
+schema AccS version 1 {
+  entity Account "account" {
+    balance: Z "balance";
+    tag: Z "coarse tag";
+  }
+}
+"#,
+    )?;
+    ws_m1.write(
+        "laws/before.law",
+        r#"
+law BeforeLaw using AccS {
+  invariant required non_neg(a: Account) {
+    a.balance >= 0
+  }
+  expose coarse(a: Account) {
+    reads a.tag;
+  }
+}
+"#,
+    )?;
+    ws_m1.write(
+        "laws/after.law",
+        r#"
+law AfterLaw using AccS {
+  invariant required non_neg(a: Account) {
+    a.balance >= 0
+  }
+  expose fine(a: Account) {
+    reads a.balance;
+  }
+}
+"#,
+    )?;
+    ws_m1.write(
+        "maps/m.archmap",
+        r#"
+archmap AccM using AccS {
+  origin o observed via static_analysis @ "src/acc.rs:1-1";
+  snapshot v1 by o {
+    subject acc1: Account { balance = 50; tag = 1; }
+  }
+}
+"#,
+    )?;
+    ws_m1.write(
+        "archsig.workspace",
+        r#"workspace ModIsoWs {
+  root ".";
+  schemas ["schemas/s.atoms"];
+  laws ["laws/before.law", "laws/after.law"];
+  maps ["maps/m.archmap"];
+}
+"#,
+    )?;
+
+    let out_m1 = cli(
+        &ws_m1,
+        &[
+            "plan-obs",
+            "--coverage",
+            "--law-module",
+            "BeforeLaw",
+            "--snapshot",
+            "v1",
+            "--no-cache",
+        ],
+    );
+    assert_eq!(
+        out_m1.exit_code, 1,
+        "R6 M1: AfterLaw.fine must not leak into BeforeLaw coverage (expected exit 1): {}",
+        out_m1.stdout
+    );
+    let env_m1 = parse_env(&out_m1)?;
+    assert_eq!(env_m1.verdict, Verdict::Refuted);
+    assert!(
+        !env_m1
+            .candidates
+            .iter()
+            .any(|c| c.label.contains("AfterLaw")),
+        "R6 M1: AfterLaw expose must not leak into BeforeLaw recommendations: {:?}",
+        env_m1.candidates
+    );
+
+    // --- R6 M2: `interpretation` 不在時に `--coverage --goal identify|repair` が黙殺されず fail-closed (exit 2) ---
+    let ws_m2 = TempWs::new("r6_m2_coverage_goal_without_interp")?;
+    ws_m2.write("src/acc.rs", "pub struct Account;\n")?;
+    ws_m2.setup_ws(
+        r#"
+schema GoalS version 1 {
+  entity Account "account" {
+    balance: Z "balance";
+  }
+}
+"#,
+        r#"
+law GoalL using GoalS {
+  invariant required non_neg(a: Account) {
+    a.balance >= 0
+  }
+  invariant required capped(a: Account) {
+    a.balance <= 100
+  }
+  view is_ok(a: Account): Bool = a.balance >= 0 and a.balance <= 100;
+  change adjust_bal(a: Account) {
+    allow a.balance = 50 cost 1;
+  }
+}
+"#,
+        r#"
+archmap GoalM using GoalS {
+  origin o observed via static_analysis @ "src/acc.rs:1-1";
+  snapshot v1 by o {
+    subject acc1: Account { balance = 50; }
+  }
+}
+"#,
+    )?;
+
+    let out_id = cli(
+        &ws_m2,
+        &[
+            "plan-obs",
+            "--coverage",
+            "--snapshot",
+            "v1",
+            "--expose",
+            "GoalL.is_ok",
+            "--goal",
+            "identify",
+            "--no-cache",
+        ],
+    );
+    assert_eq!(
+        out_id.exit_code, 2,
+        "R6 M2: --goal identify without interpretation must fail closed (exit 2), not exit 0: {}",
+        out_id.stdout
+    );
+    assert_eq!(parse_env(&out_id)?.verdict, Verdict::Undetermined);
+
+    let out_rep = cli(
+        &ws_m2,
+        &[
+            "plan-obs",
+            "--coverage",
+            "--snapshot",
+            "v1",
+            "--expose",
+            "GoalL.is_ok",
+            "--goal",
+            "repair",
+            "--change",
+            "GoalL.adjust_bal",
+            "--no-cache",
+        ],
+    );
+    assert_eq!(
+        out_rep.exit_code, 2,
+        "R6 M2: --goal repair without interpretation must fail closed (exit 2), not exit 0: {}",
+        out_rep.stdout
+    );
+    assert_eq!(parse_env(&out_rep)?.verdict, Verdict::Undetermined);
+
+    Ok(())
+}

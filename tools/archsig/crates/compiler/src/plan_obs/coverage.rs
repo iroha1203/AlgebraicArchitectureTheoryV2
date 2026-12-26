@@ -225,27 +225,34 @@ pub(crate) fn run_plan_obs_coverage(
         .collect();
     target_ops.sort_by(|a, b| a.qname.cmp(&b.qname));
 
-    // 現在の観測条件集合（明示 `--expose`、未指定時はワークスペース内の非ガード単一エンティティ `expose` / `view`）を構築
+    // 現在の観測条件集合（明示 `--expose`、未指定時は対象モジュール内の非ガード単一エンティティ `expose` / `view`）を構築
     let field_costs = collect_field_observe_costs(ctx.ir);
-    let active_conditions =
-        match collect_active_coverage_conditions(ctx, &snap_id, snap, &req.exposes, &field_costs) {
-            Ok(c) => c,
-            Err(stop) => {
-                return handle_goal_stop(
-                    ctx,
-                    cache_key,
-                    canonical_args,
-                    &snap_id,
-                    vec![BackendKind::BasicEval, BackendKind::CheckFibers],
-                    ProofScopeKind::BoundedModelCheck,
-                    inputs_doc,
-                    stop,
-                );
-            }
-        };
+    let active_conditions = match collect_active_coverage_conditions(
+        ctx,
+        &snap_id,
+        snap,
+        &req.exposes,
+        req.law_module.as_deref(),
+        &field_costs,
+    ) {
+        Ok(c) => c,
+        Err(stop) => {
+            return handle_goal_stop(
+                ctx,
+                cache_key,
+                canonical_args,
+                &snap_id,
+                vec![BackendKind::BasicEval, BackendKind::CheckFibers],
+                ProofScopeKind::BoundedModelCheck,
+                inputs_doc,
+                stop,
+            );
+        }
+    };
 
-    // 追加候補の観測条件プール（全非ガード単一エンティティ `view`/`expose` + 全 `subject.field` スロット）
-    let candidate_pool = collect_candidate_addition_pool(ctx, snap, &field_costs);
+    // 追加候補の観測条件プール（対象モジュール内の非ガード単一エンティティ `view`/`expose` + 全 `subject.field` スロット）
+    let candidate_pool =
+        collect_candidate_addition_pool(ctx, snap, req.law_module.as_deref(), &field_costs);
 
     // Law からの Evaluator 検証済み境界・負例・ガード分岐テストスイートを導出してカバレッジ判定の具体例に利用
     let mut oracle_invs: Vec<&IrInvariant> = ctx
@@ -612,6 +619,29 @@ pub(crate) fn run_plan_obs_coverage(
             .filter(|it| it.on_snapshot == snap_id)
             .collect()
     };
+
+    if goal != PlanObsGoal::Detect && target_interps.is_empty() {
+        return finalize_undetermined_outcome(
+            ctx,
+            Some(cache_key),
+            UndeterminedOutcomeArgs {
+                command: "plan-obs",
+                canonical_args,
+                code: UndeterminedCode::FiniteEnumerationOutOfScope,
+                detail: format!(
+                    "plan-obs --coverage --goal {} requires at least one `interpretation` on snapshot `{snap_id}` (pass `--interpretation <Name>` or declare an `interpretation` on `{snap_id}`)",
+                    goal.as_str()
+                ),
+                backends_used: vec![BackendKind::BasicEval, BackendKind::CheckFibers],
+                scope_kind: ProofScopeKind::BoundedModelCheck,
+                vacuously_true_empty_fiber: false,
+                missing_slots: Vec::new(),
+                next_actions: Vec::new(),
+                inputs_doc,
+                limit_info: None,
+            },
+        );
+    }
 
     for interp in target_interps {
         let mut branch_cands: Vec<GoalCandidate> = Vec::with_capacity(interp.branches.len());
@@ -1144,6 +1174,7 @@ fn collect_active_coverage_conditions<'a>(
     snap_id: &str,
     snap: &IrSnapshot,
     explicit_exposes: &[String],
+    law_module: Option<&str>,
     field_costs: &crate::shigure_bridge::FieldObserveCosts,
 ) -> Result<Vec<GoalCondition<'a>>, GoalEvalStop> {
     let mut out = Vec::new();
@@ -1313,9 +1344,13 @@ fn collect_active_coverage_conditions<'a>(
         return Ok(out);
     }
 
-    // 未指定時: ワークスペース内で宣言された非ガード単一エンティティ `expose`（優先）および `view` を現在観測集合とする
+    // 未指定時: 対象モジュール（またはワークスペース全体）内の非ガード単一エンティティ `expose`（優先）および `view` を現在観測集合とする
+    let mut subjects_with_expose: BTreeSet<String> = BTreeSet::new();
     for ex in ctx.ir.visibility_cover.exposes.values() {
-        if ex.params.len() != 1 || ex.when_expr.is_some() {
+        if ex.params.len() != 1
+            || ex.when_expr.is_some()
+            || !law_module.is_none_or(|lm| ex.module == lm)
+        {
             continue;
         }
         let Some(tq) = ex
@@ -1329,6 +1364,7 @@ fn collect_active_coverage_conditions<'a>(
             if !type_qname_matches(&s.type_qname, tq) {
                 continue;
             }
+            subjects_with_expose.insert(sid.clone());
             let name = format!("{}:{sid}", ex.qname);
             if seen.insert(name.clone()) {
                 out.push(GoalCondition {
@@ -1342,33 +1378,31 @@ fn collect_active_coverage_conditions<'a>(
             }
         }
     }
-    if out.is_empty() {
-        for v in ctx.ir.visibility_cover.views.values() {
-            if v.params.len() != 1 {
+    for v in ctx.ir.visibility_cover.views.values() {
+        if v.params.len() != 1 || !law_module.is_none_or(|lm| v.module == lm) {
+            continue;
+        }
+        let Some(tq) = v
+            .params
+            .first()
+            .and_then(|(_, t)| resolve_entity_type_name(t))
+        else {
+            continue;
+        };
+        for (sid, s) in &snap.subjects {
+            if subjects_with_expose.contains(sid) || !type_qname_matches(&s.type_qname, tq) {
                 continue;
             }
-            let Some(tq) = v
-                .params
-                .first()
-                .and_then(|(_, t)| resolve_entity_type_name(t))
-            else {
-                continue;
-            };
-            for (sid, s) in &snap.subjects {
-                if !type_qname_matches(&s.type_qname, tq) {
-                    continue;
-                }
-                let name = format!("view:{}:{sid}", v.qname);
-                if seen.insert(name.clone()) {
-                    out.push(GoalCondition {
-                        name,
-                        cost: view_observe_cost(v, field_costs),
-                        kind: GoalConditionKind::View {
-                            view: v,
-                            fixed_subject: Some(sid.clone()),
-                        },
-                    });
-                }
+            let name = format!("view:{}:{sid}", v.qname);
+            if seen.insert(name.clone()) {
+                out.push(GoalCondition {
+                    name,
+                    cost: view_observe_cost(v, field_costs),
+                    kind: GoalConditionKind::View {
+                        view: v,
+                        fixed_subject: Some(sid.clone()),
+                    },
+                });
             }
         }
     }
@@ -1378,12 +1412,13 @@ fn collect_active_coverage_conditions<'a>(
 fn collect_candidate_addition_pool<'a>(
     ctx: &'a CompileCtx<'_>,
     snap: &IrSnapshot,
+    law_module: Option<&str>,
     field_costs: &crate::shigure_bridge::FieldObserveCosts,
 ) -> Vec<GoalCondition<'a>> {
     let mut out = Vec::new();
     let mut seen = BTreeSet::new();
     for v in ctx.ir.visibility_cover.views.values() {
-        if v.params.len() != 1 {
+        if v.params.len() != 1 || !law_module.is_none_or(|lm| v.module == lm) {
             continue;
         }
         let Some(tq) = v
@@ -1411,7 +1446,10 @@ fn collect_candidate_addition_pool<'a>(
         }
     }
     for ex in ctx.ir.visibility_cover.exposes.values() {
-        if ex.params.len() != 1 || ex.when_expr.is_some() {
+        if ex.params.len() != 1
+            || ex.when_expr.is_some()
+            || !law_module.is_none_or(|lm| ex.module == lm)
+        {
             continue;
         }
         let Some(tq) = ex

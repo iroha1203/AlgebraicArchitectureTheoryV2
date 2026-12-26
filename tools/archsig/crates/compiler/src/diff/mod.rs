@@ -85,10 +85,6 @@ fn split_anchor_range(trimmed: &str) -> (&str, Option<&str>) {
     }
 }
 
-fn anchor_base_path(norm_anchor: &str) -> &str {
-    split_anchor_range(norm_anchor.trim()).0
-}
-
 fn normalize_changed_anchor(raw: &str) -> String {
     let trimmed = raw.trim();
     let (path_raw, range_opt) = split_anchor_range(trimmed);
@@ -390,9 +386,7 @@ fn run_diff_impact(
     let mut matched_anchors: Vec<String> = Vec::new();
     let mut unmodeled_paths: Vec<String> = Vec::new();
     for ch_path in &normalized_changed {
-        let base_path = anchor_base_path(ch_path);
         let is_matched = known_anchor_paths.contains(ch_path)
-            || (ch_path == base_path && known_anchor_paths.contains(base_path))
             || !ctx
                 .ir
                 .dependency_graph

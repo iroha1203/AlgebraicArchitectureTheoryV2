@@ -36,7 +36,7 @@ Reading the result:
 ## 3. PR Diff Minimal QA Regression Plan (`--from-diff`)
 
 ```sh
-# 1. Compute exact impact cone from changed file paths
+# 1. Compute exact impact scope from changed file paths
 archsig diff --impact --changed src/billing.rs --changed src/helper_unmodeled.rs
 
 # 2. Derive test cases scoped strictly to impacted Law declarations

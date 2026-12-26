@@ -424,6 +424,15 @@ pub(crate) fn run_plan_obs_test_cases(
         && !suite.omitted.is_empty()
         && diff_affected_decls.as_ref().is_none_or(|a| !a.is_empty())
     {
+        let unmodeled_note = if diff_unmodeled_paths.is_empty() {
+            String::new()
+        } else {
+            format!(
+                "; also {} unmodeled changed path(s) from `--from-diff`: {}",
+                diff_unmodeled_paths.len(),
+                diff_unmodeled_paths.join(", ")
+            )
+        };
         return finalize_undetermined_outcome(
             ctx,
             Some(cache_key),
@@ -432,7 +441,7 @@ pub(crate) fn run_plan_obs_test_cases(
                 canonical_args,
                 code: UndeterminedCode::FiniteEnumerationOutOfScope,
                 detail: format!(
-                    "no concrete Law test cases could be deterministically derived on `{snap_id}` ({} omitted declaration(s): {})",
+                    "no concrete Law test cases could be deterministically derived on `{snap_id}` ({} omitted declaration(s): {}){unmodeled_note}",
                     suite.omitted.len(),
                     suite
                         .omitted
@@ -2224,7 +2233,7 @@ fn derive_minimal_transition_sequences(
                         then_expected_verdict: expected.to_owned(),
                         then_detail: if post_violated.is_empty() {
                             format!(
-                                "multi-step sequence [{}] (post: {post_summary}) preserves all required invariants on `{base_sid}`",
+                                "multi-step sequence [{}] (post: {post_summary}) final post-state satisfies all required invariants on `{base_sid}`",
                                 next_path.join(" -> ")
                             )
                         } else {
@@ -2414,6 +2423,8 @@ fn extract_boundary_candidates_from_expr(
                         *had_unbounded = true;
                     }
                 }
+            } else {
+                *had_unbounded = true;
             }
             for arm in arms {
                 let mut pat_vars = BTreeSet::new();
