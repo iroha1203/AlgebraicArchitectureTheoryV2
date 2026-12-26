@@ -1,0 +1,32 @@
+---
+permalink: outreach/feed.xml
+eleventyExcludeFromCollections: true
+---
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xml:lang="en">
+  <title>{{ site.name | xmlEscape }} — Outreach Blog (EN)</title>
+  <subtitle>Technical articles on Algebraic Architecture Theory (AAT / SHIGURE) and ArchSig.</subtitle>
+  <link href="{{ site.url }}/outreach/feed.xml" rel="self" type="application/atom+xml"/>
+  <link href="{{ site.url }}/outreach/" rel="alternate" type="text/html"/>
+  <id>{{ site.url }}/outreach/feed.xml</id>
+  {%- if collections.blogEn.length %}
+  <updated>{{ (collections.blogEn[0].data.updated or collections.blogEn[0].data.dateStr) | rfc3339Date }}</updated>
+  {%- endif %}
+  <author>
+    <name>{{ site.author | xmlEscape }}</name>
+    <uri>{{ site.url }}/</uri>
+  </author>
+{%- for post in collections.blogEn %}
+  <entry>
+    <title>{{ (post.data.articleTitle or post.data.title) | xmlEscape }}</title>
+    <link href="{{ site.url }}{{ post.url }}" rel="alternate" type="text/html"/>
+    <id>{{ site.url }}{{ post.url }}</id>
+    <published>{{ post.data.dateStr | rfc3339Date }}</published>
+    <updated>{{ (post.data.updated or post.data.dateStr) | rfc3339Date }}</updated>
+    <summary>{{ post.data.description | xmlEscape }}</summary>
+    {%- for tag in post.data.tags %}
+    <category term="{{ tag | xmlEscape }}"/>
+    {%- endfor %}
+  </entry>
+{%- endfor %}
+</feed>

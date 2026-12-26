@@ -1,502 +1,146 @@
 ---json
 {
   "layout": "portal.njk",
+  "extraCss": "outreach.css",
+  "bodyClass": "outreach-hub-body",
+  "outreachMode": "blog",
   "lang": "en",
-  "title": "Outreach — Papers & Articles | iroha1203.dev",
-  "description": "arXiv and Zenodo preprints, English technical articles on blog.iroha1203.dev, Japanese Zenn articles, and Medium Spec Z essays on AAT / SHIGURE and ArchSig.",
+  "title": "Outreach — Blog & Papers | iroha1203.dev",
+  "description": "Technical blog articles, engineering notes, and research papers on Algebraic Architecture Theory (AAT / SHIGURE) and ArchSig.",
+  "ogImage": "/assets/outreach/ogp-outreach.png",
+  "ogImageWidth": 1200,
+  "ogImageHeight": 630,
   "order": 5,
-  "llmsLabel": "Outreach Archive (EN)"
+  "llmsLabel": "Outreach — Blog & Papers (EN)"
 }
 ---
-    <div class="outreach-shell">
-      <header class="outreach-hero">
-        <span class="coord">HOME // OUTREACH ARCHIVE</span>
-        <h1>Papers, preprints, and technical essays.</h1>
-        <p class="outreach-lede">
-          Citable preprints on arXiv and Zenodo, engineering articles on Hashnode and Zenn,
-          and long-form essays on Spec Z—spanning both SHIGURE Research and ArchSig.
+    <section class="outreach-hero-banner">
+      <div class="outreach-banner-inner">
+        <span class="outreach-eyebrow">IROHA1203.DEV // OUTREACH</span>
+        <h1 class="outreach-hub-title">Technical Blog &amp; Papers</h1>
+        <p class="outreach-hub-lede">
+          Engineering guides, tool walkthroughs, and research papers on ArchSig and Algebraic Architecture Theory (AAT / SHIGURE).
         </p>
 
-        <nav class="outreach-platform-bar" aria-label="Jump to section">
-          <a class="outreach-jump" href="#paper">Papers &amp; Preprints <span class="outreach-jump-count">3</span></a>
-          <a class="outreach-jump" href="#blogs">English Articles · Hashnode <span class="outreach-jump-count">22</span></a>
-          <a class="outreach-jump" href="#japanese">Japanese Articles · Zenn <span class="outreach-jump-count">19</span></a>
-          <a class="outreach-jump" href="#essays">Essays · Medium <span class="outreach-jump-count">2</span></a>
-        </nav>
-
-        <div class="outreach-ext-links" aria-label="External platforms">
-          <span>PLATFORMS:</span>
-          <a href="https://arxiv.org/abs/2612.22869" target="_blank" rel="noopener noreferrer">arXiv ↗</a>
-          <a href="https://zenodo.org/records/25205222" target="_blank" rel="noopener noreferrer">Zenodo ↗</a>
-          <a href="https://blog.iroha1203.dev/" target="_blank" rel="noopener noreferrer">blog.iroha1203.dev ↗</a>
-          <a href="https://zenn.dev/iroha1203" target="_blank" rel="noopener noreferrer">zenn.dev/iroha1203 ↗</a>
-          <a href="https://ideal.iroha1203.dev/" target="_blank" rel="noopener noreferrer">Medium · Spec Z ↗</a>
+        <div class="outreach-tabs" role="tablist" aria-label="Outreach category" data-outreach-tabs>
+          <button
+            type="button"
+            class="outreach-tab outreach-tab-blog"
+            role="tab"
+            id="tab-blog"
+            aria-controls="panel-blog"
+            aria-selected="true"
+            data-outreach-tab="blog"
+          >
+            <span class="outreach-tab-label">Technical Blog</span>
+            <span class="outreach-tab-count">{{ collections.blogEn.length }}</span>
+          </button>
+          <button
+            type="button"
+            class="outreach-tab outreach-tab-papers"
+            role="tab"
+            id="tab-papers"
+            aria-controls="panel-papers"
+            aria-selected="false"
+            data-outreach-tab="papers"
+          >
+            <span class="outreach-tab-label">Papers &amp; Preprints</span>
+            <span class="outreach-tab-count">{{ collections.papersEn.length }}</span>
+          </button>
         </div>
-      </header>
+      </div>
+    </section>
 
-      <section class="outreach-section" id="paper">
-        <div class="outreach-section-head">
-          <h2>Papers &amp; Preprints</h2>
-          <a class="outreach-section-link" href="https://orcid.org/0009-0008-5928-0234" target="_blank" rel="noopener noreferrer">ORCID 0009-0008-5928-0234 ↗</a>
-        </div>
-        <ul class="outreach-list">
-          <li class="outreach-paper-card">
-            <div class="outreach-meta">
-              <span class="outreach-tag outreach-tag-accent">arXiv · 2612.22869</span>
-              <span>2026-12</span>
-              <span>cs.SE</span>
+    <div class="outreach-hub-body-wrap">
+      <section
+        class="outreach-panel outreach-panel-blog"
+        id="panel-blog"
+        role="tabpanel"
+        aria-labelledby="tab-blog"
+        data-outreach-panel="blog"
+      >
+        {%- if collections.blogEn.length %}
+        {%- set lead = collections.blogEn[0] %}
+        <article class="blog-spotlight">
+          <a class="blog-spotlight-link" href="{{ lead.url | relTo(page.url) }}">
+            <div class="blog-spotlight-media">
+              <img src="{{ lead.data.cover | relTo(page.url) }}" alt="" decoding="async">
             </div>
-            <a href="https://arxiv.org/abs/2612.22869" target="_blank" rel="noopener noreferrer">
-              SHIGURE: Connecting Software Architecture Analysis and Evolution in One Geometry
+            <div class="blog-spotlight-body">
+              <div class="blog-spotlight-eyebrow">
+                <span class="spotlight-dot" aria-hidden="true"></span>
+                <span>LATEST</span>
+                <span class="blog-meta-dot" aria-hidden="true">/</span>
+                <time datetime="{{ lead.data.dateStr }}">{{ lead.data.dateStr }}</time>
+              </div>
+              <h2 class="blog-spotlight-title">{{ lead.data.articleTitle }}</h2>
+              <p class="blog-spotlight-desc">{{ lead.data.description }}</p>
+              <span class="blog-spotlight-cta">Read article <span class="cta-arrow" aria-hidden="true">→</span></span>
+            </div>
+          </a>
+        </article>
+        {%- endif %}
+
+        {%- set initialVisible = 19 %}
+        <ul class="blog-grid-list">
+          {%- for post in collections.blogEn %}
+          {%- if loop.index0 > 0 %}
+          <li class="blog-card"{% if loop.index0 >= initialVisible %} data-blog-extra hidden{% endif %}>
+            <a class="blog-card-link" href="{{ post.url | relTo(page.url) }}">
+              <div class="blog-card-media">
+                <img src="{{ post.data.cover | relTo(page.url) }}" alt="" loading="lazy" decoding="async">
+              </div>
+              <div class="blog-card-body">
+                <div class="blog-card-meta">
+                  <time datetime="{{ post.data.dateStr }}">{{ post.data.dateStr }}</time>
+                </div>
+                <h2 class="blog-card-title">{{ post.data.articleTitle }}</h2>
+                <p class="blog-card-desc">{{ post.data.description }}</p>
+              </div>
             </a>
-            <p>
-              Hiroyuki Nakahata. Formulates design, test design, verification, repair, and specification change in a single
-              geometric space using SHIGURE (schemes and stacks for AAT). Traces EIP-4895 withdrawal processing in Ethereum&rsquo;s
-              Geth from diagnosis through re-verification with ArchSig, proves the (3<sup>n</sup> &minus; 1)/2 Gwei minimum-total
-              test-design theorem, and extends observation, composition, and higher-order deformation to rhythms, clocks,
-              audio mixers, and linkages, with reproduction artifacts archived on Zenodo.
-            </p>
-            <div class="outreach-paper-links">
-              <a href="https://arxiv.org/abs/2612.22869" target="_blank" rel="noopener noreferrer">arXiv:2612.22869 ↗</a>
-              <a href="https://zenodo.org/records/25205222" target="_blank" rel="noopener noreferrer">Zenodo (DOI: 10.5281/zenodo.25205222) ↗</a>
-            </div>
           </li>
-          <li class="outreach-paper-card">
-            <div class="outreach-meta">
-              <span class="outreach-tag outreach-tag-accent">arXiv · 2609.27638v1</span>
-              <span>2026-09-23</span>
-              <span>cs.SE · cs.PL</span>
-            </div>
-            <a href="https://arxiv.org/abs/2609.27638v1" target="_blank" rel="noopener noreferrer">
-              Foundations of Algebraic Architecture Theory: A Rising Sea of Geometry, Transport, Comparison, and Reconstruction
-            </a>
-            <p>
-              Hiroyuki Nakahata. Develops the foundations of Algebraic Architecture Theory (AAT) from Atoms and Laws—covering
-              gluing, Čech obstruction, diagnosis invariance, transport along exact changes, route comparison, encodings of
-              lens and protocol semantics, and the main reconstruction theorem identifying full geometries with local models
-              up to equivalence, with corresponding Lean 4 declarations listed in the appendix.
-            </p>
-            <div class="outreach-paper-links">
-              <a href="https://arxiv.org/abs/2609.27638v1" target="_blank" rel="noopener noreferrer">arXiv:2609.27638v1 ↗</a>
-              <a href="https://doi.org/10.5281/zenodo.22913488" target="_blank" rel="noopener noreferrer">Zenodo DOI: 10.5281/zenodo.22913488 ↗</a>
-            </div>
-          </li>
-          <li class="outreach-paper-card">
-            <div class="outreach-meta">
-              <span class="outreach-tag outreach-tag-accent">Zenodo Preprint</span>
-              <span>2026-07</span>
-              <span>CC BY 4.0 · DOI: 10.5281/zenodo.21603761</span>
-            </div>
-            <a href="https://doi.org/10.5281/zenodo.21603761" target="_blank" rel="noopener noreferrer">
-              SAGA: A Comparison Theorem for Local-to-Global Software Architecture
-            </a>
-            <p>
-              Hiroyuki Nakahata. Proves that the obstruction measured in the language of repair and the obstruction measured
-              in the language of equations coincide as cohomology classes—machine-checked in Lean 4 and measured on
-              train-ticket (42 microservices).
-            </p>
-            <div class="outreach-paper-links">
-              <a href="https://doi.org/10.5281/zenodo.21603761" target="_blank" rel="noopener noreferrer">Zenodo DOI: 10.5281/zenodo.21603761 ↗</a>
-            </div>
-          </li>
+          {%- endif %}
+          {%- endfor %}
         </ul>
+        {%- if collections.blogEn.length > initialVisible %}
+        <div class="blog-more-wrap" data-blog-more-wrap>
+          <button type="button" class="blog-more-btn" data-blog-more-btn aria-expanded="false">
+            <span>Show more</span>
+            <span class="blog-more-count">+{{ collections.blogEn.length - initialVisible }}</span>
+          </button>
+        </div>
+        {%- endif %}
       </section>
 
-      <section class="outreach-section" id="blogs">
-        <div class="outreach-section-head">
-          <h2>English Technical Articles (blog.iroha1203.dev)</h2>
-          <a class="outreach-section-link" href="https://blog.iroha1203.dev/" target="_blank" rel="noopener noreferrer">Open blog.iroha1203.dev ↗</a>
-        </div>
-        <ul class="outreach-card-grid">
-          <li class="outreach-card">
-            <a class="outreach-card-link" href="https://blog.iroha1203.dev/announcing-archsig-v0-6-0" target="_blank" rel="noopener noreferrer">
-              <div class="outreach-card-media">
-                <img src="https://cdn.hashnode.com/uploads/covers/69ff29ebf239332df4a93c3a/1b185921-5119-4a44-bd05-5851512475b3.png" alt="" loading="lazy" decoding="async">
-              </div>
-              <div class="outreach-card-body">
-                <div class="outreach-meta"><span>2026-12-11</span><span class="outreach-tag outreach-tag-accent">ArchSig</span></div>
-                <h3 class="outreach-card-title">Announcing ArchSig v0.6.0 — Making the Properties You Care About Computable</h3>
-                <p class="outreach-card-desc">Introducing ArchSig v0.6.0—a language-agnostic Rust CLI and SHIGURE engine that makes the architectural properties you care about computable.</p>
-              </div>
-            </a>
-          </li>
-          <li class="outreach-card">
-            <a class="outreach-card-link" href="https://blog.iroha1203.dev/shigure-redesigning-software-engineering-with-schemes-and-stacks" target="_blank" rel="noopener noreferrer">
-              <div class="outreach-card-media">
-                <img src="https://cdn.hashnode.com/uploads/covers/69ff29ebf239332df4a93c3a/0657e7e7-2087-4d49-91d2-19bf902e71cb.png" alt="" loading="lazy" decoding="async">
-              </div>
-              <div class="outreach-card-body">
-                <div class="outreach-meta"><span>2026-12-06</span><span class="outreach-tag">SHIGURE</span></div>
-                <h3 class="outreach-card-title">SHIGURE: Redesigning Software Engineering with Schemes and Stacks</h3>
-                <p class="outreach-card-desc">How SHIGURE brings schemes and algebraic stacks to software engineering—making design, PRs, code review, refactoring, and AI coding computable.</p>
-              </div>
-            </a>
-          </li>
-        </ul>
-        <ul class="outreach-row-list">
-          <li class="outreach-row-card">
-            <a class="outreach-row-link" href="https://blog.iroha1203.dev/making-pull-requests-computable-with-the-rising-sea" target="_blank" rel="noopener noreferrer">
-              <div class="outreach-row-media">
-                <img src="https://cdn.hashnode.com/uploads/covers/69ff29ebf239332df4a93c3a/3133da4c-fe61-4f6e-929e-ae7441afb302.png" alt="" loading="lazy" decoding="async">
-              </div>
-              <div class="outreach-row-body">
-                <div class="outreach-meta"><span>2026-11-19</span><span class="outreach-tag">AAT</span></div>
-                <h3 class="outreach-row-title">Beyond &ldquo;Read or Don&rsquo;t Read&rdquo;: Making Pull Requests Computable with the Rising Sea</h3>
-                <p class="outreach-row-desc">How AAT connects static analysis, LLMs, tests, and formal methods to make pull requests computable and guide safe software design and evolution.</p>
-              </div>
-            </a>
-          </li>
-          <li class="outreach-row-card">
-            <a class="outreach-row-link" href="https://blog.iroha1203.dev/archsig-a-tool-that-asks-why-not-how" target="_blank" rel="noopener noreferrer">
-              <div class="outreach-row-media">
-                <img src="https://cdn.hashnode.com/uploads/covers/69ff29ebf239332df4a93c3a/0c4a8836-2c4c-4114-ba1f-b12669b11782.png" alt="" loading="lazy" decoding="async">
-              </div>
-              <div class="outreach-row-body">
-                <div class="outreach-meta"><span>2026-11-08</span><span class="outreach-tag">ArchSig</span></div>
-                <h3 class="outreach-row-title">ArchSig: A Tool That Asks Why, Not How</h3>
-                <p class="outreach-row-desc">ArchSig examines why software works—how Laws and Atoms reveal shared structures, explain design choices, and connect software to mathematics.</p>
-              </div>
-            </a>
-          </li>
-          <li class="outreach-row-card">
-            <a class="outreach-row-link" href="https://blog.iroha1203.dev/code-review-starts-with-what-must-stay-true" target="_blank" rel="noopener noreferrer">
-              <div class="outreach-row-media">
-                <img src="https://cdn.hashnode.com/uploads/covers/69ff29ebf239332df4a93c3a/45b68570-3535-4748-880d-bef898408c53.png" alt="" loading="lazy" decoding="async">
-              </div>
-              <div class="outreach-row-body">
-                <div class="outreach-meta"><span>2026-10-25</span><span class="outreach-tag">ArchSig</span></div>
-                <h3 class="outreach-row-title">Code Review Starts with What Must Stay True</h3>
-                <p class="outreach-row-desc">AI writes code faster than we can review it. How Laws, code observation, and mathematics help check changes against what must remain true.</p>
-              </div>
-            </a>
-          </li>
-          <li class="outreach-row-card">
-            <a class="outreach-row-link" href="https://blog.iroha1203.dev/ariadne-the-mathematics-of-refactoring-in-the-age-of-ai" target="_blank" rel="noopener noreferrer">
-              <div class="outreach-row-media">
-                <img src="https://cdn.hashnode.com/uploads/covers/69ff29ebf239332df4a93c3a/dad3485b-d292-4576-b1bc-7f4f9a51c948.png" alt="" loading="lazy" decoding="async">
-              </div>
-              <div class="outreach-row-body">
-                <div class="outreach-meta"><span>2026-10-04</span><span class="outreach-tag">AAT</span></div>
-                <h3 class="outreach-row-title">Ariadne: The Mathematics of Refactoring in the Age of AI</h3>
-                <p class="outreach-row-desc">Ariadne and the mathematics of AI-era refactoring: what can change, when repair is possible, and the information needed to produce one repair.</p>
-              </div>
-            </a>
-          </li>
-          <li class="outreach-row-card">
-            <a class="outreach-row-link" href="https://blog.iroha1203.dev/the-mathematics-of-software-change" target="_blank" rel="noopener noreferrer">
-              <div class="outreach-row-media">
-                <img src="https://cdn.hashnode.com/uploads/covers/69ff29ebf239332df4a93c3a/4052a5f9-bf92-4474-b2cb-9fb2561e2808.png" alt="" loading="lazy" decoding="async">
-              </div>
-              <div class="outreach-row-body">
-                <div class="outreach-meta"><span>2026-09-24</span><span class="outreach-tag">Paper</span></div>
-                <h3 class="outreach-row-title">The Mathematics of Software Change</h3>
-                <p class="outreach-row-desc">How Algebraic Architecture Theory uses mathematics to study software consistency, migrations, and reconstruction in the Rising Sea paper.</p>
-              </div>
-            </a>
-          </li>
-          <li class="outreach-row-card">
-            <a class="outreach-row-link" href="https://blog.iroha1203.dev/ai-reads-your-codebase-then-it-forgets-everything" target="_blank" rel="noopener noreferrer">
-              <div class="outreach-row-media">
-                <img src="https://cdn.hashnode.com/uploads/covers/69ff29ebf239332df4a93c3a/86b739a6-cbad-432c-a46b-d7cb3ef13115.png" alt="" loading="lazy" decoding="async">
-              </div>
-              <div class="outreach-row-body">
-                <div class="outreach-meta"><span>2026-09-07</span><span class="outreach-tag">AAT</span></div>
-                <h3 class="outreach-row-title">AI Reads Your Codebase. Then It Forgets Everything.</h3>
-                <p class="outreach-row-desc">AAT as a semantic layer that retains codebase understanding and uses algebraic geometry to help humans and AI reason about software architecture.</p>
-              </div>
-            </a>
-          </li>
-          <li class="outreach-row-card">
-            <a class="outreach-row-link" href="https://blog.iroha1203.dev/the-goddess-of-plenty-smiles-at-the-summit" target="_blank" rel="noopener noreferrer">
-              <div class="outreach-row-media">
-                <img src="https://cdn.hashnode.com/uploads/covers/69ff29ebf239332df4a93c3a/0565b098-ce19-4beb-b44f-ea6ef1a12ebb.png" alt="" loading="lazy" decoding="async">
-              </div>
-              <div class="outreach-row-body">
-                <div class="outreach-meta"><span>2026-09-06</span><span class="outreach-tag">Lean 4</span></div>
-                <h3 class="outreach-row-title">The Goddess of Plenty Smiles at the Summit</h3>
-                <p class="outreach-row-desc">An AI agent loop proved 16 theorems and refuted 2 in Lean 4 in five weeks—and why tests and metrics alone cannot certify software design changes.</p>
-              </div>
-            </a>
-          </li>
-          <li class="outreach-row-card">
-            <a class="outreach-row-link" href="https://blog.iroha1203.dev/uncharted-waters-thirteen-rules-for-not-trusting-an-ai-s-proofs" target="_blank" rel="noopener noreferrer">
-              <div class="outreach-row-media">
-                <img src="https://cdn.hashnode.com/uploads/covers/69ff29ebf239332df4a93c3a/be3cb291-6ae8-48fb-8565-271283a0bbdc.png" alt="" loading="lazy" decoding="async">
-              </div>
-              <div class="outreach-row-body">
-                <div class="outreach-meta"><span>2026-08-16</span><span class="outreach-tag">AI Loop</span></div>
-                <h3 class="outreach-row-title">Uncharted Waters: Thirteen Rules for Not Trusting an AI&rsquo;s Proofs</h3>
-                <p class="outreach-row-desc">13 field-tested rules for running AI agent loops you cannot trust: an AI proved 7 theorems in 15 days in Lean 4, all past adversarial review.</p>
-              </div>
-            </a>
-          </li>
-          <li class="outreach-row-card">
-            <a class="outreach-row-link" href="https://blog.iroha1203.dev/semantic-geometry-of-architecture" target="_blank" rel="noopener noreferrer">
-              <div class="outreach-row-media">
-                <img src="https://cdn.hashnode.com/uploads/covers/69ff29ebf239332df4a93c3a/c65df210-a861-4284-9bfa-68683e858f26.png" alt="" loading="lazy" decoding="async">
-              </div>
-              <div class="outreach-row-body">
-                <div class="outreach-meta"><span>2026-08-11</span><span class="outreach-tag">AAT</span></div>
-                <h3 class="outreach-row-title">Semantic Geometry of Architecture</h3>
-                <p class="outreach-row-desc">Does architecture have a denotational semantics? Yes—meaning forms a space. Lean-verified theorems, one-cent obstructions, and a summit conjecture.</p>
-              </div>
-            </a>
-          </li>
-          <li class="outreach-row-card">
-            <a class="outreach-row-link" href="https://blog.iroha1203.dev/atlas-theorem-how-far-can-you-zoom-out" target="_blank" rel="noopener noreferrer">
-              <div class="outreach-row-media">
-                <img src="https://cdn.hashnode.com/uploads/covers/69ff29ebf239332df4a93c3a/7161d025-66e6-4e71-9a40-324d3b512909.png" alt="" loading="lazy" decoding="async">
-              </div>
-              <div class="outreach-row-body">
-                <div class="outreach-meta"><span>2026-08-08</span><span class="outreach-tag">Lean 4</span></div>
-                <h3 class="outreach-row-title">Atlas Theorem: How Far Can You Zoom Out?</h3>
-                <p class="outreach-row-desc">Four refutations, 13,000 lines of Lean, and the Atlas theorem: proving when software diagnostics remain invariant across code resolutions.</p>
-              </div>
-            </a>
-          </li>
-          <li class="outreach-row-card">
-            <a class="outreach-row-link" href="https://blog.iroha1203.dev/taming-a-40-minute-lean-ci" target="_blank" rel="noopener noreferrer">
-              <div class="outreach-row-media">
-                <img src="https://cdn.hashnode.com/uploads/covers/69ff29ebf239332df4a93c3a/255603b2-9dad-4b98-9fbd-7f9b723efa5b.png" alt="" loading="lazy" decoding="async">
-              </div>
-              <div class="outreach-row-body">
-                <div class="outreach-meta"><span>2026-08-02</span><span class="outreach-tag">Lean 4</span></div>
-                <h3 class="outreach-row-title">Taming a 40-Minute Lean CI: Three Rounds, Three Wrong Suspects</h3>
-                <p class="outreach-row-desc">How profiling cut Lean CI from 41 to 12 minutes—and exposed repeated graph walks, bad cache timing, and costly definitional unfolding.</p>
-              </div>
-            </a>
-          </li>
-          <li class="outreach-row-card">
-            <a class="outreach-row-link" href="https://blog.iroha1203.dev/two-rulers-one-reading" target="_blank" rel="noopener noreferrer">
-              <div class="outreach-row-media">
-                <img src="https://cdn.hashnode.com/uploads/covers/69ff29ebf239332df4a93c3a/8ec8fb56-89f4-4a5a-9f5b-3392ade25427.png" alt="" loading="lazy" decoding="async">
-              </div>
-              <div class="outreach-row-body">
-                <div class="outreach-meta"><span>2026-07-27</span><span class="outreach-tag">Paper</span></div>
-                <h3 class="outreach-row-title">The SAGA Comparison Theorem Preprint Is Out: Two Rulers, One Reading</h3>
-                <p class="outreach-row-desc">Two independent ways to measure &ldquo;locally correct, globally broken&rdquo; software agree—a proved theorem, Lean-verified, measured on real microservices.</p>
-              </div>
-            </a>
-          </li>
-          <li class="outreach-row-card">
-            <a class="outreach-row-link" href="https://blog.iroha1203.dev/saga-cape-of-good-hope" target="_blank" rel="noopener noreferrer">
-              <div class="outreach-row-media">
-                <img src="https://cdn.hashnode.com/uploads/covers/69ff29ebf239332df4a93c3a/e73b2faa-0fa9-442c-8bee-0529a661dd8b.png" alt="" loading="lazy" decoding="async">
-              </div>
-              <div class="outreach-row-body">
-                <div class="outreach-meta"><span>2026-07-18</span><span class="outreach-tag">SAGA</span></div>
-                <h3 class="outreach-row-title">SAGA&rsquo;s Cape of Good Hope: The One Cent That Cohomology Caught</h3>
-                <p class="outreach-row-desc">A Lean-proved cohomology theorem detects a real one-cent architecture failure across microservices and verifies a repair before implementation.</p>
-              </div>
-            </a>
-          </li>
-          <li class="outreach-row-card">
-            <a class="outreach-row-link" href="https://blog.iroha1203.dev/the-rising-sea-of-software-engineering" target="_blank" rel="noopener noreferrer">
-              <div class="outreach-row-media">
-                <img src="https://cdn.hashnode.com/uploads/covers/69ff29ebf239332df4a93c3a/5fc6a17f-e595-4b0d-a2e8-fcdc46ee3e2a.png" alt="" loading="lazy" decoding="async">
-              </div>
-              <div class="outreach-row-body">
-                <div class="outreach-meta"><span>2026-07-07</span><span class="outreach-tag">AAT</span></div>
-                <h3 class="outreach-row-title">The Rising Sea of Software Engineering — Rebuilding the Discipline on Algebraic Geometry</h3>
-                <p class="outreach-row-desc">Tests pass, production breaks—that failure has a mathematical name. Rebuilding software engineering on algebraic geometry, verified in Lean 4.</p>
-              </div>
-            </a>
-          </li>
-          <li class="outreach-row-card">
-            <a class="outreach-row-link" href="https://blog.iroha1203.dev/the-saga-theorem" target="_blank" rel="noopener noreferrer">
-              <div class="outreach-row-media">
-                <img src="https://cdn.hashnode.com/uploads/covers/69ff29ebf239332df4a93c3a/0af1531a-2577-4590-b5e7-acd536edc002.png" alt="" loading="lazy" decoding="async">
-              </div>
-              <div class="outreach-row-body">
-                <div class="outreach-meta"><span>2026-07-02</span><span class="outreach-tag">SAGA</span></div>
-                <h3 class="outreach-row-title">The SAGA Theorem: The Day Software Architecture Became Genuine Algebraic Geometry</h3>
-                <p class="outreach-row-desc">Software architecture meets algebraic geometry: how the SAGA Theorem grounds local-to-global failures as Čech H¹ obstructions.</p>
-              </div>
-            </a>
-          </li>
-          <li class="outreach-row-card">
-            <a class="outreach-row-link" href="https://blog.iroha1203.dev/atom-is-all-you-need" target="_blank" rel="noopener noreferrer">
-              <div class="outreach-row-media">
-                <img src="https://cdn.hashnode.com/uploads/covers/69ff29ebf239332df4a93c3a/f69958fa-2f77-4654-ba0a-e0122e783bd8.png" alt="" loading="lazy" decoding="async">
-              </div>
-              <div class="outreach-row-body">
-                <div class="outreach-meta"><span>2026-05-31</span><span class="outreach-tag">ArchSig</span></div>
-                <h3 class="outreach-row-title">Atom Is All You Need: Read a Codebase as an Atom Map, Not a Dependency Graph</h3>
-                <p class="outreach-row-desc">ArchSig analyzes codebases as Atom maps, revealing design pressure, semantic coupling, and review gaps beyond dependency graphs.</p>
-              </div>
-            </a>
-          </li>
-          <li class="outreach-row-card">
-            <a class="outreach-row-link" href="https://blog.iroha1203.dev/forecast-cone-a-grand-theorem-for-computable-software-evolution" target="_blank" rel="noopener noreferrer">
-              <div class="outreach-row-media">
-                <img src="https://cdn.hashnode.com/uploads/covers/69ff29ebf239332df4a93c3a/0ed6963b-b4fe-4a02-870e-32a800d91e82.png" alt="" loading="lazy" decoding="async">
-              </div>
-              <div class="outreach-row-body">
-                <div class="outreach-meta"><span>2026-05-22</span><span class="outreach-tag">SFT</span></div>
-                <h3 class="outreach-row-title">Forecast Cone: A Grand Theorem for Computable Software Evolution</h3>
-                <p class="outreach-row-desc">A research vision for making software evolution computable through Forecast Cone, linking modularity, technical debt, review, governance, and learning.</p>
-              </div>
-            </a>
-          </li>
-          <li class="outreach-row-card">
-            <a class="outreach-row-link" href="https://blog.iroha1203.dev/software-architecture-as-a-field" target="_blank" rel="noopener noreferrer">
-              <div class="outreach-row-media">
-                <img src="https://cdn.hashnode.com/uploads/covers/69ff29ebf239332df4a93c3a/e9c0e75d-e514-4137-bb37-ce4b22b8e229.png" alt="" loading="lazy" decoding="async">
-              </div>
-              <div class="outreach-row-body">
-                <div class="outreach-meta"><span>2026-05-13</span><span class="outreach-tag">SFT</span></div>
-                <h3 class="outreach-row-title">Software Architecture as a Field: Asking Better Questions About Software Evolution</h3>
-                <p class="outreach-row-desc">Introducing AAT/SFT, a new theory of software evolution for asking better questions about architecture in the AI coding era.</p>
-              </div>
-            </a>
-          </li>
-          <li class="outreach-row-card">
-            <a class="outreach-row-link" href="https://blog.iroha1203.dev/ai-agents-don-t-need-meetings-gotanda-style-for-stigmergic-software-maintenance" target="_blank" rel="noopener noreferrer">
-              <div class="outreach-row-media">
-                <img src="https://cdn.hashnode.com/uploads/covers/69ff29ebf239332df4a93c3a/3fd46f71-1628-493b-8c5b-d428fa1f5fc1.png" alt="" loading="lazy" decoding="async">
-              </div>
-              <div class="outreach-row-body">
-                <div class="outreach-meta"><span>2026-05-11</span><span class="outreach-tag">Agents</span></div>
-                <h3 class="outreach-row-title">AI Agents Don&rsquo;t Need Meetings: Gotanda Style for Stigmergic Software Maintenance</h3>
-                <p class="outreach-row-desc">A stigmergy-based multi-agent architecture for AI coding agents, using shared environmental signals instead of direct agent conversations.</p>
-              </div>
-            </a>
-          </li>
-          <li class="outreach-row-card">
-            <a class="outreach-row-link" href="https://blog.iroha1203.dev/attractor-engineering-seeing-software-development-as-field-dynamics" target="_blank" rel="noopener noreferrer">
-              <div class="outreach-row-media">
-                <img src="https://cdn.hashnode.com/uploads/covers/69ff29ebf239332df4a93c3a/0b97ec46-a91c-4220-8302-874616dcceec.png" alt="" loading="lazy" decoding="async">
-              </div>
-              <div class="outreach-row-body">
-                <div class="outreach-meta"><span>2026-05-09</span><span class="outreach-tag">SFT</span></div>
-                <h3 class="outreach-row-title">Attractor Engineering: Seeing Software Development as Field Dynamics</h3>
-                <p class="outreach-row-desc">Seeing codebases as fields, PRs as forces, and architecture as future change dynamics in AI-assisted development.</p>
-              </div>
-            </a>
-          </li>
-        </ul>
-      </section>
-
-      <section class="outreach-section" id="japanese">
-        <div class="outreach-section-head">
-          <h2>Japanese Technical Articles (Zenn)</h2>
-          <a class="outreach-section-link" href="https://zenn.dev/iroha1203" target="_blank" rel="noopener noreferrer">Open zenn.dev/iroha1203 ↗</a>
-        </div>
+      <section
+        class="outreach-panel outreach-panel-papers"
+        id="panel-papers"
+        role="tabpanel"
+        aria-labelledby="tab-papers"
+        data-outreach-panel="papers"
+        hidden
+      >
         <ul class="outreach-list">
-          <li>
-            <div class="outreach-meta"><span>2026-12-12</span><span class="outreach-tag outreach-tag-accent">Tech · ArchSig</span></div>
-            <a href="https://zenn.dev/iroha1203/articles/8cd856cd4ff8d8" target="_blank" rel="noopener noreferrer">ArchSig v0.6.0 をリリースしました — 守りたい性質を「計算可能」にする新しいツール</a>
-            <p>Japanese release announcement for ArchSig v0.6.0, making architectural invariants computable via the SHIGURE engine.</p>
+          {%- for paper in collections.papersEn %}
+          <li class="outreach-paper-card">
+            <div class="outreach-meta">
+              <span class="outreach-tag outreach-tag-accent">{{ paper.data.venueBadge }}</span>
+              <span>{{ paper.data.dateStr }}</span>
+              {%- if paper.data.subjects %}<span>{{ paper.data.subjects }}</span>{%- endif %}
+            </div>
+            <h2 class="outreach-paper-title"><a href="{{ paper.url | relTo(page.url) }}">{{ paper.data.paperTitle }}</a></h2>
+            <p>{{ paper.data.paperAbstract or paper.data.description }}</p>
+            <div class="outreach-paper-links">
+              <a href="{{ paper.url | relTo(page.url) }}">Paper Details &amp; BibTeX →</a>
+              {%- if paper.data.arxivUrl %}
+              <a href="{{ paper.data.arxivUrl }}" target="_blank" rel="noopener noreferrer">arXiv:{{ paper.data.arxivId }} ↗</a>
+              {%- endif %}
+              {%- if paper.data.zenodoUrl %}
+              <a href="{{ paper.data.zenodoUrl }}" target="_blank" rel="noopener noreferrer">Zenodo ({{ paper.data.zenodoDoi }}) ↗</a>
+              {%- endif %}
+            </div>
           </li>
-          <li>
-            <div class="outreach-meta"><span>2026-12-06</span><span class="outreach-tag">Idea · SHIGURE</span></div>
-            <a href="https://zenn.dev/iroha1203/articles/71f6b4954db6ff" target="_blank" rel="noopener noreferrer">SHIGURE: スキームとスタックでソフトウェア工学を再設計する</a>
-            <p>Redesigning software engineering with schemes and algebraic stacks in SHIGURE.</p>
-          </li>
-          <li>
-            <div class="outreach-meta"><span>2026-11-20</span><span class="outreach-tag">Idea · AAT</span></div>
-            <a href="https://zenn.dev/iroha1203/articles/d11820a16c4abd" target="_blank" rel="noopener noreferrer">「コードを読むか、読まないか」の先に — PRを計算可能にするRising Sea構想</a>
-            <p>Beyond reading or skipping code: the Rising Sea vision for making pull requests computable.</p>
-          </li>
-          <li>
-            <div class="outreach-meta"><span>2026-11-09</span><span class="outreach-tag">Tech · ArchSig</span></div>
-            <a href="https://zenn.dev/iroha1203/articles/dc7c3dede51502" target="_blank" rel="noopener noreferrer">ArchSig: HowではなくWhyを問うツール</a>
-            <p>ArchSig as a tool that asks why software works rather than merely how it is written.</p>
-          </li>
-          <li>
-            <div class="outreach-meta"><span>2026-10-25</span><span class="outreach-tag">Tech · ArchSig</span></div>
-            <a href="https://zenn.dev/iroha1203/articles/138dfbf70a9167" target="_blank" rel="noopener noreferrer">守りたい性質からはじめるコード観測</a>
-            <p>Starting code observation from the properties that must remain true.</p>
-          </li>
-          <li>
-            <div class="outreach-meta"><span>2026-10-04</span><span class="outreach-tag">Tech · AAT</span></div>
-            <a href="https://zenn.dev/iroha1203/articles/ea587d66e535ec" target="_blank" rel="noopener noreferrer">アリアドネ：AI時代のリファクタリングの数学</a>
-            <p>Ariadne: the mathematics of relative repair and refactoring in the AI era.</p>
-          </li>
-          <li>
-            <div class="outreach-meta"><span>2026-09-08</span><span class="outreach-tag">Idea · AAT</span></div>
-            <a href="https://zenn.dev/iroha1203/articles/9b1daac47c2411" target="_blank" rel="noopener noreferrer">AI時代のセマンティックレイヤーとしてのAAT【日本語版】</a>
-            <p>Japanese edition: AAT as a persistent semantic layer for AI coding.</p>
-          </li>
-          <li>
-            <div class="outreach-meta"><span>2026-09-06</span><span class="outreach-tag">Tech · Lean 4</span></div>
-            <a href="https://zenn.dev/iroha1203/articles/386c09eacbfabc" target="_blank" rel="noopener noreferrer">The Goddess of Plenty Smiles at the Summit【日本語版】</a>
-            <p>Japanese edition: 16 proved theorems and 2 refutations in Lean 4 in five weeks.</p>
-          </li>
-          <li>
-            <div class="outreach-meta"><span>2026-08-17</span><span class="outreach-tag">Tech · AI Loop</span></div>
-            <a href="https://zenn.dev/iroha1203/articles/c136054852d4b6" target="_blank" rel="noopener noreferrer">未知なる海域の航海術: 定理7本を証明したループエンジニアリングの規律と記録</a>
-            <p>Field-tested discipline and rules for AI proof loops across 7 Lean 4 theorems.</p>
-          </li>
-          <li>
-            <div class="outreach-meta"><span>2026-08-12</span><span class="outreach-tag">Idea · AAT</span></div>
-            <a href="https://zenn.dev/iroha1203/articles/c6502762f73699" target="_blank" rel="noopener noreferrer">Semantic Geometry of Architecture【日本語版】</a>
-            <p>Japanese edition: meaning forms a space in software architecture.</p>
-          </li>
-          <li>
-            <div class="outreach-meta"><span>2026-08-09</span><span class="outreach-tag">Tech · Lean 4</span></div>
-            <a href="https://zenn.dev/iroha1203/articles/496cff14471f5a" target="_blank" rel="noopener noreferrer">【Atlas定理】反証4回・Lean 13,000行の末に掴んだ解像度不変性定理</a>
-            <p>Japanese research bulletin on the Atlas theorem and the 5-day AI proof loop.</p>
-          </li>
-          <li>
-            <div class="outreach-meta"><span>2026-08-02</span><span class="outreach-tag">Tech · Lean 4</span></div>
-            <a href="https://zenn.dev/iroha1203/articles/2591fb5c16f884" target="_blank" rel="noopener noreferrer">【Lean最適化】約40分かかっていたCIを劇的に改善した話</a>
-            <p>Cutting Lean 4 CI from 41 minutes to 12 minutes through measurement-driven debugging.</p>
-          </li>
-          <li>
-            <div class="outreach-meta"><span>2026-07-28</span><span class="outreach-tag">Tech · Paper</span></div>
-            <a href="https://zenn.dev/iroha1203/articles/084d26f42dde32" target="_blank" rel="noopener noreferrer">[論文解説]SAGA比較定理の論文プレプリントを公開しました</a>
-            <p>Japanese explainer of the SAGA comparison theorem preprint on Zenodo.</p>
-          </li>
-          <li>
-            <div class="outreach-meta"><span>2026-07-19</span><span class="outreach-tag">Tech · SAGA</span></div>
-            <a href="https://zenn.dev/iroha1203/articles/1cb68cbdc71734" target="_blank" rel="noopener noreferrer">SAGAの喜望峰 — コホモロジーが捉えた1セント</a>
-            <p>Dogfooding report on catching a sub-cent drift in train-ticket.</p>
-          </li>
-          <li>
-            <div class="outreach-meta"><span>2026-07-08</span><span class="outreach-tag">Idea · AAT</span></div>
-            <a href="https://zenn.dev/iroha1203/articles/27d3d934b10fd5" target="_blank" rel="noopener noreferrer">ソフトウェア工学のRising Sea — 代数幾何でソフトウェア工学を作り直す</a>
-            <p>Why algebraic geometry for software engineering.</p>
-          </li>
-          <li>
-            <div class="outreach-meta"><span>2026-07-03</span><span class="outreach-tag">Tech · SAGA</span></div>
-            <a href="https://zenn.dev/iroha1203/articles/31b2683d4828fa" target="_blank" rel="noopener noreferrer">SAGA定理 — ソフトウェアアーキテクチャが本物の代数幾何になった日</a>
-            <p>How local repair gluing becomes descent and cohomology.</p>
-          </li>
-          <li>
-            <div class="outreach-meta"><span>2026-05-22</span><span class="outreach-tag">Tech · SFT</span></div>
-            <a href="https://zenn.dev/iroha1203/articles/039598ea7f0ec3" target="_blank" rel="noopener noreferrer">Software Architecture as a Field: ソフトウェアアーキテクチャの場の理論【日本語版】</a>
-            <p>Japanese edition: software architecture as a field theory of evolution.</p>
-          </li>
-          <li>
-            <div class="outreach-meta"><span>2026-05-14</span><span class="outreach-tag">Tech · Agents</span></div>
-            <a href="https://zenn.dev/iroha1203/articles/93ee3d4c5d5174" target="_blank" rel="noopener noreferrer">五反田式: スティグマジーを応用した自律型マルチエージェントシステム【日本語訳】</a>
-            <p>Japanese translation: stigmergic multi-agent software maintenance.</p>
-          </li>
-          <li>
-            <div class="outreach-meta"><span>2026-05-09</span><span class="outreach-tag">Tech · SFT</span></div>
-            <a href="https://zenn.dev/iroha1203/articles/1452a2dcc2c38b" target="_blank" rel="noopener noreferrer">アトラクターエンジニアリングという発見 ――ソフトウェア開発を場の力学として見る</a>
-            <p>Attractor Engineering: viewing software development as field dynamics.</p>
-          </li>
-        </ul>
-      </section>
-
-      <section class="outreach-section" id="essays">
-        <div class="outreach-section-head">
-          <h2>Essays (Medium · Spec Z)</h2>
-          <a class="outreach-section-link" href="https://ideal.iroha1203.dev/" target="_blank" rel="noopener noreferrer">Open ideal.iroha1203.dev ↗</a>
-        </div>
-        <ul class="outreach-list">
-          <li>
-            <div class="outreach-meta"><span class="outreach-tag">Spec Z · Essay</span></div>
-            <a href="https://ideal.iroha1203.dev/thursday-morning-and-grothendieck-05c0fec11561" target="_blank" rel="noopener noreferrer">Thursday Morning and Grothendieck</a>
-            <p>From an AI-generated ER diagram with twenty-plus tables to the Grothendieck group: why global foundations matter.</p>
-          </li>
-          <li>
-            <div class="outreach-meta"><span class="outreach-tag">Spec Z · Essay</span></div>
-            <a href="https://ideal.iroha1203.dev/spec-z-and-ideals-030b1e3720d2" target="_blank" rel="noopener noreferrer">Spec Z and Ideals</a>
-            <p>The opening essay of Spec Z: why the publication is named after Spec Z and lives at the subdomain &ldquo;ideal&rdquo;.</p>
-          </li>
+          {%- endfor %}
         </ul>
       </section>
     </div>

@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 206" role="img" aria-label="SHIGURE 論文の 3 部構成">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#1d3557"/>
+    </marker>
+    <marker id="arrow-seiji" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#1f7a6e"/>
+    </marker>
+    <marker id="arrow-shu" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#b83b2a"/>
+    </marker>
+    <marker id="arrow-muted" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#4e5358"/>
+    </marker>
+    <style>
+      .bg { fill: #fbf9f4; }
+      .box { fill: #ffffff; stroke: #1d3557; stroke-width: 1.5; rx: 4; }
+      .box-accent { fill: #edf2f7; stroke: #1d3557; stroke-width: 1.8; rx: 4; }
+      .box-seiji { fill: #ebf7f5; stroke: #1f7a6e; stroke-width: 1.6; rx: 4; }
+      .box-shu { fill: #fdf1ef; stroke: #b83b2a; stroke-width: 1.6; rx: 4; }
+      .box-yamabuki { fill: #fdf8eb; stroke: #9c6615; stroke-width: 1.6; rx: 4; }
+      .box-muted { fill: #ede8dc; stroke: #767c82; stroke-width: 1.4; rx: 4; }
+      .title { font-family: "Inter","Noto Sans JP",sans-serif; font-size: 13.5px; font-weight: 600; fill: #1a1c1e; }
+      .sub { font-family: "Inter","Noto Sans JP",sans-serif; font-size: 11.5px; fill: #4e5358; }
+      .edge-lbl { font-family: "IBM Plex Mono","Noto Sans JP",monospace; font-size: 11px; fill: #1d3557; font-weight: 500; }
+      .edge-seiji { fill: #1f7a6e; }
+      .edge-shu { fill: #b83b2a; }
+      .edge { fill: none; stroke: #1d3557; stroke-width: 1.6; marker-end: url(#arrow); }
+      .edge-s { fill: none; stroke: #1f7a6e; stroke-width: 1.6; marker-end: url(#arrow-seiji); }
+      .edge-r { fill: none; stroke: #b83b2a; stroke-width: 1.6; marker-end: url(#arrow-shu); }
+      .edge-dash { fill: none; stroke: #4e5358; stroke-width: 1.5; stroke-dasharray: 5 4; marker-end: url(#arrow-muted); }
+      .lifeline { stroke: #b8b3a8; stroke-width: 1.2; stroke-dasharray: 4 4; }
+    </style>
+  </defs>
+  <rect class="bg" x="0" y="0" width="880" height="206"/>
+  <rect class="box-accent" x="24" y="34" width="240" height="90"/>
+  <text class="title" x="144.0" y="65.0" text-anchor="middle">第 I 部（1〜2章）</text>
+  <text class="sub" x="144.0" y="83.0" text-anchor="middle">ひとつの幾何</text>
+  <text class="sub" x="144.0" y="101.0" text-anchor="middle">SHIGURE の数学と ArchSig</text>
+  <rect class="box-seiji" x="320" y="34" width="240" height="90"/>
+  <text class="title" x="440.0" y="65.0" text-anchor="middle">第 II 部（3〜7章）</text>
+  <text class="sub" x="440.0" y="83.0" text-anchor="middle">問いの汎用性</text>
+  <text class="sub" x="440.0" y="101.0" text-anchor="middle">Geth EIP-4895 で 9 つの問いを貫く</text>
+  <rect class="box-yamabuki" x="616" y="34" width="240" height="90"/>
+  <text class="title" x="736.0" y="65.0" text-anchor="middle">第 III 部（8〜10章）</text>
+  <text class="sub" x="736.0" y="83.0" text-anchor="middle">対象の汎用性</text>
+  <text class="sub" x="736.0" y="101.0" text-anchor="middle">時計・リズム・音源・機構で前提を外す</text>
+
+  <path class="edge" d="M 264 79 L 318 79"/>
+  <path class="edge" d="M 560 79 L 614 79"/>
+  <path class="edge-r" d="M 736 124 L 736 164 L 440 164 L 440 126"/>
+  <text class="edge-lbl edge-shu" x="588" y="182" text-anchor="middle">新しい問いをソフトウェア進化へ持ち帰る</text>
+</svg>

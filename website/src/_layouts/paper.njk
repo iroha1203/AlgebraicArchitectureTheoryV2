@@ -1,0 +1,105 @@
+{%- set isJaPage = page.url | isJa -%}
+{%- set langCode = lang or ('ja' if isJaPage else 'en') -%}
+{%- set prefix = page.url | relprefix -%}
+{%- set altUrl = page.url | altLangUrl -%}
+{%- set hasAltPage = collections.pages | hasUrl(altUrl) -%}
+{%- set langPrefix = '/ja' if isJaPage else '' -%}
+{%- set layoutOgImage = ogImage or site.ogImageAat -%}
+<!doctype html>
+<html lang="{{ langCode }}">
+  <head>
+{% include "head-common.njk" %}
+    <link rel="stylesheet" href="{{ prefix }}assets/css/portal.css">
+    <link rel="stylesheet" href="{{ prefix }}assets/css/outreach.css">
+{% include "jsonld-paper.njk" %}
+  </head>
+  <body data-world="portal" class="surface-washi">
+    <a class="skip-link" href="#main">{{ '本文へスキップ' if isJaPage else 'Skip to content' }}</a>
+
+    <div class="portal-bar">
+      <a href="{{ (langPrefix + '/') | relTo(page.url) }}" style="text-decoration:none; color:inherit;">
+        IROHA1203.DEV // AAT &amp; ARCHSIG
+      </a>
+      <div class="portal-bar-actions">
+        <a href="{{ (langPrefix + '/outreach/') | relTo(page.url) }}" style="text-decoration:none; color:#9bb0c2;">
+          {{ 'Outreach（記事・論文）' if isJaPage else 'Outreach' }}
+        </a>
+        <div class="lang-switch" aria-label="Language">
+          {%- if isJaPage %}
+          {%- if hasAltPage %}<a href="{{ altUrl | relTo(page.url) }}">EN</a>{%- else %}<span class="lang-disabled" aria-disabled="true">EN</span>{%- endif %}
+          <span class="lang-active" aria-current="true">日本語</span>
+          {%- else %}
+          <span class="lang-active" aria-current="true">EN</span>
+          {%- if hasAltPage %}<a href="{{ altUrl | relTo(page.url) }}">日本語</a>{%- else %}<span class="lang-disabled" aria-disabled="true">日本語</span>{%- endif %}
+          {%- endif %}
+        </div>
+      </div>
+    </div>
+
+    <main id="main" class="paper-shell">
+      <nav class="outreach-breadcrumb" aria-label="Breadcrumb">
+        <a href="{{ (langPrefix + '/') | relTo(page.url) }}">{{ 'ホーム' if isJaPage else 'Home' }}</a>
+        <span aria-hidden="true">/</span>
+        <a href="{{ (langPrefix + '/outreach/#papers') | relTo(page.url) }}">Outreach</a>
+        <span aria-hidden="true">/</span>
+        <span>{{ '論文' if isJaPage else 'Papers' }}</span>
+      </nav>
+
+      <header class="paper-hero">
+        <div class="outreach-meta">
+          <span class="outreach-tag outreach-tag-accent">{{ venueBadge }}</span>
+          <time datetime="{{ dateStr }}">{{ dateStr }}</time>
+          {%- if subjects %}
+          <span>{{ subjects }}</span>
+          {%- endif %}
+        </div>
+        <h1 class="paper-title">{{ paperTitle }}</h1>
+        <p class="paper-authors">{{ site.author }}</p>
+
+        <div class="paper-actions">
+          {%- if arxivUrl %}
+          <a class="btn-paper btn-paper-primary" href="{{ arxivUrl }}" target="_blank" rel="noopener noreferrer">
+            arXiv:{{ arxivId }} ↗
+          </a>
+          {%- endif %}
+          {%- if zenodoUrl %}
+          <a class="btn-paper {% if not arxivUrl %}btn-paper-primary{% endif %}" href="{{ zenodoUrl }}" target="_blank" rel="noopener noreferrer">
+            Zenodo ({{ zenodoDoi }}) ↗
+          </a>
+          {%- endif %}
+        </div>
+      </header>
+
+      <div class="paper-body">
+{{ content | safe }}
+      </div>
+
+      {%- if bibtex %}
+      <section class="paper-section" id="citation">
+        <h2>{{ '引用情報（BibTeX）' if isJaPage else 'Citation (BibTeX)' }}</h2>
+        <div class="code-block-wrap paper-bibtex">
+          <button
+            type="button"
+            class="copy-btn"
+            data-copy-code
+            data-copied-label="{{ 'コピーしました' if isJaPage else 'Copied' }}"
+          >{{ 'BibTeX をコピー' if isJaPage else 'Copy BibTeX' }}</button>
+          <pre><code>{{ bibtex | trim }}</code></pre>
+        </div>
+      </section>
+      {%- endif %}
+    </main>
+
+    <footer class="footer-washi">
+      <div class="footer-inner">
+        <span>iroha1203.dev — AAT &amp; ArchSig · {{ site.author }} ({{ site.handle }})</span>
+        <span>
+          <a href="{{ (langPrefix + '/aat/') | relTo(page.url) }}">AAT Research</a> ·
+          <a href="{{ (langPrefix + '/archsig/') | relTo(page.url) }}">ArchSig</a> ·
+          <a href="{{ (langPrefix + '/outreach/') | relTo(page.url) }}">Outreach</a> ·
+          <a href="{{ (langPrefix + '/outreach/feed.xml') | relTo(page.url) }}">Atom</a>
+        </span>
+      </div>
+    </footer>
+  </body>
+</html>

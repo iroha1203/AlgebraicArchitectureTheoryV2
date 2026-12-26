@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 412" role="img" aria-label="ArchSig と TLA+（TLC）モデル検査連携シーケンス">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#1d3557"/>
+    </marker>
+    <marker id="arrow-seiji" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#1f7a6e"/>
+    </marker>
+    <marker id="arrow-shu" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#b83b2a"/>
+    </marker>
+    <marker id="arrow-muted" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#4e5358"/>
+    </marker>
+    <style>
+      .bg { fill: #fbf9f4; }
+      .box { fill: #ffffff; stroke: #1d3557; stroke-width: 1.5; rx: 4; }
+      .box-accent { fill: #edf2f7; stroke: #1d3557; stroke-width: 1.8; rx: 4; }
+      .box-seiji { fill: #ebf7f5; stroke: #1f7a6e; stroke-width: 1.6; rx: 4; }
+      .box-shu { fill: #fdf1ef; stroke: #b83b2a; stroke-width: 1.6; rx: 4; }
+      .box-yamabuki { fill: #fdf8eb; stroke: #9c6615; stroke-width: 1.6; rx: 4; }
+      .box-muted { fill: #ede8dc; stroke: #767c82; stroke-width: 1.4; rx: 4; }
+      .title { font-family: "Inter","Noto Sans JP",sans-serif; font-size: 13.5px; font-weight: 600; fill: #1a1c1e; }
+      .sub { font-family: "Inter","Noto Sans JP",sans-serif; font-size: 11.5px; fill: #4e5358; }
+      .edge-lbl { font-family: "IBM Plex Mono","Noto Sans JP",monospace; font-size: 11px; fill: #1d3557; font-weight: 500; }
+      .edge-seiji { fill: #1f7a6e; }
+      .edge-shu { fill: #b83b2a; }
+      .edge { fill: none; stroke: #1d3557; stroke-width: 1.6; marker-end: url(#arrow); }
+      .edge-s { fill: none; stroke: #1f7a6e; stroke-width: 1.6; marker-end: url(#arrow-seiji); }
+      .edge-r { fill: none; stroke: #b83b2a; stroke-width: 1.6; marker-end: url(#arrow-shu); }
+      .edge-dash { fill: none; stroke: #4e5358; stroke-width: 1.5; stroke-dasharray: 5 4; marker-end: url(#arrow-muted); }
+      .lifeline { stroke: #b8b3a8; stroke-width: 1.2; stroke-dasharray: 4 4; }
+    </style>
+  </defs>
+  <rect class="bg" x="0" y="0" width="880" height="412"/>
+  <rect class="box-accent" x="45" y="20" width="210" height="44"/>
+  <text class="title" x="150.0" y="46.0" text-anchor="middle">AIエージェント (SKILL)</text>
+  <rect class="box-seiji" x="335" y="20" width="210" height="44"/>
+  <text class="title" x="440.0" y="46.0" text-anchor="middle">ArchSig (統一 Law)</text>
+  <rect class="box-yamabuki" x="625" y="20" width="210" height="44"/>
+  <text class="title" x="730.0" y="46.0" text-anchor="middle">TLC (TLA+ 検査器)</text>
+  <line class="lifeline" x1="150" y1="64" x2="150" y2="390"/>
+  <line class="lifeline" x1="440" y1="64" x2="440" y2="390"/>
+  <line class="lifeline" x1="730" y1="64" x2="730" y2="390"/>
+  <path class="edge" d="M 150 104 L 440 104"/>
+  <text class="edge-lbl" x="295.0" y="96" text-anchor="middle">1. verify --all-words</text>
+  <path class="edge-dash" d="M 440 152 L 150 152"/>
+  <text class="edge-lbl" x="295.0" y="144" text-anchor="middle">2. [UNDETERMINED] + Next Actions: run_tla</text>
+  <path class="edge" d="M 150 200 L 440 200"/>
+  <text class="edge-lbl" x="295.0" y="192" text-anchor="middle">3. tla export (.tla / .cfg 自動生成)</text>
+  <path class="edge" d="M 150 248 L 730 248"/>
+  <text class="edge-lbl" x="440.0" y="240" text-anchor="middle">4. モデル検査を実行</text>
+  <path class="edge-dash" d="M 730 296 L 150 296"/>
+  <text class="edge-lbl" x="440.0" y="288" text-anchor="middle">5. 反例トレース (tlc-ce.log)</text>
+  <path class="edge" d="M 150 344 L 440 344"/>
+  <text class="edge-lbl" x="295.0" y="336" text-anchor="middle">6. tla ingest -&gt; verify (元 Law で独立再検証)</text>
+</svg>

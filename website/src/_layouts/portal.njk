@@ -2,6 +2,7 @@
 {%- set langCode = lang or ('ja' if isJaPage else 'en') -%}
 {%- set prefix = page.url | relprefix -%}
 {%- set altUrl = page.url | altLangUrl -%}
+{%- set hasAltPage = collections.pages | hasUrl(altUrl) -%}
 {%- set langPrefix = '/ja' if isJaPage else '' -%}
 {%- set layoutOgImage = site.ogImagePortal -%}
 <!doctype html>
@@ -9,11 +10,14 @@
   <head>
 {% include "head-common.njk" %}
     <link rel="stylesheet" href="{{ prefix }}assets/css/portal.css">
+{%- if extraCss %}
+    <link rel="stylesheet" href="{{ prefix }}assets/css/{{ extraCss }}">
+{%- endif %}
 {%- if page.url == '/' or page.url == '/ja/' %}
     {% include "jsonld-home.njk" %}
 {%- endif %}
   </head>
-  <body data-world="portal" class="surface-washi">
+  <body data-world="portal" class="{{ bodyClass or 'surface-washi' }}"{% if outreachMode %} data-outreach-mode="{{ outreachMode }}"{% endif %}>
     <a class="skip-link" href="#main">{{ '本文へスキップ' if isJaPage else 'Skip to content' }}</a>
 
     <div class="portal-bar">
@@ -26,11 +30,11 @@
         </a>
         <div class="lang-switch" aria-label="Language">
           {%- if isJaPage %}
-          <a href="{{ altUrl | relTo(page.url) }}">EN</a>
+          {%- if hasAltPage %}<a href="{{ altUrl | relTo(page.url) }}">EN</a>{%- else %}<span class="lang-disabled" aria-disabled="true">EN</span>{%- endif %}
           <span class="lang-active" aria-current="true">日本語</span>
           {%- else %}
           <span class="lang-active" aria-current="true">EN</span>
-          <a href="{{ altUrl | relTo(page.url) }}">日本語</a>
+          {%- if hasAltPage %}<a href="{{ altUrl | relTo(page.url) }}">日本語</a>{%- else %}<span class="lang-disabled" aria-disabled="true">日本語</span>{%- endif %}
           {%- endif %}
         </div>
       </div>
@@ -46,7 +50,8 @@
         <span>
           <a href="{{ (langPrefix + '/aat/') | relTo(page.url) }}">AAT Research</a> ·
           <a href="{{ (langPrefix + '/archsig/') | relTo(page.url) }}">ArchSig</a> ·
-          <a href="{{ (langPrefix + '/outreach/') | relTo(page.url) }}">Outreach</a>
+          <a href="{{ (langPrefix + '/outreach/') | relTo(page.url) }}">Outreach</a> ·
+          <a href="{{ (langPrefix + '/outreach/feed.xml') | relTo(page.url) }}">Atom</a>
         </span>
       </div>
     </footer>

@@ -2,6 +2,7 @@
 {%- set langCode = lang or ('ja' if isJaPage else 'en') -%}
 {%- set prefix = page.url | relprefix -%}
 {%- set altUrl = page.url | altLangUrl -%}
+{%- set hasAltPage = collections.pages | hasUrl(altUrl) -%}
 {%- set enUrl = altUrl if isJaPage else page.url -%}
 {%- set jaUrl = page.url if isJaPage else altUrl -%}
     <meta charset="utf-8">
@@ -9,22 +10,28 @@
     <meta name="description" content="{{ description }}">
     <title>{{ title }}</title>
     <meta property="og:site_name" content="{{ site.name }}">
-    <meta property="og:type" content="{{ 'website' if (page.url == '/' or page.url == '/ja/') else 'article' }}">
+    <meta property="og:type" content="{{ 'website' if (page.url == '/' or page.url == '/ja/' or page.url == '/outreach/' or page.url == '/ja/outreach/') else 'article' }}">
     <meta property="og:title" content="{{ title }}">
     <meta property="og:description" content="{{ ogDescription or description }}">
     <meta property="og:url" content="{{ site.url }}{{ page.url }}">
-{%- set resolvedOgImage = ogImage or layoutOgImage or site.ogImage %}
+{%- set resolvedOgImage = ogImage or cover or layoutOgImage or site.ogImage %}
     <meta property="og:image" content="{{ site.url }}{{ resolvedOgImage }}">
-    <meta property="og:image:width" content="1200">
-    <meta property="og:image:height" content="630">
+    <meta property="og:image:width" content="{{ ogImageWidth or 1200 }}">
+    <meta property="og:image:height" content="{{ ogImageHeight or 630 }}">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="{{ title }}">
     <meta name="twitter:description" content="{{ twitterDescription or ogDescription or description }}">
     <meta name="twitter:image" content="{{ site.url }}{{ resolvedOgImage }}">
     <link rel="canonical" href="{{ site.url }}{{ page.url }}">
+{%- if hasAltPage %}
     <link rel="alternate" hreflang="en" href="{{ site.url }}{{ enUrl }}">
     <link rel="alternate" hreflang="ja" href="{{ site.url }}{{ jaUrl }}">
     <link rel="alternate" hreflang="x-default" href="{{ site.url }}{{ enUrl }}">
+{%- else %}
+    <link rel="alternate" hreflang="{{ langCode }}" href="{{ site.url }}{{ page.url }}">
+    <link rel="alternate" hreflang="x-default" href="{{ site.url }}{{ page.url }}">
+{%- endif %}
+    <link rel="alternate" type="application/atom+xml" title="{{ 'AAT Research & ArchSig — 日本語ブログ' if isJaPage else 'AAT Research & ArchSig — Blog (EN)' }}" href="{{ site.url }}{{ '/ja/outreach/feed.xml' if isJaPage else '/outreach/feed.xml' }}">
     <link rel="icon" href="{{ prefix }}assets/favicon-32.png" sizes="32x32" type="image/png">
     <link rel="icon" href="{{ prefix }}assets/favicon-16.png" sizes="16x16" type="image/png">
     <link rel="preconnect" href="https://fonts.googleapis.com">

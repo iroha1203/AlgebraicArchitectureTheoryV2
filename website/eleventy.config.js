@@ -196,8 +196,14 @@ module.exports = function (eleventyConfig) {
       if ((token.tag === "h2" || token.tag === "h3") && !token.attrGet("id")) {
         const next = tokens[idx + 1];
         if (next && next.content) {
-          const id = slugify(next.content);
-          if (id) token.attrSet("id", id);
+          const baseId = slugify(next.content);
+          if (baseId) {
+            if (!env._headingSlugs) env._headingSlugs = new Map();
+            const count = env._headingSlugs.get(baseId) || 0;
+            env._headingSlugs.set(baseId, count + 1);
+            const id = count === 0 ? baseId : `${baseId}-${count + 1}`;
+            token.attrSet("id", id);
+          }
         }
       }
       return defaultHeadingOpen(tokens, idx, options, env, self);
@@ -252,6 +258,130 @@ module.exports = function (eleventyConfig) {
       next: idx < flat.length - 1 ? flat[idx + 1] : null,
     };
   });
+
+  // Check whether a URL exists in a collection (prevents 404 hreflang / language toggle links).
+  eleventyConfig.addFilter("hasUrl", (items, targetUrl) => {
+    if (!items || !targetUrl) return false;
+    return items.some((p) => p.url === targetUrl);
+  });
+
+  // Format Date or YYYY-MM-DD string as ISO date (YYYY-MM-DD).
+  eleventyConfig.addFilter("isoDate", (value) => {
+    if (!value) return "";
+    if (typeof value === "string") {
+      const m = value.match(/^(\d{4}-\d{2}-\d{2})/);
+      if (m) return m[1];
+    }
+    const d = value instanceof Date ? value : new Date(value);
+    if (Number.isNaN(d.getTime())) return "";
+    return d.toISOString().slice(0, 10);
+  });
+
+  // Format Date or YYYY-MM-DD string as RFC 3339 timestamp for Atom / JSON-LD.
+  eleventyConfig.addFilter("rfc3339Date", (value) => {
+    const iso = typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)
+      ? `${value}T00:00:00Z`
+      : null;
+    if (iso) return iso;
+    const d = value instanceof Date ? value : new Date(value);
+    if (Number.isNaN(d.getTime())) return "";
+    return d.toISOString().replace(/\.\d{3}Z$/, "Z");
+  });
+
+  // Safe JSON string literal for JSON-LD templates.
+  eleventyConfig.addFilter("json", (value) => JSON.stringify(value ?? ""));
+
+  // Safe XML text escaping for Atom feeds.
+  eleventyConfig.addFilter("xmlEscape", (value) =>
+    String(value ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&apos;")
+  );
+
+  // Resolve paper objects from an array of paper slugs.
+  eleventyConfig.addFilter("papersBySlugs", (papers, slugs) => {
+    if (!papers || !Array.isArray(slugs) || slugs.length === 0) return [];
+    return slugs
+      .map((s) => papers.find((p) => p.data.paperSlug === s))
+      .filter(Boolean);
+  });
+
+  // Compute prev/next navigation within a blog series (ordered by seriesOrder ascending).
+  eleventyConfig.addFilter("seriesPrevNext", (posts, seriesId, currentUrl) => {
+    if (!posts || !seriesId) return { prev: null, next: null, items: [] };
+    const items = posts
+      .filter((p) => p.data.series === seriesId)
+      .sort((a, b) => (a.data.seriesOrder ?? 999) - (b.data.seriesOrder ?? 999));
+    const idx = items.findIndex((p) => p.url === currentUrl);
+    if (idx === -1) return { prev: null, next: null, items };
+    return {
+      prev: idx > 0 ? items[idx - 1] : null,
+      next: idx < items.length - 1 ? items[idx + 1] : null,
+      items,
+    };
+  });
+
+  // Estimate reading time in minutes (EN: ~220 wpm, JA: ~500 chars/min).
+  eleventyConfig.addFilter("readingTime", (content, isJa) => {
+    const plain = String(content || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+    if (!plain) return 1;
+    if (isJa) {
+      const chars = plain.replace(/\s/g, "").length;
+      return Math.max(1, Math.round(chars / 550));
+    }
+    const words = plain.split(" ").filter(Boolean).length;
+    return Math.max(1, Math.round(words / 220));
+  });
+
+  // Return adjacent (newer/older) posts in a chronological collection.
+  eleventyConfig.addFilter("adjacentPosts", (posts, currentUrl) => {
+    if (!posts || !currentUrl) return { prev: null, next: null };
+    const idx = posts.findIndex((p) => p.url === currentUrl);
+    if (idx === -1) return { prev: null, next: null };
+    return {
+      next: idx > 0 ? posts[idx - 1] : null,
+      prev: idx < posts.length - 1 ? posts[idx + 1] : null,
+    };
+  });
+
+  // Sort helper for dated content (newest first, then seriesOrder descending).
+  const sortByDateDesc = (a, b) => {
+    const da = String(a.data.dateStr || (a.date instanceof Date ? a.date.toISOString().slice(0, 10) : a.data.date || ""));
+    const db = String(b.data.dateStr || (b.date instanceof Date ? b.date.toISOString().slice(0, 10) : b.data.date || ""));
+    if (db !== da) return db.localeCompare(da);
+    return (b.data.seriesOrder ?? 0) - (a.data.seriesOrder ?? 0);
+  };
+
+  // Blog collections (EN / JA).
+  eleventyConfig.addCollection("blogEn", (api) =>
+    api
+      .getFilteredByGlob("src/outreach/blog/*/index.md")
+      .filter((p) => !p.data.eleventyExcludeFromCollections)
+      .sort(sortByDateDesc)
+  );
+  eleventyConfig.addCollection("blogJa", (api) =>
+    api
+      .getFilteredByGlob("src/ja/outreach/blog/*/index.md")
+      .filter((p) => !p.data.eleventyExcludeFromCollections)
+      .sort(sortByDateDesc)
+  );
+
+  // Paper collections (EN / JA).
+  eleventyConfig.addCollection("papersEn", (api) =>
+    api
+      .getFilteredByGlob("src/outreach/papers/*/index.md")
+      .filter((p) => !p.data.eleventyExcludeFromCollections)
+      .sort(sortByDateDesc)
+  );
+  eleventyConfig.addCollection("papersJa", (api) =>
+    api
+      .getFilteredByGlob("src/ja/outreach/papers/*/index.md")
+      .filter((p) => !p.data.eleventyExcludeFromCollections)
+      .sort(sortByDateDesc)
+  );
 
   // All public pages (.html and .md) sorted by front matter `order`.
   eleventyConfig.addCollection("pages", (api) =>

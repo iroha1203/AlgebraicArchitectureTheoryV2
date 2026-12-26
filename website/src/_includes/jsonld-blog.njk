@@ -1,0 +1,70 @@
+{%- set resolvedImg = ogImage or cover or site.ogImagePortal -%}
+{%- set publishedIso = (dateStr or page.date) | isoDate -%}
+{%- set modifiedIso = (updated or dateStr or page.date) | isoDate -%}
+{%- set homeUrl = (site.url + '/ja/') if isJaPage else (site.url + '/') -%}
+{%- set outreachUrl = (site.url + '/ja/outreach/') if isJaPage else (site.url + '/outreach/') -%}
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "BlogPosting",
+      "@id": {{ (site.url + page.url + "#article") | json | safe }},
+      "headline": {{ (articleTitle or title) | json | safe }},
+      "description": {{ description | json | safe }},
+      "image": {{ (site.url + resolvedImg) | json | safe }},
+      "datePublished": {{ publishedIso | json | safe }},
+      "dateModified": {{ modifiedIso | json | safe }},
+      "inLanguage": {{ langCode | json | safe }},
+      "author": {
+        "@type": "Person",
+        "@id": "https://iroha1203.dev/#person",
+        "name": {{ site.author | json | safe }},
+        "alternateName": "iroha1203",
+        "url": "https://iroha1203.dev/",
+        "identifier": {
+          "@type": "PropertyValue",
+          "propertyID": "ORCID",
+          "value": {{ site.orcid | json | safe }}
+        },
+        "sameAs": [
+          "https://orcid.org/{{ site.orcid }}",
+          "{{ site.github }}"
+        ]
+      },
+      "publisher": {
+        "@type": "Person",
+        "@id": "https://iroha1203.dev/#person",
+        "name": {{ site.author | json | safe }}
+      },
+      "mainEntityOfPage": {
+        "@type": "WebPage",
+        "@id": {{ (site.url + page.url) | json | safe }}
+      }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": {{ ('ホーム' if isJaPage else 'Home') | json | safe }},
+          "item": {{ homeUrl | json | safe }}
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Outreach",
+          "item": {{ outreachUrl | json | safe }}
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": {{ (articleTitle or title) | json | safe }},
+          "item": {{ (site.url + page.url) | json | safe }}
+        }
+      ]
+    }
+  ]
+}
+</script>
