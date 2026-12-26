@@ -4258,3 +4258,277 @@ archmap M using S {
 
     Ok(())
 }
+
+/// R14 敵対的監査の回帰テスト（M1: 基底欠測時の同一主体上 `fiber_unseparated` 非隠蔽［次元 1・2］、
+/// M2: 候補プール内の評価不能 view が確定反例を潰さない耐性、M3: 次元 3 の一部ブランチ欠測時の確定反例非隠蔽、
+/// M4: `Ref` 経由の別エンティティ `expose` 保持による正当観測の `Established` 判定）。
+#[test]
+fn r14_audit_regressions_m1_m2_m3_m4() -> TRes {
+    // --- R14 M1: 基底スナップショット欠測下での同一主体上 fiber_unseparated 非隠蔽（次元 1 & 次元 2） ---
+    {
+        let ws = TempWs::new("r14_m1_base_missing_same_subject_non_hiding")?;
+        ws.write("src/acc.rs", "pub struct Account;\n")?;
+        ws.setup_ws(
+            r#"
+schema S version 1 {
+  entity Account "a" {
+    balance: Z "b";
+    tag: Z "t";
+  }
+}
+"#,
+            r#"
+law L using S {
+  invariant required non_neg(a: Account) { a.balance >= 0 }
+  expose tag_only(a: Account) { reads a.tag; }
+  operation withdraw(a: Account) when a.balance >= 10 {
+    a.balance' = a.balance - 10;
+  }
+}
+"#,
+            r#"
+archmap M using S {
+  origin src observed via static_analysis @ "src/acc.rs:1-1";
+  snapshot v1 by src {
+    subject a1: Account { balance = missing; tag = 1; }
+  }
+}
+"#,
+        )?;
+
+        let out = cli(
+            &ws,
+            &[
+                "plan-obs",
+                "--coverage",
+                "--snapshot",
+                "v1",
+                "--expose",
+                "L.tag_only",
+                "--no-cache",
+            ],
+        );
+        assert_eq!(
+            out.exit_code, 1,
+            "R14 M1: missing base balance must not hide confirmed fiber_unseparated on a1 (exit 1): {}",
+            out.stdout
+        );
+        let env = parse_env(&out)?;
+        assert_eq!(env.verdict, Verdict::Refuted);
+        assert!(
+            env.candidates
+                .iter()
+                .any(|c| c.label.contains("a1.balance")),
+            "R14 M1: must recommend a1.balance: {:?}",
+            env.candidates
+        );
+        assert!(
+            env.missing_slots
+                .iter()
+                .any(|m| m.subject == "a1" && m.field == "balance"),
+            "R14 M1: must also report missing slot a1.balance alongside Refuted: {:?}",
+            env.missing_slots
+        );
+        let dims: BTreeSet<&str> = env
+            .findings
+            .iter()
+            .filter_map(|f| jget(&f.detail, "dimension").and_then(jstr))
+            .collect();
+        assert!(
+            dims.contains("invariant") && dims.contains("operation_guard"),
+            "R14 M1: both invariant and operation_guard must detect fiber_unseparated: {:?}",
+            env.findings
+        );
+    }
+
+    // --- R14 M2: 候補プール内の評価不能 view (`a.items[a.balance]`) が確定反例を中断・隠蔽しない ---
+    {
+        let ws = TempWs::new("r14_m2_unevaluable_pool_view_skip")?;
+        ws.write("src/acc.rs", "pub struct Account;\n")?;
+        ws.setup_ws(
+            r#"
+schema S version 1 {
+  entity Account "a" {
+    balance: Z "b";
+    tag: Z "t";
+    items: List<Z> "items";
+  }
+}
+"#,
+            r#"
+law L using S {
+  invariant required non_neg(a: Account) { a.balance >= 0 }
+  expose tag_only(a: Account) { reads a.tag; }
+  view probe_item(a: Account): Z observe_cost 1 = a.items[a.balance];
+}
+"#,
+            r#"
+archmap M using S {
+  origin src observed via static_analysis @ "src/acc.rs:1-1";
+  snapshot v1 by src {
+    subject z1: Account { balance = 0; tag = 1; items = [42]; }
+  }
+}
+"#,
+        )?;
+
+        let out = cli(
+            &ws,
+            &[
+                "plan-obs",
+                "--coverage",
+                "--snapshot",
+                "v1",
+                "--expose",
+                "L.tag_only",
+                "--no-cache",
+            ],
+        );
+        assert_eq!(
+            out.exit_code, 1,
+            "R14 M2: unevaluable pool view must be skipped without hiding Refuted (exit 1): {}",
+            out.stdout
+        );
+        let env = parse_env(&out)?;
+        assert_eq!(env.verdict, Verdict::Refuted);
+        assert!(
+            env.candidates
+                .iter()
+                .any(|c| c.label.contains("z1.balance")),
+            "R14 M2: must fall back to z1.balance recommendation: {:?}",
+            env.candidates
+        );
+    }
+
+    // --- R14 M3: 次元 3 (`fault_hypothesis`) の一部ブランチ欠測時に確定反例対を隠蔽しない ---
+    {
+        let ws = TempWs::new("r14_m3_interp_partial_missing_non_hiding")?;
+        ws.write("src/acc.rs", "pub struct Account;\n")?;
+        ws.setup_ws(
+            r#"
+schema S version 1 {
+  entity Account "a" {
+    balance: Z "b";
+    tag: Z "t";
+  }
+}
+"#,
+            r#"
+law L using S {
+  invariant required non_neg(a: Account) { a.balance >= 0 }
+  expose tag_only(a: Account) { reads a.tag; }
+}
+"#,
+            r#"
+archmap M using S {
+  origin src observed via static_analysis @ "src/acc.rs:1-1";
+  snapshot v1 by src {
+    subject a1: Account { balance = 10; tag = missing; }
+  }
+  interpretation faults on v1 {
+    branch ok by src {
+      a1.balance = 10;
+      a1.tag = 1;
+    }
+    branch bug by src {
+      a1.balance = -5;
+      a1.tag = 1;
+    }
+    branch unknown by src {
+      a1.balance = 20;
+    }
+  }
+}
+"#,
+        )?;
+
+        let out = cli(
+            &ws,
+            &[
+                "plan-obs",
+                "--coverage",
+                "--interpretation",
+                "faults",
+                "--expose",
+                "L.tag_only",
+                "--target",
+                "L.non_neg",
+                "--no-cache",
+            ],
+        );
+        assert_eq!(
+            out.exit_code, 1,
+            "R14 M3: missing tag on branch `unknown` must not hide confirmed ok vs bug fiber_unseparated (exit 1): {}",
+            out.stdout
+        );
+        let env = parse_env(&out)?;
+        assert_eq!(env.verdict, Verdict::Refuted);
+        assert!(
+            env.findings.iter().any(|f| {
+                jget(&f.detail, "dimension").and_then(jstr) == Some("fault_hypothesis")
+                    && jget(&f.detail, "gap_kind").and_then(jstr) == Some("fiber_unseparated")
+            }),
+            "R14 M3: fault_hypothesis must report fiber_unseparated: {:?}",
+            env.findings
+        );
+        assert!(
+            env.missing_slots
+                .iter()
+                .any(|m| m.subject == "a1" && m.field == "tag"),
+            "R14 M3: missing slot a1.tag from branch `unknown` must coexist: {:?}",
+            env.missing_slots
+        );
+    }
+
+    // --- R14 M4: `Ref` 経由の別エンティティ `expose` (`OrderAccBal`) で `Account.non_neg` が Established ---
+    {
+        let ws = TempWs::new("r14_m4_cross_entity_ref_expose_kept")?;
+        ws.write("src/shop.rs", "pub struct Shop;\n")?;
+        ws.setup_ws(
+            r#"
+schema S version 1 {
+  entity Account "a" { balance: Z "b"; }
+  entity Order "o" { acc: Ref<Account> "r"; amount: Z "amt"; }
+}
+"#,
+            r#"
+law L using S {
+  invariant required non_neg(a: Account) { a.balance >= 0 }
+  expose order_acc_bal(o: Order) { reads o.acc.balance; }
+}
+"#,
+            r#"
+archmap M using S {
+  origin src observed via static_analysis @ "src/shop.rs:1-1";
+  snapshot v1 by src {
+    subject a1: Account { balance = 10; }
+    subject o1: Order { acc = @v1/a1; amount = 5; }
+  }
+}
+"#,
+        )?;
+
+        let out = cli(
+            &ws,
+            &[
+                "plan-obs",
+                "--coverage",
+                "--snapshot",
+                "v1",
+                "--expose",
+                "L.order_acc_bal",
+                "--target",
+                "L.non_neg",
+                "--no-cache",
+            ],
+        );
+        assert_eq!(
+            out.exit_code, 0,
+            "R14 M4: cross-entity Ref expose L.order_acc_bal must separate a1.balance and yield Established (exit 0): {}",
+            out.stdout
+        );
+        assert_eq!(parse_env(&out)?.verdict, Verdict::Established);
+    }
+
+    Ok(())
+}

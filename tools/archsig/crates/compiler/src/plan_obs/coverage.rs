@@ -422,7 +422,6 @@ pub(crate) fn run_plan_obs_coverage(
                     } => {
                         missing_slots.extend(ms);
                         any_unobserved = true;
-                        continue;
                     }
                 }
             }
@@ -439,8 +438,13 @@ pub(crate) fn run_plan_obs_coverage(
                 continue;
             }
 
-            let active_for_ent =
-                filter_conditions_for_candidates(&active_conditions, &pass_cands, &fail_cands);
+            let active_for_ent = filter_conditions_for_candidates(
+                &snap_id,
+                snap,
+                &active_conditions,
+                &pass_cands,
+                &fail_cands,
+            );
             let split = match find_unseparated_pair(
                 ctx,
                 &snap_id,
@@ -472,8 +476,13 @@ pub(crate) fn run_plan_obs_coverage(
                     any_unobserved = true;
                 }
                 FiberCheckOutcome::Unseparated(p_id, f_id, obs_disp) => {
-                    let pool_for_ent =
-                        filter_conditions_for_candidates(&candidate_pool, &pass_cands, &fail_cands);
+                    let pool_for_ent = filter_conditions_for_candidates(
+                        &snap_id,
+                        snap,
+                        &candidate_pool,
+                        &pass_cands,
+                        &fail_cands,
+                    );
                     let best_add = match find_min_cost_separating_addition(
                         ctx,
                         &snap_id,
@@ -680,7 +689,6 @@ pub(crate) fn run_plan_obs_coverage(
                 Ok(GuardEval::Missing(ms)) => {
                     missing_slots.extend(ms);
                     any_unobserved = true;
-                    continue;
                 }
                 Err(e) => {
                     return handle_eval_error(
@@ -710,8 +718,13 @@ pub(crate) fn run_plan_obs_coverage(
                 continue;
             }
 
-            let active_for_ent =
-                filter_conditions_for_candidates(&active_conditions, &pass_cands, &reject_cands);
+            let active_for_ent = filter_conditions_for_candidates(
+                &snap_id,
+                snap,
+                &active_conditions,
+                &pass_cands,
+                &reject_cands,
+            );
             let split = match find_unseparated_pair(
                 ctx,
                 &snap_id,
@@ -744,6 +757,8 @@ pub(crate) fn run_plan_obs_coverage(
                 }
                 FiberCheckOutcome::Unseparated(p_id, r_id, obs_disp) => {
                     let pool_for_ent = filter_conditions_for_candidates(
+                        &snap_id,
+                        snap,
                         &candidate_pool,
                         &pass_cands,
                         &reject_cands,
@@ -928,101 +943,63 @@ pub(crate) fn run_plan_obs_coverage(
             });
             continue;
         }
-        let (states, state_missing) = match build_candidate_goal_states(
-            ctx,
-            &snap_id,
-            &branch_cands,
-            &target_invs,
-            goal,
-            change_decl,
-            false,
-        ) {
-            Ok(v) => v,
-            Err(GoalEvalStop::Undetermined {
-                detail,
-                missing_slots: ms,
-                limit_info: None,
-                ..
-            }) => {
-                let status = if !ms.is_empty() {
-                    "unobserved"
-                } else {
-                    "untested_boundary"
-                };
-                missing_slots.extend(ms);
-                items.push(CoverageItem {
-                    dimension: "fault_hypothesis",
-                    target: interp.id.clone(),
-                    status,
-                    detail,
-                    recommended_addition: None,
-                });
-                continue;
-            }
-            Err(stop) => {
-                return handle_goal_stop(
-                    ctx,
-                    cache_key,
-                    canonical_args,
-                    &snap_id,
-                    vec![BackendKind::BasicEval, BackendKind::CheckFibers],
-                    ProofScopeKind::BoundedModelCheck,
-                    inputs_doc,
-                    stop,
-                );
-            }
-        };
-        if !state_missing.is_empty() {
-            missing_slots.extend(state_missing);
-            items.push(CoverageItem {
-                dimension: "fault_hypothesis",
-                target: interp.id.clone(),
-                status: "unobserved",
-                detail: format!(
-                    "interpretation `{}` depends on unobserved slot(s)",
-                    interp.id
-                ),
-                recommended_addition: None,
-            });
-            continue;
-        }
+        // 各ブランチを個別に目標状態評価し、一部ブランチの欠測や非中断評価不能で他ブランチ対の確定反例が隠蔽されないようにする
+        let mut det_cands: Vec<GoalCandidate> = Vec::new();
+        let mut det_states: Vec<crate::plan_obs::goal::CandidateGoalState> = Vec::new();
+        let mut has_branch_missing = false;
+        let mut first_branch_untested: Option<String> = None;
 
-        // 現在の観測条件集合での同時観測ファイバーを計算
-        let all_idx: Vec<usize> = (0..branch_cands.len()).collect();
-        let active_split = if active_conditions.is_empty() {
-            check_fiber_goal(goal, &all_idx, &branch_cands, &states, "<no_observations>").err()
-        } else {
-            let (act_reports, act_missing) = match evaluate_conditions_for_goal(
+        for br_cand in branch_cands {
+            match build_candidate_goal_states(
                 ctx,
                 &snap_id,
-                snap,
-                &branch_cands,
-                &states,
-                &active_conditions,
+                std::slice::from_ref(&br_cand),
+                &target_invs,
                 goal,
+                change_decl,
+                false,
             ) {
-                Ok(v) => v,
-                Err(GoalEvalStop::Undetermined {
-                    detail,
-                    missing_slots: ms,
-                    limit_info: None,
-                    ..
-                }) => {
-                    let status = if !ms.is_empty() {
-                        "unobserved"
-                    } else {
-                        "untested_boundary"
-                    };
-                    missing_slots.extend(ms);
-                    items.push(CoverageItem {
-                        dimension: "fault_hypothesis",
-                        target: interp.id.clone(),
-                        status,
-                        detail,
-                        recommended_addition: None,
-                    });
-                    continue;
+                Ok((mut one_states, ms)) => {
+                    if !ms.is_empty() {
+                        missing_slots.extend(ms);
+                        has_branch_missing = true;
+                    } else if let Some(st) = one_states.pop() {
+                        det_cands.push(br_cand);
+                        det_states.push(st);
+                    }
                 }
+                Err(stop) if !is_hard_goal_stop(&stop) => match stop {
+                    GoalEvalStop::Undetermined {
+                        detail,
+                        missing_slots: ms,
+                        ..
+                    } => {
+                        if !ms.is_empty() {
+                            missing_slots.extend(ms);
+                            has_branch_missing = true;
+                        } else if first_branch_untested.is_none() {
+                            first_branch_untested = Some(detail);
+                        }
+                    }
+                    GoalEvalStop::Eval(e) => {
+                        if let archsig_eval::EvalError::Undetermined {
+                            missing_slots: ms,
+                            detail,
+                            ..
+                        } = e
+                        {
+                            if !ms.is_empty() {
+                                missing_slots.extend(ms);
+                                has_branch_missing = true;
+                            } else if first_branch_untested.is_none() {
+                                first_branch_untested = Some(detail);
+                            }
+                        } else if first_branch_untested.is_none() {
+                            first_branch_untested = Some(e.to_string());
+                        }
+                    }
+                    GoalEvalStop::Fatal(_) => {}
+                },
                 Err(stop) => {
                     return handle_goal_stop(
                         ctx,
@@ -1035,28 +1012,68 @@ pub(crate) fn run_plan_obs_coverage(
                         stop,
                     );
                 }
-            };
-            if !act_missing.is_empty() {
-                missing_slots.extend(act_missing);
-                items.push(CoverageItem {
-                    dimension: "fault_hypothesis",
-                    target: interp.id.clone(),
-                    status: "unobserved",
-                    detail: format!(
-                        "active observation(s) on `{}` depend on unobserved slot(s)",
-                        interp.id
-                    ),
-                    recommended_addition: None,
-                });
-                continue;
             }
-            let effective_report = if active_conditions.len() >= 2 {
-                act_reports.iter().find(|r| r.is_combined)
-            } else {
-                act_reports.first()
-            };
-            effective_report.and_then(|r| r.counterexample_pairs.first().cloned())
-        };
+        }
+
+        // 目標状態が確定したブランチについて現在の観測条件集合での同時観測ファイバーを個別計算
+        let active_refs: Vec<&GoalCondition<'_>> = active_conditions.iter().collect();
+        let mut obs_cands: Vec<GoalCandidate> = Vec::new();
+        let mut obs_states: Vec<crate::plan_obs::goal::CandidateGoalState> = Vec::new();
+        let mut fibers: BTreeMap<String, Vec<usize>> = BTreeMap::new();
+        for (cand, state) in det_cands.into_iter().zip(det_states.into_iter()) {
+            let mut local_ms = BTreeSet::new();
+            match eval_tuple_key(ctx, &snap_id, snap, &cand, &active_refs, &mut local_ms) {
+                Ok(Some(obs_key)) => {
+                    let idx = obs_cands.len();
+                    obs_cands.push(cand);
+                    obs_states.push(state);
+                    fibers.entry(obs_key).or_default().push(idx);
+                }
+                Ok(None) => {
+                    missing_slots.extend(local_ms);
+                    has_branch_missing = true;
+                }
+                Err(e) if !is_hard_eval_error(&e) => {
+                    if let archsig_eval::EvalError::Undetermined {
+                        missing_slots: ms,
+                        detail,
+                        ..
+                    } = e
+                    {
+                        if !ms.is_empty() {
+                            missing_slots.extend(ms);
+                            has_branch_missing = true;
+                        } else if first_branch_untested.is_none() {
+                            first_branch_untested = Some(detail);
+                        }
+                    } else if first_branch_untested.is_none() {
+                        first_branch_untested = Some(e.to_string());
+                    }
+                }
+                Err(e) => {
+                    return handle_eval_error(
+                        ctx,
+                        EvalErrorHandleArgs {
+                            command: "plan-obs",
+                            canonical_args,
+                            cache_key: Some(cache_key),
+                            snap_id: Some(&snap_id),
+                            backends_used: vec![BackendKind::BasicEval, BackendKind::CheckFibers],
+                            inputs_doc,
+                        },
+                        e,
+                    );
+                }
+            }
+        }
+
+        let mut active_split = None;
+        for (obs_key, f_idxs) in &fibers {
+            if let Err(cx) = check_fiber_goal(goal, f_idxs, &obs_cands, &obs_states, obs_key) {
+                active_split = Some(cx);
+                break;
+            }
+        }
 
         if let Some(cx) = active_split {
             // 現在観測集合 `active_conditions` に 1 条件 `extra` を追加した結合観測で goal を満たす最小費用追加条件を探索
@@ -1075,12 +1092,13 @@ pub(crate) fn run_plan_obs_coverage(
                     ctx,
                     &snap_id,
                     snap,
-                    &branch_cands,
-                    &states,
+                    &obs_cands,
+                    &obs_states,
                     &combined,
                     goal,
                 ) {
                     Ok(v) => v,
+                    Err(stop) if !is_hard_goal_stop(&stop) => continue,
                     Err(stop) => {
                         return handle_goal_stop(
                             ctx,
@@ -1111,16 +1129,22 @@ pub(crate) fn run_plan_obs_coverage(
                 }
             }
             if best_add.is_none() {
-                let (pool_reports, _) = match evaluate_conditions_for_goal(
+                match evaluate_conditions_for_goal(
                     ctx,
                     &snap_id,
                     snap,
-                    &branch_cands,
-                    &states,
+                    &obs_cands,
+                    &obs_states,
                     &candidate_pool,
                     goal,
                 ) {
-                    Ok(v) => v,
+                    Ok((pool_reports, _)) => {
+                        let best_list = select_min_cost_satisfying(&pool_reports);
+                        best_add = best_list
+                            .first()
+                            .map(|r| (r.condition.clone(), r.observation_cost.clone()));
+                    }
+                    Err(stop) if !is_hard_goal_stop(&stop) => {}
                     Err(stop) => {
                         return handle_goal_stop(
                             ctx,
@@ -1133,18 +1157,15 @@ pub(crate) fn run_plan_obs_coverage(
                             stop,
                         );
                     }
-                };
-                let best_list = select_min_cost_satisfying(&pool_reports);
-                best_add = best_list
-                    .first()
-                    .map(|r| (r.condition.clone(), r.observation_cost.clone()));
+                }
             }
             if let Some((ref cond_name, ref cost)) = best_add {
-                rec_additions
+                let entry = rec_additions
                     .entry(cond_name.clone())
-                    .or_insert_with(|| (cost.clone(), Vec::new()))
-                    .1
-                    .push(interp.id.clone());
+                    .or_insert_with(|| (cost.clone(), Vec::new()));
+                if !entry.1.contains(&interp.id) {
+                    entry.1.push(interp.id.clone());
+                }
             }
             items.push(CoverageItem {
                 dimension: "fault_hypothesis",
@@ -1161,6 +1182,25 @@ pub(crate) fn run_plan_obs_coverage(
                 ),
                 recommended_addition: best_add,
             });
+        } else if has_branch_missing {
+            items.push(CoverageItem {
+                dimension: "fault_hypothesis",
+                target: interp.id.clone(),
+                status: "unobserved",
+                detail: format!(
+                    "interpretation `{}` depends on unobserved slot(s)",
+                    interp.id
+                ),
+                recommended_addition: None,
+            });
+        } else if let Some(untested_detail) = first_branch_untested {
+            items.push(CoverageItem {
+                dimension: "fault_hypothesis",
+                target: interp.id.clone(),
+                status: "untested_boundary",
+                detail: untested_detail,
+                recommended_addition: None,
+            });
         } else {
             items.push(CoverageItem {
                 dimension: "fault_hypothesis",
@@ -1169,7 +1209,7 @@ pub(crate) fn run_plan_obs_coverage(
                 detail: format!(
                     "current observation set satisfies `--goal {}` across all {} branch(es) of `{}`",
                     goal.as_str(),
-                    branch_cands.len(),
+                    obs_cands.len(),
                     interp.id
                 ),
                 recommended_addition: None,
@@ -1929,7 +1969,59 @@ fn find_unmutated_support_fields(
     missing
 }
 
+fn is_hard_eval_error(e: &archsig_eval::EvalError) -> bool {
+    matches!(
+        e,
+        archsig_eval::EvalError::Interrupted { .. }
+            | archsig_eval::EvalError::Undetermined {
+                limit_info: Some(_),
+                ..
+            }
+    )
+}
+
+fn is_hard_goal_stop(stop: &GoalEvalStop) -> bool {
+    match stop {
+        GoalEvalStop::Fatal(_) => true,
+        GoalEvalStop::Undetermined { limit_info, .. } => limit_info.is_some(),
+        GoalEvalStop::Eval(e) => is_hard_eval_error(e),
+    }
+}
+
+fn collect_referenced_subjects(
+    val: &archsig_ir::model::IrValue,
+    snap_id: &str,
+    out: &mut BTreeSet<String>,
+) {
+    match val {
+        archsig_ir::model::IrValue::SelfSubjectRef(s) => {
+            out.insert(s.clone());
+        }
+        archsig_ir::model::IrValue::SubjectRef { snapshot, subject } if snapshot == snap_id => {
+            out.insert(subject.clone());
+        }
+        archsig_ir::model::IrValue::Some(inner) => collect_referenced_subjects(inner, snap_id, out),
+        archsig_ir::model::IrValue::Tuple(vs)
+        | archsig_ir::model::IrValue::List(vs)
+        | archsig_ir::model::IrValue::Set(vs)
+        | archsig_ir::model::IrValue::Ctor { args: vs, .. } => {
+            for v in vs {
+                collect_referenced_subjects(v, snap_id, out);
+            }
+        }
+        archsig_ir::model::IrValue::Map(entries) => {
+            for (k, v) in entries {
+                collect_referenced_subjects(k, snap_id, out);
+                collect_referenced_subjects(v, snap_id, out);
+            }
+        }
+        _ => {}
+    }
+}
+
 fn filter_conditions_for_candidates<'a>(
+    snap_id: &str,
+    snap: &IrSnapshot,
     conds: &'a [GoalCondition<'a>],
     cands_a: &[GoalCandidate],
     cands_b: &[GoalCandidate],
@@ -1948,14 +2040,64 @@ fn filter_conditions_for_candidates<'a>(
     if target_sids.is_empty() {
         return conds.iter().collect();
     }
+    let target_types: BTreeSet<&str> = target_sids
+        .iter()
+        .filter_map(|sid| snap.subjects.get(*sid).map(|s| s.type_qname.as_str()))
+        .collect();
+
+    // `target_sids` へ `Ref` 経由（直接または推移的）で到達可能な主体集合を構築し、
+    // 別エンティティ上の越境 `expose`/`view`（例: `OrderAccBal(o: Order) { reads o.acc.balance; }`）を保持する。
+    let mut subject_refs: BTreeMap<&str, BTreeSet<String>> = BTreeMap::new();
+    for (sid, subj) in &snap.subjects {
+        let mut refs = BTreeSet::new();
+        for fstate in subj.fields.values() {
+            if let archsig_ir::model::FieldState::Known { value, .. } = fstate {
+                collect_referenced_subjects(value, snap_id, &mut refs);
+            }
+        }
+        if !refs.is_empty() {
+            subject_refs.insert(sid.as_str(), refs);
+        }
+    }
+    let mut ref_reaching: BTreeSet<&str> = target_sids.clone();
+    loop {
+        let mut changed = false;
+        for (&sid, refs) in &subject_refs {
+            if !ref_reaching.contains(sid) && refs.iter().any(|r| ref_reaching.contains(r.as_str()))
+            {
+                ref_reaching.insert(sid);
+                changed = true;
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+
     conds
         .iter()
         .filter(|c| match &c.kind {
             GoalConditionKind::Slot { subject_id, .. } => target_sids.contains(subject_id.as_str()),
-            GoalConditionKind::View { fixed_subject, .. }
-            | GoalConditionKind::Expose { fixed_subject, .. } => fixed_subject
-                .as_deref()
-                .is_none_or(|s| target_sids.contains(s)),
+            GoalConditionKind::Expose {
+                expose,
+                fixed_subject,
+            } => fixed_subject.as_deref().is_none_or(|s| {
+                target_sids.contains(s)
+                    || (ref_reaching.contains(s)
+                        && expose.reads_fields.iter().any(|(tq, _)| {
+                            target_types.iter().any(|tt| type_qname_matches(tq, tt))
+                        }))
+            }),
+            GoalConditionKind::View {
+                view,
+                fixed_subject,
+            } => fixed_subject.as_deref().is_none_or(|s| {
+                target_sids.contains(s)
+                    || (ref_reaching.contains(s)
+                        && view.support_fields.iter().any(|(tq, _)| {
+                            target_types.iter().any(|tt| type_qname_matches(tq, tt))
+                        }))
+            }),
         })
         .collect()
 }
@@ -2055,7 +2197,7 @@ fn find_min_cost_separating_addition(
         let mut combined: Vec<&GoalCondition<'_>> = active.to_vec();
         combined.push(extra);
         let mut tmp_missing = BTreeSet::new();
-        let outcome = find_unseparated_pair(
+        let outcome = match find_unseparated_pair(
             ctx,
             snap_id,
             snap,
@@ -2063,7 +2205,11 @@ fn find_min_cost_separating_addition(
             group_b,
             &combined,
             &mut tmp_missing,
-        )?;
+        ) {
+            Ok(v) => v,
+            Err(e) if !is_hard_eval_error(&e) => continue,
+            Err(e) => return Err(e),
+        };
         if tmp_missing.is_empty() && matches!(outcome, FiberCheckOutcome::Separated) {
             return Ok(Some((extra.name.clone(), extra.cost.clone())));
         }

@@ -597,8 +597,14 @@ pub(crate) fn run_plan_obs_test_cases(
         })
         .collect();
     if !suite.cases.is_empty() {
+        let cov_cmd = match req.law_module.as_deref() {
+            Some(lm) => {
+                format!("archsig plan-obs --coverage --snapshot {snap_id} --law-module {lm}")
+            }
+            None => format!("archsig plan-obs --coverage --snapshot {snap_id}"),
+        };
         next_actions.push(NextAction::RunCommand {
-            command: format!("archsig plan-obs --coverage --snapshot {snap_id}"),
+            command: cov_cmd,
             reason: "check specification observation coverage against derived test cases"
                 .to_owned(),
         });
