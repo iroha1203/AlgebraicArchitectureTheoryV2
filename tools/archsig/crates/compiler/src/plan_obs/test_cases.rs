@@ -2047,8 +2047,10 @@ pub(crate) fn derive_law_test_suite(
                     (true, true) if had_undetermined_probe => "guard_partial_undetermined_probe",
                     (true, true) => "guard_partial_unbounded_predicate",
                 };
-                let reason_code = if !local_missing.is_empty() || had_undetermined_probe {
+                let reason_code = if !local_missing.is_empty() {
                     "unobserved_dependency"
+                } else if had_undetermined_probe {
+                    "operation_step_undetermined"
                 } else if had_unbounded
                     && any_pass_emitted
                     && any_reject_emitted
@@ -2291,6 +2293,140 @@ pub(crate) fn eval_operation_guard(
 type SlotAssignMap = BTreeMap<(String, String), IrValue>;
 type OpSimOutcome = (SlotAssignMap, Vec<String>);
 
+fn type_contains_ref_or_entity(ty: &ResolvedType) -> bool {
+    match ty {
+        ResolvedType::Ref(_) | ResolvedType::Entity(_) | ResolvedType::Owned { .. } => true,
+        ResolvedType::Tuple(items) => items.iter().any(type_contains_ref_or_entity),
+        ResolvedType::List(inner) | ResolvedType::Set(inner) | ResolvedType::Option(inner) => {
+            type_contains_ref_or_entity(inner)
+        }
+        ResolvedType::Map(k, v) => type_contains_ref_or_entity(k) || type_contains_ref_or_entity(v),
+        ResolvedType::Fn { params, ret } => {
+            params.iter().any(type_contains_ref_or_entity) || type_contains_ref_or_entity(ret)
+        }
+        ResolvedType::Unit
+        | ResolvedType::Bool
+        | ResolvedType::Text
+        | ResolvedType::Z
+        | ResolvedType::Q
+        | ResolvedType::Fp(_)
+        | ResolvedType::Data(_)
+        | ResolvedType::Arrow(_) => false,
+    }
+}
+
+fn expr_may_reference_other_subjects(ctx: &CompileCtx<'_>, expr: &TypedExpr, depth: usize) -> bool {
+    if depth >= 8 {
+        return true;
+    }
+    match &expr.kind {
+        TypedExprKind::Quant { .. } | TypedExprKind::OwnedAll { .. } => true,
+        TypedExprKind::FnCall { .. } => true,
+        TypedExprKind::ViewCall { view_qname, args } => {
+            if args
+                .iter()
+                .any(|a| expr_may_reference_other_subjects(ctx, a, depth + 1))
+            {
+                return true;
+            }
+            match ctx.ir.visibility_cover.views.get(view_qname) {
+                Some(v) => expr_may_reference_other_subjects(ctx, &v.body, depth + 1),
+                None => true,
+            }
+        }
+        TypedExprKind::FieldAccess { target, .. } => {
+            type_contains_ref_or_entity(&expr.ty)
+                || expr_may_reference_other_subjects(ctx, target, depth + 1)
+        }
+        TypedExprKind::Some(inner)
+        | TypedExprKind::Count(inner)
+        | TypedExprKind::Sum(inner)
+        | TypedExprKind::Rem { expr: inner, .. }
+        | TypedExprKind::TupleIndex { target: inner, .. }
+        | TypedExprKind::Pow { base: inner, .. }
+        | TypedExprKind::Unary { expr: inner, .. } => {
+            expr_may_reference_other_subjects(ctx, inner, depth + 1)
+        }
+        TypedExprKind::Ctor { args, .. }
+        | TypedExprKind::Tuple(args)
+        | TypedExprKind::ListLit(args)
+        | TypedExprKind::SetLit(args) => args
+            .iter()
+            .any(|a| expr_may_reference_other_subjects(ctx, a, depth + 1)),
+        TypedExprKind::ListComp {
+            elem, iter, filter, ..
+        }
+        | TypedExprKind::SetComp {
+            elem, iter, filter, ..
+        } => {
+            expr_may_reference_other_subjects(ctx, elem, depth + 1)
+                || expr_may_reference_other_subjects(ctx, iter, depth + 1)
+                || filter
+                    .as_ref()
+                    .is_some_and(|f| expr_may_reference_other_subjects(ctx, f, depth + 1))
+        }
+        TypedExprKind::Index { target, index } => {
+            expr_may_reference_other_subjects(ctx, target, depth + 1)
+                || expr_may_reference_other_subjects(ctx, index, depth + 1)
+        }
+        TypedExprKind::Binary { lhs, rhs, .. } => {
+            expr_may_reference_other_subjects(ctx, lhs, depth + 1)
+                || expr_may_reference_other_subjects(ctx, rhs, depth + 1)
+        }
+        TypedExprKind::Let { value, body, .. } => {
+            expr_may_reference_other_subjects(ctx, value, depth + 1)
+                || expr_may_reference_other_subjects(ctx, body, depth + 1)
+        }
+        TypedExprKind::If {
+            cond,
+            then_branch,
+            else_branch,
+        } => {
+            expr_may_reference_other_subjects(ctx, cond, depth + 1)
+                || expr_may_reference_other_subjects(ctx, then_branch, depth + 1)
+                || expr_may_reference_other_subjects(ctx, else_branch, depth + 1)
+        }
+        TypedExprKind::Match { scrutinee, arms } => {
+            expr_may_reference_other_subjects(ctx, scrutinee, depth + 1)
+                || arms
+                    .iter()
+                    .any(|arm| expr_may_reference_other_subjects(ctx, &arm.body, depth + 1))
+        }
+        TypedExprKind::Unit
+        | TypedExprKind::Bool(_)
+        | TypedExprKind::String(_)
+        | TypedExprKind::Int(_)
+        | TypedExprKind::Rat { .. }
+        | TypedExprKind::Fp { .. }
+        | TypedExprKind::None
+        | TypedExprKind::Var(_) => false,
+    }
+}
+
+fn invariant_may_reference_other_subjects(ctx: &CompileCtx<'_>, inv: &IrInvariant) -> bool {
+    if inv.entity_params.len() != 1 {
+        return true;
+    }
+    for (sup_tq, sup_fld) in &inv.support_fields {
+        let is_ref_field = ctx
+            .ir
+            .object_model
+            .entities
+            .iter()
+            .find(|(k, _)| type_qname_matches(k, sup_tq))
+            .and_then(|(_, ent)| ent.fields.iter().find(|f| f.name == *sup_fld))
+            .is_some_and(|f| type_contains_ref_or_entity(&f.ty));
+        if is_ref_field {
+            return true;
+        }
+    }
+    expr_may_reference_other_subjects(ctx, &inv.body, 0)
+        || inv
+            .when_expr
+            .as_ref()
+            .is_some_and(|w| expr_may_reference_other_subjects(ctx, w, 0))
+}
+
 fn evaluate_invariants_for_overlay(
     ctx: &CompileCtx<'_>,
     snap_id: &str,
@@ -2300,11 +2436,36 @@ fn evaluate_invariants_for_overlay(
     oracle_invs: &[&IrInvariant],
     ov: &SnapshotOverlay,
 ) -> archsig_eval::EvalResult<Vec<archsig_eval::verify_eval::InvariantEvalOutcome>> {
-    let mut eval_out = if same_entity_invs.is_empty() {
-        Vec::new()
-    } else {
-        evaluate_entity_invariants_for_subject(ctx, snap_id, base_sid, same_entity_invs, Some(ov))?
-    };
+    let mut eval_out = Vec::new();
+    let mut global_evaluated: BTreeSet<&str> = BTreeSet::new();
+    let mut local_base: Vec<&IrInvariant> = Vec::new();
+
+    for &inv in same_entity_invs {
+        if invariant_may_reference_other_subjects(ctx, inv) {
+            if global_evaluated.insert(inv.qname.as_str()) {
+                let recs = evaluate_invariants(
+                    ctx.ir,
+                    &VerifyEvalOptions {
+                        snapshot: Some(snap_id.to_owned()),
+                        targets: vec![inv.qname.clone()],
+                        bindings: BTreeMap::new(),
+                        overlay: Some(ov.clone()),
+                        excluded_subjects: None,
+                    },
+                    Some(ctx.control),
+                )?;
+                eval_out.extend(recs);
+            }
+        } else {
+            local_base.push(inv);
+        }
+    }
+    if !local_base.is_empty() {
+        let base_out =
+            evaluate_entity_invariants_for_subject(ctx, snap_id, base_sid, &local_base, Some(ov))?;
+        eval_out.extend(base_out);
+    }
+
     let mut other_sids: BTreeSet<&str> = BTreeSet::new();
     for (tsid, _) in ov.override_keys() {
         if tsid != base_sid {
@@ -2314,12 +2475,33 @@ fn evaluate_invariants_for_overlay(
     for tsid in other_sids {
         if let Some(ref_subj) = snap.subjects.get(tsid) {
             let ref_invs = collect_relevant_invs_for_type(oracle_invs, &ref_subj.type_qname);
-            if !ref_invs.is_empty() {
+            let mut local_ref: Vec<&IrInvariant> = Vec::new();
+            for inv in ref_invs {
+                if invariant_may_reference_other_subjects(ctx, inv) {
+                    if global_evaluated.insert(inv.qname.as_str()) {
+                        let recs = evaluate_invariants(
+                            ctx.ir,
+                            &VerifyEvalOptions {
+                                snapshot: Some(snap_id.to_owned()),
+                                targets: vec![inv.qname.clone()],
+                                bindings: BTreeMap::new(),
+                                overlay: Some(ov.clone()),
+                                excluded_subjects: None,
+                            },
+                            Some(ctx.control),
+                        )?;
+                        eval_out.extend(recs);
+                    }
+                } else {
+                    local_ref.push(inv);
+                }
+            }
+            if !local_ref.is_empty() {
                 let ref_out = evaluate_entity_invariants_for_subject(
                     ctx,
                     snap_id,
                     tsid,
-                    &ref_invs,
+                    &local_ref,
                     Some(ov),
                 )?;
                 eval_out.extend(ref_out);

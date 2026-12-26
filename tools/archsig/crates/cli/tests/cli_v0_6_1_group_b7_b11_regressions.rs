@@ -3835,3 +3835,173 @@ archmap AccM using AccS {
 
     Ok(())
 }
+
+/// R12 敵対的監査の回帰テスト（M1: 自己参照 `Ref<Self>` を持つ不変条件における別主体違反の
+/// オラクル検証（境界値・`minimal_negative`・1-hop 3 ノード・操作事後状態 `guard_pass`））。
+#[test]
+fn r12_audit_regression_m1() -> TRes {
+    // --- ケース A & C: 自己参照 `Node.parent: Ref<Node>` + `pos` + `within_parent` + `drop` ---
+    {
+        let ws = TempWs::new("r12_m1_self_ref_tree_oracle")?;
+        ws.write("src/tree.rs", "pub struct Node;\n")?;
+        ws.setup_ws(
+            r#"
+schema Tree version 1 {
+  entity Node "n" {
+    parent: Ref<Node> "p";
+    val: Z "v";
+  }
+}
+"#,
+            r#"
+law TreeLaw using Tree {
+  invariant required pos(n: Node) {
+    n.val >= 0
+  }
+  invariant required within_parent(n: Node) {
+    n.val <= n.parent.val
+  }
+  operation drop_val(n: Node)
+    when n.val >= 20 {
+    n.val' = n.val - 20;
+  }
+}
+"#,
+            r#"
+archmap TreeMap using Tree {
+  origin src observed via static_analysis @ "src/tree.rs:1-1";
+  snapshot v1 by src {
+    subject n1: Node { parent = @v1/n1; val = 100; }
+    subject n2: Node { parent = @v1/n1; val = 90; }
+  }
+}
+"#,
+        )?;
+
+        let out = cli(
+            &ws,
+            &["plan-obs", "--test-cases", "--snapshot", "v1", "--no-cache"],
+        );
+        assert_eq!(out.exit_code, 0, "R12 M1 A/C test-cases: {}", out.stdout);
+        let ev = load_evidence(&ws, &parse_env(&out)?);
+        let cases = jget(&ev, "certificates")
+            .and_then(|c| jget(c, "test_cases"))
+            .and_then(|p| jget(p, "cases"))
+            .and_then(jarr)
+            .unwrap_or(&[]);
+
+        // Case A1: set n1.val = 0 must report TreeLaw.within_parent violation on n2 (90 <= 0 is false)
+        let n1_zero = cases
+            .iter()
+            .find(|c| {
+                jget(c, "law_decl").and_then(jstr) == Some("TreeLaw.pos")
+                    && jget(c, "when").and_then(jstr) == Some("set n1.val = 0")
+            })
+            .unwrap_or_else(|| panic!("expected set n1.val = 0 case: {cases:?}"));
+        assert_eq!(
+            jget(n1_zero, "then")
+                .and_then(|t| jget(t, "expected_verdict"))
+                .and_then(jstr),
+            Some("refuted"),
+            "R12 M1 Case A: set n1.val = 0 violates within_parent on n2: {n1_zero:?}"
+        );
+        assert!(
+            jget(n1_zero, "then")
+                .and_then(|t| jget(t, "violated_invariants"))
+                .and_then(jarr)
+                .is_some_and(|vs| vs.iter().any(|v| jstr(v) == Some("TreeLaw.within_parent"))),
+            "R12 M1 Case A: set n1.val = 0 must cite TreeLaw.within_parent: {n1_zero:?}"
+        );
+
+        // Case A2: minimal_negative for TreeLaw.pos must NOT be emitted (n1.val = -1 also violates within_parent on n2)
+        assert!(
+            !cases.iter().any(|c| {
+                jget(c, "category").and_then(jstr) == Some("minimal_negative")
+                    && jget(c, "law_decl").and_then(jstr) == Some("TreeLaw.pos")
+            }),
+            "R12 M1 Case A: TreeLaw.pos must not emit fake exclusive minimal_negative: {cases:?}"
+        );
+
+        // Case C: drop_val(n1) guard_pass at n1.val = 20 -> post n1.val = 0 violates within_parent on n2
+        let drop_pass = cases
+            .iter()
+            .find(|c| {
+                jget(c, "category").and_then(jstr) == Some("guard_pass")
+                    && jget(c, "law_decl").and_then(jstr) == Some("TreeLaw.drop_val")
+            })
+            .unwrap_or_else(|| panic!("expected drop_val guard_pass case: {cases:?}"));
+        assert_eq!(
+            jget(drop_pass, "then")
+                .and_then(|t| jget(t, "expected_verdict"))
+                .and_then(jstr),
+            Some("refuted"),
+            "R12 M1 Case C: drop_val(n1) post-state violates within_parent on n2: {drop_pass:?}"
+        );
+        assert!(
+            jget(drop_pass, "then")
+                .and_then(|t| jget(t, "violated_invariants"))
+                .and_then(jarr)
+                .is_some_and(|vs| vs.iter().any(|v| jstr(v) == Some("TreeLaw.within_parent"))),
+            "R12 M1 Case C: drop_val must report TreeLaw.within_parent violation: {drop_pass:?}"
+        );
+    }
+
+    // --- ケース B: 3 ノード 1-hop `Ref<Node>` 変更 (`set n2.val = 50` が `n3` を破る) ---
+    {
+        let ws = TempWs::new("r12_m1_three_node_self_ref")?;
+        ws.write("src/tree.rs", "pub struct Node;\n")?;
+        ws.setup_ws(
+            r#"
+schema Tree version 1 {
+  entity Node "n" {
+    parent: Ref<Node> "p";
+    val: Z "v";
+  }
+}
+"#,
+            r#"
+law TreeLaw using Tree {
+  invariant required within_parent(n: Node) {
+    n.val <= n.parent.val
+  }
+}
+"#,
+            r#"
+archmap TreeMap using Tree {
+  origin src observed via static_analysis @ "src/tree.rs:1-1";
+  snapshot v1 by src {
+    subject n1: Node { parent = @v1/n2; val = 50; }
+    subject n2: Node { parent = @v1/n2; val = 100; }
+    subject n3: Node { parent = @v1/n2; val = 90; }
+  }
+}
+"#,
+        )?;
+
+        let out = cli(
+            &ws,
+            &["plan-obs", "--test-cases", "--snapshot", "v1", "--no-cache"],
+        );
+        assert_eq!(out.exit_code, 0, "R12 M1 B test-cases: {}", out.stdout);
+        let ev = load_evidence(&ws, &parse_env(&out)?);
+        let cases = jget(&ev, "certificates")
+            .and_then(|c| jget(c, "test_cases"))
+            .and_then(|p| jget(p, "cases"))
+            .and_then(jarr)
+            .unwrap_or(&[]);
+
+        let n2_fifty = cases
+            .iter()
+            .find(|c| jget(c, "when").and_then(jstr) == Some("set n2.val = 50"))
+            .unwrap_or_else(|| panic!("expected set n2.val = 50 case: {cases:?}"));
+        assert_eq!(
+            jget(n2_fifty, "then")
+                .and_then(|t| jget(t, "expected_verdict"))
+                .and_then(jstr),
+            Some("refuted"),
+            "R12 M1 Case B: set n2.val = 50 violates within_parent on n3 (90 <= 50 is false): {n2_fifty:?}"
+        );
+    }
+
+    Ok(())
+}
