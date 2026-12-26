@@ -1615,8 +1615,10 @@ pub(crate) fn derive_law_test_suite(
                 when_parts.push(format!("{s}.{f} = {}", format_ir_value(v)));
                 obs_slots.insert(format!("{s}.{f}"));
             }
-            for (_, fld) in &inv.support_fields {
-                obs_slots.insert(format!("{base_sid}.{fld}"));
+            for (tq, fld) in &inv.support_fields {
+                if type_qname_matches(tq, &base_subj.type_qname) {
+                    obs_slots.insert(format!("{base_sid}.{fld}"));
+                }
             }
             let given = snapshot_subject_display(snap, base_sid, Some(&ov));
             let id = format!("TC-{:02}", next_id_num);
@@ -2272,6 +2274,11 @@ fn derive_minimal_transition_sequences(
         let max_states = 64usize;
         let max_depth = 3usize;
         while let Some((cur_ov, path, acc_post)) = queue.pop_front() {
+            ctx.control
+                .checkpoint(Checkpoint::FiniteIteration)
+                .map_err(|s| {
+                    archsig_eval::EvalError::interrupted(s, "transition sequence derivation")
+                })?;
             if path.len() >= max_depth || visited.len() >= max_states || covered_multi_step {
                 break;
             }
@@ -3755,15 +3762,18 @@ fn snapshot_subject_display(
 }
 
 fn collect_observed_slots_for_inv(
-    _snap: &IrSnapshot,
+    snap: &IrSnapshot,
     sid: &str,
     inv: &IrInvariant,
     mutated_field: &str,
 ) -> Vec<String> {
     let mut slots = BTreeSet::new();
     slots.insert(format!("{sid}.{mutated_field}"));
-    for (_, f) in &inv.support_fields {
-        slots.insert(format!("{sid}.{f}"));
+    let subj_tq = snap.subjects.get(sid).map(|s| s.type_qname.as_str());
+    for (tq, f) in &inv.support_fields {
+        if subj_tq.is_none_or(|stq| type_qname_matches(tq, stq)) {
+            slots.insert(format!("{sid}.{f}"));
+        }
     }
     slots.into_iter().collect()
 }

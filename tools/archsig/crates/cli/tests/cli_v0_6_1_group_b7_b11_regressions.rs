@@ -2743,3 +2743,95 @@ archmap BankM using BankS {
 
     Ok(())
 }
+
+/// R8 敵対的監査の回帰テスト（M1: `Ref<T>` 越境不変条件の `--coverage` における参照先主体観測の保持・推薦）。
+#[test]
+fn r8_audit_regressions_m1() -> TRes {
+    let ws = TempWs::new("r8_m1_ref_cross_entity_coverage")?;
+    ws.write("src/shop.rs", "pub struct Shop;\n")?;
+    ws.setup_ws(
+        r#"
+schema ShopS version 1 {
+  entity Account "account" {
+    balance: Z "balance";
+  }
+  entity Order "order" {
+    acct: Ref<Account> "account ref";
+    amount: Z "order amount";
+  }
+}
+"#,
+        r#"
+law ShopL using ShopS {
+  invariant required acct_nonneg(a: Account) {
+    a.balance >= 0
+  }
+  invariant required order_covered(o: Order) {
+    o.amount <= o.acct.balance
+  }
+}
+"#,
+        r#"
+archmap ShopM using ShopS {
+  origin o observed via static_analysis @ "src/shop.rs:1-1";
+  snapshot v1 by o {
+    subject acc1: Account { balance = 10; }
+    subject ord1: Order { acct = @v1/acc1; amount = 10; }
+  }
+}
+"#,
+    )?;
+
+    // 再現 1: 両スロット明示観測時は偽 Refuted にならず Established (exit 0)
+    let out_full = cli(
+        &ws,
+        &[
+            "plan-obs",
+            "--coverage",
+            "--snapshot",
+            "v1",
+            "--expose",
+            "ord1.amount",
+            "--expose",
+            "acc1.balance",
+            "--no-cache",
+        ],
+    );
+    assert_eq!(
+        out_full.exit_code, 0,
+        "R8 M1 repro 1: exposing both ord1.amount and acc1.balance must cover order_covered (exit 0): {}",
+        out_full.stdout
+    );
+    assert_eq!(parse_env(&out_full)?.verdict, Verdict::Established);
+
+    // 再現 2: ord1.amount のみ観測時は Refuted (exit 1) かつ acc1.balance を最小追加観測として推薦
+    let out_part = cli(
+        &ws,
+        &[
+            "plan-obs",
+            "--coverage",
+            "--snapshot",
+            "v1",
+            "--expose",
+            "ord1.amount",
+            "--no-cache",
+        ],
+    );
+    assert_eq!(
+        out_part.exit_code, 1,
+        "R8 M1 repro 2: exposing only ord1.amount must detect fiber_unseparated (exit 1): {}",
+        out_part.stdout
+    );
+    let env_part = parse_env(&out_part)?;
+    assert_eq!(env_part.verdict, Verdict::Refuted);
+    assert!(
+        env_part
+            .candidates
+            .iter()
+            .any(|c| c.label.contains("acc1.balance")),
+        "R8 M1 repro 2: must recommend acc1.balance for ShopL.order_covered: {:?}",
+        env_part.candidates
+    );
+
+    Ok(())
+}

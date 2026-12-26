@@ -347,7 +347,8 @@ pub(crate) fn run_plan_obs_coverage(
         }
 
         // 現在の観測条件集合で pass と fail のファイバーが分離されているか検査
-        let active_for_ent = filter_conditions_for_candidates(&active_conditions, &pass_cands);
+        let active_for_ent =
+            filter_conditions_for_candidates(&active_conditions, &pass_cands, &fail_cands);
         let split = match find_unseparated_pair(
             ctx,
             &snap_id,
@@ -388,7 +389,8 @@ pub(crate) fn run_plan_obs_coverage(
                 });
             }
             FiberCheckOutcome::Unseparated(p_id, f_id, obs_disp) => {
-                let pool_for_ent = filter_conditions_for_candidates(&candidate_pool, &pass_cands);
+                let pool_for_ent =
+                    filter_conditions_for_candidates(&candidate_pool, &pass_cands, &fail_cands);
                 let best_add = match find_min_cost_separating_addition(
                     ctx,
                     &snap_id,
@@ -509,7 +511,8 @@ pub(crate) fn run_plan_obs_coverage(
             continue;
         }
 
-        let active_for_ent = filter_conditions_for_candidates(&active_conditions, &pass_cands);
+        let active_for_ent =
+            filter_conditions_for_candidates(&active_conditions, &pass_cands, &reject_cands);
         let split = match find_unseparated_pair(
             ctx,
             &snap_id,
@@ -550,7 +553,8 @@ pub(crate) fn run_plan_obs_coverage(
                 });
             }
             FiberCheckOutcome::Unseparated(p_id, r_id, obs_disp) => {
-                let pool_for_ent = filter_conditions_for_candidates(&candidate_pool, &pass_cands);
+                let pool_for_ent =
+                    filter_conditions_for_candidates(&candidate_pool, &pass_cands, &reject_cands);
                 let best_add = match find_min_cost_separating_addition(
                     ctx,
                     &snap_id,
@@ -1546,12 +1550,20 @@ fn collect_invariant_pass_fail_states(
 
 fn filter_conditions_for_candidates<'a>(
     conds: &'a [GoalCondition<'a>],
-    cands: &[GoalCandidate],
+    cands_a: &[GoalCandidate],
+    cands_b: &[GoalCandidate],
 ) -> Vec<&'a GoalCondition<'a>> {
-    let target_sids: BTreeSet<&str> = cands
-        .iter()
-        .filter_map(|c| c.subject_id.as_deref())
-        .collect();
+    let mut target_sids: BTreeSet<&str> = BTreeSet::new();
+    for c in cands_a.iter().chain(cands_b.iter()) {
+        if let Some(sid) = c.subject_id.as_deref() {
+            target_sids.insert(sid);
+        }
+        if let Some(ov) = &c.overlay {
+            for (sid, _) in ov.override_keys() {
+                target_sids.insert(sid.as_str());
+            }
+        }
+    }
     if target_sids.is_empty() {
         return conds.iter().collect();
     }
