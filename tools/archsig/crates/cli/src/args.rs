@@ -1304,7 +1304,7 @@ fn build_solve_opts(args: &[String]) -> IrResult<SolveOpts> {
             ));
         }
     }
-    if out.future_req.is_some()
+    if (out.future_req.is_some() || !out.req_dirs.is_empty() || !out.compare_laws.is_empty())
         && (out.diagnose
             || !out.optimize.is_empty()
             || out.rational_relax
@@ -1312,7 +1312,7 @@ fn build_solve_opts(args: &[String]) -> IrResult<SolveOpts> {
     {
         return Err(IrError::usage(
             "conflicting_flags",
-            "`archsig solve --future-req` cannot combine with `--diagnose`, `--optimize`, `--rational-relax`, or `--max-candidates`",
+            "`archsig solve --future-req` / `--req-dir` / `--compare-law` cannot combine with `--diagnose`, `--optimize`, `--rational-relax`, or `--max-candidates`",
         ));
     }
     if !out.optimize.is_empty() && out.rational_relax {

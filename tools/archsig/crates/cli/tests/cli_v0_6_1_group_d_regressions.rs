@@ -1474,3 +1474,282 @@ archmap M using S {
 
     Ok(())
 }
+
+/// R2 敵対監査回帰テスト（Major-1: targets 照合 & 連結成分整合、Major-2: goal スカラー参照部分 change、
+/// Major-4: `--from --req-dir --optimize scope` 競合拒否）。
+#[test]
+fn r2_audit_regressions_majors_1_to_4() -> Result<(), Box<dyn std::error::Error>> {
+    let ws = TempWs::new("group_d_r2_audit")?;
+    let schema = r#"
+schema S version 1 {
+  entity Sw "switches" {
+    c: Q "c";
+    g: Q "g";
+    v: Q "v";
+  }
+  entity St "stage" {
+    x: Q "x";
+    y: Q "y";
+  }
+  entity Other "unrelated integer entity" {
+    k: Z "k";
+  }
+  entity FrSw "fr switches" {
+    c: Q "c";
+    g: Q "g";
+  }
+  entity FrSt "fr stage" {
+    x: Q "x";
+  }
+}
+"#;
+    let law = r#"
+law L using S {
+  expose g_step(st: St) { reads st.x; }
+  expose v_step(st: St) { reads st.y; }
+  invariant required rec_g(sw: Sw, st: St) {
+    st.x == 1 + sw.g and st.x + sw.c == 3
+  }
+  invariant required rec_v(sw: Sw, st: St) {
+    st.y == 1 + sw.v and st.y + sw.c == 2
+  }
+  change place_all(sw: Sw, st: St, vc: Q, vg: Q, vv: Q, vx: Q, vy: Q) {
+    allow sw.c = vc cost 1;
+    allow sw.g = vg cost 1;
+    allow sw.v = vv cost 1;
+    allow st.x = vx cost 0;
+    allow st.y = vy cost 0;
+  }
+  change ch_goal_a(sw: Sw, st: St, vc: Q, vg: Q, vv: Q, vx: Q, vy: Q) {
+    allow sw.c = vc cost 1;
+    allow sw.g = vg cost 1;
+    allow sw.v = vv cost 1;
+    allow st.x = vx cost 0;
+    allow st.y = vy cost 0;
+    goal vc == 5;
+  }
+  change ch_goal_b(sw: Sw, st: St, vc: Q, vg: Q, vv: Q, vx: Q, vy: Q) {
+    allow sw.g = vg cost 1;
+    allow sw.v = vv cost 1;
+    allow st.x = vx cost 0;
+    allow st.y = vy cost 0;
+    goal vc == 5;
+  }
+}
+
+law Lother using S {
+  invariant required other_ok(o: Other) {
+    o.k == 0
+  }
+}
+
+law Lfr using S {
+  invariant required base_eq(sw: FrSw, st: FrSt) {
+    st.x == sw.g + sw.c
+  }
+  invariant required req_lin(sw: FrSw, st: FrSt, t1: Q) {
+    sw.g + sw.c == t1
+  }
+  change adj(sw: FrSw, st: FrSt, dg: Q, dc: Q) {
+    allow sw.g = sw.g + dg cost 1;
+    allow sw.c = sw.c + dc cost 1;
+    allow st.x = st.x + dg + dc cost 0;
+  }
+}
+"#;
+    let map = r#"
+archmap M using S {
+  origin o specification via human_adopted note "r2 audit";
+  snapshot v1 by o {
+    subject sw: Sw { c = 0; g = 0; v = 0; }
+    subject st: St { x = 0; y = 0; }
+    subject ot: Other { k = 0; }
+    subject fsw: FrSw { c = 0; g = 0; }
+    subject fst: FrSt { x = 0; }
+  }
+}
+"#;
+    ws.setup_ws(schema, law, map)?;
+
+    // --- Major-1a: 部分 `--target L.rec_g` ハンドルを `--change L.place_all` 経由で偽再利用しない ---
+    let partial_out = cli(
+        &ws,
+        &[
+            "solve",
+            "--change",
+            "L.place_all",
+            "--snapshot",
+            "v1",
+            "--target",
+            "L.rec_g",
+            "--optimize",
+            "scope",
+        ],
+    );
+    assert_eq!(partial_out.exit_code, 0, "{}", partial_out.stdout);
+    let partial_h = parse_env(&partial_out)?.handle.unwrap();
+    // `--target` なしで `--change L.place_all --allow-scope sw.g` を呼ぶと targets_mismatch で exit 2
+    let false_reuse_1 = cli(
+        &ws,
+        &[
+            "solve",
+            "--from",
+            &partial_h,
+            "--change",
+            "L.place_all",
+            "--allow-scope",
+            "sw.g",
+        ],
+    );
+    assert_eq!(
+        false_reuse_1.exit_code, 2,
+        "Major-1a: must NOT falsely reuse partial --target handle with --change + --allow-scope: {}",
+        false_reuse_1.stdout
+    );
+    assert_eq!(parse_env(&false_reuse_1)?.verdict, Verdict::Undetermined);
+
+    // `--target` なしで `--change L.place_all` のみのショートカットでも偽再利用せずフォールバックする
+    let false_reuse_2 = cli(
+        &ws,
+        &["solve", "--from", &partial_h, "--change", "L.place_all"],
+    );
+    let fr2_ev = load_evidence(&ws, parse_env(&false_reuse_2)?.handle.as_deref().unwrap())?;
+    assert_eq!(
+        fr2_ev.certificates["structural_reuse"]
+            .as_obj("sr")?
+            .get("reused"),
+        Some(&WireJson::Bool(false)),
+        "Major-1a: shortcut must NOT reuse partial --target handle"
+    );
+
+    // --- Major-1b: 無関係な別エンティティ `Other` があっても連結成分一致により正当な再利用が成功する ---
+    let full_out = cli(
+        &ws,
+        &[
+            "solve",
+            "--change",
+            "L.place_all",
+            "--snapshot",
+            "v1",
+            "--optimize",
+            "scope",
+        ],
+    );
+    assert_eq!(full_out.exit_code, 0, "{}", full_out.stdout);
+    let full_h = parse_env(&full_out)?.handle.unwrap();
+    let cc_reuse = cli(
+        &ws,
+        &["solve", "--from", &full_h, "--allow-scope", "sw.g,sw.v"],
+    );
+    assert_eq!(
+        cc_reuse.exit_code, 0,
+        "Major-1b: unrelated Other entity must NOT cause spurious targets_mismatch: {}",
+        cc_reuse.stdout
+    );
+    let cc_ev = load_evidence(&ws, parse_env(&cc_reuse)?.handle.as_deref().unwrap())?;
+    assert_eq!(
+        cc_ev.certificates["structural_reuse"]
+            .as_obj("sr")?
+            .get("reused"),
+        Some(&WireJson::Bool(true))
+    );
+
+    // --- Major-2: `goal vc == 5` かつ `allow sw.c = vc` を削った `ch_goal_b` へ偽 `Refuted` を返さない ---
+    let ga_out = cli(
+        &ws,
+        &[
+            "solve",
+            "--change",
+            "L.ch_goal_a",
+            "--snapshot",
+            "v1",
+            "--law-module",
+            "L",
+            "--optimize",
+            "scope",
+        ],
+    );
+    assert_eq!(ga_out.exit_code, 0, "{}", ga_out.stdout);
+    let ga_h = parse_env(&ga_out)?.handle.unwrap();
+    let gb_direct = cli(
+        &ws,
+        &[
+            "solve",
+            "--change",
+            "L.ch_goal_b",
+            "--snapshot",
+            "v1",
+            "--law-module",
+            "L",
+            "--no-cache",
+        ],
+    );
+    assert_eq!(gb_direct.exit_code, 0, "{}", gb_direct.stdout);
+    let gb_from = cli(
+        &ws,
+        &[
+            "solve",
+            "--from",
+            &ga_h,
+            "--change",
+            "L.ch_goal_b",
+            "--snapshot",
+            "v1",
+            "--law-module",
+            "L",
+        ],
+    );
+    assert_eq!(
+        gb_from.exit_code, 0,
+        "Major-2: ch_goal_b is satisfiable (vc=5 free) and must NOT be falsely refuted: {}",
+        gb_from.stdout
+    );
+    let gb_env = parse_env(&gb_from)?;
+    assert_eq!(gb_env.verdict, Verdict::Established);
+    let gb_ev = load_evidence(&ws, gb_env.handle.as_deref().unwrap())?;
+    assert_eq!(
+        gb_ev.certificates["structural_reuse"]
+            .as_obj("sr")?
+            .get("reused"),
+        Some(&WireJson::Bool(false))
+    );
+
+    // --- Major-4: `--from <H_fr> --req-dir t1=1 --optimize scope` は黙殺せず exit 64 拒否 ---
+    let fr_out = cli(
+        &ws,
+        &[
+            "solve",
+            "--change",
+            "Lfr.adj",
+            "--snapshot",
+            "v1",
+            "--law-module",
+            "Lfr",
+            "--future-req",
+            "Lfr.req_lin",
+            "--req-dir",
+            "t1=1",
+        ],
+    );
+    assert_eq!(fr_out.exit_code, 0, "{}", fr_out.stdout);
+    let fr_h = parse_env(&fr_out)?.handle.unwrap();
+    let conflict_opt = cli(
+        &ws,
+        &[
+            "solve",
+            "--from",
+            &fr_h,
+            "--req-dir",
+            "t1=2",
+            "--optimize",
+            "scope",
+        ],
+    );
+    assert_eq!(
+        conflict_opt.exit_code, 64,
+        "Major-4: --from --req-dir --optimize scope must fail with exit 64: {}",
+        conflict_opt.stdout
+    );
+
+    Ok(())
+}

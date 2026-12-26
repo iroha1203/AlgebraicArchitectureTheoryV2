@@ -180,7 +180,9 @@ impl TryFrom<SolveRequestInput> for SolveRequest {
                 "`--why-not` cannot be combined with `--diagnose`, `--optimize`, `--future-req`, `--rational-relax`, or `--max-candidates`",
             ));
         }
-        if input.future_req.is_some()
+        if (input.future_req.is_some()
+            || !input.req_dirs.is_empty()
+            || !input.compare_laws.is_empty())
             && (input.diagnose
                 || !input.optimize.is_empty()
                 || input.rational_relax
@@ -188,7 +190,7 @@ impl TryFrom<SolveRequestInput> for SolveRequest {
         {
             return Err(IrError::usage(
                 "conflicting_flags",
-                "cannot combine `--future-req` with `--diagnose`, `--optimize`, `--rational-relax`, or `--max-candidates`",
+                "cannot combine `--future-req` / `--req-dir` / `--compare-law` with `--diagnose`, `--optimize`, `--rational-relax`, or `--max-candidates`",
             ));
         }
         if !input.optimize.is_empty() && input.rational_relax {
@@ -512,6 +514,32 @@ fn validate_solve_flags(req: &SolveRequest) -> IrResult<()> {
             "conflicting_flags",
             "cannot combine `--allow-scope` and `--freeze`",
         ));
+    }
+    if req.from_handle.is_some() {
+        match &req.mode {
+            SolveMode::Standard { diagnose: true, .. }
+            | SolveMode::Standard {
+                rational_relax: true,
+                ..
+            }
+            | SolveMode::WhyNot { .. } => {
+                return Err(IrError::usage(
+                    "conflicting_flags",
+                    "`--from` cannot be combined with `--diagnose`, `--rational-relax`, or `--why-not`",
+                ));
+            }
+            SolveMode::Optimize { axes, .. }
+                if !(axes.len() == 1 && axes.first().map(String::as_str) == Some("scope")) =>
+            {
+                return Err(IrError::usage(
+                    "conflicting_flags",
+                    "`--from` only supports `--optimize scope` (not `--optimize cost` or multi-axis optimization)",
+                ));
+            }
+            SolveMode::Standard { .. }
+            | SolveMode::Optimize { .. }
+            | SolveMode::FutureReq { .. } => {}
+        }
     }
     if req.max_candidates() == Some(0) {
         return Err(IrError::usage(

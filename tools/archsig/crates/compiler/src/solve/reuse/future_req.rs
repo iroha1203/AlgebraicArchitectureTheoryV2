@@ -10,12 +10,12 @@
 use super::{
     compute_snapshot_digest, encode_req_bindings_wire, encode_views_wire, format_coeff_domain_tag,
     handle_precondition_mismatch, parse_coeff_domain_tag, parse_fp_scalar, parse_rat_scalar,
+    resolve_change_in_mod, resolve_invariant_in_mod,
 };
 use crate::shigure_bridge::{
-    CompileCtx, ComputeOutcomeArgs, eval_err_to_ir, finalize_compute_outcome,
-    handle_eval_err_or_undet, run_shigure_guarded,
+    CompileCtx, ComputeOutcomeArgs, finalize_compute_outcome, handle_eval_err_or_undet,
+    run_shigure_guarded,
 };
-use crate::solve::finite_repair::resolve_change_decl;
 use crate::solve::future_req::{collect_compare_invs, detect_future_req_domain};
 use crate::solve::{SolveMode, SolveRequest};
 use archsig_common::canonical::sha256_digest;
@@ -46,6 +46,26 @@ pub(crate) struct FutureReqReuseBuildArgs<'a> {
     pub(crate) req: &'a SolveRequest,
 }
 
+fn encode_inv_for_digest(inv: &IrInvariant) -> WireJson {
+    let eparams: Vec<WireJson> = inv
+        .entity_params
+        .iter()
+        .map(|(n, ty)| WireJson::Str(format!("{n}:{ty:?}")))
+        .collect();
+    WireJson::obj([
+        ("qname", WireJson::Str(inv.qname.clone())),
+        ("role", WireJson::Str(format!("{:?}", inv.role))),
+        ("entity_params", WireJson::Arr(eparams)),
+        ("body", WireJson::Str(format_typed_expr(&inv.body))),
+        (
+            "when",
+            inv.when_expr
+                .as_ref()
+                .map_or(WireJson::Null, |w| WireJson::Str(format_typed_expr(w))),
+        ),
+    ])
+}
+
 /// `solve --future-req` の再利用前提検証用 Law 構造ダイジェスト。
 fn compute_future_req_law_structure_digest(
     ir: &UnifiedIr,
@@ -58,41 +78,14 @@ fn compute_future_req_law_structure_digest(
 ) -> String {
     let mut base_entries: Vec<WireJson> = base_invs
         .iter()
-        .map(|inv| {
-            WireJson::obj([
-                ("qname", WireJson::Str(inv.qname.clone())),
-                ("role", WireJson::Str(format!("{:?}", inv.role))),
-                ("body", WireJson::Str(format_typed_expr(&inv.body))),
-                (
-                    "when",
-                    inv.when_expr
-                        .as_ref()
-                        .map_or(WireJson::Null, |w| WireJson::Str(format_typed_expr(w))),
-                ),
-            ])
-        })
+        .map(|inv| encode_inv_for_digest(inv))
         .collect();
     base_entries.sort_by_key(WireJson::to_canonical_json_line);
 
     let comp_entries: Vec<WireJson> = comp_invs
         .iter()
         .map(|(m, invs)| {
-            let mut is: Vec<WireJson> = invs
-                .iter()
-                .map(|inv| {
-                    WireJson::obj([
-                        ("qname", WireJson::Str(inv.qname.clone())),
-                        ("role", WireJson::Str(format!("{:?}", inv.role))),
-                        ("body", WireJson::Str(format_typed_expr(&inv.body))),
-                        (
-                            "when",
-                            inv.when_expr
-                                .as_ref()
-                                .map_or(WireJson::Null, |w| WireJson::Str(format_typed_expr(w))),
-                        ),
-                    ])
-                })
-                .collect();
+            let mut is: Vec<WireJson> = invs.iter().map(|inv| encode_inv_for_digest(inv)).collect();
             is.sort_by_key(WireJson::to_canonical_json_line);
             WireJson::obj([
                 ("module", WireJson::Str(m.clone())),
@@ -108,6 +101,11 @@ fn compute_future_req_law_structure_digest(
         .collect();
     let freq_params: Vec<WireJson> = freq_inv
         .scalar_params
+        .iter()
+        .map(|(n, ty)| WireJson::Str(format!("{n}:{ty:?}")))
+        .collect();
+    let freq_eparams: Vec<WireJson> = freq_inv
+        .entity_params
         .iter()
         .map(|(n, ty)| WireJson::Str(format!("{n}:{ty:?}")))
         .collect();
@@ -162,6 +160,7 @@ fn compute_future_req_law_structure_digest(
         ),
         ("future_req", WireJson::Str(freq_inv.qname.clone())),
         ("future_req_params", WireJson::Arr(freq_params)),
+        ("future_req_entity_params", WireJson::Arr(freq_eparams)),
         (
             "future_req_body",
             WireJson::Str(format_typed_expr(&freq_inv.body)),
@@ -513,6 +512,7 @@ pub(super) fn reuse_future_req_movable_image(
         );
     }
 
+    let effective_law_mod = req.law_module.as_deref().or(saved_law_mod);
     let resolved_ch = if req.change.is_empty() {
         match ctx.ir.change_model.changes.get(saved_change) {
             Some(c) => c,
@@ -527,7 +527,7 @@ pub(super) fn reuse_future_req_movable_image(
             }
         }
     } else {
-        let c = resolve_change_decl(ctx.ir, &req.change).map_err(eval_err_to_ir)?;
+        let c = resolve_change_in_mod(ctx.ir, &req.change, effective_law_mod)?;
         if c.qname != saved_change {
             return handle_precondition_mismatch(
                 ctx,
@@ -557,19 +557,7 @@ pub(super) fn reuse_future_req_movable_image(
             }
         }
     } else {
-        let cand_name = if let Some(lm) = req.law_module.as_deref().or(saved_law_mod)
-            && !req_freq_target.contains('.')
-            && ctx
-                .ir
-                .constraint_system
-                .invariants
-                .contains_key(&format!("{lm}.{req_freq_target}"))
-        {
-            format!("{lm}.{req_freq_target}")
-        } else {
-            req_freq_target.to_owned()
-        };
-        let inv = resolve_invariant(ctx.ir, &cand_name).map_err(eval_err_to_ir)?;
+        let inv = resolve_invariant_in_mod(ctx.ir, req_freq_target, effective_law_mod)?;
         if inv.qname != saved_freq {
             return handle_precondition_mismatch(
                 ctx,
@@ -623,7 +611,7 @@ pub(super) fn reuse_future_req_movable_image(
     } else {
         let mut out = Vec::new();
         for t in &req.targets {
-            let inv = resolve_invariant(ctx.ir, t).map_err(eval_err_to_ir)?;
+            let inv = resolve_invariant_in_mod(ctx.ir, t, effective_law_mod)?;
             if !out.iter().any(|b: &&IrInvariant| b.qname == inv.qname) {
                 out.push(inv);
             }
@@ -1186,8 +1174,21 @@ where
                 Err(eval_err) => return Ok(Err(eval_err)),
             };
             let kdim = match ksol {
-                AffineSolutionField::Consistent { kernel_basis, .. } => kernel_basis.len(),
-                AffineSolutionField::Inconsistent { .. } => 0,
+                AffineSolutionField::Consistent {
+                    kernel_basis,
+                    verified,
+                    ..
+                } => {
+                    if !verified {
+                        all_verified = false;
+                        break;
+                    }
+                    kernel_basis.len()
+                }
+                AffineSolutionField::Inconsistent { .. } => {
+                    all_verified = false;
+                    break;
+                }
             };
             let rk = n_eff.saturating_sub(kdim);
             (rk, kdim, r.saturating_sub(rk))

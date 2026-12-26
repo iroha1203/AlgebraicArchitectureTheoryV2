@@ -8,24 +8,24 @@
 
 use super::{
     compute_snapshot_digest, encode_req_bindings_wire, encode_views_wire, format_coeff_domain_tag,
-    handle_precondition_mismatch, parse_coeff_domain_tag,
+    handle_precondition_mismatch, parse_coeff_domain_tag, resolve_change_in_mod,
 };
 use crate::poly_lower::scalar_from_typed_ir_value;
 use crate::shigure_bridge::{
-    CompileCtx, ComputeOutcomeArgs, eval_err_to_ir, finalize_compute_outcome,
-    handle_eval_err_or_undet, run_shigure_guarded,
+    CompileCtx, ComputeOutcomeArgs, finalize_compute_outcome, handle_eval_err_or_undet,
+    run_shigure_guarded,
 };
 use crate::solve::ariadne_cache::AriadneCoeff;
 use crate::solve::ariadne_solve::PreparedAriadne;
-use crate::solve::finite_repair::resolve_change_decl;
-use crate::solve::lower::{LoweredSolveProblem, SolveLowerOutcome, lower_solve_problem_in_module};
+use crate::solve::lower::{
+    LoweredSolveProblem, SolveLowerOutcome, lower_solve_problem_in_module, resolve_active_targets,
+};
 use crate::solve::restore::restore_and_reeval_candidate;
 use crate::solve::{SolveMode, SolveRequest};
 use archsig_common::canonical::sha256_digest;
-use archsig_eval::resolve_invariant;
 use archsig_ir::{
     ApplicabilityCheck, BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingCode,
-    FindingKind, HumanGate, InvariantRole, IrChange, IrChangeClause, IrError, IrResult, NextAction,
+    FindingKind, HumanGate, IrChange, IrChangeClause, IrError, IrResult, NextAction,
     ProofScopeKind, ResponseEnvelope, Severity, UnifiedIr, Verdict, WireJson, WireJsonExt,
     WireJsonObject, encode_ir_value, format_typed_expr,
 };
@@ -130,7 +130,7 @@ fn canonical_allow_post_tag<C: AriadneCoeff>(
 }
 
 /// Ariadne 不能証明書再利用のための Law 構造ダイジェスト（正コスト `allow` 部分集合を除く全構造）。
-/// `view` 本体、`ch.when_expr`、全対象不変条件の本体・`when`・`role`、`fixed_decls`、`explicit_bindings` を含む。
+/// `view` 本体、`ch.when_expr`、全対象不変条件の本体・`entity_params`・`when`・`role`、`fixed_decls`、`explicit_bindings` を含む。
 fn compute_ariadne_law_structure_digest<C: AriadneCoeff>(
     ir: &UnifiedIr,
     prob: &LoweredSolveProblem,
@@ -145,9 +145,15 @@ fn compute_ariadne_law_structure_digest<C: AriadneCoeff>(
     sorted_targets.dedup();
     for tq in &sorted_targets {
         if let Some(inv) = ir.constraint_system.invariants.get(tq) {
+            let eparams: Vec<WireJson> = inv
+                .entity_params
+                .iter()
+                .map(|(n, ty)| WireJson::Str(format!("{n}:{ty:?}")))
+                .collect();
             inv_entries.push(WireJson::obj([
                 ("qname", WireJson::Str(inv.qname.clone())),
                 ("role", WireJson::Str(format!("{:?}", inv.role))),
+                ("entity_params", WireJson::Arr(eparams)),
                 ("body", WireJson::Str(format_typed_expr(&inv.body))),
                 (
                     "when",
@@ -521,66 +527,42 @@ pub(super) fn reuse_ariadne_impossibility_cert(
         );
     }
 
-    if !req.targets.is_empty() {
-        let mut resolved_targets = Vec::with_capacity(req.targets.len());
-        for t in &req.targets {
-            let inv = resolve_invariant(ctx.ir, t).map_err(eval_err_to_ir)?;
-            resolved_targets.push(inv.qname.clone());
-        }
-        // `saved_change` の `fixed_decls` に含まれる不変条件も合わせて比較
-        if let Some(ch) = ctx.ir.change_model.changes.get(saved_change) {
-            for decl in &ch.fixed_decls {
-                if let Ok(inv) = resolve_invariant(ctx.ir, decl) {
-                    resolved_targets.push(inv.qname.clone());
-                }
+    let effective_law_mod = req.law_module.as_deref().or(saved_law_mod);
+
+    // 対象 change を law_module 補完付きで事前解決し、全分岐共通で resolve_active_targets と saved_targets を厳密照合（Major-1）
+    let target_ch_for_targets = if req.change.is_empty() {
+        match ctx.ir.change_model.changes.get(saved_change) {
+            Some(ch) => ch,
+            None => {
+                return handle_precondition_mismatch(
+                    ctx,
+                    req,
+                    handle,
+                    "change_missing",
+                    format!("saved change `{saved_change}` not found in current workspace"),
+                );
             }
         }
-        resolved_targets.sort();
-        resolved_targets.dedup();
-        if resolved_targets != saved_targets {
-            return handle_precondition_mismatch(
-                ctx,
-                req,
-                handle,
-                "targets_mismatch",
-                format!("`--target` invariants differ from source handle `{handle}`"),
-            );
-        }
-    } else if req.change.is_empty() {
-        // `--target` 省略かつ同一ハンドル照会でも、元ハンドルが部分 `--target` で作成されていた場合に
-        // 現在の既定 required 不変条件集合と一致するか検査する
-        let mut default_targets: Vec<String> = ctx
-            .ir
-            .constraint_system
-            .invariants
-            .values()
-            .filter(|i| {
-                i.role == InvariantRole::Required
-                    && i.scalar_params.is_empty()
-                    && saved_law_mod.is_none_or(|lm| i.module == lm)
-            })
-            .map(|i| i.qname.clone())
-            .collect();
-        if let Some(ch) = ctx.ir.change_model.changes.get(saved_change) {
-            for decl in &ch.fixed_decls {
-                if let Ok(inv) = resolve_invariant(ctx.ir, decl) {
-                    default_targets.push(inv.qname.clone());
-                }
-            }
-        }
-        default_targets.sort();
-        default_targets.dedup();
-        if default_targets != saved_targets {
-            return handle_precondition_mismatch(
-                ctx,
-                req,
-                handle,
-                "targets_mismatch",
-                format!(
-                    "source handle `{handle}` was built with custom `--target` invariants; specify matching `--target`"
-                ),
-            );
-        }
+    } else {
+        resolve_change_in_mod(ctx.ir, &req.change, effective_law_mod)?
+    };
+    let (active_invs, _) = resolve_active_targets(
+        ctx.ir,
+        target_ch_for_targets,
+        &req.targets,
+        effective_law_mod,
+    )?;
+    let mut cur_active_targets: Vec<String> = active_invs.iter().map(|i| i.qname.clone()).collect();
+    cur_active_targets.sort();
+    cur_active_targets.dedup();
+    if cur_active_targets != saved_targets {
+        return handle_precondition_mismatch(
+            ctx,
+            req,
+            handle,
+            "targets_mismatch",
+            format!("active target invariants differ from source handle `{handle}`"),
+        );
     }
 
     // 対象 change の決定と構造・線形性・係数域・範囲部分集合検査
@@ -588,7 +570,7 @@ pub(super) fn reuse_ariadne_impossibility_cert(
     let effective_change_name = if req.change.is_empty() {
         saved_change.to_owned()
     } else {
-        req.change.clone()
+        target_ch_for_targets.qname.clone()
     };
 
     let mut subset_lowered: Option<(LoweredSolveProblem, VarOrder)> = None;
@@ -596,20 +578,17 @@ pub(super) fn reuse_ariadne_impossibility_cert(
     let queried_scope: BTreeSet<String> = if req.allow_scope.is_some()
         || !req.freeze_slots.is_empty()
     {
-        if !req.change.is_empty() {
-            let resolved_ch = resolve_change_decl(ctx.ir, &req.change).map_err(eval_err_to_ir)?;
-            if resolved_ch.qname != saved_change {
-                return handle_precondition_mismatch(
-                    ctx,
-                    req,
-                    handle,
-                    "change_mismatch",
-                    format!(
-                        "`--change {}` differs from handle change `{saved_change}` when using `--allow-scope`/`--freeze`",
-                        resolved_ch.qname
-                    ),
-                );
-            }
+        if !req.change.is_empty() && target_ch_for_targets.qname != saved_change {
+            return handle_precondition_mismatch(
+                ctx,
+                req,
+                handle,
+                "change_mismatch",
+                format!(
+                    "`--change {}` differs from handle change `{saved_change}` when using `--allow-scope`/`--freeze`",
+                    target_ch_for_targets.qname
+                ),
+            );
         }
         if ctx.ir.ir_digest != saved_ir_digest {
             return handle_precondition_mismatch(
@@ -654,7 +633,7 @@ pub(super) fn reuse_ariadne_impossibility_cert(
             cand_edge_set.difference(&frozen).cloned().collect()
         }
     } else if !req.change.is_empty() {
-        let resolved_ch = resolve_change_decl(ctx.ir, &req.change).map_err(eval_err_to_ir)?;
+        let resolved_ch = target_ch_for_targets;
         if resolved_ch.qname == saved_change && ctx.ir.ir_digest == saved_ir_digest {
             cand_edge_set.clone()
         } else {
@@ -905,6 +884,20 @@ pub(super) fn reuse_ariadne_impossibility_cert(
                     );
                 }
             };
+            // `goal` がスカラー引数を直接参照している場合、正コスト `allow` の削除により
+            // 当該引数がスロットから切り離されて自由変数化し得るため安全側にフォールバックする（Major-2）
+            if saved_goal_refs_scalar && sub_scope != cand_edge_set {
+                return handle_precondition_mismatch(
+                    ctx,
+                    req,
+                    handle,
+                    "goal_scalar_param_subset_change",
+                    format!(
+                        "change `{}` omits positive-cost allow slot(s) while `goal` directly references scalar parameters; falling back to avoid uncoupled parameter mismatch",
+                        resolved_ch.qname
+                    ),
+                );
+            }
             subset_lowered = Some((*lowered, var_order));
             sub_scope
         }
@@ -1453,6 +1446,10 @@ fn decode_wire_scalar<C: AriadneCoeff>(val: &WireJson, domain: &CoeffDomain) -> 
             C::from_scalar_lit_in_domain(&lit, domain).ok()
         }
         ("fp", CoeffDomain::Fp(p)) => {
+            let stored_p = num_bigint::BigUint::from_str(vo.get("p")?.as_str("p").ok()?).ok()?;
+            if &stored_p != p {
+                return None;
+            }
             let v = BigInt::from_str(vo.get("v")?.as_str("v").ok()?).ok()?;
             let lit = ScalarLit::fp(v, p.clone())?;
             C::from_scalar_lit_in_domain(&lit, domain).ok()

@@ -164,6 +164,45 @@ pub(super) fn parse_fp_scalar(raw: &str, p: &BigUint) -> IrResult<FpElem> {
     Ok(zero.with_same_modulus(n))
 }
 
+pub(super) fn resolve_change_in_mod<'a>(
+    ir: &'a UnifiedIr,
+    name: &str,
+    law_module: Option<&str>,
+) -> IrResult<&'a archsig_ir::IrChange> {
+    let cand = if let Some(lm) = law_module
+        && !name.contains('.')
+        && ir
+            .change_model
+            .changes
+            .contains_key(&format!("{lm}.{name}"))
+    {
+        format!("{lm}.{name}")
+    } else {
+        name.to_owned()
+    };
+    crate::solve::finite_repair::resolve_change_decl(ir, &cand)
+        .map_err(crate::shigure_bridge::eval_err_to_ir)
+}
+
+pub(super) fn resolve_invariant_in_mod<'a>(
+    ir: &'a UnifiedIr,
+    name: &str,
+    law_module: Option<&str>,
+) -> IrResult<&'a archsig_ir::IrInvariant> {
+    let cand = if let Some(lm) = law_module
+        && !name.contains('.')
+        && ir
+            .constraint_system
+            .invariants
+            .contains_key(&format!("{lm}.{name}"))
+    {
+        format!("{lm}.{name}")
+    } else {
+        name.to_owned()
+    };
+    archsig_eval::resolve_invariant(ir, &cand).map_err(crate::shigure_bridge::eval_err_to_ir)
+}
+
 /// `solve --from <handle>` エントリポイント。
 pub(crate) fn run_solve_from_handle(
     ctx: &CompileCtx<'_>,
