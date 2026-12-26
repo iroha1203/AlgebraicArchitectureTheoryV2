@@ -495,10 +495,21 @@ fn lower_change_allow_posts(ac: &AllowPostsCtx<'_>) -> Result<ActivePostsResult,
                     .fixed_fields
                     .contains(&(subj.type_qname.clone(), field.clone()))
             {
-                let p = expr_to_poly(value, &pre_env, 0).map_err(|e| {
+                let mut missing = BTreeSet::new();
+                let spec_val = ac
+                    .lowerer
+                    .specialize_value_expr(
+                        &ac.ch.module,
+                        &ent_params,
+                        value,
+                        tup,
+                        &pre_env,
+                        &mut missing,
+                    )
+                    .map_err(solve_outcome_to_freq_err)?;
+                let p = expr_to_poly(&spec_val, &pre_env, 0).map_err(|e| {
                     poly_lower_err_to_freq_err(ac.snap_id, e, &format!("allow `{target}.{field}`"))
                 })?;
-                let mut missing = BTreeSet::new();
                 collect_poly_missing(ac.snap_id, &p, &mut missing);
                 if !missing.is_empty() {
                     return Err(FreqErrKind::Undetermined {
@@ -564,6 +575,7 @@ fn lower_change_goals_into_laws(
                 None,
                 &mut eqs,
                 &mut unused_ineqs,
+                None,
                 &mut missing,
             ) {
                 return Err(solve_outcome_to_freq_err(early));
@@ -716,6 +728,7 @@ fn lower_inv_into_laws(
             None,
             &mut eqs,
             &mut unused_ineqs,
+            None,
             &mut missing,
         ) {
             return Err(solve_outcome_to_freq_err(early));

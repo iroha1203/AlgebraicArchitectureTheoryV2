@@ -974,6 +974,92 @@ pub(crate) fn handle_eval_error(
     }
 }
 
+/// 指定された `--law-module <MOD>` が統一 IR 内に実在する Law モジュールであることを検証する（PRD C7）。
+pub(crate) fn validate_law_module_exists(ir: &UnifiedIr, module: &str) -> IrResult<()> {
+    let exists = ir
+        .constraint_system
+        .invariants
+        .values()
+        .any(|d| d.module == module)
+        || ir
+            .operation_system
+            .operations
+            .values()
+            .any(|d| d.module == module)
+        || ir.change_model.changes.values().any(|d| d.module == module)
+        || ir
+            .visibility_cover
+            .views
+            .values()
+            .any(|d| d.module == module)
+        || ir
+            .visibility_cover
+            .exposes
+            .values()
+            .any(|d| d.module == module)
+        || ir
+            .correspondence_model
+            .correspondences
+            .values()
+            .any(|d| d.module == module)
+        || ir
+            .correspondence_model
+            .migrations
+            .values()
+            .any(|d| d.module == module);
+    if !exists {
+        return Err(IrError::usage(
+            "unknown_law_module",
+            format!("unknown law module `{module}`"),
+        ));
+    }
+    Ok(())
+}
+
+/// `--law-module <MOD>` 指定時の対象 `invariant` 群を解決・検証する（未指定時は同モジュールの `required` のみ）。
+pub(crate) fn resolve_law_module_targets(
+    ir: &UnifiedIr,
+    law_module: &str,
+    explicit_targets: &[String],
+) -> IrResult<Vec<String>> {
+    if explicit_targets.is_empty() {
+        return Ok(ir
+            .constraint_system
+            .invariants
+            .values()
+            .filter(|i| i.role == archsig_ir::InvariantRole::Required && i.module == law_module)
+            .map(|i| i.qname.clone())
+            .collect());
+    }
+    let mut out = Vec::with_capacity(explicit_targets.len());
+    let mut seen = BTreeSet::new();
+    for raw in explicit_targets {
+        let inv = if !raw.contains('.') {
+            let qualified = format!("{law_module}.{raw}");
+            if let Some(found) = ir.constraint_system.invariants.get(&qualified) {
+                found
+            } else {
+                archsig_eval::resolve_invariant(ir, raw).map_err(eval_err_to_ir)?
+            }
+        } else {
+            archsig_eval::resolve_invariant(ir, raw).map_err(eval_err_to_ir)?
+        };
+        if inv.module != law_module {
+            return Err(IrError::usage(
+                "target_law_module_mismatch",
+                format!(
+                    "target invariant `{}` belongs to law module `{}`, not `{law_module}`",
+                    inv.qname, inv.module
+                ),
+            ));
+        }
+        if seen.insert(inv.qname.clone()) {
+            out.push(inv.qname.clone());
+        }
+    }
+    Ok(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

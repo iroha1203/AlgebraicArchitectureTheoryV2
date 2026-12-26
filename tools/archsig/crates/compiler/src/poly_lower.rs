@@ -1365,6 +1365,36 @@ pub(crate) fn scalar_to_ir_value(lit: &ScalarLit, ty: &ResolvedType) -> Result<I
     }
 }
 
+/// `ScalarLit` を型 `ty`（`Bool` および有限 0 引数 `data` 列挙型を含む）の `IrValue` へ復元する。
+pub(crate) fn scalar_to_ir_value_in_ir(
+    ir: &UnifiedIr,
+    lit: &ScalarLit,
+    ty: &ResolvedType,
+) -> Result<IrValue, EvalError> {
+    if let ResolvedType::Data(dq) = ty
+        && let Some(dt) = ir.object_model.data_types.get(dq)
+        && !dt.ctors.is_empty()
+        && dt.ctors.iter().all(|c| c.args.is_empty())
+    {
+        let idx_opt: Option<usize> = match lit {
+            ScalarLit::Z(n) => usize::try_from(n).ok(),
+            ScalarLit::Q { num, den } if den == &BigInt::from(1) => usize::try_from(num).ok(),
+            ScalarLit::Fp { value, .. } => usize::try_from(value).ok(),
+            _ => None,
+        };
+        let Some(idx) = idx_opt.filter(|&i| i < dt.ctors.len()) else {
+            return Err(EvalError::Invalid(format!(
+                "out-of-range enum index `{lit}` for finite data type `{dq}`"
+            )));
+        };
+        return Ok(IrValue::Ctor {
+            path: dt.ctors[idx].qname.clone(),
+            args: Vec::new(),
+        });
+    }
+    scalar_to_ir_value(lit, ty)
+}
+
 #[cfg(test)]
 mod issue7040_tests {
     use super::*;

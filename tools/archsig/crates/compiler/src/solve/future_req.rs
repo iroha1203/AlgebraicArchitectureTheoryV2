@@ -46,7 +46,30 @@ pub fn run_solve_future_req(
             "expected `--future-req` solve mode",
         ));
     };
-    let freq_inv = resolve_invariant(ctx.ir, target_inv_name).map_err(eval_err_to_ir)?;
+    let resolved_target_name = if let Some(lm) = &req.law_module
+        && !target_inv_name.contains('.')
+        && ctx
+            .ir
+            .constraint_system
+            .invariants
+            .contains_key(&format!("{lm}.{target_inv_name}"))
+    {
+        format!("{lm}.{target_inv_name}")
+    } else {
+        target_inv_name.clone()
+    };
+    let freq_inv = resolve_invariant(ctx.ir, &resolved_target_name).map_err(eval_err_to_ir)?;
+    if let Some(lm) = &req.law_module
+        && freq_inv.module != *lm
+    {
+        return Err(IrError::usage(
+            "target_law_module_mismatch",
+            format!(
+                "`--future-req {}` belongs to law module `{}`, not `--law-module {lm}`",
+                freq_inv.qname, freq_inv.module
+            ),
+        ));
+    }
 
     let inputs_doc = WireJson::obj([
         ("change", WireJson::Str(ch.qname.clone())),
@@ -160,6 +183,7 @@ pub fn run_solve_future_req(
                 i.role == InvariantRole::Required
                     && i.scalar_params.is_empty()
                     && !comp_mods.contains(i.module.as_str())
+                    && req.law_module.as_deref().is_none_or(|lm| i.module == lm)
             })
             .collect()
     } else {

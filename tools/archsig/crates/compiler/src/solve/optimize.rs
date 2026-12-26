@@ -9,7 +9,6 @@ use crate::shigure_bridge::{
     slot_keys_to_missing_slots,
 };
 use crate::solve::SolveRequest;
-use crate::solve::lower::lower_solve_problem;
 use crate::solve::optimize_lower::{OptimizeLowerErr, build_symbolic_optimize_model};
 use crate::solve::optimize_verify::{
     ParetoVerifyOutcome, QueryCollectCtx, collect_optimize_queries, verify_pareto_front_at_v0,
@@ -58,11 +57,12 @@ pub fn run_solve_optimize(
         return Ok(res);
     }
 
-    let prob = match lower_solve_problem(
+    let prob = match crate::solve::lower::lower_solve_problem_in_module(
         ctx.ir,
         snap_id,
         ch,
         &req.targets,
+        req.law_module.as_deref(),
         &req.bindings,
         ctx.control,
     )? {
@@ -778,6 +778,7 @@ fn try_run_finite_optimize(
         FiniteRepairOptions {
             max_candidates: None,
             base_overlay: None,
+            law_module: req.law_module.as_deref(),
         },
         Some(ctx.control),
     ) {

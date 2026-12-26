@@ -4,7 +4,7 @@ use crate::inv_support::{
     DepAnalysisMode, InvSupportInfo, QuantPruningSafety, entity_matches_qname,
     field_matches_support_set,
 };
-use crate::poly_lower::scalar_to_ir_value;
+use crate::poly_lower::scalar_to_ir_value_in_ir;
 use crate::snapshot_ref_graph::SnapshotRefGraph;
 use archsig_common::control::Control;
 use archsig_eval::{InvariantStatus, SlotKey, VerifyEvalOptions, evaluate_invariants};
@@ -407,7 +407,7 @@ fn certify_pruned_deferred_sound(
         }
         let vals: Vec<IrValue> = dom
             .iter()
-            .map(|lit| scalar_to_ir_value(lit, ty))
+            .map(|lit| scalar_to_ir_value_in_ir(sctx.ir, lit, ty))
             .collect::<Result<Vec<_>, _>>()?;
         coord_axes.push((sid, fname, vals));
     }

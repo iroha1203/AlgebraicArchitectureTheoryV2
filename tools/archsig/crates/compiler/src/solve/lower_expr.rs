@@ -6,13 +6,15 @@ use crate::poly_lower::{
 };
 use crate::solve::lower::{LoweredConstraint, SolveLowerOutcome};
 use archsig_common::control::{Checkpoint, Control, Signal};
+use archsig_eval::value_ops::match_pattern;
 use archsig_eval::{
     EvalCtx, EvalError, EvalTrace, EvalVal, SlotKey, enumerate_domain_values, eval_expr,
 };
 use archsig_ir::typed_walk::for_each_scoped_child;
 use archsig_ir::{
     BinaryOp, FieldState, IrRat, IrSnapshot, IrValue, IrView, ProvenanceRef, ResourceLimitInfo,
-    SourceLocation, TypedExpr, TypedExprKind, TypedQuantDomain, UndeterminedCode, UnifiedIr,
+    SourceLocation, TypedExpr, TypedExprKind, TypedQuantDomain, UnaryOp, UndeterminedCode,
+    UnifiedIr,
 };
 use archsig_lang::ast::expr::QuantKind;
 use archsig_lang::check::schema::ResolvedType;
@@ -276,6 +278,8 @@ pub(crate) struct FormulaLowerAcc<'a> {
     pub(crate) collector: Option<&'a mut SymbolicSlotCollector>,
     pub(crate) equalities: &'a mut Vec<LoweredConstraint>,
     pub(crate) inequalities_le_zero: &'a mut Vec<LoweredConstraint>,
+    pub(crate) invertibles: Option<&'a mut Vec<LoweredConstraint>>,
+    pub(crate) fixed_locals: BTreeMap<String, EvalVal>,
     pub(crate) missing_acc: &'a mut BTreeSet<SlotKey>,
 }
 
@@ -322,9 +326,157 @@ pub(crate) fn lower_constraint_formula(
             acc.equalities.push(LoweredConstraint {
                 label: format!("{}_{}", acc.label_prefix, acc.equalities.len()),
                 poly: PolyExpr::constant(one),
+                strict: false,
                 locations: acc.locs.clone(),
             });
             None
+        }
+        TypedExprKind::If {
+            cond,
+            then_branch,
+            else_branch,
+        } => {
+            if let Some(extra_env) = collect_fixed_eval_bindings_inner(cond, env, acc, true) {
+                return match eval_fixed_when_with_env(
+                    acc.ir,
+                    acc.snap_id,
+                    cond,
+                    acc.tup,
+                    &extra_env,
+                    control,
+                ) {
+                    WhenEvalResult::True => {
+                        lower_constraint_formula(then_branch, env, acc, control, depth + 1)
+                    }
+                    WhenEvalResult::False => {
+                        lower_constraint_formula(else_branch, env, acc, control, depth + 1)
+                    }
+                    WhenEvalResult::Missing { slots, .. } => {
+                        acc.missing_acc.extend(slots);
+                        None
+                    }
+                    WhenEvalResult::Interrupted(signal, detail) => {
+                        Some(SolveLowerOutcome::Interrupted { signal, detail })
+                    }
+                    WhenEvalResult::Undetermined {
+                        code,
+                        limit_info,
+                        detail,
+                    } => Some(SolveLowerOutcome::Undetermined {
+                        code,
+                        limit_info,
+                        detail,
+                        missing_slots: BTreeSet::new(),
+                        locations: acc.locs.clone(),
+                    }),
+                    WhenEvalResult::Invalid(msg) => Some(SolveLowerOutcome::Undetermined {
+                        code: UndeterminedCode::ApplicabilityConditionNotMet,
+                        limit_info: None,
+                        detail: msg,
+                        missing_slots: BTreeSet::new(),
+                        locations: acc.locs.clone(),
+                    }),
+                };
+            }
+            Some(SolveLowerOutcome::Undetermined {
+                code: UndeterminedCode::ApplicabilityConditionNotMet,
+                limit_info: None,
+                detail:
+                    "constraint contains `if` condition depending on mutable or search variable"
+                        .to_owned(),
+                missing_slots: BTreeSet::new(),
+                locations: acc.locs.clone(),
+            })
+        }
+        TypedExprKind::Match { scrutinee, arms } => {
+            if let Some(extra_env) = collect_fixed_eval_bindings_inner(scrutinee, env, acc, true) {
+                return match eval_fixed_value_with_env(
+                    acc.ir,
+                    acc.snap_id,
+                    scrutinee,
+                    acc.tup,
+                    &extra_env,
+                    control,
+                ) {
+                    FixedValueEval::Known(val) => {
+                        for arm in arms {
+                            let mut binds = BTreeMap::new();
+                            if match_pattern(&arm.pattern, &val, &mut binds) {
+                                let (sub_env, saved_locals) = bind_pattern_values(env, acc, &binds);
+                                let res = lower_constraint_formula(
+                                    &arm.body,
+                                    &sub_env,
+                                    acc,
+                                    control,
+                                    depth + 1,
+                                );
+                                acc.fixed_locals = saved_locals;
+                                return res;
+                            }
+                        }
+                        Some(SolveLowerOutcome::Undetermined {
+                            code: UndeterminedCode::ApplicabilityConditionNotMet,
+                            limit_info: None,
+                            detail: "non-exhaustive `match` on fixed scrutinee in constraint"
+                                .to_owned(),
+                            missing_slots: BTreeSet::new(),
+                            locations: acc.locs.clone(),
+                        })
+                    }
+                    FixedValueEval::Missing { slots } => {
+                        acc.missing_acc.extend(slots);
+                        None
+                    }
+                    FixedValueEval::Interrupted(signal, detail) => {
+                        Some(SolveLowerOutcome::Interrupted { signal, detail })
+                    }
+                    FixedValueEval::Undetermined {
+                        code,
+                        limit_info,
+                        detail,
+                    } => Some(SolveLowerOutcome::Undetermined {
+                        code,
+                        limit_info,
+                        detail,
+                        missing_slots: BTreeSet::new(),
+                        locations: acc.locs.clone(),
+                    }),
+                    FixedValueEval::Invalid(msg) => Some(SolveLowerOutcome::Undetermined {
+                        code: UndeterminedCode::ApplicabilityConditionNotMet,
+                        limit_info: None,
+                        detail: msg,
+                        missing_slots: BTreeSet::new(),
+                        locations: acc.locs.clone(),
+                    }),
+                };
+            }
+            Some(SolveLowerOutcome::Undetermined {
+                code: UndeterminedCode::ApplicabilityConditionNotMet,
+                limit_info: None,
+                detail:
+                    "constraint contains `match` scrutinee depending on mutable or search variable"
+                        .to_owned(),
+                missing_slots: BTreeSet::new(),
+                locations: acc.locs.clone(),
+            })
+        }
+        TypedExprKind::Unary {
+            op: UnaryOp::Not,
+            expr: inner,
+        } => {
+            if let Some(res) = try_eval_fixed_constraint_inner(expr, env, acc, control, true) {
+                return res;
+            }
+            if let Some(negated) = try_negate_formula_expr(inner) {
+                return lower_constraint_formula(&negated, env, acc, control, depth + 1);
+            }
+            Some(SolveLowerOutcome::Undetermined {
+                code: UndeterminedCode::ApplicabilityConditionNotMet,
+                limit_info: None,
+                detail: "negated constraint depends on mutable or search variable".to_owned(),
+                missing_slots: BTreeSet::new(),
+                locations: acc.locs.clone(),
+            })
         }
         TypedExprKind::Binary {
             op: BinaryOp::And,
@@ -354,6 +506,205 @@ pub(crate) fn lower_constraint_formula(
             }
             None
         }
+        TypedExprKind::Binary {
+            op: BinaryOp::Implies,
+            lhs,
+            rhs,
+        } => {
+            if let Some(extra_env) = collect_fixed_eval_bindings_inner(lhs, env, acc, true) {
+                return match eval_fixed_when_with_env(
+                    acc.ir,
+                    acc.snap_id,
+                    lhs,
+                    acc.tup,
+                    &extra_env,
+                    control,
+                ) {
+                    WhenEvalResult::False => None,
+                    WhenEvalResult::True => {
+                        lower_constraint_formula(rhs, env, acc, control, depth + 1)
+                    }
+                    WhenEvalResult::Missing { slots, .. } => {
+                        acc.missing_acc.extend(slots);
+                        None
+                    }
+                    WhenEvalResult::Interrupted(signal, detail) => {
+                        Some(SolveLowerOutcome::Interrupted { signal, detail })
+                    }
+                    WhenEvalResult::Undetermined {
+                        code,
+                        limit_info,
+                        detail,
+                    } => Some(SolveLowerOutcome::Undetermined {
+                        code,
+                        limit_info,
+                        detail,
+                        missing_slots: BTreeSet::new(),
+                        locations: acc.locs.clone(),
+                    }),
+                    WhenEvalResult::Invalid(msg) => Some(SolveLowerOutcome::Undetermined {
+                        code: UndeterminedCode::ApplicabilityConditionNotMet,
+                        limit_info: None,
+                        detail: msg,
+                        missing_slots: BTreeSet::new(),
+                        locations: acc.locs.clone(),
+                    }),
+                };
+            }
+            if let Some(extra_env) = collect_fixed_eval_bindings_inner(rhs, env, acc, true) {
+                return match eval_fixed_when_with_env(
+                    acc.ir,
+                    acc.snap_id,
+                    rhs,
+                    acc.tup,
+                    &extra_env,
+                    control,
+                ) {
+                    WhenEvalResult::True => None,
+                    WhenEvalResult::False => {
+                        if let Some(neg_lhs) = try_negate_formula_expr(lhs) {
+                            lower_constraint_formula(&neg_lhs, env, acc, control, depth + 1)
+                        } else {
+                            Some(SolveLowerOutcome::Undetermined {
+                                code: UndeterminedCode::ApplicabilityConditionNotMet,
+                                limit_info: None,
+                                detail: "implication with false consequent requires negatable antecedent"
+                                    .to_owned(),
+                                missing_slots: BTreeSet::new(),
+                                locations: acc.locs.clone(),
+                            })
+                        }
+                    }
+                    WhenEvalResult::Missing { slots, .. } => {
+                        acc.missing_acc.extend(slots);
+                        None
+                    }
+                    WhenEvalResult::Interrupted(signal, detail) => {
+                        Some(SolveLowerOutcome::Interrupted { signal, detail })
+                    }
+                    WhenEvalResult::Undetermined {
+                        code,
+                        limit_info,
+                        detail,
+                    } => Some(SolveLowerOutcome::Undetermined {
+                        code,
+                        limit_info,
+                        detail,
+                        missing_slots: BTreeSet::new(),
+                        locations: acc.locs.clone(),
+                    }),
+                    WhenEvalResult::Invalid(msg) => Some(SolveLowerOutcome::Undetermined {
+                        code: UndeterminedCode::ApplicabilityConditionNotMet,
+                        limit_info: None,
+                        detail: msg,
+                        missing_slots: BTreeSet::new(),
+                        locations: acc.locs.clone(),
+                    }),
+                };
+            }
+            Some(SolveLowerOutcome::Undetermined {
+                code: UndeterminedCode::ApplicabilityConditionNotMet,
+                limit_info: None,
+                detail: "implication (`=>`) depends on mutable or search variables on both sides"
+                    .to_owned(),
+                missing_slots: BTreeSet::new(),
+                locations: acc.locs.clone(),
+            })
+        }
+        TypedExprKind::Binary {
+            op: BinaryOp::Or,
+            lhs,
+            rhs,
+        } => {
+            if let Some(extra_env) = collect_fixed_eval_bindings_inner(lhs, env, acc, true) {
+                return match eval_fixed_when_with_env(
+                    acc.ir,
+                    acc.snap_id,
+                    lhs,
+                    acc.tup,
+                    &extra_env,
+                    control,
+                ) {
+                    WhenEvalResult::True => None,
+                    WhenEvalResult::False => {
+                        lower_constraint_formula(rhs, env, acc, control, depth + 1)
+                    }
+                    WhenEvalResult::Missing { slots, .. } => {
+                        acc.missing_acc.extend(slots);
+                        None
+                    }
+                    WhenEvalResult::Interrupted(signal, detail) => {
+                        Some(SolveLowerOutcome::Interrupted { signal, detail })
+                    }
+                    WhenEvalResult::Undetermined {
+                        code,
+                        limit_info,
+                        detail,
+                    } => Some(SolveLowerOutcome::Undetermined {
+                        code,
+                        limit_info,
+                        detail,
+                        missing_slots: BTreeSet::new(),
+                        locations: acc.locs.clone(),
+                    }),
+                    WhenEvalResult::Invalid(msg) => Some(SolveLowerOutcome::Undetermined {
+                        code: UndeterminedCode::ApplicabilityConditionNotMet,
+                        limit_info: None,
+                        detail: msg,
+                        missing_slots: BTreeSet::new(),
+                        locations: acc.locs.clone(),
+                    }),
+                };
+            }
+            if let Some(extra_env) = collect_fixed_eval_bindings_inner(rhs, env, acc, true) {
+                return match eval_fixed_when_with_env(
+                    acc.ir,
+                    acc.snap_id,
+                    rhs,
+                    acc.tup,
+                    &extra_env,
+                    control,
+                ) {
+                    WhenEvalResult::True => None,
+                    WhenEvalResult::False => {
+                        lower_constraint_formula(lhs, env, acc, control, depth + 1)
+                    }
+                    WhenEvalResult::Missing { slots, .. } => {
+                        acc.missing_acc.extend(slots);
+                        None
+                    }
+                    WhenEvalResult::Interrupted(signal, detail) => {
+                        Some(SolveLowerOutcome::Interrupted { signal, detail })
+                    }
+                    WhenEvalResult::Undetermined {
+                        code,
+                        limit_info,
+                        detail,
+                    } => Some(SolveLowerOutcome::Undetermined {
+                        code,
+                        limit_info,
+                        detail,
+                        missing_slots: BTreeSet::new(),
+                        locations: acc.locs.clone(),
+                    }),
+                    WhenEvalResult::Invalid(msg) => Some(SolveLowerOutcome::Undetermined {
+                        code: UndeterminedCode::ApplicabilityConditionNotMet,
+                        limit_info: None,
+                        detail: msg,
+                        missing_slots: BTreeSet::new(),
+                        locations: acc.locs.clone(),
+                    }),
+                };
+            }
+            Some(SolveLowerOutcome::Undetermined {
+                code: UndeterminedCode::ApplicabilityConditionNotMet,
+                limit_info: None,
+                detail: "disjunction (`or`) depends on mutable or search variables on both sides"
+                    .to_owned(),
+                missing_slots: BTreeSet::new(),
+                locations: acc.locs.clone(),
+            })
+        }
         TypedExprKind::Binary { op, lhs, rhs } => {
             let fixed_eligible = matches!(
                 op,
@@ -374,7 +725,7 @@ pub(crate) fn lower_constraint_formula(
             {
                 return res;
             }
-            lower_binary_constraint(*op, lhs, rhs, env, acc)
+            lower_binary_constraint(*op, lhs, rhs, env, acc, control)
         }
         TypedExprKind::Quant {
             kind,
@@ -394,19 +745,83 @@ pub(crate) fn lower_constraint_formula(
             control,
             depth,
         ),
-        TypedExprKind::Let { name, value, body } => match expr_to_poly(value, env, 0) {
-            Ok(vp) => {
-                let mut sub = env.clone();
-                sub.var_polys.insert(name.clone(), vp);
-                lower_constraint_formula(body, &sub, acc, control, depth + 1)
+        TypedExprKind::Let { name, value, body } => {
+            let spec_val = match specialize_fixed_value_expr(value, env, acc, control, depth + 1) {
+                Ok(v) => v,
+                Err(stop) => return Some(stop),
+            };
+            match expr_to_poly(&spec_val, env, 0) {
+                Ok(vp) => {
+                    let mut sub = env.clone();
+                    sub.var_polys.insert(name.clone(), vp);
+                    let prev_local = acc.fixed_locals.remove(name);
+                    let res = lower_constraint_formula(body, &sub, acc, control, depth + 1);
+                    if let Some(prev) = prev_local {
+                        acc.fixed_locals.insert(name.clone(), prev);
+                    }
+                    res
+                }
+                Err(e) => {
+                    if let Some(extra_env) =
+                        collect_fixed_eval_bindings_inner(&spec_val, env, acc, true)
+                    {
+                        match eval_fixed_value_with_env(
+                            acc.ir,
+                            acc.snap_id,
+                            &spec_val,
+                            acc.tup,
+                            &extra_env,
+                            control,
+                        ) {
+                            FixedValueEval::Known(v) => {
+                                let saved = acc.fixed_locals.clone();
+                                acc.fixed_locals.insert(name.clone(), EvalVal::Known(v));
+                                let res =
+                                    lower_constraint_formula(body, env, acc, control, depth + 1);
+                                acc.fixed_locals = saved;
+                                return res;
+                            }
+                            FixedValueEval::Missing { slots } => {
+                                let saved = acc.fixed_locals.clone();
+                                acc.fixed_locals.insert(
+                                    name.clone(),
+                                    EvalVal::Unknown {
+                                        missing_slots: slots,
+                                    },
+                                );
+                                let res =
+                                    lower_constraint_formula(body, env, acc, control, depth + 1);
+                                acc.fixed_locals = saved;
+                                return res;
+                            }
+                            FixedValueEval::Interrupted(signal, detail) => {
+                                return Some(SolveLowerOutcome::Interrupted { signal, detail });
+                            }
+                            FixedValueEval::Undetermined {
+                                code,
+                                limit_info,
+                                detail,
+                            } => {
+                                return Some(SolveLowerOutcome::Undetermined {
+                                    code,
+                                    limit_info,
+                                    detail,
+                                    missing_slots: BTreeSet::new(),
+                                    locations: acc.locs.clone(),
+                                });
+                            }
+                            FixedValueEval::Invalid(_) => {}
+                        }
+                    }
+                    Some(poly_err_to_solve_outcome(
+                        &e,
+                        Some(acc.snap_id),
+                        None,
+                        acc.locs.clone(),
+                    ))
+                }
             }
-            Err(e) => Some(poly_err_to_solve_outcome(
-                &e,
-                Some(acc.snap_id),
-                None,
-                acc.locs.clone(),
-            )),
-        },
+        }
         TypedExprKind::ViewCall { view_qname, args } => {
             let Some(view) = env.ir.visibility_cover.views.get(view_qname) else {
                 return Some(SolveLowerOutcome::Undetermined {
@@ -446,6 +861,8 @@ pub(crate) fn lower_constraint_formula(
                         collector: acc.collector.as_deref_mut(),
                         equalities: acc.equalities,
                         inequalities_le_zero: acc.inequalities_le_zero,
+                        invertibles: acc.invertibles.as_deref_mut(),
+                        fixed_locals: BTreeMap::new(),
                         missing_acc: acc.missing_acc,
                     };
                     lower_constraint_formula(&view.body, &sub, &mut view_acc, control, depth + 1)
@@ -480,15 +897,28 @@ fn lower_binary_constraint(
     rhs: &TypedExpr,
     env: &PolyLowerEnv<'_>,
     acc: &mut FormulaLowerAcc<'_>,
+    control: &Control,
 ) -> Option<SolveLowerOutcome> {
+    let spec_lhs = match specialize_fixed_value_expr(lhs, env, acc, control, 0) {
+        Ok(e) => e,
+        Err(stop) => return Some(stop),
+    };
+    let spec_rhs = match specialize_fixed_value_expr(rhs, env, acc, control, 0) {
+        Ok(e) => e,
+        Err(stop) => return Some(stop),
+    };
     match op {
-        BinaryOp::Eq => match (expr_to_poly(lhs, env, 0), expr_to_poly(rhs, env, 0)) {
+        BinaryOp::Eq => match (
+            expr_to_poly(&spec_lhs, env, 0),
+            expr_to_poly(&spec_rhs, env, 0),
+        ) {
             (Ok(lp), Ok(rp)) => {
                 let p = PolyExpr::diff(lp, rp);
                 collect_poly_missing(acc.snap_id, &p, acc.missing_acc);
                 acc.equalities.push(LoweredConstraint {
                     label: format!("{}_{}", acc.label_prefix, acc.equalities.len()),
                     poly: p,
+                    strict: false,
                     locations: acc.locs.clone(),
                 });
                 None
@@ -500,51 +930,52 @@ fn lower_binary_constraint(
                 acc.locs.clone(),
             )),
         },
-        BinaryOp::LtEq | BinaryOp::GtEq => {
-            if !acc.allow_inequalities {
-                return Some(SolveLowerOutcome::Undetermined {
-                    code: UndeterminedCode::ApplicabilityConditionNotMet,
-                    limit_info: None,
-                    detail: "inequality constraints (`<=`, `>=`) require linear equality form in this mode".to_owned(),
-                    missing_slots: BTreeSet::new(),
-                    locations: acc.locs.clone(),
-                });
-            }
+        BinaryOp::NotEq => {
             if matches!(acc.domain, CoeffDomain::Z) {
                 return Some(SolveLowerOutcome::Undetermined {
-                    code: UndeterminedCode::IntegerInequalityOutOfScope,
+                    code: UndeterminedCode::ApplicabilityConditionNotMet,
                     limit_info: None,
-                    detail:
-                        "integer linear/polynomial inequalities (`<=`, `>=`) are out of Z SNF scope"
-                            .to_owned(),
+                    detail: "inequality `!=` over Z cannot be lowered to unit `invertible` (±1); fail-closed"
+                        .to_owned(),
                     missing_slots: BTreeSet::new(),
                     locations: acc.locs.clone(),
                 });
             }
-            if !matches!(acc.domain, CoeffDomain::Q) {
+            if !matches!(acc.domain, CoeffDomain::Q | CoeffDomain::Fp(_))
+                || !matches!(lhs.ty, ResolvedType::Q | ResolvedType::Fp(_))
+            {
                 return Some(SolveLowerOutcome::Undetermined {
                     code: UndeterminedCode::ApplicabilityConditionNotMet,
                     limit_info: None,
-                    detail: format!("order inequality requires Q domain, found {}", acc.domain),
+                    detail: format!(
+                        "operator `!=` requires Q or Fp field domain for invertible lowering, found {}",
+                        acc.domain
+                    ),
                     missing_slots: BTreeSet::new(),
                     locations: acc.locs.clone(),
                 });
             }
-            match (expr_to_poly(lhs, env, 0), expr_to_poly(rhs, env, 0)) {
+            let Some(inv_out) = acc.invertibles.as_deref_mut() else {
+                return Some(SolveLowerOutcome::Undetermined {
+                    code: UndeterminedCode::ApplicabilityConditionNotMet,
+                    limit_info: None,
+                    detail: "open inequality `!=` is not supported in linear equality-only mode"
+                        .to_owned(),
+                    missing_slots: BTreeSet::new(),
+                    locations: acc.locs.clone(),
+                });
+            };
+            match (
+                expr_to_poly(&spec_lhs, env, 0),
+                expr_to_poly(&spec_rhs, env, 0),
+            ) {
                 (Ok(lp), Ok(rp)) => {
-                    let le_zero = if matches!(op, BinaryOp::LtEq) {
-                        PolyExpr::diff(lp, rp)
-                    } else {
-                        PolyExpr::diff(rp, lp)
-                    };
-                    collect_poly_missing(acc.snap_id, &le_zero, acc.missing_acc);
-                    acc.inequalities_le_zero.push(LoweredConstraint {
-                        label: format!(
-                            "{}_ineq_{}",
-                            acc.label_prefix,
-                            acc.inequalities_le_zero.len()
-                        ),
-                        poly: le_zero,
+                    let p = PolyExpr::diff(lp, rp);
+                    collect_poly_missing(acc.snap_id, &p, acc.missing_acc);
+                    inv_out.push(LoweredConstraint {
+                        label: format!("{}_neq_{}", acc.label_prefix, inv_out.len()),
+                        poly: p,
+                        strict: false,
                         locations: acc.locs.clone(),
                     });
                     None
@@ -557,26 +988,59 @@ fn lower_binary_constraint(
                 )),
             }
         }
-        BinaryOp::Lt | BinaryOp::Gt => {
-            if matches!(acc.domain, CoeffDomain::Z) {
+        BinaryOp::LtEq | BinaryOp::GtEq | BinaryOp::Lt | BinaryOp::Gt => {
+            if !acc.allow_inequalities {
                 return Some(SolveLowerOutcome::Undetermined {
-                    code: UndeterminedCode::IntegerInequalityOutOfScope,
+                    code: UndeterminedCode::ApplicabilityConditionNotMet,
                     limit_info: None,
-                    detail: "integer strict inequalities (`<`, `>`) are out of Z SNF scope"
-                        .to_owned(),
+                    detail: "inequality constraints (`<=`, `>=`, `<`, `>`) require linear equality form in this mode".to_owned(),
                     missing_slots: BTreeSet::new(),
                     locations: acc.locs.clone(),
                 });
             }
-            Some(SolveLowerOutcome::Undetermined {
-                code: UndeterminedCode::ApplicabilityConditionNotMet,
-                limit_info: None,
-                detail:
-                    "strict inequalities (`<`, `>`) are outside closed halfspace/algebraic scope"
-                        .to_owned(),
-                missing_slots: BTreeSet::new(),
-                locations: acc.locs.clone(),
-            })
+            if !matches!(acc.domain, CoeffDomain::Q | CoeffDomain::Z) {
+                return Some(SolveLowerOutcome::Undetermined {
+                    code: UndeterminedCode::ApplicabilityConditionNotMet,
+                    limit_info: None,
+                    detail: format!(
+                        "order inequality requires Q or Z domain, found {}",
+                        acc.domain
+                    ),
+                    missing_slots: BTreeSet::new(),
+                    locations: acc.locs.clone(),
+                });
+            }
+            let strict = matches!(op, BinaryOp::Lt | BinaryOp::Gt);
+            match (
+                expr_to_poly(&spec_lhs, env, 0),
+                expr_to_poly(&spec_rhs, env, 0),
+            ) {
+                (Ok(lp), Ok(rp)) => {
+                    let le_zero = if matches!(op, BinaryOp::LtEq | BinaryOp::Lt) {
+                        PolyExpr::diff(lp, rp)
+                    } else {
+                        PolyExpr::diff(rp, lp)
+                    };
+                    collect_poly_missing(acc.snap_id, &le_zero, acc.missing_acc);
+                    acc.inequalities_le_zero.push(LoweredConstraint {
+                        label: format!(
+                            "{}_ineq_{}",
+                            acc.label_prefix,
+                            acc.inequalities_le_zero.len()
+                        ),
+                        poly: le_zero,
+                        strict,
+                        locations: acc.locs.clone(),
+                    });
+                    None
+                }
+                (Err(e), _) | (_, Err(e)) => Some(poly_err_to_solve_outcome(
+                    &e,
+                    Some(acc.snap_id),
+                    None,
+                    acc.locs.clone(),
+                )),
+            }
         }
         _ => Some(SolveLowerOutcome::Undetermined {
             code: UndeterminedCode::ApplicabilityConditionNotMet,
@@ -684,6 +1148,7 @@ fn lower_quant_constraint(
             if let Some(stop) = check_quant_enum_limit(var, vals.len(), acc) {
                 return Some(stop);
             }
+            let prev_local = acc.fixed_locals.remove(var);
             for v in vals {
                 let mut sub = env.clone();
                 match v {
@@ -728,6 +1193,9 @@ fn lower_quant_constraint(
                             sub.var_polys
                                 .insert(var.to_string(), PolyExpr::constant(lit));
                         } else {
+                            if let Some(prev) = prev_local {
+                                acc.fixed_locals.insert(var.to_owned(), prev);
+                            }
                             return Some(SolveLowerOutcome::Undetermined {
                                 code: UndeterminedCode::RationalChangeQuantification,
                                 limit_info: None,
@@ -739,8 +1207,14 @@ fn lower_quant_constraint(
                     }
                 }
                 if let Some(stop) = lower_constraint_formula(body, &sub, acc, control, depth + 1) {
+                    if let Some(prev) = prev_local {
+                        acc.fixed_locals.insert(var.to_owned(), prev);
+                    }
                     return Some(stop);
                 }
+            }
+            if let Some(prev) = prev_local {
+                acc.fixed_locals.insert(var.to_owned(), prev);
             }
             None
         }
@@ -759,6 +1233,7 @@ fn lower_quant_constraint(
             if let Some(stop) = check_quant_enum_limit(var, vals.len(), acc) {
                 return Some(stop);
             }
+            let prev_local = acc.fixed_locals.remove(var);
             for v in vals {
                 let mut sub = env.clone();
                 if let IrValue::Int(n) = &v
@@ -773,6 +1248,9 @@ fn lower_quant_constraint(
                     sub.var_polys
                         .insert(var.to_string(), PolyExpr::constant(sc));
                 } else {
+                    if let Some(prev) = prev_local {
+                        acc.fixed_locals.insert(var.to_owned(), prev);
+                    }
                     return Some(SolveLowerOutcome::Undetermined {
                         code: UndeterminedCode::RationalChangeQuantification,
                         limit_info: None,
@@ -782,8 +1260,14 @@ fn lower_quant_constraint(
                     });
                 }
                 if let Some(stop) = lower_constraint_formula(body, &sub, acc, control, depth + 1) {
+                    if let Some(prev) = prev_local {
+                        acc.fixed_locals.insert(var.to_owned(), prev);
+                    }
                     return Some(stop);
                 }
+            }
+            if let Some(prev) = prev_local {
+                acc.fixed_locals.insert(var.to_owned(), prev);
             }
             None
         }
@@ -1185,12 +1669,13 @@ fn poly_expr_unobserved_only(
     )
 }
 
-fn collect_fixed_eval_bindings(
+fn collect_fixed_eval_bindings_inner(
     expr: &TypedExpr,
     env: &PolyLowerEnv<'_>,
     acc: &FormulaLowerAcc<'_>,
+    allow_with_collector: bool,
 ) -> Option<BTreeMap<String, EvalVal>> {
-    if acc.collector.is_some() {
+    if !allow_with_collector && acc.collector.is_some() {
         return None;
     }
     if expr_touches_mutable_or_search(
@@ -1212,6 +1697,10 @@ fn collect_fixed_eval_bindings(
     }
     let mut extra_env = BTreeMap::new();
     for (vname, vty) in free {
+        if let Some(ev) = acc.fixed_locals.get(&vname) {
+            extra_env.insert(vname, ev.clone());
+            continue;
+        }
         // 内側の `let` / `forall` / `view` 仮引数束縛（`env.var_polys`）を外側 `acc.tup` より優先する。
         if let Some(poly) = env.var_polys.get(&vname) {
             if let Some(lit) = poly_expr_to_const_scalar(poly, 0) {
@@ -1242,7 +1731,17 @@ fn try_eval_fixed_constraint(
     acc: &mut FormulaLowerAcc<'_>,
     control: &Control,
 ) -> Option<Option<SolveLowerOutcome>> {
-    let extra_env = collect_fixed_eval_bindings(expr, env, acc)?;
+    try_eval_fixed_constraint_inner(expr, env, acc, control, false)
+}
+
+fn try_eval_fixed_constraint_inner(
+    expr: &TypedExpr,
+    env: &PolyLowerEnv<'_>,
+    acc: &mut FormulaLowerAcc<'_>,
+    control: &Control,
+    allow_with_collector: bool,
+) -> Option<Option<SolveLowerOutcome>> {
+    let extra_env = collect_fixed_eval_bindings_inner(expr, env, acc, allow_with_collector)?;
     let res =
         match eval_fixed_when_with_env(acc.ir, acc.snap_id, expr, acc.tup, &extra_env, control) {
             WhenEvalResult::True => None,
@@ -1261,6 +1760,7 @@ fn try_eval_fixed_constraint(
                 acc.equalities.push(LoweredConstraint {
                     label: format!("{}_{}", acc.label_prefix, acc.equalities.len()),
                     poly: PolyExpr::constant(one),
+                    strict: false,
                     locations: acc.locs.clone(),
                 });
                 None
@@ -1292,6 +1792,467 @@ fn try_eval_fixed_constraint(
             }),
         };
     Some(res)
+}
+
+enum FixedValueEval {
+    Known(IrValue),
+    Missing {
+        slots: BTreeSet<SlotKey>,
+    },
+    Undetermined {
+        code: UndeterminedCode,
+        limit_info: Option<ResourceLimitInfo>,
+        detail: String,
+    },
+    Invalid(String),
+    Interrupted(Signal, String),
+}
+
+fn eval_fixed_value_with_env(
+    ir: &UnifiedIr,
+    snap_id: &str,
+    expr: &TypedExpr,
+    tup: &BTreeMap<String, String>,
+    extra_env: &BTreeMap<String, EvalVal>,
+    control: &Control,
+) -> FixedValueEval {
+    let ctx = EvalCtx {
+        ir,
+        snapshot_id: snap_id,
+        overlay: None,
+        post_overlay: None,
+        control: Some(control),
+        excluded_subjects: None,
+    };
+    let mut env = BTreeMap::new();
+    for (pname, sid) in tup {
+        env.insert(
+            pname.clone(),
+            EvalVal::Known(IrValue::SubjectRef {
+                snapshot: snap_id.to_owned(),
+                subject: sid.clone(),
+            }),
+        );
+    }
+    for (k, v) in extra_env {
+        env.insert(k.clone(), v.clone());
+    }
+    let mut trace = EvalTrace::default();
+    match eval_expr(&ctx, expr, &env, &mut trace, 0) {
+        Ok(EvalVal::Known(v)) => FixedValueEval::Known(v),
+        Ok(EvalVal::Unknown { missing_slots }) => FixedValueEval::Missing {
+            slots: missing_slots,
+        },
+        Err(EvalError::Interrupted { signal, detail }) => {
+            FixedValueEval::Interrupted(signal, detail)
+        }
+        Err(EvalError::Undetermined {
+            code,
+            limit_info,
+            detail,
+            missing_slots,
+            ..
+        }) => {
+            if code == UndeterminedCode::UnobservedDependency && !missing_slots.is_empty() {
+                FixedValueEval::Missing {
+                    slots: missing_slots,
+                }
+            } else {
+                FixedValueEval::Undetermined {
+                    code,
+                    limit_info,
+                    detail,
+                }
+            }
+        }
+        Err(e) => FixedValueEval::Invalid(e.to_string()),
+    }
+}
+
+fn bind_pattern_values<'a>(
+    env: &PolyLowerEnv<'a>,
+    acc: &mut FormulaLowerAcc<'_>,
+    binds: &BTreeMap<String, EvalVal>,
+) -> (PolyLowerEnv<'a>, BTreeMap<String, EvalVal>) {
+    let mut sub_env = env.clone();
+    let saved_locals = acc.fixed_locals.clone();
+    for (name, ev) in binds {
+        acc.fixed_locals.insert(name.clone(), ev.clone());
+        if let EvalVal::Known(val) = ev {
+            let inferred_ty = match val {
+                IrValue::Int(_) => Some(ResolvedType::Z),
+                IrValue::Rat(_) => Some(ResolvedType::Q),
+                IrValue::Fp { modulus, .. } => Some(ResolvedType::Fp(modulus.clone())),
+                _ => None,
+            };
+            if let Some(ty) = inferred_ty
+                && let Some(lit) = scalar_from_typed_ir_value(val, &ty, acc.domain)
+            {
+                sub_env
+                    .var_polys
+                    .insert(name.clone(), PolyExpr::constant(lit));
+            }
+        }
+    }
+    (sub_env, saved_locals)
+}
+
+fn try_negate_formula_expr(expr: &TypedExpr) -> Option<TypedExpr> {
+    let wrap = |kind: TypedExprKind| TypedExpr {
+        kind,
+        ty: ResolvedType::Bool,
+    };
+    match &expr.kind {
+        TypedExprKind::Bool(b) => Some(wrap(TypedExprKind::Bool(!b))),
+        TypedExprKind::Unary {
+            op: UnaryOp::Not,
+            expr: inner,
+        } => Some((**inner).clone()),
+        TypedExprKind::Binary { op, lhs, rhs } => {
+            let flipped = match op {
+                BinaryOp::Eq => BinaryOp::NotEq,
+                BinaryOp::NotEq => BinaryOp::Eq,
+                BinaryOp::Lt => BinaryOp::GtEq,
+                BinaryOp::LtEq => BinaryOp::Gt,
+                BinaryOp::Gt => BinaryOp::LtEq,
+                BinaryOp::GtEq => BinaryOp::Lt,
+                BinaryOp::Or => {
+                    let nl = try_negate_formula_expr(lhs)?;
+                    let nr = try_negate_formula_expr(rhs)?;
+                    return Some(wrap(TypedExprKind::Binary {
+                        op: BinaryOp::And,
+                        lhs: Box::new(nl),
+                        rhs: Box::new(nr),
+                    }));
+                }
+                _ => return None,
+            };
+            Some(wrap(TypedExprKind::Binary {
+                op: flipped,
+                lhs: lhs.clone(),
+                rhs: rhs.clone(),
+            }))
+        }
+        _ => None,
+    }
+}
+
+fn specialize_fixed_value_expr(
+    expr: &TypedExpr,
+    env: &PolyLowerEnv<'_>,
+    acc: &mut FormulaLowerAcc<'_>,
+    control: &Control,
+    depth: usize,
+) -> Result<TypedExpr, SolveLowerOutcome> {
+    if depth > 64 {
+        return Err(SolveLowerOutcome::Undetermined {
+            code: UndeterminedCode::ResourceLimitExceeded,
+            limit_info: Some(ResourceLimitInfo::new(
+                "constraint_lowering_depth",
+                64,
+                depth as u64,
+            )),
+            detail: "fixed-condition value specialization depth exceeded (max 64)".to_owned(),
+            missing_slots: BTreeSet::new(),
+            locations: acc.locs.clone(),
+        });
+    }
+    if let Err(sig) = control.checkpoint(Checkpoint::Expression) {
+        return Err(SolveLowerOutcome::Interrupted {
+            signal: sig,
+            detail: "fixed-condition value specialization cancelled".to_owned(),
+        });
+    }
+    let wrap = |kind: TypedExprKind| TypedExpr {
+        kind,
+        ty: expr.ty.clone(),
+    };
+    match &expr.kind {
+        TypedExprKind::If {
+            cond,
+            then_branch,
+            else_branch,
+        } => {
+            if let Some(extra_env) = collect_fixed_eval_bindings_inner(cond, env, acc, true) {
+                match eval_fixed_when_with_env(
+                    acc.ir,
+                    acc.snap_id,
+                    cond,
+                    acc.tup,
+                    &extra_env,
+                    control,
+                ) {
+                    WhenEvalResult::True => {
+                        return specialize_fixed_value_expr(
+                            then_branch,
+                            env,
+                            acc,
+                            control,
+                            depth + 1,
+                        );
+                    }
+                    WhenEvalResult::False => {
+                        return specialize_fixed_value_expr(
+                            else_branch,
+                            env,
+                            acc,
+                            control,
+                            depth + 1,
+                        );
+                    }
+                    WhenEvalResult::Missing { slots, locs } => {
+                        acc.missing_acc.extend(slots.clone());
+                        return Err(SolveLowerOutcome::Undetermined {
+                            code: UndeterminedCode::UnobservedDependency,
+                            limit_info: None,
+                            detail: "fixed `if` condition depends on unobserved slot(s)".to_owned(),
+                            missing_slots: slots,
+                            locations: locs,
+                        });
+                    }
+                    WhenEvalResult::Interrupted(signal, detail) => {
+                        return Err(SolveLowerOutcome::Interrupted { signal, detail });
+                    }
+                    WhenEvalResult::Undetermined {
+                        code,
+                        limit_info,
+                        detail,
+                    } => {
+                        return Err(SolveLowerOutcome::Undetermined {
+                            code,
+                            limit_info,
+                            detail,
+                            missing_slots: BTreeSet::new(),
+                            locations: acc.locs.clone(),
+                        });
+                    }
+                    WhenEvalResult::Invalid(msg) => {
+                        return Err(SolveLowerOutcome::Undetermined {
+                            code: UndeterminedCode::ApplicabilityConditionNotMet,
+                            limit_info: None,
+                            detail: msg,
+                            missing_slots: BTreeSet::new(),
+                            locations: acc.locs.clone(),
+                        });
+                    }
+                }
+            }
+            Ok(expr.clone())
+        }
+        TypedExprKind::Match { scrutinee, arms } => {
+            if let Some(extra_env) = collect_fixed_eval_bindings_inner(scrutinee, env, acc, true) {
+                match eval_fixed_value_with_env(
+                    acc.ir,
+                    acc.snap_id,
+                    scrutinee,
+                    acc.tup,
+                    &extra_env,
+                    control,
+                ) {
+                    FixedValueEval::Known(val) => {
+                        for arm in arms {
+                            let mut binds = BTreeMap::new();
+                            if match_pattern(&arm.pattern, &val, &mut binds) {
+                                let (sub_env, saved_locals) = bind_pattern_values(env, acc, &binds);
+                                let res = specialize_fixed_value_expr(
+                                    &arm.body,
+                                    &sub_env,
+                                    acc,
+                                    control,
+                                    depth + 1,
+                                );
+                                acc.fixed_locals = saved_locals;
+                                return res;
+                            }
+                        }
+                        return Err(SolveLowerOutcome::Undetermined {
+                            code: UndeterminedCode::ApplicabilityConditionNotMet,
+                            limit_info: None,
+                            detail: "non-exhaustive `match` on fixed scrutinee in value expression"
+                                .to_owned(),
+                            missing_slots: BTreeSet::new(),
+                            locations: acc.locs.clone(),
+                        });
+                    }
+                    FixedValueEval::Missing { slots } => {
+                        acc.missing_acc.extend(slots.clone());
+                        return Err(SolveLowerOutcome::Undetermined {
+                            code: UndeterminedCode::UnobservedDependency,
+                            limit_info: None,
+                            detail: "fixed `match` scrutinee depends on unobserved slot(s)"
+                                .to_owned(),
+                            missing_slots: slots,
+                            locations: acc.locs.clone(),
+                        });
+                    }
+                    FixedValueEval::Interrupted(signal, detail) => {
+                        return Err(SolveLowerOutcome::Interrupted { signal, detail });
+                    }
+                    FixedValueEval::Undetermined {
+                        code,
+                        limit_info,
+                        detail,
+                    } => {
+                        return Err(SolveLowerOutcome::Undetermined {
+                            code,
+                            limit_info,
+                            detail,
+                            missing_slots: BTreeSet::new(),
+                            locations: acc.locs.clone(),
+                        });
+                    }
+                    FixedValueEval::Invalid(msg) => {
+                        return Err(SolveLowerOutcome::Undetermined {
+                            code: UndeterminedCode::ApplicabilityConditionNotMet,
+                            limit_info: None,
+                            detail: msg,
+                            missing_slots: BTreeSet::new(),
+                            locations: acc.locs.clone(),
+                        });
+                    }
+                }
+            }
+            Ok(expr.clone())
+        }
+        TypedExprKind::Var(name) => {
+            if let Some(EvalVal::Known(val)) = acc.fixed_locals.get(name)
+                && let Some(lit) = crate::solve::coalgebra_specialize::ir_value_to_typed_expr(
+                    acc.ir, val, &expr.ty,
+                )
+            {
+                return Ok(lit);
+            }
+            Ok(expr.clone())
+        }
+        TypedExprKind::Binary { op, lhs, rhs } => {
+            let sl = specialize_fixed_value_expr(lhs, env, acc, control, depth + 1)?;
+            let sr = specialize_fixed_value_expr(rhs, env, acc, control, depth + 1)?;
+            Ok(wrap(TypedExprKind::Binary {
+                op: *op,
+                lhs: Box::new(sl),
+                rhs: Box::new(sr),
+            }))
+        }
+        TypedExprKind::Unary { op, expr: inner } => {
+            let si = specialize_fixed_value_expr(inner, env, acc, control, depth + 1)?;
+            Ok(wrap(TypedExprKind::Unary {
+                op: *op,
+                expr: Box::new(si),
+            }))
+        }
+        TypedExprKind::Pow { base, exp } => {
+            let sb = specialize_fixed_value_expr(base, env, acc, control, depth + 1)?;
+            Ok(wrap(TypedExprKind::Pow {
+                base: Box::new(sb),
+                exp: *exp,
+            }))
+        }
+        TypedExprKind::Let { name, value, body } => {
+            let sv = specialize_fixed_value_expr(value, env, acc, control, depth + 1)?;
+            let saved = acc.fixed_locals.clone();
+            if let Some(extra_env) = collect_fixed_eval_bindings_inner(&sv, env, acc, true) {
+                match eval_fixed_value_with_env(
+                    acc.ir,
+                    acc.snap_id,
+                    &sv,
+                    acc.tup,
+                    &extra_env,
+                    control,
+                ) {
+                    FixedValueEval::Known(v) => {
+                        let can_inline =
+                            crate::solve::coalgebra_specialize::ir_value_to_typed_expr(
+                                acc.ir, &v, &sv.ty,
+                            )
+                            .is_some();
+                        acc.fixed_locals.insert(name.clone(), EvalVal::Known(v));
+                        let sb = specialize_fixed_value_expr(body, env, acc, control, depth + 1);
+                        acc.fixed_locals = saved;
+                        let sb = sb?;
+                        if can_inline {
+                            return Ok(sb);
+                        }
+                        return Ok(wrap(TypedExprKind::Let {
+                            name: name.clone(),
+                            value: Box::new(sv),
+                            body: Box::new(sb),
+                        }));
+                    }
+                    FixedValueEval::Missing { slots } => {
+                        acc.fixed_locals.insert(
+                            name.clone(),
+                            EvalVal::Unknown {
+                                missing_slots: slots,
+                            },
+                        );
+                        let sb = specialize_fixed_value_expr(body, env, acc, control, depth + 1);
+                        acc.fixed_locals = saved;
+                        let sb = sb?;
+                        return Ok(wrap(TypedExprKind::Let {
+                            name: name.clone(),
+                            value: Box::new(sv),
+                            body: Box::new(sb),
+                        }));
+                    }
+                    FixedValueEval::Interrupted(signal, detail) => {
+                        acc.fixed_locals = saved;
+                        return Err(SolveLowerOutcome::Interrupted { signal, detail });
+                    }
+                    FixedValueEval::Undetermined {
+                        code,
+                        limit_info,
+                        detail,
+                    } => {
+                        acc.fixed_locals = saved;
+                        return Err(SolveLowerOutcome::Undetermined {
+                            code,
+                            limit_info,
+                            detail,
+                            missing_slots: BTreeSet::new(),
+                            locations: acc.locs.clone(),
+                        });
+                    }
+                    FixedValueEval::Invalid(msg) => {
+                        acc.fixed_locals = saved;
+                        return Err(SolveLowerOutcome::Undetermined {
+                            code: UndeterminedCode::ApplicabilityConditionNotMet,
+                            limit_info: None,
+                            detail: msg,
+                            missing_slots: BTreeSet::new(),
+                            locations: acc.locs.clone(),
+                        });
+                    }
+                }
+            }
+            // 非固定 let 束縛が外側の同名 fixed_locals をシャドーするため、body 走査中は明示的に除去して復元する
+            acc.fixed_locals.remove(name);
+            let sb = specialize_fixed_value_expr(body, env, acc, control, depth + 1);
+            acc.fixed_locals = saved;
+            let sb = sb?;
+            Ok(wrap(TypedExprKind::Let {
+                name: name.clone(),
+                value: Box::new(sv),
+                body: Box::new(sb),
+            }))
+        }
+        TypedExprKind::ViewCall { view_qname, args } => {
+            let mut sargs = Vec::with_capacity(args.len());
+            for a in args {
+                sargs.push(specialize_fixed_value_expr(
+                    a,
+                    env,
+                    acc,
+                    control,
+                    depth + 1,
+                )?);
+            }
+            Ok(wrap(TypedExprKind::ViewCall {
+                view_qname: view_qname.clone(),
+                args: sargs,
+            }))
+        }
+        _ => Ok(expr.clone()),
+    }
 }
 
 pub(crate) fn eval_fixed_when(
@@ -1597,6 +2558,7 @@ impl<'a> ChangeConstraintLowerer<'a> {
         mut collector: Option<&mut SymbolicSlotCollector>,
         equalities: &mut Vec<LoweredConstraint>,
         inequalities_le_zero: &mut Vec<LoweredConstraint>,
+        invertibles: Option<&mut Vec<LoweredConstraint>>,
         missing_acc: &mut BTreeSet<SlotKey>,
     ) -> Option<SolveLowerOutcome> {
         let env = build_tuple_poly_env_with_collector(
@@ -1630,9 +2592,48 @@ impl<'a> ChangeConstraintLowerer<'a> {
             collector,
             equalities,
             inequalities_le_zero,
+            invertibles,
+            fixed_locals: BTreeMap::new(),
             missing_acc,
         };
         lower_constraint_formula(call.expr, &env, &mut acc, self.control, 0)
+    }
+
+    pub(crate) fn specialize_value_expr(
+        &self,
+        module_name: &str,
+        entity_params: &[(String, ResolvedType)],
+        expr: &TypedExpr,
+        tup: &BTreeMap<String, String>,
+        env: &PolyLowerEnv<'_>,
+        missing_acc: &mut BTreeSet<SlotKey>,
+    ) -> Result<TypedExpr, SolveLowerOutcome> {
+        let empty_post = BTreeMap::new();
+        let mut dummy_eq = Vec::new();
+        let mut dummy_ineq = Vec::new();
+        let mut acc = FormulaLowerAcc {
+            ir: self.ir,
+            snap_id: self.snap_id,
+            snap: self.snap,
+            module_name,
+            domain: self.domain,
+            label_prefix: "val",
+            locs: Vec::new(),
+            entity_params,
+            search_vars: self.search_vars,
+            mutable_type_fields: self.mutable_type_fields,
+            tup,
+            post_overrides: &empty_post,
+            separate_pre_post: false,
+            allow_inequalities: self.allow_inequalities,
+            collector: None,
+            equalities: &mut dummy_eq,
+            inequalities_le_zero: &mut dummy_ineq,
+            invertibles: None,
+            fixed_locals: BTreeMap::new(),
+            missing_acc,
+        };
+        specialize_fixed_value_expr(expr, env, &mut acc, self.control, 0)
     }
 
     pub(crate) fn lower_fixed_view_diffs(
@@ -1676,7 +2677,15 @@ impl<'a> ChangeConstraintLowerer<'a> {
                 },
                 collector.as_deref_mut(),
             );
-            let p_post = expr_to_poly(&vw.body, &post_env, 0).map_err(|e| {
+            let spec_body = self.specialize_value_expr(
+                &vw.module,
+                &vw.params,
+                &vw.body,
+                tup,
+                &pre_env,
+                missing_acc,
+            )?;
+            let p_post = expr_to_poly(&spec_body, &post_env, 0).map_err(|e| {
                 poly_err_to_solve_outcome(
                     &e,
                     Some(self.snap_id),
@@ -1684,7 +2693,7 @@ impl<'a> ChangeConstraintLowerer<'a> {
                     Vec::new(),
                 )
             })?;
-            let p_pre = expr_to_poly(&vw.body, &pre_env, 0).map_err(|e| {
+            let p_pre = expr_to_poly(&spec_body, &pre_env, 0).map_err(|e| {
                 poly_err_to_solve_outcome(
                     &e,
                     Some(self.snap_id),
@@ -1697,6 +2706,7 @@ impl<'a> ChangeConstraintLowerer<'a> {
             out_eqs.push(LoweredConstraint {
                 label: format!("fix_view_{}_t{ti}", vw.qname),
                 poly: diff,
+                strict: false,
                 locations: Vec::new(),
             });
         }
@@ -1912,6 +2922,7 @@ archmap M using S {
             change: "L.adj_ok".to_owned(),
             snapshot: Some("v1".to_owned()),
             targets: Vec::new(),
+            law_module: None,
             bindings: BTreeMap::new(),
             mode: crate::solve::SolveMode::Standard {
                 diagnose: false,
@@ -1930,6 +2941,7 @@ archmap M using S {
             change: "L.adj_unsat".to_owned(),
             snapshot: Some("v1".to_owned()),
             targets: Vec::new(),
+            law_module: None,
             bindings: BTreeMap::new(),
             mode: crate::solve::SolveMode::Standard {
                 diagnose: false,

@@ -172,6 +172,7 @@ pub(crate) fn collect_discrete_params(
             idempotent_eqs.push(LoweredConstraint {
                 label: format!("coalgebra_idem_{pname}_{ei}"),
                 poly,
+                strict: false,
                 locations: Vec::new(),
             });
         }
@@ -360,7 +361,75 @@ pub(crate) fn linearize_branch_polys_weighted(
 }
 
 /// 枝ごとの制約群 `branch_lists[b][m]` を、直交冪等結合多項式列として統合する。
+/// 狭義不等式（`strict == true`）と非狭義制約は分離し、狭義不等式の欠損枝は `-1 < 0` で自明充足パディングする。
 pub(crate) fn linearize_branch_constraints(
+    branches: &[DiscreteBranch],
+    branch_lists: &[Vec<LoweredConstraint>],
+    single_indicators: Option<&[String]>,
+    label_prefix: &str,
+    domain: &CoeffDomain,
+) -> Vec<LoweredConstraint> {
+    let mut non_strict_lists: Vec<Vec<&LoweredConstraint>> = Vec::with_capacity(branch_lists.len());
+    let mut strict_lists: Vec<Vec<&LoweredConstraint>> = Vec::with_capacity(branch_lists.len());
+    for list in branch_lists {
+        non_strict_lists.push(list.iter().filter(|c| !c.strict).collect());
+        strict_lists.push(list.iter().filter(|c| c.strict).collect());
+    }
+    let zero_poly =
+        PolyExpr::Const(ScalarLit::zero_for(domain).unwrap_or_else(|_| ScalarLit::int(0)));
+    let neg_one_lit = match domain {
+        CoeffDomain::Z => ScalarLit::int(-1),
+        CoeffDomain::Q => ScalarLit::rat(BigInt::from(-1), BigInt::from(1)).unwrap(),
+        CoeffDomain::Fp(m) => ScalarLit::fp(BigInt::from(-1), m.clone()).unwrap(),
+    };
+    let neg_one_poly = PolyExpr::Const(neg_one_lit);
+
+    let mut out = Vec::new();
+    let max_ns = non_strict_lists.iter().map(Vec::len).max().unwrap_or(0);
+    for m in 0..max_ns {
+        let polys: Vec<PolyExpr> = non_strict_lists
+            .iter()
+            .map(|list| {
+                list.get(m)
+                    .map_or_else(|| zero_poly.clone(), |c| c.poly.clone())
+            })
+            .collect();
+        let locs: Vec<SourceLocation> = non_strict_lists
+            .iter()
+            .find_map(|list| list.get(m).map(|c| c.locations.clone()))
+            .unwrap_or_default();
+        out.push(LoweredConstraint {
+            label: format!("{label_prefix}_coalgebra_{m}"),
+            poly: linearize_branch_polys_weighted(branches, &polys, single_indicators, domain),
+            strict: false,
+            locations: locs,
+        });
+    }
+    let max_st = strict_lists.iter().map(Vec::len).max().unwrap_or(0);
+    for m in 0..max_st {
+        let polys: Vec<PolyExpr> = strict_lists
+            .iter()
+            .map(|list| {
+                list.get(m)
+                    .map_or_else(|| neg_one_poly.clone(), |c| c.poly.clone())
+            })
+            .collect();
+        let locs: Vec<SourceLocation> = strict_lists
+            .iter()
+            .find_map(|list| list.get(m).map(|c| c.locations.clone()))
+            .unwrap_or_default();
+        out.push(LoweredConstraint {
+            label: format!("{label_prefix}_strict_coalgebra_{m}"),
+            poly: linearize_branch_polys_weighted(branches, &polys, single_indicators, domain),
+            strict: true,
+            locations: locs,
+        });
+    }
+    out
+}
+
+/// 枝ごとの可逆制約（`!= 0`）を直交冪等結合する（欠損枝は `1 != 0` で自明充足パディング）。
+pub(crate) fn linearize_branch_invertibles(
     branches: &[DiscreteBranch],
     branch_lists: &[Vec<LoweredConstraint>],
     single_indicators: Option<&[String]>,
@@ -371,15 +440,19 @@ pub(crate) fn linearize_branch_constraints(
     if max_len == 0 {
         return Vec::new();
     }
-    let zero_poly =
-        PolyExpr::Const(ScalarLit::zero_for(domain).unwrap_or_else(|_| ScalarLit::int(0)));
+    let one_lit = match domain {
+        CoeffDomain::Z => ScalarLit::int(1),
+        CoeffDomain::Q => ScalarLit::rat(BigInt::from(1), BigInt::from(1)).unwrap(),
+        CoeffDomain::Fp(m) => ScalarLit::fp(BigInt::from(1), m.clone()).unwrap(),
+    };
+    let one_poly = PolyExpr::Const(one_lit);
     let mut out = Vec::with_capacity(max_len);
     for m in 0..max_len {
         let polys: Vec<PolyExpr> = branch_lists
             .iter()
             .map(|list| {
                 list.get(m)
-                    .map_or_else(|| zero_poly.clone(), |c| c.poly.clone())
+                    .map_or_else(|| one_poly.clone(), |c| c.poly.clone())
             })
             .collect();
         let locs: Vec<SourceLocation> = branch_lists
@@ -387,8 +460,9 @@ pub(crate) fn linearize_branch_constraints(
             .find_map(|list| list.get(m).map(|c| c.locations.clone()))
             .unwrap_or_default();
         out.push(LoweredConstraint {
-            label: format!("{label_prefix}_coalgebra_{m}"),
+            label: format!("{label_prefix}_inv_coalgebra_{m}"),
             poly: linearize_branch_polys_weighted(branches, &polys, single_indicators, domain),
+            strict: false,
             locations: locs,
         });
     }

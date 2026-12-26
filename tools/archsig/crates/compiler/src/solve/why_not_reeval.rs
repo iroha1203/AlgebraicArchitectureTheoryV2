@@ -429,17 +429,22 @@ pub(super) fn reevaluate_established_candidate(
         Err(e) => return Ok(ReevalOutcome::Failed(e.to_string())),
     }
 
-    match evaluate_invariants(
-        ctx.ir,
-        &VerifyEvalOptions {
-            snapshot: Some(args.snap_id.to_owned()),
-            targets: args.eff_targets.to_vec(),
-            bindings: args.req.bindings.clone(),
-            overlay: Some(fresh_ov),
-            excluded_subjects: None,
-        },
-        Some(ctx.control),
-    ) {
+    let eval_res = if args.req.law_module.is_some() && args.eff_targets.is_empty() {
+        Ok(Vec::new())
+    } else {
+        evaluate_invariants(
+            ctx.ir,
+            &VerifyEvalOptions {
+                snapshot: Some(args.snap_id.to_owned()),
+                targets: args.eff_targets.to_vec(),
+                bindings: args.req.bindings.clone(),
+                overlay: Some(fresh_ov),
+                excluded_subjects: None,
+            },
+            Some(ctx.control),
+        )
+    };
+    match eval_res {
         Ok(outcomes) => {
             for out in outcomes {
                 match out.status {

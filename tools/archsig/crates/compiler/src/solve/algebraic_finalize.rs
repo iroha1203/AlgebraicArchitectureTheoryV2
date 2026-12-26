@@ -198,6 +198,17 @@ pub(crate) fn finalize_candidates_established(
     {
         return crate::solve::ariadne_finalize::handle_diag_eval_error(dctx, backends, eval_err);
     }
+    if dctx.req.is_diagnose()
+        && let Err(eval_err) = crate::solve::syzygy_diag::append_linear_syzygy_diagnostics(
+            dctx.ctx,
+            dctx.prob,
+            &mut backends,
+            &mut findings,
+            &mut certs,
+        )
+    {
+        return crate::solve::ariadne_finalize::handle_diag_eval_error(dctx, backends, eval_err);
+    }
 
     finalize_compute_outcome(
         dctx.ctx,
@@ -866,7 +877,12 @@ pub(crate) fn solve_q_halfspace(
             .equalities
             .get(idx)
             .map_or_else(|| format!("eq_{idx}"), |c| c.label.clone());
-        eq_rows.push(HalfspaceConstraint { label, coeffs, rhs });
+        eq_rows.push(HalfspaceConstraint {
+            label,
+            coeffs,
+            rhs,
+            strict: false,
+        });
     }
     let mut ineq_rows = Vec::with_capacity(ineqs_q.len());
     for (idx, p) in ineqs_q.iter().enumerate() {
@@ -885,12 +901,16 @@ pub(crate) fn solve_q_halfspace(
                 inputs_doc: dctx.inputs_doc.clone(),
             });
         };
-        let label = dctx
-            .prob
-            .inequalities_le_zero
-            .get(idx)
-            .map_or_else(|| format!("ineq_{idx}"), |c| c.label.clone());
-        ineq_rows.push(HalfspaceConstraint { label, coeffs, rhs });
+        let (label, strict) = dctx.prob.inequalities_le_zero.get(idx).map_or_else(
+            || (format!("ineq_{idx}"), false),
+            |c| (c.label.clone(), c.strict),
+        );
+        ineq_rows.push(HalfspaceConstraint {
+            label,
+            coeffs,
+            rhs,
+            strict,
+        });
     }
 
     match solve_rational_halfspace(

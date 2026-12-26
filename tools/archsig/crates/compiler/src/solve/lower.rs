@@ -45,6 +45,8 @@ pub struct AllowSlotMeta {
 pub struct LoweredConstraint {
     pub label: String,
     pub poly: PolyExpr,
+    /// `true` なら狭義不等式 `poly < 0`、`false` なら非狭義 `poly <= 0`（等式・可逆では常に `false`）。
+    pub strict: bool,
     pub locations: Vec<SourceLocation>,
 }
 
@@ -60,7 +62,7 @@ pub struct LoweredSolveProblem {
     pub active_targets: Vec<String>,
     pub allow_slots: Vec<AllowSlotMeta>,
     pub equalities: Vec<LoweredConstraint>,
-    /// 非狭義線形不等式 `poly <= 0`（`Q` のみ許可）
+    /// 線形不等式 `poly <= 0`（`strict == true` のとき `poly < 0`、`Q` / 有界 `Z` で許可）
     pub inequalities_le_zero: Vec<LoweredConstraint>,
     pub invertibles: Vec<LoweredConstraint>,
 }
@@ -119,11 +121,13 @@ impl SolveLowerScope<'_> {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn prepare_solve_inputs<'a>(
     ir: &'a UnifiedIr,
     snap_id: &str,
     ch: &'a IrChange,
     targets: &[String],
+    law_module: Option<&str>,
     explicit_bindings: &BTreeMap<String, (String, String)>,
     scope: SolveLowerScope<'_>,
     control: &Control,
@@ -161,7 +165,7 @@ fn prepare_solve_inputs<'a>(
     search_vars.dedup();
     let numeric_search_vars = search_vars.clone();
 
-    let (active_invs, fixed_views) = resolve_active_targets(ir, ch, targets)?;
+    let (active_invs, fixed_views) = resolve_active_targets(ir, ch, targets, law_module)?;
 
     let mut domain_exprs: Vec<&TypedExpr> = Vec::new();
     let mut goal_idx = 0usize;
@@ -478,7 +482,25 @@ fn lower_allow_slots(
                 )?;
                 (lin, Some(bpolys))
             } else {
-                let p = expr_to_poly(value, &pre_env, 0).map_err(|e| {
+                let allow_lowerer = ChangeConstraintLowerer {
+                    ir,
+                    snap_id,
+                    snap: prep.snap,
+                    domain: &prep.domain,
+                    control,
+                    search_vars: &prep.search_vars,
+                    mutable_type_fields: &prep.mutable_type_fields,
+                    allow_inequalities: true,
+                };
+                let spec_val = allow_lowerer.specialize_value_expr(
+                    &ch.module,
+                    &prep.entity_params,
+                    value,
+                    tup,
+                    &pre_env,
+                    &mut prep.missing_acc,
+                )?;
+                let p = expr_to_poly(&spec_val, &pre_env, 0).map_err(|e| {
                     poly_err_to_solve_outcome(
                         &e,
                         Some(snap_id),
@@ -646,18 +668,31 @@ fn lower_change_and_invariant_constraints(
                 None,
                 &mut acc.equalities,
                 &mut acc.inequalities_le_zero,
+                Some(&mut acc.invertibles),
                 &mut acc.missing_acc,
             ) {
                 return Ok(Err(early));
             }
         }
         for (ii, iexpr) in ch.invertible_exprs.iter().enumerate() {
-            match expr_to_poly(iexpr, &goal_env, 0) {
+            let spec_iexpr = match lowerer.specialize_value_expr(
+                &ch.module,
+                &prep.entity_params,
+                iexpr,
+                tup,
+                &goal_env,
+                &mut acc.missing_acc,
+            ) {
+                Ok(e) => e,
+                Err(early) => return Ok(Err(early)),
+            };
+            match expr_to_poly(&spec_iexpr, &goal_env, 0) {
                 Ok(poly) => {
                     collect_poly_missing(snap_id, &poly, &mut acc.missing_acc);
                     acc.invertibles.push(LoweredConstraint {
                         label: format!("invertible_{ii}_t{ti}"),
                         poly,
+                        strict: false,
                         locations: Vec::new(),
                     });
                 }
@@ -776,6 +811,7 @@ fn lower_change_and_invariant_constraints(
                 None,
                 &mut acc.equalities,
                 &mut acc.inequalities_le_zero,
+                Some(&mut acc.invertibles),
                 &mut acc.missing_acc,
             ) {
                 return Ok(Err(early));
@@ -865,11 +901,12 @@ fn lower_change_and_invariant_constraints(
     Ok(Ok(acc))
 }
 
-pub fn lower_solve_problem(
+pub fn lower_solve_problem_in_module(
     ir: &UnifiedIr,
     snap_id: &str,
     ch: &IrChange,
     targets: &[String],
+    law_module: Option<&str>,
     explicit_bindings: &BTreeMap<String, (String, String)>,
     control: &Control,
 ) -> Result<SolveLowerOutcome, IrError> {
@@ -878,6 +915,7 @@ pub fn lower_solve_problem(
         snap_id,
         ch,
         targets,
+        law_module,
         explicit_bindings,
         SolveLowerScope::Full,
         control,
@@ -888,11 +926,13 @@ pub fn lower_solve_problem(
 ///
 /// `required invariant`・`fixed_views`・パラメータ非依存 `goal` の多項式低下を行わず、
 /// 対象 `change` の `allow`・`invertible`・パラメータ依存 `goal` のみを低下する。
+#[allow(clippy::too_many_arguments)]
 pub fn lower_solve_problem_for_why_not(
     ir: &UnifiedIr,
     snap_id: &str,
     ch: &IrChange,
     targets: &[String],
+    law_module: Option<&str>,
     explicit_bindings: &BTreeMap<String, (String, String)>,
     param_dependent_goal_indices: &BTreeSet<usize>,
     control: &Control,
@@ -902,17 +942,20 @@ pub fn lower_solve_problem_for_why_not(
         snap_id,
         ch,
         targets,
+        law_module,
         explicit_bindings,
         SolveLowerScope::WhyNot(param_dependent_goal_indices),
         control,
     )
 }
 
+#[allow(clippy::too_many_arguments)]
 fn lower_solve_problem_with_scope(
     ir: &UnifiedIr,
     snap_id: &str,
     ch: &IrChange,
     targets: &[String],
+    law_module: Option<&str>,
     explicit_bindings: &BTreeMap<String, (String, String)>,
     scope: SolveLowerScope<'_>,
     control: &Control,
@@ -924,11 +967,19 @@ fn lower_solve_problem_with_scope(
         });
     }
 
-    let mut prep =
-        match prepare_solve_inputs(ir, snap_id, ch, targets, explicit_bindings, scope, control)? {
-            Ok(p) => p,
-            Err(early) => return Ok(early),
-        };
+    let mut prep = match prepare_solve_inputs(
+        ir,
+        snap_id,
+        ch,
+        targets,
+        law_module,
+        explicit_bindings,
+        scope,
+        control,
+    )? {
+        Ok(p) => p,
+        Err(early) => return Ok(early),
+    };
 
     let mut arg_vars = BTreeMap::new();
     for sv in &prep.search_vars {
@@ -992,6 +1043,7 @@ fn resolve_active_targets<'a>(
     ir: &'a UnifiedIr,
     ch: &IrChange,
     explicit: &[String],
+    law_module: Option<&str>,
 ) -> Result<(Vec<&'a IrInvariant>, Vec<&'a IrView>), IrError> {
     let mut fixed_views = Vec::new();
     let mut fixed_invs = BTreeSet::new();
@@ -1045,7 +1097,9 @@ fn resolve_active_targets<'a>(
             ir.constraint_system
                 .invariants
                 .values()
-                .filter(|i| i.role == InvariantRole::Required)
+                .filter(|i| {
+                    i.role == InvariantRole::Required && law_module.is_none_or(|lm| i.module == lm)
+                })
                 .map(|i| i.qname.clone())
                 .collect()
         } else {
@@ -1054,7 +1108,9 @@ fn resolve_active_targets<'a>(
                 .constraint_system
                 .invariants
                 .values()
-                .filter(|i| i.role == InvariantRole::Required)
+                .filter(|i| {
+                    i.role == InvariantRole::Required && law_module.is_none_or(|lm| i.module == lm)
+                })
                 .collect();
             let mut component = seed_types;
             let mut changed = true;

@@ -6,7 +6,8 @@ use crate::inv_support::{
     DepAnalysisMode, InvSupportInfo, entity_matches_qname, subject_matches_inv,
 };
 use crate::poly_lower::{
-    PolyLowerEnv, PolyLowerError, formula_to_poly_equations, poly_to_affine_row, scalar_to_ir_value,
+    PolyLowerEnv, PolyLowerError, formula_to_poly_equations, poly_to_affine_row,
+    scalar_to_ir_value_in_ir,
 };
 use crate::snapshot_ref_graph::SnapshotRefGraph;
 use archsig_common::control::{Checkpoint, Control};
@@ -252,7 +253,7 @@ impl<'a> RevisionConstraintLowerer<'a> {
                     .get(&coord)
                     .cloned()
                     .unwrap_or(ResolvedType::Z);
-                let val = scalar_to_ir_value(lit, &ty)?;
+                let val = scalar_to_ir_value_in_ir(self.ir, lit, &ty)?;
                 if spec.insert_as_opt {
                     overlay.insert_opt((subj_id.clone(), fname.clone()), Some(val));
                 } else {

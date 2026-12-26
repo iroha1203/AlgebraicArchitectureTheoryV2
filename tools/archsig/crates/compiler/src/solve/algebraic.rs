@@ -16,7 +16,7 @@ use crate::solve::algebraic_finalize::{
     solve_q_halfspace,
 };
 use crate::solve::coalgebra_solve::solve_mixed_coalgebra;
-use crate::solve::lower::{SolveLowerOutcome, lower_solve_problem};
+use crate::solve::lower::SolveLowerOutcome;
 use crate::solve::restore::{bigint_slice_to_param_map, sample_affine_points_z};
 use archsig_eval::EvalError;
 use archsig_ir::store::CommandCacheKey;
@@ -50,11 +50,12 @@ pub fn run_solve_algebraic(
         ("snapshot", WireJson::Str(snap_id.to_owned())),
     ]);
 
-    let prob = match lower_solve_problem(
+    let prob = match crate::solve::lower::lower_solve_problem_in_module(
         ctx.ir,
         snap_id,
         ch,
         &req.targets,
+        req.law_module.as_deref(),
         &req.bindings,
         ctx.control,
     )? {
@@ -159,18 +160,22 @@ fn dispatch_z_domain(dctx: &DomainDispatchCtx<'_>) -> IrResult<(ResponseEnvelope
     };
 
     if !prob.inequalities_le_zero.is_empty() {
-        return finalize_silence(SilenceArgs {
-            ctx,
-            change_qname: &prob.change_qname,
-            canon: dctx.canon,
-            cache_key: dctx.cache_key,
-            backends: vec![BackendKind::Snf],
-            code: UndeterminedCode::IntegerInequalityOutOfScope,
-            limit_info: None,
-            detail: "integer inequality repair is out of Z SNF scope".to_owned(),
-            acts: Vec::new(),
-            inputs_doc: dctx.inputs_doc.clone(),
-        });
+        if !invs_z.is_empty() {
+            return finalize_silence(SilenceArgs {
+                ctx,
+                change_qname: &prob.change_qname,
+                canon: dctx.canon,
+                cache_key: dctx.cache_key,
+                backends: vec![BackendKind::Snf],
+                code: UndeterminedCode::IntegerInequalityOutOfScope,
+                limit_info: None,
+                detail: "integer inequalities combined with invertible constraints are outside bounded integer solver scope"
+                    .to_owned(),
+                acts: Vec::new(),
+                inputs_doc: dctx.inputs_doc.clone(),
+            });
+        }
+        return crate::solve::bounded_int::run_solve_bounded_int(dctx, &eqs_z);
     }
 
     let num_vars = dctx.var_order.len();
@@ -292,14 +297,40 @@ fn solve_z_affine_snf(
                     .map(|(v, n)| format!("{n}={v}"))
                     .collect::<Vec<_>>()
                     .join(", ");
+                let mut relax_entries = vec![
+                    ("solvable_over_q", WireJson::Bool(true)),
+                    ("particular", WireJson::Str(q_str.clone())),
+                    ("kernel_dim", WireJson::Nat(kernel_basis.len() as u64)),
+                    ("verified", WireJson::Bool(*verified)),
+                ];
+                let mut prime_note = String::new();
+                if let AffineSolutionZ::Inconsistent {
+                    divisor: Some(div),
+                    rhs_value,
+                    ..
+                } = &snf_res
+                    && let Some((p_min, p_pow)) =
+                        crate::solve::syzygy_diag::minimal_prime_obstruction_modulus(div, rhs_value)
+                {
+                    let p_json = p_min
+                        .to_string()
+                        .parse::<u64>()
+                        .map_or_else(|_| WireJson::Str(p_min.to_string()), WireJson::Nat);
+                    let pp_json = p_pow
+                        .to_string()
+                        .parse::<u64>()
+                        .map_or_else(|_| WireJson::Str(p_pow.to_string()), WireJson::Nat);
+                    relax_entries.push(("minimal_prime_modulus", p_json));
+                    relax_entries.push(("minimal_prime_power_modulus", pp_json));
+                    relax_entries.push((
+                        "minimal_invariant_factor",
+                        WireJson::Str(num_traits::Signed::abs(div).to_string()),
+                    ));
+                    prime_note = format!("（整数障害の最小素数法: p={p_min}）");
+                }
                 certs.insert(
                     "rational_relaxation".to_owned(),
-                    WireJson::obj([
-                        ("solvable_over_q", WireJson::Bool(true)),
-                        ("particular", WireJson::Str(q_str.clone())),
-                        ("kernel_dim", WireJson::Nat(kernel_basis.len() as u64)),
-                        ("verified", WireJson::Bool(*verified)),
-                    ]),
+                    WireJson::obj(relax_entries),
                 );
                 extra_findings.push(Finding {
                     id: "f_rat_relax".to_owned(),
@@ -308,7 +339,7 @@ fn solve_z_affine_snf(
                     code: FindingCode::Domain(
                         archsig_ir::DomainFindingCode::RationalRelaxationComparison,
                     ),
-                    title: format!("有理緩和参考解（Z 判定とは厳密分離）: {q_str}"),
+                    title: format!("有理緩和参考解（Z 判定とは厳密分離）: {q_str}{prime_note}"),
                     detail: certs["rational_relaxation"].clone(),
                     locations: Vec::new(),
                 });
@@ -480,6 +511,7 @@ fn dispatch_q_domain(dctx: &DomainDispatchCtx<'_>) -> IrResult<(ResponseEnvelope
         max_enum_points: limits.max_enum_points,
         max_fp_points: limits.max_fp_points,
         baseline_hint_q: hint_q.as_deref(),
+        allow_q_affine_with_invs: true,
         ..SystemCascadeOptions::default()
     };
     let outcome = match run_shigure_guarded(ctx.ir, ctx.control, || {

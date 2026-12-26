@@ -71,6 +71,7 @@ impl Default for VerifyMode {
 #[derive(Clone, Debug, Default)]
 pub struct VerifyRequest {
     pub snapshot: Option<String>,
+    pub law_module: Option<String>,
     pub targets: Vec<String>,
     pub bindings: BTreeMap<String, (String, String)>,
     pub on_handle: Option<String>,
@@ -190,6 +191,9 @@ impl VerifyRequest {
                 change.map_or(WireJson::Null, |c| WireJson::Str(c.to_owned())),
             ),
         ];
+        if let Some(lm) = &self.law_module {
+            pairs.push(("law_module", WireJson::Str(lm.clone())));
+        }
         match violation_limit {
             Some(ViolationLimit::All) => {
                 pairs.push(("all_violations", WireJson::Bool(true)));
@@ -227,6 +231,60 @@ fn compile_and_run_verify_with_jobs_inner(
     req: &VerifyRequest,
     jobs: usize,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let mut eff_req = req.clone();
+    if let Some(lm) = eff_req.law_module.clone() {
+        crate::shigure_bridge::validate_law_module_exists(ctx.ir, &lm)?;
+        match &mut eff_req.mode {
+            VerifyMode::EvalView { view } => {
+                if !view.contains('.')
+                    && ctx
+                        .ir
+                        .visibility_cover
+                        .views
+                        .contains_key(&format!("{lm}.{view}"))
+                {
+                    *view = format!("{lm}.{view}");
+                }
+            }
+            VerifyMode::ClosedScope { exposes, change } => {
+                for e in exposes.iter_mut() {
+                    if !e.contains('.')
+                        && ctx
+                            .ir
+                            .visibility_cover
+                            .exposes
+                            .contains_key(&format!("{lm}.{e}"))
+                    {
+                        *e = format!("{lm}.{e}");
+                    }
+                }
+                if let Some(c) = change.as_mut()
+                    && !c.contains('.')
+                    && ctx
+                        .ir
+                        .change_model
+                        .changes
+                        .contains_key(&format!("{lm}.{c}"))
+                {
+                    *c = format!("{lm}.{c}");
+                }
+                eff_req.targets = crate::shigure_bridge::resolve_law_module_targets(
+                    ctx.ir,
+                    &lm,
+                    &eff_req.targets,
+                )?;
+            }
+            VerifyMode::Invariants { .. } | VerifyMode::SafeScheme { .. } => {
+                eff_req.targets = crate::shigure_bridge::resolve_law_module_targets(
+                    ctx.ir,
+                    &lm,
+                    &eff_req.targets,
+                )?;
+            }
+        }
+    }
+    let req = &eff_req;
+
     let overlay = if let Some(raw_href) = &req.on_handle {
         let Some(sd) = ctx.state_dir else {
             return Err(IrError::usage(
@@ -297,7 +355,7 @@ fn compile_and_run_verify_with_jobs_inner(
         excluded_subjects: None,
     };
 
-    let target_names: Vec<String> = if req.targets.is_empty() {
+    let target_names: Vec<String> = if req.targets.is_empty() && req.law_module.is_none() {
         ctx.ir
             .constraint_system
             .invariants
@@ -317,7 +375,7 @@ fn compile_and_run_verify_with_jobs_inner(
         deduped
     };
     let opts = VerifyEvalOptions {
-        targets: if req.targets.is_empty() {
+        targets: if req.targets.is_empty() && req.law_module.is_none() {
             Vec::new()
         } else {
             target_names.clone()
@@ -325,7 +383,9 @@ fn compile_and_run_verify_with_jobs_inner(
         ..opts
     };
 
-    let eval_raw: EvalResult<Vec<InvariantEvalOutcome>> = if jobs <= 1 || target_names.is_empty() {
+    let eval_raw: EvalResult<Vec<InvariantEvalOutcome>> = if target_names.is_empty() {
+        Ok(Vec::new())
+    } else if jobs <= 1 {
         evaluate_invariants_with_limit(ctx.ir, &opts, Some(ctx.control), 1, violation_limit)
     } else if target_names.len() == 1 {
         evaluate_invariants_with_limit(ctx.ir, &opts, Some(ctx.control), jobs, violation_limit)

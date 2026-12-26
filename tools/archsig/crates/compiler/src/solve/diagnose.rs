@@ -181,6 +181,53 @@ pub(crate) fn diagnose_refuted(
                 other => return Err(crate::shigure_bridge::eval_err_to_ir(other)),
             }
         }
+        if let Err(err) = crate::solve::syzygy_diag::append_linear_syzygy_diagnostics(
+            ctx,
+            input.prob,
+            &mut out.backends,
+            &mut out.findings,
+            &mut out.certificates,
+        ) {
+            match err {
+                EvalError::Interrupted { signal, detail } => {
+                    return Ok(DiagnoseOutcome::Interrupted { signal, detail });
+                }
+                EvalError::Undetermined {
+                    code,
+                    detail,
+                    missing_slots,
+                    limit_info,
+                    guarded_operations,
+                } => {
+                    if !out.backends.contains(&BackendKind::Diagnostics) {
+                        out.backends.push(BackendKind::Diagnostics);
+                    }
+                    out.certificates.insert(
+                        "linear_syzygy_agreement".to_owned(),
+                        WireJson::obj([
+                            ("status", WireJson::Str("undetermined".to_owned())),
+                            ("detail", WireJson::Str(detail.clone())),
+                        ]),
+                    );
+                    out.findings.push(make_diag_undetermined_finding(
+                        ctx,
+                        DiagUndetFindingArgs {
+                            id: "f_diag_linear_syzygy_undet",
+                            snap_id: &input.prob.snapshot_id,
+                            code,
+                            title: format!(
+                                "linear syzygy agreement diagnostic undetermined: {detail}"
+                            ),
+                            detail,
+                            missing_slots: &missing_slots,
+                            limit_info: limit_info.as_ref(),
+                            guarded_operations,
+                        },
+                    ));
+                }
+                other => return Err(crate::shigure_bridge::eval_err_to_ir(other)),
+            }
+        }
     }
 
     Ok(DiagnoseOutcome::Done(out))

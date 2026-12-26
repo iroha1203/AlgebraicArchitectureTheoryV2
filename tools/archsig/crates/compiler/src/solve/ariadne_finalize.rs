@@ -235,6 +235,15 @@ pub(super) fn finish_dual_scope_classification<C: AriadneCoeff>(
         ) {
             return handle_diag_eval_error(dctx, backends, eval_err);
         }
+        if let Err(eval_err) = crate::solve::syzygy_diag::append_linear_syzygy_diagnostics(
+            dctx.ctx,
+            dctx.prob,
+            &mut backends,
+            &mut findings,
+            &mut certs,
+        ) {
+            return handle_diag_eval_error(dctx, backends, eval_err);
+        }
     }
 
     finalize_compute_outcome(

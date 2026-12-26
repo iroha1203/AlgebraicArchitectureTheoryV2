@@ -524,6 +524,15 @@ pub fn collect_effective_targets(
     ch: &IrChange,
     explicit: &[String],
 ) -> EvalResult<Vec<String>> {
+    collect_effective_targets_in_module(ir, ch, explicit, None)
+}
+
+pub fn collect_effective_targets_in_module(
+    ir: &UnifiedIr,
+    ch: &IrChange,
+    explicit: &[String],
+    law_module: Option<&str>,
+) -> EvalResult<Vec<String>> {
     let mut fixed_invs = Vec::new();
     for decl in &ch.fixed_decls {
         if let Ok(inv) = resolve_invariant(ir, decl) {
@@ -534,12 +543,16 @@ pub fn collect_effective_targets(
         return Ok(explicit.to_vec());
     }
     let mut set: BTreeSet<String> = if explicit.is_empty() {
-        ir.constraint_system
-            .invariants
-            .values()
-            .filter(|i| i.role == InvariantRole::Required)
-            .map(|i| i.qname.clone())
-            .collect()
+        if law_module.is_some() {
+            BTreeSet::new()
+        } else {
+            ir.constraint_system
+                .invariants
+                .values()
+                .filter(|i| i.role == InvariantRole::Required)
+                .map(|i| i.qname.clone())
+                .collect()
+        }
     } else {
         explicit
             .iter()
