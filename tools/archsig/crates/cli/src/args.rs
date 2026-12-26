@@ -291,6 +291,11 @@ pub struct PlanObsOpts {
     pub observations: Vec<String>,
     pub max_strata: Option<usize>,
     pub predict_words: Vec<String>,
+    pub test_cases: bool,
+    pub coverage: bool,
+    pub from_diff: Option<String>,
+    pub from_tla: Option<String>,
+    pub law_module: Option<String>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -1476,40 +1481,90 @@ fn build_plan_obs_opts(args: &[String]) -> IrResult<PlanObsOpts> {
                     push_csv_balanced(&mut out.predict_words, v.as_str());
                 }
             }
+            "--test-cases" => out.test_cases = true,
+            "--coverage" => out.coverage = true,
+            "--from-diff" => out.from_diff = Some(v.into_string()),
+            "--from-tla" => out.from_tla = Some(v.into_string()),
+            "--law-module" => out.law_module = Some(v.into_string()),
             _ => unreachable!(),
         }
     }
+    if out.test_cases && out.coverage {
+        return Err(IrError::usage(
+            "conflicting_flags",
+            "`--test-cases` and `--coverage` on `archsig plan-obs` cannot be combined",
+        ));
+    }
+    if (out.from_diff.is_some() || out.from_tla.is_some()) && !out.test_cases {
+        return Err(IrError::usage(
+            "conflicting_flags",
+            "`--from-diff` and `--from-tla` on `archsig plan-obs` require `--test-cases`",
+        ));
+    }
+    if out.from_diff.is_some() && out.from_tla.is_some() {
+        return Err(IrError::usage(
+            "conflicting_flags",
+            "`--from-diff` and `--from-tla` on `archsig plan-obs --test-cases` cannot be combined",
+        ));
+    }
+    if out.law_module.is_some() && !out.test_cases && !out.coverage {
+        return Err(IrError::usage(
+            "conflicting_flags",
+            "`--law-module` on `archsig plan-obs` requires `--test-cases` or `--coverage`",
+        ));
+    }
+    // Note: `--coverage` may optionally accept `--interpretation <ID>` to diagnose fault-hypothesis coverage.
     let mode_count = usize::from(out.from_handle.is_some())
-        + usize::from(out.interpretation.is_some())
+        + usize::from(out.interpretation.is_some() && !out.coverage)
         + usize::from(out.from_trace.is_some())
-        + usize::from(out.check_fibers);
+        + usize::from(out.check_fibers)
+        + usize::from(out.test_cases)
+        + usize::from(out.coverage);
     if mode_count > 1 {
         return Err(IrError::usage(
             "conflicting_flags",
-            "`archsig plan-obs` accepts only one of --from, --interpretation, --from-trace, --check-fibers",
+            "`archsig plan-obs` accepts only one of --from, --interpretation, --from-trace, --check-fibers, --test-cases, --coverage",
         ));
     }
-    if out.adaptive && out.interpretation.is_none() && out.from_handle.is_none() {
+    if out.test_cases
+        && (out.interpretation.is_some()
+            || out.change.is_some()
+            || out.goal.is_some()
+            || !out.observations.is_empty()
+            || out.adaptive
+            || out.max_strata.is_some()
+            || !out.exposes.is_empty())
+    {
         return Err(IrError::usage(
             "conflicting_flags",
-            "`--adaptive` on `archsig plan-obs` requires `--interpretation` or `--from`",
+            "`--test-cases` on `archsig plan-obs` cannot be combined with `--interpretation`, `--change`, `--goal`, `--observe`, `--adaptive`, `--max-strata`, or `--expose`",
         ));
     }
-    if out.max_strata.is_some() && out.interpretation.is_none() && out.from_handle.is_none() {
+    if out.adaptive && (out.coverage || (out.interpretation.is_none() && out.from_handle.is_none()))
+    {
         return Err(IrError::usage(
             "conflicting_flags",
-            "`--max-strata` on `archsig plan-obs` requires `--interpretation` or `--from`",
+            "`--adaptive` on `archsig plan-obs` requires `--interpretation` or `--from` (not `--coverage`)",
+        ));
+    }
+    if out.max_strata.is_some()
+        && (out.coverage || (out.interpretation.is_none() && out.from_handle.is_none()))
+    {
+        return Err(IrError::usage(
+            "conflicting_flags",
+            "`--max-strata` on `archsig plan-obs` requires `--interpretation` or `--from` (not `--coverage`)",
         ));
     }
     let goal_is_repair = out.goal.as_deref() == Some("repair");
     if out.goal.is_some()
         && !out.check_fibers
+        && !out.coverage
         && out.interpretation.is_none()
         && out.from_handle.is_none()
     {
         return Err(IrError::usage(
             "conflicting_flags",
-            "`--goal` on `archsig plan-obs` requires `--check-fibers`, `--interpretation`, or `--from`",
+            "`--goal` on `archsig plan-obs` requires `--check-fibers`, `--coverage`, `--interpretation`, or `--from`",
         ));
     }
     if goal_is_repair && out.change.is_none() && out.from_handle.is_none() {
@@ -1518,10 +1573,12 @@ fn build_plan_obs_opts(args: &[String]) -> IrResult<PlanObsOpts> {
             "`--goal repair` on `archsig plan-obs` requires `--change <ChangeQName>`",
         ));
     }
-    if !out.observations.is_empty() && out.interpretation.is_none() && out.from_handle.is_none() {
+    if !out.observations.is_empty()
+        && (out.coverage || (out.interpretation.is_none() && out.from_handle.is_none()))
+    {
         return Err(IrError::usage(
             "conflicting_flags",
-            "`--observe` on `archsig plan-obs` requires `--interpretation` or `--from`",
+            "`--observe` on `archsig plan-obs` requires `--interpretation` or `--from` (not `--coverage`)",
         ));
     }
     if out.change.is_some() && (out.from_trace.is_some() || (out.check_fibers && !goal_is_repair)) {
@@ -1542,13 +1599,14 @@ fn build_plan_obs_opts(args: &[String]) -> IrResult<PlanObsOpts> {
         ));
     }
     let allow_expose = out.check_fibers
+        || out.coverage
         || out.interpretation.is_some()
         || out.from_handle.is_some()
         || (out.from_trace.is_some() && out.compare.is_some());
     if !out.exposes.is_empty() && !allow_expose {
         return Err(IrError::usage(
             "conflicting_flags",
-            "`--expose` on `archsig plan-obs` requires `--check-fibers`, `--interpretation`, `--from`, or `--from-trace ... --compare ...`",
+            "`--expose` on `archsig plan-obs` requires `--check-fibers`, `--coverage`, `--interpretation`, `--from`, or `--from-trace ... --compare ...`",
         ));
     }
     Ok(out)

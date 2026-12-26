@@ -910,6 +910,15 @@ fn validate_domain_finding_detail(
             req_str(obj, "detail", code)?;
             req_obj_or_null(obj, "outcome", code)?;
         }
+        DomainFindingCode::UnmodeledChangedPath => {
+            req_str(obj, "path", code)?;
+            req_str(obj, "detail", code)?;
+        }
+        DomainFindingCode::CoverageGap => {
+            req_str(obj, "gap_kind", code)?;
+            req_str(obj, "target", code)?;
+            req_str(obj, "detail", code)?;
+        }
     }
     Ok(())
 }

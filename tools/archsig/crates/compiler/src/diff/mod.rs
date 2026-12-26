@@ -359,9 +359,56 @@ fn run_diff_impact(
         }
     }
 
+    let mut known_anchor_paths: BTreeSet<String> = BTreeSet::new();
+    for prov in ctx.ir.object_model.origins.values() {
+        if let Some(p) = &prov.anchor_path {
+            known_anchor_paths.insert(p.clone());
+        }
+    }
+    let mut matched_anchors: Vec<String> = Vec::new();
+    let mut unmodeled_paths: Vec<String> = Vec::new();
+    for ch_path in &normalized_changed {
+        let base_path = ch_path.split(':').next().unwrap_or(ch_path.as_str());
+        let is_matched = known_anchor_paths.contains(ch_path)
+            || known_anchor_paths.contains(base_path)
+            || !ctx
+                .ir
+                .dependency_graph
+                .invalidation_cone(&[IrNode::Anchor(ch_path.clone())])
+                .iter()
+                .all(|n| matches!(n, IrNode::Anchor(_)));
+        if is_matched {
+            if !matched_anchors.contains(ch_path) {
+                matched_anchors.push(ch_path.clone());
+            }
+        } else if !unmodeled_paths.contains(ch_path) {
+            unmodeled_paths.push(ch_path.clone());
+        }
+    }
+
     let mut findings = Vec::new();
     let mut candidates = Vec::new();
     let mut next_actions = Vec::new();
+
+    for (ui, upath) in unmodeled_paths.iter().enumerate() {
+        findings.push(Finding {
+            id: format!("diff.impact.unmodeled.{ui}"),
+            kind: FindingKind::VisibilityGap,
+            severity: Severity::Warning,
+            code: FindingCode::Domain(archsig_ir::DomainFindingCode::UnmodeledChangedPath),
+            title: format!("unmodeled changed path `{upath}` has no anchor in `.archmap`"),
+            detail: WireJson::obj([
+                ("path", WireJson::Str(upath.clone())),
+                (
+                    "detail",
+                    WireJson::Str(format!(
+                        "changed path `{upath}` is not anchored by any origin in `.archmap`; impact on unmodeled code is not covered by current Laws"
+                    )),
+                ),
+            ]),
+            locations: Vec::new(),
+        });
+    }
 
     for (kind, qname) in &affected_decls {
         findings.push(Finding {
@@ -397,6 +444,17 @@ fn run_diff_impact(
             });
         }
     }
+    if !affected_decls.is_empty() {
+        let diff_handle =
+            crate::shigure_bridge::compute_outcome_handle(ctx, "diff", canonical_args);
+        next_actions.push(NextAction::RunCommand {
+            command: format!("archsig plan-obs --test-cases --from-diff {diff_handle}"),
+            reason: format!(
+                "derive minimal QA regression test plan scoped to {} impacted declaration(s)",
+                affected_decls.len()
+            ),
+        });
+    }
 
     let mut certificates = BTreeMap::new();
     certificates.insert(
@@ -405,6 +463,14 @@ fn run_diff_impact(
             (
                 "changed_anchors",
                 WireJson::Arr(normalized_changed.into_iter().map(WireJson::Str).collect()),
+            ),
+            (
+                "matched_anchors",
+                WireJson::Arr(matched_anchors.into_iter().map(WireJson::Str).collect()),
+            ),
+            (
+                "unmodeled_paths",
+                WireJson::Arr(unmodeled_paths.into_iter().map(WireJson::Str).collect()),
             ),
             (
                 "affected_law_decls",

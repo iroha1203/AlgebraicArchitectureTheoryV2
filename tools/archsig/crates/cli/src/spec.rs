@@ -453,7 +453,7 @@ pub(crate) const COMMAND_SPECS: &[CommandSpec] = &[
     },
     CommandSpec {
         name: "plan-obs",
-        usage: "archsig plan-obs [--from H | --interpretation ID | --from-trace ID | --check-fibers] ...",
+        usage: "archsig plan-obs [--from H | --interpretation ID | --from-trace ID | --check-fibers | --test-cases | --coverage] ...",
         modes: &[
             (
                 "needed",
@@ -475,6 +475,14 @@ pub(crate) const COMMAND_SPECS: &[CommandSpec] = &[
                 "check-fibers",
                 "--check-fibers --expose DECL... --target DECL... [--goal detect|decide|repair|identify] [--change DECL] [--snapshot ID]",
             ),
+            (
+                "test-cases",
+                "--test-cases [--snapshot ID] [--target DECL]... [--law-module MOD] [--from-diff HANDLE | --from-tla HANDLE]",
+            ),
+            (
+                "coverage",
+                "--coverage [--snapshot ID] [--interpretation ID] [--expose DECL]... [--target DECL]... [--change DECL] [--goal detect|decide|repair|identify] [--law-module MOD]",
+            ),
         ],
         flags: &[
             FlagSpec::value_flag("--from"),
@@ -493,6 +501,11 @@ pub(crate) const COMMAND_SPECS: &[CommandSpec] = &[
             FlagSpec::value_flag("--observe"),
             FlagSpec::value_flag("--max-strata"),
             FlagSpec::value_flag("--predict"),
+            FlagSpec::bool_flag("--test-cases"),
+            FlagSpec::bool_flag("--coverage"),
+            FlagSpec::value_flag("--from-diff"),
+            FlagSpec::value_flag("--from-tla"),
+            FlagSpec::value_flag("--law-module"),
         ],
         accepts_positionals: false,
     },

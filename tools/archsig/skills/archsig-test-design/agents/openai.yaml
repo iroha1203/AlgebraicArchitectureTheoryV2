@@ -1,0 +1,6 @@
+interface:
+  display_name: "ArchSig Test Design"
+  short_description: "Derive Law-driven QA test specifications, diagnose specification coverage gaps, plan PR/TLC regression tests, and narrow failures to minimal repairs with ArchSig"
+  default_prompt: "Use $archsig-test-design: derive Evaluator-verified Given/When/Then test specifications from Unified Laws via `plan-obs --test-cases` (or `--from-diff` / `--from-tla`), audit blind spots with `plan-obs --coverage`, translate the specs into this repository's native test suite or QA Markdown table, and debug failures using `--observe` + `--goal repair`."
+policy:
+  allow_implicit_invocation: true

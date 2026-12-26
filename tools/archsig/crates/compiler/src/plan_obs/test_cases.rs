@@ -1,0 +1,2424 @@
+//! Group B7・B8・B10: `plan-obs --test-cases`（Law からの境界値・同値分割・ガード分岐・
+//! 最小単独違反ネガティブケース・最小遷移列・`--from-diff`・`--from-tla`）。
+//!
+//! すべての生成ケースは通常 Evaluator (`evaluate_invariants` / `eval_expr`) で独立検算し、
+//! 無界・非線形・未観測で境界点が一意に構成できないケースは仮生成せず `omitted_cases[]` または
+//! `Undetermined` (exit 2) として fail-closed に報告する。
+
+use crate::plan_obs::PlanObsRequest;
+use crate::plan_obs::goal::type_qname_matches;
+use crate::plan_obs::interp_lower::resolve_entity_type_name;
+use crate::shigure_bridge::{
+    CompileCtx, ComputeOutcomeArgs, EvalErrorHandleArgs, UndeterminedOutcomeArgs,
+    finalize_compute_outcome, finalize_undetermined_outcome, handle_eval_error,
+    slot_keys_to_missing_slots,
+};
+use archsig_common::control::Checkpoint;
+use archsig_eval::expr::{EvalCtx, eval_expr};
+use archsig_eval::value_ops::{EvalTrace, format_ir_value};
+use archsig_eval::verify_eval::{InvariantStatus, VerifyEvalOptions, evaluate_invariants};
+use archsig_eval::{EvalVal, SlotKey, resolve_target_snapshot};
+use archsig_ir::model::{FieldState, IrInvariant, IrOperation, IrRat, IrSnapshot, IrValue};
+use archsig_ir::overlay::{SnapshotOverlay, encode_ir_value};
+use archsig_ir::provenance::provenance_to_location;
+use archsig_ir::store::{CommandCacheKey, HandleRef, load_evidence, load_handle_checked};
+use archsig_ir::{
+    BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingCode, FindingKind, InvariantRole,
+    IrError, IrResult, NextAction, ProofScopeKind, ResponseEnvelope, Severity, UndeterminedCode,
+    Verdict, WireJson, WireJsonExt, resolve_named_decl,
+};
+use archsig_lang::ast::expr::{BinaryOp, UnaryOp};
+use archsig_lang::check::schema::ResolvedType;
+use archsig_lang::typed::{TypedExpr, TypedExprKind};
+use num_bigint::BigInt;
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
+
+/// 構造化テスト設計ケース（テストフレームワーク非依存の Given / When / Then 仕様）。
+#[derive(Clone, Debug)]
+pub(crate) struct DerivedTestCase {
+    pub id: String,
+    pub category: String,
+    pub law_decl: String,
+    pub subject_id: Option<String>,
+    pub given: BTreeMap<String, String>,
+    pub given_overlay: BTreeMap<(String, String), IrValue>,
+    pub when: String,
+    pub then_expected_verdict: String,
+    pub then_detail: String,
+    pub violated_invariants: Vec<String>,
+    pub observed_slots: Vec<String>,
+    pub source_anchors: Vec<String>,
+    pub evaluator_verified: bool,
+}
+
+impl DerivedTestCase {
+    pub(crate) fn to_wire_json(&self) -> WireJson {
+        let given_obj: BTreeMap<String, WireJson> = self
+            .given
+            .iter()
+            .map(|(k, v)| (k.clone(), WireJson::Str(v.clone())))
+            .collect();
+        let assigns_arr: Vec<WireJson> = self
+            .given_overlay
+            .iter()
+            .map(|((s, f), v)| {
+                WireJson::obj([
+                    ("subject", WireJson::Str(s.clone())),
+                    ("field", WireJson::Str(f.clone())),
+                    ("value", encode_ir_value(v)),
+                ])
+            })
+            .collect();
+        let mut pairs = vec![
+            ("id", WireJson::Str(self.id.clone())),
+            ("category", WireJson::Str(self.category.clone())),
+            ("law_decl", WireJson::Str(self.law_decl.clone())),
+            ("given", WireJson::Obj(given_obj.into())),
+            ("when", WireJson::Str(self.when.clone())),
+            (
+                "then",
+                WireJson::obj([
+                    (
+                        "expected_verdict",
+                        WireJson::Str(self.then_expected_verdict.clone()),
+                    ),
+                    ("detail", WireJson::Str(self.then_detail.clone())),
+                    (
+                        "violated_invariants",
+                        WireJson::Arr(
+                            self.violated_invariants
+                                .iter()
+                                .cloned()
+                                .map(WireJson::Str)
+                                .collect(),
+                        ),
+                    ),
+                ]),
+            ),
+            (
+                "observed_slots",
+                WireJson::Arr(
+                    self.observed_slots
+                        .iter()
+                        .cloned()
+                        .map(WireJson::Str)
+                        .collect(),
+                ),
+            ),
+            (
+                "source_anchors",
+                WireJson::Arr(
+                    self.source_anchors
+                        .iter()
+                        .cloned()
+                        .map(WireJson::Str)
+                        .collect(),
+                ),
+            ),
+            (
+                "evaluator_verified",
+                WireJson::Bool(self.evaluator_verified),
+            ),
+        ];
+        if let Some(sid) = &self.subject_id {
+            pairs.push(("subject", WireJson::Str(sid.clone())));
+        }
+        if !assigns_arr.is_empty() {
+            pairs.push(("given_assignments", WireJson::Arr(assigns_arr)));
+        }
+        WireJson::obj(pairs)
+    }
+
+    pub(crate) fn to_candidate_entry(&self, index: usize) -> CandidateEntry {
+        let label = format!(
+            "{} [{}] {} -> {}",
+            self.id, self.category, self.law_decl, self.then_expected_verdict
+        );
+        CandidateEntry {
+            index,
+            kind: "test_case".to_owned(),
+            label,
+            cost: None,
+            payload: self.to_wire_json(),
+        }
+    }
+}
+
+/// 未生成（無界・非線形・未観測・単独違反不能）ケースの正直な記録。
+#[derive(Clone, Debug)]
+pub(crate) struct OmittedTestCase {
+    pub law_decl: String,
+    pub category: String,
+    pub reason_code: String,
+    pub detail: String,
+}
+
+impl OmittedTestCase {
+    pub(crate) fn to_wire_json(&self) -> WireJson {
+        WireJson::obj([
+            ("law_decl", WireJson::Str(self.law_decl.clone())),
+            ("category", WireJson::Str(self.category.clone())),
+            ("reason_code", WireJson::Str(self.reason_code.clone())),
+            ("detail", WireJson::Str(self.detail.clone())),
+        ])
+    }
+}
+
+/// カバレッジ診断（B9）からも再利用する導出結果。
+pub(crate) struct DerivedTestSuite {
+    pub cases: Vec<DerivedTestCase>,
+    pub omitted: Vec<OmittedTestCase>,
+    pub missing_slots: BTreeSet<SlotKey>,
+}
+
+/// `plan-obs --test-cases` 実行エントリポイント（B7・B8・B10）。
+pub(crate) fn run_plan_obs_test_cases(
+    ctx: &CompileCtx<'_>,
+    req: &PlanObsRequest,
+    cache_key: &CommandCacheKey,
+    canonical_args: &str,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    // 1. `--from-tla <tla-ingest-handle>` 経路（B8）
+    if let Some(raw_tla) = &req.from_tla {
+        return run_test_cases_from_tla(ctx, req, raw_tla, cache_key, canonical_args);
+    }
+
+    // 2. `--from-diff <diff-handle>` の読み込みと検証（B10）
+    let mut diff_affected_decls: Option<BTreeSet<String>> = None;
+    let mut diff_unmodeled_paths: Vec<String> = Vec::new();
+    let mut diff_matched_anchors: Vec<String> = Vec::new();
+    if let Some(raw_diff) = &req.from_diff {
+        let Some(sd) = ctx.state_dir else {
+            return Err(IrError::usage(
+                "missing_state_dir",
+                "`plan-obs --test-cases --from-diff` requires a persistent state directory",
+            ));
+        };
+        let href = HandleRef::parse(raw_diff)?;
+        let loaded = load_handle_checked(sd, &href, &ctx.ir.ir_digest)?;
+        if loaded.stored.envelope.command != "diff" {
+            return Err(IrError::usage(
+                "invalid_handle",
+                format!(
+                    "`--from-diff {}` expects a `diff --impact` handle, got command `{}`",
+                    href.handle, loaded.stored.envelope.command
+                ),
+            ));
+        }
+        let ev = load_evidence(sd, &href.handle)?;
+        let Some(cone) = ev.certificates.get("invalidation_cone") else {
+            return Err(IrError::usage(
+                "invalid_handle",
+                format!(
+                    "`--from-diff {}` is not a `diff --impact` handle (missing `invalidation_cone` certificate)",
+                    href.handle
+                ),
+            ));
+        };
+        let cone_obj = cone.as_obj("certificates.invalidation_cone")?;
+        let mut affected = BTreeSet::new();
+        if let Some(WireJson::Arr(decls)) = cone_obj.get("affected_law_decls") {
+            for d in decls {
+                if let WireJson::Str(s) = d {
+                    affected.insert(s.clone());
+                }
+            }
+        }
+        if let Some(WireJson::Arr(unm)) = cone_obj.get("unmodeled_paths") {
+            for u in unm {
+                if let WireJson::Str(s) = u {
+                    diff_unmodeled_paths.push(s.clone());
+                }
+            }
+        }
+        if let Some(WireJson::Arr(mat)) = cone_obj.get("matched_anchors") {
+            for m in mat {
+                if let WireJson::Str(s) = m {
+                    diff_matched_anchors.push(s.clone());
+                }
+            }
+        }
+        diff_affected_decls = Some(affected);
+    }
+
+    let snap_id = match resolve_target_snapshot(ctx.ir, req.snapshot.as_deref()) {
+        Ok(s) => s,
+        Err(e) => {
+            return handle_eval_error(
+                ctx,
+                EvalErrorHandleArgs {
+                    command: "plan-obs",
+                    canonical_args,
+                    cache_key: Some(cache_key),
+                    snap_id: req.snapshot.as_deref(),
+                    backends_used: vec![BackendKind::BasicEval],
+                    inputs_doc: build_test_cases_inputs_doc(req, None),
+                },
+                e,
+            );
+        }
+    };
+    let snap = ctx.ir.object_model.snapshots.get(&snap_id).ok_or_else(|| {
+        IrError::usage("unknown_snapshot", format!("snapshot `{snap_id}` missing"))
+    })?;
+
+    let inputs_doc = build_test_cases_inputs_doc(req, Some(&snap_id));
+
+    if let Some(lm) = req.law_module.as_deref() {
+        let known_mod = ctx
+            .ir
+            .constraint_system
+            .invariants
+            .values()
+            .any(|i| i.module == lm)
+            || ctx
+                .ir
+                .operation_system
+                .operations
+                .values()
+                .any(|o| o.module == lm);
+        if !known_mod {
+            return Err(IrError::usage(
+                "unknown_law_module",
+                format!(
+                    "unknown `--law-module` `{lm}`: no invariant or operation declared in module"
+                ),
+            ));
+        }
+    }
+
+    // 対象不変条件・操作を解決（`--target` / `--law-module` / `--from-diff` で絞込）
+    let mut target_invs: Vec<&IrInvariant> = if !req.targets.is_empty() {
+        let mut list = Vec::with_capacity(req.targets.len());
+        for t in &req.targets {
+            let (_, inv) = resolve_named_decl(&ctx.ir.constraint_system.invariants, t, "target")?;
+            if req.law_module.as_deref().is_none_or(|lm| inv.module == lm) {
+                list.push(inv);
+            }
+        }
+        list
+    } else {
+        ctx.ir
+            .constraint_system
+            .invariants
+            .values()
+            .filter(|inv| {
+                inv.role == InvariantRole::Required
+                    && req.law_module.as_deref().is_none_or(|lm| inv.module == lm)
+            })
+            .collect()
+    };
+
+    let mut target_ops: Vec<&IrOperation> = ctx
+        .ir
+        .operation_system
+        .operations
+        .values()
+        .filter(|op| req.law_module.as_deref().is_none_or(|lm| op.module == lm))
+        .collect();
+
+    if let Some(ref affected) = diff_affected_decls {
+        target_invs.retain(|inv| affected.contains(&inv.qname));
+        target_ops.retain(|op| affected.contains(&op.qname));
+    }
+
+    target_invs.sort_by(|a, b| a.qname.cmp(&b.qname));
+    target_ops.sort_by(|a, b| a.qname.cmp(&b.qname));
+
+    let suite = match derive_law_test_suite(ctx, &snap_id, snap, &target_invs, &target_ops) {
+        Ok(s) => s,
+        Err(e) => {
+            return handle_eval_error(
+                ctx,
+                EvalErrorHandleArgs {
+                    command: "plan-obs",
+                    canonical_args,
+                    cache_key: Some(cache_key),
+                    snap_id: Some(&snap_id),
+                    backends_used: vec![BackendKind::BasicEval],
+                    inputs_doc,
+                },
+                e,
+            );
+        }
+    };
+
+    // 全対象が未観測により 0 ケースとなった場合は fail-closed Undetermined (exit 2)
+    if suite.cases.is_empty() && !suite.missing_slots.is_empty() {
+        let missing = slot_keys_to_missing_slots(ctx.ir, &snap_id, &suite.missing_slots);
+        let next_actions: Vec<NextAction> = missing
+            .iter()
+            .map(|m| NextAction::RecordObservation {
+                snapshot: m.snapshot.clone(),
+                subject: m.subject.clone(),
+                field: m.field.clone(),
+                suggested_locations: m.suggested_locations.clone(),
+                reason: format!(
+                    "observe missing slot `{}.{}` before deriving Law test cases",
+                    m.subject, m.field
+                ),
+            })
+            .collect();
+        return finalize_undetermined_outcome(
+            ctx,
+            Some(cache_key),
+            UndeterminedOutcomeArgs {
+                command: "plan-obs",
+                canonical_args,
+                code: UndeterminedCode::UnobservedDependency,
+                detail: format!(
+                    "cannot derive test cases on snapshot `{snap_id}`: {} slot(s) are unobserved",
+                    missing.len()
+                ),
+                backends_used: vec![BackendKind::BasicEval],
+                scope_kind: ProofScopeKind::BoundedModelCheck,
+                vacuously_true_empty_fiber: false,
+                missing_slots: missing,
+                next_actions,
+                inputs_doc,
+                limit_info: None,
+            },
+        );
+    }
+
+    // 対象 Law があるのに 1 件も導出できず（かつ無界/非線形/未観測の省略理由あり）なら fail-closed Undetermined (exit 2)
+    if suite.cases.is_empty()
+        && !suite.omitted.is_empty()
+        && diff_affected_decls.as_ref().is_none_or(|a| !a.is_empty())
+    {
+        return finalize_undetermined_outcome(
+            ctx,
+            Some(cache_key),
+            UndeterminedOutcomeArgs {
+                command: "plan-obs",
+                canonical_args,
+                code: UndeterminedCode::FiniteEnumerationOutOfScope,
+                detail: format!(
+                    "no concrete Law test cases could be deterministically derived on `{snap_id}` ({} omitted declaration(s): {})",
+                    suite.omitted.len(),
+                    suite
+                        .omitted
+                        .iter()
+                        .map(|o| format!("{} ({})", o.law_decl, o.reason_code))
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                ),
+                backends_used: vec![BackendKind::BasicEval],
+                scope_kind: ProofScopeKind::BoundedModelCheck,
+                vacuously_true_empty_fiber: false,
+                missing_slots: slot_keys_to_missing_slots(ctx.ir, &snap_id, &suite.missing_slots),
+                next_actions: Vec::new(),
+                inputs_doc,
+                limit_info: None,
+            },
+        );
+    }
+
+    let mut findings = Vec::new();
+    for (ui, upath) in diff_unmodeled_paths.iter().enumerate() {
+        findings.push(Finding {
+            id: format!("plan-obs.test_cases.unmodeled.{ui}"),
+            kind: FindingKind::VisibilityGap,
+            severity: Severity::Warning,
+            code: FindingCode::Domain(archsig_ir::DomainFindingCode::UnmodeledChangedPath),
+            title: format!(
+                "unmodeled changed path `{upath}` carried over from `--from-diff`; not covered by derived test cases"
+            ),
+            detail: WireJson::obj([
+                ("path", WireJson::Str(upath.clone())),
+                (
+                    "detail",
+                    WireJson::Str(format!(
+                        "changed path `{upath}` has no anchor in `.archmap` and is outside the derived QA regression plan"
+                    )),
+                ),
+            ]),
+            locations: Vec::new(),
+        });
+    }
+
+    let candidates: Vec<CandidateEntry> = suite
+        .cases
+        .iter()
+        .enumerate()
+        .map(|(i, tc)| tc.to_candidate_entry(i))
+        .collect();
+
+    let mut category_counts: BTreeMap<String, u64> = BTreeMap::new();
+    for tc in &suite.cases {
+        *category_counts.entry(tc.category.clone()).or_insert(0) += 1;
+    }
+    let cat_obj: BTreeMap<String, WireJson> = category_counts
+        .into_iter()
+        .map(|(k, v)| (k, WireJson::Nat(v)))
+        .collect();
+
+    let mut cert_pairs = vec![
+        ("snapshot", WireJson::Str(snap_id.clone())),
+        ("case_count", WireJson::Nat(suite.cases.len() as u64)),
+        ("omitted_count", WireJson::Nat(suite.omitted.len() as u64)),
+        (
+            "evaluator_verified_all",
+            WireJson::Bool(suite.cases.iter().all(|c| c.evaluator_verified)),
+        ),
+        ("category_counts", WireJson::Obj(cat_obj.into())),
+        (
+            "cases",
+            WireJson::Arr(
+                suite
+                    .cases
+                    .iter()
+                    .map(DerivedTestCase::to_wire_json)
+                    .collect(),
+            ),
+        ),
+        (
+            "omitted_cases",
+            WireJson::Arr(
+                suite
+                    .omitted
+                    .iter()
+                    .map(OmittedTestCase::to_wire_json)
+                    .collect(),
+            ),
+        ),
+    ];
+    if let Some(ref affected) = diff_affected_decls {
+        cert_pairs.push((
+            "from_diff",
+            WireJson::Str(req.from_diff.clone().unwrap_or_default()),
+        ));
+        cert_pairs.push((
+            "scoped_declarations",
+            WireJson::Arr(affected.iter().cloned().map(WireJson::Str).collect()),
+        ));
+        cert_pairs.push((
+            "matched_anchors",
+            WireJson::Arr(
+                diff_matched_anchors
+                    .iter()
+                    .cloned()
+                    .map(WireJson::Str)
+                    .collect(),
+            ),
+        ));
+        cert_pairs.push((
+            "unmodeled_paths",
+            WireJson::Arr(
+                diff_unmodeled_paths
+                    .iter()
+                    .cloned()
+                    .map(WireJson::Str)
+                    .collect(),
+            ),
+        ));
+    }
+
+    let mut certificates = BTreeMap::new();
+    certificates.insert("test_cases".to_owned(), WireJson::obj(cert_pairs));
+
+    let missing_slots = slot_keys_to_missing_slots(ctx.ir, &snap_id, &suite.missing_slots);
+    let mut next_actions: Vec<NextAction> = missing_slots
+        .iter()
+        .map(|m| NextAction::RecordObservation {
+            snapshot: m.snapshot.clone(),
+            subject: m.subject.clone(),
+            field: m.field.clone(),
+            suggested_locations: m.suggested_locations.clone(),
+            reason: format!(
+                "observe missing slot `{}.{}` to complete omitted test cases",
+                m.subject, m.field
+            ),
+        })
+        .collect();
+    if !suite.cases.is_empty() {
+        next_actions.push(NextAction::RunCommand {
+            command: format!("archsig plan-obs --coverage --snapshot {snap_id}"),
+            reason: "check specification observation coverage against derived test cases"
+                .to_owned(),
+        });
+    }
+
+    let summary = if let Some(ref raw_diff) = req.from_diff {
+        format!(
+            "plan-obs --test-cases --from-diff {raw_diff}: derived {} Evaluator-verified QA regression test case(s) ({} omitted, {} unmodeled path warning(s)) on `{snap_id}`",
+            suite.cases.len(),
+            suite.omitted.len(),
+            diff_unmodeled_paths.len()
+        )
+    } else {
+        format!(
+            "plan-obs --test-cases: derived {} Evaluator-verified Law test case(s) ({} omitted) on `{snap_id}`",
+            suite.cases.len(),
+            suite.omitted.len()
+        )
+    };
+
+    finalize_compute_outcome(
+        ctx,
+        Some(cache_key),
+        ComputeOutcomeArgs {
+            command: "plan-obs",
+            canonical_args,
+            verdict: Verdict::Established,
+            interrupt_kind: None,
+            summary,
+            findings,
+            candidates,
+            missing_slots,
+            next_actions,
+            scope_kind: ProofScopeKind::BoundedModelCheck,
+            backends_used: vec![BackendKind::BasicEval],
+            applicability_satisfied: true,
+            bounded: true,
+            vacuously_true_empty_fiber: false,
+            reevaluation_verified: true,
+            caveat: "deterministic Law-derived boundary/partition/guard/negative/sequence test cases verified by normal Evaluator; unbounded/unobserved predicates are reported in omitted_cases without fabrication".to_owned(),
+            applicability_checks: Vec::new(),
+            certificates,
+            reevaluation_doc: WireJson::obj([
+                ("checked", WireJson::Bool(true)),
+                ("verified_cases", WireJson::Nat(suite.cases.len() as u64)),
+            ]),
+            inputs_doc,
+        },
+    )
+}
+
+/// `plan-obs --test-cases --from-tla <tla-ingest-handle>`（B8）。
+fn run_test_cases_from_tla(
+    ctx: &CompileCtx<'_>,
+    req: &PlanObsRequest,
+    raw_tla: &str,
+    cache_key: &CommandCacheKey,
+    canonical_args: &str,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let Some(sd) = ctx.state_dir else {
+        return Err(IrError::usage(
+            "missing_state_dir",
+            "`plan-obs --test-cases --from-tla` requires a persistent state directory",
+        ));
+    };
+    let href = HandleRef::parse(raw_tla)?;
+    let loaded = load_handle_checked(sd, &href, &ctx.ir.ir_digest)?;
+    let cmd = loaded.stored.envelope.command.as_str();
+    if cmd != "tla ingest" && cmd != "tla-ingest" && cmd != "tla" {
+        return Err(IrError::usage(
+            "invalid_handle",
+            format!(
+                "`--from-tla {}` expects a `tla ingest` handle, got command `{cmd}`",
+                href.handle
+            ),
+        ));
+    }
+    let ev = load_evidence(sd, &href.handle)?;
+    let Some(tla_cert) = ev.certificates.get("tla_ingest") else {
+        return Err(IrError::usage(
+            "invalid_handle",
+            format!(
+                "`--from-tla {}` is missing `tla_ingest` certificate",
+                href.handle
+            ),
+        ));
+    };
+    let cert_obj = tla_cert.as_obj("certificates.tla_ingest")?;
+    let tlc_verdict = cert_obj
+        .get("tlc_verdict")
+        .and_then(|v| v.as_str("tlc_verdict").ok())
+        .unwrap_or("unknown");
+    let violated_law = cert_obj
+        .get("violated_law")
+        .and_then(|v| v.as_str("violated_law").ok())
+        .map(str::to_owned);
+    let violated_inv = cert_obj
+        .get("violated_invariant")
+        .and_then(|v| v.as_str("violated_invariant").ok())
+        .map(str::to_owned);
+    let ce_snap_id = cert_obj
+        .get("snapshot_id")
+        .and_then(|v| v.as_str("snapshot_id").ok())
+        .map(str::to_owned);
+    let ce_subject = cert_obj
+        .get("counterexample_subject")
+        .and_then(|v| v.as_str("counterexample_subject").ok())
+        .map(str::to_owned);
+    let tla_module = cert_obj
+        .get("module")
+        .and_then(|v| v.as_str("module").ok())
+        .unwrap_or("TLA");
+
+    let inputs_doc = build_test_cases_inputs_doc(req, ce_snap_id.as_deref());
+
+    let mut cases: Vec<DerivedTestCase> = Vec::new();
+    let mut omitted: Vec<OmittedTestCase> = Vec::new();
+
+    if tlc_verdict == "counterexample_found" || tlc_verdict == "deadlock_found" {
+        let mut given: BTreeMap<String, String> = BTreeMap::new();
+        let mut when_steps: Vec<String> = Vec::new();
+        let mut observed_slots_set: BTreeSet<String> = BTreeSet::new();
+
+        if let Some(WireJson::Arr(steps)) = cert_obj.get("trace_steps") {
+            for (idx, st_val) in steps.iter().enumerate() {
+                if let WireJson::Obj(so) = st_val {
+                    let step_num = match so.get("step") {
+                        Some(WireJson::Nat(n)) => *n,
+                        _ => (idx + 1) as u64,
+                    };
+                    let action = so
+                        .get("action")
+                        .and_then(|v| v.as_str("action").ok())
+                        .unwrap_or("Step");
+                    let mut state_pairs = Vec::new();
+                    if let Some(WireJson::Obj(smap)) = so.get("state") {
+                        for (k, v) in smap {
+                            let vs = match v {
+                                WireJson::Str(s) => s.clone(),
+                                other => other.to_canonical_json_line(),
+                            };
+                            observed_slots_set.insert(k.clone());
+                            if idx == 0 {
+                                given.insert(k.clone(), vs.clone());
+                            }
+                            state_pairs.push(format!("{k}={vs}"));
+                        }
+                    }
+                    if idx > 0 {
+                        when_steps.push(format!(
+                            "Step {step_num} ({action}): {}",
+                            state_pairs.join(", ")
+                        ));
+                    }
+                }
+            }
+        }
+        // Fallback: if trace_steps absent, read counterexample snapshot fields from IR
+        if given.is_empty()
+            && let Some(sid_snap) = &ce_snap_id
+            && let Some(snap) = ctx.ir.object_model.snapshots.get(sid_snap)
+        {
+            for (sid, subj) in &snap.subjects {
+                for (fname, fstate) in &subj.fields {
+                    if let FieldState::Known { value, .. } = fstate {
+                        let slot = format!("{sid}.{fname}");
+                        given.insert(slot.clone(), format_ir_value(value));
+                        observed_slots_set.insert(slot);
+                    }
+                }
+            }
+        }
+
+        // Independent Evaluator verification on ingested counterexample snapshot (if present)
+        let mut eval_verified = false;
+        let mut eval_violated = Vec::new();
+        if let Some(sid_snap) = &ce_snap_id
+            && ctx.ir.object_model.snapshots.contains_key(sid_snap)
+        {
+            let target_list: Vec<String> = violated_law.iter().cloned().collect();
+            if let Ok(eval_out) = evaluate_invariants(
+                ctx.ir,
+                &VerifyEvalOptions {
+                    snapshot: Some(sid_snap.clone()),
+                    targets: target_list,
+                    bindings: BTreeMap::new(),
+                    overlay: None,
+                    excluded_subjects: None,
+                },
+                Some(ctx.control),
+            ) {
+                for rec in &eval_out {
+                    if matches!(rec.status, InvariantStatus::Refuted { .. }) {
+                        eval_violated.push(rec.qname.clone());
+                    }
+                }
+                if tlc_verdict == "deadlock_found" || !eval_violated.is_empty() {
+                    eval_verified = true;
+                }
+            }
+        }
+        if eval_violated.is_empty()
+            && let Some(ref vl) = violated_law
+        {
+            eval_violated.push(vl.clone());
+        }
+
+        let source_anchors: Vec<String> = loaded
+            .stored
+            .envelope
+            .findings
+            .iter()
+            .flat_map(|f| {
+                f.locations
+                    .iter()
+                    .map(|l| format!("{}:{}-{}", l.path, l.line_start, l.line_end))
+            })
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect();
+
+        let law_decl = violated_law
+            .clone()
+            .or_else(|| violated_inv.clone())
+            .unwrap_or_else(|| format!("{tla_module}.deadlock"));
+        let when_desc = if when_steps.is_empty() {
+            format!(
+                "evaluate initial TLC counterexample state from `{}`",
+                href.handle
+            )
+        } else {
+            when_steps.join(" -> ")
+        };
+        let then_detail = if tlc_verdict == "deadlock_found" {
+            format!("reproduce TLC deadlock trace from `{}`", href.handle)
+        } else {
+            format!(
+                "reproduce TLC counterexample violating `{law_decl}` (from `{}`)",
+                href.handle
+            )
+        };
+
+        cases.push(DerivedTestCase {
+            id: "TC-TLA-01".to_owned(),
+            category: "tla_counterexample_regression".to_owned(),
+            law_decl,
+            subject_id: ce_subject,
+            given,
+            given_overlay: BTreeMap::new(),
+            when: when_desc,
+            then_expected_verdict: "refuted".to_owned(),
+            then_detail,
+            violated_invariants: eval_violated,
+            observed_slots: observed_slots_set.into_iter().collect(),
+            source_anchors,
+            evaluator_verified: eval_verified,
+        });
+    } else {
+        omitted.push(OmittedTestCase {
+            law_decl: tla_module.to_owned(),
+            category: "tla_counterexample_regression".to_owned(),
+            reason_code: "no_tla_counterexample".to_owned(),
+            detail: format!(
+                "TLC handle `{}` has verdict `{tlc_verdict}`; no counterexample trace to convert into regression test case",
+                href.handle
+            ),
+        });
+    }
+
+    let candidates: Vec<CandidateEntry> = cases
+        .iter()
+        .enumerate()
+        .map(|(i, tc)| tc.to_candidate_entry(i))
+        .collect();
+    let mut certificates = BTreeMap::new();
+    certificates.insert(
+        "test_cases".to_owned(),
+        WireJson::obj([
+            ("from_tla", WireJson::Str(href.handle.clone())),
+            ("tlc_verdict", WireJson::Str(tlc_verdict.to_owned())),
+            ("case_count", WireJson::Nat(cases.len() as u64)),
+            ("omitted_count", WireJson::Nat(omitted.len() as u64)),
+            (
+                "evaluator_verified_all",
+                WireJson::Bool(cases.iter().all(|c| c.evaluator_verified)),
+            ),
+            (
+                "cases",
+                WireJson::Arr(cases.iter().map(DerivedTestCase::to_wire_json).collect()),
+            ),
+            (
+                "omitted_cases",
+                WireJson::Arr(omitted.iter().map(OmittedTestCase::to_wire_json).collect()),
+            ),
+        ]),
+    );
+
+    let summary = format!(
+        "plan-obs --test-cases --from-tla {}: derived {} TLC counterexample regression test case(s) (tlc_verdict={tlc_verdict})",
+        href.handle,
+        cases.len()
+    );
+
+    finalize_compute_outcome(
+        ctx,
+        Some(cache_key),
+        ComputeOutcomeArgs {
+            command: "plan-obs",
+            canonical_args,
+            verdict: Verdict::Established,
+            interrupt_kind: None,
+            summary,
+            findings: Vec::new(),
+            candidates,
+            missing_slots: Vec::new(),
+            next_actions: Vec::new(),
+            scope_kind: ProofScopeKind::BoundedModelCheck,
+            backends_used: vec![BackendKind::BasicEval, BackendKind::TlaBridge],
+            applicability_satisfied: true,
+            bounded: true,
+            vacuously_true_empty_fiber: false,
+            reevaluation_verified: cases.iter().all(|c| c.evaluator_verified),
+            caveat: "regression test scenario converted from ingested TLC counterexample trace"
+                .to_owned(),
+            applicability_checks: Vec::new(),
+            certificates,
+            reevaluation_doc: WireJson::obj([
+                (
+                    "checked",
+                    WireJson::Bool(cases.iter().all(|c| c.evaluator_verified)),
+                ),
+                ("verified_cases", WireJson::Nat(cases.len() as u64)),
+            ]),
+            inputs_doc,
+        },
+    )
+}
+
+fn build_test_cases_inputs_doc(req: &PlanObsRequest, snap_id: Option<&str>) -> WireJson {
+    WireJson::obj([
+        ("mode", WireJson::Str("test_cases".to_owned())),
+        (
+            "snapshot",
+            snap_id.map_or(WireJson::Null, |s| WireJson::Str(s.to_owned())),
+        ),
+        (
+            "targets",
+            WireJson::Arr(req.targets.iter().cloned().map(WireJson::Str).collect()),
+        ),
+        (
+            "law_module",
+            req.law_module
+                .as_ref()
+                .map_or(WireJson::Null, |m| WireJson::Str(m.clone())),
+        ),
+        (
+            "from_diff",
+            req.from_diff
+                .as_ref()
+                .map_or(WireJson::Null, |d| WireJson::Str(d.clone())),
+        ),
+        (
+            "from_tla",
+            req.from_tla
+                .as_ref()
+                .map_or(WireJson::Null, |t| WireJson::Str(t.clone())),
+        ),
+    ])
+}
+
+/// 統一 Law の `invariant required`・`operation` から決定論的にテストスイートを導出する（B7・B8・B9 共通核）。
+pub(crate) fn derive_law_test_suite(
+    ctx: &CompileCtx<'_>,
+    snap_id: &str,
+    snap: &IrSnapshot,
+    target_invs: &[&IrInvariant],
+    target_ops: &[&IrOperation],
+) -> archsig_eval::EvalResult<DerivedTestSuite> {
+    let mut cases: Vec<DerivedTestCase> = Vec::new();
+    let mut omitted: Vec<OmittedTestCase> = Vec::new();
+    let mut missing_slots: BTreeSet<SlotKey> = BTreeSet::new();
+    let mut next_id_num: usize = 1;
+
+    let all_inv_qnames: Vec<String> = target_invs.iter().map(|i| i.qname.clone()).collect();
+    // 各不変条件ごとの境界候補値プール（B8 の最小単独違反探索にも再利用）
+    type CandidatePoolEntry = ((String, String), IrValue, &'static str);
+    let mut per_inv_candidates: BTreeMap<String, Vec<CandidatePoolEntry>> = BTreeMap::new();
+
+    // --- 1. B7: 不変条件からの境界値（on-point / off-point）・同値分割（data enum / Bool） ---
+    for inv in target_invs {
+        ctx.control
+            .checkpoint(Checkpoint::FiniteIteration)
+            .map_err(|s| archsig_eval::EvalError::interrupted(s, "test-cases derivation"))?;
+        if inv.entity_params.len() != 1 || !inv.scalar_params.is_empty() {
+            omitted.push(OmittedTestCase {
+                law_decl: inv.qname.clone(),
+                category: "boundary_and_partition".to_owned(),
+                reason_code: "multi_or_scalar_param_invariant".to_owned(),
+                detail: format!(
+                    "invariant `{}` takes {} entity param(s) and {} scalar param(s); single-entity boundary derivation skipped",
+                    inv.qname,
+                    inv.entity_params.len(),
+                    inv.scalar_params.len()
+                ),
+            });
+            continue;
+        }
+        let (pname, pty) = &inv.entity_params[0];
+        let Some(ent_tq) = resolve_entity_type_name(pty) else {
+            continue;
+        };
+        let matching_subjects: Vec<(&String, &archsig_ir::model::IrSubject)> = snap
+            .subjects
+            .iter()
+            .filter(|(_, s)| type_qname_matches(&s.type_qname, ent_tq))
+            .map(|(k, s)| (k, s.as_ref()))
+            .collect();
+        if matching_subjects.is_empty() {
+            omitted.push(OmittedTestCase {
+                law_decl: inv.qname.clone(),
+                category: "boundary_and_partition".to_owned(),
+                reason_code: "no_matching_subject".to_owned(),
+                detail: format!(
+                    "no subject of type `{ent_tq}` found in snapshot `{snap_id}` for `{}`",
+                    inv.qname
+                ),
+            });
+            continue;
+        }
+        let (base_sid, base_subj) = matching_subjects[0];
+        let anchors = collect_subject_anchors(ctx, base_subj);
+
+        let mut extracted: Vec<(String, IrValue, &'static str)> = Vec::new();
+        let mut had_unbounded = false;
+        let mut local_missing: BTreeSet<SlotKey> = BTreeSet::new();
+
+        extract_boundary_candidates_from_expr(
+            ctx,
+            snap_id,
+            base_sid,
+            base_subj,
+            pname,
+            &inv.body,
+            &mut extracted,
+            &mut had_unbounded,
+            &mut local_missing,
+        )?;
+        if let Some(w) = &inv.when_expr {
+            extract_boundary_candidates_from_expr(
+                ctx,
+                snap_id,
+                base_sid,
+                base_subj,
+                pname,
+                w,
+                &mut extracted,
+                &mut had_unbounded,
+                &mut local_missing,
+            )?;
+        }
+        missing_slots.extend(local_missing.iter().cloned());
+
+        if extracted.is_empty() {
+            let reason_code = if !local_missing.is_empty() {
+                "unobserved_dependency"
+            } else if had_unbounded {
+                "unbounded_or_nonlinear_predicate"
+            } else {
+                "no_derivable_boundary"
+            };
+            omitted.push(OmittedTestCase {
+                law_decl: inv.qname.clone(),
+                category: "boundary_and_partition".to_owned(),
+                reason_code: reason_code.to_owned(),
+                detail: format!(
+                    "could not uniquely derive concrete boundary points for `{}` ({reason_code})",
+                    inv.qname
+                ),
+            });
+            continue;
+        }
+
+        // 重複排除（(field, val) 単位）
+        let mut dedup: Vec<(String, IrValue, &'static str)> = Vec::new();
+        let mut seen: BTreeSet<(String, String)> = BTreeSet::new();
+        for (fld, val, cat) in extracted {
+            let key = (fld.clone(), format_ir_value(&val));
+            if seen.insert(key) {
+                dedup.push((fld, val, cat));
+            }
+        }
+
+        let inv_pool = per_inv_candidates.entry(inv.qname.clone()).or_default();
+        for (fld, val, cat) in dedup {
+            inv_pool.push(((base_sid.clone(), fld.clone()), val.clone(), cat));
+            let mut ov = SnapshotOverlay::for_snapshot(snap_id);
+            ov.insert_known((base_sid.clone(), fld.clone()), val.clone());
+
+            let eval_out = evaluate_invariants(
+                ctx.ir,
+                &VerifyEvalOptions {
+                    snapshot: Some(snap_id.to_owned()),
+                    targets: all_inv_qnames.clone(),
+                    bindings: BTreeMap::new(),
+                    overlay: Some(ov.clone()),
+                    excluded_subjects: None,
+                },
+                Some(ctx.control),
+            )?;
+
+            let mut undet_reason: Option<(&'static str, String)> = None;
+            let mut violated = Vec::new();
+            for rec in &eval_out {
+                match &rec.status {
+                    InvariantStatus::Refuted { .. } => violated.push(rec.qname.clone()),
+                    InvariantStatus::Undetermined {
+                        code,
+                        detail,
+                        missing_slots: ms,
+                        ..
+                    } => {
+                        missing_slots.extend(ms.iter().cloned());
+                        if undet_reason.is_none() {
+                            undet_reason = Some((code.as_str(), detail.clone()));
+                        }
+                    }
+                    InvariantStatus::Established { .. } => {}
+                }
+            }
+            if let Some((rcode, rdetail)) = undet_reason {
+                omitted.push(OmittedTestCase {
+                    law_decl: inv.qname.clone(),
+                    category: cat.to_owned(),
+                    reason_code: rcode.to_owned(),
+                    detail: format!(
+                        "candidate `{base_sid}.{fld}={}` could not be evaluated ({rcode}): {rdetail}",
+                        format_ir_value(&val)
+                    ),
+                });
+                continue;
+            }
+
+            let expected_verdict = if violated.is_empty() {
+                "established"
+            } else {
+                "refuted"
+            };
+            let given = snapshot_subject_display(snap, base_sid, Some(&ov));
+            let mut given_ov = BTreeMap::new();
+            given_ov.insert((base_sid.clone(), fld.clone()), val.clone());
+            let observed_slots = collect_observed_slots_for_inv(snap, base_sid, inv, &fld);
+
+            let id = format!("TC-{:02}", next_id_num);
+            next_id_num += 1;
+            cases.push(DerivedTestCase {
+                id,
+                category: cat.to_owned(),
+                law_decl: inv.qname.clone(),
+                subject_id: Some(base_sid.clone()),
+                given,
+                given_overlay: given_ov,
+                when: format!("set {base_sid}.{fld} = {}", format_ir_value(&val)),
+                then_expected_verdict: expected_verdict.to_owned(),
+                then_detail: if violated.is_empty() {
+                    format!("all {} required invariant(s) hold", all_inv_qnames.len())
+                } else {
+                    format!("violates: {}", violated.join(", "))
+                },
+                violated_invariants: violated,
+                observed_slots,
+                source_anchors: anchors.clone(),
+                evaluator_verified: true,
+            });
+        }
+    }
+
+    // --- 2. B8: 各 `invariant required` をちょうど 1 つだけ破る最小ネガティブケース ---
+    for inv in target_invs {
+        ctx.control
+            .checkpoint(Checkpoint::FiniteIteration)
+            .map_err(|s| archsig_eval::EvalError::interrupted(s, "minimal negative derivation"))?;
+        if inv.entity_params.len() != 1 || !inv.scalar_params.is_empty() {
+            continue;
+        }
+        let (_, pty) = &inv.entity_params[0];
+        let Some(ent_tq) = resolve_entity_type_name(pty) else {
+            continue;
+        };
+        let Some((base_sid, base_subj)) = snap
+            .subjects
+            .iter()
+            .find(|(_, s)| type_qname_matches(&s.type_qname, ent_tq))
+        else {
+            continue;
+        };
+        let anchors = collect_subject_anchors(ctx, base_subj);
+
+        let pool = per_inv_candidates
+            .get(&inv.qname)
+            .cloned()
+            .unwrap_or_default();
+
+        // 1-slot minimal negative search first
+        let mut found_neg: Option<BTreeMap<(String, String), IrValue>> = None;
+        for ((s, f), val, _) in &pool {
+            let mut ov = SnapshotOverlay::for_snapshot(snap_id);
+            ov.insert_known((s.clone(), f.clone()), val.clone());
+            if check_exclusive_violation(ctx, snap_id, &all_inv_qnames, &inv.qname, &ov)? {
+                let mut m = BTreeMap::new();
+                m.insert((s.clone(), f.clone()), val.clone());
+                found_neg = Some(m);
+                break;
+            }
+        }
+        // 2-slot minimal negative fallback (bounded over pool pairs on distinct fields)
+        if found_neg.is_none() && pool.len() >= 2 {
+            let cap = pool.len().min(16);
+            'outer: for i in 0..cap {
+                for j in (i + 1)..cap {
+                    if pool[i].0 == pool[j].0 {
+                        continue;
+                    }
+                    let mut ov = SnapshotOverlay::for_snapshot(snap_id);
+                    ov.insert_known(pool[i].0.clone(), pool[i].1.clone());
+                    ov.insert_known(pool[j].0.clone(), pool[j].1.clone());
+                    if check_exclusive_violation(ctx, snap_id, &all_inv_qnames, &inv.qname, &ov)? {
+                        let mut m = BTreeMap::new();
+                        m.insert(pool[i].0.clone(), pool[i].1.clone());
+                        m.insert(pool[j].0.clone(), pool[j].1.clone());
+                        found_neg = Some(m);
+                        break 'outer;
+                    }
+                }
+            }
+        }
+
+        if let Some(neg_assigns) = found_neg {
+            let mut ov = SnapshotOverlay::for_snapshot(snap_id);
+            let mut when_parts = Vec::new();
+            let mut obs_slots = BTreeSet::new();
+            for ((s, f), v) in &neg_assigns {
+                ov.insert_known((s.clone(), f.clone()), v.clone());
+                when_parts.push(format!("{s}.{f} = {}", format_ir_value(v)));
+                obs_slots.insert(format!("{s}.{f}"));
+            }
+            for (_, fld) in &inv.support_fields {
+                obs_slots.insert(format!("{base_sid}.{fld}"));
+            }
+            let given = snapshot_subject_display(snap, base_sid, Some(&ov));
+            let id = format!("TC-{:02}", next_id_num);
+            next_id_num += 1;
+            cases.push(DerivedTestCase {
+                id,
+                category: "minimal_negative".to_owned(),
+                law_decl: inv.qname.clone(),
+                subject_id: Some(base_sid.clone()),
+                given,
+                given_overlay: neg_assigns,
+                when: format!("mutate {}", when_parts.join(", ")),
+                then_expected_verdict: "refuted".to_owned(),
+                then_detail: format!(
+                    "exclusively violates `{}` while all other {} required invariant(s) remain established",
+                    inv.qname,
+                    all_inv_qnames.len().saturating_sub(1)
+                ),
+                violated_invariants: vec![inv.qname.clone()],
+                observed_slots: obs_slots.into_iter().collect(),
+                source_anchors: anchors,
+                evaluator_verified: true,
+            });
+        } else if !pool.is_empty() {
+            omitted.push(OmittedTestCase {
+                law_decl: inv.qname.clone(),
+                category: "minimal_negative".to_owned(),
+                reason_code: "no_exclusive_single_violation".to_owned(),
+                detail: format!(
+                    "could not isolate a single-invariant violation exclusively for `{}` within derived boundary pool",
+                    inv.qname
+                ),
+            });
+        }
+    }
+
+    // --- 3. B7 & B8: Operation `when` ガード通過／拒否＋最小遷移列 ---
+    for op in target_ops {
+        ctx.control
+            .checkpoint(Checkpoint::FiniteIteration)
+            .map_err(|s| archsig_eval::EvalError::interrupted(s, "operation guard derivation"))?;
+        let ent_params: Vec<(&String, &str)> = op
+            .params
+            .iter()
+            .filter_map(|(pn, pt)| resolve_entity_type_name(pt).map(|tq| (pn, tq)))
+            .collect();
+        let has_scalar = op.params.len() != ent_params.len();
+        if ent_params.len() != 1 || has_scalar {
+            continue;
+        }
+        let (op_pname, op_ent_tq) = ent_params[0];
+        let Some((base_sid, base_subj)) = snap
+            .subjects
+            .iter()
+            .find(|(_, s)| type_qname_matches(&s.type_qname, op_ent_tq))
+        else {
+            continue;
+        };
+        let anchors = collect_subject_anchors(ctx, base_subj);
+
+        let Some(when_expr) = &op.when_expr else {
+            // ガードなし操作: スナップショット上で実行して事後状態を検算
+            if let Some((post_ov, post_violated)) = simulate_operation_step(
+                ctx,
+                snap_id,
+                base_sid,
+                op,
+                op_pname,
+                None,
+                &all_inv_qnames,
+                &mut missing_slots,
+            )? {
+                let expected = if post_violated.is_empty() {
+                    "established"
+                } else {
+                    "refuted"
+                };
+                let given = snapshot_subject_display(snap, base_sid, None);
+                let post_summary = format_post_state_summary(&post_ov);
+                let obs_slots: Vec<String> = op
+                    .mutated_fields
+                    .iter()
+                    .chain(op.read_fields.iter())
+                    .map(|(_, f)| format!("{base_sid}.{f}"))
+                    .collect::<BTreeSet<_>>()
+                    .into_iter()
+                    .collect();
+                let id = format!("TC-{:02}", next_id_num);
+                next_id_num += 1;
+                cases.push(DerivedTestCase {
+                    id,
+                    category: "transition_sequence".to_owned(),
+                    law_decl: op.qname.clone(),
+                    subject_id: Some(base_sid.clone()),
+                    given,
+                    given_overlay: BTreeMap::new(),
+                    when: format!("execute {}({base_sid})", op.name),
+                    then_expected_verdict: expected.to_owned(),
+                    then_detail: if post_violated.is_empty() {
+                        format!(
+                            "post-state ({post_summary}) after `{}` satisfies all required invariants",
+                            op.qname
+                        )
+                    } else {
+                        format!(
+                            "post-state ({post_summary}) after `{}` violates: {}",
+                            op.qname,
+                            post_violated.join(", ")
+                        )
+                    },
+                    violated_invariants: post_violated,
+                    observed_slots: obs_slots,
+                    source_anchors: anchors,
+                    evaluator_verified: true,
+                });
+            }
+            continue;
+        };
+
+        // ガード付き操作: `when` 式から境界点を抽出して guard_pass / guard_reject を導出
+        let mut guard_cands: Vec<(String, IrValue, &'static str)> = Vec::new();
+        let mut had_unbounded = false;
+        let mut local_missing = BTreeSet::new();
+        extract_boundary_candidates_from_expr(
+            ctx,
+            snap_id,
+            base_sid,
+            base_subj,
+            op_pname,
+            when_expr,
+            &mut guard_cands,
+            &mut had_unbounded,
+            &mut local_missing,
+        )?;
+        missing_slots.extend(local_missing.iter().cloned());
+
+        let mut pass_emitted = false;
+        let mut reject_emitted = false;
+        // まず現状スナップショット自体も候補に含める
+        let mut probe_overlays: Vec<(Option<(String, IrValue)>, SnapshotOverlay)> =
+            vec![(None, SnapshotOverlay::for_snapshot(snap_id))];
+        let mut seen_gc: BTreeSet<(String, String)> = BTreeSet::new();
+        for (fld, val, _) in guard_cands {
+            if seen_gc.insert((fld.clone(), format_ir_value(&val))) {
+                let mut ov = SnapshotOverlay::for_snapshot(snap_id);
+                ov.insert_known((base_sid.clone(), fld.clone()), val.clone());
+                probe_overlays.push((Some((fld, val)), ov));
+            }
+        }
+
+        for (mut_info, ov) in probe_overlays {
+            if pass_emitted && reject_emitted {
+                break;
+            }
+            let guard_res = eval_operation_guard(ctx, snap_id, base_sid, op_pname, when_expr, &ov)?;
+            match guard_res {
+                GuardEval::True if !pass_emitted => {
+                    if let Some((_post_ov, post_violated)) = simulate_operation_step(
+                        ctx,
+                        snap_id,
+                        base_sid,
+                        op,
+                        op_pname,
+                        Some(&ov),
+                        &all_inv_qnames,
+                        &mut missing_slots,
+                    )? {
+                        pass_emitted = true;
+                        let given = snapshot_subject_display(snap, base_sid, Some(&ov));
+                        let mut given_ov = BTreeMap::new();
+                        let mut when_str = format!("execute {}({base_sid})", op.name);
+                        if let Some((fld, val)) = mut_info {
+                            when_str = format!(
+                                "set {base_sid}.{fld} = {}; execute {}({base_sid})",
+                                format_ir_value(&val),
+                                op.name
+                            );
+                            given_ov.insert((base_sid.clone(), fld), val);
+                        }
+                        let expected = if post_violated.is_empty() {
+                            "established"
+                        } else {
+                            "refuted"
+                        };
+                        let obs_slots: Vec<String> = op
+                            .read_fields
+                            .iter()
+                            .chain(op.mutated_fields.iter())
+                            .map(|(_, f)| format!("{base_sid}.{f}"))
+                            .collect::<BTreeSet<_>>()
+                            .into_iter()
+                            .collect();
+                        let id = format!("TC-{:02}", next_id_num);
+                        next_id_num += 1;
+                        cases.push(DerivedTestCase {
+                            id,
+                            category: "guard_pass".to_owned(),
+                            law_decl: op.qname.clone(),
+                            subject_id: Some(base_sid.clone()),
+                            given,
+                            given_overlay: given_ov,
+                            when: when_str,
+                            then_expected_verdict: expected.to_owned(),
+                            then_detail: if post_violated.is_empty() {
+                                format!("`{}` guard passes and post-state preserves all required invariants", op.qname)
+                            } else {
+                                format!(
+                                    "`{}` guard passes but post-state violates: {}",
+                                    op.qname,
+                                    post_violated.join(", ")
+                                )
+                            },
+                            violated_invariants: post_violated,
+                            observed_slots: obs_slots,
+                            source_anchors: anchors.clone(),
+                            evaluator_verified: true,
+                        });
+                    }
+                }
+                GuardEval::False if !reject_emitted => {
+                    reject_emitted = true;
+                    let given = snapshot_subject_display(snap, base_sid, Some(&ov));
+                    let mut given_ov = BTreeMap::new();
+                    let mut when_str = format!("attempt {}({base_sid})", op.name);
+                    if let Some((fld, val)) = mut_info {
+                        when_str = format!(
+                            "set {base_sid}.{fld} = {}; attempt {}({base_sid})",
+                            format_ir_value(&val),
+                            op.name
+                        );
+                        given_ov.insert((base_sid.clone(), fld), val);
+                    }
+                    let obs_slots: Vec<String> = op
+                        .read_fields
+                        .iter()
+                        .map(|(_, f)| format!("{base_sid}.{f}"))
+                        .collect::<BTreeSet<_>>()
+                        .into_iter()
+                        .collect();
+                    let id = format!("TC-{:02}", next_id_num);
+                    next_id_num += 1;
+                    cases.push(DerivedTestCase {
+                        id,
+                        category: "guard_reject".to_owned(),
+                        law_decl: op.qname.clone(),
+                        subject_id: Some(base_sid.clone()),
+                        given,
+                        given_overlay: given_ov,
+                        when: when_str,
+                        then_expected_verdict: "guard_rejected".to_owned(),
+                        then_detail: format!(
+                            "`{}` `when` guard evaluates to false; operation must be rejected",
+                            op.qname
+                        ),
+                        violated_invariants: Vec::new(),
+                        observed_slots: obs_slots,
+                        source_anchors: anchors.clone(),
+                        evaluator_verified: true,
+                    });
+                }
+                GuardEval::Missing(ms) => {
+                    missing_slots.extend(ms);
+                }
+                _ => {}
+            }
+        }
+
+        if !pass_emitted || !reject_emitted {
+            let missing_kind = match (pass_emitted, reject_emitted) {
+                (false, false) => "guard_pass_and_reject",
+                (false, true) => "guard_pass",
+                (true, false) => "guard_reject",
+                (true, true) => unreachable!(),
+            };
+            let reason_code = if !local_missing.is_empty() {
+                "unobserved_dependency"
+            } else if had_unbounded {
+                "unbounded_or_nonlinear_predicate"
+            } else {
+                "guard_branch_not_reached"
+            };
+            omitted.push(OmittedTestCase {
+                law_decl: op.qname.clone(),
+                category: missing_kind.to_owned(),
+                reason_code: reason_code.to_owned(),
+                detail: format!(
+                    "could not derive `{missing_kind}` case for guarded operation `{}` ({reason_code})",
+                    op.qname
+                ),
+            });
+        }
+    }
+
+    // --- 4. B8: 操作列 BFS による最小到達遷移列（最大 3 ステップ、状態上限 64） ---
+    derive_minimal_transition_sequences(
+        ctx,
+        snap_id,
+        snap,
+        target_ops,
+        &all_inv_qnames,
+        &mut cases,
+        &mut missing_slots,
+        &mut next_id_num,
+    )?;
+
+    Ok(DerivedTestSuite {
+        cases,
+        omitted,
+        missing_slots,
+    })
+}
+
+fn format_post_state_summary(post_map: &BTreeMap<(String, String), IrValue>) -> String {
+    if post_map.is_empty() {
+        return "unchanged".to_owned();
+    }
+    post_map
+        .iter()
+        .map(|((s, f), v)| format!("{s}.{f}={}", format_ir_value(v)))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+enum GuardEval {
+    True,
+    False,
+    Missing(BTreeSet<SlotKey>),
+}
+
+fn eval_operation_guard(
+    ctx: &CompileCtx<'_>,
+    snap_id: &str,
+    sid: &str,
+    pname: &str,
+    when_expr: &TypedExpr,
+    overlay: &SnapshotOverlay,
+) -> archsig_eval::EvalResult<GuardEval> {
+    let ev_ctx = EvalCtx {
+        ir: ctx.ir,
+        snapshot_id: snap_id,
+        overlay: Some(overlay),
+        post_overlay: None,
+        control: Some(ctx.control),
+        excluded_subjects: None,
+    };
+    let env = BTreeMap::from([(
+        pname.to_owned(),
+        EvalVal::Known(IrValue::SubjectRef {
+            snapshot: snap_id.to_owned(),
+            subject: sid.to_owned(),
+        }),
+    )]);
+    let mut trace = EvalTrace::default();
+    match eval_expr(&ev_ctx, when_expr, &env, &mut trace, 0)? {
+        EvalVal::Known(IrValue::Bool(true)) => Ok(GuardEval::True),
+        EvalVal::Known(IrValue::Bool(false)) => Ok(GuardEval::False),
+        EvalVal::Unknown { missing_slots } => Ok(GuardEval::Missing(missing_slots)),
+        EvalVal::Known(other) => Err(archsig_eval::EvalError::invalid(format!(
+            "operation `when` guard evaluated to non-Bool value `{}`",
+            format_ir_value(&other)
+        ))),
+    }
+}
+
+type SlotAssignMap = BTreeMap<(String, String), IrValue>;
+type OpSimOutcome = (SlotAssignMap, Vec<String>);
+
+#[allow(clippy::too_many_arguments)]
+fn simulate_operation_step(
+    ctx: &CompileCtx<'_>,
+    snap_id: &str,
+    sid: &str,
+    op: &IrOperation,
+    pname: &str,
+    pre_overlay: Option<&SnapshotOverlay>,
+    all_inv_qnames: &[String],
+    missing_slots: &mut BTreeSet<SlotKey>,
+) -> archsig_eval::EvalResult<Option<OpSimOutcome>> {
+    let ev_ctx = EvalCtx {
+        ir: ctx.ir,
+        snapshot_id: snap_id,
+        overlay: pre_overlay,
+        post_overlay: None,
+        control: Some(ctx.control),
+        excluded_subjects: None,
+    };
+    let env = BTreeMap::from([(
+        pname.to_owned(),
+        EvalVal::Known(IrValue::SubjectRef {
+            snapshot: snap_id.to_owned(),
+            subject: sid.to_owned(),
+        }),
+    )]);
+    let mut post_ov = pre_overlay
+        .cloned()
+        .unwrap_or_else(|| SnapshotOverlay::for_snapshot(snap_id));
+    let mut post_map = BTreeMap::new();
+    for pa in &op.post_assigns {
+        let mut trace = EvalTrace::default();
+        match eval_expr(&ev_ctx, &pa.value, &env, &mut trace, 0)? {
+            EvalVal::Known(val) => {
+                post_ov.insert_known((sid.to_owned(), pa.field.clone()), val.clone());
+                post_map.insert((sid.to_owned(), pa.field.clone()), val);
+            }
+            EvalVal::Unknown { missing_slots: ms } => {
+                missing_slots.extend(ms);
+                return Ok(None);
+            }
+        }
+    }
+    let eval_out = evaluate_invariants(
+        ctx.ir,
+        &VerifyEvalOptions {
+            snapshot: Some(snap_id.to_owned()),
+            targets: all_inv_qnames.to_vec(),
+            bindings: BTreeMap::new(),
+            overlay: Some(post_ov),
+            excluded_subjects: None,
+        },
+        Some(ctx.control),
+    )?;
+    let mut violated = Vec::new();
+    for rec in &eval_out {
+        match &rec.status {
+            InvariantStatus::Refuted { .. } => violated.push(rec.qname.clone()),
+            InvariantStatus::Undetermined {
+                missing_slots: ms, ..
+            } => {
+                missing_slots.extend(ms.iter().cloned());
+                return Ok(None);
+            }
+            InvariantStatus::Established { .. } => {}
+        }
+    }
+    Ok(Some((post_map, violated)))
+}
+
+#[allow(clippy::too_many_arguments)]
+fn derive_minimal_transition_sequences(
+    ctx: &CompileCtx<'_>,
+    snap_id: &str,
+    snap: &IrSnapshot,
+    target_ops: &[&IrOperation],
+    all_inv_qnames: &[String],
+    cases: &mut Vec<DerivedTestCase>,
+    missing_slots: &mut BTreeSet<SlotKey>,
+    next_id_num: &mut usize,
+) -> archsig_eval::EvalResult<()> {
+    // 同一エンティティ上の単一エンティティ操作群で 2 ステップ以上の到達遷移列（またはガード遷移到達）を探索
+    let mut ops_by_ent: BTreeMap<String, Vec<(&IrOperation, &str)>> = BTreeMap::new();
+    for op in target_ops {
+        if op.params.len() == 1
+            && let Some(tq) = resolve_entity_type_name(&op.params[0].1)
+        {
+            ops_by_ent
+                .entry(tq.to_owned())
+                .or_default()
+                .push((op, op.params[0].0.as_str()));
+        }
+    }
+    for (ent_tq, ops) in ops_by_ent {
+        if ops.len() < 2 {
+            continue;
+        }
+        let Some((base_sid, base_subj)) = snap
+            .subjects
+            .iter()
+            .find(|(_, s)| type_qname_matches(&s.type_qname, &ent_tq))
+        else {
+            continue;
+        };
+        let anchors = collect_subject_anchors(ctx, base_subj);
+        let init_ov = SnapshotOverlay::for_snapshot(snap_id);
+        let mut queue: VecDeque<(SnapshotOverlay, Vec<String>)> = VecDeque::new();
+        let mut visited: BTreeSet<String> = BTreeSet::new();
+        let init_key = overlay_state_key(snap, base_sid, &init_ov);
+        visited.insert(init_key);
+        queue.push_back((init_ov, Vec::new()));
+
+        let mut covered_multi_step = false;
+        let max_states = 64usize;
+        let max_depth = 3usize;
+        while let Some((cur_ov, path)) = queue.pop_front() {
+            if path.len() >= max_depth || visited.len() >= max_states || covered_multi_step {
+                break;
+            }
+            for &(op, pname) in &ops {
+                if let Some(w) = &op.when_expr {
+                    match eval_operation_guard(ctx, snap_id, base_sid, pname, w, &cur_ov)? {
+                        GuardEval::True => {}
+                        GuardEval::False => continue,
+                        GuardEval::Missing(ms) => {
+                            missing_slots.extend(ms);
+                            continue;
+                        }
+                    }
+                }
+                let Some((post_map, post_violated)) = simulate_operation_step(
+                    ctx,
+                    snap_id,
+                    base_sid,
+                    op,
+                    pname,
+                    Some(&cur_ov),
+                    all_inv_qnames,
+                    missing_slots,
+                )?
+                else {
+                    continue;
+                };
+                let mut next_ov = cur_ov.clone();
+                for ((s, f), v) in &post_map {
+                    next_ov.insert_known((s.clone(), f.clone()), v.clone());
+                }
+                let mut next_path = path.clone();
+                next_path.push(op.name.clone());
+                let skey = overlay_state_key(snap, base_sid, &next_ov);
+                if next_path.len() >= 2 && !covered_multi_step {
+                    covered_multi_step = true;
+                    let given = snapshot_subject_display(snap, base_sid, None);
+                    let post_summary = format_post_state_summary(&post_map);
+                    let expected = if post_violated.is_empty() {
+                        "established"
+                    } else {
+                        "refuted"
+                    };
+                    let obs_slots: Vec<String> =
+                        post_map.keys().map(|(s, f)| format!("{s}.{f}")).collect();
+                    let id = format!("TC-{:02}", *next_id_num);
+                    *next_id_num += 1;
+                    cases.push(DerivedTestCase {
+                        id,
+                        category: "transition_sequence".to_owned(),
+                        law_decl: op.qname.clone(),
+                        subject_id: Some(base_sid.clone()),
+                        given,
+                        given_overlay: BTreeMap::new(),
+                        when: format!("sequence [{}] on {base_sid}", next_path.join(" -> ")),
+                        then_expected_verdict: expected.to_owned(),
+                        then_detail: if post_violated.is_empty() {
+                            format!(
+                                "multi-step sequence [{}] (post: {post_summary}) preserves all required invariants",
+                                next_path.join(" -> ")
+                            )
+                        } else {
+                            format!(
+                                "multi-step sequence [{}] (post: {post_summary}) violates: {}",
+                                next_path.join(" -> "),
+                                post_violated.join(", ")
+                            )
+                        },
+                        violated_invariants: post_violated,
+                        observed_slots: obs_slots,
+                        source_anchors: anchors.clone(),
+                        evaluator_verified: true,
+                    });
+                    break;
+                }
+                if visited.insert(skey) && visited.len() < max_states {
+                    queue.push_back((next_ov, next_path));
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+fn overlay_state_key(snap: &IrSnapshot, sid: &str, ov: &SnapshotOverlay) -> String {
+    let disp = snapshot_subject_display(snap, sid, Some(ov));
+    disp.into_iter()
+        .map(|(k, v)| format!("{k}={v}"))
+        .collect::<Vec<_>>()
+        .join(";")
+}
+
+fn check_exclusive_violation(
+    ctx: &CompileCtx<'_>,
+    snap_id: &str,
+    all_inv_qnames: &[String],
+    target_inv_qname: &str,
+    ov: &SnapshotOverlay,
+) -> archsig_eval::EvalResult<bool> {
+    let eval_out = evaluate_invariants(
+        ctx.ir,
+        &VerifyEvalOptions {
+            snapshot: Some(snap_id.to_owned()),
+            targets: all_inv_qnames.to_vec(),
+            bindings: BTreeMap::new(),
+            overlay: Some(ov.clone()),
+            excluded_subjects: None,
+        },
+        Some(ctx.control),
+    )?;
+    let mut target_refuted = false;
+    for rec in &eval_out {
+        if rec.qname == target_inv_qname {
+            if matches!(rec.status, InvariantStatus::Refuted { .. }) {
+                target_refuted = true;
+            } else {
+                return Ok(false);
+            }
+        } else if !matches!(rec.status, InvariantStatus::Established { .. }) {
+            return Ok(false);
+        }
+    }
+    Ok(target_refuted)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn extract_boundary_candidates_from_expr(
+    ctx: &CompileCtx<'_>,
+    snap_id: &str,
+    sid: &str,
+    subj: &archsig_ir::model::IrSubject,
+    pname: &str,
+    expr: &TypedExpr,
+    out: &mut Vec<(String, IrValue, &'static str)>,
+    had_unbounded: &mut bool,
+    missing_slots: &mut BTreeSet<SlotKey>,
+) -> archsig_eval::EvalResult<()> {
+    match &expr.kind {
+        TypedExprKind::Binary { op, lhs, rhs } => match op {
+            BinaryOp::And | BinaryOp::Or | BinaryOp::Implies => {
+                extract_boundary_candidates_from_expr(
+                    ctx,
+                    snap_id,
+                    sid,
+                    subj,
+                    pname,
+                    lhs,
+                    out,
+                    had_unbounded,
+                    missing_slots,
+                )?;
+                extract_boundary_candidates_from_expr(
+                    ctx,
+                    snap_id,
+                    sid,
+                    subj,
+                    pname,
+                    rhs,
+                    out,
+                    had_unbounded,
+                    missing_slots,
+                )?;
+            }
+            BinaryOp::Eq
+            | BinaryOp::NotEq
+            | BinaryOp::Lt
+            | BinaryOp::LtEq
+            | BinaryOp::Gt
+            | BinaryOp::GtEq
+                if !try_extract_atomic_comparison(
+                    ctx,
+                    snap_id,
+                    sid,
+                    subj,
+                    pname,
+                    *op,
+                    lhs,
+                    rhs,
+                    out,
+                    missing_slots,
+                )? =>
+            {
+                *had_unbounded = true;
+            }
+            _ => {}
+        },
+        TypedExprKind::Unary {
+            op: UnaryOp::Not,
+            expr: inner,
+        } => {
+            extract_boundary_candidates_from_expr(
+                ctx,
+                snap_id,
+                sid,
+                subj,
+                pname,
+                inner,
+                out,
+                had_unbounded,
+                missing_slots,
+            )?;
+        }
+        TypedExprKind::FieldAccess {
+            target,
+            field,
+            primed: false,
+            ..
+        } if matches!(&target.kind, TypedExprKind::Var(v) if v == pname) => {
+            // Bare Bool field predicate (e.g., `a.enabled`)
+            if matches!(expr.ty, ResolvedType::Bool) {
+                out.push((field.clone(), IrValue::Bool(true), "boundary_on_point"));
+                out.push((field.clone(), IrValue::Bool(false), "boundary_off_point"));
+            }
+        }
+        TypedExprKind::Match { scrutinee, arms } => {
+            if let TypedExprKind::FieldAccess {
+                target,
+                field,
+                primed: false,
+                ..
+            } = &scrutinee.kind
+                && matches!(&target.kind, TypedExprKind::Var(v) if v == pname)
+                && let ResolvedType::Data(dq) = &scrutinee.ty
+                && let Some(data_decl) = ctx.ir.object_model.data_types.get(dq)
+            {
+                for ctor in &data_decl.ctors {
+                    if ctor.args.is_empty() {
+                        out.push((
+                            field.clone(),
+                            IrValue::Ctor {
+                                path: ctor.qname.clone(),
+                                args: Vec::new(),
+                            },
+                            "enum_partition",
+                        ));
+                    }
+                }
+            }
+            for arm in arms {
+                extract_boundary_candidates_from_expr(
+                    ctx,
+                    snap_id,
+                    sid,
+                    subj,
+                    pname,
+                    &arm.body,
+                    out,
+                    had_unbounded,
+                    missing_slots,
+                )?;
+            }
+        }
+        TypedExprKind::If {
+            cond,
+            then_branch,
+            else_branch,
+        } => {
+            extract_boundary_candidates_from_expr(
+                ctx,
+                snap_id,
+                sid,
+                subj,
+                pname,
+                cond,
+                out,
+                had_unbounded,
+                missing_slots,
+            )?;
+            extract_boundary_candidates_from_expr(
+                ctx,
+                snap_id,
+                sid,
+                subj,
+                pname,
+                then_branch,
+                out,
+                had_unbounded,
+                missing_slots,
+            )?;
+            extract_boundary_candidates_from_expr(
+                ctx,
+                snap_id,
+                sid,
+                subj,
+                pname,
+                else_branch,
+                out,
+                had_unbounded,
+                missing_slots,
+            )?;
+        }
+        TypedExprKind::Let { body, .. } => {
+            extract_boundary_candidates_from_expr(
+                ctx,
+                snap_id,
+                sid,
+                subj,
+                pname,
+                body,
+                out,
+                had_unbounded,
+                missing_slots,
+            )?;
+        }
+        TypedExprKind::Quant { .. } => {
+            *had_unbounded = true;
+        }
+        _ => {}
+    }
+    Ok(())
+}
+
+#[allow(clippy::too_many_arguments)]
+fn try_extract_atomic_comparison(
+    ctx: &CompileCtx<'_>,
+    snap_id: &str,
+    sid: &str,
+    subj: &archsig_ir::model::IrSubject,
+    pname: &str,
+    op: BinaryOp,
+    lhs: &TypedExpr,
+    rhs: &TypedExpr,
+    out: &mut Vec<(String, IrValue, &'static str)>,
+    missing_slots: &mut BTreeSet<SlotKey>,
+) -> archsig_eval::EvalResult<bool> {
+    let flip = |b: BinaryOp| match b {
+        BinaryOp::Lt => BinaryOp::Gt,
+        BinaryOp::LtEq => BinaryOp::GtEq,
+        BinaryOp::Gt => BinaryOp::Lt,
+        BinaryOp::GtEq => BinaryOp::LtEq,
+        other => other,
+    };
+
+    // Case A: direct `p.field <op> rhs` or `lhs <op> p.field`
+    if let Some((fld, eff_op, other_expr)) = match (&lhs.kind, &rhs.kind) {
+        (
+            TypedExprKind::FieldAccess {
+                target,
+                field,
+                primed: false,
+                ..
+            },
+            _,
+        ) if matches!(&target.kind, TypedExprKind::Var(v) if v == pname) => {
+            Some((field.as_str(), op, rhs))
+        }
+        (
+            _,
+            TypedExprKind::FieldAccess {
+                target,
+                field,
+                primed: false,
+                ..
+            },
+        ) if matches!(&target.kind, TypedExprKind::Var(v) if v == pname) => {
+            Some((field.as_str(), flip(op), lhs))
+        }
+        _ => None,
+    } {
+        // Check if `fld` itself is unobserved in base snapshot when needed
+        if matches!(subj.fields.get(fld), Some(FieldState::Missing { .. })) {
+            missing_slots.insert(SlotKey::new(snap_id, sid, fld));
+        }
+        let val = eval_side_expr(ctx, snap_id, sid, pname, other_expr, missing_slots)?;
+        if let Some(bound_val) = val {
+            push_boundary_points_for_val(ctx, fld, eff_op, &bound_val, out);
+            return Ok(true);
+        }
+        return Ok(false);
+    }
+
+    // Case B: additive linear form `p.f1 + p.f2 <op> c` or `p.f1 - p.f2 <op> c`
+    // Solve for each participating field holding the other concrete fields at snapshot values!
+    let mut touched_fields = BTreeSet::new();
+    collect_param_fields(pname, lhs, &mut touched_fields);
+    collect_param_fields(pname, rhs, &mut touched_fields);
+    if touched_fields.is_empty() {
+        return Ok(false);
+    }
+
+    let mut derived_any = false;
+    for fld in &touched_fields {
+        let l_opt = eval_side_expr(ctx, snap_id, sid, pname, lhs, missing_slots)?;
+        let r_opt = eval_side_expr(ctx, snap_id, sid, pname, rhs, missing_slots)?;
+        if let (Some(lhs_val), Some(rhs_val)) = (l_opt, r_opt)
+            && let Some(FieldState::Known { value: cur_f, .. }) = subj.fields.get(fld)
+        {
+            // Check exact unit sensitivity: delta = (lhs - rhs) for linear `x + rest == c`
+            // Verify by testing delta = cur_f + (rhs - lhs) and cur_f - (rhs - lhs) via Evaluator!
+            match (cur_f, &lhs_val, &rhs_val) {
+                (IrValue::Int(cur_i), IrValue::Int(li), IrValue::Int(ri)) => {
+                    let diff = ri - li;
+                    let cand_plus = cur_i + &diff;
+                    let cand_minus = cur_i - &diff;
+                    // Test which direction actually moves `lhs - rhs` to 0
+                    for target_i in [cand_plus, cand_minus] {
+                        let mut ov = SnapshotOverlay::for_snapshot(snap_id);
+                        ov.insert_known(
+                            (sid.to_owned(), fld.clone()),
+                            IrValue::Int(target_i.clone()),
+                        );
+                        let ev_l = eval_side_expr_with_ov(
+                            ctx,
+                            snap_id,
+                            sid,
+                            pname,
+                            lhs,
+                            Some(&ov),
+                            missing_slots,
+                        )?;
+                        let ev_r = eval_side_expr_with_ov(
+                            ctx,
+                            snap_id,
+                            sid,
+                            pname,
+                            rhs,
+                            Some(&ov),
+                            missing_slots,
+                        )?;
+                        if ev_l.is_some() && ev_l == ev_r {
+                            push_int_boundaries(fld, op, &target_i, out);
+                            derived_any = true;
+                            break;
+                        }
+                    }
+                }
+                (IrValue::Rat(cur_q), IrValue::Rat(lq), IrValue::Rat(rq)) => {
+                    if let Some(diff) = sub_ir_rat(rq, lq) {
+                        let candidates = [cur_q.checked_add(&diff), sub_ir_rat(cur_q, &diff)];
+                        for target_q in candidates.into_iter().flatten() {
+                            let mut ov = SnapshotOverlay::for_snapshot(snap_id);
+                            ov.insert_known(
+                                (sid.to_owned(), fld.clone()),
+                                IrValue::Rat(target_q.clone()),
+                            );
+                            let ev_l = eval_side_expr_with_ov(
+                                ctx,
+                                snap_id,
+                                sid,
+                                pname,
+                                lhs,
+                                Some(&ov),
+                                missing_slots,
+                            )?;
+                            let ev_r = eval_side_expr_with_ov(
+                                ctx,
+                                snap_id,
+                                sid,
+                                pname,
+                                rhs,
+                                Some(&ov),
+                                missing_slots,
+                            )?;
+                            if ev_l.is_some() && ev_l == ev_r {
+                                push_rat_boundaries(fld, op, &target_q, out);
+                                derived_any = true;
+                                break;
+                            }
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    Ok(derived_any)
+}
+
+fn sub_ir_rat(a: &IrRat, b: &IrRat) -> Option<IrRat> {
+    let neg_b = IrRat::try_new(-b.num(), b.den().clone())?;
+    a.checked_add(&neg_b)
+}
+
+fn push_boundary_points_for_val(
+    ctx: &CompileCtx<'_>,
+    fld: &str,
+    op: BinaryOp,
+    bound_val: &IrValue,
+    out: &mut Vec<(String, IrValue, &'static str)>,
+) {
+    match bound_val {
+        IrValue::Int(n) => push_int_boundaries(fld, op, n, out),
+        IrValue::Rat(q) => push_rat_boundaries(fld, op, q, out),
+        IrValue::Bool(b) => {
+            out.push((fld.to_owned(), IrValue::Bool(*b), "boundary_on_point"));
+            out.push((fld.to_owned(), IrValue::Bool(!b), "boundary_off_point"));
+        }
+        IrValue::Ctor { path, .. } => {
+            // Data enum: emit ALL nullary constructors of this data type for full equivalence partitioning!
+            let data_qname = path.rsplit_once('.').map(|(d, _)| d).unwrap_or("");
+            if let Some(dd) = ctx.ir.object_model.data_types.get(data_qname) {
+                for ctor in &dd.ctors {
+                    if ctor.args.is_empty() {
+                        out.push((
+                            fld.to_owned(),
+                            IrValue::Ctor {
+                                path: ctor.qname.clone(),
+                                args: Vec::new(),
+                            },
+                            "enum_partition",
+                        ));
+                    }
+                }
+            } else {
+                out.push((fld.to_owned(), bound_val.clone(), "enum_partition"));
+            }
+        }
+        IrValue::Str(s) => {
+            out.push((fld.to_owned(), IrValue::Str(s.clone()), "boundary_on_point"));
+            out.push((
+                fld.to_owned(),
+                IrValue::Str(format!("{s}_off")),
+                "boundary_off_point",
+            ));
+        }
+        _ => {}
+    }
+}
+
+fn push_int_boundaries(
+    fld: &str,
+    op: BinaryOp,
+    c: &BigInt,
+    out: &mut Vec<(String, IrValue, &'static str)>,
+) {
+    let one = BigInt::from(1);
+    match op {
+        BinaryOp::LtEq => {
+            out.push((fld.to_owned(), IrValue::Int(c.clone()), "boundary_on_point"));
+            out.push((fld.to_owned(), IrValue::Int(c + &one), "boundary_off_point"));
+        }
+        BinaryOp::Lt => {
+            out.push((fld.to_owned(), IrValue::Int(c - &one), "boundary_on_point"));
+            out.push((
+                fld.to_owned(),
+                IrValue::Int(c.clone()),
+                "boundary_off_point",
+            ));
+        }
+        BinaryOp::GtEq => {
+            out.push((fld.to_owned(), IrValue::Int(c.clone()), "boundary_on_point"));
+            out.push((fld.to_owned(), IrValue::Int(c - &one), "boundary_off_point"));
+        }
+        BinaryOp::Gt => {
+            out.push((fld.to_owned(), IrValue::Int(c + &one), "boundary_on_point"));
+            out.push((
+                fld.to_owned(),
+                IrValue::Int(c.clone()),
+                "boundary_off_point",
+            ));
+        }
+        BinaryOp::Eq | BinaryOp::NotEq => {
+            out.push((fld.to_owned(), IrValue::Int(c.clone()), "boundary_on_point"));
+            out.push((fld.to_owned(), IrValue::Int(c + &one), "boundary_off_point"));
+            out.push((fld.to_owned(), IrValue::Int(c - &one), "boundary_off_point"));
+        }
+        _ => {}
+    }
+}
+
+fn push_rat_boundaries(
+    fld: &str,
+    op: BinaryOp,
+    c: &IrRat,
+    out: &mut Vec<(String, IrValue, &'static str)>,
+) {
+    let one = IrRat::from_int(BigInt::from(1));
+    let plus_one = c.checked_add(&one).unwrap_or_else(|| c.clone());
+    let minus_one = sub_ir_rat(c, &one).unwrap_or_else(|| c.clone());
+    match op {
+        BinaryOp::LtEq | BinaryOp::Lt => {
+            out.push((fld.to_owned(), IrValue::Rat(c.clone()), "boundary_on_point"));
+            out.push((fld.to_owned(), IrValue::Rat(plus_one), "boundary_off_point"));
+            if op == BinaryOp::Lt {
+                out.push((fld.to_owned(), IrValue::Rat(minus_one), "boundary_on_point"));
+            }
+        }
+        BinaryOp::GtEq | BinaryOp::Gt => {
+            out.push((fld.to_owned(), IrValue::Rat(c.clone()), "boundary_on_point"));
+            out.push((
+                fld.to_owned(),
+                IrValue::Rat(minus_one),
+                "boundary_off_point",
+            ));
+            if op == BinaryOp::Gt {
+                out.push((fld.to_owned(), IrValue::Rat(plus_one), "boundary_on_point"));
+            }
+        }
+        BinaryOp::Eq | BinaryOp::NotEq => {
+            out.push((fld.to_owned(), IrValue::Rat(c.clone()), "boundary_on_point"));
+            out.push((fld.to_owned(), IrValue::Rat(plus_one), "boundary_off_point"));
+            out.push((
+                fld.to_owned(),
+                IrValue::Rat(minus_one),
+                "boundary_off_point",
+            ));
+        }
+        _ => {}
+    }
+}
+
+fn eval_side_expr(
+    ctx: &CompileCtx<'_>,
+    snap_id: &str,
+    sid: &str,
+    pname: &str,
+    expr: &TypedExpr,
+    missing_slots: &mut BTreeSet<SlotKey>,
+) -> archsig_eval::EvalResult<Option<IrValue>> {
+    eval_side_expr_with_ov(ctx, snap_id, sid, pname, expr, None, missing_slots)
+}
+
+fn eval_side_expr_with_ov(
+    ctx: &CompileCtx<'_>,
+    snap_id: &str,
+    sid: &str,
+    pname: &str,
+    expr: &TypedExpr,
+    overlay: Option<&SnapshotOverlay>,
+    missing_slots: &mut BTreeSet<SlotKey>,
+) -> archsig_eval::EvalResult<Option<IrValue>> {
+    let ev_ctx = EvalCtx {
+        ir: ctx.ir,
+        snapshot_id: snap_id,
+        overlay,
+        post_overlay: None,
+        control: Some(ctx.control),
+        excluded_subjects: None,
+    };
+    let env = BTreeMap::from([(
+        pname.to_owned(),
+        EvalVal::Known(IrValue::SubjectRef {
+            snapshot: snap_id.to_owned(),
+            subject: sid.to_owned(),
+        }),
+    )]);
+    let mut trace = EvalTrace::default();
+    match eval_expr(&ev_ctx, expr, &env, &mut trace, 0)? {
+        EvalVal::Known(v) => Ok(Some(v)),
+        EvalVal::Unknown { missing_slots: ms } => {
+            missing_slots.extend(ms);
+            Ok(None)
+        }
+    }
+}
+
+fn collect_param_fields(pname: &str, expr: &TypedExpr, out: &mut BTreeSet<String>) {
+    match &expr.kind {
+        TypedExprKind::FieldAccess {
+            target,
+            field,
+            primed: false,
+            ..
+        } if matches!(&target.kind, TypedExprKind::Var(v) if v == pname) => {
+            out.insert(field.clone());
+        }
+        TypedExprKind::Binary { lhs, rhs, .. } => {
+            collect_param_fields(pname, lhs, out);
+            collect_param_fields(pname, rhs, out);
+        }
+        TypedExprKind::Unary { expr: inner, .. } => collect_param_fields(pname, inner, out),
+        TypedExprKind::If {
+            cond,
+            then_branch,
+            else_branch,
+        } => {
+            collect_param_fields(pname, cond, out);
+            collect_param_fields(pname, then_branch, out);
+            collect_param_fields(pname, else_branch, out);
+        }
+        TypedExprKind::Let { value, body, .. } => {
+            collect_param_fields(pname, value, out);
+            collect_param_fields(pname, body, out);
+        }
+        _ => {}
+    }
+}
+
+fn snapshot_subject_display(
+    snap: &IrSnapshot,
+    sid: &str,
+    ov: Option<&SnapshotOverlay>,
+) -> BTreeMap<String, String> {
+    let mut out = BTreeMap::new();
+    if let Some(subj) = snap.subjects.get(sid) {
+        for (fname, fstate) in &subj.fields {
+            if let Some(o) = ov
+                && let Some(entry) = o.get_override(sid, fname)
+            {
+                let disp = entry
+                    .as_known()
+                    .map_or_else(|| "<missing>".to_owned(), format_ir_value);
+                out.insert(format!("{sid}.{fname}"), disp);
+                continue;
+            }
+            match fstate {
+                FieldState::Known { value, .. } => {
+                    out.insert(format!("{sid}.{fname}"), format_ir_value(value));
+                }
+                FieldState::Missing { .. } => {
+                    out.insert(format!("{sid}.{fname}"), "<missing>".to_owned());
+                }
+            }
+        }
+    }
+    out
+}
+
+fn collect_observed_slots_for_inv(
+    snap: &IrSnapshot,
+    sid: &str,
+    inv: &IrInvariant,
+    mutated_field: &str,
+) -> Vec<String> {
+    let mut slots = BTreeSet::new();
+    slots.insert(format!("{sid}.{mutated_field}"));
+    for (_, f) in &inv.support_fields {
+        slots.insert(format!("{sid}.{f}"));
+    }
+    if let Some(subj) = snap.subjects.get(sid) {
+        for (f, st) in &subj.fields {
+            if matches!(st, FieldState::Missing { .. }) && slots.contains(&format!("{sid}.{f}")) {
+                // Keep listed so QA knows it must be observed
+            }
+        }
+    }
+    slots.into_iter().collect()
+}
+
+fn collect_subject_anchors(
+    ctx: &CompileCtx<'_>,
+    subj: &archsig_ir::model::IrSubject,
+) -> Vec<String> {
+    let mut anchors = BTreeSet::new();
+    if let Some(loc) = provenance_to_location(&subj.provenance) {
+        anchors.insert(format!("{}:{}-{}", loc.path, loc.line_start, loc.line_end));
+    }
+    for fstate in subj.fields.values() {
+        if let FieldState::Known { provenance, .. } = fstate
+            && let Some(loc) = provenance_to_location(provenance)
+        {
+            anchors.insert(format!("{}:{}-{}", loc.path, loc.line_start, loc.line_end));
+        }
+    }
+    if anchors.is_empty() {
+        // Fallback: check origin table for any anchor on this subject's origin_id
+        if let Some(loc) = ctx
+            .ir
+            .object_model
+            .origins
+            .get(&subj.provenance.origin_id)
+            .and_then(provenance_to_location)
+        {
+            anchors.insert(format!("{}:{}-{}", loc.path, loc.line_start, loc.line_end));
+        }
+    }
+    anchors.into_iter().collect()
+}

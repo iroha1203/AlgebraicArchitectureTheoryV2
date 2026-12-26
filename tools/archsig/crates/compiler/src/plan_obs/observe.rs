@@ -165,6 +165,9 @@ pub(crate) fn try_run_plan_obs_from_interp_handle(
         observations: merged_obs,
         max_strata: req.max_strata,
         predict_words: Vec::new(),
+        law_module: None,
+        from_diff: None,
+        from_tla: None,
     };
 
     if loaded.stored.command != "plan-obs" {

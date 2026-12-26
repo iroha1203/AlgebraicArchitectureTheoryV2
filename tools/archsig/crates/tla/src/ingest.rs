@@ -749,6 +749,38 @@ fn build_ingest_outcome(
     if let Some(rec) = &rec_subject_id {
         cert.insert("record_subject".to_owned(), WireJson::Str(rec.clone()));
     }
+    if !parsed_log.trace_steps.is_empty() {
+        let tla_to_slot: BTreeMap<&str, String> = mapping
+            .variables
+            .iter()
+            .map(|v| {
+                (
+                    v.tla_var.as_str(),
+                    format!("{}.{}", mapping.subject, v.short_field),
+                )
+            })
+            .collect();
+        let steps_wire: Vec<WireJson> = parsed_log
+            .trace_steps
+            .iter()
+            .map(|st| {
+                let mut state_map = BTreeMap::new();
+                for (k, v) in &st.vars {
+                    let key = tla_to_slot
+                        .get(k.as_str())
+                        .cloned()
+                        .unwrap_or_else(|| k.clone());
+                    state_map.insert(key, WireJson::Str(v.clone()));
+                }
+                WireJson::obj([
+                    ("step", WireJson::Nat(st.step)),
+                    ("action", WireJson::Str(st.action.clone())),
+                    ("state", WireJson::Obj(state_map.into())),
+                ])
+            })
+            .collect();
+        cert.insert("trace_steps".to_owned(), WireJson::Arr(steps_wire));
+    }
 
     let (vl1, vl2) = byte_span_to_line_range(
         log_text,

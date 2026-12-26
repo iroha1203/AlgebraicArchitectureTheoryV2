@@ -103,11 +103,13 @@ pub enum DomainFindingCode {
     InterpretationRobustnessRefuted,
     MigrateProtocolRefuted,
     ProtocolDirectSwitchRejected,
+    UnmodeledChangedPath,
+    CoverageGap,
 }
 
 impl DomainFindingCode {
-    /// 全 98 種のドメイン・保守系 `Finding` コード一覧。
-    pub const ALL: [Self; 98] = [
+    /// 全 100 種のドメイン・保守系 `Finding` コード一覧。
+    pub const ALL: [Self; 100] = [
         Self::InvariantViolated,
         Self::PartialRefuted,
         Self::SafeSchemeCounterexampleWord,
@@ -206,6 +208,8 @@ impl DomainFindingCode {
         Self::InterpretationRobustnessRefuted,
         Self::MigrateProtocolRefuted,
         Self::ProtocolDirectSwitchRejected,
+        Self::UnmodeledChangedPath,
+        Self::CoverageGap,
     ];
 
     pub const fn as_str(self) -> &'static str {
@@ -310,6 +314,8 @@ impl DomainFindingCode {
             Self::InterpretationRobustnessRefuted => "interpretation_robustness_refuted",
             Self::MigrateProtocolRefuted => "migrate_protocol_refuted",
             Self::ProtocolDirectSwitchRejected => "protocol_direct_switch_rejected",
+            Self::UnmodeledChangedPath => "unmodeled_changed_path",
+            Self::CoverageGap => "coverage_gap",
         }
     }
 
