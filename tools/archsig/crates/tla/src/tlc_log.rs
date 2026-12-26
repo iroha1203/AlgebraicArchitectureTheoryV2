@@ -33,6 +33,13 @@ impl TlcOutcomeKind {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TlcTraceStep {
+    pub step: u64,
+    pub action: String,
+    pub vars: BTreeMap<String, String>,
+}
+
 #[derive(Debug)]
 pub struct ParsedTlcLog {
     pub outcome: TlcOutcomeKind,
@@ -44,12 +51,14 @@ pub struct ParsedTlcLog {
     pub depth: u64,
     pub counterexample_length: u64,
     pub final_state: BTreeMap<String, String>,
+    pub trace_steps: Vec<TlcTraceStep>,
     pub verdict_span: (usize, usize),
     pub final_state_span: Option<(usize, usize)>,
 }
 
 struct TraceAcc {
     cur_num: Option<u64>,
+    cur_action: String,
     cur_start: usize,
     cur_end: usize,
     cur_var: Option<(String, String)>,
@@ -57,12 +66,14 @@ struct TraceAcc {
     last_num: u64,
     last_span: Option<(usize, usize)>,
     last_vars: BTreeMap<String, String>,
+    steps: Vec<TlcTraceStep>,
 }
 
 impl TraceAcc {
     fn new() -> Self {
         Self {
             cur_num: None,
+            cur_action: String::new(),
             cur_start: 0,
             cur_end: 0,
             cur_var: None,
@@ -70,6 +81,7 @@ impl TraceAcc {
             last_num: 0,
             last_span: None,
             last_vars: BTreeMap::new(),
+            steps: Vec::new(),
         }
     }
 
@@ -95,9 +107,24 @@ impl TraceAcc {
                     "incomplete TLC log: state trace block `State {prev_num}` has no variable assignments"
                 ));
             }
+            let vars = std::mem::take(&mut self.cur_vars);
+            let action = std::mem::take(&mut self.cur_action);
+            self.steps.push(TlcTraceStep {
+                step: prev_num,
+                action: if action.is_empty() {
+                    if prev_num == 1 {
+                        "Initial predicate".to_owned()
+                    } else {
+                        format!("Step {prev_num}")
+                    }
+                } else {
+                    action
+                },
+                vars: vars.clone(),
+            });
             self.last_num = prev_num;
             self.last_span = Some((self.cur_start, self.cur_end));
-            self.last_vars = std::mem::take(&mut self.cur_vars);
+            self.last_vars = vars;
         }
         Ok(())
     }
@@ -211,9 +238,10 @@ pub fn parse_tlc_log(
             trace.close()?;
             continue;
         }
-        if let Some(num) = parse_state_header(trimmed) {
+        if let Some((num, action)) = parse_state_header(trimmed) {
             trace.close()?;
             trace.cur_num = Some(num);
+            trace.cur_action = action;
             trace.cur_start = line_start;
             trace.cur_end = line_end;
             continue;
@@ -311,6 +339,7 @@ pub fn parse_tlc_log(
             depth,
             counterexample_length: 0,
             final_state: BTreeMap::new(),
+            trace_steps: Vec::new(),
             verdict_span: verdict_span.unwrap_or((0, text.len())),
             final_state_span: None,
         });
@@ -344,6 +373,7 @@ pub fn parse_tlc_log(
                 depth: search_depth.unwrap_or(trace.last_num),
                 counterexample_length: trace.last_num,
                 final_state: trace.last_vars,
+                trace_steps: trace.steps,
                 verdict_span: v_span,
                 final_state_span: trace.last_span,
             });
@@ -360,6 +390,7 @@ pub fn parse_tlc_log(
                 depth: search_depth.unwrap_or(trace.last_num),
                 counterexample_length: trace.last_num,
                 final_state: trace.last_vars,
+                trace_steps: trace.steps,
                 verdict_span: v_span,
                 final_state_span: trace.last_span,
             });
@@ -379,6 +410,7 @@ pub fn parse_tlc_log(
             depth: search_depth.unwrap_or(trace.last_num),
             counterexample_length: trace.last_num,
             final_state: trace.last_vars,
+            trace_steps: trace.steps,
             verdict_span: v_span,
             final_state_span: trace.last_span,
         });
@@ -436,10 +468,17 @@ fn parse_depth_line(trimmed: &str) -> Option<u64> {
         .ok()
 }
 
-fn parse_state_header(trimmed: &str) -> Option<u64> {
+fn parse_state_header(trimmed: &str) -> Option<(u64, String)> {
     let rest = trimmed.strip_prefix("State ")?;
-    let (num_str, _) = rest.split_once(':')?;
-    num_str.trim().parse::<u64>().ok()
+    let (num_str, label) = rest.split_once(':')?;
+    let num = num_str.trim().parse::<u64>().ok()?;
+    let clean_label = label
+        .trim()
+        .trim_start_matches('<')
+        .trim_end_matches('>')
+        .trim()
+        .to_owned();
+    Some((num, clean_label))
 }
 
 fn parse_state_assignment_start(trimmed: &str, allow_bare: bool) -> Option<(String, String)> {

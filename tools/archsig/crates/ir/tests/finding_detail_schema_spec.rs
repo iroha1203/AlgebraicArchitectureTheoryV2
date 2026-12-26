@@ -656,4 +656,46 @@ fn p4_p5_unified_single_shape_schemas_false_match_and_exhaustive_finding_codes()
         ))
         .is_err()
     );
+
+    // 6. v0.6.1 B9/B10: `unmodeled_changed_path` / `coverage_gap`
+    let unm_ok = mk_finding(
+        FindingKind::VisibilityGap,
+        DomainFindingCode::UnmodeledChangedPath.as_str(),
+        WireJson::obj([
+            ("path", WireJson::Str("src/untracked.rs".to_owned())),
+            ("detail", WireJson::Str("no anchor in .archmap".to_owned())),
+        ]),
+    );
+    validate_finding_detail(&unm_ok).unwrap();
+    assert!(
+        validate_finding_detail(&mk_finding(
+            FindingKind::VisibilityGap,
+            DomainFindingCode::UnmodeledChangedPath.as_str(),
+            WireJson::obj([("detail", WireJson::Str("missing path key".to_owned()))]),
+        ))
+        .is_err()
+    );
+
+    let cov_ok = mk_finding(
+        FindingKind::VisibilityGap,
+        DomainFindingCode::CoverageGap.as_str(),
+        WireJson::obj([
+            ("gap_kind", WireJson::Str("fiber_unseparated".to_owned())),
+            ("target", WireJson::Str("L.inv".to_owned())),
+            ("dimension", WireJson::Str("invariant".to_owned())),
+            ("detail", WireJson::Str("pass and fail collide".to_owned())),
+        ]),
+    );
+    validate_finding_detail(&cov_ok).unwrap();
+    assert!(
+        validate_finding_detail(&mk_finding(
+            FindingKind::VisibilityGap,
+            DomainFindingCode::CoverageGap.as_str(),
+            WireJson::obj([
+                ("gap_kind", WireJson::Str("fiber_unseparated".to_owned())),
+                ("detail", WireJson::Str("missing target key".to_owned())),
+            ]),
+        ))
+        .is_err()
+    );
 }

@@ -1,5 +1,6 @@
 //! Stage B-4 パス 5 `plan-obs`: 欠測観測・複数解釈・ブラックボックス実現の追加観測計画（`computations.md §2.5`）。
 
+pub(crate) mod coverage;
 pub(crate) mod fibers;
 pub(crate) mod goal;
 pub(crate) mod hankel;
@@ -10,10 +11,13 @@ pub(crate) mod interp_lower;
 pub(crate) mod interp_scheme;
 pub(crate) mod observe;
 pub(crate) mod spectral_monodromy;
+pub(crate) mod test_cases;
 
+use crate::plan_obs::coverage::run_plan_obs_coverage;
 use crate::plan_obs::fibers::run_plan_obs_check_fibers;
 use crate::plan_obs::hankel::run_plan_obs_hankel;
 use crate::plan_obs::interp::run_plan_obs_interpretation;
+use crate::plan_obs::test_cases::run_plan_obs_test_cases;
 use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, EvalErrorHandleArgs, eval_err_to_ir, finalize_compute_outcome,
     finalize_interrupted, handle_eval_error, make_cache_key, try_load_cached_compute,
@@ -36,6 +40,8 @@ pub enum PlanObsMode {
     Interpretation,
     FromTrace,
     CheckFibers,
+    TestCases,
+    Coverage,
 }
 
 impl PlanObsMode {
@@ -46,6 +52,8 @@ impl PlanObsMode {
             Self::Interpretation => "interpretation",
             Self::FromTrace => "from_trace",
             Self::CheckFibers => "check_fibers",
+            Self::TestCases => "test_cases",
+            Self::Coverage => "coverage",
         }
     }
 }
@@ -105,6 +113,9 @@ pub struct PlanObsRequest {
     pub observations: Vec<(String, String)>,
     pub max_strata: Option<usize>,
     pub predict_words: Vec<String>,
+    pub law_module: Option<String>,
+    pub from_diff: Option<String>,
+    pub from_tla: Option<String>,
 }
 
 impl PlanObsRequest {
@@ -178,6 +189,15 @@ impl PlanObsRequest {
                 ),
             ));
         }
+        if let Some(lm) = &self.law_module {
+            pairs.push(("law_module", WireJson::Str(lm.clone())));
+        }
+        if let Some(fd) = &self.from_diff {
+            pairs.push(("from_diff", WireJson::Str(fd.clone())));
+        }
+        if let Some(ft) = &self.from_tla {
+            pairs.push(("from_tla", WireJson::Str(ft.clone())));
+        }
         WireJson::obj(pairs).to_canonical_json_line()
     }
 }
@@ -211,7 +231,10 @@ fn compile_and_run_plan_obs_inner(
         if let Err(err) = resolve_named_decl(&ctx.ir.visibility_cover.exposes, e, "expose") {
             let allow_view_or_slot = matches!(
                 req.mode,
-                PlanObsMode::CheckFibers | PlanObsMode::Interpretation | PlanObsMode::FromHandle
+                PlanObsMode::CheckFibers
+                    | PlanObsMode::Interpretation
+                    | PlanObsMode::FromHandle
+                    | PlanObsMode::Coverage
             );
             if !allow_view_or_slot || err.code == "ambiguous_expose" {
                 return Err(err);
@@ -220,7 +243,9 @@ fn compile_and_run_plan_obs_inner(
                 if verr.code == "ambiguous_view"
                     || !matches!(
                         req.mode,
-                        PlanObsMode::Interpretation | PlanObsMode::FromHandle
+                        PlanObsMode::Interpretation
+                            | PlanObsMode::FromHandle
+                            | PlanObsMode::Coverage
                     )
                 {
                     return Err(verr);
@@ -239,9 +264,11 @@ fn compile_and_run_plan_obs_inner(
         PlanObsMode::Needed | PlanObsMode::CheckFibers => {
             Some(resolve_target_snapshot(ctx.ir, req.snapshot.as_deref()).map_err(eval_err_to_ir)?)
         }
-        PlanObsMode::FromHandle | PlanObsMode::Interpretation | PlanObsMode::FromTrace => {
-            req.snapshot.clone()
-        }
+        PlanObsMode::FromHandle
+        | PlanObsMode::Interpretation
+        | PlanObsMode::FromTrace
+        | PlanObsMode::TestCases
+        | PlanObsMode::Coverage => req.snapshot.clone(),
     };
 
     let preloaded_handle = match req.mode {
@@ -294,6 +321,35 @@ fn compile_and_run_plan_obs_inner(
             }
             None
         }
+        PlanObsMode::TestCases => {
+            // キャッシュ照会より前に先行ハンドル（`--from-diff` / `--from-tla`）の陳腐化検査を必ず通過させる
+            if let Some(raw_h) = req.from_diff.as_deref().or(req.from_tla.as_deref()) {
+                let sd = ctx.state_dir.ok_or_else(|| {
+                    IrError::usage(
+                        "missing_state_dir",
+                        "`plan-obs --test-cases --from-diff/--from-tla` requires a state directory",
+                    )
+                })?;
+                let href = HandleRef::parse(raw_h)?;
+                let _ = load_handle_checked(sd, &href, &ctx.ir.ir_digest)?;
+            }
+            None
+        }
+        PlanObsMode::Coverage => {
+            if let Some(interp_id) = req.interpretation.as_deref()
+                && !ctx
+                    .ir
+                    .candidate_family
+                    .interpretations
+                    .contains_key(interp_id)
+            {
+                return Err(IrError::usage(
+                    "unknown_interpretation",
+                    format!("interpretation `{interp_id}` not found"),
+                ));
+            }
+            None
+        }
         PlanObsMode::Needed | PlanObsMode::CheckFibers => None,
     };
 
@@ -331,6 +387,8 @@ fn compile_and_run_plan_obs_inner(
             run_plan_obs_interpretation(ctx, req, &cache_key, &canonical_args)
         }
         PlanObsMode::FromTrace => run_plan_obs_hankel(ctx, req, &cache_key, &canonical_args),
+        PlanObsMode::TestCases => run_plan_obs_test_cases(ctx, req, &cache_key, &canonical_args),
+        PlanObsMode::Coverage => run_plan_obs_coverage(ctx, req, &cache_key, &canonical_args),
     }
 }
 

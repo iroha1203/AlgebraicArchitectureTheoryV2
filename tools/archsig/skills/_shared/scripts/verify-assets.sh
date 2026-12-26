@@ -1,5 +1,5 @@
 #!/bin/sh
-# Verify all bundled ArchSig 0.6.0 SKILL assets (UC-1..UC-10, negative contracts, and all 6 SKILLs)
+# Verify all bundled ArchSig 0.6.0 SKILL assets (UC-1..UC-10, negative contracts, and all 7 SKILLs)
 # against a real archsig 0.6.0 binary in an isolated working directory.
 # Usage: sh _shared/scripts/verify-assets.sh /absolute/path/to/archsig /absolute/path/to/isolated-work-dir
 # POSIX sh + awk + grep only; no Python or jq dependency.
@@ -483,9 +483,9 @@ run_expect "neg_usage_conflict_64" 64 "$ws_n7" "$cli" lock --relocate --anchor "
 assert_contains "neg_usage_conflict_64" 'conflicting_flags'
 pass_case "neg_usage_64"
 
-# Pure POSIX awk Markdown relative-link verification across all 6 SKILLs, skill references, and _shared/references/*.md
+# Pure POSIX awk Markdown relative-link verification across all 7 SKILLs, skill references, and _shared/references/*.md
 link_err=0
-skill_names="archsig-observe archsig-spec-check archsig-diff-check archsig-design-explore archsig-visualize archsig-help"
+skill_names="archsig-observe archsig-spec-check archsig-diff-check archsig-design-explore archsig-test-design archsig-visualize archsig-help"
 md_files=""
 for sname in $skill_names; do
     if [ ! -f "$skills_dir/$sname/SKILL.md" ]; then
@@ -536,6 +536,16 @@ run_expect "det_jobs1" 1 "$ws_det" "$cli" verify --snapshot v2 --jobs 1 --no-cac
 run_expect "det_jobs4" 1 "$ws_det" "$cli" verify --snapshot v2 --jobs 4 --no-cache
 assert_files_equal "parallel_determinism_j1_j4" "$work/det_jobs1.stdout" "$work/det_jobs4.stdout"
 pass_case "determinism_jobs"
+
+# Smoke-test Law-driven QA test design (`--test-cases` JSON + `-H` Markdown table & `--coverage`) on uc1
+run_expect "uc1_test_cases_json" 0 "$ws_det" "$cli" plan-obs --test-cases --snapshot v1 --no-cache
+assert_contains "uc1_test_cases_json" '"verdict":"established"'
+assert_contains "uc1_test_cases_json" '"kind":"test_case"'
+run_expect "uc1_test_cases_human" 0 "$ws_det" "$cli" plan-obs --test-cases --snapshot v1 --no-cache -H
+assert_contains "uc1_test_cases_human" '| ID | Category | Law | Given | When | Then | Observed Slots | Anchors |'
+run_expect "uc1_coverage" 1 "$ws_det" "$cli" plan-obs --coverage --snapshot v1 --no-cache
+assert_contains "uc1_coverage" '"coverage_gap"'
+pass_case "qa_test_design_smoke"
 
 # Extract and smoke-test the 4 Unified DSL blocks in _shared/references/inputs-and-dsl.md
 ws_ref="$work/ref-inputs-and-dsl"

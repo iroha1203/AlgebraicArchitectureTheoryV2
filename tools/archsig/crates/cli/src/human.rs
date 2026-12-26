@@ -204,6 +204,70 @@ fn render_candidates_section(out: &mut String, candidates: &[CandidateEntry]) {
     if candidates.is_empty() {
         return;
     }
+    if candidates.iter().all(|c| c.kind == "test_case") {
+        let _ = writeln!(
+            out,
+            "\n## Test Design Specification ({} cases)\n",
+            candidates.len()
+        );
+        let _ = writeln!(
+            out,
+            "| ID | Category | Law | Given | When | Then | Observed Slots | Anchors |"
+        );
+        let _ = writeln!(out, "| --- | --- | --- | --- | --- | --- | --- | --- |");
+        let esc = |s: String| s.replace('|', "\\|").replace('\n', " ");
+        for c in candidates {
+            if let WireJson::Obj(pmap) = &c.payload {
+                let id = pmap.get("id").map_or_else(String::new, compact_wire);
+                let cat = pmap.get("category").map_or_else(String::new, compact_wire);
+                let law = pmap.get("law_decl").map_or_else(String::new, compact_wire);
+                let given = match pmap.get("given") {
+                    Some(WireJson::Obj(gmap)) => gmap
+                        .iter()
+                        .map(|(k, v)| format!("{k}={}", compact_wire(v)))
+                        .collect::<Vec<_>>()
+                        .join(", "),
+                    _ => String::new(),
+                };
+                let when = pmap.get("when").map_or_else(String::new, compact_wire);
+                let then_txt = match pmap.get("then") {
+                    Some(WireJson::Obj(tmap)) => {
+                        let ev = tmap
+                            .get("expected_verdict")
+                            .map_or_else(String::new, compact_wire);
+                        let dt = tmap.get("detail").map_or_else(String::new, compact_wire);
+                        format!("{ev}: {dt}")
+                    }
+                    _ => String::new(),
+                };
+                let obs = match pmap.get("observed_slots") {
+                    Some(WireJson::Arr(arr)) => {
+                        arr.iter().map(compact_wire).collect::<Vec<_>>().join(", ")
+                    }
+                    _ => String::new(),
+                };
+                let anchors = match pmap.get("source_anchors") {
+                    Some(WireJson::Arr(arr)) => {
+                        arr.iter().map(compact_wire).collect::<Vec<_>>().join(", ")
+                    }
+                    _ => String::new(),
+                };
+                let _ = writeln!(
+                    out,
+                    "| {} | {} | {} | {} | {} | {} | {} | {} |",
+                    esc(id),
+                    esc(cat),
+                    esc(law),
+                    esc(given),
+                    esc(when),
+                    esc(then_txt),
+                    esc(obs),
+                    esc(anchors)
+                );
+            }
+        }
+        return;
+    }
     let _ = writeln!(out, "\nCandidates ({}):", candidates.len());
     for c in candidates {
         let cost_str = c

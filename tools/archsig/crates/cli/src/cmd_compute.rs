@@ -255,7 +255,11 @@ pub(crate) fn run_plan_obs(
         ));
     }
 
-    let mode = if opts.from_handle.is_some() {
+    let mode = if opts.test_cases {
+        PlanObsMode::TestCases
+    } else if opts.coverage {
+        PlanObsMode::Coverage
+    } else if opts.from_handle.is_some() {
         PlanObsMode::FromHandle
     } else if opts.interpretation.is_some() {
         PlanObsMode::Interpretation
@@ -316,6 +320,9 @@ pub(crate) fn run_plan_obs(
         observations,
         max_strata: opts.max_strata,
         predict_words: opts.predict_words.clone(),
+        law_module: opts.law_module.clone(),
+        from_diff: opts.from_diff.clone(),
+        from_tla: opts.from_tla.clone(),
     };
     run_ir_compute("plan-obs", global, cwd, control, stderr, |_ir, cctx| {
         compile_and_run_plan_obs(cctx, &req)
