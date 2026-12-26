@@ -13,12 +13,10 @@ schema ArchSigArch version 1 {
 
   entity CrateUnit "a Cargo package in the ArchSig workspace (including root binary package)" {
     layer: CrateLayer "architectural layer assigned to this workspace package";
-    depends_on_cli: Bool "whether Cargo runtime dependencies include archsig-cli";
-    depends_on_tla: Bool "whether Cargo runtime dependencies include archsig-tla";
     depends_on_ir: Bool "whether Cargo runtime dependencies include archsig-ir";
-    invokes_external_runtime: Bool "whether production code in this package spawns Java/TLC or external test-runner processes";
-    embeds_lang_parser: Bool "whether production code in this package embeds a programming-language AST parser";
-    embeds_test_codegen: Bool "whether production code in this package embeds a language-specific test code generator";
+    invokes_external_runtime: Bool "whether production entry modules in this package spawn Java/TLC or external test-runner processes";
+    embeds_lang_parser: Bool "whether production entry modules in this package embed a programming-language AST parser";
+    embeds_test_codegen: Bool "whether production entry modules in this package embed a language-specific test code generator";
   }
 
   entity DependencyEdge "a direct Cargo runtime dependency edge between two ArchSig workspace packages" {
@@ -28,22 +26,25 @@ schema ArchSigArch version 1 {
 
   entity CliSurface "CLI entry point, output gate, exit-code map, and handle loader facts" {
     top_level_command_count: Z "number of top-level CLI subcommands defined in COMMAND_SPECS";
-    compute_output_validated_in_emit_result: Bool "whether normal command responses route through emit_result calling env.validate while early errors route through render_standalone_error in output.rs";
+    dispatch_routes_to_output_gate: Bool "whether run_cli_with_control routes normal command results through output::emit_result and early errors through output::render_standalone_error";
+    emit_result_validates_envelope: Bool "whether output::emit_result validates response envelopes via env.validate before rendering";
     envelope_format_version: Z "major version integer of RESPONSE_FORMAT (archsig.response/N)";
     defer_exit_code: Z "process exit code returned for applicability/observation deferral (Verdict::Undetermined)";
     input_reject_exit_code: Z "process exit code returned on syntax, type, or lock rejection (Verdict::Invalid)";
     unsupported_exit_code: Z "process exit code returned on unsupported feature or projection (Verdict::Unsupported)";
     resource_limit_exit_code: Z "process exit code returned by error_envelope on ResourceLimitExceeded";
-    checks_forbidden_input_idents: Bool "whether front-end static checks invoke reject_conclusion_injection on declared identifiers";
+    defines_forbidden_input_ident_guard: Bool "whether conclusion_injection module defines detect_conclusion_injection and reject_conclusion_injection";
+    schema_checks_forbidden_idents: Bool "whether schema static checker invokes reject_conclusion_injection on declared schema names";
+    archmap_checks_forbidden_idents: Bool "whether archmap static checker invokes reject_conclusion_injection on declared archmap/snapshot/interpretation/trace names";
     checks_handle_ir_digest: Bool "whether load_handle_checked verifies stored ir_digest equality before returning a handle";
-    uses_unified_ir_root: Bool "whether compute commands construct UnifiedIr once via run_ir_compute as shared input";
+    ir_lowering_via_unified_ir: Bool "whether LoadedContext::lower_ir constructs UnifiedIr once as the shared lowered IR for workspace compute commands (tla ingest delegates via run_tla_ingest_cli)";
   }
 
   entity DslInputLayer "one of the three separated input DSL file formats parsed by archsig-lang" {
-    accepts_schema_types: Bool "whether this parser accepts schema entity/data type definitions";
-    accepts_rule_declarations: Bool "whether this parser accepts law invariant/operation/change declarations";
-    accepts_raw_observations: Bool "whether this parser accepts origin-tagged snapshot facts";
+    accepts_schema_types: Bool "whether this declaration dispatcher accepts schema entity/arrow/data/align items";
+    accepts_rule_declarations: Bool "whether this declaration dispatcher accepts the 7 law declaration kinds";
+    accepts_raw_observations: Bool "whether this declaration dispatcher accepts origin/snapshot/interpretation/trace items";
     embeds_sha256_or_byte_span: Bool "whether author-written DSL grammar requires SHA-256 digests or byte offsets";
-    accepts_tla_temporal_syntax: Bool "whether this parser mixes in TLA+ temporal logic keywords";
+    accepts_tla_temporal_syntax: Bool "whether this declaration dispatcher mixes in TLA+ temporal logic keywords";
   }
 }

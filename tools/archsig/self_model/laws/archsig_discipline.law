@@ -12,11 +12,11 @@ law ArchSigDiscipline using ArchSigArch {
   };
 
   expose crate_boundary(c: CrateUnit) {
-    reads c.layer, c.depends_on_cli, c.depends_on_tla, c.depends_on_ir, c.invokes_external_runtime, c.embeds_lang_parser, c.embeds_test_codegen;
+    reads c.layer, c.depends_on_ir, c.invokes_external_runtime, c.embeds_lang_parser, c.embeds_test_codegen;
   }
 
   expose cli_boundary(s: CliSurface) {
-    reads s.top_level_command_count, s.compute_output_validated_in_emit_result, s.envelope_format_version, s.defer_exit_code, s.resource_limit_exit_code, s.checks_forbidden_input_idents, s.checks_handle_ir_digest;
+    reads s.top_level_command_count, s.dispatch_routes_to_output_gate, s.emit_result_validates_envelope, s.envelope_format_version, s.defer_exit_code, s.resource_limit_exit_code, s.defines_forbidden_input_ident_guard, s.schema_checks_forbidden_idents, s.archmap_checks_forbidden_idents, s.checks_handle_ir_digest, s.ir_lowering_via_unified_ir;
   }
 
   invariant required pure_math_kernel_isolation(e: DependencyEdge) when e.from_crate.layer == CrateLayer.MathKernel {
@@ -27,20 +27,20 @@ law ArchSigDiscipline using ArchSigArch {
     layer_rank(e.from_crate.layer) > layer_rank(e.to_crate.layer)
   }
 
-  invariant required no_library_depends_on_cli(c: CrateUnit) when c.layer != CrateLayer.BinaryEntry {
-    not c.depends_on_cli
-  }
-
   invariant required no_edge_to_cli_from_library(e: DependencyEdge) when e.from_crate.layer != CrateLayer.BinaryEntry {
     e.to_crate.layer != CrateLayer.CliSurface
+  }
+
+  invariant required no_edge_compiler_to_tla(e: DependencyEdge) when e.from_crate.layer == CrateLayer.CompilerLayer {
+    e.to_crate.layer != CrateLayer.ExternalBridge
   }
 
   invariant required loose_coupling_boundaries(c: CrateUnit) {
     not c.invokes_external_runtime and not c.embeds_lang_parser and not c.embeds_test_codegen
   }
 
-  invariant required compiler_tla_decoupled(c: CrateUnit) when c.layer == CrateLayer.CompilerLayer {
-    not c.depends_on_tla and c.depends_on_ir
+  invariant required compiler_uses_ir(c: CrateUnit) when c.layer == CrateLayer.CompilerLayer {
+    c.depends_on_ir
   }
 
   invariant required tla_bridge_uses_ir(c: CrateUnit) when c.layer == CrateLayer.ExternalBridge {
@@ -52,7 +52,7 @@ law ArchSigDiscipline using ArchSigArch {
   }
 
   invariant required unified_envelope_and_ir_gate(s: CliSurface) {
-    s.compute_output_validated_in_emit_result and s.envelope_format_version == 1 and s.uses_unified_ir_root and s.checks_forbidden_input_idents and s.checks_handle_ir_digest
+    s.dispatch_routes_to_output_gate and s.emit_result_validates_envelope and s.envelope_format_version == 1 and s.ir_lowering_via_unified_ir and s.defines_forbidden_input_ident_guard and s.schema_checks_forbidden_idents and s.archmap_checks_forbidden_idents and s.checks_handle_ir_digest
   }
 
   invariant required exit_code_and_limit_discipline(s: CliSurface) {
