@@ -172,9 +172,18 @@ pub(crate) fn run_plan_obs_coverage(
         let mut list = Vec::with_capacity(req.targets.len());
         for t in &req.targets {
             let (_, inv) = resolve_named_decl(&ctx.ir.constraint_system.invariants, t, "target")?;
-            if req.law_module.as_deref().is_none_or(|lm| inv.module == lm) {
-                list.push(inv);
+            if let Some(lm) = req.law_module.as_deref()
+                && inv.module != lm
+            {
+                return Err(IrError::usage(
+                    "conflicting_flags",
+                    format!(
+                        "`--target {}` belongs to module `{}`, which conflicts with `--law-module {lm}`",
+                        inv.qname, inv.module
+                    ),
+                ));
             }
+            list.push(inv);
         }
         list
     } else {
@@ -190,12 +199,28 @@ pub(crate) fn run_plan_obs_coverage(
     };
     target_invs.sort_by(|a, b| a.qname.cmp(&b.qname));
 
+    let target_ent_types: BTreeSet<&str> = target_invs
+        .iter()
+        .flat_map(|inv| {
+            inv.entity_params
+                .iter()
+                .filter_map(|(_, ty)| resolve_entity_type_name(ty))
+        })
+        .collect();
     let mut target_ops: Vec<&IrOperation> = ctx
         .ir
         .operation_system
         .operations
         .values()
-        .filter(|op| req.law_module.as_deref().is_none_or(|lm| op.module == lm))
+        .filter(|op| {
+            req.law_module.as_deref().is_none_or(|lm| op.module == lm)
+                && (req.targets.is_empty()
+                    || op.params.iter().any(|(_, ty)| {
+                        resolve_entity_type_name(ty).is_some_and(|tq| {
+                            target_ent_types.iter().any(|et| type_qname_matches(tq, et))
+                        })
+                    }))
+        })
         .collect();
     target_ops.sort_by(|a, b| a.qname.cmp(&b.qname));
 
@@ -539,10 +564,10 @@ pub(crate) fn run_plan_obs_coverage(
     for interp in target_interps {
         let mut branch_cands: Vec<GoalCandidate> = Vec::with_capacity(interp.branches.len());
         let mut parametric_skip = false;
-        for br in &interp.branches {
+        'branch_loop: for br in &interp.branches {
             if !br.params.is_empty() || br.where_expr.is_some() {
                 parametric_skip = true;
-                break;
+                break 'branch_loop;
             }
             let mut ov = SnapshotOverlay::for_snapshot(&snap_id);
             for (sid, fld, bval, _, _) in &br.assigns {
@@ -552,7 +577,7 @@ pub(crate) fn run_plan_obs_coverage(
                     }
                     archsig_ir::CheckedBranchVal::Expr(_) => {
                         parametric_skip = true;
-                        break;
+                        break 'branch_loop;
                     }
                 }
             }
@@ -804,12 +829,31 @@ pub(crate) fn run_plan_obs_coverage(
         .count();
     let gap_count = items.len().saturating_sub(covered_count);
 
-    // 欠測のみでカバレッジ判定不能な場合は fail-closed Undetermined (exit 2)
-    if unobserved_count > 0
-        && unseparated_count == 0
-        && untested_count == 0
-        && !missing_slots.is_empty()
-    {
+    // 評価対象項目が 0 件の場合は空疎真で Established にせず fail-closed Undetermined (exit 2)
+    if items.is_empty() {
+        return finalize_undetermined_outcome(
+            ctx,
+            Some(cache_key),
+            UndeterminedOutcomeArgs {
+                command: "plan-obs",
+                canonical_args,
+                code: UndeterminedCode::ApplicabilityConditionNotMet,
+                detail: format!(
+                    "coverage diagnosis on `{snap_id}` found 0 evaluable invariants, guarded operations, or interpretations"
+                ),
+                backends_used: vec![BackendKind::BasicEval, BackendKind::CheckFibers],
+                scope_kind: ProofScopeKind::BoundedModelCheck,
+                vacuously_true_empty_fiber: false,
+                missing_slots: Vec::new(),
+                next_actions: Vec::new(),
+                inputs_doc,
+                limit_info: None,
+            },
+        );
+    }
+
+    // 確定反例（fiber_unseparated）が 0 件のまま未観測・適用範囲外（untested）が残る場合は fail-closed Undetermined (exit 2)
+    if unseparated_count == 0 && (unobserved_count > 0 || untested_count > 0) {
         let slots = slot_keys_to_missing_slots(ctx.ir, &snap_id, &missing_slots);
         let actions: Vec<NextAction> = slots
             .iter()
@@ -824,17 +868,36 @@ pub(crate) fn run_plan_obs_coverage(
                 ),
             })
             .collect();
+        let (code, detail) = if unobserved_count > 0 && !slots.is_empty() {
+            (
+                UndeterminedCode::UnobservedDependency,
+                format!(
+                    "coverage diagnosis on `{snap_id}` found {unobserved_count} unobserved and {untested_count} untested declaration(s) across {} missing slot(s)",
+                    slots.len()
+                ),
+            )
+        } else {
+            let untested_targets: Vec<String> = items
+                .iter()
+                .filter(|i| i.status != "covered")
+                .map(|i| format!("{} ({})", i.target, i.status))
+                .collect();
+            (
+                UndeterminedCode::FiniteEnumerationOutOfScope,
+                format!(
+                    "coverage diagnosis on `{snap_id}` could not complete finite coverage ({untested_count} untested, {unobserved_count} unobserved): {}",
+                    untested_targets.join(", ")
+                ),
+            )
+        };
         return finalize_undetermined_outcome(
             ctx,
             Some(cache_key),
             UndeterminedOutcomeArgs {
                 command: "plan-obs",
                 canonical_args,
-                code: UndeterminedCode::UnobservedDependency,
-                detail: format!(
-                    "coverage diagnosis on `{snap_id}` found {unobserved_count} unobserved declaration(s) across {} missing slot(s)",
-                    slots.len()
-                ),
+                code,
+                detail,
                 backends_used: vec![BackendKind::BasicEval, BackendKind::CheckFibers],
                 scope_kind: ProofScopeKind::BoundedModelCheck,
                 vacuously_true_empty_fiber: false,
@@ -915,7 +978,7 @@ pub(crate) fn run_plan_obs_coverage(
         });
     }
 
-    let verdict = if gap_count == 0 {
+    let verdict = if unseparated_count == 0 {
         Verdict::Established
     } else {
         Verdict::Refuted
@@ -978,7 +1041,7 @@ pub(crate) fn run_plan_obs_coverage(
             backends_used: vec![BackendKind::BasicEval, BackendKind::CheckFibers],
             applicability_satisfied: true,
             bounded: true,
-            vacuously_true_empty_fiber: items.is_empty(),
+            vacuously_true_empty_fiber: false,
             reevaluation_verified: true,
             caveat: "specification distinguishability coverage over Evaluator-verified boundary/negative/guard witnesses and declared interpretations".to_owned(),
             applicability_checks: Vec::new(),
@@ -1363,13 +1426,13 @@ fn collect_invariant_pass_fail_states(
     let mut pass = Vec::new();
     let mut fail = Vec::new();
     for tc in cases {
-        if tc.law_decl != inv.qname
-            && !tc.violated_invariants.contains(&inv.qname)
-            && tc.category != "boundary_on_point"
-            && tc.category != "boundary_off_point"
-            && tc.category != "enum_partition"
-            && tc.category != "minimal_negative"
-        {
+        // 操作系ケース（guard_pass / transition_sequence）の `given_overlay` は実行前状態であり、
+        // 事後違反証人として混入させると正常状態を誤って fail に分類するため静的状態ケースのみ採用する。
+        let is_static_state_case = matches!(
+            tc.category.as_str(),
+            "boundary_on_point" | "boundary_off_point" | "enum_partition" | "minimal_negative"
+        );
+        if !is_static_state_case {
             continue;
         }
         if tc.law_decl != inv.qname && !tc.violated_invariants.contains(&inv.qname) {

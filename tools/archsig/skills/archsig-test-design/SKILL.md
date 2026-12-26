@@ -55,11 +55,11 @@ Choose the entry point matching the task:
 
 ### Step 2: Audit Specification Coverage (Find Test Blind Spots)
 ```sh
-archsig plan-obs --coverage --snapshot <SNAP> [--expose <DECL>...] [--interpretation <ID>] [--goal detect|decide|repair|identify]
+archsig plan-obs --coverage --snapshot <SNAP> [--expose <DECL>...] [--interpretation <ID>] [--goal detect|decide|repair|identify] [--change <DECL>]
 ```
 - Exit `0` (`established`): All checked invariants, `when` guards, and fault hypotheses are observable and fiber-separated.
-- Exit `1` (`refuted`): Inspect `findings[]` (`coverage_gap`: `fiber_unseparated` / `untested_boundary` / `untested_branch`) and `candidates[]` (`coverage_recommendation` with minimum `observe_cost`) to see which observation/assertion to add.
-- Exit `2` (`undetermined`): Observe listed `missing_slots[]` and `archsig record` before re-running.
+- Exit `1` (`refuted`): Inspect `findings[]` (`coverage_gap`: `fiber_unseparated`) and `candidates[]` (`coverage_recommendation` with minimum `observe_cost`) to see which observation/assertion to add.
+- Exit `2` (`undetermined`): Observe listed `missing_slots[]` (and `archsig record`) or inspect out-of-scope/untested items (`untested_boundary` / `untested_branch`) before re-running.
 
 ### Step 3: Materialize into Repo Tests or Manual QA Table
 - **Automated tests**: Map each `TC-XX` candidate from `evidence` (`certificates.test_cases.cases[]`) into the repository's native test framework. Keep `TC-XX` and `law_decl` in test names/comments for traceability.

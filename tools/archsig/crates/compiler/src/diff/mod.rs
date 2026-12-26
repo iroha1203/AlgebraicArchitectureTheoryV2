@@ -67,9 +67,8 @@ impl Default for DiffRequest {
     }
 }
 
-fn normalize_changed_anchor(raw: &str) -> String {
-    let trimmed = raw.trim();
-    let (path_raw, range_opt) = match trimmed.rsplit_once(':') {
+fn split_anchor_range(trimmed: &str) -> (&str, Option<&str>) {
+    match trimmed.rsplit_once(':') {
         Some((p, r))
             if r == "file"
                 || (!r.is_empty() && r.bytes().all(|b| b.is_ascii_digit()))
@@ -83,7 +82,16 @@ fn normalize_changed_anchor(raw: &str) -> String {
             (p, Some(r))
         }
         _ => (trimmed, None),
-    };
+    }
+}
+
+fn anchor_base_path(norm_anchor: &str) -> &str {
+    split_anchor_range(norm_anchor.trim()).0
+}
+
+fn normalize_changed_anchor(raw: &str) -> String {
+    let trimmed = raw.trim();
+    let (path_raw, range_opt) = split_anchor_range(trimmed);
     let unified = path_raw.replace('\\', "/");
     let mut segs: Vec<&str> = Vec::new();
     for seg in unified.split('/') {
@@ -365,10 +373,24 @@ fn run_diff_impact(
             known_anchor_paths.insert(p.clone());
         }
     }
+    for snap in ctx.ir.object_model.snapshots.values() {
+        for subj in snap.subjects.values() {
+            if let Some(p) = &subj.provenance.anchor_path {
+                known_anchor_paths.insert(p.clone());
+            }
+            for fstate in subj.fields.values() {
+                if let archsig_ir::model::FieldState::Known { provenance, .. } = fstate
+                    && let Some(p) = &provenance.anchor_path
+                {
+                    known_anchor_paths.insert(p.clone());
+                }
+            }
+        }
+    }
     let mut matched_anchors: Vec<String> = Vec::new();
     let mut unmodeled_paths: Vec<String> = Vec::new();
     for ch_path in &normalized_changed {
-        let base_path = ch_path.split(':').next().unwrap_or(ch_path.as_str());
+        let base_path = anchor_base_path(ch_path);
         let is_matched = known_anchor_paths.contains(ch_path)
             || known_anchor_paths.contains(base_path)
             || !ctx

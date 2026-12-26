@@ -1507,6 +1507,14 @@ fn build_plan_obs_opts(args: &[String]) -> IrResult<PlanObsOpts> {
             "`--from-diff` and `--from-tla` on `archsig plan-obs --test-cases` cannot be combined",
         ));
     }
+    if out.from_tla.is_some()
+        && (out.snapshot.is_some() || !out.targets.is_empty() || out.law_module.is_some())
+    {
+        return Err(IrError::usage(
+            "conflicting_flags",
+            "`--from-tla` on `archsig plan-obs --test-cases` derives scope from the TLC handle and cannot be combined with `--snapshot`, `--target`, or `--law-module`",
+        ));
+    }
     if out.law_module.is_some() && !out.test_cases && !out.coverage {
         return Err(IrError::usage(
             "conflicting_flags",

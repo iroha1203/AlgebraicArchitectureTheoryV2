@@ -699,6 +699,10 @@ fn build_ingest_outcome(
     let mut cert = BTreeMap::from([
         ("module".to_owned(), WireJson::Str(mapping.module.clone())),
         (
+            "law_module".to_owned(),
+            WireJson::Str(mapping.law_module.clone()),
+        ),
+        (
             "correspondence_kind".to_owned(),
             WireJson::Str(effective_corr.to_owned()),
         ),

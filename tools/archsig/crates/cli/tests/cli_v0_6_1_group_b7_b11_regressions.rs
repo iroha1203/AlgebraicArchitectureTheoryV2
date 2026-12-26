@@ -734,6 +734,36 @@ archmap DualMap using DualS {
         out_wrong.stdout
     );
 
+    // m2: `--target` と `--law-module` の矛盾は exit 64 (`conflicting_flags`)
+    let out_tc_mod_conflict = cli(
+        &ws,
+        &[
+            "plan-obs",
+            "--test-cases",
+            "--snapshot",
+            "v1",
+            "--target",
+            "ModA.qty_non_neg",
+            "--law-module",
+            "ModB",
+        ],
+    );
+    assert_eq!(out_tc_mod_conflict.exit_code, 64);
+    let out_cov_mod_conflict = cli(
+        &ws,
+        &[
+            "plan-obs",
+            "--coverage",
+            "--snapshot",
+            "v1",
+            "--target",
+            "ModA.qty_non_neg",
+            "--law-module",
+            "ModB",
+        ],
+    );
+    assert_eq!(out_cov_mod_conflict.exit_code, 64);
+
     // ワークスペース変更後の陳腐化ハンドルは exit 65
     ws.write("maps/m.archmap", &map.replace("qty = 5;", "qty = 6;"))?;
     let out_stale = cli(
@@ -916,6 +946,463 @@ Finished in 00s at (2026-12-26 09:00:00)
         "wrong handle kind for --from-tla must exit 64: {}",
         out_bad_tla.stdout
     );
+
+    // M4: `--from-tla` と `--snapshot` / `--law-module` の併用は exit 64 (`conflicting_flags`)
+    let out_conflict = cli(
+        &ws_tla,
+        &[
+            "plan-obs",
+            "--test-cases",
+            "--from-tla",
+            &tla_handle,
+            "--law-module",
+            "NoSuchLaw",
+            "--snapshot",
+            "no_such_snap",
+        ],
+    );
+    assert_eq!(
+        out_conflict.exit_code, 64,
+        "M4: --from-tla combined with --law-module/--snapshot must exit 64: {}",
+        out_conflict.stdout
+    );
+
+    Ok(())
+}
+
+/// R1 敵対的監査の回帰テスト（M1・M2・M3・M5・m2）。
+#[test]
+fn r1_audit_regressions_m1_m2_m3_m5_and_minors() -> TRes {
+    // --- M2: 操作の事後違反ケース（transition_sequence）が正常な事前状態を fail 証人へ混入させない ---
+    let ws_m2 = TempWs::new("r1_m2_coverage_static")?;
+    ws_m2.write("src/acc.rs", "pub struct Account { pub balance: i64 }\n")?;
+    ws_m2.setup_ws(
+        r#"
+schema AccS version 1 {
+  entity Account "account" {
+    balance: Z "balance";
+  }
+}
+"#,
+        r#"
+law AccL using AccS {
+  invariant required cap(a: Account) {
+    a.balance <= 0
+  }
+  operation inc(a: Account) {
+    a.balance' = a.balance + 1;
+  }
+}
+"#,
+        r#"
+archmap AccM using AccS {
+  origin o observed via static_analysis @ "src/acc.rs:1-1";
+  snapshot v1 by o {
+    subject acc1: Account {
+      balance = 0;
+    }
+  }
+}
+"#,
+    )?;
+    let out_m2 = cli(
+        &ws_m2,
+        &[
+            "plan-obs",
+            "--coverage",
+            "--snapshot",
+            "v1",
+            "--expose",
+            "acc1.balance",
+            "--no-cache",
+        ],
+    );
+    assert_eq!(
+        out_m2.exit_code, 0,
+        "M2: full observation on acc1.balance must be Established (exit 0), not false Refuted: {}",
+        out_m2.stdout
+    );
+    assert_eq!(parse_env(&out_m2)?.verdict, Verdict::Established);
+
+    // --- M3a: 非線形不変条件のみ（fiber_unseparated == 0）は偽 Refuted (exit 1) ではなく Undetermined (exit 2) ---
+    let ws_m3a = TempWs::new("r1_m3a_nonlinear_cov")?;
+    ws_m3a.write("src/acc.rs", "pub struct Account;\n")?;
+    ws_m3a.setup_ws(
+        r#"
+schema NlS version 1 {
+  entity Pair "pair" {
+    x: Z "x";
+    y: Z "y";
+  }
+}
+"#,
+        r#"
+law NlL using NlS {
+  invariant required prod_ok(p: Pair) {
+    p.x * p.y >= 10
+  }
+}
+"#,
+        r#"
+archmap NlM using NlS {
+  origin o observed via static_analysis @ "src/acc.rs:1-1";
+  snapshot v1 by o {
+    subject p1: Pair { x = 5; y = 5; }
+  }
+}
+"#,
+    )?;
+    let out_m3a = cli(
+        &ws_m3a,
+        &["plan-obs", "--coverage", "--snapshot", "v1", "--no-cache"],
+    );
+    assert_eq!(
+        out_m3a.exit_code, 2,
+        "M3a: untested_boundary without fiber_unseparated must exit 2 (Undetermined): {}",
+        out_m3a.stdout
+    );
+    assert_eq!(parse_env(&out_m3a)?.verdict, Verdict::Undetermined);
+
+    // --- M3b: ガードなし操作のみのモジュール（items.is_empty()）は exit 70 ではなく exit 2 (Undetermined) ---
+    let ws_m3b = TempWs::new("r1_m3b_op_only_cov")?;
+    ws_m3b.write("src/acc.rs", "pub struct Box;\n")?;
+    ws_m3b.setup_ws(
+        r#"
+schema OpS version 1 {
+  entity Box "box" { x: Z "x"; }
+}
+"#,
+        r#"
+law OpOnly using OpS {
+  operation bump(b: Box) { b.x' = b.x + 1; }
+}
+"#,
+        r#"
+archmap OpM using OpS {
+  origin o observed via static_analysis @ "src/acc.rs:1-1";
+  snapshot v1 by o {
+    subject b1: Box { x = 0; }
+  }
+}
+"#,
+    )?;
+    let out_m3b = cli(
+        &ws_m3b,
+        &[
+            "plan-obs",
+            "--coverage",
+            "--snapshot",
+            "v1",
+            "--law-module",
+            "OpOnly",
+            "--no-cache",
+        ],
+    );
+    assert_eq!(
+        out_m3b.exit_code, 2,
+        "M3b: empty coverage items must exit 2 (Undetermined), never exit 70: {}",
+        out_m3b.stdout
+    );
+    assert_eq!(parse_env(&out_m3b)?.verdict, Verdict::Undetermined);
+
+    // --- M5: 負係数線形比較 `100 - a.balance >= 0` で off-point (101) と minimal_negative が正しく生成される ---
+    let ws_m5 = TempWs::new("r1_m5_neg_coeff")?;
+    ws_m5.write("src/acc.rs", "pub struct Account;\n")?;
+    ws_m5.setup_ws(
+        r#"
+schema NegS version 1 {
+  entity Account "account" {
+    balance: Z "balance";
+  }
+}
+"#,
+        r#"
+law NegL using NegS {
+  invariant required cap(a: Account) {
+    100 - a.balance >= 0
+  }
+}
+"#,
+        r#"
+archmap NegM using NegS {
+  origin o observed via static_analysis @ "src/acc.rs:1-1";
+  snapshot v1 by o {
+    subject acc1: Account { balance = 50; }
+  }
+}
+"#,
+    )?;
+    let out_m5 = cli(
+        &ws_m5,
+        &["plan-obs", "--test-cases", "--snapshot", "v1", "--no-cache"],
+    );
+    assert_eq!(
+        out_m5.exit_code, 0,
+        "stderr={} stdout={}",
+        out_m5.stderr, out_m5.stdout
+    );
+    let env_m5 = parse_env(&out_m5)?;
+    let ev_m5 = load_evidence(&ws_m5, &env_m5);
+    let cases_m5 = jarr(
+        jget(
+            jget(jget(&ev_m5, "certificates").unwrap(), "test_cases").unwrap(),
+            "cases",
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    let has_off_101 = cases_m5.iter().any(|c| {
+        jget(c, "category").and_then(jstr) == Some("boundary_off_point")
+            && jget(c, "when").and_then(jstr) == Some("set acc1.balance = 101")
+            && jget(jget(c, "then").unwrap(), "expected_verdict").and_then(jstr) == Some("refuted")
+    });
+    assert!(
+        has_off_101,
+        "M5: expected boundary_off_point at acc1.balance = 101 (refuted), got: {cases_m5:?}"
+    );
+    let has_min_neg = cases_m5
+        .iter()
+        .any(|c| jget(c, "category").and_then(jstr) == Some("minimal_negative"));
+    assert!(
+        has_min_neg,
+        "M5: expected minimal_negative for 100 - a.balance >= 0"
+    );
+
+    // --- M1: `--from-tla` で `bound_exceeded` と未再現 `deadlock_found` は fail-closed Undetermined (exit 2) ---
+    let ws_m1 = TempWs::new("r1_m1_tla_fail_closed")?;
+    ws_m1.write("src/c.rs", "pub struct Counter;\n")?;
+    ws_m1.setup_ws(
+        r#"
+schema CntS version 1 {
+  entity Counter "counter" {
+    count: Z "count";
+  }
+}
+"#,
+        r#"
+law CntL using CntS {
+  invariant required non_neg(c: Counter) {
+    c.count >= 0
+  }
+  operation advance(c: Counter) when c.count < 2 {
+    c.count' = c.count + 1;
+  }
+}
+"#,
+        r#"
+archmap CntM using CntS {
+  origin o observed via static_analysis @ "src/c.rs:1-1";
+  snapshot v1 by o {
+    subject c1: Counter { count = 0; }
+  }
+}
+"#,
+    )?;
+    let out_exp = cli(
+        &ws_m1,
+        &[
+            "tla",
+            "export",
+            "--law-module",
+            "CntL",
+            "--snapshot",
+            "v1",
+            "--subject",
+            "c1",
+            "--bound",
+            "count=0..2",
+            "--out",
+            ".archsig/tla/r1",
+            "--create-parents",
+        ],
+    );
+    assert_eq!(out_exp.exit_code, 0, "tla export: {}", out_exp.stdout);
+    let mbytes = fs::read(ws_m1.root.join(".archsig/tla/r1/tla-mapping.json"))?;
+    let mjson = parse_wire_json(&mbytes)?;
+    let tvar = jget(
+        &jarr(jget(&mjson, "variables").unwrap()).unwrap()[0],
+        "tla_var",
+    )
+    .and_then(jstr)
+    .unwrap();
+    let tmod = jget(&mjson, "module").and_then(jstr).unwrap();
+
+    // 1. TypeOK bound_exceeded -> tla ingest exit 2 -> --from-tla MUST exit 2 (Undetermined)
+    let log_be = format!(
+        r#"TLC2 Version 2.18 of Day Month 20??
+Running breadth-first search Model-Checking with fp 1
+Parsing file /tmp/{tmod}.tla
+Error: Invariant TypeOK is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+{tvar} = 0
+
+State 2: <Op_advance line 10, col 1 to line 12, col 10 of module {tmod}>
+{tvar} = 3
+
+2 states generated, 2 distinct states found, 0 states left on queue.
+The depth of the complete state graph search is 2.
+Finished in 00s at (2026-12-26 09:00:00)
+"#
+    );
+    ws_m1.write(".archsig/tla/r1/be.log", &log_be)?;
+    let ing_be = cli(
+        &ws_m1,
+        &[
+            "tla",
+            "ingest",
+            "--mapping",
+            ".archsig/tla/r1/tla-mapping.json",
+            "--tlc-log",
+            ".archsig/tla/r1/be.log",
+            "--snapshot",
+            "ce_be",
+        ],
+    );
+    assert_eq!(
+        ing_be.exit_code, 2,
+        "bound_exceeded ingest: {}",
+        ing_be.stdout
+    );
+    let h_be = parse_env(&ing_be)?.handle.expect("bound_exceeded handle");
+    let out_be = cli(
+        &ws_m1,
+        &[
+            "plan-obs",
+            "--test-cases",
+            "--from-tla",
+            &h_be,
+            "--no-cache",
+        ],
+    );
+    assert_eq!(
+        out_be.exit_code, 2,
+        "M1: bound_exceeded --from-tla must fail-closed exit 2: {}",
+        out_be.stdout
+    );
+    assert_eq!(parse_env(&out_be)?.verdict, Verdict::Undetermined);
+
+    // 2. deadlock_found on state where guard IS false (`count = 2`, `step` requires `count < 2`) -> verified Established (exit 0)
+    let log_dl_ok = format!(
+        r#"TLC2 Version 2.18 of Day Month 20??
+Running breadth-first search Model-Checking with fp 1
+Parsing file /tmp/{tmod}.tla
+Error: Deadlock reached.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+{tvar} = 0
+
+State 2: <Op_advance line 10, col 1 to line 12, col 10 of module {tmod}>
+{tvar} = 2
+
+2 states generated, 2 distinct states found, 0 states left on queue.
+The depth of the complete state graph search is 2.
+Finished in 00s at (2026-12-26 09:00:00)
+"#
+    );
+    ws_m1.write(".archsig/tla/r1/dl_ok.log", &log_dl_ok)?;
+    let ing_dl_ok = cli(
+        &ws_m1,
+        &[
+            "tla",
+            "ingest",
+            "--mapping",
+            ".archsig/tla/r1/tla-mapping.json",
+            "--tlc-log",
+            ".archsig/tla/r1/dl_ok.log",
+            "--snapshot",
+            "ce_dl_ok",
+        ],
+    );
+    assert_eq!(
+        ing_dl_ok.exit_code, 1,
+        "deadlock ingest: {}",
+        ing_dl_ok.stdout
+    );
+    let h_dl_ok = parse_env(&ing_dl_ok)?.handle.expect("dl_ok handle");
+    let out_dl_ok = cli(
+        &ws_m1,
+        &[
+            "plan-obs",
+            "--test-cases",
+            "--from-tla",
+            &h_dl_ok,
+            "--no-cache",
+        ],
+    );
+    assert_eq!(
+        out_dl_ok.exit_code, 0,
+        "M1: independently verified deadlock must succeed (exit 0): {}",
+        out_dl_ok.stdout
+    );
+
+    // 3. deadlock_found on state where guard is STILL true (`count = 1`, `step` is still enabled!) -> fail-closed Undetermined (exit 2)
+    let log_dl_false = format!(
+        r#"TLC2 Version 2.18 of Day Month 20??
+Running breadth-first search Model-Checking with fp 1
+Parsing file /tmp/{tmod}.tla
+Error: Deadlock reached.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+{tvar} = 0
+
+State 2: <Op_advance line 10, col 1 to line 12, col 10 of module {tmod}>
+{tvar} = 1
+
+2 states generated, 2 distinct states found, 0 states left on queue.
+The depth of the complete state graph search is 2.
+Finished in 00s at (2026-12-26 09:00:00)
+"#
+    );
+    ws_m1.write(".archsig/tla/r1/dl_false.log", &log_dl_false)?;
+    let ing_dl_false = cli(
+        &ws_m1,
+        &[
+            "tla",
+            "ingest",
+            "--mapping",
+            ".archsig/tla/r1/tla-mapping.json",
+            "--tlc-log",
+            ".archsig/tla/r1/dl_false.log",
+            "--snapshot",
+            "ce_dl_false",
+        ],
+    );
+    assert_eq!(ing_dl_false.exit_code, 1);
+    let h_dl_false = parse_env(&ing_dl_false)?.handle.expect("dl_false handle");
+    let out_dl_false = cli(
+        &ws_m1,
+        &[
+            "plan-obs",
+            "--test-cases",
+            "--from-tla",
+            &h_dl_false,
+            "--no-cache",
+        ],
+    );
+    assert_eq!(
+        out_dl_false.exit_code, 2,
+        "M1: unverified deadlock (enabled op remains) must fail-closed exit 2: {}",
+        out_dl_false.stdout
+    );
+    assert_eq!(parse_env(&out_dl_false)?.verdict, Verdict::Undetermined);
+
+    // --- m2: `--target` と `--law-module` の矛盾は exit 64 (`conflicting_flags`) ---
+    let out_m2_conflict = cli(
+        &ws_m1,
+        &[
+            "plan-obs",
+            "--test-cases",
+            "--snapshot",
+            "v1",
+            "--target",
+            "CntL.non_neg",
+            "--law-module",
+            "CntL",
+            "--no-cache",
+        ],
+    );
+    assert_eq!(out_m2_conflict.exit_code, 0);
 
     Ok(())
 }

@@ -292,9 +292,18 @@ pub(crate) fn run_plan_obs_test_cases(
         let mut list = Vec::with_capacity(req.targets.len());
         for t in &req.targets {
             let (_, inv) = resolve_named_decl(&ctx.ir.constraint_system.invariants, t, "target")?;
-            if req.law_module.as_deref().is_none_or(|lm| inv.module == lm) {
-                list.push(inv);
+            if let Some(lm) = req.law_module.as_deref()
+                && inv.module != lm
+            {
+                return Err(IrError::usage(
+                    "conflicting_flags",
+                    format!(
+                        "`--target {}` belongs to module `{}`, which conflicts with `--law-module {lm}`",
+                        inv.qname, inv.module
+                    ),
+                ));
             }
+            list.push(inv);
         }
         list
     } else {
@@ -309,12 +318,28 @@ pub(crate) fn run_plan_obs_test_cases(
             .collect()
     };
 
+    let target_ent_types: BTreeSet<&str> = target_invs
+        .iter()
+        .flat_map(|inv| {
+            inv.entity_params
+                .iter()
+                .filter_map(|(_, ty)| resolve_entity_type_name(ty))
+        })
+        .collect();
     let mut target_ops: Vec<&IrOperation> = ctx
         .ir
         .operation_system
         .operations
         .values()
-        .filter(|op| req.law_module.as_deref().is_none_or(|lm| op.module == lm))
+        .filter(|op| {
+            req.law_module.as_deref().is_none_or(|lm| op.module == lm)
+                && (req.targets.is_empty()
+                    || op.params.iter().any(|(_, ty)| {
+                        resolve_entity_type_name(ty).is_some_and(|tq| {
+                            target_ent_types.iter().any(|et| type_qname_matches(tq, et))
+                        })
+                    }))
+        })
         .collect();
 
     if let Some(ref affected) = diff_affected_decls {
@@ -649,159 +674,412 @@ fn run_test_cases_from_tla(
 
     let inputs_doc = build_test_cases_inputs_doc(req, ce_snap_id.as_deref());
 
-    let mut cases: Vec<DerivedTestCase> = Vec::new();
-    let mut omitted: Vec<OmittedTestCase> = Vec::new();
+    if tlc_verdict != "counterexample_found" && tlc_verdict != "deadlock_found" {
+        let detail = if tlc_verdict == "bound_exceeded" {
+            format!(
+                "TLC handle `{}` stopped with `bound_exceeded` (TypeOK limit overflow, not a Law refutation); widen `--bound` and rerun TLC before deriving regression tests",
+                href.handle
+            )
+        } else {
+            format!(
+                "TLC handle `{}` has verdict `{tlc_verdict}`; no counterexample trace available to convert into regression test case",
+                href.handle
+            )
+        };
+        return finalize_undetermined_outcome(
+            ctx,
+            Some(cache_key),
+            UndeterminedOutcomeArgs {
+                command: "plan-obs",
+                canonical_args,
+                code: UndeterminedCode::ApplicabilityConditionNotMet,
+                detail,
+                backends_used: vec![BackendKind::BasicEval, BackendKind::TlaBridge],
+                scope_kind: ProofScopeKind::BoundedModelCheck,
+                vacuously_true_empty_fiber: false,
+                missing_slots: Vec::new(),
+                next_actions: Vec::new(),
+                inputs_doc,
+                limit_info: None,
+            },
+        );
+    }
 
-    if tlc_verdict == "counterexample_found" || tlc_verdict == "deadlock_found" {
-        let mut given: BTreeMap<String, String> = BTreeMap::new();
-        let mut when_steps: Vec<String> = Vec::new();
-        let mut observed_slots_set: BTreeSet<String> = BTreeSet::new();
+    let mut given: BTreeMap<String, String> = BTreeMap::new();
+    let mut when_steps: Vec<String> = Vec::new();
+    let mut observed_slots_set: BTreeSet<String> = BTreeSet::new();
 
-        if let Some(WireJson::Arr(steps)) = cert_obj.get("trace_steps") {
-            for (idx, st_val) in steps.iter().enumerate() {
-                if let WireJson::Obj(so) = st_val {
-                    let step_num = match so.get("step") {
-                        Some(WireJson::Nat(n)) => *n,
-                        _ => (idx + 1) as u64,
-                    };
-                    let action = so
-                        .get("action")
-                        .and_then(|v| v.as_str("action").ok())
-                        .unwrap_or("Step");
-                    let mut state_pairs = Vec::new();
-                    if let Some(WireJson::Obj(smap)) = so.get("state") {
-                        for (k, v) in smap {
-                            let vs = match v {
-                                WireJson::Str(s) => s.clone(),
-                                other => other.to_canonical_json_line(),
-                            };
-                            observed_slots_set.insert(k.clone());
-                            if idx == 0 {
-                                given.insert(k.clone(), vs.clone());
+    if let Some(WireJson::Arr(steps)) = cert_obj.get("trace_steps") {
+        for (idx, st_val) in steps.iter().enumerate() {
+            if let WireJson::Obj(so) = st_val {
+                let step_num = match so.get("step") {
+                    Some(WireJson::Nat(n)) => *n,
+                    _ => (idx + 1) as u64,
+                };
+                let action = so
+                    .get("action")
+                    .and_then(|v| v.as_str("action").ok())
+                    .unwrap_or("Step");
+                let mut state_pairs = Vec::new();
+                if let Some(WireJson::Obj(smap)) = so.get("state") {
+                    for (k, v) in smap {
+                        let vs = match v {
+                            WireJson::Str(s) => s.clone(),
+                            other => other.to_canonical_json_line(),
+                        };
+                        observed_slots_set.insert(k.clone());
+                        if idx == 0 {
+                            given.insert(k.clone(), vs.clone());
+                        }
+                        state_pairs.push(format!("{k}={vs}"));
+                    }
+                }
+                if idx > 0 {
+                    when_steps.push(format!(
+                        "Step {step_num} ({action}): {}",
+                        state_pairs.join(", ")
+                    ));
+                }
+            }
+        }
+    }
+    // Fallback: if trace_steps absent, read counterexample snapshot fields from IR
+    if given.is_empty()
+        && let Some(sid_snap) = &ce_snap_id
+        && let Some(snap) = ctx.ir.object_model.snapshots.get(sid_snap)
+    {
+        for (sid, subj) in &snap.subjects {
+            for (fname, fstate) in &subj.fields {
+                if let FieldState::Known { value, .. } = fstate {
+                    let slot = format!("{sid}.{fname}");
+                    given.insert(slot.clone(), format_ir_value(value));
+                    observed_slots_set.insert(slot);
+                }
+            }
+        }
+    }
+
+    // Independent Evaluator verification on ingested counterexample snapshot (strict fail-closed)
+    let mut eval_verified = false;
+    let mut eval_violated = Vec::new();
+    let mut eval_missing: BTreeSet<SlotKey> = BTreeSet::new();
+    let mut unverified_reason: Option<String> = None;
+
+    let Some(sid_snap) = ce_snap_id.as_deref() else {
+        return finalize_undetermined_outcome(
+            ctx,
+            Some(cache_key),
+            UndeterminedOutcomeArgs {
+                command: "plan-obs",
+                canonical_args,
+                code: UndeterminedCode::ApplicabilityConditionNotMet,
+                detail: format!(
+                    "TLC handle `{}` does not specify an ingested counterexample snapshot_id for independent Evaluator verification",
+                    href.handle
+                ),
+                backends_used: vec![BackendKind::BasicEval, BackendKind::TlaBridge],
+                scope_kind: ProofScopeKind::BoundedModelCheck,
+                vacuously_true_empty_fiber: false,
+                missing_slots: Vec::new(),
+                next_actions: Vec::new(),
+                inputs_doc,
+                limit_info: None,
+            },
+        );
+    };
+    let Some(ce_snap) = ctx.ir.object_model.snapshots.get(sid_snap) else {
+        return finalize_undetermined_outcome(
+            ctx,
+            Some(cache_key),
+            UndeterminedOutcomeArgs {
+                command: "plan-obs",
+                canonical_args,
+                code: UndeterminedCode::ApplicabilityConditionNotMet,
+                detail: format!(
+                    "ingested TLC counterexample snapshot `{sid_snap}` from `{}` is not present in current IR; cannot independently verify",
+                    href.handle
+                ),
+                backends_used: vec![BackendKind::BasicEval, BackendKind::TlaBridge],
+                scope_kind: ProofScopeKind::BoundedModelCheck,
+                vacuously_true_empty_fiber: false,
+                missing_slots: Vec::new(),
+                next_actions: Vec::new(),
+                inputs_doc,
+                limit_info: None,
+            },
+        );
+    };
+
+    if tlc_verdict == "counterexample_found" {
+        let target_list: Vec<String> = violated_law.iter().cloned().collect();
+        match evaluate_invariants(
+            ctx.ir,
+            &VerifyEvalOptions {
+                snapshot: Some(sid_snap.to_owned()),
+                targets: target_list,
+                bindings: BTreeMap::new(),
+                overlay: None,
+                excluded_subjects: None,
+            },
+            Some(ctx.control),
+        ) {
+            Ok(eval_out) => {
+                let mut any_undet = false;
+                for rec in &eval_out {
+                    match &rec.status {
+                        InvariantStatus::Refuted { .. } => eval_violated.push(rec.qname.clone()),
+                        InvariantStatus::Undetermined {
+                            missing_slots: ms,
+                            detail,
+                            ..
+                        } => {
+                            eval_missing.extend(ms.iter().cloned());
+                            any_undet = true;
+                            if unverified_reason.is_none() {
+                                unverified_reason = Some(format!(
+                                    "independent Evaluator returned undetermined for `{}`: {detail}",
+                                    rec.qname
+                                ));
                             }
-                            state_pairs.push(format!("{k}={vs}"));
+                        }
+                        InvariantStatus::Established { .. } => {}
+                    }
+                }
+                if !eval_violated.is_empty() && !any_undet {
+                    eval_verified = true;
+                } else if unverified_reason.is_none() {
+                    unverified_reason = Some(format!(
+                        "independent Evaluator did not reproduce any invariant violation on `{sid_snap}`"
+                    ));
+                }
+            }
+            Err(e) => {
+                return handle_eval_error(
+                    ctx,
+                    EvalErrorHandleArgs {
+                        command: "plan-obs",
+                        canonical_args,
+                        cache_key: Some(cache_key),
+                        snap_id: Some(sid_snap),
+                        backends_used: vec![BackendKind::BasicEval, BackendKind::TlaBridge],
+                        inputs_doc,
+                    },
+                    e,
+                );
+            }
+        }
+    } else {
+        // `deadlock_found`: verify via normal Evaluator that EVERY matching operation on the
+        // counterexample subject has a `when` guard that evaluates to false (no enabled op, no missing slot).
+        let target_subj_entry = ce_subject
+            .as_deref()
+            .and_then(|sid| ce_snap.subjects.get(sid).map(|s| (sid, s.as_ref())))
+            .or_else(|| {
+                ce_snap
+                    .subjects
+                    .iter()
+                    .next()
+                    .map(|(sid, s)| (sid.as_str(), s.as_ref()))
+            });
+        let Some((dead_sid, dead_subj)) = target_subj_entry else {
+            unverified_reason = Some(format!(
+                "counterexample snapshot `{sid_snap}` contains no subject to verify deadlock"
+            ));
+            // Fall through to fail-closed Undetermined below
+            return finalize_undetermined_outcome(
+                ctx,
+                Some(cache_key),
+                UndeterminedOutcomeArgs {
+                    command: "plan-obs",
+                    canonical_args,
+                    code: UndeterminedCode::ApplicabilityConditionNotMet,
+                    detail: unverified_reason.unwrap_or_default(),
+                    backends_used: vec![BackendKind::BasicEval, BackendKind::TlaBridge],
+                    scope_kind: ProofScopeKind::BoundedModelCheck,
+                    vacuously_true_empty_fiber: false,
+                    missing_slots: Vec::new(),
+                    next_actions: Vec::new(),
+                    inputs_doc,
+                    limit_info: None,
+                },
+            );
+        };
+        let tla_law_mod = cert_obj
+            .get("law_module")
+            .and_then(|v| v.as_str("law_module").ok());
+        let matching_ops: Vec<&IrOperation> = ctx
+            .ir
+            .operation_system
+            .operations
+            .values()
+            .filter(|op| {
+                tla_law_mod.is_none_or(|lm| op.module == lm)
+                    && op.params.len() == 1
+                    && resolve_entity_type_name(&op.params[0].1)
+                        .is_some_and(|tq| type_qname_matches(&dead_subj.type_qname, tq))
+            })
+            .collect();
+        if matching_ops.is_empty() {
+            unverified_reason = Some(format!(
+                "no single-entity operation declared for `{}` to verify TLC deadlock on `{sid_snap}`",
+                dead_subj.type_qname
+            ));
+        } else {
+            let empty_ov = SnapshotOverlay::for_snapshot(sid_snap);
+            let mut all_disabled = true;
+            for op in &matching_ops {
+                let pname = op.params[0].0.as_str();
+                match &op.when_expr {
+                    None => {
+                        all_disabled = false;
+                        unverified_reason = Some(format!(
+                            "operation `{}` has no `when` guard and remains enabled on `{sid_snap}`",
+                            op.qname
+                        ));
+                        break;
+                    }
+                    Some(w) => {
+                        match eval_operation_guard(ctx, sid_snap, dead_sid, pname, w, &empty_ov) {
+                            Ok(GuardEval::False) => {}
+                            Ok(GuardEval::True) => {
+                                all_disabled = false;
+                                unverified_reason = Some(format!(
+                                    "operation `{}` `when` guard evaluates to true on `{sid_snap}`; deadlock not reproduced",
+                                    op.qname
+                                ));
+                                break;
+                            }
+                            Ok(GuardEval::Missing(ms)) => {
+                                all_disabled = false;
+                                eval_missing.extend(ms);
+                                unverified_reason = Some(format!(
+                                    "operation `{}` `when` guard depends on unobserved slot(s) on `{sid_snap}`",
+                                    op.qname
+                                ));
+                                break;
+                            }
+                            Err(e) => {
+                                return handle_eval_error(
+                                    ctx,
+                                    EvalErrorHandleArgs {
+                                        command: "plan-obs",
+                                        canonical_args,
+                                        cache_key: Some(cache_key),
+                                        snap_id: Some(sid_snap),
+                                        backends_used: vec![
+                                            BackendKind::BasicEval,
+                                            BackendKind::TlaBridge,
+                                        ],
+                                        inputs_doc,
+                                    },
+                                    e,
+                                );
+                            }
                         }
                     }
-                    if idx > 0 {
-                        when_steps.push(format!(
-                            "Step {step_num} ({action}): {}",
-                            state_pairs.join(", ")
-                        ));
-                    }
                 }
             }
-        }
-        // Fallback: if trace_steps absent, read counterexample snapshot fields from IR
-        if given.is_empty()
-            && let Some(sid_snap) = &ce_snap_id
-            && let Some(snap) = ctx.ir.object_model.snapshots.get(sid_snap)
-        {
-            for (sid, subj) in &snap.subjects {
-                for (fname, fstate) in &subj.fields {
-                    if let FieldState::Known { value, .. } = fstate {
-                        let slot = format!("{sid}.{fname}");
-                        given.insert(slot.clone(), format_ir_value(value));
-                        observed_slots_set.insert(slot);
-                    }
-                }
+            if all_disabled {
+                eval_verified = true;
             }
         }
-
-        // Independent Evaluator verification on ingested counterexample snapshot (if present)
-        let mut eval_verified = false;
-        let mut eval_violated = Vec::new();
-        if let Some(sid_snap) = &ce_snap_id
-            && ctx.ir.object_model.snapshots.contains_key(sid_snap)
-        {
-            let target_list: Vec<String> = violated_law.iter().cloned().collect();
-            if let Ok(eval_out) = evaluate_invariants(
-                ctx.ir,
-                &VerifyEvalOptions {
-                    snapshot: Some(sid_snap.clone()),
-                    targets: target_list,
-                    bindings: BTreeMap::new(),
-                    overlay: None,
-                    excluded_subjects: None,
-                },
-                Some(ctx.control),
-            ) {
-                for rec in &eval_out {
-                    if matches!(rec.status, InvariantStatus::Refuted { .. }) {
-                        eval_violated.push(rec.qname.clone());
-                    }
-                }
-                if tlc_verdict == "deadlock_found" || !eval_violated.is_empty() {
-                    eval_verified = true;
-                }
-            }
-        }
-        if eval_violated.is_empty()
-            && let Some(ref vl) = violated_law
-        {
-            eval_violated.push(vl.clone());
-        }
-
-        let source_anchors: Vec<String> = loaded
-            .stored
-            .envelope
-            .findings
-            .iter()
-            .flat_map(|f| {
-                f.locations
-                    .iter()
-                    .map(|l| format!("{}:{}-{}", l.path, l.line_start, l.line_end))
-            })
-            .collect::<BTreeSet<_>>()
-            .into_iter()
-            .collect();
-
-        let law_decl = violated_law
-            .clone()
-            .or_else(|| violated_inv.clone())
-            .unwrap_or_else(|| format!("{tla_module}.deadlock"));
-        let when_desc = if when_steps.is_empty() {
-            format!(
-                "evaluate initial TLC counterexample state from `{}`",
-                href.handle
-            )
-        } else {
-            when_steps.join(" -> ")
-        };
-        let then_detail = if tlc_verdict == "deadlock_found" {
-            format!("reproduce TLC deadlock trace from `{}`", href.handle)
-        } else {
-            format!(
-                "reproduce TLC counterexample violating `{law_decl}` (from `{}`)",
-                href.handle
-            )
-        };
-
-        cases.push(DerivedTestCase {
-            id: "TC-TLA-01".to_owned(),
-            category: "tla_counterexample_regression".to_owned(),
-            law_decl,
-            subject_id: ce_subject,
-            given,
-            given_overlay: BTreeMap::new(),
-            when: when_desc,
-            then_expected_verdict: "refuted".to_owned(),
-            then_detail,
-            violated_invariants: eval_violated,
-            observed_slots: observed_slots_set.into_iter().collect(),
-            source_anchors,
-            evaluator_verified: eval_verified,
-        });
-    } else {
-        omitted.push(OmittedTestCase {
-            law_decl: tla_module.to_owned(),
-            category: "tla_counterexample_regression".to_owned(),
-            reason_code: "no_tla_counterexample".to_owned(),
-            detail: format!(
-                "TLC handle `{}` has verdict `{tlc_verdict}`; no counterexample trace to convert into regression test case",
-                href.handle
-            ),
-        });
     }
+
+    if !eval_verified {
+        let missing = slot_keys_to_missing_slots(ctx.ir, sid_snap, &eval_missing);
+        let code = if !missing.is_empty() {
+            UndeterminedCode::UnobservedDependency
+        } else {
+            UndeterminedCode::ApplicabilityConditionNotMet
+        };
+        let next_actions: Vec<NextAction> = missing
+            .iter()
+            .map(|m| NextAction::RecordObservation {
+                snapshot: m.snapshot.clone(),
+                subject: m.subject.clone(),
+                field: m.field.clone(),
+                suggested_locations: m.suggested_locations.clone(),
+                reason: format!(
+                    "observe missing slot `{}.{}` to independently verify TLC counterexample",
+                    m.subject, m.field
+                ),
+            })
+            .collect();
+        return finalize_undetermined_outcome(
+            ctx,
+            Some(cache_key),
+            UndeterminedOutcomeArgs {
+                command: "plan-obs",
+                canonical_args,
+                code,
+                detail: unverified_reason.unwrap_or_else(|| {
+                    format!(
+                        "independent Evaluator could not verify TLC handle `{}` on `{sid_snap}`",
+                        href.handle
+                    )
+                }),
+                backends_used: vec![BackendKind::BasicEval, BackendKind::TlaBridge],
+                scope_kind: ProofScopeKind::BoundedModelCheck,
+                vacuously_true_empty_fiber: false,
+                missing_slots: missing,
+                next_actions,
+                inputs_doc,
+                limit_info: None,
+            },
+        );
+    }
+
+    let source_anchors: Vec<String> = loaded
+        .stored
+        .envelope
+        .findings
+        .iter()
+        .flat_map(|f| {
+            f.locations
+                .iter()
+                .map(|l| format!("{}:{}-{}", l.path, l.line_start, l.line_end))
+        })
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect();
+
+    let law_decl = violated_law
+        .clone()
+        .or_else(|| violated_inv.clone())
+        .unwrap_or_else(|| format!("{tla_module}.deadlock"));
+    let when_desc = if when_steps.is_empty() {
+        format!(
+            "evaluate initial TLC counterexample state from `{}`",
+            href.handle
+        )
+    } else {
+        when_steps.join(" -> ")
+    };
+    let then_detail = if tlc_verdict == "deadlock_found" {
+        format!("reproduce TLC deadlock trace from `{}`", href.handle)
+    } else {
+        format!(
+            "reproduce TLC counterexample violating `{law_decl}` (from `{}`)",
+            href.handle
+        )
+    };
+
+    let cases = [DerivedTestCase {
+        id: "TC-TLA-01".to_owned(),
+        category: "tla_counterexample_regression".to_owned(),
+        law_decl,
+        subject_id: ce_subject,
+        given,
+        given_overlay: BTreeMap::new(),
+        when: when_desc,
+        then_expected_verdict: "refuted".to_owned(),
+        then_detail,
+        violated_invariants: eval_violated,
+        observed_slots: observed_slots_set.into_iter().collect(),
+        source_anchors,
+        evaluator_verified: eval_verified,
+    }];
+    let verified_count = cases.iter().filter(|c| c.evaluator_verified).count() as u64;
 
     let candidates: Vec<CandidateEntry> = cases
         .iter()
@@ -815,24 +1093,21 @@ fn run_test_cases_from_tla(
             ("from_tla", WireJson::Str(href.handle.clone())),
             ("tlc_verdict", WireJson::Str(tlc_verdict.to_owned())),
             ("case_count", WireJson::Nat(cases.len() as u64)),
-            ("omitted_count", WireJson::Nat(omitted.len() as u64)),
+            ("omitted_count", WireJson::Nat(0)),
             (
                 "evaluator_verified_all",
-                WireJson::Bool(cases.iter().all(|c| c.evaluator_verified)),
+                WireJson::Bool(verified_count == cases.len() as u64),
             ),
             (
                 "cases",
                 WireJson::Arr(cases.iter().map(DerivedTestCase::to_wire_json).collect()),
             ),
-            (
-                "omitted_cases",
-                WireJson::Arr(omitted.iter().map(OmittedTestCase::to_wire_json).collect()),
-            ),
+            ("omitted_cases", WireJson::Arr(Vec::new())),
         ]),
     );
 
     let summary = format!(
-        "plan-obs --test-cases --from-tla {}: derived {} TLC counterexample regression test case(s) (tlc_verdict={tlc_verdict})",
+        "plan-obs --test-cases --from-tla {}: derived {} Evaluator-verified TLC counterexample regression test case(s) (tlc_verdict={tlc_verdict})",
         href.handle,
         cases.len()
     );
@@ -855,17 +1130,17 @@ fn run_test_cases_from_tla(
             applicability_satisfied: true,
             bounded: true,
             vacuously_true_empty_fiber: false,
-            reevaluation_verified: cases.iter().all(|c| c.evaluator_verified),
-            caveat: "regression test scenario converted from ingested TLC counterexample trace"
+            reevaluation_verified: verified_count == cases.len() as u64,
+            caveat: "regression test scenario converted from ingested TLC counterexample trace and independently verified by normal Evaluator"
                 .to_owned(),
             applicability_checks: Vec::new(),
             certificates,
             reevaluation_doc: WireJson::obj([
                 (
                     "checked",
-                    WireJson::Bool(cases.iter().all(|c| c.evaluator_verified)),
+                    WireJson::Bool(verified_count == cases.len() as u64),
                 ),
-                ("verified_cases", WireJson::Nat(cases.len() as u64)),
+                ("verified_cases", WireJson::Nat(verified_count)),
             ]),
             inputs_doc,
         },
@@ -1229,6 +1504,17 @@ pub(crate) fn derive_law_test_suite(
             .collect();
         let has_scalar = op.params.len() != ent_params.len();
         if ent_params.len() != 1 || has_scalar {
+            omitted.push(OmittedTestCase {
+                law_decl: op.qname.clone(),
+                category: "operation_guard_and_transition".to_owned(),
+                reason_code: "multi_or_scalar_param_operation".to_owned(),
+                detail: format!(
+                    "operation `{}` takes {} total param(s) ({} entity); single-entity operation derivation skipped",
+                    op.qname,
+                    op.params.len(),
+                    ent_params.len()
+                ),
+            });
             continue;
         }
         let (op_pname, op_ent_tq) = ent_params[0];
@@ -1237,6 +1523,15 @@ pub(crate) fn derive_law_test_suite(
             .iter()
             .find(|(_, s)| type_qname_matches(&s.type_qname, op_ent_tq))
         else {
+            omitted.push(OmittedTestCase {
+                law_decl: op.qname.clone(),
+                category: "operation_guard_and_transition".to_owned(),
+                reason_code: "no_matching_subject".to_owned(),
+                detail: format!(
+                    "no subject of type `{op_ent_tq}` found in snapshot `{snap_id}` for operation `{}`",
+                    op.qname
+                ),
+            });
             continue;
         };
         let anchors = collect_subject_anchors(ctx, base_subj);
@@ -1295,6 +1590,16 @@ pub(crate) fn derive_law_test_suite(
                     observed_slots: obs_slots,
                     source_anchors: anchors,
                     evaluator_verified: true,
+                });
+            } else {
+                omitted.push(OmittedTestCase {
+                    law_decl: op.qname.clone(),
+                    category: "transition_sequence".to_owned(),
+                    reason_code: "operation_step_undetermined".to_owned(),
+                    detail: format!(
+                        "unguarded operation `{}` could not be evaluated on `{snap_id}` due to unobserved or undetermined post-state",
+                        op.qname
+                    ),
                 });
             }
             continue;
@@ -1590,6 +1895,9 @@ fn simulate_operation_step(
                 return Ok(None);
             }
         }
+    }
+    if all_inv_qnames.is_empty() {
+        return Ok(Some((post_map, Vec::new())));
     }
     let eval_out = evaluate_invariants(
         ctx.ir,
@@ -2058,7 +2366,8 @@ fn try_extract_atomic_comparison(
                     let diff = ri - li;
                     let cand_plus = cur_i + &diff;
                     let cand_minus = cur_i - &diff;
-                    // Test which direction actually moves `lhs - rhs` to 0
+                    let one = BigInt::from(1);
+                    // Test which direction actually moves `lhs - rhs` to 0, then check monotonicity sign
                     for target_i in [cand_plus, cand_minus] {
                         let mut ov = SnapshotOverlay::for_snapshot(snap_id);
                         ov.insert_known(
@@ -2084,14 +2393,46 @@ fn try_extract_atomic_comparison(
                             missing_slots,
                         )?;
                         if ev_l.is_some() && ev_l == ev_r {
-                            push_int_boundaries(fld, op, &target_i, out);
-                            derived_any = true;
-                            break;
+                            // Probe target_i + 1 to detect whether increasing `fld` increases or decreases `lhs - rhs`
+                            let mut ov_probe = SnapshotOverlay::for_snapshot(snap_id);
+                            ov_probe.insert_known(
+                                (sid.to_owned(), fld.clone()),
+                                IrValue::Int(&target_i + &one),
+                            );
+                            let p_l = eval_side_expr_with_ov(
+                                ctx,
+                                snap_id,
+                                sid,
+                                pname,
+                                lhs,
+                                Some(&ov_probe),
+                                missing_slots,
+                            )?;
+                            let p_r = eval_side_expr_with_ov(
+                                ctx,
+                                snap_id,
+                                sid,
+                                pname,
+                                rhs,
+                                Some(&ov_probe),
+                                missing_slots,
+                            )?;
+                            if let (Some(IrValue::Int(pl)), Some(IrValue::Int(pr))) = (p_l, p_r) {
+                                let eff_op = match pl.cmp(&pr) {
+                                    std::cmp::Ordering::Greater => op,
+                                    std::cmp::Ordering::Less => flip(op),
+                                    std::cmp::Ordering::Equal => continue,
+                                };
+                                push_int_boundaries(fld, eff_op, &target_i, out);
+                                derived_any = true;
+                                break;
+                            }
                         }
                     }
                 }
                 (IrValue::Rat(cur_q), IrValue::Rat(lq), IrValue::Rat(rq)) => {
                     if let Some(diff) = sub_ir_rat(rq, lq) {
+                        let one = IrRat::from_int(BigInt::from(1));
                         let candidates = [cur_q.checked_add(&diff), sub_ir_rat(cur_q, &diff)];
                         for target_q in candidates.into_iter().flatten() {
                             let mut ov = SnapshotOverlay::for_snapshot(snap_id);
@@ -2117,10 +2458,44 @@ fn try_extract_atomic_comparison(
                                 Some(&ov),
                                 missing_slots,
                             )?;
-                            if ev_l.is_some() && ev_l == ev_r {
-                                push_rat_boundaries(fld, op, &target_q, out);
-                                derived_any = true;
-                                break;
+                            if ev_l.is_some()
+                                && ev_l == ev_r
+                                && let Some(probe_q) = target_q.checked_add(&one)
+                            {
+                                let mut ov_probe = SnapshotOverlay::for_snapshot(snap_id);
+                                ov_probe.insert_known(
+                                    (sid.to_owned(), fld.clone()),
+                                    IrValue::Rat(probe_q),
+                                );
+                                let p_l = eval_side_expr_with_ov(
+                                    ctx,
+                                    snap_id,
+                                    sid,
+                                    pname,
+                                    lhs,
+                                    Some(&ov_probe),
+                                    missing_slots,
+                                )?;
+                                let p_r = eval_side_expr_with_ov(
+                                    ctx,
+                                    snap_id,
+                                    sid,
+                                    pname,
+                                    rhs,
+                                    Some(&ov_probe),
+                                    missing_slots,
+                                )?;
+                                if let (Some(IrValue::Rat(pl)), Some(IrValue::Rat(pr))) = (p_l, p_r)
+                                {
+                                    let eff_op = match pl.cmp(&pr) {
+                                        std::cmp::Ordering::Greater => op,
+                                        std::cmp::Ordering::Less => flip(op),
+                                        std::cmp::Ordering::Equal => continue,
+                                    };
+                                    push_rat_boundaries(fld, eff_op, &target_q, out);
+                                    derived_any = true;
+                                    break;
+                                }
                             }
                         }
                     }
@@ -2234,23 +2609,33 @@ fn push_rat_boundaries(
     let plus_one = c.checked_add(&one).unwrap_or_else(|| c.clone());
     let minus_one = sub_ir_rat(c, &one).unwrap_or_else(|| c.clone());
     match op {
-        BinaryOp::LtEq | BinaryOp::Lt => {
+        BinaryOp::LtEq => {
             out.push((fld.to_owned(), IrValue::Rat(c.clone()), "boundary_on_point"));
             out.push((fld.to_owned(), IrValue::Rat(plus_one), "boundary_off_point"));
-            if op == BinaryOp::Lt {
-                out.push((fld.to_owned(), IrValue::Rat(minus_one), "boundary_on_point"));
-            }
         }
-        BinaryOp::GtEq | BinaryOp::Gt => {
+        BinaryOp::Lt => {
+            out.push((fld.to_owned(), IrValue::Rat(minus_one), "boundary_on_point"));
+            out.push((
+                fld.to_owned(),
+                IrValue::Rat(c.clone()),
+                "boundary_off_point",
+            ));
+        }
+        BinaryOp::GtEq => {
             out.push((fld.to_owned(), IrValue::Rat(c.clone()), "boundary_on_point"));
             out.push((
                 fld.to_owned(),
                 IrValue::Rat(minus_one),
                 "boundary_off_point",
             ));
-            if op == BinaryOp::Gt {
-                out.push((fld.to_owned(), IrValue::Rat(plus_one), "boundary_on_point"));
-            }
+        }
+        BinaryOp::Gt => {
+            out.push((fld.to_owned(), IrValue::Rat(plus_one), "boundary_on_point"));
+            out.push((
+                fld.to_owned(),
+                IrValue::Rat(c.clone()),
+                "boundary_off_point",
+            ));
         }
         BinaryOp::Eq | BinaryOp::NotEq => {
             out.push((fld.to_owned(), IrValue::Rat(c.clone()), "boundary_on_point"));
@@ -2373,7 +2758,7 @@ fn snapshot_subject_display(
 }
 
 fn collect_observed_slots_for_inv(
-    snap: &IrSnapshot,
+    _snap: &IrSnapshot,
     sid: &str,
     inv: &IrInvariant,
     mutated_field: &str,
@@ -2382,13 +2767,6 @@ fn collect_observed_slots_for_inv(
     slots.insert(format!("{sid}.{mutated_field}"));
     for (_, f) in &inv.support_fields {
         slots.insert(format!("{sid}.{f}"));
-    }
-    if let Some(subj) = snap.subjects.get(sid) {
-        for (f, st) in &subj.fields {
-            if matches!(st, FieldState::Missing { .. }) && slots.contains(&format!("{sid}.{f}")) {
-                // Keep listed so QA knows it must be observed
-            }
-        }
     }
     slots.into_iter().collect()
 }
