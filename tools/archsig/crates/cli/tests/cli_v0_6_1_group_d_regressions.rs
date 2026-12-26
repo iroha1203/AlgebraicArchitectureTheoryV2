@@ -240,6 +240,25 @@ fn ac9_1_ariadne_certificate_reuse_all_64_paper_sec_7_2_cases()
         let direct_env = parse_env(&direct_out)?;
         assert_eq!(freeze_env.verdict, direct_env.verdict);
         assert_eq!(subset_reuse_env.verdict, direct_env.verdict);
+        if subset_reuse_env.verdict == Verdict::Established {
+            assert!(
+                !subset_reuse_env.candidates.is_empty(),
+                "SubsetChange reuse must emit restored candidates"
+            );
+            for cand in &subset_reuse_env.candidates {
+                let p_obj = cand
+                    .payload
+                    .as_obj("payload")?
+                    .get("param_assignments")
+                    .and_then(|v| v.as_obj("param_assignments").ok())
+                    .expect("candidate payload must include param_assignments");
+                assert!(
+                    !p_obj.contains_key("vc"),
+                    "SubsetChange `place_gv_only` must NOT leak stale `vc` param: {p_obj:?}"
+                );
+                assert!(p_obj.contains_key("vg") && p_obj.contains_key("vv"));
+            }
+        }
 
         let sub_ev = load_evidence(&ws, subset_reuse_env.handle.as_deref().unwrap())?;
         assert_eq!(
@@ -871,6 +890,587 @@ fn ac10_ariadne_auto_switch_and_2_8_64_byte_exact_determinism()
         // target_g = 2 -> 極小範囲は {C,G}, {C,V}, {G,V} の 3 件
         assert_eq!(e2.candidates.len(), 3, "n={n} target=2 expected 3 scopes");
     }
+
+    Ok(())
+}
+
+/// R1 敵対監査回帰テスト（Major-1〜6・Minor-4・Fp(5) 構造再利用）。
+#[test]
+fn r1_audit_regressions_majors_1_to_6_and_fp() -> Result<(), Box<dyn std::error::Error>> {
+    let ws = TempWs::new("group_d_r1_audit")?;
+    let schema = r#"
+schema S version 1 {
+  entity Sw "switches" {
+    c: Q "c";
+    g: Q "g";
+    v: Q "v";
+  }
+  entity St "stage" {
+    x: Q "x";
+    y: Q "y";
+  }
+  entity FpSw "fp switches" {
+    c: Fp(5) "c";
+    g: Fp(5) "g";
+    v: Fp(5) "v";
+  }
+  entity FpSt "fp stage" {
+    x: Fp(5) "x";
+    y: Fp(5) "y";
+  }
+}
+"#;
+    let base_law = r#"
+law L using S {
+  view target_g(sw: Sw) : Q = 2;
+  expose g_step(st: St) { reads st.x; }
+  expose v_step(st: St) { reads st.y; }
+  invariant required rec_g(sw: Sw, st: St) {
+    st.x == 1 + sw.g and st.x + sw.c == 1 + target_g(sw)
+  }
+  invariant required rec_v(sw: Sw, st: St) {
+    st.y == 1 + sw.v and st.y + sw.c == 2
+  }
+  change place_all(sw: Sw, st: St, vc: Q, vg: Q, vv: Q, vx: Q, vy: Q) {
+    allow sw.c = vc cost 1;
+    allow sw.g = vg cost 1;
+    allow sw.v = vv cost 1;
+    allow st.x = vx cost 0;
+    allow st.y = vy cost 0;
+  }
+  change place_gv(sw: Sw, st: St, vg: Q, vv: Q, vx: Q, vy: Q) {
+    allow sw.g = vg cost 1;
+    allow sw.v = vv cost 1;
+    allow st.x = vx cost 0;
+    allow st.y = vy cost 0;
+  }
+  change place_shared_zero_pos(sw: Sw, st: St, vc: Q, vg: Q, vv: Q, vy: Q) {
+    allow sw.c = vc cost 1;
+    allow sw.g = vg cost 1;
+    allow sw.v = vv cost 1;
+    allow st.x = vc cost 0;
+    allow st.y = vy cost 0;
+  }
+  change place_goal_a(sw: Sw, st: St, vc: Q, vg: Q, vv: Q, vx: Q, vy: Q) {
+    allow sw.c = vc cost 1;
+    allow sw.g = vg cost 1;
+    allow sw.v = vv cost 1;
+    allow st.x = vx cost 0;
+    allow st.y = vy cost 0;
+    goal vc == 0;
+  }
+  change place_goal_b(sw: Sw, st: St, vc: Q, vg: Q, vv: Q, vx: Q, vy: Q) {
+    allow sw.c = vc + 10 cost 1;
+    allow sw.g = vg cost 1;
+    allow sw.v = vv cost 1;
+    allow st.x = vx cost 0;
+    allow st.y = vy cost 0;
+    goal vc == 0;
+  }
+}
+
+law Lfr using S {
+  view shift_view(st: St) : Q = st.x;
+  invariant required base_eq(sw: Sw, st: St) {
+    shift_view(st) == sw.g + sw.c
+  }
+  invariant required req_lin(sw: Sw, st: St, t1: Q, t2: Q) {
+    sw.g + sw.c == t1 and sw.v == t2
+  }
+  change adj(sw: Sw, st: St, dx1: Q, dx2: Q, dv: Q) {
+    allow sw.g = sw.g + dx1 cost 1;
+    allow sw.c = sw.c + dx2 cost 1;
+    allow sw.v = sw.v + dv cost 1;
+    allow st.x = st.x + dx1 + dx2 cost 0;
+  }
+  change adj_ambig(sw: Sw, st: St, da: Q, db: Q) {
+    allow sw.g = sw.g + da + db cost 1;
+    allow st.x = st.x + da + db cost 0;
+  }
+}
+
+law Lcmp using S {
+  invariant required cmp_req(sw: Sw) { sw.g == 0 }
+  invariant optional cmp_opt(sw: Sw) { sw.v == 0 }
+}
+
+law Lfp using S {
+  expose fp_g_step(st: FpSt) { reads st.x; }
+  expose fp_v_step(st: FpSt) { reads st.y; }
+  invariant required fp_g(sw: FpSw, st: FpSt) {
+    st.x == 1 mod 5 + sw.g and st.x + sw.c == 3 mod 5
+  }
+  invariant required fp_v(sw: FpSw, st: FpSt) {
+    st.y == 1 mod 5 + sw.v and st.y + sw.c == 2 mod 5
+  }
+  change fp_place(sw: FpSw, st: FpSt, vc: Fp(5), vg: Fp(5), vv: Fp(5), vx: Fp(5), vy: Fp(5)) {
+    allow sw.c = vc cost 1;
+    allow sw.g = vg cost 1;
+    allow sw.v = vv cost 1;
+    allow st.x = vx cost 0;
+    allow st.y = vy cost 0;
+  }
+}
+"#;
+    let map = r#"
+archmap M using S {
+  origin o specification via human_adopted note "r1 audit";
+  snapshot v1 by o {
+    subject sw: Sw { c = 0; g = 0; v = 0; }
+    subject st: St { x = 0; y = 0; }
+    subject fsw: FpSw { c = 0 mod 5; g = 0 mod 5; v = 0 mod 5; }
+    subject fst: FpSt { x = 1 mod 5; y = 1 mod 5; }
+  }
+  snapshot v2 by o {
+    subject sw: Sw { c = 0; g = 0; v = 0; }
+    subject st: St { x = 5; y = 5; }
+    subject fsw: FpSw { c = 0 mod 5; g = 0 mod 5; v = 0 mod 5; }
+    subject fst: FpSt { x = 1 mod 5; y = 1 mod 5; }
+  }
+}
+"#;
+    ws.setup_ws(schema, base_law, map)?;
+
+    // --- Major-1: fallback は通常 solve のキャッシュ済み evidence.json を上書き汚染しない ---
+    let std_v2_first = cli(
+        &ws,
+        &[
+            "solve",
+            "--change",
+            "L.place_gv",
+            "--snapshot",
+            "v2",
+            "--law-module",
+            "L",
+            "--full-evidence",
+        ],
+    );
+    assert_eq!(std_v2_first.exit_code, 0, "{}", std_v2_first.stdout);
+    let h_v1_out = cli(
+        &ws,
+        &[
+            "solve",
+            "--change",
+            "L.place_all",
+            "--snapshot",
+            "v1",
+            "--law-module",
+            "L",
+            "--optimize",
+            "scope",
+        ],
+    );
+    assert_eq!(h_v1_out.exit_code, 0, "{}", h_v1_out.stdout);
+    let h_v1 = parse_env(&h_v1_out)?.handle.unwrap();
+
+    // snapshot_mismatch による通常フォールバック実行
+    let fb_out = cli(
+        &ws,
+        &[
+            "solve",
+            "--from",
+            &h_v1,
+            "--change",
+            "L.place_gv",
+            "--snapshot",
+            "v2",
+            "--law-module",
+            "L",
+        ],
+    );
+    assert_eq!(fb_out.exit_code, 0, "{}", fb_out.stdout);
+    let fb_handle = parse_env(&fb_out)?.handle.unwrap();
+    let std_v2_handle = parse_env(&std_v2_first)?.handle.unwrap();
+    assert_ne!(
+        fb_handle, std_v2_handle,
+        "Major-1: fallback handle must be distinct from standard solve handle"
+    );
+
+    let std_v2_cached = cli(
+        &ws,
+        &[
+            "solve",
+            "--change",
+            "L.place_gv",
+            "--snapshot",
+            "v2",
+            "--law-module",
+            "L",
+            "--full-evidence",
+        ],
+    );
+    let std_v2_nocache = cli(
+        &ws,
+        &[
+            "solve",
+            "--change",
+            "L.place_gv",
+            "--snapshot",
+            "v2",
+            "--law-module",
+            "L",
+            "--full-evidence",
+            "--no-cache",
+        ],
+    );
+    assert_eq!(
+        std_v2_cached.stdout, std_v2_nocache.stdout,
+        "Major-1: standard solve cached output must stay byte-identical to --no-cache after fallback"
+    );
+    assert!(
+        !std_v2_cached.stdout.contains("structural_reuse"),
+        "Major-1: standard solve evidence must not be polluted by structural_reuse"
+    );
+
+    // --- Major-5: 非 `--optimize scope` ハンドルからの再利用でも candidates が空にならない ---
+    let plain_out = cli(
+        &ws,
+        &[
+            "solve",
+            "--change",
+            "L.place_all",
+            "--snapshot",
+            "v1",
+            "--law-module",
+            "L",
+        ],
+    );
+    assert_eq!(plain_out.exit_code, 0, "{}", plain_out.stdout);
+    let plain_h = parse_env(&plain_out)?.handle.unwrap();
+    let plain_reuse = cli(
+        &ws,
+        &[
+            "solve",
+            "--from",
+            &plain_h,
+            "--law-module",
+            "L",
+            "--allow-scope",
+            "sw.g,sw.v",
+        ],
+    );
+    assert_eq!(plain_reuse.exit_code, 0, "{}", plain_reuse.stdout);
+    let plain_reuse_env = parse_env(&plain_reuse)?;
+    assert_eq!(plain_reuse_env.verdict, Verdict::Established);
+    assert!(
+        !plain_reuse_env.candidates.is_empty(),
+        "Major-5: reuse from non-optimize-scope handle must still return candidates"
+    );
+
+    // --- Major-3: パラメータ共有・goal スカラー参照・--target 不一致・view 変更で偽再利用しない ---
+    let shared_fb = cli(
+        &ws,
+        &[
+            "solve",
+            "--from",
+            &h_v1,
+            "--change",
+            "L.place_shared_zero_pos",
+            "--snapshot",
+            "v1",
+            "--law-module",
+            "L",
+        ],
+    );
+    let shared_ev = load_evidence(&ws, parse_env(&shared_fb)?.handle.as_deref().unwrap())?;
+    assert_eq!(
+        shared_ev.certificates["structural_reuse"]
+            .as_obj("sr")?
+            .get("reused"),
+        Some(&WireJson::Bool(false)),
+        "Major-3: shared zero/pos allow param must NOT falsely reuse"
+    );
+
+    let goal_a_out = cli(
+        &ws,
+        &[
+            "solve",
+            "--change",
+            "L.place_goal_a",
+            "--snapshot",
+            "v1",
+            "--law-module",
+            "L",
+            "--optimize",
+            "scope",
+        ],
+    );
+    assert_eq!(goal_a_out.exit_code, 0, "{}", goal_a_out.stdout);
+    let goal_a_h = parse_env(&goal_a_out)?.handle.unwrap();
+    let goal_b_out = cli(
+        &ws,
+        &[
+            "solve",
+            "--from",
+            &goal_a_h,
+            "--change",
+            "L.place_goal_b",
+            "--snapshot",
+            "v1",
+            "--law-module",
+            "L",
+        ],
+    );
+    let goal_b_ev = load_evidence(&ws, parse_env(&goal_b_out)?.handle.as_deref().unwrap())?;
+    assert_eq!(
+        goal_b_ev.certificates["structural_reuse"]
+            .as_obj("sr")?
+            .get("reused"),
+        Some(&WireJson::Bool(false)),
+        "Major-3: goal referencing scalar param with different affine shift must NOT falsely reuse"
+    );
+
+    let target_mismatch = cli(
+        &ws,
+        &[
+            "solve",
+            "--from",
+            &h_v1,
+            "--law-module",
+            "L",
+            "--target",
+            "L.rec_g",
+            "--allow-scope",
+            "sw.g,sw.v",
+        ],
+    );
+    assert_eq!(target_mismatch.exit_code, 2, "{}", target_mismatch.stdout);
+    assert_eq!(parse_env(&target_mismatch)?.verdict, Verdict::Undetermined);
+
+    // --- Major-6 & Minor-4: 非互換モードと `--allow-scope sw.c,none` 拒否 ---
+    let opt_cost_err = cli(&ws, &["solve", "--from", &h_v1, "--optimize", "cost"]);
+    assert_eq!(opt_cost_err.exit_code, 64, "{}", opt_cost_err.stdout);
+    let mixed_none_err = cli(
+        &ws,
+        &[
+            "solve",
+            "--from",
+            &h_v1,
+            "--allow-scope",
+            "sw.c",
+            "--allow-scope",
+            "none",
+        ],
+    );
+    assert_eq!(mixed_none_err.exit_code, 64, "{}", mixed_none_err.stdout);
+
+    // --- Major-4 & Major-2 & Major-6 (Future-Req): optional付き compare-law、曖昧スロット拒否、coker 改ざん fail-closed ---
+    let fr_cmp_out = cli(
+        &ws,
+        &[
+            "solve",
+            "--change",
+            "Lfr.adj",
+            "--snapshot",
+            "v1",
+            "--law-module",
+            "Lfr",
+            "--future-req",
+            "Lfr.req_lin",
+            "--compare-law",
+            "Lcmp",
+            "--req-dir",
+            "t1=1,t2=0",
+        ],
+    );
+    assert_eq!(fr_cmp_out.exit_code, 0, "{}", fr_cmp_out.stdout);
+    let fr_cmp_h = parse_env(&fr_cmp_out)?.handle.unwrap();
+
+    // Lcmp に `invariant optional` があっても再利用成功すること（Major-4 #3）
+    let fr_cmp_reuse = cli(
+        &ws,
+        &[
+            "solve",
+            "--from",
+            &fr_cmp_h,
+            "--law-module",
+            "Lfr",
+            "--req-dir",
+            "t1=2,t2=3",
+        ],
+    );
+    assert_eq!(fr_cmp_reuse.exit_code, 0, "{}", fr_cmp_reuse.stdout);
+    let fr_cmp_ev = load_evidence(&ws, parse_env(&fr_cmp_reuse)?.handle.as_deref().unwrap())?;
+    assert_eq!(
+        fr_cmp_ev.certificates["structural_reuse"]
+            .as_obj("sr")?
+            .get("reused"),
+        Some(&WireJson::Bool(true))
+    );
+
+    // future-req ハンドルに対する `--optimize scope` は exit 64（Major-6）
+    let fr_opt_err = cli(&ws, &["solve", "--from", &fr_cmp_h, "--optimize", "scope"]);
+    assert_eq!(fr_opt_err.exit_code, 64, "{}", fr_opt_err.stdout);
+
+    // 1 スロットに複数内部変数 (`da + db`) がある場合の `--allow-scope sw.g` は曖昧エラー (exit 64)（Major-4 #4）
+    let fr_amb_out = cli(
+        &ws,
+        &[
+            "solve",
+            "--change",
+            "Lfr.adj_ambig",
+            "--snapshot",
+            "v1",
+            "--law-module",
+            "Lfr",
+            "--future-req",
+            "Lfr.req_lin",
+            "--req-dir",
+            "t1=1,t2=0",
+        ],
+    );
+    assert_eq!(fr_amb_out.exit_code, 0, "{}", fr_amb_out.stdout);
+    let fr_amb_h = parse_env(&fr_amb_out)?.handle.unwrap();
+    let amb_err = cli(
+        &ws,
+        &[
+            "solve",
+            "--from",
+            &fr_amb_h,
+            "--law-module",
+            "Lfr",
+            "--allow-scope",
+            "sw.g",
+            "--req-dir",
+            "t1=1,t2=0",
+        ],
+    );
+    assert_eq!(amb_err.exit_code, 64, "{}", amb_err.stdout);
+
+    // Major-2: 保存済み coker_basis を改ざんした場合、`Refuted` ではなく fail-closed `Undetermined` (exit 2)
+    let state_dir = ws.ws_path().parent().unwrap().join(".archsig");
+    let orig_ev_doc = load_evidence(&ws, &fr_amb_h)?;
+    let mut tampered_ev = orig_ev_doc.clone();
+    if let Some(WireJson::Obj(freq)) = tampered_ev.certificates.get_mut("future_req")
+        && let Some(WireJson::Arr(cands)) = freq.get_mut("candidates")
+        && let Some(WireJson::Obj(c0)) = cands.first_mut()
+    {
+        c0.insert(
+            "coker_basis".to_owned(),
+            WireJson::Arr(vec![WireJson::Arr(vec![
+                WireJson::Str("1".to_owned()),
+                WireJson::Str("0".to_owned()),
+                WireJson::Str("0".to_owned()),
+            ])]),
+        );
+    }
+    archsig_ir::store::save_evidence(&state_dir, &fr_amb_h, &tampered_ev)?;
+    let tampered_res = cli(
+        &ws,
+        &[
+            "solve",
+            "--from",
+            &fr_amb_h,
+            "--law-module",
+            "Lfr",
+            "--req-dir",
+            "t1=1,t2=0",
+        ],
+    );
+    assert_eq!(
+        tampered_res.exit_code, 2,
+        "Major-2: tampered coker_basis must fail-closed to exit 2: {}",
+        tampered_res.stdout
+    );
+    assert_eq!(parse_env(&tampered_res)?.verdict, Verdict::Undetermined);
+    archsig_ir::store::save_evidence(&state_dir, &fr_amb_h, &orig_ev_doc)?;
+
+    // --- Fp(5) 係数体での Ariadne 再利用一致検証 ---
+    let fp_base = cli(
+        &ws,
+        &[
+            "solve",
+            "--change",
+            "Lfp.fp_place",
+            "--snapshot",
+            "v1",
+            "--law-module",
+            "Lfp",
+            "--optimize",
+            "scope",
+        ],
+    );
+    assert_eq!(fp_base.exit_code, 0, "{}", fp_base.stdout);
+    let fp_h = parse_env(&fp_base)?.handle.unwrap();
+    let fp_reuse_ok = cli(
+        &ws,
+        &[
+            "solve",
+            "--from",
+            &fp_h,
+            "--law-module",
+            "Lfp",
+            "--allow-scope",
+            "fsw.g,fsw.v",
+        ],
+    );
+    assert_eq!(fp_reuse_ok.exit_code, 0, "{}", fp_reuse_ok.stdout);
+    assert_eq!(parse_env(&fp_reuse_ok)?.verdict, Verdict::Established);
+    let fp_reuse_no = cli(
+        &ws,
+        &[
+            "solve",
+            "--from",
+            &fp_h,
+            "--law-module",
+            "Lfp",
+            "--allow-scope",
+            "fsw.c",
+        ],
+    );
+    assert_eq!(fp_reuse_no.exit_code, 1, "{}", fp_reuse_no.stdout);
+    assert_eq!(parse_env(&fp_reuse_no)?.verdict, Verdict::Refuted);
+
+    // --- Major-3 & Major-4: `view` 本体変更後に偽再利用されないこと ---
+    let mutated_law = base_law
+        .replace(
+            "view target_g(sw: Sw) : Q = 2;",
+            "view target_g(sw: Sw) : Q = 1;",
+        )
+        .replace(
+            "view shift_view(st: St) : Q = st.x;",
+            "view shift_view(st: St) : Q = st.x + 1;",
+        );
+    ws.write("laws/l.law", &mutated_law)?;
+    let ariadne_view_mut = cli(
+        &ws,
+        &[
+            "solve",
+            "--from",
+            &h_v1,
+            "--change",
+            "L.place_gv",
+            "--snapshot",
+            "v1",
+            "--law-module",
+            "L",
+        ],
+    );
+    let avm_ev = load_evidence(
+        &ws,
+        parse_env(&ariadne_view_mut)?.handle.as_deref().unwrap(),
+    )?;
+    assert_eq!(
+        avm_ev.certificates["structural_reuse"]
+            .as_obj("sr")?
+            .get("reused"),
+        Some(&WireJson::Bool(false)),
+        "Major-3: view body change must invalidate Ariadne reuse"
+    );
+    let fr_view_mut = cli(
+        &ws,
+        &[
+            "solve",
+            "--from",
+            &fr_cmp_h,
+            "--law-module",
+            "Lfr",
+            "--req-dir",
+            "t1=1,t2=0",
+        ],
+    );
+    assert_eq!(fr_view_mut.exit_code, 2, "{}", fr_view_mut.stdout);
+    assert_eq!(parse_env(&fr_view_mut)?.verdict, Verdict::Undetermined);
 
     Ok(())
 }

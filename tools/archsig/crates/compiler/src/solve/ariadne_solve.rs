@@ -158,6 +158,7 @@ pub(crate) fn try_ariadne_solve<C: AriadneCoeff>(
             dctx,
             &prep,
             &tree_res,
+            strategy,
             zero,
             &limits,
             from_optimize_scope,
@@ -166,7 +167,8 @@ pub(crate) fn try_ariadne_solve<C: AriadneCoeff>(
         return Ok(Some((out.0, out.1, stats)));
     }
 
-    let out = finish_plain_ariadne_solve(dctx, &prep, &tree_res, zero, &limits, eqs_q_diag)?;
+    let out =
+        finish_plain_ariadne_solve(dctx, &prep, &tree_res, strategy, zero, &limits, eqs_q_diag)?;
     Ok(Some((out.0, out.1, stats)))
 }
 

@@ -1165,6 +1165,7 @@ fn build_verify_opts(args: &[String]) -> IrResult<VerifyOpts> {
 fn build_solve_opts(args: &[String]) -> IrResult<SolveOpts> {
     let parsed = parse_with_spec(args, "solve")?;
     let mut out = SolveOpts::default();
+    let mut allow_scope_saw_none = false;
     for (k, v) in parsed.flags {
         match k {
             "--change" => out.change = Some(v.into_string()),
@@ -1172,8 +1173,37 @@ fn build_solve_opts(args: &[String]) -> IrResult<SolveOpts> {
             "--allow-scope" => {
                 let raw = v.as_str().trim();
                 let list = out.allow_scope.get_or_insert_with(Vec::new);
-                if !raw.is_empty() && raw != "none" {
-                    push_csv(list, raw);
+                if raw.is_empty() {
+                    return Err(IrError::usage(
+                        "invalid_flag_value",
+                        "`--allow-scope` requires comma-separated slot/variable names or `none`",
+                    ));
+                }
+                for part in raw.split(',') {
+                    let tok = part.trim();
+                    if tok.is_empty() {
+                        return Err(IrError::usage(
+                            "invalid_flag_value",
+                            "`--allow-scope` contains an empty entry",
+                        ));
+                    }
+                    if tok == "none" {
+                        if !list.is_empty() {
+                            return Err(IrError::usage(
+                                "conflicting_flags",
+                                "`--allow-scope none` cannot be combined with other slot names",
+                            ));
+                        }
+                        allow_scope_saw_none = true;
+                    } else {
+                        if allow_scope_saw_none {
+                            return Err(IrError::usage(
+                                "conflicting_flags",
+                                "`--allow-scope none` cannot be combined with other slot names",
+                            ));
+                        }
+                        list.push(tok.to_owned());
+                    }
                 }
             }
             "--freeze" => {

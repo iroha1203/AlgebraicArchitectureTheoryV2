@@ -17,7 +17,7 @@ use archsig_ir::{
     BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingCode, FindingKind, HumanGate,
     InvariantRole, IrChange, IrChangeClause, IrError, IrInvariant, IrResult, NextAction,
     ProofScopeKind, ResourceLimitInfo, ResponseEnvelope, Severity, TypedExpr, UndeterminedCode,
-    Verdict, WireJson,
+    UnifiedIr, Verdict, WireJson,
 };
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::ir::multi_lift::{MultiLiftNamedVecSpec, validate_multi_lift_task};
@@ -204,31 +204,7 @@ pub fn run_solve_future_req(
         }
     }
 
-    let mut dom_exprs: Vec<&TypedExpr> = vec![&freq_inv.body];
-    let mut dom_params = freq_inv.entity_params.clone();
-    dom_params.extend(freq_inv.scalar_params.iter().cloned());
-    dom_params.extend(ch.params.iter().cloned());
-    for cl in &ch.clauses {
-        match cl {
-            IrChangeClause::Allow { value, .. } | IrChangeClause::Goal(value) => {
-                dom_exprs.push(value);
-            }
-            _ => {}
-        }
-    }
-    for inv in &base_invs {
-        dom_exprs.push(&inv.body);
-        dom_params.extend(inv.entity_params.iter().cloned());
-    }
-    for (_, cinvs) in &comp_invs {
-        for inv in cinvs {
-            dom_exprs.push(&inv.body);
-            dom_params.extend(inv.entity_params.iter().cloned());
-            dom_params.extend(inv.scalar_params.iter().cloned());
-        }
-    }
-
-    let domain = match detect_coeff_domain(&dom_exprs, &dom_params, ctx.ir) {
+    let domain = match detect_future_req_domain(ctx.ir, ch, freq_inv, &base_invs, &comp_invs) {
         Ok(d) => d,
         Err(PolyLowerError::UnsupportedCoeffDomain(msg)) => {
             return finalize_freq_undet(FreqUndetArgs {
@@ -373,17 +349,19 @@ pub fn run_solve_future_req(
         let wire = fr.to_json();
         certs.insert("future_req".to_owned(), wire);
         if let Some(reuse_w) = crate::solve::reuse::build_future_req_reusable_structure(
-            ctx,
-            snap_id,
-            ch,
-            freq_inv,
-            &base_invs,
-            &comp_invs,
-            &req_vars,
-            &internal_vars,
-            &domain,
-            fr.is_linear,
-            req,
+            crate::solve::reuse::FutureReqReuseBuildArgs {
+                ctx,
+                snap_id,
+                ch,
+                freq_inv,
+                base_invs: &base_invs,
+                comp_invs: &comp_invs,
+                req_vars: &req_vars,
+                internal_vars: &internal_vars,
+                domain: &domain,
+                is_linear: fr.is_linear,
+                req,
+            },
         ) {
             certs.insert("reusable_future_req".to_owned(), reuse_w);
         }
@@ -647,7 +625,40 @@ fn finalize_freq_undet(args: FreqUndetArgs<'_>) -> IrResult<(ResponseEnvelope, E
     )
 }
 
-fn collect_compare_invs<'a>(
+pub(crate) fn detect_future_req_domain(
+    ir: &UnifiedIr,
+    ch: &IrChange,
+    freq_inv: &IrInvariant,
+    base_invs: &[&IrInvariant],
+    comp_invs: &[(String, Vec<&IrInvariant>)],
+) -> Result<CoeffDomain, PolyLowerError> {
+    let mut dom_exprs: Vec<&TypedExpr> = vec![&freq_inv.body];
+    let mut dom_params = freq_inv.entity_params.clone();
+    dom_params.extend(freq_inv.scalar_params.iter().cloned());
+    dom_params.extend(ch.params.iter().cloned());
+    for cl in &ch.clauses {
+        match cl {
+            IrChangeClause::Allow { value, .. } | IrChangeClause::Goal(value) => {
+                dom_exprs.push(value);
+            }
+            _ => {}
+        }
+    }
+    for inv in base_invs {
+        dom_exprs.push(&inv.body);
+        dom_params.extend(inv.entity_params.iter().cloned());
+    }
+    for (_, cinvs) in comp_invs {
+        for inv in cinvs {
+            dom_exprs.push(&inv.body);
+            dom_params.extend(inv.entity_params.iter().cloned());
+            dom_params.extend(inv.scalar_params.iter().cloned());
+        }
+    }
+    detect_coeff_domain(&dom_exprs, &dom_params, ir)
+}
+
+pub(crate) fn collect_compare_invs<'a>(
     ctx: &'a CompileCtx<'_>,
     compare_laws: &[String],
 ) -> IrResult<Vec<(String, Vec<&'a IrInvariant>)>> {

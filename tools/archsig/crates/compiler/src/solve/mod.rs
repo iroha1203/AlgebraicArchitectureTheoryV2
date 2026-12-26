@@ -159,6 +159,15 @@ impl TryFrom<SolveRequestInput> for SolveRequest {
                 "`--from` cannot be combined with `--diagnose`, `--rational-relax`, or `--why-not`",
             ));
         }
+        if input.from_handle.is_some()
+            && !input.optimize.is_empty()
+            && !(input.optimize.len() == 1 && input.optimize[0] == "scope")
+        {
+            return Err(IrError::usage(
+                "conflicting_flags",
+                "`--from` only supports `--optimize scope` (not `--optimize cost` or multi-axis optimization)",
+            ));
+        }
         if !input.why_not.is_empty()
             && (input.diagnose
                 || !input.optimize.is_empty()
