@@ -9,7 +9,8 @@ use archsig_ir::{
     IrError, SubgraphCacheKey, WireJson, WireJsonExt, load_subgraph_cache, save_subgraph_cache,
 };
 use archsig_shigure::algebra::ariadne::{
-    AriadneLocalSummary, AriadnePatchInput, eliminate_local_patch, synthesize_merge_children,
+    AriadneLocalSummary, AriadneMergeNode, AriadnePatchInput, build_ariadne_merge_tree,
+    eliminate_local_patch, synthesize_merge_children,
 };
 use archsig_shigure::algebra::poly::{AlgebraError, ExprBindings, Poly};
 use archsig_shigure::algebra::scalar::{FpElem, Rat};
@@ -17,6 +18,7 @@ use archsig_shigure::algebra::syzygy::FieldCoeff;
 use archsig_shigure::ir::term::{PolyExpr, ScalarLit};
 use archsig_shigure::limits::ShigureLimits;
 use num_bigint::BigInt;
+use std::collections::{BTreeMap, BTreeSet};
 use std::str::FromStr;
 
 /// 内部検証用の第 2 段部分グラフ DAG キャッシュ命中統計（出力封筒へは非露出）。
@@ -26,6 +28,8 @@ pub struct SubgraphCacheStats {
     pub leaf_misses: usize,
     pub merge_hits: usize,
     pub merge_misses: usize,
+    pub tree_hits: usize,
+    pub tree_misses: usize,
 }
 
 /// 第 2 段 DAG キャッシュ用係数シリアライズ補助トレイト（`Rat` / `FpElem` 共用）。
@@ -516,6 +520,179 @@ pub(crate) fn synthesize_merge_cached<C: AriadneCoeff>(
         return Err(AriadneCacheError::Ir(e));
     }
     Ok(computed)
+}
+
+fn encode_merge_node(node: &AriadneMergeNode, var_names: &[String]) -> WireJson {
+    match node {
+        AriadneMergeNode::Leaf(idx) => WireJson::obj([
+            ("kind", WireJson::Str("leaf".to_owned())),
+            ("leaf", WireJson::Nat(*idx as u64)),
+        ]),
+        AriadneMergeNode::Merge {
+            id,
+            children,
+            eliminated_vars,
+            public_vars,
+        } => WireJson::obj([
+            ("kind", WireJson::Str("merge".to_owned())),
+            ("id", WireJson::Str(id.clone())),
+            (
+                "children",
+                WireJson::Arr(
+                    children
+                        .iter()
+                        .map(|c| encode_merge_node(c, var_names))
+                        .collect(),
+                ),
+            ),
+            (
+                "eliminated",
+                WireJson::Arr(
+                    eliminated_vars
+                        .iter()
+                        .map(|&v| WireJson::Str(var_names[v].clone()))
+                        .collect(),
+                ),
+            ),
+            (
+                "public",
+                WireJson::Arr(
+                    public_vars
+                        .iter()
+                        .map(|&v| WireJson::Str(var_names[v].clone()))
+                        .collect(),
+                ),
+            ),
+        ]),
+    }
+}
+
+fn decode_merge_node(
+    wire: &WireJson,
+    leaf_count: usize,
+    name_to_idx: &BTreeMap<&str, usize>,
+) -> Option<AriadneMergeNode> {
+    let obj = wire.as_obj("AriadneMergeNode").ok()?;
+    match obj.get("kind")?.as_str("kind").ok()? {
+        "leaf" => {
+            let WireJson::Nat(idx_u64) = obj.get("leaf")? else {
+                return None;
+            };
+            let idx = *idx_u64 as usize;
+            if idx >= leaf_count {
+                return None;
+            }
+            Some(AriadneMergeNode::Leaf(idx))
+        }
+        "merge" => {
+            let id = obj.get("id")?.as_str("id").ok()?.to_owned();
+            let ch_arr = obj.get("children")?.as_arr("children").ok()?;
+            let mut children = Vec::with_capacity(ch_arr.len());
+            for cw in ch_arr {
+                children.push(decode_merge_node(cw, leaf_count, name_to_idx)?);
+            }
+            let dec_vars = |key: &str| -> Option<Vec<usize>> {
+                let arr = obj.get(key)?.as_arr(key).ok()?;
+                let mut out = Vec::with_capacity(arr.len());
+                for item in arr {
+                    let s = item.as_str(key).ok()?;
+                    out.push(*name_to_idx.get(s)?);
+                }
+                Some(out)
+            };
+            let eliminated_vars = dec_vars("eliminated")?;
+            let public_vars = dec_vars("public")?;
+            Some(AriadneMergeNode::Merge {
+                id,
+                children,
+                eliminated_vars,
+                public_vars,
+            })
+        }
+        _ => None,
+    }
+}
+
+/// 第 2 段キャッシュ付きアリアドネ合併木構築（`no_cache` 時は一切 I/O せず完全に同一木を返す）。
+pub(crate) fn build_merge_tree_cached<C: AriadneCoeff>(
+    ac: &AriadneCacheCtx<'_, C>,
+    leaf_public_vars: &[Vec<usize>],
+    candidate_set: &BTreeSet<usize>,
+    stats: &mut SubgraphCacheStats,
+) -> Result<AriadneMergeNode, AriadneCacheError> {
+    let &AriadneCacheCtx {
+        ctx,
+        var_names,
+        limits,
+        ..
+    } = ac;
+    let (false, Some(state_dir)) = (ctx.no_cache, ctx.state_dir) else {
+        stats.tree_misses += 1;
+        return Ok(build_ariadne_merge_tree(leaf_public_vars, candidate_set));
+    };
+
+    let leaves_wire: Vec<WireJson> = leaf_public_vars
+        .iter()
+        .map(|vs| {
+            let mut names: Vec<&str> = vs.iter().map(|&v| var_names[v].as_str()).collect();
+            names.sort_unstable();
+            names.dedup();
+            WireJson::Arr(
+                names
+                    .into_iter()
+                    .map(|s| WireJson::Str(s.to_owned()))
+                    .collect(),
+            )
+        })
+        .collect();
+    let mut cand_names: Vec<&str> = candidate_set
+        .iter()
+        .map(|&v| var_names[v].as_str())
+        .collect();
+    cand_names.sort_unstable();
+    let tree_wire = WireJson::obj([
+        ("leaves", WireJson::Arr(leaves_wire)),
+        (
+            "candidates",
+            WireJson::Arr(
+                cand_names
+                    .into_iter()
+                    .map(|s| WireJson::Str(s.to_owned()))
+                    .collect(),
+            ),
+        ),
+    ]);
+    let key = SubgraphCacheKey {
+        kind: "ariadne_tree".to_owned(),
+        subgraph_digest: sha256_digest(tree_wire.to_canonical_json_line().as_bytes()),
+        limits_digest: limits_digest(limits),
+        solver_version: COMPILER_BACKEND_VERSION.to_owned(),
+    };
+    let name_to_idx: BTreeMap<&str, usize> = var_names
+        .iter()
+        .enumerate()
+        .map(|(i, s)| (s.as_str(), i))
+        .collect();
+    match load_subgraph_cache(state_dir, &key) {
+        Ok(Some(payload)) => {
+            if let Some(decoded) = decode_merge_node(&payload, leaf_public_vars.len(), &name_to_idx)
+            {
+                stats.tree_hits += 1;
+                return Ok(decoded);
+            }
+        }
+        Ok(None) => {}
+        Err(e) if e.code == "symlink_rejected" => return Err(AriadneCacheError::Ir(e)),
+        Err(_) => {}
+    }
+    stats.tree_misses += 1;
+    let tree = build_ariadne_merge_tree(leaf_public_vars, candidate_set);
+    if let Err(e) = save_subgraph_cache(state_dir, &key, &encode_merge_node(&tree, var_names))
+        && e.code == "symlink_rejected"
+    {
+        return Err(AriadneCacheError::Ir(e));
+    }
+    Ok(tree)
 }
 
 #[cfg(test)]

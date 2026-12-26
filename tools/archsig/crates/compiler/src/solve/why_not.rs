@@ -1885,6 +1885,7 @@ archmap M using S {
             mode: crate::solve::SolveMode::WhyNot {
                 assignments: assigns_ok,
             },
+            ..SolveRequest::default()
         };
         let (env_ok, _) = crate::solve::compile_and_run_solve(&ctx, &req_ok).unwrap();
         assert_eq!(
@@ -1906,6 +1907,7 @@ archmap M using S {
             mode: crate::solve::SolveMode::WhyNot {
                 assignments: assigns_q,
             },
+            ..SolveRequest::default()
         };
         let (env_q, _) = crate::solve::compile_and_run_solve(&ctx, &req_q).unwrap();
         assert_eq!(
@@ -1927,6 +1929,7 @@ archmap M using S {
             mode: crate::solve::SolveMode::WhyNot {
                 assignments: assigns_odd,
             },
+            ..SolveRequest::default()
         };
         let (env_odd, _) = crate::solve::compile_and_run_solve(&ctx, &req_odd).unwrap();
         assert_eq!(env_odd.verdict, Verdict::Refuted);
@@ -1957,6 +1960,7 @@ archmap M using S {
             mode: crate::solve::SolveMode::WhyNot {
                 assignments: assigns_multi,
             },
+            ..SolveRequest::default()
         };
         let (env_multi, _) = crate::solve::compile_and_run_solve(&ctx, &req_multi).unwrap();
         assert_eq!(env_multi.verdict, Verdict::Refuted);
@@ -1992,6 +1996,7 @@ archmap M using S {
             mode: crate::solve::SolveMode::WhyNot {
                 assignments: assigns_miss,
             },
+            ..SolveRequest::default()
         };
         let (env_miss, _) = crate::solve::compile_and_run_solve(&ctx, &req_miss).unwrap();
         assert_eq!(env_miss.verdict, Verdict::Refuted);

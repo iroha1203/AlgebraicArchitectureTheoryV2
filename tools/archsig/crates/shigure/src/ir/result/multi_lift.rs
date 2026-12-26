@@ -382,6 +382,16 @@ pub struct FutureReqCandidateEntry {
     pub torsor_dim: usize,
     pub coker_jz_dim: usize,
     pub ker_jz_basis: Vec<Vec<String>>,
+    /// $\ker(J_z^T)$ の基底（次元 `coker_jz_dim`、命題 4.9 の余核障害基底）。
+    pub coker_basis: Vec<Vec<String>>,
+    /// $\operatorname{im}(J_z)$ の基底（次元 `rank_jz`、命題 4.9 の可動方向の像）。
+    pub movable_image_basis: Vec<Vec<String>>,
+    /// $\{\tau \in K^{n_{\mathrm{req}}} : J_t \tau \in \operatorname{im}(J_z)\}$ の基底。
+    pub liftable_req_dir_basis: Vec<Vec<String>>,
+    /// 基底点における $J_t$ 行列（`r x n_req`、再判定用）。
+    pub j_t: Vec<Vec<String>>,
+    /// 基底点における $J_z$ 行列（`r x n_int`、部分範囲再判定・持ち上げ解復元用）。
+    pub j_z: Vec<Vec<String>>,
     pub requirement_lifts: Vec<ReqLiftResultEntry>,
     pub relative_dim_s: usize,
     pub total_minors_checked: usize,
@@ -392,6 +402,9 @@ pub struct FutureReqCandidateEntry {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FutureReqDetail {
+    pub req_vars: Vec<String>,
+    pub internal_vars: Vec<String>,
+    pub is_linear: bool,
     pub base_ring_contrast: Option<String>,
     pub smooth_chart_applicability_note: String,
     pub candidates: Vec<FutureReqCandidateEntry>,
@@ -515,6 +528,13 @@ impl FutureReqDetail {
                         Json::Obj(obj)
                     })
                     .collect();
+                let mat_json = |m: &[Vec<String>]| -> Json {
+                    Json::Arr(
+                        m.iter()
+                            .map(|v| Json::Arr(v.iter().map(Json::str).collect()))
+                            .collect(),
+                    )
+                };
                 Json::obj([
                     ("id", Json::str(&c.id)),
                     ("base_point_valid", Json::Bool(c.base_point_valid)),
@@ -525,15 +545,15 @@ impl FutureReqDetail {
                     ("rank_jz", Json::Nat(c.rank_jz as u64)),
                     ("torsor_dim", Json::Nat(c.torsor_dim as u64)),
                     ("coker_jz_dim", Json::Nat(c.coker_jz_dim as u64)),
+                    ("ker_jz_basis", mat_json(&c.ker_jz_basis)),
+                    ("coker_basis", mat_json(&c.coker_basis)),
+                    ("movable_image_basis", mat_json(&c.movable_image_basis)),
                     (
-                        "ker_jz_basis",
-                        Json::Arr(
-                            c.ker_jz_basis
-                                .iter()
-                                .map(|v| Json::Arr(v.iter().map(Json::str).collect()))
-                                .collect(),
-                        ),
+                        "liftable_req_dir_basis",
+                        mat_json(&c.liftable_req_dir_basis),
                     ),
+                    ("j_t", mat_json(&c.j_t)),
+                    ("j_z", mat_json(&c.j_z)),
                     ("requirement_lifts", Json::Arr(req_lifts)),
                     ("relative_dim_s", Json::Nat(c.relative_dim_s as u64)),
                     (
@@ -547,6 +567,15 @@ impl FutureReqDetail {
             })
             .collect();
         let mut obj = JsonObject::from([
+            (
+                "req_vars".into(),
+                Json::Arr(self.req_vars.iter().map(Json::str).collect()),
+            ),
+            (
+                "internal_vars".into(),
+                Json::Arr(self.internal_vars.iter().map(Json::str).collect()),
+            ),
+            ("is_linear".into(), Json::Bool(self.is_linear)),
             (
                 "smooth_chart_applicability_note".into(),
                 Json::str(&self.smooth_chart_applicability_note),
