@@ -24,6 +24,14 @@ use std::collections::{BTreeMap, BTreeSet};
 
 /// `shigure_repair_obs` の計算核入口（AAT 第21章 §21.8–21.14）。
 pub fn solve_repair_obs_task(task: &CheckedRepairObsTask) -> SolverOutcome {
+    solve_repair_obs_task_with_max_strata(task, None)
+}
+
+/// `--max-strata` 上限指定付き `shigure_repair_obs` 計算核入口（B3）。
+pub fn solve_repair_obs_task_with_max_strata(
+    task: &CheckedRepairObsTask,
+    max_strata: Option<usize>,
+) -> SolverOutcome {
     let domain = task.coeff_domain().clone();
     let runner = crate::solver::runner::TaskRunner::with_empty_clauses(
         "repair_obs",
@@ -41,7 +49,7 @@ pub fn solve_repair_obs_task(task: &CheckedRepairObsTask) -> SolverOutcome {
                 MathClause::AatCh21Thm21Dot20,
                 MathClause::AatCh21Thm21Dot21,
             ]);
-            let res = solve_adaptive(spec, r.checks_mut())?;
+            let res = solve_adaptive(spec, max_strata, r.checks_mut())?;
             if !res.distinguishable || !res.tree_verified {
                 refuted = true;
             }
@@ -129,6 +137,90 @@ struct AdaptiveTable {
     outputs: Vec<String>,
     /// `responses[u_idx][q_idx]`
     responses: Vec<Vec<String>>,
+}
+
+fn canonical_query_partition(
+    table: &AdaptiveTable,
+    qi: usize,
+    subset: &[usize],
+) -> Vec<Vec<usize>> {
+    let mut buckets: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
+    for &u_idx in subset {
+        buckets
+            .entry(table.responses[u_idx][qi].as_str())
+            .or_default()
+            .push(u_idx);
+    }
+    let mut parts: Vec<Vec<usize>> = buckets.into_values().collect();
+    parts.sort();
+    parts
+}
+
+struct DedupTableResult {
+    reduced: AdaptiveTable,
+    equivalent_groups: Vec<crate::ir::result::repair_obs::EquivalentQueryGroup>,
+    pruned_constant_queries: Vec<String>,
+}
+
+fn deduplicate_adaptive_table(table: &AdaptiveTable) -> DedupTableResult {
+    let all_cands: Vec<usize> = (0..table.candidate_ids.len()).collect();
+    let mut groups: BTreeMap<Vec<Vec<usize>>, Vec<usize>> = BTreeMap::new();
+    let mut pruned_constant_queries = Vec::new();
+    for qi in 0..table.query_ids.len() {
+        let part = canonical_query_partition(table, qi, &all_cands);
+        if part.len() <= 1 {
+            pruned_constant_queries.push(table.query_ids[qi].clone());
+            continue;
+        }
+        groups.entry(part).or_default().push(qi);
+    }
+
+    let mut kept_indices: Vec<usize> = Vec::with_capacity(groups.len());
+    let mut equivalent_groups = Vec::new();
+    for mut members in groups.into_values() {
+        // 最小費用代表（同費用なら元の添字最小）を選択する。
+        members.sort_by(|&a, &b| table.costs[a].cmp(&table.costs[b]).then(a.cmp(&b)));
+        let rep = members[0];
+        kept_indices.push(rep);
+        if members.len() > 1 {
+            equivalent_groups.push(crate::ir::result::repair_obs::EquivalentQueryGroup {
+                representative: table.query_ids[rep].clone(),
+                cost: table.costs[rep].to_string(),
+                aliases: members[1..]
+                    .iter()
+                    .map(|&idx| table.query_ids[idx].clone())
+                    .collect(),
+            });
+        }
+    }
+    kept_indices.sort_unstable();
+    equivalent_groups.sort_by(|a, b| a.representative.cmp(&b.representative));
+
+    let query_ids: Vec<String> = kept_indices
+        .iter()
+        .map(|&qi| table.query_ids[qi].clone())
+        .collect();
+    let costs: Vec<Rat> = kept_indices
+        .iter()
+        .map(|&qi| table.costs[qi].clone())
+        .collect();
+    let responses: Vec<Vec<String>> = table
+        .responses
+        .iter()
+        .map(|row| kept_indices.iter().map(|&qi| row[qi].clone()).collect())
+        .collect();
+
+    DedupTableResult {
+        reduced: AdaptiveTable {
+            query_ids,
+            costs,
+            candidate_ids: table.candidate_ids.clone(),
+            outputs: table.outputs.clone(),
+            responses,
+        },
+        equivalent_groups,
+        pruned_constant_queries,
+    }
 }
 
 fn build_adaptive_table_from_observations(
@@ -231,9 +323,10 @@ fn build_adaptive_table_from_observations(
 
 fn solve_adaptive(
     spec: &AdaptiveSpec,
+    max_strata: Option<usize>,
     checks: &mut Vec<ApplicabilityCheck>,
 ) -> Result<AdaptiveTreeResult, SilenceReason> {
-    let table = match spec {
+    let orig_table = match spec {
         AdaptiveSpec::Direct {
             queries,
             candidates,
@@ -265,7 +358,10 @@ fn solve_adaptive(
         AdaptiveSpec::FromObservations(obs) => build_adaptive_table_from_observations(obs, checks)?,
     };
 
-    let n_cand = table.candidate_ids.len();
+    let n_cand = orig_table.candidate_ids.len();
+    let orig_n_query = orig_table.query_ids.len();
+    let dedup = deduplicate_adaptive_table(&orig_table);
+    let table = dedup.reduced;
     let n_query = table.query_ids.len();
     let limits = crate::limits::active_limits();
 
@@ -275,7 +371,7 @@ fn solve_adaptive(
             limit: limits.max_obs_indices as u64,
             observed: n_query as u64,
             detail: format!(
-                "adaptive query count {n_query} exceeds limit ({})",
+                "deduplicated adaptive query count {n_query} (from {orig_n_query}) exceeds limit ({})",
                 limits.max_obs_indices
             ),
         };
@@ -288,7 +384,7 @@ fn solve_adaptive(
     }
     if n_query > u64::BITS as usize {
         return Err(SilenceReason::FiniteEnumerationOutOfScope {
-            detail: format!("adaptive query count {n_query} exceeds 64-bit mask"),
+            detail: format!("deduplicated adaptive query count {n_query} exceeds 64-bit mask"),
         });
     }
 
@@ -329,7 +425,11 @@ fn solve_adaptive(
         ));
         return Ok(AdaptiveTreeResult {
             candidate_count: n_cand,
-            query_count: n_query,
+            query_count: orig_n_query,
+            deduplicated_query_count: n_query,
+            equivalent_query_groups: dedup.equivalent_groups,
+            pruned_constant_queries: dedup.pruned_constant_queries,
+            pruned_dp_equivalent_queries: 0,
             distinguishable: false,
             indistinguishable_pair: Some(pair),
             static_optimal_cost: None,
@@ -377,13 +477,25 @@ fn solve_adaptive(
         (best_cost.unwrap_or_else(Rat::zero), best_sets)
     };
 
-    // 適応的最適値と決定木（定理 21.20 のメモ化 DP）
+    // 適応的最適値と決定木（定理 21.20 のメモ化 DP + ノード内同値分割重複排除 + 到達不能層枝刈り）
     let initial: Vec<usize> = (0..n_cand).collect();
     let mut memo: BTreeMap<Vec<usize>, (Rat, AdaptiveTreeNode)> = BTreeMap::new();
-    let (adaptive_cost, tree) = solve_dp(&initial, &table, &mut memo, limits.max_adaptive_states)?;
+    let mut pruned_dp_equiv = 0usize;
+    let (max_states, limit_name) = match max_strata {
+        Some(ms) => (ms, "max_strata"),
+        None => (limits.max_adaptive_states, "max_adaptive_states"),
+    };
+    let (adaptive_cost, tree) = solve_dp(
+        &initial,
+        &table,
+        &mut memo,
+        max_states,
+        limit_name,
+        &mut pruned_dp_equiv,
+    )?;
 
-    // 独立シミュレーション検算: 全候補について木を辿り出力と最悪費用を検証する。
-    let tree_verified = verify_decision_tree(&tree, &table, &adaptive_cost, &static_cost);
+    // 独立シミュレーション検算: 全候補について元のテーブル上で木を辿り出力と最悪費用を検証する。
+    let tree_verified = verify_decision_tree(&tree, &orig_table, &adaptive_cost, &static_cost);
 
     checks.push(ApplicabilityCheck::passed(
         "adaptive_finite_table_valid",
@@ -391,7 +503,11 @@ fn solve_adaptive(
     ));
     Ok(AdaptiveTreeResult {
         candidate_count: n_cand,
-        query_count: n_query,
+        query_count: orig_n_query,
+        deduplicated_query_count: n_query,
+        equivalent_query_groups: dedup.equivalent_groups,
+        pruned_constant_queries: dedup.pruned_constant_queries,
+        pruned_dp_equivalent_queries: pruned_dp_equiv,
         distinguishable: true,
         indistinguishable_pair: None,
         static_optimal_cost: Some(static_cost.to_string()),
@@ -408,16 +524,20 @@ fn solve_dp(
     table: &AdaptiveTable,
     memo: &mut BTreeMap<Vec<usize>, (Rat, AdaptiveTreeNode)>,
     max_states: usize,
+    limit_name: &str,
+    pruned_dp_equiv: &mut usize,
 ) -> Result<(Rat, AdaptiveTreeNode), SilenceReason> {
     if let Some(cached) = memo.get(subset) {
         return Ok(cached.clone());
     }
     if memo.len() >= max_states {
         return Err(SilenceReason::ResourceLimitExceeded {
-            limit_name: "max_adaptive_states".to_owned(),
+            limit_name: limit_name.to_owned(),
             limit: max_states as u64,
             observed: (memo.len() + 1) as u64,
-            detail: format!("adaptive decision tree DP state count exceeds limit ({max_states})"),
+            detail: format!(
+                "adaptive decision tree DP state count exceeds `{limit_name}` ({max_states})"
+            ),
         });
     }
     if memo.len() & 63 == 0
@@ -453,8 +573,10 @@ fn solve_dp(
         return Ok(res);
     }
 
-    let mut best: Option<(Rat, AdaptiveTreeNode)> = None;
-    for (qi, qid) in table.query_ids.iter().enumerate() {
+    // 活性候補集合 subset 上で同一の分割を誘導するクエリを最小費用代表へ束ねる（到達不能応答はバケット生成時点で除外）。
+    type PartitionBuckets<'a> = (usize, BTreeMap<&'a str, Vec<usize>>);
+    let mut best_by_partition: BTreeMap<Vec<Vec<usize>>, PartitionBuckets<'_>> = BTreeMap::new();
+    for qi in 0..table.query_ids.len() {
         let mut buckets: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
         for &u_idx in subset {
             buckets
@@ -465,10 +587,47 @@ fn solve_dp(
         if buckets.len() < 2 {
             continue;
         }
+        let mut part_key: Vec<Vec<usize>> = buckets.values().cloned().collect();
+        part_key.sort();
+        match best_by_partition.entry(part_key) {
+            std::collections::btree_map::Entry::Vacant(e) => {
+                e.insert((qi, buckets));
+            }
+            std::collections::btree_map::Entry::Occupied(mut e) => {
+                *pruned_dp_equiv += 1;
+                let prev_qi = e.get().0;
+                if table.costs[qi] < table.costs[prev_qi] {
+                    e.insert((qi, buckets));
+                }
+            }
+        }
+    }
+
+    // 費用昇順で探索し、既知の最適値以上のクエリを枝刈りする。
+    let mut candidates_to_try: Vec<PartitionBuckets<'_>> =
+        best_by_partition.into_values().collect();
+    candidates_to_try
+        .sort_by(|(a, _), (b, _)| table.costs[*a].cmp(&table.costs[*b]).then(a.cmp(b)));
+
+    let mut best: Option<(Rat, AdaptiveTreeNode)> = None;
+    for (qi, buckets) in candidates_to_try {
+        if let Some((cur_best, _)) = &best
+            && table.costs[qi] >= *cur_best
+        {
+            continue;
+        }
+        let qid = &table.query_ids[qi];
         let mut max_child_cost = Rat::zero();
         let mut children = BTreeMap::new();
         for (val, child_subset) in buckets {
-            let (child_cost, child_node) = solve_dp(&child_subset, table, memo, max_states)?;
+            let (child_cost, child_node) = solve_dp(
+                &child_subset,
+                table,
+                memo,
+                max_states,
+                limit_name,
+                pruned_dp_equiv,
+            )?;
             if child_cost > max_child_cost {
                 max_child_cost = child_cost;
             }
@@ -496,10 +655,12 @@ fn solve_dp(
     })?;
     if memo.len() >= max_states {
         return Err(SilenceReason::ResourceLimitExceeded {
-            limit_name: "max_adaptive_states".to_owned(),
+            limit_name: limit_name.to_owned(),
             limit: max_states as u64,
             observed: (memo.len() + 1) as u64,
-            detail: format!("adaptive decision tree DP state count exceeds limit ({max_states})"),
+            detail: format!(
+                "adaptive decision tree DP state count exceeds `{limit_name}` ({max_states})"
+            ),
         });
     }
     memo.insert(subset.to_vec(), res.clone());

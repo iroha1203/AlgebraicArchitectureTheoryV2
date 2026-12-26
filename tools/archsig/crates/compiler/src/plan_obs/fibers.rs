@@ -56,6 +56,16 @@ pub(crate) fn run_plan_obs_check_fibers(
     cache_key: &CommandCacheKey,
     canonical_args: &str,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    if let Some(goal) = req.goal {
+        return crate::plan_obs::goal::run_plan_obs_check_fibers_with_goal(
+            ctx,
+            snap_opt,
+            req,
+            goal,
+            cache_key,
+            canonical_args,
+        );
+    }
     if req.targets.is_empty() {
         return Err(IrError::usage(
             "missing_target",

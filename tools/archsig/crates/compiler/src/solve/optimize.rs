@@ -779,6 +779,7 @@ fn try_run_finite_optimize(
             max_candidates: None,
             base_overlay: None,
             law_module: req.law_module.as_deref(),
+            require_complete: false,
         },
         Some(ctx.control),
     ) {

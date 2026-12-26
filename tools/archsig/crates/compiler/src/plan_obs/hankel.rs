@@ -51,7 +51,7 @@ pub(crate) fn run_plan_obs_hankel(
         .get(trace_id)
         .ok_or_else(|| IrError::usage("unknown_trace", format!("trace `{trace_id}` not found")))?;
 
-    let inputs_doc = WireJson::obj([
+    let mut input_pairs = vec![
         ("trace", WireJson::Str(trace_id.to_owned())),
         ("check_minimality", WireJson::Bool(req.check_minimality)),
         (
@@ -60,7 +60,20 @@ pub(crate) fn run_plan_obs_hankel(
                 .as_ref()
                 .map_or(WireJson::Null, |c| WireJson::Str(c.clone())),
         ),
-    ]);
+    ];
+    if !req.predict_words.is_empty() {
+        input_pairs.push((
+            "predict_words",
+            WireJson::Arr(
+                req.predict_words
+                    .iter()
+                    .cloned()
+                    .map(WireJson::Str)
+                    .collect(),
+            ),
+        ));
+    }
+    let inputs_doc = WireJson::obj(input_pairs);
 
     let trace_locs: Vec<_> = provenance_to_location(&trace.provenance)
         .into_iter()
@@ -123,6 +136,8 @@ pub(crate) fn run_plan_obs_hankel(
             );
         }
     };
+
+    let parsed_predict_words = parse_predict_words(&req.predict_words, &built.spec, trace_id)?;
 
     if !built.table_conflicts.is_empty() {
         let findings: Vec<Finding> = built
@@ -248,6 +263,8 @@ pub(crate) fn run_plan_obs_hankel(
     let synth_verdict = synth_out.verdict.clone();
     let mut final_outcome = synth_out.clone();
     let mut long_refutations = Vec::new();
+    let mut computed_predictions: Vec<HankelPrediction> = Vec::new();
+    let mut prediction_eval_failed: Option<String> = None;
     if let Some(detail) = synth_out.hankel_realization()
         && let Some(synth) = detail.synthesis.as_ref()
         && let Some(left_body) = synthesis_to_body_spec(synth, &coeff_domain)
@@ -257,6 +274,33 @@ pub(crate) fn run_plan_obs_hankel(
                 && &pred != expected_vec
             {
                 long_refutations.push((fwd_ops.clone(), expected_vec.clone(), pred));
+            }
+        }
+        for pw in &parsed_predict_words {
+            match eval_body_path(&left_body, &pw.sort, &pw.fwd_ops, &coeff_domain) {
+                Some(pred) => {
+                    let rev_path: Vec<String> = pw.fwd_ops.iter().rev().cloned().collect();
+                    let observed_in_trace = built.spec.hankel_table.as_ref().is_some_and(|tbl| {
+                        tbl.iter().any(|e| e.src == pw.sort && e.path == rev_path)
+                    }) || built
+                        .extra_long_entries
+                        .iter()
+                        .any(|(s, w, _)| s == &pw.sort && w == &pw.fwd_ops);
+                    computed_predictions.push(HankelPrediction {
+                        raw_word: pw.raw.clone(),
+                        sort: pw.sort.clone(),
+                        fwd_ops: pw.fwd_ops.clone(),
+                        predicted: pred,
+                        observed_in_trace,
+                    });
+                }
+                None => {
+                    prediction_eval_failed = Some(format!(
+                        "failed to evaluate holdout word `{}` on synthesized realization for sort `{}`",
+                        pw.raw, pw.sort
+                    ));
+                    break;
+                }
             }
         }
 
@@ -569,6 +613,101 @@ pub(crate) fn run_plan_obs_hankel(
                 });
             }
         }
+    }
+
+    if verdict == Verdict::Established && !parsed_predict_words.is_empty() {
+        if let Some(err_detail) = prediction_eval_failed {
+            return finalize_undetermined_outcome(
+                ctx,
+                Some(cache_key),
+                UndeterminedOutcomeArgs {
+                    command: "plan-obs",
+                    canonical_args,
+                    code: UndeterminedCode::ApplicabilityConditionNotMet,
+                    detail: err_detail,
+                    backends_used: vec![BackendKind::HankelRealization],
+                    scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                    vacuously_true_empty_fiber: false,
+                    missing_slots: Vec::new(),
+                    next_actions: Vec::new(),
+                    inputs_doc,
+                    limit_info: None,
+                },
+            );
+        }
+        if computed_predictions.len() != parsed_predict_words.len() {
+            return finalize_undetermined_outcome(
+                ctx,
+                Some(cache_key),
+                UndeterminedOutcomeArgs {
+                    command: "plan-obs",
+                    canonical_args,
+                    code: UndeterminedCode::ApplicabilityConditionNotMet,
+                    detail: format!(
+                        "synthesized Hankel realization for trace `{trace_id}` could not produce predictions for all requested `--predict` words"
+                    ),
+                    backends_used: vec![BackendKind::HankelRealization],
+                    scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                    vacuously_true_empty_fiber: false,
+                    missing_slots: Vec::new(),
+                    next_actions: Vec::new(),
+                    inputs_doc,
+                    limit_info: None,
+                },
+            );
+        }
+        let mut pred_items = Vec::with_capacity(computed_predictions.len());
+        for p in computed_predictions {
+            let predicted_display = if p.predicted.len() == 1 {
+                p.predicted[0].to_string()
+            } else {
+                format!(
+                    "({})",
+                    p.predicted
+                        .iter()
+                        .map(ToString::to_string)
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                )
+            };
+            let payload = WireJson::obj([
+                ("raw_word", WireJson::Str(p.raw_word)),
+                ("sort", WireJson::Str(p.sort)),
+                (
+                    "word",
+                    WireJson::Arr(p.fwd_ops.iter().cloned().map(WireJson::Str).collect()),
+                ),
+                (
+                    "predicted",
+                    WireJson::Arr(
+                        p.predicted
+                            .iter()
+                            .map(|s| WireJson::Str(s.to_string()))
+                            .collect(),
+                    ),
+                ),
+                (
+                    "predicted_display",
+                    WireJson::Str(predicted_display.clone()),
+                ),
+                ("observed_in_trace", WireJson::Bool(p.observed_in_trace)),
+            ]);
+            candidates.push(CandidateEntry {
+                index: candidates.len(),
+                kind: "hankel_prediction".to_owned(),
+                label: format!("[{}] => {predicted_display}", p.fwd_ops.join(" -> ")),
+                cost: None,
+                payload: payload.clone(),
+            });
+            pred_items.push(payload);
+        }
+        certificates.insert(
+            "hankel_predictions".to_owned(),
+            WireJson::obj([
+                ("trace", WireJson::Str(trace_id.to_owned())),
+                ("predictions", WireJson::Arr(pred_items)),
+            ]),
+        );
     }
 
     if verdict == Verdict::Refuted && !findings.iter().any(|f| f.severity == Severity::Blocking) {
@@ -968,4 +1107,163 @@ pub(crate) fn build_hankel_from_trace(
         table_conflicts,
         extra_long_entries,
     })
+}
+
+struct ParsedPredictWord {
+    raw: String,
+    sort: String,
+    fwd_ops: Vec<String>,
+}
+
+struct HankelPrediction {
+    raw_word: String,
+    sort: String,
+    fwd_ops: Vec<String>,
+    predicted: Vec<ScalarLit>,
+    observed_in_trace: bool,
+}
+
+fn parse_predict_words(
+    raw_words: &[String],
+    spec: &HankelTaskSpec,
+    trace_id: &str,
+) -> IrResult<Vec<ParsedPredictWord>> {
+    if raw_words.is_empty() {
+        return Ok(Vec::new());
+    }
+    let op_by_name: BTreeMap<&str, &HankelOpSpec> =
+        spec.ops.iter().map(|o| (o.name.as_str(), o)).collect();
+    let resolve_op = |tok: &str| -> IrResult<&HankelOpSpec> {
+        if let Some(op) = op_by_name.get(tok) {
+            return Ok(op);
+        }
+        let suffix = format!(".{tok}");
+        let matches: Vec<&HankelOpSpec> = spec
+            .ops
+            .iter()
+            .filter(|o| o.name.ends_with(&suffix))
+            .collect();
+        match matches.as_slice() {
+            [only] => Ok(*only),
+            [] => Err(IrError::usage(
+                "unknown_operation",
+                format!(
+                    "`--predict` operation `{tok}` not found in trace `{trace_id}` (known ops: {})",
+                    spec.ops
+                        .iter()
+                        .map(|o| o.name.as_str())
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                ),
+            )),
+            _ => Err(IrError::usage(
+                "ambiguous_operation",
+                format!("`--predict` operation `{tok}` is ambiguous in trace `{trace_id}`"),
+            )),
+        }
+    };
+    let resolve_sort = |raw_sort: &str| -> IrResult<String> {
+        let s = raw_sort.trim();
+        if let Some(found) = spec.sorts.iter().find(|x| x.name == s) {
+            return Ok(found.name.clone());
+        }
+        let suffix = format!(".{s}");
+        let matches: Vec<&HankelSortSpec> = spec
+            .sorts
+            .iter()
+            .filter(|x| x.name.ends_with(&suffix))
+            .collect();
+        match matches.as_slice() {
+            [only] => Ok(only.name.clone()),
+            _ => Err(IrError::usage(
+                "unknown_sort",
+                format!("`--predict` sort `{s}` not found in trace `{trace_id}`"),
+            )),
+        }
+    };
+
+    let mut out = Vec::with_capacity(raw_words.len());
+    for raw in raw_words {
+        let trimmed = raw.trim();
+        let (explicit_sort, steps_part) = if let Some((s, rest)) = trimmed.split_once(':') {
+            (Some(resolve_sort(s)?), rest.trim())
+        } else {
+            (None, trimmed)
+        };
+        let stripped = steps_part
+            .strip_prefix('[')
+            .and_then(|s| s.strip_suffix(']'))
+            .unwrap_or(steps_part)
+            .trim();
+        let raw_tokens: Vec<&str> = if stripped.is_empty()
+            || stripped.eq_ignore_ascii_case("empty")
+            || stripped.eq_ignore_ascii_case("eps")
+            || stripped == "ε"
+        {
+            Vec::new()
+        } else if op_by_name.contains_key(stripped) {
+            vec![stripped]
+        } else if stripped.contains("->") {
+            stripped.split("->").map(str::trim).collect()
+        } else if stripped.contains(';') {
+            stripped.split(';').map(str::trim).collect()
+        } else if stripped.contains(',') {
+            stripped.split(',').map(str::trim).collect()
+        } else if stripped.split_whitespace().count() > 1 {
+            stripped.split_whitespace().collect()
+        } else if stripped.contains('.') {
+            stripped.split('.').map(str::trim).collect()
+        } else {
+            vec![stripped]
+        };
+
+        let mut fwd_ops = Vec::with_capacity(raw_tokens.len());
+        let mut initial_sort: Option<String> = explicit_sort.clone();
+        let mut cur_sort: Option<String> = explicit_sort.clone();
+        for tok in raw_tokens {
+            if tok.is_empty() {
+                return Err(IrError::usage(
+                    "invalid_flag_value",
+                    format!("`--predict` word `{raw}` contains an empty operation step"),
+                ));
+            }
+            let op_spec = resolve_op(tok)?;
+            if let Some(ref cur) = cur_sort {
+                if cur != &op_spec.src {
+                    return Err(IrError::usage(
+                        "invalid_flag_value",
+                        format!(
+                            "`--predict` word `{raw}` mixes incompatible sort `{}` with operation `{}` (src `{}`)",
+                            cur, op_spec.name, op_spec.src
+                        ),
+                    ));
+                }
+            } else {
+                initial_sort = Some(op_spec.src.clone());
+            }
+            cur_sort = Some(op_spec.dst.clone());
+            fwd_ops.push(op_spec.name.clone());
+        }
+        let sort = match initial_sort {
+            Some(s) => s,
+            None => {
+                if spec.sorts.len() == 1 {
+                    spec.sorts[0].name.clone()
+                } else {
+                    return Err(IrError::usage(
+                        "ambiguous_sort",
+                        format!(
+                            "`--predict` empty word `{raw}` on multi-sort trace `{trace_id}` requires `Sort:` prefix"
+                        ),
+                    ));
+                }
+            }
+        };
+        out.push(ParsedPredictWord {
+            raw: raw.clone(),
+            sort,
+            fwd_ops,
+        });
+    }
+    Ok(out)
 }

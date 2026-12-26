@@ -1,12 +1,14 @@
 //! Stage B-4 パス 5 `plan-obs`: 欠測観測・複数解釈・ブラックボックス実現の追加観測計画（`computations.md §2.5`）。
 
 pub(crate) mod fibers;
+pub(crate) mod goal;
 pub(crate) mod hankel;
 pub(crate) mod hankel_law;
 pub(crate) mod interp;
 pub(crate) mod interp_candidates;
 pub(crate) mod interp_lower;
 pub(crate) mod interp_scheme;
+pub(crate) mod observe;
 pub(crate) mod spectral_monodromy;
 
 use crate::plan_obs::fibers::run_plan_obs_check_fibers;
@@ -26,9 +28,10 @@ use archsig_ir::{
 use std::collections::{BTreeMap, BTreeSet};
 
 /// `archsig plan-obs` 実行モード。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum PlanObsMode {
     FromHandle,
+    #[default]
     Needed,
     Interpretation,
     FromTrace,
@@ -47,8 +50,43 @@ impl PlanObsMode {
     }
 }
 
+/// `archsig plan-obs --goal` の目標粒度（B1）。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum PlanObsGoal {
+    Detect,
+    Decide,
+    Repair,
+    Identify,
+}
+
+impl PlanObsGoal {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Detect => "detect",
+            Self::Decide => "decide",
+            Self::Repair => "repair",
+            Self::Identify => "identify",
+        }
+    }
+
+    pub fn parse(raw: &str) -> IrResult<Self> {
+        match raw.trim() {
+            "detect" => Ok(Self::Detect),
+            "decide" => Ok(Self::Decide),
+            "repair" => Ok(Self::Repair),
+            "identify" => Ok(Self::Identify),
+            other => Err(IrError::usage(
+                "invalid_flag_value",
+                format!(
+                    "unsupported `--goal` value `{other}`; expected one of `detect`, `decide`, `repair`, `identify`"
+                ),
+            )),
+        }
+    }
+}
+
 /// `archsig plan-obs` 実行要求。
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub struct PlanObsRequest {
     pub mode: PlanObsMode,
     pub from_handle: Option<String>,
@@ -63,26 +101,10 @@ pub struct PlanObsRequest {
     pub compare: Option<String>,
     pub check_minimality: bool,
     pub exposes: Vec<String>,
-}
-
-impl Default for PlanObsRequest {
-    fn default() -> Self {
-        Self {
-            mode: PlanObsMode::Needed,
-            from_handle: None,
-            snapshot: None,
-            targets: Vec::new(),
-            interpretation: None,
-            change: None,
-            adaptive: false,
-            trace: None,
-            max_state_dims: BTreeMap::new(),
-            default_max_state_dim: None,
-            compare: None,
-            check_minimality: false,
-            exposes: Vec::new(),
-        }
-    }
+    pub goal: Option<PlanObsGoal>,
+    pub observations: Vec<(String, String)>,
+    pub max_strata: Option<usize>,
+    pub predict_words: Vec<String>,
 }
 
 impl PlanObsRequest {
@@ -91,7 +113,7 @@ impl PlanObsRequest {
             v.as_ref()
                 .map_or(WireJson::Null, |s| WireJson::Str(s.clone()))
         };
-        WireJson::obj([
+        let mut pairs = vec![
             ("mode", WireJson::Str(self.mode.as_str().to_owned())),
             ("from", opt_str(&self.from_handle)),
             (
@@ -126,8 +148,37 @@ impl PlanObsRequest {
                 "exposes",
                 WireJson::Arr(self.exposes.iter().cloned().map(WireJson::Str).collect()),
             ),
-        ])
-        .to_canonical_json_line()
+        ];
+        if let Some(goal) = self.goal {
+            pairs.push(("goal", WireJson::Str(goal.as_str().to_owned())));
+        }
+        if !self.observations.is_empty() {
+            pairs.push((
+                "observations",
+                WireJson::Arr(
+                    self.observations
+                        .iter()
+                        .map(|(k, v)| WireJson::Str(format!("{k}={v}")))
+                        .collect(),
+                ),
+            ));
+        }
+        if let Some(ms) = self.max_strata {
+            pairs.push(("max_strata", WireJson::Nat(ms as u64)));
+        }
+        if !self.predict_words.is_empty() {
+            pairs.push((
+                "predict_words",
+                WireJson::Arr(
+                    self.predict_words
+                        .iter()
+                        .cloned()
+                        .map(WireJson::Str)
+                        .collect(),
+                ),
+            ));
+        }
+        WireJson::obj(pairs).to_canonical_json_line()
     }
 }
 
@@ -136,7 +187,15 @@ pub fn compile_and_run_plan_obs(
     ctx: &CompileCtx<'_>,
     req: &PlanObsRequest,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
-    archsig_shigure::control::run_with_context(&ctx.ir.limits, ctx.control, || {
+    let limits = if let Some(ms) = req.max_strata {
+        let mut l = ctx.ir.limits.clone();
+        l.max_constructible_strata = ms;
+        l.max_combined_strata = ms;
+        l
+    } else {
+        ctx.ir.limits.clone()
+    };
+    archsig_shigure::control::run_with_context(&limits, ctx.control, || {
         compile_and_run_plan_obs_inner(ctx, req)
     })
 }
@@ -150,10 +209,26 @@ fn compile_and_run_plan_obs_inner(
     }
     for e in &req.exposes {
         if let Err(err) = resolve_named_decl(&ctx.ir.visibility_cover.exposes, e, "expose") {
-            if req.mode != PlanObsMode::CheckFibers || err.code == "ambiguous_expose" {
+            let allow_view_or_slot = matches!(
+                req.mode,
+                PlanObsMode::CheckFibers | PlanObsMode::Interpretation | PlanObsMode::FromHandle
+            );
+            if !allow_view_or_slot || err.code == "ambiguous_expose" {
                 return Err(err);
             }
-            resolve_named_decl(&ctx.ir.visibility_cover.views, e, "view")?;
+            if let Err(verr) = resolve_named_decl(&ctx.ir.visibility_cover.views, e, "view") {
+                if verr.code == "ambiguous_view"
+                    || !matches!(
+                        req.mode,
+                        PlanObsMode::Interpretation | PlanObsMode::FromHandle
+                    )
+                {
+                    return Err(verr);
+                }
+                if !e.contains('.') {
+                    return Err(verr);
+                }
+            }
         }
     }
     if let Some(c) = &req.change {
@@ -310,6 +385,16 @@ fn run_plan_obs_from_handle(
     cache_key: &archsig_ir::store::CommandCacheKey,
     canonical_args: &str,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    if let Some(res) = crate::plan_obs::observe::try_run_plan_obs_from_interp_handle(
+        ctx,
+        req,
+        href,
+        loaded,
+        cache_key,
+        canonical_args,
+    )? {
+        return Ok(res);
+    }
     let effective_change = req
         .change
         .clone()

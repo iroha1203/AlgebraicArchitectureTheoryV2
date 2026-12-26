@@ -54,9 +54,33 @@ impl AdaptiveTreeNode {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EquivalentQueryGroup {
+    pub representative: String,
+    pub cost: String,
+    pub aliases: Vec<String>,
+}
+
+impl EquivalentQueryGroup {
+    pub fn to_json(&self) -> Json {
+        Json::obj([
+            ("representative", Json::str(&self.representative)),
+            ("cost", Json::str(&self.cost)),
+            (
+                "aliases",
+                Json::Arr(self.aliases.iter().map(Json::str).collect()),
+            ),
+        ])
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AdaptiveTreeResult {
     pub candidate_count: usize,
     pub query_count: usize,
+    pub deduplicated_query_count: usize,
+    pub equivalent_query_groups: Vec<EquivalentQueryGroup>,
+    pub pruned_constant_queries: Vec<String>,
+    pub pruned_dp_equivalent_queries: usize,
     pub distinguishable: bool,
     pub indistinguishable_pair: Option<(String, String, String, String)>,
     pub static_optimal_cost: Option<String>,
@@ -75,6 +99,27 @@ impl AdaptiveTreeResult {
                 Json::Nat(self.candidate_count as u64),
             ),
             ("query_count".into(), Json::Nat(self.query_count as u64)),
+            (
+                "deduplicated_query_count".into(),
+                Json::Nat(self.deduplicated_query_count as u64),
+            ),
+            (
+                "equivalent_query_groups".into(),
+                Json::Arr(
+                    self.equivalent_query_groups
+                        .iter()
+                        .map(EquivalentQueryGroup::to_json)
+                        .collect(),
+                ),
+            ),
+            (
+                "pruned_constant_queries".into(),
+                Json::Arr(self.pruned_constant_queries.iter().map(Json::str).collect()),
+            ),
+            (
+                "pruned_dp_equivalent_queries".into(),
+                Json::Nat(self.pruned_dp_equivalent_queries as u64),
+            ),
             ("distinguishable".into(), Json::Bool(self.distinguishable)),
             (
                 "static_optimal_sets".into(),

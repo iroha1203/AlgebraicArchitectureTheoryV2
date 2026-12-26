@@ -89,7 +89,7 @@ pub fn solve_chevalley_task(task: &CheckedChevalleyTask) -> SolverOutcome {
         return undetermined_chevalley(coeff_domain, point_domain, checks, provenance, reason);
     }
 
-    let sets = match build_family_constructible_sets(family, task.base_value()) {
+    let sets = match build_chevalley_classification_sets(family, task.base_value()) {
         Ok(s) => s,
         Err(reason) => {
             checks.push(ApplicabilityCheck::failed(
@@ -378,6 +378,17 @@ pub(crate) fn build_family_constructible_sets(
             for m in members {
                 crate::control::check_cancelled_silence("chevalley realization set")?;
                 let (vals, _) = map_scalar_assignments(family.u_vars(), &m.assignments, domain)?;
+                if let Some(bv) = base_value
+                    && !point_matches_base(
+                        &inner.realizations.reading_q,
+                        &u_vars,
+                        &vals,
+                        bv,
+                        domain,
+                    )?
+                {
+                    continue;
+                }
                 let mut eqs: Vec<Poly<Rat>> = vals
                     .iter()
                     .enumerate()
@@ -531,6 +542,271 @@ pub(crate) fn build_family_constructible_sets(
         c_space,
         w_total,
         effective_image_e,
+        w_pass,
+        w_fail,
+        p_plus,
+        p_minus,
+        robust_all_pass,
+        all_fail,
+        mixed,
+        empty_realizations,
+    })
+}
+
+fn point_matches_base(
+    exprs: &[PolyExpr],
+    vars: &VarOrder,
+    vals: &[ScalarVal],
+    base_value: &[ScalarLit],
+    domain: &CoeffDomain,
+) -> Result<bool, SilenceReason> {
+    for (expr, b_lit) in exprs.iter().zip(base_value) {
+        let got = eval_expr_at(expr, vars, vals, domain)?.as_rat()?;
+        let expected =
+            eval_expr_at(&PolyExpr::Const(b_lit.clone()), vars, vals, domain)?.as_rat()?;
+        if got != expected {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+fn eval_point_exprs_rat(
+    exprs: &[PolyExpr],
+    vars: &VarOrder,
+    vals: &[ScalarVal],
+    domain: &CoeffDomain,
+) -> Result<Vec<Rat>, SilenceReason> {
+    let mut out = Vec::with_capacity(exprs.len());
+    for expr in exprs {
+        out.push(eval_expr_at(expr, vars, vals, domain)?.as_rat()?);
+    }
+    Ok(out)
+}
+
+fn build_point_constructible(
+    vars: &VarOrder,
+    points: &[Vec<Rat>],
+) -> Result<ConstructibleSet, SilenceReason> {
+    let mut strata = Vec::with_capacity(points.len());
+    let mut seen: BTreeSet<&[Rat]> = BTreeSet::new();
+    for pt in points {
+        if !seen.insert(pt.as_slice()) {
+            continue;
+        }
+        let eqs: Vec<Poly<Rat>> = pt
+            .iter()
+            .enumerate()
+            .map(|(i, v)| {
+                Poly::var(vars.len(), i, Rat::zero()).sub(&Poly::constant(vars.len(), v.clone()))
+            })
+            .collect();
+        strata.push(LocallyClosedStratum {
+            equations: eqs,
+            invertibles: Vec::new(),
+        });
+    }
+    ConstructibleSet::from_strata(vars.clone(), strata)
+}
+
+/// `solve_chevalley_task` 専用の構成可能集合ビルダー。
+///
+/// `FiniteMembers × FiniteMembers` かつ `Direct { preservation: None, raw_sequence: None }` に限り、
+/// `solve_chevalley_task` が必要とする `c` 空間四分類＋各 `c` の非空/pass/fail 証人対のみを
+/// $O(|C|)$ 層で正確に構成する（`build_family_constructible_sets` を呼ぶ `robustness_symbolic` へは
+/// 絶対に露出せず、`raw_sequence` 時の座標一意性検査も迂回しない）。
+fn build_chevalley_classification_sets(
+    family: &CheckedFamilySpec,
+    base_value: Option<&[ScalarLit]>,
+) -> Result<FamilyConstructibleSets, SilenceReason> {
+    let inner = family.inner();
+    if let (
+        RealizationSpace::FiniteMembers(u_members),
+        CandidateSpace::FiniteMembers(c_members),
+        GoodnessSpec::Direct {
+            preservation: None,
+            raw_sequence: None,
+            ..
+        },
+    ) = (
+        &inner.realizations.space,
+        &inner.candidates.space,
+        &inner.goodness,
+    ) {
+        let u_vars = VarOrder::new(family.u_vars().to_vec()).map_err(map_algebra_silence)?;
+        let c_vars = VarOrder::new(family.c_vars().to_vec()).map_err(map_algebra_silence)?;
+        let mut uc_names = family.u_vars().to_vec();
+        uc_names.extend(family.c_vars().iter().cloned());
+        let uc_vars = VarOrder::new(uc_names).map_err(map_algebra_silence)?;
+        return build_finite_direct_chevalley_sets(
+            family, u_members, c_members, base_value, u_vars, c_vars, uc_vars,
+        );
+    }
+    build_family_constructible_sets(family, base_value)
+}
+
+fn build_finite_direct_chevalley_sets(
+    family: &CheckedFamilySpec,
+    u_members: &[crate::ir::family::RealizationMember],
+    c_members: &[crate::ir::family::CandidateMember],
+    base_value: Option<&[ScalarLit]>,
+    u_vars: VarOrder,
+    c_vars: VarOrder,
+    uc_vars: VarOrder,
+) -> Result<FamilyConstructibleSets, SilenceReason> {
+    let inner = family.inner();
+    let domain = family.coeff_domain();
+
+    let mut active_u: Vec<(EnumRealization, Vec<Rat>, Vec<Rat>)> = Vec::new();
+    for m in u_members {
+        crate::control::check_cancelled_silence("chevalley finite realizations")?;
+        let (vals, disp) = map_scalar_assignments(family.u_vars(), &m.assignments, domain)?;
+        if let Some(bv) = base_value
+            && !point_matches_base(&inner.realizations.reading_q, &u_vars, &vals, bv, domain)?
+        {
+            continue;
+        }
+        let rats: Vec<Rat> = vals
+            .iter()
+            .map(ScalarVal::as_rat)
+            .collect::<Result<_, _>>()?;
+        let base_key = if base_value.is_none() && !inner.realizations.reading_q.is_empty() {
+            eval_point_exprs_rat(&inner.realizations.reading_q, &u_vars, &vals, domain)?
+        } else {
+            Vec::new()
+        };
+        active_u.push((
+            EnumRealization {
+                member_id: Some(m.id.clone()),
+                values: vals,
+                assignments: disp,
+                is_raw_candidate: m.is_raw_candidate,
+                origin: m.origin.clone(),
+                presentation: m.presentation.clone(),
+            },
+            rats,
+            base_key,
+        ));
+    }
+
+    let mut active_c: Vec<(EnumCandidate, Vec<Rat>, Vec<Rat>)> = Vec::new();
+    for m in c_members {
+        crate::control::check_cancelled_silence("chevalley finite candidates")?;
+        let (vals, disp) = map_scalar_assignments(family.c_vars(), &m.assignments, domain)?;
+        if let Some(bv) = base_value
+            && !point_matches_base(&inner.candidates.pi, &c_vars, &vals, bv, domain)?
+        {
+            continue;
+        }
+        let rats: Vec<Rat> = vals
+            .iter()
+            .map(ScalarVal::as_rat)
+            .collect::<Result<_, _>>()?;
+        let base_key = if base_value.is_none() && !inner.candidates.pi.is_empty() {
+            eval_point_exprs_rat(&inner.candidates.pi, &c_vars, &vals, domain)?
+        } else {
+            Vec::new()
+        };
+        active_c.push((
+            EnumCandidate {
+                candidate_id: Some(m.id.clone()),
+                values: vals,
+                assignments: disp,
+                origin: m.origin.clone(),
+            },
+            rats,
+            base_key,
+        ));
+    }
+
+    let mut c_all_pts: Vec<Vec<Rat>> = Vec::with_capacity(active_c.len());
+    let mut p_plus_pts: Vec<Vec<Rat>> = Vec::new();
+    let mut p_minus_pts: Vec<Vec<Rat>> = Vec::new();
+    let mut robust_pts: Vec<Vec<Rat>> = Vec::new();
+    let mut fail_pts: Vec<Vec<Rat>> = Vec::new();
+    let mut mixed_pts: Vec<Vec<Rat>> = Vec::new();
+    let mut empty_pts: Vec<Vec<Rat>> = Vec::new();
+    let mut w_total_witness_pts: Vec<Vec<Rat>> = Vec::new();
+    let mut w_pass_witness_pts: Vec<Vec<Rat>> = Vec::new();
+    let mut w_fail_witness_pts: Vec<Vec<Rat>> = Vec::new();
+
+    for (ec, c_rat, c_bkey) in &active_c {
+        c_all_pts.push(c_rat.clone());
+        let mut first_any: Option<Vec<Rat>> = None;
+        let mut first_pass: Option<Vec<Rat>> = None;
+        let mut first_fail: Option<Vec<Rat>> = None;
+        for (eu, u_rat, u_bkey) in &active_u {
+            crate::control::check_cancelled_silence("chevalley finite evaluate")?;
+            if base_value.is_none() && !inner.realizations.reading_q.is_empty() && u_bkey != c_bkey
+            {
+                continue;
+            }
+            let w = evaluate_goodness_at_point(family, eu, ec, &PointDomain::AlgebraicClosure)?;
+            let mut uc_pt = u_rat.clone();
+            uc_pt.extend_from_slice(c_rat);
+            if first_any.is_none() {
+                first_any = Some(uc_pt.clone());
+            }
+            if w.passed {
+                if first_pass.is_none() {
+                    first_pass = Some(uc_pt);
+                }
+            } else if first_fail.is_none() {
+                first_fail = Some(uc_pt);
+            }
+            if first_pass.is_some() && first_fail.is_some() {
+                break;
+            }
+        }
+        if let Some(pt) = first_any {
+            w_total_witness_pts.push(pt);
+        }
+        match (first_pass, first_fail) {
+            (Some(tp), Some(fp)) => {
+                p_plus_pts.push(c_rat.clone());
+                p_minus_pts.push(c_rat.clone());
+                mixed_pts.push(c_rat.clone());
+                w_pass_witness_pts.push(tp);
+                w_fail_witness_pts.push(fp);
+            }
+            (Some(tp), None) => {
+                p_plus_pts.push(c_rat.clone());
+                robust_pts.push(c_rat.clone());
+                w_pass_witness_pts.push(tp);
+            }
+            (None, Some(fp)) => {
+                p_minus_pts.push(c_rat.clone());
+                fail_pts.push(c_rat.clone());
+                w_fail_witness_pts.push(fp);
+            }
+            (None, None) => {
+                empty_pts.push(c_rat.clone());
+            }
+        }
+    }
+
+    // `solve_chevalley_task` は `u_space` を参照しないため空集合のまま保持し、暗黙切り捨てを行わない。
+    // `c` 空間の層上限超過は `build_point_constructible` が `ResourceLimitExceeded` で fail-closed にする。
+    let u_space = ConstructibleSet::empty(u_vars.clone());
+    let c_space = build_point_constructible(&c_vars, &c_all_pts)?;
+    let w_total = build_point_constructible(&uc_vars, &w_total_witness_pts)?;
+    let w_pass = build_point_constructible(&uc_vars, &w_pass_witness_pts)?;
+    let w_fail = build_point_constructible(&uc_vars, &w_fail_witness_pts)?;
+    let p_plus = build_point_constructible(&c_vars, &p_plus_pts)?;
+    let p_minus = build_point_constructible(&c_vars, &p_minus_pts)?;
+    let robust_all_pass = build_point_constructible(&c_vars, &robust_pts)?;
+    let all_fail = build_point_constructible(&c_vars, &fail_pts)?;
+    let mixed = build_point_constructible(&c_vars, &mixed_pts)?;
+    let empty_realizations = build_point_constructible(&c_vars, &empty_pts)?;
+
+    Ok(FamilyConstructibleSets {
+        u_vars,
+        c_vars,
+        uc_vars,
+        u_space,
+        c_space,
+        w_total,
+        effective_image_e: None,
         w_pass,
         w_fail,
         p_plus,

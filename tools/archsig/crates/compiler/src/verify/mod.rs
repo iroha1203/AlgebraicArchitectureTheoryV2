@@ -73,6 +73,7 @@ pub struct VerifyRequest {
     pub snapshot: Option<String>,
     pub law_module: Option<String>,
     pub targets: Vec<String>,
+    pub ops: Vec<String>,
     pub bindings: BTreeMap<String, (String, String)>,
     pub on_handle: Option<String>,
     pub mode: VerifyMode,
@@ -191,6 +192,15 @@ impl VerifyRequest {
                 change.map_or(WireJson::Null, |c| WireJson::Str(c.to_owned())),
             ),
         ];
+        if !self.ops.is_empty() {
+            let mut norm_ops: Vec<String> = self.ops.clone();
+            norm_ops.sort();
+            norm_ops.dedup();
+            pairs.push((
+                "ops",
+                WireJson::Arr(norm_ops.into_iter().map(WireJson::Str).collect()),
+            ));
+        }
         if let Some(lm) = &self.law_module {
             pairs.push(("law_module", WireJson::Str(lm.clone())));
         }
@@ -231,6 +241,12 @@ fn compile_and_run_verify_with_jobs_inner(
     req: &VerifyRequest,
     jobs: usize,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    if !req.ops.is_empty() && !matches!(req.mode, VerifyMode::SafeScheme { .. }) {
+        return Err(IrError::usage(
+            "conflicting_flags",
+            "`--op` on `archsig verify` requires `--all-words`",
+        ));
+    }
     let mut eff_req = req.clone();
     if let Some(lm) = eff_req.law_module.clone() {
         crate::shigure_bridge::validate_law_module_exists(ctx.ir, &lm)?;
@@ -285,7 +301,7 @@ fn compile_and_run_verify_with_jobs_inner(
     }
     let req = &eff_req;
 
-    let overlay = if let Some(raw_href) = &req.on_handle {
+    let mut overlay = if let Some(raw_href) = &req.on_handle {
         let Some(sd) = ctx.state_dir else {
             return Err(IrError::usage(
                 "missing_state_dir",
@@ -304,6 +320,55 @@ fn compile_and_run_verify_with_jobs_inner(
         .as_deref()
         .or_else(|| overlay.as_ref().and_then(|o| o.snapshot_id.as_deref()));
     let snap_id = resolve_target_snapshot(ctx.ir, effective_snap_opt).map_err(eval_err_to_ir)?;
+
+    if let Some(ov) = overlay.as_mut() {
+        if let Some(src_sid) = ov.snapshot_id.as_deref()
+            && src_sid != snap_id
+            && let Some(target_snap) = ctx.ir.object_model.snapshots.get(&snap_id)
+        {
+            let src_snap = ctx.ir.object_model.snapshots.get(src_sid);
+            let hraw = req.on_handle.as_deref().unwrap_or("");
+            for (subj, field) in ov.override_keys() {
+                let Some(target_subj) = target_snap.subjects.get(subj) else {
+                    return Err(IrError::usage(
+                        "snapshot_mismatch",
+                        format!(
+                            "handle `{hraw}` targets snapshot `{src_sid}` whose subject `{subj}` is absent from target snapshot `{snap_id}`"
+                        ),
+                    ));
+                };
+                if let Some(ss) = src_snap
+                    && let Some(src_subj) = ss.subjects.get(subj)
+                    && src_subj.type_qname != target_subj.type_qname
+                {
+                    return Err(IrError::usage(
+                        "snapshot_mismatch",
+                        format!(
+                            "handle `{hraw}` subject `{subj}` has entity type `{}` in `{src_sid}`, which does not match `{}` in `{snap_id}`",
+                            src_subj.type_qname, target_subj.type_qname
+                        ),
+                    ));
+                }
+                let field_exists = target_subj.fields.contains_key(field)
+                    || ctx
+                        .ir
+                        .object_model
+                        .entities
+                        .get(&target_subj.type_qname)
+                        .is_some_and(|e| e.fields.iter().any(|f| f.name == *field));
+                if !field_exists {
+                    return Err(IrError::usage(
+                        "snapshot_mismatch",
+                        format!(
+                            "handle `{hraw}` overrides `{subj}.{field}`, which does not exist on entity `{}` in snapshot `{snap_id}`",
+                            target_subj.type_qname
+                        ),
+                    ));
+                }
+            }
+        }
+        ov.snapshot_id = Some(snap_id.clone());
+    }
 
     let canon = req.canonical_args(&snap_id);
     let cache_key = make_cache_key(ctx, "verify", &canon);

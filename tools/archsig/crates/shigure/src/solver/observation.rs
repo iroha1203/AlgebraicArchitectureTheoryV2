@@ -27,7 +27,12 @@ use std::collections::BTreeMap;
 
 /// `shigure_observations` の計算核入口（G-142 G5–G6）。
 pub fn solve_observation_task(task: &CheckedObservationTask) -> SolverOutcome {
-    solve_observation_task_with_pair_cap(task, None)
+    solve_observation_task_inner(task, None, false)
+}
+
+/// 活性実現集合上で同一分割を誘導する観測を最小費用代表へ束ねてから求解する入口（B3）。
+pub fn solve_observation_task_dedup(task: &CheckedObservationTask) -> SolverOutcome {
+    solve_observation_task_inner(task, None, true)
 }
 
 /// `shigure_observations` の計算核入口。`max_pairs` 指定時は全異判定対に基づく
@@ -36,6 +41,14 @@ pub fn solve_observation_task(task: &CheckedObservationTask) -> SolverOutcome {
 pub fn solve_observation_task_with_pair_cap(
     task: &CheckedObservationTask,
     max_pairs: Option<usize>,
+) -> SolverOutcome {
+    solve_observation_task_inner(task, max_pairs, false)
+}
+
+fn solve_observation_task_inner(
+    task: &CheckedObservationTask,
+    max_pairs: Option<usize>,
+    dedup_queries: bool,
 ) -> SolverOutcome {
     let family = task.family();
     let coeff_domain = family.coeff_domain().clone();
@@ -57,38 +70,40 @@ pub fn solve_observation_task_with_pair_cap(
     }
 
     let max_obs_indices = runner.limits().max_obs_indices;
-    if task.observations().len() > max_obs_indices {
-        let reason = SilenceReason::ResourceLimitExceeded {
-            limit_name: "max_obs_indices".to_owned(),
-            limit: max_obs_indices as u64,
-            observed: task.observations().len() as u64,
-            detail: format!(
-                "candidate observation count {} exceeds enumeration index limit ({max_obs_indices})",
-                task.observations().len()
-            ),
-        };
-        runner.check_failed(
-            "observation_indices_within_limit",
-            MathClause::G142G6,
-            reason.code(),
-        );
-        return runner.undetermined(reason);
+    if !dedup_queries {
+        if task.observations().len() > max_obs_indices {
+            let reason = SilenceReason::ResourceLimitExceeded {
+                limit_name: "max_obs_indices".to_owned(),
+                limit: max_obs_indices as u64,
+                observed: task.observations().len() as u64,
+                detail: format!(
+                    "candidate observation count {} exceeds enumeration index limit ({max_obs_indices})",
+                    task.observations().len()
+                ),
+            };
+            runner.check_failed(
+                "observation_indices_within_limit",
+                MathClause::G142G6,
+                reason.code(),
+            );
+            return runner.undetermined(reason);
+        }
+        if task.observations().len() > u64::BITS as usize {
+            let reason = SilenceReason::FiniteEnumerationOutOfScope {
+                detail: format!(
+                    "candidate observation count {} exceeds 64-bit observation index mask",
+                    task.observations().len()
+                ),
+            };
+            runner.check_failed(
+                "observation_indices_within_limit",
+                MathClause::G142G6,
+                reason.code(),
+            );
+            return runner.undetermined(reason);
+        }
+        runner.check_passed("observation_indices_within_limit", MathClause::G142G6);
     }
-    if task.observations().len() > u64::BITS as usize {
-        let reason = SilenceReason::FiniteEnumerationOutOfScope {
-            detail: format!(
-                "candidate observation count {} exceeds 64-bit observation index mask",
-                task.observations().len()
-            ),
-        };
-        runner.check_failed(
-            "observation_indices_within_limit",
-            MathClause::G142G6,
-            reason.code(),
-        );
-        return runner.undetermined(reason);
-    }
-    runner.check_passed("observation_indices_within_limit", MathClause::G142G6);
 
     if let Err(reason) = check_family_presentations_applicability(family, runner.checks_mut()) {
         return runner.undetermined(reason);
@@ -181,15 +196,14 @@ pub fn solve_observation_task_with_pair_cap(
         }
     };
 
-    let obs_decls = task.observations();
-    let m_obs = obs_decls.len();
-    let mut obs_matrix: Vec<Vec<Vec<ScalarVal>>> = Vec::with_capacity(u_list.len());
+    let raw_obs_decls = task.observations();
+    let mut raw_obs_matrix: Vec<Vec<Vec<ScalarVal>>> = Vec::with_capacity(u_list.len());
     for u in &u_list {
         if let Err(reason) = crate::control::check_cancelled_silence("observation_matrix") {
             return undetermined_obs(coeff_domain, point_domain, checks, provenance, reason);
         }
-        let mut row = Vec::with_capacity(m_obs);
-        for decl in obs_decls {
+        let mut row = Vec::with_capacity(raw_obs_decls.len());
+        for decl in raw_obs_decls {
             let vals = match decl
                 .components
                 .iter()
@@ -209,8 +223,89 @@ pub fn solve_observation_task_with_pair_cap(
             };
             row.push(vals);
         }
-        obs_matrix.push(row);
+        raw_obs_matrix.push(row);
     }
+
+    let (obs_decls, obs_matrix): (
+        Vec<&crate::ir::observation::CandidateObservationDecl>,
+        Vec<Vec<Vec<ScalarVal>>>,
+    ) = if dedup_queries {
+        let mut groups: BTreeMap<Vec<Vec<usize>>, Vec<usize>> = BTreeMap::new();
+        for oi in 0..raw_obs_decls.len() {
+            let mut buckets: BTreeMap<Vec<String>, Vec<usize>> = BTreeMap::new();
+            for (ui, row) in raw_obs_matrix.iter().enumerate() {
+                let key: Vec<String> = row[oi].iter().map(ScalarVal::to_display).collect();
+                buckets.entry(key).or_default().push(ui);
+            }
+            if buckets.len() <= 1 {
+                continue;
+            }
+            let mut part: Vec<Vec<usize>> = buckets.into_values().collect();
+            part.sort();
+            groups.entry(part).or_default().push(oi);
+        }
+        let mut kept: Vec<usize> = Vec::with_capacity(groups.len());
+        for mut members in groups.into_values() {
+            members.sort_by(|&a, &b| {
+                let ca = raw_obs_decls[a]
+                    .cost
+                    .clone()
+                    .unwrap_or_else(|| BigInt::from(1));
+                let cb = raw_obs_decls[b]
+                    .cost
+                    .clone()
+                    .unwrap_or_else(|| BigInt::from(1));
+                ca.cmp(&cb).then(a.cmp(&b))
+            });
+            kept.push(members[0]);
+        }
+        kept.sort_unstable();
+        if kept.len() > max_obs_indices {
+            let reason = SilenceReason::ResourceLimitExceeded {
+                limit_name: "max_obs_indices".to_owned(),
+                limit: max_obs_indices as u64,
+                observed: kept.len() as u64,
+                detail: format!(
+                    "deduplicated candidate observation count {} (from {}) exceeds enumeration index limit ({max_obs_indices})",
+                    kept.len(),
+                    raw_obs_decls.len()
+                ),
+            };
+            checks.push(ApplicabilityCheck::failed(
+                "observation_indices_within_limit",
+                MathClause::G142G6,
+                reason.code(),
+            ));
+            return undetermined_obs(coeff_domain, point_domain, checks, provenance, reason);
+        }
+        if kept.len() > u64::BITS as usize {
+            let reason = SilenceReason::FiniteEnumerationOutOfScope {
+                detail: format!(
+                    "deduplicated candidate observation count {} exceeds 64-bit observation index mask",
+                    kept.len()
+                ),
+            };
+            checks.push(ApplicabilityCheck::failed(
+                "observation_indices_within_limit",
+                MathClause::G142G6,
+                reason.code(),
+            ));
+            return undetermined_obs(coeff_domain, point_domain, checks, provenance, reason);
+        }
+        checks.push(ApplicabilityCheck::passed(
+            "observation_indices_within_limit",
+            MathClause::G142G6,
+        ));
+        let decls: Vec<_> = kept.iter().map(|&oi| &raw_obs_decls[oi]).collect();
+        let mat: Vec<Vec<Vec<ScalarVal>>> = raw_obs_matrix
+            .into_iter()
+            .map(|row| kept.iter().map(|&oi| row[oi].clone()).collect())
+            .collect();
+        (decls, mat)
+    } else {
+        (raw_obs_decls.iter().collect(), raw_obs_matrix)
+    };
+    let m_obs = obs_decls.len();
 
     let mut chi_table: Vec<Vec<bool>> = vec![vec![false; c_list.len()]; u_list.len()];
     for (ui, u) in u_list.iter().enumerate() {

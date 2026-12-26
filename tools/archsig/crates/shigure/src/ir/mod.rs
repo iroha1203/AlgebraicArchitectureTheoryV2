@@ -216,9 +216,10 @@ pub use result::open_repair::{
     OpenRepairOutcomeDetail, PinningCounterexample, ScopeSharedRelationEntry,
 };
 pub use result::repair_obs::{
-    AdaptiveTreeNode, AdaptiveTreeResult, ConservationResult, IntegerRefutationPair,
-    IntegerSufficiencyResult, OverwriteComparisonEntry, OverwriteParetoResult, ParetoPointEntry,
-    RepairObsOutcomeDetail, ScopeConservationEntry, ScopeEvaluationEntry, WeightedMinimumEntry,
+    AdaptiveTreeNode, AdaptiveTreeResult, ConservationResult, EquivalentQueryGroup,
+    IntegerRefutationPair, IntegerSufficiencyResult, OverwriteComparisonEntry,
+    OverwriteParetoResult, ParetoPointEntry, RepairObsOutcomeDetail, ScopeConservationEntry,
+    ScopeEvaluationEntry, WeightedMinimumEntry,
 };
 pub use result::revision_multisource::{
     MultisourceOutcomeDetail, MultisourceTriageItem, RevisionOutcomeDetail, RevisionProbeResult,

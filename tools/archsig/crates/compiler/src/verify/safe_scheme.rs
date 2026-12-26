@@ -142,16 +142,55 @@ pub fn run_verify_safe_scheme(
         ));
     };
     let entity_qname = resolve_target_entity(ctx.ir, entity.as_deref())?;
-    let ops: Vec<&IrOperation> = ctx
-        .ir
-        .operation_system
-        .operations
-        .values()
-        .filter(|op| {
-            operation_targets_entity(op, &entity_qname)
-                && req.law_module.as_deref().is_none_or(|lm| op.module == lm)
-        })
-        .collect();
+    let ops: Vec<&IrOperation> = if req.ops.is_empty() {
+        ctx.ir
+            .operation_system
+            .operations
+            .values()
+            .filter(|op| {
+                operation_targets_entity(op, &entity_qname)
+                    && req.law_module.as_deref().is_none_or(|lm| op.module == lm)
+            })
+            .collect()
+    } else {
+        let mut selected: Vec<&IrOperation> = Vec::with_capacity(req.ops.len());
+        let mut seen_qnames: BTreeSet<&str> = BTreeSet::new();
+        for raw_op in &req.ops {
+            let (qname, op) = if let Some(lm) = req.law_module.as_deref() {
+                let scoped: BTreeMap<String, IrOperation> = ctx
+                    .ir
+                    .operation_system
+                    .operations
+                    .iter()
+                    .filter(|(_, o)| o.module == lm)
+                    .map(|(k, v)| (k.clone(), v.clone()))
+                    .collect();
+                let (resolved_q, _) = archsig_ir::resolve_named_decl(&scoped, raw_op, "operation")?;
+                let orig = &ctx.ir.operation_system.operations[resolved_q.as_str()];
+                (orig.qname.as_str(), orig)
+            } else {
+                let (resolved_q, orig) = archsig_ir::resolve_named_decl(
+                    &ctx.ir.operation_system.operations,
+                    raw_op,
+                    "operation",
+                )?;
+                (resolved_q.as_str(), orig)
+            };
+            if !operation_targets_entity(op, &entity_qname) {
+                return Err(IrError::usage(
+                    "invalid_operation",
+                    format!(
+                        "`--op {raw_op}` resolved to `{qname}`, which does not target entity `{entity_qname}`"
+                    ),
+                ));
+            }
+            if seen_qnames.insert(qname) {
+                selected.push(op);
+            }
+        }
+        selected.sort_by(|a, b| a.qname.cmp(&b.qname));
+        selected
+    };
     if ops.is_empty() {
         let mod_note = req
             .law_module
@@ -510,10 +549,17 @@ pub fn run_verify_safe_scheme(
         unobserved_slots,
     };
 
-    let inputs_doc = WireJson::obj([
+    let mut inputs_pairs = vec![
         ("snapshot", WireJson::Str(snap_id.to_owned())),
         ("entity", WireJson::Str(entity_qname.clone())),
-    ]);
+    ];
+    if !req.ops.is_empty() {
+        inputs_pairs.push((
+            "ops",
+            WireJson::Arr(ops.iter().map(|o| WireJson::Str(o.qname.clone())).collect()),
+        ));
+    }
+    let inputs_doc = WireJson::obj(inputs_pairs);
     let sh_out = match run_shigure_validated(ctx.ir, ctx.control, "safe_scheme_validation", || {
         validate_safe_scheme_task(spec)
     })

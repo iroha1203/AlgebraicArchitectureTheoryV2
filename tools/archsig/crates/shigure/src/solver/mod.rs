@@ -168,14 +168,16 @@ pub use lift::solve_lift_task;
 pub use migration_plan::solve_migration_plan_task;
 pub use multi_lift::solve_multi_lift_task;
 pub use multisource::solve_multisource_task;
-pub use observation::{solve_observation_task, solve_observation_task_with_pair_cap};
+pub use observation::{
+    solve_observation_task, solve_observation_task_dedup, solve_observation_task_with_pair_cap,
+};
 pub use occurrence::solve_occurrence_task;
 pub use open_repair::solve_open_repair_task;
 pub use partial_eval::{
     solve_open_domain_task, solve_partial_task, solve_quantifier_hierarchy_task,
 };
 pub use path::solve_path_task;
-pub use repair_obs::solve_repair_obs_task;
+pub use repair_obs::{solve_repair_obs_task, solve_repair_obs_task_with_max_strata};
 pub use revision::solve_revision_task;
 pub use robustness::solve_robustness_task;
 pub use safe_scheme::solve_safe_scheme_task;

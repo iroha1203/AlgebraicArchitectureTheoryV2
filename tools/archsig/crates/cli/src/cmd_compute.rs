@@ -121,6 +121,7 @@ pub(crate) fn run_verify(
         snapshot: opts.snapshot.clone(),
         law_module: opts.law_module.clone(),
         targets: opts.targets.clone(),
+        ops: opts.ops.clone(),
         bindings,
         on_handle: opts.on_handle.clone(),
         mode,
@@ -288,6 +289,15 @@ pub(crate) fn run_plan_obs(
         }
     }
 
+    let goal = match opts.goal.as_deref() {
+        Some(raw) => Some(archsig_compiler::PlanObsGoal::parse(raw)?),
+        None => None,
+    };
+    let mut observations = Vec::with_capacity(opts.observations.len());
+    for raw in &opts.observations {
+        observations.push(parse_kv_pair(raw, "--observe")?);
+    }
+
     let req = PlanObsRequest {
         mode,
         from_handle: opts.from_handle.clone(),
@@ -302,6 +312,10 @@ pub(crate) fn run_plan_obs(
         compare: opts.compare.clone(),
         check_minimality: opts.check_minimality,
         exposes: opts.exposes.clone(),
+        goal,
+        observations,
+        max_strata: opts.max_strata,
+        predict_words: opts.predict_words.clone(),
     };
     run_ir_compute("plan-obs", global, cwd, control, stderr, |_ir, cctx| {
         compile_and_run_plan_obs(cctx, &req)

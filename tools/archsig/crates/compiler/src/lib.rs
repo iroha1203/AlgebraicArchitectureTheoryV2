@@ -21,7 +21,7 @@ pub use diff::{
     stale_anchor_keys_from_lock_report, stale_anchors_from_lock_report,
 };
 pub use inv_support::DepAnalysisMode;
-pub use plan_obs::{PlanObsMode, PlanObsRequest, compile_and_run_plan_obs};
+pub use plan_obs::{PlanObsGoal, PlanObsMode, PlanObsRequest, compile_and_run_plan_obs};
 pub use shigure_bridge::CompileCtx;
 pub use solve::ariadne_cache::SubgraphCacheStats;
 pub use solve::ariadne_solve::{AriadneBenchRun, run_ariadne_optimize_scope_with_stats};

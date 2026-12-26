@@ -210,6 +210,7 @@ pub struct VerifyOpts {
     pub snapshot: Option<String>,
     pub law_module: Option<String>,
     pub targets: Vec<String>,
+    pub ops: Vec<String>,
     pub eval_view: Option<String>,
     pub bindings: Vec<String>,
     pub on_handle: Option<String>,
@@ -286,6 +287,10 @@ pub struct PlanObsOpts {
     pub check_minimality: bool,
     pub check_fibers: bool,
     pub exposes: Vec<String>,
+    pub goal: Option<String>,
+    pub observations: Vec<String>,
+    pub max_strata: Option<usize>,
+    pub predict_words: Vec<String>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -1065,6 +1070,7 @@ fn build_verify_opts(args: &[String]) -> IrResult<VerifyOpts> {
             "--on" => out.on_handle = Some(v.into_string()),
             "--all-words" => out.all_words = true,
             "--entity" => out.entity = Some(v.into_string()),
+            "--op" => push_csv(&mut out.ops, v.as_str()),
             "--param-val" => out.param_vals.push(v.into_string()),
             "--dual-probe" => out.dual_probe = true,
             "--closed-scope" => out.closed_scope = true,
@@ -1105,10 +1111,12 @@ fn build_verify_opts(args: &[String]) -> IrResult<VerifyOpts> {
             "`--expose` and `--change` on `archsig verify` require `--closed-scope`",
         ));
     }
-    if (out.entity.is_some() || !out.param_vals.is_empty() || out.dual_probe) && !out.all_words {
+    if (out.entity.is_some() || !out.ops.is_empty() || !out.param_vals.is_empty() || out.dual_probe)
+        && !out.all_words
+    {
         return Err(IrError::usage(
             "conflicting_flags",
-            "`--entity`, `--param-val`, and `--dual-probe` on `archsig verify` require `--all-words`",
+            "`--entity`, `--op`, `--param-val`, and `--dual-probe` on `archsig verify` require `--all-words`",
         ));
     }
     if out.on_handle.is_some() && (out.all_words || out.closed_scope) {
@@ -1439,6 +1447,35 @@ fn build_plan_obs_opts(args: &[String]) -> IrResult<PlanObsOpts> {
             "--check-minimality" => out.check_minimality = true,
             "--check-fibers" => out.check_fibers = true,
             "--expose" => push_csv(&mut out.exposes, v.as_str()),
+            "--goal" => {
+                let raw = v.into_string();
+                archsig_compiler::PlanObsGoal::parse(&raw)?;
+                out.goal = Some(raw);
+            }
+            "--observe" => push_csv_balanced(&mut out.observations, v.as_str()),
+            "--max-strata" => {
+                let raw = v.as_str();
+                let n: usize = raw.parse().map_err(|_| {
+                    IrError::usage(
+                        "invalid_flag_value",
+                        format!("`--max-strata` expects a positive integer >= 1, got `{raw}`"),
+                    )
+                })?;
+                if n == 0 {
+                    return Err(IrError::usage(
+                        "invalid_flag_value",
+                        "`--max-strata` must be >= 1",
+                    ));
+                }
+                out.max_strata = Some(n);
+            }
+            "--predict" => {
+                if v.as_str().trim().is_empty() {
+                    out.predict_words.push(String::new());
+                } else {
+                    push_csv_balanced(&mut out.predict_words, v.as_str());
+                }
+            }
             _ => unreachable!(),
         }
     }
@@ -1452,31 +1489,66 @@ fn build_plan_obs_opts(args: &[String]) -> IrResult<PlanObsOpts> {
             "`archsig plan-obs` accepts only one of --from, --interpretation, --from-trace, --check-fibers",
         ));
     }
-    if out.adaptive && out.interpretation.is_none() {
+    if out.adaptive && out.interpretation.is_none() && out.from_handle.is_none() {
         return Err(IrError::usage(
             "conflicting_flags",
-            "`--adaptive` on `archsig plan-obs` requires `--interpretation`",
+            "`--adaptive` on `archsig plan-obs` requires `--interpretation` or `--from`",
         ));
     }
-    if out.change.is_some() && (out.from_trace.is_some() || out.check_fibers) {
+    if out.max_strata.is_some() && out.interpretation.is_none() && out.from_handle.is_none() {
         return Err(IrError::usage(
             "conflicting_flags",
-            "`--change` on `archsig plan-obs` cannot be combined with `--from-trace` or `--check-fibers`",
+            "`--max-strata` on `archsig plan-obs` requires `--interpretation` or `--from`",
         ));
     }
-    if (!out.max_state_dims.is_empty() || out.compare.is_some() || out.check_minimality)
+    let goal_is_repair = out.goal.as_deref() == Some("repair");
+    if out.goal.is_some()
+        && !out.check_fibers
+        && out.interpretation.is_none()
+        && out.from_handle.is_none()
+    {
+        return Err(IrError::usage(
+            "conflicting_flags",
+            "`--goal` on `archsig plan-obs` requires `--check-fibers`, `--interpretation`, or `--from`",
+        ));
+    }
+    if goal_is_repair && out.change.is_none() && out.from_handle.is_none() {
+        return Err(IrError::usage(
+            "missing_change",
+            "`--goal repair` on `archsig plan-obs` requires `--change <ChangeQName>`",
+        ));
+    }
+    if !out.observations.is_empty() && out.interpretation.is_none() && out.from_handle.is_none() {
+        return Err(IrError::usage(
+            "conflicting_flags",
+            "`--observe` on `archsig plan-obs` requires `--interpretation` or `--from`",
+        ));
+    }
+    if out.change.is_some() && (out.from_trace.is_some() || (out.check_fibers && !goal_is_repair)) {
+        return Err(IrError::usage(
+            "conflicting_flags",
+            "`--change` on `archsig plan-obs` cannot be combined with `--from-trace`, and with `--check-fibers` requires `--goal repair`",
+        ));
+    }
+    if (!out.max_state_dims.is_empty()
+        || out.compare.is_some()
+        || out.check_minimality
+        || !out.predict_words.is_empty())
         && out.from_trace.is_none()
     {
         return Err(IrError::usage(
             "conflicting_flags",
-            "`--max-state-dim`, `--compare`, and `--check-minimality` require `--from-trace`",
+            "`--max-state-dim`, `--compare`, `--check-minimality`, and `--predict` require `--from-trace`",
         ));
     }
-    let allow_expose = out.check_fibers || (out.from_trace.is_some() && out.compare.is_some());
+    let allow_expose = out.check_fibers
+        || out.interpretation.is_some()
+        || out.from_handle.is_some()
+        || (out.from_trace.is_some() && out.compare.is_some());
     if !out.exposes.is_empty() && !allow_expose {
         return Err(IrError::usage(
             "conflicting_flags",
-            "`--expose` on `archsig plan-obs` requires `--check-fibers` or `--from-trace ... --compare ...`",
+            "`--expose` on `archsig plan-obs` requires `--check-fibers`, `--interpretation`, `--from`, or `--from-trace ... --compare ...`",
         ));
     }
     Ok(out)

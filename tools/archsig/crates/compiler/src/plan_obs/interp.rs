@@ -30,7 +30,8 @@ use archsig_shigure::ir::robustness::{
 };
 use archsig_shigure::ir::term::CoeffDomain;
 use archsig_shigure::solver::{
-    solve_chevalley_task, solve_observation_task, solve_repair_obs_task, solve_robustness_task,
+    solve_chevalley_task, solve_observation_task, solve_observation_task_dedup,
+    solve_repair_obs_task_with_max_strata, solve_robustness_task,
 };
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -251,7 +252,7 @@ fn prepare_interp_inputs<'a>(
         None => None,
     };
     let snap_id = req.snapshot.as_deref().unwrap_or(&interp.on_snapshot);
-    let inputs_doc = WireJson::obj([
+    let mut input_pairs = vec![
         ("interpretation", WireJson::Str(interp_id.to_owned())),
         ("snapshot", WireJson::Str(snap_id.to_owned())),
         ("adaptive", WireJson::Bool(req.adaptive)),
@@ -261,7 +262,14 @@ fn prepare_interp_inputs<'a>(
                 .as_ref()
                 .map_or(WireJson::Null, |c| WireJson::Str(c.clone())),
         ),
-    ]);
+    ];
+    if !req.targets.is_empty() {
+        input_pairs.push((
+            "targets",
+            WireJson::Arr(req.targets.iter().cloned().map(WireJson::Str).collect()),
+        ));
+    }
+    let inputs_doc = WireJson::obj(input_pairs);
     let ectx = InterpOutcomeCtx {
         compile: ctx,
         cache_key,
@@ -685,8 +693,13 @@ fn run_observation_stage(
         backends_used,
         || CheckedObservationTask::validate(obs_spec),
     )?;
-    let obs_out =
-        execute_shigure_task(ectx, backends_used, || solve_observation_task(&checked_obs))?;
+    let obs_out = execute_shigure_task(ectx, backends_used, || {
+        if req.adaptive {
+            solve_observation_task_dedup(&checked_obs)
+        } else {
+            solve_observation_task(&checked_obs)
+        }
+    })?;
 
     let mut findings = Vec::new();
     let mut candidates = Vec::new();
@@ -759,6 +772,7 @@ struct AdaptiveStageOut {
 
 fn run_adaptive_stage(
     prep: &PreparedInterp<'_>,
+    req: &PlanObsRequest,
     checked_obs: CheckedObservationTask,
     rob_stage: &mut RobustnessStageOut,
     findings: &mut Vec<Finding>,
@@ -788,7 +802,7 @@ fn run_adaptive_stage(
         || CheckedRepairObsTask::validate(rep_spec),
     )?;
     let ro = execute_shigure_task(ectx, &rob_stage.backends_used, || {
-        solve_repair_obs_task(&checked_rep)
+        solve_repair_obs_task_with_max_strata(&checked_rep, req.max_strata)
     })?;
     rob_stage.backends_used.push(BackendKind::RepairObs);
     rob_stage
@@ -847,6 +861,34 @@ fn run_adaptive_stage(
                     first_query
                         .as_ref()
                         .map_or(WireJson::Null, |q| WireJson::Str(q.clone())),
+                ),
+                ("query_count", WireJson::Nat(ad.query_count as u64)),
+                (
+                    "deduplicated_query_count",
+                    WireJson::Nat(ad.deduplicated_query_count as u64),
+                ),
+                (
+                    "equivalent_query_groups",
+                    WireJson::Arr(
+                        ad.equivalent_query_groups
+                            .iter()
+                            .map(|g| g.to_json())
+                            .collect(),
+                    ),
+                ),
+                (
+                    "pruned_constant_queries",
+                    WireJson::Arr(
+                        ad.pruned_constant_queries
+                            .iter()
+                            .cloned()
+                            .map(WireJson::Str)
+                            .collect(),
+                    ),
+                ),
+                (
+                    "pruned_dp_equivalent_queries",
+                    WireJson::Nat(ad.pruned_dp_equivalent_queries as u64),
                 ),
                 (
                     "tree",
@@ -934,6 +976,14 @@ pub(crate) fn run_plan_obs_interpretation(
     cache_key: &CommandCacheKey,
     canonical_args: &str,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    if req.goal.is_some() || !req.observations.is_empty() || !req.exposes.is_empty() {
+        return crate::plan_obs::observe::run_plan_obs_interp_goal_or_observe(
+            ctx,
+            req,
+            cache_key,
+            canonical_args,
+        );
+    }
     let prep = match prepare_interp_inputs(ctx, req, cache_key, canonical_args) {
         Ok(p) => p,
         Err(early) => return *early,
@@ -960,6 +1010,7 @@ pub(crate) fn run_plan_obs_interpretation(
     let adaptive_out = if req.adaptive {
         match run_adaptive_stage(
             &prep,
+            req,
             obs_stage.checked_obs,
             &mut rob_stage,
             &mut obs_stage.findings,

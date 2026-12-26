@@ -41,7 +41,7 @@ archmap ArchSigCrates using ArchSigArch {
 
   origin read_cli_modules observed via llm_candidate @ "crates/cli/src/lib.rs:1-18" note "archsig-cli module list without external runtime/parser/codegen";
 
-  origin read_cli_spec observed via llm_candidate @ "crates/cli/src/spec.rs:189-604" note "COMMAND_SPECS implementation defining 16 top-level CLI subcommands";
+  origin read_cli_spec observed via llm_candidate @ "crates/cli/src/spec.rs:189-609" note "COMMAND_SPECS implementation defining 16 top-level CLI subcommands";
 
   origin read_cli_dispatch observed via llm_candidate @ "crates/cli/src/lib.rs:33-160" note "run_cli_with_control routing normal responses through output::emit_result and early errors through render_standalone_error";
 
