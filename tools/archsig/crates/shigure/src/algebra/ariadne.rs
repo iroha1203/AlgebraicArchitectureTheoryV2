@@ -473,6 +473,10 @@ fn verify_section_and_kernel<C: RingCoeff>(
 }
 
 /// 葉パッチ集合と候補変数 $\mathsf E$ から決定論的最小次数合併木を構成する。
+///
+/// 変数ごとのアクティブ出現回数 `var_count` と非候補変数の隣接表 `non_cand_adj` を
+/// 増分更新することで、従来の $O(m^4)$ 全対比較・外部集合再構築を回避し、
+/// 疎なパッチグラフ上で準線形〜$O(m \log m)$ で決定論的な合併木を構築する。
 pub fn build_ariadne_merge_tree(
     leaf_public_vars: &[Vec<usize>],
     candidate_vars: &BTreeSet<usize>,
@@ -507,69 +511,185 @@ pub fn build_ariadne_merge_tree(
         };
     }
 
-    // アクティブ部分木一覧 `(node, exposed_vars)` を決定論的に対ごとに併合する。
-    let mut active: Vec<(AriadneMergeNode, BTreeSet<usize>)> = leaf_public_vars
-        .iter()
-        .enumerate()
-        .map(|(i, vs)| (AriadneMergeNode::Leaf(i), vs.iter().copied().collect()))
-        .collect();
+    // 安定ノード ID 付きのアクティブ部分木一覧・変数出現回数・非候補変数の隣接集合
+    let mut active: BTreeMap<usize, (AriadneMergeNode, BTreeSet<usize>, usize)> = BTreeMap::new();
+    let mut var_count: BTreeMap<usize, usize> = BTreeMap::new();
+    let mut non_cand_adj: BTreeMap<usize, BTreeSet<usize>> = BTreeMap::new();
 
+    for (i, vs) in leaf_public_vars.iter().enumerate() {
+        let vset: BTreeSet<usize> = vs.iter().copied().collect();
+        for &v in &vset {
+            *var_count.entry(v).or_insert(0) += 1;
+            if !candidate_vars.contains(&v) {
+                non_cand_adj.entry(v).or_default().insert(i);
+            }
+        }
+        active.insert(i, (AriadneMergeNode::Leaf(i), vset, 1));
+    }
+
+    let mut next_id = leaf_public_vars.len();
     let mut step = 0usize;
+    let mut candidate_pairs: BTreeSet<(usize, usize)> = BTreeSet::new();
+    const HIGH_DEGREE_SAMPLE: usize = 16;
+
     while active.len() > 1 {
-        let k = active.len();
-        let mut best_pair = (0usize, 1usize);
-        let mut best_score = (usize::MAX, usize::MAX);
-        for i in 0..k {
-            for j in (i + 1)..k {
-                let mut outside: BTreeSet<usize> = BTreeSet::new();
-                for (t, (_, vs)) in active.iter().enumerate() {
-                    if t != i && t != j {
-                        outside.extend(vs.iter().copied());
+        candidate_pairs.clear();
+
+        // Tier 1: 非候補変数（消去対象となり得る共有変数）を共有する隣接対を収集する。
+        for nodes in non_cand_adj.values() {
+            if nodes.len() < 2 {
+                continue;
+            }
+            if nodes.len() <= 24 {
+                let ids: Vec<usize> = nodes.iter().copied().collect();
+                for a in 0..ids.len() {
+                    for b in (a + 1)..ids.len() {
+                        candidate_pairs.insert((ids[a], ids[b]));
                     }
                 }
-                let union_ij: BTreeSet<usize> = active[i].1.union(&active[j].1).copied().collect();
-                let remaining_count = union_ij
+            } else {
+                let mut ranked: Vec<(usize, usize)> = nodes
                     .iter()
-                    .filter(|v| outside.contains(v) || candidate_vars.contains(v))
-                    .count();
-                let elim_count = union_ij.len() - remaining_count;
-                let shared_count = active[i].1.intersection(&active[j].1).count();
-                // 合併後残存変数数を最小化し、同率時は消去可能数・共有数を優先する。
-                let score = (remaining_count, usize::MAX - elim_count - shared_count);
-                if score < best_score {
-                    best_score = score;
-                    best_pair = (i, j);
+                    .map(|&nid| (active[&nid].1.len(), nid))
+                    .collect();
+                ranked.sort_unstable();
+                let take = ranked.len().min(HIGH_DEGREE_SAMPLE);
+                for a in 0..take {
+                    for b in (a + 1)..take {
+                        let (x, y) = if ranked[a].1 < ranked[b].1 {
+                            (ranked[a].1, ranked[b].1)
+                        } else {
+                            (ranked[b].1, ranked[a].1)
+                        };
+                        candidate_pairs.insert((x, y));
+                    }
                 }
             }
         }
-        let (ia, ib) = best_pair;
-        let right = active.remove(ib);
-        let left = active.remove(ia);
-        let mut outside: BTreeSet<usize> = BTreeSet::new();
-        for (_, vs) in &active {
-            outside.extend(vs.iter().copied());
+
+        // Tier 2: 非候補共有変数が無い場合（残存するのは候補変数のみ／非連結成分）は、
+        // 最小次数ノード群から決定論的に対を選ぶ。
+        if candidate_pairs.is_empty() {
+            let mut ranked: Vec<(usize, usize, usize)> = active
+                .iter()
+                .map(|(&nid, (_, vs, h))| (vs.len(), *h, nid))
+                .collect();
+            ranked.sort_unstable();
+            let take = ranked.len().min(HIGH_DEGREE_SAMPLE);
+            for a in 0..take {
+                for b in (a + 1)..take {
+                    let (x, y) = if ranked[a].2 < ranked[b].2 {
+                        (ranked[a].2, ranked[b].2)
+                    } else {
+                        (ranked[b].2, ranked[a].2)
+                    };
+                    candidate_pairs.insert((x, y));
+                }
+            }
         }
-        let union_ab: BTreeSet<usize> = left.1.union(&right.1).copied().collect();
+
+        let mut best_pair = (0usize, 0usize);
+        let mut best_score = (usize::MAX, usize::MAX, usize::MAX);
+        for &(ia, ib) in &candidate_pairs {
+            let (_, ref va, ha) = active[&ia];
+            let (_, ref vb, hb) = active[&ib];
+            let mut remaining_count = 0usize;
+            let mut elim_count = 0usize;
+            let mut shared_count = 0usize;
+            for &v in va {
+                let in_b = vb.contains(&v);
+                if in_b {
+                    shared_count += 1;
+                }
+                let in_pair = 1 + usize::from(in_b);
+                if !candidate_vars.contains(&v)
+                    && var_count.get(&v).copied().unwrap_or(0) == in_pair
+                {
+                    elim_count += 1;
+                } else {
+                    remaining_count += 1;
+                }
+            }
+            for &v in vb {
+                if va.contains(&v) {
+                    continue;
+                }
+                if !candidate_vars.contains(&v) && var_count.get(&v).copied().unwrap_or(0) == 1 {
+                    elim_count += 1;
+                } else {
+                    remaining_count += 1;
+                }
+            }
+            // 合併後残存変数数を最小化し、同率時は消去可能数・共有数を優先、さらに低い木高さを選ぶ。
+            let score = (
+                remaining_count,
+                usize::MAX - elim_count - shared_count,
+                ha.max(hb),
+            );
+            if score < best_score {
+                best_score = score;
+                best_pair = (ia, ib);
+            }
+        }
+
+        let (ia, ib) = best_pair;
+        let (left_node, left_vars, left_h) = active.remove(&ia).expect("ia present");
+        let (right_node, right_vars, right_h) = active.remove(&ib).expect("ib present");
+
+        // 消去・公開変数を O(|V_a| + |V_b|) で確定し、var_count / non_cand_adj を増分更新する。
+        let merged_id = next_id;
+        next_id += 1;
+
+        for &v in &left_vars {
+            if let Some(c) = var_count.get_mut(&v) {
+                *c -= 1;
+            }
+            if let Some(set) = non_cand_adj.get_mut(&v) {
+                set.remove(&ia);
+            }
+        }
+        for &v in &right_vars {
+            if let Some(c) = var_count.get_mut(&v) {
+                *c -= 1;
+            }
+            if let Some(set) = non_cand_adj.get_mut(&v) {
+                set.remove(&ib);
+            }
+        }
+
         let mut elim = Vec::new();
         let mut public_set = BTreeSet::new();
-        for v in union_ab {
-            if !outside.contains(&v) && !candidate_vars.contains(&v) {
+        for v in left_vars.union(&right_vars).copied() {
+            let outside_cnt = var_count.get(&v).copied().unwrap_or(0);
+            if outside_cnt == 0 && !candidate_vars.contains(&v) {
                 elim.push(v);
+                var_count.remove(&v);
+                non_cand_adj.remove(&v);
             } else {
                 public_set.insert(v);
             }
         }
+        for &v in &public_set {
+            *var_count.entry(v).or_insert(0) += 1;
+            if !candidate_vars.contains(&v) {
+                non_cand_adj.entry(v).or_default().insert(merged_id);
+            }
+        }
+
         let public_vars: Vec<usize> = public_set.iter().copied().collect();
         let merged_node = AriadneMergeNode::Merge {
             id: format!("merge_{step}"),
-            children: vec![left.0, right.0],
+            children: vec![left_node, right_node],
             eliminated_vars: elim,
             public_vars,
         };
-        active.push((merged_node, public_set));
+        active.insert(
+            merged_id,
+            (merged_node, public_set, left_h.max(right_h) + 1),
+        );
         step += 1;
     }
-    active.into_iter().next().expect("non-empty active").0
+    active.into_values().next().expect("non-empty active").0
 }
 
 trait BTreeDrainCompat<T> {

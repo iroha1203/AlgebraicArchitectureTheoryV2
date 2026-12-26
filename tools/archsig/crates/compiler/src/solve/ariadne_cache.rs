@@ -9,7 +9,8 @@ use archsig_ir::{
     IrError, SubgraphCacheKey, WireJson, WireJsonExt, load_subgraph_cache, save_subgraph_cache,
 };
 use archsig_shigure::algebra::ariadne::{
-    AriadneLocalSummary, AriadnePatchInput, eliminate_local_patch, synthesize_merge_children,
+    AriadneLocalSummary, AriadneMergeNode, AriadnePatchInput, build_ariadne_merge_tree,
+    eliminate_local_patch, synthesize_merge_children,
 };
 use archsig_shigure::algebra::poly::{AlgebraError, ExprBindings, Poly};
 use archsig_shigure::algebra::scalar::{FpElem, Rat};
@@ -17,6 +18,7 @@ use archsig_shigure::algebra::syzygy::FieldCoeff;
 use archsig_shigure::ir::term::{PolyExpr, ScalarLit};
 use archsig_shigure::limits::ShigureLimits;
 use num_bigint::BigInt;
+use std::collections::{BTreeMap, BTreeSet};
 use std::str::FromStr;
 
 /// 内部検証用の第 2 段部分グラフ DAG キャッシュ命中統計（出力封筒へは非露出）。
@@ -26,6 +28,8 @@ pub struct SubgraphCacheStats {
     pub leaf_misses: usize,
     pub merge_hits: usize,
     pub merge_misses: usize,
+    pub tree_hits: usize,
+    pub tree_misses: usize,
 }
 
 /// 第 2 段 DAG キャッシュ用係数シリアライズ補助トレイト（`Rat` / `FpElem` 共用）。
@@ -518,6 +522,287 @@ pub(crate) fn synthesize_merge_cached<C: AriadneCoeff>(
     Ok(computed)
 }
 
+fn encode_merge_node(node: &AriadneMergeNode, var_names: &[String]) -> WireJson {
+    match node {
+        AriadneMergeNode::Leaf(idx) => WireJson::obj([
+            ("kind", WireJson::Str("leaf".to_owned())),
+            ("leaf", WireJson::Nat(*idx as u64)),
+        ]),
+        AriadneMergeNode::Merge {
+            id,
+            children,
+            eliminated_vars,
+            public_vars,
+        } => WireJson::obj([
+            ("kind", WireJson::Str("merge".to_owned())),
+            ("id", WireJson::Str(id.clone())),
+            (
+                "children",
+                WireJson::Arr(
+                    children
+                        .iter()
+                        .map(|c| encode_merge_node(c, var_names))
+                        .collect(),
+                ),
+            ),
+            (
+                "eliminated",
+                WireJson::Arr(
+                    eliminated_vars
+                        .iter()
+                        .map(|&v| WireJson::Str(var_names[v].clone()))
+                        .collect(),
+                ),
+            ),
+            (
+                "public",
+                WireJson::Arr(
+                    public_vars
+                        .iter()
+                        .map(|&v| WireJson::Str(var_names[v].clone()))
+                        .collect(),
+                ),
+            ),
+        ]),
+    }
+}
+
+struct MergeTreeDecodeCtx<'a> {
+    leaf_count: usize,
+    name_to_idx: &'a BTreeMap<&'a str, usize>,
+    leaf_vars: &'a [BTreeSet<usize>],
+    total_var_leaf_count: &'a BTreeMap<usize, usize>,
+    candidate_set: &'a BTreeSet<usize>,
+    max_depth: usize,
+}
+
+type DecodedMergeSubtree = (AriadneMergeNode, BTreeSet<usize>, BTreeMap<usize, usize>);
+
+fn decode_merge_node_checked(
+    wire: &WireJson,
+    dctx: &MergeTreeDecodeCtx<'_>,
+    seen_leaves: &mut BTreeSet<usize>,
+    seen_eliminated: &mut BTreeSet<usize>,
+    depth: usize,
+) -> Option<DecodedMergeSubtree> {
+    if depth > dctx.max_depth {
+        return None;
+    }
+    let obj = wire.as_obj("AriadneMergeNode").ok()?;
+    match obj.get("kind")?.as_str("kind").ok()? {
+        "leaf" => {
+            let WireJson::Nat(idx_u64) = obj.get("leaf")? else {
+                return None;
+            };
+            let idx = *idx_u64 as usize;
+            if idx >= dctx.leaf_count || !seen_leaves.insert(idx) {
+                return None;
+            }
+            let counts: BTreeMap<usize, usize> =
+                dctx.leaf_vars[idx].iter().map(|&v| (v, 1usize)).collect();
+            Some((
+                AriadneMergeNode::Leaf(idx),
+                dctx.leaf_vars[idx].clone(),
+                counts,
+            ))
+        }
+        "merge" => {
+            let id = obj.get("id")?.as_str("id").ok()?.to_owned();
+            let ch_arr = obj.get("children")?.as_arr("children").ok()?;
+            if ch_arr.is_empty() {
+                return None;
+            }
+            let mut children = Vec::with_capacity(ch_arr.len());
+            let mut child_union = BTreeSet::new();
+            let mut subtree_counts: BTreeMap<usize, usize> = BTreeMap::new();
+            for cw in ch_arr {
+                let (cnode, cvars, ccounts) =
+                    decode_merge_node_checked(cw, dctx, seen_leaves, seen_eliminated, depth + 1)?;
+                children.push(cnode);
+                child_union.extend(cvars);
+                for (v, cnt) in ccounts {
+                    *subtree_counts.entry(v).or_insert(0) += cnt;
+                }
+            }
+            let dec_vars = |key: &str| -> Option<Vec<usize>> {
+                let arr = obj.get(key)?.as_arr(key).ok()?;
+                let mut out = Vec::with_capacity(arr.len());
+                let mut dedup = BTreeSet::new();
+                for item in arr {
+                    let s = item.as_str(key).ok()?;
+                    let vi = *dctx.name_to_idx.get(s)?;
+                    if !dedup.insert(vi) {
+                        return None;
+                    }
+                    out.push(vi);
+                }
+                Some(out)
+            };
+            let eliminated_vars = dec_vars("eliminated")?;
+            let public_vars = dec_vars("public")?;
+            let elim_set: BTreeSet<usize> = eliminated_vars.iter().copied().collect();
+            let pub_set: BTreeSet<usize> = public_vars.iter().copied().collect();
+            if elim_set.iter().any(|v| dctx.candidate_set.contains(v)) {
+                return None;
+            }
+            if !elim_set.is_disjoint(&pub_set) {
+                return None;
+            }
+            // 各消去変数は全葉の出現がこの部分木内に閉じ切っており、かつ木全体で 1 回のみ消去されること
+            for &v in &elim_set {
+                let sub_cnt = subtree_counts.get(&v).copied().unwrap_or(0);
+                let tot_cnt = dctx.total_var_leaf_count.get(&v).copied().unwrap_or(0);
+                if sub_cnt == 0 || sub_cnt != tot_cnt {
+                    return None;
+                }
+                if !seen_eliminated.insert(v) {
+                    return None;
+                }
+            }
+            let mut combined = elim_set;
+            combined.extend(pub_set.iter().copied());
+            if combined != child_union {
+                return None;
+            }
+            Some((
+                AriadneMergeNode::Merge {
+                    id,
+                    children,
+                    eliminated_vars,
+                    public_vars,
+                },
+                pub_set,
+                subtree_counts,
+            ))
+        }
+        _ => None,
+    }
+}
+
+fn decode_merge_tree_checked(
+    wire: &WireJson,
+    leaf_public_vars: &[Vec<usize>],
+    name_to_idx: &BTreeMap<&str, usize>,
+    candidate_set: &BTreeSet<usize>,
+) -> Option<AriadneMergeNode> {
+    let leaf_count = leaf_public_vars.len();
+    if leaf_count == 0 {
+        return None;
+    }
+    let leaf_vars: Vec<BTreeSet<usize>> = leaf_public_vars
+        .iter()
+        .map(|vs| vs.iter().copied().collect())
+        .collect();
+    let mut total_var_leaf_count: BTreeMap<usize, usize> = BTreeMap::new();
+    for lv in &leaf_vars {
+        for &v in lv {
+            *total_var_leaf_count.entry(v).or_insert(0) += 1;
+        }
+    }
+    let dctx = MergeTreeDecodeCtx {
+        leaf_count,
+        name_to_idx,
+        leaf_vars: &leaf_vars,
+        total_var_leaf_count: &total_var_leaf_count,
+        candidate_set,
+        max_depth: (leaf_count.saturating_add(16)).min(4096),
+    };
+    let mut seen_leaves = BTreeSet::new();
+    let mut seen_eliminated = BTreeSet::new();
+    let (node, root_pub, _) =
+        decode_merge_node_checked(wire, &dctx, &mut seen_leaves, &mut seen_eliminated, 0)?;
+    if seen_leaves.len() != leaf_count {
+        return None;
+    }
+    if root_pub.iter().any(|v| !candidate_set.contains(v)) {
+        return None;
+    }
+    Some(node)
+}
+
+/// 第 2 段キャッシュ付きアリアドネ合併木構築（`no_cache` 時は一切 I/O せず完全に同一木を返す）。
+pub(crate) fn build_merge_tree_cached<C: AriadneCoeff>(
+    ac: &AriadneCacheCtx<'_, C>,
+    leaf_public_vars: &[Vec<usize>],
+    candidate_set: &BTreeSet<usize>,
+    stats: &mut SubgraphCacheStats,
+) -> Result<AriadneMergeNode, AriadneCacheError> {
+    let &AriadneCacheCtx {
+        ctx,
+        var_names,
+        limits,
+        ..
+    } = ac;
+    let (false, Some(state_dir)) = (ctx.no_cache, ctx.state_dir) else {
+        stats.tree_misses += 1;
+        return Ok(build_ariadne_merge_tree(leaf_public_vars, candidate_set));
+    };
+
+    let leaves_wire: Vec<WireJson> = leaf_public_vars
+        .iter()
+        .map(|vs| {
+            let mut names: Vec<&str> = vs.iter().map(|&v| var_names[v].as_str()).collect();
+            names.sort_unstable();
+            names.dedup();
+            WireJson::Arr(
+                names
+                    .into_iter()
+                    .map(|s| WireJson::Str(s.to_owned()))
+                    .collect(),
+            )
+        })
+        .collect();
+    let mut cand_names: Vec<&str> = candidate_set
+        .iter()
+        .map(|&v| var_names[v].as_str())
+        .collect();
+    cand_names.sort_unstable();
+    let tree_wire = WireJson::obj([
+        ("leaves", WireJson::Arr(leaves_wire)),
+        (
+            "candidates",
+            WireJson::Arr(
+                cand_names
+                    .into_iter()
+                    .map(|s| WireJson::Str(s.to_owned()))
+                    .collect(),
+            ),
+        ),
+    ]);
+    let key = SubgraphCacheKey {
+        kind: "ariadne_tree".to_owned(),
+        subgraph_digest: sha256_digest(tree_wire.to_canonical_json_line().as_bytes()),
+        limits_digest: limits_digest(limits),
+        solver_version: COMPILER_BACKEND_VERSION.to_owned(),
+    };
+    let name_to_idx: BTreeMap<&str, usize> = var_names
+        .iter()
+        .enumerate()
+        .map(|(i, s)| (s.as_str(), i))
+        .collect();
+    match load_subgraph_cache(state_dir, &key) {
+        Ok(Some(payload)) => {
+            if let Some(decoded) =
+                decode_merge_tree_checked(&payload, leaf_public_vars, &name_to_idx, candidate_set)
+            {
+                stats.tree_hits += 1;
+                return Ok(decoded);
+            }
+        }
+        Ok(None) => {}
+        Err(e) if e.code == "symlink_rejected" => return Err(AriadneCacheError::Ir(e)),
+        Err(_) => {}
+    }
+    stats.tree_misses += 1;
+    let tree = build_ariadne_merge_tree(leaf_public_vars, candidate_set);
+    if let Err(e) = save_subgraph_cache(state_dir, &key, &encode_merge_node(&tree, var_names))
+        && e.code == "symlink_rejected"
+    {
+        return Err(AriadneCacheError::Ir(e));
+    }
+    Ok(tree)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -610,5 +895,177 @@ mod tests {
         };
         assert_eq!(s2.merge_hits, 1);
         assert_eq!(m2.patch_id, "merge_B");
+    }
+
+    #[test]
+    fn decode_merge_tree_checked_rejects_corrupted_trees() {
+        let var_names = vec!["v0".to_owned(), "v1".to_owned(), "vc".to_owned()];
+        let name_to_idx: BTreeMap<&str, usize> = var_names
+            .iter()
+            .enumerate()
+            .map(|(i, s)| (s.as_str(), i))
+            .collect();
+        let leaf_vars = vec![vec![0, 2], vec![0, 1], vec![1, 2]];
+        let cands: BTreeSet<usize> = [2].into_iter().collect();
+
+        // 1. 正常な木はエンコード→デコード往復に成功する
+        let good = build_ariadne_merge_tree(&leaf_vars, &cands);
+        let good_w = encode_merge_node(&good, &var_names);
+        assert!(decode_merge_tree_checked(&good_w, &leaf_vars, &name_to_idx, &cands).is_some());
+
+        // 2. 葉欠落（3 葉中 1 葉のみ）は拒否される
+        let partial_leaf = WireJson::obj([
+            ("kind", WireJson::Str("leaf".to_owned())),
+            ("leaf", WireJson::Nat(0)),
+        ]);
+        assert!(
+            decode_merge_tree_checked(&partial_leaf, &leaf_vars, &name_to_idx, &cands).is_none()
+        );
+
+        // 3. 葉重複は拒否される
+        let dup_leaf = WireJson::obj([
+            ("kind", WireJson::Str("merge".to_owned())),
+            ("id", WireJson::Str("m0".to_owned())),
+            (
+                "children",
+                WireJson::Arr(vec![
+                    WireJson::obj([
+                        ("kind", WireJson::Str("leaf".to_owned())),
+                        ("leaf", WireJson::Nat(0)),
+                    ]),
+                    WireJson::obj([
+                        ("kind", WireJson::Str("leaf".to_owned())),
+                        ("leaf", WireJson::Nat(0)),
+                    ]),
+                    WireJson::obj([
+                        ("kind", WireJson::Str("leaf".to_owned())),
+                        ("leaf", WireJson::Nat(1)),
+                    ]),
+                ]),
+            ),
+            (
+                "eliminated",
+                WireJson::Arr(vec![
+                    WireJson::Str("v0".to_owned()),
+                    WireJson::Str("v1".to_owned()),
+                ]),
+            ),
+            (
+                "public",
+                WireJson::Arr(vec![WireJson::Str("vc".to_owned())]),
+            ),
+        ]);
+        assert!(decode_merge_tree_checked(&dup_leaf, &leaf_vars, &name_to_idx, &cands).is_none());
+
+        // 4. 空の children を持つ merge は拒否される
+        let empty_merge = WireJson::obj([
+            ("kind", WireJson::Str("merge".to_owned())),
+            ("id", WireJson::Str("m0".to_owned())),
+            ("children", WireJson::Arr(Vec::new())),
+            ("eliminated", WireJson::Arr(Vec::new())),
+            ("public", WireJson::Arr(Vec::new())),
+        ]);
+        assert!(
+            decode_merge_tree_checked(&empty_merge, &leaf_vars, &name_to_idx, &cands).is_none()
+        );
+
+        // 5. 候補変数 vc を消去リストへ入れた不正木は拒否される
+        let elim_cand = WireJson::obj([
+            ("kind", WireJson::Str("merge".to_owned())),
+            ("id", WireJson::Str("m0".to_owned())),
+            (
+                "children",
+                WireJson::Arr(vec![
+                    WireJson::obj([
+                        ("kind", WireJson::Str("leaf".to_owned())),
+                        ("leaf", WireJson::Nat(0)),
+                    ]),
+                    WireJson::obj([
+                        ("kind", WireJson::Str("leaf".to_owned())),
+                        ("leaf", WireJson::Nat(1)),
+                    ]),
+                    WireJson::obj([
+                        ("kind", WireJson::Str("leaf".to_owned())),
+                        ("leaf", WireJson::Nat(2)),
+                    ]),
+                ]),
+            ),
+            (
+                "eliminated",
+                WireJson::Arr(vec![
+                    WireJson::Str("v0".to_owned()),
+                    WireJson::Str("v1".to_owned()),
+                    WireJson::Str("vc".to_owned()),
+                ]),
+            ),
+            ("public", WireJson::Arr(Vec::new())),
+        ]);
+        assert!(decode_merge_tree_checked(&elim_cand, &leaf_vars, &name_to_idx, &cands).is_none());
+
+        // 6. 共有非候補変数 v0 を他葉と合流する前に早期消去した破損木は拒否される（R2 Major-3）
+        let premature = WireJson::obj([
+            ("kind", WireJson::Str("merge".to_owned())),
+            ("id", WireJson::Str("m_root".to_owned())),
+            (
+                "children",
+                WireJson::Arr(vec![
+                    WireJson::obj([
+                        ("kind", WireJson::Str("merge".to_owned())),
+                        ("id", WireJson::Str("m_left".to_owned())),
+                        (
+                            "children",
+                            WireJson::Arr(vec![WireJson::obj([
+                                ("kind", WireJson::Str("leaf".to_owned())),
+                                ("leaf", WireJson::Nat(0)),
+                            ])]),
+                        ),
+                        (
+                            "eliminated",
+                            WireJson::Arr(vec![WireJson::Str("v0".to_owned())]),
+                        ),
+                        (
+                            "public",
+                            WireJson::Arr(vec![WireJson::Str("vc".to_owned())]),
+                        ),
+                    ]),
+                    WireJson::obj([
+                        ("kind", WireJson::Str("leaf".to_owned())),
+                        ("leaf", WireJson::Nat(1)),
+                    ]),
+                    WireJson::obj([
+                        ("kind", WireJson::Str("leaf".to_owned())),
+                        ("leaf", WireJson::Nat(2)),
+                    ]),
+                ]),
+            ),
+            (
+                "eliminated",
+                WireJson::Arr(vec![
+                    WireJson::Str("v0".to_owned()),
+                    WireJson::Str("v1".to_owned()),
+                ]),
+            ),
+            (
+                "public",
+                WireJson::Arr(vec![WireJson::Str("vc".to_owned())]),
+            ),
+        ]);
+        assert!(decode_merge_tree_checked(&premature, &leaf_vars, &name_to_idx, &cands).is_none());
+
+        // 7. 1 葉時に非候補変数 v0 を根へ残留させた破損木（生 Leaf(0)）は拒否される（R2 Major-3）
+        let one_leaf_vars = vec![vec![0, 2]];
+        let raw_leaf = WireJson::obj([
+            ("kind", WireJson::Str("leaf".to_owned())),
+            ("leaf", WireJson::Nat(0)),
+        ]);
+        assert!(
+            decode_merge_tree_checked(&raw_leaf, &one_leaf_vars, &name_to_idx, &cands).is_none()
+        );
+        // 正常な 1 葉マージ木（v0 を消去し vc のみ公開）は受理される
+        let good_one = build_ariadne_merge_tree(&one_leaf_vars, &cands);
+        let good_one_w = encode_merge_node(&good_one, &var_names);
+        assert!(
+            decode_merge_tree_checked(&good_one_w, &one_leaf_vars, &name_to_idx, &cands).is_some()
+        );
     }
 }

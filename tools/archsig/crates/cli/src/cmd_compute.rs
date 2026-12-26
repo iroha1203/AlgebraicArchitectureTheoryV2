@@ -139,12 +139,16 @@ pub(crate) fn run_solve(
     control: &Control,
     stderr: &mut String,
 ) -> CmdResult {
-    let change = opts.change.clone().ok_or_else(|| {
-        IrError::usage(
-            "missing_change",
-            "`archsig solve` requires `--change <ChangeQName>`",
-        )
-    })?;
+    let change = match (&opts.change, &opts.from_handle) {
+        (Some(c), _) => c.clone(),
+        (None, Some(_)) => String::new(),
+        (None, None) => {
+            return Err(IrError::usage(
+                "missing_change",
+                "`archsig solve` requires `--change <ChangeQName>` (or `--from <handle>`)",
+            ));
+        }
+    };
     let bindings = parse_bind_pairs(&opts.bindings)?;
     let mut req_dirs = BTreeMap::new();
     for rd in &opts.req_dirs {
@@ -154,6 +158,9 @@ pub(crate) fn run_solve(
     if opts.why_not.is_empty() {
         let req = SolveRequest::try_from(SolveRequestInput {
             change,
+            from_handle: opts.from_handle.clone(),
+            allow_scope: opts.allow_scope.clone(),
+            freeze_slots: opts.freeze_slots.clone(),
             snapshot: opts.snapshot.clone(),
             law_module: opts.law_module.clone(),
             targets: opts.targets.clone(),
@@ -187,6 +194,9 @@ pub(crate) fn run_solve(
     )?;
     let req = SolveRequest::try_from(SolveRequestInput {
         change,
+        from_handle: opts.from_handle.clone(),
+        allow_scope: opts.allow_scope.clone(),
+        freeze_slots: opts.freeze_slots.clone(),
         snapshot: opts.snapshot.clone(),
         law_module: opts.law_module.clone(),
         targets: opts.targets.clone(),

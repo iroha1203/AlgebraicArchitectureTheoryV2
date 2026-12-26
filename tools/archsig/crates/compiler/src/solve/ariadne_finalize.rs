@@ -9,7 +9,7 @@ use crate::solve::algebraic_finalize::{
     finalize_silence, handle_alg_error,
 };
 use crate::solve::ariadne_cache::{AriadneCacheError, AriadneCoeff};
-use crate::solve::ariadne_solve::{EdgeVarShift, PreparedAriadne};
+use crate::solve::ariadne_solve::{EdgeVarShift, EliminationStrategy, PreparedAriadne};
 use crate::solve::restore::restore_and_reeval_candidate;
 use archsig_eval::EvalError;
 use archsig_ir::{
@@ -67,10 +67,12 @@ where
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(super) fn finish_dual_scope_classification<C: AriadneCoeff>(
     dctx: &DomainDispatchCtx<'_>,
     prep: &PreparedAriadne<C>,
     tree_res: &AriadneTreeResult<C>,
+    strategy: EliminationStrategy,
     zero: &C,
     limits: &archsig_shigure::limits::ShigureLimits,
     from_optimize_scope: bool,
@@ -91,16 +93,31 @@ pub(super) fn finish_dual_scope_classification<C: AriadneCoeff>(
         Err(env_ev) => return Ok(env_ev),
     };
 
-    let cert_json = ariadne_cert_json(prep, tree_res, Some(&cls));
-    let mut certs = BTreeMap::new();
-    certs.insert("ariadne".to_owned(), cert_json);
-
     let mut backends = vec![BackendKind::ShigureSolve, BackendKind::Preservation];
     if from_optimize_scope {
         backends.push(BackendKind::RepairObs);
     }
 
     if cls.globally_infeasible || cls.minimal_scopes.is_empty() {
+        let mut cert_json = ariadne_cert_json(prep, tree_res, strategy, Some(&cls));
+        if let WireJson::Obj(ref mut a_obj) = cert_json
+            && let Some(reuse_w) = crate::solve::reuse::build_ariadne_reusable_structure(
+                crate::solve::reuse::AriadneReuseBuildArgs {
+                    ctx: dctx.ctx,
+                    prob: dctx.prob,
+                    prep,
+                    req: dctx.req,
+                    var_order: dctx.var_order,
+                    zero,
+                    minimal_scope_witnesses: &[],
+                },
+            )
+        {
+            a_obj.insert("reusable_scope_structure".to_owned(), reuse_w);
+        }
+        let mut certs = BTreeMap::new();
+        certs.insert("ariadne".to_owned(), cert_json);
+
         let mut ew_fields = vec![
             ("kind", WireJson::Str("ariadne_dual_infeasible".to_owned())),
             ("cokernel_dim", WireJson::Nat(cls.cokernel_dim as u64)),
@@ -136,10 +153,8 @@ pub(super) fn finish_dual_scope_classification<C: AriadneCoeff>(
     }
 
     let mut cands = Vec::with_capacity(cls.minimal_scopes.len());
+    let mut minimal_scope_witnesses = Vec::with_capacity(cls.minimal_scopes.len());
     for (idx, sc) in cls.minimal_scopes.iter().enumerate() {
-        if idx >= dctx.max_cands && !from_optimize_scope {
-            break;
-        }
         let unshifted = unshift_solution(&sc.global_solution, &prep.shifts);
         let pmap: BTreeMap<String, ScalarLit> = prep
             .var_names
@@ -168,40 +183,73 @@ pub(super) fn finish_dual_scope_classification<C: AriadneCoeff>(
                 inputs_doc: dctx.inputs_doc.clone(),
             });
         }
-        let mut entry = restored.entry;
-        if from_optimize_scope {
-            let scope_edges: Vec<WireJson> = sc
-                .scope_edges
-                .iter()
-                .map(|&ei| WireJson::Str(prep.candidate_labels[ei].clone()))
-                .collect();
-            let scope_id = if sc.scope_edges.is_empty() {
-                "scope_empty".to_owned()
-            } else {
-                let parts: Vec<&str> = sc
-                    .scope_edges
-                    .iter()
-                    .map(|&ei| prep.candidate_labels[ei].as_str())
-                    .collect();
-                format!("ariadne_min_{idx}:{}", parts.join("+"))
-            };
-            let WireJson::Obj(ref mut obj) = entry.payload else {
-                unreachable!("restore_and_reeval_candidate emits Obj");
-            };
+        let scope_edges_vec: Vec<String> = sc
+            .scope_edges
+            .iter()
+            .map(|&ei| prep.candidate_labels[ei].clone())
+            .collect();
+        let scope_edges_wire: Vec<WireJson> =
+            scope_edges_vec.iter().cloned().map(WireJson::Str).collect();
+        let scope_id = if scope_edges_vec.is_empty() {
+            "scope_empty".to_owned()
+        } else {
+            format!("ariadne_min_{idx}:{}", scope_edges_vec.join("+"))
+        };
+
+        let mut scoped_entry = restored.entry.clone();
+        if let WireJson::Obj(ref mut obj) = scoped_entry.payload {
             obj.insert("scope_id".to_owned(), WireJson::Str(scope_id.clone()));
-            obj.insert("edges".to_owned(), WireJson::Arr(scope_edges));
+            obj.insert("edges".to_owned(), WireJson::Arr(scope_edges_wire.clone()));
             obj.insert(
                 "scope_cost".to_owned(),
-                WireJson::Str(entry.cost.clone().unwrap_or_else(|| "0".to_owned())),
-            );
-            entry.label = format!(
-                "{} (cost={})",
-                scope_id,
-                entry.cost.as_deref().unwrap_or("0")
+                WireJson::Str(scoped_entry.cost.clone().unwrap_or_else(|| "0".to_owned())),
             );
         }
-        cands.push(entry);
+        scoped_entry.label = format!(
+            "{} (cost={})",
+            scope_id,
+            scoped_entry.cost.as_deref().unwrap_or("0")
+        );
+
+        minimal_scope_witnesses.push(WireJson::obj([
+            ("edges", WireJson::Arr(scope_edges_wire)),
+            ("scope_id", WireJson::Str(scope_id)),
+            ("label", WireJson::Str(scoped_entry.label.clone())),
+            (
+                "cost",
+                scoped_entry
+                    .cost
+                    .as_ref()
+                    .map_or(WireJson::Null, |c| WireJson::Str(c.clone())),
+            ),
+            ("payload", scoped_entry.payload.clone()),
+        ]));
+
+        if from_optimize_scope {
+            cands.push(scoped_entry);
+        } else if idx < dctx.max_cands {
+            cands.push(restored.entry);
+        }
     }
+
+    let mut cert_json = ariadne_cert_json(prep, tree_res, strategy, Some(&cls));
+    if let WireJson::Obj(ref mut a_obj) = cert_json
+        && let Some(reuse_w) = crate::solve::reuse::build_ariadne_reusable_structure(
+            crate::solve::reuse::AriadneReuseBuildArgs {
+                ctx: dctx.ctx,
+                prob: dctx.prob,
+                prep,
+                req: dctx.req,
+                var_order: dctx.var_order,
+                zero,
+                minimal_scope_witnesses: &minimal_scope_witnesses,
+            },
+        )
+    {
+        a_obj.insert("reusable_scope_structure".to_owned(), reuse_w);
+    }
+    let mut certs = BTreeMap::new();
+    certs.insert("ariadne".to_owned(), cert_json);
 
     let next_actions = if cands.len() > 1 {
         vec![NextAction::AskHuman {
@@ -292,6 +340,7 @@ pub(super) fn finish_plain_ariadne_solve<C: AriadneCoeff>(
     dctx: &DomainDispatchCtx<'_>,
     prep: &PreparedAriadne<C>,
     tree_res: &AriadneTreeResult<C>,
+    strategy: EliminationStrategy,
     zero: &C,
     _limits: &archsig_shigure::limits::ShigureLimits,
     eqs_q_diag: &[Poly<Rat>],
@@ -299,7 +348,7 @@ pub(super) fn finish_plain_ariadne_solve<C: AriadneCoeff>(
     let mut certs = BTreeMap::new();
     certs.insert(
         "ariadne".to_owned(),
-        ariadne_cert_json(prep, tree_res, None),
+        ariadne_cert_json(prep, tree_res, strategy, None),
     );
     if tree_res.root_inconsistent {
         certs.insert(
@@ -541,6 +590,7 @@ fn unshift_solution<C: RingCoeff>(sol: &[C], shifts: &[EdgeVarShift<C>]) -> Vec<
 pub(super) fn ariadne_cert_json<C: AriadneCoeff>(
     prep: &PreparedAriadne<C>,
     tree_res: &AriadneTreeResult<C>,
+    strategy: EliminationStrategy,
     cls: Option<&AriadneDualClassification<C>>,
 ) -> WireJson {
     let eliminated_total: usize = tree_res
@@ -553,6 +603,10 @@ pub(super) fn ariadne_cert_json<C: AriadneCoeff>(
             .iter()
             .map(|s| s.internal_vars.len())
             .sum::<usize>();
+    let strategy_tag = match strategy {
+        EliminationStrategy::LocalTree => "local_tree",
+        EliminationStrategy::GlobalDirect => "global_direct",
+    };
     let mut fields = vec![
         (
             "clauses",
@@ -572,6 +626,10 @@ pub(super) fn ariadne_cert_json<C: AriadneCoeff>(
         (
             "algorithm",
             WireJson::Str("ariadne_local_elimination".to_owned()),
+        ),
+        (
+            "elimination_strategy",
+            WireJson::Str(strategy_tag.to_owned()),
         ),
     ];
     if let Some(c) = cls {

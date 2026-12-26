@@ -2929,6 +2929,7 @@ archmap M using S {
                 rational_relax: false,
                 max_candidates: None,
             },
+            ..crate::solve::SolveRequest::default()
         };
         let (env_ok, _) = crate::solve::compile_and_run_solve(&ctx, &req_ok).unwrap();
         assert_eq!(
@@ -2948,6 +2949,7 @@ archmap M using S {
                 rational_relax: false,
                 max_candidates: None,
             },
+            ..crate::solve::SolveRequest::default()
         };
         let (env_unsat, _) = crate::solve::compile_and_run_solve(&ctx, &req_unsat).unwrap();
         assert_eq!(

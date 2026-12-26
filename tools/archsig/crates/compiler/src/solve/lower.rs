@@ -1039,7 +1039,7 @@ fn lower_solve_problem_with_scope(
     })))
 }
 
-fn resolve_active_targets<'a>(
+pub(crate) fn resolve_active_targets<'a>(
     ir: &'a UnifiedIr,
     ch: &IrChange,
     explicit: &[String],
