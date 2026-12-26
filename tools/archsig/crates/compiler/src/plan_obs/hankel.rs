@@ -1218,7 +1218,8 @@ fn parse_predict_words(
         };
 
         let mut fwd_ops = Vec::with_capacity(raw_tokens.len());
-        let mut inferred_sort: Option<String> = explicit_sort.clone();
+        let mut initial_sort: Option<String> = explicit_sort.clone();
+        let mut cur_sort: Option<String> = explicit_sort.clone();
         for tok in raw_tokens {
             if tok.is_empty() {
                 return Err(IrError::usage(
@@ -1227,22 +1228,23 @@ fn parse_predict_words(
                 ));
             }
             let op_spec = resolve_op(tok)?;
-            if let Some(ref cur_sort) = inferred_sort {
-                if cur_sort != &op_spec.src {
+            if let Some(ref cur) = cur_sort {
+                if cur != &op_spec.src {
                     return Err(IrError::usage(
                         "invalid_flag_value",
                         format!(
                             "`--predict` word `{raw}` mixes incompatible sort `{}` with operation `{}` (src `{}`)",
-                            cur_sort, op_spec.name, op_spec.src
+                            cur, op_spec.name, op_spec.src
                         ),
                     ));
                 }
             } else {
-                inferred_sort = Some(op_spec.src.clone());
+                initial_sort = Some(op_spec.src.clone());
             }
+            cur_sort = Some(op_spec.dst.clone());
             fwd_ops.push(op_spec.name.clone());
         }
-        let sort = match inferred_sort {
+        let sort = match initial_sort {
             Some(s) => s,
             None => {
                 if spec.sorts.len() == 1 {

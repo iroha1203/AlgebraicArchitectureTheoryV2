@@ -512,6 +512,27 @@ pub(crate) fn run_plan_obs_interp_goal_or_observe(
     let mut candidates_out = Vec::new();
     let mut next_actions = Vec::new();
 
+    // M2: 明示 `--expose` がある場合は早期リターンより前に厳密検証する（不正・ガード付き `--expose` のバイパス防止）。
+    let prevalidated_conditions = if !req.exposes.is_empty() {
+        match build_interp_conditions(ctx, snap_id, snap, &remaining_candidates, &req.exposes) {
+            Ok(c) => Some(c),
+            Err(stop) => {
+                return handle_goal_stop(
+                    ctx,
+                    cache_key,
+                    canonical_args,
+                    snap_id,
+                    backends_used,
+                    ProofScopeKind::ExactAlgebraicModel,
+                    inputs_doc,
+                    stop,
+                );
+            }
+        }
+    } else {
+        None
+    };
+
     // 4a. すでに残存ファイバー上で目標が確定している場合（追加観測 0 手で完了）。
     // `--goal repair` なら共通最小修復を復号＋独立再評価し、`verify --on <handle>#0` 直結ハンドルを出力（B4）。
     if goal_decided_now && (!req.observations.is_empty() || req.exposes.is_empty()) {
@@ -671,22 +692,26 @@ pub(crate) fn run_plan_obs_interp_goal_or_observe(
     }
 
     // 4b. 候補観測条件を構築し、残存ファイバー上で各条件（個別＋結合）を比較評価する（B1・B2）。
-    let conditions =
-        match build_interp_conditions(ctx, snap_id, snap, &remaining_candidates, &req.exposes) {
-            Ok(c) => c,
-            Err(stop) => {
-                return handle_goal_stop(
-                    ctx,
-                    cache_key,
-                    canonical_args,
-                    snap_id,
-                    vec![BackendKind::RepairObs, BackendKind::BasicEval],
-                    ProofScopeKind::ExactAlgebraicModel,
-                    inputs_doc,
-                    stop,
-                );
+    let conditions = match prevalidated_conditions {
+        Some(c) => c,
+        None => {
+            match build_interp_conditions(ctx, snap_id, snap, &remaining_candidates, &req.exposes) {
+                Ok(c) => c,
+                Err(stop) => {
+                    return handle_goal_stop(
+                        ctx,
+                        cache_key,
+                        canonical_args,
+                        snap_id,
+                        vec![BackendKind::RepairObs, BackendKind::BasicEval],
+                        ProofScopeKind::ExactAlgebraicModel,
+                        inputs_doc,
+                        stop,
+                    );
+                }
             }
-        };
+        }
+    };
     let (reports, cond_missing) = match evaluate_conditions_for_goal(
         ctx,
         snap_id,
@@ -1218,8 +1243,7 @@ fn filter_candidates_by_observations(
         Vec::with_capacity(observations.len());
 
     for (raw_key, raw_val) in observations {
-        let (cond, val_ty) = resolve_observe_key(ctx, snap_id, snap, raw_key, &field_costs)
-            .map_err(GoalEvalStop::Fatal)?;
+        let (cond, val_ty) = resolve_observe_key(ctx, snap_id, snap, raw_key, &field_costs)?;
         let expected_val =
             parse_typed_literal(ctx.ir, &val_ty, raw_val).map_err(GoalEvalStop::Fatal)?;
         resolved_obs.push((cond, expected_val));
@@ -1261,26 +1285,78 @@ fn filter_candidates_by_observations(
     Ok((kept, missing_slots))
 }
 
+fn validate_observe_decl_subject(
+    snap: &IrSnapshot,
+    snap_id: &str,
+    sid: &str,
+    params: &[(String, ResolvedType)],
+    decl_qname: &str,
+    decl_kind: &str,
+) -> Result<(), GoalEvalStop> {
+    if params.len() != 1 {
+        return Err(GoalEvalStop::Fatal(IrError::usage(
+            "invalid_observer_arity",
+            format!(
+                "`--observe` {decl_kind} `{decl_qname}` must take 1 entity parameter (got {})",
+                params.len()
+            ),
+        )));
+    }
+    let Some(expected_tq) = resolve_entity_type_name(&params[0].1) else {
+        return Err(GoalEvalStop::Fatal(IrError::usage(
+            "invalid_observer_arity",
+            format!("`--observe` {decl_kind} `{decl_qname}` parameter must be an entity type"),
+        )));
+    };
+    let Some(subj) = snap.subjects.get(sid) else {
+        return Err(GoalEvalStop::Fatal(IrError::usage(
+            "unknown_observe_slot",
+            format!("`--observe` subject `{sid}` not found in snapshot `{snap_id}`"),
+        )));
+    };
+    if !type_qname_matches(&subj.type_qname, expected_tq) {
+        return Err(GoalEvalStop::Fatal(IrError::usage(
+            "observer_type_mismatch",
+            format!(
+                "`--observe` {decl_kind} `{decl_qname}` expects entity `{expected_tq}`, but subject `{sid}` has type `{}`",
+                subj.type_qname
+            ),
+        )));
+    }
+    Ok(())
+}
+
+fn reject_guarded_expose_for_observe(ex: &archsig_ir::model::IrExpose) -> Result<(), GoalEvalStop> {
+    if ex.when_expr.is_some() {
+        return Err(GoalEvalStop::Undetermined {
+            code: UndeterminedCode::ApplicabilityConditionNotMet,
+            detail: format!(
+                "expose `{}` has a `when` guard; guarded expose is outside `--observe` fiber narrowing",
+                ex.qname
+            ),
+            missing_slots: BTreeSet::new(),
+            limit_info: None,
+        });
+    }
+    Ok(())
+}
+
 fn resolve_observe_key<'a>(
     ctx: &'a CompileCtx<'_>,
     snap_id: &str,
     snap: &IrSnapshot,
     raw_key: &str,
     field_costs: &crate::shigure_bridge::FieldObserveCosts,
-) -> IrResult<(GoalCondition<'a>, ResolvedType)> {
+) -> Result<(GoalCondition<'a>, ResolvedType), GoalEvalStop> {
     let key = raw_key.trim();
 
     // 1. `view:<ViewQName>:<subject>` 形式（`plan-obs --adaptive` のクエリ ID をそのまま受理）。
     if let Some(rest) = key.strip_prefix("view:")
         && let Some((vname, sid)) = rest.rsplit_once(':')
     {
-        let (_, view) = resolve_named_decl(&ctx.ir.visibility_cover.views, vname, "view")?;
-        if !snap.subjects.contains_key(sid) {
-            return Err(IrError::usage(
-                "unknown_observe_slot",
-                format!("`--observe` subject `{sid}` not found in snapshot `{snap_id}`"),
-            ));
-        }
+        let (_, view) = resolve_named_decl(&ctx.ir.visibility_cover.views, vname, "view")
+            .map_err(GoalEvalStop::Fatal)?;
+        validate_observe_decl_subject(snap, snap_id, sid, &view.params, &view.qname, "view")?;
         let ty = view.ret_ty.clone();
         return Ok((
             GoalCondition {
@@ -1314,13 +1390,13 @@ fn resolve_observe_key<'a>(
                     .map(|f| f.ty.clone())
             })
             .ok_or_else(|| {
-                IrError::usage(
+                GoalEvalStop::Fatal(IrError::usage(
                     "unknown_observe_slot",
                     format!(
                         "`--observe` field `{fld}` does not exist on subject `{sid}` (entity `{}`)",
                         subj.type_qname
                     ),
-                )
+                ))
             })?;
         return Ok((
             GoalCondition {
@@ -1341,6 +1417,7 @@ fn resolve_observe_key<'a>(
     {
         if let Ok((_, view)) = resolve_named_decl(&ctx.ir.visibility_cover.views, decl_name, "view")
         {
+            validate_observe_decl_subject(snap, snap_id, sid, &view.params, &view.qname, "view")?;
             let ty = view.ret_ty.clone();
             return Ok((
                 GoalCondition {
@@ -1357,6 +1434,8 @@ fn resolve_observe_key<'a>(
         if let Ok((_, ex)) =
             resolve_named_decl(&ctx.ir.visibility_cover.exposes, decl_name, "expose")
         {
+            validate_observe_decl_subject(snap, snap_id, sid, &ex.params, &ex.qname, "expose")?;
+            reject_guarded_expose_for_observe(ex)?;
             let ty = expose_reads_type(ex);
             return Ok((
                 GoalCondition {
@@ -1374,11 +1453,19 @@ fn resolve_observe_key<'a>(
 
     // 4. 単一対象主体に一意対応する `view` / `expose`。
     if let Ok((_, view)) = resolve_named_decl(&ctx.ir.visibility_cover.views, key, "view") {
-        let sid = resolve_unique_matching_subject(
-            snap,
-            view.params.first().map(|(_, t)| t),
-            &view.qname,
-        )?;
+        if view.params.len() != 1 {
+            return Err(GoalEvalStop::Fatal(IrError::usage(
+                "invalid_observer_arity",
+                format!(
+                    "`--observe` view `{}` must take 1 entity parameter (got {})",
+                    view.qname,
+                    view.params.len()
+                ),
+            )));
+        }
+        let sid =
+            resolve_unique_matching_subject(snap, view.params.first().map(|(_, t)| t), &view.qname)
+                .map_err(GoalEvalStop::Fatal)?;
         let ty = view.ret_ty.clone();
         return Ok((
             GoalCondition {
@@ -1393,8 +1480,20 @@ fn resolve_observe_key<'a>(
         ));
     }
     if let Ok((_, ex)) = resolve_named_decl(&ctx.ir.visibility_cover.exposes, key, "expose") {
+        if ex.params.len() != 1 {
+            return Err(GoalEvalStop::Fatal(IrError::usage(
+                "invalid_observer_arity",
+                format!(
+                    "`--observe` expose `{}` must take 1 entity parameter (got {})",
+                    ex.qname,
+                    ex.params.len()
+                ),
+            )));
+        }
+        reject_guarded_expose_for_observe(ex)?;
         let sid =
-            resolve_unique_matching_subject(snap, ex.params.first().map(|(_, t)| t), &ex.qname)?;
+            resolve_unique_matching_subject(snap, ex.params.first().map(|(_, t)| t), &ex.qname)
+                .map_err(GoalEvalStop::Fatal)?;
         let ty = expose_reads_type(ex);
         return Ok((
             GoalCondition {
@@ -1409,12 +1508,12 @@ fn resolve_observe_key<'a>(
         ));
     }
 
-    Err(IrError::usage(
+    Err(GoalEvalStop::Fatal(IrError::usage(
         "unknown_observe_slot",
         format!(
             "`--observe` key `{raw_key}` did not match any `subject.field`, `view`, or `expose` in snapshot `{snap_id}`"
         ),
-    ))
+    )))
 }
 
 fn resolve_unique_matching_subject(

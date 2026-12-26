@@ -1070,6 +1070,69 @@ archmap GuardM using GuardS {
         );
         assert_eq!(parse_env(&guarded)?.verdict, Verdict::Undetermined);
 
+        // R2 M1: --observe on guarded expose MUST fail-closed with ApplicabilityConditionNotMet (exit 2), NOT false Established!
+        let obs_guarded = cli(
+            &ws,
+            &[
+                "plan-obs",
+                "--interpretation",
+                "hyp",
+                "--goal",
+                "detect",
+                "--observe",
+                "guarded_ex=0",
+                "--no-cache",
+            ],
+        );
+        assert_eq!(
+            obs_guarded.exit_code, 2,
+            "R2 M1: --observe on guarded expose must exit 2: stdout={}",
+            obs_guarded.stdout
+        );
+        assert_eq!(parse_env(&obs_guarded)?.verdict, Verdict::Undetermined);
+
+        // R2 M2: goal_decided_now && !observations.is_empty() MUST NOT bypass --expose validation!
+        let bypass_unknown = cli(
+            &ws,
+            &[
+                "plan-obs",
+                "--interpretation",
+                "hyp",
+                "--goal",
+                "detect",
+                "--observe",
+                "obs_f=1",
+                "--expose",
+                "nonexistent.f",
+                "--no-cache",
+            ],
+        );
+        assert_eq!(
+            bypass_unknown.exit_code, 64,
+            "R2 M2: invalid --expose with deciding --observe must exit 64: stdout={}",
+            bypass_unknown.stdout
+        );
+        let bypass_guarded = cli(
+            &ws,
+            &[
+                "plan-obs",
+                "--interpretation",
+                "hyp",
+                "--goal",
+                "detect",
+                "--observe",
+                "obs_f=1",
+                "--expose",
+                "guarded_ex",
+                "--no-cache",
+            ],
+        );
+        assert_eq!(
+            bypass_guarded.exit_code, 2,
+            "R2 M2: guarded --expose with deciding --observe must exit 2: stdout={}",
+            bypass_guarded.stdout
+        );
+
         // Produce common_minimal_repair handle on hyp after observing obs_f=1
         let rep = cli(
             &ws,
@@ -1111,10 +1174,6 @@ archmap GuardM using GuardS {
         );
 
         // m3(1): mutate law -> --from <h_rep> --observe must fail with stale_handle (exit 65)
-        ws.write(
-            "laws/l.law",
-            &format!("{law}\n// comment change to alter ir_digest? add harmless view\n"),
-        )?;
         let law_mut =
             format!("{law}\nlaw ExtraL using GuardS {{ view extra_v(a: BoxA): Z = a.f; }}\n");
         ws.write("laws/l.law", &law_mut)?;
@@ -1125,6 +1184,91 @@ archmap GuardM using GuardS {
             stale.stdout
         );
         assert!(stale.stdout.contains("stale_handle"));
+    }
+
+    // 2b. R2 M3: change(w: Wallet, flag: Bool) with scalar param on --check-fibers --goal repair
+    //            MUST bind `w` properly and REFUTE a collapsed non-separating probe (no false Established!)
+    {
+        let ws = TempWs::new("r2_m3_scalar_param_change")?;
+        let schema = r#"
+schema ScalarChS version 1 {
+  entity Wallet "wallet" {
+    fa: Z "fault";
+    fix_a: Z "repair";
+  }
+}
+"#;
+        let law = r#"
+law ScalarChL using ScalarChS {
+  invariant required ok_a(x: Wallet) { x.fa == x.fix_a }
+  view const_probe(y: Wallet): Z observe_cost 1 = 0;
+  view sep_probe(y: Wallet): Z observe_cost 2 = y.fa;
+  change repair_w(w: Wallet, flag: Bool) {
+    allow w.fix_a = if flag then 1 else 0 cost 1;
+  }
+}
+"#;
+        let map = r#"
+archmap ScalarChM using ScalarChS {
+  origin o0 observed via static_analysis @ "src/w.rs:1-4";
+  snapshot s_multi by o0 {
+    subject w_ok:  Wallet { fa = 0; fix_a = 0; }
+    subject w_bad: Wallet { fa = 1; fix_a = 0; }
+  }
+}
+"#;
+        ws.setup_ws(schema, law, map)?;
+        // const_probe collapses w_ok (needs fix_a=0) and w_bad (needs fix_a=1) into 1 fiber -> MUST Refute (exit 1)!
+        let refuted = cli(
+            &ws,
+            &[
+                "plan-obs",
+                "--check-fibers",
+                "--snapshot",
+                "s_multi",
+                "--expose",
+                "const_probe",
+                "--target",
+                "ok_a",
+                "--change",
+                "ScalarChL.repair_w",
+                "--goal",
+                "repair",
+                "--no-cache",
+            ],
+        );
+        assert_eq!(
+            refuted.exit_code, 1,
+            "R2 M3: collapsed fiber with scalar-param change must Refute (exit 1), not false Established: stdout={}",
+            refuted.stdout
+        );
+        assert_eq!(parse_env(&refuted)?.verdict, Verdict::Refuted);
+
+        // sep_probe separates w_ok and w_bad -> MUST Establish (exit 0)!
+        let est = cli(
+            &ws,
+            &[
+                "plan-obs",
+                "--check-fibers",
+                "--snapshot",
+                "s_multi",
+                "--expose",
+                "sep_probe",
+                "--target",
+                "ok_a",
+                "--change",
+                "ScalarChL.repair_w",
+                "--goal",
+                "repair",
+                "--no-cache",
+            ],
+        );
+        assert_eq!(
+            est.exit_code, 0,
+            "R2 M3: separating probe with scalar-param change must Establish: stdout={}",
+            est.stdout
+        );
+        assert_eq!(parse_env(&est)?.verdict, Verdict::Established);
     }
 
     // 3. m3(3): Refuted Hankel trace with --predict must NOT emit hankel_predictions

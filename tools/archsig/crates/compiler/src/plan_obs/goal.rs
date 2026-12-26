@@ -386,6 +386,12 @@ pub(crate) fn eval_condition_on_candidate(
             expose,
             fixed_subject,
         } => {
+            if expose.when_expr.is_some() {
+                return Err(EvalError::invalid(format!(
+                    "guarded expose `{}` cannot be evaluated unconditionally",
+                    expose.qname
+                )));
+            }
             let sid = fixed_subject
                 .as_deref()
                 .or(cand.subject_id.as_deref())
@@ -511,9 +517,25 @@ pub(crate) fn build_candidate_goal_states(
             };
             let mut bindings = BTreeMap::new();
             if let Some(sid) = &cand.subject_id {
-                if ch.params.len() == 1 {
-                    bindings.insert(ch.params[0].0.clone(), (snap_id.to_owned(), sid.clone()));
+                let ch_entity_params: Vec<(&str, &str)> = ch
+                    .params
+                    .iter()
+                    .filter_map(|(pn, pty)| pty.target_qname().map(|tq| (pn.as_str(), tq)))
+                    .collect();
+                if ch_entity_params.len() != 1 {
+                    return Err(GoalEvalStop::Fatal(IrError::usage(
+                        "invalid_change_arity",
+                        format!(
+                            "`--check-fibers --goal repair` change `{}` must take exactly 1 entity parameter (got {})",
+                            ch.qname,
+                            ch_entity_params.len()
+                        ),
+                    )));
                 }
+                bindings.insert(
+                    ch_entity_params[0].0.to_owned(),
+                    (snap_id.to_owned(), sid.clone()),
+                );
                 let subj_tq = ctx
                     .ir
                     .object_model
@@ -1377,11 +1399,28 @@ pub(crate) fn run_plan_obs_check_fibers_with_goal(
 
     let field_costs = collect_field_observe_costs(ctx.ir);
     let mut conditions = Vec::with_capacity(req.exposes.len());
-    let mut target_tq: Option<String> = target_invs
-        .first()
-        .and_then(|i| i.entity_params.first())
-        .and_then(|(_, t)| resolve_entity_type_name(t))
-        .map(str::to_owned);
+    let mut target_tq: Option<String> = None;
+    for inv in &target_invs {
+        if let Some(inv_tq) = inv
+            .entity_params
+            .first()
+            .and_then(|(_, t)| resolve_entity_type_name(t))
+        {
+            if let Some(ref cur) = target_tq {
+                if !type_qname_matches(inv_tq, cur) {
+                    return Err(IrError::usage(
+                        "observer_type_mismatch",
+                        format!(
+                            "`--check-fibers` target `{}` parameter type `{inv_tq}` does not match `{cur}`",
+                            inv.qname
+                        ),
+                    ));
+                }
+            } else {
+                target_tq = Some(inv_tq.to_owned());
+            }
+        }
+    }
 
     for name in &req.exposes {
         let cond = match resolve_named_decl(&ctx.ir.visibility_cover.exposes, name, "expose") {
@@ -1489,6 +1528,33 @@ pub(crate) fn run_plan_obs_check_fibers_with_goal(
             "could not infer target entity type from `--target` or `--expose`",
         ));
     };
+
+    if let Some(ch) = change_decl {
+        let ch_entity_params: Vec<(&str, &str)> = ch
+            .params
+            .iter()
+            .filter_map(|(pn, pty)| pty.target_qname().map(|tq| (pn.as_str(), tq)))
+            .collect();
+        if ch_entity_params.len() != 1 {
+            return Err(IrError::usage(
+                "invalid_change_arity",
+                format!(
+                    "`--check-fibers --goal` change `{}` must take exactly 1 entity parameter (got {})",
+                    ch.qname,
+                    ch_entity_params.len()
+                ),
+            ));
+        }
+        if !type_qname_matches(ch_entity_params[0].1, &entity_tq) {
+            return Err(IrError::usage(
+                "observer_type_mismatch",
+                format!(
+                    "`--check-fibers --goal` change `{}` parameter type `{}` does not match `{entity_tq}`",
+                    ch.qname, ch_entity_params[0].1
+                ),
+            ));
+        }
+    }
 
     if target_invs.is_empty() && goal == PlanObsGoal::Repair {
         target_invs = ctx
