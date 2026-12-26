@@ -540,6 +540,7 @@ fn run_finite_repair_path(
             max_candidates: req.max_candidates(),
             base_overlay: None,
             law_module: req.law_module.as_deref(),
+            require_complete: false,
         },
         Some(ctx.control),
     ) {

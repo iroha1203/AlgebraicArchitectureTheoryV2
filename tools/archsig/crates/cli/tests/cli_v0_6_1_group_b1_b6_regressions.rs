@@ -910,3 +910,384 @@ archmap OpFilterM using OpFilterS {
     );
     Ok(())
 }
+
+/// R1 監査回帰テスト:
+/// - M3 + m3(2): `change` と `invariant` のパラメータ名が異なる複数主体 `--check-fibers --goal repair` 正例
+/// - M4: `--interpretation --expose` での未知スロット・未知主体・ガード付き `expose` の fail-closed 拒否
+/// - M5: `verify --snapshot <other> --on <handle>#0` のクロススナップショット型不一致拒否
+/// - m3(1): `--from <plan-obs-handle> --observe` 前のファイル改変による stale handle 拒否 (exit 65)
+/// - m3(3): `plan-obs --from-trace --predict` の反証 (`Refuted`) 時に予測が捏造されないこと
+/// - m3(4) + m5: `verify --all-words --op` の別エンティティ操作拒否・`--law-module` 併用・順序正規化
+#[test]
+fn r1_audit_regressions_soundness_and_edge_cases() -> TRes {
+    // 1. M3 + m3(2): change(w: Wallet) vs invariant(x: Wallet) with multiple subjects
+    {
+        let ws = TempWs::new("r1_m3_diff_param_check_fibers_repair")?;
+        let schema = r#"
+schema DiffParamS version 1 {
+  entity Wallet "wallet" {
+    fa: Z "fault";
+    fix_a: Z "repair";
+  }
+}
+"#;
+        let law = r#"
+law DiffParamL using DiffParamS {
+  invariant required ok_a(x: Wallet) { x.fa == x.fix_a }
+  view obs_fa(y: Wallet): Z observe_cost 1 = y.fa;
+  change repair_w(w: Wallet) {
+    allow w.fix_a = 0 cost 0;
+    allow w.fix_a = 1 cost 1;
+  }
+}
+"#;
+        let map = r#"
+archmap DiffParamM using DiffParamS {
+  origin o0 observed via static_analysis @ "src/w.rs:1-4";
+  snapshot s_multi by o0 {
+    subject w_ok:  Wallet { fa = 0; fix_a = 0; }
+    subject w_bad: Wallet { fa = 1; fix_a = 0; }
+  }
+}
+"#;
+        ws.setup_ws(schema, law, map)?;
+        let out = cli(
+            &ws,
+            &[
+                "plan-obs",
+                "--check-fibers",
+                "--snapshot",
+                "s_multi",
+                "--expose",
+                "obs_fa",
+                "--target",
+                "ok_a",
+                "--change",
+                "DiffParamL.repair_w",
+                "--goal",
+                "repair",
+                "--no-cache",
+            ],
+        );
+        assert_eq!(
+            out.exit_code, 0,
+            "M3: different param names should establish repair goal: stderr={} stdout={}",
+            out.stderr, out.stdout
+        );
+        assert_eq!(parse_env(&out)?.verdict, Verdict::Established);
+    }
+
+    // 2. M4 + M5 + m3(1): unknown/guarded --expose, cross-snapshot type mismatch, stale --from handle
+    {
+        let ws = TempWs::new("r1_m4_m5_stale")?;
+        let schema = r#"
+schema GuardS version 1 {
+  entity BoxA "box A" {
+    f: Z "fault";
+    r: Z "repair";
+  }
+  entity BoxB "box B (different type)" {
+    other: Z "other field";
+  }
+}
+"#;
+        let law = r#"
+law GuardL using GuardS {
+  invariant required ok(a: BoxA) { a.f == a.r }
+  view obs_f(a: BoxA): Z observe_cost 1 = a.f;
+  expose guarded_ex(a: BoxA) when a.f == 1 { reads a.f; }
+  change fix_a(a: BoxA) {
+    allow a.r = 0 cost 0;
+    allow a.r = 1 cost 1;
+  }
+}
+"#;
+        let map = r#"
+archmap GuardM using GuardS {
+  origin o0 observed via static_analysis @ "src/box.rs:1-4";
+  origin p proposed via llm_candidate note "hyp";
+  snapshot s0 by o0 {
+    subject b0: BoxA { f = 0; r = 0; }
+  }
+  snapshot s_wrong by o0 {
+    subject b0: BoxB { other = 7; }
+  }
+  interpretation hyp on s0 {
+    branch ok  by p { b0.f = 0; }
+    branch bad by p { b0.f = 1; }
+  }
+}
+"#;
+        ws.setup_ws(schema, law, map)?;
+
+        // M4a: unknown subject/field in --expose -> exit 64
+        let bad_subj = cli(
+            &ws,
+            &[
+                "plan-obs",
+                "--interpretation",
+                "hyp",
+                "--goal",
+                "detect",
+                "--expose",
+                "nonexistent.f",
+            ],
+        );
+        assert_eq!(bad_subj.exit_code, 64, "M4: unknown subject must exit 64");
+
+        let bad_field = cli(
+            &ws,
+            &[
+                "plan-obs",
+                "--interpretation",
+                "hyp",
+                "--goal",
+                "detect",
+                "--expose",
+                "b0.typo",
+            ],
+        );
+        assert_eq!(bad_field.exit_code, 64, "M4: unknown field must exit 64");
+
+        // M4b: guarded expose in --interpretation --goal -> Undetermined (exit 2)
+        let guarded = cli(
+            &ws,
+            &[
+                "plan-obs",
+                "--interpretation",
+                "hyp",
+                "--goal",
+                "detect",
+                "--expose",
+                "guarded_ex",
+                "--no-cache",
+            ],
+        );
+        assert_eq!(
+            guarded.exit_code, 2,
+            "M4: guarded expose must fail-closed exit 2: stdout={}",
+            guarded.stdout
+        );
+        assert_eq!(parse_env(&guarded)?.verdict, Verdict::Undetermined);
+
+        // Produce common_minimal_repair handle on hyp after observing obs_f=1
+        let rep = cli(
+            &ws,
+            &[
+                "plan-obs",
+                "--interpretation",
+                "hyp",
+                "--change",
+                "GuardL.fix_a",
+                "--goal",
+                "repair",
+                "--observe",
+                "obs_f=1",
+                "--no-cache",
+            ],
+        );
+        assert_eq!(
+            rep.exit_code, 0,
+            "rep stderr={} stdout={}",
+            rep.stderr, rep.stdout
+        );
+        let h_rep = parse_env(&rep)?.handle.expect("rep handle");
+
+        // M5: verify --snapshot s_wrong --on <h_rep>#0 -> exit 64 (entity type mismatch)
+        let mismatch = cli(
+            &ws,
+            &[
+                "verify",
+                "--snapshot",
+                "s_wrong",
+                "--on",
+                &format!("{h_rep}#0"),
+            ],
+        );
+        assert_eq!(
+            mismatch.exit_code, 64,
+            "M5: cross-snapshot type mismatch must exit 64: stdout={}",
+            mismatch.stdout
+        );
+
+        // m3(1): mutate law -> --from <h_rep> --observe must fail with stale_handle (exit 65)
+        ws.write(
+            "laws/l.law",
+            &format!("{law}\n// comment change to alter ir_digest? add harmless view\n"),
+        )?;
+        let law_mut =
+            format!("{law}\nlaw ExtraL using GuardS {{ view extra_v(a: BoxA): Z = a.f; }}\n");
+        ws.write("laws/l.law", &law_mut)?;
+        let stale = cli(&ws, &["plan-obs", "--from", &h_rep, "--observe", "obs_f=1"]);
+        assert_eq!(
+            stale.exit_code, 65,
+            "m3(1): stale --from handle must exit 65: stdout={}",
+            stale.stdout
+        );
+        assert!(stale.stdout.contains("stale_handle"));
+    }
+
+    // 3. m3(3): Refuted Hankel trace with --predict must NOT emit hankel_predictions
+    {
+        let ws = TempWs::new("r1_m3_refuted_hankel_predict")?;
+        let schema = r#"
+schema BadTraceS version 1 {
+  entity S "s" { v: Q "v"; }
+}
+"#;
+        let law = r#"
+law BadTraceL using BadTraceS {
+  operation tick(s: S) { s.v' = s.v; }
+  view out(s: S): Q = s.v;
+}
+"#;
+        // 1D linear system cannot produce 1, 2, 5 (ratio 2 then 2.5 -> rank > 1 -> Refuted!)
+        let map = r#"
+archmap BadTraceM using BadTraceS {
+  origin o0 observed via static_analysis @ "src/t.rs:1-3";
+  snapshot s0 by o0 { subject x: S { v = 1; } }
+  trace bad_tr on S observing Q by o0 {
+    [] => 1;
+    [tick] => 2;
+    [tick, tick] => 5;
+  }
+}
+"#;
+        ws.setup_ws(schema, law, map)?;
+        let out = cli(
+            &ws,
+            &[
+                "plan-obs",
+                "--from-trace",
+                "bad_tr",
+                "--max-state-dim",
+                "1",
+                "--predict",
+                "tick.tick.tick",
+                "--no-cache",
+            ],
+        );
+        assert_eq!(
+            out.exit_code, 1,
+            "expected Refuted (exit 1): stdout={}",
+            out.stdout
+        );
+        let env = parse_env(&out)?;
+        assert_eq!(env.verdict, Verdict::Refuted);
+        assert!(
+            !env.candidates.iter().any(|c| c.kind == "hankel_prediction"),
+            "refuted trace must not fabricate hankel_prediction candidates"
+        );
+        let ev = load_evidence(&ws, &env);
+        assert!(
+            jget(jget(&ev, "certificates").unwrap(), "hankel_predictions").is_none(),
+            "refuted trace must not emit hankel_predictions certificate"
+        );
+    }
+
+    // 4. m3(4) + m5: verify --all-words --op rejects wrong entity, works with --law-module, order-independent
+    {
+        let ws = TempWs::new("r1_m3_m5_op_filter")?;
+        let schema = r#"
+schema MultiEntS version 1 {
+  entity A "entity A" { x: Q "x"; y: Q "y"; }
+  entity B "entity B" { z: Q "z"; }
+}
+"#;
+        let law = r#"
+law ModA using MultiEntS {
+  invariant required sum_a(a: A) { a.x + a.y == 10 }
+  operation op_safe_1(a: A) { a.x' = a.x + 1; a.y' = a.y - 1; }
+  operation op_safe_2(a: A) { a.x' = a.x - 1; a.y' = a.y + 1; }
+  operation op_other_entity(b: B) { b.z' = b.z + 1; }
+}
+"#;
+        let map = r#"
+archmap MultiEntM using MultiEntS {
+  origin o0 observed via static_analysis @ "src/m.rs:1-4";
+  snapshot s0 by o0 {
+    subject a0: A { x = 4; y = 6; }
+    subject b0: B { z = 0; }
+  }
+}
+"#;
+        ws.setup_ws(schema, law, map)?;
+
+        // Wrong-entity op rejected with exit 64
+        let wrong_ent = cli(
+            &ws,
+            &[
+                "verify",
+                "--all-words",
+                "--entity",
+                "A",
+                "--law-module",
+                "ModA",
+                "--target",
+                "ModA.sum_a",
+                "--op",
+                "op_other_entity",
+            ],
+        );
+        assert_eq!(
+            wrong_ent.exit_code, 64,
+            "m3(4): op targeting wrong entity must exit 64: stdout={}",
+            wrong_ent.stdout
+        );
+        assert!(
+            wrong_ent.stdout.contains("invalid_operation"),
+            "expected invalid_operation, got {}",
+            wrong_ent.stdout
+        );
+
+        // Order-independent --op with --law-module
+        let ab = cli(
+            &ws,
+            &[
+                "verify",
+                "--all-words",
+                "--entity",
+                "A",
+                "--law-module",
+                "ModA",
+                "--target",
+                "ModA.sum_a",
+                "--op",
+                "op_safe_1",
+                "--op",
+                "op_safe_2",
+                "--no-cache",
+            ],
+        );
+        let ba = cli(
+            &ws,
+            &[
+                "verify",
+                "--all-words",
+                "--entity",
+                "A",
+                "--law-module",
+                "ModA",
+                "--target",
+                "ModA.sum_a",
+                "--op",
+                "op_safe_2",
+                "--op",
+                "op_safe_1",
+                "--no-cache",
+            ],
+        );
+        assert_eq!(ab.exit_code, 0, "ab stdout={}", ab.stdout);
+        assert_eq!(ba.exit_code, 0, "ba stdout={}", ba.stdout);
+        let env_ab = parse_env(&ab)?;
+        let env_ba = parse_env(&ba)?;
+        assert_eq!(env_ab.verdict, Verdict::Established);
+        assert_eq!(env_ba.verdict, Verdict::Established);
+        assert_eq!(
+            env_ab.handle, env_ba.handle,
+            "m5: --op order must produce identical deterministic handle"
+        );
+    }
+
+    Ok(())
+}

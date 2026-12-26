@@ -79,6 +79,8 @@ pub struct FiniteRepairOptions<'a> {
     pub max_candidates: Option<usize>,
     pub base_overlay: Option<&'a SnapshotOverlay>,
     pub law_module: Option<&'a str>,
+    /// `true` のときは解集合の完全列挙を要求し、上限超過や一部 `Undetermined` があれば暗黙打ち切りせず `Undetermined` を返す。
+    pub require_complete: bool,
 }
 
 /// 変更可能スロット定義。
@@ -278,6 +280,25 @@ pub fn solve_finite_repair_with_options(
             .try_fold(1usize, |acc, s| acc.checked_mul(s.choices.len()))
             .unwrap_or(usize::MAX);
         if total_cartesian > max_pts {
+            if options.require_complete {
+                return Ok(FiniteRepairOutcome {
+                    change_qname: ch.qname.clone(),
+                    snapshot_id: snap_id.clone(),
+                    status: FiniteRepairStatus::Undetermined {
+                        code: UndeterminedCode::ResourceLimitExceeded,
+                        limit_info: Some(archsig_ir::ResourceLimitInfo::new(
+                            "max_enum_points",
+                            max_pts as u64,
+                            total_cartesian as u64,
+                        )),
+                        detail: format!(
+                            "complete finite repair enumeration for `{}` requires {total_cartesian} point(s) exceeding max_enum_points={max_pts}",
+                            ch.qname
+                        ),
+                        missing_slots: BTreeSet::new(),
+                    },
+                });
+            }
             let dec = crate::solve::finite_repair_decomp::solve_decomposed_finite_repair(
                 crate::solve::finite_repair_decomp::DecomposedRepairArgs {
                     ir,
@@ -341,6 +362,21 @@ pub fn solve_finite_repair_with_options(
         {
             first_undet = Some(u);
         }
+    }
+
+    if options.require_complete
+        && let Some((code, limit_info, detail, missing_slots)) = first_undet
+    {
+        return Ok(FiniteRepairOutcome {
+            change_qname: ch.qname.clone(),
+            snapshot_id: snap_id.clone(),
+            status: FiniteRepairStatus::Undetermined {
+                code,
+                limit_info,
+                detail,
+                missing_slots,
+            },
+        });
     }
 
     if all_solutions.is_empty() {

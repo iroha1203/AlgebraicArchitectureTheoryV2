@@ -671,7 +671,22 @@ pub(crate) fn run_plan_obs_interp_goal_or_observe(
     }
 
     // 4b. 候補観測条件を構築し、残存ファイバー上で各条件（個別＋結合）を比較評価する（B1・B2）。
-    let conditions = build_interp_conditions(ctx, snap, &remaining_candidates, &req.exposes)?;
+    let conditions =
+        match build_interp_conditions(ctx, snap_id, snap, &remaining_candidates, &req.exposes) {
+            Ok(c) => c,
+            Err(stop) => {
+                return handle_goal_stop(
+                    ctx,
+                    cache_key,
+                    canonical_args,
+                    snap_id,
+                    vec![BackendKind::RepairObs, BackendKind::BasicEval],
+                    ProofScopeKind::ExactAlgebraicModel,
+                    inputs_doc,
+                    stop,
+                );
+            }
+        };
     let (reports, cond_missing) = match evaluate_conditions_for_goal(
         ctx,
         snap_id,
@@ -1215,10 +1230,22 @@ fn filter_candidates_by_observations(
     for cand in candidates {
         let mut all_match = true;
         for (cond, expected) in &resolved_obs {
+            let prev_missing_len = missing_slots.len();
             let (opt_v, _) =
                 eval_condition_on_candidate(ctx, snap_id, snap, cand, cond, &mut missing_slots)
                     .map_err(GoalEvalStop::Eval)?;
             let Some(actual) = opt_v else {
+                if missing_slots.len() == prev_missing_len && missing_slots.is_empty() {
+                    return Err(GoalEvalStop::Undetermined {
+                        code: UndeterminedCode::UnobservedDependency,
+                        detail: format!(
+                            "observation condition `{}` could not be evaluated on candidate `{}`",
+                            cond.name, cand.id
+                        ),
+                        missing_slots: BTreeSet::new(),
+                        limit_info: None,
+                    });
+                }
                 all_match = false;
                 break;
             };
@@ -1442,10 +1469,11 @@ fn expose_reads_type(ex: &archsig_ir::model::IrExpose) -> ResolvedType {
 /// 解釈ファイバー上の候補観測条件群を構築する。
 fn build_interp_conditions<'a>(
     ctx: &'a CompileCtx<'_>,
+    snap_id: &str,
     snap: &IrSnapshot,
     candidates: &[GoalCandidate],
     explicit_exposes: &[String],
-) -> IrResult<Vec<GoalCondition<'a>>> {
+) -> Result<Vec<GoalCondition<'a>>, GoalEvalStop> {
     let field_costs = collect_field_observe_costs(ctx.ir);
     let mut out = Vec::new();
     let mut seen_names: BTreeSet<String> = BTreeSet::new();
@@ -1454,15 +1482,36 @@ fn build_interp_conditions<'a>(
         for raw in explicit_exposes {
             if let Ok((_, ex)) = resolve_named_decl(&ctx.ir.visibility_cover.exposes, raw, "expose")
             {
-                if ex.params.len() != 1 || ex.when_expr.is_some() {
-                    continue;
+                if ex.params.len() != 1 {
+                    return Err(GoalEvalStop::Fatal(IrError::usage(
+                        "invalid_observer_arity",
+                        format!(
+                            "`--expose {}` must have a single entity parameter (got {})",
+                            ex.qname,
+                            ex.params.len()
+                        ),
+                    )));
+                }
+                if ex.when_expr.is_some() {
+                    return Err(GoalEvalStop::Undetermined {
+                        code: UndeterminedCode::ApplicabilityConditionNotMet,
+                        detail: format!(
+                            "expose `{}` has a `when` guard; guarded expose is outside `--interpretation` goal comparison",
+                            ex.qname
+                        ),
+                        missing_slots: BTreeSet::new(),
+                        limit_info: None,
+                    });
                 }
                 let Some(tq) = ex
                     .params
                     .first()
                     .and_then(|(_, t)| resolve_entity_type_name(t))
                 else {
-                    continue;
+                    return Err(GoalEvalStop::Fatal(IrError::usage(
+                        "invalid_observer_arity",
+                        format!("`--expose {}` parameter must be an entity type", ex.qname),
+                    )));
                 };
                 let matching_sids: Vec<&String> = snap
                     .subjects
@@ -1470,6 +1519,15 @@ fn build_interp_conditions<'a>(
                     .filter(|(_, s)| type_qname_matches(&s.type_qname, tq))
                     .map(|(id, _)| id)
                     .collect();
+                if matching_sids.is_empty() {
+                    return Err(GoalEvalStop::Fatal(IrError::usage(
+                        "unknown_expose",
+                        format!(
+                            "`--expose {}` targets entity `{tq}`, which has no subjects in snapshot `{snap_id}`",
+                            ex.qname
+                        ),
+                    )));
+                }
                 for sid in matching_sids {
                     let name = if snap.subjects.len() == 1 {
                         ex.qname.clone()
@@ -1491,19 +1549,34 @@ fn build_interp_conditions<'a>(
             }
             if let Ok((_, v)) = resolve_named_decl(&ctx.ir.visibility_cover.views, raw, "view") {
                 if v.params.len() != 1 {
-                    continue;
+                    return Err(GoalEvalStop::Fatal(IrError::usage(
+                        "invalid_observer_arity",
+                        format!(
+                            "`--expose {}` (view) must have a single entity parameter (got {})",
+                            v.qname,
+                            v.params.len()
+                        ),
+                    )));
                 }
                 let Some(tq) = v
                     .params
                     .first()
                     .and_then(|(_, t)| resolve_entity_type_name(t))
                 else {
-                    continue;
+                    return Err(GoalEvalStop::Fatal(IrError::usage(
+                        "invalid_observer_arity",
+                        format!(
+                            "`--expose {}` (view) parameter must be an entity type",
+                            v.qname
+                        ),
+                    )));
                 };
+                let mut matched = false;
                 for (sid, s) in &snap.subjects {
                     if !type_qname_matches(&s.type_qname, tq) {
                         continue;
                     }
+                    matched = true;
                     let name = format!("view:{}:{sid}", v.qname);
                     if seen_names.insert(name.clone()) {
                         out.push(GoalCondition {
@@ -1516,11 +1589,42 @@ fn build_interp_conditions<'a>(
                         });
                     }
                 }
+                if !matched {
+                    return Err(GoalEvalStop::Fatal(IrError::usage(
+                        "unknown_expose",
+                        format!(
+                            "`--expose {}` (view) targets entity `{tq}`, which has no subjects in snapshot `{snap_id}`",
+                            v.qname
+                        ),
+                    )));
+                }
                 continue;
             }
-            if let Some((sid, fld)) = raw.split_once('.')
-                && let Some(subj) = snap.subjects.get(sid)
-            {
+            if let Some((sid, fld)) = raw.split_once('.') {
+                let Some(subj) = snap.subjects.get(sid) else {
+                    return Err(GoalEvalStop::Fatal(IrError::usage(
+                        "unknown_expose",
+                        format!(
+                            "`--expose {raw}` does not match any expose, view, or subject `{sid}` in snapshot `{snap_id}`"
+                        ),
+                    )));
+                };
+                let field_exists = subj.fields.contains_key(fld)
+                    || ctx
+                        .ir
+                        .object_model
+                        .entities
+                        .get(&subj.type_qname)
+                        .is_some_and(|e| e.fields.iter().any(|f| f.name == fld));
+                if !field_exists {
+                    return Err(GoalEvalStop::Fatal(IrError::usage(
+                        "unknown_expose",
+                        format!(
+                            "`--expose {raw}` references unknown field `{fld}` on subject `{sid}` (`{}`)",
+                            subj.type_qname
+                        ),
+                    )));
+                }
                 let name = format!("{sid}.{fld}");
                 if seen_names.insert(name.clone()) {
                     out.push(GoalCondition {
@@ -1532,7 +1636,12 @@ fn build_interp_conditions<'a>(
                         },
                     });
                 }
+                continue;
             }
+            return Err(GoalEvalStop::Fatal(IrError::usage(
+                "unknown_expose",
+                format!("`--expose {raw}` is not a known expose, view, or `subject.field` slot"),
+            )));
         }
         return Ok(out);
     }
@@ -2142,6 +2251,19 @@ fn repair_dp_recurse(
         }
     }
 
+    if memo.len() >= max_states {
+        return Err(AdaptiveTreeStop::Undetermined {
+            code: UndeterminedCode::ResourceLimitExceeded,
+            detail: format!(
+                "repair adaptive decision tree DP state count exceeds `{limit_name}` ({max_states})"
+            ),
+            limit_info: Some(ResourceLimitInfo {
+                limit_name: limit_name.to_owned(),
+                limit: max_states as u64,
+                observed: (memo.len() + 1) as u64,
+            }),
+        });
+    }
     memo.insert(subset.to_vec(), best.clone());
     Ok(best)
 }

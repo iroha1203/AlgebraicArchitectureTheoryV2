@@ -193,9 +193,12 @@ impl VerifyRequest {
             ),
         ];
         if !self.ops.is_empty() {
+            let mut norm_ops: Vec<String> = self.ops.clone();
+            norm_ops.sort();
+            norm_ops.dedup();
             pairs.push((
                 "ops",
-                WireJson::Arr(self.ops.iter().cloned().map(WireJson::Str).collect()),
+                WireJson::Arr(norm_ops.into_iter().map(WireJson::Str).collect()),
             ));
         }
         if let Some(lm) = &self.law_module {
@@ -319,17 +322,46 @@ fn compile_and_run_verify_with_jobs_inner(
     let snap_id = resolve_target_snapshot(ctx.ir, effective_snap_opt).map_err(eval_err_to_ir)?;
 
     if let Some(ov) = overlay.as_mut() {
-        if ov.snapshot_id.as_deref().is_some_and(|sid| sid != snap_id)
+        if let Some(src_sid) = ov.snapshot_id.as_deref()
+            && src_sid != snap_id
             && let Some(target_snap) = ctx.ir.object_model.snapshots.get(&snap_id)
         {
-            for (subj, _) in ov.override_keys() {
-                if !target_snap.subjects.contains_key(subj) {
+            let src_snap = ctx.ir.object_model.snapshots.get(src_sid);
+            let hraw = req.on_handle.as_deref().unwrap_or("");
+            for (subj, field) in ov.override_keys() {
+                let Some(target_subj) = target_snap.subjects.get(subj) else {
                     return Err(IrError::usage(
                         "snapshot_mismatch",
                         format!(
-                            "handle `{}` targets snapshot `{}` whose subject `{subj}` is absent from target snapshot `{snap_id}`",
-                            req.on_handle.as_deref().unwrap_or(""),
-                            ov.snapshot_id.as_deref().unwrap_or("")
+                            "handle `{hraw}` targets snapshot `{src_sid}` whose subject `{subj}` is absent from target snapshot `{snap_id}`"
+                        ),
+                    ));
+                };
+                if let Some(ss) = src_snap
+                    && let Some(src_subj) = ss.subjects.get(subj)
+                    && src_subj.type_qname != target_subj.type_qname
+                {
+                    return Err(IrError::usage(
+                        "snapshot_mismatch",
+                        format!(
+                            "handle `{hraw}` subject `{subj}` has entity type `{}` in `{src_sid}`, which does not match `{}` in `{snap_id}`",
+                            src_subj.type_qname, target_subj.type_qname
+                        ),
+                    ));
+                }
+                let field_exists = target_subj.fields.contains_key(field)
+                    || ctx
+                        .ir
+                        .object_model
+                        .entities
+                        .get(&target_subj.type_qname)
+                        .is_some_and(|e| e.fields.iter().any(|f| f.name == *field));
+                if !field_exists {
+                    return Err(IrError::usage(
+                        "snapshot_mismatch",
+                        format!(
+                            "handle `{hraw}` overrides `{subj}.{field}`, which does not exist on entity `{}` in snapshot `{snap_id}`",
+                            target_subj.type_qname
                         ),
                     ));
                 }

@@ -1495,11 +1495,7 @@ fn build_plan_obs_opts(args: &[String]) -> IrResult<PlanObsOpts> {
             "`--adaptive` on `archsig plan-obs` requires `--interpretation` or `--from`",
         ));
     }
-    if out.max_strata.is_some()
-        && out.interpretation.is_none()
-        && out.from_handle.is_none()
-        && !out.adaptive
-    {
+    if out.max_strata.is_some() && out.interpretation.is_none() && out.from_handle.is_none() {
         return Err(IrError::usage(
             "conflicting_flags",
             "`--max-strata` on `archsig plan-obs` requires `--interpretation` or `--from`",

@@ -89,7 +89,7 @@ pub fn solve_chevalley_task(task: &CheckedChevalleyTask) -> SolverOutcome {
         return undetermined_chevalley(coeff_domain, point_domain, checks, provenance, reason);
     }
 
-    let sets = match build_family_constructible_sets(family, task.base_value()) {
+    let sets = match build_chevalley_classification_sets(family, task.base_value()) {
         Ok(s) => s,
         Err(reason) => {
             checks.push(ApplicabilityCheck::failed(
@@ -372,22 +372,6 @@ pub(crate) fn build_family_constructible_sets(
         }
     }
 
-    if let (
-        RealizationSpace::FiniteMembers(u_members),
-        CandidateSpace::FiniteMembers(c_members),
-        GoodnessSpec::Direct {
-            preservation: None, ..
-        },
-    ) = (
-        &inner.realizations.space,
-        &inner.candidates.space,
-        &inner.goodness,
-    ) {
-        return build_finite_direct_constructible_sets(
-            family, u_members, c_members, base_value, u_vars, c_vars, uc_vars,
-        );
-    }
-
     let u_set = match &inner.realizations.space {
         RealizationSpace::FiniteMembers(members) => {
             let mut acc = ConstructibleSet::empty(u_vars.clone());
@@ -625,9 +609,43 @@ fn build_point_constructible(
     ConstructibleSet::from_strata(vars.clone(), strata)
 }
 
-/// `FiniteMembers x FiniteMembers` かつ `GoodnessSpec::Direct`（保存条件なし）に対する厳密高速経路。
-/// 到達不能なメンバーを層構築前に枝刈りし、`c` 空間上の Chevalley 四分類を $O(|C|)$ 層で直接構成する。
-fn build_finite_direct_constructible_sets(
+/// `solve_chevalley_task` 専用の構成可能集合ビルダー。
+///
+/// `FiniteMembers × FiniteMembers` かつ `Direct { preservation: None, raw_sequence: None }` に限り、
+/// `solve_chevalley_task` が必要とする `c` 空間四分類＋各 `c` の非空/pass/fail 証人対のみを
+/// $O(|C|)$ 層で正確に構成する（`build_family_constructible_sets` を呼ぶ `robustness_symbolic` へは
+/// 絶対に露出せず、`raw_sequence` 時の座標一意性検査も迂回しない）。
+fn build_chevalley_classification_sets(
+    family: &CheckedFamilySpec,
+    base_value: Option<&[ScalarLit]>,
+) -> Result<FamilyConstructibleSets, SilenceReason> {
+    let inner = family.inner();
+    if let (
+        RealizationSpace::FiniteMembers(u_members),
+        CandidateSpace::FiniteMembers(c_members),
+        GoodnessSpec::Direct {
+            preservation: None,
+            raw_sequence: None,
+            ..
+        },
+    ) = (
+        &inner.realizations.space,
+        &inner.candidates.space,
+        &inner.goodness,
+    ) {
+        let u_vars = VarOrder::new(family.u_vars().to_vec()).map_err(map_algebra_silence)?;
+        let c_vars = VarOrder::new(family.c_vars().to_vec()).map_err(map_algebra_silence)?;
+        let mut uc_names = family.u_vars().to_vec();
+        uc_names.extend(family.c_vars().iter().cloned());
+        let uc_vars = VarOrder::new(uc_names).map_err(map_algebra_silence)?;
+        return build_finite_direct_chevalley_sets(
+            family, u_members, c_members, base_value, u_vars, c_vars, uc_vars,
+        );
+    }
+    build_family_constructible_sets(family, base_value)
+}
+
+fn build_finite_direct_chevalley_sets(
     family: &CheckedFamilySpec,
     u_members: &[crate::ir::family::RealizationMember],
     c_members: &[crate::ir::family::CandidateMember],
@@ -767,15 +785,9 @@ fn build_finite_direct_constructible_sets(
         }
     }
 
-    let u_pts: Vec<Vec<Rat>> = active_u.iter().map(|(_, r, _)| r.clone()).collect();
-    let max_strata = crate::control::limit_get(|l| l.max_constructible_strata);
-    let u_space = if u_pts.len() <= max_strata {
-        build_point_constructible(&u_vars, &u_pts)?
-    } else if let Some(first_u) = u_pts.first() {
-        build_point_constructible(&u_vars, std::slice::from_ref(first_u))?
-    } else {
-        ConstructibleSet::empty(u_vars.clone())
-    };
+    // `solve_chevalley_task` は `u_space` を参照しないため空集合のまま保持し、暗黙切り捨てを行わない。
+    // `c` 空間の層上限超過は `build_point_constructible` が `ResourceLimitExceeded` で fail-closed にする。
+    let u_space = ConstructibleSet::empty(u_vars.clone());
     let c_space = build_point_constructible(&c_vars, &c_all_pts)?;
     let w_total = build_point_constructible(&uc_vars, &w_total_witness_pts)?;
     let w_pass = build_point_constructible(&uc_vars, &w_pass_witness_pts)?;

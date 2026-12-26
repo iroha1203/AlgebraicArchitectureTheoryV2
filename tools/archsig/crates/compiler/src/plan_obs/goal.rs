@@ -327,7 +327,9 @@ pub(crate) fn eval_condition_on_candidate(
                 };
             }
             let Some(subj) = snap.subjects.get(subject_id) else {
-                return Ok((None, Vec::new()));
+                return Err(EvalError::invalid(format!(
+                    "subject `{subject_id}` not found in snapshot `{snap_id}`"
+                )));
             };
             let locs: Vec<SourceLocation> = provenance_to_location(&subj.provenance)
                 .into_iter()
@@ -371,7 +373,13 @@ pub(crate) fn eval_condition_on_candidate(
                     missing_slot_keys.extend(missing_slots);
                     Ok((None, trace.to_locations()))
                 }
-                other => Ok((other.into_ir_value(), trace.to_locations())),
+                other => match other.into_ir_value() {
+                    Some(iv) => Ok((Some(iv), trace.to_locations())),
+                    None => Err(EvalError::invalid(format!(
+                        "view `{}` did not evaluate to a concrete value",
+                        view.qname
+                    ))),
+                },
             }
         }
         GoalConditionKind::Expose {
@@ -410,13 +418,15 @@ pub(crate) fn eval_condition_on_candidate(
                                 missing_slot_keys.extend(missing_slots);
                                 all_known = false;
                             }
-                            other => {
-                                if let Some(iv) = other.into_ir_value() {
-                                    vals.push(iv);
-                                } else {
-                                    all_known = false;
+                            other => match other.into_ir_value() {
+                                Some(iv) => vals.push(iv),
+                                None => {
+                                    return Err(EvalError::invalid(format!(
+                                        "expose `{}` expression did not evaluate to a concrete value",
+                                        expose.qname
+                                    )));
                                 }
-                            }
+                            },
                         }
                     }
                 }
@@ -500,10 +510,41 @@ pub(crate) fn build_candidate_goal_states(
                 )));
             };
             let mut bindings = BTreeMap::new();
-            if let Some(sid) = &cand.subject_id
-                && ch.params.len() == 1
-            {
-                bindings.insert(ch.params[0].0.clone(), (snap_id.to_owned(), sid.clone()));
+            if let Some(sid) = &cand.subject_id {
+                if ch.params.len() == 1 {
+                    bindings.insert(ch.params[0].0.clone(), (snap_id.to_owned(), sid.clone()));
+                }
+                let subj_tq = ctx
+                    .ir
+                    .object_model
+                    .snapshots
+                    .get(snap_id)
+                    .and_then(|s| s.subjects.get(sid))
+                    .map(|s| s.type_qname.as_str());
+                if target_invs.is_empty() {
+                    for inv in ctx.ir.constraint_system.invariants.values() {
+                        if inv.role == archsig_ir::InvariantRole::Required
+                            && inv.entity_params.len() == 1
+                            && inv.scalar_params.is_empty()
+                            && subj_tq.is_some_and(|stq| {
+                                resolve_entity_type_name(&inv.entity_params[0].1)
+                                    .is_some_and(|etq| type_qname_matches(stq, etq))
+                            })
+                        {
+                            bindings
+                                .entry(inv.entity_params[0].0.clone())
+                                .or_insert_with(|| (snap_id.to_owned(), sid.clone()));
+                        }
+                    }
+                } else {
+                    for inv in target_invs {
+                        if inv.entity_params.len() == 1 {
+                            bindings
+                                .entry(inv.entity_params[0].0.clone())
+                                .or_insert_with(|| (snap_id.to_owned(), sid.clone()));
+                        }
+                    }
+                }
             }
             let rep_out = solve_finite_repair_with_options(
                 ctx.ir,
@@ -515,6 +556,7 @@ pub(crate) fn build_candidate_goal_states(
                     max_candidates: None,
                     base_overlay: cand.overlay.as_ref(),
                     law_module: None,
+                    require_complete: true,
                 },
                 Some(ctx.control),
             )
@@ -590,7 +632,20 @@ fn eval_invariant_for_candidate(
             match eval_expr(&ev_ctx, w, &env, &mut trace, 0).map_err(GoalEvalStop::Eval)? {
                 EvalVal::Known(IrValue::Bool(false)) => return Ok((Some(true), BTreeSet::new())),
                 EvalVal::Known(IrValue::Bool(true)) => {}
-                EvalVal::Unknown { missing_slots } => return Ok((None, missing_slots)),
+                EvalVal::Unknown { missing_slots } => {
+                    if missing_slots.is_empty() {
+                        return Err(GoalEvalStop::Undetermined {
+                            code: UndeterminedCode::UnobservedDependency,
+                            detail: format!(
+                                "invariant `{}` `when` guard evaluated to unknown without slot provenance",
+                                inv.qname
+                            ),
+                            missing_slots: BTreeSet::new(),
+                            limit_info: None,
+                        });
+                    }
+                    return Ok((None, missing_slots));
+                }
                 _ => {
                     return Err(GoalEvalStop::Fatal(IrError::invalid(
                         "invalid_when",
@@ -604,7 +659,21 @@ fn eval_invariant_for_candidate(
         }
         match eval_expr(&ev_ctx, &inv.body, &env, &mut trace, 0).map_err(GoalEvalStop::Eval)? {
             EvalVal::Known(IrValue::Bool(b)) => Ok((Some(b), BTreeSet::new())),
-            EvalVal::Unknown { missing_slots } => Ok((None, missing_slots)),
+            EvalVal::Unknown { missing_slots } => {
+                if missing_slots.is_empty() {
+                    Err(GoalEvalStop::Undetermined {
+                        code: UndeterminedCode::UnobservedDependency,
+                        detail: format!(
+                            "invariant `{}` body evaluated to unknown without slot provenance",
+                            inv.qname
+                        ),
+                        missing_slots: BTreeSet::new(),
+                        limit_info: None,
+                    })
+                } else {
+                    Ok((None, missing_slots))
+                }
+            }
             _ => Err(GoalEvalStop::Fatal(IrError::invalid(
                 "invalid_invariant",
                 format!("invariant `{}` body must evaluate to Bool", inv.qname),
@@ -624,12 +693,29 @@ fn eval_invariant_for_candidate(
         )
         .map_err(GoalEvalStop::Eval)?;
         let Some(rec) = eval_res.first() else {
-            return Ok((Some(true), BTreeSet::new()));
+            return Err(GoalEvalStop::Fatal(IrError::invalid(
+                "missing_invariant_eval",
+                format!("invariant `{}` produced no evaluation outcome", inv.qname),
+            )));
         };
         match &rec.status {
             InvariantStatus::Established { .. } => Ok((Some(true), BTreeSet::new())),
             InvariantStatus::Refuted { .. } => Ok((Some(false), BTreeSet::new())),
-            InvariantStatus::Undetermined { missing_slots, .. } => {
+            InvariantStatus::Undetermined {
+                code,
+                missing_slots,
+                detail,
+                limit_info,
+                ..
+            } => {
+                if *code != UndeterminedCode::UnobservedDependency || missing_slots.is_empty() {
+                    return Err(GoalEvalStop::Undetermined {
+                        code: *code,
+                        detail: detail.clone(),
+                        missing_slots: missing_slots.iter().cloned().collect(),
+                        limit_info: limit_info.clone(),
+                    });
+                }
                 Ok((None, missing_slots.iter().cloned().collect()))
             }
         }
@@ -791,15 +877,18 @@ pub(crate) fn decode_and_verify_common_minimal_repairs(
     let target_qnames: Vec<String> = target_invs.iter().map(|i| i.qname.clone()).collect();
     let mut scored = Vec::new();
     for key in common_keys {
-        let rep_sol = states[0].valid_repairs[&key].clone();
+        let mut rep_sol = states[0].valid_repairs[&key].clone();
         let mut worst_cost = rep_sol.total_cost.clone();
+        let mut union_scope = rep_sol.changed_scope.clone();
         for st in &states[1..] {
-            if let Some(s) = st.valid_repairs.get(&key)
-                && s.total_cost > worst_cost
-            {
-                worst_cost = s.total_cost.clone();
+            if let Some(s) = st.valid_repairs.get(&key) {
+                if s.total_cost > worst_cost {
+                    worst_cost = s.total_cost.clone();
+                }
+                union_scope.extend(s.changed_scope.iter().cloned());
             }
         }
+        rep_sol.changed_scope = union_scope;
         scored.push((worst_cost, rep_sol.changed_scope.len(), key, rep_sol));
     }
     scored.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.cmp(&b.1)).then(a.2.cmp(&b.2)));

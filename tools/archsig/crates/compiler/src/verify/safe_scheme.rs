@@ -188,6 +188,7 @@ pub fn run_verify_safe_scheme(
                 selected.push(op);
             }
         }
+        selected.sort_by(|a, b| a.qname.cmp(&b.qname));
         selected
     };
     if ops.is_empty() {
