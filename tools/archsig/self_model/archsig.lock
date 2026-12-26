@@ -188,8 +188,8 @@ lock version 1 {
   }
 
   source "crates/tla/src/ingest.rs" {
-    digest "sha256:cf6d59e47bf010ebf8a3b351aa92fea5d902c95670b0a07c5f8423f5101be631";
-    bytes 36434;
+    digest "sha256:54597f7daa5b028144fcd0950cba6fc5c1a442b897ae30db73583a4ae54197ed";
+    bytes 36547;
     anchor "295-315" byte_span 10223..10976 excerpt_digest "sha256:6f472f7f1612716d190a074ae3f36c77fe584bede8993b17a7e45fc86a99ada4";
   }
 

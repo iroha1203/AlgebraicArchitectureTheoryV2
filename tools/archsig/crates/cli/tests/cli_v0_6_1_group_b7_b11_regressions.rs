@@ -1705,3 +1705,267 @@ archmap DualDomM using DualDom {
 
     Ok(())
 }
+
+/// R3 敵対的監査の回帰テスト（M1: `let`/`match` 束縛、M2: 同一エンティティ複数 subject 分離）。
+#[test]
+fn r3_audit_regressions_m1_m2() -> TRes {
+    // --- R3 M1a: `let` 束縛を含む不変条件でクラッシュせず具体境界点（100 / 101）を導出 ---
+    let ws_let = TempWs::new("r3_m1a_let_binding")?;
+    ws_let.write("src/acc.rs", "pub struct Account;\n")?;
+    ws_let.setup_ws(
+        r#"
+schema LetS version 1 {
+  entity Account "account" {
+    balance: Z "balance";
+    credit_limit: Z "credit limit";
+    tag: Z "coarse tag";
+  }
+}
+"#,
+        r#"
+law LetL using LetS {
+  invariant required cap(a: Account) {
+    let lim = a.credit_limit in a.balance <= lim
+  }
+  expose coarse(a: Account) {
+    reads a.tag;
+  }
+}
+"#,
+        r#"
+archmap LetM using LetS {
+  origin o observed via static_analysis @ "src/acc.rs:1-1";
+  snapshot v1 by o {
+    subject acc1: Account { balance = 50; credit_limit = 100; tag = 1; }
+  }
+}
+"#,
+    )?;
+    let out_let_tc = cli(
+        &ws_let,
+        &["plan-obs", "--test-cases", "--snapshot", "v1", "--no-cache"],
+    );
+    assert_eq!(
+        out_let_tc.exit_code, 0,
+        "R3 M1a: let-bound invariant must not crash with exit 65: stdout={} stderr={}",
+        out_let_tc.stdout, out_let_tc.stderr
+    );
+    let env_let_tc = parse_env(&out_let_tc)?;
+    assert_eq!(env_let_tc.verdict, Verdict::Established);
+    let ev_let = load_evidence(&ws_let, &env_let_tc);
+    let let_cases = jarr(
+        jget(
+            jget(jget(&ev_let, "certificates").unwrap(), "test_cases").unwrap(),
+            "cases",
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    assert!(
+        let_cases.iter().any(|c| {
+            jget(c, "when").and_then(jstr) == Some("set acc1.balance = 100")
+                && jget(c, "then")
+                    .and_then(|t| jget(t, "expected_verdict"))
+                    .and_then(jstr)
+                    == Some("established")
+        }),
+        "R3 M1a: expected on-point acc1.balance = 100 (established), got: {let_cases:?}"
+    );
+    assert!(
+        let_cases.iter().any(|c| {
+            jget(c, "when").and_then(jstr) == Some("set acc1.balance = 101")
+                && jget(c, "then")
+                    .and_then(|t| jget(t, "expected_verdict"))
+                    .and_then(jstr)
+                    == Some("refuted")
+        }),
+        "R3 M1a: expected off-point acc1.balance = 101 (refuted), got: {let_cases:?}"
+    );
+
+    let out_let_cov = cli(
+        &ws_let,
+        &[
+            "plan-obs",
+            "--coverage",
+            "--snapshot",
+            "v1",
+            "--expose",
+            "LetL.coarse",
+            "--no-cache",
+        ],
+    );
+    assert_eq!(
+        out_let_cov.exit_code, 1,
+        "R3 M1a: --coverage on let-bound invariant must detect fiber_unseparated (exit 1): {}",
+        out_let_cov.stdout
+    );
+
+    // --- R3 M1b: パターン束縛を持つ `match` アームでクラッシュせず fail-closed (exit 2) ---
+    let ws_match = TempWs::new("r3_m1b_match_binding")?;
+    ws_match.write("src/acc.rs", "pub struct Account;\n")?;
+    ws_match.setup_ws(
+        r#"
+schema MatchS version 1 {
+  entity Account "account" {
+    balance: Z "balance";
+    opt_limit: Option<Z> "optional limit";
+    tag: Z "coarse tag";
+  }
+}
+"#,
+        r#"
+law MatchL using MatchS {
+  invariant required opt_cap(a: Account) {
+    match a.opt_limit {
+      some(lim) => a.balance <= lim;
+      none => true;
+    }
+  }
+  expose coarse(a: Account) {
+    reads a.tag;
+  }
+}
+"#,
+        r#"
+archmap MatchM using MatchS {
+  origin o observed via static_analysis @ "src/acc.rs:1-1";
+  snapshot v1 by o {
+    subject acc1: Account { balance = 50; opt_limit = some(100); tag = 1; }
+  }
+}
+"#,
+    )?;
+    let out_match_tc = cli(
+        &ws_match,
+        &["plan-obs", "--test-cases", "--snapshot", "v1", "--no-cache"],
+    );
+    assert_eq!(
+        out_match_tc.exit_code, 2,
+        "R3 M1b: match pattern binding must fail closed as Undetermined (exit 2), not exit 65: stdout={} stderr={}",
+        out_match_tc.stdout, out_match_tc.stderr
+    );
+    assert_eq!(parse_env(&out_match_tc)?.verdict, Verdict::Undetermined);
+
+    let out_match_cov = cli(
+        &ws_match,
+        &[
+            "plan-obs",
+            "--coverage",
+            "--snapshot",
+            "v1",
+            "--expose",
+            "MatchL.coarse",
+            "--no-cache",
+        ],
+    );
+    assert_eq!(
+        out_match_cov.exit_code, 2,
+        "R3 M1b: --coverage on pattern-bound match must fail closed as Undetermined (exit 2), not exit 65: {}",
+        out_match_cov.stdout
+    );
+
+    // --- R3 M2: 同一エンティティの別 subject (`acc2`) が違反中でも `acc1` の境界・最小ネガティブ・coverage が汚染されない ---
+    let ws_same = TempWs::new("r3_m2_same_entity_other_subject")?;
+    ws_same.write("src/acc.rs", "pub struct Account;\n")?;
+    ws_same.setup_ws(
+        r#"
+schema SameEntS version 1 {
+  entity Account "account" {
+    balance: Z "balance";
+    tag: Z "coarse tag";
+  }
+}
+"#,
+        r#"
+law SameEntL using SameEntS {
+  invariant required non_neg(a: Account) {
+    a.balance >= 0
+  }
+  expose coarse_tag(a: Account) {
+    reads a.tag;
+  }
+}
+"#,
+        r#"
+archmap SameEntM using SameEntS {
+  origin o observed via static_analysis @ "src/acc.rs:1-1";
+  snapshot v1 by o {
+    subject acc1: Account { balance = 50; tag = 1; }
+    subject acc2: Account { balance = -5; tag = 2; }
+  }
+}
+"#,
+    )?;
+    let out_same_tc = cli(
+        &ws_same,
+        &["plan-obs", "--test-cases", "--snapshot", "v1", "--no-cache"],
+    );
+    assert_eq!(
+        out_same_tc.exit_code, 0,
+        "R3 M2: test-cases failed: {}",
+        out_same_tc.stdout
+    );
+    let env_same_tc = parse_env(&out_same_tc)?;
+    let ev_same_tc = load_evidence(&ws_same, &env_same_tc);
+    let same_cases = jarr(
+        jget(
+            jget(jget(&ev_same_tc, "certificates").unwrap(), "test_cases").unwrap(),
+            "cases",
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    assert!(
+        same_cases.iter().any(|c| {
+            jget(c, "category").and_then(jstr) == Some("boundary_on_point")
+                && jget(c, "when").and_then(jstr) == Some("set acc1.balance = 0")
+                && jget(c, "then")
+                    .and_then(|t| jget(t, "expected_verdict"))
+                    .and_then(jstr)
+                    == Some("established")
+        }),
+        "R3 M2: acc1.balance = 0 must be established regardless of acc2 violation: {same_cases:?}"
+    );
+    assert!(
+        same_cases.iter().any(|c| {
+            jget(c, "category").and_then(jstr) == Some("minimal_negative")
+                && jget(c, "when").and_then(jstr) == Some("mutate acc1.balance = -1")
+                && jget(c, "then")
+                    .and_then(|t| jget(t, "expected_verdict"))
+                    .and_then(jstr)
+                    == Some("refuted")
+        }),
+        "R3 M2: minimal_negative must isolate acc1.balance = -1 (not 0): {same_cases:?}"
+    );
+
+    let out_same_cov = cli(
+        &ws_same,
+        &[
+            "plan-obs",
+            "--coverage",
+            "--snapshot",
+            "v1",
+            "--expose",
+            "SameEntL.coarse_tag",
+            "--no-cache",
+        ],
+    );
+    assert_eq!(
+        out_same_cov.exit_code, 1,
+        "R3 M2: --coverage must detect fiber_unseparated (exit 1), not untested_boundary (exit 2): {}",
+        out_same_cov.stdout
+    );
+    let env_same_cov = parse_env(&out_same_cov)?;
+    assert_eq!(env_same_cov.verdict, Verdict::Refuted);
+    assert!(
+        env_same_cov.findings.iter().any(|f| {
+            f.code == FindingCode::Domain(DomainFindingCode::CoverageGap)
+                && jget(&f.detail, "target").and_then(jstr) == Some("SameEntL.non_neg")
+                && jget(&f.detail, "gap_kind").and_then(jstr) == Some("fiber_unseparated")
+        }),
+        "R3 M2: expected fiber_unseparated on SameEntL.non_neg: {:?}",
+        env_same_cov.findings
+    );
+
+    Ok(())
+}

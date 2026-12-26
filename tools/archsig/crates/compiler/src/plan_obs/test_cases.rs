@@ -29,7 +29,7 @@ use archsig_ir::{
 };
 use archsig_lang::ast::expr::{BinaryOp, UnaryOp};
 use archsig_lang::check::schema::ResolvedType;
-use archsig_lang::typed::{TypedExpr, TypedExprKind};
+use archsig_lang::typed::{TypedExpr, TypedExprKind, TypedPattern, TypedPatternKind};
 use num_bigint::BigInt;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
@@ -1289,7 +1289,6 @@ pub(crate) fn derive_law_test_suite(
     let mut missing_slots: BTreeSet<SlotKey> = BTreeSet::new();
     let mut next_id_num: usize = 1;
 
-    let all_inv_qnames: Vec<String> = target_invs.iter().map(|i| i.qname.clone()).collect();
     // 各不変条件ごとの境界候補値プール（B8 の最小単独違反探索にも再利用）
     type CandidatePoolEntry = ((String, String), IrValue, &'static str);
     let mut per_inv_candidates: BTreeMap<String, Vec<CandidatePoolEntry>> = BTreeMap::new();
@@ -1342,12 +1341,14 @@ pub(crate) fn derive_law_test_suite(
         let mut had_unbounded = false;
         let mut local_missing: BTreeSet<SlotKey> = BTreeSet::new();
 
+        let init_env = subject_eval_env(snap_id, base_sid, pname);
         extract_boundary_candidates_from_expr(
             ctx,
             snap_id,
             base_sid,
             base_subj,
             pname,
+            &init_env,
             &inv.body,
             &mut extracted,
             &mut had_unbounded,
@@ -1360,6 +1361,7 @@ pub(crate) fn derive_law_test_suite(
                 base_sid,
                 base_subj,
                 pname,
+                &init_env,
                 w,
                 &mut extracted,
                 &mut had_unbounded,
@@ -1408,22 +1410,19 @@ pub(crate) fn derive_law_test_suite(
             }
         }
 
+        let same_entity_invs = collect_single_entity_invs_for_type(target_invs, ent_tq);
         let inv_pool = per_inv_candidates.entry(inv.qname.clone()).or_default();
         for (fld, val, cat) in dedup {
             inv_pool.push(((base_sid.clone(), fld.clone()), val.clone(), cat));
             let mut ov = SnapshotOverlay::for_snapshot(snap_id);
             ov.insert_known((base_sid.clone(), fld.clone()), val.clone());
 
-            let eval_out = evaluate_invariants(
-                ctx.ir,
-                &VerifyEvalOptions {
-                    snapshot: Some(snap_id.to_owned()),
-                    targets: all_inv_qnames.clone(),
-                    bindings: BTreeMap::new(),
-                    overlay: Some(ov.clone()),
-                    excluded_subjects: None,
-                },
-                Some(ctx.control),
+            let eval_out = evaluate_entity_invariants_for_subject(
+                ctx,
+                snap_id,
+                base_sid,
+                &same_entity_invs,
+                Some(&ov),
             )?;
 
             let mut undet_reason: Option<(&'static str, String)> = None;
@@ -1480,7 +1479,10 @@ pub(crate) fn derive_law_test_suite(
                 when: format!("set {base_sid}.{fld} = {}", format_ir_value(&val)),
                 then_expected_verdict: expected_verdict.to_owned(),
                 then_detail: if violated.is_empty() {
-                    format!("all {} required invariant(s) hold", all_inv_qnames.len())
+                    format!(
+                        "all {} required invariant(s) on `{base_sid}` hold",
+                        same_entity_invs.len()
+                    )
                 } else {
                     format!("violates: {}", violated.join(", "))
                 },
@@ -1512,6 +1514,7 @@ pub(crate) fn derive_law_test_suite(
             continue;
         };
         let anchors = collect_subject_anchors(ctx, base_subj);
+        let same_entity_invs = collect_single_entity_invs_for_type(target_invs, ent_tq);
 
         let pool = per_inv_candidates
             .get(&inv.qname)
@@ -1523,7 +1526,14 @@ pub(crate) fn derive_law_test_suite(
         for ((s, f), val, _) in &pool {
             let mut ov = SnapshotOverlay::for_snapshot(snap_id);
             ov.insert_known((s.clone(), f.clone()), val.clone());
-            if check_exclusive_violation(ctx, snap_id, &all_inv_qnames, &inv.qname, &ov)? {
+            if check_exclusive_violation(
+                ctx,
+                snap_id,
+                base_sid,
+                &same_entity_invs,
+                &inv.qname,
+                &ov,
+            )? {
                 let mut m = BTreeMap::new();
                 m.insert((s.clone(), f.clone()), val.clone());
                 found_neg = Some(m);
@@ -1541,7 +1551,14 @@ pub(crate) fn derive_law_test_suite(
                     let mut ov = SnapshotOverlay::for_snapshot(snap_id);
                     ov.insert_known(pool[i].0.clone(), pool[i].1.clone());
                     ov.insert_known(pool[j].0.clone(), pool[j].1.clone());
-                    if check_exclusive_violation(ctx, snap_id, &all_inv_qnames, &inv.qname, &ov)? {
+                    if check_exclusive_violation(
+                        ctx,
+                        snap_id,
+                        base_sid,
+                        &same_entity_invs,
+                        &inv.qname,
+                        &ov,
+                    )? {
                         let mut m = BTreeMap::new();
                         m.insert(pool[i].0.clone(), pool[i].1.clone());
                         m.insert(pool[j].0.clone(), pool[j].1.clone());
@@ -1577,9 +1594,9 @@ pub(crate) fn derive_law_test_suite(
                 when: format!("mutate {}", when_parts.join(", ")),
                 then_expected_verdict: "refuted".to_owned(),
                 then_detail: format!(
-                    "exclusively violates `{}` while all other {} required invariant(s) remain established",
+                    "exclusively violates `{}` on `{base_sid}` while all other {} required invariant(s) on `{base_sid}` remain established",
                     inv.qname,
-                    all_inv_qnames.len().saturating_sub(1)
+                    same_entity_invs.len().saturating_sub(1)
                 ),
                 violated_invariants: vec![inv.qname.clone()],
                 observed_slots: obs_slots.into_iter().collect(),
@@ -1642,6 +1659,7 @@ pub(crate) fn derive_law_test_suite(
             continue;
         };
         let anchors = collect_subject_anchors(ctx, base_subj);
+        let same_entity_invs = collect_single_entity_invs_for_type(target_invs, op_ent_tq);
 
         let Some(when_expr) = &op.when_expr else {
             // ガードなし操作: スナップショット上で実行して事後状態を検算
@@ -1652,7 +1670,7 @@ pub(crate) fn derive_law_test_suite(
                 op,
                 op_pname,
                 None,
-                &all_inv_qnames,
+                &same_entity_invs,
                 &mut missing_slots,
             )? {
                 let expected = if post_violated.is_empty() {
@@ -1683,7 +1701,7 @@ pub(crate) fn derive_law_test_suite(
                     then_expected_verdict: expected.to_owned(),
                     then_detail: if post_violated.is_empty() {
                         format!(
-                            "post-state ({post_summary}) after `{}` satisfies all required invariants",
+                            "post-state ({post_summary}) after `{}` satisfies all required invariants on `{base_sid}`",
                             op.qname
                         )
                     } else {
@@ -1716,12 +1734,14 @@ pub(crate) fn derive_law_test_suite(
         let mut guard_cands: Vec<(String, IrValue, &'static str)> = Vec::new();
         let mut had_unbounded = false;
         let mut local_missing = BTreeSet::new();
+        let op_init_env = subject_eval_env(snap_id, base_sid, op_pname);
         extract_boundary_candidates_from_expr(
             ctx,
             snap_id,
             base_sid,
             base_subj,
             op_pname,
+            &op_init_env,
             when_expr,
             &mut guard_cands,
             &mut had_unbounded,
@@ -1757,7 +1777,7 @@ pub(crate) fn derive_law_test_suite(
                         op,
                         op_pname,
                         Some(&ov),
-                        &all_inv_qnames,
+                        &same_entity_invs,
                         &mut missing_slots,
                     )? {
                         pass_emitted = true;
@@ -1797,7 +1817,10 @@ pub(crate) fn derive_law_test_suite(
                             when: when_str,
                             then_expected_verdict: expected.to_owned(),
                             then_detail: if post_violated.is_empty() {
-                                format!("`{}` guard passes and post-state preserves all required invariants", op.qname)
+                                format!(
+                                    "`{}` guard passes and post-state preserves all required invariants on `{base_sid}`",
+                                    op.qname
+                                )
                             } else {
                                 format!(
                                     "`{}` guard passes but post-state violates: {}",
@@ -1892,7 +1915,7 @@ pub(crate) fn derive_law_test_suite(
         snap_id,
         snap,
         target_ops,
-        &all_inv_qnames,
+        target_invs,
         &mut cases,
         &mut missing_slots,
         &mut next_id_num,
@@ -1922,6 +1945,61 @@ enum GuardEval {
     Missing(BTreeSet<SlotKey>),
 }
 
+fn subject_eval_env(snap_id: &str, sid: &str, pname: &str) -> BTreeMap<String, EvalVal> {
+    BTreeMap::from([(
+        pname.to_owned(),
+        EvalVal::Known(IrValue::SubjectRef {
+            snapshot: snap_id.to_owned(),
+            subject: sid.to_owned(),
+        }),
+    )])
+}
+
+fn collect_single_entity_invs_for_type<'a>(
+    target_invs: &[&'a IrInvariant],
+    ent_tq: &str,
+) -> Vec<&'a IrInvariant> {
+    target_invs
+        .iter()
+        .copied()
+        .filter(|inv| {
+            inv.entity_params.len() == 1
+                && inv.scalar_params.is_empty()
+                && resolve_entity_type_name(&inv.entity_params[0].1)
+                    .is_some_and(|tq| type_qname_matches(tq, ent_tq))
+        })
+        .collect()
+}
+
+fn evaluate_entity_invariants_for_subject(
+    ctx: &CompileCtx<'_>,
+    snap_id: &str,
+    sid: &str,
+    invs: &[&IrInvariant],
+    overlay: Option<&SnapshotOverlay>,
+) -> archsig_eval::EvalResult<Vec<archsig_eval::verify_eval::InvariantEvalOutcome>> {
+    let mut out = Vec::with_capacity(invs.len());
+    for inv in invs {
+        let mut bindings = BTreeMap::new();
+        if let Some((pname, _)) = inv.entity_params.first() {
+            bindings.insert(pname.clone(), (snap_id.to_owned(), sid.to_owned()));
+        }
+        let recs = evaluate_invariants(
+            ctx.ir,
+            &VerifyEvalOptions {
+                snapshot: Some(snap_id.to_owned()),
+                targets: vec![inv.qname.clone()],
+                bindings,
+                overlay: overlay.cloned(),
+                excluded_subjects: None,
+            },
+            Some(ctx.control),
+        )?;
+        out.extend(recs);
+    }
+    Ok(out)
+}
+
 fn eval_operation_guard(
     ctx: &CompileCtx<'_>,
     snap_id: &str,
@@ -1938,13 +2016,7 @@ fn eval_operation_guard(
         control: Some(ctx.control),
         excluded_subjects: None,
     };
-    let env = BTreeMap::from([(
-        pname.to_owned(),
-        EvalVal::Known(IrValue::SubjectRef {
-            snapshot: snap_id.to_owned(),
-            subject: sid.to_owned(),
-        }),
-    )]);
+    let env = subject_eval_env(snap_id, sid, pname);
     let mut trace = EvalTrace::default();
     match eval_expr(&ev_ctx, when_expr, &env, &mut trace, 0)? {
         EvalVal::Known(IrValue::Bool(true)) => Ok(GuardEval::True),
@@ -1968,7 +2040,7 @@ fn simulate_operation_step(
     op: &IrOperation,
     pname: &str,
     pre_overlay: Option<&SnapshotOverlay>,
-    all_inv_qnames: &[String],
+    same_entity_invs: &[&IrInvariant],
     missing_slots: &mut BTreeSet<SlotKey>,
 ) -> archsig_eval::EvalResult<Option<OpSimOutcome>> {
     let ev_ctx = EvalCtx {
@@ -1979,13 +2051,7 @@ fn simulate_operation_step(
         control: Some(ctx.control),
         excluded_subjects: None,
     };
-    let env = BTreeMap::from([(
-        pname.to_owned(),
-        EvalVal::Known(IrValue::SubjectRef {
-            snapshot: snap_id.to_owned(),
-            subject: sid.to_owned(),
-        }),
-    )]);
+    let env = subject_eval_env(snap_id, sid, pname);
     let mut post_ov = pre_overlay
         .cloned()
         .unwrap_or_else(|| SnapshotOverlay::for_snapshot(snap_id));
@@ -2003,19 +2069,15 @@ fn simulate_operation_step(
             }
         }
     }
-    if all_inv_qnames.is_empty() {
+    if same_entity_invs.is_empty() {
         return Ok(Some((post_map, Vec::new())));
     }
-    let eval_out = evaluate_invariants(
-        ctx.ir,
-        &VerifyEvalOptions {
-            snapshot: Some(snap_id.to_owned()),
-            targets: all_inv_qnames.to_vec(),
-            bindings: BTreeMap::new(),
-            overlay: Some(post_ov),
-            excluded_subjects: None,
-        },
-        Some(ctx.control),
+    let eval_out = evaluate_entity_invariants_for_subject(
+        ctx,
+        snap_id,
+        sid,
+        same_entity_invs,
+        Some(&post_ov),
     )?;
     let mut violated = Vec::new();
     for rec in &eval_out {
@@ -2039,7 +2101,7 @@ fn derive_minimal_transition_sequences(
     snap_id: &str,
     snap: &IrSnapshot,
     target_ops: &[&IrOperation],
-    all_inv_qnames: &[String],
+    target_invs: &[&IrInvariant],
     cases: &mut Vec<DerivedTestCase>,
     missing_slots: &mut BTreeSet<SlotKey>,
     next_id_num: &mut usize,
@@ -2068,6 +2130,7 @@ fn derive_minimal_transition_sequences(
             continue;
         };
         let anchors = collect_subject_anchors(ctx, base_subj);
+        let same_entity_invs = collect_single_entity_invs_for_type(target_invs, &ent_tq);
         let init_ov = SnapshotOverlay::for_snapshot(snap_id);
         let mut queue: VecDeque<(SnapshotOverlay, Vec<String>)> = VecDeque::new();
         let mut visited: BTreeSet<String> = BTreeSet::new();
@@ -2100,7 +2163,7 @@ fn derive_minimal_transition_sequences(
                     op,
                     pname,
                     Some(&cur_ov),
-                    all_inv_qnames,
+                    &same_entity_invs,
                     missing_slots,
                 )?
                 else {
@@ -2137,7 +2200,7 @@ fn derive_minimal_transition_sequences(
                         then_expected_verdict: expected.to_owned(),
                         then_detail: if post_violated.is_empty() {
                             format!(
-                                "multi-step sequence [{}] (post: {post_summary}) preserves all required invariants",
+                                "multi-step sequence [{}] (post: {post_summary}) preserves all required invariants on `{base_sid}`",
                                 next_path.join(" -> ")
                             )
                         } else {
@@ -2174,21 +2237,13 @@ fn overlay_state_key(snap: &IrSnapshot, sid: &str, ov: &SnapshotOverlay) -> Stri
 fn check_exclusive_violation(
     ctx: &CompileCtx<'_>,
     snap_id: &str,
-    all_inv_qnames: &[String],
+    sid: &str,
+    same_entity_invs: &[&IrInvariant],
     target_inv_qname: &str,
     ov: &SnapshotOverlay,
 ) -> archsig_eval::EvalResult<bool> {
-    let eval_out = evaluate_invariants(
-        ctx.ir,
-        &VerifyEvalOptions {
-            snapshot: Some(snap_id.to_owned()),
-            targets: all_inv_qnames.to_vec(),
-            bindings: BTreeMap::new(),
-            overlay: Some(ov.clone()),
-            excluded_subjects: None,
-        },
-        Some(ctx.control),
-    )?;
+    let eval_out =
+        evaluate_entity_invariants_for_subject(ctx, snap_id, sid, same_entity_invs, Some(ov))?;
     let mut target_refuted = false;
     for rec in &eval_out {
         if rec.qname == target_inv_qname {
@@ -2211,6 +2266,7 @@ fn extract_boundary_candidates_from_expr(
     sid: &str,
     subj: &archsig_ir::model::IrSubject,
     pname: &str,
+    local_env: &BTreeMap<String, EvalVal>,
     expr: &TypedExpr,
     out: &mut Vec<(String, IrValue, &'static str)>,
     had_unbounded: &mut bool,
@@ -2225,6 +2281,7 @@ fn extract_boundary_candidates_from_expr(
                     sid,
                     subj,
                     pname,
+                    local_env,
                     lhs,
                     out,
                     had_unbounded,
@@ -2236,6 +2293,7 @@ fn extract_boundary_candidates_from_expr(
                     sid,
                     subj,
                     pname,
+                    local_env,
                     rhs,
                     out,
                     had_unbounded,
@@ -2254,6 +2312,7 @@ fn extract_boundary_candidates_from_expr(
                     sid,
                     subj,
                     pname,
+                    local_env,
                     *op,
                     lhs,
                     rhs,
@@ -2275,6 +2334,7 @@ fn extract_boundary_candidates_from_expr(
                 sid,
                 subj,
                 pname,
+                local_env,
                 inner,
                 out,
                 had_unbounded,
@@ -2318,17 +2378,43 @@ fn extract_boundary_candidates_from_expr(
                 }
             }
             for arm in arms {
-                extract_boundary_candidates_from_expr(
-                    ctx,
-                    snap_id,
-                    sid,
-                    subj,
-                    pname,
-                    &arm.body,
-                    out,
-                    had_unbounded,
-                    missing_slots,
-                )?;
+                let mut pat_vars = BTreeSet::new();
+                collect_pattern_vars(&arm.pattern, &mut pat_vars);
+                if pat_vars.is_empty() {
+                    extract_boundary_candidates_from_expr(
+                        ctx,
+                        snap_id,
+                        sid,
+                        subj,
+                        pname,
+                        local_env,
+                        &arm.body,
+                        out,
+                        had_unbounded,
+                        missing_slots,
+                    )?;
+                } else {
+                    *had_unbounded = true;
+                    if pat_vars.contains(pname) {
+                        continue;
+                    }
+                    let mut child_env = local_env.clone();
+                    for v in &pat_vars {
+                        child_env.remove(v);
+                    }
+                    extract_boundary_candidates_from_expr(
+                        ctx,
+                        snap_id,
+                        sid,
+                        subj,
+                        pname,
+                        &child_env,
+                        &arm.body,
+                        out,
+                        had_unbounded,
+                        missing_slots,
+                    )?;
+                }
             }
         }
         TypedExprKind::If {
@@ -2342,6 +2428,7 @@ fn extract_boundary_candidates_from_expr(
                 sid,
                 subj,
                 pname,
+                local_env,
                 cond,
                 out,
                 had_unbounded,
@@ -2353,6 +2440,7 @@ fn extract_boundary_candidates_from_expr(
                 sid,
                 subj,
                 pname,
+                local_env,
                 then_branch,
                 out,
                 had_unbounded,
@@ -2364,24 +2452,40 @@ fn extract_boundary_candidates_from_expr(
                 sid,
                 subj,
                 pname,
+                local_env,
                 else_branch,
                 out,
                 had_unbounded,
                 missing_slots,
             )?;
         }
-        TypedExprKind::Let { body, .. } => {
-            extract_boundary_candidates_from_expr(
-                ctx,
-                snap_id,
-                sid,
-                subj,
-                pname,
-                body,
-                out,
-                had_unbounded,
-                missing_slots,
-            )?;
+        TypedExprKind::Let { name, value, body } => {
+            if name == pname {
+                *had_unbounded = true;
+            } else {
+                let mut child_env = local_env.clone();
+                match eval_side_expr(ctx, snap_id, local_env, value, missing_slots)? {
+                    Some(val) => {
+                        child_env.insert(name.clone(), EvalVal::Known(val));
+                    }
+                    None => {
+                        child_env.remove(name);
+                        *had_unbounded = true;
+                    }
+                }
+                extract_boundary_candidates_from_expr(
+                    ctx,
+                    snap_id,
+                    sid,
+                    subj,
+                    pname,
+                    &child_env,
+                    body,
+                    out,
+                    had_unbounded,
+                    missing_slots,
+                )?;
+            }
         }
         TypedExprKind::Quant { .. } => {
             *had_unbounded = true;
@@ -2398,6 +2502,7 @@ fn try_extract_atomic_comparison(
     sid: &str,
     subj: &archsig_ir::model::IrSubject,
     pname: &str,
+    local_env: &BTreeMap<String, EvalVal>,
     op: BinaryOp,
     lhs: &TypedExpr,
     rhs: &TypedExpr,
@@ -2442,10 +2547,11 @@ fn try_extract_atomic_comparison(
         if matches!(subj.fields.get(fld), Some(FieldState::Missing { .. })) {
             missing_slots.insert(SlotKey::new(snap_id, sid, fld));
         }
-        let val = eval_side_expr(ctx, snap_id, sid, pname, other_expr, missing_slots)?;
+        let val = eval_side_expr(ctx, snap_id, local_env, other_expr, missing_slots)?;
         if let Some(bound_val) = val {
+            let before_len = out.len();
             push_boundary_points_for_val(ctx, fld, eff_op, &bound_val, out);
-            return Ok(true);
+            return Ok(out.len() > before_len);
         }
         return Ok(false);
     }
@@ -2461,8 +2567,8 @@ fn try_extract_atomic_comparison(
 
     let mut derived_any = false;
     for fld in &touched_fields {
-        let l_opt = eval_side_expr(ctx, snap_id, sid, pname, lhs, missing_slots)?;
-        let r_opt = eval_side_expr(ctx, snap_id, sid, pname, rhs, missing_slots)?;
+        let l_opt = eval_side_expr(ctx, snap_id, local_env, lhs, missing_slots)?;
+        let r_opt = eval_side_expr(ctx, snap_id, local_env, rhs, missing_slots)?;
         if let (Some(lhs_val), Some(rhs_val)) = (l_opt, r_opt)
             && let Some(FieldState::Known { value: cur_f, .. }) = subj.fields.get(fld)
         {
@@ -2484,8 +2590,7 @@ fn try_extract_atomic_comparison(
                         let ev_l = eval_side_expr_with_ov(
                             ctx,
                             snap_id,
-                            sid,
-                            pname,
+                            local_env,
                             lhs,
                             Some(&ov),
                             missing_slots,
@@ -2493,8 +2598,7 @@ fn try_extract_atomic_comparison(
                         let ev_r = eval_side_expr_with_ov(
                             ctx,
                             snap_id,
-                            sid,
-                            pname,
+                            local_env,
                             rhs,
                             Some(&ov),
                             missing_slots,
@@ -2509,8 +2613,7 @@ fn try_extract_atomic_comparison(
                             let p_l = eval_side_expr_with_ov(
                                 ctx,
                                 snap_id,
-                                sid,
-                                pname,
+                                local_env,
                                 lhs,
                                 Some(&ov_probe),
                                 missing_slots,
@@ -2518,8 +2621,7 @@ fn try_extract_atomic_comparison(
                             let p_r = eval_side_expr_with_ov(
                                 ctx,
                                 snap_id,
-                                sid,
-                                pname,
+                                local_env,
                                 rhs,
                                 Some(&ov_probe),
                                 missing_slots,
@@ -2550,8 +2652,7 @@ fn try_extract_atomic_comparison(
                             let ev_l = eval_side_expr_with_ov(
                                 ctx,
                                 snap_id,
-                                sid,
-                                pname,
+                                local_env,
                                 lhs,
                                 Some(&ov),
                                 missing_slots,
@@ -2559,8 +2660,7 @@ fn try_extract_atomic_comparison(
                             let ev_r = eval_side_expr_with_ov(
                                 ctx,
                                 snap_id,
-                                sid,
-                                pname,
+                                local_env,
                                 rhs,
                                 Some(&ov),
                                 missing_slots,
@@ -2577,8 +2677,7 @@ fn try_extract_atomic_comparison(
                                 let p_l = eval_side_expr_with_ov(
                                     ctx,
                                     snap_id,
-                                    sid,
-                                    pname,
+                                    local_env,
                                     lhs,
                                     Some(&ov_probe),
                                     missing_slots,
@@ -2586,8 +2685,7 @@ fn try_extract_atomic_comparison(
                                 let p_r = eval_side_expr_with_ov(
                                     ctx,
                                     snap_id,
-                                    sid,
-                                    pname,
+                                    local_env,
                                     rhs,
                                     Some(&ov_probe),
                                     missing_slots,
@@ -2757,26 +2855,159 @@ fn push_rat_boundaries(
     }
 }
 
+fn collect_pattern_vars(pat: &TypedPattern, out: &mut BTreeSet<String>) {
+    match &pat.kind {
+        TypedPatternKind::Var(v) => {
+            out.insert(v.clone());
+        }
+        TypedPatternKind::Some(inner) => collect_pattern_vars(inner, out),
+        TypedPatternKind::Tuple(items) => {
+            for item in items {
+                collect_pattern_vars(item, out);
+            }
+        }
+        TypedPatternKind::Ctor { args, .. } => {
+            for arg in args {
+                collect_pattern_vars(arg, out);
+            }
+        }
+        TypedPatternKind::Wildcard
+        | TypedPatternKind::Unit
+        | TypedPatternKind::Bool(_)
+        | TypedPatternKind::String(_)
+        | TypedPatternKind::Int(_)
+        | TypedPatternKind::Rat { .. }
+        | TypedPatternKind::Fp { .. }
+        | TypedPatternKind::None => {}
+    }
+}
+
+fn expr_has_only_bound_vars(expr: &TypedExpr, bound: &BTreeSet<String>) -> bool {
+    match &expr.kind {
+        TypedExprKind::Unit
+        | TypedExprKind::Bool(_)
+        | TypedExprKind::String(_)
+        | TypedExprKind::Int(_)
+        | TypedExprKind::Rat { .. }
+        | TypedExprKind::Fp { .. }
+        | TypedExprKind::None => true,
+        TypedExprKind::Var(name) => bound.contains(name),
+        TypedExprKind::Some(inner)
+        | TypedExprKind::OwnedAll { owner: inner, .. }
+        | TypedExprKind::Count(inner)
+        | TypedExprKind::Sum(inner)
+        | TypedExprKind::Rem { expr: inner, .. }
+        | TypedExprKind::FieldAccess { target: inner, .. }
+        | TypedExprKind::TupleIndex { target: inner, .. }
+        | TypedExprKind::Pow { base: inner, .. }
+        | TypedExprKind::Unary { expr: inner, .. } => expr_has_only_bound_vars(inner, bound),
+        TypedExprKind::ViewCall { args, .. }
+        | TypedExprKind::Ctor { args, .. }
+        | TypedExprKind::Tuple(args)
+        | TypedExprKind::ListLit(args)
+        | TypedExprKind::SetLit(args) => args.iter().all(|a| expr_has_only_bound_vars(a, bound)),
+        TypedExprKind::FnCall { callee, args } => {
+            expr_has_only_bound_vars(callee, bound)
+                && args.iter().all(|a| expr_has_only_bound_vars(a, bound))
+        }
+        TypedExprKind::Index { target, index } => {
+            expr_has_only_bound_vars(target, bound) && expr_has_only_bound_vars(index, bound)
+        }
+        TypedExprKind::Binary { lhs, rhs, .. } => {
+            expr_has_only_bound_vars(lhs, bound) && expr_has_only_bound_vars(rhs, bound)
+        }
+        TypedExprKind::If {
+            cond,
+            then_branch,
+            else_branch,
+        } => {
+            expr_has_only_bound_vars(cond, bound)
+                && expr_has_only_bound_vars(then_branch, bound)
+                && expr_has_only_bound_vars(else_branch, bound)
+        }
+        TypedExprKind::Let { name, value, body } => {
+            if !expr_has_only_bound_vars(value, bound) {
+                return false;
+            }
+            let mut inner_bound = bound.clone();
+            inner_bound.insert(name.clone());
+            expr_has_only_bound_vars(body, &inner_bound)
+        }
+        TypedExprKind::ListComp {
+            elem,
+            var,
+            iter,
+            filter,
+            ..
+        }
+        | TypedExprKind::SetComp {
+            elem,
+            var,
+            iter,
+            filter,
+            ..
+        } => {
+            if !expr_has_only_bound_vars(iter, bound) {
+                return false;
+            }
+            let mut inner_bound = bound.clone();
+            inner_bound.insert(var.clone());
+            expr_has_only_bound_vars(elem, &inner_bound)
+                && filter
+                    .as_deref()
+                    .is_none_or(|f| expr_has_only_bound_vars(f, &inner_bound))
+        }
+        TypedExprKind::Match { scrutinee, arms } => {
+            if !expr_has_only_bound_vars(scrutinee, bound) {
+                return false;
+            }
+            arms.iter().all(|arm| {
+                let mut inner_bound = bound.clone();
+                collect_pattern_vars(&arm.pattern, &mut inner_bound);
+                expr_has_only_bound_vars(&arm.body, &inner_bound)
+            })
+        }
+        TypedExprKind::Quant {
+            var, domain, body, ..
+        } => {
+            let domain_ok = match domain {
+                archsig_lang::typed::TypedQuantDomain::Collection(e) => {
+                    expr_has_only_bound_vars(e, bound)
+                }
+                archsig_lang::typed::TypedQuantDomain::Type(_) => true,
+            };
+            if !domain_ok {
+                return false;
+            }
+            let mut inner_bound = bound.clone();
+            inner_bound.insert(var.clone());
+            expr_has_only_bound_vars(body, &inner_bound)
+        }
+    }
+}
+
 fn eval_side_expr(
     ctx: &CompileCtx<'_>,
     snap_id: &str,
-    sid: &str,
-    pname: &str,
+    local_env: &BTreeMap<String, EvalVal>,
     expr: &TypedExpr,
     missing_slots: &mut BTreeSet<SlotKey>,
 ) -> archsig_eval::EvalResult<Option<IrValue>> {
-    eval_side_expr_with_ov(ctx, snap_id, sid, pname, expr, None, missing_slots)
+    eval_side_expr_with_ov(ctx, snap_id, local_env, expr, None, missing_slots)
 }
 
 fn eval_side_expr_with_ov(
     ctx: &CompileCtx<'_>,
     snap_id: &str,
-    sid: &str,
-    pname: &str,
+    local_env: &BTreeMap<String, EvalVal>,
     expr: &TypedExpr,
     overlay: Option<&SnapshotOverlay>,
     missing_slots: &mut BTreeSet<SlotKey>,
 ) -> archsig_eval::EvalResult<Option<IrValue>> {
+    let bound_vars: BTreeSet<String> = local_env.keys().cloned().collect();
+    if !expr_has_only_bound_vars(expr, &bound_vars) {
+        return Ok(None);
+    }
     let ev_ctx = EvalCtx {
         ir: ctx.ir,
         snapshot_id: snap_id,
@@ -2785,15 +3016,8 @@ fn eval_side_expr_with_ov(
         control: Some(ctx.control),
         excluded_subjects: None,
     };
-    let env = BTreeMap::from([(
-        pname.to_owned(),
-        EvalVal::Known(IrValue::SubjectRef {
-            snapshot: snap_id.to_owned(),
-            subject: sid.to_owned(),
-        }),
-    )]);
     let mut trace = EvalTrace::default();
-    match eval_expr(&ev_ctx, expr, &env, &mut trace, 0)? {
+    match eval_expr(&ev_ctx, expr, local_env, &mut trace, 0)? {
         EvalVal::Known(v) => Ok(Some(v)),
         EvalVal::Unknown { missing_slots: ms } => {
             missing_slots.extend(ms);
@@ -2826,9 +3050,11 @@ fn collect_param_fields(pname: &str, expr: &TypedExpr, out: &mut BTreeSet<String
             collect_param_fields(pname, then_branch, out);
             collect_param_fields(pname, else_branch, out);
         }
-        TypedExprKind::Let { value, body, .. } => {
+        TypedExprKind::Let { name, value, body } => {
             collect_param_fields(pname, value, out);
-            collect_param_fields(pname, body, out);
+            if name != pname {
+                collect_param_fields(pname, body, out);
+            }
         }
         _ => {}
     }
