@@ -309,7 +309,7 @@ pub(crate) const COMMAND_SPECS: &[CommandSpec] = &[
             ),
             (
                 "all-words",
-                "--all-words [--snapshot ID] [--law-module MOD] [--target DECL]... [--entity TYPE] [--param-val P=V]... [--dual-probe]",
+                "--all-words [--snapshot ID] [--law-module MOD] [--target DECL]... [--entity TYPE] [--op OP]... [--param-val P=V]... [--dual-probe]",
             ),
             (
                 "closed-scope",
@@ -325,6 +325,7 @@ pub(crate) const COMMAND_SPECS: &[CommandSpec] = &[
             FlagSpec::value_flag("--on"),
             FlagSpec::bool_flag("--all-words"),
             FlagSpec::value_flag("--entity"),
+            FlagSpec::value_flag("--op"),
             FlagSpec::value_flag("--param-val"),
             FlagSpec::bool_flag("--dual-probe"),
             FlagSpec::bool_flag("--closed-scope"),
@@ -460,19 +461,19 @@ pub(crate) const COMMAND_SPECS: &[CommandSpec] = &[
             ),
             (
                 "from-handle",
-                "--from HANDLE [--snapshot ID] [--target DECL]... [--change DECL]",
+                "--from HANDLE [--observe K=V]... [--goal detect|decide|repair|identify] [--adaptive] [--max-strata N] [--expose DECL]... [--snapshot ID] [--target DECL]... [--change DECL]",
             ),
             (
                 "interpretation",
-                "--interpretation ID [--change DECL] [--target DECL]... [--adaptive] [--snapshot ID]",
+                "--interpretation ID [--change DECL] [--target DECL]... [--expose DECL]... [--goal detect|decide|repair|identify] [--observe K=V]... [--adaptive] [--max-strata N] [--snapshot ID]",
             ),
             (
                 "from-trace",
-                "--from-trace ID [--max-state-dim N|E=N]... [--compare ID [--expose DECL]...] [--check-minimality]",
+                "--from-trace ID [--max-state-dim N|E=N]... [--predict WORD,...]... [--compare ID [--expose DECL]...] [--check-minimality]",
             ),
             (
                 "check-fibers",
-                "--check-fibers --expose DECL... --target DECL... [--snapshot ID]",
+                "--check-fibers --expose DECL... --target DECL... [--goal detect|decide|repair|identify] [--change DECL] [--snapshot ID]",
             ),
         ],
         flags: &[
@@ -488,6 +489,10 @@ pub(crate) const COMMAND_SPECS: &[CommandSpec] = &[
             FlagSpec::bool_flag("--check-minimality"),
             FlagSpec::bool_flag("--check-fibers"),
             FlagSpec::value_flag("--expose"),
+            FlagSpec::value_flag("--goal"),
+            FlagSpec::value_flag("--observe"),
+            FlagSpec::value_flag("--max-strata"),
+            FlagSpec::value_flag("--predict"),
         ],
         accepts_positionals: false,
     },
