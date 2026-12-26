@@ -1589,10 +1589,12 @@ fn build_plan_obs_opts(args: &[String]) -> IrResult<PlanObsOpts> {
             "`--observe` on `archsig plan-obs` requires `--interpretation` or `--from` (not `--coverage`)",
         ));
     }
-    if out.change.is_some() && (out.from_trace.is_some() || (out.check_fibers && !goal_is_repair)) {
+    if out.change.is_some()
+        && (out.from_trace.is_some() || ((out.check_fibers || out.coverage) && !goal_is_repair))
+    {
         return Err(IrError::usage(
             "conflicting_flags",
-            "`--change` on `archsig plan-obs` cannot be combined with `--from-trace`, and with `--check-fibers` requires `--goal repair`",
+            "`--change` on `archsig plan-obs` cannot be combined with `--from-trace`, and with `--check-fibers` or `--coverage` requires `--goal repair`",
         ));
     }
     if (!out.max_state_dims.is_empty()

@@ -973,7 +973,7 @@ Finished in 00s at (2026-12-26 09:00:00)
 /// R1 敵対的監査の回帰テスト（M1・M2・M3・M5・m2）。
 #[test]
 fn r1_audit_regressions_m1_m2_m3_m5_and_minors() -> TRes {
-    // --- M2: 操作の事後違反ケース（transition_sequence）が正常な事前状態を fail 証人へ混入させない ---
+    // --- M2: 操作の事後違反ケース（transition_sequence）が正常な事前状態を fail 具体例へ混入させない ---
     let ws_m2 = TempWs::new("r1_m2_coverage_static")?;
     ws_m2.write("src/acc.rs", "pub struct Account { pub balance: i64 }\n")?;
     ws_m2.setup_ws(
@@ -1965,6 +1965,218 @@ archmap SameEntM using SameEntS {
         }),
         "R3 M2: expected fiber_unseparated on SameEntL.non_neg: {:?}",
         env_same_cov.findings
+    );
+
+    Ok(())
+}
+
+/// R4 敵対的監査の回帰テスト（M1: Case A 自己参照/非線形 RHS・線形自己参照・`let` 束縛陳腐化、Minor 3）。
+#[test]
+fn r4_audit_regressions_m1_and_minors() -> TRes {
+    // --- R4 M1 再現例 1: 非線形自己参照 `i.x == i.x * i.x` は偽境界を生成せず fail-closed (exit 2) ---
+    let ws_quad = TempWs::new("r4_m1_nonlinear_self_ref")?;
+    ws_quad.write("src/item.rs", "pub struct Item;\n")?;
+    ws_quad.setup_ws(
+        r#"
+schema QuadS version 1 {
+  entity Item "item" {
+    x: Z "value";
+  }
+}
+"#,
+        r#"
+law QuadL using QuadS {
+  invariant required quad(i: Item) {
+    i.x == i.x * i.x
+  }
+}
+"#,
+        r#"
+archmap QuadM using QuadS {
+  origin o observed via static_analysis @ "src/item.rs:1-1";
+  snapshot v1 by o {
+    subject i1: Item { x = 3; }
+  }
+}
+"#,
+    )?;
+    let out_quad = cli(
+        &ws_quad,
+        &["plan-obs", "--test-cases", "--snapshot", "v1", "--no-cache"],
+    );
+    assert_eq!(
+        out_quad.exit_code, 2,
+        "R4 M1 repro 1: nonlinear `i.x == i.x * i.x` must fail closed as Undetermined (exit 2): {}",
+        out_quad.stdout
+    );
+    assert_eq!(parse_env(&out_quad)?.verdict, Verdict::Undetermined);
+
+    // --- R4 M1 再現例 2: 線形自己参照 `i.x <= 10 - i.x` は真の境界 x=5 / x=6 を導出し coverage も fiber_unseparated ---
+    let ws_half = TempWs::new("r4_m1_affine_self_ref")?;
+    ws_half.write("src/item.rs", "pub struct Item;\n")?;
+    ws_half.setup_ws(
+        r#"
+schema HalfS version 1 {
+  entity Item "item" {
+    x: Z "value";
+    tag: Z "coarse tag";
+  }
+}
+"#,
+        r#"
+law HalfL using HalfS {
+  invariant required half(i: Item) {
+    i.x <= 10 - i.x
+  }
+  expose coarse(i: Item) {
+    reads i.tag;
+  }
+}
+"#,
+        r#"
+archmap HalfM using HalfS {
+  origin o observed via static_analysis @ "src/item.rs:1-1";
+  snapshot v1 by o {
+    subject i1: Item { x = 2; tag = 1; }
+  }
+}
+"#,
+    )?;
+    let out_half_tc = cli(
+        &ws_half,
+        &["plan-obs", "--test-cases", "--snapshot", "v1", "--no-cache"],
+    );
+    assert_eq!(
+        out_half_tc.exit_code, 0,
+        "R4 M1 repro 2: affine self-reference `i.x <= 10 - i.x` should succeed: {}",
+        out_half_tc.stdout
+    );
+    let env_half_tc = parse_env(&out_half_tc)?;
+    let ev_half = load_evidence(&ws_half, &env_half_tc);
+    let half_cert = jget(jget(&ev_half, "certificates").unwrap(), "test_cases").unwrap();
+    assert_eq!(
+        jarr(jget(half_cert, "omitted_cases").unwrap())
+            .unwrap()
+            .len(),
+        0,
+        "R4 M1 repro 2: expected 0 omitted_cases for affine `i.x <= 10 - i.x`"
+    );
+    let half_cases = jarr(jget(half_cert, "cases").unwrap()).unwrap();
+    assert!(
+        half_cases.iter().any(|c| {
+            jget(c, "category").and_then(jstr) == Some("boundary_on_point")
+                && jget(c, "when").and_then(jstr) == Some("set i1.x = 5")
+                && jget(c, "then")
+                    .and_then(|t| jget(t, "expected_verdict"))
+                    .and_then(jstr)
+                    == Some("established")
+        }),
+        "R4 M1 repro 2: expected on-point i1.x = 5 (established), got: {half_cases:?}"
+    );
+    assert!(
+        half_cases.iter().any(|c| {
+            jget(c, "category").and_then(jstr) == Some("boundary_off_point")
+                && jget(c, "when").and_then(jstr) == Some("set i1.x = 6")
+                && jget(c, "then")
+                    .and_then(|t| jget(t, "expected_verdict"))
+                    .and_then(jstr)
+                    == Some("refuted")
+        }),
+        "R4 M1 repro 2: expected off-point i1.x = 6 (refuted), got: {half_cases:?}"
+    );
+
+    let out_half_cov = cli(
+        &ws_half,
+        &[
+            "plan-obs",
+            "--coverage",
+            "--snapshot",
+            "v1",
+            "--expose",
+            "HalfL.coarse",
+            "--no-cache",
+        ],
+    );
+    assert_eq!(
+        out_half_cov.exit_code, 1,
+        "R4 M1 repro 2: --coverage must detect fiber_unseparated (exit 1): {}",
+        out_half_cov.stdout
+    );
+    let env_half_cov = parse_env(&out_half_cov)?;
+    assert!(
+        env_half_cov.findings.iter().any(|f| {
+            f.code == FindingCode::Domain(DomainFindingCode::CoverageGap)
+                && jget(&f.detail, "target").and_then(jstr) == Some("HalfL.half")
+                && jget(&f.detail, "gap_kind").and_then(jstr) == Some("fiber_unseparated")
+        }),
+        "R4 M1 repro 2: expected fiber_unseparated on HalfL.half: {:?}",
+        env_half_cov.findings
+    );
+
+    // --- R4 M1 再現例 3: 同一フィールド依存の `let` 束縛は陳腐化値で偽境界を生成せず fail-closed (exit 2) ---
+    let ws_let_self = TempWs::new("r4_m1_let_self_dep")?;
+    ws_let_self.write("src/item.rs", "pub struct Item;\n")?;
+    ws_let_self.setup_ws(
+        r#"
+schema LetSelfS version 1 {
+  entity Item "item" {
+    x: Z "value";
+  }
+}
+"#,
+        r#"
+law LetSelfL using LetSelfS {
+  invariant required let_self_b(i: Item) {
+    let b = i.x in i.x + b <= 10
+  }
+  invariant required let_self_a(i: Item) {
+    let b = i.x in i.x <= 10 - b
+  }
+}
+"#,
+        r#"
+archmap LetSelfM using LetSelfS {
+  origin o observed via static_analysis @ "src/item.rs:1-1";
+  snapshot v1 by o {
+    subject i1: Item { x = 2; }
+  }
+}
+"#,
+    )?;
+    let out_ls = cli(
+        &ws_let_self,
+        &["plan-obs", "--test-cases", "--snapshot", "v1", "--no-cache"],
+    );
+    assert_eq!(
+        out_ls.exit_code, 2,
+        "R4 M1 repro 3: stale let-bound self-dependency must fail closed (exit 2), not emit fabricated x=8: {}",
+        out_ls.stdout
+    );
+    assert_eq!(parse_env(&out_ls)?.verdict, Verdict::Undetermined);
+
+    // --- R4 Minor 3: `--coverage --change Unknown`（`--goal repair` なし）は `conflicting_flags` (exit 64) ---
+    let out_m3_flag = cli(
+        &ws_half,
+        &[
+            "plan-obs",
+            "--coverage",
+            "--snapshot",
+            "v1",
+            "--expose",
+            "HalfL.coarse",
+            "--change",
+            "NoSuchChange",
+        ],
+    );
+    assert_eq!(out_m3_flag.exit_code, 64);
+    let env_m3_flag = parse_env(&out_m3_flag)?;
+    assert!(
+        env_m3_flag
+            .issues
+            .iter()
+            .any(|i| i.code == "conflicting_flags"),
+        "R4 Minor 3: expected conflicting_flags before unknown_change, got: {:?}",
+        env_m3_flag.issues
     );
 
     Ok(())

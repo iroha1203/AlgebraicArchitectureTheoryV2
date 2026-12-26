@@ -1342,6 +1342,7 @@ pub(crate) fn derive_law_test_suite(
         let mut local_missing: BTreeSet<SlotKey> = BTreeSet::new();
 
         let init_env = subject_eval_env(snap_id, base_sid, pname);
+        let init_let_deps = BTreeMap::new();
         extract_boundary_candidates_from_expr(
             ctx,
             snap_id,
@@ -1349,6 +1350,7 @@ pub(crate) fn derive_law_test_suite(
             base_subj,
             pname,
             &init_env,
+            &init_let_deps,
             &inv.body,
             &mut extracted,
             &mut had_unbounded,
@@ -1362,6 +1364,7 @@ pub(crate) fn derive_law_test_suite(
                 base_subj,
                 pname,
                 &init_env,
+                &init_let_deps,
                 w,
                 &mut extracted,
                 &mut had_unbounded,
@@ -1735,6 +1738,7 @@ pub(crate) fn derive_law_test_suite(
         let mut had_unbounded = false;
         let mut local_missing = BTreeSet::new();
         let op_init_env = subject_eval_env(snap_id, base_sid, op_pname);
+        let op_init_let_deps = BTreeMap::new();
         extract_boundary_candidates_from_expr(
             ctx,
             snap_id,
@@ -1742,6 +1746,7 @@ pub(crate) fn derive_law_test_suite(
             base_subj,
             op_pname,
             &op_init_env,
+            &op_init_let_deps,
             when_expr,
             &mut guard_cands,
             &mut had_unbounded,
@@ -2132,16 +2137,16 @@ fn derive_minimal_transition_sequences(
         let anchors = collect_subject_anchors(ctx, base_subj);
         let same_entity_invs = collect_single_entity_invs_for_type(target_invs, &ent_tq);
         let init_ov = SnapshotOverlay::for_snapshot(snap_id);
-        let mut queue: VecDeque<(SnapshotOverlay, Vec<String>)> = VecDeque::new();
+        let mut queue: VecDeque<(SnapshotOverlay, Vec<String>, SlotAssignMap)> = VecDeque::new();
         let mut visited: BTreeSet<String> = BTreeSet::new();
         let init_key = overlay_state_key(snap, base_sid, &init_ov);
         visited.insert(init_key);
-        queue.push_back((init_ov, Vec::new()));
+        queue.push_back((init_ov, Vec::new(), BTreeMap::new()));
 
         let mut covered_multi_step = false;
         let max_states = 64usize;
         let max_depth = 3usize;
-        while let Some((cur_ov, path)) = queue.pop_front() {
+        while let Some((cur_ov, path, acc_post)) = queue.pop_front() {
             if path.len() >= max_depth || visited.len() >= max_states || covered_multi_step {
                 break;
             }
@@ -2170,8 +2175,10 @@ fn derive_minimal_transition_sequences(
                     continue;
                 };
                 let mut next_ov = cur_ov.clone();
+                let mut next_acc_post = acc_post.clone();
                 for ((s, f), v) in &post_map {
                     next_ov.insert_known((s.clone(), f.clone()), v.clone());
+                    next_acc_post.insert((s.clone(), f.clone()), v.clone());
                 }
                 let mut next_path = path.clone();
                 next_path.push(op.name.clone());
@@ -2179,14 +2186,16 @@ fn derive_minimal_transition_sequences(
                 if next_path.len() >= 2 && !covered_multi_step {
                     covered_multi_step = true;
                     let given = snapshot_subject_display(snap, base_sid, None);
-                    let post_summary = format_post_state_summary(&post_map);
+                    let post_summary = format_post_state_summary(&next_acc_post);
                     let expected = if post_violated.is_empty() {
                         "established"
                     } else {
                         "refuted"
                     };
-                    let obs_slots: Vec<String> =
-                        post_map.keys().map(|(s, f)| format!("{s}.{f}")).collect();
+                    let obs_slots: Vec<String> = next_acc_post
+                        .keys()
+                        .map(|(s, f)| format!("{s}.{f}"))
+                        .collect();
                     let id = format!("TC-{:02}", *next_id_num);
                     *next_id_num += 1;
                     cases.push(DerivedTestCase {
@@ -2218,7 +2227,7 @@ fn derive_minimal_transition_sequences(
                     break;
                 }
                 if visited.insert(skey) && visited.len() < max_states {
-                    queue.push_back((next_ov, next_path));
+                    queue.push_back((next_ov, next_path, next_acc_post));
                 }
             }
         }
@@ -2259,6 +2268,12 @@ fn check_exclusive_violation(
     Ok(target_refuted)
 }
 
+#[derive(Clone, Debug, Default)]
+struct ExprParamDeps {
+    fields: BTreeSet<String>,
+    opaque: bool,
+}
+
 #[allow(clippy::too_many_arguments)]
 fn extract_boundary_candidates_from_expr(
     ctx: &CompileCtx<'_>,
@@ -2267,6 +2282,7 @@ fn extract_boundary_candidates_from_expr(
     subj: &archsig_ir::model::IrSubject,
     pname: &str,
     local_env: &BTreeMap<String, EvalVal>,
+    let_deps: &BTreeMap<String, ExprParamDeps>,
     expr: &TypedExpr,
     out: &mut Vec<(String, IrValue, &'static str)>,
     had_unbounded: &mut bool,
@@ -2282,6 +2298,7 @@ fn extract_boundary_candidates_from_expr(
                     subj,
                     pname,
                     local_env,
+                    let_deps,
                     lhs,
                     out,
                     had_unbounded,
@@ -2294,6 +2311,7 @@ fn extract_boundary_candidates_from_expr(
                     subj,
                     pname,
                     local_env,
+                    let_deps,
                     rhs,
                     out,
                     had_unbounded,
@@ -2313,10 +2331,12 @@ fn extract_boundary_candidates_from_expr(
                     subj,
                     pname,
                     local_env,
+                    let_deps,
                     *op,
                     lhs,
                     rhs,
                     out,
+                    had_unbounded,
                     missing_slots,
                 )? =>
             {
@@ -2335,6 +2355,7 @@ fn extract_boundary_candidates_from_expr(
                 subj,
                 pname,
                 local_env,
+                let_deps,
                 inner,
                 out,
                 had_unbounded,
@@ -2374,6 +2395,8 @@ fn extract_boundary_candidates_from_expr(
                             },
                             "enum_partition",
                         ));
+                    } else {
+                        *had_unbounded = true;
                     }
                 }
             }
@@ -2388,6 +2411,7 @@ fn extract_boundary_candidates_from_expr(
                         subj,
                         pname,
                         local_env,
+                        let_deps,
                         &arm.body,
                         out,
                         had_unbounded,
@@ -2399,8 +2423,10 @@ fn extract_boundary_candidates_from_expr(
                         continue;
                     }
                     let mut child_env = local_env.clone();
+                    let mut child_let_deps = let_deps.clone();
                     for v in &pat_vars {
                         child_env.remove(v);
+                        child_let_deps.remove(v);
                     }
                     extract_boundary_candidates_from_expr(
                         ctx,
@@ -2409,6 +2435,7 @@ fn extract_boundary_candidates_from_expr(
                         subj,
                         pname,
                         &child_env,
+                        &child_let_deps,
                         &arm.body,
                         out,
                         had_unbounded,
@@ -2429,6 +2456,7 @@ fn extract_boundary_candidates_from_expr(
                 subj,
                 pname,
                 local_env,
+                let_deps,
                 cond,
                 out,
                 had_unbounded,
@@ -2441,6 +2469,7 @@ fn extract_boundary_candidates_from_expr(
                 subj,
                 pname,
                 local_env,
+                let_deps,
                 then_branch,
                 out,
                 had_unbounded,
@@ -2453,6 +2482,7 @@ fn extract_boundary_candidates_from_expr(
                 subj,
                 pname,
                 local_env,
+                let_deps,
                 else_branch,
                 out,
                 had_unbounded,
@@ -2464,12 +2494,16 @@ fn extract_boundary_candidates_from_expr(
                 *had_unbounded = true;
             } else {
                 let mut child_env = local_env.clone();
+                let mut child_let_deps = let_deps.clone();
+                let val_deps = collect_expr_param_deps_root(ctx, pname, let_deps, value);
                 match eval_side_expr(ctx, snap_id, local_env, value, missing_slots)? {
                     Some(val) => {
                         child_env.insert(name.clone(), EvalVal::Known(val));
+                        child_let_deps.insert(name.clone(), val_deps);
                     }
                     None => {
                         child_env.remove(name);
+                        child_let_deps.remove(name);
                         *had_unbounded = true;
                     }
                 }
@@ -2480,6 +2514,7 @@ fn extract_boundary_candidates_from_expr(
                     subj,
                     pname,
                     &child_env,
+                    &child_let_deps,
                     body,
                     out,
                     had_unbounded,
@@ -2490,7 +2525,12 @@ fn extract_boundary_candidates_from_expr(
         TypedExprKind::Quant { .. } => {
             *had_unbounded = true;
         }
-        _ => {}
+        TypedExprKind::Bool(_) => {}
+        _ => {
+            if matches!(expr.ty, ResolvedType::Bool) {
+                *had_unbounded = true;
+            }
+        }
     }
     Ok(())
 }
@@ -2503,10 +2543,12 @@ fn try_extract_atomic_comparison(
     subj: &archsig_ir::model::IrSubject,
     pname: &str,
     local_env: &BTreeMap<String, EvalVal>,
+    let_deps: &BTreeMap<String, ExprParamDeps>,
     op: BinaryOp,
     lhs: &TypedExpr,
     rhs: &TypedExpr,
     out: &mut Vec<(String, IrValue, &'static str)>,
+    had_unbounded: &mut bool,
     missing_slots: &mut BTreeSet<SlotKey>,
 ) -> archsig_eval::EvalResult<bool> {
     let flip = |b: BinaryOp| match b {
@@ -2518,6 +2560,7 @@ fn try_extract_atomic_comparison(
     };
 
     // Case A: direct `p.field <op> rhs` or `lhs <op> p.field`
+    // Only valid when the opposite side does NOT depend on `field` (directly or via `let` / `view`) and has no opaque `pname` reference.
     if let Some((fld, eff_op, other_expr)) = match (&lhs.kind, &rhs.kind) {
         (
             TypedExprKind::FieldAccess {
@@ -2543,171 +2586,260 @@ fn try_extract_atomic_comparison(
         }
         _ => None,
     } {
-        // Check if `fld` itself is unobserved in base snapshot when needed
-        if matches!(subj.fields.get(fld), Some(FieldState::Missing { .. })) {
-            missing_slots.insert(SlotKey::new(snap_id, sid, fld));
+        let other_deps = collect_expr_param_deps_root(ctx, pname, let_deps, other_expr);
+        if !other_deps.opaque && !other_deps.fields.contains(fld) {
+            if matches!(subj.fields.get(fld), Some(FieldState::Missing { .. })) {
+                missing_slots.insert(SlotKey::new(snap_id, sid, fld));
+            }
+            let val = eval_side_expr(ctx, snap_id, local_env, other_expr, missing_slots)?;
+            if let Some(bound_val) = val {
+                let before_len = out.len();
+                push_boundary_points_for_val(ctx, fld, eff_op, &bound_val, out, had_unbounded);
+                return Ok(out.len() > before_len);
+            }
+            return Ok(false);
         }
-        let val = eval_side_expr(ctx, snap_id, local_env, other_expr, missing_slots)?;
-        if let Some(bound_val) = val {
-            let before_len = out.len();
-            push_boundary_points_for_val(ctx, fld, eff_op, &bound_val, out);
-            return Ok(out.len() > before_len);
-        }
-        return Ok(false);
     }
 
-    // Case B: additive linear form `p.f1 + p.f2 <op> c` or `p.f1 - p.f2 <op> c`
-    // Solve for each participating field holding the other concrete fields at snapshot values!
-    let mut touched_fields = BTreeSet::new();
-    collect_param_fields(pname, lhs, &mut touched_fields);
-    collect_param_fields(pname, rhs, &mut touched_fields);
+    // Case B: syntactically affine 1D form in each participating field `p.fld` (including self-referential affine forms like `i.x <= 10 - i.x`),
+    // rejecting nonlinear forms (`i.x == i.x * i.x`), opaque `pname` calls, and stale `let`-bound dependencies on `fld`.
+    let lhs_deps = collect_expr_param_deps_root(ctx, pname, let_deps, lhs);
+    let rhs_deps = collect_expr_param_deps_root(ctx, pname, let_deps, rhs);
+    if lhs_deps.opaque || rhs_deps.opaque {
+        return Ok(false);
+    }
+    let mut touched_fields = lhs_deps.fields;
+    touched_fields.extend(rhs_deps.fields);
     if touched_fields.is_empty() {
         return Ok(false);
     }
 
     let mut derived_any = false;
+    let mut skipped_non_affine = false;
     for fld in &touched_fields {
+        if !is_syntactically_affine_in_field(ctx, lhs, pname, fld, let_deps)
+            || !is_syntactically_affine_in_field(ctx, rhs, pname, fld, let_deps)
+        {
+            skipped_non_affine = true;
+            continue;
+        }
         let l_opt = eval_side_expr(ctx, snap_id, local_env, lhs, missing_slots)?;
         let r_opt = eval_side_expr(ctx, snap_id, local_env, rhs, missing_slots)?;
         if let (Some(lhs_val), Some(rhs_val)) = (l_opt, r_opt)
             && let Some(FieldState::Known { value: cur_f, .. }) = subj.fields.get(fld)
         {
-            // Check exact unit sensitivity: delta = (lhs - rhs) for linear `x + rest == c`
-            // Verify by testing delta = cur_f + (rhs - lhs) and cur_f - (rhs - lhs) via Evaluator!
             match (cur_f, &lhs_val, &rhs_val) {
                 (IrValue::Int(cur_i), IrValue::Int(li), IrValue::Int(ri)) => {
-                    let diff = ri - li;
-                    let cand_plus = cur_i + &diff;
-                    let cand_minus = cur_i - &diff;
                     let one = BigInt::from(1);
-                    // Test which direction actually moves `lhs - rhs` to 0, then check monotonicity sign
-                    for target_i in [cand_plus, cand_minus] {
-                        let mut ov = SnapshotOverlay::for_snapshot(snap_id);
-                        ov.insert_known(
+                    let f0 = li - ri;
+                    let mut ov_step = SnapshotOverlay::for_snapshot(snap_id);
+                    ov_step.insert_known((sid.to_owned(), fld.clone()), IrValue::Int(cur_i + &one));
+                    let s_l = eval_side_expr_with_ov(
+                        ctx,
+                        snap_id,
+                        local_env,
+                        lhs,
+                        Some(&ov_step),
+                        missing_slots,
+                    )?;
+                    let s_r = eval_side_expr_with_ov(
+                        ctx,
+                        snap_id,
+                        local_env,
+                        rhs,
+                        Some(&ov_step),
+                        missing_slots,
+                    )?;
+                    let (Some(IrValue::Int(sl)), Some(IrValue::Int(sr))) = (s_l, s_r) else {
+                        skipped_non_affine = true;
+                        continue;
+                    };
+                    let f1 = sl - sr;
+                    let slope = &f1 - &f0;
+                    let zero = BigInt::from(0);
+                    if slope == zero || (&f0 % &slope) != zero {
+                        skipped_non_affine = true;
+                        continue;
+                    }
+                    let target_i = cur_i - (&f0 / &slope);
+                    let mut ov = SnapshotOverlay::for_snapshot(snap_id);
+                    ov.insert_known(
+                        (sid.to_owned(), fld.clone()),
+                        IrValue::Int(target_i.clone()),
+                    );
+                    let ev_l = eval_side_expr_with_ov(
+                        ctx,
+                        snap_id,
+                        local_env,
+                        lhs,
+                        Some(&ov),
+                        missing_slots,
+                    )?;
+                    let ev_r = eval_side_expr_with_ov(
+                        ctx,
+                        snap_id,
+                        local_env,
+                        rhs,
+                        Some(&ov),
+                        missing_slots,
+                    )?;
+                    if ev_l.is_some() && ev_l == ev_r {
+                        let mut ov_probe = SnapshotOverlay::for_snapshot(snap_id);
+                        ov_probe.insert_known(
                             (sid.to_owned(), fld.clone()),
-                            IrValue::Int(target_i.clone()),
+                            IrValue::Int(&target_i + &one),
                         );
-                        let ev_l = eval_side_expr_with_ov(
+                        let p_l = eval_side_expr_with_ov(
                             ctx,
                             snap_id,
                             local_env,
                             lhs,
-                            Some(&ov),
+                            Some(&ov_probe),
                             missing_slots,
                         )?;
-                        let ev_r = eval_side_expr_with_ov(
+                        let p_r = eval_side_expr_with_ov(
                             ctx,
                             snap_id,
                             local_env,
                             rhs,
-                            Some(&ov),
+                            Some(&ov_probe),
                             missing_slots,
                         )?;
-                        if ev_l.is_some() && ev_l == ev_r {
-                            // Probe target_i + 1 to detect whether increasing `fld` increases or decreases `lhs - rhs`
-                            let mut ov_probe = SnapshotOverlay::for_snapshot(snap_id);
-                            ov_probe.insert_known(
-                                (sid.to_owned(), fld.clone()),
-                                IrValue::Int(&target_i + &one),
-                            );
-                            let p_l = eval_side_expr_with_ov(
-                                ctx,
-                                snap_id,
-                                local_env,
-                                lhs,
-                                Some(&ov_probe),
-                                missing_slots,
-                            )?;
-                            let p_r = eval_side_expr_with_ov(
-                                ctx,
-                                snap_id,
-                                local_env,
-                                rhs,
-                                Some(&ov_probe),
-                                missing_slots,
-                            )?;
-                            if let (Some(IrValue::Int(pl)), Some(IrValue::Int(pr))) = (p_l, p_r) {
-                                let eff_op = match pl.cmp(&pr) {
-                                    std::cmp::Ordering::Greater => op,
-                                    std::cmp::Ordering::Less => flip(op),
-                                    std::cmp::Ordering::Equal => continue,
-                                };
-                                push_int_boundaries(fld, eff_op, &target_i, out);
-                                derived_any = true;
-                                break;
-                            }
+                        if let (Some(IrValue::Int(pl)), Some(IrValue::Int(pr))) = (p_l, p_r) {
+                            let eff_op = match pl.cmp(&pr) {
+                                std::cmp::Ordering::Greater => op,
+                                std::cmp::Ordering::Less => flip(op),
+                                std::cmp::Ordering::Equal => {
+                                    skipped_non_affine = true;
+                                    continue;
+                                }
+                            };
+                            push_int_boundaries(fld, eff_op, &target_i, out);
+                            derived_any = true;
+                        } else {
+                            skipped_non_affine = true;
                         }
+                    } else {
+                        skipped_non_affine = true;
                     }
                 }
                 (IrValue::Rat(cur_q), IrValue::Rat(lq), IrValue::Rat(rq)) => {
-                    if let Some(diff) = sub_ir_rat(rq, lq) {
-                        let one = IrRat::from_int(BigInt::from(1));
-                        let candidates = [cur_q.checked_add(&diff), sub_ir_rat(cur_q, &diff)];
-                        for target_q in candidates.into_iter().flatten() {
-                            let mut ov = SnapshotOverlay::for_snapshot(snap_id);
-                            ov.insert_known(
-                                (sid.to_owned(), fld.clone()),
-                                IrValue::Rat(target_q.clone()),
-                            );
-                            let ev_l = eval_side_expr_with_ov(
-                                ctx,
-                                snap_id,
-                                local_env,
-                                lhs,
-                                Some(&ov),
-                                missing_slots,
-                            )?;
-                            let ev_r = eval_side_expr_with_ov(
-                                ctx,
-                                snap_id,
-                                local_env,
-                                rhs,
-                                Some(&ov),
-                                missing_slots,
-                            )?;
-                            if ev_l.is_some()
-                                && ev_l == ev_r
-                                && let Some(probe_q) = target_q.checked_add(&one)
-                            {
-                                let mut ov_probe = SnapshotOverlay::for_snapshot(snap_id);
-                                ov_probe.insert_known(
-                                    (sid.to_owned(), fld.clone()),
-                                    IrValue::Rat(probe_q),
-                                );
-                                let p_l = eval_side_expr_with_ov(
-                                    ctx,
-                                    snap_id,
-                                    local_env,
-                                    lhs,
-                                    Some(&ov_probe),
-                                    missing_slots,
-                                )?;
-                                let p_r = eval_side_expr_with_ov(
-                                    ctx,
-                                    snap_id,
-                                    local_env,
-                                    rhs,
-                                    Some(&ov_probe),
-                                    missing_slots,
-                                )?;
-                                if let (Some(IrValue::Rat(pl)), Some(IrValue::Rat(pr))) = (p_l, p_r)
-                                {
-                                    let eff_op = match pl.cmp(&pr) {
-                                        std::cmp::Ordering::Greater => op,
-                                        std::cmp::Ordering::Less => flip(op),
-                                        std::cmp::Ordering::Equal => continue,
-                                    };
-                                    push_rat_boundaries(fld, eff_op, &target_q, out);
-                                    derived_any = true;
-                                    break;
+                    let one = IrRat::from_int(BigInt::from(1));
+                    let Some(f0) = sub_ir_rat(lq, rq) else {
+                        skipped_non_affine = true;
+                        continue;
+                    };
+                    let Some(step_q) = cur_q.checked_add(&one) else {
+                        skipped_non_affine = true;
+                        continue;
+                    };
+                    let mut ov_step = SnapshotOverlay::for_snapshot(snap_id);
+                    ov_step.insert_known((sid.to_owned(), fld.clone()), IrValue::Rat(step_q));
+                    let s_l = eval_side_expr_with_ov(
+                        ctx,
+                        snap_id,
+                        local_env,
+                        lhs,
+                        Some(&ov_step),
+                        missing_slots,
+                    )?;
+                    let s_r = eval_side_expr_with_ov(
+                        ctx,
+                        snap_id,
+                        local_env,
+                        rhs,
+                        Some(&ov_step),
+                        missing_slots,
+                    )?;
+                    let (Some(IrValue::Rat(sl)), Some(IrValue::Rat(sr))) = (s_l, s_r) else {
+                        skipped_non_affine = true;
+                        continue;
+                    };
+                    let Some(f1) = sub_ir_rat(&sl, &sr) else {
+                        skipped_non_affine = true;
+                        continue;
+                    };
+                    let Some(slope) = sub_ir_rat(&f1, &f0) else {
+                        skipped_non_affine = true;
+                        continue;
+                    };
+                    let Some(delta) = div_ir_rat(&f0, &slope) else {
+                        skipped_non_affine = true;
+                        continue;
+                    };
+                    let Some(target_q) = sub_ir_rat(cur_q, &delta) else {
+                        skipped_non_affine = true;
+                        continue;
+                    };
+                    let mut ov = SnapshotOverlay::for_snapshot(snap_id);
+                    ov.insert_known(
+                        (sid.to_owned(), fld.clone()),
+                        IrValue::Rat(target_q.clone()),
+                    );
+                    let ev_l = eval_side_expr_with_ov(
+                        ctx,
+                        snap_id,
+                        local_env,
+                        lhs,
+                        Some(&ov),
+                        missing_slots,
+                    )?;
+                    let ev_r = eval_side_expr_with_ov(
+                        ctx,
+                        snap_id,
+                        local_env,
+                        rhs,
+                        Some(&ov),
+                        missing_slots,
+                    )?;
+                    if ev_l.is_some()
+                        && ev_l == ev_r
+                        && let Some(probe_q) = target_q.checked_add(&one)
+                    {
+                        let mut ov_probe = SnapshotOverlay::for_snapshot(snap_id);
+                        ov_probe.insert_known((sid.to_owned(), fld.clone()), IrValue::Rat(probe_q));
+                        let p_l = eval_side_expr_with_ov(
+                            ctx,
+                            snap_id,
+                            local_env,
+                            lhs,
+                            Some(&ov_probe),
+                            missing_slots,
+                        )?;
+                        let p_r = eval_side_expr_with_ov(
+                            ctx,
+                            snap_id,
+                            local_env,
+                            rhs,
+                            Some(&ov_probe),
+                            missing_slots,
+                        )?;
+                        if let (Some(IrValue::Rat(pl)), Some(IrValue::Rat(pr))) = (p_l, p_r) {
+                            let eff_op = match pl.cmp(&pr) {
+                                std::cmp::Ordering::Greater => op,
+                                std::cmp::Ordering::Less => flip(op),
+                                std::cmp::Ordering::Equal => {
+                                    skipped_non_affine = true;
+                                    continue;
                                 }
-                            }
+                            };
+                            push_rat_boundaries(fld, eff_op, &target_q, out);
+                            derived_any = true;
+                        } else {
+                            skipped_non_affine = true;
                         }
+                    } else {
+                        skipped_non_affine = true;
                     }
                 }
-                _ => {}
+                _ => {
+                    skipped_non_affine = true;
+                }
             }
         }
+    }
+    if skipped_non_affine {
+        *had_unbounded = true;
     }
     Ok(derived_any)
 }
@@ -2717,12 +2849,17 @@ fn sub_ir_rat(a: &IrRat, b: &IrRat) -> Option<IrRat> {
     a.checked_add(&neg_b)
 }
 
+fn div_ir_rat(a: &IrRat, b: &IrRat) -> Option<IrRat> {
+    IrRat::try_new(a.num() * b.den(), a.den() * b.num())
+}
+
 fn push_boundary_points_for_val(
     ctx: &CompileCtx<'_>,
     fld: &str,
     op: BinaryOp,
     bound_val: &IrValue,
     out: &mut Vec<(String, IrValue, &'static str)>,
+    had_unbounded: &mut bool,
 ) {
     match bound_val {
         IrValue::Int(n) => push_int_boundaries(fld, op, n, out),
@@ -2745,6 +2882,8 @@ fn push_boundary_points_for_val(
                             },
                             "enum_partition",
                         ));
+                    } else {
+                        *had_unbounded = true;
                     }
                 }
             } else {
@@ -3026,37 +3165,272 @@ fn eval_side_expr_with_ov(
     }
 }
 
-fn collect_param_fields(pname: &str, expr: &TypedExpr, out: &mut BTreeSet<String>) {
+fn collect_expr_param_deps_root(
+    ctx: &CompileCtx<'_>,
+    pname: &str,
+    let_deps: &BTreeMap<String, ExprParamDeps>,
+    expr: &TypedExpr,
+) -> ExprParamDeps {
+    let mut out = ExprParamDeps::default();
+    let entity_vars = BTreeSet::from([pname.to_owned()]);
+    collect_expr_param_deps(ctx, &entity_vars, let_deps, expr, &mut out, 0);
+    out
+}
+
+fn collect_expr_param_deps(
+    ctx: &CompileCtx<'_>,
+    entity_vars: &BTreeSet<String>,
+    let_deps: &BTreeMap<String, ExprParamDeps>,
+    expr: &TypedExpr,
+    out: &mut ExprParamDeps,
+    depth: usize,
+) {
+    match &expr.kind {
+        TypedExprKind::Unit
+        | TypedExprKind::Bool(_)
+        | TypedExprKind::String(_)
+        | TypedExprKind::Int(_)
+        | TypedExprKind::Rat { .. }
+        | TypedExprKind::Fp { .. }
+        | TypedExprKind::None => {}
+        TypedExprKind::Var(v) => {
+            if let Some(d) = let_deps.get(v) {
+                out.fields.extend(d.fields.iter().cloned());
+                out.opaque |= d.opaque;
+            } else if entity_vars.contains(v) {
+                out.opaque = true;
+            }
+        }
+        TypedExprKind::FieldAccess {
+            target,
+            field,
+            primed,
+            ..
+        } => {
+            if !*primed && matches!(&target.kind, TypedExprKind::Var(v) if entity_vars.contains(v))
+            {
+                out.fields.insert(field.clone());
+            } else {
+                collect_expr_param_deps(ctx, entity_vars, let_deps, target, out, depth);
+            }
+        }
+        TypedExprKind::Some(inner)
+        | TypedExprKind::OwnedAll { owner: inner, .. }
+        | TypedExprKind::Count(inner)
+        | TypedExprKind::Sum(inner)
+        | TypedExprKind::Rem { expr: inner, .. }
+        | TypedExprKind::TupleIndex { target: inner, .. }
+        | TypedExprKind::Pow { base: inner, .. }
+        | TypedExprKind::Unary { expr: inner, .. } => {
+            collect_expr_param_deps(ctx, entity_vars, let_deps, inner, out, depth);
+        }
+        TypedExprKind::ViewCall { view_qname, args } => {
+            if depth < 8
+                && let Some(view_decl) = ctx.ir.visibility_cover.views.get(view_qname)
+                && view_decl.params.len() == args.len()
+            {
+                let mut child_entity_vars = BTreeSet::new();
+                let mut child_let_deps = BTreeMap::new();
+                for ((vp_name, _), arg) in view_decl.params.iter().zip(args) {
+                    if matches!(&arg.kind, TypedExprKind::Var(v) if entity_vars.contains(v)) {
+                        child_entity_vars.insert(vp_name.clone());
+                    } else {
+                        let mut arg_deps = ExprParamDeps::default();
+                        collect_expr_param_deps(
+                            ctx,
+                            entity_vars,
+                            let_deps,
+                            arg,
+                            &mut arg_deps,
+                            depth + 1,
+                        );
+                        out.fields.extend(arg_deps.fields.iter().cloned());
+                        out.opaque |= arg_deps.opaque;
+                        child_let_deps.insert(vp_name.clone(), arg_deps);
+                    }
+                }
+                collect_expr_param_deps(
+                    ctx,
+                    &child_entity_vars,
+                    &child_let_deps,
+                    &view_decl.body,
+                    out,
+                    depth + 1,
+                );
+            } else {
+                for a in args {
+                    collect_expr_param_deps(ctx, entity_vars, let_deps, a, out, depth);
+                }
+            }
+        }
+        TypedExprKind::Ctor { args, .. }
+        | TypedExprKind::Tuple(args)
+        | TypedExprKind::ListLit(args)
+        | TypedExprKind::SetLit(args) => {
+            for a in args {
+                collect_expr_param_deps(ctx, entity_vars, let_deps, a, out, depth);
+            }
+        }
+        TypedExprKind::FnCall { callee, args } => {
+            collect_expr_param_deps(ctx, entity_vars, let_deps, callee, out, depth);
+            for a in args {
+                collect_expr_param_deps(ctx, entity_vars, let_deps, a, out, depth);
+            }
+        }
+        TypedExprKind::Index { target, index } => {
+            collect_expr_param_deps(ctx, entity_vars, let_deps, target, out, depth);
+            collect_expr_param_deps(ctx, entity_vars, let_deps, index, out, depth);
+        }
+        TypedExprKind::Binary { lhs, rhs, .. } => {
+            collect_expr_param_deps(ctx, entity_vars, let_deps, lhs, out, depth);
+            collect_expr_param_deps(ctx, entity_vars, let_deps, rhs, out, depth);
+        }
+        TypedExprKind::If {
+            cond,
+            then_branch,
+            else_branch,
+        } => {
+            collect_expr_param_deps(ctx, entity_vars, let_deps, cond, out, depth);
+            collect_expr_param_deps(ctx, entity_vars, let_deps, then_branch, out, depth);
+            collect_expr_param_deps(ctx, entity_vars, let_deps, else_branch, out, depth);
+        }
+        TypedExprKind::Let { name, value, body } => {
+            let mut val_deps = ExprParamDeps::default();
+            collect_expr_param_deps(ctx, entity_vars, let_deps, value, &mut val_deps, depth);
+            out.fields.extend(val_deps.fields.iter().cloned());
+            out.opaque |= val_deps.opaque;
+            let mut child_entity_vars = entity_vars.clone();
+            child_entity_vars.remove(name);
+            let mut child_let_deps = let_deps.clone();
+            child_let_deps.insert(name.clone(), val_deps);
+            collect_expr_param_deps(ctx, &child_entity_vars, &child_let_deps, body, out, depth);
+        }
+        TypedExprKind::ListComp {
+            elem,
+            var,
+            iter,
+            filter,
+            ..
+        }
+        | TypedExprKind::SetComp {
+            elem,
+            var,
+            iter,
+            filter,
+            ..
+        } => {
+            let mut iter_deps = ExprParamDeps::default();
+            collect_expr_param_deps(ctx, entity_vars, let_deps, iter, &mut iter_deps, depth);
+            out.fields.extend(iter_deps.fields.iter().cloned());
+            out.opaque |= iter_deps.opaque;
+            let mut child_entity_vars = entity_vars.clone();
+            child_entity_vars.remove(var);
+            let mut child_let_deps = let_deps.clone();
+            child_let_deps.insert(var.clone(), iter_deps);
+            collect_expr_param_deps(ctx, &child_entity_vars, &child_let_deps, elem, out, depth);
+            if let Some(f) = filter {
+                collect_expr_param_deps(ctx, &child_entity_vars, &child_let_deps, f, out, depth);
+            }
+        }
+        TypedExprKind::Match { scrutinee, arms } => {
+            let mut scrut_deps = ExprParamDeps::default();
+            collect_expr_param_deps(
+                ctx,
+                entity_vars,
+                let_deps,
+                scrutinee,
+                &mut scrut_deps,
+                depth,
+            );
+            out.fields.extend(scrut_deps.fields.iter().cloned());
+            out.opaque |= scrut_deps.opaque;
+            for arm in arms {
+                let mut pat_vars = BTreeSet::new();
+                collect_pattern_vars(&arm.pattern, &mut pat_vars);
+                let mut child_entity_vars = entity_vars.clone();
+                let mut child_let_deps = let_deps.clone();
+                for v in &pat_vars {
+                    child_entity_vars.remove(v);
+                    child_let_deps.insert(v.clone(), scrut_deps.clone());
+                }
+                collect_expr_param_deps(
+                    ctx,
+                    &child_entity_vars,
+                    &child_let_deps,
+                    &arm.body,
+                    out,
+                    depth,
+                );
+            }
+        }
+        TypedExprKind::Quant {
+            var, domain, body, ..
+        } => {
+            let mut dom_deps = ExprParamDeps::default();
+            match domain {
+                archsig_lang::typed::TypedQuantDomain::Collection(e) => {
+                    collect_expr_param_deps(ctx, entity_vars, let_deps, e, &mut dom_deps, depth);
+                }
+                archsig_lang::typed::TypedQuantDomain::Type(_) => {
+                    dom_deps.opaque = true;
+                }
+            }
+            out.fields.extend(dom_deps.fields.iter().cloned());
+            out.opaque |= dom_deps.opaque;
+            let mut child_entity_vars = entity_vars.clone();
+            child_entity_vars.remove(var);
+            let mut child_let_deps = let_deps.clone();
+            child_let_deps.insert(var.clone(), dom_deps);
+            collect_expr_param_deps(ctx, &child_entity_vars, &child_let_deps, body, out, depth);
+        }
+    }
+}
+
+fn is_syntactically_affine_in_field(
+    ctx: &CompileCtx<'_>,
+    expr: &TypedExpr,
+    pname: &str,
+    fld: &str,
+    let_deps: &BTreeMap<String, ExprParamDeps>,
+) -> bool {
+    let deps = collect_expr_param_deps_root(ctx, pname, let_deps, expr);
+    if !deps.opaque && !deps.fields.contains(fld) {
+        return true;
+    }
     match &expr.kind {
         TypedExprKind::FieldAccess {
             target,
             field,
             primed: false,
             ..
-        } if matches!(&target.kind, TypedExprKind::Var(v) if v == pname) => {
-            out.insert(field.clone());
-        }
-        TypedExprKind::Binary { lhs, rhs, .. } => {
-            collect_param_fields(pname, lhs, out);
-            collect_param_fields(pname, rhs, out);
-        }
-        TypedExprKind::Unary { expr: inner, .. } => collect_param_fields(pname, inner, out),
-        TypedExprKind::If {
-            cond,
-            then_branch,
-            else_branch,
+        } if matches!(&target.kind, TypedExprKind::Var(v) if v == pname) && field == fld => true,
+        TypedExprKind::Unary {
+            op: UnaryOp::Neg,
+            expr: inner,
+        } => is_syntactically_affine_in_field(ctx, inner, pname, fld, let_deps),
+        TypedExprKind::Binary {
+            op: BinaryOp::Add | BinaryOp::Sub,
+            lhs,
+            rhs,
         } => {
-            collect_param_fields(pname, cond, out);
-            collect_param_fields(pname, then_branch, out);
-            collect_param_fields(pname, else_branch, out);
+            is_syntactically_affine_in_field(ctx, lhs, pname, fld, let_deps)
+                && is_syntactically_affine_in_field(ctx, rhs, pname, fld, let_deps)
         }
-        TypedExprKind::Let { name, value, body } => {
-            collect_param_fields(pname, value, out);
-            if name != pname {
-                collect_param_fields(pname, body, out);
-            }
+        TypedExprKind::Binary {
+            op: BinaryOp::Mul,
+            lhs,
+            rhs,
+        } => {
+            let l_deps = collect_expr_param_deps_root(ctx, pname, let_deps, lhs);
+            let r_deps = collect_expr_param_deps_root(ctx, pname, let_deps, rhs);
+            (!l_deps.opaque
+                && l_deps.fields.is_empty()
+                && is_syntactically_affine_in_field(ctx, rhs, pname, fld, let_deps))
+                || (!r_deps.opaque
+                    && r_deps.fields.is_empty()
+                    && is_syntactically_affine_in_field(ctx, lhs, pname, fld, let_deps))
         }
-        _ => {}
+        _ => false,
     }
 }
 

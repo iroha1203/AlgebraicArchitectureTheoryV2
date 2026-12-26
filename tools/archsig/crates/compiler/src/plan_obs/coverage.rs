@@ -247,7 +247,7 @@ pub(crate) fn run_plan_obs_coverage(
     // 追加候補の観測条件プール（全非ガード単一エンティティ `view`/`expose` + 全 `subject.field` スロット）
     let candidate_pool = collect_candidate_addition_pool(ctx, snap, &field_costs);
 
-    // Law からの Evaluator 検証済み境界・負例・ガード分岐テストスイートを導出してカバレッジ判定の証人に利用
+    // Law からの Evaluator 検証済み境界・負例・ガード分岐テストスイートを導出してカバレッジ判定の具体例に利用
     let suite = match derive_law_test_suite(ctx, &snap_id, snap, &target_invs, &target_ops) {
         Ok(s) => s,
         Err(e) => {
@@ -1466,7 +1466,7 @@ fn collect_invariant_pass_fail_states(
     let mut fail = Vec::new();
     for tc in cases {
         // 操作系ケース（guard_pass / transition_sequence）の `given_overlay` は実行前状態であり、
-        // 事後違反証人として混入させると正常状態を誤って fail に分類するため静的状態ケースのみ採用する。
+        // 事後違反の具体例として混入させると正常状態を誤って fail に分類するため静的状態ケースのみ採用する。
         let is_static_state_case = matches!(
             tc.category.as_str(),
             "boundary_on_point" | "boundary_off_point" | "enum_partition" | "minimal_negative"

@@ -179,7 +179,7 @@ impl PlanObsRequest {
         }
         if !self.predict_words.is_empty() {
             pairs.push((
-                "predict",
+                "predict_words",
                 WireJson::Arr(
                     self.predict_words
                         .iter()
