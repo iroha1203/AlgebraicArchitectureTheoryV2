@@ -1473,27 +1473,20 @@ pub(crate) fn derive_law_test_suite(
                 let mut ov = SnapshotOverlay::for_snapshot(snap_id);
                 ov.insert_known((target_sid.clone(), fld.clone()), val.clone());
 
-                let mut eval_out = evaluate_entity_invariants_for_subject(
+                let eval_out = evaluate_invariants_for_overlay(
                     ctx,
                     snap_id,
+                    snap,
                     base_sid,
                     &same_entity_invs,
-                    Some(&ov),
+                    oracle_invs,
+                    &ov,
                 )?;
-                if target_sid != *base_sid
-                    && let Some(ref_subj) = snap.subjects.get(&target_sid)
-                {
-                    let ref_invs =
-                        collect_relevant_invs_for_type(oracle_invs, &ref_subj.type_qname);
-                    let ref_out = evaluate_entity_invariants_for_subject(
-                        ctx,
-                        snap_id,
-                        &target_sid,
-                        &ref_invs,
-                        Some(&ov),
-                    )?;
-                    eval_out.extend(ref_out);
-                }
+                let checked_inv_count = eval_out
+                    .iter()
+                    .map(|r| r.qname.as_str())
+                    .collect::<BTreeSet<_>>()
+                    .len();
 
                 let mut undet_reason: Option<(&'static str, String)> = None;
                 let mut violated_set = BTreeSet::new();
@@ -1570,10 +1563,7 @@ pub(crate) fn derive_law_test_suite(
                     when: format!("set {target_sid}.{fld} = {}", format_ir_value(&val)),
                     then_expected_verdict: expected_verdict.to_owned(),
                     then_detail: if violated.is_empty() {
-                        format!(
-                            "all {} checked invariant(s) on `{base_sid}` hold",
-                            same_entity_invs.len()
-                        )
+                        format!("all {checked_inv_count} checked invariant(s) on `{base_sid}` hold")
                     } else {
                         format!("violates: {}", violated.join(", "))
                     },
@@ -1621,8 +1611,10 @@ pub(crate) fn derive_law_test_suite(
             if check_exclusive_violation(
                 ctx,
                 snap_id,
+                snap,
                 base_sid,
                 &same_entity_invs,
+                oracle_invs,
                 &inv.qname,
                 &ov,
             )? {
@@ -1646,8 +1638,10 @@ pub(crate) fn derive_law_test_suite(
                     if check_exclusive_violation(
                         ctx,
                         snap_id,
+                        snap,
                         base_sid,
                         &same_entity_invs,
+                        oracle_invs,
                         &inv.qname,
                         &ov,
                     )? {
@@ -1675,7 +1669,12 @@ pub(crate) fn derive_law_test_suite(
                     obs_slots.insert(format!("{base_sid}.{fld}"));
                 }
             }
-            let given = snapshot_subject_display(snap, base_sid, Some(&ov));
+            let mut given = snapshot_subject_display(snap, base_sid, Some(&ov));
+            for ((s, f), v) in &neg_assigns {
+                if s != base_sid {
+                    given.insert(format!("{s}.{f}"), format_ir_value(v));
+                }
+            }
             let id = format!("TC-{:02}", next_id_num);
             next_id_num += 1;
             cases.push(DerivedTestCase {
@@ -1688,9 +1687,8 @@ pub(crate) fn derive_law_test_suite(
                 when: format!("mutate {}", when_parts.join(", ")),
                 then_expected_verdict: "refuted".to_owned(),
                 then_detail: format!(
-                    "exclusively violates `{}` on `{base_sid}` while all other {} checked invariant(s) on `{base_sid}` remain established",
-                    inv.qname,
-                    same_entity_invs.len().saturating_sub(1)
+                    "exclusively violates `{}` on `{base_sid}` while all other checked invariants remain established",
+                    inv.qname
                 ),
                 violated_invariants: vec![inv.qname.clone()],
                 observed_slots: obs_slots.into_iter().collect(),
@@ -1769,11 +1767,13 @@ pub(crate) fn derive_law_test_suite(
                 if let Some((post_ov, post_violated)) = simulate_operation_step(
                     ctx,
                     snap_id,
+                    snap,
                     base_sid,
                     op,
                     op_pname,
                     None,
                     &same_entity_invs,
+                    oracle_invs,
                     &mut missing_slots,
                 )? {
                     let expected = if post_violated.is_empty() {
@@ -1905,11 +1905,13 @@ pub(crate) fn derive_law_test_suite(
                         if let Some((_post_ov, post_violated)) = simulate_operation_step(
                             ctx,
                             snap_id,
+                            snap,
                             base_sid,
                             op,
                             op_pname,
                             Some(&ov),
                             &same_entity_invs,
+                            oracle_invs,
                             &mut local_missing,
                         )? {
                             any_pass_emitted = true;
@@ -2033,15 +2035,28 @@ pub(crate) fn derive_law_test_suite(
                 .filter(|k| !pass_slots.contains(*k) || !reject_slots.contains(*k))
                 .map(|(s, f)| format!("{s}.{f}"))
                 .collect();
-            if !any_pass_emitted || !any_reject_emitted || !unreached_guard_slots.is_empty() {
+            if !any_pass_emitted
+                || !any_reject_emitted
+                || !unreached_guard_slots.is_empty()
+                || had_unbounded
+            {
                 let missing_kind = match (any_pass_emitted, any_reject_emitted) {
                     (false, false) => "guard_pass_and_reject",
                     (false, true) => "guard_pass",
                     (true, false) => "guard_reject",
-                    (true, true) => "guard_partial_field_coverage",
+                    (true, true) if !unreached_guard_slots.is_empty() => {
+                        "guard_partial_field_coverage"
+                    }
+                    (true, true) => "guard_partial_unbounded_predicate",
                 };
                 let reason_code = if !local_missing.is_empty() {
                     "unobserved_dependency"
+                } else if had_unbounded
+                    && any_pass_emitted
+                    && any_reject_emitted
+                    && unreached_guard_slots.is_empty()
+                {
+                    "partial_unbounded_or_nonlinear_predicate"
                 } else if had_unbounded {
                     "unbounded_or_nonlinear_predicate"
                 } else {
@@ -2278,15 +2293,55 @@ pub(crate) fn eval_operation_guard(
 type SlotAssignMap = BTreeMap<(String, String), IrValue>;
 type OpSimOutcome = (SlotAssignMap, Vec<String>);
 
+fn evaluate_invariants_for_overlay(
+    ctx: &CompileCtx<'_>,
+    snap_id: &str,
+    snap: &IrSnapshot,
+    base_sid: &str,
+    same_entity_invs: &[&IrInvariant],
+    oracle_invs: &[&IrInvariant],
+    ov: &SnapshotOverlay,
+) -> archsig_eval::EvalResult<Vec<archsig_eval::verify_eval::InvariantEvalOutcome>> {
+    let mut eval_out = if same_entity_invs.is_empty() {
+        Vec::new()
+    } else {
+        evaluate_entity_invariants_for_subject(ctx, snap_id, base_sid, same_entity_invs, Some(ov))?
+    };
+    let mut other_sids: BTreeSet<&str> = BTreeSet::new();
+    for (tsid, _) in ov.override_keys() {
+        if tsid != base_sid {
+            other_sids.insert(tsid.as_str());
+        }
+    }
+    for tsid in other_sids {
+        if let Some(ref_subj) = snap.subjects.get(tsid) {
+            let ref_invs = collect_relevant_invs_for_type(oracle_invs, &ref_subj.type_qname);
+            if !ref_invs.is_empty() {
+                let ref_out = evaluate_entity_invariants_for_subject(
+                    ctx,
+                    snap_id,
+                    tsid,
+                    &ref_invs,
+                    Some(ov),
+                )?;
+                eval_out.extend(ref_out);
+            }
+        }
+    }
+    Ok(eval_out)
+}
+
 #[allow(clippy::too_many_arguments)]
 fn simulate_operation_step(
     ctx: &CompileCtx<'_>,
     snap_id: &str,
+    snap: &IrSnapshot,
     sid: &str,
     op: &IrOperation,
     pname: &str,
     pre_overlay: Option<&SnapshotOverlay>,
     same_entity_invs: &[&IrInvariant],
+    oracle_invs: &[&IrInvariant],
     missing_slots: &mut BTreeSet<SlotKey>,
 ) -> archsig_eval::EvalResult<Option<OpSimOutcome>> {
     let ev_ctx = EvalCtx {
@@ -2315,20 +2370,21 @@ fn simulate_operation_step(
             }
         }
     }
-    if same_entity_invs.is_empty() {
-        return Ok(Some((post_map, Vec::new())));
-    }
-    let eval_out = evaluate_entity_invariants_for_subject(
+    let eval_out = evaluate_invariants_for_overlay(
         ctx,
         snap_id,
+        snap,
         sid,
         same_entity_invs,
-        Some(&post_ov),
+        oracle_invs,
+        &post_ov,
     )?;
-    let mut violated = Vec::new();
+    let mut violated_set = BTreeSet::new();
     for rec in &eval_out {
         match &rec.status {
-            InvariantStatus::Refuted { .. } => violated.push(rec.qname.clone()),
+            InvariantStatus::Refuted { .. } => {
+                violated_set.insert(rec.qname.clone());
+            }
             InvariantStatus::Undetermined {
                 missing_slots: ms, ..
             } => {
@@ -2338,7 +2394,7 @@ fn simulate_operation_step(
             InvariantStatus::Established { .. } => {}
         }
     }
-    Ok(Some((post_map, violated)))
+    Ok(Some((post_map, violated_set.into_iter().collect())))
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -2410,11 +2466,13 @@ fn derive_minimal_transition_sequences(
                 let Some((post_map, post_violated)) = simulate_operation_step(
                     ctx,
                     snap_id,
+                    snap,
                     base_sid,
                     op,
                     pname,
                     Some(&cur_ov),
                     &same_entity_invs,
+                    target_invs,
                     missing_slots,
                 )?
                 else {
@@ -2489,16 +2547,26 @@ fn overlay_state_key(snap: &IrSnapshot, sid: &str, ov: &SnapshotOverlay) -> Stri
         .join(";")
 }
 
+#[allow(clippy::too_many_arguments)]
 fn check_exclusive_violation(
     ctx: &CompileCtx<'_>,
     snap_id: &str,
+    snap: &IrSnapshot,
     sid: &str,
     same_entity_invs: &[&IrInvariant],
+    oracle_invs: &[&IrInvariant],
     target_inv_qname: &str,
     ov: &SnapshotOverlay,
 ) -> archsig_eval::EvalResult<bool> {
-    let eval_out =
-        evaluate_entity_invariants_for_subject(ctx, snap_id, sid, same_entity_invs, Some(ov))?;
+    let eval_out = evaluate_invariants_for_overlay(
+        ctx,
+        snap_id,
+        snap,
+        sid,
+        same_entity_invs,
+        oracle_invs,
+        ov,
+    )?;
     let mut target_refuted = false;
     for rec in &eval_out {
         if rec.qname == target_inv_qname {

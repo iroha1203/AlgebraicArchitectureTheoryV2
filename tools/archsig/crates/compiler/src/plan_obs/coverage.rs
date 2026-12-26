@@ -595,6 +595,18 @@ pub(crate) fn run_plan_obs_coverage(
                 detail: untested_detail,
                 recommended_addition: None,
             });
+        } else if let Some(om) = suite
+            .omitted
+            .iter()
+            .find(|o| o.law_decl == inv.qname && o.category != "minimal_negative")
+        {
+            items.push(CoverageItem {
+                dimension: "invariant",
+                target: inv.qname.clone(),
+                status: "untested_boundary",
+                detail: om.detail.clone(),
+                recommended_addition: None,
+            });
         } else {
             items.push(CoverageItem {
                 dimension: "invariant",
@@ -1875,12 +1887,22 @@ fn find_unmutated_support_fields(
     pass_cands: &[GoalCandidate],
     fail_cands: &[GoalCandidate],
 ) -> Vec<String> {
-    let mut mutated: Vec<(&str, &str)> = Vec::new();
-    for c in pass_cands.iter().chain(fail_cands.iter()) {
+    let mut mutated_pass: Vec<(&str, &str)> = Vec::new();
+    for c in pass_cands {
         if let Some(ov) = &c.overlay {
             for (sid, fld) in ov.override_keys() {
                 if let Some(subj) = snap.subjects.get(sid) {
-                    mutated.push((subj.type_qname.as_str(), fld.as_str()));
+                    mutated_pass.push((subj.type_qname.as_str(), fld.as_str()));
+                }
+            }
+        }
+    }
+    let mut mutated_fail: Vec<(&str, &str)> = Vec::new();
+    for c in fail_cands {
+        if let Some(ov) = &c.overlay {
+            for (sid, fld) in ov.override_keys() {
+                if let Some(subj) = snap.subjects.get(sid) {
+                    mutated_fail.push((subj.type_qname.as_str(), fld.as_str()));
                 }
             }
         }
@@ -1890,10 +1912,13 @@ fn find_unmutated_support_fields(
         if is_ref_like_field(ctx, sup_tq, sup_fld) {
             continue;
         }
-        let hit = mutated
+        let hit_pass = mutated_pass
             .iter()
             .any(|(tq, f)| type_qname_matches(tq, sup_tq) && *f == sup_fld.as_str());
-        if !hit {
+        let hit_fail = mutated_fail
+            .iter()
+            .any(|(tq, f)| type_qname_matches(tq, sup_tq) && *f == sup_fld.as_str());
+        if !(hit_pass && hit_fail) {
             let label = format!("{sup_tq}.{sup_fld}");
             if !missing.contains(&label) {
                 missing.push(label);

@@ -3325,3 +3325,331 @@ archmap ItemM using ItemS {
 
     Ok(())
 }
+
+/// R10 敵対的監査の回帰テスト（M1: 部分未抽出不変条件の fail-closed、M2: ガード `had_unbounded` 省略記録と fail-closed、
+/// M3: 連言/選言サポートフィールドの両側変動要求、M4: 1-hop `Ref<T>` 変更時の `minimal_negative` / `guard_pass` 越境オラクル）。
+#[test]
+fn r10_audit_regressions_m1_m2_m3_m4() -> TRes {
+    // --- R10 M1: `i.x >= 0 and i.x * i.x <= 100` に対する `--coverage --expose ItemL.is_non_neg` ---
+    {
+        let ws = TempWs::new("r10_m1_partial_nonlinear_inv_cov")?;
+        ws.write("src/item.rs", "pub struct Item;\n")?;
+        ws.setup_ws(
+            r#"
+schema ItemS version 1 {
+  entity Item "item" {
+    x: Z "x";
+  }
+}
+"#,
+            r#"
+law ItemL using ItemS {
+  view is_non_neg(i: Item): Bool = i.x >= 0;
+  invariant required bounded_square(i: Item) {
+    i.x >= 0 and i.x * i.x <= 100
+  }
+}
+"#,
+            r#"
+archmap ItemM using ItemS {
+  origin o observed via static_analysis @ "src/item.rs:1-1";
+  snapshot v1 by o {
+    subject item1: Item { x = 2; }
+  }
+}
+"#,
+        )?;
+
+        let out = cli(
+            &ws,
+            &[
+                "plan-obs",
+                "--coverage",
+                "--snapshot",
+                "v1",
+                "--expose",
+                "ItemL.is_non_neg",
+                "--no-cache",
+            ],
+        );
+        assert_eq!(
+            out.exit_code, 2,
+            "R10 M1: partially nonlinear invariant must fail closed Undetermined (exit 2): {}",
+            out.stdout
+        );
+        assert_eq!(parse_env(&out)?.verdict, Verdict::Undetermined);
+    }
+
+    // --- R10 M2: ガード `when i.x >= 0 and i.y * i.y <= 100` ---
+    {
+        let ws = TempWs::new("r10_m2_partial_nonlinear_guard")?;
+        ws.write("src/item.rs", "pub struct Item;\n")?;
+        ws.setup_ws(
+            r#"
+schema ItemS version 1 {
+  entity Item "item" {
+    x: Z "x";
+    y: Z "y";
+  }
+}
+"#,
+            r#"
+law ItemL using ItemS {
+  expose obs_x(i: Item) {
+    reads i.x;
+  }
+  operation advance_item(i: Item)
+    when i.x >= 0 and i.y * i.y <= 100 {
+    i.x' = i.x + 1;
+  }
+}
+"#,
+            r#"
+archmap ItemM using ItemS {
+  origin o observed via static_analysis @ "src/item.rs:1-1";
+  snapshot v1 by o {
+    subject item1: Item { x = 5; y = 2; }
+  }
+}
+"#,
+        )?;
+
+        let out_tc = cli(
+            &ws,
+            &["plan-obs", "--test-cases", "--snapshot", "v1", "--no-cache"],
+        );
+        assert_eq!(out_tc.exit_code, 0, "R10 M2 test-cases: {}", out_tc.stdout);
+        let ev_tc = load_evidence(&ws, &parse_env(&out_tc)?);
+        let omitted = jget(&ev_tc, "certificates")
+            .and_then(|c| jget(c, "test_cases"))
+            .and_then(|p| jget(p, "omitted_cases"))
+            .and_then(jarr)
+            .unwrap_or(&[]);
+        assert!(
+            omitted.iter().any(|o| {
+                jget(o, "law_decl").and_then(jstr) == Some("ItemL.advance_item")
+                    && jget(o, "reason_code").and_then(jstr)
+                        == Some("partial_unbounded_or_nonlinear_predicate")
+            }),
+            "R10 M2: omitted_cases must record nonlinear sub-guard omission: {omitted:?}"
+        );
+
+        let out_cov = cli(
+            &ws,
+            &[
+                "plan-obs",
+                "--coverage",
+                "--snapshot",
+                "v1",
+                "--expose",
+                "ItemL.obs_x",
+                "--no-cache",
+            ],
+        );
+        assert_eq!(
+            out_cov.exit_code, 2,
+            "R10 M2: coverage over partially nonlinear guard must fail closed Undetermined (exit 2): {}",
+            out_cov.stdout
+        );
+        assert_eq!(parse_env(&out_cov)?.verdict, Verdict::Undetermined);
+    }
+
+    // --- R10 M3 Pattern A & B: 選言・連言の片側変動のみのサポートフィールド ---
+    {
+        let ws_a = TempWs::new("r10_m3_disjunction_one_sided")?;
+        ws_a.write("src/ord.rs", "pub struct Order;\n")?;
+        ws_a.setup_ws(
+            r#"
+schema OrdS version 1 {
+  entity Order "order" {
+    a: Z "a";
+    b: Z "b";
+  }
+}
+"#,
+            r#"
+law OrdL using OrdS {
+  expose obs_b(o: Order) {
+    reads o.b;
+  }
+  invariant required either_non_neg(o: Order) {
+    o.a >= 0 or o.b >= 0
+  }
+}
+"#,
+            r#"
+archmap OrdM using OrdS {
+  origin o observed via static_analysis @ "src/ord.rs:1-1";
+  snapshot v1 by o {
+    subject ord1: Order { a = -5; b = 10; }
+  }
+}
+"#,
+        )?;
+
+        let out_a = cli(
+            &ws_a,
+            &[
+                "plan-obs",
+                "--coverage",
+                "--snapshot",
+                "v1",
+                "--expose",
+                "OrdL.obs_b",
+                "--no-cache",
+            ],
+        );
+        assert_eq!(
+            out_a.exit_code, 2,
+            "R10 M3 Pattern A: disjunction with one-sided field perturbation must fail closed (exit 2): {}",
+            out_a.stdout
+        );
+
+        let ws_b = TempWs::new("r10_m3_conjunction_one_sided")?;
+        ws_b.write("src/ord.rs", "pub struct Order;\n")?;
+        ws_b.setup_ws(
+            r#"
+schema OrdS version 1 {
+  entity Order "order" {
+    amount: Z "amount";
+    limit: Z "limit";
+  }
+}
+"#,
+            r#"
+law OrdL using OrdS {
+  expose obs_amount(o: Order) {
+    reads o.amount;
+  }
+  invariant required both_non_neg(o: Order) {
+    o.amount >= 0 and o.limit >= 10
+  }
+}
+"#,
+            r#"
+archmap OrdM using OrdS {
+  origin o observed via static_analysis @ "src/ord.rs:1-1";
+  snapshot v1 by o {
+    subject ord1: Order { amount = -5; limit = 20; }
+  }
+}
+"#,
+        )?;
+
+        let out_b = cli(
+            &ws_b,
+            &[
+                "plan-obs",
+                "--coverage",
+                "--snapshot",
+                "v1",
+                "--expose",
+                "OrdL.obs_amount",
+                "--no-cache",
+            ],
+        );
+        assert_eq!(
+            out_b.exit_code, 2,
+            "R10 M3 Pattern B: conjunction with one-sided field perturbation must fail closed (exit 2): {}",
+            out_b.stdout
+        );
+    }
+
+    // --- R10 M4: 1-hop `Ref<T>` 変更時の `minimal_negative` および `guard_pass` 越境オラクル ---
+    {
+        let ws = TempWs::new("r10_m4_ref_oracle_neg_and_guard")?;
+        ws.write("src/shop.rs", "pub struct Shop;\n")?;
+        ws.setup_ws(
+            r#"
+schema ShopS version 1 {
+  entity Account "account" {
+    balance: Z "balance";
+  }
+  entity Order "order" {
+    amount: Z "amount";
+    acct: Ref<Account> "account ref";
+  }
+}
+"#,
+            r#"
+law ShopL using ShopS {
+  invariant required acct_non_neg(a: Account) {
+    a.balance >= 0
+  }
+  invariant required order_acct_pos(o: Order) {
+    o.acct.balance >= 0
+  }
+  invariant required order_within(o: Order) {
+    o.amount <= o.acct.balance
+  }
+  operation safe_dec(o: Order)
+    when o.amount <= o.acct.balance {
+    o.amount' = o.amount - 1;
+  }
+}
+"#,
+            r#"
+archmap ShopM using ShopS {
+  origin o observed via static_analysis @ "src/shop.rs:1-1";
+  snapshot v1 by o {
+    subject acct1: Account { balance = 0; }
+    subject ord1: Order { amount = -2; acct = @v1/acct1; }
+  }
+}
+"#,
+        )?;
+
+        let out = cli(
+            &ws,
+            &["plan-obs", "--test-cases", "--snapshot", "v1", "--no-cache"],
+        );
+        assert_eq!(out.exit_code, 0, "R10 M4 test-cases: {}", out.stdout);
+        let ev = load_evidence(&ws, &parse_env(&out)?);
+        let cases = jget(&ev, "certificates")
+            .and_then(|c| jget(c, "test_cases"))
+            .and_then(|p| jget(p, "cases"))
+            .and_then(jarr)
+            .unwrap_or(&[]);
+
+        // order_acct_pos (o.acct.balance >= 0) の単独違反は acct_non_neg と同時違反になるため minimal_negative 出力禁止
+        assert!(
+            !cases.iter().any(|c| {
+                jget(c, "category").and_then(jstr) == Some("minimal_negative")
+                    && jget(c, "law_decl").and_then(jstr) == Some("ShopL.order_acct_pos")
+            }),
+            "R10 M4: order_acct_pos must not claim exclusive minimal_negative when acct_non_neg is also violated: {cases:?}"
+        );
+
+        // safe_dec の guard_pass で acct1.balance = -2 が適用されたケースは acct_non_neg 違反 (refuted) を報告しなければならない
+        let bad_guard_pass = cases.iter().find(|c| {
+            jget(c, "category").and_then(jstr) == Some("guard_pass")
+                && jget(c, "law_decl").and_then(jstr) == Some("ShopL.safe_dec")
+                && jget(c, "when")
+                    .and_then(jstr)
+                    .is_some_and(|w| w.contains("acct1.balance = -2"))
+        });
+        let gp = bad_guard_pass.unwrap_or_else(|| {
+            panic!("R10 M4: expected guard_pass case with acct1.balance = -2: {cases:?}")
+        });
+        let expected = jget(gp, "then")
+            .and_then(|t| jget(t, "expected_verdict"))
+            .and_then(jstr);
+        let violated = jget(gp, "then")
+            .and_then(|t| jget(t, "violated_invariants"))
+            .and_then(jarr)
+            .unwrap_or(&[]);
+        assert_eq!(
+            expected,
+            Some("refuted"),
+            "R10 M4: guard_pass with acct1.balance = -2 must be refuted: {gp:?}"
+        );
+        assert!(
+            violated
+                .iter()
+                .any(|v| jstr(v) == Some("ShopL.acct_non_neg")),
+            "R10 M4: guard_pass with acct1.balance = -2 must report ShopL.acct_non_neg: {gp:?}"
+        );
+    }
+
+    Ok(())
+}
