@@ -810,14 +810,134 @@ fn run_test_cases_from_tla(
         );
     };
 
+    let Some(ce_sid) = ce_subject.as_deref() else {
+        return finalize_undetermined_outcome(
+            ctx,
+            Some(cache_key),
+            UndeterminedOutcomeArgs {
+                command: "plan-obs",
+                canonical_args,
+                code: UndeterminedCode::ApplicabilityConditionNotMet,
+                detail: format!(
+                    "TLC handle `{}` does not specify `counterexample_subject` for independent Evaluator verification",
+                    href.handle
+                ),
+                backends_used: vec![BackendKind::BasicEval, BackendKind::TlaBridge],
+                scope_kind: ProofScopeKind::BoundedModelCheck,
+                vacuously_true_empty_fiber: false,
+                missing_slots: Vec::new(),
+                next_actions: Vec::new(),
+                inputs_doc,
+                limit_info: None,
+            },
+        );
+    };
+    let Some(ce_subj) = ce_snap.subjects.get(ce_sid) else {
+        return finalize_undetermined_outcome(
+            ctx,
+            Some(cache_key),
+            UndeterminedOutcomeArgs {
+                command: "plan-obs",
+                canonical_args,
+                code: UndeterminedCode::ApplicabilityConditionNotMet,
+                detail: format!(
+                    "counterexample subject `{ce_sid}` from `{}` is not present in snapshot `{sid_snap}`",
+                    href.handle
+                ),
+                backends_used: vec![BackendKind::BasicEval, BackendKind::TlaBridge],
+                scope_kind: ProofScopeKind::BoundedModelCheck,
+                vacuously_true_empty_fiber: false,
+                missing_slots: Vec::new(),
+                next_actions: Vec::new(),
+                inputs_doc,
+                limit_info: None,
+            },
+        );
+    };
+
     if tlc_verdict == "counterexample_found" {
-        let target_list: Vec<String> = violated_law.iter().cloned().collect();
+        let Some(vl) = violated_law.as_deref() else {
+            return finalize_undetermined_outcome(
+                ctx,
+                Some(cache_key),
+                UndeterminedOutcomeArgs {
+                    command: "plan-obs",
+                    canonical_args,
+                    code: UndeterminedCode::ApplicabilityConditionNotMet,
+                    detail: format!(
+                        "TLC handle `{}` does not map violated invariant to a known `violated_law` declaration",
+                        href.handle
+                    ),
+                    backends_used: vec![BackendKind::BasicEval, BackendKind::TlaBridge],
+                    scope_kind: ProofScopeKind::BoundedModelCheck,
+                    vacuously_true_empty_fiber: false,
+                    missing_slots: Vec::new(),
+                    next_actions: Vec::new(),
+                    inputs_doc,
+                    limit_info: None,
+                },
+            );
+        };
+        let Some(inv_decl) = ctx.ir.constraint_system.invariants.get(vl) else {
+            return finalize_undetermined_outcome(
+                ctx,
+                Some(cache_key),
+                UndeterminedOutcomeArgs {
+                    command: "plan-obs",
+                    canonical_args,
+                    code: UndeterminedCode::ApplicabilityConditionNotMet,
+                    detail: format!(
+                        "violated Law `{vl}` from `{}` is not declared in current IR",
+                        href.handle
+                    ),
+                    backends_used: vec![BackendKind::BasicEval, BackendKind::TlaBridge],
+                    scope_kind: ProofScopeKind::BoundedModelCheck,
+                    vacuously_true_empty_fiber: false,
+                    missing_slots: Vec::new(),
+                    next_actions: Vec::new(),
+                    inputs_doc,
+                    limit_info: None,
+                },
+            );
+        };
+        let mut bindings = BTreeMap::new();
+        if inv_decl.entity_params.len() == 1
+            && inv_decl.scalar_params.is_empty()
+            && resolve_entity_type_name(&inv_decl.entity_params[0].1)
+                .is_some_and(|tq| type_qname_matches(&ce_subj.type_qname, tq))
+        {
+            bindings.insert(
+                inv_decl.entity_params[0].0.clone(),
+                (sid_snap.to_owned(), ce_sid.to_owned()),
+            );
+        } else {
+            return finalize_undetermined_outcome(
+                ctx,
+                Some(cache_key),
+                UndeterminedOutcomeArgs {
+                    command: "plan-obs",
+                    canonical_args,
+                    code: UndeterminedCode::ApplicabilityConditionNotMet,
+                    detail: format!(
+                        "violated Law `{vl}` parameter signature cannot be bound uniquely to counterexample subject `{ce_sid}` (`{}`)",
+                        ce_subj.type_qname
+                    ),
+                    backends_used: vec![BackendKind::BasicEval, BackendKind::TlaBridge],
+                    scope_kind: ProofScopeKind::BoundedModelCheck,
+                    vacuously_true_empty_fiber: false,
+                    missing_slots: Vec::new(),
+                    next_actions: Vec::new(),
+                    inputs_doc,
+                    limit_info: None,
+                },
+            );
+        }
         match evaluate_invariants(
             ctx.ir,
             &VerifyEvalOptions {
                 snapshot: Some(sid_snap.to_owned()),
-                targets: target_list,
-                bindings: BTreeMap::new(),
+                targets: vec![vl.to_owned()],
+                bindings,
                 overlay: None,
                 excluded_subjects: None,
             },
@@ -837,7 +957,7 @@ fn run_test_cases_from_tla(
                             any_undet = true;
                             if unverified_reason.is_none() {
                                 unverified_reason = Some(format!(
-                                    "independent Evaluator returned undetermined for `{}`: {detail}",
+                                    "independent Evaluator returned undetermined for `{}` on `{ce_sid}`: {detail}",
                                     rec.qname
                                 ));
                             }
@@ -849,7 +969,7 @@ fn run_test_cases_from_tla(
                     eval_verified = true;
                 } else if unverified_reason.is_none() {
                     unverified_reason = Some(format!(
-                        "independent Evaluator did not reproduce any invariant violation on `{sid_snap}`"
+                        "independent Evaluator did not reproduce `{vl}` violation on counterexample subject `{ce_sid}` in `{sid_snap}`"
                     ));
                 }
             }
@@ -869,41 +989,8 @@ fn run_test_cases_from_tla(
             }
         }
     } else {
-        // `deadlock_found`: verify via normal Evaluator that EVERY matching operation on the
-        // counterexample subject has a `when` guard that evaluates to false (no enabled op, no missing slot).
-        let target_subj_entry = ce_subject
-            .as_deref()
-            .and_then(|sid| ce_snap.subjects.get(sid).map(|s| (sid, s.as_ref())))
-            .or_else(|| {
-                ce_snap
-                    .subjects
-                    .iter()
-                    .next()
-                    .map(|(sid, s)| (sid.as_str(), s.as_ref()))
-            });
-        let Some((dead_sid, dead_subj)) = target_subj_entry else {
-            unverified_reason = Some(format!(
-                "counterexample snapshot `{sid_snap}` contains no subject to verify deadlock"
-            ));
-            // Fall through to fail-closed Undetermined below
-            return finalize_undetermined_outcome(
-                ctx,
-                Some(cache_key),
-                UndeterminedOutcomeArgs {
-                    command: "plan-obs",
-                    canonical_args,
-                    code: UndeterminedCode::ApplicabilityConditionNotMet,
-                    detail: unverified_reason.unwrap_or_default(),
-                    backends_used: vec![BackendKind::BasicEval, BackendKind::TlaBridge],
-                    scope_kind: ProofScopeKind::BoundedModelCheck,
-                    vacuously_true_empty_fiber: false,
-                    missing_slots: Vec::new(),
-                    next_actions: Vec::new(),
-                    inputs_doc,
-                    limit_info: None,
-                },
-            );
-        };
+        // `deadlock_found`: verify via normal Evaluator that EVERY operation in `tla_law_mod`
+        // touching `ce_subj`'s entity type is single-entity and has a `when` guard evaluating to false.
         let tla_law_mod = cert_obj
             .get("law_module")
             .and_then(|v| v.as_str("law_module").ok());
@@ -914,37 +1001,47 @@ fn run_test_cases_from_tla(
             .values()
             .filter(|op| {
                 tla_law_mod.is_none_or(|lm| op.module == lm)
-                    && op.params.len() == 1
-                    && resolve_entity_type_name(&op.params[0].1)
-                        .is_some_and(|tq| type_qname_matches(&dead_subj.type_qname, tq))
+                    && op.params.iter().any(|(_, ty)| {
+                        resolve_entity_type_name(ty)
+                            .is_some_and(|tq| type_qname_matches(&ce_subj.type_qname, tq))
+                    })
             })
             .collect();
         if matching_ops.is_empty() {
             unverified_reason = Some(format!(
-                "no single-entity operation declared for `{}` to verify TLC deadlock on `{sid_snap}`",
-                dead_subj.type_qname
+                "no operation declared for `{}` to verify TLC deadlock on `{sid_snap}/{ce_sid}`",
+                ce_subj.type_qname
             ));
         } else {
             let empty_ov = SnapshotOverlay::for_snapshot(sid_snap);
             let mut all_disabled = true;
             for op in &matching_ops {
+                if op.params.len() != 1 {
+                    all_disabled = false;
+                    unverified_reason = Some(format!(
+                        "operation `{}` takes {} parameter(s); deadlock verification over scalar-parameterized or multi-entity operations is outside single-subject guard check",
+                        op.qname,
+                        op.params.len()
+                    ));
+                    break;
+                }
                 let pname = op.params[0].0.as_str();
                 match &op.when_expr {
                     None => {
                         all_disabled = false;
                         unverified_reason = Some(format!(
-                            "operation `{}` has no `when` guard and remains enabled on `{sid_snap}`",
+                            "operation `{}` has no `when` guard and remains enabled on `{sid_snap}/{ce_sid}`",
                             op.qname
                         ));
                         break;
                     }
                     Some(w) => {
-                        match eval_operation_guard(ctx, sid_snap, dead_sid, pname, w, &empty_ov) {
+                        match eval_operation_guard(ctx, sid_snap, ce_sid, pname, w, &empty_ov) {
                             Ok(GuardEval::False) => {}
                             Ok(GuardEval::True) => {
                                 all_disabled = false;
                                 unverified_reason = Some(format!(
-                                    "operation `{}` `when` guard evaluates to true on `{sid_snap}`; deadlock not reproduced",
+                                    "operation `{}` `when` guard evaluates to true on `{sid_snap}/{ce_sid}`; deadlock not reproduced",
                                     op.qname
                                 ));
                                 break;
@@ -953,7 +1050,7 @@ fn run_test_cases_from_tla(
                                 all_disabled = false;
                                 eval_missing.extend(ms);
                                 unverified_reason = Some(format!(
-                                    "operation `{}` `when` guard depends on unobserved slot(s) on `{sid_snap}`",
+                                    "operation `{}` `when` guard depends on unobserved slot(s) on `{sid_snap}/{ce_sid}`",
                                     op.qname
                                 ));
                                 break;
@@ -1289,6 +1386,16 @@ pub(crate) fn derive_law_test_suite(
                 ),
             });
             continue;
+        } else if had_unbounded {
+            omitted.push(OmittedTestCase {
+                law_decl: inv.qname.clone(),
+                category: "boundary_and_partition".to_owned(),
+                reason_code: "partial_unbounded_or_nonlinear_predicate".to_owned(),
+                detail: format!(
+                    "invariant `{}` contains additional unbounded/nonlinear sub-predicates whose boundary points were omitted without fabrication",
+                    inv.qname
+                ),
+            });
         }
 
         // 重複排除（(field, val) 単位）

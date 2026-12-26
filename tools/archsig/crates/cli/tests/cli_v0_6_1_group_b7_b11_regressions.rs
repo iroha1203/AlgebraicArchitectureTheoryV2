@@ -1387,7 +1387,7 @@ Finished in 00s at (2026-12-26 09:00:00)
     );
     assert_eq!(parse_env(&out_dl_false)?.verdict, Verdict::Undetermined);
 
-    // --- m2: `--target` と `--law-module` の矛盾は exit 64 (`conflicting_flags`) ---
+    // --- m2: `--target` と `--law-module` の整合ケース ---
     let out_m2_conflict = cli(
         &ws_m1,
         &[
@@ -1403,6 +1403,305 @@ Finished in 00s at (2026-12-26 09:00:00)
         ],
     );
     assert_eq!(out_m2_conflict.exit_code, 0);
+
+    Ok(())
+}
+
+/// R2 敵対的監査の回帰テスト（M1: 継承スナップショット別主体違反での偽 Established 防止、
+/// M2: スカラー引数操作を含むデッドロック検証の fail-closed、
+/// M3: 別不変条件の既存違反下での単一不変条件 pass/fail 分離と fiber_unseparated 検出）。
+#[test]
+fn r2_audit_regressions_m1_m2_m3() -> TRes {
+    // --- R2 M1: `v1` に既存違反主体 `c2` があっても、`c1_ce` 自身が違反していなければ --from-tla は fail-closed exit 2 ---
+    let ws_m1 = TempWs::new("r2_m1_inherited_subject")?;
+    ws_m1.write("src/c.rs", "pub struct Counter;\n")?;
+    ws_m1.setup_ws(
+        r#"
+schema CntS version 1 {
+  entity Counter "counter" {
+    count: Z "count";
+  }
+}
+"#,
+        r#"
+law CntL using CntS {
+  invariant required within_cap(c: Counter) {
+    c.count <= 1
+  }
+  operation inc(c: Counter) when c.count >= 0 {
+    c.count' = c.count + 1;
+  }
+}
+"#,
+        r#"
+archmap CntM using CntS {
+  origin o observed via static_analysis @ "src/c.rs:1-1";
+  snapshot v1 by o {
+    subject c1: Counter { count = 0; }
+    subject c2: Counter { count = 5; }
+  }
+}
+"#,
+    )?;
+    let out_exp = cli(
+        &ws_m1,
+        &[
+            "tla",
+            "export",
+            "--law-module",
+            "CntL",
+            "--snapshot",
+            "v1",
+            "--subject",
+            "c1",
+            "--bound",
+            "count=0..3",
+            "--out",
+            ".archsig/tla/r2m1",
+            "--create-parents",
+        ],
+    );
+    assert_eq!(out_exp.exit_code, 0, "tla export: {}", out_exp.stdout);
+    let mbytes = fs::read(ws_m1.root.join(".archsig/tla/r2m1/tla-mapping.json"))?;
+    let mjson = parse_wire_json(&mbytes)?;
+    let tvar = jget(
+        &jarr(jget(&mjson, "variables").unwrap()).unwrap()[0],
+        "tla_var",
+    )
+    .and_then(jstr)
+    .unwrap();
+    let tinv = jget(
+        &jarr(jget(&mjson, "invariants").unwrap()).unwrap()[0],
+        "tla_invariant",
+    )
+    .and_then(jstr)
+    .unwrap();
+    let tmod = jget(&mjson, "module").and_then(jstr).unwrap();
+
+    // `c1_ce.count = 0`（`within_cap` を破っていない）を TLC 反例として ingest
+    let log_fake = format!(
+        r#"TLC2 Version 2.18 of Day Month 20??
+Running breadth-first search Model-Checking with fp 1
+Parsing file /tmp/{tmod}.tla
+Error: Invariant {tinv} is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+{tvar} = 0
+
+2 states generated, 1 distinct states found, 0 states left on queue.
+The depth of the complete state graph search is 1.
+Finished in 00s at (2026-12-26 09:00:00)
+"#
+    );
+    ws_m1.write(".archsig/tla/r2m1/fake.log", &log_fake)?;
+    let ing_fake = cli(
+        &ws_m1,
+        &[
+            "tla",
+            "ingest",
+            "--mapping",
+            ".archsig/tla/r2m1/tla-mapping.json",
+            "--tlc-log",
+            ".archsig/tla/r2m1/fake.log",
+            "--snapshot",
+            "ce_fake",
+        ],
+    );
+    assert_eq!(ing_fake.exit_code, 1, "ingest: {}", ing_fake.stdout);
+    let h_fake = parse_env(&ing_fake)?.handle.expect("handle");
+    let out_m1 = cli(
+        &ws_m1,
+        &[
+            "plan-obs",
+            "--test-cases",
+            "--from-tla",
+            &h_fake,
+            "--no-cache",
+        ],
+    );
+    assert_eq!(
+        out_m1.exit_code, 2,
+        "R2 M1: unrelated inherited subject c2 violation must not verify c1_ce: {}",
+        out_m1.stdout
+    );
+    assert_eq!(parse_env(&out_m1)?.verdict, Verdict::Undetermined);
+
+    // --- R2 M2: スカラー引数操作があるエンティティでの deadlock_found は黙殺せず fail-closed exit 2 ---
+    let ws_m2 = TempWs::new("r2_m2_scalar_op_deadlock")?;
+    ws_m2.write("src/c.rs", "pub struct Counter;\n")?;
+    ws_m2.setup_ws(
+        r#"
+schema CntS version 1 {
+  entity Counter "counter" {
+    count: Z "count";
+  }
+}
+"#,
+        r#"
+law CntL using CntS {
+  invariant required non_neg(c: Counter) {
+    c.count >= 0
+  }
+  operation reset(c: Counter) when c.count < 0 {
+    c.count' = 0;
+  }
+  operation add(c: Counter, delta: Z) when c.count + delta <= 5 {
+    c.count' = c.count + delta;
+  }
+}
+"#,
+        r#"
+archmap CntM using CntS {
+  origin o observed via static_analysis @ "src/c.rs:1-1";
+  snapshot v1 by o {
+    subject c1: Counter { count = 1; }
+  }
+}
+"#,
+    )?;
+    let out_exp2 = cli(
+        &ws_m2,
+        &[
+            "tla",
+            "export",
+            "--law-module",
+            "CntL",
+            "--snapshot",
+            "v1",
+            "--subject",
+            "c1",
+            "--bound",
+            "count=0..5",
+            "--param",
+            "add.delta=1..2",
+            "--out",
+            ".archsig/tla/r2m2",
+            "--create-parents",
+        ],
+    );
+    assert_eq!(out_exp2.exit_code, 0, "tla export: {}", out_exp2.stdout);
+    let mbytes2 = fs::read(ws_m2.root.join(".archsig/tla/r2m2/tla-mapping.json"))?;
+    let mjson2 = parse_wire_json(&mbytes2)?;
+    let tvar2 = jget(
+        &jarr(jget(&mjson2, "variables").unwrap()).unwrap()[0],
+        "tla_var",
+    )
+    .and_then(jstr)
+    .unwrap();
+    let tmod2 = jget(&mjson2, "module").and_then(jstr).unwrap();
+    let log_dl2 = format!(
+        r#"TLC2 Version 2.18 of Day Month 20??
+Running breadth-first search Model-Checking with fp 1
+Parsing file /tmp/{tmod2}.tla
+Error: Deadlock reached.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+{tvar2} = 1
+
+1 states generated, 1 distinct states found, 0 states left on queue.
+The depth of the complete state graph search is 1.
+Finished in 00s at (2026-12-26 09:00:00)
+"#
+    );
+    ws_m2.write(".archsig/tla/r2m2/dl.log", &log_dl2)?;
+    let ing_dl2 = cli(
+        &ws_m2,
+        &[
+            "tla",
+            "ingest",
+            "--mapping",
+            ".archsig/tla/r2m2/tla-mapping.json",
+            "--tlc-log",
+            ".archsig/tla/r2m2/dl.log",
+            "--snapshot",
+            "ce_dl2",
+        ],
+    );
+    assert_eq!(ing_dl2.exit_code, 1, "ingest: {}", ing_dl2.stdout);
+    let h_dl2 = parse_env(&ing_dl2)?.handle.expect("handle");
+    let out_m2 = cli(
+        &ws_m2,
+        &[
+            "plan-obs",
+            "--test-cases",
+            "--from-tla",
+            &h_dl2,
+            "--no-cache",
+        ],
+    );
+    assert_eq!(
+        out_m2.exit_code, 2,
+        "R2 M2: scalar-parameterized operation must not be silently skipped during deadlock verification: {}",
+        out_m2.stdout
+    );
+    assert_eq!(parse_env(&out_m2)?.verdict, Verdict::Undetermined);
+
+    // --- R2 M3: 別エンティティの不変条件違反がスナップショット上にあっても、対象不変条件の fiber_unseparated を正しく検出 ---
+    let ws_m3 = TempWs::new("r2_m3_cov_existing_other_violation")?;
+    ws_m3.write("src/dom.rs", "pub struct Dom;\n")?;
+    ws_m3.setup_ws(
+        r#"
+schema DualDom version 1 {
+  entity Account "account" {
+    balance: Z "balance";
+    tag: Z "coarse tag";
+  }
+  entity Order "order" {
+    amount: Z "amount";
+  }
+}
+"#,
+        r#"
+law DualDomL using DualDom {
+  invariant required acc_non_neg(a: Account) {
+    a.balance >= 0
+  }
+  invariant required ord_non_neg(o: Order) {
+    o.amount >= 0
+  }
+  expose coarse_tag(a: Account) {
+    reads a.tag;
+  }
+}
+"#,
+        r#"
+archmap DualDomM using DualDom {
+  origin o observed via static_analysis @ "src/dom.rs:1-1";
+  snapshot v1 by o {
+    subject acc1: Account { balance = 50; tag = 1; }
+    subject ord1: Order { amount = -5; }
+  }
+}
+"#,
+    )?;
+    let out_m3 = cli(
+        &ws_m3,
+        &[
+            "plan-obs",
+            "--coverage",
+            "--snapshot",
+            "v1",
+            "--expose",
+            "DualDomL.coarse_tag",
+            "--no-cache",
+        ],
+    );
+    assert_eq!(
+        out_m3.exit_code, 1,
+        "R2 M3: existing violation on Order must not mask Account fiber_unseparated: {}",
+        out_m3.stdout
+    );
+    let env_m3 = parse_env(&out_m3)?;
+    assert_eq!(env_m3.verdict, Verdict::Refuted);
+    assert!(
+        env_m3.findings.iter().any(|f| {
+            f.code == FindingCode::Domain(DomainFindingCode::CoverageGap)
+                && jget(&f.detail, "target").and_then(jstr) == Some("DualDomL.acc_non_neg")
+                && jget(&f.detail, "gap_kind").and_then(jstr) == Some("fiber_unseparated")
+        }),
+        "R2 M3: expected fiber_unseparated on DualDomL.acc_non_neg: {:?}",
+        env_m3.findings
+    );
 
     Ok(())
 }

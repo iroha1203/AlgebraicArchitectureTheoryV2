@@ -19,6 +19,7 @@ use crate::shigure_bridge::{
     collect_field_observe_costs, finalize_compute_outcome, finalize_undetermined_outcome,
     handle_eval_error, slot_keys_to_missing_slots,
 };
+use archsig_common::control::Checkpoint;
 use archsig_eval::value_ops::format_ir_value;
 use archsig_eval::{SlotKey, resolve_target_snapshot};
 use archsig_ir::model::{FieldState, IrInvariant, IrOperation, IrRat, IrSnapshot};
@@ -364,7 +365,7 @@ pub(crate) fn run_plan_obs_coverage(
             }
             FiberCheckOutcome::Unseparated(p_id, f_id, obs_disp) => {
                 let pool_for_ent = filter_conditions_for_candidates(&candidate_pool, &pass_cands);
-                let best_add = find_min_cost_separating_addition(
+                let best_add = match find_min_cost_separating_addition(
                     ctx,
                     &snap_id,
                     snap,
@@ -372,7 +373,26 @@ pub(crate) fn run_plan_obs_coverage(
                     &fail_cands,
                     &active_for_ent,
                     &pool_for_ent,
-                )?;
+                ) {
+                    Ok(v) => v,
+                    Err(e) => {
+                        return handle_eval_error(
+                            ctx,
+                            EvalErrorHandleArgs {
+                                command: "plan-obs",
+                                canonical_args,
+                                cache_key: Some(cache_key),
+                                snap_id: Some(&snap_id),
+                                backends_used: vec![
+                                    BackendKind::BasicEval,
+                                    BackendKind::CheckFibers,
+                                ],
+                                inputs_doc,
+                            },
+                            e,
+                        );
+                    }
+                };
                 if let Some((ref cond_name, ref cost)) = best_add {
                     rec_additions
                         .entry(cond_name.clone())
@@ -507,7 +527,7 @@ pub(crate) fn run_plan_obs_coverage(
             }
             FiberCheckOutcome::Unseparated(p_id, r_id, obs_disp) => {
                 let pool_for_ent = filter_conditions_for_candidates(&candidate_pool, &pass_cands);
-                let best_add = find_min_cost_separating_addition(
+                let best_add = match find_min_cost_separating_addition(
                     ctx,
                     &snap_id,
                     snap,
@@ -515,7 +535,26 @@ pub(crate) fn run_plan_obs_coverage(
                     &reject_cands,
                     &active_for_ent,
                     &pool_for_ent,
-                )?;
+                ) {
+                    Ok(v) => v,
+                    Err(e) => {
+                        return handle_eval_error(
+                            ctx,
+                            EvalErrorHandleArgs {
+                                command: "plan-obs",
+                                canonical_args,
+                                cache_key: Some(cache_key),
+                                snap_id: Some(&snap_id),
+                                backends_used: vec![
+                                    BackendKind::BasicEval,
+                                    BackendKind::CheckFibers,
+                                ],
+                                inputs_doc,
+                            },
+                            e,
+                        );
+                    }
+                };
                 if let Some((ref cond_name, ref cost)) = best_add {
                     rec_additions
                         .entry(cond_name.clone())
@@ -626,7 +665,7 @@ pub(crate) fn run_plan_obs_coverage(
                     canonical_args,
                     &snap_id,
                     vec![BackendKind::BasicEval, BackendKind::CheckFibers],
-                    ProofScopeKind::ExactAlgebraicModel,
+                    ProofScopeKind::BoundedModelCheck,
                     inputs_doc,
                     stop,
                 );
@@ -669,7 +708,7 @@ pub(crate) fn run_plan_obs_coverage(
                         canonical_args,
                         &snap_id,
                         vec![BackendKind::BasicEval, BackendKind::CheckFibers],
-                        ProofScopeKind::ExactAlgebraicModel,
+                        ProofScopeKind::BoundedModelCheck,
                         inputs_doc,
                         stop,
                     );
@@ -727,7 +766,7 @@ pub(crate) fn run_plan_obs_coverage(
                             canonical_args,
                             &snap_id,
                             vec![BackendKind::BasicEval, BackendKind::CheckFibers],
-                            ProofScopeKind::ExactAlgebraicModel,
+                            ProofScopeKind::BoundedModelCheck,
                             inputs_doc,
                             stop,
                         );
@@ -767,7 +806,7 @@ pub(crate) fn run_plan_obs_coverage(
                             canonical_args,
                             &snap_id,
                             vec![BackendKind::BasicEval, BackendKind::CheckFibers],
-                            ProofScopeKind::ExactAlgebraicModel,
+                            ProofScopeKind::BoundedModelCheck,
                             inputs_doc,
                             stop,
                         );
@@ -1432,7 +1471,7 @@ fn collect_invariant_pass_fail_states(
             tc.category.as_str(),
             "boundary_on_point" | "boundary_off_point" | "enum_partition" | "minimal_negative"
         );
-        if !is_static_state_case {
+        if !is_static_state_case || !tc.evaluator_verified {
             continue;
         }
         if tc.law_decl != inv.qname && !tc.violated_invariants.contains(&inv.qname) {
@@ -1441,7 +1480,9 @@ fn collect_invariant_pass_fail_states(
         let gc = test_case_to_goal_candidate(snap_id, tc);
         if tc.violated_invariants.contains(&inv.qname) {
             fail.push(gc);
-        } else if tc.then_expected_verdict == "established" {
+        } else if tc.law_decl == inv.qname {
+            // `derive_law_test_suite` は全対象不変条件が確定評価（非 Undetermined）できたケースのみ
+            // 生成するため、`violated_invariants` に `inv.qname` が含まれなければ `inv` 単体は成立している。
             pass.push(gc);
         }
     }
@@ -1548,7 +1589,7 @@ fn find_min_cost_separating_addition(
     group_b: &[GoalCandidate],
     active: &[&GoalCondition<'_>],
     pool: &[&GoalCondition<'_>],
-) -> IrResult<Option<(String, IrRat)>> {
+) -> archsig_eval::EvalResult<Option<(String, IrRat)>> {
     let active_names: BTreeSet<&str> = active.iter().map(|c| c.name.as_str()).collect();
     let mut sorted_pool: Vec<&GoalCondition<'_>> = pool
         .iter()
@@ -1558,10 +1599,15 @@ fn find_min_cost_separating_addition(
     sorted_pool.sort_by(|a, b| a.cost.cmp(&b.cost).then_with(|| a.name.cmp(&b.name)));
 
     for extra in sorted_pool {
+        ctx.control
+            .checkpoint(Checkpoint::FiniteIteration)
+            .map_err(|s| {
+                archsig_eval::EvalError::interrupted(s, "coverage recommendation search")
+            })?;
         let mut combined: Vec<&GoalCondition<'_>> = active.to_vec();
         combined.push(extra);
         let mut tmp_missing = BTreeSet::new();
-        let Ok(outcome) = find_unseparated_pair(
+        let outcome = find_unseparated_pair(
             ctx,
             snap_id,
             snap,
@@ -1569,9 +1615,7 @@ fn find_min_cost_separating_addition(
             group_b,
             &combined,
             &mut tmp_missing,
-        ) else {
-            continue;
-        };
+        )?;
         if tmp_missing.is_empty() && matches!(outcome, FiberCheckOutcome::Separated) {
             return Ok(Some((extra.name.clone(), extra.cost.clone())));
         }
