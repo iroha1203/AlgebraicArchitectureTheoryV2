@@ -1,5 +1,5 @@
 lock version 1 {
-  schema ArchSigArch version 1 digest "sha256:24c6e7eb0c8f66c92192730e2c0afffa18e3b65d5b7596b6766d2178fb5d8a67";
+  schema ArchSigArch version 1 digest "sha256:c186a4de5b6b2f535b072a686732c398b5289422c0da1ae2fb682cc1aa5c40b0";
 
   source "Cargo.toml" {
     digest "sha256:606b79604615efc47ec7af3354aedb5fa3d5f9751ec679dfcf64c3ee76615774";
@@ -12,6 +12,12 @@ lock version 1 {
     digest "sha256:25d73f3f6662ed4bea2faf7d25299b1a89f9cb0abd8883c9b626ffb31ca2cfda";
     bytes 452;
     anchor "1-20" byte_span 0..451 excerpt_digest "sha256:db7e0a73fe58eb9f6dea65786cad6837fd2a01c5f227b289524f591a176d68ac";
+  }
+
+  source "crates/cli/src/cmd_compute.rs" {
+    digest "sha256:cf63994e7d1dfcfaa2c16ebdd7464955c1d5172caef3842ae76aff848353c064";
+    bytes 20980;
+    anchor "54-84" byte_span 2209..3136 excerpt_digest "sha256:644d2f7ecc5d761b202838040cbcdb497ba6c262eafb8bc2650a2c24f45e4e69";
   }
 
   source "crates/cli/src/lib.rs" {
@@ -115,7 +121,7 @@ lock version 1 {
   source "crates/lang/src/check/archmap/mod.rs" {
     digest "sha256:031505bc8ad430ec4956781f9be6e78b82e703cd9f27ab2855981b3b07b2128f";
     bytes 14592;
-    anchor "194-235" byte_span 5978..7858 excerpt_digest "sha256:1e10213fa9c6e24f16fd848c8294a7cbc34b7d6c16c728806bfb5966d68d7f8e";
+    anchor "195-236" byte_span 5979..7864 excerpt_digest "sha256:61bd88f15b32bc28ac5c10374f9ccbca6e5d7f80e4f96ff9b882b8cf309734c8";
   }
 
   source "crates/lang/src/check/conclusion_injection.rs" {
@@ -127,30 +133,33 @@ lock version 1 {
   source "crates/lang/src/check/schema.rs" {
     digest "sha256:40357f00542a517322def1653c7694b5be9c4d7b0c555379738bde53e22d2863";
     bytes 28541;
-    anchor "215-231" byte_span 7171..7826 excerpt_digest "sha256:af22e9683e9cf15e562cab0ea36b84e11942d6487ed94ec353dd0dee62c931f2";
+    anchor "214-232" byte_span 7144..7832 excerpt_digest "sha256:7fc6e909df80ae90280e20e33b1df5e0e83942dc8492427b5566bcc4fad3d1b9";
+  }
+
+  source "crates/lang/src/lib.rs" {
+    digest "sha256:703b88d42b8f503fdfd1cee975dc75d7eeeb5e60141b5ca81b86b24821b79a45";
+    bytes 380;
+    anchor "1-14" byte_span 0..298 excerpt_digest "sha256:9b2d6015e3eb48602748daa291723c3c01041d1918579846ef0c340a7d54f38d";
   }
 
   source "crates/lang/src/parser/archmap.rs" {
     digest "sha256:a066d6d225edf16b380d8129485c64e6fa1ce694a203b1dd35071423c52a079f";
     bytes 28245;
     anchor "63-85" byte_span 2147..2981 excerpt_digest "sha256:dccffbf1179d62fa647a651831689a88cc62e8dc86e9589f811b659955b609d8";
+    anchor "91-148" byte_span 3164..5100 excerpt_digest "sha256:395fe217e3ab4c870c52e98f202e0c7f2a68af99eec4c8248c4637ff5702f08a";
   }
 
   source "crates/lang/src/parser/law.rs" {
     digest "sha256:c307022876a88ac2070932b611893ff68e3b8f8b007d6acf980fed056fc8c221";
     bytes 23377;
+    anchor "35-79" byte_span 1218..2458 excerpt_digest "sha256:b47e61c9c653c1d5af15f57763bba08460cec1b11c820c99bad06bd9d0069d05";
     anchor "81-109" byte_span 2460..3675 excerpt_digest "sha256:e17b11f2d914a10c8d4743b8ed3f669279c6d65727c4572958130ee3e6c3fa34";
-  }
-
-  source "crates/lang/src/parser/mod.rs" {
-    digest "sha256:b11eda60467bee2622a72768cbfb022be025c45db67f342afe8fcdb40b4e4175";
-    bytes 9416;
-    anchor "1-40" byte_span 0..1042 excerpt_digest "sha256:d2f64dd557d97c5de34ee8771e77ed92924bff7ec026c68b98081637b65c0c60";
   }
 
   source "crates/lang/src/parser/schema.rs" {
     digest "sha256:174f4e590e853d48536e2925887b112150d1309d841a595564e13c8431077420";
     bytes 7592;
+    anchor "32-73" byte_span 1005..2148 excerpt_digest "sha256:abc1bc0ef8f5bc1511623aed4d89cd225dca55eed21e2669529e4de722fe131d";
     anchor "75-94" byte_span 2150..2891 excerpt_digest "sha256:5d57ecfcc889f166a4b1290675796a7bbffeeaa6346cf72f1c8f8ce6faf4f813";
   }
 
@@ -182,6 +191,12 @@ lock version 1 {
     digest "sha256:a4b23cef95d7ee511ac22d0c96f3f6a991a868ced379e8aad7b55cb087e5d356";
     bytes 35254;
     anchor "295-315" byte_span 10223..10976 excerpt_digest "sha256:6f472f7f1612716d190a074ae3f36c77fe584bede8993b17a7e45fc86a99ada4";
+  }
+
+  source "crates/tla/src/lib.rs" {
+    digest "sha256:67b7741399aa4735d68dd7f88a461e8b43e495e6d8e9115502e1b09eacd666e2";
+    bytes 634;
+    anchor "1-19" byte_span 0..633 excerpt_digest "sha256:aef704ccca351ff24e58951ec6e99bcc42bf0f733b47a057af1e1484905ecd4d";
   }
 
   source "src/main.rs" {

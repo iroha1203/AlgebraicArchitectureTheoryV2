@@ -23,6 +23,8 @@ archmap ArchSigCrates using ArchSigArch {
 
   origin read_common_entry observed via llm_candidate @ "crates/common/src/lib.rs:4-10" note "archsig-common production module tree without external runtime/parser/codegen";
 
+  origin read_lang_entry observed via llm_candidate @ "crates/lang/src/lib.rs:1-14" note "archsig-lang production module tree without external runtime/parser/codegen";
+
   origin read_shigure_entry observed via llm_candidate @ "crates/shigure/src/lib.rs:1-10" note "archsig-shigure pure algebraic/discrete module tree without external runtime/parser/codegen";
 
   origin read_ir_entry observed via llm_candidate @ "crates/ir/src/lib.rs:1-25" note "archsig-ir module tree without external runtime/parser/codegen";
@@ -31,7 +33,7 @@ archmap ArchSigCrates using ArchSigArch {
 
   origin read_compiler_entry observed via llm_candidate @ "crates/compiler/src/lib.rs:1-42" note "archsig-compiler module tree without external runtime/parser/codegen";
 
-  origin read_parser_mod observed via llm_candidate @ "crates/lang/src/parser/mod.rs:1-40" note "archsig-lang DSL-only parser module without external language AST parser or codegen";
+  origin read_tla_entry observed via llm_candidate @ "crates/tla/src/lib.rs:1-19" note "archsig-tla production module tree without external runtime/parser/codegen";
 
   origin read_tla_export observed via llm_candidate @ "crates/tla/src/export.rs:335-363" note "render_tla_module/render_tla_cfg/publish_output_dir pure Rust TLA+ file generation without Java/TLC invocation";
 
@@ -47,7 +49,9 @@ archmap ArchSigCrates using ArchSigArch {
 
   origin read_cli_limit_err observed via llm_candidate @ "crates/cli/src/lib.rs:162-208" note "error_envelope mapping ResourceLimitExceeded to Verdict::Undetermined (exit 2)";
 
-  origin read_cli_lower_ir observed via llm_candidate @ "crates/cli/src/loader.rs:26-45" note "LoadedContext::lower_ir constructing UnifiedIr once for workspace compute commands";
+  origin read_cli_lower_ir observed via llm_candidate @ "crates/cli/src/loader.rs:26-45" note "LoadedContext::lower_ir constructing UnifiedIr once";
+
+  origin read_cli_compute_entry observed via llm_candidate @ "crates/cli/src/cmd_compute.rs:54-84" note "run_ir_compute invoking LoadedContext::lower_ir before executing workspace compute commands";
 
   origin read_ir_envelope observed via llm_candidate @ "crates/ir/src/envelope.rs:15-16" note "RESPONSE_FORMAT archsig.response/1 constant";
 
@@ -57,20 +61,27 @@ archmap ArchSigCrates using ArchSigArch {
 
   origin read_lang_ci_def observed via llm_candidate @ "crates/lang/src/check/conclusion_injection.rs:81-127" note "detect_conclusion_injection and reject_conclusion_injection definitions";
 
-  origin read_lang_ci_schema observed via llm_candidate @ "crates/lang/src/check/schema.rs:215-231" note "schema static checker invoking reject_conclusion_injection";
+  origin read_lang_ci_schema observed via llm_candidate @ "crates/lang/src/check/schema.rs:214-232" note "check_schema_files invoking reject_conclusion_injection";
 
-  origin read_lang_ci_archmap observed via llm_candidate @ "crates/lang/src/check/archmap/mod.rs:194-235" note "archmap static checker invoking reject_conclusion_injection on archmap/snapshot/interpretation/trace";
+  origin read_lang_ci_archmap observed via llm_candidate @ "crates/lang/src/check/archmap/mod.rs:195-236" note "archmap static checker invoking reject_conclusion_injection on archmap/snapshot/interpretation/trace";
+
+  origin read_parser_schema_header observed via llm_candidate @ "crates/lang/src/parser/schema.rs:32-73" note "parse_schema_decl parsing schema header without author-written SHA-256 or byte offsets";
 
   origin read_parser_schema observed via llm_candidate @ "crates/lang/src/parser/schema.rs:75-94" note "parse_schema_item dispatching only entity/arrow/data/align";
+
+  origin read_parser_law_header observed via llm_candidate @ "crates/lang/src/parser/law.rs:35-79" note "parse_law_module parsing law header without author-written SHA-256 or byte offsets";
 
   origin read_parser_law observed via llm_candidate @ "crates/lang/src/parser/law.rs:81-109" note "parse_law_decl dispatching only the 7 unified law declarations without TLA+ temporal keywords";
 
   origin read_parser_archmap observed via llm_candidate @ "crates/lang/src/parser/archmap.rs:63-85" note "parse_archmap_item dispatching only origin/snapshot/interpretation/trace";
 
+  origin read_parser_archmap_anchor observed via llm_candidate @ "crates/lang/src/parser/archmap.rs:91-148" note "parse_source_anchor_raw parsing 1-based line ranges without SHA-256 or byte offsets";
+
   snapshot current by manifest_root {
+    complete DependencyEdge by manifest_root;
+
     subject crate_common: CrateUnit by manifest_common {
       layer = CoreFoundation by read_crate_layers;
-      depends_on_ir = false;
       invokes_external_runtime = false by read_common_entry;
       embeds_lang_parser = false by read_common_entry;
       embeds_test_codegen = false by read_common_entry;
@@ -78,15 +89,13 @@ archmap ArchSigCrates using ArchSigArch {
 
     subject crate_lang: CrateUnit by manifest_lang {
       layer = DslFrontend by read_crate_layers;
-      depends_on_ir = false;
-      invokes_external_runtime = false by read_parser_mod;
-      embeds_lang_parser = false by read_parser_mod;
-      embeds_test_codegen = false by read_parser_mod;
+      invokes_external_runtime = false by read_lang_entry;
+      embeds_lang_parser = false by read_lang_entry;
+      embeds_test_codegen = false by read_lang_entry;
     }
 
     subject crate_shigure: CrateUnit by manifest_shigure {
       layer = MathKernel by read_crate_layers;
-      depends_on_ir = false;
       invokes_external_runtime = false by read_shigure_entry;
       embeds_lang_parser = false by read_shigure_entry;
       embeds_test_codegen = false by read_shigure_entry;
@@ -94,7 +103,6 @@ archmap ArchSigCrates using ArchSigArch {
 
     subject crate_ir: CrateUnit by manifest_ir {
       layer = UnifiedIrLayer by read_crate_layers;
-      depends_on_ir = false;
       invokes_external_runtime = false by read_ir_entry;
       embeds_lang_parser = false by read_ir_entry;
       embeds_test_codegen = false by read_ir_entry;
@@ -102,7 +110,6 @@ archmap ArchSigCrates using ArchSigArch {
 
     subject crate_eval: CrateUnit by manifest_eval {
       layer = EvalLayer by read_crate_layers;
-      depends_on_ir = true;
       invokes_external_runtime = false by read_eval_entry;
       embeds_lang_parser = false by read_eval_entry;
       embeds_test_codegen = false by read_eval_entry;
@@ -110,7 +117,6 @@ archmap ArchSigCrates using ArchSigArch {
 
     subject crate_compiler: CrateUnit by manifest_compiler {
       layer = CompilerLayer by read_crate_layers;
-      depends_on_ir = true;
       invokes_external_runtime = false by read_compiler_entry;
       embeds_lang_parser = false by read_compiler_entry;
       embeds_test_codegen = false by read_compiler_entry;
@@ -118,15 +124,13 @@ archmap ArchSigCrates using ArchSigArch {
 
     subject crate_tla: CrateUnit by manifest_tla {
       layer = ExternalBridge by read_crate_layers;
-      depends_on_ir = true;
-      invokes_external_runtime = false by read_tla_export;
-      embeds_lang_parser = false by read_tla_ingest;
-      embeds_test_codegen = false by read_tla_export;
+      invokes_external_runtime = false by read_tla_entry;
+      embeds_lang_parser = false by read_tla_entry;
+      embeds_test_codegen = false by read_tla_entry;
     }
 
     subject crate_cli: CrateUnit by manifest_cli {
       layer = CliSurface by read_crate_layers;
-      depends_on_ir = true;
       invokes_external_runtime = false by read_cli_modules;
       embeds_lang_parser = false by read_cli_modules;
       embeds_test_codegen = false by read_cli_modules;
@@ -134,10 +138,19 @@ archmap ArchSigCrates using ArchSigArch {
 
     subject crate_archsig: CrateUnit by manifest_root {
       layer = BinaryEntry by read_crate_layers;
-      depends_on_ir = true;
       invokes_external_runtime = false by read_main_entry;
       embeds_lang_parser = false by read_main_entry;
       embeds_test_codegen = false by read_main_entry;
+    }
+
+    subject tla_export_stage: TlaPipelineStage by read_tla_export {
+      owner_crate = @current/crate_tla;
+      invokes_external_runtime = false by read_tla_export;
+    }
+
+    subject tla_ingest_stage: TlaPipelineStage by read_tla_ingest {
+      owner_crate = @current/crate_tla;
+      invokes_external_runtime = false by read_tla_ingest;
     }
 
     subject edge_archsig_cli: DependencyEdge by manifest_root {
@@ -269,13 +282,14 @@ archmap ArchSigCrates using ArchSigArch {
       archmap_checks_forbidden_idents = true by read_lang_ci_archmap;
       checks_handle_ir_digest = true by read_ir_store;
       ir_lowering_via_unified_ir = true by read_cli_lower_ir;
+      compute_commands_lower_unified_ir = true by read_cli_compute_entry;
     }
 
     subject schema_dsl: DslInputLayer by read_parser_schema {
       accepts_schema_types = true;
       accepts_rule_declarations = false;
       accepts_raw_observations = false;
-      embeds_sha256_or_byte_span = false;
+      embeds_sha256_or_byte_span = false by read_parser_schema_header;
       accepts_tla_temporal_syntax = false;
     }
 
@@ -283,7 +297,7 @@ archmap ArchSigCrates using ArchSigArch {
       accepts_schema_types = false;
       accepts_rule_declarations = true;
       accepts_raw_observations = false;
-      embeds_sha256_or_byte_span = false;
+      embeds_sha256_or_byte_span = false by read_parser_law_header;
       accepts_tla_temporal_syntax = false;
     }
 
@@ -291,7 +305,7 @@ archmap ArchSigCrates using ArchSigArch {
       accepts_schema_types = false;
       accepts_rule_declarations = false;
       accepts_raw_observations = true;
-      embeds_sha256_or_byte_span = false;
+      embeds_sha256_or_byte_span = false by read_parser_archmap_anchor;
       accepts_tla_temporal_syntax = false;
     }
   }

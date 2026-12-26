@@ -13,7 +13,6 @@ schema ArchSigArch version 1 {
 
   entity CrateUnit "a Cargo package in the ArchSig workspace (including root binary package)" {
     layer: CrateLayer "architectural layer assigned to this workspace package";
-    depends_on_ir: Bool "whether Cargo runtime dependencies include archsig-ir";
     invokes_external_runtime: Bool "whether production entry modules in this package spawn Java/TLC or external test-runner processes";
     embeds_lang_parser: Bool "whether production entry modules in this package embed a programming-language AST parser";
     embeds_test_codegen: Bool "whether production entry modules in this package embed a language-specific test code generator";
@@ -22,6 +21,11 @@ schema ArchSigArch version 1 {
   entity DependencyEdge "a direct Cargo runtime dependency edge between two ArchSig workspace packages" {
     from_crate: Ref<CrateUnit> "dependent workspace package";
     to_crate: Ref<CrateUnit> "dependency target workspace package";
+  }
+
+  entity TlaPipelineStage "an export or ingest stage in archsig-tla" {
+    owner_crate: Ref<CrateUnit> "workspace crate implementing this TLA+ hub stage";
+    invokes_external_runtime: Bool "whether this TLA+ stage invokes Java or TLC as an external process";
   }
 
   entity CliSurface "CLI entry point, output gate, exit-code map, and handle loader facts" {
@@ -37,14 +41,15 @@ schema ArchSigArch version 1 {
     schema_checks_forbidden_idents: Bool "whether schema static checker invokes reject_conclusion_injection on declared schema names";
     archmap_checks_forbidden_idents: Bool "whether archmap static checker invokes reject_conclusion_injection on declared archmap/snapshot/interpretation/trace names";
     checks_handle_ir_digest: Bool "whether load_handle_checked verifies stored ir_digest equality before returning a handle";
-    ir_lowering_via_unified_ir: Bool "whether LoadedContext::lower_ir constructs UnifiedIr once as the shared lowered IR for workspace compute commands (tla ingest delegates via run_tla_ingest_cli)";
+    ir_lowering_via_unified_ir: Bool "whether LoadedContext::lower_ir constructs UnifiedIr once as the shared lowered IR";
+    compute_commands_lower_unified_ir: Bool "whether run_ir_compute invokes LoadedContext::lower_ir to build UnifiedIr before running workspace compute commands";
   }
 
   entity DslInputLayer "one of the three separated input DSL file formats parsed by archsig-lang" {
     accepts_schema_types: Bool "whether this declaration dispatcher accepts schema entity/arrow/data/align items";
     accepts_rule_declarations: Bool "whether this declaration dispatcher accepts the 7 law declaration kinds";
     accepts_raw_observations: Bool "whether this declaration dispatcher accepts origin/snapshot/interpretation/trace items";
-    embeds_sha256_or_byte_span: Bool "whether author-written DSL grammar requires SHA-256 digests or byte offsets";
+    embeds_sha256_or_byte_span: Bool "whether author-written DSL header or source-anchor grammar requires SHA-256 digests or byte offsets";
     accepts_tla_temporal_syntax: Bool "whether this declaration dispatcher mixes in TLA+ temporal logic keywords";
   }
 }
