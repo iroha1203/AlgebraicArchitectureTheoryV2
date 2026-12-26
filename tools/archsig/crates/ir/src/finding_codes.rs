@@ -47,6 +47,7 @@ pub enum DomainFindingCode {
     MigratePathRefuted,
     MigrateTransferRefuted,
     ComposeRefuted,
+    InternalReplaceRefuted,
     CompareReadingDiagnosticsRefuted,
     CompareReadingAtlasRefuted,
     CompareReadingIntegerObstructionRefuted,
@@ -59,6 +60,7 @@ pub enum DomainFindingCode {
     SupportCandidate,
     InsufficientCandidates,
     FiberSeparationCounterexample,
+    FiberCheckScopeWarning,
     FalseMatchCounterexample,
     HankelLongWordRefutation,
     ReconstructedLinearOperator,
@@ -104,8 +106,8 @@ pub enum DomainFindingCode {
 }
 
 impl DomainFindingCode {
-    /// 全 96 種のドメイン・保守系 `Finding` コード一覧。
-    pub const ALL: [Self; 96] = [
+    /// 全 98 種のドメイン・保守系 `Finding` コード一覧。
+    pub const ALL: [Self; 98] = [
         Self::InvariantViolated,
         Self::PartialRefuted,
         Self::SafeSchemeCounterexampleWord,
@@ -148,6 +150,7 @@ impl DomainFindingCode {
         Self::MigratePathRefuted,
         Self::MigrateTransferRefuted,
         Self::ComposeRefuted,
+        Self::InternalReplaceRefuted,
         Self::CompareReadingDiagnosticsRefuted,
         Self::CompareReadingAtlasRefuted,
         Self::CompareReadingIntegerObstructionRefuted,
@@ -160,6 +163,7 @@ impl DomainFindingCode {
         Self::SupportCandidate,
         Self::InsufficientCandidates,
         Self::FiberSeparationCounterexample,
+        Self::FiberCheckScopeWarning,
         Self::FalseMatchCounterexample,
         Self::HankelLongWordRefutation,
         Self::ReconstructedLinearOperator,
@@ -248,6 +252,7 @@ impl DomainFindingCode {
             Self::MigratePathRefuted => "migrate_path_refuted",
             Self::MigrateTransferRefuted => "migrate_transfer_refuted",
             Self::ComposeRefuted => "compose_refuted",
+            Self::InternalReplaceRefuted => "internal_replace_refuted",
             Self::CompareReadingDiagnosticsRefuted => "compare_reading_diagnostics_refuted",
             Self::CompareReadingAtlasRefuted => "compare_reading_atlas_refuted",
             Self::CompareReadingIntegerObstructionRefuted => {
@@ -262,6 +267,7 @@ impl DomainFindingCode {
             Self::SupportCandidate => "support_candidate",
             Self::InsufficientCandidates => "insufficient_candidates",
             Self::FiberSeparationCounterexample => "fiber_separation_counterexample",
+            Self::FiberCheckScopeWarning => "fiber_check_scope_warning",
             Self::FalseMatchCounterexample => "false_match_counterexample",
             Self::HankelLongWordRefutation => "hankel_long_word_refutation",
             Self::ReconstructedLinearOperator => "reconstructed_linear_operator",

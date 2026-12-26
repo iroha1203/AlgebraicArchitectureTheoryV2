@@ -34,6 +34,14 @@ pub(crate) fn emit_result(
     cwd: &Path,
     stderr_buf: &str,
 ) -> CliOutput {
+    let env_owned;
+    let env = if global.workspace.is_some() || global.root.is_some() {
+        env_owned = propagate_workspace_root_next_actions(env, global);
+        &env_owned
+    } else {
+        env
+    };
+
     let validate_compute =
         is_compute && !(env.verdict == archsig_ir::Verdict::Interrupted && env.handle.is_none());
     if let Err(err) = env.validate(validate_compute) {
@@ -62,6 +70,81 @@ pub(crate) fn emit_result(
         exit_code: env.exit_code,
         stdout,
         stderr: stderr_buf.to_owned(),
+    }
+}
+
+fn propagate_workspace_root_next_actions(
+    env: &ResponseEnvelope,
+    global: &GlobalOpts,
+) -> ResponseEnvelope {
+    let mut cloned = env.clone();
+    let mut extra_flags = String::new();
+    if let Some(ws) = &global.workspace {
+        extra_flags.push_str(&format!(
+            " --workspace {}",
+            quote_shell_arg(&ws.display().to_string())
+        ));
+    }
+    if let Some(root) = &global.root {
+        extra_flags.push_str(&format!(
+            " --root {}",
+            quote_shell_arg(&root.display().to_string())
+        ));
+    }
+    if extra_flags.is_empty() {
+        return cloned;
+    }
+    for action in &mut cloned.next_actions {
+        match action {
+            archsig_ir::NextAction::RunCommand { command, .. }
+            | archsig_ir::NextAction::RunTla { command, .. } => {
+                *command = inject_archsig_flags(command, &extra_flags);
+            }
+            _ => {}
+        }
+    }
+    cloned
+}
+
+fn quote_shell_arg(raw: &str) -> String {
+    if raw
+        .chars()
+        .any(|c| c.is_whitespace() || matches!(c, '"' | '\'' | '$' | '`'))
+    {
+        format!("\"{}\"", raw.replace('"', "\\\""))
+    } else {
+        raw.to_owned()
+    }
+}
+
+fn inject_archsig_flags(cmd: &str, extra_flags: &str) -> String {
+    // すでに --workspace または --root を明示済みなら二重付与しない
+    let mut parts_flags = String::new();
+    for seg in extra_flags.split(" --").skip(1) {
+        let flag_name = seg.split_whitespace().next().unwrap_or("");
+        let needle = format!("--{flag_name}");
+        if !cmd.contains(&needle) {
+            parts_flags.push_str(" --");
+            parts_flags.push_str(seg);
+        }
+    }
+    if parts_flags.is_empty() {
+        return cmd.to_owned();
+    }
+    if cmd.starts_with("archsig ")
+        && !cmd.starts_with("archsig version")
+        && !cmd.starts_with("archsig help")
+    {
+        format!("{cmd}{parts_flags}")
+    } else if let Some(idx) = cmd.find("&& archsig ") {
+        let after = &cmd[idx + 3..];
+        if !after.starts_with("archsig version") && !after.starts_with("archsig help") {
+            format!("{cmd}{parts_flags}")
+        } else {
+            cmd.to_owned()
+        }
+    } else {
+        cmd.to_owned()
     }
 }
 

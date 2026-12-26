@@ -185,6 +185,21 @@ pub(crate) fn build_base_and_candidates(
                 ),
             });
         }
+        let branch_assigned_all: BTreeSet<String> = if inp.interp.branches.is_empty() {
+            BTreeSet::new()
+        } else {
+            let mut iter = inp.interp.branches.iter().map(|br| {
+                br.assigns
+                    .iter()
+                    .filter(|(_, _, bv, _, _)| {
+                        !matches!(bv, archsig_ir::CheckedBranchVal::Value(None))
+                    })
+                    .map(|(s, f, _, _, _)| format!("{s}.{f}"))
+                    .collect::<BTreeSet<String>>()
+            });
+            let first = iter.next().unwrap_or_default();
+            iter.fold(first, |acc, set| acc.intersection(&set).cloned().collect())
+        };
         for cm in &mut cands {
             for cv in &c_vars {
                 if cm.assignments.contains_key(cv) {
@@ -199,6 +214,10 @@ pub(crate) fn build_base_and_candidates(
                 if let Some(known_val) = known_map.get(raw_coord) {
                     cm.assignments
                         .insert(cv.clone(), CoordValue::Observed(known_val.clone()));
+                } else if branch_assigned_all.contains(raw_coord) {
+                    // 全分岐で代入済みのスロットは未観測扱いしない（候補変更対象外のときは 0 既定）
+                    cm.assignments
+                        .insert(cv.clone(), CoordValue::Observed(zero.clone()));
                 } else if let Some((su, fl)) = missing_in_snap.get(raw_coord) {
                     return Err(InterpLowerStop::Undetermined {
                         code: UndeterminedCode::UnobservedDependency,

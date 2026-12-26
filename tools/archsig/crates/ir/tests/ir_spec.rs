@@ -42,8 +42,11 @@ fn lowers_billing_example_with_all_8_components_and_missing_separation() {
     let v2 = &ir1.object_model.snapshots["v2"];
     assert!(v1.subjects["inv_cancel"].fields["discount_cap"].is_missing());
     match &v2.subjects["inv_cancel"].fields["discount_cap"] {
-        FieldState::Known { value, .. } => assert_eq!(*value, IrValue::Int(BigInt::from(300))),
-        other => panic!("expected Known(300), got {other:?}"),
+        FieldState::Known { value, .. } => assert_eq!(
+            *value,
+            IrValue::Rat(archsig_ir::IrRat::try_new(BigInt::from(300), BigInt::from(1)).unwrap())
+        ),
+        other => panic!("expected Known(300/1), got {other:?}"),
     }
     assert!(
         ir1.object_model.snapshots.contains_key("v1")

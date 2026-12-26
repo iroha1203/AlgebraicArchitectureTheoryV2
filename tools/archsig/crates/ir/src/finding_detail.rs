@@ -645,6 +645,10 @@ fn validate_domain_finding_detail(
             req_str_arr(obj, "cofactors", code)?;
             req_bool(obj, "verified", code)?;
         }
+        DomainFindingCode::InternalReplaceRefuted => {
+            req_str(obj, "reason", code)?;
+            req_str(obj, "detail", code)?;
+        }
         DomainFindingCode::CompareReadingDiagnosticsRefuted
         | DomainFindingCode::CompareReadingAtlasRefuted
         | DomainFindingCode::CompareReadingIntegerObstructionRefuted
@@ -701,6 +705,11 @@ fn validate_domain_finding_detail(
             req_str(obj, "true_subject", code)?;
             req_str(obj, "false_subject", code)?;
             req_obj(obj, "expose_values", code)?;
+        }
+        DomainFindingCode::FiberCheckScopeWarning => {
+            req_str(obj, "warning_kind", code)?;
+            req_str(obj, "target", code)?;
+            req_str(obj, "message", code)?;
         }
         DomainFindingCode::FalseMatchCounterexample => {
             req_obj(obj, "local_selections", code)?;

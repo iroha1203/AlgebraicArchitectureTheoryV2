@@ -125,7 +125,7 @@ pub fn run_visibility(
                 if in_scope {
                     unobserved_slots.push(format!("{}.{sid}.{fname}", snap.id));
                 }
-            } else if let FieldState::Known { ty, value, .. } = fstate {
+            } else if in_scope && let FieldState::Known { ty, value, .. } = fstate {
                 if matches!(
                     value,
                     IrValue::Bool(_) | IrValue::Ctor { .. } | IrValue::Unit

@@ -184,20 +184,28 @@ where
 
     let mut collector = SymbolicSlotCollector::default();
     let mut allow_missing: BTreeSet<SlotKey> = BTreeSet::new();
+    let mut non_scalar_slots: Vec<String> = Vec::new();
     for slot in &prob.allow_slots {
         let key = (slot.subject_id.clone(), slot.field_name.clone());
-        if slot.baseline.is_some()
-            && let Some(subj) = snap.subjects.get(&slot.subject_id)
-            && let Some(FieldState::Known { value, ty, .. }) = subj.fields.get(&slot.field_name)
-            && let Some(lit) = scalar_from_typed_ir_value(value, ty, domain)
+        match snap
+            .subjects
+            .get(&slot.subject_id)
+            .and_then(|subj| subj.fields.get(&slot.field_name))
         {
-            collector.register_slot(key, lit);
-        } else {
-            allow_missing.insert(SlotKey::new(
-                prob.snapshot_id.clone(),
-                slot.subject_id.clone(),
-                slot.field_name.clone(),
-            ));
+            Some(FieldState::Known { value, ty, .. }) => {
+                if let Some(lit) = scalar_from_typed_ir_value(value, ty, domain) {
+                    collector.register_slot(key, lit);
+                } else {
+                    non_scalar_slots.push(format!("{}.{}", slot.subject_id, slot.field_name));
+                }
+            }
+            _ => {
+                allow_missing.insert(SlotKey::new(
+                    prob.snapshot_id.clone(),
+                    slot.subject_id.clone(),
+                    slot.field_name.clone(),
+                ));
+            }
         }
     }
     if !allow_missing.is_empty() {
@@ -211,6 +219,16 @@ where
             missing_slots: allow_missing,
             limit_info: None,
         });
+    }
+    if !non_scalar_slots.is_empty() {
+        return Err((
+            UndeterminedCode::ApplicabilityConditionNotMet,
+            format!(
+                "symbolic affine `--optimize` does not apply to non-scalar allow slot(s): {}",
+                non_scalar_slots.join(", ")
+            ),
+        )
+            .into());
     }
 
     let mutable_type_fields: BTreeSet<(String, String)> = ch

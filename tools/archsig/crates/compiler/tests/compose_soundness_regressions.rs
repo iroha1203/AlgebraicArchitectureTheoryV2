@@ -493,7 +493,7 @@ archmap F4Map using F4Sch {
     let sch5 = r#"
 schema F5Sch version 1 {
   data R "r" { A "a"; B "b"; C "c"; }
-  entity N "n" { r: R "r"; u: Q "u"; v: Q "v"; mut_g: Q "mg"; }
+  entity N "n" { r: R "r"; u: Q "u"; v: Q "v"; w: Q "w"; x: Q "x"; y: Q "y"; z: Q "z"; mut_g: Q "mg"; }
 }
 "#;
     let law5 = r#"
@@ -513,13 +513,17 @@ law F5Law using F5Sch {
     symmetry rot { A -> B; B -> C; C -> A; }
     transition rot;
   }
-  invariant required tri(n: N) when (n.mut_g == 0) { n.u + n.v == 0 }
+  invariant required tri(n: N) when (n.mut_g == 0) { n.u + n.v + n.w + n.x + n.y + n.z == 0 }
   change c1(n: N, d: Q) { allow n.u = n.u + d cost 1; allow n.v = n.v - d cost 1; goal n.u' == 1; }
-  change c2(n: N, d: Q) { allow n.v = n.v + d cost 1; allow n.u = n.u - d cost 1; goal n.v' == 2; }
-  change c3(n: N, d: Q) { allow n.u = n.u + d cost 1; allow n.v = n.v - d cost 1; goal n.u' == 3; }
-  change amb(n: N, du: Q, dv: Q, dm: Q) {
+  change c2(n: N, d: Q) { allow n.w = n.w + d cost 1; allow n.x = n.x - d cost 1; goal n.w' == 2; }
+  change c3(n: N, d: Q) { allow n.y = n.y + d cost 1; allow n.z = n.z - d cost 1; goal n.y' == 3; }
+  change amb(n: N, du: Q, dv: Q, dw: Q, dx: Q, dy: Q, dz: Q, dm: Q) {
     allow n.u = n.u + du cost 1;
     allow n.v = n.v + dv cost 1;
+    allow n.w = n.w + dw cost 1;
+    allow n.x = n.x + dx cost 1;
+    allow n.y = n.y + dy cost 1;
+    allow n.z = n.z + dz cost 1;
     allow n.mut_g = n.mut_g + dm cost 1;
   }
 }
@@ -527,7 +531,7 @@ law F5Law using F5Sch {
     let map5 = r#"
 archmap F5Map using F5Sch {
   origin o observed via static_analysis @ "f5.rs:1";
-  snapshot s1 by o { subject n1: N { r = R.A; u = 0; v = 0; mut_g = 0; } }
+  snapshot s1 by o { subject n1: N { r = R.A; u = 0; v = 0; w = 0; x = 0; y = 0; z = 0; mut_g = 0; } }
 }
 "#;
     let ir5 = compile_multi(sch5, &[("f5.law", law5)], map5);

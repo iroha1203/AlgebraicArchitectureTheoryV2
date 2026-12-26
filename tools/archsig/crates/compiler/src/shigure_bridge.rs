@@ -351,9 +351,51 @@ pub struct ComputeOutcomeArgs<'a> {
     pub inputs_doc: WireJson,
 }
 
+fn extract_module_prefix(name: &str) -> Option<&str> {
+    name.split_once('.')
+        .map(|(m, _)| m)
+        .filter(|m| !m.is_empty())
+}
+
+fn infer_law_module_for_next_actions(ir: &UnifiedIr, inputs_doc: &WireJson) -> Option<String> {
+    if let WireJson::Obj(map) = inputs_doc {
+        if let Some(WireJson::Str(m)) = map.get("law_module")
+            && !m.is_empty()
+        {
+            return Some(m.clone());
+        }
+        for key in ["change", "operation", "op", "target", "invariant"] {
+            if let Some(WireJson::Str(s)) = map.get(key)
+                && let Some(m) = extract_module_prefix(s)
+            {
+                return Some(m.to_owned());
+            }
+        }
+        for key in ["targets", "invariants", "ops"] {
+            if let Some(WireJson::Arr(arr)) = map.get(key) {
+                for item in arr {
+                    if let WireJson::Str(s) = item
+                        && let Some(m) = extract_module_prefix(s)
+                    {
+                        return Some(m.to_owned());
+                    }
+                }
+            }
+        }
+    }
+    let mut modules: BTreeSet<String> = BTreeSet::new();
+    for (_kind, q) in ir.collect_law_declarations() {
+        if let Some(m) = extract_module_prefix(&q) {
+            modules.insert(m.to_owned());
+        }
+    }
+    modules.into_iter().next()
+}
+
 fn resolve_next_actions_handles(
     command: &str,
     handle: &str,
+    law_module: Option<&str>,
     actions: Vec<NextAction>,
 ) -> Vec<NextAction> {
     actions
@@ -364,6 +406,9 @@ fn resolve_next_actions_handles(
                 reason,
             } => {
                 let mut resolved = cmd.replace("<handle>", handle);
+                if let Some(m) = law_module {
+                    resolved = resolved.replace("<MOD>", m);
+                }
                 if command != "plan-obs"
                     && (resolved == "archsig plan-obs"
                         || resolved.starts_with("archsig plan-obs --snapshot "))
@@ -371,6 +416,19 @@ fn resolve_next_actions_handles(
                     resolved = format!("archsig plan-obs --from {handle}");
                 }
                 NextAction::RunCommand {
+                    command: resolved,
+                    reason,
+                }
+            }
+            NextAction::RunTla {
+                command: cmd,
+                reason,
+            } => {
+                let mut resolved = cmd.replace("<handle>", handle);
+                if let Some(m) = law_module {
+                    resolved = resolved.replace("<MOD>", m);
+                }
+                NextAction::RunTla {
                     command: resolved,
                     reason,
                 }
@@ -429,7 +487,13 @@ pub fn finalize_compute_outcome(
     } else {
         args.next_actions
     };
-    let next_actions = resolve_next_actions_handles(args.command, &handle, raw_next_actions);
+    let law_module = infer_law_module_for_next_actions(ctx.ir, &args.inputs_doc);
+    let next_actions = resolve_next_actions_handles(
+        args.command,
+        &handle,
+        law_module.as_deref(),
+        raw_next_actions,
+    );
 
     finalize_and_persist_outcome(FinalizeOutcomeArgs {
         handle,

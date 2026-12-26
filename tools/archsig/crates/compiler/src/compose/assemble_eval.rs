@@ -107,8 +107,8 @@ pub fn assemble_snapshots(
         .collect();
 
     for (lhs, rhs) in join_eqs {
-        if let Some((ls, lf)) = lhs.split_once('.')
-            && let Some((rs, rf)) = rhs.split_once('.')
+        if let Some((ls, lf)) = lhs.rsplit_once('.')
+            && let Some((rs, rf)) = rhs.rsplit_once('.')
         {
             unify_by_key_pair(
                 ir,
@@ -205,9 +205,9 @@ pub fn assemble_snapshots(
         });
     }
 
-    // 2 担当以上で 1 つも同一視が発生せず対応写像が共有されなかった場合は公開不足の可能性を検査する
+    // 2 担当以上で 1 つも同一視が発生しなかった場合は公開不足として undetermined を返す
     let merged_pair_count = eq_classes.iter().filter(|g| g.len() > 1).count();
-    if corrs.is_empty() || (join_eqs.is_empty() && merged_pair_count == 0 && !corrs.is_empty()) {
+    if merged_pair_count == 0 {
         return Ok(AssembleOutcome {
             snapshots: snapshot_ids.to_vec(),
             correspondences: corrs.iter().map(|c| c.qname.clone()).collect(),

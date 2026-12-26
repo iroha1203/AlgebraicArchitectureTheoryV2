@@ -333,7 +333,7 @@ archmap Merge3Map using Merge3 {
 
     let sch_z = r#"
 schema MergeZ version 1 {
-  entity TriZ "tz" { x1: Z "x1"; x2: Z "x2"; }
+  entity TriZ "tz" { x1: Z "x1"; x2: Z "x2"; x3: Z "x3"; }
 }
 "#;
     let law_z = r#"
@@ -341,14 +341,14 @@ law MergeZLaw using MergeZ {
   invariant required eqz(t: TriZ) { t.x1 - t.x1 == 0 }
   change p1(t: TriZ, d: Z) { allow t.x1 = t.x1 + d cost 1; goal t.x1' == 1; }
   change p2(t: TriZ, d: Z) { allow t.x2 = t.x2 + d cost 1; goal t.x2' == 1; }
-  change p3(t: TriZ, d: Z) { allow t.x1 = t.x1 + d cost 1; goal t.x1' == 2; }
+  change p3(t: TriZ, d: Z) { allow t.x3 = t.x3 + d cost 1; goal t.x3' == 2; }
 }
 "#;
     let map_z = r#"
 archmap MergeZMap using MergeZ {
   origin o observed via static_analysis @ "mz.rs:1";
   snapshot s1 by o {
-    subject t1: TriZ { x1 = 0; x2 = 0; }
+    subject t1: TriZ { x1 = 0; x2 = 0; x3 = 0; }
   }
 }
 "#;

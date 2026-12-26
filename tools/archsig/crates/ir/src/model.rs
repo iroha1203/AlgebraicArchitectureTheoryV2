@@ -16,7 +16,9 @@ use archsig_lang::check::schema::{
 pub use archsig_lang::typed::{
     CheckedRat as IrRat, CheckedTraceEntry, CheckedTraceStep, CheckedValue as IrValue,
 };
-use num_bigint::BigUint;
+use num_bigint::{BigInt, BigUint};
+use num_integer::Integer;
+use num_traits::Zero;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
@@ -755,14 +757,31 @@ impl UnifiedIr {
     }
 
     pub fn collect_law_declarations(&self) -> Vec<(IrDeclKind, String)> {
-        self.dependency_graph
-            .forward
-            .keys()
-            .filter_map(|node| match node {
-                IrNode::LawDecl { kind, qname } => Some((*kind, qname.clone())),
-                _ => None,
-            })
-            .collect()
+        let mut out = Vec::new();
+        for q in self.visibility_cover.views.keys() {
+            out.push((IrDeclKind::View, q.clone()));
+        }
+        for q in self.visibility_cover.exposes.keys() {
+            out.push((IrDeclKind::Expose, q.clone()));
+        }
+        for q in self.constraint_system.invariants.keys() {
+            out.push((IrDeclKind::Invariant, q.clone()));
+        }
+        for q in self.operation_system.operations.keys() {
+            out.push((IrDeclKind::Operation, q.clone()));
+        }
+        for q in self.change_model.changes.keys() {
+            out.push((IrDeclKind::Change, q.clone()));
+        }
+        for q in self.correspondence_model.correspondences.keys() {
+            out.push((IrDeclKind::Correspondence, q.clone()));
+        }
+        for q in self.correspondence_model.migrations.keys() {
+            out.push((IrDeclKind::Migration, q.clone()));
+        }
+        out.sort();
+        out.dedup();
+        out
     }
 
     pub fn status_summary(&self) -> IrStatusSummary {
@@ -772,6 +791,69 @@ impl UnifiedIr {
             declarations: self.collect_law_declarations(),
             missing_slots: self.collect_missing_slots(),
         }
+    }
+}
+
+/// スキーマ型に従って `ArchMap` 側の整数リテラルを `Q` / `Fp`（および複合構造内）へ正規化する。
+/// 異なる係数域の変数間変換は行わず、当該フィールド型自身へのリテラル正規化のみを担う。
+pub fn normalize_value_for_type(val: &IrValue, ty: &ResolvedType) -> IrValue {
+    match (val, ty) {
+        (IrValue::Int(n), ResolvedType::Q) => IrValue::Rat(IrRat::from_int(n.clone())),
+        (IrValue::Int(n), ResolvedType::Fp(p)) => {
+            let value = if p.is_zero() {
+                n.clone()
+            } else {
+                n.mod_floor(&BigInt::from(p.clone()))
+            };
+            IrValue::Fp {
+                value,
+                modulus: p.clone(),
+            }
+        }
+        (IrValue::Fp { value, modulus }, ResolvedType::Fp(p)) if modulus == p => {
+            let norm = if p.is_zero() {
+                value.clone()
+            } else {
+                value.mod_floor(&BigInt::from(p.clone()))
+            };
+            IrValue::Fp {
+                value: norm,
+                modulus: p.clone(),
+            }
+        }
+        (IrValue::Some(inner), ResolvedType::Option(inner_ty)) => {
+            IrValue::Some(Box::new(normalize_value_for_type(inner, inner_ty)))
+        }
+        (IrValue::Tuple(vs), ResolvedType::Tuple(ts)) if vs.len() == ts.len() => IrValue::Tuple(
+            vs.iter()
+                .zip(ts.iter())
+                .map(|(v, t)| normalize_value_for_type(v, t))
+                .collect(),
+        ),
+        (IrValue::List(vs), ResolvedType::List(t)) => {
+            IrValue::List(vs.iter().map(|v| normalize_value_for_type(v, t)).collect())
+        }
+        (IrValue::Set(vs), ResolvedType::Set(t)) => {
+            let mut norm: Vec<IrValue> =
+                vs.iter().map(|v| normalize_value_for_type(v, t)).collect();
+            norm.sort();
+            norm.dedup();
+            IrValue::Set(norm)
+        }
+        (IrValue::Map(ps), ResolvedType::Map(kt, vt)) => {
+            let mut norm: Vec<(IrValue, IrValue)> = ps
+                .iter()
+                .map(|(k, v)| {
+                    (
+                        normalize_value_for_type(k, kt),
+                        normalize_value_for_type(v, vt),
+                    )
+                })
+                .collect();
+            norm.sort();
+            IrValue::Map(norm)
+        }
+        _ => val.clone(),
     }
 }
 

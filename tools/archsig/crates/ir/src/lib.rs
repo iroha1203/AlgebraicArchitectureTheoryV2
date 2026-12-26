@@ -51,7 +51,7 @@ pub use model::{
     IrAliasCandidate, IrAllowRule, IrCandidate, IrChange, IrCorrespondence, IrDeclKind,
     IrInterpretation, IrInvariant, IrMigration, IrNode, IrOperation, IrOptionalRead, IrRat,
     IrSnapshot, IrStatusSummary, IrSubject, IrTrace, IrValue, IrView, ObjectModel, OperationClass,
-    OperationSystem, UnifiedIr, VisibilityCover,
+    OperationSystem, UnifiedIr, VisibilityCover, normalize_value_for_type,
 };
 pub use overlay::{
     HandleAssignments, OverlayEntry, OverlayFieldState, SnapshotOverlay, decode_wire_ir_value,

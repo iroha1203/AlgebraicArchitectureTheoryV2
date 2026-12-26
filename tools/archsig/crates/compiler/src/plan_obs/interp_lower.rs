@@ -143,6 +143,9 @@ pub(crate) fn infer_interp_coeff_domain(
 
 pub(crate) fn resolve_interp_targets<'a>(
     ir: &'a UnifiedIr,
+    snap: &IrSnapshot,
+    interp: &IrInterpretation,
+    change: Option<&IrChange>,
     req: &PlanObsRequest,
 ) -> IrResult<Vec<&'a IrInvariant>> {
     if !req.targets.is_empty() {
@@ -153,11 +156,68 @@ pub(crate) fn resolve_interp_targets<'a>(
         }
         return Ok(out);
     }
-    Ok(ir
+    let mut seed_types: BTreeSet<String> = BTreeSet::new();
+    for br in &interp.branches {
+        for (sid, _, _, _, _) in &br.assigns {
+            if let Some(subj) = snap.subjects.get(sid) {
+                seed_types.insert(subj.type_qname.clone());
+            }
+        }
+    }
+    if let Some(ch) = change {
+        for (_, pty) in &ch.params {
+            if let Some(tq) = pty.target_qname() {
+                seed_types.insert(tq.to_owned());
+            }
+        }
+        for allow in &ch.allows {
+            seed_types.insert(allow.type_field.0.clone());
+        }
+    }
+    let req_invs: Vec<&IrInvariant> = ir
         .constraint_system
         .invariants
         .values()
         .filter(|inv| inv.role == InvariantRole::Required)
+        .collect();
+    if seed_types.is_empty() {
+        return Ok(req_invs);
+    }
+    let mut component = seed_types;
+    let mut changed = true;
+    while changed {
+        changed = false;
+        for inv in &req_invs {
+            let mut inv_types: BTreeSet<&str> = BTreeSet::new();
+            for (_, pty) in &inv.entity_params {
+                if let Some(tq) = pty.target_qname() {
+                    inv_types.insert(tq);
+                }
+            }
+            for (tq, _) in &inv.support_fields {
+                inv_types.insert(tq.as_str());
+            }
+            if inv_types.iter().any(|t| component.contains(*t)) {
+                for t in inv_types {
+                    if component.insert(t.to_owned()) {
+                        changed = true;
+                    }
+                }
+            }
+        }
+    }
+    Ok(req_invs
+        .into_iter()
+        .filter(|inv| {
+            inv.entity_params
+                .iter()
+                .filter_map(|(_, pty)| pty.target_qname())
+                .any(|t| component.contains(t))
+                || inv
+                    .support_fields
+                    .iter()
+                    .any(|(tq, _)| component.contains(tq))
+        })
         .collect())
 }
 

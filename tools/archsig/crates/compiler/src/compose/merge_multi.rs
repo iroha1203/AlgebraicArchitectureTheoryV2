@@ -68,6 +68,20 @@ pub fn run_merge_triple_lift_with_preloaded(
     };
     let snap = &ctx.ir.object_model.snapshots[&snap_id];
 
+    // 3 方向以上の --merge でも、triple_lift へ進む前に全ハンドル間の同一スロット衝突を必ず検査する（A4-1）
+    if let Some(conflict_res) = check_multi_handle_slot_conflicts(MultiConflictCheckArgs {
+        ctx,
+        canon,
+        cache_key,
+        snap_id: &snap_id,
+        snap,
+        handles,
+        overlays: &overlays,
+        inputs_doc: &inputs_doc,
+    })? {
+        return Ok(conflict_res);
+    }
+
     // 周囲調整空間: --change があれば its allows 対象、無ければ全 PR の変更フィールド和集合
     let mut ambient_type_fields: BTreeSet<(String, String)> = BTreeSet::new();
     let mut ambient_slots: BTreeSet<(String, String)> = BTreeSet::new();
@@ -669,4 +683,135 @@ pub fn run_merge_triple_lift_with_preloaded(
         },
         &sh_out,
     )
+}
+
+struct MultiConflictCheckArgs<'a> {
+    ctx: &'a CompileCtx<'a>,
+    canon: &'a str,
+    cache_key: Option<&'a CommandCacheKey>,
+    snap_id: &'a str,
+    snap: &'a archsig_ir::IrSnapshot,
+    handles: &'a [String],
+    overlays: &'a [SnapshotOverlay],
+    inputs_doc: &'a WireJson,
+}
+
+fn check_multi_handle_slot_conflicts(
+    args: MultiConflictCheckArgs<'_>,
+) -> IrResult<Option<(ResponseEnvelope, EvidenceDoc)>> {
+    use archsig_eval::{format_ir_value, values_equal};
+    use archsig_ir::{
+        DomainFindingCode, Finding, FindingCode, FindingKind, HumanGate, NextAction, Severity,
+        Verdict,
+    };
+
+    let mut all_slots: BTreeSet<(String, String)> = BTreeSet::new();
+    for ov in args.overlays {
+        all_slots.extend(ov.override_keys().cloned());
+    }
+
+    let mut findings = Vec::new();
+    let mut conflict_summaries = Vec::new();
+    for key @ (sid, fld) in &all_slots {
+        let base_val = match args.snap.subjects.get(sid).and_then(|s| s.fields.get(fld)) {
+            Some(FieldState::Known { value, .. }) => {
+                Some(value.resolve_self_snap(args.snap_id).into_owned())
+            }
+            _ => None,
+        };
+        let mut modifiers: Vec<(usize, archsig_ir::IrValue)> = Vec::new();
+        for (idx, ov) in args.overlays.iter().enumerate() {
+            let Some(archsig_ir::OverlayEntry::Known(v)) = ov.get_override_key(key) else {
+                continue;
+            };
+            let resolved = v.resolve_self_snap(args.snap_id).into_owned();
+            let changed = base_val
+                .as_ref()
+                .is_none_or(|b| !values_equal(b, &resolved));
+            if changed {
+                modifiers.push((idx, resolved));
+            }
+        }
+        for a_i in 0..modifiers.len() {
+            for b_i in (a_i + 1)..modifiers.len() {
+                let (hi, va) = &modifiers[a_i];
+                let (hj, vb) = &modifiers[b_i];
+                if !values_equal(va, vb) {
+                    let ha = args.handles.get(*hi).map_or("handle_a", String::as_str);
+                    let hb = args.handles.get(*hj).map_or("handle_b", String::as_str);
+                    let va_s = format_ir_value(va);
+                    let vb_s = format_ir_value(vb);
+                    let msg = format!(
+                        "slot `{sid}.{fld}` modified differently by `{ha}` ({va_s}) and `{hb}` ({vb_s})"
+                    );
+                    let idx_f = findings.len();
+                    findings.push(Finding {
+                        id: format!("f_merge_multi_conflict_{idx_f}"),
+                        kind: FindingKind::Conflict,
+                        severity: Severity::Blocking,
+                        code: FindingCode::Domain(DomainFindingCode::MergeSlotConflict),
+                        title: msg.clone(),
+                        detail: WireJson::obj([
+                            ("detail", WireJson::Str(msg.clone())),
+                            ("subject", WireJson::Str(sid.clone())),
+                            ("field", WireJson::Str(fld.clone())),
+                            ("handle_a", WireJson::Str(ha.to_owned())),
+                            ("handle_b", WireJson::Str(hb.to_owned())),
+                            ("value_a", WireJson::Str(va_s)),
+                            ("value_b", WireJson::Str(vb_s)),
+                        ]),
+                        locations: Vec::new(),
+                    });
+                    conflict_summaries.push(msg);
+                }
+            }
+        }
+    }
+
+    if findings.is_empty() {
+        return Ok(None);
+    }
+
+    let mut certs = BTreeMap::new();
+    certs.insert(
+        "merge_conflicts".to_owned(),
+        WireJson::Arr(conflict_summaries.into_iter().map(WireJson::Str).collect()),
+    );
+    let summary = format!(
+        "multi-handle merge refuted: {} slot conflict(s) across {} PR handle(s)",
+        findings.len(),
+        args.handles.len()
+    );
+    let res = crate::shigure_bridge::finalize_compute_outcome(
+        args.ctx,
+        args.cache_key,
+        crate::shigure_bridge::ComputeOutcomeArgs {
+            command: "compose",
+            canonical_args: args.canon,
+            verdict: Verdict::Refuted,
+            interrupt_kind: None,
+            summary,
+            findings,
+            candidates: Vec::new(),
+            missing_slots: Vec::new(),
+            next_actions: vec![NextAction::AskHuman {
+                gate: HumanGate::ChooseAmongSolutions,
+                options: args.handles.to_vec(),
+                reason: "resolve conflicting slot modifications across merged PR handles"
+                    .to_owned(),
+            }],
+            scope_kind: ProofScopeKind::ExactAlgebraicModel,
+            backends_used: vec![BackendKind::Localize, BackendKind::MultiLift],
+            applicability_satisfied: true,
+            bounded: false,
+            vacuously_true_empty_fiber: false,
+            reevaluation_verified: true,
+            caveat: "exact multi-handle slot overlap conflict detection".to_owned(),
+            applicability_checks: Vec::new(),
+            certificates: certs,
+            reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(true))]),
+            inputs_doc: args.inputs_doc.clone(),
+        },
+    )?;
+    Ok(Some(res))
 }

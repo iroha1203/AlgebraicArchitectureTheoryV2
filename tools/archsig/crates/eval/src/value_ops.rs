@@ -127,66 +127,7 @@ impl EvalTrace {
 }
 
 /// スキーマ型に従って `ArchMap` 側の整数リテラルを `Q`（または構造内）へ正規化する。
-pub fn normalize_value_for_type(val: &IrValue, ty: &ResolvedType) -> IrValue {
-    match (val, ty) {
-        (IrValue::Int(n), ResolvedType::Q) => IrValue::Rat(IrRat::from_int(n.clone())),
-        (IrValue::Int(n), ResolvedType::Fp(p)) => {
-            let value = if p.is_zero() {
-                n.clone()
-            } else {
-                n.mod_floor(&BigInt::from(p.clone()))
-            };
-            IrValue::Fp {
-                value,
-                modulus: p.clone(),
-            }
-        }
-        (IrValue::Fp { value, modulus }, ResolvedType::Fp(p)) if modulus == p => {
-            let norm = if p.is_zero() {
-                value.clone()
-            } else {
-                value.mod_floor(&BigInt::from(p.clone()))
-            };
-            IrValue::Fp {
-                value: norm,
-                modulus: p.clone(),
-            }
-        }
-        (IrValue::Some(inner), ResolvedType::Option(inner_ty)) => {
-            IrValue::Some(Box::new(normalize_value_for_type(inner, inner_ty)))
-        }
-        (IrValue::Tuple(vs), ResolvedType::Tuple(ts)) if vs.len() == ts.len() => IrValue::Tuple(
-            vs.iter()
-                .zip(ts.iter())
-                .map(|(v, t)| normalize_value_for_type(v, t))
-                .collect(),
-        ),
-        (IrValue::List(vs), ResolvedType::List(t)) => {
-            IrValue::List(vs.iter().map(|v| normalize_value_for_type(v, t)).collect())
-        }
-        (IrValue::Set(vs), ResolvedType::Set(t)) => {
-            let mut norm: Vec<IrValue> =
-                vs.iter().map(|v| normalize_value_for_type(v, t)).collect();
-            norm.sort();
-            norm.dedup();
-            IrValue::Set(norm)
-        }
-        (IrValue::Map(ps), ResolvedType::Map(kt, vt)) => {
-            let mut norm: Vec<(IrValue, IrValue)> = ps
-                .iter()
-                .map(|(k, v)| {
-                    (
-                        normalize_value_for_type(k, kt),
-                        normalize_value_for_type(v, vt),
-                    )
-                })
-                .collect();
-            norm.sort();
-            IrValue::Map(norm)
-        }
-        _ => val.clone(),
-    }
-}
+pub use archsig_ir::normalize_value_for_type;
 
 pub fn eval_unary(op: UnaryOp, val: EvalVal) -> EvalResult<EvalVal> {
     let v = match val {

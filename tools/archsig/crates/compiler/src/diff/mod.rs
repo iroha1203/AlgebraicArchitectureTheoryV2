@@ -714,39 +714,104 @@ fn compute_changed_slots(
 
     let mut changed = Vec::new();
     for (sid, f) in keys {
-        let before_str = base_snap
+        let before_val = base_snap
             .subjects
             .get(&sid)
             .and_then(|s| s.fields.get(&f))
             .and_then(|fs| match fs {
                 FieldState::Known { value, .. } => {
-                    Some(format_ir_value(&value.resolve_self_snap(base_id)))
+                    Some(value.resolve_self_snap(base_id).into_owned())
                 }
                 FieldState::Missing { .. } => None,
             });
-        let after_str = if let Some(ov) = after_overlay_opt {
-            ov.lookup_field(ir, base_id, &sid, &f)
-                .known_value()
-                .map(|v| format_ir_value(&v.resolve_self_snap(base_id)))
+        let (after_val, after_snap_id) = if let Some(ov) = after_overlay_opt {
+            (
+                ov.lookup_field(ir, base_id, &sid, &f)
+                    .known_value()
+                    .map(|v| v.resolve_self_snap(base_id).into_owned()),
+                base_id,
+            )
         } else if let Some(after_s) = after_snap_opt {
-            after_s
-                .subjects
-                .get(&sid)
-                .and_then(|s| s.fields.get(&f))
-                .and_then(|fs| match fs {
-                    FieldState::Known { value, .. } => {
-                        Some(format_ir_value(&value.resolve_self_snap(&after_s.id)))
-                    }
-                    FieldState::Missing { .. } => None,
-                })
+            (
+                after_s
+                    .subjects
+                    .get(&sid)
+                    .and_then(|s| s.fields.get(&f))
+                    .and_then(|fs| match fs {
+                        FieldState::Known { value, .. } => {
+                            Some(value.resolve_self_snap(&after_s.id).into_owned())
+                        }
+                        FieldState::Missing { .. } => None,
+                    }),
+                after_s.id.as_str(),
+            )
         } else {
-            None
+            (None, base_id)
         };
-        if before_str != after_str {
-            changed.push((sid, f, before_str, after_str));
+        let same_semantic = match (&before_val, &after_val) {
+            (None, None) => true,
+            (Some(b), Some(a)) => {
+                let b_norm = canonicalize_self_snap_refs(b, base_id);
+                let a_norm = canonicalize_self_snap_refs(a, after_snap_id);
+                archsig_eval::values_equal(&b_norm, &a_norm)
+            }
+            _ => false,
+        };
+        if !same_semantic {
+            changed.push((
+                sid,
+                f,
+                before_val.as_ref().map(format_ir_value),
+                after_val.as_ref().map(format_ir_value),
+            ));
         }
     }
     changed
+}
+
+fn canonicalize_self_snap_refs(val: &archsig_ir::IrValue, snap_id: &str) -> archsig_ir::IrValue {
+    use archsig_ir::IrValue;
+    match val {
+        IrValue::SubjectRef { snapshot, subject } if snapshot == snap_id => {
+            IrValue::SelfSubjectRef(subject.clone())
+        }
+        IrValue::Some(inner) => {
+            IrValue::Some(Box::new(canonicalize_self_snap_refs(inner, snap_id)))
+        }
+        IrValue::Tuple(vs) => IrValue::Tuple(
+            vs.iter()
+                .map(|v| canonicalize_self_snap_refs(v, snap_id))
+                .collect(),
+        ),
+        IrValue::List(vs) => IrValue::List(
+            vs.iter()
+                .map(|v| canonicalize_self_snap_refs(v, snap_id))
+                .collect(),
+        ),
+        IrValue::Set(vs) => IrValue::Set(
+            vs.iter()
+                .map(|v| canonicalize_self_snap_refs(v, snap_id))
+                .collect(),
+        ),
+        IrValue::Map(ps) => IrValue::Map(
+            ps.iter()
+                .map(|(k, v)| {
+                    (
+                        canonicalize_self_snap_refs(k, snap_id),
+                        canonicalize_self_snap_refs(v, snap_id),
+                    )
+                })
+                .collect(),
+        ),
+        IrValue::Ctor { path, args } => IrValue::Ctor {
+            path: path.clone(),
+            args: args
+                .iter()
+                .map(|a| canonicalize_self_snap_refs(a, snap_id))
+                .collect(),
+        },
+        _ => val.clone(),
+    }
 }
 
 struct AfterStatusInfo {

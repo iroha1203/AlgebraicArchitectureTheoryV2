@@ -367,15 +367,103 @@ pub(crate) fn run_plan_obs_check_fibers(
                 locations: locs,
             });
         }
+        let mut exposed_type_fields: BTreeSet<(String, String)> = BTreeSet::new();
+        for obs in &resolved_observers {
+            if let ResolvedObserver::Expose(ex) = obs {
+                exposed_type_fields.extend(ex.reads_fields.iter().cloned());
+            }
+        }
+        let unexposed_fields: Vec<String> = if !exposed_type_fields.is_empty() {
+            inv.support_fields
+                .iter()
+                .filter(|tf| !exposed_type_fields.contains(*tf))
+                .map(|(tq, f)| format!("{tq}.{f}"))
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let mut target_warnings = Vec::new();
+        if target_checked > 0 && target_checked < 2 {
+            let msg = format!(
+                "finite-snapshot check on `{}` evaluated only {target_checked} subject(s) (< 2); pairwise fiber separation is not exercised",
+                inv.qname
+            );
+            target_warnings.push(msg.clone());
+            findings.push(Finding {
+                id: format!("plan-obs.check-fibers.warn.sample.{}", inv.qname),
+                kind: FindingKind::VisibilityGap,
+                severity: Severity::Warning,
+                code: FindingCode::Domain(archsig_ir::DomainFindingCode::FiberCheckScopeWarning),
+                title: msg.clone(),
+                detail: WireJson::obj([
+                    (
+                        "warning_kind",
+                        WireJson::Str("insufficient_sample_subjects".to_owned()),
+                    ),
+                    ("target", WireJson::Str(inv.qname.clone())),
+                    ("checked_subjects", WireJson::Nat(target_checked as u64)),
+                    ("message", WireJson::Str(msg)),
+                ]),
+                locations: Vec::new(),
+            });
+        }
+        if !unexposed_fields.is_empty() {
+            let msg = format!(
+                "target `{}` reads field(s) outside exposed interface: {}",
+                inv.qname,
+                unexposed_fields.join(", ")
+            );
+            target_warnings.push(msg.clone());
+            findings.push(Finding {
+                id: format!("plan-obs.check-fibers.warn.unexposed.{}", inv.qname),
+                kind: FindingKind::VisibilityGap,
+                severity: Severity::Warning,
+                code: FindingCode::Domain(archsig_ir::DomainFindingCode::FiberCheckScopeWarning),
+                title: msg.clone(),
+                detail: WireJson::obj([
+                    (
+                        "warning_kind",
+                        WireJson::Str("target_reads_unexposed_fields".to_owned()),
+                    ),
+                    ("target", WireJson::Str(inv.qname.clone())),
+                    (
+                        "unexposed_fields",
+                        WireJson::Arr(
+                            unexposed_fields
+                                .iter()
+                                .cloned()
+                                .map(WireJson::Str)
+                                .collect(),
+                        ),
+                    ),
+                    ("message", WireJson::Str(msg)),
+                ]),
+                locations: Vec::new(),
+            });
+        }
         total_checked += target_checked;
         target_certs.push(WireJson::obj([
             ("target", WireJson::Str(inv.qname.clone())),
             ("checked_subjects", WireJson::Nat(target_checked as u64)),
             ("sufficient", WireJson::Bool(target_sufficient)),
+            ("bounded_sample_check", WireJson::Bool(true)),
+            (
+                "warnings",
+                WireJson::Arr(target_warnings.into_iter().map(WireJson::Str).collect()),
+            ),
         ]));
     }
 
-    if findings.is_empty() {
+    let counterexample_count = findings
+        .iter()
+        .filter(|f| f.severity == Severity::Blocking)
+        .count();
+    let warning_count = findings
+        .iter()
+        .filter(|f| f.severity == Severity::Warning)
+        .count();
+
+    if counterexample_count == 0 {
         if !missing_slot_keys.is_empty() {
             let missing = slot_keys_to_missing_slots(ctx.ir, &snap_id, &missing_slot_keys);
             let actions: Vec<NextAction> = missing
@@ -402,7 +490,7 @@ pub(crate) fn run_plan_obs_check_fibers(
                         "target invariant or exposed observers depend on unobserved snapshot slots"
                             .to_owned(),
                     backends_used: vec![BackendKind::CheckFibers],
-                    scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                    scope_kind: ProofScopeKind::BoundedModelCheck,
                     vacuously_true_empty_fiber: false,
                     missing_slots: missing,
                     next_actions: actions,
@@ -424,7 +512,7 @@ pub(crate) fn run_plan_obs_check_fibers(
                         zero_checked_targets.join(", ")
                     ),
                     backends_used: vec![BackendKind::CheckFibers],
-                    scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                    scope_kind: ProofScopeKind::BoundedModelCheck,
                     vacuously_true_empty_fiber: false,
                     missing_slots: Vec::new(),
                     next_actions: Vec::new(),
@@ -435,7 +523,7 @@ pub(crate) fn run_plan_obs_check_fibers(
         }
     }
 
-    let verdict = if findings.is_empty() {
+    let verdict = if counterexample_count == 0 {
         Verdict::Established
     } else {
         Verdict::Refuted
@@ -454,16 +542,23 @@ pub(crate) fn run_plan_obs_check_fibers(
         Vec::new()
     };
     let summary = if verdict == Verdict::Established {
-        format!(
-            "plan-obs --check-fibers ({}): sufficient across {} target(s), {total_checked} subject check(s)",
-            req.targets.join(", "),
-            req.targets.len()
-        )
+        if warning_count > 0 {
+            format!(
+                "plan-obs --check-fibers ({}): no counterexample in finite snapshot sample across {} target(s), {total_checked} subject check(s) ({warning_count} warning(s))",
+                req.targets.join(", "),
+                req.targets.len()
+            )
+        } else {
+            format!(
+                "plan-obs --check-fibers ({}): no counterexample in finite snapshot sample across {} target(s), {total_checked} subject check(s)",
+                req.targets.join(", "),
+                req.targets.len()
+            )
+        }
     } else {
         format!(
-            "plan-obs --check-fibers ({}): {} visibility gap counterexample(s)",
+            "plan-obs --check-fibers ({}): {counterexample_count} visibility gap counterexample(s)",
             req.targets.join(", "),
-            findings.len()
         )
     };
 
@@ -481,6 +576,8 @@ pub(crate) fn run_plan_obs_check_fibers(
                 "sufficient",
                 WireJson::Bool(verdict == Verdict::Established),
             ),
+            ("bounded_sample_check", WireJson::Bool(true)),
+            ("warning_count", WireJson::Nat(warning_count as u64)),
         ]),
     );
 
@@ -497,13 +594,13 @@ pub(crate) fn run_plan_obs_check_fibers(
             candidates: Vec::new(),
             missing_slots: Vec::new(),
             next_actions,
-            scope_kind: ProofScopeKind::ExactAlgebraicModel,
+            scope_kind: ProofScopeKind::BoundedModelCheck,
             backends_used: vec![BackendKind::CheckFibers],
             applicability_satisfied: true,
-            bounded: false,
+            bounded: true,
             vacuously_true_empty_fiber: false,
             reevaluation_verified: true,
-            caveat: "fiber equality vs target invariant separation check".to_owned(),
+            caveat: "bounded finite-snapshot sample fiber separation check; absence of counterexample does not prove universal algebraic separation".to_owned(),
             applicability_checks: Vec::new(),
             certificates,
             reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(true))]),

@@ -939,17 +939,25 @@ fn plan_obs_trace_expose_change_inheritance_verbose_status_and_help() -> TRes {
         );
     }
 
-    // 5. status --freshness: stale_content 時の next_actions は lock --rehash を出すこと
+    // 5. status --freshness: stale_content 時の next_actions は裸の lock --rehash ではなく --anchor 付きを出すこと
     fs::write(ws.root.join("src/main.rs"), "fn modified_content() {}\n")?;
     let st_stale = cli(&ws, &["status", "--freshness"]);
     let st_stale_env = parse_env(&st_stale)?;
     assert_eq!(st_stale_env.verdict, Verdict::Refuted);
     assert!(
-        st_stale_env
+        !st_stale_env
             .next_actions
             .iter()
             .any(|a| matches!(a, archsig_ir::NextAction::RunCommand { command, .. } if command == "archsig lock --rehash")),
-        "expected lock --rehash in next_actions, got {:?}",
+        "bare `archsig lock --rehash` must not appear in next_actions, got {:?}",
+        st_stale_env.next_actions
+    );
+    assert!(
+        st_stale_env
+            .next_actions
+            .iter()
+            .any(|a| matches!(a, archsig_ir::NextAction::RunCommand { command, .. } if command.starts_with("archsig lock --rehash --anchor "))),
+        "expected anchored `lock --rehash --anchor` in next_actions, got {:?}",
         st_stale_env.next_actions
     );
 

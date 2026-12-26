@@ -305,7 +305,7 @@ fn prepare_interp_inputs<'a>(
         interp_locs.push(loc);
     }
 
-    let target_invs = match resolve_interp_targets(ctx.ir, req) {
+    let target_invs = match resolve_interp_targets(ctx.ir, snap, interp, change_decl, req) {
         Ok(t) => t,
         Err(e) => return stage_err(Err(e)),
     };
@@ -748,14 +748,28 @@ fn run_observation_stage(
     })
 }
 
+struct AdaptiveStageOut {
+    refuted: bool,
+    verified: bool,
+    decidable: bool,
+    first_query: Option<String>,
+    adaptive_cost: Option<String>,
+    static_cost: Option<String>,
+}
+
 fn run_adaptive_stage(
     prep: &PreparedInterp<'_>,
     checked_obs: CheckedObservationTask,
     rob_stage: &mut RobustnessStageOut,
     findings: &mut Vec<Finding>,
-    next_actions: &[NextAction],
-) -> StageResult<(bool, bool)> {
+    candidates: &mut Vec<CandidateEntry>,
+    next_actions: &mut Vec<NextAction>,
+) -> StageResult<AdaptiveStageOut> {
     let ectx = &prep.ectx;
+    let pre_obs_common = matches!(
+        rob_stage.rob_out.verdict,
+        archsig_shigure::ir::result::Verdict::Established
+    );
     let rep_spec = RepairObsTaskSpec {
         name: format!("adaptive_{}", ectx.interp_id),
         coeff_domain: prep.coeff_domain.clone(),
@@ -783,37 +797,135 @@ fn run_adaptive_stage(
     if let archsig_shigure::ir::result::Verdict::Undetermined(reason) = &ro.verdict {
         return stage_err(ectx.cloned().shigure_undetermined(
             rob_stage.backends_used.clone(),
-            next_actions.to_vec(),
+            next_actions.clone(),
             reason,
         ));
     }
 
     let mut adaptive_refuted = matches!(ro.verdict, archsig_shigure::ir::result::Verdict::Refuted);
     let mut adaptive_verified = true;
+    let mut adaptive_decidable = false;
+    let mut first_query: Option<String> = None;
+    let mut adaptive_cost: Option<String> = None;
+    let mut static_cost: Option<String> = None;
+
     if let Some(rd) = &ro.repair_obs() {
         rob_stage
             .certificates
             .insert("repair_obs".to_owned(), rd.to_json());
-        if let Some(ad) = &rd.adaptive
-            && (!ad.distinguishable || !ad.tree_verified)
-        {
-            adaptive_refuted = true;
-            adaptive_verified = false;
-            findings.push(Finding {
-                id: "plan-obs.adaptive.unverified".to_owned(),
-                kind: FindingKind::Counterexample,
-                severity: Severity::Blocking,
-                code: FindingCode::Domain(archsig_ir::DomainFindingCode::AdaptiveTreeRefuted),
-                title: format!(
-                    "adaptive observation tree invalid (distinguishable={}, tree_verified={})",
-                    ad.distinguishable, ad.tree_verified
+        if let Some(ad) = &rd.adaptive {
+            adaptive_decidable = ad.distinguishable && ad.tree_verified;
+            adaptive_cost = ad.adaptive_optimal_cost.clone();
+            static_cost = ad.static_optimal_cost.clone();
+            if let Some(archsig_shigure::ir::AdaptiveTreeNode::Branch { query_id, .. }) = &ad.tree {
+                first_query = Some(query_id.clone());
+            }
+
+            let summary_payload = WireJson::obj([
+                (
+                    "pre_observation_common_solution",
+                    WireJson::Bool(pre_obs_common),
                 ),
-                detail: ad.to_json(),
-                locations: prep.interp_locs.clone(),
-            });
+                (
+                    "adaptive_tree_decidable",
+                    WireJson::Bool(adaptive_decidable),
+                ),
+                (
+                    "adaptive_optimal_cost",
+                    adaptive_cost
+                        .as_ref()
+                        .map_or(WireJson::Null, |c| WireJson::Str(c.clone())),
+                ),
+                (
+                    "static_optimal_cost",
+                    static_cost
+                        .as_ref()
+                        .map_or(WireJson::Null, |c| WireJson::Str(c.clone())),
+                ),
+                (
+                    "first_query",
+                    first_query
+                        .as_ref()
+                        .map_or(WireJson::Null, |q| WireJson::Str(q.clone())),
+                ),
+                (
+                    "tree",
+                    ad.tree.as_ref().map_or(WireJson::Null, |t| t.to_json()),
+                ),
+            ]);
+            rob_stage
+                .certificates
+                .insert("adaptive_summary".to_owned(), summary_payload.clone());
+
+            if ad.tree.is_some() {
+                let ac_str = adaptive_cost.as_deref().unwrap_or("0");
+                let sc_str = static_cost.as_deref().unwrap_or("0");
+                let label = match &first_query {
+                    Some(q) => format!(
+                        "first_query={q}, adaptive_cost={ac_str} vs static_cost={sc_str} (pre_obs_common={pre_obs_common}, adaptive_decidable={adaptive_decidable})"
+                    ),
+                    None => format!(
+                        "no query needed, adaptive_cost={ac_str} vs static_cost={sc_str} (pre_obs_common={pre_obs_common}, adaptive_decidable={adaptive_decidable})"
+                    ),
+                };
+                candidates.push(CandidateEntry {
+                    index: candidates.len(),
+                    kind: "adaptive_decision_tree".to_owned(),
+                    label,
+                    cost: adaptive_cost.clone(),
+                    payload: summary_payload,
+                });
+            }
+
+            if let Some(fq) = &first_query {
+                let mut first_actions = Vec::new();
+                let mut seen_rec_obs: BTreeSet<(String, String)> = BTreeSet::new();
+                let mut seen_view_obs: BTreeSet<String> = BTreeSet::new();
+                collect_slot_next_actions(
+                    ectx,
+                    prep.snap,
+                    fq,
+                    &mut seen_rec_obs,
+                    &mut seen_view_obs,
+                    &mut first_actions,
+                );
+                if !first_actions.is_empty() {
+                    let mut reordered = first_actions;
+                    for act in next_actions.drain(..) {
+                        if !reordered.contains(&act) {
+                            reordered.push(act);
+                        }
+                    }
+                    *next_actions = reordered;
+                }
+            }
+
+            if !ad.distinguishable || !ad.tree_verified {
+                adaptive_refuted = true;
+                adaptive_verified = false;
+                findings.push(Finding {
+                    id: "plan-obs.adaptive.unverified".to_owned(),
+                    kind: FindingKind::Counterexample,
+                    severity: Severity::Blocking,
+                    code: FindingCode::Domain(archsig_ir::DomainFindingCode::AdaptiveTreeRefuted),
+                    title: format!(
+                        "adaptive observation tree invalid (distinguishable={}, tree_verified={})",
+                        ad.distinguishable, ad.tree_verified
+                    ),
+                    detail: ad.to_json(),
+                    locations: prep.interp_locs.clone(),
+                });
+            }
         }
     }
-    Ok((adaptive_refuted, adaptive_verified))
+    Ok(AdaptiveStageOut {
+        refuted: adaptive_refuted,
+        verified: adaptive_verified,
+        decidable: adaptive_decidable,
+        first_query,
+        adaptive_cost,
+        static_cost,
+    })
 }
 
 pub(crate) fn run_plan_obs_interpretation(
@@ -841,20 +953,28 @@ pub(crate) fn run_plan_obs_interpretation(
         Err(early) => return *early,
     };
 
-    let (adaptive_refuted, adaptive_verified) = if req.adaptive {
+    let pre_obs_common = matches!(
+        rob_stage.rob_out.verdict,
+        archsig_shigure::ir::result::Verdict::Established
+    );
+    let adaptive_out = if req.adaptive {
         match run_adaptive_stage(
             &prep,
             obs_stage.checked_obs,
             &mut rob_stage,
             &mut obs_stage.findings,
-            &obs_stage.next_actions,
+            &mut obs_stage.candidates,
+            &mut obs_stage.next_actions,
         ) {
-            Ok(flags) => flags,
+            Ok(out) => Some(out),
             Err(early) => return *early,
         }
     } else {
-        (false, true)
+        None
     };
+    let adaptive_refuted = adaptive_out.as_ref().is_some_and(|a| a.refuted);
+    let adaptive_verified = adaptive_out.as_ref().is_none_or(|a| a.verified);
+    let adaptive_decidable = adaptive_out.as_ref().is_some_and(|a| a.decidable);
 
     let obs_suff = !obs_stage.obs_enumerated
         || obs_stage
@@ -881,6 +1001,17 @@ pub(crate) fn run_plan_obs_interpretation(
             .iter()
             .any(|f| f.severity == Severity::Blocking)
         {
+            let title = if req.adaptive && !pre_obs_common && adaptive_decidable {
+                format!(
+                    "interpretation `{}` has no pre-observation common solution (pre_observation_common_solution=false), while adaptive decision tree decides all branches (adaptive_tree_decidable=true)",
+                    ectx.interp_id
+                )
+            } else {
+                format!(
+                    "interpretation `{}` failed robustness or observation sufficiency",
+                    ectx.interp_id
+                )
+            };
             obs_stage.findings.push(Finding {
                 id: format!("plan_obs.interp.refuted.{}", ectx.interp_id),
                 kind: FindingKind::Counterexample,
@@ -888,15 +1019,9 @@ pub(crate) fn run_plan_obs_interpretation(
                 code: FindingCode::Domain(
                     archsig_ir::DomainFindingCode::InterpretationRobustnessRefuted,
                 ),
-                title: format!(
-                    "interpretation `{}` failed robustness or observation sufficiency",
-                    ectx.interp_id
-                ),
+                title: title.clone(),
                 detail: archsig_ir::finding_detail::composite_certificate_detail(
-                    format!(
-                        "interpretation `{}` failed robustness or observation sufficiency",
-                        ectx.interp_id
-                    ),
+                    title,
                     rob_stage.certificates.get("robustness").cloned(),
                 ),
                 locations: prep.interp_locs,
@@ -926,6 +1051,31 @@ pub(crate) fn run_plan_obs_interpretation(
         return ectx.eval_error(rob_stage.backends_used, err);
     }
 
+    let summary = if let Some(ad) = &adaptive_out {
+        let cost_note = match (&ad.adaptive_cost, &ad.static_cost) {
+            (Some(ac), Some(sc)) => format!(", adaptive_cost={ac} vs static_cost={sc}"),
+            _ => String::new(),
+        };
+        let first_note = ad
+            .first_query
+            .as_deref()
+            .map_or_else(String::new, |q| format!(", first_query={q}"));
+        format!(
+            "plan-obs --interpretation {}: {} (pre_observation_common_solution={pre_obs_common}, adaptive_tree_decidable={}{cost_note}{first_note}; {} candidate(s))",
+            ectx.interp_id,
+            verdict.as_str(),
+            ad.decidable,
+            obs_stage.candidates.len()
+        )
+    } else {
+        format!(
+            "plan-obs --interpretation {}: {} ({} minimal set(s))",
+            ectx.interp_id,
+            verdict.as_str(),
+            obs_stage.candidates.len()
+        )
+    };
+
     finalize_compute_outcome(
         ctx,
         Some(cache_key),
@@ -934,12 +1084,7 @@ pub(crate) fn run_plan_obs_interpretation(
             canonical_args,
             verdict,
             interrupt_kind: None,
-            summary: format!(
-                "plan-obs --interpretation {}: {} ({} minimal set(s))",
-                ectx.interp_id,
-                verdict.as_str(),
-                obs_stage.candidates.len()
-            ),
+            summary,
             findings: obs_stage.findings,
             candidates: obs_stage.candidates,
             missing_slots: Vec::new(),
@@ -954,6 +1099,18 @@ pub(crate) fn run_plan_obs_interpretation(
             applicability_checks: rob_stage.app_checks,
             certificates: rob_stage.certificates,
             reevaluation_doc: WireJson::obj([
+                (
+                    "pre_observation_common_solution",
+                    WireJson::Bool(pre_obs_common),
+                ),
+                (
+                    "adaptive_tree_decidable",
+                    if req.adaptive {
+                        WireJson::Bool(adaptive_decidable)
+                    } else {
+                        WireJson::Null
+                    },
+                ),
                 ("adaptive_verified", WireJson::Bool(adaptive_verified)),
                 ("observations_sufficient", WireJson::Bool(obs_suff)),
                 (

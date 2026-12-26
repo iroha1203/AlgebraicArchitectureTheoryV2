@@ -401,7 +401,7 @@ pub fn run_tla_export(
         missing_slots: Vec::new(),
         next_actions: vec![NextAction::RunTla {
             command: format!(
-                "tlc {} > {} && archsig tla ingest --mapping {} --tlc-log {}{map_flag} --snapshot tla_{module_name}",
+                "{{ tlc {} > {} || true; }} && archsig tla ingest --mapping {} --tlc-log {}{map_flag} --snapshot tla_{module_name}",
                 tla_full_path.display(),
                 log_path.display(),
                 mapping_path.display(),

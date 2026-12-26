@@ -386,16 +386,14 @@ pub(crate) fn run_lock(
                 if !rep.lock_present {
                     findings.push(lock_missing_finding());
                 }
+                let next_actions = archsig_ir::lock_drift_next_actions(&rep);
                 return noncompute_envelope(
                     "lock",
                     Verdict::Refuted,
                     format!("lock check failed ({} finding(s))", findings.len()),
                     findings,
                     Vec::new(),
-                    vec![NextAction::RunCommand {
-                        command: "archsig lock".to_owned(),
-                        reason: "create or safely update `archsig.lock`".to_owned(),
-                    }],
+                    next_actions,
                 );
             }
             noncompute_envelope(
