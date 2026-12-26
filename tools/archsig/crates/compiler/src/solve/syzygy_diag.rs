@@ -12,7 +12,7 @@
 use crate::shigure_bridge::{CompileCtx, run_shigure_guarded};
 use crate::solve::algebraic_finalize::algebra_err_to_eval_err_in_snapshot;
 use crate::solve::lower::{LoweredConstraint, LoweredSolveProblem};
-use archsig_common::control::Checkpoint;
+use archsig_common::control::{Checkpoint, Control};
 use archsig_eval::EvalError;
 use archsig_ir::{
     BackendKind, DomainFindingCode, Finding, FindingCode, FindingKind, Severity, WireJson,
@@ -21,7 +21,8 @@ use archsig_shigure::algebra::ExprBindings;
 use archsig_shigure::algebra::linear::{AffineSolutionQ, solve_affine_q};
 use archsig_shigure::algebra::poly::{AlgebraError, Poly, VarOrder};
 use archsig_shigure::algebra::scalar::{Rat, RingCoeff};
-use archsig_shigure::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
+use archsig_shigure::ir::term::CoeffDomain;
+use archsig_shigure::limits::{ShigureLimits, ShigureLimitsExt};
 use num_bigint::BigInt;
 use num_traits::{One, Signed, Zero};
 use std::collections::{BTreeMap, BTreeSet};
@@ -71,12 +72,11 @@ pub(crate) fn append_linear_syzygy_diagnostics(
                 }
                 let mut raw_rows: Vec<(Vec<Rat>, Rat)> = Vec::new();
                 for c in cs {
-                    let pe = if matches!(prob.domain, CoeffDomain::Z) {
-                        lift_z_poly_expr_to_q(&c.poly)
+                    let poly = if matches!(prob.domain, CoeffDomain::Z) {
+                        Poly::from_expr_z(&c.poly, &bindings)?.to_rat_poly()
                     } else {
-                        c.poly.clone()
+                        Poly::from_expr_q(&c.poly, &bindings)?
                     };
-                    let poly = Poly::from_expr_q(&pe, &bindings)?;
                     let Some((coeffs, rhs)) = poly.try_affine_row(n) else {
                         return Ok(None);
                     };
@@ -84,7 +84,7 @@ pub(crate) fn append_linear_syzygy_diagnostics(
                         raw_rows.push((coeffs, rhs));
                     }
                 }
-                let indep = independent_rows_q(&raw_rows, n)?;
+                let indep = independent_rows_q(&raw_rows, n, &ctx.ir.limits, ctx.control)?;
                 for (coeffs, rhs) in indep {
                     basis_rows.push(PartyRowQ {
                         party_idx,
@@ -179,16 +179,17 @@ pub(crate) fn append_linear_syzygy_diagnostics(
         }
     }
 
-    let dim_n2 =
-        match run_shigure_guarded(ctx.ir, ctx.control, || rank_of_vectors_q(&pairwise_vecs, d))? {
-            Ok(r) => r,
-            Err(e) => {
-                return Err(algebra_err_to_eval_err_in_snapshot(
-                    Some(&prob.snapshot_id),
-                    e,
-                ));
-            }
-        };
+    let dim_n2 = match run_shigure_guarded(ctx.ir, ctx.control, || {
+        rank_of_vectors_q(&pairwise_vecs, d, &ctx.ir.limits, ctx.control)
+    })? {
+        Ok(r) => r,
+        Err(e) => {
+            return Err(algebra_err_to_eval_err_in_snapshot(
+                Some(&prob.snapshot_id),
+                e,
+            ));
+        }
+    };
     let pairwise_sufficient = dim_n2 == dim_n;
 
     let mut has_nonzero_mismatch = false;
@@ -347,16 +348,25 @@ fn partition_linear_parties(
 fn independent_rows_q(
     rows: &[(Vec<Rat>, Rat)],
     n: usize,
+    limits: &ShigureLimits,
+    control: &Control,
 ) -> Result<Vec<(Vec<Rat>, Rat)>, AlgebraError> {
     let mut basis_echelon: Vec<(usize, Vec<Rat>)> = Vec::new();
     let mut kept = Vec::new();
     for (coeffs, rhs) in rows {
+        if let Err(sig) = control.checkpoint(Checkpoint::FiniteIteration) {
+            return Err(AlgebraError::Cancelled {
+                signal: sig,
+                detail: "linear syzygy basis extraction cancelled".to_owned(),
+            });
+        }
         let mut work = coeffs.clone();
         for (piv_col, brow) in &basis_echelon {
             let f = work[*piv_col].clone();
             if !f.coeff_is_zero() {
                 for j in *piv_col..n {
                     work[j] = work[j].clone() - f.clone() * brow[j].clone();
+                    limits.check_coeff(&work[j], "linear_syzygy_basis")?;
                 }
             }
         }
@@ -368,6 +378,7 @@ fn independent_rows_q(
                 })?;
             for item in &mut work[piv_col..n] {
                 *item = item.clone() * inv.clone();
+                limits.check_coeff(item, "linear_syzygy_basis")?;
             }
             basis_echelon.push((piv_col, work));
             kept.push((coeffs.clone(), rhs.clone()));
@@ -376,15 +387,27 @@ fn independent_rows_q(
     Ok(kept)
 }
 
-fn rank_of_vectors_q(vecs: &[Vec<Rat>], dim: usize) -> Result<usize, AlgebraError> {
+fn rank_of_vectors_q(
+    vecs: &[Vec<Rat>],
+    dim: usize,
+    limits: &ShigureLimits,
+    control: &Control,
+) -> Result<usize, AlgebraError> {
     let mut basis_echelon: Vec<(usize, Vec<Rat>)> = Vec::new();
     for v in vecs {
+        if let Err(sig) = control.checkpoint(Checkpoint::FiniteIteration) {
+            return Err(AlgebraError::Cancelled {
+                signal: sig,
+                detail: "linear syzygy rank computation cancelled".to_owned(),
+            });
+        }
         let mut work = v.clone();
         for (piv_col, brow) in &basis_echelon {
             let f = work[*piv_col].clone();
             if !f.coeff_is_zero() {
                 for j in *piv_col..dim {
                     work[j] = work[j].clone() - f.clone() * brow[j].clone();
+                    limits.check_coeff(&work[j], "linear_syzygy_rank")?;
                 }
             }
         }
@@ -396,6 +419,7 @@ fn rank_of_vectors_q(vecs: &[Vec<Rat>], dim: usize) -> Result<usize, AlgebraErro
                 })?;
             for item in &mut work[piv_col..dim] {
                 *item = item.clone() * inv.clone();
+                limits.check_coeff(item, "linear_syzygy_rank")?;
             }
             basis_echelon.push((piv_col, work));
         }
@@ -447,28 +471,8 @@ fn format_linear_form_q(coeffs: &[Rat], var_names: &[String]) -> String {
     }
 }
 
-fn lift_z_poly_expr_to_q(expr: &PolyExpr) -> PolyExpr {
-    match expr {
-        PolyExpr::Const(ScalarLit::Z(n)) => {
-            PolyExpr::Const(ScalarLit::rat(n.clone(), BigInt::from(1)).unwrap())
-        }
-        PolyExpr::Const(other) => PolyExpr::Const(other.clone()),
-        PolyExpr::StateVar(s) => PolyExpr::StateVar(s.clone()),
-        PolyExpr::ArgVar(s) => PolyExpr::ArgVar(s.clone()),
-        PolyExpr::ParamVar(s) => PolyExpr::ParamVar(s.clone()),
-        PolyExpr::Unobserved { slot, origin } => PolyExpr::Unobserved {
-            slot: slot.clone(),
-            origin: origin.clone(),
-        },
-        PolyExpr::Neg(a) => PolyExpr::Neg(std::sync::Arc::new(lift_z_poly_expr_to_q(a))),
-        PolyExpr::Add(a, b) => PolyExpr::sum(lift_z_poly_expr_to_q(a), lift_z_poly_expr_to_q(b)),
-        PolyExpr::Sub(a, b) => PolyExpr::diff(lift_z_poly_expr_to_q(a), lift_z_poly_expr_to_q(b)),
-        PolyExpr::Mul(a, b) => PolyExpr::prod(lift_z_poly_expr_to_q(a), lift_z_poly_expr_to_q(b)),
-        PolyExpr::Pow(a, e) => PolyExpr::pow(lift_z_poly_expr_to_q(a), *e),
-    }
-}
-
 /// 整数障害の単因子 `divisor` と `rhs_value` から、反例となる最小素数法および最小素数冪法を算出する（PRD C5）。
+/// 試し割り上限内で最小素因子を確定できない巨大な合成数に対しては fail-closed で `None` を返す。
 pub(crate) fn minimal_prime_obstruction_modulus(
     divisor: &BigInt,
     rhs_value: &BigInt,
@@ -483,7 +487,7 @@ pub(crate) fn minimal_prime_obstruction_modulus(
     if q <= BigInt::one() {
         return None;
     }
-    let p_min = smallest_prime_factor(&q);
+    let p_min = smallest_prime_factor(&q)?;
     // p_min^{v_p(rhs) + 1} が d を割り切り rhs を割り切らない最小の p_min 冪
     let mut rhs_rem = rhs_value.abs();
     let mut prime_power = p_min.clone();
@@ -494,23 +498,23 @@ pub(crate) fn minimal_prime_obstruction_modulus(
     Some((p_min, prime_power))
 }
 
-fn smallest_prime_factor(n: &BigInt) -> BigInt {
+fn smallest_prime_factor(n: &BigInt) -> Option<BigInt> {
     use num_integer::Integer;
     let two = BigInt::from(2u32);
     if n.is_multiple_of(&two) {
-        return two;
+        return Some(two);
     }
     let mut f = 3u64;
     let limit = 1_000_000u64;
     while f <= limit {
         let fb = BigInt::from(f);
         if &fb * &fb > *n {
-            return n.clone();
+            return Some(n.clone());
         }
         if n.is_multiple_of(&fb) {
-            return fb;
+            return Some(fb);
         }
         f += 2;
     }
-    n.clone()
+    None
 }

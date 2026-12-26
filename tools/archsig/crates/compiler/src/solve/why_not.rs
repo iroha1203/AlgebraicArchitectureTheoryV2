@@ -638,6 +638,7 @@ fn evaluate_algebraic_reachability(
         wctx.snap_id,
         wctx.ch,
         &wctx.req.targets,
+        wctx.req.law_module.as_deref(),
         &wctx.req.bindings,
         &wctx.param_dependent_goal_indices,
         ctx.control,

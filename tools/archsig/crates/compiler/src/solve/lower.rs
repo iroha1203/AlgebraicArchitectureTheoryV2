@@ -926,11 +926,13 @@ pub fn lower_solve_problem_in_module(
 ///
 /// `required invariant`・`fixed_views`・パラメータ非依存 `goal` の多項式低下を行わず、
 /// 対象 `change` の `allow`・`invertible`・パラメータ依存 `goal` のみを低下する。
+#[allow(clippy::too_many_arguments)]
 pub fn lower_solve_problem_for_why_not(
     ir: &UnifiedIr,
     snap_id: &str,
     ch: &IrChange,
     targets: &[String],
+    law_module: Option<&str>,
     explicit_bindings: &BTreeMap<String, (String, String)>,
     param_dependent_goal_indices: &BTreeSet<usize>,
     control: &Control,
@@ -940,7 +942,7 @@ pub fn lower_solve_problem_for_why_not(
         snap_id,
         ch,
         targets,
-        None,
+        law_module,
         explicit_bindings,
         SolveLowerScope::WhyNot(param_dependent_goal_indices),
         control,

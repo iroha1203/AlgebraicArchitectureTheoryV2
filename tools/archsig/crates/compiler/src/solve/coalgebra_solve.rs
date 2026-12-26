@@ -120,21 +120,6 @@ pub(crate) fn solve_mixed_coalgebra(dctx: &DomainDispatchCtx<'_>) -> IrOut {
     let ctx = dctx.ctx;
     let prob = dctx.prob;
 
-    if matches!(prob.domain, CoeffDomain::Z) && !prob.inequalities_le_zero.is_empty() {
-        return finalize_silence(SilenceArgs {
-            ctx,
-            change_qname: &prob.change_qname,
-            canon: dctx.canon,
-            cache_key: dctx.cache_key,
-            backends: vec![BackendKind::Snf],
-            code: UndeterminedCode::IntegerInequalityOutOfScope,
-            limit_info: None,
-            detail: "integer inequality repair is out of Z SNF scope".to_owned(),
-            acts: Vec::new(),
-            inputs_doc: dctx.inputs_doc.clone(),
-        });
-    }
-
     if let Some(early) = try_coalgebra_global_empty(dctx)? {
         return Ok(early);
     }

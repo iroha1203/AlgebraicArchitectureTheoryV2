@@ -543,18 +543,18 @@ fn combine_rows(u: &FmRow, l: &FmRow, limits: &ShigureLimits) -> Result<FmRow, A
     }
     let rhs = &u.rhs + &l.rhs;
     limits.check_coeff(&rhs, "rational_halfspace")?;
-    let eq_comb: Vec<Rat> = u
-        .eq_comb
-        .iter()
-        .zip(&l.eq_comb)
-        .map(|(a, b)| a + b)
-        .collect();
-    let ineq_comb: Vec<Rat> = u
-        .ineq_comb
-        .iter()
-        .zip(&l.ineq_comb)
-        .map(|(a, b)| a + b)
-        .collect();
+    let mut eq_comb = Vec::with_capacity(u.eq_comb.len());
+    for (a, b) in u.eq_comb.iter().zip(&l.eq_comb) {
+        let sum = a + b;
+        limits.check_coeff(&sum, "rational_halfspace")?;
+        eq_comb.push(sum);
+    }
+    let mut ineq_comb = Vec::with_capacity(u.ineq_comb.len());
+    for (a, b) in u.ineq_comb.iter().zip(&l.ineq_comb) {
+        let sum = a + b;
+        limits.check_coeff(&sum, "rational_halfspace")?;
+        ineq_comb.push(sum);
+    }
     Ok(FmRow {
         coeffs,
         rhs,

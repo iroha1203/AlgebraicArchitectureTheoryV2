@@ -64,7 +64,7 @@ pub fn run_verify_open_repair(
         exposes.push(ex);
     }
 
-    let invs = collect_target_invs(ctx.ir, &req.targets)?;
+    let invs = collect_target_invs(ctx.ir, &req.targets, req.law_module.as_deref())?;
 
     if let Some(reason) = check_open_repair_applicability(&invs, &exposed_fields) {
         return finalize_inapplicable(ctx, snap_id, canonical_args, cache_key, ch, reason);
@@ -692,8 +692,15 @@ fn resolve_change<'a>(ir: &'a UnifiedIr, name: &str) -> IrResult<&'a IrChange> {
 fn collect_target_invs<'a>(
     ir: &'a UnifiedIr,
     targets: &[String],
+    law_module: Option<&str>,
 ) -> IrResult<Vec<&'a IrInvariant>> {
     if targets.is_empty() {
+        if let Some(lm) = law_module {
+            return Err(IrError::usage(
+                "unknown_target",
+                format!("no required invariant found in law module `{lm}` for `--closed-scope`"),
+            ));
+        }
         let out: Vec<&IrInvariant> = ir
             .constraint_system
             .invariants

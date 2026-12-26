@@ -826,6 +826,12 @@ fn backtrack_enum(
     let end = ub[var_idx].clone();
     let one = BigInt::from(1);
     while cur <= end {
+        if let Err(sig) = state.control.checkpoint(Checkpoint::FiniteIteration) {
+            return Ok(EnumStep::Interrupted {
+                signal: sig,
+                detail: "bounded integer enumeration cancelled".to_owned(),
+            });
+        }
         state.visited_nodes += 1;
         if state.visited_nodes > state.max_nodes {
             return Ok(EnumStep::LimitExceeded {

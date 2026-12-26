@@ -1397,3 +1397,411 @@ archmap ModM using ModS {
     );
     Ok(())
 }
+
+/// R1 敵対レビュー回帰テスト（Major #1〜#5 および Minor #5）。
+#[test]
+fn ac_r1_group_c_audit_regressions() -> TRes {
+    // 1. Major #1 (C3): `let` シャドーイング時に外側 fixed_locals が内側可変・検索変数を誤特化しないこと
+    {
+        let ws = TempWs::new("ac_r1_let_shadow")?;
+        let schema = r#"
+schema ShadS version 1 {
+  entity Box "b" {
+    fixed_v: Q "fixed";
+    y: Q "y";
+  }
+}
+"#;
+        let law = r#"
+law ShadL using ShadS {
+  view bump(v: Q): Q = let x = v in x + 1/1;
+  invariant required target_y(b: Box) {
+    let x = b.fixed_v in (b.y == 4/1 and x == 10/1)
+  }
+  change adj(b: Box, nx: Q) {
+    allow b.y = let x = b.fixed_v in (if x == 10/1 then bump(nx) else 0/1) cost 1;
+    fix b.fixed_v;
+  }
+}
+"#;
+        let map = r#"
+archmap ShadM using ShadS {
+  origin o specification via static_analysis note "shadow";
+  snapshot s0 by o { subject b: Box { fixed_v = 10/1; y = 0/1; } }
+}
+"#;
+        ws.write("s.atoms", schema)?;
+        ws.write("s.law", law)?;
+        ws.write("s.archmap", map)?;
+        let out = cli(
+            &ws,
+            &[
+                "solve",
+                "--schema",
+                "s.atoms",
+                "--law",
+                "s.law",
+                "--map",
+                "s.archmap",
+                "--snapshot",
+                "s0",
+                "--change",
+                "adj",
+                "--no-cache",
+            ],
+        );
+        assert_eq!(
+            out.exit_code, 0,
+            "stderr={}, stdout={}",
+            out.stderr, out.stdout
+        );
+        let env = parse_env(&out)?;
+        assert_eq!(env.verdict, Verdict::Established);
+        assert_eq!(
+            jget(&env.candidates[0].payload, "param_assignments")
+                .and_then(|p| jget(p, "nx"))
+                .and_then(jstr),
+            Some("3"),
+            "inner `let x = nx` must shadow outer `let x = 10`, solving nx + 1 == 4 => nx = 3"
+        );
+    }
+
+    // 2. Major #2 & #3 & #4 (C7): closed-scope / why-not の 0 不変条件モジュール隔離 & future-req の scalar_params 隔離
+    {
+        let ws = TempWs::new("ac_r1_law_mod_iso")?;
+        let schema = r#"
+schema IsoS version 1 {
+  entity E "e" { q: Q "q"; q2: Q "q2"; z: Z "z"; }
+}
+"#;
+        let law_empty = r#"
+law EmptyMod using IsoS {
+  expose pub_q(e: E) { reads e.q; }
+  change set_q(e: E, nq: Q) {
+    allow e.q = nq cost 1;
+    goal e.q' == 5/1;
+  }
+}
+"#;
+        let law_other = r#"
+law OtherMod using IsoS {
+  invariant required z_only(e: E) { e.z == 99 }
+  invariant required other_freq(e: E, ro: Q) { e.q == ro }
+}
+"#;
+        let law_fr = r#"
+law FrMod using IsoS {
+  invariant required base_q(e: E) { e.q == 2/1 }
+  invariant required freq1(e: E, r1: Q) { e.q + e.q2 == 5/1 + r1 }
+  invariant required freq2(e: E, r2: Q) { e.q + e.q2 == 7/1 + r2 }
+  change tune(e: E, nq: Q, nq2: Q) {
+    allow e.q = nq cost 1;
+    allow e.q2 = nq2 cost 1;
+  }
+}
+"#;
+        let map = r#"
+archmap IsoM using IsoS {
+  origin o specification via static_analysis note "iso";
+  snapshot s0 by o { subject e: E { q = 2/1; q2 = 3/1; z = 0; } }
+}
+"#;
+        ws.write("i.atoms", schema)?;
+        ws.write("empty.law", law_empty)?;
+        ws.write("other.law", law_other)?;
+        ws.write("fr.law", law_fr)?;
+        ws.write("i.archmap", map)?;
+
+        // 2a. Major #2: verify --closed-scope --law-module EmptyMod must NOT leak OtherMod.z_only (exit 64)
+        let out_cs = cli(
+            &ws,
+            &[
+                "verify",
+                "--schema",
+                "i.atoms",
+                "--law",
+                "empty.law",
+                "--law",
+                "other.law",
+                "--map",
+                "i.archmap",
+                "--snapshot",
+                "s0",
+                "--closed-scope",
+                "--expose",
+                "EmptyMod.pub_q",
+                "--change",
+                "EmptyMod.set_q",
+                "--law-module",
+                "EmptyMod",
+                "--no-cache",
+            ],
+        );
+        assert_eq!(
+            out_cs.exit_code, 64,
+            "0-invariant --closed-scope --law-module must exit 64 instead of leaking OtherMod: {}",
+            out_cs.stdout
+        );
+
+        // 2b. Major #3: solve --why-not --law-module EmptyMod must NOT leak OtherMod.z_only (exit 0)
+        let out_wn = cli(
+            &ws,
+            &[
+                "solve",
+                "--schema",
+                "i.atoms",
+                "--law",
+                "empty.law",
+                "--law",
+                "other.law",
+                "--map",
+                "i.archmap",
+                "--snapshot",
+                "s0",
+                "--law-module",
+                "EmptyMod",
+                "--change",
+                "set_q",
+                "--why-not",
+                "e.q=5/1",
+                "--no-cache",
+            ],
+        );
+        assert_eq!(
+            out_wn.exit_code, 0,
+            "0-invariant --why-not --law-module must not pull OtherMod.z_only: {}",
+            out_wn.stdout
+        );
+        assert_eq!(parse_env(&out_wn)?.verdict, Verdict::Established);
+
+        // 2c. Major #4: solve --future-req --law-module FrMod must exclude freq2 (scalar_params) from base_invs
+        let out_fr = cli(
+            &ws,
+            &[
+                "solve",
+                "--schema",
+                "i.atoms",
+                "--law",
+                "fr.law",
+                "--law",
+                "other.law",
+                "--map",
+                "i.archmap",
+                "--snapshot",
+                "s0",
+                "--law-module",
+                "FrMod",
+                "--change",
+                "tune",
+                "--future-req",
+                "freq1",
+                "--req-dir",
+                "r1=1",
+                "--no-cache",
+            ],
+        );
+        assert_eq!(
+            out_fr.exit_code, 0,
+            "future-req --law-module must exclude other scalar-param invariants: {}",
+            out_fr.stdout
+        );
+        assert_eq!(parse_env(&out_fr)?.verdict, Verdict::Established);
+
+        // 2d. Major #4 cross-module --future-req mismatch => exit 64
+        let out_fr_cross = cli(
+            &ws,
+            &[
+                "solve",
+                "--schema",
+                "i.atoms",
+                "--law",
+                "fr.law",
+                "--law",
+                "other.law",
+                "--map",
+                "i.archmap",
+                "--snapshot",
+                "s0",
+                "--law-module",
+                "FrMod",
+                "--change",
+                "tune",
+                "--future-req",
+                "OtherMod.other_freq",
+                "--req-dir",
+                "ro=1",
+                "--no-cache",
+            ],
+        );
+        assert_eq!(
+            out_fr_cross.exit_code, 64,
+            "cross-module --future-req must exit 64: {}",
+            out_fr_cross.stdout
+        );
+    }
+
+    // 3. Major #5 (C1): 離散 Bool + 有界整数 Z 不等式の混合 coalgebra 求解が接続・動作すること
+    {
+        let ws = TempWs::new("ac_r1_coalg_z_ineq")?;
+        let schema = r#"
+schema MixS version 1 {
+  entity M "m" {
+    enabled: Bool "en";
+    k: Z "k";
+  }
+}
+"#;
+        let law = r#"
+law MixL using MixS {
+  invariant required valid_k(m: M) {
+    m.enabled and 1 <= m.k and m.k <= 2
+  }
+  change pick(m: M, en: Bool, nk: Z) {
+    allow m.enabled = en cost 1;
+    allow m.k = nk cost 1;
+  }
+}
+"#;
+        let map = r#"
+archmap MixM using MixS {
+  origin o specification via static_analysis note "mix";
+  snapshot s0 by o { subject m: M { enabled = false; k = 0; } }
+}
+"#;
+        ws.write("mix.atoms", schema)?;
+        ws.write("mix.law", law)?;
+        ws.write("mix.archmap", map)?;
+        let out = cli(
+            &ws,
+            &[
+                "solve",
+                "--schema",
+                "mix.atoms",
+                "--law",
+                "mix.law",
+                "--map",
+                "mix.archmap",
+                "--snapshot",
+                "s0",
+                "--change",
+                "pick",
+                "--no-cache",
+            ],
+        );
+        assert_eq!(
+            out.exit_code, 0,
+            "mixed Bool + bounded Z inequality must be solved via coalgebra: {}",
+            out.stdout
+        );
+        let env = parse_env(&out)?;
+        assert_eq!(env.verdict, Verdict::Established);
+        assert_eq!(
+            jget(&env.candidates[0].payload, "reevaluation_verified").and_then(jbool),
+            Some(true)
+        );
+    }
+
+    // 4. Minor #5 (C6): triage 非 nullary data および Fp(2) 法不足 (3 値 enum) の fail-closed 回帰
+    {
+        let ws_nn = TempWs::new("ac_r1_triage_nonnull")?;
+        let schema_nn = r#"
+schema NnS version 1 {
+  data Wrapped "w" { Tag(Z) "t"; Empty "e"; }
+  entity S "s" { w: Wrapped "w"; }
+}
+"#;
+        let law_nn = r#"
+law NnL using NnS {
+  invariant required is_e(s: S) { s.w == Wrapped.Empty }
+}
+"#;
+        let map_nn = r#"
+archmap NnM using NnS {
+  origin o observed via static_analysis @ "a.rs:1-2";
+  snapshot s0 by o { subject s: S { w = Wrapped.Tag(1); } }
+}
+"#;
+        ws_nn.write("a.rs", "fn a() {}\nfn b() {}\n")?;
+        ws_nn.setup_ws(schema_nn, law_nn, map_nn)?;
+        let rec_nn = cli(
+            &ws_nn,
+            &[
+                "record",
+                "--map",
+                "maps/m.archmap",
+                "--snapshot",
+                "s0",
+                "--candidate",
+                "--origin",
+                "o_llm",
+                "--mode",
+                "proposed",
+                "--via",
+                "llm_candidate",
+                "--note",
+                "non-nullary",
+                "--set",
+                "s.w=Wrapped.Empty",
+            ],
+        );
+        assert_eq!(rec_nn.exit_code, 0, "rec_nn={}", rec_nn.stdout);
+        let out_nn = cli(&ws_nn, &["triage", "--snapshot", "s0", "--no-cache"]);
+        assert_eq!(
+            out_nn.exit_code, 2,
+            "non-nullary data enum triage must remain fail-closed (exit 2): {}",
+            out_nn.stdout
+        );
+
+        // Fp(2) 係数域で 3 値 nullary enum（3 > 2）は法不足により fail-closed
+        let ws_fp = TempWs::new("ac_r1_triage_fp_small")?;
+        let schema_fp = r#"
+schema FpES version 1 {
+  data Tri "t" { A "a"; B "b"; C "c"; }
+  entity S "s" { t: Tri "t"; x: Fp(2) "x"; }
+}
+"#;
+        let law_fp = r#"
+law FpEL using FpES {
+  invariant required ok(s: S) { s.t == Tri.A and s.x == 1 mod 2 }
+}
+"#;
+        let map_fp = r#"
+archmap FpEM using FpES {
+  origin o observed via static_analysis @ "a.rs:1-2";
+  snapshot s0 by o { subject s: S { t = Tri.B; x = 1 mod 2; } }
+}
+"#;
+        ws_fp.write("a.rs", "fn a() {}\nfn b() {}\n")?;
+        ws_fp.setup_ws(schema_fp, law_fp, map_fp)?;
+        let rec_fp = cli(
+            &ws_fp,
+            &[
+                "record",
+                "--map",
+                "maps/m.archmap",
+                "--snapshot",
+                "s0",
+                "--candidate",
+                "--origin",
+                "o_llm",
+                "--mode",
+                "proposed",
+                "--via",
+                "llm_candidate",
+                "--note",
+                "fp small",
+                "--set",
+                "s.t=Tri.C",
+            ],
+        );
+        assert_eq!(rec_fp.exit_code, 0, "rec_fp={}", rec_fp.stdout);
+        let out_fp = cli(&ws_fp, &["triage", "--snapshot", "s0", "--no-cache"]);
+        assert_eq!(
+            out_fp.exit_code, 2,
+            "3-variant enum on Fp(2) must fail-closed (exit 2): {}",
+            out_fp.stdout
+        );
+    }
+
+    Ok(())
+}

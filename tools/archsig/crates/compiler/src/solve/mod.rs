@@ -368,8 +368,18 @@ fn compile_and_run_solve_inner(
         {
             eff_req.change = format!("{lm}.{}", eff_req.change);
         }
-        eff_req.targets =
-            crate::shigure_bridge::resolve_law_module_targets(ctx.ir, &lm, &eff_req.targets)?;
+        if matches!(eff_req.mode, SolveMode::FutureReq { .. }) {
+            if !eff_req.targets.is_empty() {
+                eff_req.targets = crate::shigure_bridge::resolve_law_module_targets(
+                    ctx.ir,
+                    &lm,
+                    &eff_req.targets,
+                )?;
+            }
+        } else {
+            eff_req.targets =
+                crate::shigure_bridge::resolve_law_module_targets(ctx.ir, &lm, &eff_req.targets)?;
+        }
     }
     let req = &eff_req;
 

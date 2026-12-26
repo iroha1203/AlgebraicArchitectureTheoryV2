@@ -815,7 +815,7 @@ fn lower_sym_allow_posts(
                     .fixed_fields
                     .contains(&(subj.type_qname.clone(), field.clone()))
             {
-                let mut spec_missing = BTreeSet::new();
+                let mut missing = BTreeSet::new();
                 let ch_ent_params: Vec<(String, ResolvedType)> = base
                     .ch
                     .params
@@ -831,7 +831,7 @@ fn lower_sym_allow_posts(
                         value,
                         tup,
                         &env,
-                        &mut spec_missing,
+                        &mut missing,
                     )
                     .map_err(solve_outcome_to_opt_err)?;
                 let p = expr_to_poly(&spec_val, &env, 0).map_err(|e| {
@@ -840,7 +840,6 @@ fn lower_sym_allow_posts(
                         format!("allow `{target}.{field}`: {}", e.message()),
                     )
                 })?;
-                let mut missing = BTreeSet::new();
                 collect_poly_missing(&base.prob.snapshot_id, &p, &mut missing);
                 if !missing.is_empty() {
                     return Err(OptimizeLowerErr::Undetermined {

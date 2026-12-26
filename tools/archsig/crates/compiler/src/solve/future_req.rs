@@ -59,6 +59,17 @@ pub fn run_solve_future_req(
         target_inv_name.clone()
     };
     let freq_inv = resolve_invariant(ctx.ir, &resolved_target_name).map_err(eval_err_to_ir)?;
+    if let Some(lm) = &req.law_module
+        && freq_inv.module != *lm
+    {
+        return Err(IrError::usage(
+            "target_law_module_mismatch",
+            format!(
+                "`--future-req {}` belongs to law module `{}`, not `--law-module {lm}`",
+                freq_inv.qname, freq_inv.module
+            ),
+        ));
+    }
 
     let inputs_doc = WireJson::obj([
         ("change", WireJson::Str(ch.qname.clone())),
@@ -164,20 +175,17 @@ pub fn run_solve_future_req(
     let comp_invs = collect_compare_invs(ctx, compare_laws)?;
     let comp_mods: BTreeSet<&str> = compare_laws.iter().map(String::as_str).collect();
     let mut base_invs: Vec<&IrInvariant> = if req.targets.is_empty() {
-        if req.law_module.is_some() {
-            Vec::new()
-        } else {
-            ctx.ir
-                .constraint_system
-                .invariants
-                .values()
-                .filter(|i| {
-                    i.role == InvariantRole::Required
-                        && i.scalar_params.is_empty()
-                        && !comp_mods.contains(i.module.as_str())
-                })
-                .collect()
-        }
+        ctx.ir
+            .constraint_system
+            .invariants
+            .values()
+            .filter(|i| {
+                i.role == InvariantRole::Required
+                    && i.scalar_params.is_empty()
+                    && !comp_mods.contains(i.module.as_str())
+                    && req.law_module.as_deref().is_none_or(|lm| i.module == lm)
+            })
+            .collect()
     } else {
         let mut out = Vec::new();
         for t in &req.targets {

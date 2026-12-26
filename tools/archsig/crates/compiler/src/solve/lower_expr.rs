@@ -754,7 +754,12 @@ pub(crate) fn lower_constraint_formula(
                 Ok(vp) => {
                     let mut sub = env.clone();
                     sub.var_polys.insert(name.clone(), vp);
-                    lower_constraint_formula(body, &sub, acc, control, depth + 1)
+                    let prev_local = acc.fixed_locals.remove(name);
+                    let res = lower_constraint_formula(body, &sub, acc, control, depth + 1);
+                    if let Some(prev) = prev_local {
+                        acc.fixed_locals.insert(name.clone(), prev);
+                    }
+                    res
                 }
                 Err(e) => {
                     if let Some(extra_env) =
@@ -1143,6 +1148,7 @@ fn lower_quant_constraint(
             if let Some(stop) = check_quant_enum_limit(var, vals.len(), acc) {
                 return Some(stop);
             }
+            let prev_local = acc.fixed_locals.remove(var);
             for v in vals {
                 let mut sub = env.clone();
                 match v {
@@ -1187,6 +1193,9 @@ fn lower_quant_constraint(
                             sub.var_polys
                                 .insert(var.to_string(), PolyExpr::constant(lit));
                         } else {
+                            if let Some(prev) = prev_local {
+                                acc.fixed_locals.insert(var.to_owned(), prev);
+                            }
                             return Some(SolveLowerOutcome::Undetermined {
                                 code: UndeterminedCode::RationalChangeQuantification,
                                 limit_info: None,
@@ -1198,8 +1207,14 @@ fn lower_quant_constraint(
                     }
                 }
                 if let Some(stop) = lower_constraint_formula(body, &sub, acc, control, depth + 1) {
+                    if let Some(prev) = prev_local {
+                        acc.fixed_locals.insert(var.to_owned(), prev);
+                    }
                     return Some(stop);
                 }
+            }
+            if let Some(prev) = prev_local {
+                acc.fixed_locals.insert(var.to_owned(), prev);
             }
             None
         }
@@ -1218,6 +1233,7 @@ fn lower_quant_constraint(
             if let Some(stop) = check_quant_enum_limit(var, vals.len(), acc) {
                 return Some(stop);
             }
+            let prev_local = acc.fixed_locals.remove(var);
             for v in vals {
                 let mut sub = env.clone();
                 if let IrValue::Int(n) = &v
@@ -1232,6 +1248,9 @@ fn lower_quant_constraint(
                     sub.var_polys
                         .insert(var.to_string(), PolyExpr::constant(sc));
                 } else {
+                    if let Some(prev) = prev_local {
+                        acc.fixed_locals.insert(var.to_owned(), prev);
+                    }
                     return Some(SolveLowerOutcome::Undetermined {
                         code: UndeterminedCode::RationalChangeQuantification,
                         limit_info: None,
@@ -1241,8 +1260,14 @@ fn lower_quant_constraint(
                     });
                 }
                 if let Some(stop) = lower_constraint_formula(body, &sub, acc, control, depth + 1) {
+                    if let Some(prev) = prev_local {
+                        acc.fixed_locals.insert(var.to_owned(), prev);
+                    }
                     return Some(stop);
                 }
+            }
+            if let Some(prev) = prev_local {
+                acc.fixed_locals.insert(var.to_owned(), prev);
             }
             None
         }
@@ -2125,22 +2150,85 @@ fn specialize_fixed_value_expr(
         TypedExprKind::Let { name, value, body } => {
             let sv = specialize_fixed_value_expr(value, env, acc, control, depth + 1)?;
             let saved = acc.fixed_locals.clone();
-            if let Some(extra_env) = collect_fixed_eval_bindings_inner(&sv, env, acc, true)
-                && let FixedValueEval::Known(v) = eval_fixed_value_with_env(
+            if let Some(extra_env) = collect_fixed_eval_bindings_inner(&sv, env, acc, true) {
+                match eval_fixed_value_with_env(
                     acc.ir,
                     acc.snap_id,
                     &sv,
                     acc.tup,
                     &extra_env,
                     control,
-                )
-            {
-                acc.fixed_locals.insert(name.clone(), EvalVal::Known(v));
-                let sb = specialize_fixed_value_expr(body, env, acc, control, depth + 1);
-                acc.fixed_locals = saved;
-                return sb;
+                ) {
+                    FixedValueEval::Known(v) => {
+                        let can_inline =
+                            crate::solve::coalgebra_specialize::ir_value_to_typed_expr(
+                                acc.ir, &v, &sv.ty,
+                            )
+                            .is_some();
+                        acc.fixed_locals.insert(name.clone(), EvalVal::Known(v));
+                        let sb = specialize_fixed_value_expr(body, env, acc, control, depth + 1);
+                        acc.fixed_locals = saved;
+                        let sb = sb?;
+                        if can_inline {
+                            return Ok(sb);
+                        }
+                        return Ok(wrap(TypedExprKind::Let {
+                            name: name.clone(),
+                            value: Box::new(sv),
+                            body: Box::new(sb),
+                        }));
+                    }
+                    FixedValueEval::Missing { slots } => {
+                        acc.fixed_locals.insert(
+                            name.clone(),
+                            EvalVal::Unknown {
+                                missing_slots: slots,
+                            },
+                        );
+                        let sb = specialize_fixed_value_expr(body, env, acc, control, depth + 1);
+                        acc.fixed_locals = saved;
+                        let sb = sb?;
+                        return Ok(wrap(TypedExprKind::Let {
+                            name: name.clone(),
+                            value: Box::new(sv),
+                            body: Box::new(sb),
+                        }));
+                    }
+                    FixedValueEval::Interrupted(signal, detail) => {
+                        acc.fixed_locals = saved;
+                        return Err(SolveLowerOutcome::Interrupted { signal, detail });
+                    }
+                    FixedValueEval::Undetermined {
+                        code,
+                        limit_info,
+                        detail,
+                    } => {
+                        acc.fixed_locals = saved;
+                        return Err(SolveLowerOutcome::Undetermined {
+                            code,
+                            limit_info,
+                            detail,
+                            missing_slots: BTreeSet::new(),
+                            locations: acc.locs.clone(),
+                        });
+                    }
+                    FixedValueEval::Invalid(msg) => {
+                        acc.fixed_locals = saved;
+                        return Err(SolveLowerOutcome::Undetermined {
+                            code: UndeterminedCode::ApplicabilityConditionNotMet,
+                            limit_info: None,
+                            detail: msg,
+                            missing_slots: BTreeSet::new(),
+                            locations: acc.locs.clone(),
+                        });
+                    }
+                }
             }
-            let sb = specialize_fixed_value_expr(body, env, acc, control, depth + 1)?;
+            // 非固定 let 束縛が外側の同名 fixed_locals をシャドーするため、body 走査中は明示的に除去して復元する
+            acc.fixed_locals.remove(name);
+            let sb = specialize_fixed_value_expr(body, env, acc, control, depth + 1);
+            acc.fixed_locals = saved;
+            let sb = sb?;
             Ok(wrap(TypedExprKind::Let {
                 name: name.clone(),
                 value: Box::new(sv),
