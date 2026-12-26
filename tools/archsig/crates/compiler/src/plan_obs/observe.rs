@@ -66,11 +66,15 @@ pub(crate) fn try_run_plan_obs_from_interp_handle(
         .map(str::to_owned);
 
     let Some(interp_id) = interp_from_handle else {
-        if !req.observations.is_empty() || req.goal.is_some() || req.adaptive {
+        if !req.observations.is_empty()
+            || req.goal.is_some()
+            || req.adaptive
+            || !req.exposes.is_empty()
+        {
             return Err(IrError::usage(
                 "invalid_handle_for_observe",
                 format!(
-                    "handle `{}` is not an interpretation `plan-obs` handle and cannot be narrowed with `--observe`, `--goal`, or `--adaptive`",
+                    "handle `{}` is not an interpretation `plan-obs` handle and cannot be narrowed with `--observe`, `--goal`, `--adaptive`, or `--expose`",
                     href.handle
                 ),
             ));
@@ -1490,10 +1494,10 @@ fn resolve_observe_key<'a>(
                 ),
             )));
         }
-        reject_guarded_expose_for_observe(ex)?;
         let sid =
             resolve_unique_matching_subject(snap, ex.params.first().map(|(_, t)| t), &ex.qname)
                 .map_err(GoalEvalStop::Fatal)?;
+        reject_guarded_expose_for_observe(ex)?;
         let ty = expose_reads_type(ex);
         return Ok((
             GoalCondition {

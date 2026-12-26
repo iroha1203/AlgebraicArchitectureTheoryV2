@@ -1269,6 +1269,39 @@ archmap ScalarChM using ScalarChS {
             est.stdout
         );
         assert_eq!(parse_env(&est)?.verdict, Verdict::Established);
+
+        // R3 M1 + m3: scalar unary view/expose on --check-fibers --goal MUST exit 64 (no type confusion!)
+        let law_scalar_obs = format!(
+            "{law}\nlaw ScalarObsL using ScalarChS {{\n  view bogus_scalar_v(n: Z): Z = 0;\n  expose bogus_scalar_ex(n: Z) {{ reads 0; }}\n}}\n"
+        );
+        ws.write("laws/l.law", &law_scalar_obs)?;
+        for bad_obs in ["bogus_scalar_v", "bogus_scalar_ex"] {
+            let out = cli(
+                &ws,
+                &[
+                    "plan-obs",
+                    "--check-fibers",
+                    "--snapshot",
+                    "s_multi",
+                    "--expose",
+                    bad_obs,
+                    "--target",
+                    "ok_a",
+                    "--goal",
+                    "detect",
+                ],
+            );
+            assert_eq!(
+                out.exit_code, 64,
+                "R3 M1: scalar unary observer `{bad_obs}` must exit 64, got: {}",
+                out.stdout
+            );
+            assert!(
+                out.stdout.contains("invalid_observer_arity"),
+                "expected invalid_observer_arity for `{bad_obs}`, got: {}",
+                out.stdout
+            );
+        }
     }
 
     // 3. m3(3): Refuted Hankel trace with --predict must NOT emit hankel_predictions

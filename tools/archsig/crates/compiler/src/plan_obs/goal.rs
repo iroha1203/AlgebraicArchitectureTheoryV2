@@ -355,12 +355,14 @@ pub(crate) fn eval_condition_on_candidate(
                         view.qname
                     ))
                 })?;
-            let Some((pname, _)) = view.params.first() else {
+            if view.params.len() != 1 {
                 return Err(EvalError::invalid(format!(
-                    "view `{}` must take 1 entity parameter",
-                    view.qname
+                    "view `{}` must take 1 entity parameter (got {})",
+                    view.qname,
+                    view.params.len()
                 )));
-            };
+            }
+            let (pname, _) = &view.params[0];
             let env = BTreeMap::from([(
                 pname.clone(),
                 EvalVal::Known(IrValue::SubjectRef {
@@ -401,12 +403,14 @@ pub(crate) fn eval_condition_on_candidate(
                         expose.qname
                     ))
                 })?;
-            let Some((pname, _)) = expose.params.first() else {
+            if expose.params.len() != 1 {
                 return Err(EvalError::invalid(format!(
-                    "expose `{}` must take 1 entity parameter",
-                    expose.qname
+                    "expose `{}` must take 1 entity parameter (got {})",
+                    expose.qname,
+                    expose.params.len()
                 )));
-            };
+            }
+            let (pname, _) = &expose.params[0];
             let env = BTreeMap::from([(
                 pname.clone(),
                 EvalVal::Known(IrValue::SubjectRef {
@@ -1453,24 +1457,28 @@ pub(crate) fn run_plan_obs_check_fibers_with_goal(
                         },
                     );
                 }
-                if let Some(obs_tq) = ex
+                let Some(obs_tq) = ex
                     .params
                     .first()
                     .and_then(|(_, t)| resolve_entity_type_name(t))
-                {
-                    if let Some(ref cur) = target_tq {
-                        if !type_qname_matches(obs_tq, cur) {
-                            return Err(IrError::usage(
-                                "observer_type_mismatch",
-                                format!(
-                                    "observer `{}` parameter type `{obs_tq}` does not match `{cur}`",
-                                    ex.qname
-                                ),
-                            ));
-                        }
-                    } else {
-                        target_tq = Some(obs_tq.to_owned());
+                else {
+                    return Err(IrError::usage(
+                        "invalid_observer_arity",
+                        format!("observer `{}` parameter must be an entity type", ex.qname),
+                    ));
+                };
+                if let Some(ref cur) = target_tq {
+                    if !type_qname_matches(obs_tq, cur) {
+                        return Err(IrError::usage(
+                            "observer_type_mismatch",
+                            format!(
+                                "observer `{}` parameter type `{obs_tq}` does not match `{cur}`",
+                                ex.qname
+                            ),
+                        ));
                     }
+                } else {
+                    target_tq = Some(obs_tq.to_owned());
                 }
                 GoalCondition {
                     name: ex.qname.clone(),
@@ -1490,24 +1498,28 @@ pub(crate) fn run_plan_obs_check_fibers_with_goal(
                         format!("observer `{}` must take 1 entity parameter", v.qname),
                     ));
                 }
-                if let Some(obs_tq) = v
+                let Some(obs_tq) = v
                     .params
                     .first()
                     .and_then(|(_, t)| resolve_entity_type_name(t))
-                {
-                    if let Some(ref cur) = target_tq {
-                        if !type_qname_matches(obs_tq, cur) {
-                            return Err(IrError::usage(
-                                "observer_type_mismatch",
-                                format!(
-                                    "observer `{}` parameter type `{obs_tq}` does not match `{cur}`",
-                                    v.qname
-                                ),
-                            ));
-                        }
-                    } else {
-                        target_tq = Some(obs_tq.to_owned());
+                else {
+                    return Err(IrError::usage(
+                        "invalid_observer_arity",
+                        format!("observer `{}` parameter must be an entity type", v.qname),
+                    ));
+                };
+                if let Some(ref cur) = target_tq {
+                    if !type_qname_matches(obs_tq, cur) {
+                        return Err(IrError::usage(
+                            "observer_type_mismatch",
+                            format!(
+                                "observer `{}` parameter type `{obs_tq}` does not match `{cur}`",
+                                v.qname
+                            ),
+                        ));
                     }
+                } else {
+                    target_tq = Some(obs_tq.to_owned());
                 }
                 GoalCondition {
                     name: v.qname.clone(),
