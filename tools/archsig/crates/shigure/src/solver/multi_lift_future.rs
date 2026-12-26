@@ -293,6 +293,103 @@ where
         let rank_jz = n_int - torsor_dim;
         let coker_jz_dim = r.saturating_sub(rank_jz);
 
+        // 命題 4.9: 可動方向の像 im(J_z)、余核基底 ker(J_z^T)、および持ち上げ可能要求方向空間 ker(W_coker * J_t)
+        let mut j_z_t: Vec<Vec<C>> = vec![vec![zero_c.zero_like(); r]; n_int];
+        for (ri, row) in j_z.iter().enumerate() {
+            for (ci, val) in row.iter().enumerate() {
+                j_z_t[ci][ri] = val.clone();
+            }
+        }
+        let zero_n_int = vec![zero_c.zero_like(); n_int];
+        let coker_basis_raw: Vec<Vec<C>> = if r == 0 {
+            Vec::new()
+        } else {
+            match solve_affine_field(&j_z_t, &zero_n_int, r, zero_c).map_err(map_algebra_err)? {
+                AffineSolutionField::Consistent {
+                    kernel_basis,
+                    verified,
+                    ..
+                } => {
+                    if !verified {
+                        all_verified = false;
+                    }
+                    kernel_basis
+                }
+                AffineSolutionField::Inconsistent { .. } => {
+                    all_verified = false;
+                    Vec::new()
+                }
+            }
+        };
+        let movable_image_basis_raw: Vec<Vec<C>> = if r == 0 || n_int == 0 {
+            Vec::new()
+        } else {
+            let (u_t, _, piv_t) =
+                crate::algebra::ariadne::rref_with_row_ops(&j_z_t, r, zero_c, limits)
+                    .map_err(map_algebra_err)?;
+            u_t.into_iter().take(piv_t.len()).collect()
+        };
+        // 独立検算: coker_basis ⊥ movable_image_basis かつ次元一致
+        if coker_basis_raw.len() != coker_jz_dim || movable_image_basis_raw.len() != rank_jz {
+            all_verified = false;
+        }
+        for cb in &coker_basis_raw {
+            for imb in &movable_image_basis_raw {
+                let mut dot = zero_c.zero_like();
+                for (a, b) in cb.iter().zip(imb) {
+                    dot = dot.add_ref(&a.mul_ref(b));
+                }
+                if !dot.coeff_is_zero() {
+                    all_verified = false;
+                }
+            }
+        }
+        let liftable_req_dir_basis_raw: Vec<Vec<C>> = if n_req == 0 {
+            Vec::new()
+        } else if coker_basis_raw.is_empty() {
+            let one_c = zero_c.one_like();
+            (0..n_req)
+                .map(|idx| {
+                    let mut e = vec![zero_c.zero_like(); n_req];
+                    e[idx] = one_c.clone();
+                    e
+                })
+                .collect()
+        } else {
+            let mut m_obs: Vec<Vec<C>> = Vec::with_capacity(coker_basis_raw.len());
+            for cb in &coker_basis_raw {
+                let mut row = vec![zero_c.zero_like(); n_req];
+                for (ri, cb_i) in cb.iter().enumerate() {
+                    if cb_i.coeff_is_zero() {
+                        continue;
+                    }
+                    for (qi, jt_iq) in j_t[ri].iter().enumerate() {
+                        if !jt_iq.coeff_is_zero() {
+                            row[qi] = row[qi].add_ref(&cb_i.mul_ref(jt_iq));
+                        }
+                    }
+                }
+                m_obs.push(row);
+            }
+            let zero_coker = vec![zero_c.zero_like(); m_obs.len()];
+            match solve_affine_field(&m_obs, &zero_coker, n_req, zero_c).map_err(map_algebra_err)? {
+                AffineSolutionField::Consistent {
+                    kernel_basis,
+                    verified,
+                    ..
+                } => {
+                    if !verified {
+                        all_verified = false;
+                    }
+                    kernel_basis
+                }
+                AffineSolutionField::Inconsistent { .. } => {
+                    all_verified = false;
+                    Vec::new()
+                }
+            }
+        };
+
         let mut requirement_lifts = Vec::with_capacity(req_vecs.len());
         if base_point_valid {
             for (req_id, tau) in &req_vecs {
@@ -521,6 +618,11 @@ where
             }
         }
 
+        let fmt_mat = |m: &[Vec<C>]| -> Vec<Vec<String>> {
+            m.iter()
+                .map(|row| row.iter().map(ToString::to_string).collect())
+                .collect()
+        };
         candidate_entries.push(FutureReqCandidateEntry {
             id: cand.id.clone(),
             base_point_valid,
@@ -528,10 +630,12 @@ where
             rank_jz,
             torsor_dim,
             coker_jz_dim,
-            ker_jz_basis: ker_jz_basis
-                .iter()
-                .map(|row| row.iter().map(ToString::to_string).collect())
-                .collect(),
+            ker_jz_basis: fmt_mat(&ker_jz_basis),
+            coker_basis: fmt_mat(&coker_basis_raw),
+            movable_image_basis: fmt_mat(&movable_image_basis_raw),
+            liftable_req_dir_basis: fmt_mat(&liftable_req_dir_basis_raw),
+            j_t: fmt_mat(&j_t),
+            j_z: fmt_mat(&j_z),
             requirement_lifts,
             relative_dim_s,
             total_minors_checked: minor_combos.len(),
@@ -541,7 +645,11 @@ where
         });
     }
 
+    let is_linear = polys.iter().all(Poly::is_affine);
     Ok(FutureReqDetail {
+        req_vars: spec.req_vars.clone(),
+        internal_vars: spec.internal_vars.clone(),
+        is_linear,
         base_ring_contrast: spec.base_ring_contrast.clone(),
         smooth_chart_applicability_note: "an invertible r x r Jacobian minor implies smooth liftability only on charts with independent free variables over the base ring; Fitting ideal invertibility alone (e.g., B=Z -> A=Fp) must not be conflated with general smoothness.".to_owned(),
         candidates: candidate_entries,

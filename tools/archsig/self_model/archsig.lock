@@ -15,8 +15,8 @@ lock version 1 {
   }
 
   source "crates/cli/src/cmd_compute.rs" {
-    digest "sha256:9ac8695d7866219d3e1c82577b67eadcfd7220a8fe86a155afb54a80f289bf35";
-    bytes 21846;
+    digest "sha256:24fed733fc965b8aa7c9157f9c9c4497f9aa226624351b1eb422f475a9afe9f5";
+    bytes 22313;
     anchor "54-84" byte_span 2209..3136 excerpt_digest "sha256:644d2f7ecc5d761b202838040cbcdb497ba6c262eafb8bc2650a2c24f45e4e69";
   }
 
@@ -41,9 +41,9 @@ lock version 1 {
   }
 
   source "crates/cli/src/spec.rs" {
-    digest "sha256:d483b96e4da94ca22fd31e25bf21799b0fa552845889b31c6cc1b446f9a48560";
-    bytes 25046;
-    anchor "189-622" byte_span 4748..23024 excerpt_digest "sha256:6abf28b0f174f3e1d5d273e8195583c49f6c1ce7fa2496382315d42ccdea9d5f";
+    digest "sha256:34d6cfc5fd2ef29292763f1caab46bd893574298950a81278493c74dd56d39d8";
+    bytes 25440;
+    anchor "189-629" byte_span 4748..23418 excerpt_digest "sha256:eb1213713efa88ba80e8370c08879ad1d3ef0867991dcb894d5bf4bc84b4a8f2";
   }
 
   source "crates/common/Cargo.toml" {
@@ -65,9 +65,9 @@ lock version 1 {
   }
 
   source "crates/compiler/src/lib.rs" {
-    digest "sha256:0d2025eea74c955d50b3a10a331eda17e35fbe2f0e9ede4235477dfb1ad27169";
-    bytes 1953;
-    anchor "1-42" byte_span 0..1586 excerpt_digest "sha256:db09cdc9cdccf9f33bb658a3f2c075704b4a9dbe8ab5696530e420335a83a52c";
+    digest "sha256:5b6abc469c3cf47f8d95718f41771cc701cd7ee6431c6601886dd573f26bc563";
+    bytes 2014;
+    anchor "1-42" byte_span 0..1605 excerpt_digest "sha256:e96b09456ff8e4846513d5a7286a4ee94ad381f199aca6ad8bcc7fb9a129921a";
   }
 
   source "crates/eval/Cargo.toml" {

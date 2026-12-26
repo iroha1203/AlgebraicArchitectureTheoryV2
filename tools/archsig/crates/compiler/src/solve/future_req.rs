@@ -372,6 +372,21 @@ pub fn run_solve_future_req(
     {
         let wire = fr.to_json();
         certs.insert("future_req".to_owned(), wire);
+        if let Some(reuse_w) = crate::solve::reuse::build_future_req_reusable_structure(
+            ctx,
+            snap_id,
+            ch,
+            freq_inv,
+            &base_invs,
+            &comp_invs,
+            &req_vars,
+            &internal_vars,
+            &domain,
+            fr.is_linear,
+            req,
+        ) {
+            certs.insert("reusable_future_req".to_owned(), reuse_w);
+        }
         for (ci, c) in fr.candidates.iter().enumerate() {
             let all_lift = c.requirement_lifts.iter().all(|r| r.liftable);
             let lost_count: usize = c

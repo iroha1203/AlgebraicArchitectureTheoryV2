@@ -228,6 +228,9 @@ pub struct VerifyOpts {
 #[derive(Clone, Debug, Default)]
 pub struct SolveOpts {
     pub change: Option<String>,
+    pub from_handle: Option<String>,
+    pub allow_scope: Option<Vec<String>>,
+    pub freeze_slots: Vec<String>,
     pub snapshot: Option<String>,
     pub law_module: Option<String>,
     pub targets: Vec<String>,
@@ -1165,6 +1168,24 @@ fn build_solve_opts(args: &[String]) -> IrResult<SolveOpts> {
     for (k, v) in parsed.flags {
         match k {
             "--change" => out.change = Some(v.into_string()),
+            "--from" => out.from_handle = Some(v.into_string()),
+            "--allow-scope" => {
+                let raw = v.as_str().trim();
+                let list = out.allow_scope.get_or_insert_with(Vec::new);
+                if !raw.is_empty() && raw != "none" {
+                    push_csv(list, raw);
+                }
+            }
+            "--freeze" => {
+                let raw = v.as_str().trim();
+                if raw.is_empty() {
+                    return Err(IrError::usage(
+                        "invalid_flag_value",
+                        "`--freeze` requires at least one slot or variable name",
+                    ));
+                }
+                push_csv(&mut out.freeze_slots, raw);
+            }
             "--snapshot" => out.snapshot = Some(v.into_string()),
             "--law-module" => out.law_module = Some(v.into_string()),
             "--target" => push_csv(&mut out.targets, v.as_str()),
@@ -1201,10 +1222,29 @@ fn build_solve_opts(args: &[String]) -> IrResult<SolveOpts> {
             _ => unreachable!(),
         }
     }
-    if out.change.is_none() {
+    if out.change.is_none() && out.from_handle.is_none() {
         return Err(IrError::usage(
             "missing_change",
-            "`archsig solve` requires `--change <ChangeQName>`",
+            "`archsig solve` requires `--change <ChangeQName>` (or `--from <handle>`)",
+        ));
+    }
+    if (out.allow_scope.is_some() || !out.freeze_slots.is_empty()) && out.from_handle.is_none() {
+        return Err(IrError::usage(
+            "missing_flag",
+            "`--allow-scope` and `--freeze` on `archsig solve` require `--from <handle>`",
+        ));
+    }
+    if out.allow_scope.is_some() && !out.freeze_slots.is_empty() {
+        return Err(IrError::usage(
+            "conflicting_flags",
+            "`archsig solve` cannot combine `--allow-scope` with `--freeze`",
+        ));
+    }
+    if out.from_handle.is_some() && (out.diagnose || out.rational_relax || !out.why_not.is_empty())
+    {
+        return Err(IrError::usage(
+            "conflicting_flags",
+            "`archsig solve --from` cannot combine with `--diagnose`, `--rational-relax`, or `--why-not`",
         ));
     }
     if !out.why_not.is_empty()
@@ -1251,10 +1291,13 @@ fn build_solve_opts(args: &[String]) -> IrResult<SolveOpts> {
             "`archsig solve` cannot combine `--optimize` with `--rational-relax`",
         ));
     }
-    if out.future_req.is_none() && (!out.req_dirs.is_empty() || !out.compare_laws.is_empty()) {
+    if out.future_req.is_none()
+        && out.from_handle.is_none()
+        && (!out.req_dirs.is_empty() || !out.compare_laws.is_empty())
+    {
         return Err(IrError::usage(
             "conflicting_flags",
-            "`--req-dir` and `--compare-law` on `archsig solve` require `--future-req`",
+            "`--req-dir` and `--compare-law` on `archsig solve` require `--future-req` (or `--from <handle>`)",
         ));
     }
     Ok(out)

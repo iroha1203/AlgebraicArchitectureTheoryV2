@@ -24,6 +24,7 @@ pub(crate) mod optimize_lower;
 pub(crate) mod optimize_math;
 pub(crate) mod optimize_verify;
 pub(crate) mod restore;
+pub(crate) mod reuse;
 pub(crate) mod syzygy_diag;
 pub(crate) mod tor1_diag;
 pub(crate) mod tower_diag;
@@ -101,6 +102,9 @@ impl Default for SolveMode {
 #[derive(Clone, Debug, Default)]
 pub struct SolveRequestInput {
     pub change: String,
+    pub from_handle: Option<String>,
+    pub allow_scope: Option<Vec<String>>,
+    pub freeze_slots: Vec<String>,
     pub snapshot: Option<String>,
     pub law_module: Option<String>,
     pub targets: Vec<String>,
@@ -119,6 +123,9 @@ pub struct SolveRequestInput {
 #[derive(Clone, Debug, Default)]
 pub struct SolveRequest {
     pub change: String,
+    pub from_handle: Option<String>,
+    pub allow_scope: Option<Vec<String>>,
+    pub freeze_slots: Vec<String>,
     pub snapshot: Option<String>,
     pub law_module: Option<String>,
     pub targets: Vec<String>,
@@ -130,6 +137,28 @@ impl TryFrom<SolveRequestInput> for SolveRequest {
     type Error = IrError;
 
     fn try_from(input: SolveRequestInput) -> Result<Self, Self::Error> {
+        if (input.allow_scope.is_some() || !input.freeze_slots.is_empty())
+            && input.from_handle.is_none()
+        {
+            return Err(IrError::usage(
+                "missing_flag",
+                "`--allow-scope` and `--freeze` require `--from <handle>`",
+            ));
+        }
+        if input.allow_scope.is_some() && !input.freeze_slots.is_empty() {
+            return Err(IrError::usage(
+                "conflicting_flags",
+                "cannot combine `--allow-scope` and `--freeze`",
+            ));
+        }
+        if input.from_handle.is_some()
+            && (input.diagnose || input.rational_relax || !input.why_not.is_empty())
+        {
+            return Err(IrError::usage(
+                "conflicting_flags",
+                "`--from` cannot be combined with `--diagnose`, `--rational-relax`, or `--why-not`",
+            ));
+        }
         if !input.why_not.is_empty()
             && (input.diagnose
                 || !input.optimize.is_empty()
@@ -160,11 +189,12 @@ impl TryFrom<SolveRequestInput> for SolveRequest {
             ));
         }
         if input.future_req.is_none()
+            && input.from_handle.is_none()
             && (!input.req_dirs.is_empty() || !input.compare_laws.is_empty())
         {
             return Err(IrError::usage(
                 "missing_flag",
-                "`--req-dir` and `--compare-law` require `--future-req`",
+                "`--req-dir` and `--compare-law` require `--future-req` (or `--from <handle>`)",
             ));
         }
         let mode = if !input.why_not.is_empty() {
@@ -174,6 +204,14 @@ impl TryFrom<SolveRequestInput> for SolveRequest {
         } else if let Some(target) = input.future_req {
             SolveMode::FutureReq {
                 target,
+                req_dirs: input.req_dirs,
+                compare_laws: input.compare_laws,
+            }
+        } else if input.from_handle.is_some()
+            && (!input.req_dirs.is_empty() || !input.compare_laws.is_empty())
+        {
+            SolveMode::FutureReq {
+                target: String::new(),
                 req_dirs: input.req_dirs,
                 compare_laws: input.compare_laws,
             }
@@ -191,6 +229,9 @@ impl TryFrom<SolveRequestInput> for SolveRequest {
         };
         let req = Self {
             change: input.change,
+            from_handle: input.from_handle,
+            allow_scope: input.allow_scope,
+            freeze_slots: input.freeze_slots,
             snapshot: input.snapshot,
             law_module: input.law_module,
             targets: input.targets,
@@ -326,6 +367,27 @@ impl SolveRequest {
         if let Some(lm) = &self.law_module {
             pairs.push(("law_module", WireJson::Str(lm.clone())));
         }
+        if let Some(fh) = &self.from_handle {
+            pairs.push(("from_handle", WireJson::Str(fh.clone())));
+        }
+        if let Some(al) = &self.allow_scope {
+            pairs.push((
+                "allow_scope",
+                WireJson::Arr(al.iter().cloned().map(WireJson::Str).collect()),
+            ));
+        }
+        if !self.freeze_slots.is_empty() {
+            pairs.push((
+                "freeze_slots",
+                WireJson::Arr(
+                    self.freeze_slots
+                        .iter()
+                        .cloned()
+                        .map(WireJson::Str)
+                        .collect(),
+                ),
+            ));
+        }
         if !why_not.is_empty() {
             pairs.push((
                 "why_not",
@@ -352,6 +414,17 @@ pub fn compile_and_run_solve(
 }
 
 fn compile_and_run_solve_inner(
+    ctx: &CompileCtx<'_>,
+    req: &SolveRequest,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    validate_solve_flags(req)?;
+    if req.from_handle.is_some() {
+        return reuse::run_solve_from_handle(ctx, req);
+    }
+    compile_and_run_solve_no_reuse(ctx, req)
+}
+
+pub(crate) fn compile_and_run_solve_no_reuse(
     ctx: &CompileCtx<'_>,
     req: &SolveRequest,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
@@ -413,10 +486,22 @@ fn compile_and_run_solve_inner(
 }
 
 fn validate_solve_flags(req: &SolveRequest) -> IrResult<()> {
-    if req.change.trim().is_empty() {
+    if req.change.trim().is_empty() && req.from_handle.is_none() {
         return Err(IrError::usage(
             "missing_flag",
-            "`solve` requires `--change <name>`",
+            "`solve` requires `--change <name>` (or `--from <handle>`)",
+        ));
+    }
+    if (req.allow_scope.is_some() || !req.freeze_slots.is_empty()) && req.from_handle.is_none() {
+        return Err(IrError::usage(
+            "missing_flag",
+            "`--allow-scope` and `--freeze` require `--from <handle>`",
+        ));
+    }
+    if req.allow_scope.is_some() && !req.freeze_slots.is_empty() {
+        return Err(IrError::usage(
+            "conflicting_flags",
+            "cannot combine `--allow-scope` and `--freeze`",
         ));
     }
     if req.max_candidates() == Some(0) {

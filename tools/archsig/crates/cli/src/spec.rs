@@ -338,7 +338,7 @@ pub(crate) const COMMAND_SPECS: &[CommandSpec] = &[
     },
     CommandSpec {
         name: "solve",
-        usage: "archsig solve --change DECL [--snapshot ID] [--law-module MOD] [--diagnose] [--optimize ...] [--future-req DECL] [--why-not SUBJ.FIELD=VAL] [--rational-relax]",
+        usage: "archsig solve (--change DECL | --from HANDLE) [--snapshot ID] [--law-module MOD] [--diagnose] [--optimize ...] [--future-req DECL] [--allow-scope SLOTS | --freeze SLOTS] [--why-not SUBJ.FIELD=VAL] [--rational-relax]",
         modes: &[
             (
                 "default",
@@ -353,12 +353,19 @@ pub(crate) const COMMAND_SPECS: &[CommandSpec] = &[
                 "--change DECL --future-req DECL [--req-dir P=V]... [--compare-law MOD]... [--snapshot ID] [--law-module MOD] [--target DECL]...",
             ),
             (
+                "reuse",
+                "--from HANDLE [--allow-scope SLOTS | --freeze SLOTS | --change DECL] [--req-dir P=V]... [--snapshot ID] [--law-module MOD]",
+            ),
+            (
                 "why-not",
                 "--change DECL --why-not SUBJ.FIELD=VAL [--why-not ...] [--snapshot ID] [--law-module MOD] [--target DECL]... [--bind ...]",
             ),
         ],
         flags: &[
             FlagSpec::value_flag("--change"),
+            FlagSpec::value_flag("--from"),
+            FlagSpec::value_flag("--allow-scope"),
+            FlagSpec::value_flag("--freeze"),
             FlagSpec::value_flag("--snapshot"),
             FlagSpec::value_flag("--law-module"),
             FlagSpec::aliases("--target", &["--target", "--targets"]),

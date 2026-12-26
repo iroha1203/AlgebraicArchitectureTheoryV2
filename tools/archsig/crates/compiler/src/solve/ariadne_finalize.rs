@@ -91,7 +91,19 @@ pub(super) fn finish_dual_scope_classification<C: AriadneCoeff>(
         Err(env_ev) => return Ok(env_ev),
     };
 
-    let cert_json = ariadne_cert_json(prep, tree_res, Some(&cls));
+    let mut cert_json = ariadne_cert_json(prep, tree_res, Some(&cls));
+    if let WireJson::Obj(ref mut a_obj) = cert_json
+        && let Some(reuse_w) = crate::solve::reuse::build_ariadne_reusable_structure(
+            dctx.ctx,
+            dctx.prob,
+            prep,
+            dctx.req,
+            dctx.var_order,
+            zero,
+        )
+    {
+        a_obj.insert("reusable_scope_structure".to_owned(), reuse_w);
+    }
     let mut certs = BTreeMap::new();
     certs.insert("ariadne".to_owned(), cert_json);
 

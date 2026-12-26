@@ -10,8 +10,8 @@ use crate::shigure_bridge::CompileCtx;
 use crate::solve::SolveRequest;
 use crate::solve::algebraic_finalize::DomainDispatchCtx;
 use crate::solve::ariadne_cache::{
-    AriadneCacheCtx, AriadneCacheError, AriadneCoeff, SubgraphCacheStats, eliminate_leaf_cached,
-    synthesize_merge_cached,
+    AriadneCacheCtx, AriadneCacheError, AriadneCoeff, SubgraphCacheStats, build_merge_tree_cached,
+    eliminate_leaf_cached, synthesize_merge_cached,
 };
 use crate::solve::ariadne_finalize::{
     finish_dual_scope_classification, finish_plain_ariadne_solve, handle_diag_eval_error,
@@ -22,11 +22,48 @@ use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{BackendKind, EvidenceDoc, IrChange, IrResult, ResponseEnvelope, WireJson};
 use archsig_shigure::algebra::ariadne::{
     AriadneLocalSummary, AriadneMergeNode, AriadnePatchInput, AriadneTreeResult,
-    build_ariadne_merge_tree, partition_patch_vars,
+    eliminate_local_patch, partition_patch_vars,
 };
 use archsig_shigure::algebra::poly::{AlgebraError, Poly, VarOrder};
 use archsig_shigure::algebra::scalar::{FpElem, Rat, RingCoeff};
 use std::collections::{BTreeMap, BTreeSet};
+
+/// 局所消去 vs 全体消去の決定論的自動切替戦略（入力構造のみに依存し `--no-cache` バイト一致を厳守）。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EliminationStrategy {
+    LocalTree,
+    GlobalDirect,
+}
+
+/// パッチ数・内部変数数・構造的キャッシュ再利用見込みに基づき局所消去と全体消去を自動選択する。
+///
+/// 注意: ディスク上のキャッシュ有無や `no_cache` フラグは一切参照しない。これにより
+/// キャッシュ有無での戦略一致と出力封筒・証跡の `--no-cache` バイト完全一致を厳守する。
+pub fn select_elimination_strategy(
+    patch_count: usize,
+    total_internal: usize,
+    total_vars: usize,
+    total_eqs: usize,
+    has_candidates: bool,
+) -> EliminationStrategy {
+    if patch_count < 2 || total_internal == 0 {
+        return EliminationStrategy::GlobalDirect;
+    }
+    // 1 パッチ変更時の構造的キャッシュ命中見込み率（%）: (P - 1) / P
+    let reuse_potential_pct = ((patch_count - 1) * 100) / patch_count;
+    // 局所内部変数が全体の 20% 未満の密結合系では分割消去・木合成の利得が小さいため全体消去を選ぶ。
+    if total_vars > 0 && total_internal.saturating_mul(5) < total_vars {
+        return EliminationStrategy::GlobalDirect;
+    }
+    if has_candidates {
+        return EliminationStrategy::LocalTree;
+    }
+    // 通常 `solve`: 再利用見込み 50% 以下かつ小規模（2 パッチ以下・16 式以下）は全体消去が高速。
+    if reuse_potential_pct <= 50 && total_eqs <= 16 && total_vars <= 24 {
+        return EliminationStrategy::GlobalDirect;
+    }
+    EliminationStrategy::LocalTree
+}
 
 /// 候補辺変数 $y_e = w_e - v_0$ と元探索変数 $x_r = \alpha y_e + \beta$ の対応。
 #[derive(Clone, Debug)]
@@ -80,19 +117,43 @@ pub(crate) fn try_ariadne_solve<C: AriadneCoeff>(
     let cand_set: BTreeSet<usize> = prep.candidate_vars.iter().copied().collect();
     let parts = partition_patch_vars(&prep.patches, &cand_set);
     let total_internal: usize = parts.iter().map(|(x, _)| x.len()).sum();
+    let total_eqs: usize = prep.patches.iter().map(|p| p.equations.len()).sum();
+    let has_candidates = !prep.candidate_vars.is_empty();
     if prep.patches.len() < 2 || total_internal == 0 {
         return Ok(None);
     }
 
+    let strategy = select_elimination_strategy(
+        prep.patches.len(),
+        total_internal,
+        num_vars,
+        total_eqs,
+        has_candidates,
+    );
+
+    if strategy == EliminationStrategy::GlobalDirect && !has_candidates {
+        return Ok(None);
+    }
+
     let mut stats = SubgraphCacheStats::default();
-    let tree_res = match run_ariadne_cached(dctx, || {
-        run_cached_tree(ctx, &prep, &parts, &cand_set, zero, &limits, &mut stats)
-    })? {
-        Ok(tr) => tr,
-        Err(early) => return Ok(Some((early.0, early.1, stats))),
+    let tree_res = match strategy {
+        EliminationStrategy::LocalTree => match run_ariadne_cached(dctx, || {
+            run_cached_tree(ctx, &prep, &parts, &cand_set, zero, &limits, &mut stats)
+        })? {
+            Ok(tr) => tr,
+            Err(early) => return Ok(Some((early.0, early.1, stats))),
+        },
+        EliminationStrategy::GlobalDirect => {
+            match run_ariadne_alg(dctx, || {
+                run_global_direct_elimination(&prep, &cand_set, zero, &limits)
+            })? {
+                Ok(tr) => tr,
+                Err(early) => return Ok(Some((early.0, early.1, stats))),
+            }
+        }
     };
 
-    if !prep.candidate_vars.is_empty() {
+    if has_candidates {
         let out = finish_dual_scope_classification(
             dctx,
             &prep,
@@ -290,6 +351,11 @@ fn prepare_ariadne_problem<C: AriadneCoeff>(
 ) -> Result<Option<PreparedAriadne<C>>, AlgebraError> {
     let n = var_order.len();
     let var_names = var_order.vars().to_vec();
+    let var_index: BTreeMap<&str, usize> = var_names
+        .iter()
+        .enumerate()
+        .map(|(i, s)| (s.as_str(), i))
+        .collect();
     let Some((mut mat, mut rhs)) = archsig_shigure::algebra::poly::try_affine_rows(eqs, n) else {
         return Ok(None);
     };
@@ -310,7 +376,7 @@ fn prepare_ariadne_problem<C: AriadneCoeff>(
         };
         if vars.len() == 1
             && let Some(vn) = vars.iter().next()
-            && let Some(vi) = var_names.iter().position(|x| x == vn)
+            && let Some(&vi) = var_index.get(vn.as_str())
         {
             var_slot_map.entry(vi).or_default().push(si);
             match zero.poly_from_expr(
@@ -384,7 +450,7 @@ fn prepare_ariadne_problem<C: AriadneCoeff>(
         }
     }
 
-    let patches = build_closed_patch_cover(ctx, prob, &mat, &rhs, &candidate_set, &var_names, zero);
+    let patches = build_closed_patch_cover(ctx, prob, &mat, &rhs, &candidate_set, &var_index, zero);
     if patches.len() < 2 {
         return Ok(None);
     }
@@ -403,7 +469,7 @@ fn build_closed_patch_cover<C: AriadneCoeff>(
     mat: &[Vec<C>],
     rhs: &[C],
     candidate_set: &BTreeSet<usize>,
-    var_names: &[String],
+    var_index: &BTreeMap<&str, usize>,
     _zero: &C,
 ) -> Vec<AriadnePatchInput<C>> {
     let snap = &ctx.ir.object_model.snapshots[&prob.snapshot_id];
@@ -417,7 +483,7 @@ fn build_closed_patch_cover<C: AriadneCoeff>(
             .get(&slot.subject_id)
             .map_or_else(String::new, |s| s.type_qname.clone());
         for vn in acc {
-            if let Some(vi) = var_names.iter().position(|x| x == &vn) {
+            if let Some(&vi) = var_index.get(vn.as_str()) {
                 var_subject
                     .entry(vi)
                     .or_insert_with(|| slot.subject_id.clone());
@@ -430,26 +496,31 @@ fn build_closed_patch_cover<C: AriadneCoeff>(
 
     let cech = &ctx.ir.visibility_cover.cech_cover;
     if !cech.auto_generated && cech.patches.len() >= 2 {
+        let mut field_to_patches: BTreeMap<&(String, String), Vec<&String>> = BTreeMap::new();
+        for (pid, pfields) in &cech.patches {
+            for tf in pfields {
+                field_to_patches.entry(tf).or_default().push(pid);
+            }
+        }
         let mut by_expose: BTreeMap<String, Vec<usize>> = BTreeMap::new();
         let mut all_matched = true;
+        let mut patch_scores: BTreeMap<&String, usize> = BTreeMap::new();
         for (ei, row) in mat.iter().enumerate() {
-            let touched: Vec<usize> = row
-                .iter()
-                .enumerate()
-                .filter(|(_, c)| !c.coeff_is_zero())
-                .map(|(i, _)| i)
-                .collect();
+            patch_scores.clear();
+            for (vi, c) in row.iter().enumerate() {
+                if c.coeff_is_zero() || candidate_set.contains(&vi) {
+                    continue;
+                }
+                if let Some(tf) = var_type_field.get(&vi)
+                    && let Some(pids) = field_to_patches.get(tf)
+                {
+                    for &pid in pids {
+                        *patch_scores.entry(pid).or_insert(0) += 1;
+                    }
+                }
+            }
             let mut best: Option<(usize, &String)> = None;
-            for (pid, pfields) in &cech.patches {
-                let score = touched
-                    .iter()
-                    .filter(|vi| {
-                        !candidate_set.contains(vi)
-                            && var_type_field
-                                .get(vi)
-                                .is_some_and(|tf| pfields.contains(tf))
-                    })
-                    .count();
+            for (&pid, &score) in &patch_scores {
                 if score > 0 && best.is_none_or(|(bs, bp)| (score, bp) > (bs, pid)) {
                     best = Some((score, pid));
                 }
@@ -536,6 +607,66 @@ fn materialize_patches<C: RingCoeff>(
         .collect()
 }
 
+/// 全体単一パス消去（`EliminationStrategy::GlobalDirect` 用）。
+/// 全パッチ方程式を 1 つの系へ統合して非候補変数を一括消去し、同一の根系・復元切断を得る。
+fn run_global_direct_elimination<C: AriadneCoeff>(
+    prep: &PreparedAriadne<C>,
+    candidate_set: &BTreeSet<usize>,
+    zero: &C,
+    limits: &archsig_shigure::limits::ShigureLimits,
+) -> Result<AriadneTreeResult<C>, AlgebraError> {
+    let mut all_vars_set = BTreeSet::new();
+    for p in &prep.patches {
+        all_vars_set.extend(p.var_indices.iter().copied());
+    }
+    let all_vars: Vec<usize> = all_vars_set.into_iter().collect();
+    let var_pos: BTreeMap<usize, usize> =
+        all_vars.iter().enumerate().map(|(i, &v)| (v, i)).collect();
+    let mut internal_vars = Vec::new();
+    let mut public_vars = Vec::new();
+    for &v in &all_vars {
+        if candidate_set.contains(&v) {
+            public_vars.push(v);
+        } else {
+            internal_vars.push(v);
+        }
+    }
+    let total_eqs: usize = prep.patches.iter().map(|p| p.equations.len()).sum();
+    let mut combined_eqs = Vec::with_capacity(total_eqs);
+    for p in &prep.patches {
+        for (row, rhs) in &p.equations {
+            let mut mapped = vec![zero.zero_like(); all_vars.len()];
+            for (&gv, coeff) in p.var_indices.iter().zip(row) {
+                if !coeff.coeff_is_zero() {
+                    let pos = var_pos[&gv];
+                    mapped[pos] = mapped[pos].add_ref(coeff);
+                }
+            }
+            combined_eqs.push((mapped, rhs.clone()));
+        }
+    }
+    let merged_patch = AriadnePatchInput {
+        patch_id: "global_direct".to_owned(),
+        var_indices: all_vars,
+        equations: combined_eqs,
+    };
+    let summary = eliminate_local_patch(&merged_patch, &internal_vars, &public_vars, zero, limits)?;
+    let root_vars = summary.public_vars.clone();
+    let root_equations = summary.public_equations.clone();
+    let root_inconsistent = summary.public_inconsistent;
+    let root_inconsistency_cert = summary.inconsistency_cert.clone();
+    Ok(AriadneTreeResult {
+        tree: AriadneMergeNode::Leaf(0),
+        leaf_summaries: vec![summary],
+        merge_summaries: Vec::new(),
+        root_vars,
+        root_equations,
+        root_inconsistent,
+        root_inconsistency_cert,
+        tree_depth: 1,
+    })
+}
+
 fn run_cached_tree<C: AriadneCoeff>(
     ctx: &CompileCtx<'_>,
     prep: &PreparedAriadne<C>,
@@ -559,7 +690,7 @@ fn run_cached_tree<C: AriadneCoeff>(
         .iter()
         .map(|s| s.public_vars.clone())
         .collect();
-    let tree = build_ariadne_merge_tree(&pub_lists, candidate_set);
+    let tree = build_merge_tree_cached(&ac, &pub_lists, candidate_set, stats)?;
     let mut merge_summaries = Vec::new();
     let (root_summary, depth) =
         eval_merge_cached(&ac, &tree, &leaf_summaries, &mut merge_summaries, stats)?;

@@ -1203,6 +1203,7 @@ archmap TowerM using TowerS {
                 rational_relax: false,
                 max_candidates: None,
             },
+            ..SolveRequest::default()
         },
     )
     .unwrap();
@@ -1332,6 +1333,7 @@ archmap StrictTowerM using StrictTowerS {
                 rational_relax: false,
                 max_candidates: None,
             },
+            ..SolveRequest::default()
         },
     )
     .unwrap();
@@ -1356,6 +1358,7 @@ archmap StrictTowerM using StrictTowerS {
                 rational_relax: false,
                 max_candidates: None,
             },
+            ..SolveRequest::default()
         },
     )
     .unwrap();
