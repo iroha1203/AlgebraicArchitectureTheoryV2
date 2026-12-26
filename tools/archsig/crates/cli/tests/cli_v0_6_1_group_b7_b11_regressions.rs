@@ -2181,3 +2181,190 @@ archmap LetSelfM using LetSelfS {
 
     Ok(())
 }
+
+/// R5 敵対的監査の回帰テスト（M1: `--from-diff`/`--target` 時のオラクル不変条件分離、M2: `Ref<T>` 間接参照自己エイリアス、Minor 3: 行範囲付き `--changed`）。
+#[test]
+fn r5_audit_regressions_m1_m2() -> TRes {
+    // --- R5 M1: `--from-diff` / `--target` で未選択の必須不変条件違反が隠蔽されない ---
+    let ws_m1 = TempWs::new("r5_m1_oracle_separation")?;
+    ws_m1.write("src/status.rs", "pub fn status() -> i64 { 1 }\n")?;
+    ws_m1.write("src/balance.rs", "pub fn balance() -> i64 { 5 }\n")?;
+    ws_m1.setup_ws(
+        r#"
+schema BankS version 1 {
+  entity Account "account" {
+    status: Z "status";
+    balance: Z "balance";
+  }
+}
+"#,
+        r#"
+law BankL using BankS {
+  invariant required non_neg(a: Account) {
+    a.balance >= 0
+  }
+  invariant required status_ok(a: Account) {
+    a.status >= 0
+  }
+  operation drain(a: Account) when a.status == 1 {
+    a.balance' = a.balance - 10;
+  }
+}
+"#,
+        r#"
+archmap BankM using BankS {
+  origin o_status observed via static_analysis @ "src/status.rs:1-1";
+  origin o_balance observed via static_analysis @ "src/balance.rs:1-1";
+  snapshot v1 by o_balance {
+    subject acc1: Account {
+      status = 1 by o_status;
+      balance = 5 by o_balance;
+    }
+  }
+}
+"#,
+    )?;
+
+    let out_diff = cli(&ws_m1, &["diff", "--impact", "--changed", "src/status.rs"]);
+    assert_eq!(out_diff.exit_code, 0, "diff: {}", out_diff.stdout);
+    let diff_handle = parse_env(&out_diff)?.handle.expect("diff handle");
+
+    let out_from_diff = cli(
+        &ws_m1,
+        &[
+            "plan-obs",
+            "--test-cases",
+            "--from-diff",
+            &diff_handle,
+            "--snapshot",
+            "v1",
+            "--no-cache",
+        ],
+    );
+    assert_eq!(
+        out_from_diff.exit_code, 0,
+        "R5 M1 --from-diff failed: {}",
+        out_from_diff.stdout
+    );
+    let ev_fd = load_evidence(&ws_m1, &parse_env(&out_from_diff)?);
+    let fd_cases = jarr(
+        jget(
+            jget(jget(&ev_fd, "certificates").unwrap(), "test_cases").unwrap(),
+            "cases",
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    assert!(
+        fd_cases.iter().any(|c| {
+            jget(c, "category").and_then(jstr) == Some("guard_pass")
+                && jget(c, "law_decl").and_then(jstr) == Some("BankL.drain")
+                && jget(c, "then")
+                    .and_then(|t| jget(t, "expected_verdict"))
+                    .and_then(jstr)
+                    == Some("refuted")
+                && jget(c, "then")
+                    .and_then(|t| jget(t, "violated_invariants"))
+                    .and_then(jarr)
+                    .is_some_and(|vs| vs.iter().any(|v| jstr(v) == Some("BankL.non_neg")))
+        }),
+        "R5 M1: --from-diff must still evaluate BankL.non_neg oracle on BankL.drain post-state: {fd_cases:?}"
+    );
+
+    let out_tgt = cli(
+        &ws_m1,
+        &[
+            "plan-obs",
+            "--test-cases",
+            "--target",
+            "BankL.status_ok",
+            "--snapshot",
+            "v1",
+            "--no-cache",
+        ],
+    );
+    assert_eq!(out_tgt.exit_code, 0, "R5 M1 --target: {}", out_tgt.stdout);
+    let ev_tgt = load_evidence(&ws_m1, &parse_env(&out_tgt)?);
+    let tgt_cases = jarr(
+        jget(
+            jget(jget(&ev_tgt, "certificates").unwrap(), "test_cases").unwrap(),
+            "cases",
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    assert!(
+        tgt_cases.iter().any(|c| {
+            jget(c, "category").and_then(jstr) == Some("guard_pass")
+                && jget(c, "law_decl").and_then(jstr) == Some("BankL.drain")
+                && jget(c, "then")
+                    .and_then(|t| jget(t, "expected_verdict"))
+                    .and_then(jstr)
+                    == Some("refuted")
+        }),
+        "R5 M1: --target must still evaluate BankL.non_neg oracle on BankL.drain post-state: {tgt_cases:?}"
+    );
+
+    // --- R5 Minor 3: 行範囲付き `--changed` が別行範囲のみ存在するファイルで誤って matched 扱いされない ---
+    let out_range = cli(
+        &ws_m1,
+        &["diff", "--impact", "--changed", "src/status.rs:90-100"],
+    );
+    assert_eq!(out_range.exit_code, 0, "diff range: {}", out_range.stdout);
+    let env_range = parse_env(&out_range)?;
+    assert!(
+        env_range.findings.iter().any(|f| {
+            f.code == FindingCode::Domain(DomainFindingCode::UnmodeledChangedPath)
+                && jget(&f.detail, "path").and_then(jstr) == Some("src/status.rs:90-100")
+        }),
+        "R5 Minor 3: disjoint line-range anchor must emit unmodeled_changed_path: {:?}",
+        env_range.findings
+    );
+
+    // --- R5 M2: `Ref<Node>` 経由の間接 `FieldAccess` 自己参照（`n.next.x` / `let nxt = n.next in nxt.x`）は fail-closed (exit 2) ---
+    let ws_m2 = TempWs::new("r5_m2_ref_indirect_self_alias")?;
+    ws_m2.write("src/node.rs", "pub struct Node;\n")?;
+    ws_m2.setup_ws(
+        r#"
+schema NodeS version 1 {
+  entity Node "node" {
+    x: Z "value";
+    next: Ref<Node> "next node";
+  }
+}
+"#,
+        r#"
+law NodeL using NodeS {
+  invariant required self_quad(n: Node) {
+    n.x == n.next.x * n.next.x
+  }
+  invariant required self_let(n: Node) {
+    let nxt = n.next in n.x <= 10 - nxt.x
+  }
+}
+"#,
+        r#"
+archmap NodeM using NodeS {
+  origin o observed via static_analysis @ "src/node.rs:1-1";
+  snapshot v1 by o {
+    subject n1: Node {
+      x = 3;
+      next = @v1/n1;
+    }
+  }
+}
+"#,
+    )?;
+    let out_m2 = cli(
+        &ws_m2,
+        &["plan-obs", "--test-cases", "--snapshot", "v1", "--no-cache"],
+    );
+    assert_eq!(
+        out_m2.exit_code, 2,
+        "R5 M2: indirect Ref<Node> self-aliasing must fail closed as Undetermined (exit 2): {}",
+        out_m2.stdout
+    );
+    assert_eq!(parse_env(&out_m2)?.verdict, Verdict::Undetermined);
+
+    Ok(())
+}

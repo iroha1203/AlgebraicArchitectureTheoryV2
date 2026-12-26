@@ -248,23 +248,36 @@ pub(crate) fn run_plan_obs_coverage(
     let candidate_pool = collect_candidate_addition_pool(ctx, snap, &field_costs);
 
     // Law からの Evaluator 検証済み境界・負例・ガード分岐テストスイートを導出してカバレッジ判定の具体例に利用
-    let suite = match derive_law_test_suite(ctx, &snap_id, snap, &target_invs, &target_ops) {
-        Ok(s) => s,
-        Err(e) => {
-            return handle_eval_error(
-                ctx,
-                EvalErrorHandleArgs {
-                    command: "plan-obs",
-                    canonical_args,
-                    cache_key: Some(cache_key),
-                    snap_id: Some(&snap_id),
-                    backends_used: vec![BackendKind::BasicEval, BackendKind::CheckFibers],
-                    inputs_doc,
-                },
-                e,
-            );
-        }
-    };
+    let mut oracle_invs: Vec<&IrInvariant> = ctx
+        .ir
+        .constraint_system
+        .invariants
+        .values()
+        .filter(|inv| {
+            inv.role == InvariantRole::Required
+                && req.law_module.as_deref().is_none_or(|lm| inv.module == lm)
+        })
+        .collect();
+    oracle_invs.sort_by(|a, b| a.qname.cmp(&b.qname));
+
+    let suite =
+        match derive_law_test_suite(ctx, &snap_id, snap, &target_invs, &oracle_invs, &target_ops) {
+            Ok(s) => s,
+            Err(e) => {
+                return handle_eval_error(
+                    ctx,
+                    EvalErrorHandleArgs {
+                        command: "plan-obs",
+                        canonical_args,
+                        cache_key: Some(cache_key),
+                        snap_id: Some(&snap_id),
+                        backends_used: vec![BackendKind::BasicEval, BackendKind::CheckFibers],
+                        inputs_doc,
+                    },
+                    e,
+                );
+            }
+        };
 
     let mut items: Vec<CoverageItem> = Vec::new();
     let mut missing_slots: BTreeSet<SlotKey> = suite.missing_slots.clone();

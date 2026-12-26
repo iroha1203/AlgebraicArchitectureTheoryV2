@@ -392,7 +392,7 @@ fn run_diff_impact(
     for ch_path in &normalized_changed {
         let base_path = anchor_base_path(ch_path);
         let is_matched = known_anchor_paths.contains(ch_path)
-            || known_anchor_paths.contains(base_path)
+            || (ch_path == base_path && known_anchor_paths.contains(base_path))
             || !ctx
                 .ir
                 .dependency_graph

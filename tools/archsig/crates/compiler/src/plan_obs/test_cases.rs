@@ -342,6 +342,18 @@ pub(crate) fn run_plan_obs_test_cases(
         })
         .collect();
 
+    let mut oracle_invs: Vec<&IrInvariant> = ctx
+        .ir
+        .constraint_system
+        .invariants
+        .values()
+        .filter(|inv| {
+            inv.role == InvariantRole::Required
+                && req.law_module.as_deref().is_none_or(|lm| inv.module == lm)
+        })
+        .collect();
+    oracle_invs.sort_by(|a, b| a.qname.cmp(&b.qname));
+
     if let Some(ref affected) = diff_affected_decls {
         target_invs.retain(|inv| affected.contains(&inv.qname));
         target_ops.retain(|op| affected.contains(&op.qname));
@@ -350,23 +362,24 @@ pub(crate) fn run_plan_obs_test_cases(
     target_invs.sort_by(|a, b| a.qname.cmp(&b.qname));
     target_ops.sort_by(|a, b| a.qname.cmp(&b.qname));
 
-    let suite = match derive_law_test_suite(ctx, &snap_id, snap, &target_invs, &target_ops) {
-        Ok(s) => s,
-        Err(e) => {
-            return handle_eval_error(
-                ctx,
-                EvalErrorHandleArgs {
-                    command: "plan-obs",
-                    canonical_args,
-                    cache_key: Some(cache_key),
-                    snap_id: Some(&snap_id),
-                    backends_used: vec![BackendKind::BasicEval],
-                    inputs_doc,
-                },
-                e,
-            );
-        }
-    };
+    let suite =
+        match derive_law_test_suite(ctx, &snap_id, snap, &target_invs, &oracle_invs, &target_ops) {
+            Ok(s) => s,
+            Err(e) => {
+                return handle_eval_error(
+                    ctx,
+                    EvalErrorHandleArgs {
+                        command: "plan-obs",
+                        canonical_args,
+                        cache_key: Some(cache_key),
+                        snap_id: Some(&snap_id),
+                        backends_used: vec![BackendKind::BasicEval],
+                        inputs_doc,
+                    },
+                    e,
+                );
+            }
+        };
 
     // 全対象が未観測により 0 ケースとなった場合は fail-closed Undetermined (exit 2)
     if suite.cases.is_empty() && !suite.missing_slots.is_empty() {
@@ -1282,6 +1295,7 @@ pub(crate) fn derive_law_test_suite(
     snap_id: &str,
     snap: &IrSnapshot,
     target_invs: &[&IrInvariant],
+    oracle_invs: &[&IrInvariant],
     target_ops: &[&IrOperation],
 ) -> archsig_eval::EvalResult<DerivedTestSuite> {
     let mut cases: Vec<DerivedTestCase> = Vec::new();
@@ -1413,7 +1427,7 @@ pub(crate) fn derive_law_test_suite(
             }
         }
 
-        let same_entity_invs = collect_single_entity_invs_for_type(target_invs, ent_tq);
+        let same_entity_invs = collect_single_entity_invs_for_type(oracle_invs, ent_tq);
         let inv_pool = per_inv_candidates.entry(inv.qname.clone()).or_default();
         for (fld, val, cat) in dedup {
             inv_pool.push(((base_sid.clone(), fld.clone()), val.clone(), cat));
@@ -1517,7 +1531,7 @@ pub(crate) fn derive_law_test_suite(
             continue;
         };
         let anchors = collect_subject_anchors(ctx, base_subj);
-        let same_entity_invs = collect_single_entity_invs_for_type(target_invs, ent_tq);
+        let same_entity_invs = collect_single_entity_invs_for_type(oracle_invs, ent_tq);
 
         let pool = per_inv_candidates
             .get(&inv.qname)
@@ -1662,7 +1676,7 @@ pub(crate) fn derive_law_test_suite(
             continue;
         };
         let anchors = collect_subject_anchors(ctx, base_subj);
-        let same_entity_invs = collect_single_entity_invs_for_type(target_invs, op_ent_tq);
+        let same_entity_invs = collect_single_entity_invs_for_type(oracle_invs, op_ent_tq);
 
         let Some(when_expr) = &op.when_expr else {
             // ガードなし操作: スナップショット上で実行して事後状態を検算
@@ -1783,7 +1797,7 @@ pub(crate) fn derive_law_test_suite(
                         op_pname,
                         Some(&ov),
                         &same_entity_invs,
-                        &mut missing_slots,
+                        &mut local_missing,
                     )? {
                         pass_emitted = true;
                         let given = snapshot_subject_display(snap, base_sid, Some(&ov));
@@ -1882,11 +1896,12 @@ pub(crate) fn derive_law_test_suite(
                     });
                 }
                 GuardEval::Missing(ms) => {
-                    missing_slots.extend(ms);
+                    local_missing.extend(ms);
                 }
                 _ => {}
             }
         }
+        missing_slots.extend(local_missing.iter().cloned());
 
         if !pass_emitted || !reject_emitted {
             let missing_kind = match (pass_emitted, reject_emitted) {
@@ -1920,7 +1935,7 @@ pub(crate) fn derive_law_test_suite(
         snap_id,
         snap,
         target_ops,
-        target_invs,
+        oracle_invs,
         &mut cases,
         &mut missing_slots,
         &mut next_id_num,
@@ -2495,7 +2510,8 @@ fn extract_boundary_candidates_from_expr(
             } else {
                 let mut child_env = local_env.clone();
                 let mut child_let_deps = let_deps.clone();
-                let val_deps = collect_expr_param_deps_root(ctx, pname, let_deps, value);
+                let val_deps =
+                    collect_expr_param_deps_root(ctx, &subj.type_qname, pname, let_deps, value);
                 match eval_side_expr(ctx, snap_id, local_env, value, missing_slots)? {
                     Some(val) => {
                         child_env.insert(name.clone(), EvalVal::Known(val));
@@ -2586,7 +2602,8 @@ fn try_extract_atomic_comparison(
         }
         _ => None,
     } {
-        let other_deps = collect_expr_param_deps_root(ctx, pname, let_deps, other_expr);
+        let other_deps =
+            collect_expr_param_deps_root(ctx, &subj.type_qname, pname, let_deps, other_expr);
         if !other_deps.opaque && !other_deps.fields.contains(fld) {
             if matches!(subj.fields.get(fld), Some(FieldState::Missing { .. })) {
                 missing_slots.insert(SlotKey::new(snap_id, sid, fld));
@@ -2603,8 +2620,8 @@ fn try_extract_atomic_comparison(
 
     // Case B: syntactically affine 1D form in each participating field `p.fld` (including self-referential affine forms like `i.x <= 10 - i.x`),
     // rejecting nonlinear forms (`i.x == i.x * i.x`), opaque `pname` calls, and stale `let`-bound dependencies on `fld`.
-    let lhs_deps = collect_expr_param_deps_root(ctx, pname, let_deps, lhs);
-    let rhs_deps = collect_expr_param_deps_root(ctx, pname, let_deps, rhs);
+    let lhs_deps = collect_expr_param_deps_root(ctx, &subj.type_qname, pname, let_deps, lhs);
+    let rhs_deps = collect_expr_param_deps_root(ctx, &subj.type_qname, pname, let_deps, rhs);
     if lhs_deps.opaque || rhs_deps.opaque {
         return Ok(false);
     }
@@ -2617,8 +2634,8 @@ fn try_extract_atomic_comparison(
     let mut derived_any = false;
     let mut skipped_non_affine = false;
     for fld in &touched_fields {
-        if !is_syntactically_affine_in_field(ctx, lhs, pname, fld, let_deps)
-            || !is_syntactically_affine_in_field(ctx, rhs, pname, fld, let_deps)
+        if !is_syntactically_affine_in_field(ctx, &subj.type_qname, lhs, pname, fld, let_deps)
+            || !is_syntactically_affine_in_field(ctx, &subj.type_qname, rhs, pname, fld, let_deps)
         {
             skipped_non_affine = true;
             continue;
@@ -3167,18 +3184,28 @@ fn eval_side_expr_with_ov(
 
 fn collect_expr_param_deps_root(
     ctx: &CompileCtx<'_>,
+    subj_type_qname: &str,
     pname: &str,
     let_deps: &BTreeMap<String, ExprParamDeps>,
     expr: &TypedExpr,
 ) -> ExprParamDeps {
     let mut out = ExprParamDeps::default();
     let entity_vars = BTreeSet::from([pname.to_owned()]);
-    collect_expr_param_deps(ctx, &entity_vars, let_deps, expr, &mut out, 0);
+    collect_expr_param_deps(
+        ctx,
+        subj_type_qname,
+        &entity_vars,
+        let_deps,
+        expr,
+        &mut out,
+        0,
+    );
     out
 }
 
 fn collect_expr_param_deps(
     ctx: &CompileCtx<'_>,
+    subj_type_qname: &str,
     entity_vars: &BTreeSet<String>,
     let_deps: &BTreeMap<String, ExprParamDeps>,
     expr: &TypedExpr,
@@ -3205,13 +3232,24 @@ fn collect_expr_param_deps(
             target,
             field,
             primed,
-            ..
+            owner_type_qname,
         } => {
             if !*primed && matches!(&target.kind, TypedExprKind::Var(v) if entity_vars.contains(v))
             {
                 out.fields.insert(field.clone());
             } else {
-                collect_expr_param_deps(ctx, entity_vars, let_deps, target, out, depth);
+                if type_qname_matches(owner_type_qname, subj_type_qname) {
+                    out.opaque = true;
+                }
+                collect_expr_param_deps(
+                    ctx,
+                    subj_type_qname,
+                    entity_vars,
+                    let_deps,
+                    target,
+                    out,
+                    depth,
+                );
             }
         }
         TypedExprKind::Some(inner)
@@ -3222,7 +3260,15 @@ fn collect_expr_param_deps(
         | TypedExprKind::TupleIndex { target: inner, .. }
         | TypedExprKind::Pow { base: inner, .. }
         | TypedExprKind::Unary { expr: inner, .. } => {
-            collect_expr_param_deps(ctx, entity_vars, let_deps, inner, out, depth);
+            collect_expr_param_deps(
+                ctx,
+                subj_type_qname,
+                entity_vars,
+                let_deps,
+                inner,
+                out,
+                depth,
+            );
         }
         TypedExprKind::ViewCall { view_qname, args } => {
             if depth < 8
@@ -3238,6 +3284,7 @@ fn collect_expr_param_deps(
                         let mut arg_deps = ExprParamDeps::default();
                         collect_expr_param_deps(
                             ctx,
+                            subj_type_qname,
                             entity_vars,
                             let_deps,
                             arg,
@@ -3251,6 +3298,7 @@ fn collect_expr_param_deps(
                 }
                 collect_expr_param_deps(
                     ctx,
+                    subj_type_qname,
                     &child_entity_vars,
                     &child_let_deps,
                     &view_decl.body,
@@ -3258,8 +3306,17 @@ fn collect_expr_param_deps(
                     depth + 1,
                 );
             } else {
+                out.opaque = true;
                 for a in args {
-                    collect_expr_param_deps(ctx, entity_vars, let_deps, a, out, depth);
+                    collect_expr_param_deps(
+                        ctx,
+                        subj_type_qname,
+                        entity_vars,
+                        let_deps,
+                        a,
+                        out,
+                        depth,
+                    );
                 }
             }
         }
@@ -3268,42 +3325,106 @@ fn collect_expr_param_deps(
         | TypedExprKind::ListLit(args)
         | TypedExprKind::SetLit(args) => {
             for a in args {
-                collect_expr_param_deps(ctx, entity_vars, let_deps, a, out, depth);
+                collect_expr_param_deps(ctx, subj_type_qname, entity_vars, let_deps, a, out, depth);
             }
         }
         TypedExprKind::FnCall { callee, args } => {
-            collect_expr_param_deps(ctx, entity_vars, let_deps, callee, out, depth);
+            collect_expr_param_deps(
+                ctx,
+                subj_type_qname,
+                entity_vars,
+                let_deps,
+                callee,
+                out,
+                depth,
+            );
             for a in args {
-                collect_expr_param_deps(ctx, entity_vars, let_deps, a, out, depth);
+                collect_expr_param_deps(ctx, subj_type_qname, entity_vars, let_deps, a, out, depth);
             }
         }
         TypedExprKind::Index { target, index } => {
-            collect_expr_param_deps(ctx, entity_vars, let_deps, target, out, depth);
-            collect_expr_param_deps(ctx, entity_vars, let_deps, index, out, depth);
+            collect_expr_param_deps(
+                ctx,
+                subj_type_qname,
+                entity_vars,
+                let_deps,
+                target,
+                out,
+                depth,
+            );
+            collect_expr_param_deps(
+                ctx,
+                subj_type_qname,
+                entity_vars,
+                let_deps,
+                index,
+                out,
+                depth,
+            );
         }
         TypedExprKind::Binary { lhs, rhs, .. } => {
-            collect_expr_param_deps(ctx, entity_vars, let_deps, lhs, out, depth);
-            collect_expr_param_deps(ctx, entity_vars, let_deps, rhs, out, depth);
+            collect_expr_param_deps(ctx, subj_type_qname, entity_vars, let_deps, lhs, out, depth);
+            collect_expr_param_deps(ctx, subj_type_qname, entity_vars, let_deps, rhs, out, depth);
         }
         TypedExprKind::If {
             cond,
             then_branch,
             else_branch,
         } => {
-            collect_expr_param_deps(ctx, entity_vars, let_deps, cond, out, depth);
-            collect_expr_param_deps(ctx, entity_vars, let_deps, then_branch, out, depth);
-            collect_expr_param_deps(ctx, entity_vars, let_deps, else_branch, out, depth);
+            collect_expr_param_deps(
+                ctx,
+                subj_type_qname,
+                entity_vars,
+                let_deps,
+                cond,
+                out,
+                depth,
+            );
+            collect_expr_param_deps(
+                ctx,
+                subj_type_qname,
+                entity_vars,
+                let_deps,
+                then_branch,
+                out,
+                depth,
+            );
+            collect_expr_param_deps(
+                ctx,
+                subj_type_qname,
+                entity_vars,
+                let_deps,
+                else_branch,
+                out,
+                depth,
+            );
         }
         TypedExprKind::Let { name, value, body } => {
             let mut val_deps = ExprParamDeps::default();
-            collect_expr_param_deps(ctx, entity_vars, let_deps, value, &mut val_deps, depth);
+            collect_expr_param_deps(
+                ctx,
+                subj_type_qname,
+                entity_vars,
+                let_deps,
+                value,
+                &mut val_deps,
+                depth,
+            );
             out.fields.extend(val_deps.fields.iter().cloned());
             out.opaque |= val_deps.opaque;
             let mut child_entity_vars = entity_vars.clone();
             child_entity_vars.remove(name);
             let mut child_let_deps = let_deps.clone();
             child_let_deps.insert(name.clone(), val_deps);
-            collect_expr_param_deps(ctx, &child_entity_vars, &child_let_deps, body, out, depth);
+            collect_expr_param_deps(
+                ctx,
+                subj_type_qname,
+                &child_entity_vars,
+                &child_let_deps,
+                body,
+                out,
+                depth,
+            );
         }
         TypedExprKind::ListComp {
             elem,
@@ -3320,22 +3441,47 @@ fn collect_expr_param_deps(
             ..
         } => {
             let mut iter_deps = ExprParamDeps::default();
-            collect_expr_param_deps(ctx, entity_vars, let_deps, iter, &mut iter_deps, depth);
+            collect_expr_param_deps(
+                ctx,
+                subj_type_qname,
+                entity_vars,
+                let_deps,
+                iter,
+                &mut iter_deps,
+                depth,
+            );
             out.fields.extend(iter_deps.fields.iter().cloned());
             out.opaque |= iter_deps.opaque;
             let mut child_entity_vars = entity_vars.clone();
             child_entity_vars.remove(var);
             let mut child_let_deps = let_deps.clone();
             child_let_deps.insert(var.clone(), iter_deps);
-            collect_expr_param_deps(ctx, &child_entity_vars, &child_let_deps, elem, out, depth);
+            collect_expr_param_deps(
+                ctx,
+                subj_type_qname,
+                &child_entity_vars,
+                &child_let_deps,
+                elem,
+                out,
+                depth,
+            );
             if let Some(f) = filter {
-                collect_expr_param_deps(ctx, &child_entity_vars, &child_let_deps, f, out, depth);
+                collect_expr_param_deps(
+                    ctx,
+                    subj_type_qname,
+                    &child_entity_vars,
+                    &child_let_deps,
+                    f,
+                    out,
+                    depth,
+                );
             }
         }
         TypedExprKind::Match { scrutinee, arms } => {
             let mut scrut_deps = ExprParamDeps::default();
             collect_expr_param_deps(
                 ctx,
+                subj_type_qname,
                 entity_vars,
                 let_deps,
                 scrutinee,
@@ -3355,6 +3501,7 @@ fn collect_expr_param_deps(
                 }
                 collect_expr_param_deps(
                     ctx,
+                    subj_type_qname,
                     &child_entity_vars,
                     &child_let_deps,
                     &arm.body,
@@ -3369,7 +3516,15 @@ fn collect_expr_param_deps(
             let mut dom_deps = ExprParamDeps::default();
             match domain {
                 archsig_lang::typed::TypedQuantDomain::Collection(e) => {
-                    collect_expr_param_deps(ctx, entity_vars, let_deps, e, &mut dom_deps, depth);
+                    collect_expr_param_deps(
+                        ctx,
+                        subj_type_qname,
+                        entity_vars,
+                        let_deps,
+                        e,
+                        &mut dom_deps,
+                        depth,
+                    );
                 }
                 archsig_lang::typed::TypedQuantDomain::Type(_) => {
                     dom_deps.opaque = true;
@@ -3381,19 +3536,28 @@ fn collect_expr_param_deps(
             child_entity_vars.remove(var);
             let mut child_let_deps = let_deps.clone();
             child_let_deps.insert(var.clone(), dom_deps);
-            collect_expr_param_deps(ctx, &child_entity_vars, &child_let_deps, body, out, depth);
+            collect_expr_param_deps(
+                ctx,
+                subj_type_qname,
+                &child_entity_vars,
+                &child_let_deps,
+                body,
+                out,
+                depth,
+            );
         }
     }
 }
 
 fn is_syntactically_affine_in_field(
     ctx: &CompileCtx<'_>,
+    subj_type_qname: &str,
     expr: &TypedExpr,
     pname: &str,
     fld: &str,
     let_deps: &BTreeMap<String, ExprParamDeps>,
 ) -> bool {
-    let deps = collect_expr_param_deps_root(ctx, pname, let_deps, expr);
+    let deps = collect_expr_param_deps_root(ctx, subj_type_qname, pname, let_deps, expr);
     if !deps.opaque && !deps.fields.contains(fld) {
         return true;
     }
@@ -3407,28 +3571,42 @@ fn is_syntactically_affine_in_field(
         TypedExprKind::Unary {
             op: UnaryOp::Neg,
             expr: inner,
-        } => is_syntactically_affine_in_field(ctx, inner, pname, fld, let_deps),
+        } => is_syntactically_affine_in_field(ctx, subj_type_qname, inner, pname, fld, let_deps),
         TypedExprKind::Binary {
             op: BinaryOp::Add | BinaryOp::Sub,
             lhs,
             rhs,
         } => {
-            is_syntactically_affine_in_field(ctx, lhs, pname, fld, let_deps)
-                && is_syntactically_affine_in_field(ctx, rhs, pname, fld, let_deps)
+            is_syntactically_affine_in_field(ctx, subj_type_qname, lhs, pname, fld, let_deps)
+                && is_syntactically_affine_in_field(ctx, subj_type_qname, rhs, pname, fld, let_deps)
         }
         TypedExprKind::Binary {
             op: BinaryOp::Mul,
             lhs,
             rhs,
         } => {
-            let l_deps = collect_expr_param_deps_root(ctx, pname, let_deps, lhs);
-            let r_deps = collect_expr_param_deps_root(ctx, pname, let_deps, rhs);
+            let l_deps = collect_expr_param_deps_root(ctx, subj_type_qname, pname, let_deps, lhs);
+            let r_deps = collect_expr_param_deps_root(ctx, subj_type_qname, pname, let_deps, rhs);
             (!l_deps.opaque
                 && l_deps.fields.is_empty()
-                && is_syntactically_affine_in_field(ctx, rhs, pname, fld, let_deps))
+                && is_syntactically_affine_in_field(
+                    ctx,
+                    subj_type_qname,
+                    rhs,
+                    pname,
+                    fld,
+                    let_deps,
+                ))
                 || (!r_deps.opaque
                     && r_deps.fields.is_empty()
-                    && is_syntactically_affine_in_field(ctx, lhs, pname, fld, let_deps))
+                    && is_syntactically_affine_in_field(
+                        ctx,
+                        subj_type_qname,
+                        lhs,
+                        pname,
+                        fld,
+                        let_deps,
+                    ))
         }
         _ => false,
     }
