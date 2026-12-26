@@ -107,10 +107,10 @@ pub(crate) fn restore_and_reeval_candidate(
         let key = (slot.subject_id.clone(), slot.field_name.clone());
         overlay.insert_known(key.clone(), ir_val.clone());
         assignments.insert(key.clone(), ir_val.clone());
-        let is_changed = !slot
-            .baseline
-            .as_ref()
-            .is_some_and(|b| values_equal(b, &ir_val));
+        let is_changed = !slot.baseline.as_ref().is_some_and(|b| {
+            let norm_b = normalize_value_for_type(b, &slot.field_ty);
+            values_equal(&norm_b, &ir_val)
+        });
         if is_changed {
             changed_scope.insert(key);
             total_cost = total_cost

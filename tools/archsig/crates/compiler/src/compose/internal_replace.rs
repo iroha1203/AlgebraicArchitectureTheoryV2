@@ -445,6 +445,7 @@ pub fn run_internal_replace(
 
     let mut certs = BTreeMap::new();
     let mut cands = Vec::new();
+    let mut findings = Vec::new();
     if let Some(or_detail) = &sh_out.open_repair() {
         certs.insert("internal_replace".to_owned(), or_detail.to_json());
         if matches!(
@@ -458,7 +459,167 @@ pub fn run_internal_replace(
                 cost: None,
                 payload: or_detail.to_json(),
             });
+        } else if matches!(
+            sh_out.verdict,
+            archsig_shigure::ir::result::Verdict::Refuted
+        ) && let Some(ir_det) = &or_detail.internal_replace
+        {
+            if let Some(bc) = &ir_det.boundary_counterexample {
+                findings.push(archsig_ir::Finding {
+                    id: "f_internal_replace_boundary".to_owned(),
+                    kind: archsig_ir::FindingKind::Obstruction,
+                    severity: archsig_ir::Severity::Blocking,
+                    code: archsig_ir::FindingCode::Domain(
+                        archsig_ir::DomainFindingCode::InternalReplaceRefuted,
+                    ),
+                    title: format!(
+                        "internal-replace `{before_mod}` -> `{after_mod}` boundary leak: {}",
+                        bc.detail
+                    ),
+                    detail: WireJson::obj([
+                        ("reason", WireJson::Str("boundary_leak".to_owned())),
+                        ("detail", WireJson::Str(bc.detail.clone())),
+                        (
+                            "leaked_external_vars",
+                            WireJson::Arr(
+                                bc.leaked_external_vars
+                                    .iter()
+                                    .cloned()
+                                    .map(WireJson::Str)
+                                    .collect(),
+                            ),
+                        ),
+                        (
+                            "violating_laws",
+                            WireJson::Arr(
+                                bc.violating_laws
+                                    .iter()
+                                    .cloned()
+                                    .map(WireJson::Str)
+                                    .collect(),
+                            ),
+                        ),
+                    ]),
+                    locations: Vec::new(),
+                });
+            }
+            for (idx, sc) in ir_det.scope_results.iter().enumerate() {
+                if !sc.shared_relation_equal {
+                    let ce_json = sc
+                        .pinning_counterexample
+                        .as_ref()
+                        .map(|ce| ce.to_json())
+                        .unwrap_or(WireJson::Null);
+                    let title = if let Some(ce) = &sc.pinning_counterexample {
+                        let pt_s = ce
+                            .point
+                            .iter()
+                            .map(|(k, v)| format!("{k}={v}"))
+                            .collect::<Vec<_>>()
+                            .join(", ");
+                        format!(
+                            "internal-replace `{before_mod}` -> `{after_mod}` shared relation mismatch on scope `{}` (realizable only on `{}` at {pt_s})",
+                            sc.scope, ce.side_realizable
+                        )
+                    } else {
+                        format!(
+                            "internal-replace `{before_mod}` -> `{after_mod}` shared relation mismatch on scope `{}` (before_empty={}, after_empty={})",
+                            sc.scope, sc.before_empty, sc.after_empty
+                        )
+                    };
+                    findings.push(archsig_ir::Finding {
+                        id: format!("f_internal_replace_scope_{idx}"),
+                        kind: archsig_ir::FindingKind::Counterexample,
+                        severity: archsig_ir::Severity::Blocking,
+                        code: archsig_ir::FindingCode::Domain(
+                            archsig_ir::DomainFindingCode::InternalReplaceRefuted,
+                        ),
+                        title: title.clone(),
+                        detail: WireJson::obj([
+                            (
+                                "reason",
+                                WireJson::Str("shared_relation_mismatch".to_owned()),
+                            ),
+                            ("detail", WireJson::Str(title)),
+                            ("scope", WireJson::Str(sc.scope.clone())),
+                            ("before_empty", WireJson::Bool(sc.before_empty)),
+                            ("after_empty", WireJson::Bool(sc.after_empty)),
+                            ("pinning_counterexample", ce_json),
+                        ]),
+                        locations: Vec::new(),
+                    });
+                }
+            }
+            if findings.is_empty() {
+                let reason_text = ir_det
+                    .witness_detail
+                    .clone()
+                    .unwrap_or_else(|| {
+                        format!(
+                            "internal-replace `{before_mod}` -> `{after_mod}` refuted (closed_cover_valid={}, all_shared_relations_equal={}, strict_iso_verified={:?}, groupoid_equivalent={:?})",
+                            ir_det.closed_cover_valid,
+                            ir_det.all_shared_relations_equal,
+                            ir_det.strict_iso_verified,
+                            ir_det.groupoid_equivalent
+                        )
+                    });
+                findings.push(archsig_ir::Finding {
+                    id: "f_internal_replace_refuted".to_owned(),
+                    kind: archsig_ir::FindingKind::Obstruction,
+                    severity: archsig_ir::Severity::Blocking,
+                    code: archsig_ir::FindingCode::Domain(
+                        archsig_ir::DomainFindingCode::InternalReplaceRefuted,
+                    ),
+                    title: reason_text.clone(),
+                    detail: WireJson::obj([
+                        ("before_law", WireJson::Str(before_mod.to_owned())),
+                        ("after_law", WireJson::Str(after_mod.to_owned())),
+                        (
+                            "reason",
+                            WireJson::Str("internal_replace_refuted".to_owned()),
+                        ),
+                        ("detail", WireJson::Str(reason_text)),
+                        (
+                            "closed_cover_valid",
+                            WireJson::Bool(ir_det.closed_cover_valid),
+                        ),
+                        (
+                            "all_shared_relations_equal",
+                            WireJson::Bool(ir_det.all_shared_relations_equal),
+                        ),
+                    ]),
+                    locations: Vec::new(),
+                });
+            }
         }
+    }
+    if matches!(
+        sh_out.verdict,
+        archsig_shigure::ir::result::Verdict::Refuted
+    ) && findings.is_empty()
+    {
+        let fallback_msg = format!(
+            "internal-replace `{before_mod}` -> `{after_mod}` refuted (no structured counterexample returned)"
+        );
+        findings.push(archsig_ir::Finding {
+            id: "f_internal_replace_refuted_fallback".to_owned(),
+            kind: archsig_ir::FindingKind::Obstruction,
+            severity: archsig_ir::Severity::Blocking,
+            code: archsig_ir::FindingCode::Domain(
+                archsig_ir::DomainFindingCode::InternalReplaceRefuted,
+            ),
+            title: fallback_msg.clone(),
+            detail: WireJson::obj([
+                ("before_law", WireJson::Str(before_mod.to_owned())),
+                ("after_law", WireJson::Str(after_mod.to_owned())),
+                (
+                    "reason",
+                    WireJson::Str("internal_replace_refuted".to_owned()),
+                ),
+                ("detail", WireJson::Str(fallback_msg)),
+            ]),
+            locations: Vec::new(),
+        });
     }
 
     handle_compose_shigure_outcome(
@@ -473,7 +634,7 @@ pub fn run_internal_replace(
                 sh_out.verdict.wire()
             ),
             candidates: cands,
-            findings: Vec::new(),
+            findings,
             next_actions: Vec::new(),
             extra_certs: certs,
             inputs_doc,

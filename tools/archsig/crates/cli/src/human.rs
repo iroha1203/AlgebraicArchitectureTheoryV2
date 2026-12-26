@@ -212,6 +212,31 @@ fn render_candidates_section(out: &mut String, candidates: &[CandidateEntry]) {
             .filter(|x| !c.label.contains(&format!("(cost={x})")))
             .map_or_else(String::new, |x| format!(" (cost={x})"));
         let _ = writeln!(out, "  #{}: [{}] {}{}", c.index, c.kind, c.label, cost_str);
+        if c.kind == "adaptive_decision_tree"
+            && let WireJson::Obj(pmap) = &c.payload
+        {
+            let pre_obs = pmap
+                .get("pre_observation_common_solution")
+                .map_or_else(|| "unknown".to_owned(), compact_wire);
+            let dec = pmap
+                .get("adaptive_tree_decidable")
+                .map_or_else(|| "unknown".to_owned(), compact_wire);
+            let ac = pmap
+                .get("adaptive_optimal_cost")
+                .map_or_else(|| "?".to_owned(), compact_wire);
+            let sc = pmap
+                .get("static_optimal_cost")
+                .map_or_else(|| "?".to_owned(), compact_wire);
+            let _ = writeln!(
+                out,
+                "     pre_observation_common_solution={pre_obs} | adaptive_tree_decidable={dec} | adaptive_cost={ac} vs static_cost={sc}"
+            );
+            if let Some(tree) = pmap.get("tree")
+                && !matches!(tree, WireJson::Null)
+            {
+                render_adaptive_tree_node(out, tree, "     ");
+            }
+        }
         if let WireJson::Obj(pmap) = &c.payload
             && let Some(WireJson::Arr(assigns)) = pmap.get("assignments")
             && !assigns.is_empty()
@@ -233,6 +258,44 @@ fn render_candidates_section(out: &mut String, candidates: &[CandidateEntry]) {
                 let _ = writeln!(out, "     changes: {}", diffs.join(", "));
             }
         }
+    }
+}
+
+fn render_adaptive_tree_node(out: &mut String, node: &WireJson, indent: &str) {
+    let WireJson::Obj(map) = node else {
+        return;
+    };
+    match map.get("kind") {
+        Some(WireJson::Str(k)) if k == "branch" => {
+            let q = map
+                .get("query_id")
+                .map_or_else(|| "?".to_owned(), compact_wire);
+            let qc = map
+                .get("query_cost")
+                .map_or_else(|| "?".to_owned(), compact_wire);
+            let wc = map
+                .get("worst_subtree_cost")
+                .map_or_else(|| "?".to_owned(), compact_wire);
+            let _ = writeln!(out, "{indent}? {q} (cost={qc}, worst={wc})");
+            if let Some(WireJson::Obj(children)) = map.get("children") {
+                let child_indent = format!("{indent}    ");
+                for (ans, child) in children {
+                    let _ = writeln!(out, "{indent}  = {ans}:");
+                    render_adaptive_tree_node(out, child, &child_indent);
+                }
+            }
+        }
+        Some(WireJson::Str(k)) if k == "leaf" => {
+            let output = map.get("output").map_or_else(String::new, compact_wire);
+            let cands = match map.get("candidates") {
+                Some(WireJson::Arr(arr)) => {
+                    arr.iter().map(compact_wire).collect::<Vec<_>>().join(", ")
+                }
+                _ => String::new(),
+            };
+            let _ = writeln!(out, "{indent}=> [{cands}] (output: {output})");
+        }
+        _ => {}
     }
 }
 

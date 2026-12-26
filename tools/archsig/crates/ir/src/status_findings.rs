@@ -115,10 +115,13 @@ pub fn lock_drift_next_actions(rep: &LockCheckReport) -> Vec<NextAction> {
         .anchors
         .iter()
         .any(|a| matches!(a.status, AnchorStatus::LineShifted { .. }));
-    let has_stale = rep
+    let stale_anchors: Vec<String> = rep
         .anchors
         .iter()
-        .any(|a| matches!(a.status, AnchorStatus::StaleContent { .. }));
+        .filter(|a| matches!(a.status, AnchorStatus::StaleContent { .. }))
+        .map(|a| format!("{}:{}", a.path, a.range_label))
+        .collect();
+    let has_stale = !stale_anchors.is_empty();
     let has_missing_file = rep
         .anchors
         .iter()
@@ -136,10 +139,51 @@ pub fn lock_drift_next_actions(rep: &LockCheckReport) -> Vec<NextAction> {
             reason: "relocate line-shifted source anchors".to_owned(),
         });
     }
-    if has_stale || !rep.schema_mismatches.is_empty() || !rep.stale_lock_only_anchors.is_empty() {
-        next_actions.push(NextAction::RunCommand {
-            command: "archsig lock --rehash".to_owned(),
-            reason: "rehash modified anchored slices or stale lock entries".to_owned(),
+    if has_stale {
+        next_actions.push(NextAction::AskHuman {
+            gate: crate::codes::HumanGate::ConfirmObservation,
+            options: vec![
+                "reobserve_drifted_slices".to_owned(),
+                "approve_anchored_rehash".to_owned(),
+            ],
+            reason: format!(
+                "source content drifted on {} anchor(s); inspect changes before approving anchored rehash",
+                stale_anchors.len()
+            ),
+        });
+        for anchor_spec in &stale_anchors {
+            let quoted = quote_shell_arg_posix(anchor_spec);
+            next_actions.push(NextAction::RunCommand {
+                command: format!("archsig lock --rehash --anchor {quoted}"),
+                reason: format!(
+                    "rehash `{anchor_spec}` only after verifying observed facts still match the modified source"
+                ),
+            });
+        }
+    }
+    if !rep.stale_lock_only_anchors.is_empty() {
+        let orphan_list: Vec<String> = rep
+            .stale_lock_only_anchors
+            .iter()
+            .map(|(p, rng)| format!("{p}:{rng}"))
+            .collect();
+        next_actions.push(NextAction::AskHuman {
+            gate: crate::codes::HumanGate::ConfirmObservation,
+            options: vec!["prune_orphaned_lock_entries".to_owned()],
+            reason: format!(
+                "orphaned lock entry/entries ({}) no longer exist in `.archmap`; review drift and run `archsig lock --rehash` once confirmed",
+                orphan_list.join(", ")
+            ),
+        });
+    }
+    if !rep.schema_mismatches.is_empty() {
+        next_actions.push(NextAction::AskHuman {
+            gate: crate::codes::HumanGate::ConfirmObservation,
+            options: vec!["review_schema_change_and_rehash".to_owned()],
+            reason: format!(
+                "schema digest changed for {}; review schema impact before running `archsig lock --rehash`",
+                rep.schema_mismatches.join(", ")
+            ),
         });
     }
     if has_missing_file {
@@ -208,5 +252,18 @@ pub fn workspace_status_finding(
             ("freshness", WireJson::Str(freshness.as_str().to_owned())),
         ]),
         locations: Vec::new(),
+    }
+}
+
+fn quote_shell_arg_posix(raw: &str) -> String {
+    let is_safe_bare = !raw.is_empty()
+        && raw.chars().all(|c| {
+            c.is_ascii_alphanumeric()
+                || matches!(c, '_' | '.' | '/' | ':' | '@' | '%' | '+' | '=' | ',' | '-')
+        });
+    if is_safe_bare {
+        raw.to_owned()
+    } else {
+        format!("'{}'", raw.replace('\'', "'\\''"))
     }
 }

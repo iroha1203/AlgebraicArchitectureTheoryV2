@@ -186,8 +186,17 @@ fn build_adaptive_table_from_observations(
     let mut responses = Vec::with_capacity(u_list.len());
     let mut outputs = Vec::with_capacity(u_list.len());
     let mut candidate_ids = Vec::with_capacity(u_list.len());
+    let mut seen_cand_ids: BTreeSet<String> = BTreeSet::new();
     for (ui, u) in u_list.iter().enumerate() {
-        candidate_ids.push(format!("u{ui}"));
+        let base_id = u.member_id.clone().unwrap_or_else(|| format!("u{ui}"));
+        let cand_id = if seen_cand_ids.insert(base_id.clone()) {
+            base_id
+        } else {
+            let suffixed = format!("{base_id}#{ui}");
+            seen_cand_ids.insert(suffixed.clone());
+            suffixed
+        };
+        candidate_ids.push(cand_id);
         let mut row = Vec::with_capacity(obs_decls.len());
         for decl in obs_decls {
             let vals: Vec<String> = decl

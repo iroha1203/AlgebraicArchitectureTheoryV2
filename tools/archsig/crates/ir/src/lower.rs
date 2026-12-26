@@ -266,7 +266,7 @@ fn build_object_model(
                                 source_cache,
                             )?;
                             FieldState::Known {
-                                value: value.clone(),
+                                value: crate::model::normalize_value_for_type(value, &mf.ty),
                                 ty: mf.ty.clone(),
                                 provenance: prov,
                             }

@@ -34,6 +34,14 @@ pub(crate) fn emit_result(
     cwd: &Path,
     stderr_buf: &str,
 ) -> CliOutput {
+    let env_owned;
+    let env = if global.workspace.is_some() || global.root.is_some() {
+        env_owned = propagate_workspace_root_next_actions(env, global);
+        &env_owned
+    } else {
+        env
+    };
+
     let validate_compute =
         is_compute && !(env.verdict == archsig_ir::Verdict::Interrupted && env.handle.is_none());
     if let Err(err) = env.validate(validate_compute) {
@@ -63,6 +71,89 @@ pub(crate) fn emit_result(
         stdout,
         stderr: stderr_buf.to_owned(),
     }
+}
+
+fn propagate_workspace_root_next_actions(
+    env: &ResponseEnvelope,
+    global: &GlobalOpts,
+) -> ResponseEnvelope {
+    let mut cloned = env.clone();
+    let mut extra_flags: Vec<(&str, String)> = Vec::new();
+    if let Some(ws) = &global.workspace {
+        extra_flags.push(("--workspace", quote_shell_arg(&ws.display().to_string())));
+    }
+    if let Some(root) = &global.root {
+        extra_flags.push(("--root", quote_shell_arg(&root.display().to_string())));
+    }
+    if extra_flags.is_empty() {
+        return cloned;
+    }
+    for action in &mut cloned.next_actions {
+        match action {
+            archsig_ir::NextAction::RunCommand { command, .. }
+            | archsig_ir::NextAction::RunTla { command, .. } => {
+                *command = inject_archsig_flags(command, &extra_flags);
+            }
+            _ => {}
+        }
+    }
+    cloned
+}
+
+fn quote_shell_arg(raw: &str) -> String {
+    let is_safe_bare = !raw.is_empty()
+        && raw.chars().all(|c| {
+            c.is_ascii_alphanumeric()
+                || matches!(c, '_' | '.' | '/' | ':' | '@' | '%' | '+' | '=' | ',' | '-')
+        });
+    if is_safe_bare {
+        raw.to_owned()
+    } else {
+        format!("'{}'", raw.replace('\'', "'\\''"))
+    }
+}
+
+fn segment_has_flag(seg: &str, flag: &str) -> bool {
+    seg.split_whitespace()
+        .any(|tok| tok == flag || tok.starts_with(&format!("{flag}=")))
+}
+
+fn inject_archsig_segment(seg: &str, extra_flags: &[(&str, String)]) -> String {
+    let trimmed = seg.trim();
+    if !trimmed.starts_with("archsig ")
+        || trimmed.starts_with("archsig version")
+        || trimmed.starts_with("archsig help")
+    {
+        return seg.to_owned();
+    }
+    let mut suffix = String::new();
+    for (flag, val) in extra_flags {
+        if !segment_has_flag(trimmed, flag) {
+            suffix.push(' ');
+            suffix.push_str(flag);
+            suffix.push(' ');
+            suffix.push_str(val);
+        }
+    }
+    if suffix.is_empty() {
+        seg.to_owned()
+    } else {
+        let lead_len = seg.len() - seg.trim_start().len();
+        let trail_len = seg.len() - seg.trim_end().len();
+        let lead = &seg[..lead_len];
+        let trail = &seg[seg.len() - trail_len..];
+        format!("{lead}{trimmed}{suffix}{trail}")
+    }
+}
+
+fn inject_archsig_flags(cmd: &str, extra_flags: &[(&str, String)]) -> String {
+    if !cmd.contains(" && ") {
+        return inject_archsig_segment(cmd, extra_flags);
+    }
+    cmd.split(" && ")
+        .map(|seg| inject_archsig_segment(seg, extra_flags))
+        .collect::<Vec<_>>()
+        .join(" && ")
 }
 
 fn format_envelope_stdout(

@@ -106,16 +106,34 @@ pub(crate) fn build_scheme_interp_family(
         )));
     }
 
+    let branch_assigned_all = collect_all_branches_assigned(inp.interp);
+    let mut post_override_exprs: BTreeMap<String, PolyExpr> = BTreeMap::new();
+    let mut extra_good_invs: Vec<NamedPoly> = Vec::new();
     let (b_vars, base_value, reading_q, c_vars, pi, cand_space) = if has_scalar_change {
-        build_parametric_candidates(
-            inp,
-            b_coords,
-            known_map,
-            missing_in_snap,
-            field_types,
-            zero,
-            default_origin,
-        )?
+        let built_pc = build_parametric_candidates(
+            &SchemeFamilyArgs {
+                inp,
+                b_coords,
+                known_map,
+                missing_in_snap,
+                field_types,
+                branch_coords,
+                allowed_change_coords,
+                zero,
+                default_origin,
+            },
+            &branch_assigned_all,
+        )?;
+        post_override_exprs = built_pc.post_override_exprs;
+        extra_good_invs = built_pc.extra_good_invs;
+        (
+            built_pc.b_vars,
+            built_pc.base_value,
+            built_pc.reading_q,
+            built_pc.c_vars,
+            built_pc.pi,
+            built_pc.cand_space,
+        )
     } else {
         let base_cands = build_base_and_candidates(
             inp,
@@ -147,13 +165,16 @@ pub(crate) fn build_scheme_interp_family(
     let mut uc_set: BTreeSet<String> = u_vars.iter().cloned().collect();
     uc_set.extend(c_vars.iter().cloned());
 
-    let (good_eqs, good_invs) = lower_target_goodness_scheme(
+    let (good_eqs, mut good_invs) = lower_target_goodness_scheme(
         inp,
         branch_coords,
         allowed_change_coords,
         known_map,
+        &post_override_exprs,
         &uc_set,
     )?;
+    verify_polys_use_only(&extra_good_invs, &uc_set, "goodness invertible")?;
+    good_invs.extend(extra_good_invs);
 
     let obs_decls = crate::plan_obs::interp_candidates::build_candidate_observations(
         inp.ir,
@@ -448,24 +469,66 @@ fn build_realization_scheme(args: &RealSchemeArgs<'_>) -> Result<BuiltRealScheme
     Ok((u_vars, real_eqs, real_invs))
 }
 
-type BuiltParamCands = (
-    Vec<String>,
-    Vec<ScalarLit>,
-    Vec<PolyExpr>,
-    Vec<String>,
-    Vec<PolyExpr>,
-    CandidateSpace,
-);
+struct BuiltParamCands {
+    b_vars: Vec<String>,
+    base_value: Vec<ScalarLit>,
+    reading_q: Vec<PolyExpr>,
+    c_vars: Vec<String>,
+    pi: Vec<PolyExpr>,
+    cand_space: CandidateSpace,
+    post_override_exprs: BTreeMap<String, PolyExpr>,
+    extra_good_invs: Vec<NamedPoly>,
+}
+
+fn collect_all_branches_assigned(interp: &archsig_ir::IrInterpretation) -> BTreeSet<String> {
+    if interp.branches.is_empty() {
+        return BTreeSet::new();
+    }
+    let mut iter = interp.branches.iter().map(|br| {
+        br.assigns
+            .iter()
+            .filter(|(_, _, bv, _, _)| !matches!(bv, CheckedBranchVal::Value(None)))
+            .map(|(s, f, _, _, _)| format!("{s}.{f}"))
+            .collect::<BTreeSet<String>>()
+    });
+    let first = iter.next().unwrap_or_default();
+    iter.fold(first, |acc, set| acc.intersection(&set).cloned().collect())
+}
+
+fn poly_uses_any_param_var(expr: &PolyExpr, targets: &BTreeSet<String>) -> bool {
+    if targets.is_empty() {
+        return false;
+    }
+    let mut stack = vec![expr];
+    let mut seen: std::collections::HashSet<usize> = std::collections::HashSet::new();
+    while let Some(node) = stack.pop() {
+        if !seen.insert(node as *const PolyExpr as usize) {
+            continue;
+        }
+        match node {
+            PolyExpr::ParamVar(v) if targets.contains(v) => return true,
+            PolyExpr::Neg(a) | PolyExpr::Pow(a, _) => stack.push(a),
+            PolyExpr::Add(a, b) | PolyExpr::Sub(a, b) | PolyExpr::Mul(a, b) => {
+                stack.push(b);
+                stack.push(a);
+            }
+            _ => {}
+        }
+    }
+    false
+}
 
 fn build_parametric_candidates(
-    inp: &BuildFamilyInput<'_>,
-    b_coords: &[(String, ScalarLit)],
-    known_map: &BTreeMap<String, ScalarLit>,
-    missing_in_snap: &BTreeMap<String, (String, String)>,
-    field_types: &BTreeMap<String, ResolvedType>,
-    zero: &ScalarLit,
-    default_origin: &SourceRef,
+    args: &SchemeFamilyArgs<'_>,
+    branch_assigned_all: &BTreeSet<String>,
 ) -> Result<BuiltParamCands, InterpLowerStop> {
+    let inp = args.inp;
+    let b_coords = args.b_coords;
+    let known_map = args.known_map;
+    let missing_in_snap = args.missing_in_snap;
+    let field_types = args.field_types;
+    let zero = args.zero;
+    let default_origin = args.default_origin;
     let ch = inp.change.ok_or_else(|| {
         stop_app("missing change specification for parametric candidate lowering")
     })?;
@@ -530,6 +593,8 @@ fn build_parametric_candidates(
         .collect();
 
     let mut cand_invs = Vec::new();
+    let mut post_override_exprs: BTreeMap<String, PolyExpr> = BTreeMap::new();
+    let mut extra_good_invs = Vec::new();
     let mut seen_allow: BTreeSet<(String, String)> = BTreeSet::new();
     let mut matched_allow = 0usize;
 
@@ -556,12 +621,13 @@ fn build_parametric_candidates(
                             ch.qname
                         )));
                     }
-                    let cname = format!("c:{coord}");
-                    if !c_vars.contains(&cname) {
-                        c_vars.push(cname.clone());
-                    }
-                    let field_vars =
-                        build_subject_field_vars(subj, ent_param, known_map, missing_in_snap);
+                    let field_vars = build_subject_field_vars(
+                        subj,
+                        ent_param,
+                        known_map,
+                        missing_in_snap,
+                        branch_assigned_all,
+                    );
                     let env = make_poly_env(
                         inp,
                         var_polys.clone(),
@@ -571,26 +637,41 @@ fn build_parametric_candidates(
                     );
                     let rhs = expr_to_poly(value, &env, 0)
                         .map_err(|e| poly_err_to_interp_stop(e, inp.snap_id))?;
-                    let eq = PolyExpr::diff(PolyExpr::ParamVar(cname), rhs);
-                    check_poly_unobserved(std::slice::from_ref(&eq), inp.snap_id)?;
-                    cand_eqs.push(NamedPoly::new(
-                        format!("allow:{}:{field}:{cl_idx}", subj.id),
-                        eq,
-                    ));
+                    check_poly_unobserved(std::slice::from_ref(&rhs), inp.snap_id)?;
+                    if poly_uses_any_param_var(&rhs, branch_assigned_all) {
+                        post_override_exprs.insert(coord, rhs);
+                    } else {
+                        let cname = format!("c:{coord}");
+                        if !c_vars.contains(&cname) {
+                            c_vars.push(cname.clone());
+                        }
+                        let eq = PolyExpr::diff(PolyExpr::ParamVar(cname), rhs);
+                        cand_eqs.push(NamedPoly::new(
+                            format!("allow:{}:{field}:{cl_idx}", subj.id),
+                            eq,
+                        ));
+                    }
                 }
             }
             IrChangeClause::Invertible(expr) => {
                 for subj in &matching_subjects {
-                    let field_vars =
-                        build_subject_field_vars(subj, ent_param, known_map, missing_in_snap);
+                    let field_vars = build_subject_field_vars(
+                        subj,
+                        ent_param,
+                        known_map,
+                        missing_in_snap,
+                        branch_assigned_all,
+                    );
                     let mut post_field_vars = BTreeMap::new();
                     for r in &ch.allows {
                         let (tq, fld) = &r.type_field;
                         if subj.type_qname == *tq || subj.type_qname.ends_with(&format!(".{tq}")) {
-                            post_field_vars.insert(
-                                (ent_param.clone(), fld.clone()),
-                                PolyExpr::ParamVar(format!("c:{}.{fld}", subj.id)),
-                            );
+                            let ccoord = format!("{}.{fld}", subj.id);
+                            let pexpr = post_override_exprs
+                                .get(&ccoord)
+                                .cloned()
+                                .unwrap_or_else(|| PolyExpr::ParamVar(format!("c:{ccoord}")));
+                            post_field_vars.insert((ent_param.clone(), fld.clone()), pexpr);
                         }
                     }
                     let env = make_poly_env(
@@ -603,10 +684,12 @@ fn build_parametric_candidates(
                     let inv = expr_to_poly(expr, &env, 0)
                         .map_err(|e| poly_err_to_interp_stop(e, inp.snap_id))?;
                     check_poly_unobserved(std::slice::from_ref(&inv), inp.snap_id)?;
-                    cand_invs.push(NamedPoly::new(
-                        format!("cand_inv:{}:{cl_idx}", subj.id),
-                        inv,
-                    ));
+                    let named = NamedPoly::new(format!("cand_inv:{}:{cl_idx}", subj.id), inv);
+                    if poly_uses_any_param_var(&named.expr, branch_assigned_all) {
+                        extra_good_invs.push(named);
+                    } else {
+                        cand_invs.push(named);
+                    }
                 }
             }
             _ => {}
@@ -628,18 +711,20 @@ fn build_parametric_candidates(
     verify_polys_use_only(&cand_eqs, &c_set, "candidate equation")?;
     verify_polys_use_only(&cand_invs, &c_set, "candidate invertible")?;
 
-    Ok((
+    Ok(BuiltParamCands {
         b_vars,
         base_value,
         reading_q,
         c_vars,
         pi,
-        CandidateSpace::PolynomialScheme {
+        cand_space: CandidateSpace::PolynomialScheme {
             equations: cand_eqs,
             invertibles: cand_invs,
             origin: default_origin.clone(),
         },
-    ))
+        post_override_exprs,
+        extra_good_invs,
+    })
 }
 
 fn build_subject_field_vars(
@@ -647,12 +732,15 @@ fn build_subject_field_vars(
     param_name: &str,
     known_map: &BTreeMap<String, ScalarLit>,
     missing_in_snap: &BTreeMap<String, (String, String)>,
+    branch_assigned_all: &BTreeSet<String>,
 ) -> BTreeMap<(String, String), PolyExpr> {
     let mut out = BTreeMap::new();
     for fname in subj.fields.keys() {
         let coord = format!("{}.{fname}", subj.id);
         let expr = if let Some(lit) = known_map.get(&coord) {
             PolyExpr::Const(lit.clone())
+        } else if branch_assigned_all.contains(&coord) {
+            PolyExpr::ParamVar(coord)
         } else if missing_in_snap.contains_key(&coord) {
             PolyExpr::unobserved(coord, None)
         } else {
@@ -668,6 +756,7 @@ fn lower_target_goodness_scheme(
     branch_coords: &BTreeSet<String>,
     allowed_change_coords: &BTreeSet<String>,
     known_map: &BTreeMap<String, ScalarLit>,
+    post_override_exprs: &BTreeMap<String, PolyExpr>,
     uc_set: &BTreeSet<String>,
 ) -> Result<(Vec<NamedPoly>, Vec<NamedPoly>), InterpLowerStop> {
     let mut good_eqs = Vec::new();
@@ -698,7 +787,9 @@ fn lower_target_goodness_scheme(
             let mut field_vars = BTreeMap::new();
             for fname in subj.fields.keys() {
                 let coord = format!("{}.{fname}", subj.id);
-                if allowed_change_coords.contains(&coord) {
+                if let Some(ov_expr) = post_override_exprs.get(&coord) {
+                    field_vars.insert((pname.clone(), fname.clone()), ov_expr.clone());
+                } else if allowed_change_coords.contains(&coord) {
                     field_vars.insert(
                         (pname.clone(), fname.clone()),
                         PolyExpr::ParamVar(format!("c:{coord}")),

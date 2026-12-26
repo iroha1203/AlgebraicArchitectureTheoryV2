@@ -35,7 +35,11 @@ pub fn run_solve_optimize(
     cache_key: Option<&CommandCacheKey>,
     req: &SolveRequest,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
-    let crate::solve::SolveMode::Optimize { axes, .. } = &req.mode else {
+    let crate::solve::SolveMode::Optimize {
+        axes,
+        max_candidates: _,
+    } = &req.mode
+    else {
         return Err(archsig_ir::IrError::usage(
             "invalid_mode",
             "expected optimize solve mode",
@@ -49,6 +53,10 @@ pub fn run_solve_optimize(
             WireJson::Arr(axes.iter().cloned().map(WireJson::Str).collect()),
         ),
     ]);
+
+    if let Some(res) = try_run_finite_optimize(ctx, snap_id, ch, canon, cache_key, req)? {
+        return Ok(res);
+    }
 
     let prob = match lower_solve_problem(
         ctx.ir,
@@ -661,4 +669,357 @@ fn finalize_opt_undet(args: OptUndetArgs<'_>) -> IrResult<(ResponseEnvelope, Evi
             inputs_doc,
         },
     )
+}
+
+fn try_run_finite_optimize(
+    ctx: &CompileCtx<'_>,
+    snap_id: &str,
+    ch: &IrChange,
+    canon: &str,
+    cache_key: Option<&CommandCacheKey>,
+    req: &SolveRequest,
+) -> IrResult<Option<(ResponseEnvelope, EvidenceDoc)>> {
+    use crate::solve::finite_repair::{
+        FiniteRepairOptions, FiniteRepairSolution, FiniteRepairStatus, format_repair_assignments,
+        format_repair_scope, solve_finite_repair_with_options,
+    };
+    use archsig_lang::check::schema::ResolvedType;
+
+    let crate::solve::SolveMode::Optimize {
+        axes,
+        max_candidates,
+    } = &req.mode
+    else {
+        return Ok(None);
+    };
+    let max_candidates = *max_candidates;
+    let inputs_doc = WireJson::obj([
+        ("change", WireJson::Str(ch.qname.clone())),
+        ("snapshot", WireJson::Str(snap_id.to_owned())),
+        (
+            "optimize",
+            WireJson::Arr(axes.iter().cloned().map(WireJson::Str).collect()),
+        ),
+    ]);
+
+    // 有限離散（Data enum / Bool）の allow を含み、かつ無限スカラーパラメータを持たない場合のみ対象とする
+    let has_infinite_param = ch
+        .params
+        .iter()
+        .any(|(_, ty)| matches!(ty, ResolvedType::Z | ResolvedType::Q | ResolvedType::Text));
+    if has_infinite_param {
+        return Ok(None);
+    }
+    let has_discrete_allow = ch.allows.iter().any(|a| {
+        let (tq, fname) = &a.type_field;
+        let entity_field = ctx
+            .ir
+            .object_model
+            .entities
+            .get(tq)
+            .and_then(|e| e.fields.iter().find(|f| f.name == *fname));
+        let arrow_field = ctx
+            .ir
+            .object_model
+            .arrows
+            .get(tq)
+            .and_then(|ar| ar.fields.iter().find(|f| f.name == *fname));
+        entity_field
+            .or(arrow_field)
+            .is_some_and(|f| matches!(f.ty, ResolvedType::Data(_) | ResolvedType::Bool))
+    });
+    if !has_discrete_allow {
+        return Ok(None);
+    }
+
+    // 未観測の allow 対象スロットは変更有無・真の最小費用を確定できないため fail-closed（UnobservedDependency）
+    if let Some(snap) = ctx.ir.object_model.snapshots.get(snap_id) {
+        let allow_type_fields: BTreeSet<&(String, String)> =
+            ch.allows.iter().map(|a| &a.type_field).collect();
+        let mut missing_allow_slots: BTreeSet<archsig_eval::SlotKey> = BTreeSet::new();
+        for (sid, subj) in &snap.subjects {
+            for (fname, fstate) in &subj.fields {
+                if fstate.is_missing()
+                    && allow_type_fields.contains(&(subj.type_qname.clone(), fname.clone()))
+                {
+                    missing_allow_slots.insert(archsig_eval::SlotKey::new(snap_id, sid, fname));
+                }
+            }
+        }
+        if !missing_allow_slots.is_empty() {
+            let detail = format!(
+                "finite optimization for `{}` requires baseline observation on all editable allow slots",
+                ch.qname
+            );
+            let acts = undet_actions_for_opt(UndeterminedCode::UnobservedDependency, &detail, None);
+            return Ok(Some(finalize_opt_undet(OptUndetArgs {
+                ctx,
+                snap_id,
+                canon,
+                cache_key,
+                ch,
+                code: UndeterminedCode::UnobservedDependency,
+                limit_info: None,
+                detail,
+                missing_slots: missing_allow_slots,
+                guarded_operations: Vec::new(),
+                acts,
+                inputs_doc,
+            })?));
+        }
+    }
+
+    let outcome = match solve_finite_repair_with_options(
+        ctx.ir,
+        &ch.qname,
+        Some(snap_id),
+        &req.targets,
+        &req.bindings,
+        FiniteRepairOptions {
+            max_candidates: None,
+            base_overlay: None,
+        },
+        Some(ctx.control),
+    ) {
+        Ok(o) => o,
+        Err(EvalError::Interrupted { signal, detail }) => {
+            return Ok(Some(finalize_interrupted(
+                ctx,
+                "solve",
+                canon,
+                signal,
+                detail,
+                vec![BackendKind::FiniteRepair],
+                inputs_doc.clone(),
+            )?));
+        }
+        Err(e) => return Err(eval_err_to_ir(e)),
+    };
+
+    match outcome.status {
+        FiniteRepairStatus::Established {
+            solutions,
+            minimal_scopes,
+            ..
+        } => {
+            let has_scope = axes.iter().any(|a| a == "scope");
+            let has_cost = axes.iter().any(|a| a == "cost");
+            let mut selected: Vec<&FiniteRepairSolution> = if has_scope && has_cost {
+                solutions
+                    .iter()
+                    .filter(|s| {
+                        !solutions.iter().any(|o| {
+                            let scope_le = o.changed_scope.is_subset(&s.changed_scope);
+                            let cost_le = o.total_cost <= s.total_cost;
+                            let strict = (o.changed_scope.len() < s.changed_scope.len())
+                                || (o.total_cost < s.total_cost);
+                            scope_le && cost_le && strict
+                        })
+                    })
+                    .collect()
+            } else if has_scope {
+                solutions
+                    .iter()
+                    .filter(|s| minimal_scopes.contains(&s.changed_scope))
+                    .collect()
+            } else {
+                let min_cost = solutions.iter().map(|s| &s.total_cost).min();
+                solutions
+                    .iter()
+                    .filter(|s| min_cost.is_some_and(|mc| &s.total_cost == mc))
+                    .collect()
+            };
+            selected.sort_by(|a, b| {
+                a.total_cost
+                    .cmp(&b.total_cost)
+                    .then_with(|| a.changed_scope.len().cmp(&b.changed_scope.len()))
+                    .then_with(|| a.changed_scope.cmp(&b.changed_scope))
+                    .then_with(|| a.assignments.cmp(&b.assignments))
+            });
+            if let Some(lim) = max_candidates {
+                selected.truncate(lim);
+            }
+
+            let candidates: Vec<CandidateEntry> = selected
+                .iter()
+                .enumerate()
+                .map(|(idx, sol)| {
+                    let assigns: Vec<WireJson> = sol
+                        .assignments
+                        .iter()
+                        .map(|((s, f), v)| {
+                            WireJson::obj([
+                                ("subject", WireJson::Str(s.clone())),
+                                ("field", WireJson::Str(f.clone())),
+                                ("value", archsig_ir::encode_ir_value(v)),
+                            ])
+                        })
+                        .collect();
+                    let scope_vec: Vec<WireJson> = sol
+                        .changed_scope
+                        .iter()
+                        .map(|(s, f)| WireJson::Str(format!("{s}.{f}")))
+                        .collect();
+                    let cost_str = sol.total_cost.to_display_string();
+                    CandidateEntry {
+                        index: idx,
+                        kind: "repair_solution".to_owned(),
+                        label: format!(
+                            "{} (scope={}, cost={cost_str})",
+                            format_repair_assignments(&sol.assignments),
+                            format_repair_scope(&sol.changed_scope)
+                        ),
+                        cost: Some(cost_str.clone()),
+                        payload: WireJson::obj([
+                            ("snapshot", WireJson::Str(sol.snapshot_id.clone())),
+                            ("assignments", WireJson::Arr(assigns)),
+                            ("changed_scope", WireJson::Arr(scope_vec)),
+                            ("scope_cost", WireJson::Str(cost_str.clone())),
+                            ("total_cost", WireJson::Str(cost_str)),
+                            (
+                                "reevaluation_verified",
+                                WireJson::Bool(sol.reevaluation_verified),
+                            ),
+                        ]),
+                    }
+                })
+                .collect();
+
+            let mut certs = BTreeMap::new();
+            certs.insert(
+                "finite_optimize".to_owned(),
+                WireJson::obj([
+                    (
+                        "axes",
+                        WireJson::Arr(axes.iter().cloned().map(WireJson::Str).collect()),
+                    ),
+                    ("total_solutions", WireJson::Nat(solutions.len() as u64)),
+                    ("optimal_count", WireJson::Nat(candidates.len() as u64)),
+                    (
+                        "minimal_scopes",
+                        WireJson::Arr(
+                            minimal_scopes
+                                .iter()
+                                .map(|sc| {
+                                    WireJson::Arr(
+                                        sc.iter()
+                                            .map(|(s, f)| WireJson::Str(format!("{s}.{f}")))
+                                            .collect(),
+                                    )
+                                })
+                                .collect(),
+                        ),
+                    ),
+                ]),
+            );
+            let mut next_actions = Vec::new();
+            if !candidates.is_empty() {
+                next_actions.push(NextAction::RunCommand {
+                    command: "archsig verify --on <handle>#0".to_owned(),
+                    reason: "independently re-verify the optimal finite repair candidate"
+                        .to_owned(),
+                });
+            }
+            let summary = format!(
+                "solve --optimize {} on `{}`: {} optimal finite repair candidate(s) (of {} valid solution(s))",
+                axes.join(","),
+                ch.qname,
+                candidates.len(),
+                solutions.len()
+            );
+            let all_verified = selected.iter().all(|s| s.reevaluation_verified);
+            Ok(Some(finalize_compute_outcome(
+                ctx,
+                cache_key,
+                ComputeOutcomeArgs {
+                    command: "solve",
+                    canonical_args: canon,
+                    verdict: Verdict::Established,
+                    interrupt_kind: None,
+                    summary,
+                    findings: Vec::new(),
+                    candidates,
+                    missing_slots: Vec::new(),
+                    next_actions,
+                    scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                    backends_used: vec![BackendKind::FiniteRepair],
+                    applicability_satisfied: true,
+                    bounded: false,
+                    vacuously_true_empty_fiber: false,
+                    reevaluation_verified: all_verified,
+                    caveat: "exact finite enumeration optimization over discrete allow choices"
+                        .to_owned(),
+                    applicability_checks: Vec::new(),
+                    certificates: certs,
+                    reevaluation_doc: WireJson::obj([
+                        ("checked", WireJson::Bool(all_verified)),
+                        ("checked_candidates", WireJson::Nat(selected.len() as u64)),
+                    ]),
+                    inputs_doc: inputs_doc.clone(),
+                },
+            )?))
+        }
+        FiniteRepairStatus::Refuted { detail } => {
+            let finding = Finding {
+                id: "f_opt_finite_refuted".to_owned(),
+                kind: FindingKind::Obstruction,
+                severity: Severity::Blocking,
+                code: FindingCode::Domain(archsig_ir::DomainFindingCode::FiniteRepairUnsatisfiable),
+                title: detail.clone(),
+                detail: WireJson::obj([
+                    ("change", WireJson::Str(ch.qname.clone())),
+                    ("reason", WireJson::Str(detail.clone())),
+                ]),
+                locations: Vec::new(),
+            };
+            Ok(Some(finalize_compute_outcome(
+                ctx,
+                cache_key,
+                ComputeOutcomeArgs {
+                    command: "solve",
+                    canonical_args: canon,
+                    verdict: Verdict::Refuted,
+                    interrupt_kind: None,
+                    summary: detail,
+                    findings: vec![finding],
+                    candidates: Vec::new(),
+                    missing_slots: Vec::new(),
+                    next_actions: Vec::new(),
+                    scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                    backends_used: vec![BackendKind::FiniteRepair],
+                    applicability_satisfied: true,
+                    bounded: false,
+                    vacuously_true_empty_fiber: false,
+                    reevaluation_verified: true,
+                    caveat: "exhausted all finite discrete repair candidates".to_owned(),
+                    applicability_checks: Vec::new(),
+                    certificates: BTreeMap::new(),
+                    reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(true))]),
+                    inputs_doc: inputs_doc.clone(),
+                },
+            )?))
+        }
+        FiniteRepairStatus::Undetermined {
+            code,
+            limit_info,
+            detail,
+            missing_slots,
+        } => {
+            let acts = undet_actions_for_opt(code, &detail, limit_info.as_ref());
+            Ok(Some(finalize_opt_undet(OptUndetArgs {
+                ctx,
+                snap_id,
+                canon,
+                cache_key,
+                ch,
+                code,
+                limit_info,
+                detail,
+                missing_slots,
+                guarded_operations: Vec::new(),
+                acts,
+                inputs_doc: inputs_doc.clone(),
+            })?))
+        }
+    }
 }

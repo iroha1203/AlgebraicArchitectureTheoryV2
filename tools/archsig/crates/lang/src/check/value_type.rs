@@ -140,8 +140,9 @@ fn check_value_expr_depth_inner(
         (ValueExprKind::Unit, ResolvedType::Unit) => Ok(Some(CheckedValue::Unit)),
         (ValueExprKind::Bool(b), ResolvedType::Bool) => Ok(Some(CheckedValue::Bool(*b))),
         (ValueExprKind::String(s), ResolvedType::Text) => Ok(Some(CheckedValue::Str(s.clone()))),
-        (ValueExprKind::Int(n), ResolvedType::Z | ResolvedType::Q) => {
-            Ok(Some(CheckedValue::Int(n.clone())))
+        (ValueExprKind::Int(n), ResolvedType::Z) => Ok(Some(CheckedValue::Int(n.clone()))),
+        (ValueExprKind::Int(n), ResolvedType::Q) => {
+            Ok(Some(CheckedValue::Rat(CheckedRat::from_int(n.clone()))))
         }
         (ValueExprKind::Rat { num, den }, ResolvedType::Q) => {
             let rat = CheckedRat::try_new(num.clone(), den.clone()).ok_or_else(|| {

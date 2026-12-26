@@ -84,10 +84,15 @@ pub fn run_assemble(
         };
         let l = lhs.trim();
         let r = rhs.trim();
-        if !l.contains('.') || !r.contains('.') {
+        let valid_side = |s: &str| {
+            s.rsplit_once('.').is_some_and(|(ent, fld)| {
+                !ent.is_empty() && !fld.is_empty() && !ent.split('.').any(str::is_empty)
+            })
+        };
+        if !valid_side(l) || !valid_side(r) {
             return Err(IrError::usage(
                 "invalid_join",
-                format!("`--join` sides must be `Entity.field`, got `{raw}`"),
+                format!("`--join` sides must be `[Schema.]Entity.field`, got `{raw}`"),
             ));
         }
         join_pairs.push((l.to_owned(), r.to_owned()));

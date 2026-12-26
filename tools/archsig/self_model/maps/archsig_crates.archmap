@@ -45,7 +45,7 @@ archmap ArchSigCrates using ArchSigArch {
 
   origin read_cli_dispatch observed via llm_candidate @ "crates/cli/src/lib.rs:33-160" note "run_cli_with_control routing normal responses through output::emit_result and early errors through render_standalone_error";
 
-  origin read_cli_output observed via llm_candidate @ "crates/cli/src/output.rs:28-66" note "output::emit_result calling env.validate before emitting responses";
+  origin read_cli_output observed via llm_candidate @ "crates/cli/src/output.rs:28-74" note "output::emit_result calling env.validate before emitting responses";
 
   origin read_cli_limit_err observed via llm_candidate @ "crates/cli/src/lib.rs:162-208" note "error_envelope mapping ResourceLimitExceeded to Verdict::Undetermined (exit 2)";
 

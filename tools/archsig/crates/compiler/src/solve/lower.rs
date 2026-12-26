@@ -1004,12 +1004,98 @@ fn resolve_active_targets<'a>(
     }
 
     let mut target_names: BTreeSet<String> = if explicit.is_empty() {
-        ir.constraint_system
-            .invariants
-            .values()
-            .filter(|i| i.role == InvariantRole::Required)
-            .map(|i| i.qname.clone())
-            .collect()
+        let mut seed_types: BTreeSet<String> = BTreeSet::new();
+        for (_, pty) in &ch.params {
+            if let Some(tq) = pty.target_qname() {
+                seed_types.insert(tq.to_owned());
+            }
+        }
+        for allow in &ch.allows {
+            seed_types.insert(allow.type_field.0.clone());
+        }
+        for (tq, _) in &ch.target_fields {
+            seed_types.insert(tq.clone());
+        }
+        for (tq, _) in &ch.fixed_fields {
+            seed_types.insert(tq.clone());
+        }
+        for view in &fixed_views {
+            for (_, pty) in &view.params {
+                if let Some(tq) = pty.target_qname() {
+                    seed_types.insert(tq.to_owned());
+                }
+            }
+            for (tq, _) in &view.support_fields {
+                seed_types.insert(tq.clone());
+            }
+        }
+        for q in &fixed_invs {
+            if let Some(inv) = ir.constraint_system.invariants.get(q) {
+                for (_, pty) in &inv.entity_params {
+                    if let Some(tq) = pty.target_qname() {
+                        seed_types.insert(tq.to_owned());
+                    }
+                }
+                for (tq, _) in &inv.support_fields {
+                    seed_types.insert(tq.clone());
+                }
+            }
+        }
+        if seed_types.is_empty() {
+            ir.constraint_system
+                .invariants
+                .values()
+                .filter(|i| i.role == InvariantRole::Required)
+                .map(|i| i.qname.clone())
+                .collect()
+        } else {
+            // 連結成分閉包: 対象エンティティ型と同一 invariant を共有するエンティティ型へ拡張
+            let req_invs: Vec<&IrInvariant> = ir
+                .constraint_system
+                .invariants
+                .values()
+                .filter(|i| i.role == InvariantRole::Required)
+                .collect();
+            let mut component = seed_types;
+            let mut changed = true;
+            while changed {
+                changed = false;
+                for inv in &req_invs {
+                    let mut inv_types: BTreeSet<&str> = BTreeSet::new();
+                    for (_, pty) in &inv.entity_params {
+                        if let Some(tq) = pty.target_qname() {
+                            inv_types.insert(tq);
+                        }
+                    }
+                    for (tq, _) in &inv.support_fields {
+                        inv_types.insert(tq.as_str());
+                    }
+                    if inv_types.iter().any(|t| component.contains(*t)) {
+                        for t in inv_types {
+                            if component.insert(t.to_owned()) {
+                                changed = true;
+                            }
+                        }
+                    }
+                }
+            }
+            req_invs
+                .into_iter()
+                .filter(|inv| {
+                    (inv.entity_params.is_empty() && inv.support_fields.is_empty())
+                        || inv
+                            .entity_params
+                            .iter()
+                            .filter_map(|(_, pty)| pty.target_qname())
+                            .any(|t| component.contains(t))
+                        || inv
+                            .support_fields
+                            .iter()
+                            .any(|(tq, _)| component.contains(tq))
+                })
+                .map(|i| i.qname.clone())
+                .collect()
+        }
     } else {
         let mut set = BTreeSet::new();
         for t in explicit {

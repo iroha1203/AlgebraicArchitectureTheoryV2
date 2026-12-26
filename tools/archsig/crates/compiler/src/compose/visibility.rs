@@ -91,13 +91,82 @@ pub fn run_visibility(
         exposes.push(resolve_expose(ctx.ir, en)?);
     }
 
-    let req_invs: Vec<&IrInvariant> = ctx
+    let all_req_invs: Vec<&IrInvariant> = ctx
         .ir
         .constraint_system
         .invariants
         .values()
         .filter(|i| i.role == InvariantRole::Required)
         .collect();
+    let mut seed_types: BTreeSet<String> = BTreeSet::new();
+    for (_, pty) in &ch.params {
+        if let Some(tq) = pty.target_qname() {
+            seed_types.insert(tq.to_owned());
+        }
+    }
+    for allow in &ch.allows {
+        seed_types.insert(allow.type_field.0.clone());
+    }
+    for (tq, _) in &ch.target_fields {
+        seed_types.insert(tq.clone());
+    }
+    for ex in &exposes {
+        for (_, pty) in &ex.params {
+            if let Some(tq) = pty.target_qname() {
+                seed_types.insert(tq.to_owned());
+            }
+        }
+        for (tq, _) in &ex.reads_fields {
+            seed_types.insert(tq.clone());
+        }
+        for opt in &ex.optional_reads {
+            for (tq, _) in &opt.fields {
+                seed_types.insert(tq.clone());
+            }
+        }
+    }
+    let req_invs: Vec<&IrInvariant> = if seed_types.is_empty() {
+        all_req_invs
+    } else {
+        let mut component = seed_types;
+        let mut changed = true;
+        while changed {
+            changed = false;
+            for inv in &all_req_invs {
+                let mut inv_types: BTreeSet<&str> = BTreeSet::new();
+                for (_, pty) in &inv.entity_params {
+                    if let Some(tq) = pty.target_qname() {
+                        inv_types.insert(tq);
+                    }
+                }
+                for (tq, _) in &inv.support_fields {
+                    inv_types.insert(tq.as_str());
+                }
+                if inv_types.iter().any(|t| component.contains(*t)) {
+                    for t in inv_types {
+                        if component.insert(t.to_owned()) {
+                            changed = true;
+                        }
+                    }
+                }
+            }
+        }
+        all_req_invs
+            .into_iter()
+            .filter(|inv| {
+                (inv.entity_params.is_empty() && inv.support_fields.is_empty())
+                    || inv
+                        .entity_params
+                        .iter()
+                        .filter_map(|(_, pty)| pty.target_qname())
+                        .any(|t| component.contains(t))
+                    || inv
+                        .support_fields
+                        .iter()
+                        .any(|(tq, _)| component.contains(tq))
+            })
+            .collect()
+    };
     let inv_bodies: Vec<&TypedExpr> = req_invs.iter().map(|i| &i.body).collect();
     let mut read_exprs = inv_bodies;
     for ex in &exposes {
@@ -125,7 +194,7 @@ pub fn run_visibility(
                 if in_scope {
                     unobserved_slots.push(format!("{}.{sid}.{fname}", snap.id));
                 }
-            } else if let FieldState::Known { ty, value, .. } = fstate {
+            } else if in_scope && let FieldState::Known { ty, value, .. } = fstate {
                 if matches!(
                     value,
                     IrValue::Bool(_) | IrValue::Ctor { .. } | IrValue::Unit
