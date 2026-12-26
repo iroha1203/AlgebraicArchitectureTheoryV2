@@ -3653,3 +3653,185 @@ archmap ShopM using ShopS {
 
     Ok(())
 }
+
+/// R11 敵対的監査の回帰テスト（M1: ガード付き操作における 3 値以上 enum 同値類・同一スロット両側範囲境界の
+/// 早期打ち切り禁止と `--coverage` ファイバー未分離検出）。
+#[test]
+fn r11_audit_regression_m1() -> TRes {
+    // --- Repro 1: 3 コンストラクタ `data` enum の `when` ガード ---
+    {
+        let ws = TempWs::new("r11_m1_enum_guard_all_ctors")?;
+        ws.write("src/ord.rs", "pub struct Order;\n")?;
+        ws.setup_ws(
+            r#"
+schema OrdS version 1 {
+  data Status "status" {
+    Pending "pending";
+    Active "active";
+    Closed "closed";
+  }
+  entity Order "order" {
+    status: Status "status";
+  }
+}
+"#,
+            r#"
+law OrdL using OrdS {
+  view is_pending(o: Order): Bool = o.status == Status.Pending;
+  operation ship(o: Order)
+    when o.status == Status.Active {
+    o.status' = Status.Closed;
+  }
+}
+"#,
+            r#"
+archmap OrdM using OrdS {
+  origin o observed via static_analysis @ "src/ord.rs:1-1";
+  snapshot v1 by o {
+    subject o1: Order { status = Status.Active; }
+  }
+}
+"#,
+        )?;
+
+        let out_tc = cli(
+            &ws,
+            &["plan-obs", "--test-cases", "--snapshot", "v1", "--no-cache"],
+        );
+        assert_eq!(
+            out_tc.exit_code, 0,
+            "R11 M1 enum test-cases: {}",
+            out_tc.stdout
+        );
+        let ev = load_evidence(&ws, &parse_env(&out_tc)?);
+        let cases = jget(&ev, "certificates")
+            .and_then(|c| jget(c, "test_cases"))
+            .and_then(|p| jget(p, "cases"))
+            .and_then(jarr)
+            .unwrap_or(&[]);
+        assert!(
+            cases.iter().any(|c| {
+                jget(c, "category").and_then(jstr) == Some("guard_reject")
+                    && jget(c, "when")
+                        .and_then(jstr)
+                        .is_some_and(|w| w.contains("Closed"))
+            }),
+            "R11 M1 repro 1: guard_reject must include Status.Closed (not truncated after Pending): {cases:?}"
+        );
+
+        let out_cov = cli(
+            &ws,
+            &[
+                "plan-obs",
+                "--coverage",
+                "--snapshot",
+                "v1",
+                "--expose",
+                "OrdL.is_pending",
+                "--no-cache",
+            ],
+        );
+        assert_eq!(
+            out_cov.exit_code, 1,
+            "R11 M1 repro 1: is_pending cannot separate Active vs Closed, must be Refuted (exit 1): {}",
+            out_cov.stdout
+        );
+        let env_cov = parse_env(&out_cov)?;
+        assert_eq!(env_cov.verdict, Verdict::Refuted);
+        assert!(
+            env_cov
+                .candidates
+                .iter()
+                .any(|c| c.label.contains("o1.status")),
+            "R11 M1 repro 1: must recommend o1.status: {:?}",
+            env_cov.candidates
+        );
+    }
+
+    // --- Repro 2: 同一スロット上の両側範囲 `when` ガード (`0 <= balance <= 10`) ---
+    {
+        let ws = TempWs::new("r11_m1_range_guard_both_bounds")?;
+        ws.write("src/acc.rs", "pub struct Account;\n")?;
+        ws.setup_ws(
+            r#"
+schema AccS version 1 {
+  entity Account "account" {
+    balance: Z "balance";
+  }
+}
+"#,
+            r#"
+law AccL using AccS {
+  view is_nonneg(a: Account): Bool = a.balance >= 0;
+  operation transfer(a: Account)
+    when a.balance >= 0 and a.balance <= 10 {
+    a.balance' = a.balance + 1;
+  }
+}
+"#,
+            r#"
+archmap AccM using AccS {
+  origin o observed via static_analysis @ "src/acc.rs:1-1";
+  snapshot v1 by o {
+    subject a1: Account { balance = 5; }
+  }
+}
+"#,
+        )?;
+
+        let out_tc = cli(
+            &ws,
+            &["plan-obs", "--test-cases", "--snapshot", "v1", "--no-cache"],
+        );
+        assert_eq!(
+            out_tc.exit_code, 0,
+            "R11 M1 range test-cases: {}",
+            out_tc.stdout
+        );
+        let ev = load_evidence(&ws, &parse_env(&out_tc)?);
+        let cases = jget(&ev, "certificates")
+            .and_then(|c| jget(c, "test_cases"))
+            .and_then(|p| jget(p, "cases"))
+            .and_then(jarr)
+            .unwrap_or(&[]);
+        assert!(
+            cases.iter().any(|c| {
+                jget(c, "category").and_then(jstr) == Some("guard_reject")
+                    && jget(c, "when")
+                        .and_then(jstr)
+                        .is_some_and(|w| w.contains("a1.balance = 11"))
+            }),
+            "R11 M1 repro 2: guard_reject must include upper off-point a1.balance = 11: {cases:?}"
+        );
+
+        let out_cov = cli(
+            &ws,
+            &[
+                "plan-obs",
+                "--coverage",
+                "--snapshot",
+                "v1",
+                "--expose",
+                "AccL.is_nonneg",
+                "--no-cache",
+            ],
+        );
+        assert_eq!(
+            out_cov.exit_code, 1,
+            "R11 M1 repro 2: is_nonneg cannot separate balance=5 vs balance=11, must be Refuted (exit 1): {}",
+            out_cov.stdout
+        );
+        let env_cov = parse_env(&out_cov)?;
+        assert_eq!(env_cov.verdict, Verdict::Refuted);
+        assert!(
+            env_cov
+                .candidates
+                .iter()
+                .any(|c| c.label.contains("a1.balance")),
+            "R11 M1 repro 2: must recommend a1.balance: {:?}",
+            env_cov.candidates
+        );
+    }
+
+    Ok(())
+}

@@ -1861,8 +1861,9 @@ pub(crate) fn derive_law_test_suite(
             let mut reject_slots: BTreeSet<(String, String)> = BTreeSet::new();
             let mut any_pass_emitted = false;
             let mut any_reject_emitted = false;
+            let mut had_undetermined_probe = false;
 
-            // 導出した境界候補を優先し、ベーススナップショット自体はフォールバック候補に含める
+            // 導出した全重複排除済み境界・同値類候補を評価し、末尾のベーススナップショット自体は未到達時のフォールバックのみに使用する
             type GuardProbeOverlay = (Option<(String, String, IrValue)>, SnapshotOverlay);
             let mut probe_overlays: Vec<GuardProbeOverlay> = Vec::new();
             let mut seen_gc: BTreeSet<(String, String, String)> = BTreeSet::new();
@@ -1877,21 +1878,13 @@ pub(crate) fn derive_law_test_suite(
             probe_overlays.push((None, SnapshotOverlay::for_snapshot(snap_id)));
 
             for (mut_info, ov) in probe_overlays {
-                let all_slots_covered = any_pass_emitted
-                    && any_reject_emitted
-                    && guard_slots
-                        .iter()
-                        .all(|k| pass_slots.contains(k) && reject_slots.contains(k));
-                if all_slots_covered {
-                    break;
-                }
                 let slot_key = mut_info.as_ref().map(|(ts, f, _)| (ts.clone(), f.clone()));
                 let want_pass = match &slot_key {
-                    Some(k) => !pass_slots.contains(k),
+                    Some(_) => true,
                     None => !any_pass_emitted,
                 };
                 let want_reject = match &slot_key {
-                    Some(k) => !reject_slots.contains(k),
+                    Some(_) => true,
                     None => !any_reject_emitted,
                 };
                 if !want_pass && !want_reject {
@@ -1973,6 +1966,8 @@ pub(crate) fn derive_law_test_suite(
                                 source_anchors: anchors.clone(),
                                 evaluator_verified: true,
                             });
+                        } else {
+                            had_undetermined_probe = true;
                         }
                     }
                     GuardEval::False if want_reject => {
@@ -2023,6 +2018,7 @@ pub(crate) fn derive_law_test_suite(
                         });
                     }
                     GuardEval::Missing(ms) => {
+                        had_undetermined_probe = true;
                         local_missing.extend(ms);
                     }
                     _ => {}
@@ -2039,6 +2035,7 @@ pub(crate) fn derive_law_test_suite(
                 || !any_reject_emitted
                 || !unreached_guard_slots.is_empty()
                 || had_unbounded
+                || had_undetermined_probe
             {
                 let missing_kind = match (any_pass_emitted, any_reject_emitted) {
                     (false, false) => "guard_pass_and_reject",
@@ -2047,9 +2044,10 @@ pub(crate) fn derive_law_test_suite(
                     (true, true) if !unreached_guard_slots.is_empty() => {
                         "guard_partial_field_coverage"
                     }
+                    (true, true) if had_undetermined_probe => "guard_partial_undetermined_probe",
                     (true, true) => "guard_partial_unbounded_predicate",
                 };
-                let reason_code = if !local_missing.is_empty() {
+                let reason_code = if !local_missing.is_empty() || had_undetermined_probe {
                     "unobserved_dependency"
                 } else if had_unbounded
                     && any_pass_emitted
@@ -2687,6 +2685,9 @@ fn extract_boundary_candidates_from_expr(
         } if matches!(&target.kind, TypedExprKind::Var(v) if v == pname) => {
             // Bare Bool field predicate (e.g., `a.enabled`)
             if matches!(expr.ty, ResolvedType::Bool) {
+                if matches!(subj.fields.get(field), Some(FieldState::Missing { .. })) {
+                    missing_slots.insert(SlotKey::new(snap_id, sid, field));
+                }
                 out.push((
                     sid.to_owned(),
                     field.clone(),
@@ -2717,6 +2718,17 @@ fn extract_boundary_candidates_from_expr(
             {
                 match resolve_ref_subject_id(subj, ref_fld, snap_id) {
                     RefSubjectLookup::Found(ref_sid) => {
+                        if ctx
+                            .ir
+                            .object_model
+                            .snapshots
+                            .get(snap_id)
+                            .and_then(|sn| sn.subjects.get(&ref_sid))
+                            .and_then(|rs| rs.fields.get(field))
+                            .is_some_and(|fs| matches!(fs, FieldState::Missing { .. }))
+                        {
+                            missing_slots.insert(SlotKey::new(snap_id, &ref_sid, field));
+                        }
                         out.push((
                             ref_sid.clone(),
                             field.clone(),
@@ -2752,6 +2764,9 @@ fn extract_boundary_candidates_from_expr(
                 && let ResolvedType::Data(dq) = &scrutinee.ty
                 && let Some(data_decl) = ctx.ir.object_model.data_types.get(dq)
             {
+                if matches!(subj.fields.get(field), Some(FieldState::Missing { .. })) {
+                    missing_slots.insert(SlotKey::new(snap_id, sid, field));
+                }
                 for ctor in &data_decl.ctors {
                     if ctor.args.is_empty() {
                         out.push((
@@ -3105,6 +3120,17 @@ fn try_extract_atomic_comparison(
         if !other_deps.opaque && other_deps.fields.is_empty() {
             match resolve_ref_subject_id(subj, ref_fld, snap_id) {
                 RefSubjectLookup::Found(ref_sid) => {
+                    if ctx
+                        .ir
+                        .object_model
+                        .snapshots
+                        .get(snap_id)
+                        .and_then(|sn| sn.subjects.get(&ref_sid))
+                        .and_then(|rs| rs.fields.get(ref_target_fld))
+                        .is_some_and(|fs| matches!(fs, FieldState::Missing { .. }))
+                    {
+                        missing_slots.insert(SlotKey::new(snap_id, &ref_sid, ref_target_fld));
+                    }
                     if let Some(bound_val) =
                         eval_side_expr(ctx, snap_id, local_env, other_expr, missing_slots)?
                     {
