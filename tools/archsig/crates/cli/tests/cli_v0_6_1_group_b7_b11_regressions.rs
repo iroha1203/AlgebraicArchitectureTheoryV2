@@ -2835,3 +2835,493 @@ archmap ShopM using ShopS {
 
     Ok(())
 }
+
+/// R9 敵対的監査の回帰テスト（M1: 右辺フィールド比較の境界抽出、M2: 多条件 `when` ガードの全スロット展開、
+/// M3A: 余裕付き 1-hop `Ref<T>` 越境不変条件の `--coverage` 検出、M3B: 複数 subject 対称検査、
+/// Minor 1: `in` 演算子の fail-closed 化）。
+#[test]
+fn r9_audit_regressions_m1_m2_m3() -> TRes {
+    // --- R9 M1: `o.amount <= o.limit` および `o.amount <= o.limit - o.fee` ---
+    {
+        let ws = TempWs::new("r9_m1_rhs_field_boundaries")?;
+        ws.write("src/ord.rs", "pub struct Order;\n")?;
+        ws.setup_ws(
+            r#"
+schema OrdS version 1 {
+  entity Order "order" {
+    amount: Z "amount";
+    limit: Z "limit";
+    fee: Z "fee";
+  }
+}
+"#,
+            r#"
+law OrdL using OrdS {
+  invariant required within_limit(o: Order) {
+    o.amount <= o.limit
+  }
+  invariant required within_net_limit(o: Order) {
+    o.amount <= o.limit - o.fee
+  }
+}
+"#,
+            r#"
+archmap OrdM using OrdS {
+  origin o observed via static_analysis @ "src/ord.rs:1-1";
+  snapshot v1 by o {
+    subject o1: Order { amount = 5; limit = 10; fee = 2; }
+  }
+}
+"#,
+        )?;
+
+        let out_m1_a = cli(
+            &ws,
+            &[
+                "plan-obs",
+                "--coverage",
+                "--snapshot",
+                "v1",
+                "--target",
+                "OrdL.within_limit",
+                "--expose",
+                "o1.amount",
+                "--no-cache",
+            ],
+        );
+        assert_eq!(
+            out_m1_a.exit_code, 1,
+            "R9 M1: o.amount <= o.limit with only o1.amount must be Refuted (exit 1): {}",
+            out_m1_a.stdout
+        );
+        let env_m1_a = parse_env(&out_m1_a)?;
+        assert_eq!(env_m1_a.verdict, Verdict::Refuted);
+        assert!(
+            env_m1_a
+                .candidates
+                .iter()
+                .any(|c| c.label.contains("o1.limit")),
+            "R9 M1: must recommend o1.limit: {:?}",
+            env_m1_a.candidates
+        );
+
+        let out_m1_ok = cli(
+            &ws,
+            &[
+                "plan-obs",
+                "--coverage",
+                "--snapshot",
+                "v1",
+                "--target",
+                "OrdL.within_limit",
+                "--expose",
+                "o1.amount",
+                "--expose",
+                "o1.limit",
+                "--no-cache",
+            ],
+        );
+        assert_eq!(
+            out_m1_ok.exit_code, 0,
+            "R9 M1: o.amount <= o.limit with both amount and limit must be Established: {}",
+            out_m1_ok.stdout
+        );
+
+        let out_m1_b = cli(
+            &ws,
+            &[
+                "plan-obs",
+                "--coverage",
+                "--snapshot",
+                "v1",
+                "--target",
+                "OrdL.within_net_limit",
+                "--expose",
+                "o1.amount",
+                "--expose",
+                "o1.limit",
+                "--no-cache",
+            ],
+        );
+        assert_eq!(
+            out_m1_b.exit_code, 1,
+            "R9 M1: o.amount <= o.limit - o.fee missing o1.fee must be Refuted (exit 1): {}",
+            out_m1_b.stdout
+        );
+        let env_m1_b = parse_env(&out_m1_b)?;
+        assert!(
+            env_m1_b
+                .candidates
+                .iter()
+                .any(|c| c.label.contains("o1.fee")),
+            "R9 M1: must recommend o1.fee: {:?}",
+            env_m1_b.candidates
+        );
+
+        let out_m1_b_ok = cli(
+            &ws,
+            &[
+                "plan-obs",
+                "--coverage",
+                "--snapshot",
+                "v1",
+                "--target",
+                "OrdL.within_net_limit",
+                "--expose",
+                "o1.amount",
+                "--expose",
+                "o1.limit",
+                "--expose",
+                "o1.fee",
+                "--no-cache",
+            ],
+        );
+        assert_eq!(
+            out_m1_b_ok.exit_code, 0,
+            "R9 M1: all three fields exposed must cover within_net_limit: {}",
+            out_m1_b_ok.stdout
+        );
+    }
+
+    // --- R9 M2: 多条件 `when` ガード `when o.amount >= 1 and o.stock >= 1` ---
+    {
+        let ws = TempWs::new("r9_m2_multi_cond_guard")?;
+        ws.write("src/ship.rs", "pub struct Order;\n")?;
+        ws.setup_ws(
+            r#"
+schema ShipS version 1 {
+  entity Order "order" {
+    amount: Z "amount";
+    stock: Z "stock";
+  }
+}
+"#,
+            r#"
+law ShipL using ShipS {
+  operation ship(o: Order)
+    when o.amount >= 1 and o.stock >= 1 {
+    o.stock' = o.stock - 1;
+  }
+}
+"#,
+            r#"
+archmap ShipM using ShipS {
+  origin o observed via static_analysis @ "src/ship.rs:1-1";
+  snapshot v1 by o {
+    subject o1: Order { amount = 5; stock = 5; }
+  }
+}
+"#,
+        )?;
+
+        let out_amt = cli(
+            &ws,
+            &[
+                "plan-obs",
+                "--coverage",
+                "--snapshot",
+                "v1",
+                "--expose",
+                "o1.amount",
+                "--no-cache",
+            ],
+        );
+        assert_eq!(
+            out_amt.exit_code, 1,
+            "R9 M2: exposing only o1.amount must detect unseparated guard on o1.stock (exit 1): {}",
+            out_amt.stdout
+        );
+        assert!(
+            parse_env(&out_amt)?
+                .candidates
+                .iter()
+                .any(|c| c.label.contains("o1.stock")),
+            "R9 M2: must recommend o1.stock"
+        );
+
+        let out_stk = cli(
+            &ws,
+            &[
+                "plan-obs",
+                "--coverage",
+                "--snapshot",
+                "v1",
+                "--expose",
+                "o1.stock",
+                "--no-cache",
+            ],
+        );
+        assert_eq!(
+            out_stk.exit_code, 1,
+            "R9 M2: exposing only o1.stock must detect unseparated guard on o1.amount (exit 1): {}",
+            out_stk.stdout
+        );
+        assert!(
+            parse_env(&out_stk)?
+                .candidates
+                .iter()
+                .any(|c| c.label.contains("o1.amount")),
+            "R9 M2: must recommend o1.amount"
+        );
+
+        let out_both = cli(
+            &ws,
+            &[
+                "plan-obs",
+                "--coverage",
+                "--snapshot",
+                "v1",
+                "--expose",
+                "o1.amount",
+                "--expose",
+                "o1.stock",
+                "--no-cache",
+            ],
+        );
+        assert_eq!(
+            out_both.exit_code, 0,
+            "R9 M2: exposing both guard slots must be Established: {}",
+            out_both.stdout
+        );
+    }
+
+    // --- R9 M3A: 余裕付き 1-hop `Ref<T>` 越境不変条件 (`ord1.amount = 5, acc1.balance = 10`) ---
+    {
+        let ws = TempWs::new("r9_m3a_ref_slack_coverage")?;
+        ws.write("src/shop.rs", "pub struct Shop;\n")?;
+        ws.setup_ws(
+            r#"
+schema ShopS version 1 {
+  entity Account "account" {
+    balance: Z "balance";
+  }
+  entity Order "order" {
+    acct: Ref<Account> "account ref";
+    amount: Z "order amount";
+  }
+}
+"#,
+            r#"
+law ShopL using ShopS {
+  invariant required order_covered(o: Order) {
+    o.amount <= o.acct.balance
+  }
+}
+"#,
+            r#"
+archmap ShopM using ShopS {
+  origin o observed via static_analysis @ "src/shop.rs:1-1";
+  snapshot v1 by o {
+    subject acc1: Account { balance = 10; }
+    subject ord1: Order { acct = @v1/acc1; amount = 5; }
+  }
+}
+"#,
+        )?;
+
+        let out_only_amt = cli(
+            &ws,
+            &[
+                "plan-obs",
+                "--coverage",
+                "--snapshot",
+                "v1",
+                "--expose",
+                "ord1.amount",
+                "--no-cache",
+            ],
+        );
+        assert_eq!(
+            out_only_amt.exit_code, 1,
+            "R9 M3A: slack Ref<T> invariant with only ord1.amount must be Refuted (exit 1): {}",
+            out_only_amt.stdout
+        );
+        assert!(
+            parse_env(&out_only_amt)?
+                .candidates
+                .iter()
+                .any(|c| c.label.contains("acc1.balance")),
+            "R9 M3A: must recommend acc1.balance"
+        );
+
+        let out_both = cli(
+            &ws,
+            &[
+                "plan-obs",
+                "--coverage",
+                "--snapshot",
+                "v1",
+                "--expose",
+                "ord1.amount",
+                "--expose",
+                "acc1.balance",
+                "--no-cache",
+            ],
+        );
+        assert_eq!(
+            out_both.exit_code, 0,
+            "R9 M3A: exposing both ord1.amount and acc1.balance must cover order_covered: {}",
+            out_both.stdout
+        );
+    }
+
+    // --- R9 M3B: 複数 subject (`a1`, `a2`) の対称カバレッジ検証 ---
+    {
+        let ws = TempWs::new("r9_m3b_multi_subject_coverage")?;
+        ws.write("src/acc.rs", "pub struct Account;\n")?;
+        ws.setup_ws(
+            r#"
+schema AccS version 1 {
+  entity Account "account" {
+    balance: Z "balance";
+  }
+}
+"#,
+            r#"
+law AccL using AccS {
+  invariant required nonneg(a: Account) {
+    a.balance >= 0
+  }
+}
+"#,
+            r#"
+archmap AccM using AccS {
+  origin o observed via static_analysis @ "src/acc.rs:1-1";
+  snapshot v1 by o {
+    subject a1: Account { balance = 10; }
+    subject a2: Account { balance = 20; }
+  }
+}
+"#,
+        )?;
+
+        let out_a1 = cli(
+            &ws,
+            &[
+                "plan-obs",
+                "--coverage",
+                "--snapshot",
+                "v1",
+                "--expose",
+                "a1.balance",
+                "--no-cache",
+            ],
+        );
+        assert_eq!(
+            out_a1.exit_code, 1,
+            "R9 M3B: exposing only a1.balance must detect uncovered a2.balance (exit 1): {}",
+            out_a1.stdout
+        );
+        assert!(
+            parse_env(&out_a1)?
+                .candidates
+                .iter()
+                .any(|c| c.label.contains("a2.balance")),
+            "R9 M3B: must recommend a2.balance"
+        );
+
+        let out_a2 = cli(
+            &ws,
+            &[
+                "plan-obs",
+                "--coverage",
+                "--snapshot",
+                "v1",
+                "--expose",
+                "a2.balance",
+                "--no-cache",
+            ],
+        );
+        assert_eq!(
+            out_a2.exit_code, 1,
+            "R9 M3B: exposing only a2.balance must detect uncovered a1.balance (exit 1): {}",
+            out_a2.stdout
+        );
+        assert!(
+            parse_env(&out_a2)?
+                .candidates
+                .iter()
+                .any(|c| c.label.contains("a1.balance")),
+            "R9 M3B: must recommend a1.balance"
+        );
+
+        let out_both = cli(
+            &ws,
+            &[
+                "plan-obs",
+                "--coverage",
+                "--snapshot",
+                "v1",
+                "--expose",
+                "a1.balance",
+                "--expose",
+                "a2.balance",
+                "--no-cache",
+            ],
+        );
+        assert_eq!(
+            out_both.exit_code, 0,
+            "R9 M3B: exposing both a1.balance and a2.balance must be Established: {}",
+            out_both.stdout
+        );
+    }
+
+    // --- R9 Minor 1: `in` 演算子の fail-closed 化 ---
+    {
+        let ws = TempWs::new("r9_minor1_in_op_fail_closed")?;
+        ws.write("src/item.rs", "pub struct Item;\n")?;
+        ws.setup_ws(
+            r#"
+schema ItemS version 1 {
+  entity Item "item" {
+    code: Z "code";
+  }
+}
+"#,
+            r#"
+law ItemL using ItemS {
+  invariant required allowed_code(i: Item) {
+    i.code in [1, 2, 3]
+  }
+}
+"#,
+            r#"
+archmap ItemM using ItemS {
+  origin o observed via static_analysis @ "src/item.rs:1-1";
+  snapshot v1 by o {
+    subject i1: Item { code = 1; }
+  }
+}
+"#,
+        )?;
+
+        let out_tc = cli(
+            &ws,
+            &["plan-obs", "--test-cases", "--snapshot", "v1", "--no-cache"],
+        );
+        assert_eq!(
+            out_tc.exit_code, 2,
+            "R9 Minor 1: `in` predicate without extractable boundaries must fail closed (exit 2): {}",
+            out_tc.stdout
+        );
+        let out_cov = cli(
+            &ws,
+            &[
+                "plan-obs",
+                "--coverage",
+                "--snapshot",
+                "v1",
+                "--expose",
+                "i1.code",
+                "--no-cache",
+            ],
+        );
+        assert_eq!(
+            out_cov.exit_code, 2,
+            "R9 Minor 1: coverage over `in` predicate must fail closed Undetermined (exit 2): {}",
+            out_cov.stdout
+        );
+    }
+
+    Ok(())
+}

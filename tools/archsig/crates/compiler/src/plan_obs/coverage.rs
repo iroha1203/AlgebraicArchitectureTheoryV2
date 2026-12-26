@@ -12,7 +12,10 @@ use crate::plan_obs::goal::{
     slot_observe_cost, type_qname_matches, view_observe_cost,
 };
 use crate::plan_obs::interp_lower::resolve_entity_type_name;
-use crate::plan_obs::test_cases::{DerivedTestCase, derive_law_test_suite};
+use crate::plan_obs::test_cases::{
+    DerivedTestCase, GuardEval, derive_law_test_suite, eval_operation_guard,
+    evaluate_entity_invariants_for_subject,
+};
 use crate::plan_obs::{PlanObsGoal, PlanObsRequest};
 use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, EvalErrorHandleArgs, UndeterminedOutcomeArgs,
@@ -21,6 +24,7 @@ use crate::shigure_bridge::{
 };
 use archsig_common::control::Checkpoint;
 use archsig_eval::value_ops::format_ir_value;
+use archsig_eval::verify_eval::InvariantStatus;
 use archsig_eval::{SlotKey, resolve_target_snapshot};
 use archsig_ir::model::{FieldState, IrInvariant, IrOperation, IrRat, IrSnapshot};
 use archsig_ir::overlay::SnapshotOverlay;
@@ -31,7 +35,10 @@ use archsig_ir::{
     IrError, IrResult, NextAction, ProofScopeKind, ResponseEnvelope, Severity, UndeterminedCode,
     Verdict, WireJson, resolve_named_decl,
 };
+use archsig_lang::check::schema::ResolvedType;
 use std::collections::{BTreeMap, BTreeSet};
+
+type UnseparatedGap = (String, String, String, Option<(String, IrRat)>);
 
 #[derive(Clone, Debug)]
 struct CoverageItem {
@@ -271,30 +278,37 @@ pub(crate) fn run_plan_obs_coverage(
     }
     let oracle_invs: Vec<&IrInvariant> = oracle_map.into_values().collect();
 
-    let suite =
-        match derive_law_test_suite(ctx, &snap_id, snap, &target_invs, &oracle_invs, &target_ops) {
-            Ok(s) => s,
-            Err(e) => {
-                return handle_eval_error(
-                    ctx,
-                    EvalErrorHandleArgs {
-                        command: "plan-obs",
-                        canonical_args,
-                        cache_key: Some(cache_key),
-                        snap_id: Some(&snap_id),
-                        backends_used: vec![BackendKind::BasicEval, BackendKind::CheckFibers],
-                        inputs_doc,
-                    },
-                    e,
-                );
-            }
-        };
+    let suite = match derive_law_test_suite(
+        ctx,
+        &snap_id,
+        snap,
+        &target_invs,
+        &oracle_invs,
+        &target_ops,
+        true,
+    ) {
+        Ok(s) => s,
+        Err(e) => {
+            return handle_eval_error(
+                ctx,
+                EvalErrorHandleArgs {
+                    command: "plan-obs",
+                    canonical_args,
+                    cache_key: Some(cache_key),
+                    snap_id: Some(&snap_id),
+                    backends_used: vec![BackendKind::BasicEval, BackendKind::CheckFibers],
+                    inputs_doc,
+                },
+                e,
+            );
+        }
+    };
 
     let mut items: Vec<CoverageItem> = Vec::new();
     let mut missing_slots: BTreeSet<SlotKey> = suite.missing_slots.clone();
     let mut rec_additions: BTreeMap<String, (IrRat, Vec<String>)> = BTreeMap::new();
 
-    // --- 次元 1: `invariant required` 識別カバレッジ ---
+    // --- 次元 1: `invariant required` 識別カバレッジ（エンティティ全 subject ごとに基底スナップショットを含めて検査） ---
     for inv in &target_invs {
         let mut inv_missing = BTreeSet::new();
         // 関連欠測スロットを検査
@@ -327,78 +341,60 @@ pub(crate) fn run_plan_obs_coverage(
             continue;
         }
 
-        // この不変条件に対する pass / fail 状態ペアを収集
-        let (pass_cands, fail_cands) =
-            collect_invariant_pass_fail_states(&snap_id, snap, inv, &suite.cases);
-        if pass_cands.is_empty() || fail_cands.is_empty() {
+        let Some(ent_tq) = (inv.entity_params.len() == 1 && inv.scalar_params.is_empty())
+            .then(|| resolve_entity_type_name(&inv.entity_params[0].1))
+            .flatten()
+        else {
             items.push(CoverageItem {
                 dimension: "invariant",
                 target: inv.qname.clone(),
                 status: "untested_boundary",
                 detail: format!(
-                    "invariant `{}` lacks both passing ({}) and violating ({}) concrete witness states under current Law/snapshot",
+                    "invariant `{}` has {} entity param(s) and {} scalar param(s); single-entity finite witness derivation out of scope",
                     inv.qname,
-                    pass_cands.len(),
-                    fail_cands.len()
+                    inv.entity_params.len(),
+                    inv.scalar_params.len()
+                ),
+                recommended_addition: None,
+            });
+            continue;
+        };
+
+        let matching_sids: Vec<&String> = snap
+            .subjects
+            .iter()
+            .filter(|(_, s)| type_qname_matches(&s.type_qname, ent_tq))
+            .map(|(sid, _)| sid)
+            .collect();
+        if matching_sids.is_empty() {
+            items.push(CoverageItem {
+                dimension: "invariant",
+                target: inv.qname.clone(),
+                status: "untested_boundary",
+                detail: format!(
+                    "invariant `{}` has no subject of type `{ent_tq}` in snapshot `{snap_id}`",
+                    inv.qname
                 ),
                 recommended_addition: None,
             });
             continue;
         }
 
-        // 現在の観測条件集合で pass と fail のファイバーが分離されているか検査
-        let active_for_ent =
-            filter_conditions_for_candidates(&active_conditions, &pass_cands, &fail_cands);
-        let split = match find_unseparated_pair(
-            ctx,
-            &snap_id,
-            snap,
-            &pass_cands,
-            &fail_cands,
-            &active_for_ent,
-            &mut missing_slots,
-        ) {
-            Ok(s) => s,
-            Err(e) => {
-                return handle_eval_error(
-                    ctx,
-                    EvalErrorHandleArgs {
-                        command: "plan-obs",
-                        canonical_args,
-                        cache_key: Some(cache_key),
-                        snap_id: Some(&snap_id),
-                        backends_used: vec![BackendKind::BasicEval, BackendKind::CheckFibers],
-                        inputs_doc,
-                    },
-                    e,
-                );
-            }
-        };
+        let mut first_unseparated: Option<UnseparatedGap> = None;
+        let mut any_unobserved = false;
+        let mut first_untested: Option<String> = None;
 
-        match split {
-            FiberCheckOutcome::Unobserved => {
-                items.push(CoverageItem {
-                    dimension: "invariant",
-                    target: inv.qname.clone(),
-                    status: "unobserved",
-                    detail: format!(
-                        "active observation(s) could not be evaluated on `{}` witness states due to missing slot(s)",
-                        inv.qname
-                    ),
-                    recommended_addition: None,
-                });
-            }
-            FiberCheckOutcome::Unseparated(p_id, f_id, obs_disp) => {
-                let pool_for_ent =
-                    filter_conditions_for_candidates(&candidate_pool, &pass_cands, &fail_cands);
-                let best_add = match find_min_cost_separating_addition(
+        for sid in &matching_sids {
+            let (mut pass_cands, mut fail_cands) =
+                match collect_invariant_pass_fail_states_for_subject(
                     ctx,
                     &snap_id,
                     snap,
-                    &pass_cands,
-                    &fail_cands,
-                    &active_for_ent,
-                    &pool_for_ent,
+                    inv,
+                    ent_tq,
+                    sid,
+                    &suite.cases,
+                    &mut missing_slots,
                 ) {
                     Ok(v) => v,
                     Err(e) => {
@@ -419,44 +415,206 @@ pub(crate) fn run_plan_obs_coverage(
                         );
                     }
                 };
-                if let Some((ref cond_name, ref cost)) = best_add {
-                    rec_additions
-                        .entry(cond_name.clone())
-                        .or_insert_with(|| (cost.clone(), Vec::new()))
-                        .1
-                        .push(inv.qname.clone());
+
+            // 基底スナップショット状態 `base:{sid}` も Evaluator で評価して pass/fail プールに含める
+            let base_eval =
+                match evaluate_entity_invariants_for_subject(ctx, &snap_id, sid, &[*inv], None) {
+                    Ok(v) => v,
+                    Err(e) => {
+                        return handle_eval_error(
+                            ctx,
+                            EvalErrorHandleArgs {
+                                command: "plan-obs",
+                                canonical_args,
+                                cache_key: Some(cache_key),
+                                snap_id: Some(&snap_id),
+                                backends_used: vec![
+                                    BackendKind::BasicEval,
+                                    BackendKind::CheckFibers,
+                                ],
+                                inputs_doc,
+                            },
+                            e,
+                        );
+                    }
+                };
+            if let Some(rec) = base_eval.into_iter().find(|r| r.qname == inv.qname) {
+                let base_cand = GoalCandidate {
+                    id: format!("base:{sid}"),
+                    subject_id: Some((*sid).clone()),
+                    overlay: None,
+                    locations: Vec::new(),
+                };
+                match rec.status {
+                    InvariantStatus::Established { .. } => pass_cands.push(base_cand),
+                    InvariantStatus::Refuted { .. } => fail_cands.push(base_cand),
+                    InvariantStatus::Undetermined {
+                        missing_slots: ms, ..
+                    } => {
+                        missing_slots.extend(ms);
+                        any_unobserved = true;
+                        continue;
+                    }
                 }
-                items.push(CoverageItem {
-                    dimension: "invariant",
-                    target: inv.qname.clone(),
-                    status: "fiber_unseparated",
-                    detail: format!(
-                        "passing state `{p_id}` and violating state `{f_id}` share identical observation `{obs_disp}`; violation of `{}` is undetectable by current observations",
-                        inv.qname
-                    ),
-                    recommended_addition: best_add,
-                });
             }
-            FiberCheckOutcome::Separated => {
-                items.push(CoverageItem {
-                    dimension: "invariant",
-                    target: inv.qname.clone(),
-                    status: "covered",
-                    detail: format!(
-                        "current observation set separates passing and violating fibers for `{}`",
-                        inv.qname
-                    ),
-                    recommended_addition: None,
-                });
+
+            if pass_cands.is_empty() || fail_cands.is_empty() {
+                if first_untested.is_none() {
+                    first_untested = Some(format!(
+                        "invariant `{}` on `{sid}` lacks both passing ({}) and violating ({}) concrete witness states under current Law/snapshot",
+                        inv.qname,
+                        pass_cands.len(),
+                        fail_cands.len()
+                    ));
+                }
+                continue;
             }
+
+            let active_for_ent =
+                filter_conditions_for_candidates(&active_conditions, &pass_cands, &fail_cands);
+            let split = match find_unseparated_pair(
+                ctx,
+                &snap_id,
+                snap,
+                &pass_cands,
+                &fail_cands,
+                &active_for_ent,
+                &mut missing_slots,
+            ) {
+                Ok(s) => s,
+                Err(e) => {
+                    return handle_eval_error(
+                        ctx,
+                        EvalErrorHandleArgs {
+                            command: "plan-obs",
+                            canonical_args,
+                            cache_key: Some(cache_key),
+                            snap_id: Some(&snap_id),
+                            backends_used: vec![BackendKind::BasicEval, BackendKind::CheckFibers],
+                            inputs_doc,
+                        },
+                        e,
+                    );
+                }
+            };
+
+            match split {
+                FiberCheckOutcome::Unobserved => {
+                    any_unobserved = true;
+                }
+                FiberCheckOutcome::Unseparated(p_id, f_id, obs_disp) => {
+                    let pool_for_ent =
+                        filter_conditions_for_candidates(&candidate_pool, &pass_cands, &fail_cands);
+                    let best_add = match find_min_cost_separating_addition(
+                        ctx,
+                        &snap_id,
+                        snap,
+                        &pass_cands,
+                        &fail_cands,
+                        &active_for_ent,
+                        &pool_for_ent,
+                    ) {
+                        Ok(v) => v,
+                        Err(e) => {
+                            return handle_eval_error(
+                                ctx,
+                                EvalErrorHandleArgs {
+                                    command: "plan-obs",
+                                    canonical_args,
+                                    cache_key: Some(cache_key),
+                                    snap_id: Some(&snap_id),
+                                    backends_used: vec![
+                                        BackendKind::BasicEval,
+                                        BackendKind::CheckFibers,
+                                    ],
+                                    inputs_doc,
+                                },
+                                e,
+                            );
+                        }
+                    };
+                    if let Some((ref cond_name, ref cost)) = best_add {
+                        let entry = rec_additions
+                            .entry(cond_name.clone())
+                            .or_insert_with(|| (cost.clone(), Vec::new()));
+                        if !entry.1.contains(&inv.qname) {
+                            entry.1.push(inv.qname.clone());
+                        }
+                    }
+                    if first_unseparated.is_none() {
+                        first_unseparated = Some((p_id, f_id, obs_disp, best_add));
+                    }
+                }
+                FiberCheckOutcome::Separated => {
+                    // 非 Ref の全 support_fields（クロスエンティティ依存を含む）がテスト候補で実際に変動されたか検査
+                    let unmutated = find_unmutated_support_fields(
+                        ctx,
+                        snap,
+                        &inv.support_fields,
+                        &pass_cands,
+                        &fail_cands,
+                    );
+                    if !unmutated.is_empty() && first_untested.is_none() {
+                        first_untested = Some(format!(
+                            "invariant `{}` on `{sid}` could not perturb support field(s) outside finite boundary extraction: {}",
+                            inv.qname,
+                            unmutated.join(", ")
+                        ));
+                    }
+                }
+            }
+        }
+
+        if let Some((p_id, f_id, obs_disp, best_add)) = first_unseparated {
+            items.push(CoverageItem {
+                dimension: "invariant",
+                target: inv.qname.clone(),
+                status: "fiber_unseparated",
+                detail: format!(
+                    "passing state `{p_id}` and violating state `{f_id}` share identical observation `{obs_disp}`; violation of `{}` is undetectable by current observations",
+                    inv.qname
+                ),
+                recommended_addition: best_add,
+            });
+        } else if any_unobserved {
+            items.push(CoverageItem {
+                dimension: "invariant",
+                target: inv.qname.clone(),
+                status: "unobserved",
+                detail: format!(
+                    "active observation(s) could not be evaluated on `{}` witness states due to missing slot(s)",
+                    inv.qname
+                ),
+                recommended_addition: None,
+            });
+        } else if let Some(untested_detail) = first_untested {
+            items.push(CoverageItem {
+                dimension: "invariant",
+                target: inv.qname.clone(),
+                status: "untested_boundary",
+                detail: untested_detail,
+                recommended_addition: None,
+            });
+        } else {
+            items.push(CoverageItem {
+                dimension: "invariant",
+                target: inv.qname.clone(),
+                status: "covered",
+                detail: format!(
+                    "current observation set separates passing and violating fibers for `{}` across {} subject(s)",
+                    inv.qname,
+                    matching_sids.len()
+                ),
+                recommended_addition: None,
+            });
         }
     }
 
-    // --- 次元 2: `operation` `when` ガード分岐カバレッジ ---
+    // --- 次元 2: `operation` `when` ガード分岐カバレッジ（全 subject ごとに基底スナップショットを含めて検査） ---
     for op in &target_ops {
-        if op.when_expr.is_none() {
+        let Some(when_expr) = &op.when_expr else {
             continue;
-        }
+        };
         let mut op_missing = BTreeSet::new();
         for (ent_tq, fld) in &op.read_fields {
             for (sid, s) in &snap.subjects {
@@ -482,137 +640,251 @@ pub(crate) fn run_plan_obs_coverage(
             continue;
         }
 
-        let pass_cands: Vec<GoalCandidate> = suite
-            .cases
-            .iter()
-            .filter(|c| c.law_decl == op.qname && c.category == "guard_pass")
-            .map(|c| test_case_to_goal_candidate(&snap_id, c))
-            .collect();
-        let reject_cands: Vec<GoalCandidate> = suite
-            .cases
-            .iter()
-            .filter(|c| c.law_decl == op.qname && c.category == "guard_reject")
-            .map(|c| test_case_to_goal_candidate(&snap_id, c))
-            .collect();
-
-        if pass_cands.is_empty() || reject_cands.is_empty() {
+        let Some((op_pname, ent_tq)) = (op.params.len() == 1)
+            .then(|| {
+                resolve_entity_type_name(&op.params[0].1).map(|tq| (op.params[0].0.as_str(), tq))
+            })
+            .flatten()
+        else {
             items.push(CoverageItem {
                 dimension: "operation_guard",
                 target: op.qname.clone(),
                 status: "untested_branch",
                 detail: format!(
-                    "operation `{}` guard lacks both pass ({}) and reject ({}) witness cases",
+                    "operation `{}` takes {} param(s); single-entity finite guard coverage out of scope",
                     op.qname,
-                    pass_cands.len(),
-                    reject_cands.len()
+                    op.params.len()
+                ),
+                recommended_addition: None,
+            });
+            continue;
+        };
+
+        let matching_sids: Vec<&String> = snap
+            .subjects
+            .iter()
+            .filter(|(_, s)| type_qname_matches(&s.type_qname, ent_tq))
+            .map(|(sid, _)| sid)
+            .collect();
+        if matching_sids.is_empty() {
+            items.push(CoverageItem {
+                dimension: "operation_guard",
+                target: op.qname.clone(),
+                status: "untested_branch",
+                detail: format!(
+                    "operation `{}` has no subject of type `{ent_tq}` in snapshot `{snap_id}`",
+                    op.qname
                 ),
                 recommended_addition: None,
             });
             continue;
         }
 
-        let active_for_ent =
-            filter_conditions_for_candidates(&active_conditions, &pass_cands, &reject_cands);
-        let split = match find_unseparated_pair(
-            ctx,
-            &snap_id,
-            snap,
-            &pass_cands,
-            &reject_cands,
-            &active_for_ent,
-            &mut missing_slots,
-        ) {
-            Ok(s) => s,
-            Err(e) => {
-                return handle_eval_error(
-                    ctx,
-                    EvalErrorHandleArgs {
-                        command: "plan-obs",
-                        canonical_args,
-                        cache_key: Some(cache_key),
-                        snap_id: Some(&snap_id),
-                        backends_used: vec![BackendKind::BasicEval, BackendKind::CheckFibers],
-                        inputs_doc,
-                    },
-                    e,
-                );
-            }
-        };
+        let mut first_unseparated: Option<UnseparatedGap> = None;
+        let mut any_unobserved = false;
+        let mut first_untested: Option<String> = None;
+        let empty_ov = SnapshotOverlay::for_snapshot(&snap_id);
 
-        match split {
-            FiberCheckOutcome::Unobserved => {
-                items.push(CoverageItem {
-                    dimension: "operation_guard",
-                    target: op.qname.clone(),
-                    status: "unobserved",
-                    detail: format!(
-                        "active observation(s) could not be evaluated on `{}` guard witness states due to missing slot(s)",
-                        op.qname
-                    ),
-                    recommended_addition: None,
-                });
-            }
-            FiberCheckOutcome::Unseparated(p_id, r_id, obs_disp) => {
-                let pool_for_ent =
-                    filter_conditions_for_candidates(&candidate_pool, &pass_cands, &reject_cands);
-                let best_add = match find_min_cost_separating_addition(
-                    ctx,
-                    &snap_id,
-                    snap,
-                    &pass_cands,
-                    &reject_cands,
-                    &active_for_ent,
-                    &pool_for_ent,
-                ) {
-                    Ok(v) => v,
-                    Err(e) => {
-                        return handle_eval_error(
-                            ctx,
-                            EvalErrorHandleArgs {
-                                command: "plan-obs",
-                                canonical_args,
-                                cache_key: Some(cache_key),
-                                snap_id: Some(&snap_id),
-                                backends_used: vec![
-                                    BackendKind::BasicEval,
-                                    BackendKind::CheckFibers,
-                                ],
-                                inputs_doc,
-                            },
-                            e,
-                        );
-                    }
-                };
-                if let Some((ref cond_name, ref cost)) = best_add {
-                    rec_additions
-                        .entry(cond_name.clone())
-                        .or_insert_with(|| (cost.clone(), Vec::new()))
-                        .1
-                        .push(op.qname.clone());
+        for sid in &matching_sids {
+            let mut pass_cands: Vec<GoalCandidate> = suite
+                .cases
+                .iter()
+                .filter(|c| {
+                    c.law_decl == op.qname
+                        && c.category == "guard_pass"
+                        && c.subject_id.as_deref() == Some(sid.as_str())
+                })
+                .map(|c| test_case_to_goal_candidate(&snap_id, c))
+                .collect();
+            let mut reject_cands: Vec<GoalCandidate> = suite
+                .cases
+                .iter()
+                .filter(|c| {
+                    c.law_decl == op.qname
+                        && c.category == "guard_reject"
+                        && c.subject_id.as_deref() == Some(sid.as_str())
+                })
+                .map(|c| test_case_to_goal_candidate(&snap_id, c))
+                .collect();
+
+            match eval_operation_guard(ctx, &snap_id, sid, op_pname, when_expr, &empty_ov) {
+                Ok(GuardEval::True) => pass_cands.push(GoalCandidate {
+                    id: format!("base:{sid}"),
+                    subject_id: Some((*sid).clone()),
+                    overlay: None,
+                    locations: Vec::new(),
+                }),
+                Ok(GuardEval::False) => reject_cands.push(GoalCandidate {
+                    id: format!("base:{sid}"),
+                    subject_id: Some((*sid).clone()),
+                    overlay: None,
+                    locations: Vec::new(),
+                }),
+                Ok(GuardEval::Missing(ms)) => {
+                    missing_slots.extend(ms);
+                    any_unobserved = true;
+                    continue;
                 }
-                items.push(CoverageItem {
-                    dimension: "operation_guard",
-                    target: op.qname.clone(),
-                    status: "fiber_unseparated",
-                    detail: format!(
-                        "guard_pass `{p_id}` and guard_reject `{r_id}` share identical observation `{obs_disp}` for `{}`",
-                        op.qname
-                    ),
-                    recommended_addition: best_add,
-                });
+                Err(e) => {
+                    return handle_eval_error(
+                        ctx,
+                        EvalErrorHandleArgs {
+                            command: "plan-obs",
+                            canonical_args,
+                            cache_key: Some(cache_key),
+                            snap_id: Some(&snap_id),
+                            backends_used: vec![BackendKind::BasicEval, BackendKind::CheckFibers],
+                            inputs_doc,
+                        },
+                        e,
+                    );
+                }
             }
-            FiberCheckOutcome::Separated => {
-                items.push(CoverageItem {
-                    dimension: "operation_guard",
-                    target: op.qname.clone(),
-                    status: "covered",
-                    detail: format!(
-                        "current observation set separates guard_pass and guard_reject branches for `{}`",
-                        op.qname
-                    ),
-                    recommended_addition: None,
-                });
+
+            if pass_cands.is_empty() || reject_cands.is_empty() {
+                if first_untested.is_none() {
+                    first_untested = Some(format!(
+                        "operation `{}` guard on `{sid}` lacks both pass ({}) and reject ({}) witness cases",
+                        op.qname,
+                        pass_cands.len(),
+                        reject_cands.len()
+                    ));
+                }
+                continue;
             }
+
+            let active_for_ent =
+                filter_conditions_for_candidates(&active_conditions, &pass_cands, &reject_cands);
+            let split = match find_unseparated_pair(
+                ctx,
+                &snap_id,
+                snap,
+                &pass_cands,
+                &reject_cands,
+                &active_for_ent,
+                &mut missing_slots,
+            ) {
+                Ok(s) => s,
+                Err(e) => {
+                    return handle_eval_error(
+                        ctx,
+                        EvalErrorHandleArgs {
+                            command: "plan-obs",
+                            canonical_args,
+                            cache_key: Some(cache_key),
+                            snap_id: Some(&snap_id),
+                            backends_used: vec![BackendKind::BasicEval, BackendKind::CheckFibers],
+                            inputs_doc,
+                        },
+                        e,
+                    );
+                }
+            };
+
+            match split {
+                FiberCheckOutcome::Unobserved => {
+                    any_unobserved = true;
+                }
+                FiberCheckOutcome::Unseparated(p_id, r_id, obs_disp) => {
+                    let pool_for_ent = filter_conditions_for_candidates(
+                        &candidate_pool,
+                        &pass_cands,
+                        &reject_cands,
+                    );
+                    let best_add = match find_min_cost_separating_addition(
+                        ctx,
+                        &snap_id,
+                        snap,
+                        &pass_cands,
+                        &reject_cands,
+                        &active_for_ent,
+                        &pool_for_ent,
+                    ) {
+                        Ok(v) => v,
+                        Err(e) => {
+                            return handle_eval_error(
+                                ctx,
+                                EvalErrorHandleArgs {
+                                    command: "plan-obs",
+                                    canonical_args,
+                                    cache_key: Some(cache_key),
+                                    snap_id: Some(&snap_id),
+                                    backends_used: vec![
+                                        BackendKind::BasicEval,
+                                        BackendKind::CheckFibers,
+                                    ],
+                                    inputs_doc,
+                                },
+                                e,
+                            );
+                        }
+                    };
+                    if let Some((ref cond_name, ref cost)) = best_add {
+                        let entry = rec_additions
+                            .entry(cond_name.clone())
+                            .or_insert_with(|| (cost.clone(), Vec::new()));
+                        if !entry.1.contains(&op.qname) {
+                            entry.1.push(op.qname.clone());
+                        }
+                    }
+                    if first_unseparated.is_none() {
+                        first_unseparated = Some((p_id, r_id, obs_disp, best_add));
+                    }
+                }
+                FiberCheckOutcome::Separated => {}
+            }
+        }
+
+        if let Some((p_id, r_id, obs_disp, best_add)) = first_unseparated {
+            items.push(CoverageItem {
+                dimension: "operation_guard",
+                target: op.qname.clone(),
+                status: "fiber_unseparated",
+                detail: format!(
+                    "guard_pass `{p_id}` and guard_reject `{r_id}` share identical observation `{obs_disp}` for `{}`",
+                    op.qname
+                ),
+                recommended_addition: best_add,
+            });
+        } else if any_unobserved {
+            items.push(CoverageItem {
+                dimension: "operation_guard",
+                target: op.qname.clone(),
+                status: "unobserved",
+                detail: format!(
+                    "active observation(s) could not be evaluated on `{}` guard witness states due to missing slot(s)",
+                    op.qname
+                ),
+                recommended_addition: None,
+            });
+        } else if let Some(untested_detail) = first_untested {
+            items.push(CoverageItem {
+                dimension: "operation_guard",
+                target: op.qname.clone(),
+                status: "untested_branch",
+                detail: untested_detail,
+                recommended_addition: None,
+            });
+        } else if let Some(om) = suite.omitted.iter().find(|o| o.law_decl == op.qname) {
+            items.push(CoverageItem {
+                dimension: "operation_guard",
+                target: op.qname.clone(),
+                status: "untested_branch",
+                detail: om.detail.clone(),
+                recommended_addition: None,
+            });
+        } else {
+            items.push(CoverageItem {
+                dimension: "operation_guard",
+                target: op.qname.clone(),
+                status: "covered",
+                detail: format!(
+                    "current observation set separates guard_pass and guard_reject branches for `{}` across {} subject(s)",
+                    op.qname,
+                    matching_sids.len()
+                ),
+                recommended_addition: None,
+            });
         }
     }
 
@@ -1515,12 +1787,17 @@ fn test_case_to_goal_candidate(snap_id: &str, tc: &DerivedTestCase) -> GoalCandi
     }
 }
 
-fn collect_invariant_pass_fail_states(
+#[allow(clippy::too_many_arguments)]
+fn collect_invariant_pass_fail_states_for_subject(
+    ctx: &CompileCtx<'_>,
     snap_id: &str,
-    _snap: &IrSnapshot,
+    snap: &IrSnapshot,
     inv: &IrInvariant,
+    ent_tq: &str,
+    sid: &str,
     cases: &[DerivedTestCase],
-) -> (Vec<GoalCandidate>, Vec<GoalCandidate>) {
+    missing_slots: &mut BTreeSet<SlotKey>,
+) -> archsig_eval::EvalResult<(Vec<GoalCandidate>, Vec<GoalCandidate>)> {
     let mut pass = Vec::new();
     let mut fail = Vec::new();
     for tc in cases {
@@ -1536,16 +1813,94 @@ fn collect_invariant_pass_fail_states(
         if tc.law_decl != inv.qname && !tc.violated_invariants.contains(&inv.qname) {
             continue;
         }
-        let gc = test_case_to_goal_candidate(snap_id, tc);
-        if tc.violated_invariants.contains(&inv.qname) {
-            fail.push(gc);
-        } else if tc.law_decl == inv.qname {
-            // `derive_law_test_suite` は全対象不変条件が確定評価（非 Undetermined）できたケースのみ
-            // 生成するため、`violated_invariants` に `inv.qname` が含まれなければ `inv` 単体は成立している。
-            pass.push(gc);
+        if tc.subject_id.as_deref() == Some(sid) {
+            let gc = test_case_to_goal_candidate(snap_id, tc);
+            if tc.violated_invariants.contains(&inv.qname) {
+                fail.push(gc);
+            } else if tc.law_decl == inv.qname {
+                pass.push(gc);
+            }
+            continue;
+        }
+        // 他エンティティ型（例: `Ref<Account>` 参照先の `Account` 上のテストケース）が `inv` を違反させた場合は
+        // 対象 subject `sid` に束縛して再評価し、`sid` 上の違反ケースとしてのみ採用する。
+        let is_other_entity_case = tc.subject_id.as_deref().is_some_and(|s| {
+            snap.subjects
+                .get(s)
+                .is_some_and(|sub| !type_qname_matches(&sub.type_qname, ent_tq))
+        });
+        if is_other_entity_case && tc.violated_invariants.contains(&inv.qname) {
+            let mut gc = test_case_to_goal_candidate(snap_id, tc);
+            gc.subject_id = Some(sid.to_owned());
+            let recs = evaluate_entity_invariants_for_subject(
+                ctx,
+                snap_id,
+                sid,
+                &[inv],
+                gc.overlay.as_ref(),
+            )?;
+            if let Some(rec) = recs.into_iter().find(|r| r.qname == inv.qname) {
+                match rec.status {
+                    InvariantStatus::Refuted { .. } => fail.push(gc),
+                    InvariantStatus::Undetermined {
+                        missing_slots: ms, ..
+                    } => missing_slots.extend(ms),
+                    InvariantStatus::Established { .. } => {}
+                }
+            }
         }
     }
-    (pass, fail)
+    Ok((pass, fail))
+}
+
+fn is_ref_like_field(ctx: &CompileCtx<'_>, ent_tq: &str, fld: &str) -> bool {
+    ctx.ir
+        .object_model
+        .entities
+        .iter()
+        .find(|(k, _)| type_qname_matches(k, ent_tq))
+        .and_then(|(_, ent)| ent.fields.iter().find(|f| f.name == fld))
+        .is_some_and(|f| {
+            matches!(
+                f.ty,
+                ResolvedType::Ref(_) | ResolvedType::Entity(_) | ResolvedType::Owned { .. }
+            )
+        })
+}
+
+fn find_unmutated_support_fields(
+    ctx: &CompileCtx<'_>,
+    snap: &IrSnapshot,
+    support_fields: &BTreeSet<(String, String)>,
+    pass_cands: &[GoalCandidate],
+    fail_cands: &[GoalCandidate],
+) -> Vec<String> {
+    let mut mutated: Vec<(&str, &str)> = Vec::new();
+    for c in pass_cands.iter().chain(fail_cands.iter()) {
+        if let Some(ov) = &c.overlay {
+            for (sid, fld) in ov.override_keys() {
+                if let Some(subj) = snap.subjects.get(sid) {
+                    mutated.push((subj.type_qname.as_str(), fld.as_str()));
+                }
+            }
+        }
+    }
+    let mut missing = Vec::new();
+    for (sup_tq, sup_fld) in support_fields {
+        if is_ref_like_field(ctx, sup_tq, sup_fld) {
+            continue;
+        }
+        let hit = mutated
+            .iter()
+            .any(|(tq, f)| type_qname_matches(tq, sup_tq) && *f == sup_fld.as_str());
+        if !hit {
+            let label = format!("{sup_tq}.{sup_fld}");
+            if !missing.contains(&label) {
+                missing.push(label);
+            }
+        }
+    }
+    missing
 }
 
 fn filter_conditions_for_candidates<'a>(
