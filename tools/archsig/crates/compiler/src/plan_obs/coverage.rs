@@ -958,6 +958,7 @@ pub(crate) fn run_plan_obs_coverage(
                 goal,
                 change_decl,
                 false,
+                req.law_module.as_deref(),
             ) {
                 Ok((mut one_states, ms)) => {
                     if !ms.is_empty() {
@@ -2045,8 +2046,8 @@ fn filter_conditions_for_candidates<'a>(
         .filter_map(|sid| snap.subjects.get(*sid).map(|s| s.type_qname.as_str()))
         .collect();
 
-    // `target_sids` へ `Ref` 経由（直接または推移的）で到達可能な主体集合を構築し、
-    // 別エンティティ上の越境 `expose`/`view`（例: `OrderAccBal(o: Order) { reads o.acc.balance; }`）を保持する。
+    // `target_sids` へ `Ref` または `owned by`（`children`）経由で到達可能な主体集合を構築し、
+    // 別エンティティ上の越境 `expose`/`view`（例: `OrderAccBal(o: Order)`・`owned<Mod>(s)`）を保持する。
     let mut subject_refs: BTreeMap<&str, BTreeSet<String>> = BTreeMap::new();
     for (sid, subj) in &snap.subjects {
         let mut refs = BTreeSet::new();
@@ -2055,6 +2056,7 @@ fn filter_conditions_for_candidates<'a>(
                 collect_referenced_subjects(value, snap_id, &mut refs);
             }
         }
+        refs.extend(subj.children.iter().cloned());
         if !refs.is_empty() {
             subject_refs.insert(sid.as_str(), refs);
         }

@@ -50,7 +50,7 @@ archsig plan-obs --test-cases --from-diff <diff_handle> --snapshot v1 -H
 
 ```sh
 # After running TLC externally and ingesting its log:
-archsig tla ingest --mapping .archsig/tla/run1/tla-mapping.json --tlc-log .archsig/tla/run1/tlc.log --snapshot ce_run1
+archsig tla ingest --mapping .archsig/tla/run1/tla-mapping.json --tlc-log .archsig/tla/run1/tlc.log --map maps/main.archmap --snapshot ce_run1
 archsig plan-obs --test-cases --from-tla <tla_ingest_handle> -H
 ```
 

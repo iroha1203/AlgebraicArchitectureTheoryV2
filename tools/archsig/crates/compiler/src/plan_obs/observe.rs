@@ -450,6 +450,7 @@ pub(crate) fn run_plan_obs_interp_goal_or_observe(
         goal,
         change_decl,
         false,
+        None,
     ) {
         Ok(res) => res,
         Err(stop) => {

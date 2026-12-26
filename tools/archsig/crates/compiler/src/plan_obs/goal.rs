@@ -477,6 +477,7 @@ pub(crate) fn repair_solution_key(
 }
 
 /// 全候補に対する目標状態（不変条件真偽ベクトル・有効修復集合）を通常 Evaluator 経由で計算する。
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn build_candidate_goal_states(
     ctx: &CompileCtx<'_>,
     snap_id: &str,
@@ -485,6 +486,7 @@ pub(crate) fn build_candidate_goal_states(
     goal: PlanObsGoal,
     change_decl: Option<&IrChange>,
     relative_repair_keys: bool,
+    law_module: Option<&str>,
 ) -> Result<(Vec<CandidateGoalState>, BTreeSet<SlotKey>), GoalEvalStop> {
     let mut missing_slots = BTreeSet::new();
     let target_qnames: Vec<String> = target_invs.iter().map(|i| i.qname.clone()).collect();
@@ -550,6 +552,7 @@ pub(crate) fn build_candidate_goal_states(
                 if target_invs.is_empty() {
                     for inv in ctx.ir.constraint_system.invariants.values() {
                         if inv.role == archsig_ir::InvariantRole::Required
+                            && law_module.is_none_or(|lm| inv.module == lm)
                             && inv.entity_params.len() == 1
                             && inv.scalar_params.is_empty()
                             && subj_tq.is_some_and(|stq| {
@@ -581,7 +584,7 @@ pub(crate) fn build_candidate_goal_states(
                 FiniteRepairOptions {
                     max_candidates: None,
                     base_overlay: cand.overlay.as_ref(),
-                    law_module: None,
+                    law_module,
                     require_complete: true,
                 },
                 Some(ctx.control),
@@ -1657,6 +1660,7 @@ pub(crate) fn run_plan_obs_check_fibers_with_goal(
         goal,
         change_decl,
         true,
+        None,
     ) {
         Ok(res) => res,
         Err(stop) => {

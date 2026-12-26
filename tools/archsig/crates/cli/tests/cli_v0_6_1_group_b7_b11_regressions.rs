@@ -4532,3 +4532,141 @@ archmap M using S {
 
     Ok(())
 }
+
+/// R15 敵対的監査の回帰テスト（M1: `--coverage --law-module --goal repair` の他モジュール不変条件隔離、
+/// M2: `owned<T>(owner)` 親子関係を経由する越境 `view` 観測の保持）。
+#[test]
+fn r15_audit_regressions_m1_m2() -> TRes {
+    // --- R15 M1: `--law-module LawA --goal repair --change LawA.fix_a` で `LawB.must_be_zero` が混入しない ---
+    {
+        let ws = TempWs::new("r15_m1_law_module_repair_isolation")?;
+        ws.write("src/acc.rs", "pub struct Acc;\n")?;
+        ws.setup_ws(
+            r#"
+schema S version 1 {
+  entity Acc "acc" {
+    x: Z "x";
+  }
+}
+"#,
+            r#"
+law LawA using S {
+  operation noop(a: Acc) when a.x >= 0 {
+    a.x' = a.x;
+  }
+  change fix_a(a: Acc) {
+    allow a.x = 0 cost 1;
+    allow a.x = 1 cost 1;
+    goal a.x' == 1;
+  }
+  expose obs_a(a: Acc) {
+    reads a.x;
+  }
+}
+"#,
+            r#"
+archmap M using S {
+  origin src observed via static_analysis @ "src/acc.rs:1-1";
+  snapshot v1 by src {
+    subject a1: Acc { x = 0; }
+  }
+  interpretation faults on v1 {
+    branch b0 by src { a1.x = 0; }
+    branch b1 by src { a1.x = 1; }
+  }
+}
+"#,
+        )?;
+        ws.write(
+            "laws/law_b.law",
+            r#"
+law LawB using S {
+  invariant required must_be_zero(a: Acc) {
+    a.x == 0
+  }
+}
+"#,
+        )?;
+
+        let out = cli(
+            &ws,
+            &[
+                "plan-obs",
+                "--coverage",
+                "--snapshot",
+                "v1",
+                "--law-module",
+                "LawA",
+                "--interpretation",
+                "faults",
+                "--goal",
+                "repair",
+                "--change",
+                "LawA.fix_a",
+                "--no-cache",
+            ],
+        );
+        assert_eq!(
+            out.exit_code, 0,
+            "R15 M1: --law-module LawA --goal repair must isolate LawB.must_be_zero and yield Established (exit 0): {}",
+            out.stdout
+        );
+        assert_eq!(parse_env(&out)?.verdict, Verdict::Established);
+    }
+
+    // --- R15 M2: `owned<Mod>(s)` 越境 view `sys_weight_sum` が `Mod.mod_non_neg` を完全分離 ---
+    {
+        let ws = TempWs::new("r15_m2_owned_cross_entity_view")?;
+        ws.write("src/sys.rs", "pub struct Sys;\n")?;
+        ws.setup_ws(
+            r#"
+schema S version 1 {
+  entity Sys "sys" {
+    tag: Z "tag";
+  }
+  entity Mod owned by s: Sys "mod" {
+    w: Z "weight";
+  }
+}
+"#,
+            r#"
+law L using S {
+  view sys_weight_sum(s: Sys): Z = sum([m.w | m in owned<Mod>(s)]);
+  invariant required mod_non_neg(m: Mod) {
+    m.w >= 0
+  }
+}
+"#,
+            r#"
+archmap M using S {
+  origin src observed via static_analysis @ "src/sys.rs:1-1";
+  snapshot v1 by src {
+    subject s1: Sys { tag = 1; }
+    subject m1: Mod owned by s1 { w = 5; }
+  }
+}
+"#,
+        )?;
+
+        let out = cli(
+            &ws,
+            &[
+                "plan-obs",
+                "--coverage",
+                "--snapshot",
+                "v1",
+                "--expose",
+                "L.sys_weight_sum",
+                "--no-cache",
+            ],
+        );
+        assert_eq!(
+            out.exit_code, 0,
+            "R15 M2: owned<Mod>(s) cross-entity view must separate mod_non_neg and yield Established (exit 0): {}",
+            out.stdout
+        );
+        assert_eq!(parse_env(&out)?.verdict, Verdict::Established);
+    }
+
+    Ok(())
+}
