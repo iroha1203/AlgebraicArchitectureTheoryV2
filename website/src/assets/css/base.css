@@ -19,7 +19,11 @@ code {
   outline: 2px solid var(--ai);
   outline-offset: 2px;
 }
-body[data-world="archsig"] :focus-visible {
+body[data-world="archsig"] :focus-visible,
+body[data-world="blog"] .blog-hero-stage :focus-visible,
+body[data-outreach-mode="blog"] :focus-visible,
+.home-outreach-band :focus-visible,
+.portal-bar :focus-visible {
   outline-color: var(--seiji-bright);
 }
 

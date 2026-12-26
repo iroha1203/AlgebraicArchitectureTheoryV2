@@ -519,6 +519,17 @@ body[data-outreach-mode="papers"] .outreach-tab-count {
 .surface-washi .paper-body a {
   color: var(--ai);
 }
+.paper-body .math-display {
+  overflow-x: auto;
+  max-width: 100%;
+  padding: 6px 0;
+}
+.outreach-paper-title {
+  margin: 0;
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: inherit;
+}
 .paper-actions {
   display: flex;
   flex-wrap: wrap;

@@ -196,8 +196,14 @@ module.exports = function (eleventyConfig) {
       if ((token.tag === "h2" || token.tag === "h3") && !token.attrGet("id")) {
         const next = tokens[idx + 1];
         if (next && next.content) {
-          const id = slugify(next.content);
-          if (id) token.attrSet("id", id);
+          const baseId = slugify(next.content);
+          if (baseId) {
+            if (!env._headingSlugs) env._headingSlugs = new Map();
+            const count = env._headingSlugs.get(baseId) || 0;
+            env._headingSlugs.set(baseId, count + 1);
+            const id = count === 0 ? baseId : `${baseId}-${count + 1}`;
+            token.attrSet("id", id);
+          }
         }
       }
       return defaultHeadingOpen(tokens, idx, options, env, self);
@@ -294,14 +300,6 @@ module.exports = function (eleventyConfig) {
       .replace(/"/g, "&quot;")
       .replace(/'/g, "&apos;")
   );
-
-  // Filter blog posts linked to a given paper slug.
-  eleventyConfig.addFilter("byRelatedPaper", (posts, paperSlug) => {
-    if (!posts || !paperSlug) return [];
-    return posts.filter(
-      (p) => Array.isArray(p.data.relatedPapers) && p.data.relatedPapers.includes(paperSlug)
-    );
-  });
 
   // Resolve paper objects from an array of paper slugs.
   eleventyConfig.addFilter("papersBySlugs", (papers, slugs) => {

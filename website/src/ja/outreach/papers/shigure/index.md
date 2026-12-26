@@ -5,7 +5,7 @@ paperSlug: shigure
 paperTitle: "SHIGURE: Connecting Software Architecture Analysis and Evolution in One Geometry"
 paperShortTitle: "SHIGURE 論文（arXiv:2612.22869）"
 title: "SHIGURE 論文 — 設計・検証・修復・進化を一つの幾何で結ぶ | iroha1203.dev"
-description: "arXiv:2612.22869 / Zenodo DOI: 10.5281/zenodo.25205222。SHIGURE と ArchSig により、設計・テスト設計・検証・修復・仕様変更を一つの幾何学的空間で結ぶ論文の解説・BibTeX・関連記事一覧。"
+description: "arXiv:2612.22869 / Zenodo DOI: 10.5281/zenodo.25205222。SHIGURE と ArchSig により、設計・テスト設計・検証・修復・仕様変更を一つの幾何学的空間で結ぶ論文の公式要旨・目次・BibTeX。"
 paperAbstract: "スキームとスタックを導入した代数的アーキテクチャ論（SHIGURE）を用い、設計・テスト設計・検証・修復・仕様変更を一つの幾何学的空間で結ぶ論文。Rust 製 CLI「ArchSig」で Ethereum クライアント Geth の出金処理（EIP-4895）を診断から再検証まで追跡し、最小総額 (3ⁿ − 1)/2 Gwei のテスト設計定理を証明。さらに観測・分担・合成・高次変形をリズム・時計・音源・機構へ展開し、再現パッケージを Zenodo に収録。"
 venueBadge: "arXiv · 2612.22869"
 dateStr: "2026-12-20"

@@ -36,10 +36,14 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const outreachTabs = document.querySelector("[data-outreach-tabs]");
   if (outreachTabs) {
-    const buttons = outreachTabs.querySelectorAll("[data-outreach-tab]");
+    const buttons = Array.from(outreachTabs.querySelectorAll("[data-outreach-tab]"));
     const panels = document.querySelectorAll("[data-outreach-panel]");
     const activate = (key, updateHash) => {
-      buttons.forEach((b) => b.setAttribute("aria-selected", String(b.dataset.outreachTab === key)));
+      buttons.forEach((b) => {
+        const active = b.dataset.outreachTab === key;
+        b.setAttribute("aria-selected", String(active));
+        b.setAttribute("tabindex", active ? "0" : "-1");
+      });
       panels.forEach((p) => {
         p.hidden = p.dataset.outreachPanel !== key;
       });
@@ -48,8 +52,20 @@ document.addEventListener("DOMContentLoaded", () => {
         history.replaceState(null, "", `#${key}`);
       }
     };
-    buttons.forEach((btn) => {
+    buttons.forEach((btn, idx) => {
       btn.addEventListener("click", () => activate(btn.dataset.outreachTab, true));
+      btn.addEventListener("keydown", (e) => {
+        let nextIdx = null;
+        if (e.key === "ArrowRight") nextIdx = (idx + 1) % buttons.length;
+        else if (e.key === "ArrowLeft") nextIdx = (idx - 1 + buttons.length) % buttons.length;
+        else if (e.key === "Home") nextIdx = 0;
+        else if (e.key === "End") nextIdx = buttons.length - 1;
+        if (nextIdx !== null) {
+          e.preventDefault();
+          buttons[nextIdx].focus();
+          activate(buttons[nextIdx].dataset.outreachTab, true);
+        }
+      });
     });
     const initial = window.location.hash === "#papers" ? "papers" : "blog";
     activate(initial, false);
@@ -86,6 +102,8 @@ document.addEventListener("DOMContentLoaded", () => {
     if (imgs.length > 0) {
       const overlay = document.createElement("div");
       overlay.className = "blog-lightbox";
+      overlay.setAttribute("role", "dialog");
+      overlay.setAttribute("aria-modal", "true");
       overlay.hidden = true;
       overlay.innerHTML = '<button type="button" class="blog-lightbox-close" aria-label="Close">×</button><img alt=""><p class="blog-lightbox-cap"></p>';
       document.body.appendChild(overlay);
@@ -220,11 +238,15 @@ document.addEventListener("DOMContentLoaded", () => {
   const blogMoreBtn = document.querySelector("[data-blog-more-btn]");
   if (blogMoreBtn) {
     blogMoreBtn.addEventListener("click", () => {
-      document.querySelectorAll("[data-blog-extra]").forEach((el) => {
+      const extras = document.querySelectorAll("[data-blog-extra]");
+      extras.forEach((el) => {
         el.hidden = false;
       });
+      blogMoreBtn.setAttribute("aria-expanded", "true");
       const wrap = blogMoreBtn.closest("[data-blog-more-wrap]");
       if (wrap) wrap.hidden = true;
+      const firstLink = extras[0]?.querySelector("a");
+      if (firstLink) firstLink.focus();
     });
   }
 });

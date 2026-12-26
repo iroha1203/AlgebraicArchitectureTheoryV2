@@ -19,16 +19,18 @@ eleventyExcludeFromCollections: true
 - **Site B — ArchSig v0.6.0** (`/archsig/**` and `/ja/archsig/**`):
   Standalone single-binary Rust CLI powered by the SHIGURE engine. Supports the Unified DSL
   (`.atoms` / `.law` / `.archmap`), 16 commands, 6 bundled AI coding agent SKILLs, strict
-  `verified / violated / undetermined` discipline, `archsig.lock` SSOT tracking, and TLA+ round-tripping.
+  `established / refuted / undetermined` discipline, `archsig.lock` SSOT tracking, and TLA+ round-tripping.
 
 ## Papers & Preprints
 {% for p in collections.papersEn %}
-- {{ p.data.paperTitle or p.data.title }} ({{ p.data.dateStr }}): {{ site.url }}{{ p.url }} (JA: {{ site.url }}/ja{{ p.url }})
+{%- set jaUrl = '/ja' + p.url -%}
+- {{ (p.data.paperTitle or p.data.title) | safe }} ({{ p.data.dateStr }}): {{ site.url }}{{ p.url }}{% if collections.all | hasUrl(jaUrl) %} (JA: {{ site.url }}{{ jaUrl }}){% endif %}
 {%- endfor %}
 
 ## Blog Articles (EN / JA Canonical)
 {% for p in collections.blogEn %}
-- {{ p.data.dateStr }} — {{ p.data.articleTitle or p.data.title }}: {{ site.url }}{{ p.url }} (JA: {{ site.url }}/ja{{ p.url }})
+{%- set jaUrl = '/ja' + p.url -%}
+- {{ p.data.dateStr }} — {{ (p.data.articleTitle or p.data.title) | safe }}: {{ site.url }}{{ p.url }}{% if collections.all | hasUrl(jaUrl) %} (JA: {{ site.url }}{{ jaUrl }}){% endif %}
 {%- endfor %}
 
 ## Feeds
@@ -39,7 +41,7 @@ eleventyExcludeFromCollections: true
 ## Core Public Pages
 {% for p in collections.pages %}
 {%- if not (p.url.startsWith('/outreach/blog/') or p.url.startsWith('/ja/outreach/blog/') or p.url.startsWith('/outreach/papers/') or p.url.startsWith('/ja/outreach/papers/')) %}
-- {{ p.data.llmsLabel or p.data.title }}: {{ site.url }}{{ p.url }}
+- {{ (p.data.llmsLabel or p.data.title) | safe }}: {{ site.url }}{{ p.url }}
 {%- endif %}
 {%- endfor %}
 
@@ -47,7 +49,7 @@ eleventyExcludeFromCollections: true
 
 - Distinguish machine-checked Lean 4 theorems (`Formal/SHIGURE/`), deterministic ArchSig calculations,
   LLM reading candidates (`llm_candidate`), and outreach essays.
-- In ArchSig, `undetermined` (missing observation) is never conflated with `verified` or measured zero.
+- In ArchSig, `undetermined` (missing observation) is never conflated with `established` or measured zero.
 
 ## Author & Repository
 

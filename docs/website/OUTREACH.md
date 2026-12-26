@@ -43,7 +43,7 @@
 | 論文原稿・LaTeX・再現資料 | `outreach/paper/<paper-id>/` | arXiv / Zenodo |
 
 - ブログ本文の本体は `website/src/outreach/blog/`（EN）および `website/src/ja/outreach/blog/`（JA）に置く。
-- 外部媒体向け原稿としてリポジトリに保持するのは Hashnode 向け原稿（`outreach/blog/hashnode/`）のみとする。
+- 外部媒体向け原稿のうち現在も運用するのは Hashnode 向け原稿（`outreach/blog/hashnode/`）であり、`outreach/blog/zenn/`・`outreach/blog/medium/` は過去アーカイブとして保持する。
 - 画像アセットは `website/src/assets/outreach/` からローカル配信し、外部プラットフォームの CDN に依存しない。
 
 ## 4. ブログの収録範囲とリライト方針
@@ -63,12 +63,10 @@
 `/outreach/papers/<slug>/`（JA: `/ja/outreach/papers/<slug>/`）に個別ページを設ける。
 
 - **掲載内容**:
-  - 論文タイトル、著者、公開日、種別、要旨、主要成果の要約
-  - **arXiv / Zenodo（および再現パッケージ）へのリンク**
+  - 論文タイトル、著者、公開日、種別、公式要旨、公式目次
+  - **arXiv / Zenodo へのリンク**
   - 引用用の書誌情報（BibTeX）
-  - **関連ブログ記事一覧**（論文解説・背景・実装記録）
-  - サイト内の理論本文（`/aat/**`）およびツール文書（`/archsig/**`）への導線
-- **相互リンク**: 関連ブログ記事側からも、対応する論文個別ページへリンクする。
+- **ブログ側からの参照**: 関連ブログ記事側から、対応する論文個別ページへリンクする。
 
 ## 6. 数式・図表・OGP の表現規律
 

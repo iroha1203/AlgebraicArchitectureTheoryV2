@@ -8,7 +8,7 @@ title: "SAGA 比較定理論文 — 局所整合から大域整合への障害 |
 description: "arXiv:2608.21458 / Zenodo DOI: 10.5281/zenodo.21603761。修復のコホモロジーと方程式の Čech コホモロジーの一致を Lean 4 で証明し、train-ticket で実測した論文。"
 paperAbstract: "修復の言葉で測る障害と方程式の言葉で測る障害が同じコホモロジー類になる比較定理（SAGA 比較定理）を Lean 4 で機械検査証明し、実在マイクロサービス train-ticket（42サービス）で非零障害の検出から修復後の消失までを再現可能に計測した最初の論文。"
 venueBadge: "arXiv · 2608.21458"
-dateStr: "2026-07-27"
+dateStr: "2026-08-20"
 subjects: "cs.SE · CC BY 4.0 · DOI: 10.5281/zenodo.21603761"
 arxivId: "2608.21458"
 arxivUrl: "https://arxiv.org/abs/2608.21458"

@@ -8,7 +8,7 @@ title: "SAGA: A Comparison Theorem for Local-to-Global Software Architecture | i
 description: "arXiv:2608.21458 & Zenodo DOI: 10.5281/zenodo.21603761. Proves that repair cohomology and equation-based Čech cohomology coincide in AAT, verified in Lean 4 and measured on train-ticket."
 paperAbstract: "In a software architecture, each service can obey its own conventions and each handoff between adjacent services can hold, yet a semantic inconsistency can still remain across a full traversal. This paper independently constructs two cohomologies—one in the language of semantic repair and one in the language of equations—proves their isomorphism H^1_sem(U) ≅ H^1(U, Q_E) (the SAGA comparison theorem) in Lean 4, and demonstrates a reproducible diagnosis-to-repair cycle on the 42-microservice train-ticket benchmark."
 venueBadge: "arXiv · 2608.21458"
-dateStr: "2026-07-27"
+dateStr: "2026-08-20"
 subjects: "cs.SE · CC BY 4.0 · DOI: 10.5281/zenodo.21603761"
 arxivId: "2608.21458"
 arxivUrl: "https://arxiv.org/abs/2608.21458"

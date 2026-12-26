@@ -94,7 +94,7 @@
                 <div class="blog-card-meta">
                   <time datetime="{{ post.data.dateStr }}">{{ post.data.dateStr }}</time>
                 </div>
-                <h3 class="blog-card-title">{{ post.data.articleTitle }}</h3>
+                <h2 class="blog-card-title">{{ post.data.articleTitle }}</h2>
                 <p class="blog-card-desc">{{ post.data.description }}</p>
               </div>
             </a>
@@ -128,7 +128,7 @@
               <span>{{ paper.data.dateStr }}</span>
               {%- if paper.data.subjects %}<span>{{ paper.data.subjects }}</span>{%- endif %}
             </div>
-            <a href="{{ paper.url | relTo(page.url) }}">{{ paper.data.paperTitle }}</a>
+            <h2 class="outreach-paper-title"><a href="{{ paper.url | relTo(page.url) }}">{{ paper.data.paperTitle }}</a></h2>
             <p>{{ paper.data.paperAbstract or paper.data.description }}</p>
             <div class="outreach-paper-links">
               <a href="{{ paper.url | relTo(page.url) }}">論文詳細・BibTeX →</a>

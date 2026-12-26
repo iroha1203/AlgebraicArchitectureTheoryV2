@@ -56,7 +56,7 @@ Using **ArchSig**, a Rust CLI implementing part of the theory, we trace EIP-4895
 - **Chapter 6.** Designing Tests from Observation and Repair
 - **Chapter 7.** Empirical Evaluation
 
-### Part III. Beyond Subjects and Questions
+### Part III. Beyond Subject and Question
 - **Chapter 8.** Geometry of Observation and Identification
 - **Chapter 9.** Geometry of Repair and Composition
 - **Chapter 10.** Geometry of Deformation and Possibility
