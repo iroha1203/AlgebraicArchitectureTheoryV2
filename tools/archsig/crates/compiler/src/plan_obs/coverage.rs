@@ -26,7 +26,7 @@ use archsig_common::control::Checkpoint;
 use archsig_eval::value_ops::format_ir_value;
 use archsig_eval::verify_eval::InvariantStatus;
 use archsig_eval::{SlotKey, resolve_target_snapshot};
-use archsig_ir::model::{FieldState, IrInvariant, IrOperation, IrRat, IrSnapshot};
+use archsig_ir::model::{IrInvariant, IrOperation, IrRat, IrSnapshot};
 use archsig_ir::overlay::SnapshotOverlay;
 use archsig_ir::provenance::provenance_to_location;
 use archsig_ir::store::CommandCacheKey;
@@ -310,37 +310,6 @@ pub(crate) fn run_plan_obs_coverage(
 
     // --- 次元 1: `invariant required` 識別カバレッジ（エンティティ全 subject ごとに基底スナップショットを含めて検査） ---
     for inv in &target_invs {
-        let mut inv_missing = BTreeSet::new();
-        // 関連欠測スロットを検査
-        for (ent_tq, fld) in &inv.support_fields {
-            for (sid, s) in &snap.subjects {
-                if type_qname_matches(&s.type_qname, ent_tq)
-                    && matches!(s.fields.get(fld), Some(FieldState::Missing { .. }))
-                {
-                    inv_missing.insert(SlotKey::new(&snap_id, sid, fld));
-                }
-            }
-        }
-        if !inv_missing.is_empty() {
-            missing_slots.extend(inv_missing.iter().cloned());
-            let slots_txt: Vec<String> = inv_missing
-                .iter()
-                .map(|sk| format!("{}.{}", sk.subject, sk.field))
-                .collect();
-            items.push(CoverageItem {
-                dimension: "invariant",
-                target: inv.qname.clone(),
-                status: "unobserved",
-                detail: format!(
-                    "invariant `{}` depends on unobserved slot(s): {}",
-                    inv.qname,
-                    slots_txt.join(", ")
-                ),
-                recommended_addition: None,
-            });
-            continue;
-        }
-
         let Some(ent_tq) = (inv.entity_params.len() == 1 && inv.scalar_params.is_empty())
             .then(|| resolve_entity_type_name(&inv.entity_params[0].1))
             .flatten()
@@ -627,30 +596,6 @@ pub(crate) fn run_plan_obs_coverage(
         let Some(when_expr) = &op.when_expr else {
             continue;
         };
-        let mut op_missing = BTreeSet::new();
-        for (ent_tq, fld) in &op.read_fields {
-            for (sid, s) in &snap.subjects {
-                if type_qname_matches(&s.type_qname, ent_tq)
-                    && matches!(s.fields.get(fld), Some(FieldState::Missing { .. }))
-                {
-                    op_missing.insert(SlotKey::new(&snap_id, sid, fld));
-                }
-            }
-        }
-        if !op_missing.is_empty() {
-            missing_slots.extend(op_missing.iter().cloned());
-            items.push(CoverageItem {
-                dimension: "operation_guard",
-                target: op.qname.clone(),
-                status: "unobserved",
-                detail: format!(
-                    "operation `{}` `when` guard reads unobserved slot(s)",
-                    op.qname
-                ),
-                recommended_addition: None,
-            });
-            continue;
-        }
 
         let Some((op_pname, ent_tq)) = (op.params.len() == 1)
             .then(|| {
@@ -993,6 +938,27 @@ pub(crate) fn run_plan_obs_coverage(
             false,
         ) {
             Ok(v) => v,
+            Err(GoalEvalStop::Undetermined {
+                detail,
+                missing_slots: ms,
+                limit_info: None,
+                ..
+            }) => {
+                let status = if !ms.is_empty() {
+                    "unobserved"
+                } else {
+                    "untested_boundary"
+                };
+                missing_slots.extend(ms);
+                items.push(CoverageItem {
+                    dimension: "fault_hypothesis",
+                    target: interp.id.clone(),
+                    status,
+                    detail,
+                    recommended_addition: None,
+                });
+                continue;
+            }
             Err(stop) => {
                 return handle_goal_stop(
                     ctx,
@@ -1036,6 +1002,27 @@ pub(crate) fn run_plan_obs_coverage(
                 goal,
             ) {
                 Ok(v) => v,
+                Err(GoalEvalStop::Undetermined {
+                    detail,
+                    missing_slots: ms,
+                    limit_info: None,
+                    ..
+                }) => {
+                    let status = if !ms.is_empty() {
+                        "unobserved"
+                    } else {
+                        "untested_boundary"
+                    };
+                    missing_slots.extend(ms);
+                    items.push(CoverageItem {
+                        dimension: "fault_hypothesis",
+                        target: interp.id.clone(),
+                        status,
+                        detail,
+                        recommended_addition: None,
+                    });
+                    continue;
+                }
                 Err(stop) => {
                     return handle_goal_stop(
                         ctx,
@@ -1827,10 +1814,24 @@ fn collect_invariant_pass_fail_states_for_subject(
         }
         if tc.subject_id.as_deref() == Some(sid) {
             let gc = test_case_to_goal_candidate(snap_id, tc);
-            if tc.violated_invariants.contains(&inv.qname) {
-                fail.push(gc);
-            } else if tc.law_decl == inv.qname {
-                pass.push(gc);
+            let recs = evaluate_entity_invariants_for_subject(
+                ctx,
+                snap_id,
+                sid,
+                &[inv],
+                gc.overlay.as_ref(),
+            )?;
+            if let Some(rec) = recs.into_iter().find(|r| r.qname == inv.qname) {
+                match rec.status {
+                    InvariantStatus::Refuted { .. } => fail.push(gc),
+                    InvariantStatus::Established { .. } if tc.law_decl == inv.qname => {
+                        pass.push(gc);
+                    }
+                    InvariantStatus::Undetermined {
+                        missing_slots: ms, ..
+                    } => missing_slots.extend(ms),
+                    InvariantStatus::Established { .. } => {}
+                }
             }
             continue;
         }

@@ -4005,3 +4005,256 @@ archmap TreeMap using Tree {
 
     Ok(())
 }
+
+/// R13 敵対的監査の回帰テスト（M1A/M1B: `plan-obs --coverage` の単一主体オラクル統一による
+/// 完全観測時の偽 Refuted / 偽 Undetermined 解消、M2A/M2B: 一部主体または未参照主体の欠測時に
+/// 確定済み `fiber_unseparated` 反例を隠蔽しない並存保証）。
+#[test]
+fn r13_audit_regressions_m1_m2() -> TRes {
+    // --- R13 M1A: 既存違反主体 o2 共存下での完全観測 Established (exit 0) ---
+    {
+        let ws = TempWs::new("r13_m1a_ref_oracle_full_obs")?;
+        ws.write("src/m.rs", "pub struct M;\n")?;
+        ws.setup_ws(
+            r#"
+schema S version 1 {
+  entity Account "a" { balance: Z "b"; }
+  entity Order "o" { acct: Ref<Account> "r"; amount: Z "amt"; }
+}
+"#,
+            r#"
+law L using S {
+  invariant required cover(o: Order) { o.amount <= o.acct.balance }
+  expose obs_o(o: Order) { reads o.amount; }
+  expose obs_a(a: Account) { reads a.balance; }
+}
+"#,
+            r#"
+archmap M using S {
+  origin src observed via static_analysis @ "src/m.rs:1-1";
+  snapshot v1 by src {
+    subject a1: Account { balance = 100; }
+    subject a2: Account { balance = 100; }
+    subject o1: Order { acct = @v1/a1; amount = 100; }
+    subject o2: Order { acct = @v1/a2; amount = 200; }
+  }
+}
+"#,
+        )?;
+
+        let out = cli(
+            &ws,
+            &[
+                "plan-obs",
+                "--coverage",
+                "--snapshot",
+                "v1",
+                "--expose",
+                "L.obs_o",
+                "--expose",
+                "L.obs_a",
+                "--no-cache",
+            ],
+        );
+        assert_eq!(
+            out.exit_code, 0,
+            "R13 M1A: full observation with sibling violation o2 must be Established (exit 0): {}",
+            out.stdout
+        );
+        assert_eq!(parse_env(&out)?.verdict, Verdict::Established);
+    }
+
+    // --- R13 M1B: 共有参照 a1 上の 2 健全主体 o1/o2 に対する完全観測 Established (exit 0) ---
+    {
+        let ws = TempWs::new("r13_m1b_shared_ref_healthy_full_obs")?;
+        ws.write("src/m.rs", "pub struct M;\n")?;
+        ws.setup_ws(
+            r#"
+schema S version 1 {
+  entity Account "a" { balance: Z "b"; }
+  entity Order "o" { acct: Ref<Account> "r"; amount: Z "amt"; }
+}
+"#,
+            r#"
+law L using S {
+  invariant required cover(o: Order) { o.amount <= o.acct.balance }
+  expose obs_o(o: Order) { reads o.amount; }
+  expose obs_a(a: Account) { reads a.balance; }
+}
+"#,
+            r#"
+archmap M using S {
+  origin src observed via static_analysis @ "src/m.rs:1-1";
+  snapshot v1 by src {
+    subject a1: Account { balance = 100; }
+    subject o1: Order { acct = @v1/a1; amount = 50; }
+    subject o2: Order { acct = @v1/a1; amount = 80; }
+  }
+}
+"#,
+        )?;
+
+        let out = cli(
+            &ws,
+            &[
+                "plan-obs",
+                "--coverage",
+                "--snapshot",
+                "v1",
+                "--expose",
+                "L.obs_o",
+                "--expose",
+                "L.obs_a",
+                "--no-cache",
+            ],
+        );
+        assert_eq!(
+            out.exit_code, 0,
+            "R13 M1B: shared Ref<Account> healthy snapshot with full observation must be Established (exit 0): {}",
+            out.stdout
+        );
+        assert_eq!(parse_env(&out)?.verdict, Verdict::Established);
+    }
+
+    // --- R13 M2A: 別主体 a2 の欠測が a1 の確定 fiber_unseparated を隠蔽せず missing_slots と並存 ---
+    {
+        let ws = TempWs::new("r13_m2a_partial_missing_non_hiding")?;
+        ws.write("src/m.rs", "pub struct M;\n")?;
+        ws.setup_ws(
+            r#"
+schema S version 1 {
+  entity Account "a" { balance: Z "b"; tag: Z "t"; }
+}
+"#,
+            r#"
+law L using S {
+  invariant required pos(a: Account) { a.balance >= 0 }
+  expose obs_tag(a: Account) { reads a.tag; }
+}
+"#,
+            r#"
+archmap M using S {
+  origin src observed via static_analysis @ "src/m.rs:1-1";
+  snapshot v1 by src {
+    subject a1: Account { balance = 10; tag = 1; }
+    subject a2: Account { balance = missing; tag = 2; }
+  }
+}
+"#,
+        )?;
+
+        let out = cli(
+            &ws,
+            &[
+                "plan-obs",
+                "--coverage",
+                "--snapshot",
+                "v1",
+                "--expose",
+                "L.obs_tag",
+                "--no-cache",
+            ],
+        );
+        assert_eq!(
+            out.exit_code, 1,
+            "R13 M2A: missing a2.balance must not hide confirmed fiber_unseparated on a1 (exit 1): {}",
+            out.stdout
+        );
+        let env = parse_env(&out)?;
+        assert_eq!(env.verdict, Verdict::Refuted);
+        assert!(
+            env.candidates
+                .iter()
+                .any(|c| c.label.contains("a1.balance")),
+            "R13 M2A: must recommend a1.balance: {:?}",
+            env.candidates
+        );
+        assert!(
+            env.missing_slots
+                .iter()
+                .any(|m| m.subject == "a2" && m.field == "balance"),
+            "R13 M2A: must also report missing slot a2.balance alongside Refuted: {:?}",
+            env.missing_slots
+        );
+    }
+
+    // --- R13 M2B: 未参照主体 a_unused の欠測が o1 上の Ref<Account> カバレッジ判定を妨げない ---
+    {
+        let ws = TempWs::new("r13_m2b_unreferenced_missing_subject")?;
+        ws.write("src/m.rs", "pub struct M;\n")?;
+        ws.setup_ws(
+            r#"
+schema S version 1 {
+  entity Account "a" { balance: Z "b"; }
+  entity Order "o" { acct: Ref<Account> "r"; amount: Z "amt"; }
+}
+"#,
+            r#"
+law L using S {
+  invariant required cover(o: Order) { o.amount <= o.acct.balance }
+  expose obs_o(o: Order) { reads o.amount; }
+  expose obs_a(a: Account) { reads a.balance; }
+}
+"#,
+            r#"
+archmap M using S {
+  origin src observed via static_analysis @ "src/m.rs:1-1";
+  snapshot v1 by src {
+    subject a1: Account { balance = 100; }
+    subject a_unused: Account { balance = missing; }
+    subject o1: Order { acct = @v1/a1; amount = 50; }
+  }
+}
+"#,
+        )?;
+
+        let out_part = cli(
+            &ws,
+            &[
+                "plan-obs",
+                "--coverage",
+                "--snapshot",
+                "v1",
+                "--expose",
+                "L.obs_o",
+                "--no-cache",
+            ],
+        );
+        assert_eq!(
+            out_part.exit_code, 1,
+            "R13 M2B: unreferenced a_unused.balance must not hide fiber_unseparated on o1 (exit 1): {}",
+            out_part.stdout
+        );
+        let env_part = parse_env(&out_part)?;
+        assert!(
+            env_part
+                .candidates
+                .iter()
+                .any(|c| c.label.contains("a1.balance") || c.label.contains("L.obs_a:a1")),
+            "R13 M2B: must recommend a1.balance or L.obs_a:a1: {:?}",
+            env_part.candidates
+        );
+
+        let out_full = cli(
+            &ws,
+            &[
+                "plan-obs",
+                "--coverage",
+                "--snapshot",
+                "v1",
+                "--expose",
+                "L.obs_o",
+                "--expose",
+                "L.obs_a",
+                "--no-cache",
+            ],
+        );
+        assert_eq!(
+            out_full.exit_code, 0,
+            "R13 M2B: unreferenced a_unused.balance must not block Established when o1 and a1 are fully observed: {}",
+            out_full.stdout
+        );
+    }
+
+    Ok(())
+}
