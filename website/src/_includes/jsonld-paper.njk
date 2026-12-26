@@ -1,0 +1,85 @@
+{%- set publishedIso = (dateStr or page.date) | isoDate -%}
+{%- set homeUrl = (site.url + '/ja/') if isJaPage else (site.url + '/') -%}
+{%- set outreachUrl = (site.url + '/ja/outreach/') if isJaPage else (site.url + '/outreach/') -%}
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "ScholarlyArticle",
+      "@id": {{ (site.url + page.url + "#paper") | json | safe }},
+      "headline": {{ (paperTitle or title) | json | safe }},
+      "name": {{ (paperTitle or title) | json | safe }},
+      "description": {{ description | json | safe }},
+      "abstract": {{ (paperAbstract or description) | json | safe }},
+      "datePublished": {{ publishedIso | json | safe }},
+      "inLanguage": {{ langCode | json | safe }},
+      "url": {{ (site.url + page.url) | json | safe }},
+      "author": {
+        "@type": "Person",
+        "@id": "https://iroha1203.dev/#person",
+        "name": {{ site.author | json | safe }},
+        "identifier": {
+          "@type": "PropertyValue",
+          "propertyID": "ORCID",
+          "value": {{ site.orcid | json | safe }}
+        },
+        "sameAs": [
+          "https://orcid.org/{{ site.orcid }}"
+        ]
+      },
+      "identifier": [
+{%- if arxivId %}
+        {
+          "@type": "PropertyValue",
+          "propertyID": "arXiv",
+          "value": {{ arxivId | json | safe }}
+        }{% if zenodoDoi %},{% endif %}
+{%- endif %}
+{%- if zenodoDoi %}
+        {
+          "@type": "PropertyValue",
+          "propertyID": "DOI",
+          "value": {{ zenodoDoi | json | safe }}
+        }
+{%- endif %}
+      ],
+      "sameAs": [
+{%- if arxivUrl %}
+        {{ arxivUrl | json | safe }}{% if zenodoUrl %},{% endif %}
+{%- endif %}
+{%- if zenodoUrl %}
+        {{ zenodoUrl | json | safe }}
+{%- endif %}
+      ],
+      "mainEntityOfPage": {
+        "@type": "WebPage",
+        "@id": {{ (site.url + page.url) | json | safe }}
+      }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": {{ ('ホーム' if isJaPage else 'Home') | json | safe }},
+          "item": {{ homeUrl | json | safe }}
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Outreach",
+          "item": {{ outreachUrl | json | safe }}
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": {{ (paperShortTitle or paperTitle or title) | json | safe }},
+          "item": {{ (site.url + page.url) | json | safe }}
+        }
+      ]
+    }
+  ]
+}
+</script>

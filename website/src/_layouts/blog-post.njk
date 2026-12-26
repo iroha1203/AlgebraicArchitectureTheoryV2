@@ -1,0 +1,208 @@
+{%- set isJaPage = page.url | isJa -%}
+{%- set langCode = lang or ('ja' if isJaPage else 'en') -%}
+{%- set prefix = page.url | relprefix -%}
+{%- set altUrl = page.url | altLangUrl -%}
+{%- set hasAltPage = collections.pages | hasUrl(altUrl) -%}
+{%- set langPrefix = '/ja' if isJaPage else '' -%}
+{%- set layoutOgImage = cover or site.ogImagePortal -%}
+{%- set blogPool = collections.blogJa if isJaPage else collections.blogEn -%}
+{%- set paperPool = collections.papersJa if isJaPage else collections.papersEn -%}
+{%- set linkedPapers = paperPool | papersBySlugs(relatedPapers) -%}
+{%- set seriesNav = blogPool | seriesPrevNext(series, page.url) -%}
+{%- set adjNav = blogPool | adjacentPosts(page.url) -%}
+{%- set prevPost = seriesNav.prev if series else adjNav.prev -%}
+{%- set nextPost = seriesNav.next if series else adjNav.next -%}
+{%- set readMins = content | readingTime(isJaPage) -%}
+<!doctype html>
+<html lang="{{ langCode }}">
+  <head>
+{% include "head-common.njk" %}
+    <link rel="stylesheet" href="{{ prefix }}assets/css/portal.css">
+    <link rel="stylesheet" href="{{ prefix }}assets/css/outreach.css">
+    <link rel="stylesheet" href="{{ prefix }}assets/css/blog-article.css">
+{% include "jsonld-blog.njk" %}
+  </head>
+  <body data-world="blog" class="surface-blog">
+    <div class="reading-progress" aria-hidden="true"><div class="reading-progress-fill" data-reading-progress></div></div>
+    <a class="skip-link" href="#main">{{ '本文へスキップ' if isJaPage else 'Skip to content' }}</a>
+
+    <div class="portal-bar">
+      <a href="{{ (langPrefix + '/') | relTo(page.url) }}" style="text-decoration:none; color:inherit;">
+        IROHA1203.DEV // AAT &amp; ARCHSIG
+      </a>
+      <div class="portal-bar-actions">
+        <a href="{{ (langPrefix + '/outreach/') | relTo(page.url) }}" style="text-decoration:none; color:#9bb0c2;">
+          {{ 'Outreach（記事・論文）' if isJaPage else 'Outreach' }}
+        </a>
+        <div class="lang-switch" aria-label="Language">
+          {%- if isJaPage %}
+          {%- if hasAltPage %}<a href="{{ altUrl | relTo(page.url) }}">EN</a>{%- else %}<span class="lang-disabled" aria-disabled="true">EN</span>{%- endif %}
+          <span class="lang-active" aria-current="true">日本語</span>
+          {%- else %}
+          <span class="lang-active" aria-current="true">EN</span>
+          {%- if hasAltPage %}<a href="{{ altUrl | relTo(page.url) }}">日本語</a>{%- else %}<span class="lang-disabled" aria-disabled="true">日本語</span>{%- endif %}
+          {%- endif %}
+        </div>
+      </div>
+    </div>
+
+    <main id="main">
+      <section class="blog-hero-stage">
+        <div class="blog-hero-stage-inner">
+          <nav class="outreach-breadcrumb outreach-breadcrumb-dark" aria-label="Breadcrumb">
+            <a href="{{ (langPrefix + '/') | relTo(page.url) }}">{{ 'ホーム' if isJaPage else 'Home' }}</a>
+            <span aria-hidden="true">/</span>
+            <a href="{{ (langPrefix + '/outreach/') | relTo(page.url) }}">{{ '技術ブログ' if isJaPage else 'Blog' }}</a>
+          </nav>
+
+          <header class="blog-header">
+            <div class="blog-card-meta">
+              <time datetime="{{ dateStr }}">{{ dateStr }}</time>
+              {%- for tag in tags %}
+              <span class="blog-pill">{{ tag }}</span>
+              {%- endfor %}
+            </div>
+            <h1 class="blog-title">{{ articleTitle or title }}</h1>
+            {%- if subtitle %}
+            <p class="blog-subtitle">{{ subtitle }}</p>
+            {%- endif %}
+            <div class="blog-byline">
+              <span>{{ site.author }}</span>
+            </div>
+          </header>
+
+          {%- if cover %}
+          <figure class="blog-stage-cover">
+            <img src="{{ cover | relTo(page.url) }}" alt="{{ coverAlt or (articleTitle or title) }}" decoding="async">
+          </figure>
+          {%- endif %}
+        </div>
+      </section>
+
+      <div class="blog-shell">
+        <div class="blog-grid">
+          <div class="blog-main-col">
+          {%- if series and seriesNav.items.length > 1 %}
+          <details class="series-toc">
+            <summary class="series-toc-summary">
+              <span class="series-toc-badge">{{ '連載' if isJaPage else 'SERIES' }}</span>
+              <span>{{ 'ArchSig アドベントカレンダー 2026（全 ' + seriesNav.items.length + ' 回）' if isJaPage else ('ArchSig Advent Calendar 2026 (' + seriesNav.items.length + ' parts)') }}</span>
+              <span class="series-toc-pos">{{ seriesOrder }} / {{ seriesNav.items.length }}</span>
+            </summary>
+            <ol class="series-toc-list">
+              {%- for item in seriesNav.items %}
+              <li{% if item.url == page.url %} class="is-current"{% endif %}>
+                {%- if item.url == page.url %}
+                <span>{{ item.data.articleTitle }}</span>
+                {%- else %}
+                <a href="{{ item.url | relTo(page.url) }}">{{ item.data.articleTitle }}</a>
+                {%- endif %}
+              </li>
+              {%- endfor %}
+            </ol>
+          </details>
+          {%- endif %}
+
+          <article class="blog-prose">
+{{ content | safe }}
+          </article>
+
+          <div class="blog-share-bar">
+            <button
+              type="button"
+              class="blog-share-btn"
+              data-copy-text="{{ site.url }}{{ page.url }}"
+              data-copied-label="{{ 'URL をコピーしました' if isJaPage else 'Link copied' }}"
+            >{{ '記事リンクをコピー' if isJaPage else 'Copy link' }}</button>
+            <a
+              class="blog-share-btn"
+              href="https://x.com/intent/tweet?url={{ (site.url + page.url) | urlencode }}&amp;text={{ (articleTitle or title) | urlencode }}"
+              target="_blank"
+              rel="noopener noreferrer"
+            >{{ 'X でシェア ↗' if isJaPage else 'Share on X ↗' }}</a>
+          </div>
+        </div>
+
+        <aside class="blog-rail" aria-label="{{ '記事ナビゲーション' if isJaPage else 'Article navigation' }}">
+          <div class="blog-toc-card">
+            <div class="blog-rail-head">{{ '目次' if isJaPage else 'On this page' }}</div>
+            <ul class="blog-toc-list" data-auto-toc></ul>
+          </div>
+
+          {%- if linkedPapers.length %}
+          <div class="blog-rail-card">
+            <div class="blog-rail-head">{{ '対応論文' if isJaPage else 'Related Papers' }}</div>
+            <ul class="blog-rail-links">
+              {%- for p in linkedPapers %}
+              <li>
+                <a href="{{ p.url | relTo(page.url) }}">{{ p.data.paperShortTitle or p.data.paperTitle }}</a>
+                <span class="blog-rail-sub">{{ p.data.venueBadge }}</span>
+              </li>
+              {%- endfor %}
+            </ul>
+          </div>
+          {%- endif %}
+
+          <div class="blog-rail-card">
+            <div class="blog-rail-head">{{ '関連リンク' if isJaPage else 'Explore' }}</div>
+            <ul class="blog-rail-links">
+              <li><a href="{{ (langPrefix + '/archsig/') | relTo(page.url) }}">{{ 'ArchSig v0.6.0（CLI ツール）' if isJaPage else 'ArchSig v0.6.0 (CLI Tool)' }}</a></li>
+              <li><a href="{{ (langPrefix + '/aat/') | relTo(page.url) }}">{{ 'SHIGURE 理論モノグラフ' if isJaPage else 'SHIGURE Theory Monograph' }}</a></li>
+              <li><a href="{{ (langPrefix + '/outreach/#blog') | relTo(page.url) }}">{{ 'すべての技術記事を見る' if isJaPage else 'All Technical Articles' }}</a></li>
+              <li><a href="{{ (langPrefix + '/outreach/#papers') | relTo(page.url) }}">{{ '論文・プレプリント一覧' if isJaPage else 'Papers & Preprints' }}</a></li>
+            </ul>
+          </div>
+        </aside>
+      </div>
+
+      {%- if linkedPapers.length %}
+      <section class="blog-related-papers" aria-label="{{ 'この解説に対応する論文' if isJaPage else 'Corresponding papers' }}">
+        <h2>{{ '対応する論文' if isJaPage else 'Corresponding Papers' }}</h2>
+        <div class="paper-mini-grid">
+          {%- for p in linkedPapers %}
+          <a class="paper-mini-card" href="{{ p.url | relTo(page.url) }}">
+            <span class="outreach-tag outreach-tag-accent">{{ p.data.venueBadge }}</span>
+            <h3>{{ p.data.paperTitle }}</h3>
+            <p>{{ p.data.description }}</p>
+          </a>
+          {%- endfor %}
+        </div>
+      </section>
+      {%- endif %}
+
+      {%- if prevPost or nextPost %}
+      <nav class="blog-series-nav" aria-label="{{ '前後の記事' if isJaPage else 'Adjacent articles' }}">
+        <div class="series-nav-item series-nav-prev">
+          {%- if prevPost %}
+          <a class="series-nav-card" href="{{ prevPost.url | relTo(page.url) }}">
+            <span class="series-nav-label">← {{ ('連載の前の記事' if series else '前の記事') if isJaPage else ('Previous in series' if series else 'Previous article') }}</span>
+            <span class="series-nav-title">{{ prevPost.data.articleTitle or prevPost.data.title }}</span>
+          </a>
+          {%- endif %}
+        </div>
+        <div class="series-nav-item series-nav-next">
+          {%- if nextPost %}
+          <a class="series-nav-card" href="{{ nextPost.url | relTo(page.url) }}">
+            <span class="series-nav-label">{{ ('連載の次の記事' if series else '次の記事') if isJaPage else ('Next in series' if series else 'Next article') }} →</span>
+            <span class="series-nav-title">{{ nextPost.data.articleTitle or nextPost.data.title }}</span>
+          </a>
+          {%- endif %}
+        </div>
+      </nav>
+      {%- endif %}
+      </div>
+    </main>
+
+    <footer class="footer-washi">
+      <div class="footer-inner">
+        <span>iroha1203.dev — AAT &amp; ArchSig · {{ site.author }} ({{ site.handle }})</span>
+        <span>
+          <a href="{{ (langPrefix + '/aat/') | relTo(page.url) }}">AAT Research</a> ·
+          <a href="{{ (langPrefix + '/archsig/') | relTo(page.url) }}">ArchSig</a> ·
+          <a href="{{ (langPrefix + '/outreach/') | relTo(page.url) }}">Outreach</a> ·
+          <a href="{{ (langPrefix + '/outreach/feed.xml') | relTo(page.url) }}">Atom</a>
+        </span>
+      </div>
+    </footer>
+  </body>
+</html>

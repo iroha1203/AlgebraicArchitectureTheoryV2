@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 400" role="img" aria-label="AI 時代のセマンティックレイヤーとしての AAT ワークフロー">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#1d3557"/>
+    </marker>
+    <marker id="arrow-seiji" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#1f7a6e"/>
+    </marker>
+    <marker id="arrow-shu" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#b83b2a"/>
+    </marker>
+    <marker id="arrow-muted" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#4e5358"/>
+    </marker>
+    <style>
+      .bg { fill: #fbf9f4; }
+      .box { fill: #ffffff; stroke: #1d3557; stroke-width: 1.5; rx: 4; }
+      .box-accent { fill: #edf2f7; stroke: #1d3557; stroke-width: 1.8; rx: 4; }
+      .box-seiji { fill: #ebf7f5; stroke: #1f7a6e; stroke-width: 1.6; rx: 4; }
+      .box-shu { fill: #fdf1ef; stroke: #b83b2a; stroke-width: 1.6; rx: 4; }
+      .box-yamabuki { fill: #fdf8eb; stroke: #9c6615; stroke-width: 1.6; rx: 4; }
+      .box-muted { fill: #ede8dc; stroke: #767c82; stroke-width: 1.4; rx: 4; }
+      .title { font-family: "Inter","Noto Sans JP",sans-serif; font-size: 13.5px; font-weight: 600; fill: #1a1c1e; }
+      .sub { font-family: "Inter","Noto Sans JP",sans-serif; font-size: 11.5px; fill: #4e5358; }
+      .edge-lbl { font-family: "IBM Plex Mono","Noto Sans JP",monospace; font-size: 11px; fill: #1d3557; font-weight: 500; }
+      .edge-seiji { fill: #1f7a6e; }
+      .edge-shu { fill: #b83b2a; }
+      .edge { fill: none; stroke: #1d3557; stroke-width: 1.6; marker-end: url(#arrow); }
+      .edge-s { fill: none; stroke: #1f7a6e; stroke-width: 1.6; marker-end: url(#arrow-seiji); }
+      .edge-r { fill: none; stroke: #b83b2a; stroke-width: 1.6; marker-end: url(#arrow-shu); }
+      .edge-dash { fill: none; stroke: #4e5358; stroke-width: 1.5; stroke-dasharray: 5 4; marker-end: url(#arrow-muted); }
+      .lifeline { stroke: #b8b3a8; stroke-width: 1.2; stroke-dasharray: 4 4; }
+    </style>
+  </defs>
+  <rect class="bg" x="0" y="0" width="860" height="400"/>
+  <rect class="box-accent" x="320" y="24" width="220" height="50"/>
+  <text class="title" x="430.0" y="53.0" text-anchor="middle">ソースコード</text>
+  <rect class="box-seiji" x="320" y="118" width="220" height="50"/>
+  <text class="title" x="430.0" y="138.0" text-anchor="middle">ArchMap</text>
+  <text class="sub" x="430.0" y="156.0" text-anchor="middle">観測された意味の地図</text>
+  <rect class="box" x="40" y="224" width="200" height="54"/>
+  <text class="title" x="140.0" y="255.0" text-anchor="middle">AI エージェント</text>
+  <rect class="box-accent" x="330" y="224" width="200" height="54"/>
+  <text class="title" x="430.0" y="246.0" text-anchor="middle">ArchSig</text>
+  <text class="sub" x="430.0" y="264.0" text-anchor="middle">診断と比較の計算</text>
+  <rect class="box" x="620" y="224" width="200" height="54"/>
+  <text class="title" x="720.0" y="246.0" text-anchor="middle">ArchView</text>
+  <text class="sub" x="720.0" y="264.0" text-anchor="middle">可視化と出典確認</text>
+  <rect class="box-yamabuki" x="330" y="326" width="200" height="50"/>
+  <text class="title" x="430.0" y="355.0" text-anchor="middle">LawPolicy（選んだ法則）</text>
+  <rect class="box-seiji" x="620" y="326" width="200" height="50"/>
+  <text class="title" x="720.0" y="355.0" text-anchor="middle">人間（設計者・レビュアー）</text>
+
+  <path class="edge" d="M 430 74 L 430 116"/>
+  <text class="edge-lbl" x="440" y="99">観測と更新</text>
+  <path class="edge" d="M 320 143 L 140 143 L 140 222"/>
+  <text class="edge-lbl" x="230" y="135" text-anchor="middle">関連する意味と出典</text>
+  <path class="edge" d="M 430 168 L 430 222"/>
+  <path class="edge" d="M 540 143 L 720 143 L 720 222"/>
+  <path class="edge" d="M 430 326 L 430 280"/>
+  <path class="edge" d="M 330 251 L 242 251"/>
+  <text class="edge-lbl" x="286" y="242" text-anchor="middle">診断根拠</text>
+  <path class="edge" d="M 530 251 L 618 251"/>
+  <text class="edge-lbl" x="574" y="242" text-anchor="middle">分析結果</text>
+  <path class="edge" d="M 140 224 L 140 49 L 318 49"/>
+  <text class="edge-lbl" x="220" y="41" text-anchor="middle">必要な実装を読む・変更</text>
+  <path class="edge-s" d="M 720 278 L 720 324"/>
+  <text class="edge-lbl edge-seiji" x="730" y="306">構造と出典を確認</text>
+</svg>

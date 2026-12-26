@@ -15,7 +15,10 @@ SEO 用の `sitemap.xml`・`llms.txt`・`hreflang` は Eleventy collections と 
 | EN Route | JA Route | Layout | Role |
 | --- | --- | --- | --- |
 | `/` | `/ja/` | `portal.njk` | 50/50 スプリットポータル（左：SHIGURE Research / 右：ArchSig v0.6.0）＋ 下段に Featured Outreach & Profile |
-| `/outreach/` | `/ja/outreach/` | `portal.njk` | 論文（Zenodo）・モノグラフ PDF・技術記事（Hashnode / Zenn / Medium）アーカイブ |
+| `/outreach/` | `/ja/outreach/` | `portal.njk` + `outreach.css` | 一次発信ハブ（論文個別ページ・自前ブログ記事一覧・Atom フィード導線） |
+| `/outreach/papers/<slug>/` | `/ja/outreach/papers/<slug>/` | `paper.njk` | 論文個別ページ（`shigure` / `rising-sea` / `saga`：arXiv・Zenodo リンク、要旨、BibTeX、関連記事一覧） |
+| `/outreach/blog/<slug>/` | `/ja/outreach/blog/<slug>/` | `blog-post.njk` | 自前ブログ記事（SAGA 以降全 30 本・KaTeX・ローカル図表・JSON-LD・連載ナビ） |
+| `/outreach/feed.xml` | `/ja/outreach/feed.xml` | Atom 1.0 XML | EN / JA 別ブログ Atom フィード |
 
 ## 2. サイトA：SHIGURE Research（和紙の世界）
 

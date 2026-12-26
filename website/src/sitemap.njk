@@ -6,11 +6,18 @@ eleventyExcludeFromCollections: true
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
 {%- for p in collections.pages %}
 {%- set alt = p.url | altLangUrl %}
+{%- set hasAlt = collections.pages | hasUrl(alt) %}
 {%- set isJaPage = p.url | isJa %}
+{%- set lastmod = (p.data.updated or p.data.dateStr) | isoDate %}
   <url>
     <loc>{{ site.url }}{{ p.url }}</loc>
+{%- if lastmod %}
+    <lastmod>{{ lastmod }}</lastmod>
+{%- endif %}
+{%- if hasAlt %}
     <xhtml:link rel="alternate" hreflang="{{ 'ja' if isJaPage else 'en' }}" href="{{ site.url }}{{ p.url }}"/>
     <xhtml:link rel="alternate" hreflang="{{ 'en' if isJaPage else 'ja' }}" href="{{ site.url }}{{ alt }}"/>
+{%- endif %}
   </url>
 {%- endfor %}
 </urlset>

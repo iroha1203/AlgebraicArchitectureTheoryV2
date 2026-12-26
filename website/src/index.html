@@ -118,90 +118,97 @@
       </div>
     </section>
 
-    <!-- Below the Fold: Outreach & Profile -->
-    <section class="surface-washi">
+    <!-- Middle Band: Full-Width Outreach (Blog & Papers) -->
+    <section class="home-outreach-band">
       <div class="band">
-        <div class="portal-lower-grid">
+        <div class="home-outreach-head">
           <div>
-            <div style="margin-bottom: 14px;">
-              <span class="coord">LATEST PUBLICATION // OUTREACH</span>
-            </div>
-            <article class="portal-paper-card">
-              <div class="outreach-meta">
-                <span class="outreach-tag outreach-tag-accent">arXiv · 2612.22869</span>
-                <span>2026-12</span>
-                <span>cs.SE</span>
+            <span class="home-outreach-eyebrow">OUTREACH // BLOG &amp; PAPERS</span>
+            <h2 class="home-outreach-title">Technical Blog &amp; Papers</h2>
+          </div>
+          <div class="home-outreach-nav">
+            <a class="home-outreach-link" href="outreach/">All Blog Articles ({{ collections.blogEn.length }}) →</a>
+            <a class="home-outreach-link home-outreach-link-paper" href="outreach/#papers">Papers &amp; Preprints ({{ collections.papersEn.length }}) →</a>
+          </div>
+        </div>
+
+        <ul class="home-blog-grid">
+          {%- for post in collections.blogEn %}
+          {%- if loop.index0 < 3 %}
+          <li class="home-blog-card">
+            <a href="{{ post.url | relTo(page.url) }}">
+              <div class="home-blog-media">
+                <img src="{{ post.data.cover | relTo(page.url) }}" alt="" loading="lazy" decoding="async">
               </div>
-              <h3>
-                <a href="https://arxiv.org/abs/2612.22869" target="_blank" rel="noopener noreferrer">
-                  SHIGURE: Connecting Software Architecture Analysis and Evolution in One Geometry
-                </a>
-              </h3>
-              <p>
-                Connects design, test design, verification, repair, and specification change in one geometric space—evaluated
-                on Geth&rsquo;s EIP-4895 withdrawals with ArchSig and extended to rhythms, clocks, audio mixers, and linkages.
-              </p>
-              <div class="outreach-paper-links">
-                <a href="https://arxiv.org/abs/2612.22869" target="_blank" rel="noopener noreferrer">arXiv:2612.22869 ↗</a>
-                <a href="https://zenodo.org/records/25205222" target="_blank" rel="noopener noreferrer">Zenodo (DOI: 10.5281/zenodo.25205222) ↗</a>
-              </div>
-            </article>
-            <a class="portal-outreach-card" href="https://blog.iroha1203.dev/announcing-archsig-v0-6-0" target="_blank" rel="noopener noreferrer">
-              <img src="assets/archsig-v060-cover.png" alt="Announcing ArchSig v0.6.0 cover">
-              <div class="portal-outreach-body">
-                <span class="coord">HASHNODE · 2026-12-11</span>
-                <h3>Announcing ArchSig v0.6.0 — Making the Properties You Care About Computable</h3>
-                <p>
-                  A language-agnostic Rust CLI powered by the SHIGURE engine and a Unified DSL
-                  to verify, plan observations, repair, and compose software architecture.
-                </p>
+              <div class="home-blog-body">
+                <time datetime="{{ post.data.dateStr }}">{{ post.data.dateStr }}</time>
+                <h3>{{ post.data.articleTitle }}</h3>
+                <p>{{ post.data.description }}</p>
               </div>
             </a>
-            <div style="margin-top: 14px; font-family: var(--font-mono); font-size: 0.8rem;">
-              <a href="outreach/" style="color: var(--ai); text-decoration: none; border-bottom: 1px solid rgba(29,53,87,0.35);">
-                Browse all papers &amp; outreach essays →
-              </a>
-            </div>
-          </div>
+          </li>
+          {%- endif %}
+          {%- endfor %}
+        </ul>
 
-          <div>
-            <div style="margin-bottom: 14px;">
-              <span class="coord">AUTHOR // PROFILE</span>
+        <div class="home-papers-strip">
+          {%- for paper in collections.papersEn %}
+          <article class="home-paper-item">
+            <div class="home-paper-meta">
+              <span class="outreach-tag outreach-tag-accent">{{ paper.data.venueBadge }}</span>
+              <span>{{ paper.data.dateStr }}</span>
             </div>
-            <div class="portal-profile-card">
-            <div class="portal-profile-top">
-              <img class="portal-profile-photo" src="assets/hiroyuki-nakahata.jpeg" alt="Hiroyuki Nakahata" width="1434" height="925">
-              <div>
-                <p class="portal-profile-name">Hiroyuki Nakahata</p>
-                <p class="portal-profile-handle">@iroha1203</p>
-                <p class="portal-profile-bio">
-                  Originator of AAT / SHIGURE and ArchSig. Software engineer in Tokyo pursuing
-                  the mathematics of software architecture as an independent personal research practice.
-                  Away from work and research, I enjoy horse racing.
-                </p>
-              </div>
+            <h3><a href="{{ paper.url | relTo(page.url) }}">{{ paper.data.paperTitle }}</a></h3>
+            <div class="home-paper-links">
+              <a href="{{ paper.url | relTo(page.url) }}">Paper &amp; BibTeX →</a>
+              {%- if paper.data.arxivUrl %}<a href="{{ paper.data.arxivUrl }}" target="_blank" rel="noopener noreferrer">arXiv ↗</a>{%- endif %}
+              {%- if paper.data.zenodoUrl %}<a href="{{ paper.data.zenodoUrl }}" target="_blank" rel="noopener noreferrer">Zenodo ↗</a>{%- endif %}
             </div>
-            <dl class="portal-profile-meta">
-              <div>
-                <dt>Location</dt>
-                <dd>Tokyo, Japan</dd>
-              </div>
-              <div>
-                <dt>Role</dt>
-                <dd>Software Engineer</dd>
-              </div>
-              <div>
-                <dt>ORCID</dt>
-                <dd><a href="https://orcid.org/0009-0008-5928-0234" target="_blank" rel="noopener noreferrer" style="color: var(--ai);">0009-0008-5928-0234</a></dd>
-              </div>
-            </dl>
-            <div class="portal-profile-links">
-              <a href="https://github.com/iroha1203" target="_blank" rel="noopener noreferrer">GitHub</a>
-              <a href="https://blog.iroha1203.dev/" target="_blank" rel="noopener noreferrer">Blog (Hashnode)</a>
-              <a href="https://ideal.iroha1203.dev/" target="_blank" rel="noopener noreferrer">Essays</a>
-              <a href="https://orcid.org/0009-0008-5928-0234" target="_blank" rel="noopener noreferrer">ORCID</a>
+          </article>
+          {%- endfor %}
+        </div>
+      </div>
+    </section>
+
+    <!-- Bottom Band: Author Profile -->
+    <section class="surface-washi home-profile-band">
+      <div class="band">
+        <div style="margin-bottom: 14px;">
+          <span class="coord">AUTHOR // PROFILE</span>
+        </div>
+        <div class="portal-profile-card portal-profile-wide">
+          <div class="portal-profile-top">
+            <img class="portal-profile-photo" src="assets/hiroyuki-nakahata.jpeg" alt="Hiroyuki Nakahata" width="1434" height="925">
+            <div>
+              <p class="portal-profile-name">Hiroyuki Nakahata</p>
+              <p class="portal-profile-handle">@iroha1203</p>
+              <p class="portal-profile-bio">
+                Originator of AAT / SHIGURE and ArchSig. Software engineer in Tokyo pursuing
+                the mathematics of software architecture as an independent personal research practice.
+                Away from work and research, I enjoy horse racing.
+              </p>
             </div>
           </div>
+          <dl class="portal-profile-meta">
+            <div>
+              <dt>Location</dt>
+              <dd>Tokyo, Japan</dd>
+            </div>
+            <div>
+              <dt>Role</dt>
+              <dd>Software Engineer</dd>
+            </div>
+            <div>
+              <dt>ORCID</dt>
+              <dd><a href="https://orcid.org/0009-0008-5928-0234" target="_blank" rel="noopener noreferrer" style="color: var(--ai);">0009-0008-5928-0234</a></dd>
+            </div>
+          </dl>
+          <div class="portal-profile-links">
+            <a href="https://github.com/iroha1203" target="_blank" rel="noopener noreferrer">GitHub</a>
+            <a href="outreach/">Blog &amp; Papers</a>
+            <a href="https://blog.iroha1203.dev/" target="_blank" rel="noopener noreferrer">Hashnode</a>
+            <a href="https://ideal.iroha1203.dev/" target="_blank" rel="noopener noreferrer">Essays</a>
+            <a href="https://orcid.org/0009-0008-5928-0234" target="_blank" rel="noopener noreferrer">ORCID</a>
           </div>
         </div>
       </div>

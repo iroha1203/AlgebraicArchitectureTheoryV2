@@ -17,6 +17,12 @@
 - `paper/saga/`: SAGA 論文（Zenodo 出版素材・LaTeX 原稿・bundle スクリプト）
 - `monograph/`: AAT 数学本文（`docs/aat/algebraic_geometric_theory/`）から 1 本のモノグラフ PDF を自動生成するパイプライン（公開論文 `paper/` とは分離して管理）
 
-公開 website の `/outreach/` は `website/src/outreach/` で管理する。ここにある記事本文は公開サイトの実装そのものではなく、外部媒体向けの原稿・素材である。
+公開 website の `/outreach/`（自前ブログ・論文個別ページ）は `website/src/outreach/` および `website/src/ja/outreach/` で管理し、`cd website && npx @11ty/eleventy` で静的生成する。
+
+## 自前ブログの canonical 運用と Hashnode 英語拡散
+
+- **自前公開（canonical）**: ブログ記事は `website/src/outreach/blog/<slug>/index.md`（EN）および `website/src/ja/outreach/blog/<slug>/index.md`（JA）に置き、画像は `website/src/assets/outreach/` でローカル配信する。
+- **Hashnode 英語圏拡散チャネル（`blog.iroha1203.dev`）**: 既存 URL と外部被リンクを維持したまま英語圏向けの拡散先として運用する。新規または更新記事を Hashnode へクロスポストする際は、必ず Hashnode 側の **`canonicalUrl`** に自前記事の URL（`https://iroha1203.dev/outreach/blog/<slug>/`）を設定する。
+- ここに置かれた `blog/hashnode/`・`blog/zenn/`・`blog/medium/` は外部媒体向けの原稿・アーカイブであり、公開サイトの記事ソースは `website/src/outreach/` 側にある。
 
 研究上の canonical source は、記事からリンクしている AAT / SFT / tooling の各 source of truth とする。記事の記述がそれらを置き換えることはない。

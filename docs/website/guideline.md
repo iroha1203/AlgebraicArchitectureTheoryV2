@@ -26,12 +26,14 @@
 - 配信物は純粋な静的ファイルで構成し、フロントエンドフレームワークや重い実行時 JS は導入しない。
 - ビルドは **Eleventy（SSG）** で行う。`website/src/` が入力、`website/_site/` がビルド出力であり、`_site/` と `node_modules/` はコミットしない。
 - ページ本文は front matter 付きの `src/**/index.html` または `src/**/index.md`（Markdown + KaTeX）で記述する。
-- 3つの専用レイアウトを `website/src/_layouts/` で管理する:
-  - `portal.njk`: ホーム（`/`・`/ja/`）および Outreach（`/outreach/`・`/ja/outreach/`）
+- 5つの専用レイアウトを `website/src/_layouts/` で管理する:
+  - `portal.njk`: ホーム（`/`・`/ja/`）および Outreach ハブ（`/outreach/`・`/ja/outreach/`）
+  - `blog-post.njk`: 自前ブログ記事（`/outreach/blog/<slug>/`・`/ja/outreach/blog/<slug>/`）。カバー画像 OGP、`BlogPosting` + `BreadcrumbList` JSON-LD、自動 TOC、関連論文リンク、連載前後ナビを出力。
+  - `paper.njk`: 論文個別ページ（`/outreach/papers/<slug>/`・`/ja/outreach/papers/<slug>/`）。`ScholarlyArticle` + `BreadcrumbList` JSON-LD（`citation_*` meta は出力しない）、コピー可能 BibTeX、関連ブログ記事自動一覧を出力。
   - `research.njk`: サイトA（SHIGURE Research・和紙）。`monographLayout: true` で3カラム（左：7部24章ナビ、中央：本文＋KaTeX、右：自動TOC＆Leanアンカー）を有効化。
   - `archsig.njk`: サイトB（ArchSig v0.6.0・現代和建築）。`docsLayout: true` で左サイドバー付き Docs ハブを有効化。
-- 言語切替（`altLangUrl` フィルタ）と `hreflang` は URL 規則（`/` ↔ `/ja/`）から自動生成する。
-- `sitemap.xml` と `llms.txt` は `collections.pages` から自動生成する（`src/sitemap.njk` / `src/llms.njk`）。各ページの front matter に `order` と `llmsLabel` を設定する。
+- 言語切替（`altLangUrl` フィルタ）と `hreflang` は URL 規則（`/` ↔ `/ja/`）および `hasUrl` 実在チェックから自動生成し、片側言語のみのページでも 404 リンクを生成しない。
+- `sitemap.xml`（`<lastmod>` 付き）・`llms.txt`・EN/JA 別 Atom フィード（`/outreach/feed.xml`・`/ja/outreach/feed.xml`）は Eleventy collections（`pages`・`blogEn`・`blogJa`・`papersEn`・`papersJa`）から自動生成する。
 - 静的ファイル（`assets/`、`robots.txt`、`CNAME`、`_redirects`、`favicon.ico`、`.nojekyll`）は `eleventy.config.js` で passthrough copy する。
 - アセットパスは相対パス（`{{ prefix }}assets/...`）を用いる。
 
@@ -40,7 +42,9 @@
 - CSS は `website/src/assets/css/` に役割別ファイルで管理する:
   - `tokens.css`: 伝統和色トークン（和紙・墨・藍・青磁・朱・山吹・黒鉄・白練）、書体、サーフェス規則
   - `base.css`: リセット、アクセシビリティ、共通ヘッダー・ボタン・ステータス灯・世界切替チップ・言語トグル
-  - `portal.css`: 50/50 スプリットポータル、Outreach、Profile
+  - `portal.css`: 50/50 スプリットポータル、Outreach 共通カード、Profile
+  - `outreach.css`: Outreach ハブ（黒鉄ダークギャラリーのブログタブ・和紙の論文タブ・スポットライト）および論文個別ページ
+  - `blog-article.css`: ブログ記事個別ページ（読書進捗バー・エディトリアル本文・Scroll-spy 目次・コードコピー・画像ライトボックス・連載ナビ）
   - `research.css`: 和紙3カラムモノグラフ、数学環境（Definition / Theorem / Proof / Obstruction）、Vision / Lean Status
   - `archsig.css`: 現代和建築 1px 格子グリッド、黒鉄ヒーロー、インタラクティブタブ、4大機能グリッド、Docs 2カラムシェル
 - 1 ファイルが 800 行を超えたら分割を検討する。

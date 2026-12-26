@@ -1,0 +1,621 @@
+/* outreach.css — Dramatic Two-World Outreach Design:
+   - Technical Blog: Kurotetsu (#0b1015) architectural dark gallery + 1px hairline grid + Seiji-bright (#4fd1c5)
+   - Research Papers: Washi (#f6f3ec) academic monograph + Shippori/Source Serif + Ai-iron (#1d3557) */
+
+.lang-disabled {
+  display: inline-block;
+  padding: 2px 7px;
+  color: rgba(147, 164, 181, 0.45);
+  cursor: default;
+}
+
+/* =========================================================
+   1. Two Contrasting Surfaces: Kurotetsu Dark (Blog) vs Washi (Papers)
+   ========================================================= */
+.surface-blog {
+  background-color: #fafaf7;
+  background-image: none;
+  color: #141920;
+}
+body[data-outreach-mode="blog"] {
+  background-color: #0b1015;
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.028) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.028) 1px, transparent 1px);
+  background-size: 48px 48px;
+  color: #e6edf4;
+}
+body[data-outreach-mode="blog"] ::selection {
+  background: rgba(79, 209, 197, 0.25);
+  color: #ffffff;
+}
+body[data-outreach-mode="blog"] .footer-washi {
+  background: #080c10;
+  border-top: 1px solid #1f2a36;
+  color: #8295a8;
+}
+body[data-outreach-mode="blog"] .footer-washi a {
+  color: #cbd6e2;
+}
+body[data-outreach-mode="blog"] .footer-washi a:hover {
+  color: var(--seiji-bright);
+}
+
+body[data-outreach-mode="papers"] {
+  background-color: var(--washi);
+  background-image:
+    radial-gradient(rgba(29, 53, 87, 0.025) 1px, transparent 0),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.45) 0%, rgba(237, 232, 220, 0.22) 100%);
+  background-size: 28px 28px, 100% 100%;
+  color: var(--sumi);
+}
+
+/* =========================================================
+   2. Full-Width Mode-Switching Hub Banner
+   ========================================================= */
+.outreach-hero-banner {
+  background-color: #0b1015;
+  background-image:
+    radial-gradient(ellipse 60% 80% at 85% 0%, rgba(79, 209, 197, 0.13), transparent 65%),
+    radial-gradient(ellipse 40% 60% at 10% 100%, rgba(29, 53, 87, 0.28), transparent 60%),
+    linear-gradient(to right, rgba(255, 255, 255, 0.032) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.032) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 48px 48px, 48px 48px;
+  color: #edf1f4;
+  border-bottom: 1px solid #1f2a36;
+}
+body[data-outreach-mode="papers"] .outreach-hero-banner {
+  background-color: var(--washi-deep);
+  background-image: radial-gradient(rgba(29, 53, 87, 0.04) 1px, transparent 0);
+  background-size: 24px 24px;
+  color: var(--sumi);
+  border-bottom: 1px solid var(--rule-washi-strong);
+}
+
+.outreach-banner-inner {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 52px 24px 0;
+}
+.outreach-eyebrow {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.14em;
+  color: var(--seiji-bright);
+  margin-bottom: 12px;
+}
+body[data-outreach-mode="papers"] .outreach-eyebrow {
+  color: var(--ai);
+}
+
+.outreach-hub-title {
+  font-family: var(--font-sans);
+  font-size: clamp(2.2rem, 4.2vw, 3.25rem);
+  font-weight: 700;
+  letter-spacing: -0.032em;
+  line-height: 1.12;
+  margin: 0 0 14px;
+  color: #f6f9fc;
+}
+body[data-outreach-mode="papers"] .outreach-hub-title {
+  font-family: var(--font-serif);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--sumi);
+}
+
+.outreach-hub-lede {
+  font-family: var(--font-sans);
+  font-size: 1.02rem;
+  line-height: 1.72;
+  color: #93a6b8;
+  max-width: 60ch;
+  margin: 0 0 32px;
+}
+body[data-outreach-mode="papers"] .outreach-hub-lede {
+  font-family: var(--font-serif);
+  color: var(--sumi-soft);
+}
+
+/* Sharp Architectural World-Switch Tabs */
+.outreach-tabs {
+  display: flex;
+  gap: 0;
+}
+.outreach-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 26px;
+  border: 1px solid #1f2a36;
+  border-bottom: 0;
+  border-radius: 0;
+  background: rgba(255, 255, 255, 0.02);
+  font-family: var(--font-mono);
+  font-size: 0.84rem;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: #8295a8;
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s;
+}
+.outreach-tab + .outreach-tab {
+  margin-left: -1px;
+}
+.outreach-tab:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.06);
+}
+.outreach-tab-blog[aria-selected="true"] {
+  background: #0b1015;
+  color: #ffffff;
+  border-top: 2px solid var(--seiji-bright);
+  z-index: 2;
+}
+body[data-outreach-mode="papers"] .outreach-tab {
+  border-color: var(--rule-washi-strong);
+  background: rgba(26, 28, 30, 0.03);
+  color: var(--sumi-soft);
+}
+body[data-outreach-mode="papers"] .outreach-tab:hover {
+  color: var(--sumi);
+  background: rgba(29, 53, 87, 0.07);
+}
+.outreach-tab-papers[aria-selected="true"] {
+  background: var(--washi);
+  color: var(--ai);
+  border-top: 2px solid var(--ai);
+  font-family: var(--font-serif);
+  font-size: 0.94rem;
+  font-weight: 600;
+  z-index: 2;
+}
+
+.outreach-tab-count {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  padding: 1px 7px;
+  background: rgba(255, 255, 255, 0.08);
+  color: inherit;
+}
+.outreach-tab-blog[aria-selected="true"] .outreach-tab-count {
+  background: rgba(79, 209, 197, 0.16);
+  color: var(--seiji-bright);
+}
+body[data-outreach-mode="papers"] .outreach-tab-count {
+  background: rgba(26, 28, 30, 0.08);
+}
+.outreach-tab-papers[aria-selected="true"] .outreach-tab-count {
+  background: rgba(29, 53, 87, 0.12);
+  color: var(--ai);
+}
+
+.outreach-hub-body-wrap {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 32px 24px 96px;
+}
+
+/* =========================================================
+   3. Spotlight Feature & Architectural Dark Gallery Grid
+   ========================================================= */
+/* Spotlight Feature — Refined Editorial Showcase */
+.blog-spotlight {
+  position: relative;
+  margin-bottom: 36px;
+  background: linear-gradient(135deg, #111923 0%, #0d131a 100%);
+  border: 1px solid #202d3b;
+  overflow: hidden;
+  transition: border-color 0.22s ease;
+}
+.blog-spotlight::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--seiji-bright), transparent 55%);
+  opacity: 0.7;
+  transition: opacity 0.22s ease;
+}
+.blog-spotlight:hover {
+  border-color: rgba(79, 209, 197, 0.55);
+}
+.blog-spotlight:hover::before {
+  opacity: 1;
+}
+.blog-spotlight-link {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr;
+  align-items: center;
+  text-decoration: none;
+  color: inherit;
+}
+.blog-spotlight-media {
+  padding: 20px 0 20px 20px;
+  background: transparent;
+  overflow: hidden;
+}
+.blog-spotlight-media img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.blog-spotlight:hover .blog-spotlight-media img {
+  transform: scale(1.015);
+}
+.blog-spotlight-body {
+  padding: 28px 38px 28px 34px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.blog-spotlight-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.12em;
+  color: #8ba0b4;
+}
+.spotlight-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--seiji-bright);
+  box-shadow: 0 0 8px rgba(79, 209, 197, 0.75);
+}
+.blog-spotlight-title {
+  font-family: var(--font-sans);
+  font-size: clamp(1.38rem, 2.2vw, 1.85rem);
+  font-weight: 600;
+  letter-spacing: -0.024em;
+  line-height: 1.28;
+  color: #f6f9fc;
+  margin: 16px 0 14px;
+  transition: color 0.18s ease;
+}
+.blog-spotlight:hover .blog-spotlight-title {
+  color: var(--seiji-bright);
+}
+.blog-spotlight-desc {
+  margin: 0 0 26px;
+  font-size: 0.92rem;
+  line-height: 1.76;
+  color: #8fa4b8;
+}
+.blog-spotlight-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  align-self: flex-start;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  letter-spacing: 0.06em;
+  color: #e6edf4;
+  padding-bottom: 4px;
+  border-bottom: 1px solid rgba(79, 209, 197, 0.45);
+  transition: color 0.18s ease, border-color 0.18s ease;
+}
+.cta-arrow {
+  display: inline-block;
+  transition: transform 0.2s ease;
+}
+.blog-spotlight:hover .blog-spotlight-cta {
+  color: var(--seiji-bright);
+  border-color: var(--seiji-bright);
+}
+.blog-spotlight:hover .cta-arrow {
+  transform: translateX(4px);
+}
+
+/* 1px Hairline Architectural Gallery Grid */
+.blog-grid-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1px;
+  background: #1f2a36;
+  border: 1px solid #1f2a36;
+}
+.blog-card {
+  background: #101720;
+  overflow: hidden;
+  transition: background-color 0.18s ease;
+}
+.blog-card:hover {
+  background: #141d28;
+}
+.blog-card-link {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  text-decoration: none;
+  color: inherit;
+}
+.blog-card-media {
+  overflow: hidden;
+  background: #080c10;
+  border-bottom: 1px solid #1c2632;
+}
+.blog-card-media img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1600 / 840;
+  object-fit: cover;
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.blog-card:hover .blog-card-media img {
+  transform: scale(1.03);
+}
+.blog-card-body {
+  padding: 18px 20px 24px;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+.blog-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: #7c90a4;
+  margin-bottom: 10px;
+}
+.blog-meta-dot {
+  opacity: 0.45;
+}
+.blog-pill {
+  display: inline-block;
+  padding: 1px 8px;
+  border: 1px solid #283646;
+  background: #16202c;
+  color: #b4c4d4;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.02em;
+}
+.blog-pill-accent {
+  border-color: rgba(79, 209, 197, 0.35);
+  background: rgba(79, 209, 197, 0.1);
+  color: var(--seiji-bright);
+}
+.blog-pill-dark {
+  border-color: var(--seiji-bright);
+  background: var(--seiji-bright);
+  color: #080c10;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+.blog-card-title {
+  font-family: var(--font-sans);
+  font-size: 1.02rem;
+  font-weight: 600;
+  line-height: 1.44;
+  letter-spacing: -0.01em;
+  color: #f0f4f8;
+  margin: 0 0 8px;
+}
+.blog-card:hover .blog-card-title {
+  color: var(--seiji-bright);
+}
+.blog-card-desc {
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.64;
+  color: #8ea2b5;
+}
+.blog-more-wrap {
+  display: flex;
+  justify-content: center;
+  margin-top: 28px;
+}
+.blog-more-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 28px;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  letter-spacing: 0.06em;
+  color: #dce6ef;
+  background: #101720;
+  border: 1px solid #263342;
+  cursor: pointer;
+  transition: color 0.16s ease, border-color 0.16s ease, background-color 0.16s ease;
+}
+.blog-more-btn:hover {
+  color: var(--seiji-bright);
+  border-color: var(--seiji-bright);
+  background: #141d28;
+}
+.blog-more-count {
+  color: #7c90a4;
+  font-size: 0.74rem;
+}
+.blog-more-btn:hover .blog-more-count {
+  color: var(--seiji-bright);
+}
+
+/* =========================================================
+   4. Breadcrumb & Paper Landing Page (Washi Academic Style)
+   ========================================================= */
+.outreach-breadcrumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: var(--sumi-faint);
+  margin-bottom: 18px;
+}
+.outreach-breadcrumb a {
+  color: var(--sumi-soft);
+  text-decoration: none;
+}
+.outreach-breadcrumb a:hover {
+  color: var(--ai);
+  text-decoration: underline;
+}
+.outreach-breadcrumb-dark {
+  color: #718599;
+}
+.outreach-breadcrumb-dark a {
+  color: #93a6b8;
+}
+.outreach-breadcrumb-dark a:hover {
+  color: var(--seiji-bright);
+}
+
+.paper-shell {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 36px 24px 88px;
+}
+.paper-hero {
+  margin-bottom: 28px;
+  padding-bottom: 24px;
+  border-bottom: 1px solid var(--rule-washi-strong);
+}
+.paper-title {
+  font-family: var(--font-serif);
+  font-size: clamp(1.75rem, 3.2vw, 2.5rem);
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+  color: var(--sumi);
+  margin: 12px 0 12px;
+}
+.paper-authors {
+  font-family: var(--font-serif);
+  font-size: 1rem;
+  color: var(--sumi-soft);
+  margin: 0;
+}
+.surface-washi .paper-body {
+  font-family: var(--font-serif);
+  color: var(--sumi);
+  line-height: 1.85;
+}
+.surface-washi .paper-body h2 {
+  font-family: var(--font-serif);
+  font-size: 1.4rem;
+  font-weight: 600;
+  margin: 2em 0 0.7em;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--rule-washi);
+}
+.surface-washi .paper-body a {
+  color: var(--ai);
+}
+.paper-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 20px;
+}
+.btn-paper {
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 14px;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  text-decoration: none;
+  color: var(--ai);
+  background: var(--washi-paper);
+  border: 1px solid var(--rule-washi-strong);
+  transition: border-color 0.15s, background-color 0.15s;
+}
+.btn-paper:hover {
+  border-color: var(--ai);
+  background: var(--washi-deep);
+}
+.btn-paper-primary {
+  background: var(--ai);
+  color: #f6f3ec;
+  border-color: var(--ai);
+}
+.btn-paper-primary:hover {
+  background: var(--ai-strong);
+  color: #fff;
+}
+.paper-section {
+  margin-top: 44px;
+  padding-top: 24px;
+  border-top: 1px solid var(--rule-washi-strong);
+}
+.paper-section h2 {
+  font-family: var(--font-serif);
+  font-size: 1.32rem;
+  margin: 0 0 16px;
+}
+.paper-bibtex {
+  position: relative;
+}
+.paper-bibtex .copy-btn {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  padding: 4px 10px;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  background: #1c2733;
+  color: #dce6ef;
+  border: 1px solid var(--kurotetsu-rule);
+  cursor: pointer;
+}
+.paper-bibtex .copy-btn:hover {
+  border-color: var(--seiji-bright);
+  color: var(--seiji-bright);
+}
+.paper-bibtex pre {
+  margin: 0;
+  padding: 40px 18px 16px;
+  background: var(--kurotetsu);
+  color: #dce6ef;
+  border: 1px solid var(--kurotetsu-rule);
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  line-height: 1.58;
+}
+
+/* =========================================================
+   5. Responsive
+   ========================================================= */
+@media (max-width: 960px) {
+  .blog-spotlight-link {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .blog-spotlight-media {
+    padding: 0;
+  }
+  .blog-spotlight-body {
+    padding: 24px 24px 28px;
+  }
+  .blog-grid-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 640px) {
+  .blog-grid-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .outreach-tab {
+    flex: 1;
+    justify-content: center;
+    padding: 12px 10px;
+    font-size: 0.78rem;
+  }
+}

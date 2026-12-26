@@ -1,0 +1,32 @@
+---
+permalink: ja/outreach/feed.xml
+eleventyExcludeFromCollections: true
+---
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xml:lang="ja">
+  <title>{{ site.name | xmlEscape }} — 日本語ブログ（Outreach）</title>
+  <subtitle>代数的アーキテクチャ論（AAT / SHIGURE）および ArchSig に関する日本語技術記事。</subtitle>
+  <link href="{{ site.url }}/ja/outreach/feed.xml" rel="self" type="application/atom+xml"/>
+  <link href="{{ site.url }}/ja/outreach/" rel="alternate" type="text/html"/>
+  <id>{{ site.url }}/ja/outreach/feed.xml</id>
+  {%- if collections.blogJa.length %}
+  <updated>{{ (collections.blogJa[0].data.updated or collections.blogJa[0].data.dateStr) | rfc3339Date }}</updated>
+  {%- endif %}
+  <author>
+    <name>{{ site.author | xmlEscape }}</name>
+    <uri>{{ site.url }}/ja/</uri>
+  </author>
+{%- for post in collections.blogJa %}
+  <entry>
+    <title>{{ (post.data.articleTitle or post.data.title) | xmlEscape }}</title>
+    <link href="{{ site.url }}{{ post.url }}" rel="alternate" type="text/html"/>
+    <id>{{ site.url }}{{ post.url }}</id>
+    <published>{{ post.data.dateStr | rfc3339Date }}</published>
+    <updated>{{ (post.data.updated or post.data.dateStr) | rfc3339Date }}</updated>
+    <summary>{{ post.data.description | xmlEscape }}</summary>
+    {%- for tag in post.data.tags %}
+    <category term="{{ tag | xmlEscape }}"/>
+    {%- endfor %}
+  </entry>
+{%- endfor %}
+</feed>

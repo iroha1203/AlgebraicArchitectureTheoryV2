@@ -646,6 +646,105 @@
   overflow-wrap: anywhere;
 }
 
+/* Full-Width Home Outreach Band & Bottom Profile Band */
+.home-outreach-band {
+  background-color: #0b1015;
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.028) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.028) 1px, transparent 1px);
+  background-size: 48px 48px;
+  color: #edf1f4;
+  border-bottom: 1px solid #1f2a36;
+}
+.home-outreach-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px 24px;
+  margin-bottom: 26px;
+}
+.home-outreach-eyebrow {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.12em;
+  color: var(--seiji-bright);
+  margin-bottom: 8px;
+}
+.home-outreach-title {
+  font-family: var(--font-sans);
+  font-size: clamp(1.5rem, 2.6vw, 2.1rem);
+  font-weight: 700;
+  letter-spacing: -0.024em;
+  margin: 0;
+  color: #f6f9fc;
+}
+.home-outreach-nav { display: flex; flex-wrap: wrap; gap: 10px; }
+.home-outreach-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 16px;
+  border: 1px solid #263545;
+  background: #101720;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: #e6edf4;
+  text-decoration: none;
+  transition: border-color 0.15s, color 0.15s;
+}
+.home-outreach-link:hover { border-color: var(--seiji-bright); color: var(--seiji-bright); }
+.home-outreach-link-paper {
+  background: var(--washi);
+  border-color: var(--rule-washi-strong);
+  color: var(--ai);
+}
+.home-outreach-link-paper:hover { border-color: var(--ai); color: var(--ai-strong); }
+
+.home-blog-grid {
+  list-style: none;
+  margin: 0 0 24px;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1px;
+  background: #1f2a36;
+  border: 1px solid #1f2a36;
+}
+.home-blog-card { background: #101720; transition: background-color 0.16s; }
+.home-blog-card:hover { background: #141d28; }
+.home-blog-card a { display: flex; flex-direction: column; height: 100%; text-decoration: none; color: inherit; }
+.home-blog-media { overflow: hidden; border-bottom: 1px solid #1c2632; }
+.home-blog-media img { display: block; width: 100%; height: auto; }
+.home-blog-body { padding: 16px 18px 20px; }
+.home-blog-body time { display: block; font-family: var(--font-mono); font-size: 0.72rem; color: #7c90a4; margin-bottom: 8px; }
+.home-blog-body h3 { font-family: var(--font-sans); font-size: 0.98rem; font-weight: 600; line-height: 1.42; color: #f0f4f8; margin: 0 0 8px; }
+.home-blog-card:hover .home-blog-body h3 { color: var(--seiji-bright); }
+.home-blog-body p { margin: 0; font-size: 0.84rem; line-height: 1.62; color: #8ea2b5; }
+
+.home-papers-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.home-paper-item {
+  background: var(--washi-paper);
+  border: 1px solid var(--rule-washi-strong);
+  border-left: 3px solid var(--ai);
+  padding: 16px 18px;
+  color: var(--sumi);
+  display: flex;
+  flex-direction: column;
+}
+.home-paper-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-family: var(--font-mono); font-size: 0.72rem; color: var(--sumi-faint); margin-bottom: 8px; }
+.home-paper-item h3 { font-family: var(--font-serif); font-size: 0.98rem; font-weight: 600; line-height: 1.42; margin: 0 0 12px; }
+.home-paper-item h3 a { color: var(--ai); text-decoration: none; }
+.home-paper-item h3 a:hover { text-decoration: underline; }
+.home-paper-links { margin-top: auto; display: flex; flex-wrap: wrap; gap: 10px 14px; font-family: var(--font-mono); font-size: 0.74rem; }
+.home-paper-links a { color: var(--ai); text-decoration: none; }
+.home-paper-links a:hover { text-decoration: underline; }
+.home-profile-band .band { padding-top: 48px; padding-bottom: 56px; }
+.portal-profile-wide { max-width: 100%; }
+
+@media (max-width: 960px) {
+  .home-blog-grid, .home-papers-strip { grid-template-columns: minmax(0, 1fr); }
+}
 @media (max-width: 900px) {
   .split-hero { grid-template-columns: 1fr; min-height: auto; }
   .split-pane-washi { border-right: 0; border-bottom: 1px solid var(--rule-washi-strong); }
