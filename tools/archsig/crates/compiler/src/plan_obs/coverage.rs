@@ -441,6 +441,7 @@ pub(crate) fn run_plan_obs_coverage(
             let active_for_ent = filter_conditions_for_candidates(
                 &snap_id,
                 snap,
+                &ctx.ir.visibility_cover.views,
                 &active_conditions,
                 &pass_cands,
                 &fail_cands,
@@ -479,6 +480,7 @@ pub(crate) fn run_plan_obs_coverage(
                     let pool_for_ent = filter_conditions_for_candidates(
                         &snap_id,
                         snap,
+                        &ctx.ir.visibility_cover.views,
                         &candidate_pool,
                         &pass_cands,
                         &fail_cands,
@@ -721,6 +723,7 @@ pub(crate) fn run_plan_obs_coverage(
             let active_for_ent = filter_conditions_for_candidates(
                 &snap_id,
                 snap,
+                &ctx.ir.visibility_cover.views,
                 &active_conditions,
                 &pass_cands,
                 &reject_cands,
@@ -759,6 +762,7 @@ pub(crate) fn run_plan_obs_coverage(
                     let pool_for_ent = filter_conditions_for_candidates(
                         &snap_id,
                         snap,
+                        &ctx.ir.visibility_cover.views,
                         &candidate_pool,
                         &pass_cands,
                         &reject_cands,
@@ -2020,9 +2024,81 @@ fn collect_referenced_subjects(
     }
 }
 
+fn expr_has_type_quantifier(
+    views: &BTreeMap<String, archsig_ir::IrView>,
+    expr: &archsig_ir::TypedExpr,
+    depth: usize,
+) -> bool {
+    if depth > 8 {
+        return false;
+    }
+    let mut found = false;
+    let mut nested_views: Vec<String> = Vec::new();
+    archsig_ir::visit_typed_expr(expr, &mut |node| match &node.kind {
+        archsig_ir::TypedExprKind::Quant {
+            domain: archsig_ir::TypedQuantDomain::Type(_),
+            ..
+        } => {
+            found = true;
+        }
+        archsig_ir::TypedExprKind::ViewCall { view_qname, .. } => {
+            nested_views.push(view_qname.clone());
+        }
+        _ => {}
+    });
+    if found {
+        return true;
+    }
+    for vq in nested_views {
+        if let Some(v) = views.get(&vq)
+            && expr_has_type_quantifier(views, &v.body, depth + 1)
+        {
+            return true;
+        }
+    }
+    false
+}
+
+fn expose_has_type_quantifier(
+    views: &BTreeMap<String, archsig_ir::IrView>,
+    expose: &archsig_ir::model::IrExpose,
+) -> bool {
+    if expose
+        .when_expr
+        .as_ref()
+        .is_some_and(|e| expr_has_type_quantifier(views, e, 0))
+    {
+        return true;
+    }
+    for cl in &expose.clauses {
+        match cl {
+            archsig_ir::IrExposeClause::Reads(exprs) => {
+                if exprs.iter().any(|e| expr_has_type_quantifier(views, e, 0)) {
+                    return true;
+                }
+            }
+            archsig_ir::IrExposeClause::OptionalReads { expr, .. }
+            | archsig_ir::IrExposeClause::ObserveCost { expr, .. } => {
+                if expr_has_type_quantifier(views, expr, 0) {
+                    return true;
+                }
+            }
+        }
+    }
+    for vq in &expose.referenced_views {
+        if let Some(v) = views.get(vq)
+            && expr_has_type_quantifier(views, &v.body, 1)
+        {
+            return true;
+        }
+    }
+    false
+}
+
 fn filter_conditions_for_candidates<'a>(
     snap_id: &str,
     snap: &IrSnapshot,
+    views: &BTreeMap<String, archsig_ir::IrView>,
     conds: &'a [GoalCondition<'a>],
     cands_a: &[GoalCandidate],
     cands_b: &[GoalCandidate],
@@ -2047,7 +2123,8 @@ fn filter_conditions_for_candidates<'a>(
         .collect();
 
     // `target_sids` へ `Ref` または `owned by`（`children`）経由で到達可能な主体集合を構築し、
-    // 別エンティティ上の越境 `expose`/`view`（例: `OrderAccBal(o: Order)`・`owned<Mod>(s)`）を保持する。
+    // 別エンティティ上の越境 `expose`/`view`（例: `OrderAccBal(o: Order)`・`owned<Mod>(s)`）や
+    // 型量化子（`forall`/`exists` over `Type`）経由の越境観測を保持する。
     let mut subject_refs: BTreeMap<&str, BTreeSet<String>> = BTreeMap::new();
     for (sid, subj) in &snap.subjects {
         let mut refs = BTreeSet::new();
@@ -2085,17 +2162,22 @@ fn filter_conditions_for_candidates<'a>(
                 fixed_subject,
             } => fixed_subject.as_deref().is_none_or(|s| {
                 target_sids.contains(s)
-                    || (ref_reaching.contains(s)
-                        && expose.reads_fields.iter().any(|(tq, _)| {
-                            target_types.iter().any(|tt| type_qname_matches(tq, tt))
-                        }))
+                    || ((ref_reaching.contains(s) || expose_has_type_quantifier(views, expose))
+                        && expose
+                            .reads_fields
+                            .iter()
+                            .chain(expose.when_fields.iter())
+                            .any(|(tq, _)| {
+                                target_types.iter().any(|tt| type_qname_matches(tq, tt))
+                            }))
             }),
             GoalConditionKind::View {
                 view,
                 fixed_subject,
             } => fixed_subject.as_deref().is_none_or(|s| {
                 target_sids.contains(s)
-                    || (ref_reaching.contains(s)
+                    || ((ref_reaching.contains(s)
+                        || expr_has_type_quantifier(views, &view.body, 0))
                         && view.support_fields.iter().any(|(tq, _)| {
                             target_types.iter().any(|tt| type_qname_matches(tq, tt))
                         }))

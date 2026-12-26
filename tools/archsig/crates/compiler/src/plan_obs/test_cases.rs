@@ -430,6 +430,29 @@ pub(crate) fn run_plan_obs_test_cases(
         );
     }
 
+    // `--from-diff` なし（または影響宣言あり）で対象 Law（required/指定 invariant・operation）が 0 件なら fail-closed Undetermined (exit 2)
+    if diff_affected_decls.is_none() && target_invs.is_empty() && target_ops.is_empty() {
+        return finalize_undetermined_outcome(
+            ctx,
+            Some(cache_key),
+            UndeterminedOutcomeArgs {
+                command: "plan-obs",
+                canonical_args,
+                code: UndeterminedCode::ApplicabilityConditionNotMet,
+                detail: format!(
+                    "no applicable required invariants or operations to derive test cases on `{snap_id}`"
+                ),
+                backends_used: vec![BackendKind::BasicEval],
+                scope_kind: ProofScopeKind::BoundedModelCheck,
+                vacuously_true_empty_fiber: false,
+                missing_slots: Vec::new(),
+                next_actions: Vec::new(),
+                inputs_doc,
+                limit_info: None,
+            },
+        );
+    }
+
     // 対象 Law があるのに 1 件も導出できず（かつ無界/非線形/未観測の省略理由あり）なら fail-closed Undetermined (exit 2)
     if suite.cases.is_empty()
         && !suite.omitted.is_empty()
@@ -2699,7 +2722,7 @@ fn derive_minimal_transition_sequences(
                         then_expected_verdict: expected.to_owned(),
                         then_detail: if post_violated.is_empty() {
                             format!(
-                                "multi-step sequence [{}] (post: {post_summary}) final post-state satisfies all required invariants on `{base_sid}`",
+                                "multi-step sequence [{}] (post: {post_summary}) final post-state satisfies all checked invariants on `{base_sid}`",
                                 next_path.join(" -> ")
                             )
                         } else {

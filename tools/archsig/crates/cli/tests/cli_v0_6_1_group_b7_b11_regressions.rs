@@ -4670,3 +4670,121 @@ archmap M using S {
 
     Ok(())
 }
+
+#[test]
+fn r16_audit_regression_m1_and_minor2() -> Result<(), Box<dyn std::error::Error>> {
+    // --- R16 M1: 型全称量化子 (`forall a: Account`) を含む別エンティティ上 expose/view が分離を保持 ---
+    {
+        let ws = TempWs::new("r16_m1_type_quant_cross_entity_obs")?;
+        ws.write("src/mon.rs", "pub struct Monitor;\n")?;
+        ws.setup_ws(
+            r#"
+schema S version 1 {
+  entity Monitor "mon" { tag: Z "tag"; }
+  entity Account "acc" { balance: Z "b"; }
+}
+"#,
+            r#"
+law L using S {
+  view all_non_neg(m: Monitor): Bool = forall a: Account . a.balance >= 0;
+  expose mon_obs(m: Monitor) { reads all_non_neg(m); }
+  invariant required non_neg(a: Account) { a.balance >= 0 }
+}
+"#,
+            r#"
+archmap M using S {
+  origin src observed via static_analysis @ "src/mon.rs:1-1";
+  snapshot v1 by src {
+    subject m1: Monitor { tag = 1; }
+    subject a1: Account { balance = 10; }
+  }
+}
+"#,
+        )?;
+
+        let out_expose = cli(
+            &ws,
+            &[
+                "plan-obs",
+                "--coverage",
+                "--snapshot",
+                "v1",
+                "--expose",
+                "L.mon_obs",
+                "--no-cache",
+            ],
+        );
+        assert_eq!(
+            out_expose.exit_code, 0,
+            "R16 M1: type-quantified cross-entity --expose L.mon_obs must separate non_neg and yield Established (exit 0): {}",
+            out_expose.stdout
+        );
+        assert_eq!(parse_env(&out_expose)?.verdict, Verdict::Established);
+
+        let out_view = cli(
+            &ws,
+            &[
+                "plan-obs",
+                "--coverage",
+                "--snapshot",
+                "v1",
+                "--expose",
+                "L.all_non_neg",
+                "--no-cache",
+            ],
+        );
+        assert_eq!(
+            out_view.exit_code, 0,
+            "R16 M1: type-quantified cross-entity --expose L.all_non_neg must separate non_neg and yield Established (exit 0): {}",
+            out_view.stdout
+        );
+        assert_eq!(parse_env(&out_view)?.verdict, Verdict::Established);
+    }
+
+    // --- R16 Minor 2: `--from-diff` なしで optional 不変条件のみのモジュールは Undetermined (exit 2) ---
+    {
+        let ws = TempWs::new("r16_minor2_optional_only_module_test_cases")?;
+        ws.write("src/opt.rs", "pub struct Boxed;\n")?;
+        ws.setup_ws(
+            r#"
+schema S version 1 {
+  entity Boxed "b" { x: Z "x"; }
+}
+"#,
+            r#"
+law OptOnly using S {
+  invariant optional opt_pos(b: Boxed) { b.x >= 0 }
+}
+"#,
+            r#"
+archmap M using S {
+  origin src observed via static_analysis @ "src/opt.rs:1-1";
+  snapshot v1 by src {
+    subject b1: Boxed { x = 1; }
+  }
+}
+"#,
+        )?;
+
+        let out = cli(
+            &ws,
+            &[
+                "plan-obs",
+                "--test-cases",
+                "--snapshot",
+                "v1",
+                "--law-module",
+                "OptOnly",
+                "--no-cache",
+            ],
+        );
+        assert_eq!(
+            out.exit_code, 2,
+            "R16 Minor 2: module with only optional invariants (0 targets without --from-diff) must return Undetermined (exit 2): {}",
+            out.stdout
+        );
+        assert_eq!(parse_env(&out)?.verdict, Verdict::Undetermined);
+    }
+
+    Ok(())
+}
