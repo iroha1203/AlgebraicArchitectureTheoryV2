@@ -50,6 +50,7 @@
     {
       "action": "ask_human",
       "gate": "review_constraints_or_scope",
+      "options": ["review_constraints", "expand_allow_scope"],
       "reason": "整数制約を見直すか、許容変更に手数料調整フィールドを追加する判断が必要です"
     }
   ],
@@ -83,7 +84,7 @@
   * `"error"` ↔ `70`
   * `"interrupted"` ↔ `124`（`interrupt_kind: "timeout"`） / `130`（`interrupt_kind: "SIGINT"`） / `143`（`interrupt_kind: "SIGTERM"`）
 * `interrupt_kind`: `verdict == "interrupted"` のときのみ `"timeout"` | `"SIGINT"` | `"SIGTERM"`、それ以外は `null`。
-* **`null` 許容欄**: 非計算コマンド（`init` / `fmt` / `lock` / `version` / `help`）および計算開始前の失敗（`usage` / `invalid` / `unsupported` / `error`、ならびに IR 構築段階の固定資源上限超過による `undetermined` / `resource_limit_exceeded`）では、`handle`・`evidence_ref`・`proof_scope` は `null` とする。ただし保存済み計算ハンドルの照会コマンドである `archsig show <handle>[#<idx>]` および `archsig explain <handle>` は、参照元ハンドルの `handle`・`evidence_ref`・`proof_scope` を保持して返す（`explain` は `verdict: "established"` で根拠 4 要素を返す）。計算コマンドが正常に実行・中断した場合はこれらを非 `null` で返す。
+* **`null` 許容欄**: 非計算コマンド（`init` / `fmt` / `lock` / `record` / `status` / `version` / `help`）および計算開始前の失敗（`usage` / `invalid` / `unsupported` / `error`、ならびに IR 構築段階の固定資源上限超過による `undetermined` / `resource_limit_exceeded`）では、`handle`・`evidence_ref`・`proof_scope` は `null` とする。ただし保存済み計算ハンドルの照会コマンドである `archsig show <handle>[#<idx>]` および `archsig explain <handle>` は、参照元ハンドルの `handle`・`evidence_ref`・`proof_scope` を保持して返す（`explain` は `verdict: "established"` で根拠 4 要素を返す）。計算コマンドが正常に実行・中断した場合はこれらを非 `null` で返す。
 
 ### 2.2 型付きハンドル（`handle`）と候補参照
 * すべての計算コマンド（`verify` / `solve` / `compose` / `triage` / `plan-obs` / `diff` / `tla`）は、入力 IR の canonical digest とコマンド指定から決定論的なハンドル ID（`h_<cmd3>_<short_hex>`）を発行し、`.archsig/store/<handle>.json` に保存する。
@@ -98,7 +99,7 @@
 | `id` | `String` | 応答内一意の識別子（`f_01`, ...） |
 | `kind` | enum | `"violation"` \| `"counterexample"` \| `"obstruction"` \| `"conflict"` \| `"missing"` \| `"candidate_solution"` \| `"migration_step"` \| `"visibility_gap"` \| `"regression"` \| `"realization"` \| `"undetermined_reason"` |
 | `severity` | enum | `"blocking"` \| `"warning"` \| `"info"` |
-| `code` | `String` | 機械判定用コード（`FindingCode` 網羅定義: 26 種の `UndeterminedCode` ＋ 96 種のドメイン／保守系コード。例: `invariant_violated`, `unobserved_dependency`, `empty_interpretation_fiber`, `integer_prime_power_unsolvable`, `false_match_counterexample`, `conflict_set` 等。なお `triage` の `high_llm_candidate` は `conflict_set` / `support_candidate` / `insufficient_candidates` の `detail.priority` 値として表現する） |
+| `code` | `String` | 機械判定用コード（`FindingCode` 網羅定義: 26 種の `UndeterminedCode` ＋ 103 種のドメイン／保守系コード。例: `invariant_violated`, `unobserved_dependency`, `empty_interpretation_fiber`, `integer_prime_power_unsolvable`, `false_match_counterexample`, `conflict_set` 等。なお `triage` の `high_llm_candidate` は `conflict_set` / `support_candidate` / `insufficient_candidates` の `detail.priority` 値として表現する） |
 | `title` | `String` | 平易な 1 行見出し（独自造語禁止・[公開用語集](../archsig_terminology.md)準拠） |
 | `detail` | `Object` | 種別固有の厳密値（必ず `WireJson::Obj` とし、全種別共通で機械検証される） |
 | `locations[]` | `Location[]` | 関連する全実コード位置。**`--root` が有効なすべてのコマンドで 1-based `line_start`/`line_end`、`origin_id`、`origin_mode`、`origin_kind` を自動付与する** |

@@ -189,4 +189,4 @@ Rather than simply extending verification techniques, ArchSig and SHIGURE aim to
 - [README (English)](README.md) — Core capabilities, installation, and a quick demo
 - [User Manual Chapter 1: Overview & Core Concepts](manual/en/01-overview.md) — Unified DSL, three-valued verdicts, six core terms, and scope boundaries
 - [User Manual Chapter 2: Quickstart](manual/en/02-quickstart.md) — Getting started with the bundled SKILLs and CLI
-- [User Manual Chapter 5: Practical Use Cases](manual/en/05-use-cases.md) — Nine concrete playbooks including multi-PR merge checks, conflict triage, and TLA+ bridging
+- [User Manual Chapter 5: Practical Use Cases](manual/en/05-use-cases.md) — Eleven concrete playbooks including multi-PR merge checks, conflict triage, and TLA+ bridging

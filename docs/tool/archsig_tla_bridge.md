@@ -44,7 +44,7 @@ archsig tla export \
 
 - **対応式**: `Bool` / `Z` / 引数なし `data` コンストラクタリテラル / `none` / `some(e)`、`(expr : Type)` の明示注釈、エンティティ仮引数の直接フィールド参照（`x.field`）、`operation` パラメータ参照、非再帰 `view` 関数呼出し（複数エンティティ引数含む静的展開）、単項 `not`/`-`、二項 `implies`/`or`/`and`/`==`/`!=`/`<`/`<=`/`>`/`>=`/`+`/`-`/`*`、ユークリッド剰余 `rem(e, m)`（→ `(e) % m`）、局所束縛 `let x = e in b`（→ `LET x == e IN b`）、条件式 `if c then t else e`、順序付きパターンマッチ `match e { ... }`（→ 先行アーム否定合接付き `CASE ... [] OTHER -> ...` で先頭優先意味論を保存）。既定のデッドロック検査設定は `--check-deadlock true`（`CHECK_DEADLOCK TRUE`）であり、明示無効化には `--no-check-deadlock` または `--check-deadlock false` を用いる（併用時は exit `64`）。
 - **明示拒否（exit `69`）**: `forall`/`exists`、再帰的・非対応引数付きの `view` 呼出し、`in`、`owned`、`sum`/`count`、引数付き `data` コンストラクタ、`Tuple`/`List`/`Set`/`Map`/`Ref`/`Owned`/`Q`/`Fp`/`Text`/`Option<Q>`/`Option<Option<T>>` 等の未対応型・未対応構文。
-- **原子的公開と symlink 保護**: `.tla`・`.cfg`・`tla-mapping.json` は一時ディレクトリへ書き出して `fsync`（`--no-fsync` 未指定時）した後に原子的に公開する。既存 `--out` への `--overwrite` なし指定および symlink 上書きは exit `64` で拒否する。
+- **原子的公開と symlink 保護**: `.tla`・`.cfg`・`tla-mapping.json` は一時ディレクトリへ書き出して `fsync`（`--no-fsync` 未指定時）した後に原子的に公開する。既存 `--out` への `--overwrite` なし指定は exit `64`、symlink 上書きは exit `65`（`symlink_rejected`）で拒否する。
 
 ### 2.3 対応表フォーマット（`archsig.tla-mapping/1`）
 

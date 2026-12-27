@@ -330,6 +330,10 @@ archmap Merge3Map using Merge3 {
         },
     );
     assert_eq!(env_tri.verdict, Verdict::Refuted);
+    assert!(
+        !env_tri.findings.is_empty(),
+        "3-PR triple_lift refuted must emit at least one structured finding: {env_tri:?}"
+    );
 
     let sch_z = r#"
 schema MergeZ version 1 {

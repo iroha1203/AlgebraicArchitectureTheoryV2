@@ -615,6 +615,8 @@ fn compile_and_run_verify_with_jobs_inner(
     let mut violation_findings: Vec<(String, Finding)> = Vec::new();
     let mut violation_totals_by_inv: BTreeMap<String, (usize, usize, bool)> = BTreeMap::new();
     let mut non_missing_undet_findings = Vec::new();
+    let mut coexisting_missing_slots: std::collections::BTreeSet<archsig_eval::SlotKey> =
+        std::collections::BTreeSet::new();
     let mut has_missing = false;
     let mut checked_total = 0usize;
     let mut not_applicable_total = 0usize;
@@ -712,8 +714,10 @@ fn compile_and_run_verify_with_jobs_inner(
                 violations,
                 total_violations,
                 truncated,
+                missing_slots,
                 ..
             } => {
+                coexisting_missing_slots.extend(missing_slots.iter().cloned());
                 violation_totals_by_inv.insert(
                     out.qname.clone(),
                     (violations.len(), *total_violations, *truncated),
@@ -770,6 +774,7 @@ fn compile_and_run_verify_with_jobs_inner(
                     || !missing_slots.is_empty()
                 {
                     has_missing = true;
+                    coexisting_missing_slots.extend(missing_slots.iter().cloned());
                 } else {
                     let detail_doc = if let Some(info) = limit_info {
                         archsig_ir::finding_detail::undetermined_detail_with_extras(
@@ -913,7 +918,7 @@ fn compile_and_run_verify_with_jobs_inner(
                 }
             }
             crate::verify::open_domain::OpenDomainRefutationFilter::Preserved {
-                findings: preserved_findings,
+                findings: mut preserved_findings,
                 report: ref_report,
             } => {
                 let mut certificates = BTreeMap::new();
@@ -997,6 +1002,44 @@ fn compile_and_run_verify_with_jobs_inner(
                         total_violations_sum, preserved_findings[0].title
                     )
                 };
+                let (mslots, next_actions) = if coexisting_missing_slots.is_empty() {
+                    (Vec::new(), Vec::new())
+                } else {
+                    let mslots = crate::shigure_bridge::slot_keys_to_missing_slots(
+                        ctx.ir,
+                        &snap_id,
+                        &coexisting_missing_slots,
+                    );
+                    let slot_strs: Vec<String> = mslots
+                        .iter()
+                        .map(|m| format!("{}.{}", m.subject, m.field))
+                        .collect();
+                    let detail_msg = format!(
+                        "{} unobserved slot(s) also detected alongside concrete violation(s) on snapshot `{snap_id}`",
+                        mslots.len()
+                    );
+                    preserved_findings.push(Finding {
+                        id: "f_coexisting_unobserved".to_owned(),
+                        kind: FindingKind::UndeterminedReason,
+                        severity: Severity::Warning,
+                        code: FindingCode::Undetermined(
+                            archsig_ir::UndeterminedCode::UnobservedDependency,
+                        ),
+                        title: detail_msg.clone(),
+                        detail: archsig_ir::finding_detail::unobserved_dependency_detail(
+                            detail_msg,
+                            slot_strs,
+                            &[("snapshot", WireJson::Str(snap_id.clone()))],
+                        ),
+                        locations: Vec::new(),
+                    });
+                    let acts = vec![archsig_ir::NextAction::RunCommand {
+                        command: format!("archsig plan-obs --snapshot {snap_id}"),
+                        reason: "plan minimal observations for unobserved slots detected alongside refutation"
+                            .to_owned(),
+                    }];
+                    (mslots, acts)
+                };
                 return finalize_compute_outcome(
                     ctx,
                     eff_cache_key,
@@ -1008,8 +1051,8 @@ fn compile_and_run_verify_with_jobs_inner(
                         summary,
                         findings: preserved_findings,
                         candidates: Vec::new(),
-                        missing_slots: Vec::new(),
-                        next_actions: Vec::new(),
+                        missing_slots: mslots,
+                        next_actions,
                         scope_kind: ProofScopeKind::ExactAlgebraicModel,
                         backends_used,
                         applicability_satisfied: true,

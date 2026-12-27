@@ -55,10 +55,10 @@ Pick the command chain matching the user's design question (never select interna
   ```sh
   "$cli" solve --workspace "$ws/archsig.workspace" --change <Law.chg> --snapshot <snap> --optimize scope,cost
   ```
-- **Future-requirement resilience & alternative law comparison**:
+- **Future-requirement resilience & alternative law comparison** (`--future-req` takes a qualified `invariant` name with an extra scalar parameter):
   ```sh
   "$cli" solve --workspace "$ws/archsig.workspace" --change <Law.chg> --snapshot <snap> \
-    --future-req <Law.future> [--req-dir k=v] [--compare-law <AltLaw>]
+    --future-req <Law.future_invariant> [--req-dir k=v] [--compare-law <AltLaw>]
   ```
 - **Diagnose infeasibility or why a specific proposal fails**:
   ```sh

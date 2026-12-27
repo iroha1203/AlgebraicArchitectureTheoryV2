@@ -661,6 +661,37 @@ pub fn run_merge_triple_lift_with_preloaded(
     } else {
         Vec::new()
     };
+    let mut findings = Vec::new();
+    if matches!(
+        sh_out.verdict,
+        archsig_shigure::ir::result::Verdict::Refuted
+    ) {
+        findings.push(archsig_ir::Finding {
+            id: "compose.triple_lift.refuted".to_owned(),
+            kind: archsig_ir::FindingKind::Obstruction,
+            severity: archsig_ir::Severity::Blocking,
+            code: archsig_ir::FindingCode::Domain(archsig_ir::DomainFindingCode::MergeSlotConflict),
+            title: format!(
+                "triple_lift merge across {} PR handle(s) has no consistent joint lift",
+                handles.len()
+            ),
+            detail: WireJson::obj([
+                (
+                    "detail",
+                    WireJson::Str(format!(
+                        "triple_lift obstruction on snapshot `{snap_id}` across {} handle(s)",
+                        handles.len()
+                    )),
+                ),
+                ("snapshot", WireJson::Str(snap_id.clone())),
+                (
+                    "handles",
+                    WireJson::Arr(handles.iter().cloned().map(WireJson::Str).collect()),
+                ),
+            ]),
+            locations: Vec::new(),
+        });
+    }
     handle_compose_shigure_outcome(
         ctx,
         ShigureComposeArgs {
@@ -670,7 +701,7 @@ pub fn run_merge_triple_lift_with_preloaded(
             scope_kind: ProofScopeKind::ExactAlgebraicModel,
             summary,
             candidates: cands,
-            findings: Vec::new(),
+            findings,
             next_actions: Vec::new(),
             extra_certs: BTreeMap::new(),
             inputs_doc,

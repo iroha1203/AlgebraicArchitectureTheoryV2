@@ -38,6 +38,26 @@ pub(crate) fn read_rel_bounded_opt_no_symlink(
     read_bounded_opt_no_symlink(&full, max_bytes)
 }
 
+/// 相対パスを読み込む。ファイル不在（`NotFound`）のみ `Ok(None)` を返し、
+/// 非 UTF-8・symlink・サイズ超過・通常ファイル以外・その他 I/O エラーは `Err` として伝播する。
+pub(crate) fn read_rel_bounded_opt_no_symlink_opt(
+    base: &Path,
+    rel: &str,
+    max_bytes: Option<u64>,
+) -> LangResult<Option<String>> {
+    let full = resolve_rel_path(base, rel)?;
+    reject_symlink_rel(base, rel)?;
+    let res = match max_bytes {
+        Some(limit) => cfs::read_no_symlink_bounded(&full, limit),
+        None => cfs::read_no_symlink(&full),
+    };
+    match res {
+        Ok(text) => Ok(Some(text)),
+        Err(e) if e.kind == cfs::FsErrorKind::NotFound => Ok(None),
+        Err(e) => Err(fs_err_to_lang(e)),
+    }
+}
+
 pub(crate) fn write_atomic_no_symlink_opts(
     path: &Path,
     bytes: &[u8],

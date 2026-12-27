@@ -100,6 +100,7 @@ archmap DiffMap using DiffSch {
     let report = LockCheckReport {
         lock_present: true,
         schema_mismatches: Vec::new(),
+        source_metadata_mismatches: Vec::new(),
         anchors: vec![
             AnchorCheckEntry {
                 origin_id: "o_led".to_owned(),
@@ -737,6 +738,7 @@ fn lock_report_impact_includes_line_shifted_and_isolates_line_ranges() {
     let report = LockCheckReport {
         lock_present: true,
         schema_mismatches: Vec::new(),
+        source_metadata_mismatches: Vec::new(),
         anchors: vec![
             AnchorCheckEntry {
                 origin_id: "o1".to_owned(),

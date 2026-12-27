@@ -444,3 +444,182 @@ fn record_updates_bytes_digest_on_second_anchor_handles_remove_and_propagates_li
     .expect_err("record with 8-byte cap must fail");
     assert_eq!(rec_err.code, "input_too_large");
 }
+
+#[test]
+fn issue8530_lock_tampering_drifted_record_non_utf8_and_human_summary() {
+    let td = TempDir::new("issue8530_lock");
+    td.write("src/app.rs", "fn a() {}\nfn b() {}\nfn c() {}\n");
+    td.write(
+        "archsig.workspace",
+        "workspace W {\n  root \".\";\n  schemas [\"s.atoms\"];\n  laws [\"l.law\"];\n  maps [\"m.archmap\"];\n}\n",
+    );
+    td.write(
+        "s.atoms",
+        "schema S version 1 {\n  entity Item \"item\" { v: Z \"v\"; }\n}\n",
+    );
+    td.write(
+        "l.law",
+        "law L using S {\n  invariant required pos(x: Item) { x.v >= 0 }\n}\n",
+    );
+    td.write(
+        "m.archmap",
+        "archmap M using S {\n  origin o1 observed via static_analysis @ \"src/app.rs:2-3\";\n  snapshot v1 by o1 {\n    subject i1: Item { v = 1; }\n  }\n}\n",
+    );
+    let ws_path = td.path.join("archsig.workspace");
+    update_lock_safe(&ws_path).expect("initial lock");
+
+    let orig_lock = fs::read_to_string(td.path.join("archsig.lock")).unwrap();
+
+    // 1a. byte_span 改ざん検知
+    let tampered_span = orig_lock.replace("byte_span 10..29", "byte_span 0..5");
+    assert_ne!(tampered_span, orig_lock);
+    td.write("archsig.lock", &tampered_span);
+    let b_span = load_workspace(&ws_path).unwrap();
+    let rep_span = check_lock(&ws_path, &b_span).unwrap();
+    assert!(!rep_span.is_all_fresh());
+    assert_eq!(
+        verify_locked_report(&rep_span).unwrap_err().code,
+        "lock_stale"
+    );
+
+    // 1b. ファイル単位 digest 改ざん検知
+    let fake_digest = format!("sha256:{}", "0".repeat(64));
+    let digest_pos = orig_lock.find("source \"src/app.rs\"").unwrap();
+    let d_start = orig_lock[digest_pos..].find("digest \"").unwrap() + digest_pos + 8;
+    let d_end = orig_lock[d_start..].find('"').unwrap() + d_start;
+    let mut tampered_digest = orig_lock.clone();
+    tampered_digest.replace_range(d_start..d_end, &fake_digest);
+    td.write("archsig.lock", &tampered_digest);
+    let b_dig = load_workspace(&ws_path).unwrap();
+    let rep_dig = check_lock(&ws_path, &b_dig).unwrap();
+    assert!(!rep_dig.is_all_fresh());
+    assert_eq!(
+        verify_locked_report(&rep_dig).unwrap_err().code,
+        "lock_stale"
+    );
+
+    // 1c. ファイル単位 bytes 改ざん検知
+    let tampered_bytes = orig_lock.replace("bytes 30;", "bytes 999999;");
+    assert_ne!(tampered_bytes, orig_lock);
+    td.write("archsig.lock", &tampered_bytes);
+    let b_bytes = load_workspace(&ws_path).unwrap();
+    let rep_bytes = check_lock(&ws_path, &b_bytes).unwrap();
+    assert!(!rep_bytes.is_all_fresh());
+    assert_eq!(
+        verify_locked_report(&rep_bytes).unwrap_err().code,
+        "lock_stale"
+    );
+
+    // 元に戻して 2. line_shifted ファイルへの record 追記 + relocate -> fresh
+    td.write("archsig.lock", &orig_lock);
+    td.write("src/app.rs", "// header\nfn a() {}\nfn b() {}\nfn c() {}\n");
+
+    // 4. line_shifted に対する verify_locked_report に Rust Debug 構造体表記が出ないこと
+    let b_shift = load_workspace(&ws_path).unwrap();
+    let mut cache_fast = SourceFileCache::default();
+    let rep_fast = check_lock_with_root_opts(
+        &td.path,
+        &b_shift,
+        LockCheckMode::FastFreshness,
+        &mut cache_fast,
+    )
+    .unwrap();
+    let fast_err = verify_locked_report(&rep_fast).unwrap_err();
+    assert_eq!(fast_err.code, "lock_stale");
+    assert!(
+        !fast_err.message.contains("StaleContent {"),
+        "msg={}",
+        fast_err.message
+    );
+    assert!(
+        !fast_err.message.contains("LineShifted {"),
+        "msg={}",
+        fast_err.message
+    );
+
+    // 2. line_shifted な既存アンカーを持つファイルへ新規アンカー src/app.rs:1-1 を record
+    let sp = Span::new(0, 0, 0);
+    let ty_sf = SourceFile::new(0, "<t>".to_owned(), "Item".to_owned());
+    let ty_lex = lex_source(&ty_sf).unwrap();
+    let item_ty: TypeRef = parse_type_ref(&mut Parser::new(
+        &ty_sf,
+        &ty_lex.tokens,
+        &ty_lex.doc_comments,
+    ))
+    .unwrap();
+    let anc_new = archsig_lang::parser::parse_source_anchor_fragment("src/app.rs:1-1").unwrap();
+    let rec_out = record_batch_opts(
+        &ws_path,
+        "m.archmap",
+        RecordBatchRequest {
+            module_name: None,
+            new_origin: Some(archsig_lang::ast::archmap::OriginDecl {
+                doc_comments: Vec::new(),
+                id: "o_new".to_owned(),
+                mode: OriginMode::Observed,
+                kind: OriginKind::StaticAnalysis,
+                anchor: Some(anc_new),
+                note: None,
+                span: sp,
+            }),
+            reuse_origin_if_identical: true,
+            actions: vec![RecordAction::UpsertSubject {
+                snapshot_id: "v1".to_owned(),
+                subject: SubjectDecl {
+                    doc_comments: Vec::new(),
+                    id: "i2".to_owned(),
+                    ty: item_ty,
+                    owned_by: None,
+                    by_origin: Some("o_new".to_owned()),
+                    anchor: None,
+                    assigns: vec![archsig_lang::ast::archmap::FieldAssign {
+                        field: "v".to_owned(),
+                        value: ValueExpr {
+                            kind: ValueExprKind::Int(2.into()),
+                            span: sp,
+                        },
+                        by_origin: None,
+                        anchor: None,
+                        span: sp,
+                    }],
+                    span: sp,
+                },
+            }],
+            max_file_bytes: None,
+        },
+        None,
+        true,
+    )
+    .expect("record on line_shifted file must succeed");
+    assert!(!rec_out.warnings.is_empty());
+
+    // 新規アンカー 1-1 は lock に追記済みで、既存アンカー 2-3 は relocate で追従し、その後 lock --check が fresh
+    let reloc = relocate_lock(&ws_path).expect("relocate after record");
+    assert_eq!(reloc.relocated.len(), 1);
+    assert!(reloc.skipped.is_empty());
+    let b_after = load_workspace(&ws_path).unwrap();
+    let rep_after = check_lock(&ws_path, &b_after).unwrap();
+    assert!(rep_after.is_all_fresh(), "rep_after={rep_after:?}");
+
+    // 3. 非 UTF-8 ソースファイルに対する初回 archsig lock が invalid_source_file (exit 65) を返す
+    let td_bin = TempDir::new("issue8530_non_utf8");
+    fs::create_dir_all(td_bin.path.join("src")).unwrap();
+    fs::write(td_bin.path.join("src/bin.rs"), b"line1\n\xff\xfe\n").unwrap();
+    td_bin.write(
+        "archsig.workspace",
+        "workspace W {\n  root \".\";\n  schemas [\"s.atoms\"];\n  laws [\"l.law\"];\n  maps [\"m.archmap\"];\n}\n",
+    );
+    td_bin.write(
+        "s.atoms",
+        "schema S version 1 {\n  entity Item \"item\" { v: Z \"v\"; }\n}\n",
+    );
+    td_bin.write("l.law", "law L using S {}\n");
+    td_bin.write(
+        "m.archmap",
+        "archmap M using S {\n  origin o1 observed via static_analysis @ \"src/bin.rs:1-1\";\n  snapshot v1 by o1 { subject i1: Item { v = 1; } }\n}\n",
+    );
+    let err = update_lock_safe(&td_bin.path.join("archsig.workspace"))
+        .expect_err("non-UTF-8 source must fail initial lock");
+    assert_eq!(err.exit, LangExitKind::Invalid);
+    assert_eq!(err.code, "invalid_source_file");
+}

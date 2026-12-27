@@ -1,6 +1,6 @@
 # Schema DSL 仕様（`.atoms`）と共通字句・型システム
 
-本書は、ArchSig v0.6.0 の全入力 DSL（`archsig.workspace` / `*.atoms` / `*.law` / `*.archmap`）に共通する字句規則・型システム・正規書式規約、および共通語彙を定める **Schema DSL（`*.atoms`）** の完全な構文・意味・静的検査規則を規定する。
+本書は、ArchSig v0.6.x（現行 v0.6.1、仕様識別子 `archsig/0.6.0`）の全入力 DSL（`archsig.workspace` / `*.atoms` / `*.law` / `*.archmap`）に共通する字句規則・型システム・正規書式規約、および共通語彙を定める **Schema DSL（`*.atoms`）** の完全な構文・意味・静的検査規則を規定する。
 
 旧版の JSON 形式（`archsig.atom-definition/1`）は完全に廃止する。
 

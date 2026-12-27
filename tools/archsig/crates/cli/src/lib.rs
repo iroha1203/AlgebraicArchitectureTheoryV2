@@ -1,4 +1,4 @@
-//! `archsig-cli`: ArchSig v0.6.0 統一 CLI ライブラリ（全 16 コマンド・出力封筒・排他制御・並列実行・協調中断）。
+//! `archsig-cli`: ArchSig v0.6.1 統一 CLI ライブラリ（全 16 コマンド・出力封筒・排他制御・並列実行・協調中断）。
 
 pub mod args;
 mod cmd_compute;

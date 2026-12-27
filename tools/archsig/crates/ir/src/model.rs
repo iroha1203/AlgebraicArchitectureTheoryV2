@@ -736,6 +736,16 @@ impl UnifiedIr {
         archsig_common::canonical::sha256_digest(payload.to_canonical_json_line().as_bytes())
     }
 
+    /// 指定スナップショット単体の正規 SHA-256 ダイジェストを算出する。
+    pub fn snapshot_model_digest(&self, snapshot_id: &str) -> String {
+        crate::ir_digest::compute_snapshot_model_digest(self, snapshot_id)
+    }
+
+    /// 指定 Law モジュール・宣言集合の正規 SHA-256 ダイジェストを算出する。
+    pub fn law_model_digest(&self, law_module: &str, decl_qnames: &[&str]) -> String {
+        crate::ir_digest::compute_law_model_digest(self, law_module, decl_qnames)
+    }
+
     pub fn collect_missing_slots(&self) -> Vec<crate::envelope::MissingSlot> {
         let mut missing_slots = Vec::new();
         for snap in self.object_model.snapshots.values() {

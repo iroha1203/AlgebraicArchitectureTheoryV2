@@ -2,7 +2,7 @@
 
 use crate::check::resolve_rel_path;
 use crate::error::LangResult;
-use crate::fs_io::read_rel_bounded_opt_no_symlink;
+use crate::fs_io::{read_rel_bounded_opt_no_symlink, read_rel_bounded_opt_no_symlink_opt};
 use crate::span::SourceFile;
 use archsig_common::canonical::sha256_digest;
 use std::collections::HashMap;
@@ -23,7 +23,7 @@ pub struct CachedSourceFile {
 #[derive(Clone, Debug)]
 enum CachedEntry {
     Loaded(CachedSourceFile),
-    /// 欠損・非 UTF-8 等の非致命的読込失敗（`symlink_forbidden` はキャッシュせず即時 `Err`）。
+    /// ファイル不在（`NotFound` のみキャッシュし、非 UTF-8・`symlink_forbidden`・`input_too_large` 等は即時 `Err`）。
     MissingFile,
 }
 
@@ -59,7 +59,7 @@ impl SourceFileCache {
         }
     }
 
-    /// 相対パスを読み込む（欠損時は `Ok(None)`、symlink やルート外エスケープは `Err`）。
+    /// 相対パスを読み込む（不在時は `Ok(None)`、非 UTF-8・symlink・サイズ超過・ルート外エスケープは `Err`）。
     pub fn get_or_load_opt(
         &mut self,
         root_dir: &Path,
@@ -73,8 +73,8 @@ impl SourceFileCache {
                 CachedEntry::MissingFile => Ok(None),
             };
         }
-        match read_rel_bounded_opt_no_symlink(root_dir, rel_path, self.max_file_bytes) {
-            Ok(text) => {
+        match read_rel_bounded_opt_no_symlink_opt(root_dir, rel_path, self.max_file_bytes)? {
+            Some(text) => {
                 let bytes = text.as_bytes();
                 let file_digest = sha256_digest(bytes);
                 let file_bytes = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
@@ -88,8 +88,7 @@ impl SourceFileCache {
                     .insert(rel_path.to_owned(), CachedEntry::Loaded(loaded.clone()));
                 Ok(Some(loaded))
             }
-            Err(e) if e.code == "symlink_forbidden" || e.code == "input_too_large" => Err(e),
-            Err(_) => {
+            None => {
                 self.entries
                     .insert(rel_path.to_owned(), CachedEntry::MissingFile);
                 Ok(None)

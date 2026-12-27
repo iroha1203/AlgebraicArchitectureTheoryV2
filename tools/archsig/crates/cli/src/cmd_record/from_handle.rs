@@ -74,8 +74,11 @@ pub(super) fn run_record_from_handle(
     let (ws_path, ws_dir, map_rel_path, root_ov) = resolve_record_workspace(global, cwd)?;
 
     // 2. ワークスペース IR とハンドルを陳腐化検査つきでロード
+    // `--map` は記録先指定であり、`map_overrides` として CWD 基準読込するとワークスペース外 CWD から失敗するため除外する。
+    let mut load_global = global.clone();
+    load_global.maps.clear();
     let mut ctx_loaded =
-        load_workspace_context_with_mode(global, cwd, stderr, LockCheckMode::FastFreshness)?;
+        load_workspace_context_with_mode(&load_global, cwd, stderr, LockCheckMode::FastFreshness)?;
     if let Err(sig) = control.checkpoint(Checkpoint::Work) {
         return Ok((crate::interrupted_envelope("record", sig), None, true));
     }
