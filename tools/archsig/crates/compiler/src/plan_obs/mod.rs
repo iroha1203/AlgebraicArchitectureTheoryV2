@@ -4,12 +4,15 @@ pub(crate) mod coverage;
 pub(crate) mod fibers;
 pub(crate) mod goal;
 pub(crate) mod hankel;
+pub(crate) mod hankel_handle;
 pub(crate) mod hankel_law;
+pub(crate) mod hankel_test_cases;
 pub(crate) mod interp;
 pub(crate) mod interp_candidates;
 pub(crate) mod interp_lower;
 pub(crate) mod interp_scheme;
 pub(crate) mod observe;
+pub(crate) mod op_graph;
 pub(crate) mod spectral_monodromy;
 pub(crate) mod test_cases;
 
@@ -17,6 +20,7 @@ use crate::plan_obs::coverage::run_plan_obs_coverage;
 use crate::plan_obs::fibers::run_plan_obs_check_fibers;
 use crate::plan_obs::hankel::run_plan_obs_hankel;
 use crate::plan_obs::interp::run_plan_obs_interpretation;
+use crate::plan_obs::op_graph::run_plan_obs_op_graph;
 use crate::plan_obs::test_cases::run_plan_obs_test_cases;
 use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, EvalErrorHandleArgs, eval_err_to_ir, finalize_compute_outcome,
@@ -42,6 +46,7 @@ pub enum PlanObsMode {
     CheckFibers,
     TestCases,
     Coverage,
+    OpGraph,
 }
 
 impl PlanObsMode {
@@ -54,6 +59,7 @@ impl PlanObsMode {
             Self::CheckFibers => "check_fibers",
             Self::TestCases => "test_cases",
             Self::Coverage => "coverage",
+            Self::OpGraph => "op_graph",
         }
     }
 }
@@ -116,6 +122,7 @@ pub struct PlanObsRequest {
     pub law_module: Option<String>,
     pub from_diff: Option<String>,
     pub from_tla: Option<String>,
+    pub on_handle: Option<String>,
 }
 
 impl PlanObsRequest {
@@ -198,6 +205,9 @@ impl PlanObsRequest {
         if let Some(ft) = &self.from_tla {
             pairs.push(("from_tla", WireJson::Str(ft.clone())));
         }
+        if let Some(oh) = &self.on_handle {
+            pairs.push(("on_handle", WireJson::Str(oh.clone())));
+        }
         WireJson::obj(pairs).to_canonical_json_line()
     }
 }
@@ -268,9 +278,11 @@ fn compile_and_run_plan_obs_inner(
         | PlanObsMode::Interpretation
         | PlanObsMode::FromTrace
         | PlanObsMode::TestCases
-        | PlanObsMode::Coverage => req.snapshot.clone(),
+        | PlanObsMode::Coverage
+        | PlanObsMode::OpGraph => req.snapshot.clone(),
     };
 
+    let mut preloaded_realization = None;
     let preloaded_handle = match req.mode {
         PlanObsMode::FromHandle => {
             let raw_handle = req.from_handle.as_deref().ok_or_else(|| {
@@ -322,7 +334,7 @@ fn compile_and_run_plan_obs_inner(
             None
         }
         PlanObsMode::TestCases => {
-            // キャッシュ照会より前に先行ハンドル（`--from-diff` / `--from-tla`）の陳腐化検査を必ず通過させる
+            // キャッシュ照会より前に先行ハンドル（`--from-diff` / `--from-tla` / `--on`）の陳腐化検査を必ず通過させる
             if let Some(raw_h) = req.from_diff.as_deref().or(req.from_tla.as_deref()) {
                 let sd = ctx.state_dir.ok_or_else(|| {
                     IrError::usage(
@@ -333,7 +345,24 @@ fn compile_and_run_plan_obs_inner(
                 let href = HandleRef::parse(raw_h)?;
                 let _ = load_handle_checked(sd, &href, &ctx.ir.ir_digest)?;
             }
-            None
+            if let Some(raw_on) = req.on_handle.as_deref() {
+                let sd = ctx.state_dir.ok_or_else(|| {
+                    IrError::usage(
+                        "missing_state_dir",
+                        "`plan-obs --test-cases --on` requires a state directory",
+                    )
+                })?;
+                let (href, loaded, mr_opt) =
+                    archsig_ir::load_minimal_realization_opt(sd, raw_on, &ctx.ir.ir_digest)?;
+                if let Some(mr) = mr_opt {
+                    preloaded_realization = Some((href.handle.clone(), mr));
+                    None
+                } else {
+                    Some((href, loaded))
+                }
+            } else {
+                None
+            }
         }
         PlanObsMode::Coverage => {
             if let Some(interp_id) = req.interpretation.as_deref()
@@ -350,7 +379,7 @@ fn compile_and_run_plan_obs_inner(
             }
             None
         }
-        PlanObsMode::Needed | PlanObsMode::CheckFibers => None,
+        PlanObsMode::Needed | PlanObsMode::CheckFibers | PlanObsMode::OpGraph => None,
     };
 
     let canonical_args = req.canonical_args(resolved_snap.as_deref());
@@ -387,8 +416,39 @@ fn compile_and_run_plan_obs_inner(
             run_plan_obs_interpretation(ctx, req, &cache_key, &canonical_args)
         }
         PlanObsMode::FromTrace => run_plan_obs_hankel(ctx, req, &cache_key, &canonical_args),
-        PlanObsMode::TestCases => run_plan_obs_test_cases(ctx, req, &cache_key, &canonical_args),
+        PlanObsMode::TestCases => {
+            if let Some((hid, mr)) = preloaded_realization {
+                return crate::plan_obs::hankel_test_cases::run_plan_obs_test_cases_on_realization(
+                    ctx,
+                    &mr,
+                    &hid,
+                    req,
+                    &cache_key,
+                    &canonical_args,
+                );
+            }
+            if let Some((href, loaded)) = preloaded_handle {
+                let ov = archsig_ir::extract_overlay_from_handle(&loaded, &href)?;
+                let target_snap = req.snapshot.as_deref().or(ov.snapshot_id.as_deref());
+                let sid = resolve_target_snapshot(ctx.ir, target_snap).map_err(eval_err_to_ir)?;
+                crate::plan_obs::hankel_handle::validate_overlay_for_target_snapshot(
+                    ctx.ir,
+                    &sid,
+                    &ov,
+                    &href.handle,
+                )?;
+                let synth_ir =
+                    crate::plan_obs::hankel_handle::apply_overlay_to_ir(ctx.ir, &sid, &ov);
+                let mut sub_ctx = *ctx;
+                sub_ctx.ir = &synth_ir;
+                let mut sub_req = req.clone();
+                sub_req.snapshot = Some(sid);
+                return run_plan_obs_test_cases(&sub_ctx, &sub_req, &cache_key, &canonical_args);
+            }
+            run_plan_obs_test_cases(ctx, req, &cache_key, &canonical_args)
+        }
         PlanObsMode::Coverage => run_plan_obs_coverage(ctx, req, &cache_key, &canonical_args),
+        PlanObsMode::OpGraph => run_plan_obs_op_graph(ctx, &canonical_args, &cache_key, req),
     }
 }
 

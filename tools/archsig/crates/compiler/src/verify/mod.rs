@@ -31,7 +31,6 @@ use archsig_eval::{
     VerifyEvalOptions, evaluate_invariants_with_limit, evaluate_view, format_ir_value,
     resolve_invariant, resolve_target_snapshot, slot_key_to_ir_type,
 };
-use archsig_ir::store::{HandleRef, load_handle_checked};
 use archsig_ir::{
     BackendKind, EvidenceDoc, Finding, FindingCode, FindingKind, InvariantRole, IrError, IrResult,
     MissingSlot, ProofScopeKind, ResponseEnvelope, Severity, Verdict, WireJson, WireJsonExt,
@@ -301,6 +300,7 @@ fn compile_and_run_verify_with_jobs_inner(
     }
     let req = &eff_req;
 
+    let mut preloaded_realization = None;
     let mut overlay = if let Some(raw_href) = &req.on_handle {
         let Some(sd) = ctx.state_dir else {
             return Err(IrError::usage(
@@ -308,12 +308,47 @@ fn compile_and_run_verify_with_jobs_inner(
                 "`--on <handle>` requires a persistent state directory",
             ));
         };
-        let href = HandleRef::parse(raw_href)?;
-        let loaded = load_handle_checked(sd, &href, &ctx.ir.ir_digest)?;
-        Some(extract_overlay_from_handle(&loaded, &href)?)
+        let (href, loaded, mr_opt) =
+            archsig_ir::load_minimal_realization_opt(sd, raw_href, &ctx.ir.ir_digest)?;
+        if let Some(mr) = mr_opt {
+            if !matches!(req.mode, VerifyMode::SafeScheme { .. }) {
+                return Err(IrError::usage(
+                    "invalid_handle_mode",
+                    format!(
+                        "minimal realization handle `{raw_href}` from `plan-obs --from-trace` requires `--all-words` on `archsig verify`"
+                    ),
+                ));
+            }
+            if req.snapshot.is_some() {
+                return Err(IrError::usage(
+                    "conflicting_flags",
+                    "cannot combine `--snapshot` with a minimal-realization `--on <handle>`",
+                ));
+            }
+            preloaded_realization = Some((href.handle.clone(), mr));
+            None
+        } else {
+            Some(extract_overlay_from_handle(&loaded, &href)?)
+        }
     } else {
         None
     };
+
+    if let Some((hid, mr)) = preloaded_realization {
+        let canon = req.canonical_args(&format!("realization:{}", mr.trace_id));
+        let cache_key = make_cache_key(ctx, "verify", &canon);
+        if let Some(hit) = try_load_cached_compute(ctx, &cache_key)? {
+            return Ok(hit);
+        }
+        return crate::plan_obs::hankel_handle::run_verify_safe_scheme_on_realization(
+            ctx,
+            &mr,
+            &hid,
+            &canon,
+            Some(&cache_key),
+            req,
+        );
+    }
 
     let effective_snap_opt = req
         .snapshot
@@ -322,50 +357,11 @@ fn compile_and_run_verify_with_jobs_inner(
     let snap_id = resolve_target_snapshot(ctx.ir, effective_snap_opt).map_err(eval_err_to_ir)?;
 
     if let Some(ov) = overlay.as_mut() {
-        if let Some(src_sid) = ov.snapshot_id.as_deref()
-            && src_sid != snap_id
-            && let Some(target_snap) = ctx.ir.object_model.snapshots.get(&snap_id)
-        {
-            let src_snap = ctx.ir.object_model.snapshots.get(src_sid);
+        if ov.snapshot_id.as_deref().is_some_and(|s| s != snap_id) {
             let hraw = req.on_handle.as_deref().unwrap_or("");
-            for (subj, field) in ov.override_keys() {
-                let Some(target_subj) = target_snap.subjects.get(subj) else {
-                    return Err(IrError::usage(
-                        "snapshot_mismatch",
-                        format!(
-                            "handle `{hraw}` targets snapshot `{src_sid}` whose subject `{subj}` is absent from target snapshot `{snap_id}`"
-                        ),
-                    ));
-                };
-                if let Some(ss) = src_snap
-                    && let Some(src_subj) = ss.subjects.get(subj)
-                    && src_subj.type_qname != target_subj.type_qname
-                {
-                    return Err(IrError::usage(
-                        "snapshot_mismatch",
-                        format!(
-                            "handle `{hraw}` subject `{subj}` has entity type `{}` in `{src_sid}`, which does not match `{}` in `{snap_id}`",
-                            src_subj.type_qname, target_subj.type_qname
-                        ),
-                    ));
-                }
-                let field_exists = target_subj.fields.contains_key(field)
-                    || ctx
-                        .ir
-                        .object_model
-                        .entities
-                        .get(&target_subj.type_qname)
-                        .is_some_and(|e| e.fields.iter().any(|f| f.name == *field));
-                if !field_exists {
-                    return Err(IrError::usage(
-                        "snapshot_mismatch",
-                        format!(
-                            "handle `{hraw}` overrides `{subj}.{field}`, which does not exist on entity `{}` in snapshot `{snap_id}`",
-                            target_subj.type_qname
-                        ),
-                    ));
-                }
-            }
+            crate::plan_obs::hankel_handle::validate_overlay_for_target_snapshot(
+                ctx.ir, &snap_id, ov, hraw,
+            )?;
         }
         ov.snapshot_id = Some(snap_id.clone());
     }
@@ -378,6 +374,13 @@ fn compile_and_run_verify_with_jobs_inner(
 
     let violation_limit = match &req.mode {
         VerifyMode::SafeScheme { .. } => {
+            if let Some(ov) = overlay.as_ref() {
+                let synth_ir =
+                    crate::plan_obs::hankel_handle::apply_overlay_to_ir(ctx.ir, &snap_id, ov);
+                let mut sub_ctx = *ctx;
+                sub_ctx.ir = &synth_ir;
+                return run_verify_safe_scheme(&sub_ctx, &snap_id, &canon, Some(&cache_key), req);
+            }
             return run_verify_safe_scheme(ctx, &snap_id, &canon, Some(&cache_key), req);
         }
         VerifyMode::ClosedScope { .. } => {

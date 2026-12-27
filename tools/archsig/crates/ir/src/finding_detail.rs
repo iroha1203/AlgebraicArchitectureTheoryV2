@@ -919,6 +919,18 @@ fn validate_domain_finding_detail(
             req_str(obj, "target", code)?;
             req_str(obj, "detail", code)?;
         }
+        DomainFindingCode::OpGraphSeparationDeficit => {
+            req_arr(obj, "global_component", code)?;
+            req_str(obj, "min_added_vertex", code)?;
+            req_str(obj, "detail", code)?;
+        }
+        DomainFindingCode::OpGraphExtensionObstruction => {
+            req_arr(obj, "global_component", code)?;
+            req_arr(obj, "split_local_components", code)?;
+            req_arr(obj, "min_bridge_vertices", code)?;
+            req_arr(obj, "min_bridge_edges", code)?;
+            req_str(obj, "detail", code)?;
+        }
     }
     Ok(())
 }

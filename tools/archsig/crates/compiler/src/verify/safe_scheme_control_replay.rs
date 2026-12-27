@@ -92,6 +92,12 @@ pub(super) fn build_control_outcome(
         reeval_ok = ss.reevaluation.matched;
         reeval_doc = ss.reevaluation.to_json();
         certs.insert("safe_scheme".to_owned(), ss.to_json());
+        let (mem_cert, mem_ok) =
+            crate::verify::safe_scheme::build_uniform_membership_certificate(ss);
+        certs.insert("uniform_word_length_membership".to_owned(), mem_cert);
+        if !mem_ok {
+            reeval_ok = false;
+        }
 
         for st in &ss.initial_state_results {
             if let Some(word) = &st.counterexample_word {
@@ -208,6 +214,11 @@ pub(super) fn build_control_outcome(
             });
         }
         if !reeval_ok {
+            let reason = if !mem_ok {
+                "Theorem 24.3 uniform word-length membership certificate verification failed"
+            } else {
+                "independent forward replay of finite-control counterexample failed verification"
+            };
             return finalize_applicability_undet(
                 ctx,
                 snap_id,
@@ -215,8 +226,7 @@ pub(super) fn build_control_outcome(
                 cache_key,
                 entity_qname,
                 law_module,
-                "independent forward replay of finite-control counterexample failed verification"
-                    .to_owned(),
+                reason.to_owned(),
             );
         }
     }

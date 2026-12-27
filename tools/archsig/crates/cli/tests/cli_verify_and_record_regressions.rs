@@ -105,7 +105,7 @@ fn issue6912_cli_freshness_error_locations_help_mode_flags_show_and_human() -> T
         &["verify", "--dual-probe"][..],
         &["verify", "--entity", "S.Acct"][..],
         &["verify", "--eval", "R.v", "--target", "R.b0"][..],
-        &["verify", "--on", "h_sol_000000000000#0", "--all-words"][..],
+        &["verify", "--on", "h_sol_000000000000#0", "--closed-scope"][..],
         &["solve", "--change", "R.fix_bal", "--req-dir", "d=1"][..],
         &[
             "solve",

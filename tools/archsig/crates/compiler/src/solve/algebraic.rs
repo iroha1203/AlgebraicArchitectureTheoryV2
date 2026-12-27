@@ -217,8 +217,9 @@ fn dispatch_z_domain(dctx: &DomainDispatchCtx<'_>) -> IrResult<(ResponseEnvelope
         outcome,
         CascadeFinalizeCtx {
             eqs_q: &eqs_q,
+            eqs_fp: None,
             z_affine,
-            has_open_conditions: false,
+            has_open_conditions: !invs_z.is_empty(),
             modulus: None,
         },
     )
@@ -532,6 +533,7 @@ fn dispatch_q_domain(dctx: &DomainDispatchCtx<'_>) -> IrResult<(ResponseEnvelope
         outcome,
         CascadeFinalizeCtx {
             eqs_q: &eqs_q,
+            eqs_fp: None,
             z_affine: None,
             has_open_conditions: !invs_q.is_empty(),
             modulus: None,

@@ -2,6 +2,7 @@
 
 mod batch;
 mod batch_parse;
+mod from_handle;
 
 use self::batch_parse::ParsedSetEntry;
 use crate::args::{GlobalOpts, RecordOpts};
@@ -73,6 +74,9 @@ pub(crate) fn run_record(
 
     if opts.batch.is_some() {
         return batch::run_record_batch(opts, global, cwd, control, stderr);
+    }
+    if opts.on.is_some() && opts.interpretation.is_none() && opts.trace.is_none() {
+        return from_handle::run_record_from_handle(opts, global, cwd, control, stderr);
     }
 
     let (ws_path, ws_dir, map_rel_path, root_ov) = resolve_record_workspace(global, cwd)?;

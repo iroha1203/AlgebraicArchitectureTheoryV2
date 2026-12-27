@@ -17,7 +17,6 @@ use archsig_common::control::{Checkpoint, Control};
 use archsig_common::fs as cfs;
 use archsig_ir::error::fs_err_to_ir;
 use archsig_ir::model::{IrInvariant, IrOperation, IrSnapshot, IrValue};
-use archsig_ir::store::{HandleRef, load_handle_checked};
 use archsig_ir::{
     ApplicabilityCheck, EvidenceDoc, InvariantRole, IrError, IrResult, NextAction, OriginMode,
     ProofScopeKind, ResponseEnvelope, SourceFreshness, UnifiedIr, Verdict, WireJson, WireJsonExt,
@@ -151,13 +150,29 @@ pub fn run_tla_export(
                 "`--on <handle>` requires a persistent state directory",
             ));
         };
-        let href = HandleRef::parse(raw_href)?;
-        let loaded = load_handle_checked(sd, &href, &ctx.ir.ir_digest)?;
+        let (href, loaded, mr_opt) =
+            archsig_ir::load_minimal_realization_opt(sd, raw_href, &ctx.ir.ir_digest)?;
+        if let Some(mr) = mr_opt {
+            return crate::export_realization::run_tla_export_from_realization(
+                ctx,
+                req,
+                &mr,
+                &href.handle,
+                &limits_digest,
+            );
+        }
         let ov = extract_handle_assignments(&loaded, &href)?;
         Some((href, ov))
     } else {
         None
     };
+
+    if req.law_module.trim().is_empty() {
+        return Err(IrError::usage(
+            "missing_law_module",
+            "`archsig tla export` requires `--law-module <Module>`",
+        ));
+    }
 
     let (ops, req_invs, opt_inv_names, has_any_decl) =
         collect_law_module_decls(ctx.ir, &req.law_module);

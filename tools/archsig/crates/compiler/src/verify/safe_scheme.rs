@@ -591,6 +591,11 @@ pub fn run_verify_safe_scheme(
         reeval_ok = ss.reevaluation.matched;
         reeval_doc = ss.reevaluation.to_json();
         certs.insert("safe_scheme".to_owned(), ss.to_json());
+        let (mem_cert, mem_ok) = build_uniform_membership_certificate(ss);
+        certs.insert("uniform_word_length_membership".to_owned(), mem_cert);
+        if !mem_ok {
+            reeval_ok = false;
+        }
         for st in &ss.initial_state_results {
             if let Some(word) = &st.counterexample_word {
                 let locs = snap
@@ -981,6 +986,50 @@ fn infer_safe_scheme_domain(
         exprs.push(&inv.body);
     }
     detect_coeff_domain(&exprs, &params, ir).map_err(|e| e.message())
+}
+
+pub(crate) fn collect_target_entity_invariants_pub<'a>(
+    ir: &'a UnifiedIr,
+    entity_qname: &str,
+    explicit_targets: &[String],
+    law_module: Option<&str>,
+) -> IrResult<Vec<&'a IrInvariant>> {
+    collect_target_entity_invariants(ir, entity_qname, explicit_targets, law_module)
+}
+
+/// 定理 24.3 / 24.4: 普遍語長安定化に伴う所属恒等式証明（$f_j^*(g) = \sum p_{j,g,u} u$）と
+/// 独立多項式展開再検算結果を明示証跡として構築する。
+pub(crate) fn build_uniform_membership_certificate(
+    ss: &archsig_shigure::ir::result::safe_scheme::SafeSchemeOutcomeDetail,
+) -> (WireJson, bool) {
+    let all_verified = ss.closure_identities.iter().all(|id| id.verified);
+    let identities_wire: Vec<WireJson> = ss
+        .closure_identities
+        .iter()
+        .map(|id| id.to_json())
+        .collect();
+    let cert = WireJson::obj([
+        ("theorem", WireJson::Str("SHIGURE_Thm_24.3_24.4".to_owned())),
+        (
+            "stabilizing_word_length",
+            WireJson::Nat(ss.stabilizing_word_length as u64),
+        ),
+        (
+            "closure_identity_count",
+            WireJson::Nat(ss.closure_identities.len() as u64),
+        ),
+        ("all_identities_verified", WireJson::Bool(all_verified)),
+        (
+            "non_reduced_preserved",
+            WireJson::Bool(ss.non_reduced_preserved),
+        ),
+        (
+            "independent_reevaluation_verified",
+            WireJson::Bool(all_verified && ss.reevaluation.matched),
+        ),
+        ("identities", WireJson::Arr(identities_wire)),
+    ]);
+    (cert, all_verified)
 }
 
 pub(super) fn is_domain_scalar_ty(ty: &ResolvedType, domain: &CoeffDomain) -> bool {
