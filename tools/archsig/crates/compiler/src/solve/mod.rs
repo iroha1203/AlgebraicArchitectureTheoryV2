@@ -23,6 +23,7 @@ pub(crate) mod optimize;
 pub(crate) mod optimize_lower;
 pub(crate) mod optimize_math;
 pub(crate) mod optimize_verify;
+pub(crate) mod part7_groupoid;
 pub(crate) mod restore;
 pub(crate) mod reuse;
 pub(crate) mod syzygy_diag;
@@ -103,6 +104,7 @@ impl Default for SolveMode {
 pub struct SolveRequestInput {
     pub change: String,
     pub from_handle: Option<String>,
+    pub on_handle: Option<String>,
     pub allow_scope: Option<Vec<String>>,
     pub freeze_slots: Vec<String>,
     pub snapshot: Option<String>,
@@ -124,6 +126,7 @@ pub struct SolveRequestInput {
 pub struct SolveRequest {
     pub change: String,
     pub from_handle: Option<String>,
+    pub on_handle: Option<String>,
     pub allow_scope: Option<Vec<String>>,
     pub freeze_slots: Vec<String>,
     pub snapshot: Option<String>,
@@ -137,6 +140,12 @@ impl TryFrom<SolveRequestInput> for SolveRequest {
     type Error = IrError;
 
     fn try_from(input: SolveRequestInput) -> Result<Self, Self::Error> {
+        if input.from_handle.is_some() && input.on_handle.is_some() {
+            return Err(IrError::usage(
+                "conflicting_flags",
+                "cannot combine `--from <handle>` and `--on <handle>` on `archsig solve`",
+            ));
+        }
         if (input.allow_scope.is_some() || !input.freeze_slots.is_empty())
             && input.from_handle.is_none()
         {
@@ -241,6 +250,7 @@ impl TryFrom<SolveRequestInput> for SolveRequest {
         let req = Self {
             change: input.change,
             from_handle: input.from_handle,
+            on_handle: input.on_handle,
             allow_scope: input.allow_scope,
             freeze_slots: input.freeze_slots,
             snapshot: input.snapshot,
@@ -381,6 +391,9 @@ impl SolveRequest {
         if let Some(fh) = &self.from_handle {
             pairs.push(("from_handle", WireJson::Str(fh.clone())));
         }
+        if let Some(oh) = &self.on_handle {
+            pairs.push(("on_handle", WireJson::Str(oh.clone())));
+        }
         if let Some(al) = &self.allow_scope {
             pairs.push((
                 "allow_scope",
@@ -431,6 +444,69 @@ fn compile_and_run_solve_inner(
     validate_solve_flags(req)?;
     if req.from_handle.is_some() {
         return reuse::run_solve_from_handle(ctx, req);
+    }
+    if let Some(raw_on) = req.on_handle.as_deref() {
+        let sd = ctx.state_dir.ok_or_else(|| {
+            IrError::usage(
+                "missing_state_dir",
+                "`solve --on <handle>` requires a persistent state directory",
+            )
+        })?;
+        let (href, loaded, mr_opt) =
+            archsig_ir::load_minimal_realization_opt(sd, raw_on, &ctx.ir.ir_digest)?;
+        let (snap_id, ov, mr_meta) = if let Some(mr) = mr_opt {
+            let sid =
+                resolve_target_snapshot(ctx.ir, req.snapshot.as_deref()).map_err(eval_err_to_ir)?;
+            let ov = crate::plan_obs::hankel_handle::build_overlay_from_minimal_realization(
+                ctx.ir,
+                &sid,
+                &mr,
+                &href.handle,
+            )?;
+            let meta = WireJson::obj([
+                ("handle", WireJson::Str(href.handle.clone())),
+                ("trace_id", WireJson::Str(mr.trace_id)),
+                ("coeff_domain", WireJson::Str(mr.coeff_domain)),
+                ("verified", WireJson::Bool(mr.verified)),
+            ]);
+            (sid, ov, Some(meta))
+        } else {
+            let ov = archsig_ir::extract_overlay_from_handle(&loaded, &href)?;
+            let eff_snap = req.snapshot.as_deref().or(ov.snapshot_id.as_deref());
+            let sid = resolve_target_snapshot(ctx.ir, eff_snap).map_err(eval_err_to_ir)?;
+            if let Some(src_sid) = ov.snapshot_id.as_deref()
+                && src_sid != sid
+                && let Some(target_snap) = ctx.ir.object_model.snapshots.get(&sid)
+            {
+                for (subj, _) in ov.override_keys() {
+                    if !target_snap.subjects.contains_key(subj) {
+                        return Err(IrError::usage(
+                            "snapshot_mismatch",
+                            format!(
+                                "handle `{raw_on}` targets snapshot `{src_sid}` whose subject `{subj}` is absent from target snapshot `{sid}`"
+                            ),
+                        ));
+                    }
+                }
+            }
+            (sid, ov, None)
+        };
+        let synth_ir = crate::plan_obs::hankel_handle::apply_overlay_to_ir(ctx.ir, &snap_id, &ov);
+        let mut sub_ctx = *ctx;
+        sub_ctx.ir = &synth_ir;
+        let mut sub_req = req.clone();
+        sub_req.snapshot = Some(snap_id);
+        let (env, mut ev) = compile_and_run_solve_no_reuse(&sub_ctx, &sub_req)?;
+        if let Some(meta) = mr_meta
+            && !ev.certificates.contains_key("minimal_realization_source")
+        {
+            ev.certificates
+                .insert("minimal_realization_source".to_owned(), meta);
+            if let Some(hid) = env.handle.as_deref() {
+                let _ = archsig_ir::save_evidence_opts(sd, hid, &ev, ctx.no_fsync);
+            }
+        }
+        return Ok((env, ev));
     }
     compile_and_run_solve_no_reuse(ctx, req)
 }
@@ -730,6 +806,25 @@ fn run_finite_repair_path(
                     ("minimal_scopes", WireJson::Arr(min_scope_wires)),
                 ]),
             );
+            let fcr_cert =
+                match crate::solve::part7_groupoid::build_finite_carrier_reconstruction_cert(
+                    ctx, &solutions,
+                ) {
+                    Ok(c) => c,
+                    Err(archsig_eval::EvalError::Interrupted { signal, detail }) => {
+                        return finalize_interrupted(
+                            ctx,
+                            "solve",
+                            canon,
+                            signal,
+                            detail,
+                            vec![BackendKind::FiniteRepair],
+                            inputs_doc,
+                        );
+                    }
+                    Err(e) => return Err(crate::shigure_bridge::eval_err_to_ir(e)),
+                };
+            certs.insert("finite_carrier_reconstruction".to_owned(), fcr_cert);
             let next_actions = if solutions.len() > 1 {
                 vec![NextAction::AskHuman {
                     gate: HumanGate::ChooseAmongSolutions,
@@ -794,6 +889,24 @@ fn run_finite_repair_path(
                 detail: WireJson::obj([("detail", WireJson::Str(detail.clone()))]),
                 locations: Vec::new(),
             };
+            let mut ref_certs = BTreeMap::new();
+            ref_certs.insert(
+                "finite_repair".to_owned(),
+                WireJson::obj([("unsatisfiable", WireJson::Bool(true))]),
+            );
+            ref_certs.insert(
+                "finite_carrier_reconstruction".to_owned(),
+                WireJson::obj([
+                    (
+                        "theorem",
+                        WireJson::Str("SHIGURE_Thm_23.2_Finite".to_owned()),
+                    ),
+                    ("solvable", WireJson::Bool(false)),
+                    ("all_candidates_eliminated", WireJson::Bool(true)),
+                    ("refutation_witness", WireJson::Str(detail.clone())),
+                    ("verified", WireJson::Bool(true)),
+                ]),
+            );
             finalize_compute_outcome(
                 ctx,
                 cache_key,
@@ -821,10 +934,7 @@ fn run_finite_repair_path(
                     reevaluation_verified: true,
                     caveat: "exhaustive finite search proved no valid assignment exists".to_owned(),
                     applicability_checks: Vec::new(),
-                    certificates: BTreeMap::from([(
-                        "finite_repair".to_owned(),
-                        WireJson::obj([("unsatisfiable", WireJson::Bool(true))]),
-                    )]),
+                    certificates: ref_certs,
                     reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(true))]),
                     inputs_doc: inputs_doc.clone(),
                 },

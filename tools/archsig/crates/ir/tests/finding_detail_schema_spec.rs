@@ -698,4 +698,53 @@ fn p4_p5_unified_single_shape_schemas_false_match_and_exhaustive_finding_codes()
         ))
         .is_err()
     );
+
+    let sep_ok = mk_finding(
+        FindingKind::VisibilityGap,
+        DomainFindingCode::OpGraphSeparationDeficit.as_str(),
+        WireJson::obj([
+            (
+                "global_component",
+                WireJson::Arr(vec![WireJson::Str("v2".to_owned())]),
+            ),
+            ("min_added_vertex", WireJson::Str("v2".to_owned())),
+            ("detail", WireJson::Str("j is not surjective".to_owned())),
+        ]),
+    );
+    validate_finding_detail(&sep_ok).unwrap();
+
+    let ext_ok = mk_finding(
+        FindingKind::Obstruction,
+        DomainFindingCode::OpGraphExtensionObstruction.as_str(),
+        WireJson::obj([
+            (
+                "global_component",
+                WireJson::Arr(vec![
+                    WireJson::Str("v0".to_owned()),
+                    WireJson::Str("v1".to_owned()),
+                    WireJson::Str("v2".to_owned()),
+                ]),
+            ),
+            (
+                "split_local_components",
+                WireJson::Arr(vec![
+                    WireJson::Arr(vec![WireJson::Str("v0".to_owned())]),
+                    WireJson::Arr(vec![WireJson::Str("v2".to_owned())]),
+                ]),
+            ),
+            (
+                "min_bridge_vertices",
+                WireJson::Arr(vec![WireJson::Str("v1".to_owned())]),
+            ),
+            (
+                "min_bridge_edges",
+                WireJson::Arr(vec![
+                    WireJson::Str("e01".to_owned()),
+                    WireJson::Str("e12".to_owned()),
+                ]),
+            ),
+            ("detail", WireJson::Str("j is not injective".to_owned())),
+        ]),
+    );
+    validate_finding_detail(&ext_ok).unwrap();
 }

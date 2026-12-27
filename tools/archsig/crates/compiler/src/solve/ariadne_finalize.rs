@@ -73,6 +73,7 @@ pub(super) fn finish_dual_scope_classification<C: AriadneCoeff>(
     prep: &PreparedAriadne<C>,
     tree_res: &AriadneTreeResult<C>,
     strategy: EliminationStrategy,
+    orig_eqs: &[Poly<C>],
     zero: &C,
     limits: &archsig_shigure::limits::ShigureLimits,
     from_optimize_scope: bool,
@@ -117,6 +118,16 @@ pub(super) fn finish_dual_scope_classification<C: AriadneCoeff>(
         }
         let mut certs = BTreeMap::new();
         certs.insert("ariadne".to_owned(), cert_json);
+        if let Err(e) = crate::solve::part7_groupoid::insert_reidentification_groupoid_cert(
+            &mut certs,
+            dctx.ctx,
+            dctx.prob,
+            dctx.var_order,
+            orig_eqs,
+            zero,
+        ) {
+            return handle_diag_eval_error(dctx, backends, e);
+        }
 
         let mut ew_fields = vec![
             ("kind", WireJson::Str("ariadne_dual_infeasible".to_owned())),
@@ -250,6 +261,16 @@ pub(super) fn finish_dual_scope_classification<C: AriadneCoeff>(
     }
     let mut certs = BTreeMap::new();
     certs.insert("ariadne".to_owned(), cert_json);
+    if let Err(e) = crate::solve::part7_groupoid::insert_reidentification_groupoid_cert(
+        &mut certs,
+        dctx.ctx,
+        dctx.prob,
+        dctx.var_order,
+        orig_eqs,
+        zero,
+    ) {
+        return handle_diag_eval_error(dctx, backends, e);
+    }
 
     let next_actions = if cands.len() > 1 {
         vec![NextAction::AskHuman {
@@ -336,11 +357,13 @@ pub(super) fn finish_dual_scope_classification<C: AriadneCoeff>(
     )
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(super) fn finish_plain_ariadne_solve<C: AriadneCoeff>(
     dctx: &DomainDispatchCtx<'_>,
     prep: &PreparedAriadne<C>,
     tree_res: &AriadneTreeResult<C>,
     strategy: EliminationStrategy,
+    orig_eqs: &[Poly<C>],
     zero: &C,
     _limits: &archsig_shigure::limits::ShigureLimits,
     eqs_q_diag: &[Poly<Rat>],
@@ -350,6 +373,16 @@ pub(super) fn finish_plain_ariadne_solve<C: AriadneCoeff>(
         "ariadne".to_owned(),
         ariadne_cert_json(prep, tree_res, strategy, None),
     );
+    if let Err(e) = crate::solve::part7_groupoid::insert_reidentification_groupoid_cert(
+        &mut certs,
+        dctx.ctx,
+        dctx.prob,
+        dctx.var_order,
+        orig_eqs,
+        zero,
+    ) {
+        return handle_diag_eval_error(dctx, vec![BackendKind::ShigureSolve], e);
+    }
     if tree_res.root_inconsistent {
         certs.insert(
             "empty_witness".to_owned(),

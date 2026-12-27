@@ -92,6 +92,12 @@ pub(super) fn build_control_outcome(
         reeval_ok = ss.reevaluation.matched;
         reeval_doc = ss.reevaluation.to_json();
         certs.insert("safe_scheme".to_owned(), ss.to_json());
+        let (mem_cert, mem_ok) =
+            crate::verify::safe_scheme::build_uniform_membership_certificate(ss);
+        certs.insert("uniform_word_length_membership".to_owned(), mem_cert);
+        if !mem_ok {
+            reeval_ok = false;
+        }
 
         for st in &ss.initial_state_results {
             if let Some(word) = &st.counterexample_word {

@@ -16,6 +16,7 @@ pub(crate) mod migrate_reeval;
 pub(crate) mod migrate_transfer;
 pub(crate) mod migrate_tree;
 pub(crate) mod modular_domain;
+pub(crate) mod part7_recon;
 pub(crate) mod spectral_diag;
 pub(crate) mod tower_lim1;
 pub(crate) mod visibility;

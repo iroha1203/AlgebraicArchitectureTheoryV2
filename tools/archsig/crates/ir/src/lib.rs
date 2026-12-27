@@ -13,6 +13,7 @@ pub(crate) mod ir_digest;
 pub mod json_wire;
 pub mod lower;
 pub mod lower_laws;
+pub mod minimal_realization;
 pub mod model;
 pub mod overlay;
 pub mod provenance;
@@ -45,6 +46,10 @@ pub use finding_codes::{DomainFindingCode, FindingCode};
 pub use finding_detail::validate_finding_detail;
 pub use json_wire::{WireJson, WireJsonExt, WireJsonObject, parse_wire_json};
 pub use lower::{lower_bundle, lower_bundle_with_cache, lower_bundle_with_control};
+pub use minimal_realization::{
+    PersistedMinimalRealization, PersistedRealizationOp, PersistedRealizationSort,
+    load_minimal_realization_opt, try_extract_minimal_realization,
+};
 pub use model::{
     CandidateFamily, CechCover, CechSimplex, ChangeModel, CheckedTraceEntry, CheckedTraceStep,
     ConstraintSystem, CorrespondenceModel, DependencyGraph, ExprClass, FieldState,

@@ -299,7 +299,7 @@ pub fn run_assemble(
             let eval_out = match evaluate_invariants(
                 &synth_ir,
                 &VerifyEvalOptions {
-                    snapshot: Some(synth_snap),
+                    snapshot: Some(synth_snap.clone()),
                     ..Default::default()
                 },
                 Some(ctx.control),
@@ -507,6 +507,21 @@ pub fn run_assemble(
                 "cech_overlap".to_owned(),
                 WireJson::obj([("edge_count", WireJson::Nat(cech_overlap_count as u64))]),
             );
+            if let Err(e) = crate::compose::part7_recon::attach_assemble_part7_certs(
+                ctx,
+                snapshots,
+                &assembled_subjects,
+                &synth_ir,
+                &synth_snap,
+                &mut certs,
+            ) {
+                if let EvalError::Interrupted { signal, detail } = e {
+                    return finalize_interrupted(
+                        ctx, "compose", canon, signal, detail, backends, inputs_doc,
+                    );
+                }
+                return Err(crate::shigure_bridge::eval_err_to_ir(e));
+            }
             let verified_count = eval_out
                 .iter()
                 .filter(|e| {

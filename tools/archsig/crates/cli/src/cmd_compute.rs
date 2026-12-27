@@ -159,6 +159,7 @@ pub(crate) fn run_solve(
         let req = SolveRequest::try_from(SolveRequestInput {
             change,
             from_handle: opts.from_handle.clone(),
+            on_handle: opts.on_handle.clone(),
             allow_scope: opts.allow_scope.clone(),
             freeze_slots: opts.freeze_slots.clone(),
             snapshot: opts.snapshot.clone(),
@@ -195,6 +196,7 @@ pub(crate) fn run_solve(
     let req = SolveRequest::try_from(SolveRequestInput {
         change,
         from_handle: opts.from_handle.clone(),
+        on_handle: opts.on_handle.clone(),
         allow_scope: opts.allow_scope.clone(),
         freeze_slots: opts.freeze_slots.clone(),
         snapshot: opts.snapshot.clone(),
@@ -251,9 +253,12 @@ pub(crate) fn run_plan_obs(
 ) -> CmdResult {
     let mode_flags = [
         opts.from_handle.is_some(),
-        opts.interpretation.is_some(),
+        opts.interpretation.is_some() && !opts.coverage,
         opts.from_trace.is_some(),
         opts.check_fibers,
+        opts.test_cases,
+        opts.coverage,
+        opts.op_graph,
     ]
     .into_iter()
     .filter(|b| *b)
@@ -261,11 +266,13 @@ pub(crate) fn run_plan_obs(
     if mode_flags > 1 {
         return Err(IrError::usage(
             "conflicting_flags",
-            "`archsig plan-obs` accepts only one of --from, --interpretation, --from-trace, --check-fibers",
+            "`archsig plan-obs` accepts only one of --from, --interpretation, --from-trace, --check-fibers, --test-cases, --coverage, --op-graph",
         ));
     }
 
-    let mode = if opts.test_cases {
+    let mode = if opts.op_graph {
+        PlanObsMode::OpGraph
+    } else if opts.test_cases {
         PlanObsMode::TestCases
     } else if opts.coverage {
         PlanObsMode::Coverage
@@ -333,6 +340,7 @@ pub(crate) fn run_plan_obs(
         law_module: opts.law_module.clone(),
         from_diff: opts.from_diff.clone(),
         from_tla: opts.from_tla.clone(),
+        on_handle: opts.on_handle.clone(),
     };
     run_ir_compute("plan-obs", global, cwd, control, stderr, |_ir, cctx| {
         compile_and_run_plan_obs(cctx, &req)
@@ -499,12 +507,16 @@ pub(crate) fn run_tla_export_cmd(
         )
     })?;
     let out_dir = resolve_cli_path(cwd, raw_out);
-    let law_module = opts.law_module.clone().ok_or_else(|| {
-        IrError::usage(
-            "missing_law_module",
-            "`archsig tla export` requires `--law-module <Module>`",
-        )
-    })?;
+    let law_module = match &opts.law_module {
+        Some(lm) => lm.clone(),
+        None if opts.on_handle.is_some() => String::new(),
+        None => {
+            return Err(IrError::usage(
+                "missing_law_module",
+                "`archsig tla export` requires `--law-module <Module>`",
+            ));
+        }
+    };
 
     let mut bounds = BTreeMap::new();
     for (k, min, max) in &opts.bounds {

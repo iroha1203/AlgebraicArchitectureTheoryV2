@@ -229,6 +229,7 @@ pub struct VerifyOpts {
 pub struct SolveOpts {
     pub change: Option<String>,
     pub from_handle: Option<String>,
+    pub on_handle: Option<String>,
     pub allow_scope: Option<Vec<String>>,
     pub freeze_slots: Vec<String>,
     pub snapshot: Option<String>,
@@ -279,6 +280,7 @@ pub struct TriageOpts {
 #[derive(Clone, Debug, Default)]
 pub struct PlanObsOpts {
     pub from_handle: Option<String>,
+    pub on_handle: Option<String>,
     pub snapshot: Option<String>,
     pub targets: Vec<String>,
     pub interpretation: Option<String>,
@@ -296,6 +298,7 @@ pub struct PlanObsOpts {
     pub predict_words: Vec<String>,
     pub test_cases: bool,
     pub coverage: bool,
+    pub op_graph: bool,
     pub from_diff: Option<String>,
     pub from_tla: Option<String>,
     pub law_module: Option<String>,
@@ -1127,10 +1130,10 @@ fn build_verify_opts(args: &[String]) -> IrResult<VerifyOpts> {
             "`--entity`, `--op`, `--param-val`, and `--dual-probe` on `archsig verify` require `--all-words`",
         ));
     }
-    if out.on_handle.is_some() && (out.all_words || out.closed_scope) {
+    if out.on_handle.is_some() && out.closed_scope {
         return Err(IrError::usage(
             "conflicting_flags",
-            "`--on` on `archsig verify` cannot be combined with `--all-words` or `--closed-scope`",
+            "`--on` on `archsig verify` cannot be combined with `--closed-scope`",
         ));
     }
     if !out.bindings.is_empty() && (out.closed_scope || out.all_words) {
@@ -1170,6 +1173,7 @@ fn build_solve_opts(args: &[String]) -> IrResult<SolveOpts> {
         match k {
             "--change" => out.change = Some(v.into_string()),
             "--from" => out.from_handle = Some(v.into_string()),
+            "--on" => out.on_handle = Some(v.into_string()),
             "--allow-scope" => {
                 let raw = v.as_str().trim();
                 let list = out.allow_scope.get_or_insert_with(Vec::new);
@@ -1251,6 +1255,12 @@ fn build_solve_opts(args: &[String]) -> IrResult<SolveOpts> {
             "--why-not" => push_csv_balanced(&mut out.why_not, v.as_str()),
             _ => unreachable!(),
         }
+    }
+    if out.from_handle.is_some() && out.on_handle.is_some() {
+        return Err(IrError::usage(
+            "conflicting_flags",
+            "cannot combine `--from <handle>` and `--on <handle>` on `archsig solve`",
+        ));
     }
     if out.change.is_none() && out.from_handle.is_none() {
         return Err(IrError::usage(
@@ -1514,6 +1524,7 @@ fn build_plan_obs_opts(args: &[String]) -> IrResult<PlanObsOpts> {
     for (k, v) in parsed.flags {
         match k {
             "--from" => out.from_handle = Some(v.into_string()),
+            "--on" => out.on_handle = Some(v.into_string()),
             "--snapshot" => out.snapshot = Some(v.into_string()),
             "--target" => push_csv(&mut out.targets, v.as_str()),
             "--interpretation" => out.interpretation = Some(v.into_string()),
@@ -1556,6 +1567,7 @@ fn build_plan_obs_opts(args: &[String]) -> IrResult<PlanObsOpts> {
             }
             "--test-cases" => out.test_cases = true,
             "--coverage" => out.coverage = true,
+            "--op-graph" => out.op_graph = true,
             "--from-diff" => out.from_diff = Some(v.into_string()),
             "--from-tla" => out.from_tla = Some(v.into_string()),
             "--law-module" => out.law_module = Some(v.into_string()),
@@ -1568,16 +1580,21 @@ fn build_plan_obs_opts(args: &[String]) -> IrResult<PlanObsOpts> {
             "`--test-cases` and `--coverage` on `archsig plan-obs` cannot be combined",
         ));
     }
-    if (out.from_diff.is_some() || out.from_tla.is_some()) && !out.test_cases {
+    if (out.from_diff.is_some() || out.from_tla.is_some() || out.on_handle.is_some())
+        && !out.test_cases
+    {
         return Err(IrError::usage(
             "conflicting_flags",
-            "`--from-diff` and `--from-tla` on `archsig plan-obs` require `--test-cases`",
+            "`--from-diff`, `--from-tla`, and `--on` on `archsig plan-obs` require `--test-cases`",
         ));
     }
-    if out.from_diff.is_some() && out.from_tla.is_some() {
+    let tc_src_count = usize::from(out.from_diff.is_some())
+        + usize::from(out.from_tla.is_some())
+        + usize::from(out.on_handle.is_some());
+    if tc_src_count > 1 {
         return Err(IrError::usage(
             "conflicting_flags",
-            "`--from-diff` and `--from-tla` on `archsig plan-obs --test-cases` cannot be combined",
+            "`--from-diff`, `--from-tla`, and `--on` on `archsig plan-obs --test-cases` cannot be combined",
         ));
     }
     if out.from_tla.is_some()
@@ -1588,10 +1605,10 @@ fn build_plan_obs_opts(args: &[String]) -> IrResult<PlanObsOpts> {
             "`--from-tla` on `archsig plan-obs --test-cases` derives scope from the TLC handle and cannot be combined with `--snapshot`, `--target`, or `--law-module`",
         ));
     }
-    if out.law_module.is_some() && !out.test_cases && !out.coverage {
+    if out.law_module.is_some() && !out.test_cases && !out.coverage && !out.op_graph {
         return Err(IrError::usage(
             "conflicting_flags",
-            "`--law-module` on `archsig plan-obs` requires `--test-cases` or `--coverage`",
+            "`--law-module` on `archsig plan-obs` requires `--test-cases`, `--coverage`, or `--op-graph`",
         ));
     }
     // Note: `--coverage` may optionally accept `--interpretation <ID>` to diagnose fault-hypothesis coverage.
@@ -1600,11 +1617,12 @@ fn build_plan_obs_opts(args: &[String]) -> IrResult<PlanObsOpts> {
         + usize::from(out.from_trace.is_some())
         + usize::from(out.check_fibers)
         + usize::from(out.test_cases)
-        + usize::from(out.coverage);
+        + usize::from(out.coverage)
+        + usize::from(out.op_graph);
     if mode_count > 1 {
         return Err(IrError::usage(
             "conflicting_flags",
-            "`archsig plan-obs` accepts only one of --from, --interpretation, --from-trace, --check-fibers, --test-cases, --coverage",
+            "`archsig plan-obs` accepts only one of --from, --interpretation, --from-trace, --check-fibers, --test-cases, --coverage, --op-graph",
         ));
     }
     if out.test_cases
@@ -1619,6 +1637,19 @@ fn build_plan_obs_opts(args: &[String]) -> IrResult<PlanObsOpts> {
         return Err(IrError::usage(
             "conflicting_flags",
             "`--test-cases` on `archsig plan-obs` cannot be combined with `--interpretation`, `--change`, `--goal`, `--observe`, `--adaptive`, `--max-strata`, or `--expose`",
+        ));
+    }
+    if out.op_graph
+        && (out.change.is_some()
+            || out.goal.is_some()
+            || !out.observations.is_empty()
+            || out.adaptive
+            || out.max_strata.is_some()
+            || !out.targets.is_empty())
+    {
+        return Err(IrError::usage(
+            "conflicting_flags",
+            "`--op-graph` on `archsig plan-obs` cannot be combined with `--change`, `--goal`, `--observe`, `--adaptive`, `--max-strata`, or `--target`",
         ));
     }
     if out.adaptive && (out.coverage || (out.interpretation.is_none() && out.from_handle.is_none()))
@@ -1683,13 +1714,14 @@ fn build_plan_obs_opts(args: &[String]) -> IrResult<PlanObsOpts> {
     }
     let allow_expose = out.check_fibers
         || out.coverage
+        || out.op_graph
         || out.interpretation.is_some()
         || out.from_handle.is_some()
         || (out.from_trace.is_some() && out.compare.is_some());
     if !out.exposes.is_empty() && !allow_expose {
         return Err(IrError::usage(
             "conflicting_flags",
-            "`--expose` on `archsig plan-obs` requires `--check-fibers`, `--coverage`, `--interpretation`, `--from`, or `--from-trace ... --compare ...`",
+            "`--expose` on `archsig plan-obs` requires `--check-fibers`, `--coverage`, `--op-graph`, `--interpretation`, `--from`, or `--from-trace ... --compare ...`",
         ));
     }
     Ok(out)
@@ -1757,7 +1789,7 @@ fn build_tla_export_opts(args: &[String], global: &GlobalOpts) -> IrResult<TlaEx
             "`--check-deadlock` and `--no-check-deadlock` cannot both be specified",
         ));
     }
-    if out.law_module.is_none() {
+    if out.law_module.is_none() && out.on_handle.is_none() {
         return Err(IrError::usage(
             "missing_law_module",
             "`archsig tla export` requires `--law-module <Module>`",
