@@ -584,6 +584,8 @@ impl<C: RingCoeff> Poly<C> {
         }
         let mut out = Self::zero(self.num_vars, self.zero_coeff.clone());
         let mut mul_steps = 0usize;
+        let max_mul_steps = limits.max_poly_terms.saturating_mul(16).max(256);
+        let is_char_zero = self.zero_coeff.is_char_zero();
         // 先頭・末尾の単項式を交互に掛けることで、項数が max_poly_terms を超過する積を早期検出する。
         let mut outer = self.terms.iter();
         let mut take_front = true;
@@ -593,11 +595,38 @@ impl<C: RingCoeff> Poly<C> {
             outer.next_back()
         } {
             take_front = !take_front;
+            let b1 = c1.coeff_max_bits();
             for (m2, c2) in &other.terms {
                 if mul_steps & 31 == 0 {
                     crate::control::check_cancelled(context)?;
                 }
+                if mul_steps >= max_mul_steps {
+                    return Err(AlgebraError::ResourceLimitExceeded {
+                        limit_name: "max_poly_terms".to_owned(),
+                        limit: limits.max_poly_terms as u64,
+                        observed: mul_steps as u64,
+                        detail: format!(
+                            "{context}: polynomial multiplication steps {mul_steps} exceed budget ({max_mul_steps} derived from max_poly_terms={})",
+                            limits.max_poly_terms
+                        ),
+                    });
+                }
                 mul_steps += 1;
+                if is_char_zero {
+                    let b2 = c2.coeff_max_bits();
+                    let est_bits = b1.saturating_add(b2);
+                    if est_bits > limits.max_bigint_bits.saturating_mul(2) {
+                        return Err(AlgebraError::ResourceLimitExceeded {
+                            limit_name: "max_bigint_bits".to_owned(),
+                            limit: limits.max_bigint_bits,
+                            observed: est_bits,
+                            detail: format!(
+                                "{context}: estimated product bit length {est_bits} exceeds limit ({})",
+                                limits.max_bigint_bits
+                            ),
+                        });
+                    }
+                }
                 let mono = m1.checked_mul(m2).ok_or_else(|| AlgebraError::OutOfScope {
                     detail: "monomial exponent addition overflowed u32".to_owned(),
                 })?;

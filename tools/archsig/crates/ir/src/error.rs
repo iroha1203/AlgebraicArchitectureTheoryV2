@@ -149,6 +149,13 @@ impl From<LangError> for IrError {
         } else {
             err.code.clone()
         };
+        let resource_limit = err.resource_limit.as_ref().map(|(name, limit, observed)| {
+            Box::new(ResourceLimitInfo {
+                limit_name: name.clone(),
+                limit: *limit,
+                observed: *observed,
+            })
+        });
         Self {
             exit: err.exit,
             code,
@@ -156,8 +163,8 @@ impl From<LangError> for IrError {
             path: err.path.clone(),
             line: err.line.map(|l| l as u64),
             col: err.col.map(|c| c as u64),
-            interrupted: None,
-            resource_limit: None,
+            interrupted: err.interrupted,
+            resource_limit,
         }
     }
 }

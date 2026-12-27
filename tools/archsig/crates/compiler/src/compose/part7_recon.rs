@@ -32,14 +32,14 @@ pub(crate) fn attach_assemble_part7_certs(
                 certs.insert("op_graph_determination".to_owned(), det.to_json());
             }
         }
-        Err((code, detail)) => {
+        Err(err) => {
             certs.insert(
                 "op_graph_determination".to_owned(),
                 WireJson::obj([
                     ("theorem", WireJson::Str("SHIGURE_Thm_23.1".to_owned())),
                     ("applicable", WireJson::Bool(false)),
-                    ("reason_code", WireJson::Str(code.as_str().to_owned())),
-                    ("detail", WireJson::Str(detail)),
+                    ("reason_code", WireJson::Str(err.code.as_str().to_owned())),
+                    ("detail", WireJson::Str(err.detail)),
                 ]),
             );
         }

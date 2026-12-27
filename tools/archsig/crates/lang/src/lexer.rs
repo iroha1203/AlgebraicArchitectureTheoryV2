@@ -468,11 +468,7 @@ fn validate_unicode_discipline(file: &SourceFile) -> LangResult<()> {
     }
     for (idx, ch) in file.text.char_indices() {
         let end = idx + ch.len_utf8();
-        if ch == '\u{FEFF}'
-            || ('\u{200B}'..='\u{200F}').contains(&ch)
-            || ('\u{202A}'..='\u{202E}').contains(&ch)
-            || ('\u{2066}'..='\u{2069}').contains(&ch)
-        {
+        if is_forbidden_invisible_unicode(ch) {
             return Err(lex_err(
                 file,
                 idx,
@@ -497,6 +493,28 @@ fn validate_unicode_discipline(file: &SourceFile) -> LangResult<()> {
         }
     }
     Ok(())
+}
+
+fn is_forbidden_invisible_unicode(ch: char) -> bool {
+    matches!(
+        ch,
+        '\u{00AD}'
+            | '\u{034F}'
+            | '\u{061C}'
+            | '\u{115F}'..='\u{1160}'
+            | '\u{17B4}'..='\u{17B5}'
+            | '\u{180E}'
+            | '\u{200B}'..='\u{200F}'
+            | '\u{202A}'..='\u{202E}'
+            | '\u{2060}'..='\u{206F}'
+            | '\u{3164}'
+            | '\u{FE00}'..='\u{FE0F}'
+            | '\u{FEFF}'
+            | '\u{FFA0}'
+            | '\u{FFF9}'..='\u{FFFB}'
+            | '\u{E0000}'..='\u{E007F}'
+            | '\u{E0100}'..='\u{E01EF}'
+    )
 }
 
 fn is_ident_continue(b: u8) -> bool {

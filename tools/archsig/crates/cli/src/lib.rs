@@ -77,51 +77,63 @@ pub fn run_cli_with_control(args: &[String], cwd: &Path, mut control: Control) -
         }
     }
 
-    let res = match &parsed.cmd {
-        args::Command::Version => cmd_maint::run_version(global, &mut stderr_buf),
-        args::Command::Help(opts) => help::run_help(opts, global, &mut stderr_buf),
-        args::Command::Init(opts) => cmd_maint::run_init(opts, global, cwd, &mut stderr_buf),
-        args::Command::Fmt(opts) => {
-            cmd_maint::run_fmt(opts, global, cwd, &control, &mut stderr_buf)
-        }
-        args::Command::Lock(opts) => {
-            cmd_maint::run_lock(opts, global, cwd, &control, &mut stderr_buf)
-        }
-        args::Command::Status(opts) => {
-            cmd_maint::run_status(opts, global, cwd, &control, &mut stderr_buf)
-        }
-        args::Command::Show(opts) => cmd_maint::run_show(opts, global, cwd, &mut stderr_buf),
-        args::Command::Explain(opts) => {
-            cmd_explain::run_explain(opts, global, cwd, &control, &mut stderr_buf)
-        }
-        args::Command::Record(opts) => {
-            cmd_record::run_record(opts, global, cwd, &control, &mut stderr_buf)
-        }
-        args::Command::Verify(opts) => {
-            cmd_compute::run_verify(opts, global, cwd, &control, &mut stderr_buf)
-        }
-        args::Command::Solve(opts) => {
-            cmd_compute::run_solve(opts, global, cwd, &control, &mut stderr_buf)
-        }
-        args::Command::Triage(opts) => {
-            cmd_compute::run_triage(opts, global, cwd, &control, &mut stderr_buf)
-        }
-        args::Command::PlanObs(opts) => {
-            cmd_compute::run_plan_obs(opts, global, cwd, &control, &mut stderr_buf)
-        }
-        args::Command::Diff(opts) => {
-            cmd_compute::run_diff(opts, global, cwd, &control, &mut stderr_buf)
-        }
-        args::Command::Compose(opts) => {
-            cmd_compute::run_compose(opts, global, cwd, &control, &mut stderr_buf)
-        }
-        args::Command::TlaExport(opts) => {
-            cmd_compute::run_tla_export_cmd(opts, global, cwd, &control, &mut stderr_buf)
-        }
-        args::Command::TlaIngest(opts) => {
-            cmd_compute::run_tla_ingest_cmd(opts, global, cwd, &control, &mut stderr_buf)
-        }
-    };
+    let lang_max_bigint_bits = global
+        .limits
+        .get("max_bigint_bits")
+        .copied()
+        .unwrap_or(archsig_common::limits::DEFAULT_MAX_BIGINT_BITS);
+    let res =
+        archsig_common::control::with_active_lang_context(&control, lang_max_bigint_bits, || {
+            match &parsed.cmd {
+                args::Command::Version => cmd_maint::run_version(global, &mut stderr_buf),
+                args::Command::Help(opts) => help::run_help(opts, global, &mut stderr_buf),
+                args::Command::Init(opts) => {
+                    cmd_maint::run_init(opts, global, cwd, &mut stderr_buf)
+                }
+                args::Command::Fmt(opts) => {
+                    cmd_maint::run_fmt(opts, global, cwd, &control, &mut stderr_buf)
+                }
+                args::Command::Lock(opts) => {
+                    cmd_maint::run_lock(opts, global, cwd, &control, &mut stderr_buf)
+                }
+                args::Command::Status(opts) => {
+                    cmd_maint::run_status(opts, global, cwd, &control, &mut stderr_buf)
+                }
+                args::Command::Show(opts) => {
+                    cmd_maint::run_show(opts, global, cwd, &mut stderr_buf)
+                }
+                args::Command::Explain(opts) => {
+                    cmd_explain::run_explain(opts, global, cwd, &control, &mut stderr_buf)
+                }
+                args::Command::Record(opts) => {
+                    cmd_record::run_record(opts, global, cwd, &control, &mut stderr_buf)
+                }
+                args::Command::Verify(opts) => {
+                    cmd_compute::run_verify(opts, global, cwd, &control, &mut stderr_buf)
+                }
+                args::Command::Solve(opts) => {
+                    cmd_compute::run_solve(opts, global, cwd, &control, &mut stderr_buf)
+                }
+                args::Command::Triage(opts) => {
+                    cmd_compute::run_triage(opts, global, cwd, &control, &mut stderr_buf)
+                }
+                args::Command::PlanObs(opts) => {
+                    cmd_compute::run_plan_obs(opts, global, cwd, &control, &mut stderr_buf)
+                }
+                args::Command::Diff(opts) => {
+                    cmd_compute::run_diff(opts, global, cwd, &control, &mut stderr_buf)
+                }
+                args::Command::Compose(opts) => {
+                    cmd_compute::run_compose(opts, global, cwd, &control, &mut stderr_buf)
+                }
+                args::Command::TlaExport(opts) => {
+                    cmd_compute::run_tla_export_cmd(opts, global, cwd, &control, &mut stderr_buf)
+                }
+                args::Command::TlaIngest(opts) => {
+                    cmd_compute::run_tla_ingest_cmd(opts, global, cwd, &control, &mut stderr_buf)
+                }
+            }
+        });
 
     let (envelope, evidence, publish_out) = match res {
         Ok(ok) => ok,
@@ -186,17 +198,28 @@ pub(crate) fn error_envelope(command: &str, err: &IrError) -> ResponseEnvelope {
             ),
             locations: Vec::new(),
         };
-        let next_action = archsig_ir::NextAction::AskHuman {
-            gate: archsig_ir::HumanGate::ReviewConstraintsOrScope,
-            options: vec![
-                "reduce_overlapping_patches".to_owned(),
-                "simplify_scope".to_owned(),
-            ],
-            reason: format!(
-                "fixed IR guard `{}` ({}) exceeded (observed {}): {}",
-                info.limit_name, info.limit, info.observed, err.message
-            ),
-        };
+        let next_action =
+            if archsig_common::limits::SHIGURE_LIMIT_KEYS.contains(&info.limit_name.as_str()) {
+                let suggested = info.observed.max(info.limit.saturating_mul(2)).max(1);
+                archsig_ir::NextAction::AdjustLimit {
+                    limit_name: info.limit_name.clone(),
+                    current: info.limit,
+                    observed: info.observed,
+                    command: format!("--limit {}={suggested}", info.limit_name),
+                }
+            } else {
+                archsig_ir::NextAction::AskHuman {
+                    gate: archsig_ir::HumanGate::ReviewConstraintsOrScope,
+                    options: vec![
+                        "reduce_overlapping_patches".to_owned(),
+                        "simplify_scope".to_owned(),
+                    ],
+                    reason: format!(
+                        "fixed IR guard `{}` ({}) exceeded (observed {}): {}",
+                        info.limit_name, info.limit, info.observed, err.message
+                    ),
+                }
+            };
         return ResponseEnvelope::noncompute(
             command,
             Verdict::Undetermined,

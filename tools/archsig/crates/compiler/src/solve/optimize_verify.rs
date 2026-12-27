@@ -324,6 +324,7 @@ fn opt_poly_lower_err(snap_id: &str, err: PolyLowerError) -> Result<(), Optimize
 pub(crate) enum ParetoVerifyOutcome {
     Done {
         all_ok: bool,
+        solvable_scopes: BTreeSet<String>,
         doc: WireJson,
     },
     Interrupted {
@@ -368,6 +369,7 @@ pub(crate) fn verify_pareto_front_at_v0(
         .collect();
 
     let mut checked_scopes = Vec::new();
+    let mut solvable_scopes = BTreeSet::new();
     let mut all_ok = true;
 
     'scope_loop: for (scope_id, active_edges) in pareto_scope_edges {
@@ -460,6 +462,7 @@ pub(crate) fn verify_pareto_front_at_v0(
                 };
                 match restore_and_reeval_candidate(ctx, prob, 0, &param_lits) {
                     Ok(cand) if cand.reeval_ok => {
+                        solvable_scopes.insert(scope_id.clone());
                         checked_scopes.push(WireJson::obj([
                             ("scope_id", WireJson::Str(scope_id.clone())),
                             ("v0_solvable", WireJson::Bool(true)),
@@ -535,10 +538,13 @@ pub(crate) fn verify_pareto_front_at_v0(
         }
     }
 
+    let all_unsolvable = !pareto_scope_edges.is_empty() && solvable_scopes.is_empty();
     ParetoVerifyOutcome::Done {
         all_ok,
+        solvable_scopes,
         doc: WireJson::obj([
             ("checked", WireJson::Bool(all_ok)),
+            ("all_unsolvable", WireJson::Bool(all_unsolvable)),
             ("scopes", WireJson::Arr(checked_scopes)),
         ]),
     }

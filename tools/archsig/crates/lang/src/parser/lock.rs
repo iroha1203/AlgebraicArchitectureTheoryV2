@@ -23,13 +23,22 @@ pub fn parse_lock_file(file: &SourceFile) -> LangResult<LockFile> {
     p.expect(&TokenKind::LBrace)?;
 
     let mut schemas = Vec::new();
+    let mut seen_schemas = std::collections::BTreeSet::new();
     let mut sources = Vec::new();
+    let mut seen_sources = std::collections::BTreeSet::new();
 
     while *p.peek_kind() != TokenKind::RBrace {
         if p.at_kw("schema") {
             let s_start = p.peek().span.start;
             p.bump();
-            let (name, _) = p.expect_upper()?;
+            let (name, name_span) = p.expect_upper()?;
+            if !seen_schemas.insert(name.clone()) {
+                return Err(p.err_at(
+                    name_span,
+                    "invalid_lock",
+                    format!("duplicate schema entry `{name}` in archsig.lock"),
+                ));
+            }
             p.expect_kw("version")?;
             let (ver, _) = parse_pos_u64(&mut p)?;
             let (kw_dig, dig_span) = p.expect_lower()?;
@@ -49,7 +58,15 @@ pub fn parse_lock_file(file: &SourceFile) -> LangResult<LockFile> {
                 span: p.span_from(s_start),
             });
         } else if matches!(p.peek_kind(), TokenKind::LowerIdent(s) if s == "source") {
-            sources.push(parse_lock_source(&mut p)?);
+            let src = parse_lock_source(&mut p)?;
+            if !seen_sources.insert(src.path.clone()) {
+                return Err(p.err_at(
+                    src.span,
+                    "invalid_lock",
+                    format!("duplicate source entry `{}` in archsig.lock", src.path),
+                ));
+            }
+            sources.push(src);
         } else {
             return Err(p.err_here(
                 "syntax_error",
@@ -100,6 +117,7 @@ fn parse_lock_source(p: &mut Parser<'_>) -> LangResult<LockSourceEntry> {
     p.expect(&TokenKind::Semi)?;
 
     let mut anchors = Vec::new();
+    let mut seen_anchors = std::collections::BTreeSet::new();
     while *p.peek_kind() != TokenKind::RBrace {
         let a_start = p.peek().span.start;
         let (ka, sa) = p.expect_lower()?;
@@ -110,7 +128,14 @@ fn parse_lock_source(p: &mut Parser<'_>) -> LangResult<LockSourceEntry> {
                 format!("expected `anchor`, found `{ka}`"),
             ));
         }
-        let (range_label, _) = p.expect_string()?;
+        let (range_label, label_span) = p.expect_string()?;
+        if !seen_anchors.insert(range_label.clone()) {
+            return Err(p.err_at(
+                label_span,
+                "invalid_lock",
+                format!("duplicate anchor entry `{range_label}` in source `{path}`"),
+            ));
+        }
         let (kb, sb) = p.expect_lower()?;
         if kb != "byte_span" {
             return Err(p.err_at(

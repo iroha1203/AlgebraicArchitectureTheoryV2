@@ -478,7 +478,14 @@ law R using S {
     assert_eq!(cli(&ws, &["verify", "--out", "out_bundle"]).exit_code, 64);
 
     // NFR 4: 協調中断 (124 timeout / 130 SIGINT / 143 SIGTERM) + 破損ファイル 0 件
-    let t_out = cli_ctrl(&ws, &["verify", "--timeout", "0ms"], Control::unlimited());
+    // #8544: --timeout 0ms は usage エラー (exit 64) として即拒否される
+    let t0_out = cli_ctrl(&ws, &["verify", "--timeout", "0ms"], Control::unlimited());
+    assert_eq!(t0_out.exit_code, 64);
+    let t_out = cli_ctrl(
+        &ws,
+        &["verify"],
+        Control::unlimited().with_timeout(std::time::Duration::from_nanos(1)),
+    );
     assert_eq!(t_out.exit_code, 124);
     assert_eq!(
         parse_env(&t_out)?.interrupt_kind,

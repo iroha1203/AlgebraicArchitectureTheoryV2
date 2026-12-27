@@ -506,7 +506,7 @@ archmap M using S {
     );
     ws_tla.write(
         "tla_out/tlc_ce.log",
-        "TLC2 Version 2.18\nParsing file /tmp/SafeRules_v0.tla\nError: Invariant Inv_safe_cap is violated.\nError: The behavior up to this point is:\nState 1: <Initial predicate>\n/\\ bal = 5\n/\\ open = TRUE\nState 2: <Action_inc line 20, col 1 to line 23, col 30 of module SafeRules_v0>\n/\\ bal = 11\n/\\ open = TRUE\n18 states generated, 10 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 2.\n",
+        "TLC2 Version 2.18\nParsing file /tmp/SafeRules_v0.tla\nError: Invariant Inv_safe_cap is violated.\nError: The behavior up to this point is:\nState 1: <Initial predicate>\n/\\ bal = 5\n/\\ open = TRUE\nState 2: <Action_inc line 20, col 1 to line 23, col 30 of module SafeRules_v0>\n/\\ bal = 11\n/\\ open = TRUE\n18 states generated, 10 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 2.\nFinished in 00s at (2026-12-27 00:00:00)\n",
     )?;
     let ing = run_bin(
         &ws_tla,

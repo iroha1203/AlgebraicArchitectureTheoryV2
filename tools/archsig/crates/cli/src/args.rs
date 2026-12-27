@@ -395,14 +395,28 @@ pub fn sniff_output_format(args: &[String]) -> OutputFormat {
 /// 引数スライス（サブコマンドから先頭、argv[0] なし想定）をパースする。
 pub fn parse_cli_args(raw_args: &[String]) -> IrResult<ParsedCli> {
     let mut global = GlobalOpts::default();
+    let mut seen_global = BTreeSet::<&'static str>::new();
     let mut remainder: Vec<String> = Vec::with_capacity(raw_args.len());
     let mut i = 0;
     while i < raw_args.len() {
-        if consume_global_flag(&mut global, raw_args, &mut i)? {
+        if consume_global_flag(&mut global, &mut seen_global, raw_args, &mut i)? {
             continue;
         }
         remainder.push(raw_args[i].clone());
         i += 1;
+    }
+
+    if global.root.is_some() && global.no_root {
+        return Err(IrError::usage(
+            "conflicting_flags",
+            "cannot combine `--root` with `--no-root`",
+        ));
+    }
+    if global.locked && global.no_root {
+        return Err(IrError::usage(
+            "conflicting_flags",
+            "cannot combine `--locked` with `--no-root`",
+        ));
     }
 
     if remainder.is_empty() {
@@ -568,7 +582,12 @@ fn next_val(
     Ok(val)
 }
 
-fn consume_global_flag(g: &mut GlobalOpts, args: &[String], idx: &mut usize) -> IrResult<bool> {
+fn consume_global_flag(
+    g: &mut GlobalOpts,
+    seen: &mut BTreeSet<&'static str>,
+    args: &[String],
+    idx: &mut usize,
+) -> IrResult<bool> {
     let tok = args[*idx].as_str();
     let (name, inline_val) = split_flag_token(tok);
     let Some(spec) = GLOBAL_FLAGS.iter().find(|f| f.names.contains(&name)) else {
@@ -584,7 +603,15 @@ fn consume_global_flag(g: &mut GlobalOpts, args: &[String], idx: &mut usize) -> 
         _ => unreachable!("global flag only uses Bool or Value"),
     };
     match spec.key {
-        "--human" => g.format = OutputFormat::Human,
+        "--human" => {
+            if !seen.insert("--format") {
+                return Err(IrError::usage(
+                    "conflicting_flags",
+                    "cannot combine or repeat output format flags (`--format` / `-H`)",
+                ));
+            }
+            g.format = OutputFormat::Human;
+        }
         "--verbose" => g.verbose = true,
         "--locked" => g.locked = true,
         "--no-root" => g.no_root = true,
@@ -593,13 +620,43 @@ fn consume_global_flag(g: &mut GlobalOpts, args: &[String], idx: &mut usize) -> 
         "--overwrite" => g.overwrite = true,
         "--create-parents" => g.create_parents = true,
         "--no-fsync" => g.no_fsync = true,
-        "--workspace" => g.workspace = Some(PathBuf::from(val.unwrap())),
-        "--root" => g.root = Some(PathBuf::from(val.unwrap())),
+        "--workspace" => {
+            if !seen.insert("--workspace") {
+                return Err(IrError::usage(
+                    "conflicting_flags",
+                    "duplicate flag `--workspace`",
+                ));
+            }
+            g.workspace = Some(PathBuf::from(val.unwrap()));
+        }
+        "--root" => {
+            if !seen.insert("--root") {
+                return Err(IrError::usage(
+                    "conflicting_flags",
+                    "duplicate flag `--root`",
+                ));
+            }
+            g.root = Some(PathBuf::from(val.unwrap()));
+        }
         "--schema" => push_csv_paths(&mut g.schemas, &val.unwrap()),
         "--law" => push_csv_paths(&mut g.laws, &val.unwrap()),
         "--map" => push_csv_paths(&mut g.maps, &val.unwrap()),
-        "--out" => g.out_dir = Some(PathBuf::from(val.unwrap())),
+        "--out" => {
+            if !seen.insert("--out") {
+                return Err(IrError::usage(
+                    "conflicting_flags",
+                    "duplicate flag `--out`",
+                ));
+            }
+            g.out_dir = Some(PathBuf::from(val.unwrap()));
+        }
         "--format" => {
+            if !seen.insert("--format") {
+                return Err(IrError::usage(
+                    "conflicting_flags",
+                    "cannot combine or repeat output format flags (`--format` / `-H`)",
+                ));
+            }
             let v = val.unwrap();
             g.format = match v.as_str() {
                 "json" => OutputFormat::Json,
@@ -630,13 +687,31 @@ fn consume_global_flag(g: &mut GlobalOpts, args: &[String], idx: &mut usize) -> 
                     format!("invalid integer `{raw_v}` for `{k}`"),
                 )
             })?;
+            if n == 0 {
+                return Err(IrError::usage(
+                    "invalid_limit",
+                    format!("`--limit {k}=0` must be >= 1"),
+                ));
+            }
             g.limits.insert(k.to_owned(), n);
         }
         "--timeout" => {
+            if !seen.insert("--timeout") {
+                return Err(IrError::usage(
+                    "conflicting_flags",
+                    "duplicate flag `--timeout`",
+                ));
+            }
             let raw = val.unwrap();
             g.timeout = Some(parse_duration(&raw)?);
         }
         "--jobs" => {
+            if !seen.insert("--jobs") {
+                return Err(IrError::usage(
+                    "conflicting_flags",
+                    "duplicate flag `--jobs`",
+                ));
+            }
             let raw = val.unwrap();
             let j = raw.parse::<usize>().map_err(|_| {
                 IrError::usage("invalid_jobs", format!("invalid `--jobs` integer `{raw}`"))
@@ -647,6 +722,12 @@ fn consume_global_flag(g: &mut GlobalOpts, args: &[String], idx: &mut usize) -> 
             g.jobs = j;
         }
         "--max-file-bytes" => {
+            if !seen.insert("--max-file-bytes") {
+                return Err(IrError::usage(
+                    "conflicting_flags",
+                    "duplicate flag `--max-file-bytes`",
+                ));
+            }
             let raw = val.unwrap();
             let b = raw.parse::<u64>().map_err(|_| {
                 IrError::usage(
@@ -681,24 +762,48 @@ fn parse_duration(raw: &str) -> IrResult<Duration> {
         let n = ms
             .parse::<u64>()
             .map_err(|_| IrError::usage("invalid_timeout", format!("invalid timeout `{raw}`")))?;
+        if n == 0 {
+            return Err(IrError::usage(
+                "invalid_timeout",
+                format!("`--timeout {raw}` must be > 0"),
+            ));
+        }
         return Ok(Duration::from_millis(n));
     }
     if let Some(secs) = s.strip_suffix('s') {
         let n = secs
             .parse::<u64>()
             .map_err(|_| IrError::usage("invalid_timeout", format!("invalid timeout `{raw}`")))?;
+        if n == 0 {
+            return Err(IrError::usage(
+                "invalid_timeout",
+                format!("`--timeout {raw}` must be > 0"),
+            ));
+        }
         return Ok(Duration::from_secs(n));
     }
     if let Some(mins) = s.strip_suffix('m') {
         let n = mins
             .parse::<u64>()
             .map_err(|_| IrError::usage("invalid_timeout", format!("invalid timeout `{raw}`")))?;
+        if n == 0 {
+            return Err(IrError::usage(
+                "invalid_timeout",
+                format!("`--timeout {raw}` must be > 0"),
+            ));
+        }
         return Ok(Duration::from_secs(n.saturating_mul(60)));
     }
     if let Some(hrs) = s.strip_suffix('h') {
         let n = hrs
             .parse::<u64>()
             .map_err(|_| IrError::usage("invalid_timeout", format!("invalid timeout `{raw}`")))?;
+        if n == 0 {
+            return Err(IrError::usage(
+                "invalid_timeout",
+                format!("`--timeout {raw}` must be > 0"),
+            ));
+        }
         return Ok(Duration::from_secs(n.saturating_mul(3600)));
     }
     Err(IrError::usage(
@@ -761,15 +866,64 @@ fn unknown_flag_or_pos(tok: &str, cmd: &str) -> IrError {
     }
 }
 
+fn is_repeatable_subcommand_flag(cmd_name: &str, key: &str) -> bool {
+    matches!(
+        (cmd_name, key),
+        (
+            "record",
+            "--set" | "--alias" | "--complete" | "--remove" | "--param" | "--entry"
+        ) | (
+            "verify",
+            "--target" | "--bind" | "--op" | "--param-val" | "--expose"
+        ) | (
+            "solve",
+            "--freeze"
+                | "--target"
+                | "--bind"
+                | "--optimize"
+                | "--req-dir"
+                | "--compare-law"
+                | "--why-not"
+        ) | (
+            "compose",
+            "--correspondence" | "--snapshot" | "--join" | "--expose"
+        ) | ("triage", "--target" | "--expose")
+            | (
+                "plan-obs",
+                "--target" | "--max-state-dim" | "--expose" | "--observe" | "--predict"
+            )
+            | ("diff", "--changed" | "--target")
+            | (
+                "tla export",
+                "--subject"
+                    | "--bound"
+                    | "--param"
+                    | "--op"
+                    | "--state-constraint"
+                    | "--eventually"
+            )
+    )
+}
+
 fn parse_with_spec(args: &[String], cmd_name: &str) -> IrResult<ParsedSpecTokens> {
     let spec: &CommandSpec = find_command_spec(cmd_name).expect("command spec must exist");
     let mut flags = Vec::new();
+    let mut seen_single = BTreeSet::<&'static str>::new();
     let mut positionals = Vec::new();
     let mut i = 0;
     while i < args.len() {
         let tok = args[i].as_str();
         let (name, inline_val) = split_flag_token(tok);
         if let Some(fs) = spec.flags.iter().find(|f| f.matches(name)) {
+            if matches!(fs.arity, FlagArity::Value)
+                && !is_repeatable_subcommand_flag(cmd_name, fs.key)
+                && !seen_single.insert(fs.key)
+            {
+                return Err(IrError::usage(
+                    "conflicting_flags",
+                    format!("duplicate flag `{}` for `{cmd_name}`", fs.key),
+                ));
+            }
             let val = match fs.arity {
                 FlagArity::Bool => {
                     reject_inline_val(name, inline_val)?;
@@ -1280,7 +1434,17 @@ fn build_solve_opts(args: &[String]) -> IrResult<SolveOpts> {
                 }
                 out.max_candidates = Some(n);
             }
-            "--why-not" => push_csv_balanced(&mut out.why_not, v.as_str()),
+            "--why-not" => {
+                let raw = v.as_str();
+                let before = out.why_not.len();
+                push_csv_balanced(&mut out.why_not, raw);
+                if out.why_not.len() == before {
+                    return Err(IrError::usage(
+                        "invalid_why_not",
+                        "`--why-not` requires a non-empty assignment expression",
+                    ));
+                }
+            }
             _ => unreachable!(),
         }
     }

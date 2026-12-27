@@ -825,3 +825,46 @@ fn parse_selected_ops_opt(v: Option<&WireJson>) -> IrResult<Vec<String>> {
     }
     Ok(out)
 }
+
+const TLA_MAPPING_DIGEST_PREFIX: &str = "\\* archsig_mapping_digest: ";
+
+/// `tla-mapping.json` の `digests` 以外の全メタデータ（variables/bound/assumptions/check_deadlock/subject 等）の正規化 SHA-256 を計算する。
+pub fn compute_mapping_metadata_digest_from_wire(wire: &WireJson) -> IrResult<String> {
+    let obj = wire.as_obj("tla-mapping")?;
+    let mut filtered = BTreeMap::new();
+    for (k, v) in obj {
+        if k == "digests" {
+            continue;
+        }
+        filtered.insert(k.clone(), v.clone());
+    }
+    let line = WireJson::Obj(filtered.into()).try_to_canonical_json_line()?;
+    Ok(archsig_common::canonical::sha256_digest(line.as_bytes()))
+}
+
+/// 生成した `.tla` モジュールの 1 行目（`---- MODULE ... ----`）直後に `archsig_mapping_digest` コメントを埋め込む。
+pub fn embed_mapping_digest_in_tla(tla_text: &str, digest: &str) -> String {
+    let tag = format!("{TLA_MAPPING_DIGEST_PREFIX}{digest}\n");
+    if let Some(nl) = tla_text.find('\n') {
+        let mut out = String::with_capacity(tla_text.len() + tag.len());
+        out.push_str(&tla_text[..=nl]);
+        out.push_str(&tag);
+        out.push_str(&tla_text[nl + 1..]);
+        out
+    } else {
+        format!("{tla_text}\n{tag}")
+    }
+}
+
+/// `.tla` モジュールヘッダから `\* archsig_mapping_digest: sha256:...` を抽出する。
+pub fn extract_mapping_digest_from_tla(tla_text: &str) -> Option<String> {
+    for line in tla_text.lines().take(16) {
+        if let Some(rest) = line.trim().strip_prefix(TLA_MAPPING_DIGEST_PREFIX) {
+            let trimmed = rest.trim();
+            if !trimmed.is_empty() {
+                return Some(trimmed.to_owned());
+            }
+        }
+    }
+    None
+}

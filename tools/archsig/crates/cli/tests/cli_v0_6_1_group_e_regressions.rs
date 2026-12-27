@@ -918,7 +918,7 @@ archmap MLinSys using LinSys {
     let log_path = tla_out.join("tlc.log");
     std::fs::write(
         &log_path,
-        "TLC2 Version 2.18\nParsing file /tmp/LLinSys_t_good.tla\nModel checking completed. No error has been found.\n4 states generated, 2 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 2.\n",
+        "TLC2 Version 2.18\nParsing file /tmp/LLinSys_t_good.tla\nModel checking completed. No error has been found.\n4 states generated, 2 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 2.\nFinished in 00s at (2026-12-27 00:00:00)\n",
     )?;
     let mapping_path = tla_out.join("tla-mapping.json");
     let orig_mapping = std::fs::read_to_string(&mapping_path)?;

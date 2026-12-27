@@ -392,13 +392,16 @@ fn run_tla_ingest_impl(
 
     let pre_bundle_cloned = tx.pre_bundle().cloned();
     verify_mapping_digests(
-        &req.mapping_path,
-        &mapping,
-        pre_bundle_cloned.as_ref(),
-        eff_root.as_deref(),
+        &MappingDigestCheckCtx {
+            mapping_path: &req.mapping_path,
+            mapping_bytes: &mapping_bytes,
+            mapping: &mapping,
+            pre_bundle: pre_bundle_cloned.as_ref(),
+            root_dir: eff_root.as_deref(),
+            state_dir: req.state_dir.as_deref(),
+            max_bytes,
+        },
         tx.source_cache_mut(),
-        req.state_dir.as_deref(),
-        max_bytes,
     )?;
 
     let pre_freshness = if let Some(ov) = override_freshness {
@@ -1372,46 +1375,117 @@ fn build_ingest_outcome(
     })
 }
 
-fn verify_mapping_digests(
-    mapping_path: &Path,
-    mapping: &ParsedMapping,
-    pre_bundle: Option<&archsig_lang::check::CheckedBundle>,
-    root_dir: Option<&Path>,
-    source_cache: &mut archsig_lang::source_cache::SourceFileCache,
-    state_dir: Option<&Path>,
+struct MappingDigestCheckCtx<'a> {
+    mapping_path: &'a Path,
+    mapping_bytes: &'a [u8],
+    mapping: &'a ParsedMapping,
+    pre_bundle: Option<&'a archsig_lang::check::CheckedBundle>,
+    root_dir: Option<&'a Path>,
+    state_dir: Option<&'a Path>,
     max_bytes: u64,
+}
+
+fn verify_mapping_digests(
+    ctx: &MappingDigestCheckCtx<'_>,
+    source_cache: &mut archsig_lang::source_cache::SourceFileCache,
 ) -> IrResult<()> {
-    // 1. 同ディレクトリの `<module>.tla` / `<module>.cfg` が存在すればバイトダイジェストを厳密照合
-    if let Some(dir) = mapping_path.parent() {
-        let tla_path = dir.join(format!("{}.tla", mapping.module));
-        if std::fs::symlink_metadata(&tla_path).is_ok() {
-            let bytes = read_bounded_input(&tla_path, max_bytes)?;
-            let actual = sha256_digest(&bytes);
-            if actual != mapping.digests.tla_bytes_digest {
-                return Err(IrError::invalid(
-                    "mapping_digest_mismatch",
-                    format!(
-                        "tla-mapping `digests.tla_bytes_digest` does not match `{}` (expected {}, got {actual})",
-                        tla_path.display(),
-                        mapping.digests.tla_bytes_digest
-                    ),
-                ));
-            }
+    let MappingDigestCheckCtx {
+        mapping_path,
+        mapping_bytes,
+        mapping,
+        pre_bundle,
+        root_dir,
+        state_dir,
+        max_bytes,
+    } = *ctx;
+    // 1. 同ディレクトリの `<module>.tla` / `<module>.cfg` の存在とバイトダイジェスト・メタデータ整合を必須照合（不在は fail-closed）
+    let dir = mapping_path.parent().ok_or_else(|| {
+        IrError::invalid(
+            "mapping_digest_mismatch",
+            format!(
+                "cannot resolve parent directory of tla-mapping `{}` to verify .tla/.cfg digests",
+                mapping_path.display()
+            ),
+        )
+    })?;
+    let tla_path = dir.join(format!("{}.tla", mapping.module));
+    if std::fs::symlink_metadata(&tla_path).is_err() {
+        return Err(IrError::invalid(
+            "mapping_digest_mismatch",
+            format!(
+                "required TLA+ module file `{}` is missing alongside tla-mapping (cannot verify `digests.tla_bytes_digest`)",
+                tla_path.display()
+            ),
+        ));
+    }
+    let tla_bytes = read_bounded_input(&tla_path, max_bytes)?;
+    let actual_tla = sha256_digest(&tla_bytes);
+    if actual_tla != mapping.digests.tla_bytes_digest {
+        return Err(IrError::invalid(
+            "mapping_digest_mismatch",
+            format!(
+                "tla-mapping `digests.tla_bytes_digest` does not match `{}` (expected {}, got {actual_tla})",
+                tla_path.display(),
+                mapping.digests.tla_bytes_digest
+            ),
+        ));
+    }
+
+    let cfg_path = dir.join(format!("{}.cfg", mapping.module));
+    if std::fs::symlink_metadata(&cfg_path).is_err() {
+        return Err(IrError::invalid(
+            "mapping_digest_mismatch",
+            format!(
+                "required TLA+ config file `{}` is missing alongside tla-mapping (cannot verify `digests.cfg_bytes_digest`)",
+                cfg_path.display()
+            ),
+        ));
+    }
+    let cfg_bytes = read_bounded_input(&cfg_path, max_bytes)?;
+    let actual_cfg = sha256_digest(&cfg_bytes);
+    if actual_cfg != mapping.digests.cfg_bytes_digest {
+        return Err(IrError::invalid(
+            "mapping_digest_mismatch",
+            format!(
+                "tla-mapping `digests.cfg_bytes_digest` does not match `{}` (expected {}, got {actual_cfg})",
+                cfg_path.display(),
+                mapping.digests.cfg_bytes_digest
+            ),
+        ));
+    }
+
+    // 1b. `.tla` ヘッダに埋め込まれた `archsig_mapping_digest` と `tla-mapping.json` 全メタデータ（bound/assumptions/check_deadlock/subject 等）を厳密照合
+    if let Ok(tla_text) = std::str::from_utf8(&tla_bytes)
+        && let Some(embedded_digest) = crate::mapping::extract_mapping_digest_from_tla(tla_text)
+    {
+        let mapping_wire = archsig_ir::json_wire::parse_wire_json(mapping_bytes)?;
+        let actual_meta = crate::mapping::compute_mapping_metadata_digest_from_wire(&mapping_wire)?;
+        if actual_meta != embedded_digest {
+            return Err(IrError::invalid(
+                "mapping_digest_mismatch",
+                format!(
+                    "tla-mapping metadata digest does not match `{}` header (expected {embedded_digest}, got {actual_meta})",
+                    tla_path.display()
+                ),
+            ));
         }
-        let cfg_path = dir.join(format!("{}.cfg", mapping.module));
-        if std::fs::symlink_metadata(&cfg_path).is_ok() {
-            let bytes = read_bounded_input(&cfg_path, max_bytes)?;
-            let actual = sha256_digest(&bytes);
-            if actual != mapping.digests.cfg_bytes_digest {
-                return Err(IrError::invalid(
-                    "mapping_digest_mismatch",
-                    format!(
-                        "tla-mapping `digests.cfg_bytes_digest` does not match `{}` (expected {}, got {actual})",
-                        cfg_path.display(),
-                        mapping.digests.cfg_bytes_digest
-                    ),
-                ));
-            }
+    }
+
+    // 1c. `.cfg` の `CHECK_DEADLOCK FALSE` 有無と `mapping.check_deadlock` の整合を照合
+    if let Ok(cfg_text) = std::str::from_utf8(&cfg_bytes) {
+        let cfg_disables_deadlock = cfg_text.lines().any(|line| {
+            let trimmed = line.trim();
+            trimmed == "CHECK_DEADLOCK FALSE"
+        });
+        if cfg_disables_deadlock == mapping.check_deadlock {
+            return Err(IrError::invalid(
+                "mapping_digest_mismatch",
+                format!(
+                    "tla-mapping `check_deadlock={}` conflicts with `{}`",
+                    mapping.check_deadlock,
+                    cfg_path.display()
+                ),
+            ));
         }
     }
 
@@ -1465,7 +1539,7 @@ fn verify_mapping_digests(
         return Ok(());
     }
 
-    // 3. 通常 export 経路: ワークスペースの現行モデル（対象 Law 宣言・対象スナップショット）と照合
+    // 3. 通常 export 経路: ワークスペースの現行モデル（対象 Law 宣言・対象スナップショット・対象 subject）と照合
     if let Some(bundle) = pre_bundle {
         let ir = archsig_ir::lower_bundle_with_cache(bundle, root_dir, source_cache)?;
         let actual_archmap = ir.snapshot_model_digest(&mapping.snapshot);
@@ -1477,6 +1551,19 @@ fn verify_mapping_digests(
                     mapping.snapshot
                 ),
             ));
+        }
+        if let Some(snap) = ir.object_model.snapshots.get(&mapping.snapshot) {
+            for sm in &mapping.subjects {
+                if !snap.subjects.contains_key(&sm.subject) {
+                    return Err(IrError::invalid(
+                        "mapping_digest_mismatch",
+                        format!(
+                            "tla-mapping subject `{}` does not exist in workspace snapshot `{}`",
+                            sm.subject, mapping.snapshot
+                        ),
+                    ));
+                }
+            }
         }
         let law_decls: Vec<&str> = mapping
             .action_to_op

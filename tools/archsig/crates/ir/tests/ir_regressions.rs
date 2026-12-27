@@ -624,6 +624,8 @@ fn ir_value_fn_roundtrip_and_zero_candidate_handle_exit_65() {
     env_int.verdict = Verdict::Interrupted;
     env_int.exit_code = 130;
     env_int.interrupt_kind = Some(InterruptKind::Sigint);
+    env_int.handle = None;
+    env_int.evidence_ref = None;
     let ck = CommandCacheKey {
         ir_digest: "sha256:dummy".to_owned(),
         command: "verify".to_owned(),

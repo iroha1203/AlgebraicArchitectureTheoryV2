@@ -73,7 +73,7 @@ archsig tla ingest \
 - **対応関係の 6 区分（`correspondence_kind` / `tlc_verdict`）**:
   - `counterexample_refutation`（`tlc_verdict: "counterexample_found"`, exit `1`, `tla_invariant_violated`）: `Inv_<name>` が違反した安全性反例トレース。
   - `deadlock_counterexample`（`tlc_verdict: "deadlock_found"`, exit `1`, `tla_deadlock_reached`）: `Error: Deadlock reached.` を検出。
-  - `liveness_counterexample`（`tlc_verdict: "liveness_violated"`, exit `1`, `tla_liveness_violated`）: `Error: Temporal properties were violated.` / `Error: Property <Prop> is violated.` および lasso トレース（`Back to state <K>` / `Stuttering`）を検出。安全性違反・デッドロック・境界超過と厳密分離し、`properties` 未宣言マッピングとの組み合わせは fail-closed（exit `65`）で拒否する。
+  - `liveness_counterexample`（`tlc_verdict: "liveness_violated"`, exit `1`, `tla_liveness_violated`）: `Error: Temporal properties were violated.` / `Error: Temporal property <Prop> was violated.` / `Error: Temporal property <Prop> is violated.` / `Error: Property <Prop> is violated.` および lasso トレース（`Back to state <K>` / `Stuttering`）を検出。安全性違反・デッドロック・境界超過と厳密分離し、`properties` 未宣言マッピングとの組み合わせは fail-closed（exit `65`）で拒否する。
   - `bound_exceeded`（`tlc_verdict: "bound_exceeded"`, exit `2`, `tla_bound_exceeded`）: `Error: Invariant TypeOK is violated.` を検出。最終状態と `variables[].bound` を照合して `exceeded_variables[]` を `finding.detail` に記録し（`bounded_variable_count == 0` または超過変数が 0 件の不整合ログは exit `65` で fail-closed）、既存の `--on`（`source_handle` 存在時）/`--bound`/`--param`/射影フラグを保持したまま超過変数の範囲を広げた `archsig tla export` コマンドを `next_actions[]` へ出力する。
   - `finite_model_bounded`（`tlc_verdict: "bounded_pass"`, exit `0`）: `bounded_variable_count > 0` の有限仮定の下でエラーなし完了（`proof_scope.bounded = true`）。
   - `exact_finite_domain`（`tlc_verdict: "exact_finite_pass"`, exit `0`）: `bounded_variable_count == 0` の本来有限域でエラーなし完了（`proof_scope.bounded = false`）。
@@ -81,13 +81,13 @@ archsig tla ingest \
 ### 3.2 結論注入を避けた還流データ構成・タイムライン・次手接続
 
 1. **最終状態の原始値還流と全ステップ `trace_steps[]` 構造化保持**:
-   - 最終状態の各 TLA+ 変数値（`Option<T>` レコード含む）を `tla-mapping.json` で逆写像し、新規差分スナップショット内へ各選択主体の `<subject>_ce` として原始値記録する（複数主体時は全主体の `<subj>_ce` を記録）。
+   - 最終状態の各 TLA+ 変数値（`Option<T>` レコード含む）を `tla-mapping.json` で逆写像し、新規差分スナップショット内へ各選択主体の `<subject>_ce` として原始値記録する（複数主体時は全主体の `<subj>_ce` を記録し、元スナップショットに同名主体が既に存在する場合は `<subject>_ce_2`, `<subject>_ce_3`, ... へ連番退避する）。
    - 反例・デッドロック・活性違反・境界超過の全ステップ（`step`, `action`, `archsig_operation?`, `state`, 前ステップからの変化 `diff`）および lasso 情報（`lasso_loop_start`, `lasso_stuttering`）を `certificates.tla_ingest`・`finding.detail` へ保持し、`-H` で人間可読な `Timeline` と超過変数一覧を表示する。
    - 反例・デッドロック・活性違反の `next_actions[]` から、元の Law での独立再検証（`archsig verify --snapshot <snap>`）、リグレッションテスト仕様生成（`archsig plan-obs --test-cases --from-tla <handle>`）、および修復検討（`archsig solve --snapshot <snap> --change ...`）へ直結する実行可能コマンドを出力する。
 2. **設計案絞り込み・過大一般化防止用の原始観測記録（`--record-entity` 指定時）**:
    - 結論ラベルは `.archmap` へ注入せず、TLC ログと対応表から直接読んだ原始観測値 7 項目（`states_generated`, `distinct_states`, `depth`, `counterexample_length`, `deadlock_found`, `type_ok_violated`, `bounded_variable_count`）のみを記録する。
 3. **不完全・不整合ログと不正入力・未対応版の fail-closed（exit `65` / `69`）**:
-   - モジュール名不一致、未登録不変条件／未登録時相性質違反、不正 lasso ループ先、連結ログ・複数エラー・未知 `Error:` 行、通過時の `states left on queue != 0`・統計行欠落、空 `State` ブロック、改ざんマッピング、不正 ID / 衝突は exit `65`、未対応 `format` / `semantics` は exit `69` で拒否する。
+   - `.tla` ヘッダの `archsig_mapping_digest` 照合および隣接 `.tla` / `.cfg`（`CHECK_DEADLOCK` 含む）の必須整合検証、マッピング内の対象 `subject` 実在照合、モジュール名不一致、未登録不変条件／未登録時相性質違反、不正 lasso ループ先、連結ログ・複数エラー・未知 `Error:` 行、通過時の `states left on queue != 0`・統計行欠落・`Finished in ...` 完了行欠落、空 `State` ブロック、改ざんマッピング、不正 ID / 衝突は exit `65`、未対応 `format` / `semantics` は exit `69` で拒否する。
 
 ## 4. 関連文書
 

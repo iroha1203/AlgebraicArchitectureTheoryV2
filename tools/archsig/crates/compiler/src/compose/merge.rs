@@ -425,113 +425,34 @@ fn run_merge_two_diagram(
     }
 
     // 合流オーバーレイ上で全 required invariant を独立再評価検算
-    let mut merged_overlay = SnapshotOverlay::for_snapshot(snap_id.clone());
-    for (k, v) in &merged_overrides {
-        merged_overlay.insert_known(k.clone(), v.clone());
-    }
-    let eval_opts = VerifyEvalOptions {
-        snapshot: Some(snap_id.clone()),
-        overlay: Some(merged_overlay),
-        ..Default::default()
-    };
-    let eval_out = match evaluate_invariants(ctx.ir, &eval_opts, Some(ctx.control)) {
-        Ok(o) => o,
-        Err(EvalError::Interrupted { signal, detail }) => {
-            return finalize_interrupted(
-                ctx, "compose", canon, signal, detail, backends, inputs_doc,
+    match reevaluate_merged_overlay(
+        ctx,
+        MergedReevalArgs {
+            cache_key,
+            canon,
+            backends: backends.clone(),
+            snap_id: &snap_id,
+            merged_overrides: &merged_overrides,
+            missing_finding_id: "f_merge_reeval_missing",
+            inputs_doc: inputs_doc.clone(),
+        },
+    )? {
+        MergedReevalOutcome::Established => {}
+        MergedReevalOutcome::Refuted(inv_refuted) => {
+            return finalize_merge_refuted(
+                ctx,
+                MergeRefutedArgs {
+                    cache_key,
+                    canon,
+                    backends,
+                    code: archsig_ir::DomainFindingCode::MergedInvariantViolated,
+                    messages: inv_refuted,
+                    diagram_wire: diagram_cert.unwrap_or_else(|| WireJson::Obj(Default::default())),
+                    inputs_doc,
+                },
             );
         }
-        Err(e) => return Err(eval_err_to_ir(e)),
-    };
-
-    let mut inv_refuted = Vec::new();
-    for inv in &eval_out {
-        match &inv.status {
-            InvariantStatus::Refuted { detail, .. } => {
-                inv_refuted.push(format!("{}: {detail}", inv.qname));
-            }
-            InvariantStatus::Undetermined {
-                code,
-                limit_info,
-                missing_slots,
-                detail,
-                locations,
-                ..
-            } => {
-                if *code == UndeterminedCode::UnobservedDependency {
-                    let mslots = slot_keys_to_missing_slots(ctx.ir, &snap_id, missing_slots);
-                    return finalize_compute_outcome(
-                        ctx,
-                        cache_key,
-                        ComputeOutcomeArgs {
-                            command: "compose",
-                            canonical_args: canon,
-                            verdict: Verdict::Undetermined,
-                            interrupt_kind: None,
-                            summary: "merged invariant re-evaluation depends on missing slot(s)"
-                                .to_owned(),
-                            findings: vec![make_undetermined_finding(
-                                "f_merge_reeval_missing",
-                                UndeterminedCode::UnobservedDependency,
-                                "missing slot(s) in merged invariant re-evaluation",
-                                "merged invariant re-evaluation depends on missing slot(s)",
-                                &mslots,
-                            )],
-                            candidates: Vec::new(),
-                            missing_slots: mslots,
-                            next_actions: vec![NextAction::RunCommand {
-                                command: "archsig plan-obs --from <handle>".to_owned(),
-                                reason: "observe missing slots for merged invariant check"
-                                    .to_owned(),
-                            }],
-                            scope_kind: ProofScopeKind::PartialEvaluation,
-                            backends_used: backends,
-                            applicability_satisfied: false,
-                            bounded: true,
-                            vacuously_true_empty_fiber: false,
-                            reevaluation_verified: false,
-                            caveat: "merged state re-evaluation encountered missing slot"
-                                .to_owned(),
-                            applicability_checks: Vec::new(),
-                            certificates: BTreeMap::new(),
-                            reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(false))]),
-                            inputs_doc,
-                        },
-                    );
-                }
-                return crate::compose::finalize_compose_undet_with_limit(
-                    ctx,
-                    ComposeUndetArgs {
-                        canon,
-                        cache_key,
-                        backends,
-                        scope_kind: ProofScopeKind::PartialEvaluation,
-                        code: *code,
-                        detail: detail.clone(),
-                        locations: locations.clone(),
-                        next_actions: Vec::new(),
-                        inputs_doc,
-                    },
-                    limit_info.clone(),
-                );
-            }
-            InvariantStatus::Established { .. } => {}
-        }
-    }
-
-    if !inv_refuted.is_empty() {
-        return finalize_merge_refuted(
-            ctx,
-            MergeRefutedArgs {
-                cache_key,
-                canon,
-                backends,
-                code: archsig_ir::DomainFindingCode::MergedInvariantViolated,
-                messages: inv_refuted,
-                diagram_wire: diagram_cert.unwrap_or_else(|| WireJson::Obj(Default::default())),
-                inputs_doc,
-            },
-        );
+        MergedReevalOutcome::Returned(out) => return Ok(out),
     }
 
     let assign_wire: Vec<WireJson> = merged_overrides
@@ -887,4 +808,154 @@ fn try_build_merge_diagram_spec(
         edge_eval_conditions: BTreeMap::new(),
         provenance: prov,
     })
+}
+
+pub(crate) struct MergedReevalArgs<'a> {
+    pub(crate) cache_key: Option<&'a CommandCacheKey>,
+    pub(crate) canon: &'a str,
+    pub(crate) backends: Vec<BackendKind>,
+    pub(crate) snap_id: &'a str,
+    pub(crate) merged_overrides: &'a BTreeMap<(String, String), IrValue>,
+    pub(crate) missing_finding_id: &'a str,
+    pub(crate) inputs_doc: WireJson,
+}
+
+pub(crate) enum MergedReevalOutcome {
+    Established,
+    Refuted(Vec<String>),
+    Returned((ResponseEnvelope, EvidenceDoc)),
+}
+
+/// 合流後の具体オーバーレイ上で全対象不変条件を独立再評価する。
+/// `Undetermined` が先に出現しても全不変条件を走査し、確定反例（`Refuted`）が存在すれば
+/// `Undetermined` で隠蔽せず `MergedReevalOutcome::Refuted` を優先して返す。
+pub(crate) fn reevaluate_merged_overlay(
+    ctx: &CompileCtx<'_>,
+    args: MergedReevalArgs<'_>,
+) -> IrResult<MergedReevalOutcome> {
+    let mut merged_overlay = SnapshotOverlay::for_snapshot(args.snap_id.to_owned());
+    for (k, v) in args.merged_overrides {
+        merged_overlay.insert_known(k.clone(), v.clone());
+    }
+    let eval_opts = VerifyEvalOptions {
+        snapshot: Some(args.snap_id.to_owned()),
+        overlay: Some(merged_overlay),
+        ..Default::default()
+    };
+    let eval_out = match evaluate_invariants(ctx.ir, &eval_opts, Some(ctx.control)) {
+        Ok(o) => o,
+        Err(EvalError::Interrupted { signal, detail }) => {
+            let out = finalize_interrupted(
+                ctx,
+                "compose",
+                args.canon,
+                signal,
+                detail,
+                args.backends,
+                args.inputs_doc,
+            )?;
+            return Ok(MergedReevalOutcome::Returned(out));
+        }
+        Err(e) => return Err(eval_err_to_ir(e)),
+    };
+
+    let mut inv_refuted = Vec::new();
+    let mut all_missing_slots: BTreeSet<SlotKey> = BTreeSet::new();
+    let mut first_other_undet: Option<(
+        UndeterminedCode,
+        String,
+        Vec<archsig_ir::SourceLocation>,
+        Option<archsig_ir::ResourceLimitInfo>,
+    )> = None;
+
+    for inv in &eval_out {
+        match &inv.status {
+            InvariantStatus::Refuted { detail, .. } => {
+                inv_refuted.push(format!("{}: {detail}", inv.qname));
+            }
+            InvariantStatus::Undetermined {
+                code,
+                limit_info,
+                missing_slots,
+                detail,
+                locations,
+                ..
+            } => {
+                if *code == UndeterminedCode::UnobservedDependency {
+                    for sk in missing_slots {
+                        all_missing_slots.insert(sk.clone());
+                    }
+                } else if first_other_undet.is_none() {
+                    first_other_undet =
+                        Some((*code, detail.clone(), locations.clone(), limit_info.clone()));
+                }
+            }
+            InvariantStatus::Established { .. } => {}
+        }
+    }
+
+    if !inv_refuted.is_empty() {
+        return Ok(MergedReevalOutcome::Refuted(inv_refuted));
+    }
+
+    if !all_missing_slots.is_empty() {
+        let mslots = slot_keys_to_missing_slots(ctx.ir, args.snap_id, &all_missing_slots);
+        let out = finalize_compute_outcome(
+            ctx,
+            args.cache_key,
+            ComputeOutcomeArgs {
+                command: "compose",
+                canonical_args: args.canon,
+                verdict: Verdict::Undetermined,
+                interrupt_kind: None,
+                summary: "merged invariant re-evaluation depends on missing slot(s)".to_owned(),
+                findings: vec![make_undetermined_finding(
+                    args.missing_finding_id,
+                    UndeterminedCode::UnobservedDependency,
+                    "missing slot(s) in merged invariant re-evaluation",
+                    "merged invariant re-evaluation depends on missing slot(s)",
+                    &mslots,
+                )],
+                candidates: Vec::new(),
+                missing_slots: mslots,
+                next_actions: vec![NextAction::RunCommand {
+                    command: "archsig plan-obs --from <handle>".to_owned(),
+                    reason: "observe missing slots for merged invariant check".to_owned(),
+                }],
+                scope_kind: ProofScopeKind::PartialEvaluation,
+                backends_used: args.backends,
+                applicability_satisfied: false,
+                bounded: true,
+                vacuously_true_empty_fiber: false,
+                reevaluation_verified: false,
+                caveat: "merged state re-evaluation encountered missing slot".to_owned(),
+                applicability_checks: Vec::new(),
+                certificates: BTreeMap::new(),
+                reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(false))]),
+                inputs_doc: args.inputs_doc,
+            },
+        )?;
+        return Ok(MergedReevalOutcome::Returned(out));
+    }
+
+    if let Some((code, detail, locations, limit_info)) = first_other_undet {
+        let out = crate::compose::finalize_compose_undet_with_limit(
+            ctx,
+            ComposeUndetArgs {
+                canon: args.canon,
+                cache_key: args.cache_key,
+                backends: args.backends,
+                scope_kind: ProofScopeKind::PartialEvaluation,
+                code,
+                detail,
+                locations,
+                next_actions: Vec::new(),
+                inputs_doc: args.inputs_doc,
+            },
+            limit_info,
+        )?;
+        return Ok(MergedReevalOutcome::Returned(out));
+    }
+
+    Ok(MergedReevalOutcome::Established)
 }

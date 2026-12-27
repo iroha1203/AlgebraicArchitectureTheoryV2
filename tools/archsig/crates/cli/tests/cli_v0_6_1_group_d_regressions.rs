@@ -1355,6 +1355,38 @@ archmap M using S {
         );
     }
     archsig_ir::store::save_evidence(&state_dir, &fr_amb_h, &tampered_ev)?;
+    // #8543: ストアの evidence_digest と不整合な改ざん evidence は入口で fail-closed (exit 65: corrupted_evidence)
+    let raw_tampered_res = cli(
+        &ws,
+        &[
+            "solve",
+            "--from",
+            &fr_amb_h,
+            "--law-module",
+            "Lfr",
+            "--req-dir",
+            "t1=1,t2=0",
+        ],
+    );
+    assert_eq!(
+        raw_tampered_res.exit_code, 65,
+        "#8543: raw tampered evidence must fail-closed to exit 65: {}",
+        raw_tampered_res.stdout
+    );
+    // ストアの evidence_digest も再署名した場合でも、下流の coker_basis 検算で fail-closed (exit 2)
+    let stored_orig = archsig_ir::store::load_handle(&state_dir, &fr_amb_h).ok();
+    let tampered_digest = archsig_ir::store::compute_evidence_digest(&tampered_ev)?;
+    let stored_raw = archsig_ir::parse_wire_json(&std::fs::read(
+        state_dir.join("store").join(format!("{fr_amb_h}.json")),
+    )?)?;
+    let stored_handle = archsig_ir::StoredHandle::from_wire_json(&stored_raw)?;
+    let _ = stored_orig;
+    archsig_ir::store::save_handle_with_evidence_digest_opts(
+        &state_dir,
+        &stored_handle,
+        Some(&tampered_digest),
+        true,
+    )?;
     let tampered_res = cli(
         &ws,
         &[
@@ -1374,6 +1406,13 @@ archmap M using S {
     );
     assert_eq!(parse_env(&tampered_res)?.verdict, Verdict::Undetermined);
     archsig_ir::store::save_evidence(&state_dir, &fr_amb_h, &orig_ev_doc)?;
+    let orig_digest = archsig_ir::store::compute_evidence_digest(&orig_ev_doc)?;
+    archsig_ir::store::save_handle_with_evidence_digest_opts(
+        &state_dir,
+        &stored_handle,
+        Some(&orig_digest),
+        true,
+    )?;
 
     // --- Fp(5) 係数体での Ariadne 再利用一致検証 ---
     let fp_base = cli(

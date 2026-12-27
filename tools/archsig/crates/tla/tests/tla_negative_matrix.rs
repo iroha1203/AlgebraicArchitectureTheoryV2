@@ -258,7 +258,7 @@ fn fail_closed_exit_65_ingest_tampered_mapping_bad_logs_and_collisions() -> TRes
         &default_export_req("Rules", out.clone(), &[("bal", 0, 12)], &[("inc.d", 1, 2)]),
     )?;
 
-    let ok_log = "TLC2 Version 2.18\nParsing file /tmp/Rules_v0.tla\nModel checking completed. No error has been found.\n10 states generated, 5 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 2.\n";
+    let ok_log = "TLC2 Version 2.18\nParsing file /tmp/Rules_v0.tla\nModel checking completed. No error has been found.\n10 states generated, 5 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 2.\nFinished in 00s at (2026-12-27 00:00:00)\n";
     let lp_ok = ws.write("out/ok.log", ok_log)?;
 
     // 1. 結論注入 ID (`--snapshot-id is_violation`) -> exit 65
@@ -271,7 +271,7 @@ fn fail_closed_exit_65_ingest_tampered_mapping_bad_logs_and_collisions() -> TRes
     assert_exit_err(try_ingest(&req_dup_snap), 65, "duplicate snapshot id")?;
 
     // 3. --record-subject 衝突 (`s_a_ce` が counterexample subject と衝突, `s_a` が親 subject と衝突)
-    let ce_log = "TLC2 Version 2.18\nParsing file /tmp/Rules_v0.tla\nError: Invariant Inv_cap is violated.\nError: The behavior up to this point is:\nState 1: <Initial predicate>\n/\\ bal = 5\n/\\ open = TRUE\nState 2: <Action_inc line 10, col 1 to line 12, col 10 of module Rules_v0>\n/\\ bal = 11\n/\\ open = TRUE\n8 states generated, 4 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 2.\n";
+    let ce_log = "TLC2 Version 2.18\nParsing file /tmp/Rules_v0.tla\nError: Invariant Inv_cap is violated.\nError: The behavior up to this point is:\nState 1: <Initial predicate>\n/\\ bal = 5\n/\\ open = TRUE\nState 2: <Action_inc line 10, col 1 to line 12, col 10 of module Rules_v0>\n/\\ bal = 11\n/\\ open = TRUE\n8 states generated, 4 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 2.\nFinished in 00s at (2026-12-27 00:00:00)\n";
     let lp_ce = ws.write("out/ce.log", ce_log)?;
     let mut req_col_ce = base_ingest_req(&ws, &out, lp_ce.clone(), Some("s_col_ce"));
     req_col_ce.record_entity = Some("S.Record".to_owned());
@@ -301,23 +301,23 @@ fn fail_closed_exit_65_ingest_tampered_mapping_bad_logs_and_collisions() -> TRes
     let bad_logs = [
         (
             "wrong_mod",
-            "TLC2 Version 2.18\nParsing file /tmp/OtherMod.tla\nError: Invariant Inv_cap is violated.\nError: The behavior up to this point is:\nState 1: <Initial predicate>\n/\\ v_bal = 5\nState 2: <Action_inc line 10, col 1 to line 12, col 10 of module OtherMod>\n/\\ v_bal = 11\n8 states generated, 4 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 2.\n",
+            "TLC2 Version 2.18\nParsing file /tmp/OtherMod.tla\nError: Invariant Inv_cap is violated.\nError: The behavior up to this point is:\nState 1: <Initial predicate>\n/\\ v_bal = 5\nState 2: <Action_inc line 10, col 1 to line 12, col 10 of module OtherMod>\n/\\ v_bal = 11\n8 states generated, 4 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 2.\nFinished in 00s at (2026-12-27 00:00:00)\n",
         ),
         (
             "concat",
-            "TLC2 Version 2.18\nParsing file /tmp/Rules_v0.tla\nModel checking completed. No error has been found.\nTLC2 Version 2.18\n4 states generated, 2 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 1.\n",
+            "TLC2 Version 2.18\nParsing file /tmp/Rules_v0.tla\nModel checking completed. No error has been found.\nTLC2 Version 2.18\n4 states generated, 2 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 1.\nFinished in 00s at (2026-12-27 00:00:00)\n",
         ),
         (
             "nonzero_q",
-            "TLC2 Version 2.18\nParsing file /tmp/Rules_v0.tla\nModel checking completed. No error has been found.\n10 states generated, 5 distinct states found, 2 states left on queue.\nThe depth of the complete state graph search is 2.\n",
+            "TLC2 Version 2.18\nParsing file /tmp/Rules_v0.tla\nModel checking completed. No error has been found.\n10 states generated, 5 distinct states found, 2 states left on queue.\nThe depth of the complete state graph search is 2.\nFinished in 00s at (2026-12-27 00:00:00)\n",
         ),
         (
             "empty_state",
-            "TLC2 Version 2.18\nParsing file /tmp/Rules_v0.tla\nError: Invariant Inv_cap is violated.\nError: The behavior up to this point is:\nState 1: <Initial predicate>\n8 states generated, 4 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 1.\n",
+            "TLC2 Version 2.18\nParsing file /tmp/Rules_v0.tla\nError: Invariant Inv_cap is violated.\nError: The behavior up to this point is:\nState 1: <Initial predicate>\n8 states generated, 4 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 1.\nFinished in 00s at (2026-12-27 00:00:00)\n",
         ),
         (
             "missing_depth",
-            "TLC2 Version 2.18\nParsing file /tmp/Rules_v0.tla\nModel checking completed. No error has been found.\n10 states generated, 5 distinct states found, 0 states left on queue.\n",
+            "TLC2 Version 2.18\nParsing file /tmp/Rules_v0.tla\nModel checking completed. No error has been found.\n10 states generated, 5 distinct states found, 0 states left on queue.\nFinished in 00s at (2026-12-27 00:00:00)\n",
         ),
     ];
     for (tag, body) in bad_logs {
@@ -417,7 +417,7 @@ fn fail_closed_exit_69_unsupported_types_exprs_and_mapping_versions() -> TRes {
     write_standard_ws(&ws_ver, BASE_SCHEMA, BASE_LAW, BASE_MAP)?;
     let log_ok = ws_ver.write(
         "ok.log",
-        "TLC2 Version 2.18\nModel checking completed. No error has been found.\n1 states generated, 1 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 0.\n",
+        "TLC2 Version 2.18\nModel checking completed. No error has been found.\n1 states generated, 1 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 0.\nFinished in 00s at (2026-12-27 00:00:00)\n",
     )?;
     for (tag, json) in [
         (

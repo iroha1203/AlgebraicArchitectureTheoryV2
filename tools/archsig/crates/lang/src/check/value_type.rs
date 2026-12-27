@@ -10,7 +10,6 @@ use crate::digest::format_resolved_type as fmt_ty;
 use crate::error::LangResult;
 use crate::span::{SourceFile, Span};
 use crate::typed::{CheckedRat, CheckedValue};
-use archsig_common::prime::is_prime;
 use num_bigint::BigInt;
 use num_integer::Integer;
 use num_traits::Zero;
@@ -156,14 +155,7 @@ fn check_value_expr_depth_inner(
             Ok(Some(CheckedValue::Rat(rat)))
         }
         (ValueExprKind::Fp(fp), ResolvedType::Fp(exp_m)) => {
-            if !is_prime(&fp.modulus) {
-                return Err(span_err(
-                    files,
-                    val.span,
-                    "non_prime_modulus",
-                    format!("`Fp({})` requires a prime modulus >= 2", fp.modulus),
-                ));
-            }
+            crate::check::type_resolve::check_fp_modulus_prime(&fp.modulus, val.span, files)?;
             if &fp.modulus != exp_m {
                 return Err(span_err(
                     files,

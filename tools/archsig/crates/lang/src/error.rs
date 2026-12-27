@@ -35,6 +35,8 @@ pub struct LangErrorDetail {
     pub path: Option<String>,
     pub line: Option<usize>,
     pub col: Option<usize>,
+    pub interrupted: Option<archsig_common::control::Signal>,
+    pub resource_limit: Option<(String, u64, u64)>,
 }
 
 /// 統一 DSL の字句・構文・静的検査・ロック検証エラー。
@@ -59,6 +61,44 @@ impl LangError {
             path: None,
             line: None,
             col: None,
+            interrupted: None,
+            resource_limit: None,
+        }))
+    }
+
+    pub fn interrupted(
+        signal: archsig_common::control::Signal,
+        message: impl Into<String>,
+    ) -> Self {
+        Self(Box::new(LangErrorDetail {
+            exit: LangExitKind::Error,
+            code: format!("interrupted_{}", signal.wire().to_ascii_lowercase()),
+            message: message.into(),
+            span: None,
+            path: None,
+            line: None,
+            col: None,
+            interrupted: Some(signal),
+            resource_limit: None,
+        }))
+    }
+
+    pub fn resource_limit_exceeded(
+        limit_name: impl Into<String>,
+        limit: u64,
+        observed: u64,
+        message: impl Into<String>,
+    ) -> Self {
+        Self(Box::new(LangErrorDetail {
+            exit: LangExitKind::Error,
+            code: "resource_limit_exceeded".to_owned(),
+            message: message.into(),
+            span: None,
+            path: None,
+            line: None,
+            col: None,
+            interrupted: None,
+            resource_limit: Some((limit_name.into(), limit, observed)),
         }))
     }
 

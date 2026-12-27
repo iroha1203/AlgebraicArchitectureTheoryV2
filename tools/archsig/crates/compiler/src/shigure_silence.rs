@@ -396,11 +396,20 @@ pub(crate) fn missing_slot_labels(missing_slots: &[MissingSlot]) -> Vec<String> 
 }
 
 pub(crate) fn collect_ir_guarded_operations(ir: &UnifiedIr) -> Vec<String> {
+    collect_ir_guarded_operations_in_module(ir, None)
+}
+
+pub(crate) fn collect_ir_guarded_operations_in_module(
+    ir: &UnifiedIr,
+    law_module: Option<&str>,
+) -> Vec<String> {
     let mut ops: Vec<String> = ir
         .operation_system
         .operations
         .values()
-        .filter(|op| op.is_guarded)
+        .filter(|op| {
+            (op.is_guarded || op.when_expr.is_some()) && law_module.is_none_or(|lm| op.module == lm)
+        })
         .map(|op| op.qname.clone())
         .collect();
     ops.sort();

@@ -45,13 +45,34 @@ fn finish_decision(prime: bool, control: &Control, point: Checkpoint) -> Result<
     control.checkpoint(point).map(|()| prime)
 }
 
+fn modpow_controlled(
+    base: &BigUint,
+    exp: &BigUint,
+    modulus: &BigUint,
+    control: &Control,
+    point: Checkpoint,
+) -> Result<BigUint, Signal> {
+    let mut result = BigUint::one();
+    let mut cur = base % modulus;
+    let bits = exp.bits();
+    for bit_idx in 0..bits {
+        control.checkpoint(point)?;
+        if exp.bit(bit_idx) {
+            result = (&result * &cur) % modulus;
+        }
+        cur = (&cur * &cur) % modulus;
+    }
+    control.checkpoint(point)?;
+    Ok(result)
+}
+
 fn strong_fermat_base2(n: &BigUint, control: &Control, point: Checkpoint) -> Result<bool, Signal> {
     control.checkpoint(point)?;
     let one = BigUint::one();
     let n1 = n - &one;
     let s = n1.trailing_zeros().unwrap_or(0);
     let d = &n1 >> s;
-    let mut x = BigUint::from(2u32).modpow(&d, n);
+    let mut x = modpow_controlled(&BigUint::from(2u32), &d, n, control, point)?;
     if x == one || x == n1 {
         // Passing this test leaves the Lucas test unexamined.
         control.checkpoint(point)?;

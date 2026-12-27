@@ -92,7 +92,7 @@ fn finding1_root_override_updates_lock_with_custom_root_digest() -> TRes {
             &[("step_p.d", 1, 2)],
         ),
     )?;
-    let log_text = "TLC2 Version 2.18\nParsing file /tmp/Rules_v0.tla\nModel checking completed. No error has been found.\n6 states generated, 3 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 1.\n";
+    let log_text = "TLC2 Version 2.18\nParsing file /tmp/Rules_v0.tla\nModel checking completed. No error has been found.\n6 states generated, 3 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 1.\nFinished in 00s at (2026-12-27 00:00:00)\n";
     let custom_log = custom_root.join("tla_out/tlc.log");
     fs::write(&custom_log, log_text)?;
 
@@ -135,7 +135,7 @@ archmap M2 using S {
     let ir = load_ir(&ws)?;
     let ok_log = ws.write(
         "ok.log",
-        "TLC2 Version 2.18\nParsing file /tmp/Rules_v_spec.tla\nModel checking completed. No error has been found.\n4 states generated, 2 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 1.\n",
+        "TLC2 Version 2.18\nParsing file /tmp/Rules_v_spec.tla\nModel checking completed. No error has been found.\n4 states generated, 2 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 1.\nFinished in 00s at (2026-12-27 00:00:00)\n",
     )?;
 
     // (A1) specification スナップショットに対して tampered mapping (`source_origin_mode: proposed`) で workspace 無し取込 -> exit 65
@@ -160,7 +160,14 @@ archmap M2 using S {
     r1.workspace_path = None;
     r1.mapping_path = bad_prop;
     let err1 = assert_exit_err(try_ingest(&r1), 65, "proposed extends specification")?;
-    assert_eq!(err1.code, "origin_mode_mismatch");
+    assert!(
+        matches!(
+            err1.code.as_str(),
+            "mapping_digest_mismatch" | "origin_mode_mismatch"
+        ),
+        "unexpected err1.code={}",
+        err1.code
+    );
 
     // (A2) observed スナップショットに対して tampered mapping (`source_origin_mode: specification`) -> exit 65
     let out_obs = ws.root.join("out_obs");
@@ -182,13 +189,20 @@ archmap M2 using S {
     )?;
     let ok_obs_log = ws.write(
         "ok_obs.log",
-        "TLC2 Version 2.18\nParsing file /tmp/Rules_v_obs.tla\nModel checking completed. No error has been found.\n4 states generated, 2 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 1.\n",
+        "TLC2 Version 2.18\nParsing file /tmp/Rules_v_obs.tla\nModel checking completed. No error has been found.\n4 states generated, 2 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 1.\nFinished in 00s at (2026-12-27 00:00:00)\n",
     )?;
     let mut r2 = base_ingest_req(&ws, &out_obs, ok_obs_log.clone(), Some("s_bad_s"));
     r2.workspace_path = None;
     r2.mapping_path = bad_spec;
     let err2 = assert_exit_err(try_ingest(&r2), 65, "specification extends observed")?;
-    assert_eq!(err2.code, "origin_mode_mismatch");
+    assert!(
+        matches!(
+            err2.code.as_str(),
+            "mapping_digest_mismatch" | "origin_mode_mismatch"
+        ),
+        "unexpected err2.code={}",
+        err2.code
+    );
 
     // (A3) 別 archmap モジュール M2 既存 snapshot 名との重複 -> exit 65
     let mut r3 = base_ingest_req(&ws, &out_obs, ok_obs_log.clone(), Some("taken_in_m2"));
@@ -233,7 +247,7 @@ fn finding3_unified_dsl_lexical_ident_rejections() -> TRes {
     )?;
     let log = ws.write(
         "ok.log",
-        "TLC2 Version 2.18\nParsing file /tmp/Rules_v0.tla\nModel checking completed. No error has been found.\n4 states generated, 2 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 1.\n",
+        "TLC2 Version 2.18\nParsing file /tmp/Rules_v0.tla\nModel checking completed. No error has been found.\n4 states generated, 2 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 1.\nFinished in 00s at (2026-12-27 00:00:00)\n",
     )?;
 
     for bad_snap in ["snap-1", "BadId", "snapshot"] {
@@ -359,11 +373,11 @@ fn finding4_and_residuals_symlinks_mixed_handle_and_bad_bounds_logs() -> TRes {
         ),
         (
             "no_mod",
-            "TLC2 Version 2.18\nModel checking completed. No error has been found.\n4 states generated, 2 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 1.\n",
+            "TLC2 Version 2.18\nModel checking completed. No error has been found.\n4 states generated, 2 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 1.\nFinished in 00s at (2026-12-27 00:00:00)\n",
         ),
         (
             "mixed",
-            "TLC2 Version 2.18\nParsing file /tmp/Rules_v0.tla\nModel checking completed. No error has been found.\nError: Deadlock reached.\n4 states generated, 2 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 1.\n",
+            "TLC2 Version 2.18\nParsing file /tmp/Rules_v0.tla\nModel checking completed. No error has been found.\nError: Deadlock reached.\n4 states generated, 2 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 1.\nFinished in 00s at (2026-12-27 00:00:00)\n",
         ),
     ] {
         let lp = ws.write(&format!("out/{tag}.log"), txt)?;
@@ -374,7 +388,7 @@ fn finding4_and_residuals_symlinks_mixed_handle_and_bad_bounds_logs() -> TRes {
     // Residual: symlink `--tlc-log` input to `tla ingest`
     let real_log = ws.write(
         "out/real.log",
-        "TLC2 Version 2.18\nParsing file /tmp/Rules_v0.tla\nModel checking completed. No error has been found.\n4 states generated, 2 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 1.\n",
+        "TLC2 Version 2.18\nParsing file /tmp/Rules_v0.tla\nModel checking completed. No error has been found.\n4 states generated, 2 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 1.\nFinished in 00s at (2026-12-27 00:00:00)\n",
     )?;
     let sym_log = ws.root.join("out/sym.log");
     std::os::unix::fs::symlink(&real_log, &sym_log)?;
@@ -421,7 +435,7 @@ fn finding4_and_residuals_symlinks_mixed_handle_and_bad_bounds_logs() -> TRes {
     )?;
     let sym_ws_log = sym_ws.write(
         "out/ws.log",
-        "TLC2 Version 2.18\nParsing file /tmp/Rules_v0.tla\nModel checking completed. No error has been found.\n4 states generated, 2 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 1.\n",
+        "TLC2 Version 2.18\nParsing file /tmp/Rules_v0.tla\nModel checking completed. No error has been found.\n4 states generated, 2 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 1.\nFinished in 00s at (2026-12-27 00:00:00)\n",
     )?;
     let r_inter = base_ingest_req(
         &sym_ws,

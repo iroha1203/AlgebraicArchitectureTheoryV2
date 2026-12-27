@@ -334,6 +334,7 @@ State 2: <Action_inc line 20, col 1 to line 23, col 30 of module SafeRules_v0>
 
 18 states generated, 10 distinct states found, 0 states left on queue.
 The depth of the complete state graph search is 2.
+Finished in 00s at (2026-12-27 00:00:00)
 "#;
     ws.write("tla_out/tlc_ce.log", ce_log)?;
     let e_ing = parse_env(&cli(
@@ -368,7 +369,7 @@ The depth of the complete state graph search is 2.
     assert_eq!(e_re.exit_code, 1);
 
     // 8c. bounded pass -> proof_scope.bounded = true
-    let pass_log = "TLC2 Version 2.18\nParsing file /tmp/SafeRules_v0.tla\nModel checking completed. No error has been found.\n12 states generated, 8 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 2.\n";
+    let pass_log = "TLC2 Version 2.18\nParsing file /tmp/SafeRules_v0.tla\nModel checking completed. No error has been found.\n12 states generated, 8 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 2.\nFinished in 00s at (2026-12-27 00:00:00)\n";
     ws.write("tla_out/tlc_pass.log", pass_log)?;
     let e_pass = parse_env(&cli(
         &ws,
