@@ -69,6 +69,7 @@ pub struct AnchorCheckEntry {
 pub struct LockCheckReport {
     pub lock_present: bool,
     pub schema_mismatches: Vec<String>,
+    pub source_metadata_mismatches: Vec<String>,
     pub anchors: Vec<AnchorCheckEntry>,
     pub stale_lock_only_anchors: Vec<(String, String)>,
 }
@@ -77,6 +78,7 @@ impl LockCheckReport {
     pub fn is_all_fresh(&self) -> bool {
         self.lock_present
             && self.schema_mismatches.is_empty()
+            && self.source_metadata_mismatches.is_empty()
             && self.stale_lock_only_anchors.is_empty()
             && self
                 .anchors
@@ -86,6 +88,7 @@ impl LockCheckReport {
 
     pub fn has_drift_on_locked(&self) -> bool {
         !self.schema_mismatches.is_empty()
+            || !self.source_metadata_mismatches.is_empty()
             || !self.stale_lock_only_anchors.is_empty()
             || self.anchors.iter().any(|a| {
                 matches!(
@@ -180,6 +183,17 @@ pub fn check_lock_with_root_opts(
         });
     }
 
+    let mut source_metadata_mismatches = Vec::new();
+    if let Some(lock) = lock_opt {
+        for src in &lock.sources {
+            if let Some(cached) = cache.get_or_load_opt(root_dir, &src.path)?
+                && (cached.file_digest != src.digest || cached.file_bytes != src.bytes)
+            {
+                source_metadata_mismatches.push(src.path.clone());
+            }
+        }
+    }
+
     let mut stale_lock_only_anchors = Vec::new();
     for key in lock_map.keys() {
         if !seen_lock_keys.contains(key) {
@@ -190,6 +204,7 @@ pub fn check_lock_with_root_opts(
     Ok(LockCheckReport {
         lock_present: lock_opt.is_some(),
         schema_mismatches,
+        source_metadata_mismatches,
         anchors,
         stale_lock_only_anchors,
     })
@@ -229,11 +244,20 @@ pub fn verify_locked_report(report: &LockCheckReport) -> LangResult<()> {
         return Err(LangError::invalid(
             "lock_stale",
             format!(
-                "source anchor `{}:{}` is not fresh ({:?})",
-                bad.path, bad.range_label, bad.status
+                "source anchor `{}:{}` is not fresh ({})",
+                bad.path,
+                bad.range_label,
+                bad.status.human_label()
             ),
         )
         .with_path(&bad.path));
+    }
+    if let Some(path) = report.source_metadata_mismatches.first() {
+        return Err(LangError::invalid(
+            "lock_stale",
+            format!("source file metadata (digest/bytes) mismatch for `{path}` under `--locked`"),
+        )
+        .with_path(path));
     }
     if let Some((p, r)) = report.stale_lock_only_anchors.first() {
         return Err(LangError::invalid(
@@ -720,7 +744,12 @@ fn classify_anchor(
     if let Some((s, e)) = curr_span
         && archsig_common::canonical::sha256_digest(&bytes[s..e]) == locked.excerpt_digest
     {
-        return Ok(AnchorStatus::Fresh);
+        if s == locked.start && e == locked.end {
+            return Ok(AnchorStatus::Fresh);
+        }
+        return Ok(AnchorStatus::StaleContent {
+            ambiguous_matches: 0,
+        });
     }
     if mode == LockCheckMode::FastFreshness {
         return Ok(AnchorStatus::StaleContent {

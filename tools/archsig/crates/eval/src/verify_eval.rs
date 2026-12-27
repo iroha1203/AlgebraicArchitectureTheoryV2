@@ -71,6 +71,7 @@ pub enum InvariantStatus {
         violations: Vec<ViolationRecord>,
         total_violations: usize,
         truncated: bool,
+        missing_slots: BTreeSet<SlotKey>,
     },
     Undetermined {
         code: UndeterminedCode,
@@ -410,15 +411,19 @@ fn build_violation_record(
             pretty_binds.insert(k, iv);
         }
     }
-    let detail = format!(
-        "invariant `{}` violated at {}",
-        inv.qname,
-        pretty_binds
-            .iter()
-            .map(|(k, v)| format!("{k}={}", format_ir_value(v)))
-            .collect::<Vec<_>>()
-            .join(", ")
-    );
+    let detail = if pretty_binds.is_empty() {
+        format!("invariant `{}` violated", inv.qname)
+    } else {
+        format!(
+            "invariant `{}` violated at {}",
+            inv.qname,
+            pretty_binds
+                .iter()
+                .map(|(k, v)| format!("{k}={}", format_ir_value(v)))
+                .collect::<Vec<_>>()
+                .join(", ")
+        )
+    };
     ViolationRecord {
         bindings: pretty_binds,
         detail,
@@ -465,6 +470,7 @@ fn finalize_single_invariant_status(
             violations,
             total_violations: total,
             truncated,
+            missing_slots: missing_acc,
         });
     }
 

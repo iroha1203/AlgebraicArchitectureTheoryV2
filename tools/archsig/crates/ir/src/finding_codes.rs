@@ -333,7 +333,7 @@ impl DomainFindingCode {
     }
 }
 
-/// 全 `findings[].code` の正規統合型（26 種の `UndeterminedCode` ＋ 96 種の `DomainFindingCode`）。
+/// 全 `findings[].code` の正規統合型（26 種の `UndeterminedCode` ＋ 103 種の `DomainFindingCode`）。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum FindingCode {
     Undetermined(UndeterminedCode),

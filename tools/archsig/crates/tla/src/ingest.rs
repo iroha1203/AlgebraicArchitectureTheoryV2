@@ -390,6 +390,17 @@ fn run_tla_ingest_impl(
     let eff_root = tx.root_dir().map(Path::to_path_buf);
     let ws_dir = tx.ws_dir().map(Path::to_path_buf);
 
+    let pre_bundle_cloned = tx.pre_bundle().cloned();
+    verify_mapping_digests(
+        &req.mapping_path,
+        &mapping,
+        pre_bundle_cloned.as_ref(),
+        eff_root.as_deref(),
+        tx.source_cache_mut(),
+        req.state_dir.as_deref(),
+        max_bytes,
+    )?;
+
     let pre_freshness = if let Some(ov) = override_freshness {
         ov
     } else if req.no_root {
@@ -1359,4 +1370,133 @@ fn build_ingest_outcome(
             ("snapshot", WireJson::Str(snap_id.to_owned())),
         ]),
     })
+}
+
+fn verify_mapping_digests(
+    mapping_path: &Path,
+    mapping: &ParsedMapping,
+    pre_bundle: Option<&archsig_lang::check::CheckedBundle>,
+    root_dir: Option<&Path>,
+    source_cache: &mut archsig_lang::source_cache::SourceFileCache,
+    state_dir: Option<&Path>,
+    max_bytes: u64,
+) -> IrResult<()> {
+    // 1. 同ディレクトリの `<module>.tla` / `<module>.cfg` が存在すればバイトダイジェストを厳密照合
+    if let Some(dir) = mapping_path.parent() {
+        let tla_path = dir.join(format!("{}.tla", mapping.module));
+        if std::fs::symlink_metadata(&tla_path).is_ok() {
+            let bytes = read_bounded_input(&tla_path, max_bytes)?;
+            let actual = sha256_digest(&bytes);
+            if actual != mapping.digests.tla_bytes_digest {
+                return Err(IrError::invalid(
+                    "mapping_digest_mismatch",
+                    format!(
+                        "tla-mapping `digests.tla_bytes_digest` does not match `{}` (expected {}, got {actual})",
+                        tla_path.display(),
+                        mapping.digests.tla_bytes_digest
+                    ),
+                ));
+            }
+        }
+        let cfg_path = dir.join(format!("{}.cfg", mapping.module));
+        if std::fs::symlink_metadata(&cfg_path).is_ok() {
+            let bytes = read_bounded_input(&cfg_path, max_bytes)?;
+            let actual = sha256_digest(&bytes);
+            if actual != mapping.digests.cfg_bytes_digest {
+                return Err(IrError::invalid(
+                    "mapping_digest_mismatch",
+                    format!(
+                        "tla-mapping `digests.cfg_bytes_digest` does not match `{}` (expected {}, got {actual})",
+                        cfg_path.display(),
+                        mapping.digests.cfg_bytes_digest
+                    ),
+                ));
+            }
+        }
+    }
+
+    // 2. minimal_realization 経路のダイジェスト照合
+    if let Some(handle_id) = mapping.assumptions.iter().find_map(|a| {
+        a.strip_prefix("minimal_realization_handle:")
+            .map(|rest| rest.split_once(":trace=").map_or(rest, |(h, _)| h))
+    }) {
+        let expected_archmap = sha256_digest(handle_id.as_bytes());
+        if expected_archmap != mapping.digests.archmap_model_digest {
+            return Err(IrError::invalid(
+                "mapping_digest_mismatch",
+                format!(
+                    "tla-mapping `digests.archmap_model_digest` does not match minimal realization handle `{handle_id}`"
+                ),
+            ));
+        }
+        let Some(sd) = state_dir else {
+            return Err(IrError::invalid(
+                "mapping_digest_mismatch",
+                format!(
+                    "cannot verify `digests.law_model_digest` for minimal realization handle `{handle_id}` without workspace state directory"
+                ),
+            ));
+        };
+        let ev = archsig_ir::store::load_evidence(sd, handle_id).map_err(|_| {
+            IrError::invalid(
+                "mapping_digest_mismatch",
+                format!(
+                    "cannot load evidence for minimal realization handle `{handle_id}` to verify `digests.law_model_digest`"
+                ),
+            )
+        })?;
+        let Some(mr_wire) = ev.certificates.get("minimal_realization") else {
+            return Err(IrError::invalid(
+                "mapping_digest_mismatch",
+                format!(
+                    "evidence for handle `{handle_id}` is missing `minimal_realization` certificate"
+                ),
+            ));
+        };
+        let actual_law = sha256_digest(mr_wire.canonical().as_bytes());
+        if actual_law != mapping.digests.law_model_digest {
+            return Err(IrError::invalid(
+                "mapping_digest_mismatch",
+                format!(
+                    "tla-mapping `digests.law_model_digest` does not match minimal realization certificate `{handle_id}`"
+                ),
+            ));
+        }
+        return Ok(());
+    }
+
+    // 3. 通常 export 経路: ワークスペースの現行モデル（対象 Law 宣言・対象スナップショット）と照合
+    if let Some(bundle) = pre_bundle {
+        let ir = archsig_ir::lower_bundle_with_cache(bundle, root_dir, source_cache)?;
+        let actual_archmap = ir.snapshot_model_digest(&mapping.snapshot);
+        if actual_archmap != mapping.digests.archmap_model_digest {
+            return Err(IrError::invalid(
+                "mapping_digest_mismatch",
+                format!(
+                    "tla-mapping `digests.archmap_model_digest` does not match workspace snapshot `{}`",
+                    mapping.snapshot
+                ),
+            ));
+        }
+        let law_decls: Vec<&str> = mapping
+            .action_to_op
+            .values()
+            .map(String::as_str)
+            .chain(mapping.inv_to_law.values().map(String::as_str))
+            .chain(mapping.state_constraints.iter().map(String::as_str))
+            .chain(mapping.prop_to_view.values().map(String::as_str))
+            .collect();
+        let actual_law = ir.law_model_digest(&mapping.law_module, &law_decls);
+        if actual_law != mapping.digests.law_model_digest {
+            return Err(IrError::invalid(
+                "mapping_digest_mismatch",
+                format!(
+                    "tla-mapping `digests.law_model_digest` does not match workspace law module `{}`",
+                    mapping.law_module
+                ),
+            ));
+        }
+    }
+
+    Ok(())
 }

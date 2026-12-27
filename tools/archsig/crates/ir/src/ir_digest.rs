@@ -189,148 +189,235 @@ fn stream_provenance_tag(
     h.write_json_str_body(buf);
 }
 
+/// 指定スナップショット単体の正規 SHA-256 ダイジェストを算出する（他スナップショット追加や `--root` 切替の影響を受けない）。
+pub(crate) fn compute_snapshot_model_digest(ir: &UnifiedIr, snapshot_id: &str) -> String {
+    let mut h = CanonicalJsonHasher::new();
+    let mut buf = String::with_capacity(256);
+    h.write_raw(b"{");
+    let mut first = true;
+    h.write_field_key(&mut first, "snapshot_id");
+    h.write_json_str(snapshot_id);
+    h.write_field_key(&mut first, "snapshot");
+    if let Some(s) = ir.object_model.snapshots.get(snapshot_id) {
+        stream_single_snapshot(&mut h, snapshot_id, s, &mut buf, false);
+    } else {
+        h.write_null();
+    }
+    h.write_raw(b"}");
+    h.finish()
+}
+
+/// 指定 Law モジュール・宣言集合の正規 SHA-256 ダイジェストを算出する（無関係なスナップショット追加の影響を受けない）。
+pub(crate) fn compute_law_model_digest(
+    ir: &UnifiedIr,
+    law_module: &str,
+    decl_qnames: &[&str],
+) -> String {
+    let wanted: BTreeSet<&str> = decl_qnames.iter().copied().collect();
+    let mod_prefix = format!("{law_module}.");
+    let filter_arr = |arr: &WireJson, include_module_prefix: bool| -> WireJson {
+        match arr {
+            WireJson::Arr(items) => WireJson::Arr(
+                items
+                    .iter()
+                    .filter(|item| {
+                        let WireJson::Obj(map) = item else {
+                            return false;
+                        };
+                        let Some(WireJson::Str(q)) = map.get("qname") else {
+                            return false;
+                        };
+                        wanted.contains(q.as_str())
+                            || (include_module_prefix && q.starts_with(&mod_prefix))
+                    })
+                    .cloned()
+                    .collect(),
+            ),
+            other => other.clone(),
+        }
+    };
+    let mut h = CanonicalJsonHasher::new();
+    h.write_raw(b"{");
+    let mut first = true;
+    h.write_field_key(&mut first, "decls");
+    h.write_json_value(&WireJson::Arr(
+        wanted
+            .iter()
+            .map(|s| WireJson::Str((*s).to_owned()))
+            .collect(),
+    ));
+    h.write_field_key(&mut first, "invariants");
+    h.write_json_value(&filter_arr(&digest_invariants(ir), false));
+    h.write_field_key(&mut first, "law_module");
+    h.write_json_str(law_module);
+    h.write_field_key(&mut first, "operations");
+    h.write_json_value(&filter_arr(&digest_operations(ir), false));
+    h.write_field_key(&mut first, "views");
+    h.write_json_value(&filter_arr(&digest_views(ir), true));
+    h.write_raw(b"}");
+    h.finish()
+}
+
 fn stream_snapshots(h: &mut CanonicalJsonHasher, ir: &UnifiedIr, buf: &mut String) {
     h.write_raw(b"[");
     let mut first_snap = true;
     for (sid, s) in &ir.object_model.snapshots {
         h.write_elem_sep(&mut first_snap);
-        h.write_raw(b"{");
-        let mut fs = true;
+        stream_single_snapshot(h, sid, s, buf, true);
+    }
+    h.write_raw(b"]");
+}
 
-        h.write_field_key(&mut fs, "completes");
-        h.write_raw(b"[");
-        let mut first_comp = true;
-        for c in &s.completes {
-            h.write_elem_sep(&mut first_comp);
-            h.begin_json_str();
-            h.write_json_str_body(&c.type_qname);
-            h.write_json_str_body(":");
-            match &c.filter {
-                Some((f, sub)) => {
-                    h.write_json_str_body("where(");
-                    h.write_json_str_body(f);
-                    h.write_json_str_body("==");
-                    h.write_json_str_body(sub);
-                    h.write_json_str_body(")");
-                }
-                None => h.write_json_str_body("all"),
+fn stream_single_snapshot(
+    h: &mut CanonicalJsonHasher,
+    sid: &str,
+    s: &crate::model::IrSnapshot,
+    buf: &mut String,
+    include_provenance: bool,
+) {
+    h.write_raw(b"{");
+    let mut fs = true;
+
+    h.write_field_key(&mut fs, "completes");
+    h.write_raw(b"[");
+    let mut first_comp = true;
+    for c in &s.completes {
+        h.write_elem_sep(&mut first_comp);
+        h.begin_json_str();
+        h.write_json_str_body(&c.type_qname);
+        h.write_json_str_body(":");
+        match &c.filter {
+            Some((f, sub)) => {
+                h.write_json_str_body("where(");
+                h.write_json_str_body(f);
+                h.write_json_str_body("==");
+                h.write_json_str_body(sub);
+                h.write_json_str_body(")");
             }
+            None => h.write_json_str_body("all"),
+        }
+        if include_provenance {
             h.write_json_str_body(":");
             stream_provenance_tag(h, &c.provenance, buf);
-            h.end_json_str();
         }
-        h.write_raw(b"]");
+        h.end_json_str();
+    }
+    h.write_raw(b"]");
 
-        h.write_field_key(&mut fs, "extends");
-        match &s.extends {
-            Some(e) => h.write_json_str(e),
-            None => h.write_null(),
-        }
+    h.write_field_key(&mut fs, "extends");
+    match &s.extends {
+        Some(e) => h.write_json_str(e),
+        None => h.write_null(),
+    }
 
-        h.write_field_key(&mut fs, "id");
-        h.write_json_str(sid);
+    h.write_field_key(&mut fs, "id");
+    h.write_json_str(sid);
 
-        h.write_field_key(&mut fs, "mode");
-        h.write_json_str(s.mode.as_str());
+    h.write_field_key(&mut fs, "mode");
+    h.write_json_str(s.mode.as_str());
 
+    if include_provenance {
         h.write_field_key(&mut fs, "origin");
         h.begin_json_str();
         stream_provenance_tag(h, &s.provenance, buf);
         h.end_json_str();
+    }
 
-        h.write_field_key(&mut fs, "subjects");
-        h.write_raw(b"[");
-        let mut first_subj = true;
-        for (id, subj) in &s.subjects {
-            h.write_elem_sep(&mut first_subj);
-            h.write_raw(b"{");
-            let mut fsub = true;
+    h.write_field_key(&mut fs, "subjects");
+    h.write_raw(b"[");
+    let mut first_subj = true;
+    for (id, subj) in &s.subjects {
+        h.write_elem_sep(&mut first_subj);
+        h.write_raw(b"{");
+        let mut fsub = true;
 
-            h.write_field_key(&mut fsub, "arrow_endpoints");
-            match &subj.arrow_endpoints {
-                Some((f, t)) => {
-                    h.begin_json_str();
-                    stream_opt_str_tag(h, f.as_deref());
-                    h.write_json_str_body("->");
-                    stream_opt_str_tag(h, t.as_deref());
-                    h.end_json_str();
-                }
-                None => h.write_null(),
-            }
-
-            h.write_field_key(&mut fsub, "fields");
-            h.write_raw(b"[");
-            let mut first_fld = true;
-            for (fnm, fstate) in &subj.fields {
-                h.write_elem_sep(&mut first_fld);
-                h.write_raw(b"{");
-                let mut ff = true;
-                h.write_field_key(&mut ff, "field");
-                h.write_json_str(fnm);
-                h.write_field_key(&mut ff, "state");
+        h.write_field_key(&mut fsub, "arrow_endpoints");
+        match &subj.arrow_endpoints {
+            Some((f, t)) => {
                 h.begin_json_str();
-                match fstate {
-                    FieldState::Known {
-                        value,
-                        ty,
-                        provenance,
-                    } => {
-                        h.write_json_str_body("known:");
-                        h.write_json_str_body(&format_ir_value(&value.resolve_self_snap(sid)));
-                        h.write_json_str_body(":");
-                        h.write_json_str_body(&format_resolved_type(ty));
+                stream_opt_str_tag(h, f.as_deref());
+                h.write_json_str_body("->");
+                stream_opt_str_tag(h, t.as_deref());
+                h.end_json_str();
+            }
+            None => h.write_null(),
+        }
+
+        h.write_field_key(&mut fsub, "fields");
+        h.write_raw(b"[");
+        let mut first_fld = true;
+        for (fnm, fstate) in &subj.fields {
+            h.write_elem_sep(&mut first_fld);
+            h.write_raw(b"{");
+            let mut ff = true;
+            h.write_field_key(&mut ff, "field");
+            h.write_json_str(fnm);
+            h.write_field_key(&mut ff, "state");
+            h.begin_json_str();
+            match fstate {
+                FieldState::Known {
+                    value,
+                    ty,
+                    provenance,
+                } => {
+                    h.write_json_str_body("known:");
+                    h.write_json_str_body(&format_ir_value(&value.resolve_self_snap(sid)));
+                    h.write_json_str_body(":");
+                    h.write_json_str_body(&format_resolved_type(ty));
+                    if include_provenance {
                         h.write_json_str_body(":");
                         stream_provenance_tag(h, provenance, buf);
                     }
-                    FieldState::Missing { ty } => {
-                        h.write_json_str_body("missing:");
-                        h.write_json_str_body(&format_resolved_type(ty));
-                    }
                 }
-                h.end_json_str();
-                h.write_raw(b"}");
+                FieldState::Missing { ty } => {
+                    h.write_json_str_body("missing:");
+                    h.write_json_str_body(&format_resolved_type(ty));
+                }
             }
-            h.write_raw(b"]");
-
-            h.write_field_key(&mut fsub, "id");
-            h.write_json_str(id);
-
-            h.write_field_key(&mut fsub, "is_arrow");
-            h.write_bool(subj.is_arrow);
-
-            h.write_field_key(&mut fsub, "missing_keys");
-            stream_missing_map_keys(h, &subj.missing_map_keys);
-
-            h.write_field_key(&mut fsub, "origin");
-            h.begin_json_str();
-            stream_provenance_tag(h, &subj.provenance, buf);
             h.end_json_str();
-
-            h.write_field_key(&mut fsub, "owned_by");
-            match &subj.owned_by {
-                Some(o) => h.write_json_str(o),
-                None => h.write_null(),
-            }
-
-            h.write_field_key(&mut fsub, "type");
-            h.write_json_str(&subj.type_qname);
-
             h.write_raw(b"}");
         }
         h.write_raw(b"]");
 
-        h.write_field_key(&mut fs, "using_schemas");
-        h.write_raw(b"[");
-        let mut first_us = true;
-        for us in &s.using_schemas {
-            h.write_elem_sep(&mut first_us);
-            h.write_json_str(us);
+        h.write_field_key(&mut fsub, "id");
+        h.write_json_str(id);
+
+        h.write_field_key(&mut fsub, "is_arrow");
+        h.write_bool(subj.is_arrow);
+
+        h.write_field_key(&mut fsub, "missing_keys");
+        stream_missing_map_keys(h, &subj.missing_map_keys);
+
+        if include_provenance {
+            h.write_field_key(&mut fsub, "origin");
+            h.begin_json_str();
+            stream_provenance_tag(h, &subj.provenance, buf);
+            h.end_json_str();
         }
-        h.write_raw(b"]");
+
+        h.write_field_key(&mut fsub, "owned_by");
+        match &subj.owned_by {
+            Some(o) => h.write_json_str(o),
+            None => h.write_null(),
+        }
+
+        h.write_field_key(&mut fsub, "type");
+        h.write_json_str(&subj.type_qname);
 
         h.write_raw(b"}");
     }
     h.write_raw(b"]");
+
+    h.write_field_key(&mut fs, "using_schemas");
+    h.write_raw(b"[");
+    let mut first_us = true;
+    for us in &s.using_schemas {
+        h.write_elem_sep(&mut first_us);
+        h.write_json_str(us);
+    }
+    h.write_raw(b"]");
+
+    h.write_raw(b"}");
 }
 
 fn stream_candidates(h: &mut CanonicalJsonHasher, ir: &UnifiedIr, buf: &mut String) {

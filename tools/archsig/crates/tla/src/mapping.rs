@@ -23,6 +23,14 @@ pub struct MappingVar {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MappingDigests {
+    pub law_model_digest: String,
+    pub archmap_model_digest: String,
+    pub tla_bytes_digest: String,
+    pub cfg_bytes_digest: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ParsedMapping {
     pub module: String,
     pub law_module: String,
@@ -36,6 +44,7 @@ pub struct ParsedMapping {
     pub bounded_variable_count: u64,
     pub check_deadlock: bool,
     pub fairness: Option<FairnessMode>,
+    pub digests: MappingDigests,
     pub variables: Vec<MappingVar>,
     pub action_to_op: BTreeMap<String, String>,
     pub inv_to_law: BTreeMap<String, String>,
@@ -223,7 +232,7 @@ pub fn parse_mapping_bytes(bytes: &[u8]) -> IrResult<ParsedMapping> {
         }
     };
 
-    validate_digests(req_field(obj, "digests", "tla-mapping")?)?;
+    let digests = validate_digests(req_field(obj, "digests", "tla-mapping")?)?;
     let valid_subject_ids: BTreeSet<&str> = subjects.iter().map(|s| s.subject.as_str()).collect();
     let (variables, bounded_state_vars) = parse_variables(
         req_field(obj, "variables", "tla-mapping")?,
@@ -362,6 +371,7 @@ pub fn parse_mapping_bytes(bytes: &[u8]) -> IrResult<ParsedMapping> {
         bounded_variable_count,
         check_deadlock,
         fairness,
+        digests,
         variables,
         action_to_op,
         inv_to_law,
@@ -426,7 +436,7 @@ fn parse_subjects_opt(
     Ok(out)
 }
 
-fn validate_digests(v: &WireJson) -> IrResult<()> {
+fn validate_digests(v: &WireJson) -> IrResult<MappingDigests> {
     let map = v.as_obj("tla-mapping.digests")?;
     for k in map.keys() {
         if !REQ_DIGESTS.contains(&k.as_str()) {
@@ -436,6 +446,7 @@ fn validate_digests(v: &WireJson) -> IrResult<()> {
             ));
         }
     }
+    let mut parsed = BTreeMap::new();
     for req_k in REQ_DIGESTS {
         let raw = req_field(map, req_k, "tla-mapping.digests")?
             .as_str(&format!("tla-mapping.digests.{req_k}"))?;
@@ -450,8 +461,14 @@ fn validate_digests(v: &WireJson) -> IrResult<()> {
                 format!("tla-mapping.digests.{req_k} must be `sha256:<64hex>`"),
             ));
         }
+        parsed.insert(*req_k, raw.to_owned());
     }
-    Ok(())
+    Ok(MappingDigests {
+        law_model_digest: parsed.remove("law_model_digest").unwrap_or_default(),
+        archmap_model_digest: parsed.remove("archmap_model_digest").unwrap_or_default(),
+        tla_bytes_digest: parsed.remove("tla_bytes_digest").unwrap_or_default(),
+        cfg_bytes_digest: parsed.remove("cfg_bytes_digest").unwrap_or_default(),
+    })
 }
 
 fn parse_variables(

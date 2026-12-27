@@ -873,3 +873,239 @@ archmap ImpactMap using ImpactSch {
     );
     Ok(())
 }
+
+#[test]
+fn issue8532_verify_coexisting_missing_zero_arg_summary_and_refuted_findings() -> TRes {
+    // 1. 同一 invariant 内での確定反例 + 欠測並存、別 invariant 間での確定反例 + 欠測並存、0 引数 invariant サマリ
+    let ws = TempWs::new("8532_verify")?;
+    ws.write("src/a.rs", "fn a() {}\n")?;
+    ws.setup_ws(
+        r#"
+schema S version 1 {
+  entity Item "item" {
+    v: Z "val";
+    w: Z "weight";
+  }
+}
+"#,
+        r#"
+law Rules using S {
+  invariant required pos_v(x: Item) { x.v >= 0 }
+  invariant required pos_w(x: Item) { x.w >= 0 }
+  invariant required all_pos() { forall x: Item. x.v >= 0 }
+}
+"#,
+        r#"
+archmap M using S {
+  origin o0 observed via static_analysis @ "src/a.rs:1-1";
+  snapshot v1 by o0 {
+    complete Item by o0 @ "src/a.rs:1-1";
+    subject bad: Item { v = -1; w = 5; }
+    subject miss_same: Item { v = missing; w = missing; }
+  }
+}
+"#,
+    )?;
+    let lk = parse_env(&cli(&ws, &["lock"]))?;
+    assert_eq!(lk.exit_code, 0, "lk={lk:?}");
+
+    // 1a. 同一 invariant (pos_v) 内で確定反例 (bad) と欠測 (miss_same) が並存
+    let v_same = parse_env(&cli(&ws, &["verify", "--target", "Rules.pos_v"]))?;
+    assert_eq!(v_same.verdict, Verdict::Refuted);
+    assert_eq!(v_same.exit_code, 1);
+    assert!(
+        v_same
+            .findings
+            .iter()
+            .any(|f| f.code == "invariant_violated"),
+        "v_same={v_same:?}"
+    );
+    assert!(
+        v_same
+            .findings
+            .iter()
+            .any(|f| f.code == "unobserved_dependency"),
+        "v_same={v_same:?}"
+    );
+    assert!(!v_same.missing_slots.is_empty(), "v_same={v_same:?}");
+    assert!(!v_same.next_actions.is_empty(), "v_same={v_same:?}");
+
+    // 1b. 別 invariant 間 (pos_v refuted, pos_w missing) の並存
+    let v_cross = parse_env(&cli(
+        &ws,
+        &[
+            "verify",
+            "--target",
+            "Rules.pos_v",
+            "--target",
+            "Rules.pos_w",
+        ],
+    ))?;
+    assert_eq!(v_cross.verdict, Verdict::Refuted);
+    assert!(!v_cross.missing_slots.is_empty(), "v_cross={v_cross:?}");
+
+    // 1c. 0 引数 invariant 違反の summary が "violated at " で途切れないこと
+    let v_zero = parse_env(&cli(&ws, &["verify", "--target", "Rules.all_pos"]))?;
+    assert_eq!(v_zero.verdict, Verdict::Refuted);
+    assert!(
+        !v_zero.summary.ends_with("violated at "),
+        "summary must not end with trailing 'violated at ': {}",
+        v_zero.summary
+    );
+    assert!(
+        !v_zero.summary.contains("violated at "),
+        "0-arg invariant summary should not contain 'violated at ': {}",
+        v_zero.summary
+    );
+
+    // 2. solve (有界整数差分不等式の矛盾サイクル) の refuted で findings が非空であること
+    let ws_diff = TempWs::new("8532_solve_diff")?;
+    ws_diff.write("src/a.rs", "fn a() {}\n")?;
+    ws_diff.setup_ws(
+        r#"
+schema S version 1 {
+  entity Pair "pair" {
+    x: Z "x";
+    y: Z "y";
+  }
+}
+"#,
+        r#"
+law Rules using S {
+  invariant required cycle(p: Pair) {
+    p.x >= 0 and p.x <= 5 and p.y >= 0 and p.y <= 5 and
+    p.x - p.y <= -2 and p.y - p.x <= -2
+  }
+  change adj(p: Pair, dx: Z, dy: Z) {
+    allow p.x = p.x + dx;
+    allow p.y = p.y + dy;
+  }
+}
+"#,
+        r#"
+archmap M using S {
+  origin o0 observed via static_analysis @ "src/a.rs:1-1";
+  snapshot v1 by o0 {
+    subject p1: Pair { x = 0; y = 0; }
+  }
+}
+"#,
+    )?;
+    let sol = parse_env(&cli(
+        &ws_diff,
+        &["solve", "--change", "Rules.adj", "--snapshot", "v1"],
+    ))?;
+    assert_eq!(sol.verdict, Verdict::Refuted, "sol={sol:?}");
+    assert!(
+        !sol.findings.is_empty(),
+        "bounded integer difference UNSAT must emit at least one finding: {sol:?}"
+    );
+
+    // 3. triage --aliases (矛盾する別名候補) の refuted で findings が非空であること
+    let ws_alias = TempWs::new("8532_triage_alias")?;
+    ws_alias.write("src/a.rs", "fn a() {}\n")?;
+    ws_alias.setup_ws(
+        r#"
+schema S version 1 {
+  entity Node "node" {
+    v: Z "v";
+  }
+}
+"#,
+        r#"
+law Rules using S {
+  expose pub(n: Node) { reads n.v; }
+}
+"#,
+        r#"
+archmap M using S {
+  origin o0 observed via static_analysis @ "src/a.rs:1-1";
+  origin o_llm proposed via llm_candidate note "alias hypothesis";
+  snapshot v1 by o0 {
+    subject n1: Node { v = 1; }
+    subject n2: Node { v = 2; }
+    candidate alias n1 == n2 by o_llm;
+  }
+}
+"#,
+    )?;
+    let tr = parse_env(&cli(
+        &ws_alias,
+        &["triage", "--aliases", "--snapshot", "v1"],
+    ))?;
+    assert_eq!(tr.verdict, Verdict::Refuted, "tr={tr:?}");
+    assert!(
+        !tr.findings.is_empty(),
+        "triage --aliases refuted must emit at least one finding: {tr:?}"
+    );
+    Ok(())
+}
+
+#[test]
+fn issue8533_record_on_resolves_relative_map_against_workspace_from_external_cwd() -> TRes {
+    let ws = TempWs::new("8533_ws")?;
+    let ext_cwd = TempWs::new("8533_ext_cwd")?;
+    ws.write("src/a.rs", "fn a() {}\n")?;
+    ws.setup_ws(
+        r#"
+schema S version 1 {
+  entity Acct "acct" {
+    bal: Q "bal";
+  }
+}
+"#,
+        r#"
+law Rules using S {
+  invariant required target_bal(a: Acct) { a.bal == 10 }
+  change fix_bal(a: Acct, d: Q) {
+    allow a.bal = a.bal + d;
+  }
+}
+"#,
+        r#"
+archmap M using S {
+  origin o0 observed via static_analysis @ "src/a.rs:1-1";
+  snapshot v0 by o0 {
+    subject a1: Acct { bal = 5; }
+  }
+}
+"#,
+    )?;
+    let lk = parse_env(&cli(&ws, &["lock"]))?;
+    assert_eq!(lk.exit_code, 0, "lk={lk:?}");
+    let sol = parse_env(&cli(
+        &ws,
+        &["solve", "--change", "Rules.fix_bal", "--snapshot", "v0"],
+    ))?;
+    assert_eq!(sol.verdict, Verdict::Established, "sol={sol:?}");
+    let h = sol.handle.as_deref().ok_or("missing solve handle")?;
+
+    // ワークスペースとは異なる CWD から --workspace <ws/archsig.workspace> --map maps/m.archmap --on <h>#0 を実行
+    let ws_file = ws.root.join("archsig.workspace");
+    let ws_str = ws_file.to_string_lossy().into_owned();
+    let on_arg = format!("{h}#0");
+    let rec = parse_env(&cli(
+        &ext_cwd,
+        &[
+            "record",
+            "--workspace",
+            &ws_str,
+            "--map",
+            "maps/m.archmap",
+            "--on",
+            &on_arg,
+            "--snapshot",
+            "cand_0",
+        ],
+    ))?;
+    assert_eq!(
+        rec.exit_code, 0,
+        "record --on from external CWD failed: {rec:?}"
+    );
+    let map_text = fs::read_to_string(ws.root.join("maps/m.archmap"))?;
+    assert!(
+        map_text.contains("snapshot cand_0"),
+        "expected materialized snapshot cand_0 in maps/m.archmap:\n{map_text}"
+    );
+    Ok(())
+}

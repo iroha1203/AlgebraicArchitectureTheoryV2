@@ -124,7 +124,7 @@ archsig record --map maps/billing.archmap --snapshot v2 \
 archsig record --map maps/billing.archmap --on h_sol_7f3a#0 --snapshot cand_fix_0
 ```
 
-* 主要フラグ: `--map`, `--batch <FILE|->`, `--on <HANDLE>[#<IDX>]`, `--snapshot`, `--extends`, `--origin ID`, `--mode observed|proposed|specification`, `--via KIND`, `--at PATH:L1-L2`, `--note TEXT`, `--subject ID:TypeRef`, `--owned-by SUBJ_ID`, `--set FIELD=VAL`（複数可）, `--complete <TypeRef> [--where <Field>==<Subj>]`, `--candidate`, `--alias S1==S2`, `--remove subject|field|complete|candidate ...`, `--interpretation ID --on SNAP --branch ID`, `--trace ID --on TypeRef[,...] --observing TypeExpr --entry '...'`。
+* 主要フラグ: `--map`, `--batch <FILE|->`, `--on <HANDLE>[#<IDX>]`, `--snapshot`, `--extends`, `--origin ID`, `--mode observed|proposed|specification`, `--via KIND`, `--at PATH:L1-L2`, `--note TEXT`, `--subject ID:TypeRef`, `--owned-by SUBJ_ID`, `--set FIELD=VAL`（複数可）, `--complete <TypeRef> [--where <Field>==<Subj>]`, `--candidate`, `--alias S1==S2`, `--remove subject|field|complete|candidate ...`, `--interpretation ID --on SNAP --branch ID [--param NAME:Type]... [--where EXPR]`, `--trace ID --on TypeRef[,...] --observing TypeExpr --entry '...'`。
 * `--on <handle>[#<idx>]` は `solve`・`plan-obs --from-trace`・`compose --assemble` の検証済みハンドルから `proposed`（元由来が `specification` 時は `specification`）のスナップショットを原子追記し、元の `observed` 由来を一切汚染しない（`--mode observed` 指定や陳腐化ハンドルは exit `64` / `65` で拒否）。
 * `--origin` の再利用と `--subject` の冪等 upsert: 既存 `origin` と `(mode, kind)` が一致する場合は新しい `origin` を重複生成せず、`--at` を各事実・対象ノードへ付与する。同一スナップショット（または `extends` 親チェーン上）の既存 `subject` への同じ型・所有者での再指定は既存定義に統合され、型不一致のみ `subject_type_mismatch`（exit `65`）で拒否する。`--remove candidate` は単独除去時に `--origin ID` で由来絞り込みでき、`--extends` や `--set` との併用時は `TARGET@origin` で由来を指定できる（省略時は全由来を対象とする）。
 * `--set` の値は統一 DSL の `ValueExpr` 構文でパースされ、Schema に対して即時型検査される。型不一致・存在しない行範囲・結論注入・由来 `mode` 違反は書込み前に拒否され（`--batch` では 1 件でも失敗すると `.archmap` と `archsig.lock` をロールバック）、ファイルは一切汚れない（exit `65`）。
@@ -170,7 +170,7 @@ archsig verify --closed-scope --expose ModA.pub,ModB.pub \
 保存ルールを守りながら、修復案・変更パラメータ・最小変更範囲・パレート最適案・将来要求耐性・構造再利用を探索する。
 
 ```sh
-archsig solve --change BillingRules.adjust_discount --snapshot v1 [--law-module BillingRules]
+archsig solve --change BillingRules.adjust_discount --snapshot v1 [--law-module BillingRules] [--target BillingRules.non_negative_total] [--bind inv=@v1/inv_cancel]
 archsig solve --change BillingRules.adjust_discount --snapshot v1 --diagnose
 archsig solve --change BillingRules.adjust_discount --snapshot v1 --optimize scope,cost
 archsig solve --change BillingRules.adjust_discount --snapshot v1 \
@@ -182,7 +182,7 @@ archsig solve --change BillingRules.adjust_discount --snapshot v1 \
   --why-not order1.discount=10
 ```
 
-* `--law-module <MOD>` で適用する Law モジュールを絞り込める。`--on <handle>` は `plan-obs --from-trace` の最小線形実現ハンドルを受理する。
+* `--law-module <MOD>` で適用する Law モジュールを、`--target <DECL>` で対象 `invariant` を、`--bind param=@snap/subj` で特定個体への束縛を指定できる。`--on <handle>` は `plan-obs --from-trace` の最小線形実現ハンドルを受理する。
 * `--from <handle>` は先行 `solve` の Ariadne 不能証明書または `--future-req` 可動方向の像（movable image）を再利用して、`--allow-scope SLOTS`（CSV または `none`）・`--freeze SLOTS`・`--change DECL` による許可範囲変更や `--req-dir P=V` による要求方向変更の可否を再判定する（`--change` 省略可。構造・スナップショット不一致や非線形条件外では暗黙流用せず fail-closed または通常求解へフォールバック）。
 * 既定では Law の型（`Z` なら厳密整数解、`Q` なら厳密有理解、`Fp(p)` なら素体解）を厳守する。`--rational-relax` を明示したときのみ、`Z` 型問題に対する有理緩和との比較および最小素数法を併記する（整数解と有理解を混同しない）。
 * 解が複数ある場合は `verdict: "established"` とし、候補一覧（`h_sol_...#0`, `#1`, ...）および自由度（核基底・アフィン空間表示）を返す。
@@ -230,7 +230,7 @@ archsig compose --compare-reading --coarse CoarseRules --fine FineRules \
 
 ```sh
 archsig triage [--target BillingRules.discount_within_cap] --snapshot v1
-archsig triage --aliases [--correspondence SvcMap] [--expose SvcRules.public_api] --snapshot v1
+archsig triage --aliases [--correspondence SvcMap] [--expose SvcRules.public_api] [--context-closed] --snapshot v1
 ```
 
 #### `archsig plan-obs`
@@ -257,7 +257,7 @@ archsig plan-obs --op-graph [--snapshot v1] [--expose Mod.pub]... [--law-module 
 * `--compare <id>` は別の `trace` ID または線形 `operation` を持つ Law モジュール名の双方を受理する。
 * `--test-cases` は統一 Law から境界点（on/off-point）・同値分割・ガード通過／拒否・各 `invariant required` 単独違反の最小ネガティブケース・最小操作列を Given/When/Then 形式（JSON＋`-H` Markdown 表）で導出し、全ケースを通常 Evaluator で検算する（無界・未観測は仮に生成せず `omitted_cases` へ明示）。`--from-diff <diff-handle>` で影響 Law に絞った最小 QA リグレッション計画、`--from-tla <tla-ingest-handle>` で反例トレースからのリグレッションテスト仕様を生成する。
 * `--coverage` は観測・テスト観点で未分離・未観測のファイバー（テスト漏れ）と最小追加テスト条件を特定する。
-* `--op-graph` は操作グラフの有限決定（定理 23.1）を実行し、分離不足（`op_graph_separation_deficit`）と延長障害（`op_graph_extension_obstruction`）を厳密分離して最小追加観測を提示する。
+* `--op-graph` は操作グラフの有限決定を実行し、分離不足（`op_graph_separation_deficit`）と延長障害（`op_graph_extension_obstruction`）を厳密分離して最小追加観測を提示する。
 
 #### `archsig diff`
 実ファイル変更による影響範囲の算出（旧 `impact`）と、変更前後スナップショットまたは候補ハンドルとの再検証・退行検知・SNF 再利用（旧 `reobserve`）を統合する。
@@ -266,7 +266,7 @@ archsig plan-obs --op-graph [--snapshot v1] [--expose Mod.pub]... [--law-module 
 archsig diff --impact                                # archsig.lock と実ファイルの差分から影響範囲を精密算出
 archsig diff --impact --changed src/a.rs,src/b.rs    # 指定パス集合からの影響範囲＋未モデル化パス分類
 git diff --name-only | archsig diff --impact --changed -  # stdin 改行区切りパス入力
-archsig diff v1 v2                                   # v1 → v2 の全差分スロット・判定遷移・退行・SNF再利用
+archsig diff v1 v2 [--snf-reuse]                     # v1 → v2 の全差分スロット・判定遷移・退行・SNF再利用
 archsig diff v1 --on h_sol_7f3a#0                    # 候補ハンドル適用前後の比較
 archsig diff v1 v2 --target BillingRules.non_negative_total
 ```
@@ -297,9 +297,9 @@ archsig tla export --law-module ClaimRules \
   --snapshot cand_a --subject w1 --subject w2 \
   --bound w1.phase=0..2 --bound w2.phase=0..2 --bound claimed=0..2 \
   --param claim_step.worker=1..2 \
-  [--op claim_step] [--state-constraint ClaimRules.valid_window] \
+  [--module CustomTlaModule] [--op claim_step] [--state-constraint ClaimRules.valid_window] \
   [--eventually ClaimRules.all_settled --fairness weak] \
-  [--no-check-deadlock] \
+  [--check-deadlock true|false | --no-check-deadlock] \
   --out .archsig/tla/cand_a --create-parents --overwrite
 
 # 前回マッピング引き継ぎ（変更分のみ上書き再生成）またはハンドル直結

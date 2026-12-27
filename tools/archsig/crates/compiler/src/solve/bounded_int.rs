@@ -958,6 +958,25 @@ pub(crate) fn run_solve_bounded_int(
                 ]),
             );
             let eqs_q: Vec<Poly<Rat>> = eqs_z.iter().map(lift_poly_z_to_q).collect();
+            let detail_msg = format!(
+                "{}: no integer solution satisfies bounded difference/affine constraints ({reason})",
+                prob.change_qname
+            );
+            let finding = archsig_ir::Finding {
+                id: "solve.bounded_int.infeasible".to_owned(),
+                kind: archsig_ir::FindingKind::Obstruction,
+                severity: archsig_ir::Severity::Blocking,
+                code: archsig_ir::FindingCode::Domain(
+                    archsig_ir::DomainFindingCode::FiniteRepairUnsatisfiable,
+                ),
+                title: detail_msg.clone(),
+                detail: WireJson::obj([
+                    ("detail", WireJson::Str(detail_msg.clone())),
+                    ("change", WireJson::Str(prob.change_qname.clone())),
+                    ("reason", WireJson::Str(reason)),
+                ]),
+                locations: Vec::new(),
+            };
             finalize_refuted_with_diagnosis(
                 dctx,
                 RefutedDiagArgs {
@@ -967,11 +986,8 @@ pub(crate) fn run_solve_bounded_int(
                     has_open_conditions: false,
                     has_ineq: true,
                     certs,
-                    findings: Vec::new(),
-                    summary: format!(
-                        "{}: no integer solution satisfies bounded difference/affine constraints ({reason})",
-                        prob.change_qname
-                    ),
+                    findings: vec![finding],
+                    summary: detail_msg,
                 },
             )
         }
@@ -1074,6 +1090,26 @@ pub(crate) fn run_solve_bounded_int(
                     ]),
                 );
                 let eqs_q: Vec<Poly<Rat>> = eqs_z.iter().map(lift_poly_z_to_q).collect();
+                let detail_msg = format!(
+                    "{}: bounded integer search enumerated {} point(s), 0 passed exact model reevaluation",
+                    prob.change_qname,
+                    solutions.len()
+                );
+                let finding = archsig_ir::Finding {
+                    id: "solve.bounded_int.reeval_refuted".to_owned(),
+                    kind: archsig_ir::FindingKind::Obstruction,
+                    severity: archsig_ir::Severity::Blocking,
+                    code: archsig_ir::FindingCode::Domain(
+                        archsig_ir::DomainFindingCode::FiniteRepairUnsatisfiable,
+                    ),
+                    title: detail_msg.clone(),
+                    detail: WireJson::obj([
+                        ("detail", WireJson::Str(detail_msg.clone())),
+                        ("change", WireJson::Str(prob.change_qname.clone())),
+                        ("enumerated_points", WireJson::Nat(solutions.len() as u64)),
+                    ]),
+                    locations: Vec::new(),
+                };
                 return finalize_refuted_with_diagnosis(
                     dctx,
                     RefutedDiagArgs {
@@ -1083,12 +1119,8 @@ pub(crate) fn run_solve_bounded_int(
                         has_open_conditions: false,
                         has_ineq: true,
                         certs,
-                        findings: Vec::new(),
-                        summary: format!(
-                            "{}: bounded integer search enumerated {} point(s), 0 passed exact model reevaluation",
-                            prob.change_qname,
-                            solutions.len()
-                        ),
+                        findings: vec![finding],
+                        summary: detail_msg,
                     },
                 );
             }

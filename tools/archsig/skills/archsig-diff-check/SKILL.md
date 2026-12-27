@@ -75,7 +75,10 @@ Never overwrite `stale_content` anchors blindly. Follow [Core Rules §4](../_sha
 ```sh
 "$cli" fmt --workspace "$ws/archsig.workspace" --check
 "$cli" status --workspace "$ws/archsig.workspace" --root "$repo" --freshness
-# Single-pass incremental re-verification using the `diff --impact` handle (fails closed if baseline drifted):
+# If Step 3 updated `.archmap` (via `record` or `--relocate`), refresh the `diff --impact` handle
+# so `verify --from-diff` matches the current `ir_digest` (otherwise it fails closed with `stale_diff_handle`):
+git -C "$repo" diff --name-only | "$cli" diff --workspace "$ws/archsig.workspace" --root "$repo" --impact --changed -
+# Single-pass incremental re-verification using the latest `diff --impact` handle (fails closed if baseline drifted):
 "$cli" verify --workspace "$ws/archsig.workspace" --root "$repo" --from-diff <h_dif> -H
 # Or full verification on the new snapshot:
 "$cli" verify --workspace "$ws/archsig.workspace" --root "$repo" --snapshot <v_next> -H

@@ -63,6 +63,32 @@ pub fn lock_report_findings(rep: &LockCheckReport) -> Vec<Finding> {
             locations: Vec::new(),
         });
     }
+    for (i, path) in rep.source_metadata_mismatches.iter().enumerate() {
+        let already_reported = rep
+            .anchors
+            .iter()
+            .any(|a| a.path == *path && !matches!(a.status, AnchorStatus::Fresh));
+        if already_reported {
+            continue;
+        }
+        let origin_id = rep
+            .anchors
+            .iter()
+            .find(|a| a.path == *path)
+            .map(|a| a.origin_id.as_str())
+            .unwrap_or("lock_source");
+        out.push(Finding {
+            id: format!("lock.source.{i}"),
+            kind: FindingKind::Violation,
+            severity: Severity::Blocking,
+            code: FindingCode::Domain(DomainFindingCode::StaleContent),
+            title: format!(
+                "source file `{path}` metadata (digest/bytes) drifted in `archsig.lock`"
+            ),
+            detail: anchor_drift_detail(path, "file", Some(origin_id)),
+            locations: Vec::new(),
+        });
+    }
     for (i, (p, rng)) in rep.stale_lock_only_anchors.iter().enumerate() {
         out.push(Finding {
             id: format!("lock.orphan.{i}"),

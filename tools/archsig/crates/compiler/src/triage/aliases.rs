@@ -639,6 +639,34 @@ pub(crate) fn run_triage_aliases(
         }
     }
 
+    if verdict == Verdict::Refuted && findings.is_empty() {
+        let mut steps = Vec::new();
+        for a in aliases {
+            steps.push(format!("alias candidate `{}` == `{}`", a.lhs, a.rhs));
+        }
+        if steps.is_empty() {
+            steps.push("alias identification contradicted snapshot observations".to_owned());
+        }
+        findings.push(Finding {
+            id: "triage.occurrence.refuted".to_owned(),
+            kind: FindingKind::Conflict,
+            severity: Severity::Blocking,
+            code: FindingCode::Domain(archsig_ir::DomainFindingCode::AliasCollision),
+            title: format!("alias candidates conflict on snapshot `{snap_id}`"),
+            detail: WireJson::obj([
+                ("kind", WireJson::Str("alias_refutation".to_owned())),
+                (
+                    "derivation_steps",
+                    WireJson::Arr(steps.into_iter().map(WireJson::Str).collect()),
+                ),
+            ]),
+            locations: aliases
+                .iter()
+                .filter_map(|a| provenance_to_location(&a.provenance))
+                .collect(),
+        });
+    }
+
     let next_actions = if verdict == Verdict::Refuted {
         vec![NextAction::AskHuman {
             gate: HumanGate::ConfirmObservation,

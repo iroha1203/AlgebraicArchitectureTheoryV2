@@ -959,3 +959,85 @@ fn issue7045_export_retains_observed_facts_after_workspace_change() -> TRes {
     assert!(total >= 1);
     Ok(())
 }
+
+#[test]
+fn issue8531_ingest_rejects_tampered_mapping_digests() -> TRes {
+    let ws = common::TempWs::new("8531_tamper")?;
+    write_standard_ws(&ws, BASE_SCHEMA, BASE_LAW, BASE_MAP)?;
+    archsig_lang::lock::update_lock_safe(&ws.ws_path())?;
+    let ir0 = load_ir(&ws)?;
+    let out_dir = ws.root.join("tla_out");
+    exec_export(
+        &ir0,
+        Some(&ws.state_dir()),
+        &default_export_req(
+            "SafeRules",
+            out_dir.clone(),
+            &[("bal", 0, 12)],
+            &[("inc.d", 1, 4)],
+        ),
+    )?;
+
+    let log_path = out_dir.join("tlc.log");
+    fs::write(
+        &log_path,
+        "TLC2 Version 2.18\nParsing file /tmp/SafeRules_v0.tla\nModel checking completed. No error has been found.\n10 states generated, 5 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 3.\n",
+    )?;
+    let mapping_path = out_dir.join("tla-mapping.json");
+    let orig_mapping = fs::read_to_string(&mapping_path)?;
+    let orig_archmap = fs::read_to_string(ws.root.join("maps/m.archmap"))?;
+    let orig_lock = fs::read_to_string(ws.root.join("archsig.lock"))?;
+    let fake_digest = format!("sha256:{}", "0".repeat(64));
+
+    for key in [
+        "law_model_digest",
+        "archmap_model_digest",
+        "tla_bytes_digest",
+        "cfg_bytes_digest",
+    ] {
+        let key_pat = format!("\"{key}\"");
+        let key_pos = orig_mapping
+            .find(&key_pat)
+            .ok_or_else(|| format!("missing key {key} in tla-mapping.json"))?
+            + key_pat.len();
+        let val_quote = orig_mapping[key_pos..]
+            .find("\"sha256:")
+            .ok_or_else(|| format!("missing sha256 value for {key}"))?
+            + key_pos
+            + 1;
+        let end = orig_mapping[val_quote..]
+            .find('"')
+            .ok_or("unterminated digest string")?
+            + val_quote;
+        let mut tampered = orig_mapping.clone();
+        tampered.replace_range(val_quote..end, &fake_digest);
+        fs::write(&mapping_path, &tampered)?;
+
+        let req = base_ingest_req(&ws, &out_dir, log_path.clone(), Some("v_tampered"));
+        let err = assert_exit_err(
+            run_tla_ingest(&req, &Control::unlimited()),
+            65,
+            &format!("tampered {key}"),
+        )?;
+        assert_eq!(err.code, "mapping_digest_mismatch", "key={key}");
+        assert_eq!(
+            fs::read_to_string(ws.root.join("maps/m.archmap"))?,
+            orig_archmap,
+            ".archmap must not be mutated on tampered {key}"
+        );
+        assert_eq!(
+            fs::read_to_string(ws.root.join("archsig.lock"))?,
+            orig_lock,
+            "archsig.lock must not be mutated on tampered {key}"
+        );
+    }
+
+    // 元のマッピングに戻せば正常に還流できること
+    fs::write(&mapping_path, &orig_mapping)?;
+    let (ok_env, _) = exec_ingest(
+        &ws,
+        &base_ingest_req(&ws, &out_dir, log_path, Some("v_valid")),
+    )?;
+    assert_eq!(ok_env.exit_code, 0);
+    Ok(())
+}

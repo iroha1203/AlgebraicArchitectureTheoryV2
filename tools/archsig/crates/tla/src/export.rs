@@ -626,10 +626,11 @@ pub fn run_tla_export(
         .iter()
         .map(|o| o.qname.as_str())
         .chain(req_invs.iter().map(|i| i.qname.as_str()))
-        .chain(used_views.iter().map(String::as_str))
+        .chain(state_constraints.iter().map(|c| c.archsig_view.as_str()))
+        .chain(properties.iter().map(|p| p.archsig_view.as_str()))
         .collect();
-    let law_model_digest = ctx.ir.subgraph_digest(&law_decls, &[]);
-    let archmap_model_digest = ctx.ir.subgraph_digest(&[], &[snap.id.as_str()]);
+    let law_model_digest = ctx.ir.law_model_digest(&req.law_module, &law_decls);
+    let archmap_model_digest = ctx.ir.snapshot_model_digest(&snap.id);
 
     let meta = RenderMeta {
         module: &module_name,

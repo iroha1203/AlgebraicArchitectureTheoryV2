@@ -60,7 +60,7 @@
 [Layer 4: AI ネイティブ CLI & 統一出力封筒（archsig.response/1）]
   準備・保守 : init / fmt / lock / record / status
   計算・検証 : verify / solve / compose / triage / plan-obs / diff
-  照会・連携 : show / tla (export / ingest)
+  照会・連携 : show / explain / tla (export / ingest)
   情報表示   : version / help
 ```
 
@@ -86,16 +86,16 @@
 | [Schema DSL 仕様](definitions.md) | 共通字句規則、厳密型システム、`.atoms` 文法（EBNF）、所有・矢印・データ型・アラインメント、静的検査と `archsig fmt` 規約 |
 | [Observation DSL・Workspace・Lock 仕様](inputs.md) | `archsig.workspace`、`.archmap` 文法（EBNF）、由来 3 分離、欠測／不在／競合候補／別名候補／解釈分岐／操作トレース、`archsig.lock` 安全管理と鮮度検証 |
 | [統一 Law DSL 仕様](law.md) | `.law` 文法（EBNF）、7 つの直交プリミティブ、純粋式・パターン・組み込み演算・型規則・結論注入禁止、旧 28 種 SHIGURE 専用 DSL 廃止の整理 |
-| [統一 IR・SHIGURE 向け自動変換・計算範囲](computations.md) | 統一アーキテクチャ IR、全 25 内部バックエンドへの SHIGURE 向け自動変換規則、適用条件検査、判定不能（`undetermined`）規律、50 項目 SHIGURE 計算上限、段階的キャッシュ再利用 |
+| [統一 IR・SHIGURE 向け自動変換・計算範囲](computations.md) | 統一アーキテクチャ IR、全 38 内部バックエンドへの SHIGURE 向け自動変換規則、適用条件検査、判定不能（`undetermined`）規律、50 項目 SHIGURE 計算上限、段階的キャッシュ再利用 |
 | [AI ネイティブ CLI・実行仕様](execution.md) | 全 16 コマンド（準備・保守 5・計算 6・照会/連携 3・情報 2）の厳密な構文・フラグ、ハンドル連鎖、終了コード規約、協調中断、並列実行、`tla` 双方向ハブ連携 |
 | [統一出力封筒と監査証跡](results.md) | `archsig.response/1` スキーマ、型付きハンドル、`findings[]`（自動行番号解決）、`next_actions[]`、`proof_scope`、`evidence.json`、`--human` 表示形式 |
-| [全 9 ユースケース適合基準と負例](validation.md) | 実践利用 9 ケースすべての E2E 適合シナリオ、負例（結論注入・欠測・ガード分岐・非線形・鮮度ずれ・上限超過・空ファイバー）の必須挙動 |
+| [代表 9 ユースケース適合基準と負例](validation.md) | 代表 9 ケースすべての E2E 適合シナリオ、負例（結論注入・欠測・ガード分岐・非線形・鮮度ずれ・上限超過・空ファイバー）の必須挙動 |
 
 ---
 
-## 5. 全 9 実践ユースケースの貫通保証
+## 5. 実践ユースケースの貫通保証
 
-本仕様は [実践利用ケース集](../../../tools/archsig/manual/ja/05-use-cases.md) の全 9 ケースを、専用バイパスや裏口フォーマットなしで単一の I/O 上で完結させる。
+本仕様は [実践利用ケース集](../../../tools/archsig/manual/ja/05-use-cases.md)（全 11 シナリオ）を包含する以下の代表 9 ユースケースを、専用バイパスや裏口フォーマットなしで単一の I/O 上で完結させる。
 
 | # | ユースケース | 使用する入力要素 | 使用コマンド |
 | --- | --- | --- | --- |

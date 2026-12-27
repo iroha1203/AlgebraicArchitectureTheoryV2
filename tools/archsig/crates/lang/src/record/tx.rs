@@ -433,10 +433,7 @@ impl RecordTransaction {
                         lock_mutated = true;
                     }
                     for (path, fdig, fbytes, lentry) in new_lock_entries {
-                        if drifted_paths.contains(&path) {
-                            // 同一ファイル内の既存アンカーがドリフトしている場合、`digest` / `bytes` / `anchors` を保護する。
-                            continue;
-                        }
+                        let is_drifted_file = drifted_paths.contains(&path);
                         if let Some(src_entry) =
                             existing.sources.iter_mut().find(|s| s.path == path)
                         {
@@ -449,11 +446,13 @@ impl RecordTransaction {
                                 src_entry
                                     .anchors
                                     .sort_by(|a, b| a.range_label.cmp(&b.range_label));
-                                src_entry.digest = fdig;
-                                src_entry.bytes = fbytes;
+                                if !is_drifted_file {
+                                    src_entry.digest = fdig;
+                                    src_entry.bytes = fbytes;
+                                }
                                 lock_mutated = true;
                             }
-                        } else {
+                        } else if !is_drifted_file {
                             existing.sources.push(crate::ast::lock::LockSourceEntry {
                                 path,
                                 digest: fdig,
@@ -857,7 +856,7 @@ mod tests {
                 .first()
                 .map(|s| (&s.name, s.version, &s.digest))
         );
-        // src/a.rs の digest・bytes・anchors はドリフト保護により変更されない
+        // src/a.rs の digest・bytes・既存アンカー(1-1)はドリフト保護により変更されず、新規アンカー(3-3)のみ追記される
         assert_eq!(after_lock.sources[0].digest, before_src.digest);
         assert_eq!(after_lock.sources[0].bytes, before_src.bytes);
         fn anchor_proj(v: &[crate::ast::lock::LockAnchorEntry]) -> Vec<(&str, usize, usize, &str)> {
@@ -872,10 +871,10 @@ mod tests {
                 })
                 .collect()
         }
-        assert_eq!(
-            anchor_proj(&after_lock.sources[0].anchors),
-            anchor_proj(&before_src.anchors)
-        );
+        let after_anchors = anchor_proj(&after_lock.sources[0].anchors);
+        assert_eq!(after_anchors.len(), 2);
+        assert_eq!(after_anchors[0], anchor_proj(&before_src.anchors)[0]);
+        assert_eq!(after_anchors[1].0, "3-3");
     }
 
     #[test]
