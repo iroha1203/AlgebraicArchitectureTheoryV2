@@ -1393,6 +1393,85 @@ law R1L2 using R1S2 {
             "R1 Major 2: cross-branch after (s3 after s1 with only 2 steps) must NOT be Established: {}",
             mig.stdout
         );
+
+        // R2 Major 1: 2-var Z equality (kernel_dim=1) across 2 interpretation branches under --goal repair must fail-closed (exit 2)
+        let ws3 = TempWs::new("r2_m1_linear_freedom_goal_repair")?;
+        let sch3 = "schema R2S1 version 1 {\n  entity Cfg \"c\" { a: Z \"a\"; b: Z \"b\"; }\n}\n";
+        let law3 = r#"
+law R2L1 using R2S1 {
+  invariant required sum10(c: Cfg) { c.a + c.b == 10 }
+  change fix_ab(c: Cfg, da: Z, db: Z) {
+    allow c.a = c.a + da;
+    allow c.b = c.b + db;
+  }
+}
+"#;
+        let map3 = r#"
+archmap R2M1 using R2S1 {
+  origin o1 specification via human_adopted note "seed";
+  origin p1 proposed via llm_candidate note "hyp";
+  snapshot v0 by o1 { subject c1: Cfg { a = 0; b = 0; } }
+  interpretation hyp on v0 {
+    branch b1 by p1 { c1.a = 1; c1.b = 0; }
+    branch b2 by p1 { c1.a = 2; c1.b = 0; }
+  }
+}
+"#;
+        ws3.setup_ws(sch3, law3, map3)?;
+        let gr_free = cli(
+            &ws3,
+            &[
+                "plan-obs",
+                "--interpretation",
+                "hyp",
+                "--goal",
+                "repair",
+                "--change",
+                "R2L1.fix_ab",
+            ],
+        );
+        assert_eq!(
+            gr_free.exit_code, 2,
+            "R2 Major 1: free-parameter multi-branch Z --goal repair must fail-closed (exit 2): {}",
+            gr_free.stdout
+        );
+
+        // R2 Major 2: same-type 2 subjects (p1, p2) under Q inequality --optimize & --from pareto#0 must honor per-subject freeze_slots
+        let ws4 = TempWs::new("r2_m2_same_type_two_subjects_freeze")?;
+        let sch4 = "schema R2S2 version 1 {\n  entity Box \"b\" { x: Q \"x\"; }\n}\n";
+        let law4 = r#"
+law R2L2 using R2S2 {
+  invariant required pos(b: Box) { b.x >= 5 }
+  change fix_x(b: Box, dx: Q) {
+    allow b.x = b.x + dx cost 1;
+  }
+}
+"#;
+        let map4 = r#"
+archmap R2M2 using R2S2 {
+  origin o1 specification via human_adopted note "seed";
+  snapshot v0 by o1 {
+    subject b1: Box { x = 0; }
+    subject b2: Box { x = 10; }
+  }
+}
+"#;
+        ws4.setup_ws(sch4, law4, map4)?;
+        let opt2 = parse_env(&cli(
+            &ws4,
+            &["solve", "--change", "R2L2.fix_x", "--optimize", "scope"],
+        ))?;
+        assert_eq!(opt2.exit_code, 0, "opt2={opt2:?}");
+        let h_opt2 = opt2.handle.expect("opt2 handle");
+        // Optimal scope must be ONLY b1.x (size=1), NOT touching b2.x
+        let synth2 = cli(&ws4, &["solve", "--from", &format!("{h_opt2}#0")]);
+        assert_eq!(synth2.exit_code, 0, "synth2={}", synth2.stdout);
+        assert!(
+            synth2.stdout.contains("\"subject\":\"b1\"")
+                && !synth2.stdout.contains("\"subject\":\"b2\""),
+            "R2 Major 2: --from pareto#0 must freeze b2.x and only mutate b1.x: {}",
+            synth2.stdout
+        );
     }
 
     Ok(())

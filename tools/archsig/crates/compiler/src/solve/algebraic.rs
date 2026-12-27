@@ -50,13 +50,14 @@ pub fn run_solve_algebraic(
         ("snapshot", WireJson::Str(snap_id.to_owned())),
     ]);
 
-    let prob = match crate::solve::lower::lower_solve_problem_in_module(
+    let prob = match crate::solve::lower::lower_solve_problem_in_module_with_freeze(
         ctx.ir,
         snap_id,
         ch,
         &req.targets,
         req.law_module.as_deref(),
         &req.bindings,
+        &req.freeze_slots,
         ctx.control,
     )? {
         SolveLowerOutcome::Ready(p) => p,

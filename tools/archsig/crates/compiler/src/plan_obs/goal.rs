@@ -648,18 +648,34 @@ pub(crate) fn build_candidate_goal_states(
                                 ps.backends_used
                                     .contains(&archsig_ir::BackendKind::RationalHalfspace)
                             });
-                            let has_free_basis = ev.certificates.values().any(|cert| {
-                                if let WireJson::Obj(cm) = cert {
-                                    for key in ["kernel_basis", "nullspace_basis", "free_vars"] {
-                                        if let Some(WireJson::Arr(arr)) = cm.get(key)
-                                            && !arr.is_empty()
-                                        {
+                            let has_free_basis = env.candidates.len() > 1
+                                || env.next_actions.iter().any(|a| {
+                                    matches!(
+                                        a,
+                                        archsig_ir::NextAction::AskHuman {
+                                            gate: archsig_ir::HumanGate::ChooseAmongSolutions,
+                                            ..
+                                        }
+                                    )
+                                })
+                                || ev.certificates.values().any(|cert| {
+                                    if let WireJson::Obj(cm) = cert {
+                                        if matches!(cm.get("has_freedom"), Some(WireJson::Bool(true))) {
                                             return true;
                                         }
+                                        if matches!(cm.get("kernel_dim"), Some(WireJson::Nat(d)) if *d > 0) {
+                                            return true;
+                                        }
+                                        for key in ["kernel_basis", "nullspace_basis", "free_vars"] {
+                                            if let Some(WireJson::Arr(arr)) = cm.get(key)
+                                                && !arr.is_empty()
+                                            {
+                                                return true;
+                                            }
+                                        }
                                     }
-                                }
-                                false
-                            });
+                                    false
+                                });
                             if (is_halfspace || has_free_basis) && candidates.len() > 1 {
                                 return Err(GoalEvalStop::Undetermined {
                                     code: UndeterminedCode::FiniteEnumerationOutOfScope,

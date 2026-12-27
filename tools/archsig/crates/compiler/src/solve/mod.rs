@@ -579,6 +579,7 @@ pub(crate) fn compile_and_run_solve_no_reuse(
         return Ok(hit);
     }
 
+    let mut any_partial_freeze = false;
     let frozen_ir = if !req.freeze_slots.is_empty()
         && matches!(req.mode, SolveMode::Standard { .. })
     {
@@ -598,11 +599,17 @@ pub(crate) fn compile_and_run_solve_no_reuse(
                     })
                     .map(|(id, _)| id)
                     .collect();
-                let all_frozen = !matching_sids.is_empty()
-                    && matching_sids.iter().all(|sid| {
+                let frozen_count = matching_sids
+                    .iter()
+                    .filter(|sid| {
                         let key = format!("{sid}.{}", rule.type_field.1);
                         freeze_set.contains(key.as_str())
-                    });
+                    })
+                    .count();
+                let all_frozen = !matching_sids.is_empty() && frozen_count == matching_sids.len();
+                if frozen_count > 0 && !all_frozen {
+                    any_partial_freeze = true;
+                }
                 if !all_frozen {
                     kept_allows.push(rule);
                 }
@@ -640,6 +647,29 @@ pub(crate) fn compile_and_run_solve_no_reuse(
     }
     if needs_algebraic_solver(eff_ch) {
         return run_solve_algebraic(&eff_ctx, &snap_id, eff_ch, &canon, Some(&cache_key), req);
+    }
+    if any_partial_freeze {
+        return crate::shigure_bridge::finalize_undetermined_outcome(
+            &eff_ctx,
+            Some(&cache_key),
+            crate::shigure_bridge::UndeterminedOutcomeArgs {
+                command: "solve",
+                canonical_args: &canon,
+                code: UndeterminedCode::ApplicabilityConditionNotMet,
+                detail: "partial per-subject `--freeze` on discrete finite repair is out of scope"
+                    .to_owned(),
+                backends_used: vec![BackendKind::BasicEval],
+                scope_kind: ProofScopeKind::PartialEvaluation,
+                vacuously_true_empty_fiber: false,
+                missing_slots: Vec::new(),
+                next_actions: Vec::new(),
+                inputs_doc: WireJson::obj([
+                    ("change", WireJson::Str(ch_qname)),
+                    ("snapshot", WireJson::Str(snap_id)),
+                ]),
+                limit_info: None,
+            },
+        );
     }
     let ctx = &eff_ctx;
     let ch = eff_ch;

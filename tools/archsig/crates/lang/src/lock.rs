@@ -914,8 +914,15 @@ fn collect_anchors_for_snapshot(
         }
         Ok(())
     };
-    for subj in snap.subjects.values() {
-        let subj_origin_active = snap.extends.is_none()
+    let parent_snap = snap
+        .extends
+        .as_deref()
+        .and_then(|pid| bundle.archmap.snapshots.get(pid));
+    for (sid, subj) in &snap.subjects {
+        let inherited_origin = parent_snap
+            .and_then(|ps| ps.subjects.get(sid))
+            .is_some_and(|parent_subj| parent_subj.origin_id == subj.origin_id);
+        let subj_origin_active = !inherited_origin
             || subj.fields.is_empty()
             || subj
                 .fields

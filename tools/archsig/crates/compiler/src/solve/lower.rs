@@ -325,6 +325,7 @@ fn lower_allow_slots(
     ch: &IrChange,
     control: &Control,
     arg_vars: &BTreeMap<String, PolyExpr>,
+    freeze_slots: &[String],
     prep: &mut PreparedSolveInputs<'_>,
 ) -> Result<AllowLowerOut, SolveLowerOutcome> {
     let default_cost = ch
@@ -409,6 +410,12 @@ fn lower_allow_slots(
                 .contains(&(subj.type_qname.clone(), field.clone()))
             {
                 continue;
+            }
+            if !freeze_slots.is_empty() {
+                let slot_key = format!("{sid}.{field}");
+                if freeze_slots.iter().any(|fs| fs == &slot_key) {
+                    continue;
+                }
             }
             let Some(fstate) = subj.fields.get(field) else {
                 continue;
@@ -917,6 +924,31 @@ pub fn lower_solve_problem_in_module(
         targets,
         law_module,
         explicit_bindings,
+        &[],
+        SolveLowerScope::Full,
+        control,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn lower_solve_problem_in_module_with_freeze(
+    ir: &UnifiedIr,
+    snap_id: &str,
+    ch: &IrChange,
+    targets: &[String],
+    law_module: Option<&str>,
+    explicit_bindings: &BTreeMap<String, (String, String)>,
+    freeze_slots: &[String],
+    control: &Control,
+) -> Result<SolveLowerOutcome, IrError> {
+    lower_solve_problem_with_scope(
+        ir,
+        snap_id,
+        ch,
+        targets,
+        law_module,
+        explicit_bindings,
+        freeze_slots,
         SolveLowerScope::Full,
         control,
     )
@@ -944,6 +976,7 @@ pub fn lower_solve_problem_for_why_not(
         targets,
         law_module,
         explicit_bindings,
+        &[],
         SolveLowerScope::WhyNot(param_dependent_goal_indices),
         control,
     )
@@ -957,6 +990,7 @@ fn lower_solve_problem_with_scope(
     targets: &[String],
     law_module: Option<&str>,
     explicit_bindings: &BTreeMap<String, (String, String)>,
+    freeze_slots: &[String],
     scope: SolveLowerScope<'_>,
     control: &Control,
 ) -> Result<SolveLowerOutcome, IrError> {
@@ -986,10 +1020,11 @@ fn lower_solve_problem_with_scope(
         arg_vars.insert(sv.clone(), PolyExpr::param(sv));
     }
 
-    let allow_out = match lower_allow_slots(ir, snap_id, ch, control, &arg_vars, &mut prep) {
-        Ok(a) => a,
-        Err(early) => return Ok(early),
-    };
+    let allow_out =
+        match lower_allow_slots(ir, snap_id, ch, control, &arg_vars, freeze_slots, &mut prep) {
+            Ok(a) => a,
+            Err(early) => return Ok(early),
+        };
 
     let constraint_ctx = ConstraintLowerCtx {
         ir,

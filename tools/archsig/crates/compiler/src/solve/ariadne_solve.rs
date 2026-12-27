@@ -318,13 +318,14 @@ pub fn run_ariadne_optimize_scope_with_stats(
     cache_key: Option<&CommandCacheKey>,
     req: &SolveRequest,
 ) -> IrResult<Option<AriadneBenchRun>> {
-    let prob = match crate::solve::lower::lower_solve_problem_in_module(
+    let prob = match crate::solve::lower::lower_solve_problem_in_module_with_freeze(
         ctx.ir,
         snap_id,
         ch,
         &req.targets,
         req.law_module.as_deref(),
         &req.bindings,
+        &req.freeze_slots,
         ctx.control,
     )? {
         crate::solve::lower::SolveLowerOutcome::Ready(p) => p,
