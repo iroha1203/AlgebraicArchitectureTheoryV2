@@ -87,7 +87,12 @@ pub(crate) fn render_human(env: &ResponseEnvelope, full_evidence: Option<&Eviden
                             }
                             true
                         })
-                        .map(|(k, v)| format!("{k}={}", format_wire_summary(v)))
+                        .map(|(k, v)| {
+                            format!(
+                                "{k}={}",
+                                format_wire_summary_depth(v, 0, !is_path_field_key(k))
+                            )
+                        })
                         .collect();
                     if !pairs.is_empty() {
                         let _ = writeln!(out, "     detail: {}", pairs.join(", "));
@@ -735,7 +740,16 @@ fn demangle_internal_names_in_text(text: &str) -> String {
                 }
             }
             let tok = &text[start..end];
-            if let Some(demangled) = try_demangle_internal_ident(tok) {
+            let bytes = text.as_bytes();
+            let prev_is_path = start > 0 && matches!(bytes[start - 1], b'/' | b'\\');
+            let next_is_path = bytes.get(end).is_some_and(|&b| {
+                matches!(b, b'/' | b'\\')
+                    || (b == b'.' && bytes.get(end + 1).is_some_and(u8::is_ascii_alphanumeric))
+            });
+            if !prev_is_path
+                && !next_is_path
+                && let Some(demangled) = try_demangle_internal_ident(tok)
+            {
                 out.push_str(&demangled);
             } else {
                 out.push_str(tok);

@@ -456,7 +456,7 @@ fn binary_op_surface(op: BinaryOp) -> (u8, u8, u8, &'static str) {
 
 fn format_surface_prec(expr: &TypedExpr, parent_prec: u8) -> String {
     let (prec, raw) = match &expr.kind {
-        TypedExprKind::Unit => (10, "()".to_owned()),
+        TypedExprKind::Unit => (10, "unit".to_owned()),
         TypedExprKind::Bool(b) => (10, b.to_string()),
         TypedExprKind::String(s) => (10, escape_canonical_str(s)),
         TypedExprKind::Int(n) => (10, n.to_string()),
@@ -570,7 +570,12 @@ fn format_surface_prec(expr: &TypedExpr, parent_prec: u8) -> String {
             )
         }
         TypedExprKind::TupleIndex { target, index } => {
-            (9, format!("{}.{index}", format_surface_prec(target, 9)))
+            let t = if matches!(target.kind, TypedExprKind::TupleIndex { .. }) {
+                format!("({})", format_surface_prec(target, 9))
+            } else {
+                format_surface_prec(target, 9)
+            };
+            (9, format!("{t}.{index}"))
         }
         TypedExprKind::Index { target, index } => (
             9,
@@ -667,7 +672,7 @@ fn format_surface_prec(expr: &TypedExpr, parent_prec: u8) -> String {
 fn format_typed_pattern_surface(pat: &TypedPattern) -> String {
     match &pat.kind {
         TypedPatternKind::Wildcard => "_".to_owned(),
-        TypedPatternKind::Unit => "()".to_owned(),
+        TypedPatternKind::Unit => "unit".to_owned(),
         TypedPatternKind::Bool(b) => b.to_string(),
         TypedPatternKind::String(s) => escape_canonical_str(s),
         TypedPatternKind::Int(n) => n.to_string(),

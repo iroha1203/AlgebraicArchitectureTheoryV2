@@ -353,15 +353,31 @@ fn collect_invariant_footprint(
         }
     }
 
-    // `data_types` と `entity_types` を実スキーマ定義に従って分離しつつ、参照されるフィールド型も推移追跡する。
-    let mut type_queue: Vec<String> = entity_types.iter().cloned().collect();
+    // `data_types` と `entity_types` を実スキーマ定義に従って分離しつつ、参照されるフィールド型・`data` 構築子引数型も推移追跡する。
+    let mut type_queue: Vec<String> = entity_types
+        .iter()
+        .chain(data_types.iter())
+        .cloned()
+        .collect();
     let mut visited_types = BTreeSet::new();
     while let Some(tq) = type_queue.pop() {
         if !visited_types.insert(tq.clone()) {
             continue;
         }
-        if ir.object_model.data_types.contains_key(&tq) {
+        if let Some(dt) = ir.object_model.data_types.get(&tq) {
             data_types.insert(tq.clone());
+            for ctor in &dt.ctors {
+                for arg_ty in &ctor.args {
+                    let mut nested = BTreeSet::new();
+                    collect_types_in_resolved_type(arg_ty, &mut nested);
+                    for nt in nested {
+                        if !visited_types.contains(&nt) {
+                            entity_types.insert(nt.clone());
+                            type_queue.push(nt);
+                        }
+                    }
+                }
+            }
         }
         if let Some(ent) = ir.object_model.entities.get(&tq) {
             let fields_of_interest = read_fields.get(&tq);
@@ -506,6 +522,7 @@ pub(crate) fn compute_invariant_eval_digest(
                 .collect();
             WireJson::obj([
                 ("qname", WireJson::Str(d.qname.clone())),
+                ("is_finite", WireJson::Bool(d.is_finite)),
                 ("ctors", WireJson::Arr(ctors)),
             ])
         })

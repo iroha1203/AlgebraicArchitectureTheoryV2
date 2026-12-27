@@ -383,11 +383,16 @@ fn real_binary_group_g_diff_impact_changed_stdin_pipe() -> TRes {
         arr_field(&direct_doc, "findings")?.len()
     );
 
-    // 2. 空 stdin は 0 件として扱い lock report へ暗黙フォールバックしない。
+    // 2. 空 stdin は 0 件として扱い lock report へ暗黙フォールバックしない（stale アンカーが存在しても 0 件）。
+    ws.write("src/balance.rs", "pub const BALANCE: i64 = 999;\n")?;
     let empty = run_bin_with_stdin(&ws, &["diff", "--impact", "--changed", "-"], "   \n\n")?;
     assert_eq!(empty.exit_code, 0);
     let empty_doc = parse_envelope(&empty)?;
-    assert!(arr_field(&empty_doc, "findings")?.is_empty());
+    assert!(
+        arr_field(&empty_doc, "findings")?.is_empty(),
+        "empty stdin must not fall back to stale lock anchors"
+    );
+    ws.write("src/balance.rs", "pub const BALANCE: i64 = 10;\n")?;
 
     // 3. NUL バイト混入・`--max-file-bytes` 超過は fail-closed (exit 65)。
     let nul = run_bin_with_stdin(

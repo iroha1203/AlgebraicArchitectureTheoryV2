@@ -1344,5 +1344,152 @@ fn g2_r1_audit_english_explain_demangle_guard_drifted_flags_compose_merge_and_im
         wn_imp.stdout
     );
 
+    // Minor-1 (R2): top-level finding `detail.path` でも `v_Foo_Bar_baz.rs` のような 3 セグメントパスがデマングル破壊されない。
+    ws.write("src/v_Foo_Bar_baz.rs", "pub fn baz() {}\n")?;
+    let diff_vpath = cli(
+        &ws,
+        &[
+            "-H",
+            "diff",
+            "--impact",
+            "--changed",
+            "src/v_Foo_Bar_baz.rs",
+        ],
+    );
+    assert_eq!(diff_vpath.exit_code, 0);
+    assert!(
+        diff_vpath.stdout.contains("path=src/v_Foo_Bar_baz.rs")
+            && diff_vpath.stdout.contains("`src/v_Foo_Bar_baz.rs`")
+            && !diff_vpath.stdout.contains("src/Bar.baz.rs"),
+        "title/detail path must not demangle path-like filename:\n{}",
+        diff_vpath.stdout
+    );
+
+    Ok(())
+}
+
+#[test]
+fn g1_r2_audit_nested_data_type_invalidates_eval_digest() -> TRes {
+    // Major-1 (R2): `data Outer = Wrap(Inner)` の内側 `data Inner` の定義変更が
+    // `inv_outer` の `eval_digest` を無効化し、偽の `ESTABLISHED` 継承を起こさない。
+    let ws = TempWs::new("g1_r2_nested_data")?;
+    ws.write("src/box.rs", "pub const BOX: i64 = 1;\n")?;
+    ws.write("src/other.rs", "pub const OTHER: i64 = 1;\n")?;
+    ws.write(
+        "archsig.workspace",
+        r#"workspace NestedDataInc {
+  root ".";
+  schemas ["schemas/nd.atoms"];
+  laws ["laws/nd.law"];
+  maps ["maps/nd.archmap"];
+  default_snapshot s0;
+}
+"#,
+    )?;
+    let write_schema = |inner_def: &str| -> TRes {
+        ws.write(
+            "schemas/nd.atoms",
+            &format!(
+                r#"schema ND version 1 {{
+  data Inner "inner" {{
+    {inner_def}
+  }}
+  data Outer "outer" {{
+    Wrap(Inner) "wrap";
+  }}
+  entity Box "box" {{
+    o: Outer "outer";
+  }}
+  entity Aux "aux" {{
+    other: Z "other";
+  }}
+}}
+"#
+            ),
+        )?;
+        Ok(())
+    };
+    write_schema(r#"Only "only";"#)?;
+    ws.write(
+        "laws/nd.law",
+        r#"law NDLaw using ND {
+  invariant required inv_outer(b: Box) {
+    forall x: Outer. x == b.o
+  }
+  invariant required other_ok(u: Aux) {
+    u.other >= 0
+  }
+}
+"#,
+    )?;
+    ws.write(
+        "maps/nd.archmap",
+        r#"archmap NDMap using ND {
+  origin box_src observed via static_analysis @ "src/box.rs:1-1";
+  origin other_src observed via static_analysis @ "src/other.rs:1-1";
+  snapshot s0 by box_src {
+    subject b1: Box by box_src {
+      o = Wrap(Only) by box_src;
+    }
+    subject u1: Aux by other_src {
+      other = 1 by other_src;
+    }
+  }
+}
+"#,
+    )?;
+    let lk = cli(&ws, &["lock"]);
+    assert_eq!(lk.exit_code, 0, "lock failed: {}", lk.stdout);
+    let base = parse_env(&cli(&ws, &["verify"]))?;
+    assert_eq!(base.verdict, Verdict::Established);
+    let base_h = base.handle.as_deref().unwrap().to_owned();
+
+    // 内側 `Inner` にコンストラクタ `Extra` を追加（`inv_outer` は全件 verify で REFUTED になる）。
+    // `src/other.rs` だけ変更した diff に対し、`verify --from-diff` は偽の ESTABLISHED を継承してはならない。
+    write_schema("Only \"only\";\n    Extra \"extra\";")?;
+    assert_eq!(cli(&ws, &["lock", "--rehash"]).exit_code, 0);
+    let diff = parse_env(&cli(
+        &ws,
+        &["diff", "--impact", "--changed", "src/other.rs"],
+    ))?;
+    let diff_h = diff.handle.as_deref().unwrap();
+
+    let inc_auto = cli(&ws, &["verify", "--from-diff", diff_h]);
+    assert_eq!(
+        inc_auto.exit_code, 65,
+        "nested data change must invalidate auto-discovered baseline: {}",
+        inc_auto.stdout
+    );
+    assert!(
+        parse_env(&inc_auto)?
+            .issues
+            .iter()
+            .any(|i| i.code == "baseline_not_found"),
+        "expected baseline_not_found on auto-discover: {}",
+        inc_auto.stdout
+    );
+
+    let inc_exp = cli(
+        &ws,
+        &["verify", "--from-diff", diff_h, "--baseline", &base_h],
+    );
+    assert_eq!(
+        inc_exp.exit_code, 65,
+        "nested data change must fail-closed with baseline_digest_mismatch: {}",
+        inc_exp.stdout
+    );
+    assert!(
+        parse_env(&inc_exp)?
+            .issues
+            .iter()
+            .any(|i| i.code == "baseline_digest_mismatch"),
+        "expected baseline_digest_mismatch on explicit --baseline: {}",
+        inc_exp.stdout
+    );
+
+    // 全件 `verify` は実際に `REFUTED` を返すことを確認。
+    let full = parse_env(&cli(&ws, &["verify", "--no-cache"]))?;
+    assert_eq!(full.verdict, Verdict::Refuted);
+
     Ok(())
 }
