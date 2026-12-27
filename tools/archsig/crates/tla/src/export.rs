@@ -211,9 +211,14 @@ fn resolve_request_with_from_mapping(
         merged.law_module = parsed.law_module.clone();
     }
     if merged.on_handle.is_none() && merged.snapshot.is_none() {
-        merged.snapshot = Some(parsed.snapshot.clone());
+        if let Some(h) = &parsed.source_handle {
+            merged.on_handle = Some(h.clone());
+        } else {
+            merged.snapshot = Some(parsed.snapshot.clone());
+        }
     }
-    if merged.effective_subjects().is_empty() {
+    let cli_overrode_subjects = !req.effective_subjects().is_empty();
+    if !cli_overrode_subjects {
         if parsed.subjects.len() > 1 {
             merged.subjects = parsed.subjects.iter().map(|s| s.subject.clone()).collect();
         } else {
@@ -226,7 +231,8 @@ fn resolve_request_with_from_mapping(
     if !merged.check_deadlock_explicit {
         merged.check_deadlock = parsed.check_deadlock;
     }
-    if merged.ops.is_empty() && !parsed.selected_ops.is_empty() {
+    let cli_overrode_ops = !req.ops.is_empty();
+    if !cli_overrode_ops && !parsed.selected_ops.is_empty() {
         merged.ops = parsed.selected_ops.clone();
     }
     if merged.state_constraints.is_empty() && !parsed.state_constraints.is_empty() {
@@ -239,14 +245,19 @@ fn resolve_request_with_from_mapping(
         merged.fairness = parsed.fairness;
     }
 
-    // 変数境界を引き継ぎ（CLI で同一変数に対する上書きがあればマッピング側を除外して衝突を防ぐ）
+    // 変数境界を引き継ぎ（対象外になった旧主体を除外し、対象主体数に応じて修飾キーを選択）
+    let target_subjects_vec = merged.effective_subjects();
+    let target_subjects: BTreeSet<&str> = target_subjects_vec.iter().map(String::as_str).collect();
+    let multi_sub = target_subjects.len() > 1;
     let cli_bounds = req.bounds.clone();
     let mut inherited_bounds = BTreeMap::new();
-    let multi_sub = parsed.subjects.len() > 1;
     for mv in &parsed.variables {
         let Some(b) = mv.bound else {
             continue;
         };
+        if cli_overrode_subjects && !target_subjects.contains(mv.subject.as_str()) {
+            continue;
+        }
         let entity_full = mv
             .archsig_field
             .rsplit_once('.')
@@ -273,8 +284,22 @@ fn resolve_request_with_from_mapping(
     }
     merged.bounds = inherited_bounds;
 
-    // パラメータ境界を引き継ぎ（CLI 上書き優先）
-    let mut inherited_params = parsed.param_bounds.clone();
+    // パラメータ境界を引き継ぎ（CLI 上書き優先; --op を明示絞り込みした場合は対象外操作の引き継ぎを除外）
+    let mut inherited_params = BTreeMap::new();
+    for (k, b) in &parsed.param_bounds {
+        if cli_overrode_ops {
+            let op_part = k.rsplit_once('.').map(|(o, _)| o).unwrap_or("");
+            let op_short = op_part.rsplit('.').next().unwrap_or(op_part);
+            let keep = req.ops.iter().any(|sel| {
+                let sel_short = sel.rsplit('.').next().unwrap_or(sel.as_str());
+                sel == op_part || sel_short == op_short
+            });
+            if !keep {
+                continue;
+            }
+        }
+        inherited_params.insert(k.clone(), *b);
+    }
     for (k, b) in &req.param_bounds {
         inherited_params.insert(k.clone(), *b);
     }
@@ -499,6 +524,20 @@ pub fn run_tla_export(
         let tla = allocate_tla_ident(&format!("Inv_{}", inv.name), "Inv_", &mut used_top_idents);
         inv_tla_names.insert(inv.qname.clone(), tla);
     }
+    let mut sc_tla_names = BTreeMap::new();
+    for v in &constraint_views {
+        let tla = allocate_tla_ident(
+            &format!("StateConstraint_{}", v.name),
+            "StateConstraint_",
+            &mut used_top_idents,
+        );
+        sc_tla_names.insert(v.qname.clone(), tla);
+    }
+    let mut prop_tla_names = BTreeMap::new();
+    for v in &eventually_views {
+        let tla = allocate_tla_ident(&format!("Prop_{}", v.name), "Prop_", &mut used_top_idents);
+        prop_tla_names.insert(v.qname.clone(), tla);
+    }
 
     let all_vars: Vec<String> = fields.iter().map(|f| f.tla_var.clone()).collect();
     let mut used_views = BTreeSet::new();
@@ -530,7 +569,8 @@ pub fn run_tla_export(
         &constraint_views,
         &subjects_by_entity,
         &subj_field_to_var,
-        &mut used_top_idents,
+        &sc_tla_names,
+        &used_top_idents,
         &mut used_views,
     )?;
     let properties = translate_eventually_properties(
@@ -538,7 +578,8 @@ pub fn run_tla_export(
         &eventually_views,
         &subjects_by_entity,
         &subj_field_to_var,
-        &mut used_top_idents,
+        &prop_tla_names,
+        &used_top_idents,
         &mut used_views,
     )?;
 

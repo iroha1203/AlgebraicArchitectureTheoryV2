@@ -111,7 +111,7 @@ pub enum DomainFindingCode {
 }
 
 impl DomainFindingCode {
-    /// 全 102 種のドメイン・保守系 `Finding` コード一覧。
+    /// 全 103 種のドメイン・保守系 `Finding` コード一覧。
     pub const ALL: [Self; 103] = [
         Self::InvariantViolated,
         Self::PartialRefuted,

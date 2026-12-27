@@ -311,6 +311,16 @@ fn run_tla_ingest_impl(
     )
     .map_err(|msg| IrError::invalid("invalid_tlc_log", msg))?;
 
+    if parsed_log.outcome == TlcOutcomeKind::BoundExceeded {
+        let exceeded = detect_exceeded_variables(&mapping, &parsed_log.final_state);
+        if mapping.bounded_variable_count == 0 || exceeded.is_empty() {
+            return Err(IrError::invalid(
+                "invalid_tlc_log",
+                "TLC log reported `TypeOK` violation, but no declared bounded variable in tla-mapping.json exceeded its bound in the final trace state",
+            ));
+        }
+    }
+
     let snap_id = req
         .snapshot_id
         .clone()
@@ -725,10 +735,17 @@ fn detect_exceeded_variables(
 }
 
 fn build_widened_export_command(mapping: &ParsedMapping, exceeded: &[ExceededVarInfo]) -> String {
-    let mut cmd = format!(
-        "archsig tla export --law-module {} --snapshot {}",
-        mapping.law_module, mapping.snapshot
-    );
+    let mut cmd = if let Some(h) = &mapping.source_handle {
+        format!(
+            "archsig tla export --law-module {} --on {h}",
+            mapping.law_module
+        )
+    } else {
+        format!(
+            "archsig tla export --law-module {} --snapshot {}",
+            mapping.law_module, mapping.snapshot
+        )
+    };
     let multi_sub = mapping.subjects.len() > 1;
     if multi_sub {
         for sm in &mapping.subjects {

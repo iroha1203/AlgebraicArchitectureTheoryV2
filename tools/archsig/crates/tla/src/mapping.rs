@@ -231,11 +231,28 @@ pub fn parse_mapping_bytes(bytes: &[u8]) -> IrResult<ParsedMapping> {
         multi_subject,
         &valid_subject_ids,
     )?;
+    for sm in &subjects {
+        if !variables.iter().any(|v| v.subject == sm.subject) {
+            return Err(IrError::invalid(
+                "invalid_mapping",
+                format!(
+                    "tla-mapping subject `{}` has no declared state variables",
+                    sm.subject
+                ),
+            ));
+        }
+    }
     let action_to_op = parse_actions(req_field(obj, "actions", "tla-mapping")?)?;
     let inv_to_law = parse_invariants(req_field(obj, "invariants", "tla-mapping")?)?;
     let state_constraints = parse_state_constraints_opt(obj.get("state_constraints"))?;
     let prop_to_view = parse_properties_opt(obj.get("properties"))?;
-    let selected_ops = parse_string_array_opt(obj.get("selected_ops"), "selected_ops")?;
+    if fairness.is_some() && prop_to_view.is_empty() {
+        return Err(IrError::invalid(
+            "invalid_mapping",
+            "tla-mapping declares `fairness` without any temporal `properties`",
+        ));
+    }
+    let selected_ops = parse_selected_ops_opt(obj.get("selected_ops"))?;
 
     let excl_arr = req_field(obj, "excluded_optional_invariants", "tla-mapping")?
         .as_arr("tla-mapping.excluded_optional_invariants")?;
@@ -256,6 +273,7 @@ pub fn parse_mapping_bytes(bytes: &[u8]) -> IrResult<ParsedMapping> {
                 && let Some((lo_s, hi_s)) = rng.split_once("..")
                 && let (Ok(min), Ok(max)) = (lo_s.trim().parse::<i64>(), hi_s.trim().parse::<i64>())
                 && min <= max
+                && is_valid_param_bound_key(k.trim())
             {
                 param_bounds_from_assumptions.insert(k.trim().to_owned(), IntBound { min, max });
             }
@@ -264,7 +282,19 @@ pub fn parse_mapping_bytes(bytes: &[u8]) -> IrResult<ParsedMapping> {
     }
     let param_bounds = match obj.get("param_bounds") {
         None | Some(WireJson::Null) => param_bounds_from_assumptions,
-        Some(v) => parse_param_bounds_obj(v)?,
+        Some(v) => {
+            let parsed_pb = parse_param_bounds_obj(v)?;
+            if parsed_pb.len() as u64 != bounded_param_vars {
+                return Err(IrError::invalid(
+                    "invalid_mapping",
+                    format!(
+                        "inconsistent tla-mapping param_bounds count ({}) vs param_domain assumptions ({bounded_param_vars})",
+                        parsed_pb.len()
+                    ),
+                ));
+            }
+            parsed_pb
+        }
     };
 
     let bounded_variable_count = req_field(obj, "bounded_variable_count", "tla-mapping")?
@@ -353,6 +383,15 @@ fn parse_subjects_opt(
             subject: s.to_owned(),
             entity: e.to_owned(),
         });
+    }
+    if out[0].subject != primary_subject || out[0].entity != primary_entity {
+        return Err(IrError::invalid(
+            "invalid_mapping",
+            format!(
+                "tla-mapping.subjects[0] (`{}`: `{}`) does not match primary subject/entity (`{primary_subject}`: `{primary_entity}`)",
+                out[0].subject, out[0].entity
+            ),
+        ));
     }
     Ok(out)
 }
@@ -584,10 +623,26 @@ fn validate_bound_obj(v: &WireJson, field: &str) -> IrResult<IntBound> {
     Ok(IntBound { min, max })
 }
 
+fn is_valid_param_bound_key(k: &str) -> bool {
+    let Some((op_part, param_part)) = k.rsplit_once('.') else {
+        return false;
+    };
+    is_valid_lower_ident(param_part)
+        && (is_valid_lower_ident(op_part) || is_valid_member_qname(op_part))
+}
+
 fn parse_param_bounds_obj(v: &WireJson) -> IrResult<BTreeMap<String, IntBound>> {
     let map = v.as_obj("tla-mapping.param_bounds")?;
     let mut out = BTreeMap::new();
     for (k, bv) in map {
+        if !is_valid_param_bound_key(k) {
+            return Err(IrError::invalid(
+                "invalid_mapping",
+                format!(
+                    "invalid tla-mapping.param_bounds key `{k}` (expected `<op>.<param>` or `<Law>.<op>.<param>`)"
+                ),
+            ));
+        }
         let b = validate_bound_obj(bv, k)?;
         out.insert(k.clone(), b);
     }
@@ -705,18 +760,18 @@ fn parse_properties_opt(v: Option<&WireJson>) -> IrResult<BTreeMap<String, Strin
     Ok(out)
 }
 
-fn parse_string_array_opt(v: Option<&WireJson>, field: &str) -> IrResult<Vec<String>> {
+fn parse_selected_ops_opt(v: Option<&WireJson>) -> IrResult<Vec<String>> {
     let Some(val) = v.filter(|x| !matches!(x, WireJson::Null)) else {
         return Ok(Vec::new());
     };
-    let arr = val.as_arr(&format!("tla-mapping.{field}"))?;
+    let arr = val.as_arr("tla-mapping.selected_ops")?;
     let mut out = Vec::with_capacity(arr.len());
     for item in arr {
-        let s = item.as_str(&format!("tla-mapping.{field}[]"))?;
-        if s.is_empty() {
+        let s = item.as_str("tla-mapping.selected_ops[]")?;
+        if !(is_valid_lower_ident(s) || is_valid_member_qname(s)) {
             return Err(IrError::invalid(
                 "invalid_mapping",
-                format!("tla-mapping.{field}[] must be nonempty"),
+                format!("invalid tla-mapping.selected_ops[] entry `{s}`"),
             ));
         }
         out.push(s.to_owned());

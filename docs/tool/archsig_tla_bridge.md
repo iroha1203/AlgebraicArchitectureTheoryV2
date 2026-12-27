@@ -27,7 +27,7 @@ archsig tla export \
 
 * グローバルフラグ `--law PATH`（`.law` ファイルパス指定）と衝突しないよう、対象 Law モジュール名は `--law-module MODULE` で指定する（`--from-mapping` または最小実現ハンドル `--on` 指定時は省略可能）。
 * `--on <handle>#<index>` を指定すると、`archsig solve` の修復候補ハンドルまたは `plan-obs --from-trace` の最小線形実現ハンドルから直接 TLA+ 仕様を導出できる。
-* `--from-mapping <tla-mapping.json>` を指定すると、前回エクスポートの `--law-module` / `--snapshot` / `--subject` / `--bound` / `--param` / `--op` / `--state-constraint` / `--eventually` / `--fairness` / `--check-deadlock` を引き継ぎ、CLI で明示した変更分だけを上書き再生成できる。
+* `--from-mapping <tla-mapping.json>` を指定すると、前回エクスポートの `--law-module` / `--snapshot`（または `source_handle` が記録されている場合は `--on <handle>`） / `--subject` / `--bound` / `--param` / `--op` / `--state-constraint` / `--eventually` / `--fairness` / `--check-deadlock` を引き継ぎ、CLI で明示した変更分だけを上書き再生成できる（`--subject` / `--op` を上書きした場合は対象外の旧境界引き継ぎを自動除外する）。
 
 ### 2.1 構造対応表
 
@@ -74,7 +74,7 @@ archsig tla ingest \
   - `counterexample_refutation`（`tlc_verdict: "counterexample_found"`, exit `1`, `tla_invariant_violated`）: `Inv_<name>` が違反した安全性反例トレース。
   - `deadlock_counterexample`（`tlc_verdict: "deadlock_found"`, exit `1`, `tla_deadlock_reached`）: `Error: Deadlock reached.` を検出。
   - `liveness_counterexample`（`tlc_verdict: "liveness_violated"`, exit `1`, `tla_liveness_violated`）: `Error: Temporal properties were violated.` / `Error: Property <Prop> is violated.` および lasso トレース（`Back to state <K>` / `Stuttering`）を検出。安全性違反・デッドロック・境界超過と厳密分離し、`properties` 未宣言マッピングとの組み合わせは fail-closed（exit `65`）で拒否する。
-  - `bound_exceeded`（`tlc_verdict: "bound_exceeded"`, exit `2`, `tla_bound_exceeded`）: `Error: Invariant TypeOK is violated.` を検出。最終状態と `variables[].bound` を照合して `exceeded_variables[]` を `finding.detail` に記録し、既存の `--bound`/`--param`/射影フラグを保持したまま超過変数の範囲を広げた `archsig tla export` コマンドを `next_actions[]` へ出力する。
+  - `bound_exceeded`（`tlc_verdict: "bound_exceeded"`, exit `2`, `tla_bound_exceeded`）: `Error: Invariant TypeOK is violated.` を検出。最終状態と `variables[].bound` を照合して `exceeded_variables[]` を `finding.detail` に記録し（`bounded_variable_count == 0` または超過変数が 0 件の不整合ログは exit `65` で fail-closed）、既存の `--on`（`source_handle` 存在時）/`--bound`/`--param`/射影フラグを保持したまま超過変数の範囲を広げた `archsig tla export` コマンドを `next_actions[]` へ出力する。
   - `finite_model_bounded`（`tlc_verdict: "bounded_pass"`, exit `0`）: `bounded_variable_count > 0` の有限仮定の下でエラーなし完了（`proof_scope.bounded = true`）。
   - `exact_finite_domain`（`tlc_verdict: "exact_finite_pass"`, exit `0`）: `bounded_variable_count == 0` の本来有限域でエラーなし完了（`proof_scope.bounded = false`）。
 

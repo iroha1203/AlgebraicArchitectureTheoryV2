@@ -1177,7 +1177,7 @@ fn run_test_cases_from_tla(
             );
         };
         let mut param_domains: Vec<Vec<String>> = Vec::with_capacity(view_decl.params.len());
-        let mut sig_ok = !view_decl.params.is_empty();
+        let mut sig_ok = true;
         for (_, pty) in &view_decl.params {
             let Some(tq) = resolve_entity_type_name(pty) else {
                 sig_ok = false;
@@ -1282,10 +1282,15 @@ fn run_test_cases_from_tla(
         }
     } else {
         // `deadlock_found`: verify via normal Evaluator that EVERY operation in `tla_law_mod`
-        // touching `ce_subj`'s entity type is single-entity and has a `when` guard evaluating to false.
+        // touching ANY counterexample subject's entity type is single-entity and has a `when`
+        // guard evaluating to false on EVERY matching counterexample subject.
         let tla_law_mod = cert_obj
             .get("law_module")
             .and_then(|v| v.as_str("law_module").ok());
+        let ce_types: BTreeSet<&str> = ce_subjects
+            .iter()
+            .map(|sid| ce_snap.subjects[sid].type_qname.as_str())
+            .collect();
         let matching_ops: Vec<&IrOperation> = ctx
             .ir
             .operation_system
@@ -1295,19 +1300,20 @@ fn run_test_cases_from_tla(
                 tla_law_mod.is_none_or(|lm| op.module == lm)
                     && op.params.iter().any(|(_, ty)| {
                         resolve_entity_type_name(ty)
-                            .is_some_and(|tq| type_qname_matches(&ce_subj.type_qname, tq))
+                            .is_some_and(|tq| ce_types.iter().any(|ct| type_qname_matches(ct, tq)))
                     })
             })
             .collect();
         if matching_ops.is_empty() {
             unverified_reason = Some(format!(
-                "no operation declared for `{}` to verify TLC deadlock on `{sid_snap}/{ce_sid}`",
-                ce_subj.type_qname
+                "no operation declared for `[{}]` to verify TLC deadlock on `{sid_snap}`",
+                ce_types.into_iter().collect::<Vec<_>>().join(", ")
             ));
         } else {
             let empty_ov = SnapshotOverlay::for_snapshot(sid_snap);
             let mut all_disabled = true;
-            for op in &matching_ops {
+            let mut checked_any = false;
+            'ops: for op in &matching_ops {
                 if op.params.len() != 1 {
                     all_disabled = false;
                     unverified_reason = Some(format!(
@@ -1315,60 +1321,78 @@ fn run_test_cases_from_tla(
                         op.qname,
                         op.params.len()
                     ));
-                    break;
+                    break 'ops;
                 }
+                let Some(param_tq) = resolve_entity_type_name(&op.params[0].1) else {
+                    all_disabled = false;
+                    unverified_reason = Some(format!(
+                        "operation `{}` parameter `{}` is not an entity parameter",
+                        op.qname, op.params[0].0
+                    ));
+                    break 'ops;
+                };
                 let pname = op.params[0].0.as_str();
-                match &op.when_expr {
-                    None => {
-                        all_disabled = false;
-                        unverified_reason = Some(format!(
-                            "operation `{}` has no `when` guard and remains enabled on `{sid_snap}/{ce_sid}`",
-                            op.qname
-                        ));
-                        break;
-                    }
-                    Some(w) => {
-                        match eval_operation_guard(ctx, sid_snap, ce_sid, pname, w, &empty_ov) {
-                            Ok(GuardEval::False) => {}
-                            Ok(GuardEval::True) => {
-                                all_disabled = false;
-                                unverified_reason = Some(format!(
-                                    "operation `{}` `when` guard evaluates to true on `{sid_snap}/{ce_sid}`; deadlock not reproduced",
-                                    op.qname
-                                ));
-                                break;
-                            }
-                            Ok(GuardEval::Missing(ms)) => {
-                                all_disabled = false;
-                                eval_missing.extend(ms);
-                                unverified_reason = Some(format!(
-                                    "operation `{}` `when` guard depends on unobserved slot(s) on `{sid_snap}/{ce_sid}`",
-                                    op.qname
-                                ));
-                                break;
-                            }
-                            Err(e) => {
-                                return handle_eval_error(
-                                    ctx,
-                                    EvalErrorHandleArgs {
-                                        command: "plan-obs",
-                                        canonical_args,
-                                        cache_key: Some(cache_key),
-                                        snap_id: Some(sid_snap),
-                                        backends_used: vec![
-                                            BackendKind::BasicEval,
-                                            BackendKind::TlaBridge,
-                                        ],
-                                        inputs_doc,
-                                    },
-                                    e,
-                                );
+                let target_sids: Vec<&str> = ce_subjects
+                    .iter()
+                    .filter(|sid| type_qname_matches(&ce_snap.subjects[*sid].type_qname, param_tq))
+                    .map(String::as_str)
+                    .collect();
+                for target_sid in target_sids {
+                    checked_any = true;
+                    match &op.when_expr {
+                        None => {
+                            all_disabled = false;
+                            unverified_reason = Some(format!(
+                                "operation `{}` has no `when` guard and remains enabled on `{sid_snap}/{target_sid}`",
+                                op.qname
+                            ));
+                            break 'ops;
+                        }
+                        Some(w) => {
+                            match eval_operation_guard(
+                                ctx, sid_snap, target_sid, pname, w, &empty_ov,
+                            ) {
+                                Ok(GuardEval::False) => {}
+                                Ok(GuardEval::True) => {
+                                    all_disabled = false;
+                                    unverified_reason = Some(format!(
+                                        "operation `{}` `when` guard evaluates to true on `{sid_snap}/{target_sid}`; deadlock not reproduced",
+                                        op.qname
+                                    ));
+                                    break 'ops;
+                                }
+                                Ok(GuardEval::Missing(ms)) => {
+                                    all_disabled = false;
+                                    eval_missing.extend(ms);
+                                    unverified_reason = Some(format!(
+                                        "operation `{}` `when` guard depends on unobserved slot(s) on `{sid_snap}/{target_sid}`",
+                                        op.qname
+                                    ));
+                                    break 'ops;
+                                }
+                                Err(e) => {
+                                    return handle_eval_error(
+                                        ctx,
+                                        EvalErrorHandleArgs {
+                                            command: "plan-obs",
+                                            canonical_args,
+                                            cache_key: Some(cache_key),
+                                            snap_id: Some(sid_snap),
+                                            backends_used: vec![
+                                                BackendKind::BasicEval,
+                                                BackendKind::TlaBridge,
+                                            ],
+                                            inputs_doc,
+                                        },
+                                        e,
+                                    );
+                                }
                             }
                         }
                     }
                 }
             }
-            if all_disabled {
+            if all_disabled && checked_any {
                 eval_verified = true;
             }
         }

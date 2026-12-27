@@ -186,6 +186,19 @@ fn translate_expr_inner(
             Ok(format!("(({s}) % {modulus})"))
         }
         TypedExprKind::Binary { op, lhs, rhs } => {
+            if matches!(op, BinaryOp::Eq | BinaryOp::NotEq)
+                && matches!(lhs.ty, ResolvedType::Entity(_))
+                && matches!(rhs.ty, ResolvedType::Entity(_))
+                && let (TypedExprKind::Var(lp), TypedExprKind::Var(rp)) = (&lhs.kind, &rhs.kind)
+                && let (Some(ls), Some(rs)) = (
+                    ctx.entity_param_to_subject.get(lp),
+                    ctx.entity_param_to_subject.get(rp),
+                )
+            {
+                let same = ls == rs;
+                let holds = if *op == BinaryOp::Eq { same } else { !same };
+                return Ok(if holds { "TRUE" } else { "FALSE" }.to_owned());
+            }
             let l = translate_expr_inner(ctx, lhs, visiting, used_idents, depth)?;
             let r = translate_expr_inner(ctx, rhs, visiting, used_idents, depth)?;
             let sym = match op {

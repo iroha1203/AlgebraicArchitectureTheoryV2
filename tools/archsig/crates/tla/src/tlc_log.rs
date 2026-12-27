@@ -466,12 +466,17 @@ pub fn parse_tlc_log_ext(
                     "TLC log reported temporal property violation `{p}` which is not declared in tla-mapping.json"
                 ));
             }
+            if lasso_loop_start.is_none() && !lasso_stuttering {
+                return Err(
+                    "incomplete TLC liveness counterexample: missing `Back to state <K>` or `Stuttering` lasso closure"
+                        .to_owned(),
+                );
+            }
             if let Some(ls) = lasso_loop_start
-                && (ls == 0 || ls > trace.last_num)
+                && !trace.steps.iter().any(|s| s.step == ls)
             {
                 return Err(format!(
-                    "invalid TLC lasso loop target `Back to state {ls}` outside trace 1..={}",
-                    trace.last_num
+                    "invalid TLC lasso loop target `Back to state {ls}` does not match any state in counterexample trace"
                 ));
             }
             let resolved_prop = prop_opt.or_else(|| {

@@ -772,24 +772,29 @@ pub(crate) fn translate_operations(
 
         // エンティティ仮引数に対応する主体直積を生成
         let all_tuples = build_subject_tuples(&entity_params, subjects_by_entity, &op.qname)?;
-        // 同一エンティティ型の複数仮引数が同じフィールドを両方更新する場合、自己エイリアス組 (w1, w1) はスキップ
-        let has_shared_mutation = has_same_entity_shared_field_mutation(&entity_params, op);
-        let tuples: Vec<Vec<(String, String)>> = if has_shared_mutation {
-            let non_alias: Vec<_> = all_tuples
-                .iter()
-                .filter(|t| {
-                    let unique: BTreeSet<&str> = t.iter().map(|(_, s)| s.as_str()).collect();
-                    unique.len() == t.len()
-                })
-                .cloned()
-                .collect();
-            if non_alias.is_empty() {
-                all_tuples
-            } else {
-                non_alias
-            }
-        } else {
+        // 同一エンティティ型の 2 仮引数が同じフィールドを両方更新するペア (i, j) のみ自己エイリアス (t[i] == t[j]) を除外
+        let conflict_pairs = conflicting_shared_mutation_param_pairs(&entity_params, op);
+        let tuples: Vec<Vec<(String, String)>> = if conflict_pairs.is_empty() {
             all_tuples
+        } else {
+            let orig_len = all_tuples.len();
+            let filtered: Vec<_> = all_tuples
+                .into_iter()
+                .filter(|t| conflict_pairs.iter().all(|&(i, j)| t[i].1 != t[j].1))
+                .collect();
+            if filtered.is_empty() {
+                return Err(IrError::invalid(
+                    "insufficient_subjects_for_non_aliasing_op",
+                    format!(
+                        "operation `{}` updates the same field on multiple parameters of the same entity and requires at least 2 distinct subjects",
+                        op.qname
+                    ),
+                ));
+            }
+            if filtered.len() < orig_len {
+                assumptions.push(format!("non_aliasing_shared_mutation:{}", op.qname));
+            }
+            filtered
         };
 
         let multi_tuple = tuples.len() > 1;
@@ -914,26 +919,35 @@ pub(crate) fn translate_operations(
     Ok(actions)
 }
 
-fn has_same_entity_shared_field_mutation(
+fn conflicting_shared_mutation_param_pairs(
     entity_params: &[(String, String)],
     op: &IrOperation,
-) -> bool {
-    let mut param_to_ent: BTreeMap<&str, &str> = BTreeMap::new();
-    for (p, e) in entity_params {
-        param_to_ent.insert(p.as_str(), e.as_str());
+) -> Vec<(usize, usize)> {
+    let mut param_info: BTreeMap<&str, (usize, &str)> = BTreeMap::new();
+    for (idx, (p, e)) in entity_params.iter().enumerate() {
+        param_info.insert(p.as_str(), (idx, e.as_str()));
     }
-    let mut seen: BTreeMap<(&str, &str), &str> = BTreeMap::new();
+    let mut writers: BTreeMap<(&str, &str), Vec<usize>> = BTreeMap::new();
     for pa in &op.post_assigns {
-        if let Some(&ent) = param_to_ent.get(pa.target.as_str()) {
-            if let Some(&prev_param) = seen.get(&(ent, pa.field.as_str()))
-                && prev_param != pa.target.as_str()
-            {
-                return true;
-            }
-            seen.insert((ent, pa.field.as_str()), pa.target.as_str());
+        if let Some(&(idx, ent)) = param_info.get(pa.target.as_str()) {
+            writers
+                .entry((ent, pa.field.as_str()))
+                .or_default()
+                .push(idx);
         }
     }
-    false
+    let mut pairs = BTreeSet::new();
+    for idxs in writers.values() {
+        for a in 0..idxs.len() {
+            for b in (a + 1)..idxs.len() {
+                let (i, j) = (idxs[a], idxs[b]);
+                if i != j {
+                    pairs.insert((i.min(j), i.max(j)));
+                }
+            }
+        }
+    }
+    pairs.into_iter().collect()
 }
 
 pub(crate) fn translate_invariants(
@@ -1000,7 +1014,8 @@ pub(crate) fn translate_state_constraints(
     views: &[&IrView],
     subjects_by_entity: &BTreeMap<String, Vec<String>>,
     subj_field_to_var: &BTreeMap<(String, String), String>,
-    used_top_idents: &mut BTreeSet<String>,
+    sc_tla_names: &BTreeMap<String, String>,
+    used_top_idents: &BTreeSet<String>,
     used_views: &mut BTreeSet<String>,
 ) -> IrResult<Vec<StateConstraintSpec>> {
     let mut out = Vec::with_capacity(views.len());
@@ -1019,11 +1034,10 @@ pub(crate) fn translate_state_constraints(
             used_top_idents,
             used_views,
         )?;
-        let tla_constraint = allocate_tla_ident(
-            &format!("StateConstraint_{}", view.name),
-            "StateConstraint_",
-            used_top_idents,
-        );
+        let tla_constraint = sc_tla_names
+            .get(&view.qname)
+            .cloned()
+            .unwrap_or_else(|| format!("StateConstraint_{}", view.name));
         out.push(StateConstraintSpec {
             archsig_view: view.qname.clone(),
             short_name: view.name.clone(),
@@ -1039,7 +1053,8 @@ pub(crate) fn translate_eventually_properties(
     views: &[&IrView],
     subjects_by_entity: &BTreeMap<String, Vec<String>>,
     subj_field_to_var: &BTreeMap<(String, String), String>,
-    used_top_idents: &mut BTreeSet<String>,
+    prop_tla_names: &BTreeMap<String, String>,
+    used_top_idents: &BTreeSet<String>,
     used_views: &mut BTreeSet<String>,
 ) -> IrResult<Vec<PropertySpec>> {
     let mut out = Vec::with_capacity(views.len());
@@ -1058,8 +1073,10 @@ pub(crate) fn translate_eventually_properties(
             used_top_idents,
             used_views,
         )?;
-        let tla_property =
-            allocate_tla_ident(&format!("Prop_{}", view.name), "Prop_", used_top_idents);
+        let tla_property = prop_tla_names
+            .get(&view.qname)
+            .cloned()
+            .unwrap_or_else(|| format!("Prop_{}", view.name));
         out.push(PropertySpec {
             archsig_view: view.qname.clone(),
             short_name: view.name.clone(),
