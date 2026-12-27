@@ -786,7 +786,7 @@ pub(crate) fn translate_operations(
                 return Err(IrError::invalid(
                     "insufficient_subjects_for_non_aliasing_op",
                     format!(
-                        "operation `{}` updates the same field on multiple parameters of the same entity and requires at least 2 distinct subjects",
+                        "operation `{}` updates the same field on multiple parameters of the same entity and requires distinct subjects for all conflicting parameters",
                         op.qname
                     ),
                 ));

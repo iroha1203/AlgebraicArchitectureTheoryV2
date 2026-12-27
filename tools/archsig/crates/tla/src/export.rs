@@ -206,8 +206,17 @@ fn resolve_request_with_from_mapping(
     })?;
     let parsed = parse_mapping_bytes(&bytes)?;
 
+    let is_minimal_realization = parsed
+        .assumptions
+        .iter()
+        .any(|a| a.starts_with("minimal_realization_handle:"));
+    let is_synthetic_law_module = parsed
+        .assumptions
+        .iter()
+        .any(|a| a == "realization_law_module:synthetic");
+
     let mut merged = req.clone();
-    if merged.law_module.trim().is_empty() {
+    if merged.law_module.trim().is_empty() && !(is_minimal_realization && is_synthetic_law_module) {
         merged.law_module = parsed.law_module.clone();
     }
     if merged.on_handle.is_none() && merged.snapshot.is_none() {
@@ -219,7 +228,9 @@ fn resolve_request_with_from_mapping(
     }
     let cli_overrode_subjects = !req.effective_subjects().is_empty();
     if !cli_overrode_subjects {
-        if parsed.subjects.len() > 1 {
+        if is_minimal_realization {
+            merged.subject = Some(parsed.entity.clone());
+        } else if parsed.subjects.len() > 1 {
             merged.subjects = parsed.subjects.iter().map(|s| s.subject.clone()).collect();
         } else {
             merged.subject = Some(parsed.subject.clone());
@@ -245,17 +256,19 @@ fn resolve_request_with_from_mapping(
         merged.fairness = parsed.fairness;
     }
 
-    // 変数境界を引き継ぎ（対象外になった旧主体を除外し、対象主体数に応じて修飾キーを選択）
+    // 変数境界を引き継ぎ（通常マッピングは常に主体修飾キー `{subject}.{field}` を用いて別エンティティへの漏れを防ぐ）
     let target_subjects_vec = merged.effective_subjects();
     let target_subjects: BTreeSet<&str> = target_subjects_vec.iter().map(String::as_str).collect();
-    let multi_sub = target_subjects.len() > 1;
     let cli_bounds = req.bounds.clone();
     let mut inherited_bounds = BTreeMap::new();
     for mv in &parsed.variables {
         let Some(b) = mv.bound else {
             continue;
         };
-        if cli_overrode_subjects && !target_subjects.contains(mv.subject.as_str()) {
+        if cli_overrode_subjects
+            && !is_minimal_realization
+            && !target_subjects.contains(mv.subject.as_str())
+        {
             continue;
         }
         let entity_full = mv
@@ -271,10 +284,10 @@ fn resolve_request_with_from_mapping(
             || cli_bounds.contains_key(&short_ent_key)
             || cli_bounds.contains_key(&mv.short_field);
         if !overridden {
-            let key = if multi_sub {
-                subj_key
-            } else {
+            let key = if is_minimal_realization {
                 mv.short_field.clone()
+            } else {
+                subj_key
             };
             inherited_bounds.insert(key, b);
         }

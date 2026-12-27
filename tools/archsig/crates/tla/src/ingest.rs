@@ -708,12 +708,14 @@ fn detect_exceeded_variables(
             let span = (max128 - min128).max(1);
             let margin = (span / 2).max(5);
             let new_min = if obs < min128 {
-                (obs - margin).clamp(i128::from(i64::MIN), i128::from(i64::MAX)) as i64
+                obs.saturating_sub(margin)
+                    .clamp(i128::from(i64::MIN), i128::from(i64::MAX)) as i64
             } else {
                 bound.min
             };
             let new_max = if obs > max128 {
-                (obs + margin).clamp(i128::from(i64::MIN), i128::from(i64::MAX)) as i64
+                obs.saturating_add(margin)
+                    .clamp(i128::from(i64::MIN), i128::from(i64::MAX)) as i64
             } else {
                 bound.max
             };
@@ -735,11 +737,23 @@ fn detect_exceeded_variables(
 }
 
 fn build_widened_export_command(mapping: &ParsedMapping, exceeded: &[ExceededVarInfo]) -> String {
+    let is_minimal_realization = mapping
+        .assumptions
+        .iter()
+        .any(|a| a.starts_with("minimal_realization_handle:"));
+    let is_synthetic_law_module = mapping
+        .assumptions
+        .iter()
+        .any(|a| a == "realization_law_module:synthetic");
     let mut cmd = if let Some(h) = &mapping.source_handle {
-        format!(
-            "archsig tla export --law-module {} --on {h}",
-            mapping.law_module
-        )
+        if is_minimal_realization && is_synthetic_law_module {
+            format!("archsig tla export --on {h}")
+        } else {
+            format!(
+                "archsig tla export --law-module {} --on {h}",
+                mapping.law_module
+            )
+        }
     } else {
         format!(
             "archsig tla export --law-module {} --snapshot {}",
@@ -747,7 +761,9 @@ fn build_widened_export_command(mapping: &ParsedMapping, exceeded: &[ExceededVar
         )
     };
     let multi_sub = mapping.subjects.len() > 1;
-    if multi_sub {
+    if is_minimal_realization {
+        cmd.push_str(&format!(" --subject {}", mapping.entity));
+    } else if multi_sub {
         for sm in &mapping.subjects {
             cmd.push_str(&format!(" --subject {}", sm.subject));
         }
@@ -766,7 +782,7 @@ fn build_widened_export_command(mapping: &ParsedMapping, exceeded: &[ExceededVar
             .get(mv.tla_var.as_str())
             .copied()
             .unwrap_or(orig_b);
-        let key = if multi_sub {
+        let key = if multi_sub && !is_minimal_realization {
             format!("{}.{}", mv.subject, mv.short_field)
         } else {
             mv.short_field.clone()

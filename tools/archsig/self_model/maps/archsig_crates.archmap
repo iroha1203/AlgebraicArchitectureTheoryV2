@@ -35,7 +35,7 @@ archmap ArchSigCrates using ArchSigArch {
 
   origin read_tla_entry observed via llm_candidate @ "crates/tla/src/lib.rs:1-20" note "archsig-tla production module tree without external runtime/parser/codegen";
 
-  origin read_tla_export observed via llm_candidate @ "crates/tla/src/export.rs:638-680" note "render_tla_module_ext/render_tla_cfg_ext/publish_output_dir pure Rust TLA+ file generation without Java/TLC invocation";
+  origin read_tla_export observed via llm_candidate @ "crates/tla/src/export.rs:651-693" note "render_tla_module_ext/render_tla_cfg_ext/publish_output_dir pure Rust TLA+ file generation without Java/TLC invocation";
 
   origin read_tla_ingest observed via llm_candidate @ "crates/tla/src/ingest.rs:295-315" note "parse_mapping_bytes/parse_tlc_log_ext pure Rust TLC log parsing without Java/TLC invocation";
 

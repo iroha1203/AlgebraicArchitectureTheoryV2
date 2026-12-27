@@ -1947,3 +1947,345 @@ archmap M5 using S5 {
 
     Ok(())
 }
+
+// =========================================================================
+// R2 監査回帰テスト（Major-1〜3 + Minor-1）
+// =========================================================================
+
+#[test]
+fn group_f_r2_audit_regressions_majors_1_to_3() -> TRes {
+    // --- R2 Major-1: 2 エンティティ同名フィールドでの --from-mapping + 部分 --subject が別エンティティへ境界漏れしない ---
+    {
+        let ws = TempWs::new("f_r2_m1_partial_subject_bleed")?;
+        let schema = r#"
+schema Shop2 version 1 {
+  entity Order "order" { count: Z "order count"; }
+  entity Inventory "inventory" { count: Z "inventory count"; }
+}
+"#;
+        let law = r#"
+law Shop2Law using Shop2 {
+  operation take(o: Order, i: Inventory) when i.count >= o.count {
+    i.count' = i.count - o.count;
+  }
+  invariant required non_neg(o: Order, i: Inventory) { i.count >= 0 and o.count >= 0 }
+}
+"#;
+        let map = r#"
+archmap MShop2 using Shop2 {
+  origin o1 observed via static_analysis @ "src/lib.rs:1-1";
+  snapshot s0 by o1 {
+    subject o1: Order { count = 1; }
+    subject i1: Inventory { count = 5; }
+  }
+}
+"#;
+        ws.setup_ws(schema, law, map)?;
+        ws.write("src/lib.rs", "fn main() {}\n")?;
+
+        let (c1, _, e1) = cli(
+            &ws,
+            &[
+                "tla",
+                "export",
+                "--law-module",
+                "Shop2Law",
+                "--snapshot",
+                "s0",
+                "--subject",
+                "o1",
+                "--subject",
+                "i1",
+                "--bound",
+                "o1.count=0..10",
+                "--bound",
+                "i1.count=0..100",
+                "--out",
+                "run1",
+                "--create-parents",
+            ],
+        );
+        assert_eq!(c1, 0, "run1 export failed: {e1}");
+
+        // (a) --subject o1 のみ指定し i1.count を与えない場合、o1.count=0..10 が i1.count へサイレント適用されず exit 65
+        let (c_miss, out_miss, err_miss) = cli(
+            &ws,
+            &[
+                "tla",
+                "export",
+                "--from-mapping",
+                "run1/tla-mapping.json",
+                "--subject",
+                "o1",
+                "--out",
+                "run2_miss",
+                "--create-parents",
+            ],
+        );
+        assert_eq!(
+            c_miss, 65,
+            "o1.count bound must NOT silently leak onto auto-completed i1.count: stdout={out_miss}, stderr={err_miss}"
+        );
+
+        // (b) --subject o1 に加えて i1.count=0..50 を明示すれば conflicting_bound なしで成功すること
+        let (c_ok, out_ok, err_ok) = cli(
+            &ws,
+            &[
+                "tla",
+                "export",
+                "--from-mapping",
+                "run1/tla-mapping.json",
+                "--subject",
+                "o1",
+                "--bound",
+                "i1.count=0..50",
+                "--out",
+                "run2_ok",
+                "--create-parents",
+            ],
+        );
+        assert_eq!(
+            c_ok, 0,
+            "explicit i1.count bound with partial --subject must succeed without conflicting_bound: stdout={out_ok}, stderr={err_ok}"
+        );
+    }
+
+    // --- R2 Major-2: 最小実現ハンドル (--on <h_mr>) 由来の --from-mapping が --law-module あり/なし両方で成功 ---
+    {
+        let ws = TempWs::new("f_r2_m2_realization_from_mapping")?;
+        let schema = r#"
+schema LinZ version 1 {
+  entity State "linear state" {
+    x: Z "coordinate";
+  }
+}
+"#;
+        let law = r#"
+law LLinZ using LinZ {
+  operation step_x(s: State) {
+    s.x' = s.x + s.x;
+  }
+  invariant required ge0(s: State) { s.x >= 0 }
+}
+"#;
+        let map = r#"
+archmap MLinZ using LinZ {
+  origin o1 observed via runtime_observation @ "src/lib.rs:1-1";
+  snapshot s0 by o1 {
+    subject st: State { x = 1; }
+  }
+  trace t_lin on LinZ.State observing Z by o1 {
+    [] => 1;
+    [step_x] => 2;
+    [step_x, step_x] => 4;
+  }
+}
+"#;
+        ws.setup_ws(schema, law, map)?;
+        ws.write("src/lib.rs", "fn main() {}\n")?;
+
+        let (pc, pout, perr) = cli(&ws, &["plan-obs", "--from-trace", "t_lin"]);
+        assert_eq!(
+            pc, 0,
+            "plan-obs --from-trace failed: stderr={perr}, stdout={pout}"
+        );
+        let mr_handle = require_handle(&parse_env(&pout)?);
+
+        // (a) --law-module 指定あり -> --from-mapping で境界拡張
+        let (e1, o1, err1) = cli(
+            &ws,
+            &[
+                "tla",
+                "export",
+                "--on",
+                &mr_handle,
+                "--law-module",
+                "LLinZ",
+                "--bound",
+                "x=0..10",
+                "--out",
+                "mr_with_law_1",
+                "--create-parents",
+            ],
+        );
+        assert_eq!(e1, 0, "realization export with law failed: {err1}\n{o1}");
+        let (e1b, o1b, err1b) = cli(
+            &ws,
+            &[
+                "tla",
+                "export",
+                "--from-mapping",
+                "mr_with_law_1/tla-mapping.json",
+                "--bound",
+                "x=0..20",
+                "--out",
+                "mr_with_law_2",
+                "--create-parents",
+            ],
+        );
+        assert_eq!(
+            e1b, 0,
+            "--from-mapping on realization (with --law-module) failed: {err1b}\n{o1b}"
+        );
+
+        // (b) --law-module 省略 -> --from-mapping で境界拡張
+        let (e2, o2, err2) = cli(
+            &ws,
+            &[
+                "tla",
+                "export",
+                "--on",
+                &mr_handle,
+                "--bound",
+                "x=0..10",
+                "--out",
+                "mr_no_law_1",
+                "--create-parents",
+            ],
+        );
+        assert_eq!(e2, 0, "realization export without law failed: {err2}\n{o2}");
+        let (e2b, o2b, err2b) = cli(
+            &ws,
+            &[
+                "tla",
+                "export",
+                "--from-mapping",
+                "mr_no_law_1/tla-mapping.json",
+                "--bound",
+                "x=0..25",
+                "--out",
+                "mr_no_law_2",
+                "--create-parents",
+            ],
+        );
+        assert_eq!(
+            e2b, 0,
+            "--from-mapping on realization (without --law-module) failed: {err2b}\n{o2b}"
+        );
+    }
+
+    // --- R2 Major-3 & Minor-1: param_bounds 値改ざん・不正 param_domain・不正 lasso 順序の exit 65 拒否 ---
+    {
+        let ws = TempWs::new("f_r2_m3_param_and_lasso_order")?;
+        let schema = r#"
+schema S6 version 1 {
+  entity Job "job" { x: Z "x"; done: Bool "done"; }
+}
+"#;
+        let law = r#"
+law L6 using S6 {
+  view reached(j: Job): Bool = j.done;
+  operation inc(j: Job, d: Z) when not j.done { j.x' = j.x + d; }
+  invariant required le5(j: Job) { j.x <= 5 }
+}
+"#;
+        let map = r#"
+archmap M6 using S6 {
+  origin o1 observed via static_analysis @ "src/lib.rs:1-1";
+  snapshot s0 by o1 { subject j1: Job { x = 0; done = false; } }
+}
+"#;
+        ws.setup_ws(schema, law, map)?;
+        ws.write("src/lib.rs", "fn main() {}\n")?;
+        let (ec, _, eerr) = cli(
+            &ws,
+            &[
+                "tla",
+                "export",
+                "--law-module",
+                "L6",
+                "--snapshot",
+                "s0",
+                "--subject",
+                "j1",
+                "--bound",
+                "x=0..5",
+                "--param",
+                "inc.d=1..2",
+                "--eventually",
+                "reached",
+                "--out",
+                "out_r2",
+                "--create-parents",
+            ],
+        );
+        assert_eq!(ec, 0, "export failed: {eerr}");
+        let orig_map = std::fs::read_to_string(ws.root.join("out_r2/tla-mapping.json"))?;
+        let mo = archsig_ir::parse_wire_json(orig_map.as_bytes())?;
+        let mod_name = mo.as_obj("m")?["module"].as_str("mod")?;
+        let prop_tla = mo.as_obj("m")?["properties"].as_arr("p")?[0].as_obj("p0")?["tla_property"]
+            .as_str("tp")?;
+        let pass_log = format!(
+            "TLC2 Version 2.18\nParsing file {mod_name}.tla\nModel checking completed. No error has been found.\n2 states generated, 2 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 1.\n"
+        );
+        ws.write("out_r2/pass.log", &pass_log)?;
+
+        // (a) param_bounds の上限値のみ 2 -> 999 へ改ざん（assumptions は 1..2 のまま） -> exit 65
+        let tampered_val = orig_map.replace("\"max\": \"2\"", "\"max\": \"999\"");
+        ws.write("out_r2/tampered_pb_val.json", &tampered_val)?;
+        let (c1, _, _) = cli(
+            &ws,
+            &[
+                "tla",
+                "ingest",
+                "--mapping",
+                "out_r2/tampered_pb_val.json",
+                "--tlc-log",
+                "out_r2/pass.log",
+                "--snapshot",
+                "s_t1",
+            ],
+        );
+        assert_eq!(
+            c1, 65,
+            "tampered param_bounds range differing from assumptions must fail with 65"
+        );
+
+        // (b) assumptions の param_domain 書式不正 -> exit 65
+        let tampered_assump =
+            orig_map.replace("param_domain:inc.d in 1..2", "param_domain:malformed");
+        ws.write("out_r2/tampered_assump.json", &tampered_assump)?;
+        let (c2, _, _) = cli(
+            &ws,
+            &[
+                "tla",
+                "ingest",
+                "--mapping",
+                "out_r2/tampered_assump.json",
+                "--tlc-log",
+                "out_r2/pass.log",
+                "--snapshot",
+                "s_t2",
+            ],
+        );
+        assert_eq!(
+            c2, 65,
+            "malformed param_domain assumption must fail with 65"
+        );
+
+        // (c) Minor-1: State 1 より前に Stuttering が出る破損ログ -> exit 65
+        let bad_order_log = format!(
+            "TLC2 Version 2.18\nParsing file {mod_name}.tla\nError: Temporal properties were violated.\nError: Property {prop_tla} is violated.\nStuttering\nState 1: <Initial predicate>\n/\\ x = 0\n/\\ done = FALSE\n\n2 states generated, 2 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 1.\n"
+        );
+        ws.write("out_r2/bad_order.log", &bad_order_log)?;
+        let (c3, _, _) = cli(
+            &ws,
+            &[
+                "tla",
+                "ingest",
+                "--mapping",
+                "out_r2/tla-mapping.json",
+                "--tlc-log",
+                "out_r2/bad_order.log",
+                "--snapshot",
+                "s_t3",
+            ],
+        );
+        assert_eq!(
+            c3, 65,
+            "premature Stuttering before State 1 must fail with 65"
+        );
+    }
+
+    Ok(())
+}

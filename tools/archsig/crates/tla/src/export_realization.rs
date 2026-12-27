@@ -5,7 +5,7 @@
 
 use crate::export::{TlaExportCtx, TlaExportRequest};
 use crate::export_lower::translate_invariants;
-use crate::ident::{allocate_tla_ident, is_valid_tla_module_name};
+use crate::ident::{allocate_tla_ident, is_valid_tla_module_name, sanitize_id};
 use crate::render::{
     ActionSpec, FieldSpec, IntBound, MappingBuildInput, RenderMeta, ScalarKind, TlaOutcomeArgs,
     build_mapping_wire, finalize_tla_outcome, render_tla_cfg, render_tla_module,
@@ -233,8 +233,18 @@ pub(crate) fn run_tla_export_from_realization(
             };
             conjuncts.push(format!("    /\\ {dst_var}' = {rhs}"));
         }
+        let archsig_op = if op.op.contains('.') {
+            op.op.clone()
+        } else {
+            let mod_prefix = if req.law_module.is_empty() {
+                format!("Realization_{}", sanitize_id(&mr.trace_id))
+            } else {
+                req.law_module.clone()
+            };
+            format!("{mod_prefix}.{short_op}")
+        };
         actions.push(ActionSpec {
-            archsig_operation: op.op.clone(),
+            archsig_operation: archsig_op,
             short_name: short_op.to_owned(),
             tla_action,
             tla_body: conjuncts.join("\n"),
@@ -314,10 +324,14 @@ pub(crate) fn run_tla_export_from_realization(
     let law_model_digest = sha256_digest(mr.to_wire_json().canonical().as_bytes());
     let archmap_model_digest = sha256_digest(handle_id.as_bytes());
 
+    let synth_law_module = format!("Realization_{}", sanitize_id(&mr.trace_id));
+    if req.law_module.is_empty() {
+        assumptions.push("realization_law_module:synthetic".to_owned());
+    }
     let meta = RenderMeta {
         module: &module_name,
         law_module: if req.law_module.is_empty() {
-            mr.trace_id.as_str()
+            synth_law_module.as_str()
         } else {
             req.law_module.as_str()
         },

@@ -269,13 +269,46 @@ pub fn parse_mapping_bytes(bytes: &[u8]) -> IrResult<ParsedMapping> {
         let s = item.as_str("tla-mapping.assumptions[]")?;
         if let Some(rest) = s.strip_prefix("param_domain:") {
             bounded_param_vars += 1;
-            if let Some((k, rng)) = rest.split_once(" in ")
-                && let Some((lo_s, hi_s)) = rng.split_once("..")
-                && let (Ok(min), Ok(max)) = (lo_s.trim().parse::<i64>(), hi_s.trim().parse::<i64>())
-                && min <= max
-                && is_valid_param_bound_key(k.trim())
+            let Some((raw_k, raw_rng)) = rest.split_once(" in ") else {
+                return Err(IrError::invalid(
+                    "invalid_mapping",
+                    format!("malformed tla-mapping param_domain assumption `{s}`"),
+                ));
+            };
+            let k = raw_k.trim();
+            if !is_valid_param_bound_key(k) {
+                return Err(IrError::invalid(
+                    "invalid_mapping",
+                    format!("invalid param_domain key `{k}` in tla-mapping.assumptions[]"),
+                ));
+            }
+            let Some((lo_s, hi_s)) = raw_rng.split_once("..") else {
+                return Err(IrError::invalid(
+                    "invalid_mapping",
+                    format!("malformed param_domain range in `{s}`"),
+                ));
+            };
+            let (Ok(min), Ok(max)) = (lo_s.trim().parse::<i64>(), hi_s.trim().parse::<i64>())
+            else {
+                return Err(IrError::invalid(
+                    "invalid_mapping",
+                    format!("invalid param_domain integer bounds in `{s}`"),
+                ));
+            };
+            if min > max {
+                return Err(IrError::invalid(
+                    "invalid_mapping",
+                    format!("invalid param_domain range `{min}..{max}` in `{s}`"),
+                ));
+            }
+            if param_bounds_from_assumptions
+                .insert(k.to_owned(), IntBound { min, max })
+                .is_some()
             {
-                param_bounds_from_assumptions.insert(k.trim().to_owned(), IntBound { min, max });
+                return Err(IrError::invalid(
+                    "invalid_mapping",
+                    format!("duplicate param_domain assumption for `{k}`"),
+                ));
             }
         }
         assumptions.push(s.to_owned());
@@ -284,13 +317,10 @@ pub fn parse_mapping_bytes(bytes: &[u8]) -> IrResult<ParsedMapping> {
         None | Some(WireJson::Null) => param_bounds_from_assumptions,
         Some(v) => {
             let parsed_pb = parse_param_bounds_obj(v)?;
-            if parsed_pb.len() as u64 != bounded_param_vars {
+            if parsed_pb != param_bounds_from_assumptions {
                 return Err(IrError::invalid(
                     "invalid_mapping",
-                    format!(
-                        "inconsistent tla-mapping param_bounds count ({}) vs param_domain assumptions ({bounded_param_vars})",
-                        parsed_pb.len()
-                    ),
+                    "inconsistent tla-mapping `param_bounds` vs `param_domain:` assumptions",
                 ));
             }
             parsed_pb

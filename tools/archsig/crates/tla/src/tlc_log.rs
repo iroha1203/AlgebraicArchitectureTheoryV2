@@ -168,6 +168,7 @@ pub fn parse_tlc_log_ext(
     let mut deadlock_count: usize = 0;
     let mut lasso_loop_start: Option<u64> = None;
     let mut lasso_stuttering = false;
+    let mut lasso_closed = false;
     let mut states_generated: Option<u64> = None;
     let mut distinct_states: Option<u64> = None;
     let mut states_left_on_queue: Option<u64> = None;
@@ -277,15 +278,27 @@ pub fn parse_tlc_log_ext(
         }
         if let Some(loop_st) = parse_back_to_state_line(trimmed) {
             trace.close()?;
+            if trace.last_num == 0 || lasso_closed {
+                return Err(
+                    "invalid TLC lasso closure: `Back to state` appeared before any trace state or more than once"
+                        .to_owned(),
+                );
+            }
             lasso_loop_start = Some(loop_st);
+            lasso_closed = true;
             continue;
         }
         if trimmed == "Stuttering" || trimmed.starts_with("Stuttering ") {
             trace.close()?;
-            lasso_stuttering = true;
-            if trace.last_num > 0 {
-                lasso_loop_start = Some(trace.last_num);
+            if trace.last_num == 0 || lasso_closed {
+                return Err(
+                    "invalid TLC lasso closure: `Stuttering` appeared before any trace state or more than once"
+                        .to_owned(),
+                );
             }
+            lasso_stuttering = true;
+            lasso_loop_start = Some(trace.last_num);
+            lasso_closed = true;
             continue;
         }
         if trimmed.starts_with("Progress(") || trimmed.starts_with("Warning:") {
@@ -295,15 +308,32 @@ pub fn parse_tlc_log_ext(
         if let Some((num, action)) = parse_state_header(trimmed) {
             trace.close()?;
             if let Some(loop_st) = parse_back_to_state_line(&action) {
+                if trace.last_num == 0 || lasso_closed {
+                    return Err(
+                        "invalid TLC lasso closure: `Back to state` appeared before any trace state or more than once"
+                            .to_owned(),
+                    );
+                }
                 lasso_loop_start = Some(loop_st);
+                lasso_closed = true;
                 continue;
             }
             if action == "Stuttering" || action.starts_with("Stuttering ") {
-                lasso_stuttering = true;
-                if trace.last_num > 0 {
-                    lasso_loop_start = Some(trace.last_num);
+                if trace.last_num == 0 || lasso_closed {
+                    return Err(
+                        "invalid TLC lasso closure: `Stuttering` appeared before any trace state or more than once"
+                            .to_owned(),
+                    );
                 }
+                lasso_stuttering = true;
+                lasso_loop_start = Some(trace.last_num);
+                lasso_closed = true;
                 continue;
+            }
+            if lasso_closed {
+                return Err(format!(
+                    "invalid TLC trace: unexpected `State {num}` after lasso closure"
+                ));
             }
             trace.cur_num = Some(num);
             trace.cur_action = action;

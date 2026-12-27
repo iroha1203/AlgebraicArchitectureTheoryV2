@@ -33,7 +33,7 @@ archsig tla export \
 ```
 
 - Pass `--law-module MOD` (not the global `--law PATH` file flag). Use repeatable `--subject ID` for multi-subject interleaving, or `--on <solve_handle>#0` / `--on <minimal_realization_handle>` instead of `--snapshot`.
-- **Incremental re-export (`--from-mapping`)**: Pass `--from-mapping "$tlc_dir/tla-mapping.json"` to inherit `--law-module`, `--snapshot`, `--subject`, `--bound`, `--param`, `--op`, `--state-constraint`, `--eventually`, `--fairness`, and `--check-deadlock` from a prior export, overriding only the flags you supply on the command line (e.g., widening one `--bound`).
+- **Incremental re-export (`--from-mapping`)**: Pass `--from-mapping "$tlc_dir/tla-mapping.json"` to inherit `--law-module`, `--snapshot` (or `--on <handle>` when `source_handle` is recorded), `--subject`, `--bound`, `--param`, `--op`, `--state-constraint`, `--eventually`, `--fairness`, and `--check-deadlock` from a prior export, overriding only the flags you supply on the command line (e.g., widening one `--bound`).
 - Deadlock checking (`CHECK_DEADLOCK TRUE`) defaults to `true`; disable with `--no-check-deadlock` or `--check-deadlock false` (combining both returns exit `64`).
 - Writes `<Module>.tla`, `<Module>.cfg`, and `tla-mapping.json` (`format: "archsig.tla-mapping/1"`) atomically into `--out`. Missing parent dirs fail (`64`) unless `--create-parents` is given; existing `--out` fails (`64`) unless `--overwrite` is set; symlinks are always rejected.
 

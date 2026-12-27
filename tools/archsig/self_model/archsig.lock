@@ -182,14 +182,14 @@ lock version 1 {
   }
 
   source "crates/tla/src/export.rs" {
-    digest "sha256:fa54508955eb5cc5779285515c8c3be435661515cac44cb9cb021ed938014b92";
-    bytes 41032;
-    anchor "638-680" byte_span 23057..24397 excerpt_digest "sha256:3b5d3c990a4ab9d170063adeb22c9f8acd607b831d5c9c45b2c32f92efc54618";
+    digest "sha256:11ee5a5b0db3aa6075d1a3fbe3cbc659d9b21183a6d4990566020fcb10aed562";
+    bytes 41523;
+    anchor "651-693" byte_span 23548..24888 excerpt_digest "sha256:3b5d3c990a4ab9d170063adeb22c9f8acd607b831d5c9c45b2c32f92efc54618";
   }
 
   source "crates/tla/src/ingest.rs" {
-    digest "sha256:1ee3a14645a4d372581a6c1e79255fb9273c4c514bd21da1b786bf7e24fe565e";
-    bytes 49788;
+    digest "sha256:4d6a8eb7a520c22b564c010e666e7b2b83d20cfd4b36ac5c7a1a0cd255f7c288";
+    bytes 50422;
     anchor "295-315" byte_span 10303..11122 excerpt_digest "sha256:583341ed00cbb8c3f9b1c5dac0ea4571832cf7ef70d00ebcda590faca018154f";
   }
 
