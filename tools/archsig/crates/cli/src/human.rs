@@ -340,11 +340,26 @@ fn render_tla_finding_detail(out: &mut String, dmap: &archsig_ir::WireJsonObject
                     compact_wire(loop_st)
                 );
             } else {
-                let _ = writeln!(
-                    out,
-                    "       ... (lasso loop back to State {})",
-                    compact_wire(loop_st)
-                );
+                let back_op = dmap
+                    .get("archsig_lasso_back_operation")
+                    .or_else(|| dmap.get("lasso_back_action"))
+                    .and_then(|v| match v {
+                        WireJson::Str(s) => Some(s.as_str()),
+                        _ => None,
+                    });
+                if let Some(op) = back_op {
+                    let _ = writeln!(
+                        out,
+                        "       ... (lasso loop back to State {} via {op})",
+                        compact_wire(loop_st)
+                    );
+                } else {
+                    let _ = writeln!(
+                        out,
+                        "       ... (lasso loop back to State {})",
+                        compact_wire(loop_st)
+                    );
+                }
             }
         }
     }

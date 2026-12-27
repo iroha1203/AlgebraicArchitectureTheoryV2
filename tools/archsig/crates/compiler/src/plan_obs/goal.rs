@@ -635,7 +635,7 @@ pub(crate) fn build_candidate_goal_states(
                         bindings: bindings.clone(),
                         mode: crate::solve::SolveMode::default(),
                     };
-                    let (env, _ev) = crate::solve::compile_and_run_solve(&sub_ctx, &sub_req)
+                    let (env, ev) = crate::solve::compile_and_run_solve(&sub_ctx, &sub_req)
                         .map_err(|e| GoalEvalStop::Undetermined {
                             code: UndeterminedCode::FiniteEnumerationOutOfScope,
                             detail: e.message,
@@ -644,6 +644,32 @@ pub(crate) fn build_candidate_goal_states(
                         })?;
                     match env.verdict {
                         archsig_ir::Verdict::Established => {
+                            let is_halfspace = env.proof_scope.as_ref().is_some_and(|ps| {
+                                ps.backends_used
+                                    .contains(&archsig_ir::BackendKind::RationalHalfspace)
+                            });
+                            let has_free_basis = ev.certificates.values().any(|cert| {
+                                if let WireJson::Obj(cm) = cert {
+                                    for key in ["kernel_basis", "nullspace_basis", "free_vars"] {
+                                        if let Some(WireJson::Arr(arr)) = cm.get(key)
+                                            && !arr.is_empty()
+                                        {
+                                            return true;
+                                        }
+                                    }
+                                }
+                                false
+                            });
+                            if (is_halfspace || has_free_basis) && candidates.len() > 1 {
+                                return Err(GoalEvalStop::Undetermined {
+                                    code: UndeterminedCode::FiniteEnumerationOutOfScope,
+                                    detail: "linear repair solution space has free degrees of freedom across multiple interpretation branches; single-witness intersection is unsound".to_owned(),
+                                    missing_slots: BTreeSet::new(),
+                                    limit_info: None,
+                                });
+                            }
+                            let mut extracted_any = false;
+                            let target_snap = &ctx.ir.object_model.snapshots[snap_id];
                             for c_entry in &env.candidates {
                                 if let WireJson::Obj(m) = &c_entry.payload
                                     && let Some(WireJson::Arr(assigns)) = m.get("assignments")
@@ -668,16 +694,40 @@ pub(crate) fn build_candidate_goal_states(
                                     }
                                     let changed_scope: BTreeSet<(String, String)> =
                                         updates.keys().cloned().collect();
+                                    let mut total_cost = archsig_ir::IrRat::from_i64(0);
+                                    for (s, f) in &changed_scope {
+                                        if let Some(subj) = target_snap.subjects.get(s)
+                                            && let Some(rule) = ch.allows.iter().find(|r| {
+                                                r.type_field.1 == *f
+                                                    && crate::inv_support::entity_matches_qname(
+                                                        &subj.type_qname,
+                                                        &r.type_field.0,
+                                                    )
+                                            })
+                                            && let Some(c_rat) = &rule.cost
+                                        {
+                                            total_cost = add_ir_rat(&total_cost, c_rat);
+                                        }
+                                    }
                                     let sol = crate::solve::finite_repair::FiniteRepairSolution {
                                         snapshot_id: snap_id.to_owned(),
                                         assignments: updates,
                                         changed_scope,
-                                        total_cost: archsig_ir::IrRat::from_i64(0),
+                                        total_cost,
                                         reevaluation_verified: true,
                                     };
                                     let key = repair_solution_key(&sol, relative_repair_keys);
                                     valid_repairs.entry(key).or_insert(sol);
+                                    extracted_any = true;
                                 }
+                            }
+                            if !extracted_any {
+                                return Err(GoalEvalStop::Undetermined {
+                                    code: UndeterminedCode::FiniteEnumerationOutOfScope,
+                                    detail: "linear repair solve returned established without concrete assignments".to_owned(),
+                                    missing_slots: BTreeSet::new(),
+                                    limit_info: None,
+                                });
                             }
                         }
                         archsig_ir::Verdict::Refuted => {}

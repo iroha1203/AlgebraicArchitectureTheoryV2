@@ -25,7 +25,7 @@ use archsig_ir::{
     BackendKind, CandidateEntry, EvidenceDoc, FieldState, FindingCode, InvariantRole,
     IrChangeClause, IrError, IrExposeClause, IrInvariant, IrResult, IrSnapshot, IrValue,
     ProofScopeKind, ResourceLimitInfo, ResponseEnvelope, TypedExpr, UndeterminedCode, WireJson,
-    format_typed_expr,
+    format_typed_expr, format_typed_expr_surface,
 };
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::ir::provenance::MathClause;
@@ -944,7 +944,7 @@ fn build_finite_visibility_task(args: FiniteVisArgs<'_>) -> IrResult<FiniteVisBu
                     cand_map.insert(r.id.clone(), extra);
                 }
                 let cost_rat = cost.as_ref().and_then(crate::compose::rat_or_int_to_rat);
-                let expr_label = format_typed_expr(expr);
+                let expr_label = format_typed_expr_surface(expr);
                 let base_id = format!("{}::{expr_label}", ex.qname);
                 let cand_id = if seen_labels.insert(base_id.clone()) {
                     base_id

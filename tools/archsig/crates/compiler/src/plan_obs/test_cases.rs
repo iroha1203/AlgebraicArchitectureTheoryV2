@@ -1384,11 +1384,35 @@ fn run_test_cases_from_tla(
                 if param_domains.iter().any(Vec::is_empty) {
                     continue;
                 }
+                let max_pts = ctx.ir.limits.max_enum_points;
                 let mut tuples: Vec<Vec<String>> = vec![Vec::new()];
                 for dom in &param_domains {
                     let mut next = Vec::new();
                     for prefix in &tuples {
                         for sid in dom {
+                            if let Err(sig) = ctx
+                                .control
+                                .checkpoint(archsig_common::control::Checkpoint::FiniteIteration)
+                            {
+                                return crate::shigure_bridge::finalize_interrupted(
+                                    ctx,
+                                    "plan-obs",
+                                    canonical_args,
+                                    sig,
+                                    "interrupted while checking multi-entity deadlock guards"
+                                        .to_owned(),
+                                    vec![BackendKind::BasicEval, BackendKind::TlaBridge],
+                                    inputs_doc,
+                                );
+                            }
+                            if next.len() >= max_pts {
+                                all_disabled = false;
+                                unverified_reason = Some(format!(
+                                    "multi-entity deadlock guard enumeration for `{}` exceeded max_enum_points={max_pts}",
+                                    op.qname
+                                ));
+                                break 'ops;
+                            }
                             let mut row = prefix.clone();
                             row.push(sid.clone());
                             next.push(row);

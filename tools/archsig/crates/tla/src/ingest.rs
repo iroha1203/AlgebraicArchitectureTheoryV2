@@ -978,16 +978,16 @@ fn build_ingest_outcome(
             .split_whitespace()
             .next()
             .unwrap_or(raw_back_act);
-        let resolved_act = mapping
-            .action_to_op
-            .get(first_tok)
-            .cloned()
-            .unwrap_or_else(|| first_tok.to_owned());
-        cert.insert("lasso_back_action".to_owned(), WireJson::Str(resolved_act));
         cert.insert(
-            "lasso_back_tla_action".to_owned(),
+            "lasso_back_action".to_owned(),
             WireJson::Str(first_tok.to_owned()),
         );
+        if let Some(op_q) = mapping.action_to_op.get(first_tok) {
+            cert.insert(
+                "archsig_lasso_back_operation".to_owned(),
+                WireJson::Str(op_q.clone()),
+            );
+        }
     }
     if parsed_log.lasso_stuttering {
         cert.insert("lasso_stuttering".to_owned(), WireJson::Bool(true));

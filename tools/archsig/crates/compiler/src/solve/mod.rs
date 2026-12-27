@@ -571,28 +571,78 @@ pub(crate) fn compile_and_run_solve_no_reuse(
     let snap_id =
         resolve_target_snapshot(ctx.ir, req.snapshot.as_deref()).map_err(eval_err_to_ir)?;
     let ch = resolve_change_decl(ctx.ir, &req.change).map_err(eval_err_to_ir)?;
+    let ch_qname = ch.qname.clone();
 
-    let canon = req.canonical_args(&snap_id, &ch.qname);
+    let canon = req.canonical_args(&snap_id, &ch_qname);
     let cache_key = make_cache_key(ctx, "solve", &canon);
     if let Some(hit) = try_load_cached_compute(ctx, &cache_key)? {
         return Ok(hit);
     }
 
+    let frozen_ir = if !req.freeze_slots.is_empty()
+        && matches!(req.mode, SolveMode::Standard { .. })
+    {
+        let freeze_set: std::collections::BTreeSet<&str> =
+            req.freeze_slots.iter().map(String::as_str).collect();
+        let mut cloned_ir = ctx.ir.clone();
+        if let Some(snap) = cloned_ir.object_model.snapshots.get(&snap_id).cloned()
+            && let Some(mut_ch) = cloned_ir.change_model.changes.get_mut(&ch_qname)
+        {
+            let mut kept_allows = Vec::with_capacity(mut_ch.allows.len());
+            for rule in mut_ch.allows.drain(..) {
+                let matching_sids: Vec<&String> = snap
+                    .subjects
+                    .iter()
+                    .filter(|(_, s)| {
+                        crate::inv_support::entity_matches_qname(&s.type_qname, &rule.type_field.0)
+                    })
+                    .map(|(id, _)| id)
+                    .collect();
+                let all_frozen = !matching_sids.is_empty()
+                    && matching_sids.iter().all(|sid| {
+                        let key = format!("{sid}.{}", rule.type_field.1);
+                        freeze_set.contains(key.as_str())
+                    });
+                if !all_frozen {
+                    kept_allows.push(rule);
+                }
+            }
+            mut_ch.allows = kept_allows;
+        }
+        Some(cloned_ir)
+    } else {
+        None
+    };
+    let mut eff_ctx = *ctx;
+    if let Some(ref fir) = frozen_ir {
+        eff_ctx.ir = fir;
+    }
+    let eff_ch = &eff_ctx.ir.change_model.changes[&ch_qname];
+
     match &req.mode {
         SolveMode::WhyNot { .. } => {
-            return why_not::run_solve_why_not(ctx, &snap_id, ch, &canon, Some(&cache_key), req);
+            return why_not::run_solve_why_not(
+                &eff_ctx,
+                &snap_id,
+                eff_ch,
+                &canon,
+                Some(&cache_key),
+                req,
+            );
         }
         SolveMode::FutureReq { .. } => {
-            return run_solve_future_req(ctx, &snap_id, ch, &canon, Some(&cache_key), req);
+            return run_solve_future_req(&eff_ctx, &snap_id, eff_ch, &canon, Some(&cache_key), req);
         }
         SolveMode::Optimize { .. } => {
-            return run_solve_optimize(ctx, &snap_id, ch, &canon, Some(&cache_key), req);
+            return run_solve_optimize(&eff_ctx, &snap_id, eff_ch, &canon, Some(&cache_key), req);
         }
         SolveMode::Standard { .. } => {}
     }
-    if needs_algebraic_solver(ch) {
-        return run_solve_algebraic(ctx, &snap_id, ch, &canon, Some(&cache_key), req);
+    if needs_algebraic_solver(eff_ch) {
+        return run_solve_algebraic(&eff_ctx, &snap_id, eff_ch, &canon, Some(&cache_key), req);
     }
+    let ctx = &eff_ctx;
+    let ch = eff_ch;
 
     run_finite_repair_path(ctx, &snap_id, ch, &canon, Some(&cache_key), req)
 }

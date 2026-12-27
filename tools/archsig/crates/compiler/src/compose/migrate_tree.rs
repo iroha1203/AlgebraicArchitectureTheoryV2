@@ -106,10 +106,17 @@ pub(crate) fn build_auto_tree_groupoid(
         out_targets.values().any(|s| s.len() > 1)
     };
 
-    if (!has_explicit_after || has_branching_dag)
-        && !directed_steps.is_empty()
-        && phase_names.len() >= 2
-    {
+    let after_topologically_implied = !has_explicit_after
+        || (has_branching_dag
+            && !phase_names.is_empty()
+            && all_after_topologically_implied(
+                &phase_names,
+                &directed_steps,
+                &explicit_after_map,
+                start_phase_opt,
+            ));
+
+    if after_topologically_implied && !directed_steps.is_empty() && phase_names.len() >= 2 {
         let enum_cap = max_enum_points.max(1);
         return Ok(build_phase_path_groupoid(
             &phase_names,
@@ -489,6 +496,45 @@ fn has_after_cycle(after_map: &BTreeMap<String, Vec<String>>) -> bool {
         }
     }
     false
+}
+
+fn all_after_topologically_implied(
+    phase_names: &[String],
+    directed_steps: &[(String, String, String, Rat)],
+    explicit_after_map: &BTreeMap<String, Vec<String>>,
+    start_phase_opt: Option<&str>,
+) -> bool {
+    let start = start_phase_opt.unwrap_or(phase_names[0].as_str());
+    let step_from: BTreeMap<&str, &str> = directed_steps
+        .iter()
+        .map(|(id, fp, _, _)| (id.as_str(), fp.as_str()))
+        .collect();
+    for (step_id, deps) in explicit_after_map {
+        let Some(&target_phase) = step_from.get(step_id.as_str()) else {
+            return false;
+        };
+        for dep_id in deps {
+            // Check whether `target_phase` is reachable from `start` without traversing `dep_id`.
+            let mut visited: BTreeSet<&str> = BTreeSet::new();
+            let mut queue: std::collections::VecDeque<&str> = std::collections::VecDeque::new();
+            visited.insert(start);
+            queue.push_back(start);
+            while let Some(cur) = queue.pop_front() {
+                if cur == target_phase {
+                    return false;
+                }
+                for (eid, fp, tp, _) in directed_steps {
+                    if eid == dep_id {
+                        continue;
+                    }
+                    if fp.as_str() == cur && visited.insert(tp.as_str()) {
+                        queue.push_back(tp.as_str());
+                    }
+                }
+            }
+        }
+    }
+    true
 }
 
 fn build_phase_path_groupoid(

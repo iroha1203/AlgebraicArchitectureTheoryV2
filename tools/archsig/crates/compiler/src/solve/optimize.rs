@@ -1416,18 +1416,79 @@ fn run_solve_optimize_rational_halfspace(
         sub_req.allow_scope = None;
         sub_req.freeze_slots = freeze_slots;
         let (env, _ev) = crate::solve::compile_and_run_solve_no_reuse(&sub_ctx, &sub_req)?;
-        if env.verdict == Verdict::Established {
-            let scope_id = if allowed_slots.is_empty() {
-                "scope_empty".to_owned()
-            } else {
-                format!("scope_{}", allowed_slots.join("__"))
-            };
-            solvable.push(SolvableScope {
-                scope_id,
-                scope_size: allowed_slots.len(),
-                scope_cost: total_cost,
-                slots: allowed_slots,
-            });
+        match env.verdict {
+            Verdict::Established => {
+                let scope_id = if allowed_slots.is_empty() {
+                    "scope_empty".to_owned()
+                } else {
+                    format!("scope_{}", allowed_slots.join("__"))
+                };
+                solvable.push(SolvableScope {
+                    scope_id,
+                    scope_size: allowed_slots.len(),
+                    scope_cost: total_cost,
+                    slots: allowed_slots,
+                });
+            }
+            Verdict::Refuted => {}
+            Verdict::Undetermined => {
+                let undet_code = env
+                    .findings
+                    .iter()
+                    .find_map(|f| match f.code {
+                        FindingCode::Undetermined(c) => Some(c),
+                        _ => None,
+                    })
+                    .unwrap_or(UndeterminedCode::ApplicabilityConditionNotMet);
+                let missing_slots: BTreeSet<archsig_eval::SlotKey> = env
+                    .missing_slots
+                    .into_iter()
+                    .map(|ms| archsig_eval::SlotKey::new(ms.snapshot, ms.subject, ms.field))
+                    .collect();
+                let acts = undet_actions_for_opt(undet_code, &env.summary, None);
+                return finalize_opt_undet(OptUndetArgs {
+                    ctx,
+                    snap_id,
+                    canon,
+                    cache_key,
+                    ch,
+                    code: undet_code,
+                    limit_info: None,
+                    detail: env.summary,
+                    missing_slots,
+                    guarded_operations: Vec::new(),
+                    acts,
+                    inputs_doc,
+                });
+            }
+            Verdict::Interrupted => {
+                let sig = match env.interrupt_kind {
+                    Some(archsig_ir::InterruptKind::Sigint) => archsig_common::control::Signal::Int,
+                    Some(archsig_ir::InterruptKind::Sigterm) => {
+                        archsig_common::control::Signal::Term
+                    }
+                    _ => archsig_common::control::Signal::Timeout,
+                };
+                return finalize_interrupted(
+                    ctx,
+                    "solve",
+                    canon,
+                    sig,
+                    env.summary,
+                    vec![BackendKind::RationalHalfspace],
+                    inputs_doc,
+                );
+            }
+            _ => {
+                return Err(archsig_ir::IrError::invalid(
+                    "optimize_subsolve_error",
+                    format!(
+                        "unexpected sub-solve verdict `{}` in Q halfspace `--optimize`: {}",
+                        env.verdict.as_str(),
+                        env.summary
+                    ),
+                ));
+            }
         }
     }
 
@@ -1507,12 +1568,28 @@ fn run_solve_optimize_rational_halfspace(
         }
     });
 
+    let has_scope = axes.iter().any(|a| a == "scope");
+    let has_cost = axes.iter().any(|a| a == "cost");
     let best_size = solvable[0].scope_size;
     let best_cost = solvable[0].scope_cost.clone();
-    let optimal: Vec<&SolvableScope> = solvable
-        .iter()
-        .filter(|s| s.scope_size == best_size && s.scope_cost == best_cost)
-        .collect();
+    let optimal: Vec<&SolvableScope> = if has_scope && has_cost {
+        solvable
+            .iter()
+            .filter(|cand| {
+                !solvable.iter().any(|other| {
+                    other.scope_size <= cand.scope_size
+                        && other.scope_cost <= cand.scope_cost
+                        && (other.scope_size < cand.scope_size
+                            || other.scope_cost < cand.scope_cost)
+                })
+            })
+            .collect()
+    } else {
+        solvable
+            .iter()
+            .filter(|s| s.scope_size == best_size && s.scope_cost == best_cost)
+            .collect()
+    };
 
     let mut scopes_map = Vec::new();
     for s in &solvable {

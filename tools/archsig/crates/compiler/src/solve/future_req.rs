@@ -266,7 +266,8 @@ pub fn run_solve_future_req(
     };
 
     // 非体係数（Z 等）は `--rational-relax` 明示指定時のみ Q 接空間緩和を許可し、それ以外は `unsupported_coeff_ring`
-    let domain = if matches!(domain, CoeffDomain::Z) && *rational_relax {
+    let relaxed_z_to_q = matches!(domain, CoeffDomain::Z) && *rational_relax;
+    let domain = if relaxed_z_to_q {
         CoeffDomain::Q
     } else if !matches!(domain, CoeffDomain::Q | CoeffDomain::Fp(_)) {
         return finalize_freq_undet(FreqUndetArgs {
@@ -476,6 +477,21 @@ pub fn run_solve_future_req(
         }
     }
 
+    let mut checks = checks;
+    if relaxed_z_to_q {
+        checks.push(archsig_ir::ApplicabilityCheck {
+            name: "rational_relaxation_z_to_q".to_owned(),
+            passed: true,
+            detail: "explicit `--rational-relax` relaxed integer `Z` tangent space to `Q`"
+                .to_owned(),
+        });
+    }
+    let relax_suffix = if relaxed_z_to_q {
+        " (explicit Z -> Q rational relaxation via --rational-relax)"
+    } else {
+        ""
+    };
+
     match &sh_out.verdict {
         ShVerdict::Established => finalize_compute_outcome(
             ctx,
@@ -499,7 +515,9 @@ pub fn run_solve_future_req(
                 bounded: false,
                 vacuously_true_empty_fiber: false,
                 reevaluation_verified: true,
-                caveat: "tangent lift obstruction [J_t tau] in coker(J_z) & Fitting minor chart verified".to_owned(),
+                caveat: format!(
+                    "tangent lift obstruction [J_t tau] in coker(J_z) & Fitting minor chart verified{relax_suffix}"
+                ),
                 applicability_checks: checks,
                 certificates: certs,
                 reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(true))]),
@@ -523,7 +541,10 @@ pub fn run_solve_future_req(
                 missing_slots: Vec::new(),
                 next_actions: vec![NextAction::AskHuman {
                     gate: HumanGate::ReviewConstraintsOrScope,
-                    options: vec!["expose_more_internal_vars".to_owned(), "relax_future_req".to_owned()],
+                    options: vec![
+                        "expose_more_internal_vars".to_owned(),
+                        "relax_future_req".to_owned(),
+                    ],
                     reason: "nonzero cokernel obstruction [J_t tau] blocks smooth lift".to_owned(),
                 }],
                 scope_kind: ProofScopeKind::ExactAlgebraicModel,
@@ -532,7 +553,9 @@ pub fn run_solve_future_req(
                 bounded: false,
                 vacuously_true_empty_fiber: false,
                 reevaluation_verified: true,
-                caveat: "exact cokernel witness verified via RREF & dual-number lift".to_owned(),
+                caveat: format!(
+                    "exact cokernel witness verified via RREF & dual-number lift{relax_suffix}"
+                ),
                 applicability_checks: checks,
                 certificates: certs,
                 reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(true))]),

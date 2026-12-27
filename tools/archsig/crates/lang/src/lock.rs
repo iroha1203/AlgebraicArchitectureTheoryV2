@@ -915,7 +915,8 @@ fn collect_anchors_for_snapshot(
         Ok(())
     };
     for subj in snap.subjects.values() {
-        let subj_origin_active = subj.fields.is_empty()
+        let subj_origin_active = snap.extends.is_none()
+            || subj.fields.is_empty()
             || subj
                 .fields
                 .values()

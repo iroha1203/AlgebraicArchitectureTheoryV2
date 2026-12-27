@@ -452,7 +452,7 @@ pub(crate) fn build_affine_visibility_task(args: AffineVisArgs<'_>) -> IrResult<
                     return Ok(AffineVisBuild::ResourceLimitExceeded(info, msg));
                 }
             };
-            let expr_label = archsig_ir::format_typed_expr(opt_expr);
+            let expr_label = archsig_ir::format_typed_expr_surface(opt_expr);
             let base_id = format!("{}::{expr_label}", ex.qname);
             let cand_id = if seen_labels.insert(base_id.clone()) {
                 base_id

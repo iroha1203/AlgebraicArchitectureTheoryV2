@@ -862,9 +862,15 @@ archmap M57 using S57 {
                 "--rational-relax",
             ],
         );
+        assert_eq!(
+            fr.exit_code, 1,
+            "#8557 Z --future-req --rational-relax + cross-module + repeated must evaluate (obstructed on coupled r1/r2): {}",
+            fr.stdout
+        );
         assert!(
-            fr.exit_code == 0 || fr.exit_code == 1,
-            "#8557 Z --future-req --rational-relax + cross-module + repeated must evaluate (not exit 2/64): {}",
+            fr.stdout.contains("future_req_lift_obstructed")
+                && fr.stdout.contains("explicit Z -> Q rational relaxation"),
+            "#8557 expected lift obstruction and explicit --rational-relax caveat: {}",
             fr.stdout
         );
 
@@ -901,14 +907,13 @@ law CoreVis using S57 {
             vis.stdout
         );
         assert!(
-            vis.stdout.contains("s.used") || vis.stdout.contains("used"),
-            "#8557 expected real field name in visibility output: {}",
+            vis.stdout.contains("s.used"),
+            "#8557 expected real field name s.used in visibility output: {}",
             vis.stdout
         );
         assert!(
-            vis.stdout.contains("coverage_gap")
-                || vis.stdout.contains("false_match_counterexample"),
-            "#8557 expected blind-spot finding in visibility output: {}",
+            vis.stdout.contains("coverage_gap"),
+            "#8557 expected coverage_gap blind-spot finding in visibility output: {}",
             vis.stdout
         );
     }
@@ -1013,18 +1018,16 @@ archmap M58 using S58 {
                 "L58.pub",
             ],
         );
-        assert!(
-            cov.exit_code == 0 || cov.exit_code == 1,
-            "#8558 --coverage with ViewCall + 2-var eq_ab must not exit 2: {}",
+        assert_eq!(
+            cov.exit_code, 1,
+            "#8558 --coverage with unexposed 2-var eq_ab must return exit 1 (refuted): {}",
             cov.stdout
         );
-        if cov.exit_code == 1 {
-            assert!(
-                cov.stdout.contains("coverage_recommendation"),
-                "#8558 2-var coupled invariant should emit 2-field pair recommendation: {}",
-                cov.stdout
-            );
-        }
+        assert!(
+            cov.stdout.contains("coverage_recommendation"),
+            "#8558 2-var coupled invariant must emit 2-field pair recommendation: {}",
+            cov.stdout
+        );
     }
 
     // #8559: branching DAG + after, 20-layer diamond DAG, Bool/enum phase when, multi-entity verify --all-words exit 2
@@ -1235,6 +1238,20 @@ archmap M60 using S60 {
             df.stdout
         );
 
+        // Also exercise diff --on WITHOUT --target to cover diff/revision.rs Fp entity-type filter
+        let df_all = cli(&ws, &["diff", "v0", "--on", &format!("{h2hop}#0")]);
+        assert_eq!(
+            df_all.exit_code, 1,
+            "#8560 diff --on (no --target) must evaluate without unsupported_coeff_ring: {}",
+            df_all.stdout
+        );
+        assert!(
+            !df_all.stdout.contains("unsupported_coeff_ring")
+                && df_all.stdout.contains("invariant_fixed"),
+            "stdout={}",
+            df_all.stdout
+        );
+
         // Q discrete multi-allow solve --optimize
         let qopt = cli(
             &ws,
@@ -1307,6 +1324,74 @@ archmap M60 using S60 {
             bad_fld.exit_code, 65,
             "#8560 unknown --join field must exit 65: {}",
             bad_fld.stdout
+        );
+    }
+
+    // R1 review counterexample regressions (Major 1, Major 2, Major 4)
+    {
+        // R1 Major 1: Q inequality --optimize scope,cost returns 2D non-dominated Pareto front
+        let ws = TempWs::new("r1_m1_q_pareto_2d")?;
+        let schema = r#"
+schema R1S1 version 1 {
+  entity P "p" { a: Q "a"; b: Q "b"; c: Q "c"; }
+}
+"#;
+        let law = r#"
+law R1L1 using R1S1 {
+  invariant required ge1(p: P) { p.a + p.b >= 10 }
+  invariant required ge2(p: P) { p.a + p.c >= 10 }
+  change ch(p: P, da: Q, db: Q, dc: Q) {
+    allow p.a = p.a + da cost 10;
+    allow p.b = p.b + db cost 1;
+    allow p.c = p.c + dc cost 2;
+  }
+}
+"#;
+        let map = r#"
+archmap R1M1 using R1S1 {
+  origin o1 specification via human_adopted note "seed";
+  snapshot v0 by o1 { subject p1: P { a = 0; b = 0; c = 0; } }
+}
+"#;
+        ws.setup_ws(schema, law, map)?;
+        let pareto2d = cli(
+            &ws,
+            &["solve", "--change", "R1L1.ch", "--optimize", "scope,cost"],
+        );
+        assert_eq!(pareto2d.exit_code, 0, "pareto2d={}", pareto2d.stdout);
+        assert!(
+            pareto2d.stdout.contains("\"scope_size\":1")
+                && pareto2d.stdout.contains("\"scope_cost\":\"3\""),
+            "R1 Major 1: --optimize scope,cost must keep both (size=1,cost=10) and (size=2,cost=3): {}",
+            pareto2d.stdout
+        );
+
+        // R1 Major 2: branching DAG with cross-branch `after` (p2->p3 after s1) must NOT accept [s2, s3]
+        let ws2 = TempWs::new("r1_m2_cross_branch_after")?;
+        let sch2 = "schema R1S2 version 1 {\n  entity N \"n\" { x: Z \"x\"; }\n}\n";
+        let law2 = r#"
+law R1L2 using R1S2 {
+  migration m_cross(n: N) {
+    phase p0;
+    phase p1;
+    phase p2;
+    phase p3;
+    step s1 from p0 to p1 changes [n.x] cost 1;
+    step s2 from p0 to p2 changes [n.x] cost 1;
+    step s3 from p2 to p3 changes [n.x] cost 1 after s1;
+  }
+}
+"#;
+        let map2 = "archmap R1M2 using R1S2 {\n  origin o1 specification via human_adopted note \"seed\";\n  snapshot v0 by o1 { subject n1: N { x = 0; } }\n}\n";
+        ws2.setup_ws(sch2, law2, map2)?;
+        let mig = cli(
+            &ws2,
+            &["compose", "--migrate", "R1L2.m_cross", "--max-steps", "2"],
+        );
+        assert_ne!(
+            mig.exit_code, 0,
+            "R1 Major 2: cross-branch after (s3 after s1 with only 2 steps) must NOT be Established: {}",
+            mig.stdout
         );
     }
 
