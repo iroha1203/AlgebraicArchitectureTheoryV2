@@ -180,7 +180,11 @@ pub(crate) fn run_init(
         }],
         Vec::new(),
         vec![NextAction::RunCommand {
-            command: "archsig status".to_owned(),
+            command: if opts.dir.is_some() {
+                format!("archsig status --workspace {}", ws_path.display())
+            } else {
+                "archsig status".to_owned()
+            },
             reason: "verify workspace inputs after adding schema/law/archmap files".to_owned(),
         }],
     )

@@ -74,9 +74,42 @@ pub(crate) fn run_diff_revision(
     let inputs_doc = args.inputs_doc;
     let dep_mode = args.dep_mode;
 
-    let invs = collect_diff_invariants(ctx.ir, req)?;
+    let mut invs = collect_diff_invariants(ctx.ir, req)?;
+    if req.targets.is_empty()
+        && let Some(ov) = after_overlay_opt
+    {
+        let changed_types: BTreeSet<String> = ov
+            .override_keys()
+            .filter_map(|(sid, _)| base_snap.subjects.get(sid).map(|s| s.type_qname.clone()))
+            .collect();
+        if !changed_types.is_empty() {
+            invs.retain(|inv| {
+                inv.entity_params.iter().any(|(_, ty)| {
+                    ty.target_qname().is_some_and(|tq| {
+                        changed_types
+                            .iter()
+                            .any(|ct| crate::inv_support::entity_matches_qname(ct, tq))
+                    })
+                }) || inv.support_fields.iter().any(|(et, _)| {
+                    changed_types
+                        .iter()
+                        .any(|ct| crate::inv_support::entity_matches_qname(ct, et))
+                })
+            });
+        }
+    }
     let active_support = if invs.is_empty() || dep_mode == DepAnalysisMode::NaiveOracle {
-        None
+        if let Some(ov) = after_overlay_opt {
+            let mut fields = BTreeSet::new();
+            for (sid, fld) in ov.override_keys() {
+                if let Some(subj) = base_snap.subjects.get(sid) {
+                    fields.insert((subj.type_qname.clone(), fld.clone()));
+                }
+            }
+            (!fields.is_empty()).then_some(fields)
+        } else {
+            None
+        }
     } else {
         let mut fields = BTreeSet::new();
         for inv in &invs {

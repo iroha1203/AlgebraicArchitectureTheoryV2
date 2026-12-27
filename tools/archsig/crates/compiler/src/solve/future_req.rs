@@ -37,8 +37,10 @@ pub fn run_solve_future_req(
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
     let crate::solve::SolveMode::FutureReq {
         target: target_inv_name,
+        extra_targets,
         req_dirs: raw_req_dirs,
         compare_laws,
+        rational_relax,
     } = &req.mode
     else {
         return Err(IrError::usage(
@@ -46,38 +48,66 @@ pub fn run_solve_future_req(
             "expected `--future-req` solve mode",
         ));
     };
-    let resolved_target_name = if let Some(lm) = &req.law_module
-        && !target_inv_name.contains('.')
-        && ctx
-            .ir
-            .constraint_system
-            .invariants
-            .contains_key(&format!("{lm}.{target_inv_name}"))
-    {
-        format!("{lm}.{target_inv_name}")
-    } else {
-        target_inv_name.clone()
+    let resolve_freq_target = |raw_name: &str| -> IrResult<&IrInvariant> {
+        let resolved_name = if let Some(lm) = &req.law_module
+            && !raw_name.contains('.')
+            && ctx
+                .ir
+                .constraint_system
+                .invariants
+                .contains_key(&format!("{lm}.{raw_name}"))
+        {
+            format!("{lm}.{raw_name}")
+        } else {
+            raw_name.to_owned()
+        };
+        let inv = resolve_invariant(ctx.ir, &resolved_name).map_err(eval_err_to_ir)?;
+        // 明示的なモジュール修飾（`OtherMod.req`）があればクロスモジュール参照を許可する。
+        if !raw_name.contains('.')
+            && let Some(lm) = &req.law_module
+            && inv.module != *lm
+        {
+            return Err(IrError::usage(
+                "target_law_module_mismatch",
+                format!(
+                    "`--future-req {}` belongs to law module `{}`, not `--law-module {lm}`",
+                    inv.qname, inv.module
+                ),
+            ));
+        }
+        Ok(inv)
     };
-    let freq_inv = resolve_invariant(ctx.ir, &resolved_target_name).map_err(eval_err_to_ir)?;
-    if let Some(lm) = &req.law_module
-        && freq_inv.module != *lm
-    {
-        return Err(IrError::usage(
-            "target_law_module_mismatch",
-            format!(
-                "`--future-req {}` belongs to law module `{}`, not `--law-module {lm}`",
-                freq_inv.qname, freq_inv.module
-            ),
-        ));
+    let freq_inv = resolve_freq_target(target_inv_name)?;
+    let mut extra_freq_invs: Vec<&IrInvariant> = Vec::with_capacity(extra_targets.len());
+    for et in extra_targets {
+        extra_freq_invs.push(resolve_freq_target(et)?);
     }
 
+    let mut all_freq_names = vec![freq_inv.qname.clone()];
+    for ei in &extra_freq_invs {
+        all_freq_names.push(ei.qname.clone());
+    }
     let inputs_doc = WireJson::obj([
         ("change", WireJson::Str(ch.qname.clone())),
         ("snapshot", WireJson::Str(snap_id.to_owned())),
         ("future_req", WireJson::Str(freq_inv.qname.clone())),
+        (
+            "future_reqs",
+            WireJson::Arr(all_freq_names.into_iter().map(WireJson::Str).collect()),
+        ),
+        ("rational_relax", WireJson::Bool(*rational_relax)),
     ]);
 
-    if freq_inv.scalar_params.is_empty() {
+    let mut req_vars: Vec<String> = Vec::new();
+    let mut req_var_seen: BTreeSet<String> = BTreeSet::new();
+    for inv in std::iter::once(freq_inv).chain(extra_freq_invs.iter().copied()) {
+        for (n, _) in &inv.scalar_params {
+            if req_var_seen.insert(n.clone()) {
+                req_vars.push(n.clone());
+            }
+        }
+    }
+    if req_vars.is_empty() {
         return finalize_freq_undet(FreqUndetArgs {
             ctx,
             snap_id,
@@ -97,11 +127,6 @@ pub fn run_solve_future_req(
         });
     }
 
-    let req_vars: Vec<String> = freq_inv
-        .scalar_params
-        .iter()
-        .map(|(n, _)| n.clone())
-        .collect();
     let req_set: BTreeSet<&str> = req_vars.iter().map(String::as_str).collect();
     for k in raw_req_dirs.keys() {
         if !req_set.contains(k.as_str()) {
@@ -240,8 +265,10 @@ pub fn run_solve_future_req(
         }
     };
 
-    // 非体係数（Z 等）は `computations.md §2.2` の通り `unsupported_coeff_ring`
-    if !matches!(domain, CoeffDomain::Q | CoeffDomain::Fp(_)) {
+    // 非体係数（Z 等）は `--rational-relax` 明示指定時のみ Q 接空間緩和を許可し、それ以外は `unsupported_coeff_ring`
+    let domain = if matches!(domain, CoeffDomain::Z) && *rational_relax {
+        CoeffDomain::Q
+    } else if !matches!(domain, CoeffDomain::Q | CoeffDomain::Fp(_)) {
         return finalize_freq_undet(FreqUndetArgs {
             ctx,
             snap_id,
@@ -251,13 +278,22 @@ pub fn run_solve_future_req(
             code: UndeterminedCode::UnsupportedCoeffRing,
             limit_info: None,
             detail: format!(
-                "`--future-req` requires a field coefficient domain (`Q` or `Fp(p)`), found `{domain}`"
+                "`--future-req` requires a field coefficient domain (`Q` or `Fp(p)`), found `{domain}` (pass `--rational-relax` for Q tangent relaxation over `Z`)"
             ),
             missing_slots: BTreeSet::new(),
             guarded_operations: Vec::new(),
             acts: Vec::new(),
             inputs_doc,
         });
+    } else {
+        domain
+    };
+
+    let mut combined_base_invs = base_invs.clone();
+    for ei in &extra_freq_invs {
+        if !combined_base_invs.iter().any(|b| b.qname == ei.qname) {
+            combined_base_invs.push(*ei);
+        }
     }
 
     let req_dirs = parse_req_directions(&req_vars, raw_req_dirs, &domain)?;
@@ -267,7 +303,7 @@ pub fn run_solve_future_req(
         snap_id,
         ch,
         freq_inv,
-        base_invs: &base_invs,
+        base_invs: &combined_base_invs,
         comp_invs: &comp_invs,
         req_vars: &req_vars,
         internal_vars: &internal_vars,

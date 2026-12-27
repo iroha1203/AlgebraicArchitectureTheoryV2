@@ -471,6 +471,50 @@ pub fn run_visibility(
                 detail: cx.to_json(),
                 locations: Vec::new(),
             });
+        } else if !vd.initial_locally_visible {
+            let sev = if matches!(
+                sh_out.verdict,
+                archsig_shigure::ir::result::Verdict::Refuted
+            ) {
+                archsig_ir::Severity::Blocking
+            } else {
+                archsig_ir::Severity::Warning
+            };
+            findings.push(archsig_ir::Finding {
+                id: "f_vis_initial_blind_spot".to_owned(),
+                kind: archsig_ir::FindingKind::VisibilityGap,
+                severity: sev,
+                code: FindingCode::Domain(archsig_ir::DomainFindingCode::CoverageGap),
+                title: "initial expose reads are not locally visible; additional reads required"
+                    .to_owned(),
+                detail: WireJson::obj([
+                    ("gap_kind", WireJson::Str("initial_blind_spot".to_owned())),
+                    (
+                        "target",
+                        WireJson::Str(
+                            exposes
+                                .iter()
+                                .map(|e| e.qname.as_str())
+                                .collect::<Vec<_>>()
+                                .join(","),
+                        ),
+                    ),
+                    (
+                        "detail",
+                        WireJson::Str(
+                            "initial expose reads are not locally visible; additional reads required"
+                                .to_owned(),
+                        ),
+                    ),
+                    ("initial_locally_visible", WireJson::Bool(false)),
+                    ("completion_exists", WireJson::Bool(vd.completion_exists)),
+                    (
+                        "min_completion_count",
+                        WireJson::Nat(vd.min_cost_completions.len() as u64),
+                    ),
+                ]),
+                locations: Vec::new(),
+            });
         }
         for (idx, mset) in vd.min_cost_completions.iter().enumerate() {
             cands.push(CandidateEntry {
@@ -871,6 +915,7 @@ fn build_finite_visibility_task(args: FiniteVisArgs<'_>) -> IrResult<FiniteVisBu
 
     let mut candidates = Vec::new();
     for ex in exposes {
+        let mut seen_labels: BTreeSet<String> = BTreeSet::new();
         let mut opt_idx = 0usize;
         for cl in &ex.clauses {
             if let IrExposeClause::OptionalReads { expr, cost } = cl {
@@ -899,8 +944,15 @@ fn build_finite_visibility_task(args: FiniteVisArgs<'_>) -> IrResult<FiniteVisBu
                     cand_map.insert(r.id.clone(), extra);
                 }
                 let cost_rat = cost.as_ref().and_then(crate::compose::rat_or_int_to_rat);
+                let expr_label = format_typed_expr(expr);
+                let base_id = format!("{}::{expr_label}", ex.qname);
+                let cand_id = if seen_labels.insert(base_id.clone()) {
+                    base_id
+                } else {
+                    format!("{base_id}#{opt_idx}")
+                };
                 candidates.push(VisibilityTableCandidateSpec {
-                    id: format!("{}::opt_{opt_idx}", ex.qname),
+                    id: cand_id,
                     cost: cost_rat,
                     origin: prov.clone(),
                     kind: VisibilityTableCandidateKind::Local {

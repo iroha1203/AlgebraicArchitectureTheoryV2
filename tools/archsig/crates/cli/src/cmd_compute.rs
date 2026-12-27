@@ -65,8 +65,31 @@ where
         &CompileCtx<'_>,
     ) -> IrResult<(archsig_ir::ResponseEnvelope, archsig_ir::EvidenceDoc)>,
 {
-    let mut ctx_loaded =
-        load_workspace_context_with_mode(global, cwd, stderr, LockCheckMode::FastFreshness)?;
+    run_ir_compute_for_snapshot(cmd_name, global, cwd, control, stderr, None, f)
+}
+
+pub(crate) fn run_ir_compute_for_snapshot<F>(
+    cmd_name: &str,
+    global: &GlobalOpts,
+    cwd: &Path,
+    control: &Control,
+    stderr: &mut String,
+    target_snapshot: Option<&str>,
+    f: F,
+) -> CmdResult
+where
+    F: FnOnce(
+        &UnifiedIr,
+        &CompileCtx<'_>,
+    ) -> IrResult<(archsig_ir::ResponseEnvelope, archsig_ir::EvidenceDoc)>,
+{
+    let mut ctx_loaded = crate::loader::load_workspace_context_with_mode_and_snapshot(
+        global,
+        cwd,
+        stderr,
+        LockCheckMode::FastFreshness,
+        target_snapshot,
+    )?;
     if let Err(sig) = control.checkpoint(Checkpoint::Work) {
         return Ok((crate::interrupted_envelope(cmd_name, sig), None, true));
     }
@@ -129,9 +152,15 @@ pub(crate) fn run_verify(
         mode,
     };
 
-    run_ir_compute("verify", global, cwd, control, stderr, |_ir, cctx| {
-        compile_and_run_verify_with_jobs(cctx, &req, global.jobs)
-    })
+    run_ir_compute_for_snapshot(
+        "verify",
+        global,
+        cwd,
+        control,
+        stderr,
+        opts.snapshot.as_deref(),
+        |_ir, cctx| compile_and_run_verify_with_jobs(cctx, &req, global.jobs),
+    )
 }
 
 pub(crate) fn run_solve(
@@ -171,20 +200,32 @@ pub(crate) fn run_solve(
             diagnose: opts.diagnose,
             optimize: opts.optimize.clone(),
             future_req: opts.future_req.clone(),
+            extra_future_reqs: opts.extra_future_reqs.clone(),
             req_dirs,
             compare_laws: opts.compare_laws.clone(),
             rational_relax: opts.rational_relax,
             max_candidates: opts.max_candidates,
             why_not: Vec::new(),
         })?;
-        return run_ir_compute("solve", global, cwd, control, stderr, |_ir, cctx| {
-            compile_and_run_solve(cctx, &req)
-        });
+        return run_ir_compute_for_snapshot(
+            "solve",
+            global,
+            cwd,
+            control,
+            stderr,
+            opts.snapshot.as_deref(),
+            |_ir, cctx| compile_and_run_solve(cctx, &req),
+        );
     }
 
     let parsed_raw = parse_why_not_assignments(&opts.why_not)?;
-    let mut ctx_loaded =
-        load_workspace_context_with_mode(global, cwd, stderr, LockCheckMode::FastFreshness)?;
+    let mut ctx_loaded = crate::loader::load_workspace_context_with_mode_and_snapshot(
+        global,
+        cwd,
+        stderr,
+        LockCheckMode::FastFreshness,
+        opts.snapshot.as_deref(),
+    )?;
     if let Err(sig) = control.checkpoint(Checkpoint::Work) {
         return Ok((crate::interrupted_envelope("solve", sig), None, true));
     }
@@ -208,6 +249,7 @@ pub(crate) fn run_solve(
         diagnose: opts.diagnose,
         optimize: opts.optimize.clone(),
         future_req: opts.future_req.clone(),
+        extra_future_reqs: opts.extra_future_reqs.clone(),
         req_dirs,
         compare_laws: opts.compare_laws.clone(),
         rational_relax: opts.rational_relax,
@@ -235,15 +277,22 @@ pub(crate) fn run_triage(
 ) -> CmdResult {
     let req = TriageRequest {
         snapshot: opts.snapshot.clone(),
+        law_module: opts.law_module.clone(),
         targets: opts.targets.clone(),
         aliases: opts.aliases,
         correspondence: opts.correspondence.clone(),
         exposes: opts.exposes.clone(),
         context_closed: opts.context_closed,
     };
-    run_ir_compute("triage", global, cwd, control, stderr, |_ir, cctx| {
-        compile_and_run_triage_with_jobs(cctx, &req, global.jobs)
-    })
+    run_ir_compute_for_snapshot(
+        "triage",
+        global,
+        cwd,
+        control,
+        stderr,
+        opts.snapshot.as_deref(),
+        |_ir, cctx| compile_and_run_triage_with_jobs(cctx, &req, global.jobs),
+    )
 }
 
 pub(crate) fn run_plan_obs(

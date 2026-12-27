@@ -769,6 +769,14 @@ fn run_test_cases_from_tla(
         WireJson::Nat(n) => Some(*n),
         _ => None,
     });
+    let lasso_back_op = cert_obj
+        .get("archsig_lasso_back_operation")
+        .and_then(|v| v.as_str("archsig_lasso_back_operation").ok())
+        .map(str::to_owned);
+    let lasso_back_action = cert_obj
+        .get("lasso_back_action")
+        .and_then(|v| v.as_str("lasso_back_action").ok())
+        .map(str::to_owned);
     let ce_snap_id = cert_obj
         .get("snapshot_id")
         .and_then(|v| v.as_str("snapshot_id").ok())
@@ -1340,62 +1348,103 @@ fn run_test_cases_from_tla(
             ));
         } else {
             let empty_ov = SnapshotOverlay::for_snapshot(sid_snap);
+            let ev_ctx = EvalCtx {
+                ir: ctx.ir,
+                snapshot_id: sid_snap,
+                overlay: Some(&empty_ov),
+                post_overlay: None,
+                control: Some(ctx.control),
+                excluded_subjects: None,
+            };
             let mut all_disabled = true;
             let mut checked_any = false;
             'ops: for op in &matching_ops {
-                if op.params.len() != 1 {
-                    all_disabled = false;
-                    unverified_reason = Some(format!(
-                        "operation `{}` takes {} parameter(s); deadlock verification over scalar-parameterized or multi-entity operations is outside single-subject guard check",
-                        op.qname,
-                        op.params.len()
-                    ));
-                    break 'ops;
+                if op.params.is_empty() {
+                    continue;
                 }
-                let Some(param_tq) = resolve_entity_type_name(&op.params[0].1) else {
-                    all_disabled = false;
-                    unverified_reason = Some(format!(
-                        "operation `{}` parameter `{}` is not an entity parameter",
-                        op.qname, op.params[0].0
-                    ));
-                    break 'ops;
-                };
-                let pname = op.params[0].0.as_str();
-                let target_sids: Vec<&str> = ce_subjects
-                    .iter()
-                    .filter(|sid| type_qname_matches(&ce_snap.subjects[*sid].type_qname, param_tq))
-                    .map(String::as_str)
-                    .collect();
-                for target_sid in target_sids {
+                let mut param_domains: Vec<Vec<String>> = Vec::with_capacity(op.params.len());
+                for (pname, pty) in &op.params {
+                    let Some(param_tq) = resolve_entity_type_name(pty) else {
+                        all_disabled = false;
+                        unverified_reason = Some(format!(
+                            "operation `{}` parameter `{pname}` is not an entity parameter; scalar-parameterized deadlock guard check is out of scope",
+                            op.qname
+                        ));
+                        break 'ops;
+                    };
+                    let matches: Vec<String> = ce_subjects
+                        .iter()
+                        .filter(|sid| {
+                            type_qname_matches(&ce_snap.subjects[*sid].type_qname, param_tq)
+                        })
+                        .cloned()
+                        .collect();
+                    param_domains.push(matches);
+                }
+                if param_domains.iter().any(Vec::is_empty) {
+                    continue;
+                }
+                let mut tuples: Vec<Vec<String>> = vec![Vec::new()];
+                for dom in &param_domains {
+                    let mut next = Vec::new();
+                    for prefix in &tuples {
+                        for sid in dom {
+                            let mut row = prefix.clone();
+                            row.push(sid.clone());
+                            next.push(row);
+                        }
+                    }
+                    tuples = next;
+                }
+                for tup in &tuples {
                     checked_any = true;
+                    let tup_label = tup.join(", ");
                     match &op.when_expr {
                         None => {
                             all_disabled = false;
                             unverified_reason = Some(format!(
-                                "operation `{}` has no `when` guard and remains enabled on `{sid_snap}/{target_sid}`",
+                                "operation `{}` has no `when` guard and remains enabled on `{sid_snap}/({tup_label})`",
                                 op.qname
                             ));
                             break 'ops;
                         }
                         Some(w) => {
-                            match eval_operation_guard(
-                                ctx, sid_snap, target_sid, pname, w, &empty_ov,
-                            ) {
-                                Ok(GuardEval::False) => {}
-                                Ok(GuardEval::True) => {
+                            let mut env = BTreeMap::new();
+                            for ((pname, _), sid) in op.params.iter().zip(tup.iter()) {
+                                env.insert(
+                                    pname.clone(),
+                                    EvalVal::Known(IrValue::SubjectRef {
+                                        snapshot: sid_snap.to_owned(),
+                                        subject: sid.clone(),
+                                    }),
+                                );
+                            }
+                            let mut trace = EvalTrace::default();
+                            match eval_expr(&ev_ctx, w, &env, &mut trace, 0) {
+                                Ok(EvalVal::Known(IrValue::Bool(false))) => {}
+                                Ok(EvalVal::Known(IrValue::Bool(true))) => {
                                     all_disabled = false;
                                     unverified_reason = Some(format!(
-                                        "operation `{}` `when` guard evaluates to true on `{sid_snap}/{target_sid}`; deadlock not reproduced",
+                                        "operation `{}` `when` guard evaluates to true on `{sid_snap}/({tup_label})`; deadlock not reproduced",
                                         op.qname
                                     ));
                                     break 'ops;
                                 }
-                                Ok(GuardEval::Missing(ms)) => {
+                                Ok(EvalVal::Unknown { missing_slots }) => {
                                     all_disabled = false;
-                                    eval_missing.extend(ms);
+                                    eval_missing.extend(missing_slots);
                                     unverified_reason = Some(format!(
-                                        "operation `{}` `when` guard depends on unobserved slot(s) on `{sid_snap}/{target_sid}`",
+                                        "operation `{}` `when` guard depends on unobserved slot(s) on `{sid_snap}/({tup_label})`",
                                         op.qname
+                                    ));
+                                    break 'ops;
+                                }
+                                Ok(EvalVal::Known(other)) => {
+                                    all_disabled = false;
+                                    unverified_reason = Some(format!(
+                                        "operation `{}` `when` guard evaluated to non-Bool `{}` on `{sid_snap}/({tup_label})`",
+                                        op.qname,
+                                        format_ir_value(&other)
                                     ));
                                     break 'ops;
                                 }
@@ -1496,6 +1545,11 @@ fn run_test_cases_from_tla(
             .or_else(|| violated_inv.clone())
             .unwrap_or_else(|| format!("{tla_module}.deadlock"))
     };
+    if let Some(k) = lasso_loop_start
+        && let Some(back) = lasso_back_op.as_deref().or(lasso_back_action.as_deref())
+    {
+        when_steps.push(format!("Back to State {k} ({back})"));
+    }
     let when_desc = if when_steps.is_empty() {
         format!(
             "evaluate initial TLC counterexample state from `{}`",
@@ -3417,6 +3471,35 @@ fn extract_boundary_candidates_from_expr(
                     had_unbounded,
                     missing_slots,
                 )?;
+            }
+        }
+        TypedExprKind::ViewCall { view_qname, args } => {
+            if args.len() == 1
+                && let TypedExprKind::Var(arg_var) = &args[0].kind
+                && arg_var == pname
+                && let Some(vdecl) = ctx.ir.visibility_cover.views.get(view_qname)
+                && vdecl.params.len() == 1
+            {
+                let v_pname = &vdecl.params[0].0;
+                let mut child_env = local_env.clone();
+                if let Some(pv) = local_env.get(pname).cloned() {
+                    child_env.insert(v_pname.clone(), pv);
+                }
+                extract_boundary_candidates_from_expr(
+                    ctx,
+                    snap_id,
+                    sid,
+                    subj,
+                    v_pname,
+                    &child_env,
+                    &BTreeMap::new(),
+                    &vdecl.body,
+                    out,
+                    had_unbounded,
+                    missing_slots,
+                )?;
+            } else if matches!(expr.ty, ResolvedType::Bool) {
+                *had_unbounded = true;
             }
         }
         TypedExprKind::Quant { .. } => {

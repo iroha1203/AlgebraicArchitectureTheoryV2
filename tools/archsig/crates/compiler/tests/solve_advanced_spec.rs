@@ -254,6 +254,8 @@ archmap LiftMap using LiftS {
             snapshot: Some("s1".to_owned()),
             mode: SolveMode::FutureReq {
                 target: "BaseLaw.smooth_req".to_owned(),
+                extra_targets: Vec::new(),
+                rational_relax: false,
                 req_dirs: std::collections::BTreeMap::new(),
                 compare_laws: vec!["TightLaw".to_owned()],
             },
@@ -282,6 +284,8 @@ archmap LiftMap using LiftS {
             snapshot: Some("s1".to_owned()),
             mode: SolveMode::FutureReq {
                 target: "BaseLaw.blocked_req".to_owned(),
+                extra_targets: Vec::new(),
+                rational_relax: false,
                 req_dirs,
                 compare_laws: vec!["TightLaw".to_owned()],
             },
@@ -309,6 +313,8 @@ law ZFreq using LiftS {
             snapshot: Some("s1".to_owned()),
             mode: SolveMode::FutureReq {
                 target: "ZFreq.req_z".to_owned(),
+                extra_targets: Vec::new(),
+                rational_relax: false,
                 req_dirs: std::collections::BTreeMap::new(),
                 compare_laws: Vec::new(),
             },

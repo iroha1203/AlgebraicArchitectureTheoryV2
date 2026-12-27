@@ -2187,10 +2187,16 @@ fn solve_repair_goal_adaptive_dp(
                 } => (Some(query_id.clone()), Some(query_cost.clone())),
                 AdaptiveTreeNode::Leaf { .. } => (None, None),
             };
+            let static_best = dedup_reports
+                .iter()
+                .filter(|r| r.goal_satisfied)
+                .map(|r| ir_rat_to_shigure_rat(&r.observation_cost))
+                .min()
+                .unwrap_or_else(|| cost.clone());
             Ok(GoalAdaptiveTreeInfo {
                 decidable: true,
                 adaptive_optimal_cost: Some(cost.to_string()),
-                static_optimal_cost: None,
+                static_optimal_cost: Some(static_best.to_string()),
                 first_query,
                 first_query_cost,
                 query_count: orig_n_query,

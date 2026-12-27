@@ -1634,8 +1634,13 @@ archmap IsoM using IsoS {
             ],
         );
         assert_eq!(
-            out_fr_cross.exit_code, 64,
-            "cross-module --future-req must exit 64: {}",
+            out_fr_cross.exit_code, 1,
+            "cross-module --future-req OtherMod.other_freq is now accepted and evaluated (#8557): {}",
+            out_fr_cross.stdout
+        );
+        assert!(
+            out_fr_cross.stdout.contains("future_req_lift_obstructed"),
+            "stdout={}",
             out_fr_cross.stdout
         );
     }

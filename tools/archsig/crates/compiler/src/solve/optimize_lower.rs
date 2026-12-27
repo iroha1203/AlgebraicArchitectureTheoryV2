@@ -468,16 +468,25 @@ where
         u_in_mat[j] = a_row[p_vars..].to_vec();
     }
 
+    let v0_input_map: BTreeMap<String, ScalarLit> = input_vars
+        .iter()
+        .cloned()
+        .zip(v0_lits.iter().cloned())
+        .collect();
+
     let mut d_search = Vec::with_capacity(zv_eqs.len());
     let mut b_search = Vec::with_capacity(zv_eqs.len());
     let mut b0_search = Vec::with_capacity(zv_eqs.len());
     for eq in &zv_eqs {
-        let (row, rhs) = map_opt_poly_row_res(
-            run_shigure_guarded(ctx.ir, ctx.control, || {
-                poly_to_affine_row(eq, &zv_vars, domain)
-            }),
-            "`--optimize` requires affine equality constraints",
-        )?;
+        let row_res = run_shigure_guarded(ctx.ir, ctx.control, || {
+            poly_to_affine_row(eq, &zv_vars, domain).or_else(|_| {
+                let folded =
+                    archsig_shigure::algebra::scalar_lit::subst_poly_lits(eq, &v0_input_map);
+                poly_to_affine_row(&folded, &zv_vars, domain)
+            })
+        });
+        let (row, rhs) =
+            map_opt_poly_row_res(row_res, "`--optimize` requires affine equality constraints")?;
         d_search.push(row[..p_vars].to_vec());
         let mut neg_m = Vec::with_capacity(n);
         for c_lit in &row[p_vars..] {
@@ -505,12 +514,15 @@ where
     let mut r_in_mat = Vec::with_capacity(m);
     let mut c_const_vec = Vec::with_capacity(m);
     for eq in &eqs_w {
-        let (row, neg_c) = map_opt_poly_row_res(
-            run_shigure_guarded(ctx.ir, ctx.control, || {
-                poly_to_affine_row(eq, &wv_vars, domain)
-            }),
-            "`--optimize` requires affine equality constraints",
-        )?;
+        let row_res = run_shigure_guarded(ctx.ir, ctx.control, || {
+            poly_to_affine_row(eq, &wv_vars, domain).or_else(|_| {
+                let folded =
+                    archsig_shigure::algebra::scalar_lit::subst_poly_lits(eq, &v0_input_map);
+                poly_to_affine_row(&folded, &wv_vars, domain)
+            })
+        });
+        let (row, neg_c) =
+            map_opt_poly_row_res(row_res, "`--optimize` requires affine equality constraints")?;
         c_slot_mat.push(row[..k].to_vec());
         r_in_mat.push(row[k..].to_vec());
         c_const_vec.push(neg_lit(&neg_c, domain)?);

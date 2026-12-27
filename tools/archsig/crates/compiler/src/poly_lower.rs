@@ -461,7 +461,9 @@ pub fn scalar_from_typed_ir_value(
 ) -> Option<ScalarLit> {
     match (value, field_ty, domain) {
         (IrValue::Int(n), ResolvedType::Z, CoeffDomain::Z) => Some(ScalarLit::int(n.clone())),
-        (IrValue::Int(n), ResolvedType::Q, CoeffDomain::Q) => ScalarLit::rat(n.clone(), 1),
+        (IrValue::Int(n), ResolvedType::Q | ResolvedType::Z, CoeffDomain::Q) => {
+            ScalarLit::rat(n.clone(), 1)
+        }
         (IrValue::Rat(r), ResolvedType::Q, CoeffDomain::Q) => {
             ScalarLit::rat(r.num().clone(), r.den().clone())
         }
@@ -673,6 +675,25 @@ fn expr_to_poly_inner(
                     return subject_field_to_poly(subj, field, &env.domain);
                 }
             }
+            if matches!(target.kind, TypedExprKind::FieldAccess { .. })
+                && let Some(sid) = env.snapshot_id
+                && let Some(snap) = env.ir.object_model.snapshots.get(sid)
+                && let Some(target_sid) = resolve_ref_chain_subject(target, snap, env, 0)?
+            {
+                if *primed
+                    && let Some(pv) = env
+                        .post_field_vars
+                        .get(&(target_sid.clone(), field.clone()))
+                {
+                    return Ok(pv.clone());
+                }
+                if let Some(pv) = env.field_vars.get(&(target_sid.clone(), field.clone())) {
+                    return Ok(pv.clone());
+                }
+                if let Some(subj) = snap.subjects.get(&target_sid) {
+                    return subject_field_to_poly(subj, field, &env.domain);
+                }
+            }
             Err(PolyLowerError::NonPolynomial(format!(
                 "unsupported field access `.{field}` in polynomial lowering"
             )))
@@ -732,6 +753,79 @@ fn expr_to_poly_inner(
         _ => Err(PolyLowerError::NonPolynomial(
             "non-polynomial expression construct".to_owned(),
         )),
+    }
+}
+
+const MAX_REF_CHAIN_DEPTH: usize = 8;
+
+fn resolve_ref_chain_subject(
+    expr: &TypedExpr,
+    snap: &archsig_ir::IrSnapshot,
+    env: &PolyLowerEnv<'_>,
+    depth: usize,
+) -> Result<Option<String>, PolyLowerError> {
+    if depth > MAX_REF_CHAIN_DEPTH {
+        return Err(PolyLowerError::NonPolynomial(format!(
+            "Ref<E> field access chain exceeded maximum depth {MAX_REF_CHAIN_DEPTH}"
+        )));
+    }
+    match &expr.kind {
+        TypedExprKind::Var(name) => {
+            if snap.subjects.contains_key(name) {
+                return Ok(Some(name.clone()));
+            }
+            for ((p, _), pe) in env.field_vars.iter().chain(env.post_field_vars.iter()) {
+                if p == name {
+                    let var_name = match pe {
+                        PolyExpr::StateVar(v) | PolyExpr::ParamVar(v) => Some(v.as_str()),
+                        _ => None,
+                    };
+                    if let Some(v) = var_name
+                        && let Some((prefix, _)) = v.split_once('.')
+                        && snap.subjects.contains_key(prefix)
+                    {
+                        return Ok(Some(prefix.to_owned()));
+                    }
+                }
+            }
+            if let Some(tq) = expr.ty.target_qname() {
+                let matches: Vec<&String> = snap
+                    .subjects
+                    .iter()
+                    .filter(|(_, s)| crate::inv_support::entity_matches_qname(&s.type_qname, tq))
+                    .map(|(id, _)| id)
+                    .collect();
+                if matches.len() == 1 {
+                    return Ok(Some(matches[0].clone()));
+                }
+            }
+            Ok(None)
+        }
+        TypedExprKind::FieldAccess { target, field, .. } => {
+            let Some(parent_sid) = resolve_ref_chain_subject(target, snap, env, depth + 1)? else {
+                return Ok(None);
+            };
+            let Some(parent_subj) = snap.subjects.get(&parent_sid) else {
+                return Ok(None);
+            };
+            match parent_subj.fields.get(field) {
+                Some(FieldState::Known {
+                    value: IrValue::SubjectRef { subject, .. } | IrValue::SelfSubjectRef(subject),
+                    ..
+                }) => Ok(Some(subject.clone())),
+                Some(FieldState::Known {
+                    value: IrValue::Some(inner),
+                    ..
+                }) => match inner.as_ref() {
+                    IrValue::SubjectRef { subject, .. } | IrValue::SelfSubjectRef(subject) => {
+                        Ok(Some(subject.clone()))
+                    }
+                    _ => Ok(None),
+                },
+                _ => Ok(None),
+            }
+        }
+        _ => Ok(None),
     }
 }
 

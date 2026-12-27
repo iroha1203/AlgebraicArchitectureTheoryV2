@@ -139,6 +139,21 @@ pub fn check_lock_with_root_opts(
     mode: LockCheckMode,
     cache: &mut SourceFileCache,
 ) -> LangResult<LockCheckReport> {
+    check_lock_with_root_opts_for_snapshot(root_dir, bundle, mode, None, cache)
+}
+
+/// 対象スナップショットを指定したロック鮮度検査。
+///
+/// `target_snapshot` が `Some(snap_id)` かつワークスペース内にそのスナップショットが存在する場合、
+/// `snap_id` の有効アンカー（`extends` で継承され上書きされていないアンカーおよび参照 origin を含む）のみを
+/// 検査対象とし、上書き済みの旧履歴スナップショット専用アンカーで誤って `lock_stale` にしない。
+pub fn check_lock_with_root_opts_for_snapshot(
+    root_dir: &Path,
+    bundle: &CheckedBundle,
+    mode: LockCheckMode,
+    target_snapshot: Option<&str>,
+    cache: &mut SourceFileCache,
+) -> LangResult<LockCheckReport> {
     let digests = compute_schema_digests(&bundle.schemas);
     let lock_opt = &bundle.lock;
 
@@ -161,13 +176,19 @@ pub fn check_lock_with_root_opts(
     }
 
     let lock_map = index_lock_anchors(lock_opt.as_ref());
-    let origins = collect_all_anchors(root_dir, bundle)?;
+    let scoped_snap = target_snapshot.filter(|s| bundle.archmap.snapshots.contains_key(*s));
+    let origins = match scoped_snap {
+        Some(snap_id) => collect_anchors_for_snapshot(root_dir, bundle, snap_id)?,
+        None => collect_all_anchors(root_dir, bundle)?,
+    };
 
     let mut anchors = Vec::new();
     let mut seen_lock_keys = BTreeSet::new();
+    let mut active_paths = BTreeSet::new();
     for (origin_id, anc) in origins {
         let label = anchor_label(&anc);
         let key = (anc.path.clone(), label.clone());
+        active_paths.insert(anc.path.clone());
         let locked = lock_map.get(&key).copied();
         if locked.is_some() {
             seen_lock_keys.insert(key.clone());
@@ -183,9 +204,22 @@ pub fn check_lock_with_root_opts(
         });
     }
 
+    if scoped_snap.is_some() {
+        // 履歴スナップショット専用のロックエントリを孤立扱いしないよう、全アンカーのキーも記録する。
+        for (_, anc) in collect_all_anchors(root_dir, bundle)? {
+            let key = (anc.path.clone(), anchor_label(&anc));
+            if lock_map.contains_key(&key) {
+                seen_lock_keys.insert(key);
+            }
+        }
+    }
+
     let mut source_metadata_mismatches = Vec::new();
     if let Some(lock) = lock_opt {
         for src in &lock.sources {
+            if scoped_snap.is_some() && !active_paths.contains(&src.path) {
+                continue;
+            }
             if let Some(cached) = cache.get_or_load_opt(root_dir, &src.path)?
                 && (cached.file_digest != src.digest || cached.file_bytes != src.bytes)
             {
@@ -856,6 +890,72 @@ fn collect_all_anchors(
     for tr in bundle.archmap.traces.values() {
         if let Some(anc) = &tr.anchor {
             push_anc(&tr.by_origin, anc)?;
+        }
+    }
+    Ok(out)
+}
+
+fn collect_anchors_for_snapshot(
+    root_dir: &Path,
+    bundle: &CheckedBundle,
+    snap_id: &str,
+) -> LangResult<Vec<(String, SourceAnchor)>> {
+    let Some(snap) = bundle.archmap.snapshots.get(snap_id) else {
+        return collect_all_anchors(root_dir, bundle);
+    };
+    let mut seen = BTreeSet::new();
+    let mut out = Vec::new();
+    let mut referenced_origins = BTreeSet::new();
+    let mut push_anc = |origin_id: &str, anc: &SourceAnchor| -> LangResult<()> {
+        let _ = resolve_rel_path(root_dir, &anc.path)?;
+        let key = (anc.path.clone(), anchor_label(anc));
+        if seen.insert(key) {
+            out.push((origin_id.to_owned(), anc.clone()));
+        }
+        Ok(())
+    };
+    for subj in snap.subjects.values() {
+        let subj_origin_active = subj.fields.is_empty()
+            || subj
+                .fields
+                .values()
+                .any(|mf| mf.origin_id == subj.origin_id);
+        if subj_origin_active {
+            referenced_origins.insert(subj.origin_id.clone());
+            if let Some(anc) = &subj.anchor {
+                push_anc(&subj.origin_id, anc)?;
+            }
+        }
+        for mf in subj.fields.values() {
+            referenced_origins.insert(mf.origin_id.clone());
+            if let Some(anc) = &mf.anchor {
+                push_anc(&mf.origin_id, anc)?;
+            }
+        }
+    }
+    for mc in &snap.candidates {
+        referenced_origins.insert(mc.origin_id.clone());
+        if let Some(anc) = &mc.anchor {
+            push_anc(&mc.origin_id, anc)?;
+        }
+    }
+    for ma in &snap.aliases {
+        referenced_origins.insert(ma.origin_id.clone());
+        if let Some(anc) = &ma.anchor {
+            push_anc(&ma.origin_id, anc)?;
+        }
+    }
+    for mc in &snap.completes {
+        referenced_origins.insert(mc.origin_id.clone());
+        if let Some(anc) = &mc.anchor {
+            push_anc(&mc.origin_id, anc)?;
+        }
+    }
+    for orig_id in &referenced_origins {
+        if let Some(orig) = bundle.archmap.origins.get(orig_id)
+            && let Some(anc) = &orig.anchor
+        {
+            push_anc(orig_id, anc)?;
         }
     }
     Ok(out)

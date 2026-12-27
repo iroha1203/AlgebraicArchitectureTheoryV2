@@ -973,6 +973,22 @@ fn build_ingest_outcome(
     if let Some(loop_st) = parsed_log.lasso_loop_start {
         cert.insert("lasso_loop_start".to_owned(), WireJson::Nat(loop_st));
     }
+    if let Some(raw_back_act) = &parsed_log.lasso_back_action {
+        let first_tok = raw_back_act
+            .split_whitespace()
+            .next()
+            .unwrap_or(raw_back_act);
+        let resolved_act = mapping
+            .action_to_op
+            .get(first_tok)
+            .cloned()
+            .unwrap_or_else(|| first_tok.to_owned());
+        cert.insert("lasso_back_action".to_owned(), WireJson::Str(resolved_act));
+        cert.insert(
+            "lasso_back_tla_action".to_owned(),
+            WireJson::Str(first_tok.to_owned()),
+        );
+    }
     if parsed_log.lasso_stuttering {
         cert.insert("lasso_stuttering".to_owned(), WireJson::Bool(true));
     }

@@ -414,6 +414,7 @@ pub(crate) fn build_affine_visibility_task(args: AffineVisArgs<'_>) -> IrResult<
             pub_matrix: pub_mat,
         });
 
+        let mut seen_labels: BTreeSet<String> = BTreeSet::new();
         for (oi, (cost_opt, opt_expr)) in opt_clauses.into_iter().enumerate() {
             let opt_mat = match lower_expose_exprs_matrix_ctx(LowerExposeArgs {
                 ir,
@@ -451,8 +452,15 @@ pub(crate) fn build_affine_visibility_task(args: AffineVisArgs<'_>) -> IrResult<
                     return Ok(AffineVisBuild::ResourceLimitExceeded(info, msg));
                 }
             };
+            let expr_label = archsig_ir::format_typed_expr(opt_expr);
+            let base_id = format!("{}::{expr_label}", ex.qname);
+            let cand_id = if seen_labels.insert(base_id.clone()) {
+                base_id
+            } else {
+                format!("{base_id}#{oi}")
+            };
             candidates.push(VisibilityAffineCandidateSpec {
-                id: format!("{}::opt_{oi}", ex.qname),
+                id: cand_id,
                 cost: cost_opt,
                 origin: prov.clone(),
                 kind: VisibilityAffineCandidateKind::Local {

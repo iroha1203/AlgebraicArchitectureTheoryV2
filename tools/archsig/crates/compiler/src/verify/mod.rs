@@ -355,6 +355,16 @@ fn compile_and_run_verify_with_jobs_inner(
             preloaded_realization = Some((href.handle.clone(), mr));
             None
         } else {
+            let extracted = archsig_ir::extract_handle_assignments(&loaded, &href)?;
+            if !extracted.has_assignments_field || extracted.candidate_kind == "pareto_point" {
+                return Err(IrError::invalid(
+                    "empty_candidate",
+                    format!(
+                        "handle `{raw_href}` (kind `{}`) has no concrete field assignments to verify; synthesize concrete assignments first (e.g. via `archsig solve --from {raw_href}` or `archsig solve --change ...`)",
+                        extracted.candidate_kind
+                    ),
+                ));
+            }
             Some(extract_overlay_from_handle(&loaded, &href)?)
         }
     } else {

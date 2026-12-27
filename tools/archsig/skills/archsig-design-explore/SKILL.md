@@ -51,14 +51,18 @@ Pick the command chain matching the user's design question (never select interna
   ```sh
   "$cli" solve --workspace "$ws/archsig.workspace" --from <prev_handle> [--allow-scope <SLOTS> | --freeze <SLOTS> | --change <Law.chg>] [--req-dir k=v]...
   ```
-- **Minimal change scope / cost Pareto frontier**:
+- **Minimal change scope / cost Pareto frontier** (`scope` minimizes modified slot count `|scope|`; `cost` minimizes weighted `allow ... cost C`; works on linear equalities, `Q` linear inequalities, and discrete/finite domains, and constant-folds `fix`ed nonlinear invariants):
   ```sh
+  "$cli" solve --workspace "$ws/archsig.workspace" --change <Law.chg> --snapshot <snap> --optimize scope
+  "$cli" solve --workspace "$ws/archsig.workspace" --change <Law.chg> --snapshot <snap> --optimize cost
   "$cli" solve --workspace "$ws/archsig.workspace" --change <Law.chg> --snapshot <snap> --optimize scope,cost
+  # Materialize a concrete patch from Pareto point #0 before running `verify --on` (never pass a `pareto_point` handle directly to `verify --on`):
+  "$cli" solve --workspace "$ws/archsig.workspace" --from <pareto_handle>#0
   ```
-- **Future-requirement resilience & alternative law comparison** (`--future-req` takes a qualified `invariant` name with an extra scalar parameter):
+- **Future-requirement resilience & alternative law comparison** (`--future-req` is repeatable, accepts cross-module `RoadmapMod.future_invariant`, and supports `--rational-relax` for `Z` schemas):
   ```sh
   "$cli" solve --workspace "$ws/archsig.workspace" --change <Law.chg> --snapshot <snap> \
-    --future-req <Law.future_invariant> [--req-dir k=v] [--compare-law <AltLaw>]
+    --future-req <Law.future_invariant> [--future-req <RoadmapMod.req2>] [--req-dir k=v] [--compare-law <AltLaw>] [--rational-relax]
   ```
 - **Diagnose infeasibility or why a specific proposal fails**:
   ```sh

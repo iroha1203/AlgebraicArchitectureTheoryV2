@@ -2272,7 +2272,7 @@ fn find_min_cost_separating_addition(
         .collect();
     sorted_pool.sort_by(|a, b| a.cost.cmp(&b.cost).then_with(|| a.name.cmp(&b.name)));
 
-    for extra in sorted_pool {
+    for extra in &sorted_pool {
         ctx.control
             .checkpoint(Checkpoint::FiniteIteration)
             .map_err(|s| {
@@ -2296,6 +2296,58 @@ fn find_min_cost_separating_addition(
         };
         if tmp_missing.is_empty() && matches!(outcome, FiberCheckOutcome::Separated) {
             return Ok(Some((extra.name.clone(), extra.cost.clone())));
+        }
+    }
+
+    // 1 フィールドで分離不能な 2 変数結合不変条件等に対し、最小コストの 2 フィールド組を探索する。
+    let pair_limit = ctx.ir.limits.max_enum_points.min(256);
+    let mut pairs: Vec<(usize, usize, IrRat)> = Vec::new();
+    for i in 0..sorted_pool.len() {
+        for j in (i + 1)..sorted_pool.len() {
+            if pairs.len() >= pair_limit {
+                break;
+            }
+            let sum_cost =
+                crate::plan_obs::goal::add_ir_rat(&sorted_pool[i].cost, &sorted_pool[j].cost);
+            pairs.push((i, j, sum_cost));
+        }
+        if pairs.len() >= pair_limit {
+            break;
+        }
+    }
+    pairs.sort_by(|a, b| {
+        a.2.cmp(&b.2)
+            .then_with(|| sorted_pool[a.0].name.cmp(&sorted_pool[b.0].name))
+            .then_with(|| sorted_pool[a.1].name.cmp(&sorted_pool[b.1].name))
+    });
+    for (i, j, sum_cost) in pairs {
+        ctx.control
+            .checkpoint(Checkpoint::FiniteIteration)
+            .map_err(|s| {
+                archsig_eval::EvalError::interrupted(s, "coverage pair recommendation search")
+            })?;
+        let mut combined: Vec<&GoalCondition<'_>> = active.to_vec();
+        combined.push(sorted_pool[i]);
+        combined.push(sorted_pool[j]);
+        let mut tmp_missing = BTreeSet::new();
+        let outcome = match find_unseparated_pair(
+            ctx,
+            snap_id,
+            snap,
+            group_a,
+            group_b,
+            &combined,
+            &mut tmp_missing,
+        ) {
+            Ok(v) => v,
+            Err(e) if !is_hard_eval_error(&e) => continue,
+            Err(e) => return Err(e),
+        };
+        if tmp_missing.is_empty() && matches!(outcome, FiberCheckOutcome::Separated) {
+            return Ok(Some((
+                format!("{}, {}", sorted_pool[i].name, sorted_pool[j].name),
+                sum_cost,
+            )));
         }
     }
     Ok(None)

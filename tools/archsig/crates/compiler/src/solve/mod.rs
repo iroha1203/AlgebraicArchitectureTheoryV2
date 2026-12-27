@@ -81,8 +81,10 @@ pub enum SolveMode {
     },
     FutureReq {
         target: String,
+        extra_targets: Vec<String>,
         req_dirs: BTreeMap<String, String>,
         compare_laws: Vec<String>,
+        rational_relax: bool,
     },
     WhyNot {
         assignments: Vec<WhyNotAssignment>,
@@ -114,6 +116,7 @@ pub struct SolveRequestInput {
     pub diagnose: bool,
     pub optimize: Vec<String>,
     pub future_req: Option<String>,
+    pub extra_future_reqs: Vec<String>,
     pub req_dirs: BTreeMap<String, String>,
     pub compare_laws: Vec<String>,
     pub rational_relax: bool,
@@ -192,14 +195,11 @@ impl TryFrom<SolveRequestInput> for SolveRequest {
         if (input.future_req.is_some()
             || !input.req_dirs.is_empty()
             || !input.compare_laws.is_empty())
-            && (input.diagnose
-                || !input.optimize.is_empty()
-                || input.rational_relax
-                || input.max_candidates.is_some())
+            && (input.diagnose || !input.optimize.is_empty() || input.max_candidates.is_some())
         {
             return Err(IrError::usage(
                 "conflicting_flags",
-                "cannot combine `--future-req` / `--req-dir` / `--compare-law` with `--diagnose`, `--optimize`, `--rational-relax`, or `--max-candidates`",
+                "cannot combine `--future-req` / `--req-dir` / `--compare-law` with `--diagnose`, `--optimize`, or `--max-candidates`",
             ));
         }
         if !input.optimize.is_empty() && input.rational_relax {
@@ -224,16 +224,20 @@ impl TryFrom<SolveRequestInput> for SolveRequest {
         } else if let Some(target) = input.future_req {
             SolveMode::FutureReq {
                 target,
+                extra_targets: input.extra_future_reqs,
                 req_dirs: input.req_dirs,
                 compare_laws: input.compare_laws,
+                rational_relax: input.rational_relax,
             }
         } else if input.from_handle.is_some()
             && (!input.req_dirs.is_empty() || !input.compare_laws.is_empty())
         {
             SolveMode::FutureReq {
                 target: String::new(),
+                extra_targets: Vec::new(),
                 req_dirs: input.req_dirs,
                 compare_laws: input.compare_laws,
+                rational_relax: input.rational_relax,
             }
         } else if !input.optimize.is_empty() {
             SolveMode::Optimize {
@@ -282,6 +286,7 @@ impl SolveRequest {
             diagnose,
             optimize,
             future_req,
+            extra_future_reqs,
             req_dirs,
             compare_laws,
             rational_relax,
@@ -296,6 +301,7 @@ impl SolveRequest {
                 *diagnose,
                 &[][..],
                 None,
+                &[][..],
                 None,
                 &[][..],
                 *rational_relax,
@@ -309,6 +315,7 @@ impl SolveRequest {
                 false,
                 axes.as_slice(),
                 None,
+                &[][..],
                 None,
                 &[][..],
                 false,
@@ -317,15 +324,18 @@ impl SolveRequest {
             ),
             SolveMode::FutureReq {
                 target,
+                extra_targets,
                 req_dirs,
                 compare_laws,
+                rational_relax,
             } => (
                 false,
                 &[][..],
                 Some(target.as_str()),
+                extra_targets.as_slice(),
                 Some(req_dirs),
                 compare_laws.as_slice(),
-                false,
+                *rational_relax,
                 None,
                 &[][..],
             ),
@@ -333,6 +343,7 @@ impl SolveRequest {
                 false,
                 &[][..],
                 None,
+                &[][..],
                 None,
                 &[][..],
                 false,
@@ -365,6 +376,20 @@ impl SolveRequest {
                 "future_req",
                 future_req.map_or(WireJson::Null, |v| WireJson::Str(v.to_owned())),
             ),
+        ];
+        if !extra_future_reqs.is_empty() {
+            pairs.push((
+                "extra_future_reqs",
+                WireJson::Arr(
+                    extra_future_reqs
+                        .iter()
+                        .cloned()
+                        .map(WireJson::Str)
+                        .collect(),
+                ),
+            ));
+        }
+        pairs.extend([
             (
                 "req_dirs",
                 WireJson::Obj(
@@ -384,7 +409,7 @@ impl SolveRequest {
                 "max_candidates",
                 max_candidates.map_or(WireJson::Null, |n| WireJson::Nat(n as u64)),
             ),
-        ];
+        ]);
         if let Some(lm) = &self.law_module {
             pairs.push(("law_module", WireJson::Str(lm.clone())));
         }
@@ -516,7 +541,6 @@ pub(crate) fn compile_and_run_solve_no_reuse(
     ctx: &CompileCtx<'_>,
     req: &SolveRequest,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
-    validate_solve_flags(req)?;
     let mut eff_req = req.clone();
     if let Some(lm) = eff_req.law_module.clone() {
         crate::shigure_bridge::validate_law_module_exists(ctx.ir, &lm)?;

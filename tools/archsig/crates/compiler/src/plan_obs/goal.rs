@@ -575,7 +575,7 @@ pub(crate) fn build_candidate_goal_states(
                     }
                 }
             }
-            let rep_out = solve_finite_repair_with_options(
+            let rep_status = match solve_finite_repair_with_options(
                 ctx.ir,
                 &ch.qname,
                 Some(snap_id),
@@ -588,9 +588,21 @@ pub(crate) fn build_candidate_goal_states(
                     require_complete: true,
                 },
                 Some(ctx.control),
-            )
-            .map_err(GoalEvalStop::Eval)?;
-            match rep_out.status {
+            ) {
+                Ok(rep_out) => rep_out.status,
+                Err(EvalError::Undetermined {
+                    code: UndeterminedCode::FiniteEnumerationOutOfScope,
+                    detail,
+                    ..
+                }) => FiniteRepairStatus::Undetermined {
+                    code: UndeterminedCode::FiniteEnumerationOutOfScope,
+                    limit_info: None,
+                    detail,
+                    missing_slots: BTreeSet::new(),
+                },
+                Err(e) => return Err(GoalEvalStop::Eval(e)),
+            };
+            match rep_status {
                 FiniteRepairStatus::Established { solutions, .. } => {
                     for sol in solutions {
                         let key = repair_solution_key(&sol, relative_repair_keys);
@@ -598,6 +610,87 @@ pub(crate) fn build_candidate_goal_states(
                     }
                 }
                 FiniteRepairStatus::Refuted { .. } => {}
+                FiniteRepairStatus::Undetermined {
+                    code: UndeterminedCode::FiniteEnumerationOutOfScope,
+                    ..
+                } => {
+                    let synth_ir = cand.overlay.as_ref().map(|ov| {
+                        crate::plan_obs::hankel_handle::apply_overlay_to_ir(ctx.ir, snap_id, ov)
+                    });
+                    let mut sub_ctx = *ctx;
+                    if let Some(ref sir) = synth_ir {
+                        sub_ctx.ir = sir;
+                    }
+                    sub_ctx.state_dir = None;
+                    sub_ctx.no_cache = true;
+                    let sub_req = crate::solve::SolveRequest {
+                        change: ch.qname.clone(),
+                        from_handle: None,
+                        on_handle: None,
+                        allow_scope: None,
+                        freeze_slots: Vec::new(),
+                        snapshot: Some(snap_id.to_owned()),
+                        law_module: law_module.map(str::to_owned),
+                        targets: target_qnames.clone(),
+                        bindings: bindings.clone(),
+                        mode: crate::solve::SolveMode::default(),
+                    };
+                    let (env, _ev) = crate::solve::compile_and_run_solve(&sub_ctx, &sub_req)
+                        .map_err(|e| GoalEvalStop::Undetermined {
+                            code: UndeterminedCode::FiniteEnumerationOutOfScope,
+                            detail: e.message,
+                            missing_slots: BTreeSet::new(),
+                            limit_info: None,
+                        })?;
+                    match env.verdict {
+                        archsig_ir::Verdict::Established => {
+                            for c_entry in &env.candidates {
+                                if let WireJson::Obj(m) = &c_entry.payload
+                                    && let Some(WireJson::Arr(assigns)) = m.get("assignments")
+                                {
+                                    let mut updates = BTreeMap::new();
+                                    for item in assigns {
+                                        if let WireJson::Obj(am) = item
+                                            && let (
+                                                Some(WireJson::Str(s)),
+                                                Some(WireJson::Str(f)),
+                                                Some(val_w),
+                                            ) = (
+                                                am.get("subject"),
+                                                am.get("field"),
+                                                am.get("value"),
+                                            )
+                                            && let Ok(Some(iv)) =
+                                                archsig_ir::overlay::decode_wire_opt_ir_value(val_w)
+                                        {
+                                            updates.insert((s.clone(), f.clone()), iv);
+                                        }
+                                    }
+                                    let changed_scope: BTreeSet<(String, String)> =
+                                        updates.keys().cloned().collect();
+                                    let sol = crate::solve::finite_repair::FiniteRepairSolution {
+                                        snapshot_id: snap_id.to_owned(),
+                                        assignments: updates,
+                                        changed_scope,
+                                        total_cost: archsig_ir::IrRat::from_i64(0),
+                                        reevaluation_verified: true,
+                                    };
+                                    let key = repair_solution_key(&sol, relative_repair_keys);
+                                    valid_repairs.entry(key).or_insert(sol);
+                                }
+                            }
+                        }
+                        archsig_ir::Verdict::Refuted => {}
+                        _ => {
+                            return Err(GoalEvalStop::Undetermined {
+                                code: UndeterminedCode::FiniteEnumerationOutOfScope,
+                                detail: env.summary,
+                                missing_slots: BTreeSet::new(),
+                                limit_info: None,
+                            });
+                        }
+                    }
+                }
                 FiniteRepairStatus::Undetermined {
                     code,
                     limit_info,
@@ -1038,10 +1131,35 @@ pub(crate) fn evaluate_conditions_for_goal(
     }
 
     if conditions.len() >= 2 && missing_slots.is_empty() {
+        let covered_slots: BTreeSet<(&str, &str)> = conditions
+            .iter()
+            .filter_map(|c| match &c.kind {
+                GoalConditionKind::Slot {
+                    subject_id,
+                    field_name,
+                } => Some((subject_id.as_str(), field_name.as_str())),
+                _ => None,
+            })
+            .collect();
         let mut combined_cost = IrRat::from_i64(0);
         let mut names = Vec::with_capacity(conditions.len());
         for c in conditions {
-            combined_cost = add_ir_rat(&combined_cost, &c.cost);
+            let redundant_view = match &c.kind {
+                GoalConditionKind::View {
+                    view,
+                    fixed_subject: Some(sid),
+                } => {
+                    !view.support_fields.is_empty()
+                        && view
+                            .support_fields
+                            .iter()
+                            .all(|(_, f)| covered_slots.contains(&(sid.as_str(), f.as_str())))
+                }
+                _ => false,
+            };
+            if !redundant_view {
+                combined_cost = add_ir_rat(&combined_cost, &c.cost);
+            }
             names.push(c.name.as_str());
         }
         let mut buckets: BTreeMap<String, Vec<usize>> = BTreeMap::new();

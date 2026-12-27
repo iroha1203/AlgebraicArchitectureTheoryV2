@@ -1682,6 +1682,8 @@ fn request_modes_preserve_canonical_args_and_reject_conflicting_solve_flags() {
         change: "Law.c".to_owned(),
         mode: SolveMode::FutureReq {
             target: "Law.inv".to_owned(),
+            extra_targets: Vec::new(),
+            rational_relax: false,
             req_dirs,
             compare_laws: vec!["Law2".to_owned()],
         },

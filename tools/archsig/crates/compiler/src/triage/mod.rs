@@ -47,6 +47,7 @@ use std::collections::{BTreeMap, BTreeSet};
 #[derive(Clone, Debug, Default)]
 pub struct TriageRequest {
     pub snapshot: Option<String>,
+    pub law_module: Option<String>,
     pub targets: Vec<String>,
     pub aliases: bool,
     pub correspondence: Option<String>,
@@ -58,6 +59,12 @@ impl TriageRequest {
     pub fn canonical_args(&self, snap_id: &str) -> String {
         WireJson::obj([
             ("snapshot", WireJson::Str(snap_id.to_owned())),
+            (
+                "law_module",
+                self.law_module
+                    .as_ref()
+                    .map_or(WireJson::Null, |m| WireJson::Str(m.clone())),
+            ),
             (
                 "targets",
                 WireJson::Arr(self.targets.iter().cloned().map(WireJson::Str).collect()),
@@ -712,6 +719,30 @@ fn run_triage_multisource(
     if let Some(detail) = &outcome.multisource() {
         certificates.insert("multisource".to_owned(), detail.to_json());
         for (i, conflict) in detail.minimal_conflict_sets.iter().enumerate() {
+            if conflict.is_empty() {
+                findings.push(Finding {
+                    id: format!("triage.baseline_violation.{i}"),
+                    kind: FindingKind::Conflict,
+                    severity: Severity::Blocking,
+                    code: FindingCode::Domain(archsig_ir::DomainFindingCode::MultisourceConflict),
+                    title: "baseline subject violates required invariant(s) independent of candidate sources".to_owned(),
+                    detail: WireJson::obj([
+                        ("kind", WireJson::Str("baseline_violation".to_owned())),
+                        (
+                            "detail",
+                            WireJson::Str(
+                                "baseline subject violates required invariant(s) independent of candidate sources"
+                                    .to_owned(),
+                            ),
+                        ),
+                        ("sources", WireJson::Arr(Vec::new())),
+                    ]),
+                    locations: provenance_to_location(&snap.provenance)
+                        .into_iter()
+                        .collect(),
+                });
+                continue;
+            }
             let locs = conflict
                 .iter()
                 .filter_map(|sid| source_locs.get(sid).cloned())
@@ -931,10 +962,24 @@ fn collect_triage_invariants<'a>(
     ir: &'a UnifiedIr,
     req: &TriageRequest,
 ) -> IrResult<Vec<&'a IrInvariant>> {
+    if let Some(lm) = req.law_module.as_deref() {
+        crate::shigure_bridge::validate_law_module_exists(ir, lm)?;
+    }
     if !req.targets.is_empty() {
         let mut out = Vec::with_capacity(req.targets.len());
         for t in &req.targets {
             let (_, inv) = resolve_named_decl(&ir.constraint_system.invariants, t, "target")?;
+            if let Some(lm) = req.law_module.as_deref()
+                && inv.module != lm
+            {
+                return Err(archsig_ir::IrError::usage(
+                    "target_law_module_mismatch",
+                    format!(
+                        "`--target {t}` belongs to law module `{}`, not `--law-module {lm}`",
+                        inv.module
+                    ),
+                ));
+            }
             out.push(inv);
         }
         return Ok(out);
@@ -943,6 +988,9 @@ fn collect_triage_invariants<'a>(
         .constraint_system
         .invariants
         .values()
-        .filter(|inv| inv.role == InvariantRole::Required)
+        .filter(|inv| {
+            inv.role == InvariantRole::Required
+                && req.law_module.as_deref().is_none_or(|lm| inv.module == lm)
+        })
         .collect())
 }

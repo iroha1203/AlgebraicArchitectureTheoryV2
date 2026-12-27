@@ -203,15 +203,17 @@ pub(super) fn resolve_invariant_in_mod<'a>(
     archsig_eval::resolve_invariant(ir, &cand).map_err(crate::shigure_bridge::eval_err_to_ir)
 }
 
-/// `solve --from <handle>` エントリポイント。
+/// `solve --from <handle>[#<idx>]` エントリポイント。
 pub(crate) fn run_solve_from_handle(
     ctx: &CompileCtx<'_>,
     req: &SolveRequest,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
-    let handle = req
+    let raw_handle = req
         .from_handle
         .as_deref()
         .ok_or_else(|| IrError::usage("missing_from_handle", "`--from` requires a handle"))?;
+    let href = archsig_ir::HandleRef::parse(raw_handle)?;
+    let handle = href.handle.as_str();
 
     let state_dir = ctx.state_dir.ok_or_else(|| {
         IrError::usage(
@@ -225,7 +227,7 @@ pub(crate) fn run_solve_from_handle(
         return Err(IrError::usage(
             "invalid_from_handle",
             format!(
-                "`solve --from {handle}` requires a `solve` handle, found `{}`",
+                "`solve --from {raw_handle}` requires a `solve` handle, found `{}`",
                 stored.envelope.command
             ),
         ));
@@ -249,6 +251,125 @@ pub(crate) fn run_solve_from_handle(
         return future_req::reuse_future_req_movable_image(ctx, req, handle, reuse_w, freq_w);
     }
 
+    // 3. `solve --optimize` の Pareto 最適スコープ (`certificates["pareto_scopes"]`) からの具体パッチ合成
+    if let Some(ps_w) = source_ev.certificates.get("pareto_scopes")
+        && let Ok(ps_obj) = ps_w.as_obj("pareto_scopes")
+    {
+        let idx = href.candidate_index.unwrap_or(0);
+        let cand = stored
+            .envelope
+            .candidates
+            .iter()
+            .find(|c| c.index == idx)
+            .ok_or_else(|| {
+                IrError::invalid(
+                    "out_of_range_candidate",
+                    format!(
+                        "candidate index #{idx} out of range for handle `{handle}` (count {})",
+                        stored.envelope.candidates.len()
+                    ),
+                )
+            })?;
+        let scope_id = match &cand.payload {
+            WireJson::Obj(m) => m
+                .get("scope_id")
+                .and_then(|v| v.as_str("scope_id").ok())
+                .map(str::to_owned),
+            _ => None,
+        };
+        let src_snap = ps_obj
+            .get("snapshot")
+            .and_then(|v| v.as_str("snapshot").ok())
+            .map(str::to_owned);
+        let src_change = ps_obj
+            .get("change")
+            .and_then(|v| v.as_str("change").ok())
+            .map(str::to_owned);
+        let eff_change = if !req.change.is_empty() {
+            req.change.clone()
+        } else if let Some(c) = src_change {
+            c
+        } else {
+            return Err(IrError::usage(
+                "missing_change",
+                "`solve --from <pareto_handle>` could not determine target `--change`",
+            ));
+        };
+        let eff_snap = req.snapshot.clone().or(src_snap);
+
+        let allowed_slots: std::collections::BTreeSet<String> =
+            if let Some(explicit) = &req.allow_scope {
+                explicit.iter().cloned().collect()
+            } else if let Some(sid) = scope_id.as_deref()
+                && let Some(WireJson::Obj(scopes_map)) = ps_obj.get("scopes")
+                && let Some(WireJson::Arr(arr)) = scopes_map.get(sid)
+            {
+                arr.iter()
+                    .filter_map(|v| v.as_str("scope_slot").ok().map(str::to_owned))
+                    .collect()
+            } else {
+                return Err(IrError::invalid(
+                    "invalid_pareto_scope",
+                    format!(
+                        "pareto candidate `{raw_handle}` does not map to a concrete scope slot set"
+                    ),
+                ));
+            };
+
+        let ch = resolve_change_in_mod(ctx.ir, &eff_change, req.law_module.as_deref())?;
+        let resolved_snap = archsig_eval::resolve_target_snapshot(ctx.ir, eff_snap.as_deref())
+            .map_err(crate::shigure_bridge::eval_err_to_ir)?;
+        let snap = &ctx.ir.object_model.snapshots[&resolved_snap];
+
+        let mut freeze_slots = req.freeze_slots.clone();
+        for (subj_id, subj) in &snap.subjects {
+            for rule in &ch.allows {
+                if crate::inv_support::entity_matches_qname(&subj.type_qname, &rule.type_field.0) {
+                    let slot_key = format!("{subj_id}.{}", rule.type_field.1);
+                    if !allowed_slots.contains(&slot_key) && !freeze_slots.contains(&slot_key) {
+                        freeze_slots.push(slot_key);
+                    }
+                }
+            }
+        }
+        let saved_targets: Vec<String> = ps_obj
+            .get("targets")
+            .and_then(|v| match v {
+                WireJson::Arr(arr) => Some(
+                    arr.iter()
+                        .filter_map(|x| x.as_str("target").ok().map(str::to_owned))
+                        .collect(),
+                ),
+                _ => None,
+            })
+            .unwrap_or_default();
+        let mut req_targets_sorted = req.targets.clone();
+        req_targets_sorted.sort();
+        let mut saved_targets_sorted = saved_targets;
+        saved_targets_sorted.sort();
+        if req_targets_sorted != saved_targets_sorted {
+            return handle_precondition_mismatch(
+                ctx,
+                req,
+                handle,
+                "targets_mismatch",
+                format!(
+                    "pareto scope handle `{handle}` was computed for targets {:?}, which differs from requested targets {:?}",
+                    saved_targets_sorted, req_targets_sorted
+                ),
+            );
+        }
+
+        let mut synth_req = req.clone();
+        synth_req.change = eff_change;
+        synth_req.snapshot = Some(resolved_snap);
+        synth_req.from_handle = None;
+        synth_req.allow_scope = None;
+        synth_req.freeze_slots = freeze_slots;
+        synth_req.mode = crate::solve::SolveMode::default();
+        return crate::solve::compile_and_run_solve_no_reuse(ctx, &synth_req);
+    }
+
     // 再利用可能構造を含まない `solve` ハンドル: 暗黙流用せずフォールバックまたは fail-closed
     handle_precondition_mismatch(
         ctx,
@@ -256,7 +377,7 @@ pub(crate) fn run_solve_from_handle(
         handle,
         "handle_not_reusable",
         format!(
-            "handle `{handle}` does not contain a reusable Ariadne impossibility certificate or future-req movable-direction image"
+            "handle `{handle}` does not contain a reusable Ariadne impossibility certificate, future-req movable-direction image, or Pareto scope certificate"
         ),
     )
 }

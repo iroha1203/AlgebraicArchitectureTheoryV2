@@ -256,12 +256,12 @@ archmap R1F34Map using R1F34Sch {
     subject p1: Pair { x = 0; y = 1; }
   }
 
-  // Condition 1 失敗 (rank=1 < state_dim=2) のトレース：2N-1=3 以内で Refuted
+  // Z 上の SNF 非単模障害（H=[[2,4],[4,6]], det=-4, snf=[2,2]）により Refuted になるトレース
   trace tr_cond1_fail on Pair observing Z by o {
-    [ ] => 1;
-    [ step_x(1) ] => 1;
-    [ step_x(1), step_x(1) ] => 1;
-    [ step_x(1), step_x(1), step_x(1) ] => 1;
+    [ ] => 2;
+    [ step_x(1) ] => 4;
+    [ step_x(1), step_x(1) ] => 6;
+    [ step_x(1), step_x(1), step_x(1) ] => 8;
   }
 
   // s_init2 (x=0, y=1) + step_x (x'=x+y, y'=x) + expose only_x と完全一致する単模 Z 2 次元最小実現 (det([[0,1],[1,1]]) = -1)
