@@ -1416,11 +1416,10 @@ fn verify_mapping_digests(
     }
 
     // 2. minimal_realization 経路のダイジェスト照合
-    if let Some(handle_id) = mapping
-        .assumptions
-        .iter()
-        .find_map(|a| a.strip_prefix("minimal_realization_handle:"))
-    {
+    if let Some(handle_id) = mapping.assumptions.iter().find_map(|a| {
+        a.strip_prefix("minimal_realization_handle:")
+            .map(|rest| rest.split_once(":trace=").map_or(rest, |(h, _)| h))
+    }) {
         let expected_archmap = sha256_digest(handle_id.as_bytes());
         if expected_archmap != mapping.digests.archmap_model_digest {
             return Err(IrError::invalid(
@@ -1430,19 +1429,38 @@ fn verify_mapping_digests(
                 ),
             ));
         }
-        if let Some(sd) = state_dir
-            && let Ok(ev) = archsig_ir::store::load_evidence(sd, handle_id)
-            && let Some(mr_wire) = ev.certificates.get("minimal_realization")
-        {
-            let actual_law = sha256_digest(mr_wire.canonical().as_bytes());
-            if actual_law != mapping.digests.law_model_digest {
-                return Err(IrError::invalid(
-                    "mapping_digest_mismatch",
-                    format!(
-                        "tla-mapping `digests.law_model_digest` does not match minimal realization certificate `{handle_id}`"
-                    ),
-                ));
-            }
+        let Some(sd) = state_dir else {
+            return Err(IrError::invalid(
+                "mapping_digest_mismatch",
+                format!(
+                    "cannot verify `digests.law_model_digest` for minimal realization handle `{handle_id}` without workspace state directory"
+                ),
+            ));
+        };
+        let ev = archsig_ir::store::load_evidence(sd, handle_id).map_err(|_| {
+            IrError::invalid(
+                "mapping_digest_mismatch",
+                format!(
+                    "cannot load evidence for minimal realization handle `{handle_id}` to verify `digests.law_model_digest`"
+                ),
+            )
+        })?;
+        let Some(mr_wire) = ev.certificates.get("minimal_realization") else {
+            return Err(IrError::invalid(
+                "mapping_digest_mismatch",
+                format!(
+                    "evidence for handle `{handle_id}` is missing `minimal_realization` certificate"
+                ),
+            ));
+        };
+        let actual_law = sha256_digest(mr_wire.canonical().as_bytes());
+        if actual_law != mapping.digests.law_model_digest {
+            return Err(IrError::invalid(
+                "mapping_digest_mismatch",
+                format!(
+                    "tla-mapping `digests.law_model_digest` does not match minimal realization certificate `{handle_id}`"
+                ),
+            ));
         }
         return Ok(());
     }

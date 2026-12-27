@@ -891,6 +891,90 @@ archmap MLinSys using LinSys {
         .expect("missing uniform_word_length_membership on standard verify --all-words")
         .as_obj("mem_aw")?;
     assert_eq!(mem_aw["theorem"].as_str("thm")?, "SHIGURE_Thm_24.3_24.4");
+
+    // 9. minimal_realization 経路の `tla export --on` -> `tla ingest` 正常系＆ダイジェスト改ざん fail-closed (exit 65)
+    let (ch3, outh3, errh3) = cli(
+        &ws,
+        &["plan-obs", "--from-trace", "t_good", "--max-state-dim", "1"],
+    );
+    assert_eq!(ch3, 0, "stderr={errh3}, stdout={outh3}");
+    let h_mr_ing = require_handle(&parse_env(&outh3)?);
+    let (cr3, outr3, errr3) = cli(
+        &ws,
+        &[
+            "record",
+            "--on",
+            &h_mr_ing,
+            "--snapshot",
+            "realization_t_good",
+            "--origin",
+            "orig_real_t_good",
+        ],
+    );
+    assert_eq!(
+        cr3, 0,
+        "materialize realization_t_good failed: stderr={errr3}, stdout={outr3}"
+    );
+    let log_path = tla_out.join("tlc.log");
+    std::fs::write(
+        &log_path,
+        "TLC2 Version 2.18\nParsing file /tmp/LLinSys_t_good.tla\nModel checking completed. No error has been found.\n4 states generated, 2 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 2.\n",
+    )?;
+    let mapping_path = tla_out.join("tla-mapping.json");
+    let orig_mapping = std::fs::read_to_string(&mapping_path)?;
+    let fake_digest = format!("sha256:{}", "0".repeat(64));
+    for key in ["archmap_model_digest", "law_model_digest"] {
+        let key_pat = format!("\"{key}\"");
+        let kpos = orig_mapping.find(&key_pat).unwrap() + key_pat.len();
+        let vstart = orig_mapping[kpos..].find("\"sha256:").unwrap() + kpos + 1;
+        let vend = orig_mapping[vstart..].find('"').unwrap() + vstart;
+        let mut tampered = orig_mapping.clone();
+        tampered.replace_range(vstart..vend, &fake_digest);
+        std::fs::write(&mapping_path, &tampered)?;
+        let (c_bad, out_bad, _) = cli(
+            &ws,
+            &[
+                "tla",
+                "ingest",
+                "--mapping",
+                mapping_path.to_str().unwrap(),
+                "--tlc-log",
+                log_path.to_str().unwrap(),
+                "--map",
+                "maps/m.archmap",
+                "--snapshot",
+                "tla_mr_bad",
+            ],
+        );
+        assert_eq!(
+            c_bad, 65,
+            "tampered {key} on minimal_realization mapping must fail closed: {out_bad}"
+        );
+        assert!(
+            out_bad.contains("mapping_digest_mismatch"),
+            "expected mapping_digest_mismatch for {key}, got: {out_bad}"
+        );
+    }
+    std::fs::write(&mapping_path, &orig_mapping)?;
+    let (c_ing_ok, out_ing_ok, err_ing_ok) = cli(
+        &ws,
+        &[
+            "tla",
+            "ingest",
+            "--mapping",
+            mapping_path.to_str().unwrap(),
+            "--tlc-log",
+            log_path.to_str().unwrap(),
+            "--map",
+            "maps/m.archmap",
+            "--snapshot",
+            "tla_mr_ok",
+        ],
+    );
+    assert_eq!(
+        c_ing_ok, 0,
+        "valid minimal_realization tla ingest must succeed: stderr={err_ing_ok}, stdout={out_ing_ok}"
+    );
     assert!(mem_aw["closure_identity_count"].as_u64("cnt")? >= 1);
     assert!(mem_aw["all_identities_verified"].as_bool("av")?);
     Ok(())
