@@ -680,11 +680,10 @@ fn ir_value_to_value_expr(val: &IrValue, sp: Span) -> IrResult<ValueExpr> {
 }
 
 fn resolve_entity_type_ref_str(ir: &UnifiedIr, sort_name: &str) -> IrResult<String> {
-    if ir.object_model.entities.contains_key(sort_name) {
+    if ir.object_model.entities.contains_key(sort_name) || sort_name.contains('.') {
         return Ok(sort_name.to_owned());
     }
-    let short = sort_name.rsplit('.').next().unwrap_or(sort_name);
-    let suffix = format!(".{short}");
+    let suffix = format!(".{sort_name}");
     let matches: Vec<&String> = ir
         .object_model
         .entities

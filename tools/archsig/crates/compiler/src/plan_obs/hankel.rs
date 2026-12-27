@@ -566,28 +566,6 @@ pub(crate) fn run_plan_obs_hankel(
         certificates.insert("hankel_realization".to_owned(), hd.to_json());
         if let Some(synth) = &hd.synthesis {
             reeval_ok &= synth.reevaluation.matched;
-            if verdict == Verdict::Established
-                && reeval_ok
-                && synth.condition1_satisfied
-                && synth.condition2_satisfied
-                && synth.condition3_satisfied
-                && !synth.reconstructed_sorts.is_empty()
-            {
-                let max_word_len = built
-                    .spec
-                    .hankel_table
-                    .as_ref()
-                    .and_then(|tbl| tbl.iter().map(|e| e.path.len()).max())
-                    .unwrap_or(0);
-                let mr = crate::plan_obs::hankel_handle::build_persisted_minimal_realization(
-                    ctx.ir,
-                    trace_id,
-                    &coeff_domain,
-                    synth,
-                    max_word_len,
-                );
-                certificates.insert("minimal_realization".to_owned(), mr.to_wire_json());
-            }
             for sort_r in &synth.reconstructed_sorts {
                 candidates.push(CandidateEntry {
                     index: candidates.len(),
@@ -634,6 +612,29 @@ pub(crate) fn run_plan_obs_hankel(
                     locations: trace_locs.clone(),
                 });
             }
+        }
+        if let Some(synth) = &hd.synthesis
+            && verdict == Verdict::Established
+            && reeval_ok
+            && synth.condition1_satisfied
+            && synth.condition2_satisfied
+            && synth.condition3_satisfied
+            && !synth.reconstructed_sorts.is_empty()
+        {
+            let max_word_len = built
+                .spec
+                .hankel_table
+                .as_ref()
+                .and_then(|tbl| tbl.iter().map(|e| e.path.len()).max())
+                .unwrap_or(0);
+            let mr = crate::plan_obs::hankel_handle::build_persisted_minimal_realization(
+                ctx.ir,
+                trace_id,
+                &coeff_domain,
+                synth,
+                max_word_len,
+            );
+            certificates.insert("minimal_realization".to_owned(), mr.to_wire_json());
         }
     }
 

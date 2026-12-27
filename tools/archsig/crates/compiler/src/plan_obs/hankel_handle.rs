@@ -80,14 +80,7 @@ fn resolve_sort_state_var_names(
     state_dim: usize,
     domain: &CoeffDomain,
 ) -> Vec<String> {
-    let short = sort_name.rsplit('.').next().unwrap_or(sort_name);
-    let ent = ir.object_model.entities.get(sort_name).or_else(|| {
-        ir.object_model
-            .entities
-            .iter()
-            .find(|(k, _)| k.ends_with(&format!(".{short}")))
-            .map(|(_, v)| v)
-    });
+    let ent = resolve_ir_entity_qname(ir, sort_name).and_then(|q| ir.object_model.entities.get(&q));
     if let Some(e) = ent {
         let matching: Vec<String> = e
             .fields
@@ -190,13 +183,19 @@ pub(crate) fn build_overlay_from_minimal_realization(
                 ),
             ));
         }
-        let short = s.sort.rsplit('.').next().unwrap_or(&s.sort);
+        let Some(resolved_qname) = resolve_ir_entity_qname_checked(ir, &s.sort)? else {
+            return Err(IrError::invalid(
+                "realization_schema_mismatch",
+                format!(
+                    "minimal realization sort `{}` does not match any schema entity in IR",
+                    s.sort
+                ),
+            ));
+        };
         let matching_subjects: Vec<&str> = snap
             .subjects
             .iter()
-            .filter(|(_, su)| {
-                su.type_qname == s.sort || su.type_qname.ends_with(&format!(".{short}"))
-            })
+            .filter(|(_, su)| su.type_qname == resolved_qname)
             .map(|(sid, _)| sid.as_str())
             .collect();
         for sid in matching_subjects {
@@ -262,6 +261,119 @@ pub(crate) fn build_overlay_from_minimal_realization(
     Ok(ov)
 }
 
+/// 候補オーバーレイを対象スナップショットへ適用する前の fail-closed 整合性検査
+/// （主体存在・エンティティ型一致・対象フィールド存在・値型適合性）を `verify` / `solve` / `plan-obs` で共通実施する。
+pub(crate) fn validate_overlay_for_target_snapshot(
+    ir: &UnifiedIr,
+    snap_id: &str,
+    ov: &SnapshotOverlay,
+    handle_label: &str,
+) -> IrResult<()> {
+    let Some(target_snap) = ir.object_model.snapshots.get(snap_id) else {
+        return Err(IrError::usage(
+            "unknown_snapshot",
+            format!("snapshot `{snap_id}` not found"),
+        ));
+    };
+    let src_sid = ov.snapshot_id.as_deref();
+    let src_snap = src_sid.and_then(|s| ir.object_model.snapshots.get(s));
+    let cross_snap = src_sid.is_some_and(|s| s != snap_id);
+
+    for ((subj, field), entry) in ov.override_iter() {
+        let Some(target_subj) = target_snap.subjects.get(subj) else {
+            return Err(IrError::usage(
+                "snapshot_mismatch",
+                format!(
+                    "handle `{handle_label}` references subject `{subj}` which is absent from target snapshot `{snap_id}`"
+                ),
+            ));
+        };
+        if cross_snap
+            && let Some(ss) = src_snap
+            && let Some(src_subj) = ss.subjects.get(subj)
+            && src_subj.type_qname != target_subj.type_qname
+        {
+            return Err(IrError::usage(
+                "snapshot_mismatch",
+                format!(
+                    "handle `{handle_label}` subject `{subj}` has entity type `{}` in `{}`, which does not match `{}` in `{snap_id}`",
+                    src_subj.type_qname,
+                    src_sid.unwrap_or(""),
+                    target_subj.type_qname
+                ),
+            ));
+        }
+        let target_ty = target_subj
+            .fields
+            .get(field)
+            .map(|fs| match fs {
+                FieldState::Known { ty, .. } | FieldState::Missing { ty } => ty.clone(),
+            })
+            .or_else(|| {
+                ir.object_model
+                    .entities
+                    .get(&target_subj.type_qname)
+                    .and_then(|e| e.fields.iter().find(|f| f.name == *field))
+                    .map(|f| f.ty.clone())
+            });
+        let Some(target_ty) = target_ty else {
+            return Err(IrError::usage(
+                "snapshot_mismatch",
+                format!(
+                    "handle `{handle_label}` overrides `{subj}.{field}`, which does not exist on entity `{}` in snapshot `{snap_id}`",
+                    target_subj.type_qname
+                ),
+            ));
+        };
+        if let archsig_ir::OverlayEntry::Known(val) = entry
+            && !ir_value_compatible_with_type(val, &target_ty)
+        {
+            return Err(IrError::usage(
+                "snapshot_mismatch",
+                format!(
+                    "handle `{handle_label}` override value for `{subj}.{field}` is incompatible with field type `{target_ty:?}` on entity `{}` in snapshot `{snap_id}`",
+                    target_subj.type_qname
+                ),
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn ir_value_compatible_with_type(val: &IrValue, ty: &ResolvedType) -> bool {
+    match (val, ty) {
+        (IrValue::Unit, ResolvedType::Unit)
+        | (IrValue::Bool(_), ResolvedType::Bool)
+        | (IrValue::Int(_), ResolvedType::Z)
+        | (IrValue::Rat(_), ResolvedType::Q)
+        | (IrValue::Str(_), ResolvedType::Text)
+        | (IrValue::Ctor { .. }, ResolvedType::Data(_))
+        | (IrValue::None, ResolvedType::Option(_))
+        | (IrValue::SelfSubjectRef(_) | IrValue::SubjectRef { .. }, ResolvedType::Ref(_))
+        | (IrValue::SelfSubjectRef(_) | IrValue::SubjectRef { .. }, ResolvedType::Owned { .. })
+        | (IrValue::SelfSubjectRef(_) | IrValue::SubjectRef { .. }, ResolvedType::Entity(_))
+        | (IrValue::Fn { .. }, ResolvedType::Fn { .. }) => true,
+        (IrValue::Fp { modulus, .. }, ResolvedType::Fp(p)) => modulus == p,
+        (IrValue::Some(inner), ResolvedType::Option(inner_ty)) => {
+            ir_value_compatible_with_type(inner, inner_ty)
+        }
+        (IrValue::Tuple(vs), ResolvedType::Tuple(ts)) => {
+            vs.len() == ts.len()
+                && vs
+                    .iter()
+                    .zip(ts.iter())
+                    .all(|(v, t)| ir_value_compatible_with_type(v, t))
+        }
+        (IrValue::List(vs), ResolvedType::List(t)) | (IrValue::Set(vs), ResolvedType::Set(t)) => {
+            vs.iter().all(|v| ir_value_compatible_with_type(v, t))
+        }
+        (IrValue::Map(entries), ResolvedType::Map(kt, vt)) => entries.iter().all(|(k, v)| {
+            ir_value_compatible_with_type(k, kt) && ir_value_compatible_with_type(v, vt)
+        }),
+        _ => false,
+    }
+}
+
 /// [`SnapshotOverlay`] を [`UnifiedIr`] の複製スナップショットへ適用した新しい IR を返す（元ワークスペース非変更）。
 pub(crate) fn apply_overlay_to_ir(
     ir: &UnifiedIr,
@@ -275,7 +387,7 @@ pub(crate) fn apply_overlay_to_ir(
                 continue;
             };
             let subj = std::sync::Arc::make_mut(subj_arc);
-            let ty = subj
+            let Some(ty) = subj
                 .fields
                 .get(fname)
                 .map(|fs| match fs {
@@ -288,7 +400,9 @@ pub(crate) fn apply_overlay_to_ir(
                         .and_then(|e| e.fields.iter().find(|f| &f.name == fname))
                         .map(|f| f.ty.clone())
                 })
-                .unwrap_or(ResolvedType::Z);
+            else {
+                continue;
+            };
             let prov = subj
                 .fields
                 .get(fname)
@@ -852,23 +966,39 @@ pub(super) fn select_realization_sort<'a>(
     entity_opt: Option<&str>,
 ) -> IrResult<&'a PersistedRealizationSort> {
     if let Some(want) = entity_opt {
-        let short = want.rsplit('.').next().unwrap_or(want);
-        mr.sorts
-            .iter()
-            .find(|s| s.sort == want || s.sort.ends_with(&format!(".{short}")))
-            .ok_or_else(|| {
-                IrError::usage(
-                    "unknown_target",
-                    format!(
-                        "entity `{want}` not found in minimal realization sorts [{}]",
-                        mr.sorts
-                            .iter()
-                            .map(|s| s.sort.as_str())
-                            .collect::<Vec<_>>()
-                            .join(", ")
-                    ),
-                )
-            })
+        let matches: Vec<&PersistedRealizationSort> = if want.contains('.') {
+            mr.sorts.iter().filter(|s| s.sort == want).collect()
+        } else {
+            let suffix = format!(".{want}");
+            mr.sorts
+                .iter()
+                .filter(|s| s.sort == want || s.sort.ends_with(&suffix))
+                .collect()
+        };
+        match matches.as_slice() {
+            [only] => Ok(*only),
+            [] => Err(IrError::usage(
+                "unknown_target",
+                format!(
+                    "entity `{want}` not found in minimal realization sorts [{}]",
+                    mr.sorts
+                        .iter()
+                        .map(|s| s.sort.as_str())
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                ),
+            )),
+            many => Err(IrError::usage(
+                "ambiguous_target",
+                format!(
+                    "entity `{want}` is ambiguous in minimal realization sorts [{}]; specify a qualified entity name",
+                    many.iter()
+                        .map(|s| s.sort.as_str())
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                ),
+            )),
+        }
     } else if mr.sorts.len() == 1 {
         Ok(&mr.sorts[0])
     } else if mr.sorts.is_empty() {
@@ -891,22 +1021,40 @@ pub(super) fn select_realization_sort<'a>(
     }
 }
 
-fn resolve_ir_entity_qname(ir: &UnifiedIr, sort_name: &str) -> Option<String> {
+fn resolve_ir_entity_qname_checked(ir: &UnifiedIr, sort_name: &str) -> IrResult<Option<String>> {
     if ir.object_model.entities.contains_key(sort_name) {
-        return Some(sort_name.to_owned());
+        return Ok(Some(sort_name.to_owned()));
     }
-    let short = sort_name.rsplit('.').next().unwrap_or(sort_name);
+    if sort_name.contains('.') {
+        return Ok(None);
+    }
+    let suffix = format!(".{sort_name}");
     let matches: Vec<&String> = ir
         .object_model
         .entities
         .keys()
-        .filter(|k| k.ends_with(&format!(".{short}")))
+        .filter(|k| k.ends_with(&suffix))
         .collect();
-    if matches.len() == 1 {
-        Some(matches[0].clone())
-    } else {
-        None
+    match matches.as_slice() {
+        [only] => Ok(Some((*only).clone())),
+        [] => Ok(None),
+        many => Err(IrError::usage(
+            "ambiguous_entity",
+            format!(
+                "ambiguous entity short name `{sort_name}` matches multiple schema entities: {}",
+                many.iter()
+                    .map(|s| s.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ),
+        )),
     }
+}
+
+fn resolve_ir_entity_qname(ir: &UnifiedIr, sort_name: &str) -> Option<String> {
+    resolve_ir_entity_qname_checked(ir, sort_name)
+        .ok()
+        .flatten()
 }
 
 fn is_zero_scalar_lit(lit: &ScalarLit) -> bool {

@@ -73,6 +73,21 @@ pub(crate) fn run_tla_export_from_realization(
         mr.trace_id
     )];
 
+    if !req.law_module.is_empty() && !law_module_exists_in_ir(ctx.ir, &req.law_module) {
+        return Err(IrError::invalid(
+            "unknown_law_module",
+            format!("law module `{}` has no declarations in IR", req.law_module),
+        ));
+    }
+    if let Some(cross_op) = mr.ops.iter().find(|o| o.src != o.dst) {
+        return Err(IrError::unsupported(
+            "unsupported_cross_sort_operation",
+            format!(
+                "minimal realization operation `{}` maps `{}` -> `{}`; TLA+ realization export supports single-sort endomorphisms only",
+                cross_op.op, cross_op.src, cross_op.dst
+            ),
+        ));
+    }
     if !req.param_bounds.is_empty() {
         return Err(IrError::unsupported(
             "unsupported_param",
@@ -409,16 +424,32 @@ fn select_sort<'a>(
     hint: Option<&str>,
 ) -> IrResult<&'a PersistedRealizationSort> {
     if let Some(h) = hint {
-        let short = h.rsplit('.').next().unwrap_or(h);
-        mr.sorts
-            .iter()
-            .find(|s| s.sort == h || s.sort.ends_with(&format!(".{short}")))
-            .ok_or_else(|| {
-                IrError::usage(
-                    "unknown_subject",
-                    format!("sort `{h}` not found in minimal realization"),
-                )
-            })
+        let matches: Vec<&PersistedRealizationSort> = if h.contains('.') {
+            mr.sorts.iter().filter(|s| s.sort == h).collect()
+        } else {
+            let suffix = format!(".{h}");
+            mr.sorts
+                .iter()
+                .filter(|s| s.sort == h || s.sort.ends_with(&suffix))
+                .collect()
+        };
+        match matches.as_slice() {
+            [only] => Ok(*only),
+            [] => Err(IrError::usage(
+                "unknown_subject",
+                format!("sort `{h}` not found in minimal realization"),
+            )),
+            many => Err(IrError::usage(
+                "ambiguous_subject",
+                format!(
+                    "sort `{h}` is ambiguous in minimal realization: matches [{}]; specify a qualified sort name",
+                    many.iter()
+                        .map(|s| s.sort.as_str())
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                ),
+            )),
+        }
     } else if mr.sorts.len() == 1 {
         Ok(&mr.sorts[0])
     } else {
@@ -498,12 +529,15 @@ fn resolve_ir_entity_qname(ir: &archsig_ir::UnifiedIr, sort_name: &str) -> Optio
     if ir.object_model.entities.contains_key(sort_name) {
         return Some(sort_name.to_owned());
     }
-    let short = sort_name.rsplit('.').next().unwrap_or(sort_name);
+    if sort_name.contains('.') {
+        return None;
+    }
+    let suffix = format!(".{sort_name}");
     let matches: Vec<&String> = ir
         .object_model
         .entities
         .keys()
-        .filter(|k| k.ends_with(&format!(".{short}")))
+        .filter(|k| k.ends_with(&suffix))
         .collect();
     if matches.len() == 1 {
         Some(matches[0].clone())

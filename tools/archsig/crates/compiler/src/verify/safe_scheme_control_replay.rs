@@ -214,6 +214,11 @@ pub(super) fn build_control_outcome(
             });
         }
         if !reeval_ok {
+            let reason = if !mem_ok {
+                "Theorem 24.3 uniform word-length membership certificate verification failed"
+            } else {
+                "independent forward replay of finite-control counterexample failed verification"
+            };
             return finalize_applicability_undet(
                 ctx,
                 snap_id,
@@ -221,8 +226,7 @@ pub(super) fn build_control_outcome(
                 cache_key,
                 entity_qname,
                 law_module,
-                "independent forward replay of finite-control counterexample failed verification"
-                    .to_owned(),
+                reason.to_owned(),
             );
         }
     }

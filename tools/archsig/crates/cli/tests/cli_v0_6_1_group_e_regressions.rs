@@ -2200,3 +2200,189 @@ archmap MultiFinM using MultiFinS {
     assert_eq!(off_diag_checked, 2);
     Ok(())
 }
+
+#[test]
+fn group_e_r5_audit_regressions_majors_1_and_2() -> Result<(), Box<dyn std::error::Error>> {
+    // Major 1 (R5): 同名エンティティを持つ 2 スキーマ (SchemaA.State / SchemaB.State) で
+    // 修飾名の接頭辞剥離によるクロススキーマ汚染や未知修飾名の誤受理が起きないこと
+    let ws1 = TempWs::new("e_r5_m1_qualified_sort")?;
+    ws1.write("src/lib.rs", "pub fn stub() {}\n")?;
+    ws1.write(
+        "schemas/sa.atoms",
+        r#"
+schema SchemaA version 1 {
+  entity State "a state" { x: Z "x"; }
+}
+"#,
+    )?;
+    ws1.write(
+        "schemas/sb.atoms",
+        r#"
+schema SchemaB version 1 {
+  entity State "b state" { x: Z "x"; }
+}
+"#,
+    )?;
+    ws1.write(
+        "laws/l.law",
+        r#"
+law MultiSchemaL using SchemaA, SchemaB {
+  operation step_a(s: SchemaA.State) { s.x' = s.x; }
+  invariant required a_matches_two(a: SchemaA.State) { a.x == 2 }
+  invariant required b_stays_five(b: SchemaB.State) { b.x == 5 }
+  change fix_a(a: SchemaA.State, nx: Z) { allow a.x = nx; }
+}
+"#,
+    )?;
+    ws1.write(
+        "maps/m.archmap",
+        r#"
+archmap MultiSchemaM using SchemaA, SchemaB {
+  origin o1 observed via static_analysis @ "src/lib.rs:1-1";
+  snapshot s0 by o1 {
+    subject a1: SchemaA.State { x = 0; }
+    subject b1: SchemaB.State { x = 5; }
+  }
+  trace t_a on SchemaA.State observing Z by o1 {
+    [] => 1;
+    [step_a] => 1;
+    [step_a, step_a] => 1;
+  }
+}
+"#,
+    )?;
+    ws1.write(
+        "archsig.workspace",
+        r#"workspace MultiSchemaWs {
+  root ".";
+  schemas ["schemas/sa.atoms", "schemas/sb.atoms"];
+  laws ["laws/l.law"];
+  maps ["maps/m.archmap"];
+}
+"#,
+    )?;
+
+    let (c_tr, out_tr, err_tr) = cli(&ws1, &["plan-obs", "--from-trace", "t_a"]);
+    assert_eq!(c_tr, 0, "stderr={err_tr}, stdout={out_tr}");
+    let h_mr = require_handle(&parse_env(&out_tr)?);
+
+    // `solve --on H` は SchemaA.State のみへ適用し、SchemaB.State (b1.x = 5) を汚染しない
+    let (c_sol, out_sol, err_sol) = cli(
+        &ws1,
+        &[
+            "solve",
+            "--on",
+            &h_mr,
+            "--change",
+            "fix_a",
+            "--snapshot",
+            "s0",
+        ],
+    );
+    assert_eq!(
+        c_sol, 0,
+        "solve --on MR must not overwrite SchemaB.State b1.x=5 (otherwise b_stays_five fails): stderr={err_sol}, stdout={out_sol}"
+    );
+
+    // 存在しない修飾名 `NoSuchSchema.State` は接頭辞剥離で `SchemaA.State` に誤一致せず exit 64
+    let (c_ver_bad, out_ver_bad, _) = cli(
+        &ws1,
+        &[
+            "verify",
+            "--on",
+            &h_mr,
+            "--all-words",
+            "--entity",
+            "NoSuchSchema.State",
+        ],
+    );
+    assert_eq!(
+        c_ver_bad, 64,
+        "verify --on MR --entity NoSuchSchema.State must fail closed (exit 64): stdout={out_ver_bad}"
+    );
+
+    let out_tla = ws1.root.join("tla_out_bad");
+    let (c_tla_bad, out_tla_bad, _) = cli(
+        &ws1,
+        &[
+            "tla",
+            "export",
+            "--on",
+            &h_mr,
+            "--subject",
+            "NoSuchSchema.State",
+            "--bound",
+            "x=0..5",
+            "--out",
+            &out_tla.display().to_string(),
+        ],
+    );
+    assert_eq!(
+        c_tla_bad, 64,
+        "tla export --on MR --subject NoSuchSchema.State must fail closed (exit 64): stdout={out_tla_bad}"
+    );
+
+    // Major 2 (R5): `solve --on <handle>` と `plan-obs --test-cases --on <handle>` が
+    // 同名異型主体（s1: A.x: Z vs s2: B.x: Bool）へのクロススナップショット適用を
+    // exit 64 (`snapshot_mismatch`) で fail-closed 拒否すること
+    let ws2 = TempWs::new("e_r5_m2_cross_snap_type")?;
+    let schema2 = r#"
+schema CrossTyS version 1 {
+  entity A "a" { x: Z "x"; }
+  entity B "b" { x: Bool "x"; }
+}
+"#;
+    let law2 = r#"
+law CrossTyL using CrossTyS {
+  invariant required a_is_five(a: A) { a.x == 5 }
+  invariant required b_is_true(b: B) { b.x == true }
+  change fix_a(a: A, nx: Z) { allow a.x = nx; }
+  change fix_b(b: B, nb: Bool) { allow b.x = nb; }
+}
+"#;
+    let map2 = r#"
+archmap CrossTyM using CrossTyS {
+  origin o1 observed via static_analysis @ "src/lib.rs:1-1";
+  snapshot s1 by o1 { subject item: A { x = 1; } }
+  snapshot s2 by o1 { subject item: B { x = false; } }
+}
+"#;
+    ws2.setup_ws(schema2, law2, map2)?;
+    let (c_s1, out_s1, err_s1) = cli(&ws2, &["solve", "--change", "fix_a", "--snapshot", "s1"]);
+    assert_eq!(c_s1, 0, "stderr={err_s1}, stdout={out_s1}");
+    let h_s1 = require_handle(&parse_env(&out_s1)?);
+
+    let (c_sol_mis, out_sol_mis, _) = cli(
+        &ws2,
+        &[
+            "solve",
+            "--on",
+            &format!("{h_s1}#0"),
+            "--change",
+            "fix_b",
+            "--snapshot",
+            "s2",
+        ],
+    );
+    assert_eq!(
+        c_sol_mis, 64,
+        "solve --on cross-snapshot type mismatch must fail closed (exit 64): stdout={out_sol_mis}"
+    );
+
+    let (c_tc_mis, out_tc_mis, _) = cli(
+        &ws2,
+        &[
+            "plan-obs",
+            "--test-cases",
+            "--on",
+            &format!("{h_s1}#0"),
+            "--snapshot",
+            "s2",
+        ],
+    );
+    assert_eq!(
+        c_tc_mis, 64,
+        "plan-obs --test-cases --on cross-snapshot type mismatch must fail closed (exit 64): stdout={out_tc_mis}"
+    );
+    Ok(())
+}

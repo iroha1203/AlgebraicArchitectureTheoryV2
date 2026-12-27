@@ -431,22 +431,12 @@ fn compile_and_run_plan_obs_inner(
                 let ov = archsig_ir::extract_overlay_from_handle(&loaded, &href)?;
                 let target_snap = req.snapshot.as_deref().or(ov.snapshot_id.as_deref());
                 let sid = resolve_target_snapshot(ctx.ir, target_snap).map_err(eval_err_to_ir)?;
-                if let Some(src_sid) = ov.snapshot_id.as_deref()
-                    && src_sid != sid
-                {
-                    let target_snap_obj = &ctx.ir.object_model.snapshots[&sid];
-                    for ((subj, _), _) in ov.override_iter() {
-                        if !target_snap_obj.subjects.contains_key(subj) {
-                            return Err(IrError::usage(
-                                "snapshot_mismatch",
-                                format!(
-                                    "handle `{}` targets snapshot `{src_sid}` whose subject `{subj}` is absent from target snapshot `{sid}`",
-                                    href.handle
-                                ),
-                            ));
-                        }
-                    }
-                }
+                crate::plan_obs::hankel_handle::validate_overlay_for_target_snapshot(
+                    ctx.ir,
+                    &sid,
+                    &ov,
+                    &href.handle,
+                )?;
                 let synth_ir =
                     crate::plan_obs::hankel_handle::apply_overlay_to_ir(ctx.ir, &sid, &ov);
                 let mut sub_ctx = *ctx;
