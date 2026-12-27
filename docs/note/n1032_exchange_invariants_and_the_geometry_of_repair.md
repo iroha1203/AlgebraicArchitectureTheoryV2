@@ -565,7 +565,7 @@ $`u_i`$ は指定の値ではなく、その指定を要求する強さの座標
  J_F=\bigcap_{z\in Z}(u_i:e_i(z)=0),\qquad
  u_E\notin J_F\iff \exists z\in Z\ \forall i\in E,\ e_i(z)=1.        \tag{B1}
 ```
-従って $`J_F`$ は同時に可能な位置集合の単体複体 $`\Delta_F`$ の Stanley–Reisner イデアルである。$`0\to J_F\to S\to S/J_F\to0`$ を $`k=S/\mathfrak m`$ と導来テンソルして $`\operatorname{Tor}_1^S(S/J_F,k)=J_F/\mathfrak m J_F`$ を得る。次数 $`\mathbf1_E`$ で残る唯一の候補 $`u_E`$ が残る必要十分条件は、真の約数が全て $`J_F`$ の外にあることである。
+従って $`J_F`$ は同時に可能な位置集合の単体複体 $`\Delta_F`$ の Stanley–Reisner イデアルである。$`0\to J_F\to S\to S/J_F\to0`$ を $`k=S/\mathfrak m`$ と導来テンソルして $`\operatorname{Tor}_1^S(S/J_F,k)=J_F/\mathfrak m J_F`$ を得る。次数 $`\mathbf1_E`$ の成分で $`u_E`$ の類が非零になる必要十分条件は、$`u_E\in J_F`$ かつその真の約数が全て $`J_F`$ の外にあることである。
 
 一方、穿孔した点が存在する条件は全ての真部分が通ること。$`E`$ 全体も通れば同じ代入で持ち上がる。通らなければ全ての持ち上げ候補 $`u_i\mapsto\varepsilon_i+c_i\varepsilon_E`$ で $`u_E`$ の値は $`\varepsilon_E\ne0`$ のままである。$`d\ge2`$ なので補正項は他の一次因子と掛けると消える。表示での余接障害は $`J_F/J_F^2`$ 上のこの残差を微分による変更で割った類であり、$`u_E`$ 上の値は微分でも変わらない。n1027 定理2.8(2) の最高次の平方零拡大だけを使った。次数二以上を一括して平方零とする必要も、$`d!`$ で割る必要もない。
 
