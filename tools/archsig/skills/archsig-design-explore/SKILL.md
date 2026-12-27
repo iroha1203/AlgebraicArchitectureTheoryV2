@@ -43,9 +43,13 @@ Validate before computing:
 
 Pick the command chain matching the user's design question (never select internal solver backends manually):
 
-- **Minimal repair / feasible design candidates (or reuse prior Ariadne/movable-image certificates via `--from`)**:
+- **Minimal repair / feasible design candidates**:
   ```sh
-  "$cli" solve --workspace "$ws/archsig.workspace" --change <Law.chg> --snapshot <snap> [--law-module <Mod>] [--from <prev_handle>]
+  "$cli" solve --workspace "$ws/archsig.workspace" --change <Law.chg> --snapshot <snap> [--law-module <Mod>]
+  ```
+- **Reuse prior Ariadne/movable-image certificates (`--from`, with optional scope tightening or new requirement direction)**:
+  ```sh
+  "$cli" solve --workspace "$ws/archsig.workspace" --from <prev_handle> [--allow-scope <SLOTS> | --freeze <SLOTS> | --change <Law.chg>] [--req-dir k=v]...
   ```
 - **Minimal change scope / cost Pareto frontier**:
   ```sh

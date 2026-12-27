@@ -1,7 +1,7 @@
 ---
 name: archsig-test-design
 description: Law-driven QA test design, coverage gap diagnosis, diff/TLA+ regression planning, and failure-to-repair debugging with ArchSig. Derives framework-agnostic Given/When/Then test specifications (boundary on/off-points, equivalence partitions, guard pass/reject, minimal single-invariant negative cases, transition sequences, and TLC counterexample scenarios) via `plan-obs --test-cases` / `--coverage` / `--from-diff` / `--from-tla`, translates them into the target repository's test code or QA checklist without coupling code generation into the ArchSig binary, and diagnoses test failures with `--observe` + `--goal repair`.
-compatibility: Requires `archsig` CLI binary and sibling `../_shared/references/` directory. Does not add language-specific test generators to ArchSig.
+compatibility: Requires a single archsig 0.6.1 binary (semantics archsig/0.6.0) matching the host OS/CPU and sibling `../_shared/references/` directory. Does not add language-specific test generators to ArchSig.
 ---
 
 # ArchSig Test Design & Law-Driven QA (`$archsig-test-design`)

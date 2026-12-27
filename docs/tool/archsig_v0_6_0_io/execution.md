@@ -176,14 +176,14 @@ archsig solve --change BillingRules.adjust_discount --snapshot v1 --optimize sco
 archsig solve --change BillingRules.adjust_discount --snapshot v1 \
   --future-req BillingRules.new_tax_rule [--req-dir tax_rate=1] [--compare-law AltRules]
 archsig solve --change BillingRules.adjust_discount --snapshot v1 --rational-relax
-archsig solve --change BillingRules.adjust_discount --snapshot v1 --from h_sol_prev
+archsig solve --from h_sol_prev [--allow-scope a.x,b.y | --freeze a.x | --change BillingRules.adjust_discount] [--req-dir tax_rate=1] [--snapshot v1]
 archsig solve --on h_obs_minreal --change DynRules.adjust_step
 archsig solve --change BillingRules.adjust_discount --snapshot v1 \
   --why-not order1.discount=10
 ```
 
 * `--law-module <MOD>` で適用する Law モジュールを絞り込める。`--on <handle>` は `plan-obs --from-trace` の最小線形実現ハンドルを受理する。
-* `--from <handle>` は先行 `solve` の Ariadne 不能証明書または `--future-req` 可動方向の像（movable image）を再利用して、許可範囲変更・要求方向変更の可否を再判定する（構造・スナップショット不一致や非線形条件外では暗黙流用せず fail-closed または通常求解へフォールバック）。
+* `--from <handle>` は先行 `solve` の Ariadne 不能証明書または `--future-req` 可動方向の像（movable image）を再利用して、`--allow-scope SLOTS`（CSV または `none`）・`--freeze SLOTS`・`--change DECL` による許可範囲変更や `--req-dir P=V` による要求方向変更の可否を再判定する（`--change` 省略可。構造・スナップショット不一致や非線形条件外では暗黙流用せず fail-closed または通常求解へフォールバック）。
 * 既定では Law の型（`Z` なら厳密整数解、`Q` なら厳密有理解、`Fp(p)` なら素体解）を厳守する。`--rational-relax` を明示したときのみ、`Z` 型問題に対する有理緩和との比較および最小素数法を併記する（整数解と有理解を混同しない）。
 * 解が複数ある場合は `verdict: "established"` とし、候補一覧（`h_sol_...#0`, `#1`, ...）および自由度（核基底・アフィン空間表示）を返す。
 * 解がない場合は `verdict: "refuted"` とし、解なしの検算証拠（`empty_witness`）に加え、自動で極小不成立制約群（`interaction`）や素数冪障害（`integer_obstruction`）を `findings[]` へ返す。
@@ -234,7 +234,7 @@ archsig triage --aliases [--correspondence SvcMap] [--expose SvcRules.public_api
 ```
 
 #### `archsig plan-obs`
-未確定・複数解釈・レガシー解析での最小観測計画、適応絞り込み、最小線形実現復元、および Law 駆動 QA テスト設計・カバレッジ診断を計算する。
+未確定・複数解釈・レガシー解析での最小観測計画、適応絞り込み、操作グラフ有限決定、最小線形実現復元、および Law 駆動 QA テスト設計・カバレッジ診断を計算する。
 
 ```sh
 archsig plan-obs --from h_ver_12b0 [--observe a.x=1] # 未決ハンドルから欠測スロットと最小追加観測を計算
@@ -249,6 +249,7 @@ archsig plan-obs --check-fibers --expose BillingRules.public_api \
 archsig plan-obs --test-cases [--snapshot v1 | --on h_obs_minreal] [--law-module BillingRules] \
   [--from-diff h_dif_12ab | --from-tla h_tla_34cd] [-H]
 archsig plan-obs --coverage [--snapshot v1] [--interpretation legacy_tax] [--expose Mod.pub]... [--goal G]
+archsig plan-obs --op-graph [--snapshot v1] [--expose Mod.pub]... [--law-module BillingRules]
 ```
 
 * `--goal detect|decide|repair|identify` は観測の目標粒度（違反検知・可否判定・共通修復確定・完全識別）を指定し、目標ごとのファイバー割れ数と最小費用観測を比較・選択する。`--observe K=V`（複数可）は既知となった観測結果で解釈ファイバーを絞り込み、次手の最適観測および共通最小編集の復号へ接続する。
@@ -256,6 +257,7 @@ archsig plan-obs --coverage [--snapshot v1] [--interpretation legacy_tax] [--exp
 * `--compare <id>` は別の `trace` ID または線形 `operation` を持つ Law モジュール名の双方を受理する。
 * `--test-cases` は統一 Law から境界点（on/off-point）・同値分割・ガード通過／拒否・各 `invariant required` 単独違反の最小ネガティブケース・最小操作列を Given/When/Then 形式（JSON＋`-H` Markdown 表）で導出し、全ケースを通常 Evaluator で検算する（無界・未観測は仮に生成せず `omitted_cases` へ明示）。`--from-diff <diff-handle>` で影響 Law に絞った最小 QA リグレッション計画、`--from-tla <tla-ingest-handle>` で反例トレースからのリグレッションテスト仕様を生成する。
 * `--coverage` は観測・テスト観点で未分離・未観測のファイバー（テスト漏れ）と最小追加テスト条件を特定する。
+* `--op-graph` は操作グラフの有限決定（定理 23.1）を実行し、分離不足（`op_graph_separation_deficit`）と延長障害（`op_graph_extension_obstruction`）を厳密分離して最小追加観測を提示する。
 
 #### `archsig diff`
 実ファイル変更による影響範囲の算出（旧 `impact`）と、変更前後スナップショットまたは候補ハンドルとの再検証・退行検知・SNF 再利用（旧 `reobserve`）を統合する。
