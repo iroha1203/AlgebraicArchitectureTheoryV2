@@ -455,6 +455,10 @@ pub(crate) fn run_verify_safe_scheme_on_realization(
         ));
     }
 
+    if let Some(lm) = req.law_module.as_deref() {
+        crate::shigure_bridge::validate_law_module_exists(ctx.ir, lm)?;
+    }
+
     // 2. 対象エンティティの `invariant required` を状態座標 vars 上の多項式へ低下
     let entity_qname = resolve_ir_entity_qname(ctx.ir, &sort_rec.sort);
     let mut sh_laws = Vec::new();

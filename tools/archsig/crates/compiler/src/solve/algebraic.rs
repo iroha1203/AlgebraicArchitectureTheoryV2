@@ -219,7 +219,7 @@ fn dispatch_z_domain(dctx: &DomainDispatchCtx<'_>) -> IrResult<(ResponseEnvelope
             eqs_q: &eqs_q,
             eqs_fp: None,
             z_affine,
-            has_open_conditions: false,
+            has_open_conditions: !invs_z.is_empty(),
             modulus: None,
         },
     )

@@ -16,8 +16,10 @@ use archsig_ir::{
     extract_overlay_from_handle, load_evidence, load_minimal_realization_opt,
 };
 use archsig_lang::ast::archmap::{
-    FieldAssign, OriginDecl, OriginKind, OriginMode, SubjectDecl, UpdateDecl,
+    FieldAssign, OriginDecl, OriginKind, OriginMode, SubjectDecl, UpdateDecl, ValueExpr,
+    ValueExprKind,
 };
+use archsig_lang::ast::types::FpLit;
 use archsig_lang::lock::LockCheckMode;
 use archsig_lang::parser::{parse_type_ref_str, parse_value_expr_str};
 use archsig_lang::record::RecordAction;
@@ -217,6 +219,22 @@ pub(super) fn run_record_from_handle(
         )?
     } else {
         let ov = extract_overlay_from_handle(&loaded, &href)?;
+        if let (Some(ext), Some(src)) = (opts.extends.as_deref(), ov.snapshot_id.as_deref())
+            && ext != src
+        {
+            return Err(IrError::usage(
+                "snapshot_mismatch",
+                format!("`--extends {ext}` conflicts with handle `{raw_on}` base snapshot `{src}`"),
+            ));
+        }
+        if let Some(ext) = opts.extends.as_deref()
+            && !ir.object_model.snapshots.contains_key(ext)
+        {
+            return Err(IrError::usage(
+                "unknown_snapshot",
+                format!("unknown snapshot `{ext}` passed to `--extends`"),
+            ));
+        }
         let base_snap = opts.extends.clone().or(ov.snapshot_id.clone());
         build_actions_from_overlay(&snap_id, base_snap, &ov, &origin_id, &at_anchor, sp)?
     };
@@ -255,7 +273,7 @@ fn build_actions_from_minimal_realization(
                 ),
             ));
         }
-        let type_name = resolve_entity_type_ref_str(ir, &s.sort);
+        let type_name = resolve_entity_type_ref_str(ir, &s.sort)?;
         let ty = parse_type_ref_str(&type_name)?;
         let mut assigns = Vec::with_capacity(s.state_dim);
         for (row_idx, fname) in s.state_var_names.iter().enumerate() {
@@ -434,8 +452,7 @@ fn build_actions_from_compose_assemble(
         for (fname, fval) in fobj {
             let ir_val =
                 remap_assembled_refs(decode_wire_ir_value(fval)?, &rep_to_clean, &member_to_clean);
-            let dsl_val = format_ir_value_for_dsl(&ir_val)?;
-            let value = parse_value_expr_str(&dsl_val)?;
+            let value = ir_value_to_value_expr(&ir_val, sp)?;
             assigns.push(FieldAssign {
                 field: fname.clone(),
                 value,
@@ -547,11 +564,11 @@ fn build_actions_from_overlay(
     let mut per_subj: BTreeMap<String, Vec<FieldAssign>> = BTreeMap::new();
     for ((sid, fname), entry) in ov.override_iter() {
         let value = match entry {
-            archsig_ir::OverlayEntry::Known(v) => {
-                let dsl = format_ir_value_for_dsl(v)?;
-                parse_value_expr_str(&dsl)?
-            }
-            archsig_ir::OverlayEntry::Missing => parse_value_expr_str("missing")?,
+            archsig_ir::OverlayEntry::Known(v) => ir_value_to_value_expr(v, sp)?,
+            archsig_ir::OverlayEntry::Missing => ValueExpr {
+                kind: ValueExprKind::Missing,
+                span: sp,
+            },
         };
         per_subj.entry(sid.clone()).or_default().push(FieldAssign {
             field: fname.clone(),
@@ -591,61 +608,66 @@ fn format_realization_scalar_dsl(raw: &str, coeff_domain: &str) -> String {
     }
 }
 
-fn format_ir_value_for_dsl(val: &IrValue) -> IrResult<String> {
-    Ok(match val {
-        IrValue::Unit => "()".to_owned(),
-        IrValue::Bool(b) => b.to_string(),
-        IrValue::Int(n) => n.to_string(),
-        IrValue::Rat(r) => format!("{}/{}", r.num(), r.den()),
-        IrValue::Fp { value, modulus } => format!("{value} mod {modulus}"),
-        IrValue::Str(s) => format!("{s:?}"),
-        IrValue::Ident(id) => id.clone(),
-        IrValue::Ctor { path, args } => {
-            if args.is_empty() {
-                path.clone()
-            } else {
-                let rendered = args
-                    .iter()
-                    .map(format_ir_value_for_dsl)
-                    .collect::<IrResult<Vec<_>>>()?;
-                format!("{path}({})", rendered.join(", "))
-            }
-        }
-        IrValue::None => "None".to_owned(),
-        IrValue::Some(inner) => format!("Some({})", format_ir_value_for_dsl(inner)?),
-        IrValue::Tuple(xs) => {
-            let rendered = xs
-                .iter()
-                .map(format_ir_value_for_dsl)
-                .collect::<IrResult<Vec<_>>>()?;
-            format!("({})", rendered.join(", "))
-        }
-        IrValue::List(xs) => {
-            let rendered = xs
-                .iter()
-                .map(format_ir_value_for_dsl)
-                .collect::<IrResult<Vec<_>>>()?;
-            format!("[{}]", rendered.join(", "))
-        }
-        IrValue::Set(xs) => {
-            let rendered = xs
-                .iter()
-                .map(format_ir_value_for_dsl)
-                .collect::<IrResult<Vec<_>>>()?;
-            format!("#{{{}}}", rendered.join(", "))
-        }
-        IrValue::SelfSubjectRef(s) => s.clone(),
-        IrValue::SubjectRef { snapshot, subject } => format!("@{snapshot}/{subject}"),
-        IrValue::Map(entries) => {
-            let mut parts = Vec::with_capacity(entries.len());
-            for (k, v) in entries {
-                parts.push(format!(
-                    "{} => {}",
-                    format_ir_value_for_dsl(k)?,
-                    format_ir_value_for_dsl(v)?
+fn ir_value_to_value_expr(val: &IrValue, sp: Span) -> IrResult<ValueExpr> {
+    let kind = match val {
+        IrValue::Unit => ValueExprKind::Unit,
+        IrValue::Bool(b) => ValueExprKind::Bool(*b),
+        IrValue::Int(n) => ValueExprKind::Int(n.clone()),
+        IrValue::Rat(r) => ValueExprKind::Rat {
+            num: r.num().clone(),
+            den: r.den().clone(),
+        },
+        IrValue::Fp { value, modulus } => ValueExprKind::Fp(FpLit {
+            value: value.clone(),
+            modulus: modulus.clone(),
+        }),
+        IrValue::Str(s) => {
+            if s.contains('\r') {
+                return Err(IrError::unsupported(
+                    "unsupported_string_escape",
+                    "string value containing carriage return (\\r) cannot be materialized into `.archmap` DSL",
                 ));
             }
-            format!("{{{}}}", parts.join(", "))
+            ValueExprKind::String(s.clone())
+        }
+        IrValue::Ident(id) | IrValue::SelfSubjectRef(id) => ValueExprKind::Ident(id.clone()),
+        IrValue::SubjectRef { snapshot, subject } => ValueExprKind::SnapRef {
+            snapshot: snapshot.clone(),
+            subject: subject.clone(),
+        },
+        IrValue::Ctor { path, args } => ValueExprKind::Ctor {
+            path: parse_type_ref_str(path)?,
+            args: args
+                .iter()
+                .map(|a| ir_value_to_value_expr(a, sp))
+                .collect::<IrResult<Vec<_>>>()?,
+        },
+        IrValue::None => ValueExprKind::None,
+        IrValue::Some(inner) => ValueExprKind::Some(Box::new(ir_value_to_value_expr(inner, sp)?)),
+        IrValue::Tuple(xs) => ValueExprKind::Tuple(
+            xs.iter()
+                .map(|x| ir_value_to_value_expr(x, sp))
+                .collect::<IrResult<Vec<_>>>()?,
+        ),
+        IrValue::List(xs) => ValueExprKind::List(
+            xs.iter()
+                .map(|x| ir_value_to_value_expr(x, sp))
+                .collect::<IrResult<Vec<_>>>()?,
+        ),
+        IrValue::Set(xs) => ValueExprKind::Set(
+            xs.iter()
+                .map(|x| ir_value_to_value_expr(x, sp))
+                .collect::<IrResult<Vec<_>>>()?,
+        ),
+        IrValue::Map(entries) => {
+            let mut out = Vec::with_capacity(entries.len());
+            for (k, v) in entries {
+                out.push((
+                    ir_value_to_value_expr(k, sp)?,
+                    ir_value_to_value_expr(v, sp)?,
+                ));
+            }
+            ValueExprKind::Map(out)
         }
         IrValue::Fn { .. } => {
             return Err(IrError::unsupported(
@@ -653,20 +675,36 @@ fn format_ir_value_for_dsl(val: &IrValue) -> IrResult<String> {
                 "function values cannot be materialized into `.archmap` snapshots via `record --on`",
             ));
         }
-    })
+    };
+    Ok(ValueExpr { kind, span: sp })
 }
 
-fn resolve_entity_type_ref_str(ir: &UnifiedIr, sort_name: &str) -> String {
+fn resolve_entity_type_ref_str(ir: &UnifiedIr, sort_name: &str) -> IrResult<String> {
     if ir.object_model.entities.contains_key(sort_name) {
-        return sort_name.to_owned();
+        return Ok(sort_name.to_owned());
     }
     let short = sort_name.rsplit('.').next().unwrap_or(sort_name);
-    ir.object_model
+    let suffix = format!(".{short}");
+    let matches: Vec<&String> = ir
+        .object_model
         .entities
         .keys()
-        .find(|k| k.ends_with(&format!(".{short}")))
-        .cloned()
-        .unwrap_or_else(|| sort_name.to_owned())
+        .filter(|k| k.ends_with(&suffix))
+        .collect();
+    match matches.as_slice() {
+        [only] => Ok((*only).clone()),
+        [] => Ok(sort_name.to_owned()),
+        many => Err(IrError::usage(
+            "ambiguous_entity",
+            format!(
+                "ambiguous entity short name `{sort_name}` matches multiple schema entities: {}",
+                many.iter()
+                    .map(|s| s.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ),
+        )),
+    }
 }
 
 fn sanitize_ident_suffix(raw: &str) -> String {

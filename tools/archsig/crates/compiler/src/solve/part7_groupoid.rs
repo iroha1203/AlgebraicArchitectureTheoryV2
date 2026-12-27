@@ -159,8 +159,24 @@ pub(crate) fn build_finite_carrier_reconstruction_cert(
     let max_enum = ctx.ir.limits.max_enum_points.min(2048);
     let max_models = solutions.len().min(8);
     let mut models: Vec<FiniteCarrierModel> = Vec::with_capacity(max_models);
+    let mut all_sorts: BTreeSet<String> = BTreeSet::new();
 
     for (idx, sol) in solutions.iter().take(max_models).enumerate() {
+        let Some(snap) = ctx.ir.object_model.snapshots.get(&sol.snapshot_id) else {
+            return Ok(WireJson::obj([
+                (
+                    "theorem",
+                    WireJson::Str("SHIGURE_Thm_23.2_Finite".to_owned()),
+                ),
+                ("applicable", WireJson::Bool(false)),
+                ("reason_code", WireJson::Str("unknown_snapshot".to_owned())),
+                (
+                    "model_scope",
+                    WireJson::Str("repair_assignments".to_owned()),
+                ),
+                ("verified", WireJson::Bool(false)),
+            ]));
+        };
         let mut carrier_set: BTreeSet<String> = BTreeSet::new();
         for (subj, _) in sol.assignments.keys() {
             carrier_set.insert(subj.clone());
@@ -171,26 +187,54 @@ pub(crate) fn build_finite_carrier_reconstruction_cert(
             .enumerate()
             .map(|(i, s)| (s.as_str(), i))
             .collect();
+        let mut subj_types: BTreeMap<&str, String> = BTreeMap::new();
         let mut unary_rels: BTreeMap<String, BTreeSet<usize>> = BTreeMap::new();
+        for (si, subj_id) in carrier.iter().enumerate() {
+            let Some(subj) = snap.subjects.get(subj_id) else {
+                return Ok(WireJson::obj([
+                    (
+                        "theorem",
+                        WireJson::Str("SHIGURE_Thm_23.2_Finite".to_owned()),
+                    ),
+                    ("applicable", WireJson::Bool(false)),
+                    (
+                        "reason_code",
+                        WireJson::Str("unknown_subject_type".to_owned()),
+                    ),
+                    (
+                        "model_scope",
+                        WireJson::Str("repair_assignments".to_owned()),
+                    ),
+                    ("verified", WireJson::Bool(false)),
+                ]));
+            };
+            all_sorts.insert(subj.type_qname.clone());
+            unary_rels
+                .entry(format!("sort:{}", subj.type_qname))
+                .or_default()
+                .insert(si);
+            subj_types.insert(subj_id.as_str(), subj.type_qname.clone());
+        }
         for ((subj, field), val) in &sol.assignments {
             let si = idx_of[subj.as_str()];
+            let tq = &subj_types[subj.as_str()];
             match val {
                 IrValue::Bool(b) => {
-                    let entry = unary_rels.entry(format!("field:{field}")).or_default();
+                    let entry = unary_rels.entry(format!("field:{tq}.{field}")).or_default();
                     if *b {
                         entry.insert(si);
                     }
                 }
                 IrValue::Ctor { path, args } if args.is_empty() => {
                     unary_rels
-                        .entry(format!("field:{field}=={path}"))
+                        .entry(format!("field:{tq}.{field}=={path}"))
                         .or_default()
                         .insert(si);
                 }
                 other => {
                     let enc = encode_ir_value(other).canonical();
                     unary_rels
-                        .entry(format!("field:{field}=={enc}"))
+                        .entry(format!("field:{tq}.{field}=={enc}"))
                         .or_default()
                         .insert(si);
                 }
@@ -203,6 +247,12 @@ pub(crate) fn build_finite_carrier_reconstruction_cert(
             unary_rels,
             witness_elem: None,
         });
+    }
+    // Ensure every model shares the complete sort relation signature across compared models.
+    for m in &mut models {
+        for tq in &all_sorts {
+            m.unary_rels.entry(format!("sort:{tq}")).or_default();
+        }
     }
 
     let mut pairwise = Vec::new();
@@ -264,6 +314,11 @@ pub(crate) fn build_finite_carrier_reconstruction_cert(
         (
             "theorem",
             WireJson::Str("SHIGURE_Thm_23.2_Finite".to_owned()),
+        ),
+        ("applicable", WireJson::Bool(true)),
+        (
+            "model_scope",
+            WireJson::Str("repair_assignments".to_owned()),
         ),
         ("solvable", WireJson::Bool(true)),
         ("total_solutions", WireJson::Nat(solutions.len() as u64)),

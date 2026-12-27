@@ -2005,3 +2005,198 @@ archmap AmbM using AmbS {
     );
     Ok(())
 }
+
+#[test]
+fn group_e_r4_audit_regressions_majors_1_2_and_3() -> Result<(), Box<dyn std::error::Error>> {
+    // Major 1 (R4): `record --on` が Unit / Option (none, some) / Set / Map / Text を
+    // 正規 `.archmap` 構文として実体化し、後続 `verify` を通過すること
+    let ws1 = TempWs::new("e_r4_m1_dsl_values")?;
+    ws1.write("src/lib.rs", "pub fn stub() {}\n")?;
+    let schema1 = r#"
+schema RichS version 1 {
+  entity Item "item" {
+    key: Fp(5) "key";
+    u: Unit "u";
+    opt_a: Option<Bool> "opt_a";
+    opt_b: Option<Bool> "opt_b";
+    tags: Set<Z> "tags";
+    tbl: Map<Bool, Bool> "tbl";
+    note: Text "note";
+  }
+}
+"#;
+    let law1 = r#"
+law RichL using RichS {
+  correspondence same_item(a: Item -> b: Item) { map a.key -> b.key; }
+  invariant required ok_item(x: Item) { x.opt_b == some(true) }
+}
+"#;
+    let map1 = r#"
+archmap RichM using RichS {
+  origin o1 observed via static_analysis @ "src/lib.rs:1-1";
+  snapshot s1 by o1 {
+    subject i1: Item {
+      key = 1 mod 5;
+      u = unit;
+      opt_a = none;
+      opt_b = some(true);
+      tags = {1, 2};
+      tbl = map {true => true, false => false};
+      note = "line1\n\"quoted\"";
+    }
+  }
+  snapshot s2 by o1 {
+    subject i2: Item {
+      key = 1 mod 5;
+      u = unit;
+      opt_a = none;
+      opt_b = some(true);
+      tags = {1, 2};
+      tbl = map {true => true, false => false};
+      note = "line1\n\"quoted\"";
+    }
+  }
+}
+"#;
+    ws1.setup_ws(schema1, law1, map1)?;
+    let (c_asm, out_asm, err_asm) = cli(
+        &ws1,
+        &[
+            "compose",
+            "--assemble",
+            "--correspondence",
+            "same_item",
+            "--snapshots",
+            "s1,s2",
+        ],
+    );
+    assert_eq!(c_asm, 0, "stderr={err_asm}, stdout={out_asm}");
+    let h_asm = require_handle(&parse_env(&out_asm)?);
+    let (c_rec, out_rec, err_rec) = cli(
+        &ws1,
+        &[
+            "record",
+            "--on",
+            &format!("{h_asm}#0"),
+            "--snapshot",
+            "s_rich_prop",
+        ],
+    );
+    assert_eq!(c_rec, 0, "stderr={err_rec}, stdout={out_rec}");
+    let (c_ver, out_ver, err_ver) = cli(&ws1, &["verify", "--snapshot", "s_rich_prop"]);
+    assert_eq!(c_ver, 0, "stderr={err_ver}, stdout={out_ver}");
+
+    // Major 2 (R4): `record --on <solve-handle>#0 --extends <別スナップショット>` は
+    // ハンドルの検証済みベーススナップショットとの不一致を exit 64 (`snapshot_mismatch`) で拒否すること
+    let ws2 = TempWs::new("e_r4_m2_extends_mismatch")?;
+    ws2.write("src/lib.rs", "pub fn stub() {}\n")?;
+    let schema2 = r#"
+schema ExtS version 1 {
+  entity Counter "counter" {
+    x: Z "x";
+    y: Z "y";
+  }
+}
+"#;
+    let law2 = r#"
+law ExtL using ExtS {
+  invariant required sum_five(c: Counter) { c.x + c.y == 5 }
+  change fix_x(c: Counter, nx: Z) { allow c.x = nx; }
+}
+"#;
+    let map2 = r#"
+archmap ExtM using ExtS {
+  origin o1 observed via static_analysis @ "src/lib.rs:1-1";
+  snapshot s1 by o1 { subject a: Counter { x = 1; y = 2; } }
+  snapshot s2 by o1 { subject a: Counter { x = 10; y = 20; } }
+}
+"#;
+    ws2.setup_ws(schema2, law2, map2)?;
+    let (c_sol, out_sol, err_sol) = cli(&ws2, &["solve", "--change", "fix_x", "--snapshot", "s1"]);
+    assert_eq!(c_sol, 0, "stderr={err_sol}, stdout={out_sol}");
+    let h_sol = require_handle(&parse_env(&out_sol)?);
+    let (c_mis, out_mis, _) = cli(
+        &ws2,
+        &[
+            "record",
+            "--on",
+            &format!("{h_sol}#0"),
+            "--extends",
+            "s2",
+            "--snapshot",
+            "s_bad_ext",
+        ],
+    );
+    assert_eq!(
+        c_mis, 64,
+        "mismatched --extends s2 on s1 solve handle must fail closed (exit 64): stdout={out_mis}"
+    );
+    let (c_ok, out_ok, err_ok) = cli(
+        &ws2,
+        &[
+            "record",
+            "--on",
+            &format!("{h_sol}#0"),
+            "--extends",
+            "s1",
+            "--snapshot",
+            "s_ok_ext",
+        ],
+    );
+    assert_eq!(c_ok, 0, "stderr={err_ok}, stdout={out_ok}");
+    let (c_v2, out_v2, err_v2) = cli(&ws2, &["verify", "--snapshot", "s_ok_ext"]);
+    assert_eq!(c_v2, 0, "stderr={err_v2}, stdout={out_v2}");
+
+    // Major 3 (R4): 同名 Bool フィールドを持つ異種 2 エンティティ (A.flag, B.flag) の有限修復で
+    // sol_0 (A=true, B=false) と sol_1 (A=false, B=true) の間に偽のクロスソート比較同型が出ないこと
+    let ws3 = TempWs::new("e_r4_m3_cross_sort_finite")?;
+    let schema3 = r#"
+schema MultiFinS version 1 {
+  entity A "a" { flag: Bool "flag"; }
+  entity B "b" { flag: Bool "flag"; }
+}
+"#;
+    let law3 = r#"
+law MultiFinL using MultiFinS {
+  invariant required diff_flags(a: A, b: B) { a.flag != b.flag }
+  change flip_both(a: A, b: B, fa: Bool, fb: Bool) {
+    allow a.flag = fa;
+    allow b.flag = fb;
+  }
+}
+"#;
+    let map3 = r#"
+archmap MultiFinM using MultiFinS {
+  origin o1 observed via static_analysis @ "src/lib.rs:1-1";
+  snapshot s0 by o1 {
+    subject a1: A { flag = false; }
+    subject b1: B { flag = false; }
+  }
+}
+"#;
+    ws3.setup_ws(schema3, law3, map3)?;
+    let (c_fin, out_fin, err_fin) = cli(&ws3, &["solve", "--change", "flip_both"]);
+    assert_eq!(c_fin, 0, "stderr={err_fin}, stdout={out_fin}");
+    let ev3 = load_evidence(&ws3, &require_handle(&parse_env(&out_fin)?))?;
+    let fcr = ev3.certificates["finite_carrier_reconstruction"].as_obj("fcr")?;
+    assert!(fcr["applicable"].as_bool("app")?);
+    assert_eq!(fcr["model_scope"].as_str("ms")?, "repair_assignments");
+    assert_eq!(fcr["models_compared"].as_u64("mc")?, 2);
+    let pairs = fcr["pairwise_comparisons"].as_arr("pairs")?;
+    let mut off_diag_checked = 0usize;
+    for p in pairs {
+        let po = p.as_obj("pair")?;
+        let from = po["from"].as_str("from")?;
+        let to = po["to"].as_str("to")?;
+        if from != to {
+            off_diag_checked += 1;
+            assert_eq!(
+                po["comparison_isomorphism_count"].as_u64("iso")?,
+                0,
+                "cross-sort swap between {from} and {to} must NOT be a comparison isomorphism"
+            );
+        }
+    }
+    assert_eq!(off_diag_checked, 2);
+    Ok(())
+}
