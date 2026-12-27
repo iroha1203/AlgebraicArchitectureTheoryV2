@@ -179,6 +179,12 @@ pub(super) fn run_record_from_handle(
 
     // 4. ハンドル種別に応じた原子的 RecordAction 列の生成
     let actions = if let Some(mr) = mr_opt {
+        if opts.extends.is_some() {
+            return Err(IrError::usage(
+                "conflicting_flags",
+                "`--extends` cannot be combined with `record --on <minimal-realization-handle>` (materializes a standalone proposed snapshot)",
+            ));
+        }
         if let Some(idx) = href.candidate_index
             && idx != 0
         {
@@ -192,6 +198,12 @@ pub(super) fn run_record_from_handle(
         }
         build_actions_from_minimal_realization(&ir, &mr, &snap_id, &origin_id, &at_anchor, sp)?
     } else if loaded.stored.command == "compose" {
+        if opts.extends.is_some() {
+            return Err(IrError::usage(
+                "conflicting_flags",
+                "`--extends` cannot be combined with `record --on <compose-handle>` (materializes a standalone assembled proposed snapshot)",
+            ));
+        }
         let ev = load_evidence(&ctx_loaded.state_dir, &href.handle)?;
         build_actions_from_compose_assemble(
             &ir,
@@ -318,23 +330,26 @@ fn build_actions_from_compose_assemble(
         .get("equivalence_classes")
         .and_then(|v| v.as_arr("assembled_map.equivalence_classes").ok());
 
-    // 同値類の先頭メンバーから代表主体の型を逆引きする
+    // 同値類の先頭メンバーから代表主体の型を逆引きし、全メンバー一覧も保持する
     let mut rep_types: BTreeMap<String, String> = BTreeMap::new();
+    let mut eq_class_members: Vec<Vec<String>> = Vec::new();
     if let Some(classes) = eq_classes {
         for cls in classes {
             if let Ok(members) = cls.as_arr("equivalence_class") {
                 let mut found_ty: Option<String> = None;
                 let mut member_ids = Vec::new();
+                let mut full_members = Vec::new();
                 for m in members {
-                    if let Ok(s) = m.as_str("member")
-                        && let Some((sid, oid)) = s.split_once("::")
-                    {
-                        member_ids.push(oid.to_owned());
-                        if found_ty.is_none()
-                            && let Some(snap) = ir.object_model.snapshots.get(sid)
-                            && let Some(subj) = snap.subjects.get(oid)
-                        {
-                            found_ty = Some(subj.type_qname.clone());
+                    if let Ok(s) = m.as_str("member") {
+                        full_members.push(s.to_owned());
+                        if let Some((sid, oid)) = s.split_once("::") {
+                            member_ids.push(oid.to_owned());
+                            if found_ty.is_none()
+                                && let Some(snap) = ir.object_model.snapshots.get(sid)
+                                && let Some(subj) = snap.subjects.get(oid)
+                            {
+                                found_ty = Some(subj.type_qname.clone());
+                            }
                         }
                     }
                 }
@@ -342,6 +357,9 @@ fn build_actions_from_compose_assemble(
                     for mid in member_ids {
                         rep_types.entry(mid).or_insert_with(|| ty.clone());
                     }
+                }
+                if !full_members.is_empty() {
+                    eq_class_members.push(full_members);
                 }
             }
         }
@@ -354,6 +372,7 @@ fn build_actions_from_compose_assemble(
     }];
     let mut used_ids = std::collections::BTreeSet::new();
     let mut rep_to_clean: BTreeMap<String, String> = BTreeMap::new();
+    let mut member_to_clean: BTreeMap<String, String> = BTreeMap::new();
     for rep_id in assembled_subjects.keys() {
         let base_ident = sanitize_lower_ident(rep_id);
         let mut clean_id = base_ident.clone();
@@ -362,7 +381,25 @@ fn build_actions_from_compose_assemble(
             clean_id = format!("{base_ident}_{suffix}");
             suffix += 1;
         }
-        rep_to_clean.insert(rep_id.clone(), clean_id);
+        rep_to_clean.insert(rep_id.clone(), clean_id.clone());
+        for part in rep_id.split('+') {
+            if part.contains("::") {
+                member_to_clean.insert(part.to_owned(), clean_id.clone());
+            }
+        }
+    }
+    for members in &eq_class_members {
+        let clean = members
+            .iter()
+            .find_map(|m| member_to_clean.get(m).cloned())
+            .or_else(|| rep_to_clean.get(&members.join("+")).cloned());
+        if let Some(cid) = clean {
+            for m in members {
+                member_to_clean
+                    .entry(m.clone())
+                    .or_insert_with(|| cid.clone());
+            }
+        }
     }
 
     for (rep_id, fields_wire) in assembled_subjects {
@@ -395,7 +432,8 @@ fn build_actions_from_compose_assemble(
         let fobj = fields_wire.as_obj(&format!("assembled_subjects.{rep_id}"))?;
         let mut assigns = Vec::with_capacity(fobj.len());
         for (fname, fval) in fobj {
-            let ir_val = remap_assembled_refs(decode_wire_ir_value(fval)?, &rep_to_clean);
+            let ir_val =
+                remap_assembled_refs(decode_wire_ir_value(fval)?, &rep_to_clean, &member_to_clean);
             let dsl_val = format_ir_value_for_dsl(&ir_val)?;
             let value = parse_value_expr_str(&dsl_val)?;
             assigns.push(FieldAssign {
@@ -424,41 +462,52 @@ fn build_actions_from_compose_assemble(
     Ok(actions)
 }
 
-fn remap_assembled_refs(val: IrValue, rep_to_clean: &BTreeMap<String, String>) -> IrValue {
+fn remap_assembled_refs(
+    val: IrValue,
+    rep_to_clean: &BTreeMap<String, String>,
+    member_to_clean: &BTreeMap<String, String>,
+) -> IrValue {
     match val {
         IrValue::SelfSubjectRef(t) => {
-            IrValue::SelfSubjectRef(rep_to_clean.get(&t).cloned().unwrap_or(t))
+            let mapped = rep_to_clean
+                .get(&t)
+                .or_else(|| member_to_clean.get(&t))
+                .cloned()
+                .unwrap_or(t);
+            IrValue::SelfSubjectRef(mapped)
         }
         IrValue::SubjectRef { snapshot, subject } => {
-            if let Some(clean) = rep_to_clean.get(&subject) {
-                IrValue::SelfSubjectRef(clean.clone())
-            } else if let Some(clean) = rep_to_clean.get(&format!("{snapshot}::{subject}")) {
+            if let Some(clean) = member_to_clean.get(&format!("{snapshot}::{subject}")) {
                 IrValue::SelfSubjectRef(clean.clone())
             } else {
                 IrValue::SubjectRef { snapshot, subject }
             }
         }
-        IrValue::Some(inner) => IrValue::Some(Box::new(remap_assembled_refs(*inner, rep_to_clean))),
+        IrValue::Some(inner) => IrValue::Some(Box::new(remap_assembled_refs(
+            *inner,
+            rep_to_clean,
+            member_to_clean,
+        ))),
         IrValue::Ctor { path, args } => IrValue::Ctor {
             path,
             args: args
                 .into_iter()
-                .map(|a| remap_assembled_refs(a, rep_to_clean))
+                .map(|a| remap_assembled_refs(a, rep_to_clean, member_to_clean))
                 .collect(),
         },
         IrValue::Tuple(xs) => IrValue::Tuple(
             xs.into_iter()
-                .map(|x| remap_assembled_refs(x, rep_to_clean))
+                .map(|x| remap_assembled_refs(x, rep_to_clean, member_to_clean))
                 .collect(),
         ),
         IrValue::List(xs) => IrValue::List(
             xs.into_iter()
-                .map(|x| remap_assembled_refs(x, rep_to_clean))
+                .map(|x| remap_assembled_refs(x, rep_to_clean, member_to_clean))
                 .collect(),
         ),
         IrValue::Set(xs) => IrValue::Set(
             xs.into_iter()
-                .map(|x| remap_assembled_refs(x, rep_to_clean))
+                .map(|x| remap_assembled_refs(x, rep_to_clean, member_to_clean))
                 .collect(),
         ),
         IrValue::Map(entries) => IrValue::Map(
@@ -466,8 +515,8 @@ fn remap_assembled_refs(val: IrValue, rep_to_clean: &BTreeMap<String, String>) -
                 .into_iter()
                 .map(|(k, v)| {
                     (
-                        remap_assembled_refs(k, rep_to_clean),
-                        remap_assembled_refs(v, rep_to_clean),
+                        remap_assembled_refs(k, rep_to_clean, member_to_clean),
+                        remap_assembled_refs(v, rep_to_clean, member_to_clean),
                     )
                 })
                 .collect(),
@@ -585,7 +634,7 @@ fn format_ir_value_for_dsl(val: &IrValue) -> IrResult<String> {
                 .collect::<IrResult<Vec<_>>>()?;
             format!("#{{{}}}", rendered.join(", "))
         }
-        IrValue::SelfSubjectRef(s) => format!("@{s}"),
+        IrValue::SelfSubjectRef(s) => s.clone(),
         IrValue::SubjectRef { snapshot, subject } => format!("@{snapshot}/{subject}"),
         IrValue::Map(entries) => {
             let mut parts = Vec::with_capacity(entries.len());

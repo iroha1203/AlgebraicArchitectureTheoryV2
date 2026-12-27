@@ -204,14 +204,32 @@ pub(crate) fn build_overlay_from_minimal_realization(
             let Some(ent) = ir.object_model.entities.get(&subj.type_qname) else {
                 continue;
             };
-            let entity_field_names: BTreeSet<&str> =
-                ent.fields.iter().map(|f| f.name.as_str()).collect();
+            let entity_field_types: BTreeMap<&str, &ResolvedType> = ent
+                .fields
+                .iter()
+                .map(|f| (f.name.as_str(), &f.ty))
+                .collect();
             for (row_idx, fname) in s.state_var_names.iter().enumerate() {
-                if !entity_field_names.contains(fname.as_str()) {
+                let Some(&fty) = entity_field_types.get(fname.as_str()) else {
                     return Err(IrError::invalid(
                         "realization_schema_mismatch",
                         format!(
                             "minimal realization coordinate `{fname}` does not exist on entity `{}` (subject `{sid}`)",
+                            subj.type_qname
+                        ),
+                    ));
+                };
+                let type_ok = match (&domain, fty) {
+                    (CoeffDomain::Z, ResolvedType::Z) => true,
+                    (CoeffDomain::Q, ResolvedType::Q) => true,
+                    (CoeffDomain::Fp(p), ResolvedType::Fp(q)) => p == q,
+                    _ => false,
+                };
+                if !type_ok {
+                    return Err(IrError::invalid(
+                        "realization_schema_mismatch",
+                        format!(
+                            "minimal realization coordinate `{fname}` has domain `{domain}` incompatible with entity field `{}.{fname}`",
                             subj.type_qname
                         ),
                     ));
@@ -693,6 +711,41 @@ pub(crate) fn run_verify_safe_scheme_on_realization(
                     locations: Vec::new(),
                 });
             }
+        }
+        for dst in &ss.dual_state_results {
+            if dst.safe_for_all_words && dst.counterexample_word.is_none() {
+                continue;
+            }
+            let orig_sid = dst.id.split("__dual_").next().unwrap_or(&dst.id);
+            let word = dst.counterexample_word.clone().unwrap_or_default();
+            findings.push(Finding {
+                id: format!("f_dual_word_{}", dst.id),
+                kind: FindingKind::Counterexample,
+                severity: Severity::Blocking,
+                code: FindingCode::Domain(
+                    archsig_ir::DomainFindingCode::SafeSchemeDualCounterexampleWord,
+                ),
+                title: format!(
+                    "双対数接プローブ `{}` で一次非還元性／反例語 [{}] を検出",
+                    dst.id,
+                    word.join(" -> ")
+                ),
+                detail: WireJson::obj([
+                    ("probe_id", WireJson::Str(dst.id.clone())),
+                    ("subject", WireJson::Str(orig_sid.to_owned())),
+                    (
+                        "word",
+                        WireJson::Arr(word.into_iter().map(WireJson::Str).collect()),
+                    ),
+                    (
+                        "violating_law",
+                        dst.violating_law
+                            .as_ref()
+                            .map_or(WireJson::Null, |l| WireJson::Str(l.clone())),
+                    ),
+                ]),
+                locations: Vec::new(),
+            });
         }
     }
 

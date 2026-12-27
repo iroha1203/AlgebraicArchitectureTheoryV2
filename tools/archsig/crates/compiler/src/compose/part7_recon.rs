@@ -51,7 +51,7 @@ pub(crate) fn attach_assemble_part7_certs(
     Ok(())
 }
 
-fn resolved_type_is_finite_scalar(ir: &UnifiedIr, ty: &ResolvedType) -> bool {
+fn resolved_type_is_pure_finite_scalar(ir: &UnifiedIr, ty: &ResolvedType) -> bool {
     match ty {
         ResolvedType::Bool => true,
         ResolvedType::Fp(p) => *p <= num_bigint::BigUint::from(256u32),
@@ -60,10 +60,15 @@ fn resolved_type_is_finite_scalar(ir: &UnifiedIr, ty: &ResolvedType) -> bool {
             .data_types
             .get(dq)
             .is_some_and(|d| d.ctors.iter().all(|c| c.args.is_empty())),
-        ResolvedType::Option(inner) => resolved_type_is_finite_scalar(ir, inner),
-        ResolvedType::Z | ResolvedType::Q | ResolvedType::Text => false,
-        ResolvedType::Entity(_) | ResolvedType::Ref(_) | ResolvedType::Owned { .. } => true,
+        ResolvedType::Option(inner) => resolved_type_is_pure_finite_scalar(ir, inner),
         _ => false,
+    }
+}
+
+fn resolved_type_is_finite_carrier_field(ir: &UnifiedIr, ty: &ResolvedType) -> bool {
+    match ty {
+        ResolvedType::Entity(_) | ResolvedType::Ref(_) | ResolvedType::Owned { .. } => true,
+        _ => resolved_type_is_pure_finite_scalar(ir, ty),
     }
 }
 
@@ -73,7 +78,7 @@ fn entity_carrier_is_finite(ir: &UnifiedIr, type_qname: &str) -> bool {
     };
     ent.fields
         .iter()
-        .all(|f| resolved_type_is_finite_scalar(ir, &f.ty))
+        .all(|f| resolved_type_is_finite_carrier_field(ir, &f.ty))
 }
 
 fn build_local_table_reconstruction_cert(
@@ -82,7 +87,8 @@ fn build_local_table_reconstruction_cert(
     assembled_subjects: &BTreeMap<String, AssembledSubject>,
 ) -> Result<WireJson, archsig_eval::EvalError> {
     let mut infinite_entities = BTreeSet::new();
-    for asub in assembled_subjects.values() {
+    let mut rep_type_qname: BTreeMap<&str, &str> = BTreeMap::new();
+    for (rep, asub) in assembled_subjects {
         let type_qname = asub.members.iter().find_map(|(sid, oid)| {
             ctx.ir
                 .object_model
@@ -91,10 +97,11 @@ fn build_local_table_reconstruction_cert(
                 .and_then(|s| s.subjects.get(oid))
                 .map(|su| su.type_qname.as_str())
         });
-        if let Some(tq) = type_qname
-            && !entity_carrier_is_finite(ctx.ir, tq)
-        {
-            infinite_entities.insert(tq.to_owned());
+        if let Some(tq) = type_qname {
+            rep_type_qname.insert(rep.as_str(), tq);
+            if !entity_carrier_is_finite(ctx.ir, tq) {
+                infinite_entities.insert(tq.to_owned());
+            }
         }
     }
     if !infinite_entities.is_empty() {
@@ -112,11 +119,36 @@ fn build_local_table_reconstruction_cert(
             (
                 "detail",
                 WireJson::Str(
-                    "finite-carrier local-table morphism enumeration is skipped fail-closed because assembled entities include infinite or non-nullary carrier types"
+                    "finite-carrier local-table morphism enumeration is skipped fail-closed because assembled entities include infinite, non-nullary, or optional-ref carrier types"
                         .to_owned(),
                 ),
             ),
         ]));
+    }
+
+    // スキーマ宣言フィールド基準で、全メンバーにわたって未観測（Missing/未記録）のフィールドを検出する
+    let mut schema_missing_entries: BTreeSet<String> = BTreeSet::new();
+    for (rep, asub) in assembled_subjects {
+        let Some(&tq) = rep_type_qname.get(rep.as_str()) else {
+            continue;
+        };
+        let Some(ent) = ctx.ir.object_model.entities.get(tq) else {
+            continue;
+        };
+        for f in &ent.fields {
+            let has_known = asub.members.iter().any(|(sid, oid)| {
+                ctx.ir
+                    .object_model
+                    .snapshots
+                    .get(sid)
+                    .and_then(|s| s.subjects.get(oid))
+                    .and_then(|su| su.fields.get(&f.name))
+                    .is_some_and(|fs| matches!(fs, FieldState::Known { .. }))
+            });
+            if !has_known {
+                schema_missing_entries.insert(format!("field:{}.{}({rep})", tq, f.name));
+            }
+        }
     }
 
     // 同値類代表マップ: (snap_id, orig_subj_id) -> assembled_rep_id
@@ -260,9 +292,15 @@ fn build_local_table_reconstruction_cert(
         )
     })?;
 
+    let mut all_missing: Vec<String> = recon.missing_entries;
+    all_missing.extend(schema_missing_entries);
+    all_missing.sort();
+    all_missing.dedup();
+    let total_defined = recon.total_defined && all_missing.is_empty();
+
     let max_enum = ctx.ir.limits.max_enum_points.min(4096);
     let morph_json = if recon.consistent
-        && recon.total_defined
+        && total_defined
         && let Some(model) = &recon.model
     {
         match run_shigure_guarded(ctx.ir, ctx.control, || {
@@ -284,26 +322,24 @@ fn build_local_table_reconstruction_cert(
         ("applicable", WireJson::Bool(true)),
         ("fragment_count", WireJson::Nat(fragments.len() as u64)),
         ("consistent", WireJson::Bool(recon.consistent)),
-        ("total_defined", WireJson::Bool(recon.total_defined)),
+        ("total_defined", WireJson::Bool(total_defined)),
         (
             "conflicts",
             WireJson::Arr(recon.conflicts.into_iter().map(WireJson::Str).collect()),
         ),
         (
             "missing_entries",
-            WireJson::Arr(
-                recon
-                    .missing_entries
-                    .into_iter()
-                    .map(WireJson::Str)
-                    .collect(),
-            ),
+            WireJson::Arr(all_missing.into_iter().map(WireJson::Str).collect()),
         ),
         (
             "carrier",
-            recon.model.as_ref().map_or(WireJson::Arr(Vec::new()), |m| {
-                WireJson::Arr(m.carrier.iter().cloned().map(WireJson::Str).collect())
-            }),
+            if total_defined {
+                recon.model.as_ref().map_or(WireJson::Arr(Vec::new()), |m| {
+                    WireJson::Arr(m.carrier.iter().cloned().map(WireJson::Str).collect())
+                })
+            } else {
+                WireJson::Arr(Vec::new())
+            },
         ),
         ("endomorphisms_and_automorphisms", morph_json),
     ]))

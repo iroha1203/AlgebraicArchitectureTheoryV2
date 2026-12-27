@@ -1564,3 +1564,239 @@ archmap M56 using S56 {
     );
     Ok(())
 }
+
+#[test]
+fn group_e_r2_audit_regressions_majors_1_to_3() -> TRes {
+    // Major 1 (R2): 全主体で `healthy = missing` のとき `total_defined=false` かつ `endomorphisms_and_automorphisms=null`
+    let ws1 = TempWs::new("e_r2_m1_all_missing")?;
+    let schema1 = r#"
+schema AllMissS version 1 {
+  data Role "role" { Primary "p"; Replica "r"; }
+  entity Node "node" {
+    role: Role "role";
+    healthy: Bool "health";
+  }
+}
+"#;
+    let law1 = r#"
+law AllMissL using AllMissS {
+  correspondence same_role(a: Node -> b: Node) { map a.role -> b.role; }
+}
+"#;
+    let map1 = r#"
+archmap AllMissM using AllMissS {
+  origin o1 observed via static_analysis @ "src/lib.rs:1-1";
+  snapshot s1 by o1 {
+    subject n1: Node { role = Primary; healthy = missing; }
+    subject n2: Node { role = Replica; healthy = missing; }
+  }
+  snapshot s2 by o1 {
+    subject n1b: Node { role = Primary; healthy = missing; }
+    subject n2b: Node { role = Replica; healthy = missing; }
+  }
+}
+"#;
+    ws1.setup_ws(schema1, law1, map1)?;
+    let (c1, out1, err1) = cli(
+        &ws1,
+        &[
+            "compose",
+            "--assemble",
+            "--correspondence",
+            "same_role",
+            "--snapshots",
+            "s1,s2",
+        ],
+    );
+    assert_eq!(c1, 0, "stderr={err1}, stdout={out1}");
+    let ev1 = load_evidence(&ws1, &require_handle(&parse_env(&out1)?))?;
+    let ltr1 = ev1.certificates["local_table_reconstruction"].as_obj("ltr1")?;
+    assert!(
+        !(ltr1["total_defined"].as_bool("tot")?),
+        "all-missing field `healthy` must produce total_defined=false"
+    );
+    assert!(
+        !ltr1["missing_entries"].as_arr("me")?.is_empty(),
+        "all-missing field `healthy` must be listed in missing_entries"
+    );
+    assert!(
+        matches!(
+            ltr1["endomorphisms_and_automorphisms"],
+            archsig_ir::WireJson::Null
+        ),
+        "partial table with missing_entries must not enumerate morphisms: {:?}",
+        ltr1["endomorphisms_and_automorphisms"]
+    );
+
+    // Major 2 (R2) + Minor 2 + Minor 5: `verify --on <mr> --all-words --dual-probe` が
+    // SafeSchemeDualCounterexampleWord を 1 件以上出力（0-finding REFUTED にならない）
+    let ws2 = TempWs::new("e_r2_m2_dual")?;
+    let schema2 = r#"
+schema DualS version 1 {
+  entity State1 "state" { x: Z "x"; }
+}
+"#;
+    let law2 = r#"
+law DualL using DualS {
+  operation keep(s: State1) { s.x' = s.x; }
+  invariant required preserved_one(s: State1) { s.x == 1 }
+}
+"#;
+    let map2 = r#"
+archmap DualM using DualS {
+  origin o1 observed via static_analysis @ "src/lib.rs:1-1";
+  snapshot s0 by o1 { subject st: State1 { x = 1; } }
+  trace t1 on State1 observing Z by o1 {
+    [] => 1;
+    [keep] => 1;
+    [keep, keep] => 1;
+  }
+}
+"#;
+    ws2.setup_ws(schema2, law2, map2)?;
+    let (ch, outh, errh) = cli(
+        &ws2,
+        &["plan-obs", "--from-trace", "t1", "--max-state-dim", "1"],
+    );
+    assert_eq!(ch, 0, "stderr={errh}, stdout={outh}");
+    let h_mr = require_handle(&parse_env(&outh)?);
+
+    let (cd, outd, errd) = cli(
+        &ws2,
+        &["verify", "--on", &h_mr, "--all-words", "--dual-probe"],
+    );
+    assert_eq!(
+        cd, 1,
+        "dual probe on x == 1 must detect tangent obstruction (exit 1): stderr={errd}, stdout={outd}"
+    );
+    let env_d = parse_env(&outd)?;
+    assert_eq!(env_d.verdict, Verdict::Refuted);
+    assert!(
+        env_d.findings.iter().any(|f| {
+            f.code
+                == archsig_ir::FindingCode::Domain(
+                    archsig_ir::DomainFindingCode::SafeSchemeDualCounterexampleWord,
+                )
+        }),
+        "dual probe Refuted must include SafeSchemeDualCounterexampleWord finding (not 0 findings): {:?}",
+        env_d.findings
+    );
+
+    // Minor 2: `<mr>#99` は共通デコーダで exit 64 拒否
+    let (c_idx, out_idx, _) = cli(
+        &ws2,
+        &["verify", "--on", &format!("{h_mr}#99"), "--all-words"],
+    );
+    assert_eq!(
+        c_idx, 65,
+        "verify --on <mr>#99 must be rejected fail-closed (exit 65): stdout={out_idx}"
+    );
+
+    // Minor 5: `record --on <mr> --extends s0` は exit 64 拒否
+    let (c_ext, out_ext, _) = cli(&ws2, &["record", "--on", &h_mr, "--extends", "s0"]);
+    assert_eq!(
+        c_ext, 64,
+        "record --on <mr> --extends must be rejected (exit 64): stdout={out_ext}"
+    );
+
+    // Major 3 (R2): 2 メンバー統合＋`Ref<Node>` を持つ `compose --assemble` -> `record --on` -> `verify`
+    let ws3 = TempWs::new("e_r2_m3_ref_remap")?;
+    let schema3 = r#"
+schema RefAsmS version 1 {
+  entity Node "node" {
+    key: Z "key";
+    partner: Ref<Node> "partner";
+    extra: Bool "extra";
+  }
+}
+"#;
+    let law3 = r#"
+law RefAsmL using RefAsmS {
+  correspondence same_key(a: Node -> b: Node) { map a.key -> b.key; }
+  invariant optional partner_extra_ok(n: Node) { n.partner.extra == true }
+}
+"#;
+    let map3 = r#"
+archmap RefAsmM using RefAsmS {
+  origin o1 observed via static_analysis @ "src/lib.rs:1-1";
+  snapshot s_a by o1 {
+    subject a1: Node { key = 1; partner = b1; extra = true; }
+    subject b1: Node { key = 2; partner = a1; extra = missing; }
+  }
+  snapshot s_b by o1 {
+    subject a2: Node { key = 1; partner = missing; extra = true; }
+    subject b2: Node { key = 2; partner = missing; extra = true; }
+  }
+}
+"#;
+    ws3.setup_ws(schema3, law3, map3)?;
+    ws3.write("src/lib.rs", "pub fn stub() {}\n")?;
+    let (ca, outa, erra) = cli(
+        &ws3,
+        &[
+            "compose",
+            "--assemble",
+            "--correspondence",
+            "same_key",
+            "--snapshots",
+            "s_a,s_b",
+        ],
+    );
+    assert_eq!(
+        ca, 0,
+        "compose --assemble failed: stderr={erra}, stdout={outa}"
+    );
+    let h_asm = require_handle(&parse_env(&outa)?);
+
+    let (cr, outr, errr) = cli(
+        &ws3,
+        &[
+            "record",
+            "--on",
+            &format!("{h_asm}#0"),
+            "--snapshot",
+            "s_prop",
+            "--origin",
+            "orig_prop",
+        ],
+    );
+    assert_eq!(
+        cr, 0,
+        "record --on compose handle failed: stderr={errr}, stdout={outr}"
+    );
+
+    // 元の observed スナップショット s_a では b1.extra=missing のため Undetermined (exit 2)
+    let (cv_a, outv_a, _) = cli(
+        &ws3,
+        &[
+            "verify",
+            "--snapshot",
+            "s_a",
+            "--target",
+            "partner_extra_ok",
+        ],
+    );
+    assert_eq!(
+        cv_a, 2,
+        "original s_a must remain Undetermined on partner_extra_ok: stdout={outv_a}"
+    );
+
+    // 実体化済み proposed スナップショット s_prop では partner が統合済みローカル主体 (extra=true) へ
+    // 再マップされているため Established (exit 0)
+    let (cv, outv, errv) = cli(
+        &ws3,
+        &[
+            "verify",
+            "--snapshot",
+            "s_prop",
+            "--target",
+            "partner_extra_ok",
+        ],
+    );
+    assert_eq!(
+        cv, 0,
+        "verify on materialized assembled snapshot must succeed via remapped local Ref<Node>: stderr={errv}, stdout={outv}"
+    );
+    assert_eq!(parse_env(&outv)?.verdict, Verdict::Established);
+    Ok(())
+}

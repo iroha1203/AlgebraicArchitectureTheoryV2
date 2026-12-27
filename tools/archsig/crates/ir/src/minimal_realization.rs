@@ -367,6 +367,17 @@ pub fn try_extract_minimal_realization(
             ),
         ));
     }
+    if let Some(idx) = href.candidate_index
+        && idx != 0
+    {
+        return Err(IrError::usage(
+            "candidate_out_of_range",
+            format!(
+                "minimal realization handle `{}` only supports index #0, got #{idx}",
+                href.handle
+            ),
+        ));
+    }
     let mr = PersistedMinimalRealization::from_wire_json(cert)?;
     if !mr.verified {
         return Err(IrError::invalid(

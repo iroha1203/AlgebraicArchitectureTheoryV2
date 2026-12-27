@@ -152,19 +152,21 @@ pub(crate) fn induce_op_graph_from_ir(
             .iter()
             .filter_map(|(_, ty)| ty.target_qname())
             .collect();
-        for pair in ent_params.windows(2) {
-            let (t_from, t_to) = (pair[0], pair[1]);
-            if let (Some(vs_from), Some(vs_to)) =
-                (entity_to_verts.get(t_from), entity_to_verts.get(t_to))
-            {
-                for u in vs_from {
-                    for v in vs_to {
-                        if u != v {
-                            edges_set.insert(OpGraphEdge {
-                                id: format!("op:{}:{u}->{v}", op.qname),
-                                from: u.clone(),
-                                to: v.clone(),
-                            });
+        for i in 0..ent_params.len() {
+            for j in (i + 1)..ent_params.len() {
+                let (t_from, t_to) = (ent_params[i], ent_params[j]);
+                if let (Some(vs_from), Some(vs_to)) =
+                    (entity_to_verts.get(t_from), entity_to_verts.get(t_to))
+                {
+                    for u in vs_from {
+                        for v in vs_to {
+                            if u != v {
+                                edges_set.insert(OpGraphEdge {
+                                    id: format!("op:{}:{u}->{v}", op.qname),
+                                    from: u.clone(),
+                                    to: v.clone(),
+                                });
+                            }
                         }
                     }
                 }

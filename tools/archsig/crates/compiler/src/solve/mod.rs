@@ -498,6 +498,7 @@ fn compile_and_run_solve_inner(
         sub_req.snapshot = Some(snap_id);
         let (env, mut ev) = compile_and_run_solve_no_reuse(&sub_ctx, &sub_req)?;
         if let Some(meta) = mr_meta
+            && env.verdict != Verdict::Interrupted
             && !ev.certificates.contains_key("minimal_realization_source")
         {
             ev.certificates
