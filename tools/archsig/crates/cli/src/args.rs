@@ -1436,13 +1436,14 @@ fn build_solve_opts(args: &[String]) -> IrResult<SolveOpts> {
             }
             "--why-not" => {
                 let raw = v.as_str();
-                if raw.trim().is_empty() {
+                let before = out.why_not.len();
+                push_csv_balanced(&mut out.why_not, raw);
+                if out.why_not.len() == before {
                     return Err(IrError::usage(
                         "invalid_why_not",
                         "`--why-not` requires a non-empty assignment expression",
                     ));
                 }
-                push_csv_balanced(&mut out.why_not, raw);
             }
             _ => unreachable!(),
         }

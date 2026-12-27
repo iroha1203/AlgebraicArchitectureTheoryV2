@@ -1694,3 +1694,234 @@ archmap TlaMap using TlaS {
 
     Ok(())
 }
+
+#[test]
+fn issues_8536_to_8547_r1_review_regressions() -> Result<(), Box<dyn std::error::Error>> {
+    // R1 Major-1: missing store_digest and deleted store/<H>.json must both fail-closed (exit 65)
+    {
+        let ws = TempWs::new("r1_store_fail_closed")?;
+        let schema = "schema S version 1 {\n  entity E \"e\" { x: Z \"x\"; }\n}\n";
+        let law = r#"
+law L using S {
+  invariant required ok(e: E) { e.x == 2 }
+  change ch(e: E, d: Z) { allow e.x = e.x + d; goal e.x' == 2; }
+}
+"#;
+        let map = "archmap M using S {\n  origin o1 specification via human_adopted note \"s\";\n  snapshot v0 by o1 { subject e0: E { x = 1; } }\n}\n";
+        ws.setup_ws(schema, law, map)?;
+        let solved = parse_env(&cli(&ws, &["solve", "--change", "L.ch"]))?;
+        assert_eq!(solved.exit_code, 0);
+        let h = solved.handle.clone().expect("handle");
+
+        let store_path = ws.root.join(format!(".archsig/store/{h}.json"));
+        let orig_store = fs::read_to_string(&store_path)?;
+        // Strip store_digest field from store/<H>.json (keeping valid JSON) -> must reject as corrupted_store (exit 65)
+        let mut parsed = archsig_ir::parse_wire_json(orig_store.as_bytes())?;
+        if let archsig_ir::WireJson::Obj(ref mut map) = parsed {
+            assert!(map.remove("store_digest").is_some());
+        }
+        use archsig_ir::WireJsonExt as _;
+        fs::write(&store_path, parsed.to_pretty_json())?;
+        let res_no_digest = cli(&ws, &["verify", "--on", &format!("{h}#0")]);
+        assert_eq!(
+            res_no_digest.exit_code, 65,
+            "missing store_digest must fail-closed: {}",
+            res_no_digest.stdout
+        );
+        assert!(
+            res_no_digest.stdout.contains("corrupted_store"),
+            "stdout={}",
+            res_no_digest.stdout
+        );
+
+        // Delete store/<H>.json while leaving evidence/<H>.json -> load_evidence must fail-closed (exit 65)
+        fs::remove_file(&store_path)?;
+        let ev_err = archsig_ir::store::load_evidence(&ws.root.join(".archsig"), &h)
+            .expect_err("load_evidence must reject missing store/<H>.json");
+        assert_eq!(ev_err.code, "corrupted_evidence");
+
+        // Restore store for cleanliness
+        fs::write(&store_path, orig_store)?;
+    }
+
+    // R1 Major-2: merge with both Undetermined (unknown slot) and Refuted invariants must return Refuted (not masked by Undetermined)
+    {
+        let ws = TempWs::new("r1_merge_refuted_over_undet")?;
+        let schema = r#"
+schema M3U version 1 {
+  entity Other "o" {
+    u: Q "unobserved";
+  }
+  entity N "n" {
+    a: Q "a";
+    b: Q "b";
+  }
+}
+"#;
+        let law = r#"
+law M3ULaw using M3U {
+  invariant required a_undet(o: Other) { o.u == 0 }
+  invariant required z_joint_limit(n: N) { n.a * n.b == 0 }
+  change bump_a(n: N, v: Q) { allow n.a = v; goal n.a' == 1; }
+  change bump_b(n: N, v: Q) { allow n.b = v; goal n.b' == 1; }
+}
+"#;
+        let map = r#"
+archmap M3UMap using M3U {
+  origin o1 specification via human_adopted note "seed";
+  snapshot v0 by o1 {
+    subject o0: Other {}
+    subject n0: N { a = 0; b = 0; }
+  }
+}
+"#;
+        ws.setup_ws(schema, law, map)?;
+        let out_a = cli(&ws, &["solve", "--change", "M3ULaw.bump_a"]);
+        assert_eq!(out_a.exit_code, 0, "bump_a={}", out_a.stdout);
+        let ha = parse_env(&out_a)?.handle.expect("ha");
+        let hb = parse_env(&cli(&ws, &["solve", "--change", "M3ULaw.bump_b"]))?
+            .handle
+            .expect("hb");
+        let merged = cli(
+            &ws,
+            &["compose", "--merge", &format!("{ha}#0"), &format!("{hb}#0")],
+        );
+        assert_eq!(
+            merged.exit_code, 1,
+            "Refuted invariant must not be masked by Undetermined invariant: {}",
+            merged.stdout
+        );
+        assert!(
+            merged.stdout.contains("merged_invariant_violated"),
+            "stdout={}",
+            merged.stdout
+        );
+    }
+
+    // R1 Major-3: 1-hop change syntax from inputs-and-dsl.md parses and solves cleanly
+    {
+        let ws = TempWs::new("r1_inputs_dsl_example")?;
+        let schema = r#"
+schema Layered version 1 {
+  data Layer "layer" { Domain "d"; App "a"; Infra "i"; }
+  entity System "sys" { version: Z "ver"; }
+  entity Module owned by sys: System "owned module" {
+    layer: Layer "layer";
+    limit: Z "limit";
+  }
+}
+"#;
+        let law = r#"
+law ArchitectureRules using Layered {
+  invariant required limit_nonneg(s: System, m: Owned<Module, s>) { m.limit >= 0 }
+  change reclassify_module(s: System, m: Owned<Module, s>, target_layer: Layer) {
+    fix m.limit;
+    allow m.layer = target_layer cost 1;
+    goal m.layer' == Layer.App;
+  }
+}
+"#;
+        let map = r#"
+archmap LayeredObs using Layered {
+  origin o1 specification via human_adopted note "seed";
+  snapshot v0 by o1 {
+    subject sys: System { version = 1; }
+    subject m1: Module owned by sys { layer = Layer.Infra; limit = 2; }
+  }
+}
+"#;
+        ws.setup_ws(schema, law, map)?;
+        let res = cli(
+            &ws,
+            &["solve", "--change", "ArchitectureRules.reclassify_module"],
+        );
+        assert_eq!(
+            res.exit_code, 0,
+            "inputs-and-dsl.md 1-hop change must solve cleanly: {}",
+            res.stdout
+        );
+    }
+
+    // R1 Minor-1 & Minor-3 & Minor-4: plan-obs --test-cases limit -> exit 2 + adjust_limit,
+    // --why-not "," -> exit 64, and SHIGURE_LIMIT_KEYS error_envelope -> adjust_limit
+    {
+        let ws = TempWs::new("r1_minor_cli_checks")?;
+        let schema = r#"
+schema TcS version 1 {
+  data Color "color" { R "r"; G "g"; B "b"; }
+  entity E "e" {
+    c1: Color "c1";
+    c2: Color "c2";
+  }
+}
+"#;
+        let law = r#"
+law TcL using TcS {
+  invariant required ok(e: E) { e.c1 != Color.B and (forall x: Color. x == x) }
+  change ch(e: E, x: Color) { allow e.c1 = x; }
+}
+"#;
+        let map = r#"
+archmap TcM using TcS {
+  origin o1 specification via human_adopted note "seed";
+  snapshot v0 by o1 {
+    subject e0: E { c1 = Color.R; c2 = Color.G; }
+  }
+}
+"#;
+        ws.setup_ws(schema, law, map)?;
+
+        // Minor-1: plan-obs --test-cases --limit max_enum_points=1 -> exit 2 + resource_limit_exceeded + adjust_limit
+        let tc = cli(
+            &ws,
+            &["plan-obs", "--test-cases", "--limit", "max_enum_points=1"],
+        );
+        assert_eq!(
+            tc.exit_code, 2,
+            "plan-obs --test-cases must exit 2 on max_enum_points=1: {}",
+            tc.stdout
+        );
+        assert!(
+            tc.stdout.contains("resource_limit_exceeded"),
+            "stdout={}",
+            tc.stdout
+        );
+        assert!(
+            tc.stdout.contains("\"adjust_limit\""),
+            "expected adjust_limit next_action: {}",
+            tc.stdout
+        );
+
+        // Minor-3: --why-not "," -> exit 64 invalid_why_not
+        let wn = cli(&ws, &["solve", "--change", "TcL.ch", "--why-not", ","]);
+        assert_eq!(
+            wn.exit_code, 64,
+            "--why-not ',' must exit 64: {}",
+            wn.stdout
+        );
+        assert!(
+            wn.stdout.contains("invalid_why_not"),
+            "stdout={}",
+            wn.stdout
+        );
+
+        // Minor-4: SHIGURE_LIMIT_KEYS in error_envelope (max_bigint_bits during parse/check) emits adjust_limit
+        let big_p = format!("1{}", "0".repeat(6050));
+        let ws_fp = TempWs::new("r1_minor4_adjust_limit")?;
+        let s_fp = format!(
+            "schema BigFp2 version 1 {{\n  entity E \"e\" {{ x: Fp({big_p}) \"x\"; }}\n}}\n"
+        );
+        let l_fp = "law BigLaw2 using BigFp2 {\n  invariant required ok(e: E) { e.x == e.x }\n}\n";
+        let m_fp = "archmap BigMap2 using BigFp2 {\n  origin o1 specification via human_adopted note \"s\";\n  snapshot v0 by o1 { subject e0: E { x = 0 mod 2; } }\n}\n";
+        ws_fp.setup_ws(&s_fp, l_fp, m_fp)?;
+        let res_fp = cli(&ws_fp, &["verify"]);
+        assert_eq!(res_fp.exit_code, 2, "stdout={}", res_fp.stdout);
+        assert!(
+            res_fp.stdout.contains("\"adjust_limit\""),
+            "expected adjust_limit for max_bigint_bits: {}",
+            res_fp.stdout
+        );
+    }
+
+    Ok(())
+}

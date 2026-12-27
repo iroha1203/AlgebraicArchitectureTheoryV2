@@ -57,7 +57,7 @@ archmap ArchSigCrates using ArchSigArch {
 
   origin read_ir_codes observed via llm_candidate @ "crates/ir/src/codes.rs:327-347" note "resolve_exit_code mapping Undetermined=2, Invalid=65, Unsupported=69";
 
-  origin read_ir_store observed via llm_candidate @ "crates/ir/src/store.rs:347-359" note "load_handle_checked verifying stored ir_digest equality";
+  origin read_ir_store observed via llm_candidate @ "crates/ir/src/store.rs:351-363" note "load_handle_checked verifying stored ir_digest equality";
 
   origin read_lang_ci_def observed via llm_candidate @ "crates/lang/src/check/conclusion_injection.rs:81-127" note "detect_conclusion_injection and reject_conclusion_injection definitions";
 

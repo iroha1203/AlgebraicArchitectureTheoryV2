@@ -198,17 +198,28 @@ pub(crate) fn error_envelope(command: &str, err: &IrError) -> ResponseEnvelope {
             ),
             locations: Vec::new(),
         };
-        let next_action = archsig_ir::NextAction::AskHuman {
-            gate: archsig_ir::HumanGate::ReviewConstraintsOrScope,
-            options: vec![
-                "reduce_overlapping_patches".to_owned(),
-                "simplify_scope".to_owned(),
-            ],
-            reason: format!(
-                "fixed IR guard `{}` ({}) exceeded (observed {}): {}",
-                info.limit_name, info.limit, info.observed, err.message
-            ),
-        };
+        let next_action =
+            if archsig_common::limits::SHIGURE_LIMIT_KEYS.contains(&info.limit_name.as_str()) {
+                let suggested = info.observed.max(info.limit.saturating_mul(2)).max(1);
+                archsig_ir::NextAction::AdjustLimit {
+                    limit_name: info.limit_name.clone(),
+                    current: info.limit,
+                    observed: info.observed,
+                    command: format!("--limit {}={suggested}", info.limit_name),
+                }
+            } else {
+                archsig_ir::NextAction::AskHuman {
+                    gate: archsig_ir::HumanGate::ReviewConstraintsOrScope,
+                    options: vec![
+                        "reduce_overlapping_patches".to_owned(),
+                        "simplify_scope".to_owned(),
+                    ],
+                    reason: format!(
+                        "fixed IR guard `{}` ({}) exceeded (observed {}): {}",
+                        info.limit_name, info.limit, info.observed, err.message
+                    ),
+                }
+            };
         return ResponseEnvelope::noncompute(
             command,
             Verdict::Undetermined,

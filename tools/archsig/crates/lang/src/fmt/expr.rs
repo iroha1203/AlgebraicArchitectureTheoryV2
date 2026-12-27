@@ -198,25 +198,8 @@ fn fmt_expr_prec_inner(expr: &Expr, min_prec: u8, out: &mut String, indent: usiz
                 fmt_expr_prec(inner, 8, out, indent);
             }
             UnaryOp::Neg => {
-                use num_traits::Zero;
                 out.push('-');
-                let needs_parens = matches!(
-                    &inner.kind,
-                    ExprKind::Fp(fp) if fp.value.is_zero()
-                ) || matches!(
-                    &inner.kind,
-                    ExprKind::Int(n) if n.is_zero()
-                ) || matches!(
-                    &inner.kind,
-                    ExprKind::Rat { num, .. } if num.is_zero()
-                );
-                if needs_parens {
-                    out.push('(');
-                    fmt_expr_prec(inner, 0, out, indent);
-                    out.push(')');
-                } else {
-                    fmt_expr_prec(inner, 9, out, indent);
-                }
+                fmt_expr_prec(inner, 9, out, indent);
             }
         },
         ExprKind::Binary { op, lhs, rhs } => {

@@ -280,17 +280,21 @@ fn load_handle_raw_verified(
         Some(v) => Some(v.as_str("StoredHandle.evidence_digest")?.to_owned()),
         None => None,
     };
-    if let Some(recorded_store_digest_v) = obj.get("store_digest") {
-        let recorded = recorded_store_digest_v.as_str("StoredHandle.store_digest")?;
-        let actual = compute_store_digest(&stored, evidence_digest.as_deref())?;
-        if actual != recorded {
-            return Err(IrError::invalid(
-                "corrupted_store",
-                format!(
-                    "handle store `{handle}` integrity check failed (expected {recorded}, got {actual})"
-                ),
-            ));
-        }
+    let recorded_store_digest_v = obj.get("store_digest").ok_or_else(|| {
+        IrError::invalid(
+            "corrupted_store",
+            format!("handle store `{handle}` is missing required `store_digest`"),
+        )
+    })?;
+    let recorded = recorded_store_digest_v.as_str("StoredHandle.store_digest")?;
+    let actual = compute_store_digest(&stored, evidence_digest.as_deref())?;
+    if actual != recorded {
+        return Err(IrError::invalid(
+            "corrupted_store",
+            format!(
+                "handle store `{handle}` integrity check failed (expected {recorded}, got {actual})"
+            ),
+        ));
     }
     stored.envelope.validate(true)?;
     Ok((stored, evidence_digest))
@@ -417,28 +421,30 @@ pub fn load_evidence(state_dir: &Path, handle: &str) -> IrResult<EvidenceDoc> {
     let text = read_no_symlink(&path)?;
     let doc = EvidenceDoc::from_json_bytes(text.as_bytes())?;
     let store_path = state_dir.join("store").join(format!("{handle}.json"));
-    if store_path.exists() {
-        let (stored, evidence_digest) = load_handle_raw_verified(state_dir, handle)?;
-        if let Some(ed) = evidence_digest.as_deref() {
-            let actual = compute_evidence_digest(&doc)?;
-            if actual != ed {
-                return Err(IrError::invalid(
-                    "corrupted_evidence",
-                    format!(
-                        "evidence `{handle}` integrity check failed (expected {ed}, got {actual})"
-                    ),
-                ));
-            }
-        }
-        if doc.ir_digest != stored.ir_digest {
+    if !store_path.exists() {
+        return Err(IrError::invalid(
+            "corrupted_evidence",
+            format!("handle store for evidence `{handle}` is missing"),
+        ));
+    }
+    let (stored, evidence_digest) = load_handle_raw_verified(state_dir, handle)?;
+    if let Some(ed) = evidence_digest.as_deref() {
+        let actual = compute_evidence_digest(&doc)?;
+        if actual != ed {
             return Err(IrError::invalid(
                 "corrupted_evidence",
-                format!(
-                    "evidence `{handle}` ir_digest mismatch (store `{}`, evidence `{}`)",
-                    stored.ir_digest, doc.ir_digest
-                ),
+                format!("evidence `{handle}` integrity check failed (expected {ed}, got {actual})"),
             ));
         }
+    }
+    if doc.ir_digest != stored.ir_digest {
+        return Err(IrError::invalid(
+            "corrupted_evidence",
+            format!(
+                "evidence `{handle}` ir_digest mismatch (store `{}`, evidence `{}`)",
+                stored.ir_digest, doc.ir_digest
+            ),
+        ));
     }
     Ok(doc)
 }
