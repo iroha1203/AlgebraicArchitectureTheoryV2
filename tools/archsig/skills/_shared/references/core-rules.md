@@ -1,6 +1,6 @@
-# ArchSig 0.6.0 Core Rules and Shared Discipline
+# ArchSig 0.6.1 Core Rules and Shared Discipline
 
-This document is the single source of truth shared by all bundled ArchSig 0.6.0 SKILLs (`archsig-observe`, `archsig-spec-check`, `archsig-diff-check`, `archsig-design-explore`, `archsig-test-design`, `archsig-visualize`, and `archsig-help`).
+This document is the single source of truth shared by all bundled ArchSig 0.6.1 SKILLs (`archsig-observe`, `archsig-spec-check`, `archsig-diff-check`, `archsig-design-explore`, `archsig-test-design`, `archsig-visualize`, and `archsig-help`).
 
 ## 1. Binary Resolution and Workspace Separation
 
@@ -22,7 +22,7 @@ fi
 [ -n "$cli" ] && "$cli" version
 ```
 
-- Confirm `format: "archsig.response/1"`, `semantics: "archsig/0.6.0"`, and `"version": "0.6.0"`.
+- Confirm `format: "archsig.response/1"`, `semantics: "archsig/0.6.0"`, and `"version": "0.6.1"`.
 - If the binary is missing or incompatible across all three steps, report it as unverified; never build the binary from source on your own.
 - Keep verification scripts pure POSIX `sh`/`awk`/`grep` (no Python or `jq` dependency).
 

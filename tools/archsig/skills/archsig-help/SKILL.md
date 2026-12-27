@@ -1,12 +1,12 @@
 ---
 name: archsig-help
-description: Read-only guide and advisor for ArchSig 0.6.0. Reads shared references, sibling SKILLs, and bundled manuals (when present) to recommend the best SKILL, Unified DSL primitives, CLI command chain, and ready-to-use prompt for a user's goal, or to explain errors, exit codes, UndeterminedCodes, and ArchSig boundaries without modifying any files or workspaces. Use when asking how to use ArchSig, whether ArchSig can handle a task, which SKILL/command to pick, or how to troubleshoot an error.
+description: Read-only guide and advisor for ArchSig 0.6.1. Reads shared references, sibling SKILLs, and bundled manuals (when present) to recommend the best SKILL, Unified DSL primitives, CLI command chain, and ready-to-use prompt for a user's goal, or to explain errors, exit codes, UndeterminedCodes, and ArchSig boundaries without modifying any files or workspaces. Use when asking how to use ArchSig, whether ArchSig can handle a task, which SKILL/command to pick, or how to troubleshoot an error.
 compatibility: Requires sibling `../_shared/references/` directory. Optionally reads `../../manual/` when installed inside an ArchSig release bundle or source tree. Does not require running mutating CLI commands.
 ---
 
 # ArchSig Help (Read-Only Advisor)
 
-Help users choose the best way to use ArchSig 0.6.0 by reading the authoritative shared references, sibling SKILL definitions, and (when present) bundled manuals.
+Help users choose the best way to use ArchSig 0.6.1 by reading the authoritative shared references, sibling SKILL definitions, and (when present) bundled manuals.
 
 ## 1. Strict Read-Only Rule
 
@@ -56,7 +56,7 @@ When installed inside an ArchSig release bundle or repository, check whether `"$
 
 When answering a user's question, structure the response cleanly:
 
-1. **Feasibility & Scope**: State clearly whether ArchSig 0.6.0 decides this directly, handles it via TLA+ bridge (`tla export`/`ingest`), or returns `undetermined` (naming the exact boundary/code when applicable).
+1. **Feasibility & Scope**: State clearly whether ArchSig 0.6.1 decides this directly, handles it via TLA+ bridge (`tla export`/`ingest`), or returns `undetermined` (naming the exact boundary/code when applicable).
 2. **Recommended SKILL**: Name the single best SKILL from the matrix above and explain why (noting any prerequisite, such as existing laws for `$archsig-diff-check`).
 3. **Suggested DSL & Command Flow**: List the specific Law primitives (e.g., `invariant required`, `change`, `expose`, `migration`) and CLI commands (`verify`, `solve`, `diff`, `triage`, `plan-obs`, `compose`, `tla`) to use.
 4. **Ready-to-Use Prompt**: Provide a short copy-pasteable prompt invoking the recommended SKILL so the user can start immediately.

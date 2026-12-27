@@ -1,16 +1,17 @@
 ---
 name: archsig-observe
-description: All-in-one ArchSig 0.6.0 SKILL for full-lifecycle codebase modeling, Unified DSL authoring (archsig.workspace, .atoms, .law, .archmap), bulk or incremental `archsig record`, strict `archsig lock` freshness recovery, all 16 CLI commands (including `explain`, `compose --assemble/--migrate`, `plan-obs --from-trace`, and `tla export`/`ingest`), and bundled asset verification. Use for cross-cutting tasks, large initial modeling, TLA+ bridging, multi-service assembly, or when a request spans multiple workflows; for focused daily workflows, prefer `archsig-spec-check`, `archsig-diff-check`, `archsig-design-explore`, `archsig-visualize`, or `archsig-help`.
-compatibility: Requires a single archsig 0.6.0 binary (semantics archsig/0.6.0) matching the host OS/CPU and sibling `../_shared/` directory. No Python runtime required for core operation.
+description: All-in-one ArchSig 0.6.1 SKILL for full-lifecycle codebase modeling, Unified DSL authoring (archsig.workspace, .atoms, .law, .archmap), bulk or incremental `archsig record` (including `--on` handle materialization), strict `archsig lock` freshness recovery, all 16 CLI commands (including `explain`, `compose --assemble/--migrate`, `plan-obs --from-trace/--test-cases`, `verify --from-diff`, and `tla export`/`ingest`), and bundled asset verification. Use for cross-cutting tasks, large initial modeling, TLA+ bridging, multi-service assembly, or when a request spans multiple workflows; for focused daily workflows, prefer `archsig-spec-check`, `archsig-diff-check`, `archsig-test-design`, `archsig-design-explore`, `archsig-visualize`, or `archsig-help`.
+compatibility: Requires a single archsig 0.6.1 binary (semantics archsig/0.6.0) matching the host OS/CPU and sibling `../_shared/` directory. No Python runtime required for core operation.
 ---
 
 # ArchSig Observe (Integrated All-in-One SKILL)
 
-Read a target repository's implementation in usage context together with what the user wants to understand or change. Create or update Unified DSL inputs—workspace (`archsig.workspace`), schema (`*.atoms`), design rules (`*.law`), and observations (`*.archmap`)—and drive all 16 `archsig` 0.6.0 commands (powered by the **SHIGURE engine**).
+Read a target repository's implementation in usage context together with what the user wants to understand or change. Create or update Unified DSL inputs—workspace (`archsig.workspace`), schema (`*.atoms`), design rules (`*.law`), and observations (`*.archmap`)—and drive all 16 `archsig` 0.6.1 commands (powered by the **SHIGURE engine**).
 
 > **When to use specialized SKILLs instead**:
 > - Checking code against specs, PRDs, or coding rules -> [archsig-spec-check](../archsig-spec-check/SKILL.md)
 > - Checking PR or local diffs against an existing workspace -> [archsig-diff-check](../archsig-diff-check/SKILL.md)
+> - Deriving Law-driven QA test specifications, coverage diagnostics, or PR/TLC regressions -> [archsig-test-design](../archsig-test-design/SKILL.md)
 > - Exploring repair plans, design alternatives, or staged migrations -> [archsig-design-explore](../archsig-design-explore/SKILL.md)
 > - Visualizing how code implements Laws in a standalone Layer 1 + Layer 2+ HTML diagram -> [archsig-visualize](../archsig-visualize/SKILL.md)
 > - Read-only guidance, SKILL selection, or troubleshooting -> [archsig-help](../archsig-help/SKILL.md)
@@ -40,7 +41,7 @@ fi
 [ -n "$cli" ] && "$cli" version
 ```
 
-- Confirm `format: "archsig.response/1"`, `semantics: "archsig/0.6.0"`, and `"version": "0.6.0"`.
+- Confirm `format: "archsig.response/1"`, `semantics: "archsig/0.6.0"`, and `"version": "0.6.1"`.
 - If the binary is missing or incompatible across all three steps, report it as unverified; never build the binary from source on your own.
 - Resolve relative Markdown links from this file and bundled examples from `$skill/../_shared/assets/`. Keep verification scripts pure POSIX `sh`/`awk`/`grep` (no Python).
 
@@ -56,7 +57,7 @@ Load only the shared reference guide needed for the current step:
 | Natural-language goal -> DSL & command chain routing across the 6 compute commands | [Goal Routing and SHIGURE Operation](../_shared/references/shigure-routing.md) |
 | Usage-context observation, 4-stage `lock` recovery (`--relocate` vs `--anchor` `--rehash`), `diff --impact` / `diff s1 s2` | [Observation Discipline](../_shared/references/observation-discipline.md) |
 | Mechanical static-analyzer extraction recipes (Rust, TS/JS, Python, Go, OpenAPI/SQL) & `record --candidate` -> `triage` | [Static Analysis Intake and Conflict Triage](../_shared/references/static-analysis-intake.md) |
-| Guarded operations, exportable subset, TLC command line, `TlcCheckRecord`, 5 ingestion outcomes (`tla export`/`ingest`) | [TLA+ (TLC) Bridge](../_shared/references/tla-bridge.md) |
+| Guarded operations, exportable subset, TLC command line, `TlcCheckRecord`, 6 ingestion outcomes (`tla export`/`ingest`) | [TLA+ (TLC) Bridge](../_shared/references/tla-bridge.md) |
 | Post-`init` bootstrap, scale-based capture (`record --batch` vs single `record`), `compose` workflows | [Common Loop and Model Assembly](../_shared/references/common-loop.md) |
 
 ## 3. Non-Negotiable Rules (Summary)

@@ -1,6 +1,6 @@
 #!/bin/sh
-# Verify all bundled ArchSig 0.6.0 SKILL assets (UC-1..UC-10, negative contracts, and all 7 SKILLs)
-# against a real archsig 0.6.0 binary in an isolated working directory.
+# Verify all bundled ArchSig 0.6.1 SKILL assets (UC-1..UC-10, negative contracts, and all 7 SKILLs)
+# against a real archsig 0.6.1 binary in an isolated working directory.
 # Usage: sh _shared/scripts/verify-assets.sh /absolute/path/to/archsig /absolute/path/to/isolated-work-dir
 # POSIX sh + awk + grep only; no Python or jq dependency.
 set -eu
@@ -175,7 +175,7 @@ copy_case() {
 run_expect "version" 0 "$work" "$cli" version
 assert_contains "version" '"format":"archsig.response/1"'
 assert_contains "version" '"semantics":"archsig/0.6.0"'
-assert_contains "version" '"version":"0.6.0"'
+assert_contains "version" '"version":"0.6.1"'
 pass_case "version"
 
 run_expect "help" 0 "$work" "$cli" help

@@ -13,7 +13,7 @@ dependencies = [
 
 [[package]]
 name = "archsig"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "archsig-cli",
  "archsig-common",
@@ -24,7 +24,7 @@ dependencies = [
 
 [[package]]
 name = "archsig-cli"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "archsig-common",
  "archsig-compiler",
@@ -35,7 +35,7 @@ dependencies = [
 
 [[package]]
 name = "archsig-common"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "num-bigint",
  "num-integer",
@@ -46,7 +46,7 @@ dependencies = [
 
 [[package]]
 name = "archsig-compiler"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "archsig-common",
  "archsig-eval",
@@ -60,7 +60,7 @@ dependencies = [
 
 [[package]]
 name = "archsig-eval"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "archsig-common",
  "archsig-ir",
@@ -72,7 +72,7 @@ dependencies = [
 
 [[package]]
 name = "archsig-ir"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "archsig-common",
  "archsig-lang",
@@ -83,7 +83,7 @@ dependencies = [
 
 [[package]]
 name = "archsig-lang"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "archsig-common",
  "num-bigint",
@@ -93,7 +93,7 @@ dependencies = [
 
 [[package]]
 name = "archsig-shigure"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "archsig-common",
  "num-bigint",
@@ -103,7 +103,7 @@ dependencies = [
 
 [[package]]
 name = "archsig-tla"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "archsig-common",
  "archsig-compiler",

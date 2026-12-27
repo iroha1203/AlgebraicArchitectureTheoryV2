@@ -13,7 +13,7 @@ fn real_binary_maintenance_formats_and_uc1_verify_flow() -> TRes {
     let v = run_bin(&ws_init, &["version"])?;
     let v_env = parse_envelope(&v)?;
     assert_eq!(v.exit_code, 0);
-    assert!(str_field(&v_env, "summary")?.contains("0.6.0"));
+    assert!(str_field(&v_env, "summary")?.contains("0.6.1"));
 
     let h = parse_envelope(&run_bin(&ws_init, &["help", "verify"])?)?;
     assert_eq!(str_field(&h, "verdict")?, "established");

@@ -1,12 +1,12 @@
 ---
 name: archsig-design-explore
-description: Explore repair candidates, design alternatives, Pareto-optimal change scopes, future-requirement resilience, internal implementation replacements, and staged migration plans using ArchSig 0.6.0 (`solve`, `show`, `explain`, `verify --on`, and `compose`). Use when asked to find minimal fixes for rule violations, compare design options, diagnose why a design change is infeasible, or plan a safe refactor/migration.
-compatibility: Requires a single archsig 0.6.0 binary (semantics archsig/0.6.0) matching the host OS/CPU and sibling `../_shared/` directory. No Python runtime required for core operation.
+description: Explore repair candidates, design alternatives, structural reuse (`solve --from`), Pareto-optimal change scopes, future-requirement resilience, internal implementation replacements, and staged migration plans using ArchSig 0.6.1 (`solve`, `show`, `explain`, `verify --on`, `record --on`, and `compose`). Use when asked to find minimal fixes for rule violations, compare design options, diagnose why a design change is infeasible, or plan a safe refactor/migration.
+compatibility: Requires a single archsig 0.6.1 binary (semantics archsig/0.6.0) matching the host OS/CPU and sibling `../_shared/` directory. No Python runtime required for core operation.
 ---
 
 # ArchSig Design Explore
 
-Explore and compare valid design alternatives, minimal repairs, future-requirement resilience, boundary-preserving internal replacements, and staged migrations using ArchSig 0.6.0 (`solve`, `verify --on`, `show`, `explain`, and `compose`).
+Explore and compare valid design alternatives, minimal repairs, future-requirement resilience, boundary-preserving internal replacements, and staged migrations using ArchSig 0.6.1 (`solve`, `verify --on`, `record --on`, `show`, `explain`, and `compose`).
 
 ## 1. Resolve the CLI Binary and Workspace
 
@@ -43,9 +43,9 @@ Validate before computing:
 
 Pick the command chain matching the user's design question (never select internal solver backends manually):
 
-- **Minimal repair / feasible design candidates**:
+- **Minimal repair / feasible design candidates (or reuse prior Ariadne/movable-image certificates via `--from`)**:
   ```sh
-  "$cli" solve --workspace "$ws/archsig.workspace" --change <Law.chg> --snapshot <snap>
+  "$cli" solve --workspace "$ws/archsig.workspace" --change <Law.chg> --snapshot <snap> [--law-module <Mod>] [--from <prev_handle>]
   ```
 - **Minimal change scope / cost Pareto frontier**:
   ```sh
@@ -59,7 +59,7 @@ Pick the command chain matching the user's design question (never select interna
 - **Diagnose infeasibility or why a specific proposal fails**:
   ```sh
   "$cli" solve --workspace "$ws/archsig.workspace" --change <Law.chg> --snapshot <snap> --diagnose
-  "$cli" solve --workspace "$ws/archsig.workspace" --change <Law.chg> --snapshot <snap> --why-not s.slot=val
+  "$cli" solve --workspace "$ws/archsig.workspace" --change <Law.chg> --snapshot <snap> --why-not s.slot=val -H
   ```
 - **Boundary-preserving internal replacement / visibility / staged migration / abstraction comparison**:
   ```sh
@@ -69,14 +69,16 @@ Pick the command chain matching the user's design question (never select interna
   "$cli" compose --workspace "$ws/archsig.workspace" --compare-reading --coarse <ModA> --fine <ModB> [--coeff-target Fp(2)]
   ```
 
-### Step 3: Inspect and Independently Re-Verify Candidates
+### Step 3: Inspect, Re-Verify, and Optionally Materialize Candidates
 
 For each feasible candidate handle (`h_sol_XXXXXX#0`, `#1`, ...):
 
 ```sh
 "$cli" show --workspace "$ws/archsig.workspace" <handle>#0 --evidence
-"$cli" explain --workspace "$ws/archsig.workspace" <handle>
+"$cli" explain --workspace "$ws/archsig.workspace" <handle> -H
 "$cli" verify --workspace "$ws/archsig.workspace" --on <handle>#0
+# Optional: materialize as a `proposed` snapshot (never pollutes `observed` facts):
+"$cli" record --workspace "$ws/archsig.workspace" --map maps/<target>.archmap --on <handle>#0 --snapshot cand_0
 ```
 
 - Remember **Non-Confusion Rule #4**: Multiple feasible candidates return `established`, not `refuted`—present the options rather than picking silently.

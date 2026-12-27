@@ -15,7 +15,7 @@
 
 ## 2. Overall Architecture and Three-Valued Verdicts
 
-ArchSig v0.6.0 uses one strict Unified DSL for all inputs, sharing a single lexical grammar and type system. The diagram below summarizes how users, AI agents, source code, Unified DSL files, the ArchSig CLI (SHIGURE engine), TLA+ integration, and outputs connect:
+ArchSig v0.6.1 uses one strict Unified DSL for all inputs, sharing a single lexical grammar and type system. The diagram below summarizes how users, AI agents, source code, Unified DSL files, the ArchSig CLI (SHIGURE engine), TLA+ integration, and outputs connect:
 
 ```mermaid
 flowchart TD

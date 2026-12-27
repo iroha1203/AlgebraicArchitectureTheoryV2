@@ -15,7 +15,7 @@ cli="$bundle/bin/archsig"
 正常時は標準出力へ 1 行の JSON レスポンス（`archsig.response/1`）が返ります。
 
 ```json
-{"candidates":[],"command":"version","evidence_ref":null,"exit_code":0,"findings":[{"code":"version_info","detail":{"format":"archsig.response/1","semantics":"archsig/0.6.0","version":"0.6.0"},"id":"version.info","kind":"candidate_solution","locations":[],"severity":"info","title":"ArchSig CLI version"}],"format":"archsig.response/1","handle":null,"interrupt_kind":null,"issues":[],"missing_slots":[],"next_actions":[],"proof_scope":null,"semantics":"archsig/0.6.0","summary":"archsig 0.6.0 (semantics archsig/0.6.0)","verdict":"established"}
+{"candidates":[],"command":"version","evidence_ref":null,"exit_code":0,"findings":[{"code":"version_info","detail":{"format":"archsig.response/1","semantics":"archsig/0.6.0","version":"0.6.1"},"id":"version.info","kind":"candidate_solution","locations":[],"severity":"info","title":"ArchSig CLI version"}],"format":"archsig.response/1","handle":null,"interrupt_kind":null,"issues":[],"missing_slots":[],"next_actions":[],"proof_scope":null,"semantics":"archsig/0.6.0","summary":"archsig 0.6.1 (semantics archsig/0.6.0)","verdict":"established"}
 ```
 
 同梱サンプル（全 10 アセット＋エラーケース＋SKILL リンク検査）を一時作業ディレクトリで一括検証するには次を実行します（Python 不要）。

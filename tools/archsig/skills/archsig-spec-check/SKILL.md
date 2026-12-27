@@ -1,7 +1,7 @@
 ---
 name: archsig-spec-check
-description: Verify whether a repository conforms to specifications, PRDs, architecture conventions, or coding rules using ArchSig 0.6.0. Translates requirement documents into Unified DSL schemas (*.atoms) and laws (*.law), records provenance-backed observations from static analysis and LLM code reading, runs `verify`, identifies unobserved gaps via `plan-obs`, and triages spec-vs-code conflicts via `triage`. Use when asked to audit code against a spec, PRD, design guideline, or coding standard.
-compatibility: Requires a single archsig 0.6.0 binary (semantics archsig/0.6.0) matching the host OS/CPU and sibling `../_shared/` directory. No Python runtime required for core operation.
+description: Verify whether a repository conforms to specifications, PRDs, architecture conventions, or coding rules using ArchSig 0.6.1. Translates requirement documents into Unified DSL schemas (*.atoms) and laws (*.law), records provenance-backed observations from static analysis and LLM code reading, runs `verify`, identifies unobserved gaps via `plan-obs`, and triages spec-vs-code conflicts via `triage`. Use when asked to audit code against a spec, PRD, design guideline, or coding standard.
+compatibility: Requires a single archsig 0.6.1 binary (semantics archsig/0.6.0) matching the host OS/CPU and sibling `../_shared/` directory. No Python runtime required for core operation.
 ---
 
 # ArchSig Spec Check
