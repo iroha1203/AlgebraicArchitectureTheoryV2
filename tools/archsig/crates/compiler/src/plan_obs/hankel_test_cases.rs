@@ -51,6 +51,20 @@ pub(crate) fn run_plan_obs_test_cases_on_realization(
     }
 
     let domain = parse_coeff_domain_str(&mr.coeff_domain)?;
+    if mr.sorts.len() > 1 {
+        return Err(IrError::unsupported(
+            "unsupported_multi_sort_realization",
+            format!(
+                "`plan-obs --test-cases --on {handle_id}` currently supports single-sort minimal realizations, got {} sorts [{}]",
+                mr.sorts.len(),
+                mr.sorts
+                    .iter()
+                    .map(|s| s.sort.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ),
+        ));
+    }
     let sort_rec = select_realization_sort(mr, None)?;
     let inputs_doc = WireJson::obj([
         ("mode", WireJson::Str("test_cases".to_owned())),

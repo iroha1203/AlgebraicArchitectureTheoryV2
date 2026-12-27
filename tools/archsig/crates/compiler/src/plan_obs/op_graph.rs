@@ -387,11 +387,7 @@ pub(crate) fn run_plan_obs_op_graph(
     }
 
     let resolved_snap = if req.snapshot.is_some() || !ctx.ir.object_model.snapshots.is_empty() {
-        match resolve_target_snapshot(ctx.ir, req.snapshot.as_deref()) {
-            Ok(s) => Some(s),
-            Err(e) if req.snapshot.is_some() => return Err(eval_err_to_ir(e)),
-            Err(_) => None,
-        }
+        Some(resolve_target_snapshot(ctx.ir, req.snapshot.as_deref()).map_err(eval_err_to_ir)?)
     } else {
         None
     };

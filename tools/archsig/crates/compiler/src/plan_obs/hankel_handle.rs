@@ -749,7 +749,9 @@ pub(crate) fn run_verify_safe_scheme_on_realization(
         }
     }
 
-    if !all_closure_verified {
+    if !all_closure_verified
+        || (!reeval_ok && matches!(sh_out.verdict, ShVerdict::Established | ShVerdict::Refuted))
+    {
         return finalize_undetermined_outcome(
             ctx,
             cache_key,
@@ -757,7 +759,12 @@ pub(crate) fn run_verify_safe_scheme_on_realization(
                 command: "verify",
                 canonical_args,
                 code: UndeterminedCode::ApplicabilityConditionNotMet,
-                detail: "Theorem 24.3 uniform word-length membership identity failed independent polynomial re-expansion".to_owned(),
+                detail: if !all_closure_verified {
+                    "Theorem 24.3 uniform word-length membership identity failed independent polynomial re-expansion".to_owned()
+                } else {
+                    "safe-scheme independent reevaluation did not confirm the solver verdict"
+                        .to_owned()
+                },
                 backends_used: vec![BackendKind::SafeScheme, BackendKind::HankelRealization],
                 scope_kind: ProofScopeKind::ExactAlgebraicModel,
                 vacuously_true_empty_fiber: false,

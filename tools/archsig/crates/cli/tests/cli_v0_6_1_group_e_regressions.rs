@@ -1682,7 +1682,7 @@ archmap DualM using DualS {
         env_d.findings
     );
 
-    // Minor 2: `<mr>#99` は共通デコーダで exit 64 拒否
+    // Minor 2: `<mr>#99` は共通デコーダ / ハンドル検証で exit 65 拒否
     let (c_idx, out_idx, _) = cli(
         &ws2,
         &["verify", "--on", &format!("{h_mr}#99"), "--all-words"],
@@ -1798,5 +1798,210 @@ archmap RefAsmM using RefAsmS {
         "verify on materialized assembled snapshot must succeed via remapped local Ref<Node>: stderr={errv}, stdout={outv}"
     );
     assert_eq!(parse_env(&outv)?.verdict, Verdict::Established);
+    Ok(())
+}
+
+#[test]
+fn group_e_r3_audit_regressions_majors_1_and_2() -> TRes {
+    // Major 1a (R3): 複数エンティティ型（Order + Shipment）完全観測 compose --assemble が
+    // 偽の missing_entries を出さず total_defined=true & comparison_isomorphism_count=1 となること
+    let ws1a = TempWs::new("e_r3_m1a_multi_entity")?;
+    let schema1a = r#"
+schema MultiEntS version 1 {
+  entity Order "order" {
+    key: Fp(5) "key";
+    paid: Bool "paid";
+  }
+  entity Shipment "shipment" {
+    key: Fp(5) "key";
+    dispatched: Bool "dispatched";
+  }
+}
+"#;
+    let law1a = r#"
+law MultiEntL using MultiEntS {
+  correspondence same_order(a: Order -> b: Order) { map a.key -> b.key; }
+}
+"#;
+    let map1a = r#"
+archmap MultiEntM using MultiEntS {
+  origin o1 observed via static_analysis @ "src/lib.rs:1-1";
+  snapshot s1 by o1 {
+    subject o1: Order { key = 1 mod 5; paid = true; }
+  }
+  snapshot s2 by o1 {
+    subject o2: Order { key = 1 mod 5; paid = true; }
+    subject sh1: Shipment { key = 1 mod 5; dispatched = true; }
+  }
+}
+"#;
+    ws1a.setup_ws(schema1a, law1a, map1a)?;
+    let (c1a, out1a, err1a) = cli(
+        &ws1a,
+        &[
+            "compose",
+            "--assemble",
+            "--correspondence",
+            "same_order",
+            "--snapshots",
+            "s1,s2",
+        ],
+    );
+    assert_eq!(c1a, 0, "stderr={err1a}, stdout={out1a}");
+    let ev1a = load_evidence(&ws1a, &require_handle(&parse_env(&out1a)?))?;
+    let ltr1a = ev1a.certificates["local_table_reconstruction"].as_obj("ltr1a")?;
+    assert!(ltr1a["applicable"].as_bool("app")?);
+    assert!(ltr1a["consistent"].as_bool("cons")?);
+    assert!(
+        ltr1a["total_defined"].as_bool("tot")?,
+        "fully observed multi-entity assemble must be total_defined=true: {:?}",
+        ltr1a["missing_entries"]
+    );
+    assert!(ltr1a["missing_entries"].as_arr("me")?.is_empty());
+    let m1a = ltr1a["endomorphisms_and_automorphisms"].as_obj("m1a")?;
+    assert_eq!(m1a["comparison_isomorphism_count"].as_u64("isos")?, 1);
+    assert!(m1a["verified"].as_bool("ver")?);
+
+    // Major 1b (R3): 同名フィールドを持つ異エンティティ型 (A.flag / B.flag) 間で偽のクロスソート同型が出ないこと
+    let ws1b = TempWs::new("e_r3_m1b_cross_sort")?;
+    let schema1b = r#"
+schema CrossSortS version 1 {
+  entity A "a" { flag: Bool "flag"; }
+  entity B "b" { flag: Bool "flag"; }
+}
+"#;
+    let law1b = r#"
+law CrossSortL using CrossSortS {
+  correspondence same_a(x: A -> y: A) { map x.flag -> y.flag; }
+}
+"#;
+    let map1b = r#"
+archmap CrossSortM using CrossSortS {
+  origin o1 observed via static_analysis @ "src/lib.rs:1-1";
+  snapshot s1 by o1 { subject a1: A { flag = true; } }
+  snapshot s2 by o1 {
+    subject a2: A { flag = true; }
+    subject b1: B { flag = true; }
+  }
+}
+"#;
+    ws1b.setup_ws(schema1b, law1b, map1b)?;
+    let (c1b, out1b, err1b) = cli(
+        &ws1b,
+        &[
+            "compose",
+            "--assemble",
+            "--correspondence",
+            "same_a",
+            "--snapshots",
+            "s1,s2",
+        ],
+    );
+    assert_eq!(c1b, 0, "stderr={err1b}, stdout={out1b}");
+    let ev1b = load_evidence(&ws1b, &require_handle(&parse_env(&out1b)?))?;
+    let ltr1b = ev1b.certificates["local_table_reconstruction"].as_obj("ltr1b")?;
+    assert!(ltr1b["total_defined"].as_bool("tot")?);
+    let m1b = ltr1b["endomorphisms_and_automorphisms"].as_obj("m1b")?;
+    assert_eq!(
+        m1b["comparison_isomorphism_count"].as_u64("isos")?,
+        1,
+        "distinct entity sorts A and B with identical Bool field must not swap (only identity iso)"
+    );
+
+    // Major 1c (R3): 統合対象スナップショット外への SubjectRef (`@s0_ext/e1`) は external_ref_out_of_scope で fail-closed
+    let ws1c = TempWs::new("e_r3_m1c_ext_ref")?;
+    let schema1c = r#"
+schema ExtRefS version 1 {
+  entity Ext "ext" { ok: Bool "ok"; }
+  entity Node "node" {
+    key: Fp(5) "key";
+    target: Ref<Ext> "target";
+  }
+}
+"#;
+    let law1c = r#"
+law ExtRefL using ExtRefS {
+  correspondence same_n(a: Node -> b: Node) { map a.key -> b.key; }
+}
+"#;
+    let map1c = r#"
+archmap ExtRefM using ExtRefS {
+  origin o1 observed via static_analysis @ "src/lib.rs:1-1";
+  snapshot s0_ext by o1 { subject e1: Ext { ok = true; } }
+  snapshot s1 by o1 { subject n1: Node { key = 1 mod 5; target = @s0_ext/e1; } }
+  snapshot s2 by o1 { subject n2: Node { key = 1 mod 5; target = @s0_ext/e1; } }
+}
+"#;
+    ws1c.setup_ws(schema1c, law1c, map1c)?;
+    let (c1c, out1c, err1c) = cli(
+        &ws1c,
+        &[
+            "compose",
+            "--assemble",
+            "--correspondence",
+            "same_n",
+            "--snapshots",
+            "s1,s2",
+        ],
+    );
+    assert_eq!(c1c, 0, "stderr={err1c}, stdout={out1c}");
+    let ev1c = load_evidence(&ws1c, &require_handle(&parse_env(&out1c)?))?;
+    let ltr1c = ev1c.certificates["local_table_reconstruction"].as_obj("ltr1c")?;
+    assert!(!(ltr1c["applicable"].as_bool("app")?));
+    assert_eq!(
+        ltr1c["reason_code"].as_str("rc")?,
+        "external_ref_out_of_scope"
+    );
+
+    // Major 2 (R3): 複数スナップショット存在時に `--snapshot` 未指定の `plan-obs --op-graph` は
+    // 静的 Law 単独解析へフォールバックせず exit 64 で fail-closed 拒否されること
+    let ws2 = TempWs::new("e_r3_m2_ambig_snap")?;
+    let schema2 = r#"
+schema AmbS version 1 {
+  entity V0 "v0" { flag: Bool "flag"; }
+  entity V1 "v1" { flag: Bool "flag"; }
+  entity V2 "v2" { flag: Bool "flag"; }
+}
+"#;
+    let law2 = r#"
+law AmbL using AmbS {
+  operation e01(a: V0, b: V1) { a.flag' = a.flag; b.flag' = b.flag; }
+  operation e12(b: V1, c: V2) { b.flag' = b.flag; c.flag' = c.flag; }
+  expose obs_v0(a: V0) { reads a.flag; }
+  expose obs_v1(b: V1) { reads b.flag; }
+  expose obs_v2(c: V2) { reads c.flag; }
+}
+"#;
+    let map2 = r#"
+archmap AmbM using AmbS {
+  origin o1 observed via static_analysis @ "src/lib.rs:1-1";
+  snapshot s1 by o1 {
+    subject n0: V0 { flag = true; }
+    subject n1: V1 { flag = missing; }
+    subject n2: V2 { flag = true; }
+  }
+  snapshot s2 by o1 {
+    subject n0: V0 { flag = true; }
+    subject n1: V1 { flag = true; }
+    subject n2: V2 { flag = true; }
+  }
+}
+"#;
+    ws2.setup_ws(schema2, law2, map2)?;
+    let (c2_ambig, out2_ambig, _) = cli(&ws2, &["plan-obs", "--op-graph"]);
+    assert_eq!(
+        c2_ambig, 64,
+        "ambiguous multi-snapshot workspace without --snapshot must fail closed (exit 64), not fall back to Established: stdout={out2_ambig}"
+    );
+    let (c2_s1, out2_s1, _) = cli(&ws2, &["plan-obs", "--op-graph", "--snapshot", "s1"]);
+    assert_eq!(
+        c2_s1, 1,
+        "explicit --snapshot s1 with missing middle n1.flag must return Refuted (exit 1): stdout={out2_s1}"
+    );
+    let (c2_s2, out2_s2, _) = cli(&ws2, &["plan-obs", "--op-graph", "--snapshot", "s2"]);
+    assert_eq!(
+        c2_s2, 0,
+        "explicit --snapshot s2 with all flags observed must return Established (exit 0): stdout={out2_s2}"
+    );
     Ok(())
 }

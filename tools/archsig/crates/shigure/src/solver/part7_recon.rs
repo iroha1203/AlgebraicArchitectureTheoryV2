@@ -287,7 +287,10 @@ pub fn enumerate_finite_morphisms_and_isos(
 ) -> Result<MorphismEnumerationResult, String> {
     let m = src.carrier.len();
     let n = dst.carrier.len();
-    let total_maps = (n as u128).checked_pow(m as u32).unwrap_or(u128::MAX);
+    let total_maps = u32::try_from(m)
+        .ok()
+        .and_then(|exp| (n as u128).checked_pow(exp))
+        .unwrap_or(u128::MAX);
     if total_maps > max_maps as u128 {
         return Err(format!(
             "finite carrier morphism enumeration space {n}^{m} exceeds limit {max_maps}"

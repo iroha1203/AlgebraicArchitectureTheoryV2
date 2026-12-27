@@ -159,10 +159,11 @@ fn build_local_table_reconstruction_cert(
         }
     }
 
-    // Pass 1: 全スナップショットから各フィールドに出現する既知有限値ドメイン（enum / Fp / Option）を収集
-    let mut field_known_value_tags: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
-    let mut bool_fields: BTreeSet<String> = BTreeSet::new();
-    let mut required_ops: BTreeSet<String> = BTreeSet::new();
+    // Pass 1: 全スナップショットからエンティティ型集合・型修飾フィールドドメイン・外部参照有無を収集
+    let all_sorts: BTreeSet<String> = rep_type_qname.values().map(|s| (*s).to_owned()).collect();
+    let mut field_known_value_tags: BTreeMap<(String, String), BTreeSet<String>> = BTreeMap::new();
+    let mut bool_fields: BTreeSet<(String, String)> = BTreeSet::new();
+    let mut external_refs: BTreeSet<String> = BTreeSet::new();
 
     for sid in snapshots {
         let Some(snap) = ctx.ir.object_model.snapshots.get(sid) else {
@@ -172,29 +173,30 @@ fn build_local_table_reconstruction_cert(
             if !member_to_rep.contains_key(&(sid.as_str(), oid.as_str())) {
                 continue;
             }
+            let tq = &subj.type_qname;
             for (fname, fstate) in &subj.fields {
                 if let FieldState::Known { value, .. } = fstate {
                     match value {
                         archsig_ir::IrValue::Bool(_) => {
-                            bool_fields.insert(fname.clone());
+                            bool_fields.insert((tq.clone(), fname.clone()));
                         }
                         archsig_ir::IrValue::SelfSubjectRef(target) => {
-                            if member_to_rep.contains_key(&(sid.as_str(), target.as_str())) {
-                                required_ops.insert(format!("ref:{fname}"));
+                            if !member_to_rep.contains_key(&(sid.as_str(), target.as_str())) {
+                                external_refs.insert(format!("{sid}::{target}"));
                             }
                         }
                         archsig_ir::IrValue::SubjectRef {
                             snapshot: tsnap,
                             subject: target,
                         } => {
-                            if member_to_rep.contains_key(&(tsnap.as_str(), target.as_str())) {
-                                required_ops.insert(format!("ref:{fname}"));
+                            if !member_to_rep.contains_key(&(tsnap.as_str(), target.as_str())) {
+                                external_refs.insert(format!("{tsnap}::{target}"));
                             }
                         }
                         other => {
                             let tag = finite_value_tag(other);
                             field_known_value_tags
-                                .entry(fname.clone())
+                                .entry((tq.clone(), fname.clone()))
                                 .or_default()
                                 .insert(tag);
                         }
@@ -204,16 +206,42 @@ fn build_local_table_reconstruction_cert(
         }
     }
 
-    // Pass 2: 各入力スナップショットを局所観測表断片（LocalTableFragment）として構成する
-    // 既知値を持つ主体には、そのフィールドの全出現値タグに対し一致を true・不一致を false として明示記録する
+    if !external_refs.is_empty() {
+        return Ok(WireJson::obj([
+            ("theorem", WireJson::Str("SHIGURE_Thm_22.2_23.2".to_owned())),
+            ("applicable", WireJson::Bool(false)),
+            (
+                "reason_code",
+                WireJson::Str("external_ref_out_of_scope".to_owned()),
+            ),
+            (
+                "external_refs",
+                WireJson::Arr(external_refs.into_iter().map(WireJson::Str).collect()),
+            ),
+            (
+                "detail",
+                WireJson::Str(
+                    "finite-carrier local-table morphism enumeration is skipped fail-closed because assembled subjects reference subjects outside the assembled snapshot carrier"
+                        .to_owned(),
+                ),
+            ),
+        ]));
+    }
+
+    // Pass 2: 各入力スナップショットを型付き局所観測表断片（LocalTableFragment）として構成する
+    // - 全主体に sort:{tq} を明示（自型のみ true・他型は false）してクロスソート比較同型を防止
+    // - フィールド関係は field:{tq}.{fname} / field:{tq}.{fname}=={tag} で型修飾し、他型要素へは明示 false を記録
     let mut fragments: Vec<LocalTableFragment> = Vec::with_capacity(snapshots.len());
     let mut required_rels: BTreeSet<String> = BTreeSet::new();
-    for bf in &bool_fields {
-        required_rels.insert(format!("field:{bf}"));
+    for s in &all_sorts {
+        required_rels.insert(format!("sort:{s}"));
     }
-    for (fname, tags) in &field_known_value_tags {
+    for (tq, bf) in &bool_fields {
+        required_rels.insert(format!("field:{tq}.{bf}"));
+    }
+    for ((tq, fname), tags) in &field_known_value_tags {
         for tag in tags {
-            required_rels.insert(format!("field:{fname}=={tag}"));
+            required_rels.insert(format!("field:{tq}.{fname}=={tag}"));
         }
     }
 
@@ -229,18 +257,42 @@ fn build_local_table_reconstruction_cert(
                 continue;
             };
             observed_elems.insert(rep.to_owned());
+            let my_tq = &subj.type_qname;
+
+            // エンティティ型関係（自型 true / 他型 false）
+            for s in &all_sorts {
+                rel_entries.insert((format!("sort:{s}"), rep.to_owned()), s == my_tq);
+            }
+            // 他エンティティ型に属するフィールド関係は明示的に false で埋める（自型の未観測は未設定のまま残す）
+            for (tq, bf) in &bool_fields {
+                if tq != my_tq {
+                    rel_entries.insert((format!("field:{tq}.{bf}"), rep.to_owned()), false);
+                }
+            }
+            for ((tq, fname), tags) in &field_known_value_tags {
+                if tq != my_tq {
+                    for tag in tags {
+                        rel_entries.insert(
+                            (format!("field:{tq}.{fname}=={tag}"), rep.to_owned()),
+                            false,
+                        );
+                    }
+                }
+            }
+
             for (fname, fstate) in &subj.fields {
                 if let FieldState::Known { value, .. } = fstate {
                     match value {
                         archsig_ir::IrValue::Bool(b) => {
-                            rel_entries.insert((format!("field:{fname}"), rep.to_owned()), *b);
+                            rel_entries
+                                .insert((format!("field:{my_tq}.{fname}"), rep.to_owned()), *b);
                         }
                         archsig_ir::IrValue::SelfSubjectRef(target) => {
                             if let Some(&t_rep) =
                                 member_to_rep.get(&(sid.as_str(), target.as_str()))
                             {
                                 op_entries.insert(
-                                    (format!("ref:{fname}"), rep.to_owned()),
+                                    (format!("ref:{my_tq}.{fname}"), rep.to_owned()),
                                     t_rep.to_owned(),
                                 );
                             }
@@ -253,17 +305,19 @@ fn build_local_table_reconstruction_cert(
                                 member_to_rep.get(&(tsnap.as_str(), target.as_str()))
                             {
                                 op_entries.insert(
-                                    (format!("ref:{fname}"), rep.to_owned()),
+                                    (format!("ref:{my_tq}.{fname}"), rep.to_owned()),
                                     t_rep.to_owned(),
                                 );
                             }
                         }
                         other => {
                             let my_tag = finite_value_tag(other);
-                            if let Some(all_tags) = field_known_value_tags.get(fname) {
+                            if let Some(all_tags) =
+                                field_known_value_tags.get(&(my_tq.clone(), fname.clone()))
+                            {
                                 for tag in all_tags {
                                     rel_entries.insert(
-                                        (format!("field:{fname}=={tag}"), rep.to_owned()),
+                                        (format!("field:{my_tq}.{fname}=={tag}"), rep.to_owned()),
                                         tag == &my_tag,
                                     );
                                 }
@@ -281,7 +335,10 @@ fn build_local_table_reconstruction_cert(
         });
     }
 
-    let req_ops_vec: Vec<String> = required_ops.into_iter().collect();
+    // Ref<T> 操作の全域性（per-entity）は schema_missing_entries 側で厳密検査済みのため、
+    // reconstruct_model_from_local_tables には required_ops = &[] を渡しつつ op_entries の衝突検証と
+    // 部分操作テーブル構築を行わせる（sort:{tq} により全射が型を保存する）。
+    let req_ops_vec: Vec<String> = Vec::new();
     let req_rels_vec: Vec<String> = required_rels.into_iter().collect();
     let recon = run_shigure_guarded(ctx.ir, ctx.control, || {
         reconstruct_model_from_local_tables(
