@@ -573,7 +573,7 @@ pub(crate) const COMMAND_SPECS: &[CommandSpec] = &[
         modes: &[
             (
                 "export",
-                "tla export --law-module MOD --out DIR [--snapshot ID] [--subject ID] [--on H] [--module NAME] [--bound K=MIN..MAX]... [--param K=MIN..MAX]... [--check-deadlock true|false | --no-check-deadlock]",
+                "tla export --law-module MOD --out DIR [--snapshot ID] [--subject ID]... [--on H] [--from-mapping PATH] [--module NAME] [--bound K=MIN..MAX]... [--param K=MIN..MAX]... [--op OP]... [--state-constraint VIEW]... [--eventually VIEW]... [--fairness weak|strong|none] [--check-deadlock true|false | --no-check-deadlock]",
             ),
             (
                 "ingest",
@@ -585,19 +585,24 @@ pub(crate) const COMMAND_SPECS: &[CommandSpec] = &[
     },
     CommandSpec {
         name: "tla export",
-        usage: "archsig tla export --law-module MOD --out DIR [--snapshot ID] [--subject ID] [--on H] [--module NAME] [--bound K=MIN..MAX]... [--param K=MIN..MAX]... [--check-deadlock true|false | --no-check-deadlock]",
+        usage: "archsig tla export --law-module MOD --out DIR [--snapshot ID] [--subject ID]... [--on H] [--from-mapping PATH] [--module NAME] [--bound K=MIN..MAX]... [--param K=MIN..MAX]... [--op OP]... [--state-constraint VIEW]... [--eventually VIEW]... [--fairness weak|strong|none] [--check-deadlock true|false | --no-check-deadlock]",
         modes: &[(
             "export",
-            "--law-module MOD --out DIR [--snapshot ID] [--subject ID] [--on H] [--module NAME] [--bound K=MIN..MAX]... [--param K=MIN..MAX]... [--check-deadlock true|false | --no-check-deadlock]",
+            "--law-module MOD --out DIR [--snapshot ID] [--subject ID]... [--on H] [--from-mapping PATH] [--module NAME] [--bound K=MIN..MAX]... [--param K=MIN..MAX]... [--op OP]... [--state-constraint VIEW]... [--eventually VIEW]... [--fairness weak|strong|none] [--check-deadlock true|false | --no-check-deadlock]",
         )],
         flags: &[
             FlagSpec::value_flag("--law-module"),
             FlagSpec::value_flag("--snapshot"),
             FlagSpec::value_flag("--subject"),
             FlagSpec::value_flag("--on"),
+            FlagSpec::value_flag("--from-mapping"),
             FlagSpec::value_flag("--module"),
             FlagSpec::value_flag("--bound"),
             FlagSpec::value_flag("--param"),
+            FlagSpec::value_flag("--op"),
+            FlagSpec::value_flag("--state-constraint"),
+            FlagSpec::value_flag("--eventually"),
+            FlagSpec::value_flag("--fairness"),
             FlagSpec {
                 key: "--check-deadlock",
                 names: &[],

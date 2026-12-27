@@ -2,18 +2,19 @@
 
 use crate::TlaOutOptions;
 use crate::ident::{is_valid_lower_ident, is_valid_type_ref, sanitize_id};
-use crate::ingest_map::{AppendSnapshotCtx, append_ingest_snapshot};
+use crate::ingest_map::{AppendSnapshotCtx, append_ingest_snapshot, parse_tla_option_record};
 use crate::mapping::{ParsedMapping, parse_mapping_bytes};
 use crate::render::{
-    TlaInterruptedArgs, TlaOutcomeArgs, finalize_tla_interrupted, finalize_tla_outcome,
+    IntBound, TlaInterruptedArgs, TlaOutcomeArgs, finalize_tla_interrupted, finalize_tla_outcome,
 };
-use crate::tlc_log::{ParsedTlcLog, TlcOutcomeKind, parse_tlc_log};
+use crate::tlc_log::{ParsedTlcLog, TlcOutcomeKind, parse_tlc_log_ext};
 use archsig_common::canonical::sha256_digest;
 use archsig_common::control::{Checkpoint, Control};
 use archsig_common::fs::{self as cfs, PathOriginBase};
 use archsig_common::limits::DEFAULT_MAX_FILE_BYTES;
 use archsig_ir::error::fs_err_to_ir;
 use archsig_ir::provenance::byte_span_to_line_range;
+use archsig_ir::store::compute_handle_id;
 use archsig_ir::{
     ApplicabilityCheck, EvidenceDoc, Finding, FindingKind, HumanGate, IrError, IrResult,
     NextAction, ProofScopeKind, ResponseEnvelope, Severity, SourceFreshness, SourceLocation,
@@ -300,13 +301,25 @@ fn run_tla_ingest_impl(
         )
     })?;
     let expected_invs: BTreeSet<String> = mapping.inv_to_law.keys().cloned().collect();
-    let parsed_log = parse_tlc_log(
+    let expected_props: BTreeSet<String> = mapping.prop_to_view.keys().cloned().collect();
+    let parsed_log = parse_tlc_log_ext(
         log_text,
         &mapping.module,
         &mapping.correspondence_kind,
         &expected_invs,
+        &expected_props,
     )
     .map_err(|msg| IrError::invalid("invalid_tlc_log", msg))?;
+
+    if parsed_log.outcome == TlcOutcomeKind::BoundExceeded {
+        let exceeded = detect_exceeded_variables(&mapping, &parsed_log.final_state);
+        if mapping.bounded_variable_count == 0 || exceeded.is_empty() {
+            return Err(IrError::invalid(
+                "invalid_tlc_log",
+                "TLC log reported `TypeOK` violation, but no declared bounded variable in tla-mapping.json exceeded its bound in the final trace state",
+            ));
+        }
+    }
 
     let snap_id = req
         .snapshot_id
@@ -428,6 +441,7 @@ fn run_tla_ingest_impl(
         TlcOutcomeKind::BoundedPass => "finite_model_bounded",
         TlcOutcomeKind::ExactFinitePass => "exact_finite_domain",
         TlcOutcomeKind::InvariantViolated(_) => "counterexample_refutation",
+        TlcOutcomeKind::LivenessViolated(_) => "liveness_counterexample",
         TlcOutcomeKind::BoundExceeded => "bound_exceeded",
         TlcOutcomeKind::Deadlock => "deadlock_counterexample",
     };
@@ -467,7 +481,7 @@ fn run_tla_ingest_impl(
         })
         .flatten();
 
-    let (ce_subject_id, rec_subject_id) = {
+    let (ce_subject_ids, rec_subject_id) = {
         let pre_owned = tx.pre_bundle().cloned();
         append_ingest_snapshot(
             tx.target_map_mut(),
@@ -551,7 +565,7 @@ fn run_tla_ingest_impl(
         snap_id: &snap_id,
         orig_verdict_id: &orig_verdict_id,
         orig_trace_id: &orig_trace_id,
-        ce_subject_id,
+        ce_subject_ids,
         rec_subject_id,
         post_ingest_ir: post_ingest_ir.as_ref(),
         drift_warnings: &committed.warnings,
@@ -607,31 +621,33 @@ fn validate_ingest_ids(
             ));
         }
     }
-    if let Some(reason) = detect_conclusion_injection(&mapping.subject) {
-        return Err(IrError::invalid(
-            "conclusion_injection",
-            format!("mapping subject `{}` rejected: {reason}", mapping.subject),
-        ));
-    }
-    if parsed_log.outcome.has_trace_state() {
-        let ce_sub = format!("{}_ce", mapping.subject);
-        if !is_valid_lower_ident(&ce_sub) {
-            return Err(IrError::invalid(
-                "invalid_trace_subject",
-                format!("derived trace subject `{ce_sub}` is not a valid ArchMap LowerIdent"),
-            ));
-        }
-        if let Some(reason) = detect_conclusion_injection(&ce_sub) {
+    for sm in &mapping.subjects {
+        if let Some(reason) = detect_conclusion_injection(&sm.subject) {
             return Err(IrError::invalid(
                 "conclusion_injection",
-                format!("derived trace subject `{ce_sub}` rejected: {reason}"),
+                format!("mapping subject `{}` rejected: {reason}", sm.subject),
             ));
         }
-        if rec_sub_opt.as_deref() == Some(ce_sub.as_str()) {
-            return Err(IrError::invalid(
-                "duplicate_subject_id",
-                format!("--record-subject `{ce_sub}` collides with trace subject id"),
-            ));
+        if parsed_log.outcome.has_trace_state() {
+            let ce_sub = format!("{}_ce", sm.subject);
+            if !is_valid_lower_ident(&ce_sub) {
+                return Err(IrError::invalid(
+                    "invalid_trace_subject",
+                    format!("derived trace subject `{ce_sub}` is not a valid ArchMap LowerIdent"),
+                ));
+            }
+            if let Some(reason) = detect_conclusion_injection(&ce_sub) {
+                return Err(IrError::invalid(
+                    "conclusion_injection",
+                    format!("derived trace subject `{ce_sub}` rejected: {reason}"),
+                ));
+            }
+            if rec_sub_opt.as_deref() == Some(ce_sub.as_str()) {
+                return Err(IrError::invalid(
+                    "duplicate_subject_id",
+                    format!("--record-subject `{ce_sub}` collides with trace subject id"),
+                ));
+            }
         }
     }
     Ok(())
@@ -648,6 +664,173 @@ fn make_log_anchor(log_text: &str, log_rel_path: &str, span: (usize, usize)) -> 
     }
 }
 
+struct ExceededVarInfo {
+    subject: String,
+    archsig_field: String,
+    short_field: String,
+    tla_var: String,
+    observed_value: i128,
+    declared: IntBound,
+    suggested: IntBound,
+}
+
+fn detect_exceeded_variables(
+    mapping: &ParsedMapping,
+    final_state: &BTreeMap<String, String>,
+) -> Vec<ExceededVarInfo> {
+    let mut out = Vec::new();
+    for mv in &mapping.variables {
+        let Some(bound) = mv.bound else {
+            continue;
+        };
+        let Some(raw) = final_state.get(&mv.tla_var) else {
+            continue;
+        };
+        let int_str = if mv.ty == "Option<Z>" {
+            match parse_tla_option_record(raw) {
+                Ok(Some(s)) => s,
+                _ => continue,
+            }
+        } else {
+            raw.trim().to_owned()
+        };
+        let norm = int_str
+            .strip_prefix('(')
+            .and_then(|s| s.strip_suffix(')'))
+            .map(str::trim)
+            .unwrap_or(int_str.as_str());
+        let Ok(obs) = norm.parse::<i128>() else {
+            continue;
+        };
+        let min128 = i128::from(bound.min);
+        let max128 = i128::from(bound.max);
+        if obs < min128 || obs > max128 {
+            let span = (max128 - min128).max(1);
+            let margin = (span / 2).max(5);
+            let new_min = if obs < min128 {
+                obs.saturating_sub(margin)
+                    .clamp(i128::from(i64::MIN), i128::from(i64::MAX)) as i64
+            } else {
+                bound.min
+            };
+            let new_max = if obs > max128 {
+                obs.saturating_add(margin)
+                    .clamp(i128::from(i64::MIN), i128::from(i64::MAX)) as i64
+            } else {
+                bound.max
+            };
+            out.push(ExceededVarInfo {
+                subject: mv.subject.clone(),
+                archsig_field: mv.archsig_field.clone(),
+                short_field: mv.short_field.clone(),
+                tla_var: mv.tla_var.clone(),
+                observed_value: obs,
+                declared: bound,
+                suggested: IntBound {
+                    min: new_min,
+                    max: new_max,
+                },
+            });
+        }
+    }
+    out
+}
+
+fn build_widened_export_command(mapping: &ParsedMapping, exceeded: &[ExceededVarInfo]) -> String {
+    let is_minimal_realization = mapping
+        .assumptions
+        .iter()
+        .any(|a| a.starts_with("minimal_realization_handle:"));
+    let is_synthetic_law_module = mapping
+        .assumptions
+        .iter()
+        .any(|a| a == "realization_law_module:synthetic");
+    let mut cmd = if let Some(h) = &mapping.source_handle {
+        if is_minimal_realization && is_synthetic_law_module {
+            format!("archsig tla export --on {h}")
+        } else {
+            format!(
+                "archsig tla export --law-module {} --on {h}",
+                mapping.law_module
+            )
+        }
+    } else {
+        format!(
+            "archsig tla export --law-module {} --snapshot {}",
+            mapping.law_module, mapping.snapshot
+        )
+    };
+    let multi_sub = mapping.subjects.len() > 1;
+    if is_minimal_realization {
+        cmd.push_str(&format!(" --subject {}", mapping.entity));
+    } else if multi_sub {
+        for sm in &mapping.subjects {
+            cmd.push_str(&format!(" --subject {}", sm.subject));
+        }
+    } else {
+        cmd.push_str(&format!(" --subject {}", mapping.subject));
+    }
+    let exceeded_by_tla: BTreeMap<&str, IntBound> = exceeded
+        .iter()
+        .map(|e| (e.tla_var.as_str(), e.suggested))
+        .collect();
+    for mv in &mapping.variables {
+        let Some(orig_b) = mv.bound else {
+            continue;
+        };
+        let eff = exceeded_by_tla
+            .get(mv.tla_var.as_str())
+            .copied()
+            .unwrap_or(orig_b);
+        let key = if multi_sub && !is_minimal_realization {
+            format!("{}.{}", mv.subject, mv.short_field)
+        } else {
+            mv.short_field.clone()
+        };
+        cmd.push_str(&format!(" --bound {key}={}..{}", eff.min, eff.max));
+    }
+    for (k, pb) in &mapping.param_bounds {
+        cmd.push_str(&format!(" --param {k}={}..{}", pb.min, pb.max));
+    }
+    for op in &mapping.selected_ops {
+        cmd.push_str(&format!(" --op {op}"));
+    }
+    for sc in &mapping.state_constraints {
+        cmd.push_str(&format!(" --state-constraint {sc}"));
+    }
+    for view in mapping.prop_to_view.values() {
+        cmd.push_str(&format!(" --eventually {view}"));
+    }
+    if let Some(fair) = mapping.fairness {
+        cmd.push_str(&format!(" --fairness {}", fair.as_str()));
+    }
+    if !mapping.check_deadlock {
+        cmd.push_str(" --no-check-deadlock");
+    }
+    cmd.push_str(" --out .archsig/tla/run_widened --create-parents --overwrite");
+    cmd
+}
+
+fn suggest_solve_change_cmd(
+    post_ingest_ir: Option<&UnifiedIr>,
+    law_module: &str,
+    snap_id: &str,
+) -> Option<String> {
+    let ir = post_ingest_ir?;
+    let mut matching: Vec<&str> = ir
+        .change_model
+        .changes
+        .values()
+        .filter(|c| c.module == law_module)
+        .map(|c| c.name.as_str())
+        .collect();
+    matching.sort();
+    matching.dedup();
+    matching
+        .first()
+        .map(|name| format!("archsig solve --snapshot {snap_id} --change {name}"))
+}
+
 struct IngestOutcomeInput<'a> {
     req: &'a IngestExecParams,
     canonical_args: &'a str,
@@ -661,7 +844,7 @@ struct IngestOutcomeInput<'a> {
     snap_id: &'a str,
     orig_verdict_id: &'a str,
     orig_trace_id: &'a str,
-    ce_subject_id: Option<String>,
+    ce_subject_ids: Vec<String>,
     rec_subject_id: Option<String>,
     post_ingest_ir: Option<&'a UnifiedIr>,
     drift_warnings: &'a [RecordWarning],
@@ -685,17 +868,36 @@ fn build_ingest_outcome(
         snap_id,
         orig_verdict_id,
         orig_trace_id,
-        ce_subject_id,
+        ce_subject_ids,
         rec_subject_id,
         post_ingest_ir,
         drift_warnings,
         inputs_digest,
         limits_digest,
     } = input;
+
+    let effective_ir_digest = post_ingest_ir
+        .map(|ir| ir.ir_digest.as_str())
+        .unwrap_or(inputs_digest);
+    let effective_limits_digest = post_ingest_ir
+        .map(|ir| sha256_digest(ir.limits.to_json().canonical().as_bytes()))
+        .unwrap_or_else(|| limits_digest.to_owned());
+    let ingest_handle = compute_handle_id(
+        "tla-ingest",
+        effective_ir_digest,
+        canonical_args,
+        &effective_limits_digest,
+    );
+
     let violated_law = match &parsed_log.outcome {
         TlcOutcomeKind::InvariantViolated(inv) => mapping.inv_to_law.get(inv).cloned(),
         _ => None,
     };
+    let violated_view = match &parsed_log.outcome {
+        TlcOutcomeKind::LivenessViolated(Some(prop)) => mapping.prop_to_view.get(prop).cloned(),
+        _ => None,
+    };
+
     let mut cert = BTreeMap::from([
         ("module".to_owned(), WireJson::Str(mapping.module.clone())),
         (
@@ -736,6 +938,10 @@ fn build_ingest_outcome(
             "type_ok_violated".to_owned(),
             WireJson::Bool(parsed_log.type_ok_violated),
         ),
+        (
+            "liveness_violated".to_owned(),
+            WireJson::Bool(parsed_log.liveness_violated),
+        ),
         ("snapshot_id".to_owned(), WireJson::Str(snap_id.to_owned())),
     ]);
     if let Some(inv) = &parsed_log.violated_invariant {
@@ -744,15 +950,35 @@ fn build_ingest_outcome(
     if let Some(law) = &violated_law {
         cert.insert("violated_law".to_owned(), WireJson::Str(law.clone()));
     }
-    if let Some(ce) = &ce_subject_id {
+    if let Some(prop) = &parsed_log.violated_property {
+        cert.insert("violated_property".to_owned(), WireJson::Str(prop.clone()));
+    }
+    if let Some(view) = &violated_view {
+        cert.insert("violated_view".to_owned(), WireJson::Str(view.clone()));
+    }
+    if let Some(loop_st) = parsed_log.lasso_loop_start {
+        cert.insert("lasso_loop_start".to_owned(), WireJson::Nat(loop_st));
+    }
+    if parsed_log.lasso_stuttering {
+        cert.insert("lasso_stuttering".to_owned(), WireJson::Bool(true));
+    }
+    if let Some(first_ce) = ce_subject_ids.first() {
         cert.insert(
             "counterexample_subject".to_owned(),
-            WireJson::Str(ce.clone()),
+            WireJson::Str(first_ce.clone()),
+        );
+    }
+    if ce_subject_ids.len() > 1 {
+        cert.insert(
+            "counterexample_subjects".to_owned(),
+            WireJson::Arr(ce_subject_ids.iter().cloned().map(WireJson::Str).collect()),
         );
     }
     if let Some(rec) = &rec_subject_id {
         cert.insert("record_subject".to_owned(), WireJson::Str(rec.clone()));
     }
+
+    // F4: 全ステップ trace_steps[] にアクション対応と前後状態差分 diff を付与
     if !parsed_log.trace_steps.is_empty() {
         let tla_to_slot: BTreeMap<&str, String> = mapping
             .variables
@@ -760,31 +986,83 @@ fn build_ingest_outcome(
             .map(|v| {
                 (
                     v.tla_var.as_str(),
-                    format!("{}.{}", mapping.subject, v.short_field),
+                    format!("{}.{}", v.subject, v.short_field),
                 )
             })
             .collect();
-        let steps_wire: Vec<WireJson> = parsed_log
-            .trace_steps
-            .iter()
-            .map(|st| {
-                let mut state_map = BTreeMap::new();
-                for (k, v) in &st.vars {
-                    let key = tla_to_slot
-                        .get(k.as_str())
-                        .cloned()
-                        .unwrap_or_else(|| k.clone());
-                    state_map.insert(key, WireJson::Str(v.clone()));
+        let mut prev_state: Option<BTreeMap<String, String>> = None;
+        let mut steps_wire = Vec::with_capacity(parsed_log.trace_steps.len());
+        for st in &parsed_log.trace_steps {
+            let mut cur_plain = BTreeMap::new();
+            let mut state_map = BTreeMap::new();
+            for (k, v) in &st.vars {
+                let key = tla_to_slot
+                    .get(k.as_str())
+                    .cloned()
+                    .unwrap_or_else(|| k.clone());
+                cur_plain.insert(key.clone(), v.clone());
+                state_map.insert(key, WireJson::Str(v.clone()));
+            }
+            let mut diff_map = BTreeMap::new();
+            if let Some(prev) = &prev_state {
+                for (slot, cur_val) in &cur_plain {
+                    if let Some(old_val) = prev.get(slot)
+                        && old_val != cur_val
+                    {
+                        diff_map.insert(
+                            slot.clone(),
+                            WireJson::obj([
+                                ("from", WireJson::Str(old_val.clone())),
+                                ("to", WireJson::Str(cur_val.clone())),
+                            ]),
+                        );
+                    }
                 }
+            }
+            let first_tok = st.action.split_whitespace().next().unwrap_or("");
+            let mapped_op = mapping.action_to_op.get(first_tok).cloned();
+            let mut step_obj = BTreeMap::from([
+                ("step".to_owned(), WireJson::Nat(st.step)),
+                ("action".to_owned(), WireJson::Str(st.action.clone())),
+                ("state".to_owned(), WireJson::Obj(state_map.into())),
+                ("diff".to_owned(), WireJson::Obj(diff_map.into())),
+            ]);
+            if let Some(op_q) = mapped_op {
+                step_obj.insert("archsig_operation".to_owned(), WireJson::Str(op_q));
+            }
+            steps_wire.push(WireJson::Obj(step_obj.into()));
+            prev_state = Some(cur_plain);
+        }
+        cert.insert("trace_steps".to_owned(), WireJson::Arr(steps_wire));
+    }
+
+    // F5: BoundExceeded 時に超過変数を特定し finding.detail / certificates へ記録
+    let exceeded_vars = if parsed_log.outcome == TlcOutcomeKind::BoundExceeded {
+        let evs = detect_exceeded_variables(mapping, &parsed_log.final_state);
+        let evs_wire: Vec<WireJson> = evs
+            .iter()
+            .map(|e| {
                 WireJson::obj([
-                    ("step", WireJson::Nat(st.step)),
-                    ("action", WireJson::Str(st.action.clone())),
-                    ("state", WireJson::Obj(state_map.into())),
+                    ("subject", WireJson::Str(e.subject.clone())),
+                    ("archsig_field", WireJson::Str(e.archsig_field.clone())),
+                    ("short_field", WireJson::Str(e.short_field.clone())),
+                    ("tla_var", WireJson::Str(e.tla_var.clone())),
+                    (
+                        "observed_value",
+                        WireJson::Str(e.observed_value.to_string()),
+                    ),
+                    ("declared_min", WireJson::Str(e.declared.min.to_string())),
+                    ("declared_max", WireJson::Str(e.declared.max.to_string())),
+                    ("suggested_min", WireJson::Str(e.suggested.min.to_string())),
+                    ("suggested_max", WireJson::Str(e.suggested.max.to_string())),
                 ])
             })
             .collect();
-        cert.insert("trace_steps".to_owned(), WireJson::Arr(steps_wire));
-    }
+        cert.insert("exceeded_variables".to_owned(), WireJson::Arr(evs_wire));
+        evs
+    } else {
+        Vec::new()
+    };
 
     let (vl1, vl2) = byte_span_to_line_range(
         log_text,
@@ -819,6 +1097,8 @@ fn build_ingest_outcome(
     let detail_wire = WireJson::Obj(cert.clone().into());
     let mut findings = Vec::new();
     let mut next_actions = Vec::new();
+    let solve_cmd_opt = suggest_solve_change_cmd(post_ingest_ir, &mapping.law_module, snap_id);
+
     let (verdict, scope_kind, applicability_satisfied, bounded, summary, caveat) = match &parsed_log
         .outcome
     {
@@ -872,17 +1152,29 @@ fn build_ingest_outcome(
                 locations: ce_locations.clone(),
             });
             next_actions.push(NextAction::RunCommand {
-                    command: format!("archsig verify --snapshot {snap_id}"),
-                    reason: "independently verify original Law against ingested counterexample primitive values".to_owned(),
+                command: format!("archsig verify --snapshot {snap_id}"),
+                reason: "independently verify original Law against ingested counterexample primitive values".to_owned(),
+            });
+            next_actions.push(NextAction::RunCommand {
+                command: format!("archsig plan-obs --test-cases --from-tla {ingest_handle}"),
+                reason: "generate regression test specification from TLC counterexample trace"
+                    .to_owned(),
+            });
+            if let Some(scmd) = &solve_cmd_opt {
+                next_actions.push(NextAction::RunCommand {
+                    command: scmd.clone(),
+                    reason: "explore repair candidates against the counterexample snapshot"
+                        .to_owned(),
                 });
+            }
             (
-                    Verdict::Refuted,
-                    ProofScopeKind::BoundedModelCheck,
-                    true,
-                    mapping.bounded_variable_count > 0,
-                    format!("TLC found counterexample violating `{law_label}` -> snapshot `{snap_id}`"),
-                    "finite trace counterexample ingested under runtime_observation without conclusion injection".to_owned(),
-                )
+                Verdict::Refuted,
+                ProofScopeKind::BoundedModelCheck,
+                true,
+                mapping.bounded_variable_count > 0,
+                format!("TLC found counterexample violating `{law_label}` -> snapshot `{snap_id}`"),
+                "finite trace counterexample ingested under runtime_observation without conclusion injection".to_owned(),
+            )
         }
         TlcOutcomeKind::Deadlock => {
             findings.push(Finding {
@@ -896,6 +1188,21 @@ fn build_ingest_outcome(
                 detail: detail_wire.clone(),
                 locations: ce_locations.clone(),
             });
+            next_actions.push(NextAction::RunCommand {
+                command: format!("archsig plan-obs --test-cases --from-tla {ingest_handle}"),
+                reason: "generate deadlock reproduction test specification from TLC trace"
+                    .to_owned(),
+            });
+            next_actions.push(NextAction::RunCommand {
+                command: format!("archsig verify --snapshot {snap_id}"),
+                reason: "inspect deadlock final state against original Law invariants".to_owned(),
+            });
+            if let Some(scmd) = &solve_cmd_opt {
+                next_actions.push(NextAction::RunCommand {
+                    command: scmd.clone(),
+                    reason: "explore state/guard repair options for deadlock state".to_owned(),
+                });
+            }
             (
                 Verdict::Refuted,
                 ProofScopeKind::BoundedModelCheck,
@@ -903,6 +1210,54 @@ fn build_ingest_outcome(
                 mapping.bounded_variable_count > 0,
                 format!("TLC reached deadlock state -> snapshot `{snap_id}`"),
                 "deadlock trace final state ingested for transition guard diagnosis".to_owned(),
+            )
+        }
+        TlcOutcomeKind::LivenessViolated(prop_opt) => {
+            let prop_label = violated_view
+                .as_deref()
+                .or(prop_opt.as_deref())
+                .unwrap_or("temporal_property");
+            let lasso_suffix = match (parsed_log.lasso_loop_start, parsed_log.lasso_stuttering) {
+                (Some(ls), true) => format!(" (stuttering at State {ls})"),
+                (Some(ls), false) => format!(" (lasso loop back to State {ls})"),
+                (None, true) => " (stuttering)".to_owned(),
+                (None, false) => String::new(),
+            };
+            findings.push(Finding {
+                id: "tla.liveness_violated".to_owned(),
+                kind: FindingKind::Counterexample,
+                severity: Severity::Blocking,
+                code: archsig_ir::FindingCode::Domain(
+                    archsig_ir::DomainFindingCode::TlaLivenessViolated,
+                ),
+                title: format!("TLC liveness counterexample violated `{prop_label}`{lasso_suffix}"),
+                detail: detail_wire.clone(),
+                locations: ce_locations.clone(),
+            });
+            next_actions.push(NextAction::RunCommand {
+                command: format!("archsig plan-obs --test-cases --from-tla {ingest_handle}"),
+                reason: "generate liveness regression test specification from TLC lasso trace"
+                    .to_owned(),
+            });
+            next_actions.push(NextAction::RunCommand {
+                command: format!("archsig verify --snapshot {snap_id}"),
+                reason: "inspect lasso trace state against original Law invariants".to_owned(),
+            });
+            if let Some(scmd) = &solve_cmd_opt {
+                next_actions.push(NextAction::RunCommand {
+                    command: scmd.clone(),
+                    reason: "explore repair options for liveness obstruction".to_owned(),
+                });
+            }
+            (
+                Verdict::Refuted,
+                ProofScopeKind::BoundedModelCheck,
+                true,
+                mapping.bounded_variable_count > 0,
+                format!(
+                    "TLC found liveness counterexample violating `{prop_label}`{lasso_suffix} -> snapshot `{snap_id}`"
+                ),
+                "temporal/liveness lasso counterexample ingested distinct from safety invariant violation".to_owned(),
             )
         }
         TlcOutcomeKind::BoundExceeded => {
@@ -919,21 +1274,17 @@ fn build_ingest_outcome(
                 locations: ce_locations,
             });
             next_actions.push(NextAction::RunTla {
-                command: format!(
-                    "archsig tla export --law-module {} --snapshot {} --out .archsig/tla/run1 --create-parents",
-                    mapping.law_module, mapping.snapshot
-                ),
-                reason: "widen `--bound` range and rerun TLC to explore beyond TypeOK limit"
-                    .to_owned(),
+                command: build_widened_export_command(mapping, &exceeded_vars),
+                reason: "widen exceeded `--bound` range(s) while preserving existing flags and rerun TLC".to_owned(),
             });
             (
-                    Verdict::Undetermined,
-                    ProofScopeKind::BoundedModelCheck,
-                    false,
-                    true,
-                    format!("TLC exceeded TypeOK bound -> snapshot `{snap_id}` (not a Law refutation)"),
-                    "TypeOK bound exceeded separates finite bound overflow from design invariant refutation".to_owned(),
-                )
+                Verdict::Undetermined,
+                ProofScopeKind::BoundedModelCheck,
+                false,
+                true,
+                format!("TLC exceeded TypeOK bound -> snapshot `{snap_id}` (not a Law refutation)"),
+                "TypeOK bound exceeded separates finite bound overflow from design invariant refutation".to_owned(),
+            )
         }
     };
 
@@ -964,12 +1315,6 @@ fn build_ingest_outcome(
         } else {
             source_freshness
         };
-    let effective_ir_digest = post_ingest_ir
-        .map(|ir| ir.ir_digest.as_str())
-        .unwrap_or(inputs_digest);
-    let effective_limits_digest = post_ingest_ir
-        .map(|ir| sha256_digest(ir.limits.to_json().canonical().as_bytes()))
-        .unwrap_or_else(|| limits_digest.to_owned());
 
     let mut certs = BTreeMap::new();
     certs.insert("tla_ingest".to_owned(), detail_wire);

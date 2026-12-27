@@ -33,15 +33,15 @@ archmap ArchSigCrates using ArchSigArch {
 
   origin read_compiler_entry observed via llm_candidate @ "crates/compiler/src/lib.rs:1-42" note "archsig-compiler module tree without external runtime/parser/codegen";
 
-  origin read_tla_entry observed via llm_candidate @ "crates/tla/src/lib.rs:1-19" note "archsig-tla production module tree without external runtime/parser/codegen";
+  origin read_tla_entry observed via llm_candidate @ "crates/tla/src/lib.rs:1-20" note "archsig-tla production module tree without external runtime/parser/codegen";
 
-  origin read_tla_export observed via llm_candidate @ "crates/tla/src/export.rs:335-363" note "render_tla_module/render_tla_cfg/publish_output_dir pure Rust TLA+ file generation without Java/TLC invocation";
+  origin read_tla_export observed via llm_candidate @ "crates/tla/src/export.rs:651-693" note "render_tla_module_ext/render_tla_cfg_ext/publish_output_dir pure Rust TLA+ file generation without Java/TLC invocation";
 
-  origin read_tla_ingest observed via llm_candidate @ "crates/tla/src/ingest.rs:295-315" note "parse_mapping_bytes/parse_tlc_log pure Rust TLC log parsing without Java/TLC invocation";
+  origin read_tla_ingest observed via llm_candidate @ "crates/tla/src/ingest.rs:295-315" note "parse_mapping_bytes/parse_tlc_log_ext pure Rust TLC log parsing without Java/TLC invocation";
 
   origin read_cli_modules observed via llm_candidate @ "crates/cli/src/lib.rs:1-18" note "archsig-cli module list without external runtime/parser/codegen";
 
-  origin read_cli_spec observed via llm_candidate @ "crates/cli/src/spec.rs:189-629" note "COMMAND_SPECS implementation defining 16 top-level CLI subcommands";
+  origin read_cli_spec observed via llm_candidate @ "crates/cli/src/spec.rs:189-646" note "COMMAND_SPECS implementation defining 16 top-level CLI subcommands";
 
   origin read_cli_dispatch observed via llm_candidate @ "crates/cli/src/lib.rs:33-160" note "run_cli_with_control routing normal responses through output::emit_result and early errors through render_standalone_error";
 

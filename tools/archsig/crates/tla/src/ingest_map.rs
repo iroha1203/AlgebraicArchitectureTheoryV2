@@ -33,7 +33,7 @@ pub(crate) struct AppendSnapshotCtx<'a> {
 pub(crate) fn append_ingest_snapshot(
     map_ast: &mut ArchMapFile,
     ctx: AppendSnapshotCtx<'_>,
-) -> IrResult<(Option<String>, Option<String>)> {
+) -> IrResult<(Vec<String>, Option<String>)> {
     let AppendSnapshotCtx {
         mapping,
         parsed_log,
@@ -141,66 +141,73 @@ pub(crate) fn append_ingest_snapshot(
 
     let using_schemas = target_mod.using_schemas.clone();
     let mut snap_items = Vec::new();
-    let mut ce_subject_id = None;
+    let mut ce_subject_ids = Vec::new();
     if parsed_log.outcome.has_trace_state() {
-        let ce_sub = format!("{}_ce", mapping.subject);
-        ensure_subject_not_in_parent(target_mod, &mapping.snapshot, &ce_sub)?;
-        let ce_owned_by = match pre_bundle {
-            Some(bundle) => resolve_owner_for_ingest(
-                bundle,
-                &using_schemas,
-                &mapping.snapshot,
-                &mapping.entity,
-                Some(&mapping.subject),
-                true,
-            )?,
-            None => resolve_standalone_ce_owner(
-                target_mod,
-                &mapping.snapshot,
-                &mapping.subject,
-                &mapping.entity,
-                &using_schemas,
-            ),
-        };
-        let mut assigns = Vec::with_capacity(mapping.variables.len());
-        for mv in &mapping.variables {
-            let raw_val = parsed_log.final_state.get(&mv.tla_var).ok_or_else(|| {
-                IrError::invalid(
-                    "missing_trace_variable",
-                    format!(
-                        "TLC trace final state missing mapped variable `{}` (`{}`)",
-                        mv.tla_var, mv.archsig_field
-                    ),
-                )
-            })?;
-            let val = parse_tla_value_expr(&mv.ty, &mv.variants, raw_val).map_err(|msg| {
-                IrError::invalid(
-                    "invalid_trace_value",
-                    format!(
-                        "cannot map TLC value `{raw_val}` for `{}`: {msg}",
-                        mv.archsig_field
-                    ),
-                )
-            })?;
-            assigns.push(FieldAssign {
-                field: mv.short_field.clone(),
-                value: val,
-                by_origin: None,
+        for sm in &mapping.subjects {
+            let ce_sub = format!("{}_ce", sm.subject);
+            ensure_subject_not_in_parent(target_mod, &mapping.snapshot, &ce_sub)?;
+            let ce_owned_by = match pre_bundle {
+                Some(bundle) => resolve_owner_for_ingest(
+                    bundle,
+                    &using_schemas,
+                    &mapping.snapshot,
+                    &sm.entity,
+                    Some(&sm.subject),
+                    true,
+                )?,
+                None => resolve_standalone_ce_owner(
+                    target_mod,
+                    &mapping.snapshot,
+                    &sm.subject,
+                    &sm.entity,
+                    &using_schemas,
+                ),
+            };
+            let subj_vars: Vec<_> = mapping
+                .variables
+                .iter()
+                .filter(|mv| mv.subject == sm.subject)
+                .collect();
+            let mut assigns = Vec::with_capacity(subj_vars.len());
+            for mv in subj_vars {
+                let raw_val = parsed_log.final_state.get(&mv.tla_var).ok_or_else(|| {
+                    IrError::invalid(
+                        "missing_trace_variable",
+                        format!(
+                            "TLC trace final state missing mapped variable `{}` (`{}`)",
+                            mv.tla_var, mv.archsig_field
+                        ),
+                    )
+                })?;
+                let val = parse_tla_value_expr(&mv.ty, &mv.variants, raw_val).map_err(|msg| {
+                    IrError::invalid(
+                        "invalid_trace_value",
+                        format!(
+                            "cannot map TLC value `{raw_val}` for `{}`: {msg}",
+                            mv.archsig_field
+                        ),
+                    )
+                })?;
+                assigns.push(FieldAssign {
+                    field: mv.short_field.clone(),
+                    value: val,
+                    by_origin: None,
+                    anchor: None,
+                    span: sp,
+                });
+            }
+            ce_subject_ids.push(ce_sub.clone());
+            snap_items.push(SnapshotItem::Subject(SubjectDecl {
+                doc_comments: Vec::new(),
+                id: ce_sub,
+                ty: parse_type_ref(&sm.entity),
+                owned_by: ce_owned_by,
+                by_origin: Some(orig_trace_id.to_owned()),
                 anchor: None,
+                assigns,
                 span: sp,
-            });
+            }));
         }
-        ce_subject_id = Some(ce_sub.clone());
-        snap_items.push(SnapshotItem::Subject(SubjectDecl {
-            doc_comments: Vec::new(),
-            id: ce_sub,
-            ty: parse_type_ref(&mapping.entity),
-            owned_by: ce_owned_by,
-            by_origin: Some(orig_trace_id.to_owned()),
-            anchor: None,
-            assigns,
-            span: sp,
-        }));
     }
 
     let mut rec_subject_id = None;
@@ -208,7 +215,7 @@ pub(crate) fn append_ingest_snapshot(
         let rec_sub = record_subject
             .map(str::to_owned)
             .unwrap_or_else(|| format!("rec_{}", sanitize_id(snap_id)));
-        if ce_subject_id.as_deref() == Some(rec_sub.as_str()) {
+        if ce_subject_ids.iter().any(|c| c == &rec_sub) {
             return Err(IrError::invalid(
                 "duplicate_subject_id",
                 format!(
@@ -299,7 +306,7 @@ pub(crate) fn append_ingest_snapshot(
         span: sp,
     }));
 
-    Ok((ce_subject_id, rec_subject_id))
+    Ok((ce_subject_ids, rec_subject_id))
 }
 
 fn ensure_subject_not_in_parent(
@@ -474,9 +481,69 @@ fn resolve_standalone_ce_owner(
     None
 }
 
+/// TLC レコード形式の `Option<T>`（`[tag |-> "None"]` または `[tag |-> "Some", val |-> ...]`）を分解する。
+pub(crate) fn parse_tla_option_record(raw: &str) -> Result<Option<String>, String> {
+    let trimmed = raw.trim();
+    let inner = trimmed
+        .strip_prefix('[')
+        .and_then(|s| s.strip_suffix(']'))
+        .map(str::trim)
+        .ok_or_else(|| format!("expected TLA+ Option record `[tag |-> ...]`, got `{raw}`"))?;
+    let mut tag: Option<String> = None;
+    let mut val: Option<String> = None;
+    let mut field_count = 0usize;
+    for part in inner.split(',') {
+        let seg = part.trim();
+        if seg.is_empty() {
+            continue;
+        }
+        let (k, v) = seg
+            .split_once("|->")
+            .ok_or_else(|| format!("malformed TLA+ record entry `{seg}` in `{raw}`"))?;
+        field_count += 1;
+        match k.trim() {
+            "tag" => {
+                if tag.replace(v.trim().to_owned()).is_some() {
+                    return Err(format!("duplicate `tag` field in `{raw}`"));
+                }
+            }
+            "val" => {
+                if val.replace(v.trim().to_owned()).is_some() {
+                    return Err(format!("duplicate `val` field in `{raw}`"));
+                }
+            }
+            other => {
+                return Err(format!(
+                    "unexpected Option record field `{other}` in `{raw}`"
+                ));
+            }
+        }
+    }
+    match (tag.as_deref(), val, field_count) {
+        (Some("\"None\""), None, 1) => Ok(None),
+        (Some("\"Some\""), Some(v), 2) => Ok(Some(v)),
+        _ => Err(format!("invalid TLA+ Option record `{raw}`")),
+    }
+}
+
 fn parse_tla_value_expr(ty: &str, variants: &[String], raw: &str) -> Result<ValueExpr, String> {
     let sp = Span::new(0, 0, 0);
     let trimmed = raw.trim();
+    if let Some(inner_ty) = ty.strip_prefix("Option<").and_then(|s| s.strip_suffix('>')) {
+        return match parse_tla_option_record(trimmed)? {
+            None => Ok(ValueExpr {
+                kind: ValueExprKind::None,
+                span: sp,
+            }),
+            Some(inner_raw) => {
+                let inner_val = parse_tla_value_expr(inner_ty, variants, &inner_raw)?;
+                Ok(ValueExpr {
+                    kind: ValueExprKind::Some(Box::new(inner_val)),
+                    span: sp,
+                })
+            }
+        };
+    }
     match ty {
         "Z" => {
             let norm = trimmed

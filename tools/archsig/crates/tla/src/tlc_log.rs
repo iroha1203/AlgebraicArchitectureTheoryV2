@@ -8,6 +8,7 @@ pub enum TlcOutcomeKind {
     BoundedPass,
     ExactFinitePass,
     InvariantViolated(String),
+    LivenessViolated(Option<String>),
     BoundExceeded,
     Deadlock,
 }
@@ -18,6 +19,7 @@ impl TlcOutcomeKind {
             TlcOutcomeKind::BoundedPass => "bounded_pass",
             TlcOutcomeKind::ExactFinitePass => "exact_finite_pass",
             TlcOutcomeKind::InvariantViolated(_) => "counterexample_found",
+            TlcOutcomeKind::LivenessViolated(_) => "liveness_violated",
             TlcOutcomeKind::BoundExceeded => "bound_exceeded",
             TlcOutcomeKind::Deadlock => "deadlock_found",
         }
@@ -27,6 +29,7 @@ impl TlcOutcomeKind {
         matches!(
             self,
             TlcOutcomeKind::InvariantViolated(_)
+                | TlcOutcomeKind::LivenessViolated(_)
                 | TlcOutcomeKind::BoundExceeded
                 | TlcOutcomeKind::Deadlock
         )
@@ -44,8 +47,12 @@ pub struct TlcTraceStep {
 pub struct ParsedTlcLog {
     pub outcome: TlcOutcomeKind,
     pub violated_invariant: Option<String>,
+    pub violated_property: Option<String>,
     pub deadlock: bool,
     pub type_ok_violated: bool,
+    pub liveness_violated: bool,
+    pub lasso_loop_start: Option<u64>,
+    pub lasso_stuttering: bool,
     pub states_generated: u64,
     pub distinct_states: u64,
     pub depth: u64,
@@ -136,12 +143,32 @@ pub fn parse_tlc_log(
     correspondence_kind: &str,
     expected_invariants: &BTreeSet<String>,
 ) -> Result<ParsedTlcLog, String> {
+    parse_tlc_log_ext(
+        text,
+        expected_module,
+        correspondence_kind,
+        expected_invariants,
+        &BTreeSet::new(),
+    )
+}
+
+pub fn parse_tlc_log_ext(
+    text: &str,
+    expected_module: &str,
+    correspondence_kind: &str,
+    expected_invariants: &BTreeSet<String>,
+    expected_properties: &BTreeSet<String>,
+) -> Result<ParsedTlcLog, String> {
     let mut completed_ok_count: usize = 0;
     let mut tlc2_banner_count: usize = 0;
     let mut invariant_errors: Vec<String> = Vec::new();
+    let mut liveness_errors: Vec<Option<String>> = Vec::new();
     let mut initial_state_violation = false;
     let mut saw_finished = false;
     let mut deadlock_count: usize = 0;
+    let mut lasso_loop_start: Option<u64> = None;
+    let mut lasso_stuttering = false;
+    let mut lasso_closed = false;
     let mut states_generated: Option<u64> = None;
     let mut distinct_states: Option<u64> = None;
     let mut states_left_on_queue: Option<u64> = None;
@@ -175,7 +202,9 @@ pub fn parse_tlc_log(
 
         if trimmed.starts_with("Error:") {
             trace.close()?;
-            if trimmed == "Error: The behavior up to this point is:" {
+            if trimmed == "Error: The behavior up to this point is:"
+                || trimmed == "Error: The following behavior constitutes a counter-example:"
+            {
                 continue;
             }
             if trimmed == "Error: The initial state itself violates the invariant:"
@@ -189,6 +218,23 @@ pub fn parse_tlc_log(
             }
             if trimmed == "Error: Deadlock reached." {
                 deadlock_count += 1;
+                verdict_span = Some((line_start, line_end));
+                continue;
+            }
+            if trimmed == "Error: Temporal properties were violated." {
+                liveness_errors.push(None);
+                verdict_span = Some((line_start, line_end));
+                continue;
+            }
+            if let Some(rest) = trimmed.strip_prefix("Error: Property ")
+                && let Some(prop) = rest.strip_suffix(" is violated.")
+            {
+                let prop_name = prop.trim().to_owned();
+                if matches!(liveness_errors.last(), Some(None)) {
+                    *liveness_errors.last_mut().unwrap() = Some(prop_name);
+                } else {
+                    liveness_errors.push(Some(prop_name));
+                }
                 verdict_span = Some((line_start, line_end));
                 continue;
             }
@@ -230,16 +276,65 @@ pub fn parse_tlc_log(
             saw_finished = true;
             continue;
         }
-        if trimmed.starts_with("Back to state ")
-            || trimmed.starts_with("Stuttering")
-            || trimmed.starts_with("Progress(")
-            || trimmed.starts_with("Warning:")
-        {
+        if let Some(loop_st) = parse_back_to_state_line(trimmed) {
+            trace.close()?;
+            if trace.last_num == 0 || lasso_closed {
+                return Err(
+                    "invalid TLC lasso closure: `Back to state` appeared before any trace state or more than once"
+                        .to_owned(),
+                );
+            }
+            lasso_loop_start = Some(loop_st);
+            lasso_closed = true;
+            continue;
+        }
+        if trimmed == "Stuttering" || trimmed.starts_with("Stuttering ") {
+            trace.close()?;
+            if trace.last_num == 0 || lasso_closed {
+                return Err(
+                    "invalid TLC lasso closure: `Stuttering` appeared before any trace state or more than once"
+                        .to_owned(),
+                );
+            }
+            lasso_stuttering = true;
+            lasso_loop_start = Some(trace.last_num);
+            lasso_closed = true;
+            continue;
+        }
+        if trimmed.starts_with("Progress(") || trimmed.starts_with("Warning:") {
             trace.close()?;
             continue;
         }
         if let Some((num, action)) = parse_state_header(trimmed) {
             trace.close()?;
+            if let Some(loop_st) = parse_back_to_state_line(&action) {
+                if trace.last_num == 0 || lasso_closed {
+                    return Err(
+                        "invalid TLC lasso closure: `Back to state` appeared before any trace state or more than once"
+                            .to_owned(),
+                    );
+                }
+                lasso_loop_start = Some(loop_st);
+                lasso_closed = true;
+                continue;
+            }
+            if action == "Stuttering" || action.starts_with("Stuttering ") {
+                if trace.last_num == 0 || lasso_closed {
+                    return Err(
+                        "invalid TLC lasso closure: `Stuttering` appeared before any trace state or more than once"
+                            .to_owned(),
+                    );
+                }
+                lasso_stuttering = true;
+                lasso_loop_start = Some(trace.last_num);
+                lasso_closed = true;
+                continue;
+            }
+            if lasso_closed {
+                return Err(format!(
+                    "invalid TLC trace: unexpected `State {num}` after lasso closure"
+                ));
+            }
             trace.cur_num = Some(num);
             trace.cur_action = action;
             trace.cur_start = line_start;
@@ -288,7 +383,7 @@ pub fn parse_tlc_log(
                 .to_owned(),
         );
     }
-    let error_count = invariant_errors.len() + deadlock_count;
+    let error_count = invariant_errors.len() + deadlock_count + liveness_errors.len();
     if completed_ok_count > 1 {
         return Err(
             "ambiguous TLC log: multiple completion lines found (concatenated log rejected)"
@@ -332,8 +427,12 @@ pub fn parse_tlc_log(
         return Ok(ParsedTlcLog {
             outcome,
             violated_invariant: None,
+            violated_property: None,
             deadlock: false,
             type_ok_violated: false,
+            liveness_violated: false,
+            lasso_loop_start: None,
+            lasso_stuttering: false,
             states_generated: generated,
             distinct_states: dist,
             depth,
@@ -366,8 +465,66 @@ pub fn parse_tlc_log(
             return Ok(ParsedTlcLog {
                 outcome: TlcOutcomeKind::Deadlock,
                 violated_invariant: None,
+                violated_property: None,
                 deadlock: true,
                 type_ok_violated: false,
+                liveness_violated: false,
+                lasso_loop_start: None,
+                lasso_stuttering: false,
+                states_generated: generated,
+                distinct_states: dist,
+                depth: search_depth.unwrap_or(trace.last_num),
+                counterexample_length: trace.last_num,
+                final_state: trace.last_vars,
+                trace_steps: trace.steps,
+                verdict_span: v_span,
+                final_state_span: trace.last_span,
+            });
+        }
+        if liveness_errors.len() == 1 {
+            let prop_opt = liveness_errors.remove(0);
+            if expected_properties.is_empty() {
+                return Err(
+                    "TLC log reported temporal/liveness violation, but tla-mapping.json declares no temporal `properties`"
+                        .to_owned(),
+                );
+            }
+            if let Some(p) = &prop_opt
+                && !expected_properties.contains(p)
+            {
+                return Err(format!(
+                    "TLC log reported temporal property violation `{p}` which is not declared in tla-mapping.json"
+                ));
+            }
+            if lasso_loop_start.is_none() && !lasso_stuttering {
+                return Err(
+                    "incomplete TLC liveness counterexample: missing `Back to state <K>` or `Stuttering` lasso closure"
+                        .to_owned(),
+                );
+            }
+            if let Some(ls) = lasso_loop_start
+                && !trace.steps.iter().any(|s| s.step == ls)
+            {
+                return Err(format!(
+                    "invalid TLC lasso loop target `Back to state {ls}` does not match any state in counterexample trace"
+                ));
+            }
+            let resolved_prop = prop_opt.or_else(|| {
+                if expected_properties.len() == 1 {
+                    expected_properties.iter().next().cloned()
+                } else {
+                    None
+                }
+            });
+            return Ok(ParsedTlcLog {
+                outcome: TlcOutcomeKind::LivenessViolated(resolved_prop.clone()),
+                violated_invariant: None,
+                violated_property: resolved_prop,
+                deadlock: false,
+                type_ok_violated: false,
+                liveness_violated: true,
+                lasso_loop_start,
+                lasso_stuttering,
                 states_generated: generated,
                 distinct_states: dist,
                 depth: search_depth.unwrap_or(trace.last_num),
@@ -383,8 +540,12 @@ pub fn parse_tlc_log(
             return Ok(ParsedTlcLog {
                 outcome: TlcOutcomeKind::BoundExceeded,
                 violated_invariant: Some(inv),
+                violated_property: None,
                 deadlock: false,
                 type_ok_violated: true,
+                liveness_violated: false,
+                lasso_loop_start: None,
+                lasso_stuttering: false,
                 states_generated: generated,
                 distinct_states: dist,
                 depth: search_depth.unwrap_or(trace.last_num),
@@ -403,8 +564,12 @@ pub fn parse_tlc_log(
         return Ok(ParsedTlcLog {
             outcome: TlcOutcomeKind::InvariantViolated(inv.clone()),
             violated_invariant: Some(inv),
+            violated_property: None,
             deadlock: false,
             type_ok_violated: false,
+            liveness_violated: false,
+            lasso_loop_start: None,
+            lasso_stuttering: false,
             states_generated: generated,
             distinct_states: dist,
             depth: search_depth.unwrap_or(trace.last_num),
@@ -417,9 +582,21 @@ pub fn parse_tlc_log(
     }
 
     Err(
-        "unrecognized or aborted TLC log: neither clean completion nor invariant/deadlock report was found"
+        "unrecognized or aborted TLC log: neither clean completion nor invariant/deadlock/liveness report was found"
             .to_owned(),
     )
+}
+
+fn parse_back_to_state_line(trimmed: &str) -> Option<u64> {
+    let rest = trimmed.strip_prefix("Back to state ")?;
+    let num_str = rest
+        .split(|c: char| !c.is_ascii_digit())
+        .next()
+        .unwrap_or("");
+    if num_str.is_empty() {
+        return None;
+    }
+    num_str.parse::<u64>().ok()
 }
 
 fn parse_module_header_line(trimmed: &str) -> Option<String> {
@@ -549,6 +726,50 @@ Finished in 00s at (2026-12-03 11:56:39)
         );
         assert_eq!(p_init.states_generated, 1);
         assert_eq!(p_init.final_state.get("x").map(String::as_str), Some("5"));
+
+        // F3: Liveness lasso trace parsing
+        let log_live = "\
+Parsing file Live.tla
+Semantic processing of module Live
+Error: Temporal properties were violated.
+Error: The following behavior constitutes a counter-example:
+State 1: <Initial predicate>
+/\\ x = 0
+
+State 2: <Action_loop line 10, col 3 to line 12, col 10 of module Live>
+/\\ x = 1
+
+State 3: Back to state 2: <Action_loop line 10, col 3 to line 12, col 10 of module Live>
+5 states generated, 2 distinct states found, 0 states left on queue.
+The depth of the complete state graph search is 2.
+";
+        let p_live = parse_tlc_log_ext(
+            log_live,
+            "Live",
+            "finite_model_bounded",
+            &invs(&[]),
+            &invs(&["Prop_done"]),
+        )?;
+        assert_eq!(
+            p_live.outcome,
+            TlcOutcomeKind::LivenessViolated(Some("Prop_done".to_owned()))
+        );
+        assert!(p_live.liveness_violated);
+        assert_eq!(p_live.lasso_loop_start, Some(2));
+        assert!(!p_live.lasso_stuttering);
+        assert_eq!(p_live.trace_steps.len(), 2);
+
+        // Liveness error without declared properties fails closed
+        assert!(
+            parse_tlc_log_ext(
+                log_live,
+                "Live",
+                "finite_model_bounded",
+                &invs(&[]),
+                &invs(&[]),
+            )
+            .is_err()
+        );
 
         let wrong_mod = "\
 Semantic processing of module OtherMod

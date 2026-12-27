@@ -56,7 +56,7 @@ Load only the shared reference guide needed for the current step:
 | Natural-language goal -> DSL & command chain routing across the 6 compute commands | [Goal Routing and SHIGURE Operation](../_shared/references/shigure-routing.md) |
 | Usage-context observation, 4-stage `lock` recovery (`--relocate` vs `--anchor` `--rehash`), `diff --impact` / `diff s1 s2` | [Observation Discipline](../_shared/references/observation-discipline.md) |
 | Mechanical static-analyzer extraction recipes (Rust, TS/JS, Python, Go, OpenAPI/SQL) & `record --candidate` -> `triage` | [Static Analysis Intake and Conflict Triage](../_shared/references/static-analysis-intake.md) |
-| Guarded operations, exportable subset, TLC command line, `TlcCheckRecord`, 4 ingestion outcomes (`tla export`/`ingest`) | [TLA+ (TLC) Bridge](../_shared/references/tla-bridge.md) |
+| Guarded operations, exportable subset, TLC command line, `TlcCheckRecord`, 5 ingestion outcomes (`tla export`/`ingest`) | [TLA+ (TLC) Bridge](../_shared/references/tla-bridge.md) |
 | Post-`init` bootstrap, scale-based capture (`record --batch` vs single `record`), `compose` workflows | [Common Loop and Model Assembly](../_shared/references/common-loop.md) |
 
 ## 3. Non-Negotiable Rules (Summary)

@@ -60,6 +60,14 @@ pub(crate) fn render_human(env: &ResponseEnvelope, full_evidence: Option<&Eviden
                     render_cli_help_detail(&mut out, dmap);
                 } else if f.code == "workspace_status" {
                     render_workspace_status_detail(&mut out, dmap);
+                } else if matches!(
+                    f.code.as_str(),
+                    "tla_invariant_violated"
+                        | "tla_deadlock_reached"
+                        | "tla_liveness_violated"
+                        | "tla_bound_exceeded"
+                ) {
+                    render_tla_finding_detail(&mut out, dmap);
                 } else {
                     let pairs: Vec<String> = dmap
                         .iter()
@@ -197,6 +205,125 @@ fn render_workspace_status_detail(out: &mut String, dmap: &archsig_ir::WireJsonO
             items.join(", "),
             suffix
         );
+    }
+}
+
+fn render_tla_finding_detail(out: &mut String, dmap: &archsig_ir::WireJsonObject) {
+    let mut meta_parts = Vec::new();
+    for key in [
+        "module",
+        "correspondence_kind",
+        "tlc_verdict",
+        "snapshot_id",
+        "violated_law",
+        "violated_view",
+        "states_generated",
+        "distinct_states",
+        "depth",
+    ] {
+        if let Some(v) = dmap.get(key) {
+            meta_parts.push(format!("{key}={}", compact_wire(v)));
+        }
+    }
+    if !meta_parts.is_empty() {
+        let _ = writeln!(out, "     {}", meta_parts.join(" | "));
+    }
+    if let Some(WireJson::Arr(ex_arr)) = dmap.get("exceeded_variables")
+        && !ex_arr.is_empty()
+    {
+        let _ = writeln!(out, "     Exceeded bounds ({}):", ex_arr.len());
+        for item in ex_arr {
+            if let WireJson::Obj(eo) = item {
+                let subj = eo.get("subject").map_or_else(String::new, compact_wire);
+                let field = eo.get("short_field").map_or_else(String::new, compact_wire);
+                let obs = eo
+                    .get("observed_value")
+                    .map_or_else(String::new, compact_wire);
+                let dmin = eo
+                    .get("declared_min")
+                    .map_or_else(String::new, compact_wire);
+                let dmax = eo
+                    .get("declared_max")
+                    .map_or_else(String::new, compact_wire);
+                let smin = eo
+                    .get("suggested_min")
+                    .map_or_else(String::new, compact_wire);
+                let smax = eo
+                    .get("suggested_max")
+                    .map_or_else(String::new, compact_wire);
+                let _ = writeln!(
+                    out,
+                    "       - {subj}.{field} = {obs} (declared {dmin}..{dmax}, suggested {smin}..{smax})"
+                );
+            }
+        }
+    }
+    if let Some(WireJson::Arr(steps)) = dmap.get("trace_steps")
+        && !steps.is_empty()
+    {
+        let _ = writeln!(out, "     Timeline ({} step(s)):", steps.len());
+        for st in steps {
+            if let WireJson::Obj(so) = st {
+                let num = so.get("step").map_or_else(|| "?".to_owned(), compact_wire);
+                let act = so.get("action").map_or_else(String::new, compact_wire);
+                let op_note = so
+                    .get("archsig_operation")
+                    .map(|v| format!(" [{}]", compact_wire(v)))
+                    .unwrap_or_default();
+                let diff_entries: Vec<String> = match so.get("diff") {
+                    Some(WireJson::Obj(dm)) if !dm.is_empty() => dm
+                        .iter()
+                        .map(|(slot, ch)| {
+                            if let WireJson::Obj(co) = ch {
+                                let from = co.get("from").map_or_else(String::new, compact_wire);
+                                let to = co.get("to").map_or_else(String::new, compact_wire);
+                                format!("{slot}: {from} -> {to}")
+                            } else {
+                                format!("{slot}={}", compact_wire(ch))
+                            }
+                        })
+                        .collect(),
+                    _ => Vec::new(),
+                };
+                let state_entries: Vec<String> = match so.get("state") {
+                    Some(WireJson::Obj(sm)) => sm
+                        .iter()
+                        .map(|(k, v)| format!("{k}={}", compact_wire(v)))
+                        .collect(),
+                    _ => Vec::new(),
+                };
+                if diff_entries.is_empty() {
+                    let _ = writeln!(
+                        out,
+                        "       State {num} <{act}>{op_note}: {}",
+                        state_entries.join(", ")
+                    );
+                } else {
+                    let _ = writeln!(
+                        out,
+                        "       State {num} <{act}>{op_note}: {} [delta: {}]",
+                        state_entries.join(", "),
+                        diff_entries.join(", ")
+                    );
+                }
+            }
+        }
+        if let Some(loop_st) = dmap.get("lasso_loop_start") {
+            let stuttering = matches!(dmap.get("lasso_stuttering"), Some(WireJson::Bool(true)));
+            if stuttering {
+                let _ = writeln!(
+                    out,
+                    "       ... (stuttering cycle at State {})",
+                    compact_wire(loop_st)
+                );
+            } else {
+                let _ = writeln!(
+                    out,
+                    "       ... (lasso loop back to State {})",
+                    compact_wire(loop_st)
+                );
+            }
+        }
     }
 }
 

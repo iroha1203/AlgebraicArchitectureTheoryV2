@@ -760,6 +760,7 @@ fn validate_domain_finding_detail(
         }
         DomainFindingCode::TlaInvariantViolated
         | DomainFindingCode::TlaDeadlockReached
+        | DomainFindingCode::TlaLivenessViolated
         | DomainFindingCode::TlaBoundExceeded => {
             req_str(obj, "module", code)?;
             req_str(obj, "correspondence_kind", code)?;
