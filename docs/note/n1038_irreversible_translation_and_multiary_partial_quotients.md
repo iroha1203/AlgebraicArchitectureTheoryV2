@@ -28,6 +28,21 @@
 [§8 の中心予想](#n38-north)では、[操作の入力数](#n38-tree)と、[同時に扱う対称性の範囲](#n38-sylow)を変えて、どこまでの試験が全体を決めるかを問う。
 [二組の交換の例](#n38-overlap)では、先に決めた交換を保ちながら二つの三巡回を別々に持ち上げられるが、両者が可換になる組はない。
 
+### 先に結論を読むには
+
+**各段で修復は一種類、修復自身を保つ変更は一ビット。それでも、翻訳どうしの比較を支えるためだけに、大きさをいくらでも増やさなければならない群がある。**
+ここで測るのは、可視変更を固定する群の位数の全段での最大値である。
+[§61 の候補定理](#n38-cost-obstruction)では、二次元の面の図式では8で足りるのに、同じ面を保つ条件では最悪の費用が次元に対して指数的になると導いた。
+中間段階を細かくし直しても残る下界もある。[部分証明・特殊ケース確認済み]
+
+- **何を研究の中心にするか。** [§63　五つの最終候補と第一候補](#n38-five)から、[§62　十五件の証明と反例の比較](#n38-fifteen)、[付表　百件の選別](#n38-register)へ戻れる。
+- **局所規則が一緒に延びない原因を追う。** [§9　補群の選択](#n38-primitive)から [§10　差の類](#n38-cube)、[§26　全ての解と再同定](#n38-linearization)、[§27　二倍の消滅](#n38-parity)へ進む。作用の仮定が途中で変わる。
+- **診断から詳細を作り直す。** [§44　一次関係](#n38-strict)、[§45　補助の符号](#n38-realize-linear)、[§55　二次の関係](#n38-quadratic-test)、[§58　固定した可視群での決定](#n38-decision)の順で、何を自由に増やせるかを比べる。
+
+$`J`$ は拡大の核、$`C`$ は指定を保つ再同定群、$`K`$ は各延長の自己同型群というのが §26 以降の基本的な使い分けである。
+**一つの商に属する状態の個数**（§20）、**群の位数**（§59）、**同時に試す変更の個数**（§16）は違う費用である。
+本ノート内の節は § で示す。式番号はノートを通した番号である。[既知の数学との関係と文献](#n38-prior)は末尾にまとめた。
+
 **読み方。** 番号付きの定理・問題はリンク先の数学本文による。
 [部分証明・特殊ケース確認済み] は記した仮定での紙上導出または本文からの帰結、
 [反証済み no-go] は明記した一般化への反例、[開予想] は以下で未決の問いを表す。
@@ -548,25 +563,25 @@ $`s(A)`$ を一つ決めると、最後の場合は一か所の値が決まる�
 ```python
 from itertools import product
 for q in [(0, 0), (0, 0, 1)]:
-    n = len(q)
-    cells = list(product(range(n), repeat=2))
-    counts = [0, 0, 0]
-    for flat in product(range(-1, n), repeat=n*n):
-        if -1 not in flat or all(v == -1 for v in flat):
-            continue
-        table = dict(zip(cells, flat))
-        bar = {}
-        for (x, y), v in table.items():
-            w = -1 if v == -1 else q[v]
-            if bar.setdefault((q[x], q[y]), w) != w:
-                break
-        else:
-            reps = [(i,) + tuple(range(2, n)) for i in (0, 1)]
-            k = sum(all(table[s[a], s[b]] == s[w]
-                        for (a, b), w in bar.items() if w != -1)
-                    for s in reps)
-            counts[k] += 1
-    print(q, sum(counts), counts)
+  n = len(q)
+  cells = list(product(range(n), repeat=2))
+  counts = [0, 0, 0]
+  for flat in product(range(-1, n), repeat=n*n):
+    if -1 not in flat or all(v == -1 for v in flat):
+      continue
+    table = dict(zip(cells, flat))
+    bar = {}
+    for (x, y), v in table.items():
+      w = -1 if v == -1 else q[v]
+      if bar.setdefault((q[x], q[y]), w) != w:
+        break
+    else:
+      reps = [(i,) + tuple(range(2, n)) for i in (0, 1)]
+      k = sum(all(table[s[a], s[b]] == s[w]
+            for (a, b), w in bar.items() if w != -1)
+          for s in reps)
+      counts[k] += 1
+  print(q, sum(counts), counts)
 ```
 
 出力は $`q`$ の値列、採用した表の総数、切断が零・一・二個の表数の順である。
@@ -625,23 +640,23 @@ from itertools import permutations, product
 from collections import Counter
 # 順に A, A, B, C の印以外の4点。出力は各ファイバーの印が0。
 def act(h, s, t):
-    return (t[h[s[0]]], t[h[s[1]]], t[h[2]], h[3])
+  return (t[h[s[0]]], t[h[s[1]]], t[h[2]], h[3])
 
 K = list(product(permutations((0, 1)), [(0, 1, 2), (0, 2, 1)]))
 H = set(product(range(3), range(3), range(3), range(2)))
 def key(h):
-    def col(j):
-        return (h[:2].count(j), int(h[2] == j))
-    return col(0), tuple(sorted((col(1), col(2)))), h[3]
+  def col(j):
+    return (h[:2].count(j), int(h[2] == j))
+  return col(0), tuple(sorted((col(1), col(2)))), h[3]
 
 aut = Counter()
 print(len(H), len(K))
 while H:
-    h = min(H)
-    orbit = {act(h, s, t) for s, t in K}
-    assert orbit == {k for k in H if key(k) == key(h)}
-    aut[sum(act(h, s, t) == h for s, t in K)] += 1
-    H -= orbit
+  h = min(H)
+  orbit = {act(h, s, t) for s, t in K}
+  assert orbit == {k for k in H if key(k) == key(h)}
+  aut[sum(act(h, s, t) == h for s, t in K)] += 1
+  H -= orbit
 print(sum(aut.values()), sorted(aut.items()))
 ```
 
@@ -705,40 +720,40 @@ from itertools import permutations
 # 0,1,2,3 は 1,i,j,k。4を足すと負号。写像の積は右から適用。
 X = range(8)
 def mul(a, b):
-    x, y = a % 4, b % 4
-    neg = (x == y != 0 or (x, y) in [(2,1), (3,2), (1,3)])
-    return (x ^ y) + 4 * ((a//4 + b//4 + neg) % 2)
+  x, y = a % 4, b % 4
+  neg = (x == y != 0 or (x, y) in [(2,1), (3,2), (1,3)])
+  return (x ^ y) + 4 * ((a//4 + b//4 + neg) % 2)
 
 def comp(a, b):
-    return tuple(a[j] for j in b)
+  return tuple(a[j] for j in b)
 
 I = tuple(X)
 R = [tuple(mul(x, y) for x in X) for y in (1, 2)]
 def loops(a, swap):
-    return all(comp(a, R[j]) == comp(R[j ^ swap], a) for j in (0, 1))
+  return all(comp(a, R[j]) == comp(R[j ^ swap], a) for j in (0, 1))
 
 for z in (0, 4):
-    f = tuple(mul(z, x) for x in X)
-    vertical, lifts, split = [], [], set()
-    for a in permutations(X):
-        b = comp(f, a)
-        if comp(a, f) != b:
-            continue
-        if loops(a, 0):
-            vertical.append(a)
-        if loops(a, 1) and loops(b, 1):
-            lifts.append(a)
-            if comp(b, a) == comp(a, b) == I:
-                split.add(a)
-    stab = []
-    left = split.copy()
-    while left:
-        a = min(left)
-        orbit = {d for d in split
-                 if any(comp(d, h) == comp(h, a) for h in vertical)}
-        stab.append(sum(comp(a, h) == comp(h, a) for h in vertical))
-        left -= orbit
-    print(z, len(vertical), len(lifts), len(split), stab)
+  f = tuple(mul(z, x) for x in X)
+  vertical, lifts, split = [], [], set()
+  for a in permutations(X):
+    b = comp(f, a)
+    if comp(a, f) != b:
+      continue
+    if loops(a, 0):
+      vertical.append(a)
+    if loops(a, 1) and loops(b, 1):
+      lifts.append(a)
+      if comp(b, a) == comp(a, b) == I:
+        split.add(a)
+  stab = []
+  left = split.copy()
+  while left:
+    a = min(left)
+    orbit = {d for d in split
+         if any(comp(d, h) == comp(h, a) for h in vertical)}
+    stab.append(sum(comp(a, h) == comp(h, a) for h in vertical))
+    left -= orbit
+  print(z, len(vertical), len(lifts), len(split), stab)
 ```
 
 出力は $`z`$ の符号化（0は $`1`$、4は $`-1`$）、垂直変更数、$`g`$ の持ち上げ数、切断数、各軌道の安定化群の位数の順である。
@@ -959,14 +974,14 @@ from collections import Counter
 
 # 1, 2, 3, 4 は 1, i, j, k。負号は通常の整数の負号。
 def mul(x, y):
-    rows = ((1,2,3,4), (2,-1,4,-3), (3,-4,-1,2), (4,3,-2,-1))
-    return (1 if x*y > 0 else -1) * rows[abs(x)-1][abs(y)-1]
+  rows = ((1,2,3,4), (2,-1,4,-3), (3,-4,-1,2), (4,3,-2,-1))
+  return (1 if x*y > 0 else -1) * rows[abs(x)-1][abs(y)-1]
 
 def norm(t):  # 対角の符号で割り、第3成分が正の代表を取る
-    return t if t[2] > 0 else tuple(-x for x in t)
+  return t if t[2] > 0 else tuple(-x for x in t)
 
 def mat(t):
-    return tuple(((0,0,0), (0,1,1), (1,0,1), (1,1,0))[abs(x)-1] for x in t)
+  return tuple(((0,0,0), (0,1,1), (1,0,1), (1,1,0))[abs(x)-1] for x in t)
 
 Q = (1,2,3,4,-1,-2,-3,-4)
 T = [t for t in product(Q, repeat=3) if t[2] > 0]
@@ -975,42 +990,42 @@ I, r, c = (0,1,2), (1,0,2), (1,2,0)
 H = list(product(permutations(I), repeat=2))
 
 def perm(p, q):
-    return tuple(p[i] for i in q)
+  return tuple(p[i] for i in q)
 
 def turn(p, x):
-    if abs(x) == 1:
-        return x
-    sign = 1 if p in [I, c, perm(c,c)] else -1
-    return sign * (1 if x > 0 else -1) * (p[abs(x)-2] + 2)
+  if abs(x) == 1:
+    return x
+  sign = 1 if p in [I, c, perm(c,c)] else -1
+  return sign * (1 if x > 0 else -1) * (p[abs(x)-2] + 2)
 
 def times(g, h):
-    u, (p,q) = g
-    v, (s,t) = h
-    def part(x, y, a, b):
-        return norm(tuple(mul(x[i], turn(a, y[b.index(i)])) for i in I))
-    return (part(u[0],v[0],p,q), part(u[1],v[1],q,p)), (perm(p,s),perm(q,t))
+  u, (p,q) = g
+  v, (s,t) = h
+  def part(x, y, a, b):
+    return norm(tuple(mul(x[i], turn(a, y[b.index(i)])) for i in I))
+  return (part(u[0],v[0],p,q), part(u[1],v[1],q,p)), (perm(p,s),perm(q,t))
 
 def commute(g, h):
-    return times(g,h) == times(h,g)
+  return times(g,h) == times(h,g)
 
 def sigma(p, q):
-    return (((1,1,1) if p == I else (-1,-1,1)), (1,1,1)), (p,q)
+  return (((1,1,1) if p == I else (-1,-1,1)), (1,1,1)), (p,q)
 
 one, A, B = sigma(I,I), sigma(r,I), sigma(I,r)
 counts = Counter()
 for p,q in H:
-    # 交差の元はこの例では (p,q) と可換。必要な生成元だけ試す。
-    gens = ([A] if p in [I,r] else []) + ([B] if q in [I,r] else [])
-    n = sum(all(commute((k,(p,q)), g) for g in gens) for k in K)
-    counts[2**len(gens), n] += 1
+  # 交差の元はこの例では (p,q) と可換。必要な生成元だけ試す。
+  gens = ([A] if p in [I,r] else []) + ([B] if q in [I,r] else [])
+  n = sum(all(commute((k,(p,q)), g) for g in gens) for k in K)
+  counts[2**len(gens), n] += 1
 print(len(K), sorted(counts.items()))
 
 def possible(h, a, b):
-    for k in K:
-        g = (k,h)
-        sq = times(g,g)
-        if times(g,sq) == one and times(a,times(g,a)) == sq and commute(g,b):
-            yield g
+  for k in K:
+    g = (k,h)
+    sq = times(g,g)
+    if times(g,sq) == one and times(a,times(g,a)) == sq and commute(g,b):
+      yield g
 
 U = list(possible((c,I), A, B))
 D = list(possible((I,c), B, A))
@@ -1573,62 +1588,62 @@ from functools import reduce
 
 # (-1)^s i^a j^b を a+2b+4s で書く。e は 3。
 def mul(u, v):
-    a, b, c, d = u&1, (u>>1)&1, v&1, (v>>1)&1
-    return u ^ v ^ (4*((a*c + b*d + b*c) % 2))
+  a, b, c, d = u&1, (u>>1)&1, v&1, (v>>1)&1
+  return u ^ v ^ (4*((a*c + b*d + b*c) % 2))
 
 def norm(x):
-    return tuple(t ^ (x[2]&4) for t in x)
+  return tuple(t ^ (x[2]&4) for t in x)
 
 def M(x):
-    return tuple(((0,0,0),(0,1,1),(1,0,1),(1,1,0))[v&3] for v in x)
+  return tuple(((0,0,0),(0,1,1),(1,0,1),(1,1,0))[v&3] for v in x)
 
 T = [x for x in product(range(8), repeat=3) if x[2] < 4]
 J0 = [(x,y) for x in T for y in T if M(x) == tuple(zip(*M(y)))]
 r, c = (1,0,2), (1,2,0)
 
 def act(p, x):
-    u = x&3
-    return x if u == 0 else (p[u-1]+1) ^ (x&4) ^ (4 if p == r else 0)
+  u = x&3
+  return x if u == 0 else (p[u-1]+1) ^ (x&4) ^ (4 if p == r else 0)
 
 def change(m, i, p):
-    x, y, w = m
-    if i < 2:
-        a, b = (x,y) if i == 0 else (y,x)
-        a = norm([act(p,t) for t in a])
-        b = norm([b[p.index(j)] for j in range(3)])
-        x,y = (a,b) if i == 0 else (b,a)
-    if i == 0:
-        w = tuple(act(p,t)&3 for t in w)
-    elif p == r:
-        z = reduce(xor,w,0) if i == 1 else w[i-2]
-        y = norm([v ^ (4*s) for v,s in zip(y,M([z])[0])])
-    return x,y,w
+  x, y, w = m
+  if i < 2:
+    a, b = (x,y) if i == 0 else (y,x)
+    a = norm([act(p,t) for t in a])
+    b = norm([b[p.index(j)] for j in range(3)])
+    x,y = (a,b) if i == 0 else (b,a)
+  if i == 0:
+    w = tuple(act(p,t)&3 for t in w)
+  elif p == r:
+    z = reduce(xor,w,0) if i == 1 else w[i-2]
+    y = norm([v ^ (4*s) for v,s in zip(y,M([z])[0])])
+  return x,y,w
 
 def diff(m, i):
-    x,y,w = m
-    u,v,t = change(m,i,r)
-    if i == 0:                 # 指定した互換の符号
-        u = (u[0]^4,u[1]^4,u[2])
-    def sub(a,b):
-        return norm([mul(h ^ (4 if h&3 else 0),k) for h,k in zip(a,b)])
-    return sub(x,u), sub(y,v), tuple(map(xor,w,t))
+  x,y,w = m
+  u,v,t = change(m,i,r)
+  if i == 0:                 # 指定した互換の符号
+    u = (u[0]^4,u[1]^4,u[2])
+  def sub(a,b):
+    return norm([mul(h ^ (4 if h&3 else 0),k) for h,k in zip(a,b)])
+  return sub(x,u), sub(y,v), tuple(map(xor,w,t))
 
 for n in range(2,7):
-    I = set(range(n))
-    counts = [0]*(n+1)
-    local = [False]*n
-    for (x,y),w in product(J0,product(range(4),repeat=n-2)):
-        bad = set()
-        for i in I:
-            d = diff((x,y,w),i)
-            for j in (0,1):    # 残る三巡回は核に自明に作用
-                if change(d,j,c) != d:
-                    bad.add((i,j))
-        for j in I:
-            local[j] |= all(b != j for a,b in bad)
-            counts[j] += all(j in (a,b) for a,b in bad)
-        counts[-1] += not bad
-    print(n, len(J0)*4**(n-2), all(local), counts[:-1], counts[-1])
+  I = set(range(n))
+  counts = [0]*(n+1)
+  local = [False]*n
+  for (x,y),w in product(J0,product(range(4),repeat=n-2)):
+    bad = set()
+    for i in I:
+      d = diff((x,y,w),i)
+      for j in (0,1):    # 残る三巡回は核に自明に作用
+        if change(d,j,c) != d:
+          bad.add((i,j))
+    for j in I:
+      local[j] |= all(b != j for a,b in bad)
+      counts[j] += all(j in (a,b) for a,b in bad)
+    counts[-1] += not bad
+  print(n, len(J0)*4**(n-2), all(local), counts[:-1], counts[-1])
 ```
 
 左から因子数、核の位数、全列で個別に成功したか、各因子を一つ外したときに成功する核元数、全因子で成功する核元数。
@@ -1799,23 +1814,23 @@ from functools import reduce
 from operator import xor
 
 def q(a,b):
-    x,y = a%4,b%4
-    s = (x == y != 0 or (x,y) in [(2,1),(3,2),(1,3)])
-    return (x^y)+4*((a//4 + b//4 + s)%2)
+  x,y = a%4,b%4
+  s = (x == y != 0 or (x,y) in [(2,1),(3,2),(1,3)])
+  return (x^y)+4*((a//4 + b//4 + s)%2)
 
 def mul(a,b):
-    return reduce(xor,(1<<q(x,y) for x,y in product(range(8),repeat=2)
-                       if a>>x&1 and b>>y&1),0)
+  return reduce(xor,(1<<q(x,y) for x,y in product(range(8),repeat=2)
+             if a>>x&1 and b>>y&1),0)
 
 def span(gens):
-    s = {0}
-    for g in gens:
-        if g not in s:
-            s |= {x^g for x in s}
-    return s
+  s = {0}
+  for g in gens:
+    if g not in s:
+      s |= {x^g for x in s}
+  return s
 
 def power(S):
-    return span(mul(x,1^(1<<y)) for x in S for y in range(1,8))
+  return span(mul(x,1^(1<<y)) for x in S for y in range(1,8))
 
 I = span(1^(1<<y) for y in range(1,8))
 J = power(I)
@@ -1823,7 +1838,7 @@ K = power(J)
 L = power(K)
 print(list(map(len,[I,J,K,L,power(L)])))
 def r(x):
-    return sum(1<<b for a,b in enumerate([0,6,5,7,4,2,1,3]) if x>>a&1)
+  return sum(1<<b for a,b in enumerate([0,6,5,7,4,2,1,3]) if x>>a&1)
 z = 1 ^ (1<<4)
 t = mul(1^2,1^4)
 print(z in J, z in K, t in J, (r(t)^t^z) in K)
@@ -2095,81 +2110,81 @@ $`E`$ を各 $`A`$ 成分の和の核にすると、全ての真部分集合へ�
 from itertools import product
 
 def table(m):
-    Y = list(range(m+2))
-    Z = list(product(Y, range(2)))
-    def act(a,y):
-        return y^a if y < m and m == 2 else y
-    def flip(y):
-        return y if y < m else m+1-(y-m)
-    D = [()] + [(a,z) for a in range(2) for z in Z]
-    L = list(range(10,13+len(Z)))
-    S = Y+D+L
-    f = {}
-    for j,l in enumerate(L):
-        f[l,l] = L[max(0,j-1)]
+  Y = list(range(m+2))
+  Z = list(product(Y, range(2)))
+  def act(a,y):
+    return y^a if y < m and m == 2 else y
+  def flip(y):
+    return y if y < m else m+1-(y-m)
+  D = [()] + [(a,z) for a in range(2) for z in Z]
+  L = list(range(10,13+len(Z)))
+  S = Y+D+L
+  f = {}
+  for j,l in enumerate(L):
+    f[l,l] = L[max(0,j-1)]
+  for y in Y:
+    f[y,L[0]] = flip(y)
+    for z in Y:
+      f[y,z] = y
+  for b in D:
+    for c in D:
+      f[b,c] = b
+    f[b,L[0]] = ()
+    for i in range(2):
+      f[b,L[1+i]] = (b[0]^i,b[1]) if b else ()
+    for j,z in enumerate(Z):
+      f[b,L[3+j]] = (b[0],z) if b else ()
     for y in Y:
-        f[y,L[0]] = flip(y)
-        for z in Y:
-            f[y,z] = y
-    for b in D:
-        for c in D:
-            f[b,c] = b
-        f[b,L[0]] = ()
-        for i in range(2):
-            f[b,L[1+i]] = (b[0]^i,b[1]) if b else ()
-        for j,z in enumerate(Z):
-            f[b,L[3+j]] = (b[0],z) if b else ()
-        for y in Y:
-            if b:
-                a,(z,t) = b
-                f[b,y] = (a,(z,int(y == act(a,z))))
-            else:
-                f[b,y] = ()
-    return S,D,Y,L,f
+      if b:
+        a,(z,t) = b
+        f[b,y] = (a,(z,int(y == act(a,z))))
+      else:
+        f[b,y] = ()
+  return S,D,Y,L,f
 
 def autos(S,f):
-    shape = {x:(sum((x,y) in f for y in S),sum((y,x) in f for y in S))
-             for x in S}
-    def go(h):
-        if len(h) == len(S):
-            yield h
-            return
-        x = min((x for x in S if x not in h),
-                key=lambda x: sum(shape[x]==shape[y] for y in S))
-        for u in S:
-            if u in h.values() or shape[u]!=shape[x]:
-                continue
-            g,pending = h.copy(),[(x,u)]
-            while pending:
-                a,b = pending.pop()
-                if a in g and g[a] == b:
-                    continue
-                if a in g or b in g.values() or shape[a]!=shape[b]:
-                    break
-                g[a] = b
-                for y,t in g.items():
-                    pending.extend([(f.get((a,y)),f.get((b,t))),
-                                    (f.get((y,a)),f.get((t,b)))])
-                if any((a is None)!=(b is None) for a,b in pending):
-                    break
-                pending = [(a,b) for a,b in pending if a is not None]
-            else:
-                yield from go(g)
-    return list(go({}))
+  shape = {x:(sum((x,y) in f for y in S),sum((y,x) in f for y in S))
+       for x in S}
+  def go(h):
+    if len(h) == len(S):
+      yield h
+      return
+    x = min((x for x in S if x not in h),
+        key=lambda x: sum(shape[x]==shape[y] for y in S))
+    for u in S:
+      if u in h.values() or shape[u]!=shape[x]:
+        continue
+      g,pending = h.copy(),[(x,u)]
+      while pending:
+        a,b = pending.pop()
+        if a in g and g[a] == b:
+          continue
+        if a in g or b in g.values() or shape[a]!=shape[b]:
+          break
+        g[a] = b
+        for y,t in g.items():
+          pending.extend([(f.get((a,y)),f.get((b,t))),
+                  (f.get((y,a)),f.get((t,b)))])
+        if any((a is None)!=(b is None) for a,b in pending):
+          break
+        pending = [(a,b) for a,b in pending if a is not None]
+      else:
+        yield from go(g)
+  return list(go({}))
 
 for m in range(3):
-    S,D,Y,L,f = table(m)
-    G = autos(S,f)
-    def rep(x):
-        return () if x in D else 0 if x in Y else x
-    Q = set(map(rep,S))
-    C = []
-    for b,y in product(D,Y):
-        h = {():b,0:y,**{l:l for l in L}}
-        if all((h[x],h[z]) in f and f[h[x],h[z]] == h[rep(f[x,z])]
-               for x,z in product(Q,repeat=2) if (x,z) in f):
-            C.append(y)
-    print(len(S),len(G),C,sorted(sum(g[y]==y for g in G) for y in C))
+  S,D,Y,L,f = table(m)
+  G = autos(S,f)
+  def rep(x):
+    return () if x in D else 0 if x in Y else x
+  Q = set(map(rep,S))
+  C = []
+  for b,y in product(D,Y):
+    h = {():b,0:y,**{l:l for l in L}}
+    if all((h[x],h[z]) in f and f[h[x],h[z]] == h[rep(f[x,z])]
+         for x,z in product(Q,repeat=2) if (x,z) in f):
+      C.append(y)
+  print(len(S),len(G),C,sorted(sum(g[y]==y for g in G) for y in C))
 ```
 
 各行は状態数、全自己同型数、切断で選べた値、その値の安定化群の位数を表す。
@@ -2193,14 +2208,14 @@ for m in range(3):
 from itertools import permutations
 from collections import Counter
 def mul(a,b):
-    return tuple(a[z] for z in b)
+  return tuple(a[z] for z in b)
 G = list(permutations(range(3)))
 R = [tuple(G.index(mul(a,b)) for b in G) for a in G]
 freq = Counter()
 for g in permutations(range(6)):
-    T = tuple((i,j) for i,a in enumerate(R) for j,b in enumerate(R)
-              if mul(a,g)==mul(g,b))
-    freq[T] += 1
+  T = tuple((i,j) for i,a in enumerate(R) for j,b in enumerate(R)
+        if mul(a,g)==mul(g,b))
+  freq[T] += 1
 print(sorted(Counter(map(len,freq)).items()))
 print(sorted(Counter((len(t),n) for t,n in freq.items()).items()))
 c = (1,2,0)
@@ -2228,29 +2243,29 @@ from itertools import combinations,product
 from collections import Counter
 
 def subspaces(n):
-    S = {frozenset([0])}
-    for a in range(1,2**n):
-        S |= {u | {a^x for x in u} for u in S if a not in u}
-    return S
+  S = {frozenset([0])}
+  for a in range(1,2**n):
+    S |= {u | {a^x for x in u} for u in S if a not in u}
+  return S
 
 for n in [3,4,5]:
-    V = range(n)
-    S = subspaces(n)
-    good = [u for u in S if all(1<<i not in u for i in V)]
-    independent = [u for u in S if all(
-        len({x | (1<<i) for x in u}) == 2**(n-1) for i in V)]
-    stats = Counter()
-    edges = list(combinations(V,2))
-    for mask in range(1<<len(edges)):
-        T = [e for j,e in enumerate(edges) if mask>>j&1]
-        size = min(2**n//len(u) for u in good
-                   if all((1<<a)^(1<<b) not in u for a,b in T))
-        colors = min(c for c in range(1,n+1)
-                     if any(all(v[a]!=v[b] for a,b in T)
-                            for v in product(range(c),repeat=n)))
-        assert size == 1<<colors.bit_length()
-        stats[size] += 1
-    print(n,sorted(map(len,independent)),sorted(stats.items()))
+  V = range(n)
+  S = subspaces(n)
+  good = [u for u in S if all(1<<i not in u for i in V)]
+  independent = [u for u in S if all(
+    len({x | (1<<i) for x in u}) == 2**(n-1) for i in V)]
+  stats = Counter()
+  edges = list(combinations(V,2))
+  for mask in range(1<<len(edges)):
+    T = [e for j,e in enumerate(edges) if mask>>j&1]
+    size = min(2**n//len(u) for u in good
+           if all((1<<a)^(1<<b) not in u for a,b in T))
+    colors = min(c for c in range(1,n+1)
+           if any(all(v[a]!=v[b] for a,b in T)
+              for v in product(range(c),repeat=n)))
+    assert size == 1<<colors.bit_length()
+    stats[size] += 1
+  print(n,sorted(map(len,independent)),sorted(stats.items()))
 ```
 
 出力は頂点数、その数の $`C_2`$ の直積で上記の全射性を持つ部分群の位数の一覧、最小指数ごとのラベル付きグラフの数である。
@@ -2570,77 +2585,77 @@ bits = [[i for i in range(7) if a>>i&1] for a in range(128)]
 pairs=[a for a in range(128) if a.bit_count()==2]
 triples=[a for a in range(128) if a.bit_count()==3]
 def covered(H):
-    return any(a&b&c and a|b|c == I for a,b,c in combinations(H,3))
+  return any(a&b&c and a|b|c == I for a,b,c in combinations(H,3))
 def maps(J,K):
-    d=defaultdict(list)
-    for a in K:
-        d[J[a]].append(a)
-    cur=0
-    options=[]
-    for k,z in sorted(d.items()):
-        options.append([list(zip(T,v[cur:cur+len(z)])) for T in permutations(z)])
-        cur+=len(z)
-    return [{a:b for j in p for a,b in j} for p in product(*options)]
+  d=defaultdict(list)
+  for a in K:
+    d[J[a]].append(a)
+  cur=0
+  options=[]
+  for k,z in sorted(d.items()):
+    options.append([list(zip(T,v[cur:cur+len(z)])) for T in permutations(z)])
+    cur+=len(z)
+  return [{a:b for j in p for a,b in j} for p in product(*options)]
 @lru_cache(None)
 def look(d):
-    return [tuple(sum(s[i] for i in B) for B in bits) for s in maps(d,range(7))]
+  return [tuple(sum(s[i] for i in B) for B in bits) for s in maps(d,range(7))]
 def canon(H):
-    d=tuple(sum(h>>i&1 for h in H) for i in range(7))
-    return min(tuple(sorted(s[a] for a in H)) for s in look(d))
+  d=tuple(sum(h>>i&1 for h in H) for i in range(7))
+  return min(tuple(sorted(s[a] for a in H)) for s in look(d))
 P={a:sum(1<<i for i,c in enumerate(pairs) if a&c==0)|(a<<21) for a in triples}
 def minimal(K):
-    s=t=0
-    for a in K:
-        t|=s&P[a]
-        s|=P[a]
-    return all(P[a]&~t for a in K)
+  s=t=0
+  for a in K:
+    t|=s&P[a]
+    s|=P[a]
+  return all(P[a]&~t for a in K)
 def generate():
-    prev={(7,)}
-    while prev:
-        current=set()
-        for H in sorted(prev):
-            if all(any(P[h]>>j&1 for h in H) for j in range(28)):
-                yield H
-                continue
-            for a in triples:
-                if a in H:continue
-                K=H+(a,)
-                if not minimal(K) or covered(K):continue
-                current.add(canon(K))
-        prev=current
+  prev={(7,)}
+  while prev:
+    current=set()
+    for H in sorted(prev):
+      if all(any(P[h]>>j&1 for h in H) for j in range(28)):
+        yield H
+        continue
+      for a in triples:
+        if a in H:continue
+        K=H+(a,)
+        if not minimal(K) or covered(K):continue
+        current.add(canon(K))
+    prev=current
 def cltest(H):
-    H=set(H)
-    while True:
-        if covered(H):return 'cover'
-        G=H|set(pairs)
-        C={}
-        for a in pairs:
-            z=a
-            while True:
-                t=z
-                for f,g in combinations(G,2):
-                    if z|f|g==I:z|=f&g
-                if t==z:break
-            C[a]=z
-            if any(h&a==a and h&z==h for h in H):return 'direct'
-        old=set(H)
-        for a,z in C.items():
-            if a==z:continue
-            for h in old:
-                if a&h==a:
-                    b=h^a
-                    for p in pairs:
-                        if p&z==p:H.add(b|p)
-        if old==H:break
-    full = {a for a in pairs if C[a]==I}
-    half = set()
-    for a,b,c in combinations(v,3):
-        if {a|b,b|c,a|c} <= full:
-            half.update((a,b,c))
-    if any(sum(bool(h&a) for a in half)>=2 for h in H):
-        return 'dimension'
-    assert H=={7,56,88,104,112}
-    return 'projection'
+  H=set(H)
+  while True:
+    if covered(H):return 'cover'
+    G=H|set(pairs)
+    C={}
+    for a in pairs:
+      z=a
+      while True:
+        t=z
+        for f,g in combinations(G,2):
+          if z|f|g==I:z|=f&g
+        if t==z:break
+      C[a]=z
+      if any(h&a==a and h&z==h for h in H):return 'direct'
+    old=set(H)
+    for a,z in C.items():
+      if a==z:continue
+      for h in old:
+        if a&h==a:
+          b=h^a
+          for p in pairs:
+            if p&z==p:H.add(b|p)
+    if old==H:break
+  full = {a for a in pairs if C[a]==I}
+  half = set()
+  for a,b,c in combinations(v,3):
+    if {a|b,b|c,a|c} <= full:
+      half.update((a,b,c))
+  if any(sum(bool(h&a) for a in half)>=2 for h in H):
+    return 'dimension'
+  assert H=={7,56,88,104,112}
+  return 'projection'
 
 cases = list(generate())
 print(sorted(Counter(map(len,cases)).items()))
@@ -2671,49 +2686,49 @@ print(sorted(Counter(cltest(H) for H in cases).items()))
 from itertools import product,combinations
 
 def power(B,m):
-    P = [[1]]
-    for _ in range(m):
-        P = [[x*y for x in a for y in b] for a in P for b in B]
-    return P
+  P = [[1]]
+  for _ in range(m):
+    P = [[x*y for x in a for y in b] for a in P for b in B]
+  return P
 def rank(M,p):
-    rows = {}
-    for v in M:
-        w = [x%p for x in v]
-        while any(w):
-            i = next(j for j,x in enumerate(w) if x)
-            if i not in rows:
-                rows[i] = [u*pow(w[i],-1,p)%p for u in w]
-                break
-            w = [(u-w[i]*t)%p for u,t in zip(w,rows[i])]
-    return len(rows)
+  rows = {}
+  for v in M:
+    w = [x%p for x in v]
+    while any(w):
+      i = next(j for j,x in enumerate(w) if x)
+      if i not in rows:
+        rows[i] = [u*pow(w[i],-1,p)%p for u in w]
+        break
+      w = [(u-w[i]*t)%p for u,t in zip(w,rows[i])]
+  return len(rows)
 
 def mat(B,m):
-    return [v for b in B for v in power(b,m)]
+  return [v for b in B for v in power(b,m)]
 
 B = [[(1,t,t*t) for t in C] for C in [[0,1],[2],[3],[4],[5]]]
 F = list(combinations(B,2))+list(combinations(B[1:],3))
 print(all(rank(mat(f,1),7)==len(mat(f,1)) for f in F))
 print([(len(mat(B,m)),rank(mat(B,m),7)) for m in [1,2,3]])
 print([rank(mat(B,2),7)-rank(mat(B[:j]+B[j+1:],2),7)
-       for j in range(len(B))])
+     for j in range(len(B))])
 
 L = [(1,0),(1,1),(1,2),(0,1)]
 Y = [[v for v in product(range(3), repeat=2) if v!=(0,0) and v!=x]
-     for x in L]
+   for x in L]
 Z = (0,0)
 D = [[Z+x for x in L[:2]],[x+Z for x in L[:2]],[x+x for x in L[:2]]]
 stats = {}
 for y in product(*Y):
-    A = [[u+v] for u,v in zip(L,y)]
-    if rank(mat(A,1),3)!=4:
-        continue
-    assert all(rank(mat([a,b,D[0]],1),3)==4 for a,b in combinations(A,2))
-    pair = tuple(rank(mat(A+D,m),3) for m in (2,3))
-    stats[pair] = stats.get(pair,0)+1
+  A = [[u+v] for u,v in zip(L,y)]
+  if rank(mat(A,1),3)!=4:
+    continue
+  assert all(rank(mat([a,b,D[0]],1),3)==4 for a,b in combinations(A,2))
+  pair = tuple(rank(mat(A+D,m),3) for m in (2,3))
+  stats[pair] = stats.get(pair,0)+1
 print(sorted(stats.items()))
 for m in [2,3,4]:
-    curve = [[(1,a)] for a in range(m+2)]
-    print(m,[rank(mat(curve,t),7) for t in (m,m+1)])
+  curve = [[(1,a)] for a in range(m+2)]
+  print(m,[rank(mat(curve,t),7) for t in (m,m+1)])
 ```
 
 ```text
@@ -2943,112 +2958,112 @@ $`P^2`$ の剰余類の付番後には全ての積を検査している。
 from itertools import product,permutations,combinations
 
 def span(xs):
-    S = {0}
-    for x in xs:
-        if x not in S:
-            S |= {a^x for a in S}
-    return S
+  S = {0}
+  for x in xs:
+    if x not in S:
+      S |= {a^x for a in S}
+  return S
 
 def reduce_rows(xs):
-    rows = {}
-    for x in xs:
-        while x:
-            i = x.bit_length()
-            if i not in rows:
-                rows[i] = x
-                break
-            x ^= rows[i]
-    return list(rows.values())
+  rows = {}
+  for x in xs:
+    while x:
+      i = x.bit_length()
+      if i not in rows:
+        rows[i] = x
+        break
+      x ^= rows[i]
+  return list(rows.values())
 
 def m(g,h):
-    return tuple(g[i] for i in h)
+  return tuple(g[i] for i in h)
 
 def check(H):
-    H = sorted(H)
-    e = H[0]
-    inv = {g:tuple(g.index(i) for i in e) for g in H}
-    P = {e}
-    while len(H)%(2*len(P))==0:
-        g = next(g for g in H if g not in P and m(g,g) in P
-                 and {m(g,t) for t in P}=={m(t,g) for t in P})
-        P |= {m(g,t) for t in P}
-    squares = {m(p,p) for p in P}
-    phi = {e}
-    while True:
-        more = {m(x,y) for x in phi for y in squares}-phi
-        if not more:
-            break
-        phi |= more
-    mark = {p:0 for p in phi}
-    X = {0:e}
-    for p in sorted(P):
-        if p not in mark:
-            w = len(X)
-            X.update({t^w:m(g,p) for t,g in list(X.items())})
-            mark.update({m(g,p):t^w for g,t in list(mark.items())})
-    k = (len(X)-1).bit_length()
-    assert all(mark[m(p,q)] == mark[p]^mark[q] for p in P for q in P)
-    def conj(h,p):
-        return m(m(h,p),inv[h])
+  H = sorted(H)
+  e = H[0]
+  inv = {g:tuple(g.index(i) for i in e) for g in H}
+  P = {e}
+  while len(H)%(2*len(P))==0:
+    g = next(g for g in H if g not in P and m(g,g) in P
+         and {m(g,t) for t in P}=={m(t,g) for t in P})
+    P |= {m(g,t) for t in P}
+  squares = {m(p,p) for p in P}
+  phi = {e}
+  while True:
+    more = {m(x,y) for x in phi for y in squares}-phi
+    if not more:
+      break
+    phi |= more
+  mark = {p:0 for p in phi}
+  X = {0:e}
+  for p in sorted(P):
+    if p not in mark:
+      w = len(X)
+      X.update({t^w:m(g,p) for t,g in list(X.items())})
+      mark.update({m(g,p):t^w for g,t in list(mark.items())})
+  k = (len(X)-1).bit_length()
+  assert all(mark[m(p,q)] == mark[p]^mark[q] for p in P for q in P)
+  def conj(h,p):
+    return m(m(h,p),inv[h])
+  seen = set()
+  doubles = []
+  for h in H:
+    if h not in seen:
+      seen |= {m(m(p,h),q) for p in P for q in P}
+      chi = {p:mark[p]^mark[conj(h,p)] for p in P if conj(h,p) in P}
+      if any(chi.values()):
+        doubles.append(chi)
+  U = span(t for chi in doubles for t in chi.values())
+  test = {a:[] for a in sorted(U-{0})}
+  for chi in doubles:
+    R = set(chi)
+    coset = {}
+    edge = {}
+    Y = []
+    for y in H:
+      if y not in coset:
+        coset.update({m(y,r):len(Y) for r in R})
+        Y.append(y)
+      if y not in edge:
+        Z = {m(m(t,y),s) for t in R for s in R}
+        edge.update({z:1<<(len(edge)+k) for z in Z|{inv[z] for z in Z}})
     seen = set()
-    doubles = []
-    for h in H:
-        if h not in seen:
-            seen |= {m(m(p,h),q) for p in P for q in P}
-            chi = {p:mark[p]^mark[conj(h,p)] for p in P if conj(h,p) in P}
-            if any(chi.values()):
-                doubles.append(chi)
-    U = span(t for chi in doubles for t in chi.values())
-    test = {a:[] for a in sorted(U-{0})}
-    for chi in doubles:
-        R = set(chi)
-        coset = {}
-        edge = {}
-        Y = []
-        for y in H:
-            if y not in coset:
-                coset.update({m(y,r):len(Y) for r in R})
-                Y.append(y)
-            if y not in edge:
-                Z = {m(m(t,y),s) for t in R for s in R}
-                edge.update({z:1<<(len(edge)+k) for z in Z|{inv[z] for z in Z}})
-        seen = set()
-        for y in Y:
-            if coset[y] in seen:
-                continue
-            O = {coset[m(p,y)] for p in P}
-            seen |= O
-            for a in test:
-                x = X[a]
-                left = O.copy()
-                row = 0
-                while left:
-                    w = Y[min(left)]
-                    z = w
-                    D = []
-                    while coset[z] in left:
-                        D.append(z)
-                        left.remove(coset[z])
-                        z = m(x,z)
-                    row ^= chi[m(inv[w],z)]
-                    if len(D)>1:
-                        row ^= edge[m(inv[w],D[len(D)//2])]
-                test[a].append(row)
-        for a in test:
-            test[a] = [q for q in reduce_rows(test[a]) if q<1<<k]
-    print(len(H),len(P),k,len(doubles),len(test),
-          sum(a not in span(rows) for a,rows in test.items()))
+    for y in Y:
+      if coset[y] in seen:
+        continue
+      O = {coset[m(p,y)] for p in P}
+      seen |= O
+      for a in test:
+        x = X[a]
+        left = O.copy()
+        row = 0
+        while left:
+          w = Y[min(left)]
+          z = w
+          D = []
+          while coset[z] in left:
+            D.append(z)
+            left.remove(coset[z])
+            z = m(x,z)
+          row ^= chi[m(inv[w],z)]
+          if len(D)>1:
+            row ^= edge[m(inv[w],D[len(D)//2])]
+        test[a].append(row)
+    for a in test:
+      test[a] = [q for q in reduce_rows(test[a]) if q<1<<k]
+  print(len(H),len(P),k,len(doubles),len(test),
+      sum(a not in span(rows) for a,rows in test.items()))
 
 def linear(A,x):
-    u,v,w = A
-    return (u if x&1 else 0)^(v if x&2 else 0)^(w if x&4 else 0)
+  u,v,w = A
+  return (u if x&1 else 0)^(v if x&2 else 0)^(w if x&4 else 0)
 
 check({p for A in product(range(8),repeat=3)
-       if len(set(p:=tuple(linear(A,x) for x in range(8))))==8})
+     if len(set(p:=tuple(linear(A,x) for x in range(8))))==8})
 for n in (4,5,6,7,8):
-    H = set(permutations(range(n)))
-    check(H)
-    check([g for g in H if not sum(a>b for a,b in combinations(g,2))%2])
+  H = set(permutations(range(n)))
+  check(H)
+  check([g for g in H if not sum(a>b for a,b in combinations(g,2))%2])
 ```
 
 各行は $`|H|,|P|,\dim_k(P/P^2)`$、(39) の差が零とは限らない二重剰余類の数、試す $`x`$ の数、反例を許す $`x`$ の数である。最初の行が一般線形群、以後は各文字数で対称群、交代群の順である。
@@ -3083,8 +3098,8 @@ from itertools import permutations,product
 from collections import Counter
 Q=(1,2,3,4,-1,-2,-3,-4)
 def mul(x,y):
-    r=((1,2,3,4),(2,-1,4,-3),(3,-4,-1,2),(4,3,-2,-1))
-    return (1 if x*y>0 else -1)*r[abs(x)-1][abs(y)-1]
+  r=((1,2,3,4),(2,-1,4,-3),(3,-4,-1,2),(4,3,-2,-1))
+  return (1 if x*y>0 else -1)*r[abs(x)-1][abs(y)-1]
 def A(f,x):return f[abs(x)-1]*(1 if x>0 else -1)
 def co(f,g):return tuple(A(f,t) for t in g)
 Aut=[(1,x,y,mul(x,y)) for x,y in product(Q,Q) if abs(x)!=1 and abs(y)!=1 and abs(x)!=abs(y)]
@@ -3097,43 +3112,43 @@ def m(x,y):return tuple(x[i] for i in y)
 def inv(x):return tuple(x.index(i) for i in range(4))
 def conj(x,y):return m(x,m(y,inv(x)))
 def extend(part,fid,prod):
-    r={e:fid}
-    tovisit=[e]
-    for g in tovisit:
-        for t,v in part.items():
-            y=m(g,t)
-            z=prod(r[g],v)
-            if y not in r: r[y]=z;tovisit.append(y)
-            elif r[y]!=z:return None
-    return r
+  r={e:fid}
+  tovisit=[e]
+  for g in tovisit:
+    for t,v in part.items():
+      y=m(g,t)
+      z=prod(r[g],v)
+      if y not in r: r[y]=z;tovisit.append(y)
+      elif r[y]!=z:return None
+  return r
 a,b,c,d=(1,0,2,3),(0,2,1,3),(0,1,3,2),(2,3,0,1)
 twists=[]
 for s,t in product((1,-1),repeat=2):
-    twists.append(extend({a:s,c:s,d:t},1,lambda x,y:x*y))
+  twists.append(extend({a:s,c:s,d:t},1,lambda x,y:x*y))
 P=set(twists[0]);assert len(P)==8 and all(set(u)==P for u in twists)
 J={h:[(p,conj(h,p)) for p in P if conj(h,p) in P] for h in H}
 out=Counter();actions=Counter()
 for aa,bb,cc in product(invol,repeat=3):
-    rho=extend({a:aa,b:bb,c:cc},aid,co)
-    if not rho:continue
-    assert set(rho)==H
-    actions[len(set(rho.values()))]+=1
-    def mult(g,h):
-        x,p=g;y,q=h
-        return mul(x,A(rho[p],y)),m(p,q)
-    for u,v in product(Q,repeat=2):
-        secP=extend({a:(u,a),d:(v,d)},(1,e),mult)
-        if not secP:continue
-        assert set(secP)==P
-        condition=all(any(all(mult((x,h),secP[p])==mult(secP[q],(x,h)) for p,q in pairs) for x in Q) for h,pairs in J.items())
-        extensions=0
-        for y in Q:
-            sec=extend({a:secP[a],c:secP[c],b:(y,b)},(1,e),mult)
-            if sec and all(sec[p]==secP[p] for p in P):
-                assert set(sec)==H
-                extensions+=1
-        out[len(set(rho.values())),condition,extensions]+=1
-        assert condition==bool(extensions)
+  rho=extend({a:aa,b:bb,c:cc},aid,co)
+  if not rho:continue
+  assert set(rho)==H
+  actions[len(set(rho.values()))]+=1
+  def mult(g,h):
+    x,p=g;y,q=h
+    return mul(x,A(rho[p],y)),m(p,q)
+  for u,v in product(Q,repeat=2):
+    secP=extend({a:(u,a),d:(v,d)},(1,e),mult)
+    if not secP:continue
+    assert set(secP)==P
+    condition=all(any(all(mult((x,h),secP[p])==mult(secP[q],(x,h)) for p,q in pairs) for x in Q) for h,pairs in J.items())
+    extensions=0
+    for y in Q:
+      sec=extend({a:secP[a],c:secP[c],b:(y,b)},(1,e),mult)
+      if sec and all(sec[p]==secP[p] for p in P):
+        assert set(sec)==H
+        extensions+=1
+    out[len(set(rho.values())),condition,extensions]+=1
+    assert condition==bool(extensions)
 print('all S4 actions on Q8 x all P-sections',sum(out.values()))
 print('pass condition (3) and extend',sum(n for (d,ok,r),n in out.items() if ok))
 print('by image size, condition, #extensions',dict(sorted(out.items())))
@@ -3438,77 +3453,77 @@ from math import lcm, gcd, prod
 from operator import xor
 
 def check(name,elems,mul):
-    idx = {a:i for i,a in enumerate(elems)}
-    T = [[idx[mul(a,b)] for b in elems] for a in elems]
-    n = len(T)
-    G = frozenset(range(n))
-    inv = [r.index(0) for r in T]
-    def subgroup(H,gens):
-        S = set(H)
-        Q = list(S)
-        for j in Q:
-            for g in gens:
-                z = T[j][g]
-                if z not in S:
-                    Q.append(z)
-                    S.add(z)
-        return frozenset(S)
-    root = frozenset([0])
-    basis = {root:[]}
-    order = [root]
-    for H in order:
-        for i in G-H:
-            gens = basis[H]+[i]
-            K = subgroup(H,gens)
-            if K not in basis:
-                order.append(K)
-                basis[K] = gens
-    d = len(basis[G])
-    mu = {}
-    for K in sorted(order,key=len,reverse=True):
-        mu[K] = int(K==G)-sum(v for U,v in mu.items() if K<U)
-    a = 1
-    orbit = {}
-    for K in sorted(order,key=len):
-        if K in orbit:
-            continue
-        for t in G:
-            L = frozenset(T[T[t][x]][inv[t]] for x in K)
-            orbit[L] = K
-        c = sum(U==K for U in orbit.values())
-        s = n//(c*len(K))
-        a = lcm(a,s//gcd(s,mu[K]))
-    diff = {U:0 for U in order}
-    for K in set(orbit.values()):
-        if not mu[K]:
-            continue
-        cosets = {frozenset(T[g][x] for x in K) for g in G}
-        fixK = sum(all(T[k][i] in D for k in K for i in D) for D in cosets)
-        mult,rem = divmod(a*mu[K],fixK)
-        assert not rem
-        for U in order:
-            if len(U)<=len(K):
-                count = sum(all(T[u][i] in D for u in basis[U] for i in D)
-                            for D in cosets)
-                diff[U] += mult*count
-    assert diff[G]==a and all(not diff[U] for U in order if U!=G)
-    s = sum(map(abs,mu.values()))
-    assert a*s//2 >= prod(1+2**i for i in range(d))
-    print(name,d,len(order),s,a,a*s//2)
+  idx = {a:i for i,a in enumerate(elems)}
+  T = [[idx[mul(a,b)] for b in elems] for a in elems]
+  n = len(T)
+  G = frozenset(range(n))
+  inv = [r.index(0) for r in T]
+  def subgroup(H,gens):
+    S = set(H)
+    Q = list(S)
+    for j in Q:
+      for g in gens:
+        z = T[j][g]
+        if z not in S:
+          Q.append(z)
+          S.add(z)
+    return frozenset(S)
+  root = frozenset([0])
+  basis = {root:[]}
+  order = [root]
+  for H in order:
+    for i in G-H:
+      gens = basis[H]+[i]
+      K = subgroup(H,gens)
+      if K not in basis:
+        order.append(K)
+        basis[K] = gens
+  d = len(basis[G])
+  mu = {}
+  for K in sorted(order,key=len,reverse=True):
+    mu[K] = int(K==G)-sum(v for U,v in mu.items() if K<U)
+  a = 1
+  orbit = {}
+  for K in sorted(order,key=len):
+    if K in orbit:
+      continue
+    for t in G:
+      L = frozenset(T[T[t][x]][inv[t]] for x in K)
+      orbit[L] = K
+    c = sum(U==K for U in orbit.values())
+    s = n//(c*len(K))
+    a = lcm(a,s//gcd(s,mu[K]))
+  diff = {U:0 for U in order}
+  for K in set(orbit.values()):
+    if not mu[K]:
+      continue
+    cosets = {frozenset(T[g][x] for x in K) for g in G}
+    fixK = sum(all(T[k][i] in D for k in K for i in D) for D in cosets)
+    mult,rem = divmod(a*mu[K],fixK)
+    assert not rem
+    for U in order:
+      if len(U)<=len(K):
+        count = sum(all(T[u][i] in D for u in basis[U] for i in D)
+              for D in cosets)
+        diff[U] += mult*count
+  assert diff[G]==a and all(not diff[U] for U in order if U!=G)
+  s = sum(map(abs,mu.values()))
+  assert a*s//2 >= prod(1+2**i for i in range(d))
+  print(name,d,len(order),s,a,a*s//2)
 
 for d in range(1,6):
-    check("V"+str(d),list(range(2**d)),xor)
+  check("V"+str(d),list(range(2**d)),xor)
 for n in range(3,6):
-    G = list(permutations(range(n)))
-    alt = [g for g in G if not sum(i>j for i,j in combinations(g,2))%2]
-    def m(x,y):
-        return tuple(x[i] for i in y)
-    if n<5:
-        check("S"+str(n),G,m)
-    if n>3:
-        check("A"+str(n),alt,m)
+  G = list(permutations(range(n)))
+  alt = [g for g in G if not sum(i>j for i,j in combinations(g,2))%2]
+  def m(x,y):
+    return tuple(x[i] for i in y)
+  if n<5:
+    check("S"+str(n),G,m)
+  if n>3:
+    check("A"+str(n),alt,m)
 check("D8",list(range(8)),
-      lambda x,y: (x+(-1)**(x//4)*(y%4))%4+((x^y)&4))
+    lambda x,y: (x+(-1)**(x//4)*(y%4))%4+((x^y)&4))
 ```
 
 ```text
@@ -3718,55 +3733,55 @@ $`u`$ を採用したら、$`v`$ と $`v+u`$ がともに候補であり、$`u`$
 ```python
 from itertools import combinations,product
 def inv(A,n):
-    R = list(A)
-    for i in range(n):
-        k = next((j for j in range(i,n) if R[j]>>i&1),None)
-        if k is None:
-            return False
-        R[k],R[i] = R[i],R[k]
-        for j in range(i+1,n):
-            if R[j]>>i&1:
-                R[j] ^= R[i]
-    return True
+  R = list(A)
+  for i in range(n):
+    k = next((j for j in range(i,n) if R[j]>>i&1),None)
+    if k is None:
+      return False
+    R[k],R[i] = R[i],R[k]
+    for j in range(i+1,n):
+      if R[j]>>i&1:
+        R[j] ^= R[i]
+  return True
 
 def test(n):
-    pairs = [(i,j) for i in range(n) for j in range(i,n)]
-    def mat(a):
-        r = [0]*n
-        for b,(i,j) in enumerate(pairs):
-            if a>>b&1:
-                r[i] |= 1<<j
-                r[j] |= 1<<i
-        return r
-    def move(a,i,j):
-        r = mat(a)
-        r[i] ^= r[j]
-        r = [x^((x>>j&1)<<i) for x in r]
-        return sum(((r[u]>>v)&1)<<b for b,(u,v) in enumerate(pairs))
-    full = {a for a in range(1<<len(pairs)) if inv(mat(a),n)}
-    unseen = full.copy()
-    stats = []
-    while unseen:
-        a = min(unseen)
-        L = [a]
-        unseen.remove(a)
-        for t in L:
-            for i,j in product(range(n),repeat=2):
-                if i!=j and (z:=move(t,i,j)) in unseen:
-                    L.append(z)
-                    unseen.remove(z)
-        count = [0]*len(pairs)
-        def visit(U,m,d):
-            count[d] += 1
-            for u in U:
-                if u>=m:
-                    W = {v for v in U if v>u and v^u in U and v^u>v}
-                    visit(W,1<<u.bit_length(),d+1)
-        visit({a^v for v in full if v!=a},1,0)
-        stats.append((len(L),[u for u in count if u]))
-    print(n,sorted(stats),flush=True)
+  pairs = [(i,j) for i in range(n) for j in range(i,n)]
+  def mat(a):
+    r = [0]*n
+    for b,(i,j) in enumerate(pairs):
+      if a>>b&1:
+        r[i] |= 1<<j
+        r[j] |= 1<<i
+    return r
+  def move(a,i,j):
+    r = mat(a)
+    r[i] ^= r[j]
+    r = [x^((x>>j&1)<<i) for x in r]
+    return sum(((r[u]>>v)&1)<<b for b,(u,v) in enumerate(pairs))
+  full = {a for a in range(1<<len(pairs)) if inv(mat(a),n)}
+  unseen = full.copy()
+  stats = []
+  while unseen:
+    a = min(unseen)
+    L = [a]
+    unseen.remove(a)
+    for t in L:
+      for i,j in product(range(n),repeat=2):
+        if i!=j and (z:=move(t,i,j)) in unseen:
+          L.append(z)
+          unseen.remove(z)
+    count = [0]*len(pairs)
+    def visit(U,m,d):
+      count[d] += 1
+      for u in U:
+        if u>=m:
+          W = {v for v in U if v>u and v^u in U and v^u>v}
+          visit(W,1<<u.bit_length(),d+1)
+    visit({a^v for v in full if v!=a},1,0)
+    stats.append((len(L),[u for u in count if u]))
+  print(n,sorted(stats),flush=True)
 for n in range(1,5):
-    test(n)
+  test(n)
 ```
 
 各組は基点の軌道の大きさと、一基点を通る許容空間の次元0からの個数である。
@@ -3790,44 +3805,44 @@ $`n=1,\ldots,5`$ について、双線形項の結合律を全ての三入力で
 from itertools import product
 
 def span(G):
-    T = {0}
-    for g in G:
-        if g not in T:
-            T |= {x^g for x in T}
-    return T
+  T = {0}
+  for g in G:
+    if g not in T:
+      T |= {x^g for x in T}
+  return T
 
 def group(n):
-    h = n//2
-    last = n-1
-    P = [(i,j) for i in range(n) for j in range(i,n)]
-    b = {a:1<<j for j,a in enumerate(P)}
-    z = sum(b[i,h+i] for i in range(h))
-    if n%2:
-        z |= b[last,last]
-    free = {(i,j) for i,j in P if j<h or (i<h and h+i<j)}
-    kept = {a:v for a,v in b.items() if a not in free}
-    D = span(kept.values())
-    def f(x,y):
-        return sum(v for (i,j),v in kept.items() if x>>i&1 and y>>j&1)
-    def mul(g,h):
-        x,u = g
-        y,v = h
-        return (x^y,u^v^f(x,y))
-    V = range(1<<n)
-    assert all(f(x,y)^f(x^y,t)==f(y,t)^f(x,y^t)
-               for x,y,t in product(V,repeat=3))
-    E = list(product(V,D))
-    assert z in D and z!=0 and all(mul((0,z),g)==mul(g,(0,z)) for g in E)
-    S = {x:mul((x,0),(x,0))[1] for x in V}
-    assert span(S.values())==D
-    ok = 0
-    for a in V:
-        L = span(S[x] for x in V if not (x&a).bit_count()%2)
-        if z not in L:
-            ok += 1
-    print(n,len(E)//2,len(D),len(V)-1,ok)
+  h = n//2
+  last = n-1
+  P = [(i,j) for i in range(n) for j in range(i,n)]
+  b = {a:1<<j for j,a in enumerate(P)}
+  z = sum(b[i,h+i] for i in range(h))
+  if n%2:
+    z |= b[last,last]
+  free = {(i,j) for i,j in P if j<h or (i<h and h+i<j)}
+  kept = {a:v for a,v in b.items() if a not in free}
+  D = span(kept.values())
+  def f(x,y):
+    return sum(v for (i,j),v in kept.items() if x>>i&1 and y>>j&1)
+  def mul(g,h):
+    x,u = g
+    y,v = h
+    return (x^y,u^v^f(x,y))
+  V = range(1<<n)
+  assert all(f(x,y)^f(x^y,t)==f(y,t)^f(x,y^t)
+         for x,y,t in product(V,repeat=3))
+  E = list(product(V,D))
+  assert z in D and z!=0 and all(mul((0,z),g)==mul(g,(0,z)) for g in E)
+  S = {x:mul((x,0),(x,0))[1] for x in V}
+  assert span(S.values())==D
+  ok = 0
+  for a in V:
+    L = span(S[x] for x in V if not (x&a).bit_count()%2)
+    if z not in L:
+      ok += 1
+  print(n,len(E)//2,len(D),len(V)-1,ok)
 for n in range(1,6):
-    group(n)
+  group(n)
 ```
 
 ```text
@@ -3959,27 +3974,27 @@ $`C`$ として二次の一般線形群の位数3の部分群、またはその�
 ```python
 from itertools import product
 def span(L):
-    S = {0}
-    for x in L:
-        S |= {x^y for y in S}
-    return S
+  S = {0}
+  for x in L:
+    S |= {x^y for y in S}
+  return S
 for n,Z0,U0,V0 in [(3,[2],[12,21],[17,28]), (4,[1,2,16],[40,76],[68,104])]:
-    ij = [(i,j) for i in range(n) for j in range(i,n)]
-    def sq(x):
-        return sum(1<<b for b,(i,j) in enumerate(ij) if x>>i&1 and x>>j&1)
-    def full(a):
-        M = [sum(1<<j for j in range(n)
-                 if a>>ij.index((min(i,j),max(i,j)))&1) for i in range(n)]
-        return len(span(M))==1<<n
-    Z,U,V = map(span,[Z0,Z0+U0,Z0+V0])
-    assert U&V==Z and len(U)==len(V)==4*len(Z)
-    assert all(full(a) for a in (U|V)-Z)
-    meets = []
-    for c in range(1,2**n):
-        F = span(Z0+[sq(x) for x in range(2**n) if not (c&x).bit_count()%2])
-        meets.append((len(F&U)//len(Z),len(F&V)//len(Z)))
-    print(n,len((U|V)-Z),len(meets),sorted(set(meets)),
-          2**(n+len(ij))//len(span(U|V)))
+  ij = [(i,j) for i in range(n) for j in range(i,n)]
+  def sq(x):
+    return sum(1<<b for b,(i,j) in enumerate(ij) if x>>i&1 and x>>j&1)
+  def full(a):
+    M = [sum(1<<j for j in range(n)
+         if a>>ij.index((min(i,j),max(i,j)))&1) for i in range(n)]
+    return len(span(M))==1<<n
+  Z,U,V = map(span,[Z0,Z0+U0,Z0+V0])
+  assert U&V==Z and len(U)==len(V)==4*len(Z)
+  assert all(full(a) for a in (U|V)-Z)
+  meets = []
+  for c in range(1,2**n):
+    F = span(Z0+[sq(x) for x in range(2**n) if not (c&x).bit_count()%2])
+    meets.append((len(F&U)//len(Z),len(F&V)//len(Z)))
+  print(n,len((U|V)-Z),len(meets),sorted(set(meets)),
+      2**(n+len(ij))//len(span(U|V)))
 ```
 
 ```text
@@ -4257,71 +4272,71 @@ $`a=1`$ では次数0が一次元なので、各 $`T`$ から次数 $`a-1`$ に�
 from itertools import combinations
 
 def kernel(cols):
-    T = {}
-    for i,x in cols:
-        v = 1<<i
-        while x:
-            j = x.bit_length()
-            if j not in T:
-                T[j] = (x,v)
-                break
-            x ^= T[j][0]
-            v ^= T[j][1]
-        if not x:
-            yield v
+  T = {}
+  for i,x in cols:
+    v = 1<<i
+    while x:
+      j = x.bit_length()
+      if j not in T:
+        T[j] = (x,v)
+        break
+      x ^= T[j][0]
+      v ^= T[j][1]
+    if not x:
+      yield v
 
 def resolution(d,H):
-    V = frozenset(range(2**d))
-    W = {V}
-    for h in H:
-        K = {x for x in V if (x&h).bit_count()%2==0}
-        W |= {X&K for X in W}
-    order = sorted(W,key=lambda X:(len(X),sorted(X)))
-    cols = None
-    count = []
-    while True:
-        basis = []
-        for X in order:
-            if cols is None:
-                vec = X
-            else:
-                vec = kernel((i,x) for i,(L,x) in enumerate(cols) if L<=X)
-            old = [v for L,v in basis if L<=X]
-            T = {}
-            def add(x):
-                while x:
-                    j = x.bit_length()
-                    if j not in T:
-                        T[j] = x
-                        return True
-                    x ^= T[j]
-                return False
-            for v in old:
-                add(v)
-            for v in vec:
-                if add(v):
-                    basis.append((X,v))
-        if not basis:
-            return count
-        count.append(len(basis))
-        cols = basis
-        assert len(count)<=d
+  V = frozenset(range(2**d))
+  W = {V}
+  for h in H:
+    K = {x for x in V if (x&h).bit_count()%2==0}
+    W |= {X&K for X in W}
+  order = sorted(W,key=lambda X:(len(X),sorted(X)))
+  cols = None
+  count = []
+  while True:
+    basis = []
+    for X in order:
+      if cols is None:
+        vec = X
+      else:
+        vec = kernel((i,x) for i,(L,x) in enumerate(cols) if L<=X)
+      old = [v for L,v in basis if L<=X]
+      T = {}
+      def add(x):
+        while x:
+          j = x.bit_length()
+          if j not in T:
+            T[j] = x
+            return True
+          x ^= T[j]
+        return False
+      for v in old:
+        add(v)
+      for v in vec:
+        if add(v):
+          basis.append((X,v))
+    if not basis:
+      return count
+    count.append(len(basis))
+    cols = basis
+    assert len(count)<=d
 
 for d in (2,3,4,5):
-    H = [1<<i for i in range(d)]+[(1<<d)-1]
-    print(d,resolution(d,H),resolution(d,range(1,1<<d)))
-    assert all(resolution(d,J)==[d] for J in combinations(H,d))
+  H = [1<<i for i in range(d)]+[(1<<d)-1]
+  print(d,resolution(d,H),resolution(d,range(1,1<<d)))
+  assert all(resolution(d,J)==[d] for J in combinations(H,d))
 
 def scale(v):
-    return (v<<1)^(11 if v&4 else 0)
+  return (v<<1)^(11 if v&4 else 0)
 def trace(r):
-    s = 0
-    for j in range(3):
-        v = 1<<j
-        for _ in range(r):
-            v = scale(v)
-        s ^= (v>>j)&1
-    return s
+  s = 0
+  for j in range(3):
+    v = 1<<j
+    for _ in range(r):
+      v = scale(v)
+    s ^= (v>>j)&1
+  return s
 print([trace(i) for i in range(8)])
 ```
 
@@ -4562,91 +4577,91 @@ from collections import Counter
 from operator import or_
 
 def build(n,edges):
-    # 最小点、式の面、専用の面
-    v = n+len(edges)
-    flats = [set(e)|{n+i} for i,e in enumerate(edges)]
-    flats += [{i} for i in range(v)]*2
-    upper = [{v+j for j,f in enumerate(flats) if i in f} for i in range(v)]
-    upper += [{v+j} for j in range(len(flats))]
-    D = [range(2)]*n+[(1,)]*len(edges)+[range(2)]*len(edges)+[(1,)]*(2*v)
-    S = [(i,x) for i,r in enumerate(D) for x in r]
-    def le(a,b):
-        i,x = a
-        j,y = b
-        return (i==j or i<v and j in upper[i]) and x<=y
-    U = {a:{b for b in S if le(a,b)} for a in S}
-    M = {}
-    R = {}
-    for a,b in product(S, repeat=2):
-        W = U[a]&U[b]
-        if W:
-            z, = [c for c in W if W<=U[c]]
-            M[a,b] = z
-        else:
-            z = None
-        ij = (a[0],b[0])
-        k = z[0] if z else None
-        assert R.setdefault(ij,k)==k
-    assert len({tuple(R[i,j]!=None for j in range(len(D))) for i in range(len(D))})==len(D)
-    for a,b,c in product(S,repeat=3):
-        assert M.get((M.get((a,b)),c))==M.get((a,M.get((b,c))))
-    return M,D,[(i,j,k) for (i,j),k in R.items() if k!=None and i<j]
+  # 最小点、式の面、専用の面
+  v = n+len(edges)
+  flats = [set(e)|{n+i} for i,e in enumerate(edges)]
+  flats += [{i} for i in range(v)]*2
+  upper = [{v+j for j,f in enumerate(flats) if i in f} for i in range(v)]
+  upper += [{v+j} for j in range(len(flats))]
+  D = [range(2)]*n+[(1,)]*len(edges)+[range(2)]*len(edges)+[(1,)]*(2*v)
+  S = [(i,x) for i,r in enumerate(D) for x in r]
+  def le(a,b):
+    i,x = a
+    j,y = b
+    return (i==j or i<v and j in upper[i]) and x<=y
+  U = {a:{b for b in S if le(a,b)} for a in S}
+  M = {}
+  R = {}
+  for a,b in product(S, repeat=2):
+    W = U[a]&U[b]
+    if W:
+      z, = [c for c in W if W<=U[c]]
+      M[a,b] = z
+    else:
+      z = None
+    ij = (a[0],b[0])
+    k = z[0] if z else None
+    assert R.setdefault(ij,k)==k
+  assert len({tuple(R[i,j]!=None for j in range(len(D))) for i in range(len(D))})==len(D)
+  for a,b,c in product(S,repeat=3):
+    assert M.get((M.get((a,b)),c))==M.get((a,M.get((b,c))))
+  return M,D,[(i,j,k) for (i,j),k in R.items() if k!=None and i<j]
 
 def solve(n,E):
-    M,D,R = build(n,E)
-    def check(x):
-        return all(M[(i,x[i]),(j,x[j])]==(k,x[k]) for i,j,k in R)
-    X = [x for x in product(*D) if check(x)]
-    Y = {x for x in product(range(2),repeat=n) if all(x[i]|x[j] for i,j in E)}
-    assert len(X)==len(Y) and {x[:n] for x in X}==Y
-    assert all(tuple(map(or_,x,y)) in X for x,y in product(X,repeat=2))
-    return len(X)
+  M,D,R = build(n,E)
+  def check(x):
+    return all(M[(i,x[i]),(j,x[j])]==(k,x[k]) for i,j,k in R)
+  X = [x for x in product(*D) if check(x)]
+  Y = {x for x in product(range(2),repeat=n) if all(x[i]|x[j] for i,j in E)}
+  assert len(X)==len(Y) and {x[:n] for x in X}==Y
+  assert all(tuple(map(or_,x,y)) in X for x,y in product(X,repeat=2))
+  return len(X)
 
 for n in range(1,5):
-    P = list(combinations(range(n),2))
-    print(n,sorted(Counter(solve(n,[e for j,e in enumerate(P) if m>>j&1])
-                           for m in range(1<<len(P))).items()))
+  P = list(combinations(range(n),2))
+  print(n,sorted(Counter(solve(n,[e for j,e in enumerate(P) if m>>j&1])
+               for m in range(1<<len(P))).items()))
 
 def flat_max(x,y,z):
-    return int(len({x|y,y|z,z|x})==1)
+  return int(len({x|y,y|z,z|x})==1)
 for z in range(2):
-    print(z,[flat_max(x,y,z) for x,y in product(range(2),repeat=2)])
+  print(z,[flat_max(x,y,z) for x,y in product(range(2),repeat=2)])
 
 def gates(wires):
-    # a,b と各出力の類は二点。入力の複製には専用の一点を使う。
-    D = [range(2)]*(2+len(wires))
-    R = {}
-    def new(S):
-        D.append(S)
-        return len(D)-1
-    for t,(a,b) in enumerate(wires,2):
-        c = new(range(2))
-        R[b,new((0,))] = (c,lambda x,y:x)
-        R[a,c] = (t,lambda x,y:1-x*y)
-    R[new((1,)),new((1,))] = (1+len(wires),lambda x,y:1)
-    for i in range(len(D)):
-        for _ in range(2):
-            R[i,new((0,))] = (i,lambda x,y:x)
-    assert len(R)==1+2*len(wires)+2*(len(D)//3)
-    N = [{i} for i in range(len(D))]
-    for i,j in R:
-        N[i].add(j)
-        N[j].add(i)
-    assert len(set(map(frozenset,N)))==len(D)
-    X = [x[:2] for x in product(*D)
-         if all(x[c]==f(x[a],x[b]) for (a,b),(c,f) in R.items())]
-    Y = []
-    for u in product(range(2),repeat=2):
-        y = list(u)
-        for a,b in wires:
-            y.append(1-y[a]*y[b])
-        if y[-1]:
-            Y.append(u)
-    assert X==Y
-    return len(X)
+  # a,b と各出力の類は二点。入力の複製には専用の一点を使う。
+  D = [range(2)]*(2+len(wires))
+  R = {}
+  def new(S):
+    D.append(S)
+    return len(D)-1
+  for t,(a,b) in enumerate(wires,2):
+    c = new(range(2))
+    R[b,new((0,))] = (c,lambda x,y:x)
+    R[a,c] = (t,lambda x,y:1-x*y)
+  R[new((1,)),new((1,))] = (1+len(wires),lambda x,y:1)
+  for i in range(len(D)):
+    for _ in range(2):
+      R[i,new((0,))] = (i,lambda x,y:x)
+  assert len(R)==1+2*len(wires)+2*(len(D)//3)
+  N = [{i} for i in range(len(D))]
+  for i,j in R:
+    N[i].add(j)
+    N[j].add(i)
+  assert len(set(map(frozenset,N)))==len(D)
+  X = [x[:2] for x in product(*D)
+     if all(x[c]==f(x[a],x[b]) for (a,b),(c,f) in R.items())]
+  Y = []
+  for u in product(range(2),repeat=2):
+    y = list(u)
+    for a,b in wires:
+      y.append(1-y[a]*y[b])
+    if y[-1]:
+      Y.append(u)
+  assert X==Y
+  return len(X)
 
 print(sorted(Counter(gates([p,q]) for p in product(range(2),repeat=2)
-                     for q in product(range(3),repeat=2)).items()))
+           for q in product(range(3),repeat=2)).items()))
 ```
 
 ```text
@@ -5245,60 +5260,60 @@ from collections import Counter
 from itertools import product
 
 def rank(rows):
-    T = {}
-    for x in rows:
-        while x:
-            i = x.bit_length()
-            if i not in T:
-                T[i] = x
-                break
-            x ^= T[i]
-    return len(T)
+  T = {}
+  for x in rows:
+    while x:
+      i = x.bit_length()
+      if i not in T:
+        T[i] = x
+        break
+      x ^= T[i]
+  return len(T)
 
 def dot(a,b):
-    return (a&b).bit_count()%2
+  return (a&b).bit_count()%2
 
 def squares(n):
-    # 各列は局所座標。値は先頭二成分が自由な零和配列。
-    E = (1,2,3)
-    I = list(product(range(2),repeat=n))
-    def evaluate(a):
-        return sum(1<<i for i,u in enumerate(I)
-                   if all(E[x]>>y&1 for x,y in zip(a,u)))
-    result = []
-    for t in range(n):
-        def mask(a):
-            return tuple(evaluate(a[:t]+(x,)+a[t:]) for x in range(2))
-        for b in product(range(2),repeat=n-1):
-            # 先頭二座標と第三座標の符号差を、全軸で取る。
-            result.append([mask(a) for a in product(*[(x,2) for x in b])])
-    return [sum((sum(dot(v,h)|dot(v,k) for h,k in row)%2)<<i
-                for i,row in enumerate(result)) for v in range(1<<(2**n))]
+  # 各列は局所座標。値は先頭二成分が自由な零和配列。
+  E = (1,2,3)
+  I = list(product(range(2),repeat=n))
+  def evaluate(a):
+    return sum(1<<i for i,u in enumerate(I)
+           if all(E[x]>>y&1 for x,y in zip(a,u)))
+  result = []
+  for t in range(n):
+    def mask(a):
+      return tuple(evaluate(a[:t]+(x,)+a[t:]) for x in range(2))
+    for b in product(range(2),repeat=n-1):
+      # 先頭二座標と第三座標の符号差を、全軸で取る。
+      result.append([mask(a) for a in product(*[(x,2) for x in b])])
+  return [sum((sum(dot(v,h)|dot(v,k) for h,k in row)%2)<<i
+        for i,row in enumerate(result)) for v in range(1<<(2**n))]
 
 for n in (2,3):
-    q = squares(n)
-    B = [1<<i for i in range(2**n)]
-    P = [[q[u^v]^q[u]^q[v] for u in B] for v in B]
-    spectrum = Counter()
-    for h in range(1,2**(n*2**(n-1))):
-        r = rank(sum(dot(h,x)<<j for j,x in enumerate(row)) for row in P)
-        spectrum[r] += 1
-    print(n, sorted(spectrum.items()))
-    if n==2:
-        rows = []
-        seen = set()
-        for h in range(1,16):
-            R = [a for a in range(1,16) if all(dot(h,x) or not dot(a,q[x])
-                                               for x in range(16))]
-            if R:
-                rows.append(sum(1<<a for a in R))
-                seen.update(R)
-                print(h,R)
-        X = {sum(dot(z,a)<<a for a in seen) for z in range(16)}
-        Y = {sum(b<<a for b,a in zip(bits,sorted(seen)))
-             for bits in product(range(2),repeat=len(seen))}
-        assert X=={v for v in Y if all(not dot(v,r) for r in rows)}
-        print(len(seen),rank(rows),len(X))
+  q = squares(n)
+  B = [1<<i for i in range(2**n)]
+  P = [[q[u^v]^q[u]^q[v] for u in B] for v in B]
+  spectrum = Counter()
+  for h in range(1,2**(n*2**(n-1))):
+    r = rank(sum(dot(h,x)<<j for j,x in enumerate(row)) for row in P)
+    spectrum[r] += 1
+  print(n, sorted(spectrum.items()))
+  if n==2:
+    rows = []
+    seen = set()
+    for h in range(1,16):
+      R = [a for a in range(1,16) if all(dot(h,x) or not dot(a,q[x])
+                         for x in range(16))]
+      if R:
+        rows.append(sum(1<<a for a in R))
+        seen.update(R)
+        print(h,R)
+    X = {sum(dot(z,a)<<a for a in seen) for z in range(16)}
+    Y = {sum(b<<a for b,a in zip(bits,sorted(seen)))
+       for bits in product(range(2),repeat=len(seen))}
+    assert X=={v for v in Y if all(not dot(v,r) for r in rows)}
+    print(len(seen),rank(rows),len(X))
 ```
 
 ```text
@@ -5335,81 +5350,81 @@ $`|B|=3`$ の4095指標では階数2はなく、最低が4である。
 ```python
 from itertools import product, combinations
 def dot(a,b):
-    return (a&b).bit_count()%2
+  return (a&b).bit_count()%2
 
 def entries(v):
-    a,b,c,d=(v>>j&1 for j in range(4))
-    return [(a,c),(b,d),(a^b,c^d),(a,b),(c,d),(a^c,b^d)]
+  a,b,c,d=(v>>j&1 for j in range(4))
+  return [(a,c),(b,d),(a^b,c^d),(a,b),(c,d),(a^c,b^d)]
 
 def carry(v,w):
-    P=[(x*u)^(y*t)^(x*t) for (x,y),(u,t) in zip(entries(v),entries(w))]
-    return sum((P[i]^P[j])<<p for p,(i,j) in enumerate([(0,2),(1,2),(3,5),(4,5)]))
+  P=[(x*u)^(y*t)^(x*t) for (x,y),(u,t) in zip(entries(v),entries(w))]
+  return sum((P[i]^P[j])<<p for p,(i,j) in enumerate([(0,2),(1,2),(3,5),(4,5)]))
 
 C=range(16)
 B=[[carry(i,j) for j in C] for i in C]
 def mul(x,y):
-    return (x^y)^(B[x&15][y&15]<<4)
+  return (x^y)^(B[x&15][y&15]<<4)
 
 def lifts(W,R):
-    Z = {c for c in C if all(not dot(c,r) for r in R)}
-    Q = sorted({min(c^z for z in Z) for c in C})
-    basis = []
-    L = {0}
-    for v in W:
-        if v not in L:
-            basis.append(v)
-            L |= {a^v for a in L}
-    for a in product(Q,repeat=len(basis)):
-        K = {z<<4 for z in Z}
-        for v,t in zip(basis,a):
-            h = v^(t<<4)
-            K |= {mul(h,x) for x in K}
-        assert len(K)==len(Z)*len(W)
-        assert all(mul(h,x) in K for h in K for x in K)
-        yield frozenset(K)
+  Z = {c for c in C if all(not dot(c,r) for r in R)}
+  Q = sorted({min(c^z for z in Z) for c in C})
+  basis = []
+  L = {0}
+  for v in W:
+    if v not in L:
+      basis.append(v)
+      L |= {a^v for a in L}
+  for a in product(Q,repeat=len(basis)):
+    K = {z<<4 for z in Z}
+    for v,t in zip(basis,a):
+      h = v^(t<<4)
+      K |= {mul(h,x) for x in K}
+    assert len(K)==len(Z)*len(W)
+    assert all(mul(h,x) in K for h in K for x in K)
+    yield frozenset(K)
 
 P = set()
 D = set()
 for h in range(1,16):
-    W = [v for v in C if not dot(v,h)]
-    R = [r for r in range(1,16) if not any(dot(B[v][v],r) for v in W)]
-    if R:
-        D.update(lifts(W,R))
-        for r in R:
-            P.update(lifts(W,[r]))
+  W = [v for v in C if not dot(v,h)]
+  R = [r for r in range(1,16) if not any(dot(B[v][v],r) for v in W)]
+  if R:
+    D.update(lifts(W,R))
+    for r in R:
+      P.update(lifts(W,[r]))
 A = {K&L for K,L in combinations(P,2) if len(K&L)==32}
 print(len(P),len(D),len(A),len(D&A))
 rows = {}
 n = 0
 slot = {}
 def add(x):
-    while x:
-        j=x.bit_length()
-        if j not in rows:
-            rows[j]=x
-            break
-        x ^= rows[j]
+  while x:
+    j=x.bit_length()
+    if j not in rows:
+      rows[j]=x
+      break
+    x ^= rows[j]
 
 for K in P|D|A:
-    R = [r for r in range(1,16) if not any(dot(r,z>>4) for z in K if z%16==0)]
-    W = {x&15 for x in K}
-    blocks = {}
-    for v in C:
-        t=min(v^w for w in W)
-        if t not in blocks:
-            blocks[t]={r:1<<(n+i) for i,r in enumerate(R)}
-            n+=len(R)
-            if len(R)==3:
-                a,b,c=blocks[t].values()
-                add(a^b^c)
-        slot[K,v]=blocks[t]
+  R = [r for r in range(1,16) if not any(dot(r,z>>4) for z in K if z%16==0)]
+  W = {x&15 for x in K}
+  blocks = {}
+  for v in C:
+    t=min(v^w for w in W)
+    if t not in blocks:
+      blocks[t]={r:1<<(n+i) for i,r in enumerate(R)}
+      n+=len(R)
+      if len(R)==3:
+        a,b,c=blocks[t].values()
+        add(a^b^c)
+    slot[K,v]=blocks[t]
 
 for K in D|A:
-    for L in P:
-        if K<L:
-            for v in C:
-                for r,t in slot[L,v].items():
-                    add(t^slot[K,v][r])
+  for L in P:
+    if K<L:
+      for v in C:
+        for r,t in slot[L,v].items():
+          add(t^slot[K,v][r])
 print(n,len(rows),n-len(rows))
 ```
 
@@ -5435,37 +5450,37 @@ $`x=Rx_B`$ の符号変化は、反転した代表を再び最上位ビット零
 from itertools import product
 
 def rank(L):
-    pivots = {}
-    for x in L:
-        while x:
-            j = x.bit_length()
-            if j not in pivots:
-                pivots[j] = x
-                break
-            x ^= pivots[j]
-    return len(pivots)
+  pivots = {}
+  for x in L:
+    while x:
+      j = x.bit_length()
+      if j not in pivots:
+        pivots[j] = x
+        break
+      x ^= pivots[j]
+  return len(pivots)
 
 for d in range(1,9):
-    size = 1<<(d-1)
-    mask = 2*size-1
-    # 全反転の対のうち最上位ビットが零の代表を使う。
-    def act(p,i):
-        j = i^(1<<p)
-        return j if j<size else mask^j
+  size = 1<<(d-1)
+  mask = 2*size-1
+  # 全反転の対のうち最上位ビットが零の代表を使う。
+  def act(p,i):
+    j = i^(1<<p)
+    return j if j<size else mask^j
 
-    def pass_test(I,x,y):
-        def enc(f):
-            return sum(f(p,i)<<(p*size+i) for p in I for i in range(size))
-        delta = [enc(lambda p,i:(i==j)^(act(p,i)==j)) for j in range(size)]
-        a = enc(lambda p,i:(x and (i^(1<<p))>=size)^(y and p==0))
-        return rank(delta+[a])==rank(delta)
+  def pass_test(I,x,y):
+    def enc(f):
+      return sum(f(p,i)<<(p*size+i) for p in I for i in range(size))
+    delta = [enc(lambda p,i:(i==j)^(act(p,i)==j)) for j in range(size)]
+    a = enc(lambda p,i:(x and (i^(1<<p))>=size)^(y and p==0))
+    return rank(delta+[a])==rank(delta)
 
-    I = set(range(d))
-    pairs = list(product(range(2),repeat=2))
-    ok = [t for t in pairs if pass_test(I,*t)]
-    partial = sum(pass_test(I-{i},*t) for i in I for t in pairs)
-    assert len(ok)==2 and partial==4*d
-    print(d,size,ok,partial)
+  I = set(range(d))
+  pairs = list(product(range(2),repeat=2))
+  ok = [t for t in pairs if pass_test(I,*t)]
+  partial = sum(pass_test(I-{i},*t) for i in I for t in pairs)
+  assert len(ok)==2 and partial==4*d
+  print(d,size,ok,partial)
 ```
 
 ```text
@@ -5596,50 +5611,50 @@ $`u=0`$ で固定する。二つの指定値で両方失敗した組には、全
 
 ```python
 def rem(a,b):
-    while a and a.bit_length()>=b.bit_length():
-        a ^= b<<(a.bit_length()-b.bit_length())
-    return a
+  while a and a.bit_length()>=b.bit_length():
+    a ^= b<<(a.bit_length()-b.bit_length())
+  return a
 
 def unit(a,b):
-    while b:
-        a,b=b,rem(a,b)
-    return a==1
+  while b:
+    a,b=b,rem(a,b)
+  return a==1
 
 def mul(a,b):
-    c=0
-    while b:
-        if b&1:
-            c ^= a
-        b >>= 1
-        a <<= 1
-    return c
+  c=0
+  while b:
+    if b&1:
+      c ^= a
+    b >>= 1
+    a <<= 1
+  return c
 
 def Q(v):
-    return mul(v,v)^v^1
+  return mul(v,v)^v^1
 def H(x,v):
-    return 1^mul(Q(x)^1,Q(v))
+  return 1^mul(Q(x)^1,Q(v))
 
 for d in range(1,8):
-    m=1<<d
-    B=list(range(m))
-    need=0
-    for h in range(m,2*m):
-        U={u for u in B if unit(u,h)}
-        for a in B:
-            def direct(v):
-                return rem(H(a,v),h) in U
-            if not direct(0) and not direct(a):
-                need+=1
-                assert any(direct(v) for v in B)
-    print(d,m*m,need)
+  m=1<<d
+  B=list(range(m))
+  need=0
+  for h in range(m,2*m):
+    U={u for u in B if unit(u,h)}
+    for a in B:
+      def direct(v):
+        return rem(H(a,v),h) in U
+      if not direct(0) and not direct(a):
+        need+=1
+        assert any(direct(v) for v in B)
+  print(d,m*m,need)
 degrees=[]
 for k in range(1,10):
-    x=2
-    z=x
-    for _ in range(k):
-        z=mul(z,z)
-    assert z==(1<<(1<<k))
-    degrees.append(z.bit_length()-1)
+  x=2
+  z=x
+  for _ in range(k):
+    z=mul(z,z)
+  assert z==(1<<(1<<k))
+  degrees.append(z.bit_length()-1)
 print(degrees)
 ```
 
@@ -5843,66 +5858,66 @@ from collections import defaultdict
 from itertools import product
 
 def run(n):
-    H = "0123456789"[:n+1]
-    A,B = "XaZ"+H,"MDRY"
-    PA = {x+"a"*k+z for x in ("","X") for k in range(n+1)
-          for z in [""]+list(H)} | {"Z"*r for r in range(1,n+3)}
-    PB = {x+"D"*k+z for x in ("","M") for k in range(n+1)
-          for z in ("","R")} | {"Y"}
-    good = {u+v for u,v in product(PB,PA)}
-    R = {"XM":"X0","aM":"MD",H[-1]+"R":"MR"}
-    for i in range(n):
-        R[H[i]+"D"]="a"+H[i+1]
-    steps = defaultdict(set)
-    for x,y in R.items():
-        steps[x].add(y)
-        steps[y].add(x)
-    def dead(w):
-        return ((set(w)<=set(A) and w not in PA) or
-                (set(w)<=set(B) and w not in PB) or
-                (len(w)==2 and w[0] in A and w[1] in B and w not in R) or
-                w=="Y"+"Z"*(n+2) or
-                (len(w)>n+3 and "XM"+"D"*n+"R" in w))
-    live = {""}
-    allA = {""}
-    result = []
-    for j in range(1,2*n+6):
-        candidates = {u+c for u in live for c in A+B if (u+c)[1:] in live}
-        buf = set()
-        delta = 0
-        total = 0
-        while candidates:
-            w = candidates.pop()
-            comp = {w}
-            Q = [w]
-            kill = False
-            while Q:
-                u = Q.pop()
-                kill |= dead(u)
-                for i in range(j-1):
-                    for r in steps[u[i:i+2]]:
-                        v = u[:i]+r+u[i+2:]
-                        if v in candidates:
-                            candidates.remove(v)
-                            comp.add(v)
-                            Q.append(v)
-                        elif v not in comp:
-                            kill = True
-            if not kill:
-                total += 1
-                delta += not bool(comp&good)
-                buf |= comp
-                if comp&PA:
-                    assert all(t[:-1] in allA for t in comp)
-                    allA |= comp
-        assert total==sum(len(w)==j for w in good)
-        if delta:
-            result.append((j+1,delta))
-        live = buf
-    assert not live and result==[(n+4,1)]
-    return len(good),result
+  H = "0123456789"[:n+1]
+  A,B = "XaZ"+H,"MDRY"
+  PA = {x+"a"*k+z for x in ("","X") for k in range(n+1)
+      for z in [""]+list(H)} | {"Z"*r for r in range(1,n+3)}
+  PB = {x+"D"*k+z for x in ("","M") for k in range(n+1)
+      for z in ("","R")} | {"Y"}
+  good = {u+v for u,v in product(PB,PA)}
+  R = {"XM":"X0","aM":"MD",H[-1]+"R":"MR"}
+  for i in range(n):
+    R[H[i]+"D"]="a"+H[i+1]
+  steps = defaultdict(set)
+  for x,y in R.items():
+    steps[x].add(y)
+    steps[y].add(x)
+  def dead(w):
+    return ((set(w)<=set(A) and w not in PA) or
+        (set(w)<=set(B) and w not in PB) or
+        (len(w)==2 and w[0] in A and w[1] in B and w not in R) or
+        w=="Y"+"Z"*(n+2) or
+        (len(w)>n+3 and "XM"+"D"*n+"R" in w))
+  live = {""}
+  allA = {""}
+  result = []
+  for j in range(1,2*n+6):
+    candidates = {u+c for u in live for c in A+B if (u+c)[1:] in live}
+    buf = set()
+    delta = 0
+    total = 0
+    while candidates:
+      w = candidates.pop()
+      comp = {w}
+      Q = [w]
+      kill = False
+      while Q:
+        u = Q.pop()
+        kill |= dead(u)
+        for i in range(j-1):
+          for r in steps[u[i:i+2]]:
+            v = u[:i]+r+u[i+2:]
+            if v in candidates:
+              candidates.remove(v)
+              comp.add(v)
+              Q.append(v)
+            elif v not in comp:
+              kill = True
+      if not kill:
+        total += 1
+        delta += not bool(comp&good)
+        buf |= comp
+        if comp&PA:
+          assert all(t[:-1] in allA for t in comp)
+          allA |= comp
+    assert total==sum(len(w)==j for w in good)
+    if delta:
+      result.append((j+1,delta))
+    live = buf
+  assert not live and result==[(n+4,1)]
+  return len(good),result
 for n in range(8):
-    print(n,*run(n))
+  print(n,*run(n))
 ```
 
 ```text
@@ -6020,94 +6035,94 @@ from functools import lru_cache
 from itertools import combinations_with_replacement
 
 def members(P):
-    for k,w in enumerate(P.to_bytes((P.bit_length()+7)//8, 'little')):
-        while w:
-            b=w&-w
-            yield 8*k+b.bit_length()-1
-            w^=b
+  for k,w in enumerate(P.to_bytes((P.bit_length()+7)//8, 'little')):
+    while w:
+      b=w&-w
+      yield 8*k+b.bit_length()-1
+      w^=b
 
 def sub(L,k):
-    if k==1:
-        for a in L:
-            yield (a,)
-        return
+  if k==1:
     for a in L:
-        M={b for b in L if b>a and b^a>b and b^a in L}
-        if len(M)+1>=1<<(k-1):
-            for g in sub(M,k-1):
-                yield (a,)+g
+      yield (a,)
+    return
+  for a in L:
+    M={b for b in L if b>a and b^a>b and b^a in L}
+    if len(M)+1>=1<<(k-1):
+      for g in sub(M,k-1):
+        yield (a,)+g
 
 def check(n):
-    ij=list(combinations_with_replacement(range(1,n),2))+[(0,j) for j in range(n)]
-    N=1<<len(ij)
-    allbits=(1<<N)-1
-    low=[allbits//((1<<(1<<i))+1) for i in range(len(ij))]
-    def shift(M,a):
-        while a:
-            b=a&-a
-            W=low[b.bit_length()-1]
-            M=((M&W)<<b)|((M>>b)&W)
-            a^=b
-        return M
-    @lru_cache(None)
-    def det(P):
-        if not P:
-            return allbits
-        u,*v=P
-        d=(allbits^low[ij.index((u,u))])&det(tuple(v))
-        for w in v:
-            d^=(allbits^low[ij.index((u,w))])&det(tuple(x for x in v if x!=w))
-        return d
-    D=det(tuple(range(n)))
-    I=sum(1<<i for i,(a,b) in enumerate(ij) if a==b)
-    def trans(v):
-        # congruence by I+vv^t, in chunks of seven input bits
-        row=[(1<<i)^(v if v>>i&1 else 0) for i in range(n)]
-        R=[]
-        for a,b in ij:
-            R.append(sum(1<<j for j,(c,d) in enumerate(ij)
-                         if (row[c]>>a&row[d]>>b&1)^
-                            ((a!=b) and (row[c]>>b&row[d]>>a&1))))
-        T=[]
-        for i in range(0,len(R),7):
-            t=[0]
-            for w in R[i:i+7]:
-                t.extend([y^w for y in t])
-            T.append(t)
-        return lambda x:T[0][x&127]^T[1][(x>>7)&127]^T[2][x>>14]
-    gens=[trans(3<<i) for i in range(n-1)]+[trans(15)]
-    if n==6:gens.append(trans(63))
-    assert all(g(I)==I for g in gens)
-    P=set(members(D&shift(D,I)))
-    total=len(P)
+  ij=list(combinations_with_replacement(range(1,n),2))+[(0,j) for j in range(n)]
+  N=1<<len(ij)
+  allbits=(1<<N)-1
+  low=[allbits//((1<<(1<<i))+1) for i in range(len(ij))]
+  def shift(M,a):
+    while a:
+      b=a&-a
+      W=low[b.bit_length()-1]
+      M=((M&W)<<b)|((M>>b)&W)
+      a^=b
+    return M
+  @lru_cache(None)
+  def det(P):
+    if not P:
+      return allbits
+    u,*v=P
+    d=(allbits^low[ij.index((u,u))])&det(tuple(v))
+    for w in v:
+      d^=(allbits^low[ij.index((u,w))])&det(tuple(x for x in v if x!=w))
+    return d
+  D=det(tuple(range(n)))
+  I=sum(1<<i for i,(a,b) in enumerate(ij) if a==b)
+  def trans(v):
+    # congruence by I+vv^t, in chunks of seven input bits
+    row=[(1<<i)^(v if v>>i&1 else 0) for i in range(n)]
     R=[]
-    while P:
-        a=min(P)
-        R.append(a)
-        Q=[a]
-        P.remove(a)
-        for x in Q:
-            for g in gens:
-                y=g(x)
-                if y in P:
-                    P.remove(y)
-                    Q.append(y)
-    cnt=[0]*4
-    for a in R:
-        T=shift(D,I)&shift(D&shift(D,I),a)
-        M=T if n==5 else T&((1<<32768)-1)
-        for K in sub(set(members(M))- {0},4):
-            cnt[0]+=1
-            Y=T
-            for v in K:
-                Y=Y&shift(Y,v)&low[v.bit_length()-1]
-            k=Y.bit_count()
-            cnt[1]=max(cnt[1],k)
-            h=n*n//4-5
-            if k>=1<<h:
-                cnt[2]+=1
-                cnt[3]+=int(any(sub(set(members(Y))-{0},h)))
-    print(n,D.bit_count(),total,len(R),cnt)
+    for a,b in ij:
+      R.append(sum(1<<j for j,(c,d) in enumerate(ij)
+             if (row[c]>>a&row[d]>>b&1)^
+              ((a!=b) and (row[c]>>b&row[d]>>a&1))))
+    T=[]
+    for i in range(0,len(R),7):
+      t=[0]
+      for w in R[i:i+7]:
+        t.extend([y^w for y in t])
+      T.append(t)
+    return lambda x:T[0][x&127]^T[1][(x>>7)&127]^T[2][x>>14]
+  gens=[trans(3<<i) for i in range(n-1)]+[trans(15)]
+  if n==6:gens.append(trans(63))
+  assert all(g(I)==I for g in gens)
+  P=set(members(D&shift(D,I)))
+  total=len(P)
+  R=[]
+  while P:
+    a=min(P)
+    R.append(a)
+    Q=[a]
+    P.remove(a)
+    for x in Q:
+      for g in gens:
+        y=g(x)
+        if y in P:
+          P.remove(y)
+          Q.append(y)
+  cnt=[0]*4
+  for a in R:
+    T=shift(D,I)&shift(D&shift(D,I),a)
+    M=T if n==5 else T&((1<<32768)-1)
+    for K in sub(set(members(M))- {0},4):
+      cnt[0]+=1
+      Y=T
+      for v in K:
+        Y=Y&shift(Y,v)&low[v.bit_length()-1]
+      k=Y.bit_count()
+      cnt[1]=max(cnt[1],k)
+      h=n*n//4-5
+      if k>=1<<h:
+        cnt[2]+=1
+        cnt[3]+=int(any(sub(set(members(Y))-{0},h)))
+  print(n,D.bit_count(),total,len(R),cnt)
 
 check(5)
 check(6)
@@ -6286,50 +6301,50 @@ one=(1,0,0)
 tab=((1,2,3,4),(2,-1,4,-3),(3,-4,-1,2),(4,3,-2,-1))
 def norm(q,r,s):return (abs(q),(r+4*(q<0))%8,s)
 def mul(x,y):
-    u,i,j=x
-    v,k,l=y
-    return norm(tab[u-1][v-1], i+(-1)**j*k, j^l)
+  u,i,j=x
+  v,k,l=y
+  return norm(tab[u-1][v-1], i+(-1)**j*k, j^l)
 def act(g,x):
-    u,i,j=x
-    t=parity(g)
-    if u!=1:
-        # the partition 0|u-1 and its other pair
-        v=next(v for v in range(1,4)
-               if (0 in (g[0],g[u-1]))==(v in (g[0],g[u-1])))
-        u=(-1)**t*(v+1)
-    return norm(u,(-1)**t*i,j)
+  u,i,j=x
+  t=parity(g)
+  if u!=1:
+    # the partition 0|u-1 and its other pair
+    v=next(v for v in range(1,4)
+         if (0 in (g[0],g[u-1]))==(v in (g[0],g[u-1])))
+    u=(-1)**t*(v+1)
+  return norm(u,(-1)**t*i,j)
 
 assert all(act(g,mul(x,y))==mul(act(g,x),act(g,y))
-           for g,x,y in product(H,K,K))
+       for g,x,y in product(H,K,K))
 assert all(act(m(g,h),x)==act(g,act(h,x))
-           for g,h,x in product(H,H,K))
+       for g,h,x in product(H,H,K))
 def section(init):
-    f={e:one}
-    todo=[e]
-    for g in todo:
-        for h,v in init.items():
-            k=m(g,h)
-            w=mul(f[g],act(g,v))
-            if k in f and f[k]!=w:return None
-            if k not in f:
-                f[k]=w
-                todo.append(k)
-    return f
+  f={e:one}
+  todo=[e]
+  for g in todo:
+    for h,v in init.items():
+      k=m(g,h)
+      w=mul(f[g],act(g,v))
+      if k in f and f[k]!=w:return None
+      if k not in f:
+        f[k]=w
+        todo.append(k)
+  return f
 P=section({a:one,d:one}).keys()
 cross={g:[(p,q) for p in P if (q:=m(g,m(p,inv(g)))) in P] for g in H}
 out=Counter()
 for u,v in product(K,K):
-    s=section({a:u,d:v})
-    if s is None: continue
-    ok=all(any(all(mul(x,act(g,s[p]))==mul(s[q],act(q,x))
-                   for p,q in cross[g]) for x in K) for g in H)
-    count=0
-    for w in K:
-        f=section({a:s[a],b:w,c:s[c]})
-        if f and all(f[p]==s[p] for p in P):
-            count+=1
-    out[ok,count]+=1
-    assert ok==bool(count)
+  s=section({a:u,d:v})
+  if s is None: continue
+  ok=all(any(all(mul(x,act(g,s[p]))==mul(s[q],act(q,x))
+           for p,q in cross[g]) for x in K) for g in H)
+  count=0
+  for w in K:
+    f=section({a:s[a],b:w,c:s[c]})
+    if f and all(f[p]==s[p] for p in P):
+      count+=1
+  out[ok,count]+=1
+  assert ok==bool(count)
 print(len(K),len(H),len(P),sum(out.values()),sorted(out.items()))
 ```
 
@@ -6551,9 +6566,9 @@ def mul(a,b):return tab[abs(a)-1][abs(b)-1]*((-1)**((a<0)+(b<0)))
 def act(g,x):return g[abs(x)-1]*(-1)**(x<0)
 def m(g,h):return tuple(act(g,x) for x in h)
 def forget(g):
-    r=list(map(abs,g))
-    s=(-1)**sum(x>y for x,y in combinations(r,2))
-    return (1,)+tuple(s*x for x in r[1:])
+  r=list(map(abs,g))
+  s=(-1)**sum(x>y for x,y in combinations(r,2))
+  return (1,)+tuple(s*x for x in r[1:])
 H=[(1,x,y,mul(x,y)) for x,y in product(K,K) if abs(x)!=1 and abs(y) not in (1,abs(x))]
 e=(1,2,3,4)
 P=[g for g in H if abs(g[3])==4]
@@ -6561,27 +6576,27 @@ r=(1,3,4,2)
 assert len({m(p,m(r,q)) for p,q in product(P,P)}|set(P))==len(H)
 
 def test(univ,K,prod,action):
-    C=[x for x in K if all(action(p,x)==x for p in P)]
-    ok=set()
-    for y in K:
-        s={p:1 for p in P}
-        for p,q in product(P,P):
-            s[m(p,m(r,q))]=action(p,y)
-        if all(s[m(g,h)]==prod(s[g],action(g,s[h]))
-               for g,h in product(H,H)):
-            ok.add(s[r])
-    orbits=set()
-    for y in ok:
-        orbits.add(tuple(sorted(prod(prod(x,y),action(r,next(t for t in K if prod(x,t)==1)))
-                                for x in C)))
-    print(univ,sorted(ok),len(C),len(orbits),len(C)*len(orbits)//len(ok))
-    return ok
+  C=[x for x in K if all(action(p,x)==x for p in P)]
+  ok=set()
+  for y in K:
+    s={p:1 for p in P}
+    for p,q in product(P,P):
+      s[m(p,m(r,q))]=action(p,y)
+    if all(s[m(g,h)]==prod(s[g],action(g,s[h]))
+         for g,h in product(H,H)):
+      ok.add(s[r])
+  orbits=set()
+  for y in ok:
+    orbits.add(tuple(sorted(prod(prod(x,y),action(r,next(t for t in K if prod(x,t)==1)))
+                for x in C)))
+  print(univ,sorted(ok),len(C),len(orbits),len(C)*len(orbits)//len(ok))
+  return ok
 
 y0=test('outer',K,mul,lambda g,x:act(forget(g),x))
 y1=test('all',K,mul,act)
 Y=test('quotient',(1,2,3,4),lambda x,y:abs(mul(x,y)),lambda g,x:abs(act(g,x)))
 for y in (y0,y1):
-    print(sorted(sum(abs(x)==b for x in y) for b in Y))
+  print(sorted(sum(abs(x)==b for x in y) for b in Y))
 ```
 
 ```text
@@ -6750,29 +6765,29 @@ $`d=0`$ では $`z=0`$ のみ、$`d=1`$ では全て延びる。いずれも延�
 from itertools import product
 K=list(product(range(3),repeat=3))
 def mul(a,b):
-    x,y,z=a
-    u,v,w=b
-    return ((x+u)%3,(y+v)%3,(z+w+x*v)%3)
+  x,y,z=a
+  u,v,w=b
+  return ((x+u)%3,(y+v)%3,(z+w+x*v)%3)
 def pw(a,n):
-    z=(0,0,0,0,0)
-    for i in range(n):z=op(z,a)
-    return z
+  z=(0,0,0,0,0)
+  for i in range(n):z=op(z,a)
+  return z
 for d in (0,1):
-    # first two coordinates i,j mean r^i s^j
-    def op(a,b):
-        i,j,*x=a
-        l,k,u,v,w=b
-        s=(-1)**j
-        return ((i+s*l)%3,j^k)+mul(x,(s*u%3,s*v%3,(w+d*i*s*v)%3))
-    for z in range(3):
-        a=(1,0,0,0,z)
-        inv=pw(a,2)
-        Q=[(0,1)+w for w in K if op((0,1)+w,a)==op(inv,(0,1)+w)]
-        X={b for b in Q if pw(b,2)==pw(b,0)}
-        C=[(0,0)+w for w in K if op((0,0)+w,a)==op(a,(0,0)+w)]
-        orbits={frozenset(op(op(c,b),pw(c,2)) for c in C) for b in X}
-        assert pw(a,3)==pw(a,0)
-        print(d,z,len(Q),len(X),len(orbits),len(C))
+  # first two coordinates i,j mean r^i s^j
+  def op(a,b):
+    i,j,*x=a
+    l,k,u,v,w=b
+    s=(-1)**j
+    return ((i+s*l)%3,j^k)+mul(x,(s*u%3,s*v%3,(w+d*i*s*v)%3))
+  for z in range(3):
+    a=(1,0,0,0,z)
+    inv=pw(a,2)
+    Q=[(0,1)+w for w in K if op((0,1)+w,a)==op(inv,(0,1)+w)]
+    X={b for b in Q if pw(b,2)==pw(b,0)}
+    C=[(0,0)+w for w in K if op((0,0)+w,a)==op(a,(0,0)+w)]
+    orbits={frozenset(op(op(c,b),pw(c,2)) for c in C) for b in X}
+    assert pw(a,3)==pw(a,0)
+    print(d,z,len(Q),len(X),len(orbits),len(C))
 ```
 
 ```text
@@ -6906,53 +6921,53 @@ from itertools import product
 Q=(1,2,3,4,-1,-2,-3,-4)
 tab=((1,2,3,4),(2,-1,4,-3),(3,-4,-1,2),(4,3,-2,-1))
 def mul(a,b):
-    return tab[abs(a)-1][abs(b)-1]*((-1)**((a<0)+(b<0)))
+  return tab[abs(a)-1][abs(b)-1]*((-1)**((a<0)+(b<0)))
 def inv(a):return a if abs(a)==1 else -a
 def act(f,a):return f[abs(a)-1]*(-1)**(a<0)
 def r(a):return act((1,3,4,2),a)
 def s(a):return act((1,-3,-2,-4),a)
 def act3(g,x):
-    a,b=g
-    if b:x=s(x)
-    for _ in range(a):x=r(x)
-    return x
+  a,b=g
+  if b:x=s(x)
+  for _ in range(a):x=r(x)
+  return x
 def pm(g,h):
-    a,b=g
-    c,d=h
-    return ((a+(-1)**b*c)%3,b^d)
+  a,b=g
+  c,d=h
+  return ((a+(-1)**b*c)%3,b^d)
 H=list(product(range(3),range(2)))
 def t(g,e,x):
-    m=4 if e else 1
-    return (-1)**(g[1]*e)*mul(m,mul(x,act3(g,inv(m))))
+  m=4 if e else 1
+  return (-1)**(g[1]*e)*mul(m,mul(x,act3(g,inv(m))))
 assert all(t(g,a,t(g,b,x))==t(g,a^b,x) for g in H for x in Q for a,b in product((0,1),repeat=2))
 assert all(t(pm(g,h),1,mul(x,act3(g,y)))==
-           mul(t(g,1,x),act3(g,t(h,1,y)))
-           for g,h in product(H,H) for x,y in product(Q,Q))
+       mul(t(g,1,x),act3(g,t(h,1,y)))
+       for g,h in product(H,H) for x,y in product(Q,Q))
 for g in H:
-    if g[0]==0:assert t(g,1,1)==1
+  if g[0]==0:assert t(g,1,1)==1
 Z=[x for x in Q if mul(mul(x,r(x)),r(r(x)))==1 and
-    s(x)==inv(r(r(x)))]
+  s(x)==inv(r(r(x)))]
 print('one coordinate',Z)
 def ev(a,v):return (a&v).bit_count()%2
 for n in (1,2,3):
-    keys=range(1,1<<n)
-    lifts=[X for X in product(Z,repeat=len(keys)) if
-           any(all((abs(x)!=1)==bool(ev(a,v)) for v,x in zip(keys,X))
-               for a in range(1<<n))]
-    assert set(lifts)=={tuple(t((1,0),ev(a,v),1) for v in keys)
-                       for a in range(1<<n)}
-    print(n,len(Z)**len(keys),len(lifts),2**len(keys))
+  keys=range(1,1<<n)
+  lifts=[X for X in product(Z,repeat=len(keys)) if
+       any(all((abs(x)!=1)==bool(ev(a,v)) for v,x in zip(keys,X))
+         for a in range(1<<n))]
+  assert set(lifts)=={tuple(t((1,0),ev(a,v),1) for v in keys)
+             for a in range(1<<n)}
+  print(n,len(Z)**len(keys),len(lifts),2**len(keys))
 # all affine maps from three dimensions to two
 cnt=0
 for u,v in product(range(8),repeat=2):
-    for b in range(4):
-        for x in range(8):
-            y=(ev(x,u)+2*ev(x,v))^b
-            for w in (1,2,3):
-                pull=(u if w&1 else 0)^(v if w&2 else 0)
-                z=t((1,0),ev(x,pull),1)
-                assert t((1,0),ev(b,w),z)==t((1,0),ev(y,w),1)
-                cnt+=1
+  for b in range(4):
+    for x in range(8):
+      y=(ev(x,u)+2*ev(x,v))^b
+      for w in (1,2,3):
+        pull=(u if w&1 else 0)^(v if w&2 else 0)
+        z=t((1,0),ev(x,pull),1)
+        assert t((1,0),ev(b,w),z)==t((1,0),ev(y,w),1)
+        cnt+=1
 print('entries',cnt)
 ```
 
@@ -7223,83 +7238,83 @@ $`\ker\delta`$ は $`b(H)`$ を固定するから (127) の核に入り、逆は
 ```python
 from itertools import combinations,product
 def rank(M):
-    R={}
-    for x in M:
-        while x:
-            b=x.bit_length()
-            if b in R:x^=R[b]
-            else:R[b]=x;break
-    return len(R)
+  R={}
+  for x in M:
+    while x:
+      b=x.bit_length()
+      if b in R:x^=R[b]
+      else:R[b]=x;break
+  return len(R)
 def faceposet(tri):
-    I=sorted({''.join(x) for t in tri for k in (1,2,3)
-              for x in combinations(t,k)},key=lambda i:(len(i),i))
-    E=[(i,j) for i,j in product(I,I) if set(i)<set(j)]
-    T=[(i,j,k) for i,j in E for k in I if (j,k) in E]
-    return I,E,T
+  I=sorted({''.join(x) for t in tri for k in (1,2,3)
+        for x in combinations(t,k)},key=lambda i:(len(i),i))
+  E=[(i,j) for i,j in product(I,I) if set(i)<set(j)]
+  T=[(i,j,k) for i,j in E for k in I if (j,k) in E]
+  return I,E,T
 def system(E,T,h):
-    rows=[sum(2<<E.index(e) for e in combinations(t,2)) for t in T]
-    return (rank(rows),rank([r|v for r,v in zip(rows,h)]))
+  rows=[sum(2<<E.index(e) for e in combinations(t,2)) for t in T]
+  return (rank(rows),rank([r|v for r,v in zip(rows,h)]))
 
 I,E,T=faceposet(['123','124','134','234'])
 S={j:[i for i in I if i==j or (i,j) in E] for j in I}
 bits={i:[1<<h for h in range(len(S[i])-1)] for i in I}
 def interval(i,j,k):
-    return (1<<S[k].index(i))^(1<<S[k].index(j))
+  return (1<<S[k].index(i))^(1<<S[k].index(j))
 def cuts(pair):
-    a,b=sorted([x for x in range(pair.bit_length()) if pair>>x&1])
-    return (1<<b)-(1<<a)
+  a,b=sorted([x for x in range(pair.bit_length()) if pair>>x&1])
+  return (1<<b)-(1<<a)
 beta={(i,j):cuts(interval(i,j,j)) for i,j in E}
 def lift(i,j,x):
-    y=0
-    for h,a in enumerate(bits[i]):
-        if x&a:y^=cuts(interval(S[i][h],S[i][h+1],j))
-    return y
+  y=0
+  for h,a in enumerate(bits[i]):
+    if x&a:y^=cuts(interval(S[i][h],S[i][h+1],j))
+  return y
 def psi(i,j,x):
-    z=x^(x<<1)
-    return sum(1 for h,t in enumerate(S[i][:-1])
-               if z>>h&1 and (t,i,j)==T[0])%2
+  z=x^(x<<1)
+  return sum(1 for h,t in enumerate(S[i][:-1])
+         if z>>h&1 and (t,i,j)==T[0])%2
 # fixed elements in a coordinate Q8 x C2
 Q=(1,-1,2,-2,3,-3,4,-4)
 s=(1,-3,-2,-4)
 def tau(q,b):return s[abs(q)-1]*(-1)**((q<0)+b)
 C=[(q,b) for q,b in product(Q,(0,1)) if tau(q,b)==q]
 def mul(a,b):
-    M=((1,2,3,4),(2,-1,4,-3),(3,-4,-1,2),(4,3,-2,-1))
-    return M[abs(a)-1][abs(b)-1]*(-1)**((a<0)+(b<0))
+  M=((1,2,3,4),(2,-1,4,-3),(3,-4,-1,2),(4,3,-2,-1))
+  return M[abs(a)-1][abs(b)-1]*(-1)**((a<0)+(b<0))
 print(C,[mul(x,x) for x,t in C])
 vals=[]
 for i,j,k in T:
-    u,v=lift(j,k,beta[i,j]),beta[j,k]
-    assert u^v==beta[i,k]
-    for h in range(len(bits[k])):
-        x=4 if u>>h&1 else 1
-        y=4 if v>>h&1 else 1
-        assert mul(y,x)==(4 if beta[i,k]>>h&1 else 1)
-    vals.append(psi(j,k,beta[i,j]))
-    for x in range(1<<len(bits[i])):
-        assert lift(j,k,lift(i,j,x))==lift(i,k,x)
-        assert psi(i,k,x)==psi(i,j,x)^psi(j,k,lift(i,j,x))
+  u,v=lift(j,k,beta[i,j]),beta[j,k]
+  assert u^v==beta[i,k]
+  for h in range(len(bits[k])):
+    x=4 if u>>h&1 else 1
+    y=4 if v>>h&1 else 1
+    assert mul(y,x)==(4 if beta[i,k]>>h&1 else 1)
+  vals.append(psi(j,k,beta[i,j]))
+  for x in range(1<<len(bits[i])):
+    assert lift(j,k,lift(i,j,x))==lift(i,k,x)
+    assert psi(i,k,x)==psi(i,j,x)^psi(j,k,lift(i,j,x))
 print(len(I),len(E),len(T),sum(vals),system(E,T,vals))
 print('deletions',sum(system(E,T[:r]+T[r+1:],vals[:r]+vals[r+1:])==(23,23)
-                        for r in range(len(T))))
+            for r in range(len(T))))
 # solve for a splitting on every basis vector at every object
 B=[(i,x) for i in I for x in bits[i]]
 rows=[]
 for i,j in E:
-    for x in bits[i]:
-        m=2<<B.index((i,x))
-        for y in bits[j]:
-            if lift(i,j,x)&y:m^=2<<B.index((j,y))
-        rows.append(m|psi(i,j,x))
+  for x in bits[i]:
+    m=2<<B.index((i,x))
+    for y in bits[j]:
+      if lift(i,j,x)&y:m^=2<<B.index((j,y))
+    rows.append(m|psi(i,j,x))
 print(len(B),len(rows),rank([x&~1 for x in rows]),rank(rows))
 
 I,E,T=faceposet(['123','124','135','146','156','236','245','256','345','346'])
 def b(i,j):return int(i[-1]+j[-1] in ('25','26','34','36','45'))
 c=[]
 for i,j,k in T:
-    assert b(i,k)==b(i,j)^b(j,k)
-    x=mul(4 if b(i,j) else 1,4 if b(j,k) else 1)
-    c.append(int(x<0))
+  assert b(i,k)==b(i,j)^b(j,k)
+  x=mul(4 if b(i,j) else 1,4 if b(j,k) else 1)
+  c.append(int(x<0))
 print(len(I),len(E),len(T),sum(c),system(E,T,c))
 ```
 
@@ -7475,46 +7490,46 @@ assert [x for x in Q if point(x)==point(4)]==[4,-4]
 # A strip of three squares, glued with a reversal
 F=[]
 for i in range(3):
-    a,b=2*i,2*i+1
-    c,d=(a+2,b+2) if i<2 else (1,0)
-    F.extend([(a,b,c),(b,d,c)])
+  a,b=2*i,2*i+1
+  c,d=(a+2,b+2) if i<2 else (1,0)
+  F.extend([(a,b,c),(b,d,c)])
 B=[0,2,4,1,3,5,0]
 def edge(i,j):return min(i,j),max(i,j)
 bd=[edge(i,j) for i,j in zip(B,B[1:])]
 I=sorted({edge(i,j) for tri in F for i,j in combinations(tri,2)}-set(bd))
 def given(i,j):
-    return int((i>=4 and j<2) or (j>=4 and i<2)) ^ (i%2) ^ (j%2)
+  return int((i>=4 and j<2) or (j>=4 and i<2)) ^ (i%2) ^ (j%2)
 assert all(given(i,j)==0 for i,j in bd)
 def count(z):
-    u={t:0 for t in bd}
-    u[bd[0]]=2*z
-    def w(i,j):
-        return u[edge(i,j)]*(1 if i<j else -1)
-    n=0
-    for t in product((0,1),repeat=len(I)):
-        for (i,j),v in zip(I,t):u[i,j]=given(i,j)+2*v
-        if all((w(a,b)+w(b,c)+w(c,a))%4==0 for a,b,c in F):n+=1
-    return n
+  u={t:0 for t in bd}
+  u[bd[0]]=2*z
+  def w(i,j):
+    return u[edge(i,j)]*(1 if i<j else -1)
+  n=0
+  for t in product((0,1),repeat=len(I)):
+    for (i,j),v in zip(I,t):u[i,j]=given(i,j)+2*v
+    if all((w(a,b)+w(b,c)+w(c,a))%4==0 for a,b,c in F):n+=1
+  return n
 lifts=[count(0),count(1)]
 print('band',len(F),len(I),lifts)
 
 for n,E in [(2,[(0,1)]),(3,[(0,1),(1,2)]),
-            (3,list(combinations(range(3),2))),(4,list(combinations(range(4),2)))]:
-    colors=sum(all(v[i]!=v[j] for i,j in E) for v in product(range(3),repeat=n))
-    orbits=set()
-    stabilizers=set()
-    raw=0
-    for x,y in product(Q,Q):
-        mult=lifts[vec(x)[0]]*(vec(x)[1]==0)*lifts[vec(y)[1]]
-        if not mult:continue
-        for v in product(Q,repeat=n):
-            if not all(comm(v[i],v[j])==comm(x,y) for i,j in E):continue
-            raw+=mult
-            O={tuple(cc(a,t) for t in (x,y)+v) for a in Q}
-            stabilizers.add(8//len(O))
-            for label in range(mult):orbits.add((min(O),label))
-    assert len(orbits)==2**(n+3)*colors
-    print(n,len(E),colors,raw,len(orbits),sorted(stabilizers))
+      (3,list(combinations(range(3),2))),(4,list(combinations(range(4),2)))]:
+  colors=sum(all(v[i]!=v[j] for i,j in E) for v in product(range(3),repeat=n))
+  orbits=set()
+  stabilizers=set()
+  raw=0
+  for x,y in product(Q,Q):
+    mult=lifts[vec(x)[0]]*(vec(x)[1]==0)*lifts[vec(y)[1]]
+    if not mult:continue
+    for v in product(Q,repeat=n):
+      if not all(comm(v[i],v[j])==comm(x,y) for i,j in E):continue
+      raw+=mult
+      O={tuple(cc(a,t) for t in (x,y)+v) for a in Q}
+      stabilizers.add(8//len(O))
+      for label in range(mult):orbits.add((min(O),label))
+  assert len(orbits)==2**(n+3)*colors
+  print(n,len(E),colors,raw,len(orbits),sorted(stabilizers))
 ```
 
 ```text
@@ -7692,13 +7707,13 @@ e=(0,0,0)
 S=(0,0,1)
 z=(0,2,0)
 def m(a,b):
-    i,r,s=a
-    j,t,u=b
-    q=T[i][j]
-    return (abs(q)-1,(r+(-1)**s*t+2*(q<0))%4,s^u)
+  i,r,s=a
+  j,t,u=b
+  q=T[i][j]
+  return (abs(q)-1,(r+(-1)**s*t+2*(q<0))%4,s^u)
 def r(a):
-    i,t,u=a
-    return ((0,2,3,1)[i],t,u)
+  i,t,u=a
+  return ((0,2,3,1)[i],t,u)
 assert all(m(m(a,b),c)==m(a,m(b,c)) for a,b,c in product(J,repeat=3))
 assert all(m(r(a),r(b))==r(m(a,b)) for a,b in product(J,repeat=2))
 K=[a for a in J if r(a)==a]
@@ -7710,25 +7725,25 @@ O=set(map(coset,J))
 N=[a for a in J if cc(a,S)==S]
 parts={frozenset(coset(m(x,a)) for a in N) for x in O}
 def flips(a):
-    return [sum(coset(m(a,x))!=x for x in B) for B in parts]
+  return [sum(coset(m(a,x))!=x for x in B) for B in parts]
 print(len(J),len(K),len(O),len(N),sorted(flips(a) for a in (e,S,z,m(z,S))))
 opts=[[a for a in J if a[0]==u and m(a,a)==e] for u in (1,2)]
 anchors=list(product(*opts))
 print(len(anchors),sorted(set(comm(x,y) for x,y in anchors)))
 for n,E in [(2,[(0,1)]),(3,[(0,1),(1,2)]),
-            (3,list(combinations(range(3),2))),(4,list(combinations(range(4),2)))]:
-    raw=0
-    orbits=set(); fixed=set()
-    for x,y in anchors:
-        for v in product(K,repeat=n):
-            if all(comm(v[i],v[j])==comm(x,y) for i,j in E):
-                raw+=1
-                reps={tuple(cc(g,t) for t in (x,y)+v) for g in K}
-                orbits.add(min(reps))
-                fixed.add(len(K)//len(reps))
-    colors=sum(all(v[i]!=v[j] for i,j in E) for v in product(range(3),repeat=n))
-    assert len(orbits)==colors*2**n
-    print(n,len(E),colors,raw,len(orbits),sorted(fixed))
+      (3,list(combinations(range(3),2))),(4,list(combinations(range(4),2)))]:
+  raw=0
+  orbits=set(); fixed=set()
+  for x,y in anchors:
+    for v in product(K,repeat=n):
+      if all(comm(v[i],v[j])==comm(x,y) for i,j in E):
+        raw+=1
+        reps={tuple(cc(g,t) for t in (x,y)+v) for g in K}
+        orbits.add(min(reps))
+        fixed.add(len(K)//len(reps))
+  colors=sum(all(v[i]!=v[j] for i,j in E) for v in product(range(3),repeat=n))
+  assert len(orbits)==colors*2**n
+  print(n,len(E),colors,raw,len(orbits),sorted(fixed))
 ```
 
 ```text
@@ -7888,41 +7903,41 @@ $`M_0/Q_0`$ は $`\mathrm{GL}_{n-1}(q)`$ またはそれと奇数位数のスカ
 ```python
 from itertools import product
 def rank(rows):
-    A={}
-    for row in rows:
-        while row:
-            j=row.bit_length()
-            if j not in A:
-                A[j]=row
-                break
-            row^=A[j]
-    return len(A)
+  A={}
+  for row in rows:
+    while row:
+      j=row.bit_length()
+      if j not in A:
+        A[j]=row
+        break
+      row^=A[j]
+  return len(A)
 def m(A,B):return tuple(B[x] for x in A)
 def subgroup(gens):
-    e=tuple(range(len(gens[0])))
-    queue=[e]
-    X={e}
-    for g in queue:
-        for h in gens:
-            t=m(g,h)
-            if t not in X: X.add(t);queue.append(t)
-    return X
+  e=tuple(range(len(gens[0])))
+  queue=[e]
+  X={e}
+  for g in queue:
+    for h in gens:
+      t=m(g,h)
+      if t not in X: X.add(t);queue.append(t)
+  return X
 # Cayley graph presentation: a potential y(g) with y(gh)-y(g)=b(h)
 def h1(G,gens):
-    pos={g:i for i,g in enumerate(G)}
-    rows=[]
-    for g,h in product(G,range(len(gens))):
-        rows.append((1<<pos[g])^(1<<pos[m(g,gens[h])])^(1<<(len(G)+h)))
-    return len(G)+len(gens)-rank(rows)-1
+  pos={g:i for i,g in enumerate(G)}
+  rows=[]
+  for g,h in product(G,range(len(gens))):
+    rows.append((1<<pos[g])^(1<<pos[m(g,gens[h])])^(1<<(len(G)+h)))
+  return len(G)+len(gens)-rank(rows)-1
 for n in (3,4):
-    tr={(i,j):tuple(v^((v>>j&1)<<i) for v in range(1<<n))
-        for i,j in product(range(n),repeat=2) if i!=j}
-    G=subgroup(list(tr.values()))
-    M={g for g in G if g[1]==1}
-    gens=[x for (i,j),x in tr.items() if j!=0]
-    P=subgroup([x for (i,j),x in tr.items() if i<j])
-    assert M==subgroup(gens) and P<=M
-    print(n,len(G),len(M),len(P),len(G)//len(M),h1(M,gens))
+  tr={(i,j):tuple(v^((v>>j&1)<<i) for v in range(1<<n))
+    for i,j in product(range(n),repeat=2) if i!=j}
+  G=subgroup(list(tr.values()))
+  M={g for g in G if g[1]==1}
+  gens=[x for (i,j),x in tr.items() if j!=0]
+  P=subgroup([x for (i,j),x in tr.items() if i<j])
+  assert M==subgroup(gens) and P<=M
+  print(n,len(G),len(M),len(P),len(G)//len(M),h1(M,gens))
 ```
 
 ```text
@@ -8080,44 +8095,44 @@ $`\mathbb F_2`$ 上の非退化二次形式の分類で各四元数因子は Arf
 from itertools import product
 
 for e in (0,1): # R^4=1, S^2=R^(2e), SR=R^(-1)S
-    K=list(product(range(4),range(2)))
-    def mul(x,y):
-        a,b=x
-        c,d=y
-        return ((a+(-1)**b*c+2*e*b*d)%4,b^d)
-    def commute(x,y):return mul(x,y)==mul(y,x)
-    z=(2,0)
-    pairs=list(product(K,repeat=2))
-    lifts=[(x,y) for x,y in pairs if mul(x,x)==mul(y,y)==z
-           and mul(x,y)==mul(z,mul(y,x))]
-    X=[(x,y) for x,y in pairs if commute(x,y)]
-    def orbit_count(n):
-        points=set(t+v for t in X for v in product(K,repeat=n))
-        def conjugate(g,x):
-            return next(u for u in K if mul(g,x)==mul(u,g))
-        count=0
-        while points:
-            x=next(iter(points))
-            points-={tuple(conjugate(g,t) for t in x) for g in K}
-            count+=1
-        return count
-    a,b=map(orbit_count,(0,1))
-    print(e,len(lifts),a,b,b-4*a,len(X))
-    assert b-4*a==len(X)
+  K=list(product(range(4),range(2)))
+  def mul(x,y):
+    a,b=x
+    c,d=y
+    return ((a+(-1)**b*c+2*e*b*d)%4,b^d)
+  def commute(x,y):return mul(x,y)==mul(y,x)
+  z=(2,0)
+  pairs=list(product(K,repeat=2))
+  lifts=[(x,y) for x,y in pairs if mul(x,x)==mul(y,y)==z
+       and mul(x,y)==mul(z,mul(y,x))]
+  X=[(x,y) for x,y in pairs if commute(x,y)]
+  def orbit_count(n):
+    points=set(t+v for t in X for v in product(K,repeat=n))
+    def conjugate(g,x):
+      return next(u for u in K if mul(g,x)==mul(u,g))
+    count=0
+    while points:
+      x=next(iter(points))
+      points-={tuple(conjugate(g,t) for t in x) for g in K}
+      count+=1
+    return count
+  a,b=map(orbit_count,(0,1))
+  print(e,len(lifts),a,b,b-4*a,len(X))
+  assert b-4*a==len(X)
 
 def q(v,n,minus):
-    return (sum((v>>(2*i)&3)==3 for i in range(n))
-            +minus*((v&1)^(v>>1&1)))%2
+  return (sum((v>>(2*i)&3)==3 for i in range(n))
+      +minus*((v&1)^(v>>1&1)))%2
 def embeddings(a,b,minus):
-    def go(B):
-        if len(B)==2*a:return 1
-        return sum(go(B+[u]) for u in range(4**b)
-                   if q(u,b,minus)==1 and
-                   all(q(u^v,b,minus)==(len(B)//2==i//2)
-                       for i,v in enumerate(B)))
-    return go([])
+  def go(B):
+    if len(B)==2*a:return 1
+    return sum(go(B+[u]) for u in range(4**b)
+           if q(u,b,minus)==1 and
+           all(q(u^v,b,minus)==(len(B)//2==i//2)
+             for i,v in enumerate(B)))
+  return go([])
 for a,b in product((1,2),repeat=2):
-    print(a,b,*(embeddings(a,b,s) for s in (0,1)))
+  print(a,b,*(embeddings(a,b,s) for s in (0,1)))
 ```
 
 ```text
@@ -8324,49 +8339,49 @@ from itertools import product
 
 Y=tuple(product(range(4),range(2)))
 def mul(x,y):
-    i,j=x
-    k,l=y
-    return ((i+(-1)**j*k)%4,j^l)
+  i,j=x
+  k,l=y
+  return ((i+(-1)**j*k)%4,j^l)
 def d(y):return (y[0]&1)+2*y[1]
 def dot(i,j):return bin(i&j).count('1')%2
 def ev(v):return sum(dot(i,v)<<(i-1) for i in range(1,16))
 def shift(L,b):return L[0]*(b&1)^L[1]*(b>>1)
 def idx(i,L):
-    return i^(dot(i,L[0])<<2)^(dot(i,L[1])<<3)
+  return i^(dot(i,L[0])<<2)^(dot(i,L[1])<<3)
 def push(L,w):
-    return sum(((w>>(idx(i,L)-1))&1)<<(i-1) for i in range(1,16))
+  return sum(((w>>(idx(i,L)-1))&1)<<(i-1) for i in range(1,16))
 def op(c,h):
-    L,w,y=c
-    M,v,t=h
-    return (tuple(i^j for i,j in zip(L,M)),
-            w^push(L,v)^(ev(d(y))&ev(d(t))),mul(y,t))
+  L,w,y=c
+  M,v,t=h
+  return (tuple(i^j for i,j in zip(L,M)),
+      w^push(L,v)^(ev(d(y))&ev(d(t))),mul(y,t))
 solutions=[]
 for b in range(4):
-    L,M=(1,0),(0,2)
-    good=0
-    for y,t in product(Y,repeat=2):
-        if (d(y),d(t))!=(shift(L,b),shift(M,b)):continue
-        x,h=(L,0,y),(M,0,t)
-        assert op(x,h)[:2]==op(h,x)[:2]
-        good+=op(x,h)==op(h,x)
-    solutions.append(good)
+  L,M=(1,0),(0,2)
+  good=0
+  for y,t in product(Y,repeat=2):
+    if (d(y),d(t))!=(shift(L,b),shift(M,b)):continue
+    x,h=(L,0,y),(M,0,t)
+    assert op(x,h)[:2]==op(h,x)[:2]
+    good+=op(x,h)==op(h,x)
+  solutions.append(good)
 print(solutions)
 # all functions on 3 bits from independent surface handles
 B=range(8)
 A={sum((dot(i,b)^c)<<b for b in B) for i,c in product(B,range(2))}
 U={0}
 for n in range(3):
-    U|={u^(x&y) for u in U for x,y in product(A,repeat=2)}
-    print(n+1,len(U),sum(bin(u).count('1')%2 for u in U))
+  U|={u^(x&y) for u in U for x,y in product(A,repeat=2)}
+  print(n+1,len(U),sum(bin(u).count('1')%2 for u in U))
 # direct lifts of the paired choices in the graph gadget
 def valid(x):
-    a,b,c=x
-    return c==1^a^b and not (a*b+b*c+c*a)
+  a,b,c=x
+  return c==1^a^b and not (a*b+b*c+c*a)
 colors=[x for x in product(range(2),repeat=3) if valid(x)]
 for n in (2,3,4):
-    print(n,sum(all(not (c[i][l]*c[j][l])
-                    for i in range(n) for j in range(i) for l in range(3))
-                for c in product(colors,repeat=n)))
+  print(n,sum(all(not (c[i][l]*c[j][l])
+          for i in range(n) for j in range(i) for l in range(3))
+        for c in product(colors,repeat=n)))
 ```
 
 ```text
@@ -8542,84 +8557,84 @@ G=list(product(range(4),range(4),range(2)))
 one=(0,0,0)
 x,y,z=(1,0,0),(0,1,0),(0,0,1)
 def mul(a,b):
-    i,j,h=a
-    u,v,w=b
-    return ((i+u)%4,(j+v)%4,(h+w+j*u)%2)
+  i,j,h=a
+  u,v,w=b
+  return ((i+u)%4,(j+v)%4,(h+w+j*u)%2)
 def rep(a,n):
-    t=one
-    for _ in range(n%4):t=mul(t,a)
-    return t
+  t=one
+  for _ in range(n%4):t=mul(t,a)
+  return t
 def sub(a,X,Y):
-    i,j,h=a
-    return mul(mul(rep(X,i),rep(Y,j)),rep(z,h))
+  i,j,h=a
+  return mul(mul(rep(X,i),rep(Y,j)),rep(z,h))
 def r(a):return sub(a,y,mul(rep(y,-1),rep(x,-1)))
 def s(a):return sub(a,rep(y,-1),rep(x,-1))
 def m(t):return mul(rep(x,t),rep(y,-t))
 for a,b in product(G,repeat=2):
-    assert r(r(r(a)))==s(s(a))==a and s(r(s(a)))==r(r(a))
-    for h in (r,s):
-        assert h(mul(a,b))==mul(h(a),h(b))
+  assert r(r(r(a)))==s(s(a))==a and s(r(s(a)))==r(r(a))
+  for h in (r,s):
+    assert h(mul(a,b))==mul(h(a),h(b))
 def reflects(a,d):return mul(s(a),rep(z,d))
 def cut(a): # kernel coordinate of lift of r
-    return (mul(a,mul(r(a),r(r(a))))==one and
-            s(a)==rep(r(r(a)),-1))
+  return (mul(a,mul(r(a),r(r(a))))==one and
+      s(a)==rep(r(r(a)),-1))
 def conjugate_r(a):return mul(a,r(rep(a,-1)))
 X=[a for a in G if cut(a)]
 assert set(X)=={conjugate_r(m(i)) for i in range(4)}
 C=[[a for a in G if reflects(a,d)==a] for d in range(2)]
 print(len(G),len(X),list(map(len,C)))
 for d in range(2):
-    assert set(C[d])=={mul(m(t),rep(z,h))
-                       for t,h in product(range(4),range(2)) if t%2==d}
+  assert set(C[d])=={mul(m(t),rep(z,h))
+             for t,h in product(range(4),range(2)) if t%2==d}
 # three quotients; D8 elements (rotation, reflection)
 def D(a,b):
-    i,j=a
-    u,v=b
-    return ((i+(-1)**j*u)%4,j^v)
+  i,j=a
+  u,v=b
+  return ((i+(-1)**j*u)%4,j^v)
 def di(a,X,Y):
-    i,j,h=a
-    t=(2*h,0)
-    for q in [X]*i+[Y]*j:t=D(t,q)
-    return t
+  i,j,h=a
+  t=(2*h,0)
+  for q in [X]*i+[Y]*j:t=D(t,q)
+  return t
 S,T,R=(0,1),(1,1),(1,0)
 L=[(S,T),(R,S),(S,R)]
 rho={u:tuple(di(u,*l) for l in L) for u in G}
 for a,b in product(G,repeat=2):
-    assert rho[mul(a,b)]==tuple(map(D,rho[a],rho[b]))
+  assert rho[mul(a,b)]==tuple(map(D,rho[a],rho[b]))
 N=[frozenset(a for a in G if rho[a][i]==(0,0)) for i in range(3)]
 for h in (r,s):
-    assert {frozenset(h(a) for a in l) for l in N}==set(N)
+  assert {frozenset(h(a) for a in l) for l in N}==set(N)
 print(len(set(rho.values())),list(map(len,N)))
 # signs of a commutator on the two blocks, after imposing the flip
 Y=list(product(range(4),range(2)))
 def bits(a):
-    i,j=a
-    return ((i+j)%2,i%2)
+  i,j=a
+  return ((i+j)%2,i%2)
 def comp(u,v):
-    a,b=u
-    c,d=v
-    return (tuple(map(mul,a,c)),D(b,d))
+  a,b=u
+  c,d=v
+  return (tuple(map(mul,a,c)),D(b,d))
 def comparisons(i,j):
-    for h in Y:
-        if bits(h)==(i%2,j%2):
-            for w in product((0,1),repeat=4):
-                yield tuple(mul(m(t),rep(z,h0))
-                            for t,h0 in zip((i,-i,j,-j),w)),h
+  for h in Y:
+    if bits(h)==(i%2,j%2):
+      for w in product((0,1),repeat=4):
+        yield tuple(mul(m(t),rep(z,h0))
+              for t,h0 in zip((i,-i,j,-j),w)),h
 def flip(u,i):
-    a,b=u
-    a=list(a)
-    a[i],a[i+1]=a[i+1],a[i]
-    return (tuple(a),b)
+  a,b=u
+  a=list(a)
+  a[i],a[i+1]=a[i+1],a[i]
+  return (tuple(a),b)
 def count(i,j):
-    return sum(comp(u,flip(v,0))==comp(v,flip(u,2))
-               for u,v in product(comparisons(i,0),comparisons(0,j)))
+  return sum(comp(u,flip(v,0))==comp(v,flip(u,2))
+         for u,v in product(comparisons(i,0),comparisons(0,j)))
 print([count(i,j) for i,j in product(range(2),repeat=2)])
 for n in range(4):
-    m0=2**n
-    A=range(m0)
-    inv=[a for a in range(0,1<<m0,2) if all(
-        len({((a>>i)^(a>>(i^j)))&1 for i in A})==1 for j in A)]
-    print(n,len(inv),len({tuple((a>>(1<<j))&1 for j in range(n)) for a in inv}))
+  m0=2**n
+  A=range(m0)
+  inv=[a for a in range(0,1<<m0,2) if all(
+    len({((a>>i)^(a>>(i^j)))&1 for i in A})==1 for j in A)]
+  print(n,len(inv),len({tuple((a>>(1<<j))&1 for j in range(n)) for a in inv}))
 ```
 
 ```text
@@ -8764,36 +8779,36 @@ P=range(4)
 triples=list(product(P,repeat=3))
 def beta(x,y):return (x&1)*(y>>1)
 def delta(t,x,y):
-    def v(z):return 0 if not z else (t>>(z-1))&1
-    return v(x)^v(y)^v(x^y)
+  def v(z):return 0 if not z else (t>>(z-1))&1
+  return v(x)^v(y)^v(x^y)
 def solve(table,X):
-    q=lambda a:(table>>a)&1
-    a,b,c=X
-    for i,j,k,t in product(range(2),range(2),range(2),range(8)):
-        coefficient=q(a^b^c)^i*q(a)^j*q(b)^k*q(c)
-        if all(coefficient*beta(x,y)==delta(t,x,y)
-               for x,y in product(P,repeat=2)):
-            return (i,j,k,t)
-    return None
+  q=lambda a:(table>>a)&1
+  a,b,c=X
+  for i,j,k,t in product(range(2),range(2),range(2),range(8)):
+    coefficient=q(a^b^c)^i*q(a)^j*q(b)^k*q(c)
+    if all(coefficient*beta(x,y)==delta(t,x,y)
+         for x,y in product(P,repeat=2)):
+      return (i,j,k,t)
+  return None
 def check(table):
-    lifts={X:solve(table,X) for X in triples}
-    def zero(x):return not ((table>>x)&1)
-    witness=[(a,b,c) for a,b,c in triples
-             if zero(a) and zero(b) and zero(c) and not zero(a^b^c)]
-    assert set(witness)=={X for X in triples if lifts[X] is None}
-    if witness:return False
-    def h(X,A,u):
-        i,j,k,t=lifts[X]
-        return (i*A[0])^(j*A[1])^(k*A[2])^(0 if not u else (t>>(u-1))&1)
-    def m(X,A,u):
-        a,b,c=X
-        r,s,t=A
-        return (h(X,A,u)^h((a,b,b),(r,s,s),u)^r^
-                h((b,b,c),(s,s,t),u)^t^h((b,b,b),(s,s,s),u)^s)
-    for a,b,r,s,u in product(P,P,range(2),range(2),P):
-        assert m((a,b,b),(r,s,s),u)==r
-        assert m((b,b,a),(s,s,r),u)==r
-    return True
+  lifts={X:solve(table,X) for X in triples}
+  def zero(x):return not ((table>>x)&1)
+  witness=[(a,b,c) for a,b,c in triples
+       if zero(a) and zero(b) and zero(c) and not zero(a^b^c)]
+  assert set(witness)=={X for X in triples if lifts[X] is None}
+  if witness:return False
+  def h(X,A,u):
+    i,j,k,t=lifts[X]
+    return (i*A[0])^(j*A[1])^(k*A[2])^(0 if not u else (t>>(u-1))&1)
+  def m(X,A,u):
+    a,b,c=X
+    r,s,t=A
+    return (h(X,A,u)^h((a,b,b),(r,s,s),u)^r^
+        h((b,b,c),(s,s,t),u)^t^h((b,b,b),(s,s,s),u)^s)
+  for a,b,r,s,u in product(P,P,range(2),range(2),P):
+    assert m((a,b,b),(r,s,s),u)==r
+    assert m((b,b,a),(s,s,r),u)==r
+  return True
 print([i for i in range(16) if not check(i)])
 print([check(i) for i in (8,14)])
 ```
@@ -8995,148 +9010,148 @@ $`[P:R_h]\le4`$ の交差だけを使う。そこで既に矛盾が出れば、�
 from itertools import product
 
 def span(xs):
-    S = {0}
-    for x in xs:
-        if x not in S:
-            S |= {a^x for a in S}
-    return S
+  S = {0}
+  for x in xs:
+    if x not in S:
+      S |= {a^x for a in S}
+  return S
 
 def reduce_rows(xs):
-    rows = {}
-    for x in xs:
-        while x:
-            i = x.bit_length()
-            if i not in rows:
-                rows[i] = x
-                break
-            x ^= rows[i]
-    return list(rows.values())
+  rows = {}
+  for x in xs:
+    while x:
+      i = x.bit_length()
+      if i not in rows:
+        rows[i] = x
+        break
+      x ^= rows[i]
+  return list(rows.values())
 
 def m(g,h):
-    return h.translate(g+t0)
+  return h.translate(g+t0)
 
 def check(H):
-    global t0
-    H = sorted(H)
-    e = H[0]
-    t0=bytes(256-len(e))
-    inv = {g:bytes(g.index(i) for i in e) for g in H}
-    P = {e}
-    while len(H)%(2*len(P))==0:
-        g = next(g for g in H if g not in P and m(g,g) in P
-                 and {m(g,t) for t in P}=={m(t,g) for t in P})
-        P |= {m(g,t) for t in P}
-    squares = {m(p,p) for p in P}
-    phi = {e}
-    while True:
-        more = {m(x,y) for x in phi for y in squares}-phi
-        if not more:
-            break
-        phi |= more
-    mark = {p:0 for p in phi}
-    X = {0:e}
-    for p in sorted(P):
-        if p not in mark:
-            w = len(X)
-            X.update({t^w:m(g,p) for t,g in list(X.items())})
-            mark.update({m(g,p):t^w for g,t in list(mark.items())})
-    k = (len(X)-1).bit_length()
-    assert all(mark[m(p,q)] == mark[p]^mark[q] for p in P for q in P)
-    def conj(h,p):
-        return m(m(h,p),inv[h])
-    seen = set()
-    doubles = []
-    for h in H:
-        if h not in seen:
-            seen |= {m(m(p,h),q) for p in P for q in P}
-            chi = {p:mark[p]^mark[conj(h,p)] for p in P if conj(h,p) in P}
-            if any(chi.values()):
-                doubles.append((h,chi))
-    U = span(t for h,chi in doubles for t in chi.values())
+  global t0
+  H = sorted(H)
+  e = H[0]
+  t0=bytes(256-len(e))
+  inv = {g:bytes(g.index(i) for i in e) for g in H}
+  P = {e}
+  while len(H)%(2*len(P))==0:
+    g = next(g for g in H if g not in P and m(g,g) in P
+         and {m(g,t) for t in P}=={m(t,g) for t in P})
+    P |= {m(g,t) for t in P}
+  squares = {m(p,p) for p in P}
+  phi = {e}
+  while True:
+    more = {m(x,y) for x in phi for y in squares}-phi
+    if not more:
+      break
+    phi |= more
+  mark = {p:0 for p in phi}
+  X = {0:e}
+  for p in sorted(P):
+    if p not in mark:
+      w = len(X)
+      X.update({t^w:m(g,p) for t,g in list(X.items())})
+      mark.update({m(g,p):t^w for g,t in list(mark.items())})
+  k = (len(X)-1).bit_length()
+  assert all(mark[m(p,q)] == mark[p]^mark[q] for p in P for q in P)
+  def conj(h,p):
+    return m(m(h,p),inv[h])
+  seen = set()
+  doubles = []
+  for h in H:
+    if h not in seen:
+      seen |= {m(m(p,h),q) for p in P for q in P}
+      chi = {p:mark[p]^mark[conj(h,p)] for p in P if conj(h,p) in P}
+      if any(chi.values()):
+        doubles.append((h,chi))
+  U = span(t for h,chi in doubles for t in chi.values())
+  test = {a:[] for a in sorted(U-{0})}
+  allrows={a:set() for a in test}
+  sig=[]
+  for h,chi in sorted(doubles,key=lambda x:len(x[1]),reverse=True):
     test = {a:[] for a in sorted(U-{0})}
-    allrows={a:set() for a in test}
-    sig=[]
-    for h,chi in sorted(doubles,key=lambda x:len(x[1]),reverse=True):
-        test = {a:[] for a in sorted(U-{0})}
-        if len(chi)<len(P)//4:break
-        weak=[]
-        R = set(chi)
-        coset = {}
-        edge = {}
-        Y = []
-        def ed(y):
-            if y not in edge:
-                Z = {m(m(t,y),s) for t in R for s in R}
-                edge.update({z:(len(edge)+k) for z in Z|{inv[z] for z in Z}})
-            return 1<<edge[y]
-        for y in H:
-            if y not in coset:
-                coset.update({m(y,r):len(Y) for r in R})
-                Y.append(y)
-        seen = set()
-        for y in Y:
-            if coset[y] in seen:
-                continue
-            O = {coset[m(p,y)] for p in P}
-            seen |= O
-            for a in test:
-                x = X[a]
-                left = O.copy()
-                row = 0
-                while left:
-                    w = Y[min(left)]
-                    z = w
-                    D = []
-                    while coset[z] in left:
-                        D.append(z)
-                        left.remove(coset[z])
-                        z = m(x,z)
-                    row ^= chi[m(inv[w],z)]
-                    if len(D)>1:
-                        row ^= ed(m(inv[w],D[len(D)//2]))
-                test[a].append(row)
+    if len(chi)<len(P)//4:break
+    weak=[]
+    R = set(chi)
+    coset = {}
+    edge = {}
+    Y = []
+    def ed(y):
+      if y not in edge:
+        Z = {m(m(t,y),s) for t in R for s in R}
+        edge.update({z:(len(edge)+k) for z in Z|{inv[z] for z in Z}})
+      return 1<<edge[y]
+    for y in H:
+      if y not in coset:
+        coset.update({m(y,r):len(Y) for r in R})
+        Y.append(y)
+    seen = set()
+    for y in Y:
+      if coset[y] in seen:
+        continue
+      O = {coset[m(p,y)] for p in P}
+      seen |= O
+      for a in test:
+        x = X[a]
+        left = O.copy()
+        row = 0
+        while left:
+          w = Y[min(left)]
+          z = w
+          D = []
+          while coset[z] in left:
+            D.append(z)
+            left.remove(coset[z])
+            z = m(x,z)
+          row ^= chi[m(inv[w],z)]
+          if len(D)>1:
+            row ^= ed(m(inv[w],D[len(D)//2]))
+        test[a].append(row)
 
-        for a,rows in test.items():
-            factor=rows[0]% (1<<k)
+    for a,rows in test.items():
+      factor=rows[0]% (1<<k)
 
-            pure=span(y for y in reduce_rows(rows) if y<1<<k)
-            allrows[a].update(pure)
-            if factor not in pure and a not in pure:
-                weak.append((a,factor,sorted(pure)))
-        sig.append((len(R),len(weak)))
-        if weak and len(R)==len(P)//2:
-            print('single',len(H),len(R),weak)
-    print(len(H),len(P),k,len(doubles),len(sig),sum(n for r,n in sig),
-          sum(a not in span(S) for a,S in allrows.items()))
+      pure=span(y for y in reduce_rows(rows) if y<1<<k)
+      allrows[a].update(pure)
+      if factor not in pure and a not in pure:
+        weak.append((a,factor,sorted(pure)))
+    sig.append((len(R),len(weak)))
+    if weak and len(R)==len(P)//2:
+      print('single',len(H),len(R),weak)
+  print(len(H),len(P),k,len(doubles),len(sig),sum(n for r,n in sig),
+      sum(a not in span(S) for a,S in allrows.items()))
 
 def group(gs):
-    global t0
-    t0=bytes(256-len(gs[0]))
-    Q=[bytes(range(len(gs[0])))]
-    seen=set(Q)
-    for x in Q:
-        for g in gs:
-            y=m(g,x)
-            if y not in seen: Q.append(y);seen.add(y)
-    return seen
+  global t0
+  t0=bytes(256-len(gs[0]))
+  Q=[bytes(range(len(gs[0])))]
+  seen=set(Q)
+  for x in Q:
+    for g in gs:
+      y=m(g,x)
+      if y not in seen: Q.append(y);seen.add(y)
+  return seen
 def cyc(n,*L):
-    a=list(range(n))
-    for p in L:
-        for i,j in zip(p,p[1:]+p[:1]):a[i-1]=j-1
-    return bytes(a)
+  a=list(range(n))
+  for p in L:
+    for i,j in zip(p,p[1:]+p[:1]):a[i-1]=j-1
+  return bytes(a)
 def psl(n,q):
-    L=[v for v in product(range(q),repeat=n) if next((i for i in v if i),0)==1]
-    def add(v,i,j):
-        a=list(v)
-        a[i]=(a[i]+a[j])%q
-        b=next(k for k in a if k)
-        return L.index(tuple(k*pow(b,-1,q)%q for k in a))
-    return group([bytes(add(v,i,j) for v in L) for i in range(n)
-                       for j in ((i+1)%n,)])
+  L=[v for v in product(range(q),repeat=n) if next((i for i in v if i),0)==1]
+  def add(v,i,j):
+    a=list(v)
+    a[i]=(a[i]+a[j])%q
+    b=next(k for k in a if k)
+    return L.index(tuple(k*pow(b,-1,q)%q for k in a))
+  return group([bytes(add(v,i,j) for v in L) for i in range(n)
+             for j in ((i+1)%n,)])
 def Mn(n):
-    gens=[cyc(n,list(range(1,12))),cyc(n,[3,7,11,8],[4,10,5,6])]
-    if n==12:gens.append(cyc(12,[1,12],[2,11],[3,6],[4,8],[5,9],[7,10]))
-    return group(gens)
+  gens=[cyc(n,list(range(1,12))),cyc(n,[3,7,11,8],[4,10,5,6])]
+  if n==12:gens.append(cyc(12,[1,12],[2,11],[3,6],[4,8],[5,9],[7,10]))
+  return group(gens)
 
 check(psl(3,3))
 check(Mn(11))
@@ -9361,46 +9376,46 @@ from fractions import Fraction
 from collections import Counter
 
 def mul(a,b):
-    i,j,w,h,e=a
-    p,q,v,k,f=b
-    return ((i+p)%4,(j+q)%4,w^v^(i*p%2)^(2*(j*q%2)),
-            (h+(-1)**e*k)%4,e^f)
+  i,j,w,h,e=a
+  p,q,v,k,f=b
+  return ((i+p)%4,(j+q)%4,w^v^(i*p%2)^(2*(j*q%2)),
+      (h+(-1)**e*k)%4,e^f)
 def swap(a):
-    i,j,w,h,e=a
-    return (j,i,2*(w%2)+w//2,h,e)
+  i,j,w,h,e=a
+  return (j,i,2*(w%2)+w//2,h,e)
 one=(0,0,0,0,0)
 C=[(i,j,w,h,i%2) for i,j,w,h in product(range(4),repeat=4)
    if i%2==j%2]
 K=[a for a in C if a[:2]==(0,0)]
 inv={a:next(b for b in C if mul(a,b)==one) for a in C}
 assert all(mul(a,b) in C and swap(mul(a,b))==mul(swap(a),swap(b))
-           for a,b in product(C,repeat=2))
+       for a,b in product(C,repeat=2))
 print(len(C),len(K))
 weights=[]
 for b in range(2):
-    A=[a for a in C if a[:2]==(b,-b%4)]
-    X=[a for a in A if mul(a,swap(a))==one]
-    def move(k,a):return mul(mul(k,a),swap(inv[k]))
-    def count(W):
-        return len({min(tuple(move(k,a) for a in t) for k in K) for t in W})
-    n=count(product(X,repeat=2))
-    print(b,len(A),len(X),count(product(A)),count(product(X)),len(X)**2,n)
-    weights.append(n)
+  A=[a for a in C if a[:2]==(b,-b%4)]
+  X=[a for a in A if mul(a,swap(a))==one]
+  def move(k,a):return mul(mul(k,a),swap(inv[k]))
+  def count(W):
+    return len({min(tuple(move(k,a) for a in t) for k in K) for t in W})
+  n=count(product(X,repeat=2))
+  print(b,len(A),len(X),count(product(A)),count(product(X)),len(X)**2,n)
+  weights.append(n)
 V=range(3)
 E=list(combinations(V,2))
 B=[r for r in product(range(2),repeat=3) if sum(r)%2]
 values=Counter()
 for A in product(B,repeat=3):
-    pairs=[(r[i],r[j]) for r in A for i,j in E]
-    pairs+=[(A[i][c],A[j][c]) for i,j in E for c in V]
-    values[sum(x+y+(1^x^y) for x,y in pairs)]+=1
+  pairs=[(r[i],r[j]) for r in A for i,j in E]
+  pairs+=[(A[i][c],A[j][c]) for i,j in E for c in V]
+  values[sum(x+y+(1^x^y) for x,y in pairs)]+=1
 M=len(pairs)
 q=Fraction(weights[1],weights[0])
 # Evaluate the functional extracting N[0] in (156).
 p=[Fraction(1)]
 for j in range(1,M+1):
-    z=q**(M+2*j)
-    p=[(a-z*b)/(q**M-z) for a,b in zip([0]+p,p+[0])]
+  z=q**(M+2*j)
+  p=[(a-z*b)/(q**M-z) for a,b in zip([0]+p,p+[0])]
 def moment(l):return sum(v*q**(e*l) for e,v in values.items())
 print(M,sorted(values.items()),sum(a*moment(l+1) for l,a in enumerate(p))/q**M)
 ```
@@ -9559,57 +9574,57 @@ from itertools import product,combinations_with_replacement
 from collections import Counter
 
 def span(lst):
-    S={0}
-    for a in lst:S|={x^a for x in S}
-    return S
+  S={0}
+  for a in lst:S|={x^a for x in S}
+  return S
 def subspace(pool,k):
-    if not k:
-        yield ()
-        return
-    for a in pool:
-        more={b for b in pool if a<b and b<(a^b)}
-        good={b for b in more if b^a in pool}
-        if len(good)>=2**(k-1)-1:
-            for B in subspace(good,k-1):yield (a,)+B
+  if not k:
+    yield ()
+    return
+  for a in pool:
+    more={b for b in pool if a<b and b<(a^b)}
+    good={b for b in more if b^a in pool}
+    if len(good)>=2**(k-1)-1:
+      for B in subspace(good,k-1):yield (a,)+B
 def test(n):
-    P=list(combinations_with_replacement(range(n),2))
-    V=range(2**n)
-    def col(a,j):
-        return sum(((a>>b)&1)<<(r+s-j)
-              for b,(r,s) in enumerate(P) if j in (r,s))
-    def act(a,x):
-        y=0
-        for j in range(n):
-            if x>>j&1:y^=col(a,j)
-        return y
-    def chi(a):
-        d=sum(b for b in V if b and (b&(b-1))==0 and act(a,b)&b)
-        return next(y for y in V if act(a,y)==d)
-    full={a for a in range(2**len(P)) if len(span(col(a,j) for j in range(n)))==len(V)}
-    for y in (0,1):
-        A={t for t in full if chi(t)==y}
-        L=n*(n-2)//4
-        def count(k):
-            return sum(1 for b in A for _ in
-                    subspace({z^b for z in A if z!=b},k))
-        print(n,y,len(A),count(L)>0,count(L+1))
-    I=sum(1<<b for b,(r,s) in enumerate(P) if r==s)
-    strips=[]
-    for u in V[1:]:
-        strips.append({sum(((((u>>r)&(v>>s))^((u>>s)&(v>>r))^
-                             (c&(u>>r)&(u>>s)))&1)<<i
-                         for i,(r,s) in enumerate(P))
-                         for v,c in product(V,range(2))})
-    out=Counter()
-    for B in full:
-        if B^I not in full:continue
-        T={I^a for a in full if a!=I and (a^B) in full and (I^a^B) in full}
-        for basis in subspace(T,n*n//4-1):
-            Z=span(basis)
-            s=min(len({act(a,x) for a in Z}) for x in V[1:])
-            e=max(len(S&Z) for S in strips)
-            out[s,e]+=1
-    print(n,sorted(out.items()))
+  P=list(combinations_with_replacement(range(n),2))
+  V=range(2**n)
+  def col(a,j):
+    return sum(((a>>b)&1)<<(r+s-j)
+        for b,(r,s) in enumerate(P) if j in (r,s))
+  def act(a,x):
+    y=0
+    for j in range(n):
+      if x>>j&1:y^=col(a,j)
+    return y
+  def chi(a):
+    d=sum(b for b in V if b and (b&(b-1))==0 and act(a,b)&b)
+    return next(y for y in V if act(a,y)==d)
+  full={a for a in range(2**len(P)) if len(span(col(a,j) for j in range(n)))==len(V)}
+  for y in (0,1):
+    A={t for t in full if chi(t)==y}
+    L=n*(n-2)//4
+    def count(k):
+      return sum(1 for b in A for _ in
+          subspace({z^b for z in A if z!=b},k))
+    print(n,y,len(A),count(L)>0,count(L+1))
+  I=sum(1<<b for b,(r,s) in enumerate(P) if r==s)
+  strips=[]
+  for u in V[1:]:
+    strips.append({sum(((((u>>r)&(v>>s))^((u>>s)&(v>>r))^
+               (c&(u>>r)&(u>>s)))&1)<<i
+             for i,(r,s) in enumerate(P))
+             for v,c in product(V,range(2))})
+  out=Counter()
+  for B in full:
+    if B^I not in full:continue
+    T={I^a for a in full if a!=I and (a^B) in full and (I^a^B) in full}
+    for basis in subspace(T,n*n//4-1):
+      Z=span(basis)
+      s=min(len({act(a,x) for a in Z}) for x in V[1:])
+      e=max(len(S&Z) for S in strips)
+      out[s,e]+=1
+  print(n,sorted(out.items()))
 test(2)
 test(4)
 ```
@@ -9796,44 +9811,44 @@ $`A`$ を固定できるのは、今回は左から $`A^{-1}`$ を掛けられ�
 from itertools import product
 from collections import Counter
 def rank(vs):
-    R={}
-    for x in vs:
-        while x:
-            h=x.bit_length()
-            if h not in R:R[h]=x;break
-            x^=R[h]
-    return len(R)
+  R={}
+  for x in vs:
+    while x:
+      h=x.bit_length()
+      if h not in R:R[h]=x;break
+      x^=R[h]
+  return len(R)
 def dot(x,y):return (x&y).bit_count()%2
 def test(j,polynomial):
-    V=range(1,1<<j)
-    def t(x):return (2*x)^((x>>(j-1))*polynomial)
-    def plane(x):
-        return [tuple(y for y in V if not dot(a,y)) for a in V
-                if rank([x,t(x),a])==j] if j==3 else [tuple(V)]
-    stats=Counter()
-    for I in product(*(plane(x) for x in V)):
-        P=dict(zip(V,I))
-        d=rank(sum(x<<(i*j) for i in range(j) if y>>i&1)
-               for x in V for y in P[x])
-        def size(a,b):return rank(y for x in V if dot(a,x)==b for y in P[x])
-        both=[a for a in V if size(a,0)==size(a,1)==j]
-        stats[d,rank(both)]+=1
-    print(j,sorted(stats.items()))
+  V=range(1,1<<j)
+  def t(x):return (2*x)^((x>>(j-1))*polynomial)
+  def plane(x):
+    return [tuple(y for y in V if not dot(a,y)) for a in V
+        if rank([x,t(x),a])==j] if j==3 else [tuple(V)]
+  stats=Counter()
+  for I in product(*(plane(x) for x in V)):
+    P=dict(zip(V,I))
+    d=rank(sum(x<<(i*j) for i in range(j) if y>>i&1)
+         for x in V for y in P[x])
+    def size(a,b):return rank(y for x in V if dot(a,x)==b for y in P[x])
+    both=[a for a in V if size(a,0)==size(a,1)==j]
+    stats[d,rank(both)]+=1
+  print(j,sorted(stats.items()))
 test(2,0b111)
 test(3,0b1011)
 # Independent search in the original matrix coordinates with A=I.
 def mat(n):
-    V=range(1,1<<n)
-    I=sum(1<<(j*(n+1)) for j in range(n))
-    F={a for a in range(1<<(n*n)) if
-       rank([(a>>(j*n))&((1<<n)-1) for j in range(n)])==n}
-    sizes=Counter()
-    for B in F:
-        if I^B not in F:continue
-        S={a^I for a in F if a!=I and a^B in F and a^I^B in F}
-        assert all(a^b not in S for a,b in product(S,repeat=2))
-        sizes[bool(S)]+=1
-    print(n,sorted(sizes.items()))
+  V=range(1,1<<n)
+  I=sum(1<<(j*(n+1)) for j in range(n))
+  F={a for a in range(1<<(n*n)) if
+     rank([(a>>(j*n))&((1<<n)-1) for j in range(n)])==n}
+  sizes=Counter()
+  for B in F:
+    if I^B not in F:continue
+    S={a^I for a in F if a!=I and a^B in F and a^I^B in F}
+    assert all(a^b not in S for a,b in product(S,repeat=2))
+    sizes[bool(S)]+=1
+  print(n,sorted(sizes.items()))
 mat(2)
 mat(3)
 ```
@@ -10149,44 +10164,44 @@ from itertools import combinations_with_replacement,product
 from collections import Counter
 P=list(combinations_with_replacement(range(4),2))
 def plus(a,x):
-    r=[0]*5
-    r[4]=16
-    for b,(i,j) in enumerate(P):
-        if a>>b&1:
-            r[i]|=1<<j
-            r[j]|=1<<i
-            if i==j:
-                r[i]|=16
-                r[4]|=1<<i
-    return sum(((v&x).bit_count()%2)<<i for i,v in enumerate(r))
+  r=[0]*5
+  r[4]=16
+  for b,(i,j) in enumerate(P):
+    if a>>b&1:
+      r[i]|=1<<j
+      r[j]|=1<<i
+      if i==j:
+        r[i]|=16
+        r[4]|=1<<i
+  return sum(((v&x).bit_count()%2)<<i for i,v in enumerate(r))
 A,B,D=196,338,235
 values=[]
 for s in [A,B,A^B]:
-    pair=[]
-    for a in [s,s^D]:
-        assert {plus(a,x)%16 for x in range(16)}==set(range(16))
-        inv={plus(a,x):x for x in range(32)}
-        assert len(inv)==32
-        pair.append(inv[14])
-    values.append(pair)
+  pair=[]
+  for a in [s,s^D]:
+    assert {plus(a,x)%16 for x in range(16)}==set(range(16))
+    inv={plus(a,x):x for x in range(32)}
+    assert len(inv)==32
+    pair.append(inv[14])
+  values.append(pair)
 print(values)
 def acyclic(R):
-    left=15
-    for _ in range(4):
-        for i,r in enumerate(R):
-            if left>>i&1 and not r&left:
-                left^=1<<i
-                break
-    return left==0
+  left=15
+  for _ in range(4):
+    for i,r in enumerate(R):
+      if left>>i&1 and not r&left:
+        left^=1<<i
+        break
+  return left==0
 rows=[[r for r in range(16) if r.bit_count() in (0,2) and not r>>i&1]
-      for i in range(4)]
+    for i in range(4)]
 for j in [3,4]:
-    counts=Counter()
-    for a,b,c,d in product(*rows):
-        if a^b^c^(d if j==4 else 0):continue
-        if acyclic([a,b,c,d]):
-            counts[4-(a|b|c|d).bit_count()]+=1
-    print(j,sorted(counts.items()))
+  counts=Counter()
+  for a,b,c,d in product(*rows):
+    if a^b^c^(d if j==4 else 0):continue
+    if acyclic([a,b,c,d]):
+      counts[4-(a|b|c|d).bit_count()]+=1
+  print(j,sorted(counts.items()))
 ```
 
 ```text
@@ -10371,55 +10386,55 @@ from itertools import combinations, count
 
 @lru_cache(None)
 def trees(n):
-    if n == 0:
-        return ((),)
-    return tuple((x, a, b) for j in range(n) for a in trees(j)
-                 for b in trees(n-1-j) for x in "XLCMR")
+  if n == 0:
+    return ((),)
+  return tuple((x, a, b) for j in range(n) for a in trees(j)
+         for b in trees(n-1-j) for x in "XLCMR")
 
 @lru_cache(None)
 def step(t):
-    if not t:
-        return set()
-    x, a, b = t
-    r = {(x, u, b) for u in step(a)} | {(x, a, u) for u in step(b)}
-    if x in "XL" and a and a[0] in "MR":
-        y, l, m = a
-        if x+y == "XM":
-            r.add(("X", ("L", l, m), b))
-        elif x+y == "LR":
-            r.add(("M", a, b))
-        else:
-            r.add((y, l, (x, m, b)))
-    if x == "C" and b and b[0] in "MR":
-        y, m, h = b
-        r.add((y, (x, a, m), h))
-    if x == "X" and a and a[0] in "ML" and a[1] and a[1][0] == "R":
-        (_, i, j), k = a[1:]
-        r.add(("R", ("X", ("L", i, j), k), b))
-    return r
+  if not t:
+    return set()
+  x, a, b = t
+  r = {(x, u, b) for u in step(a)} | {(x, a, u) for u in step(b)}
+  if x in "XL" and a and a[0] in "MR":
+    y, l, m = a
+    if x+y == "XM":
+      r.add(("X", ("L", l, m), b))
+    elif x+y == "LR":
+      r.add(("M", a, b))
+    else:
+      r.add((y, l, (x, m, b)))
+  if x == "C" and b and b[0] in "MR":
+    y, m, h = b
+    r.add((y, (x, a, m), h))
+  if x == "X" and a and a[0] in "ML" and a[1] and a[1][0] == "R":
+    (_, i, j), k = a[1:]
+    r.add(("R", ("X", ("L", i, j), k), b))
+  return r
 
 def distance(t):
-    seen, now = set(), {t}
-    for n in count():
-        if any(not step(x) for x in now):
-            return n
-        if not now:
-            return None
-        seen.update(now)
-        now = set().union(*(step(x) for x in now)) - seen
+  seen, now = set(), {t}
+  for n in count():
+    if any(not step(x) for x in now):
+      return n
+    if not now:
+      return None
+    seen.update(now)
+    now = set().union(*(step(x) for x in now)) - seen
 
 for n in range(2, 6):
-    pairs = cycles = 0
-    dist = {t: distance(t) for t in trees(n)}
-    for t, m in dist.items():
-        for u, v in combinations(step(t), 2):
-            pairs += 1
-            assert ({u} | step(u)) & ({v} | step(v))
-        for u in step(t):
-            cycles += t in step(u)
-            if m is not None:
-                assert dist[u] <= m
-    print(n, len(dist), pairs, cycles//2, list(dist.values()).count(None))
+  pairs = cycles = 0
+  dist = {t: distance(t) for t in trees(n)}
+  for t, m in dist.items():
+    for u, v in combinations(step(t), 2):
+      pairs += 1
+      assert ({u} | step(u)) & ({v} | step(v))
+    for u in step(t):
+      cycles += t in step(u)
+      if m is not None:
+        assert dist[u] <= m
+  print(n, len(dist), pairs, cycles//2, list(dist.values()).count(None))
 ```
 
 ```text
@@ -10594,80 +10609,80 @@ from itertools import product
 from random import Random
 r = Random(43)
 def M(a,b,c):
-    return tuple(x^y^z for x,y,z in zip(a,b,c))
+  return tuple(x^y^z for x,y,z in zip(a,b,c))
 def signature(L,order):
-    return {(i,x[i],y[i]): (x,y) for j,i in enumerate(order)
-            for x in L for y in L if all(x[p]==y[p] for p in order[:j])}
+  return {(i,x[i],y[i]): (x,y) for j,i in enumerate(order)
+      for x in L for y in L if all(x[p]==y[p] for p in order[:j])}
 def move(R,x,i,b):
-    p = R.get((i,x[i],b))
-    return M(x,*p) if p else None
+  p = R.get((i,x[i],b))
+  return M(x,*p) if p else None
 def project(R,J):
-    pr = lambda x: tuple(x[p] for p in J)
-    P = {pr(x):x for pair in R.values() for x in pair}
-    while True:
-        n = len(P)
-        for a,b,c in product(list(P.values()), repeat=3):
-            x = M(a,b,c)
-            P[pr(x)] = x
-        if n==len(P):
-            return P
+  pr = lambda x: tuple(x[p] for p in J)
+  P = {pr(x):x for pair in R.values() for x in pair}
+  while True:
+    n = len(P)
+    for a,b,c in product(list(P.values()), repeat=3):
+      x = M(a,b,c)
+      P[pr(x)] = x
+    if n==len(P):
+      return P
 def swap(R,i,j):
-    W = {k:R[k] for k in R if k[0] not in (i,j)}
-    P = project(R,[i,j])
-    for (a,b),(c,d) in product(P,repeat=2):
-        x = P[a,b]
-        u = move(R,x,i,c)
-        if u is None:
-            continue
-        y = move(R,u,j,d)
-        if y is not None:
-            W[j,b,d] = (x,y)
-            if b==d:
-                W[i,a,c] = (x,y)
-    return W
+  W = {k:R[k] for k in R if k[0] not in (i,j)}
+  P = project(R,[i,j])
+  for (a,b),(c,d) in product(P,repeat=2):
+    x = P[a,b]
+    u = move(R,x,i,c)
+    if u is None:
+      continue
+    y = move(R,u,j,d)
+    if y is not None:
+      W[j,b,d] = (x,y)
+      if b==d:
+        W[i,a,c] = (x,y)
+  return W
 def add(R,order,F,t):
-    Q = {}
-    H = [i for i in order if i in F]
-    for i in order:
-        J = H if i in F else H+[i]
-        L = [x for x in project(R,J).values()
-             if sum(x[j] for j in F)%2 == t]
-        if i in F:
-            Q.update({k:v for k,v in signature(L,H).items() if k[0]==i})
-        else:
-            for x in L:
-                for b in (0,1):
-                    y = move(R,x,i,b)
-                    if y is not None:
-                        Q[i,x[i],b] = (x,y)
-    return Q
+  Q = {}
+  H = [i for i in order if i in F]
+  for i in order:
+    J = H if i in F else H+[i]
+    L = [x for x in project(R,J).values()
+       if sum(x[j] for j in F)%2 == t]
+    if i in F:
+      Q.update({k:v for k,v in signature(L,H).items() if k[0]==i})
+    else:
+      for x in L:
+        for b in (0,1):
+          y = move(R,x,i,b)
+          if y is not None:
+            Q[i,x[i],b] = (x,y)
+  return Q
 def check(R,L,order):
-    assert R.keys()==signature(L,order).keys()
-    for (i,a,b),(x,y) in R.items():
-        assert x in L and y in L and (x[i],y[i])==(a,b)
-        assert all(x[p]==y[p] for p in order[:order.index(i)])
+  assert R.keys()==signature(L,order).keys()
+  for (i,a,b),(x,y) in R.items():
+    assert x in L and y in L and (x[i],y[i])==(a,b)
+    assert all(x[p]==y[p] for p in order[:order.index(i)])
 N = swaps = 0
 for n in range(3,6):
-    for trial in range(24):
-        order = list(range(n))
-        L = list(product(range(2), repeat=n))
-        R = signature(L,order)
-        for _ in range(6):
-            F = r.sample(order, r.randint(1,2))
-            t = r.randrange(2)
-            for p,i in enumerate(F):
-                while order.index(i)>p:
-                    q = order.index(i)
-                    R = swap(R,order[q-1],i)
-                    order[q],order[q-1] = order[q-1],order[q]
-                    check(R,L,order)
-                    swaps += 1
-            R = add(R,order,F,t)
-            L = [x for x in L if sum(x[j] for j in F)%2 == t]
-            check(R,L,order)
-            N += 1
-            if not R:
-                break
+  for trial in range(24):
+    order = list(range(n))
+    L = list(product(range(2), repeat=n))
+    R = signature(L,order)
+    for _ in range(6):
+      F = r.sample(order, r.randint(1,2))
+      t = r.randrange(2)
+      for p,i in enumerate(F):
+        while order.index(i)>p:
+          q = order.index(i)
+          R = swap(R,order[q-1],i)
+          order[q],order[q-1] = order[q-1],order[q]
+          check(R,L,order)
+          swaps += 1
+      R = add(R,order,F,t)
+      L = [x for x in L if sum(x[j] for j in F)%2 == t]
+      check(R,L,order)
+      N += 1
+      if not R:
+        break
 print(swaps,N)
 ```
 
@@ -10876,41 +10891,41 @@ $`x=0`$ を固定する偶数の射だけに絞れば、同じ式で一周が $`
 ```python
 from itertools import product
 def trial(m,d,q):
-    n = 2*m
-    def c(g,f,x):
-        return ((-1)**(x+g+f)*q*((g+f)//n)) % d
-    def sign(f):
-        return (-1)**f
-    for h,g,f,x in product(range(n),range(n),range(n),range(2)):
-        assert (sign(h)*c(g,f,x)-c((h+g)%n,f,x)
-               +c(h,(g+f)%n,x)-c(h,g,(x+f)%2))%d==0
-    def eq(step):
-        order = n//step
-        return any((order*a-4*q)%d==0 for a in range(d))
-    def solve(step):
-        order = n//step
-        for a in range(d):
-            b = [0]
-            for j in range(1,order):
-                b.append((b[-1]+a-2*(c(step,step*(j-1),0)
-                                    -c(step,step*(j-1),1))*sign(step*j))%d)
-            if all((b[g]+b[f]-b[(g+f)%order]-2*sign(step*(g+f))*
-                    (c(step*g,step*f,0)-c(step*g,step*f,1)))%d==0
-                   for g,f in product(range(order),repeat=2)):
-                return True
-        return False
-    assert all(solve(j)==eq(j) for j in (1,2))
-    return (solve(2),solve(1))
+  n = 2*m
+  def c(g,f,x):
+    return ((-1)**(x+g+f)*q*((g+f)//n)) % d
+  def sign(f):
+    return (-1)**f
+  for h,g,f,x in product(range(n),range(n),range(n),range(2)):
+    assert (sign(h)*c(g,f,x)-c((h+g)%n,f,x)
+         +c(h,(g+f)%n,x)-c(h,g,(x+f)%2))%d==0
+  def eq(step):
+    order = n//step
+    return any((order*a-4*q)%d==0 for a in range(d))
+  def solve(step):
+    order = n//step
+    for a in range(d):
+      b = [0]
+      for j in range(1,order):
+        b.append((b[-1]+a-2*(c(step,step*(j-1),0)
+                  -c(step,step*(j-1),1))*sign(step*j))%d)
+      if all((b[g]+b[f]-b[(g+f)%order]-2*sign(step*(g+f))*
+          (c(step*g,step*f,0)-c(step*g,step*f,1)))%d==0
+           for g,f in product(range(order),repeat=2)):
+        return True
+    return False
+  assert all(solve(j)==eq(j) for j in (1,2))
+  return (solve(2),solve(1))
 for m,d in [(2,8),(4,4),(4,8),(8,8)]:
-    print(m,d,[q for q in range(d) if trial(m,d,q)==(True,False)])
+  print(m,d,[q for q in range(d) if trial(m,d,q)==(True,False)])
 for g,f,x,y,z in product(range(8),range(8),range(2),range(2),range(2)):
-    def b(t,a,b,c):
-        return (-1)**(t+a)*((t+a)//2) if a==c and a!=b else 0
-    def v(a):
-        return (-1)**(a+g+f)*((g+f)//8)
-    X = [(a+f)%2 for a in (x,y,z)]
-    assert ((-1)**g*b(f,x,y,z)-b((g+f)%8,x,y,z)+b(g,*X)
-            -v(x)+v(y)-v(z)+v(x^y^z))%8==0
+  def b(t,a,b,c):
+    return (-1)**(t+a)*((t+a)//2) if a==c and a!=b else 0
+  def v(a):
+    return (-1)**(a+g+f)*((g+f)//8)
+  X = [(a+f)%2 for a in (x,y,z)]
+  assert ((-1)**g*b(f,x,y,z)-b((g+f)%8,x,y,z)+b(g,*X)
+      -v(x)+v(y)-v(z)+v(x^y^z))%8==0
 ```
 
 ```text
@@ -11289,40 +11304,40 @@ $`|S|\ge j`$ のものは階数 $`j`$ 未満の全ての点で零になる。支
 from itertools import product, combinations
 from math import comb
 def rank(W):
-    B = {}
-    for x in W:
-        while x:
-            p = x.bit_length()
-            if p not in B:
-                B[p] = x
-                break
-            x ^= B[p]
-    return len(B)
+  B = {}
+  for x in W:
+    while x:
+      p = x.bit_length()
+      if p not in B:
+        B[p] = x
+        break
+      x ^= B[p]
+  return len(B)
 def test(n):
-    V = range(2**n)
-    spectra = set()
-    sharp = 0
-    pairs = list(combinations(range(n),2))
-    limit = tuple(sum(comb(n,j) for j in range(i,n+1))
-                  for i in range(1,n+1))
-    for F in product(V, repeat=len(pairs)):
-        ranks = []
-        for t in V[1:]:
-            rows = [t & (1<<i) for i in range(n)]
-            for (i,j),a in zip(pairs,F):
-                if (t&a).bit_count()%2:
-                    rows[i] |= 1<<j
-                    rows[j] |= 1<<i
-            ranks.append(rank(rows))
-        s = tuple(sum(r>=i for r in ranks) for i in range(1,n+1))
-        spectra.add(s)
-        assert all(a>=b for a,b in zip(s,limit))
-        if s==limit:
-            sharp += 1
-            assert rank(t for t,r in zip(V[1:],ranks) if r==1)==n
-    print(n, len(spectra), limit, sharp)
+  V = range(2**n)
+  spectra = set()
+  sharp = 0
+  pairs = list(combinations(range(n),2))
+  limit = tuple(sum(comb(n,j) for j in range(i,n+1))
+          for i in range(1,n+1))
+  for F in product(V, repeat=len(pairs)):
+    ranks = []
+    for t in V[1:]:
+      rows = [t & (1<<i) for i in range(n)]
+      for (i,j),a in zip(pairs,F):
+        if (t&a).bit_count()%2:
+          rows[i] |= 1<<j
+          rows[j] |= 1<<i
+      ranks.append(rank(rows))
+    s = tuple(sum(r>=i for r in ranks) for i in range(1,n+1))
+    spectra.add(s)
+    assert all(a>=b for a,b in zip(s,limit))
+    if s==limit:
+      sharp += 1
+      assert rank(t for t,r in zip(V[1:],ranks) if r==1)==n
+  print(n, len(spectra), limit, sharp)
 for n in range(1,4):
-    test(n)
+  test(n)
 ```
 
 ```text
@@ -11432,38 +11447,38 @@ $`K_5`$ は一点を中心とする木を、$`K_{3,3}`$ は一本の辺とその
 ```python
 from itertools import combinations
 def feasible(n,L):
-    pairs = list(combinations(range(n),2))
-    pivots = {}
-    for t in L:
-        p = t.bit_length()-1
-        basis = [(1<<i) | (((t>>i)&1)<<p) for i in range(n) if i!=p]
-        for x,y in combinations(basis,2):
-            m = 0
-            for j,(a,b) in enumerate(pairs):
-                if ((x>>a & y>>b) ^ (x>>b & y>>a)) & 1:
-                    m |= t << (n*j)
-            k = (t & x & y).bit_count() & 1
-            while m:
-                b = m.bit_length()
-                if b not in pivots:
-                    pivots[b] = m,k
-                    break
-                w,v = pivots[b]
-                m ^= w
-                k ^= v
-            if not m and k:
-                return False
-    return True
+  pairs = list(combinations(range(n),2))
+  pivots = {}
+  for t in L:
+    p = t.bit_length()-1
+    basis = [(1<<i) | (((t>>i)&1)<<p) for i in range(n) if i!=p]
+    for x,y in combinations(basis,2):
+      m = 0
+      for j,(a,b) in enumerate(pairs):
+        if ((x>>a & y>>b) ^ (x>>b & y>>a)) & 1:
+          m |= t << (n*j)
+      k = (t & x & y).bit_count() & 1
+      while m:
+        b = m.bit_length()
+        if b not in pivots:
+          pivots[b] = m,k
+          break
+        w,v = pivots[b]
+        m ^= w
+        k ^= v
+      if not m and k:
+        return False
+  return True
 def dual(n,L):
-    X = L[n:]
-    return len(X), ([1<<i for i in range(len(X))] +
-                    [sum(((x>>j)&1)<<i for i,x in enumerate(X)) for j in range(n)])
+  X = L[n:]
+  return len(X), ([1<<i for i in range(len(X))] +
+          [sum(((x>>j)&1)<<i for i,x in enumerate(X)) for j in range(n)])
 F = [1,2,4,3,5,6,7]
 K = [1,2,4,8,3,5,9,6,10,12]
 H = [1,2,4,8,16,11,13,19,21]
 for n,L in [(3,F),dual(3,F),dual(4,K),dual(5,H)]:
-    deletion = [feasible(n,[x for x in L if x!=t]) for t in L]
-    print(n,L,feasible(n,L),sum(deletion))
+  deletion = [feasible(n,[x for x in L if x!=t]) for t in L]
+  print(n,L,feasible(n,L),sum(deletion))
 ```
 
 ```text
@@ -11580,20 +11595,20 @@ $`r=3`$ だけなら余分な一座標がないので一つの写しで足り、
 from itertools import combinations, product
 V=range(8)
 def det(c,x):
-    return (x==7)^((x&c).bit_count()&1)
+  return (x==7)^((x&c).bit_count()&1)
 def test(S):
-    P=[(c,d,c^d) for c,d in combinations(S,2) if c^d in S and c^d>d]
-    A=[[x for x in V if det(c,7^x)] for c in S]
-    total=0
-    for sol in product(*A):
-        t=dict(zip(S,sol))
-        total+=all(t[c]^t[d]==t[e] for c,d,e in P)
-    return total
+  P=[(c,d,c^d) for c,d in combinations(S,2) if c^d in S and c^d>d]
+  A=[[x for x in V if det(c,7^x)] for c in S]
+  total=0
+  for sol in product(*A):
+    t=dict(zip(S,sol))
+    total+=all(t[c]^t[d]==t[e] for c,d,e in P)
+  return total
 for i in range(1,8):
-    print(i,[S for S in combinations(V[1:],i) if not test(S)])
+  print(i,[S for S in combinations(V[1:],i) if not test(S)])
 for c in V[1:]:
-    F=[x for x in V if not det(c,x)]
-    print(c,F,min(max((x^s).bit_count() for x in F) for s in V))
+  F=[x for x in V if not det(c,x)]
+  print(c,F,min(max((x^s).bit_count() for x in F) for s in V))
 ```
 
 ```text
@@ -11687,36 +11702,36 @@ $`\Lambda`$ は $`n`$ 次元の双対を張るとし、どの非零ベクトル�
 ```python
 from itertools import product
 def rank(rows):
-    R = {}
-    for x in rows:
-        while x:
-            j = x.bit_length()
-            if j not in R:
-                R[j] = x
-                break
-            x ^= R[j]
-    return len(R)
+  R = {}
+  for x in rows:
+    while x:
+      j = x.bit_length()
+      if j not in R:
+        R[j] = x
+        break
+      x ^= R[j]
+  return len(R)
 def case(m):
-    X = list(product((0,1),repeat=m))
-    labels = [(i,(i+h)%m) for i in range(m) for h in range(1,m//2+1)]
-    def row(row):
-        return sum(t<<j for j,t in enumerate(row))
-    def mat(x):
-        s = [1]+list(x)
-        t = [x[i]*(1-x[j]) for i,j in labels]
-        return ([row(s)*v for v in s]+
-                [v<<(m+1+i) for i,v in enumerate(t)])
-    vals = [mat(x) for x in X]
-    n = len(vals[0])
-    E = [[(v>>i)&1 for i,v in enumerate(M)] for M in vals]
-    R = [row(col) for col in zip(*E)]
-    Q = [row((M[i]>>j)&1 for M in vals) for i in range(n) for j in range(n)]
-    assert rank(R)==rank(R+Q)==n
-    W = [rank(M) for M in vals]
-    assert W==[1+sum(x)*(m-sum(x))//2 for x in X]
-    print(m,n,max(W),min(v.bit_count() for v in R),len(X))
+  X = list(product((0,1),repeat=m))
+  labels = [(i,(i+h)%m) for i in range(m) for h in range(1,m//2+1)]
+  def row(row):
+    return sum(t<<j for j,t in enumerate(row))
+  def mat(x):
+    s = [1]+list(x)
+    t = [x[i]*(1-x[j]) for i,j in labels]
+    return ([row(s)*v for v in s]+
+        [v<<(m+1+i) for i,v in enumerate(t)])
+  vals = [mat(x) for x in X]
+  n = len(vals[0])
+  E = [[(v>>i)&1 for i,v in enumerate(M)] for M in vals]
+  R = [row(col) for col in zip(*E)]
+  Q = [row((M[i]>>j)&1 for M in vals) for i in range(n) for j in range(n)]
+  assert rank(R)==rank(R+Q)==n
+  W = [rank(M) for M in vals]
+  assert W==[1+sum(x)*(m-sum(x))//2 for x in X]
+  print(m,n,max(W),min(v.bit_count() for v in R),len(X))
 for m in (5,7,9,11):
-    case(m)
+  case(m)
 ```
 
 ```text
@@ -11923,74 +11938,74 @@ $`e=3`$ では第三を入れても一つ足りない。実際、極が五次の
 
 ```python
 def rank(rows):
-    P = {}
-    for x in rows:
-        while x:
-            i = x.bit_length()
-            if i not in P:
-                P[i] = x
-                break
-            x ^= P[i]
-    return len(P)
+  P = {}
+  for x in rows:
+    while x:
+      i = x.bit_length()
+      if i not in P:
+        P[i] = x
+        break
+      x ^= P[i]
+  return len(P)
 def elliptic(e):
-    def mon(a,b):
-        if b>=2:
-            return mon(a,b-1)^mon(a+3,b-2)
-        return 1<<(2*a+b)
-    def space(h):
-        return [(i,b) for b in (0,1) for i in range(h+1) if 2*i+3*b<=h]
-    parts = [[mon(a+2*i,b+2*j) for i,j in space(e-g)]
-             for a,b,g in [(0,0,0),(0,1,2),(1,0,1)]]
-    print(e,len(space(2*e)),rank(parts[0]+parts[1]),rank(sum(parts,[])))
+  def mon(a,b):
+    if b>=2:
+      return mon(a,b-1)^mon(a+3,b-2)
+    return 1<<(2*a+b)
+  def space(h):
+    return [(i,b) for b in (0,1) for i in range(h+1) if 2*i+3*b<=h]
+  parts = [[mon(a+2*i,b+2*j) for i,j in space(e-g)]
+       for a,b,g in [(0,0,0),(0,1,2),(1,0,1)]]
+  print(e,len(space(2*e)),rank(parts[0]+parts[1]),rank(sum(parts,[])))
 for e in range(2,8):
-    elliptic(e)
+  elliptic(e)
 def field(s,poly,d):
-    q = 1<<s
-    def op(a,b):
-        c = 0
-        while b:
-            if b&1:
-                c ^= a
-            b >>= 1
-            a <<= 1
-            if a>=q:
-                a ^= poly
-        return c
-    def frob(a,r):
-        for _ in range(r):
-            a = op(a,a)
-        return a
-    def tr(a):
-        h = 0
-        for i in range(s):
-            h ^= frob(a,i)
-        assert h<=1
-        return h
-    n = d*s
-    def pair(i,j):
-        a,b = i//s,j//s
-        if (a+b)%2:
-            return 0
-        c = op(1<<(i%s),1<<(j%s))
-        return frob(c,s-1)<<(s*((a+b)//2))
-    M = [[pair(i,j) for j in range(n)] for i in range(n)]
-    assert all(M[i][i]==1<<i for i in range(n))
-    cols = []
-    ranks = set()
-    for a in range(q):
-        p = [1]
-        for _ in range(d-1):
-            p.append(op(p[-1],a))
-        for b in range(1,q):
-            L = sum(tr(op(op(b,p[i//s]),1<<(i%s)))<<i for i in range(n))
-            cols.append(L)
-            B = [sum(((L&v).bit_count()%2)<<j for j,v in enumerate(row))
-                 for row in M]
-            ranks.add(rank(B))
-    assert rank(cols)==n
-    print(s,d,n,len(cols),sorted(ranks))
+  q = 1<<s
+  def op(a,b):
+    c = 0
+    while b:
+      if b&1:
+        c ^= a
+      b >>= 1
+      a <<= 1
+      if a>=q:
+        a ^= poly
+    return c
+  def frob(a,r):
+    for _ in range(r):
+      a = op(a,a)
+    return a
+  def tr(a):
+    h = 0
+    for i in range(s):
+      h ^= frob(a,i)
+    assert h<=1
+    return h
+  n = d*s
+  def pair(i,j):
+    a,b = i//s,j//s
+    if (a+b)%2:
+      return 0
+    c = op(1<<(i%s),1<<(j%s))
+    return frob(c,s-1)<<(s*((a+b)//2))
+  M = [[pair(i,j) for j in range(n)] for i in range(n)]
+  assert all(M[i][i]==1<<i for i in range(n))
+  cols = []
+  ranks = set()
+  for a in range(q):
+    p = [1]
+    for _ in range(d-1):
+      p.append(op(p[-1],a))
+    for b in range(1,q):
+      L = sum(tr(op(op(b,p[i//s]),1<<(i%s)))<<i for i in range(n))
+      cols.append(L)
+      B = [sum(((L&v).bit_count()%2)<<j for j,v in enumerate(row))
+         for row in M]
+      ranks.add(rank(B))
+  assert rank(cols)==n
+  print(s,d,n,len(cols),sorted(ranks))
 for s,h in [(2,7),(3,11),(4,19),(5,37)]:
-    field(s,h,(1<<s)//2)
+  field(s,h,(1<<s)//2)
 ```
 
 ```text
@@ -12165,60 +12180,60 @@ $`r`$ 個の和全てから、$`P_i`$ は同一の $`P`$ である。奇数 $`r`
 ```python
 from itertools import product, combinations
 def rank(L):
-    P = {}
-    for x in L:
-        while x:
-            j = x.bit_length()
-            if j not in P:
-                P[j] = x
-                break
-            x ^= P[j]
-    return len(P)
+  P = {}
+  for x in L:
+    while x:
+      j = x.bit_length()
+      if j not in P:
+        P[j] = x
+        break
+      x ^= P[j]
+  return len(P)
 def matrix(n,v,t):
-    M = [v & (1<<i) for i in range(n)]
-    for k,(i,j) in enumerate(combinations(range(n),2)):
-        if t>>k & 1:
-            M[i] |= 1<<j
-            M[j] |= 1<<i
-    return M
+  M = [v & (1<<i) for i in range(n)]
+  for k,(i,j) in enumerate(combinations(range(n),2)):
+    if t>>k & 1:
+      M[i] |= 1<<j
+      M[j] |= 1<<i
+  return M
 def change(A,v,b):
-    return [x ^ (v if b>>i&1 else 0) ^ (b if v>>i&1 else 0)
-            for i,x in enumerate(A)]
+  return [x ^ (v if b>>i&1 else 0) ^ (b if v>>i&1 else 0)
+      for i,x in enumerate(A)]
 def arrow(n,i,a):
-    L = matrix(n,1<<i,0)
-    return change(L,1<<i,a)
+  L = matrix(n,1<<i,0)
+  return change(L,1<<i,a)
 def add(*args):
-    S = [0]*len(args[0])
-    for M in args:
-        S = [s^x for s,x in zip(S,M)]
-    return S
+  S = [0]*len(args[0])
+  for M in args:
+    S = [s^x for s,x in zip(S,M)]
+  return S
 def forms(n):
-    W = list(range(1<<n))
-    L = [matrix(n,4,t) for t in range(1<<(n*(n-1)//2))]
-    for M in L:
-        for b in W:
-            assert (rank(M)<=4)==(rank(change(M,4,b))<=4)
-    F = [M for M in L if rank(M)<=2]
-    assert len(F)==len(W)//2
-    assert all(arrow(n,2,a) in F for a in W if not a&4)
-    for p in (1,2,3):
-        G = [M for M in F if rank(add(M,matrix(n,p,0)))<=1+p.bit_count()]
-        assert len(G)==1<<p.bit_count()
-        assert all(arrow(n,2,a) in G for a in range(4) if a|p==p)
-    return len(F)
+  W = list(range(1<<n))
+  L = [matrix(n,4,t) for t in range(1<<(n*(n-1)//2))]
+  for M in L:
+    for b in W:
+      assert (rank(M)<=4)==(rank(change(M,4,b))<=4)
+  F = [M for M in L if rank(M)<=2]
+  assert len(F)==len(W)//2
+  assert all(arrow(n,2,a) in F for a in W if not a&4)
+  for p in (1,2,3):
+    G = [M for M in F if rank(add(M,matrix(n,p,0)))<=1+p.bit_count()]
+    assert len(G)==1<<p.bit_count()
+    assert all(arrow(n,2,a) in G for a in range(4) if a|p==p)
+  return len(F)
 print(forms(5))
 def possible(x,y,s):
-    a,b = arrow(5,2,x), arrow(5,3,2*y)
-    c = matrix(5,s,0)
-    return [z for z in range(4) if rank(add(a,b,c,arrow(5,4,z)))<=3]
+  a,b = arrow(5,2,x), arrow(5,3,2*y)
+  c = matrix(5,s,0)
+  return [z for z in range(4) if rank(add(a,b,c,arrow(5,4,z)))<=3]
 for x,y in product(range(2),repeat=2):
-    print(x,y,[possible(x,y,s) for s in range(4)])
+  print(x,y,[possible(x,y,s) for s in range(4)])
 for r in (3,4):
-    M = [matrix(2,a,t) for a in range(4) for t in (0,1)]
-    def test(L):
-        return all(len(S)+rank(add(*S))<=r for n in range(1,r+1)
-                   for S in combinations(L,n))
-    print(r,sum(test(L) for L in product(M,repeat=r+1)))
+  M = [matrix(2,a,t) for a in range(4) for t in (0,1)]
+  def test(L):
+    return all(len(S)+rank(add(*S))<=r for n in range(1,r+1)
+           for S in combinations(L,n))
+  print(r,sum(test(L) for L in product(M,repeat=r+1)))
 ```
 
 ```text
@@ -12360,52 +12375,52 @@ $`B_0`$ 以外の各対 $`A`$ に対し、今度は二対 $`A,B_0`$ に (235) �
 ```python
 from itertools import product
 def mul(a,b):
-    return tuple(a[i] for i in b)
+  return tuple(a[i] for i in b)
 def parity(g):
-    return sum(a>b for i,a in enumerate(g) for b in g[i+1:])%2
+  return sum(a>b for i,a in enumerate(g) for b in g[i+1:])%2
 def two(n):
-    if n<2:
-        return [tuple(range(n))]
-    out = []
-    for z in two(n//2):
-        for f in product((0,1),repeat=n//2):
-            u = tuple(2*z[i//2]+((i%2)^f[i//2]) for i in range(2*len(z)))
-            out.append(u+((n-1,) if n%2 else ()))
-    return out
+  if n<2:
+    return [tuple(range(n))]
+  out = []
+  for z in two(n//2):
+    for f in product((0,1),repeat=n//2):
+      u = tuple(2*z[i//2]+((i%2)^f[i//2]) for i in range(2*len(z)))
+      out.append(u+((n-1,) if n%2 else ()))
+  return out
 V4 = [(0,1,2,3),(1,0,3,2),(2,3,0,1),(3,2,1,0)]
 rep = [V4[0],(1,0,2,3)]
 def value(u,h,e):
-    p = parity(u)
-    r = e*p
-    for b in range(2):
-        key = mul(rep[p^b],mul(u,rep[b]))
-        i = V4.index(key)
-        r ^= (i&1)^(h*(i>>1))
-    return r
+  p = parity(u)
+  r = e*p
+  for b in range(2):
+    key = mul(rep[p^b],mul(u,rep[b]))
+    i = V4.index(key)
+    r ^= (i&1)^(h*(i>>1))
+  return r
 for n in range(6,15,2):
-    P = two(n)
-    m = n//2
-    q = [(i,i+1) for i in range(0,m-1,2)]
-    extra = [(i,m-1) for i in range(m-1)] if m%2 else []
-    for g in P:
-        T = tuple(g[2*i]//2 for i in range(m))
-        p = parity(g)
-        def total(A,h,e):
-            w = 0
-            for i,j in A:
-                X = [g[t] for t in (2*i,2*i+1,2*j,2*j+1)]
-                assert tuple(sorted((T[i],T[j]))) in A
-                w ^= value(tuple(sorted(X).index(t) for t in X),h,e)
-            return w
-        for h,e in product((0,1),repeat=2):
-            d = total(q,h,e)
-            u = total(extra,h,e)
-            b = g[-1]%2^1 if m%2 else 0
-            assert d == parity(T)^(e*(p^b))
-            assert u == (e*(p^b) if m%2 else 0)
-            if not p and m%2:
-                assert d^u == parity(T)
-    print(n,len(P),len(q),len(extra))
+  P = two(n)
+  m = n//2
+  q = [(i,i+1) for i in range(0,m-1,2)]
+  extra = [(i,m-1) for i in range(m-1)] if m%2 else []
+  for g in P:
+    T = tuple(g[2*i]//2 for i in range(m))
+    p = parity(g)
+    def total(A,h,e):
+      w = 0
+      for i,j in A:
+        X = [g[t] for t in (2*i,2*i+1,2*j,2*j+1)]
+        assert tuple(sorted((T[i],T[j]))) in A
+        w ^= value(tuple(sorted(X).index(t) for t in X),h,e)
+      return w
+    for h,e in product((0,1),repeat=2):
+      d = total(q,h,e)
+      u = total(extra,h,e)
+      b = g[-1]%2^1 if m%2 else 0
+      assert d == parity(T)^(e*(p^b))
+      assert u == (e*(p^b) if m%2 else 0)
+      if not p and m%2:
+        assert d^u == parity(T)
+  print(n,len(P),len(q),len(extra))
 ```
 
 ```text
@@ -12609,120 +12624,120 @@ $`B(v,xv)`$ は $`LxL`$ とその逆で同じ、$`x\in L`$ では零だから、
 from itertools import product
 from functools import cache
 def run(p,sp,sl=False):
-    @cache
-    def mul(x,y):
-        return tuple(tuple(sum(a*b for a,b in zip(u,v))%p
-            for v in zip(*y)) for u in x)
-    def neg(x):
-        return tuple(tuple(-v%p for v in u) for u in x)
-    def eye(n):
-        return tuple(tuple(int(i==j) for i in range(n)) for j in range(n))
-    def power(x,h):
-        if h==0:
-            return eye(len(x))
-        y = power(mul(x,x),h//2)
-        return mul(x,y) if h%2 else y
-    def block(x,y,b=0):
-        z = ((0,0),(0,0))
-        return tuple(u+v for a,c in ([(z,x),(y,z)] if b else [(x,z),(z,y)])
-                     for u,v in zip(a,c))
-    @cache
-    def inv(x):
-        n = len(x)
-        w = [list(u+v) for u,v in zip(x,eye(n))]
-        for i in range(n):
-            j = next(h for h in range(i,n) if w[h][i])
-            w[i],w[j] = w[j],w[i]
-            w[i] = [u*pow(w[i][i],-1,p)%p for u in w[i]]
-            for j in range(n):
-                if j!=i:
-                    w[j] = [(u-w[j][i]*v)%p for u,v in zip(w[j],w[i])]
-        return tuple(tuple(u[n:]) for u in w)
-    def conj(x,y):
-        return mul(mul(x,y),inv(x))
-    I,E = eye(2),eye(4)
-    Z = neg(I)
-    v = (p+1 if p%4==3 else p-1) if sp else p*p-1
-    d = (v&-v)//2
-    if p%4==3:
-        def m(x,y):
-            return ((x,-y%p),(y,x))
-        a = next(m(x,y) for x,y in product(range(p),repeat=2)
-                 if power(m(x,y),d)==Z)
-        t = mul(next(m(x,y) for x,y in product(range(p),repeat=2)
-                     if (x*x+y*y)%p==(p-1 if sp else 1)),((1,0),(0,p-1)))
-    else:
-        b = next(x for x in range(p) if pow(x,d,p)==p-1)
-        a,t = ((b,0),(0,pow(b,-1,p))),((0,1),(p-1,0))
-    A = [power(a,i) for i in range(2*d)]
-    Q = A+[mul(x,t) for x in A]
-    assert len(set(Q))==4*d
-    assert conj(t,a)==power(a,(-1 if sp else d-1)%(2*d))
-    G = [block(a,I),block(t,I),block(I,I,1)]
-    Y = A[::2]+[mul(y,t) for y in A[1::2]] if sl else Q
-    if sl:
-        G = [block(A[2],I),block(mul(a,t),I),block(I,I,1),block(t,t)]
-    H = tuple(u+u for u in I)+tuple(u+v for u,v in zip(I,Z))
-    L = {block(x,(x if not c else neg(x)),b):c^b
-         for x,b,c in product(Q,range(2),range(2))}
-    assert all(L[conj(H,x)]==v for x,v in L.items())
-    def inside(x):
-        b = all(u==0 for row in x[:2] for u in row[:2])
-        h = tuple(r[2*b:2*b+2] for r in x[:2])
-        k = tuple(r[2-2*b:4-2*b] for r in x[2:])
-        return h in Q and k in Q and x==block(h,k,b)
-    def trace(g):
-        S = {conj(g,x) for x in L if inside(conj(g,x))}
-        R = []
-        for h in Y:
-            u = block(h,I)
-            if not any(mul(inv(r),u) in S for r in R):
-                R.append(u)
-        assert len(R)*len(S)==2*len(Y)*len(Q)
-        R = [mul(r,g) for r in R]
-        out = []
-        for h in G:
-            todo = set(R)
-            val,F = 0,[]
-            while todo:
-                r = todo.pop()
-                y,l = mul(h,r),1
-                while mul(inv(r),y) not in L:
-                    z = next(x for x in todo if mul(inv(x),y) in L)
-                    todo.remove(z)
-                    y,l = mul(h,y),l+1
-                val ^= L[mul(inv(r),y)]
-                if l%2==0:
-                    F.append(mul(inv(r),mul(power(h,l//2),r)))
-            out.append((val,F))
-        return len(R),out
-    def zero(F):
-        while F:
-            x = F.pop()
-            if x in L:
-                continue
-            i = next((i for i,y in enumerate(F) if any(
-                mul(mul(z,u),y) in L for z in (x,inv(x)) for u in L)),None)
-            if i is None:
-                return False
-            F.pop(i)
-        return True
-    n,U = trace(E)
-    e = block(A[d//2],I)
-    m,W = (trace(mul(H,block(A[d//4],I))) if d>=4
-           else (0,[(0,[])]*3))
-    for i,((b,F),(c,D)) in enumerate(zip(U,W)):
-        x = i==3 or (i==2 and d>=4 and not (sl and d==4))
-        y = i>=2 and d>=4
-        assert (b,c)==(int(i>=2),0)
-        assert zero(F+[e]*x) and zero(D+[e]*y)
-    print(p,"Sp" if sp else ("SL" if sl else "GL"),d,n,m)
-    mul.cache_clear()
+  @cache
+  def mul(x,y):
+    return tuple(tuple(sum(a*b for a,b in zip(u,v))%p
+      for v in zip(*y)) for u in x)
+  def neg(x):
+    return tuple(tuple(-v%p for v in u) for u in x)
+  def eye(n):
+    return tuple(tuple(int(i==j) for i in range(n)) for j in range(n))
+  def power(x,h):
+    if h==0:
+      return eye(len(x))
+    y = power(mul(x,x),h//2)
+    return mul(x,y) if h%2 else y
+  def block(x,y,b=0):
+    z = ((0,0),(0,0))
+    return tuple(u+v for a,c in ([(z,x),(y,z)] if b else [(x,z),(z,y)])
+           for u,v in zip(a,c))
+  @cache
+  def inv(x):
+    n = len(x)
+    w = [list(u+v) for u,v in zip(x,eye(n))]
+    for i in range(n):
+      j = next(h for h in range(i,n) if w[h][i])
+      w[i],w[j] = w[j],w[i]
+      w[i] = [u*pow(w[i][i],-1,p)%p for u in w[i]]
+      for j in range(n):
+        if j!=i:
+          w[j] = [(u-w[j][i]*v)%p for u,v in zip(w[j],w[i])]
+    return tuple(tuple(u[n:]) for u in w)
+  def conj(x,y):
+    return mul(mul(x,y),inv(x))
+  I,E = eye(2),eye(4)
+  Z = neg(I)
+  v = (p+1 if p%4==3 else p-1) if sp else p*p-1
+  d = (v&-v)//2
+  if p%4==3:
+    def m(x,y):
+      return ((x,-y%p),(y,x))
+    a = next(m(x,y) for x,y in product(range(p),repeat=2)
+         if power(m(x,y),d)==Z)
+    t = mul(next(m(x,y) for x,y in product(range(p),repeat=2)
+           if (x*x+y*y)%p==(p-1 if sp else 1)),((1,0),(0,p-1)))
+  else:
+    b = next(x for x in range(p) if pow(x,d,p)==p-1)
+    a,t = ((b,0),(0,pow(b,-1,p))),((0,1),(p-1,0))
+  A = [power(a,i) for i in range(2*d)]
+  Q = A+[mul(x,t) for x in A]
+  assert len(set(Q))==4*d
+  assert conj(t,a)==power(a,(-1 if sp else d-1)%(2*d))
+  G = [block(a,I),block(t,I),block(I,I,1)]
+  Y = A[::2]+[mul(y,t) for y in A[1::2]] if sl else Q
+  if sl:
+    G = [block(A[2],I),block(mul(a,t),I),block(I,I,1),block(t,t)]
+  H = tuple(u+u for u in I)+tuple(u+v for u,v in zip(I,Z))
+  L = {block(x,(x if not c else neg(x)),b):c^b
+     for x,b,c in product(Q,range(2),range(2))}
+  assert all(L[conj(H,x)]==v for x,v in L.items())
+  def inside(x):
+    b = all(u==0 for row in x[:2] for u in row[:2])
+    h = tuple(r[2*b:2*b+2] for r in x[:2])
+    k = tuple(r[2-2*b:4-2*b] for r in x[2:])
+    return h in Q and k in Q and x==block(h,k,b)
+  def trace(g):
+    S = {conj(g,x) for x in L if inside(conj(g,x))}
+    R = []
+    for h in Y:
+      u = block(h,I)
+      if not any(mul(inv(r),u) in S for r in R):
+        R.append(u)
+    assert len(R)*len(S)==2*len(Y)*len(Q)
+    R = [mul(r,g) for r in R]
+    out = []
+    for h in G:
+      todo = set(R)
+      val,F = 0,[]
+      while todo:
+        r = todo.pop()
+        y,l = mul(h,r),1
+        while mul(inv(r),y) not in L:
+          z = next(x for x in todo if mul(inv(x),y) in L)
+          todo.remove(z)
+          y,l = mul(h,y),l+1
+        val ^= L[mul(inv(r),y)]
+        if l%2==0:
+          F.append(mul(inv(r),mul(power(h,l//2),r)))
+      out.append((val,F))
+    return len(R),out
+  def zero(F):
+    while F:
+      x = F.pop()
+      if x in L:
+        continue
+      i = next((i for i,y in enumerate(F) if any(
+        mul(mul(z,u),y) in L for z in (x,inv(x)) for u in L)),None)
+      if i is None:
+        return False
+      F.pop(i)
+    return True
+  n,U = trace(E)
+  e = block(A[d//2],I)
+  m,W = (trace(mul(H,block(A[d//4],I))) if d>=4
+       else (0,[(0,[])]*3))
+  for i,((b,F),(c,D)) in enumerate(zip(U,W)):
+    x = i==3 or (i==2 and d>=4 and not (sl and d==4))
+    y = i>=2 and d>=4
+    assert (b,c)==(int(i>=2),0)
+    assert zero(F+[e]*x) and zero(D+[e]*y)
+  print(p,"Sp" if sp else ("SL" if sl else "GL"),d,n,m)
+  mul.cache_clear()
 for p in [3,7,31]:
-    run(p,False)
-    run(p,False,True)
+  run(p,False)
+  run(p,False,True)
 for p in [3,5,7,17]:
-    run(p,True)
+  run(p,True)
 ```
 
 ```text
@@ -13103,47 +13118,47 @@ from itertools import product
 from functools import cache
 @cache
 def mul(a,b):
-    r = 0
-    while b:
-        if b&1:
-            r ^= a
-        a = (a<<1)^(19 if a&8 else 0)
-        b >>= 1
-    return r
+  r = 0
+  while b:
+    if b&1:
+      r ^= a
+    a = (a<<1)^(19 if a&8 else 0)
+    b >>= 1
+  return r
 def sq(x):
-    return mul(x,x)
+  return mul(x,x)
 def rank(M):
-    piv = {}
-    for x in M:
-        while x:
-            j = x.bit_length()
-            if j not in piv:
-                piv[j] = x
-                break
-            x ^= piv[j]
-    return len(piv)
+  piv = {}
+  for x in M:
+    while x:
+      j = x.bit_length()
+      if j not in piv:
+        piv[j] = x
+        break
+      x ^= piv[j]
+  return len(piv)
 F = range(16)
 P = [(x,y) for x,y in product(F,repeat=2) if sq(y)^y==mul(sq(sq(x)),x)]
 table,mats,hist = [],[],Counter()
 for x,y in P:
-    u,v = sq(x),mul(x,sq(x))
-    basis = [1,x,u,v,sq(u),y,mul(x,y)]
-    abc = [(1,0,0),(0,1,0),(x,0,0),(0,x,u),(u,0,y),(y,u,0),(v,y,0)]
-    def D(X,Y):
-        a,b,c = X
-        A,B,C = Y
-        return mul(a,A)^mul(x,mul(b,B))^mul(c,B)^mul(b,C)
-    assert [D(p,p) for p in abc]==basis
-    table.append(basis)
-    mats.append([D(p,q) for p in abc for q in abc])
-    U = [tuple(mul(1<<j,t) for t in p) for p in abc for j in range(4)]
-    M = [[D(p,q) for q in U] for p in U]
-    for h in range(1,16):
-        hist[rank([sum(((v&h).bit_count()%2)<<j for j,v in enumerate(row))
-                   for row in M])] += 1
+  u,v = sq(x),mul(x,sq(x))
+  basis = [1,x,u,v,sq(u),y,mul(x,y)]
+  abc = [(1,0,0),(0,1,0),(x,0,0),(0,x,u),(u,0,y),(y,u,0),(v,y,0)]
+  def D(X,Y):
+    a,b,c = X
+    A,B,C = Y
+    return mul(a,A)^mul(x,mul(b,B))^mul(c,B)^mul(b,C)
+  assert [D(p,p) for p in abc]==basis
+  table.append(basis)
+  mats.append([D(p,q) for p in abc for q in abc])
+  U = [tuple(mul(1<<j,t) for t in p) for p in abc for j in range(4)]
+  M = [[D(p,q) for q in U] for p in U]
+  for h in range(1,16):
+    hist[rank([sum(((v&h).bit_count()%2)<<j for j,v in enumerate(row))
+           for row in M])] += 1
 def expand(rows):
-    return [sum(mul(v,1<<b)<<(4*i) for i,v in enumerate(col))
-            for col in zip(*rows) for b in range(4)]
+  return [sum(mul(v,1<<b)<<(4*i) for i,v in enumerate(col))
+      for col in zip(*rows) for b in range(4)]
 A,B = expand(table),expand(mats)
 print(len(P),rank(A),rank(A+B),sorted(hist.items()))
 ```
@@ -13539,64 +13554,64 @@ $`\Delta_{u+u'} h(x)=\Delta_u h(x)+\Delta_{u'} h(x+u)`$ を使えば $`\sum U_i`
 ```python
 from itertools import product,combinations
 def check(n,dirs):
-    X = range(1<<n)
-    m = len(dirs)
-    def bit(x,i):
-        return x>>i&1
-    def table(fun):
-        return sum(fun(i,x)<<(i*len(X)+x) for i in range(m) for x in X)
-    piv = {}
-    def red(x):
-        for j in sorted(piv,reverse=True):
-            if x>>j&1:
-                x ^= piv[j]
-        return x
-    def put(x):
-        x = red(x)
-        if x:
-            piv[x.bit_length()-1] = x
+  X = range(1<<n)
+  m = len(dirs)
+  def bit(x,i):
+    return x>>i&1
+  def table(fun):
+    return sum(fun(i,x)<<(i*len(X)+x) for i in range(m) for x in X)
+  piv = {}
+  def red(x):
+    for j in sorted(piv,reverse=True):
+      if x>>j&1:
+        x ^= piv[j]
+    return x
+  def put(x):
+    x = red(x)
+    if x:
+      piv[x.bit_length()-1] = x
+  for y in X:
+    put(table(lambda i,x:int(x==y)))
+  for a,u in enumerate(dirs):
     for y in X:
-        put(table(lambda i,x:int(x==y)))
-    for a,u in enumerate(dirs):
-        for y in X:
-            put(table(lambda i,x:int(i==a and min(x,x^u)==y)))
-    image = set()
-    for mat in range(1<<(n*n)):
-        def B(x,y):
-            return sum(bit(mat,i*n+j)*bit(x,i)*bit(y,j)
-                       for i in range(n) for j in range(n))%2
-        if any(B(u,u) for u in dirs):
-            continue
-        def path(i,x):
-            u = dirs[i]
-            h = u if bit(x,u.bit_length()-1) else 0
-            return B(x^h,h)
-        for shift in range(1<<m):
-            image.add(red(table(lambda i,x:
-                path(i,x)^(bit(shift,i)&bit(x,dirs[i].bit_length()-1)))))
-    pairs = list(combinations(range(n),2))
-    def q(mask,x):
-        return sum(bit(mask,k)*bit(x,i)*bit(x,j)
-                   for k,(i,j) in enumerate(pairs))%2
-    def xor(a):
-        out = 0
-        for v in a:
-            out ^= v
-        return out
-    rel = [r for r in range(1,1<<m)
-           if not xor(u for i,u in enumerate(dirs) if bit(r,i))]
-    good = count = 0
-    for Q in product(range(1<<len(pairs)),repeat=m):
-        ok = all(not xor(q(Q[i],u^v)^q(Q[i],u)^q(Q[i],v)
-                         for i,u in enumerate(dirs) if bit(r,i))
-                 for r in rel for v in X)
-        assert ok==(red(table(lambda i,x:q(Q[i],x))) in image)
-        good += ok
-        count += 1
-    print(n,dirs,count,good,len(image))
+      put(table(lambda i,x:int(i==a and min(x,x^u)==y)))
+  image = set()
+  for mat in range(1<<(n*n)):
+    def B(x,y):
+      return sum(bit(mat,i*n+j)*bit(x,i)*bit(y,j)
+             for i in range(n) for j in range(n))%2
+    if any(B(u,u) for u in dirs):
+      continue
+    def path(i,x):
+      u = dirs[i]
+      h = u if bit(x,u.bit_length()-1) else 0
+      return B(x^h,h)
+    for shift in range(1<<m):
+      image.add(red(table(lambda i,x:
+        path(i,x)^(bit(shift,i)&bit(x,dirs[i].bit_length()-1)))))
+  pairs = list(combinations(range(n),2))
+  def q(mask,x):
+    return sum(bit(mask,k)*bit(x,i)*bit(x,j)
+           for k,(i,j) in enumerate(pairs))%2
+  def xor(a):
+    out = 0
+    for v in a:
+      out ^= v
+    return out
+  rel = [r for r in range(1,1<<m)
+       if not xor(u for i,u in enumerate(dirs) if bit(r,i))]
+  good = count = 0
+  for Q in product(range(1<<len(pairs)),repeat=m):
+    ok = all(not xor(q(Q[i],u^v)^q(Q[i],u)^q(Q[i],v)
+             for i,u in enumerate(dirs) if bit(r,i))
+         for r in rel for v in X)
+    assert ok==(red(table(lambda i,x:q(Q[i],x))) in image)
+    good += ok
+    count += 1
+  print(n,dirs,count,good,len(image))
 for n,L in [(2,[1,1]),(2,[1,2]),(2,[1,2,3]),
-            (3,[1,2,4]),(3,[1,2,4,7])]:
-    check(n,L)
+      (3,[1,2,4]),(3,[1,2,4,7])]:
+  check(n,L)
 ```
 
 ```text
@@ -13905,76 +13920,76 @@ from itertools import product
 from collections import Counter
 from functools import cache
 for n in (2,4,8):
-    hit = set()
-    for g in range(1,n,2):
-        if g*g%n!=1:
-            continue
-        for a,b,h,z in product(range(1,n,2),range(n),range(n),range(n)):
-            if ((g-1)*b)%n:
-                continue
-            if (2*z-(1+g)*(a-2*h)+2*b)%n:
-                continue
-            if (g-1)*z%n==n//2:
-                hit.add((g,b%2))
-    print(n,sorted(hit))
+  hit = set()
+  for g in range(1,n,2):
+    if g*g%n!=1:
+      continue
+    for a,b,h,z in product(range(1,n,2),range(n),range(n),range(n)):
+      if ((g-1)*b)%n:
+        continue
+      if (2*z-(1+g)*(a-2*h)+2*b)%n:
+        continue
+      if (g-1)*z%n==n//2:
+        hit.add((g,b%2))
+  print(n,sorted(hit))
 U = list(product(range(8),repeat=2))
 O = (0,0)
 @cache
 def add(x,y):
-    return tuple((u+v)%8 for u,v in zip(x,y))
+  return tuple((u+v)%8 for u,v in zip(x,y))
 @cache
 def neg(x):
-    return tuple(-u%8 for u in x)
+  return tuple(-u%8 for u in x)
 @cache
 def F(x,y):
-    return (x[0]*y[0]+5*x[1]*y[1])%8
+  return (x[0]*y[0]+5*x[1]*y[1])%8
 def mul(p,q):
-    a,b,z = p
-    c,d,w = q
-    return add(a,c),add(b,d),(z+w+F(a,c)+F(b,d)-3*F(b,c))%8
+  a,b,z = p
+  c,d,w = q
+  return add(a,c),add(b,d),(z+w+F(a,c)+F(b,d)-3*F(b,c))%8
 def inv(p):
-    a,b,z = p
-    return neg(a),neg(b),(-z+F(a,a)+F(b,b)-3*F(b,a))%8
+  a,b,z = p
+  return neg(a),neg(b),(-z+F(a,a)+F(b,b)-3*F(b,a))%8
 def I(x):
-    return x,O,0
+  return x,O,0
 def J(x):
-    return O,x,0
+  return O,x,0
 @cache
 def K(x):
-    return inv(mul(I(x),J(x)))
+  return inv(mul(I(x),J(x)))
 @cache
 def r(p):
-    a,b,z = p
-    return mul(mul(J(a),K(b)),(O,O,z))
+  a,b,z = p
+  return mul(mul(J(a),K(b)),(O,O,z))
 @cache
 def s(p):
-    a,b,z = p
-    return mul(mul(I(a),K(b)),(O,O,(F(a,a)+F(b,b)-z)%8))
+  a,b,z = p
+  return mul(mul(I(a),K(b)),(O,O,(F(a,a)+F(b,b)-z)%8))
 @cache
 def T(p):
-    a,b,z = p
-    return a[::-1],b[::-1],5*z%8
+  a,b,z = p
+  return a[::-1],b[::-1],5*z%8
 gens = [I(x) for x in [(1,0),(0,1)]]+[J(x) for x in [(1,0),(0,1)]]
 A,C,X = set(),[],set()
 for p in product(U,U,range(8)):
-    assert r(r(r(p)))==s(s(p))==T(T(p))==p and s(r(s(p)))==r(r(p))
-    assert T(s(p))==s(T(p)) and T(r(p))==r(T(p))
-    for g in gens:
-        for f in [r,s,T]:
-            assert f(mul(g,p))==mul(f(g),f(p))
-    if s(p)==p:
-        C.append(p)
-    if r(p)==p:
-        A.add(p)
-    if mul(inv(p),s(p))[:2]==(O,O):
-        X.add(p[:2])
+  assert r(r(r(p)))==s(s(p))==T(T(p))==p and s(r(s(p)))==r(r(p))
+  assert T(s(p))==s(T(p)) and T(r(p))==r(T(p))
+  for g in gens:
+    for f in [r,s,T]:
+      assert f(mul(g,p))==mul(f(g),f(p))
+  if s(p)==p:
+    C.append(p)
+  if r(p)==p:
+    A.add(p)
+  if mul(inv(p),s(p))[:2]==(O,O):
+    X.add(p[:2])
 assert A=={(O,O,h) for h in range(8)}
 cost = Counter()
 for x,b in X:
-    assert b==O
-    for a in C:
-        if add(a[0],x[::-1])==x:
-            cost[(sum(x)%2,mul(a,T(a))[2])] += 1
+  assert b==O
+  for a in C:
+    if add(a[0],x[::-1])==x:
+      cost[(sum(x)%2,mul(a,T(a))[2])] += 1
 print(len(X),len(C),len(A.intersection(C)),sorted(cost.items()))
 ```
 
@@ -14193,37 +14208,37 @@ $`Q_8`$ の二軸と中心は四ビットずつで、$`d`$ に4と8のビット�
 ```python
 from itertools import product
 def mul(x,y):
-    a,b,z,d,p,q = x
-    A,B,Z,D,P,Q = y
-    return (a^A,b^B,z^Z^(a&A)^(b&B)^(b&A),d^D,
-            (p+(-1)**q*P)%4,q^Q)
+  a,b,z,d,p,q = x
+  A,B,Z,D,P,Q = y
+  return (a^A,b^B,z^Z^(a&A)^(b&B)^(b&A),d^D,
+      (p+(-1)**q*P)%4,q^Q)
 one = (0,)*6
 def inv(x):
-    y = mul(x,x)
-    return mul(x,y)
+  y = mul(x,x)
+  return mul(x,y)
 def r(x):
-    a,b,z,d,p,q = x
-    return b,a^b,z,d,p,q
+  a,b,z,d,p,q = x
+  return b,a^b,z,d,p,q
 def s(x):
-    a,b,z,d,p,q = x
-    return b,a,z^a^b^(a&b)^d,d,p,q
+  a,b,z,d,p,q = x
+  return b,a,z^a^b^(a&b)^d,d,p,q
 def test(n,D):
-    X,C = set(),[]
-    for x in product(range(n),range(n),range(16),D,range(4),range(2)):
-        assert r(r(r(x)))==s(s(x))==x and s(r(s(x)))==r(r(x))
-        if s(x)==x:
-            C.append(x)
-        if mul(mul(x,r(x)),r(r(x)))==one and s(x)==inv(r(r(x))):
-            X.add(x)
-    reps = [(0,x,x,0,0,0) for x in (0,1,2,7)]
-    assert set(reps)<=X
-    def act(c,x):
-        return mul(mul(c,x),r(inv(c)))
-    orb = [frozenset(act(c,x) for c in C) for x in X]
-    assert all(y<=X for y in orb)
-    print(n*n*16*len(D)*8,len(X),len(C),len(set(orb)),
-          sum(act(c,one)==one for c in C),
-          len({act(c,x) for x in reps for c in C}))
+  X,C = set(),[]
+  for x in product(range(n),range(n),range(16),D,range(4),range(2)):
+    assert r(r(r(x)))==s(s(x))==x and s(r(s(x)))==r(r(x))
+    if s(x)==x:
+      C.append(x)
+    if mul(mul(x,r(x)),r(r(x)))==one and s(x)==inv(r(r(x))):
+      X.add(x)
+  reps = [(0,x,x,0,0,0) for x in (0,1,2,7)]
+  assert set(reps)<=X
+  def act(c,x):
+    return mul(mul(c,x),r(inv(c)))
+  orb = [frozenset(act(c,x) for c in C) for x in X]
+  assert all(y<=X for y in orb)
+  print(n*n*16*len(D)*8,len(X),len(C),len(set(orb)),
+      sum(act(c,one)==one for c in C),
+      len({act(c,x) for x in reps for c in C}))
 test(16,[0,4,8,12])
 test(8,[0])
 test(8,[0,4])
@@ -14412,53 +14427,53 @@ $`K=1`$ の場合、$`J'\ne1`$ なら2群による $`J'`$ への作用の固定�
 ```python
 from itertools import permutations,product
 def mul(x,y):
-    return tuple(x[i] for i in y)
+  return tuple(x[i] for i in y)
 def inv(x):
-    return tuple(x.index(i) for i in range(len(x)))
+  return tuple(x.index(i) for i in range(len(x)))
 def parity(x):
-    return sum(v>w for i,v in enumerate(x) for w in x[i+1:])%2
+  return sum(v>w for i,v in enumerate(x) for w in x[i+1:])%2
 def gen(n,S):
-    L = [tuple(range(n))]
-    U = set(L)
-    for x in L:
-        for h in S:
-            y = mul(h,x)
-            if y not in U:
-                U.add(y)
-                L.append(y)
-    return U
+  L = [tuple(range(n))]
+  U = set(L)
+  for x in L:
+    for h in S:
+      y = mul(h,x)
+      if y not in U:
+        U.add(y)
+        L.append(y)
+  return U
 for n in (5,6,7):
-    G = [p for p in permutations(range(n)) if not parity(p)]
-    a,b = (1,0,3,2),(2,3,0,1)
-    if n==5:
-        D = [x+(4,) for x in (a,b)]
-    else:
-        D = [x+((5,4) if parity(x) else (4,5))+tuple(range(6,n))
-             for x in ((1,0,2,3),b)]
-    T = gen(n,D)
-    def act(x,u):
-        return mul(mul(x,u),inv(x))
-    M = [x for x in G if all(act(x,u) in T for u in D)]
-    x = next(x for x in G if len(gen(n,D+[x]))==len(G))
-    S = gen(n,M+[act(x,u) for u in D])
-    assert len(S)==len(G)
-    print(n,len(T),len(M),len(S))
+  G = [p for p in permutations(range(n)) if not parity(p)]
+  a,b = (1,0,3,2),(2,3,0,1)
+  if n==5:
+    D = [x+(4,) for x in (a,b)]
+  else:
+    D = [x+((5,4) if parity(x) else (4,5))+tuple(range(6,n))
+       for x in ((1,0,2,3),b)]
+  T = gen(n,D)
+  def act(x,u):
+    return mul(mul(x,u),inv(x))
+  M = [x for x in G if all(act(x,u) in T for u in D)]
+  x = next(x for x in G if len(gen(n,D+[x]))==len(G))
+  S = gen(n,M+[act(x,u) for u in D])
+  assert len(S)==len(G)
+  print(n,len(T),len(M),len(S))
 for b in range(1,6):
-    n = 1<<b
-    def r(g):
-        x,y,h = g
-        return y,x^y,h
-    def s(g,j):
-        x,y,h = g
-        a,c = x&j,y&j
-        return x^a^c,y^a^c,h^bool(a|c)
-    A = list(product(range(n),range(n),range(2)))
-    C = [g for g in A if all(s(g,1<<j)==g for j in range(b))]
-    K = [g for g in C if r(g)==g]
-    X = {(x,y) for x,y,h in A if all(
-        s((x,y,h),1<<j)[:2]==(x,y) for j in range(b))}
-    assert C==K and len(A)==len(K)*len(X)**2
-    print(b,len(A),len(K),len(X))
+  n = 1<<b
+  def r(g):
+    x,y,h = g
+    return y,x^y,h
+  def s(g,j):
+    x,y,h = g
+    a,c = x&j,y&j
+    return x^a^c,y^a^c,h^bool(a|c)
+  A = list(product(range(n),range(n),range(2)))
+  C = [g for g in A if all(s(g,1<<j)==g for j in range(b))]
+  K = [g for g in C if r(g)==g]
+  X = {(x,y) for x,y,h in A if all(
+    s((x,y,h),1<<j)[:2]==(x,y) for j in range(b))}
+  assert C==K and len(A)==len(K)*len(X)**2
+  print(b,len(A),len(K),len(X))
 ```
 
 ```text
@@ -14654,39 +14669,39 @@ $`c_{aij}+c_{bij}=h_i+h_j`$ が必要である。
 ```python
 from itertools import combinations
 def test(T,le,pr,special):
-    chains = lambda n: [q for q in combinations(T,n)
-                       if all(le(a,b) for a,b in zip(q,q[1:]))]
-    E,F = chains(2),chains(3)
-    c = {t:int(tuple(map(pr,t))==special) for t in F}
-    def reduce(A):
-        R={}
-        for w in A:
-            while w:
-                i=w.bit_length()
-                if i in R:
-                    w^=R[i]
-                else:
-                    R[i]=w
-                    break
-        return any(w==1 for w in R.values())
-    def exact(S):
-        return not reduce(c[t]+sum(2<<E.index(p) for p in combinations(t,2))
-                          for t in F if set(t)<=S)
-    Y = [(a,b,i) for a,b in E for i in T if le(b,i) and b!=i]
-    for a,b in combinations(T,2):
-        if not le(a,b):
-            Y.extend((a,b,i) for i in T if le(a,i) and le(b,i))
-    def h(a,b,i):
-        return 0 if a==b or i in (a,b) else 2<<Y.index((a,b,i))
-    P=[h(a,b,i)^t for (a,b,i),t in c.items()]
-    for i,j in E:
-        for a,b in combinations([a for a in T if le(a,i)],2):
-            P.append(h(a,b,i)^h(a,b,j)^h(a,i,j)^h(b,i,j))
-    assert all(sum(c[t] for t in combinations(q,3))%2==0 for q in chains(4))
-    print(len(T),len(F),exact(set(T)),exact({j for i,j in E}),not reduce(P))
+  chains = lambda n: [q for q in combinations(T,n)
+             if all(le(a,b) for a,b in zip(q,q[1:]))]
+  E,F = chains(2),chains(3)
+  c = {t:int(tuple(map(pr,t))==special) for t in F}
+  def reduce(A):
+    R={}
+    for w in A:
+      while w:
+        i=w.bit_length()
+        if i in R:
+          w^=R[i]
+        else:
+          R[i]=w
+          break
+    return any(w==1 for w in R.values())
+  def exact(S):
+    return not reduce(c[t]+sum(2<<E.index(p) for p in combinations(t,2))
+              for t in F if set(t)<=S)
+  Y = [(a,b,i) for a,b in E for i in T if le(b,i) and b!=i]
+  for a,b in combinations(T,2):
+    if not le(a,b):
+      Y.extend((a,b,i) for i in T if le(a,i) and le(b,i))
+  def h(a,b,i):
+    return 0 if a==b or i in (a,b) else 2<<Y.index((a,b,i))
+  P=[h(a,b,i)^t for (a,b,i),t in c.items()]
+  for i,j in E:
+    for a,b in combinations([a for a in T if le(a,i)],2):
+      P.append(h(a,b,i)^h(a,b,j)^h(a,i,j)^h(b,i,j))
+  assert all(sum(c[t] for t in combinations(q,3))%2==0 for q in chains(4))
+  print(len(T),len(F),exact(set(T)),exact({j for i,j in E}),not reduce(P))
 test(list(range(6)),lambda a,b:a==b or a//2<b//2,lambda i:i,(0,2,4))
 test([(x,u) for x in range(1,15) for u in range(2)],
-     lambda a,b:(a[0]&b[0])==a[0] and a[1]<=b[1],lambda a:a[0],(1,3,7))
+   lambda a,b:(a[0]&b[0])==a[0] and a[1]<=b[1],lambda a:a[0],(1,3,7))
 ```
 
 ```text
@@ -14938,41 +14953,41 @@ $`1,i,j,k_0`$ を1から4で表し、辺の二点を共に動かす回転を全�
 from itertools import permutations,combinations
 from collections import Counter
 def mul(x,y):
-    a,b=abs(x),abs(y)
-    s=1 if x*y>0 else -1
-    if min(a,b)==1: return s*a*b
-    if a==b: return -s
-    return s*(9-a-b)*(1 if (b-a)%3==1 else -1)
+  a,b=abs(x),abs(y)
+  s=1 if x*y>0 else -1
+  if min(a,b)==1: return s*a*b
+  if a==b: return -s
+  return s*(9-a-b)*(1 if (b-a)%3==1 else -1)
 def rot(x,t):
-    return x if abs(x)==1 else 2+(x-2+t)%3
+  return x if abs(x)==1 else 2+(x-2+t)%3
 def face(w):
-    z=0
-    for i,j in combinations(range(3),2):
-        t,= [b for b in range(3) if abs(mul(w[i],rot(2,b)))==w[j]]
-        for a,u in ((1,i),(2,j)):
-            y=mul(w[i],rot(a,t))
-            assert abs(y)==w[u]
-            z ^= (y<0)
-    return z
+  z=0
+  for i,j in combinations(range(3),2):
+    t,= [b for b in range(3) if abs(mul(w[i],rot(2,b)))==w[j]]
+    for a,u in ((1,i),(2,j)):
+      y=mul(w[i],rot(a,t))
+      assert abs(y)==w[u]
+      z ^= (y<0)
+  return z
 print(Counter(face(t) for t in permutations(range(1,5),3)))
 print(face((1,2,3)),face((1,2,4)))
 def prod(A,B):
-    return {t for t,n in Counter(tuple(x+y for x,y in zip(a,b))
-            for a in A for b in B).items() if n%2}
+  return {t for t,n in Counter(tuple(x+y for x,y in zip(a,b))
+      for a in A for b in B).items() if n%2}
 def P(d,r):
-    n=2*d
-    def entry(i,j):
-        return {tuple((2**i if h==x else 0)+(2**j if h==(x^1) else 0)
-                      for h in range(n)) for x in range(2*r)}
-    def pf(S):
-        if not S: return {(0,)*n}
-        A=set()
-        for j in S[1:]:
-            A^=prod(entry(S[0],j),pf([v for v in S[1:] if v!=j]))
-        return A
-    return pf(list(range(n)))
+  n=2*d
+  def entry(i,j):
+    return {tuple((2**i if h==x else 0)+(2**j if h==(x^1) else 0)
+            for h in range(n)) for x in range(2*r)}
+  def pf(S):
+    if not S: return {(0,)*n}
+    A=set()
+    for j in S[1:]:
+      A^=prod(entry(S[0],j),pf([v for v in S[1:] if v!=j]))
+    return A
+  return pf(list(range(n)))
 for d in range(1,4):
-    print(d,[len(P(d,r)) for r in range(d+1)])
+  print(d,[len(P(d,r)) for r in range(d+1)])
 ```
 
 ```text
@@ -15081,6 +15096,93 @@ $`U`$ の順で第 $`l`$ 点を外した面と、第 $`l+1`$ 点を外した面�
 (297) は各面を何枚に分けても残るが、同じ次元での下界は小さい。
 従って、**翻訳を中間段階に分け直す自由だけで、比較に必要な核を指数的に小さくできるか**が独立の問題として現れる。
 
+### 61.10　細分を許せば三次元でも8で足りる
+
+[部分証明・特殊ケース確認済み] $`\Delta`$ を有限単体複体、$`T(\Delta)`$ をその非空な面の半順序、$`\mathrm{Sd}`$ を重心細分とする。
+細分で同じ類を移して次を取る。
+
+```math
+ \mu_\infty(\Delta,u)=\min_{j\ge0}\mu(T(\mathrm{Sd}^j\Delta),u),
+ \qquad F_\infty(a)=\sup_{\dim\Delta\le a,\ u\in H^2(\Delta,k)}
+                           \mu_\infty(\Delta,u).
+\tag{302}
+```
+
+細分のたびに最後の頂点を使った引き戻しで費用は増えない。さらに連続写像 $`f:|\Delta|\to|\Gamma|`$ でも $`\mu_\infty(\Delta,f^*u)\le\mu_\infty(\Gamma,u)`$ である。
+実現した側の細分を固定してから、出発側を細分し単体近似を使う。各面を像の面に送る順序写像なら、つぶれる面でも図式の恒等射を使える。
+
+**三次元。** $`F_\infty(3)=8`$ である。
+§61.7 の頂点と辺の二つの型を $`o,p`$ とする。$`o`$ の自己射は恒等だけ、$`p`$ の自己射は $`W\rtimes C_3=A_4`$、$`o\to p`$ は $`W`$ の四本で、この群が左から作用する圏 $`D`$ を取る。$`p\to o`$ はない。$`W`$ は §61.7 の四点である。
+これは同節の共役で拡大の図式になる。$`p`$ 上の比較の拡大は $`Q_8\rtimes C_3\to A_4`$ である。実際、共役を与える元を $`q r^j`$ と書くと、標準切断への比較は $`q^{-1}`$ である。積では $`(q r^j)(q' r^{j'})`$ の四元数成分の逆が合成になり、符号二通りが全ての比較となる。
+
+神経の実現 $`Y=|ND|`$ は $`BC_3\to BA_4`$ の写像錐と同じホモトピー型である。
+$`o`$ から出る非退化な鎖は、$`W`$ 上の作用 groupoid の鎖に先頭の $`o`$ を加えたものだからである。
+その作用は推移的で安定化群が $`C_3`$ である。
+よって $`\pi_1Y=1`$ であり、整数係数で $`H_2(Y)=H_2(A_4)=C_2`$ となる。
+実際、三巡回の正規閉包は全群、可換化への射は同型、$`H_2(C_3)=0`$ である。
+最後の群の計算には $`W\rtimes C_3`$ の群ホモロジーの拡大スペクトル系列を使える。
+全次数二で残るのは $`(\bigwedge^2 W)_{C_3}=C_2`$ だけで、正次数の2群係数の $`C_3`$ ホモロジーは平均で消え、$`H_3(C_3)`$ からの微分も零である。
+
+比較の類は $`W`$ で四元数拡大なので非零である。従ってこの類による $`Y\to K(k,2)`$ は Hurewicz の定理と普遍係数定理で $`\pi_2`$ に同型を誘導し、ホモトピーファイバーの二次までのホモトピー群は消える。
+ゆえに三次元以下からの任意の類の分類写像を $`Y`$ へホモトピーまで持ち上げられる。各セルの延長に使う球面の次元が高々二だからである。
+
+この持ち上げは、有限回の細分後に $`ND`$ への単体的写像で表せる。
+実際、Kan の $`\mathrm{Ex}^\infty ND`$ への写像で表してから出発側の有限性で有限段まで戻し、$`\mathrm{Sd}`$ と $`\mathrm{Ex}`$ の随伴を使う。必要ならもう一度細分して最後の頂点写像を使う。
+細分は面半順序の神経なので、これは関手である。$`D`$ 上の図式を引き戻せば上界が得られる。下界には (298) を使えばよい。
+
+**一つの入力への圧縮。** $`K(k,2)`$ の $`a`$ 次骨格と同じホモトピー型の有限 $`a`$ 次元単体複体 $`L_a`$ と、その普遍類の制限 $`u_a`$ を取る。$`a\ge2`$ とする。
+標準単体上の二元2-コサイクルを単体とする模型なら各次元で有限であり、有限 CW 複体は付着写像を単体近似し写像円柱を挟んで同次元の有限単体複体に替えられる。
+分類写像をセル近似すれば、上の引き戻しから
+
+```math
+ F_\infty(a)=\mu_\infty(L_a,u_a)
+\tag{303}
+```
+
+となる。これで (300) の巨大な複体を組み立てる問題から、**一つの普遍類を低い費用で持ち上げる問題**へ移る。
+
+### 61.11　四次元では、どれだけ細分しても8では足りない
+
+[部分証明・特殊ケース確認済み] **候補定理。** $`F_\infty(4)\ge16`$ である。
+四元数を使った特定の構成の不成立を、全ての可視群の選び方に対する下界へ強める。
+
+**小さい核の表を一つの圏で受け取る。**
+§61.10 の $`D`$ の $`A_4`$ を $`S_4=W\rtimes S_3`$ に広げた圏を $`D'`$ と書く。$`o\to p`$ は同じ四点である。
+$`S_3`$ は四元数の三軸の置換にその符号を掛けて動かす。これは $`Q_8`$ に作用し、$`C_3`$ には置換の符号で作用する。
+従って $`p`$ 上でこの作用と四元数による内部自己同型を使え、$`o`$ からの各射には §61.7 の包含と共役を使うことを考える。
+反転があると $`o`$ の可視群上で合成が一致しないので、ここでは**延長集合と再同定群の図式だけ**を使う。$`o`$ は一点と $`k`$、$`p`$ は $`W`$ と $`Q_8`$、後者は商による平行移動である。
+$`(w,l)\in W\rtimes S_3`$ は集合で $`x\mapsto w+lx`$、群で $`\operatorname{Int}(\hat w)l`$ と働く。$`o`$ からは指定の点と中心の包含を使う。これで厳密に合成するので、比較の類 $`v`$ が定まる。
+
+位数8以下の任意の実現の類は $`v`$ の引き戻しになる。
+実際、$`J=Q_8,\ C=Q_8`$ のときだけ $`p`$ を使う。このとき $`P`$ の作用は自明なので延長の作用の像は奇数位数で、固定群が二元だから三巡回である。
+§61.4 の作用の核を除けば §61.7 の型である。
+他の非可換核では $`C=K`$ となる。$`D_8`$ の自己同型群は2群なので明らかである。
+$`Q_8`$ でも像が2群なら同じである。像が偶数で三巡回を含めば、軸の置換で対合を含むか、内側の四元群全体を含む。実際その四元群の部分群で三巡回が保つのは零と全体だけである。
+前者で四元群との交わりが零なら、作用する Sylow 2-部分群の像は二軸を交換する対合で、残る軸の符号を変える。どちらでも固定群は中心だけである。
+
+$`p`$ からの核の射は中心で単射なので単射である。よって同型で、指定も運ぶので行き先は $`p`$ である。
+その輸送は上に記した $`S_4`$ の形に限る。実際、作用の核を割った後、$`Q_8`$ への自己同型は内側の作用と符号付きの軸の置換で尽きる。これで可視群への作用も決まり、三巡回の像は共役作用で符号まで決まり、位数三が符号を決める。
+$`o`$ から $`p`$ への射は可換核からしか来ない。非可換なら中心にある $`K`$ の単射性から同型になってしまう。可換な像は三巡回で保たれるので中心に入る。
+従って延長の像は一点に決まる。$`o`$ どうしは全て恒等として、これで $`D'`$ への関手を得る。
+$`o`$ どうしの比較は (127) の像で一意に選ぶ。$`C=K`$ のときは恒等でよい。
+この像は輸送で保たれ、$`p`$ へ送ると中心への写像なので (127) の各因子が単位になる。
+従って代表上での比較と合成は引き戻しと一致する。
+
+**整数係数の四次の差。**
+$`Y'=|ND'|`$ は $`BS_3\to BS_4`$ の写像錐である。この包含には左逆の群準同型 $`S_4\to S_3`$ があるので $`H_4(Y';\mathbb Z)`$ は $`H_4(S_4;\mathbb Z)`$ の商になる。
+その2成分は Sylow 部分群への移送で $`H_4(D_8;\mathbb Z)`$ に入るものの商であり、二倍で消える。
+
+最後の計算を確かめる。$`D_8=C_4\rtimes C_2`$ の整数係数の拡大スペクトル系列で、全次数四の非零候補は $`(1,3),(3,1)`$ の各 $`C_2`$ だけである。
+全次数三も $`(0,3),(2,1),(3,0)`$ の高々三つの巡回群からできる。
+一方、二元係数の四次には、二種類の鏡映の一方ずつで1となる一次類 $`x,y`$ と正方形の平面表現の第二 Stiefel–Whitney 類 $`w`$ による
+$`x^4,y^4,x^2w,y^2w,w^2`$ が独立にある。
+中心と各鏡映の作る四元群に制限すると、$`w`$ は中心の変数の二乗を最高項に持つからである。
+普遍係数定理から整数の第四ホモロジーには少なくとも二つの巡回因子があり、位数の上限4から二倍で消える。
+
+対して $`H_4(K(k,2);\mathbb Z)=\Gamma(k)=C_4`$ である。これは Whitehead の完全列で、$`\pi_3,\pi_4`$ が零であることによる。
+普遍二次群の値は、生成元の二次値の四倍が零になり、実際 $`1\mapsto1\bmod4`$ が二次写像になることでも分かる。
+四次骨格からこの群への写像は全射である。もし $`u_4`$ が細分後に費用8で作れれば、分類写像が $`Y'`$ を経由し、位数四の元に届かない。これで矛盾する。
+
 <a name="n38-fifteen"></a>
 
 ## 62　十五件を崩して残った問い
@@ -15187,6 +15289,111 @@ $`U`$ の順で第 $`l`$ 点を外した面と、第 $`l+1`$ 点を外した面�
 [§34](#n38-quadratic) と [§35](#n38-nine-quadratic) では自己同型を可換にしても成分を動かすだけで任意の二次式が現れ、九点の構成と小さい固定型の検査を得た。
 [反証済み no-go] それでも一次診断を与えなければ、[§36](#n38-affine-test) で三項和の失敗から直ちに判定の困難性を結論できない。
 この仮定を明示した [§38](#n38-vary) の二検査と [§43](#n38-uniform) の入力の区別から、存在判定、解の出力、全比較の回復を分ける必要がある。
+
+<a name="n38-five"></a>
+
+## 63　次に研究資源を置く五つの問い
+
+**第一候補は、翻訳を細分しても残る比較の費用である。**
+§8 の二問は、それぞれ比較の可逆性と指定を保った延長の存在を問う。
+ところが、ある可視変更を持ち上げる問題を全て解き、各段で同一視を除いてただ一つの修復を得ても、図式を実現する費用はほとんど分からない。
+[§61](#n38-cost-obstruction) の三つの結果がこの判断の根拠である。
+
+| 一定に保つもの | 変えるもの | 紙上で得た結論 [部分証明・特殊ケース確認済み] |
+| --- | --- | --- |
+| 一種類の修復、一ビットの自己同型、同じ二次類 | 可視群、核、細分 | (292) の族では厳密な最小値 $`2^{2d+1}`$ |
+| 単体複体の次元 $`a`$ の上限 | 面と比較を共有する配置 | 固定した配置での費用の最悪値は $`2^{\Theta(a)}`$ |
+| 同じ次元の上限と比較の類 | 各配置を細分してから作り直す | 二、三次元は8、四次元は16以上。一般には (299) の下界と (303) が残る |
+
+可逆な変更しか持たないモデルを非可逆な射でも結び直せるとして、**中間モデルを増やすことで何を節約できるか**を測る原型となる。
+以下で「最初の補題」は次に検査する主張または反例の標的であり、未決部分は各問の [開予想] に含める。
+
+### 63.1　第一候補　細分を許した比較の費用は多項式で済むか
+
+1. **定式化。** [開予想] 絶対定数 $`C,b>0`$ があり、全ての整数 $`a\ge2`$ について (302) の $`F_\infty(a)\le C a^b`$ か。各有限複体と各類ごとに細分回数、全可視群と全拡大を選んでよい。自己同型を増やさず、核の最大位数を測る。
+2. **本質。** 診断で等価な細分を許したとき、同じ二次類を支える変更群まで小さくなるかを測る。個別の解、比較の有無、非零類の次元を全て一定にして問える。
+3. **距離。** 第9章の一つの持ち上げ、第16章の等変な診断、第22章の局所モデルの再構成に対し、全ての細分と逆実現を動かした最小値を加えた。通常の gerbe の分類で類が一つに決まっても、各射が指定切断を運ぶ有限拡大の準同型である条件は解けていない。位相的な周期と指数の問題とは、射影束の階数と有限群の位数、可逆な貼り合わせと非可逆射の許し方が違う。
+4. **到達点。** [部分証明・特殊ケース確認済み] (297) から定数倍の $`(a/(\log a)^2)^{1/3}`$ 以上、(299) から $`2^{2a+1}`$ 以下。上限を取る複体を一つに縮めたのが (303) である。
+5. **試した戦略。** 下からは比較を全て平坦な一つの群作用にする試みが非可逆射で止まった。像の大きさを揃えてから実旗に引き戻すと冪の消滅まで戻った。上からは四元数の二型の圏で三次元まで持ち上げた。四セルで止まる理由は §61.11 で、全ての位数8以下の実現に共通の整数ホモロジーの不足にまで強められた。
+6. **反例探索。** [反証済み no-go] 非零の類は全て同じ費用だという予想を (292) と (298) が破る。(300) は元の面の辺を一斉に使う。細分でそれらが一本の射でなくなるため、多項式性を否定する証拠にはならない。
+7. **肯定なら。** 固定した配置では指数的に膨らむ変更群を、同じ類を運ぶ中間段階の追加で多項式に縮められる。次に段階数と位数の同時最適化が生じる。
+8. **否定なら。** 二次類の大きな支持に依存しない超多項式の下界が必要になる。(296) の次数の増大を避ける別の演算、あるいは複数の類の間の両立条件が標的になる。
+9. **依存。** 二問目の有限な実現判定は各細分で使えるが、細分の停止時点を与えない。三問目と費用の尺度を共有する。改訂版 B の真偽には依存しない。
+10. **最初の補題。** 位数16までの型に §61.11 の圧縮を拡張し、比較類の分類写像で整数の第四ホモロジーが $`C_4`$ に全射になるか調べる。特に四元数と一ビットを (123) で結ぶ型の追加から始める。全射は必要条件なので、通れば次に四セルの付着写像の延長を調べる。
+
+### 63.2　第二候補　比較の有限表から、可視群を含む実現可能性を決定できるか
+
+1. **定式化。** [開予想] §58.1 の第二、第三の入力だけを与えた全ての有限圏で、第一の可視群の全射図式と所定の有限拡大の図式が存在するかを決定する手順はあるか。自己同型群は非可換でもよい。位数の上限は入力しない。
+2. **本質。** 同型類と比較を観測し終えたとき、その診断が出る詳細なモデルが実在するかを問う。存在すれば全表を有限列挙で返せる。難所は存在しない場合である。
+3. **距離。** 有限表を一つ解く [§38](#n38-vary) と、与えた解の表を持つ厳密な翻訳を作る問題を分けた。群拡大の分類では可視群、核、外部作用を先に与える。ここではその三つとも入力にない。
+4. **到達点。** [部分証明・特殊ケース確認済み] [§58](#n38-decision) は可視群を固定して全ての極小位数の組まで決めた。従って問は、実現可能な入力での一つの実現に必要な可視群の位数に、入力から計算可能な一様上限があるかと同値である。決定できれば否定時には1、肯定時には最初の実現の最大位数を返せばよい。逆は有限列挙と §58 である。
+5. **試した戦略。** (278) の生成元の削減と (281) の可視群の商を取り合っても循環する。可換な補助因子を許すと [§44](#n38-strict) の一次関係を超え、[§55](#n38-quadratic-test) で二次の実現が連立一次方程式になった。因子を除く操作は [§60](#n38-pointed) の共通符号がある場合に成功した。
+6. **反例探索。** [反証済み no-go] §58.5 で代表と自己同型だけを残す縮小は四成分を八成分に割る。[§57](#n38-exact) では交換の合成の一ビットを替えると最小位数が8から32768に変わる。[§56](#n38-fan) は二次式なら全ての経路が共有できるという期待を破る。
+7. **肯定なら。** 第III部の指定変更から第V部の診断表への構成に、有効な逆向きができる。実現の大きさ、比較の可否、表からの全解の出力を別々に測れる。
+8. **否定なら。** 一つの可視語彙では決まる問題が、異種語彙を自由に選ぶ段階で決定不能になる。どの比較の共有が未知の群の大きさを強制するかが次の分類になる。
+9. **依存。** 第一問の一成分、一ビットは部分族である。ここで有限表に細分を許していない点は独立である。第四問を解いても自己同型を保つ逆構成は残る。
+10. **最初の補題。** $`T`$ が任意の有限半順序で $`B_i`$ が一点、$`K_i=k`$、全輸送が恒等の場合に、(117) の全ての類が追加の自己同型なしで出るかを決める。§60.4 の最小上界がない二点 $`a,b`$ では、共通上界の上で $`c_{aij}+c_{bij}`$ の一次の類が (290) の延長を妨げる。まずこの類を同時に (289) から出せる範囲を分類する。
+
+### 63.3　第三候補　最小の自己同型を持つ診断で、正の情報率と相対距離を両立できる最初の階数
+
+1. **定式化。** [開予想] $`n\to\infty`$ の無限列で、$`V=k^n,\ k=\mathbb F_2`$、相異なる非零の $`\Lambda\subset V^*`$、対称双線形写像 $`D:V\times V\to V`$ を選ぶ。定数 $`C,\epsilon>0`$ は列に共通とする。次を満たせる最小の整数 $`r_*`$ は3か。
+
+```math
+ D(x,x)=x,\quad |\Lambda|\le Cn,\quad
+ \min_{x\ne0}\#\{\lambda\in\Lambda:\lambda(x)=1\}\ge\epsilon|\Lambda|>0,
+ \qquad\max_{\lambda\in\Lambda}\operatorname{rank}(\lambda D)\le r_* .
+\tag{304}
+```
+
+2. **本質。** §46 の一定の可視変更の下で、どの違いも一定割合の観測で検出しつつ、出発点の核も自己同型の個数も最小にしたい。一ビットを読む先に128元で足りるかが同じ問いになる。
+3. **距離。** 第16章の観測で見えない方向の検査に、全ての読取りを群の射として同時に作る条件が加わる。通常の符号の距離や乗法計算で、対角を指定した一つの $`D`$ の存在は保証されない。
+4. **到達点。** [部分証明・特殊ケース確認済み] $`3\le r_*\le15`$。[§47](#n38-graphic) の階数二なら全読取りの重みを二以下にでき、基底入力上の平均から距離の割合が $`2/n`$ 以下になる。[§49](#n38-curve) の18から [§54](#n38-differential) の15に改善したのが (251) である。
+5. **試した戦略。** 直線では二つの平方で足りるが、評価点を増やすと体の次数が増える。曲線で一つの補正を加えて三つにした。関数体で二つに戻すと非零の正則ベクトル場を作ってしまう。これは二元の各評価で15が下限という議論にはならない。
+6. **反例探索。** [反証済み no-go] [§48](#n38-beyond-graph) では基底での重みからの推測が初めて階数三で破れる。有限の一例での差は漸近的な距離を含意しない。種数二の §54.5 もこの点は同じである。
+7. **肯定なら。** [§50](#n38-rank-decision) の設計問題が NP 完全になる最初の値で、正の距離を持つ設計が可能になる。次は情報率と距離の達成領域である。
+8. **否定なら。** グラフでの二点支持を超えても、低階数の読取りに同時に現れる疎な入力を強制できる。符号の距離に別の上界が要る。
+9. **依存。** 第二問で可視群を自由にする前の費用である。[§59](#n38-all-cost) の中心の共有を許すと出発点の下界自体が変わる。
+10. **最初の補題。** 階数三で、全ての線形関係 $`\sum_{\lambda\in S}\lambda=0`$ に対し同時に $`\sum_{S} a_\lambda\wedge b_\lambda=\sum_S\lambda\lambda^t`$ を満たす $`a_\lambda,b_\lambda\in V^*`$ があるとき、最小相対距離を抑えられるか。外積は $`ab^t+ba^t`$ と読む。
+
+[部分証明・特殊ケース確認済み] 最後の系は実際に階数三以下と同値である。
+$`B=\lambda D`$ なら $`B+\lambda\lambda^t`$ は交代的である。$`Bv=\lambda`$ は解ける。根基で対角は零だからである。
+$`\lambda(v)=1`$ ならその直線を分け、残りは交代的で、変更後の階数は一つ下がる。
+零なら $`\lambda(w)=1`$ となる $`w`$ と $`v`$ で非退化な平面を分けられ、変更の前後で平面は非退化、残りは同じ交代形式である。
+従って変更後の階数が二以下の条件でよい。逆に関係式は $`B_\lambda=\lambda\lambda^t+a_\lambda\wedge b_\lambda`$ が線形に延びることを保証し、対角が恒等で階数は三以下である。
+
+### 63.4　第四候補　交換子が一ビットなら交差だけで指定を延ばせるか
+
+1. **定式化。** [開予想] 全ての有限群 $`H`$、Sylow 2-部分群 $`P`$、有限2群 $`J`$ を核とする拡大 $`E\to H`$、$`|J'|=2`$、指定切断 $`\sigma:P\to E`$ に対し、全ての $`h\in H`$ で共役交差上の (3) が成立すれば、$`\tau|_P=\sigma`$ を満たす群切断 $`\tau:H\to E`$ が存在するか。
+2. **本質。** 当初の B の反例で使った二方向の符号を最小の一つにまで減らしても、相異なる交差の補正がなお競合するかを問う。
+3. **距離。** 定理9.23 と可換係数の安定元定理は、(41) に現れる偶数巡回の向かい合う二点の交換子を扱わない。核の大きさの量化は (42) で既に消せた。
+4. **到達点。** [部分証明・特殊ケース確認済み] [§32](#n38-reduction) で最小反例は (135) の商を持つ。[§37](#n38-fusion) の Sylow 群の諸族、[§51](#n38-alternating) の対称群と交代群、[§53](#n38-classical) の (242) などでは成立する。奇数位数の核を持つ被覆まで含む各節の範囲を使う。
+5. **試した戦略。** 一つの交差だけで通常の移送の非零性を保つ方法は失敗した。[§52](#n38-block) の二つの共役では符号を足すと消え、同じ四次元の計算を多数の平面に移せた。
+6. **反例探索。** [反証済み no-go] 一交差への強化は $`M_{12}`$ と $`\mathrm{PSL}_3(5)`$ で破れ、複数を使うと消えた。§8.2.3 は $`|J'|=16`$ であり、改訂版を否定しない。
+7. **肯定なら。** 交差条件の検査で終わる範囲が可換核の外へ広がる。次に中心の複数ビットを個別に検査してよい条件を問える。
+8. **否定なら。** 最小の中心でも複数の融合の選び方が一つの障害になる。(40)–(42) から有限の表に戻せる。
+9. **依存。** (102) で常に得られる余核の値を (3) の下で消す問いである。存在判定の後に残る第一問の費用は独立である。
+10. **最初の補題。** $`S=\mathrm{PSL}_n(2^e)`$ で $`e`$ が偶数のとき、体の位数二の自己同型を加えた $`S\rtimes C_2`$ の奇数位数の核を持つ被覆で、§32 の隣接する二行の補正を指定を保って同時に選べるか。単純群の部分で成功した補正を二で平均することはできない。
+
+### 63.5　第五候補　有限停止表示で生成比較の同型性は決定できるか
+
+1. **定式化。** [開予想] §8.1 の二元体上の一つの加群 sort、互いに素な二色の二項双線形操作、全入力を順に一度ずつ使う平面二分木から同じ葉数の木または零への有限停止合流表示の全てを対象とする。各入力で停止し、一生成元の自由モデルで調べるべき葉数の上限を返す手順があるか。問う同型は全モデルでの $`L_{p_2}R_{p_1}\to R_{s_2}L_{s_1}`$ の同型である。
+2. **本質。** 異なる語彙で違う順に変更を生成するとき、手元の全モデルを越えて保証できる最初の有効な範囲を問う。
+3. **距離。** 定理15.2 は比較を与え、例15.2a は非同型を示す。通常の正則木言語による標準形の計数と、指定された合成の像の計算は異なる。
+4. **到達点。** [部分証明・特殊ケース確認済み] (177) で片方の純粋な非零木の大きさが有界なら決まる。両方が無限でも §42.2 の条件で (178) となる。
+5. **試した戦略。** 最小反例を切ってから、混合した二節点に逆向きの規則を作った。重みの不等式では循環を扱えず、小さい循環を飛び越す規則を追加した。親を共有する二歩で一歩ずつの合流が崩れる。
+6. **反例探索。** [反証済み no-go] 表示によらない上限と、全次数の次元一致からの推論を別々に否定した。§23.3 で失敗を遅らせる表示の長さも増えるため、計算可能性の否定にはまだ届かない。
+7. **肯定なら。** 生成された比較の全称的な同型性が、Law から作る有限の反例探索に帰着する。
+8. **否定なら。** 各入力が停止合流するのに、二経路の像の完全性には計算可能な検出次数が存在しない。成功時に有限証拠を持つ表示の分類が生じる。
+9. **依存。** 他の四問は翻訳後の有限な情報を使う。この問はその手前で有限の検査表を作れるかを扱う。§22 の整数解の還元はこの平面性と次数保存を満たしていない。
+10. **最初の補題。** 純粋な規則は零へのものだけとし、両側の取替えを許す色1の操作を一種に限る。親を共有する峰を二歩以内で合流できるとき、(179) の最短距離を有限個の補助状態を加えて制御できるか。失敗なら、距離の増加を反復できる最小の文脈を探す。
+
+### 63.6　なぜ第一候補から始めるか
+
+第二問は有限表を渡せる範囲で最も直接的であるが、計算可能性だけでは実現の大きさはほとんど分からない。第三問は観測の設計に対し鋭い数値を問える一方、可視群を替えると制約が変わる。第四問は当初の反例を最も厳しく試し、第五問は項の生成そのものに届く。
+第一問では、**可視群も生成法も替えられるのに消えない量**と、同じ面を共有することで追加される費用が既に分かれた。しかも、(303) により各次元で調べる対象を一つにできた。肯定と否定で必要になる数学も違う。上界には小さい型の圏の組み立て、下界には全ての型の圧縮とコホモロジー演算が要る。
+
+第III部で代表と指定を固定し、第V部で比較の合成のずれを取り、第VII部でずれを保つ実現を探す。
+この順に加え、**実現で許す変更群の位数から、先に必要な診断演算を逆算する**読み方が (297) で可能になった。これが五問の中で第一問を優先する理由である。
 
 <a name="n38-register"></a>
 
@@ -15398,6 +15605,22 @@ $`U`$ の順で第 $`l`$ 点を外した面と、第 $`l+1`$ 点を外した面�
   置換加群は自明と正則の和なので、この二つの重複度が等しい。一方だけとその双対を取ると重複度が2と0になり (66) を満たさない。
 - **P086。** [反証済み no-go] $`Q_8`$ 二つの中心積を $`x\mapsto a x b^{-1}`$ で八点に作用させれば忠実である。
   第一因子だけに三巡回を作用させると、§31.5 で $`K=Q_8,\ [U,U]\ne1`$ だから十六点以下では実現できない。
+
+<a name="n38-prior"></a>
+
+## 既知の数学に戻して残る部分
+
+以下は議論の照合先である。本文で使った既知の入力、近いが直接には使わない比較対象、ここで紙上でつないだ部分を分ける。
+文献の網羅検索と原論文全ての再照合はできていない。「未決」はこのノート内での到達点であり、文献上の未解決性、先取性は主張しない。
+
+- **翻訳と修復。** [n1032](n1032_exchange_invariants_and_the_geometry_of_repair.md)、[n1033](n1033_composition_information_and_the_dynamics_of_repair.md)、[n1034](n1034_universal_limits_of_observation_and_change.md) は、交換、合成、観測を変えたときの比較対象である。ここで指定して保つのは、元の入力、部分群上の切断、基底への同定、矢印ごとの再同定の合成である。Schreier の因子集合、Giraud『Cohomologie non abélienne』の降下、Haefliger の群の複体は近い。§61 では各射で延長を運ぶ実際の群準同型を要し、単射に限定しない。
+- **部分直積とテンソル。** Bridson–Miller『Structure and finiteness properties of subdirect products of groups』の冪零性、Gowers–Wolf の線形形式のテンソル冪による複雑性、Lovitz–Petrov『A generalization of Kruskal’s theorem on tensor decomposition』は比較対象である。§14 の両方向には、任意の検査族で部分空間が直和になる条件と、関係を群に戻す構成が要る。
+- **有限群。** §16 の反転は Lovász の射数による分類、Burnside 環の印、P. Hall『The Eulerian functions of a group』の部分群束と生成の計数に近い。生成元上界には Dalla Volta–Lucchini『Generation of almost simple groups』、§59 には Guralnick–Kantor『Probabilistic generation of finite simple groups』の指定した非単位元からの生成を使う。ここは単純群の分類に依存する既知の結果を含む。§27 では Alperin『Sylow intersections and fusion』の分解に加え、運ぶ元そのものと積の順序を追う。
+- **分解と行列。** §18 の比較対象は Curry らの有限半順序上の層の最小分解と Balmer–Gallauer『Finite permutation resolutions』である。(64) では全指定を保った各段の最大数を問う。§§17,24,39–41 では de Seguins Pazzis らによる可逆行列のアフィン空間の研究と、和で指定された複数の剰余類を分けた。§40 では Edmonds のマトロイド交叉定理、§47 では Tutte のグラフ的マトロイドの除外マイナー定理を使う。後者は Oxley『Matroid Theory』も参照。
+- **計算。** §22 の決定不能性は Davis–Putnam–Robinson–Matiyasevich の定理と Denef『The Diophantine problem for polynomial rings of positive characteristic』を使う。§§57–58 は Ax–Kochen、Ershov による2進体の決定可能性を使う。Macintyre の冪述語を加えた量化消去は関連する記述法である。有限2群の表を無限に列挙するだけでは否定時の停止は出ない。
+- **判定と計数。** Valiant の計数問題、Linial の彩色多項式の計算、Goldmann–Russell『The complexity of solving equations over finite groups』、Dyer–Greenhill『The complexity of counting graph homomorphisms』を参照。Bulatov と Zhuk による有限制約充足の二分定理と Bulatov–Dalmau『A simple algorithm for Mal'tsev constraints』を背景に、§§33–43 では型を固定する箇所、追加診断、定数を指定できるか、解を再同定で割るかを区別した。
+- **曲線。** (226) は García–Stichtenoth『On the asymptotic behaviour of some towers of function fields over finite fields』の塔、(250) は Bassa–Beelen–Garcia–Stichtenoth『Towers of function fields over non-prime finite fields』の下界による。Riemann–Roch と点数評価から距離を得る部分と、全点で同じ対角つき双線形写像を使う部分を分けた。
+- **比較の類の大きさ。** §61 では Steenrod 平方の積公式、射影束公式、Illman の有限群の滑らかな作用の同変三角形分割、Nešetřil–Rödl の順序付き超グラフの Ramsey 定理、Kan の細分と延長、Whitehead『A certain exact sequence』を使う。Quillen の初等可換部分群による検出、Antieau–Williams らの位相的な周期と指数の問題は比較対象である。冪零性だけでなく、(293) から (294) へ固定条件を変更すること、(295) で非可逆射があっても群の問題に戻すこと、(301) の同じ辺の輸送を全ての上の面で使うことが今回の導出の要所である。
 
 ## 参照先
 
