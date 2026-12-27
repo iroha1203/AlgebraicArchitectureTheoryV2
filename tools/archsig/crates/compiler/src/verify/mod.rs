@@ -622,16 +622,12 @@ fn compile_and_run_verify_with_jobs_inner(
     let mut inv_eval_docs = Vec::new();
     let mut outcome_records: Vec<PerInvariantOutcomeRecord> =
         Vec::with_capacity(target_names.len());
-    let mut inherited_target_invs: Vec<&archsig_ir::IrInvariant> = Vec::new();
 
     for (idx, qname) in target_names.iter().enumerate() {
         if let Some(inh) = incremental_plan
             .as_ref()
             .and_then(|p| p.inherited.get(qname))
         {
-            if let Some(inv) = ctx.ir.constraint_system.invariants.get(qname) {
-                inherited_target_invs.push(inv);
-            }
             match inh.status.as_str() {
                 "established" | "not_applicable" => {
                     checked_total += inh.checked_tuples;
@@ -1035,6 +1031,10 @@ fn compile_and_run_verify_with_jobs_inner(
     if has_missing {
         let mut extra_certs = BTreeMap::new();
         attach_incremental_and_outcomes(&mut extra_certs, Verdict::Undetermined);
+        let ordered_target_invs: Vec<&archsig_ir::IrInvariant> = target_names
+            .iter()
+            .filter_map(|qname| ctx.ir.constraint_system.invariants.get(qname))
+            .collect();
         return run_verify_partial_with_jobs(
             ctx,
             PartialVerifyArgs {
@@ -1042,7 +1042,7 @@ fn compile_and_run_verify_with_jobs_inner(
                 canonical_args: &canon,
                 cache_key: eff_cache_key,
                 eval_outcomes: &eval_res,
-                extra_target_invs: inherited_target_invs,
+                all_target_invs: ordered_target_invs,
                 extra_not_applicable: inherited_not_applicable_total,
                 extra_certificates: extra_certs,
                 opts: &opts,

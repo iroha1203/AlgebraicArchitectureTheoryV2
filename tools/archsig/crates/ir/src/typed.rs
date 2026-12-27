@@ -436,21 +436,21 @@ pub fn format_typed_expr_surface(expr: &TypedExpr) -> String {
     format_surface_prec(expr, 0)
 }
 
-fn binary_op_prec(op: BinaryOp) -> (u8, &'static str) {
+fn binary_op_surface(op: BinaryOp) -> (u8, u8, u8, &'static str) {
     match op {
-        BinaryOp::Implies => (1, "==>"),
-        BinaryOp::Or => (2, "or"),
-        BinaryOp::And => (3, "and"),
-        BinaryOp::Eq => (4, "=="),
-        BinaryOp::NotEq => (4, "!="),
-        BinaryOp::Lt => (4, "<"),
-        BinaryOp::LtEq => (4, "<="),
-        BinaryOp::Gt => (4, ">"),
-        BinaryOp::GtEq => (4, ">="),
-        BinaryOp::In => (4, "in"),
-        BinaryOp::Add => (5, "+"),
-        BinaryOp::Sub => (5, "-"),
-        BinaryOp::Mul => (6, "*"),
+        BinaryOp::Implies => (1, 2, 1, "implies"),
+        BinaryOp::Or => (2, 2, 3, "or"),
+        BinaryOp::And => (3, 3, 4, "and"),
+        BinaryOp::Eq => (4, 5, 5, "=="),
+        BinaryOp::NotEq => (4, 5, 5, "!="),
+        BinaryOp::Lt => (4, 5, 5, "<"),
+        BinaryOp::LtEq => (4, 5, 5, "<="),
+        BinaryOp::Gt => (4, 5, 5, ">"),
+        BinaryOp::GtEq => (4, 5, 5, ">="),
+        BinaryOp::In => (4, 5, 5, "in"),
+        BinaryOp::Add => (5, 5, 6, "+"),
+        BinaryOp::Sub => (5, 5, 6, "-"),
+        BinaryOp::Mul => (6, 6, 7, "*"),
     }
 }
 
@@ -583,21 +583,16 @@ fn format_surface_prec(expr: &TypedExpr, parent_prec: u8) -> String {
         TypedExprKind::Pow { base, exp } => (8, format!("{}^{exp}", format_surface_prec(base, 9))),
         TypedExprKind::Unary { op, expr } => match op {
             UnaryOp::Not => (7, format!("not {}", format_surface_prec(expr, 7))),
-            UnaryOp::Neg => (7, format!("-{}", format_surface_prec(expr, 8))),
+            UnaryOp::Neg => (7, format!("-{}", format_surface_prec(expr, 9))),
         },
         TypedExprKind::Binary { op, lhs, rhs } => {
-            let (p, sym) = binary_op_prec(*op);
-            let rhs_prec = if matches!(op, BinaryOp::Implies) {
-                p
-            } else {
-                p + 1
-            };
+            let (p, l_prec, r_prec, sym) = binary_op_surface(*op);
             (
                 p,
                 format!(
                     "{} {sym} {}",
-                    format_surface_prec(lhs, p),
-                    format_surface_prec(rhs, rhs_prec)
+                    format_surface_prec(lhs, l_prec),
+                    format_surface_prec(rhs, r_prec)
                 ),
             )
         }
@@ -653,14 +648,13 @@ fn format_surface_prec(expr: &TypedExpr, parent_prec: u8) -> String {
                 QuantKind::Forall => "forall",
                 QuantKind::Exists => "exists",
             };
-            let dom = match domain {
-                TypedQuantDomain::Collection(e) => format_surface_prec(e, 0),
-                TypedQuantDomain::Type(t) => format_resolved_type(t),
+            let head = match domain {
+                TypedQuantDomain::Collection(e) => {
+                    format!("{qk} {var} in {}", format_surface_prec(e, 1))
+                }
+                TypedQuantDomain::Type(t) => format!("{qk} {var}: {}", format_resolved_type(t)),
             };
-            (
-                0,
-                format!("{qk} {var} in {dom}. {}", format_surface_prec(body, 0)),
-            )
+            (0, format!("{head}. {}", format_surface_prec(body, 0)))
         }
     };
     if prec < parent_prec {

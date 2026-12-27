@@ -519,9 +519,9 @@ fn g2_human_demangling_expanded_containers_and_explain_drifted() -> TRes {
     assert!(
         exp_drift_json.next_actions.iter().any(|a| matches!(
             a,
-            NextAction::RunCommand { command, .. } if command == "archsig verify"
+            NextAction::RunCommand { command, .. } if command == "archsig verify --snapshot s0"
         )),
-        "drifted explain must emit next_actions[] to re-run `archsig verify`: {:?}",
+        "drifted explain must emit next_actions[] to re-run `archsig verify --snapshot s0`: {:?}",
         exp_drift_json.next_actions
     );
     let exp_drift_h = cli(&ws, &["-H", "explain", &vh]);
@@ -822,6 +822,526 @@ fn g2_cleanups_tags_init_validation_compose_help_typo_and_silence_no_raw_json() 
         !nl_out.stdout.contains("{\"kind\":") && !nl_out.stdout.contains("{\"detail\":"),
         "SilenceReason error string must not embed raw JSON:\n{}",
         nl_out.stdout
+    );
+
+    Ok(())
+}
+
+fn contains_japanese(s: &str) -> bool {
+    s.chars().any(|c| {
+        matches!(
+            c as u32,
+            0x3040..=0x309F | 0x30A0..=0x30FF | 0x4E00..=0x9FFF | 0x3000..=0x303F
+        )
+    })
+}
+
+#[test]
+fn g1_r1_audit_fn_call_and_limits_invalidate_incremental_baseline() -> TRes {
+    // Major-1: `FnCall` (`IrValue::Fn`) を含む invariant は `.archmap` の任意フィールド変更で
+    // `eval_digest` が無効化され、偽の `ESTABLISHED` 継承を起こさない。
+    let ws_fn = TempWs::new("g1_r1_fn_call")?;
+    ws_fn.write("src/fn.rs", "pub fn calc() -> i64 { 1 }\n")?;
+    ws_fn.write("src/other.rs", "pub const OTHER: i64 = 1;\n")?;
+    ws_fn.write("src/secret.rs", "pub const SECRET: i64 = 5;\n")?;
+    ws_fn.write(
+        "archsig.workspace",
+        r#"workspace FnInc {
+  root ".";
+  schemas ["schemas/f.atoms"];
+  laws ["laws/f.law"];
+  maps ["maps/f.archmap"];
+  default_snapshot s0;
+}
+"#,
+    )?;
+    ws_fn.write(
+        "schemas/f.atoms",
+        r#"schema F version 1 {
+  entity Box "box" {
+    f: Fn<(Ref<Box>) -> Z> "callable";
+    secret: Z "secret";
+  }
+  entity Aux "aux" {
+    other: Z "other";
+  }
+}
+"#,
+    )?;
+    ws_fn.write(
+        "laws/f.law",
+        r#"law FLaw using F {
+  invariant required fn_ok(b: Box) {
+    b.f(b) >= 0
+  }
+  invariant required other_ok(u: Aux) {
+    u.other >= 0
+  }
+}
+"#,
+    )?;
+    let write_fn_map = |secret: i64| -> TRes {
+        ws_fn.write(
+            "maps/f.archmap",
+            &format!(
+                r#"archmap FMap using F {{
+  origin fn_src observed via static_analysis @ "src/fn.rs:1-1";
+  origin other_src observed via static_analysis @ "src/other.rs:1-1";
+  origin sec_src observed via static_analysis @ "src/secret.rs:1-1";
+  snapshot s0 by fn_src {{
+    subject b1: Box by fn_src {{
+      f = fn(x: Ref<Box>) => x.secret by fn_src;
+      secret = {secret} by sec_src;
+    }}
+    subject u1: Aux by other_src {{
+      other = 1 by other_src;
+    }}
+  }}
+}}
+"#
+            ),
+        )?;
+        Ok(())
+    };
+    write_fn_map(5)?;
+    let fn_lock = cli(&ws_fn, &["lock"]);
+    assert_eq!(fn_lock.exit_code, 0, "fn_lock failed: {}", fn_lock.stdout);
+    let fn_base = parse_env(&cli(&ws_fn, &["verify"]))?;
+    assert_eq!(fn_base.verdict, Verdict::Established);
+    let fn_base_h = fn_base.handle.as_deref().unwrap();
+
+    // `secret` を -1 に変更（`fn_ok` は構文上 `b.secret` を参照していないが `b.f(b)` が実行時に参照する）。
+    // `--changed src/other.rs` だけを渡した diff でも、`fn_ok` の `eval_digest` が `full_ir_digest` により
+    // 不一致となり fail-closed (exit 65) する。
+    write_fn_map(-1)?;
+    ws_fn.write("src/secret.rs", "pub const SECRET: i64 = -1;\n")?;
+    assert_eq!(cli(&ws_fn, &["lock", "--rehash"]).exit_code, 0);
+
+    let diff_fn = parse_env(&cli(
+        &ws_fn,
+        &["diff", "--impact", "--changed", "src/other.rs"],
+    ))?;
+    let diff_fn_h = diff_fn.handle.as_deref().unwrap();
+    let inc_fn_auto = cli(&ws_fn, &["verify", "--from-diff", diff_fn_h]);
+    assert_eq!(
+        inc_fn_auto.exit_code, 65,
+        "FnCall invariant auto-discover must fail-closed when runtime-referenced field changed: {}",
+        inc_fn_auto.stdout
+    );
+    assert!(
+        parse_env(&inc_fn_auto)?
+            .issues
+            .iter()
+            .any(|i| i.code == "baseline_not_found"),
+        "expected baseline_not_found on auto-discover"
+    );
+    let inc_fn_exp = cli(
+        &ws_fn,
+        &["verify", "--from-diff", diff_fn_h, "--baseline", fn_base_h],
+    );
+    assert_eq!(
+        inc_fn_exp.exit_code, 65,
+        "FnCall invariant explicit --baseline must fail-closed with baseline_digest_mismatch: {}",
+        inc_fn_exp.stdout
+    );
+    assert!(
+        parse_env(&inc_fn_exp)?
+            .issues
+            .iter()
+            .any(|i| i.code == "baseline_digest_mismatch"),
+        "expected baseline_digest_mismatch on explicit --baseline"
+    );
+
+    // Major-2: `--limit max_bigint_bits=...` の変更が `eval_digest` に含まれ、偽継承しない。
+    let ws_lim = TempWs::new("g1_r1_limits")?;
+    ws_lim.write("src/x.rs", "pub const X: i64 = 2;\n")?;
+    ws_lim.write("src/y.rs", "pub const Y: i64 = 1;\n")?;
+    ws_lim.write(
+        "archsig.workspace",
+        r#"workspace LimInc {
+  root ".";
+  schemas ["schemas/l.atoms"];
+  laws ["laws/l.law"];
+  maps ["maps/l.archmap"];
+  default_snapshot s0;
+}
+"#,
+    )?;
+    ws_lim.write(
+        "schemas/l.atoms",
+        r#"schema L version 1 {
+  entity Num "num" {
+    x: Z "x";
+    y: Z "y";
+  }
+}
+"#,
+    )?;
+    ws_lim.write(
+        "laws/l.law",
+        r#"law LLaw using L {
+  invariant required pow_ok(n: Num) {
+    n.x ^ 20 >= 0
+  }
+  invariant required y_ok(n: Num) {
+    n.y >= 0
+  }
+}
+"#,
+    )?;
+    ws_lim.write(
+        "maps/l.archmap",
+        r#"archmap LMap using L {
+  origin x_src observed via static_analysis @ "src/x.rs:1-1";
+  origin y_src observed via static_analysis @ "src/y.rs:1-1";
+  snapshot s0 by x_src {
+    subject n1: Num by x_src {
+      x = 2 by x_src;
+      y = 1 by y_src;
+    }
+  }
+}
+"#,
+    )?;
+    assert_eq!(cli(&ws_lim, &["lock"]).exit_code, 0);
+    let lim_base = parse_env(&cli(&ws_lim, &["verify"]))?;
+    assert_eq!(lim_base.verdict, Verdict::Established);
+    let lim_base_h = lim_base.handle.as_deref().unwrap();
+    let diff_lim = parse_env(&cli(
+        &ws_lim,
+        &[
+            "--limit",
+            "max_bigint_bits=16",
+            "diff",
+            "--impact",
+            "--changed",
+            "src/y.rs",
+        ],
+    ))?;
+    let diff_lim_h = diff_lim.handle.as_deref().unwrap();
+    let inc_lim_auto = cli(
+        &ws_lim,
+        &[
+            "--limit",
+            "max_bigint_bits=16",
+            "verify",
+            "--from-diff",
+            diff_lim_h,
+        ],
+    );
+    assert_eq!(
+        inc_lim_auto.exit_code, 65,
+        "tighter max_bigint_bits must invalidate auto-discovered baseline eval_digest: {}",
+        inc_lim_auto.stdout
+    );
+    let inc_lim_exp = cli(
+        &ws_lim,
+        &[
+            "--limit",
+            "max_bigint_bits=16",
+            "verify",
+            "--from-diff",
+            diff_lim_h,
+            "--baseline",
+            lim_base_h,
+        ],
+    );
+    assert_eq!(
+        inc_lim_exp.exit_code, 65,
+        "tighter max_bigint_bits explicit --baseline must fail-closed: {}",
+        inc_lim_exp.stdout
+    );
+    assert!(
+        parse_env(&inc_lim_exp)?
+            .issues
+            .iter()
+            .any(|i| i.code == "baseline_digest_mismatch"),
+        "expected baseline_digest_mismatch for max_bigint_bits change, got: {}",
+        inc_lim_exp.stdout
+    );
+
+    Ok(())
+}
+
+#[test]
+fn g1_r1_audit_finding_id_baseline_parity_and_partial_verdict_sync() -> TRes {
+    // Major-4a: 複数 baseline で `Finding.id` (`f_viol_0` vs `f_viol_1`) だけが異なっても
+    // `ambiguous_baseline` に誤判定されず正しく継承できる。
+    let ws = TempWs::new("g1_r1_finding_id")?;
+    write_two_invariant_workspace(&ws, -5, 9)?; // 両方の invariant が refuted
+    assert_eq!(cli(&ws, &["lock"]).exit_code, 0);
+
+    // Baseline 1: 全 invariant 検証 (`balance_nonneg` = f_viol_0, `tier_valid` = f_viol_1)
+    let v_all = parse_env(&cli(&ws, &["verify"]))?;
+    assert_eq!(v_all.verdict, Verdict::Refuted);
+    // Baseline 2: `--target BankLaw.tier_valid` 単独検証 (`tier_valid` = f_viol_0)
+    let v_one = parse_env(&cli(&ws, &["verify", "--target", "BankLaw.tier_valid"]))?;
+    assert_eq!(v_one.verdict, Verdict::Refuted);
+
+    // `balance.rs` だけ変更（`balance_nonneg` のみ再評価、`tier_valid` は自動探索ベースラインから継承）
+    let diff = parse_env(&cli(
+        &ws,
+        &["diff", "--impact", "--changed", "src/balance.rs"],
+    ))?;
+    let diff_h = diff.handle.as_deref().unwrap();
+    let inc = cli(&ws, &["verify", "--from-diff", diff_h]);
+    assert_eq!(
+        inc.exit_code, 1,
+        "auto-discovered baselines differing only in Finding.id must not trigger ambiguous_baseline: {}",
+        inc.stdout
+    );
+    let inc_env = parse_env(&inc)?;
+    assert_eq!(inc_env.verdict, Verdict::Refuted);
+    assert!(
+        inc_env
+            .issues
+            .iter()
+            .all(|i| i.code != "ambiguous_baseline"),
+        "unexpected ambiguous_baseline: {:?}",
+        inc_env.issues
+    );
+
+    // Major-4b: 影響 invariant が partial (supervaluation) を経て `ESTABLISHED` になっても
+    // `certificates["verify_outcomes"]["overall_verdict"] == "established"` かつ
+    // `certificates["incremental_verify"]["unmodeled_paths"]` が保持される。
+    let ws_p = TempWs::new("g1_r1_partial_sync")?;
+    ws_p.write("src/balance.rs", "pub const BALANCE: Option<i64> = None;\n")?;
+    ws_p.write("src/tier.rs", "pub const TIER: i64 = 2;\n")?;
+    ws_p.write("src/unmodeled.rs", "pub fn u() {}\n")?;
+    ws_p.write(
+        "archsig.workspace",
+        r#"workspace PartialSync {
+  root ".";
+  schemas ["schemas/p.atoms"];
+  laws ["laws/p.law"];
+  maps ["maps/p.archmap"];
+  default_snapshot s0;
+}
+"#,
+    )?;
+    ws_p.write(
+        "schemas/p.atoms",
+        r#"schema P version 1 {
+  entity Account "acc" {
+    balance: Z "balance";
+    tier: Z "tier";
+  }
+}
+"#,
+    )?;
+    ws_p.write(
+        "laws/p.law",
+        r#"law PLaw using P {
+  invariant required bal_or_tier(a: Account) {
+    a.tier >= 1 or a.balance >= 0
+  }
+  invariant required tier_ok(a: Account) {
+    a.tier >= 1
+  }
+}
+"#,
+    )?;
+    ws_p.write(
+        "maps/p.archmap",
+        r#"archmap PMap using P {
+  origin bal_src observed via static_analysis @ "src/balance.rs:1-1";
+  origin tier_src observed via static_analysis @ "src/tier.rs:1-1";
+  snapshot s0 by bal_src {
+    subject a1: Account by bal_src {
+      tier = 2 by tier_src;
+    }
+  }
+}
+"#,
+    )?;
+    let p_lock = cli(&ws_p, &["lock"]);
+    assert_eq!(p_lock.exit_code, 0, "p_lock failed: {}", p_lock.stdout);
+    let base_p = parse_env(&cli(&ws_p, &["verify"]))?;
+    assert_eq!(base_p.verdict, Verdict::Established);
+
+    let diff_p = parse_env(&cli(
+        &ws_p,
+        &[
+            "diff",
+            "--impact",
+            "--changed",
+            "src/balance.rs",
+            "--changed",
+            "src/unmodeled.rs",
+        ],
+    ))?;
+    let diff_p_h = diff_p.handle.as_deref().unwrap();
+    let inc_p = cli(&ws_p, &["verify", "--from-diff", diff_p_h]);
+    assert_eq!(inc_p.exit_code, 0, "stdout: {}", inc_p.stdout);
+    let inc_p_env = parse_env(&inc_p)?;
+    assert_eq!(inc_p_env.verdict, Verdict::Established);
+    let inc_p_ev = load_evidence(
+        &ws_p.root.join(".archsig"),
+        inc_p_env.handle.as_deref().expect("inc_p handle"),
+    )?;
+    assert_eq!(
+        inc_p_ev
+            .certificates
+            .get("verify_outcomes")
+            .and_then(|v| v.as_obj("vo").ok())
+            .and_then(|m| m.get("overall_verdict"))
+            .and_then(|v| v.as_str("ov").ok()),
+        Some("established"),
+        "verify_outcomes.overall_verdict must stay in sync with final envelope verdict: {:?}",
+        inc_p_ev.certificates.get("verify_outcomes")
+    );
+    let unmodeled = inc_p_ev
+        .certificates
+        .get("incremental_verify")
+        .and_then(|v| v.as_obj("iv").ok())
+        .and_then(|m| m.get("unmodeled_paths"))
+        .and_then(|v| v.as_arr("up").ok())
+        .unwrap_or(&[]);
+    assert_eq!(unmodeled.len(), 1);
+    assert_eq!(unmodeled[0].as_str("p").ok(), Some("src/unmodeled.rs"));
+
+    Ok(())
+}
+
+#[test]
+fn g2_r1_audit_english_explain_demangle_guard_drifted_flags_compose_merge_and_implies() -> TRes {
+    let ws = TempWs::new("g2_r1_audit")?;
+    write_two_invariant_workspace(&ws, 10, 2)?;
+    ws.write("src/ext_Http_client.rs", "pub fn client() {}\n")?;
+    assert_eq!(cli(&ws, &["lock"]).exit_code, 0);
+
+    // Major-3: `explain` JSON (`backend_reasons` 含む) および `-H` 全文に日本語文字が混在しない。
+    let v_snap = parse_env(&cli(&ws, &["verify", "--snapshot", "s0"]))?;
+    let vh = v_snap.handle.as_deref().unwrap().to_owned();
+    let exp_json_out = cli(&ws, &["explain", &vh]);
+    assert_eq!(exp_json_out.exit_code, 0);
+    assert!(
+        !contains_japanese(&exp_json_out.stdout),
+        "explain JSON must not mix Japanese into backend_reasons/findings:\n{}",
+        exp_json_out.stdout
+    );
+    let exp_h = cli(&ws, &["-H", "explain", &vh]);
+    assert_eq!(exp_h.exit_code, 0);
+    assert!(
+        !contains_japanese(&exp_h.stdout),
+        "explain -H must not mix Japanese into output:\n{}",
+        exp_h.stdout
+    );
+
+    // Minor-2: drifted `verify --snapshot s0` の再実行コマンドに `--snapshot s0` が引き継がれる。
+    write_two_invariant_workspace(&ws, 20, 2)?;
+    assert_eq!(cli(&ws, &["lock", "--rehash"]).exit_code, 0);
+    let exp_drift = parse_env(&cli(&ws, &["explain", &vh]))?;
+    assert!(
+        exp_drift.next_actions.iter().any(|a| matches!(
+            a,
+            NextAction::RunCommand { command, .. } if command == "archsig verify --snapshot s0"
+        )),
+        "drifted explain must preserve --snapshot s0 in next_actions: {:?}",
+        exp_drift.next_actions
+    );
+
+    // Minor-1: ファイルパス `src/ext_Http_client.rs` が `-H` デマングルで破壊されない。
+    let diff_h = cli(
+        &ws,
+        &[
+            "-H",
+            "diff",
+            "--impact",
+            "--changed",
+            "src/ext_Http_client.rs",
+        ],
+    );
+    assert_eq!(diff_h.exit_code, 0);
+    assert!(
+        diff_h.stdout.contains("src/ext_Http_client.rs"),
+        "path-like `src/ext_Http_client.rs` must not be corrupted by demangler:\n{}",
+        diff_h.stdout
+    );
+
+    // Minor-3: `help compose -H` が `--merge` の 3 つの入力形態（H1 H2... | --expose ... | --correspondence ...）を正確に表記する。
+    let comp_help = cli(&ws, &["-H", "help", "compose"]);
+    assert_eq!(comp_help.exit_code, 0);
+    assert!(
+        comp_help.stdout.contains(
+            "--merge (H1 H2... [--correspondence DECL]... | --expose E1,E2,E3... [--correspondence DECL]... | --correspondence DECL...)"
+        ),
+        "compose --merge help must document all three valid merge forms:\n{}",
+        comp_help.stdout
+    );
+
+    // Minor-4: `solve --why-not -H` の `implies` 表面構文が `implies` キーワードで出力される（`==>` にならない）。
+    let wn_ws = TempWs::new("g2_r1_implies")?;
+    wn_ws.write(
+        "archsig.workspace",
+        r#"workspace ImpWs {
+  root ".";
+  schemas ["schemas/i.atoms"];
+  laws ["laws/i.law"];
+  maps ["maps/i.archmap"];
+  default_snapshot s0;
+}
+"#,
+    )?;
+    wn_ws.write(
+        "schemas/i.atoms",
+        r#"schema I version 1 {
+  entity Account "acc" {
+    tier: Z "tier";
+    balance: Z "bal";
+  }
+}
+"#,
+    )?;
+    wn_ws.write(
+        "laws/i.law",
+        r#"law ILaw using I {
+  invariant required cap(a: Account) {
+    a.balance <= 50
+  }
+  change set_bal(a: Account, v: Z) {
+    allow a.balance = v;
+    goal a.tier >= 1 implies a.balance == 100;
+  }
+}
+"#,
+    )?;
+    wn_ws.write(
+        "maps/i.archmap",
+        r#"archmap IMap using I {
+  origin src specification via static_analysis note "fixture";
+  snapshot s0 by src {
+    subject a1: Account {
+      tier = 1;
+      balance = 10;
+    }
+  }
+}
+"#,
+    )?;
+    let wn_imp = cli(
+        &wn_ws,
+        &[
+            "-H",
+            "solve",
+            "--change",
+            "ILaw.set_bal",
+            "--why-not",
+            "a1.balance=20",
+        ],
+    );
+    assert_eq!(wn_imp.exit_code, 1, "wn_imp stdout:\n{}", wn_imp.stdout);
+    assert!(
+        wn_imp
+            .stdout
+            .contains("a.tier >= 1 implies a.balance == 100"),
+        "why-not -H must format implies with DSL keyword `implies`:\n{}",
+        wn_imp.stdout
+    );
+    assert!(
+        !wn_imp.stdout.contains("==>"),
+        "why-not -H must not emit `==>`:\n{}",
+        wn_imp.stdout
     );
 
     Ok(())

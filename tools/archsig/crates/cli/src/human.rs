@@ -665,19 +665,14 @@ fn human_finding_tag(f: &archsig_ir::Finding) -> String {
 }
 
 fn try_demangle_internal_ident(tok: &str) -> Option<String> {
-    let (min_upper, rest) = if let Some(r) = tok.strip_prefix("v_") {
-        (1usize, r)
-    } else if let Some(r) = tok.strip_prefix("ext_") {
-        (1usize, r)
-    } else {
-        let r = tok
-            .strip_prefix("s_")
-            .or_else(|| tok.strip_prefix("b_"))
-            .or_else(|| tok.strip_prefix("a_"))?;
-        (2usize, r)
-    };
+    let rest = tok
+        .strip_prefix("v_")
+        .or_else(|| tok.strip_prefix("ext_"))
+        .or_else(|| tok.strip_prefix("s_"))
+        .or_else(|| tok.strip_prefix("b_"))
+        .or_else(|| tok.strip_prefix("a_"))?;
     let parts: Vec<&str> = rest.split('_').collect();
-    if parts.len() < min_upper + 1 {
+    if parts.len() < 3 {
         return None;
     }
     let mut upper_count = 0usize;
@@ -689,7 +684,7 @@ fn try_demangle_internal_ident(tok: &str) -> Option<String> {
             break;
         }
     }
-    if upper_count < min_upper || upper_count >= parts.len() {
+    if upper_count < 2 || upper_count >= parts.len() {
         return None;
     }
     let field_parts = &parts[upper_count..];
@@ -706,6 +701,20 @@ fn try_demangle_internal_ident(tok: &str) -> Option<String> {
     let entity = parts[upper_count - 1];
     let field = field_parts.join("_");
     Some(format!("{entity}.{field}"))
+}
+
+fn is_path_field_key(key: &str) -> bool {
+    matches!(
+        key,
+        "path"
+            | "anchor_path"
+            | "workspace"
+            | "root"
+            | "source_anchors"
+            | "changed_anchors"
+            | "matched_anchors"
+            | "unmodeled_paths"
+    )
 }
 
 fn demangle_internal_names_in_text(text: &str) -> String {
@@ -801,10 +810,10 @@ fn format_ir_value_human(val: &IrValue) -> String {
 }
 
 fn format_wire_summary(v: &WireJson) -> String {
-    format_wire_summary_depth(v, 0)
+    format_wire_summary_depth(v, 0, true)
 }
 
-fn format_wire_summary_depth(v: &WireJson, depth: usize) -> String {
+fn format_wire_summary_depth(v: &WireJson, depth: usize, demangle: bool) -> String {
     const MAX_DEPTH: usize = 3;
     const MAX_INLINE_LEN: usize = 280;
     match v {
@@ -812,7 +821,13 @@ fn format_wire_summary_depth(v: &WireJson, depth: usize) -> String {
         WireJson::Bool(b) => b.to_string(),
         WireJson::Int(i) => i.to_string(),
         WireJson::Nat(n) => n.to_string(),
-        WireJson::Str(s) => demangle_internal_names_in_text(s),
+        WireJson::Str(s) => {
+            if demangle {
+                demangle_internal_names_in_text(s)
+            } else {
+                s.clone()
+            }
+        }
         WireJson::Arr(items) => {
             if items.is_empty() {
                 return "[]".to_owned();
@@ -820,7 +835,7 @@ fn format_wire_summary_depth(v: &WireJson, depth: usize) -> String {
             if depth < MAX_DEPTH && items.len() <= 8 {
                 let parts: Vec<String> = items
                     .iter()
-                    .map(|it| format_wire_summary_depth(it, depth + 1))
+                    .map(|it| format_wire_summary_depth(it, depth + 1, demangle))
                     .collect();
                 let joined = format!("[{}]", parts.join(", "));
                 if joined.len() <= MAX_INLINE_LEN {
@@ -831,7 +846,7 @@ fn format_wire_summary_depth(v: &WireJson, depth: usize) -> String {
                 let preview: Vec<String> = items
                     .iter()
                     .take(3)
-                    .map(|it| format_wire_summary_depth(it, depth + 1))
+                    .map(|it| format_wire_summary_depth(it, depth + 1, demangle))
                     .collect();
                 let joined = format!(
                     "[{}, ... (+{} more)]",
@@ -852,10 +867,11 @@ fn format_wire_summary_depth(v: &WireJson, depth: usize) -> String {
                 let parts: Vec<String> = map
                     .iter()
                     .map(|(k, val)| {
+                        let val_demangle = demangle && !is_path_field_key(k);
                         format!(
                             "{}={}",
                             demangle_internal_names_in_text(k),
-                            format_wire_summary_depth(val, depth + 1)
+                            format_wire_summary_depth(val, depth + 1, val_demangle)
                         )
                     })
                     .collect();
@@ -868,10 +884,11 @@ fn format_wire_summary_depth(v: &WireJson, depth: usize) -> String {
                 .iter()
                 .take(4)
                 .map(|(k, val)| {
+                    let val_demangle = demangle && !is_path_field_key(k);
                     format!(
                         "{}={}",
                         demangle_internal_names_in_text(k),
-                        format_wire_summary_depth(val, depth + 2)
+                        format_wire_summary_depth(val, depth + 2, val_demangle)
                     )
                 })
                 .collect();

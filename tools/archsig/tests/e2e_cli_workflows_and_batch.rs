@@ -411,5 +411,42 @@ fn real_binary_group_g_diff_impact_changed_stdin_pipe() -> TRes {
     )?;
     assert_eq!(big.exit_code, 65);
 
+    // 4. 非 UTF-8 バイト列の stdin 入力は fail-closed (exit 65)。
+    {
+        use std::io::Write;
+        use std::process::{Command, Stdio};
+        let mut child = Command::new(env!("CARGO_BIN_EXE_archsig"))
+            .current_dir(&ws.root)
+            .args(["diff", "--impact", "--changed", "-"])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()?;
+        if let Some(mut stdin) = child.stdin.take() {
+            stdin.write_all(b"src/balance.rs\xff\n")?;
+        }
+        let out = child.wait_with_output()?;
+        assert_eq!(
+            out.status.code(),
+            Some(65),
+            "invalid UTF-8 stdin must fail-closed with exit 65: stdout={}",
+            String::from_utf8_lossy(&out.stdout)
+        );
+    }
+
+    // 5. `--changed -,src/tier.rs` の混在指定で stdin とリテラルパスが合流される。
+    let combined = run_bin_with_stdin(
+        &ws,
+        &["diff", "--impact", "--changed", "-,src/tier.rs"],
+        "src/balance.rs\n",
+    )?;
+    assert_eq!(combined.exit_code, 0, "stderr: {}", combined.stderr);
+    let combined_doc = parse_envelope(&combined)?;
+    assert_eq!(
+        arr_field(&combined_doc, "findings")?.len(),
+        2,
+        "combined -,src/tier.rs should impact both BankLaw.balance_nonneg and BankLaw.tier_valid"
+    );
+
     Ok(())
 }

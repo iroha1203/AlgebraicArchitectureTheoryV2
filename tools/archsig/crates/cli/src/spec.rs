@@ -402,7 +402,7 @@ pub(crate) const COMMAND_SPECS: &[CommandSpec] = &[
             ),
             (
                 "merge",
-                "--merge (H1 H2... [--correspondence DECL]... | --expose DECL... --correspondence DECL...) [--change DECL] [--snapshot ID]",
+                "--merge (H1 H2... [--correspondence DECL]... | --expose E1,E2,E3... [--correspondence DECL]... | --correspondence DECL...) [--change DECL] [--snapshot ID]",
             ),
             (
                 "visibility",

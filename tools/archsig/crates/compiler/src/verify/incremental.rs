@@ -210,6 +210,7 @@ struct InvariantDependencyFootprint {
     data_types: BTreeSet<String>,
     read_fields: BTreeMap<String, BTreeSet<String>>,
     all_fields_types: BTreeSet<String>,
+    has_fn_call: bool,
 }
 
 fn collect_expr_footprint(
@@ -218,6 +219,7 @@ fn collect_expr_footprint(
     data_types: &mut BTreeSet<String>,
     read_fields: &mut BTreeMap<String, BTreeSet<String>>,
     all_fields_types: &mut BTreeSet<String>,
+    has_fn_call: &mut bool,
     called_views: &mut Vec<String>,
 ) {
     visit_typed_expr(expr, &mut |node| {
@@ -254,7 +256,9 @@ fn collect_expr_footprint(
                 collect_types_in_resolved_type(var_ty, entity_types);
             }
             TypedExprKind::FnCall { .. } => {
-                // 保守的フォールバック: 関数適用がある場合は到達可能エンティティの全フィールドを含める。
+                // `IrValue::Fn` 本体は `.archmap` の任意フィールド・view を実行時に参照しうるため
+                // 関数適用を含む不変条件は保守的に全体 `ir_digest` へ依存させる。
+                *has_fn_call = true;
                 let mut ftypes = BTreeSet::new();
                 collect_types_in_resolved_type(&node.ty, &mut ftypes);
                 all_fields_types.extend(ftypes);
@@ -277,6 +281,7 @@ fn collect_invariant_footprint(
     let mut data_types = BTreeSet::new();
     let mut read_fields: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     let mut all_fields_types = BTreeSet::new();
+    let mut has_fn_call = false;
 
     for (_, ty) in &inv.entity_params {
         collect_types_in_resolved_type(ty, &mut entity_types);
@@ -304,6 +309,7 @@ fn collect_invariant_footprint(
             &mut data_types,
             &mut read_fields,
             &mut all_fields_types,
+            &mut has_fn_call,
             &mut view_queue,
         );
     }
@@ -313,6 +319,7 @@ fn collect_invariant_footprint(
         &mut data_types,
         &mut read_fields,
         &mut all_fields_types,
+        &mut has_fn_call,
         &mut view_queue,
     );
 
@@ -340,6 +347,7 @@ fn collect_invariant_footprint(
                 &mut data_types,
                 &mut read_fields,
                 &mut all_fields_types,
+                &mut has_fn_call,
                 &mut view_queue,
             );
         }
@@ -404,6 +412,7 @@ fn collect_invariant_footprint(
         data_types,
         read_fields,
         all_fields_types,
+        has_fn_call,
     }
 }
 
@@ -632,7 +641,7 @@ pub(crate) fn compute_invariant_eval_digest(
         );
     }
 
-    let doc = WireJson::obj([
+    let mut pairs = vec![
         (
             "format_version",
             WireJson::Nat(VERIFY_OUTCOMES_FORMAT_VERSION),
@@ -640,19 +649,16 @@ pub(crate) fn compute_invariant_eval_digest(
         ("snapshot", WireJson::Str(snap_id.to_owned())),
         ("violation_limit", violation_limit_wire(violation_limit)),
         ("bindings", bindings_wire(bindings)),
-        (
-            "limits_max_enum_points",
-            WireJson::Nat(ir.limits.max_enum_points as u64),
-        ),
-        (
-            "limits_max_fp_points",
-            WireJson::Nat(ir.limits.max_fp_points as u64),
-        ),
+        ("limits", WireJson::Str(ir.limits.to_json().canonical())),
         ("invariant", inv_doc),
         ("views", WireJson::Arr(views_doc)),
         ("data_types", WireJson::Arr(data_docs)),
         ("snapshots", WireJson::Obj(snap_docs.into())),
-    ]);
+    ];
+    if fp.has_fn_call {
+        pairs.push(("full_ir_digest", WireJson::Str(ir.ir_digest.clone())));
+    }
+    let doc = WireJson::obj(pairs);
     sha256_digest(doc.to_canonical_json_line().as_bytes())
 }
 
@@ -1063,6 +1069,15 @@ fn try_parse_baseline_handle(
 }
 
 fn canonical_inherited_fingerprint(rec: &InheritedInvariantOutcome) -> String {
+    let norm_findings: Vec<WireJson> = rec
+        .findings
+        .iter()
+        .map(|f| {
+            let mut cloned = f.clone();
+            cloned.id.clear();
+            cloned.to_wire_json()
+        })
+        .collect();
     WireJson::obj([
         ("status", WireJson::Str(rec.status.clone())),
         ("checked_tuples", WireJson::Nat(rec.checked_tuples as u64)),
@@ -1079,10 +1094,7 @@ fn canonical_inherited_fingerprint(rec: &InheritedInvariantOutcome) -> String {
             WireJson::Nat(rec.total_violations as u64),
         ),
         ("truncated", WireJson::Bool(rec.truncated)),
-        (
-            "findings",
-            WireJson::Arr(rec.findings.iter().map(Finding::to_wire_json).collect()),
-        ),
+        ("findings", WireJson::Arr(norm_findings)),
     ])
     .to_canonical_json_line()
 }
