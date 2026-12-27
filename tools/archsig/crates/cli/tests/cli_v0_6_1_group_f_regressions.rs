@@ -1197,7 +1197,7 @@ archmap MToggle using Toggle {
     ws_exact.write(
         "out_ex/exact_pass.log",
         &format!(
-            "TLC2 Version 2.18 of Day Month 20??\nParsing file {ex_mod}.tla\nSemantic processing of module {ex_mod}\nModel checking completed. No error has been found.\n2 states generated, 2 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 2.\n"
+            "TLC2 Version 2.18 of Day Month 20??\nParsing file {ex_mod}.tla\nSemantic processing of module {ex_mod}\nModel checking completed. No error has been found.\n2 states generated, 2 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 2.\nFinished in 00s at (2026-12-27 00:00:00)\n"
         ),
     )?;
     let (ex_ic, ex_out, ex_ierr) = cli(
@@ -1470,7 +1470,7 @@ archmap M1 using S1 {
         ws.write(
             "run1/bound.log",
             &format!(
-                "TLC2 Version 2.18\nParsing file {mod1}.tla\nError: Invariant TypeOK is violated.\nError: The behavior up to this point is:\nState 1: <Initial predicate>\n/\\ {v_val} = {init_val}\n\nState 2: <{act1} line 10, col 1 to line 12, col 1 of module {mod1}>\n/\\ {v_val} = 6\n\n2 states generated, 2 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 2.\n"
+                "TLC2 Version 2.18\nParsing file {mod1}.tla\nError: Invariant TypeOK is violated.\nError: The behavior up to this point is:\nState 1: <Initial predicate>\n/\\ {v_val} = {init_val}\n\nState 2: <{act1} line 10, col 1 to line 12, col 1 of module {mod1}>\n/\\ {v_val} = 6\n\n2 states generated, 2 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 2.\nFinished in 00s at (2026-12-27 00:00:00)\n"
             ),
         )?;
         let (ic, iout, ierr) = cli(
@@ -1509,7 +1509,7 @@ archmap M1 using S1 {
         ws.write(
             "run1/bogus_typeok.log",
             &format!(
-                "TLC2 Version 2.18\nParsing file {mod1}.tla\nError: Invariant TypeOK is violated.\nError: The behavior up to this point is:\nState 1: <Initial predicate>\n/\\ {v_val} = 2\n\n2 states generated, 2 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 1.\n"
+                "TLC2 Version 2.18\nParsing file {mod1}.tla\nError: Invariant TypeOK is violated.\nError: The behavior up to this point is:\nState 1: <Initial predicate>\n/\\ {v_val} = 2\n\n2 states generated, 2 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 1.\nFinished in 00s at (2026-12-27 00:00:00)\n"
             ),
         )?;
         let (bc, _, berr) = cli(
@@ -1593,7 +1593,7 @@ archmap M2 using S2 {
         ws.write(
             "out_dl/fake_dl.log",
             &format!(
-                "TLC2 Version 2.18\nParsing file {mod_name}.tla\nError: Deadlock reached.\nError: The behavior up to this point is:\nState 1: <Initial predicate>\n/\\ {} = TRUE\n/\\ {} = FALSE\n\n2 states generated, 2 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 1.\n",
+                "TLC2 Version 2.18\nParsing file {mod_name}.tla\nError: Deadlock reached.\nError: The behavior up to this point is:\nState 1: <Initial predicate>\n/\\ {} = TRUE\n/\\ {} = FALSE\n\n2 states generated, 2 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 1.\nFinished in 00s at (2026-12-27 00:00:00)\n",
                 vmap["w1"], vmap["w2"]
             ),
         )?;
@@ -1778,7 +1778,7 @@ archmap M4 using S4 {
             })
             .unwrap();
         let pass_log = format!(
-            "TLC2 Version 2.18\nParsing file {mod_name}.tla\nModel checking completed. No error has been found.\n2 states generated, 2 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 1.\n"
+            "TLC2 Version 2.18\nParsing file {mod_name}.tla\nModel checking completed. No error has been found.\n2 states generated, 2 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 1.\nFinished in 00s at (2026-12-27 00:00:00)\n"
         );
         ws.write("out_m4/pass.log", &pass_log)?;
 
@@ -1823,7 +1823,7 @@ archmap M4 using S4 {
 
         // (c) Minor-1: lasso 終端（Back to state / Stuttering）が欠落した途中切れ活性ログ -> exit 65
         let truncated_live = format!(
-            "TLC2 Version 2.18\nParsing file {mod_name}.tla\nError: Temporal properties were violated.\nError: Property {prop_tla} is violated.\nError: The following behavior constitutes a counter-example:\nState 1: <Initial predicate>\n/\\ {v_x} = 0\n/\\ {v_done} = FALSE\n\n2 states generated, 2 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 1.\n"
+            "TLC2 Version 2.18\nParsing file {mod_name}.tla\nError: Temporal properties were violated.\nError: Property {prop_tla} is violated.\nError: The following behavior constitutes a counter-example:\nState 1: <Initial predicate>\n/\\ {v_x} = 0\n/\\ {v_done} = FALSE\n\n2 states generated, 2 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 1.\nFinished in 00s at (2026-12-27 00:00:00)\n"
         );
         ws.write("out_m4/trunc_live.log", &truncated_live)?;
         let (c3, _, _) = cli(
@@ -2216,7 +2216,7 @@ archmap M6 using S6 {
         let prop_tla = mo.as_obj("m")?["properties"].as_arr("p")?[0].as_obj("p0")?["tla_property"]
             .as_str("tp")?;
         let pass_log = format!(
-            "TLC2 Version 2.18\nParsing file {mod_name}.tla\nModel checking completed. No error has been found.\n2 states generated, 2 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 1.\n"
+            "TLC2 Version 2.18\nParsing file {mod_name}.tla\nModel checking completed. No error has been found.\n2 states generated, 2 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 1.\nFinished in 00s at (2026-12-27 00:00:00)\n"
         );
         ws.write("out_r2/pass.log", &pass_log)?;
 
@@ -2265,7 +2265,7 @@ archmap M6 using S6 {
 
         // (c) Minor-1: State 1 より前に Stuttering が出る破損ログ -> exit 65
         let bad_order_log = format!(
-            "TLC2 Version 2.18\nParsing file {mod_name}.tla\nError: Temporal properties were violated.\nError: Property {prop_tla} is violated.\nStuttering\nState 1: <Initial predicate>\n/\\ x = 0\n/\\ done = FALSE\n\n2 states generated, 2 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 1.\n"
+            "TLC2 Version 2.18\nParsing file {mod_name}.tla\nError: Temporal properties were violated.\nError: Property {prop_tla} is violated.\nStuttering\nState 1: <Initial predicate>\n/\\ x = 0\n/\\ done = FALSE\n\n2 states generated, 2 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 1.\nFinished in 00s at (2026-12-27 00:00:00)\n"
         );
         ws.write("out_r2/bad_order.log", &bad_order_log)?;
         let (c3, _, _) = cli(

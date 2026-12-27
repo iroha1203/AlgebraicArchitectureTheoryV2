@@ -192,6 +192,25 @@ fn ensure_dir_no_symlink(dir: &Path) -> IrResult<()> {
     })
 }
 
+fn compute_store_digest(stored: &StoredHandle, evidence_digest: Option<&str>) -> IrResult<String> {
+    let mut pairs = vec![
+        ("handle", WireJson::Str(stored.handle.clone())),
+        ("command", WireJson::Str(stored.command.clone())),
+        ("ir_digest", WireJson::Str(stored.ir_digest.clone())),
+        ("envelope", stored.envelope.to_wire_json()),
+    ];
+    if let Some(ed) = evidence_digest {
+        pairs.push(("evidence_digest", WireJson::Str(ed.to_owned())));
+    }
+    let line = WireJson::obj(pairs).try_to_canonical_json_line()?;
+    Ok(sha256_digest(line.as_bytes()))
+}
+
+pub fn compute_evidence_digest(doc: &EvidenceDoc) -> IrResult<String> {
+    let line = doc.to_wire_json().try_to_canonical_json_line()?;
+    Ok(sha256_digest(line.as_bytes()))
+}
+
 pub fn save_handle(state_dir: &Path, stored: &StoredHandle) -> IrResult<PathBuf> {
     save_handle_opts(state_dir, stored, false)
 }
@@ -201,17 +220,40 @@ pub fn save_handle_opts(
     stored: &StoredHandle,
     no_fsync: bool,
 ) -> IrResult<PathBuf> {
+    save_handle_with_evidence_digest_opts(state_dir, stored, None, no_fsync)
+}
+
+pub fn save_handle_with_evidence_digest_opts(
+    state_dir: &Path,
+    stored: &StoredHandle,
+    evidence_digest: Option<&str>,
+    no_fsync: bool,
+) -> IrResult<PathBuf> {
     validate_handle_id(&stored.handle)?;
     ensure_dir_no_symlink(state_dir)?;
     let store_dir = state_dir.join("store");
     ensure_dir_no_symlink(&store_dir)?;
     let path = store_dir.join(format!("{}.json", stored.handle));
-    let content = stored.to_wire_json().try_to_pretty_json()?;
+    let store_digest = compute_store_digest(stored, evidence_digest)?;
+    let mut pairs = vec![
+        ("handle", WireJson::Str(stored.handle.clone())),
+        ("command", WireJson::Str(stored.command.clone())),
+        ("ir_digest", WireJson::Str(stored.ir_digest.clone())),
+        ("envelope", stored.envelope.to_wire_json()),
+        ("store_digest", WireJson::Str(store_digest)),
+    ];
+    if let Some(ed) = evidence_digest {
+        pairs.push(("evidence_digest", WireJson::Str(ed.to_owned())));
+    }
+    let content = WireJson::obj(pairs).try_to_pretty_json()?;
     write_atomic_no_symlink_opts(&path, content.as_bytes(), no_fsync)?;
     Ok(path)
 }
 
-pub fn load_handle(state_dir: &Path, handle: &str) -> IrResult<StoredHandle> {
+fn load_handle_raw_verified(
+    state_dir: &Path,
+    handle: &str,
+) -> IrResult<(StoredHandle, Option<String>)> {
     validate_handle_id(handle)?;
     reject_symlink_if_exists(state_dir)?;
     let store_dir = state_dir.join("store");
@@ -223,8 +265,81 @@ pub fn load_handle(state_dir: &Path, handle: &str) -> IrResult<StoredHandle> {
     }
     let text = read_no_symlink(&path)?;
     let wire = parse_wire_json(text.as_bytes())?;
+    let obj = wire.as_obj("StoredHandle")?;
     let stored = StoredHandle::from_wire_json(&wire)?;
+    if stored.handle != handle {
+        return Err(IrError::invalid(
+            "corrupted_store",
+            format!(
+                "handle store `{handle}` contains mismatched handle `{}`",
+                stored.handle
+            ),
+        ));
+    }
+    let evidence_digest = match obj.get("evidence_digest") {
+        Some(v) => Some(v.as_str("StoredHandle.evidence_digest")?.to_owned()),
+        None => None,
+    };
+    if let Some(recorded_store_digest_v) = obj.get("store_digest") {
+        let recorded = recorded_store_digest_v.as_str("StoredHandle.store_digest")?;
+        let actual = compute_store_digest(&stored, evidence_digest.as_deref())?;
+        if actual != recorded {
+            return Err(IrError::invalid(
+                "corrupted_store",
+                format!(
+                    "handle store `{handle}` integrity check failed (expected {recorded}, got {actual})"
+                ),
+            ));
+        }
+    }
     stored.envelope.validate(true)?;
+    Ok((stored, evidence_digest))
+}
+
+fn verify_evidence_against_store(
+    state_dir: &Path,
+    handle: &str,
+    expected_evidence_digest: &str,
+    expected_ir_digest: &str,
+) -> IrResult<()> {
+    let ev_dir = state_dir.join("evidence");
+    reject_symlink_if_exists(&ev_dir)?;
+    let ev_path = ev_dir.join(format!("{handle}.json"));
+    reject_symlink_if_exists(&ev_path)?;
+    if !ev_path.exists() {
+        return Err(IrError::invalid(
+            "corrupted_evidence",
+            format!("evidence file for handle `{handle}` is missing"),
+        ));
+    }
+    let text = read_no_symlink(&ev_path)?;
+    let doc = EvidenceDoc::from_json_bytes(text.as_bytes())?;
+    let actual = compute_evidence_digest(&doc)?;
+    if actual != expected_evidence_digest {
+        return Err(IrError::invalid(
+            "corrupted_evidence",
+            format!(
+                "evidence `{handle}` integrity check failed (expected {expected_evidence_digest}, got {actual})"
+            ),
+        ));
+    }
+    if doc.ir_digest != expected_ir_digest {
+        return Err(IrError::invalid(
+            "corrupted_evidence",
+            format!(
+                "evidence `{handle}` ir_digest mismatch (store `{expected_ir_digest}`, evidence `{}`)",
+                doc.ir_digest
+            ),
+        ));
+    }
+    Ok(())
+}
+
+pub fn load_handle(state_dir: &Path, handle: &str) -> IrResult<StoredHandle> {
+    let (stored, evidence_digest) = load_handle_raw_verified(state_dir, handle)?;
+    if let Some(ed) = evidence_digest.as_deref() {
+        verify_evidence_against_store(state_dir, handle, ed, &stored.ir_digest)?;
+    }
     Ok(stored)
 }
 
@@ -300,7 +415,32 @@ pub fn load_evidence(state_dir: &Path, handle: &str) -> IrResult<EvidenceDoc> {
         return Err(IrError::unknown_handle(handle));
     }
     let text = read_no_symlink(&path)?;
-    EvidenceDoc::from_json_bytes(text.as_bytes())
+    let doc = EvidenceDoc::from_json_bytes(text.as_bytes())?;
+    let store_path = state_dir.join("store").join(format!("{handle}.json"));
+    if store_path.exists() {
+        let (stored, evidence_digest) = load_handle_raw_verified(state_dir, handle)?;
+        if let Some(ed) = evidence_digest.as_deref() {
+            let actual = compute_evidence_digest(&doc)?;
+            if actual != ed {
+                return Err(IrError::invalid(
+                    "corrupted_evidence",
+                    format!(
+                        "evidence `{handle}` integrity check failed (expected {ed}, got {actual})"
+                    ),
+                ));
+            }
+        }
+        if doc.ir_digest != stored.ir_digest {
+            return Err(IrError::invalid(
+                "corrupted_evidence",
+                format!(
+                    "evidence `{handle}` ir_digest mismatch (store `{}`, evidence `{}`)",
+                    stored.ir_digest, doc.ir_digest
+                ),
+            ));
+        }
+    }
+    Ok(doc)
 }
 
 /// 第 1 段コマンド単位決定論キャッシュのキー（`computations.md §4.3`）。

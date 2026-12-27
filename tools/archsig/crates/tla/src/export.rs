@@ -649,7 +649,7 @@ pub fn run_tla_export(
         archmap_model_digest: &archmap_model_digest,
     };
 
-    let tla_text = render_tla_module_ext(
+    let raw_tla_text = render_tla_module_ext(
         &meta,
         &fields,
         &actions,
@@ -663,8 +663,24 @@ pub fn run_tla_export(
         &properties,
         req.check_deadlock,
     );
-    let tla_digest = sha256_digest(tla_text.as_bytes());
     let cfg_digest = sha256_digest(cfg_text.as_bytes());
+    let pre_mapping_wire = build_mapping_wire(MappingBuildInput {
+        meta: &meta,
+        tla_digest: "",
+        cfg_digest: &cfg_digest,
+        fields: &fields,
+        actions: &actions,
+        invs: &invariants,
+        state_constraints: &state_constraints,
+        properties: &properties,
+        selected_ops: &selected_ops_names,
+        param_bounds: &req.param_bounds,
+        excluded_optional_invariants: &opt_inv_names,
+        assumptions: &assumptions,
+    });
+    let meta_digest = crate::mapping::compute_mapping_metadata_digest_from_wire(&pre_mapping_wire)?;
+    let tla_text = crate::mapping::embed_mapping_digest_in_tla(&raw_tla_text, &meta_digest);
+    let tla_digest = sha256_digest(tla_text.as_bytes());
     let mapping_wire = build_mapping_wire(MappingBuildInput {
         meta: &meta,
         tla_digest: &tla_digest,

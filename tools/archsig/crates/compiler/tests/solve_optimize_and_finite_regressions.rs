@@ -170,7 +170,8 @@ archmap R1F1ZMap using R1F1Z {
             (sc, oc)
         })
         .collect();
-    assert_eq!(fv_costs, vec![("0", "2"), ("3", "1")]);
+    // fix sum_xy により x と y を両方変える必要があり、さらに s1 違反時は v0_solvable=false の scope_empty (0,2) は候補外となり (3,1) のみ残る (#8536)
+    assert_eq!(fv_costs, vec![("3", "1")]);
 
     // 4. max_pareto_scopes 超過 -> Undetermined(ResourceLimitExceeded) + AdjustLimit
     let mut ir_small = ir.clone();

@@ -641,7 +641,229 @@ pub fn run_merge_triple_lift_with_preloaded(
             );
         }
     };
-    let cand_payload = sh_out.to_json();
+
+    // 全枝のオーバーレイを合成した具体スロット更新を構築する（updates/assignments の実体化 + 独立再評価用）
+    let mut merged_overrides: BTreeMap<(String, String), archsig_ir::IrValue> = BTreeMap::new();
+    for ov in &overlays {
+        for key @ (sid, fld) in ov.override_keys() {
+            if let Some(archsig_ir::OverlayEntry::Known(v)) = ov.get_override_key(key) {
+                let resolved = v.resolve_self_snap(&snap_id).into_owned();
+                let base_val = snap
+                    .subjects
+                    .get(sid)
+                    .and_then(|s| s.fields.get(fld))
+                    .and_then(|fs| match fs {
+                        FieldState::Known { value, .. } => {
+                            Some(value.resolve_self_snap(&snap_id).into_owned())
+                        }
+                        FieldState::Missing { .. } => None,
+                    });
+                let changed = base_val
+                    .as_ref()
+                    .is_none_or(|bv| !archsig_eval::values_equal(&resolved, bv));
+                if changed || !merged_overrides.contains_key(key) {
+                    merged_overrides.insert(key.clone(), resolved);
+                }
+            }
+        }
+    }
+
+    // triple_lift が Established を返しても、4 枝以上の高次コンフリクト（Borromean 等）を
+    // 見逃さないよう合流後の具体状態に対して全対象不変条件を独立再評価する。
+    if matches!(
+        sh_out.verdict,
+        archsig_shigure::ir::result::Verdict::Established
+    ) {
+        let mut merged_overlay = SnapshotOverlay::for_snapshot(snap_id.clone());
+        for (k, v) in &merged_overrides {
+            merged_overlay.insert_known(k.clone(), v.clone());
+        }
+        let eval_opts = archsig_eval::VerifyEvalOptions {
+            snapshot: Some(snap_id.clone()),
+            overlay: Some(merged_overlay),
+            ..Default::default()
+        };
+        let eval_out =
+            match archsig_eval::evaluate_invariants(ctx.ir, &eval_opts, Some(ctx.control)) {
+                Ok(o) => o,
+                Err(archsig_eval::EvalError::Interrupted { signal, detail }) => {
+                    return crate::shigure_bridge::finalize_interrupted(
+                        ctx, "compose", canon, signal, detail, backends, inputs_doc,
+                    );
+                }
+                Err(e) => return Err(eval_err_to_ir(e)),
+            };
+
+        let mut inv_refuted = Vec::new();
+        for inv in &eval_out {
+            match &inv.status {
+                archsig_eval::InvariantStatus::Refuted { detail, .. } => {
+                    inv_refuted.push(format!("{}: {detail}", inv.qname));
+                }
+                archsig_eval::InvariantStatus::Undetermined {
+                    code,
+                    limit_info,
+                    missing_slots,
+                    detail,
+                    locations,
+                    ..
+                } => {
+                    if *code == UndeterminedCode::UnobservedDependency {
+                        let mslots = crate::shigure_bridge::slot_keys_to_missing_slots(
+                            ctx.ir,
+                            &snap_id,
+                            missing_slots,
+                        );
+                        return crate::shigure_bridge::finalize_compute_outcome(
+                            ctx,
+                            cache_key,
+                            crate::shigure_bridge::ComputeOutcomeArgs {
+                                command: "compose",
+                                canonical_args: canon,
+                                verdict: archsig_ir::Verdict::Undetermined,
+                                interrupt_kind: None,
+                                summary:
+                                    "merged invariant re-evaluation depends on missing slot(s)"
+                                        .to_owned(),
+                                findings: vec![crate::shigure_bridge::make_undetermined_finding(
+                                    "f_triple_lift_reeval_missing",
+                                    UndeterminedCode::UnobservedDependency,
+                                    "missing slot(s) in merged invariant re-evaluation",
+                                    "merged invariant re-evaluation depends on missing slot(s)",
+                                    &mslots,
+                                )],
+                                candidates: Vec::new(),
+                                missing_slots: mslots,
+                                next_actions: vec![archsig_ir::NextAction::RunCommand {
+                                    command: "archsig plan-obs --from <handle>".to_owned(),
+                                    reason: "observe missing slots for merged invariant check"
+                                        .to_owned(),
+                                }],
+                                scope_kind: ProofScopeKind::PartialEvaluation,
+                                backends_used: backends,
+                                applicability_satisfied: false,
+                                bounded: true,
+                                vacuously_true_empty_fiber: false,
+                                reevaluation_verified: false,
+                                caveat: "merged state re-evaluation encountered missing slot"
+                                    .to_owned(),
+                                applicability_checks: Vec::new(),
+                                certificates: BTreeMap::new(),
+                                reevaluation_doc: WireJson::obj([(
+                                    "checked",
+                                    WireJson::Bool(false),
+                                )]),
+                                inputs_doc,
+                            },
+                        );
+                    }
+                    return crate::compose::finalize_compose_undet_with_limit(
+                        ctx,
+                        ComposeUndetArgs {
+                            canon,
+                            cache_key,
+                            backends,
+                            scope_kind: ProofScopeKind::PartialEvaluation,
+                            code: *code,
+                            detail: detail.clone(),
+                            locations: locations.clone(),
+                            next_actions: Vec::new(),
+                            inputs_doc,
+                        },
+                        limit_info.clone(),
+                    );
+                }
+                archsig_eval::InvariantStatus::Established { .. } => {}
+            }
+        }
+
+        if !inv_refuted.is_empty() {
+            let findings: Vec<archsig_ir::Finding> = inv_refuted
+                .iter()
+                .enumerate()
+                .map(|(i, msg)| archsig_ir::Finding {
+                    id: format!("compose.triple_lift.reeval_refuted.{i}"),
+                    kind: archsig_ir::FindingKind::Obstruction,
+                    severity: archsig_ir::Severity::Blocking,
+                    code: archsig_ir::FindingCode::Domain(
+                        archsig_ir::DomainFindingCode::MergedInvariantViolated,
+                    ),
+                    title: msg.clone(),
+                    detail: WireJson::obj([
+                        ("detail", WireJson::Str(msg.clone())),
+                        ("snapshot", WireJson::Str(snap_id.clone())),
+                        (
+                            "handles",
+                            WireJson::Arr(handles.iter().cloned().map(WireJson::Str).collect()),
+                        ),
+                    ]),
+                    locations: Vec::new(),
+                })
+                .collect();
+            let mut certs = BTreeMap::new();
+            certs.insert("multi_lift".to_owned(), sh_out.to_json());
+            return crate::shigure_bridge::finalize_compute_outcome(
+                ctx,
+                cache_key,
+                crate::shigure_bridge::ComputeOutcomeArgs {
+                    command: "compose",
+                    canonical_args: canon,
+                    verdict: archsig_ir::Verdict::Refuted,
+                    interrupt_kind: None,
+                    summary: format!(
+                        "triple_lift merge across {} PR handle(s) refuted by merged invariant re-evaluation ({} violation(s))",
+                        handles.len(),
+                        inv_refuted.len()
+                    ),
+                    findings,
+                    candidates: Vec::new(),
+                    missing_slots: Vec::new(),
+                    next_actions: vec![archsig_ir::NextAction::AskHuman {
+                        gate: archsig_ir::HumanGate::ReviewConstraintsOrScope,
+                        options: vec!["re_solve_jointly".to_owned(), "drop_branch".to_owned()],
+                        reason: "joint merged state violates required invariant(s)".to_owned(),
+                    }],
+                    scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                    backends_used: backends,
+                    applicability_satisfied: true,
+                    bounded: true,
+                    vacuously_true_empty_fiber: false,
+                    reevaluation_verified: true,
+                    caveat: "independent merged invariant re-evaluation refuted joint state"
+                        .to_owned(),
+                    applicability_checks: crate::shigure_bridge::shigure_checks_to_ir(
+                        &sh_out.applicability,
+                    ),
+                    certificates: certs,
+                    reevaluation_doc: WireJson::obj([
+                        ("checked", WireJson::Bool(true)),
+                        ("violations", WireJson::Nat(inv_refuted.len() as u64)),
+                    ]),
+                    inputs_doc,
+                },
+            );
+        }
+    }
+
+    let assign_wire: Vec<WireJson> = merged_overrides
+        .iter()
+        .map(|((sub, fld), val)| {
+            WireJson::obj([
+                ("subject", WireJson::Str(sub.clone())),
+                ("field", WireJson::Str(fld.clone())),
+                ("value", archsig_ir::overlay::encode_ir_value(val)),
+            ])
+        })
+        .collect();
+    let merged_overlay_wire = WireJson::obj([
+        ("snapshot", WireJson::Str(snap_id.clone())),
+        ("assignments", WireJson::Arr(assign_wire.clone())),
+    ]);
+    let cand_payload = WireJson::obj([
+        ("snapshot", WireJson::Str(snap_id.clone())),
+        ("assignments", WireJson::Arr(assign_wire)),
+        ("triple_lift", sh_out.to_json()),
+    ]);
     let summary = format!(
         "triple_lift merge across {} PR handle(s): {}",
         handles.len(),
@@ -692,6 +914,13 @@ pub fn run_merge_triple_lift_with_preloaded(
             locations: Vec::new(),
         });
     }
+    let mut extra_certs = BTreeMap::new();
+    if matches!(
+        sh_out.verdict,
+        archsig_shigure::ir::result::Verdict::Established
+    ) {
+        extra_certs.insert("merged_overlay".to_owned(), merged_overlay_wire);
+    }
     handle_compose_shigure_outcome(
         ctx,
         ShigureComposeArgs {
@@ -703,7 +932,7 @@ pub fn run_merge_triple_lift_with_preloaded(
             candidates: cands,
             findings,
             next_actions: Vec::new(),
-            extra_certs: BTreeMap::new(),
+            extra_certs,
             inputs_doc,
             snap_id: Some(&snap_id),
             bounded: true,

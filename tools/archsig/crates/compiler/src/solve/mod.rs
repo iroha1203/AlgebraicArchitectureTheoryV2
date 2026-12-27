@@ -493,6 +493,18 @@ fn compile_and_run_solve_inner(
                 .insert("minimal_realization_source".to_owned(), meta);
             if let Some(hid) = env.handle.as_deref() {
                 archsig_ir::save_evidence_opts(sd, hid, &ev, ctx.no_fsync)?;
+                let ev_digest = archsig_ir::store::compute_evidence_digest(&ev)?;
+                archsig_ir::store::save_handle_with_evidence_digest_opts(
+                    sd,
+                    &archsig_ir::StoredHandle {
+                        handle: hid.to_owned(),
+                        command: env.command.clone(),
+                        ir_digest: ev.ir_digest.clone(),
+                        envelope: env.clone(),
+                    },
+                    Some(&ev_digest),
+                    ctx.no_fsync,
+                )?;
             }
         }
         return Ok((env, ev));

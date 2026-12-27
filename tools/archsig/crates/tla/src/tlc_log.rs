@@ -226,6 +226,20 @@ pub fn parse_tlc_log_ext(
                 verdict_span = Some((line_start, line_end));
                 continue;
             }
+            if let Some(rest) = trimmed.strip_prefix("Error: Temporal property ")
+                && let Some(prop) = rest
+                    .strip_suffix(" was violated.")
+                    .or_else(|| rest.strip_suffix(" is violated."))
+            {
+                let prop_name = prop.trim().to_owned();
+                if matches!(liveness_errors.last(), Some(None)) {
+                    *liveness_errors.last_mut().unwrap() = Some(prop_name);
+                } else {
+                    liveness_errors.push(Some(prop_name));
+                }
+                verdict_span = Some((line_start, line_end));
+                continue;
+            }
             if let Some(rest) = trimmed.strip_prefix("Error: Property ")
                 && let Some(prop) = rest.strip_suffix(" is violated.")
             {
@@ -403,6 +417,12 @@ pub fn parse_tlc_log_ext(
     }
 
     if completed_ok_count == 1 {
+        if !saw_finished {
+            return Err(
+                "incomplete TLC log: completion line found without `Finished in ...` trailer"
+                    .to_owned(),
+            );
+        }
         let (Some(generated), Some(dist)) = (states_generated, distinct_states) else {
             return Err(
                 "incomplete TLC log: completion line found without states generated/distinct summary"
@@ -445,6 +465,11 @@ pub fn parse_tlc_log_ext(
     }
 
     if error_count == 1 {
+        if !saw_finished {
+            return Err(
+                "incomplete TLC log: error reported without `Finished in ...` trailer".to_owned(),
+            );
+        }
         if trace.last_num == 0 || trace.last_vars.is_empty() {
             return Err(
                 "incomplete TLC log: error reported without a parseable state trace".to_owned(),
@@ -452,7 +477,7 @@ pub fn parse_tlc_log_ext(
         }
         let (generated, dist) = match (states_generated, distinct_states) {
             (Some(g), Some(d)) => (g, d),
-            _ if initial_state_violation && saw_finished => (1, 1),
+            _ if initial_state_violation => (1, 1),
             _ => {
                 return Err(
                     "incomplete TLC log: error reported without states generated/distinct summary"
@@ -700,6 +725,7 @@ State 2: <Action_inc>
 
 4 states generated, 3 distinct states found, 1 states left on queue.
 The depth of the complete state graph search is 2.
+Finished in 00s at (2026-12-27 00:00:00)
 ";
         let parsed = parse_tlc_log(
             log_typeok,
@@ -742,6 +768,7 @@ State 2: <Action_loop line 10, col 3 to line 12, col 10 of module Live>
 State 3: Back to state 2: <Action_loop line 10, col 3 to line 12, col 10 of module Live>
 5 states generated, 2 distinct states found, 0 states left on queue.
 The depth of the complete state graph search is 2.
+Finished in 00s at (2026-12-27 00:00:00)
 ";
         let p_live = parse_tlc_log_ext(
             log_live,
@@ -776,6 +803,7 @@ Semantic processing of module OtherMod
 Model checking completed. No error has been found.
 5 states generated, 3 distinct states found, 0 states left on queue.
 The depth of the complete state graph search is 2.
+Finished in 00s at (2026-12-27 00:00:00)
 ";
         assert!(parse_tlc_log(wrong_mod, "Demo", "finite_model_bounded", &invs(&[])).is_err());
 
@@ -784,6 +812,7 @@ Semantic processing of module Demo
 Model checking completed. No error has been found.
 5 states generated, 3 distinct states found, 2 states left on queue.
 The depth of the complete state graph search is 2.
+Finished in 00s at (2026-12-27 00:00:00)
 ";
         assert!(parse_tlc_log(nonzero_q, "Demo", "finite_model_bounded", &invs(&[])).is_err());
 
@@ -791,6 +820,7 @@ The depth of the complete state graph search is 2.
 Semantic processing of module Demo
 Model checking completed. No error has been found.
 5 states generated, 3 distinct states found, 0 states left on queue.
+Finished in 00s at (2026-12-27 00:00:00)
 ";
         assert!(parse_tlc_log(no_depth, "Demo", "finite_model_bounded", &invs(&[])).is_err());
 
@@ -804,6 +834,7 @@ State 1: <Init>
 State 2: <Step>
 
 3 states generated, 2 distinct states found, 0 states left on queue.
+Finished in 00s at (2026-12-27 00:00:00)
 ";
         assert!(
             parse_tlc_log(

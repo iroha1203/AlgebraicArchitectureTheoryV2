@@ -169,6 +169,7 @@ pub(crate) struct DerivedTestSuite {
     pub cases: Vec<DerivedTestCase>,
     pub omitted: Vec<OmittedTestCase>,
     pub missing_slots: BTreeSet<SlotKey>,
+    pub resource_limit_hit: Option<(archsig_ir::ResourceLimitInfo, String)>,
 }
 
 /// `plan-obs --test-cases` 実行エントリポイント（B7・B8・B10）。
@@ -453,11 +454,39 @@ pub(crate) fn run_plan_obs_test_cases(
         );
     }
 
-    // 対象 Law があるのに 1 件も導出できず（かつ無界/非線形/未観測の省略理由あり）なら fail-closed Undetermined (exit 2)
+    // 対象 Law があるのに 1 件も導出できず（かつ無界/非線形/未観測/予算超過の省略理由あり）なら fail-closed Undetermined (exit 2)
     if suite.cases.is_empty()
-        && !suite.omitted.is_empty()
+        && (!suite.omitted.is_empty() || suite.resource_limit_hit.is_some())
         && diff_affected_decls.as_ref().is_none_or(|a| !a.is_empty())
     {
+        if let Some((limit_info, rdetail)) = suite.resource_limit_hit {
+            let acts = crate::shigure_bridge::actions_for_undetermined(
+                UndeterminedCode::ResourceLimitExceeded,
+                Some(&limit_info),
+                &rdetail,
+            );
+            return finalize_undetermined_outcome(
+                ctx,
+                Some(cache_key),
+                UndeterminedOutcomeArgs {
+                    command: "plan-obs",
+                    canonical_args,
+                    code: UndeterminedCode::ResourceLimitExceeded,
+                    detail: rdetail,
+                    backends_used: vec![BackendKind::BasicEval],
+                    scope_kind: ProofScopeKind::BoundedModelCheck,
+                    vacuously_true_empty_fiber: false,
+                    missing_slots: slot_keys_to_missing_slots(
+                        ctx.ir,
+                        &snap_id,
+                        &suite.missing_slots,
+                    ),
+                    next_actions: acts,
+                    inputs_doc,
+                    limit_info: Some(limit_info),
+                },
+            );
+        }
         let unmodeled_note = if diff_unmodeled_paths.is_empty() {
             String::new()
         } else {
@@ -1622,6 +1651,7 @@ pub(crate) fn derive_law_test_suite(
     let mut cases: Vec<DerivedTestCase> = Vec::new();
     let mut omitted: Vec<OmittedTestCase> = Vec::new();
     let mut missing_slots: BTreeSet<SlotKey> = BTreeSet::new();
+    let mut resource_limit_hit: Option<(archsig_ir::ResourceLimitInfo, String)> = None;
     let mut next_id_num: usize = 1;
 
     // 各不変条件ごとの境界候補値プール（B8 の最小単独違反探索にも再利用）
@@ -1788,11 +1818,18 @@ pub(crate) fn derive_law_test_suite(
                         }
                         InvariantStatus::Undetermined {
                             code,
+                            limit_info,
                             detail,
                             missing_slots: ms,
                             ..
                         } => {
                             missing_slots.extend(ms.iter().cloned());
+                            if *code == UndeterminedCode::ResourceLimitExceeded
+                                && let Some(info) = limit_info
+                                && resource_limit_hit.is_none()
+                            {
+                                resource_limit_hit = Some((info.clone(), detail.clone()));
+                            }
                             if undet_reason.is_none() {
                                 undet_reason = Some((code.as_str(), detail.clone()));
                             }
@@ -2387,6 +2424,7 @@ pub(crate) fn derive_law_test_suite(
         cases,
         omitted,
         missing_slots,
+        resource_limit_hit,
     })
 }
 

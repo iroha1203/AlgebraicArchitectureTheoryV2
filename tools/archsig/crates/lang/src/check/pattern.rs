@@ -7,7 +7,6 @@ use crate::digest::format_resolved_type as fmt_ty;
 use crate::error::LangResult;
 use crate::span::{SourceFile, Span};
 use crate::typed::{TypedPattern, TypedPatternKind};
-use archsig_common::prime::is_prime;
 use num_bigint::{BigInt, BigUint};
 use num_integer::Integer;
 use std::collections::HashMap;
@@ -133,14 +132,7 @@ fn check_pattern_depth_inner(
             }))
         }
         PatternKind::Fp(fp) => {
-            if !is_prime(&fp.modulus) {
-                return Err(span_err(
-                    files,
-                    pat.span,
-                    "non_prime_modulus",
-                    format!("`Fp({})` requires a prime modulus >= 2", fp.modulus),
-                ));
-            }
+            crate::check::type_resolve::check_fp_modulus_prime(&fp.modulus, pat.span, files)?;
             expect_pat_type(
                 expected,
                 &ResolvedType::Fp(fp.modulus.clone()),

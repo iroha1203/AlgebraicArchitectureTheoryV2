@@ -12,7 +12,8 @@ use crate::explain_facts::inject_observed_facts_for_envelope;
 use crate::json_wire::WireJson;
 use crate::model::UnifiedIr;
 use crate::store::{
-    CommandCacheKey, StoredHandle, save_cached_response, save_evidence_opts, save_handle_opts,
+    CommandCacheKey, StoredHandle, compute_evidence_digest, save_cached_response,
+    save_evidence_opts, save_handle_with_evidence_digest_opts,
 };
 use archsig_common::control::Signal;
 use std::collections::BTreeMap;
@@ -54,6 +55,7 @@ pub fn finalize_and_persist_outcome(
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
     let exit_code = resolve_exit_code(args.verdict, args.interrupt_kind)?;
     let handle = args.handle;
+    let is_interrupted = args.verdict == Verdict::Interrupted;
     let evidence_ref = format!(".archsig/evidence/{handle}.json");
 
     let envelope = ResponseEnvelope {
@@ -63,7 +65,11 @@ pub fn finalize_and_persist_outcome(
         verdict: args.verdict,
         exit_code,
         interrupt_kind: args.interrupt_kind,
-        handle: Some(handle.clone()),
+        handle: if is_interrupted {
+            None
+        } else {
+            Some(handle.clone())
+        },
         summary: args.summary,
         findings: args.findings,
         candidates: args.candidates,
@@ -79,7 +85,11 @@ pub fn finalize_and_persist_outcome(
             reevaluation_verified: args.reevaluation_verified,
             caveat: args.caveat,
         }),
-        evidence_ref: Some(evidence_ref),
+        evidence_ref: if is_interrupted {
+            None
+        } else {
+            Some(evidence_ref)
+        },
         issues: Vec::new(),
     };
     envelope.validate(true)?;
@@ -98,10 +108,11 @@ pub fn finalize_and_persist_outcome(
     };
 
     if let Some(sd) = args.state_dir
-        && args.verdict != Verdict::Interrupted
+        && !is_interrupted
     {
         save_evidence_opts(sd, &handle, &evidence, args.no_fsync)?;
-        save_handle_opts(
+        let ev_digest = compute_evidence_digest(&evidence)?;
+        save_handle_with_evidence_digest_opts(
             sd,
             &StoredHandle {
                 handle,
@@ -109,6 +120,7 @@ pub fn finalize_and_persist_outcome(
                 ir_digest: args.ir_digest.to_owned(),
                 envelope: envelope.clone(),
             },
+            Some(&ev_digest),
             args.no_fsync,
         )?;
         if let Some(ck) = args.cache_key

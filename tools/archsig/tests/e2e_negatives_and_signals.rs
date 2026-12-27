@@ -505,12 +505,11 @@ law R using S {
 "#;
     ws.setup_ws(STD_SCHEMA, law, STD_MAP)?;
 
-    // 1. `--timeout 0ms` on real binary -> exit 124, verdict=interrupted, --out not created
+    // 1. `--timeout 0ms` on real binary -> exit 64 (usage, #8544), --out not created
     let to = run_bin(&ws, &["verify", "--timeout", "0ms", "--out", "timeout_out"])?;
-    assert_eq!(to.exit_code, 124);
+    assert_eq!(to.exit_code, 64);
     let to_env = parse_envelope(&to)?;
-    assert_eq!(str_field(&to_env, "verdict")?, "interrupted");
-    assert_eq!(str_field(&to_env, "interrupt_kind")?, "timeout");
+    assert_eq!(str_field(&to_env, "verdict")?, "usage");
     assert!(!ws.root.join("timeout_out").exists());
 
     // 2. `--jobs 1` vs `--jobs 4` exact JSON & `evidence.json` byte identity

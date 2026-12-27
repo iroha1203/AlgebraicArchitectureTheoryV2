@@ -8,7 +8,8 @@
 use crate::plan_obs::PlanObsRequest;
 use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, UndeterminedOutcomeArgs, eval_err_to_ir,
-    finalize_compute_outcome, finalize_undetermined_outcome, run_shigure_guarded,
+    finalize_compute_outcome, finalize_guarded_undetermined_outcome, finalize_undetermined_outcome,
+    run_shigure_guarded,
 };
 use archsig_eval::resolve_target_snapshot;
 use archsig_ir::store::CommandCacheKey;
@@ -31,6 +32,13 @@ pub(crate) struct InducedOpGraph {
     pub(crate) snapshot_id: Option<String>,
 }
 
+/// 操作グラフ誘導が前提外で停止した際の構造化理由。
+pub(crate) struct OpGraphInduceErr {
+    pub(crate) code: UndeterminedCode,
+    pub(crate) detail: String,
+    pub(crate) guarded_operations: Vec<String>,
+}
+
 /// 統一 IR の既存 `operation` / `expose` / `correspondence` / スナップショットから
 /// 定理 23.1 用の操作グラフ $G$ と観測集合 $F$ を誘導する。
 pub(crate) fn induce_op_graph_from_ir(
@@ -38,7 +46,7 @@ pub(crate) fn induce_op_graph_from_ir(
     snap_id: Option<&str>,
     law_module: Option<&str>,
     explicit_exposes: &[String],
-) -> Result<InducedOpGraph, (UndeterminedCode, String)> {
+) -> Result<InducedOpGraph, OpGraphInduceErr> {
     // 1. 対象モジュールの operation / correspondence / expose を収集
     let ops: Vec<_> = ir
         .operation_system
@@ -66,17 +74,21 @@ pub(crate) fn induce_op_graph_from_ir(
         .collect();
 
     // `when` ガード付き操作は状態依存トポロジのため静的定理 23.1 の前提外（fail-closed）
-    if let Some(guarded) = ops
+    let mut guarded_ops: Vec<String> = ops
         .iter()
-        .find(|op| op.is_guarded || op.when_expr.is_some())
-    {
-        return Err((
-            UndeterminedCode::GuardedOperationRequiresModelCheck,
-            format!(
-                "operation `{}` has a state-dependent `when` guard outside static Theorem 23.1 operation-graph determination",
-                guarded.qname
+        .filter(|op| op.is_guarded || op.when_expr.is_some())
+        .map(|op| op.qname.clone())
+        .collect();
+    guarded_ops.sort();
+    guarded_ops.dedup();
+    if let Some(first_guarded) = guarded_ops.first() {
+        return Err(OpGraphInduceErr {
+            code: UndeterminedCode::GuardedOperationRequiresModelCheck,
+            detail: format!(
+                "operation `{first_guarded}` has a state-dependent `when` guard outside static Theorem 23.1 operation-graph determination"
             ),
-        ));
+            guarded_operations: guarded_ops,
+        });
     }
 
     // 2. 活性エンティティ型集合を収集
@@ -104,10 +116,11 @@ pub(crate) fn induce_op_graph_from_ir(
     }
 
     if active_entities.is_empty() {
-        return Err((
-            UndeterminedCode::ApplicabilityConditionNotMet,
-            "no entity types are referenced by `operation`, `expose`, or `correspondence` to induce an operation graph".to_owned(),
-        ));
+        return Err(OpGraphInduceErr {
+            code: UndeterminedCode::ApplicabilityConditionNotMet,
+            detail: "no entity types are referenced by `operation`, `expose`, or `correspondence` to induce an operation graph".to_owned(),
+            guarded_operations: Vec::new(),
+        });
     }
 
     // 3. 頂点集合 V(G) を構築（対象スナップショットの主体があれば主体単位、無ければエンティティ型単位）
@@ -415,24 +428,30 @@ pub(crate) fn run_plan_obs_op_graph(
         &req.exposes,
     ) {
         Ok(g) => g,
-        Err((code, detail)) => {
-            return finalize_undetermined_outcome(
-                ctx,
-                Some(cache_key),
-                UndeterminedOutcomeArgs {
-                    command: "plan-obs",
-                    canonical_args,
-                    code,
-                    detail,
-                    backends_used: vec![BackendKind::Observations],
-                    scope_kind: ProofScopeKind::ExactAlgebraicModel,
-                    vacuously_true_empty_fiber: false,
-                    missing_slots: Vec::new(),
-                    next_actions: Vec::new(),
-                    inputs_doc,
-                    limit_info: None,
-                },
-            );
+        Err(err) => {
+            let uargs = UndeterminedOutcomeArgs {
+                command: "plan-obs",
+                canonical_args,
+                code: err.code,
+                detail: err.detail,
+                backends_used: vec![BackendKind::Observations],
+                scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                vacuously_true_empty_fiber: false,
+                missing_slots: Vec::new(),
+                next_actions: Vec::new(),
+                inputs_doc,
+                limit_info: None,
+            };
+            if err.code == UndeterminedCode::GuardedOperationRequiresModelCheck {
+                return finalize_guarded_undetermined_outcome(
+                    ctx,
+                    Some(cache_key),
+                    uargs,
+                    err.guarded_operations,
+                    resolved_snap.as_deref(),
+                );
+            }
+            return finalize_undetermined_outcome(ctx, Some(cache_key), uargs);
         }
     };
 

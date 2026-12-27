@@ -8,8 +8,8 @@ pub use crate::shigure_silence::{
     silence_reason_unobserved_slots,
 };
 pub(crate) use crate::shigure_silence::{
-    build_adjust_limit_action, collect_ir_guarded_operations, missing_slot_labels,
-    silence_reason_to_finding_detail,
+    build_adjust_limit_action, collect_ir_guarded_operations,
+    collect_ir_guarded_operations_in_module, missing_slot_labels, silence_reason_to_finding_detail,
 };
 use archsig_common::control::Control;
 pub(crate) use archsig_eval::{
@@ -23,7 +23,7 @@ use archsig_ir::{
     FindingCode, InterruptKind, InterruptedOutcomeArgs, IrError, IrResult, MissingSlot, NextAction,
     ProofScopeKind, ResourceLimitInfo, ResponseEnvelope, SourceFreshness, StoredHandle,
     UndeterminedCode, UnifiedIr, Verdict, WireJson, finalize_and_persist_outcome,
-    finalize_interrupted_outcome, provenance_to_location, save_handle_opts,
+    finalize_interrupted_outcome, provenance_to_location,
 };
 use archsig_shigure::control::run_with_context;
 use archsig_shigure::ir::provenance::{MathClause, Provenance};
@@ -314,7 +314,8 @@ pub fn try_load_cached_compute(
         .map(|p| p.source_freshness)
         != Some(ctx.source_freshness)
     {
-        save_handle_opts(
+        let ev_digest = archsig_ir::store::compute_evidence_digest(&ev)?;
+        archsig_ir::store::save_handle_with_evidence_digest_opts(
             sd,
             &StoredHandle {
                 handle,
@@ -322,6 +323,7 @@ pub fn try_load_cached_compute(
                 ir_digest: ctx.ir.ir_digest.clone(),
                 envelope: cached_env.clone(),
             },
+            Some(&ev_digest),
             ctx.no_fsync,
         )?;
     }

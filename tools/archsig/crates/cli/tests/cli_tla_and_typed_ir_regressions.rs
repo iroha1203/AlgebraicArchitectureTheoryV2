@@ -518,6 +518,7 @@ State 2: <Action_step_tla line 20, col 1 to line 23, col 30 of module TlaLaw_v_t
 
 12 states generated, 7 distinct states found, 0 states left on queue.
 The depth of the complete state graph search is 2.
+Finished in 00s at (2026-12-27 00:00:00)
 "#;
     ws.write("tla_out/tlc_ce.log", ce_log)?;
     let tla_ing = parse_env(&cli(
@@ -746,6 +747,7 @@ State 2: <Action_inc>
 
 12 states generated, 7 distinct states found, 0 states left on queue.
 The depth of the complete state graph search is 2.
+Finished in 00s at (2026-12-27 00:00:00)
 ";
     fs::write(&log_p, ce_log)?;
 
@@ -967,7 +969,7 @@ fn cli_omits_single_map_and_handles_standard_ws_ingest() -> TRes {
     let log_p = tla_out.join("tlc.log");
     fs::write(
         &log_p,
-        "TLC2 Version 2.18\nParsing file /tmp/SafeRules_v0.tla\nModel checking completed. No error has been found.\n6 states generated, 3 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 1.\n",
+        "TLC2 Version 2.18\nParsing file /tmp/SafeRules_v0.tla\nModel checking completed. No error has been found.\n6 states generated, 3 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 1.\nFinished in 00s at (2026-12-27 00:00:00)\n",
     )?;
     let ing = cli(
         &ws,
@@ -1025,7 +1027,7 @@ fn cli_limit_and_no_root_propagate_to_tla_ingest_handle_and_lock_skip() -> TRes 
     let log_p = tla_out.join("tlc.log");
     fs::write(
         &log_p,
-        "TLC2 Version 2.18\nParsing file /tmp/SafeRules_v0.tla\nModel checking completed. No error has been found.\n6 states generated, 3 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 1.\n",
+        "TLC2 Version 2.18\nParsing file /tmp/SafeRules_v0.tla\nModel checking completed. No error has been found.\n6 states generated, 3 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 1.\nFinished in 00s at (2026-12-27 00:00:00)\n",
     )?;
     let ing_lim = cli(
         &ws,
@@ -1102,7 +1104,7 @@ fn cli_limit_and_no_root_propagate_to_tla_ingest_handle_and_lock_skip() -> TRes 
     let nr_log = nr_out.join("tlc.log");
     fs::write(
         &nr_log,
-        "TLC2 Version 2.18\nParsing file /tmp/SafeRules_v0.tla\nModel checking completed. No error has been found.\n4 states generated, 2 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 1.\n",
+        "TLC2 Version 2.18\nParsing file /tmp/SafeRules_v0.tla\nModel checking completed. No error has been found.\n4 states generated, 2 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 1.\nFinished in 00s at (2026-12-27 00:00:00)\n",
     )?;
     let nr_ing = run_in(
         &nr.path,
@@ -1189,7 +1191,7 @@ fn cli_rejects_cwd_parent_symlink_dir_on_tla_ingest_map() -> TRes {
     let log_p = tla_out.join("tlc.log");
     fs::write(
         &log_p,
-        "TLC2 Version 2.18\nParsing file /tmp/SafeRules_v0.tla\nModel checking completed. No error has been found.\n4 states generated, 2 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 1.\n",
+        "TLC2 Version 2.18\nParsing file /tmp/SafeRules_v0.tla\nModel checking completed. No error has been found.\n4 states generated, 2 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 1.\nFinished in 00s at (2026-12-27 00:00:00)\n",
     )?;
     std::os::unix::fs::symlink(work.path.join("ws/maps"), repo_dir.join("evil_link"))?;
 

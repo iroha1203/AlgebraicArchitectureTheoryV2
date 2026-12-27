@@ -4,11 +4,44 @@ use crate::ast::types::{OwnerVar, PrimitiveType, TypeExpr, TypeExprKind, TypeRef
 use crate::check::schema::{
     CheckedArrow, CheckedData, CheckedEntity, CheckedSchema, CheckedSchemaCatalog, span_err,
 };
-use crate::error::LangResult;
+use crate::error::{LangError, LangResult};
 use crate::span::{SourceFile, Span};
-use archsig_common::prime::is_prime;
+use archsig_common::control::{Checkpoint, active_lang_control, active_lang_max_bigint_bits};
+use archsig_common::prime::is_prime_controlled;
 use num_bigint::BigUint;
 use std::collections::{BTreeMap, HashMap, HashSet};
+
+/// `Fp(m)` の法 `m` について `max_bigint_bits` 事前検査と `Control` 協調中断付き素数性検査を行う。
+pub(crate) fn check_fp_modulus_prime(
+    m: &BigUint,
+    span: Span,
+    files: &[SourceFile],
+) -> LangResult<()> {
+    let max_bits = active_lang_max_bigint_bits();
+    let bits = m.bits();
+    if bits > max_bits {
+        return Err(LangError::resource_limit_exceeded(
+            "max_bigint_bits",
+            max_bits,
+            bits,
+            format!("`Fp(...)` modulus bit length {bits} exceeds max_bigint_bits ({max_bits})"),
+        ));
+    }
+    let control = active_lang_control();
+    match is_prime_controlled(m, &control, Checkpoint::PrimeCheck) {
+        Ok(true) => Ok(()),
+        Ok(false) => Err(span_err(
+            files,
+            span,
+            "non_prime_modulus",
+            format!("`Fp({m})` requires a prime modulus >= 2"),
+        )),
+        Err(sig) => Err(LangError::interrupted(
+            sig,
+            "interrupted during prime modulus check",
+        )),
+    }
+}
 
 /// 解決済み型（完全修飾名付き）。
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -241,14 +274,7 @@ fn resolve_type_expr_depth_inner(
             PrimitiveType::Z => Ok(ResolvedType::Z),
             PrimitiveType::Q => Ok(ResolvedType::Q),
             PrimitiveType::Fp(m) => {
-                if !is_prime(m) {
-                    return Err(span_err(
-                        files,
-                        te.span,
-                        "non_prime_modulus",
-                        format!("`Fp({m})` requires a prime modulus >= 2"),
-                    ));
-                }
+                check_fp_modulus_prime(m, te.span, files)?;
                 Ok(ResolvedType::Fp(m.clone()))
             }
         },

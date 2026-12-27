@@ -144,8 +144,13 @@ pub(crate) fn append_ingest_snapshot(
     let mut ce_subject_ids = Vec::new();
     if parsed_log.outcome.has_trace_state() {
         for sm in &mapping.subjects {
-            let ce_sub = format!("{}_ce", sm.subject);
-            ensure_subject_not_in_parent(target_mod, &mapping.snapshot, &ce_sub)?;
+            let ce_sub = pick_non_colliding_ce_subject(
+                target_mod,
+                &mapping.snapshot,
+                &sm.subject,
+                &ce_subject_ids,
+                record_subject,
+            );
             let ce_owned_by = match pre_bundle {
                 Some(bundle) => resolve_owner_for_ingest(
                     bundle,
@@ -309,11 +314,11 @@ pub(crate) fn append_ingest_snapshot(
     Ok((ce_subject_ids, rec_subject_id))
 }
 
-fn ensure_subject_not_in_parent(
+fn subject_exists_in_parent_chain(
     module: &archsig_lang::ast::archmap::ArchMapModule,
     base_snap_id: &str,
     sub_id: &str,
-) -> IrResult<()> {
+) -> Option<String> {
     let mut cur = Some(base_snap_id.to_owned());
     let mut seen = BTreeSet::new();
     while let Some(sid) = cur {
@@ -330,12 +335,49 @@ fn ensure_subject_not_in_parent(
             SnapshotItem::Subject(s) => s.id == sub_id,
             _ => false,
         }) {
-            return Err(IrError::invalid(
-                "duplicate_subject_id",
-                format!("subject `{sub_id}` already exists in inherited snapshot `{sid}`"),
-            ));
+            return Some(sid);
         }
         cur = snap.extends.clone();
+    }
+    None
+}
+
+fn pick_non_colliding_ce_subject(
+    module: &archsig_lang::ast::archmap::ArchMapModule,
+    base_snap_id: &str,
+    base_subject: &str,
+    already_used: &[String],
+    record_subject: Option<&str>,
+) -> String {
+    let is_taken = |cand: &str| {
+        already_used.iter().any(|u| u == cand)
+            || record_subject == Some(cand)
+            || subject_exists_in_parent_chain(module, base_snap_id, cand).is_some()
+    };
+    let first = format!("{base_subject}_ce");
+    if !is_taken(&first) {
+        return first;
+    }
+    let mut n = 2usize;
+    loop {
+        let cand = format!("{base_subject}_ce_{n}");
+        if !is_taken(&cand) {
+            return cand;
+        }
+        n += 1;
+    }
+}
+
+fn ensure_subject_not_in_parent(
+    module: &archsig_lang::ast::archmap::ArchMapModule,
+    base_snap_id: &str,
+    sub_id: &str,
+) -> IrResult<()> {
+    if let Some(sid) = subject_exists_in_parent_chain(module, base_snap_id, sub_id) {
+        return Err(IrError::invalid(
+            "duplicate_subject_id",
+            format!("subject `{sub_id}` already exists in inherited snapshot `{sid}`"),
+        ));
     }
     Ok(())
 }

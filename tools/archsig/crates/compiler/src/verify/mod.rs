@@ -792,7 +792,10 @@ fn compile_and_run_verify_with_jobs_inner(
                     {
                         archsig_ir::finding_detail::guarded_ops_detail(
                             detail,
-                            crate::shigure_bridge::collect_ir_guarded_operations(ctx.ir),
+                            crate::shigure_bridge::collect_ir_guarded_operations_in_module(
+                                ctx.ir,
+                                req.law_module.as_deref(),
+                            ),
                             Some(&snap_id),
                         )
                     } else {

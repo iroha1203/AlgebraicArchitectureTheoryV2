@@ -739,7 +739,7 @@ archmap M using S {
     assert_eq!(exp.verdict, Verdict::Established, "exp={exp:?}");
     ws.write(
         "tla_dir/tlc.log",
-        "TLC2 Version 2.18\nParsing file /tmp/R_v0.tla\nModel checking completed. No error has been found.\n12 states generated, 6 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 2.\n",
+        "TLC2 Version 2.18\nParsing file /tmp/R_v0.tla\nModel checking completed. No error has been found.\n12 states generated, 6 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 2.\nFinished in 00s at (2026-12-27 00:00:00)\n",
     )?;
     let ing_fresh = parse_env(&cli(
         &ws,
@@ -1107,5 +1107,590 @@ archmap M using S {
         map_text.contains("snapshot cand_0"),
         "expected materialized snapshot cand_0 in maps/m.archmap:\n{map_text}"
     );
+    Ok(())
+}
+
+#[test]
+fn issues_8536_to_8546_qa_remediation_regressions() -> TRes {
+    // 1. #8536 + #8540: solve --optimize (repair_obs & finite)
+    {
+        let ws = TempWs::new("iss8536_8540")?;
+        let schema = r#"
+schema MemS version 1 {
+  data Mode "mode" { A "a"; B "b"; }
+  entity Cfg "cfg" {
+    multipart_mb: Q "multipart";
+    req_buf_mb: Q "req_buf";
+    mode: Mode "mode";
+  }
+  entity IntCfg "int_cfg" {
+    a: Z "a";
+  }
+}
+"#;
+        let law = r#"
+law MemLaw using MemS {
+  invariant required sum_48(c: Cfg) { c.multipart_mb + c.req_buf_mb == 48 }
+  change balance_mem_exact(c: Cfg, dm: Q, dr: Q) {
+    allow c.multipart_mb = c.multipart_mb + dm cost 5;
+    allow c.req_buf_mb = c.req_buf_mb + dr cost 1;
+  }
+  change impossible_finite(c: Cfg, m: Mode) {
+    allow c.mode = m cost 1;
+    goal c.mode' == Mode.A and c.mode' == Mode.B;
+  }
+  change impossible_int(x: IntCfg, d: Z) {
+    allow x.a = x.a + d cost 1;
+    goal 2 * x.a' == 1;
+  }
+}
+"#;
+        let map = r#"
+archmap MemMap using MemS {
+  origin o1 specification via human_adopted note "seed";
+  snapshot v0 by o1 {
+    subject c0: Cfg { multipart_mb = 32; req_buf_mb = 2; mode = Mode.A; }
+    subject i0: IntCfg { a = 0; }
+  }
+}
+"#;
+        ws.setup_ws(schema, law, map)?;
+        // #8536: v0 violates sum_48 => scope_empty must NOT dominate solvable scope (cost=1)
+        let opt_ok = parse_env(&cli(
+            &ws,
+            &[
+                "solve",
+                "--snapshot",
+                "v0",
+                "--change",
+                "MemLaw.balance_mem_exact",
+                "--target",
+                "MemLaw.sum_48",
+                "--optimize",
+                "cost",
+            ],
+        ))?;
+        assert_eq!(opt_ok.exit_code, 0, "opt_ok={opt_ok:?}");
+        assert!(!opt_ok.candidates.is_empty());
+        assert!(
+            opt_ok
+                .candidates
+                .iter()
+                .all(|c| !c.label.starts_with("scope_empty")),
+            "#8536: v0_solvable=false scope_empty must not appear in candidates: {:?}",
+            opt_ok.candidates
+        );
+        assert!(
+            opt_ok
+                .candidates
+                .iter()
+                .any(|c| c.label.contains("scope_cost=1")),
+            "#8536: expected minimal solvable scope_cost=1 candidate: {:?}",
+            opt_ok.candidates
+        );
+
+        // #8540 (1): finite unsatisfiable with --optimize cost -> exit 1 (Refuted), not exit 70
+        let fin_unsat = parse_env(&cli(
+            &ws,
+            &[
+                "solve",
+                "--snapshot",
+                "v0",
+                "--change",
+                "MemLaw.impossible_finite",
+                "--target",
+                "MemLaw.sum_48",
+                "--optimize",
+                "cost",
+            ],
+        ))?;
+        assert_eq!(fin_unsat.exit_code, 1, "fin_unsat={fin_unsat:?}");
+        assert_eq!(fin_unsat.verdict, Verdict::Refuted);
+
+        // #8540 (2): closed affine Z integrality gap with --optimize cost -> exit 1 (Refuted), not exit 0
+        let int_unsat = parse_env(&cli(
+            &ws,
+            &[
+                "solve",
+                "--snapshot",
+                "v0",
+                "--change",
+                "MemLaw.impossible_int",
+                "--optimize",
+                "cost",
+            ],
+        ))?;
+        assert_eq!(int_unsat.exit_code, 1, "int_unsat={int_unsat:?}");
+        assert_eq!(int_unsat.verdict, Verdict::Refuted);
+    }
+
+    // 2. #8537: plan-obs --op-graph --law-module filters guarded_operations
+    {
+        let ws = TempWs::new("iss8537")?;
+        let schema = r#"
+schema GSch version 1 {
+  entity E "e" { x: Z "x"; }
+}
+"#;
+        let law = r#"
+law ModA using GSch {
+  operation op_a(e: E) when e.x > 0 { e.x' = e.x - 1; }
+}
+law ModB using GSch {
+  operation op_b(e: E) when e.x < 10 { e.x' = e.x + 1; }
+}
+"#;
+        let map = r#"
+archmap GMap using GSch {
+  origin o1 specification via human_adopted note "seed";
+  snapshot v0 by o1 { subject e0: E { x = 1; } }
+}
+"#;
+        ws.setup_ws(schema, law, map)?;
+        let res = cli(
+            &ws,
+            &[
+                "plan-obs",
+                "--op-graph",
+                "--snapshot",
+                "v0",
+                "--law-module",
+                "ModA",
+            ],
+        );
+        assert_eq!(res.exit_code, 2, "stdout={}", res.stdout);
+        assert!(res.stdout.contains("ModA.op_a"), "stdout={}", res.stdout);
+        assert!(!res.stdout.contains("ModB.op_b"), "stdout={}", res.stdout);
+    }
+
+    // 3. #8539: compose --merge (4-branch Borromean conflict refuted + 3-branch updates materialized for verify --on)
+    {
+        let ws = TempWs::new("iss8539")?;
+        let schema = r#"
+schema BorrS version 1 {
+  entity Node "n" {
+    a: Q "a";
+    b: Q "b";
+    c: Q "c";
+    d: Q "d";
+  }
+}
+"#;
+        let law = r#"
+law BorrLaw using BorrS {
+  invariant required no_all_one(n: Node) { n.a * n.b * n.c * n.d == 0 }
+  change set_a(n: Node, v: Q) { allow n.a = v; goal n.a' == 1; }
+  change set_b(n: Node, v: Q) { allow n.b = v; goal n.b' == 1; }
+  change set_c(n: Node, v: Q) { allow n.c = v; goal n.c' == 1; }
+  change set_d(n: Node, v: Q) { allow n.d = v; goal n.d' == 1; }
+}
+"#;
+        let map = r#"
+archmap BorrMap using BorrS {
+  origin o1 specification via human_adopted note "seed";
+  snapshot v0 by o1 { subject n0: Node { a = 0; b = 0; c = 0; d = 0; } }
+}
+"#;
+        ws.setup_ws(schema, law, map)?;
+        let h1 = parse_env(&cli(&ws, &["solve", "--change", "BorrLaw.set_a"]))?
+            .handle
+            .unwrap();
+        let h2 = parse_env(&cli(&ws, &["solve", "--change", "BorrLaw.set_b"]))?
+            .handle
+            .unwrap();
+        let h3 = parse_env(&cli(&ws, &["solve", "--change", "BorrLaw.set_c"]))?
+            .handle
+            .unwrap();
+        let h4 = parse_env(&cli(&ws, &["solve", "--change", "BorrLaw.set_d"]))?
+            .handle
+            .unwrap();
+
+        // 4-branch Borromean conflict -> exit 1 (Refuted)
+        let m4 = parse_env(&cli(
+            &ws,
+            &[
+                "compose",
+                "--merge",
+                &format!("{h1}#0"),
+                &format!("{h2}#0"),
+                &format!("{h3}#0"),
+                &format!("{h4}#0"),
+            ],
+        ))?;
+        assert_eq!(
+            m4.exit_code, 1,
+            "#8539 4-branch Borromean must refute: {m4:?}"
+        );
+        assert_eq!(m4.verdict, Verdict::Refuted);
+
+        // 3-branch valid merge -> exit 0, assignments materialized, verify --on works
+        let m3 = parse_env(&cli(
+            &ws,
+            &[
+                "compose",
+                "--merge",
+                &format!("{h1}#0"),
+                &format!("{h2}#0"),
+                &format!("{h3}#0"),
+            ],
+        ))?;
+        assert_eq!(m3.exit_code, 0, "m3={m3:?}");
+        let m3_h = m3.handle.clone().unwrap();
+        let archsig_ir::WireJson::Obj(p0) = &m3.candidates[0].payload else {
+            panic!("expected Obj candidate payload");
+        };
+        let archsig_ir::WireJson::Arr(assigns) =
+            p0.get("assignments").expect("missing assignments")
+        else {
+            panic!("expected assignments array");
+        };
+        assert_eq!(
+            assigns.len(),
+            3,
+            "expected 3 merged assignments: {assigns:?}"
+        );
+        let v_on = parse_env(&cli(&ws, &["verify", "--on", &format!("{m3_h}#0")]))?;
+        assert_eq!(
+            v_on.exit_code, 0,
+            "verify --on 3-branch merge failed: {v_on:?}"
+        );
+    }
+
+    // 4. #8541: >16384-bit Fp modulus max_bigint_bits pre-check & alternating-sign poly DAG squaring
+    {
+        let ws = TempWs::new("iss8541_fp")?;
+        let big_p = format!("1{}", "0".repeat(6050));
+        let schema = format!(
+            "schema BigFp version 1 {{\n  entity E \"e\" {{ x: Fp({big_p}) \"x\"; }}\n}}\n"
+        );
+        let law = "law BigLaw using BigFp {\n  invariant required ok(e: E) { e.x == e.x }\n}\n";
+        let map = "archmap BigMap using BigFp {\n  origin o1 specification via human_adopted note \"s\";\n  snapshot v0 by o1 { subject e0: E { x = 0 mod 2; } }\n}\n";
+        ws.setup_ws(&schema, law, map)?;
+        let res = cli(&ws, &["verify"]);
+        assert_eq!(
+            res.exit_code, 2,
+            "#8541 huge Fp must hit max_bigint_bits: {}",
+            res.stdout
+        );
+        assert!(
+            res.stdout.contains("resource_limit_exceeded"),
+            "stdout={}",
+            res.stdout
+        );
+    }
+    {
+        let ws = TempWs::new("iss8541_poly")?;
+        let schema = "schema PolyS version 1 {\n  entity P \"p\" { x: Z \"x\"; }\n}\n";
+        let law = r#"
+law PolyLaw using PolyS {
+  invariant required deg(p: P) {
+    let a1 = (p.x - 1) * (p.x - 1) in
+    let a2 = a1 * a1 in
+    let a3 = a2 * a2 in
+    let a4 = a3 * a3 in
+    let a5 = a4 * a4 in
+    let a6 = a5 * a5 in
+    let a7 = a6 * a6 in
+    let a8 = a7 * a7 in
+    let a9 = a8 * a8 in
+    let a10 = a9 * a9 in
+    let a11 = a10 * a10 in
+    let a12 = a11 * a11 in
+    let a13 = a12 * a12 in
+    let a14 = a13 * a13 in
+    a14 == 0
+  }
+  change ch(p: P, d: Z) { allow p.x = p.x + d; }
+}
+"#;
+        let map = "archmap PolyMap using PolyS {\n  origin o1 specification via human_adopted note \"s\";\n  snapshot v0 by o1 { subject p0: P { x = 2; } }\n}\n";
+        ws.setup_ws(schema, law, map)?;
+        let res = cli(&ws, &["solve", "--change", "PolyLaw.ch"]);
+        assert_eq!(
+            res.exit_code, 2,
+            "#8541 poly DAG squaring must exit 2: {}",
+            res.stdout
+        );
+        assert!(
+            res.stdout.contains("resource_limit_exceeded"),
+            "stdout={}",
+            res.stdout
+        );
+    }
+
+    // 5. #8543 (evidence/store tampering), #8544 (limit=0, timeout=0, test-cases limit), #8545 (CLI conflicts), #8542 (lock dup), #8546 (-0 mod p, invisible unicode)
+    {
+        let ws = TempWs::new("iss8542_8546")?;
+        ws.write("src/a.rs", "fn a() {}\n")?;
+        let schema = r#"
+schema CSch version 1 {
+  entity E "e" {
+    x: Z "x";
+    tag: Fp(7) "tag";
+  }
+}
+"#;
+        let law = r#"
+law CLaw using CSch {
+  invariant required pos(e: E) { e.x >= 0 }
+  change fix_x(e: E, d: Z) { allow e.x = e.x + d; }
+}
+"#;
+        let map = r#"
+archmap CMap using CSch {
+  origin o1 observed via static_analysis @ "src/a.rs:1-1";
+  snapshot v0 by o1 { subject e0: E { x = 1; tag = 0 mod 7; } }
+}
+"#;
+        ws.setup_ws(schema, law, map)?;
+        assert_eq!(cli(&ws, &["lock"]).exit_code, 0);
+
+        // #8543: tamper evidence and store -> show / explain exit 65
+        let ver = parse_env(&cli(&ws, &["verify"]))?;
+        assert_eq!(ver.exit_code, 0);
+        let h = ver.handle.unwrap();
+        let ev_path = ws.root.join(".archsig/evidence").join(format!("{h}.json"));
+        let ev_orig = fs::read_to_string(&ev_path)?;
+        fs::write(&ev_path, ev_orig.replace("\"v0\"", "\"v_tampered\""))?;
+        assert_eq!(cli(&ws, &["show", &h, "--evidence"]).exit_code, 65);
+        assert_eq!(cli(&ws, &["explain", &h]).exit_code, 65);
+        fs::write(&ev_path, &ev_orig)?;
+
+        let st_path = ws.root.join(".archsig/store").join(format!("{h}.json"));
+        let st_orig = fs::read_to_string(&st_path)?;
+        fs::write(
+            &st_path,
+            st_orig.replace("invariant(s) established", "invariant(s) TAMPERED"),
+        )?;
+        assert_eq!(cli(&ws, &["show", &h]).exit_code, 65);
+        fs::write(&st_path, &st_orig)?;
+
+        // #8544: --limit KEY=0, --timeout 0ms -> exit 64
+        assert_eq!(
+            cli(&ws, &["--limit", "max_enum_points=0", "version"]).exit_code,
+            64
+        );
+        assert_eq!(cli(&ws, &["--timeout", "0ms", "version"]).exit_code, 64);
+
+        // #8545: conflicting flags & empty --why-not -> exit 64
+        assert_eq!(
+            cli(&ws, &["--format", "json", "-H", "version"]).exit_code,
+            64
+        );
+        assert_eq!(
+            cli(&ws, &["--root", "/nonexistent", "--no-root", "verify"]).exit_code,
+            64
+        );
+        assert_eq!(
+            cli(&ws, &["--locked", "--no-root", "version"]).exit_code,
+            64
+        );
+        assert_eq!(
+            cli(&ws, &["verify", "--snapshot", "v0", "--snapshot", "v0"]).exit_code,
+            64
+        );
+        assert_eq!(
+            cli(&ws, &["--jobs", "1", "--jobs", "2", "version"]).exit_code,
+            64
+        );
+        assert_eq!(
+            cli(&ws, &["solve", "--change", "CLaw.fix_x", "--why-not", ""]).exit_code,
+            64
+        );
+
+        // #8542(3): duplicate schema entry in archsig.lock -> exit 65
+        let lock_path = ws.root.join("archsig.lock");
+        let lock_orig = fs::read_to_string(&lock_path)?;
+        let dup_lock = lock_orig.replacen(
+            "schema CSch",
+            "schema CSch version 1 digest \"sha256:0000000000000000000000000000000000000000000000000000000000000000\";\n  schema CSch",
+            1,
+        );
+        fs::write(&lock_path, dup_lock)?;
+        assert_eq!(cli(&ws, &["lock", "--check"]).exit_code, 65);
+        fs::write(&lock_path, lock_orig)?;
+
+        // #8546(1): -0 mod 7 forbidden in .law
+        ws.write(
+            "laws/neg0.law",
+            "law NegZero using CSch {\n  invariant required bad(e: E) { e.tag == -0 mod 7 }\n}\n",
+        )?;
+        assert_eq!(cli(&ws, &["fmt", "--check", "laws/neg0.law"]).exit_code, 65);
+
+        // #8546(2): invisible Unicode U+061C (ALM) / U+00AD (SHY) / U+2060 (WJ) rejected
+        for ch in ['\u{061C}', '\u{00AD}', '\u{2060}'] {
+            ws.write(
+                "schemas/inv.atoms",
+                &format!("schema InvS version 1 {{\n  entity E \"{ch}\" {{ x: Z \"x\"; }}\n}}\n"),
+            )?;
+            assert_eq!(
+                cli(&ws, &["fmt", "--check", "schemas/inv.atoms"]).exit_code,
+                65
+            );
+        }
+    }
+
+    // 6. #8538 (singular past-tense liveness) + #8542 (tla-mapping metadata tamper & missing .tla/.cfg) + #8546(3) (Finished-in & _ce collision)
+    {
+        let ws = TempWs::new("iss8538_8542_8546")?;
+        let schema = r#"
+schema TlaS version 1 {
+  entity Counter "c" {
+    x: Z "x";
+  }
+}
+"#;
+        let law = r#"
+law TlaLaw using TlaS {
+  view done(c: Counter): Bool = c.x == 5;
+  invariant required in_range(c: Counter) { c.x <= 3 }
+  operation inc(c: Counter) when c.x < 4 { c.x' = c.x + 1; }
+}
+"#;
+        let map = r#"
+archmap TlaMap using TlaS {
+  origin o1 specification via human_adopted note "seed";
+  snapshot v0 by o1 {
+    subject s_a: Counter { x = 0; }
+    subject s_a_ce: Counter { x = 0; }
+  }
+}
+"#;
+        ws.setup_ws(schema, law, map)?;
+        let exp = cli(
+            &ws,
+            &[
+                "tla",
+                "export",
+                "--snapshot",
+                "v0",
+                "--law-module",
+                "TlaLaw",
+                "--subject",
+                "s_a",
+                "--bound",
+                "x=0..5",
+                "--eventually",
+                "done",
+                "--fairness",
+                "weak",
+                "--out",
+                "tla_run",
+                "--create-parents",
+            ],
+        );
+        assert_eq!(exp.exit_code, 0, "exp={}", exp.stdout);
+
+        // #8538 + #8546(3): singular past-tense liveness log + s_a_ce already exists -> s_a_ce_2 collision avoidance
+        let live_log = "TLC2 Version 2026.12.27\nParsing file TlaLaw_v0.tla\nError: Temporal property Prop_done was violated.\nError: The following behavior constitutes a counter-example:\nState 1: <Initial predicate>\n/\\ x = 0\nState 2: <Action_inc line 10, col 1 to line 12, col 1 of module TlaLaw_v0>\n/\\ x = 1\nBack to state 1: <Action_inc line 10, col 1 to line 12, col 1 of module TlaLaw_v0>\n4 states generated, 2 distinct states found, 0 states left on queue.\nFinished in 00s at (2026-12-27 11:26:13)\n";
+        ws.write("tla_run/live.log", live_log)?;
+        let ing_live = cli(
+            &ws,
+            &[
+                "tla",
+                "ingest",
+                "--mapping",
+                "tla_run/tla-mapping.json",
+                "--tlc-log",
+                "tla_run/live.log",
+                "--map",
+                "maps/m.archmap",
+                "--snapshot",
+                "tla_live_ce",
+            ],
+        );
+        assert_eq!(
+            ing_live.exit_code, 1,
+            "#8538+#8546 live ingest failed: {}",
+            ing_live.stdout
+        );
+        assert!(
+            ing_live.stdout.contains("tla_liveness_violated"),
+            "stdout={}",
+            ing_live.stdout
+        );
+        let map_after = fs::read_to_string(ws.root.join("maps/m.archmap"))?;
+        assert!(
+            map_after.contains("subject s_a_ce_2"),
+            "#8546 expected sequential suffix s_a_ce_2:\n{map_after}"
+        );
+
+        // #8546(3): truncated log without Finished in -> exit 65
+        let trunc_log = live_log.replace("Finished in 00s at (2026-12-27 11:26:13)\n", "");
+        ws.write("tla_run/trunc.log", &trunc_log)?;
+        assert_eq!(
+            cli(
+                &ws,
+                &[
+                    "tla",
+                    "ingest",
+                    "--mapping",
+                    "tla_run/tla-mapping.json",
+                    "--tlc-log",
+                    "tla_run/trunc.log",
+                    "--map",
+                    "maps/m.archmap",
+                    "--snapshot",
+                    "tla_trunc",
+                ],
+            )
+            .exit_code,
+            65
+        );
+
+        // #8542(1): tamper variables[].bound in tla-mapping.json -> exit 65
+        let m_path = ws.root.join("tla_run/tla-mapping.json");
+        let m_orig = fs::read_to_string(&m_path)?;
+        let m_tampered = m_orig.replace("0..5", "0..999999");
+        assert_ne!(
+            m_tampered, m_orig,
+            "bound string must exist in tla-mapping.json"
+        );
+        fs::write(&m_path, m_tampered)?;
+        assert_eq!(
+            cli(
+                &ws,
+                &[
+                    "tla",
+                    "ingest",
+                    "--mapping",
+                    "tla_run/tla-mapping.json",
+                    "--tlc-log",
+                    "tla_run/live.log",
+                    "--map",
+                    "maps/m.archmap",
+                    "--snapshot",
+                    "tla_bad_bound",
+                ],
+            )
+            .exit_code,
+            65
+        );
+        fs::write(&m_path, &m_orig)?;
+
+        // #8542(2): remove .tla file -> exit 65 fail-closed
+        let tla_file = ws.root.join("tla_run/TlaLaw_v0.tla");
+        fs::remove_file(&tla_file)?;
+        assert_eq!(
+            cli(
+                &ws,
+                &[
+                    "tla",
+                    "ingest",
+                    "--mapping",
+                    "tla_run/tla-mapping.json",
+                    "--tlc-log",
+                    "tla_run/live.log",
+                    "--map",
+                    "maps/m.archmap",
+                    "--snapshot",
+                    "tla_missing_tla",
+                ],
+            )
+            .exit_code,
+            65
+        );
+    }
+
     Ok(())
 }

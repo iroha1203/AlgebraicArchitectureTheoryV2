@@ -305,6 +305,7 @@ State 2: <Action_inc line 20, col 1 to line 23, col 30 of module SafeRules_v0>
 
 20 states generated, 11 distinct states found, 0 states left on queue.
 The depth of the complete state graph search is 3.
+Finished in 00s at (2026-12-27 00:00:00)
 "#;
     let lp2 = ws1.write("out1/typeok.log", typeok_log)?;
     let mut ing2 = base_ingest_req(&ws1, &out1, lp2, Some("s_bound_ex"));
@@ -336,6 +337,7 @@ State 1: <Initial predicate>
 
 9 states generated, 5 distinct states found, 0 states left on queue.
 The depth of the complete state graph search is 1.
+Finished in 00s at (2026-12-27 00:00:00)
 "#;
     let lp3 = ws1.write("out1/dead.log", dead_log)?;
     let ing3 = base_ingest_req(&ws1, &out1, lp3, Some("s_dead"));
@@ -428,6 +430,7 @@ Parsing file /tmp/BoolRules_s0.tla
 Model checking completed. No error has been found.
 4 states generated, 2 distinct states found, 0 states left on queue.
 The depth of the complete state graph search is 1.
+Finished in 00s at (2026-12-27 00:00:00)
 "#;
     let lp5 = ws2.write("out2/exact.log", exact_log)?;
     let mut ing5 = base_ingest_req(&ws2, &out2, lp5, Some("s_exact"));
@@ -594,6 +597,7 @@ Parsing file /tmp/SafeRules_v0.tla
 Model checking completed. No error has been found.
 12 states generated, 6 distinct states found, 0 states left on queue.
 The depth of the complete state graph search is 2.
+Finished in 00s at (2026-12-27 00:00:00)
 "#;
     let lp = ws.write("tla_out/tlc.log", log_text)?;
     let ing_req = base_ingest_req(&ws, &out_dir, lp, Some("v_spec_check"));

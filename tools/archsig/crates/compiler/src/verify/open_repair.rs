@@ -342,7 +342,10 @@ pub fn run_verify_open_repair(
                 )
             } else if code == UndeterminedCode::GuardedOperationRequiresModelCheck {
                 let ops = if g_ops.is_empty() {
-                    crate::shigure_bridge::collect_ir_guarded_operations(ctx.ir)
+                    crate::shigure_bridge::collect_ir_guarded_operations_in_module(
+                        ctx.ir,
+                        req.law_module.as_deref(),
+                    )
                 } else {
                     g_ops.to_vec()
                 };

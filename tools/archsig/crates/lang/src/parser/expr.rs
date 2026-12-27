@@ -426,6 +426,16 @@ fn parse_unary_expr(p: &mut Parser<'_>) -> LangResult<Expr> {
                     "`-0/k` is forbidden; write `0/1`",
                 ));
             }
+            ExprKind::Fp(fp) if fp.value.is_zero() => {
+                return Err(p.err_at(
+                    p.span_from(start),
+                    "negative_zero_forbidden",
+                    format!(
+                        "`-0 mod {}` is forbidden; write `0 mod {}`",
+                        fp.modulus, fp.modulus
+                    ),
+                ));
+            }
             _ => {}
         }
         return Ok(Expr {

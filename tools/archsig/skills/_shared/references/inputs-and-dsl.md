@@ -88,11 +88,13 @@ law ArchitectureRules using Layered {
     s.version' = s.version + 1;
   }
 
-  change reroute(s: System, d: Owned<Dependency, s>, target: Owned<Module, s>) {
-    fix d.from;
-    allow d.to = target cost 1;
-    goal not (d.from.layer == Layer.Domain and d.to'.layer == Layer.Infra);
+  change reclassify_module(s: System, d: Owned<Dependency, s>, target_layer: Layer) {
+    fix d.from.layer;
+    allow d.to.layer = target_layer cost 1;
+    goal not (d.from.layer == Layer.Domain and d.to.layer' == Layer.Infra);
   }
+  // Note: `solve` supports finite `data` / `Bool` / `Z` / `Q` / `Fp(p)` field rewrites.
+  // Rewriting `Owned<E, owner>` / `Ref<E>` arrow endpoints is outside current polynomial lowering (`undetermined`).
 
   correspondence tier_equiv(a: System -> b: System) {
     map a.version -> b.version;

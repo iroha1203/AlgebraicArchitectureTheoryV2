@@ -325,7 +325,8 @@ pub fn run_solve_optimize(
     let mut candidates = Vec::new();
     let mut findings = Vec::new();
     let mut internal_ok = true;
-    let mut pareto_scope_edges: Vec<(String, Vec<String>)> = Vec::new();
+    let mut eval_scope_edges: Vec<(String, Vec<String>)> = Vec::new();
+    let mut has_pareto_scopes = false;
 
     if let Some(ro) = &sh_out.repair_obs() {
         certs.insert("repair_obs".to_owned(), ro.to_json());
@@ -367,50 +368,30 @@ pub fn run_solve_optimize(
             {
                 internal_ok = false;
             }
-            for (idx, pt) in pareto.pareto_front.iter().enumerate() {
+            for ev in &pareto.scope_evaluations {
+                if ev.min_observation_cost.is_none() {
+                    continue;
+                }
                 let s_edges = model
                     .pareto
                     .scopes
                     .iter()
-                    .find(|s| s.id == pt.scope_id)
+                    .find(|s| s.id == ev.scope_id)
                     .map(|s| s.edges.clone())
                     .unwrap_or_default();
-                pareto_scope_edges.push((pt.scope_id.clone(), s_edges));
-                let query_set: Vec<WireJson> = pt
-                    .optimal_query_set
-                    .iter()
-                    .cloned()
-                    .map(WireJson::Str)
-                    .collect();
-                candidates.push(CandidateEntry {
-                    index: idx,
-                    kind: "pareto_point".to_owned(),
-                    label: format!(
-                        "{} (scope_cost={}, obs_cost={})",
-                        pt.scope_id, pt.scope_cost, pt.min_observation_cost
-                    ),
-                    cost: Some(format!("{}+{}", pt.scope_cost, pt.min_observation_cost)),
-                    payload: WireJson::obj([
-                        ("scope_id", WireJson::Str(pt.scope_id.clone())),
-                        ("scope_cost", WireJson::Str(pt.scope_cost.clone())),
-                        (
-                            "min_observation_cost",
-                            WireJson::Str(pt.min_observation_cost.clone()),
-                        ),
-                        (
-                            "supported_by_positive_weights",
-                            WireJson::Bool(pt.supported_by_positive_weights),
-                        ),
-                        ("optimal_query_set", WireJson::Arr(query_set)),
-                    ]),
-                });
+                eval_scope_edges.push((ev.scope_id.clone(), s_edges));
             }
+            has_pareto_scopes = !eval_scope_edges.is_empty();
         }
     }
 
-    let (concrete_ok, reeval_doc) =
-        match verify_pareto_front_at_v0(ctx, &prob, &model, &pareto_scope_edges) {
-            ParetoVerifyOutcome::Done { all_ok, doc } => (all_ok, doc),
+    let (concrete_ok, solvable_scopes, reeval_doc) =
+        match verify_pareto_front_at_v0(ctx, &prob, &model, &eval_scope_edges) {
+            ParetoVerifyOutcome::Done {
+                all_ok,
+                solvable_scopes,
+                doc,
+            } => (all_ok, solvable_scopes, doc),
             ParetoVerifyOutcome::Interrupted { signal, detail } => {
                 return finalize_interrupted(
                     ctx,
@@ -445,6 +426,18 @@ pub fn run_solve_optimize(
                 });
             }
         };
+
+    if let Some(ro) = &sh_out.repair_obs()
+        && let Some(pareto) = &ro.overwrite_pareto
+    {
+        candidates = build_v0_solvable_pareto_candidates(
+            &pareto.scope_evaluations,
+            &model.pareto.scopes,
+            &solvable_scopes,
+        );
+    }
+
+    let v0_all_unsolvable = has_pareto_scopes && solvable_scopes.is_empty();
     let reeval_verified = internal_ok && concrete_ok;
 
     match &sh_out.verdict {
@@ -467,6 +460,59 @@ pub fn run_solve_optimize(
                     acts: Vec::new(),
                     inputs_doc,
                 });
+            }
+            if v0_all_unsolvable {
+                let msg = format!(
+                    "{}: no allowed repair scope is solvable at snapshot `{}`",
+                    ch.qname, snap_id
+                );
+                findings.push(Finding {
+                    id: "f_opt_v0_refuted".to_owned(),
+                    kind: FindingKind::Obstruction,
+                    severity: Severity::Blocking,
+                    code: FindingCode::Domain(
+                        archsig_ir::DomainFindingCode::FiniteRepairUnsatisfiable,
+                    ),
+                    title: msg.clone(),
+                    detail: WireJson::obj([
+                        ("change", WireJson::Str(ch.qname.clone())),
+                        ("snapshot", WireJson::Str(snap_id.to_owned())),
+                        ("detail", WireJson::Str(msg.clone())),
+                    ]),
+                    locations: Vec::new(),
+                });
+                return finalize_compute_outcome(
+                    ctx,
+                    cache_key,
+                    ComputeOutcomeArgs {
+                        command: "solve",
+                        canonical_args: canon,
+                        verdict: Verdict::Refuted,
+                        interrupt_kind: None,
+                        summary: msg,
+                        findings,
+                        candidates: Vec::new(),
+                        missing_slots: Vec::new(),
+                        next_actions: vec![NextAction::AskHuman {
+                            gate: HumanGate::ReviewConstraintsOrScope,
+                            options: vec!["widen_allow".to_owned(), "relax_goal".to_owned()],
+                            reason: "all allowed repair scopes are unsatisfiable at the current snapshot"
+                                .to_owned(),
+                        }],
+                        scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                        backends_used: vec![BackendKind::RepairObs],
+                        applicability_satisfied: true,
+                        bounded: false,
+                        vacuously_true_empty_fiber: false,
+                        reevaluation_verified: true,
+                        caveat: "verified all allowed repair scopes unsatisfiable at current snapshot"
+                            .to_owned(),
+                        applicability_checks: checks,
+                        certificates: certs,
+                        reevaluation_doc: reeval_doc,
+                        inputs_doc,
+                    },
+                );
             }
             finalize_compute_outcome(
                 ctx,
@@ -970,6 +1016,7 @@ fn try_run_finite_optimize(
                 title: detail.clone(),
                 detail: WireJson::obj([
                     ("change", WireJson::Str(ch.qname.clone())),
+                    ("detail", WireJson::Str(detail.clone())),
                     ("reason", WireJson::Str(detail.clone())),
                 ]),
                 locations: Vec::new(),
@@ -1024,4 +1071,154 @@ fn try_run_finite_optimize(
             })?))
         }
     }
+}
+
+fn parse_rat_str(s: &str) -> Option<archsig_shigure::algebra::scalar::Rat> {
+    use archsig_shigure::algebra::scalar::Rat;
+    use num_bigint::BigInt;
+    if let Some((num_s, den_s)) = s.split_once('/') {
+        let num = BigInt::parse_bytes(num_s.trim().as_bytes(), 10)?;
+        let den = BigInt::parse_bytes(den_s.trim().as_bytes(), 10)?;
+        Rat::new(num, den)
+    } else {
+        let num = BigInt::parse_bytes(s.trim().as_bytes(), 10)?;
+        Some(Rat::from_int(num))
+    }
+}
+
+fn is_supported_pareto_2d(
+    pts: &[(
+        archsig_shigure::algebra::scalar::Rat,
+        archsig_shigure::algebra::scalar::Rat,
+    )],
+    pos: usize,
+) -> bool {
+    use archsig_shigure::algebra::RingCoeff;
+    if pts.len() <= 2 || pos == 0 || pos + 1 == pts.len() {
+        return true;
+    }
+    let (ref xk, ref yk) = pts[pos];
+    let mut best_left_slope: Option<archsig_shigure::algebra::scalar::Rat> = None;
+    for (xi, yi) in &pts[..pos] {
+        let dx = xk.sub_ref(xi);
+        let dy = yi.sub_ref(yk);
+        if let Some(inv_dx) = dx.inv() {
+            let slope = dy.mul_ref(&inv_dx);
+            best_left_slope = Some(match best_left_slope {
+                Some(cur) if cur <= slope => cur,
+                _ => slope,
+            });
+        }
+    }
+    let mut best_right_slope: Option<archsig_shigure::algebra::scalar::Rat> = None;
+    for (xj, yj) in &pts[pos + 1..] {
+        let dx = xj.sub_ref(xk);
+        let dy = yk.sub_ref(yj);
+        if let Some(inv_dx) = dx.inv() {
+            let slope = dy.mul_ref(&inv_dx);
+            best_right_slope = Some(match best_right_slope {
+                Some(cur) if cur >= slope => cur,
+                _ => slope,
+            });
+        }
+    }
+    match (best_left_slope, best_right_slope) {
+        (Some(ls), Some(rs)) => ls >= rs,
+        _ => true,
+    }
+}
+
+fn build_v0_solvable_pareto_candidates(
+    scope_evals: &[archsig_shigure::ir::result::repair_obs::ScopeEvaluationEntry],
+    model_scopes: &[archsig_shigure::ir::repair_obs::OverwriteScopeSpec],
+    solvable_scopes: &BTreeSet<String>,
+) -> Vec<CandidateEntry> {
+    use archsig_shigure::algebra::scalar::Rat;
+
+    let cost_by_id: BTreeMap<&str, &Rat> = model_scopes
+        .iter()
+        .map(|s| (s.id.as_str(), &s.cost))
+        .collect();
+
+    let mut entries: Vec<(
+        &archsig_shigure::ir::result::repair_obs::ScopeEvaluationEntry,
+        Rat,
+        Rat,
+    )> = Vec::new();
+    for ev in scope_evals {
+        if !solvable_scopes.contains(&ev.scope_id) {
+            continue;
+        }
+        let Some(obs_str) = ev.min_observation_cost.as_deref() else {
+            continue;
+        };
+        let Some(w_s) = cost_by_id.get(ev.scope_id.as_str()).copied().cloned() else {
+            continue;
+        };
+        let Some(m_s) = parse_rat_str(obs_str) else {
+            continue;
+        };
+        entries.push((ev, w_s, m_s));
+    }
+
+    let mut nondominated: Vec<(
+        &archsig_shigure::ir::result::repair_obs::ScopeEvaluationEntry,
+        Rat,
+        Rat,
+    )> = Vec::new();
+    for (ev, w_s, m_s) in &entries {
+        let dominated = entries
+            .iter()
+            .any(|(_, w2, m2)| w2 <= w_s && m2 <= m_s && (w2 < w_s || m2 < m_s));
+        if !dominated {
+            nondominated.push((*ev, w_s.clone(), m_s.clone()));
+        }
+    }
+    nondominated.sort_by(|a, b| {
+        a.1.cmp(&b.1)
+            .then_with(|| a.2.cmp(&b.2))
+            .then_with(|| a.0.scope_id.cmp(&b.0.scope_id))
+    });
+
+    let mut distinct_pts: Vec<(Rat, Rat)> = Vec::new();
+    for (_, w, m) in &nondominated {
+        if distinct_pts.last() != Some(&(w.clone(), m.clone())) {
+            distinct_pts.push((w.clone(), m.clone()));
+        }
+    }
+
+    nondominated
+        .into_iter()
+        .enumerate()
+        .map(|(idx, (ev, w, m))| {
+            let pos = distinct_pts
+                .iter()
+                .position(|p| p.0 == w && p.1 == m)
+                .unwrap_or(0);
+            let supported = is_supported_pareto_2d(&distinct_pts, pos);
+            let w_str = w.to_string();
+            let m_str = m.to_string();
+            let query_set: Vec<WireJson> = ev
+                .optimal_query_sets
+                .first()
+                .cloned()
+                .unwrap_or_default()
+                .into_iter()
+                .map(WireJson::Str)
+                .collect();
+            CandidateEntry {
+                index: idx,
+                kind: "pareto_point".to_owned(),
+                label: format!("{} (scope_cost={}, obs_cost={})", ev.scope_id, w_str, m_str),
+                cost: Some(format!("{w_str}+{m_str}")),
+                payload: WireJson::obj([
+                    ("scope_id", WireJson::Str(ev.scope_id.clone())),
+                    ("scope_cost", WireJson::Str(w_str)),
+                    ("min_observation_cost", WireJson::Str(m_str)),
+                    ("supported_by_positive_weights", WireJson::Bool(supported)),
+                    ("optimal_query_set", WireJson::Arr(query_set)),
+                ]),
+            }
+        })
+        .collect()
 }

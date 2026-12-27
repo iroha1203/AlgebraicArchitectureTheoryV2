@@ -611,10 +611,17 @@ impl ResponseEnvelope {
             });
         let expect_compute_fields = is_compute_command
             && self.verdict.is_compute_outcome()
+            && self.verdict != Verdict::Interrupted
             && !is_precompute_resource_limit;
         let is_show_or_explain = matches!(self.command.as_str(), "show" | "explain")
             && self.verdict == Verdict::Established;
-        if expect_compute_fields {
+        if self.verdict == Verdict::Interrupted {
+            if self.handle.is_some() || self.evidence_ref.is_some() {
+                return Err(IrError::invalid_envelope(
+                    "interrupted outcome must not expose dangling `handle` or `evidence_ref`",
+                ));
+            }
+        } else if expect_compute_fields {
             if self.handle.is_none() || self.evidence_ref.is_none() || self.proof_scope.is_none() {
                 return Err(IrError::invalid_envelope(
                     "compute outcome must populate `handle`, `evidence_ref`, and `proof_scope`",

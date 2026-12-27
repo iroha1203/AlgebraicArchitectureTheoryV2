@@ -108,8 +108,8 @@ fn tla_ingest_allows_workspace_dir_under_separate_root_and_rejects_external_or_s
             "/\\ n = 2\n",
             "State 2: <Action_inc line 10, col 3 to line 12, col 20 of module L_seed>\n",
             "/\\ n = 3\n",
-            "18 states generated, 10 distinct states found, 0 states left on queue.\n",
-            "The depth of the complete state graph search is 2.\n",
+            "18 states generated, 10 distinct states found, 0 states left on queue.\nFinished in 00s at (2026-12-27 00:00:00)\n",
+            "The depth of the complete state graph search is 2.\nFinished in 00s at (2026-12-27 00:00:00)\n",
             "Finished in 00s at (2026-12-07 00:00:00)\n"
         ),
     )?;
@@ -147,8 +147,8 @@ fn tla_ingest_allows_workspace_dir_under_separate_root_and_rejects_external_or_s
             "TLC2 Version 2.18 of Day Month 20?? (rev: abcdef0)\n",
             "Parsing file /tmp/L_seed.tla\n",
             "Model checking completed. No error has been found.\n",
-            "1 states generated, 1 distinct states found, 0 states left on queue.\n",
-            "The depth of the complete state graph search is 0.\n",
+            "1 states generated, 1 distinct states found, 0 states left on queue.\nFinished in 00s at (2026-12-27 00:00:00)\n",
+            "The depth of the complete state graph search is 0.\nFinished in 00s at (2026-12-27 00:00:00)\n",
             "Finished in 00s at (2026-12-07 00:00:00)\n"
         ),
     )?;
@@ -255,8 +255,8 @@ fn tla_export_nullary_data_enum_annotation_view_and_ingest_roundtrip() -> TRes {
             "State 2: <Action_ship_unpaid line 20, col 3 to line 22, col 25 of module OrderLaw_seed>\n",
             "/\\ status = \"Shipped\"\n",
             "/\\ total = 0\n",
-            "18 states generated, 10 distinct states found, 0 states left on queue.\n",
-            "The depth of the complete state graph search is 2.\n",
+            "18 states generated, 10 distinct states found, 0 states left on queue.\nFinished in 00s at (2026-12-27 00:00:00)\n",
+            "The depth of the complete state graph search is 2.\nFinished in 00s at (2026-12-27 00:00:00)\n",
             "Finished in 00s at (2026-12-07 00:00:00)\n"
         ),
     )?;
@@ -414,6 +414,7 @@ State 2: <Action_inc>
 
 10 states generated, 6 distinct states found, 0 states left on queue.
 The depth of the complete state graph search is 2.
+Finished in 00s at (2026-12-27 00:00:00)
 ";
     let lp = ws.write("tla_out/tlc.log", ce_log)?;
     let req = base_ingest_req(&ws, &out_dir, lp, Some("v_post"));
@@ -518,6 +519,7 @@ State 2: <Action_add_bal>
 
 12 states generated, 7 distinct states found, 0 states left on queue.
 The depth of the complete state graph search is 2.
+Finished in 00s at (2026-12-27 00:00:00)
 ";
     let lp = ws.write("tla_out/tlc.log", ce_log)?;
 
@@ -595,7 +597,7 @@ archmap M using S {
     )?;
     let amb_log = amb_ws.write(
         "tla_out/ok.log",
-        "TLC2 Version 2.18\nParsing file /tmp/BucketRules_v0.tla\nModel checking completed. No error has been found.\n2 states generated, 2 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 1.\n",
+        "TLC2 Version 2.18\nParsing file /tmp/BucketRules_v0.tla\nModel checking completed. No error has been found.\n2 states generated, 2 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 1.\nFinished in 00s at (2026-12-27 00:00:00)\n",
     )?;
     let mut req_amb = base_ingest_req(&amb_ws, &amb_out, amb_log, Some("v_amb"));
     req_amb.record_entity = Some("OwnedTlcRecord".to_owned());
@@ -639,6 +641,7 @@ State 2: <Action_inc>
 
 12 states generated, 8 distinct states found, 0 states left on queue.
 The depth of the complete state graph search is 2.
+Finished in 00s at (2026-12-27 00:00:00)
 ";
     let expected = BTreeSet::from(["Inv_ok".to_owned()]);
     let parsed = parse_tlc_log(wrapped_log, "Demo", "finite_model_bounded", &expected)?;
@@ -668,6 +671,7 @@ x =
 
 2 states generated, 2 distinct states found, 0 states left on queue.
 The depth of the complete state graph search is 1.
+Finished in 00s at (2026-12-27 00:00:00)
 ";
     let parsed_bare = parse_tlc_log(bare_wrapped, "Single", "finite_model_bounded", &expected)?;
     assert_eq!(
@@ -707,6 +711,7 @@ State 2: <Action_inc>
 
 8 states generated, 5 distinct states found, 0 states left on queue.
 The depth of the complete state graph search is 2.
+Finished in 00s at (2026-12-27 00:00:00)
 ";
     let lp = ws.write("tla_out/tlc_wrap.log", ce_wrapped_log)?;
     let (ing_env, _) = exec_ingest(&ws, &base_ingest_req(&ws, &out_dir, lp, Some("v_wrap_ce")))?;
@@ -735,6 +740,7 @@ State 1: <Initial predicate>
 /\\ open = TRUE
 
 3 states generated, 2 distinct states found, 0 states left on queue.
+Finished in 00s at (2026-12-27 00:00:00)
 ";
     assert!(
         parse_tlc_log(
@@ -759,7 +765,7 @@ State 1: <Initial predicate>
     )?;
     let lp_ok = ws.write(
         "tla_out/ok.log",
-        "TLC2 Version 2.18\nParsing file /tmp/SafeRules_v0.tla\nModel checking completed. No error has been found.\n4 states generated, 2 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 1.\n",
+        "TLC2 Version 2.18\nParsing file /tmp/SafeRules_v0.tla\nModel checking completed. No error has been found.\n4 states generated, 2 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 1.\nFinished in 00s at (2026-12-27 00:00:00)\n",
     )?;
     let inj_err = assert_exit_err(
         run_tla_ingest(
@@ -797,6 +803,7 @@ Parsing file /tmp/SafeRules_v0.tla
 Model checking completed. No error has been found.
 6 states generated, 3 distinct states found, 0 states left on queue.
 The depth of the complete state graph search is 1.
+Finished in 00s at (2026-12-27 00:00:00)
 ";
     let lp = ws.write("tla_out/tlc.log", log_v1)?;
     exec_ingest(
@@ -828,6 +835,7 @@ State 2: <Action_inc>
 
 10 states generated, 6 distinct states found, 0 states left on queue.
 The depth of the complete state graph search is 2.
+Finished in 00s at (2026-12-27 00:00:00)
 ";
     fs::write(&lp, log_v2)?;
     let (env2, _) = exec_ingest(&ws, &base_ingest_req(&ws, &out_dir, lp, Some("v_run2")))?;
@@ -886,7 +894,7 @@ The depth of the complete state graph search is 2.
     // 3. Deadlock / BoundExceeded でも Finding.locations にログ行番号が付与されること
     let dead_lp = ws.write(
         "tla_out/dead.log",
-        "TLC2 Version 2.18\nParsing file /tmp/SafeRules_v0.tla\nError: Deadlock reached.\nError: The behavior up to this point is:\nState 1: <Initial predicate>\n/\\ bal = 5\n/\\ open = FALSE\n\n4 states generated, 2 distinct states found, 0 states left on queue.\n",
+        "TLC2 Version 2.18\nParsing file /tmp/SafeRules_v0.tla\nError: Deadlock reached.\nError: The behavior up to this point is:\nState 1: <Initial predicate>\n/\\ bal = 5\n/\\ open = FALSE\n\n4 states generated, 2 distinct states found, 0 states left on queue.\nFinished in 00s at (2026-12-27 00:00:00)\n",
     )?;
     let (dead_env, _) = exec_ingest(
         &ws,
@@ -904,7 +912,7 @@ The depth of the complete state graph search is 2.
 
     let bound_lp = ws.write(
         "tla_out/bound.log",
-        "TLC2 Version 2.18\nParsing file /tmp/SafeRules_v0.tla\nError: Invariant TypeOK is violated.\nError: The behavior up to this point is:\nState 1: <Initial predicate>\n/\\ bal = 13\n/\\ open = TRUE\n\n4 states generated, 2 distinct states found, 0 states left on queue.\n",
+        "TLC2 Version 2.18\nParsing file /tmp/SafeRules_v0.tla\nError: Invariant TypeOK is violated.\nError: The behavior up to this point is:\nState 1: <Initial predicate>\n/\\ bal = 13\n/\\ open = TRUE\n\n4 states generated, 2 distinct states found, 0 states left on queue.\nFinished in 00s at (2026-12-27 00:00:00)\n",
     )?;
     let (bound_env, _) = exec_ingest(
         &ws,
@@ -981,7 +989,7 @@ fn issue8531_ingest_rejects_tampered_mapping_digests() -> TRes {
     let log_path = out_dir.join("tlc.log");
     fs::write(
         &log_path,
-        "TLC2 Version 2.18\nParsing file /tmp/SafeRules_v0.tla\nModel checking completed. No error has been found.\n10 states generated, 5 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 3.\n",
+        "TLC2 Version 2.18\nParsing file /tmp/SafeRules_v0.tla\nModel checking completed. No error has been found.\n10 states generated, 5 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 3.\nFinished in 00s at (2026-12-27 00:00:00)\n",
     )?;
     let mapping_path = out_dir.join("tla-mapping.json");
     let orig_mapping = fs::read_to_string(&mapping_path)?;

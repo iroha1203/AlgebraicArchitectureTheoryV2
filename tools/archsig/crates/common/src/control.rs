@@ -283,3 +283,46 @@ mod tests {
         assert_eq!(probes.get(), 3, "停止後はprobeを呼ばない");
     }
 }
+
+std::thread_local! {
+    static ACTIVE_LANG_CONTROL: std::cell::RefCell<Control> =
+        std::cell::RefCell::new(Control::unlimited());
+    static ACTIVE_LANG_MAX_BIGINT_BITS: std::cell::Cell<u64> =
+        const { std::cell::Cell::new(crate::limits::DEFAULT_MAX_BIGINT_BITS) };
+}
+
+/// 言語検査（素数性検査等）で参照するスレッドローカルの `Control` と `max_bigint_bits` を一時設定する。
+pub fn with_active_lang_context<T>(
+    control: &Control,
+    max_bigint_bits: u64,
+    f: impl FnOnce() -> T,
+) -> T {
+    struct Guard {
+        prev_control: Control,
+        prev_bits: u64,
+    }
+    impl Drop for Guard {
+        fn drop(&mut self) {
+            let prev_ctl = std::mem::take(&mut self.prev_control);
+            ACTIVE_LANG_CONTROL.with(|c| {
+                *c.borrow_mut() = prev_ctl;
+            });
+            ACTIVE_LANG_MAX_BIGINT_BITS.with(|b| b.set(self.prev_bits));
+        }
+    }
+    let prev_control = ACTIVE_LANG_CONTROL.with(|c| c.replace(control.clone()));
+    let prev_bits = ACTIVE_LANG_MAX_BIGINT_BITS.with(|b| b.replace(max_bigint_bits));
+    let _guard = Guard {
+        prev_control,
+        prev_bits,
+    };
+    f()
+}
+
+pub fn active_lang_control() -> Control {
+    ACTIVE_LANG_CONTROL.with(|c| c.borrow().clone())
+}
+
+pub fn active_lang_max_bigint_bits() -> u64 {
+    ACTIVE_LANG_MAX_BIGINT_BITS.with(std::cell::Cell::get)
+}

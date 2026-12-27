@@ -349,11 +349,27 @@ pub(crate) fn run_tla_export_from_realization(
         archmap_model_digest: &archmap_model_digest,
     };
 
-    let tla_text = render_tla_module(&meta, &fields, &actions, &invariants);
+    let raw_tla_text = render_tla_module(&meta, &fields, &actions, &invariants);
     let cfg_text = render_tla_cfg(&invariants, req.check_deadlock);
-    let tla_digest = sha256_digest(tla_text.as_bytes());
     let cfg_digest = sha256_digest(cfg_text.as_bytes());
     let empty_param_bounds = BTreeMap::new();
+    let pre_mapping_wire = build_mapping_wire(MappingBuildInput {
+        meta: &meta,
+        tla_digest: "",
+        cfg_digest: &cfg_digest,
+        fields: &fields,
+        actions: &actions,
+        invs: &invariants,
+        state_constraints: &[],
+        properties: &[],
+        selected_ops: &[],
+        param_bounds: &empty_param_bounds,
+        excluded_optional_invariants: &opt_inv_names,
+        assumptions: &assumptions,
+    });
+    let meta_digest = crate::mapping::compute_mapping_metadata_digest_from_wire(&pre_mapping_wire)?;
+    let tla_text = crate::mapping::embed_mapping_digest_in_tla(&raw_tla_text, &meta_digest);
+    let tla_digest = sha256_digest(tla_text.as_bytes());
     let mapping_wire = build_mapping_wire(MappingBuildInput {
         meta: &meta,
         tla_digest: &tla_digest,
