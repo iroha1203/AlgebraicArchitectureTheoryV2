@@ -140,8 +140,12 @@ pub(crate) fn insert_reidentification_groupoid_cert<C: FieldCoeff>(
     var_order: &VarOrder,
     eqs: &[Poly<C>],
     zero: &C,
+    expected_solvable: bool,
 ) -> Result<(), archsig_eval::EvalError> {
-    if let Some(cert) = build_reidentification_groupoid_cert(ctx, prob, var_order, eqs, zero)? {
+    if let Some(cert) = build_reidentification_groupoid_cert(ctx, prob, var_order, eqs, zero)?
+        && cert.verified
+        && cert.solvable == expected_solvable
+    {
         certs.insert("reidentification_groupoid".to_owned(), cert.to_json());
     }
     Ok(())
@@ -205,13 +209,14 @@ pub(crate) fn build_finite_carrier_reconstruction_cert(
     let mut total_morphisms = 0u64;
     let mut total_isos = 0u64;
     let mut all_verified = true;
+    let mut truncated = solutions.len() > max_models;
 
     for i in 0..models.len() {
         for j in 0..models.len() {
             match run_shigure_guarded(ctx.ir, ctx.control, || {
                 enumerate_finite_morphisms_and_isos(&models[i], &models[j], max_enum)
-            }) {
-                Ok(Ok(res)) => {
+            })? {
+                Ok(res) => {
                     total_morphisms =
                         total_morphisms.saturating_add(res.all_morphisms.len() as u64);
                     total_isos =
@@ -236,11 +241,21 @@ pub(crate) fn build_finite_carrier_reconstruction_cert(
                             "rejected_one_way_bijections",
                             WireJson::Nat(res.rejected_one_way_bijections as u64),
                         ),
+                        ("truncated", WireJson::Bool(false)),
                         ("verified", WireJson::Bool(res.verified)),
                     ]));
                 }
-                Ok(Err(_)) => {}
-                Err(sig) => return Err(sig),
+                Err(msg) => {
+                    all_verified = false;
+                    truncated = true;
+                    pairwise.push(WireJson::obj([
+                        ("from", WireJson::Str(models[i].id.clone())),
+                        ("to", WireJson::Str(models[j].id.clone())),
+                        ("truncated", WireJson::Bool(true)),
+                        ("verified", WireJson::Bool(false)),
+                        ("detail", WireJson::Str(msg)),
+                    ]));
+                }
             }
         }
     }
@@ -255,7 +270,8 @@ pub(crate) fn build_finite_carrier_reconstruction_cert(
         ("models_compared", WireJson::Nat(models.len() as u64)),
         ("total_morphisms", WireJson::Nat(total_morphisms)),
         ("total_comparison_isomorphisms", WireJson::Nat(total_isos)),
+        ("truncated", WireJson::Bool(truncated)),
         ("pairwise_comparisons", WireJson::Arr(pairwise)),
-        ("verified", WireJson::Bool(all_verified)),
+        ("verified", WireJson::Bool(all_verified && !truncated)),
     ]))
 }

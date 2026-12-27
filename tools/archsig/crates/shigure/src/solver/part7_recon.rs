@@ -193,9 +193,9 @@ pub fn reconstruct_model_from_local_tables(
 
     let consistent = conflicts.is_empty();
     let total_defined = missing_entries.is_empty();
-    if !consistent {
+    if !consistent || !total_defined {
         return LocalTableReconstructionResult {
-            consistent: false,
+            consistent,
             total_defined,
             conflicts,
             missing_entries,
@@ -216,7 +216,7 @@ pub fn reconstruct_model_from_local_tables(
 
     LocalTableReconstructionResult {
         consistent: true,
-        total_defined,
+        total_defined: true,
         conflicts,
         missing_entries,
         model: Some(FiniteCarrierModel {
@@ -301,7 +301,14 @@ pub fn enumerate_finite_morphisms_and_isos(
 
     let mut cur = vec![0usize; m];
     let mut finished = m > 0 && n == 0;
+    let mut step_counter = 0usize;
     while !finished {
+        if step_counter.is_multiple_of(64)
+            && crate::control::check_cancelled("part7_recon_enum").is_err()
+        {
+            return Err("cancelled during finite morphism enumeration".to_owned());
+        }
+        step_counter += 1;
         if preserves_forward(src, dst, &cur) {
             all_morphisms.push(cur.clone());
             if let Some(inv) = is_bijection(&cur, n) {
@@ -528,6 +535,27 @@ pub fn compute_reidentification_groupoid_field<C: FieldCoeff>(
 ) -> Result<ReidentificationGroupoidCert, AlgebraError> {
     let n_vars = var_names.len();
     let n_gauge = gauge_names.len();
+    crate::control::check_cancelled("part7_groupoid_entry")?;
+    if d_s.len() != rhs.len() {
+        return Err(AlgebraError::ArityMismatch {
+            expected: d_s.len(),
+            actual: rhs.len(),
+        });
+    }
+    if n_gauge > 0 && d0.len() != n_vars {
+        return Err(AlgebraError::ArityMismatch {
+            expected: n_vars,
+            actual: d0.len(),
+        });
+    }
+    for row in d0 {
+        if row.len() != n_gauge {
+            return Err(AlgebraError::ArityMismatch {
+                expected: n_gauge,
+                actual: row.len(),
+            });
+        }
+    }
 
     // 1. ゲージ作用素の核 ker(d^0) を計算（修復の自己同型群）
     let zero_d0 = vec![zero.zero_like(); d0.len()];

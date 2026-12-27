@@ -1097,3 +1097,470 @@ archmap DetM using DetS {
     );
     Ok(())
 }
+
+#[test]
+fn group_e_r1_audit_regressions_majors_1_to_6() -> TRes {
+    // Major 1: 自明担体 (|K| <= 1) で Blocking finding 0 件・next_actions 空・偽の全単射文言なし
+    let ws1 = TempWs::new("e_r1_m1_trivial")?;
+    let schema1 = r#"
+schema TrivS version 1 {
+  data Singleton "singleton" { Only "only"; }
+  entity A "a" { u: Singleton "u"; }
+  entity B "b" { u: Singleton "u"; }
+}
+"#;
+    let law1 = r#"
+law TrivL using TrivS {
+  operation noop_b(b: B) { b.u' = b.u; }
+  expose obs_a(a: A) { reads a.u; }
+}
+"#;
+    let map1 = r#"
+archmap TrivM using TrivS {
+  origin o1 observed via static_analysis @ "src/lib.rs:1-1";
+  snapshot s0 by o1 {
+    subject sa: A { u = Only; }
+    subject sb: B { u = Only; }
+  }
+}
+"#;
+    ws1.setup_ws(schema1, law1, map1)?;
+    let (c1, out1, err1) = cli(&ws1, &["plan-obs", "--op-graph", "--snapshot", "s0"]);
+    assert_eq!(c1, 0, "stderr={err1}, stdout={out1}");
+    let env1 = parse_env(&out1)?;
+    assert_eq!(env1.verdict, Verdict::Established);
+    assert!(
+        env1.findings.is_empty(),
+        "trivial carrier must not emit Blocking findings: {:?}",
+        env1.findings
+    );
+    assert!(
+        env1.next_actions.is_empty(),
+        "trivial carrier must not emit RecordObservation next_actions: {:?}",
+        env1.next_actions
+    );
+    assert!(
+        env1.summary.contains("trivial carrier"),
+        "summary must explain vacuous trivial carrier determination: {}",
+        env1.summary
+    );
+    assert!(
+        !env1.summary.contains("is bijective"),
+        "summary must not falsely claim j is bijective on trivial carrier: {}",
+        env1.summary
+    );
+
+    // Major 2: 未知の --expose および未知の --law-module は exit 64/65 で fail-closed（F=V(G) へフォールバックしない）
+    let (c2a, out2a, _) = cli(
+        &ws1,
+        &[
+            "plan-obs",
+            "--op-graph",
+            "--snapshot",
+            "s0",
+            "--expose",
+            "nonexistent_expose",
+        ],
+    );
+    assert_eq!(
+        c2a, 64,
+        "unknown --expose must fail closed with exit 64: stdout={out2a}"
+    );
+    let (c2b, out2b, _) = cli(
+        &ws1,
+        &[
+            "plan-obs",
+            "--op-graph",
+            "--snapshot",
+            "s0",
+            "--law-module",
+            "NoSuchLaw",
+        ],
+    );
+    assert_ne!(
+        c2b, 0,
+        "unknown --law-module must fail closed: stdout={out2b}"
+    );
+
+    // Major 3a: 引数付き ADT (`Num(Z)`) は無限担体として `infinite_carrier_out_of_scope` で fail-closed
+    let ws3a = TempWs::new("e_r1_m3_adt")?;
+    let schema3a = r#"
+schema AdtS version 1 {
+  data Payload "payload" {
+    Num(Z) "numeric payload";
+    Empty "empty";
+  }
+  entity Box "box" {
+    p: Payload "payload";
+    ok: Bool "ok";
+  }
+}
+"#;
+    let law3a = r#"
+law AdtL using AdtS {
+  correspondence same_box(a: Box -> b: Box) { map a.ok -> b.ok; }
+}
+"#;
+    let map3a = r#"
+archmap AdtM using AdtS {
+  origin o1 observed via static_analysis @ "src/lib.rs:1-1";
+  snapshot s1 by o1 { subject b1: Box { p = Num(1); ok = true; } }
+  snapshot s2 by o1 { subject b2: Box { p = Num(1); ok = true; } }
+}
+"#;
+    ws3a.setup_ws(schema3a, law3a, map3a)?;
+    let (c3a, out3a, err3a) = cli(
+        &ws3a,
+        &[
+            "compose",
+            "--assemble",
+            "--correspondence",
+            "same_box",
+            "--snapshots",
+            "s1,s2",
+        ],
+    );
+    assert_eq!(c3a, 0, "stderr={err3a}, stdout={out3a}");
+    let ev3a = load_evidence(&ws3a, &require_handle(&parse_env(&out3a)?))?;
+    let ltr3a = ev3a.certificates["local_table_reconstruction"].as_obj("ltr3a")?;
+    assert!(!(ltr3a["applicable"].as_bool("app")?));
+    assert_eq!(
+        ltr3a["reason_code"].as_str("rc")?,
+        "infinite_carrier_out_of_scope"
+    );
+
+    // Major 3b: Fp(5) + 多値 enum が忠実に符号化され、total_defined=true かつ偽の入替自己同型が排除される
+    let ws3b = TempWs::new("e_r1_m3_fp_enum")?;
+    let schema3b = r#"
+schema FpEnumS version 1 {
+  data Role "role" { Primary "p"; Replica "r"; }
+  entity Node "node" {
+    tag: Fp(5) "tag";
+    role: Role "role";
+  }
+}
+"#;
+    let law3b = r#"
+law FpEnumL using FpEnumS {
+  correspondence same_tag(a: Node -> b: Node) { map a.tag -> b.tag; }
+}
+"#;
+    let map3b = r#"
+archmap FpEnumM using FpEnumS {
+  origin o1 observed via static_analysis @ "src/lib.rs:1-1";
+  snapshot s1 by o1 {
+    subject n1: Node { tag = 1 mod 5; role = Primary; }
+    subject n2: Node { tag = 2 mod 5; role = Primary; }
+    subject n3: Node { tag = 3 mod 5; role = Replica; }
+  }
+  snapshot s2 by o1 {
+    subject n1b: Node { tag = 1 mod 5; role = Primary; }
+    subject n2b: Node { tag = 2 mod 5; role = Primary; }
+    subject n3b: Node { tag = 3 mod 5; role = Replica; }
+  }
+}
+"#;
+    ws3b.setup_ws(schema3b, law3b, map3b)?;
+    let (c3b, out3b, err3b) = cli(
+        &ws3b,
+        &[
+            "compose",
+            "--assemble",
+            "--correspondence",
+            "same_tag",
+            "--snapshots",
+            "s1,s2",
+        ],
+    );
+    assert_eq!(c3b, 0, "stderr={err3b}, stdout={out3b}");
+    let ev3b = load_evidence(&ws3b, &require_handle(&parse_env(&out3b)?))?;
+    let ltr3b = ev3b.certificates["local_table_reconstruction"].as_obj("ltr3b")?;
+    assert!(ltr3b["applicable"].as_bool("app")?);
+    assert!(ltr3b["consistent"].as_bool("cons")?);
+    assert!(
+        ltr3b["total_defined"].as_bool("tot")?,
+        "multi-value enum + Fp must be total_defined when all fields are known"
+    );
+    let morphs3b = ltr3b["endomorphisms_and_automorphisms"].as_obj("m3b")?;
+    assert_eq!(
+        morphs3b["comparison_isomorphism_count"].as_u64("isos")?,
+        1,
+        "distinct Fp(5) tags (1 vs 2) and roles must have only the identity automorphism (no false swap)"
+    );
+
+    // Major 4a: 開条件 (`x == 0/1 && x != 0/1`) の Refuted に矛盾する solvable: true groupoid を出さない
+    let ws4a = TempWs::new("e_r1_m4_open")?;
+    let schema4a = r#"
+schema OpenS version 1 {
+  entity P "p" { x: Q "x"; }
+}
+"#;
+    let law4a = r#"
+law OpenL using OpenS {
+  invariant required eq0(p: P) { p.x == 0/1 }
+  invariant required neq0(p: P) { p.x != 0/1 }
+  change fix_x(p: P, nx: Q) { allow p.x = nx cost 1; }
+}
+"#;
+    let map4a = r#"
+archmap OpenM using OpenS {
+  origin o1 observed via static_analysis @ "src/lib.rs:1-1";
+  snapshot s0 by o1 { subject p1: P { x = 1/1; } }
+}
+"#;
+    ws4a.setup_ws(schema4a, law4a, map4a)?;
+    let (c4a, out4a, err4a) = cli(&ws4a, &["solve", "--change", "fix_x"]);
+    assert_eq!(
+        c4a, 1,
+        "expected Refuted (exit 1), stderr={err4a}, stdout={out4a}"
+    );
+    let ev4a = load_evidence(&ws4a, &require_handle(&parse_env(&out4a)?))?;
+    if let Some(grp) = ev4a.certificates.get("reidentification_groupoid") {
+        let g = grp.as_obj("grp")?;
+        assert!(
+            !(g["solvable"].as_bool("solvable")?),
+            "Refuted open-condition problem must never emit solvable=true groupoid cert"
+        );
+    }
+
+    // Major 4b: Z 域 (`2 * x == 1 && invertible(x)`) の Refuted に Q 持ち上げ solvable: true groupoid を出さない
+    let ws4b = TempWs::new("e_r1_m4_z")?;
+    let schema4b = r#"
+schema ZInvS version 1 {
+  entity P "p" { x: Z "x"; }
+}
+"#;
+    let law4b = r#"
+law ZInvL using ZInvS {
+  invariant required eq_odd(p: P) { 2 * p.x == 1 }
+  change fix_z(p: P, nx: Z) { allow p.x = nx cost 1; }
+}
+"#;
+    let map4b = r#"
+archmap ZInvM using ZInvS {
+  origin o1 observed via static_analysis @ "src/lib.rs:1-1";
+  snapshot s0 by o1 { subject p1: P { x = 1; } }
+}
+"#;
+    ws4b.setup_ws(schema4b, law4b, map4b)?;
+    let (c4b, out4b, err4b) = cli(&ws4b, &["solve", "--change", "fix_z"]);
+    assert_eq!(
+        c4b, 1,
+        "expected Refuted (exit 1), stderr={err4b}, stdout={out4b}"
+    );
+    let ev4b = load_evidence(&ws4b, &require_handle(&parse_env(&out4b)?))?;
+    assert!(
+        !ev4b.certificates.contains_key("reidentification_groupoid"),
+        "Z-domain problem must not attach Q-lifted reidentification_groupoid"
+    );
+
+    // Major 4c: 5 主体有限担体修復 (5^5 = 3125 > 2048) は truncation を黙殺せず verified=false / truncated=true
+    let ws4c = TempWs::new("e_r1_m4_trunc")?;
+    let schema4c = r#"
+schema FiveS version 1 {
+  entity Flag "flag" { a: Bool "a"; }
+}
+"#;
+    let law4c = r#"
+law FiveL using FiveS {
+  invariant required is_true(f: Flag) { f.a == true }
+  change set_all(f: Flag, nv: Bool) { allow f.a = nv cost 1; }
+}
+"#;
+    let map4c = r#"
+archmap FiveM using FiveS {
+  origin o1 observed via static_analysis @ "src/lib.rs:1-1";
+  snapshot s0 by o1 {
+    subject f1: Flag { a = false; }
+    subject f2: Flag { a = false; }
+    subject f3: Flag { a = false; }
+    subject f4: Flag { a = false; }
+    subject f5: Flag { a = false; }
+  }
+}
+"#;
+    ws4c.setup_ws(schema4c, law4c, map4c)?;
+    let (c4c, out4c, err4c) = cli(&ws4c, &["solve", "--change", "set_all"]);
+    assert_eq!(c4c, 0, "stderr={err4c}, stdout={out4c}");
+    let ev4c = load_evidence(&ws4c, &require_handle(&parse_env(&out4c)?))?;
+    let fcr4c = ev4c.certificates["finite_carrier_reconstruction"].as_obj("fcr4c")?;
+    assert!(fcr4c["truncated"].as_bool("trunc")?);
+    assert!(
+        !(fcr4c["verified"].as_bool("ver")?),
+        "truncated finite morphism enumeration (5^5 > 2048) must report verified=false"
+    );
+
+    // Major 5 + Major 6 + Minor 2: N=1 語長 0 トレース exit 2, tla export 未知 law-module / 未対応 required / unused bound,
+    // plan-obs --test-cases --on 引数検査, record --on --mode specification & --branch 拒否
+    let ws56 = TempWs::new("e_r1_m5_m6")?;
+    let schema56 = r#"
+schema S56 version 1 {
+  entity State1 "state" { x: Z "x"; }
+  entity Other "other" { y: Z "y"; }
+}
+"#;
+    let law56 = r#"
+law L56Good using S56 {
+  operation keep(s: State1) { s.x' = s.x; }
+  invariant required ok_x(s: State1) { s.x == 1 }
+  change fix_x(s: State1, nx: Z) { allow s.x = nx cost 1; }
+}
+law L56Unsup using S56 {
+  invariant required foreign_req(o: Other) { o.y >= 0 }
+}
+"#;
+    let map56 = r#"
+archmap M56 using S56 {
+  origin o1 observed via static_analysis @ "src/lib.rs:1-1";
+  snapshot s0 by o1 {
+    subject st: State1 { x = 0; }
+    subject ot: Other { y = 0; }
+  }
+  trace t_good on State1 observing Z by o1 {
+    [] => 1;
+    [keep] => 1;
+    [keep, keep] => 1;
+  }
+  trace t_zero_op on State1 observing Z by o1 {
+    [] => 1;
+  }
+}
+"#;
+    ws56.setup_ws(schema56, law56, map56)?;
+
+    // Major 6(1): N=1 (2N-1=1) に対し語長 0 のみのトレースは exit 2 Undetermined で fail-closed
+    let (c6_zero, out6_zero, _) = cli(
+        &ws56,
+        &[
+            "plan-obs",
+            "--from-trace",
+            "t_zero_op",
+            "--max-state-dim",
+            "1",
+        ],
+    );
+    assert_eq!(
+        c6_zero, 2,
+        "N=1 zero-op trace must return exit 2 Undetermined: stdout={out6_zero}"
+    );
+    assert_eq!(parse_env(&out6_zero)?.verdict, Verdict::Undetermined);
+
+    let (cg, outg, errg) = cli(
+        &ws56,
+        &["plan-obs", "--from-trace", "t_good", "--max-state-dim", "1"],
+    );
+    assert_eq!(cg, 0, "stderr={errg}, stdout={outg}");
+    let h_mr = require_handle(&parse_env(&outg)?);
+
+    // Major 5(1): tla export --on --law-module NoSuchModule -> fail-closed exit 65
+    let out_dir = ws56.root.join("tla_bad");
+    let (c5a, out5a, _) = cli(
+        &ws56,
+        &[
+            "tla",
+            "export",
+            "--on",
+            &h_mr,
+            "--law-module",
+            "NoSuchModule",
+            "--bound",
+            "x=0..10",
+            "--out",
+            out_dir.to_str().unwrap(),
+            "--create-parents",
+        ],
+    );
+    assert_eq!(
+        c5a, 65,
+        "unknown --law-module on tla export --on must fail closed (exit 65): stdout={out5a}"
+    );
+
+    // Major 5(2): tla export --on --law-module L56Unsup (別エンティティ required 不変条件) -> fail-closed exit 69
+    let (c5b, out5b, _) = cli(
+        &ws56,
+        &[
+            "tla",
+            "export",
+            "--on",
+            &h_mr,
+            "--law-module",
+            "L56Unsup",
+            "--bound",
+            "x=0..10",
+            "--out",
+            out_dir.to_str().unwrap(),
+            "--create-parents",
+        ],
+    );
+    assert_eq!(
+        c5b, 69,
+        "unsupported required invariant on tla export --on must fail closed (exit 69): stdout={out5b}"
+    );
+
+    // Major 5(3): tla export --on 未使用 --bound -> fail-closed exit 65
+    let (c5c, out5c, _) = cli(
+        &ws56,
+        &[
+            "tla",
+            "export",
+            "--on",
+            &h_mr,
+            "--bound",
+            "x=0..10",
+            "--bound",
+            "bogus=0..5",
+            "--out",
+            out_dir.to_str().unwrap(),
+            "--create-parents",
+        ],
+    );
+    assert_eq!(
+        c5c, 65,
+        "unused --bound on tla export --on must fail closed (exit 65): stdout={out5c}"
+    );
+
+    // Major 6(2): plan-obs --test-cases --on に未知 --law-module や非対応 --snapshot を渡すと fail-closed
+    let (c6_lm, out6_lm, _) = cli(
+        &ws56,
+        &[
+            "plan-obs",
+            "--test-cases",
+            "--on",
+            &h_mr,
+            "--law-module",
+            "NoSuchLaw",
+        ],
+    );
+    assert_ne!(
+        c6_lm, 0,
+        "unknown --law-module on plan-obs --test-cases --on must fail closed: stdout={out6_lm}"
+    );
+    let (c6_snap, out6_snap, _) = cli(
+        &ws56,
+        &[
+            "plan-obs",
+            "--test-cases",
+            "--on",
+            &h_mr,
+            "--snapshot",
+            "s0",
+        ],
+    );
+    assert_eq!(
+        c6_snap, 64,
+        "--snapshot on plan-obs --test-cases --on <mr> must fail closed (exit 64): stdout={out6_snap}"
+    );
+
+    // Minor 2 + Minor 5: record --on --mode specification および --branch は exit 64 拒否
+    let (c_spec, out_spec, _) = cli(&ws56, &["record", "--on", &h_mr, "--mode", "specification"]);
+    assert_eq!(
+        c_spec, 64,
+        "record --on --mode specification must be rejected (exit 64): stdout={out_spec}"
+    );
+    let (c_br, out_br, _) = cli(&ws56, &["record", "--on", &h_mr, "--branch", "b1"]);
+    assert_eq!(
+        c_br, 64,
+        "record --on --branch must be rejected (exit 64): stdout={out_br}"
+    );
+    Ok(())
+}

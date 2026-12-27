@@ -6,6 +6,7 @@ pub(crate) mod goal;
 pub(crate) mod hankel;
 pub(crate) mod hankel_handle;
 pub(crate) mod hankel_law;
+pub(crate) mod hankel_test_cases;
 pub(crate) mod interp;
 pub(crate) mod interp_candidates;
 pub(crate) mod interp_lower;
@@ -417,7 +418,7 @@ fn compile_and_run_plan_obs_inner(
         PlanObsMode::FromTrace => run_plan_obs_hankel(ctx, req, &cache_key, &canonical_args),
         PlanObsMode::TestCases => {
             if let Some((hid, mr)) = preloaded_realization {
-                return crate::plan_obs::hankel_handle::run_plan_obs_test_cases_on_realization(
+                return crate::plan_obs::hankel_test_cases::run_plan_obs_test_cases_on_realization(
                     ctx,
                     &mr,
                     &hid,

@@ -235,7 +235,7 @@ pub(crate) fn induce_op_graph_from_ir(
 
     // 5. 観測頂点集合 F ⊆ V(G) を構築
     let mut exposed_fields_by_entity: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
-    let has_exposes = !all_exposes.is_empty();
+    let has_exposes = !all_exposes.is_empty() || !explicit_exposes.is_empty();
     for ex in &all_exposes {
         for (et, fld) in &ex.reads_fields {
             exposed_fields_by_entity
@@ -365,6 +365,25 @@ pub(crate) fn run_plan_obs_op_graph(
     cache_key: &CommandCacheKey,
     req: &PlanObsRequest,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    if let Some(lm) = req.law_module.as_deref() {
+        crate::shigure_bridge::validate_law_module_exists(ctx.ir, lm)?;
+    }
+    for want in &req.exposes {
+        let matched = ctx.ir.visibility_cover.exposes.values().any(|ex| {
+            req.law_module.as_deref().is_none_or(|lm| ex.module == lm)
+                && (want == &ex.qname || want == &ex.name)
+        });
+        if !matched {
+            return Err(IrError::usage(
+                "unknown_expose",
+                match req.law_module.as_deref() {
+                    Some(lm) => format!("expose `{want}` not found in law module `{lm}`"),
+                    None => format!("expose `{want}` not found in workspace"),
+                },
+            ));
+        }
+    }
+
     let resolved_snap = if req.snapshot.is_some() || !ctx.ir.object_model.snapshots.is_empty() {
         match resolve_target_snapshot(ctx.ir, req.snapshot.as_deref()) {
             Ok(s) => Some(s),
@@ -486,147 +505,155 @@ pub(crate) fn run_plan_obs_op_graph(
     let mut findings = Vec::new();
     let mut next_actions = Vec::new();
 
-    for (idx, d) in det_res.separation_deficits.iter().enumerate() {
-        let locs = snap_ref
-            .and_then(|s| s.subjects.get(&d.min_added_vertex))
-            .and_then(|su| provenance_to_location(&su.provenance))
-            .into_iter()
-            .collect::<Vec<_>>();
-        findings.push(Finding {
-            id: format!("f_op_graph_sep_{idx}"),
-            kind: FindingKind::VisibilityGap,
-            severity: Severity::Blocking,
-            code: FindingCode::Domain(archsig_ir::DomainFindingCode::OpGraphSeparationDeficit),
-            title: format!(
-                "分離不足（j 非全射）: 未観測成分 {{{}}} に対し最小追加頂点 `{}` の観測が必要",
-                d.global_component.join(", "),
-                d.min_added_vertex
-            ),
-            detail: WireJson::obj([
-                (
-                    "global_component",
-                    WireJson::Arr(
-                        d.global_component
-                            .iter()
-                            .cloned()
-                            .map(WireJson::Str)
-                            .collect(),
+    if !det_res.separation_holds {
+        for (idx, d) in det_res.separation_deficits.iter().enumerate() {
+            let locs = snap_ref
+                .and_then(|s| s.subjects.get(&d.min_added_vertex))
+                .and_then(|su| provenance_to_location(&su.provenance))
+                .into_iter()
+                .collect::<Vec<_>>();
+            findings.push(Finding {
+                id: format!("f_op_graph_sep_{idx}"),
+                kind: FindingKind::VisibilityGap,
+                severity: Severity::Blocking,
+                code: FindingCode::Domain(archsig_ir::DomainFindingCode::OpGraphSeparationDeficit),
+                title: format!(
+                    "分離不足（j 非全射）: 未観測成分 {{{}}} に対し最小追加頂点 `{}` の観測が必要",
+                    d.global_component.join(", "),
+                    d.min_added_vertex
+                ),
+                detail: WireJson::obj([
+                    (
+                        "global_component",
+                        WireJson::Arr(
+                            d.global_component
+                                .iter()
+                                .cloned()
+                                .map(WireJson::Str)
+                                .collect(),
+                        ),
                     ),
-                ),
-                (
-                    "min_added_vertex",
-                    WireJson::Str(d.min_added_vertex.clone()),
-                ),
-                ("detail", WireJson::Str(d.witness_note.clone())),
-            ]),
-            locations: locs.clone(),
-        });
-        if let Some(sid) = &induced.snapshot_id
-            && induced.vertex_is_subject.contains(&d.min_added_vertex)
-        {
-            let first_field = induced
-                .vertex_to_entity
-                .get(&d.min_added_vertex)
-                .and_then(|eq| ctx.ir.object_model.entities.get(eq))
-                .and_then(|e| e.fields.first())
-                .map_or_else(|| "*".to_owned(), |f| f.name.clone());
-            next_actions.push(NextAction::RecordObservation {
-                snapshot: sid.clone(),
-                subject: d.min_added_vertex.clone(),
-                field: first_field,
-                suggested_locations: locs,
-                reason: format!(
-                    "Theorem 23.1 separation deficit: observe `{}` in unobserved component {{{}}}",
-                    d.min_added_vertex,
-                    d.global_component.join(", ")
-                ),
+                    (
+                        "min_added_vertex",
+                        WireJson::Str(d.min_added_vertex.clone()),
+                    ),
+                    ("detail", WireJson::Str(d.witness_note.clone())),
+                ]),
+                locations: locs.clone(),
             });
-        }
-    }
-
-    for (idx, e) in det_res.extension_obstructions.iter().enumerate() {
-        let locs = e
-            .min_bridge_vertices
-            .first()
-            .and_then(|v| snap_ref.and_then(|s| s.subjects.get(v)))
-            .and_then(|su| provenance_to_location(&su.provenance))
-            .into_iter()
-            .collect::<Vec<_>>();
-        findings.push(Finding {
-            id: format!("f_op_graph_ext_{idx}"),
-            kind: FindingKind::Obstruction,
-            severity: Severity::Blocking,
-            code: FindingCode::Domain(archsig_ir::DomainFindingCode::OpGraphExtensionObstruction),
-            title: format!(
-                "延長障害（j 非単射）: 大域成分 {{{}}} が G[F] で {} 個に分断（最小橋渡し頂点: [{}]）",
-                e.global_component.join(", "),
-                e.split_local_components.len(),
-                e.min_bridge_vertices.join(", ")
-            ),
-            detail: WireJson::obj([
-                (
-                    "global_component",
-                    WireJson::Arr(
-                        e.global_component
-                            .iter()
-                            .cloned()
-                            .map(WireJson::Str)
-                            .collect(),
-                    ),
-                ),
-                (
-                    "split_local_components",
-                    WireJson::Arr(
-                        e.split_local_components
-                            .iter()
-                            .map(|lc| WireJson::Arr(lc.iter().cloned().map(WireJson::Str).collect()))
-                            .collect(),
-                    ),
-                ),
-                (
-                    "min_bridge_vertices",
-                    WireJson::Arr(
-                        e.min_bridge_vertices
-                            .iter()
-                            .cloned()
-                            .map(WireJson::Str)
-                            .collect(),
-                    ),
-                ),
-                (
-                    "min_bridge_edges",
-                    WireJson::Arr(
-                        e.min_bridge_edges
-                            .iter()
-                            .cloned()
-                            .map(WireJson::Str)
-                            .collect(),
-                    ),
-                ),
-                ("detail", WireJson::Str(e.witness_note.clone())),
-            ]),
-            locations: locs.clone(),
-        });
-        for bv in &e.min_bridge_vertices {
             if let Some(sid) = &induced.snapshot_id
-                && induced.vertex_is_subject.contains(bv)
+                && induced.vertex_is_subject.contains(&d.min_added_vertex)
             {
                 let first_field = induced
                     .vertex_to_entity
-                    .get(bv)
+                    .get(&d.min_added_vertex)
                     .and_then(|eq| ctx.ir.object_model.entities.get(eq))
-                    .and_then(|ent| ent.fields.first())
+                    .and_then(|e| e.fields.first())
                     .map_or_else(|| "*".to_owned(), |f| f.name.clone());
                 next_actions.push(NextAction::RecordObservation {
                     snapshot: sid.clone(),
-                    subject: bv.clone(),
+                    subject: d.min_added_vertex.clone(),
                     field: first_field,
-                    suggested_locations: locs.clone(),
+                    suggested_locations: locs,
                     reason: format!(
-                        "Theorem 23.1 extension obstruction: observe bridge vertex `{bv}` connecting split components in {{{}}}",
-                        e.global_component.join(", ")
+                        "Theorem 23.1 separation deficit: observe `{}` in unobserved component {{{}}}",
+                        d.min_added_vertex,
+                        d.global_component.join(", ")
                     ),
                 });
+            }
+        }
+    }
+
+    if !det_res.extension_holds {
+        for (idx, e) in det_res.extension_obstructions.iter().enumerate() {
+            let locs = e
+                .min_bridge_vertices
+                .first()
+                .and_then(|v| snap_ref.and_then(|s| s.subjects.get(v)))
+                .and_then(|su| provenance_to_location(&su.provenance))
+                .into_iter()
+                .collect::<Vec<_>>();
+            findings.push(Finding {
+                id: format!("f_op_graph_ext_{idx}"),
+                kind: FindingKind::Obstruction,
+                severity: Severity::Blocking,
+                code: FindingCode::Domain(
+                    archsig_ir::DomainFindingCode::OpGraphExtensionObstruction,
+                ),
+                title: format!(
+                    "延長障害（j 非単射）: 大域成分 {{{}}} が G[F] で {} 個に分断（最小橋渡し頂点: [{}]）",
+                    e.global_component.join(", "),
+                    e.split_local_components.len(),
+                    e.min_bridge_vertices.join(", ")
+                ),
+                detail: WireJson::obj([
+                    (
+                        "global_component",
+                        WireJson::Arr(
+                            e.global_component
+                                .iter()
+                                .cloned()
+                                .map(WireJson::Str)
+                                .collect(),
+                        ),
+                    ),
+                    (
+                        "split_local_components",
+                        WireJson::Arr(
+                            e.split_local_components
+                                .iter()
+                                .map(|lc| {
+                                    WireJson::Arr(lc.iter().cloned().map(WireJson::Str).collect())
+                                })
+                                .collect(),
+                        ),
+                    ),
+                    (
+                        "min_bridge_vertices",
+                        WireJson::Arr(
+                            e.min_bridge_vertices
+                                .iter()
+                                .cloned()
+                                .map(WireJson::Str)
+                                .collect(),
+                        ),
+                    ),
+                    (
+                        "min_bridge_edges",
+                        WireJson::Arr(
+                            e.min_bridge_edges
+                                .iter()
+                                .cloned()
+                                .map(WireJson::Str)
+                                .collect(),
+                        ),
+                    ),
+                    ("detail", WireJson::Str(e.witness_note.clone())),
+                ]),
+                locations: locs.clone(),
+            });
+            for bv in &e.min_bridge_vertices {
+                if let Some(sid) = &induced.snapshot_id
+                    && induced.vertex_is_subject.contains(bv)
+                {
+                    let first_field = induced
+                        .vertex_to_entity
+                        .get(bv)
+                        .and_then(|eq| ctx.ir.object_model.entities.get(eq))
+                        .and_then(|ent| ent.fields.first())
+                        .map_or_else(|| "*".to_owned(), |f| f.name.clone());
+                    next_actions.push(NextAction::RecordObservation {
+                        snapshot: sid.clone(),
+                        subject: bv.clone(),
+                        field: first_field,
+                        suggested_locations: locs.clone(),
+                        reason: format!(
+                            "Theorem 23.1 extension obstruction: observe bridge vertex `{bv}` connecting split components in {{{}}}",
+                            e.global_component.join(", ")
+                        ),
+                    });
+                }
             }
         }
     }
@@ -655,10 +682,19 @@ pub(crate) fn run_plan_obs_op_graph(
         Verdict::Refuted
     };
     let summary = if det_res.finitely_determined {
-        format!(
-            "operation-graph finite determination holds (Theorem 23.1): j: pi_0(G[F]) -> pi_0(G) is bijective across {} component(s)",
-            det_res.global_components.len()
-        )
+        if det_res.trivial_carrier && (!det_res.j_surjective || !det_res.j_injective) {
+            format!(
+                "operation-graph finite determination holds vacuously on trivial carrier (|K| <= 1) across {} component(s) (j_surjective={}, j_injective={})",
+                det_res.global_components.len(),
+                det_res.j_surjective,
+                det_res.j_injective
+            )
+        } else {
+            format!(
+                "operation-graph finite determination holds (Theorem 23.1): j: pi_0(G[F]) -> pi_0(G) is bijective across {} component(s)",
+                det_res.global_components.len()
+            )
+        }
     } else {
         format!(
             "operation-graph finite determination obstructed (Theorem 23.1): separation_holds={}, extension_holds={} ({} separation deficit(s), {} extension obstruction(s))",

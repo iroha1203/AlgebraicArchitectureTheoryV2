@@ -1114,7 +1114,7 @@ pub(crate) fn build_hankel_from_trace(
         .collect();
 
     let mut unobserved_slots = Vec::new();
-    if ops.is_empty() && sorts.iter().any(|s| s.state_dim > s.input_dim) {
+    if ops.is_empty() && max_len > 0 {
         unobserved_slots.push(format!(
             "trace `{}` has no observed operation words up to length 2N-1={max_len}",
             trace.id

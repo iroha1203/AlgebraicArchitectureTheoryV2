@@ -52,6 +52,12 @@ pub(super) fn run_record_from_handle(
     }
     if opts.candidate
         || opts.subject.is_some()
+        || opts.owned_by.is_some()
+        || opts.branch.is_some()
+        || opts.where_expr.is_some()
+        || opts.observing.is_some()
+        || !opts.branch_params.is_empty()
+        || !opts.entries.is_empty()
         || !opts.sets.is_empty()
         || !opts.aliases.is_empty()
         || !opts.completes.is_empty()
@@ -59,7 +65,7 @@ pub(super) fn run_record_from_handle(
     {
         return Err(IrError::usage(
             "conflicting_flags",
-            "`archsig record --on <handle>` cannot be combined with `--candidate`, `--subject`, `--set`, `--alias`, `--complete`, or `--remove`",
+            "`archsig record --on <handle>` cannot be combined with `--candidate`, `--subject`, `--owned-by`, `--branch`, `--where`, `--param`, `--observing`, `--entry`, `--set`, `--alias`, `--complete`, or `--remove`",
         ));
     }
 
@@ -347,6 +353,18 @@ fn build_actions_from_compose_assemble(
         by_origin: origin_id.to_owned(),
     }];
     let mut used_ids = std::collections::BTreeSet::new();
+    let mut rep_to_clean: BTreeMap<String, String> = BTreeMap::new();
+    for rep_id in assembled_subjects.keys() {
+        let base_ident = sanitize_lower_ident(rep_id);
+        let mut clean_id = base_ident.clone();
+        let mut suffix = 1usize;
+        while !used_ids.insert(clean_id.clone()) {
+            clean_id = format!("{base_ident}_{suffix}");
+            suffix += 1;
+        }
+        rep_to_clean.insert(rep_id.clone(), clean_id);
+    }
+
     for (rep_id, fields_wire) in assembled_subjects {
         let ty_qname = rep_types
             .get(rep_id)
@@ -377,7 +395,7 @@ fn build_actions_from_compose_assemble(
         let fobj = fields_wire.as_obj(&format!("assembled_subjects.{rep_id}"))?;
         let mut assigns = Vec::with_capacity(fobj.len());
         for (fname, fval) in fobj {
-            let ir_val = decode_wire_ir_value(fval)?;
+            let ir_val = remap_assembled_refs(decode_wire_ir_value(fval)?, &rep_to_clean);
             let dsl_val = format_ir_value_for_dsl(&ir_val)?;
             let value = parse_value_expr_str(&dsl_val)?;
             assigns.push(FieldAssign {
@@ -388,13 +406,7 @@ fn build_actions_from_compose_assemble(
                 span: sp,
             });
         }
-        let base_ident = sanitize_lower_ident(rep_id);
-        let mut clean_id = base_ident.clone();
-        let mut suffix = 1usize;
-        while !used_ids.insert(clean_id.clone()) {
-            clean_id = format!("{base_ident}_{suffix}");
-            suffix += 1;
-        }
+        let clean_id = rep_to_clean[rep_id].clone();
         actions.push(RecordAction::UpsertSubject {
             snapshot_id: snap_id.to_owned(),
             subject: SubjectDecl {
@@ -410,6 +422,58 @@ fn build_actions_from_compose_assemble(
         });
     }
     Ok(actions)
+}
+
+fn remap_assembled_refs(val: IrValue, rep_to_clean: &BTreeMap<String, String>) -> IrValue {
+    match val {
+        IrValue::SelfSubjectRef(t) => {
+            IrValue::SelfSubjectRef(rep_to_clean.get(&t).cloned().unwrap_or(t))
+        }
+        IrValue::SubjectRef { snapshot, subject } => {
+            if let Some(clean) = rep_to_clean.get(&subject) {
+                IrValue::SelfSubjectRef(clean.clone())
+            } else if let Some(clean) = rep_to_clean.get(&format!("{snapshot}::{subject}")) {
+                IrValue::SelfSubjectRef(clean.clone())
+            } else {
+                IrValue::SubjectRef { snapshot, subject }
+            }
+        }
+        IrValue::Some(inner) => IrValue::Some(Box::new(remap_assembled_refs(*inner, rep_to_clean))),
+        IrValue::Ctor { path, args } => IrValue::Ctor {
+            path,
+            args: args
+                .into_iter()
+                .map(|a| remap_assembled_refs(a, rep_to_clean))
+                .collect(),
+        },
+        IrValue::Tuple(xs) => IrValue::Tuple(
+            xs.into_iter()
+                .map(|x| remap_assembled_refs(x, rep_to_clean))
+                .collect(),
+        ),
+        IrValue::List(xs) => IrValue::List(
+            xs.into_iter()
+                .map(|x| remap_assembled_refs(x, rep_to_clean))
+                .collect(),
+        ),
+        IrValue::Set(xs) => IrValue::Set(
+            xs.into_iter()
+                .map(|x| remap_assembled_refs(x, rep_to_clean))
+                .collect(),
+        ),
+        IrValue::Map(entries) => IrValue::Map(
+            entries
+                .into_iter()
+                .map(|(k, v)| {
+                    (
+                        remap_assembled_refs(k, rep_to_clean),
+                        remap_assembled_refs(v, rep_to_clean),
+                    )
+                })
+                .collect(),
+        ),
+        other => other,
+    }
 }
 
 fn build_actions_from_overlay(

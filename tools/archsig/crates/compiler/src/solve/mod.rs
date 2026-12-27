@@ -503,7 +503,7 @@ fn compile_and_run_solve_inner(
             ev.certificates
                 .insert("minimal_realization_source".to_owned(), meta);
             if let Some(hid) = env.handle.as_deref() {
-                let _ = archsig_ir::save_evidence_opts(sd, hid, &ev, ctx.no_fsync);
+                archsig_ir::save_evidence_opts(sd, hid, &ev, ctx.no_fsync)?;
             }
         }
         return Ok((env, ev));

@@ -51,22 +51,29 @@ pub(crate) fn attach_assemble_part7_certs(
     Ok(())
 }
 
+fn resolved_type_is_finite_scalar(ir: &UnifiedIr, ty: &ResolvedType) -> bool {
+    match ty {
+        ResolvedType::Bool => true,
+        ResolvedType::Fp(p) => *p <= num_bigint::BigUint::from(256u32),
+        ResolvedType::Data(dq) => ir
+            .object_model
+            .data_types
+            .get(dq)
+            .is_some_and(|d| d.ctors.iter().all(|c| c.args.is_empty())),
+        ResolvedType::Option(inner) => resolved_type_is_finite_scalar(ir, inner),
+        ResolvedType::Z | ResolvedType::Q | ResolvedType::Text => false,
+        ResolvedType::Entity(_) | ResolvedType::Ref(_) | ResolvedType::Owned { .. } => true,
+        _ => false,
+    }
+}
+
 fn entity_carrier_is_finite(ir: &UnifiedIr, type_qname: &str) -> bool {
     let Some(ent) = ir.object_model.entities.get(type_qname) else {
         return false;
     };
-    ent.fields.iter().all(|f| match &f.ty {
-        ResolvedType::Bool | ResolvedType::Fp(_) | ResolvedType::Data(_) => true,
-        ResolvedType::Option(inner) => {
-            matches!(
-                inner.as_ref(),
-                ResolvedType::Bool | ResolvedType::Fp(_) | ResolvedType::Data(_)
-            )
-        }
-        ResolvedType::Z | ResolvedType::Q | ResolvedType::Text => false,
-        ResolvedType::Entity(_) | ResolvedType::Ref(_) | ResolvedType::Owned { .. } => true,
-        _ => false,
-    })
+    ent.fields
+        .iter()
+        .all(|f| resolved_type_is_finite_scalar(ir, &f.ty))
 }
 
 fn build_local_table_reconstruction_cert(
@@ -105,7 +112,7 @@ fn build_local_table_reconstruction_cert(
             (
                 "detail",
                 WireJson::Str(
-                    "finite-carrier local-table morphism enumeration is skipped fail-closed because assembled entities include infinite scalar carrier types (Z/Q/Text)"
+                    "finite-carrier local-table morphism enumeration is skipped fail-closed because assembled entities include infinite or non-nullary carrier types"
                         .to_owned(),
                 ),
             ),
@@ -120,10 +127,63 @@ fn build_local_table_reconstruction_cert(
         }
     }
 
-    // 各入力スナップショットを局所観測表断片（LocalTableFragment）として構成する
+    // Pass 1: 全スナップショットから各フィールドに出現する既知有限値ドメイン（enum / Fp / Option）を収集
+    let mut field_known_value_tags: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    let mut bool_fields: BTreeSet<String> = BTreeSet::new();
+    let mut required_ops: BTreeSet<String> = BTreeSet::new();
+
+    for sid in snapshots {
+        let Some(snap) = ctx.ir.object_model.snapshots.get(sid) else {
+            continue;
+        };
+        for (oid, subj) in &snap.subjects {
+            if !member_to_rep.contains_key(&(sid.as_str(), oid.as_str())) {
+                continue;
+            }
+            for (fname, fstate) in &subj.fields {
+                if let FieldState::Known { value, .. } = fstate {
+                    match value {
+                        archsig_ir::IrValue::Bool(_) => {
+                            bool_fields.insert(fname.clone());
+                        }
+                        archsig_ir::IrValue::SelfSubjectRef(target) => {
+                            if member_to_rep.contains_key(&(sid.as_str(), target.as_str())) {
+                                required_ops.insert(format!("ref:{fname}"));
+                            }
+                        }
+                        archsig_ir::IrValue::SubjectRef {
+                            snapshot: tsnap,
+                            subject: target,
+                        } => {
+                            if member_to_rep.contains_key(&(tsnap.as_str(), target.as_str())) {
+                                required_ops.insert(format!("ref:{fname}"));
+                            }
+                        }
+                        other => {
+                            let tag = finite_value_tag(other);
+                            field_known_value_tags
+                                .entry(fname.clone())
+                                .or_default()
+                                .insert(tag);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Pass 2: 各入力スナップショットを局所観測表断片（LocalTableFragment）として構成する
+    // 既知値を持つ主体には、そのフィールドの全出現値タグに対し一致を true・不一致を false として明示記録する
     let mut fragments: Vec<LocalTableFragment> = Vec::with_capacity(snapshots.len());
     let mut required_rels: BTreeSet<String> = BTreeSet::new();
-    let mut required_ops: BTreeSet<String> = BTreeSet::new();
+    for bf in &bool_fields {
+        required_rels.insert(format!("field:{bf}"));
+    }
+    for (fname, tags) in &field_known_value_tags {
+        for tag in tags {
+            required_rels.insert(format!("field:{fname}=={tag}"));
+        }
+    }
 
     for sid in snapshots {
         let Some(snap) = ctx.ir.object_model.snapshots.get(sid) else {
@@ -141,22 +201,16 @@ fn build_local_table_reconstruction_cert(
                 if let FieldState::Known { value, .. } = fstate {
                     match value {
                         archsig_ir::IrValue::Bool(b) => {
-                            let rname = format!("field:{fname}");
-                            required_rels.insert(rname.clone());
-                            rel_entries.insert((rname, rep.to_owned()), *b);
-                        }
-                        archsig_ir::IrValue::Ctor { path, args } if args.is_empty() => {
-                            let rname = format!("field:{fname}=={path}");
-                            required_rels.insert(rname.clone());
-                            rel_entries.insert((rname, rep.to_owned()), true);
+                            rel_entries.insert((format!("field:{fname}"), rep.to_owned()), *b);
                         }
                         archsig_ir::IrValue::SelfSubjectRef(target) => {
                             if let Some(&t_rep) =
                                 member_to_rep.get(&(sid.as_str(), target.as_str()))
                             {
-                                let oname = format!("ref:{fname}");
-                                required_ops.insert(oname.clone());
-                                op_entries.insert((oname, rep.to_owned()), t_rep.to_owned());
+                                op_entries.insert(
+                                    (format!("ref:{fname}"), rep.to_owned()),
+                                    t_rep.to_owned(),
+                                );
                             }
                         }
                         archsig_ir::IrValue::SubjectRef {
@@ -166,12 +220,23 @@ fn build_local_table_reconstruction_cert(
                             if let Some(&t_rep) =
                                 member_to_rep.get(&(tsnap.as_str(), target.as_str()))
                             {
-                                let oname = format!("ref:{fname}");
-                                required_ops.insert(oname.clone());
-                                op_entries.insert((oname, rep.to_owned()), t_rep.to_owned());
+                                op_entries.insert(
+                                    (format!("ref:{fname}"), rep.to_owned()),
+                                    t_rep.to_owned(),
+                                );
                             }
                         }
-                        _ => {}
+                        other => {
+                            let my_tag = finite_value_tag(other);
+                            if let Some(all_tags) = field_known_value_tags.get(fname) {
+                                for tag in all_tags {
+                                    rel_entries.insert(
+                                        (format!("field:{fname}=={tag}"), rep.to_owned()),
+                                        tag == &my_tag,
+                                    );
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -196,13 +261,17 @@ fn build_local_table_reconstruction_cert(
     })?;
 
     let max_enum = ctx.ir.limits.max_enum_points.min(4096);
-    let morph_json = if let Some(model) = &recon.model {
+    let morph_json = if recon.consistent
+        && recon.total_defined
+        && let Some(model) = &recon.model
+    {
         match run_shigure_guarded(ctx.ir, ctx.control, || {
             enumerate_finite_morphisms_and_isos(model, model, max_enum)
         })? {
             Ok(m) => m.to_json(&model.carrier, &model.carrier),
             Err(msg) => WireJson::obj([
                 ("applicable", WireJson::Bool(false)),
+                ("verified", WireJson::Bool(false)),
                 ("detail", WireJson::Str(msg)),
             ]),
         }
@@ -238,4 +307,15 @@ fn build_local_table_reconstruction_cert(
         ),
         ("endomorphisms_and_automorphisms", morph_json),
     ]))
+}
+
+fn finite_value_tag(val: &archsig_ir::IrValue) -> String {
+    match val {
+        archsig_ir::IrValue::Bool(b) => b.to_string(),
+        archsig_ir::IrValue::Fp { value, modulus } => format!("{value}mod{modulus}"),
+        archsig_ir::IrValue::Ctor { path, args } if args.is_empty() => path.clone(),
+        archsig_ir::IrValue::None => "None".to_owned(),
+        archsig_ir::IrValue::Some(inner) => format!("Some({})", finite_value_tag(inner)),
+        other => archsig_ir::encode_ir_value(other).canonical(),
+    }
 }

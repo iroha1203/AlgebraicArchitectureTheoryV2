@@ -155,7 +155,9 @@ pub(crate) fn finalize_system_cascade_outcome(
                     )
                 }
             };
-            if !fctx.eqs_q.is_empty()
+            if fctx.z_affine.is_none()
+                && !fctx.has_open_conditions
+                && !fctx.eqs_q.is_empty()
                 && fctx.eqs_q.iter().all(Poly::is_affine)
                 && let Err(e) = crate::solve::part7_groupoid::insert_reidentification_groupoid_cert(
                     &mut certs,
@@ -164,6 +166,7 @@ pub(crate) fn finalize_system_cascade_outcome(
                     dctx.var_order,
                     fctx.eqs_q,
                     &Rat::zero(),
+                    true,
                 )
             {
                 return crate::solve::ariadne_finalize::handle_diag_eval_error(
@@ -204,7 +207,9 @@ pub(crate) fn finalize_system_cascade_outcome(
                     ("verified", WireJson::Bool(true)),
                 ]),
             );
-            if let (Some(eqs_fp), Some(modulus)) = (fctx.eqs_fp, fctx.modulus)
+            if fctx.z_affine.is_none()
+                && !fctx.has_open_conditions
+                && let (Some(eqs_fp), Some(modulus)) = (fctx.eqs_fp, fctx.modulus)
                 && eqs_fp.iter().all(Poly::is_affine)
                 && let Ok(zero_fp) =
                     archsig_shigure::algebra::scalar::FpElem::try_zero(modulus.clone())
@@ -215,6 +220,7 @@ pub(crate) fn finalize_system_cascade_outcome(
                     dctx.var_order,
                     eqs_fp,
                     &zero_fp,
+                    true,
                 )
             {
                 return crate::solve::ariadne_finalize::handle_diag_eval_error(
@@ -240,39 +246,46 @@ pub(crate) fn finalize_system_cascade_outcome(
         }
         SystemCascadeOutcome::Inconsistent(empty) => {
             let mut certs = BTreeMap::new();
-            if !fctx.eqs_q.is_empty() && fctx.eqs_q.iter().all(Poly::is_affine) {
-                if let Err(e) = crate::solve::part7_groupoid::insert_reidentification_groupoid_cert(
-                    &mut certs,
-                    dctx.ctx,
-                    dctx.prob,
-                    dctx.var_order,
-                    fctx.eqs_q,
-                    &Rat::zero(),
-                ) {
+            if fctx.z_affine.is_none() && !fctx.has_open_conditions {
+                if !fctx.eqs_q.is_empty() && fctx.eqs_q.iter().all(Poly::is_affine) {
+                    if let Err(e) =
+                        crate::solve::part7_groupoid::insert_reidentification_groupoid_cert(
+                            &mut certs,
+                            dctx.ctx,
+                            dctx.prob,
+                            dctx.var_order,
+                            fctx.eqs_q,
+                            &Rat::zero(),
+                            false,
+                        )
+                    {
+                        return crate::solve::ariadne_finalize::handle_diag_eval_error(
+                            dctx,
+                            vec![BackendKind::ShigureSolve],
+                            e,
+                        );
+                    }
+                } else if let (Some(eqs_fp), Some(modulus)) = (fctx.eqs_fp, fctx.modulus)
+                    && eqs_fp.iter().all(Poly::is_affine)
+                    && let Ok(zero_fp) =
+                        archsig_shigure::algebra::scalar::FpElem::try_zero(modulus.clone())
+                    && let Err(e) =
+                        crate::solve::part7_groupoid::insert_reidentification_groupoid_cert(
+                            &mut certs,
+                            dctx.ctx,
+                            dctx.prob,
+                            dctx.var_order,
+                            eqs_fp,
+                            &zero_fp,
+                            false,
+                        )
+                {
                     return crate::solve::ariadne_finalize::handle_diag_eval_error(
                         dctx,
                         vec![BackendKind::ShigureSolve],
                         e,
                     );
                 }
-            } else if let (Some(eqs_fp), Some(modulus)) = (fctx.eqs_fp, fctx.modulus)
-                && eqs_fp.iter().all(Poly::is_affine)
-                && let Ok(zero_fp) =
-                    archsig_shigure::algebra::scalar::FpElem::try_zero(modulus.clone())
-                && let Err(e) = crate::solve::part7_groupoid::insert_reidentification_groupoid_cert(
-                    &mut certs,
-                    dctx.ctx,
-                    dctx.prob,
-                    dctx.var_order,
-                    eqs_fp,
-                    &zero_fp,
-                )
-            {
-                return crate::solve::ariadne_finalize::handle_diag_eval_error(
-                    dctx,
-                    vec![BackendKind::ShigureSolve],
-                    e,
-                );
             }
             let mut findings = Vec::new();
             let mut has_open = fctx.has_open_conditions;

@@ -125,6 +125,7 @@ pub(super) fn finish_dual_scope_classification<C: AriadneCoeff>(
             dctx.var_order,
             orig_eqs,
             zero,
+            false,
         ) {
             return handle_diag_eval_error(dctx, backends, e);
         }
@@ -268,6 +269,7 @@ pub(super) fn finish_dual_scope_classification<C: AriadneCoeff>(
         dctx.var_order,
         orig_eqs,
         zero,
+        true,
     ) {
         return handle_diag_eval_error(dctx, backends, e);
     }
@@ -380,6 +382,7 @@ pub(super) fn finish_plain_ariadne_solve<C: AriadneCoeff>(
         dctx.var_order,
         orig_eqs,
         zero,
+        !tree_res.root_inconsistent,
     ) {
         return handle_diag_eval_error(dctx, vec![BackendKind::ShigureSolve], e);
     }

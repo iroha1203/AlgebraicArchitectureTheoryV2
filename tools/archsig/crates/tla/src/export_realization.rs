@@ -73,6 +73,22 @@ pub(crate) fn run_tla_export_from_realization(
         mr.trace_id
     )];
 
+    if !req.param_bounds.is_empty() {
+        return Err(IrError::unsupported(
+            "unsupported_param",
+            "`tla export --on <minimal-realization-handle>` does not accept `--param` (realized linear operations are parameterless)",
+        ));
+    }
+    let mut used_bound_keys: BTreeSet<String> = BTreeSet::new();
+    for (k, b) in &req.bounds {
+        if b.min > b.max {
+            return Err(IrError::invalid(
+                "invalid_bound",
+                format!("invalid `--bound {k}={}..{}`: min > max", b.min, b.max),
+            ));
+        }
+    }
+
     for (row_idx, fname) in sort_rec.state_var_names.iter().enumerate() {
         let init_raw = sort_rec.input_matrix[row_idx][0].trim();
         let init_i64: i64 = init_raw.parse().map_err(|_| {
@@ -83,15 +99,17 @@ pub(crate) fn run_tla_export_from_realization(
                 ),
             )
         })?;
-        let bound = lookup_realization_bound(&req.bounds, &sort_rec.sort, fname).ok_or_else(|| {
-            IrError::invalid(
-                "missing_bound",
-                format!(
-                    "integer coordinate `{}.{fname}` (init={init_i64}) requires explicit `--bound {fname}=MIN..MAX`",
-                    sort_rec.sort
-                ),
-            )
-        })?;
+        let (matched_key, bound) = lookup_realization_bound_with_key(&req.bounds, &sort_rec.sort, fname)
+            .ok_or_else(|| {
+                IrError::invalid(
+                    "missing_bound",
+                    format!(
+                        "integer coordinate `{}.{fname}` (init={init_i64}) requires explicit `--bound {fname}=MIN..MAX`",
+                        sort_rec.sort
+                    ),
+                )
+            })?;
+        used_bound_keys.insert(matched_key);
         if init_i64 < bound.min || init_i64 > bound.max {
             return Err(IrError::invalid(
                 "initial_state_out_of_bound",
@@ -113,6 +131,17 @@ pub(crate) fn run_tla_export_from_realization(
             init_tla: init_i64.to_string(),
             bound: Some(bound),
         });
+    }
+    for k in req.bounds.keys() {
+        if !used_bound_keys.contains(k) {
+            return Err(IrError::invalid(
+                "unused_bound",
+                format!(
+                    "`--bound {k}=...` does not match any state coordinate of minimal realization sort `{}`",
+                    sort_rec.sort
+                ),
+            ));
+        }
     }
 
     let end_ops: Vec<_> = mr
@@ -179,10 +208,17 @@ pub(crate) fn run_tla_export_from_realization(
         });
     }
 
-    // `--law-module` が指定されている場合は当該モジュールの対象エンティティ不変条件もそのまま射影する
+    // `--law-module` が指定されている場合は実在性＋必須不変条件の完全射影可能性を fail-closed 検証する
     let mut used_views = BTreeSet::new();
     let mut opt_inv_names = Vec::new();
     let invariants = if !req.law_module.is_empty() {
+        let has_any_decl = law_module_exists_in_ir(ctx.ir, &req.law_module);
+        if !has_any_decl {
+            return Err(IrError::invalid(
+                "unknown_law_module",
+                format!("law module `{}` has no declarations in IR", req.law_module),
+            ));
+        }
         let entity_full = resolve_ir_entity_qname(ctx.ir, &sort_rec.sort)
             .unwrap_or_else(|| sort_rec.sort.clone());
         let mut req_invs: Vec<&IrInvariant> = Vec::new();
@@ -193,12 +229,18 @@ pub(crate) fn run_tla_export_from_realization(
             let targets_ent = inv.entity_params.len() == 1
                 && inv.scalar_params.is_empty()
                 && inv.entity_params[0].1.target_qname() == Some(entity_full.as_str());
-            if !targets_ent {
-                continue;
-            }
             if inv.role == InvariantRole::Required {
+                if !targets_ent {
+                    return Err(IrError::unsupported(
+                        "unsupported_invariant",
+                        format!(
+                            "required invariant `{}` in law module `{}` cannot be projected onto single-sort realization `{}` (must be single-entity, parameterless, and target `{}`)",
+                            inv.qname, req.law_module, sort_rec.sort, entity_full
+                        ),
+                    ));
+                }
                 req_invs.push(inv);
-            } else {
+            } else if targets_ent {
                 opt_inv_names.push(inv.qname.clone());
             }
         }
@@ -387,17 +429,53 @@ fn select_sort<'a>(
     }
 }
 
-fn lookup_realization_bound(
+fn lookup_realization_bound_with_key(
     bounds: &BTreeMap<String, IntBound>,
     sort: &str,
     field: &str,
-) -> Option<IntBound> {
+) -> Option<(String, IntBound)> {
     let short_sort = sort.rsplit('.').next().unwrap_or(sort);
-    bounds
-        .get(&format!("{sort}.{field}"))
-        .or_else(|| bounds.get(&format!("{short_sort}.{field}")))
-        .or_else(|| bounds.get(field))
-        .copied()
+    let k1 = format!("{sort}.{field}");
+    if let Some(&b) = bounds.get(&k1) {
+        return Some((k1, b));
+    }
+    let k2 = format!("{short_sort}.{field}");
+    if let Some(&b) = bounds.get(&k2) {
+        return Some((k2, b));
+    }
+    bounds.get(field).copied().map(|b| (field.to_owned(), b))
+}
+
+fn law_module_exists_in_ir(ir: &archsig_ir::UnifiedIr, law_module: &str) -> bool {
+    ir.operation_system
+        .operations
+        .values()
+        .any(|o| o.module == law_module)
+        || ir
+            .constraint_system
+            .invariants
+            .values()
+            .any(|i| i.module == law_module)
+        || ir
+            .visibility_cover
+            .views
+            .values()
+            .any(|v| v.module == law_module)
+        || ir
+            .change_model
+            .changes
+            .values()
+            .any(|c| c.module == law_module)
+        || ir
+            .visibility_cover
+            .exposes
+            .values()
+            .any(|e| e.module == law_module)
+        || ir
+            .correspondence_model
+            .correspondences
+            .values()
+            .any(|c| c.module == law_module)
 }
 
 fn sanitize_module_name(raw: &str) -> String {

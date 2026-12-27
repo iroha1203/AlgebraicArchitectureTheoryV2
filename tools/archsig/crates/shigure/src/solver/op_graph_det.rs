@@ -431,73 +431,83 @@ pub fn analyze_op_graph_determination(
     let mut extension_obstructions = Vec::new();
     let mut min_bridge_vertices_set = BTreeSet::new();
     let mut min_bridge_edges_set = BTreeSet::new();
+    let mut j_surjective = true;
+    let mut j_injective = true;
 
     for (gi, gc) in global_components.iter().enumerate() {
         let pre = &preimage[gi];
         if pre.is_empty() {
-            let rep = gc[0].clone();
-            min_added_vertices.push(rep.clone());
-            separation_deficits.push(SeparationDeficit {
-                global_component_idx: gi,
-                global_component: gc.clone(),
-                min_added_vertex: rep.clone(),
-                witness_note: format!(
-                    "component {{{}}} has no vertex in F; identity vs transposition on `{rep}` agree on all of F",
-                    gc.join(", ")
-                ),
-            });
+            j_surjective = false;
+            if !trivial_carrier {
+                let rep = gc[0].clone();
+                min_added_vertices.push(rep.clone());
+                separation_deficits.push(SeparationDeficit {
+                    global_component_idx: gi,
+                    global_component: gc.clone(),
+                    min_added_vertex: rep.clone(),
+                    witness_note: format!(
+                        "component {{{}}} has no vertex in F; identity vs transposition on `{rep}` agree on all of F",
+                        gc.join(", ")
+                    ),
+                });
+            }
         } else if pre.len() >= 2 {
-            let split_locals: Vec<Vec<String>> = pre
-                .iter()
-                .map(|&ai| induced_components[ai].clone())
-                .collect();
-            let (bvs, bes) = find_min_bridges_for_split_component(
-                gc,
-                &input.edges,
-                &input.observed_vertices,
-                &split_locals,
-            );
-            min_bridge_vertices_set.extend(bvs.iter().cloned());
-            min_bridge_edges_set.extend(bes.iter().cloned());
-            extension_obstructions.push(ExtensionObstruction {
-                global_component_idx: gi,
-                global_component: gc.clone(),
-                split_local_components: split_locals.clone(),
-                min_bridge_vertices: bvs,
-                min_bridge_edges: bes,
-                witness_note: format!(
-                    "local components {{{}}} and {{{}}} lie in the same global component {{{}}} but are disconnected in G[F]; assigning identity to the first and a swap to the second is locally consistent on G[F] yet cannot extend to G",
-                    split_locals[0].join(", "),
-                    split_locals[1].join(", "),
-                    gc.join(", ")
-                ),
-            });
+            j_injective = false;
+            if !trivial_carrier {
+                let split_locals: Vec<Vec<String>> = pre
+                    .iter()
+                    .map(|&ai| induced_components[ai].clone())
+                    .collect();
+                let (bvs, bes) = find_min_bridges_for_split_component(
+                    gc,
+                    &input.edges,
+                    &input.observed_vertices,
+                    &split_locals,
+                );
+                min_bridge_vertices_set.extend(bvs.iter().cloned());
+                min_bridge_edges_set.extend(bes.iter().cloned());
+                extension_obstructions.push(ExtensionObstruction {
+                    global_component_idx: gi,
+                    global_component: gc.clone(),
+                    split_local_components: split_locals.clone(),
+                    min_bridge_vertices: bvs,
+                    min_bridge_edges: bes,
+                    witness_note: format!(
+                        "local components {{{}}} and {{{}}} lie in the same global component {{{}}} but are disconnected in G[F]; assigning identity to the first and a swap to the second is locally consistent on G[F] yet cannot extend to G",
+                        split_locals[0].join(", "),
+                        split_locals[1].join(", "),
+                        gc.join(", ")
+                    ),
+                });
+            }
         }
     }
 
-    let j_surjective = separation_deficits.is_empty();
-    let j_injective = extension_obstructions.is_empty();
     let separation_holds = trivial_carrier || j_surjective;
     let extension_holds = trivial_carrier || j_injective;
     let finitely_determined = separation_holds && extension_holds;
 
-    // 独立検算: 最小追加頂点 + 最小橋渡し頂点を F へ追加した F' で j' が全単射になることを確認
-    let mut remediated_f = input.observed_vertices.clone();
-    remediated_f.extend(min_added_vertices.iter().cloned());
-    remediated_f.extend(min_bridge_vertices_set.iter().cloned());
-    let rem_verts: Vec<String> = remediated_f.iter().cloned().collect();
-    let rem_edges: Vec<OpGraphEdge> = input
-        .edges
-        .iter()
-        .filter(|e| remediated_f.contains(&e.from) && remediated_f.contains(&e.to))
-        .cloned()
-        .collect();
-    let (rem_comps, _) = compute_components(&rem_verts, &rem_edges);
-    let mut rem_hits: Vec<usize> = vec![0; global_components.len()];
-    for rc in &rem_comps {
-        rem_hits[global_map[&rc[0]]] += 1;
-    }
-    let remediation_verified = j_well_defined_verified && rem_hits.iter().all(|&cnt| cnt == 1);
+    // 独立検算: 非自明担体では最小追加頂点 + 最小橋渡し頂点を F へ追加した F' で j' が全単射になることを確認
+    let remediation_verified = if trivial_carrier {
+        j_well_defined_verified
+    } else {
+        let mut remediated_f = input.observed_vertices.clone();
+        remediated_f.extend(min_added_vertices.iter().cloned());
+        remediated_f.extend(min_bridge_vertices_set.iter().cloned());
+        let rem_verts: Vec<String> = remediated_f.iter().cloned().collect();
+        let rem_edges: Vec<OpGraphEdge> = input
+            .edges
+            .iter()
+            .filter(|e| remediated_f.contains(&e.from) && remediated_f.contains(&e.to))
+            .cloned()
+            .collect();
+        let (rem_comps, _) = compute_components(&rem_verts, &rem_edges);
+        let mut rem_hits: Vec<usize> = vec![0; global_components.len()];
+        for rc in &rem_comps {
+            rem_hits[global_map[&rc[0]]] += 1;
+        }
+        j_well_defined_verified && rem_hits.iter().all(|&cnt| cnt == 1)
+    };
 
     Ok(OpGraphDetResult {
         global_components,
