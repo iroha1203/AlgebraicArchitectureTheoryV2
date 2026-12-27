@@ -71,6 +71,7 @@ pub enum DomainFindingCode {
     AdaptiveTreeRefuted,
     TlaInvariantViolated,
     TlaDeadlockReached,
+    TlaLivenessViolated,
     TlaBoundExceeded,
     HandleCandidate,
     StoredHandle,
@@ -111,7 +112,7 @@ pub enum DomainFindingCode {
 
 impl DomainFindingCode {
     /// 全 102 種のドメイン・保守系 `Finding` コード一覧。
-    pub const ALL: [Self; 102] = [
+    pub const ALL: [Self; 103] = [
         Self::InvariantViolated,
         Self::PartialRefuted,
         Self::SafeSchemeCounterexampleWord,
@@ -178,6 +179,7 @@ impl DomainFindingCode {
         Self::AdaptiveTreeRefuted,
         Self::TlaInvariantViolated,
         Self::TlaDeadlockReached,
+        Self::TlaLivenessViolated,
         Self::TlaBoundExceeded,
         Self::HandleCandidate,
         Self::StoredHandle,
@@ -286,6 +288,7 @@ impl DomainFindingCode {
             Self::AdaptiveTreeRefuted => "adaptive_tree_refuted",
             Self::TlaInvariantViolated => "tla_invariant_violated",
             Self::TlaDeadlockReached => "tla_deadlock_reached",
+            Self::TlaLivenessViolated => "tla_liveness_violated",
             Self::TlaBoundExceeded => "tla_bound_exceeded",
             Self::HandleCandidate => "handle_candidate",
             Self::StoredHandle => "stored_handle",

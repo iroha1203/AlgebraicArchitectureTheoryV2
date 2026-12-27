@@ -1,0 +1,1375 @@
+//! ArchSig v0.6.1 Group F（AC12）TLA+（TLC）疎結合双方向連携の CLI 統合・回帰テスト。
+//!
+//! - F1: `match`/`let`/`rem`/`Option<T>` の純粋 Rust TLA+ 出力・反例還流・独立 `verify` 再検証、
+//!   および未対応構文（`Option<Q>` / `Option<Option<Z>>` / `forall`）の exit 69 fail-closed。
+//! - F2: 複数エンティティ（`Order` × `Inventory`）・同一エンティティ複数主体（`--subject w1 --subject w2`）
+//!   インターリービング出力、自己エイリアス回避、主体修飾 `--bound`、複数 `<subj>_ce` 還流と
+//!   `verify` / `plan-obs --test-cases --from-tla` 直結、未観測フィールドの exit 65 fail-closed。
+//! - F3/F4: DSL 非汚染の `--op`・`--state-constraint`・`--eventually`＋`--fairness` 射影、
+//!   全 5 区分（`bounded_pass`/`exact_finite_pass`・安全性反例・デッドロック・活性違反 lasso・`TypeOK` 超過）
+//!   の厳密分離、`trace_steps[]`（`archsig_operation` + `diff`）、`-H` タイムライン・超過変数表示、
+//!   および `next_actions[]` の `plan-obs --test-cases --from-tla` 実実行。
+//! - F5: 不足 `--bound`/`--param` 一括案内、`--from-mapping` 引き継ぎ・上書き、
+//!   およびトップレベル 16 コマンド不変条件。
+
+use crate::common::{TRes, TempWs};
+use archsig_ir::{EvidenceDoc, FindingCode, IrResult, NextAction, Verdict, WireJsonExt};
+
+fn cli(ws: &TempWs, args: &[&str]) -> (i32, String, String) {
+    let out = crate::common::cli(ws, args);
+    (i32::from(out.exit_code), out.stdout, out.stderr)
+}
+
+fn parse_env(stdout: &str) -> TRes<archsig_ir::ResponseEnvelope> {
+    let line = stdout.trim_end_matches('\n');
+    Ok(archsig_ir::ResponseEnvelope::from_json_bytes(
+        line.as_bytes(),
+    )?)
+}
+
+fn load_evidence(ws: &TempWs, handle: &str) -> IrResult<EvidenceDoc> {
+    archsig_ir::store::load_evidence(&ws.root.join(".archsig"), handle)
+}
+
+fn require_handle(env: &archsig_ir::ResponseEnvelope) -> String {
+    env.handle
+        .clone()
+        .expect("expected persistent handle on compute response")
+}
+
+// =========================================================================
+// F1: match / let / rem / Option<T> 写像・反例還流・fail-closed
+// =========================================================================
+
+#[test]
+fn group_f_f1_match_let_rem_option_export_ingest_and_verify() -> TRes {
+    let ws = TempWs::new("f1_expr_option")?;
+    let schema = r#"
+schema Billing version 1 {
+  data Tier "billing tier" {
+    Basic "basic";
+    Pro "pro";
+  }
+  entity Account "account" {
+    tier: Tier "tier";
+    credits: Z "credits";
+    bonus: Option<Z> "optional bonus";
+    flag: Option<Bool> "optional flag";
+    backup_tier: Option<Tier> "optional backup tier";
+  }
+}
+"#;
+    let law = r#"
+law BillingLaw using Billing {
+  view effective_bonus(a: Account): Z =
+    match a.bonus {
+      none => 0;
+      some(b) => let rem_val = rem(b, 5) in rem_val + 2;
+    };
+
+  view tier_cap(a: Account): Z =
+    match a.tier {
+      Billing.Tier.Basic => 10;
+      _ => 20;
+    };
+
+  operation add_bonus(a: Account, amt: Z) when amt >= 1 {
+    a.credits' = a.credits + amt;
+    a.bonus' = some(amt);
+    a.flag' = some(true);
+    a.backup_tier' = some(Billing.Tier.Pro);
+  }
+
+  operation clear_bonus(a: Account) {
+    a.bonus' = none;
+    a.flag' = none;
+    a.backup_tier' = none;
+  }
+
+  invariant required within_cap(a: Account) {
+    a.credits + effective_bonus(a) <= tier_cap(a)
+  }
+}
+"#;
+    let map = r#"
+archmap MBilling using Billing {
+  origin o1 observed via static_analysis @ "src/lib.rs:1-1";
+  snapshot s0 by o1 {
+    subject acc1: Account {
+      tier = Billing.Tier.Basic;
+      credits = 7;
+      bonus = none;
+      flag = some(false);
+      backup_tier = none;
+    }
+  }
+}
+"#;
+    ws.setup_ws(schema, law, map)?;
+    ws.write("src/lib.rs", "fn main() {}\n")?;
+
+    let (code, stdout, stderr) = cli(
+        &ws,
+        &[
+            "tla",
+            "export",
+            "--law-module",
+            "BillingLaw",
+            "--snapshot",
+            "s0",
+            "--subject",
+            "acc1",
+            "--bound",
+            "credits=0..20",
+            "--bound",
+            "bonus=0..10",
+            "--param",
+            "add_bonus.amt=1..5",
+            "--out",
+            "out_f1",
+            "--create-parents",
+        ],
+    );
+    assert_eq!(code, 0, "export failed: stderr={stderr}, stdout={stdout}");
+    let env = parse_env(&stdout)?;
+    assert_eq!(env.verdict, Verdict::Established);
+
+    let mapping_path = ws.root.join("out_f1/tla-mapping.json");
+    let mapping_text = std::fs::read_to_string(&mapping_path)?;
+    let mapping_json = archsig_ir::parse_wire_json(mapping_text.as_bytes())?;
+    let mobj = mapping_json.as_obj("mapping")?;
+    let module_name = mobj["module"].as_str("module")?;
+    let tla_text = std::fs::read_to_string(ws.root.join(format!("out_f1/{module_name}.tla")))?;
+
+    assert!(
+        tla_text.contains("CASE"),
+        "expected CASE in TLA:\n{tla_text}"
+    );
+    assert!(
+        tla_text.contains("OTHER"),
+        "expected OTHER fallback arm in TLA:\n{tla_text}"
+    );
+    assert!(
+        tla_text.contains("LET "),
+        "expected LET in TLA:\n{tla_text}"
+    );
+    assert!(tla_text.contains(" IN "), "expected IN in TLA:\n{tla_text}");
+    assert!(
+        tla_text.contains(" % "),
+        "expected Euclidean rem (%) in TLA:\n{tla_text}"
+    );
+    assert!(
+        tla_text.contains(r#"[tag |-> "None"]"#)
+            && tla_text.contains(r#"[tag |-> "Some", val |-> "#),
+        "expected Option<T> record encoding in TLA:\n{tla_text}"
+    );
+
+    // 変数名・アクション名・不変条件名を mapping から取得して TLC 反例ログを構築
+    let vars = mobj["variables"].as_arr("variables")?;
+    let mut var_by_field = std::collections::BTreeMap::new();
+    for v in vars {
+        let vo = v.as_obj("var")?;
+        var_by_field.insert(
+            vo["short_field"].as_str("sf")?.to_owned(),
+            vo["tla_var"].as_str("tv")?.to_owned(),
+        );
+    }
+    let invs = mobj["invariants"].as_arr("invariants")?;
+    let inv_tla = invs[0].as_obj("inv")?["tla_invariant"].as_str("tla_invariant")?;
+    let acts = mobj["actions"].as_arr("actions")?;
+    let add_act = acts
+        .iter()
+        .find_map(|a| {
+            let ao = a.as_obj("act").ok()?;
+            if ao["archsig_operation"]
+                .as_str("op")
+                .ok()?
+                .ends_with(".add_bonus")
+            {
+                Some(ao["tla_action"].as_str("ta").ok()?.to_owned())
+            } else {
+                None
+            }
+        })
+        .expect("missing add_bonus action");
+
+    let tlc_log = format!(
+        r#"TLC2 Version 2.18 of Day Month 20??
+Running breadth-first search Model-Checking with fp 1 and seed 1 with 1 worker
+Parsing file {module_name}.tla
+Semantic processing of module {module_name}
+Starting...
+Error: Invariant {inv_tla} is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ {v_tier} = "Basic"
+/\ {v_credits} = 7
+/\ {v_bonus} = [tag |-> "None"]
+/\ {v_flag} = [tag |-> "Some", val |-> FALSE]
+/\ {v_backup} = [tag |-> "None"]
+
+State 2: <{add_act} line 20, col 1 to line 26, col 1 of module {module_name}>
+/\ {v_tier} = "Basic"
+/\ {v_credits} = 10
+/\ {v_bonus} = [tag |-> "Some", val |-> 3]
+/\ {v_flag} = [tag |-> "Some", val |-> TRUE]
+/\ {v_backup} = [tag |-> "Some", val |-> "Pro"]
+
+5 states generated, 4 distinct states found, 0 states left on queue.
+The depth of the complete state graph search is 2.
+Finished in 00s at (2026-12-27 00:00:00)
+"#,
+        v_tier = var_by_field["tier"],
+        v_credits = var_by_field["credits"],
+        v_bonus = var_by_field["bonus"],
+        v_flag = var_by_field["flag"],
+        v_backup = var_by_field["backup_tier"],
+    );
+    ws.write("out_f1/tlc_ce.log", &tlc_log)?;
+
+    let (ic, istdout, istderr) = cli(
+        &ws,
+        &[
+            "tla",
+            "ingest",
+            "--mapping",
+            "out_f1/tla-mapping.json",
+            "--tlc-log",
+            "out_f1/tlc_ce.log",
+            "--snapshot",
+            "tla_ce_f1",
+        ],
+    );
+    assert_eq!(
+        ic, 1,
+        "ingest should return exit 1 (Refuted): stderr={istderr}, stdout={istdout}"
+    );
+    let ienv = parse_env(&istdout)?;
+    assert_eq!(ienv.verdict, Verdict::Refuted);
+
+    let map_after = std::fs::read_to_string(ws.root.join("maps/m.archmap"))?;
+    assert!(
+        map_after.contains("bonus = some(3)"),
+        "expected Option<Z> roundtrip in map:\n{map_after}"
+    );
+    assert!(
+        map_after.contains("flag = some(true)"),
+        "expected Option<Bool> roundtrip in map:\n{map_after}"
+    );
+    assert!(
+        map_after.contains("backup_tier = some(Billing.Tier.Pro)"),
+        "expected Option<Enum> roundtrip in map:\n{map_after}"
+    );
+
+    // 独立した通常 verify で元の Law による反証が再現されること
+    let (vc, vstdout, vstderr) = cli(&ws, &["verify", "--snapshot", "tla_ce_f1"]);
+    assert_eq!(
+        vc, 1,
+        "verify should independently refute tla_ce_f1: stderr={vstderr}, stdout={vstdout}"
+    );
+    let venv = parse_env(&vstdout)?;
+    assert_eq!(venv.verdict, Verdict::Refuted);
+    Ok(())
+}
+
+#[test]
+fn group_f_f1_unsupported_option_q_and_nested_option_fail_closed_69() -> TRes {
+    for (tag, field_ty, field_val) in [
+        ("f1_opt_q", "Option<Q>", "some(1/2)"),
+        ("f1_opt_nested", "Option<Option<Z>>", "some(some(1))"),
+    ] {
+        let ws = TempWs::new(tag)?;
+        let schema = format!(
+            r#"
+schema S version 1 {{
+  entity E "e" {{
+    x: Z "x";
+    bad: {field_ty} "unsupported";
+  }}
+}}
+"#
+        );
+        let law = r#"
+law L using S {
+  operation inc(e: E) { e.x' = e.x + 1; }
+  invariant required ok(e: E) { e.x >= 0 }
+}
+"#;
+        let map = format!(
+            r#"
+archmap M using S {{
+  origin o1 observed via static_analysis @ "src/lib.rs:1-1";
+  snapshot s0 by o1 {{
+    subject e1: E {{
+      x = 0;
+      bad = {field_val};
+    }}
+  }}
+}}
+"#
+        );
+        ws.setup_ws(&schema, law, &map)?;
+        let (code, _stdout, stderr) = cli(
+            &ws,
+            &[
+                "tla",
+                "export",
+                "--law-module",
+                "L",
+                "--snapshot",
+                "s0",
+                "--subject",
+                "e1",
+                "--bound",
+                "x=0..5",
+                "--out",
+                "out_bad",
+                "--create-parents",
+            ],
+        );
+        assert_eq!(
+            code, 69,
+            "{tag}: expected exit 69 (UnsupportedFragment), stderr={stderr}"
+        );
+    }
+    Ok(())
+}
+
+// =========================================================================
+// F2: 複数エンティティ・複数主体インターリービングと自己エイリアス回避
+// =========================================================================
+
+#[test]
+fn group_f_f2_multi_entity_order_inventory_roundtrip_and_plan_obs() -> TRes {
+    let ws = TempWs::new("f2_order_inventory")?;
+    let schema = r#"
+schema Shop version 1 {
+  entity Order "order" {
+    qty: Z "ordered quantity";
+    confirmed: Bool "confirmed";
+  }
+  entity Inventory "inventory" {
+    stock: Z "available stock";
+  }
+}
+"#;
+    let law = r#"
+law ShopLaw using Shop {
+  operation confirm(o: Order, inv: Inventory) when not o.confirmed {
+    o.confirmed' = true;
+    inv.stock' = inv.stock - o.qty;
+  }
+  invariant required stock_non_negative(o: Order, inv: Inventory) {
+    not o.confirmed or inv.stock >= 0
+  }
+}
+"#;
+    let map = r#"
+archmap MShop using Shop {
+  origin o1 observed via static_analysis @ "src/lib.rs:1-1";
+  snapshot s0 by o1 {
+    subject ord1: Order { qty = 5; confirmed = false; }
+    subject inv1: Inventory { stock = 3; }
+  }
+}
+"#;
+    ws.setup_ws(schema, law, map)?;
+    ws.write("src/lib.rs", "fn main() {}\n")?;
+
+    let (code, stdout, stderr) = cli(
+        &ws,
+        &[
+            "tla",
+            "export",
+            "--law-module",
+            "ShopLaw",
+            "--snapshot",
+            "s0",
+            "--subject",
+            "ord1",
+            "--subject",
+            "inv1",
+            "--bound",
+            "ord1.qty=0..10",
+            "--bound",
+            "inv1.stock=-5..10",
+            "--out",
+            "out_f2",
+            "--create-parents",
+        ],
+    );
+    assert_eq!(
+        code, 0,
+        "multi-entity export failed: stderr={stderr}, stdout={stdout}"
+    );
+    let mapping_text = std::fs::read_to_string(ws.root.join("out_f2/tla-mapping.json"))?;
+    let mapping_json = archsig_ir::parse_wire_json(mapping_text.as_bytes())?;
+    let mobj = mapping_json.as_obj("mapping")?;
+    let module_name = mobj["module"].as_str("module")?;
+    assert_eq!(mobj["subjects"].as_arr("subjects")?.len(), 2);
+
+    let mut var_by_slot = std::collections::BTreeMap::new();
+    for v in mobj["variables"].as_arr("variables")? {
+        let vo = v.as_obj("var")?;
+        let key = format!(
+            "{}.{}",
+            vo["subject"].as_str("s")?,
+            vo["short_field"].as_str("f")?
+        );
+        var_by_slot.insert(key, vo["tla_var"].as_str("tv")?.to_owned());
+    }
+    let inv_tla =
+        mobj["invariants"].as_arr("invs")?[0].as_obj("inv")?["tla_invariant"].as_str("tn")?;
+    let act_tla = mobj["actions"].as_arr("acts")?[0].as_obj("act")?["tla_action"].as_str("ta")?;
+
+    let tlc_log = format!(
+        r#"TLC2 Version 2.18 of Day Month 20??
+Running breadth-first search Model-Checking with fp 1 and seed 1 with 1 worker
+Parsing file {module_name}.tla
+Semantic processing of module {module_name}
+Starting...
+Error: Invariant {inv_tla} is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ {v_qty} = 5
+/\ {v_conf} = FALSE
+/\ {v_stock} = 3
+
+State 2: <{act_tla} line 18, col 1 to line 22, col 1 of module {module_name}>
+/\ {v_qty} = 5
+/\ {v_conf} = TRUE
+/\ {v_stock} = -2
+
+3 states generated, 2 distinct states found, 0 states left on queue.
+The depth of the complete state graph search is 2.
+Finished in 00s at (2026-12-27 00:00:00)
+"#,
+        v_qty = var_by_slot["ord1.qty"],
+        v_conf = var_by_slot["ord1.confirmed"],
+        v_stock = var_by_slot["inv1.stock"],
+    );
+    ws.write("out_f2/tlc_ce.log", &tlc_log)?;
+
+    let (ic, istdout, istderr) = cli(
+        &ws,
+        &[
+            "tla",
+            "ingest",
+            "--mapping",
+            "out_f2/tla-mapping.json",
+            "--tlc-log",
+            "out_f2/tlc_ce.log",
+            "--snapshot",
+            "tla_shop_ce",
+        ],
+    );
+    assert_eq!(
+        ic, 1,
+        "expected Refuted: stderr={istderr}, stdout={istdout}"
+    );
+    let ienv = parse_env(&istdout)?;
+    let handle = require_handle(&ienv);
+    let iev = load_evidence(&ws, &handle)?;
+    let cert = iev.certificates["tla_ingest"].as_obj("tla_ingest")?;
+    assert_eq!(cert["counterexample_subjects"].as_arr("ce_subs")?.len(), 2);
+
+    // 元の Law で独立 verify して反証が再現されること
+    let (vc, vstdout, vstderr) = cli(&ws, &["verify", "--snapshot", "tla_shop_ce"]);
+    assert_eq!(
+        vc, 1,
+        "verify should refute multi-entity CE: stderr={vstderr}, stdout={vstdout}"
+    );
+
+    // next_actions[] に含まれる plan-obs --test-cases --from-tla <handle> が実実行できること
+    let (pc, pstdout, pstderr) = cli(&ws, &["plan-obs", "--test-cases", "--from-tla", &handle]);
+    assert_eq!(
+        pc, 0,
+        "plan-obs --test-cases --from-tla on multi-entity handle failed: stderr={pstderr}, stdout={pstdout}"
+    );
+    let penv = parse_env(&pstdout)?;
+    assert_eq!(penv.verdict, Verdict::Established);
+    Ok(())
+}
+
+#[test]
+fn group_f_f2_same_entity_multi_subject_avoids_self_alias_and_missing_field_fails_65() -> TRes {
+    let ws = TempWs::new("f2_wallets")?;
+    let schema = r#"
+schema Bank version 1 {
+  entity Wallet "wallet" {
+    bal: Z "balance";
+  }
+}
+"#;
+    let law = r#"
+law BankLaw using Bank {
+  operation transfer(src: Wallet, dst: Wallet, amt: Z) when src.bal >= amt {
+    src.bal' = src.bal - amt;
+    dst.bal' = dst.bal + amt;
+  }
+  invariant required non_neg(w: Wallet) { w.bal >= 0 }
+}
+"#;
+    let map = r#"
+archmap MBank using Bank {
+  origin o1 observed via static_analysis @ "src/lib.rs:1-1";
+  snapshot s0 by o1 {
+    subject w1: Wallet { bal = 5; }
+    subject w2: Wallet { bal = 2; }
+  }
+  snapshot s_miss by o1 {
+    subject w1: Wallet { bal = 5; }
+    subject w2: Wallet { bal = missing; }
+  }
+}
+"#;
+    ws.setup_ws(schema, law, map)?;
+    ws.write("src/lib.rs", "fn main() {}\n")?;
+
+    let (code, stdout, stderr) = cli(
+        &ws,
+        &[
+            "tla",
+            "export",
+            "--law-module",
+            "BankLaw",
+            "--snapshot",
+            "s0",
+            "--subject",
+            "w1",
+            "--subject",
+            "w2",
+            "--bound",
+            "w1.bal=0..10",
+            "--bound",
+            "w2.bal=0..10",
+            "--param",
+            "transfer.amt=1..2",
+            "--out",
+            "out_wallets",
+            "--create-parents",
+        ],
+    );
+    assert_eq!(
+        code, 0,
+        "multi-subject export failed: stderr={stderr}, stdout={stdout}"
+    );
+    let mapping_text = std::fs::read_to_string(ws.root.join("out_wallets/tla-mapping.json"))?;
+    let mobj = archsig_ir::parse_wire_json(mapping_text.as_bytes())?;
+    let acts = mobj.as_obj("m")?["actions"].as_arr("actions")?;
+    // (w1, w2) と (w2, w1) の 2 アクションのみ（自己エイリアス (w1, w1) / (w2, w2) は除外される）
+    assert_eq!(
+        acts.len(),
+        2,
+        "expected 2 non-aliasing transfer actions, got {acts:?}"
+    );
+
+    // 未観測フィールドを含む s_miss は exit 65 で fail-closed
+    let (mc, _mstdout, mstderr) = cli(
+        &ws,
+        &[
+            "tla",
+            "export",
+            "--law-module",
+            "BankLaw",
+            "--snapshot",
+            "s_miss",
+            "--subject",
+            "w1",
+            "--subject",
+            "w2",
+            "--bound",
+            "w1.bal=0..10",
+            "--bound",
+            "w2.bal=0..10",
+            "--param",
+            "transfer.amt=1..2",
+            "--out",
+            "out_wallets_miss",
+            "--create-parents",
+        ],
+    );
+    assert_eq!(
+        mc, 65,
+        "expected exit 65 on unobserved field: stderr={mstderr}"
+    );
+    Ok(())
+}
+
+// =========================================================================
+// F3/F4: --op / --state-constraint / --eventually / --fairness & 全 5 区分還流
+// =========================================================================
+
+#[test]
+fn group_f_f3_f4_projection_flags_and_all_five_tlc_outcomes() -> TRes {
+    let ws = TempWs::new("f3_f4_five_outcomes")?;
+    let schema = r#"
+schema Job version 1 {
+  entity Worker "worker" {
+    ticks: Z "tick counter";
+    done: Bool "completed";
+  }
+}
+"#;
+    let law = r#"
+law JobLaw using Job {
+  view in_window(w: Worker): Bool = w.ticks <= 5;
+  view reached_done(w: Worker): Bool = w.done;
+  view tick_num(w: Worker): Z = w.ticks;
+
+  operation advance(w: Worker) when not w.done {
+    w.ticks' = w.ticks + 1;
+  }
+  operation finish(w: Worker) when not w.done and w.ticks >= 2 {
+    w.done' = true;
+  }
+  invariant required ticks_within_limit(w: Worker) {
+    w.ticks <= 3
+  }
+  change reset_ticks(w: Worker, nt: Z) {
+    allow w.ticks = nt cost 1;
+  }
+}
+"#;
+    let map = r#"
+archmap MJob using Job {
+  origin o1 observed via static_analysis @ "src/lib.rs:1-1";
+  snapshot s0 by o1 {
+    subject w1: Worker { ticks = 0; done = false; }
+  }
+}
+"#;
+    ws.setup_ws(schema, law, map)?;
+    ws.write("src/lib.rs", "fn main() {}\n")?;
+
+    // 負例: --fairness 単独（--eventually なし）は exit 64
+    let (fc, _, fstderr) = cli(
+        &ws,
+        &[
+            "tla",
+            "export",
+            "--law-module",
+            "JobLaw",
+            "--snapshot",
+            "s0",
+            "--subject",
+            "w1",
+            "--bound",
+            "ticks=0..5",
+            "--fairness",
+            "weak",
+            "--out",
+            "out_bad_fair",
+            "--create-parents",
+        ],
+    );
+    assert_eq!(
+        fc, 64,
+        "expected exit 64 for --fairness without --eventually: {fstderr}"
+    );
+
+    // 負例: 非 Bool view を --eventually に渡すと exit 65
+    let (nb_c, _, nb_err) = cli(
+        &ws,
+        &[
+            "tla",
+            "export",
+            "--law-module",
+            "JobLaw",
+            "--snapshot",
+            "s0",
+            "--subject",
+            "w1",
+            "--bound",
+            "ticks=0..5",
+            "--eventually",
+            "tick_num",
+            "--out",
+            "out_bad_ev",
+            "--create-parents",
+        ],
+    );
+    assert_eq!(
+        nb_c, 69,
+        "expected exit 69 for non-Bool --eventually view: {nb_err}"
+    );
+
+    // 1. --op + --state-constraint + --eventually + --fairness strong エクスポート
+    let (ec, estdout, estderr) = cli(
+        &ws,
+        &[
+            "tla",
+            "export",
+            "--law-module",
+            "JobLaw",
+            "--snapshot",
+            "s0",
+            "--subject",
+            "w1",
+            "--bound",
+            "ticks=0..3",
+            "--op",
+            "advance",
+            "--state-constraint",
+            "in_window",
+            "--eventually",
+            "reached_done",
+            "--fairness",
+            "strong",
+            "--out",
+            "out_proj",
+            "--create-parents",
+        ],
+    );
+    assert_eq!(
+        ec, 0,
+        "projected export failed: stderr={estderr}, stdout={estdout}"
+    );
+    let mapping_text = std::fs::read_to_string(ws.root.join("out_proj/tla-mapping.json"))?;
+    let mobj = archsig_ir::parse_wire_json(mapping_text.as_bytes())?;
+    let mo = mobj.as_obj("m")?;
+    let module_name = mo["module"].as_str("module")?;
+    let tla_text = std::fs::read_to_string(ws.root.join(format!("out_proj/{module_name}.tla")))?;
+    let cfg_text = std::fs::read_to_string(ws.root.join(format!("out_proj/{module_name}.cfg")))?;
+
+    assert!(
+        tla_text.contains("SF_vars(Next)"),
+        "expected SF_vars(Next):\n{tla_text}"
+    );
+    assert!(
+        tla_text.contains("StateConstraint_"),
+        "expected StateConstraint_:\n{tla_text}"
+    );
+    assert!(
+        tla_text.contains("Prop_") && tla_text.contains("<>("),
+        "expected Prop_ == <>(...):\n{tla_text}"
+    );
+    assert!(
+        cfg_text.contains("SPECIFICATION Spec"),
+        "expected SPECIFICATION Spec:\n{cfg_text}"
+    );
+    assert!(
+        cfg_text.contains("CONSTRAINT StateConstraint_"),
+        "expected CONSTRAINT:\n{cfg_text}"
+    );
+    assert!(
+        cfg_text.contains("PROPERTY Prop_"),
+        "expected PROPERTY:\n{cfg_text}"
+    );
+    assert!(
+        !cfg_text.contains("INIT Init"),
+        "SPECIFICATION mode must not emit INIT:\n{cfg_text}"
+    );
+    assert_eq!(
+        mo["actions"].as_arr("actions")?.len(),
+        1,
+        "--op advance must filter to 1 action"
+    );
+
+    let mut var_by_field = std::collections::BTreeMap::new();
+    for v in mo["variables"].as_arr("variables")? {
+        let vo = v.as_obj("v")?;
+        var_by_field.insert(
+            vo["short_field"].as_str("sf")?.to_owned(),
+            vo["tla_var"].as_str("tv")?.to_owned(),
+        );
+    }
+    let inv_tla =
+        mo["invariants"].as_arr("invs")?[0].as_obj("inv")?["tla_invariant"].as_str("tn")?;
+    let prop_tla =
+        mo["properties"].as_arr("props")?[0].as_obj("prop")?["tla_property"].as_str("pn")?;
+    let act_tla = mo["actions"].as_arr("acts")?[0].as_obj("act")?["tla_action"].as_str("ta")?;
+    let v_step = &var_by_field["ticks"];
+    let v_done = &var_by_field["done"];
+
+    // 区分 (A): bounded_pass
+    let log_pass = format!(
+        r#"TLC2 Version 2.18 of Day Month 20??
+Parsing file {module_name}.tla
+Semantic processing of module {module_name}
+Model checking completed. No error has been found.
+4 states generated, 4 distinct states found, 0 states left on queue.
+The depth of the complete state graph search is 4.
+Finished in 00s at (2026-12-27 00:00:00)
+"#
+    );
+    ws.write("out_proj/pass.log", &log_pass)?;
+    let (c_pass, out_pass, err_pass) = cli(
+        &ws,
+        &[
+            "tla",
+            "ingest",
+            "--mapping",
+            "out_proj/tla-mapping.json",
+            "--tlc-log",
+            "out_proj/pass.log",
+            "--snapshot",
+            "snap_pass",
+        ],
+    );
+    assert_eq!(c_pass, 0, "bounded_pass ingest failed: {err_pass}");
+    let env_pass = parse_env(&out_pass)?;
+    assert_eq!(env_pass.verdict, Verdict::Established);
+    assert!(env_pass.proof_scope.as_ref().unwrap().bounded);
+
+    // 区分 (B): safety counterexample_found + trace_steps[] diff + -H Timeline
+    let log_safety = format!(
+        r#"TLC2 Version 2.18 of Day Month 20??
+Parsing file {module_name}.tla
+Semantic processing of module {module_name}
+Error: Invariant {inv_tla} is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ {v_step} = 0
+/\ {v_done} = FALSE
+
+State 2: <{act_tla} line 18, col 1 to line 22, col 1 of module {module_name}>
+/\ {v_step} = 4
+/\ {v_done} = FALSE
+
+5 states generated, 5 distinct states found, 0 states left on queue.
+The depth of the complete state graph search is 2.
+Finished in 00s at (2026-12-27 00:00:00)
+"#
+    );
+    ws.write("out_proj/safety.log", &log_safety)?;
+    let (c_safe, out_safe, err_safe) = cli(
+        &ws,
+        &[
+            "tla",
+            "ingest",
+            "--mapping",
+            "out_proj/tla-mapping.json",
+            "--tlc-log",
+            "out_proj/safety.log",
+            "--snapshot",
+            "snap_safety",
+        ],
+    );
+    assert_eq!(c_safe, 1, "safety CE should exit 1: {err_safe}");
+    let env_safe = parse_env(&out_safe)?;
+    assert_eq!(env_safe.verdict, Verdict::Refuted);
+    let safe_h = require_handle(&env_safe);
+    let safe_ev = load_evidence(&ws, &safe_h)?;
+    let safe_cert = safe_ev.certificates["tla_ingest"].as_obj("cert")?;
+    let steps = safe_cert["trace_steps"].as_arr("trace_steps")?;
+    assert_eq!(steps.len(), 2);
+    let st2 = steps[1].as_obj("st2")?;
+    assert_eq!(st2["archsig_operation"].as_str("op")?, "JobLaw.advance");
+    let diff2 = st2["diff"].as_obj("diff")?;
+    assert_eq!(diff2["w1.ticks"].as_obj("d")?["from"].as_str("f")?, "0");
+    assert_eq!(diff2["w1.ticks"].as_obj("d")?["to"].as_str("t")?, "4");
+    assert!(
+        env_safe
+            .next_actions
+            .iter()
+            .any(|a| matches!(a, NextAction::RunCommand { command, .. } if command.contains("plan-obs --test-cases --from-tla")))
+    );
+    assert!(
+        env_safe
+            .next_actions
+            .iter()
+            .any(|a| matches!(a, NextAction::RunCommand { command, .. } if command.contains("archsig solve --snapshot snap_safety --change reset_ticks")))
+    );
+
+    // 区分 (C): deadlock_found
+    let log_deadlock = format!(
+        r#"TLC2 Version 2.18 of Day Month 20??
+Parsing file {module_name}.tla
+Semantic processing of module {module_name}
+Error: Deadlock reached.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ {v_step} = 0
+/\ {v_done} = FALSE
+
+State 2: <{act_tla} line 18, col 1 to line 22, col 1 of module {module_name}>
+/\ {v_step} = 1
+/\ {v_done} = TRUE
+
+3 states generated, 3 distinct states found, 0 states left on queue.
+The depth of the complete state graph search is 2.
+Finished in 00s at (2026-12-27 00:00:00)
+"#
+    );
+    ws.write("out_proj/deadlock.log", &log_deadlock)?;
+    let (c_dl, out_dl, err_dl) = cli(
+        &ws,
+        &[
+            "tla",
+            "ingest",
+            "--mapping",
+            "out_proj/tla-mapping.json",
+            "--tlc-log",
+            "out_proj/deadlock.log",
+            "--snapshot",
+            "snap_deadlock",
+        ],
+    );
+    assert_eq!(c_dl, 1, "deadlock should exit 1: {err_dl}");
+    let env_dl = parse_env(&out_dl)?;
+    assert_eq!(
+        env_dl.findings[0].code,
+        FindingCode::Domain(archsig_ir::DomainFindingCode::TlaDeadlockReached)
+    );
+
+    // 区分 (D): liveness_violated (lasso Back to state 2) + -H Timeline + plan-obs --from-tla
+    let log_live = format!(
+        r#"TLC2 Version 2.18 of Day Month 20??
+Parsing file {module_name}.tla
+Semantic processing of module {module_name}
+Error: Temporal properties were violated.
+Error: Property {prop_tla} is violated.
+Error: The following behavior constitutes a counter-example:
+State 1: <Initial predicate>
+/\ {v_step} = 0
+/\ {v_done} = FALSE
+
+State 2: <{act_tla} line 18, col 1 to line 22, col 1 of module {module_name}>
+/\ {v_step} = 1
+/\ {v_done} = FALSE
+
+Back to state 2: <{act_tla} line 18, col 1 to line 22, col 1 of module {module_name}>
+6 states generated, 4 distinct states found, 0 states left on queue.
+The depth of the complete state graph search is 3.
+Finished in 00s at (2026-12-27 00:00:00)
+"#
+    );
+    ws.write("out_proj/liveness.log", &log_live)?;
+    let (c_live_h, out_live_h, err_live_h) = cli(
+        &ws,
+        &[
+            "-H",
+            "tla",
+            "ingest",
+            "--mapping",
+            "out_proj/tla-mapping.json",
+            "--tlc-log",
+            "out_proj/liveness.log",
+            "--snapshot",
+            "snap_live_h",
+        ],
+    );
+    assert_eq!(c_live_h, 1, "liveness -H should exit 1: {err_live_h}");
+    assert!(
+        out_live_h.contains("Timeline (2 step(s))"),
+        "expected -H Timeline output:\n{out_live_h}"
+    );
+    assert!(
+        out_live_h.contains("lasso loop back to State 2"),
+        "expected lasso loop marker in -H output:\n{out_live_h}"
+    );
+    assert!(
+        out_live_h.contains("w1.ticks: 0 -> 1"),
+        "expected step diff in -H Timeline:\n{out_live_h}"
+    );
+
+    let (c_live, out_live, err_live) = cli(
+        &ws,
+        &[
+            "tla",
+            "ingest",
+            "--mapping",
+            "out_proj/tla-mapping.json",
+            "--tlc-log",
+            "out_proj/liveness.log",
+            "--snapshot",
+            "snap_live",
+        ],
+    );
+    assert_eq!(c_live, 1, "liveness JSON should exit 1: {err_live}");
+    let env_live = parse_env(&out_live)?;
+    assert_eq!(
+        env_live.findings[0].code,
+        FindingCode::Domain(archsig_ir::DomainFindingCode::TlaLivenessViolated)
+    );
+    let live_h = require_handle(&env_live);
+    let live_ev = load_evidence(&ws, &live_h)?;
+    let live_cert = live_ev.certificates["tla_ingest"].as_obj("cert")?;
+    assert_eq!(
+        live_cert["correspondence_kind"].as_str("ck")?,
+        "liveness_counterexample"
+    );
+    assert_eq!(live_cert["tlc_verdict"].as_str("tv")?, "liveness_violated");
+    assert_eq!(
+        live_cert["violated_view"].as_str("vv")?,
+        "JobLaw.reached_done"
+    );
+    assert_eq!(live_cert["lasso_loop_start"].as_u64("ls")?, 2);
+
+    // 活性反例ハンドルから plan-obs --test-cases --from-tla が通常 Evaluator 検証つきで生成できること
+    let (pl_c, pl_out, pl_err) = cli(&ws, &["plan-obs", "--test-cases", "--from-tla", &live_h]);
+    assert_eq!(
+        pl_c, 0,
+        "plan-obs --test-cases --from-tla on liveness handle failed: stderr={pl_err}, stdout={pl_out}"
+    );
+    let pl_env = parse_env(&pl_out)?;
+    assert_eq!(pl_env.verdict, Verdict::Established);
+
+    // 区分 (E): bound_exceeded (TypeOK 超過) -> exit 2, exceeded_variables[], widened export コマンド
+    let log_bound = format!(
+        r#"TLC2 Version 2.18 of Day Month 20??
+Parsing file {module_name}.tla
+Semantic processing of module {module_name}
+Error: Invariant TypeOK is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ {v_step} = 0
+/\ {v_done} = FALSE
+
+State 2: <{act_tla} line 18, col 1 to line 22, col 1 of module {module_name}>
+/\ {v_step} = 4
+/\ {v_done} = FALSE
+
+4 states generated, 4 distinct states found, 0 states left on queue.
+The depth of the complete state graph search is 2.
+Finished in 00s at (2026-12-27 00:00:00)
+"#
+    );
+    ws.write("out_proj/bound.log", &log_bound)?;
+    let (c_bnd_h, out_bnd_h, err_bnd_h) = cli(
+        &ws,
+        &[
+            "-H",
+            "tla",
+            "ingest",
+            "--mapping",
+            "out_proj/tla-mapping.json",
+            "--tlc-log",
+            "out_proj/bound.log",
+            "--snapshot",
+            "snap_bound_h",
+        ],
+    );
+    assert_eq!(c_bnd_h, 2, "bound_exceeded -H should exit 2: {err_bnd_h}");
+    assert!(
+        out_bnd_h.contains("Exceeded bounds (1):"),
+        "expected Exceeded bounds section in -H:\n{out_bnd_h}"
+    );
+
+    let (c_bnd, out_bnd, err_bnd) = cli(
+        &ws,
+        &[
+            "tla",
+            "ingest",
+            "--mapping",
+            "out_proj/tla-mapping.json",
+            "--tlc-log",
+            "out_proj/bound.log",
+            "--snapshot",
+            "snap_bound",
+        ],
+    );
+    assert_eq!(c_bnd, 2, "bound_exceeded JSON should exit 2: {err_bnd}");
+    let env_bnd = parse_env(&out_bnd)?;
+    assert_eq!(env_bnd.verdict, Verdict::Undetermined);
+    let bnd_ev = load_evidence(&ws, &require_handle(&env_bnd))?;
+    let bnd_cert = bnd_ev.certificates["tla_ingest"].as_obj("cert")?;
+    let ex_vars = bnd_cert["exceeded_variables"].as_arr("ex")?;
+    assert_eq!(ex_vars.len(), 1);
+    assert_eq!(
+        ex_vars[0].as_obj("e0")?["short_field"].as_str("sf")?,
+        "ticks"
+    );
+    assert_eq!(
+        ex_vars[0].as_obj("e0")?["observed_value"].as_str("ov")?,
+        "4"
+    );
+    let widened_cmd = env_bnd
+        .next_actions
+        .iter()
+        .find_map(|a| match a {
+            NextAction::RunTla { command, .. } => Some(command.as_str()),
+            _ => None,
+        })
+        .expect("missing widened RunTla command");
+    assert!(
+        widened_cmd.contains("--bound ticks=0..9"),
+        "widened bound missing: {widened_cmd}"
+    );
+    assert!(
+        widened_cmd.contains("--op advance"),
+        "preserved --op missing: {widened_cmd}"
+    );
+    assert!(
+        widened_cmd.contains("--state-constraint JobLaw.in_window"),
+        "preserved --state-constraint missing: {widened_cmd}"
+    );
+    assert!(
+        widened_cmd.contains("--eventually JobLaw.reached_done"),
+        "preserved --eventually missing: {widened_cmd}"
+    );
+    assert!(
+        widened_cmd.contains("--fairness strong"),
+        "preserved --fairness missing: {widened_cmd}"
+    );
+
+    // 負例: properties 未宣言の mapping に対して liveness ログを ingest すると exit 65 で fail-closed
+    let (ec_safe_only, _, err_so) = cli(
+        &ws,
+        &[
+            "tla",
+            "export",
+            "--law-module",
+            "JobLaw",
+            "--snapshot",
+            "s0",
+            "--subject",
+            "w1",
+            "--bound",
+            "ticks=0..3",
+            "--out",
+            "out_safety_only",
+            "--create-parents",
+        ],
+    );
+    assert_eq!(ec_safe_only, 0, "safety-only export failed: {err_so}");
+    let so_map = archsig_ir::parse_wire_json(&std::fs::read(
+        ws.root.join("out_safety_only/tla-mapping.json"),
+    )?)?;
+    let so_mod = so_map.as_obj("m")?["module"].as_str("module")?;
+    let bad_live_log = log_live.replace(module_name, so_mod);
+    ws.write("out_safety_only/bad_live.log", &bad_live_log)?;
+    let (bad_c, _, bad_err) = cli(
+        &ws,
+        &[
+            "tla",
+            "ingest",
+            "--mapping",
+            "out_safety_only/tla-mapping.json",
+            "--tlc-log",
+            "out_safety_only/bad_live.log",
+            "--snapshot",
+            "snap_bad_live",
+        ],
+    );
+    assert_eq!(
+        bad_c, 65,
+        "liveness log against safety-only mapping must fail closed with exit 65: {bad_err}"
+    );
+
+    // exact_finite_domain (Bool のみ -> bounded=false) も厳密分離されること
+    let ws_exact = TempWs::new("f3_exact_finite")?;
+    let ex_schema = r#"
+schema Toggle version 1 {
+  entity Switch "switch" { on: Bool "is on"; }
+}
+"#;
+    let ex_law = r#"
+law ToggleLaw using Toggle {
+  operation flip(s: Switch) { s.on' = not s.on; }
+  invariant required always_bool(s: Switch) { s.on or not s.on }
+}
+"#;
+    let ex_map = r#"
+archmap MToggle using Toggle {
+  origin o1 observed via static_analysis @ "src/lib.rs:1-1";
+  snapshot s0 by o1 { subject sw: Switch { on = false; } }
+}
+"#;
+    ws_exact.setup_ws(ex_schema, ex_law, ex_map)?;
+    ws_exact.write("src/lib.rs", "fn main() {}\n")?;
+    let (exc, _, exerr) = cli(
+        &ws_exact,
+        &[
+            "tla",
+            "export",
+            "--law-module",
+            "ToggleLaw",
+            "--snapshot",
+            "s0",
+            "--subject",
+            "sw",
+            "--out",
+            "out_ex",
+            "--create-parents",
+        ],
+    );
+    assert_eq!(exc, 0, "exact finite export failed: {exerr}");
+    let ex_m = archsig_ir::parse_wire_json(&std::fs::read(
+        ws_exact.root.join("out_ex/tla-mapping.json"),
+    )?)?;
+    let ex_mod = ex_m.as_obj("m")?["module"].as_str("module")?;
+    assert_eq!(
+        ex_m.as_obj("m")?["correspondence_kind"].as_str("ck")?,
+        "exact_finite_domain"
+    );
+    ws_exact.write(
+        "out_ex/exact_pass.log",
+        &format!(
+            "TLC2 Version 2.18 of Day Month 20??\nParsing file {ex_mod}.tla\nSemantic processing of module {ex_mod}\nModel checking completed. No error has been found.\n2 states generated, 2 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 2.\n"
+        ),
+    )?;
+    let (ex_ic, ex_out, ex_ierr) = cli(
+        &ws_exact,
+        &[
+            "tla",
+            "ingest",
+            "--mapping",
+            "out_ex/tla-mapping.json",
+            "--tlc-log",
+            "out_ex/exact_pass.log",
+            "--snapshot",
+            "snap_exact",
+        ],
+    );
+    assert_eq!(ex_ic, 0, "exact pass ingest failed: {ex_ierr}");
+    let ex_env = parse_env(&ex_out)?;
+    assert_eq!(ex_env.verdict, Verdict::Established);
+    assert!(!ex_env.proof_scope.as_ref().unwrap().bounded);
+    Ok(())
+}
+
+// =========================================================================
+// F5: 不足 --bound/--param 一括案内・--from-mapping 引き継ぎ・16 コマンド不変条件
+// =========================================================================
+
+#[test]
+fn group_f_f5_batch_missing_bounds_from_mapping_and_16_commands() -> TRes {
+    let ws = TempWs::new("f5_ux_from_mapping")?;
+    let schema = r#"
+schema Quota version 1 {
+  entity Bucket "bucket" {
+    used: Z "used tokens";
+    limit: Z "limit tokens";
+  }
+}
+"#;
+    let law = r#"
+law QuotaLaw using Quota {
+  view valid_state(b: Bucket): Bool = b.used >= 0;
+  operation consume(b: Bucket, delta: Z) when b.used + delta <= b.limit {
+    b.used' = b.used + delta;
+  }
+  invariant required within_limit(b: Bucket) { b.used <= b.limit }
+}
+"#;
+    let map = r#"
+archmap MQuota using Quota {
+  origin o1 observed via static_analysis @ "src/lib.rs:1-1";
+  snapshot s0 by o1 {
+    subject bk: Bucket { used = 2; limit = 10; }
+  }
+}
+"#;
+    ws.setup_ws(schema, law, map)?;
+    ws.write("src/lib.rs", "fn main() {}\n")?;
+
+    // 1. 不足 --bound 2 件 + --param 1 件を 1 回のエラーで一括報告すること
+    let (bc, bstdout, bstderr) = cli(
+        &ws,
+        &[
+            "tla",
+            "export",
+            "--law-module",
+            "QuotaLaw",
+            "--snapshot",
+            "s0",
+            "--subject",
+            "bk",
+            "--out",
+            "out_batch_err",
+            "--create-parents",
+        ],
+    );
+    assert_eq!(bc, 65, "expected exit 65 for missing bounds+params");
+    let combined = format!("{bstdout}\n{bstderr}");
+    assert!(
+        combined.contains("--bound used="),
+        "expected used bound suggestion in single batch error:\n{combined}"
+    );
+    assert!(
+        combined.contains("--bound limit="),
+        "expected limit bound suggestion in single batch error:\n{combined}"
+    );
+    assert!(
+        combined.contains("--param consume.delta="),
+        "expected param suggestion in single batch error:\n{combined}"
+    );
+
+    // 2. 初回エクスポート（--op / --state-constraint / --no-check-deadlock / --bound / --param）
+    let (c1, _, e1) = cli(
+        &ws,
+        &[
+            "tla",
+            "export",
+            "--law-module",
+            "QuotaLaw",
+            "--snapshot",
+            "s0",
+            "--subject",
+            "bk",
+            "--bound",
+            "used=0..10",
+            "--bound",
+            "limit=0..10",
+            "--param",
+            "consume.delta=1..3",
+            "--op",
+            "consume",
+            "--state-constraint",
+            "valid_state",
+            "--no-check-deadlock",
+            "--out",
+            "out_v1",
+            "--create-parents",
+        ],
+    );
+    assert_eq!(c1, 0, "v1 export failed: {e1}");
+
+    // 3. --from-mapping で引き継ぎつつ used の上限だけ上書き再生成できること
+    let (c2, _, e2) = cli(
+        &ws,
+        &[
+            "tla",
+            "export",
+            "--from-mapping",
+            "out_v1/tla-mapping.json",
+            "--bound",
+            "used=0..25",
+            "--out",
+            "out_v2",
+            "--create-parents",
+        ],
+    );
+    assert_eq!(c2, 0, "--from-mapping export failed: {e2}");
+    let m2_text = std::fs::read_to_string(ws.root.join("out_v2/tla-mapping.json"))?;
+    let m2 = archsig_ir::parse_wire_json(m2_text.as_bytes())?;
+    let m2o = m2.as_obj("m2")?;
+    assert_eq!(m2o["law_module"].as_str("lm")?, "QuotaLaw");
+    assert_eq!(m2o["snapshot"].as_str("sn")?, "s0");
+    assert!(!m2o["check_deadlock"].as_bool("cd")?);
+    assert_eq!(m2o["selected_ops"].as_arr("so")?.len(), 1);
+    assert_eq!(m2o["state_constraints"].as_arr("sc")?.len(), 1);
+    let mut bounds_v2 = std::collections::BTreeMap::new();
+    for v in m2o["variables"].as_arr("vars")? {
+        let vo = v.as_obj("v")?;
+        let bo = vo["bound"].as_obj("b")?;
+        bounds_v2.insert(
+            vo["short_field"].as_str("sf")?.to_owned(),
+            (
+                bo["min"].as_str("min")?.to_owned(),
+                bo["max"].as_str("max")?.to_owned(),
+            ),
+        );
+    }
+    assert_eq!(bounds_v2["used"], ("0".to_owned(), "25".to_owned()));
+    assert_eq!(bounds_v2["limit"], ("0".to_owned(), "10".to_owned()));
+    assert!(
+        m2o["param_bounds"]
+            .as_obj("pb")?
+            .contains_key("consume.delta")
+    );
+
+    // 4. トップレベル CLI サブコマンド数が厳密に 16 のままであること
+    let (hc, hstdout, hstderr) = cli(&ws, &["help"]);
+    assert_eq!(hc, 0, "help failed: {hstderr}");
+    let henv = parse_env(&hstdout)?;
+    let cmds = henv.findings[0].detail.as_obj("help")?["commands"].as_arr("commands")?;
+    assert_eq!(
+        cmds.len(),
+        16,
+        "top-level CLI commands must remain strictly 16"
+    );
+    Ok(())
+}

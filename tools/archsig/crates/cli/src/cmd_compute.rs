@@ -509,13 +509,23 @@ pub(crate) fn run_tla_export_cmd(
     let out_dir = resolve_cli_path(cwd, raw_out);
     let law_module = match &opts.law_module {
         Some(lm) => lm.clone(),
-        None if opts.on_handle.is_some() => String::new(),
+        None if opts.on_handle.is_some() || opts.from_mapping.is_some() => String::new(),
         None => {
             return Err(IrError::usage(
                 "missing_law_module",
-                "`archsig tla export` requires `--law-module <Module>`",
+                "`archsig tla export` requires `--law-module <Module>` (or `--from-mapping <PATH>`)",
             ));
         }
+    };
+
+    let fairness = match opts.fairness.as_deref() {
+        None => None,
+        Some(raw) => Some(archsig_tla::FairnessMode::parse_str(raw).ok_or_else(|| {
+            IrError::usage(
+                "invalid_fairness",
+                format!("invalid `--fairness {raw}`: expected `weak`, `strong`, or `none`"),
+            )
+        })?),
     };
 
     let mut bounds = BTreeMap::new();
@@ -560,12 +570,24 @@ pub(crate) fn run_tla_export_cmd(
     let req = TlaExportRequest {
         law_module,
         snapshot: opts.snapshot.clone(),
-        subject: opts.subject.clone(),
+        subject: if opts.subjects.len() == 1 {
+            Some(opts.subjects[0].clone())
+        } else {
+            None
+        },
+        subjects: opts.subjects.clone(),
         on_handle: opts.on_handle.clone(),
         module: opts.module.clone(),
         bounds,
         param_bounds,
+        ops: opts.ops.clone(),
+        state_constraints: opts.state_constraints.clone(),
+        eventually: opts.eventually.clone(),
+        fairness,
+        from_mapping: opts.from_mapping.as_ref().map(|p| resolve_cli_path(cwd, p)),
+        check_deadlock_explicit: opts.check_deadlock_explicit,
         check_deadlock: opts.check_deadlock,
+        max_file_bytes: global.max_file_bytes,
         target_map_path,
         out_dir,
         out_opts: TlaOutOptions {

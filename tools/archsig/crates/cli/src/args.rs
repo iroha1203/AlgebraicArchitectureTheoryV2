@@ -318,11 +318,17 @@ pub struct DiffOpts {
 pub struct TlaExportOpts {
     pub law_module: Option<String>,
     pub snapshot: Option<String>,
-    pub subject: Option<String>,
+    pub subjects: Vec<String>,
     pub on_handle: Option<String>,
+    pub from_mapping: Option<PathBuf>,
     pub module: Option<String>,
     pub bounds: Vec<(String, i64, i64)>,
     pub param_bounds: Vec<(String, i64, i64)>,
+    pub ops: Vec<String>,
+    pub state_constraints: Vec<String>,
+    pub eventually: Vec<String>,
+    pub fairness: Option<String>,
+    pub check_deadlock_explicit: bool,
     pub check_deadlock: bool,
 }
 
@@ -331,11 +337,17 @@ impl Default for TlaExportOpts {
         Self {
             law_module: None,
             snapshot: None,
-            subject: None,
+            subjects: Vec::new(),
             on_handle: None,
+            from_mapping: None,
             module: None,
             bounds: Vec::new(),
             param_bounds: Vec::new(),
+            ops: Vec::new(),
+            state_constraints: Vec::new(),
+            eventually: Vec::new(),
+            fairness: None,
+            check_deadlock_explicit: false,
             check_deadlock: true,
         }
     }
@@ -1765,19 +1777,26 @@ fn build_tla_export_opts(args: &[String], global: &GlobalOpts) -> IrResult<TlaEx
         match k {
             "--law-module" => out.law_module = Some(v.into_string()),
             "--snapshot" => out.snapshot = Some(v.into_string()),
-            "--subject" => out.subject = Some(v.into_string()),
+            "--subject" => out.subjects.push(v.into_string()),
             "--on" => out.on_handle = Some(v.into_string()),
+            "--from-mapping" => out.from_mapping = Some(PathBuf::from(v.into_string())),
             "--module" => out.module = Some(v.into_string()),
             "--bound" => out.bounds.push(parse_bound_kv(v.as_str(), "--bound")?),
             "--param" => out
                 .param_bounds
                 .push(parse_bound_kv(v.as_str(), "--param")?),
+            "--op" => out.ops.push(v.into_string()),
+            "--state-constraint" => out.state_constraints.push(v.into_string()),
+            "--eventually" => out.eventually.push(v.into_string()),
+            "--fairness" => out.fairness = Some(v.into_string()),
             "--check-deadlock" => {
                 check_deadlock_set = true;
+                out.check_deadlock_explicit = true;
                 out.check_deadlock = v.as_bool();
             }
             "--no-check-deadlock" => {
                 no_check_deadlock_set = true;
+                out.check_deadlock_explicit = true;
                 out.check_deadlock = false;
             }
             _ => unreachable!(),
@@ -1789,10 +1808,10 @@ fn build_tla_export_opts(args: &[String], global: &GlobalOpts) -> IrResult<TlaEx
             "`--check-deadlock` and `--no-check-deadlock` cannot both be specified",
         ));
     }
-    if out.law_module.is_none() && out.on_handle.is_none() {
+    if out.law_module.is_none() && out.on_handle.is_none() && out.from_mapping.is_none() {
         return Err(IrError::usage(
             "missing_law_module",
-            "`archsig tla export` requires `--law-module <Module>`",
+            "`archsig tla export` requires `--law-module <Module>` (or `--from-mapping <PATH>`)",
         ));
     }
     if global.out_dir.is_none() {

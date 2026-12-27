@@ -728,6 +728,18 @@ fn run_test_cases_from_tla(
         .get("violated_invariant")
         .and_then(|v| v.as_str("violated_invariant").ok())
         .map(str::to_owned);
+    let violated_view = cert_obj
+        .get("violated_view")
+        .and_then(|v| v.as_str("violated_view").ok())
+        .map(str::to_owned);
+    let violated_prop = cert_obj
+        .get("violated_property")
+        .and_then(|v| v.as_str("violated_property").ok())
+        .map(str::to_owned);
+    let lasso_loop_start = cert_obj.get("lasso_loop_start").and_then(|v| match v {
+        WireJson::Nat(n) => Some(*n),
+        _ => None,
+    });
     let ce_snap_id = cert_obj
         .get("snapshot_id")
         .and_then(|v| v.as_str("snapshot_id").ok())
@@ -736,6 +748,19 @@ fn run_test_cases_from_tla(
         .get("counterexample_subject")
         .and_then(|v| v.as_str("counterexample_subject").ok())
         .map(str::to_owned);
+    let mut ce_subjects: Vec<String> = Vec::new();
+    if let Some(WireJson::Arr(arr)) = cert_obj.get("counterexample_subjects") {
+        for item in arr {
+            if let Ok(s) = item.as_str("counterexample_subjects[]") {
+                ce_subjects.push(s.to_owned());
+            }
+        }
+    }
+    if ce_subjects.is_empty()
+        && let Some(ref s) = ce_subject
+    {
+        ce_subjects.push(s.clone());
+    }
     let tla_module = cert_obj
         .get("module")
         .and_then(|v| v.as_str("module").ok())
@@ -743,7 +768,10 @@ fn run_test_cases_from_tla(
 
     let inputs_doc = build_test_cases_inputs_doc(req, ce_snap_id.as_deref());
 
-    if tlc_verdict != "counterexample_found" && tlc_verdict != "deadlock_found" {
+    if tlc_verdict != "counterexample_found"
+        && tlc_verdict != "deadlock_found"
+        && tlc_verdict != "liveness_violated"
+    {
         let detail = if tlc_verdict == "bound_exceeded" {
             format!(
                 "TLC handle `{}` stopped with `bound_exceeded` (TypeOK limit overflow, not a Law refutation); widen `--bound` and rerun TLC before deriving regression tests",
@@ -879,7 +907,7 @@ fn run_test_cases_from_tla(
         );
     };
 
-    let Some(ce_sid) = ce_subject.as_deref() else {
+    let Some(ce_sid) = ce_subjects.first().map(String::as_str) else {
         return finalize_undetermined_outcome(
             ctx,
             Some(cache_key),
@@ -901,28 +929,31 @@ fn run_test_cases_from_tla(
             },
         );
     };
-    let Some(ce_subj) = ce_snap.subjects.get(ce_sid) else {
-        return finalize_undetermined_outcome(
-            ctx,
-            Some(cache_key),
-            UndeterminedOutcomeArgs {
-                command: "plan-obs",
-                canonical_args,
-                code: UndeterminedCode::ApplicabilityConditionNotMet,
-                detail: format!(
-                    "counterexample subject `{ce_sid}` from `{}` is not present in snapshot `{sid_snap}`",
-                    href.handle
-                ),
-                backends_used: vec![BackendKind::BasicEval, BackendKind::TlaBridge],
-                scope_kind: ProofScopeKind::BoundedModelCheck,
-                vacuously_true_empty_fiber: false,
-                missing_slots: Vec::new(),
-                next_actions: Vec::new(),
-                inputs_doc,
-                limit_info: None,
-            },
-        );
-    };
+    for sid in &ce_subjects {
+        if !ce_snap.subjects.contains_key(sid) {
+            return finalize_undetermined_outcome(
+                ctx,
+                Some(cache_key),
+                UndeterminedOutcomeArgs {
+                    command: "plan-obs",
+                    canonical_args,
+                    code: UndeterminedCode::ApplicabilityConditionNotMet,
+                    detail: format!(
+                        "counterexample subject `{sid}` from `{}` is not present in snapshot `{sid_snap}`",
+                        href.handle
+                    ),
+                    backends_used: vec![BackendKind::BasicEval, BackendKind::TlaBridge],
+                    scope_kind: ProofScopeKind::BoundedModelCheck,
+                    vacuously_true_empty_fiber: false,
+                    missing_slots: Vec::new(),
+                    next_actions: Vec::new(),
+                    inputs_doc,
+                    limit_info: None,
+                },
+            );
+        }
+    }
+    let ce_subj = &ce_snap.subjects[ce_sid];
 
     if tlc_verdict == "counterexample_found" {
         let Some(vl) = violated_law.as_deref() else {
@@ -970,8 +1001,10 @@ fn run_test_cases_from_tla(
             );
         };
         let mut bindings = BTreeMap::new();
+        let mut excluded_opt: Option<BTreeSet<String>> = None;
         if inv_decl.entity_params.len() == 1
             && inv_decl.scalar_params.is_empty()
+            && ce_subjects.len() == 1
             && resolve_entity_type_name(&inv_decl.entity_params[0].1)
                 .is_some_and(|tq| type_qname_matches(&ce_subj.type_qname, tq))
         {
@@ -979,6 +1012,46 @@ fn run_test_cases_from_tla(
                 inv_decl.entity_params[0].0.clone(),
                 (sid_snap.to_owned(), ce_sid.to_owned()),
             );
+        } else if !inv_decl.entity_params.is_empty() && inv_decl.scalar_params.is_empty() {
+            let ce_set: BTreeSet<&str> = ce_subjects.iter().map(String::as_str).collect();
+            let excluded: BTreeSet<String> = ce_snap
+                .subjects
+                .keys()
+                .filter(|k| !ce_set.contains(k.as_str()))
+                .cloned()
+                .collect();
+            let all_params_covered = inv_decl.entity_params.iter().all(|(_, ty)| {
+                resolve_entity_type_name(ty).is_some_and(|tq| {
+                    ce_subjects
+                        .iter()
+                        .any(|sid| type_qname_matches(&ce_snap.subjects[sid].type_qname, tq))
+                })
+            });
+            if !all_params_covered {
+                return finalize_undetermined_outcome(
+                    ctx,
+                    Some(cache_key),
+                    UndeterminedOutcomeArgs {
+                        command: "plan-obs",
+                        canonical_args,
+                        code: UndeterminedCode::ApplicabilityConditionNotMet,
+                        detail: format!(
+                            "violated Law `{vl}` parameter signature cannot be bound to counterexample subject(s) `[{}]`",
+                            ce_subjects.join(", ")
+                        ),
+                        backends_used: vec![BackendKind::BasicEval, BackendKind::TlaBridge],
+                        scope_kind: ProofScopeKind::BoundedModelCheck,
+                        vacuously_true_empty_fiber: false,
+                        missing_slots: Vec::new(),
+                        next_actions: Vec::new(),
+                        inputs_doc,
+                        limit_info: None,
+                    },
+                );
+            }
+            if !excluded.is_empty() {
+                excluded_opt = Some(excluded);
+            }
         } else {
             return finalize_undetermined_outcome(
                 ctx,
@@ -1008,7 +1081,7 @@ fn run_test_cases_from_tla(
                 targets: vec![vl.to_owned()],
                 bindings,
                 overlay: None,
-                excluded_subjects: None,
+                excluded_subjects: excluded_opt,
             },
             Some(ctx.control),
         ) {
@@ -1038,7 +1111,8 @@ fn run_test_cases_from_tla(
                     eval_verified = true;
                 } else if unverified_reason.is_none() {
                     unverified_reason = Some(format!(
-                        "independent Evaluator did not reproduce `{vl}` violation on counterexample subject `{ce_sid}` in `{sid_snap}`"
+                        "independent Evaluator did not reproduce `{vl}` violation on counterexample subject(s) `[{}]` in `{sid_snap}`",
+                        ce_subjects.join(", ")
                     ));
                 }
             }
@@ -1055,6 +1129,155 @@ fn run_test_cases_from_tla(
                     },
                     e,
                 );
+            }
+        }
+    } else if tlc_verdict == "liveness_violated" {
+        let Some(vv) = violated_view.as_deref() else {
+            return finalize_undetermined_outcome(
+                ctx,
+                Some(cache_key),
+                UndeterminedOutcomeArgs {
+                    command: "plan-obs",
+                    canonical_args,
+                    code: UndeterminedCode::ApplicabilityConditionNotMet,
+                    detail: format!(
+                        "TLC liveness handle `{}` does not map violated property to a known `violated_view` declaration",
+                        href.handle
+                    ),
+                    backends_used: vec![BackendKind::BasicEval, BackendKind::TlaBridge],
+                    scope_kind: ProofScopeKind::BoundedModelCheck,
+                    vacuously_true_empty_fiber: false,
+                    missing_slots: Vec::new(),
+                    next_actions: Vec::new(),
+                    inputs_doc,
+                    limit_info: None,
+                },
+            );
+        };
+        let Some(view_decl) = ctx.ir.visibility_cover.views.get(vv) else {
+            return finalize_undetermined_outcome(
+                ctx,
+                Some(cache_key),
+                UndeterminedOutcomeArgs {
+                    command: "plan-obs",
+                    canonical_args,
+                    code: UndeterminedCode::ApplicabilityConditionNotMet,
+                    detail: format!(
+                        "violated liveness view `{vv}` from `{}` is not declared in current IR",
+                        href.handle
+                    ),
+                    backends_used: vec![BackendKind::BasicEval, BackendKind::TlaBridge],
+                    scope_kind: ProofScopeKind::BoundedModelCheck,
+                    vacuously_true_empty_fiber: false,
+                    missing_slots: Vec::new(),
+                    next_actions: Vec::new(),
+                    inputs_doc,
+                    limit_info: None,
+                },
+            );
+        };
+        let mut param_domains: Vec<Vec<String>> = Vec::with_capacity(view_decl.params.len());
+        let mut sig_ok = !view_decl.params.is_empty();
+        for (_, pty) in &view_decl.params {
+            let Some(tq) = resolve_entity_type_name(pty) else {
+                sig_ok = false;
+                break;
+            };
+            let matches: Vec<String> = ce_subjects
+                .iter()
+                .filter(|sid| type_qname_matches(&ce_snap.subjects[*sid].type_qname, tq))
+                .cloned()
+                .collect();
+            if matches.is_empty() {
+                sig_ok = false;
+                break;
+            }
+            param_domains.push(matches);
+        }
+        if !sig_ok {
+            unverified_reason = Some(format!(
+                "liveness view `{vv}` parameter signature cannot be bound to counterexample subject(s) `[{}]`",
+                ce_subjects.join(", ")
+            ));
+        } else {
+            let mut tuples: Vec<Vec<String>> = vec![Vec::new()];
+            for dom in &param_domains {
+                let mut next = Vec::new();
+                for prefix in &tuples {
+                    for sid in dom {
+                        let mut row = prefix.clone();
+                        row.push(sid.clone());
+                        next.push(row);
+                    }
+                }
+                tuples = next;
+            }
+            let empty_ov = SnapshotOverlay::for_snapshot(sid_snap);
+            let ev_ctx = EvalCtx {
+                ir: ctx.ir,
+                snapshot_id: sid_snap,
+                overlay: Some(&empty_ov),
+                post_overlay: None,
+                control: Some(ctx.control),
+                excluded_subjects: None,
+            };
+            let mut any_false = false;
+            let mut any_undet = false;
+            for tup in &tuples {
+                let mut env = BTreeMap::new();
+                for ((pname, _), sid) in view_decl.params.iter().zip(tup.iter()) {
+                    env.insert(
+                        pname.clone(),
+                        EvalVal::Known(IrValue::SubjectRef {
+                            snapshot: sid_snap.to_owned(),
+                            subject: sid.clone(),
+                        }),
+                    );
+                }
+                let mut trace = EvalTrace::default();
+                match eval_expr(&ev_ctx, &view_decl.body, &env, &mut trace, 0) {
+                    Ok(EvalVal::Known(IrValue::Bool(false))) => {
+                        any_false = true;
+                    }
+                    Ok(EvalVal::Known(IrValue::Bool(true))) => {}
+                    Ok(EvalVal::Unknown { missing_slots }) => {
+                        any_undet = true;
+                        eval_missing.extend(missing_slots);
+                        if unverified_reason.is_none() {
+                            unverified_reason = Some(format!(
+                                "liveness view `{vv}` depends on unobserved slot(s) on `{sid_snap}`"
+                            ));
+                        }
+                    }
+                    Ok(EvalVal::Known(other)) => {
+                        any_undet = true;
+                        unverified_reason = Some(format!(
+                            "liveness view `{vv}` evaluated to non-Bool value `{}`",
+                            format_ir_value(&other)
+                        ));
+                    }
+                    Err(e) => {
+                        return handle_eval_error(
+                            ctx,
+                            EvalErrorHandleArgs {
+                                command: "plan-obs",
+                                canonical_args,
+                                cache_key: Some(cache_key),
+                                snap_id: Some(sid_snap),
+                                backends_used: vec![BackendKind::BasicEval, BackendKind::TlaBridge],
+                                inputs_doc,
+                            },
+                            e,
+                        );
+                    }
+                }
+            }
+            if any_false && !any_undet {
+                eval_verified = true;
+            } else if unverified_reason.is_none() {
+                unverified_reason = Some(format!(
+                    "independent Evaluator did not observe `{vv} == false` on lasso trace state in `{sid_snap}`"
+                ));
             }
         }
     } else {
@@ -1209,10 +1432,17 @@ fn run_test_cases_from_tla(
         .into_iter()
         .collect();
 
-    let law_decl = violated_law
-        .clone()
-        .or_else(|| violated_inv.clone())
-        .unwrap_or_else(|| format!("{tla_module}.deadlock"));
+    let law_decl = if tlc_verdict == "liveness_violated" {
+        violated_view
+            .clone()
+            .or_else(|| violated_prop.clone())
+            .unwrap_or_else(|| format!("{tla_module}.liveness"))
+    } else {
+        violated_law
+            .clone()
+            .or_else(|| violated_inv.clone())
+            .unwrap_or_else(|| format!("{tla_module}.deadlock"))
+    };
     let when_desc = if when_steps.is_empty() {
         format!(
             "evaluate initial TLC counterexample state from `{}`",
@@ -1223,6 +1453,14 @@ fn run_test_cases_from_tla(
     };
     let then_detail = if tlc_verdict == "deadlock_found" {
         format!("reproduce TLC deadlock trace from `{}`", href.handle)
+    } else if tlc_verdict == "liveness_violated" {
+        let loop_note = lasso_loop_start
+            .map(|k| format!(" (lasso loop back to State {k})"))
+            .unwrap_or_default();
+        format!(
+            "reproduce TLC liveness lasso trace violating `{law_decl}`{loop_note} (from `{}`)",
+            href.handle
+        )
     } else {
         format!(
             "reproduce TLC counterexample violating `{law_decl}` (from `{}`)",

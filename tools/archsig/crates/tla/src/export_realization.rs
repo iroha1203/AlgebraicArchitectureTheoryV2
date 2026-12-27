@@ -36,7 +36,24 @@ pub(crate) fn run_tla_export_from_realization(
             ),
         ));
     }
-    let sort_rec = select_sort(mr, req.subject.as_deref())?;
+    if !req.ops.is_empty()
+        || !req.state_constraints.is_empty()
+        || !req.eventually.is_empty()
+        || req.fairness.is_some()
+    {
+        return Err(IrError::unsupported(
+            "unsupported_projection_flag",
+            "`tla export --on <minimal-realization-handle>` does not support `--op`, `--state-constraint`, `--eventually`, or `--fairness`",
+        ));
+    }
+    let eff_subjects = req.effective_subjects();
+    if eff_subjects.len() > 1 {
+        return Err(IrError::usage(
+            "conflicting_flags",
+            "`tla export --on <minimal-realization-handle>` accepts at most one `--subject <Sort>`",
+        ));
+    }
+    let sort_rec = select_sort(mr, eff_subjects.first().map(String::as_str))?;
     if sort_rec.state_dim == 0 || sort_rec.input_matrix.iter().any(Vec::is_empty) {
         return Err(IrError::invalid(
             "invalid_handle",
@@ -139,6 +156,7 @@ pub(crate) fn run_tla_export_from_realization(
         bounded_var_count += 1;
         assumptions.push(format!("bound:{fname}={}..{}", bound.min, bound.max));
         fields.push(FieldSpec {
+            subject_id: String::new(),
             archsig_field: format!("{}.{fname}", sort_rec.sort),
             short_field: fname.clone(),
             tla_var,
@@ -223,6 +241,12 @@ pub(crate) fn run_tla_export_from_realization(
         });
     }
 
+    let snap_label = format!("realization_{}", mr.trace_id);
+    let subj_label = format!(
+        "realization_{}",
+        sort_rec.sort.rsplit('.').next().unwrap_or(&sort_rec.sort)
+    );
+
     // `--law-module` が指定されている場合は実在性＋必須不変条件の完全射影可能性を fail-closed 検証する
     let mut used_views = BTreeSet::new();
     let mut opt_inv_names = Vec::new();
@@ -265,12 +289,18 @@ pub(crate) fn run_tla_export_from_realization(
                 allocate_tla_ident(&format!("Inv_{}", inv.name), "Inv_", &mut used_top_idents);
             inv_tla_names.insert(inv.qname.clone(), tla);
         }
+        let subjects_by_entity = BTreeMap::from([(entity_full, vec![subj_label.clone()])]);
+        let subj_field_to_var: BTreeMap<(String, String), String> = field_to_var
+            .iter()
+            .map(|(f, v)| ((subj_label.clone(), f.clone()), v.clone()))
+            .collect();
         translate_invariants(
             ctx.ir,
             &req_invs,
-            &entity_full,
-            &field_to_var,
+            &subjects_by_entity,
+            &subj_field_to_var,
             &inv_tla_names,
+            &used_top_idents,
             &mut used_views,
         )?
     } else {
@@ -281,11 +311,6 @@ pub(crate) fn run_tla_export_from_realization(
     assumptions.push("interleaving_semantics:single_action_per_step".to_owned());
     assumptions.push(format!("check_deadlock:{}", req.check_deadlock));
 
-    let snap_label = format!("realization_{}", mr.trace_id);
-    let subj_label = format!(
-        "realization_{}",
-        sort_rec.sort.rsplit('.').next().unwrap_or(&sort_rec.sort)
-    );
     let law_model_digest = sha256_digest(mr.to_wire_json().canonical().as_bytes());
     let archmap_model_digest = sha256_digest(handle_id.as_bytes());
 
@@ -298,12 +323,14 @@ pub(crate) fn run_tla_export_from_realization(
         },
         snapshot: &snap_label,
         subject: &subj_label,
+        subjects: &[],
         source_handle: req.on_handle.as_deref(),
         entity: &sort_rec.sort,
         source_origin_mode: "proposed",
         correspondence_kind,
         bounded_variable_count: bounded_var_count,
         check_deadlock: req.check_deadlock,
+        fairness: None,
         law_model_digest: &law_model_digest,
         archmap_model_digest: &archmap_model_digest,
     };
@@ -312,6 +339,7 @@ pub(crate) fn run_tla_export_from_realization(
     let cfg_text = render_tla_cfg(&invariants, req.check_deadlock);
     let tla_digest = sha256_digest(tla_text.as_bytes());
     let cfg_digest = sha256_digest(cfg_text.as_bytes());
+    let empty_param_bounds = BTreeMap::new();
     let mapping_wire = build_mapping_wire(MappingBuildInput {
         meta: &meta,
         tla_digest: &tla_digest,
@@ -319,6 +347,10 @@ pub(crate) fn run_tla_export_from_realization(
         fields: &fields,
         actions: &actions,
         invs: &invariants,
+        state_constraints: &[],
+        properties: &[],
+        selected_ops: &[],
+        param_bounds: &empty_param_bounds,
         excluded_optional_invariants: &opt_inv_names,
         assumptions: &assumptions,
     });

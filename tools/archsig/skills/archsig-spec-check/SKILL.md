@@ -58,7 +58,7 @@ Handle the verdict deterministically:
 - **`undetermined` (exit `2`)**:
   - Missing observations (`missing` / incomplete universal domain) -> run `archsig plan-obs --from <handle>` (or `record --complete` only after verifying domain completeness) to list the minimal observations needed, then observe those specific slots or report them as unverified.
   - Conflicting sources (static analysis vs LLM reading vs spec) -> run `archsig triage --snapshot v1` to extract minimal unsatisfiable subsets (MUS) and `high_llm_candidate` priorities, then pause at `confirm_observation` for human adjudication.
-  - Out-of-scope boundary (e.g., numeric-guarded `--all-words` -> `guarded_operation_requires_model_check`) -> report the exact `UndeterminedCode` and recommend `$archsig-observe` (for TLA+ bridge) or `$archsig-help`.
+  - Out-of-scope boundary (e.g., numeric-guarded `--all-words` -> `guarded_operation_requires_model_check`) -> report the exact `UndeterminedCode` and follow [TLA+ (TLC) Round-Trip Bridge](../_shared/references/tla-bridge.md) (`archsig tla export` -> TLC -> `archsig tla ingest`), or hand off to `$archsig-help`.
 
 ### Step 4: Deliver the Compliance Report
 

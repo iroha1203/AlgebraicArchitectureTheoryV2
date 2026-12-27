@@ -341,12 +341,13 @@ fn fail_closed_exit_65_ingest_tampered_mapping_bad_logs_and_collisions() -> TRes
 
 #[test]
 fn fail_closed_exit_69_unsupported_types_exprs_and_mapping_versions() -> TRes {
-    // 1. 未対応フィールド型 (Q / Fp / Ref / Option / Text)
+    // 1. 未対応フィールド型 (Q / Fp / Ref / Option<Q> / Option<Option<Z>> / Text)
     for (tag, field_decl) in [
         ("q", "x: Q \"q field\";"),
         ("fp", "x: Fp(5) \"fp field\";"),
         ("ref", "x: Ref<Other> \"ref field\";"),
-        ("opt", "x: Option<Z> \"opt field\";"),
+        ("opt_q", "x: Option<Q> \"opt q field\";"),
+        ("opt_nested", "x: Option<Option<Z>> \"nested opt field\";"),
         ("text", "x: Text \"text field\";"),
     ] {
         let ws = common::TempWs::new(&format!("neg69_{tag}"))?;
@@ -354,7 +355,7 @@ fn fail_closed_exit_69_unsupported_types_exprs_and_mapping_versions() -> TRes {
             "q" => "x = 1;",
             "fp" => "",
             "ref" => "x = o_ref;",
-            "opt" => "x = none;",
+            "opt_q" | "opt_nested" => "x = none;",
             _ => "x = \"hi\";",
         };
         let extra = if tag == "ref" {
@@ -384,17 +385,12 @@ fn fail_closed_exit_69_unsupported_types_exprs_and_mapping_versions() -> TRes {
         )?;
     }
 
-    // 2. 未対応式 (rem / forall / in / match / let / call)
+    // 2. 未対応式 (forall / in / tuple-arg call / sum) — v0.6.1 Group F1 で rem/match/let は対応サブセットへ拡張済み
     let expr_cases = [
-        ("rem", "rem(a.bal, 2) == 0"),
         ("forall", "forall x in [0, 1]. x >= 0"),
         ("in", "a.bal in [0, 1]"),
-        (
-            "match",
-            "match a.open { true => a.bal >= 0; false => true; }",
-        ),
-        ("let", "let t = a.bal in t >= 0"),
         ("call", "helper((a.bal, 0)) >= 0"),
+        ("sum", "sum([a.bal, 1]) >= 0"),
     ];
     for (tag, inv_body) in expr_cases {
         let ws = common::TempWs::new(&format!("neg69_expr_{tag}"))?;

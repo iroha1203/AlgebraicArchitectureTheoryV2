@@ -747,4 +747,26 @@ fn p4_p5_unified_single_shape_schemas_false_match_and_exhaustive_finding_codes()
         ]),
     );
     validate_finding_detail(&ext_ok).unwrap();
+
+    let live_ok = mk_finding(
+        FindingKind::Counterexample,
+        DomainFindingCode::TlaLivenessViolated.as_str(),
+        WireJson::obj([
+            ("module", WireJson::Str("LiveMod".to_owned())),
+            (
+                "correspondence_kind",
+                WireJson::Str("liveness_counterexample".to_owned()),
+            ),
+            ("tlc_verdict", WireJson::Str("liveness_violated".to_owned())),
+            ("snapshot_id", WireJson::Str("tla_live".to_owned())),
+            ("deadlock", WireJson::Bool(false)),
+            ("type_ok_violated", WireJson::Bool(false)),
+            ("states_generated", WireJson::Nat(10)),
+            ("distinct_states", WireJson::Nat(4)),
+            ("depth", WireJson::Nat(3)),
+            ("counterexample_length", WireJson::Nat(3)),
+            ("lasso_loop_start", WireJson::Nat(2)),
+        ]),
+    );
+    validate_finding_detail(&live_ok).unwrap();
 }

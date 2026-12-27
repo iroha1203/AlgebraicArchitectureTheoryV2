@@ -5,6 +5,7 @@ use crate::ident::{
     is_valid_entity_qname, is_valid_field_qname, is_valid_lower_ident, is_valid_member_qname,
     is_valid_tla_module_name, is_valid_type_ref, is_valid_upper_ident,
 };
+use crate::render::{FairnessMode, IntBound, SubjectExportMeta};
 use archsig_ir::json_wire::{parse_wire_json, req_field};
 use archsig_ir::store::HandleRef;
 use archsig_ir::{IrError, IrResult, RESPONSE_SEMANTICS, WireJson, WireJsonExt};
@@ -12,11 +13,13 @@ use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MappingVar {
+    pub subject: String,
     pub archsig_field: String,
     pub short_field: String,
     pub tla_var: String,
     pub ty: String,
     pub variants: Vec<String>,
+    pub bound: Option<IntBound>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -25,13 +28,21 @@ pub struct ParsedMapping {
     pub law_module: String,
     pub snapshot: String,
     pub subject: String,
+    pub subjects: Vec<SubjectExportMeta>,
     pub source_handle: Option<String>,
     pub entity: String,
     pub source_origin_mode: String,
     pub correspondence_kind: String,
     pub bounded_variable_count: u64,
+    pub check_deadlock: bool,
+    pub fairness: Option<FairnessMode>,
     pub variables: Vec<MappingVar>,
+    pub action_to_op: BTreeMap<String, String>,
     pub inv_to_law: BTreeMap<String, String>,
+    pub prop_to_view: BTreeMap<String, String>,
+    pub state_constraints: Vec<String>,
+    pub selected_ops: Vec<String>,
+    pub param_bounds: BTreeMap<String, IntBound>,
     pub assumptions: Vec<String>,
 }
 
@@ -42,16 +53,22 @@ const ALLOWED_KEYS: &[&str] = &[
     "law_module",
     "snapshot",
     "subject",
+    "subjects",
     "source_handle",
     "entity",
     "source_origin_mode",
     "correspondence_kind",
     "bounded_variable_count",
     "check_deadlock",
+    "fairness",
     "digests",
     "variables",
     "actions",
     "invariants",
+    "state_constraints",
+    "properties",
+    "selected_ops",
+    "param_bounds",
     "excluded_optional_invariants",
     "assumptions",
 ];
@@ -167,6 +184,9 @@ pub fn parse_mapping_bytes(bytes: &[u8]) -> IrResult<ParsedMapping> {
             format!("invalid tla-mapping entity `{entity}`"),
         ));
     }
+    let subjects = parse_subjects_opt(obj.get("subjects"), &subject, &entity)?;
+    let multi_subject = subjects.len() > 1;
+
     let correspondence_kind = get_nonempty_str("correspondence_kind")?;
     if !matches!(
         correspondence_kind.as_str(),
@@ -187,14 +207,35 @@ pub fn parse_mapping_bytes(bytes: &[u8]) -> IrResult<ParsedMapping> {
             format!("invalid tla-mapping source_origin_mode `{source_origin_mode}`"),
         ));
     }
-    let _check_deadlock =
+    let check_deadlock =
         req_field(obj, "check_deadlock", "tla-mapping")?.as_bool("tla-mapping.check_deadlock")?;
+    let fairness = match obj.get("fairness") {
+        None | Some(WireJson::Null) => None,
+        Some(v) => {
+            let s = v.as_str("tla-mapping.fairness")?;
+            let parsed = FairnessMode::parse_str(s).ok_or_else(|| {
+                IrError::invalid(
+                    "invalid_mapping",
+                    format!("invalid tla-mapping fairness `{s}` (expected none|weak|strong)"),
+                )
+            })?;
+            Some(parsed)
+        }
+    };
 
     validate_digests(req_field(obj, "digests", "tla-mapping")?)?;
-    let (variables, bounded_state_vars) =
-        parse_variables(req_field(obj, "variables", "tla-mapping")?)?;
-    validate_actions(req_field(obj, "actions", "tla-mapping")?)?;
+    let valid_subject_ids: BTreeSet<&str> = subjects.iter().map(|s| s.subject.as_str()).collect();
+    let (variables, bounded_state_vars) = parse_variables(
+        req_field(obj, "variables", "tla-mapping")?,
+        &subject,
+        multi_subject,
+        &valid_subject_ids,
+    )?;
+    let action_to_op = parse_actions(req_field(obj, "actions", "tla-mapping")?)?;
     let inv_to_law = parse_invariants(req_field(obj, "invariants", "tla-mapping")?)?;
+    let state_constraints = parse_state_constraints_opt(obj.get("state_constraints"))?;
+    let prop_to_view = parse_properties_opt(obj.get("properties"))?;
+    let selected_ops = parse_string_array_opt(obj.get("selected_ops"), "selected_ops")?;
 
     let excl_arr = req_field(obj, "excluded_optional_invariants", "tla-mapping")?
         .as_arr("tla-mapping.excluded_optional_invariants")?;
@@ -206,13 +247,25 @@ pub fn parse_mapping_bytes(bytes: &[u8]) -> IrResult<ParsedMapping> {
         req_field(obj, "assumptions", "tla-mapping")?.as_arr("tla-mapping.assumptions")?;
     let mut assumptions = Vec::with_capacity(assump_arr.len());
     let mut bounded_param_vars: u64 = 0;
+    let mut param_bounds_from_assumptions = BTreeMap::new();
     for item in assump_arr {
         let s = item.as_str("tla-mapping.assumptions[]")?;
-        if s.starts_with("param_domain:") {
+        if let Some(rest) = s.strip_prefix("param_domain:") {
             bounded_param_vars += 1;
+            if let Some((k, rng)) = rest.split_once(" in ")
+                && let Some((lo_s, hi_s)) = rng.split_once("..")
+                && let (Ok(min), Ok(max)) = (lo_s.trim().parse::<i64>(), hi_s.trim().parse::<i64>())
+                && min <= max
+            {
+                param_bounds_from_assumptions.insert(k.trim().to_owned(), IntBound { min, max });
+            }
         }
         assumptions.push(s.to_owned());
     }
+    let param_bounds = match obj.get("param_bounds") {
+        None | Some(WireJson::Null) => param_bounds_from_assumptions,
+        Some(v) => parse_param_bounds_obj(v)?,
+    };
 
     let bounded_variable_count = req_field(obj, "bounded_variable_count", "tla-mapping")?
         .as_u64("tla-mapping.bounded_variable_count")?;
@@ -241,15 +294,67 @@ pub fn parse_mapping_bytes(bytes: &[u8]) -> IrResult<ParsedMapping> {
         law_module,
         snapshot,
         subject,
+        subjects,
         source_handle,
         entity,
         source_origin_mode,
         correspondence_kind,
         bounded_variable_count,
+        check_deadlock,
+        fairness,
         variables,
+        action_to_op,
         inv_to_law,
+        prop_to_view,
+        state_constraints,
+        selected_ops,
+        param_bounds,
         assumptions,
     })
+}
+
+fn parse_subjects_opt(
+    v: Option<&WireJson>,
+    primary_subject: &str,
+    primary_entity: &str,
+) -> IrResult<Vec<SubjectExportMeta>> {
+    let Some(val) = v.filter(|x| !matches!(x, WireJson::Null)) else {
+        return Ok(vec![SubjectExportMeta {
+            subject: primary_subject.to_owned(),
+            entity: primary_entity.to_owned(),
+        }]);
+    };
+    let arr = val.as_arr("tla-mapping.subjects")?;
+    if arr.is_empty() {
+        return Err(IrError::invalid(
+            "invalid_mapping",
+            "tla-mapping `subjects` array must not be empty",
+        ));
+    }
+    let mut out = Vec::with_capacity(arr.len());
+    let mut seen = BTreeSet::new();
+    for item in arr {
+        let obj = item.as_obj("tla-mapping.subjects[]")?;
+        let s = req_field(obj, "subject", "tla-mapping.subjects[]")?.as_str("subject")?;
+        let e = req_field(obj, "entity", "tla-mapping.subjects[]")?.as_str("entity")?;
+        if !is_valid_lower_ident(s) || !seen.insert(s.to_owned()) {
+            return Err(IrError::invalid(
+                "invalid_mapping",
+                format!("invalid or duplicate subject `{s}` in tla-mapping.subjects[]"),
+            ));
+        }
+        if !is_valid_entity_qname(e) {
+            return Err(IrError::invalid(
+                "invalid_mapping",
+                format!("invalid entity `{e}` in tla-mapping.subjects[]"),
+            ));
+        }
+        out.push(SubjectExportMeta {
+            subject: s.to_owned(),
+            entity: e.to_owned(),
+        });
+    }
+    Ok(out)
 }
 
 fn validate_digests(v: &WireJson) -> IrResult<()> {
@@ -280,7 +385,12 @@ fn validate_digests(v: &WireJson) -> IrResult<()> {
     Ok(())
 }
 
-fn parse_variables(v: &WireJson) -> IrResult<(Vec<MappingVar>, u64)> {
+fn parse_variables(
+    v: &WireJson,
+    default_subject: &str,
+    multi_subject: bool,
+    valid_subjects: &BTreeSet<&str>,
+) -> IrResult<(Vec<MappingVar>, u64)> {
     let arr = v.as_arr("tla-mapping.variables")?;
     if arr.is_empty() {
         return Err(IrError::invalid(
@@ -305,8 +415,36 @@ fn parse_variables(v: &WireJson) -> IrResult<(Vec<MappingVar>, u64)> {
             }
             Ok(s.to_owned())
         };
+        let var_subject = match obj.get("subject") {
+            Some(WireJson::Str(s)) if !s.is_empty() => {
+                if !is_valid_lower_ident(s) || !valid_subjects.contains(s.as_str()) {
+                    return Err(IrError::invalid(
+                        "invalid_mapping",
+                        format!("invalid or unknown variable subject `{s}` in tla-mapping"),
+                    ));
+                }
+                s.clone()
+            }
+            Some(_) => {
+                return Err(IrError::invalid(
+                    "invalid_mapping",
+                    "tla-mapping.variables[].subject must be a non-empty string",
+                ));
+            }
+            None => {
+                if multi_subject {
+                    return Err(IrError::invalid(
+                        "invalid_mapping",
+                        "multi-subject tla-mapping requires `subject` on every variable entry",
+                    ));
+                }
+                default_subject.to_owned()
+            }
+        };
         let archsig_field = req_s("archsig_field")?;
-        if !is_valid_field_qname(&archsig_field) || !seen_fields.insert(archsig_field.clone()) {
+        if !is_valid_field_qname(&archsig_field)
+            || !seen_fields.insert((var_subject.clone(), archsig_field.clone()))
+        {
             return Err(IrError::invalid(
                 "invalid_mapping",
                 format!("invalid or duplicate archsig_field `{archsig_field}`"),
@@ -314,7 +452,7 @@ fn parse_variables(v: &WireJson) -> IrResult<(Vec<MappingVar>, u64)> {
         }
         let short_field = req_s("short_field")?;
         if !archsig_lang::lexer::is_valid_field_key(&short_field)
-            || !seen_short.insert(short_field.clone())
+            || !seen_short.insert((var_subject.clone(), short_field.clone()))
         {
             return Err(IrError::invalid(
                 "invalid_mapping",
@@ -340,26 +478,38 @@ fn parse_variables(v: &WireJson) -> IrResult<(Vec<MappingVar>, u64)> {
         let _init_tla = req_s("init_tla")?;
         let bound_opt = obj.get("bound").filter(|b| !matches!(b, WireJson::Null));
         let mut variants = Vec::new();
-        match ty.as_str() {
+        let inner_ty = ty
+            .strip_prefix("Option<")
+            .and_then(|s| s.strip_suffix('>'))
+            .unwrap_or(ty.as_str());
+        if ty.starts_with("Option<") && (inner_ty.starts_with("Option<") || inner_ty.is_empty()) {
+            return Err(IrError::invalid(
+                "invalid_mapping",
+                format!("unsupported nested or malformed Option type `{ty}` in tla-mapping"),
+            ));
+        }
+        let parsed_bound = match inner_ty {
             "Z" => {
                 let Some(bv) = bound_opt else {
                     return Err(IrError::invalid(
                         "invalid_mapping",
-                        format!("Z variable `{archsig_field}` must include explicit `bound`"),
+                        format!("{ty} variable `{archsig_field}` must include explicit `bound`"),
                     ));
                 };
-                validate_bound_obj(bv, &archsig_field)?;
+                let b = validate_bound_obj(bv, &archsig_field)?;
                 bounded_state += 1;
+                Some(b)
             }
             "Bool" => {
                 if bound_opt.is_some() {
                     return Err(IrError::invalid(
                         "invalid_mapping",
-                        format!("Bool variable `{archsig_field}` must not specify `bound`"),
+                        format!("{ty} variable `{archsig_field}` must not specify `bound`"),
                     ));
                 }
+                None
             }
-            _other if is_valid_type_ref(&ty) => {
+            _other if is_valid_type_ref(inner_ty) => {
                 if bound_opt.is_some() {
                     return Err(IrError::invalid(
                         "invalid_mapping",
@@ -390,6 +540,7 @@ fn parse_variables(v: &WireJson) -> IrResult<(Vec<MappingVar>, u64)> {
                         format!("finite enum `variants` must not be empty for `{archsig_field}`"),
                     ));
                 }
+                None
             }
             other => {
                 return Err(IrError::invalid(
@@ -397,19 +548,21 @@ fn parse_variables(v: &WireJson) -> IrResult<(Vec<MappingVar>, u64)> {
                     format!("unsupported variable type `{other}` in tla-mapping"),
                 ));
             }
-        }
+        };
         vars.push(MappingVar {
+            subject: var_subject,
             archsig_field,
             short_field,
             tla_var,
             ty,
             variants,
+            bound: parsed_bound,
         });
     }
     Ok((vars, bounded_state))
 }
 
-fn validate_bound_obj(v: &WireJson, field: &str) -> IrResult<()> {
+fn validate_bound_obj(v: &WireJson, field: &str) -> IrResult<IntBound> {
     let map = v.as_obj("tla-mapping.variables[].bound")?;
     let parse_num = |k: &str| -> IrResult<i64> {
         let s = req_field(map, k, "bound")?.as_str(k)?;
@@ -428,10 +581,20 @@ fn validate_bound_obj(v: &WireJson, field: &str) -> IrResult<()> {
             format!("invalid bound for `{field}`: min ({min}) > max ({max})"),
         ));
     }
-    Ok(())
+    Ok(IntBound { min, max })
 }
 
-fn validate_actions(v: &WireJson) -> IrResult<()> {
+fn parse_param_bounds_obj(v: &WireJson) -> IrResult<BTreeMap<String, IntBound>> {
+    let map = v.as_obj("tla-mapping.param_bounds")?;
+    let mut out = BTreeMap::new();
+    for (k, bv) in map {
+        let b = validate_bound_obj(bv, k)?;
+        out.insert(k.clone(), b);
+    }
+    Ok(out)
+}
+
+fn parse_actions(v: &WireJson) -> IrResult<BTreeMap<String, String>> {
     let arr = v.as_arr("tla-mapping.actions")?;
     if arr.is_empty() {
         return Err(IrError::invalid(
@@ -439,6 +602,7 @@ fn validate_actions(v: &WireJson) -> IrResult<()> {
             "tla-mapping `actions` array must not be empty",
         ));
     }
+    let mut action_to_op = BTreeMap::new();
     for item in arr {
         let obj = item.as_obj("tla-mapping.actions[]")?;
         let op = req_field(obj, "archsig_operation", "tla-mapping.actions[]")?
@@ -451,8 +615,9 @@ fn validate_actions(v: &WireJson) -> IrResult<()> {
                 format!("invalid tla-mapping.actions[] entry `{op}`"),
             ));
         }
+        action_to_op.insert(act.to_owned(), op.to_owned());
     }
-    Ok(())
+    Ok(action_to_op)
 }
 
 fn parse_invariants(v: &WireJson) -> IrResult<BTreeMap<String, String>> {
@@ -483,4 +648,78 @@ fn parse_invariants(v: &WireJson) -> IrResult<BTreeMap<String, String>> {
         }
     }
     Ok(inv_to_law)
+}
+
+fn parse_state_constraints_opt(v: Option<&WireJson>) -> IrResult<Vec<String>> {
+    let Some(val) = v.filter(|x| !matches!(x, WireJson::Null)) else {
+        return Ok(Vec::new());
+    };
+    let arr = val.as_arr("tla-mapping.state_constraints")?;
+    let mut out = Vec::with_capacity(arr.len());
+    for item in arr {
+        let obj = item.as_obj("tla-mapping.state_constraints[]")?;
+        let view = req_field(obj, "archsig_view", "tla-mapping.state_constraints[]")?
+            .as_str("archsig_view")?;
+        let short = req_field(obj, "short_name", "tla-mapping.state_constraints[]")?
+            .as_str("short_name")?;
+        let tla_c = req_field(obj, "tla_constraint", "tla-mapping.state_constraints[]")?
+            .as_str("tla_constraint")?;
+        if tla_c.is_empty() || !is_valid_member_qname(view) || !is_valid_lower_ident(short) {
+            return Err(IrError::invalid(
+                "invalid_mapping",
+                format!("invalid tla-mapping.state_constraints[] entry `{view}`"),
+            ));
+        }
+        out.push(view.to_owned());
+    }
+    Ok(out)
+}
+
+fn parse_properties_opt(v: Option<&WireJson>) -> IrResult<BTreeMap<String, String>> {
+    let Some(val) = v.filter(|x| !matches!(x, WireJson::Null)) else {
+        return Ok(BTreeMap::new());
+    };
+    let arr = val.as_arr("tla-mapping.properties")?;
+    let mut out = BTreeMap::new();
+    for item in arr {
+        let obj = item.as_obj("tla-mapping.properties[]")?;
+        let view =
+            req_field(obj, "archsig_view", "tla-mapping.properties[]")?.as_str("archsig_view")?;
+        let short =
+            req_field(obj, "short_name", "tla-mapping.properties[]")?.as_str("short_name")?;
+        let tla_p =
+            req_field(obj, "tla_property", "tla-mapping.properties[]")?.as_str("tla_property")?;
+        if tla_p.is_empty() || !is_valid_member_qname(view) || !is_valid_lower_ident(short) {
+            return Err(IrError::invalid(
+                "invalid_mapping",
+                format!("invalid tla-mapping.properties[] entry `{view}`"),
+            ));
+        }
+        if out.insert(tla_p.to_owned(), view.to_owned()).is_some() {
+            return Err(IrError::invalid(
+                "invalid_mapping",
+                format!("duplicate tla_property `{tla_p}` in tla-mapping.properties[]"),
+            ));
+        }
+    }
+    Ok(out)
+}
+
+fn parse_string_array_opt(v: Option<&WireJson>, field: &str) -> IrResult<Vec<String>> {
+    let Some(val) = v.filter(|x| !matches!(x, WireJson::Null)) else {
+        return Ok(Vec::new());
+    };
+    let arr = val.as_arr(&format!("tla-mapping.{field}"))?;
+    let mut out = Vec::with_capacity(arr.len());
+    for item in arr {
+        let s = item.as_str(&format!("tla-mapping.{field}[]"))?;
+        if s.is_empty() {
+            return Err(IrError::invalid(
+                "invalid_mapping",
+                format!("tla-mapping.{field}[] must be nonempty"),
+            ));
+        }
+        out.push(s.to_owned());
+    }
+    Ok(out)
 }
