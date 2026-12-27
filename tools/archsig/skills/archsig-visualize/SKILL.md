@@ -1,7 +1,7 @@
 ---
 name: archsig-visualize
-description: Scout an ArchSig 0.6.0 workspace (`.atoms`, `.law`, `.archmap`, verification results) and target source code, interview the user on what they want to see, and generate a standalone interactive HTML visualization that pairs Layer 1 code structure (class/type/call/module diagrams) with Layer 2+ architectural geometry (Law boundaries, tiers, invariants, flows, tensions). Use when an engineer wants to understand how a codebase implements its Laws and reduce cognitive debt through visual diagrams rather than reading every line.
-compatibility: Requires sibling `../_shared/references/` directory and an existing ArchSig 0.6.0 workspace + target source tree. Optionally uses an `archsig` 0.6.0 binary (read-only commands only) to refresh verdicts or evidence. No external CDN or Python runtime required.
+description: Scout an ArchSig 0.6.1 workspace (`.atoms`, `.law`, `.archmap`, verification results) and target source code, interview the user on what they want to see, and generate a standalone interactive HTML visualization that pairs Layer 1 code structure (class/type/call/module diagrams) with Layer 2+ architectural geometry (Law boundaries, tiers, invariants, flows, tensions). Use when an engineer wants to understand how a codebase implements its Laws and reduce cognitive debt through visual diagrams rather than reading every line.
+compatibility: Requires sibling `../_shared/references/` directory and an existing ArchSig 0.6.1 workspace + target source tree. Optionally uses an `archsig` 0.6.1 binary (read-only commands only) to refresh verdicts or evidence. No external CDN or Python runtime required.
 ---
 
 # ArchSig Visualize

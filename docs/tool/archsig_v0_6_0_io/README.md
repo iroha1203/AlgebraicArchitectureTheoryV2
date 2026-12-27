@@ -1,6 +1,6 @@
-# ArchSig v0.6.0 I/O 仕様（Unified DSL / AI-Native Edition）
+# ArchSig v0.6.x（現行 v0.6.1）I/O 仕様（Unified DSL / AI-Native Edition）
 
-この仕様は、ArchSig v0.6.0 のすべての入出力・DSL・統一中間表現（IR）・SHIGURE 向け自動変換・CLI・出力仕様を定める一次仕様（Source of Truth）である。
+この仕様は、ArchSig v0.6.x 系列（現行 v0.6.1、プロトコル意味論識別子 `archsig/0.6.0` 非破壊維持）のすべての入出力・DSL・統一中間表現（IR）・SHIGURE 向け自動変換・CLI・出力仕様を定める一次仕様（Source of Truth）である。
 製品像と設計原則は [製品コンセプト](../archsig_v0_6_0_concept.md)、三層分離の根拠と責務範囲は [Tooling 編集ガイドライン](../guideline.md#責務範囲3つの基本入力)、外向け語彙は [公開用語集](../archsig_terminology.md) に従う。
 
 ---

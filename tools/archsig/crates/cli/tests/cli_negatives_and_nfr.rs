@@ -368,7 +368,7 @@ fn commands_formats_and_all_six_nfr_guarantees() -> TRes {
     assert!(
         parse_env(&cli(&ws_init, &["version"]))?
             .summary
-            .contains("0.6.0")
+            .contains("0.6.1")
     );
     assert_eq!(parse_env(&cli(&ws_init, &["help", "verify"]))?.exit_code, 0);
     assert_eq!(cli(&ws_init, &["--jobs", "0", "version"]).exit_code, 64);

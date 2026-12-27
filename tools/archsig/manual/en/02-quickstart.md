@@ -12,7 +12,7 @@ cli="$bundle/bin/archsig"
 "$cli" version
 ```
 
-`stdout` emits a single-line deterministic JSON envelope (`archsig.response/1`, `semantics: "archsig/0.6.0"`, `"version": "0.6.0"`).
+`stdout` emits a single-line deterministic JSON envelope (`archsig.response/1`, `semantics: "archsig/0.6.0"`, `"version": "0.6.1"`).
 
 To verify all bundled UC-1..UC-10 and negative assets against the binary in an isolated directory (pure POSIX `sh`, no Python required):
 

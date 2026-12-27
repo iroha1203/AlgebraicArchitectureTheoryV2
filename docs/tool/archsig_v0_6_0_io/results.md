@@ -1,6 +1,6 @@
 # 統一出力封筒（`archsig.response/1`）と監査証跡仕様
 
-本書は、ArchSig v0.6.0 の全コマンドが返す **統一出力封筒（`archsig.response/1`）**、型付きハンドル、自動行番号解決付き `findings[]`、AI 自律ループ用の `next_actions[]`、`proof_scope`、監査証跡（`evidence.json`）、および `-H` / `--human` 表示形式を規定する。
+本書は、ArchSig v0.6.x（現行 v0.6.1、仕様識別子 `archsig/0.6.0`）の全コマンドが返す **統一出力封筒（`archsig.response/1`）**、型付きハンドル、自動行番号解決付き `findings[]`、AI 自律ループ用の `next_actions[]`、`proof_scope`、監査証跡（`evidence.json`）、および `-H` / `--human` 表示形式を規定する。
 
 旧版の `ShigureOutcome`（22 個の縦割り `Option` 欄）および基本チェックと SHIGURE エンジンで分かれていた旧版の別フォーマット出力は完全に廃止する。
 
@@ -119,17 +119,18 @@
 | `false_match_counterexample` | `local_selections: Object`, `mismatched_coord: String`, `left_patch`, `left_value`, `right_patch`, `right_value`, `verified: bool` | `compose --visibility` の偽一致反例 |
 | `conflict_set` / `support_candidate` / `insufficient_candidates` | `priority`（`"high_llm_candidate" \| "medium_conflict" \| "low_unverified"`）, `kind`, `source_ids`, `candidate_ids`, `origin_kinds`, `reason`, `locations` | `triage` 競合優先順位・最小根拠候補 |
 | `hensel_local_obstruction` / `tower_lim1_obstruction` / `guarded_op_domain_conflict` / `normalization_section_missing` / `normalization_info_loss` / `symmetry_lift_h2_obstruction` / `modular_domain_expansion_leak` / `derived_intersection_tor1_nonzero` / `spectral_mode_mismatch` / `spectral_monodromy_obstruction` / その他診断・合成系 | 種別固有キー（`prime`, `exponent`, `modulus`, `nodes_explored`, `cech_torsion_order`, `residue_class`, `mittag_leffler_holds`, `lhs_state`, `rhs_state`, `reason`, `word`, `lhs_defined`, `rhs_defined`, `class_index`, `candidate_states`, `op_name`, `fiber_class_index`, `fixed_rep`, `kernel_size`, `failing_pair`, `failing_word`, `vertical_group_order`, `vertical_group_abelian`, `target_domain`, `intersection_growth_dim`, `tor1_coker_dim`, `leaked_witness_vectors`, `value_map_descends`, `common_solution_exists`, `intersection_gb_len`, `product_gb_len`, `witness_polys`, `coarse_char_poly`, `fine_char_poly`, `coarse_sqfree`, `fine_sqfree`, `spectra_matched`, `sqfree_matched`, `param_var`, `total_degree_z`, `separable_degree_z`, `discriminant`, `global_section_count`, `global_mode_selectable`, `all_roots_split`, `verified` 等） | 局所／$\lim^1$／商／正規化／$H^2$／モジュラ膨張／$\mathrm{Tor}_1$／スペクトル／モノドロミー障害・候補証明 |
-| `explain_observed_facts` / `explain_applicability` / `explain_backend_and_evidence` / `explain_reevaluation` | `handle`/`ir_sync`/`fact_count`/`total_fact_count`/`truncated`/`omitted_count`/`missing_fact_count`/`facts_scope`/`facts`（読込・低下失敗時は `ir_sync_error` 併記）, `applicability_satisfied`/`checks`, `backends_used`/`backend_reasons`/`certificate_summaries`, `reevaluation_verified`/`reevaluation` | `archsig explain <handle>` 根拠 4 節 |
-| `why_not_fix_violated` / `why_not_allow_out_of_scope` / `why_not_goal_violated` / `why_not_invariant_violated` | `fix_kind`/`target`/`detail`, `reason`/`subject`/`field`/`assigned`/`detail`（未指定連動スロット競合時は `pinned_unspecified_slots` 併記）, `goal_kind`（`"goal" \| "invertible"`）/`expression`/`detail`, `invariant`/`bindings`/`detail` | `solve --why-not` 違反理由 |
+| `explain_observed_facts` / `explain_applicability` / `explain_backend_and_evidence` / `explain_reevaluation` | `handle`/`ir_sync`/`fact_count`/`total_fact_count`/`truncated`/`omitted_count`/`missing_fact_count`/`facts_scope`/`facts`（読込・低下失敗時は `ir_sync_error` 併記）, `applicability_satisfied`/`checks`, `backends_used`/`backend_reasons`（英語統一）/`certificate_summaries`（小配列・小オブジェクト展開）, `reevaluation_verified`/`reevaluation` | `archsig explain <handle>` 根拠 4 節（`ir_sync == "drifted"` 時は警告＋フラグ復元済み再実行コマンドを `next_actions[]` に付与） |
+| `why_not_fix_violated` / `why_not_allow_out_of_scope` / `why_not_goal_violated` / `why_not_invariant_violated` | `fix_kind`/`target`/`detail`, `reason`/`subject`/`field`/`assigned`/`detail`（未指定連動スロット競合時は `pinned_unspecified_slots` 併記）, `goal_kind`（`"goal" \| "invertible"`）/`expression`（表面 DSL 表記）/`detail`, `invariant`/`bindings`/`detail` | `solve --why-not` 違反理由 |
+| `unmodeled_changed_path` / `tla_liveness_violated` / `tla_bound_exceeded` / `coverage_gap` / `op_graph_separation_deficit` / `op_graph_extension_obstruction` | `path`/`detail`（`unmodeled_changed_path`）, `trace_steps[]`/`lasso_loop_start`/`exceeded_variables[]`（TLA+ 還流系）, `detail`/未分離ファイバー・最小追加観測（`coverage_gap`・`op_graph_separation_deficit`・`op_graph_extension_obstruction`） | `diff --impact` 未モデル化パス検知、`tla ingest` 活性違反・`TypeOK` 超過変数特定、`plan-obs --coverage` テスト漏れ、および `plan-obs --op-graph` 分離不足／延長障害 |
 
 ### 2.4 `next_actions[]`（AI 自律ループの機械可読ガイド）
 AI エージェントが次の 1 手を推測で誤らないよう、状態に応じて具体的な次アクションを返す。
 
 | `action` | 主なフィールド | 発行される状況 |
 | --- | --- | --- |
-| `"run_command"` | `command`, `reason` | 未決ハンドルに対する `archsig plan-obs --from ...`、鮮度ずれに対する `archsig diff --impact` や `archsig lock --relocate`、候補検算の `archsig verify --on ...` 等 |
+| `"run_command"` | `command`, `reason` | 未決ハンドルに対する `archsig plan-obs --from ...`、鮮度ずれに対する `archsig diff --impact` や `archsig lock --relocate`、`diff --impact` 後の `archsig verify --from-diff <h>`、`explain` の `drifted` 時再実行、候補検算の `archsig verify --on ...`、TLA+ 反例還流後の `verify`/`plan-obs --test-cases --from-tla`/`solve` 等 |
 | `"record_observation"` | `snapshot`, `subject`, `field`, `suggested_locations`, `reason` | `unobserved_dependency` で不足スロットが特定されたとき |
-| `"run_tla"` | `command`, `reason` | ガード付き `operation` に `--all-words` を実行したとき、または並行インターリービング検証が必要なとき |
+| `"run_tla"` | `command`, `reason` | ガード付き `operation` に `--all-words` を実行したとき、または並行インターリービング検証が必要なとき（`--workspace` / `--root` および実モジュール名を伝播） |
 | `"adjust_limit"` | `limit_name`, `current`, `observed`, `command` | 設定可能な SHIGURE 50 項目上限の `resource_limit_exceeded` 発生時（`max_cech_simplices`・`max_view_depth` 等の固定上限超過時は `"ask_human"` / `review_constraints_or_scope` を発行） |
 | `"ask_human"` | `gate`, `options`, `reason` | 人間判断の 4 関門（`adopt_required_law` / `confirm_observation` / `review_constraints_or_scope` / `choose_among_solutions`）に到達したとき |
 
@@ -138,7 +139,7 @@ AI エージェントが次の 1 手を推測で誤らないよう、状態に�
 
 * `scope_kind`:
   * `"exact_algebraic_model"`: 厳密な有限／線形／多項式／代数モデル上の計算結果
-  * `"bounded_model_check"`: TLA+（TLC）等の有限境界モデル検査結果（`bounded: true`、`bounds` 明記）
+  * `"bounded_model_check"`: TLA+（TLC）等の有限境界モデル検査結果および有限標本検査（`plan-obs --check-fibers` / `--test-cases` 等、`bounded: true` 明記）
   * `"partial_evaluation"`: 欠測を含む三値論理・閉部分観測上の確定結果
 * `backends_used`: コンパイラが自動選択した内部バックエンド名一覧（監査・デバッグ用）
 * `source_freshness`:
@@ -147,9 +148,9 @@ AI エージェントが次の 1 手を推測で誤らないよう、状態に�
   * `"unchecked"`: `--no-root` 指定時、`archsig.lock` 不在時、または未ロックアンカーが存在する状態
   * 同一 IR に対するキャッシュヒット時は、重い再計算を行わずに今回の実測 `source_freshness` を返却封筒および `.archsig/store/<handle>.json` の双方へ反映する。`.archsig/store/<handle>.json` または `.archsig/evidence/<handle>.json` が欠損・破損している場合は空証跡を返さず再計算して証跡を再保存する。
 * `applicability_satisfied`: 適用条件をすべて満たしたか
-* `bounded`: 有限境界仮定に依存する結果か（TLC 有限境界通過時は `true`）
+* `bounded`: 有限境界仮定に依存する結果か（TLC 有限境界通過時および有限標本検査時は `true`）
 * `vacuously_true_empty_fiber`: 解釈分岐の候補空間が空（0 件）による形式だけの成立（空ファイバー）の場合のみ `true` を明示する。この場合、`verdict` は必ず `"undetermined"`（exit `2`、理由コード `empty_interpretation_fiber`）とし、全解釈成立（`established`）と混同させない
-* `reevaluation_verified`: 復元した解・射・移行計画を元式へ独立再代入して一致確認できたか
+* `reevaluation_verified`: 復元した解・射・移行計画・テストケースを元式へ独立再代入して一致確認できたか
 
 ---
 
@@ -162,7 +163,7 @@ AI エージェントが次の 1 手を推測で誤らないよう、状態に�
   1. `inputs`: 実行時点の `archsig.lock` スナップショット（全語彙 digest と全参照ファイルの SHA-256・`byte_span`）
   2. `ir_digest`: 計算対象となった統一 IR 部分グラフの canonical SHA-256
   3. `applicability_checks[]`: コンパイラが検査した全適用条件の合否と根拠
-  4. `certificates`: バックエンド別の厳密証明データ（通常 `verify` 複数違反列挙要約 `verify_violations`（`max_violations_per_invariant`, `reported_violations`, `total_violations`, `truncated`, `invariants[]`）、Rabinowitsch $1=\sum h_i f_i$、$d^1 d^0 = 0$ 検算、SNF $UMV=D$、双対汎関数 $\lambda$、アリアドネ局所消去・極小範囲・双対ハイパー辺 `ariadne`、反復塔 Mittag–Leffler / $\lim^1$ 解析 `tower_lim1`、ガード付き商閉包 `totalized_quotient`、正規化切断・$K_Y$ 解析 `normalization_section`、対称変換 Holonomy / $H^2$ 判定 `holonomy_h2`、モジュラ定義域輸送・値降下 `modular_domain_transport`、導来交差 `derived_tor1`、スペクトル比較 `spectral_comparison`、モノドロミー大域切断 `spectral_monodromy`、閉包恒等式、MUS 等）
+  4. `certificates`: バックエンド別の厳密証明データ（通常 `verify` の `verify_violations` / `verify_outcomes` / 増分検証 `incremental_verify`、一様語長所属恒等式証明 `uniform_word_length_membership`、操作グラフ有限決定 `op_graph_determination`、再同定 groupoid `reidentification_groupoid`、最小実現 `minimal_realization`、Law 駆動 QA `test_cases` / `coverage_diagnosis`、TLA+ 還流 `tla_ingest`［`trace_steps[]` / `exceeded_variables[]`］、Rabinowitsch $1=\sum h_i f_i$、$d^1 d^0 = 0$ 検算、SNF $UMV=D$、双対汎関数 $\lambda$、アリアドネ局所消去・極小範囲・双対ハイパー辺 `ariadne`、反復塔 Mittag–Leffler / $\lim^1$ 解析 `tower_lim1`、ガード付き商閉包 `totalized_quotient`、正規化切断・$K_Y$ 解析 `normalization_section`、対称変換 Holonomy / $H^2$ 判定 `holonomy_h2`、モジュラ定義域輸送・値降下 `modular_domain_transport`、導来交差 `derived_tor1`、スペクトル比較 `spectral_comparison`、モノドロミー大域切断 `spectral_monodromy`、閉包恒等式、MUS 等）
   5. `reevaluation`: 元 Law・元操作への独立再評価検算ログ
 
 ---
@@ -176,7 +177,7 @@ AI エージェントが次の 1 手を推測で誤らないよう、状態に�
 Summary: 許容変更 adjust_discount では整数解が存在しません（有理数上では可解、mod 4 で障害）
 
 Findings (1):
-  1. [blocking] 整数修復障害（2^2 = 4 で局所非可解） (integer_prime_power_unsolvable)
+  1. [obstruction / blocking] 整数修復障害（2^2 = 4 で局所非可解） (integer_prime_power_unsolvable)
      at services/ledger/balance.rs:42-58 [observed / static_analysis]
      detail: modulo=4, rational_solution=-1/2, snf_agrees=true
 
@@ -188,4 +189,10 @@ Scope: exact_algebraic_model | backends=[snf, integer_obstruction] | freshness=f
 Evidence: .archsig/evidence/h_sol_9f2a4c.json (inspect via `archsig show h_sol_9f2a4c --evidence`)
 ```
 
-* `archsig explain <handle> -H` 指定時は 4 セクション（`1. Observed Facts & Sources`、`2. Applicability Checks`、`3. Backends & Evidence Summary`、`4. Re-evaluation & Verification`）で根拠を展開表示する。
+* **v0.6.1 `-H` 出力品質規約**:
+  * 欠測スロット（`missing_slots`）および `record_observation` の `suggested_locations`（`path:L1-L2`）を表示する。
+  * `solve --why-not` は生 IR AST ダンプや 3 重出力を行わず、表面 DSL 表記（`a.tier >= 1 implies a.balance == 100` 等）で表示する。
+  * 小さな配列・小オブジェクト・分岐名・反例引数・`certificates` 要約を展開表示し、SHIGURE 内部マングル名（`v_Schema_Entity_field`, `ext_...` 等）はファイルパス境界を保護したうえで `Entity.field` へ復元する。
+  * `help` / `status` / `version` / `init` には誤った `[candidate_solution]` タグを出さず、`diff --impact` の `impacted_law_decl` は `[impact / <severity>]` として表示する（JSON 側の `FindingKind` 11 種は非破壊維持）。
+  * `plan-obs --test-cases -H` は Given/When/Then の Markdown テスト仕様表を、`tla ingest -H` は反例トレースのタイムライン（`Timeline`）と超過変数一覧を表示する。
+  * `archsig explain <handle> -H` は英語統一された 4 セクション（`1. Observed Facts & Sources`、`2. Applicability Checks`、`3. Backends & Evidence Summary`、`4. Re-evaluation & Verification`）で根拠を展開表示し、`ir_sync == "drifted"` 時は冒頭に `WARNING [DRIFTED]` と再実行案内を出す。

@@ -16,5 +16,6 @@ mod cli_v0_6_1_group_d_regressions;
 mod cli_v0_6_1_group_e_regressions;
 mod cli_v0_6_1_group_f_regressions;
 mod cli_v0_6_1_group_g_regressions;
+mod cli_v0_6_1_self_model_verification;
 mod cli_verify_and_record_regressions;
 mod common;

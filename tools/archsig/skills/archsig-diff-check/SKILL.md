@@ -1,7 +1,7 @@
 ---
 name: archsig-diff-check
-description: Check whether a pull request or local code diff conforms to existing ArchSig 0.6.0 design rules and measure its impact. Requires an already initialized ArchSig workspace with schemas, laws, and maps; if none exists, stops and guides the user to create initial laws and workspace first instead of guessing. Runs freshness detection, `diff --impact`, 4-stage lock recovery, incremental `v2 extends v1` observation, `verify`, `diff`, and optional `compose --merge`.
-compatibility: Requires a single archsig 0.6.0 binary (semantics archsig/0.6.0) matching the host OS/CPU, an existing ArchSig workspace, and sibling `../_shared/` directory. No Python runtime required for core operation.
+description: Check whether a pull request or local code diff conforms to existing ArchSig 0.6.1 design rules and measure its impact. Requires an already initialized ArchSig workspace with schemas, laws, and maps; if none exists, stops and guides the user to create initial laws and workspace first instead of guessing. Runs freshness detection, `diff --impact --changed -` (with unmodeled path detection), 4-stage lock recovery, incremental `v2 extends v1` observation, `verify --from-diff` / `verify`, `diff`, and optional `compose --merge`.
+compatibility: Requires a single archsig 0.6.1 binary (semantics archsig/0.6.0) matching the host OS/CPU, an existing ArchSig workspace, and sibling `../_shared/` directory. No Python runtime required for core operation.
 ---
 
 # ArchSig Diff Check
@@ -41,11 +41,13 @@ Determine the changed file list (relative to `--root`) from the user's request, 
 
 ```sh
 "$cli" status --workspace "$ws/archsig.workspace" --root "$repo" --freshness
-"$cli" diff --workspace "$ws/archsig.workspace" --root "$repo" --impact --changed "src/a.rs,src/b.rs"
+git -C "$repo" diff --name-only | "$cli" diff --workspace "$ws/archsig.workspace" --root "$repo" --impact --changed -
+# Or pass explicit paths:
+# "$cli" diff --workspace "$ws/archsig.workspace" --root "$repo" --impact --changed "src/a.rs,src/b.rs"
 ```
 
-- Review `impacted_law_decl` and drifted anchors (`line_shifted`, `stale_content`).
-- If no observed anchors or modeled modules are impacted and freshness is clean, report that explicitly along with any newly added production files that are not yet modeled in `*.archmap`.
+- Review `impacted_law_decl`, `unmodeled_changed_path` (changed files with no anchor in `.archmap`), and drifted anchors (`line_shifted`, `stale_content`).
+- If no observed anchors or modeled modules are impacted and freshness is clean, report that explicitly along with every `unmodeled_changed_path` entry.
 
 ### Step 3: Execute Strict 4-Stage Freshness Recovery
 
@@ -73,6 +75,9 @@ Never overwrite `stale_content` anchors blindly. Follow [Core Rules §4](../_sha
 ```sh
 "$cli" fmt --workspace "$ws/archsig.workspace" --check
 "$cli" status --workspace "$ws/archsig.workspace" --root "$repo" --freshness
+# Single-pass incremental re-verification using the `diff --impact` handle (fails closed if baseline drifted):
+"$cli" verify --workspace "$ws/archsig.workspace" --root "$repo" --from-diff <h_dif> -H
+# Or full verification on the new snapshot:
 "$cli" verify --workspace "$ws/archsig.workspace" --root "$repo" --snapshot <v_next> -H
 "$cli" diff --workspace "$ws/archsig.workspace" --root "$repo" <v_base> <v_next>
 ```
@@ -86,10 +91,11 @@ Never overwrite `stale_content` anchors blindly. Follow [Core Rules §4](../_sha
 
 Summarize clearly for PR review or pre-commit check:
 
-1. **Changed files & impacted laws** (`diff --impact`).
+1. **Changed files, unmodeled paths, & impacted laws** (`diff --impact`).
 2. **Freshness & snapshot delta**: Anchors relocated, anchors rehashed individually, and facts updated in `<v_next> extends <v_base>`.
-3. **Regression verdict**: Output of `verify <v_next>` and `diff <v_base> <v_next>` (new violations with `path:L1-L2`, resolved violations, or `established` with no regressions).
+3. **Regression verdict**: Output of `verify --from-diff <h_dif>` / `verify <v_next>` and `diff <v_base> <v_next>` (new violations with `path:L1-L2`, resolved violations, or `established` with no regressions).
 4. **Human gates / next steps**:
    - If `via llm_candidate` readings were added -> flag `confirm_observation`.
    - If regressions were found and the user wants repair options -> hand off to [archsig-design-explore](../archsig-design-explore/SKILL.md).
+   - If the user wants a minimal QA regression test suite scoped to the impacted laws -> hand off to [archsig-test-design](../archsig-test-design/SKILL.md) (`plan-obs --test-cases --from-diff <h_dif>`).
    - Remind that model verification (`exact_algebraic_model`) complements but does not replace running real tests.

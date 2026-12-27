@@ -36,7 +36,12 @@ pub(crate) fn run_help(opts: &HelpOpts, _global: &GlobalOpts, _stderr: &mut Stri
                 .collect::<Vec<_>>()
                 .join(", ")
         ),
-        None => "ArchSig v0.6.0 unified AI-native architecture CLI (16 commands)".to_owned(),
+        None => concat!(
+            "ArchSig v",
+            env!("CARGO_PKG_VERSION"),
+            " unified AI-native architecture CLI (16 commands)"
+        )
+        .to_owned(),
     };
     let list_json: Vec<WireJson> = match selected {
         Some(c) => vec![WireJson::obj([

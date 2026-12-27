@@ -34,7 +34,7 @@ use num_bigint::BigInt;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-pub const COMPILER_BACKEND_VERSION: &str = "archsig-0.6.0-b7";
+pub const COMPILER_BACKEND_VERSION: &str = "archsig-0.6.1";
 
 /// SHIGURE の生スロット表記（`"snap.subj.field"` / `"subj.field"` / `"field"`、`m[a.b]` 含む）を `SlotKey` 集合へ変換する。
 pub(crate) fn raw_slots_to_keys<I, S>(default_snap: Option<&str>, slots: I) -> BTreeSet<SlotKey>

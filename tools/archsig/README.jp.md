@@ -1,4 +1,4 @@
-# ArchSig v0.6.0
+# ArchSig v0.6.1
 
 [English version](README.md)
 
@@ -8,27 +8,27 @@
 
 ## 主な機能
 
-1. **守りたい性質の検査（要件・業務仕様・設計規約・コーディング規約）** — `archsig verify` / `archsig plan-obs`
+1. **守りたい性質の検査と Law 駆動 QA テスト設計（要件・業務仕様・設計規約・コーディング規約）** — `archsig verify` / `archsig plan-obs`
    - 割引上限や請求金額・残高の不変条件、状態遷移の前提条件といった業務仕様、公開 API の互換性境界、複数サービス間のデータ整合性、設計規約・コーディング規約まで、コードの観測事実（**Atom**）に対して Law が成立するかを検査します。
-   - 違反時は実コードの 1-based 行範囲と根拠を示します。未観測の項目があれば推測で埋めず、`undetermined`（判定不能）と次に確認すべき最小箇所を提示します。
+   - 違反時は実コードの 1-based 行範囲と根拠を示します。未観測の項目があれば推測で埋めず、`undetermined`（判定不能）と次に確認すべき最小箇所を提示します。さらに統一 Law から Evaluator 検算済みのテスト仕様（`plan-obs --test-cases`）と仕様識別カバレッジ診断（`plan-obs --coverage`）を導出できます。
 2. **複数 PR・並行変更の整合性判定とモデル統合** — `archsig compose`
    - 並行して進む複数の PR や担当者・AI エージェントの変更案が、守りたい性質を壊さずに合流できるかを判定します（`--merge`）。
    - チームやサービス単位で分担観測したモデルの統合（`--assemble`）、公開境界を固定した内部実装の置換検証（`--internal-replace`）、段階移行計画の検証（`--migrate`）にも対応します。
-3. **守りたい性質を保ったままコードを直す修正案の探索** — `archsig solve` / `archsig diff`
-   - 固定したい部分と変更してよい範囲を Law に宣言することで、制約を満たす修正候補を探索します。
-   - 複数候補の列挙、最小変更範囲・コストの最適化（`--optimize`）、不成立診断や特定案の却下理由照会（`--diagnose` / `--why-not`）、将来要求への耐性確認（`--future-req`）、変更後の影響抽出・差分比較（`archsig diff`）まで一貫して扱えます。
+3. **守りたい性質を保ったままコードを直す修正案の探索と増分再検証** — `archsig solve` / `archsig diff`
+   - 固定したい部分と変更してよい範囲を Law に宣言することで、制約を満たす修正候補を探索します（有界整数差分不等式、`Q` 狭義不等式、`--from` 構造再利用、第VII部再構成ハンドルに対応）。
+   - 複数候補の列挙、最小変更範囲・コストの最適化（`--optimize`）、不成立診断や特定案の却下理由照会（`--diagnose` / `--why-not`）、将来要求への耐性確認（`--future-req`）、変更後の影響抽出（`diff --impact --changed -`）と単一パス増分再検証（`verify --from-diff`）まで一貫して扱えます。
 4. **TLA+ や既存静的解析ツールとの連携** — `archsig triage` / `archsig tla`
    - **既存静的解析ツール連携**: コンパイラ・型チェッカ・Linter から得た事実を `static_analysis` として **ArchMap（観測データ）** へ取り込み、仕様書や LLM 読解候補との食い違いを優先順位付けできます（`archsig triage`）。
-   - **TLA+（TLC）双方向連携**: ガード付き状態遷移や並行処理など有界モデル検査が有効な性質を TLA+ 仕様へ導出し（`archsig tla export`）、TLC の通過結果や反例トレースを根拠付きで取り込めます（`archsig tla ingest`）。
+   - **TLA+（TLC）双方向連携**: ガード付き状態遷移や複数エンティティ・複数主体の並行処理（`--op`・`--state-constraint`・`--eventually`/`--fairness`・`--from-mapping`）を TLA+ 仕様へ導出し（`archsig tla export`）、TLC の通過結果・安全性/デッドロック/活性違反の反例タイムライン・`TypeOK` 超過変数診断を根拠付きで取り込めます（`archsig tla ingest`）。
 
 ## 特徴（他のアプローチとの違い）
 
 - **特定のプログラミング言語やフレームワークに依存しない**: あえて言語固有のパーサや解析器を内蔵せず、観測（既存静的解析＋LLM 読解）と計算核を分離することで、言語仕様やフレームワークの枠にとらわれない自由度を実現しています。TypeScript・Python・Go・Rust などが混在するリポジトリやマイクロサービス横断でも、同じスキーマ（**Atom 定義**）と Law で一貫して解析できます。
 - **Rust 製単一バイナリ CLI で高速・クロスコンパイル対応**: Python や Node などの外部ランタイム不要で高速に動作し、クロスコンパイルにより Linux・macOS・Windows など多様なローカル環境・CI・AI エージェント環境で動かせます。
 - **表現力の高い Law DSL（書ける性質なら何でも扱える）**: 統一 DSL（`*.atoms`・`*.law`・`*.archmap`）は、厳密数値型（`Z`・`Q`・`Fp`）、代数的データ型、集合・マップ、参照・所有関係、全称・条件分岐を備え、`view`・`expose`・`invariant`・`operation`・`change`・`correspondence`・`migration` の 7 プリミティブで記述できます。固定のルール集に縛られず、DSL で表現できる性質なら対象を問わずコード化できます。
-- **LLM のコード読解により、静的解析では取れない意味論を扱える**: 同梱 SKILL 群（`archsig-spec-check`・`archsig-diff-check`・`archsig-design-explore`・`archsig-visualize`・`archsig-observe`・`archsig-help`）を通じて LLM がコードの使用文脈・業務意図・暗黙の前提を `llm_candidate` として観測します。機械確定できる事実（`static_analysis`）と意味論の読解を、事実の区分・取得手段を分離したまま突き合わせられます。
-- **AAT / SHIGURE にもとづく SHIGURE エンジン**: 判定・修正案探索・複数変更の統合計算は LLM の推測に委ねず、スキームやスタックを取り入れた最新版 AAT である **SHIGURE** の Rust 実装（**SHIGURE エンジン**）が厳密に計算し、すべての結論に検算可能な監査証跡（`evidence`）を残します。適用範囲外や観測不足では暗黙の近似を返しません。
-- **ソースコードを基準（SSOT）にし、実装とモデルのずれを抑える**: 現在の実装の基準（Single Source of Truth）はソースコードです。観測事実に実ファイルの行範囲を紐づけて `archsig.lock` でハッシュと鮮度を自動管理し、実コード変更後は影響抽出と再観測で整合性を確認するため、形式手法にありがちな実装とモデルの乖離が起きにくい構成です。
+- **LLM のコード読解により、静的解析では取れない意味論を扱える**: 同梱 SKILL 群（**全 7 本**: `archsig-spec-check`・`archsig-diff-check`・`archsig-test-design`・`archsig-design-explore`・`archsig-visualize`・`archsig-observe`・`archsig-help`）を通じて LLM がコードの使用文脈・業務意図・暗黙の前提を `llm_candidate` として観測します。機械確定できる事実（`static_analysis`）と意味論の読解を、事実の区分・取得手段を分離したまま突き合わせられます。
+- **AAT / SHIGURE にもとづく SHIGURE エンジン**: 判定・修正案探索・再構成・複数変更の統合計算は LLM の推測に委ねず、スキームやスタックを取り入れた最新版 AAT である **SHIGURE** の Rust 実装（**SHIGURE エンジン**）が厳密に計算し、すべての結論に検算可能な監査証跡（`evidence`）を残します。適用範囲外や観測不足では暗黙の近似を返しません。
+- **ソースコードを基準（SSOT）にし、実装とモデルのずれを抑える**: 現在の実装の基準（Single Source of Truth）はソースコードです。観測事実に実ファイルの行範囲を紐づけて `archsig.lock` でハッシュと鮮度を自動管理し、実コード変更後は影響抽出と再観測で整合性を確認するため、形式手法にありがちな実装とモデルの乖離が起きにくい構成です。ArchSig 自身のアーキテクチャ規律も `tools/archsig/self_model/` でセルフホスティング検証しています。
 
 | アプローチ | 主な得意領域 | ArchSig との違い |
 | --- | --- | --- |
@@ -57,6 +57,7 @@ archsig version
 - **何から始めるか相談したい（読み取り専用）**: [archsig-help](skills/archsig-help/SKILL.md)（最適な SKILL・DSL・コマンド列を提案）
 - **仕様書・PRD・規約・コーディングルールへの適合チェック**: [archsig-spec-check](skills/archsig-spec-check/SKILL.md)
 - **PR / ローカル差分の適合・影響チェック（既存ワークスペース前提）**: [archsig-diff-check](skills/archsig-diff-check/SKILL.md)
+- **Law 駆動 QA テスト設計・テスト漏れ診断・PR/TLC リグレッション計画**: [archsig-test-design](skills/archsig-test-design/SKILL.md)
 - **修復案・設計案・将来要求耐性・段階移行の探索**: [archsig-design-explore](skills/archsig-design-explore/SKILL.md)
 - **コード構造（Layer 1）と幾何（Layer 2+）をセットで HTML 可視化**: [archsig-visualize](skills/archsig-visualize/SKILL.md)
 - **統合 SKILL（複合タスク・大規模構築・TLA+ 連携・全 16 コマンド）**: [archsig-observe](skills/archsig-observe/SKILL.md)
@@ -182,7 +183,7 @@ archsig solve --change BillingRules.adjust_discount --snapshot v1 -H
 - [日本語マニュアル 目次](manual/ja/README.md)（[English Manual](manual/en/README.md)）
 - [第 1 章: 概要と基本概念](manual/ja/01-overview.md)
 - [第 2 章: クイックスタート](manual/ja/02-quickstart.md)
-- [第 3 章: 同梱 SKILL ガイド（専門 4 本＋統合＋ヘルプ）](manual/ja/03-bundled-skill.md)
+- [第 3 章: 同梱 SKILL ガイド（専門 5 本＋統合＋ヘルプ）](manual/ja/03-bundled-skill.md)
 - [第 4 章: 入出力の仕組みと読み方](manual/ja/04-inputs-and-outputs.md)
 - [第 5 章: 実践利用ケース集（全 11 シナリオ）](manual/ja/05-use-cases.md)
 - [第 6 章: CLI コマンドリファレンス（全 16 コマンド）](manual/ja/06-cli-and-queries.md)
@@ -192,6 +193,7 @@ archsig solve --change BillingRules.adjust_discount --snapshot v1 -H
 
 - [archsig-spec-check](skills/archsig-spec-check/SKILL.md) — 仕様書・PRD・設計規約・コーディングルールの適合チェック
 - [archsig-diff-check](skills/archsig-diff-check/SKILL.md) — PR / ローカル差分の適合・影響チェック（既存ワークスペース前提）
+- [archsig-test-design](skills/archsig-test-design/SKILL.md) — Law 駆動 QA テスト設計・テスト漏れ診断・PR/TLC リグレッション計画
 - [archsig-design-explore](skills/archsig-design-explore/SKILL.md) — 修復案・設計案・将来要求耐性・段階移行の探索
 - [archsig-visualize](skills/archsig-visualize/SKILL.md) — Layer 1（コード構造）＋ Layer 2+（幾何）を対話的に HTML 可視化
 - [archsig-observe](skills/archsig-observe/SKILL.md) — 統合 SKILL（複合タスク・大規模モデリング・TLA+・全 16 コマンド）

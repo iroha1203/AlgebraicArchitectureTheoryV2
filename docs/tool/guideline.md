@@ -78,7 +78,7 @@ ArchSig は外部ツールを一切接続しなくても**単体で十分に機�
 
 ## 開発ルール
 
-- **セルフホスティング（ArchSig で ArchSig を開発する）**: ArchSig 自身のアーキテクチャ規律・不変条件（コマンド体系・統一 IR 起点・三層分離・疎結合境界・`undetermined` 規律・ハンドル受け渡し仕様等）は、ArchSig 自身の統一 DSL セルフモデル（`tools/archsig/self_model/`）として実コードへアンカー接続して管理する。ArchSig 本体を変更する際は、セルフモデルのアンカー同期と自己検証（`verify`・`lock --check` 等）を行い、結論注入なしで健全性を保つ。
+- **セルフホスティング（ArchSig で ArchSig を開発する）**: ArchSig 自身のアーキテクチャ規律・不変条件（16 コマンド体系・統一 IR 起点・三層分離・疎結合境界・`undetermined` 規律・ハンドル受け渡し仕様等）は、ArchSig 自身の統一 DSL セルフモデル（`tools/archsig/self_model/archsig.workspace`、`schemas/archsig_arch.atoms`、`laws/archsig_discipline.law`、`maps/archsig_crates.archmap`、`archsig.lock`）として実コード（`tools/archsig/crates/**`）へアンカー接続して管理する。ArchSig 本体を変更する際は、ビルドした `archsig` で `fmt --check`・`lock --check`・`verify --no-cache`・`diff --impact`・`plan-obs --test-cases` を実行してアンカー同期と自己検証を行い（結論注入禁止・原始観測のみ記録）、自動テスト（`tools/archsig/crates/cli/tests/cli_v0_6_1_self_model_verification.rs`）で継続的に健全性を確認する。
 - **仕様・EBNF・同梱資産の 3 点同期**: [ArchSig I/O 仕様](archsig_v0_6_0_io/README.md)（および [TLA+ 連携仕様](archsig_tla_bridge.md)）に書かれていない振る舞いを実装で決めたら、同じ変更の中で仕様書にも反映する。構文・CLI・出力スキーマに触れる PR では、① EBNF（未定義非終端記号・省略時既定値・順序規則）と負例パーサテスト、② 結果仕様（`results.md` 等）と実バイナリテスト、③ 同梱 SKILL・`verify-assets`・[公開用語集](archsig_terminology.md) の 3 点同期を完了条件とする。
 - **表現先決めと垂直スライス**: 新しい計算領域（SHIGURE の一般構成など）に着手するときは、個別ケースを横並び実装する前に、**中心データ構造・中間表現（IR）・モジュール境界**を先に固定し、最小の垂直スライスを入口から出力まで一気通貫させてから対象を広げる。
 - **先回り実装の抑止**: キャッシュ（再利用）、予算制御、パッケージング、終了コードやエラー形式の細かな作り込みは、代表題材を同梱 SKILL から通しで動かして必要性を実測するまで PRD に入れない。

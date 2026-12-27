@@ -2,16 +2,16 @@ lock version 1 {
   schema ArchSigArch version 1 digest "sha256:c186a4de5b6b2f535b072a686732c398b5289422c0da1ae2fb682cc1aa5c40b0";
 
   source "Cargo.toml" {
-    digest "sha256:606b79604615efc47ec7af3354aedb5fa3d5f9751ec679dfcf64c3ee76615774";
+    digest "sha256:5ba68e2b44ca8673093e6b29b27aa68456003240206ebc6daa12d6614884d29b";
     bytes 1007;
-    anchor "1-54" byte_span 0..1006 excerpt_digest "sha256:4566d6f3f65bc8f369625f30864e5825d7cba7e9d989a05c870ae269f4004413";
+    anchor "1-54" byte_span 0..1006 excerpt_digest "sha256:500659738c2e379ebc30d17274c0a49bda66f9a1e75d21a0e727111f917b8cfa";
     anchor "8-29" byte_span 97..467 excerpt_digest "sha256:fc6238b2f630578b1df29f85a139e01af65ec9b19dc835ece25d05517ea149b3";
   }
 
   source "crates/cli/Cargo.toml" {
-    digest "sha256:25d73f3f6662ed4bea2faf7d25299b1a89f9cb0abd8883c9b626ffb31ca2cfda";
+    digest "sha256:a5be28b6c780bfc4667f9a48adf352754aed2fbb29b94e430ab1054b25e6718b";
     bytes 452;
-    anchor "1-20" byte_span 0..451 excerpt_digest "sha256:db7e0a73fe58eb9f6dea65786cad6837fd2a01c5f227b289524f591a176d68ac";
+    anchor "1-20" byte_span 0..451 excerpt_digest "sha256:6a53fb493e0d81d34ca5ad86f7604dfac541d7c99fa5bddf92d99a6aee2853f8";
   }
 
   source "crates/cli/src/cmd_compute.rs" {
@@ -47,9 +47,9 @@ lock version 1 {
   }
 
   source "crates/common/Cargo.toml" {
-    digest "sha256:1942ee8cec3c7b97704d84f9f31285cb4a44b671257ef65558b1ef56261d5ef5";
+    digest "sha256:d513af2145ca5a832cf62be1f2ab1cd246225e02cb8b9ebf2d9113ed8d7dc359";
     bytes 219;
-    anchor "1-15" byte_span 0..218 excerpt_digest "sha256:1d85935e0c23f80a6f4c969c5e4af79dbe18bf427ac15d4d3954213e99e5a0e3";
+    anchor "1-15" byte_span 0..218 excerpt_digest "sha256:99ee118861b39f04679d21ab5cb21fb9d43957d7197b66e14724bddf40bfb8f5";
   }
 
   source "crates/common/src/lib.rs" {
@@ -59,9 +59,9 @@ lock version 1 {
   }
 
   source "crates/compiler/Cargo.toml" {
-    digest "sha256:181b8c2c02f05d5ce8211a011e65a004c7b10592539d4614efc560dbf8d9ba6f";
+    digest "sha256:d2f50a83fb9d618d9839d21551ab9c73f1a3dc887554203d99df1289958628ef";
     bytes 580;
-    anchor "1-24" byte_span 0..579 excerpt_digest "sha256:ba867f4b7615c501cbee44a04dc24f13de7ea49beb377b4bdcbb7f09ebfa1fc4";
+    anchor "1-24" byte_span 0..579 excerpt_digest "sha256:737a35753c13f1e704d58350075b4fa2a29c209078ec3e441a82c6a554e30021";
   }
 
   source "crates/compiler/src/lib.rs" {
@@ -71,9 +71,9 @@ lock version 1 {
   }
 
   source "crates/eval/Cargo.toml" {
-    digest "sha256:6c2e6e9a90ed1afb37152fa4202fff40dfff8a8a470861879cf1ecbd24272edb";
+    digest "sha256:4d272b473778006e4087ae0e1d2402386201d01ab38715c7fb4a7f5d448af59d";
     bytes 498;
-    anchor "1-22" byte_span 0..497 excerpt_digest "sha256:459df278c03babb8430b420aa9f71b57e3a76aed51df02b6222c07b5a1365a27";
+    anchor "1-22" byte_span 0..497 excerpt_digest "sha256:e9a8bb09ee4cd1a2b4535e51768a9c5659f6d8cab080d44198f9c0b8b065f320";
   }
 
   source "crates/eval/src/lib.rs" {
@@ -83,9 +83,9 @@ lock version 1 {
   }
 
   source "crates/ir/Cargo.toml" {
-    digest "sha256:db05bda0152d37872ac816a16c695db7d61e53fc0a5d0806df54718d9fadfabb";
+    digest "sha256:c8b9ffff3dbfbd002ea692498b77b08a10024bfece878f90f28d7b06af25c844";
     bytes 464;
-    anchor "1-21" byte_span 0..463 excerpt_digest "sha256:8454ace6e040c9a28929723459a3e3818a9d7d475b539da47245ee6233305441";
+    anchor "1-21" byte_span 0..463 excerpt_digest "sha256:980e17b9727fca44058fd785c63d7414eb5ef8aa04f8c7ee58a78e6b496f555e";
   }
 
   source "crates/ir/src/codes.rs" {
@@ -113,9 +113,9 @@ lock version 1 {
   }
 
   source "crates/lang/Cargo.toml" {
-    digest "sha256:157b7d83c2d6c9a0d8c886df873d6e4852aa91e6750e49e734929fc2870411f7";
+    digest "sha256:a774be31953331b11dac725f608c54652fa5c2607bc2a1e653c112d8bcc19c47";
     bytes 395;
-    anchor "1-22" byte_span 0..394 excerpt_digest "sha256:eadcf1b278bd6a030750971638ee7e7b50b4b9df636ce39a70c966c594995862";
+    anchor "1-22" byte_span 0..394 excerpt_digest "sha256:f1470802da9074dbbce36fd479613d84f2798b546fa3aea5077e69acd7f10c39";
   }
 
   source "crates/lang/src/check/archmap/mod.rs" {
@@ -164,9 +164,9 @@ lock version 1 {
   }
 
   source "crates/shigure/Cargo.toml" {
-    digest "sha256:48fc66c8d1de8fd82cf5a31dcd16f03f11264e5b8ce3e6111eb66328604355fe";
+    digest "sha256:6aa33859e2b1508d63a592300411a488ee52a2286ec11082557b7d6987599671";
     bytes 200;
-    anchor "1-11" byte_span 0..199 excerpt_digest "sha256:5b4997340c28d9d9574d2f27089da5fa902a92932b2a7fbbafc355ed6a9445c2";
+    anchor "1-11" byte_span 0..199 excerpt_digest "sha256:d881fa0899135a0b07166c961dea5a77d70251c299d28d15867ec0a0324eb9e0";
   }
 
   source "crates/shigure/src/lib.rs" {
@@ -176,9 +176,9 @@ lock version 1 {
   }
 
   source "crates/tla/Cargo.toml" {
-    digest "sha256:994f8bc5eacdf4e5ebd74b197b77ceb17b234ad5f14a46980301c98eb2c67e5f";
+    digest "sha256:4a870177c272cb47ac5ab518f871ade92075bc456769bcd384cd41af7dcf0da0";
     bytes 437;
-    anchor "1-20" byte_span 0..436 excerpt_digest "sha256:e5aa5a71a238c68941e659b2ac290611fce041acbdcac40c34e07444815b878d";
+    anchor "1-20" byte_span 0..436 excerpt_digest "sha256:4b6d280d070fa913f443bdbbcba5e7baf0f9f204532efe8a2f65f93ae60fab94";
   }
 
   source "crates/tla/src/export.rs" {

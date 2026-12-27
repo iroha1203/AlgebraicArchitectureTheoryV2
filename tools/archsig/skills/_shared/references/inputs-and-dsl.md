@@ -4,7 +4,7 @@ Layer boundaries, `Origin` provenance rules, the 5 non-confusion rules, and conc
 
 ## 1. File Types and Anchoring
 
-- ArchSig v0.6.0 rejects legacy JSON inputs completely and uses UTF-8 (no BOM) Unified DSL files: `archsig.workspace`, `*.atoms`, `*.law`, `*.archmap`, plus CLI-managed `archsig.lock`.
+- ArchSig v0.6.1 rejects legacy JSON inputs completely and uses UTF-8 (no BOM) Unified DSL files: `archsig.workspace`, `*.atoms`, `*.law`, `*.archmap`, plus CLI-managed `archsig.lock`.
 - Invisible/bidirectional Unicode characters trigger exit `65`. Only `//` and `///` comments are valid.
 - **Case-separated identifiers**: `UpperIdent` (`[A-Z][A-Za-z0-9_]*`) for modules, `entity`, `arrow`, `data`, constructors; `LowerIdent` (`[a-z][A-Za-z0-9_]*`) for fields, variables, declarations, `snapshot`, `subject`, `origin`, `interpretation`, `branch`, `trace`.
 - **Contextual field keywords**: Structural/command words (`version`, `count`, `cost`, `domain`, `origin`, `phase`, `step`, `limit`, `data`, `map`, `view`, `change`, `schema`, `law`, `update`, `note`, `root`, `subject`, `alias`, `candidate`, `operation`, `invariant`, `expose`, `migration`, `correspondence`, etc.) are valid **entity and arrow field names** directly without renaming (note: declaration parameters such as op/invariant args still avoid `LOWER_KEYWORDS` like `step`). Reserve only expression/value keywords (`true`, `false`, `unit`, `none`, `some`, `missing`, `self`, `and`, `or`, `not`, `implies`, `in`, `mod`, `rem`, `if`, `then`, `else`, `let`, `match`, `fn`, `forall`, `exists`) and `arrow` endpoint names (`from`, `to`).
