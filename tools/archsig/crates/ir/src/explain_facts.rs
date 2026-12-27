@@ -783,25 +783,85 @@ pub fn backend_reason(backend: BackendKind) -> &'static str {
 pub fn summarize_certificates(certs: &BTreeMap<String, WireJson>) -> WireJson {
     let mut out = WireJsonObject::new();
     for (name, val) in certs {
-        let summary = match val {
-            WireJson::Obj(o) => {
-                let keys: Vec<&str> = o.keys().take(6).map(String::as_str).collect();
-                if o.len() > 6 {
-                    format!("object({} keys: {}, ...)", o.len(), keys.join(", "))
-                } else {
-                    format!("object({} keys: {})", o.len(), keys.join(", "))
-                }
-            }
-            WireJson::Arr(a) => format!("array(len={})", a.len()),
-            WireJson::Str(s) => format!("string(len={})", s.len()),
-            WireJson::Bool(b) => format!("bool({b})"),
-            WireJson::Nat(n) => format!("nat({n})"),
-            WireJson::Int(n) => format!("int({n})"),
-            WireJson::Null => "null".to_owned(),
-        };
-        out.insert(name.clone(), WireJson::Str(summary));
+        out.insert(name.clone(), WireJson::Str(summarize_cert_value(val, 0)));
     }
     WireJson::Obj(out)
+}
+
+fn summarize_cert_value(val: &WireJson, depth: usize) -> String {
+    const MAX_DEPTH: usize = 2;
+    const MAX_INLINE_LEN: usize = 240;
+    match val {
+        WireJson::Null => "null".to_owned(),
+        WireJson::Bool(b) => b.to_string(),
+        WireJson::Nat(n) => n.to_string(),
+        WireJson::Int(n) => n.to_string(),
+        WireJson::Str(s) => {
+            if s.len() <= 80 {
+                s.clone()
+            } else {
+                let prefix: String = s.chars().take(77).collect();
+                format!("{prefix}...")
+            }
+        }
+        WireJson::Arr(items) => {
+            if items.is_empty() {
+                return "[]".to_owned();
+            }
+            if depth < MAX_DEPTH && items.len() <= 8 {
+                let parts: Vec<String> = items
+                    .iter()
+                    .map(|it| summarize_cert_value(it, depth + 1))
+                    .collect();
+                let joined = format!("[{}]", parts.join(", "));
+                if joined.len() <= MAX_INLINE_LEN {
+                    return joined;
+                }
+            }
+            if depth < MAX_DEPTH {
+                let preview: Vec<String> = items
+                    .iter()
+                    .take(3)
+                    .map(|it| summarize_cert_value(it, depth + 1))
+                    .collect();
+                let joined = format!(
+                    "[{}, ... (+{} more)]",
+                    preview.join(", "),
+                    items.len().saturating_sub(3)
+                );
+                if joined.len() <= MAX_INLINE_LEN {
+                    return joined;
+                }
+            }
+            format!("array(len={})", items.len())
+        }
+        WireJson::Obj(o) => {
+            if o.is_empty() {
+                return "{}".to_owned();
+            }
+            if depth < MAX_DEPTH && o.len() <= 8 {
+                let parts: Vec<String> = o
+                    .iter()
+                    .map(|(k, v)| format!("{k}={}", summarize_cert_value(v, depth + 1)))
+                    .collect();
+                let joined = format!("{{{}}}", parts.join(", "));
+                if joined.len() <= MAX_INLINE_LEN {
+                    return joined;
+                }
+            }
+            let preview: Vec<String> = o
+                .iter()
+                .take(4)
+                .map(|(k, v)| format!("{k}={}", summarize_cert_value(v, depth + 2)))
+                .collect();
+            let suffix = if o.len() > 4 {
+                format!(", ... (+{} more)", o.len() - 4)
+            } else {
+                String::new()
+            };
+            format!("{{{}{suffix}}}", preview.join(", "))
+        }
+    }
 }
 
 /// 型付き `ExplainReport` を構築する（ライブ IR 一致時は型付きエントリを直接使用し、`WireJson` 再デコードを行わない）。
@@ -1012,7 +1072,7 @@ impl ExplainReport {
                 severity: Severity::Info,
                 code: FindingCode::Domain(DomainFindingCode::ExplainObservedFacts),
                 title: format!(
-                    "観測・欠測事実と由来: {} 件 (missing={}, scope={}, ir_sync={}, sources={}{trunc_suffix})",
+                    "observed and missing facts: {} item(s) (missing={}, scope={}, ir_sync={}, sources={}{trunc_suffix})",
                     fact_count,
                     self.missing_count,
                     self.scope,
@@ -1028,7 +1088,7 @@ impl ExplainReport {
                 severity: Severity::Info,
                 code: FindingCode::Domain(DomainFindingCode::ExplainApplicability),
                 title: format!(
-                    "適用条件判定: satisfied={applicability_satisfied}, checks={}, scope={}, freshness={}",
+                    "applicability checks: satisfied={applicability_satisfied}, checks={}, scope={}, freshness={}",
                     checks_wire.len(),
                     scope_kind.as_str(),
                     freshness.as_str()
@@ -1058,7 +1118,7 @@ impl ExplainReport {
                 severity: Severity::Info,
                 code: FindingCode::Domain(DomainFindingCode::ExplainBackendAndEvidence),
                 title: format!(
-                    "使用バックエンド {} 種 / 証跡 {} 件",
+                    "backends used: {} / certificates: {}",
                     backends.len(),
                     ev.certificates.len()
                 ),
@@ -1077,7 +1137,7 @@ impl ExplainReport {
                 severity: Severity::Info,
                 code: FindingCode::Domain(DomainFindingCode::ExplainReevaluation),
                 title: format!(
-                    "再評価検算: verified={reeval_verified}, verdict={}, candidates={}",
+                    "re-evaluation check: verified={reeval_verified}, verdict={}, candidates={}",
                     stored.envelope.verdict.as_str(),
                     self.selected_candidates.len()
                 ),
@@ -1109,6 +1169,30 @@ impl ExplainReport {
             },
         ];
 
+        let mut next_actions = Vec::new();
+        if self.sync.status == "drifted" {
+            next_actions.push(crate::NextAction::RunCommand {
+                command: format!("archsig {}", stored.command),
+                reason: format!(
+                    "workspace IR has drifted since handle `{}` was recorded (stored ir_digest={}); re-run `archsig {}` on the current workspace",
+                    stored.handle, stored.ir_digest, stored.command
+                ),
+            });
+            next_actions.push(crate::NextAction::RunCommand {
+                command: "archsig lock --check".to_owned(),
+                reason: "verify source anchor freshness after workspace changes".to_owned(),
+            });
+        } else if matches!(self.sync.status, "load_error" | "lower_error") {
+            next_actions.push(crate::NextAction::RunCommand {
+                command: "archsig status".to_owned(),
+                reason: format!(
+                    "workspace sync failed ({}) while explaining `{}`; resolve workspace errors before re-running `archsig {}`",
+                    self.sync.status, stored.handle, stored.command
+                ),
+            });
+        }
+        next_actions.extend(stored.envelope.next_actions.clone());
+
         let summary = format!(
             "explained `{}` ({}, verdict={}, ir_sync={}, verified={reeval_verified}): {}",
             stored.handle,
@@ -1124,7 +1208,7 @@ impl ExplainReport {
             summary,
             findings,
             stored.envelope.missing_slots.clone(),
-            stored.envelope.next_actions.clone(),
+            next_actions,
         );
         env.handle = stored.envelope.handle.clone().or(Some(stored.handle));
         env.evidence_ref = stored.envelope.evidence_ref.clone();

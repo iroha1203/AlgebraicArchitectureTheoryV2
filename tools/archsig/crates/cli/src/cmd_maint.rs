@@ -89,6 +89,16 @@ pub(crate) fn run_init(
     cwd: &Path,
     stderr: &mut String,
 ) -> CmdResult {
+    let ws_name = opts.name.clone().unwrap_or_else(|| "Workspace".to_owned());
+    if !archsig_lang::lexer::is_valid_upper_ident(&ws_name) {
+        return Err(IrError::usage(
+            "invalid_workspace_name",
+            format!(
+                "invalid `--name` `{ws_name}`: expected an UpperIdent matching `[A-Z][A-Za-z0-9_]*` and not a built-in type name (e.g. `MyWorkspace`)"
+            ),
+        ));
+    }
+
     let target_dir = match &opts.dir {
         Some(d) => resolve_cli_path(cwd, d),
         None => cwd.to_path_buf(),
@@ -114,7 +124,6 @@ pub(crate) fn run_init(
         ));
     }
 
-    let ws_name = opts.name.clone().unwrap_or_else(|| "Workspace".to_owned());
     let root_str = global
         .root
         .as_ref()

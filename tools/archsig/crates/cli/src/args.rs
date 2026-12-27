@@ -214,6 +214,8 @@ pub struct VerifyOpts {
     pub eval_view: Option<String>,
     pub bindings: Vec<String>,
     pub on_handle: Option<String>,
+    pub from_diff: Option<String>,
+    pub baseline: Option<String>,
     pub all_words: bool,
     pub entity: Option<String>,
     pub param_vals: Vec<String>,
@@ -1091,6 +1093,8 @@ fn build_verify_opts(args: &[String]) -> IrResult<VerifyOpts> {
             "--eval" => out.eval_view = Some(v.into_string()),
             "--bind" => out.bindings.push(v.into_string()),
             "--on" => out.on_handle = Some(v.into_string()),
+            "--from-diff" => out.from_diff = Some(v.into_string()),
+            "--baseline" => out.baseline = Some(v.into_string()),
             "--all-words" => out.all_words = true,
             "--entity" => out.entity = Some(v.into_string()),
             "--op" => push_csv(&mut out.ops, v.as_str()),
@@ -1126,6 +1130,18 @@ fn build_verify_opts(args: &[String]) -> IrResult<VerifyOpts> {
         return Err(IrError::usage(
             "conflicting_flags",
             "`archsig verify` accepts at most one of --eval, --all-words, --closed-scope",
+        ));
+    }
+    if out.baseline.is_some() && out.from_diff.is_none() {
+        return Err(IrError::usage(
+            "conflicting_flags",
+            "`--baseline` on `archsig verify` requires `--from-diff <diff-handle>`",
+        ));
+    }
+    if out.from_diff.is_some() && (mode_count > 0 || out.on_handle.is_some()) {
+        return Err(IrError::usage(
+            "conflicting_flags",
+            "`--from-diff` on `archsig verify` cannot be combined with `--eval`, `--all-words`, `--closed-scope`, or `--on`",
         ));
     }
     if (!out.exposes.is_empty() || out.change.is_some()) && !out.closed_scope {
@@ -1757,6 +1773,12 @@ fn build_diff_opts(args: &[String]) -> IrResult<DiffOpts> {
         return Err(IrError::usage(
             "conflicting_flags",
             "`--changed` on `archsig diff` requires `--impact`",
+        ));
+    }
+    if out.changed.iter().filter(|s| s.as_str() == "-").count() > 1 {
+        return Err(IrError::usage(
+            "duplicate_stdin",
+            "`--changed -` may only be specified once",
         ));
     }
     if out.impact && (out.snf_reuse || !out.snapshots.is_empty() || out.on_handle.is_some()) {

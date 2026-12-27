@@ -2,7 +2,7 @@
 
 use archsig_ir::{
     Finding, FindingCode, FindingKind, HumanGate, MissingSlot, NextAction, ResourceLimitInfo,
-    Severity, UndeterminedCode, UnifiedIr, WireJson, WireJsonExt,
+    Severity, UndeterminedCode, UnifiedIr, WireJson,
 };
 use archsig_shigure::ir::result::SilenceReason;
 
@@ -106,13 +106,90 @@ pub fn map_silence_reason(reason: &SilenceReason) -> (UndeterminedCode, String, 
             ),
         ),
         other => {
-            let detail = format!(
-                "{} ({})",
-                other.code(),
-                other.to_json().to_canonical_json_line()
-            );
+            let detail = format_silence_reason_plain(other);
             let acts = default_next_actions_for_undetermined(code, &detail);
             (code, detail, acts)
+        }
+    }
+}
+
+fn format_coeff_domain_plain(domain: &archsig_shigure::ir::term::CoeffDomain) -> String {
+    match domain {
+        archsig_shigure::ir::term::CoeffDomain::Z => "Z".to_owned(),
+        archsig_shigure::ir::term::CoeffDomain::Q => "Q".to_owned(),
+        archsig_shigure::ir::term::CoeffDomain::Fp(p) => format!("Fp({p})"),
+    }
+}
+
+fn format_point_domain_plain(pd: &archsig_shigure::ir::change::PointDomain) -> String {
+    match pd {
+        archsig_shigure::ir::change::PointDomain::AlgebraicClosure => "Q_bar".to_owned(),
+        archsig_shigure::ir::change::PointDomain::RationalPoints => "Q".to_owned(),
+        archsig_shigure::ir::change::PointDomain::IntegerPoints => "Z".to_owned(),
+        archsig_shigure::ir::change::PointDomain::FiniteFieldPoints(p) => format!("Fp({p})"),
+        archsig_shigure::ir::change::PointDomain::UniversalRing => "universal_ring".to_owned(),
+    }
+}
+
+fn format_silence_reason_plain(reason: &SilenceReason) -> String {
+    let code = reason.code();
+    match reason {
+        SilenceReason::UnobservedDependency { slots } => {
+            format!("{code}: unobserved slot(s): {}", slots.join(", "))
+        }
+        SilenceReason::NonLinearRationalOrIntegerExistence {
+            point_domain,
+            detail,
+        } => {
+            format!(
+                "{code} (domain={}): {detail}",
+                format_point_domain_plain(point_domain)
+            )
+        }
+        SilenceReason::UnsupportedCoeffRing { domain, detail } => {
+            format!(
+                "{code} (domain={}): {detail}",
+                format_coeff_domain_plain(domain)
+            )
+        }
+        SilenceReason::ResourceLimitExceeded {
+            limit_name,
+            limit,
+            observed,
+            detail,
+        } => {
+            format!("{code} ({limit_name}: observed={observed} > limit={limit}): {detail}")
+        }
+        SilenceReason::GuardedOperationRequiresModelCheck {
+            guarded_operations,
+            detail,
+        } => {
+            format!("{code} (ops=[{}]): {detail}", guarded_operations.join(", "))
+        }
+        SilenceReason::ApplicabilityConditionNotMet { condition, detail } => {
+            format!("{code} ({condition}): {detail}")
+        }
+        SilenceReason::InfinitePresentationNotFinitelyReducible { detail }
+        | SilenceReason::QuotientIdealOutOfScope { detail }
+        | SilenceReason::OpenConditionInInteraction { detail }
+        | SilenceReason::UnboundedSearchOutOfScope { detail }
+        | SilenceReason::ConstructibleStratificationOutOfScope { detail }
+        | SilenceReason::FiniteEnumerationOutOfScope { detail }
+        | SilenceReason::UniversalRingOutOfScope { detail }
+        | SilenceReason::NonNoetherianInfinitePresentation { detail }
+        | SilenceReason::SquareZeroConditionViolated { detail }
+        | SilenceReason::SyzygyOutOfScope { detail }
+        | SilenceReason::ArtinOrderOutOfScope { detail }
+        | SilenceReason::DiagnosticsStratificationOutOfScope { detail }
+        | SilenceReason::DisconnectedGraphOutOfScope { detail }
+        | SilenceReason::UnsupportedCompletionClass { detail }
+        | SilenceReason::OperatorNotUniquelyDetermined { detail }
+        | SilenceReason::OperatorRevisionReuseRejected { detail } => {
+            if detail.is_empty() {
+                code.to_owned()
+            } else {
+                format!("{code}: {detail}")
+            }
         }
     }
 }

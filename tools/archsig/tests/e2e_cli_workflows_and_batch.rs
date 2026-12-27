@@ -325,3 +325,91 @@ fn real_binary_issue7005_wave4_verify_multi_violations_and_flags() -> TRes {
 
     Ok(())
 }
+
+#[test]
+fn real_binary_group_g_diff_impact_changed_stdin_pipe() -> TRes {
+    let ws = TempWs::new("group_g_diff_stdin")?;
+    let schema = "schema Bank version 1 {\n  entity Account \"acc\" {\n    balance: Z \"balance\";\n    tier: Z \"tier\";\n  }\n}\n";
+    let law = "law BankLaw using Bank {\n  invariant required balance_nonneg(a: Account) { a.balance >= 0 }\n  invariant required tier_valid(a: Account) { a.tier >= 1 }\n}\n";
+    let map = r#"archmap BankMap using Bank {
+  origin bal_src observed via static_analysis @ "src/balance.rs:1-1";
+  origin tier_src observed via static_analysis @ "src/tier.rs:1-1";
+  snapshot s0 by bal_src {
+    subject acc1: Account by bal_src {
+      balance = 10 by bal_src;
+      tier = 2 by tier_src;
+    }
+  }
+}
+"#;
+    ws.setup_ws(schema, law, map)?;
+    ws.write("src/balance.rs", "pub const BALANCE: i64 = 10;\n")?;
+    ws.write("src/tier.rs", "pub const TIER: i64 = 2;\n")?;
+    ws.write("src/unmodeled.rs", "pub fn helper() -> i64 { 42 }\n")?;
+    assert_eq!(run_bin_in(&ws.root, &["lock"])?.exit_code, 0);
+
+    let direct = run_bin_in(
+        &ws.root,
+        &[
+            "diff",
+            "--impact",
+            "--changed",
+            "src/balance.rs",
+            "--changed",
+            "src/unmodeled.rs",
+        ],
+    )?;
+    assert_eq!(direct.exit_code, 0);
+    let direct_doc = parse_envelope(&direct)?;
+
+    // 1. stdin 改行区切り（CRLF・空行・前後空白含む）が直接指定と完全一致する。
+    let piped = run_bin_with_stdin(
+        &ws,
+        &["diff", "--impact", "--changed", "-"],
+        "src/balance.rs\r\n\n  src/unmodeled.rs  \n",
+    )?;
+    assert_eq!(piped.exit_code, 0, "stderr: {}", piped.stderr);
+    let piped_doc = parse_envelope(&piped)?;
+    assert_eq!(
+        str_field(&piped_doc, "handle")?,
+        str_field(&direct_doc, "handle")?
+    );
+    assert_eq!(
+        str_field(&piped_doc, "summary")?,
+        str_field(&direct_doc, "summary")?
+    );
+    assert_eq!(
+        arr_field(&piped_doc, "findings")?.len(),
+        arr_field(&direct_doc, "findings")?.len()
+    );
+
+    // 2. 空 stdin は 0 件として扱い lock report へ暗黙フォールバックしない。
+    let empty = run_bin_with_stdin(&ws, &["diff", "--impact", "--changed", "-"], "   \n\n")?;
+    assert_eq!(empty.exit_code, 0);
+    let empty_doc = parse_envelope(&empty)?;
+    assert!(arr_field(&empty_doc, "findings")?.is_empty());
+
+    // 3. NUL バイト混入・`--max-file-bytes` 超過は fail-closed (exit 65)。
+    let nul = run_bin_with_stdin(
+        &ws,
+        &["diff", "--impact", "--changed", "-"],
+        "src/balance.rs\0bad\n",
+    )?;
+    assert_eq!(nul.exit_code, 65);
+
+    let big = run_bin_with_stdin(
+        &ws,
+        &[
+            "--max-file-bytes",
+            "8",
+            "diff",
+            "--impact",
+            "--changed",
+            "-",
+        ],
+        "src/balance.rs\nsrc/tier.rs\n",
+    )?;
+    assert_eq!(big.exit_code, 65);
+
+    Ok(())
+}

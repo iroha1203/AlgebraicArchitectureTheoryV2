@@ -460,9 +460,19 @@ fn run_diff_impact(
             });
         }
     }
+    let diff_handle = crate::shigure_bridge::compute_outcome_handle(ctx, "diff", canonical_args);
+    if affected_decls
+        .iter()
+        .any(|(k, _)| *k == IrDeclKind::Invariant)
+    {
+        next_actions.push(NextAction::RunCommand {
+            command: format!("archsig verify --from-diff {diff_handle}"),
+            reason: format!(
+                "incrementally re-verify impacted invariant(s) in a single pass using `{diff_handle}`"
+            ),
+        });
+    }
     if !affected_decls.is_empty() {
-        let diff_handle =
-            crate::shigure_bridge::compute_outcome_handle(ctx, "diff", canonical_args);
         next_actions.push(NextAction::RunCommand {
             command: format!("archsig plan-obs --test-cases --from-diff {diff_handle}"),
             reason: format!(
@@ -472,6 +482,7 @@ fn run_diff_impact(
         });
     }
 
+    let unmodeled_count = unmodeled_paths.len();
     let mut certificates = BTreeMap::new();
     certificates.insert(
         "invalidation_cone".to_owned(),
@@ -526,6 +537,20 @@ fn run_diff_impact(
         ),
     ]);
 
+    let summary = if unmodeled_count > 0 {
+        format!(
+            "diff --impact: {} affected declaration(s) across {} path(s) ({unmodeled_count} unmodeled)",
+            affected_decls.len(),
+            req.changed_anchors.len()
+        )
+    } else {
+        format!(
+            "diff --impact: {} affected declaration(s) across {} anchor(s)",
+            affected_decls.len(),
+            req.changed_anchors.len()
+        )
+    };
+
     finalize_compute_outcome(
         ctx,
         Some(cache_key),
@@ -534,11 +559,7 @@ fn run_diff_impact(
             canonical_args,
             verdict: Verdict::Established,
             interrupt_kind: None,
-            summary: format!(
-                "diff --impact: {} affected declaration(s) across {} anchor(s)",
-                affected_decls.len(),
-                req.changed_anchors.len()
-            ),
+            summary,
             findings,
             candidates,
             missing_slots: Vec::new(),

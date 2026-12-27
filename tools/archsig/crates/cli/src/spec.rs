@@ -301,11 +301,15 @@ pub(crate) const COMMAND_SPECS: &[CommandSpec] = &[
     },
     CommandSpec {
         name: "verify",
-        usage: "archsig verify [--snapshot ID] [--law-module MOD] [--target DECL]... [--max-violations N | --all-violations] [--eval VIEW | --on H | --all-words | --closed-scope]",
+        usage: "archsig verify [--snapshot ID] [--law-module MOD] [--target DECL]... [--from-diff H [--baseline H]] [--max-violations N | --all-violations] [--eval VIEW | --on H | --all-words | --closed-scope]",
         modes: &[
             (
                 "default",
                 "[--snapshot ID] [--law-module MOD] [--target DECL]... [--bind P=@SNAP/SUBJ]... [--on H] [--max-violations N | --all-violations]",
+            ),
+            (
+                "incremental",
+                "--from-diff DIFF_HANDLE [--baseline VERIFY_HANDLE] [--snapshot ID] [--law-module MOD] [--target DECL]... [--bind P=@SNAP/SUBJ]... [--max-violations N | --all-violations]",
             ),
             (
                 "eval",
@@ -327,6 +331,8 @@ pub(crate) const COMMAND_SPECS: &[CommandSpec] = &[
             FlagSpec::value_flag("--eval"),
             FlagSpec::value_flag("--bind"),
             FlagSpec::value_flag("--on"),
+            FlagSpec::value_flag("--from-diff"),
+            FlagSpec::value_flag("--baseline"),
             FlagSpec::bool_flag("--all-words"),
             FlagSpec::value_flag("--entity"),
             FlagSpec::value_flag("--op"),
@@ -392,15 +398,15 @@ pub(crate) const COMMAND_SPECS: &[CommandSpec] = &[
         modes: &[
             (
                 "assemble",
-                "--assemble [--correspondence DECL]... [--snapshots S1,S2]... [--join L==R]...",
+                "--assemble --snapshots S1,S2... (--correspondence DECL... | --join L==R...)",
             ),
             (
                 "merge",
-                "--merge [H1 H2...] [--correspondence DECL]... [--expose DECL]... [--change DECL] [--snapshot ID]",
+                "--merge (H1 H2... [--correspondence DECL]... | --expose DECL... --correspondence DECL...) [--change DECL] [--snapshot ID]",
             ),
             (
                 "visibility",
-                "--visibility --expose DECL... [--change DECL] [--snapshot ID]",
+                "--visibility --expose DECL... --change DECL [--snapshot ID]",
             ),
             (
                 "internal-replace",
@@ -529,9 +535,12 @@ pub(crate) const COMMAND_SPECS: &[CommandSpec] = &[
     },
     CommandSpec {
         name: "diff",
-        usage: "archsig diff (--impact [--changed PATH] | <SNAP1> [<SNAP2> | --on H]) [--target DECL]...",
+        usage: "archsig diff (--impact [--changed PATH|-] | <SNAP1> [<SNAP2> | --on H]) [--target DECL]...",
         modes: &[
-            ("impact", "--impact [--changed PATH]... [--target DECL]..."),
+            (
+                "impact",
+                "--impact [--changed PATH|-]... [--target DECL]...",
+            ),
             (
                 "snapshots",
                 "<SNAP1> <SNAP2> [--target DECL]... [--snf-reuse]",

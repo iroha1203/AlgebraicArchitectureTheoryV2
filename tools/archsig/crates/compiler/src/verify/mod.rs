@@ -5,6 +5,7 @@
 //! 経路 3: `safe_scheme`（`--all-words`・`--dual-probe`・`--param-val`）
 //! 経路 4: `open_repair`（`--closed-scope --expose ... --change ...`）
 
+pub(crate) mod incremental;
 pub(crate) mod open_domain;
 pub(crate) mod open_domain_scan;
 pub(crate) mod open_repair;
@@ -21,6 +22,10 @@ use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, EvalErrorHandleArgs, actions_for_undetermined, eval_err_to_ir,
     finalize_compute_outcome, finalize_interrupted, handle_eval_error, make_cache_key,
     try_load_cached_compute,
+};
+use crate::verify::incremental::{
+    IncrementalPlan, IncrementalVerifyArgs, PerInvariantOutcomeRecord,
+    build_verify_outcomes_certificate, plan_incremental_verify,
 };
 use crate::verify::open_repair::run_verify_open_repair;
 use crate::verify::partial::{PartialVerifyArgs, run_verify_partial_with_jobs};
@@ -75,6 +80,8 @@ pub struct VerifyRequest {
     pub ops: Vec<String>,
     pub bindings: BTreeMap<String, (String, String)>,
     pub on_handle: Option<String>,
+    pub from_diff: Option<String>,
+    pub baseline_handle: Option<String>,
     pub mode: VerifyMode,
 }
 
@@ -203,6 +210,12 @@ impl VerifyRequest {
         if let Some(lm) = &self.law_module {
             pairs.push(("law_module", WireJson::Str(lm.clone())));
         }
+        if let Some(fd) = &self.from_diff {
+            pairs.push(("from_diff", WireJson::Str(fd.clone())));
+        }
+        if let Some(bl) = &self.baseline_handle {
+            pairs.push(("baseline", WireJson::Str(bl.clone())));
+        }
         match violation_limit {
             Some(ViolationLimit::All) => {
                 pairs.push(("all_violations", WireJson::Bool(true)));
@@ -244,6 +257,20 @@ fn compile_and_run_verify_with_jobs_inner(
         return Err(IrError::usage(
             "conflicting_flags",
             "`--op` on `archsig verify` requires `--all-words`",
+        ));
+    }
+    if req.baseline_handle.is_some() && req.from_diff.is_none() {
+        return Err(IrError::usage(
+            "conflicting_flags",
+            "`--baseline` on `archsig verify` requires `--from-diff <diff-handle>`",
+        ));
+    }
+    if req.from_diff.is_some()
+        && (!matches!(req.mode, VerifyMode::Invariants { .. }) || req.on_handle.is_some())
+    {
+        return Err(IrError::usage(
+            "conflicting_flags",
+            "`--from-diff` on `archsig verify` cannot be combined with `--eval`, `--all-words`, `--closed-scope`, or `--on`",
         ));
     }
     let mut eff_req = req.clone();
@@ -368,7 +395,9 @@ fn compile_and_run_verify_with_jobs_inner(
 
     let canon = req.canonical_args(&snap_id);
     let cache_key = make_cache_key(ctx, "verify", &canon);
-    if let Some(hit) = try_load_cached_compute(ctx, &cache_key)? {
+    if req.from_diff.is_none()
+        && let Some(hit) = try_load_cached_compute(ctx, &cache_key)?
+    {
         return Ok(hit);
     }
 
@@ -415,6 +444,7 @@ fn compile_and_run_verify_with_jobs_inner(
         }
     };
 
+    let has_overlay = overlay.is_some();
     let opts = VerifyEvalOptions {
         snapshot: Some(snap_id.clone()),
         targets: req.targets.clone(),
@@ -442,35 +472,62 @@ fn compile_and_run_verify_with_jobs_inner(
         }
         deduped
     };
+
+    let incremental_plan: Option<IncrementalPlan> = if let Some(raw_diff) = &req.from_diff {
+        let Some(sd) = ctx.state_dir else {
+            return Err(IrError::usage(
+                "missing_state_dir",
+                "`--from-diff <handle>` requires a persistent state directory",
+            ));
+        };
+        Some(plan_incremental_verify(IncrementalVerifyArgs {
+            ir: ctx.ir,
+            state_dir: sd,
+            snap_id: &snap_id,
+            bindings: &req.bindings,
+            violation_limit,
+            target_names: &target_names,
+            raw_diff_href: raw_diff,
+            explicit_baseline: req.baseline_handle.as_deref(),
+        })?)
+    } else {
+        None
+    };
+
+    let eval_target_names: Vec<String> = match &incremental_plan {
+        Some(plan) => plan.reverify_invariants.clone(),
+        None => target_names.clone(),
+    };
     let opts = VerifyEvalOptions {
-        targets: if req.targets.is_empty() && req.law_module.is_none() {
+        targets: if incremental_plan.is_none() && req.targets.is_empty() && req.law_module.is_none()
+        {
             Vec::new()
         } else {
-            target_names.clone()
+            eval_target_names.clone()
         },
         ..opts
     };
 
-    let eval_raw: EvalResult<Vec<InvariantEvalOutcome>> = if target_names.is_empty() {
+    let eval_raw: EvalResult<Vec<InvariantEvalOutcome>> = if eval_target_names.is_empty() {
         Ok(Vec::new())
     } else if jobs <= 1 {
         evaluate_invariants_with_limit(ctx.ir, &opts, Some(ctx.control), 1, violation_limit)
-    } else if target_names.len() == 1 {
+    } else if eval_target_names.len() == 1 {
         evaluate_invariants_with_limit(ctx.ir, &opts, Some(ctx.control), jobs, violation_limit)
     } else {
-        let worker_count = jobs.min(target_names.len());
-        let inner_jobs = (jobs / target_names.len()).max(1);
+        let worker_count = jobs.min(eval_target_names.len());
+        let inner_jobs = (jobs / eval_target_names.len()).max(1);
         let shared_ctrl = ctx.control.shared();
         let next_idx = std::sync::atomic::AtomicUsize::new(0);
         let results_buf: Vec<std::sync::Mutex<Option<EvalResult<Vec<InvariantEvalOutcome>>>>> = (0
-            ..target_names.len())
+            ..eval_target_names.len())
             .map(|_| std::sync::Mutex::new(None))
             .collect();
         std::thread::scope(|scope| {
             for _ in 0..worker_count {
                 let worker_shared = shared_ctrl.clone();
                 let next_ref = &next_idx;
-                let targets_ref = &target_names;
+                let targets_ref = &eval_target_names;
                 let out_ref = &results_buf;
                 let ir = ctx.ir;
                 let snap_ref = &snap_id;
@@ -503,7 +560,7 @@ fn compile_and_run_verify_with_jobs_inner(
                 });
             }
         });
-        let mut merged = Vec::with_capacity(target_names.len());
+        let mut merged = Vec::with_capacity(eval_target_names.len());
         let mut first_err = None;
         for cell in results_buf {
             let r = cell
@@ -533,7 +590,11 @@ fn compile_and_run_verify_with_jobs_inner(
                 EvalErrorHandleArgs {
                     command: "verify",
                     canonical_args: &canon,
-                    cache_key: Some(&cache_key),
+                    cache_key: if incremental_plan.is_some() {
+                        None
+                    } else {
+                        Some(&cache_key)
+                    },
                     snap_id: Some(&snap_id),
                     backends_used: vec![BackendKind::BasicEval],
                     inputs_doc: WireJson::obj([("snapshot", WireJson::Str(snap_id.clone()))]),
@@ -544,15 +605,91 @@ fn compile_and_run_verify_with_jobs_inner(
         Err(e) => return Err(eval_err_to_ir(e)),
     };
 
+    let eval_by_qname: BTreeMap<String, &InvariantEvalOutcome> = eval_res
+        .iter()
+        .map(|out| (out.qname.clone(), out))
+        .collect();
+
     // 1. 具体的な違反（Refuted）が 1 件でもあれば欠測よりも先に `refuted` として確定報告する（強 Kleene）。
+    //    増分再検証時は非影響不変条件の引き継ぎ判定と再評価結果を `target_names` 順で統合する。
     let mut violation_findings: Vec<(String, Finding)> = Vec::new();
     let mut violation_totals_by_inv: BTreeMap<String, (usize, usize, bool)> = BTreeMap::new();
     let mut non_missing_undet_findings = Vec::new();
     let mut has_missing = false;
     let mut checked_total = 0usize;
     let mut not_applicable_total = 0usize;
+    let mut inherited_not_applicable_total = 0usize;
     let mut inv_eval_docs = Vec::new();
-    for (idx, out) in eval_res.iter().enumerate() {
+    let mut outcome_records: Vec<PerInvariantOutcomeRecord> =
+        Vec::with_capacity(target_names.len());
+    let mut inherited_target_invs: Vec<&archsig_ir::IrInvariant> = Vec::new();
+
+    for (idx, qname) in target_names.iter().enumerate() {
+        if let Some(inh) = incremental_plan
+            .as_ref()
+            .and_then(|p| p.inherited.get(qname))
+        {
+            if let Some(inv) = ctx.ir.constraint_system.invariants.get(qname) {
+                inherited_target_invs.push(inv);
+            }
+            match inh.status.as_str() {
+                "established" | "not_applicable" => {
+                    checked_total += inh.checked_tuples;
+                    not_applicable_total += inh.not_applicable_tuples;
+                    inherited_not_applicable_total += inh.not_applicable_tuples;
+                    inv_eval_docs.push(WireJson::obj([
+                        ("invariant", WireJson::Str(inh.qname.clone())),
+                        ("status", WireJson::Str(inh.status.clone())),
+                        ("checked_tuples", WireJson::Nat(inh.checked_tuples as u64)),
+                        (
+                            "not_applicable_tuples",
+                            WireJson::Nat(inh.not_applicable_tuples as u64),
+                        ),
+                    ]));
+                    outcome_records.push(PerInvariantOutcomeRecord::from_inherited(inh));
+                }
+                "refuted" => {
+                    violation_totals_by_inv.insert(
+                        inh.qname.clone(),
+                        (inh.findings.len(), inh.total_violations, inh.truncated),
+                    );
+                    inv_eval_docs.push(WireJson::obj([
+                        ("invariant", WireJson::Str(inh.qname.clone())),
+                        ("status", WireJson::Str("refuted".to_owned())),
+                        (
+                            "reported_violations",
+                            WireJson::Nat(inh.findings.len() as u64),
+                        ),
+                        (
+                            "total_violations",
+                            WireJson::Nat(inh.total_violations as u64),
+                        ),
+                        ("truncated", WireJson::Bool(inh.truncated)),
+                    ]));
+                    let mut rekeyed = Vec::with_capacity(inh.findings.len());
+                    for (v_idx, orig_f) in inh.findings.iter().enumerate() {
+                        let mut f = orig_f.clone();
+                        f.id = if inh.findings.len() == 1 {
+                            format!("f_viol_{idx}")
+                        } else {
+                            format!("f_viol_{idx}_{v_idx}")
+                        };
+                        rekeyed.push(f.clone());
+                        violation_findings.push((inh.qname.clone(), f));
+                    }
+                    let mut rec = PerInvariantOutcomeRecord::from_inherited(inh);
+                    rec.findings = rekeyed;
+                    outcome_records.push(rec);
+                }
+                _ => {}
+            }
+            continue;
+        }
+
+        let Some(&out) = eval_by_qname.get(qname) else {
+            continue;
+        };
+        let mut findings_for_inv = Vec::new();
         match &out.status {
             InvariantStatus::Established {
                 checked_tuples,
@@ -606,28 +743,24 @@ fn compile_and_run_verify_with_jobs_inner(
                     } else {
                         format!("f_viol_{idx}_{v_idx}")
                     };
-                    violation_findings.push((
-                        out.qname.clone(),
-                        Finding {
-                            id: fid,
-                            kind: FindingKind::Violation,
-                            severity: Severity::Blocking,
-                            code: FindingCode::Domain(
-                                archsig_ir::DomainFindingCode::InvariantViolated,
-                            ),
-                            title: v.detail.clone(),
-                            detail:
-                                archsig_ir::finding_detail::invariant_violated_detail_with_counts(
-                                    &out.qname,
-                                    &formatted_bindings,
-                                    &v.detail,
-                                    v_idx,
-                                    *total_violations,
-                                    *truncated,
-                                ),
-                            locations: v.locations.clone(),
-                        },
-                    ));
+                    let f = Finding {
+                        id: fid,
+                        kind: FindingKind::Violation,
+                        severity: Severity::Blocking,
+                        code: FindingCode::Domain(archsig_ir::DomainFindingCode::InvariantViolated),
+                        title: v.detail.clone(),
+                        detail: archsig_ir::finding_detail::invariant_violated_detail_with_counts(
+                            &out.qname,
+                            &formatted_bindings,
+                            &v.detail,
+                            v_idx,
+                            *total_violations,
+                            *truncated,
+                        ),
+                        locations: v.locations.clone(),
+                    };
+                    findings_for_inv.push(f.clone());
+                    violation_findings.push((out.qname.clone(), f));
                 }
             }
             InvariantStatus::Undetermined {
@@ -680,7 +813,42 @@ fn compile_and_run_verify_with_jobs_inner(
                 }
             }
         }
+        outcome_records.push(PerInvariantOutcomeRecord::from_eval_outcome(
+            ctx.ir,
+            &snap_id,
+            &req.bindings,
+            violation_limit,
+            out,
+            findings_for_inv,
+        ));
     }
+
+    let eff_cache_key = if incremental_plan.is_some() {
+        None
+    } else {
+        Some(&cache_key)
+    };
+    let attach_incremental_and_outcomes =
+        |certs: &mut BTreeMap<String, WireJson>, verdict: Verdict| {
+            if !has_overlay {
+                certs.insert(
+                    "verify_outcomes".to_owned(),
+                    build_verify_outcomes_certificate(
+                        &snap_id,
+                        &req.bindings,
+                        violation_limit,
+                        verdict,
+                        &outcome_records,
+                    ),
+                );
+            }
+            if let Some(plan) = &incremental_plan {
+                certs.insert(
+                    "incremental_verify".to_owned(),
+                    plan.to_certificate_wire_json(target_names.len()),
+                );
+            }
+        };
 
     let mut unpreserved_open_refutation: Option<crate::verify::open_domain::OpenDomainReport> =
         None;
@@ -729,14 +897,16 @@ fn compile_and_run_verify_with_jobs_inner(
                             }
                         }
                     }
+                    let mut certs = BTreeMap::new();
+                    attach_incremental_and_outcomes(&mut certs, Verdict::Undetermined);
                     return crate::verify::open_domain::finalize_open_domain_undetermined_with_extra(
                         ctx,
                         crate::verify::open_domain::OpenDomainUndetArgs {
                             snap_id: &snap_id,
                             canonical_args: &canon,
-                            cache_key: Some(&cache_key),
+                            cache_key: eff_cache_key,
                             open_report: report,
-                            certificates: BTreeMap::new(),
+                            certificates: certs,
                             extra_checks: Vec::new(),
                             backends_used: vec![BackendKind::BasicEval, BackendKind::Partial],
                             missing_slots: Vec::new(),
@@ -805,6 +975,7 @@ fn compile_and_run_verify_with_jobs_inner(
                         ("invariants", WireJson::Arr(inv_summary_docs)),
                     ]),
                 );
+                attach_incremental_and_outcomes(&mut certificates, Verdict::Refuted);
                 let caveat = if ref_report.has_any_forall {
                     certificates.insert(
                         "open_domain".to_owned(),
@@ -832,7 +1003,7 @@ fn compile_and_run_verify_with_jobs_inner(
                 };
                 return finalize_compute_outcome(
                     ctx,
-                    Some(&cache_key),
+                    eff_cache_key,
                     ComputeOutcomeArgs {
                         command: "verify",
                         canonical_args: &canon,
@@ -862,13 +1033,18 @@ fn compile_and_run_verify_with_jobs_inner(
 
     // 2. 欠測依存が残る場合は `partial`（経路 2）へ引き継いで超評価 / MUS / UnobservedDependency 判定を行う。
     if has_missing {
+        let mut extra_certs = BTreeMap::new();
+        attach_incremental_and_outcomes(&mut extra_certs, Verdict::Undetermined);
         return run_verify_partial_with_jobs(
             ctx,
             PartialVerifyArgs {
                 snap_id: &snap_id,
                 canonical_args: &canon,
-                cache_key: Some(&cache_key),
+                cache_key: eff_cache_key,
                 eval_outcomes: &eval_res,
+                extra_target_invs: inherited_target_invs,
+                extra_not_applicable: inherited_not_applicable_total,
+                extra_certificates: extra_certs,
                 opts: &opts,
                 non_missing_undet: &non_missing_undet_findings,
                 unpreserved_open_refutation,
@@ -903,9 +1079,11 @@ fn compile_and_run_verify_with_jobs_inner(
                 }
             }
         }
+        let mut certificates = BTreeMap::new();
+        attach_incremental_and_outcomes(&mut certificates, Verdict::Undetermined);
         return finalize_compute_outcome(
             ctx,
-            Some(&cache_key),
+            eff_cache_key,
             ComputeOutcomeArgs {
                 command: "verify",
                 canonical_args: &canon,
@@ -926,7 +1104,7 @@ fn compile_and_run_verify_with_jobs_inner(
                     "invariant outside finite ground evaluator scope or resource limit exceeded"
                         .to_owned(),
                 applicability_checks: Vec::new(),
-                certificates: BTreeMap::new(),
+                certificates,
                 reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(false))]),
                 inputs_doc: WireJson::obj([("snapshot", WireJson::Str(snap_id))]),
             },
@@ -946,9 +1124,9 @@ fn compile_and_run_verify_with_jobs_inner(
             ("invariants", WireJson::Arr(inv_eval_docs)),
         ]),
     );
-    let target_invs: Vec<&archsig_ir::IrInvariant> = eval_res
+    let target_invs: Vec<&archsig_ir::IrInvariant> = target_names
         .iter()
-        .filter_map(|out| ctx.ir.constraint_system.invariants.get(&out.qname))
+        .filter_map(|qname| ctx.ir.constraint_system.invariants.get(qname))
         .collect();
     let open_report =
         crate::verify::open_domain::evaluate_open_domain_coverage(ctx, &snap_id, &target_invs)?;
@@ -966,12 +1144,13 @@ fn compile_and_run_verify_with_jobs_inner(
     if open_report.undetermined.is_some()
         || (open_report.has_type_wide_forall && !open_report.all_covered)
     {
+        attach_incremental_and_outcomes(&mut certificates, Verdict::Undetermined);
         return crate::verify::open_domain::finalize_open_domain_undetermined_with_extra(
             ctx,
             crate::verify::open_domain::OpenDomainUndetArgs {
                 snap_id: &snap_id,
                 canonical_args: &canon,
-                cache_key: Some(&cache_key),
+                cache_key: eff_cache_key,
                 open_report,
                 certificates,
                 extra_checks: Vec::new(),
@@ -992,20 +1171,21 @@ fn compile_and_run_verify_with_jobs_inner(
         backends_used.push(BackendKind::Partial);
         checks = open_report.checks;
     }
+    attach_incremental_and_outcomes(&mut certificates, Verdict::Established);
     let summary = if not_applicable_total > 0 {
         format!(
             "all {} invariant(s) established on `{snap_id}` ({checked_total} assignment tuple(s) checked, {not_applicable_total} not_applicable)",
-            eval_res.len()
+            target_names.len()
         )
     } else {
         format!(
             "all {} invariant(s) established on `{snap_id}` ({checked_total} assignment tuple(s) checked)",
-            eval_res.len()
+            target_names.len()
         )
     };
     finalize_compute_outcome(
         ctx,
-        Some(&cache_key),
+        eff_cache_key,
         ComputeOutcomeArgs {
             command: "verify",
             canonical_args: &canon,

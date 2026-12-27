@@ -12,7 +12,7 @@ use archsig_eval::{
 };
 use archsig_ir::{
     InvariantRole, IrChange, IrRat, IrValue, IrView, SnapshotOverlay, UndeterminedCode, UnifiedIr,
-    format_typed_expr,
+    format_typed_expr_surface,
 };
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -464,7 +464,7 @@ fn check_fixed_views_and_goals_inner(
                     match eval_expr(&ctx, g, &env, &mut trace, 0)? {
                         EvalVal::Known(IrValue::Bool(true)) => {}
                         EvalVal::Known(IrValue::Bool(false)) => {
-                            failed_goals.push(format_typed_expr(g));
+                            failed_goals.push(format_typed_expr_surface(g));
                             refuted = true;
                             break;
                         }
@@ -495,7 +495,7 @@ fn check_fixed_views_and_goals_inner(
                     control,
                 )? {
                     GoalCheck::True => {}
-                    GoalCheck::False => failed_goals.push(format_typed_expr(g)),
+                    GoalCheck::False => failed_goals.push(format_typed_expr_surface(g)),
                     GoalCheck::Unknown(ms) => unknown.extend(ms),
                 }
             }
