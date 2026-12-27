@@ -653,7 +653,7 @@ pub fn run_verify_safe_scheme(
                     archsig_ir::DomainFindingCode::SafeSchemeDualCounterexampleWord,
                 ),
                 title: format!(
-                    "双対数接プローブ `{}` で一次非減性／反例語 [{}] を検出",
+                    "双対数接プローブ `{}` で一次非被約性／反例語 [{}] を検出",
                     dst.id,
                     word.join(" -> ")
                 ),

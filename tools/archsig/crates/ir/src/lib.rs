@@ -82,5 +82,5 @@ pub use typed::{
     IrMigrationClause, IrPostAssign, IrSymRule, IrWordStep, OriginKind, OriginMode, QuantKind,
     TypedExpr, TypedExprKind, TypedMatchArm, TypedPattern, TypedPatternKind, TypedQuantDomain,
     UnaryOp, collect_typed_coeff_stats, escape_canonical_str, format_resolved_type,
-    format_typed_expr, visit_typed_expr,
+    format_typed_expr, format_typed_expr_surface, visit_typed_expr,
 };

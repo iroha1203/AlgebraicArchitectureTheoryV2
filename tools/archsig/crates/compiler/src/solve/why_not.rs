@@ -42,7 +42,7 @@ use archsig_ir::{
     ApplicabilityCheck, BackendKind, EvidenceDoc, Finding, FindingCode, FindingKind, IrChange,
     IrError, IrResult, IrValue, MissingSlot, NextAction, ProofScopeKind, ResourceLimitInfo,
     ResponseEnvelope, Severity, SnapshotOverlay, UndeterminedCode, Verdict, WireJson,
-    format_typed_expr,
+    format_typed_expr_surface,
 };
 use archsig_shigure::ir::term::ScalarLit;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -338,7 +338,7 @@ pub(crate) fn run_solve_why_not(
         let fvs =
             collect_free_var_polarities(g, &ctx.ir.visibility_cover.views, PolarityMode::Logical);
         if fvs.keys().any(|v| scalar_param_names.contains(v.as_str())) {
-            param_dependent_goals.insert(format_typed_expr(g));
+            param_dependent_goals.insert(format_typed_expr_surface(g));
             param_dependent_goal_indices.insert(gi);
         }
     }
@@ -652,7 +652,8 @@ fn evaluate_algebraic_reachability(
                     PolarityMode::Logical,
                 );
                 if fvs.keys().any(|v| search_set.contains(v.as_str())) {
-                    wctx.param_dependent_goals.insert(format_typed_expr(g));
+                    wctx.param_dependent_goals
+                        .insert(format_typed_expr_surface(g));
                     wctx.param_dependent_goal_indices.insert(gi);
                 }
             }
@@ -660,7 +661,7 @@ fn evaluate_algebraic_reachability(
                 .param_dependent_goal_indices
                 .iter()
                 .filter_map(|&gi| wctx.ch.goal_exprs.get(gi))
-                .map(format_typed_expr)
+                .map(format_typed_expr_surface)
                 .collect::<Vec<_>>()
                 .join(" && ");
             for (i, a) in inputs.norm_assigns.iter().enumerate() {
@@ -1007,10 +1008,14 @@ fn check_overlay_only_invertibles(
             ) && !is_unit_scalar(&val, &prob.domain)
             {
                 let label = format!("invertible_{ii}_t{ti}");
-                let expr_s = format_typed_expr(iexpr);
+                let expr_s = format_typed_expr_surface(iexpr);
+                let dom_s = match &prob.domain {
+                    archsig_shigure::ir::term::CoeffDomain::Z => "Z".to_owned(),
+                    archsig_shigure::ir::term::CoeffDomain::Q => "Q".to_owned(),
+                    archsig_shigure::ir::term::CoeffDomain::Fp(p) => format!("Fp({p})"),
+                };
                 let msg = format!(
-                    "`invertible` clause `{label}` ({expr_s}) evaluates to non-unit `{val}` in {:?}",
-                    prob.domain
+                    "`invertible` clause `{label}` ({expr_s}) evaluates to non-unit `{val}` in {dom_s}"
                 );
                 violation_findings.push(Finding {
                     id: format!("f_whynot_inv_overlay_{ii}_t{ti}"),
@@ -1149,9 +1154,11 @@ fn evaluate_fixed_views_and_goals(
                 ));
             }
             let mut cloned = wctx.ch.clone();
-            cloned
-                .goal_exprs
-                .retain(|g| !wctx.param_dependent_goals.contains(&format_typed_expr(g)));
+            cloned.goal_exprs.retain(|g| {
+                !wctx
+                    .param_dependent_goals
+                    .contains(&format_typed_expr_surface(g))
+            });
             filtered_ch_storage = cloned;
             &filtered_ch_storage
         } else {

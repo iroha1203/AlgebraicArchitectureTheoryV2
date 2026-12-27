@@ -427,3 +427,278 @@ fn format_typed_pattern(pat: &TypedPattern) -> String {
         TypedPatternKind::Var(v) => v.clone(),
     }
 }
+
+/// `TypedExpr` の人間向け統一 DSL 表面構文レンダリング（`solve --why-not` 等向け）。
+///
+/// `format_typed_expr`（`ir_digest` 向け正規表現）とは異なり、型注釈ラッパ `(...:Type)` や
+/// 内部プレフィックス `view:` / `ctor:` / `@Schema.Entity` を除去し、読みやすい表面 DSL 形式で出力する。
+pub fn format_typed_expr_surface(expr: &TypedExpr) -> String {
+    format_surface_prec(expr, 0)
+}
+
+fn binary_op_surface(op: BinaryOp) -> (u8, u8, u8, &'static str) {
+    match op {
+        BinaryOp::Implies => (1, 2, 1, "implies"),
+        BinaryOp::Or => (2, 2, 3, "or"),
+        BinaryOp::And => (3, 3, 4, "and"),
+        BinaryOp::Eq => (4, 5, 5, "=="),
+        BinaryOp::NotEq => (4, 5, 5, "!="),
+        BinaryOp::Lt => (4, 5, 5, "<"),
+        BinaryOp::LtEq => (4, 5, 5, "<="),
+        BinaryOp::Gt => (4, 5, 5, ">"),
+        BinaryOp::GtEq => (4, 5, 5, ">="),
+        BinaryOp::In => (4, 5, 5, "in"),
+        BinaryOp::Add => (5, 5, 6, "+"),
+        BinaryOp::Sub => (5, 5, 6, "-"),
+        BinaryOp::Mul => (6, 6, 7, "*"),
+    }
+}
+
+fn format_surface_prec(expr: &TypedExpr, parent_prec: u8) -> String {
+    let (prec, raw) = match &expr.kind {
+        TypedExprKind::Unit => (10, "unit".to_owned()),
+        TypedExprKind::Bool(b) => (10, b.to_string()),
+        TypedExprKind::String(s) => (10, escape_canonical_str(s)),
+        TypedExprKind::Int(n) => (10, n.to_string()),
+        TypedExprKind::Rat { num, den } => (
+            10,
+            IrRat::try_new(num.clone(), den.clone())
+                .map_or_else(|| format!("{num}/{den}"), |r| r.to_display_string()),
+        ),
+        TypedExprKind::Fp { value, modulus } => {
+            let m = BigInt::from(modulus.clone());
+            let norm = value.mod_floor(&m);
+            (10, format!("{norm} mod {modulus}"))
+        }
+        TypedExprKind::None => (10, "none".to_owned()),
+        TypedExprKind::Some(inner) => (10, format!("some({})", format_surface_prec(inner, 0))),
+        TypedExprKind::Var(name) => (10, name.clone()),
+        TypedExprKind::ViewCall { view_qname, args } => {
+            let ss: Vec<String> = args.iter().map(|a| format_surface_prec(a, 0)).collect();
+            (10, format!("{view_qname}({})", ss.join(", ")))
+        }
+        TypedExprKind::Ctor {
+            ctor_qname, args, ..
+        } => {
+            if args.is_empty() {
+                (10, ctor_qname.clone())
+            } else {
+                let ss: Vec<String> = args.iter().map(|a| format_surface_prec(a, 0)).collect();
+                (10, format!("{ctor_qname}({})", ss.join(", ")))
+            }
+        }
+        TypedExprKind::FnCall { callee, args } => {
+            let ss: Vec<String> = args.iter().map(|a| format_surface_prec(a, 0)).collect();
+            (
+                9,
+                format!("{}({})", format_surface_prec(callee, 9), ss.join(", ")),
+            )
+        }
+        TypedExprKind::Tuple(items) => {
+            let ss: Vec<String> = items.iter().map(|a| format_surface_prec(a, 0)).collect();
+            (10, format!("({})", ss.join(", ")))
+        }
+        TypedExprKind::ListLit(items) => {
+            let ss: Vec<String> = items.iter().map(|a| format_surface_prec(a, 0)).collect();
+            (10, format!("[{}]", ss.join(", ")))
+        }
+        TypedExprKind::SetLit(items) => {
+            let ss: Vec<String> = items.iter().map(|a| format_surface_prec(a, 0)).collect();
+            (10, format!("{{{}}}", ss.join(", ")))
+        }
+        TypedExprKind::ListComp {
+            elem,
+            var,
+            iter,
+            filter,
+            ..
+        } => {
+            let flt = filter.as_deref().map_or_else(String::new, |f| {
+                format!(" where {}", format_surface_prec(f, 0))
+            });
+            (
+                10,
+                format!(
+                    "[{} | {var} in {}{flt}]",
+                    format_surface_prec(elem, 0),
+                    format_surface_prec(iter, 0)
+                ),
+            )
+        }
+        TypedExprKind::SetComp {
+            elem,
+            var,
+            iter,
+            filter,
+            ..
+        } => {
+            let flt = filter.as_deref().map_or_else(String::new, |f| {
+                format!(" where {}", format_surface_prec(f, 0))
+            });
+            (
+                10,
+                format!(
+                    "{{{} | {var} in {}{flt}}}",
+                    format_surface_prec(elem, 0),
+                    format_surface_prec(iter, 0)
+                ),
+            )
+        }
+        TypedExprKind::OwnedAll {
+            target_qname,
+            owner,
+        } => (
+            10,
+            format!("owned<{target_qname}>({})", format_surface_prec(owner, 0)),
+        ),
+        TypedExprKind::Count(inner) => (10, format!("count({})", format_surface_prec(inner, 0))),
+        TypedExprKind::Sum(inner) => (10, format!("sum({})", format_surface_prec(inner, 0))),
+        TypedExprKind::Rem { expr, modulus } => (
+            10,
+            format!("rem({}, {modulus})", format_surface_prec(expr, 0)),
+        ),
+        TypedExprKind::FieldAccess {
+            target,
+            field,
+            primed,
+            ..
+        } => {
+            let tick = if *primed { "'" } else { "" };
+            (
+                9,
+                format!("{}.{field}{tick}", format_surface_prec(target, 9)),
+            )
+        }
+        TypedExprKind::TupleIndex { target, index } => {
+            let t = if matches!(target.kind, TypedExprKind::TupleIndex { .. }) {
+                format!("({})", format_surface_prec(target, 9))
+            } else {
+                format_surface_prec(target, 9)
+            };
+            (9, format!("{t}.{index}"))
+        }
+        TypedExprKind::Index { target, index } => (
+            9,
+            format!(
+                "{}[{}]",
+                format_surface_prec(target, 9),
+                format_surface_prec(index, 0)
+            ),
+        ),
+        TypedExprKind::Pow { base, exp } => (8, format!("{}^{exp}", format_surface_prec(base, 9))),
+        TypedExprKind::Unary { op, expr } => match op {
+            UnaryOp::Not => (7, format!("not {}", format_surface_prec(expr, 7))),
+            UnaryOp::Neg => (7, format!("-{}", format_surface_prec(expr, 9))),
+        },
+        TypedExprKind::Binary { op, lhs, rhs } => {
+            let (p, l_prec, r_prec, sym) = binary_op_surface(*op);
+            (
+                p,
+                format!(
+                    "{} {sym} {}",
+                    format_surface_prec(lhs, l_prec),
+                    format_surface_prec(rhs, r_prec)
+                ),
+            )
+        }
+        TypedExprKind::Let { name, value, body } => (
+            0,
+            format!(
+                "let {name} = {} in {}",
+                format_surface_prec(value, 0),
+                format_surface_prec(body, 0)
+            ),
+        ),
+        TypedExprKind::If {
+            cond,
+            then_branch,
+            else_branch,
+        } => (
+            0,
+            format!(
+                "if {} then {} else {}",
+                format_surface_prec(cond, 0),
+                format_surface_prec(then_branch, 0),
+                format_surface_prec(else_branch, 0)
+            ),
+        ),
+        TypedExprKind::Match { scrutinee, arms } => {
+            let arm_ss: Vec<String> = arms
+                .iter()
+                .map(|a| {
+                    format!(
+                        "{} => {}",
+                        format_typed_pattern_surface(&a.pattern),
+                        format_surface_prec(&a.body, 0)
+                    )
+                })
+                .collect();
+            (
+                0,
+                format!(
+                    "match {} {{ {} }}",
+                    format_surface_prec(scrutinee, 0),
+                    arm_ss.join("; ")
+                ),
+            )
+        }
+        TypedExprKind::Quant {
+            kind,
+            var,
+            domain,
+            body,
+            ..
+        } => {
+            let qk = match kind {
+                QuantKind::Forall => "forall",
+                QuantKind::Exists => "exists",
+            };
+            let head = match domain {
+                TypedQuantDomain::Collection(e) => {
+                    format!("{qk} {var} in {}", format_surface_prec(e, 1))
+                }
+                TypedQuantDomain::Type(t) => format!("{qk} {var}: {}", format_resolved_type(t)),
+            };
+            (0, format!("{head}. {}", format_surface_prec(body, 0)))
+        }
+    };
+    if prec < parent_prec {
+        format!("({raw})")
+    } else {
+        raw
+    }
+}
+
+fn format_typed_pattern_surface(pat: &TypedPattern) -> String {
+    match &pat.kind {
+        TypedPatternKind::Wildcard => "_".to_owned(),
+        TypedPatternKind::Unit => "unit".to_owned(),
+        TypedPatternKind::Bool(b) => b.to_string(),
+        TypedPatternKind::String(s) => escape_canonical_str(s),
+        TypedPatternKind::Int(n) => n.to_string(),
+        TypedPatternKind::Rat { num, den } => IrRat::try_new(num.clone(), den.clone())
+            .map_or_else(|| format!("{num}/{den}"), |r| r.to_display_string()),
+        TypedPatternKind::Fp { value, modulus } => {
+            let m = BigInt::from(modulus.clone());
+            let norm = value.mod_floor(&m);
+            format!("{norm} mod {modulus}")
+        }
+        TypedPatternKind::None => "none".to_owned(),
+        TypedPatternKind::Some(inner) => format!("some({})", format_typed_pattern_surface(inner)),
+        TypedPatternKind::Tuple(items) => {
+            let ss: Vec<String> = items.iter().map(format_typed_pattern_surface).collect();
+            format!("({})", ss.join(", "))
+        }
+        TypedPatternKind::Ctor {
+            ctor_qname, args, ..
+        } => {
+            if args.is_empty() {
+                ctor_qname.clone()
+            } else {
+                let ss: Vec<String> = args.iter().map(format_typed_pattern_surface).collect();
+                format!("{ctor_qname}({})", ss.join(", "))
+            }
+        }
+        TypedPatternKind::Var(v) => v.clone(),
+    }
+}

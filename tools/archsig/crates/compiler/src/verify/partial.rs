@@ -26,6 +26,9 @@ pub struct PartialVerifyArgs<'a> {
     pub canonical_args: &'a str,
     pub cache_key: Option<&'a CommandCacheKey>,
     pub eval_outcomes: &'a [InvariantEvalOutcome],
+    pub all_target_invs: Vec<&'a IrInvariant>,
+    pub extra_not_applicable: usize,
+    pub extra_certificates: BTreeMap<String, WireJson>,
     pub opts: &'a VerifyEvalOptions,
     pub non_missing_undet: &'a [Finding],
     pub unpreserved_open_refutation: Option<crate::verify::open_domain::OpenDomainReport>,
@@ -41,6 +44,9 @@ pub fn run_verify_partial_with_jobs(
         canonical_args,
         cache_key,
         eval_outcomes,
+        mut all_target_invs,
+        extra_not_applicable,
+        extra_certificates,
         opts,
         non_missing_undet,
         unpreserved_open_refutation,
@@ -48,10 +54,15 @@ pub fn run_verify_partial_with_jobs(
     } = args;
     let mut missing_all: BTreeSet<SlotKey> = BTreeSet::new();
     let mut target_invs: Vec<&IrInvariant> = Vec::new();
-    let mut all_target_invs: Vec<&IrInvariant> = Vec::new();
-    let mut prior_not_applicable = 0usize;
+    let mut seen_target_invs: BTreeSet<&str> = all_target_invs
+        .iter()
+        .map(|inv| inv.qname.as_str())
+        .collect();
+    let mut prior_not_applicable = extra_not_applicable;
     for out in eval_outcomes {
-        if let Some(inv) = ctx.ir.constraint_system.invariants.get(&out.qname) {
+        if let Some(inv) = ctx.ir.constraint_system.invariants.get(&out.qname)
+            && seen_target_invs.insert(inv.qname.as_str())
+        {
             all_target_invs.push(inv);
         }
         if let InvariantStatus::Established {
@@ -113,6 +124,7 @@ pub fn run_verify_partial_with_jobs(
             acc,
             &all_target_invs,
             unpreserved_open_refutation,
+            extra_certificates,
         );
     }
 
@@ -561,6 +573,7 @@ pub fn run_verify_partial_with_jobs(
         acc,
         &all_target_invs,
         unpreserved_open_refutation,
+        extra_certificates,
     )
 }
 
@@ -657,6 +670,7 @@ impl PartialAgg {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn finalize_partial_result(
     ctx: &CompileCtx<'_>,
     snap_id: &str,
@@ -665,12 +679,13 @@ fn finalize_partial_result(
     mut acc: PartialAgg,
     all_target_invs: &[&IrInvariant],
     unpreserved_open_refutation: Option<crate::verify::open_domain::OpenDomainReport>,
+    extra_certificates: BTreeMap<String, WireJson>,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
     let mut missing_slot_entries: Vec<MissingSlot> =
         build_missing_slot_entries(ctx.ir, &acc.missing_all);
     missing_slot_entries.sort_by(|a, b| a.subject.cmp(&b.subject).then(a.field.cmp(&b.field)));
 
-    let mut certs = BTreeMap::new();
+    let mut certs = extra_certificates;
     if acc.not_applicable_tuples > 0 {
         certs.insert(
             "ground_eval".to_owned(),
@@ -760,6 +775,7 @@ fn finalize_partial_result(
             acc.applicability_all &= ref_report.checks.iter().all(|c| c.passed);
             acc.checks.extend(ref_report.checks);
         }
+        set_verify_outcomes_verdict(&mut certs, Verdict::Refuted);
         return finalize_compute_outcome(
             ctx,
             cache_key,
@@ -923,6 +939,7 @@ fn finalize_partial_result(
             .first()
             .map(|f| f.title.clone())
             .unwrap_or_else(|| format!("partial evaluation undetermined on `{snap_id}`"));
+        set_verify_outcomes_verdict(&mut certs, Verdict::Undetermined);
         return finalize_compute_outcome(
             ctx,
             cache_key,
@@ -967,6 +984,7 @@ fn finalize_partial_result(
     if open_report.undetermined.is_some()
         || (open_report.has_type_wide_forall && !open_report.all_covered)
     {
+        set_verify_outcomes_verdict(&mut certs, Verdict::Undetermined);
         return crate::verify::open_domain::finalize_open_domain_undetermined_with_extra(
             ctx,
             crate::verify::open_domain::OpenDomainUndetArgs {
@@ -1000,6 +1018,7 @@ fn finalize_partial_result(
     } else {
         format!("all invariants hold across all valid completions of `{snap_id}`")
     };
+    set_verify_outcomes_verdict(&mut certs, Verdict::Established);
     finalize_compute_outcome(
         ctx,
         cache_key,
@@ -1032,4 +1051,13 @@ fn finalize_partial_result(
             inputs_doc: WireJson::obj([("snapshot", WireJson::Str(snap_id.to_owned()))]),
         },
     )
+}
+
+fn set_verify_outcomes_verdict(certs: &mut BTreeMap<String, WireJson>, verdict: Verdict) {
+    if let Some(WireJson::Obj(vo)) = certs.get_mut("verify_outcomes") {
+        vo.insert(
+            "overall_verdict".to_owned(),
+            WireJson::Str(verdict.as_str().to_owned()),
+        );
+    }
 }

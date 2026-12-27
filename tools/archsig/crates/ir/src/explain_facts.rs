@@ -724,58 +724,118 @@ pub fn inject_observed_facts_for_envelope(
 /// 全 38 種 `BackendKind` に対する選択理由の説明文を返す。
 pub fn backend_reason(backend: BackendKind) -> &'static str {
     match backend {
-        BackendKind::BasicEval => "スナップショット既知値上の基底環境で不変条件・view を直接評価",
-        BackendKind::Partial => "欠測値を含む入力に対し三値論理および超評価で厳密下界を判定",
-        BackendKind::SafeScheme => {
-            "スキーム全語安全性（affine 安定化判定・非可換反例語探索）を適用"
+        BackendKind::BasicEval => {
+            "directly evaluate invariants and views over known snapshot values"
         }
-        BackendKind::OpenRepair => "公開境界固定・線形閉部分観測下の修復不能性を判定",
-        BackendKind::FiniteRepair => "有限探索領域上の修復割当を全数評価して最小コスト解を探索",
-        BackendKind::Snf => "Smith 標準形 (SNF) を用いて整数・有理数の線形制約系を厳密求解",
+        BackendKind::Partial => {
+            "evaluate partial observations via three-valued logic, supervaluation, and MUS extraction"
+        }
+        BackendKind::SafeScheme => {
+            "check scheme-wide safety over all operation words (affine stabilization and counterexample search)"
+        }
+        BackendKind::OpenRepair => {
+            "check closed-scope repairability and non-leakage across a fixed public boundary"
+        }
+        BackendKind::FiniteRepair => {
+            "enumerate finite repair assignments and select minimum-cost candidates"
+        }
+        BackendKind::Snf => {
+            "solve integer/rational linear constraint systems exactly via Smith Normal Form (SNF)"
+        }
         BackendKind::RationalHalfspace => {
-            "有理数線形等式と半空間制約を Fourier-Motzkin / Farkas 証明付きで求解"
+            "solve rational linear equalities and half-space inequalities with Fourier-Motzkin / Farkas witnesses"
         }
         BackendKind::ShigureSolve => {
-            "多項式・理想基底 (Gröbner / Rabinowitsch) による厳密代数修復探索を実行"
+            "run exact algebraic repair search via polynomial ideals (Groebner / Rabinowitsch)"
         }
-        BackendKind::Preservation => "設計不変条件・保存則の保存性を代数核へ変換して検証",
-        BackendKind::Interaction => "不成立制約群から極小相互作用部分族 (MUS / 座標面支持) を抽出",
+        BackendKind::Preservation => {
+            "verify preservation of design invariants and conservation laws in the algebraic kernel"
+        }
+        BackendKind::Interaction => {
+            "extract minimal unsatisfiable subsets (MUS) and coordinate-face supports from conflicting constraints"
+        }
         BackendKind::IntegerObstruction => {
-            "素数冪剰余上の局所障害および周期上界により整数非可解性を証明"
+            "prove integer unsolvability via prime-power residue obstructions and period bounds"
         }
-        BackendKind::Lift => "平方零拡大・syzygy 持ち上げ障害を計算して高次線形化不能性を診断",
-        BackendKind::Artin => "普遍 Artin 試験で非線形障害が顕在化する最小次数を検出",
-        BackendKind::RepairObs => "観測コスト・修復スコープ・パレート前線の多目的最適化を実行",
+        BackendKind::Lift => {
+            "compute square-zero extension and syzygy lift obstructions to diagnose higher-order linearization failures"
+        }
+        BackendKind::Artin => {
+            "detect the minimal Artin order at which nonlinear obstructions appear"
+        }
+        BackendKind::RepairObs => {
+            "compute multi-objective Pareto frontier over observation cost and repair scope"
+        }
         BackendKind::MultiLift => {
-            "将来要求スカラーパラメータに対する一次持ち上げ障害・接空間欠損を解析"
+            "analyze first-order lift obstructions and tangent deficits for future-requirement parameters"
         }
         BackendKind::Assemble => {
-            "複数担当スナップショットの共有キー結合と操作自然性・全体 Law を統合検証"
+            "join multi-team snapshots on shared keys and verify operation naturality and global laws"
         }
-        BackendKind::AssembleMap => "担当間対応写像に基づき ArchMap スナップショットを整合合成",
-        BackendKind::Localize => "並列 PR 変更の局所影響範囲と重なり領域を切り分け",
-        BackendKind::Diagnose => "複数変更合流時の衝突・非整合要因を厳密診断",
-        BackendKind::Diagram => "図式可換性および多段合成の保存性を代数的・記号的に検証",
-        BackendKind::Visibility => "公開境界からの局所可視性・偽一致反例・最小追加公開項目を算出",
-        BackendKind::Path => "段階移行パス上の状態遷移妥当性と実行経路を検証",
-        BackendKind::Transfer => "位相・表現変換間での状態移送と不変量保存を検証",
-        BackendKind::MigrationPlan => "段階移行計画（同時変更幅・最小橋）を探索・検算",
-        BackendKind::TreeGroupoid => "位相的木・亜群構造上の段階移行整合性を検証",
-        BackendKind::Diagnostics => "粗／細読み解像度比較または多段診断の整合性を解析",
-        BackendKind::Atlas => "パラメータ空間のアトラス被覆・局所チャート存在性を解析",
-        BackendKind::Multisource => "複数情報源間の競合候補・支持根拠・MUS をトリアージ",
-        BackendKind::Occurrence => "別名候補・出現文脈同値性（分離コンテキスト探索）を検証",
-        BackendKind::Needed => "未決ハンドルを確定させる最小追加観測スロット群を同定",
-        BackendKind::Observe => "観測計画に基づく欠測補完と識別能力を評価",
-        BackendKind::Robustness => "解釈分岐族に対する頑健性（普遍性・指定候補・全環判定）を検証",
-        BackendKind::Chevalley => "解釈分岐上の構成可能集合像・Chevalley 射影を厳密計算",
-        BackendKind::Observations => "解釈分岐分離のための観測選択・適応決定木を計算",
+        BackendKind::AssembleMap => {
+            "compose ArchMap snapshots consistently along inter-team correspondences"
+        }
+        BackendKind::Localize => {
+            "isolate local impact cones and overlap regions of parallel PR changes"
+        }
+        BackendKind::Diagnose => {
+            "diagnose conflicts and inconsistencies when merging multiple change proposals"
+        }
+        BackendKind::Diagram => {
+            "verify diagram commutativity and multi-step composition preservation symbolically"
+        }
+        BackendKind::Visibility => {
+            "compute local visibility, false-agreement counterexamples, and minimal additional exposures across a public boundary"
+        }
+        BackendKind::Path => {
+            "verify transition validity and executable paths along staged migrations"
+        }
+        BackendKind::Transfer => {
+            "verify state transport and invariant preservation across phase/representation changes"
+        }
+        BackendKind::MigrationPlan => {
+            "search and verify staged migration plans (bounded step width and minimal bridges)"
+        }
+        BackendKind::TreeGroupoid => {
+            "verify staged migration consistency over tree-groupoid structures"
+        }
+        BackendKind::Diagnostics => {
+            "compare coarse vs fine reading resolutions or analyze multi-stage diagnostic strata"
+        }
+        BackendKind::Atlas => "analyze parameter-space atlas coverings and local chart existence",
+        BackendKind::Multisource => {
+            "triage competing candidate facts, provenance supports, and MUS across multiple sources"
+        }
+        BackendKind::Occurrence => {
+            "verify alias candidates and contextual equivalence via separating contexts"
+        }
+        BackendKind::Needed => {
+            "identify minimal missing observation slots needed to decide an undetermined handle"
+        }
+        BackendKind::Observe => {
+            "evaluate missing-slot completions and discriminatory power under an observation plan"
+        }
+        BackendKind::Robustness => {
+            "verify robustness across interpretation branches (universal, designated, and ring-transfer checks)"
+        }
+        BackendKind::Chevalley => {
+            "compute exact constructible-set images and Chevalley projections over interpretation branches"
+        }
+        BackendKind::Observations => {
+            "select optimal observations and adaptive decision trees to separate interpretation branches"
+        }
         BackendKind::HankelRealization => {
-            "入出力トレースの Hankel 行列から最小線形実現と分離語を導出"
+            "reconstruct minimal linear realizations and separating words from I/O traces via Hankel matrices"
         }
-        BackendKind::CheckFibers => "公開境界から見た観測ファイバー分離・隠れた差異の有無を検査",
-        BackendKind::Revision => "前後スナップショット比較における影響範囲・SNF 再利用・退行を解析",
-        BackendKind::TlaBridge => "有限範囲の TLA+ 仕様導出または TLC 実行ログの厳密還流を実行",
+        BackendKind::CheckFibers => {
+            "check observation-fiber separation and hidden differences across a public boundary"
+        }
+        BackendKind::Revision => {
+            "analyze snapshot diffs, invalidation cones, SNF reuse, and regressions"
+        }
+        BackendKind::TlaBridge => {
+            "export bounded TLA+ specifications or ingest TLC execution logs deterministically"
+        }
     }
 }
 
@@ -783,25 +843,85 @@ pub fn backend_reason(backend: BackendKind) -> &'static str {
 pub fn summarize_certificates(certs: &BTreeMap<String, WireJson>) -> WireJson {
     let mut out = WireJsonObject::new();
     for (name, val) in certs {
-        let summary = match val {
-            WireJson::Obj(o) => {
-                let keys: Vec<&str> = o.keys().take(6).map(String::as_str).collect();
-                if o.len() > 6 {
-                    format!("object({} keys: {}, ...)", o.len(), keys.join(", "))
-                } else {
-                    format!("object({} keys: {})", o.len(), keys.join(", "))
-                }
-            }
-            WireJson::Arr(a) => format!("array(len={})", a.len()),
-            WireJson::Str(s) => format!("string(len={})", s.len()),
-            WireJson::Bool(b) => format!("bool({b})"),
-            WireJson::Nat(n) => format!("nat({n})"),
-            WireJson::Int(n) => format!("int({n})"),
-            WireJson::Null => "null".to_owned(),
-        };
-        out.insert(name.clone(), WireJson::Str(summary));
+        out.insert(name.clone(), WireJson::Str(summarize_cert_value(val, 0)));
     }
     WireJson::Obj(out)
+}
+
+fn summarize_cert_value(val: &WireJson, depth: usize) -> String {
+    const MAX_DEPTH: usize = 2;
+    const MAX_INLINE_LEN: usize = 240;
+    match val {
+        WireJson::Null => "null".to_owned(),
+        WireJson::Bool(b) => b.to_string(),
+        WireJson::Nat(n) => n.to_string(),
+        WireJson::Int(n) => n.to_string(),
+        WireJson::Str(s) => {
+            if s.len() <= 80 {
+                s.clone()
+            } else {
+                let prefix: String = s.chars().take(77).collect();
+                format!("{prefix}...")
+            }
+        }
+        WireJson::Arr(items) => {
+            if items.is_empty() {
+                return "[]".to_owned();
+            }
+            if depth < MAX_DEPTH && items.len() <= 8 {
+                let parts: Vec<String> = items
+                    .iter()
+                    .map(|it| summarize_cert_value(it, depth + 1))
+                    .collect();
+                let joined = format!("[{}]", parts.join(", "));
+                if joined.len() <= MAX_INLINE_LEN {
+                    return joined;
+                }
+            }
+            if depth < MAX_DEPTH {
+                let preview: Vec<String> = items
+                    .iter()
+                    .take(3)
+                    .map(|it| summarize_cert_value(it, depth + 1))
+                    .collect();
+                let joined = format!(
+                    "[{}, ... (+{} more)]",
+                    preview.join(", "),
+                    items.len().saturating_sub(3)
+                );
+                if joined.len() <= MAX_INLINE_LEN {
+                    return joined;
+                }
+            }
+            format!("array(len={})", items.len())
+        }
+        WireJson::Obj(o) => {
+            if o.is_empty() {
+                return "{}".to_owned();
+            }
+            if depth < MAX_DEPTH && o.len() <= 8 {
+                let parts: Vec<String> = o
+                    .iter()
+                    .map(|(k, v)| format!("{k}={}", summarize_cert_value(v, depth + 1)))
+                    .collect();
+                let joined = format!("{{{}}}", parts.join(", "));
+                if joined.len() <= MAX_INLINE_LEN {
+                    return joined;
+                }
+            }
+            let preview: Vec<String> = o
+                .iter()
+                .take(4)
+                .map(|(k, v)| format!("{k}={}", summarize_cert_value(v, depth + 2)))
+                .collect();
+            let suffix = if o.len() > 4 {
+                format!(", ... (+{} more)", o.len() - 4)
+            } else {
+                String::new()
+            };
+            format!("{{{}{suffix}}}", preview.join(", "))
+        }
+    }
 }
 
 /// 型付き `ExplainReport` を構築する（ライブ IR 一致時は型付きエントリを直接使用し、`WireJson` 再デコードを行わない）。
@@ -1012,7 +1132,7 @@ impl ExplainReport {
                 severity: Severity::Info,
                 code: FindingCode::Domain(DomainFindingCode::ExplainObservedFacts),
                 title: format!(
-                    "観測・欠測事実と由来: {} 件 (missing={}, scope={}, ir_sync={}, sources={}{trunc_suffix})",
+                    "observed and missing facts: {} item(s) (missing={}, scope={}, ir_sync={}, sources={}{trunc_suffix})",
                     fact_count,
                     self.missing_count,
                     self.scope,
@@ -1028,7 +1148,7 @@ impl ExplainReport {
                 severity: Severity::Info,
                 code: FindingCode::Domain(DomainFindingCode::ExplainApplicability),
                 title: format!(
-                    "適用条件判定: satisfied={applicability_satisfied}, checks={}, scope={}, freshness={}",
+                    "applicability checks: satisfied={applicability_satisfied}, checks={}, scope={}, freshness={}",
                     checks_wire.len(),
                     scope_kind.as_str(),
                     freshness.as_str()
@@ -1058,7 +1178,7 @@ impl ExplainReport {
                 severity: Severity::Info,
                 code: FindingCode::Domain(DomainFindingCode::ExplainBackendAndEvidence),
                 title: format!(
-                    "使用バックエンド {} 種 / 証跡 {} 件",
+                    "backends used: {} / certificates: {}",
                     backends.len(),
                     ev.certificates.len()
                 ),
@@ -1077,7 +1197,7 @@ impl ExplainReport {
                 severity: Severity::Info,
                 code: FindingCode::Domain(DomainFindingCode::ExplainReevaluation),
                 title: format!(
-                    "再評価検算: verified={reeval_verified}, verdict={}, candidates={}",
+                    "re-evaluation check: verified={reeval_verified}, verdict={}, candidates={}",
                     stored.envelope.verdict.as_str(),
                     self.selected_candidates.len()
                 ),
@@ -1109,6 +1229,31 @@ impl ExplainReport {
             },
         ];
 
+        let mut next_actions = Vec::new();
+        if self.sync.status == "drifted" {
+            let rerun_cmd = build_drifted_rerun_command(&stored.command, &ev.inputs);
+            next_actions.push(crate::NextAction::RunCommand {
+                command: rerun_cmd.clone(),
+                reason: format!(
+                    "workspace IR has drifted since handle `{}` was recorded (stored ir_digest={}); re-run `{rerun_cmd}` on the current workspace",
+                    stored.handle, stored.ir_digest
+                ),
+            });
+            next_actions.push(crate::NextAction::RunCommand {
+                command: "archsig lock --check".to_owned(),
+                reason: "verify source anchor freshness after workspace changes".to_owned(),
+            });
+        } else if matches!(self.sync.status, "load_error" | "lower_error") {
+            next_actions.push(crate::NextAction::RunCommand {
+                command: "archsig status".to_owned(),
+                reason: format!(
+                    "workspace sync failed ({}) while explaining `{}`; resolve workspace errors before re-running `archsig {}`",
+                    self.sync.status, stored.handle, stored.command
+                ),
+            });
+        }
+        next_actions.extend(stored.envelope.next_actions.clone());
+
         let summary = format!(
             "explained `{}` ({}, verdict={}, ir_sync={}, verified={reeval_verified}): {}",
             stored.handle,
@@ -1124,7 +1269,7 @@ impl ExplainReport {
             summary,
             findings,
             stored.envelope.missing_slots.clone(),
-            stored.envelope.next_actions.clone(),
+            next_actions,
         );
         env.handle = stored.envelope.handle.clone().or(Some(stored.handle));
         env.evidence_ref = stored.envelope.evidence_ref.clone();
@@ -1133,6 +1278,104 @@ impl ExplainReport {
         env.validate(false)?;
         Ok((env, ev))
     }
+}
+
+fn build_drifted_rerun_command(command: &str, inputs: &WireJson) -> String {
+    let map = match inputs {
+        WireJson::Obj(m) => Some(m),
+        _ => None,
+    };
+    let get_str = |k: &str| -> Option<&str> {
+        map.and_then(|m| m.get(k)).and_then(|v| match v {
+            WireJson::Str(s) if !s.is_empty() => Some(s.as_str()),
+            _ => None,
+        })
+    };
+    let mut parts = vec!["archsig".to_owned(), command.to_owned()];
+    match command {
+        "verify" => {
+            if let Some(v) = get_str("view") {
+                parts.push("--eval".to_owned());
+                parts.push(v.to_owned());
+            }
+            if let Some(s) = get_str("snapshot") {
+                parts.push("--snapshot".to_owned());
+                parts.push(s.to_owned());
+            }
+        }
+        "solve" => {
+            parts.push("--change".to_owned());
+            parts.push(get_str("change").unwrap_or("<ChangeDecl>").to_owned());
+            if let Some(s) = get_str("snapshot") {
+                parts.push("--snapshot".to_owned());
+                parts.push(s.to_owned());
+            }
+        }
+        "diff" => {
+            if get_str("mode") == Some("impact") {
+                parts.push("--impact".to_owned());
+            } else if let (Some(b), Some(t)) =
+                (get_str("base_snapshot"), get_str("target_snapshot"))
+            {
+                parts.push(b.to_owned());
+                parts.push(t.to_owned());
+            } else {
+                parts.push("--impact".to_owned());
+            }
+        }
+        "compose" => {
+            match get_str("mode") {
+                Some("assemble") => parts.push("--assemble".to_owned()),
+                Some("merge" | "merge_nonabelian_overlap") => parts.push("--merge".to_owned()),
+                Some("visibility") => parts.push("--visibility".to_owned()),
+                Some("internal_replace") => parts.push("--internal-replace".to_owned()),
+                Some("migrate") => {
+                    parts.push("--migrate".to_owned());
+                    parts.push(get_str("migration").unwrap_or("<MigrationDecl>").to_owned());
+                }
+                Some("compare_reading") => parts.push("--compare-reading".to_owned()),
+                _ => parts.push("--help".to_owned()),
+            }
+            if let Some(s) = get_str("snapshot") {
+                parts.push("--snapshot".to_owned());
+                parts.push(s.to_owned());
+            }
+        }
+        "triage" => {
+            if let Some(s) = get_str("snapshot") {
+                parts.push("--snapshot".to_owned());
+                parts.push(s.to_owned());
+            }
+        }
+        "plan-obs" => {
+            if let Some(interp) = get_str("interpretation") {
+                parts.push("--interpretation".to_owned());
+                parts.push(interp.to_owned());
+            } else if let Some(tr) = get_str("trace") {
+                parts.push("--from-trace".to_owned());
+                parts.push(tr.to_owned());
+            } else if let Some(s) = get_str("snapshot") {
+                parts.push("--snapshot".to_owned());
+                parts.push(s.to_owned());
+            }
+        }
+        "tla" | "tla-export" => {
+            parts = vec!["archsig".to_owned(), "tla".to_owned(), "export".to_owned()];
+            parts.push("--law-module".to_owned());
+            parts.push(get_str("law_module").unwrap_or("<LawModule>").to_owned());
+            parts.push("--out".to_owned());
+            parts.push("<OUT_DIR>".to_owned());
+        }
+        "tla-ingest" => {
+            parts = vec!["archsig".to_owned(), "tla".to_owned(), "ingest".to_owned()];
+            parts.push("--mapping".to_owned());
+            parts.push("<MAPPING_JSON>".to_owned());
+            parts.push("--tlc-log".to_owned());
+            parts.push("<TLC_LOG>".to_owned());
+        }
+        _ => {}
+    }
+    parts.join(" ")
 }
 
 struct StoredTypedFactsView {

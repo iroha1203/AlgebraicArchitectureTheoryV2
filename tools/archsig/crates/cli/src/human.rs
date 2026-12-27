@@ -22,7 +22,11 @@ pub(crate) fn render_human(env: &ResponseEnvelope, full_evidence: Option<&Eviden
             env.command, env.exit_code
         );
     }
-    let _ = writeln!(out, "Summary: {}", env.summary);
+    let _ = writeln!(
+        out,
+        "Summary: {}",
+        demangle_internal_names_in_text(&env.summary)
+    );
     if env.command == "explain" && env.verdict == archsig_ir::Verdict::Established {
         return render_explain_human(&mut out, env, full_evidence);
     }
@@ -33,15 +37,9 @@ pub(crate) fn render_human(env: &ResponseEnvelope, full_evidence: Option<&Eviden
     if !env.findings.is_empty() {
         let _ = writeln!(out, "\nFindings ({}):", env.findings.len());
         for (i, f) in env.findings.iter().enumerate() {
-            let _ = writeln!(
-                out,
-                "  {}. [{} / {}] {} ({})",
-                i + 1,
-                f.kind.as_str(),
-                f.severity.as_str(),
-                f.title,
-                f.code
-            );
+            let tag = human_finding_tag(f);
+            let title_disp = demangle_internal_names_in_text(&f.title);
+            let _ = writeln!(out, "  {}. [{tag}] {title_disp} ({})", i + 1, f.code);
             for loc in &f.locations {
                 let _ = writeln!(
                     out,
@@ -69,11 +67,36 @@ pub(crate) fn render_human(env: &ResponseEnvelope, full_evidence: Option<&Eviden
                 ) {
                     render_tla_finding_detail(&mut out, dmap);
                 } else {
+                    let is_why_not = f.code.as_str().starts_with("why_not_");
                     let pairs: Vec<String> = dmap
                         .iter()
-                        .map(|(k, v)| format!("{k}={}", format_wire_summary(v)))
+                        .filter(|(k, v)| {
+                            if k.as_str() == "detail"
+                                && let WireJson::Str(s) = v
+                                && (s == &f.title
+                                    || demangle_internal_names_in_text(s) == title_disp)
+                            {
+                                return false;
+                            }
+                            if is_why_not
+                                && k.as_str() == "expression"
+                                && let WireJson::Str(s) = v
+                                && f.title.contains(s.as_str())
+                            {
+                                return false;
+                            }
+                            true
+                        })
+                        .map(|(k, v)| {
+                            format!(
+                                "{k}={}",
+                                format_wire_summary_depth(v, 0, !is_path_field_key(k))
+                            )
+                        })
                         .collect();
-                    let _ = writeln!(out, "     detail: {}", pairs.join(", "));
+                    if !pairs.is_empty() {
+                        let _ = writeln!(out, "     detail: {}", pairs.join(", "));
+                    }
                 }
             }
         }
@@ -402,7 +425,14 @@ fn render_candidates_section(out: &mut String, candidates: &[CandidateEntry]) {
             .as_deref()
             .filter(|x| !c.label.contains(&format!("(cost={x})")))
             .map_or_else(String::new, |x| format!(" (cost={x})"));
-        let _ = writeln!(out, "  #{}: [{}] {}{}", c.index, c.kind, c.label, cost_str);
+        let _ = writeln!(
+            out,
+            "  #{}: [{}] {}{}",
+            c.index,
+            c.kind,
+            demangle_internal_names_in_text(&c.label),
+            cost_str
+        );
         if c.kind == "adaptive_decision_tree"
             && let WireJson::Obj(pmap) = &c.payload
         {
@@ -501,6 +531,17 @@ fn render_missing_slots_section(out: &mut String, missing_slots: &[MissingSlot])
             "  - @{}/{} . {} ({})",
             ms.snapshot, ms.subject, ms.field, ms.field_type
         );
+        for loc in &ms.suggested_locations {
+            let _ = writeln!(
+                out,
+                "    at {}:{}-{} [{} / {}]",
+                loc.path,
+                loc.line_start,
+                loc.line_end,
+                loc.origin_mode.as_str(),
+                loc.origin_kind.as_str()
+            );
+        }
     }
 }
 
@@ -512,22 +553,42 @@ fn render_next_actions_section(out: &mut String, next_actions: &[NextAction]) {
     for act in next_actions {
         match act {
             NextAction::RunCommand { command, reason } => {
-                let _ = writeln!(out, "  - [run_command] {command}\n    {reason}");
+                let _ = writeln!(
+                    out,
+                    "  - [run_command] {command}\n    {}",
+                    demangle_internal_names_in_text(reason)
+                );
             }
             NextAction::RecordObservation {
                 snapshot,
                 subject,
                 field,
                 reason,
-                ..
+                suggested_locations,
             } => {
                 let _ = writeln!(
                     out,
-                    "  - [record_observation] @{snapshot}/{subject}.{field}\n    {reason}"
+                    "  - [record_observation] @{snapshot}/{subject}.{field}\n    {}",
+                    demangle_internal_names_in_text(reason)
                 );
+                for loc in suggested_locations {
+                    let _ = writeln!(
+                        out,
+                        "    at {}:{}-{} [{} / {}]",
+                        loc.path,
+                        loc.line_start,
+                        loc.line_end,
+                        loc.origin_mode.as_str(),
+                        loc.origin_kind.as_str()
+                    );
+                }
             }
             NextAction::RunTla { command, reason } => {
-                let _ = writeln!(out, "  - [run_tla] {command}\n    {reason}");
+                let _ = writeln!(
+                    out,
+                    "  - [run_tla] {command}\n    {}",
+                    demangle_internal_names_in_text(reason)
+                );
             }
             NextAction::AdjustLimit {
                 limit_name,
@@ -547,9 +608,10 @@ fn render_next_actions_section(out: &mut String, next_actions: &[NextAction]) {
             } => {
                 let _ = writeln!(
                     out,
-                    "  - [ask_human: {}] options=[{}]\n    {reason}",
+                    "  - [ask_human: {}] options=[{}]\n    {}",
                     gate.as_str(),
-                    options.join(", ")
+                    options.join(", "),
+                    demangle_internal_names_in_text(reason)
                 );
             }
         }
@@ -569,11 +631,135 @@ fn render_full_evidence_section(out: &mut String, full_evidence: Option<&Evidenc
     );
     for ch in &ev.applicability_checks {
         let tag = if ch.passed { "PASS" } else { "FAIL" };
-        let _ = writeln!(out, "  - check [{tag}] {}: {}", ch.name, ch.detail);
+        let _ = writeln!(
+            out,
+            "  - check [{tag}] {}: {}",
+            ch.name,
+            demangle_internal_names_in_text(&ch.detail)
+        );
     }
     for (k, v) in &ev.certificates {
         let _ = writeln!(out, "  - cert `{k}`: {}", format_wire_summary(v));
     }
+}
+
+fn human_finding_tag(f: &archsig_ir::Finding) -> String {
+    match f.code.as_str() {
+        "cli_help"
+        | "version_info"
+        | "workspace_initialized"
+        | "workspace_status"
+        | "stored_handle"
+        | "evidence_doc"
+        | "handle_candidate"
+        | "explain_observed_facts"
+        | "explain_applicability"
+        | "explain_backend_and_evidence"
+        | "explain_reevaluation"
+        | "lock_updated"
+        | "lock_ok"
+        | "lock_relocated"
+        | "lock_rehashed"
+        | "fmt_ok"
+        | "record_applied"
+        | "tla_exported"
+        | "tla_verified_bounded" => f.severity.as_str().to_owned(),
+        "impacted_law_decl" => format!("impact / {}", f.severity.as_str()),
+        _ => format!("{} / {}", f.kind.as_str(), f.severity.as_str()),
+    }
+}
+
+fn try_demangle_internal_ident(tok: &str) -> Option<String> {
+    let rest = tok
+        .strip_prefix("v_")
+        .or_else(|| tok.strip_prefix("ext_"))
+        .or_else(|| tok.strip_prefix("s_"))
+        .or_else(|| tok.strip_prefix("b_"))
+        .or_else(|| tok.strip_prefix("a_"))?;
+    let parts: Vec<&str> = rest.split('_').collect();
+    if parts.len() < 3 {
+        return None;
+    }
+    let mut upper_count = 0usize;
+    for part in &parts {
+        let first = part.as_bytes().first().copied()?;
+        if first.is_ascii_uppercase() && part.bytes().all(|b| b.is_ascii_alphanumeric()) {
+            upper_count += 1;
+        } else {
+            break;
+        }
+    }
+    if upper_count < 2 || upper_count >= parts.len() {
+        return None;
+    }
+    let field_parts = &parts[upper_count..];
+    let first_field_byte = field_parts[0].as_bytes().first().copied()?;
+    if !first_field_byte.is_ascii_lowercase() {
+        return None;
+    }
+    if !field_parts
+        .iter()
+        .all(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_alphanumeric()))
+    {
+        return None;
+    }
+    let entity = parts[upper_count - 1];
+    let field = field_parts.join("_");
+    Some(format!("{entity}.{field}"))
+}
+
+fn is_path_field_key(key: &str) -> bool {
+    matches!(
+        key,
+        "path"
+            | "anchor_path"
+            | "workspace"
+            | "root"
+            | "source_anchors"
+            | "changed_anchors"
+            | "matched_anchors"
+            | "unmodeled_paths"
+    )
+}
+
+fn demangle_internal_names_in_text(text: &str) -> String {
+    if !text.contains('_') {
+        return text.to_owned();
+    }
+    let mut out = String::with_capacity(text.len());
+    let mut chars = text.char_indices().peekable();
+    while let Some(&(start, ch)) = chars.peek() {
+        if ch.is_ascii_alphanumeric() || ch == '_' {
+            let mut end = start;
+            while let Some(&(i, c)) = chars.peek() {
+                if c.is_ascii_alphanumeric() || c == '_' {
+                    end = i + c.len_utf8();
+                    chars.next();
+                } else {
+                    break;
+                }
+            }
+            let tok = &text[start..end];
+            let bytes = text.as_bytes();
+            let prev_is_path = start > 0 && matches!(bytes[start - 1], b'/' | b'\\');
+            let next_is_path = bytes.get(end).is_some_and(|&b| {
+                matches!(b, b'/' | b'\\')
+                    || (b == b'.' && bytes.get(end + 1).is_some_and(u8::is_ascii_alphanumeric))
+            });
+            if !prev_is_path
+                && !next_is_path
+                && let Some(demangled) = try_demangle_internal_ident(tok)
+            {
+                out.push_str(&demangled);
+            } else {
+                out.push_str(tok);
+            }
+        } else {
+            out.push(ch);
+            chars.next();
+        }
+    }
+    out
 }
 
 fn format_assignment_value_human(v: &WireJson) -> String {
@@ -637,40 +823,95 @@ fn format_ir_value_human(val: &IrValue) -> String {
     }
 }
 
-fn is_scalar_wire(v: &WireJson) -> bool {
-    matches!(
-        v,
-        WireJson::Null | WireJson::Bool(_) | WireJson::Int(_) | WireJson::Nat(_) | WireJson::Str(_)
-    )
+fn format_wire_summary(v: &WireJson) -> String {
+    format_wire_summary_depth(v, 0, true)
 }
 
-fn format_wire_summary(v: &WireJson) -> String {
+fn format_wire_summary_depth(v: &WireJson, depth: usize, demangle: bool) -> String {
+    const MAX_DEPTH: usize = 3;
+    const MAX_INLINE_LEN: usize = 280;
     match v {
         WireJson::Null => "null".to_owned(),
         WireJson::Bool(b) => b.to_string(),
         WireJson::Int(i) => i.to_string(),
         WireJson::Nat(n) => n.to_string(),
-        WireJson::Str(s) => s.clone(),
-        WireJson::Arr(items) => {
-            if items.len() <= 6 && items.iter().all(is_scalar_wire) {
-                let parts: Vec<String> = items.iter().map(compact_wire).collect();
-                format!("[{}]", parts.join(", "))
+        WireJson::Str(s) => {
+            if demangle {
+                demangle_internal_names_in_text(s)
             } else {
-                format!("array({} item(s))", items.len())
+                s.clone()
             }
         }
+        WireJson::Arr(items) => {
+            if items.is_empty() {
+                return "[]".to_owned();
+            }
+            if depth < MAX_DEPTH && items.len() <= 8 {
+                let parts: Vec<String> = items
+                    .iter()
+                    .map(|it| format_wire_summary_depth(it, depth + 1, demangle))
+                    .collect();
+                let joined = format!("[{}]", parts.join(", "));
+                if joined.len() <= MAX_INLINE_LEN {
+                    return joined;
+                }
+            }
+            if depth < MAX_DEPTH {
+                let preview: Vec<String> = items
+                    .iter()
+                    .take(3)
+                    .map(|it| format_wire_summary_depth(it, depth + 1, demangle))
+                    .collect();
+                let joined = format!(
+                    "[{}, ... (+{} more)]",
+                    preview.join(", "),
+                    items.len().saturating_sub(3)
+                );
+                if joined.len() <= MAX_INLINE_LEN {
+                    return joined;
+                }
+            }
+            format!("array({} item(s))", items.len())
+        }
         WireJson::Obj(map) => {
-            if map.len() <= 6 && map.values().all(is_scalar_wire) {
+            if map.is_empty() {
+                return "{}".to_owned();
+            }
+            if depth < MAX_DEPTH && map.len() <= 8 {
                 let parts: Vec<String> = map
                     .iter()
-                    .map(|(k, val)| format!("{k}={}", compact_wire(val)))
+                    .map(|(k, val)| {
+                        let val_demangle = demangle && !is_path_field_key(k);
+                        format!(
+                            "{}={}",
+                            demangle_internal_names_in_text(k),
+                            format_wire_summary_depth(val, depth + 1, val_demangle)
+                        )
+                    })
                     .collect();
-                format!("{{{}}}", parts.join(", "))
-            } else {
-                let preview: Vec<&str> = map.keys().take(4).map(String::as_str).collect();
-                let suffix = if map.len() > 4 { ", ..." } else { "" };
-                format!("object({} keys: {}{suffix})", map.len(), preview.join(", "))
+                let joined = format!("{{{}}}", parts.join(", "));
+                if joined.len() <= MAX_INLINE_LEN {
+                    return joined;
+                }
             }
+            let preview: Vec<String> = map
+                .iter()
+                .take(4)
+                .map(|(k, val)| {
+                    let val_demangle = demangle && !is_path_field_key(k);
+                    format!(
+                        "{}={}",
+                        demangle_internal_names_in_text(k),
+                        format_wire_summary_depth(val, depth + 2, val_demangle)
+                    )
+                })
+                .collect();
+            let suffix = if map.len() > 4 {
+                format!(", ... (+{} more)", map.len() - 4)
+            } else {
+                String::new()
+            };
+            format!("{{{}{suffix}}}", preview.join(", "))
         }
     }
 }
@@ -681,7 +922,7 @@ fn compact_wire(v: &WireJson) -> String {
         WireJson::Bool(b) => b.to_string(),
         WireJson::Int(i) => i.to_string(),
         WireJson::Nat(n) => n.to_string(),
-        WireJson::Str(s) => s.clone(),
+        WireJson::Str(s) => demangle_internal_names_in_text(s),
         WireJson::Arr(_) | WireJson::Obj(_) => format_wire_summary(v),
     }
 }
@@ -725,6 +966,12 @@ fn render_explain_human(
                     out,
                     "\n1. Observed Facts & Sources (count={count}/{total}, missing={missing}, scope={scope}, ir_sync={sync}{trunc_note}):"
                 );
+                if sync == "drifted" {
+                    let _ = writeln!(
+                        out,
+                        "   ! WARNING [DRIFTED]: workspace IR has changed since this handle was generated; re-run the command to refresh"
+                    );
+                }
                 if let Some(WireJson::Str(err_msg)) = dmap.get("ir_sync_error") {
                     let _ = writeln!(out, "   ! workspace sync error: {err_msg}");
                 }
@@ -809,13 +1056,13 @@ fn render_explain_human(
                 }
                 if let Some(WireJson::Obj(cs)) = dmap.get("certificate_summaries") {
                     for (k, v) in cs {
-                        let _ = writeln!(out, "   - certificate `{k}`: {}", compact_wire(v));
+                        let _ = writeln!(out, "   - certificate `{k}`: {}", format_wire_summary(v));
                     }
                 }
                 if let Some(WireJson::Str(cav)) = dmap.get("caveat")
                     && !cav.is_empty()
                 {
-                    let _ = writeln!(out, "   - caveat: {cav}");
+                    let _ = writeln!(out, "   - caveat: {}", demangle_internal_names_in_text(cav));
                 }
             }
             "explain_reevaluation" => {
@@ -836,7 +1083,7 @@ fn render_explain_human(
                     "\n4. Re-evaluation & Verification (verified={rv}, stored_verdict={sv}, candidates={cc}):"
                 );
                 if let Some(re) = dmap.get("reevaluation") {
-                    let _ = writeln!(out, "   - reevaluation: {}", format_wire_summary(re));
+                    render_reevaluation_human(out, re);
                 }
             }
             _ => {}
@@ -862,4 +1109,22 @@ fn render_explain_human(
     }
     render_full_evidence_section(out, full_evidence);
     out.trim_end().to_owned()
+}
+
+fn render_reevaluation_human(out: &mut String, re: &WireJson) {
+    match re {
+        WireJson::Obj(rmap) if !rmap.is_empty() => {
+            for (k, v) in rmap {
+                let _ = writeln!(
+                    out,
+                    "   - {}: {}",
+                    demangle_internal_names_in_text(k),
+                    format_wire_summary(v)
+                );
+            }
+        }
+        other => {
+            let _ = writeln!(out, "   - reevaluation: {}", format_wire_summary(other));
+        }
+    }
 }

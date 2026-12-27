@@ -127,11 +127,16 @@ pub(super) fn check_algebraic_allow_reachability(
             },
         };
         let Some(lit) = scalar_from_typed_ir_value(&target_ir, &slot.field_ty, &prob.domain) else {
+            let dom_s = match &prob.domain {
+                archsig_shigure::ir::term::CoeffDomain::Z => "Z".to_owned(),
+                archsig_shigure::ir::term::CoeffDomain::Q => "Q".to_owned(),
+                archsig_shigure::ir::term::CoeffDomain::Fp(p) => format!("Fp({p})"),
+            };
             if is_assigned {
                 return AlgReachability::Unreachable(UnreachableCause {
                     detail: format!(
-                        "`{}.{}` = {val_repr} is incompatible with algebraic domain {:?}",
-                        slot.subject_id, slot.field_name, prob.domain
+                        "`{}.{}` = {val_repr} is incompatible with algebraic domain {dom_s}",
+                        slot.subject_id, slot.field_name
                     ),
                     blamed_slot: Some((slot.subject_id.clone(), slot.field_name.clone(), val_repr)),
                     pinned_unspecified_slots: Vec::new(),
@@ -141,8 +146,8 @@ pub(super) fn check_algebraic_allow_reachability(
                 code: UndeterminedCode::ApplicabilityConditionNotMet,
                 limit_info: None,
                 detail: format!(
-                    "unspecified allow slot `{}.{}` has non-scalar baseline `{val_repr}` for domain {:?} in `{}`",
-                    slot.subject_id, slot.field_name, prob.domain, prob.change_qname
+                    "unspecified allow slot `{}.{}` has non-scalar baseline `{val_repr}` for domain {dom_s} in `{}`",
+                    slot.subject_id, slot.field_name, prob.change_qname
                 ),
                 missing_slots: Vec::new(),
             };

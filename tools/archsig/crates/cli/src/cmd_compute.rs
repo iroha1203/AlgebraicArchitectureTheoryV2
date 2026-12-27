@@ -124,6 +124,8 @@ pub(crate) fn run_verify(
         ops: opts.ops.clone(),
         bindings,
         on_handle: opts.on_handle.clone(),
+        from_diff: opts.from_diff.clone(),
+        baseline_handle: opts.baseline.clone(),
         mode,
     };
 
@@ -347,6 +349,43 @@ pub(crate) fn run_plan_obs(
     })
 }
 
+fn read_changed_paths_from_stdin(max_file_bytes: u64) -> IrResult<Vec<String>> {
+    use std::io::Read;
+    let mut buf = Vec::new();
+    std::io::stdin()
+        .take(max_file_bytes.saturating_add(1))
+        .read_to_end(&mut buf)
+        .map_err(|e| IrError::io_error(format!("failed to read stdin for `--changed -`: {e}")))?;
+    if buf.len() as u64 > max_file_bytes {
+        return Err(IrError::invalid(
+            "file_too_large",
+            format!(
+                "stdin changed-paths input exceeds `--max-file-bytes` ({max_file_bytes} bytes)"
+            ),
+        ));
+    }
+    if buf.contains(&0) {
+        return Err(IrError::invalid(
+            "invalid_changed_path",
+            "stdin changed-paths input contains a NUL byte",
+        ));
+    }
+    let text = String::from_utf8(buf).map_err(|e| {
+        IrError::invalid(
+            "invalid_utf8",
+            format!("stdin changed-paths input must be valid UTF-8: {e}"),
+        )
+    })?;
+    let mut paths = Vec::new();
+    for line in text.lines() {
+        let trimmed = line.trim();
+        if !trimmed.is_empty() {
+            paths.push(trimmed.to_owned());
+        }
+    }
+    Ok(paths)
+}
+
 pub(crate) fn run_diff(
     opts: &DiffOpts,
     global: &GlobalOpts,
@@ -368,7 +407,21 @@ pub(crate) fn run_diff(
             ));
         }
         let changed = if !opts.changed.is_empty() {
-            opts.changed.clone()
+            if opts.changed.iter().filter(|s| s.as_str() == "-").count() > 1 {
+                return Err(IrError::usage(
+                    "duplicate_stdin",
+                    "`--changed -` may only be specified once",
+                ));
+            }
+            let mut expanded = Vec::with_capacity(opts.changed.len());
+            for item in &opts.changed {
+                if item == "-" {
+                    expanded.extend(read_changed_paths_from_stdin(global.max_file_bytes)?);
+                } else {
+                    expanded.push(item.clone());
+                }
+            }
+            expanded
         } else if let Some(rep) = &ctx_loaded.lock_report {
             stale_anchor_keys_from_lock_report(rep)
         } else {
