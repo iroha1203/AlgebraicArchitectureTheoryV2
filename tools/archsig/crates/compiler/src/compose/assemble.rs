@@ -95,6 +95,90 @@ pub fn run_assemble(
                 format!("`--join` sides must be `[Schema.]Entity.field`, got `{raw}`"),
             ));
         }
+        for side in [l, r] {
+            let (target_name, fld_name) = side.rsplit_once('.').expect("validated above");
+            let mut matching_ents: Vec<&archsig_lang::check::schema::CheckedEntity> = ctx
+                .ir
+                .object_model
+                .entities
+                .values()
+                .filter(|e| {
+                    e.qname == target_name
+                        || e.short_name == target_name
+                        || crate::inv_support::entity_matches_qname(&e.qname, target_name)
+                })
+                .collect();
+            if matching_ents.is_empty() {
+                for snap_id in snapshots {
+                    if let Some(snap) = ctx.ir.object_model.snapshots.get(snap_id)
+                        && let Some(subj) = snap.subjects.get(target_name)
+                        && let Some(ent) = ctx.ir.object_model.entities.get(&subj.type_qname)
+                    {
+                        matching_ents.push(ent);
+                    }
+                }
+            }
+            if matching_ents.is_empty()
+                && let Some((head, rest)) = side.split_once('.')
+                && rest.contains('.')
+            {
+                let mut cur_ents: Vec<&archsig_lang::check::schema::CheckedEntity> = Vec::new();
+                for snap_id in snapshots {
+                    if let Some(snap) = ctx.ir.object_model.snapshots.get(snap_id)
+                        && let Some(subj) = snap.subjects.get(head)
+                        && let Some(ent) = ctx.ir.object_model.entities.get(&subj.type_qname)
+                    {
+                        cur_ents.push(ent);
+                    }
+                }
+                if cur_ents.is_empty() {
+                    cur_ents = ctx
+                        .ir
+                        .object_model
+                        .entities
+                        .values()
+                        .filter(|e| {
+                            e.qname == head
+                                || e.short_name == head
+                                || crate::inv_support::entity_matches_qname(&e.qname, head)
+                        })
+                        .collect();
+                }
+                let segs: Vec<&str> = rest.split('.').collect();
+                for seg in &segs[..segs.len() - 1] {
+                    let mut next_ents = Vec::new();
+                    for ent in &cur_ents {
+                        if let Some(f) = ent.fields.iter().find(|f| f.name == *seg)
+                            && let Some(tq) = f.ty.target_qname()
+                            && let Some(target_ent) = ctx.ir.object_model.entities.get(tq)
+                        {
+                            next_ents.push(target_ent);
+                        }
+                    }
+                    cur_ents = next_ents;
+                }
+                matching_ents = cur_ents;
+            }
+            if matching_ents.is_empty() {
+                return Err(IrError::invalid(
+                    "unknown_join_entity",
+                    format!(
+                        "`--join` references undefined entity or subject `{target_name}` in `{raw}`"
+                    ),
+                ));
+            }
+            if !matching_ents
+                .iter()
+                .any(|e| e.fields.iter().any(|f| f.name == fld_name))
+            {
+                return Err(IrError::invalid(
+                    "unknown_join_field",
+                    format!(
+                        "`--join` references undefined field `{fld_name}` on `{target_name}` in `{raw}`"
+                    ),
+                ));
+            }
+        }
         join_pairs.push((l.to_owned(), r.to_owned()));
     }
 

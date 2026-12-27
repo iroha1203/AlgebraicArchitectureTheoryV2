@@ -359,6 +359,47 @@ fn extract_module_prefix(name: &str) -> Option<&str> {
         .filter(|m| !m.is_empty())
 }
 
+fn is_tla_supported_type(ir: &UnifiedIr, ty: &archsig_lang::check::schema::ResolvedType) -> bool {
+    match ty {
+        archsig_lang::check::schema::ResolvedType::Z
+        | archsig_lang::check::schema::ResolvedType::Bool => true,
+        archsig_lang::check::schema::ResolvedType::Option(inner) => {
+            is_tla_supported_type(ir, inner)
+        }
+        archsig_lang::check::schema::ResolvedType::Data(qname) => ir
+            .object_model
+            .data_types
+            .get(qname)
+            .is_some_and(|dt| dt.ctors.iter().all(|v| v.args.is_empty())),
+        _ => false,
+    }
+}
+
+/// 対象モジュール（未指定時は全体）に `operation` 宣言が存在し、その対象エンティティが
+/// TLA+ 書き出し対応型のみを持つかを判定する。
+pub(crate) fn is_tla_export_applicable_in_ir(ir: &UnifiedIr, law_module: Option<&str>) -> bool {
+    let ops: Vec<_> = ir
+        .operation_system
+        .operations
+        .values()
+        .filter(|op| law_module.is_none_or(|lm| op.module == lm))
+        .collect();
+    if ops.is_empty() {
+        return false;
+    }
+    for op in &ops {
+        for (_, pty) in &op.params {
+            if let archsig_lang::check::schema::ResolvedType::Entity(ent_qname) = pty
+                && let Some(ent) = ir.object_model.entities.get(ent_qname)
+                && ent.fields.iter().any(|f| !is_tla_supported_type(ir, &f.ty))
+            {
+                return false;
+            }
+        }
+    }
+    true
+}
+
 fn infer_law_module_for_next_actions(
     ir: &UnifiedIr,
     inputs_doc: &WireJson,
@@ -476,6 +517,7 @@ pub fn finalize_compute_outcome(
     args: ComputeOutcomeArgs<'_>,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
     let handle = compute_outcome_handle(ctx, args.command, args.canonical_args);
+    let explicit_next_actions = !args.next_actions.is_empty();
     let raw_next_actions = if args.verdict == Verdict::Undetermined && args.next_actions.is_empty()
     {
         let inferred_code = args
@@ -515,15 +557,81 @@ pub fn finalize_compute_outcome(
             };
             default_next_actions_for_undetermined(inferred_code, detail_text)
         }
+    } else if args.command == "verify"
+        && args.verdict == Verdict::Refuted
+        && args.next_actions.is_empty()
+    {
+        let mut acts = vec![NextAction::RunCommand {
+            command: format!("archsig explain {handle}"),
+            reason: "inspect counterexample and violation details".to_owned(),
+        }];
+        let target_lm = infer_law_module_for_next_actions(ctx.ir, &args.inputs_doc, &args.findings);
+        if let Some(ch_qname) = ctx
+            .ir
+            .change_model
+            .changes
+            .values()
+            .find(|c| target_lm.as_deref().is_none_or(|lm| c.module == lm))
+            .map(|c| c.qname.clone())
+        {
+            acts.push(NextAction::RunCommand {
+                command: format!("archsig solve --change {ch_qname}"),
+                reason: "synthesize a concrete repair patch for the violated invariant(s)"
+                    .to_owned(),
+            });
+        }
+        acts
+    } else if args.command == "solve"
+        && args.verdict == Verdict::Established
+        && args.next_actions.is_empty()
+        && args.candidates.first().is_some_and(|c| {
+            c.kind != "pareto_point"
+                && matches!(&c.payload, WireJson::Obj(m) if matches!(m.get("assignments"), Some(WireJson::Arr(_))))
+        })
+    {
+        vec![
+            NextAction::RunCommand {
+                command: format!("archsig verify --on {handle}#0"),
+                reason: "re-verify the synthesized concrete patch against all invariants"
+                    .to_owned(),
+            },
+            NextAction::RunCommand {
+                command: format!("archsig record --on {handle}#0"),
+                reason: "materialize the synthesized concrete patch as a proposed snapshot"
+                    .to_owned(),
+            },
+        ]
     } else {
         args.next_actions
     };
     let law_module = infer_law_module_for_next_actions(ctx.ir, &args.inputs_doc, &args.findings);
+    let has_ops = ctx
+        .ir
+        .operation_system
+        .operations
+        .values()
+        .any(|op| law_module.as_deref().is_none_or(|lm| op.module == lm));
+    let tla_applicable = has_ops
+        && (explicit_next_actions || is_tla_export_applicable_in_ir(ctx.ir, law_module.as_deref()));
+    let mut filtered_next_actions: Vec<NextAction> = raw_next_actions
+        .into_iter()
+        .filter(|act| tla_applicable || !matches!(act, NextAction::RunTla { .. }))
+        .collect();
+    if args.verdict == Verdict::Undetermined && filtered_next_actions.is_empty() {
+        filtered_next_actions.push(NextAction::AskHuman {
+            gate: archsig_ir::HumanGate::ReviewConstraintsOrScope,
+            options: vec![
+                "strengthen_law_linearly".to_owned(),
+                "change_coeff_ring".to_owned(),
+            ],
+            reason: args.summary.clone(),
+        });
+    }
     let next_actions = resolve_next_actions_handles(
         args.command,
         &handle,
         law_module.as_deref(),
-        raw_next_actions,
+        filtered_next_actions,
     );
 
     finalize_and_persist_outcome(FinalizeOutcomeArgs {

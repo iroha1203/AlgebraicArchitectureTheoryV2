@@ -371,12 +371,11 @@ archmap MergeZMap using MergeZ {
             change: None,
         },
     );
-    assert_eq!(env_z_unsup.verdict, Verdict::Undetermined);
-    assert!(
-        env_z_unsup
-            .findings
-            .iter()
-            .any(|f| f.code == UndeterminedCode::UnsupportedCoeffRing.as_str())
+    assert_eq!(
+        env_z_unsup.verdict,
+        Verdict::Established,
+        "3-branch Z merge now succeeds via concrete fallback (#8554): {:?}",
+        env_z_unsup.findings
     );
 
     // 2c. 3 パッチ+ nonabelian_overlap: S_3 自動生成元閉包（整合系 Established + 不整合系 Refuted）

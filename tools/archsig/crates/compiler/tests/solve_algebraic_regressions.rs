@@ -578,6 +578,8 @@ archmap FutMap using F4S {
             bindings: bind_a1,
             mode: SolveMode::FutureReq {
                 target: "FutM1.req_tag".to_owned(),
+                extra_targets: Vec::new(),
+                rational_relax: false,
                 req_dirs: dirs_t1.clone(),
                 compare_laws: Vec::new(),
             },
@@ -598,6 +600,8 @@ archmap FutMap using F4S {
             bindings: bind_a2.clone(),
             mode: SolveMode::FutureReq {
                 target: "FutM1.req_tag".to_owned(),
+                extra_targets: Vec::new(),
+                rational_relax: false,
                 req_dirs: dirs_t1.clone(),
                 compare_laws: Vec::new(),
             },
@@ -616,6 +620,8 @@ archmap FutMap using F4S {
             bindings: bind_a2,
             mode: SolveMode::FutureReq {
                 target: "FutM1.req_tag".to_owned(),
+                extra_targets: Vec::new(),
+                rational_relax: false,
                 req_dirs: dirs_t1,
                 compare_laws: Vec::new(),
             },
@@ -633,6 +639,8 @@ archmap FutMap using F4S {
             snapshot: Some("s1".to_owned()),
             mode: SolveMode::FutureReq {
                 target: "FutM1.req_tag".to_owned(),
+                extra_targets: Vec::new(),
+                rational_relax: false,
                 req_dirs: std::collections::BTreeMap::new(),
                 compare_laws: Vec::new(),
             },

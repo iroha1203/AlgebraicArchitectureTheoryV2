@@ -160,8 +160,8 @@ archsig verify --closed-scope --expose ModA.pub,ModB.pub \
 * 通常評価経路では、`max_enum_points` 内のタプルを走査し、既定で 1 `invariant` あたり最大 **50 件** までの違反タプルを `findings[]`（`code: "invariant_violated"`）へ列挙する。
   * `--max-violations <N>`（`N >= 1`、0 や非整数は exit `64`）で 1 `invariant` あたりの列挙上限を変更でき、`--all-violations` で `max_enum_points` 内の全違反タプルを取得できる。`--max-violations` と `--all-violations` の併用、および `--eval` / `--all-words` / `--closed-scope` との併用は不可（exit `64`）。
   * 走査した違反総数と打ち切り有無は、各 `invariant_violated` の `detail`（`violation_index`, `total_violations`, `truncated`）、応答 `summary`、および監査証跡 `certificates.verify_violations` に明記する（`--jobs N` でも `--jobs 1` と順序・内容が一致する）。
-* `--law-module <MOD>` で検証対象の Law モジュールを絞り込める。`--all-words --op <OP>`（複数可）で検査対象の `operation` 部分集合を絞り込める。`--on <handle>` は修復候補ハンドルに加え、`plan-obs --from-trace` の最小線形実現ハンドル（`--all-words` 併用可）も受理する。
-* `--from-diff <diff-handle> [--baseline <verify-handle>]` は、`diff --impact` が算出した影響 Law 宣言のみを再評価し、非影響宣言は先行 `verify` ハンドルから `eval_digest`（依存型・ネスト `data` 型/`is_finite`・`FnCall`・全 50 上限・スナップショット）完全一致を検証したうえで継承し、全件 `verify` と一致する統合結果を単一パスで返す。先行ハンドル不在・曖昧・ダイジェスト不一致・陳腐化 diff ハンドルは暗黙流用せず fail-closed（exit `65`）とし、先行 `undetermined_*` は常に再評価する。
+* `--law-module <MOD>` で検証対象の Law モジュールを絞り込める。`--all-words --op <OP>`（複数可）で検査対象の `operation` 部分集合を絞り込める（多エンティティ `invariant` を含む場合は `undetermined` exit `2` と `tla export` 案内を返す）。`--on <handle>` は修復候補ハンドルに加え、`plan-obs --from-trace` の最小線形実現ハンドル（`--all-words` 併用可）も受理する（具体割当てを持たない `pareto_point` ハンドルは exit `65` `empty_candidate` で拒否する）。
+* `--from-diff <diff-handle> [--baseline <verify-handle>]` は、`diff --impact` が算出した影響 Law 宣言のみを再評価し、非影響宣言は先行 `verify` ハンドル（対象スナップショット自身または `extends` 祖先スナップショットの検証ハンドル）から `eval_digest`（依存型・ネスト `data` 型/`is_finite`・`FnCall`・全 50 上限・スナップショット）完全一致を検証したうえで継承し、全件 `verify` と一致する統合結果を単一パスで返す。非影響宣言が 0 件かつ `--baseline` 未指定時はベースラインなしで単一パス完了する。先行ハンドル不在・曖昧・ダイジェスト不一致・陳腐化 diff ハンドルは暗黙流用せず fail-closed（exit `65`）とし、先行 `undetermined_*` は常に再評価する。また `--snapshot <S> --locked` は `<S>` とその `extends` 祖先鎖で参照されるアンカーに限定して鮮度検査する。
 * `--bind param=@snap/subj` で特定個体へ束縛可能（`--all-words` / `--closed-scope` との併用は不可、exit `64`）。未束縛のエンティティ引数は対象スナップショット内の全適合個体へ全称展開される。
 * 型全体全称 `forall x: E` を持つ `invariant` に対し、`.archmap` に `complete E`（またはファイバー条件と整合する `complete E where field == subj`、フィルタ対象型個体が 0 件時は当該対象型の無条件 `complete`）が無い場合は `undetermined`（`unobserved_dependency`）と `--complete` 記録案内を返し、具体的反例が見つかっている場合は `refuted` を保持する。
 * `--closed-scope` では複数 `expose` パッチと複数エンティティ引数に対し、非恒等輸送係数・局所対象外の `required invariant` 由来の周囲拡張引き戻し・1-based ソース位置を伴う不能証拠を検証する。
@@ -172,18 +172,20 @@ archsig verify --closed-scope --expose ModA.pub,ModB.pub \
 ```sh
 archsig solve --change BillingRules.adjust_discount --snapshot v1 [--law-module BillingRules] [--target BillingRules.non_negative_total] [--bind inv=@v1/inv_cancel]
 archsig solve --change BillingRules.adjust_discount --snapshot v1 --diagnose
-archsig solve --change BillingRules.adjust_discount --snapshot v1 --optimize scope,cost
+archsig solve --change BillingRules.adjust_discount --snapshot v1 --optimize scope|cost|scope,cost
 archsig solve --change BillingRules.adjust_discount --snapshot v1 \
-  --future-req BillingRules.new_tax_rule [--req-dir tax_rate=1] [--compare-law AltRules]
+  --future-req BillingRules.new_tax_rule [--future-req RoadmapRules.other_req]... [--req-dir tax_rate=1] [--compare-law AltRules] [--rational-relax]
 archsig solve --change BillingRules.adjust_discount --snapshot v1 --rational-relax
-archsig solve --from h_sol_prev [--allow-scope a.x,b.y | --freeze a.x | --change BillingRules.adjust_discount] [--req-dir tax_rate=1] [--snapshot v1]
+archsig solve --from h_sol_prev[#0] [--allow-scope a.x,b.y | --freeze a.x | --change BillingRules.adjust_discount] [--req-dir tax_rate=1] [--snapshot v1]
 archsig solve --on h_obs_minreal --change DynRules.adjust_step
 archsig solve --change BillingRules.adjust_discount --snapshot v1 \
   --why-not order1.discount=10
 ```
 
-* `--law-module <MOD>` で適用する Law モジュールを、`--target <DECL>` で対象 `invariant` を、`--bind param=@snap/subj` で特定個体への束縛を指定できる。`--on <handle>` は `plan-obs --from-trace` の最小線形実現ハンドルを受理する。
-* `--from <handle>` は先行 `solve` の Ariadne 不能証明書または `--future-req` 可動方向の像（movable image）を再利用して、`--allow-scope SLOTS`（CSV または `none`）・`--freeze SLOTS`・`--change DECL` による許可範囲変更や `--req-dir P=V` による要求方向変更の可否を再判定する（`--change` 省略可。構造・スナップショット不一致や非線形条件外では暗黙流用せず fail-closed または通常求解へフォールバック）。
+* `--law-module <MOD>` で適用する Law モジュールを、`--target <DECL>` で対象 `invariant` を、`--bind param=@snap/subj` で特定個体への束縛を指定できる。`--on <handle>` は `plan-obs --from-trace` の最小線形実現ハンドルを受理する。2 段以上の `Ref<E>` 連鎖参照および `Set<有限型>` 有限修復にも対応する。
+* `--optimize scope` は変更スロット数 `|scope|` 最小化、`--optimize cost` は重み付き `allow ... cost C` 最小化を主目的として区別し、`Q` 線形不等式（`rational_halfspace`）・離散多候補 `allow`・`fix` 済み変数の非線形 invariant 定数畳み込みに対応する。
+* `--from <handle>[#<IDX>]` は先行 `solve` の Ariadne 不能証明書・`--future-req` 可動方向の像（movable image）・`--optimize` の Pareto スコープ証明書（`pareto_scopes`）を再利用し、スコープ制約付き具体パッチ合成や `--allow-scope SLOTS`（CSV または `none`）・`--freeze SLOTS`・`--change DECL`・`--req-dir P=V` による再判定を実行する（`--change` 省略可。構造・ターゲット・スナップショット不一致や非線形条件外では暗黙流用せず fail-closed または通常求解へフォールバック）。
+* `--future-req` は複数回指定およびクロスモジュール `Module.req` 参照に対応し、`Z` スキーマでは `--rational-relax` 併用により明示的な `Z → Q` 緩和評価が可能。
 * 既定では Law の型（`Z` なら厳密整数解、`Q` なら厳密有理解、`Fp(p)` なら素体解）を厳守する。`--rational-relax` を明示したときのみ、`Z` 型問題に対する有理緩和との比較および最小素数法を併記する（整数解と有理解を混同しない）。
 * 解が複数ある場合は `verdict: "established"` とし、候補一覧（`h_sol_...#0`, `#1`, ...）および自由度（核基底・アフィン空間表示）を返す。
 * 解がない場合は `verdict: "refuted"` とし、解なしの検算証拠（`empty_witness`）に加え、自動で極小不成立制約群（`interaction`）や素数冪障害（`integer_obstruction`）を `findings[]` へ返す。
@@ -197,16 +199,16 @@ archsig solve --change BillingRules.adjust_discount --snapshot v1 \
 複数担当モデルの統合・複数 PR の合流・公開境界補完・内部置換安全性・段階移行・解像度比較を一貫して扱う。
 
 ```sh
-# 1. 担当別モデル（2 担当または 3 担当以上）の全体統合
+# 1. 担当別モデル（2 担当または 3 担当以上）の全体統合（--join の未定義 entity/field は exit 65）
 archsig compose --assemble --snapshots v1_order,v1_inv,v1_billing \
   (--correspondence OrderInvLink,InvBillingLink | --join order.id==billing.order_id)
 
-# 2. 並行変更（2 本 PR の合流 / 3 本以上の三重障害 / 3 パッチ以上の非可換重なり補正）
+# 2. 並行変更（2 本 PR の合流 / 3 本以上の三重障害・Z/不等式/多エンティティ具体フォールバック / 3 パッチ以上の非可換重なり補正）
 archsig compose --merge h_pr_a#0 h_pr_b#0
 archsig compose --merge h_pr_a#0 h_pr_b#0 h_pr_c#0 [--change BillingRules.ambient_change]
 archsig compose --merge --expose P1,P2,P3 --correspondence Link12,Link23,Link13 --snapshot v1
 
-# 3. 公開インターフェースの局所可視性・偽一致検出・最小追加公開補完（複数 expose 指定可）
+# 3. 公開インターフェースの局所可視性・偽一致検出・最小追加公開補完（複数 expose 指定可、実 DSL フィールド名出力・盲点時は coverage_gap）
 archsig compose --visibility --expose ModA.public_api --expose ModB.public_api \
   --change BillingRules.adjust_discount [--snapshot v1]
 
@@ -215,7 +217,7 @@ archsig compose --internal-replace --expose BillingRules.public_api \
   --before-law ImplV1 --after-law ImplV2 [--correspondence ImplV1ToV2] \
   [--change SharedScope] [--snapshot v1]
 
-# 5. 段階移行計画（同時変更幅・最小橋・状態グラフ・最適経路・多段状態移送）
+# 5. 段階移行計画（同時変更幅・最小橋・Bool/enum phase when・分岐 DAG after・到達可能段階バッグ枝刈り・多段状態移送）
 archsig compose --migrate BillingRules.rollout_v2 \
   --correspondence BillingRules.v1_to_v2[,BillingRules.v2_to_v3] \
   --max-steps 4 [--from-phase p0 --to-phase p_final] [--require-full-domain]
@@ -226,11 +228,11 @@ archsig compose --compare-reading --coarse CoarseRules --fine FineRules \
 ```
 
 #### `archsig triage`
-複数情報源の競合トリアージ（有限 enum 競合含む）と、多言語・複数サービス間の別名／文脈同値性解析を実行する。
+複数情報源の競合トリアージ（有限 enum 競合・ベースライン違反区分含む）と、多言語・複数サービス間の別名／文脈同値性解析を実行する。
 
 ```sh
-archsig triage [--target BillingRules.discount_within_cap] --snapshot v1
-archsig triage --aliases [--correspondence SvcMap] [--expose SvcRules.public_api] [--context-closed] --snapshot v1
+archsig triage [--law-module BillingRules] [--target BillingRules.discount_within_cap] --snapshot v1
+archsig triage --aliases [--law-module SvcRules] [--correspondence SvcMap] [--expose SvcRules.public_api] [--context-closed] --snapshot v1
 ```
 
 #### `archsig plan-obs`
@@ -243,7 +245,7 @@ archsig plan-obs --interpretation legacy_tax \
   [--change BillingRules.adjust_discount] [--target BillingRules.discount_within_cap] \
   [--goal detect|decide|repair|identify] [--observe k=v]... [--adaptive] [--max-strata N]
 archsig plan-obs --from-trace legacy_fsm --max-state-dim 2 \
-  [--predict 'op1,op2']... [--compare new_fsm_or_law_module] [--check-minimality]
+  [--predict 'op1->op2']... [--compare new_fsm_or_law_module] [--check-minimality]
 archsig plan-obs --check-fibers --expose BillingRules.public_api \
   --target BillingRules.non_negative_total [--goal detect|decide|repair|identify] --snapshot v1
 archsig plan-obs --test-cases [--snapshot v1 | --on h_obs_minreal] [--law-module BillingRules] \
@@ -252,11 +254,11 @@ archsig plan-obs --coverage [--snapshot v1] [--interpretation legacy_tax] [--exp
 archsig plan-obs --op-graph [--snapshot v1] [--expose Mod.pub]... [--law-module BillingRules]
 ```
 
-* `--goal detect|decide|repair|identify` は観測の目標粒度（違反検知・可否判定・共通修復確定・完全識別）を指定し、目標ごとのファイバー割れ数と最小費用観測を比較・選択する。`--observe K=V`（複数可）は既知となった観測結果で解釈ファイバーを絞り込み、次手の最適観測および共通最小編集の復号へ接続する。
-* `--max-state-dim N`（多 sort 時は `--max-state-dim EntityA=2 --max-state-dim EntityB=1` 形式も可）でブラックボックス最小線形実現の状態次元上界 $N$ を指定する。`--predict W`（複数可）は復元した最小線形実現によるホールドアウト語出力予測を算出する。復元ハンドルはそのまま `verify --on <h> --all-words`・`solve --on <h>`・`tla export --on <h>`・`plan-obs --test-cases --on <h>`・`record --on <h>#0` へ直結できる。
+* `--goal detect|decide|repair|identify` は観測の目標粒度（違反検知・可否判定・共通修復確定・完全識別）を指定し、目標ごとのファイバー割れ数と最小費用観測を比較・選択する（`--goal repair` は有限型に加え `Z`/`Q` 線形 `allow` 変更にも対応）。`--observe K=V`（複数可）は既知となった観測結果で解釈ファイバーを絞り込み、次手の最適観測および共通最小編集の復号へ接続する。
+* `--max-state-dim N`（多 sort 時は `--max-state-dim EntityA=2 --max-state-dim EntityB=1` 形式も可）でブラックボックス最小線形実現の状態次元上界 $N$ を指定する（観測 Hankel 階数が $N$ 未満のときは観測階数での再合成を試み、`Z` 上の SNF 障害時は `snf_diagonals` を `findings[].detail` に示す）。`--predict W`（複数可、`'op1->op2'` / `'op1,op2'` / `'op1.op2'` 形式）は復元した最小線形実現によるホールドアウト語出力予測を算出する。復元ハンドルはそのまま `verify --on <h> --all-words`・`solve --on <h>`・`tla export --on <h>`・`plan-obs --test-cases --on <h>`・`record --on <h>#0` へ直結できる。
 * `--compare <id>` は別の `trace` ID または線形 `operation` を持つ Law モジュール名の双方を受理する。
-* `--test-cases` は統一 Law から境界点（on/off-point）・同値分割・ガード通過／拒否・各 `invariant required` 単独違反の最小ネガティブケース・最小操作列を Given/When/Then 形式（JSON＋`-H` Markdown 表）で導出し、全ケースを通常 Evaluator で検算する（無界・未観測は仮に生成せず `omitted_cases` へ明示）。`--from-diff <diff-handle>` で影響 Law に絞った最小 QA リグレッション計画、`--from-tla <tla-ingest-handle>` で反例トレースからのリグレッションテスト仕様を生成する。
-* `--coverage` は観測・テスト観点で未分離・未観測のファイバー（テスト漏れ）と最小追加テスト条件を特定する。
+* `--test-cases` は統一 Law から境界点（on/off-point）・同値分割・ガード通過／拒否・各 `invariant required` 単独違反の最小ネガティブケース・最小操作列を Given/When/Then 形式（JSON＋`-H` Markdown 表）で導出し、全ケースを通常 Evaluator で検算する（無界・未観測は仮に生成せず `omitted_cases` へ明示）。`--from-diff <diff-handle>` で影響 Law に絞った最小 QA リグレッション計画、`--from-tla <tla-ingest-handle>` で反例トレース（lasso 戻り操作・多エンティティデッドロック含む）からのリグレッションテスト仕様を生成する。
+* `--coverage` は観測・テスト観点で未分離・未観測のファイバー（テスト漏れ、`ViewCall` を含む有限 enum 境界含む）と最小追加テスト条件（単一フィールドで分離不能な結合 invariant に対する最小 2 フィールド組含む）を特定する。
 * `--op-graph` は操作グラフの有限決定を実行し、分離不足（`op_graph_separation_deficit`）と延長障害（`op_graph_extension_obstruction`）を厳密分離して最小追加観測を提示する。
 
 #### `archsig diff`

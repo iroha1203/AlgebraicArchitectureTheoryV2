@@ -498,6 +498,7 @@ pub(super) fn reuse_future_req_movable_image(
             target,
             req_dirs,
             compare_laws,
+            ..
         } => (req_dirs.clone(), target.as_str(), compare_laws.as_slice()),
         _ => (BTreeMap::new(), "", &[][..]),
     };

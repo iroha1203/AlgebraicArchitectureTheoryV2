@@ -286,6 +286,8 @@ archmap R2F6Map using R2F6 {
             snapshot: Some("s_empty".to_owned()),
             mode: SolveMode::FutureReq {
                 target: "R2F6Law.fut".to_owned(),
+                extra_targets: Vec::new(),
+                rational_relax: false,
                 req_dirs: std::collections::BTreeMap::new(),
                 compare_laws: Vec::new(),
             },
@@ -770,6 +772,8 @@ archmap R4F2FrMap using R4F2Fr {
             snapshot: Some("s1".to_owned()),
             mode: SolveMode::FutureReq {
                 target: "R4F2FrLaw.fut".to_owned(),
+                extra_targets: Vec::new(),
+                rational_relax: false,
                 req_dirs: std::collections::BTreeMap::new(),
                 compare_laws: Vec::new(),
             },
@@ -798,6 +802,8 @@ archmap R4F2FrMap using R4F2Fr {
             snapshot: Some("s1".to_owned()),
             mode: SolveMode::FutureReq {
                 target: "R4F2FrLaw.fut".to_owned(),
+                extra_targets: Vec::new(),
+                rational_relax: false,
                 req_dirs: std::collections::BTreeMap::new(),
                 compare_laws: Vec::new(),
             },

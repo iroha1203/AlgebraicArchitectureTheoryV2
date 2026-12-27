@@ -353,6 +353,8 @@ archmap R1F3Map using R1F3 {
             snapshot: Some("s1".to_owned()),
             mode: SolveMode::FutureReq {
                 target: "R1F3Law.fut".to_owned(),
+                extra_targets: Vec::new(),
+                rational_relax: false,
                 req_dirs: std::collections::BTreeMap::new(),
                 compare_laws: Vec::new(),
             },
@@ -447,6 +449,8 @@ archmap R1F456Map using R1F456 {
             targets: vec!["R1F456Law.ok_a".to_owned()],
             mode: SolveMode::FutureReq {
                 target: "R1F456Law.fut_a".to_owned(),
+                extra_targets: Vec::new(),
+                rational_relax: false,
                 req_dirs: std::collections::BTreeMap::new(),
                 compare_laws: Vec::new(),
             },

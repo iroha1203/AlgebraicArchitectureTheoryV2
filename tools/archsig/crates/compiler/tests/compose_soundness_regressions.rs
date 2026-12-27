@@ -233,7 +233,11 @@ archmap F2QMap using F2Q {
         env_sum
             .candidates
             .iter()
-            .any(|c| c.label.contains("F2Sum.api::opt_0"))
+            .any(|c| c.label.contains("F2Sum.api")
+                && c.label.contains("x")
+                && !c.label.contains("::opt_")),
+        "candidates={:?}",
+        env_sum.candidates
     );
 
     // 3. Z and Fp(5) constant sign check (p.y == 2 holds initially at y=2 and breaks when y shifts)

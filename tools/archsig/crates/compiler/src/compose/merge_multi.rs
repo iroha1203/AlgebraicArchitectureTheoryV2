@@ -132,22 +132,19 @@ pub fn run_merge_triple_lift_with_preloaded(
         .collect();
     for inv in &req_invs {
         if !inv.scalar_params.is_empty() || inv.entity_params.len() != 1 {
-            return finalize_compose_undet(
+            return run_merge_multi_concrete_fallback(
                 ctx,
-                ComposeUndetArgs {
-                    canon,
-                    cache_key,
-                    backends,
-                    scope_kind: ProofScopeKind::ExactAlgebraicModel,
-                    code: UndeterminedCode::ApplicabilityConditionNotMet,
-                    detail: format!(
-                        "triple_lift requires 1 entity param and 0 scalar params on invariant `{}`",
-                        inv.qname
-                    ),
-                    locations: Vec::new(),
-                    next_actions: Vec::new(),
-                    inputs_doc,
-                },
+                canon,
+                cache_key,
+                &snap_id,
+                snap,
+                handles,
+                &overlays,
+                inputs_doc,
+                &format!(
+                    "triple_lift requires 1 entity param and 0 scalar params on invariant `{}`",
+                    inv.qname
+                ),
             );
         }
     }
@@ -160,37 +157,31 @@ pub fn run_merge_triple_lift_with_preloaded(
         match detect_coeff_domain(&inv_bodies, &inv_params, ctx.ir) {
             Ok(d) => d,
             Err(e) => {
-                return finalize_compose_undet(
+                return run_merge_multi_concrete_fallback(
                     ctx,
-                    ComposeUndetArgs {
-                        canon,
-                        cache_key,
-                        backends,
-                        scope_kind: ProofScopeKind::ExactAlgebraicModel,
-                        code: UndeterminedCode::UnsupportedCoeffRing,
-                        detail: e.message(),
-                        locations: Vec::new(),
-                        next_actions: Vec::new(),
-                        inputs_doc,
-                    },
+                    canon,
+                    cache_key,
+                    &snap_id,
+                    snap,
+                    handles,
+                    &overlays,
+                    inputs_doc,
+                    &e.message(),
                 );
             }
         }
     };
     if matches!(domain, CoeffDomain::Z) {
-        return finalize_compose_undet(
+        return run_merge_multi_concrete_fallback(
             ctx,
-            ComposeUndetArgs {
-                canon,
-                cache_key,
-                backends,
-                scope_kind: ProofScopeKind::ExactAlgebraicModel,
-                code: UndeterminedCode::UnsupportedCoeffRing,
-                detail: "triple_lift requires field coefficients (Q or Fp(p)), got Z".to_owned(),
-                locations: Vec::new(),
-                next_actions: Vec::new(),
-                inputs_doc,
-            },
+            canon,
+            cache_key,
+            &snap_id,
+            snap,
+            handles,
+            &overlays,
+            inputs_doc,
+            "triple_lift requires field coefficients (Q or Fp(p)), got Z",
         );
     }
 
@@ -211,19 +202,16 @@ pub fn run_merge_triple_lift_with_preloaded(
         match fstate {
             FieldState::Known { value, ty, .. } => {
                 let Some(lit) = scalar_from_typed_ir_value(value, ty, &domain) else {
-                    return finalize_compose_undet(
+                    return run_merge_multi_concrete_fallback(
                         ctx,
-                        ComposeUndetArgs {
-                            canon,
-                            cache_key,
-                            backends,
-                            scope_kind: ProofScopeKind::ExactAlgebraicModel,
-                            code: UndeterminedCode::UnsupportedCoeffRing,
-                            detail: format!("slot `{sid}.{fld}` is not scalar in `{domain}`"),
-                            locations: Vec::new(),
-                            next_actions: Vec::new(),
-                            inputs_doc,
-                        },
+                        canon,
+                        cache_key,
+                        &snap_id,
+                        snap,
+                        handles,
+                        &overlays,
+                        inputs_doc,
+                        &format!("slot `{sid}.{fld}` is not scalar in `{domain}`"),
                     );
                 };
                 vars.push(vname.clone());
@@ -485,23 +473,20 @@ pub fn run_merge_triple_lift_with_preloaded(
                             ),
                         );
                     }
-                    return finalize_compose_undet(
+                    return run_merge_multi_concrete_fallback(
                         ctx,
-                        ComposeUndetArgs {
-                            canon,
-                            cache_key,
-                            backends,
-                            scope_kind: ProofScopeKind::ExactAlgebraicModel,
-                            code: UndeterminedCode::ApplicabilityConditionNotMet,
-                            detail: format!(
-                                "invariant `{}` lowering failed for triple_lift: {}",
-                                inv.qname,
-                                e.message()
-                            ),
-                            locations: Vec::new(),
-                            next_actions: Vec::new(),
-                            inputs_doc,
-                        },
+                        canon,
+                        cache_key,
+                        &snap_id,
+                        snap,
+                        handles,
+                        &overlays,
+                        inputs_doc,
+                        &format!(
+                            "invariant `{}` lowering failed for triple_lift: {}",
+                            inv.qname,
+                            e.message()
+                        ),
                     );
                 }
             };
@@ -536,22 +521,19 @@ pub fn run_merge_triple_lift_with_preloaded(
                         lit.sub_in(&b, &domain)
                             .unwrap_or_else(|_| zero_lit_domain(&domain))
                     } else {
-                        return finalize_compose_undet(
+                        return run_merge_multi_concrete_fallback(
                             ctx,
-                            ComposeUndetArgs {
-                                canon,
-                                cache_key,
-                                backends,
-                                scope_kind: ProofScopeKind::ExactAlgebraicModel,
-                                code: UndeterminedCode::UnsupportedCoeffRing,
-                                detail: format!(
-                                    "overlay override `{}.{}` is not scalar in `{domain}`",
-                                    slot_key.0, slot_key.1
-                                ),
-                                locations: Vec::new(),
-                                next_actions: Vec::new(),
-                                inputs_doc,
-                            },
+                            canon,
+                            cache_key,
+                            &snap_id,
+                            snap,
+                            handles,
+                            &overlays,
+                            inputs_doc,
+                            &format!(
+                                "overlay override `{}.{}` is not scalar in `{domain}`",
+                                slot_key.0, slot_key.1
+                            ),
                         );
                     }
                 }
@@ -1044,4 +1026,235 @@ fn check_multi_handle_slot_conflicts(
         },
     )?;
     Ok(Some(res))
+}
+
+#[allow(clippy::too_many_arguments)]
+fn run_merge_multi_concrete_fallback(
+    ctx: &CompileCtx<'_>,
+    canon: &str,
+    cache_key: Option<&CommandCacheKey>,
+    snap_id: &str,
+    snap: &archsig_ir::IrSnapshot,
+    handles: &[String],
+    overlays: &[SnapshotOverlay],
+    inputs_doc: WireJson,
+    triple_lift_bypass_reason: &str,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let backends = vec![BackendKind::BasicEval];
+    let mut merged_overrides: BTreeMap<(String, String), archsig_ir::IrValue> = BTreeMap::new();
+    let mut missing_keys: Vec<archsig_eval::SlotKey> = Vec::new();
+    for ov in overlays {
+        for key @ (sid, fld) in ov.override_keys() {
+            match ov.get_override_key(key) {
+                Some(archsig_ir::OverlayEntry::Known(v)) => {
+                    let resolved = v.resolve_self_snap(snap_id).into_owned();
+                    let base_val = snap
+                        .subjects
+                        .get(sid)
+                        .and_then(|s| s.fields.get(fld))
+                        .and_then(|fs| match fs {
+                            FieldState::Known { value, .. } => {
+                                Some(value.resolve_self_snap(snap_id).into_owned())
+                            }
+                            FieldState::Missing { .. } => None,
+                        });
+                    let changed = base_val
+                        .as_ref()
+                        .is_none_or(|bv| !archsig_eval::values_equal(&resolved, bv));
+                    if changed || !merged_overrides.contains_key(key) {
+                        merged_overrides.insert(key.clone(), resolved);
+                    }
+                }
+                Some(archsig_ir::OverlayEntry::Missing) => {
+                    missing_keys.push(archsig_eval::SlotKey::from_display_field(snap_id, sid, fld));
+                }
+                None => {}
+            }
+        }
+    }
+    if !missing_keys.is_empty() {
+        return finalize_compose_undet(
+            ctx,
+            ComposeUndetArgs {
+                canon,
+                cache_key,
+                backends,
+                scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                code: UndeterminedCode::UnobservedDependency,
+                detail: format!(
+                    "concrete 3+ branch merge encountered {} missing override slot(s)",
+                    missing_keys.len()
+                ),
+                locations: Vec::new(),
+                next_actions: Vec::new(),
+                inputs_doc,
+            },
+        );
+    }
+
+    match crate::compose::merge::reevaluate_merged_overlay(
+        ctx,
+        crate::compose::merge::MergedReevalArgs {
+            cache_key,
+            canon,
+            backends: backends.clone(),
+            snap_id,
+            merged_overrides: &merged_overrides,
+            missing_finding_id: "f_multi_merge_reeval_missing",
+            inputs_doc: inputs_doc.clone(),
+        },
+    )? {
+        crate::compose::merge::MergedReevalOutcome::Returned(out) => Ok(out),
+        crate::compose::merge::MergedReevalOutcome::Refuted(inv_refuted) => {
+            let findings: Vec<archsig_ir::Finding> = inv_refuted
+                .iter()
+                .enumerate()
+                .map(|(i, msg)| archsig_ir::Finding {
+                    id: format!("compose.multi_merge.reeval_refuted.{i}"),
+                    kind: archsig_ir::FindingKind::Obstruction,
+                    severity: archsig_ir::Severity::Blocking,
+                    code: archsig_ir::FindingCode::Domain(
+                        archsig_ir::DomainFindingCode::MergedInvariantViolated,
+                    ),
+                    title: msg.clone(),
+                    detail: WireJson::obj([
+                        ("detail", WireJson::Str(msg.clone())),
+                        ("snapshot", WireJson::Str(snap_id.to_owned())),
+                        (
+                            "handles",
+                            WireJson::Arr(handles.iter().cloned().map(WireJson::Str).collect()),
+                        ),
+                    ]),
+                    locations: Vec::new(),
+                })
+                .collect();
+            let mut certs = BTreeMap::new();
+            certs.insert(
+                "multi_merge_concrete".to_owned(),
+                WireJson::obj([
+                    ("snapshot", WireJson::Str(snap_id.to_owned())),
+                    (
+                        "triple_lift_bypass_reason",
+                        WireJson::Str(triple_lift_bypass_reason.to_owned()),
+                    ),
+                    ("violations", WireJson::Nat(inv_refuted.len() as u64)),
+                ]),
+            );
+            crate::shigure_bridge::finalize_compute_outcome(
+                ctx,
+                cache_key,
+                crate::shigure_bridge::ComputeOutcomeArgs {
+                    command: "compose",
+                    canonical_args: canon,
+                    verdict: archsig_ir::Verdict::Refuted,
+                    interrupt_kind: None,
+                    summary: format!(
+                        "concrete merge across {} PR handle(s) refuted by merged invariant re-evaluation ({} violation(s))",
+                        handles.len(),
+                        inv_refuted.len()
+                    ),
+                    findings,
+                    candidates: Vec::new(),
+                    missing_slots: Vec::new(),
+                    next_actions: vec![archsig_ir::NextAction::AskHuman {
+                        gate: archsig_ir::HumanGate::ReviewConstraintsOrScope,
+                        options: vec!["re_solve_jointly".to_owned(), "drop_branch".to_owned()],
+                        reason: "joint merged state violates required invariant(s)".to_owned(),
+                    }],
+                    scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                    backends_used: backends,
+                    applicability_satisfied: true,
+                    bounded: false,
+                    vacuously_true_empty_fiber: false,
+                    reevaluation_verified: true,
+                    caveat: "concrete union merge verified by independent invariant re-evaluation"
+                        .to_owned(),
+                    applicability_checks: Vec::new(),
+                    certificates: certs,
+                    reevaluation_doc: WireJson::obj([
+                        ("checked", WireJson::Bool(true)),
+                        ("violations", WireJson::Nat(inv_refuted.len() as u64)),
+                    ]),
+                    inputs_doc,
+                },
+            )
+        }
+        crate::compose::merge::MergedReevalOutcome::Established => {
+            let assign_wire: Vec<WireJson> = merged_overrides
+                .iter()
+                .map(|((sub, fld), val)| {
+                    WireJson::obj([
+                        ("subject", WireJson::Str(sub.clone())),
+                        ("field", WireJson::Str(fld.clone())),
+                        ("value", archsig_ir::overlay::encode_ir_value(val)),
+                    ])
+                })
+                .collect();
+            let merged_overlay_wire = WireJson::obj([
+                ("snapshot", WireJson::Str(snap_id.to_owned())),
+                ("assignments", WireJson::Arr(assign_wire.clone())),
+            ]);
+            let summary = format!(
+                "concrete merge across {} PR handle(s): established ({} assignment(s))",
+                handles.len(),
+                assign_wire.len()
+            );
+            let cand_payload = WireJson::obj([
+                ("snapshot", WireJson::Str(snap_id.to_owned())),
+                ("assignments", WireJson::Arr(assign_wire)),
+                (
+                    "triple_lift_bypass_reason",
+                    WireJson::Str(triple_lift_bypass_reason.to_owned()),
+                ),
+            ]);
+            let mut certs = BTreeMap::new();
+            certs.insert("merged_overlay".to_owned(), merged_overlay_wire);
+            certs.insert(
+                "multi_merge_concrete".to_owned(),
+                WireJson::obj([
+                    ("snapshot", WireJson::Str(snap_id.to_owned())),
+                    (
+                        "triple_lift_bypass_reason",
+                        WireJson::Str(triple_lift_bypass_reason.to_owned()),
+                    ),
+                ]),
+            );
+            crate::shigure_bridge::finalize_compute_outcome(
+                ctx,
+                cache_key,
+                crate::shigure_bridge::ComputeOutcomeArgs {
+                    command: "compose",
+                    canonical_args: canon,
+                    verdict: archsig_ir::Verdict::Established,
+                    interrupt_kind: None,
+                    summary: summary.clone(),
+                    findings: Vec::new(),
+                    candidates: vec![CandidateEntry {
+                        index: 0,
+                        kind: "merged_solution".to_owned(),
+                        label: summary,
+                        cost: None,
+                        payload: cand_payload,
+                    }],
+                    missing_slots: Vec::new(),
+                    next_actions: Vec::new(),
+                    scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                    backends_used: backends,
+                    applicability_satisfied: true,
+                    bounded: false,
+                    vacuously_true_empty_fiber: false,
+                    reevaluation_verified: true,
+                    caveat: "concrete union merge verified by independent invariant re-evaluation"
+                        .to_owned(),
+                    applicability_checks: Vec::new(),
+                    certificates: certs,
+                    reevaluation_doc: WireJson::obj([
+                        ("checked", WireJson::Bool(true)),
+                        ("violations", WireJson::Nat(0)),
+                    ]),
+                    inputs_doc,
+                },
+            )
+        }
+    }
 }

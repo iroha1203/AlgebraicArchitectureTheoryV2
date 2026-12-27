@@ -201,6 +201,8 @@ impl SnapshotOverlay {
 pub struct HandleAssignments {
     pub snapshot_id: Option<String>,
     pub candidate_index: usize,
+    pub candidate_kind: String,
+    pub has_assignments_field: bool,
     pub raw_assignments: Vec<(String, String, WireJson)>,
 }
 
@@ -229,6 +231,8 @@ pub fn extract_handle_assignments(
     let mut out = HandleAssignments {
         snapshot_id: None,
         candidate_index: idx,
+        candidate_kind: cand.kind.clone(),
+        has_assignments_field: false,
         raw_assignments: Vec::new(),
     };
     let WireJson::Obj(map) = &cand.payload else {
@@ -238,6 +242,7 @@ pub fn extract_handle_assignments(
         out.snapshot_id = Some(sid.clone());
     }
     if let Some(WireJson::Arr(items)) = map.get("assignments") {
+        out.has_assignments_field = true;
         for item in items {
             let obj = item.as_obj("CandidateEntry.assignments[]")?;
             let subject = obj

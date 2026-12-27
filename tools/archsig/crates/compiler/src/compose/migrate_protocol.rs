@@ -186,20 +186,57 @@ pub(crate) fn run_migrate_protocol(
         }
     }
     for cl in &mig.clauses {
-        if let IrMigrationClause::Step { via, changes, .. } = cl {
+        if let IrMigrationClause::Step {
+            id: step_id,
+            via,
+            changes,
+            ..
+        } = cl
+        {
             for (target, _, f) in changes {
-                let canonical_ep =
-                    resolve_mig_param(target, None, &entity_params, &mig_param_by_type);
+                let Some(canonical_ep) =
+                    resolve_mig_param_strict(target, None, &entity_params, &mig_param_by_type)
+                else {
+                    return Ok(MigrateProtoExec::Inapplicable(format!(
+                        "migration step `{step_id}` change target `{target}` cannot be uniquely bound to migration entity parameters [{}]",
+                        entity_params.iter().cloned().collect::<Vec<_>>().join(", ")
+                    )));
+                };
                 reg_coord(&canonical_ep, f);
             }
             if let Some(via_name) = via
                 && let Some(op) = resolve_op_opt(ctx.ir, &mig.module, via_name)
             {
                 let op_param_tys = map_param_types(&op.params);
+                for (op_pname, op_pty) in &op.params {
+                    if is_entity_ty(op_pty)
+                        && resolve_mig_param_strict(
+                            op_pname,
+                            Some(op_pty),
+                            &entity_params,
+                            &mig_param_by_type,
+                        )
+                        .is_none()
+                    {
+                        return Ok(MigrateProtoExec::Inapplicable(format!(
+                            "migration step `{step_id}` via `{via_name}` has ambiguous entity parameter `{op_pname}` for same-type migration parameters [{}]; align parameter names with the migration declaration",
+                            entity_params.iter().cloned().collect::<Vec<_>>().join(", ")
+                        )));
+                    }
+                }
                 for pa in &op.post_assigns {
                     let op_ty = op_param_tys.get(pa.target.as_str()).copied();
-                    let canonical_ep =
-                        resolve_mig_param(&pa.target, op_ty, &entity_params, &mig_param_by_type);
+                    let Some(canonical_ep) = resolve_mig_param_strict(
+                        &pa.target,
+                        op_ty,
+                        &entity_params,
+                        &mig_param_by_type,
+                    ) else {
+                        return Ok(MigrateProtoExec::Inapplicable(format!(
+                            "migration step `{step_id}` via `{via_name}` post-assigns ambiguous entity parameter `{}`",
+                            pa.target
+                        )));
+                    };
                     reg_coord(&canonical_ep, &pa.field);
                 }
                 if let Some(w) = &op.when_expr {
@@ -207,8 +244,16 @@ pub(crate) fn run_migrate_protocol(
                     collect_param_field_pairs(w, &mut pairs);
                     for (op_ep, f) in pairs {
                         let op_ty = op_param_tys.get(op_ep.as_str()).copied();
-                        let canonical_ep =
-                            resolve_mig_param(&op_ep, op_ty, &entity_params, &mig_param_by_type);
+                        let Some(canonical_ep) = resolve_mig_param_strict(
+                            &op_ep,
+                            op_ty,
+                            &entity_params,
+                            &mig_param_by_type,
+                        ) else {
+                            return Ok(MigrateProtoExec::Inapplicable(format!(
+                                "migration step `{step_id}` via `{via_name}` guard references ambiguous entity parameter `{op_ep}`"
+                            )));
+                        };
                         reg_coord(&canonical_ep, &f);
                     }
                 }
@@ -280,16 +325,21 @@ pub(crate) fn run_migrate_protocol(
                 mig_entities: &entity_params,
                 unique_by_type: &mig_param_by_type,
             });
-            let polys = match formula_to_poly_equations(w, &env) {
+            let polys = match lower_proto_formula_with_discrete(w, &env) {
                 Ok(p) => p,
                 Err(e) => {
-                    return Ok(poly_lower_err_to_migrate_proto(
-                        e,
-                        format!(
-                            "phase `{}` `when` clause requires polynomial equality over Z/Q/Fp(p) for protocol lowering (finite `data` enum or `Bool` guards are not directly polynomial; encode phase state as a numeric field or omit the enum guard)",
+                    let msg = match &e {
+                        crate::poly_lower::PolyLowerError::EqualityExpected(_) => format!(
+                            "phase `{}` `when` clause contains an inequality (`<`/`<=`/`>`/`>=`) not supported by polynomial equality protocol lowering",
                             ph.id
                         ),
-                    ));
+                        _ => format!(
+                            "phase `{}` `when` clause requires polynomial equality (or Bool/finite nullary data enum equality) for protocol lowering: {}",
+                            ph.id,
+                            e.message()
+                        ),
+                    };
+                    return Ok(poly_lower_err_to_migrate_proto(e, msg));
                 }
             };
             for (li, poly) in polys.into_iter().enumerate() {
@@ -361,7 +411,7 @@ pub(crate) fn run_migrate_protocol(
                         pa.target, pa.field
                     )));
                 };
-                let pe = match expr_to_poly(&pa.value, &env, 0) {
+                let pe = match lower_proto_expr_with_discrete(&pa.value, &env) {
                     Ok(p) => p,
                     Err(e) => {
                         return Ok(poly_lower_err_to_migrate_proto(
@@ -376,15 +426,19 @@ pub(crate) fn run_migrate_protocol(
                 updates.insert(coord_key.clone(), pe);
             }
             if let Some(w) = &op.when_expr {
-                let polys = match formula_to_poly_equations(w, &env) {
+                let polys = match lower_proto_formula_with_discrete(w, &env) {
                     Ok(p) => p,
                     Err(e) => {
-                        return Ok(poly_lower_err_to_migrate_proto(
-                            e,
-                            format!(
-                                "operation `{via_name}` `when` guard requires polynomial equality"
+                        let msg = match &e {
+                            crate::poly_lower::PolyLowerError::EqualityExpected(_) => format!(
+                                "operation `{via_name}` `when` guard contains an inequality not supported by polynomial equality protocol lowering"
                             ),
-                        ));
+                            _ => format!(
+                                "operation `{via_name}` `when` guard requires polynomial (or Bool/enum) equality: {}",
+                                e.message()
+                            ),
+                        };
+                        return Ok(poly_lower_err_to_migrate_proto(e, msg));
                     }
                 };
                 for (wi, p) in polys.into_iter().enumerate() {
@@ -835,28 +889,109 @@ fn map_unique_param_by_type(params: &[(String, ResolvedType)]) -> BTreeMap<Strin
         .collect()
 }
 
+fn resolve_mig_param_strict(
+    param_name: &str,
+    param_ty: Option<&ResolvedType>,
+    mig_entities: &BTreeSet<String>,
+    unique_by_type: &BTreeMap<String, String>,
+) -> Option<String> {
+    if mig_entities.contains(param_name) {
+        return Some(param_name.to_owned());
+    }
+    if let Some(ty) = param_ty
+        && let Some(m) = unique_by_type.get(&format!("{ty:?}"))
+    {
+        return Some(m.clone());
+    }
+    if mig_entities.len() == 1 {
+        return mig_entities.iter().next().cloned();
+    }
+    None
+}
+
 fn resolve_mig_param(
     param_name: &str,
     param_ty: Option<&ResolvedType>,
     mig_entities: &BTreeSet<String>,
     unique_by_type: &BTreeMap<String, String>,
 ) -> String {
-    if mig_entities.contains(param_name) {
-        return param_name.to_owned();
+    resolve_mig_param_strict(param_name, param_ty, mig_entities, unique_by_type)
+        .unwrap_or_else(|| param_name.to_owned())
+}
+
+fn encode_discrete_const_to_poly(expr: &TypedExpr, env: &PolyLowerEnv<'_>) -> Option<PolyExpr> {
+    match &expr.kind {
+        TypedExprKind::Bool(b) => Some(PolyExpr::constant(
+            archsig_shigure::ir::term::ScalarLit::rat(if *b { 1 } else { 0 }, 1)?,
+        )),
+        TypedExprKind::Ctor {
+            data_qname,
+            ctor_short,
+            args,
+            ..
+        } if args.is_empty() => {
+            let dt = env.ir.object_model.data_types.get(data_qname)?;
+            if !dt.ctors.iter().all(|c| c.args.is_empty()) {
+                return None;
+            }
+            let idx = dt.ctors.iter().position(|c| c.name == *ctor_short)?;
+            Some(PolyExpr::constant(
+                archsig_shigure::ir::term::ScalarLit::rat(idx as i64, 1)?,
+            ))
+        }
+        _ => None,
     }
-    if let Some(ty) = param_ty
-        && let Some(m) = unique_by_type.get(&format!("{ty:?}"))
-    {
-        return m.clone();
+}
+
+fn lower_proto_expr_with_discrete(
+    expr: &TypedExpr,
+    env: &PolyLowerEnv<'_>,
+) -> Result<PolyExpr, crate::poly_lower::PolyLowerError> {
+    if let Some(p) = encode_discrete_const_to_poly(expr, env) {
+        return Ok(p);
     }
-    if mig_entities.len() == 1 {
-        return mig_entities
-            .iter()
-            .next()
-            .cloned()
-            .unwrap_or_else(|| param_name.to_owned());
+    expr_to_poly(expr, env, 0)
+}
+
+fn lower_proto_formula_with_discrete(
+    expr: &TypedExpr,
+    env: &PolyLowerEnv<'_>,
+) -> Result<Vec<PolyExpr>, crate::poly_lower::PolyLowerError> {
+    match &expr.kind {
+        TypedExprKind::Binary {
+            op: archsig_ir::BinaryOp::And,
+            lhs,
+            rhs,
+        } => {
+            let mut out = lower_proto_formula_with_discrete(lhs, env)?;
+            out.extend(lower_proto_formula_with_discrete(rhs, env)?);
+            Ok(out)
+        }
+        TypedExprKind::Binary {
+            op: archsig_ir::BinaryOp::Eq,
+            lhs,
+            rhs,
+        } => {
+            let lp = lower_proto_expr_with_discrete(lhs, env)?;
+            let rp = lower_proto_expr_with_discrete(rhs, env)?;
+            Ok(vec![PolyExpr::sum(lp, PolyExpr::negate(rp))])
+        }
+        TypedExprKind::Unary {
+            op: archsig_ir::UnaryOp::Not,
+            expr: inner,
+        } if matches!(inner.ty, ResolvedType::Bool) => {
+            let ip = lower_proto_expr_with_discrete(inner, env)?;
+            Ok(vec![ip])
+        }
+        TypedExprKind::FieldAccess { .. } if matches!(expr.ty, ResolvedType::Bool) => {
+            let fp = lower_proto_expr_with_discrete(expr, env)?;
+            let one = PolyExpr::constant(
+                archsig_shigure::ir::term::ScalarLit::rat(1, 1).expect("1/1 is valid rat"),
+            );
+            Ok(vec![PolyExpr::sum(fp, PolyExpr::negate(one))])
+        }
+        _ => formula_to_poly_equations(expr, env),
     }
-    param_name.to_owned()
 }
 
 struct ProtoEnvArgs<'a> {

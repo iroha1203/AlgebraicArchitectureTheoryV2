@@ -451,16 +451,20 @@ pub(crate) const COMMAND_SPECS: &[CommandSpec] = &[
     },
     CommandSpec {
         name: "triage",
-        usage: "archsig triage [--snapshot ID] [--target DECL]... [--aliases ...]",
+        usage: "archsig triage [--snapshot ID] [--law-module MOD] [--target DECL]... [--aliases ...]",
         modes: &[
-            ("multisource", "[--snapshot ID] [--target DECL]..."),
+            (
+                "multisource",
+                "[--snapshot ID] [--law-module MOD] [--target DECL]...",
+            ),
             (
                 "aliases",
-                "--aliases [--correspondence DECL] [--expose DECL]... [--context-closed] [--snapshot ID] [--target DECL]...",
+                "--aliases [--correspondence DECL] [--expose DECL]... [--context-closed] [--snapshot ID] [--law-module MOD] [--target DECL]...",
             ),
         ],
         flags: &[
             FlagSpec::value_flag("--snapshot"),
+            FlagSpec::value_flag("--law-module"),
             FlagSpec::aliases("--target", &["--target", "--targets"]),
             FlagSpec::bool_flag("--aliases"),
             FlagSpec::value_flag("--correspondence"),
@@ -487,7 +491,7 @@ pub(crate) const COMMAND_SPECS: &[CommandSpec] = &[
             ),
             (
                 "from-trace",
-                "--from-trace ID [--max-state-dim N|E=N]... [--predict WORD,...]... [--compare ID [--expose DECL]...] [--check-minimality]",
+                "--from-trace ID [--max-state-dim N|E=N]... [--predict \"OP1->OP2\"]... [--compare ID [--expose DECL]...] [--check-minimality]",
             ),
             (
                 "check-fibers",

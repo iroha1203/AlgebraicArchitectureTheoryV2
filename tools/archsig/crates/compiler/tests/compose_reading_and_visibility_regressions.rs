@@ -377,7 +377,9 @@ law CmpOptLaw using FinVisSch {
         env_opt
             .candidates
             .iter()
-            .any(|c| c.label.contains("CmpOptLaw.api::opt_0"))
+            .any(|c| c.kind == "visibility_completion"
+                && c.label.contains("CmpOptLaw.api")
+                && !c.label.contains("::opt_"))
     );
 }
 

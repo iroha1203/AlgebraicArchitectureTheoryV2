@@ -246,11 +246,28 @@ fn resolve_request_with_from_mapping(
     if !cli_overrode_ops && !parsed.selected_ops.is_empty() {
         merged.ops = parsed.selected_ops.clone();
     }
+    let law_module_overridden =
+        !req.law_module.trim().is_empty() && parsed.law_module != merged.law_module;
+    let requalify_view = |raw: &str| -> String {
+        if !law_module_overridden {
+            return raw.to_owned();
+        }
+        let short = raw.rsplit_once('.').map_or(raw, |(_, name)| name);
+        format!("{}.{short}", merged.law_module)
+    };
     if merged.state_constraints.is_empty() && !parsed.state_constraints.is_empty() {
-        merged.state_constraints = parsed.state_constraints.clone();
+        merged.state_constraints = parsed
+            .state_constraints
+            .iter()
+            .map(|v| requalify_view(v))
+            .collect();
     }
     if merged.eventually.is_empty() && !parsed.prop_to_view.is_empty() {
-        merged.eventually = parsed.prop_to_view.values().cloned().collect();
+        merged.eventually = parsed
+            .prop_to_view
+            .values()
+            .map(|v| requalify_view(v))
+            .collect();
     }
     if merged.fairness.is_none() && !merged.eventually.is_empty() {
         merged.fairness = parsed.fairness;

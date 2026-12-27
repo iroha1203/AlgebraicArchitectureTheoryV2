@@ -52,6 +52,7 @@ pub struct ParsedTlcLog {
     pub type_ok_violated: bool,
     pub liveness_violated: bool,
     pub lasso_loop_start: Option<u64>,
+    pub lasso_back_action: Option<String>,
     pub lasso_stuttering: bool,
     pub states_generated: u64,
     pub distinct_states: u64,
@@ -167,6 +168,7 @@ pub fn parse_tlc_log_ext(
     let mut saw_finished = false;
     let mut deadlock_count: usize = 0;
     let mut lasso_loop_start: Option<u64> = None;
+    let mut lasso_back_action: Option<String> = None;
     let mut lasso_stuttering = false;
     let mut lasso_closed = false;
     let mut states_generated: Option<u64> = None;
@@ -290,7 +292,7 @@ pub fn parse_tlc_log_ext(
             saw_finished = true;
             continue;
         }
-        if let Some(loop_st) = parse_back_to_state_line(trimmed) {
+        if let Some((loop_st, back_act)) = parse_back_to_state_line(trimmed) {
             trace.close()?;
             if trace.last_num == 0 || lasso_closed {
                 return Err(
@@ -299,6 +301,7 @@ pub fn parse_tlc_log_ext(
                 );
             }
             lasso_loop_start = Some(loop_st);
+            lasso_back_action = back_act;
             lasso_closed = true;
             continue;
         }
@@ -321,7 +324,7 @@ pub fn parse_tlc_log_ext(
         }
         if let Some((num, action)) = parse_state_header(trimmed) {
             trace.close()?;
-            if let Some(loop_st) = parse_back_to_state_line(&action) {
+            if let Some((loop_st, back_act)) = parse_back_to_state_line(&action) {
                 if trace.last_num == 0 || lasso_closed {
                     return Err(
                         "invalid TLC lasso closure: `Back to state` appeared before any trace state or more than once"
@@ -329,6 +332,7 @@ pub fn parse_tlc_log_ext(
                     );
                 }
                 lasso_loop_start = Some(loop_st);
+                lasso_back_action = back_act;
                 lasso_closed = true;
                 continue;
             }
@@ -452,6 +456,7 @@ pub fn parse_tlc_log_ext(
             type_ok_violated: false,
             liveness_violated: false,
             lasso_loop_start: None,
+            lasso_back_action: None,
             lasso_stuttering: false,
             states_generated: generated,
             distinct_states: dist,
@@ -495,6 +500,7 @@ pub fn parse_tlc_log_ext(
                 type_ok_violated: false,
                 liveness_violated: false,
                 lasso_loop_start: None,
+                lasso_back_action: None,
                 lasso_stuttering: false,
                 states_generated: generated,
                 distinct_states: dist,
@@ -549,6 +555,7 @@ pub fn parse_tlc_log_ext(
                 type_ok_violated: false,
                 liveness_violated: true,
                 lasso_loop_start,
+                lasso_back_action,
                 lasso_stuttering,
                 states_generated: generated,
                 distinct_states: dist,
@@ -570,6 +577,7 @@ pub fn parse_tlc_log_ext(
                 type_ok_violated: true,
                 liveness_violated: false,
                 lasso_loop_start: None,
+                lasso_back_action: None,
                 lasso_stuttering: false,
                 states_generated: generated,
                 distinct_states: dist,
@@ -594,6 +602,7 @@ pub fn parse_tlc_log_ext(
             type_ok_violated: false,
             liveness_violated: false,
             lasso_loop_start: None,
+            lasso_back_action: None,
             lasso_stuttering: false,
             states_generated: generated,
             distinct_states: dist,
@@ -612,7 +621,7 @@ pub fn parse_tlc_log_ext(
     )
 }
 
-fn parse_back_to_state_line(trimmed: &str) -> Option<u64> {
+fn parse_back_to_state_line(trimmed: &str) -> Option<(u64, Option<String>)> {
     let rest = trimmed.strip_prefix("Back to state ")?;
     let num_str = rest
         .split(|c: char| !c.is_ascii_digit())
@@ -621,7 +630,19 @@ fn parse_back_to_state_line(trimmed: &str) -> Option<u64> {
     if num_str.is_empty() {
         return None;
     }
-    num_str.parse::<u64>().ok()
+    let state_num = num_str.parse::<u64>().ok()?;
+    let after_num = rest[num_str.len()..].trim();
+    let action_name = after_num.strip_prefix(':').and_then(|s| {
+        let s = s.trim();
+        let inner = s.strip_prefix('<').unwrap_or(s);
+        let tok = inner
+            .split(|c: char| c.is_whitespace() || c == '>' || c == '(')
+            .next()
+            .unwrap_or("")
+            .trim();
+        (!tok.is_empty()).then(|| tok.to_owned())
+    });
+    Some((state_num, action_name))
 }
 
 fn parse_module_header_line(trimmed: &str) -> Option<String> {

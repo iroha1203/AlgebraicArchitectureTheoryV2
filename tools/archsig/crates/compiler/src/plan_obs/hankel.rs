@@ -224,7 +224,7 @@ pub(crate) fn run_plan_obs_hankel(
         }
     };
 
-    let synth_out = match run_shigure_guarded(ctx.ir, ctx.control, || {
+    let mut synth_out = match run_shigure_guarded(ctx.ir, ctx.control, || {
         solve_hankel_realization_task(&checked)
     }) {
         Ok(o) => o,
@@ -241,6 +241,69 @@ pub(crate) fn run_plan_obs_hankel(
         }
         Err(e) => return Err(eval_err_to_ir(e)),
     };
+
+    let mut built = built;
+    if matches!(
+        synth_out.verdict,
+        archsig_shigure::ir::result::Verdict::Refuted
+    ) && let Some(hd) = synth_out.hankel_realization()
+        && let Some(synth) = hd.synthesis.as_ref()
+    {
+        let mut retry_spec = built.spec.clone();
+        let mut shrunk = false;
+        for s in &mut retry_spec.sorts {
+            if let Some(rs) = synth.reconstructed_sorts.iter().find(|r| r.sort == s.name)
+                && rs.hankel_rank >= 1
+                && rs.hankel_rank < s.state_dim
+            {
+                s.state_dim = rs.hankel_rank;
+                shrunk = true;
+            }
+        }
+        if shrunk {
+            let new_max_dim = retry_spec
+                .sorts
+                .iter()
+                .map(|s| s.state_dim)
+                .max()
+                .unwrap_or(1);
+            let new_max_len = 2 * new_max_dim.saturating_sub(1) + 1;
+            let mut moved_long = Vec::new();
+            if let Some(ref mut tbl) = retry_spec.hankel_table {
+                let mut kept = Vec::with_capacity(tbl.len());
+                for e in tbl.drain(..) {
+                    if e.path.len() <= new_max_len {
+                        kept.push(e);
+                    } else {
+                        let fwd_ops: Vec<String> = e.path.iter().rev().cloned().collect();
+                        let vals: Vec<ScalarLit> = e
+                            .matrix
+                            .into_iter()
+                            .filter_map(|r| r.into_iter().next())
+                            .collect();
+                        moved_long.push((e.src, fwd_ops, vals));
+                    }
+                }
+                *tbl = kept;
+            }
+            if let Ok(retry_checked) =
+                run_shigure_validated(ctx.ir, ctx.control, "hankel_retry_validation", || {
+                    validate_hankel_task(retry_spec.clone(), prov.clone())
+                })
+                && let Ok(retry_out) = run_shigure_guarded(ctx.ir, ctx.control, || {
+                    solve_hankel_realization_task(&retry_checked)
+                })
+                && matches!(
+                    retry_out.verdict,
+                    archsig_shigure::ir::result::Verdict::Established
+                )
+            {
+                built.spec = retry_spec;
+                built.extra_long_entries.extend(moved_long);
+                synth_out = retry_out;
+            }
+        }
+    }
 
     if let archsig_shigure::ir::result::Verdict::Undetermined(reason) = &synth_out.verdict {
         return crate::shigure_bridge::finalize_shigure_undetermined(
@@ -734,13 +797,58 @@ pub(crate) fn run_plan_obs_hankel(
     }
 
     if verdict == Verdict::Refuted && !findings.iter().any(|f| f.severity == Severity::Blocking) {
+        let mut cond1_failures: Vec<String> = Vec::new();
+        let mut snf_diags: Vec<WireJson> = Vec::new();
+        if let Some(hd) = &final_outcome.hankel_realization()
+            && let Some(synth) = &hd.synthesis
+        {
+            cond1_failures.extend(synth.condition1_failures.iter().cloned());
+            cond1_failures.extend(synth.condition2_failures.iter().cloned());
+            cond1_failures.extend(synth.condition3_failures.iter().cloned());
+            for rs in &synth.reconstructed_sorts {
+                if !rs.snf_diagonals.is_empty() {
+                    snf_diags.push(WireJson::obj([
+                        ("sort", WireJson::Str(rs.sort.clone())),
+                        ("hankel_rank", WireJson::Nat(rs.hankel_rank as u64)),
+                        (
+                            "snf_diagonals",
+                            WireJson::Arr(
+                                rs.snf_diagonals
+                                    .iter()
+                                    .cloned()
+                                    .map(WireJson::Str)
+                                    .collect(),
+                            ),
+                        ),
+                    ]));
+                }
+            }
+        }
+        let title = if cond1_failures.is_empty() {
+            "trace Hankel synthesis or reevaluation refuted".to_owned()
+        } else {
+            format!(
+                "trace Hankel synthesis refuted: {}",
+                cond1_failures.join("; ")
+            )
+        };
+        let mut detail_fields = vec![("trace", WireJson::Str(trace_id.to_owned()))];
+        if !cond1_failures.is_empty() {
+            detail_fields.push((
+                "condition_failures",
+                WireJson::Arr(cond1_failures.into_iter().map(WireJson::Str).collect()),
+            ));
+        }
+        if !snf_diags.is_empty() {
+            detail_fields.push(("snf_obstructions", WireJson::Arr(snf_diags)));
+        }
         findings.push(Finding {
             id: "plan-obs.hankel.synthesis_refuted".to_owned(),
             kind: FindingKind::Counterexample,
             severity: Severity::Blocking,
             code: FindingCode::Domain(archsig_ir::DomainFindingCode::HankelRealizationRefuted),
-            title: "trace Hankel synthesis or reevaluation refuted".to_owned(),
-            detail: WireJson::obj([("trace", WireJson::Str(trace_id.to_owned()))]),
+            title,
+            detail: WireJson::obj(detail_fields),
             locations: trace_locs,
         });
     }
@@ -1213,8 +1321,39 @@ fn parse_predict_words(
         }
     };
 
-    let mut out = Vec::with_capacity(raw_words.len());
+    let mut expanded_raw: Vec<String> = Vec::with_capacity(raw_words.len());
     for raw in raw_words {
+        let t = raw.trim();
+        let has_bracket_sep = t.contains('[');
+        let has_step_sep = t.contains('.') || t.contains("->");
+        if t.contains(',') && (has_bracket_sep || has_step_sep) {
+            let mut depth = 0usize;
+            let mut start = 0usize;
+            let mut parts: Vec<&str> = Vec::new();
+            for (idx, ch) in t.char_indices() {
+                match ch {
+                    '[' => depth += 1,
+                    ']' => depth = depth.saturating_sub(1),
+                    ',' if depth == 0 => {
+                        parts.push(t[start..idx].trim());
+                        start = idx + 1;
+                    }
+                    _ => {}
+                }
+            }
+            parts.push(t[start..].trim());
+            for p in parts {
+                if !p.is_empty() {
+                    expanded_raw.push(p.to_owned());
+                }
+            }
+        } else {
+            expanded_raw.push(raw.clone());
+        }
+    }
+
+    let mut out = Vec::with_capacity(expanded_raw.len());
+    for raw in &expanded_raw {
         let trimmed = raw.trim();
         let (explicit_sort, steps_part) = if let Some((s, rest)) = trimmed.split_once(':') {
             (Some(resolve_sort(s)?), rest.trim())

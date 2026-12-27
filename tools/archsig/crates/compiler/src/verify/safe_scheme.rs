@@ -236,12 +236,36 @@ pub fn run_verify_safe_scheme(
         );
     }
 
-    let target_invs = collect_target_entity_invariants(
+    let target_invs = match collect_target_entity_invariants(
         ctx.ir,
         &entity_qname,
         &req.targets,
         req.law_module.as_deref(),
-    )?;
+    ) {
+        Ok(v) => v,
+        Err(err) => {
+            if let Some(multi_names) = find_multi_entity_invariants_for_entity(
+                ctx.ir,
+                &entity_qname,
+                &req.targets,
+                req.law_module.as_deref(),
+            ) {
+                return finalize_applicability_undet(
+                    ctx,
+                    snap_id,
+                    canonical_args,
+                    cache_key,
+                    &entity_qname,
+                    &ops[0].module,
+                    format!(
+                        "`--all-words` algebraic safe-scheme requires single-entity invariants; multi-entity invariant(s) [{}] require bounded TLA+ model checking",
+                        multi_names.join(", ")
+                    ),
+                );
+            }
+            return Err(err);
+        }
+    };
     if let Some(guarded_inv) = target_invs.iter().find(|i| i.when_expr.is_some()) {
         return finalize_applicability_undet(
             ctx,
@@ -965,6 +989,41 @@ pub(super) fn collect_target_entity_invariants<'a>(
         ));
     }
     Ok(out)
+}
+
+pub(super) fn find_multi_entity_invariants_for_entity(
+    ir: &UnifiedIr,
+    entity_qname: &str,
+    explicit_targets: &[String],
+    law_module: Option<&str>,
+) -> Option<Vec<String>> {
+    let mut names = Vec::new();
+    for inv in ir.constraint_system.invariants.values() {
+        if let Some(lm) = law_module
+            && inv.module != lm
+        {
+            continue;
+        }
+        if !explicit_targets.is_empty()
+            && !explicit_targets
+                .iter()
+                .any(|t| t == &inv.qname || t == &inv.name)
+        {
+            continue;
+        }
+        if explicit_targets.is_empty() && inv.role != InvariantRole::Required {
+            continue;
+        }
+        if inv.entity_params.len() > 1
+            && inv
+                .entity_params
+                .iter()
+                .any(|(_, t)| t.target_qname() == Some(entity_qname))
+        {
+            names.push(inv.qname.clone());
+        }
+    }
+    (!names.is_empty()).then_some(names)
 }
 
 fn infer_safe_scheme_domain(

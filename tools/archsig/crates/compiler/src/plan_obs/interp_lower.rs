@@ -127,11 +127,44 @@ pub(crate) fn infer_interp_coeff_domain(
         }
     }
 
-    for subj in snap.subjects.values() {
+    let mut inv_active_types: BTreeSet<String> = BTreeSet::new();
+    let mut active_type_fields: BTreeSet<(String, String)> = BTreeSet::new();
+    let mut active_subj_fields: BTreeSet<(String, String)> = BTreeSet::new();
+    for inv in target_invs {
+        for (_, pty) in &inv.entity_params {
+            if let Some(tq) = pty.target_qname() {
+                inv_active_types.insert(tq.to_owned());
+            }
+        }
+        for (ent_qname, fname) in &inv.support_fields {
+            active_type_fields.insert((ent_qname.clone(), fname.clone()));
+        }
+    }
+    for br in &interp.branches {
+        for (sid, fname, _, _, _) in &br.assigns {
+            active_subj_fields.insert((sid.clone(), fname.clone()));
+            if let Some(subj) = snap.subjects.get(sid) {
+                active_type_fields.insert((subj.type_qname.clone(), fname.clone()));
+            }
+        }
+    }
+
+    for (sid, subj) in &snap.subjects {
         if !active_types.is_empty() && !active_types.contains(&subj.type_qname) {
             continue;
         }
-        for fs in subj.fields.values() {
+        let filter_this_subj = inv_active_types
+            .iter()
+            .any(|et| crate::inv_support::entity_matches_qname(&subj.type_qname, et));
+        for (fname, fs) in &subj.fields {
+            if filter_this_subj
+                && !active_subj_fields.contains(&(sid.clone(), fname.clone()))
+                && !active_type_fields.iter().any(|(et, ef)| {
+                    ef == fname && crate::inv_support::entity_matches_qname(&subj.type_qname, et)
+                })
+            {
+                continue;
+            }
             let ty = match fs {
                 FieldState::Known { ty, .. } | FieldState::Missing { ty } => ty,
             };

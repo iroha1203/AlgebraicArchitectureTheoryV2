@@ -27,7 +27,7 @@ archsig tla export \
 
 * グローバルフラグ `--law PATH`（`.law` ファイルパス指定）と衝突しないよう、対象 Law モジュール名は `--law-module MODULE` で指定する（`--from-mapping` または最小実現ハンドル `--on` 指定時は省略可能）。
 * `--on <handle>#<index>` を指定すると、`archsig solve` の修復候補ハンドルまたは `plan-obs --from-trace` の最小線形実現ハンドルから直接 TLA+ 仕様を導出できる。
-* `--from-mapping <tla-mapping.json>` を指定すると、前回エクスポートの `--law-module` / `--snapshot`（または `source_handle` が記録されている場合は `--on <handle>`） / `--subject` / `--bound` / `--param` / `--op` / `--state-constraint` / `--eventually` / `--fairness` / `--check-deadlock` を引き継ぎ、CLI で明示した変更分だけを上書き再生成できる（`--subject` / `--op` を上書きした場合は対象外の旧境界引き継ぎを自動除外する）。
+* `--from-mapping <tla-mapping.json>` を指定すると、前回エクスポートの `--law-module` / `--snapshot`（または `source_handle` が記録されている場合は `--on <handle>`） / `--subject` / `--bound` / `--param` / `--op` / `--state-constraint` / `--eventually` / `--fairness` / `--check-deadlock` を引き継ぎ、CLI で明示した変更分だけを上書き再生成できる（`--subject` / `--op` を上書きした場合は対象外の旧境界引き継ぎを自動除外し、`--law-module` を上書きした場合は引き継いだ `--state-constraint` / `--eventually` の `view` 参照を新モジュールへ再修飾する。新モジュールに該当 `view` が存在しない場合は exit `65` で fail-closed）。
 
 ### 2.1 構造対応表
 
@@ -38,7 +38,7 @@ archsig tla export \
 | `--law-module` 内の `operation` 宣言（`--op <OP>...` で絞り込み可能） | `Action_<name>`（複数主体組時は `Action_<name>_<s1>...`）と `Next == \/ Action_...` | 単一・複数エンティティ引数および同一エンティティの複数主体インターリービングに対応。`when` ガードは実行前提条件、`x.f' = e;` は次状態等式、未記載変数は `UNCHANGED <<...>>`。スカラーパラメータは `Z`/`Bool`/有限 enum/`Option<T>` に対応し、`Z`/`Option<Z>` は `--param OPERATION.PARAM=MIN..MAX` 必須。`--op` に存在しない操作名を指定した場合は exit `64` |
 | `invariant required` 宣言 | `Inv_<name>`（`.cfg` の `INVARIANT` へ登録） | 1 個以上の `entity` 引数のみを取る宣言に対応（複数主体時は全直積組の連言へ展開；スカラー引数付きは exit `69`）。`when g { body }` は `(g => body)` へ写像。`TypeOK` も `.cfg` へ自動登録し、状態遷移が宣言境界を逸脱した場合は設計ルール反証と分離して `bound_exceeded` として検出する |
 | `invariant optional` 宣言 | `.cfg` の検査対象外とし、対応表 `excluded_optional_invariants` へ明記 | 検査対象外であることを対応表へ残す |
-| 射影フラグ `--state-constraint <VIEW>` / `--eventually <VIEW>`＋`--fairness weak\|strong\|none` | `StateConstraint_<view>`（`.cfg` の `CONSTRAINT`）、`Prop_<view> == <>(...)`（`.cfg` の `SPECIFICATION Spec`＋`PROPERTY`） | 既存 `Bool` 戻り値かつエンティティ引数のみの `view` のみ受理（非 `Bool` やスカラー引数付きは exit `69`、`--eventually` なしの `--fairness` は exit `64`）。`--eventually` 指定時の既定公平性は `weak`（`WF_vars(Next)`）、`strong` は `SF_vars(Next)`、`none` は公平性なし |
+| 射影フラグ `--state-constraint <VIEW>` / `--eventually <VIEW>`＋`--fairness weak\|strong\|none` | `StateConstraint_<view>`（`.cfg` の `CONSTRAINT`）、`Prop_<view> == <>(...)`（`.cfg` の `SPECIFICATION Spec`＋`PROPERTY`） | 既存 `Bool` 戻り値かつエンティティ引数のみの `view` のみ受理（非 `Bool` やスカラー引数付きは exit `69`、`--eventually` なしの `--fairness` は exit `64`）。`--eventually` 指定時の既定公平性は `weak`（`WF_vars(Next)`）、`strong` は `SF_vars(Next)`、`none` は公平性なし（いずれも `Next` 全体の公平性であり、個別 action ごとの公平性ではない） |
 
 ### 2.2 対応する式サブセットと fail-closed 境界
 
@@ -82,8 +82,8 @@ archsig tla ingest \
 
 1. **最終状態の原始値還流と全ステップ `trace_steps[]` 構造化保持**:
    - 最終状態の各 TLA+ 変数値（`Option<T>` レコード含む）を `tla-mapping.json` で逆写像し、新規差分スナップショット内へ各選択主体の `<subject>_ce` として原始値記録する（複数主体時は全主体の `<subj>_ce` を記録し、元スナップショットに同名主体が既に存在する場合は `<subject>_ce_2`, `<subject>_ce_3`, ... へ連番退避する）。
-   - 反例・デッドロック・活性違反・境界超過の全ステップ（`step`, `action`, `archsig_operation?`, `state`, 前ステップからの変化 `diff`）および lasso 情報（`lasso_loop_start`, `lasso_stuttering`）を `certificates.tla_ingest`・`finding.detail` へ保持し、`-H` で人間可読な `Timeline` と超過変数一覧を表示する。
-   - 反例・デッドロック・活性違反の `next_actions[]` から、元の Law での独立再検証（`archsig verify --snapshot <snap>`）、リグレッションテスト仕様生成（`archsig plan-obs --test-cases --from-tla <handle>`）、および修復検討（`archsig solve --snapshot <snap> --change ...`）へ直結する実行可能コマンドを出力する。
+   - 反例・デッドロック・活性違反・境界超過の全ステップ（`step`, `action`, `archsig_operation?`, `state`, 前ステップからの変化 `diff`）および lasso 情報（`lasso_loop_start`, `lasso_back_action`, `archsig_lasso_back_operation`, `lasso_stuttering`）を `certificates.tla_ingest`・`finding.detail` へ保持し、`-H` で人間可読な `Timeline` と超過変数一覧を表示する。
+   - 反例・デッドロック・活性違反の `next_actions[]` から、元の Law での独立再検証（`archsig verify --snapshot <snap>`）、リグレッションテスト仕様生成（`archsig plan-obs --test-cases --from-tla <handle>`；lasso ループ戻り操作と多エンティティデッドロックを含む）、および修復検討（`archsig solve --snapshot <snap> --change ...`）へ直結する実行可能コマンドを出力する。
 2. **設計案絞り込み・過大一般化防止用の原始観測記録（`--record-entity` 指定時）**:
    - 結論ラベルは `.archmap` へ注入せず、TLC ログと対応表から直接読んだ原始観測値 7 項目（`states_generated`, `distinct_states`, `depth`, `counterexample_length`, `deadlock_found`, `type_ok_violated`, `bounded_variable_count`）のみを記録する。
 3. **不完全・不整合ログと不正入力・未対応版の fail-closed（exit `65` / `69`）**:

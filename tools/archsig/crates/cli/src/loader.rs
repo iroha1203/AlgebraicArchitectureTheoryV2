@@ -9,7 +9,7 @@ use archsig_lang::check::{
     CheckedBundle, WorkspaceLoadOptions, load_workspace_with_options, parse_adhoc_workspace,
 };
 use archsig_lang::lock::{
-    LockCheckMode, LockCheckReport, check_lock_with_root_opts, verify_locked_report,
+    LockCheckMode, LockCheckReport, check_lock_with_root_opts_for_snapshot, verify_locked_report,
 };
 use archsig_lang::source_cache::SourceFileCache;
 use std::path::{Path, PathBuf};
@@ -96,6 +96,16 @@ pub(crate) fn load_workspace_context_with_mode(
     stderr_buf: &mut String,
     lock_mode: LockCheckMode,
 ) -> IrResult<LoadedContext> {
+    load_workspace_context_with_mode_and_snapshot(global, cwd, stderr_buf, lock_mode, None)
+}
+
+pub(crate) fn load_workspace_context_with_mode_and_snapshot(
+    global: &GlobalOpts,
+    cwd: &Path,
+    stderr_buf: &mut String,
+    lock_mode: LockCheckMode,
+    target_snapshot: Option<&str>,
+) -> IrResult<LoadedContext> {
     if global.locked && global.no_root {
         return Err(IrError::usage(
             "conflicting_flags",
@@ -137,10 +147,11 @@ pub(crate) fn load_workspace_context_with_mode(
     let (lock_report, source_freshness) = if global.no_root {
         (None, SourceFreshness::Unchecked)
     } else {
-        let rep = check_lock_with_root_opts(
+        let rep = check_lock_with_root_opts_for_snapshot(
             &loaded.root_dir,
             &loaded.bundle,
             lock_mode,
+            target_snapshot,
             &mut loaded.source_cache,
         )?;
         if global.locked {

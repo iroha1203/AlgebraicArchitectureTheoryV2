@@ -123,6 +123,13 @@ pub fn run_solve_optimize(
         });
     }
 
+    if !prob.inequalities_le_zero.is_empty() && prob.invertibles.is_empty() {
+        if matches!(prob.domain, archsig_shigure::ir::term::CoeffDomain::Q) {
+            return run_solve_optimize_rational_halfspace(
+                ctx, snap_id, canon, cache_key, req, ch, &prob, axes, inputs_doc,
+            );
+        }
+    }
     if !prob.inequalities_le_zero.is_empty() || !prob.invertibles.is_empty() {
         return finalize_opt_undet(OptUndetArgs {
             ctx,
@@ -132,7 +139,7 @@ pub fn run_solve_optimize(
             ch,
             code: UndeterminedCode::ApplicabilityConditionNotMet,
             limit_info: None,
-            detail: "`--optimize` requires closed affine equalities without inequalities or `invertible`"
+            detail: "`--optimize` requires closed affine equalities (or Q linear inequalities) without `invertible`"
                 .to_owned(),
             missing_slots: BTreeSet::new(),
             guarded_operations: Vec::new(),
@@ -427,6 +434,13 @@ pub fn run_solve_optimize(
             }
         };
 
+    let edge_to_slot: BTreeMap<String, String> = model
+        .pareto
+        .edges
+        .iter()
+        .zip(prob.allow_slots.iter())
+        .map(|(e, s)| (e.id.clone(), format!("{}.{}", s.subject_id, s.field_name)))
+        .collect();
     if let Some(ro) = &sh_out.repair_obs()
         && let Some(pareto) = &ro.overwrite_pareto
     {
@@ -434,6 +448,32 @@ pub fn run_solve_optimize(
             &pareto.scope_evaluations,
             &model.pareto.scopes,
             &solvable_scopes,
+            axes,
+            &edge_to_slot,
+        );
+        let mut scopes_map = Vec::new();
+        for sc in &model.pareto.scopes {
+            if solvable_scopes.contains(&sc.id) {
+                let slots: Vec<WireJson> = sc
+                    .edges
+                    .iter()
+                    .filter_map(|eid| edge_to_slot.get(eid).cloned())
+                    .map(WireJson::Str)
+                    .collect();
+                scopes_map.push((sc.id.as_str(), WireJson::Arr(slots)));
+            }
+        }
+        certs.insert(
+            "pareto_scopes".to_owned(),
+            WireJson::obj([
+                ("snapshot", WireJson::Str(snap_id.to_owned())),
+                ("change", WireJson::Str(ch.qname.clone())),
+                (
+                    "targets",
+                    WireJson::Arr(req.targets.iter().cloned().map(WireJson::Str).collect()),
+                ),
+                ("scopes", WireJson::obj(scopes_map)),
+            ]),
         );
     }
 
@@ -756,24 +796,35 @@ fn try_run_finite_optimize(
     if has_infinite_param {
         return Ok(None);
     }
-    let has_discrete_allow = ch.allows.iter().any(|a| {
-        let (tq, fname) = &a.type_field;
-        let entity_field = ctx
-            .ir
-            .object_model
-            .entities
-            .get(tq)
-            .and_then(|e| e.fields.iter().find(|f| f.name == *fname));
-        let arrow_field = ctx
-            .ir
-            .object_model
-            .arrows
-            .get(tq)
-            .and_then(|ar| ar.fields.iter().find(|f| f.name == *fname));
-        entity_field
-            .or(arrow_field)
-            .is_some_and(|f| matches!(f.ty, ResolvedType::Data(_) | ResolvedType::Bool))
-    });
+    let has_multi_allow_on_same_field = {
+        let mut counts: BTreeMap<&(String, String), usize> = BTreeMap::new();
+        for a in &ch.allows {
+            *counts.entry(&a.type_field).or_insert(0) += 1;
+        }
+        counts.values().any(|&c| c > 1)
+    };
+    let has_discrete_allow = has_multi_allow_on_same_field
+        || ch.allows.iter().any(|a| {
+            let (tq, fname) = &a.type_field;
+            let entity_field = ctx
+                .ir
+                .object_model
+                .entities
+                .get(tq)
+                .and_then(|e| e.fields.iter().find(|f| f.name == *fname));
+            let arrow_field = ctx
+                .ir
+                .object_model
+                .arrows
+                .get(tq)
+                .and_then(|ar| ar.fields.iter().find(|f| f.name == *fname));
+            entity_field.or(arrow_field).is_some_and(|f| {
+                matches!(
+                    f.ty,
+                    ResolvedType::Data(_) | ResolvedType::Bool | ResolvedType::Set(_)
+                )
+            })
+        });
     if !has_discrete_allow {
         return Ok(None);
     }
@@ -1132,19 +1183,25 @@ fn build_v0_solvable_pareto_candidates(
     scope_evals: &[archsig_shigure::ir::result::repair_obs::ScopeEvaluationEntry],
     model_scopes: &[archsig_shigure::ir::repair_obs::OverwriteScopeSpec],
     solvable_scopes: &BTreeSet<String>,
+    axes: &[String],
+    edge_to_slot: &BTreeMap<String, String>,
 ) -> Vec<CandidateEntry> {
     use archsig_shigure::algebra::scalar::Rat;
 
-    let cost_by_id: BTreeMap<&str, &Rat> = model_scopes
-        .iter()
-        .map(|s| (s.id.as_str(), &s.cost))
-        .collect();
+    let prefer_scope_count = axes.len() == 1 && axes[0] == "scope";
+    let scope_by_id: BTreeMap<&str, &archsig_shigure::ir::repair_obs::OverwriteScopeSpec> =
+        model_scopes.iter().map(|s| (s.id.as_str(), s)).collect();
 
-    let mut entries: Vec<(
-        &archsig_shigure::ir::result::repair_obs::ScopeEvaluationEntry,
-        Rat,
-        Rat,
-    )> = Vec::new();
+    struct ParetoRow<'a> {
+        ev: &'a archsig_shigure::ir::result::repair_obs::ScopeEvaluationEntry,
+        primary: Rat,
+        obs: Rat,
+        scope_cost: Rat,
+        scope_size: usize,
+        slots: Vec<String>,
+    }
+
+    let mut entries: Vec<ParetoRow<'_>> = Vec::new();
     for ev in scope_evals {
         if !solvable_scopes.contains(&ev.scope_id) {
             continue;
@@ -1152,53 +1209,78 @@ fn build_v0_solvable_pareto_candidates(
         let Some(obs_str) = ev.min_observation_cost.as_deref() else {
             continue;
         };
-        let Some(w_s) = cost_by_id.get(ev.scope_id.as_str()).copied().cloned() else {
+        let Some(sc) = scope_by_id.get(ev.scope_id.as_str()).copied() else {
             continue;
         };
         let Some(m_s) = parse_rat_str(obs_str) else {
             continue;
         };
-        entries.push((ev, w_s, m_s));
+        let scope_size = sc.edges.len();
+        let primary = if prefer_scope_count {
+            Rat::from_int(num_bigint::BigInt::from(scope_size as u64))
+        } else {
+            sc.cost.clone()
+        };
+        let slots: Vec<String> = sc
+            .edges
+            .iter()
+            .filter_map(|eid| edge_to_slot.get(eid).cloned())
+            .collect();
+        entries.push(ParetoRow {
+            ev,
+            primary,
+            obs: m_s,
+            scope_cost: sc.cost.clone(),
+            scope_size,
+            slots,
+        });
     }
 
-    let mut nondominated: Vec<(
-        &archsig_shigure::ir::result::repair_obs::ScopeEvaluationEntry,
-        Rat,
-        Rat,
-    )> = Vec::new();
-    for (ev, w_s, m_s) in &entries {
-        let dominated = entries
-            .iter()
-            .any(|(_, w2, m2)| w2 <= w_s && m2 <= m_s && (w2 < w_s || m2 < m_s));
+    let mut nondominated: Vec<&ParetoRow<'_>> = Vec::new();
+    for row in &entries {
+        let dominated = entries.iter().any(|other| {
+            other.primary <= row.primary
+                && other.obs <= row.obs
+                && (other.primary < row.primary || other.obs < row.obs)
+        });
         if !dominated {
-            nondominated.push((*ev, w_s.clone(), m_s.clone()));
+            nondominated.push(row);
         }
     }
     nondominated.sort_by(|a, b| {
-        a.1.cmp(&b.1)
-            .then_with(|| a.2.cmp(&b.2))
-            .then_with(|| a.0.scope_id.cmp(&b.0.scope_id))
+        a.primary
+            .cmp(&b.primary)
+            .then_with(|| a.obs.cmp(&b.obs))
+            .then_with(|| {
+                if prefer_scope_count {
+                    a.scope_cost.cmp(&b.scope_cost)
+                } else {
+                    a.scope_size.cmp(&b.scope_size)
+                }
+            })
+            .then_with(|| a.ev.scope_id.cmp(&b.ev.scope_id))
     });
 
     let mut distinct_pts: Vec<(Rat, Rat)> = Vec::new();
-    for (_, w, m) in &nondominated {
-        if distinct_pts.last() != Some(&(w.clone(), m.clone())) {
-            distinct_pts.push((w.clone(), m.clone()));
+    for row in &nondominated {
+        if distinct_pts.last() != Some(&(row.primary.clone(), row.obs.clone())) {
+            distinct_pts.push((row.primary.clone(), row.obs.clone()));
         }
     }
 
     nondominated
         .into_iter()
         .enumerate()
-        .map(|(idx, (ev, w, m))| {
+        .map(|(idx, row)| {
             let pos = distinct_pts
                 .iter()
-                .position(|p| p.0 == w && p.1 == m)
+                .position(|p| p.0 == row.primary && p.1 == row.obs)
                 .unwrap_or(0);
             let supported = is_supported_pareto_2d(&distinct_pts, pos);
-            let w_str = w.to_string();
-            let m_str = m.to_string();
-            let query_set: Vec<WireJson> = ev
+            let w_str = row.scope_cost.to_string();
+            let m_str = row.obs.to_string();
+            let query_set: Vec<WireJson> = row
+                .ev
                 .optimal_query_sets
                 .first()
                 .cloned()
@@ -1206,13 +1288,19 @@ fn build_v0_solvable_pareto_candidates(
                 .into_iter()
                 .map(WireJson::Str)
                 .collect();
+            let slots_wire: Vec<WireJson> = row.slots.iter().cloned().map(WireJson::Str).collect();
             CandidateEntry {
                 index: idx,
                 kind: "pareto_point".to_owned(),
-                label: format!("{} (scope_cost={}, obs_cost={})", ev.scope_id, w_str, m_str),
+                label: format!(
+                    "{} (scope_size={}, scope_cost={}, obs_cost={})",
+                    row.ev.scope_id, row.scope_size, w_str, m_str
+                ),
                 cost: Some(format!("{w_str}+{m_str}")),
                 payload: WireJson::obj([
-                    ("scope_id", WireJson::Str(ev.scope_id.clone())),
+                    ("scope_id", WireJson::Str(row.ev.scope_id.clone())),
+                    ("scope_size", WireJson::Nat(row.scope_size as u64)),
+                    ("scope_slots", WireJson::Arr(slots_wire)),
                     ("scope_cost", WireJson::Str(w_str)),
                     ("min_observation_cost", WireJson::Str(m_str)),
                     ("supported_by_positive_weights", WireJson::Bool(supported)),
@@ -1221,4 +1309,370 @@ fn build_v0_solvable_pareto_candidates(
             }
         })
         .collect()
+}
+
+#[allow(clippy::too_many_arguments)]
+fn run_solve_optimize_rational_halfspace(
+    ctx: &CompileCtx<'_>,
+    snap_id: &str,
+    canon: &str,
+    cache_key: Option<&CommandCacheKey>,
+    req: &SolveRequest,
+    ch: &IrChange,
+    prob: &crate::solve::lower::LoweredSolveProblem,
+    axes: &[String],
+    inputs_doc: WireJson,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    use archsig_shigure::algebra::scalar::Rat;
+
+    let k = prob.allow_slots.len();
+    let max_scopes = ctx.ir.limits.max_enum_points.min(4096);
+    if k > 20 || (1usize << k) > max_scopes {
+        let info = archsig_ir::ResourceLimitInfo::new(
+            "max_enum_points",
+            max_scopes as u64,
+            1u64.checked_shl(k as u32).unwrap_or(u64::MAX),
+        );
+        let acts = undet_actions_for_opt(
+            UndeterminedCode::ResourceLimitExceeded,
+            "scope subset count exceeds budget for Q inequality optimization",
+            Some(&info),
+        );
+        return finalize_opt_undet(OptUndetArgs {
+            ctx,
+            snap_id,
+            canon,
+            cache_key,
+            ch,
+            code: UndeterminedCode::ResourceLimitExceeded,
+            limit_info: Some(info),
+            detail: format!(
+                "Q inequality `--optimize` requires enumerating 2^{k} scopes (limit {max_scopes})"
+            ),
+            missing_slots: BTreeSet::new(),
+            guarded_operations: Vec::new(),
+            acts,
+            inputs_doc,
+        });
+    }
+
+    let prefer_scope_count = axes.len() == 1 && axes[0] == "scope";
+    let slot_names: Vec<String> = prob
+        .allow_slots
+        .iter()
+        .map(|s| format!("{}.{}", s.subject_id, s.field_name))
+        .collect();
+    let slot_costs: Vec<Rat> = prob
+        .allow_slots
+        .iter()
+        .map(|s| {
+            Rat::new(s.cost.num().clone(), s.cost.den().clone())
+                .unwrap_or_else(|| Rat::from_int(num_bigint::BigInt::from(1u64)))
+        })
+        .collect();
+
+    let mut sub_ctx = *ctx;
+    sub_ctx.state_dir = None;
+    sub_ctx.no_cache = true;
+
+    struct SolvableScope {
+        scope_id: String,
+        scope_size: usize,
+        scope_cost: Rat,
+        slots: Vec<String>,
+    }
+
+    let mut solvable: Vec<SolvableScope> = Vec::new();
+    let total_masks = 1usize << k;
+    for mask in 0..total_masks {
+        if let Err(sig) = ctx
+            .control
+            .checkpoint(archsig_common::control::Checkpoint::Work)
+        {
+            return finalize_interrupted(
+                ctx,
+                "solve",
+                canon,
+                sig,
+                "interrupted during Q inequality `--optimize` scope search".to_owned(),
+                vec![BackendKind::RationalHalfspace],
+                inputs_doc,
+            );
+        }
+        let mut allowed_slots = Vec::new();
+        let mut freeze_slots = req.freeze_slots.clone();
+        let mut total_cost = Rat::zero();
+        for j in 0..k {
+            if (mask & (1usize << j)) != 0 {
+                allowed_slots.push(slot_names[j].clone());
+                total_cost = total_cost + slot_costs[j].clone();
+            } else {
+                freeze_slots.push(slot_names[j].clone());
+            }
+        }
+        let mut sub_req = req.clone();
+        sub_req.mode = crate::solve::SolveMode::default();
+        sub_req.from_handle = None;
+        sub_req.allow_scope = None;
+        sub_req.freeze_slots = freeze_slots;
+        let (env, _ev) = crate::solve::compile_and_run_solve_no_reuse(&sub_ctx, &sub_req)?;
+        match env.verdict {
+            Verdict::Established => {
+                let scope_id = if allowed_slots.is_empty() {
+                    "scope_empty".to_owned()
+                } else {
+                    format!("scope_{}", allowed_slots.join("__"))
+                };
+                solvable.push(SolvableScope {
+                    scope_id,
+                    scope_size: allowed_slots.len(),
+                    scope_cost: total_cost,
+                    slots: allowed_slots,
+                });
+            }
+            Verdict::Refuted => {}
+            Verdict::Undetermined => {
+                let undet_code = env
+                    .findings
+                    .iter()
+                    .find_map(|f| match f.code {
+                        FindingCode::Undetermined(c) => Some(c),
+                        _ => None,
+                    })
+                    .unwrap_or(UndeterminedCode::ApplicabilityConditionNotMet);
+                let missing_slots: BTreeSet<archsig_eval::SlotKey> = env
+                    .missing_slots
+                    .into_iter()
+                    .map(|ms| archsig_eval::SlotKey::new(ms.snapshot, ms.subject, ms.field))
+                    .collect();
+                let acts = undet_actions_for_opt(undet_code, &env.summary, None);
+                return finalize_opt_undet(OptUndetArgs {
+                    ctx,
+                    snap_id,
+                    canon,
+                    cache_key,
+                    ch,
+                    code: undet_code,
+                    limit_info: None,
+                    detail: env.summary,
+                    missing_slots,
+                    guarded_operations: Vec::new(),
+                    acts,
+                    inputs_doc,
+                });
+            }
+            Verdict::Interrupted => {
+                let sig = match env.interrupt_kind {
+                    Some(archsig_ir::InterruptKind::Sigint) => archsig_common::control::Signal::Int,
+                    Some(archsig_ir::InterruptKind::Sigterm) => {
+                        archsig_common::control::Signal::Term
+                    }
+                    _ => archsig_common::control::Signal::Timeout,
+                };
+                return finalize_interrupted(
+                    ctx,
+                    "solve",
+                    canon,
+                    sig,
+                    env.summary,
+                    vec![BackendKind::RationalHalfspace],
+                    inputs_doc,
+                );
+            }
+            _ => {
+                return Err(archsig_ir::IrError::invalid(
+                    "optimize_subsolve_error",
+                    format!(
+                        "unexpected sub-solve verdict `{}` in Q halfspace `--optimize`: {}",
+                        env.verdict.as_str(),
+                        env.summary
+                    ),
+                ));
+            }
+        }
+    }
+
+    if solvable.is_empty() {
+        return crate::shigure_bridge::finalize_compute_outcome(
+            ctx,
+            cache_key,
+            ComputeOutcomeArgs {
+                command: "solve",
+                canonical_args: canon,
+                verdict: Verdict::Refuted,
+                interrupt_kind: None,
+                summary: format!(
+                    "solve --optimize `{}`: no satisfiable scope under Q linear inequalities",
+                    ch.qname
+                ),
+                findings: vec![Finding {
+                    id: "f_opt_halfspace_refuted".to_owned(),
+                    kind: FindingKind::Obstruction,
+                    severity: Severity::Blocking,
+                    code: FindingCode::Domain(
+                        archsig_ir::DomainFindingCode::FiniteRepairUnsatisfiable,
+                    ),
+                    title: format!(
+                        "change `{}` has no satisfiable repair scope under Q linear inequalities",
+                        ch.qname
+                    ),
+                    detail: WireJson::obj([
+                        ("change", WireJson::Str(ch.qname.clone())),
+                        ("snapshot", WireJson::Str(snap_id.to_owned())),
+                        (
+                            "detail",
+                            WireJson::Str(
+                                "all repair scopes are unsatisfiable under Q linear inequalities"
+                                    .to_owned(),
+                            ),
+                        ),
+                    ]),
+                    locations: Vec::new(),
+                }],
+                candidates: Vec::new(),
+                missing_slots: Vec::new(),
+                next_actions: vec![NextAction::AskHuman {
+                    gate: HumanGate::ReviewConstraintsOrScope,
+                    options: vec![
+                        "expand_allow_scope".to_owned(),
+                        "relax_invariants".to_owned(),
+                    ],
+                    reason: "no scope satisfies Q linear inequalities".to_owned(),
+                }],
+                scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                backends_used: vec![BackendKind::RationalHalfspace],
+                applicability_satisfied: true,
+                bounded: false,
+                vacuously_true_empty_fiber: false,
+                reevaluation_verified: true,
+                caveat: "exhaustive finite scope search over exact rational_halfspace".to_owned(),
+                applicability_checks: Vec::new(),
+                certificates: BTreeMap::new(),
+                reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(true))]),
+                inputs_doc,
+            },
+        );
+    }
+
+    solvable.sort_by(|a, b| {
+        if prefer_scope_count {
+            a.scope_size
+                .cmp(&b.scope_size)
+                .then_with(|| a.scope_cost.cmp(&b.scope_cost))
+                .then_with(|| a.scope_id.cmp(&b.scope_id))
+        } else {
+            a.scope_cost
+                .cmp(&b.scope_cost)
+                .then_with(|| a.scope_size.cmp(&b.scope_size))
+                .then_with(|| a.scope_id.cmp(&b.scope_id))
+        }
+    });
+
+    let has_scope = axes.iter().any(|a| a == "scope");
+    let has_cost = axes.iter().any(|a| a == "cost");
+    let best_size = solvable[0].scope_size;
+    let best_cost = solvable[0].scope_cost.clone();
+    let optimal: Vec<&SolvableScope> = if has_scope && has_cost {
+        solvable
+            .iter()
+            .filter(|cand| {
+                !solvable.iter().any(|other| {
+                    other.scope_size <= cand.scope_size
+                        && other.scope_cost <= cand.scope_cost
+                        && (other.scope_size < cand.scope_size
+                            || other.scope_cost < cand.scope_cost)
+                })
+            })
+            .collect()
+    } else {
+        solvable
+            .iter()
+            .filter(|s| s.scope_size == best_size && s.scope_cost == best_cost)
+            .collect()
+    };
+
+    let mut scopes_map = Vec::new();
+    for s in &solvable {
+        let slots_w: Vec<WireJson> = s.slots.iter().cloned().map(WireJson::Str).collect();
+        scopes_map.push((s.scope_id.as_str(), WireJson::Arr(slots_w)));
+    }
+    let mut certs = BTreeMap::new();
+    certs.insert(
+        "pareto_scopes".to_owned(),
+        WireJson::obj([
+            ("snapshot", WireJson::Str(snap_id.to_owned())),
+            ("change", WireJson::Str(ch.qname.clone())),
+            (
+                "targets",
+                WireJson::Arr(req.targets.iter().cloned().map(WireJson::Str).collect()),
+            ),
+            ("scopes", WireJson::obj(scopes_map)),
+        ]),
+    );
+
+    let candidates: Vec<CandidateEntry> = optimal
+        .iter()
+        .enumerate()
+        .map(|(idx, s)| {
+            let w_str = s.scope_cost.to_string();
+            let slots_wire: Vec<WireJson> = s.slots.iter().cloned().map(WireJson::Str).collect();
+            CandidateEntry {
+                index: idx,
+                kind: "pareto_point".to_owned(),
+                label: format!(
+                    "{} (scope_size={}, scope_cost={}, obs_cost=0)",
+                    s.scope_id, s.scope_size, w_str
+                ),
+                cost: Some(format!("{w_str}+0")),
+                payload: WireJson::obj([
+                    ("scope_id", WireJson::Str(s.scope_id.clone())),
+                    ("scope_size", WireJson::Nat(s.scope_size as u64)),
+                    ("scope_slots", WireJson::Arr(slots_wire)),
+                    ("scope_cost", WireJson::Str(w_str)),
+                    ("min_observation_cost", WireJson::Str("0".to_owned())),
+                    ("supported_by_positive_weights", WireJson::Bool(true)),
+                    ("optimal_query_set", WireJson::Arr(Vec::new())),
+                ]),
+            }
+        })
+        .collect();
+
+    let summary = format!(
+        "solve --optimize `{}` (Q halfspace): {} optimal scope(s) (scope_size={}, scope_cost={})",
+        ch.qname,
+        candidates.len(),
+        best_size,
+        best_cost
+    );
+
+    crate::shigure_bridge::finalize_compute_outcome(
+        ctx,
+        cache_key,
+        ComputeOutcomeArgs {
+            command: "solve",
+            canonical_args: canon,
+            verdict: Verdict::Established,
+            interrupt_kind: None,
+            summary,
+            findings: Vec::new(),
+            candidates,
+            missing_slots: Vec::new(),
+            next_actions: vec![NextAction::RunCommand {
+                command: "archsig solve --from <handle>#0".to_owned(),
+                reason: "synthesize a concrete repair patch restricted to the optimal scope"
+                    .to_owned(),
+            }],
+            scope_kind: ProofScopeKind::ExactAlgebraicModel,
+            backends_used: vec![BackendKind::RationalHalfspace],
+            applicability_satisfied: true,
+            bounded: false,
+            vacuously_true_empty_fiber: false,
+            reevaluation_verified: true,
+            caveat: "exhaustive finite scope search over exact rational_halfspace".to_owned(),
+            applicability_checks: Vec::new(),
+            certificates: certs,
+            reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(true))]),
+            inputs_doc,
+        },
+    )
 }

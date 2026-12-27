@@ -318,6 +318,46 @@ fn enumerate_domain_values_depth(
             let prods = bounded_product(&item_vecs, max_pts, 0, "Tuple", control)?;
             Ok(prods.into_iter().map(IrValue::Tuple).collect())
         }
+        ResolvedType::Set(inner) => {
+            let elem_vals = enumerate_domain_values_depth(
+                ir,
+                snapshot_id,
+                inner,
+                control,
+                excluded,
+                depth + 1,
+            )?;
+            let n = elem_vals.len();
+            let total: usize = 1usize
+                .checked_shl(n as u32)
+                .filter(|&t| n < usize::BITS as usize && t <= max_pts)
+                .ok_or_else(|| {
+                    let obs = 1u64.checked_shl(n as u32).unwrap_or(u64::MAX);
+                    EvalError::resource_limit(
+                        archsig_ir::ResourceLimitInfo::new("max_enum_points", max_pts as u64, obs),
+                        format!(
+                            "Set<{}> power-set size 2^{n} exceeds max_enum_points={max_pts}",
+                            format_resolved_type(inner)
+                        ),
+                    )
+                })?;
+            let mut subsets = Vec::with_capacity(total);
+            for mask in 0..total {
+                if let Some(ctrl) = control
+                    && let Err(sig) = ctrl.checkpoint(Checkpoint::FiniteIteration)
+                {
+                    return Err(EvalError::interrupted(sig, "Set power-set enumeration"));
+                }
+                let mut items = Vec::new();
+                for (bit, ev) in elem_vals.iter().enumerate() {
+                    if (mask & (1usize << bit)) != 0 {
+                        items.push(ev.clone());
+                    }
+                }
+                subsets.push(IrValue::Set(items));
+            }
+            Ok(subsets)
+        }
         ResolvedType::Entity(_)
         | ResolvedType::Ref(_)
         | ResolvedType::Owned { .. }

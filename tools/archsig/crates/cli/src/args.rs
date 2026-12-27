@@ -241,6 +241,7 @@ pub struct SolveOpts {
     pub diagnose: bool,
     pub optimize: Vec<String>,
     pub future_req: Option<String>,
+    pub extra_future_reqs: Vec<String>,
     pub req_dirs: Vec<String>,
     pub compare_laws: Vec<String>,
     pub rational_relax: bool,
@@ -272,6 +273,7 @@ pub struct ComposeOpts {
 #[derive(Clone, Debug, Default)]
 pub struct TriageOpts {
     pub snapshot: Option<String>,
+    pub law_module: Option<String>,
     pub targets: Vec<String>,
     pub aliases: bool,
     pub correspondence: Option<String>,
@@ -881,6 +883,7 @@ fn is_repeatable_subcommand_flag(cmd_name: &str, key: &str) -> bool {
                 | "--target"
                 | "--bind"
                 | "--optimize"
+                | "--future-req"
                 | "--req-dir"
                 | "--compare-law"
                 | "--why-not"
@@ -1417,7 +1420,14 @@ fn build_solve_opts(args: &[String]) -> IrResult<SolveOpts> {
                 }
                 push_csv(&mut out.optimize, raw);
             }
-            "--future-req" => out.future_req = Some(v.into_string()),
+            "--future-req" => {
+                let s = v.into_string();
+                if out.future_req.is_none() {
+                    out.future_req = Some(s);
+                } else {
+                    out.extra_future_reqs.push(s);
+                }
+            }
             "--req-dir" => push_csv(&mut out.req_dirs, v.as_str()),
             "--compare-law" => push_csv(&mut out.compare_laws, v.as_str()),
             "--rational-relax" => out.rational_relax = true,
@@ -1507,14 +1517,11 @@ fn build_solve_opts(args: &[String]) -> IrResult<SolveOpts> {
         }
     }
     if (out.future_req.is_some() || !out.req_dirs.is_empty() || !out.compare_laws.is_empty())
-        && (out.diagnose
-            || !out.optimize.is_empty()
-            || out.rational_relax
-            || out.max_candidates.is_some())
+        && (out.diagnose || !out.optimize.is_empty() || out.max_candidates.is_some())
     {
         return Err(IrError::usage(
             "conflicting_flags",
-            "`archsig solve --future-req` / `--req-dir` / `--compare-law` cannot combine with `--diagnose`, `--optimize`, `--rational-relax`, or `--max-candidates`",
+            "`archsig solve --future-req` / `--req-dir` / `--compare-law` cannot combine with `--diagnose`, `--optimize`, or `--max-candidates`",
         ));
     }
     if !out.optimize.is_empty() && out.rational_relax {
@@ -1691,6 +1698,7 @@ fn build_triage_opts(args: &[String]) -> IrResult<TriageOpts> {
     for (k, v) in parsed.flags {
         match k {
             "--snapshot" => out.snapshot = Some(v.into_string()),
+            "--law-module" => out.law_module = Some(v.into_string()),
             "--target" => push_csv(&mut out.targets, v.as_str()),
             "--aliases" => out.aliases = true,
             "--correspondence" => out.correspondence = Some(v.into_string()),
@@ -1751,11 +1759,7 @@ fn build_plan_obs_opts(args: &[String]) -> IrResult<PlanObsOpts> {
                 out.max_strata = Some(n);
             }
             "--predict" => {
-                if v.as_str().trim().is_empty() {
-                    out.predict_words.push(String::new());
-                } else {
-                    push_csv_balanced(&mut out.predict_words, v.as_str());
-                }
+                out.predict_words.push(v.into_string());
             }
             "--test-cases" => out.test_cases = true,
             "--coverage" => out.coverage = true,

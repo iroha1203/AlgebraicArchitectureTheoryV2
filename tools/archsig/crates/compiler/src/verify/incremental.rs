@@ -42,7 +42,7 @@ pub(crate) struct InheritedInvariantOutcome {
 #[derive(Clone, Debug)]
 pub(crate) struct IncrementalPlan {
     pub from_diff_handle: String,
-    pub baseline_handle: String,
+    pub baseline_handle: Option<String>,
     pub affected_invariants: Vec<String>,
     pub inherited: BTreeMap<String, InheritedInvariantOutcome>,
     pub reverify_invariants: Vec<String>,
@@ -60,7 +60,10 @@ impl IncrementalPlan {
             ),
             (
                 "baseline_handle",
-                WireJson::Str(self.baseline_handle.clone()),
+                match &self.baseline_handle {
+                    Some(h) => WireJson::Str(h.clone()),
+                    None => WireJson::Null,
+                },
             ),
             (
                 "affected_invariants",
@@ -440,6 +443,24 @@ pub(crate) fn compute_invariant_eval_digest(
     bindings: &BTreeMap<String, (String, String)>,
     violation_limit: ViolationLimit,
 ) -> String {
+    compute_invariant_eval_digest_with_label(
+        ir,
+        snap_id,
+        snap_id,
+        inv_qname,
+        bindings,
+        violation_limit,
+    )
+}
+
+pub(crate) fn compute_invariant_eval_digest_with_label(
+    ir: &UnifiedIr,
+    snap_id: &str,
+    label_snap_id: &str,
+    inv_qname: &str,
+    bindings: &BTreeMap<String, (String, String)>,
+    violation_limit: ViolationLimit,
+) -> String {
     let Some(inv) = ir.constraint_system.invariants.get(inv_qname) else {
         return sha256_digest(format!("missing_invariant:{inv_qname}").as_bytes());
     };
@@ -648,8 +669,13 @@ pub(crate) fn compute_invariant_eval_digest(
             .collect();
         complete_docs.sort_by_key(|w| w.to_canonical_json_line());
 
+        let doc_key = if sid == snap_id {
+            label_snap_id.to_owned()
+        } else {
+            sid
+        };
         snap_docs.insert(
-            sid,
+            doc_key,
             WireJson::obj([
                 ("mode", WireJson::Str(snap.mode.as_str().to_owned())),
                 ("subjects", WireJson::Arr(subj_docs)),
@@ -663,7 +689,7 @@ pub(crate) fn compute_invariant_eval_digest(
             "format_version",
             WireJson::Nat(VERIFY_OUTCOMES_FORMAT_VERSION),
         ),
-        ("snapshot", WireJson::Str(snap_id.to_owned())),
+        ("snapshot", WireJson::Str(label_snap_id.to_owned())),
         ("violation_limit", violation_limit_wire(violation_limit)),
         ("bindings", bindings_wire(bindings)),
         ("limits", WireJson::Str(ir.limits.to_json().canonical())),
@@ -920,8 +946,28 @@ fn load_and_validate_diff_handle(
 
 struct ParsedBaseline {
     handle: String,
+    ancestor_distance: usize,
     is_incremental: bool,
     outcomes: BTreeMap<String, InheritedInvariantOutcome>,
+}
+
+fn snapshot_ancestor_chain(ir: &UnifiedIr, snap_id: &str) -> Vec<String> {
+    let mut chain = Vec::new();
+    let mut visited = BTreeSet::new();
+    let mut cur = Some(snap_id.to_owned());
+    while let Some(id) = cur {
+        if !visited.insert(id.clone()) {
+            break;
+        }
+        let next = ir
+            .object_model
+            .snapshots
+            .get(&id)
+            .and_then(|s| s.extends.clone());
+        chain.push(id);
+        cur = next;
+    }
+    chain
 }
 
 enum BaselineCheckErr {
@@ -940,9 +986,10 @@ fn try_parse_baseline_handle(
     state_dir: &Path,
     handle_id: &str,
     expected_snap: &str,
+    allowed_snaps: &[String],
     expected_bindings: &BTreeMap<String, (String, String)>,
     expected_limit: ViolationLimit,
-    unaffected_digests: &BTreeMap<String, String>,
+    unaffected_digests: &BTreeMap<String, Vec<String>>,
 ) -> Result<ParsedBaseline, BaselineCheckErr> {
     let stored =
         load_handle(state_dir, handle_id).map_err(|e| BaselineCheckErr::Malformed(e.message))?;
@@ -974,12 +1021,12 @@ fn try_parse_baseline_handle(
         .ok_or_else(|| {
             BaselineCheckErr::Malformed("missing verify_outcomes.snapshot".to_owned())
         })?;
-    if snap != expected_snap {
+    let Some(ancestor_distance) = allowed_snaps.iter().position(|s| s == snap) else {
         return Err(BaselineCheckErr::SnapshotMismatch {
             expected: expected_snap.to_owned(),
             actual: snap.to_owned(),
         });
-    }
+    };
     let b_wire = vo.get("bindings").ok_or_else(|| {
         BaselineCheckErr::Malformed("missing verify_outcomes.bindings".to_owned())
     })?;
@@ -1067,11 +1114,14 @@ fn try_parse_baseline_handle(
         );
     }
 
-    for (qname, expected_digest) in unaffected_digests {
+    for (qname, expected_digests) in unaffected_digests {
         let Some(rec) = parsed_map.get(qname) else {
             return Err(BaselineCheckErr::MissingInvariant(qname.clone()));
         };
-        if &rec.eval_digest != expected_digest {
+        let expected_digest = expected_digests
+            .get(ancestor_distance)
+            .or_else(|| expected_digests.first());
+        if expected_digest != Some(&rec.eval_digest) {
             return Err(BaselineCheckErr::DigestMismatch {
                 qname: qname.clone(),
             });
@@ -1080,6 +1130,7 @@ fn try_parse_baseline_handle(
 
     Ok(ParsedBaseline {
         handle: stored.handle,
+        ancestor_distance,
         is_incremental: ev.certificates.contains_key("incremental_verify"),
         outcomes: parsed_map,
     })
@@ -1142,15 +1193,40 @@ pub(crate) fn plan_incremental_verify(
     } = args;
     let diff = load_and_validate_diff_handle(state_dir, raw_diff_href, &ir.ir_digest)?;
 
+    let allowed_snaps = snapshot_ancestor_chain(ir, snap_id);
+
     let mut affected_invariants = Vec::new();
-    let mut unaffected_digests = BTreeMap::new();
+    let mut unaffected_digests: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for qname in target_names {
         if diff.affected_law_decls.contains(qname) {
             affected_invariants.push(qname.clone());
         } else {
-            let dig = compute_invariant_eval_digest(ir, snap_id, qname, bindings, violation_limit);
-            unaffected_digests.insert(qname.clone(), dig);
+            let digs: Vec<String> = allowed_snaps
+                .iter()
+                .map(|anc| {
+                    compute_invariant_eval_digest_with_label(
+                        ir,
+                        snap_id,
+                        anc,
+                        qname,
+                        bindings,
+                        violation_limit,
+                    )
+                })
+                .collect();
+            unaffected_digests.insert(qname.clone(), digs);
         }
+    }
+
+    if unaffected_digests.is_empty() && explicit_baseline.is_none() {
+        return Ok(IncrementalPlan {
+            from_diff_handle: diff.handle,
+            baseline_handle: None,
+            affected_invariants,
+            inherited: BTreeMap::new(),
+            reverify_invariants: target_names.to_vec(),
+            unmodeled_paths: diff.unmodeled_paths,
+        });
     }
 
     let chosen_baseline = if let Some(raw_b) = explicit_baseline {
@@ -1165,6 +1241,7 @@ pub(crate) fn plan_incremental_verify(
             state_dir,
             &href.handle,
             snap_id,
+            &allowed_snaps,
             bindings,
             violation_limit,
             &unaffected_digests,
@@ -1201,7 +1278,7 @@ pub(crate) fn plan_incremental_verify(
                 return Err(IrError::invalid(
                     "baseline_snapshot_mismatch",
                     format!(
-                        "`--baseline` handle `{}` was evaluated on snapshot `{actual}`, expected `{expected}`",
+                        "`--baseline` handle `{}` was evaluated on snapshot `{actual}`, expected `{expected}` (or its `extends` ancestor)",
                         href.handle
                     ),
                 ));
@@ -1274,6 +1351,7 @@ pub(crate) fn plan_incremental_verify(
                 state_dir,
                 &hid,
                 snap_id,
+                &allowed_snaps,
                 bindings,
                 violation_limit,
                 &unaffected_digests,
@@ -1313,9 +1391,14 @@ pub(crate) fn plan_incremental_verify(
                 }
             }
         }
-        // 非増分の完全 `verify` ベースラインを優先し、同率なら辞書順先頭を決定論選択する。
-        let best_idx = valid.iter().position(|b| !b.is_incremental).unwrap_or(0);
-        valid.swap_remove(best_idx)
+        // 最も近いスナップショット（自身優先）かつ非増分の完全 `verify` ベースラインを優先し、同率なら辞書順先頭を決定論選択する。
+        valid.sort_by(|a, b| {
+            a.ancestor_distance
+                .cmp(&b.ancestor_distance)
+                .then_with(|| a.is_incremental.cmp(&b.is_incremental))
+                .then_with(|| a.handle.cmp(&b.handle))
+        });
+        valid.remove(0)
     };
 
     let mut inherited = BTreeMap::new();
@@ -1346,7 +1429,7 @@ pub(crate) fn plan_incremental_verify(
 
     Ok(IncrementalPlan {
         from_diff_handle: diff.handle,
-        baseline_handle: chosen_baseline.handle,
+        baseline_handle: Some(chosen_baseline.handle),
         affected_invariants,
         inherited,
         reverify_invariants,

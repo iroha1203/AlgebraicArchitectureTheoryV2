@@ -100,6 +100,16 @@ pub(crate) fn load_overlays_from_handles(
     for raw in handles {
         let href = HandleRef::parse(raw)?;
         let loaded = load_handle_checked(sd, &href, &ctx.ir.ir_digest)?;
+        let extracted = archsig_ir::extract_handle_assignments(&loaded, &href)?;
+        if !extracted.has_assignments_field || extracted.candidate_kind == "pareto_point" {
+            return Err(IrError::invalid(
+                "empty_candidate",
+                format!(
+                    "handle `{raw}` (kind `{}`) has no concrete field assignments to merge",
+                    extracted.candidate_kind
+                ),
+            ));
+        }
         let ov = extract_overlay_from_handle(&loaded, &href)?;
         overlays.push(ov);
     }

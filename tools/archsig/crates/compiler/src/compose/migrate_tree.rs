@@ -85,15 +85,43 @@ pub(crate) fn build_auto_tree_groupoid(
         }
     }
 
-    let has_explicit_after = mig.clauses.iter().any(|cl| {
-        matches!(cl, IrMigrationClause::Step { id, after, .. } if !excluded_steps.contains(id) && !after.is_empty())
-    });
+    let mut explicit_after_map: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for cl in &mig.clauses {
+        if let IrMigrationClause::Step { id, after, .. } = cl
+            && !excluded_steps.contains(id)
+            && !after.is_empty()
+        {
+            explicit_after_map.insert(id.clone(), after.clone());
+        }
+    }
+    let has_explicit_after = !explicit_after_map.is_empty();
+    let has_branching_dag = {
+        let mut out_targets: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
+        for (_, fp, tp, _) in &directed_steps {
+            out_targets
+                .entry(fp.as_str())
+                .or_default()
+                .insert(tp.as_str());
+        }
+        out_targets.values().any(|s| s.len() > 1)
+    };
 
-    if !has_explicit_after && !directed_steps.is_empty() && phase_names.len() >= 2 {
+    let after_topologically_implied = !has_explicit_after
+        || (has_branching_dag
+            && !phase_names.is_empty()
+            && all_after_topologically_implied(
+                &phase_names,
+                &directed_steps,
+                &explicit_after_map,
+                start_phase_opt,
+            ));
+
+    if after_topologically_implied && !directed_steps.is_empty() && phase_names.len() >= 2 {
         let enum_cap = max_enum_points.max(1);
         return Ok(build_phase_path_groupoid(
             &phase_names,
             &directed_steps,
+            &explicit_after_map,
             steps,
             max_enum_points,
             start_phase_opt,
@@ -436,9 +464,83 @@ struct DirectedEdge {
     cost: Rat,
 }
 
+fn has_after_cycle(after_map: &BTreeMap<String, Vec<String>>) -> bool {
+    let mut state: BTreeMap<&str, u8> = BTreeMap::new();
+    fn dfs<'a>(
+        u: &'a str,
+        after_map: &'a BTreeMap<String, Vec<String>>,
+        state: &mut BTreeMap<&'a str, u8>,
+    ) -> bool {
+        state.insert(u, 1);
+        if let Some(deps) = after_map.get(u) {
+            for d in deps {
+                match state.get(d.as_str()).copied().unwrap_or(0) {
+                    1 => return true,
+                    0 => {
+                        if dfs(d.as_str(), after_map, state) {
+                            return true;
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+        state.insert(u, 2);
+        false
+    }
+    for k in after_map.keys() {
+        if state.get(k.as_str()).copied().unwrap_or(0) == 0
+            && dfs(k.as_str(), after_map, &mut state)
+        {
+            return true;
+        }
+    }
+    false
+}
+
+fn all_after_topologically_implied(
+    phase_names: &[String],
+    directed_steps: &[(String, String, String, Rat)],
+    explicit_after_map: &BTreeMap<String, Vec<String>>,
+    start_phase_opt: Option<&str>,
+) -> bool {
+    let start = start_phase_opt.unwrap_or(phase_names[0].as_str());
+    let step_from: BTreeMap<&str, &str> = directed_steps
+        .iter()
+        .map(|(id, fp, _, _)| (id.as_str(), fp.as_str()))
+        .collect();
+    for (step_id, deps) in explicit_after_map {
+        let Some(&target_phase) = step_from.get(step_id.as_str()) else {
+            return false;
+        };
+        for dep_id in deps {
+            // Check whether `target_phase` is reachable from `start` without traversing `dep_id`.
+            let mut visited: BTreeSet<&str> = BTreeSet::new();
+            let mut queue: std::collections::VecDeque<&str> = std::collections::VecDeque::new();
+            visited.insert(start);
+            queue.push_back(start);
+            while let Some(cur) = queue.pop_front() {
+                if cur == target_phase {
+                    return false;
+                }
+                for (eid, fp, tp, _) in directed_steps {
+                    if eid == dep_id {
+                        continue;
+                    }
+                    if fp.as_str() == cur && visited.insert(tp.as_str()) {
+                        queue.push_back(tp.as_str());
+                    }
+                }
+            }
+        }
+    }
+    true
+}
+
 fn build_phase_path_groupoid(
     phase_names: &[String],
     directed_steps: &[(String, String, String, Rat)],
+    explicit_after_map: &BTreeMap<String, Vec<String>>,
     steps: usize,
     max_enum_points: usize,
     start_phase_opt: Option<&str>,
@@ -465,17 +567,22 @@ fn build_phase_path_groupoid(
         all_phases.insert(t.clone());
     }
 
+    let after_cyclic = has_after_cycle(explicit_after_map);
     let noop_id = format!("__noop_{goal}");
-    let mut edges: Vec<DirectedEdge> = directed_steps
-        .iter()
-        .map(|(id, f, t, c)| DirectedEdge {
-            id: id.clone(),
-            from: f.clone(),
-            to: t.clone(),
-            cost: c.clone(),
-        })
-        .collect();
-    if eff_steps > 1 || start == goal {
+    let mut edges: Vec<DirectedEdge> = if after_cyclic {
+        Vec::new()
+    } else {
+        directed_steps
+            .iter()
+            .map(|(id, f, t, c)| DirectedEdge {
+                id: id.clone(),
+                from: f.clone(),
+                to: t.clone(),
+                cost: c.clone(),
+            })
+            .collect()
+    };
+    if !after_cyclic && (eff_steps > 1 || start == goal) {
         edges.push(DirectedEdge {
             id: noop_id.clone(),
             from: goal.clone(),
@@ -484,9 +591,57 @@ fn build_phase_path_groupoid(
         });
     }
 
-    let edge_ids: Vec<String> = edges.iter().map(|e| e.id.clone()).collect();
+    // 前向き到達可能集合 fwd[k] と後ろ向き到達可能集合 bwd[k] を計算し、ステージ別にドメインを枝刈りする。
+    let mut fwd: Vec<BTreeSet<String>> = vec![BTreeSet::new(); eff_steps + 1];
+    fwd[0].insert(start.clone());
+    for k in 0..eff_steps {
+        for e in &edges {
+            if fwd[k].contains(&e.from) {
+                fwd[k + 1].insert(e.to.clone());
+            }
+        }
+    }
+    let mut bwd: Vec<BTreeSet<String>> = vec![BTreeSet::new(); eff_steps + 1];
+    bwd[eff_steps].insert(goal.clone());
+    for k in (0..eff_steps).rev() {
+        for e in &edges {
+            if bwd[k + 1].contains(&e.to) {
+                bwd[k].insert(e.from.clone());
+            }
+        }
+    }
+
+    let mut step_doms: Vec<Vec<String>> = Vec::with_capacity(eff_steps);
+    for k in 0..eff_steps {
+        let dom: Vec<String> = edges
+            .iter()
+            .filter(|e| fwd[k].contains(&e.from) && bwd[k + 1].contains(&e.to))
+            .map(|e| e.id.clone())
+            .collect();
+        step_doms.push(dom);
+    }
+
+    if !explicit_after_map.is_empty() && !after_cyclic {
+        let mut earliest_stage: BTreeMap<String, usize> = BTreeMap::new();
+        for (k, dom) in step_doms.iter().enumerate() {
+            for eid in dom {
+                earliest_stage.entry(eid.clone()).or_insert(k);
+            }
+        }
+        for (k, dom) in step_doms.iter_mut().enumerate() {
+            dom.retain(|eid| {
+                let Some(deps) = explicit_after_map.get(eid) else {
+                    return true;
+                };
+                deps.iter()
+                    .all(|d| earliest_stage.get(d).is_some_and(|&dk| dk < k))
+            });
+        }
+    }
+
     let iso_id = |p: &str| format!("id_{p}");
-    let phase_iso_dom: Vec<String> = all_phases.iter().map(|p| iso_id(p)).collect();
+    let fallback_edge_dom = vec![noop_id.clone()];
+    let fallback_iso_dom = vec![iso_id(&goal)];
 
     let alpha_var = "__grp_alpha".to_owned();
     let beta_var = "__grp_beta".to_owned();
@@ -496,18 +651,34 @@ fn build_phase_path_groupoid(
     }];
     let mut step_vars = Vec::with_capacity(eff_steps);
     let mut conn_vars = Vec::with_capacity(eff_steps.saturating_sub(1));
+    let mut step_dom_sets: Vec<BTreeSet<String>> = Vec::with_capacity(eff_steps);
     for k in 0..eff_steps {
         let sv = format!("__grp_step_{k}");
+        let dom_set: BTreeSet<String> = step_doms[k].iter().cloned().collect();
+        let var_dom = if step_doms[k].is_empty() {
+            fallback_edge_dom.clone()
+        } else {
+            step_doms[k].clone()
+        };
         vars.push(TreeVarSpec {
             id: sv.clone(),
-            domain: edge_ids.clone(),
+            domain: var_dom,
         });
+        step_dom_sets.push(dom_set);
         step_vars.push(sv);
         if k + 1 < eff_steps {
             let cv = format!("__grp_conn_{k}");
+            let conn_dom: Vec<String> = fwd[k + 1]
+                .intersection(&bwd[k + 1])
+                .map(|p| iso_id(p))
+                .collect();
             vars.push(TreeVarSpec {
                 id: cv.clone(),
-                domain: phase_iso_dom.clone(),
+                domain: if conn_dom.is_empty() {
+                    fallback_iso_dom.clone()
+                } else {
+                    conn_dom
+                },
             });
             conn_vars.push(cv);
         }
@@ -522,7 +693,7 @@ fn build_phase_path_groupoid(
     let goal_iso = iso_id(&goal);
     let start_tuples: Vec<Vec<String>> = edges
         .iter()
-        .filter(|e| e.from == start)
+        .filter(|e| e.from == start && step_dom_sets[0].contains(&e.id))
         .map(|e| vec![start_iso.clone(), e.id.clone()])
         .collect();
     relations.push(TreeRelationSpec {
@@ -534,7 +705,13 @@ fn build_phase_path_groupoid(
     for k in 0..eff_steps.saturating_sub(1) {
         let mut tuples = Vec::new();
         for e1 in &edges {
+            if !step_dom_sets[k].contains(&e1.id) {
+                continue;
+            }
             for e2 in &edges {
+                if !step_dom_sets[k + 1].contains(&e2.id) {
+                    continue;
+                }
                 if e1.to == e2.from && (e1.id != noop_id || e2.id == noop_id) {
                     tuples.push(vec![e1.id.clone(), iso_id(&e1.to), e2.id.clone()]);
                 }
@@ -553,7 +730,7 @@ fn build_phase_path_groupoid(
 
     let end_tuples: Vec<Vec<String>> = edges
         .iter()
-        .filter(|e| e.to == goal)
+        .filter(|e| e.to == goal && step_dom_sets[eff_steps - 1].contains(&e.id))
         .map(|e| vec![e.id.clone(), goal_iso.clone()])
         .collect();
     relations.push(TreeRelationSpec {
@@ -568,9 +745,10 @@ fn build_phase_path_groupoid(
         .map(|(k, sv)| TreeCostFnSpec {
             id: format!("cost_step_{k}"),
             vars: vec![sv.clone()],
-            default_cost: None,
+            default_cost: Some(Rat::zero()),
             entries: edges
                 .iter()
+                .filter(|e| step_dom_sets[k].contains(&e.id))
                 .map(|e| TreeCostEntrySpec {
                     tuple: vec![e.id.clone()],
                     cost: e.cost.clone(),
