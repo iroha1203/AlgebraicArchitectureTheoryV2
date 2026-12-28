@@ -23279,6 +23279,157 @@ $`B`$ の単純性も、(1439) のうち $`L>0`$ の場合も要らない。
 
 これで (1446) の分子の第二項も $`lc+\binom l2d_0`$ でよい。固定した $`n,c,T`$ で必要なのは、長さ $`l`$ の積の上の有限次元の線形分離である。それを保証する $`n,c`$ の選択は依然残っている。
 
+<a name="n35-exterior-trace"></a>
+
+## 240　圧縮で元の外冪の積とトレースが残る
+
+### 240.1　何を数にでき、何がまだできないか
+
+(1448) に含まれる右辺と左辺を、有限次元加群、あるいは正規化した加法的な階数で比べられるだろうか。**この方針には反例がある。** 圧縮後の係数の積の一部は、元の大きい行列の情報を全く失わない。そこから小さい自由加群を経由する大きい自由加群の恒等写像が出る。その計算を、行間に定数記号がある場合まで示す。短い語に限った (1448) の議論ではどの制限が効くかにも関係する。
+
+§235 の $`q,N=nq,X_0=I_N,X_i`$ に戻る。$`n\ge K\ge2`$。まず $`q`$ も行列も固定する。$`F=\bar k`$ である。系 438 の $`\omega`$ について、一行分の定数用の $`n`$ 個の引数を $`E_0=(e_{h,0})_{h=1}^n`$ とする。$`S,T`$ を $`[n]`$ の $`t`$ 元部分集合とし、
+```math
+       D_i^{(t)}[S,T]=\omega(E_0\text{ の } S\text{ の位置を順に }
+                       (e_{h,i})_{h\in T}\text{ で置換})              \tag{1450}
+```
+と書く。集合の順序は昇順。行列の辺は $`b_t=\binom nt`$。$`D_0^{(t)}=I_{b_t}`$ である。
+
+**定理 442。** [部分証明・特殊ケース確認済み]（紙上）(1425) から §238 のように作る代数では全ての $`a\ge1,\ i_1,\ldots,i_a\in[g],\ 0\le t\le n`$ に対して
+```math
+ \operatorname{tr}\!\left(D_{i_1}^{(t)}\cdots D_{i_a}^{(t)}\right)
+   = \left(\operatorname{tr}
+        \big(\Lambda^{qt}(X_{i_1}\cdots X_{i_a})\big)\right)^{1/q}
+      \,1_B .                                                        \tag{1451}
+```
+左はこの**順序で**積を取った後の対角和。一般の非可換環上の対角和に巡回性を仮定しない。右の根は体の中の一意の根である。
+
+さらに、各行の追加色の行列を一つずつ動かし、その値も含めた記号を許す代数 $`B_*`$ を使える。$`X`$ をその値、(1450) と同様の行列を $`D_X^{(t)}`$ と書く。元の色については元の記号と同一視できる。$`X`$ は指定した有限拡大体 $`k'`$ で全ての $`N`$ 次行列を動く。このとき
+```math
+    D_X^{(t)}D_Y^{(t)}=D_{XY}^{(t)},\qquad D_{I_N}^{(t)}=I_{b_t}.     \tag{1452}
+```
+従って $`M_t=\binom{N}{qt}`$ とすれば $`M_{M_t}(F)\to M_{b_t}(B_*)`$ という単位と対角和を保つ代数準同型がある。像について「対角和を保つ」は $`c\mapsto c1_{B_*}`$ で読む。
+
+以下では、固定した行列で (1440) に $`\lambda`$ の代わりに $`\sigma=\operatorname{rk}P(X)/N`$ を入れられる。系 438 の値そのものにしたければ、$`\sigma n`$ が $`\lambda n`$ の次の整数未満となる $`q,X`$ を一度選ぶ。これは §235.3 から可能で、(1440) の追加分は整数だから、全ての $`h`$ に同じ選択でよい。$`X`$ の全成分を含む一つの有限拡大体で全ての $`D`$ を扱えることが重要になる。
+
+### 240.2　一成分のせん断を係数行列に移す
+
+定理 437 の区間の中で自由な $`a`$ 行を使う。区間の外は任意とする。固定行は定数用の一色だけ残す。区間の自由行では必要な色だけ残し、(1427) で余分を消す。ここから $`Y`$ は残した変数行列全体を表す。スカラー行の添字を $`r`$ とし、列 $`c`$ は番号 $`h(c)`$ の組にある。行列 $`Q_r:F^N\to F^{DN}`$ を取り、
+```math
+     G_Q(Y)=\pm\det\left[\,\sum_r Y_{r,c}Q_r p_{h(c)}\,\right]_c,
+     \qquad f_Q=\mathscr C_Y(h_{E,L}^{q-1} G_Q)                       \tag{1453}
+```
+とする。$`E`$ は現在の行数、$`L=nD`$。符号は (1425) のまま。もとは $`r=(b,i)`$ で $`Q_r=e_b\otimes X_i`$。区間の自由行からの $`Q_r`$ だけを動かしてよく、その像をこの $`a`$ 行の $`aN`$ 次元部分に限る。$`f_Q`$ はなお各列一次で $`h`$ の各組の中で交代である。§235.2 の列の証明は $`Q_r`$ が同じ組の中で共通であることしか使わない。
+
+$`S(u)`$ は、区間の自由行のうち二つのスカラー行で、間には固定行しかないものを使い、一方に他方の $`u`$ 倍を加える行列とする。$`Q S`$ は $`Q_r`$ を横に並べたものに右から $`S\otimes I_N`$ を掛ける記号である。 $`\Pi_u`$ は $`u`$ の指数が $`q`$ の倍数の項だけ残し、指数は割らない。次の移動が成り立つ。
+```math
+                  f_Q(S(u)Y)^q=\Pi_u\, f_{Q S(u)}(Y)^q .             \tag{1454}
+```
+
+**証明。** $`\mathcal L_Y(H)=(\mathscr C_Y H)^q`$ は係数について線形であり、残した項の各指数から $`q-1`$ を引く。(1421) から
+```math
+    f_{Q S(u)}(S(-u)Y)^q
+         =\mathcal L_Y\left(h_{E,L}(S(-u)Y)^{q-1}G_Q(Y)\right).      \tag{1455}
+```
+間に行がなければ右辺の $`u`$ 次数は $`q-1`$ 以下である。加える側がなく受け手だけを含む窓は一つだからである。
+
+間に固定行が $`j`$ 本ある場合、受け手へその $`j`$ 行の独立な倍を加える。$`G_Q`$ では固定行 $`b`$ からの追加を $`I+v Q_r\operatorname{pr}_b`$ で実行できる。$`v`$ は倍数、$`r`$ は受け手、$`\operatorname{pr}_b`$ は $`b`$ 番目の $`N`$ 行への射影。$`\operatorname{pr}_b Q_r=0`$ だからこの行列式は一である。$`h`$ で受け手だけを含む窓は $`j+1`$ 個であり、両側を含むものには間の固定行もあるので全ての追加を消せる。従って $`u`$ と追加分の合計次数は $`(j+1)(q-1)`$ 以下である。固定行の成分をいったん係数体に入れて受け手の変数を先に抽出する。(1423) と同じく、この $`j`$ 方向を座標に直せば少なくとも $`j(q-1)`$ を差し引ける。固定行の行階数は $`j`$ であり、座標を直す係数に $`u`$ はない。残りの変数で抽出しても $`u`$ の次数は増えない。これで (1455) の右辺はやはり $`u`$ 次数 $`<q`$ である。
+
+$`\Pi_u`$ を掛けると右辺は定数項となる。左辺で $`S(-u)Y`$ を入れるときは変数が全て $`q`$ 乗なので、$`\Pi_u`$ と交換できる。最後に $`Y`$ に $`S(u)Y`$ を入れ、(1454) となる。
+
+### 240.3　隣の定数用の行を越える
+
+二つの隣接するスカラー行を $`C,V`$ と書き、$`h=h_{E,L}`$ と略す。$`P`$ はここだけ任意の多項式とし、$`\mathcal F(P)=\mathscr C_Y(h^{q-1}P)`$。間に固定行すらないとき (1454) の証明は $`G_Q`$ の形を使わず
+```math
+       \big(\mathcal F(P)\circ S(u)\big)^q
+                        =\Pi_u \big(\mathcal F(P\circ S(u))\big)^q     \tag{1456}
+```
+を与える。$`P`$ が $`C,V`$ に関してそれぞれ $`N,qt`$ 次の斉次で、$`V\leftarrow V+u C`$ に不変なら $`f=\mathcal F(P)`$ も同じせん断に不変であり、次数は $`n,t`$ になる。$`w`$ を $`C,V`$ の単なる入替えとすると
+```math
+                     \mathcal F(P\circ w)=f\circ w .                  \tag{1457}
+```
+実際、
+```math
+   P(C+uV,V)=P(C+uV,-u^{-1}C)
+       =(-1)^{qt}u^{N-qt}P(V+u^{-1}C,C).
+```
+第一の等号は二番目の引数から第一の $`u^{-1}`$ 倍を引いたもの。$`f`$ でも同様に $`n,t`$ で成立する。逆向きのせん断について (1456) の $`u^{N-qt}`$ の係数を比較すればよい。この指数が $`q`$ の倍数なので $`\Pi_u`$ で残り、$`(-1)^{qt}`$ も両辺で一致する。
+
+### 240.4　二行で積を作る
+
+選んだ二行を番号一、二とし、間の固定行を省いてスカラー行を $`C_1,U,C_2,V`$ の順とする。$`C_1,C_2`$ が定数用、$`U,V`$ がそれぞれ $`X,Y'`$ の行である。変数行列全体 $`Y`$ と区別して二つ目の行列を $`Y'`$ とした。$`G_Q`$ のその部分は
+```math
+          C_1\otimes I+U\otimes X,\qquad C_2\otimes I+V\otimes Y' .
+```
+ここでは各列での $`p_h`$ を省いた。$`U\leftarrow U+s C_2`$ としてから $`U=0`$ を入れた $`f_Q`$ で次の値を読む。
+
+- 第一行には $`C_1`$ の $`E_0`$ のうち $`S`$ の位置を $`V`$ の $`T`$ に替えた $`n`$ 引数を与える。
+- 第二行は $`C_2`$ の $`E_0`$。間の行は定数用、区間外は任意とする。
+
+この $`s^t`$ の係数は、行順の積の記号で書けば
+```math
+      (-1)^t\sum_{|R|=t}
+              D_X^{(t)}[S,R] D_{Y'}^{(t)}[R,T] .                      \tag{1458}
+```
+第二行の $`R`$ の位置を $`U`$ に替えた後、第一行から来た $`V`$ とこの $`U`$ を順に $`t`$ 組入れ替えれば、(1450) の二記号の並びになる。係数を掛ける順序は変わらない。ここではまだ任意の前後の引数を含む $`\Omega`$ の値の線形結合を意味する。各 $`h`$ の個数が合わないときは、その項は零である。
+
+(1454) では、今の係数の $`q`$ 乗は、先に $`G_Q`$ で $`U\leftarrow U+s C_2`$ とした側の抽出後の $`q`$ 乗の $`s^{qt}`$ 係数となる。出力で $`U`$ の次数を零としたから (1427) でこの行を除ける。行列式の第一行の組から第二行の組の $`s X`$ 倍を引くと
+```math
+          C_1\otimes I-s V\otimes XY',\qquad C_2\otimes I+V\otimes Y' .
+```
+$`C_2`$ は出力で次数 $`n`$。従って $`G_Q`$ では $`N`$ 次を要する。今は第二の組にしか現れないので、その組の $`V\otimes Y'`$ は使えない。$`V`$ の次数も $`G_Q`$ では $`qt`$ を要するから $`(-s)^{qt}`$ をくくれる。 残るのは
+```math
+                     C_1\otimes I+V\otimes XY',\qquad C_2\otimes I
+```
+を使った行列式のうち $`V`$ 次数 $`qt`$ の部分である。
+
+ここでスカラー行の順はまだ $`C_1`$、間の固定行、$`C_2,V`$ である。$`V\leftarrow V+u C_2`$ でこの行列式は不変である。第二の組に $`u XY'`$ を掛けて足せばよい。$`V,u`$ の合計次数で分ければ、$`V`$ 次数を指定した部分でも同じである。従って (1457) が使え、$`V`$ を隣の $`C_2`$ の前に移せる。間の固定行の手前へも同じ議論で一つずつ移せる。結果は第一行に $`C_1,V`$ を使う (1450) の $`D_{XY'}^{(t)}[S,T]`$ で、第二行は定数記号になった。符号 $`(-1)^{qt}`$ は (1458) の符号の $`q`$ 乗と一致する。これで積の式が出た。
+
+### 240.5　一行での単位と対角和
+
+一行の二色を $`C,U`$ とする。$`C\otimes I`$ だけを使った行列式において $`C\leftarrow C+vU`$ とする。抽出後の $`U`$ 次数 $`t`$ の分の $`q`$ 乗では、行列式の $`U`$ 次数は $`qt`$ で $`v`$ の次数も同じだから、(1456) の $`\Pi_v`$ で残る。 $`f`$ 側でのせん断は、定数の外積で $`S`$ の位置に $`T`$ の座標を入れるだけであり、$`S=T`$ のとき一、ほかは零。従って $`D_{I_N}^{(t)}=I_{b_t}`$ である。
+
+次に $`C\otimes I+U\otimes X`$ から始め、$`U\leftarrow U+v C`$ として $`U`$ を零にする。$`f`$ 側では定数用の $`n`$ 個の引数を入れたとき、$`v^t`$ 係数が対角和になる。行列式の側では (1427) で $`U`$ を除けば $`\det(I_N+v X)`$ をそのままくくれる。(1454) で $`v^{qt}`$ を比べると
+```math
+       \operatorname{tr}D_X^{(t)}
+                   =\big(\operatorname{tr}\Lambda^{qt}X\big)^{1/q}
+                       \,1_{B_*}.                                     \tag{1459}
+```
+行列式の指定係数が主小行列式の和だからである。(1452) と合わせて (1451) を得る。
+
+**同じ代数で読むことの確認。** 各物理行に、元の $`K`$ 色での記号を使うか、定数用と一つの $`X\in M_N(k')`$ だけの記号を使うかを付ける。後者でも一行の領域は $`K`$ 色でよく、値を入れない色の行列は零にできる。実際の記号が使わない色は (1427) によって消せるので、定数記号は共通であり、元の一色だけを使う場合の (1450) と対応する追加記号とも一致する。
+
+どの選択でも、物理行 $`b`$ の行列の像はその $`b`$ 番目の $`N`$ 成分にある。(1453) から作る交代形式は各物理行で次数 $`n`$ であり、選択した記号の列に対して値が決まる。付加する記号も有限個なので、§233.3 の Ramsey の議論を増やした文字集合にそのまま使える。前後に任意の記号を置いて成立した上の関係は、間の空きに定数記号を入れても有効であり、同じ普遍代数 $`B_*`$ の中の等式になる。元の文字だけの関係には定理 437 を使える。実際、試す区間の外に行ごとに異なる行列を置いても、その証明では区間内の行だけを足し、階数を試す行も区間内だけである。これで元の文字の生成する部分代数を取り、必要ならその単純商へ行っても (1451) を保てる。追加記号の全てがその部分代数に入る必要はない。
+
+**線形性。** $`D_X^{(t)}`$ の各記号を使う値の $`q`$ 乗では、$`G_Q`$ の一つの物理行の組 $`C\otimes I+U\otimes X`$ で $`U`$ をちょうど $`qt`$ 回使う。従って $`X`$ の $`qt`$ 次小行列式に関して線形である。この組を $`[\,I\ X\,]`$ と $`C,U`$ から作った縦長行列の積に書き、行列式をこの組で展開すればよい。右側の列ごとの $`p_h`$ は縦長行列に含める。
+
+従って $`(\Lambda^{qt}X)^{[1/q]}`$（各成分の根）についての線形関係を全て $`D_X^{(t)}`$ で保つ。実際、関係式の各係数を $`q`$ 乗して上の計算を使い、根を取る。拡大体 $`F`$ の係数でも、$`k'`$ 上の線形関係から出る。これらの行列は全ての行列単位を含む。入力側の一つの $`qt`$ 個の座標だけを出力側の指定した座標に順に移し、ほかで零とすればよい。従って
+```math
+  \Theta_t:M_{M_t}(F)\longrightarrow M_{b_t}(B_*),\qquad
+          (\Lambda^{qt}X)^{[1/q]}\longmapsto D_X^{(t)}                 \tag{1460}
+```
+を線形に定義できる。乗法性は (1452) を二重線形に延ばせばよく、単位と対角和についても既に確認した。源が単純で $`1\ne0`$ だから単射である。付録 A.140 では (1454) と (1457) を使わず、最初の長方形の積と行列式から係数を計算する。
+
+### 240.6　強階数条件を置くことへの反例
+
+**系 443。** [反証済み no-go] 系 438 の作り方で、正規化した Sylvester 階数を持つ代数へいつでも移せるという強化は偽である。固定した $`K=4`$、固定した $`n\ge4`$ で、$`q`$ によらない (1439) の下でも、いくらでも大きい倍率で強階数条件を破る例がある。
+
+ここで固定するのは圧縮前の $`X`$ まで含めた構成である。$`P`$ は零でよい。$`1\le t<n`$ を固定し $`X_1,X_2`$ を全巡回置換と初めの二点の互換、$`X_3`$ を最初の $`qt`$ 座標への射影とする。これらの外冪の積に符号を掛けると全ての行列単位が現れる。射影の外冪が一座標への射影で、左右の置換によりどの二つの添字にも動かせるからである。長さは $`L_0=4N^3+1`$ 以下にできる。隣接交換を巡回の共役で書き、$`N^2`$ 回以内の隣接交換で各置換を作れる。
+
+対応する $`D_{i}^{(t)}`$ の積に同じ符号を掛けて $`R_{uv}\in M_{b_t}(B)`$ と書く。(1451) から
+```math
+                 \operatorname{tr}(R_{uv}R_{rs})
+                                      =\delta_{vr}\delta_{us}1_B .
+```
+従って $`U_{uv,ij}=(R_{uv})_{ij}`$、$`W_{ij,rs}=(R_{sr})_{ji}`$ とすると
+```math
+        U W=I_{M_t^2},\qquad \operatorname{cols}U=b_t^2,\qquad
+             b_t^2\dim_F V^{a+L_0}\ \ge\ M_t^2\dim_F V^a
+                                  \quad(a\ge0).                       \tag{1461}
+```
+最後は $`W`$ を左から掛ける単射の定義域を制限したもの。$`M_t>b_t`$ は、$`[n]`$ の $`t`$ 元部分集合から対応する $`t`$ 組を丸ごと取る単射のほかに、一組の一部だけを使う $`qt`$ 元部分集合があるため。$`q`$ とともに比は非有界である。正規化した階数があるなら $`M_t^2\le b_t^2`$ でなければならず、非零の有限次元単位的表現も同様に不可能。追加色のない部分代数の単純商でもこのままである。逆に全ての追加色が使えるなら、(1460) の行列単位自体が一記号なので、その文字集合の線形包で (1461) の $`L_0`$ を一にできる。
+
+**(92) への含意の限界。** 反例の $`P`$ 自体は直ちに解ける。他の $`X`$ の選び方も、圧縮の等式の一部だけを要求する構成も排除していない。特に固定色数での $`L_0`$ は (1448) の $`l-1`$ より長くてよい。ある元の高次係数の左倍で一を書けるかどうかは、単位行列の分解 (1461) だけからは分からない。これが、代数全体への階数を経ずに有限個の積から一行を取り出す必要のある理由である。
+
 <a name="n35-return"></a>
 
 ## 結び 1　前ノートの四条件と、どの量化が残ったか
@@ -30842,4 +30993,168 @@ for p in primes():
 3 2 [(1, 1, 5), (1, 2, 14), (2, 3, 29), (2, 3, 30)]
 3 3 [(1, 1, 10), (1, 2, 46), (2, 3, 164), (3, 4, 199)]
 3 4 [(1, 1, 17), (1, 2, 117), (2, 3, 689), (3, 4, 1126)]
+```
+
+### A.140　元の窓の積と行列式から、閉じた積と開いた積を別々に検査する
+
+§240 用。各変数の冪を三十二進の一桁で持ち、欲しい指数を超えた単項式は捨てる。$`G`$ は使用列集合を持って行ごとに展開し、全行・全列を含む (1420) の積との係数を合わせる。ここでは $`q=p`$ で根の操作は恒等。初めの三行が (1451) で、$`G`$ の単項式数、$`t=0,1,2`$ それぞれの値を出す。物理行が三つのときは間を定数にして端の二つだけで $`t=1`$ とした値も出す。比較先は元の行列を掛けたものの主小行列式の和である。
+
+後の二行は (1452) を対角和を取らずに $`t=1`$ で検査する。出力の対の左が二つの中間添字それぞれの値、右が積の行列を入れ直した値である。三行では後ろにも番号を入れ、非対角の値が単に組ごとの個数の不一致で消えないようにする。
+
+```python
+def test_forward_trace():
+    from collections import defaultdict
+    from itertools import combinations, permutations, product
+    from random import Random
+
+    def sg(w):
+        return (-1)**sum(u>v for u,v in combinations(w,2))
+
+    def multiply(A,B,p,cap,guard):
+        C=defaultdict(int)
+        for a,u in A.items():
+            for b,v in B.items():
+                if (cap+guard-a-b)&guard==guard: C[a+b]+=u*v
+        return {a:v%p for a,v in C.items() if v%p}
+
+    def windows(E,L,q,p,site,cap,guard):
+        H={0:1}
+        for s in sorted(range(1-E,L),key=lambda t:-abs(t)):
+            rows=[i for i in range(E) if 0<=i+s<L]
+            D={sum(site(i,j) for i,j in zip(rows,w)):sg(w)
+               for w in permutations([i+s for i in rows])}
+            for r in range(q-1):
+                H=multiply(H,D,p,cap,guard)
+        return H
+
+    # Each arc is (column, variable, coefficient) for one row.
+    def det_polynomial(arcs,p):
+        D={0:{0:1}}
+        for row in arcs:
+            C=defaultdict(lambda:defaultdict(int))
+            for mask,A in D.items():
+                for j,u,v in row:
+                    if not mask&(1<<j):
+                        w=(-1)**((mask>>(j+1)).bit_count()) * v
+                        B=C[mask|(1<<j)]
+                        for a,b in A.items():
+                            B[a+u]+=b*w
+            D={i:{a:b%p for a,b in A.items() if b%p}
+               for i,A in C.items()}
+        return next(iter(D.values()))
+
+    def reference(X,r,p):
+        N=len(X[0])
+        Z=[[int(i==j) for j in range(N)] for i in range(N)]
+        for Y in X:
+            Z=[[sum(a*b for a,b in zip(A,B))%p for B in zip(*Y)] for A in Z]
+        return sum(sg(w)*prod(Z[i][j] for i,j in zip(u,w))
+                   for u in combinations(range(N),r) for w in permutations(u))%p
+
+    def prod(xs):
+        z=1
+        for x in xs: z*=x
+        return z
+
+    def check(p,q,n,D,seed):
+        N=n*q
+        E,L=2*D,n*D
+        base=32
+        def site(i,j): return base**(i*L+j)
+        R=Random(seed)
+        X=[[[R.randrange(p) if R.random()<.52 else 0 for _ in range(N)]
+            for _ in range(N)] for _ in range(D)]
+        arcs=[]
+        for a in range(D):
+            for i in range(N):
+                row=[(q*((i//q)*D+c)+i%q,site(2*a,(i//q)*D+c),1) for c in range(D)]
+                row.extend((q*(h*D+c)+j,site(2*a+1,h*D+c),X[a][i][q*h+j])
+                    for h in range(n) for c in range(D) for j in range(q)
+                    if X[a][i][q*h+j])
+                arcs.append(row)
+        G=det_polynomial(arcs,p)
+        residue=(q-1)*sum(site(i,j) for i in range(E) for j in range(L))
+        guard=(base//2)*sum(site(i,j) for i in range(E) for j in range(L))
+        def coeff(z):
+            H=windows(E,L,q,p,site,residue+q*z,guard)
+            return sum(b*G.get(residue+q*z-a,0) for a,b in H.items())%p
+        unit=coeff(sum(site(2*r,h*D+r) for r in range(D) for h in range(n)))
+        assert unit
+        def trial(I,t):
+            total=0
+            for B in product(combinations(range(n),t),repeat=len(I)):
+                used={(r,h):2*I[j-1]+1 for j,r in enumerate(I) for h in B[j]}
+                z=sum(site(used.get((r,h),2*r),h*D+r)
+                      for r in range(D) for h in range(n))
+                total+=coeff(z)
+            got=total*pow(unit,-1,p)*(-1)**((len(I)-1)*t)%p
+            want=reference([X[j] for j in I],q*t,p)
+            assert got==want,(p,q,n,D,t,got,want,X)
+            return got
+        out=[trial(range(D),t) for t in range(n+1)]
+        if D==3: out.append(trial((0,2),1))
+        return len(G),out
+
+    if __name__=='__main__':
+        for p,q,n,D,seed in [(2,2,2,2,160),(3,3,2,2,18),(2,2,2,3,31)]:
+            print((p,q,n,D,seed),check(p,q,n,D,seed),flush=True)
+
+
+    def opencheck(p,q,D,seed):
+        n=2
+        N,L=2*q,2*D
+        R=Random(seed)
+        X=[[[R.randrange(p) if R.random()<.52 else 0 for _ in range(N)]
+            for _ in range(N)] for _ in range(D)]
+        def site(i,j): return 32**(i*L+j)
+        grid=sum(site(i,j) for i in range(L) for j in range(L))
+        def reader(A):
+            arcs=[]
+            for a,Y in enumerate(A):
+                for i in range(N):
+                    row=[(q*((i//q)*D+c)+i%q,site(2*a,(i//q)*D+c),1) for c in range(D)]
+                    row.extend((q*(h*D+c)+j,site(2*a+1,h*D+c),Y[i][q*h+j])
+                        for h in range(n) for c in range(D) for j in range(q)
+                        if Y[i][q*h+j])
+                    arcs.append(row)
+            G=det_polynomial(arcs,p)
+            def evalslots(labels):
+                cols=[]
+                z=0
+                for a,f in enumerate(labels):
+                    for i in range(n):
+                        c=f.get(i,i)
+                        z+=site(2*a+(i in f),D*c+cols.count(c))
+                        cols.append(c)
+                if any(cols.count(i)!=D for i in range(n)):
+                    return 0
+                target=(q-1)*grid+q*z
+                H=windows(L,L,q,p,site,target,16*grid)
+                return sg(cols)*sum(b*G.get(target-a,0) for a,b in H.items())%p
+            e=evalslots([{}]*D)
+            return lambda *labels:evalslots(labels)*pow(e,-1,p)%p
+        Y=[[sum(a*b for a,b in zip(A,B))%p for B in zip(*X[1])] for A in X[0]]
+        F=reader(X)
+        G=reader([Y,[[0]*N for _ in range(N)]]+X[2:])
+        out=[]
+        for s,t in product(range(n),repeat=2):
+            tail=[{t:s}] if D==3 else []
+            u=[F({s:r},{r:t},*tail) for r in range(n)]
+            v=G({s:t},{},*tail)
+            assert sum(u)%p==v,(s,t,u,v)
+            out.append((u,v))
+        return out
+
+    for p,q,D,seed in [(2,2,3,31),(3,3,2,0)]:
+        print((p,q,D,seed),opencheck(p,q,D,seed),flush=True)
+
+test_forward_trace()
+```
+
+```text
+(2, 2, 2, 2, 160) (504, [1, 1, 1])
+(3, 3, 2, 2, 18) (10888, [1, 2, 2])
+(2, 2, 2, 3, 31) (42624, [1, 1, 0, 1])
+(2, 2, 3, 31) [([1, 0], 1), ([0, 1], 1), ([0, 0], 0), ([0, 1], 1)]
+(3, 3, 2, 0) [([2, 1], 0), ([0, 0], 0), ([0, 0], 0), ([0, 0], 0)]
 ```
