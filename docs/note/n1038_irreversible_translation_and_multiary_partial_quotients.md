@@ -44,6 +44,8 @@
 
 **局所で比較が消える範囲が二つなら、どの次元でも8で足りる。** [部分証明・特殊ケース確認済み] [§61.69](#n38-suspension) の開被覆を使うと、同じ一つの入力で可視群の条件だけにより最小値が8、16、32に分かれる。位相的な指数とはどちらの方向にも一方の値から他方の上限を出せない。[§61.64](#n38-local-rank) では、三巡回を固定する場合の最小値を、辺と三角形に一ビットずつ付けて作る四元体上の行列の最大階数を最小にする問題に移した。
 
+**三軸の中で直線を一本だけ検査する。** [部分証明・特殊ケース確認済み] [§61.74](#n38-eight) では三元巡回群を固定し、八・九次元での最悪費用を512と求めた。比較類の四乗を係数変更で消すには、三軸のアフィン変換群だけなら八を法として足りる。一本の直線での検査と揃えると16まで要る。差を生む七次の類は (303dt) の四元群で見え、その全ての巡回部分群では消える。
+
 **交差を検査するだけで延びるかは、可視群のどこを見れば分かるか。** [部分証明・特殊ケース確認済み]
 [§53.33 の判定](#n38-sylow-tree) では、有限群 $`H`$ の Sylow $`p`$-部分群 $`P`$ を一つ固定する。交差 $`P\cap hPh^{-1}`$ が包含で一列に並ぶことが、全ての有限 $`p`$ 群核と全ての指定について交差検査が十分となるための必要十分条件になる。
 
@@ -23715,6 +23717,1062 @@ for h0 in [(0,0,1,1),(0,1,1,2,2),(0,1,2,0,1,2)]:
 
 初めの二行は核と再同定群の位数、指定を保つ延長の個数、対合で固定される延長の個数、標準からもう一つの固定点への再同定、両方の交換の成否である。後の三行は頂点の番号の列、座標の組数、階数の最大である。三つの部分を使う後二例でも (303dg) は階数四を取る。これはこの公式で実際に出る値であり、他の辺の値や細分まで許した最小値の下界には使っていない。
 
+<a name="n38-eight"></a>
+
+### 61.74　三巡回を固定したときの八、九次元の最小費用
+
+**三軸は四乗を消すのに、なぜ二乗を使った方法が止まるのか。** [部分証明・特殊ケース確認済み] §61.67 の単体集合 $`\mathcal P_3`$ と二次類 $`e`$ を使う。$`k=\mathbb F_2`$ から $`\mathbb Z/2^b`$ へ1を $`2^{b-1}`$ に写す係数変更を $`i_b`$ と書く。以下、有限群の自由分解を用いる有限計算を含む紙上の導出で
+```math
+ \boxed{\qquad
+  i_3(e^4)\ne0,\qquad i_4(e^4)=0
+        \quad\text{on }|\mathcal P_3| .
+ \qquad} \tag{303dh}
+```
+を得た。いったん零になればそれより大きい $`b`$ でも零である。ここでの積は、**先に二元係数で四乗し、その後、係数を移す**。例えば $`i_2(e^4)=0`$ なら $`e^4`$ は第一平方の像になるが、この方法では届かない。(303cx) では三次の類を延ばす方針が壊れた。今度は次数を八まで上げ、係数も16まで上げる必要がある。
+
+**局所と全体の違い。** 三軸の非退化な空間のアフィン等長変換群だけに制限すると、零にできる最小の $`b`$ は3である。二軸以下への制限も個別に解ける。同じ三軸の中の真部分空間で検査結果の一致を課すと、3での解がなくなる。これは自由分解の取り方には依存しない。数値を与える部分と、どの空間での計算が要るかを分けて以下で示す。
+
+**費用への変換。** 任意の有限複体 $`X`$ と $`u\in H^2(X;k)`$ について
+```math
+      \exists\,z\in H_8(X;\mathbb Z),\quad
+           \langle u^4,z\bmod 2\rangle=1
+      \quad\Longrightarrow\quad
+          \rho(X,u)\ge4 .
+ \tag{303di}
+```
+実際、三軸で足りれば (303cq) から $`|\mathcal P_3|`$ に写り、(303dh) の二つ目から $`i_4(u^4)=0`$ になる。しかし整数のサイクル上での値は16を法として8である。$`u`$ 自身が整数係数で書けることも、$`X`$ の次元の上限も要らない。
+
+特に $`X=\mathbb{CP}^4`$ の二次の生成元では四乗が基本類で1を取る。(303a) の上界は共通の三巡回群と恒等射で作れたので、(303cr) を合わせて
+```math
+ \boxed{\quad \rho(\mathbb{CP}^4,u)=4,\qquad
+  \mu_\infty^{(3)}(\mathbb{CP}^4,u)=2^9=512 .\quad}
+ \tag{303dj}
+```
+同じ制限で次元の上限だけ8または9に決めた最悪費用も512となる。三巡回群を同型で運ぶだけにしても、この例は単連結なので同じである。**可視群を自由に替える (302) の最小費用はこれでは決まらない。**
+
+### 61.75　空間の検査を部分空間の旗に移す
+
+[部分証明・特殊ケース確認済み] $`E_i=\mathbb F_4^i`$ を非退化な Hermite 空間、$`U_i`$ を線形等長群とする。$`B E_i`$ は加法群のバー構成である。その $`n`$ 単体は $`n`$ 個の差であり、部分和を頂点とする形式の行列を (303cs) で取れる。$`D_i=\bigcup_{W<E_i} B W`$ には真の四元部分空間を全て使う。
+
+**階数を一つ増やす。** $`B E_i/U_i`$ のうち $`D_i/U_i`$ だけを、行列を取る写像で $`\mathcal P_{i-1}`$ に貼れば $`\mathcal P_i`$ になる。階数 $`i`$ ちょうどなら、差が空間を張り、同じ行列を与える表示の間にただ一つの等長変換がある。低い階数なら差は真部分空間に入る。全ての行列が得られることは、根基で割ってからの直交座標による。
+
+以下、$`G`$ で作用を割る際のホモトピー商を $`(-)_{hG}`$ と書く。各段の貼り合わせには
+```math
+ \mathcal P_{i-1}\ \longleftarrow\
+        (D_i)_{hU_i}\ \longrightarrow\ (B E_i)_{hU_i}
+ \tag{303dk}
+```
+の二重写像円柱を用いてよい。ここからは実現記号を省く。実際、右向きは部分複体の包含で、相対的に残した各単体では作用が自由である。各軌道の上で取り替えた部分は可縮な $`EU_i`$ を掛けたものになる。従って通常の商への射は相対ホモロジーの同型を与える。低い部分に同じ空間を使えば全体でも同型になる。ここでは係数変更を含むコホモロジーの同型だけで足りる。
+
+**最後の段だけ作用を小さくする。** $`i=3`$ で $`U_3`$ の代わりに Sylow 2-部分群 $`S`$ を使う。このとき (303dk) の二重写像円柱から元の空間への写像は、二冪係数のコホモロジーで単射となる引き戻しを与える。実際、低い部分との相対群は二つのホモトピー商の対の群で、奇数枚の被覆の移送で戻せる。絶対類の引き戻しが零なら、まず低い部分でも零だから相対類を取れる。その引き戻しは低い部分からの接続写像の像になる。同じ低い部分の類から元の相対群でも接続像を引くと、相対単射性で差は零である。逆向きの検出も含めてこれで十分である。ここでは相対群での単射性と接続写像の自然性をともに使った。
+
+**重なりの次数を二で止める。** 全ての空間で零の差だけの部分を先に除いた相対鎖を取る。$`D_i`$ は、零でない真部分空間 $`W`$ ごとの $`B W`$ を包含に沿ってつないでよい。非零の単体を含む部分空間の半順序には、その差が張る最小の空間がある。従ってその神経は可縮である。各単体でこの拡大した鎖を取れば相対鎖の同値になり、群でホモトピー商を取っても同値である。具体的には、最初の空間 $`A`$ のバー構成を、$`A`$ から始まる部分空間の鎖の単体と組にする。ホモトピー商では鎖の軌道ごとにその安定化群を使う。
+
+$`K_1=U_1,\ K_2=U_2,\ K_3=S`$ とする。ここだけ $`K_i`$ は線形等長群の部分群である。$`F`$ を $`E_i`$ 内の非零の真部分空間の狭義の旗とし、$`A`$ を最初の空間とする。空の旗では $`A=E_i`$ とする。$`L_F`$ を $`K_i`$ での旗の安定化群とすると
+```math
+    H_F=A\rtimes L_F,\qquad
+    \big((B A)_{hL_F},(*)_{hL_F}\big)
+           \simeq (B H_F,B L_F).
+ \tag{303dl}
+```
+バー構成で各差をそれまでの線形変換の積で動かすと半直積の公式になる。旗の長さ $`p`$ を横の次数とする。$`p=0,1,2`$ について上の三段の合計で **3、10、15** 軌道であり、それより長い旗はない。旗の中に次元零を入れないのは、(303dl) の右辺を相対的に使うからである。
+
+### 61.76　同じ線へ至る二通りの射
+
+[部分証明・特殊ケース確認済み] 旗は軌道から一つずつ選ぶ。$`(B H_F,B L_F)`$ の縦の鎖を横に $`p`$ だけずらして足す。まず通常のバー構成で説明する。
+
+- **横の次数一。** $`W<E_i`$ から、大きい側へは包含、低い側へは $`W/\operatorname{rad}W\simeq E_j`$ への射影を使う。線形部分も商に誘導する。大きい側に正号、低い側に負号を付ける。$`j=0`$ のときは全て単位元に送る。相対鎖では零であり、後の計算では行き先を $`E_1`$ の群にしておく。
+- **横の次数二。** $`A<B<E_3`$ から、$`B`$ の辺へ正号、$`A`$ の辺へ負号で写す。最初は包含、次は必要な代表への線形等長変換を使う。$`B`$ が非退化なら $`B\simeq E_2`$ によって $`A`$ の像が決める辺へ正号でも写す。$`B`$ が退化していれば、$`E_1`$ で $`A`$ の像は全体か零で、第三の辺はない。
+
+これは (303dk) の二重写像円柱で、低い方へ戻す写像を明示したものである。実際、一つの部分空間上では根基で割っても全ての行列が同じである。$`B`$ が非退化ならその中の直線の貼り合わせは二軸の同じ貼り合わせに送れる。退化した平面では、像が全体になる包含を低い方で恒等の辺に潰し、像が零になる場合は零の差の部分に送る。後者では安定化群から $`U_1=C_3`$ への射も自明である。
+
+**二つの合成の差。** 旗に選ぶ座標を勝手に同一視してはいけない。二次の旗から同じ頂点への正と負の合成を $`f_+, f_-`$ とする。両者は頂点の線形等長変換 $`t`$ に対して
+```math
+       f_+(g)t=t f_-(g)
+ \tag{303dm}
+```
+となる。三軸の頂点では $`A`$ を軌道代表に戻す写像の逆、二軸では $`B`$ 上の座標における直線を代表に戻す写像を取る。一軸では非零の直線上の二つの座標の差、零の場合は恒等を取る。
+
+そのため、二次の旗から各頂点への鎖ホモトピーを一つ加える。実際、旗を全部使ってから軌道代表へ移るとき、ある旗から別の表示へ移す群の元は、作用の groupoid の射を与える。代表の安定化群の圏からこの groupoid への包含は各軌道で同値である。包含と面の写像を比較する自然同型はちょうどこの座標の変更である。辺を貼るときは両端の写像を取り、三角形を貼るときは各頂点に至る二経路の間にこの自然同型のプリズムを挟む。こうして全ての表示を使った鎖への比較ができる。横の次数で分けた各相対商では安定化群の同値なので、全体でも同値である。三次の旗はないので、三つの経路のホモトピーを比較する項は生じない。
+
+**鎖の符号。** 左自由分解で縦の微分を $`d`$、符号を除いた面の鎖写像を $`F`$ とする。面は与えられた準同型に関して線形とする。二次の旗から頂点への補正 $`H`$ は $`f_+`$ に関して線形で
+```math
+       dH+Hd=t F_--F_+ ,
+ \qquad
+       \partial=(-1)^p d+\sum_{\rm faces}\pm F+\sum_{\rm vertices} H .
+ \tag{303dn}
+```
+$`F_\pm`$ は各経路の鎖写像の合成である。バー構成では $`[g_1|\cdots|g_v]`$ の切れ目 $`a=0,\ldots,v`$ に $`t`$ を挿入し、前を $`f_+`$、後ろを $`f_-`$ で送って $`(-1)^a`$ を掛けて足す。これが (303dm) のプリズムで、例えば零次では $`[t]`$ になる。各群で自明係数とのテンソル積を取ると $`t`$ による左からの乗法が消え、(303dn) から $`\partial^2=0`$ となる。
+
+**零の差の扱い。** 計算では (303dl) の左辺の空間全体に当たる $`B H_F`$ の鎖を使う。各旗で線形部分への射影とその切断がある。全ての面はこれらと可換で、プリズムに入れる $`t`$ も線形部分にある。従って $`B L_F`$ の鎖と、必要な相対鎖の直和に分かれる。後で使う正次数の類は $`B L_F`$ 上でコチェインとして零である。よってその消滅の可否を直和の上で判定してよい。計算に現れる鎖群の次元は、この直和因子を含む。
+
+### 61.77　四乗を小さな分解で識別する方法
+
+[部分証明・特殊ケース確認済み] **バー構成での積。** $`H_F`$ の元を $`g=(x,s),\ h=(y,t')`$ とし、Hermite 形式の第一係数を $`\beta`$ とする。使う二コサイクルは
+```math
+                  b(g,h)=\beta(x,s y)
+\tag{303do}
+```
+である。部分和の点で取った (303cs) とは引数の順が逆だが、差は $`g\mapsto\beta(x,x)`$ の微分である。各表示から行列への写像は線形等長変換と根基の商で変わらない。横の正次数では、貼り合わせに使う辺とプリズムを行列の空間で潰せる。挿入した線形変換の差も零である。従って元の四乗は、横の次数零で (303do) の四乗を使い、他は零とするコチェインで表される。
+
+二元係数でバー記号の最後の二因子を (303do) で評価して取り除く作用を $`C`$ とする。二コサイクルの等式で微分と可換する。面で保存されるほか、(303dn) のプリズムとも可換である。末尾二因子に $`t`$ を含めば零、それ以外では両者を $`f_-`$ で送っても値が変わらない。従って横の次数零、縦の次数零で増大写像を取る $`\varepsilon`$ に対し、$`\varepsilon C^4`$ が求めるコチェインである。
+
+**一般の自由分解への変更。** 旗ごとに $`P_0`$ を群環一つとする自由分解を用いる。整数を16で割った係数とその剰余を使う。$`F_0(1)=1`$ として $`dF=Fd`$ を次数順に解き、次に (303dn) を解く。バー構成との比較ができる理由は、各旗で恒等を持ち上げる分解の比較を取り、面での差を鎖ホモトピーで、二経路での差をもう一度鎖ホモトピーで埋められることによる。次にその低い次数まで書き、四乗を取り違えないようにする。
+
+$`P_1`$ の基底 $`v`$ について $`dv=\sum_g a_g g`$ として、二元係数で
+```math
+                \lambda(hv)=\sum_g a_g b(h,g)
+ \tag{303dp}
+```
+とし、加法的に延ばす。次の表の各欄に対し、**基底一つごと**に示した値に $`P_0`$ の基底を掛けて取る。横に $`j`$ 段下がる $`C_j`$ は縦の次数を $`2-j`$ 下げる。各成分は該当する準同型、二段なら $`f_+`$ に関して線形に延ばす。
+
+| 横の移動 | 最初の入力の縦の次数 | $`P_0`$ に出す係数 |
+|---|---|---|
+| 同じ旗の $`C_0`$ | 2 | $`\lambda(dv)`$ |
+| 一つの面の $`C_1`$ | 1 | $`\lambda(Fv)`$ |
+| 一つの頂点の $`C_2`$ | 0 | $`\lambda(Hv)`$ |
+
+ここで表の $`v`$ はその入力の次数での基底とし、$`\lambda`$ は到着した分解のものとする。以後は $`C=C_0+C_1+C_2`$ に対する $`\partial C=C\partial`$ を、同じ旗、各面、各頂点の順に縦の次数の小さい方から解く。二経路を足すたび、負の経路には (303dn) と同じ $`t`$ を左から掛けてから足す。自明係数を取る前はここに $`t`$ が要る。
+
+**表の確認。** 新しい分解からバー分解への比較を $`J`$ とする。同じ旗で零次は恒等、一次の基底で $`Jv=\sum a_g[g]`$ と取る。増大が零の $`dv`$ を持ち上げる式である。バーの一次鎖上で $`h[g]\mapsto b(h,g)`$ を使うと、$`J`$ の後では (303dp) になり、二次鎖の微分の後では (303do) の評価になる。後者は $`h[g|g']`$ の微分に二コサイクル等式を用いれば分かる。
+
+比較 $`J`$ にも一段下がり縦に一つ上がる成分、二段下がり縦に二つ上がる成分を加えて $`\partial J=J\partial`$ とする。一段の成分は零次の入力では零に取れる。実際、面の写像は零次の基底を保つ。二経路は先と同じく $`t`$ で揃える。各成分で式を解く際、既に解いた式から次の右辺は縦のサイクルで、零次なら増大が零になる。これは式をもう一度微分して (303dn) を代入すればよい。入力の各基底で縦に逆像を取れる。比較は横の各相対商で分解の比較になり、全体で同値となる。
+
+最後にバー上の作用を $`C^B`$ として $`C^B J-JC`$ の鎖ホモトピーを同じ順序で作る。その成分のうち出力が縦の零次になるものは零に取る。すると次の段で要るのは、差の増大が零になることだけである。その三つの条件は次のようになる。
+
+1. 同じ旗では、比較の二次成分の微分を一次鎖上で評価して $`\lambda(dv)`$ となる。
+2. 一段では、比較の一段の成分を一次の入力で使い、その微分を評価する。$`J F`$ から $`\lambda(Fv)`$ を得て、バーの面を $`Jv`$ に施す項は左係数が単位元なので零である。
+3. 二段では、比較の二段の成分を零次の入力で使う。一段の成分はこの入力で零であり、$`J H`$ から $`\lambda(Hv)`$ を得る。バー側の補正 $`[t]`$ の値は零である。
+
+表はちょうどこの三つの差を消す。以後の正次数への持ち上げは縦の完全性による。これで四回作用させても同じ類を読むことが分かる。分解を短く切るのはこの計算が八次までしか使わないからであり、短く切った最後での完全性は使わない。
+
+### 61.78　非退化な直線一つの検査でも違いが出る
+
+[部分証明・特殊ケース確認済み] **具体的な群。** $`E_1,E_2`$ では標準の内積を使う。二次元の長さ一のベクトルは各軸上にしかないので、$`U_2`$ は各軸の三乗根による乗法と軸の交換で位数18である。$`E_3`$ の座標を $`(x,y,z)`$ とし、形式を $`x\bar z'+y\bar y'+z\bar x'`$、$`\bar a=a^2`$ とする。次の八つの線形変換が $`S`$ をなす。
+```math
+      (x,y,z)\longmapsto
+       (x, y+a x, z+\bar a y+b x),\qquad b+\bar b=a\bar a .
+ \tag{303dq}
+```
+合成では $`(a,b)(c,d)=(a+c,b+d+\bar a c)`$ であり、形式を保つ。標準座標で長さ一のベクトルを数えると一箇所または三箇所が非零だから $`9+27=36`$ 本ある。一つを選べば直交補で $`U_2`$ が残るので $`|U_3|=36\cdot18=648`$ となり、$`S`$ の指数は81である。
+
+違いの出る小さな比較として、$`G=E_3\rtimes S`$ と非退化な直線 $`A=\{(0,y,0)\}`$ を取る。$`S`$ の中で $`A`$ を保つのは $`a=0`$ の二元だけで、$`A`$ を各点で固定する。従ってこの旗の群は $`H_A=A\times C_2`$ であり、
+```math
+    B(E_1\rtimes U_1)\ \longleftarrow\ B(A\times C_2)\
+       \longrightarrow\ B(E_3\rtimes S)
+ \tag{303dr}
+```
+の左の射では $`C_2`$ を忘れる。二重写像円柱に指定した類の四乗を移したとき、以下が得られた。
+
+| 使う部分 | $`i_1`$ | $`i_2`$ | $`i_3`$ | $`i_4`$ |
+|---|---|---|---|---|
+| $`B G`$ | 非零 | 非零 | 零 | 零 |
+| 三つの頂点を個別に検査 | 非零 | 非零 | 全て零 | 全て零 |
+| (303dr) | 非零 | 非零 | 非零 | 零 |
+| 全ての辺と旗 | 非零 | 非零 | 非零 | 零 |
+
+**阻む量を取り出す。** 両端で $`i_3(b^4)`$ の原始コチェイン、すなわち微分がこの値になる七次のコチェインをそれぞれ取る。中央への制限の差はコサイクルであり、その類を
+```math
+ H^7(A\times C_2;\mathbb Z/8)
+ \big/
+ \left(\operatorname{res} H^7(G;\mathbb Z/8)
+       +\operatorname{pr}^* H^7(E_1\rtimes U_1;\mathbb Z/8)\right)
+ \tag{303ds}
+```
+に移すと取り方に依存しない。左の矢印の合成で引き戻すものを $`\operatorname{pr}^*`$ と書いた。この剰余類が零なら原始コチェインをコサイクルで変えて中央では微分の差だけにでき、円柱上の原始コチェインができる。逆も (303dn) の一段の式から従う。これは Mayer–Vietoris の既知の仕組みである。ここで得たのは、位数512の群と真部分空間の組でこの値が**実際に非零**であり、係数を16に移すと、この差だけでなく全ての旗で同時に解けるという計算である。中央の位数八の群は初等可換で、その正次数の整数ホモロジーは Künneth の分裂により二倍で零である。この小さな重なりが係数の必要な大きさを二倍にする。
+
+**差が既に見える四元群。** [部分証明・特殊ケース確認済み] (303ds) のどの成分が効いていたかを、さらに小さい群で読む。$`A`$ の平行移動 $`(0,1,0)`$ と (303dq) の $`(a,b)=(0,1)`$ を $`r,s`$ とし、$`D=\langle r,s\rangle=C_2^2`$ とする。二つの一次類を順に $`X,Y`$ とする。$`G`$ 上で $`i_3(b^4)`$ の原始コチェイン $`T`$ を**どれに選んでも**、その二を法とする類は $`D`$ 上で
+```math
+  \left.[T\bmod 2]\right|_D
+       =X Y(X+Y)(c_0Y^4+c_1X^2Y^2+c_2X^4),
+       \qquad c_j\in k,\qquad c_0+c_1+c_2=1
+ \tag{303dt}
+```
+となる。しかもこの四通りは全て出る。右辺は非零であるのに、**全ての巡回部分群に制限すると零**である。
+
+三つの一次式の因子は紙上で分かる。$`T`$ は四を法とするとコサイクルなので、左辺は第一平方で零になる。$`k[X,Y]`$ の七次でこの核を取ると、$`Y^7,X^7`$ の係数は零、$`X`$ の指数が $`(1,2),(3,4),(5,6)`$ の各対では係数が等しい。これは (303dt) で最後の係数和を課す前の全体である。**和が強制されること**は次節末行の計算である。
+
+他方、一軸の側から来た $`T`$ の類を $`D`$ に制限すると、必ず $`\langle r\rangle`$ を経由する。一次類一つの多項式環で七次に第一平方の核はないから零である。よって中央の群を $`D`$ に替えても (303ds) は非零である。これは (303dr) での不能性の別の確認であり、七次のコチェインを全部書き出さず、どの三係数の和が違うかを教える。ここでは指定した二コサイクル (303do) が二つの射で同じものに移ることを使った。そのため制限の差の二を法とする値に追加の補正はない。
+
+### 61.79　合同式の再現と独立検算
+
+[部分証明・特殊ケース確認済み] **計算方法。** §61.77 に従い、各群の自由分解の鎖写像を作ってから自明係数に移す。縦の自由分解は次の方法で作れる。
+
+1. 二元係数で増大の核から始める。直前の核を群環上で生成する元を選び、各々の左移動を全て列挙して二元係数で消去する。選び方には自由がある。像の次元が直前の核の次元に一致することを確認し、新しい関係を次の核の基底にする。同時に像の基底の逆像を保持する。最大の群では九ビットの関数を各変数を一度まで使う単項式の基底に変え、一度に八行を消す。定数を含め、全変数を使うもの以外が増大の核の基底である。
+2. 16を法とする微分を作る。一次では増大を零にし、以後は微分を二回施したずれを、二、四、八の順にその倍数だけ直す。各回は前の微分での二元係数の逆像を使う。出来た複体は使う次数で完全である。サイクルを二を法として埋め、差を二で割ってまた二を法として埋めることを繰り返せばよい。最後の回まで、その商は少なくとも二を法とするとサイクルである。
+3. 面と二経路の式、さらに作用 $`C`$ を同じ逆像で解き、鎖写像の式を元の群環でも照合する。群環の積の大きなものは、加法群 $`A`$ の座標だけで Walsh 変換する。$`s`$ の後に掛ける成分の指標を $`s`$ で引き戻すことが半直積の積に対応する。二回の変換で $`|A|\le64`$ が掛かるので、16ビットで計算してから割っても16を法とする値は残る。
+4. 自明係数で $`\partial^2=0`$ と $`\partial C=C\partial`$ を再検査する。七次から八次へのコチェインの微分を $`M`$、$`\varepsilon C^4`$ の値を並べた列を $`v`$ とし、$`M x=2^{b-1}v\bmod 2^b`$ を消去する。可解なら得た $`x`$ を代入し、不能なら行操作を戻して $`zM=0,\ zv=1\bmod 2`$ を検査する。前者の零は $`2^b`$ を法とし、後者の1だけが二を法とする。従って消去の途中の階数だけに依存しない。
+
+**(303dt) を読むための別の分解。** $`D`$ では二つの位数二の群の周期分解をテンソル積にする。二元係数で次数 $`n`$ の基底を $`w_{n,i}`$（$`0\le i\le n`$）とし、
+```math
+    d w_{n,i}=(1+r)w_{n-1,i-1}+(1+s)w_{n-1,i}
+```
+とする。範囲外は零である。自明係数で微分は全て零になり、$`w_{7,i}`$ の双対は $`X^i Y^{7-i}`$ である。零次の基底から始め、右辺を $`G`$ の分解へ送り縦の逆像を取ると、制限を計算できる。$`r,s`$ はプログラムの $`G`$ で32、4に当たる。
+
+最後の検査では $`G`$ 上の合同式に、この制限用の八行を四倍して足し、右辺にも調べる係数列の四倍を加える。八を法とするので、これは原始コチェインの**二を法とする制限だけ**を指定する。制限空間の微分は零だから代表の変更の影響はない。四乗のコサイクルを二元係数で微分の分だけ替えても、その四倍に使う原始コチェインの補正は四の倍数である。従って (303dt) の検査を変えない。
+
+以下は Python 3 と GNU C++17 を使う再現用の一つの入力である。群と全ての座標の変更、最後の消去と代入は Python で行い、群環上の計算は文字列中の C++ を一時ディレクトリ内でコンパイルして行う。標準ライブラリと OpenMP を使う。最初の行は群の数と総次数0から8の鎖の基底数、以降は使った番号または個数、$`M`$ を16を法として消去したときの対角成分の二の指数0から3の個数、$`b=1,2,3,4`$ の順での可解性である。番号は零から数え、2が $`G`$、6が (303dr) の中央である。
+
+<details>
+<summary>28個の群、面と二経路の比較、八次の消去を再現する</summary>
+
+```python
+from itertools import product
+from functools import reduce
+from operator import xor
+def fm(a,b):return 0 if not a*b else 1+(a+b-2)%3
+def fs(x):return fm(x,x)
+def sc(a,v):return sum(fm(a,v>>(2*i)&3)<<(2*i) for i in range(3))
+def lin(*col):return tuple(reduce(xor,(sc(v>>(2*i)&3,x) for i,x in enumerate(col)),0) for v in range(4**len(col)))
+def herm(n,x,y):return reduce(xor,(fm(x>>(2*i)&3,fs(y>>(2*((2-i) if n==3 else i))&3)) for i in range(n)))
+def qmat(x):
+    a=x&3;b=(x>>2)+2*(a!=0)
+    return lin(1+(a<<2)+(b<<4),4+(fs(a)<<4),16)
+idmap=lambda n:tuple(range(4**n))
+K={1:[lin(i) for i in range(1,4)],2:[lin(a<<(2*t),b<<(2-2*t)) for t in range(2) for a,b in product(range(1,4),repeat=2)],3:[qmat(i) for i in range(8)]}
+def mul(k,l):return tuple(k[i] for i in l)
+def inv(k):return tuple(map(k.index,range(len(k))))
+def cg(k,l):return mul(k,mul(l,inv(k)))
+def mv(k,w):return tuple(sorted(k[x] for x in w))
+def flag(k,t):return tuple(mv(k,w) for w in t)
+class Chart:
+    def __init__(self,i,name,f):
+        self.i=i;self.name=name;self.f=f
+        self.h=len(f);self.W=f[0] if f else idmap(i)
+        self.K=tuple(k for k in K[i] if flag(k,f)==f)
+        self.el=[(x,k) for x in self.W for k in self.K]
+        self.idx={z:a for a,z in enumerate(self.el)}
+        self.out=[]
+        self.level=i if not f else None
+        if len(f)==1:
+            w=self.W
+            N=[x for x in w if herm(i,x,x)]
+            if not N:
+                self.level=0;self.pr={x:0 for x in w}
+            else:
+                a=N[0];b=next((x for x in N if not herm(i,a,x)),0)
+                self.level=2 if b else 1
+                self.pr={x:herm(i,x,a)^(herm(i,x,b)<<2) for x in w}
+            self.P=max(1,self.level)
+        charts.append(self)
+    def proj(self,x,k):
+        j=self.P
+        if self.level==0:return 0,idmap(1)
+        y={self.pr[v]:self.pr[k[v]] for v in self.W}
+        assert all(y[self.pr[v]]==self.pr[k[v]] for v in self.W)
+        return self.pr[x],tuple(y[v] for v in idmap(j))
+    def link(self,B,s,f):
+        p=[B.idx[f(x,k)] for x,k in self.el]
+        self.out.append((B,s,p))
+charts=[]
+vertices={i:Chart(i,'v'+str(i),()) for i in (1,2,3)}
+def sub(i):
+    lines={tuple(sorted(sc(a,x) for a in range(4))) for x in range(1,4**i)}
+    planes={tuple(y for y in idmap(i) if not herm(i,y,x)) for x in range(1,4**i)} if i==3 else set()
+    return sorted(lines),sorted(planes)
+def orbit(i,f):
+    for C in charts:
+        if C.i==i and len(C.f)==len(f):
+            for k in K[i]:
+                if flag(k,f)==C.f:return C,k
+    return None,None
+# The two-dimensional planes are formed only at the last stage.
+for n in (2,3):
+    lines,planes=sub(n)
+    for W in lines+planes:
+        if orbit(n,(W,))[0]: continue
+        C=Chart(n,'e'+str(n)+'_'+str(len(charts)),(W,))
+        C.link(vertices[n],1,lambda x,k:(x,k))
+        C.link(vertices[C.P],-1,C.proj)
+    for B in (Y.f[0] for Y in charts[:] if Y.i==3 and Y.h==1 and len(Y.W)==16):
+        F=orbit(3,(B,))[0]
+        for A in lines:
+            if not set(A)<=set(B) or orbit(3,(A,B))[0]: continue
+            L,l=orbit(3,(A,))
+            C=Chart(3,'f'+str(len(charts)),(A,B))
+            C.transport={3:inv(l)}
+            C.link(F,1,lambda x,k:(x,k))
+            C.link(L,-1,lambda x,k:(l[x],cg(l,k)))
+            if F.level==2:
+                Y,y=orbit(2,(tuple(sorted(F.pr[x] for x in A)),))
+                C.transport[2]=y
+                C.link(Y,1,lambda x,k:(y[F.pr[x]],cg(y,F.proj(x,k)[1])))
+assert [sum(x.h==h for x in charts) for h in range(3)]==[3,10,15]
+def corners(C):
+    paths={}
+    for j,(A,s,p) in enumerate(C.out):
+        for k,(B,t,q) in enumerate(A.out):
+            paths.setdefault(B,[]).append((s*t,[q[x] for x in p],j,k))
+    for B,m in paths.items():
+        assert len(m)==2
+        (s,p,i,j),(t,q,a,b)=sorted(m,reverse=True)
+        assert s==1 and t==-1
+        for h in B.K:
+            if B.i in C.transport and h!=C.transport[B.i]:continue
+            if all((h[x],cg(h,k))==B.el[y] for z,y in zip(q,p) for x,k in [B.el[z]]):
+                yield i,j,a,b,B.idx[0,h]
+                break
+        else:raise Exception(C,B)
+def output():
+    print(len(charts))
+    for C in charts:
+        X=C.el;n=C.i
+        assert all(C.W[i^j]==(x^y) for i,x in enumerate(C.W) for j,y in enumerate(C.W))
+        print(C.name,C.h,len(C.W),len(C.K))
+        I={k:i for i,k in enumerate(C.K)}
+        print(*(I[mul(k,l)] for k in C.K for l in C.K))
+        print(*(C.W.index(k[x]) for k in C.K for x in C.W))
+        print(*(herm(n,x,y)&1 for x in C.W for y in C.W))
+        print(len(C.out))
+        for A,s,p in C.out:
+            print(charts.index(A),s,*p)
+            assert all(not A.el[p[i]][0] for i in range(len(C.K)))
+        if C.h==2:
+            a=list(corners(C));print(len(a))
+            for p in a:print(*p)
+
+cpp=r'''
+#include <bits/stdc++.h>
+using namespace std;
+using mask=uint64_t;
+using V=vector<mask>;
+constexpr int L=9,G=1<<L,B=G/64;
+constexpr unsigned N=G-1;
+int t[G][G];
+using VV=vector<V>;
+inline void bit(V&v,int i){v[i>>6]^=1ULL<<(i&63);}
+inline int last(const V&v,int i){
+ while(i>=0&&v[i]==0)i--;
+ return i<0 ? -1:64*i+63-__builtin_clzll(v[i]);
+}
+inline int last(const V&v){return last(v,(int)v.size()-1);}
+inline void trim(V&v){while(v.size()&&v.back()==0)v.pop_back();}
+inline void add(mask* __restrict__ d,const mask* __restrict__ x,int n){for(int i=0;i<n;i++) d[i]^=x[i];}
+inline void add(V&d,const V&x){assert(x.size()<=d.size());add(d.data(),x.data(),x.size());}
+inline int wt(const V&v){int w=0; for(mask x:v)w+=__builtin_popcountll(x);return w;}
+inline void zeta(V&v){
+ for(mask &x:v) {
+    x^=(x>>1)&0x5555555555555555ULL;
+    x^=(x>>2)&0x3333333333333333ULL;
+    x^=(x>>4)&0x0f0f0f0f0f0f0f0fULL;
+    x^=(x>>8)&0x00ff00ff00ff00ffULL;
+    x^=(x>>16)&0x0000ffff0000ffffULL;
+    x^=x>>32;
+    x=__builtin_bswap64(x);
+    x=((x>>1)&0x5555555555555555ULL)|((x&0x5555555555555555ULL)<<1);
+    x=((x>>2)&0x3333333333333333ULL)|((x&0x3333333333333333ULL)<<2);
+    x=((x>>4)&0x0f0f0f0f0f0f0f0fULL)|((x&0x0f0f0f0f0f0f0f0fULL)<<4);
+ }
+ for(int k=1;k<B;k*=2)for(size_t i=0;i<v.size();i+=2*k)add(v.data()+i,v.data()+i+k,k);
+ for(size_t i=0;i<v.size();i+=B)reverse(v.begin()+i,v.begin()+i+B);
+}
+inline void unzeta(V&v){
+ for(mask&x:v){
+    x=__builtin_bswap64(x);
+    x=((x>>1)&0x5555555555555555ULL)|((x&0x5555555555555555ULL)<<1);
+    x=((x>>2)&0x3333333333333333ULL)|((x&0x3333333333333333ULL)<<2);
+    x=((x>>4)&0x0f0f0f0f0f0f0f0fULL)|((x&0x0f0f0f0f0f0f0f0fULL)<<4);
+    x^=(x>>1)&0x5555555555555555ULL;
+    x^=(x>>2)&0x3333333333333333ULL;
+    x^=(x>>4)&0x0f0f0f0f0f0f0f0fULL;
+    x^=(x>>8)&0x00ff00ff00ff00ffULL;
+    x^=(x>>16)&0x0000ffff0000ffffULL;
+    x^=x>>32;
+ }
+ for(size_t i=0;i<v.size();i+=B)reverse(v.begin()+i,v.begin()+i+B);
+ for(int k=1;k<B;k*=2)for(size_t i=0;i<v.size();i+=2*k)add(v.data()+i,v.data()+i+k,k);
+}
+inline vector<int> supp(const V&v){
+ vector<int> r; r.reserve(wt(v));
+ for(int i=0;i<(int)v.size();i++) for(mask m=v[i];m;m&=m-1) r.push_back(64*i+__builtin_ctzll(m));
+ return r;
+}
+inline void advance(vector<V>& cols,const V& d){
+ const int m=d.size();
+ for(int j=0;j<G;j++) cols[j].assign(m,0);
+ auto q=supp(d);
+ for(int j=0;j<G;j++){
+   for(int i:q) bit(cols[j],(i&~N)|t[j][i&N]);
+   zeta(cols[j]);
+ }
+ for(int k=1;k<G;k*=2)for(int j=0;j<G;j+=2*k)
+  for(int i=0;i<k;i++)add(cols[j+i+k],cols[j+i]);
+ reverse(cols.begin(),cols.end());
+}
+struct Pivot{
+ V v,w;
+};
+// The largest group uses the basis of square-free monomials on nine bits.
+// Entries in rows are pivots together with their expressions in the domain.
+struct Layer{
+ int r=0,s=0;
+ vector<Pivot> rows;
+ VV ker,d;
+ V solve(const V&rhs){
+   V x=rhs;zeta(x);
+   V y(B*s);
+   int b=last(x);
+   while(b>=0){
+     auto &p=rows[b];
+     assert(!p.v.empty());
+     add(x,p.v); add(y,p.w);
+     b=last(x,b/64);
+   }
+   unzeta(y);return y;
+ }
+ void generate(VV &b){
+   r=0;
+   for(auto&v:b)r=max(r,(int)v.size());
+   r=(r+B-1)/B;
+   if(!b.empty())r=max(r,1);
+   rows.assign(G*r,{});
+   VV cols(G);
+   vector<char> isp(G*r);
+   for(auto it=b.rbegin();it!=b.rend();++it){
+     V &x=*it;
+     int first=last(x);
+     if(isp[first]){V().swap(x);continue;}
+     V y(move(x));
+     y.resize(r*B);
+     unzeta(y);
+     d.push_back(move(y));
+     advance(cols,d.back());
+     s++;
+     VV aux(G,V(B*s));
+     for(int j=0;j<G;j++)bit(aux[j],(s-1)*G+j);
+     vector<int> pool(G);iota(pool.begin(),pool.end(),0);
+     vector<int> nxt; nxt.reserve(G);
+     int rbytes=8*B*r;
+     // Eight rows at once, with two tables of four bits each.
+     constexpr int HB=4;
+     Pivot tab[1<<HB];
+     for(int ii=rbytes-1;ii>=0&&!pool.empty();ii--){
+       int active=0,by[G];
+       int jj=ii*8;
+       for(int j:pool){
+          int x=(int)(cols[j][ii>>3]>>((ii&7)*8))&255;
+          if(x)active++;
+          by[j]=x;
+       }
+       if(!active)continue;
+       int tab8[256], hits[256]={};tab8[0]=0;
+       nxt.clear();
+       for(int j:pool){
+          int a=by[j];
+          if(a&&!hits[a]) {
+             int x=a,c=0;
+             while(x){
+               int h=31-__builtin_clz(x),p=jj+h;
+               if(!isp[p]){
+                 for(int k=c;k;k&=k-1){
+                   auto &v=rows[jj+__builtin_ctz(k)];
+                   add(cols[j],v.v);add(aux[j],v.w);
+                 }
+                 trim(cols[j]);trim(aux[j]);
+                 rows[p]={move(cols[j]),move(aux[j])};
+                 isp[p]=1; c|=1<<h;
+                 hits[a]=-1;tab8[a]=c;
+                 break;
+               }
+               c|=1<<h;
+               x^=(rows[p].v[ii>>3]>>((ii&7)*8))&255;
+             }
+             if(hits[a]<0){hits[a]=1; continue;}
+             hits[a]=1;tab8[a]=c;
+          }
+          nxt.push_back(j);
+          by[j]=tab8[a];
+       }
+       pool.swap(nxt);
+       for(int hh=0;hh<8;hh+=HB){
+         int cached=0;
+         for(int j:pool) {
+           int z=(by[j]>>hh)&((1<<HB)-1);
+           if(!z)continue;
+           Pivot *pp;
+           if(!(z&(z-1)))pp=&rows[jj+hh+__builtin_ctz(z)];
+           else {
+             pp=&tab[z];
+             if(!(cached>>z&1)){
+                int ml=0,mr=0;
+                for(int k=z;k;k&=k-1){
+                  auto&a=rows[jj+hh+__builtin_ctz(k)];
+                  ml=max(ml,(int)a.v.size());mr=max(mr,(int)a.w.size());
+                }
+                pp->v.assign(ml,0);pp->w.assign(mr,0);
+                for(int k=z;k;k&=k-1){
+                  auto&a=rows[jj+hh+__builtin_ctz(k)];
+                  add(pp->v,a.v);add(pp->w,a.w);
+                }
+                cached|=1<<z;
+             }
+           }
+           add(cols[j],pp->v);add(aux[j],pp->w);
+         }
+       }
+     }
+     for(int j:pool){
+       assert(last(cols[j])<0);
+       trim(aux[j]);ker.push_back(move(aux[j]));
+     }
+     assert(isp[first]);
+   }
+   assert((int)accumulate(isp.begin(),isp.end(),0)==(int)b.size());
+   b.clear();
+ }
+};
+using vec=vector<uint16_t>;
+using IM=vector<vector<int>>;
+using VI=vector<int>;
+using I=uint16_t;
+// Rows are free generators, entries are arrays in the group ring.
+struct MG{
+ int a=0,b=0,n=0;
+ vector<I> m;
+ MG(){}
+ MG(int a,int b,int n):a(a),b(b),n(n),m(a*b*n,0){}
+ inline I& operator()(int i,int j,int g){return m[(i*b+j)*n+g];}
+ inline I operator()(int i,int j,int g)const{return m[(i*b+j)*n+g];}
+ void sum(const MG&M,int f=1){
+   assert(a==M.a&&b==M.b&&n==M.n);
+   for(size_t i=0;i<m.size();i++)m[i]+=f*M.m[i];
+ }
+ void normalize(int d){for(I&x:m)x&=((1<<d)-1);}
+ bool zero(int d)const{for(I x:m)if(x&((1<<d)-1))return false;return true;}
+ V low(int i,int d=0)const{
+   V v((b*n+63)/64);
+   for(int j=0;j<b*n;j++)if((m[i*b*n+j]>>d)&1)bit(v,j);
+   return v;
+ }
+ IM aug()const{
+    IM y(a,VI(b));int k=0;
+    for(int i=0;i<a;i++)for(int j=0;j<b;j++)for(int g=0;g<n;g++)y[i][j]+=m[k++];
+    return y;
+ }
+};
+constexpr int topid=2;
+constexpr int modbits=4;
+// Build the other resolutions from kernels, removing redundant generators
+// modulo the augmentation ideal for groups of order a power of two.
+struct Small{
+ int s=0,r=0;
+ VV ker,d;
+ vector<Pivot> piv;
+ V solve(V w,int n)const{
+    V y((s*n+63)/64);
+    while(1){
+       int b=last(w);if(b<0)break;
+       auto&p=piv[b];assert(!p.v.empty());
+       add(w,p.v);add(y,p.w);
+    }
+    return y;
+ }
+ void generate(const VV&basis,const IM&tab,int dim,mt19937&rng, VV *selected=nullptr){
+    int n=tab.size(),K=basis.size();
+    r=dim;s=0;piv.resize(dim*n);
+    int rank=0;int off=K-1;bool twop=(n&(n-1))==0;
+    while(rank<K){
+       V x((dim*n+63)/64);
+       // random combinations for non-local algebras
+       if(selected){x=(*selected)[s];}
+       else if(!twop&&K-rank>1){
+          int h=max(3,2*(K/(K-rank)));
+          while(h--)add(x,basis[rng()%K]);
+       }
+       auto rem=[&](){
+          int j=last(x);
+          while(j>=0&&!piv[j].v.empty()){
+             add(x,piv[j].v);
+             j=last(x,j/64);
+          }
+       };
+       if(!selected)rem();
+       while(last(x)<0){
+          assert(off>=0);add(x,basis[off--]);rem();
+       }
+       s++;d.push_back(x);auto z=supp(x);
+       for(int g=0;g<n;g++){
+          V v(x.size()),w((s*n+63)/64);
+          bit(w,(s-1)*n+g);
+          for(int i:z)bit(v,i/n*n+tab[g][i%n]);
+          int j=last(v);
+          while(j>=0&&!piv[j].v.empty()){
+             auto &p=piv[j];
+             add(v,p.v);add(w,p.w);j=last(v,j/64);
+          }
+          trim(w);trim(v);
+          if(j<0)ker.push_back(move(w));
+          else{rank++;piv[j]={move(v),move(w)};}
+       }
+    }
+    assert(rank==K&&s*n==rank+(int)ker.size());
+    if(twop&&selected==nullptr){
+       VV h(s);
+       for(auto &x:ker){
+          V v((s+63)/64);
+          for(int i:supp(x))bit(v,i/n);
+          int j=last(v);
+          while(j>=0&&!h[j].empty()){
+             add(v,h[j]);j=last(v,j/64);
+          }
+          if(j>=0)h[j]=move(v);
+       }
+       VV subset;
+       for(int i=0;i<s;i++)if(h[i].empty())subset.push_back(d[i]);
+       if((int)subset.size()<s){
+          piv.clear();d.clear();ker.clear();
+          generate(basis,tab,dim,rng,&subset);
+          assert(s==(int)subset.size());
+       }
+    }
+ }
+};
+struct Edge{
+ int i,s;
+ VI f;
+ MG F[10],C[10];
+};
+struct Corner{
+ int p,q,r,s,t,j;
+ VI f;
+ MG H[10],C[10];
+};
+struct Chart{
+ int id,h,l,a,q,n;
+ string name;
+ vector<Edge> edge;
+ vector<Corner> corner;
+ IM tab,coc,Q,A,beta,va,qq;
+ VI d;
+ MG D[10],C[10];
+ Small S[10];
+ Layer big[10];
+ void init(istream&in,int index){
+    id=index;
+    in>>name>>h>>a>>q;n=a*q;l=8-h;
+    Q.assign(q,VI(q));A.assign(q,VI(a));beta.assign(a,VI(a));
+    for(auto&v:Q)for(auto&x:v)in>>x;
+    for(auto&v:A)for(auto&x:v)in>>x;
+    for(auto&v:beta)for(auto&x:v)in>>x;
+    tab.assign(n,VI(n));coc.assign(n,VI(n));
+    for(int g=0;g<n;g++)for(int x=0;x<n;x++){
+       tab[g][x]=((g/q)^A[g%q][x/q])*q+Q[g%q][x%q];
+       coc[g][x]=beta[g/q][A[g%q][x/q]];
+       if(id==topid)t[g][x]=tab[g][x];
+    }
+    va.assign(q,VI(a));qq.assign(q,VI(q));
+    for(int g=0;g<q;g++){
+       for(int x=0;x<q;x++)qq[g][Q[g][x]]=x;
+       for(int v=0;v<a;v++)for(int x=1;x<a;x*=2)if(__builtin_parity(A[g][x]&v))va[g][v]|=x;
+    }
+    int e;in>>e;
+    edge.resize(e);
+    for(Edge&x:edge){
+       in>>x.i>>x.s;x.f.resize(n);
+       for(int&k:x.f)in>>k;
+    }
+    if(h==2){
+       int c;in>>c;corner.resize(c);
+       for(auto&x:corner)in>>x.p>>x.q>>x.r>>x.s>>x.t;
+    }
+    d.assign(10,0);d[0]=1;
+ }
+ // Walsh transform along the elementary abelian normal subgroup.
+ // The final division by a loses at most six of the sixteen bits.
+ void wal(vec&data,int w)const{
+    assert((int)data.size()==a*w);
+    for(int h=1;h<a;h*=2)for(int i=0;i<a;i+=2*h){
+       I *l=data.data()+i*w;
+       for(int j=0;j<h*w;j++){
+         I u=l[j],v=l[j+h*w];
+         l[j]=u+v;l[j+h*w]=u-v;
+       }
+    }
+ }
+ vec tr(const MG&x)const{
+   assert(x.n==n);
+   vec out(x.m.size());
+   for(int i=0;i<x.a*x.b;i++)for(int v=0;v<a;v++)for(int p=0;p<q;p++)
+      out[(v*x.a*x.b+i)*q+p]=x.m[i*n+v*q+p];
+   wal(out,x.a*x.b*q);
+   return out;
+ }
+ MG mul(const MG&x,const MG&y)const{
+   assert(x.n==n&&y.n==n&&x.b==y.a);
+   int R=x.a,P=x.b,M=y.b;
+   MG z(R,M,n);
+   if((long long)R*M*P*n*n<1500000||n<8){
+      for(int i=0;i<R;i++)for(int j=0;j<P;j++)for(int g=0;g<n;g++)if(x(i,j,g))
+       for(int k=0;k<M;k++)for(int l=0;l<n;l++)z(i,k,tab[g][l])+=unsigned(x(i,j,g))*y(j,k,l);
+      return z;
+   }
+   vec X=tr(x),Y=tr(y);
+   vec Z(z.m.size());
+   #pragma omp parallel for num_threads(2) if(R*P*M>8000)
+   for(int v=0;v<a;v++){
+     vec mat(P*q*M*q);
+     for(int j=0;j<P;j++)for(int g=0;g<q;g++){
+        I* dst=mat.data()+(j*q+g)*M*q;
+        I* src=Y.data()+(va[g][v]*P+j)*M*q;
+        for(int k=0;k<M;k++)for(int p=0;p<q;p++)dst[k*q+p]=src[k*q+qq[g][p]];
+     }
+     for(int i0=0;i0<R;i0+=6)for(int j=0;j<P*q;j++)for(int i=i0;i<min(R,i0+6);i++){
+        I u=X[(v*R+i)*P*q+j];
+        if(!u)continue;
+        I * __restrict__ dst=Z.data()+(v*R+i)*M*q;
+        I * __restrict__ src=mat.data()+j*M*q;
+        for(int k=0;k<M*q;k++)dst[k]+=unsigned(u)*src[k];
+     }
+   }
+   wal(Z,R*M*q);
+   for(int i=0;i<R*M;i++)for(int v=0;v<a;v++)for(int p=0;p<q;p++){
+      int u=Z[(v*R*M+i)*q+p];assert((u&(a-1))==0);
+      z.m[i*n+v*q+p]=u/a;
+   }
+   return z;
+ }
+ MG push(const MG&x,const VI&f)const{
+    assert(x.n==(int)f.size());
+    MG y(x.a,x.b,n);
+    for(int i=0;i<x.a*x.b;i++)for(int g=0;g<x.n;g++)y.m[i*n+f[g]]+=x.m[i*x.n+g];
+    return y;
+ }
+ MG shift(const MG&x,int g)const{
+    if(g==0)return x;
+    MG y(x.a,x.b,n);assert(x.n==n);
+    for(int i=0;i<x.a*x.b;i++)for(int j=0;j<n;j++)y.m[i*n+tab[g][j]]=x.m[i*n+j];
+    return y;
+ }
+ void step(MG&z,const MG&r,int t0,int e) {
+    assert(z.b==d[t0]&&z.a==r.a&&r.b==d[t0-1]);
+    #pragma omp parallel for num_threads(2) if(id==topid&&t0>=5)
+    for(int i=0;i<z.a;i++){
+      V y=r.low(i,e);
+      V v=(id==topid?big[t0].solve(y):S[t0].solve(y,n));
+      for(int h:supp(v))z.m[i*z.b*n+h]|=1<<e;
+    }
+ }
+ // Lift a right inverse on cycles one bit at a time.
+ MG solve(const MG&r,int t0,int w){
+    MG z(r.a,d[t0],n);
+    step(z,r,t0,0);
+    for(int e=1;e<w;e++){
+       MG b=r;b.sum(mul(z,D[t0]),-1);assert(b.zero(e));
+       step(z,b,t0,e);
+    }
+    {MG b=r;b.sum(mul(z,D[t0]),-1);assert(b.zero(w));}
+    return z;
+ }
+ int lambda(const MG&x,int i)const{
+   assert(x.n==n&&x.b==d[1]);
+   int y=0;
+   for(int j=0;j<x.b;j++)for(int g=0;g<n;g++)if(x(i,j,g)&1)
+      for(int h=0;h<n;h++)y^=(D[1](j,0,h)&1)&coc[g][h];
+   return y;
+ }
+ void resolve(mt19937&rng){
+    d[0]=1;
+    if(id!=topid)for(int g=1;g<n;g++){
+        V v((n+63)/64);bit(v,g);bit(v,0);S[0].ker.push_back(v);
+    }
+    for(int j=1;j<=l;j++){
+       if(id==topid){
+          if(j==1)for(int i=0;i<G-1;i++){
+             V x(B);bit(x,i);big[0].ker.push_back(move(x));
+          }
+          big[j].generate(big[j-1].ker);
+          assert(big[j].r==d[j-1]);
+          d[j]=big[j].s;
+          if(j==l)VV().swap(big[j].ker);
+       }else {
+          auto &m=S[j];m.generate(S[j-1].ker,tab,d[j-1],rng);
+          VV().swap(S[j-1].ker);d[j]=m.s;
+       }
+       auto &M=D[j];M=MG(d[j],d[j-1],n);
+       auto &rows=(id==topid?big[j].d:S[j].d);
+       for(int k=0;k<d[j];k++)for(int h:supp(rows[k]))M.m[k*M.b*M.n+h]=1;
+       if(j==1){
+          for(int k=0;k<M.a;k++){int s=0;for(int h=0;h<n;h++)s+=M(k,0,h);assert(!(s%2));M(k,0,0)-=s;}
+       }else{
+          for(int e=1;e<modbits;e++){
+             auto R=mul(M,D[j-1]);assert(R.zero(e));step(M,R,j-1,e);
+          }
+          assert(mul(M,D[j-1]).zero(modbits));
+       }
+       M.normalize(modbits);
+       if(j==2){
+          C[j]=MG(d[2],1,n);
+          for(int k=0;k<M.a;k++)C[j](k,0,0)=lambda(M,k);
+       }
+       if(j>2)C[j]=solve(mul(M,C[j-1]),j-2,1);
+    }
+ }
+};
+vector<Chart> charts;
+void initall(){
+ int len;
+ auto &in=cin;in>>len;charts.resize(len);
+ for(int k=0;k<len;k++){
+    auto &X=charts[k];X.init(in,k);
+    for(auto &r:X.edge){
+        auto &Y=charts[r.i];
+        for(int g=0;g<X.n;g++)for(int h=0;h<X.n;h++){
+           assert(Y.tab[r.f[g]][r.f[h]]==r.f[X.tab[g][h]]);
+           assert(X.coc[g][h]==Y.coc[r.f[g]][r.f[h]]);
+        }
+    }
+    for(auto &c:X.corner){
+       auto &a=X.edge[c.p],&b=X.edge[c.r],&y=charts[a.i].edge[c.q],&z=charts[b.i].edge[c.s];
+       assert(y.i==z.i&&a.s*y.s==1&&b.s*z.s==-1);
+       auto&T=charts[y.i]; c.j=y.i;
+       for(int g=0;g<X.n;g++){
+          int l=y.f[a.f[g]],m=z.f[b.f[g]];
+          assert(T.tab[l][c.t]==T.tab[c.t][m]);c.f.push_back(l);
+       }
+    }
+ }
+}
+// Horizontal face maps F and the correction C to the degree two operation.
+void edgecalc(Chart &X,Edge &e){
+ auto&Y=charts[e.i];
+ e.F[0]=MG(1,1,Y.n);e.F[0](0,0,0)=1;
+ for(int k=1;k<=X.l;k++){
+    auto D=Y.push(X.D[k],e.f);
+    e.F[k]=Y.solve(Y.mul(D,e.F[k-1]),k,modbits);
+    if(k==1){
+       auto&z=e.C[1];z=MG(X.d[1],1,Y.n);
+       for(int j=0;j<z.a;j++)z(j,0,0)=Y.lambda(e.F[1],j);
+    }else{
+       auto rhs=Y.mul(D,e.C[k-1]);
+       rhs.sum(Y.mul(Y.push(X.C[k],e.f),e.F[k-2]));
+       rhs.sum(Y.mul(e.F[k],Y.C[k]));
+       e.C[k]=Y.solve(rhs,k-1,1);
+    }
+ }
+}
+// The two routes around a flag agree after conjugation by c.t.
+void cornercalc(Chart&X,Corner &c){
+ auto&Y=charts[c.j];
+ Edge &a=X.edge[c.p],&b=X.edge[c.r],&p=charts[a.i].edge[c.q],&m=charts[b.i].edge[c.s];
+ auto path=[&](const MG&u,const Edge&y,const MG&w){return Y.mul(Y.push(u,y.f),w);};
+ for(int k=0;k<=X.l;k++){
+    auto D=k?Y.push(X.D[k],c.f):MG();
+    auto rhs=Y.shift(path(b.F[k],m,m.F[k]),c.t);
+    rhs.sum(path(a.F[k],p,p.F[k]),-1);
+    if(k)rhs.sum(Y.mul(D,c.H[k-1]),-1);
+    c.H[k]=Y.solve(rhs,k+1,modbits);
+    if(k==0){
+       c.C[k]=MG(1,1,Y.n);
+       c.C[k](0,0,0)=Y.lambda(c.H[k],0);
+    }else{
+       auto z=Y.mul(D,c.C[k-1]);
+       if(k>=2)z.sum(Y.mul(Y.push(X.C[k],c.f),c.H[k-2]));
+       z.sum(Y.mul(c.H[k],Y.C[k+1]));
+       z.sum(path(a.F[k],p,p.C[k]));
+       z.sum(path(a.C[k],p,p.F[k-1]));
+       z.sum(Y.shift(path(b.F[k],m,m.C[k]),c.t));
+       z.sum(Y.shift(path(b.C[k],m,m.F[k-1]),c.t));
+       c.C[k]=Y.solve(z,k,1);
+    }
+ }
+}
+void writeall(){
+ auto &out=cout;
+ out<<charts.size()<<" "<<modbits<<endl;
+ auto block=[&](int a,int b,int c,int h,int s,const MG&M){
+    IM u=M.aug();
+    out<<a<<" "<<b<<" "<<c<<" "<<h<<" "<<s<<"\n";
+    for(auto&r:u){for(auto v:r)out<<(v&((1<<modbits)-1))<<" ";out<<"\n";}
+ };
+ for(auto &X:charts){
+    out<<X.name<<" "<<X.h;
+    for(int v:X.d){out<<" "<<v;}out<<"\n";
+ }
+ // Pull back to the subgroup generated by translation (0,1,0)
+ // and the element (a,b)=(0,1) in the linear Sylow subgroup.
+ Chart&T=charts[topid];
+ MG W(1,1,G);W(0,0,0)=1;
+ for(int k=1;k<=7;k++){
+    MG r(k+1,W.b,G);
+    for(int i=0;i<k;i++)for(int j=0;j<W.b;j++)for(int g=0;g<G;g++){
+       unsigned x=W(i,j,g);
+       r(i+1,j,g)+=x;r(i+1,j,t[32][g])+=x;
+       r(i,j,g)+=x;r(i,j,t[4][g])+=x;
+    }
+    W=T.solve(r,k,1);
+ }
+ for(auto &row:W.aug()){for(int x:row)out<<(x&1)<<" ";out<<"\n";}
+ for(auto &X:charts)for(int k=0;k<=X.l;k++){
+    if(k)block(X.id,k,X.id,1,X.h%2?-1:1,X.D[k]);
+    if(k>=2)block(X.id,k,X.id,2,1,X.C[k]);
+    for(auto&e:X.edge){
+      block(X.id,k,e.i,1,e.s,e.F[k]);
+      if(k>=1)block(X.id,k,e.i,2,1,e.C[k]);
+    }
+    for(auto&u:X.corner){
+      block(X.id,k,u.j,1,1,u.H[k]);block(X.id,k,u.j,2,1,u.C[k]);
+    }
+ }
+}
+int main(){
+ initall();
+ mt19937 rng(439);
+ for(auto&X:charts)X.resolve(rng);
+ for(auto&X:charts){
+    for(auto&e:X.edge)edgecalc(X,e);
+    for(auto&c:X.corner)cornercalc(X,c);
+ }
+ writeall();
+}
+'''
+def check(st):
+    def read():
+        return list(map(int,next(st).split()))
+    N,w=read()
+    h=[];r=[]
+    for i in range(N):
+        u=next(st).split()
+        h.append(int(u[1]));r.append(list(map(int,u[2:])))
+    o=[];n=[]
+    for t in range(9):
+        l=0;j=[]
+        for i in range(N):
+            j.append(l)
+            if h[i]<=t:l+=r[i][t-h[i]]
+        o.append(j)
+        n.append(l)
+    M={(t,a):[{} for i in range(n[t])] for a in (1,2) for t in range(a,9)}
+    restriction=[read() for _ in range(8)]
+    for l in st:
+        i,b,j,a,s=map(int,l.split())
+        t=b+h[i]
+        for x in range(r[i][b]):
+            R=M[t,a][o[t][i]+x]
+            u=read()
+            assert len(u)==r[j][t-a-h[j]]
+            for z,v in enumerate(u):
+                y=o[t-a][j]+z
+                if v:R[y]=R.get(y,0)+s*v
+    def mv(A,v):
+        return [sum(c*v[k] for k,c in row.items()) for row in A]
+    def sub(u,v,c,p):
+        for i,y in v.items():
+            z=(u.get(i,0)-c*y)%p
+            if z:u[i]=z
+            else:u.pop(i,None)
+    def zero(A,B,C,D,p):
+        for i,x in enumerate(A):
+            z={}
+            for j,y in x.items():sub(z,B[j],y,p)
+            if C:
+                for j,y in C[i].items():sub(z,D[j],-y,p)
+            assert not z
+    for t in range(2,9):
+        zero(M[t,1],M[t-1,1],None,None,1<<w)
+        if t>2:zero(M[t,1],M[t-1,2],M[t,2],M[t-2,1],2)
+    def test(idx,mod,target=None):
+        # A has one row for each generator in degree eight
+        L=[{o[t][i]+a for i in idx if t>=h[i] for a in range(r[i][t-h[i]])} for t in range(9)]
+        v=[1]*n[0]
+        for t in (2,4,6,8):v=[x%2 for x in mv(M[t,2],v)]
+        p=1<<mod
+        A=list(M[8,1])
+        I=sorted(L[8])
+        if target is not None:
+            for k,row in enumerate(restriction):
+                I.append(len(A))
+                A.append({o[7][2]+j:4*x for j,x in enumerate(row) if x})
+                v.append((target>>k)&1)
+        R={i:{j:x%p for j,x in A[i].items() if x%p} for i in I}
+        assert all(R[i].keys()<=L[7] for i in I)
+        y={i:v[i]*(p//2) for i in I}
+        ops=[];piv=[];ranks=[]
+        for s in range(mod):
+            old=len(piv)
+            for i in I:
+                if i not in R: continue
+                j=next((j for j,x in R[i].items() if (x>>s)&1),None)
+                if j is None:continue
+                z=R.pop(i);inv=pow(z[j]>>s,-1,p)
+                piv.append((i,j,s,inv,z))
+                for k,B in R.items():
+                    if j not in B:continue
+                    c=((B[j]>>s)*inv)%p
+                    ops.append((k,i,c))
+                    sub(B,z,c,p)
+                    y[k]=(y[k]-c*y[i])%p
+            ranks.append(len(piv)-old)
+        assert not any(R.values())
+        f=next((i for i in R if y[i]),None)
+        if f is None:
+            x=[0]*n[7]
+            for i,j,s,inv,z in reversed(piv):
+                a=y[i]-sum(x[k]*b for k,b in z.items())
+                assert not a%(1<<s)
+                x[j]=((a>>s)*inv)%p
+            g=mv(A,x)
+            assert all((g[i]-p//2*v[i])%p==0 for i in I)
+            return ranks,True
+        z=[0]*len(A);z[f]=1
+        for i,k,c in reversed(ops):z[k]=(z[k]-c*z[i])%p
+        q={}
+        for i in I:sub(q,A[i],z[i],p)
+        assert not q and sum(z[i]*v[i] for i in I)%2==1
+        return ranks,False
+    print('groups',N,'sizes',n)
+    for idx in ([2],range(3),[0,2,6],range(13),range(N)):
+        results=[test(idx,b) for b in range(1,min(w,4)+1)]
+        print(list(idx) if len(idx)<=3 else len(idx),results[-1][0],''.join(str(int(a)) for d,a in results))
+    good=[]
+    for i in range(8):
+        z=sum(6<<(2*j) for j in range(3) if i>>j&1)
+        if test([2],3,z)[1]:good.append(z)
+    print('restrictions',good)
+
+from contextlib import redirect_stdout
+from io import StringIO
+from pathlib import Path
+from subprocess import run
+from tempfile import TemporaryDirectory
+
+with TemporaryDirectory() as tmp:
+    exe=Path(tmp)/'calc'
+    run(['g++','-std=c++17','-O3','-march=native','-fopenmp',
+         '-x','c++','-','-o',str(exe)],input=cpp,text=True,check=True)
+    groups=StringIO()
+    with redirect_stdout(groups):
+        output()
+    z=run([str(exe)],input=groups.getvalue(),text=True,
+          capture_output=True,check=True)
+    check(iter(z.stdout.splitlines()))
+```
+
+```text
+groups 28 sizes [3, 20, 63, 123, 214, 333, 489, 703, 972]
+[2] [0, 81, 7, 1] 0011
+[0, 1, 2] [5, 87, 8, 1] 0011
+[0, 2, 6] [34, 67, 7, 1] 0001
+13 [150, 168, 6, 1] 0001
+28 [320, 91, 6, 1] 0001
+restrictions [6, 24, 96, 126]
+```
+
+</details>
+
+13は二次の旗を入れる前、28は全てを入れた後である。最後の行は $`X^iY^{7-i}`$ の係数を下から $`i`$ 番目のビットとして零から数えたものだから、$`6,24,96`$ は (303dt) の三つの項に対応し、126はそれらの和である。この行は全ての候補のうち合同式が解けたものだけを出している。従って三係数の和がちょうど1になる。可解性の列と (303dk) の単射性によって (303dh) が従う。
+
+**計算を変えての検査。** 同じ等式を、三軸の分解の基底、部分空間の軌道代表、商の座標、(303do) の引数の順を変えても試した。最後は対角の微分を足す変更である。計算した総次数七と八の鎖の次元が703、972から698、966になり、八次での四つの個数は $`(315,91,6,1)`$ になったが、可解性の四桁と (303dt) の四つの値は変わらなかった。加えて、上の行操作を戻す方法と、微分の像を各二冪ごとに割って得る二元空間への所属判定を照合した。いずれも同じ分解比較の論証を使う。独立な数学的証明が二つあるという意味ではない。
+
+**どこまで一般化できるか。** [開予想] $`m=2^j,\ j\ge1`$ とするとき、
+```math
+             \tfrac12 e^m=0
+              \quad\text{in } H^{2m}(|\mathcal P_{m-1}|;\mathbb Q/\mathbb Z)
+ \tag{303du}
+```
+か。$`\tfrac12`$ は二元係数からの係数変更である。$`m=2`$ は一軸で $`e^2`$ が第一平方の像であること、$`m=4`$ は (303dh) による。階数を一つ上げると (303a) と $`\mathbb{CP}^{m}`$ で非零になる。全ての $`j`$ で成立すれば、$`n\ge2`$ で $`n`$ 以下の最大の二冪を $`m`$ として、$`\rho(\mathbb{CP}^n,u)\ge m>n/2`$ である。射影部分空間へ制限すればよい。従って **三巡回を固定し、線形写像に条件を付けずに指数下界が得られる**。この場合 (303bm) は一般には重複度の二乗を払っていた。
+
+この問いへの反例は三軸の次の原始コチェインの検査を破るが、射影空間を実現できることまでは意味しない。逆に、(303du) が成立すれば (303cv) により大域的な向きを持つ奇数位数の可視群へも移せる。可視群を自由に動かす第一候補の全称命題へ移すにはまだ差がある。
+
 <a name="n38-fifteen"></a>
 
 ## 62　十五件を崩して残った問い
@@ -23798,13 +24856,13 @@ for h0 in [(0,0,1,1),(0,1,1,2,2),(0,1,2,0,1,2)]:
 1. **定式化。** [開予想] 絶対定数 $`c>0`$ があって、全ての整数 $`a\ge2`$ で $`\log_2 F_\infty(a)\ge ca`$ か。すなわち各 $`a`$ で次元が高々 $`a`$ の有限単体複体と二元係数の二次類を選び、どの回数の重心細分、どの §61.1 の実現にも $`\max_i |J_i|\ge2^{ca}`$ を強制できるか。最良の指数が (303a) の指数と漸近的に一致するかはより強い問いである。
 2. **本質。** 次元は鎖に沿って重ねる独立な段階の上限である。一種類の修復と一ビットの自己同型だけを見せても、比較の合成を保つにはどれだけ大きい詳細モデルが必要になるか。中間段階を好きなだけ増やしても消えない費用を問う。
 3. **既知との距離。** 第9・16・22章に実現の最小化を加えた。gerbe の分類は指定切断を運ぶ有限拡大の射を与えない。位相的な周期と指数の問題とは、測る量と許す非可逆射が違う。(303ac) は比較の類が整数に持ち上がる場合にも下界を与える。逆に [§61.71](#n38-suspension) で最小費用8のまま位相的な指数を無限に増やせる。
-4. **到達点。** [部分証明・特殊ケース確認済み] [§61.29](#n38-transfer) の (303ae) で $`\Omega(\sqrt a)\le\log_2F_\infty(a)\le2\lfloor a/2\rfloor+1`$。(303) で各次元の入力は一つになる。可視群の射を同型に限ると七次元まで上界が鋭い。全射を許すと五次元まで等号、[§61.31](#n38-six) で六次元は128から32に下がる。[§61.56](#n38-seven) の七次元の普遍入力では (303ca) が位数64以下を全て除き、全射でも128に戻る。[§61.43](#n38-projection) と §61.45 で中心の位置と線形写像の向きに注目し、(303bc),(303bd),(303bg) の各範囲で指数下界を得た。[§61.48](#n38-signed) の (303bn) では、奇数位数の可視群で $`m_{i,\rho}/d_\rho`$ の上限さえ固定すれば、中心も線形写像の向きも制限なしで同じ増加の次数となる。
+4. **到達点。** [部分証明・特殊ケース確認済み] [§61.29](#n38-transfer) の (303ae) で $`\Omega(\sqrt a)\le\log_2F_\infty(a)\le2\lfloor a/2\rfloor+1`$。(303) で各次元の入力は一つになる。可視群の射を同型に限ると七次元まで上界が鋭い。全射を許すと五次元まで等号、[§61.31](#n38-six) で六次元は128から32に下がる。[§61.56](#n38-seven) の七次元の普遍入力では (303ca) が位数64以下を全て除き、全射でも128に戻る。[§61.74](#n38-eight) で、三元巡回群を固定する場合には八・九次元も上界の512に達した。[§61.43](#n38-projection) と §61.45 で中心の位置と線形写像の向きに注目し、(303bc),(303bd),(303bg) の各範囲で指数下界を得た。[§61.48](#n38-signed) の (303bn) では、奇数位数の可視群で $`m_{i,\rho}/d_\rho`$ の上限さえ固定すれば、中心も線形写像の向きも制限なしで同じ増加の次数となる。
 5. **試した戦略。** 群の階数を読む (294) は像の大きさごとに異なる検査を要した。二重被覆の列と符号を保つ表現で (303z) に進んだが、演算の次数が指数的に増えた。比較をそろえた持ち上げを整数係数で全部足すと、冪の次数をそのまま下界に使えた。さらに比較の符号への重みを指標に移し、二つの向きを重複度の空間上の行列の跡で揃えた。七次元では逆に、整数への持ち上げがない入力で、二を法とする比較で消える重なりの二倍を四を法として追った。
 6. **反例探索。** [反証済み no-go] 複素射影空間で当初の多項式上界が破れた。逆に (303a) が常に最良という強い予想も、二つの軸の反転を一斉に許す (303ag) で破れた。§61.30 の全ての旗で自然な平均の分母の二の指数は二次に増える。しかも比較の類が零の例でそうなる。この平均のまま分母だけを改善する方針には限度がある。直交射影と符号の逆向きの輸送を用いると、条件付きでこの限度を越えられる。[§61.52](#n38-triangle) では退化を許す全ての対と平行移動で自然な混合二次式の重みを試した。負の重みも許してなお、三角行列への制限だけで (303bx) の分母が強制される。これは一般の実現費用への下界とは区別する。
 7. **肯定なら。** (300) と同じ増加の次数を、共有する面を変える自由の下でも得る。[§61.64](#n38-local-rank) の行列への翻訳を使い、最適な係数、可視群の変更の効果、修復の種類数と同時に大きくした (303ab) の拡張が問える。
 8. **否定なら。** ある次元列で $`\log_2 F_\infty(a)/a\to0`$ となり、(300) と比べて中間モデルによる圧縮の効果を切り出せる。全ての十分大きい次元での上界には、次元間を結ぶ別の構成が要る。
 9. **依存。** 第二問を解いても細分の停止時点は直ちに出ない。(303m) は有限圏の空間への写像に移すことで両問を結ぶ。第三問とは最小の自己同型を保つ点を共有し、第四問の結論を要さない。
-10. **最初の補題。** $`H=C_3`$ を全ての段で固定する。四元体での交換子の階数が三以下のとき、$`\mathbb{CP}^4`$ の生成元を任意の細分で排除できるか。(303cx) で二軸の三次の方法は破れた。次は、(303cu) で三次元の空間へ入る真アフィン部分空間の半順序を使い、$`\mathbb{CP}^3`$ から $`|\mathcal P_3|`$ へ二次の生成元を引き戻す全ての写像について、$`S^7\to\mathbb{CP}^3`$ との合成が非零かを調べる。
+10. **最初の補題。** $`H=C_3`$ に固定した当初の標的 $`\rho(\mathbb{CP}^4,u)\ge4`$ は (303dh) で得た。次は (303du) のうち $`m=8`$ とし、七軸のアフィン等長変換群の上だけで $`\tfrac12 e^8=0`$ かを調べる。三軸での (303dt) は、先にその群で零と分かっても、部分空間上の原始コチェインで係数の違いが現れることを示す。
 
 ### 63.2　第二候補　可視群を含む逆実現の決定可能性
 
@@ -24618,6 +25676,7 @@ print(128**2,rank(sum(H,[])),rank([a&b for a in R for b in R]))
 - **比較の類の大きさ。** §61 では Steenrod 平方の積公式、射影束公式、Illman の有限群の滑らかな作用の同変三角形分割、Nešetřil–Rödl の順序付き超グラフの Ramsey 定理、Kan の細分と延長、Whitehead『A certain exact sequence』、Dold–Thom の無限対称積定理と有限被覆の安定な移送を使う。Quillen の初等可換部分群による検出、Antieau–Williams らの位相的な周期と指数の問題は比較対象である。冪零性だけでなく、(293) から (294) へ固定条件を変更すること、(295) で非可逆射があっても群の問題に戻すこと、(301) の共有辺、(303a) の固定部分と §§61.13–14 の被覆の使い分けが導出の要所である。
 - **六次元の費用の差。** §§61.31–42 の既知の入力は上のほかに Dold『Homology of symmetric products and other functors of complexes』と対称積の連結性、Dold–Kan 対応、Serre の Eilenberg–Mac Lane 空間の二元係数コホモロジー、Serre スペクトル系列の推移定理と平方の公式（Araki–Vázquez）、Freudenthal の懸垂定理、安定な Postnikov 系、標準のカップ積の高次の面の公式である。第9章の核と第16章の比較を保ったまま一点の所だけ可視群を捨てる (303ai)、(303aj) の像を消す円柱、(303ao) で持ち上げを選ぶ方法、(303at) から (303ar) を経て (303bb) に戻る導出を本ノートで組み合わせた。
 
+- **三軸と四乗。** §§61.74–79 の既知の入力はホモトピー商、移送、Mayer–Vietoris、バー分解と自由分解の比較である。群コホモロジーの計算では Brown『Cohomology of Groups』の分解と積を参照できる。ここでは行列の空間を (303dk) で作り、制限と商を同時に比べ、(303dh) と (303dt) の値を有限計算で導いた。係数の変化を調べる (303du) は一般には未決である。
 - **中心と読取りの方向。** §§61.43–47 で既知の入力とするのは、交代形式の直交分解、奇数位数の群環の標数二での半単純性、有限体上の降下である。中心が保存される区間に直交射影を使う (303bc) と、双対の成分ごとに半分を選んでから前向きと逆向きの二種類の平均を合わせる (303bg) は、可視群の変更を許したまま指数下界が残る二つの異なる理由を与える。
 - **符号の重み。** §§61.48–55 では有限可換群の指標による逆変換、退化した対の根基、行列の跡を使う。線形系で $`D^jB`$ が生成する部分空間と $`AD^jB`$ を調べる手法は、Kalman の可制御性・可観測性と比較できる。ここでは (303bq) の平行移動と全ての面で重みが揃うこと、(303bt) への制限が強制する (303bv) とその指標の和の二による割り切れ方を調べた。
 - **七次元の費用。** §§61.56–63 の (303ce) は既知の普遍二次群・Pontryagin 平方と係数の完全列で得る。軸に平行移動の和で補正を入れる (303cj)、可換な段と非可換な段が接する所で二倍を取る前の整数類を得る (303cb)、そこから四を法とする持ち上げを貼る (303cc) がここで加えた議論である。
