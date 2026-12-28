@@ -63,6 +63,8 @@
 
 §19 の最大の商と唯一の保存切断を用い、全ての自己同型を許す。読み出しを具体的な状態の全射にしても、同型類の上では任意の写像が現れる。十七点の根拠は、[§53.68](#n38-local-matrix) の行列を閉路で検査し、失敗を起こす極小の群を §§53.77–80 で分類できることにある。奇素数では [§53.81](#n38-odd-width) と (243cz) で、失敗に $`p^3+1`$ 点以上、任意の読み出しに $`p^4+1`$ 点以上を要し、前者は $`p^4+1`$ 点で足りる。後者は [§53.89](#n38-odd-sections) で可解群なら $`p^5+1`$ 点、[§53.92](#n38-field-cycle) の体の自己同型を含む場合にも同じ点数で足りる。
 
+**一ビットずつ読む検査を、全ての入力差に効かせたい。** [部分証明・特殊ケース確認済み] §46.5 の最小の自己同型を保ち、読取り先の核を128元以下に限る。どの非零入力も検出される割合を一定以上にすると、[§63.3 の (306)](#n38-rare) で、どの読取り基底でも、一つの外積の一方の係数だけで次元の二乗に比例する個数が要る。(320) は低階数の行列からの差にも下界を与える。そもそもその検出率を実現できるかは未決である。
+
 **異なる語彙で生成した変更の一致を、有限例で判定できるか。** [部分証明・特殊ケース確認済み] [§42.7](#n38-mutable) は、近くの節点での操作名の一斉の置換、隣り合う名前の交換、三位置の巡回で説明される表示に対して、全てのモデルでの比較の同型性を判定する。各次数で二つの基底の個数が一致しても全射性は保証されない。個数が一致した後に、同じ像を持つ二つの木がどこかの次数にあるかを判定する。
 
 [部分証明・特殊ケース確認済み] **何を残して検査するかでも費用が変わる。** $`n\ge2`$ 個の $`\mathfrak S_3`$ の直積で、核を冪零度二以下の有限2群とし、全共役での交差条件 (3) を課す。全ての真の座標部分で成功し、全体で失敗するときの最小の核の位数を求めた。[§11](#n38-size) のように外した因子の互換も外せば $`2^{2n+4}`$、[§11.8](#n38-keep-P) のように指定された互換を全て残すと $`2^{8n-8}`$ である。
@@ -23830,48 +23832,526 @@ for h0 in [(0,0,1,1),(0,1,1,2,2),(0,1,2,0,1,2)]:
 
 2. **本質。** §46 でどの入力差も一定割合で検出し、出発点の核も自己同型も最小にする。一ビットの読取り先に128元で足りるか。
 3. **距離。** 第16章の検査を群の射で一斉に実現したい。符号の距離や乗法計算だけから、対角を指定した共通の $`D`$ は出ない。
-4. **到達点。** [部分証明・特殊ケース確認済み] $`3\le r_*\le15`$。[§47](#n38-graphic) の階数二なら全読取りの重みを二以下にでき、基底入力で平均すると相対距離は $`2/n`$ 以下。[§49](#n38-curve) の18を [§54](#n38-differential) の (251) で15にした。
+4. **到達点。** [部分証明・特殊ケース確認済み] $`3\le r_*\le15`$。[§47](#n38-graphic) の階数二なら全読取りの重みを二以下にでき、基底入力で平均すると相対距離は $`2/n`$ 以下。[§49](#n38-curve) の18を [§54](#n38-differential) の (251) で15にした。さらに [(306)](#n38-rare) で、階数三で正の距離を保つなら、どの読取り基底でどの外積の分解を選んでも一方の係数だけで二乗個を要すると導いた。(313) はそれらの大きさにかかわらず任意の十分多くの列で半分を越す階数を要する。(317) ではその差を列数に比例する所まで上げた。
 5. **試した戦略。** 直線で二つの平方にすると評価点とともに体の次数が増える。曲線で一補正を加えた。関数体で二つに戻すと非零正則ベクトル場が生じる。二元での15の最小性は出ない。
 6. **反例探索。** [反証済み no-go] [§48](#n38-beyond-graph) で基底での重みからの推測が階数三で初めて破れる。種数二の §54.5 とも、有限例から漸近的な距離は出ない。
 7. **肯定なら。** [§50](#n38-rank-decision) の設計が NP 完全になる最初の階数で正の相対距離が得られる。次は情報率との達成領域である。
 8. **否定なら。** グラフの二点支持を超えても、低階数の読取りで検出の少ない入力が強制される。
 9. **依存。** 第二問で可視群を自由にする前の費用である。[§59](#n38-all-cost) の中心の共有を許すと出発点の下界自体が変わる。
-10. **最初の補題。** $`|\Lambda|\le Cn`$、最小相対距離 $`\delta\ge\epsilon>0`$、階数三以下のもとで、下の (305) の $`\sum_i\operatorname{wt}a_i`$ はどの基底、どの分解でも $`c(C,\epsilon)n^{1+\gamma(C,\epsilon)}`$ 以上か。定数はともに正、十分大きい $`n`$ について問う。対数因子までは次の方法で出る。
+10. **最初の補題。** 当初問うた (305) の係数数のべき下界は、(306) で二乗まで得た。次は、正の情報率と正の相対距離を持つ二元線形符号 $`C`$ の無限列に、平方 $`U^{*2}`$ が $`C`$ に入る次元 $`\dim C/3`$ 以上の部分空間 $`U\le C`$ を取れるか。(317) で半分には届かない。一方で (321) は小さな正の割合なら可能と示す。三分の一は末尾の (323) という十分条件が要する最初の値である。
 
-#### 階数二で読めない次元と、階数三で必要な係数の数
+<a name="n38-rare"></a>
 
-[部分証明・特殊ケース確認済み] 階数三以下は $`\lambda D=\lambda\lambda^t+a_\lambda\wedge b_\lambda`$ と書けることと同値である。外積は $`ab^t+ba^t`$ と読む。
-実際、$`B=\lambda D`$ の根基では対角が零だから $`Bv=\lambda`$ は解ける。$`B+\lambda\lambda^t`$ は交代的で、$`\lambda(v)=1`$ なら階数が一つ下がり、零なら階数は不変である。後者では $`I+v\lambda^t`$ が可逆だからである。よって階数二以下の交代形式になり、逆は階数の和でよい。
-指定した外積が一つの $`D`$ から来る条件は、各関係 $`\sum_S\lambda=0`$ で $`\sum_S a_\lambda\wedge b_\lambda=\sum_S\lambda\lambda^t`$ となることである。
+#### 階数三の読取りには一方の係数だけで二乗個を要する
 
-**疎な場合を排除する。** $`\lambda\in\Lambda`$ では階数が三以下とする。出力の双対基底 $`\eta_1,\ldots,\eta_n`$ も階数三以下のものを取り、
+[部分証明・特殊ケース確認済み] **(304) への必要条件。** $`\delta`$ を (304) の最小検出数を $`|\Lambda|`$ で割った値とする。以下 $`0<\epsilon\le\delta`$、$`m=\lfloor3/\epsilon\rfloor`$ とする。$`\lambda\in\Lambda`$ で $`\operatorname{rank}(\lambda D)\le3`$ とする。読取り数の上限を仮定しない。
 
+階数三以下は $`\lambda D=\lambda\lambda^t+a_\lambda\wedge b_\lambda`$ と書けることと同値である。外積は $`ab^t+ba^t`$ と読む。実際、$`M=\lambda D`$ の根基では対角が零だから $`Mv=\lambda`$ は解ける。$`M+\lambda\lambda^t`$ は交代的で、$`\lambda(v)=1`$ なら階数が一つ下がり、零なら階数は不変である。後者では $`I+v\lambda^t`$ が可逆だからである。よって階数二以下の交代形式になり、逆は階数の和でよい。指定した外積が一つの $`D`$ から来る条件は、各関係 $`\sum_S\lambda=0`$ で $`\sum_S a_\lambda\wedge b_\lambda=\sum_S\lambda\lambda^t`$ となることである。ここで $`\delta>0`$ により読取りは双対空間を張る。
+
+出力の双対基底 $`\eta_1,\ldots,\eta_n`$ を各 $`\eta_i D`$ の階数が三以下となるように取る。$`\Lambda`$ の中の基底でよいが、他の基底でもこの階数条件さえあればよい。両入力もこれを双対基底とする座標にして
 ```math
- \eta_i D=\eta_i\eta_i^t+a_i\wedge b_i,\qquad
- A=(a_{ij})_{i\le n-s,\ j\le n},\qquad
- a_i=\sum_j a_{ij}\eta_j
+       \eta_i D=\eta_i\eta_i^t+a_i\wedge b_i,\qquad
+       A=(a_{ij}),\quad B=(b_{ij}),\qquad
+       a_i=\sum_j a_{ij}\eta_j,\quad b_i=\sum_j b_{ij}\eta_j
  \tag{305}
 ```
+と書く。$`A,B`$ はともに $`n`$ 次正方行列である。外積の分解は各行でどれでもよい。
 
-と書く。末尾 $`s`$ 行は $`0\le s\le n`$ の範囲で自由に除く。$`A`$ で重みが $`L`$ 以下の列を $`N`$ 本取れれば、整数 $`t\ge1,\ L\ge0`$ について
-
+**候補定理。** 固定した $`\epsilon`$ に対して、全てのこのような基底、全ての分解で
 ```math
- N\ \ge\ (3s+L+1)\sum_{j=0}^{t-1}\big(2^{L+1}(L+1)\big)^j
- \quad\Longrightarrow\quad \delta\le 3/t .
+       \boxed{\qquad\sum_i\operatorname{wt}a_i=\Omega_\epsilon(n^2).\qquad}
  \tag{306}
 ```
+従って一つの行でどの方向を使うかを自由に選んでも、全体を疎にはできない。基底の各行で必要な係数の種類は二つだけである。それでもその一方の記述だけで、全入力座標と全出力座標の組の一定割合が要る。行列の項数を数える下界であって、回路の大きさや異なる表示での記述量に対する下界ではない。
 
-**積が零になる入力を作る。** その列を使える座標とし、台の交わらない非零の入力を順に $`t`$ 個選ぶ。$`S(v)=\operatorname{supp}(Av)`$ とする。異なる二入力 $`v,w`$ に対し、$`i\in S(v)`$ で $`b_i(w)=0`$ とすれば (305) の先頭 $`n-s`$ 行で積が零になる。末尾は各形式の根基に全入力を入れる。
+**より強い形。** 任意の $`L\ge0`$ について
+```math
+ \begin{aligned}
+  W_L&=\langle v:\operatorname{wt}v+\operatorname{wt}(Av)\le L\rangle,\qquad
+  H_L=n-\dim W_L ,\\
+     \boxed{\qquad H_L+L+1\ \ge\ c_\epsilon n .\qquad}
+ \end{aligned}
+ \tag{307}
+```
+正定数 $`c_\epsilon`$ は一様である。例えば $`L=\lfloor c_\epsilon n/3\rfloor`$ にすれば、十分大きい $`n`$ で少なくとも $`c_\epsilon n/2`$ 本の単位ベクトルが $`W_L`$ に入らず、各々の対応する列に $`L`$ 個以上の1がある。これで (306) となる。さらに $`W_L`$ の任意の直和補空間に入力を限ると、$`v\mapsto(v,Av)`$ 自体が情報率と相対距離の両方について正の定数の下限を持つ。
 
-既に選んだ入力の台の総数を $`h`$ とする。次は未使用の候補から $`d=3s+Lh+L+1`$ 列取る。末尾の条件は高々 $`3s`$ 本、以前の各 $`S(v)`$ 上の条件は計高々 $`Lh`$ 本の線形条件である。従ってこの $`d`$ 列上の解から一様に非零の $`w`$ を取れる。
-残りの候補 $`j`$ ごとに、$`a_{ij}=1`$ の全ての行で $`b_i(w)=0`$ となる確率は少なくとも $`2^{-L-1}`$ である。追加は高々 $`L`$ 条件で、その後も次元一以上だからである。
-平均以上に多くの候補を残す $`w`$ を選び、それらだけを次に使う。これで逆向きの条件も保てる。
-第 $`j+1`$ 回の $`d`$ は $`(3s+L+1)(L+1)^j`$ 以下で、(306) は各回の必要本数を最初の候補数に換算して足したものである。
+**二度使う補題。** 任意の部分空間 $`W\le V`$、整数 $`k_0\ge0`$ に対して
+```math
+ \begin{aligned}
+    T_{k_0}(W)&=\langle v\in V:\operatorname{rank}D(v,-)|_W\le k_0\rangle,\\
+    \exists W'\le W,\qquad
+       \dim(W/W')&\le m k_0,\qquad D(T_{k_0}(W),W')=0,\\
+       \dim(T_{k_0}(W)\cap W)&\le m k_0 .
+ \end{aligned}
+ \tag{308}
+```
+一入力を固定した後の $`W\to V`$ の階数を測る。$`T_{k_0}(W)`$ の全ての元でこの階数が小さいことは要らない。特に $`W=V`$ では、一入力を固定して階数が小さくなるような入力を幾つ集めても、張る次元が小さい。
 
-相異なる入力の積が全て零なので、各 $`\lambda D`$ の制限は対角的で、高々三入力しか検出できない。検出率を平均すれば結論を得る。
+実際、$`\lambda`$ を $`\Lambda`$ から一様に取り、$`W^*`$ の部分空間
+```math
+ P_v=\{(\xi D(v,-))|_W:\xi\in V^*\},\qquad
+ Q_\lambda=\{(\lambda D(x,-))|_W:x\in V\}
+```
+を考える。$`\dim Q_\lambda\le3`$ である。$`F=0`$ から始め、次元 $`k_0`$ 以下の $`P_v`$ がまだ $`F`$ に入らなければ $`F`$ にその部分空間を足す。$`F`$ を消して $`P_v`$ を消さない $`w\in W`$ があり、$`D(v,w)\ne0`$ だから、確率 $`\epsilon`$ 以上で $`(\lambda D(v,-))|_W`$ は $`F`$ の外に出る。この元は $`P_v\cap Q_\lambda`$ にある。従って一回で $`\mathbb E\dim(F\cap Q_\lambda)`$ が $`\epsilon`$ 以上増す。高々 $`m`$ 回で止まり、$`F`$ の零化空間が $`W'`$ になる。最後の次元の評価は $`D(v,v)=v`$ から従う。
 
-- $`V^*`$ 全体で階数二以下の指標が張る空間の余次元を $`s`$ とする。その基底を $`\Lambda`$ から補う（$`\delta>0`$）。先頭では (210) から $`a_i=\eta_i`$ とできる。$`N=n,L=1,t>3/\epsilon`$ とすれば、$`\delta\ge\epsilon`$ には $`s=\Omega_\epsilon(n)`$ が必要である。
-- $`s=0`$ として全行を使う。$`N\ge n/2`$ とできる $`L`$ に重みの平均の二倍を切り上げて取る。同じ固定した $`t`$ で (306) の右の結論が偽なら $`\log n=O_t(L+1)`$、従って $`\sum_i\operatorname{wt}a_i=\Omega_\epsilon(n\log n)`$ である。どの読取り基底でも一方の因子だけを一斉に疎にすることはできない。
+**最初に $`A`$ の核へ適用する。** $`H=H_L`$ と略記する。$`W=\ker A`$ で (305) を使うと、$`w\in W`$ について
+```math
+           D(v,w)=v\cdot w+(Av)\cdot (Bw)
+```
+となる。点は座標ごとの積である。従って $`W_L`$ の各指定生成元で (308) の階数は $`L`$ 以下である。$`L`$ が整数でないときは切り捨てる。$`\dim(W_L\cap W)\le mL`$ なので
+```math
+                    n-\operatorname{rank}A\le H+mL .
+ \tag{309}
+```
+ここで可逆性を仮定してしまう必要がなくなる。
+
+**一方から他方へ渡る。** $`W_L`$ の指定生成元から基底を一つ取る。$`q=\lfloor14/\epsilon\rfloor,\ t=q+1`$ とする。基底から任意に $`t`$ 個 $`v_1,\ldots,v_t`$ を取り、各行で $`p_i=(b_i(v_j))_{j=1}^t\in k^t`$ と置く。$`t`$ 個取れない場合は後の (312) が直ちに成立する。ここで
+```math
+ \begin{aligned}
+    Q_\lambda&=\{(\lambda D(w,v_j))_{j=1}^t:w\in V\},\\
+    F&=\langle p\in k^t\setminus\{0\}:\Pr[p\in Q_\lambda]\ge\epsilon/2\rangle,\\
+    c&=\lceil\log_2(28/\epsilon)\rceil,\qquad
+    K=2^{c+1}\big(H+(m+t)L\big) .
+ \end{aligned}
+ \tag{310}
+```
+$`Q_\lambda`$ は今度はこの $`t`$ 個の上で測る。非零元は高々七個なので $`\dim F\le q`$ である。**$`p_i\notin F`$ となる行は $`K`$ 本以下である。**
+
+これを示すため、$`w`$ に次の条件を課して得る部分空間を $`U`$ とする。各 $`j`$ で $`v_j`$ の台で $`w`$ を零、$`Av_j`$ の台で $`Bw`$ を零にする。余次元は高々 $`tL`$ である。$`Y=A(U)`$ とすると (309) より $`Y`$ の余次元は高々 $`H+(m+t)L`$ である。$`y=Aw,\ w\in U`$ なら (305) から
+```math
+      \sum_i\lambda_i y_i p_i=(\lambda D(w,v_j))_{j=1}^t\in Q_\lambda,
+              \qquad \lambda_i=\lambda(e_i) .
+ \tag{311}
+```
+$`e_i`$ は $`\eta_i`$ に双対な座標の単位ベクトルである。$`Y`$ が全空間なら、これに単位ベクトルを入れて $`p_i\in F`$ とすぐに分かる。余次元が小さくても個別にそう言うことはできない。
+
+$`P\le k^t`$ が $`\Pr[P\cap Q_\lambda\ne0]<\epsilon`$ を満たすとする。$`0\ne p_i\in P`$ となる行だけに台を持つ非零の $`y\in Y`$ はない。実際、その台の一点の $`p_i`$ で1を取る形式を $`\ell`$ とする。(311) に $`\ell`$ を施すと $`(y_i\ell(p_i))_i`$ が非零なので、左辺が1となる確率は $`\epsilon`$ 以上であり、右辺はそのとき $`P\cap Q_\lambda`$ の非零元になる。矛盾である。従ってこのような行数は高々 $`Y`$ の余次元である。
+
+次に $`P`$ を独立一様な $`c`$ 個の線形形式の共通核とする。$`p\notin F`$ を一つ固定すると
+```math
+   \Pr_P\big[p\in P,\ \Pr_\lambda[P\cap Q_\lambda\ne0]<\epsilon\big]
+                   \ge2^{-c-1}.
+ \tag{311a}
+```
+実際 $`p\in P`$ の確率は $`2^{-c}`$ である。その条件下で $`p`$ 以外の各非零元が $`P`$ に入る確率はなお $`2^{-c}`$ である。$`Q_\lambda`$ の $`p`$ 以外の非零元が一つでも入る確率を $`\lambda`$ で平均したものは、$`P`$ についてのこの条件付き平均で $`7\cdot2^{-c}\le\epsilon/4`$ 以下である。従って少なくとも半数の $`P`$ で、$`p`$ 以外からの寄与が $`\epsilon/2`$ 未満になる。$`p`$ 自身の寄与は (310) で既に $`\epsilon/2`$ 未満だから (311a) を得る。全ての $`p_i\notin F`$ の行で (311a) を足せば、同じ $`p_i`$ の重複も数えて主張の $`K`$ を得る。
+
+**次に全空間へ適用する。** $`F`$ を消す非零の形式に対応する係数で $`v_1,\ldots,v_t`$ を足し、$`v`$ とする。$`v\ne0`$ であり、$`Bv`$ の台は $`p_i\notin F`$ となる位置に入る。これで
+```math
+ \operatorname{wt}v+\operatorname{wt}(Av)+\operatorname{wt}(Bv)
+                     \le tL+K,\qquad
+       \operatorname{rank}D(v,-)\le tL+K
+```
+である。最後は (305) で出力の台が含まれる範囲を見た。
+
+初めに取った $`W_L`$ の基底のどの $`t`$ 個にも、このような組合せがある。従って $`T_{\lfloor tL+K\rfloor}(V)`$ を法としてそれらの像の張る次元は高々 $`q`$ である。二度目の (308) により
+```math
+          n\le H+q+m(tL+K) .
+ \tag{312}
+```
+これで (307) を得た。実際、右辺は $`O(\epsilon^{-3})(1+H+L)`$ である。$`H`$ の係数だけなら $`O(\epsilon^{-2})`$ なので、十分大きい $`n`$ で $`L`$ を十分小さい絶対定数倍の $`\epsilon^3 n`$ に取れば $`H=\Omega(\epsilon^2 n)`$、従って (306) の右辺を $`\Omega(\epsilon^5 n^2)`$ にできる。
+
+**階数二で読めない次元。** 双対空間全体で階数二以下の読取りが張る部分空間の余次元を $`s`$ とする。先にその部分空間の基底を階数二以下のものから取り、残りを $`\Lambda`$ から補う。先頭の $`n-s`$ 行では (210) により $`a_i=\eta_i`$ とできる。従って (306) から $`s=\Omega_\epsilon(n)`$ が出る。さらに直接には、一入力を $`e_j`$ にしたとき、先頭では対角に加えて $`b_i(e_j)w_i`$ が残り得るため、この点だけから階数が小さいとは言えない。(309) から (312) への二度の適用はまさに片側だけが疎な場合を扱う。
+
+**なぜ $`|J_\lambda|\le128`$ に関係するか。** (305) の追加項が一つの外積なのは階数三までである。二つの外積を使うと、一方ずつを縦に並べた行列は $`2n`$ 行になる。(309) で核を小さくしても、$`Y`$ が入る空間での余次元はなお $`n`$ 以上である。ここで §46.5 の一ビットの読取りの上限が直接に効いている。
+
+**和でしか見えない場合の検算。** [部分証明・特殊ケース確認済み] $`n=6`$ とする。二元ベクトルは最初の座標から下位ビット順に整数で表す。$`a_4=a_5=e_4,\ b_4=e_1+e_2,\ b_5=e_2+e_3`$ で他の行は零とする。単位の六つに、第六と初めの三つの和を一つずつ、さらに第四と第五の和を足した十個を読む。各双線形形式の行を (305) の積への代入で求める。$`t`$ を任意にして座標の単位ベクトルの組 $`(e_j)_{j\in R}`$ を使い、全ての空でない $`R`$ と $`U`$ の全ての元で (311) を検査する。
+
+```python
+from collections import Counter
+from functools import reduce
+from operator import xor
+
+def span(vs):
+    S={0}
+    for v in vs:S|={x^v for x in S}
+    return S
+def dim(S):return len(S).bit_length()-1
+def dot(x,y):return (x&y).bit_count()%2
+
+n=6
+e=[1<<j for j in range(n)]
+a=[0,0,0,8,8,0]
+b=[0,0,0,3,6,0]
+A=lambda v:sum(dot(v,x)<<i for i,x in enumerate(a))
+B=lambda v:sum(dot(v,x)<<i for i,x in enumerate(b))
+L=e+[33,34,36,24]
+def D(v,w):return (v&w)^(A(v)&B(w))^(A(w)&B(v))
+def row(lam,i):
+    return sum(dot(lam,D(i,j))<<k for k,j in enumerate(e))
+M=[[row(lam,i) for i in e] for lam in L]
+print(sorted(dim(span(R)) for R in M))
+print(sorted(Counter(sum(dot(x,l) for l in L) for x in range(1,64)).items()))
+Y=span(map(A,e))
+print(sorted(Y),dim(span(b[i] for i in range(n) if (24>>i)&1)))
+checks=miss=0
+for mask in range(1,64):
+    Q=[span(x&mask for x in R) for R in M]
+    for v in range(64):
+        if v&mask or any(A(j)&B(v) for j in e if j&mask):continue
+        for l,U in zip(L,Q):
+            z=reduce(xor,(b[i]&mask for i in range(n) if (A(v)&l)&e[i]),0)
+            assert z in U and z==sum(dot(l,D(v,j))<<k for k,j in enumerate(e))&mask
+            checks+=1
+            if mask==7 and v==8 and z and any(x not in U for x in [3,6]):
+                miss+=1
+    if mask==7:
+        print([sum(x in U for U in Q) for x in [3,6,5]])
+print(checks,miss)
+```
+
+```text
+[1, 1, 1, 1, 2, 2, 2, 2, 3, 3]
+[(2, 6), (4, 20), (6, 34), (8, 3)]
+[0, 24] 2
+[1, 1, 1]
+5030 3
+```
+
+初めの二行から最大階数は3、非零入力63個の最小検出率は $`2/10`$ である。$`A`$ の像は $`e_4+e_5`$ が張り、その台で $`b_i`$ が張る次元は2である。$`R=\{1,2,3\}`$ では $`p_4,p_5,p_4+p_5`$ のどれも $`Q_\lambda`$ に入る頻度が $`1/10`$ にとどまる。$`w=e_4`$ で (311) が非零の三回とも、二つの $`p_i`$ は同時には入らない。$`y_i=1`$ の添字を個別に (310) で検出率以上の頻度で読めると仮定すれば、ここで破れる。ここで試すのは (311) の和の取扱いであり、(306) の漸近的な下界は紙上の導出による。
+
+#### 全ての成分を使っても一方の行列の階数が半分で済まない理由
+
+[部分証明・特殊ケース確認済み] **像の大きさには、別に無条件の制約がある。** (305) で各列を取る座標集合も変える。任意の $`N\ge1`$ 個の入力座標 $`S`$ を取る。その一つだけを変えた入力と二つ同時に変えた入力を、それぞれ少なくとも割合 $`\epsilon_2>0`$ で検出するとする。特に (304) の検出率を使える。$`A_{*,S}`$ を列を選んだ行列として
+```math
+ \begin{aligned}
+ h&=\lceil\log(N(N+1))/\epsilon_2\rceil ,\\
+ \boxed{\displaystyle
+  2\operatorname{rank} A_{*,S}-N
+   \ \ge\ \frac{3N-(6+8h)\,3h}{3+8h}} &
+ \end{aligned}
+ \tag{313}
+```
+対数は自然対数である。すなわち、$`N`$ が十分大きければ半分を $`\Omega_{\epsilon_2}(N/\log N)`$ だけ越える。この式は、各行で $`a_i,b_i,a_i+b_i`$ のどれを一方の因子として選んでもよい。階数が三の行では、外積から決まる平面のどの直線を選ぶ場合も含む。$`\sigma_d`$ も非零成分数も仮定しない。
+
+**積が座標ごとになる部分空間。** 一般に $`W\subseteq k^S`$ を、この部分空間上で $`D(v,w)=v\cdot w`$ となるものとする。積は各座標の積で、$`S`$ の外は零とする。特に $`W=\ker A_{*,S}`$ が使える。読取りを $`h`$ 個取り、$`S`$ の各点に付く長さ $`h`$ の列が非零で全て異なるようにできる。重複を許す独立標本で、一つの零または二列の一致の確率は高々 $`\exp(-h\epsilon_2)`$、調べる数は $`N(N+1)/2`$ だからである。
+
+この $`h`$ 個の読取りの $`S`$ への制限を対角とする射影行列を $`E_1,\ldots,E_h`$ とする。$`l=\dim W`$、$`B`$ を今だけ $`W`$ の基底を列に並べた行列とし
+```math
+    R=\sum_j\operatorname{rank} B^t E_j B\le 3h,\qquad
+    U=\sum_j E_jW,\qquad b=N-2l .
+```
+と置く。階数の評価は $`W`$ への各読取りの制限による。$`B^t U`$ の次元は $`R`$ 以下だから $`\dim U\le N-l+R`$ である。一方、係数を有理関数体に移すと $`E=\sum_j t_j E_j`$ は対角成分が全て非零になる。従って $`EW`$ は $`U`$ に含まれる $`l`$ 次元の空間であり、$`b+R\ge0`$ となる。以下の次元は係数拡大で変わらない。
+
+各 $`j`$ について $`E_jW`$ のうち $`EW`$ の外に出る次元は高々 $`b+R`$ である。交わりに属する元を $`E^{-1}`$ で戻すと $`W`$ に属し、$`E_j`$ で選んだ座標に支えられる。従って戻した元も $`E_jW`$ に入る。この単射により
+```math
+     \dim E_jW-\dim(E_jW\cap W)\le b+R .
+ \tag{314}
+```
+$`E`$ が恒等であること、全て1の読取りが取れることは使わない。
+
+**軌道から不変な部分空間を取る補題。** 有限群 $`G`$ が有限次元の線形空間に作用するとき、部分空間 $`W`$ に対し
+```math
+ \begin{aligned}
+ d(X,Y)&=\dim X+\dim Y-2\dim(X\cap Y),\\
+          d(Z,W)&\le |G|^{-1}\sum_{g\in G}d(gW,W)
+ \end{aligned}
+ \tag{315}
+```
+となる $`G`$ 不変な部分空間 $`Z`$ がある。$`d`$ は共通部分の余次元の和であり、三角不等式は真ん中の空間の中で二つの交わりの余次元を足せば従う。固定した $`Y`$ について
+```math
+       d(X+X',Y)+d(X\cap X',Y)\le d(X,Y)+d(X',Y)
+```
+である。実際 $`(X\cap Y)+(X'\cap Y)\le (X+X')\cap Y`$ である。従って $`d(X,gW)`$ の平均を最小にする部分空間は和で閉じる。値は有限個である。その中の最大のものは一意だから $`G`$ 不変となる。これを $`Z`$ とすると平均は $`d(Z,W)`$ そのもので、$`X=W`$ と比べればよい。この補題は次元の劣モジュラ性からの導出である。
+
+**二元の射影を三巡回の作用にする。** 四元体に係数を移し、各 $`E_j`$ が選ぶ座標だけを $`\omega`$ 倍する変換
+$`g_j=1+(\omega-1)E_j`$ を使う。(314) で $`d(g_j W,W)\le 2(b+R)`$ であり、その逆でも同じである。実際、$`W+g_jW=W+E_jW`$ である。$`G=C_3^h`$ の作用で一様に選ぶと、一つの成分を動かす確率は $`2/3`$ である。三角不等式と (315) から得た $`Z`$ について
+```math
+         d(Z,W)\le \frac{4h}3(b+R) .
+```
+この $`Z`$ は座標空間である。各 $`E_j`$ で保たれるので、それらと $`1-E_j`$ を掛けて任意の一座標だけを取り出せるからである。各座標を識別できることをここで使う。
+
+他方で、$`Z`$ 上で先の $`E`$ を使う双線形形式は非退化である。$`Z\cap W`$ に限った階数は $`R`$ 以下だから $`2\dim(Z\cap W)-\dim Z\le R`$ となる。これには四元体からさらに有理関数体に移せばよい。従って
+```math
+         l-R\le d(Z,W),\qquad
+         (3+8h)b\ge3N-(6+8h)R .
+ \tag{316}
+```
+$`W=\ker A_{*,S}`$ として (313) が出た。一般の階数上限 $`r`$ でも、座標ごとの積になる部分空間に対しては (316) の $`R`$ に $`rh`$ を使える。一つの対角行列だけに係数をまとめる方法では、$`b\ge-R`$ までしか出ない。三巡回による全ての座標の分離が正の差を作った。
+
+**六座標での検算。** [部分証明・特殊ケース確認済み] 各点を1から6の三桁二進表示で指定する。二元係数の部分空間を行簡約形で全列挙し、(314) と、その各空間から最も近い座標空間までの距離、四元体への係数拡大後に27元で動かした距離の平均、(316) の大小関係を直接調べる。$`h=3`$ で、距離と階数和 $`R`$ だけを調べるので、検出率から $`h`$ を選ぶ公式は使わない。
+
+```python
+from itertools import product,combinations
+from collections import Counter
+n=6
+labels=range(1,n+1)
+bits=range(n)
+h=3
+E=[sum(((i>>j)&1)<<(i-1) for i in labels) for j in range(h)]
+def rank(xs):
+    M={}
+    for x in xs:
+        while x:
+            j=x.bit_length()
+            if j not in M:
+                M[j]=x
+                break
+            x^=M[j]
+    return len(M)
+def spaces(k):
+    for P in combinations(bits,k):
+        F=[(r,j) for r,i in enumerate(P) for j in bits if j>i and j not in P]
+        for w in range(1<<len(F)):
+            A=[1<<i for i in P]
+            for l,(r,j) in enumerate(F):A[r]^=((w>>l)&1)<<j
+            yield A
+def R(W,a):
+    return rank(sum(((x&y&a).bit_count()&1)<<i for i,y in enumerate(W)) for x in W)
+def minimum(W):
+    return min(2*rank([x&~a for x in W])+a.bit_count()-len(W) for a in range(1<<n))
+maps=[]
+for g in product(range(3),repeat=h):
+    mul=[(1,2,3)[sum(g[j] for j in range(h) if i>>j&1)%3] for i in labels]
+    maps.append([sum(mul[i]<<(2*i) for i in bits if v>>i&1) for v in range(1<<n)])
+def enlarge(xs):
+    # x and omega x, in two consecutive bits per coordinate
+    m=sum(1<<(2*i) for i in bits)
+    return xs+[((x&m)<<1)^(x&~m)^((x&~m)>>1) for x in xs]
+stats=Counter()
+for k in range(n+1):
+    ns=0
+    for W in spaces(k):
+        ns+=1
+        H0=[maps[0][v] for v in W]
+        D=[rank(enlarge(H0+[f[v] for v in W]))-2*k for f in maps]
+        s=sum(R(W,a) for a in E)
+        b=n-2*k
+        for e in E:assert rank(W+[v&e for v in W])-k<=b+s
+        m=minimum(W)
+        assert k-s<=m and 27*m<=sum(D)<=108*(b+s)
+        if k==3:stats[m]+=1
+    print(k,ns)
+print(sorted(stats.items()))
+```
+
+```text
+0 1
+1 63
+2 651
+3 1395
+4 651
+5 63
+6 1
+[(0, 20), (1, 240), (2, 730), (3, 405)]
+```
+
+最初の七行で次元別の個数は合わせて2,825となる。末行は三次元の1,395空間について、最寄りの座標空間への距離ごとの個数である。$`\mathbb F_4`$ 上の階数の二倍は、列とその $`\omega`$ 倍を二元で並べた階数になる。従って空間を足した後のその値から $`2\dim W`$ を引いた値が距離そのものになる。ここでは全ての座標空間と比べた値が (315) を通ることを調べており、全ての係数拡大後の部分空間を列挙する必要はない。
+
+#### 全ての非零入力を検出するときは半分との差が一次になる
+
+[部分証明・特殊ケース確認済み] **(313) の強化。** $`S,N,W,l`$ は同じとし、今度は全ての非零入力で少なくとも割合 $`\epsilon`$ の検出を求める。$`m=\lfloor3/\epsilon\rfloor`$ とし、$`Q\ge\max(4,m)`$ を二のべきに取る。$`h`$ は (313) で $`\epsilon_2=\epsilon`$ としたものとする。このとき
+```math
+ \boxed{\qquad
+       N-2l\ \ge\ \frac{Q-2}{Q^2}N-2\sqrt N-3h .
+       \qquad}
+ \tag{317}
+```
+従って $`A`$ のどの $`N`$ 列も階数は $`(1/2+c_\epsilon)N`$ 以上となる。ここで $`0<c_\epsilon<(Q-2)/(2Q^2)`$ は固定し、$`N`$ は十分大きいとする。入力を制限する前の座標数はどれだけ多くてもよい。(313) と同じく列重みと (307) への仮定はない。
+
+**短くした空間の次元。** (316) の直前までと同じく、$`h`$ 個の読取りで各座標を非零の異なる列 $`x_i\in k^h`$ にする。$`P\le k^h`$ に対して $`I=\{i:x_i\notin P\}`$ とすると
+```math
+                  2\dim \pi_I W \le |I|+3h
+ \tag{318}
+```
+である。$`\pi_I`$ はその座標への射影である。実際、$`P`$ を消す全ての線形形式の基底を選び、それらを各 $`x_i`$ で読んで対角行列にする。独立な不定元で一次結合すると、その対角は $`I`$ だけで非零になる。一方、元の $`h`$ 行列の一次結合であるから、$`W`$ に制限した階数は高々 $`3h`$ である。$`W\to\pi_I W`$ は全射であり、$`I`$ 上では非退化なので (318) が従う。
+
+**直線を一つずつ使う。** $`k`$ 線形写像 $`L:k^h\to\mathbb F_Q^2`$ を一様に取る。$`x_i`$ はどの二点でも一次独立だから、$`Lx_i`$ は各々一様で二つずつ独立である。零へ行く位置の集合を $`S_0`$、一つの $`\mathbb F_Q`$ 直線 $`D`$ の非零点へ行く位置の集合を $`S_D`$ とする。直線は $`Q+1`$ 本である。個数の期待値は順に $`N/Q^2,\ (Q-1)N/Q^2`$ であり、各分散はその期待値以下である。各個数の期待値との差の二乗の和は、平均が高々 $`N`$ である。従って一つの $`L`$ で全ての差を絶対値 $`\sqrt N`$ 以下にできる。
+
+$`P=L^{-1}D`$ で (318) を使う。$`W`$ の中で $`S_D\cup S_0`$ に台を限ると $`\dim\pi_I W`$ だけ次元が減る。さらに $`S_0`$ の成分を零にしても、失うのは高々 $`|S_0|`$ 次元である。従って
+```math
+  2\dim(W\cap k^{S_D})
+      \ \ge\  2l-N+|S_D|-|S_0|-3h
+      \ \ge\  2l-N+\frac{Q-2}{Q^2}N-2\sqrt N-3h .
+ \tag{319}
+```
+右辺が正なら、各直線で一つずつ取った非零入力は全て台が交わらない。$`W`$ 上では積は座標ごとなので、各読取りはこれらのうち高々三つしか検出しない。しかし検出数の平均は $`(Q+1)\epsilon>3`$ となる。これで (317) が従う。任意の階数上限 $`r`$ でも、$`m`$ の分子と $`3h`$ の3を $`r`$ に替えればよい。
+
+**二点の検出だけではどこまで言えるか。** [反証済み no-go] (316) までに使った、座標の分離と $`W`$ 上での対角形式の階数だけから、半分との差を一次にできる。
+
+実際、$`N=2^{2a}`$ 個の座標を $`k^{2a}`$ の点で並べ、$`W`$ を全次数 $`a-1`$ 以下の二元多項式関数の評価とする。読取りは零を除く全てのアフィン一次式の評価と、各一点の指示関数とする。$`a\ge2`$ なら重複はない。単独の座標も二座標の差も少なくとも割合 $`1/3`$ で検出される。アフィン一次式のうちどちらの検査でもちょうど $`N`$ 個が1を返すからである。ところが $`W`$ の二元の積をアフィン一次式で読むと、積にさらにその式を掛けたものを全点で足すので零である。次数が $`2a-1`$ 以下であり、各単項式に使われない変数がある。一点の指示関数は階数一以下を与える。一方、平方を簡約した単項式の独立性で
+```math
+      N-2\dim W=\binom{2a}{a}=\Theta(N/\sqrt{\log N}) .
+```
+ここで使ったのは既知の Reed–Muller 符号の初等的な性質である。四点からなるアフィン平面の指示ベクトルには、一点ずつの四つの検査しか効かない。**全入力の検出率は正の定数に保たれない。** さらにこの例で低階数なのは $`W`$ 上への制限である。全空間の $`D`$ で全読取りを階数三にできるという意味はない。どの情報を落としたときに (317) が失われるかを示す。
+
+**直線への分配と次数の検算。** [部分証明・特殊ケース確認済み] $`Q=4`$ で、$`k^3`$ の非零七点から $`\mathbb F_4^2`$ への全ての線形写像の制限を試す。$`L`$ は二元係数について線形とする。五直線の全てに非零点が来る回数と、零を含む六つの個数の分散の和を調べる。続いて直前の二元の多項式で語長を16、64、256とし、二つの単項式の積への各読取りの値を行列に戻す。
+
+```python
+from itertools import product
+def rank(L):
+    B={}
+    for x in L:
+        while x:
+            k=x.bit_length()
+            if k not in B:
+                B[k]=x
+                break
+            x^=B[k]
+    return len(B)
+def mul(x,y):
+    return (x if y&1 else 0)^([0,2,3,1][x] if y&2 else 0)
+line={0:5}
+for i,a in product(range(5),range(1,4)):
+    x=a if i<4 else 0
+    y=mul(a,i) if i<4 else a
+    assert x+4*y not in line
+    line[x+4*y]=i
+def test():
+    n=7
+    err=0
+    seen=0
+    for a,b,c in product(range(16),repeat=3):
+        S=[line[u] for u in (a,b,c,a^b,b^c,c^a,a^b^c)]
+        cnt=[S.count(j) for j in range(6)]
+        err+=sum((16*t-n*(3 if j<5 else 1))**2 for j,t in enumerate(cnt))
+        seen+=all(cnt[:5])
+    print(len(line),16**3,seen,err)
+    assert err==16**3*n*(16**2-5*3**2-1)
+test()
+for a in (2,3,4):
+    n=1<<(2*a)
+    m=[sum(1<<x for x in range(n) if x&i==i) for i in range(n)]
+    W=[v for i,v in enumerate(m) if i.bit_count()<a]
+    S={0}
+    for i,v in enumerate(m):
+        if i.bit_count()<=1:S|={v^z for z in S}
+    U=(S-{0})|{1<<i for i in range(n)}
+    def rows(c):
+        return [sum(((c&v&w).bit_count()%2)<<j for j,w in enumerate(W)) for v in W]
+    print(n,rank(W),len(U),max(rank(rows(c)) for c in S),
+          max(rank(rows(c)) for c in U),sum((c&15).bit_count()%2 for c in U))
+```
+
+```text
+16 4096 2520 6021120
+16 5 47 0 1 4
+64 22 191 0 1 4
+256 93 767 0 1 4
+```
+
+最初の行は十六点の割当数、写像の個数、五直線への同時の出現回数、各偏差に16を掛けて二乗した値の総和である。最後の数は二点ずつの独立性で計算した $`16^3\cdot7\cdot(16^2-5\cdot3^2-1)`$ に一致する。残る三行は順に、座標数、$`W`$ の次元、読取り数、アフィン一次式だけの最大階数、全ての読取りでの最大階数、最初の四点を検出する読取りの個数である。
+
+#### 低い階数の表を先に用意してから成分を直す場合
+
+[部分証明・特殊ケース確認済み] **(307) からの帰結。** $`s`$ 以下の階数の行列と $`A`$ が何成分で異なるかを測る。$`n`$ が十分大きいとき、$`0\le s\le c'_\epsilon n`$ の全ての整数について
+```math
+ \min_{\operatorname{rank}E\le s}
+         \operatorname{wt}(A-E)
+ \ \ge\ c''_\epsilon n^2\,
+     \min\left(1,\frac{\log_2(n/(s+1))}{s+1}\right)
+ \tag{320}
+```
+となる正定数 $`c'_\epsilon,c''_\epsilon`$ がある。左辺は二元体での行列の rigidity である。この量と符号の距離の関連は既知である。ここでは (307) から全ての (305) に対する必要条件を導く。**その条件を満たす (304) の構成は得ていない。**
+
+$`c_\epsilon`$ は (307) で1以下に取り、$`\alpha=c_\epsilon/8`$ とする。$`E`$ を固定し、$`L=\lceil\operatorname{wt}(A-E)/(\alpha n)\rceil`$、$`I`$ を $`A-E`$ で重み $`L`$ 以下の列の添字全体とする。$`|I|\ge(1-\alpha)n`$ である。次の数を使う。
+```math
+    x=\log_2(n/(s+1)),\qquad
+    j=\lceil 4(s+1)/x\rceil,\qquad D_0=\lceil\alpha n\rceil .
+```
+$`c'_\epsilon`$ を小さくして $`x\ge4`$、$`2^{x/2}\ge2/\alpha`$ としてよい。$`j\le2(s+1)`$ なので $`D_0/j\ge2^{x/2}`$ となる。従って
+$`\binom{D_0}j\ge(D_0/j)^j>2^s`$ である。
+
+$`I`$ に台を持ち $`Ev=0,\ \operatorname{wt}v\le2j`$ となる全ての $`v`$ が張る部分空間を $`Z`$ とする。$`k^I/Z`$ で独立な座標の単位ベクトルを $`D_0`$ 本取れたら、$`j`$ 本ずつの和で $`E`$ による像が等しい二通りがある。差は $`Z`$ に入り、独立性に反する。従って $`n-\dim Z<2\alpha n+1`$ である。指定した各生成元で $`Av=(A-E)v`$ なので $`Z\le W_{2j(1+L)}`$ である。(307) により
+```math
+                 c_\epsilon n\le 2\alpha n+2+2j(1+L).
+```
+$`c'_\epsilon`$ をさらに小さくすれば $`j\le c_\epsilon n/32`$ なので、切り上げの1を引いても $`\operatorname{wt}(A-E)=\Omega_\epsilon(n^2/j)`$ となる。(320) が従う。
+
+この数え方は、検出率を使った (308) と、低い階数の行列の核を短いベクトルでどこまで張れるかを分けている。$`E=0`$ なら (306) と同じ増加の次数で、$`s`$ が対数の大きさまでは同じである。
+
+
+#### 部分空間だけを検査する方法が止まる所
+
+[反証済み no-go] **(317) で、$`W`$ への制限だけを使って $`\dim W=o(N)`$ にできる。** 二座標だけでなく全ての非零入力に対して正の検出率を保ち、読取り数を一次に抑えても偽である。しかも、制限した各読取りの階数は一でよい。ここでは $`N=n`$ とする。
+
+**既知の入力。** 二元線形符号 $`U\le k^M`$ の平方を
+```math
+     U^{*2}=\langle x\cdot y:x,y\in U\rangle
+```
+とする。点は座標ごとの積、各語の二乗は自分自身である。Randriambololona の平方も漸近的に良い二元符号の定理で、$`\dim U=\Omega(M)`$、$`U^{*2}`$ の最小非零重みも $`\Omega(M)`$ となる列がある。次の移し方で本当に (317) の制限条件に合う。
+
+**重複を取り除く。** 最初の次元を $`\gamma M`$ 以上とし、$`2/\gamma`$ より多くの位置で $`U`$ への制限が同じ非零の読取りとなれば、その値を零にして $`U`$ を縮める。一回で次元が一つ減り、該当する位置は全て以後零になる。よって新しい重複が生じても高々 $`\gamma M/2`$ 回で止まる。最後に零の位置を捨て、重複を一つずつにする。位置の一致は積でも保たれるので、次元は落ちず、平方の非零重みも元の少なくとも $`\gamma/2`$ 倍残る。以下この符号を $`U`$ と書く。
+
+**全入力と部分空間。** $`C=U^{*2},\ n=\dim C`$ とする。$`C`$ から $`n`$ 個の座標への射影で同型になるものを選び、$`C=k^n`$ と同一視する。$`U`$ の像を $`W`$ とする。投影前の全ての座標で読むことを $`\Lambda`$ とする。どの二つも $`W`$ 上で既に異なり、非零である。$`W`$ の次元が元の $`\gamma M/2`$ 以上なので $`|\Lambda|=O(n)`$ であり、$`C`$ の距離によって全ての非零入力で検出率は正の定数以上である。しかも
+```math
+       \lambda(v\cdot w)=\lambda(v)\lambda(w)
+          \qquad(v,w\in W,\ \lambda\in\Lambda).
+ \tag{321}
+```
+実際、二つの元を投影前に戻してから掛けると結果が $`C`$ に入るので、$`n`$ 座標で取った積の唯一の戻し方がその積である。従って $`W`$ に限れば全ての階数は一になる。全空間で $`D`$ を座標積にしたときにも (321) は $`W`$ 上で保たれるが、全空間での階数上限三までは得られない。
+
+**この例で要る既知の曲線評価を確かめる。** §54.4 と同じ塔の下界を $`F=\mathbb F_{128}`$ に適用すると $`2/(1/7+1/15)=105/11>19/2`$ である。種数を $`g`$ とし、相異なる $`N_0=\lceil19g/2\rceil`$ 個の有理点を使い、もう一点 $`P`$ で極を許す。$`D_0=\lfloor21g/20\rfloor`$ として $`f\in L(D_0 P)`$ を、各評価点で $`\operatorname{Tr}(\alpha f),\ \alpha\in F^\times`$ の127個のビットで読む。トレースは $`F/k`$ である。これが重複を除く前の $`U`$ の一例になる。評価が単射であることと Riemann–Roch から、長さ $`127N_0`$ に対して次元は少なくとも $`7(D_0+1-g)`$ である。
+
+一つの積に対し、各点で
+```math
+ \operatorname{Tr}(\alpha f)\operatorname{Tr}(\alpha g')
+  =\operatorname{Tr}(\alpha^2 f g')+
+    \sum_{i=1}^3\operatorname{Tr}\big(
+      \alpha^{1+2^i}( f(g')^{2^i}+ f^{2^i}g')\big)
+ \tag{322}
+```
+となる。二つ目のトレースを展開し、$`i`$ 乗と $`7-i`$ 乗の Frobenius の項をまとめればよい。積の二元和でも右辺の四つの係数はそれぞれ極の次数が高々 $`9D_0`$ の関数である。一点で全ての $`\alpha`$ に対し零なら四係数は全て零になる。実際、各トレースを展開した $`\alpha`$ の指数は127を法として、七桁の二進表示で1が一箇所だけ、または巡回距離1、2、3にある二箇所となり、28個が全て異なる。$`F^\times`$ 上のそのような単項式は独立である。従って非零語は少なくとも $`N_0-9D_0`$ 個の点で非零である。$`19/2-9\cdot21/20=1/20>0`$ なので必要な距離を得た。この計算は既知の連接による平方符号の構成の確認である。
+
+**有限体での独立検算。** [部分証明・特殊ケース確認済み] (322) で、法を $`X^7+X+1`$ とし、全ての非零元による乗算が全単射となることも検査する。$`\alpha`$ に関する真理値表を一つの整数に詰め、左辺ではビットごとの積を取り、右辺では四係数を別々に評価して足す。
+
+```python
+from functools import reduce
+from operator import xor
+def mul(x,y):
+    z=0
+    while y:
+        if y&1:z^=x
+        x=(x<<1)^(131 if x&64 else 0)
+        y>>=1
+    return z
+def add(v):return reduce(xor,v,0)
+def sq(x):return mul(x,x)
+def orb(x):
+    t=[x]
+    for i in range(6):t.append(sq(t[-1]))
+    assert sq(t[-1])==x
+    return t
+K=range(128)
+assert all(len({mul(a,x) for x in K})==128 for a in range(1,128))
+tr=[add(orb(x)) for x in K]
+assert set(tr)=={0,1}
+def ray(i,b):
+    return sum(tr[mul(b,mul(a,orb(a)[i]))]<<a for a in K)
+def rank(v):
+    piv={}
+    for x in v:
+        while x:
+            k=x.bit_length()
+            if k not in piv:
+                piv[k]=x
+                break
+            x^=piv[k]
+    return len(piv)
+H=[[ray(i,b) for b in K] for i in range(4)]
+R=[sum(tr[mul(a,f)]<<a for a in K) for f in K]
+for f in K:
+    for g in K:
+        z=H[0][mul(f,g)]
+        for i in (1,2,3):
+            z^=H[i][mul(f,orb(g)[i])^mul(g,orb(f)[i])]
+        assert z==R[f]&R[g]
+print(128**2,rank(sum(H,[])),rank([a&b for a in R for b in R]))
+```
+
+```text
+16384 28 28
+```
+
+全ての入力対で一致し、四係数による関数の張る次元と、実際の積の張る次元はいずれも28である。曲線の種数を増やしたときの検出率は、(322) の上の点数の評価による。
+
+**ここから出る十分条件。** [部分証明・特殊ケース確認済み] 二元の漸近的に良い符号 $`C`$ に対し、非零で相異なる座標の読取りを持ち、三つの部分空間で
+```math
+              C=U_1+U_2+U_3,\qquad U_j^{*2}\le C
+ \tag{323}
+```
+とできる列があれば $`r_*=3`$ である。各 $`x`$ を $`x_1+x_2+x_3`$ と線形に分け、$`D(x,y)=\sum_j x_j\cdot y_j`$ とすればよい。座標ごとに階数一以下の和であり、対角は $`x`$ である。逆に二つで済めば §47 が検出率を零に近づける。一つの大きな $`U`$ だけなら (321) で得られた。
+
+[開予想] (323) で一番大きい $`U_j`$ は $`\dim C/3`$ 以上を要する。この一つを作る段階で排除できるか。否定的な結果が得られても (323) の経路だけを閉じる。一般の (305) には、全ての読取りを共通の三部分空間で分解する仮定がない。
 
 ### 63.4　第四候補　一つの交差の失敗から全翻訳まで、状態数の増加を何乗に抑えられるか
 
@@ -24133,7 +24613,7 @@ for h0 in [(0,0,1,1),(0,1,1,2,2),(0,1,2,0,1,2)]:
 - **分解と行列。** §18 の比較対象は Curry らの有限半順序上の層の最小分解と Balmer–Gallauer『Finite permutation resolutions』である。(64) では全指定を保った各段の最大数を問う。§§17,24,39–41 では de Seguins Pazzis らによる可逆行列のアフィン空間の研究と、和で指定された複数の剰余類を分けた。§40 では Edmonds のマトロイド交叉定理、§47 では Tutte のグラフ的マトロイドの除外マイナー定理を使う。後者は Oxley『Matroid Theory』も参照。
 - **計算。** §22 の決定不能性は Davis–Putnam–Robinson–Matiyasevich の定理と Denef『The Diophantine problem for polynomial rings of positive characteristic』を使う。§§57–58 は Ax–Kochen、Ershov による2進体の決定可能性を使う。Macintyre の冪述語を加えた量化消去は関連する記述法である。有限2群の表を無限に列挙するだけでは否定時の停止は出ない。
 - **判定と計数。** Valiant の計数問題、Linial の彩色多項式の計算、Goldmann–Russell『The complexity of solving equations over finite groups』、Dyer–Greenhill『The complexity of counting graph homomorphisms』を参照。Bulatov と Zhuk による有限制約充足の二分定理と Bulatov–Dalmau『A simple algorithm for Mal'tsev constraints』を背景に、§§33–43 では型を固定する箇所、追加診断、定数を指定できるか、解を再同定で割るかを区別した。
-- **曲線。** (226) は García–Stichtenoth『On the asymptotic behaviour of some towers of function fields over finite fields』の塔、(250) は Bassa–Beelen–Garcia–Stichtenoth『Towers of function fields over non-prime finite fields』の下界による。Riemann–Roch と点数評価から距離を得る部分と、全点で同じ対角つき双線形写像を使う部分を分けた。
+- **曲線。** (226) は García–Stichtenoth『On the asymptotic behaviour of some towers of function fields over finite fields』の塔、(250) は Bassa–Beelen–Garcia–Stichtenoth『Towers of function fields over non-prime finite fields』の下界による。Riemann–Roch と点数評価から距離を得る部分と、全点で同じ対角つき双線形写像を使う部分を分けた。(321)–(322) は Randriambololona『Asymptotically Good Binary Linear Codes With Asymptotically Good Self-Intersection Spans』の構成を部分空間上の検査に適用した。
 - **可視群の選択。** §60 は Yoneda の補題、Schur–Zassenhaus、有限2群の群環の増大イデアルによる標準的な列を使う。(290i) は初等可換群の群環の計算である。比較対象は Jennings の群環の根基の冪と Serre『Trees』の群のグラフである。(290a) の必要性には延長の差、十分性には中心を指定した (290b)–(290d) が要る。(290j) では可視群の全射を使うと左右で条件が変わる。
 - **比較の類の大きさ。** §61 では Steenrod 平方の積公式、射影束公式、Illman の有限群の滑らかな作用の同変三角形分割、Nešetřil–Rödl の順序付き超グラフの Ramsey 定理、Kan の細分と延長、Whitehead『A certain exact sequence』、Dold–Thom の無限対称積定理と有限被覆の安定な移送を使う。Quillen の初等可換部分群による検出、Antieau–Williams らの位相的な周期と指数の問題は比較対象である。冪零性だけでなく、(293) から (294) へ固定条件を変更すること、(295) で非可逆射があっても群の問題に戻すこと、(301) の共有辺、(303a) の固定部分と §§61.13–14 の被覆の使い分けが導出の要所である。
 - **六次元の費用の差。** §§61.31–42 の既知の入力は上のほかに Dold『Homology of symmetric products and other functors of complexes』と対称積の連結性、Dold–Kan 対応、Serre の Eilenberg–Mac Lane 空間の二元係数コホモロジー、Serre スペクトル系列の推移定理と平方の公式（Araki–Vázquez）、Freudenthal の懸垂定理、安定な Postnikov 系、標準のカップ積の高次の面の公式である。第9章の核と第16章の比較を保ったまま一点の所だけ可視群を捨てる (303ai)、(303aj) の像を消す円柱、(303ao) で持ち上げを選ぶ方法、(303at) から (303ar) を経て (303bb) に戻る導出を本ノートで組み合わせた。
