@@ -30,7 +30,7 @@
 
 ### 先に結論を読むには
 
-**同じ三層の比較が、中間モデルを一度増やすだけでどれだけ小さい群に戻せるか。** [部分証明・特殊ケース確認済み] [§61.141](#n38-rank-radius) では、自己同型を全段で六十四元にし、一つの射でその一部を残す。中段ごとの行列を一枚の行列で近似し、差の階数の最大を最小にした値を $`h`$ とすると、核の最小の上限は $`64\cdot8^h`$ となる。最小値を達成するには、[§61.143](#n38-forced-s3) によりどこかで三次対称群の $`h`$ 重積が作用の像に現れる。ところが [§61.152](#n38-drop512) では、細分を一回許せば、必要な位数は64と512の二通りに落ちる。上限からの判定は [§61.145](#n38-matrix-helly) の NP 完全な問題から、全行列が等しいかの照合まで簡単になる。細分前に上限 $`64\cdot8^q`$ で検出すべき最悪の失敗には [§61.148](#n38-two-bases) で $`\binom{2q+2}{q+1}`$ に比が1で近付く個数の中段が要る。
+**同じ三層の比較が、中間モデルを一度増やすだけでどれだけ小さい群に戻せるか。** [部分証明・特殊ケース確認済み] [§61.141](#n38-rank-radius) では、自己同型を全段で六十四元にし、一つの射でその一部を残す。中段ごとの行列を一枚の行列で近似し、差の階数の最大を最小にした値を $`h`$ とすると、核の最小の上限は $`64\cdot8^h`$ となる。最小値を達成するには、[§61.143](#n38-forced-s3) によりどこかで三次対称群の $`h`$ 重積が作用の像に現れる。ところが [§61.152](#n38-drop512) では、細分を一回許せば、必要な位数は64と512の二通りに落ちる。上限からの判定は [§61.145](#n38-matrix-helly) の NP 完全な問題から、全行列が等しいかの照合まで簡単になる。細分前に上限 $`64\cdot8^q`$ で検出すべき最悪の失敗には、[§61.148](#n38-two-bases) で漸近的な下界が得られ、[§61.153](#n38-helly-exact) で全ての $`q`$ についてちょうど $`\binom{2q+2}{q+1}`$ 個の中段が要ると分かる。[§61.157](#n38-retain-all) では同じ個数で、比較を追加した後も全ての中心を保てる。選び出す時間は表長の多項式の $`2^{O(q)}`$ 倍である。ところが [§61.159](#n38-eth-radius) では、実現の有無を決める時間の $`2^{O(q^2)}`$ を、指数時間仮説の下では $`2^{o(q^2)}`$ に改善できない。
 
 **細分を許しても残る困難もある。** [部分証明・特殊ケース確認済み] [§61.133](#n38-central-lift) では、全ての先で中心に残る自己同型が自明となる場所を調べる。各対象の下でその場所が空でなく連結なら、比較の積のずれをその中心部分に入れられることが、細分後の実現の必要十分条件となる。[§61.137](#n38-three-levels) の二元の例では、辺にある八元の自己同型を三角形で六十四元に埋め込むだけで、実現の有無が NP 完全になる。辺にも六十四元を許して中心の一ビットを次の射で消すと、[§61.139](#n38-quaternion-switch) の四元数群を使って同じ彩色の否定例を全て実現できる。
 
@@ -38148,6 +38148,556 @@ code 56 65536
 
 **見えていた差の行方。** 例えば中段二つに零と $`2s`$ 次の単位行列を指定すると、細分前の最小値 $`64\cdot8^s`$ と細分一回の512の比は $`8^{s-1}`$ である（$`s\ge1`$）。前者の判定は一般に NP 完全、後者の判定は行列の全てが等しいかだけである。§61.137 では中間の群の中心を上段で中心から外すことにより、細分後も NP 完全な存在判定が残る。**細分がどの困難を取り去るかは、同じ三層でも、自己同型をどう運ぶかによる。**
 
+<a name="n38-helly-exact"></a>
+
+### 61.153　不可能性を見るのに必要な中段の個数は二項係数に等しい
+
+[部分証明・特殊ケース確認済み] **(303jb) の差を全て埋める。** $`q\ge0,\ n=q+1`$ とし、(303im) の三層の表で、核の位数の上限を中段で $`64\cdot8^q`$ とする。細分前に使う上限である。どの行数と列数に対しても、同じ上段と下段、同じ直行の射を保ったまま、中段を次の個数まで残せば全体の不可能性を示せる。**全ての半径で**、この個数未満では足りない表がある。
+```math
+       \boxed{\qquad h_q=\binom{2q+2}{q+1}.\qquad}
+   \tag{303je}
+```
+上段も下段も $`q+2`$ 個の表だけで下界に達する。例えば $`q=3,4,5`$ で、前の構成が残した2、8、32の差が消え、70、252、924が答えになる。
+
+**同時に解く二つの問題。** §61.148 の $`E,U,V,a,b,d,N`$ を使う。$`a,b\ge1`$ とする。次の普通の問題と、次節の一対を指定した問題を、$`a+b`$ に関する同時帰納法で扱う。
+
+- 普通の問題では (303jc) を **$`d`$ によらず** 成立させる。すなわち $`[X_i],[Y_i]`$ は外積について双対、全ての $`Y_i`$ は $`U`$ と交わり零、$`X_i`$ と $`V`$ の交わりが非零の添字は $`N\not\equiv\mathbf1_{d=0}\pmod 2`$ のとき一つ、それ以外では零とする。
+- 交わりの条件を満たさない一つの添字を例外と呼ぶ。$`U,V`$ と二組の基底を交換すれば、例外を反対側に置ける。後で**二つの例外を、位置を合わせてから一度に消す**。
+
+普通の問題が解ければ、$`a=b=n,\ U=V`$ として $`N`$ は偶数だから、両側の全てが $`U`$ の補空間である。$`E`$ を二つの $`n`$ 次元空間の和とし $`U`$ を第二成分とする。第一成分から第二成分への写像のグラフとして $`X_i,Y_i`$ をそれぞれ $`P_i,A_i`$ と書けば、
+```math
+   \det(P_i-A_j)=\mathbf1_{i=j},\qquad
+   \forall P\ \ \exists j\quad \det(P-A_j)=1 .
+   \tag{303jf}
+```
+後半は $`P`$ のグラフの外積が非零で $`[Y_j]`$ が基底だからである。従って $`A_j`$ 全てでは半径 $`q`$ の中心がなく、どの一枚を抜いても $`P_j`$ が中心になる。(303in) に戻せば (303je) の下界となる。上界は §61.146 にある。
+
+**普通の問題で残る場合。** $`d\le1`$ は §§61.148–149 の議論で済む。$`d\ge2`$ の場合も、§61.149 の二つの小さい問題で交わりの次元をともに $`d-1`$ にできる。それぞれの個数 $`N_1,N_2`$ がともに奇数でなければ、帰納法で例外は計一つ以下である。両方奇数なら合計では例外は要らないが、二つの問題に一つずつ例外が必要となる。ここだけを §61.156 で処理する。
+
+**二元体での難しさ。** 元が三つ以上ある体ならこの最後の工夫も要らない。$`\min(a,b)=1`$ では、指定のベクトルの全成分と超平面の式の全係数を非零とし、積和だけを所定の値に合わせられる。任意の元が二つの非零元の和になるからである。両次元が2以上なら、§61.149 で $`d>0`$ のときは共通部分を切り、$`d=0`$ のときは $`\ell(x),\ell(y)`$ をどちらも非零、和を1として両方の交わりを零に保てる。帰納法で両側の全てを補空間にできる。従って **行列の問題**としての (303je) はどの体でも同じである。二元体以外で (303io) の群の構成を使ったわけではない。
+
+### 61.154　最後の例外を指定の一対に置くには、階数二のずれを使う
+
+[部分証明・特殊ケース確認済み] **指定する位置。** $`E=X\oplus Y,\ \dim X=a,\ \dim Y=b`$ とし、$`0\ne w\in X,\ 0\ne s\in Y^*`$ と一次写像 $`T:X\to Y`$ を取る。
+```math
+   U=\{x+Tx:x\in X\},\qquad V=\langle w\rangle\oplus\ker s,\qquad
+   e=s(Tw),\qquad \binom{a+b}a\equiv 1+e\pmod2 .
+   \tag{303jg}
+```
+$`U\cap V`$ が非零なのは $`e=0`$ のときに限る。$`X\cap V=\langle w\rangle`$、$`U\cap Y=0`$ だから、$`(X,Y)`$ が例外である。次の仮定の下で、**この一対をそのまま含めて**普通の問題を解ける。
+
+- $`a,b\ge2`$ では $`\operatorname{rank}T=2,\ Tw\ne0,\ sT\ne0`$。
+- $`\min(a,b)=1`$ では $`T\ne0`$。
+
+$`E^*=Y^*\oplus X^*`$ の中で全てを消滅空間に替えると、$`X,Y`$ の場所に $`Y^*,X^*`$ が来る。$`w,s,T`$ は $`s,w,T^*`$ に替わる。対の交わりが零という条件は、二つの次元の和が全次元なので変わらない。従ってこの問題では $`a,b`$ を交換できる。
+
+**一次元での始め方。** $`a=1`$ なら $`Y`$ の基底を、全ての元で $`s`$ が1、総和が $`Tw`$ になるように取れる。(303jg) は $`s(Tw)=b\bmod2`$ で、$`Tw`$ は零でないからである。実際、二組の非零なベクトルと非零な汎関数は、取り合わせた値が等しければ一次同型で移り合う。核の基底とその外の一点を、ベクトルの位置を指定して選べばよい。この基底の先頭に $`w`$ を足し、各直線とその残りの超平面を組にする。$`w+Tw`$ が全基底の和であり、求める形になる。$`b=1`$ は上の交換で従う。
+
+**階数二を保つ切り方。** $`a,b\ge2`$ とし
+```math
+       I=T(X),\quad h=Tw,\quad
+       f=\binom{a+b-1}{b}\bmod2 .
+   \tag{303jh}
+```
+$`f`$ は §61.149 の第二の組の個数の偶奇である。$`e=0`$ なら二つの組の個数は異なる偶奇なので、必要なら交換して $`f=1`$ とする。$`e=1`$ なら交換によって $`b\ge3`$ または $`a=b=2`$ とする。
+
+平面 $`I`$ 上で、$`s|_I`$ と独立な汎関数 $`\ell`$ を $`\ell(h)=f`$ となるように取る。実際、$`e=1`$ なら残る二つの非零な汎関数は $`h`$ で異なる値を取り、$`e=0`$ なら両方とも1を取る。**階数一ではこの選択ができない。**
+
+$`s(v)=\ell(v)=1`$ の $`v\in I`$ を取る。$`b>2`$ なら $`z\in\ker s\setminus I`$ を一つ選び、$`b=2`$ なら $`z=0`$ とする。$`\ell`$ を $`E`$ に延ばし $`X`$ と $`z`$ で零とする。$`u=v+z`$ として §61.149 の $`H=\ker\ell,\pi`$ を使う。$`u`$ は $`U,V`$ の両方の外である。$`\ell`$ は $`U,V`$ のどちらの上でも非零である。
+
+第一の組では $`X,Y\cap H`$ を指定する。$`T'=\pi T`$、$`s'=s|_{Y\cap H}`$、$`w'=w`$ で
+```math
+      s'T'=sT+\ell T,\qquad e'=e+f .
+   \tag{303ji}
+```
+従って第一の組の個数は $`1+e'`$ と同じ偶奇である。$`b>2`$ なら $`u\notin I`$ より階数二で $`T'w\ne0`$、独立性から $`s'T'\ne0`$ である。$`b=2`$ なら $`T'`$ は階数一で、先に示した一次元の場合になる。従って第一の組で指定の一対を得る。その持ち上げが $`(X,Y)`$ である。
+
+第二の組の $`(U\cap H)\cap\pi V`$ が零である条件は $`f=1`$ である。実際 $`\pi V=\langle w\rangle+(Y\cap H)`$ なので、非零の共通元があるには $`w+h\in H`$ が必要十分である。従ってこちらは普通の問題で例外が要らない。組を合わせれば主張を得る。
+
+### 61.155　共通部分が大きいときの例外の位置
+
+[部分証明・特殊ケース確認済み] **もう一つの指定。** $`1\le m\le\min(a-1,b)`$、$`N=\binom{a+b}a`$ が奇数であるとする。$`E`$ の基底を
+$`w,x_1,\ldots,x_{a-1},y_1,\ldots,y_b`$ とし、$`b>m`$ なら $`v=y_{m+1}`$、$`b=m`$ なら $`v=0`$ とする。$`\langle\,\rangle`$ で線形包を表す。
+```math
+ \begin{aligned}
+    X&=\langle w,x_i\ (\text{全て})\rangle,\qquad
+    Y=\langle y_i\ (\text{全て})\rangle,\\
+    U&=\langle w+v,\ x_i+y_i\ (1\le i\le m),\ x_i\ (i>m)\rangle,\\
+    V&=\langle w,\ x_i+y_i\ (1\le i<m),\ y_i\ (i>m)\rangle .
+ \end{aligned}
+   \tag{303jj}
+```
+$`\dim(U\cap V)=m`$ である。このときも $`(X,Y)`$ を指定の一対として、他の全ての添字で両側の条件を満たせる。
+
+**帰納法。** $`m=1`$ のときは (303jg) で $`s`$ を $`y_1`$ の係数、$`T`$ を $`w\mapsto v,\ x_1\mapsto y_1`$、残り零とする。$`e=0`$ であり、$`b>1`$ のときに $`w`$ を一つずらしてあることで階数二の条件が全て成立する。
+
+$`m>1`$ のとき、§61.149 の二つの組のちょうど一方の個数が奇数である。次のどちらでも $`u`$ は $`U+V`$ の外にあり、共通の元 $`x_1+y_1`$ を $`H`$ の外に取る。従ってどちらの組も共通部分の次元は $`m-1`$ である。偶数個の組は普通の問題で例外が要らない。
+
+- 第一が奇数なら $`u=y_1`$、$`H`$ は残りの基底が張る空間とする。第一の $`\pi U,V\cap H`$ では $`x_1+y_1`$ が前者で $`x_1`$ に移り、後者から消える。$`x_1`$ を $`x`$ の列の最後に回せば (303jj) の $`m-1`$ の形になる。指定するのは $`X,Y\cap H`$ である。
+- 第二が奇数なら $`u=x_1`$ とする。$`v\ne0`$ のときは $`w'=w`$、$`v=0`$ のときは $`w'=w+x_1`$ とし、$`H`$ を $`w',x_2,\ldots,x_{a-1}`$ と全ての $`y_i`$ が張る空間とする。第二の $`U\cap H,\pi V`$ で $`y_1`$ を $`y`$ の列の最後に回す。$`v=0`$ の場合 $`U\cap H`$ に $`w'+y_1=w+x_1+y_1`$ が入り、$`\pi V`$ に $`w',y_1`$ が入る。従って初めて $`y`$ の余りができた場合にも、その最初のベクトルだけ $`w'`$ をずらす規約を保てる。$`v\ne0`$ の場合はもとの $`v`$ が余りの先頭に留まる。これで $`X\cap H,Y`$ を指定して (303jj) の $`m-1`$ の形になる。
+
+いずれも指定の一対は $`(X,Y)`$ に持ち上がる。普通の問題と一対を指定した問題の間で行き来しても、ここまでの再帰で使った空間の次元は常に一つ低い。
+
+### 61.156　異なる組に残った例外を同時に消す
+
+[部分証明・特殊ケース確認済み] **両方の個数が奇数のとき。** §61.153 で残った $`d\ge2`$ の場合を扱う。$`m=d-1`$ とし、
+```math
+     H=\langle w\rangle\oplus L\oplus M,\qquad
+     L=\langle x_1,\ldots,x_{a-1}\rangle,\quad
+     M=\langle y_1,\ldots,y_{b-1}\rangle,\qquad
+     E=H\oplus\langle u\rangle
+```
+とする。余りがあれば $`x_*=x_{m+1},\ y_*=y_{m+1}`$ とし、ない側ではそれぞれ零とする。$`r_i=x_i+y_i`$ と置いて次を使う。
+```math
+ \begin{aligned}
+   U_0&=\langle w+y_*,\ r_i\ (i<m),\ x_i\ (i>m)\rangle,\\
+   V_0&=\langle w+x_*,\ r_i\ (i<m),\ y_i\ (i>m)\rangle,\\
+   U&=U_0+\langle r_m+u\rangle,\qquad
+   V=V_0+\langle r_m+u\rangle .
+ \end{aligned}
+   \tag{303jk}
+```
+$`U_0\cap V_0`$ は $`w+x_*+y_*`$ と $`r_i\ (i<m)`$ で張られる。従って指定の次元 $`a,b,d`$ である。与えられた $`U,V`$ へは共通部分の基底から延ばして一次同型で移せる。
+
+1. 第一の組の $`\pi U,V_0`$ には、(303jj) で $`w`$ の代わりに $`w+x_*`$ を使える。実際 $`x_*`$ は $`U_0`$ に入っている。この組で $`(\langle w\rangle+L,M)`$ を例外とする。
+2. 第二の組では順を交換して $`\pi V,U_0`$ に (303jj) を使う。$`w`$ の代わりに $`w+y_*`$ を使い、順を元に戻せば $`(L,\langle w\rangle+M)`$ が例外である。
+
+二つの一対を持ち上げると次の左側になる。これだけを右側で置き換える。
+```math
+ \begin{array}{cc|cc}
+    X_1&Y_1&X'_1&Y'_1\\
+    L+\langle w\rangle&M+\langle u\rangle&
+    L+\langle w+u\rangle&M+\langle u\rangle\\
+    \hline
+    X_2&Y_2&X'_2&Y'_2\\
+    L+\langle u\rangle&M+\langle w\rangle&
+    L+\langle u\rangle&M+\langle w+u\rangle
+ \end{array}
+   \tag{303jl}
+```
+外積では $`[X'_1]=[X_1]+[X_2]`$ と $`[Y'_2]=[Y_2]+[Y_1]`$ で、互いに逆転置の基底変換である。**共有する $`L,M`$ を指定していたので、和を取っても各々が一つの部分空間の外積になる。** $`[V]`$ との対は $`X_1,X_2`$ で0、1、$`[U]`$ との対は $`Y_1,Y_2`$ で1、0であったから、置き換え後には全て1になる。他の対は不変である。これで両方の例外がなくなり、同時帰納法と (303je) が従う。
+
+<a name="n38-retain-all"></a>
+
+### 61.157　追加の比較が来ても全ての中心を保つ、決定的な縮小
+
+[部分証明・特殊ケース確認済み] **(303je) と同じ個数で、任意の中心に対する検査ができる。** 体を $`k`$、同じ長方形の行列を $`A_i`$、上限を $`0\le q_i\le q`$ とする。例外を $`t\ge0`$ 個まで認めることも考える。$`n=q+1`$、$`C=\binom{2n}n`$ とする。添字の部分集合 $`B`$ で
+```math
+ \begin{gathered}
+  |B|\le(t+1)C,\\
+  \forall X\ \ \forall r\in\{0,\ldots,q\}\ \ \forall D,\quad |D|\le t
+     \quad\Longrightarrow\\
+  \left(\ \forall i\notin D,\quad
+         \operatorname{rank}(X-A_i)+q-q_i\le r\ \right)
+     \iff
+  \left(\ \forall i\in B\setminus D,\quad
+         \operatorname{rank}(X-A_i)+q-q_i\le r\ \right)
+ \end{gathered}
+   \tag{303jm}
+```
+となるものを決定的に選べる。$`D`$ は削除する添字の集合である。同じ $`B`$ が任意の拡大体上の $`X`$ にも使える。特に $`r=q`$ とすれば元の上限であり、$`r`$ を下げれば一様に厳しくした検査になる。後から任意の条件を追加できる。$`D`$ を存在量化して、高々 $`t`$ 件だけ破ってよいとする判定も保存する。個数の上界は二元体上の一様な上限でも最良である。
+
+**一変数だけで階数を検査する。** $`m`$ 行 $`p`$ 列の任意の行列 $`Z`$ を考える。添字を1から始め、変数 $`z`$ を使う。
+```math
+ \begin{gathered}
+   L_{ij}=z^{B_0ij},\quad R_{ji}=z^{ji}\qquad
+           (1\le i\le n),\qquad B_0=1+p\,n(n+1)/2,\\
+   L\in k[z]^{n\times m},\qquad R\in k[z]^{p\times n},
+   \qquad
+   \det(LZR)\ne0\ \text{in }k[z]
+          \quad\Longleftrightarrow\quad\operatorname{rank}Z\ge n .
+ \end{gathered}
+   \tag{303jn}
+```
+ここで $`Z`$ は $`z`$ を含まない。階数が足りなければ直ちに零となる。十分な場合、独立な $`n`$ 行を大きな番号から順に取る。これが小さい順で $`i_1<\cdots<i_n`$ のとき、他の独立な $`n`$ 行の第 $`j`$ 番目は $`i_j`$ 以下である。どの末尾区間でも取った行数はその区間の階数と $`n`$ の小さい方だからである。この行の中で正則な小行列になる $`n`$ 列も同様に選ぶ。
+
+Cauchy–Binet の展開で $`L`$ の対応する小行列式は、最高次数 $`B_0\sum_{j=1}^n j i_j`$ の項を一つだけ持つ。逆順になった一対を入れ替えれば次数が厳密に増えるからである。$`R`$ でも同じで、その次数は $`B_0`$ 未満である。従って積の最高次はまず行を、次に列を上で選んだものに限る。その係数は符号を除いて選んだ正則な小行列の行列式であり、消えない。
+
+**選び方。** 各行列に二つずつ $`q`$ 次の正方形を直和する。$`D_j`$ は先頭 $`j`$ 成分だけ1で残り零の対角行列とする。
+```math
+      \widehat A_i=A_i\oplus D_{q-q_i}\oplus0,\qquad
+      \widehat X_r=X\oplus0\oplus D_{q-r}.
+   \tag{303jo}
+```
+拡げた行数と列数に (303jn) を適用する。$`L\widehat A_iR`$ の全ての小行列式を零次の1も含めて並べた $`C`$ 成分の列から、$`k(z)`$ 上で列空間の基底を選ぶ。元の添字を残し、その列を除いて同じ操作をさらに $`t`$ 回繰り返す。列が尽きれば終えてよい。
+
+$`X,r`$ を固定したとき、$`\det(L\widehat X_rR-L\widehat A_iR)`$ は §61.146 の展開により、この列に関する一次式である。(303jn) と (303jo) で、検査に失敗することがちょうどその値が非零となることに対応する。選ばれなかった列で失敗すれば、各回ごとに選ばれた列の少なくとも一つで失敗する。それらは異なるので、$`t`$ 件を除いても失敗が残る。これで (303jm) を得る。添字を指定して一件だけ外す場合も、残すと決めた行列の一部を後から変更する場合も、この削除と条件の追加で扱える。
+
+**時間。** 二元体で表の長さを $`N_0`$ とすると $`2^{O(q)}N_0^{O(1)}`$ 時間で選べる。$`t`$ は添字数で抑えればよい。(303jn) の次数は次元と $`q`$ の多項式で抑えられる。列の消去でも $`C`$ 行までの小行列式の次数は成分の次数の $`C`$ 倍以下である。例えば消去後の各成分を、それまでに選んだ正則部分の行列式と一行一列を加えた行列式の比として、毎回約分して計算すればよい。有限体の点を一つ代入して非零性を推定する手続きは使わない。
+
+**鋭さ。** (303jf) の各指定を $`t+1`$ 回ずつ置く。どの一件でも捨てたとすると、その指定の他の $`t`$ 件を $`D`$ として、対応する $`P_i`$ に対し (303jm) が外れる。これは「どの $`D`$ でも」を「ある $`D`$ で」に弱め、中心も存在量化してよい場合でも同じ下界を与える。元の全体で $`t`$ 件を除いても必ず全種類が残るが、一件でも捨てていれば一種類を消せるからである。
+
+### 61.158　次の比較を受け取る診断に最低何ビットを残すか
+
+[部分証明・特殊ケース確認済み] **上限を満たすかだけを答える診断。** 下段と上段をそれぞれ $`n+1`$ 点に固定する。後から (303im) の中段を好きなだけ追加でき、各回で核の最大位数が $`64\cdot 8^{n-1}`$ 以下の実現があるかだけを答える。診断には任意の計算を許し、これまでの表は診断に残した情報からだけ参照できるとする。中段は独立に追加し、以前の中段を後から参照する名前は要らない。
+
+**この診断が区別すべき状態は、可能な中心の集合と一対一に対応する。** 同じ集合なら、追加分の条件と交わりを取るので今後とも答えは等しい。逆に異なるなら片方だけに入る中心 $`P`$ を選び、$`P`$ を含む半径 $`n-1`$ の球を全て追加する。これで中心を $`P`$ 一つにできる。実際 $`X\ne P`$ に対し、ある非零の列 $`v`$ で $`(X-P)v\ne0`$ となる。$`v`$ をその値へ移す正則行列 $`J`$ を取れば、$`A=X-J`$ は $`P-A`$ が特異、$`X-A`$ が正則となる。有限体なので追加は有限回で済む。
+
+**下界。** (303jf) の $`C=\binom{2n}n`$ 枚の全ての部分集合は異なる状態を要する。$`i`$ 番目があるかを知るには、他の全ての種類を追加すればよい。すでにある種類は別の中段として重ねてよい。従って決定的な診断には少なくとも $`C`$ ビットの記憶が必要である。空の入力を許さないときも全ての状態を含めたい場合は、最初の一回の追加の前を初期状態に数える。上界には各追加後に (303jm) の $`t=0`$ を使い、行列を高々 $`C`$ 枚と枚数だけ残せばよい。計算中の作業領域を除くと $`n^2 C+\lceil\log_2(C+1)\rceil`$ ビットである。
+
+**誤りを許す場合。** 各入力と各固定した追加列に対し、最後の答えを外す確率を $`\epsilon<1/2`$ 以下とする。乱数を共有しても、記憶を $`b`$ ビットとすると
+```math
+     b\ \ge\ (1-H_2(\epsilon))C,\qquad
+     H_2(p)=-p\log_2 p-(1-p)\log_2(1-p)
+   \tag{303jp}
+```
+が要る。端点は連続延長とする。実際、独立で一様な $`C`$ ビット $`Z`$ に従い選んだ部分集合を固定順で読み、状態 $`M`$ を得る。共有乱数 $`R`$ と状態だけで各 $`Z_i`$ を、他の全ての種類を追加して推定できる。私的乱数も独立な公開乱数として与えてよい。追加時に時刻やそれまでの入力長を使うなら、それも状態に数える。各ビットの条件付きエントロピーは、推定の誤りを表すビットのエントロピー $`H_2(\epsilon)`$ 以下である。鎖則から $`H(Z\mid M,R)\le C H_2(\epsilon)`$ となり、$`H(Z\mid R)=C`$ から引けば (303jp) を得る。
+
+**残る問い。** これは既知の状態の識別と一方向の通信の下界に、(303jf) の全ての部分集合を入力できるようにしたものである。個数 $`C`$ は (303jm) では厳密に最良だが、任意の符号化で必要な**ビット数**にはまだ多項式の差がある。二元の $`n`$ 次正方行列上で、半径 $`n-1`$ の球の交わりとして現れる集合は幾つあるか。先に表を全て受け取ってから答えを一つだけ保存するなら、一ビットで済む。追加を許すかという量化の違いがここまで効く。
+
+<a name="n38-eth-radius"></a>
+
+### 61.159　中心を求める時間の指数は、指数時間仮説の下で半径の二乗になる
+
+[部分証明・特殊ケース確認済み] **(303jm) で短くできた後の探索。** $`v`$ 変数の3-SATが $`2^{o(v)}`$ と入力長の多項式の積の時間では解けないとする。指数時間仮説のこの形を使う。§61.145 の $`2^{O(q^2)}N_0^{O(1)}`$ で、決定的な手続きの $`O(q^2)`$ を $`o(q^2)`$ にすることはできない。行列を $`2q`$ 次、全ての上限を $`q`$ に限ってよい。§61.145 の対角成分を使う還元は一変数に二座標を費やしており、この結論には届かない。
+
+**長方形の全成分を変数にする。** $`v\ge1`$ とし、$`m=\lceil\sqrt v\rceil,\ h=3m,\ q=2h`$ とする。未知の中心を $`2q`$ 次の $`X`$ とする。以下の「指定」は常に、指定行列との階数距離を $`q`$ 以下にする制約である。
+
+1. 零と単位行列で §61.145 と同じく $`X`$ を階数 $`q`$ の射影とする。各 $`1\le i\le q`$ で、全ての $`j`$ について $`E_{ij}`$ を指定すれば $`e_i`$ が像に入る。入らなければ全ての行ベクトルが $`X`$ の行空間に入ってしまう。従って
+   ```math
+       X=\begin{pmatrix}I_q&Z\\0&0\end{pmatrix}.
+   ```
+2. $`h<i\le q`$ で全ての $`j`$ について $`E_{ji}`$ を指定し、$`X`$ の行空間に $`e_i^{\mathsf t}`$ を入れる。同じく $`I+E_{q+i,j}`$ で $`I-X`$ の像に $`e_{q+i}`$ を入れる。従って $`Z`$ の最後の $`h`$ 行と最後の $`h`$ 列が零となる。逆に左上 $`h`$ 次の $`Z_0`$ だけが任意なら、ここまでの全ての指定を満たす。
+3. $`k=1,3`$ のいずれかで、階数 $`k`$ の $`k\times h`$ 行列 $`P`$、$`h\times k`$ 行列 $`Q`$、任意の $`k`$ 次行列 $`D`$ を与えて、
+   ```math
+             \operatorname{rank}(P Z_0 Q+D)< k
+      \tag{303jq}
+   ```
+   を**一枚で**指定できる。
+
+**三番目の作り方。** 第1段階で使った二つの $`q`$ 次の各々を、前半と後半の $`h`$ 次に分ける。二つの前半を合わせた部分で、差行列を
+```math
+    \begin{pmatrix} B&Z_0+D'\\0&F\end{pmatrix},
+    \quad\operatorname{im}B=\ker P,\quad
+    \ker F=\operatorname{im}Q,\quad PD'Q=D
+   \tag{303jr}
+```
+とする。右辺の三式は基底を延ばせば満たせる。二つの後半を合わせた部分に階数 $`k+1`$ の定数行列を置く。残りの成分は零とする。$`Z_0`$ の位置と係数が元の $`X`$ と同じなので、指定行列は未知の値によらない。(303jr) では下段への像が $`h-k`$ 次元、下段が零になるものの上段の像は $`\operatorname{im}B`$ と $`(Z_0+D')\operatorname{im}Q`$ の和である。従って全体の階数は
+```math
+    2(h-k)+\operatorname{rank}(PZ_0Q+D)+k+1
+         =q+1-k+\operatorname{rank}(PZ_0Q+D).
+```
+これで (303jq) になる。
+
+**節の判定。** $`Z_0`$ を $`m`$ 次の九区画に分ける。$`k=1`$ で対角外の六区画の各成分を零とする。対角の三区画の対応する成分は二つずつ等しくする。二つの行の和と二つの列の和を取る $`P,Q`$ なら、交差して出る二成分がすでに零なので (303jq) が等式になる。これで $`m^2`$ ビットの三つの複製ができる。
+
+各変数を別の一成分に割り当てる。節の三つの位置をそれぞれ別の複製で読む。指定の行と列を取り出す $`P,Q`$ による $`PZ_0Q`$ は対角で、そこに三変数が並ぶ。同じ変数の繰り返しも許せる。正のリテラルの場所に1、負の場所に0を置いた対角行列を $`D`$ とする。真になった位置だけ対角が零になるから、$`k=3`$ の (303jq) はちょうど節の成立を要求する。短い節は繰り返しで三つにできる。
+
+従って充足する割当てから中心を作れ、どの中心からも充足する割当てが得られる。表長は多項式、$`q=6\lceil\sqrt v\rceil`$ であり所要の下界が従う。(303io) で三層の実現にもそのまま戻る。これは**候補の行列を絞る時間**と**それらを満たす中心を探す時間**の差である。指数時間仮説そのものの導出を含まない。
+
+### 61.160　補空間、中心、状態数を別々に照合する
+
+[部分証明・特殊ケース確認済み] **Python 3。** 最初の検査では行列式を計算しない。各非零ベクトルがどの $`Y_j`$ に入るかを全て記録し、$`X_i`$ の非零ベクトルからその和集合を取る。$`i`$ だけが抜けることを毎回検査する。次の検査で (303jn) は二元多項式の積と和で、(303jq) は元の大きさの行列の階数で調べる。
+
+<details>
+<summary>二組の外積の基底を作る手続きと、情報を残す手続きの検算</summary>
+
+**(303je)–(303jl)。** 先頭の一対を指定する場合はその部分空間自体も照合する。$`X`$ 側の次元を下げるときには双対空間に移す代わりに $`u`$ を $`X`$ に取り、$`Y`$ を含む超平面で切っている。
+
+```python
+from math import comb
+from collections import Counter
+calls=Counter()
+def basis(seq):
+    # Keep the original vectors, not the reduced rows.
+    A={}; out=[]
+    for v in seq:
+        x=v
+        while x:
+            i=x.bit_length()
+            if i not in A:A[i]=x;out.append(v);break
+            x^=A[i]
+    return tuple(out)
+def span(B):
+    E={0}
+    for v in B:E|={x^v for x in E}
+    return E
+def dim(E):return len(E).bit_length()-1
+def bases(E,U,V):
+    W=basis(sorted(U&V));d=len(W)
+    X=basis((*W,*sorted(U)))[d:]
+    Y=basis((*W,*sorted(V)))[d:]
+    Z=basis((*W,*X,*Y,*sorted(E)))[len(X)+len(Y)+d:]
+    return W,X,Y,Z
+def cut(E,u,ones,zeros):
+    F={0:0}
+    for i,v in enumerate(basis((*ones,*zeros,*sorted(E)))):
+        F.update({x^v:y^int(i<len(ones)) for x,y in F.items()})
+    assert F[u]==1 and not any(F[v] for v in zeros)
+    H={x for x in E if not F[x]}
+    return H,lambda S:{x if x in H else x^u for x in S}
+def linebasis(E,H,v,skip=0,drop=0):
+    # The normal and the point in the chosen coordinates.
+    n=dim(E);F=set(range(2**n));p=max(F)^skip;z=max(F)^drop
+    L={x for x in F if (x&p).bit_count()%2==0}
+    def ordered(A,B,u):
+        if u in B:return (*basis((u,*sorted(B))),min(A-B))
+        return (*basis(sorted(B)),u)
+    assert (z in L)==(v in H)
+    D={0:0}
+    for x,y in zip(ordered(F,L,z),ordered(E,H,v)):
+        D.update({p^x:q^y for p,q in D.items()})
+    return tuple(D[1<<i] for i in range(n))
+def bylines(B,Y):
+    return [(B[:i]+B[i+1:],(v,)) if Y else ((v,),B[:i]+B[i+1:])
+            for i,v in enumerate(B)]
+def ordinary(E,U,V):
+    a=dim(U);b=dim(V);d=dim(U&V)
+    W,X,Y,Z=bases(E,U,V)
+    odd=comb(a+b,a)%2
+    if min(a,b)==1:
+        H,K=(V,U) if a==1 else (U,V)
+        e=odd^int(d==0)
+        B=linebasis(E,H,max(K),e if a==1 else 0,e if a!=1 else 0)
+        return bylines(B,a!=1)
+    odd1=comb(a+b-1,a)%2
+    if d>1 and not odd and odd1:
+        calls['join']+=1
+        m=d-1;t=Z[-1]
+        c=tuple(x^w for x,w in zip(Z,W[1:]))
+        x=Z[:m]+X;y=c[:-1]+(c[-1]^t,)+Y
+        x0=X[0] if X else 0;y0=Y[0] if Y else 0
+        w=W[0]^x0^y0
+        J=flag(w^x0,x,y,m)
+        K=flag(w^y0,y,x,m)
+        return [(x+(w^t,),y+(t,)),(x+(t,),y+(w^t,))]+[
+            (P,Q+(t,)) for P,Q in J[1:]]+[(Q+(t,),P) for P,Q in K[1:]]
+    if d:
+        u=Z[0]
+        A,B=([W[0],u],[]) if d>1 or odd1 else ([X[0],Y[0],u],W)
+    else:
+        x,y=X[0],Y[0];u=x^y
+        A,B=([y,X[1]],[x]) if odd1 else ([x,Y[1]],[y])
+    H,pi=cut(E,u,A,B)
+    return [(P,Q+(u,)) for P,Q in ordinary(H,pi(U),V&H)]+[
+            (P+(u,),Q) for P,Q in ordinary(H,U&H,pi(V))]
+def rank2(E,U,V,X,Y):
+    a=dim(X);b=dim(Y);w=max(V&X)
+    assert len(V&X)==2 and len(U&Y)==1
+    T={x:next(y for y in Y if x^y in U) for x in X}
+    if a==1:return bylines((w,)+linebasis(Y,V&Y,T[w]),False)
+    if b==1:return bylines((max(Y),)+linebasis(X,U&X,w),True)
+    I=set(T.values());h=T[w];e=int(h not in V)
+    assert len(I)==4 and h and I-V and dim(V&Y)==b-1
+    assert e!=comb(a+b,a)%2
+    f=comb(a+b-1,b)%2
+    calls['rank2']+=1
+    if (e and (b>2 or a==2)) or (not e and f):
+        # t is the unique nonzero vector of the plane killed by ell.
+        t=next(x for x in I-V if int(h!=x)==f)
+        z=min((V&Y)-I,default=0)
+        u=next(x for x in I-V if x!=t)^z
+        H,pi=cut(E,u,[u],(*X,t,z))
+        R=rank2(H,pi(U),V&H,X,Y&H)
+        S=ordinary(H,U&H,pi(V))
+        return [(P,Q+(u,)) for P,Q in R]+[(P+(u,),Q) for P,Q in S]
+    u=next(x for x in X if T[x] not in (0,h) and int(T[x] not in V)==(e^1^f))
+    Z=[min((U&X)-{0})] if a>2 else []
+    H,pi=cut(E,u,[w,u,*Z],Y)
+    R=rank2(H,U&H,pi(V),X&H,Y)
+    S=ordinary(H,pi(U),V&H)
+    return [(P+(u,),Q) for P,Q in R]+[(P,Q+(u,)) for P,Q in S]
+def flag(w,x,y,m):
+    t=x[0];u=y[0]
+    v=y[m] if len(y)>m else 0
+    p=tuple(x[i]^y[i] for i in range(m))
+    U=span((w^v,*p,*x[m:]));V=span((w,*p[:-1],*y[m:]))
+    E=span((w,*x,*y));a=len(x)+1;b=len(y)
+    assert comb(a+b,a)%2 and dim(U&V)==m
+    if m==1:return rank2(E,U,V,span((w,*x)),span(y))
+    if comb(a+b-1,a)%2:
+        calls['y']+=1
+        H,pi=cut(E,u,[u],[w,*x,*y[1:]])
+        R=flag(w,x[1:]+(t,),y[1:],m-1)
+        S=ordinary(H,U&H,pi(V))
+        return [(P,Q+(u,)) for P,Q in R]+[(P+(u,),Q) for P,Q in S]
+    calls['x']+=1
+    w1=w if v else w^t
+    H,pi=cut(E,t,[t],[w1,*x[1:],*y])
+    R=flag(w1,x[1:],y[1:]+(u,),m-1)
+    S=ordinary(H,pi(U),V&H)
+    return [(P+(t,),Q) for P,Q in R]+[(P,Q+(t,)) for P,Q in S]
+def test(R,a,b,U,V,pair=None):
+    m=comb(a+b,a)
+    assert len(R)==m
+    if pair:assert tuple(map(span,R[0]))==pair
+    bad=0;F={}
+    for j,(P,Q) in enumerate(R):
+        T=span(Q)
+        assert len(T)==2**b and len(T&U)==1
+        for x in T-{0}:F[x]=F.get(x,0)|(1<<j)
+    for i,(P,Q) in enumerate(R):
+        T=span(P)
+        assert len(T)==2**a
+        bad+=len(T&V)!=1
+        mask=0
+        for x in T-{0}:mask|=F.get(x,0)
+        assert mask==((1<<m)-1)^(1<<i)
+    assert bad==(m%2!=int(len(U&V)==1))
+    return m*m
+for n in range(1,9):
+    U=set(range(2**n))
+    v=test(ordinary(set(range(4**n)),U,U),n,n,U,U)
+    print('graph',n,comb(2*n,n),v)
+s=t=0
+for a in range(2,12):
+  for b in range(1,13-a):
+    if not comb(a+b,a)%2:continue
+    x=tuple(1<<i for i in range(1,a));y=tuple(1<<i for i in range(a,a+b))
+    for m in range(1,min(a-1,b)+1):
+        p=tuple(x[i]^y[i] for i in range(m));v=y[m] if m<b else 0
+        U=span((1^v,*p,*x[m:]));V=span((1,*p[:-1],*y[m:]))
+        t+=test(flag(1,x,y,m),a,b,U,V,(span((1,*x)),span(y)))
+        s+=1
+print('flags',s,t,sorted(calls.items()))
+s=t=0
+for a in range(1,11):
+  for b in range(1,12-a):
+    E=set(range(2**(a+b)));U=set(range(2**a))
+    for d in range(min(a,b)+1):
+        V=span([1<<j for j in (*range(d),*range(a,a+b-d))])
+        t+=test(ordinary(E,U,V),a,b,U,V)
+        s+=1
+print('ordinary',s,t)
+```
+
+```text
+graph 1 2 4
+graph 2 6 36
+graph 3 20 400
+graph 4 70 4900
+graph 5 252 63504
+graph 6 924 853776
+graph 7 3432 11778624
+graph 8 12870 165636900
+flags 34 1874858 [('join', 23), ('rank2', 210), ('x', 11), ('y', 34)]
+ordinary 180 5131044
+```
+
+各行は $`n`$、両側それぞれの基底数、交わりを検査した対の総数である。八次では各側12,870個であった。次の行では全次元12までの (303jj) の34通りを別に検査した。括弧内はここまでに (303jl)、階数二、$`x`$ 側と $`y`$ 側を切る操作を使った回数である。最後の行は全次元11までの全ての $`a,b,d`$ について普通の問題を検査した結果である。
+
+**(303jm)–(303jr)。** 多項式の第 $`j`$ ビットは $`z^j`$ の係数である。二次の交わりの個数は全ての部分集合から更新して数える。最後の二つでは $`m=1,2`$ を使う。
+
+```python
+from itertools import product
+def rk(A):
+    D={}
+    for a in A:
+        while a:
+            k=a.bit_length()
+            if k not in D:D[k]=a;break
+            a^=D[k]
+    return len(D)
+def mat(x,n):
+    return [x>>(n*i)&(2**n-1) for i in range(n)]
+def mul(a,b):
+    z=0
+    while b:
+        z^=a<<((b&-b).bit_length()-1)
+        b&=b-1
+    return z
+
+# n=2. Polynomials are bit sets of exponents.
+def compress(A):
+    d=len(A);B=1+3*d
+    def entry(i,j):
+        x=0
+        for a,row in enumerate(A,1):
+            for b in range(1,d+1):
+                if row>>(b-1)&1:x^=1<<(B*i*a+b*j)
+        return x
+    a,b,c,d0=[entry(i,j) for i,j in product((1,2),repeat=2)]
+    return (1,a,b,c,d0,mul(a,d0)^mul(b,c))
+for d in (2,3,4):
+    hist=[0,0]
+    for x in range(2**(d*d)):
+        A=mat(x,d);good=rk(A)>=2
+        assert bool(compress(A)[-1])==good
+        hist[good]+=1
+    print("polynomial",d,hist)
+def choose(L):
+    piv={};out=[]
+    for i,A in L:
+        v=A
+        for j in range(len(A)):
+            if not v[j]:continue
+            if j not in piv:
+                piv[j]=v;out.append(i);break
+            u=piv[j]
+            v=tuple(mul(u[j],a)^mul(v[j],b) for a,b in zip(v,u))
+    return set(out)
+M=[(x,r) for x in range(16) for r in (0,1)]
+Z=[(i,compress(mat(x,2)+[4*(1-r),0])) for i,(x,r) in enumerate(M)]
+S=choose(Z);T=choose([(i,z) for i,z in Z if i not in S])
+tests=0
+for x,r in M:
+    bad={j for j,(y,h) in enumerate(M) if rk(mat(x^y,2))+1-h>r}
+    for mask in (set(),*({i} for i in range(len(M)))):
+        assert bool(bad-mask)==bool((bad-mask)&(S|T))
+        tests+=1
+print("remove",len(S),len(T),tests)
+F=[sum(1<<y for y in range(16) if rk(mat(x^y,2))<2) for x in range(16)]
+states={65535}
+for Z0 in F:states|={z&Z0 for z in states}
+for x in range(16):
+    z=65535
+    for u in F:
+        if u>>x&1:z&=u
+    assert z==1<<x
+print("states",len(states),(len(states)-1).bit_length())
+
+# q=2h, rows and columns in the order of (303jr), then the constant part.
+def kernel(p,h):
+    # Image = kernel of the row p, rank h-1. Use its transpose as F.
+    u=(p&-p).bit_length()-1
+    return [p^(1<<u) if i==u else 1<<i for i in range(h)]
+def transpose(A):
+    return [sum((x>>j&1)<<i for i,x in enumerate(A)) for j in range(len(A))]
+def check(Z,B,F,k):
+    h=len(Z)
+    W=[x|(y<<h) for x,y in zip(B,Z)]+[x<<h for x in F]
+    W+=[(1<<(2*h+i)) if i<=k else 0 for i in range(2*h)]
+    return rk(W)<=2*h
+def linear(Z,u,v):
+    h=len(Z)
+    return check(Z,kernel(u,h),transpose(kernel(v,h)),1)
+legal=[]
+for x in range(512):
+    Z=mat(x,3)
+    a=all(linear(Z,1<<i,1<<j) for i,j in product(range(3),repeat=2) if i!=j)
+    b=all(linear(Z,t,t) for t in (3,5))
+    if a and b:legal.append(x)
+assert legal==[0,273]
+tests=hits=0
+for x in range(16):
+    A=mat(x,2)
+    Z=[a<<(2*i) for i in range(3) for a in A]
+    for C in product(range(8),repeat=3):
+        B=[1<<i for i in range(6)];F=B[:];Y=Z[:]
+        ok=False
+        for j,c in enumerate(C):
+            i=c>>1;t=2*j+i//2;u=2*j+i%2
+            B[t]=F[u]=0
+            Y[t]^=(c&1)<<u
+            ok|=(x>>i&1)==(c&1)
+        assert check(Y,B,F,3)==ok
+        tests+=1;hits+=ok
+print("packing",legal,tests,hits)
+```
+
+```text
+polynomial 2 [10, 6]
+polynomial 3 [50, 462]
+polynomial 4 [226, 65310]
+remove 6 6 1056
+states 654 10
+packing [0, 273] 8192 7168
+```
+
+最初の三行は次数別に (303jn) で零、非零となった行列数。次は二次の16行列と半径0、1を全て組にして二回基底を抜いたときの枚数と、一件まで削除して答えを照合した回数である。§61.158 の状態は $`n=2`$ で初期状態を含め654通り、従って任意に符号化してよく更新表を記憶量に数えないときの最小値は10ビットとなる。最後は九ビットを全て走査したときに残る二行列の整数表示と、四変数の全割当てと符号付きの全ての三つ組を合わせた検査回数と成立回数である。
+
+</details>
+
 <a name="n38-fifteen"></a>
 
 ## 62　十五件を崩して残った問い
@@ -39316,6 +39866,9 @@ special 6 5 1
 - **中間の次元と行列の階数。** §§61.80–92 では Yoneda 積、Eilenberg–Zilber、Dold–Kan、相対 Hurewicz、普遍係数定理、Serre の Eilenberg–Mac Lane 空間のコホモロジー計算、Thomason「Homotopy colimits in the category of small categories」の比較を使う。(303ea) の係数とその最良性、(303eh) での二種類の階数と費用の比較、(303eq) の整数サイクルと (303es) の補正で (303el) を得た部分、一価の演算の消滅を全て揃えた七次元入力が本ノートの導出である。§§61.93–96 は Postnikov 段、球面の安定一次群、Steenrod 平方を使う。単体上の高次対角には Medina-Mardones「New formulas for cup-i products and fast computation of Steenrod squares」の削除番号の式を使った。(303ey) の関係を計算し、(303fc) で全ての係数にわたる消滅を示して (303ex) を得た。行列の分解の圏の記述や階数による濾過そのものの先取性は主張しない。
 - **奇素数での再構成。** §§61.110–122 の (303fz) は二段の群における既知の加法、(303gk) は可換群の中心拡大の標準的な表示である。(303gh) の合同方程式には Kannan–Bachem『Polynomial Algorithms for Computing the Smith and Hermite Normal Forms of an Integer Matrix』の結果を使える。NP 完全性の入力は Garey–Johnson–Stockmeyer『Some simplified NP-complete graph problems』の三彩色の結果から、全頂点につないだ完全グラフを加えて固定色数にしたもの。ここでは比較を (303gd) で再同定群そのものに実現する方向、べきの列の内部の直交性による (303gl)、非可換な自己同型が寄与する (303gr)、(303gv) の二次項が同じ実現条件の像に入ること、(303gw) で中心に移らない元を使う還元が必要になった。
 - **係数と階数。** §§61.123–132 では交代形式の直交分解、Pfaffian の多重線形性、Robinson–Schensted 対応、標準盤の行と列に対する整数の基底を使う。後者については Murphy『The representations of Hecke algebras of type A』の標準基底と近い。ここでは三角性を直接確認した。群拡大の全射を動かした上での (303hb)、中心性を外すための (303hk) と (303hl)、像の大きさに応じた整数の格子 (303hu') と一ビットの整除性の限界は、それぞれ別に導出した。先取性は確定していない。
+
+- **非可換な自己同型と三層。** §§61.133–144 では群の拡大の因子集合、固定部分への作用、古典群の自然表現、Burnside の基底定理、§§61.145–152 では Delsarte『Bilinear forms over a finite field, with applications to coding theory』の階数距離、自己双対符号と外積の次元を使う。(303hy) からの降下、(303ie) を達成する場合に (303iu) の作用が必要なこと、各段の再同定の語を合わせる (303io)、同じ表で一回の細分だけにより (303jd) まで下がることが本ノートで調べた部分である。
+- **残す中段の個数と計算量。** (303iz) の上界は Bollobás の集合の対、Lovász『Flats in matroids and geometric graphs』の部分空間の対の評価と同じ外積の方法による。これだけでは二元体の一つの行列表示の中で上界を達成する (303jf) は得られない。(303jg)–(303jl) で例外の位置を指定して消す方法を導いた。§61.157 は多項式を用いた階数の保存と、Fomin–Lokshtanov–Panolan–Saurabh『Efficient Computation of Representative Families with Applications in Parameterized and Exact Algorithms』の外積の基底を残す方法に近い。(303jp) には一方向の通信で指定ビットを読む情報量の下界、§61.159 には Impagliazzo–Paturi『On the Complexity of k-SAT』に由来する仮説を用いる。削除と上限変更を全て同じ入力で許す (303jm) と、節の三つの位置を行列の中に置く (303jr) はここで別に導いた。階数距離での既発表の最良値との一致・差は未確認である。
 
 - **型を固定した場合の費用。** §§61.97–109 では §59 で使った有限単純群の生成定理、奇数位数定理、Schur–Zassenhaus、奇数位数の群の表現の半単純性、Hales–Jewett『Regularity and positional games』の組合せ直線の定理を使う。(303fv) の色分けは構造的 Ramsey 理論で使う部分ごとの構成である。(303fg) の平均零の評価、(303fn) の順序の補正、(303ft) の交換子による制限、同じ一つの符号の変更を全対象で取り出す (303fv) を合わせて (303ff) の係数と (303fx) の差を得た部分が本ノートの導出である。対称群の小さい次数の表現の分類や Ramsey 理論の新規性は主張しない。
 - **七次元の費用。** §§61.56–63 の (303ce) は既知の普遍二次群・Pontryagin 平方と係数の完全列で得る。軸に平行移動の和で補正を入れる (303cj)、可換な段と非可換な段が接する所で二倍を取る前の整数類を得る (303cb)、そこから四を法とする持ち上げを貼る (303cc) がここで加えた議論である。
