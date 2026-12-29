@@ -15,6 +15,10 @@ GOAL id は `G-<NNN>-<領域>-<テーマ>` とする。`<NNN>` は 101 から始
 
 ## active
 
+- [G-146-aat-degenerate-separation-and-finite-word-bounds](G-146-aat-degenerate-separation-and-finite-word-bounds.md)
+  (`conjecture-discovery`。見かけの適合の分離・冪零試験点と多項式・ガード付き変更列の有限決定に関する大定理の予想発見)
+- [G-145-aat-lifting-comparisons-and-migration-gluing](G-145-aat-lifting-comparisons-and-migration-gluing.md)
+  (`conjecture-discovery`。抽象化に沿う合流・比較の持ち上げと資源・退路制約下の移行経路貼り合わせに関する大定理の予想発見)
 - [G-144-aat-change-containment-and-structural-decoupling](G-144-aat-change-containment-and-structural-decoupling.md)
   (`conjecture-discovery`。変更波及の封じ込め・未知接続先での部品交換・並列統合容量・外部仕様保存の中間抽象に関する大定理の予想発見)
 - [G-132-aat-visible-cycle-reflection](G-132-aat-visible-cycle-reflection.md)
