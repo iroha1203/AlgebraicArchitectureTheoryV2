@@ -516,10 +516,10 @@ pub(crate) fn parse_unified_diff_anchors(text: &str) -> IrResult<Vec<String>> {
                     .unwrap_or("");
                 hunk.flush(&mut per_file, path)?;
             }
-            if !saw_minus_header {
+            if !saw_minus_header || saw_plus_header {
                 return Err(IrError::invalid(
                     "invalid_unified_diff",
-                    "unified diff `+++` header appeared without preceding `---` header",
+                    "unified diff `+++` header appeared without matching preceding `---` header",
                 ));
             }
             saw_plus_header = true;
@@ -566,6 +566,15 @@ pub(crate) fn parse_unified_diff_anchors(text: &str) -> IrResult<Vec<String>> {
             saw_any_change = true;
             cur_file_had_hunk = true;
             continue;
+        }
+        // 完了済みハンク直後にヘッダ（`--- `/`+++ `/`-- ` format-patch 署名区切り等）以外の余剰 `+`/`-` 行が
+        // 続いた場合は、ハンクヘッダ行数破損による変更行黙殺を防ぐため fail-closed 拒否する（R6 Minor-1）。
+        if cur_hunk.is_some() && (line.starts_with('+') || (line.starts_with('-') && line != "-- "))
+        {
+            return Err(IrError::invalid(
+                "invalid_unified_diff",
+                format!("unexpected excess diff body line after hunk ended: `{line}`"),
+            ));
         }
     }
 
@@ -750,6 +759,31 @@ CORRUPT_LINE
 +b
 ";
         assert!(parse_unified_diff_anchors(missing_minus_header).is_err());
+
+        // 5. ハンク完了後の孤立・重複 `+++` ヘッダ -> fail-closed (R6 Minor-1)
+        let orphan_plus_after_hunk = "\
+--- a/src/a.py
++++ b/src/a.py
+@@ -1,1 +1,1 @@
+-a
++b
++++ b/src/orphan.py
+@@ -1,1 +1,1 @@
+-c
++d
+";
+        assert!(parse_unified_diff_anchors(orphan_plus_after_hunk).is_err());
+
+        // 6. ハンク行数超過の余剰 `+`/`-` 行 -> fail-closed (R6 Minor-1)
+        let excess_hunk_lines = "\
+--- a/src/x.py
++++ b/src/x.py
+@@ -1,1 +1,1 @@
+-a
++b
++extra_uncounted_line
+";
+        assert!(parse_unified_diff_anchors(excess_hunk_lines).is_err());
     }
 
     #[test]

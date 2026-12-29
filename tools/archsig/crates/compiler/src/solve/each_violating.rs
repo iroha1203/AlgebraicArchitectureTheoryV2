@@ -32,18 +32,26 @@ fn parse_ir_rat_str(raw: &str) -> Option<IrRat> {
     }
 }
 
-fn active_required_targets(ctx: &CompileCtx<'_>, req: &SolveRequest) -> Vec<String> {
-    if !req.targets.is_empty() {
-        return req.targets.clone();
+fn active_required_targets(ctx: &CompileCtx<'_>, req: &SolveRequest, ch: &IrChange) -> Vec<String> {
+    let mut out: BTreeSet<String> = if !req.targets.is_empty() {
+        req.targets.iter().cloned().collect()
+    } else {
+        ctx.ir
+            .constraint_system
+            .invariants
+            .values()
+            .filter(|i| i.role == InvariantRole::Required)
+            .filter(|i| req.law_module.as_deref().is_none_or(|lm| i.module == lm))
+            .map(|i| i.qname.clone())
+            .collect()
+    };
+    // `change` の `fix <optional_invariant>` 宣言も `restore.rs` と同様に検査対象へ合流する（R6 Major-1）。
+    for fixed_decl in &ch.fixed_decls {
+        if ctx.ir.constraint_system.invariants.contains_key(fixed_decl) {
+            out.insert(fixed_decl.clone());
+        }
     }
-    ctx.ir
-        .constraint_system
-        .invariants
-        .values()
-        .filter(|i| i.role == InvariantRole::Required)
-        .filter(|i| req.law_module.as_deref().is_none_or(|lm| i.module == lm))
-        .map(|i| i.qname.clone())
-        .collect()
+    out.into_iter().collect()
 }
 
 /// 単一エンティティ `change` に対し、対象スナップショット上で違反している同型エンティティ群を
@@ -83,7 +91,58 @@ pub(crate) fn run_solve_each_violating(
     let snap = ctx.ir.object_model.snapshots.get(snap_id).ok_or_else(|| {
         IrError::usage("unknown_snapshot", format!("snapshot `{snap_id}` missing"))
     })?;
-    let active_targets = active_required_targets(ctx, req);
+
+    // `goal` / `invertible` / `when` / `fix <view>` を含む `change` は複数個体独立分解の前提外のため、
+    // 0 違反 noop や全体再評価での偽 `Established` を防ぐよう入口で fail-closed 拒否する（R6 Major-1）。
+    let fixed_views: Vec<&String> = ch
+        .fixed_decls
+        .iter()
+        .filter(|d| !ctx.ir.constraint_system.invariants.contains_key(*d))
+        .collect();
+    if ch.has_goal
+        || !ch.goal_exprs.is_empty()
+        || ch.has_invertible
+        || !ch.invertible_exprs.is_empty()
+        || ch.when_expr.is_some()
+        || !fixed_views.is_empty()
+    {
+        let mut unsupported_clauses = Vec::new();
+        if ch.has_goal || !ch.goal_exprs.is_empty() {
+            unsupported_clauses.push("goal");
+        }
+        if ch.has_invertible || !ch.invertible_exprs.is_empty() {
+            unsupported_clauses.push("invertible");
+        }
+        if ch.when_expr.is_some() {
+            unsupported_clauses.push("when");
+        }
+        if !fixed_views.is_empty() {
+            unsupported_clauses.push("fix <view>");
+        }
+        return crate::shigure_bridge::finalize_undetermined_outcome(
+            ctx,
+            cache_key,
+            crate::shigure_bridge::UndeterminedOutcomeArgs {
+                command: "solve",
+                canonical_args: canon,
+                code: UndeterminedCode::ApplicabilityConditionNotMet,
+                limit_info: None,
+                detail: format!(
+                    "`--each-violating` requires an invariant-restoration `change` without {} clause(s); use explicit `--bind` per subject for `{}`",
+                    unsupported_clauses.join("/"),
+                    ch.qname
+                ),
+                backends_used: vec![BackendKind::BasicEval],
+                scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                vacuously_true_empty_fiber: false,
+                missing_slots: Vec::new(),
+                next_actions: Vec::new(),
+                inputs_doc,
+            },
+        );
+    }
+
+    let active_targets = active_required_targets(ctx, req, ch);
 
     // 1. フルスナップショット上で全違反個体を特定する
     let init_eval = match evaluate_invariants_with_limit(
@@ -399,24 +458,6 @@ pub(crate) fn run_solve_each_violating(
     let solve_one_subject = |sid: &str,
                              ctrl: &archsig_common::control::Control|
      -> IrResult<(String, ResponseEnvelope, EvidenceDoc)> {
-        let mut sub_ir = ir_ref.clone();
-        if let Some(sub_snap) = sub_ir.object_model.snapshots.get_mut(snap_id) {
-            for other in &violating_vec {
-                if other != sid {
-                    sub_snap.subjects.remove(other);
-                }
-            }
-            sub_snap.subjects_by_type =
-                archsig_ir::model::IrSnapshot::build_subjects_by_type(&sub_snap.subjects);
-        }
-        let sub_ctx = CompileCtx {
-            ir: &sub_ir,
-            state_dir: None,
-            control: ctrl,
-            no_cache: true,
-            no_fsync: true,
-            source_freshness,
-        };
         let mut bindings = BTreeMap::new();
         bindings.insert((*param_name).clone(), (snap_id.to_owned(), sid.to_owned()));
         let sub_req = SolveRequest {
@@ -436,7 +477,59 @@ pub(crate) fn run_solve_each_violating(
                 max_candidates: max_cands_sub,
             },
         };
-        let (env, ev) = compile_and_run_solve(&sub_ctx, &sub_req)?;
+        // 1 個体のみ違反時は IR を複製せず直接借用し、複数個体時も `solve` 未使用の `dependency_graph` /
+        // `correspondence_model` / `candidate_family` を複製しない軽量部分 IR を構築する（R6 Minor-2）。
+        let (env, ev) = if violating_vec.len() == 1 {
+            let sub_ctx = CompileCtx {
+                ir: ir_ref,
+                state_dir: None,
+                control: ctrl,
+                no_cache: true,
+                no_fsync: true,
+                source_freshness,
+            };
+            compile_and_run_solve(&sub_ctx, &sub_req)?
+        } else {
+            let mut sub_obj = ir_ref.object_model.clone();
+            if let Some(sub_snap) = sub_obj.snapshots.get_mut(snap_id) {
+                for other in &violating_vec {
+                    if other != sid {
+                        sub_snap.subjects.remove(other);
+                    }
+                }
+                sub_snap.subjects_by_type =
+                    archsig_ir::model::IrSnapshot::build_subjects_by_type(&sub_snap.subjects);
+            }
+            let sub_ir = archsig_ir::UnifiedIr {
+                workspace_name: ir_ref.workspace_name.clone(),
+                limits: ir_ref.limits.clone(),
+                object_model: sub_obj,
+                operation_system: ir_ref.operation_system.clone(),
+                visibility_cover: ir_ref.visibility_cover.clone(),
+                constraint_system: ir_ref.constraint_system.clone(),
+                change_model: ir_ref.change_model.clone(),
+                correspondence_model: archsig_ir::CorrespondenceModel {
+                    correspondences: BTreeMap::new(),
+                    migrations: BTreeMap::new(),
+                },
+                candidate_family: archsig_ir::CandidateFamily {
+                    candidates_by_snapshot: BTreeMap::new(),
+                    aliases_by_snapshot: BTreeMap::new(),
+                    interpretations: BTreeMap::new(),
+                },
+                dependency_graph: archsig_ir::DependencyGraph::default(),
+                ir_digest: ir_ref.ir_digest.clone(),
+            };
+            let sub_ctx = CompileCtx {
+                ir: &sub_ir,
+                state_dir: None,
+                control: ctrl,
+                no_cache: true,
+                no_fsync: true,
+                source_freshness,
+            };
+            compile_and_run_solve(&sub_ctx, &sub_req)?
+        };
         Ok((sid.to_owned(), env, ev))
     };
 
@@ -746,6 +839,23 @@ pub(crate) fn run_solve_each_violating(
     };
 
     let mut reeval_violations: Vec<(String, String)> = Vec::new();
+    for (subj_id, fname) in &merged_changed_scope {
+        let subj_tq = snap
+            .subjects
+            .get(subj_id)
+            .map(|s| s.type_qname.as_str())
+            .unwrap_or(target_entity_qname);
+        if ch
+            .fixed_fields
+            .iter()
+            .any(|(tq, f)| f == fname && (tq == subj_tq || tq == target_entity_qname))
+        {
+            reeval_violations.push((
+                ch.qname.clone(),
+                format!("composed overlay modified fixed field `{subj_id}.{fname}`"),
+            ));
+        }
+    }
     let mut reeval_undet: Option<(UndeterminedCode, String, BTreeSet<archsig_eval::SlotKey>)> =
         None;
     for out in &full_reeval {

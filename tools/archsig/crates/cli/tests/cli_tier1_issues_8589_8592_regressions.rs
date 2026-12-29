@@ -1913,5 +1913,92 @@ archmap Ref92Map using Ref92 {
         "R2 Major-3 Ref-coupled violating subjects must fail-closed with Refuted (exit 1), NOT usage exit 64: {ref_res:?}"
     );
     assert_eq!(ref_res.verdict, Verdict::Refuted);
+
+    // 4. R6 Major-1 回帰:
+    //    (a) `goal` を持つ change に対する `--each-violating` は 0 違反スナップショットでも偽 noop Established にせず
+    //        Undetermined (exit 2, applicability_condition_not_met) で fail-closed 停止する
+    //    (b) `fix <optional_invariant>` を持つ change に対する `--each-violating` は optional 違反も見逃さず修復する
+    let ws_r6 = TempWs::new("iss8592_r6_fixed_and_goal")?;
+    ws_r6.write("src/g.py", "G = 1\n")?;
+    let r6_schema = r#"
+schema R6Sch version 1 {
+  entity Svc "svc" {
+    val: Z "value";
+  }
+}
+"#;
+    let r6_law = r#"
+law R6Law using R6Sch {
+  invariant required req_ok(s: Svc) { s.val >= 0 and s.val <= 100 }
+  invariant optional opt_tight(s: Svc) { s.val >= 50 }
+  change with_goal(s: Svc, dv: Z) {
+    allow s.val = s.val + dv cost 1;
+    goal s.val' >= 80;
+  }
+  change with_fix_opt(s: Svc, dv: Z) {
+    fix R6Law.opt_tight;
+    allow s.val = s.val + dv cost 1;
+  }
+}
+"#;
+    let r6_map = r#"
+archmap R6Map using R6Sch {
+  origin sa observed via static_analysis @ "src/g.py:1-1";
+  snapshot v1 by sa {
+    subject s1: Svc by sa @ "src/g.py:1-1" { val = 10; }
+    subject s2: Svc by sa @ "src/g.py:1-1" { val = 20; }
+  }
+}
+"#;
+    ws_r6.setup_ws(r6_schema, r6_law, r6_map)?;
+    assert_eq!(parse_env(&cli(&ws_r6, &["lock"]))?.exit_code, 0);
+    // (a) goal 付き change -> 偽 noop Established 禁止、Undetermined (exit 2)
+    let goal_res = parse_env(&cli(
+        &ws_r6,
+        &[
+            "solve",
+            "--change",
+            "R6Law.with_goal",
+            "--snapshot",
+            "v1",
+            "--each-violating",
+        ],
+    ))?;
+    assert_eq!(
+        goal_res.exit_code, 2,
+        "R6 Major-1 --each-violating on goal change must return Undetermined (exit 2), NOT false noop Established: {goal_res:?}"
+    );
+    assert_eq!(goal_res.verdict, Verdict::Undetermined);
+    // (b) fix <optional_invariant> 付き change -> s1, s2 の opt_tight 違反を両方修復する（noop に逃げない）
+    let fix_opt_res = parse_env(&cli(
+        &ws_r6,
+        &[
+            "solve",
+            "--change",
+            "R6Law.with_fix_opt",
+            "--snapshot",
+            "v1",
+            "--each-violating",
+        ],
+    ))?;
+    assert_eq!(
+        fix_opt_res.exit_code, 0,
+        "R6 Major-1 --each-violating with fix <optional_inv> must repair optional violations: {fix_opt_res:?}"
+    );
+    let fix_opt_h = fix_opt_res.handle.as_deref().expect("fix_opt handle");
+    let ver_opt_after = parse_env(&cli(
+        &ws_r6,
+        &[
+            "verify",
+            "--on",
+            &format!("{fix_opt_h}#0"),
+            "--target",
+            "R6Law.opt_tight",
+        ],
+    ))?;
+    assert_eq!(
+        ver_opt_after.exit_code, 0,
+        "R6 Major-1 repaired overlay must satisfy fixed optional invariant R6Law.opt_tight: {ver_opt_after:?}"
+    );
     Ok(())
 }
