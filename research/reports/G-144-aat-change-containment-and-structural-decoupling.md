@@ -13200,7 +13200,7 @@ $$
 <details>
 <summary>対称な成分を分けた二元体の消去</summary>
 
-[有限計算で支持された予想] 二成分、三・四・五要求。左の数が少ない方の度数。四要求で一欄を重複させた対照も含める。各リストは (14.6) での次元の推移。
+[有限計算で支持された予想] 二成分、三・四・五要求。左の数が少ない方の度数。四要求で一欄を重複させた対照も含める。各リストは (14.6) での次元の推移。最後の四行は §14.7 以降に別途検算した三成分の四・五要求、二成分の六要求、二つの要求を同じ欄で受け付ける場合。
 
 ```python
 from itertools import product, combinations
@@ -13283,6 +13283,14 @@ if __name__=='__main__':
         edges=list(combinations(range(n),2))
         check(n,edges)
         if n==4:check(n,edges+[(0,1)])
+    for n,d in ((4,3),(5,3),(6,2)):
+        edges=list(combinations(range(n),d))
+        groups=[tuple(j for j,L in enumerate(edges) if e in L) for e in range(n)]
+        s=len(edges)
+        print('n,D,balanced component',n,d,stable(tensor(d,s,((s-1)//d,)*d),groups))
+    cols=[(0,1),(1,2),(0,2)]+[(i,3,4) for i in range(3)]
+    groups=[tuple(j for j,L in enumerate(cols) if e in L) for e in range(5)]
+    print('merged tests',[stable(tensor(2,6,(5-i,i)),groups) for i in range(3)])
 ```
 
 ```text
@@ -13304,6 +13312,10 @@ if __name__=='__main__':
 2 [164, 20, 0]
 1 [54, 0]
 0 [10, 0]
+n,D,balanced component 4 3 [23, 3, 3]
+n,D,balanced component 5 3 [11744, 2854, 524, 29, 0]
+n,D,balanced component 6 2 [12869, 7689, 6353, 6228, 6228]
+merged tests [[6, 0], [20, 2, 0], [34, 12, 6, 0]]
 ```
 
 </details>
@@ -13354,6 +13366,1911 @@ $\{1,2\},\{2,3\},\{3,1\}$ と $\{i,4,5\}$（$1\le i\le3$）の六つを購入表
 $4,5$ を同じ欄で受け付けられても、要求自体を同じ式にする制限はない。
 全ての二要求をなお網羅し、以前より少ない六欄で足りると予測する説と、
 四要求の差が戻り七欄を要すると予測する (14.2) を比較する。
+
+### 14.8　整数での組み替えと、三成分以上への制限
+
+[開予想] **係数を変える。** (14.4) は体を部分環に持つ任意の $k$ で成り立つ。
+多重線形写像の係数を準同型で送れば (14.2) の分解も係数の単位イデアルも保たれる。
+像の係数で生成して使えばよい。体の拡大での可否は両方向で一致する。
+(14.6) が有限回の和と交わりで停止し、体の拡大はこれらを保つからである。
+部分体に上界、剰余体に下界を適用して挟めばよい。
+この範囲には非被約環や、素標数または有理数上で定義された非線形な関係を持つ環も入る。
+整数や一般の混標数については、この論法だけでは足りない。
+
+[開予想] **四要求の費用の決定。** 二成分で全ての対を一度ずつ、計六欄使う場合、
+任意の非零可換環で (14.2) を満たす部分加群は零だけである（係数の条件を課す前）。
+一つの計算方法は、各欄で $W_j=C_j$ から始め、要求 $e$ ごとに
+$$
+        W_j\longleftarrow W_j\cap\sum_{i:e\in I_i} W_i
+                                       \qquad(e\notin I_j)
+$$
+とすることである。解の各 $U\cap C_j$ は最後まで残る。
+基底入力と出力の番号の組を行に取る。$C_j$ は、入力 $j$ と出力だけを同時に反転して得る
+二つの行に 1 を持つ列を基底とする。
+欄の順を $12,13,14,23,24,34$ とし、要求 $1,2,3,4$ の順で、
+第一巡後の階数は $4,4,6,4,6,6$、第二巡後は全て零になる。
+下の独立検算では消去の軸が全て $\pm1$ であることを検査した。
+従って一次関係の生成と交わりの計算がそのまま全ての環で通る。
+特に全ての体で失敗するから、§14.5 によって任意の $k$ でも六欄分の半径では足りない。
+重みがある場合も、全辺が必要である。
+
+[開予想] 例えば $12$ を二度買うと、$123$ と $124$ をそれぞれ三辺で保証し、
+$34$ と合わせて三つのうち二つに現れる要求を取ればよい。
+従って **$D=2$、四要求なら**
+$$
+                 H_k=L_k=T=\sum_I c_I+\min_I c_I .                           \tag{14.8}
+$$
+§14.7 の $4,5$ をまとめた六部門の場合、(14.2) での二条件は同じである。
+下界には二つの要求を同じ式としてよく、上界の木では両方に同時に応じられる。
+従ってそれぞれ費用 1 ならやはり 7 である。
+
+[開予想] **要求を一つ、成分を一つ減らす。** $D\ge2$ とする。
+体上で (14.2) の解があるなら、要求 $e_*$ を含む欄だけを残し、その各欄から $e_*$ を削り、
+残りの要求に対して $D-1$ 成分で解がある（使えない欄は除く）。
+実際、$e_*$ に対応できない欄を外側と呼ぶ。
+$U$ の非零な基底係数のうち、外側で入力が第 $D$ 基底**以外**の個数が最小のものを選ぶ。
+出力が第 $D$ 成分なら $e_*$ によって分解し、§14.4 のように
+今使える一欄と出力をともに第 1 成分へ移す。外側の個数は変わらない。
+
+[開予想] 外側の入力をその基底のまま全て固定し、内側のうち第 $D$ 基底だった欄も固定する。
+残る入力と出力を最初の $D-1$ 成分に制限・射影した空間は非零である。
+各要求での分解のうち、固定した第 $D$ 基底の項は射影で零になる。
+外側で他の番号に固定した欄の項が残るなら、その項のその入力と出力だけを第 $D$ 成分へ替えられ、
+先の最小性に反する。従って内側の可変な欄からの分解だけが残る。
+割り当てのない欄は固定した非零係数での入力を代入すればよい。
+余った使用可能な欄を戻すには、その各欄に一つの座標関数を掛ける。
+こうして主張を得る。
+
+[開予想] **全ての $D\ge2$ での差。** $n=D+2$、全ての $D$ 元部分集合の表では、
+どの $D-2$ 要求を先に固定しても、残る四要求の六辺のうち少なくとも一つは
+重複購入を必要とする。さもなければ上の操作を $D-2$ 回行うと先の六欄の失敗に至るからである。
+従って元の全部門を一回ずつ買う費用に加えて、
+**全ての $D-2$ 要求を覆う $D$ 元部分集合の最小被覆費**が $H_k$ の下界に要る。
+これも剰余体で示してから戻せる。
+二成分で見えた追加費用は、成分数が増えると複数の位置の同時被覆に変わる。
+
+<details>
+<summary>全ての係数環での六欄の下限と、重みを変えた例</summary>
+
+[有限計算で支持された予想] 四要求では単元での消去のみで零に到達。五要求と、各行の許す欄を二進数で指定した五つの表では、木の費用と §14.9 の組み替えを照合。K5, E5, E6, M5 は二行の共通部分が一欄だけになる組で全ての欄が強制される。E4 は最初の六欄が強制され、追加なしでは K4 の計算に戻る。
+
+```python
+from heapq import heappop, heappush
+from itertools import combinations
+
+
+def bits(x):
+    while x:
+        yield x & -x
+        x &= x - 1
+
+
+def tree(rows, costs):
+    # 費用の昇順に確定。同一の子状態が2回あればその子だけで済む。
+    todo = [(c, sum(1 << i for i, r in enumerate(rows) if r >> j & 1))
+            for j, c in enumerate(costs)]
+    todo.sort()
+    done = {}
+    while todo:
+        price, a = heappop(todo)
+        if a in done:
+            continue
+        if a == (1 << len(rows)) - 1:
+            return price
+        for b, c in combinations(done, 2):
+            z = a & b | a & c | b & c
+            if z not in done and z != a:
+                heappush(todo, (price + done[b] + done[c], z))
+        done[a] = price
+
+
+def pairings(x):
+    if not x:
+        yield frozenset()
+        return
+    i = x & -x
+    for j in bits(x ^ i):
+        for rest in pairings(x ^ i ^ j):
+            yield rest | {i | j}
+
+
+def matching(rows, n):
+    # 出力0とjの対を v_j、残りの対を行列式とする。偶数欄では末尾に固定ベクトルを足す。
+    rs = [1 | r << 1 for r in rows]
+    family = {m for m in pairings((1 << (n + 1 + (n % 2 == 0))) - 1)
+              if all(any(p & r == p for p in m) for r in rs)}
+    assert family
+    # Plücker 関係。4位置上の3通りのうち2つが生成されれば残る1つも生成される。
+    triples = {frozenset((m - {p, q}) | t for t in pairings(p | q))
+               for m in family for p, q in combinations(m, 2)}
+    triples = [t for t in triples if t <= family]
+    for r in rs:
+        good = {m for m in family if any(p & 1 and p & r == p for p in m)}
+        while good != family:
+            more = set().union(*(t for t in triples if len(t & good) >= 2))
+            assert more - good
+            good |= more
+    return len(family)
+
+
+def add(x, a, y):
+    z = x.copy()
+    for i, b in y.items():
+        z[i] = z.get(i, 0) + a * b
+        if not z[i]:
+            del z[i]
+    return z
+
+
+def eliminate(cols, split=None):
+    # split 指定時は前後の列空間の交わり。全ピボットが ±1 なので任意の可換環で有効。
+    bases, common = {}, []
+    for j, x in enumerate(cols):
+        v = x if split is not None and j < split else {}
+        for i, (y, w) in bases.items():
+            if i in x:
+                a = -x[i] * y[i]
+                x, v = add(x, a, y), add(v, a, w)
+        if x:
+            i = next(i for i in x if abs(x[i]) == 1)
+            bases[i] = x, v
+        elif v:
+            common.append(v)
+    return eliminate(common) if split is not None else [x for x, _ in bases.values()]
+
+
+def bound(rows, n):
+    # W_j は常に U∩C_j を含む。最下位ビットが出力。C_j の基底は2成分が共に1。
+    w = [[{v: 1, v | j | 1: 1} for v in range(1 << (n + 1)) if not v & (1 | j)]
+         for j in bits((1 << (n + 1)) - 2)]
+    history = []
+    while True:
+        size = tuple(map(len, w))
+        if history and size == history[-1]:
+            return history
+        history.append(size)
+        for r in rows:
+            q = [x for i, c in enumerate(w) if r >> i & 1 for x in c]
+            for i, c in enumerate(w):
+                if not r >> i & 1 and c:
+                    w[i] = eliminate(c + q, len(c))
+
+
+if __name__ == '__main__':
+    # 順序は ab, ac, ad, bc, bd, cd, h。
+    abc = (7, 25, 42)
+    k4 = abc + (52,)
+    history = bound(k4, 6)
+    assert not any(history[-1]) and tree(k4, [1]*6) == 7
+    print('K4', history, 'L=T=7')
+    k5 = tuple(sum(1 << i for i, e in enumerate(combinations(range(5), 2)) if a in e)
+               for a in range(5))
+    cases = [
+        ("K5", k5, [1]*10, 13),
+        ('E4', abc + (116,), [2]*6+[1], 14),
+        ('E5', abc + (116, 75), [1]*7, 9),
+        ('E6', abc + (60, 54, 53), [1]*6, 7),
+        ('M5', tuple(r for r in range(32) if r.bit_count() == 3), [1]*5, 9),
+    ]
+    for name, rows, costs, target in cases:
+        overlap = {r & s for r, s in combinations(rows, 2)}
+        mandatory = 6 if name == "E4" else len(costs)  # E4 で h なしの場合は上の K4 検算
+        assert 0 not in overlap and set(1 << j for j in range(mandatory)) <= overlap
+        assert tree(rows, costs) == target > sum(costs)
+        print(name, 'L', sum(costs), 'T', target, '生成元数', matching(rows, len(costs)))
+```
+
+```text
+K4 [(32, 32, 32, 32, 32, 32), (4, 4, 6, 4, 6, 6), (0, 0, 0, 0, 0, 0)] L=T=7
+K5 L 10 T 13 生成元数 1974
+E4 L 13 T 14 生成元数 44
+E5 L 7 T 9 生成元数 44
+E6 L 6 T 7 生成元数 44
+M5 L 5 T 9 生成元数 15
+```
+
+</details>
+
+<details>
+<summary>各係数を独立に動かした結果との突き合わせ</summary>
+
+[有限計算で支持された予想] 二元体で入力と出力の担当の組を頂点として、各要求の後で応答を続けられる頂点数と写像の空間の次元を比較。後者の判定では欄ごとの寄与を元の空間と交差させる。
+
+```python
+from itertools import combinations, product
+from functools import lru_cache
+
+
+def basis(vectors):
+    pivots = {}
+    for v in vectors:
+        while v:
+            i = v.bit_length()
+            if i not in pivots:
+                pivots[i] = v
+                break
+            v ^= pivots[i]
+    return tuple(pivots.values())
+
+
+def meet(a, b):
+    pivots = {v.bit_length(): (v, 0) for v in b}
+    out = []
+    for v in a:
+        w = v
+        while v:
+            i = v.bit_length()
+            if i not in pivots:
+                pivots[i] = v, w
+                break
+            x, y = pivots[i]
+            v ^= x
+            w ^= y
+        else:
+            out.append(w)
+    return basis(out)
+
+
+@lru_cache(None)
+def edges(counts):
+    n, d = sum(counts)+1, len(counts)
+    states = {}
+    cols = [[] for j in range(n)]
+    for word in product(range(d), repeat=n-1):
+        if tuple(word.count(c) for c in range(d)) != counts:
+            continue
+        for j in range(n):
+            cols[j].append(sum(1 << states.setdefault((word[:j]+(c,)+word[j:], c), len(states))
+                               for c in range(d)))
+    return cols, len(states)
+
+
+def compare(h, counts):
+    cols, n = edges(counts)
+    s = (1 << n)-1
+    while s:
+        old = s
+        for group in h:
+            cover = 0
+            for j in group:
+                for v in cols[j]:
+                    if v & s == v:
+                        cover |= v
+            s &= cover
+        if s == old:
+            break
+    u = basis(1 << i for i in range(n))
+    while u:
+        old = len(u)
+        for group in h:
+            u = basis(x for j in group for x in meet(cols[j], u))
+        if len(u) == old:
+            break
+    return (s.bit_count(), len(u))
+
+
+def profile(h, n):
+    return [compare(h, (k,n-1-k)) for k in range((n+1)//2)]
+
+
+def transpose(e, cols):
+    return tuple(tuple(i for i, block in enumerate(cols) if a in block) for a in range(e))
+
+
+if __name__ == "__main__":
+    for e in range(3, 6):
+        cols = list(combinations(range(e), 2))
+        print(cols, profile(transpose(e, cols),len(cols)))
+```
+
+```text
+[(0, 1), (0, 2), (1, 2)] [(0, 0), (6, 2)]
+[(0, 1), (0, 2), (0, 3), (1, 2), (1, 3), (2, 3)] [(0, 0), (0, 0), (31, 0)]
+[(0, 1), (0, 2), (0, 3), (0, 4), (1, 2), (1, 3), (1, 4), (2, 3), (2, 4), (3, 4)] [(0, 0), (0, 0), (0, 0), (235, 0), (427, 102)]
+```
+
+</details>
+
+<details>
+<summary>六欄以下における異なる購入表の検査</summary>
+
+[有限計算で支持された予想] 二成分の六欄に空の欄を含め、小さい列数も扱う。要求ごとに応答できる欄の集合をビットで表し、包含関係、置換、固定した生成例を使って 2,330 配置を試す。固定点計算に進んだ場合に単元で消去できるかを調べる。
+
+```python
+from collections import Counter
+from itertools import permutations
+
+
+def eliminate(rows):
+    """非負の列を ±1 のみで掃き出す。負の列には行操作を記録する。"""
+    basis = {}
+    while rows:
+        i = next((i for x in rows for i, a in x.items() if i >= 0 and abs(a) == 1), None)
+        if i is None:
+            if any(i >= 0 for x in rows for i in x):
+                raise ArithmeticError("単元による消去が未完了")
+            break
+        y = rows.pop(next(j for j, x in enumerate(rows) if abs(x.get(i, 0)) == 1))
+        y = {h: a * y[i] for h, a in y.items()}
+        for x in rows + list(basis.values()):
+            subtract(x, y, x.get(i, 0))
+        basis[i] = y
+    return basis, rows
+
+
+def subtract(x, y, a):
+    if a:
+        for j, b in y.items():
+            x[j] = x.get(j, 0) - a * b
+            if not x[j]:
+                del x[j]
+
+
+def meet(cols, basis):
+    """cols の生成空間から basis の生成空間による商への写像の核。"""
+    rows = []
+    for j, x in enumerate(cols):
+        y = x.copy()
+        y[-1-j] = 1
+        for i, z in basis.items():
+            subtract(y, z, y.get(i, 0))
+        rows.append(y)
+    out = []
+    for rel in eliminate(rows)[1]:
+        x = {}
+        for h, a in rel.items():
+            subtract(x, cols[-1-h], -a)
+        out.append(x)
+    return out
+
+
+def rank(events, t):
+    colors = {i: [{x: 1, x | 1 << i: -1} for x in range(64)
+                  if x.bit_count() == t and not x >> i & 1] for i in range(6)}
+    while True:
+        size = sum(map(len, colors.values()))
+        for a in events:
+            basis = eliminate([x.copy() for i in colors if a >> i & 1 for x in colors[i]])[0]
+            if not basis:
+                return 0
+            for i in colors:
+                if not a >> i & 1:
+                    colors[i] = meet(colors[i], basis)
+        if size == sum(map(len, colors.values())):
+            return len(basis)
+
+
+def canonical(events):
+    return min(tuple(sorted(p[x] for x in events)) for p in relabel)
+
+
+def visit(events):
+    """成立が既知の十分条件があれば、それを壊す条件を一つ加える。"""
+    events = canonical(events)
+    if events in seen:
+        return
+    seen.add(events)
+    candidates = [x for x in range(1, 64) if all(x & a not in (x, a) for a in events)]
+    choices = [[x for x in candidates if x not in w] for w in sufficient if all(a in w for a in events)]
+    if choices:
+        candidates = min(choices, key=lambda choice: (len(choice), choice))
+    else:
+        ranks = tuple(rank(events, t) for t in range(3))
+        counts[ranks] += 1
+        if not any(ranks):
+            return
+    for x in candidates:
+        visit(events + (x,))
+
+
+if __name__ == "__main__":
+    relabel = [tuple(sum(1 << p[i] for i in range(6) if x >> i & 1) for x in range(64))
+               for p in permutations(range(6))]
+    # 計算短縮用。各配置で固定点を計算し、変数の並べ替えと条件の弱化を許す。
+    sufficient = set()
+    for pattern in [(1,), (3, 5, 6), (3, 13, 14, 21, 22, 25, 26),
+                    (7, 11, 13, 14, 19, 21, 22, 25, 26, 28)]:
+        if not rank(pattern, 2):
+            raise ArithmeticError("十分条件の確認が未完了")
+        for p in relabel:
+            sufficient.add(frozenset(x for x in range(64) if any(x & p[a] == p[a] for a in pattern)))
+    seen, counts = set(), Counter()
+    visit(())
+    print("配置数", len(seen), "十分条件の個数", len(sufficient), "固定点の階数別件数", counts)
+```
+
+```text
+配置数 2330 十分条件の個数 92 固定点の階数別件数 Counter({(0, 0, 0): 1857, (0, 0, 11): 4, (0, 0, 7): 1, (0, 0, 9): 1})
+```
+
+</details>
+
+<details>
+<summary>三成分で欄を増やしても残る差</summary>
+
+[有限計算で支持された予想] 四点の六辺にそれぞれ要求 5 を加えた欄と $B=\{1,2,3,4\}$ を用意。どの欄も三つの要求を同時に受けるために必須である。さらに二欄まで増やす選択を点の置換で分ける。九欄で担当の移動だけは $B$ を合計三つにすれば成功する。要求 5 による §14.8 の制限では元の六辺が残るので、この列で (14.2) は失敗する。
+
+```python
+from itertools import combinations, product
+from functools import lru_cache
+
+
+def basis(vectors):
+    pivots = {}
+    for v in vectors:
+        while v:
+            i = v.bit_length()
+            if i not in pivots:
+                pivots[i] = v
+                break
+            v ^= pivots[i]
+    return tuple(pivots.values())
+
+
+def meet(a, b):
+    pivots = {v.bit_length(): (v, 0) for v in b}
+    out = []
+    for v in a:
+        w = v
+        while v:
+            i = v.bit_length()
+            if i not in pivots:
+                pivots[i] = v, w
+                break
+            x, y = pivots[i]
+            v ^= x
+            w ^= y
+        else:
+            out.append(w)
+    return basis(out)
+
+
+@lru_cache(None)
+def edges(counts):
+    n, d = sum(counts)+1, len(counts)
+    states = {}
+    cols = [[] for j in range(n)]
+    for word in product(range(d), repeat=n-1):
+        if tuple(word.count(c) for c in range(d)) != counts:
+            continue
+        for j in range(n):
+            cols[j].append(sum(1 << states.setdefault((word[:j]+(c,)+word[j:], c), len(states))
+                               for c in range(d)))
+    return cols, len(states)
+
+
+def compare(h, counts):
+    cols, n = edges(counts)
+    s = (1 << n)-1
+    while s:
+        old = s
+        for group in h:
+            cover = 0
+            for j in group:
+                for v in cols[j]:
+                    if v & s == v:
+                        cover |= v
+            s &= cover
+        if s == old:
+            break
+    u = basis(1 << i for i in range(n))
+    while u:
+        old = len(u)
+        for group in h:
+            u = basis(x for j in group for x in meet(cols[j], u))
+        if len(u) == old:
+            break
+    return (s.bit_count(), len(u))
+
+
+def profile(h, n):
+    return [compare(h, (k,n-1-k)) for k in range((n+1)//2)]
+
+
+def transpose(e, cols):
+    return tuple(tuple(i for i, block in enumerate(cols) if a in block) for a in range(e))
+
+
+
+
+
+def game(h, counts):
+    cols, n = edges(counts)
+    s = (1 << n)-1
+    while True:
+        old = s
+        for group in h:
+            cover = 0
+            for j in group:
+                for v in cols[j]:
+                    if v & s == v:
+                        cover |= v
+            s &= cover
+        if s == old:
+            return s.bit_count()
+
+
+table = [a+(4,) for a in combinations(range(4), 2)] + [(0,1,2,3)]
+for pair in ((0,0), (0,1), (0,5), (0,6), (6,6)):
+    h = transpose(5, table+[table[j] for j in pair])
+    wins = {c: game(h, c) for c in product(range(9), repeat=3)
+            if sum(c) == 8 and c[0] >= c[1] >= c[2]}
+    wins = {c: s for c, s in wins.items() if s}
+    print(pair, wins)
+    assert wins == ({(3,3,2): 3836} if pair == (6,6) else {})
+```
+
+```text
+(0, 0) {}
+(0, 1) {}
+(0, 5) {}
+(0, 6) {}
+(6, 6) {(3, 3, 2): 3836}
+```
+
+</details>
+
+### 14.9　点の数を変えたときの二つの検査
+
+[開予想] **係数を分けて測る。** 五要求を今度は列の空間から交わり、
+二元体とは独立に、整数・有理数・奇標数でも検査した。整数では行の最高の位置をそろえ、
+係数が割り切れない間だけ互除法を続ける。後に加えた側の成分を同時に記録しておくと、
+消えた列から両側の交わりが求まる。最後の判定では単に階数を比較せず、
+更新前の列が全て更新後の整数の包に戻ることも確かめる。
+重み $(5,4)$ の階数 102 だけが残り、出力係数の最大公約数は 1 となった。
+重み $(6,3)$ では担当の移動で残る 235 通りからどの非零の写像も得られない。
+従って (14.7) の適用範囲の中でさえ、成功する担当の配置を選んでから
+その位置の係数を非零として持ち上げる方法は常には通らない。
+
+[開予想] **行列式で直接測る。** 全ての辺を一つずつと出力記号 $o$ を並べ、
+奇数個の場合はもう一つ補助の記号を加え、二つずつ組に分ける。
+$o$ の相手の列を返し、その他の各組の行列式を掛ける。
+補助の記号には二つの標準基底のいずれかを代入して写像にする。
+各点 $i$ について、$o$ と $i$ に接する辺の集合の中に少なくとも一組を持つ分け方を全て取る。
+その写像の包を $U_0$ とする。点 $i$ を一つ固定し、出力が $i$ に接する辺のものを印す。
+二組の組み替え三通りのうち、二つが印されていれば残る一つを印す。
+$o$ を動かすときは §14.6 のベクトルの恒等式、動かさないときは
+$$
+              [a b][c d]=[a c][b d]-[a d][b c]
+$$
+を使うため、印されたものは全て $i$ に応じられる生成元の線形結合である。
+全部に印が付けば $U_0$ は (14.2) を満たす。点の置換で $i$ は一つ試せばよく、
+一つでも分け方があれば、各組への基底の代入で係数 1 も得られる。
+
+[有限計算で支持された予想] 五要求では 1,974 通り、六要求では 356,805 通り全てが印された。
+任意の重みに対する同じ上界となる。四要求は 30 通りのうち 6 通りに印が付かない。
+この停止だけからは不可能性は出ず、§14.8 の消去が必要である。
+五要求・六要求での (14.7) は次節では計算なしで得る。
+
+[反証済み no-go] **七要求からの破綻。** $n\ge7$ ではこの $U_0$ 自体が (14.2) を満たさない。
+体上で、点 $i$ に接する全ての入力を同じ直線に制限すると、$U_0$ の値はその直線に入る。
+従って $i$ に接しない辺 $j$ では、$U_0\cap C_j$ の項はその制限の下で零である。
+実際、係数を変えずに $v_j$ を直線の外へ動かせる。
+二点 $a,b$ のどちらかに接する全ての入力を第一標準基底とする。
+第三の点で分解すれば、応じられる各辺は $a,b$ の少なくとも一つに接しないから全項が零になる。
+
+[反証済み no-go] しかし $o$ と $ab$ を組にし、残りの $n-2$ 点を巡回順に置き、
+各 $i$ について辺 $ai$ と $i(i+1)$、辺 $bi$ と $i(i+2)$ を組にできる。
+$n-2\ge5$ なので重複はない。余りは補助の記号も含め任意に組にする。
+これは全ての点の条件を満たす。巡回順の中で使った辺を第二標準基底にし、
+残る各組に異なる標準基底を与えると非零となる。
+七点はこの矛盾の出る最初の大きさである。実際、この作り方には
+$2(n-2)$ 個の相手が要り、六点以下では補助を含めても足りない。
+破れたのは (14.7) より強い、各点を個別に一度覆った分け方を全て使えるという説である。
+
+<details>
+<summary>整数格子の交わりと相互包含の検算</summary>
+
+[有限計算で支持された予想] 三〜五要求。二つ目の担当の個数からその出力の有無を引いた重みを表示する。最後の二列は全体の階数と係数の最大公約数。
+
+```python
+from itertools import combinations
+from math import gcd
+from functools import reduce
+
+# Each vector is represented by its integer values on pairs of input/output.
+# In two dimensions change the sign on the side with output 1.
+def axpy(x,y,a):
+    if a:
+        for k,v in y.items():
+            w=x.get(k,0)+a*v
+            if w:x[k]=w
+            elif k in x:del x[k]
+
+def insert(P,x,f):
+    while x:
+        j=max(x)
+        if x[j]<0:
+            x={k:-a for k,a in x.items()}
+            f={k:-a for k,a in f.items()}
+        if j not in P:
+            P[j]=(x,f)
+            return {}
+        y,g=P[j]
+        if x[j]<y[j]:
+            P[j]=(x,f)
+            x,f,y,g=y.copy(),g.copy(),x,f
+        d=-(x[j]//y[j])
+        axpy(x,y,d)
+        axpy(f,g,d)
+    return f
+
+def sum_basis(X):
+    P={}
+    for v in X:insert(P,v.copy(),{})
+    return [x for x,_ in P.values()]
+
+def inter(A,B):
+    P={}
+    for v in B:insert(P,v.copy(),{})
+    return sum_basis(insert(P,v.copy(),v.copy()) for v in A)
+
+def contained(A,B):
+    P={max(v):(v,{}) for v in B}
+    assert len(P)==len(B)
+    for v in A:
+        v=v.copy()
+        while v:
+            j=max(v)
+            if j not in P:return False
+            u=P[j][0]
+            q,r=divmod(v[j],u[j])
+            if r:return False
+            axpy(v,u,-q)
+    return True
+
+def test(n,t):
+    edges=list(combinations(range(n),2))
+    s=len(edges)
+    W=[[{x:1,x+(1<<i):-1} for x in range(1<<s)
+        if x.bit_count()==t and not (x>>i)&1] for i in range(s)]
+    for step in range(8):
+        before=W[:]
+        for e in range(n):
+            Q=sum_basis(v for i,L in enumerate(edges) if e in L for v in W[i])
+            for j,L in enumerate(edges):
+                if e not in L:W[j]=inter(W[j],Q)
+        U=sum_basis(v for C in W for v in C)
+        print('n, weight, pass, ranks, content',n,t,step+1,list(map(len,W)),len(U),
+              reduce(gcd,(a for v in U for a in v.values()),0),flush=True)
+        if all(contained(A,B) for A,B in zip(before,W)):
+            for e in range(n):
+                Q=sum_basis(v for i,L in enumerate(edges) if e in L for v in W[i])
+                assert contained(U,Q)
+            assert all(contained(B,A) for A,B in zip(before,W))
+            return len(U)
+    raise AssertionError
+
+for n in (3,4,5):
+    for t in range(n*(n-1)//4+1):
+        if 2*t>n*(n-1)//2-1:continue
+        d=test(n,t)
+        assert d=={(3,1):2,(5,4):102}.get((n,t),0)
+```
+
+```text
+n, weight, pass, ranks, content 3 0 1 [0, 0, 0] 0 0
+n, weight, pass, ranks, content 3 0 2 [0, 0, 0] 0 0
+n, weight, pass, ranks, content 3 1 1 [1, 1, 1] 2 1
+n, weight, pass, ranks, content 3 1 2 [1, 1, 1] 2 1
+n, weight, pass, ranks, content 4 0 1 [0, 0, 0, 0, 0, 0] 0 0
+n, weight, pass, ranks, content 4 0 2 [0, 0, 0, 0, 0, 0] 0 0
+n, weight, pass, ranks, content 4 1 1 [0, 0, 0, 0, 0, 0] 0 0
+n, weight, pass, ranks, content 4 1 2 [0, 0, 0, 0, 0, 0] 0 0
+n, weight, pass, ranks, content 4 2 1 [2, 2, 3, 2, 3, 3] 9 1
+n, weight, pass, ranks, content 4 2 2 [0, 0, 0, 0, 0, 0] 0 0
+n, weight, pass, ranks, content 4 2 3 [0, 0, 0, 0, 0, 0] 0 0
+n, weight, pass, ranks, content 5 0 1 [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] 0 0
+n, weight, pass, ranks, content 5 0 2 [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] 0 0
+n, weight, pass, ranks, content 5 1 1 [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] 0 0
+n, weight, pass, ranks, content 5 1 2 [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] 0 0
+n, weight, pass, ranks, content 5 2 1 [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] 0 0
+n, weight, pass, ranks, content 5 2 2 [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] 0 0
+n, weight, pass, ranks, content 5 3 1 [8, 8, 8, 18, 8, 8, 18, 8, 18, 18] 72 1
+n, weight, pass, ranks, content 5 3 2 [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] 0 0
+n, weight, pass, ranks, content 5 3 3 [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] 0 0
+n, weight, pass, ranks, content 5 4 1 [35, 35, 35, 45, 35, 35, 45, 35, 45, 45] 174 1
+n, weight, pass, ranks, content 5 4 2 [27, 27, 27, 27, 27, 27, 27, 27, 27, 27] 102 1
+n, weight, pass, ranks, content 5 4 3 [27, 27, 27, 27, 27, 27, 27, 27, 27, 27] 102 1
+```
+
+</details>
+
+<details>
+<summary>有理数と五種類の標数での消去</summary>
+
+[有限計算で支持された予想] 五要求の重み $(5,4)$。整数格子での結果と比較する。
+
+```python
+from itertools import combinations, product
+from fractions import Fraction
+
+def axpy(x,y,a,p):
+    for i,b in y.items():
+        v=x.get(i,0)+a*b
+        if p: v%=p
+        if v: x[i]=v
+        elif i in x: del x[i]
+
+def insert(basis,x,p):
+    while x:
+        i=max(x)
+        if i not in basis:
+            d=pow(x[i],-1,p) if p else Fraction(1,x[i])
+            basis[i]={j:(a*d%p if p else a*d) for j,a in x.items()}
+            return
+        axpy(x,basis[i],-x[i],p)
+
+def meet(xs,basis,p):
+    z=basis.copy()
+    result=[]
+    for j,x in enumerate(xs):
+        y=x.copy()
+        y[-j-1]=1
+        insert(z,y,p)
+    for k,r in z.items():
+        if k>=0: continue
+        x={}
+        for j,a in r.items(): axpy(x,xs[-j-1],a,p)
+        result.append(x)
+    return result
+
+def dim(n,events,t,p):
+    colors={i:[{x:1,x+(1<<i):-1} for x in range(1<<n)
+               if x.bit_count()==t and not x>>i&1] for i in range(n)}
+    while True:
+        size=sum(map(len,colors.values()))
+        for A in events:
+            basis={}
+            for i in A:
+                for row in colors[i]: insert(basis,row.copy(),p)
+            if not basis: return 0
+            for j in set(colors)-set(A):
+                colors[j]=meet(colors[j],basis,p)
+        if sum(map(len,colors.values()))==size: return len(basis)
+
+
+E=list(combinations(range(5),2))
+events=[{j for j,L in enumerate(E) if e in L} for e in range(5)]
+for p in (2,3,5,7,101,0):
+    print('K5, characteristic, balanced dimension',p,dim(10,events,4,p),flush=True)
+```
+
+```text
+K5, characteristic, balanced dimension 2 102
+K5, characteristic, balanced dimension 3 102
+K5, characteristic, balanced dimension 5 102
+K5, characteristic, balanced dimension 7 102
+K5, characteristic, balanced dimension 101 102
+K5, characteristic, balanced dimension 0 102
+```
+
+</details>
+
+<details>
+<summary>独立に重みを一つずらす検査</summary>
+
+[有限計算で支持された予想] 五要求。各欄の次元の推移と全体の次元を比べる。
+
+```python
+from itertools import combinations
+import sys
+
+
+def subtract(x, y, ratio, p):
+    for j, b in y.items():
+        a = (x.get(j, 0) - ratio * b) % p
+        if a:
+            x[j] = a
+        else:
+            x.pop(j, None)
+
+
+def reduce_column(x, pivots, p):
+    while x:
+        i = max(x)
+        if i not in pivots:
+            break
+        subtract(x, pivots[i], x[i], p)
+    return x
+
+
+def normalize(x, p):
+    ratio = pow(x[max(x)], -1, p)
+    return {a: v * ratio % p for a, v in x.items()}
+
+
+def span(columns, p):
+    pivots = {}
+    for c in columns:
+        x = reduce_column(c.copy(), pivots, p)
+        if x:
+            pivots[max(x)] = normalize(x, p)
+    return list(pivots.values())
+
+
+def intersect(first, second, p):
+    pivots = {max(y): y for y in second}
+    result = []
+    for c in first:
+        x = reduce_column({**c, **{-a - 1: b for a, b in c.items()}}, pivots, p)
+        if max(x) >= 0:
+            pivots[max(x)] = normalize(x, p)
+        else:
+            result.append({-a - 1: b for a, b in x.items()})
+    return span(result, p)
+
+
+def compute(n, weight, p):
+    labels = list(combinations(range(n), 2))
+    m = len(labels)
+    row = {sum(1 << i for i in c): r for r, c in enumerate(
+        c for k in (weight, weight + 1) for c in combinations(range(m), k))}
+    spaces = [[{row[x]: 1, row[x | (1 << i)]: 1}
+               for x in row if x.bit_count() == weight and x & (1 << i) == 0]
+              for i in range(m)]
+    path = []
+    while True:
+        assert len(set(map(len, spaces))) == 1
+        path.append(len(spaces[0]))
+        stars = [span((c for j, J in enumerate(labels) if e in J for c in spaces[j]), p)
+                 for e in range(n)]
+        for j, J in enumerate(labels):
+            for e in range(n):
+                if e not in J:
+                    spaces[j] = intersect(spaces[j], stars[e], p)
+        if path[-1] == len(spaces[0]):
+            assert len(span((c for s in spaces for c in s), p)) == len(stars[0])
+            return path, len(stars[0])
+
+
+if __name__ == '__main__':
+    for p in map(int, sys.argv[1:] or (2, 3, 5, 7, 1009)):
+        for r in (3, 4):
+            print(p, r, *compute(5, r, p), flush=True)
+```
+
+```text
+2 3 [84, 18, 1, 0] 0
+2 4 [126, 45, 28, 27] 102
+3 3 [84, 18, 1, 0] 0
+3 4 [126, 45, 28, 27] 102
+5 3 [84, 18, 1, 0] 0
+5 4 [126, 45, 28, 27] 102
+7 3 [84, 18, 1, 0] 0
+7 4 [126, 45, 28, 27] 102
+1009 3 [84, 18, 1, 0] 0
+1009 4 [126, 45, 28, 27] 102
+```
+
+</details>
+
+<details>
+<summary>四〜六要求で組を全列挙する検査</summary>
+
+[有限計算で支持された予想] 各組に対する二つの組み替え先を先に用意し、印の付かない分け方の数を記録する。
+
+```python
+from itertools import combinations
+def pairs(mask, chosen):
+    if not mask:
+        yield chosen
+        return
+    a=mask&-mask
+    b=mask^a
+    while b:
+        c=b&-b
+        yield from pairs(mask^a^c,chosen+(a|c,))
+        b^=c
+
+def energy(n):
+    cols=[sum(1<<i for i in e) for e in combinations(range(n),2)]
+    cols=[(1<<n)-1]+cols+[0]*((1+len(cols))%2)
+    N=len(cols)
+    coverage={(1<<i)|(1<<j):cols[i]&cols[j]
+              for i in range(N) for j in range(i)}
+    # Each perfect matching is encoded by a bitset of its pairs.
+    code={p:1<<j for j,p in enumerate(coverage)}
+    exchanges={}
+    for p,q in combinations(coverage,2):
+        if p&q:continue
+        exchanges[p,q]=exchanges[q,p]=[code[x]|code[y]
+                    for x,y in pairs(p|q,()) if x not in (p,q)]
+        assert len(exchanges[p,q])==2
+    family={}
+    for M in pairs((1<<N)-1,()):
+        s=0
+        for p in M:s|=coverage[p]
+        if s==(1<<n)-1:
+            family[sum(code[p] for p in M)]=M
+    # Symmetry permits fixing vertex 0.
+    bad={x for x,M in family.items() if not coverage[M[0]]&1}
+    loss=[len(bad)]
+    while bad:
+        still=set()
+        for x in bad:
+            for p,q in combinations(family[x],2):
+                u=x^code[p]^code[q]
+                a,b=exchanges[p,q]
+                if ((u|a) in family and (u|a) not in bad and
+                    (u|b) in family and (u|b) not in bad):
+                    break
+            else:still.add(x)
+        loss.append(len(still))
+        if still==bad:break
+        bad=still
+    print('n, candidates, remaining',n,len(family),loss,flush=True)
+for n in (4,5,6):energy(n)
+```
+
+```text
+n, candidates, remaining 4 30 [15, 6, 6]
+n, candidates, remaining 5 1974 [1194, 576, 336, 108, 0]
+n, candidates, remaining 6 356805 [237870, 111390, 38400, 3060, 0]
+```
+
+</details>
+
+<details>
+<summary>二点の入力を同じ直線上に取る例</summary>
+
+[有限計算で支持された予想] 四〜二十要求で相手の数の不足と、七要求以降の明示的な組を照合。
+
+```python
+from itertools import combinations
+def witness(n):
+    E=list(combinations(range(n),2))
+    if len(E)%2==0:E.append(())
+    active=[u for u in E if u!=(0,1) and set(u)&{0,1}]
+    other=[u for u in E if u!=(0,1) and not set(u)&{0,1}]
+    if len(other)<len(active):return False
+    pairs=[]
+    for i in range(2,n):
+        for a in (0,1):
+            # On n-2 vertices use the directed edges of lengths 1, 2.
+            b=i
+            c=2+(i-2+a+1)%(n-2)
+            f=tuple(sorted((b,c)))
+            other.remove(f)
+            pairs.append(((a,i),f))
+    pairs+=list(zip(other[::2],other[1::2]))
+    assert len(pairs)*2+1==len(E)
+    assert {(0,1)}|{u for v in pairs for u in v}==set(E)
+    assert all(any(i in p and i in q for p,q in pairs) for i in range(2,n))
+    assert all(not(set(p)&{0,1}) or not(set(q)&{0,1}) for p,q in pairs)
+    if n==7:print('pairs outside the output',pairs)
+    return True
+print('sizes where the obstruction occurs',
+      [n for n in range(4,21) if witness(n)])
+```
+
+```text
+pairs outside the output [((0, 2), (2, 3)), ((1, 2), (2, 4)), ((0, 3), (3, 4)), ((1, 3), (3, 5)), ((0, 4), (4, 5)), ((1, 4), (4, 6)), ((0, 5), (5, 6)), ((1, 5), (2, 5)), ((0, 6), (2, 6)), ((1, 6), (3, 6))]
+sizes where the obstruction occurs [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+```
+
+</details>
+
+### 14.10　二成分の全ての要求数を解く
+
+[開予想] **一つの点だけ残す。** (14.7) は $D=1,2$ で成り立つ。
+一成分では全ての入力の積を使えばよい。二成分で $n\ge5$ とする。
+点 $i$ を一つ、そこに接する辺 $r$ を一つ選び、残る各点 $x$ に、
+$x$ に接する相異なる二辺 $a_x,b_x$ を割り当てる。
+$r$ と割り当てた全ての辺は互いに異なるようにする。
+余った辺 $j$ には任意の一次形式 $\lambda_j$ を置く。
+全てのこのような選び方について
+$$
+             v_r\prod_{x\ne i}[a_x b_x]\prod_{j\ \mathrm{unused}}\lambda_j(v_j)
+                                                                            \tag{14.9}
+$$
+の包を $U$ とする。各点に対する組を個別に割り当て、その間で辺が重ならないようにした。
+余った辺に任意の一次形式を許すので、$U_0$ との包含自体は必要ない。
+巡回順で各点に直前二点への二辺を割り当て、$i$ の分だけは一辺を $r$ とし他方を空ける。
+$n\ge5$ により重複しない。各行列式と各一次形式が 1 になる入力と形式を選べる。
+
+[開予想] **どの要求にも分解できる。** $x\notin r$ のときだけ調べればよい。
+$w=ix$ は $x$ の組に入るか、余っている。別の点には割り当てられないからである。
+余っていれば
+$$
+                \lambda(v_w)[a b]=\lambda(v_a)[w b]+\lambda(v_b)[a w]
+$$
+によって、$x$ の組を $w,t$ としたものの和にできる。
+全ての項で他の因子を省いて
+$$
+                   v_r[w t]= v_w[r t]+v_t[w r]                              \tag{14.10}
+$$
+とする。右の第二項は今度は $x$ を残し、$i$ に二辺 $w,r$ を割り当てた (14.9) である。
+従って第一項も引き算により $U$ に入る。二項はどちらも $x$ に接する辺からの応答である。
+出力を替えるたびに最初の分け方の形が残ることを、両項それぞれに要求する必要はない。
+これで (14.2) を得る。整数係数の恒等式しか使わないので、
+正整数の費用と任意の $k$ で (14.7) が従う。
+
+[開予想] **完全な費用表。** $D=2$ の全ての二要求を試験する場合、二要求では一部門、
+三要求では三つの辺で (13.12) を一度使う。四要求では (14.8)。
+五要求以上は (14.9) である。従ってどの重みでも、四要求のときにだけ
+最も安い部門一つ分を加算すればよい。六要求での木の費用は、単位費用で 21。
+三つの子の要求数の和が 12 以上で、各々が五つ以下なら
+最小は四つずつのときであり、二つずつ順に外せば達成できる。
+個々の係数の消去によらず 15 との違いが出た。
+
+<details>
+<summary>辺の割当変更を式とは別に検査</summary>
+
+[有限計算で支持された予想] 最初の点と出力の辺を置換で固定。三〜六要求で全ての割当てを調べ、割当数と余った辺を二通りに入れ替えた回数を表示する。五〜五十要求で巡回順による構成を 50 回ずつ置換し、各要求で (14.10) の第二項を検査する。整数で二成分が $-1,0,1$ の全ベクトルについて恒等式も照合。
+
+```python
+from itertools import combinations, product
+from random import Random
+
+edge=lambda i,j: tuple(sorted((i,j)))
+def generators(n,i,R):
+    m={e for e in combinations(range(n),2)}-{R}
+    def walk(S,free,blocks):
+        if not S:
+            yield blocks
+            return
+        x=min(S)
+        for a,b in combinations(sorted(j for j in free if x in j),2):
+            yield from walk(S-{x},free-{a,b},{**blocks,x:(a,b)})
+    yield from walk(set(range(n))-{i},m,{})
+
+def expand(i,R,blocks,x):
+    if x in R:return 0
+    w=edge(i,x)
+    assert w not in [y for j in blocks if j!=x for y in blocks[j]]
+    a,b=blocks[x]
+    options=[b if w==a else a] if w in (a,b) else [a,b]
+    for t in options:
+        new={**blocks,i:(w,R)}
+        del new[x]
+        used=[t]+[r for B in new.values() for r in B]
+        assert len(set(used))==len(used)
+        assert x in t and all(j in c and j in d for j,(c,d) in new.items())
+    return len(options)
+
+def det(a,b):return a[0]*b[1]-a[1]*b[0]
+def mul(s,x):return (s*x[0],s*x[1])
+def plus(x,y):return (x[0]+y[0],x[1]+y[1])
+values=list(product((-1,0,1),repeat=2))
+for x,y,z in product(values,repeat=3):
+    assert mul(det(y,z),x)==plus(mul(det(x,z),y),mul(det(y,x),z))
+for n in range(3,7):
+    count=two=0
+    # Fix the exceptional vertex and the output edge by symmetry.
+    for B in generators(n,0,(0,1)):
+        count+=1
+        for x in range(n):two+=expand(0,(0,1),B,x)==2
+    print(n,count,two)
+rng=Random(144)
+for n in range(5,51):
+    B={i:(edge(i,(i-1)%n),edge(i,(i-2)%n)) for i in range(1,n)}
+    R=edge(0,n-1)
+    for _ in range(50):
+        p=list(range(n))
+        rng.shuffle(p)
+        f=lambda e:edge(p[e[0]],p[e[1]])
+        C={p[i]:(f(a),f(b)) for i,(a,b) in B.items()}
+        for j in p:expand(p[0],f(R),C,j)
+print("cyclic construction verified through",n)
+```
+
+```text
+3 0 0
+4 0 0
+5 27 12
+6 3846 5796
+cyclic construction verified through 50
+```
+
+</details>
+
+### 14.11　一部門につき変数の列を一本にする
+
+[開予想] **全ての $D$ 元部分集合を試す場合の、独立の下界と逆向き。**
+この表では、係数環を問わず、重みの選び方にもよらず、(14.7) の二つの等号は同値である。
+さらに (14.5) で各部門に新しい列をただ一本だけ置いた**一つの系**で、
+半径が合計以内であるかだけを問えばよい。この系の半径を $R^*$ と置き、$C=\sum_J c_J$ と書くと
+$$
+ C\le R^*\le H_k\le L_k,\qquad
+ R^*=C\quad\Longleftrightarrow\quad H_k=C\quad\Longleftrightarrow\quad L_k=C .
+                                                                            \tag{14.11}
+$$
+この主張には $n\ge D$ だけでよい。任意の重み一組での成立から全ての重みでの成立が従う。
+
+[開予想] **直接の証明。** 各部門 $J$ の変数列を $v_J$、標準基底と合わせた $k$ 線形包を
+$B_J$ とする。(14.5) の全ての出力を引き受ける部分加群 $W$ の条件は
+$$
+       W=\sum_{J\ni e} B_J(W:B_J),\qquad
+       (W:B_J)=\{a\in S:aB_J\subseteq W\} \quad(e\in E)
+                                                                            \tag{14.12}
+$$
+である。実際、係数一個ごとにその全ての積が $W$ に入り、
+それらを組み合わせて現在の状態を全て表す必要がある。積は有限和まで取る。
+$W$ は全ての標準基底を含む。半径に上限があれば、その上限で応答を続けられる全ての状態を取り、
+§14.5 により $X_{J,l}=x_{J,l}^{c_J}$ だけの環に移して、部門ごとの次数の直和にできる。
+
+[開予想] 重み付き次数が最高の非零成分 $W_\alpha$ を一つ取る。
+(14.12) で標準基底に掛けられた係数がその次数に寄与すれば、
+同じ係数を変数列に掛けてさらに高い次数の非零の元ができる。
+従って $W_\alpha$ は、各 $e$ で $J\ni e,\ \alpha_J\ge1$ の項 $v_J a$ に分解でき、
+これらの項も $W_\alpha$ に入る。ここでは一つの列を二回以上使っていてもよい。
+
+[開予想] 任意の $A=\{e_1,\ldots,e_D\}$ に対し $\alpha_A=0$ と仮定する。
+$e_l\in J$ である変数 $X_{J,l}$ だけの総次数を数え、
+$W_\alpha$ の非零係数を持つ単項式でのその最小値を $d$ とする。
+各項 $v_Ja$ について、$J\ne A$ だからある $l$ で $e_l\notin J$ となる。
+その第 $l$ 成分を見ると、$a$ の全ての単項式のこの次数は $d$ 以上である。
+しかし各 $l$ で要求 $e_l$ を選んで分解し、第 $l$ 成分を見ると必ず数える変数が一つ掛かる。
+全ての成分の最小値が $d+1$ 以上となり矛盾する。従って全部門で $\alpha_J\ge1$。
+同じ議論は要求を制限したとき、その中の全ての $D$ 元部分集合について通る。
+特にこの系は各部門について $R_J=c_J$ を実現する。
+
+[開予想] 半径 $C$ で足りれば、最高の多重次数は全部門ちょうど 1 に限られる。
+その成分は (14.2) を満たす。しかもその全係数が真のイデアルに入るなら、
+それを含む極大イデアルで割って $W$ の像を取ると、標準基底を含み (14.12) を満たすのに
+最高次数が $C$ より低くなる。これは今の下界に反する。
+従って係数は単位イデアルを生成する。これで (14.11) が従う。
+このとき得た (14.2) には費用が現れない。
+全ての係数環を一度に扱うには、整数上で重み 1 の場合を解けば十分である。
+一本の列というのは全部門を一度ずつ使う下限との一致を調べるためであり、
+これを超える費用を測るときに何本あっても同じとはいっていない。
+
+[開予想] **有限の検査の意味。** 有限個の変数と有限個の欄で、どんな接続規則にも十分かを調べられる。
+体上では (14.6) が有限時間の判定法になる。一般の Noether 環の有限生成加群では
+降鎖停止まで保証していない。整数上での存在の証明書は、有限個の生成元、各要求での分解、
+係数 1 の作り方であり、全て整数の等式で検査できる。
+
+[有限計算で支持された予想] **特殊化が失う情報。** 独立の検査では変数を一つにして (14.12) から
+半径そのものを測った。五要求で費用の最大値 53、合計 72 に対し実際の半径が 54 となる。
+三成分七要求で最大値 19、合計 92 に対して 19 の場合もある。
+このような小さい半径の観測から合計より小さい一律の保証を推定することはできない。
+(14.11) は、局所保証の外の事情が分からないときに必要な最大値に関する判定である。
+
+<details>
+<summary>変数を一つにした各系の最小半径</summary>
+
+[有限計算で支持された予想] 独立検査。二元体で各変数列を一つの不定元の冪と非零の定数列の積にし、(14.12) の右辺で各要求に共通して残る部分を核計算から求める。固定された五つの入力ではそれぞれ合計以内で成功することを先に検査し、二分探索を行う。
+
+```python
+from itertools import combinations
+from random import Random
+
+
+def reduce_mod(basis, x):
+    for i, b in basis.items():
+        if x >> i & 1:
+            x ^= b
+    return x
+
+
+def linear_map_kernel(images):
+    pivots = {}
+    ans = []
+    for j, row in enumerate(images):
+        tag = 1 << j
+        while row:
+            i = row.bit_length()-1
+            if i not in pivots:
+                pivots[i] = (row, tag)
+                break
+            u,v = pivots[i]
+            row ^= u
+            tag ^= v
+        else:
+            ans.append(tag)
+    return ans
+
+
+def row_span(seq):
+    out = {}
+    for x in seq:
+        while x:
+            i = x.bit_length()-1
+            if i not in out:
+                out[i] = x
+                break
+            x ^= out[i]
+    return dict(sorted(out.items(), reverse=True))
+
+
+def intersect(A, B):
+    rows = tuple(A.values())
+    ker = linear_map_kernel(reduce_mod(B, x) for x in rows)
+    out = []
+    for v in ker:
+        x = 0
+        while v:
+            h = v.bit_length()-1
+            x ^= rows[h]
+            v ^= 1 << h
+        out.append(x)
+    return row_span(out)
+
+
+def multiply(s, a):
+    # w_J は各座標が単項式または零。積の各項は XOR で加える。
+    ans = 0
+    while s:
+        i = s.bit_length()-1
+        ans ^= a << i
+        s ^= 1 << i
+    return ans
+
+
+def feasible(n, d, data, r):
+    L = r+1
+    s = d*L
+    e0 = [1 << (L*i) for i in range(d)]
+    W = {h: 1 << h for h in range(s-1, -1, -1)}
+    while True:
+        old = len(W)
+        by_edge = [[] for _ in range(n)]
+        cache = {}
+        for J,c,mask in data:
+            if c > r:
+                continue
+            if (c,mask) not in cache:
+                w = sum(1 << (L*i+c) for i in range(d) if (mask >> i) & 1)
+                b = e0 + [w]
+                # a e_i, a w が全て W に入るため deg a <= r-c。
+                ker = linear_map_kernel(
+                    sum(reduce_mod(W, u << h) << (s*i) for i,u in enumerate(b))
+                    for h in range(L-c))
+                cache[c,mask] = [multiply(u,a) for u in b for a in ker]
+            for e in J:
+                by_edge[e].extend(cache[c,mask])
+        for generators in by_edge:
+            W = intersect(W, row_span(generators))
+            if any(reduce_mod(W,x) for x in e0):
+                return False
+        if len(W) == old:
+            return True
+
+
+def radius(n,d,data):
+    hi = sum(c for J,c,u in data)
+    lo = -1
+    assert feasible(n,d,data,hi)
+    while hi-lo > 1:
+        r = (lo+hi)//2
+        if feasible(n,d,data,r):
+            hi = r
+        else:
+            lo = r
+    return hi
+
+
+def run(n,d,cmax,seed):
+    rng = Random(seed)
+    data = []
+    for J in combinations(range(n),d):
+        missing = [a for a in range(d) if a not in J]
+        if missing:
+            c = rng.randint(1,min(cmax,3))
+            mask = rng.randint(1, (1 << len(missing))-1)
+            mask = sum(1 << a for i,a in enumerate(missing) if mask >> i & 1)
+        else:
+            c,mask = cmax,(1 << d)-1
+        data.append((J,c,mask))
+    ans = radius(n,d,data)
+    print(n,d,"seed",seed,"largest",cmax,"joint",ans,"sum",sum(c for J,c,t in data))
+    assert cmax <= ans <= sum(c for J,c,t in data)
+
+
+if __name__ == "__main__":
+    for n,d,c in [(5,2,1), (5,2,53), (6,2,7), (7,3,1), (7,3,19)]:
+        run(n,d,c,seed=1443)
+```
+
+```text
+5 2 seed 1443 largest 1 joint 1 sum 10
+5 2 seed 1443 largest 53 joint 54 sum 72
+6 2 seed 1443 largest 7 joint 7 sum 35
+7 3 seed 1443 largest 1 joint 1 sum 35
+7 3 seed 1443 largest 19 joint 19 sum 92
+```
+
+</details>
+
+<details>
+<summary>一部門を除去した検査と行列式の消去</summary>
+
+[有限計算で支持された予想] 独立検査。一〜三成分で全ての欄と一つ抜いた場合を比較する。二成分五要求では整数、六要求では二元体で、(14.9) とは別に行列式の積を集め、異なる応答の包に戻るかを試す。
+
+```python
+from itertools import combinations, product
+from math import comb
+
+
+def insert(basis, x):
+    while x:
+        i = x.bit_length()-1
+        if i not in basis:
+            basis[i] = x
+            return True
+        x ^= basis[i]
+    return False
+
+
+def span(seq):
+    basis = {}
+    for x in seq:
+        insert(basis, x)
+    return list(basis.values())
+
+
+def intersect(A, B):
+    # 上位に像、下位に逆像を記録する。
+    size = max((v.bit_length() for row in (A, B) for v in row), default=0)
+    basis = {x.bit_length()-1+size: x << size for x in B}
+    assert len(basis) == len(B)
+    out = []
+    for x in A:
+        y = (x << size) ^ x
+        while y.bit_length() > size:
+            i = y.bit_length()-1
+            if i not in basis:
+                basis[i] = y
+                break
+            y ^= basis[i]
+        else:
+            out.append(y)
+    return out
+
+
+def operator_basis(n, d, omit=0):
+    js = list(combinations(range(n), d))[omit:]
+    N = len(js)
+    U = []
+    for i in range(N):
+        U.append([sum(1 << (h*d**(i+1)+a*d**i+l+a*d**N)
+                      for a in range(d))
+                  for h in range(d**(N-i-1)) for l in range(d**i)])
+    rounds = 0
+    while True:
+        before = sum(map(len, U))
+        for e in range(n):
+            common = span(x for J, u in zip(js, U) if e in J for x in u)
+            for i, J in enumerate(js):
+                if e not in J:
+                    U[i] = intersect(U[i], common)
+        rounds += 1
+        if before == sum(map(len, U)):
+            break
+    dim = len(span(x for u in U for x in u))
+    assert all(len(span(x for J,u in zip(js,U) if e in J for x in u)) == dim
+               for e in range(n))
+    print("F2 fixed point", n, d, "omitted", omit, "rounds", rounds,
+          "slot dimensions", sorted(set(map(len, U))), "total", dim)
+    return dim
+
+
+def matchings(L):
+    if not L:
+        yield ()
+        return
+    for i, j in enumerate(L[1:], 1):
+        for rest in matchings(L[1:i]+L[i+1:]):
+            yield ((L[0], j),)+rest
+
+
+def bracket_space(n, over_Z):
+    # 根を {0,1} に固定し、他の各頂点が共通頂点になる外積因子を一つ以上要求。
+    js = list(combinations(range(n), 2))[1:]
+    L = len(js)
+    free = range(L) if L % 2 else [-1]
+    indices = {sum(1 << i for i in c): a
+               for a,c in enumerate(combinations(range(L), L//2))}
+    basis, mats = {}, []
+    pairs = total = 0
+    for z in free:
+        for M in matchings([i for i in range(L) if i != z]):
+            total += 1
+            need = set(range(2,n))
+            for x,y in M:
+                need.difference_update(set(js[x]) & set(js[y]))
+            if need:
+                continue
+            pairs += 1
+            terms = [sum(1 << x for x in q) for q in product(*M)]
+            if over_Z or insert(basis, sum(1 << indices[i] for i in terms)):
+                mats.append(terms)
+    print("brackets", n, "total", total, "covering", pairs, "retained", len(mats))
+    return mats
+
+
+def substitute(n, j, mats):
+    js = list(combinations(range(n),2))
+    a,b = js[j]
+    perm = [a,b] + [i for i in range(n) if i not in (a,b)]
+    ix = [js.index(tuple(sorted((perm[s],perm[t])))) for s,t in js[1:]]
+    for mat in mats:
+        yield [sum(1 << k for i,k in enumerate(ix) if (x >> i) & 1) for x in mat]
+
+
+def unit_reduce(basis, row):
+    # 既存ピボットは単元。整数上の等式・生成を確認するため、除算しない。
+    for pivot,b in basis.items():
+        coeff = row.get(pivot, 0)
+        if not coeff:
+            continue
+        for i,x in b.items():
+            y = row.get(i,0) - coeff*x
+            if y:
+                row[i] = y
+            else:
+                row.pop(i, None)
+    return row
+
+
+def integer_span(rows):
+    basis = {}
+    while rows:
+        left = []
+        for row in rows:
+            r = unit_reduce(basis, row)
+            if not r:
+                continue
+            pivot = next((i for i,x in r.items() if abs(x) == 1), None)
+            if pivot is not None:
+                basis[pivot] = {i:x*r[pivot] for i,x in r.items()}
+            else:
+                left.append(r)
+        assert len(left) < len(rows), "unit pivots exhausted"
+        rows = left
+    return basis
+
+
+def bracket_verify(n, over_Z):
+    N = comb(n,2)
+    r = (N-1)//2
+    js = list(combinations(range(n), 2))
+    mats = bracket_space(n, over_Z)
+    index = {sum(1 << i for i in c) + (b << N): a
+             for a,(b,c) in enumerate(
+                 (b,c) for b in (0,1) for c in combinations(range(N), r+b))}
+    basis = {}
+    rows = []
+    tested = 0
+    for j,J in enumerate(js):
+        # 頂点の置換により e=0 と根 {1,2} だけで十分。
+        if 0 not in J and J != (1,2):
+            continue
+        if J == (1,2) and over_Z:
+            basis = integer_span(rows)
+        for u in substitute(n,j,mats):
+            if over_Z:
+                v = {index[x | (b << N) | (b << j)]: (-1)**i.bit_count()
+                     for i,x in enumerate(u) for b in (0,1)}
+                if 0 in J:
+                    rows.append(v)
+                else:
+                    assert not unit_reduce(basis, v)
+                    tested += 1
+            else:
+                v = sum((1 << index[x]) ^ (1 << index[x | (1 << N) | (1 << j)])
+                        for x in u)
+                new = insert(basis, v)
+                if 0 not in J:
+                    assert not new
+                    tested += 1
+    print("Z" if over_Z else "F2", "bracket transfer", n, "one weight rank",
+          len(basis), "verified rows", tested)
+    return len(basis)
+
+
+if __name__ == "__main__":
+    for n,d,expected in [(3,1,1), (3,2,2), (4,2,0), (5,2,204), (4,3,3)]:
+        assert operator_basis(n,d) == expected
+        assert operator_basis(n,d,omit=1) == 0
+    assert bracket_verify(5,over_Z=True) == 102
+    assert bracket_verify(6,over_Z=False) == 1220
+```
+
+```text
+F2 fixed point 3 1 omitted 0 rounds 1 slot dimensions [1] total 1
+F2 fixed point 3 1 omitted 1 rounds 2 slot dimensions [0] total 0
+F2 fixed point 3 2 omitted 0 rounds 2 slot dimensions [1] total 2
+F2 fixed point 3 2 omitted 1 rounds 2 slot dimensions [0] total 0
+F2 fixed point 4 2 omitted 0 rounds 3 slot dimensions [0] total 0
+F2 fixed point 4 2 omitted 1 rounds 3 slot dimensions [0] total 0
+F2 fixed point 5 2 omitted 0 rounds 3 slot dimensions [54] total 204
+F2 fixed point 5 2 omitted 1 rounds 3 slot dimensions [0] total 0
+F2 fixed point 4 3 omitted 0 rounds 2 slot dimensions [1] total 3
+F2 fixed point 4 3 omitted 1 rounds 2 slot dimensions [0] total 0
+brackets 5 total 945 covering 195 retained 195
+Z bracket transfer 5 one weight rank 102 verified rows 195
+brackets 6 total 135135 covering 23787 retained 321
+F2 bracket transfer 6 one weight rank 1220 verified rows 321
+```
+
+</details>
+
+<a id="barriers-12"></a>
+### 14.12　成分を増やしたときの二つの壁
+
+[反証済み no-go] **多数決を積み重ねる方法。** $D\ge2$、$n>D+1$。
+(14.7) の表で、根の $D+1$ 個の子が扱える要求集合を $E_i$ とする。
+どの要求も少なくとも $D$ 個の子に現れる。
+二つの子に共通する $D$ 個の要求があれば、それぞれの子の中にその $D$ 個を含む葉が要る。
+実際、一つの要求につき一つまでしか子を落とさないので、$D$ 個を全部含む子を下へたどれる。
+その葉の部門は一意であり、二度使うことになる。重複がなければ
+$$
+     n\binom D2\ \le\ \sum_{i<j}|E_i\cap E_j|\
+                  \le\ \binom{D+1}2(D-1).
+$$
+これは $n\le D+1$ を強制する。従って (14.7) の全域で木の費用は合計を超える。
+(14.7) が反証されたわけではない。二成分では木に限る強化が誤りと分かっており、
+高次元でも木による一手には同じ損失が必ずある。
+
+[反証済み no-go] **一つの点だけ残して $D$ 本ずつ割り当てる方法。**
+体上で点 $a$ に接する全入力が超平面 $H$ に入るとする。
+(14.2) の解の値は $H$ に入るので、$a$ に接しない $J$ に対する
+$U\cap C_J$ の元はこの代入で零である。各点 $x\ne a$ での分解から、必ず
+$$
+            U(v)\ \subseteq\
+            \bigcap_{x\ne a}\operatorname{span}\{v_J:\{a,x\}\subseteq J\}.
+                                                                            \tag{14.13}
+$$
+(14.9) をそのまま一般化し、$a$ に接する出力を選び、残りの各点に
+その点に接する $D$ 本を割り当てて行列式を掛けるとする。
+$D=3,n=7$ で $a=1$、出力 $123$、点 $2,\ldots,7$ の順に
+$$
+ (234,235,236),\ (237,345,346),\ (245,246,247),\
+ (256,257,356),\ (267,367,456),\ (347,357,457)
+$$
+と置ける。各組に標準基底を順に与え、1 と 4 に接する全ての欄には第二標準基底、
+残りの 1 に接する欄には第一標準基底を与える。余りの一次形式は 1 を返すように取る。
+出力は第一標準基底だが (14.13) で $x=4$ とすれば第二標準基底の倍数でなければならない。
+
+[反証済み no-go] この失敗は $D\ge3,\ n\ge2D+1$ の全域に及ぶ。
+$a$ を除く $m=n-1$ 点のそれぞれに、その $m$ 点の中の $D$ 元部分集合を
+重複なしに $D$ 本ずつ割り当てられる。実際、$t$ 点のどれかに接する集合は、
+接続数を一集合あたり最大 $D$ 回まで数えても $t\binom{m-1}{D-1}/D$ 個以上ある。
+$\binom{2D-1}{D-1}\ge D^2$ は $D=3$ で $10\ge9$、以後は左辺の増加比が
+$2(2D+1)/(D+1)$、右辺が $(D+1)^2/D^2$ なので保たれる。
+各点を $D$ 個ずつに複製し Hall の定理を使えばよい。
+出力に含まれない $x$ を選び、同じ二つの基底とその張る平面を含む超平面で上の例が通る。
+二成分では超平面が一次元であり、まさにここが変わる。
+破れたのは全てのこうした割当てを許せるという強化である。
+(14.7) そのものを反証するには、(14.13) を含む全ての制限に耐える別の空間の存在まで排除する必要がある。
+
+[開予想] **独立な検査。** 別の反証担当者は、二成分では出力辺 $ab$ を一つの組として、
+$a,b$ のいずれかに接する二辺の行列式を一つ、ほかの各点に二辺の行列式を一つずつ許した。
+(14.9) より許す組が広い。この方式の局所的な入れ替えも、三成分での失敗も
+以下で検算した。一般次元で成立するという根拠には数えない。
+
+<details>
+<summary>独立の分解検査と七要求での制限違反</summary>
+
+[有限計算で支持された予想] 三点 $a,b,e$ のそれぞれだけに接する辺を 0〜2 本とし、点の間の三辺と合わせて七本以下。$e$ と $ab$ に割り当てる二組の組み替えを整数上で調べる。末尾で三成分の反例の全ての欄を検査。
+
+```python
+from itertools import combinations, product
+
+
+def cases():
+    for extra in product(range(3), repeat=3):
+        E = ('ab', 'ae', 'be') + tuple(x for x, n in zip('abe',extra) for _ in range(n))
+        if len(E)<=7:
+            yield E
+
+
+def data(E):
+    stars = {a:{j for j,e in enumerate(E) if a in e} for a in 'abe'}
+    for j in [0] + sorted(stars['e']):
+        J = E[j]
+        A,B = ([stars['a'], stars['b']] if len(J)==1 else
+               [stars[J[0]] | stars[J[1]], stars[next(a for a in 'abe' if a not in J)]])
+        for u in combinations(sorted(A-{j}),2):
+            for v in combinations(sorted(B-{j}-set(u)),2):
+                for t in product(range(2), repeat=len(E)-5):
+                    k = sum((b<<i) for i,b in zip(sorted(set(range(len(E)))-{j,*u,*v}),t))
+                    c = {}
+                    for h,z in product(range(2),repeat=2):
+                        s = k | (1<<u[h]) | (1<<v[z])
+                        c[s]=c[s|(1<<j)]=(-1)**(h+z)
+                    yield (j,u,v,k),c
+
+
+def addmul(x,y,s):
+    for a,b in y.items():
+        x[a]=x.get(a,0)+s*b
+        if x[a]==0:
+            del x[a]
+
+
+def check(E):
+    pivots={}
+    targets=[]
+    for (j,u,v,k),c in data(E):
+        if not j:
+            targets.append(c)
+            continue
+        while c:
+            a=max(c)
+            if a not in pivots:
+                if c[a]<0:
+                    c={b:-y for b,y in c.items()}
+                pivots[a]=c
+                break
+            row = pivots[a]
+            q,r=divmod(c[a],row[a])
+            addmul(c,row,-q)
+            if r:
+                pivots[a],c=c,row
+    for x in targets:
+        while x:
+            a=max(x)
+            if a not in pivots or x[a]%pivots[a][a]:
+                return False,len(targets)
+            addmul(x,pivots[a],-x[a]//pivots[a][a])
+    return True,len(targets)
+
+
+def d3_obstruction():
+    """D=3 で一つの二元集合と残りの一元集合に行列式を割り当てる案を検査。"""
+    labels = {''.join(t) for t in combinations("1234567", 3)}
+    i = "123"
+    blocks = (
+        ("234", "235", "236"),
+        ("237", "345", "346"),
+        ("245", "246", "247"),
+        ("256", "257", "356"),
+        ("267", "367", "456"),
+        ("347", "357", "457"),
+    )
+    assert len(set().union(*blocks)) == 18
+    value = {J: 0 if "1" in J else 2 for J in labels}
+    for e, group in zip("234567", blocks):
+        for a, J in enumerate(group):
+            assert J in labels and e in J and "1" not in J
+            value[J] = a
+    for J in labels:
+        if "1" in J and "4" in J:
+            value[J] = 1
+    assert all(tuple(value[J] for J in block) == (0, 1, 2) for block in blocks)
+    assert value[i] == 0
+    assert {value[J] for J in labels if "1" in J} == {0, 1}
+    assert {value[J] for J in labels if "1" in J and "4" in J} == {1}
+
+
+if __name__ == '__main__':
+    total = 0
+    for E in cases():
+        ok, count = check(E)
+        assert ok, E
+        total += count
+    assert total == 462
+    print("D=2, Z", total, "identities verified")
+    d3_obstruction()
+    print("D=3, n=7, failed determinant ansatz verified")
+```
+
+```text
+D=2, Z 462 identities verified
+D=3, n=7, failed determinant ansatz verified
+```
+
+</details>
+
+### 14.13　全次元での正の例と、費用の検査の広げ方
+
+[開予想] **重なりの大きい任意の次元。** $D\ge2,\ m\ge2$ とする。
+$s=Dm+1$ 個の部門から $s-m$ 個を選んだ全ての場合を要求名とする。
+各名について選ばれた部門はその要求を試す。
+$D$ 要求に共通する部門を任意に指定した一つだけにできる。
+実際、残りの $Dm$ 個を $m$ 個ずつに分け、順に一組ずつ外せばよい。
+どの $D$ 要求にも共通部分がある。
+一つの出力欄と $D$ 本ずつの $m$ 組に分け、出力の列に各組の行列式を掛けた全ての写像を取る。
+要求に出力欄が含まれないなら、少なくとも一組が丸ごと含まれる。
+(13.12) でその組の列を出力にし直せば、全ての項がまたこの形になる。
+係数 1 の代入もある。従って $H_k=L_k=\sum c_I$ である。
+
+[開予想] この表の樹形での費用は任意の重みで合計を超える。
+重複なしに全ての要求を保証できるなら全ての葉が必要で内部頂点は $m$ 個である。
+内部頂点が $t$ 個の部分木は高々 $t+1$ 枚の葉を無効にすれば根を無効にできる。
+葉だけなら一枚。内部なら、二つの子を選び帰納的にその両方を無効にすればよい。
+$t\ge2$ では、内部頂点を持つ子を少なくとも一つは選ばずに済むので $t$ 枚で足りる。
+よって全体で $m$ 枚までの葉を落とせばよく、それを外す要求があるから矛盾する。
+これは §14.6 の五欄の例を全次元で説明する。
+(14.7) では、どの二つの異なる要求の指定にも同じ組み替えを使えるほどには欄が重ならない。
+
+[開予想] **最小性の検査。** 二成分で、同じ欄を重複させずに使う木が存在しないのに
+(14.2) が通る例の最小欄数は五つである。
+四欄以下について、要求を応じられる欄の集合として書き、包含極小な行だけを残す。
+二行は必ず交わる。単集合があれば一欄で足りる。全ての欄を含む行しかなくても同様である。
+三欄以下で残る場合は三欄のうち二欄以上に現れる要求しかなく、木で足りる。
+四欄の場合、二欄だけの行の集合は、無いか、一点を共有するか、三角形である。
+無いならどの三欄でもよい。三角形なら相交わる全ての行はその三欄のうち二つ以上を含む。
+一点を共有する場合にその点を含まない行がなければ一欄で足りる。
+二欄行が一つまたは二つなら共通点と相手を含む三欄を選べば、全ての三欄以上の行も二欄以上で受けられる。
+残る場合は、番号を付け替えて $12,13,14,234$ の四行となる。これは下記の単元消去で零に落ちる。
+欄の複製も最初から別の欄と数えている。
+
+<details>
+<summary>少数の欄に対する独立の探索</summary>
+
+[有限計算で支持された予想] 三〜五欄、六欄では極小な失敗のうち五行まで。記載の最後の七〜八欄の形では三要求を含む一欄と、それぞれを第四の要求と組にする三種の欄の重複を並べる。消去では単元だけを使用し、五欄の正例は §14.6 で構成した。
+
+```python
+from collections import Counter
+from itertools import combinations, permutations
+from heapq import heappop, heappush
+from itertools import combinations
+
+
+def bits(x):
+    while x:
+        yield x & -x
+        x &= x - 1
+
+
+def tree(rows, costs):
+    # 費用の昇順に確定。同一の子状態が2回あればその子だけで済む。
+    todo = [(c, sum(1 << i for i, r in enumerate(rows) if r >> j & 1))
+            for j, c in enumerate(costs)]
+    todo.sort()
+    done = {}
+    while todo:
+        price, a = heappop(todo)
+        if a in done:
+            continue
+        if a == (1 << len(rows)) - 1:
+            return price
+        for b, c in combinations(done, 2):
+            z = a & b | a & c | b & c
+            if z not in done and z != a:
+                heappush(todo, (price + done[b] + done[c], z))
+        done[a] = price
+
+
+def pairings(x):
+    if not x:
+        yield frozenset()
+        return
+    i = x & -x
+    for j in bits(x ^ i):
+        for rest in pairings(x ^ i ^ j):
+            yield rest | {i | j}
+
+
+def matching(rows, n):
+    # 出力0とjの対を v_j、残りの対を行列式とする。偶数欄では末尾に固定ベクトルを足す。
+    rs = [1 | r << 1 for r in rows]
+    family = {m for m in pairings((1 << (n + 1 + (n % 2 == 0))) - 1)
+              if all(any(p & r == p for p in m) for r in rs)}
+    assert family
+    # Plücker 関係。4位置上の3通りのうち2つが生成されれば残る1つも生成される。
+    triples = {frozenset((m - {p, q}) | t for t in pairings(p | q))
+               for m in family for p, q in combinations(m, 2)}
+    triples = [t for t in triples if t <= family]
+    for r in rs:
+        good = {m for m in family if any(p & 1 and p & r == p for p in m)}
+        while good != family:
+            more = set().union(*(t for t in triples if len(t & good) >= 2))
+            assert more - good
+            good |= more
+    return len(family)
+
+
+def add(x, a, y):
+    z = x.copy()
+    for i, b in y.items():
+        z[i] = z.get(i, 0) + a * b
+        if not z[i]:
+            del z[i]
+    return z
+
+
+def eliminate(cols, split=None):
+    # split 指定時は前後の列空間の交わり。全ピボットが ±1 なので任意の可換環で有効。
+    bases, common = {}, []
+    for j, x in enumerate(cols):
+        v = x if split is not None and j < split else {}
+        for i, (y, w) in bases.items():
+            if i in x:
+                a = -x[i] * y[i]
+                x, v = add(x, a, y), add(v, a, w)
+        if x:
+            i = next(i for i in x if abs(x[i]) == 1)
+            bases[i] = x, v
+        elif v:
+            common.append(v)
+    return eliminate(common) if split is not None else [x for x, _ in bases.values()]
+
+
+def bound(rows, n):
+    # W_j は常に U∩C_j を含む。最下位ビットが出力。C_j の基底は2成分が共に1。
+    w = [[{v: 1, v | j | 1: 1} for v in range(1 << (n + 1)) if not v & (1 | j)]
+         for j in bits((1 << (n + 1)) - 2)]
+    history = []
+    while True:
+        size = tuple(map(len, w))
+        if history and size == history[-1]:
+            return history
+        history.append(size)
+        for r in rows:
+            q = [x for i, c in enumerate(w) if r >> i & 1 for x in c]
+            for i, c in enumerate(w):
+                if not r >> i & 1 and c:
+                    w[i] = eliminate(c + q, len(c))
+
+
+
+
+
+def minimal(n, limit):
+    # 要求のうち包含極小な行だけを残す。単点行があれば対交差性から1葉で済む。
+    rows = [r for r in range(1, (1 << n) - 1) if r.bit_count() >= 2]
+    neighbors = [sum(1 << j for j, r in enumerate(rows) if r & s not in (0, r, s))
+                 for s in rows]
+    leaves = [sum(1 << i for i, r in enumerate(rows) if r >> j & 1) for j in range(n)]
+    maj = lambda a, b, c: a & b | a & c | b & c
+    trees = set(leaves)
+    for a, b, c in combinations(leaves, 3):
+        t = maj(a, b, c)
+        trees.add(t)
+        trees.update(maj(t, x, y) for x, y in combinations(set(leaves)-{a, b, c}, 2))
+    ok = [sum(1 << i for i, t in enumerate(trees) if t >> j & 1) for j in range(len(rows))]
+    all_trees = (1 << len(trees)) - 1
+    orbit = [[sum(1 << p[i] for i in range(n) if r >> i & 1) for r in rows]
+             for p in permutations(range(n))]
+    seen, counts = set(), Counter()
+
+    def visit(xs, choices, remaining):
+        if not remaining:
+            for x in xs:  # 1行除いても木が存在しない場合は極小でない。
+                mask = all_trees
+                for j in xs:
+                    if j != x:
+                        mask &= ok[j]
+                if not mask:
+                    return
+            rs = tuple(rows[j] for j in xs)
+            if rs not in seen:
+                seen.update(tuple(sorted(p[j] for j in xs)) for p in orbit)
+                possible = any(bound(rs, n)[-1])
+                if possible:
+                    assert n == 5 and len(rs) == 10 and all(r.bit_count() == 3 for r in rs)
+                counts[len(rs), possible] += 1
+        elif len(xs) < limit:
+            for bit in bits(choices):
+                i = bit.bit_length()-1
+                choices ^= bit
+                visit(xs+(i,), choices & neighbors[i], remaining & ok[i])
+    visit((), (1 << len(rows))-1, all_trees)
+    print(n, '欄 (極小行数, U候補あり) ごとの同型類数', dict(counts))
+
+
+if __name__ == '__main__':
+    for n in range(3, 7):
+        minimal(n, 5 if n == 6 else 1 << n)
+    # E=4、abc が1欄、他が ad,bd,cd の反復になる7～8欄の全7類。
+    stars = 0
+    for i in range(1, 6):
+        for j in range(1, i+1):
+            for k in range(1, j+1):
+                cols = [7]+[9]*i+[10]*j+[12]*k
+                if len(cols) not in (7, 8):
+                    continue
+                rows = [sum(1 << a for a, r in enumerate(cols) if r >> b & 1) for b in range(4)]
+                assert not any(bound(rows, len(cols))[-1])
+                stars += 1
+    assert stars == 7
+    print('abc, ad, bd, cd 型 7～8欄、全7類で U=0')
+```
+
+```text
+3 欄 (極小行数, U候補あり) ごとの同型類数 {}
+4 欄 (極小行数, U候補あり) ごとの同型類数 {(4, False): 1}
+5 欄 (極小行数, U候補あり) ごとの同型類数 {(4, False): 4, (10, True): 1}
+6 欄 (極小行数, U候補あり) ごとの同型類数 {(4, False): 14, (5, False): 8}
+abc, ad, bd, cd 型 7～8欄、全7類で U=0
+```
+
+</details>
 
 <a id="old-evidence"></a>
 ## 第 1〜6 サイクルの結果と検算
