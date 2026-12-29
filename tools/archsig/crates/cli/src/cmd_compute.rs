@@ -83,6 +83,35 @@ where
         &CompileCtx<'_>,
     ) -> IrResult<(archsig_ir::ResponseEnvelope, archsig_ir::EvidenceDoc)>,
 {
+    run_ir_compute_for_snapshot_opts(
+        cmd_name,
+        global,
+        cwd,
+        control,
+        stderr,
+        target_snapshot,
+        archsig_ir::LowerOptions::default(),
+        f,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn run_ir_compute_for_snapshot_opts<F>(
+    cmd_name: &str,
+    global: &GlobalOpts,
+    cwd: &Path,
+    control: &Control,
+    stderr: &mut String,
+    target_snapshot: Option<&str>,
+    lower_opts: archsig_ir::LowerOptions,
+    f: F,
+) -> CmdResult
+where
+    F: FnOnce(
+        &UnifiedIr,
+        &CompileCtx<'_>,
+    ) -> IrResult<(archsig_ir::ResponseEnvelope, archsig_ir::EvidenceDoc)>,
+{
     let mut ctx_loaded = crate::loader::load_workspace_context_with_mode_and_snapshot(
         global,
         cwd,
@@ -93,7 +122,7 @@ where
     if let Err(sig) = control.checkpoint(Checkpoint::Work) {
         return Ok((crate::interrupted_envelope(cmd_name, sig), None, true));
     }
-    let ir = ctx_loaded.lower_ir(control)?;
+    let ir = ctx_loaded.lower_ir_with_options(control, lower_opts)?;
     let cctx = CompileCtx {
         ir: &ir,
         state_dir: Some(&ctx_loaded.state_dir),
@@ -140,6 +169,7 @@ pub(crate) fn run_verify(
         };
         VerifyMode::Invariants { violation_limit }
     };
+    let needs_dep_graph = matches!(mode, VerifyMode::SafeScheme { .. });
     let req = VerifyRequest {
         snapshot: opts.snapshot.clone(),
         law_module: opts.law_module.clone(),
@@ -152,13 +182,16 @@ pub(crate) fn run_verify(
         mode,
     };
 
-    run_ir_compute_for_snapshot(
+    run_ir_compute_for_snapshot_opts(
         "verify",
         global,
         cwd,
         control,
         stderr,
         opts.snapshot.as_deref(),
+        archsig_ir::LowerOptions {
+            build_dependency_graph: needs_dep_graph,
+        },
         |_ir, cctx| compile_and_run_verify_with_jobs(cctx, &req, global.jobs),
     )
 }

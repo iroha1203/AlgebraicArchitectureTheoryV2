@@ -56,7 +56,7 @@ schema Layered version 1 {
 
 ## 3. Complete Unified Law DSL (`*.law`): All 7 Primitives
 
-Use `==` for equality and `=` for binding/definition; `x.f'` denotes post-change state inside `operation`, `change` (`goal`/`invertible`). Chained comparisons (`a < b < c`) are rejected; write explicit `a < b and b < c`.
+Use `==` for equality and `=` for binding/definition; `x.f'` denotes post-change state inside `operation`, `change` (`goal`/`invertible`). Leaving `x.f` unprimed in `goal`/`invertible` constrains the pre-change state (if it causes `refuted` on an `allow`-targeted slot, `solve` emits `goal_references_pre_state_of_allowed_slot` with an `x.f'` hint). Chained comparisons (`a < b < c`) are rejected; write explicit `a < b and b < c`.
 
 ```archsig
 law ArchitectureRules using Layered {
@@ -115,7 +115,7 @@ law ArchitectureRules using Layered {
 
 ## 4. Observation DSL (`*.archmap`) Example
 
-Anchors use `@ "rel/path:L1-L2"` (`observed` inherits only from `observed`; `proposed` may extend `observed`):
+Anchors use `@ "rel/path:L1-L2"` (`observed` inherits only from `observed`; `proposed` may extend `observed`). Duplicate field assignments inside the same `subject`/`update` block (`duplicate_field_assignment`) and same-snapshot conflicting `llm_candidate` `update` overwrites of `static_analysis`/`human_adopted` values (`cross_origin_overwrite_blocked`) are rejected with exit `65` (use `candidate` + `archsig triage`, or `extends` in a new snapshot):
 
 ```archsig
 archmap LayeredObs using Layered {

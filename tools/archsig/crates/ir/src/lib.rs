@@ -45,7 +45,10 @@ pub use finalize::{
 pub use finding_codes::{DomainFindingCode, FindingCode};
 pub use finding_detail::validate_finding_detail;
 pub use json_wire::{WireJson, WireJsonExt, WireJsonObject, parse_wire_json};
-pub use lower::{lower_bundle, lower_bundle_with_cache, lower_bundle_with_control};
+pub use lower::{
+    LowerOptions, lower_bundle, lower_bundle_with_cache, lower_bundle_with_control,
+    lower_bundle_with_options,
+};
 pub use minimal_realization::{
     PersistedMinimalRealization, PersistedRealizationOp, PersistedRealizationSort,
     load_minimal_realization_opt, try_extract_minimal_realization,

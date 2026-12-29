@@ -509,7 +509,7 @@ fn issue_8566_incremental_verify_equivalence_and_determinism() -> TRes {
 #[test]
 fn issue_8567_record_cross_origin_overwrite_guard_and_candidate_triage() -> TRes {
     let ws = TempWs::new("iss8567_origin_guard")?;
-    ws.write("src/pricing.py", "discount = 300\ncap = 250\n")?;
+    ws.write("src/pricing.py", "discount = 200\ncap = 250\n")?;
     let schema = r#"
 schema S67 version 1 {
   entity Order "order" {
@@ -528,7 +528,7 @@ archmap M67 using S67 {
   origin sa_0 observed via static_analysis @ "src/pricing.py:1-2";
   snapshot v0 by sa_0 {
     subject o1: Order by sa_0 @ "src/pricing.py:1-2" {
-      discount = 300;
+      discount = 200;
       cap = 250;
     }
   }
@@ -537,7 +537,7 @@ archmap M67 using S67 {
     ws.setup_ws(schema, law, map)?;
     assert_eq!(parse_env(&cli(&ws, &["lock"]))?.exit_code, 0);
 
-    // 1. static_analysis の discount=300 に対し、異なる値の llm_candidate (discount=200) を --candidate なしで記録 -> exit 65 拒否 + --candidate 誘導
+    // 1. static_analysis の discount=200 に対し、異なる値の llm_candidate (discount=300) を --candidate なしで記録 -> exit 65 拒否 + --candidate 誘導
     let blocked = cli(
         &ws,
         &[
@@ -555,7 +555,7 @@ archmap M67 using S67 {
             "--at",
             "src/pricing.py:1-2",
             "--set",
-            "o1.discount=200",
+            "o1.discount=300",
         ],
     );
     assert_eq!(
@@ -582,15 +582,15 @@ archmap M67 using S67 {
     // 既存の static_analysis 事実が上書きされていないこと
     let map_after_block = fs::read_to_string(ws.root.join("maps/m.archmap"))?;
     assert!(
-        map_after_block.contains("discount = 300"),
+        map_after_block.contains("discount = 200"),
         "existing static_analysis fact must remain intact: {map_after_block}"
     );
     assert!(
-        !map_after_block.contains("discount = 200"),
+        !map_after_block.contains("discount = 300"),
         "blocked llm_candidate value must not be written: {map_after_block}"
     );
 
-    // 2. 同値 (discount=300) の llm_candidate 記録は矛盾しないため許可されるが、元の static_analysis 保護由来は降格させない
+    // 2. 同値 (discount=200) の llm_candidate 記録は矛盾しないため許可されるが、元の static_analysis 保護由来は降格させない
     let same_val = parse_env(&cli(
         &ws,
         &[
@@ -608,7 +608,7 @@ archmap M67 using S67 {
             "--at",
             "src/pricing.py:1-2",
             "--set",
-            "o1.discount=300",
+            "o1.discount=200",
         ],
     ))?;
     assert_eq!(
@@ -649,7 +649,7 @@ archmap M67 using S67 {
         blocked_after_same.stdout
     );
 
-    // 3. 提案された --candidate 併存記録を実行 -> 成功し、直後の archsig triage が high_llm_candidate 競合として検出する
+    // 3. 提案された --candidate 併存記録を実行 -> 成功し、直後の archsig triage が llm_01 候補由来の high_llm_candidate 競合として検出する
     let cand_rec = parse_env(&cli(
         &ws,
         &[
@@ -668,7 +668,7 @@ archmap M67 using S67 {
             "--at",
             "src/pricing.py:1-2",
             "--set",
-            "o1.discount=200",
+            "o1.discount=300",
         ],
     ))?;
     assert_eq!(
@@ -679,8 +679,8 @@ archmap M67 using S67 {
     let tri = parse_env(&tri_out)?;
     assert_eq!(tri.exit_code, 1, "triage must detect conflict: {tri:?}");
     assert!(
-        tri_out.stdout.contains("high_llm_candidate"),
-        "triage must classify conflict as high_llm_candidate: {}",
+        tri_out.stdout.contains("high_llm_candidate") && tri_out.stdout.contains("llm_01"),
+        "triage must classify llm_01 candidate conflict as high_llm_candidate: {}",
         tri_out.stdout
     );
 
@@ -702,7 +702,7 @@ archmap M67 using S67 {
             "--at",
             "src/pricing.py:1-2",
             "--set",
-            "o1.discount=200",
+            "o1.discount=220",
         ],
     ))?;
     assert_eq!(

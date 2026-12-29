@@ -3,9 +3,13 @@
 use crate::codes::Verdict;
 use crate::envelope::{CandidateEntry, EvidenceDoc, ResponseEnvelope};
 use crate::error::{IrError, IrResult, fs_err_to_ir};
-use crate::json_wire::{WireJson, WireJsonExt, parse_wire_json, req_field};
-use archsig_common::canonical::sha256_digest;
+use crate::json_wire::{
+    WireJson, WireJsonExt, hash_jnode_canonical, jnode_to_wire_owned, parse_wire_json, req_field,
+    try_stream_verify_evidence_json,
+};
+use archsig_common::canonical::{CanonicalJsonHasher, sha256_digest};
 use archsig_common::fs::{self as cfs, FsErrorKind};
+use archsig_common::json::{JNode, JValue, parse as parse_strict_json};
 use std::path::{Path, PathBuf};
 
 fn read_no_symlink(path: &Path) -> IrResult<String> {
@@ -192,23 +196,72 @@ fn ensure_dir_no_symlink(dir: &Path) -> IrResult<()> {
     })
 }
 
-fn compute_store_digest(stored: &StoredHandle, evidence_digest: Option<&str>) -> IrResult<String> {
-    let mut pairs = vec![
-        ("handle", WireJson::Str(stored.handle.clone())),
-        ("command", WireJson::Str(stored.command.clone())),
-        ("ir_digest", WireJson::Str(stored.ir_digest.clone())),
-        ("envelope", stored.envelope.to_wire_json()),
-    ];
+fn compute_store_digest_from_fields(
+    command: &str,
+    envelope_wire: &WireJson,
+    evidence_digest: Option<&str>,
+    handle: &str,
+    ir_digest: &str,
+) -> IrResult<String> {
+    let mut h = CanonicalJsonHasher::new();
+    h.write_raw(b"{");
+    let mut first = true;
+    h.write_field_key(&mut first, "command");
+    h.write_json_str(command);
+    h.write_field_key(&mut first, "envelope");
+    h.try_write_json_value_at_depth(envelope_wire, 1)
+        .map_err(|iss| IrError::invalid("json_depth_exceeded", iss.message))?;
     if let Some(ed) = evidence_digest {
-        pairs.push(("evidence_digest", WireJson::Str(ed.to_owned())));
+        h.write_field_key(&mut first, "evidence_digest");
+        h.write_json_str(ed);
     }
-    let line = WireJson::obj(pairs).try_to_canonical_json_line()?;
-    Ok(sha256_digest(line.as_bytes()))
+    h.write_field_key(&mut first, "handle");
+    h.write_json_str(handle);
+    h.write_field_key(&mut first, "ir_digest");
+    h.write_json_str(ir_digest);
+    h.write_raw(b"}");
+    Ok(h.finish())
 }
 
 pub fn compute_evidence_digest(doc: &EvidenceDoc) -> IrResult<String> {
-    let line = doc.to_wire_json().try_to_canonical_json_line()?;
-    Ok(sha256_digest(line.as_bytes()))
+    let mut h = CanonicalJsonHasher::new();
+    h.write_raw(b"{");
+    let mut first = true;
+    h.write_field_key(&mut first, "applicability_checks");
+    h.write_raw(b"[");
+    let mut first_chk = true;
+    for chk in &doc.applicability_checks {
+        h.write_elem_sep(&mut first_chk);
+        h.write_raw(b"{");
+        let mut fc = true;
+        h.write_field_key(&mut fc, "detail");
+        h.write_json_str(&chk.detail);
+        h.write_field_key(&mut fc, "name");
+        h.write_json_str(&chk.name);
+        h.write_field_key(&mut fc, "passed");
+        h.write_bool(chk.passed);
+        h.write_raw(b"}");
+    }
+    h.write_raw(b"]");
+    h.write_field_key(&mut first, "certificates");
+    h.write_raw(b"{");
+    let mut first_cert = true;
+    for (k, v) in &doc.certificates {
+        h.write_field_key(&mut first_cert, k);
+        h.try_write_json_value_at_depth(v, 2)
+            .map_err(|iss| IrError::invalid("json_depth_exceeded", iss.message))?;
+    }
+    h.write_raw(b"}");
+    h.write_field_key(&mut first, "inputs");
+    h.try_write_json_value_at_depth(&doc.inputs, 1)
+        .map_err(|iss| IrError::invalid("json_depth_exceeded", iss.message))?;
+    h.write_field_key(&mut first, "ir_digest");
+    h.write_json_str(&doc.ir_digest);
+    h.write_field_key(&mut first, "reevaluation");
+    h.try_write_json_value_at_depth(&doc.reevaluation, 1)
+        .map_err(|iss| IrError::invalid("json_depth_exceeded", iss.message))?;
+    h.write_raw(b"}");
+    Ok(h.finish())
 }
 
 pub fn save_handle(state_dir: &Path, stored: &StoredHandle) -> IrResult<PathBuf> {
@@ -234,12 +287,19 @@ pub fn save_handle_with_evidence_digest_opts(
     let store_dir = state_dir.join("store");
     ensure_dir_no_symlink(&store_dir)?;
     let path = store_dir.join(format!("{}.json", stored.handle));
-    let store_digest = compute_store_digest(stored, evidence_digest)?;
+    let env_wire = stored.envelope.to_wire_json();
+    let store_digest = compute_store_digest_from_fields(
+        &stored.command,
+        &env_wire,
+        evidence_digest,
+        &stored.handle,
+        &stored.ir_digest,
+    )?;
     let mut pairs = vec![
         ("handle", WireJson::Str(stored.handle.clone())),
         ("command", WireJson::Str(stored.command.clone())),
         ("ir_digest", WireJson::Str(stored.ir_digest.clone())),
-        ("envelope", stored.envelope.to_wire_json()),
+        ("envelope", env_wire),
         ("store_digest", WireJson::Str(store_digest)),
     ];
     if let Some(ed) = evidence_digest {
@@ -287,7 +347,14 @@ fn load_handle_raw_verified(
         )
     })?;
     let recorded = recorded_store_digest_v.as_str("StoredHandle.store_digest")?;
-    let actual = compute_store_digest(&stored, evidence_digest.as_deref())?;
+    let env_wire = req_field(obj, "envelope", "StoredHandle")?;
+    let actual = compute_store_digest_from_fields(
+        &stored.command,
+        env_wire,
+        evidence_digest.as_deref(),
+        &stored.handle,
+        &stored.ir_digest,
+    )?;
     if actual != recorded {
         return Err(IrError::invalid(
             "corrupted_store",
@@ -300,12 +367,121 @@ fn load_handle_raw_verified(
     Ok((stored, evidence_digest))
 }
 
-fn verify_evidence_against_store(
-    state_dir: &Path,
-    handle: &str,
-    expected_evidence_digest: &str,
-    expected_ir_digest: &str,
-) -> IrResult<()> {
+fn validate_evidence_jnode_structure(node: &JNode) -> IrResult<(&str, usize)> {
+    let JValue::Obj(entries) = &node.value else {
+        return Err(IrError::invalid(
+            "invalid_json",
+            "expected JSON object at EvidenceDoc",
+        ));
+    };
+    let mut ir_digest: Option<&str> = None;
+    let mut cert_idx: Option<usize> = None;
+    let mut has_inputs = false;
+    let mut has_checks = false;
+    let mut has_reeval = false;
+    for (idx, (k, v)) in entries.iter().enumerate() {
+        match k.as_str() {
+            "inputs" => has_inputs = true,
+            "reevaluation" => has_reeval = true,
+            "ir_digest" => match &v.value {
+                JValue::Str(s) => ir_digest = Some(s.as_str()),
+                _ => {
+                    return Err(IrError::invalid(
+                        "invalid_json",
+                        "expected JSON string at EvidenceDoc.ir_digest",
+                    ));
+                }
+            },
+            "certificates" => {
+                if !matches!(v.value, JValue::Obj(_)) {
+                    return Err(IrError::invalid(
+                        "invalid_json",
+                        "expected JSON object at EvidenceDoc.certificates",
+                    ));
+                }
+                cert_idx = Some(idx);
+            }
+            "applicability_checks" => {
+                let JValue::Arr(items) = &v.value else {
+                    return Err(IrError::invalid(
+                        "invalid_json",
+                        "expected JSON array at EvidenceDoc.applicability_checks",
+                    ));
+                };
+                for item in items {
+                    let JValue::Obj(chk_fields) = &item.value else {
+                        return Err(IrError::invalid(
+                            "invalid_json",
+                            "expected JSON object at ApplicabilityCheck",
+                        ));
+                    };
+                    let mut has_name = false;
+                    let mut has_passed = false;
+                    let mut has_detail = false;
+                    for (ck, cv) in chk_fields {
+                        match ck.as_str() {
+                            "name" if matches!(cv.value, JValue::Str(_)) => has_name = true,
+                            "passed" if matches!(cv.value, JValue::Bool(_)) => has_passed = true,
+                            "detail" if matches!(cv.value, JValue::Str(_)) => has_detail = true,
+                            _ => {
+                                return Err(IrError::invalid(
+                                    "invalid_json",
+                                    format!("invalid field `{ck}` at ApplicabilityCheck"),
+                                ));
+                            }
+                        }
+                    }
+                    if !(has_name && has_passed && has_detail) {
+                        return Err(IrError::invalid(
+                            "invalid_json",
+                            "missing required field in ApplicabilityCheck",
+                        ));
+                    }
+                }
+                has_checks = true;
+            }
+            other => {
+                return Err(IrError::invalid(
+                    "invalid_json",
+                    format!("unexpected field `{other}` at EvidenceDoc"),
+                ));
+            }
+        }
+    }
+    let Some(ir_d) = ir_digest else {
+        return Err(IrError::invalid(
+            "invalid_json",
+            "missing required JSON field `ir_digest` at EvidenceDoc",
+        ));
+    };
+    let Some(c_idx) = cert_idx else {
+        return Err(IrError::invalid(
+            "invalid_json",
+            "missing required JSON field `certificates` at EvidenceDoc",
+        ));
+    };
+    if !has_inputs {
+        return Err(IrError::invalid(
+            "invalid_json",
+            "missing required JSON field `inputs` at EvidenceDoc",
+        ));
+    }
+    if !has_checks {
+        return Err(IrError::invalid(
+            "invalid_json",
+            "missing required JSON field `applicability_checks` at EvidenceDoc",
+        ));
+    }
+    if !has_reeval {
+        return Err(IrError::invalid(
+            "invalid_json",
+            "missing required JSON field `reevaluation` at EvidenceDoc",
+        ));
+    }
+    Ok((ir_d, c_idx))
+}
+
+fn read_evidence_text_checked(state_dir: &Path, handle: &str) -> IrResult<String> {
     let ev_dir = state_dir.join("evidence");
     reject_symlink_if_exists(&ev_dir)?;
     let ev_path = ev_dir.join(format!("{handle}.json"));
@@ -316,26 +492,84 @@ fn verify_evidence_against_store(
             format!("evidence file for handle `{handle}` is missing"),
         ));
     }
-    let text = read_no_symlink(&ev_path)?;
-    let doc = EvidenceDoc::from_json_bytes(text.as_bytes())?;
-    let actual = compute_evidence_digest(&doc)?;
-    if actual != expected_evidence_digest {
+    read_no_symlink(&ev_path)
+}
+
+fn verify_evidence_jnode_from_text(
+    text: &str,
+    handle: &str,
+    expected_evidence_digest: Option<&str>,
+    expected_ir_digest: &str,
+) -> IrResult<(JNode, usize)> {
+    let node = parse_strict_json(text.as_bytes())
+        .map_err(|issue| IrError::invalid("invalid_json", issue.message.clone()))?;
+    let (ev_ir_digest, cert_idx) = validate_evidence_jnode_structure(&node)?;
+    if let Some(ed) = expected_evidence_digest {
+        let mut h = CanonicalJsonHasher::new();
+        hash_jnode_canonical(&node, &mut h)?;
+        let actual = h.finish();
+        if actual != ed {
+            return Err(IrError::invalid(
+                "corrupted_evidence",
+                format!("evidence `{handle}` integrity check failed (expected {ed}, got {actual})"),
+            ));
+        }
+    }
+    if ev_ir_digest != expected_ir_digest {
         return Err(IrError::invalid(
             "corrupted_evidence",
             format!(
-                "evidence `{handle}` integrity check failed (expected {expected_evidence_digest}, got {actual})"
+                "evidence `{handle}` ir_digest mismatch (store `{expected_ir_digest}`, evidence `{ev_ir_digest}`)"
             ),
         ));
     }
-    if doc.ir_digest != expected_ir_digest {
-        return Err(IrError::invalid(
-            "corrupted_evidence",
-            format!(
-                "evidence `{handle}` ir_digest mismatch (store `{expected_ir_digest}`, evidence `{}`)",
-                doc.ir_digest
-            ),
-        ));
+    Ok((node, cert_idx))
+}
+
+fn load_verified_evidence_jnode(
+    state_dir: &Path,
+    handle: &str,
+    expected_evidence_digest: Option<&str>,
+    expected_ir_digest: &str,
+) -> IrResult<(JNode, usize)> {
+    let text = read_evidence_text_checked(state_dir, handle)?;
+    verify_evidence_jnode_from_text(&text, handle, expected_evidence_digest, expected_ir_digest)
+}
+
+fn verify_evidence_against_store(
+    state_dir: &Path,
+    handle: &str,
+    expected_evidence_digest: &str,
+    expected_ir_digest: &str,
+) -> IrResult<()> {
+    let text = read_evidence_text_checked(state_dir, handle)?;
+    if let Some((actual, ev_ir_digest, _, _)) =
+        try_stream_verify_evidence_json(text.as_bytes(), None, None)
+    {
+        if actual != expected_evidence_digest {
+            return Err(IrError::invalid(
+                "corrupted_evidence",
+                format!(
+                    "evidence `{handle}` integrity check failed (expected {expected_evidence_digest}, got {actual})"
+                ),
+            ));
+        }
+        if ev_ir_digest != expected_ir_digest {
+            return Err(IrError::invalid(
+                "corrupted_evidence",
+                format!(
+                    "evidence `{handle}` ir_digest mismatch (store `{expected_ir_digest}`, evidence `{ev_ir_digest}`)"
+                ),
+            ));
+        }
+        return Ok(());
     }
+    let _ = verify_evidence_jnode_from_text(
+        &text,
+        handle,
+        Some(expected_evidence_digest),
+        expected_ir_digest,
+    )?;
     Ok(())
 }
 
@@ -347,42 +581,119 @@ pub fn load_handle(state_dir: &Path, handle: &str) -> IrResult<StoredHandle> {
     Ok(stored)
 }
 
+/// ハンドル本体と監査証跡の完全性（`store_digest`・`evidence_digest`・`ir_digest`）を全量検証したうえで、
+/// 要求された単一証明書 `cert_key` の全内容を `WireJson` へ実体化し、全証明書キー一覧とともに返す
+/// （60KB 超の `inputs` や未使用証明書の不要なデシリアライズを回避）。
+pub fn load_handle_certificate_verified(
+    state_dir: &Path,
+    handle: &str,
+    cert_key: &str,
+) -> IrResult<(StoredHandle, Option<WireJson>, Vec<String>)> {
+    load_handle_certificate_verified_inner(state_dir, handle, cert_key, None)
+}
+
+/// ハンドル本体と監査証跡の完全性を全量検証したうえで、要求された単一証明書 `cert_key` が
+/// JSON オブジェクトである場合に指定トップレベルキー `project_fields` のみを `WireJson` へ投影して返す。
+/// 高速ストリーミング経路・`JNode` フォールバック経路の双方で同一の投影結果を返す。
+pub fn load_handle_certificate_fields_verified(
+    state_dir: &Path,
+    handle: &str,
+    cert_key: &str,
+    project_fields: &[&str],
+) -> IrResult<(StoredHandle, Option<WireJson>, Vec<String>)> {
+    load_handle_certificate_verified_inner(state_dir, handle, cert_key, Some(project_fields))
+}
+
+fn load_handle_certificate_verified_inner(
+    state_dir: &Path,
+    handle: &str,
+    cert_key: &str,
+    project_fields: Option<&[&str]>,
+) -> IrResult<(StoredHandle, Option<WireJson>, Vec<String>)> {
+    let (stored, evidence_digest) = load_handle_raw_verified(state_dir, handle)?;
+    let text = read_evidence_text_checked(state_dir, handle)?;
+    if let Some((actual, ev_ir_digest, selected, cert_keys)) =
+        try_stream_verify_evidence_json(text.as_bytes(), Some(cert_key), project_fields)
+    {
+        if let Some(ed) = evidence_digest.as_deref()
+            && actual != ed
+        {
+            return Err(IrError::invalid(
+                "corrupted_evidence",
+                format!("evidence `{handle}` integrity check failed (expected {ed}, got {actual})"),
+            ));
+        }
+        if ev_ir_digest != stored.ir_digest {
+            return Err(IrError::invalid(
+                "corrupted_evidence",
+                format!(
+                    "evidence `{handle}` ir_digest mismatch (store `{}`, evidence `{ev_ir_digest}`)",
+                    stored.ir_digest
+                ),
+            ));
+        }
+        return Ok((stored, selected, cert_keys));
+    }
+    let (mut node, cert_idx) = verify_evidence_jnode_from_text(
+        &text,
+        handle,
+        evidence_digest.as_deref(),
+        &stored.ir_digest,
+    )?;
+    let mut cert_node = match &mut node.value {
+        JValue::Obj(entries) => std::mem::replace(
+            &mut entries[cert_idx].1,
+            JNode {
+                value: JValue::Null,
+            },
+        ),
+        _ => unreachable!("validated as JSON object"),
+    };
+    let cert_entries = match std::mem::replace(&mut cert_node.value, JValue::Null) {
+        JValue::Obj(entries) => entries,
+        _ => unreachable!("validated as JSON object"),
+    };
+    let mut cert_keys = Vec::with_capacity(cert_entries.len());
+    let mut selected = None;
+    for (k, mut v) in cert_entries {
+        if k == cert_key {
+            selected = Some(
+                match (
+                    project_fields,
+                    std::mem::replace(&mut v.value, JValue::Null),
+                ) {
+                    (Some(fields), JValue::Obj(obj_entries)) => {
+                        let mut map = crate::json_wire::WireJsonObject::new();
+                        for (fk, fv) in obj_entries {
+                            if fields.contains(&fk.as_str()) {
+                                map.insert(fk, jnode_to_wire_owned(fv)?);
+                            }
+                        }
+                        WireJson::Obj(map)
+                    }
+                    (_, other) => jnode_to_wire_owned(JNode { value: other })?,
+                },
+            );
+        }
+        cert_keys.push(k);
+    }
+    Ok((stored, selected, cert_keys))
+}
+
 /// ハンドル本体と監査証跡を 1 パスで読み込み、双方のダイジェスト整合を 1 回ずつ検証して返す。
 pub fn load_handle_with_evidence(
     state_dir: &Path,
     handle: &str,
 ) -> IrResult<(StoredHandle, EvidenceDoc)> {
     let (stored, evidence_digest) = load_handle_raw_verified(state_dir, handle)?;
-    let ev_dir = state_dir.join("evidence");
-    reject_symlink_if_exists(&ev_dir)?;
-    let ev_path = ev_dir.join(format!("{handle}.json"));
-    reject_symlink_if_exists(&ev_path)?;
-    if !ev_path.exists() {
-        return Err(IrError::invalid(
-            "corrupted_evidence",
-            format!("evidence file for handle `{handle}` is missing"),
-        ));
-    }
-    let text = read_no_symlink(&ev_path)?;
-    let doc = EvidenceDoc::from_json_bytes(text.as_bytes())?;
-    if let Some(ed) = evidence_digest.as_deref() {
-        let actual = compute_evidence_digest(&doc)?;
-        if actual != ed {
-            return Err(IrError::invalid(
-                "corrupted_evidence",
-                format!("evidence `{handle}` integrity check failed (expected {ed}, got {actual})"),
-            ));
-        }
-    }
-    if doc.ir_digest != stored.ir_digest {
-        return Err(IrError::invalid(
-            "corrupted_evidence",
-            format!(
-                "evidence `{handle}` ir_digest mismatch (store `{}`, evidence `{}`)",
-                stored.ir_digest, doc.ir_digest
-            ),
-        ));
-    }
+    let (node, _) = load_verified_evidence_jnode(
+        state_dir,
+        handle,
+        evidence_digest.as_deref(),
+        &stored.ir_digest,
+    )?;
+    let wire = jnode_to_wire_owned(node)?;
+    let doc = EvidenceDoc::from_wire_json(&wire)?;
     Ok((stored, doc))
 }
 
@@ -562,4 +873,216 @@ pub fn load_cached_response(
     }
     env.validate(true)?;
     Ok(Some(env))
+}
+
+#[cfg(test)]
+mod store_cert_projection_tests {
+    use super::*;
+    use crate::codes::{ProofScopeKind, SourceFreshness};
+    use crate::envelope::{ApplicabilityCheck, ProofScope};
+    use std::collections::BTreeMap;
+
+    fn make_temp_state_dir(tag: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "archsig_store_cert_proj_{tag}_{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("create temp state dir");
+        dir
+    }
+
+    fn make_sample_handle_and_doc() -> (StoredHandle, EvidenceDoc) {
+        let handle = "h_dif_0123456789ab".to_owned();
+        let ir_digest = "sha256:abcdef0123456789".to_owned();
+        let mut env = ResponseEnvelope::noncompute(
+            "diff",
+            Verdict::Established,
+            "diff ok",
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+        );
+        env.handle = Some(handle.clone());
+        env.proof_scope = Some(ProofScope {
+            scope_kind: ProofScopeKind::ExactAlgebraicModel,
+            backends_used: vec![crate::codes::BackendKind::BasicEval],
+            source_freshness: SourceFreshness::Fresh,
+            applicability_satisfied: true,
+            bounded: false,
+            vacuously_true_empty_fiber: false,
+            reevaluation_verified: true,
+            caveat: String::new(),
+        });
+        env.evidence_ref = Some(format!(".archsig/evidence/{handle}.json"));
+        let stored = StoredHandle {
+            handle,
+            command: "diff".to_owned(),
+            ir_digest: ir_digest.clone(),
+            envelope: env,
+        };
+        let mut certs = BTreeMap::new();
+        certs.insert(
+            "invalidation_cone".to_owned(),
+            WireJson::obj([
+                (
+                    "affected_law_decls",
+                    WireJson::Arr(vec![WireJson::Str("L.ok".to_owned())]),
+                ),
+                (
+                    "affected_subjects",
+                    WireJson::Arr(vec![WireJson::Str("s0".to_owned())]),
+                ),
+                (
+                    "unmodeled_paths",
+                    WireJson::Arr(vec![WireJson::Str("src/unmodeled.py".to_owned())]),
+                ),
+            ]),
+        );
+        let doc = EvidenceDoc {
+            ir_digest,
+            inputs: WireJson::obj([("snapshot", WireJson::Str("v0".to_owned()))]),
+            applicability_checks: vec![ApplicabilityCheck {
+                name: "domain_closed".to_owned(),
+                passed: true,
+                detail: "ok".to_owned(),
+            }],
+            certificates: certs,
+            reevaluation: WireJson::obj([("checked", WireJson::Bool(true))]),
+        };
+        (stored, doc)
+    }
+
+    #[test]
+    fn fast_path_and_fallback_return_identical_full_and_projected_certificates() {
+        let state_dir = make_temp_state_dir("parity");
+        let (stored, doc) = make_sample_handle_and_doc();
+        let ev_digest = compute_evidence_digest(&doc).expect("ev digest");
+        save_handle_with_evidence_digest_opts(&state_dir, &stored, Some(&ev_digest), true)
+            .expect("save handle");
+        save_evidence_opts(&state_dir, &stored.handle, &doc, true).expect("save evidence");
+
+        // Fast path (sorted keys written by save_evidence_opts)
+        let (_, fast_full, fast_keys) =
+            load_handle_certificate_verified(&state_dir, &stored.handle, "invalidation_cone")
+                .expect("fast full");
+        let (_, fast_proj, fast_proj_keys) = load_handle_certificate_fields_verified(
+            &state_dir,
+            &stored.handle,
+            "invalidation_cone",
+            &["affected_law_decls", "unmodeled_paths"],
+        )
+        .expect("fast proj");
+        assert_eq!(
+            fast_full.as_ref(),
+            doc.certificates.get("invalidation_cone")
+        );
+        assert_eq!(
+            fast_proj,
+            Some(WireJson::obj([
+                (
+                    "affected_law_decls",
+                    WireJson::Arr(vec![WireJson::Str("L.ok".to_owned())]),
+                ),
+                (
+                    "unmodeled_paths",
+                    WireJson::Arr(vec![WireJson::Str("src/unmodeled.py".to_owned())]),
+                ),
+            ]))
+        );
+        assert_eq!(fast_keys, vec!["invalidation_cone".to_owned()]);
+        assert_eq!(fast_proj_keys, fast_keys);
+
+        // Reorder top-level keys to force JNode fallback path while keeping canonical digest identical.
+        let ev_path = state_dir
+            .join("evidence")
+            .join(format!("{}.json", stored.handle));
+        let reordered = format!(
+            r#"{{"reevaluation":{{"checked":true}},"ir_digest":"{}","inputs":{{"snapshot":"v0"}},"certificates":{{"invalidation_cone":{{"unmodeled_paths":["src/unmodeled.py"],"affected_subjects":["s0"],"affected_law_decls":["L.ok"]}}}},"applicability_checks":[{{"passed":true,"name":"domain_closed","detail":"ok"}}]}}"#,
+            doc.ir_digest
+        );
+        assert!(
+            try_stream_verify_evidence_json(
+                reordered.as_bytes(),
+                Some("invalidation_cone"),
+                Some(&["affected_law_decls", "unmodeled_paths"])
+            )
+            .is_none(),
+            "reordered keys must exercise JNode fallback"
+        );
+        std::fs::write(&ev_path, &reordered).expect("write reordered");
+
+        let (_, fb_full, fb_keys) =
+            load_handle_certificate_verified(&state_dir, &stored.handle, "invalidation_cone")
+                .expect("fallback full");
+        let (_, fb_proj, fb_proj_keys) = load_handle_certificate_fields_verified(
+            &state_dir,
+            &stored.handle,
+            "invalidation_cone",
+            &["affected_law_decls", "unmodeled_paths"],
+        )
+        .expect("fallback proj");
+        assert_eq!(fb_full, fast_full);
+        assert_eq!(fb_proj, fast_proj);
+        assert_eq!(fb_keys, fast_keys);
+        assert_eq!(fb_proj_keys, fast_proj_keys);
+
+        // 1-byte tamper in an unprojected field (`affected_subjects`: s0 -> s1) must still fail!
+        let tampered = reordered.replacen("\"s0\"", "\"s1\"", 1);
+        std::fs::write(&ev_path, &tampered).expect("write tampered");
+        let err = load_handle_certificate_fields_verified(
+            &state_dir,
+            &stored.handle,
+            "invalidation_cone",
+            &["affected_law_decls", "unmodeled_paths"],
+        )
+        .expect_err("tampered unprojected field must fail");
+        assert_eq!(err.code, "corrupted_evidence");
+
+        let _ = std::fs::remove_dir_all(&state_dir);
+    }
+
+    #[test]
+    fn compute_evidence_digest_enforces_same_nesting_depth_as_canonical_wire() {
+        let max_d = archsig_common::limits::DEFAULT_MAX_JSON_DEPTH;
+        // Root EvidenceDoc `{}` is depth 0; `inputs` starts at depth 1.
+        // Nesting `max_d - 1` arrays inside `inputs` reaches depth `max_d - 1` (allowed),
+        // while `max_d` nested arrays reaches depth `max_d` (exceeds limit).
+        let mut at_limit = WireJson::Nat(1);
+        for _ in 0..(max_d - 1) {
+            at_limit = WireJson::Arr(vec![at_limit]);
+        }
+        let doc_ok = EvidenceDoc {
+            ir_digest: "sha256:00".to_owned(),
+            inputs: at_limit.clone(),
+            applicability_checks: Vec::new(),
+            certificates: BTreeMap::new(),
+            reevaluation: WireJson::Obj(Default::default()),
+        };
+        let d_stream = compute_evidence_digest(&doc_ok).expect("at limit should succeed");
+        let d_wire = sha256_digest(
+            doc_ok
+                .to_wire_json()
+                .try_to_canonical_json_line()
+                .expect("wire at limit")
+                .as_bytes(),
+        );
+        assert_eq!(d_stream, d_wire);
+
+        let doc_over = EvidenceDoc {
+            ir_digest: "sha256:00".to_owned(),
+            inputs: WireJson::Arr(vec![at_limit]),
+            applicability_checks: Vec::new(),
+            certificates: BTreeMap::new(),
+            reevaluation: WireJson::Obj(Default::default()),
+        };
+        let err = compute_evidence_digest(&doc_over).expect_err("exceeding depth must fail");
+        assert_eq!(err.code, "json_depth_exceeded");
+        assert!(
+            doc_over
+                .to_wire_json()
+                .try_to_canonical_json_line()
+                .is_err()
+        );
+    }
 }

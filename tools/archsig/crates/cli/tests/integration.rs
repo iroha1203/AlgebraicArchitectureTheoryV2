@@ -4,6 +4,7 @@ mod cli_compose_and_plan_obs_regressions;
 mod cli_contract_regressions;
 mod cli_explain_human_and_cache_regressions;
 mod cli_negatives_and_nfr;
+mod cli_round10_issues_8576_8579_regressions;
 mod cli_round8_issues_8549_8560_regressions;
 mod cli_round9_issues_8564_8567_regressions;
 mod cli_solve_and_triage_regressions;

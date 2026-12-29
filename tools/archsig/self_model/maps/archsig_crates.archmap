@@ -49,7 +49,7 @@ archmap ArchSigCrates using ArchSigArch {
 
   origin read_cli_limit_err observed via llm_candidate @ "crates/cli/src/lib.rs:171-217" note "error_envelope mapping ResourceLimitExceeded to Verdict::Undetermined (exit 2)";
 
-  origin read_cli_lower_ir observed via llm_candidate @ "crates/cli/src/loader.rs:26-45" note "LoadedContext::lower_ir constructing UnifiedIr once";
+  origin read_cli_lower_ir observed via llm_candidate @ "crates/cli/src/loader.rs:28-56" note "LoadedContext::lower_ir constructing UnifiedIr once";
 
   origin read_cli_compute_entry observed via llm_candidate @ "crates/cli/src/cmd_compute.rs:54-84" note "run_ir_compute invoking LoadedContext::lower_ir before executing workspace compute commands";
 
@@ -57,7 +57,7 @@ archmap ArchSigCrates using ArchSigArch {
 
   origin read_ir_codes observed via llm_candidate @ "crates/ir/src/codes.rs:327-347" note "resolve_exit_code mapping Undetermined=2, Invalid=65, Unsupported=69";
 
-  origin read_ir_store observed via llm_candidate @ "crates/ir/src/store.rs:390-402" note "load_handle_checked verifying stored ir_digest equality";
+  origin read_ir_store observed via llm_candidate @ "crates/ir/src/store.rs:701-713" note "load_handle_checked verifying stored ir_digest equality";
 
   origin read_lang_ci_def observed via llm_candidate @ "crates/lang/src/check/conclusion_injection.rs:81-127" note "detect_conclusion_injection and reject_conclusion_injection definitions";
 

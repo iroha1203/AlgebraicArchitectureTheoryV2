@@ -932,6 +932,21 @@ fn validate_domain_finding_detail(
             req_arr(obj, "min_bridge_edges", code)?;
             req_str(obj, "detail", code)?;
         }
+        DomainFindingCode::GoalReferencesPreStateOfAllowedSlot => {
+            req_str(obj, "change", code)?;
+            req_str(obj, "clause_kind", code)?;
+            req_nat(obj, "clause_index", code)?;
+            req_str_arr(obj, "slots", code)?;
+            req_str_arr(obj, "suggested_primed_slots", code)?;
+            req_str(obj, "detail", code)?;
+        }
+        DomainFindingCode::OutOfScopeSubjectViolations => {
+            req_str(obj, "change", code)?;
+            req_str(obj, "snapshot", code)?;
+            req_str_arr(obj, "out_of_scope_subjects", code)?;
+            req_str_arr(obj, "violated_invariants", code)?;
+            req_str(obj, "detail", code)?;
+        }
     }
     Ok(())
 }
