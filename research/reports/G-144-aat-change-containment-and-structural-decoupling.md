@@ -2833,3 +2833,1607 @@ $(k-2)\log(q+1)+O(1)$。従って (6.10) の相対エントロピーの係数を
 - $d=5$ の全件で分母 4、損で分母 5 が避けられなければ前二説を退ける。
   上限を変えずに分母の小さい別の最大点があれば第三説を退ける。
   この列の作成に使っていない、添字を二倍する結合でも調べる。
+
+### 6.17　四角形だけで必要価格の分母は有界でない
+
+[開予想] **部分定理。** §6.16 で全件の可能領域の指定した点に接する非負価格は、
+規格化すると一つしかなく $u_{A_j}=u_{B_j}=j/(d-1)$。
+損の最小値は 1 で、(6.12) の最大点は $u_{A_j}=u_{B_j}=j/d$ だけである。
+従って分母はどちらでも有界でない。これは **(6.10) 全体を仮定しない**。
+部門が全ての語を通じて左右 $A,B$ に分かれるので、§6.11 の結果を使える。
+
+**証明。** 全件で上限を $r$ とし、伝達の指定を $x$ とすると、任意の非負価格に対して
+$$
+       \sum_w c_w(u)\le \sum_{w,e=ij} x_{w,e}(u_i+u_j)\le u\cdot r .
+$$
+(6.8) の凸な領域の下からの支持には両方の等号が必要十分である。
+後者では $u_{A_0}=u_{B_0}=0$ が必要。
+前者では一語ごとに指定した配分が最小でなければならない。
+半分使った二辺の間では両方向に量を移せるから、価格が等しい。
+第一の語族では $u_{A_j}=u_{B_j}=v_j$、第二では $v_{j+1}=v_j+v_1$ が出る。
+従って $v_j=jv_1$。逆にこの価格で、各語とも一本丸ごと使う辺が最も安く、
+使わない辺が最も高く、半分ずつ使う辺が等しい。これで全件の主張を得る。
+
+損を許す方では、(6.12) の双対の各語で
+$$
+ f_w(u)\le (k_w-2-\textstyle\sum_e x_{w,e})
+                +\sum_{e=ij}x_{w,e}\min(1,u_i+u_j)
+             \le (k_w-2-\textstyle\sum_e x_{w,e})
+                +\sum_{e=ij}x_{w,e}(u_i+u_j).
+$$
+最初の不等式は伝達しない分を価格 1 以下で補えるためである。
+従って最大値は 1 以下。最後に足した語では
+$2\min(1,v_{d-1}+v_1)\le1+v_{d-1}+v_1$ の等号に和が 1 であることが必要。
+ここで第一の語族の半分ずつ使う辺の等号で、既に $v_j$ が定まっている。
+さらに第二の語族でも、使う辺では上の二番目の等号から切り詰めが起きないため、
+前と同じ漸化式になる。よって $v_j=j/d$ だけが残り、この価格で全ての等号が成立する。
+
+[開予想] **一般の足し算。** 添字 1 から始め、既にある $p,q$ に対し $p+q$ を新たに作るたびに
+$A_p B_q A_{p+q} B_0$ を一語使う。各添字に第一の語族を使う。配分は同じ。
+二つの中間価格を等しくする式は $v_{p+q}=v_p+v_q$。
+他の二辺は $v_p$ と $v_{p+q}+v_q$ だから、上の論証がそのまま通る。
+最後の添字を $D$ とすれば、全件では分母 $D$、最後に $A_D B_1 A_D B_1$ を追加する損の問題では
+分母 $D+1$ になる。例えば二倍を $l$ 回用いれば、全件ではわずか $2l+1$ 個の四角形で分母 $2^l$ を強制する。
+全件の例では同じ語の中に一部門が二度現れることさえない。
+予算を整数にするには、最初の二つの語族を各二回ずつ使い、対応する配分も二回取ればよい。
+添字 0 の予備と損を作る最後の一語はそのままにする。
+
+[反証済み no-go] 有界な分母の規格化した価格だけを使えば、ある全件の入力で、
+指定点においてその有限個の不等式は全て厳密な余裕を持つ。正の価格の一部門の予算を
+十分小さく下げると、その検査を通ったまま真の支持不等式が破れる。
+従って §6.16 の前二説を退ける。これは半整数の手法一般への反例ではない。
+語ごとの補助変数を残す (6.8) は依然として小さな線形計画である。
+
+<details>
+<summary>二倍による別入力を含む分母の検査</summary>
+
+[開予想] 価格の分子を 0 から分母まで動かし、語の全辺価格を並べて、最小の二本で評価する。
+等号に必要な漸化式はプログラムに使わず、部分和で等号を失った候補だけを途中で除く。
+
+
+```python
+from itertools import product
+
+def gap(t,x,y,z,partial):
+    # t is the denominator. Four prices x, y, z, 0.
+    # z=0 gives a comparison word. Otherwise state which allocation was used.
+    a,b,c,d=x+y,y+z,z,x
+    data=(a,b,c,d)
+    if partial:data=tuple(min(t,p) for p in data)
+    val=2*sum(sorted(data)[:2])
+    return (val,b+2*c+d,a+c+2*d)
+
+def winners(k,steps,t,partial):
+    # Each term minus its feasible allocation is <= 0. Prune by its sign.
+    # Neither zero-index owner can be positive at equality (budget slack 1).
+    pivot={z:(x,y) for x,y,z in steps}
+    states=[{0:0}]
+    for j in k:
+        keep=[]
+        for row in states:
+            for a,b in product(range(t+1),repeat=2):
+                v,alloc,_=gap(t,a,b,0,partial)
+                if v!=alloc:continue
+                if j in pivot:
+                    x,y=pivot[j]
+                    v,_,alloc=gap(t,row[x],row[-y],a,partial)
+                    if v!=alloc:continue
+                keep.append({**row,j:a,-j:b})
+        states=keep
+    if partial:
+        states=[r for r in states if 2*min(t,r[k[-1]]+r[-1])==r[k[-1]]+r[-1]+t]
+    else:
+        states=[r for r in states if max(r.values())==t]
+    return [tuple(r[i] for i in k for i in (i,-i)) for r in states]
+
+def check(k,steps):
+    results=[]
+    for partial in (False,True):
+        denom=k[-1]+int(partial)
+        for t in range(1,denom+1):
+            rows=winners(k,steps,t,partial)
+            assert rows==([] if t<denom else [tuple(x for i in k for x in (i,i))])
+        results.append(denom)
+    print('indices',k,'first full / partial',*results)
+for d in range(2,8):
+    check(list(range(1,d)),[(j,1,j+1) for j in range(1,d-1)])
+check([1,2,4,8,16],[(j,j,2*j) for j in [1,2,4,8]])
+```
+
+```text
+indices [1] first full / partial 1 2
+indices [1, 2] first full / partial 2 3
+indices [1, 2, 3] first full / partial 3 4
+indices [1, 2, 3, 4] first full / partial 4 5
+indices [1, 2, 3, 4, 5] first full / partial 5 6
+indices [1, 2, 3, 4, 5, 6] first full / partial 6 7
+indices [1, 2, 4, 8, 16] first full / partial 16 17
+```
+
+</details>
+
+<a id="tests"></a>
+### 6.18　独立反証と有限検算
+
+[有限計算で支持された予想] 本節では **(6.10) の一般形には反例を得なかった**という範囲だけを固定する。
+三つの独立反証では、順に (6.1) と貼り合わせ、格上げした (6.10) と保存演算、高次応答の実装について、
+主張だけを渡し、証明案を渡さなかった。最初の検査もここでは強い方の式で再実行した。
+独立に書いたものを単独実行できるようにまとめた。Python 3.11 以上の標準ライブラリを使い、
+各折り畳みのコードを一つのファイルで、最適化を付けず引数なしで走らせる。
+有限計算は探索した族の全体を越えての保証には使わない。
+
+<details>
+<summary>射影直線の点を一つ固定したときの実測と、同じ値を二度読む例</summary>
+
+[有限計算で支持された予想] 二元体上 $u^2+u+1=0$ で四元体を作り、
+行列式 1 の全 60 行列、三入力全 $60^3$ 組を数える。
+(6.14) の一辺を固定する各点について $6/125$、複写の例で $6/25$。
+末尾は六項の試験と隣り合う部門を合併する試験である。
+
+```python
+from itertools import product
+from collections import Counter
+from math import comb,ceil,log2
+from fractions import Fraction as Q
+
+def mul(a,b):
+    t=(a if b&1 else 0)^((a<<1) if b&2 else 0)
+    return t if t<4 else t^7 # u^2+u+1
+
+def dot(a,b,c,d):
+    return mul(a,b)^mul(c,d)
+
+G=[(a,b,c,d) for a,b,c,d in product(range(4),repeat=4) if dot(a,d,b,c)==1]
+assert len(G)==60
+I=(1,0,0,1)
+def mat(x,y):
+    a,b,c,d=x
+    e,f,g,h=y
+    return (dot(a,e,b,g),dot(a,f,b,h),dot(c,e,d,g),dot(c,f,d,h))
+def inv(x):
+    a,b,c,d=x
+    return d,b,c,a
+def tr(x):return x[0]^x[3]
+def act(x,u):
+    a,b,c,d=x
+    v,w=(a,c) if u==4 else (mul(a,u)^b,mul(c,u)^d)
+    return 4 if w==0 else mul(v,mul(w,w))
+assert all(act(mat(x,y),u)==act(x,act(y,u)) for x,y,u in product(G,G,range(5)))
+V={0,1}
+slots=Counter()
+n=copies=0
+for x,y,z in product(G,repeat=3):
+    if (tr(y) in V) and tr(z) not in V:
+        assert mat(mat(x,y),mat(inv(x),z))!=I
+        copies+=1
+    p=act(z,4)
+    if act(x,p) in V and act(inv(y),4) not in V:
+        # action in the cyclic order y x z
+        assert mat(mat(y,x),z)!=I
+        slots[p]+=1
+    n+=int(mat(mat(y,x),z)!=I)
+assert len(slots)==5 and set(slots.values())=={60**3*6//125}
+print('SL2(4), allowed, tests with each point fixed',n,sorted(slots.items()))
+print('copy',Q(copies,60**3),'versus',Q(1,9))
+assert 9*copies>60**3
+for q in (16,256):
+    N=q*(q*q-1)
+    k=next(j for j in range(1,99) if comb(j,j//2)>=N)
+    bits=2*ceil(log2(N))
+    print('q, antichain, merged labels',q,k,bits)
+    if q==16:
+        assert N==4080 and 6**2>=q-1
+        assert 6**3*N*N < (N-1)**2*(q-1)**2
+    else:
+        assert bits*N < (N-1)*(q-1)
+```
+
+```text
+SL2(4), allowed, tests with each point fixed 212400 [(0, 10368), (1, 10368), (2, 10368), (3, 10368), (4, 10368)]
+copy 6/25 versus 1/9
+q, antichain, merged labels 16 15 24
+q, antichain, merged labels 256 27 48
+```
+
+</details>
+
+<details>
+<summary>同一部門の二つの位置の間に直積でない制限を置く</summary>
+
+[有限計算で支持された予想] 交代群 $A_5$、語 $ABCABC$。$B,C$ に群の順序対の集合を与え、
+$A$ に許される順序対を全て逆算する。各辺内の相関を壊さず、
+所属する行のビット列を部門別に数え、三つの共通部分が空でないとき一回だけ数える。
+重みは各 $0,1/2,1$。最大比の二乗は (6.13) の左辺を右辺で割ったものの二乗。
+この族では大きな余裕があり、鋭さは §6.12 の構成で別に調べた。
+
+```python
+from collections import Counter
+from itertools import product, permutations
+from fractions import Fraction as Q
+from math import prod
+from random import Random
+rng=Random(518144)
+G=[g for g in permutations(range(5)) if sum(x>y for i,y in enumerate(g) for x in g[:i])%2==0]
+p=[[G.index(tuple(g[v] for v in h)) for h in G] for g in G]
+inv=[u.index(0) for u in p]
+q=len(G)
+assert q==60
+joint=list(product(range(q),repeat=2))
+
+def side():
+    if rng.randrange(2):return tuple(sorted(rng.sample(joint,rng.randint(1,12))))
+    a=rng.randrange(q)
+    return tuple(sorted((u,p[a][inv[u]]) for u in rng.sample(range(q),rng.randint(3,20))))
+
+def safe(B,C):
+    # x b c y d e = 1 iff y = (b c)^(-1) x^(-1) (d e)^(-1)
+    bad=set()
+    for (b,d),(c,e) in product(B,C):
+        i,j=inv[p[b][c]],inv[p[d][e]]
+        bad.update((x,p[p[i][inv[x]]][j]) for x in range(q))
+    return tuple(z for z in joint if z not in bad)
+
+def nonproduct(P):
+    return len(P)<prod(len(set(col)) for col in zip(*P))
+
+def measure(rows):
+    ways=Counter({(1<<len(rows))-1:1})
+    for col in zip(*rows):
+        mask=Counter()
+        for j,S in enumerate(col):
+            for z in S:mask[z]+=1<<j
+        nxt=Counter()
+        for h,m in Counter(mask.values()).items():
+            for t,n in ways.items():
+                if t&h:nxt[t&h]+=n*m
+        ways=nxt
+    return sum(ways.values()),any(t.bit_count()>=2 for t in ways)
+tot=cor=over=checks=0
+worst=Q()
+for _ in range(240):
+    rows=set()
+    for B,C in product([side() for j in range(rng.randint(1,4))],
+                       [side() for j in range(rng.randint(1,4))]):
+        A=safe(B,C)
+        if A:rows.add((A,B,C))
+    if not rows:continue
+    tot+=1
+    cor+=any(all(map(nonproduct,row)) for row in rows)
+    M=[len(set(S)) for S in zip(*rows)]
+    v,o=measure(rows)
+    over+=o
+    for u in product(range(3),repeat=3):
+        c=sum(sorted([min(2,u[i]+u[i-1]) for i in range(3)]*2)[:-2])
+        t=Q(v*v*3**c,q**12*prod(m**x for m,x in zip(M,u)))
+        assert t<=1
+        worst=max(worst,t)
+        checks+=1
+print('nonempty / all sides correlated in a row / overlaps / checks',tot,cor,over,checks)
+print('largest squared ratio',worst)
+```
+
+```text
+nonempty / all sides correlated in a row / overlaps / checks 240 238 18 6480
+largest squared ratio 21520321/530841600000000
+```
+
+</details>
+
+<details>
+<summary>一つから三つの語をまとめ、価格の全ての区分で検査する</summary>
+
+[有限計算で支持された予想] 前半は語長 3–9、三・四部門、二行以上の表ができた 14,889 例。
+群は $A_5,A_6,A_7,\mathrm{PSL}_2(7),\mathrm{PSL}_2(11),C_3$ から選ぶ。
+用いる $D$ は順に $3,5,6,3,5,1$（標準的な複素既約指標次数）。
+群はここでは作用させる順に積を書く。始点の集合の像を次の集合に入れ続け、
+最後に元の集合と交わらないようにして安全性を保つ。途中の集合を少しだけ変更し重複を生む。
+全ての入力のうちどの行に属するかを位置ごとに数え、各語を通じて共通の行が残るものを数える。
+
+後半は $A_n$、$n=6,7,8,13,23,47,79,101$、$D=n-1$。
+$i,j,k,j$ の順に $X,Y_1,Z,Y_2$ が働く。一行に
+$X(b)=a,\ Y_1(a)=Y_2^{-1}(b)\in S$ と $Z$ が $S$ で固定点を持たないことを課す。
+同じ部門の二つの値は対のまま扱う。恒等なら $Z$ がこの指定点を固定してしまう。
+$a,b$ が二値のため交わりの中で異なる指定対が両立すれば高々二つで、
+二重推移性と固定点の包除で数えられる。5,918 例中 5,457 例で複数行が同じ入力に重なった。
+
+どちらも (6.13) の対数の差が線形となる領域を、各価格の上下端、
+二価格の和が 1、二つの辺価格の和どうしが等しいという超平面で分ける。
+頂点は三部門で 15、四部門で 73。各頂点で分母を払って有理数比較する。
+最適価格が複数なら分母の小さい頂点を先に取る。浮動小数は表示と最大例の整理だけに使う。
+
+```python
+"""Independent finite-action attack on I. Run with Python >=3.10. No packages."""
+from fractions import Fraction
+from itertools import combinations,permutations,product
+from functools import lru_cache
+from math import prod,log,gcd,lcm
+from random import Random
+from collections import Counter
+import sys
+rng=Random(790314)
+def basis(n):
+    vs=[tuple(int(i==j) for j in range(n)) for i in range(n)]
+    es=[tuple(a+b for a,b in zip(x,y)) for x,y in combinations(vs,2)]
+    rows={v+(k,) for v in vs for k in (0,1)}|{e+(1,) for e in es}
+    rows.update(tuple(a-b for a,b in zip(x,y))+(0,) for x,y in combinations(es,2))
+    def solve(s):
+        s=list(s)
+        for j in range(n):
+            i=next((i for i in range(j,n) if s[i][j]),None)
+            if i is None:return
+            s[j],s[i]=s[i],s[j]
+            v=s[j]
+            for i in range(n):
+                if i==j or not s[i][j]:continue
+                w=s[i]
+                s[i]=tuple(a*v[j]-b*w[j] for a,b in zip(w,v))
+        u=tuple(Fraction(s[i][-1],s[i][i]) for i in range(n))
+        if min(u)>=0 and max(u)<=1:
+            d=lcm(*(v.denominator for v in u))
+            return d,tuple(int(v*d) for v in u)
+    return sorted({x for s in combinations(sorted(rows),n) if (x:=solve(s))})
+V={n:basis(n) for n in (3,4)}
+class Group:
+    def __init__(self,name,D,els):
+        self.name,self.D,self.els=name,D,sorted(set(els))
+        self.n,self.g=len(self.els[0]),len(self.els)
+        self.allmask=(1<<self.g)-1
+        self.point=[[0]*self.n for _ in range(self.n)]
+        for j,p in enumerate(self.els):
+            for i,y in enumerate(p): self.point[i][y]|=1<<j
+    @lru_cache(None)
+    def mask(self,S,T):
+        m=self.allmask
+        for i in range(self.n):
+            if S>>i&1:
+                m&=sum(self.point[i][y] for y in range(self.n) if T>>y&1)
+        return m
+def even(p):return sum(x>y for i,y in enumerate(p) for x in p[:i])%2==0
+def A(n):return Group('A'+str(n),n-1 if n>=6 else 3,(p for p in permutations(range(n)) if even(p)))
+def C(n):return Group('C'+str(n),1,((tuple((x+j)%n for j in range(n))) for x in range(n)))
+def L(p):
+    def mob(a,b,c,d,x):
+        y,z=(a,c) if x==p else (a*x+b,c*x+d)
+        return (y*pow(z,-1,p))%p if z%p else p
+    return Group('PSL2('+str(p)+')',(p-1)//2,(tuple(mob(a,b,c,d,x) for x in range(p+1)) for a,b,c,d in product(range(p),repeat=4) if (a*d-b*c)%p==1))
+G=A(5),A(6),A(7),L(7),L(11),C(3)
+assert [g.g for g in G]==[60,360,2520,168,660,3]
+def trialpath(g,k):
+    a,b=rng.randrange(g.n),rng.choice((1,1,1,1,2,2,g.n-1))
+    sizes=sorted(rng.randint(1,b) for _ in range(k-1))
+    return [1<<a]+[sum(1<<x for x in rng.sample(range(g.n),s)) for s in sizes]+[(1<<g.n)-1-(1<<a)]
+def mutate(g,S):
+    S=S[:]
+    i=rng.randrange(len(S)-1)
+    j=rng.randrange(g.n)
+    while S[i]>>j&1:j=rng.randrange(g.n)
+    b=rng.randrange(g.n)
+    while not (S[i]>>b&1):b=rng.randrange(g.n)
+    S[i]^=(1<<b)|(1<<j)
+    if not i:S[-1]=(1<<g.n)-1-S[0]
+    return S
+def masks(g,S):return tuple(g.mask(x,y) for x,y in zip(S,S[1:]))
+def randomword(n,k):
+    while True:
+        w=tuple(rng.randrange(n) for i in range(k))
+        if len(set(w))>=min(n,k,3) and all(w[i-1]!=w[i] for i in range(k)):return w
+def measure(rects,dims):
+    # Every rectangle is a product of position constraints. Independent
+    # position membership masks permit exact union counting.
+    q=len(rects)
+    f={(1<<q)-1:1}
+    for g,col in zip(dims,zip(*rects)):
+        t={}
+        cells={(1<<q)-1:g.allmask}
+        for i,m in enumerate(col):
+            new={}
+            for a,v in cells.items():
+                if v&m:new[a]=v&m
+                if a!=1<<i and v&~m:new[a^(1<<i)]=v&~m
+            cells=new
+        for s,bits in cells.items():
+            c=bits.bit_count()
+            for k,v in f.items():
+                if s&k:t[s&k]=t.get(s&k,0)+v*c
+        f=t
+    return sum(f.values()),prod(g.g for g in dims)
+def one(trial):
+    n=rng.choice([3,4])
+    m=rng.choice([1,1,2,2,2,3])
+    groups=rng.sample(G,m)
+    if m==1 and groups[0].D==1:groups=[G[0]]
+    words=[]
+    for i in range(m):
+        k=rng.choice((3,3,4,4,5,6,7,8,9))
+        words.append(randomword(n,k))
+    rects=set()
+    paths=[]
+    q=rng.randint(2,11)
+    if trial%3==0:q=2
+    for _ in range(q):
+        if paths and rng.random()<.92:
+            p=rng.choice(paths)[:]
+            for i in range(rng.choice((1,1,1,2,3))):
+                j=rng.randrange(m)
+                p[j]=mutate(groups[j],p[j])
+        else:p=[trialpath(g,len(w)) for g,w in zip(groups,words)]
+        r=tuple(x for g,s in zip(groups,p) for x in masks(g,s))
+        if min(r):rects.add(r);paths.append(p)
+    if len(rects)<2:return
+    rects=sorted(rects)
+    owners=sum(words,())
+    dims=[g for g,w in zip(groups,words) for _ in w]
+    M=tuple(len({tuple(x for x,j in zip(r,owners) if j==i) for r in rects}) for i in range(n))
+    a,b=measure(rects,dims)
+    assert a>0
+    scale=lcm(*(d for d,u in V[n]))
+    def score(vertex):
+        d,u=vertex
+        e=tuple(sum(sorted(min(d,u[i]+u[j]) for i,j in zip(w,w[1:]+w[:1]))[:-2]) for w in words)
+        num=prod(g.D**v for g,v in zip(groups,e))**(scale//d)
+        den=prod(m**v for m,v in zip(M,u))**(scale//d)
+        return Fraction(num,den),-d,u,e
+    f,s,u,e=max(map(score,V[n]))
+    d=-s
+    ratio=Fraction(a**d*prod(g.D**v for g,v in zip(groups,e)),b**d*prod(m**v for m,v in zip(M,u)))
+    report=(trial,[(g.name,w) for g,w in zip(groups,words)],M,u,d,a,b,len(rects),float(ratio)**(1/d))
+    assert ratio<=1,(report,paths)
+    return log(float(ratio))/d,report,m,n,d,len(owners),len(set(owners)),any(s&t for i,r in enumerate(rects) for r2 in rects[:i] for s,t in zip(r,r2) if s!=t)
+if __name__=='__main__':
+    print('vertices',[(n,len(v),sorted({d for d,u in v})) for n,v in V.items()])
+    counts=Counter()
+    best={}
+    for trial in range(15000):
+        r=one(trial)
+        if r is None:continue
+        t,report,m,n,d,k,_,_=r
+        for cat in ['all','words'+str(m),'owners'+str(n),'denominator'+str(d),'repeated' if any(len(set(w))<len(w) for g,w in report[1]) else 'distinct']:
+            counts[cat]+=1
+            if cat not in best or t>best[cat][0]:best[cat]=t,report
+    print('verified',counts)
+    print('maximum',best['all'][1])
+
+"""Exact tests with genuinely joint local sides on repeated positions.
+On each word (i,j,k,j), read the action from left to right. The parties use
+  X(b)=a,  Y1(a)=Y2^{-1}(b) in S,  Z(s)!=s for each s in S.
+An identity product would force Z to fix Y1(a).
+"""
+assert all(6%d==0 for verts in V.values() for d,u in verts)
+from math import comb, factorial, prod, log
+from functools import lru_cache
+from fractions import Fraction
+from collections import Counter
+from itertools import permutations
+from random import Random
+import sys
+rng=Random(992191)
+@lru_cache(None)
+def order(n):
+    return factorial(n)//2 if n>1 else 1
+@lru_cache(None)
+def avoid(n,s):
+    return sum((-1)**k*comb(s,k)*order(n-k) for k in range(s+1))
+def counts(n,events):
+    # Two-transitivity suffices because a,b are from a two-point alphabet.
+    constraints={}
+    force=0
+    for a,b,S in events:
+        constraints[a,b]=constraints.get((a,b),S)&S
+        force|=S
+    m=len(constraints)
+    if m>len(set(a for a,b in constraints)) or m>len(set(b for a,b in constraints)):return 0
+    if m==1:
+        ways=next(iter(constraints.values())).bit_count()
+        orbit=n
+    elif m==2:
+        p,q=constraints.values()
+        ways=p.bit_count()*q.bit_count()-(p&q).bit_count()
+        orbit=n*(n-1)
+    else:raise ValueError(m)
+    return ways*(order(n)//orbit)**3*avoid(n,force.bit_count())
+def mutate(n,w):
+    a,b,S=w
+    j=rng.randrange(8)
+    if j==0:a^=1
+    elif j==1:b^=1
+    elif j==2:a,b=a^1,b^1
+    elif j==3:S=(1<<n)-1
+    elif j==4:S=rng.randrange(1,1<<n)
+    else:S=(S^(1<<rng.randrange(n))) or S
+    return a,b,S
+def test(trial):
+    no=rng.choice([3,4])
+    nw=rng.choice([1,2,2,3])
+    N=rng.sample([6,7,8,13,23,47,79,101],nw)
+    W=[tuple(rng.sample(range(no),3)) for _ in N]
+    pats=[tuple((0,0,(1<<n)-1) for n in N)]
+    for _ in range(rng.randrange(1,8)):
+        p=list(rng.choice(pats))
+        for step in range(rng.choice([1,1,2,3])):
+            j=rng.randrange(nw)
+            p[j]=mutate(N[j],p[j])
+        pats.append(tuple(p))
+    pats=list(dict.fromkeys(pats))
+    if len(pats)==1:return
+    masks=[]
+    for pat in pats:
+        sides=[[] for _ in range(no)]
+        for (i,j,k),(a,b,S) in zip(W,pat):
+            sides[i].append((a,b))
+            sides[j].append((a,b,S))
+            sides[k].append(S)
+        masks.append(tuple(map(tuple,sides)))
+    M=tuple(map(lambda x:len(set(x)),zip(*masks)))
+    total=0
+    overlap=False
+    for z in range(1,1<<len(pats)):
+        q=1
+        for j,n in enumerate(N):
+            q*=counts(n,[p[j] for r,p in enumerate(pats) if z>>r&1])
+            if not q:break
+        if q and z.bit_count()>1:overlap=True
+        total+=q if z.bit_count()%2 else -q
+    units=prod(order(n)**4 for n in N)
+    assert 0<total<=units
+    def score(v):
+        d,u=v
+        num=prod((n-1)**(2*min(d,u[i]+u[j],u[j]+u[k])) for n,(i,j,k) in zip(N,W))
+        den=prod(m**t for m,t in zip(M,u))
+        return Fraction(num,den)**(6//d),-d,u
+    v,s,u=max(map(score,V[no]))
+    ratio=v*Fraction(total,units)**6
+    assert ratio<=1,(trial,N,W,pats,M,u)
+    return (float(ratio)**(1/6),trial,N,W,len(pats),M,-s,u,overlap)
+if __name__=='__main__':
+    stats=Counter()
+    best={}
+    for trial in range(6000):
+        r=test(trial)
+        if r is None:continue
+        for cat in ['all','words'+str(len(r[2])),'denominator'+str(r[-3]),'overlap'+str(r[-1])]:
+            stats[cat]+=1
+            if cat not in best or r>best[cat]:best[cat]=r
+    print(stats)
+    print('maximum',best['all'])
+```
+
+```text
+vertices [(3, 15, [1, 2]), (4, 73, [1, 2, 3])]
+verified Counter({'all': 14889, 'repeated': 13074, 'denominator1': 7828, 'owners4': 7455, 'owners3': 7434, 'words2': 7332, 'denominator2': 7060, 'words1': 5014, 'words3': 2543, 'distinct': 1815, 'denominator3': 1})
+maximum (646, [('A5', (0, 2, 3))], (7, 1, 7, 9), (0, 1, 0, 0), 1, 89133, 216000, 11, 0.41265277777777776)
+Counter({'all': 5918, 'overlapTrue': 5457, 'denominator1': 3640, 'words2': 2948, 'denominator2': 2278, 'words1': 1507, 'words3': 1463, 'overlapFalse': 461})
+maximum (0.3606307628383907, 5586, [101], [(0, 1, 2)], 2, (2, 2, 1), 1, (1, 0, 1), False)
+```
+
+</details>
+
+<details>
+<summary>偏りと乱択を含む同時分布を、台の大きさに置き換えずに検査する</summary>
+
+[有限計算で支持された予想] $A_5$、三部門、三・四位置、一行の内側でも偏らせる。
+最初の点の像と最後の点の逆像だけに縮約した変数では、各値の中で一様に戻す。
+これで相対エントロピーは縮約前と同じになる。
+選択された行の各部門の範囲の周辺確率も集計し、各整数の対数を
+$1/1024$ ビットの上下幅で挟む。検査は 1,200 表の価格 22,800 通り。
+601 表で同一の入力に異なる承認を実際に割り当てた。
+
+```python
+from collections import Counter
+from itertools import permutations,product
+from math import gcd
+from random import Random
+from functools import lru_cache
+
+group_rng=Random(101)
+def even(p):return sum(x>y for j,x in enumerate(p) for y in p[j+1:])%2==0
+groups={n:list(filter(even,permutations(range(n)))) for n in [5]}
+dims={5:3,6:5}
+def pattern(k,m):
+    for _ in range(1000):
+        t=tuple(group_rng.choice(range(m)) for i in range(k))
+        if all(t[i-1]!=t[i] for i in range(k)):return t
+    raise AssertionError
+@lru_cache(None)
+def lower(x):
+    # Guaranteed lower bound to log2(x) in units of 1/1024 bit.
+    return (x**1024).bit_length()-1
+rng=Random(89125)
+
+def box(n):
+    # triple x,y,z safe when y(x(0)) != inv(z)(0).
+    p=rng.randrange(1,n)
+    q=rng.randrange(1,n-p+1)
+    P=tuple(sorted(rng.sample(range(n),p)))
+    Q=tuple(sorted(rng.sample(range(n),q)))
+    Y=tuple(j for j,g in enumerate(groups[n]) if all(g[i] not in Q for i in P))
+    assert Y
+    return P,Y,Q
+
+def make(n,m):
+    choices=[box(n) for _ in range(rng.randint(2,6))]
+    owners=pattern(3,m)
+    if rng.randrange(2):
+        # Add fourth factor g before the others, mapping 0 to a chosen singleton
+        # by independent uniform image. Build product g;x;y;z, with x tested fully.
+        owners=pattern(4,m)
+        def enlarge(P,Y,Q):
+            t=rng.randrange(n)
+            return ((t,),tuple(j for j,g in enumerate(groups[n]) if g[t] in P),Y,Q)
+        choices=[enlarge(*C) for C in choices]
+    ambient=n*n*len(groups[n])**(len(owners)-2)
+    return owners,choices,ambient
+
+def check(n,m):
+    global tests,nearest,joint,randomized,overlaps
+    owners,choices,ambient=make(n,m)
+    counts=Counter()
+    local=[Counter() for i in range(m)]
+    pairs=Counter()
+    for B in choices:
+        # Random conditional law need not factor over occurrences.
+        labels=tuple(tuple(B[j] for j,a in enumerate(owners) if a==i) for i in range(m))
+        c=0
+        for X in product(*B):
+            if sum(X)%5==0 and rng.randrange(2): continue
+            k=rng.randrange(1,5)
+            c+=k
+            pairs[X,labels]+=k
+            counts[X]+=k
+        for i,a in enumerate(labels):
+            if c: local[i][a]+=c
+    if not counts:return
+    if len(pairs)>len(counts): randomized+=1
+    if len(owners)>len(set(owners)):joint+=1
+    if any(any(set(B[i])&set(C[i]) and B[i]!=C[i] for i in range(len(B))) for B,C in product(choices,repeat=2)):overlaps+=1
+    N=sum(counts.values())
+    def stat(q):return sum(x*lower(x) for x in q.values())
+    K=stat(counts)+N*lower(ambient)
+    base=N*lower(N)
+    H=list(map(stat,local))
+    for u in product(range(3),repeat=m):
+        if gcd(*u)!=1:continue
+        t=max(u)
+        c=sum(sorted(min(t,u[owners[i-1]]+u[owners[i]]) for i in range(len(owners)))[:-2])
+        # Lower bound the left and upper bound the right to get a rigorous check.
+        lhs=base*sum(u)+K*(t)
+        rhs=(base+N)*(t)+sum((h+N)*w for h,w in zip(H,u))+N*c*(lower(dims[n])+1)
+        assert lhs>=rhs,(owners,u,N,choices)
+        tests+=1
+        if c:
+            score=(lhs-rhs)/(1024*N*t)
+            if nearest is None or score<nearest[0]: nearest=score,(owners,u,n)
+if __name__=='__main__':
+    tests=joint=randomized=overlaps=0
+    nearest=None
+    for i in range(1200):
+        check(5,3)
+    print('checked, randomized conditional labels, repeated ownership, overlapping local sides:',tests,randomized,joint,overlaps)
+    print('closest certified gap lower bound bits normalized by max u:',nearest)
+```
+
+```text
+checked, randomized conditional labels, repeated ownership, overlapping local sides: 22800 601 611 1198
+closest certified gap lower bound bits normalized by max u: (3.26633799199827, ((2, 1, 0), (1, 0, 1), 5))
+```
+
+</details>
+
+<details>
+<summary>交代群の二種類の合成、五部門までの小さい分母の価格を試す</summary>
+
+[有限計算で支持された予想] 最初の反証で作った $A_5,A_6$ の一語または二語、長さ 3–8、二から五部門の 2,000 表。
+非空の真部分集合を次第に広げながら運び、始点と終点を交わらなくする。
+重みは最大成分で割り、四部門以下では分子を 0–4、それ以外では 0–2 とする。
+420,290 比較で整数の不等式を検査する。出力末尾は比の自然対数による参考値。
+
+```python
+"""Exact tests of weighted safe unions from alternating-group actions.
+All group positions are independent. States live in nonempty proper subsets
+of n points, with a nondecreasing size sequence and disjoint endpoints.
+Each transition requires that the image of the state is contained in the
+next state. Hence the product (read in action order) cannot be identity.
+Repeated ownership and coupled choices of state words are allowed.
+"""
+from collections import Counter
+from itertools import combinations,permutations,product
+from math import gcd,log,prod
+from random import Random
+from functools import lru_cache
+
+rng=Random(705199)
+def even(p):return sum(x>y for j,x in enumerate(p) for y in p[j+1:])%2==0
+groups={n:list(filter(even,permutations(range(n)))) for n in [5,6]}
+dims={5:3,6:5}
+pointsets={(n,k):list(map(frozenset,combinations(range(n),k))) for n in groups for k in range(1,n)}
+@lru_cache(None)
+def transition(n,P,Q):
+    return tuple(all(g[x] in Q for x in P) for g in groups[n])
+def pattern(k,m):
+    for _ in range(1000):
+        t=tuple(rng.choice(range(m)) for i in range(k))
+        if all(t[i-1]!=t[i] for i in range(k)):return t
+    raise AssertionError
+def makeword(n,k):
+    start=rng.randrange(1,n//2+1)
+    end=rng.randrange(start,n-start+1)
+    sizes=[start]+sorted(rng.choices(range(start,end+1),k=k-1))+[end]
+    candidates=[rng.sample(pointsets[n,s],min(len(pointsets[n,s]),rng.randint(1,4))) for s in sizes]
+    if not any(P.isdisjoint(Q) for P,Q in product(candidates[0],candidates[-1])):
+        candidates[-1].append(next(Q for Q in pointsets[n,end] if Q.isdisjoint(candidates[0][0])))
+    def path():
+        while True:
+            states=list(map(rng.choice,candidates))
+            if states[0].isdisjoint(states[-1]):
+                return tuple(transition(n,P,Q) for P,Q in zip(states,states[1:]))
+    return path
+
+@lru_cache(None)
+def weights(m):
+    maxweight=4 if m<=4 else 2
+    return [u for u in product(range(maxweight+1),repeat=m) if gcd(*u)==1]
+
+def evaluate(words,N):
+    global best,checked,maxboxes,overlap,max_factor,measures
+    owners=sum((w for n,w in words),())
+    m=1+max(owners)
+    paths=[makeword(n,len(w)) for n,w in words]
+    boxes=list(set(sum((f() for f in paths),()) for _ in range(N)))
+    maxboxes=max(maxboxes,len(boxes))
+    names=[len({tuple(B[i] for i,a in enumerate(owners) if a==j) for B in boxes}) for j in range(m)]
+    sizes=[len(col[0]) for col in zip(*boxes)]
+    events=[Counter(sum(int(v)<<j for j,v in enumerate(row)) for row in zip(*col)) for col in zip(*boxes)]
+    dp=Counter({(1<<len(boxes))-1:1})
+    for event in sorted(events,key=len):
+        new=Counter()
+        for t,f in dp.items():
+            for h,g in event.items():
+                if t&h:new[t&h]+=f*g
+        dp=new
+    vol=sum(dp.values())
+    if any(mask.bit_count()>1 for mask in dp):overlap+=1
+    ambient=prod(sizes)
+    measures+=1
+    for u in weights(m):
+        k=max(u)
+        lhs=vol**(k)
+        exponent=[]
+        for n,w in words:
+            c=sum(sorted(min(k,u[w[i-1]]+u[w[i]]) for i in range(len(w)))[:-2])
+            lhs*=dims[n]**c
+            exponent.append(c)
+        rhs=ambient**(k)*prod(r**q for r,q in zip(names,u))
+        info=words,names,u,vol,ambient,len(boxes),exponent
+        assert lhs<=rhs,(info,lhs,rhs)
+        checked+=1
+        score=(log(lhs)-log(rhs))/(k)
+        if sum(exponent)>0 and (best is None or best[0]<score):best=score,info
+        if sum(exponent)>0 and min(u)==0 and (max_factor is None or max_factor[0]<score):max_factor=score,info
+
+if __name__=='__main__':
+    checked=overlap=measures=maxboxes=0
+    best=max_factor=None
+    for i in range(2000):
+        m=rng.randrange(2,6)
+        k=rng.choice([3,3,4,4,5,6,7,8])
+        if m==2 and k%2:k+=1
+        w=pattern(k,m)
+        words=[(rng.choice((5,6)),w)]
+        if i%4==0:words.append((rng.choice((5,6)),w if i%8==0 else pattern(4,m)))
+        evaluate(words,rng.randint(1,24))
+    print('families, weights, overlapping unions, max boxes',measures,checked,overlap,maxboxes)
+    print('nearest violation, log-ratio normalized by max(u), details:',best)
+    print('nearest with zero weight:',max_factor)
+```
+
+```text
+families, weights, overlapping unions, max boxes 2000 420290 354 24
+nearest violation, log-ratio normalized by max(u), details: (-1.2262283324050571, ([(6, (1, 3, 2))], [1, 6, 8, 11], (4, 1, 1, 0), 24095232, 46656000, 16, [1]))
+nearest with zero weight: (-1.2262283324050571, ([(6, (1, 3, 2))], [1, 6, 8, 11], (4, 1, 1, 0), 24095232, 46656000, 16, [1]))
+```
+
+</details>
+
+<details>
+<summary>二色での辺の寄与と、長さを変えたときの単調性</summary>
+
+[有限計算で支持された予想] §6.4 の切り分けを二から十までの偶数長で、左右各二部門、価格の分子 0–3 で検査する。
+さらに独立な三ビットの線形結合四本の全てから異なる 66 個のエントロピー関数を作り、
+各価格で §6.11 の $F_g$ の単調性を検査した。これは劣モジュラ性の一般の証明とは独立の小例である。
+
+```python
+"""A cut-averaging certificate for a single word on any bipartite owner graph.
+For each threshold choose a subset S of fixed sides. The complement is
+merged into one owner and adjacent complement runs are contracted. Count
+the number m of retained edges. Conditional entropy pays (m-2)_+ log D.
+"""
+from itertools import product
+def check(w,p):
+    # u_i=p_i are integers. Use 2 max(u) equiprobable threshold slots.
+    # Even numbers designate left owners, odd numbers right owners.
+    e=sorted(p[w[i-1]]+p[w[i]] for i in range(len(w)))
+    T=e[-2]
+    K=2*max(p)
+    assert T>=max(p[i] for i in w)
+    pay=0
+    prices=[0]*len(p)
+    for t in range(K):
+        S={i for i in set(w) if (0<=t<p[i] if i%2==0 else T-p[i]<=t<T)}
+        for i in S: prices[i]+=1
+        m=sum(w[j-1] in S or w[j] in S for j in range(len(w)))
+        pay+=max(0,m-2)
+    assert pay==sum(e[:-2]) and all(prices[i]==p[i] for i in set(w))
+
+if __name__=='__main__':
+    count=0
+    for k in (2,4,6,8,10):
+        for w in product(*([j%2,2+j%2] for j in range(k))):
+            for p in product(range(4),repeat=4):
+                check(w,p)
+                count+=1
+    print('exact weighted bipartite certificates checked',count)
+
+def threshold_cost(p,T,g):
+    return sum(g(sum(1<<i for i,v in enumerate(p) if (t<v if i%2==0 else T-1-t<v))) for t in range(T))
+
+def all_submodular_examples():
+    # Rank functions for four registers over binary data of dimension three.
+    # These are entropy functions, measured in bits.
+    for a in product(range(8),repeat=4):
+        values=[]
+        for S in range(16):
+            sums={0}
+            for i in range(4):
+                if S>>i&1:sums|={x^a[i] for x in sums}
+            values.append(len(sums).bit_length()-1)
+        yield tuple(values)
+if __name__=='__main__':
+    examples=set(all_submodular_examples())
+    count=0
+    for p in product(range(4),repeat=4):
+        for values in examples:
+            vals=[threshold_cost(p,T,values.__getitem__) for T in range(7)]
+            assert vals==sorted(vals)
+            count+=1
+    print('monotonicity over varying T, examples and checks:',len(examples),count)
+```
+
+```text
+exact weighted bipartite certificates checked 349184
+monotonicity over varying T, examples and checks: 66 16896
+```
+
+</details>
+
+<details>
+<summary>二案の許容木、複数の語をまとめたときの射影、三種の係数環</summary>
+
+[有限計算で支持された予想] 最初は §5.6 の全候補。二値の入力対で葉の左端と右端により許容性を判定し、
+代入閉包を全て取る。ここで二値とは木の変数が二つの意味で、候補は三値である。
+次に二部門で一方の二項出力が第一案なら必ず相手も第一案になる含意を伝播させる。
+二入力で当該語が異なるときの二頂点の向きを替えて検査する。各語で二案のどちらかを取ることには
+禁止相手の交わりの評価を使う。一語は $C_3$、$A_4$ の交互四・六位置、
+二語は $A_4$ 四位置と $C_3$ 二位置。全ての二項演算を列挙したものではない。
+末尾は三値と二値の全部分関係、第一部門を次数 1 と 3、第二を次数 2 で分ける試験。
+$\mathbb Z/4,\mathbb Z/6,\mathbb F_2[\epsilon]/(\epsilon^2)$ について
+四行以下の関係では係数の値も全列挙する。使う係数の乗数は 0 と 1、制限への加法と台を検査する。
+
+```python
+"""Exhaust general side families for R and the obstruction on every binary term.
+Duplicating an entire label never helps:
+the failed output has no candidate even among all possible side names.
+"""
+from itertools import combinations, product
+
+D = (0,1,2)
+S = frozenset((0,1))
+R = set(product(D,repeat=3))-{(2,2,2)}
+subsets = [frozenset(c) for k in range(3) for c in combinations(D,k)]
+systems = [names for names in combinations(subsets,2) if names[0]|names[1] == frozenset(D)]
+def boxes(names):
+    return {b:set(product(*b)) for b in product(*names) if (2,2,2) not in product(*b)}
+
+def check_ops(q):
+    # Private element s of S has priority. T contains 2 and may contain t.
+    s=1-q
+    def op(a,b): return s if (a,b)==(2,s) else a
+    assert all(op(a,a)==a for a in D)
+    assert all(tuple(op(a,b) for a,b in zip(x,y)) in R for x,y in product(R,repeat=2))
+    # Enumerate binary terms modulo their functions and outermost leaves.
+    terms = { (tuple(p[i] for p in product(D,repeat=2)),i,i) for i in range(2) }
+    while True:
+        more = { (tuple(map(op,a,b)),left,right) for (a,left,_),(b,_,right) in product(terms,repeat=2) }
+        if more <= terms: break
+        terms |= more
+    admissible = [f for f,l,r in terms if (l,r)==(0,1)]
+    assert admissible
+    assert all(f[6+s]==s and f[6+q]==2 for f in admissible)
+    return len(terms),len(admissible)
+
+def main():
+    print('Term closure sizes, valid counts:', [check_ops(i) for i in range(2)])
+    viable = 0
+    for N in product(systems,repeat=3):
+        B=boxes(N)
+        if set().union(*B.values()) != R: continue
+        viable+=1
+        assert len(B)==7
+        assert all(set().union(*(v for k,v in B.items() if k!=b))!=R for b in B)
+        assert all(S in names for names in N)
+        T=next(v for v in N[0] if 2 in v)
+        assert (T,S,S) in B and (S,S,S) in B
+        s=min(S-T)
+        assert all(not {2,s}<=b[0] for b in B)
+    print('Systems per factor, viable triples:', len(systems),viable)
+if __name__=='__main__': main()
+
+"""Exact binary implication graph test and distributive lattice probes."""
+from itertools import permutations, product, combinations
+from collections import Counter
+
+def indices(z):
+    while z:
+        a=z&-z
+        yield a.bit_length()-1
+        z^=a
+def amult(n):
+    ps=[p for p in permutations(range(n)) if sum(x>y for i,y in enumerate(p) for x in p[:i])%2==0]
+    return [[ps.index(tuple(y[j] for j in x)) for y in ps] for x in ps]
+def cmult(n):
+    return [[(x+y)%n for y in range(n)] for x in range(n)]
+def forbidden(T,m):
+    # Alternating word (ij)^m, coordinates grouped by owner.
+    q=len(T)
+    X=list(product(range(q),repeat=m))
+    F=[]
+    for x in X:
+        mask=0
+        for j,y in enumerate(X):
+            v=0
+            for k in range(m):v=T[T[v][x[k]]][y[k]]
+            if not v:mask|=1<<j
+        F.append(mask)
+    assert all(a.bit_count()==q**(m-1) for a in F)
+    s=max((u&v).bit_count() for u,v in combinations(F,2))
+    assert 3*s<=q**(m-1)
+    print('gaps',q,m,'max intersection',s,'fiber',q**(m-1))
+    return F
+def check(Fs):
+    # At each vertex a first choice is an implication toward all
+    # choices whose crossing with it is forbidden. Compute every edge
+    # implicitly by bitset distributivity. Row swap reverses all arrows.
+    X=list(product(*(range(len(F)) for F in Fs)))
+    n=len(X)
+    allx=(1<<n)-1
+    bad=[[sum(1<<j for j,y in enumerate(X) if F[x[w]]>>y[w]&1) for x in X] for w,F in enumerate(Fs)]
+    allow=[allx^b for b in map(lambda cs: bit_or(cs),zip(*bad))]
+    for w,forbid in enumerate(bad):
+        expected=2*n*(n-n//len(Fs[w]))
+        a,b=0,next(i for i,x in enumerate(X) if x[w]!=X[0][w])
+        for (p,q) in [(a,b),(b,a)]:
+            unseen=[[sum(1<<j for j,y in enumerate(X) if y[w]!=x[w]) for x in X] for i in range(2)]
+            src=[0]*n
+            src[p]=1<<q
+            unseen[0][p]^=1<<q
+            visited=1
+            side=1
+            rounds=0
+            while any(src):
+                dst=[0]*n
+                for x,from_mask in enumerate(src):
+                    if not from_mask:continue
+                    possible=bit_or(allow[z] for z in indices(from_mask))&forbid[x]
+                    if not possible:continue
+                    for y in indices(allow[x]):
+                        fresh=possible&unseen[side][y]
+                        dst[y]|=fresh
+                        unseen[side][y]^=fresh
+                        visited+=fresh.bit_count()
+                rounds+=1
+                src=dst
+                side^=1
+            assert visited==expected,(n,w,a,b,visited,expected)
+            print('joint domain',n,'word',w,'base',(p,q),'first-choice reachable',visited,'layers',rounds)
+def bit_or(xs):
+    z=0
+    for x in xs:z|=x
+    return z
+
+def ringtests():
+    # Full calculation with element-valued coefficients. Finite commutative
+    # bases are Z/4, Z/6, F2[e]/e^2. There are 3 x 2 label pairs.
+    allR=list(product(range(3),range(2)))
+    # Coarse {0,1}, {2}, followed by discrete in degree 3 and singleton
+    # markers in degree 2 for the second coordinate.
+    profiles=[(a,b) for a in (0,1,3) for b in (0,2)]
+    count=Counter()
+    for modulus,dual in [(4,False),(6,False),(4,True)]:
+        def add(x,y):return x^y if dual else (x+y)%modulus
+        for R0 in range(1,1<<6):
+            R=tuple(allR[j] for j in indices(R0))
+            for d,e in profiles:
+                parts={}
+                for j,(x,y) in enumerate(R):
+                    key=(0 if not d else x==2 if d==1 else x,0 if not e else y)
+                    parts[key]=parts.get(key,0)|(1<<j)
+                def masks(k):
+                    vals=range(3 if not k else 2)
+                    p=d if not k else e
+                    return {sum(1<<j for j,v in enumerate(R) if v[k] in block) for block in ([list(vals)] + ([[0,1],[2]] if not k and p>=1 else []) + ([[i] for i in vals] if p>=(3 if not k else 2) else []))}
+                gens={a&b for a in masks(0) for b in masks(1)}-{0}
+                # Expand each generator's scalar multiples in the three
+                # rings. Disjoint cell generators suffice once membership
+                # of all remaining generators in their span is checked.
+                bs=set(parts.values())
+                assert bs<=gens
+                assert all(all(m&b in (0,b) for b in bs) for m in gens)
+                for x,y in product(range(modulus),repeat=2):assert add(x,y) in range(modulus)
+                # Enumerate all vectors and vanishing conditions when
+                # restricted R has <=4 entries.
+                if len(R)<=4:
+                    vectors={(0,)*len(R)}
+                    for m in sorted(gens):
+                        vectors={tuple(add(x,s) if m>>j&1 else x for j,x in enumerate(v)) for v in vectors for s in range(modulus)}
+                    assert len(vectors)==modulus**len(bs)
+                    nonzeros=Counter(sum(1<<j for j,x in enumerate(v) if x) for v in vectors)
+                    for D in range(1<<len(R)):
+                        assert sum(t for supp,t in nonzeros.items() if not supp&D)==modulus**sum(not m&D for m in bs)
+                        count['element-ideal tests']+=1
+                inds={bit_or(m for m in bs if not m&D) for D in range(1<<len(R))}
+                assert len(inds)==1<<len(bs)
+                for x,y,z in product(inds,repeat=3):
+                    assert x&(y|z)==(x&y)|(x&z) and x|(y&z)==(x|y)&(x|z)
+                    count['distributive triples']+=1
+                count['profiles']+=1
+    print('III',count)
+if __name__=='__main__':
+    A4=amult(4)
+    c=forbidden(cmult(3),1)
+    a2=forbidden(A4,2)
+    a3=forbidden(A4,3)
+    check([c])
+    check([a2])
+    check([a2,c])
+    check([a3])
+    ringtests()
+```
+
+```text
+Term closure sizes, valid counts: [(6, 1), (6, 1)]
+Systems per factor, viable triples: 6 27
+gaps 3 1 max intersection 0 fiber 1
+gaps 12 2 max intersection 4 fiber 12
+gaps 12 3 max intersection 48 fiber 144
+joint domain 3 word 0 base (0, 1) first-choice reachable 12 layers 5
+joint domain 3 word 0 base (1, 0) first-choice reachable 12 layers 5
+joint domain 144 word 0 base (0, 1) first-choice reachable 41184 layers 5
+joint domain 144 word 0 base (1, 0) first-choice reachable 41184 layers 5
+joint domain 432 word 0 base (0, 3) first-choice reachable 370656 layers 5
+joint domain 432 word 0 base (3, 0) first-choice reachable 370656 layers 5
+joint domain 432 word 1 base (0, 1) first-choice reachable 248832 layers 5
+joint domain 432 word 1 base (1, 0) first-choice reachable 248832 layers 5
+joint domain 1728 word 0 base (0, 1) first-choice reachable 5968512 layers 5
+joint domain 1728 word 0 base (1, 0) first-choice reachable 5968512 layers 5
+III Counter({'distributive triples': 1813392, 'element-ideal tests': 8496, 'profiles': 1134})
+```
+
+</details>
+
+<details>
+<summary>同時の初期化を仮定しない閉部分での撤回試験</summary>
+
+[有限計算で支持された予想] 二乗零の拡大 $\mathbb F_2\oplus V$ で真のイデアルは $V$ の部分空間。
+双対の消滅空間で和と交わりを入れ替える。制限後の合併を公開空間とし、定数の共通部分を除いた
+(4.2) の双対の各写像の階数と (6.6) を独立に計算する。
+次元 1,2 では二から五個、次元 3 では二から四個の全重複組合せ。
+5,092 族のうち 1,274 族で撤回のどこかで両検査が落ち、不一致はなかった。
+
+```python
+"""Verify II on square-zero extensions F2 + V, dim(V) <= 3.
+Each proper ideal is a subspace of V. Work with annihilators in V*:
+sum <-> intersection, intersection <-> sum. The degree-zero Cech
+complex is checked via its dual augmented chain complex in V*.
+"""
+from itertools import combinations, combinations_with_replacement
+
+def span(vs):
+    S={0}
+    for v in vs:
+        S |= {v^w for w in S}
+    return frozenset(S)
+
+def spaces(n):
+    return sorted({span(vs) for vs in combinations_with_replacement(range(2**n),n)},key=lambda S:(len(S),sorted(S)))
+
+def basis(S):
+    B=[]
+    for v in S:
+        if v not in span(B): B.append(v)
+    return B
+
+def rank(vectors):
+    M={}
+    for v in vectors:
+        while v:
+            j=v.bit_length()
+            if j not in M:
+                M[j]=v
+                break
+            v ^= M[j]
+    return len(M)
+
+def distribution(U): # d as last element, others E
+    return (U[-1]&span(w for V in U[:-1] for w in V)) == span(w for V in U[:-1] for w in V&U[-1])
+
+def chain(U,n):
+    # Dual augmented Cech complex, C_q direct sum of intersections of q dual subspaces.
+    previous={():span(w for V in U for w in V)}
+    target=len(basis(previous[()]))
+    for q in range(1,len(U)+1):
+        current={T:frozenset.intersection(*(U[i] for i in T)) for T in combinations(range(len(U)),q)}
+        index={T:n*i for i,T in enumerate(previous)}
+        columns=[sum(v<<index[T[:i]+T[i+1:]] for i in range(q)) for T,V in current.items() for v in basis(V)]
+        r=rank(columns)
+        if r!=target: return False
+        target=len(columns)-r
+        previous=current
+    return target==0
+
+def robust(U,n):
+    # all nonempty E and every admissible ordinary base restriction J
+    good=exact=True
+    for k in range(1,len(U)+1):
+        for E in combinations(range(len(U)),k):
+            rest=set(range(len(U)))-set(E)
+            for j in range(len(rest)+1):
+                for J in combinations(rest,j):
+                    B=frozenset.intersection(frozenset(range(1<<n)),*(U[i] for i in J))
+                    V=tuple(U[e]&B for e in E)
+                    exact &= chain(V,n)
+                    if k>=2:
+                        good &= all(distribution(V[i+1:]+V[:i+1]) for i in range(k))
+    assert exact==good,(U,exact,good)
+    return good
+
+if __name__=='__main__':
+    for n,maxk in [(1,5),(2,5),(3,4)]:
+        for k in range(2,maxk+1):
+            checked=valid=0
+            for family in combinations_with_replacement(spaces(n),k):
+                checked+=1
+                valid+=robust(family,n)
+            print('dim',n,'ideals',k,'tested',checked,'valid',valid,'invalid',checked-valid)
+```
+
+```text
+dim 1 ideals 2 tested 3 valid 3 invalid 0
+dim 1 ideals 3 tested 4 valid 4 invalid 0
+dim 1 ideals 4 tested 5 valid 5 invalid 0
+dim 1 ideals 5 tested 6 valid 6 invalid 0
+dim 2 ideals 2 tested 15 valid 15 invalid 0
+dim 2 ideals 3 tested 35 valid 34 invalid 1
+dim 2 ideals 4 tested 70 valid 65 invalid 5
+dim 2 ideals 5 tested 126 valid 111 invalid 15
+dim 3 ideals 2 tested 136 valid 136 invalid 0
+dim 3 ideals 3 tested 816 valid 718 invalid 98
+dim 3 ideals 4 tested 3876 valid 2721 invalid 1155
+```
+
+</details>
+
+<details>
+<summary>編集する欄を替え、書き込みの高次係数まで動かす</summary>
+
+[有限計算で支持された予想] §6.14 の $m$ 次までの書き込みを列挙し、それより低い次数を全て消す制約の下で、
+$m$ 次を独立に出せる次元を階数差から求める。最初は全欄編集で $T$ を一変数とする座標に正規化する。
+次は二元体で座標を替えず $T$ の有効な全係数を動かす。
+後者で候補に共通の $T$ のジェットを検査するのは上界のためであり、全ての打切り入力の集合が
+そのまま形式実装になることを仮定していない。
+さらに素標数で 277 例、欄数 20、次数 32 までの別の組合せを調べる。
+後半の補間では $p>m$ で総和 $m$ の整数ベクトルを評価点に使い、各成分の下降階乗の積で分離する。
+整数の別構成では最初の組から一欄、他の全欄から $\ell-1$ 欄を取り、最初の組の和を $T$ とする。
+各欄の選び方を実際に代入する。
+
+```python
+"""Independent falsification checks. Run with python3 ref5c_lane.py. No dependencies."""
+from collections import defaultdict
+from functools import lru_cache
+from itertools import combinations, combinations_with_replacement, product
+from math import comb, prod
+from random import Random
+
+RNG = Random(144005)
+def subsets(items, lo=0, hi=None):
+    items=tuple(items)
+    for r in range(lo,1+(len(items) if hi is None else min(hi,len(items)))):
+        yield from combinations(items,r)
+
+def bound(h,s,m):
+    return sum(comb(h,j)*comb(m-1,j-1) for j in range(1,1+min(h,s,m)))
+
+def rank(rows,p):
+    pivots={}
+    if p==2:
+        for x in rows:
+            while x:
+                k=x.bit_length()
+                if k not in pivots:
+                    pivots[k]=x
+                    break
+                x^=pivots[k]
+    else:
+        for v in rows:
+            x=dict(v)
+            while x:
+                k=min(x)
+                c=x[k]
+                if k not in pivots:
+                    inv=pow(c,-1,p)
+                    pivots[k]={i:d*inv%p for i,d in x.items()}
+                    break
+                for i,d in pivots[k].items():
+                    y=(x.get(i,0)-c*d)%p
+                    if y: x[i]=y
+                    elif i in x: del x[i]
+    return len(pivots)
+
+def encode(entries,p):
+    return sum(1<<i for i,c in entries.items() if c) if p==2 else entries
+
+@lru_cache(None)
+def mons(h,s,m):
+    return tuple(a for d in range(1,m+1)
+                 for a in combinations_with_replacement(range(h),d) if len(set(a))<=s)
+
+def multiply(a,b,p):
+    return tuple(sum(a[j]*b[d-j] for j in range(d+1))%p for d in range(len(a)))
+
+def eval_rows(arc,p,mon):
+    """Rows ordered t^1 through t^m. Columns are all possible map monomials."""
+    m=len(arc[0])-1
+    M={(): (1,)+(0,)*m}
+    rows=[{} for _ in range(m)]
+    for i,key in enumerate(mon):
+        if len(key)==1:
+            w=arc[key[0]]
+        else:
+            w=multiply(M[key[:-1]],arc[key[-1]],p)
+        M[key]=w
+        for d,c in enumerate(w[1:]):
+            if c: rows[d][i]=c
+    return tuple(encode(r,p) for r in rows)
+
+def top_dimension(rows,p):
+    """Rank of possible t^m outputs with every lower coefficient zero."""
+    low=[u for row in rows for u in row[:-1]]
+    return rank(low+[row[-1] for row in rows],p)-rank(low,p)
+
+def enumerate_families(rows,p,B):
+    """All nonempty sets of distinct jets, since repeated jets preclude separation."""
+    best=0
+    for family in subsets(rows,1):
+        d=top_dimension(family,p)
+        assert d<=B,(p,B,d,family)
+        if d==len(family): best=max(best,d)
+    return best,2**len(rows)-1
+
+def exhaustive():
+    # No sparsity. F_0 with nonzero derivative is a formal coordinate.
+    for p,h,m,expected in [(2,2,1,2),(2,2,2,2),(2,2,3,3),(2,2,4,4),
+                             (2,3,2,4),(3,2,2,3),(5,3,1,3)]:
+        nonpivots=tuple((0,)+a for a in product(range(p),repeat=m))
+        rows=[eval_rows(((0,1)+(0,)*(m-1),)+a,p,mons(h,h,m))
+              for a in product(nonpivots,repeat=h-1)]
+        # For m=1 any h+1 slopes are dependent. No need to enumerate larger sets.
+        if m==1 and len(rows)>16:
+            count=0
+            best=0
+            for family in subsets(rows,1,h+1):
+                count+=1
+                d=top_dimension(family,p)
+                assert d<=h
+                if d==len(family): best=max(best,d)
+        else:
+            best,count=enumerate_families(rows,p,bound(h,h,m))
+        assert best==expected
+        print('normalized p,h,s,m', (p,h,h,m), 'families', count, 'max',best)
+    # Original coordinates. Exhaust ALL F_0 jets (zero linear part impossible).
+    for h,s,m,expected in [(2,2,2,2),(2,2,3,3),(3,1,2,3),(3,2,2,4)]:
+        M=mons(h,s,m)
+        jets=tuple((0,)+a for a in product(range(2),repeat=m))
+        rows=[eval_rows(a,2,M) for a in product(jets,repeat=h)
+              if sum(any(x) for x in a)<=s]
+        best=maps=families=0
+        for f in range(1,1<<len(M)):
+            if not (f & ((1<<h)-1)): continue
+            maps+=1
+            accepted=[r for r in rows if all((f&x).bit_count()%2==int(i==0)
+                                              for i,x in enumerate(r))]
+            local,count=enumerate_families(accepted,2,bound(h,s,m))
+            best=max(best,local)
+            families+=count
+        assert best==expected,(h,s,m,best)
+        print('direct F2 h,s,m',(h,s,m),'effective F0 jets',maps,'families',families,'max',best)
+
+def random_worlds():
+    worlds=[(p,h,s,m) for p in [2,3,5,11] for h in range(1,6)
+            for s in sorted({1,max(1,h-1),h,h+3}) for m in range(1,5)]
+    worlds.extend([(2,12,8,2),(3,3,2,9),(7,2,1,12),(2,1,19,32),(5,20,3,2)])
+    sharp=stronger=arcs=0
+    for p,h,s,m in worlds:
+        M=mons(h,s,m)
+        c=[RNG.randrange(p) for _ in range(h)]
+        c[RNG.randrange(h)]=1
+        rest=RNG.sample(M[h:],min(6,len(M)-h))
+        higher=[(key,RNG.randrange(1,p)) for key in rest]
+        rows=[]
+        used=set()
+        for _ in range(min(55,bound(h,s,m)+3)):
+            pivot=RNG.choice([i for i in range(h) if c[i]])
+            S=set(RNG.sample([i for i in range(h) if i!=pivot],RNG.randrange(min(s,h))))
+            a=[[0]*(m+1) for i in range(h)]
+            for j in S:
+                a[j][1:]=[RNG.randrange(p) for _ in range(m)]
+            for d in range(1,m+1):
+                prev=sum(c[i]*a[i][d] for i in S)
+                for key,b in higher:
+                    if len(key)>d: continue
+                    w=a[key[0]][:d+1]
+                    for i in key[1:]: w=multiply(w,a[i],p)
+                    prev+=b*w[d]
+                a[pivot][d]=(int(d==1)-prev)*pow(c[pivot],-1,p)%p
+            r=eval_rows(a,p,M)
+            f={i:x for i,x in enumerate(c) if x}
+            f.update({M.index(k):b for k,b in higher})
+            for d,row in enumerate(r):
+                val=((row & encode(f,2)).bit_count() if p==2
+                     else sum(v*row.get(i,0) for i,v in f.items()))
+                assert val%p==int(d==0)
+            rows.append(r)
+            used.add(tuple(i for i,x in enumerate(a) if any(x)))
+        tight=len({key for S in used for key in combinations_with_replacement(S,m)})
+        B=bound(h,s,m)
+        D=top_dimension(rows,p)
+        assert D<=tight<=B,(p,h,s,m,D,tight,B)
+        stronger+=int(tight<B)
+        sharp+=int(D==B)
+        arcs+=len(rows)
+    print('nonlinear, mixed supports',len(worlds),'worlds',arcs,'arcs, sharper support bound',
+          stronger,'times, equality to universal bound',sharp,'times')
+
+def interpolation():
+    # For p>m take normalized arc slopes alpha/m for multi-indices alpha of weight m.
+    count=pairs=largest=0
+    for h,m,p in [(1,17,19),(2,8,11),(3,5,7),(4,5,7),(5,4,5),(7,3,5),
+                  (8,5,7),(50,1,2)]:
+        for s in sorted({1,2,3,min(h,m)}):
+            keys=[key for key in combinations_with_replacement(range(h),m) if len(set(key))<=s]
+            B=bound(h,s,m)
+            assert len(keys)==B
+            multi=[dict((i,key.count(i)) for i in set(key)) for key in keys]
+            # Evaluate the explicit Lagrange numerators in distributed coordinates z_i=t*alpha_i.
+            # F_0 = sum_i z_i/m is integral over F_p here.
+            for i,alpha in enumerate(multi):
+                assert sum(alpha.values())*pow(m,-1,p)%p==1
+                for j,beta in enumerate(multi):
+                    c=prod(beta.get(k,0)-q for k,n in alpha.items() for q in range(n))%p
+                    assert bool(c)==(i==j)
+            count+=1
+            pairs+=B*B
+            largest=max(largest,B)
+    print('sharp interpolation',count,'worlds',pairs,'Kronecker tests, largest N',largest)
+    count=pairs=0
+    for h,m,s in [(1,7,6),(2,1,3),(3,4,7),(6,5,3),(9,2,6),(11,7,4),(11,4,4),(20,8,2)]:
+        r=min(h,m,s)
+        n=h//r
+        families=[frozenset((i,)+J) for i in range(n) for J in combinations(range(n,h),r-1)]
+        assert len(families)==n*comb(h-n,r-1)
+        for A in families:
+            assert sum(i<n for i in A)==1
+            for C in families:
+                # F_A = F_0^(m-r) product_{i in A} z_i. Verify over Z before base change.
+                coeff=prod(int(i in C) for i in A)
+                assert coeff==int(A==C)
+                for mod in [2,4,6,9,25]: assert coeff%mod==int(A==C)
+        count+=1
+        pairs+=len(families)**2
+    print('uniform integers, composite reductions',count,'worlds',pairs,'Kronecker tests')
+
+if __name__=='__main__':
+    exhaustive()
+    random_worlds()
+    interpolation()
+```
+
+```text
+normalized p,h,s,m (2, 2, 2, 1) families 3 max 2
+normalized p,h,s,m (2, 2, 2, 2) families 15 max 2
+normalized p,h,s,m (2, 2, 2, 3) families 255 max 3
+normalized p,h,s,m (2, 2, 2, 4) families 65535 max 4
+normalized p,h,s,m (2, 3, 3, 2) families 65535 max 4
+normalized p,h,s,m (3, 2, 2, 2) families 511 max 3
+normalized p,h,s,m (5, 3, 3, 1) families 15275 max 3
+direct F2 h,s,m (2, 2, 2) effective F0 jets 24 families 360 max 2
+direct F2 h,s,m (2, 2, 3) effective F0 jets 384 families 97920 max 3
+direct F2 h,s,m (3, 1, 2) effective F0 jets 56 families 152 max 3
+direct F2 h,s,m (3, 2, 2) effective F0 jets 448 families 253504 max 4
+nonlinear, mixed supports 277 worlds 3833 arcs, sharper support bound 60 times, equality to universal bound 120 times
+sharp interpolation 27 worlds 884529 Kronecker tests, largest N 792
+uniform integers, composite reductions 8 worlds 66998 Kronecker tests
+```
+
+</details>
+
+<details>
+<summary>任意の位置で印を重ねたときの有効な組と整数の複体</summary>
+
+[有限計算で支持された予想] 二から四部門で出力に示す大きさまでの承認行の全部分族を取り、
+その合併を $R$ にする。次数ごとの列を使い、印の非零部分で個別に残る候補と同時に残る候補、
+および極大な範囲を照合する。合計 33,792 表、423,474 通りの非零部分。
+三部門の二値では全関係と全次数の区分の係数空間を直接生成する。
+最後に各次数の基底を残す行を 1–9 個とし、§4.2 の負の台を全て動かす。
+整数で微分の二乗と縮約の式を検査する。
+
+```python
+"""Finite checks for marker fibers and integral Cech complexes. Python 3 stdlib."""
+from itertools import combinations, product
+from functools import reduce
+from operator import and_, or_
+from collections import defaultdict
+
+
+def subsets(seq,k=None):
+    seq=tuple(seq)
+    for i in range(1,(k or len(seq))+1):
+        yield from combinations(seq,i)
+
+
+def box_checks(dims,limit):
+    D=range(len(dims))
+    U=tuple(product(*(range(n) for n in dims)))
+    allJ=list(subsets(D))
+    # The mask uses full tuples as a common encoding for projected cylinders.
+    def mask(rows):
+        return sum(1<<i for i,u in enumerate(U) if u in rows)
+    def project(rows,J):
+        keys={tuple(r[i] for i in J) for r in rows}
+        return mask({u for u in U if tuple(u[i] for i in J) in keys})
+    boxes=[set(product(*combo)) for combo in product(*(list(subsets(range(n))) for n in dims))]
+    projected=[tuple(project(B,J) for J in allJ) for B in boxes]
+    full=[row[-1] for row in projected]
+    covers=points=inactive=0
+    relations=set()
+    for cover in subsets(range(len(boxes)),limit):
+        R=reduce(or_,(full[i] for i in cover))
+        covers+=1
+        relations.add(R)
+        observed=set()
+        for S in subsets(cover):
+            points+=1
+            # A product indicator survives the sum of patch ideals precisely
+            # when each marker in S admits some completion of its projection.
+            surv=[reduce(and_,col) for col in zip(*(projected[d] for d in S))]
+            active=surv[:len(dims)]
+            for j,J in enumerate(allJ):
+                chosen=reduce(and_,(active[i] for i in J))
+                assert chosen==surv[j],(dims,cover,S,J)
+            if all(active):
+                B=reduce(and_,active)
+                assert B and B & ~R==0
+                observed.add(B)
+            else:
+                inactive+=1
+        def maximal(fam):
+            return {x for x in fam if not any(x!=y and x&y==x for y in fam)}
+        assert reduce(or_,observed)==R
+        assert maximal(observed)==maximal({full[i] for i in cover})
+    print(dims,'#boxes <=',limit,'relations',len(relations),'covers',covers,
+          'marker supports',points,'some inactive',inactive)
+
+
+def grade_checks():
+    # In a fixed multidegree, J = {i: degree_i >= m}. Test spans of
+    # restricted ambient monomials directly over F2, for every nonempty R.
+    universe=list(product(range(2),repeat=3))
+    checks=0
+    for R in subsets(universe):
+        for J in [()]+list(subsets(range(3))):
+            def projection(r,L): return tuple(r[i] for i in L)
+            rows={sum(1<<i for i,r in enumerate(R) if projection(r,L)==q)
+                  for L in [()]+list(subsets(J)) for q in product(range(2),repeat=len(L))}
+            span={0}
+            for row in rows:
+                span|={x^row for x in span}
+            blocks={projection(r,J) for r in R}
+            assert len(span)==1<<len(blocks)
+            for x in span:
+                coeff={}
+                for i,r in enumerate(R):
+                    q=projection(r,J)
+                    assert coeff.setdefault(q,x>>i & 1)==(x>>i & 1)
+            checks+=1
+    print('F2, 2x2x2, all nonempty relations and degree classes:',checks)
+
+
+def cech_checks():
+    # Fix a projected tuple and let C be the carrier (boxes containing it).
+    # A nonzero character has negative support N and nonempty positive
+    # support P. If N or P is not contained in C, all groups vanish.
+    # Otherwise the terms use N <= U <= C. N=P=empty represents weight
+    # zero, with U=empty the augmentation. Differential depends on N only.
+    cells=cases=0
+    for c in range(1,10):
+        C=(1<<c)-1
+        def sign(U,i): return -1 if (U&(i-1)).bit_count()%2 else 1
+        def bits(U):
+            while U:
+                b=U&-U
+                yield b
+                U^=b
+        def d(U):
+            for i in bits(C^U):
+                yield U|i,sign(U,i)
+        def k(U):
+            if U&pivot: yield U^pivot,sign(U,pivot)
+        for N in range(C): # N never fills C, since P nonempty in nonzero weight
+            cases+=1
+            pivot=next(bits(C^N))
+            for U in range(C+1):
+                if U&N!=N: continue
+                cells+=1
+                comp=defaultdict(int)
+                for f,g in [(k,d),(d,k)]:
+                    for V,s in f(U):
+                        assert V&N==N
+                        for W,t in g(V):
+                            comp[W]+=s*t
+                comp[U]-=1
+                assert not any(comp.values()),(C,N,U,dict(comp))
+                comp=defaultdict(int)
+                for V,s in d(U):
+                    for W,t in d(V):
+                        comp[W]+=s*t
+                assert not any(comp.values())
+    print('integral Cech d^2=0, dk+kd=1. Carrier sizes 1..9, complexes',cases,'cells',cells)
+
+
+if __name__=='__main__':
+    for dimensions,limit in [((2,2),9),((2,3),4),((2,2,2),4),((1,2,3),3),((2,2,2,2),2)]:
+        box_checks(dimensions,limit)
+    grade_checks()
+    cech_checks()
+```
+
+```text
+(2, 2) #boxes <= 9 relations 15 covers 511 marker supports 19171 some inactive 13155
+(2, 3) #boxes <= 4 relations 63 covers 7546 marker supports 99736 some inactive 42525
+(2, 2, 2) #boxes <= 4 relations 255 covers 20853 marker supports 284805 some inactive 143045
+(1, 2, 3) #boxes <= 3 relations 63 covers 1561 marker supports 9961 some inactive 2850
+(2, 2, 2, 2) #boxes <= 2 relations 1885 covers 3321 marker supports 9801 some inactive 2080
+F2, 2x2x2, all nonempty relations and degree classes: 2040
+integral Cech d^2=0, dk+kd=1. Carrier sizes 1..9, complexes 1013 cells 29514
+```
+
+</details>
+
+<a id="release"></a>
+### 6.19　採用判断を一件で試す
+
+[開予想] **比較する契約を先に固定する。** コンパイラの三つの変換段を別のチームが出荷する。
+各段は二つの 8 ビット値に作用する可逆な行列を持ち、検証済みの候補を
+$G=\mathrm{SL}_2(\mathbb F_{256})$ とする。
+この試験用処理では、合成が恒等となり試験データを一件も変えない変更は禁止する。
+承認前には中央で三候補を読める。承認後の変更は、他段のソースも候補名も読み直さずに行う。
+処理先の一つが未知の接続先に替わっても、公開候補名について A1 の交換を要求する。
+これは費用規則も含めた設計例であり、既存製品の測定値ではない。
+
+| 先に選ぶ項目 | 選択肢と合否条件 |
+| --- | --- |
+| 部門ごとに差し替え可能な範囲の登録 | L は各 5 ビット、H は順に 14、14、6 ビット。各部門の上限はその長さの全符号数 |
+| 中央の保管 | 全ての許可組を漏れなく覆う。中央は 32,768 行まで同一料金。使用できるのは登録された三範囲の直積だけ |
+| 出力の編集 | 候補別の集計先三箇所に同じ $(t,t^2 e_v)$ を出す。整数の変更量 $t$ を各回の初期値 0 から非零へ一部門だけ変更する |
+| 予算と料金 | 各部門 24,576 スカラー欄まで。予約した登録ビット一つを 1、編集した欄一つを 1。手順の機械実行は無料。ラッパー追加の固定費 1、共用生成の固定費 9。実装不能は無限大 |
+
+[開予想] 比較するのは同じ手順を三箇所に別々に配る案、同案に自由な印だけを足した案、
+一度の編集から三箇所を生成する案である。$K$ 回の独立したリリースについて総費用を最小にする。
+初期化・実データの転送・他部門の再承認・支持する Law の変更は料金に含めていない。
+新しい下界を使えば、L は全件どころか許可組の $3/4$ にも届かず、H では二回まで直結、三回目から共用を選ぶと予測する。
