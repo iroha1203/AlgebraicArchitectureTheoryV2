@@ -6413,3 +6413,300 @@ $m$ が奇数なら各部門対に一本、偶数なら各対に二本の辺を�
 $6,10,15,36,66$、各価格が $1/(2m-3)$ になるとの予測である。
 三つのうち第一、第二を退けるには、少なくとも一例で全ての組が必要であることを示す。
 五部門の元の例で起こる $\log M_I$ の劣モジュラ性は、別に調べる。
+
+<a id="all-pairs"></a>
+### 7.15　同時に価格を付ける集合の数は二人組の総数まで必要になる
+
+[開予想] **部分定理。** 出力先は一つとし、固定した表について
+$$
+       W=\max_{u_I\ge0}\left(\sum_w F_w\log_2D_w-\sum_I u_I\log_2M_I\right)  \tag{7.14}
+$$
+を考える。$m$ 部門のとき、正の価格を高々 $\binom m2$ 個用いればよい。
+$m\ge4$ なら、全ての二人組に $1/(2m-3)$ を付け、他を 0 としたものだけが
+最大になる安全な表がある。これは検査の右辺の最適化についての定理で、
+(7.1) の成立は仮定しない。
+
+**上限。** 価格を 1 で切っても各辺の価格は変わらず費用は増えないので、最大値が存在する。
+各部門対 $e$ に対して $t_e=\sum_{I:I\cap e\ne\varnothing}u_I$ を固定すれば、
+残りは非負変数についての線形費用の最小化である。
+正の価格の列が一次従属なら、その従属方向に微小に両側へ動けるので最適点では費用の変化は 0。
+少なくとも一列を 0 にできる。従って等式の数まで減らせる。
+
+**下限を達成する表。** $r$ は $m$ が奇数のとき 1、偶数のとき 2。
+各部門対を $r$ 本で結んだ多重グラフは全ての頂点が偶数次数で連結である。
+全ての辺を一度ずつ通る巡回を $v_0,\ldots,v_p=v_0$ と書き、$p=r\binom m2$。
+$v_0$ と異なる部門 $b$ を選び、語を $b,v_0,\ldots,v_p$ とする。
+大きい整数 $z$ を使って $N=4z+8$、群は $N$ 点の交代群。
+§6.24 と同じ基本可換二群で $D\ge N/2-1$、置換表現から $D\le N-1$ である。
+
+点を右から作用させる記法 $xg$ を使う。$N$ 点の半分からなる固定の集合 $H$ を取る。
+巡回の各辺に点を一つ指定し、順に $x_1,\ldots,x_p$ とする。
+語の各位置に独立に次の制限を課す。
+
+| 位置 | その位置の群元 $g$ の許可条件 |
+| --- | --- |
+| $b$ | $0g\in H$ |
+| $v_0$ | $x_1g^{-1}\notin H$ |
+| $v_j$、$0<j<p$ | $x_jg=x_{j+1}$ |
+| $v_p$ | $x_pg=0$ |
+
+積が単位元なら、0 から末尾を逆にたどると最初の二条件が矛盾する。
+またこの逆順で全ての指定点が一意に定まるので、異なる指定は交わらない。
+一指定の確率は二つの半分と $p$ 個の指定から $1/(4N^p)$。
+各部門の範囲から、それに触れる全ての指定点も一意に読める。
+交代群は相異なる二点の順序対に推移的なので、ある一点の像を固定しても
+別の一点の像は一つに定まらず、半分への所属条件を課す点を替えても異なる範囲になるからである。
+同じ部門の異なる位置は独立である。
+
+指定点を全て $0,\ldots,z-1$ から自由に選んだ $z^p$ 行と、全てを $z$ とした一行を使う。
+自分に触れる指定点が全て 0 の部門はその範囲を空でない三部分に分割する。
+同じ範囲には同じ分割を使い、分割の全ての組を採る。元の範囲の大きさは部門ごとに一定で、
+十分大きく、分割片は分割しなかったどの範囲よりも小さい。
+従って $s$ 部門に触れる指定点の個数を $h_s$ とすれば、空でない $s$ 部門の登録数は
+$$
+ h_s=p-r\binom{m-s}2,\qquad
+ M_s=1+\sum_{j=0}^s\binom sj2^j z^{h_s-h_j}.                                \tag{7.15}
+$$
+各部門について $1+2\mathbf1_{\text{自分に触れる点が全て 0}}$ を掛けて展開すると、
+$j$ 部門の条件を課すごとに $h_j$ 個の指定点を 0 に固定するからである。
+
+**二人組だけが効く理由。** $m$ を固定して $z$ を大きくすると
+$$
+     M_s/z^{h_s}=1+(2s+\mathbf1_{s=1})z^{-h_1}+o(z^{-h_1}).
+$$
+従って $(\log_2 M_s)/h_s$ は $s=2$ でのみ最小になる。
+最初の補正の係数は共通因子を除き $s=1$ で $3/(r(m-1))$、
+$s\ge2$ なら $4/(r(2m-s-1))$ で、$m\ge4$ なら後者の $s=2$ が最小だからである。
+$\beta=(\log_2 M_2)/h_2$ とすれば $\log_2 z\le\beta<\log_2 D$。
+
+$F$ の計算では $b$ を挟む二辺を外した $p$ 辺を使って上から押さえる。
+$\ell=\log_2 D$ として、各辺で
+$$
+      \ell\min(1,t_e)\le \ell-\beta+\beta t_e
+$$
+は $t_e=1$ のときだけ等号。巡回の辺で重複を含めて足すと、
+$\beta\sum_e t_e=\beta\sum_I u_Ih_{|I|}\le\sum_I u_I\log_2M_I$。
+従って $W\le p(\ell-\beta)$。等号には正の価格は二人組だけで、各対で $t_e=1$ が必要となる。
+$s_i=\sum_{j\ne i}u_{\{i,j\}}$ と置くと
+$$
+  s_i+s_j-u_{\{i,j\}}=1,\qquad (m-3)s_i+\sum_j s_j=m-1 .
+$$
+全ての $s_i$ が等しく、全ての価格は $1/(2m-3)$ に決まる。
+これなら余分の二辺を含めて価格 1 なので実際に等号となる。
+この表での (7.2) 自体は $D<N$ と $\beta\ge\log_2 z$ から
+$2^W\mu(U)\le(1+z^{-p})/4$ と確かめられる。
+
+[反証済み no-go] 交差しない価格で足りる説と高々 $m$ 組で足りる説はともに破れる。
+**一つの分割を決め、各部分に一つずつ価格を付ける方法**に限ると、最強の検査を得られない。
+この方法で一部の価格について証明できることや、複数の検査と別の不等式を組み合わせる方法は否定しない。
+
+[開予想] **元の五部門の例。** $A_8$、$z=2$、$r=1$ とし、三分割の代わりに二つの等しい部分に分ける。
+各部門に二値の出力先を付け、両方を許し、分割のときだけその値を一つに絞ってよい。
+二部門以上が分かれるときだけ、分けた各部門の値の和が偶数となる行を残す。
+部門の置換に関して指定点と分割番号の表は対称である。
+直接数えると $M_1,\ldots,M_5=18,146,616,1274,1315$、$4N^{10}\mu(U)=1999/2$ である。
+$M_0=1$ として $M_s^2>M_{s-1}M_{s+1}$（$1\le s<5$）なので、
+$\log M_I$ は包含関係にない全ての組で厳密な劣モジュラ性を持つ。
+それでも $146^{h_s}\le M_s^7$ の等号は $s=2$ だけ、$146<3^7\le D^7$ だから
+同じ証明で十組全てが必要になる。この例で出力先は $K_i=d_i=2$ なので追加価格は 0 である。
+
+<details>
+<summary>多重グラフから語を作り、最適価格の一意性に使う整数不等式と射影の個数を調べる</summary>
+
+[有限計算で支持された予想] 五つの部門数を $z=16$ で、さらに四・五部門を $z=2$ で調べた。
+後二つは全指定と全分割を走査して (7.15) と照合する。偶数条件のある例は §7.18 の別の検算による。
+
+```python
+from itertools import combinations, product
+from collections import Counter
+from math import comb
+from fractions import Fraction as Q
+
+def walk(m,r):
+    e=Counter({(i,j):r for i,j in combinations(range(m),2)})
+    path,stack=[],[0]
+    while stack:
+        i=stack[-1]
+        for j in range(m):
+            key=tuple(sorted((i,j)))
+            if e[key]>0:
+                e[key]-=1
+                stack.append(j)
+                break
+        else:
+            path.append(stack.pop())
+    assert path[0]==path[-1]==0
+    used=Counter(tuple(sorted((i,j))) for i,j in zip(path,path[1:]))
+    assert len(used)==comb(m,2) and set(used.values())=={r}
+    return [1]+path
+
+def check(m,r,z):
+    w=walk(m,r)
+    p=r*comb(m,2)
+    h=[p-r*comb(m-j,2) for j in range(m+1)]
+    M=[1]+[1+sum(comb(j,i)*2**i*z**(h[j]-h[i]) for i in range(j+1))
+           for j in range(1,m+1)]
+    N=4*z+8
+    assert (N//2-1)**h[2]>M[2]
+    assert all(M[i]**h[2]>M[2]**h[i] for i in range(1,m+1) if i!=2)
+    # Every price variable represents a pair. Check exact equal raw loads.
+    cycles=list(zip(w,w[1:]+w[:1]))
+    assert all(sum(bool(set(e)&set(t)) for t in combinations(range(m),2))==2*m-3
+               for e in cycles)
+    print("offices, length, pairs, price, max digits",m,len(w),comb(m,2),
+          Q(1,2*m-3),len(str(M[-1])))
+    return M
+
+def direct(m,r,z):
+    es=list(combinations(range(m),2))*r
+    projections=[set() for _ in range(1<<m)]
+    for vals in (range(z),(z,)):
+        for x in product(vals,repeat=len(es)):
+            tags=[tuple(v for v,e in zip(x,es) if i in e) for i in range(m)]
+            for y in product(*(range(3 if not any(t) else 1) for t in tags)):
+                row=tuple(zip(tags,y))
+                for mask in range(1,1<<m):
+                    projections[mask].add(tuple(row[i] for i in range(m) if mask>>i&1))
+    return [len(f) for f in projections]
+
+for m in (4,5,6,9,12):
+    check(m,2 if m%2==0 else 1,16)
+for m,r in ((4,2),(5,1)):
+    M=check(m,r,2)
+    sizes=direct(m,r,2)
+    assert all(sizes[s]==M[s.bit_count()] for s in range(1,1<<m))
+    print("exhaustive counts",m,M[1:])
+```
+
+```text
+offices, length, pairs, price, max digits 4 14 6 1/5 15
+offices, length, pairs, price, max digits 5 12 10 1/7 13
+offices, length, pairs, price, max digits 6 32 15 1/9 37
+offices, length, pairs, price, max digits 9 38 36 1/15 44
+offices, length, pairs, price, max digits 12 134 66 1/21 159
+offices, length, pairs, price, max digits 4 14 6 1/5 4
+exhaustive counts 4 [67, 1093, 4537, 4753]
+offices, length, pairs, price, max digits 5 12 10 1/7 4
+exhaustive counts 5 [19, 165, 761, 1809, 2257]
+```
+
+</details>
+
+
+<a id="proof-failures"></a>
+### 7.16　共同記録の予想を証明しようとして破れた二つの命題
+
+[反証済み no-go] **第一は証明の一手の失敗。** §7.11 の六角形で
+$D\ge2$ とし、形式的な表で $A_A=A_D,A_B=A_E,A_C=A_F$ の三値を独立な
+$D^2$ 通りの一様変数で与える。$L=0$ とする。以下の三つの制約は全て通る。
+
+- 実際の確率変数なので記録どうしの全てのエントロピー不等式を満たす。
+- (6.3) で一つの対だけに含まれる部分は高々四辺に触れ、右辺は高々 $2\log_2 D$。
+  二つの対に触れれば左辺は既に $4\log_2 D$ 以上である。空集合も通る。
+- 単独の価格なら各部門の値 $2\log_2 D$ は隣接二辺の上限を両方払える。
+  同じ側だけでまとめても、向かい合う対が異なる側にいるのでエントロピーは単独の和と同じである。
+  全辺に触れる集合を混ぜても §7.7 の凸結合は通る。
+
+ところが $u_{AD}=u_{BE}=u_{CF}=1/2$ なら六辺の価格が全て 1 で、
+(7.1) の左辺は $3\log_2 D$、右辺は $4\log_2 D$ になる。
+従って最初の方法には、例えば**同じ情報を再使用する二部門が、順に積を取る語のどこにいるか**
+についての追加の評価が要る。これは記録だけのエントロピー表の例である。
+実現可能な入力の偏りだけを追加しても障害が残る。例えば $A_5$ で許可組一様の値
+$L=\log_2(60/59)<\log_2 D$ に替えても、三制約は通り目標は通らない。
+記録と入力が対応する安全な表でこのエントロピー表を実現したとはいえない。
+
+[反証済み no-go] **第二は真に強い式の失敗。** ここでは実際に安全な行を使う。
+群 $A_n$ が左から作用する記法に替え、積を $zbx$ とする。
+$n=64,s=8$ とし、一点 $r$ と $s$ 点集合 $U,V$ を独立一様に引く。
+その後、次を満たす三元を行内で独立一様に選ぶ。
+$$
+           x(r)\in U,\qquad b(U)\cap V=\varnothing,\qquad z^{-1}(r)\in V .
+$$
+積は $r$ を動かす。$X=(x,b,z)$ とし、$\mu$ を群の積一様分布、
+$L=D_{\rm KL}(P_X\Vert\mu)$、
+$L(T)=\mathbb E_T D_{\rm KL}(P_{X\mid T}\Vert\mu)$ と書く。
+相互情報量で置き換えた左辺は
+$$
+           L+\tfrac12\sum_i I(X;A_i)=\tfrac12\left(\sum_i L(A_i)-L\right).
+$$
+各範囲を決める情報 $(r,U),(U,V),(r,V)$ を使えば条件付けは細かくなり、
+$L(A_i)$ を上から押さえられる。
+
+$(r,U)$ を固定すると $b$ は一様、$z^{-1}(r)$ は $b(U)$ の外で一様である。
+実際、積の中央を選ぶ順を入れ替えれば、$b$ を引いた後、$V$ をその外で一様に選ぶことになる。
+他の位置の分布もその制限内で一様なので条件付き密度の最大値は $n^2/(s(n-s))$。
+$(r,V)$ も同じ値である。
+$(U,V)$ では中央の条件が起きる確率を
+$p_0=\binom{n-s}s/\binom ns$ とすると、全体の条件付き密度は
+$$
+ \frac{\mathbf1_{b(U)\cap V=\varnothing}}{p_0}
+       \frac{nM}{s^2},\qquad M=|x^{-1}(U)\cap z(V)|.
+$$
+実際に条件を満たす $r$ がちょうど $M$ 個ある。
+$\mu$ の下で $M$ は超幾何分布で、平均 $s^2/n$、分散は平均以下。
+この分布を用いる箇所では交代群が $s$ 点部分集合に推移的であることを使う。
+対数の凹性から、相対エントロピーは密度の二乗平均の対数以下なので、
+$L(U,V)\le\log_2((1+n/s^2)/p_0)$。従って
+$$
+ 2^{\sum_i L(A_i)}\ \le\
+       \left(\frac{n^2}{s(n-s)}\right)^2\frac{1+n/s^2}{p_0}
+           <31^2\le D^2.
+$$
+相互情報量への置換は目標 $\log_2 D$ に届かない。
+一方、$x$ の範囲だけでも $(r,U)$ を回収できる。
+二重推移性により、$r$ と異なる点の像は全点を動くためである。
+従って $H(A_x)=\log_2(n\binom ns)>2\log_2 D$、元の (7.1) は通る。
+
+[開予想] 入力ごとに行を一つ固定した分布に限ると、相互情報量と記録のエントロピーは一致する。
+しかもこの決定的な選択での (7.1) だけから、§7.3 の体積版と出現数による逆向きを経て
+任意の選択での (7.1) が得られる。従って**決定的な選択での第二の方法は本命と同値**である。
+乱択の反例を排除すれば解けるという結論は出ない。
+
+<details>
+<summary>六角形の各集合の検査と、交代群での有理数の上界</summary>
+
+[有限計算で支持された予想] 六角形では全部分集合、単独と三対の価格 0、1/2、1 を調べる。
+別に二乗平均を超幾何分布から直接計算する。
+
+```python
+from fractions import Fraction as Q
+from itertools import product
+from math import comb
+
+edges=[(1<<i)|(1<<((i+1)%6)) for i in range(6)]
+paired=[9,18,36]
+H=lambda m: 2*sum(bool(m&x) for x in paired)
+for m in range(64):
+    assert H(m)>=max(0,sum(bool(m&e) for e in edges)-2)
+    if m & 0b010101==0 or m & 0b101010==0:
+        assert H(m)==2*m.bit_count()
+
+def test(family,den=2):
+    worst=0
+    for prices in product(range(den+1),repeat=len(family)):
+        cost=sum(H(m)*p for m,p in zip(family,prices))
+        touched=[min(den,sum(p for m,p in zip(family,prices) if m&e)) for e in edges]
+        worst=max(worst,sum(sorted(touched)[:4])-cost)
+    return Q(worst,den)
+
+print('six singletons, three opposite pairs, deficits',
+      test([1<<i for i in range(6)]),test(paired))
+n,s=64,8
+p=Q(comb(n-s,s),comb(n,s))
+mom=[Q(comb(s,i)*comb(n-s,s-i),comb(n,s)) for i in range(s+1)]
+assert sum(mom)==1 and sum(i*q for i,q in enumerate(mom))==Q(s*s,n)
+second=sum(q*Q(n*i,s*s)**2 for i,q in enumerate(mom))
+assert second<=1+Q(n,s*s)
+bound=Q(n*n,s*(n-s))**2*(1+Q(n,s*s))/p
+assert bound<(n//2-1)**2
+assert n*comb(n,s)>(n-1)**2
+print("second moment, product bound, D squared at least",
+      second,bound,(n//2-1)**2)
+```
+
+```text
+six singletons, three opposite pairs, deficits 0 1
+second moment, product bound, D squared at least 16/9 4028794077184/7733801075 961
+```
+
+</details>
