@@ -15,6 +15,8 @@ GOAL id は `G-<NNN>-<領域>-<テーマ>` とする。`<NNN>` は 101 から始
 
 ## active
 
+- [G-143-aat-future-equivalence-and-preemptive-choice](G-143-aat-future-equivalence-and-preemptive-choice.md)
+  (`conjecture-discovery`。変更先行試験・多段階先読みなし選択・未来からの復元に関する大定理の予想発見)
 - [G-132-aat-visible-cycle-reflection](G-132-aat-visible-cycle-reflection.md)
   (可視閉路による既存修復障害の零性反映、整数補正と実貼り合わせ、有限判定と失敗入力)
 - [G-sft-conway-01](G-sft-conway-01.md)
@@ -138,7 +140,9 @@ G-142 Fで両者の比較定理を証明する。具体的な特殊化は
 ## GOAL カードの型
 
 モードごとに型を分ける。`score-phase`（省略時のモード）の必須項目と欠陥判定は
-[探索型カードの検査基準](../../.codex/skills/research-loop/references/goal-card-contract.md)を参照する。
+[探索型カードの検査基準](../../.codex/skills/research-loop/references/goal-card-contract.md)を、
+`conjecture-discovery`（紙上の予想発見モード）の運用と認定基準は
+[conjecture-discovery-loop](../../.codex/skills/conjecture-discovery-loop/SKILL.md)を参照する。
 以下は新規の`target-theorem`カードの記載基準である。
 
 ### 適用範囲
