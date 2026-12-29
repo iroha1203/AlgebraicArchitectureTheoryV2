@@ -5477,6 +5477,75 @@ n, t, 自己ループの行, A, B, 合成, 合成と極限の差
 
 </details>
 
+<details>
+<summary>商で重なる位置の順序と、復元後の局所検査</summary>
+
+[有限計算で支持された予想] 8 元群の全部分群と位置、三つの候補集合と二方向で、二つの候補列の全順序を調べた。復元検査は隣り合う 1 の禁止を課した三角形で全提案を試した。
+
+```python
+from itertools import product,permutations
+from fractions import Fraction
+from collections import Counter
+# The two choices of symmetric neighborhoods in the mod-2 Heisenberg group.
+P=list(product(range(2),repeat=3))
+def mul(i,j):
+    a,b,c=P[i]
+    u,v,w=P[j]
+    return P.index((a^u,b^v,c^w^(a&v)))
+G=range(len(P))
+hs=[{g for g in G if m>>g&1} for m in range(1,256,2)]
+hs=[H for H in hs if all(mul(g,h) in H for g in H for h in H)]
+def test(H,L):
+    rep=[min(mul(h,g) for h in H) for g in G]
+    Q=sorted(set(rep))
+    def act(v,g):
+        return rep[mul(v,g)]
+    C={v:{(w,j) for w,n in Counter(act(v,g) for g in L).items()
+              for j in range(n)} for v in Q}
+    D=(2,4)
+    # Enumerate relative priorities on the union of each pair.
+    pairs=0
+    for v,d in product(Q,D):
+        A,B=C[v],C[act(v,d)]
+        fail=Fraction(len(A^B), len(A|B))
+        exact=sum(next(t for t in order if t in A)!=
+                  next(t for t in order if t in B)
+                  for order in permutations(sorted(A|B)))
+        from math import factorial
+        assert fail==Fraction(exact,factorial(len(A|B)))
+        assert fail<=Fraction(len(L^{mul(d,g) for g in L}),len(L))
+        pairs+=1
+    return pairs
+print('subgroups, pairs',len(hs),sum(test(H,L) for H in hs
+   for L in ({0,2,4},{0,2,4,6},{0,1,2,3})))
+
+# Local checks of unsafe raw proposals. 3-cycle at most one adjacent active.
+opts=({0},{1},{0,1})
+total=forced=0
+for x in product(range(2),repeat=3):
+    if sum(x)>1: continue
+    for y in product(opts,repeat=3):
+        clean=[y[i] if x[i] in y[i] else {x[i]} for i in range(3)]
+        flag={i for i in range(3) if x[i] not in y[i]}
+        for i in range(3):
+            j=(i+1)%3
+            if 1 in clean[i] and 1 in clean[j]:
+                flag.update((i,j))
+        out=[{x[i]} if i in flag else y[i] for i in range(3)]
+        assert all(sum(v)<=1 for v in product(*out))
+        assert all(x[i] in out[i] for i in range(3))
+        total+=1
+        forced+=bool(flag)
+print('proposals, corrected',total,forced)
+```
+
+```text
+subgroups, pairs 10 210
+proposals, corrected 108 98
+```
+
+</details>
+
 <a id="routing-choices"></a>
 ### 11.12　三段の経路を共同で切り替える（採否の検算前）
 
@@ -6015,6 +6084,426 @@ $h>4$ では §11.14 の二分布は全て予約枠に入り、そのままで�
 後者なら三者同時の下界でこの直結を排除し、所有分担の変更が初めて必要と分かる。
 動く区画が少ない提出物も元の選択肢に残る。
 判別したいのはこの **二種の枠を使える直結の採否** である。
+
+### 11.16　通常枠での採用不能は、予約枠へ回す量を増やしても残る
+
+[開予想] **任意の部分被覆への強化。** (11.3) の一つ目の試験を
+実分布の周辺 $p_i$ の代わりに、測定者が決めた各基準分布 $\mu_i$ について行う。
+実際の分布は各基準分布に関して絶対連続とする。
+$L_i=D_{\rm KL}(p_i\Vert\mu_i)$、$L_*=D_{\rm KL}(p\Vert\prod_i\mu_i)=L+\sum_i L_i$ とおく。
+(11.4) の両式で $A$ を $A-\sum_i L_i$ に替えられる。
+§11.4 の一つの型上で、各周辺列の確率と $\mu_i^{\otimes m}$ の確率の比は
+$2^{m(L_i+o(1))}$。従って各 $F_i$ に $2^{-mL_i/2}$ を掛ければ、
+(11.6) の導出を同じ二次モーメント上限で行える。
+また二記録固定の直積では基準分布の下での確率が $2^{-A}$ 以下だから
+$H(Z_i,Z_j)\ge A-L_*$。従って
+$$
+       7S+8L_*+3\sum_i L_i\ge11A,\qquad
+                         S\ge \tfrac{11}7(A-L_*).                         \tag{11.11}
+$$
+例えばある記録方式で通せる入力集合の基準積確率が $\alpha>0$ なら、
+その集合に条件を付けると $L_*=-\log\alpha$ となる。
+記録の有無を決める前の入力について無条件に成功するという仮定を外している。
+
+[開予想] **しきい値を一つに調整する必要はない。** $1\le h\le q-2$ とする。
+全ての指定を満たすなら、加算量を零とし、三つの区画の置換を
+独立に偶置換から選んでから全件 $d\ge h$ に条件を付けたときも通る。
+これは可否を調べる入力の部分集合であり、実装は通常の置換と加算の全てを選べる。
+積の置換も一様な偶置換になる。一件の固定点数 $N$ について
+$\mathbb E\binom Nj=1/j!$（$1\le j\le5$）である。相異なる五点までの指定像を均等に取ることによる。
+$N\ge3$ の指示関数は $\binom N3-3\binom N4+6\binom N5$ 以下なので
+$$
+                p_h=\Pr(d\ge h)\ \ge\ 1-1/6+3/24-6/120=109/120 .
+$$
+この条件での成功割合を $\gamma$ とすれば $\alpha=p_h^b\gamma$ である。
+$S\le3\cdot8\cdot1056$ として (11.11) から
+$$
+        \log\gamma\le 7S/11-b\log((q-1)p_h)<-113.                         \tag{11.12}
+$$
+成功する入力が零なら結論は同じ。全件保証は不可能である。
+さらに、この試験分布において例外として通常枠の失敗を一部追加で中央へ返してよい場合も、
+少なくとも $1-2^{-113}$ の割合の一括分がその対象になる。
+この割合を実運用での入力頻度とはみなさない。$h=q-1,q$ まではこの評価から主張しない。
+
+[開予想] **比較する二つの旧評価。** $h\ge q/2$ なら、全員が一つの記録を読める場合の
+被覆数の下界では (11.12) の代用にならない。実際、一件で一様な $s$ と、
+各点を確率 $1/2$ で独立に入れた部分集合 $W$ を取る。
+$u=a(s)$ とし、三者でそれぞれ $a(s)=u,\ b(u)\in W,\ c^{-1}(s)\notin W$ を検査する。
+同時に通れば恒等にはならない。元の案が通る確率は $1/8$ 以上。
+$b$ 件の抽選を独立に行い、$8^b(1+3bq\cdot16)$ 通りのリストを取れば、
+$(q!)^{3b}$ 以下の全ての置換入力を通すものがある。加算量は自由である。
+リスト番号と $u$ の列の合計は 19,488 ビット、三者合計の枠は 25,344 ビット。
+これは被覆数に対する反例であり、巨大なリストを実装の候補として無償で置く手順ではない。
+また $d\ge h$ の上では §11.14 の集中分布は使えず、§11.13 の二者ずつの下界は枠内に留まる。
+
+[開予想] **採否。** しきい値が半分のとき、通常枠を要する大きな変更の
+独立承認に失敗するので、直結と各者内のラッパーを退け、$U,V,P$ を採る。
+共有案の許可は動く区画を一つ以上確保するので、提出時だけのしきい値が替わっても通る。
+両方とも長い枠を使えるときには §11.13 の通り直結を残す。
+どちらの選択でも予約対象を含め独立に変更でき、全体を再審査する費用は発生しない。
+この比較では、他の部門を読み直せる例外処理を加えた **最も移行審査の少ない案そのもの** の可否が、
+一つの窓で同時に選べる記録の評価に依存する。
+
+<details>
+<summary>二つの記録枠、例外にできる範囲、共同被覆との比較</summary>
+
+[有限計算で支持された予想] 固定点数 0–65,536 の二項式と (11.12) は整数比較。小さい置換では動く点の割合による抽選確率を全列挙した。末尾の五行は、区画数を変えたときの (i) 二者試験の総和換算で使える上端、(ii) (11.8) を全件条件付きの一様分布に用いた下界（各周辺が一様）、(iii) 予算、(iv) (11.11) で $11/7$ を $2$ に上げられた場合の予測。最後の列は未証明。
+
+```python
+from fractions import Fraction as F
+from math import log2
+from itertools import product,permutations
+# Upper envelope of the indicator that there are >=3 fixed points.
+# Evaluate the polynomial exactly.
+q,b=1<<16,1024
+def envelope(x):
+    # C(x,3) - 3 C(x,4) + 6 C(x,5)
+    return (x*(x-1)*(x-2)*(6*x*x-57*x+137))//120
+from math import comb
+assert all(envelope(x)==comb(x,3)-3*comb(x,4)+6*comb(x,5)
+           and envelope(x)>=int(x>=3) for x in range(q+1))
+p=1-F(1,6)+F(3,24)-F(6,120)
+S=3*1056*8
+assert (2**(7*S+1100))*p.denominator**(11*b)<((q-1)*p.numerator)**(11*b)
+print('p, old pair cap, conditional log success upper',p,2*1056*8/b,
+      round(7*S/11-b*log2((q-1)*float(p)),4))
+# 1+b log(|S_q|^3) <= 1+3*b*q*16. L=8^b times this upper bound.
+L=8**b*(1+3*b*q*16)
+bits=(L*q**b-1).bit_length()
+print('common bits, budget, bits per team on wide lane',bits,S,4128*8)
+assert bits<=S
+for n in range(2,5):
+    P=list(permutations(range(n)))
+    hits=plans=0
+    for a,bb,c in product(P,repeat=3):
+        moved=sum(c[bb[a[s]]]!=s for s in range(n))
+        if 2*moved<n: continue
+        plans+=1
+        # draw a point and a subset, send a(point) with their common index
+        marks=sum(1 for s in range(n) for mask in range(1<<n)
+                  if mask>>bb[a[s]]&1 and not(mask>>c.index(s)&1))
+        assert marks==moved*(1<<(n-2))
+        assert 8*marks >= n*(1<<n)
+        hits+=marks
+    print(n,plans,hits)
+for q in (4096,8192,16384,32768,65536):
+    d=log2(q-1)
+    print(q,'pair, (11.8), fee, double',
+          *(round(t,4) for t in [1.5*d,(11*d+8*log2(float(p)))/7,S/b,2*(d+log2(float(p)))]))
+```
+
+```text
+p, old pair cap, conditional log success upper 109/120 16.5 -113.9422
+common bits, budget, bits per team on wide lane 19488 25344 33024
+2 4 8
+3 180 864
+4 13248 165888
+4096 pair, (11.8), fee, double 17.9995 18.6981 24.75 23.7219
+8192 pair, (11.8), fee, double 19.4997 20.2698 24.75 25.7222
+16384 pair, (11.8), fee, double 20.9999 21.8413 24.75 27.7224
+32768 pair, (11.8), fee, double 22.4999 23.4128 24.75 29.7225
+65536 pair, (11.8), fee, double 24.0 24.9843 24.75 31.7225
+```
+
+</details>
+
+[開予想] **独立反証で残った別証の候補。** さらに、しきい値が半分のときさえ
+交代群に固有の評価で採否を決められる可能性がある。以下は外部の次数評価と
+四次までのモーメント評価に依存する別の経路で、(11.12) の導出には使わない。
+独自の不等式が初めてこの採否を決めたという主張を保留する。
+
+<details>
+<summary>一つの安全な直積の確率に定数を掛けた場合の影響</summary>
+
+[開予想] $n=65536,\ d=n-1$。$A_n$ の任意の非空部分集合 $E$ について、
+一様な置換行列 $P$、全成分 1 の行列 $J_n$、$a=\Pr(P\in E)$ とし
+$$
+ M=\mathbb E[P\mid E]-J_n/n,\quad X=\sqrt{da}\,M,\quad
+ u=\|X\|_F^2,\quad s=\|X^-\|_F^2
+$$
+と置く。$X^-$ は負の成分だけを残す。候補は $u+0.55s\le1.024$。
+$w=da M,\ W=\langle w,P\rangle$ とすると各行和・列和は零、成分は $[-a,1-a]$ に入り、
+$\mathbb EW=0,\ \mathbb EW^2=au,\ \mathbb E[W\mid E]=u,\ u\le1-a$。
+$N_j=n(n-1)\cdots(n-j+1)$、$S_j$ を $w$ の成分ごとの $j$ 乗の和とすると
+$\mathbb EW^3=(1/n+3/N_2+4/N_3)S_3$。
+四次の添字型 $4,31,22,211,1111$ の寄与の上限として順に
+$$
+ S_4/n,\quad 4S_4/N_2,\quad 3(S_2^2+S_4)/N_2,\quad
+ 6(S_2^2+4S_4)/N_3,\quad (9S_2^2+36S_4)/N_4
+$$
+を用いる。$211$ は重複点の行と列を除き、残り二成分の行・列の重複を包除する。
+$1111$ は行と列の各々で包除する。単独の添字は消え、$22$ 同士の九項は
+各々 Cauchy の不等式で $S_2^2$ 以下、$4$ と $22$ は非正、$4$ 同士は $36 S_4$。
+$R=\mathbf1_E-a-W$ の二乗平均は $a(1-a-u)$。
+$R$ と $1,W$ の直交性、条件付き Jensen の不等式、
+$2\lambda R(W^2-au-tW)\le\lambda^2 R^2+(W^2-au-tW)^2$ を用い、
+$L'=2\lambda=2.8,\ t=0.75-a,\ k=1.0001(L'-2t)(1-a)$ として
+$$
+ L'u(u-a)\le k(u-s)+2.001au^2+1.001((1-a)^2u-(1-2a)s)
+                  +t^2u+\lambda^2(1-a-u)
+$$
+を使う。下の検算はこの不等式からの定数を調べる。
+
+[開予想] 安全な直積の三集合から $X,Y,Z$ を作る。
+各行列の負の成分の絶対値を $\sqrt{1.55}$ 倍し、正の成分をそのまま残す。
+元の積の跡の負の寄与は、こうして得た積の跡を $\sqrt{1.55}$ で割った値以下。
+従って $-\operatorname{tr}(ZYX)\le\sqrt{1.024^3/1.55}<0.833$。
+非自明で標準表現以外の既約表現の次数が全て $n(n-3)/2$ 以上と仮定して、
+§11.14 の畳み込みを定数・標準表現・残りに分けると、三集合の密度を $a,b',c$ として
+$$
+ \sqrt{dab'c}\le-\operatorname{tr}(ZYX)+\sqrt{2d/(n(n-3))}<0.839.
+$$
+二記録固定で両立する第三集合の合併を取り、各件の射影にこの評価を用いれば、
+独立な偶置換入力の被覆率は $(2^{16.5}\,0.839^2/d)^{1024}<0.01$。
+半数以上動く事象は全件で確率 $0.9$ 以上（固定点数が 10 以上の確率は $1/10!$ 以下）。
+この別証案では定数の改善が必要で、しきい値を全区画に近づけたときの (11.12) は出ない。
+
+</details>
+
+<details>
+<summary>別の確率評価の定数、共同被覆の別構成と小群での極値</summary>
+
+[有限計算で支持された予想] 四次までの評価を仮定する有理数での 3,500 区間の検算。別の抽選での共同被覆の上界。三つの小群で二集合の全探索、さらに 65,536 点で指定した集合を避ける方式の探索。表示する最大値は各探索範囲内のもの。
+
+```python
+from fractions import Fraction as F
+from itertools import permutations, product
+from math import comb, factorial, log2, prod
+
+n = 65536
+d = n - 1
+N = [prod(range(n-i+1, n+1)) for i in range(5)]
+assert d*(F(1,n)+F(3,N[2])+F(4,N[3])) <= F(10001,10000)
+assert d*(F(1,n)+F(7,N[2])+F(24,N[3])+F(36,N[4])) <= F(1001,1000)
+assert d*d*(F(3,N[2])+F(6,N[3])+F(9,N[4])) <= F(3001,1000)
+
+def weighted():
+    # s<=u<=1-a だけで a>=0.35 は十分。残りの区間を有理数で全被覆。
+    L = F(14,5)
+    worst = 0
+    for i in range(3500):
+        x, y = F(i,10000), F(i+1,10000)
+        low_t, high_t = F(3,4)-y, F(3,4)-x
+        lower_k = F(10001,10000)*(L-2*high_t)*(1-y)
+        upper_k = F(10001,10000)*(L-2*low_t)*(1-x)
+        D = lower_k + F(1001,1000)*(1-2*y)
+        assert D > 0
+        # 全ての実現可能な u,s について u+0.55s <= A*u^2+B*u+C
+        scale = F(11,20)/D
+        A = scale*(F(2001,1000)*y - L)
+        B = 1 + scale*(upper_k+F(1001,1000)*(1-x)**2+high_t**2-(L/2)**2+L*y)
+        C = scale*(L/2)**2*(1-x)
+        assert A < 0
+        u = min(1-x,max(0,-B/(2*A)))
+        worst = max(worst,A*u*u+B*u+C)
+    print('weighted norm squared upper',float(worst))
+    assert worst < F(1024,1000)
+    assert F(1024,1000)**3/F(155,100) < F(833,1000)**2
+    assert F(2*d,n*(n-3)) < F(6,1000)**2
+    ratio_squared = 2**33*F(839,1000)**4/d**2
+    # 各積が半数以上の点を固定する確率を 1/(n/2)! で抑える。
+    assert ratio_squared**512 < F(1,10)
+    assert 1024*10 < factorial(10)
+    print('pair union upper',float(ratio_squared**512))
+
+def finite():
+    # 非可換小群で全ての二集合を調べ、第三集合を最大に拡張。
+    # S3 とその偶置換部分群では符号や可換商により大きな直積が存在。
+    for size, even in ((3,False),(3,True),(4,True)):
+        G=[p for p in permutations(range(size)) if not even or
+           sum(p[i]>p[j] for i in range(size) for j in range(i+1,size))%2==0]
+        m=len(G)
+        rows=[[1<<G.index(tuple(b[a[i]] for i in range(size))) for b in G] for a in G]
+        best=0
+        for mask in range(1,1<<m):
+            cols=[sum(rows[i][j] for i in range(m) if mask>>i&1) for j in range(m)]
+            covered=[0]*(1<<m)
+            for t in range(1,1<<m):
+                low=t&-t
+                covered[t]=covered[t-low]|cols[low.bit_length()-1]
+                best=max(best,mask.bit_count()*t.bit_count()*(m-covered[t].bit_count()))
+        print('order, pairs, max volume',m, (2**m-1)**2,F(best,m**3))
+    # 全 n の二集合回避型の極端例。A(x) in S, B(S) disjoint T, C^-1(x) in T。
+    # 固定 s のとき t*binom(n-t,s) は t≈(n+1)/(s+1) で最大。
+    best = (F(0),0,0)
+    for s in range(1,257):
+        t=(n+1)//(s+1)
+        v=F(s*t*comb(n-t,s),n*n*comb(n,s))
+        best=max(best,(v,s,t))
+    print('avoidance s,t,n*volume',best[1:],float(n*best[0]))
+    assert n*best[0] < F(37,100)
+
+def shared():
+    # x,y を一様、T を一様半集合とする。A(x)=y, B(y) notin T, C^-1(x) in T。
+    # 動く x が半数の極端例でも一件成功確率 >=1/(8n)。
+    p=F(1,2*n)*F(1,2)*F(n//2,n-1)
+    assert p >= F(1,8*n)
+    # 2^(19*1024+34) 個の独立な箱で特定入力の未被覆確率 <=exp(-2^34)。
+    assert 2**34 > 3*1024*n*16
+    print('shared sufficient bits',19*1024+34, 'budget',3168*8)
+    assert 19*1024+34 <= 3168*8
+
+if __name__=='__main__':
+    weighted()
+    shared()
+    finite()
+```
+
+```text
+weighted norm squared upper 1.0209733877735188
+pair union upper 0.009968721432804278
+shared sufficient bits 19490 budget 25344
+order, pairs, max volume 6 3969 1/8
+order, pairs, max volume 3 49 2/27
+order, pairs, max volume 12 16769025 2/27
+avoidance s,t,n*volume (256, 255) 0.36644708991449076
+```
+
+</details>
+
+### 11.17　禁止の形を替えたときの非退化
+
+[開予想] **一般の可換環と名前。** 任意の可換環上の有限個の名前付き候補に
+有限個の位置を読む多項式の等式、不等式の判定やその否定を課しても、
+値ではなく名前ごとの許可をそのまま §11.1 に入れられる。
+例えば同じ値の二つの版があれば、どちらを元に戻すかを別々に要求できる。
+無限個の候補の全てを有限の表に落とせるという意味ではない。
+§10 の 32 元の例で $x\mapsto zx$ を完全復元するときも、$x$ 自体を完全復元するときも、
+一地点で一様な出力を選べば (11.1) の率はそれぞれ 1 ビットと 5 ビットになる。
+
+[開予想] **三つの実測方法。** 一地点で部門ごとの独立な記録を費用とする。
+全非空部分集合を許可の候補にする。
+
+1. 二部門の $m$ 値の等号と一定の第三成分。等号の両側に
+   $\sqrt m\,e_x^{\mathsf T},\sqrt m\,e_y$、第三に 1 を使えば、一様入力で (11.3) が通る。
+   $A=2\log m,\ L=\log m$ より (11.8) は $2\log m$ を返す。
+   単点で達し、§7.2 の外部の群への写像は要らない。
+2. 三値の合同式、または整数で $-2\le x,y\le2,\ z=x^2+y^2$。
+   前者は $a=x,b=y$、後者は $a=x^2,b=y^2$ で $z=f(a,b)$ と書く。
+   $a,b$ を独立一様とし、後者は各符号を均等に選ぶ。
+   順に $\sqrt3 e_a^{\mathsf T},\ (\lambda/3)(\mathbf1_{f(i,j)=z})_{ij},\ \sqrt3 e_b$
+   を使うと $\lambda=9/\max_z|f^{-1}(z)|$ が通る。
+   実際、真ん中の行列を一列にしたものは相異なる $z$ で直交する。
+   $A=2\log\lambda$、$L=H(z)$ なので、下界は順に約 3.17 と 3.96 ビット。
+   (11.1) 自体では $a,b,z$ はそれぞれに許可の中で一定でなければならず、
+   各記録に必要な率は値域の大きさの対数である。平方の符号は独立に変更できる。
+3. $R=\{0,1\}^2\times\{0\}\cup\{(2,2,1)\}$ に $(0,2,0)$ を加える。
+   第一部門の必要な率は $1$ から $\log 3$ へ増える。
+   追加前は二つの直積、追加後は三つで覆える。
+   $(1,0,0),(2,2,1)$ と追加した行のどの二つも、第一成分の交換の片方が通らない。
+   この二行または三行から独立に一様に取ると第一記録だけで元の列が決まる。
+   これは全件数と任意の乱択に対する下界である。
+   この例では許容行の増加で既存の名前の区別が必要になり、部門の候補数は一つも増えていない。
+
+<details>
+<summary>整数・三値・行の追加の全許可</summary>
+
+[有限計算で支持された予想] 表示する三例で許可の候補を全列挙し、行の交換と行列の試験を別々に調べた。合同式の列順は必要に応じ並べ替える。
+
+```python
+from itertools import product,combinations
+from math import log2
+from collections import Counter
+
+def boxes(R):
+    def options(i):
+        points=sorted({x[i] for x in R})
+        return [frozenset(S) for t in range(1,len(points)+1)
+                for S in combinations(points,t)]
+    return [Z for Z in product(*(options(i) for i in range(3))) if set(product(*Z))<=R]
+
+m=3
+for desc,R,M in [
+ ('equality',{(x,x,0) for x in range(m)},(m,m,1)),
+ ('mod 3',{(x,y,(-x-y)%m) for x,y in product(range(m),repeat=2)},(m,m,m)),
+ ('integer',{(x,x*x+y*y,y) for x,y in product(range(-2,3),repeat=2)},(3,6,3))]:
+    rows=boxes(R)
+    def values(i,t):
+        return t*t if desc=='integer' and i!=1 else t
+    for B in rows:
+        for i in range(3):
+            assert len({values(i,t) for t in B[i]})==1
+    print(desc,len(R),len(rows),M)
+for name,f in [('mod 3',lambda x,y:(-x-y)%3),
+               ('integer',lambda x,y:x*x+y*y)]:
+    cnt=Counter(f(x,y) for x,y in product(range(m), repeat=2))
+    L=sum(n/9*log2(9/n) for n in cnt.values())
+    A=2*log2(9/max(cnt.values()))
+    assert all((9/max(cnt.values()))**2*(n/9)**2<=1 for n in cnt.values())
+    print(name,sorted(cnt.values()),'A, L, (11.8)',*(round(x,7) for x in [A,L,(11*A-8*L)/7]))
+
+R=set(product(range(2),range(2),[0]))|{(2,2,1)}
+for j in (2,3):
+    if j==3:
+        R.add((0,2,0))
+    S=[(1,0,0),(2,2,1),(0,2,0)][:j]
+    B=boxes(R)
+    assert not any(x[0] in A[0] and y[0] in A[0] and
+                   x[1] in A[1] and x[2] in A[2] and y[1] in A[1] and y[2] in A[2]
+                   for x,y in combinations(S,2) for A in B)
+    for x,y in combinations(S,2):
+        assert (x[0],*y[1:]) not in R or (y[0],*x[1:]) not in R
+    print('rows, boxes, first reader',len(R),len(B),len(S))
+```
+
+```text
+equality 3 3 (3, 3, 1)
+mod 3 9 9 (3, 3, 3)
+integer 25 49 (3, 6, 3)
+mod 3 [3, 3, 3] A, L, (11.8) 3.169925 1.5849625 3.169925
+integer [1, 1, 1, 2, 2, 2] A, L, (11.8) 4.33985 2.5032583 3.9588976
+rows, boxes, first reader 5 10 2
+rows, boxes, first reader 6 14 3
+```
+
+</details>
+
+### 11.18　どこまで一つの量で説明できたか
+
+[開予想] **現在の候補。** 全ての許可と旧値をいっしょに読める記録の同時分布を
+どの観測の後でも作れるかを見る。(11.1) で固定入力に現れる窓全体にこの条件を課し、
+(11.4) で、同時分布を持たない費用の範囲を取り出す。
+二部門の試験なら通る欄数でも、全員に同じ許可を使えるとは限らない。
+また、同じ規則を使う地点の組が違えば、同じ許可表に足りる平均費用が違ってくる。
+
+[開予想] **片方だけを使ったとき。**
+
+- 有限窓での全ての不等式を知っていても、正規部分群だけを使うと §11.1 の $1/2$ と $3/4$ が分かれない。
+  逆に同じ非可換な配線でも、単独の旧値を戻す例は分布のエントロピーだけで測れる。
+  (11.4) は局所実装の構成には使わない。
+- 全ての固定系を使っても、一地点で二者試験と共通被覆数に制限すると §11.16 を判定できない。
+  一地点の (11.1) の右辺を正確に知れば足りるが、一括件数を無限に増やした同時分布の条件が残る。
+  (11.4) はそこで件数によらない新しい下界を与える。
+  反対に (11.4) から従順群の上での一つの実装は得ていない。
+- 両方が同時に要るときの使い方は、窓で区別される応答全体を各部門の一つの変数として
+  その許可を測ること。例えば原地点で、許可の中にどれを選んでもよいという条件を
+  同じ剰余類に来た別地点で同じ選択をする条件に緩めると、§11.10 の二地点ですでに下界が落ちる。
+  ただし、これだけで二つの結果を最適な等式に統合したとはいえない。
+
+[開予想] **比較と未調査範囲。**
+有限な承認の分数被覆、情報理論の型の方法、相対エントロピー、
+群の行列係数の直交関係は既知の道具である。
+[n1033 X4](../../docs/note/n1033_composition_information_and_the_dynamics_of_repair.md)
+は合成した入力分布を部門別に最大化する。§11.5 は有限な一つの共通分布の独立反復に移し、
+どの記録を読み合わせるかも指定した。独立反復を一件に戻してはいない。
+同 X2 の射影では全承認の重複が残る。(11.4) は各記録のもとでの入力の分布で
+行列を作り直すので、重複を減らす処理をせずに (11.8) が出る。
+(11.7) の分割を省いた直接の二次モーメントの積の評価は §11.11 の十字形で破れている。
+これは一つの証明法への反例である。
+
+[開予想] [n1034 §9](../../docs/note/n1034_universal_limits_of_observation_and_change.md)
+で使われた端の固定、有限彩色、順序を変えて均等に使う操作を引き継いだ。
+可換商で箱を並べる方法は、非正規部分群では商の同じ部分を平行移動できない。
+必要なのは、全件を用いた近傍の一致を有限個の色で照合することと、
+部分群が動くときの窓全体の費用を全地点それぞれの費用に移す操作である。
+従順作用の分割、記号力学の埋込み、複数記述符号化、行列積テンソルに関する
+文献全体での優先性までは確認できていない。
+
+[開予想] **格上げの余地。** (11.8) の係数は三つの条件の組合せから得た。
+$11/7$ が最良とは示していない。
+(11.11) の $11/7$ を $2$ にできれば、X1 の三角形と、
+§11.16 の 8,192 区画でも採否を決められる可能性がある。
+ここにはなお自然な強化がある。紙上導出がある部分と、その強化とを分けて扱う。
 
 <a id="old-evidence"></a>
 ## 第 1〜6 サイクルの結果と検算
