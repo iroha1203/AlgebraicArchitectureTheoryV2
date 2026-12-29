@@ -1,24 +1,24 @@
 # G-146　見かけの適合を見破る試験の幅・次数と変更列の長さ
 
-[GOAL](../goals/G-146-aat-degenerate-separation-and-finite-word-bounds.md) ・ [n1040 第 3 問](../../docs/note/n1040_ten_problems_of_aat_and_shigure.md) ・ [追跡 Issue #8595](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/issues/8595) ・ [第 8 回](#g146-plane) ・ [査読](#g146-review8) ・ [検算](#g146-tests)
+[GOAL](../goals/G-146-aat-degenerate-separation-and-finite-word-bounds.md) ・ [n1040 第 3 問](../../docs/note/n1040_ten_problems_of_aat_and_shigure.md) ・ [追跡 Issue #8595](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/issues/8595) ・ [第 9 回](#g146-joint) ・ [査読](#g146-review9) ・ [検算](#g146-tests)
 
-[紙上証明済み・査読通過] **試験の厚みを無制限にしても最悪の手数の対数はどう変わるか。** 代数閉体上の三変数・一次残差・二操作以上で、幾何点では一手以内に安定するなら、更新次数 $d$ に対し $\log\max B_{\rm sch}\sim\frac12 d\log d$。[定理 29](#g146-half) で [n1037 §8.3 第 4 行](../../docs/note/n1037_polynomial_word_length_bounds_and_nilpotent_thresholds.md) に答える。$r-1$ 次まで一手以内に安定すれば、$r=o(d)$ のとき係数は $1/(r+1)$ となる。
+[紙上証明済み・査読通過] **何次まで、何方向を一緒に残すか。** 原点で二次式しか課さなくても、一つの座標の非零に変数数の二重指数の深さが必要になり得る。精度を伸ばす方向を一つ自由に選んでも、残りの部分に二重指数個の成分を要する例がある。[定理 33](#g146-embedded) は同じ積を何度も置換し、[定理 34](#g146-section) は別の積を掛けて一成分ずつ読む。係数変更で増えた入力を検出する有限局所環の位数に対し、[n1038 P029](#g146-p029) の二重指数上界も破れる。
 
-次数を増幅するのは、重複度を失う**相異なる曲線**である。同じ曲線への再訪を消せる。点まで潰れてからはその点での有限次数の情報で足りる。[定理 28](#g146-plane) では、この観察から埋め込まれた点の厚みが逆像で増える総量を抑える。[§25](#g146-two) では同じ違反を初めて拾う幅と、その幅での最小次数を求める。[定理 30](#g146-gplane) は単元ガードが途中で試験を止める場合を扱う。
+一方向なら、分岐と違反を同じ入力で再現できるかは[命題 31](#g146-joint) で全次数を通じて決まる。[定理 32](#g146-ramify) は単項式同士の関係での最良の係数を与える。体上の平面での最小試験、無限の剰余軌道での単元ガードは第 8 回の[定理 28–30](#g146-plane)。三変数の一次残差で幾何点が一手以内に安定するなら $\log\max B_{\rm sch}\sim\frac12d\log d$ となり、[n1037 §8.3 第 4 行](#g146-half) に答える。
 
-[開予想] **差し戻し後の位置。** [別モデルの指摘](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/pull/8599#issuecomment-8187674737) を受け、第 7 回の大予想認定を取り消した。線形表示の予想 (20) と二つの証明の壁は残す。§5 の n1037 予想 Q の反証も残る。第 8 回の結果は部分定理。Lean 形式化は行っていない。証拠ラベルは次のラベルまでの主張と根拠に適用する。
+[開予想] **現在地。** [外部査読](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/pull/8599#issuecomment-8187674737) で第 7 回の大予想認定を取り消した。第 9 回は次数の積で抑える二つの案を反証。次は、幅を指定したときの (42) の最小値に、入力の変数数と次数だけから決まる二重指数の上限があるかを調べる。未解決なのは、単項式の重みから一般の相殺へ進む箇所と、像の幅が大きくなる代入である。Lean 形式化は行っていない。証拠ラベルは次のラベルまでの主張と根拠に適用する。
 
 | G-146 §5 | 結果と限界 |
 |---|---|
-| 1　一般性 | 非線形・無限軌道・任意標数の体まで。一般環の厚みと任意の変数数に広げる必要がある |
-| 2　A・B・C | A は平面で最小幅と次数、B は (35)。C は単元ガードでの明示上界。開目標の常時退路は未決のまま |
-| 3①②　設計判断 | 平面の試験選択は無条件で決まる。全体の採否と復旧の保証は未達 |
+| 1　一般性 | 混合標数を含む。任意幅・任意長での上限は残る |
+| 2　波及 | A の最小試験の障害を発見。B の §5 の予想 Q 反証と第 8 回の上限、C の §§2–4 は独立の成果 |
+| 3①②　設計と運用 | 固定語での判別まで。永続運用では復旧を選び直す必要もある |
 
 | 1 反証 | 2 鋭さ | 3 根拠・壁 | 4 新規性 | 5 波及 | 6 工学 | 7 査読 |
 |---|---|---|---|---|---|---|
-| 修正版生存 | 一般性不足 | 部分定理 | 重複度を失う曲線数 | A・B で部分前進 | 未達 | 部分のみ通過 |
+| 旧説破綻 | 鋭い下界 | 部分定理 | 深さと断面 | A のみ | 未達 | 部分のみ通過 |
 
-[反証済み no-go] **系譜。** 単元ガードの一様性 → 二操作で予想 Q を反証 → 実行時の増幅 → 同じ出力で異なる最小幅 → 線形表示の再訪回数 → 無限軌道と一般の非線形変更で限界 → 曲線での再訪除去と点での幅。旧サイクルは当時の記録。第 7 回の訂正は当該節と末尾の表に記した。
+[反証済み no-go] **系譜。** 単元ガード → 予想 Q 反証 → 最小幅と再訪回数 → 非線形で線形表示が破綻 → 曲線の再訪除去 → 同時非零の判定 → 一方向を除いた大きさ。各旧サイクルは当時の記録であり、第 7 回の訂正は当該節と末尾の表に記した。
 
 <details>
 <summary>第 1 サイクル　実行可否を共有する場所と一様有限決定</summary>
@@ -2432,6 +2432,9 @@ PR1 は確定処理内で一時値に $h$ を書き、PR2 は零で初期化さ�
 
 </details>
 
+<details>
+<summary>第 8 サイクル　曲線の再訪を除き、三変数の最悪手数と平面の最小試験を決める</summary>
+
 <a name="g146-plane"></a>
 
 ## 24　曲線の厚みが初めて変わる場所
@@ -2753,6 +2756,300 @@ $f\notin gA_p$ のときは、通る成分 $C$ 上で $f=C^j h$、$C\nmid h,\ j<
 **退けた説明。** 一地点での再訪回数を全ての場合の中心に置くこと、初期の有限部分を逆像の外で一度だけ足すこと、一方向での検査を深くすれば全てが見えるとすること。
 
 **次に判別する一問。** 複数の条件分岐を通って現れた差を同じ試験で残すとき、指定された幅で可能ならどこまで深さを縮められるか。初期の式だけで決まる範囲と、経路で問う式にも依存する範囲を分ける。
+
+</details>
+
+<a name="g146-joint"></a>
+
+## 28　分岐を通った同じ入力で差を読む
+
+[紙上証明済み・査読通過] **第 9 回の問い。** 一つの局所 Artin 試験で、全ての零・非零・単元・非単元の判定を同時に満たせるか。$n$ 変数の各多項式の次数を $d\ge2$ 以下とする。代数閉体 $k$ 上では剰余体 $k$ の有限次元局所 $k$ 代数、整数上では指定した剰余標数 $p$ の任意の局所 Artin 環に値を取る。幅は極大イデアルの最小生成元数、次数はその $r+1$ 乗が消える最小の $r$。幅 $e$ 以下の制約下での最小次数を $\delta_e$ とし、実現不能なら $\infty$ とする。
+
+| 場面 | 既存の判定と同じ結果から分かれる入力 |
+|---|---|
+| A | §11 は固定次数で複数の差を読める。全次数で一方向にできるかは $xy=0$ の下で $x^2,y^2$ の一方を求めるか、双方を求めるかで分かれる |
+| B | §24 は短い全語の一致から最後の差を検出。$X^d=p^a$ を満たす試験で $p^b X^d$ を読むと、剰余値が同じまま幅で最短の検出次数が分かれる |
+| C | 単元ガードは剰余で検査できる。非零で分岐すると、同じ剰余で零に見えても、分岐の先でだけ違反が出る |
+
+実現の初期条件と係数、変更と観測は固定する。候補の試験環と入力は一回選び、以後は選び直さない。例として $x,y$ の差分を調べる更新で、ガードが $x^i\ne0$、通過後に $y^j$ を読む場合を考える。この語による違反の条件は両方の非零であって、積の非零は要らない。
+
+### 28.1　一方向での同時判定
+
+[紙上証明済み・査読通過] **命題 31。** 変数環を $P=k[X]$ または $\mathbb Z[X]$、零とする式のイデアルを $I$、非零を要求する式を $f_1,\ldots,f_q$、単元を要求する式の積を $u$、非単元を要求する式のイデアルを $H$ とする。整数上では $p$ も $H$ に加える。$u$ または $f_i$ が零多項式なら失敗として除く。非零式がなければ 1 を加える。次を分数体の中で作る。
+
+$$
+ S=P[1/u, I/f_1,\ldots,I/f_q],\qquad
+ K=HS+\sum_i (I/f_i)S.                                             \tag{39}
+$$
+
+$\delta_1<\infty$ と $1\notin K$ は同値である。これは整閉包判定の応用である。$F=\prod_i f_i,\ J=FH+\sum_i(F/f_i)I$ とすれば、$P[1/u]$ 上で $1\in K\iff F\in\overline J$。実際 $S=P[1/u,J/F]$、$K$ は $J/F$ で生成され、分母を払えば整従属式になる。ここで積を取るのは分母をまとめる変数環の中だけで、元の試験環では積が消えてよい。
+
+**証明。** 幅 1 以下なら §16 と同じく離散付値環の商である。体上では $k[[t]]$ を使う。変数値をそこに持ち上げる。各分母の値の位数は $I$ より小さく、従って各比は極大イデアルに入る。$S$ の式は $u,f_i$ だけを逆にした環での恒等式なので、この代入は $S$ 上で整合する。
+
+逆に $K$ を含む極大イデアルを選ぶ。$S$ は整域で、そこで中心を持つ離散付値環がある。例えばその点のイデアルの正規化ブローアップで上の素因子を取る。中心での次元が 0 なら $S$ 自身が体で、体での評価で足りる。どの $f_i$ も分数体で非零なので、全ての位数の最大値まで切れば $I$ は零で全ての $f_i$ が残る。整数上の剰余標数は $p$。体上で剰余体が拡大されたときは、付値環を完備化し、$k$ を含む係数体を取る。ここで剰余体は完全体 $k$ 上有限生成で分離超越基底を持ち、それを持ち上げてから有限分離拡大を Hensel の補題で持ち上げればよい。有限次数の係数条件に戻せば $k$ にも解がある。□
+
+有効な体または整数上で、共通分母 $u\prod_i f_i$ を逆にした変数を一つ足し、グラフを取ってから不要な変数を消去すると $S$ の有限表示を得る。分母を掛けただけの等式では余分な成分が残り得る。これで全次数を通じた否定も判定できる。
+
+[反証済み no-go] **[事前判別](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/issues/8595#issuecomment-8188488292)。** 両変数を非単元とし、$x^a y^b=0,\ x^i\ne0,\ y^j\ne0$。一方向では正の整数 $u_1,v_1$ で
+
+$$
+                 \max(iu_1,jv_1)<au_1+bv_1
+$$
+
+が必要十分。左辺の最小が次数である。$a=b=1,\ i=j=2$ では個別には双方二次で見えるが同時には不可能。二方向で $(xy,(x,y)^3)$ を法にすれば同時に見える。$(a,b,i,j)=(2,1,3,2)$ なら $u_1<v_1<2u_1$ を要し、$(2,3)$ で六次となる。二方向なら三次で足りる。いずれも二つの値の積は必ず零。式の次数上限 2 から 10 と 12 でこの族の全指数を調べた。
+
+[紙上証明済み・査読通過] **体上の下界。** 原点で $x_{i+1}=x_i^d\ (1\le i<n),\ x_n^d\ne0$ とすれば、全ての $e\ge1$ で $\delta_e=d^n$。$x_1$ が非単元だから必要で、$x_1=t$ で達する。整数上でさらに $x_1=2^d$、剰余標数 2 とすれば $d^{n+1}$ となる。幅を一つ増やすごとに指数が一つ減る説は破れる。
+
+別に、原点で $x^d=y^{d-1},\ y^d\ne0$ とする。幅 1 なら $(v(x),v(y))=(d-1,d)$ で最小、$\delta_1=d^2$。幅 2 なら $y^{d-1}$ を $x^d$ に替えられる限り替え、$\delta_2=d+\lfloor d/(d-1)\rfloor$ となる。実際、$y$ の指数が $d-1$ 未満の単項式が基底で、置換で次数は上がるので、この最終形より高い次数の単項式の和に書き替えることはできない。
+
+<a name="g146-ramify"></a>
+
+## 29　整数の高さと、素数が何次に現れるか
+
+[反証済み no-go] **一変数の最小例。** 整数係数の絶対値を $2^d$ 以下にしても、$d^{n+1}$ の上界は $n=1,d=2$ で破れる。剰余標数 2、$X=4,\ 2X^2\ne0$ のとき、$32$ を残すには五次が必要で、$\mathbb Z/64$ で達する。変数なしなら非零を要求する定数の $p$ 進位数は $d$ 以下。条件が両立するならその最大値まで残せばよい。$d\ge2$ の範囲で変数数と次数、さらに予測値からの超過 1 が最小である。
+
+独立に二つの反証試行で、$2-X-2X^2=0,\ 2+X+X^2\ne0$ も得た。$X(1+2X)=2$ だから $X$ は 2 の単元倍、第二式は $4X^3(1+X)$ となり同じ五次。$X=58\bmod64$ で達する。$4-3X-2X^2=0,\ 4+X+3X^2\ne0$ では $X$ は 4 の単元倍、第二式は $4X^3(2+X)$ となり九次。$X=588\bmod1024$ で達する。
+
+[紙上証明済み・査読通過] **[追加の判別](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/issues/8595#issuecomment-8188517097)。** $0<a<d,\ b\ge1,\ X^d=p^a,\ p^b X^d\ne0$ では
+
+$$
+ \delta_1=\frac{d(a+b)}{\gcd(d,a)},\qquad
+ \delta_e=a+b+(d-a)\left\lfloor\frac{a+b}a\right\rfloor\quad(e\ge2).   \tag{40}
+$$
+
+一方向では $d\,v(X)=a\,v(p)$ なので $v(p)\ge d/\gcd(d,a)$。この整数を $u$ として $t^u=p,\ X=t^{au/d}$ を使い、$t$ を必要な次数で切れば等号。二方向以上では $\mathbb Z[X]/(X^d-p^a)$ の $(p,X)$ での局所環を考える。$p^{a+b}$ で $p^a$ を $X^d$ に替え続ければ右辺の次数となる。それ以上にならないことは、$X$ の指数 $<d$ の自由基底に戻したときの定数成分で分かる。次数が右辺を超えた単項式で定数成分に移るものは全て $p^{a+b+1}$ の倍数。従って極大イデアルの次の冪で切ればよい。
+
+$p=2,a=d-1,b=d$ では、$d=2,3,4,5,7$ の順に一方向で $6,15,28,45,91$、二方向で $6,7,9,11,15$。$d=3$ から $d+d^2$ も破れる。別に $p=3,5$ と $X^d=p^aY,\ Y^d=p^b,\ p^c X^d\ne0$ でも一方向の付値と自由基底を照合した。
+
+### 29.1　一方向に必要な次数の鋭い係数
+
+[紙上証明済み・査読通過] **定理 32。** 各単項式を $p^c X^\alpha,\ 0\le c\le b,\ |\alpha|\le d$ とする。$b\ge1$。このような単項式の零・非零・単元・非単元条件、単項式同士の等式を任意個許す。入力は整数上、剰余標数は $p$。すると
+
+$$
+ \delta_1<\infty\quad\Longrightarrow\quad \delta_1\le(n+1)b d^n.     \tag{41}
+$$
+
+体の場合は係数 1 の単項式で同様に $\delta_1\le d^n$。体上は §28.1 で等号、整数上は固定 $n$、$b=d$ で右辺との比を 1 に近づけられる。
+
+**上から。** 一方向の解を一つ取り、そこで単元の変数には重み零を付ける。非単元 $k$ 変数と $p$ の重みは 1 以上とする。各単項式の重みは指数の線形結合である。生き残る単項式には重み $\le r$、消えるものには $\ge r+1$ を課す。1 も残す。等式の両辺はどちらも消えるか、生きて重みが等しいかである。元の試験での位数（零には $r+1$）で解がある。逆に整数解があれば $p=t^{w_p}$ とし、各変数を $t$ の対応する冪で実現して $t^{r+1}=0$ で切れる。実際、$t^{w_p}-p$ は Eisenstein 多項式である。体上では $p$ の重みは不要。
+
+非負象限内の空でない多面体だから頂点がある。そこで独立な制約を変数の個数だけ選び、行列式の絶対値を全ての未知数に掛ける。整数解となり、少なくとも 1 を要求した差は保たれる。Cramer の公式で、この解の $r$ は、活性制約の $r$ 列を右辺に取り替えた行列式の絶対値である。
+
+最後の列の符号を必要に応じて取り、変数の $k$ 列を $d$ で割る。$p$ の列を除く各行は、零ベクトルと標準基底ベクトルの間の差の凸結合である。実際、非零・零・等式ではそれぞれ
+$(\alpha/d,0),(\alpha/d,-1),((\alpha-\beta)/d,0)$。正の重みを課す行は $(e_i/d,-1)$ または $(0,-1)$。従って正方小行列式の絶対値は 1 以下。多重線形性で有向グラフの接続行列に帰着するためである。これで体上は終わり。
+
+残した $p$ 列で展開する。最後の列に $-1$ がある行数を $s$ とする。$s=0$ は行列式零、$s=1$ ならその行の $p$ 余因子は零。残りの $p$ 成分の絶対値は $b$ 以下なので $(k+1)b$ で足りる。$s\ge2$ ならその $s$ 行の $p$ 成分は $[0,b]$ にある。最後の列の $b/2$ 倍を $p$ 列に足して展開すれば $(k+2-s/2)b\le(k+1)b$。変数の列の $d^k$ を戻すと (41) を得る。
+
+[紙上証明済み・査読通過] **下から。** 独立反証で得た別の族を使う。$p=2,\ n\ge1,\ X_0=1$ として
+
+$$
+  X_1^d=2^{d-1},\qquad X_i^d=2^d X_{i-1}^{d-1} X_{i-2}\ (2\le i\le n),
+  \qquad 2^d X_n^d\ne0.
+$$
+
+$q_0=0,\ q_1=(d-1)/d,\ d q_i=d+(d-1)q_{i-1}+q_{i-2}$ とする。
+一方向の試験で $u=v(2)$ なら、どの $X_i^d$ も非零で $v(X_i)=u q_i$ である。実際 $2^d\ne0$ で初項は成立。増分 $q_i-q_{i-1}$ は 0 より大きく 1 以下である。初めて $d q_i u>r$ となると、そこで $v(X_i)>r/d,\ v(X_{i-1})>r/d-u$（零は $r+1$ と数える）。次の右辺も次数が $r$ を超えるので、以後同様に $X_n^d=0$ となり矛盾。
+
+$d^i q_i$ は $d$ を法として $(-1)^{i-1}(d-1)$ であるから $d^n\mid u$。逆に $u=d^n$ とし、上と同じ切断で達する。従って
+
+$$
+ \frac{\delta_1}{d^{n+1}}=1+q_n
+ =1+\frac{nd}{d+1}-\frac{1-(-1/d)^n}{(d+1)^2} .
+$$
+
+最後は増分の漸化式を解いた。$d$ 固定で比が非有界、$n$ 固定で $d\to\infty$ のとき $n+1$ に近づく。□
+
+**幅を自由にした場合。** 同じ族で $n\ge2$ なら
+$2d+d-1+\mathbf1_{n\ge3}+\lfloor2d/(d-1)\rfloor$ 次である。$X_i^d$ を $i\ge2$ について順に右辺に移し、最後に $2^{d-1}$ を $X_1^d$ に移すと通常次数は下がらない。検出する単項式の最終形の次数が表示式となる。最終形は $X_1$ 以外の変数の指数が $d$ 未満、2 の指数が $d-1$ 未満の単項式である。これを $X_1^d=2^{d-1}$ で自由基底に戻せば、$X_1$ の指数の剰余と係数の 2 進位数から復元できる。同じ自由基底で係数の位数を増すと最終形の次数は真に増す。従ってこの次数を $R$ とすれば、(40) と同じく対象は極大イデアルの $R$ 乗に入り、$R+1$ 乗には入らない。$d=2$ なら $n\ge3$ の全てで十次であり、一方向の指数的な増幅とは差が開く。
+
+<a name="g146-embedded"></a>
+
+## 30　一つの式が非常に深くに残る仕組み
+
+[反証済み no-go] **体上でも $d^n$ は一般の上界にならない。** 体上で、全変数は非単元とする。単項式の等式 $U=V$ 一つにつき、全ての単項式 $W$ について $UW$ と $VW$ を無向辺で結ぶ。非零を要求する単項式 $M$ の連結成分が有限なら、幅を自由にした最小次数は成分内の最大総次数 $R$ に等しい。実際、全てが $M$ と同じ値なので少なくとも $R$ が必要。一方、単項式基底上でこの成分の指示関数を取ると、関係式の全ての倍と $R+1$ 次以上を消す。従ってそれらで割った局所環で $M$ が残る。追加で零にしてよい単項式は、この成分のどの元も割り切らないものに限る。
+
+### 30.1　五変数で既に次数の積を越す
+
+[反証済み no-go] 独立反証の例。$d=h+q,\ m=d-1,\ h\ge1,\ q\ge2$ とし、$x,y,z,a,b$ に次の等式と $x^m\ne0$ を課す。
+
+$$
+ \begin{aligned}
+ x^h y&=x^h z a^{q-1},\\
+ y^j z^{q-j}&=y^{j-1}z^{q-j+1}b^h &&(1\le j\le q),\\
+ x^i z^{m-i}&=x^{i-1} y^{m-i+1} &&(1\le i\le m),\\
+ z^m a&=x^{h-1}y^q .
+ \end{aligned}
+$$
+
+$x,y,z$ の指数和は $m$ のまま。$x$ 指数 $i$ を $m$ から 0 へ順に取り、各行で $y$ の指数を $m-i$ から 0 へ減らす。$i\ge h$ の行でだけ第一式、それ以外の行でだけ第二の組が水平方向に使える。第三の組は行末と次の行頭をつなぐ。従って $V=x^{h-1}y^q$ として
+
+$$
+ x^m=V a^A,\quad V=z^m b^B,\quad V=z^m a,\qquad
+ A=\binom q2(q-1),\quad B=\left(\binom{m+1}2-\binom q2\right)h.
+$$
+
+因子を消去せず、$z^m a$ を $z^m b^B$ に繰り返し替えて $x^m=z^m b^{(A+1)B}$ を得る。これが最大である。$a,b$ の指数を $u,v$ とすれば、$Bu+v$ は行とその中の位置で決まる。最初を零、横に進むたび $B(q-1)$ または $h$ を足し、行移動では不変とすれば、最後の式による移動でもちょうど $B$ だけ変わって整合する。従って $R=m+(A+1)B$。
+
+この族で $R>d^5$ が初めて起きるのは $d=76$。$(h,q)=(28,48)$ なら $2\,556\,267\,747>2\,535\,525\,376$。125 本の関係を 2,926 個の位置で照合した。$x^d=y^d=z^d=0$ を追加しても成分は保たれる。その場合ただ一つの極小素イデアルは $(x,y,z)$ だが、$(a-b^B)x^m=0$ なので $x^m$ はその素イデアルで局所化すると消える。埋め込まれた成分にだけ残る差である。五変数が全ての例の中で最小とは主張しない。
+
+### 30.2　二次式だけで深さは二重指数になる
+
+[紙上証明済み・査読通過] **定理 33。** 任意標数で、$L\ge1$ とする。$20L+2$ 変数、係数 $0,\pm1$、二次以下の関係で、一つの座標を残すのに少なくとも $1+2^{2^L}$ 次を要する入力があり、幅 $10L+3$ 以下で実現できる。任意の変数を一つずつ代入して進む消去の上界は、途中で同じ変数を何度も使うと破れる。
+
+**構成。** Mayr–Meyer 型の可換半群での置換を使う。用いるのは二項式の辺だけで、全ての式と成分が有限であることの証明を記す。$D_i=2^{2^i}$。各 $0\le i\le L$ に二変数 $s_i,f_i$、$0\le i<L$ に各四変数 $c_{ij},x_{ij}\ (1\le j\le4)$、最後に $w$ を置く。$s_L\ne0$ とする。$S_j=s_i c_{ij},\ F_j=f_i c_{ij}$ はその段での略記である。
+
+* $i=0$ で $S_j=F_j x_{0j}^2$。
+* 各 $i<L$ で
+  $s_{i+1}=S_1,\ f_{i+1}=S_4,\ F_1=S_2,\ F_4=S_3,\ S_2=S_3,\ F_2 x_{i1}=F_3 x_{i4}$。
+* $i+1<L$ なら各 $j$ に $F_2 c_{i+1,j} x_{i2}=F_2 c_{i+1,j} x_{i3} x_{i+1,j}$。$i+1=L$ なら $F_2 x_{i2}=F_2 x_{i3} w$。
+
+**帰納法。** 第 $i$ 段までの置換により $S_j$ から $F_j x_{ij}^{D_i}$ に進めることを使って、一つ上で同じ主張を示す。上の段が要求する変数を $T$（上の $c_{i+1,j}$ に対応する $x_{i+1,j}$、最上段では $w$）とする。$x_{i1},\ldots,x_{i4},T$ の指数を $a,b,c,h,t$ とする。$s_{i+1}$ で $t=K$、または $f_{i+1}$ で $t=K+D_i^2$ から始め、下の作業変数は初め零とする。後者では $K<0$ も許す。$D=D_i$ と書く。
+
+| 位置 | $a+h$ | $b+c$ | $t-K$ |
+|---|---|---|---|
+| $s_{i+1},S_1$ | 0 | 0 | 0 |
+| $F_1,S_2,S_3,F_4$ | $D$ | 0 | $Dh$ |
+| $F_2$ | $D$ | $D$ | $Dh+c$ |
+| $F_3$ | $D$ | $D$ | $Dh+c-D$ |
+| $S_4,f_{i+1}$ | 0 | 0 | $D^2$ |
+
+上の表で、下の段に入って戻った箇所は $S_j\leftrightarrow F_j x_{ij}^D$ または同じ側への復帰として読む。実際、全ての辺が持つ $s$ または $f$ の因子は全体で一個である。下の段にいる間、上の段の辺は使えず、どこへ戻るかは保存される $c_{ij}$ が決める。最下段では表を使う前の対応が直接の一辺である。表の各欄は全ての移動で保たれる。特に $F_2$ で $b$ を一つ $c$ に変えれば $t$ が 1 増え、$F_2$ から $F_3$ では $h$ が 1 増えて $t$ は不変。端に戻るたび作業変数の指数は零で、$t$ は指定された値に限られる。表の数値は全て有界で、途中で引き返す下位の移動も、有限個の入口・出口の各値から帰納法により有限個の状態しか持たない。
+
+$K\ge0$ で左端から始めると、まず $F_1$ で $a=D$ を得る。$S_2$ から $F_2$ へ移って $b=D$ を作り、全てを $c$ と $T$ に変え、$a$ の一つを $h$ に移して $F_3$ に入り、$c=D$ を使って $S_3$ に戻る。これを $D$ 回繰り返す。$F_4$ で $h=D$ を使い $S_4$ に戻る。よって一段上で $D^2$ 個の $T$ を作れる。最上段で
+
+$$
+                  s_L=f_L w^{D_L}
+$$
+
+が成立し、$s_L$ を含む成分で位置が $s_L$ のとき $w$ の指数は必ず零。特に $s_L w=0$ を追加しても $s_L$ を残せる。
+
+実際に成分内の最大総次数は
+$R_L=1+D_L+\sum_{i<L}(1+3D_i)$ である。上の表では右端の単項式の次数と比べて、$c_{ij}$ が一つ、四変数合計で高々 $2D$、$T$ が余分に高々 $D$ である。下位の移動の途中では、その移動の $F_j$ 側に対する同じ評価を足す。$S_j$ から入るなら対応する $F_j$ 側にも行け、$F_j$ から入るなら反対側が使えなくてもこの評価で足りる。逆に右端から $S_4,F_4,S_3,S_2,F_2$ と進み $b$ を全て $c$ にすると、この上乗せが実現する。その $F_2$ 側から再帰的に同じことができる。最下段は一辺である。
+
+もとの変数数は $10L+3$。二次化には、最下段の $F_j$ と $x_{0j}^2$ に各四個、全段で $F_2,F_3$ の積の表示に計 $2L$ 個、最上段以外で $F_2 c_{i+1,j}$ と $x_{i3}x_{i+1,j}$ の組に $8(L-1)$ 個、最後に $x_{L-1,3}w$ に一個を使う。既に置いた最下段の $F_2,F_3$ 二個を重ねて数えない。計 $10L-1$ 個の変数を足して $20L+2$。新変数は積で定義したので元の局所環とその極大イデアルは変わらない。冒頭の成分の議論で証明を終える。□
+
+最小次数は $L=1,2,3$ で $12,37,326$。有限成分を全探索し、$L=1,2$ では二次化後の全探索とも一致した。$L=8$ で二次化後の $2^n$ も超える。大きな例は辺の生成と数の計算であって全探索ではない。
+
+**既知結果との距離。** Mayr–Meyer, *The complexity of the word problems for commutative semigroups and polynomial ideals* (1982) の大きな指数を生む仕組みと近い。ここでは表により、原点の局所環で一つの指定元が消えずに残る最小の切断次数を測った。イデアル所属表示の係数次数が大きいことだけから、この結論は出ない。次節ではさらに、一方向に精度をいくら回してもいくつの成分を同時に持つ必要があるかを測る。
+
+<a name="g146-p029"></a>
+
+### 30.3　n1038 P029 の有限局所環の位数
+
+[反証済み no-go] **系。** [n1038 §§2.4,22.1 の P029](../../docs/note/n1038_irreversible_translation_and_multiary_partial_quotients.md) で、係数変更で増えた入力を検出する有限局所環の位数を、表示ビット長 $b$ に対して $2^{2^{\operatorname{poly}(b)}}$ 以内に取ることは、二次以下の連立式でもできない。
+
+$R=\mathbb F_2$ とし、定理 33 の二次化した全ての等式と $s_L w=0$ を使う。非単元や非零を要求する条件はいっさい加えない。入力一変数を $s_L$、残りを存在変数とする一つの連立式で $D(B)$ を指定する。環ごとに元で評価する。$s_L=f_L w^{D_L}$ は等式の連鎖だけで従うから任意の可換 $R$ 代数で成立する。体では $w$ が零ならこの式で、非零なら $s_L w=0$ で $s_L=0$。全て零とする解があるので $D(R)=0$ は有限生成部分加群であり、生成列は空でよい。比較する像は常に零である。
+
+新しい非零入力が有限局所環 $B$ に現れたとする。$s_L w=0$ だから $w$ は非単元、しかも $w^{D_L}\ne0$。従って $B\supset(w)\supset\cdots\supset(w^{D_L})\supset0$ は全て真の包含で、$|B|\ge 2^{D_L+1}$。実はこの位数下界には局所性も要らない。$1,w,\ldots,w^{D_L}$ の $\mathbb F_2$ 上の非自明な一次関係で最小指数を $j$ とし、$f_L w^{D_L-j}$ を掛けると $s_L w=0$ より $s_L=0$ となり矛盾する。逆に定理 33 の成分を使った商は $\mathbb F_2$ 上でも有限局所環で $s_L\ne0$ を満たす。よって有限反例は実在する。
+
+各式の項数は定数、式の数と変数数は $O(L)$、添字一つは $O(\log(L+1))$ ビット。疎な表示で $b=O(L\log(L+1))$、二次以下の係数を全て並べても $L$ の多項式である。$\log_2\log_2 |B|\ge 2^L$ は $b$ の任意の多項式をやがて越す。これは同ノートの第一の試験に対する反証であり、全代数で元の入力を保てるかという第二の試験とは独立である。
+
+<a name="g146-section"></a>
+
+## 31　精度を一方向に残した後の大きさ
+
+[紙上証明済み・査読通過] **[別の測り方](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/issues/8595#issuecomment-8188685841)。** 一方向には何次まででも伸ばしてよいとする。局所 Artin 試験 $T$ の極大イデアルを $\mathfrak m$ とする。
+
+$$
+ \rho(T)=
+ \begin{cases}
+ \ell(T/pT) & \text{整数上で剰余標数が }p,\\
+ \min_{z\in\mathfrak m}\ell(T/zT) & \text{体上}.
+ \end{cases}                                                       \tag{42}
+$$
+
+$\ell$ は加群の長さ。体上の量は Artin 局所環の Rees 数である。一つの $z$ を選ぶと、$t$ が $z$ として作用する $k[[t]]$ 加群の最小生成元数が $\ell(T/zT)$。整数上でも剰余体が有限体なら、不分岐の係数環からの作用を用いて同じ説明ができる。桁数の異なる成分を許す。桁ごとの保持量を数えたもので、各成分の桁数、乗法表、更新自体の費用は別に掛かる。
+
+(42) の最小値も、§28 の全条件と幅上限を保って取る。$X_i^{d_i}=p,\ p\ne0,\ d_i\ge2$ とすると、幅 1 では最小値が
+$u=\operatorname{lcm}(d_i)$。実際 $p$ の位数は全ての $d_i$ で割れ、$t^u=p,\ X_i=t^{u/d_i}$ を $t^{u+1}$ で切ればよい。幅を自由にすると、$p^2=pX_i=X_iX_j=0$（$i\ne j$）をさらに課しても実現できる。加法群を 1 に対する $\mathbb Z/p^2$ と $X_i,\ldots,X_i^{d_i-1}$ に対する $\mathbb F_p$ の直和にとり、同じ変数内で指数が $d_i$ になると $p$ に着き、それを越すと消える積を入れればよい。この長さは $2+\sum_i(d_i-1)$ である。
+
+| $(d_i)$ | 幅 1 での最小 $\rho$ | 幅を自由にした構成の全長 |
+|---|---|---|
+| $(2,3)$ | 6 | 5 |
+| $(3,4)$ | 12 | 7 |
+| $(5,7)$ | 35 | 12 |
+| $(2,3,5)$ | 30 | 9 |
+| $(2,4,8)$ | 8 | 13 |
+
+[反証済み no-go] 従って最も短い無制限の実現と最大次数のどちらを取っても、幅を指定した場合の $\rho$ を抑えられない。整数上での $\rho\le d^n$ も、$p=0$ を式として課し、§28.1 の三角形の並びを使えば長さが少なくとも $d^n+1$ で破れる。さらに §30.2 を使えば次数 2 で既に二重指数となる。
+
+### 31.1　どの一方向を残しても二重指数の大きさが必要になる
+
+[紙上証明済み・査読通過] **定理 34。** 体上で $n=40L+4$ 変数、二次以下、係数 $0,\pm1$ で、少なくとも一つの実現を持ち、全ての実現で $\rho(T)\ge 1+2^{2^L}$ が必要となる入力がある。指定する非零は一つでよい。
+
+**証明。** まず $T$ に元の列 $u_i,v_i$ があり、$u_i v_j$ が $i\ne j$ で零、$i=j$ で非零なら、列の長さが $\rho(T)$ 以下となる。任意の $z\in\mathfrak m$ に対し、$u_i$ を $k[[t]]$ 上の生成元とする部分加群を取る。一次関係の係数に単元があれば、その添字の $v_i$ を掛けると矛盾する。よってこの部分加群の最小生成元数は列の長さである。離散付値環上で部分加群の最小生成元数は増えない。実際、自由加群からの全射で逆像を取ればその階数以下の自由加群となる。
+
+定理 33 を別々の変数で二組取り、最上段の変数だけを組ごとに $s_i,f_i,w_i\ (i=1,2)$ と書き直す。各組の $s_i w_i=0$ を課し、非零を $s_1s_2\ne0$ とする。実現はある。二つの有限局所 $k$ 代数のテンソル積は剰余体が $k$ なので局所であり、二つの非零の元の純テンソルは非零だからである。
+$D=D_L$ として、$0\le j\le D$ で
+
+$$
+ u_j=f_1 f_2 w_1^j w_2^{D-j},\qquad v_j=w_1^{D-j} w_2^j
+$$
+
+を取る。積の対角は $s_1s_2$、非対角では一方の指数が $D$ を越すので零である。□
+
+[反証済み no-go] **[判別結果](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/issues/8595#issuecomment-8188765862)。** $L=9$ では 364 変数で $2^{512}+1>2^{363}$。一方向だけに長い積を引き受けさせる説明が破れた。この反証は特定の切断環を指名していない。大きな環への単射を経由しても同じ下界が残る。
+
+[紙上証明済み・査読通過] **独立の照合。** $U^a=V^b=0$、$a,b\ge2$ として、$U^{a-1}V^{b-1}\ne0$ を要求する。$m=\min(a,b)$ とすると、$U^j V^{m-1-j}$ と $U^{a-1-j}V^{b-m+j}$（$0\le j<m$）が同じ下界 $m$ を与える。二変数のそのままの商で、指数の大きい側の変数を $z$ にすれば等号である。同じ入力で $U^{a-1}\ne0$ と $V^{b-1}\ne0$ の二件だけを要求するなら、$U=t^b,\ V=t^a$ を $t^{ab}$ で切って $\rho=1$ を達成する。
+
+### 31.2　混合標数で幅一と幅二を分ける
+
+[反証済み no-go] 独立反証で、混合標数を強制しても次数の積の上限が破れた。非単元 $X$ に対し $p^h=0,\ p^{h-1}X^d\ne0$、$h\ge1$ なら $T/pT$ で $X^d$ が残る。従って $\rho\ge d+1$。$(\mathbb Z/p^h)[X]/(X^{d+1}-p)$ は局所で極大イデアルは $(X)$、モニックの自由基底により等号。特に $h=2,d=2,p=2$ で最小 $\rho=3>2$。変数なしなら同じ標数の $\mathbb Z/p^h$ でよく、幅 0 なら体なので、この反例は変数数・幅・許した次数で最小である。
+
+[紙上証明済み・査読通過] **差は 1 に限らない。** $1\le r<d,\ s=d-r$ とし、非単元 $Z$ に対し
+$$
+ p^{s+1}=0,\qquad X^{r+1}=pX^r Z^s,\qquad X^d\ne0
+$$
+を課す。$X^d=p^s X^r Z^{s^2}$ である。$J=p^s T$ は $T/pT$ の商であり、$X^{r+1}J=0$。$0\le i\le r$ の各 $X^iJ/X^{i+1}J$ に $Z^{s^2}$ を掛けても零にならない。そうでなければ $X^{r-i}$ をさらに掛けると矛盾。各商の長さは $Z$ の冪の列で $s^2+1$ 以上となる。
+
+$L=s^2+1$ とおくと、$X=Z^L$、
+$$
+       T=(\mathbb Z/p^{s+1})[Z]/(Z^{(r+1)L}-p Z^{rL+s})
+$$
+で $X^d=p^s Z^{(r+1)L-1}\ne0$。従って幅 2 では最小 $\rho=(r+1)(s^2+1)$ であり、$r\sim d/3$ では $d^2$ との比も非有界である。幅 1 では $X^d\ne0,\ p^{s+1}=0$ から $v(X)<v(p)$ だが、二番目の等式の両辺が非零なのでこれに反する。$d=3,r=1$ では 10、$d=4,r=1$ では 20 で、この族で初めて $d^2$ および $d^2+1$ を越す。
+
+<a name="g146-review9"></a>
+
+## 第 9 サイクルの判定
+
+[反証済み no-go] **中心説は二度破れた。** 局所試験で新しい入力や違反を検出するには、最初の非零までの深さ、同時に動かす方向、精度を一方向に残したときの成分数が別々に効く。
+
+| 検算前の対立 | 観測・反証・修正 |
+|---|---|
+| 個別に可能なら同時に可能、幅を増やすたび指数が減る、次数の積まで | $xy=0$ と三角形の並びで前二説を退けた。次数の積は体上の一方向の単項式で鋭いが、整数一変数で破れた |
+| 係数の高さを各段に加える、分岐指数も効く | $X^3=4,\ 8X^3\ne0$ で一方向 15 次、二方向 7 次。高さの足し算 12 を越した |
+| 幅制限なしの長さ、最大次数、次数の積で断面を抑える | 混合標数での根の最小公倍数と §31.2 で三説とも破れた |
+| 深さを一方向に収められる、積で読み分ける関係が断面に残る | 定理 34 と二つの長さの異なる鎖で後者を確認。どの一方向を選び直しても結果は変わらない |
+
+[紙上証明済み・査読通過] **残す結果。** 同時非零の一方向での判定、定理 32–34、n1038 P029 への反例。例えば $x^3=y^2,\ y^3\ne0$ を原点で試せば、最小次数 4 と最小断面 1 は個別に達するが、両方は同じ環で達しない。断面 1 なら極大イデアルは単項で九次が必要だからである。
+
+| 独立査読 | 中心説 | 部分結果 | 確認したこと |
+|---|---|---|---|
+| 厳密性 | Major finding | No major findings | 切断環での行列計算・双対係数から 12, 37 次と積の対の階数 5, 17 を再現。混合標数の断面 57 件を確認 |
+| 新規性・波及 | Major finding | No major findings | A の下界に有効。n1038 への系は B・C に加算しない |
+| 工学 | Major finding | No major findings | (42) は加群生成元数であり総記憶量や時間の下界ではない。次数との同時達成にも制約がある |
+
+| 条件 | 第 9 回 |
+|---|---|
+| 1 | 中心の二説とも反例を確定。独立試行は整数の単根、混合標数の分岐、有限な二項式置換、複数の非零条件 |
+| 2 | 単項式に限定すれば (41) は鋭い。その限定での認定はしない |
+| 3 | 最初の二説は命題自体を反証。一般の上限の証明の壁と混同しない |
+| 4 | (39) は整閉包、(42) の体上の測定は Rees 数。既知の定義自体を成果とせず、全方向で同時に成立する二重指数下界と分岐指数の係数を得た。文献全体での先取性は未確認 |
+| 5 | A と n1038 では直接の進展。G-146 の二設定に未達 |
+| 6 | 固定語での再現に必要な資源の下界。採否・復旧は未達 |
+| 7 | 部分のみ 3 件通過 |
+
+| G-146 §5 | 個別の照合 |
+|---|---|
+| 1 | 同じ実現と変更列で Atom の値に零・非零・単元・非単元を要求した。任意標数・素数冪を含むが、任意の幅での有効上限はまだない |
+| 2 A | 同時分離の最小次数と幅、検出費用の下界。高次障害の全層別は未決 |
+| 2 B | 短語の一致に代入できる。これだけでは語長の新しい上界にはならない |
+| 2 C | 同一試験で経路の全ガードと違反を判別。全経路への精錬停止は未決 |
+| 3① | 個々の分岐で検出し直すと同じ入力にない経路を作り得る。候補全体の一括保証は未達 |
+| 3② | 標数零で $(N,1)$ から $x\ne0$ のとき $x$ を 1 減らし、$x=0$ で $y$ を零にすると、幅と次数が零でも初違反に $N+1$ 手が必要。復旧 $y:=1$ の追加で最短違反を保ったまま常時退路が変わる |
+| 横断 | §13 の照合に加え、第 9 問に関わる分岐指数を (40)(41) で分離。第 8 問で許す復旧時の再選択は試験入力の再選択と別である |
+
+[開予想] **退けた説明と次の一問。** 深さと断面を各式の次数の積で抑える説明を退ける。次は幅を固定したまま断面だけを入力の変数数と次数の二重指数で抑えられるかを調べる。できれば、上限を置かずに伸ばした精度をどう判定し、無限個のガード付き変更列からの退路をどう扱うかが課題となる。
 
 <a name="g146-tests"></a>
 
@@ -9382,6 +9679,1211 @@ cycle p,r,q, initial length, steps, final rank 2 1 4 16 2 8
 cycle p,r,q, initial length, steps, final rank 3 2 3 45 6 18
 cycle p,r,q, initial length, steps, final rank 5 4 3 210 20 60
 cycle p,r,q, initial length, steps, final rank 7 6 2 378 42 84
+```
+
+</details>
+
+<details>
+<summary>検算 9　同時非零・分岐指数・有限成分と断面</summary>
+
+[紙上証明済み・査読通過] Python 3.11 以上、標準ライブラリのみ。各組は独立の入力と標準出力。
+
+**同時に残る二方向の比較**
+
+```python
+# Exact minima for two monomials subject to one zero monomial.
+from fractions import Fraction as Q
+from itertools import product
+from math import gcd
+
+def first(a,b,i,j):
+    # Necessary u=v(x),w=v(y) satisfy (i-a)/b < w/u < a/(j-b).
+    lo=max(Q(0),Q(i-a,b))
+    hi=Q(a,j-b) if j>b else None
+    if hi is not None and lo>=hi:
+        return None
+    pair=(lo.denominator+(hi.denominator if hi else 0),
+          lo.numerator+(hi.numerator if hi else 1))
+    best=max(i*pair[0],j*pair[1])
+    for u in range(1,best//i+1):
+        w=1+(lo*u).__floor__()
+        if (hi is None or w<hi*u) and max(i*u,j*w)<=best:
+            best,pair=max(i*u,j*w),(u,w)
+    return best,pair
+
+for d in (2,3,4,5,6,7,8,9,10,12):
+    bad=total=gap=0
+    witness=[]
+    for a,b,i,j in product(range(1,d+1),repeat=4):
+        if a+b>d: continue
+        total+=1
+        t=first(a,b,i,j)
+        # Second method: enumerate the finite list of primitive rays.
+        rays=[(max(i*u,j*w),u,w) for u in range(1,2*d+1)
+              for w in range(1,2*d+1) if max(i*u,j*w)<a*u+b*w]
+        assert (t is None)==(not rays)
+        if t is None:
+            bad+=1
+            continue
+        assert min(rays)[0]==t[0]<=d*d
+        if t[0]>max(i,j):
+            gap+=1
+        witness.append((t[0],(a,b,i,j),t[1]))
+    print("d, all, impossible, strict delay, max",d,total,bad,gap,max(witness))
+for A in ((1,1,2,2),(2,1,3,2)):
+    print(A,"individual",A[2:],"together width 1",first(*A),"width 2",max(A[2:]))
+
+# Origin is fixed. To see y^d on x^d=y^(d-1), use normal forms
+# 1,y,...,y^(d-2) over k[x]; u^d=v^(d-1) along an arc is also necessary.
+for d in (2,3,4,5,7,11):
+    w1=min(max(i*d,j*d) for i in range(1,2*d) for j in range(1,2*d)
+           if i*d==j*(d-1))
+    def reduce(i,j):
+        q,r=divmod(j,d-1)
+        return i+d*q,r
+    w2=sum(reduce(0,d))
+    assert w1==d*d and w2==d+d//(d-1)
+    print("curve d, width 1, width 2",d,w1,w2)
+for n,d in product((1,2,3,5),(2,3,5)):
+    A=1
+    for _ in range(n):
+        A*=d
+    print("triangular n,d; orders over field / mixed",n,d,A,d*A)
+```
+
+```text
+d, all, impossible, strict delay, max 2 4 1 0 (2, (1, 1, 2, 1), (1, 2))
+d, all, impossible, strict delay, max 3 27 6 4 (6, (2, 1, 3, 2), (2, 3))
+d, all, impossible, strict delay, max 4 96 22 10 (12, (3, 1, 4, 3), (3, 4))
+d, all, impossible, strict delay, max 5 250 56 34 (20, (4, 1, 5, 4), (4, 5))
+d, all, impossible, strict delay, max 6 540 125 58 (30, (5, 1, 6, 5), (5, 6))
+d, all, impossible, strict delay, max 7 1029 236 122 (42, (6, 1, 7, 6), (6, 7))
+d, all, impossible, strict delay, max 8 1792 416 194 (56, (7, 1, 8, 7), (7, 8))
+d, all, impossible, strict delay, max 9 2916 680 316 (72, (8, 1, 9, 8), (8, 9))
+d, all, impossible, strict delay, max 10 4500 1057 458 (90, (9, 1, 10, 9), (9, 10))
+d, all, impossible, strict delay, max 12 9504 2250 932 (132, (11, 1, 12, 11), (11, 12))
+(1, 1, 2, 2) individual (2, 2) together width 1 None width 2 2
+(2, 1, 3, 2) individual (3, 2) together width 1 (6, (2, 3)) width 2 3
+curve d, width 1, width 2 2 4 4
+curve d, width 1, width 2 3 9 4
+curve d, width 1, width 2 4 16 5
+curve d, width 1, width 2 5 25 6
+curve d, width 1, width 2 7 49 8
+curve d, width 1, width 2 11 121 12
+triangular n,d; orders over field / mixed 1 2 2 4
+triangular n,d; orders over field / mixed 1 3 3 9
+triangular n,d; orders over field / mixed 1 5 5 25
+triangular n,d; orders over field / mixed 2 2 4 8
+triangular n,d; orders over field / mixed 2 3 9 27
+triangular n,d; orders over field / mixed 2 5 25 125
+triangular n,d; orders over field / mixed 3 2 8 16
+triangular n,d; orders over field / mixed 3 3 27 81
+triangular n,d; orders over field / mixed 3 5 125 625
+triangular n,d; orders over field / mixed 5 2 32 64
+triangular n,d; orders over field / mixed 5 3 243 729
+triangular n,d; orders over field / mixed 5 5 3125 15625
+```
+
+**整数の小さい反例と平面の分類**
+
+```python
+from collections import Counter, deque
+from itertools import combinations_with_replacement, product
+from math import comb, gcd
+
+
+def evaluate(q, x):
+    a, b, c = q
+    return a*x*x + b*x + c
+
+
+def multiply_linear(q, u, v):
+    a, b, c = q
+    return u*a, u*b + v*a, u*c + v*b, v*c
+
+
+def arithmetic():
+    # identity: (u*x+v)*G - (a*x+b)*F = 2^r.  v odd and F forces x even.
+    cases = [
+        ((0, 1, -4), (2, 0, 0), (0, 1), (2, 8), 5),
+        ((0, 1, -4), (1, 4, 0), (0, 1), (1, 8), 5),
+        ((2, 1, -2), (1, 1, 2), (-2, 11), (-1, 5), 5),
+        ((2, 3, -4), (3, 1, 4), (14, 61), (21, 67), 9),
+    ]
+    for F, G, U, V, r in cases:
+        assert F[0] % 2 == F[2] % 2 == 0 and F[1] % 2 == U[1] % 2 == 1
+        assert max(map(abs, F + G)) <= 4
+        diff = tuple(a-b for a, b in zip(multiply_linear(G, *U), multiply_linear(F, *V)))
+        assert diff == (0, 0, 0, 1 << r), diff
+        hits = []
+        for depth in range(r+1):
+            m = 1 << (depth+1)
+            hits.extend((depth, x) for x in range(m)
+                        if evaluate(F, x) % m == 0 and evaluate(G, x) % m)
+        assert len(hits) == 1 and hits[0][0] == r
+        print('integer F,G descending', F, G, 'r,x', hits[0], 'bound 4')
+
+    # All simple lifts at x in F2.  A root mod 2 with odd derivative has a
+    # unique lift at each precision. Exclude zero modulo 2^14 from the histogram.
+    for H in range(1, 5):
+        polys = list(product(range(-H, H+1), repeat=3))
+        totals = Counter()
+        for F in polys:
+            if F[1] % 2 == 0:
+                continue
+            for a in range(2):
+                if evaluate(F, a) % 2:
+                    continue
+                x = a
+                for i in range(1, 14):
+                    x += ((evaluate(F, x) >> i) & 1) << i
+                assert evaluate(F, x) % (1 << 14) == 0
+                for G in polys:
+                    value = evaluate(G, x) % (1 << 14)
+                    order = (value & -value).bit_length() - 1 if value else 14
+                    totals[order] += 1
+        print('simple F2 roots, H', H, 'triples F,a,G', sum(totals.values()),
+              '5<=v<14', sorted((v, c) for v, c in totals.items() if 5 <= v < 14),
+              'v>=14 unresolved', totals[14])
+
+
+def width_one():
+    # Origin, two variables, every monomial of total degree <= d classified as
+    # zero or nonzero. A width-one local k-algebra is k[t]/(t^(r+1)).
+    # Nonunits have positive integer weights (0 elements may use r+1).
+    # For each feasible closed/open cone on weight ratios its two endpoints
+    # have numerator & denominator <=d. A mediant gives <=2d. Enumerating
+    # primitive weights through 2d thus covers every realizable classification.
+    # The maxima below are maxima of upper bounds, not used to prove optimality.
+    for d in range(2,13):
+        points = [(i,j) for i in range(d+1) for j in range(d+1-i)]
+        best = {}
+        for a in range(1,2*d+1):
+            for b in range(a,2*d+1):
+                if gcd(a,b)!=1:
+                    continue
+                strata = {}
+                for i,(x,y) in enumerate(points):
+                    w = a*x+b*y
+                    strata[w] = strata.get(w,0) | (1<<i)
+                mask = 0
+                for w,part in sorted(strata.items()):
+                    mask |= part
+                    best[mask] = min(w, best.get(mask,w))
+        bound = max(best.values())
+        assert bound <= d*d
+        print('width1 plane monomials d,#masks(a<=b),max found r', (d,len(best),bound))
+
+
+arithmetic()
+width_one()
+```
+
+```text
+integer F,G descending (0, 1, -4) (2, 0, 0) r,x (5, 4) bound 4
+integer F,G descending (0, 1, -4) (1, 4, 0) r,x (5, 4) bound 4
+integer F,G descending (2, 1, -2) (1, 1, 2) r,x (5, 58) bound 4
+integer F,G descending (2, 3, -4) (3, 1, 4) r,x (9, 588) bound 4
+simple F2 roots, H 1 triples F,a,G 378 5<=v<14 [] v>=14 unresolved 110
+simple F2 roots, H 2 triples F,a,G 6750 5<=v<14 [(5, 16)] v>=14 unresolved 670
+simple F2 roots, H 3 triples F,a,G 61740 5<=v<14 [(5, 448), (6, 160), (7, 16)] v>=14 unresolved 3412
+simple F2 roots, H 4 triples F,a,G 247860 5<=v<14 [(5, 3064), (6, 1344), (7, 488), (8, 208), (9, 16)] v>=14 unresolved 7644
+width1 plane monomials d,#masks(a<=b),max found r (2, 7, 3)
+width1 plane monomials d,#masks(a<=b),max found r (3, 15, 6)
+width1 plane monomials d,#masks(a<=b),max found r (4, 29, 12)
+width1 plane monomials d,#masks(a<=b),max found r (5, 53, 20)
+width1 plane monomials d,#masks(a<=b),max found r (6, 89, 30)
+width1 plane monomials d,#masks(a<=b),max found r (7, 143, 42)
+width1 plane monomials d,#masks(a<=b),max found r (8, 219, 56)
+width1 plane monomials d,#masks(a<=b),max found r (9, 323, 72)
+width1 plane monomials d,#masks(a<=b),max found r (10, 459, 90)
+width1 plane monomials d,#masks(a<=b),max found r (11, 637, 110)
+width1 plane monomials d,#masks(a<=b),max found r (12, 861, 132)
+```
+
+**分岐指数と通常次数**
+
+```python
+# Base point at p, x^d=p^a. Look at f=p^b x^d; compare widths one and two.
+from math import gcd
+from itertools import product
+
+def normal(powers,relations):
+    # A basis monomial (P,X,Y) modulo X^d=p^a Y and Y^d=p^b.
+    u,v,w=powers
+    d,a,b=relations
+    q,v=divmod(v,d)
+    u+=a*q
+    w+=q
+    q,w=divmod(w,d)
+    u+=b*q
+    return u,v,w
+
+def inspect(p,d,a,b):
+    # Powers of X modulo X^d=p^a give a free Z_p basis. Test powers of (p,X).
+    h=a+b
+    def val(i,j):
+        q,r=divmod(j,d)
+        return (i+a*q,r)
+    matches=[(i,j) for i in range(h+1) for j in range(d*(h+1)) if val(i,j)==(h,0)]
+    ordinary=max(i+j for i,j in matches)
+    assert ordinary==h+(d-a)*(h//a)
+    arc=min(k*h for k in range(1,d+1) if k*a%d==0)
+    assert arc==h*d//gcd(a,d)
+    assert p**max(a,b)<=2**d
+    return arc,ordinary
+
+print("X=4, test 2X^2: first ring Z/2^k with value nonzero")
+print(next(k for k in range(1,10) if (2*4**2)%2**k))
+for p in (2,3,5):
+    for d in (2,3,4,5,7):
+        b=max(i for i in range(1+d) if p**i<=2**d)
+        if not b: continue
+        a=min(d-1,b)
+        v,w=inspect(p,d,a,b)
+        print("p,d,a,b; arc, all; d^2+d",p,d,a,b,v,w,d*d+d)
+        if p==2:
+            assert v==d*(2*d-1)
+            assert (v>d*d+d)==(d>=3)
+
+# Two successive equations. Check all ordinary degrees of monomials
+# giving the same normal form as p^c X^d = p^(c+a)Y, for b>=1.
+for p,d,a,b,c in [(2,3,1,2,3),(3,4,2,1,2),(5,5,2,1,2)]:
+    assert p**max(a,b,c)<=2**d
+    h=a+c
+    wanted=(h,0,1)
+    matches=[(i,j,k) for i,j,k in product(range(h+1),range(d*(h+2)),range(d*(h+2)))
+             if normal((i,j,k),(d,a,b))==wanted]
+    full=max(sum(m) for m in matches)
+    # Along a single arc p,t^k; X,t^v; Y,t^w. If the hit occurs before
+    # Y^d=p^b becomes visible one may also choose both sides zero.
+    best=None
+    for u,v,w in product(range(1,d*d+1),repeat=3):
+        r=c*u+d*v
+        if d*v!=a*u+w: continue
+        if d*w!=b*u and min(d*w,b*u)<=r: continue
+        best=min(best or r,r)
+    step=d*d//gcd(d*d,a*d+b)
+    assert b<=h and best==step*h+b*step//d
+    print("X^d=p^a Y, Y^d=p^b; p,d,a,b,c; arc, all",p,d,a,b,c,best,full)
+```
+
+```text
+X=4, test 2X^2: first ring Z/2^k with value nonzero
+6
+p,d,a,b; arc, all; d^2+d 2 2 1 2 6 6 6
+p,d,a,b; arc, all; d^2+d 2 3 2 3 15 7 12
+p,d,a,b; arc, all; d^2+d 2 4 3 4 28 9 20
+p,d,a,b; arc, all; d^2+d 2 5 4 5 45 11 30
+p,d,a,b; arc, all; d^2+d 2 7 6 7 91 15 56
+p,d,a,b; arc, all; d^2+d 3 2 1 1 4 4 6
+p,d,a,b; arc, all; d^2+d 3 3 1 1 6 6 12
+p,d,a,b; arc, all; d^2+d 3 4 2 2 8 8 20
+p,d,a,b; arc, all; d^2+d 3 5 3 3 30 10 30
+p,d,a,b; arc, all; d^2+d 3 7 4 4 56 14 56
+p,d,a,b; arc, all; d^2+d 5 3 1 1 6 6 12
+p,d,a,b; arc, all; d^2+d 5 4 1 1 8 8 20
+p,d,a,b; arc, all; d^2+d 5 5 2 2 20 10 30
+p,d,a,b; arc, all; d^2+d 5 7 3 3 42 14 56
+X^d=p^a Y, Y^d=p^b; p,d,a,b,c; arc, all 2 3 1 2 3 42 8
+X^d=p^a Y, Y^d=p^b; p,d,a,b,c; arc, all 3 4 2 1 2 68 17
+X^d=p^a Y, Y^d=p^b; p,d,a,b,c; arc, all 5 5 2 1 2 105 21
+```
+
+**独立反証での鎖の次数と行列式**
+
+```python
+from fractions import Fraction as F
+from itertools import combinations, product
+from math import gcd
+
+
+def values(n, d, a, b):
+    x, y = F(0), F(a, d)
+    for i in range(2, n + 1):
+        x, y = y, (b + (d - 1) * y + x) / d
+        assert y.denominator == d**i and 0 < y - x <= F(b, d)
+    if (a, b) == (d - 1, d):
+        assert y == F(n*d, d+1) - (1-F(-1, d)**n) / (d+1)**2
+    h, ell = (a+b, 0) if n == 1 else (2*b, d-1+int(n >= 3))
+    return int(d**n * (b + d*y)), h + ell + (d-a)*(h//a)
+
+
+def chain_search(n, d, a, b, cap):
+    # 全ての次数 r<=cap、p 次数 u、各 X_i の次数 (零を含む) を検査。
+    # 等式の両辺が零になる枝も含める。各段で最後の二つの次数だけを残す。
+    for r in range(1, cap+1):
+        for u in range(1, (r-d)//b+1):
+            stop = r+1
+            history = {(0, 0)}
+            for i in range(1, n+1):
+                nxt = set()
+                for w, v in history:
+                    rhs = min(stop, a*u if i == 1 else b*u+(d-1)*v+w)
+                    if rhs == stop:
+                        choices = range(r//d+1, stop+1)
+                    elif rhs % d == 0:
+                        choices = [rhs//d]
+                    else:
+                        choices = []
+                    if i == n:
+                        if any(b*u+d*z <= r for z in choices):
+                            return r, u
+                    elif i == n-1:
+                        # X_{i+1}^d は必ず非零なのでこの必要条件で枝刈り。
+                        nxt.update((v, z) for z in choices if 2*b*u+(d-1)*z+v <= r)
+                    else:
+                        nxt.update((v, z) for z in choices)
+                history = nxt
+                if not history:
+                    break
+    return None
+
+
+def basis(m, d, a, b):
+    # p,X_1,...,X_n の指数から Z 自由基底を直接計算。p^a は置換しない。
+    v = list(m)
+    for i in range(len(m)-1, 0, -1):
+        k, v[i] = divmod(v[i], d)
+        v[0] += (a if i == 1 else b)*k
+        if i >= 2:
+            v[i-1] += (d-1)*k
+        if i >= 3:
+            v[i-2] += k
+    return v
+
+
+def compositions(k, z):
+    if k == 1:
+        yield (z,)
+    else:
+        for i in range(z+1):
+            for rest in compositions(k-1, z-i):
+                yield (i, *rest)
+
+
+def free_check(n, d, a, b, r):
+    # m^r, m^(r+1) を各生成単項式 × 全自由基底で展開し、G の座標を比較。
+    g = basis([b]+[0]*(n-1)+[d], d, a, b)
+    count = 0
+    for s in (r, r+1):
+        order = None
+        for m in compositions(n+1, s):
+            for v in product(range(d), repeat=n):
+                c = basis([i+j for i, j in zip(m, (0, *v))], d, a, b)
+                count += 1
+                if c[1:] == g[1:] and (order is None or c[0] < order):
+                    order = c[0]
+        assert (order is not None and order <= g[0]) == (s == r)
+    return count
+
+
+def quadratics():
+    # 1 変数。全 2 次以下、係数高さ H、全ての F_p 単根。符号の一方だけ。
+    # 探索は mod p^16 で非零のものに限定し、剰余体の拡大や重根は含めない。
+    for p, h in ((2, 1), (2, 2), (2, 3), (2, 4), (3, 4), (5, 4)):
+        polys = [c for c in product(range(-h,h+1), repeat=3) if c > (0,0,0)]
+        maximum = -1
+        tested = zero = 0
+        for c, b, a in polys:
+            for z in range(p):
+                if (c+b*z+a*z*z) % p or (b+2*a*z) % p == 0:
+                    continue
+                x = z
+                for k in range(1, 16):
+                    x += p**k * ((-(c+b*x+a*x*x)//p**k * pow(b+2*a*x,-1,p)) % p)
+                assert (c+b*x+a*x*x) % p**16 == 0
+                for e, v, w in polys:
+                    tested += 1
+                    y = (e+v*x+w*x*x) % p**16
+                    if y == 0:
+                        zero += 1
+                        continue
+                    s = 0
+                    while y % p == 0:
+                        s += 1
+                        y //= p
+                    if s > maximum:
+                        maximum, best = s, ((c,b,a), z, (e,v,w))
+        print("quadratic p,H,tests,zero_mod_p^16,max_visible,example", p,h,tested,zero,maximum,best)
+        if p == 2:
+            assert maximum == 2*h+1 if h >= 2 else maximum == 1
+    # H=2,4 の極端例。f mod 2 = X なので全実現の中心は 0。
+    # H=2 では X(1+2X)=2, G=2+X+X^2=4X^3(1+X)。
+    # H=4 では X(3+2X)=4, G=4+X+3X^2=4X^3(2+X)。
+    # 従って G はそれぞれ 2^5, 2^9 と単元の積。
+    for h, m, x in ((2,5,58), (4,9,588)):
+        modulus = 2**(m+1)
+        assert (h-(h-1)*x-2*x*x) % modulus == 0
+        assert (h+x+(h-1)*x*x) % modulus == 2**m
+        print("all widths >=1, height,delta,witness mod 2^(delta+1)", h,m,x)
+
+
+def cyclic():
+    # 任意の幅上限 e>=1。K=2^d, X_1=K-K X_n^d, X_i=K X_{i-1}^d。
+    # G=(K-X_1) X_n^{d-1}=K X_n^{2d-1}。全 X_i は非単元で、
+    # X_n は 2^(d+...+d^n) と単元の積。最小次数は d+(2d-1)(d+...+d^n)。
+    # 等式の反復は 2 進収縮。必要な法で固定点を直接構成。
+    cases = 0
+    for n, d in product(range(1, 6), range(2, 7)):
+        k = 2**d
+        s = sum(d**i for i in range(1,n+1))
+        r = d + (2*d-1)*s
+        modulus = 2**(r+1)
+        def last(x):
+            for _ in range(1,n):
+                x = (k * pow(x, d, modulus)) % modulus
+            return x
+        x = 0
+        for _ in range(r+1):
+            y = (k - k*pow(last(x), d, modulus)) % modulus
+            if x == y:
+                break
+            x = y
+        assert (x-k+k*pow(last(x),d,modulus)) % modulus == 0
+        assert ((k-x)*pow(last(x),d-1,modulus)) % modulus == 2**r
+        cases += 1
+    print("implicit system verified n=1..5 d=2..6, cases", cases)
+
+
+def determinant(rows):
+    if len(rows) == 1:
+        return rows[0][0]
+    return sum((-1)**j * v * determinant([r[:j]+r[j+1:] for r in rows[1:]])
+               for j,v in enumerate(rows[0]) if v)
+
+
+def determinant_checks():
+    # 多面体の行列式の上界を実際の頂点に限らず検査。
+    # k=2 は凸包の端点だけ。下限制約はすべて残す。
+    for k,d,b in ((1,2,2),(1,3,2),(2,2,2),(2,5,3)):
+        if k == 1:
+            exponents = list(product(range(b+1), range(d+1)))
+        else:
+            exponents = [(i,x,y) for i in (0,b) for x,y in ((0,0),(d,0),(0,d))]
+        rows = {(int(i == 0), *(int(i == j+1) for j in range(k)), -1)
+                for i in range(k+1)}
+        for c in exponents:
+            rows.update([(*c,0), (*c,-1)])
+            for h in exponents:
+                if c > h:
+                    rows.add((*(x-y for x,y in zip(c,h)),0))
+        extreme = 0
+        count = 0
+        for mat in combinations(sorted(rows),k+2):
+            extreme = max(extreme, abs(determinant(mat)))
+            count += 1
+        assert extreme <= (k+1)*b*d**k
+        print("Cramer k,d,b,matrices,max,bound",k,d,b,count,extreme,(k+1)*b*d**k)
+
+
+def main():
+    quadratics()
+    cyclic()
+    determinant_checks()
+    cases = count = 0
+    print("p n d a b | delta1 delta_unrestricted d^(n+1)")
+    for p in (2,3,5):
+        for d in range(2,8):
+            b = max(j for j in range(d+1) if p**j <= 2**d)
+            if not b:
+                continue
+            a = max(j for j in range(1,b+1) if gcd(d,j)==1)
+            for n in (1,2,3,4,10):
+                r,t = values(n,d,a,b)
+                if d in (2,3,5) and (p==2 or n in (2,3)):
+                    print(p,n,d,a,b,"|",r,t,d**(n+1))
+                if r <= 125 and n <= 4:
+                    assert chain_search(n,d,a,b,r) == (r,d**n)
+                    count += free_check(n,d,a,b,t)
+                    cases += 1
+    print("exhaustive chain orders + free basis checks for delta1<=125,n<=4:", cases)
+    print("free basis products compared:", count)
+
+
+if __name__ == "__main__":
+    main()
+```
+
+```text
+quadratic p,H,tests,zero_mod_p^16,max_visible,example 2 1 91 24 1 ((0, 1, -1), 1, (0, 1, 1))
+quadratic p,H,tests,zero_mod_p^16,max_visible,example 2 2 1674 154 5 ((2, -1, -2), 0, (2, 1, 1))
+quadratic p,H,tests,zero_mod_p^16,max_visible,example 2 3 15390 808 7 ((2, -1, 3), 1, (3, -2, -1))
+quadratic p,H,tests,zero_mod_p^16,max_visible,example 2 4 61880 1826 9 ((4, -3, -2), 0, (4, 1, 3))
+quadratic p,H,tests,zero_mod_p^16,max_visible,example 3 4 88452 2910 6 ((3, -4, 4), 1, (4, 4, 1))
+quadratic p,H,tests,zero_mod_p^16,max_visible,example 5 4 94640 3580 4 ((3, -3, 4), 3, (4, 4, 1))
+all widths >=1, height,delta,witness mod 2^(delta+1) 2 5 58
+all widths >=1, height,delta,witness mod 2^(delta+1) 4 9 588
+implicit system verified n=1..5 d=2..6, cases 25
+Cramer k,d,b,matrices,max,bound 1 2 2 1540 8 8
+Cramer k,d,b,matrices,max,bound 1 3 2 4060 12 12
+Cramer k,d,b,matrices,max,bound 2 2 2 4845 24 24
+Cramer k,d,b,matrices,max,bound 2 5 3 4845 225 225
+p n d a b | delta1 delta_unrestricted d^(n+1)
+2 1 2 1 2 | 6 6 4
+2 2 2 1 2 | 18 9 8
+2 3 2 1 2 | 46 10 16
+2 4 2 1 2 | 114 10 32
+2 10 2 1 2 | 15474 10 2048
+2 1 3 2 3 | 15 7 9
+2 2 3 2 3 | 66 11 27
+2 3 3 2 3 | 258 12 81
+2 4 3 2 3 | 957 12 243
+2 10 3 2 3 | 1494678 12 177147
+2 1 5 4 5 | 45 11 25
+2 2 5 4 5 | 330 16 125
+2 3 5 4 5 | 2170 17 625
+2 4 5 4 5 | 13455 17 3125
+2 10 5 4 5 | 454372830 17 48828125
+3 2 2 1 1 | 10 5 8
+3 3 2 1 1 | 26 6 16
+3 2 3 1 1 | 24 8 27
+3 3 3 1 1 | 93 9 81
+3 2 5 3 3 | 210 14 125
+3 3 5 3 3 | 1365 15 625
+5 2 3 1 1 | 24 8 27
+5 3 3 1 1 | 93 9 81
+5 2 5 2 2 | 140 14 125
+5 3 5 2 2 | 910 15 625
+exhaustive chain orders + free basis checks for delta1<=125,n<=4: 30
+free basis products compared: 96608
+```
+
+**埋め込まれた成分と再帰的な置換**
+
+```python
+from collections import deque
+from math import comb
+from itertools import chain
+
+
+def row_data(p, q):
+    m = p + q - 1
+    A = comb(q, 2) * (q-1)
+    B = (comb(m+1, 2) - comb(q, 2))*p
+    return m, A, B, m+(A+1)*B
+
+
+def rows(p, q):
+    m, A, B, r = row_data(p, q)
+    edges = [((p, 1, 0, 0, 0), (p, 0, 1, q-1, 0))]
+    edges += [((0, j, q-j, 0, 0), (0, j-1, q-j+1, 0, p))
+              for j in range(1, q+1)]
+    edges += [((i, 0, m-i, 0, 0), (i-1, m-i+1, 0, 0, 0))
+              for i in range(1, m+1)]
+    edges += [((0, 0, m, 1, 0), (p-1, q, 0, 0, 0))]
+    assert max(map(sum, chain.from_iterable(edges))) == p+q
+    P, value = {}, 0
+    for i in range(m, -1, -1):
+        for k in range(m-i+1):
+            P[i, m-i-k, k] = value
+            if k < m-i:
+                value += B*(q-1) if i >= p else p
+    assert P[p-1, q, 0] == A*B and P[0, 0, m] == r-m
+    # Check every legal placement of every rule on the marker simplex.
+    pairs = set()
+    for u, v in edges:
+        delta = B*(v[3]-u[3])+v[4]-u[4]
+        for label in P:
+            if all(a >= b for a, b in zip(label, u)):
+                dest = tuple(a-b+c for a, b, c in zip(label, u, v))
+                assert P[dest]-P[label] == delta
+                pairs.add((label, dest))
+    labels = list(P)
+    assert pairs == set(zip(labels, labels[1:])) | {((0, 0, m), (p-1, q, 0))}
+    return (m, 0, 0, 0, 0), edges, r, len(P)
+
+
+def component(start, edges, bound):
+    """Exact BFS over monomials, for small runs only."""
+    transforms = []
+    for l, r in edges:
+        for u, v in [(l, r), (r, l)]:
+            transforms.append(([(i, n) for i, n in enumerate(u) if n],
+                               [(i, b-a) for i, (a, b) in enumerate(zip(u, v)) if a != b]))
+    seen = {start}
+    todo = deque([start])
+    while todo:
+        state = todo.popleft()
+        for req, delta in transforms:
+            if any(state[i] < a for i, a in req):
+                continue
+            nxt = list(state)
+            for i, a in delta:
+                nxt[i] += a
+            nxt = tuple(nxt)
+            if nxt not in seen:
+                assert sum(nxt) <= bound
+                seen.add(nxt)
+                todo.append(nxt)
+    assert max(map(sum, seen)) == bound
+    return seen
+
+
+def c(i,j): return f'c{i}_{j}'
+def x(i,j): return f'x{i}_{j}'
+def s(i): return f's{i}'
+def f(i): return f'f{i}'
+
+
+def machine(L):
+    rules = []
+    for j in range(1,5):
+        rules.append(((s(0), c(0,j)), (f(0), c(0,j), x(0,j), x(0,j))))
+    for i in range(L):
+        def S(j): return (s(i), c(i,j))
+        def F(j): return (f(i), c(i,j))
+        rules += [((s(i+1),), S(1)), ((f(i+1),), S(4)), (F(1), S(2)),
+                  (F(4), S(3)), (S(2), S(3)),
+                  (F(2)+(x(i,1),), F(3)+(x(i,4),))]
+        tags = [( (c(i+1,j),), x(i+1,j)) for j in range(1,5)] if i+1<L else [((), 'w')]
+        for tag, target in tags:
+            rules.append((F(2)+tag+(x(i,2),), F(2)+tag+(x(i,3),target)))
+    return rules
+
+
+def quadratic(L, rules):
+    defs = {}
+    def pair(a, b):
+        key = a,b
+        if key not in defs:
+            defs[key] = 'u'+str(len(defs))
+        return defs[key]
+    out = []
+    for l,r in rules:
+        if l[0] == s(0) and r[0] == f(0):
+            out.append((l, (pair(*r[:2]),pair(*r[2:]))))
+        elif len(l)==3 and len(r)==3:
+            out.append(((pair(*l[:2]),l[2]),(pair(*r[:2]),r[2])))
+        elif len(r)>2:
+            h = pair(*l[:2])
+            if len(l)==4: h = pair(h,l[2])
+            out.append(((h,l[-1]),(h,pair(*r[-2:]))))
+        else:
+            out.append((l,r))
+    expansion = {}
+    def expand(mon):
+        return tuple(sorted(v for t in mon for v in expansion.get(t, (t,))))
+    for ab,u in defs.items(): expansion[u] = expand(ab)
+    assert [(expand(l),expand(r)) for l,r in out] == [(tuple(sorted(l)),tuple(sorted(r))) for l,r in rules]
+    return out + [((u,),ab) for ab,u in defs.items()]
+
+
+def case(L, quad=False, bfs=False):
+    rules = machine(L)
+    if quad: rules = quadratic(L,rules)
+    names = sorted(set(chain.from_iterable(chain.from_iterable(rules))))
+    n = len(names)
+    d = max(map(len,chain.from_iterable(rules)))
+    assert n == (20*L+2 if quad else 10*L+3)
+    assert d == (2 if quad else 4 if L==1 else 5)
+    D = 2**(2**L)
+    r = 1+D+sum(1+3*2**(2**i) for i in range(L))
+    if bfs:
+        def vec(mon): return tuple(mon.count(t) for t in names)
+        edges = [(vec(l),vec(z)) for l,z in rules]
+        seen = component(vec((s(L),)),edges,r)
+        assert vec((f(L),)+('w',)*D) in seen
+        si, wi = names.index(s(L)), names.index('w')
+        assert all(not mono[wi] for mono in seen if mono[si])
+        assert all(mono[wi] == D for mono in seen if mono[names.index(f(L))])
+        print('BFS',L,'(quadratic)' if quad else '(original)',len(seen),'monomials, r =',r)
+    else:
+        assert 1+D > d**n
+        print('L,n,d,rules =',L,n,d,len(rules),'r =',r,'> d^n =',d**n)
+
+
+def main():
+    print('A. Five variables over any field, or four variables over Z with b=2.')
+    for p in range(1,5):
+        for q in range(2,6):
+            start, edges, r, _ = rows(p,q)
+            seen = component(start,edges,r)
+            assert (0,0,sum(start),0,r-sum(start)) in seen
+            assert all(sum(t[:3])==p+q-1 for t in seen)
+    print('BFS 16 small cases, actual maxima agree with m+(A+1)B.')
+    violations = []
+    for d in range(3,77):
+        for p in range(1,d-1):
+            q = d-p
+            if row_data(p,q)[-1]>d**5:
+                violations.append((d,p,q))
+    assert min(violations)[0]==76
+    print('First d in this family, all violating splits:',violations)
+    for p,q in [(28,48),(30,50),(400,600)]:
+        m,A,B,r = row_data(p,q)
+        print('p,q,m,A,B =',p,q,m,A,B,'r =',r,'> d^5 =',(p+q)**5)
+        assert r > (p+q)**5
+        if p==28:
+            _,edges,_,labels = rows(p,q)
+            print('Verified all placements of',len(edges),'equations on',labels,'labels.')
+            print('Adding x^d=y^d=z^d=0 leaves this component untouched, with embedded support.')
+    print('B. Four-register recursive machine, and quadratic substitution.')
+    for L in (1,2,3):
+        case(L,False,True)
+        if L<=2: case(L,True,True)
+    case(8)
+    case(8,True)
+    print('ALL CHECKS PASSED')
+
+
+if __name__ == '__main__':
+    main()
+```
+
+```text
+A. Five variables over any field, or four variables over Z with b=2.
+BFS 16 small cases, actual maxima agree with m+(A+1)B.
+First d in this family, all violating splits: [(76, 26, 50), (76, 27, 49), (76, 28, 48), (76, 29, 47), (76, 30, 46)]
+p,q,m,A,B = 28 48 75 53016 48216 r = 2556267747 > d^5 = 2535525376
+Verified all placements of 125 equations on 2926 labels.
+Adding x^d=y^d=z^d=0 leaves this component untouched, with embedded support.
+p,q,m,A,B = 30 50 79 60025 58050 r = 3484509379 > d^5 = 3276800000
+p,q,m,A,B = 400 600 999 107640300 127920000 r = 13769347303920999 > d^5 = 1000000000000000
+B. Four-register recursive machine, and quadratic substitution.
+BFS 1 (original) 32 monomials, r = 12
+BFS 1 (quadratic) 170 monomials, r = 12
+BFS 2 (original) 1134 monomials, r = 37
+BFS 2 (quadratic) 39374 monomials, r = 37
+BFS 3 (original) 377386 monomials, r = 326
+L,n,d,rules = 8 83 5 81 r = 115792089237316195423570985008687907854290831766403379429903048062442448028491 > d^n = 10339757656912845935892608650874535669572651386260986328125
+L,n,d,rules = 8 162 2 160 r = 115792089237316195423570985008687907854290831766403379429903048062442448028491 > d^n = 5846006549323611672814739330865132078623730171904
+ALL CHECKS PASSED
+```
+
+**一方向に伸ばした後の大きさ**
+
+```python
+# Common roots of p. An unrestricted realization with p^2=0 has basis
+# 1 over Z/p^2 and X_i^j over F_p for 1<=j<d_i. Check all triple products.
+from itertools import product
+from math import lcm
+
+def roots(p,ds):
+    # Check the positive part as a multiplication table, naming p by (0,0).
+    P=(0,0)
+    basis=[P]+[(i,j) for i,d in enumerate(ds) for j in range(1,d)]
+    def mul(a,b):
+        if not a or not b or P in [a,b] or a[0]!=b[0]: return None
+        i,j=a[0],a[1]+b[1]
+        if j>ds[i]: return None
+        if j==ds[i]: return P
+        return i,j
+    for x,y,z in product(basis,repeat=3):
+        assert mul(mul(x,y),z)==mul(x,mul(y,z))
+    for i,d in enumerate(ds):
+        x=i,1
+        for _ in range(d-1):
+            x=mul(x,(i,1))
+        assert x==P
+    w=next(k for k in range(1,1+lcm(*ds)) if all(k%d==0 for d in ds))
+    assert w==lcm(*ds)
+    # y^w=p mod y^(w+1), multiplication as integer slots mod p^2,p,...,p
+    def times(y,z):
+        return tuple(sum(u*v*p**((i+j)//w) for i,u in enumerate(y)
+                         for j,v in enumerate(z) if (i+j)%w==h)%(p**(2 if h==0 else 1))
+                     for h in range(w))
+    for d in ds:
+        y=tuple(int(i==w//d) for i in range(w))
+        z=(1,)+(0,)*(w-1)
+        for _ in range(d): z=times(y,z)
+        assert z==(p,)+(0,)*(w-1) and not any(times(y,z))
+    return w,1+len(basis)
+for ds in ((2,3),(3,4),(5,7),(2,3,5),(2,4,8)):
+    print(ds,"(width 1 section, exhibited length), p=2,3,5",[roots(p,ds) for p in (2,3,5)])
+
+# Two chains. Independence after multiplying by the complementary monomial.
+# For the two separate signals choose U=t^b,V=t^a mod t^(ab).
+for a,b in ((2,2),(2,5),(5,7),(4,8),(9,17),(27,15)):
+    m=min(a,b)
+    for i,j in product(range(m),repeat=2):
+        u,v=i+(a-1-j),(m-1-i)+(b-m+j)
+        assert (u<a and v<b)==(i==j)
+    assert (a-1)*b<a*b and (b-1)*a<a*b
+    print(a,b,"joint product / separate tests in one ring",m,1)
+
+# If s=f*w^D and s*w=0, f*w^j can pair with w^(D-i)
+# iff j<=i inside the indicated finite component. For two independent sets,
+# the reverse inequality is required at the same time.
+for L in (1,2,3,9):
+    D=2**(2**L)
+    n=2*(20*L+2)
+    if L<4:
+        for i,j in product(range(D+1),repeat=2):
+            v=(j+D-i,D-j+i)
+            assert (max(v)<=D)==(i==j)
+    else:
+        assert D+1>2**(n-1)
+    print("L, n, section lower bound (bits)",L,n,(D+1).bit_length())
+```
+
+```text
+(2, 3) (width 1 section, exhibited length), p=2,3,5 [(6, 5), (6, 5), (6, 5)]
+(3, 4) (width 1 section, exhibited length), p=2,3,5 [(12, 7), (12, 7), (12, 7)]
+(5, 7) (width 1 section, exhibited length), p=2,3,5 [(35, 12), (35, 12), (35, 12)]
+(2, 3, 5) (width 1 section, exhibited length), p=2,3,5 [(30, 9), (30, 9), (30, 9)]
+(2, 4, 8) (width 1 section, exhibited length), p=2,3,5 [(8, 13), (8, 13), (8, 13)]
+2 2 joint product / separate tests in one ring 2 1
+2 5 joint product / separate tests in one ring 2 1
+5 7 joint product / separate tests in one ring 5 1
+4 8 joint product / separate tests in one ring 4 1
+9 17 joint product / separate tests in one ring 9 1
+27 15 joint product / separate tests in one ring 15 1
+L, n, section lower bound (bits) 1 44 3
+L, n, section lower bound (bits) 2 84 5
+L, n, section lower bound (bits) 3 124 9
+L, n, section lower bound (bits) 9 364 513
+```
+
+**混合標数の断面**
+
+```python
+from collections import deque
+from itertools import product
+from math import comb
+
+
+def check_integers():
+    # Z/p^h 上でモニックの関係 z^l = p z^k を直接乗算し、非零と切断を確認。
+    def powers(p, h, l, k, e):
+        x = deque([1]+[0]*(l-1))
+        for _ in range(e):
+            carry = x.pop()
+            x.appendleft(0)
+            if carry:
+                x[k] = (x[k]+p*carry) % (p**h)
+        return list(x)
+    cnt = 0
+    for p,h,d in product((2,3,5),(1,2,3),range(2,9)):
+        x = powers(p,h,d+1,0,(h-1)*(d+1)+d)
+        assert x == [0]*d+[p**(h-1)]
+        assert not any(powers(p,h,d+1,0,h*(d+1)))
+        cnt += 1
+    print('n=1 checked',cnt,'rings; d=2, p=2, h=1,2 minimum rho=3>2')
+    for d in (2,3,4,6,10,20,40):
+        r = max(1,d//3)
+        s = d-r
+        L = s*s+1
+        l = (r+1)*L
+        for p in (2,3,5):
+            assert powers(p,s+1,l,r*L+s,d*L) == [0]*(l-1)+[p**s]
+        print('n=2 d,r,minimum rho,d^2',d,r,l,d*d)
+
+check_integers()
+```
+
+```text
+n=1 checked 63 rings; d=2, p=2, h=1,2 minimum rho=3>2
+n=2 d,r,minimum rho,d^2 2 1 4 4
+n=2 d,r,minimum rho,d^2 3 1 10 9
+n=2 d,r,minimum rho,d^2 4 1 20 16
+n=2 d,r,minimum rho,d^2 6 2 51 36
+n=2 d,r,minimum rho,d^2 10 3 200 100
+n=2 d,r,minimum rho,d^2 20 6 1379 400
+n=2 d,r,minimum rho,d^2 40 13 10220 1600
+```
+
+**査読での独立検算**
+
+```python
+"""G-146 D3-1. Direct jets, modular Macaulay matrices and dual moments.
+No import of discovery scripts and no file access. Python >= 3.11.
+"""
+from itertools import product
+from math import gcd, prod
+
+
+def jet2(a,b,mask):
+    y=0
+    while a:
+        if a&1: y^=b
+        b<<=1
+        a>>=1
+    return y&mask
+
+
+def direct_jets():
+    hits=[None]*3
+    for r in range(10):
+        mask=(2<<r)-1
+        data=[]
+        for x in range(0,mask+1,2):
+            square=jet2(x,x,mask)
+            data.append((x,square,jet2(x,square,mask)))
+        for x,a,b in data:
+            for y,c,d in data:
+                obs=(r<=6 and a and c and not jet2(x,y,mask),
+                     r<=6 and b and c and not jet2(a,y,mask),
+                     b==c and d)
+                for j,v in enumerate(obs):
+                    if v and hits[j] is None: hits[j]=r
+    assert hits==[None,6,9]
+    print("F2 actual jets: xy through 6, x^2y through 6, cubic through 9",hits)
+
+
+def matrix(p,exponent,rows):
+    """Pivot by minimum p-order in the entire submatrix over Z/p^exponent."""
+    modulus=p**exponent
+    basis=[]
+    def eliminate(row,col,v,pivot):
+        t,rem=divmod(row.get(col,0),v)
+        if rem: return False
+        if t:
+            for j,a in pivot.items():
+                b=(row.get(j,0)-t*a)%modulus
+                if b: row[j]=b
+                else: row.pop(j,None)
+        return True
+    rows=[{j:a%modulus for j,a in g.items() if a%modulus} for g in rows]
+    while rows:
+        best=min(((gcd(a,modulus),i,j) for i,g in enumerate(rows)
+                   for j,a in g.items()),default=None)
+        if best is None: break
+        v,i,col=best
+        pivot=rows.pop(i)
+        factor=pow(pivot[col]//v,-1,modulus)
+        pivot={j:(a*factor)%modulus for j,a in pivot.items()}
+        assert pivot[col]==v and all(a%v==0 for a in pivot.values())
+        basis.append((col,v,pivot))
+        for g in rows: assert eliminate(g,col,v,pivot)
+        rows=[g for g in rows if g]
+    def killed(g):
+        g={j:a%modulus for j,a in g.items() if a%modulus}
+        return all(eliminate(g,*row) for row in basis) and not g
+    index=prod(modulus//v for _,v,_ in basis)
+    return killed,index
+
+
+def macaulay(p,n,r,equations,targets,mixed=True):
+    # All rows g*x^alpha in the degree-r truncation of the polynomial ring.
+    ex=r+1 if mixed else 1
+    rows=[]
+    for a in product(range(r+1),repeat=n):
+        if sum(a)>r: continue
+        if mixed and sum(a): rows.append({a:p**(r+1-sum(a))})
+        for g in equations:
+            h={tuple(x+y for x,y in zip(a,b)):c for b,c in g.items()
+               if sum(a)+sum(b)<=r}
+            if h: rows.append(h)
+    test,_=matrix(p,ex,rows)
+    return all(not test({a:c for a,c in g.items() if sum(a)<=r}) for g in targets)
+
+
+def local_matrices():
+    count=0
+    def boundary(r,n,rels,tests,mixed=True):
+        nonlocal count
+        for m in (r-1,r):
+            assert macaulay(2,n,m,rels,tests,mixed)==(m==r)
+        count+=1
+    boundary(2,2,[{(1,1):1}],[{(2,0):1},{(0,2):1}],False)
+    boundary(3,2,[{(2,1):1}],[{(3,0):1},{(0,2):1}],False)
+    boundary(4,2,[{(3,0):1,(0,2):-1}],[{(0,3):1}],False)
+    for a,b,r in [((-4,1,0),(0,0,2),5),((2,-1,-2),(2,1,1),5),
+                  ((4,-3,-2),(4,1,3),9),((-4,0,0,1),(0,0,0,8),7)]:
+        coeff=lambda v:{(i,):x for i,x in enumerate(v) if x}
+        boundary(r,1,[coeff(a)],[coeff(b)])
+    for n,d,r in ((2,2,9),(3,2,10),(2,3,11)):
+        def power(i,a): return tuple(a*int(i==j) for j in range(n))
+        equations=[{power(0,d):1,power(0,0):-2**(d-1)}]
+        for i in range(1,n):
+            y=tuple(x+z for x,z in zip(power(i-1,d-1),power(i-2,1)))
+            equations.append({power(i,d):1,y:-2**d})
+        boundary(r,n,equations,[{power(n-1,d):2**d}])
+    print("Macaulay tests over F2 or Z/2^(r+1), r-1 and r:",count,"pairs")
+    # All weight tuples at the candidate cut or any lower cut.
+    for n,d,r in ((1,2,6),(1,3,15),(2,2,18),(3,2,46),(2,3,66)):
+        best=r+1
+        for u in range(1,r//d+1):
+            for x in product(range(1,r+2),repeat=n):
+                t=d*(u+x[-1])
+                if t>r: continue
+                a=(0,)+x
+                rhs=[(d-1)*u]+[d*u+(d-1)*a[i-1]+a[i-2] for i in range(2,n+1)]
+                if all(d*z==w or min(d*z,w)>t for z,w in zip(x,rhs)):
+                    best=min(best,t)
+        assert best==r
+        print("chain all tuples, including vanishing sides: n,d,delta1",n,d,best)
+
+
+def rank2(rows):
+    base={}
+    for a in rows:
+        while a:
+            i=a.bit_length()
+            if i not in base:
+                base[i]=a
+                break
+            a^=base[i]
+    return len(base)
+
+
+def five():
+    def stats(h,q):
+        m=h+q-1
+        return (m+(1+sum((q-1)*i for i in range(q)))*sum(h*i for i in range(q,m+1)))
+    first=next((d,h) for d in range(3,77) for h in range(1,d-1)
+               if stats(h,d-h)>d**5)
+    assert first==(76,26) and stats(28,48)==2556267747
+    print("five variables first (d,h), R(28,48)",first,stats(28,48))
+    for h,q in product(range(1,4),range(2,5)):
+        m=h+q-1
+        B=h*sum(range(q,m+1))
+        x,y,z,a,b=2,3,5,7,11
+        rels=[(x**h*y,x**h*z*a**(q-1)),(z**m*a,x**(h-1)*y**q)]
+        rels.extend((y**j*z**(q-j),y**(j-1)*z**(q-j+1)*b**h)
+                    for j in range(1,q+1))
+        rels.extend((x**i*z**(m-i),x**(i-1)*y**(m-i+1)) for i in range(1,m+1))
+        support=set()
+        for k in range(m+1):
+            gap=lambda i:B*(q-1) if i<q else h
+            for j in range(k+1):
+                t=sum(i*gap(i) for i in range(k))+j*gap(k)
+                for u in range(t//B+1):
+                    v=t-u*B
+                    support.add(x**(m-k)*y**(k-j)*z**j*a**u*b**v)
+        check_dual(support,rels,x**m,z**m*b**(stats(h,q)-m))
+    print("five variables 9 finite dual certificates")
+
+
+def check_dual(support,rels,initial,goal):
+    # The two divided-power contractions of the functional must agree.
+    # Rank over F2 checks equality of the specified monomials modulo relations.
+    cols={m:i for i,m in enumerate(sorted(support))}
+    rows=[]
+    for x,y in rels:
+        left={m//x for m in support if m%x==0}
+        right={m//y for m in support if m%y==0}
+        assert left==right
+        rows.extend((1<<cols[t*x])^(1<<cols[t*y]) for t in left)
+    rank=rank2(rows)
+    assert rank2(rows+[(1<<cols[initial])^(1<<cols[goal])])==rank
+    assert rank2(rows+[1<<cols[initial]])==rank+1
+    return rank
+
+
+def dual_machine(L):
+    # Assign a different prime to each variable. Encode products by multiplication.
+    primes=iter([k for k in range(2,150) if all(k%i for i in range(2,k))])
+    s=[next(primes) for _ in range(L+1)]
+    f=[next(primes) for _ in range(L+1)]
+    C=[[next(primes) for _ in range(4)] for _ in range(L)]
+    X=[[next(primes) for _ in range(4)] for _ in range(L)]
+    w=next(primes)
+    relations=[]
+    for i in range(L):
+        S=[s[i]*z for z in C[i]]
+        F=[f[i]*z for z in C[i]]
+        a,b,c,h=X[i]
+        if i==0: relations.extend((S[j],F[j]*X[i][j]**2) for j in range(4))
+        relations.extend(((S[0],s[i+1]),(S[3],f[i+1]),(S[1],F[0]),
+                          (S[2],F[3]),(S[2],S[1]),(a*F[1],h*F[2])))
+        tags=zip(C[i+1],X[i+1]) if i+1<L else [(1,w)]
+        relations.extend((F[1]*v*b,F[1]*v*c*t) for v,t in tags)
+    support={}
+    def generate(i,target,K,prefix,base):
+        # Simultaneously assign coefficient 1 to every admissible table entry.
+        # Include partial lower computations starting on either side (also K<0).
+        D=2**(2**i)
+        if K>=0: support[prefix*s[i+1]*target**K]=base+1+K
+        if K+D*D>=0: support[prefix*f[i+1]*target**(K+D*D)]=base+1+K+D*D
+        def entry(control,j,h,c,t,outer,inner):
+            if t<0: return
+            v=[outer-h,inner-c,c,h]
+            m=prefix*target**t*C[i][j]*prod(x**k for x,k in zip(X[i],v))
+            deg=base+t+1+sum(v)
+            support[m*control]=deg+1
+            if i:
+                generate(i-1,X[i][j],v[j]-D*(control==f[i]),m//X[i][j]**v[j],deg-v[j])
+        entry(s[i],0,0,0,K,0,0)
+        entry(s[i],3,0,0,K+D*D,0,0)
+        for h in range(D+1):
+            for control,j in ((f[i],0),(s[i],1),(s[i],2),(f[i],3)):
+                entry(control,j,h,0,K+D*h,D,0)
+            for c in range(D+1):
+                entry(f[i],1,h,c,K+D*h+c,D,D)
+                entry(f[i],2,h,c,K+D*h+c-D,D,D)
+    generate(L-1,w,0,1,0)
+    D=2**(2**L)
+    rank=check_dual(support,relations,s[L],f[L]*w**D)
+    top=max(support,key=support.get)
+    check_dual(support,relations,s[L],top)
+    assert support[top]=={1:12,2:37}[L]
+    assert all(m%(s[L]*w) for m in support)
+    # Tensor pairing from the two dual functionals, before any choice of z.
+    row=[int(f[L]*w**i in support) for i in range(2*D+1)]
+    pairing=[sum((row[D+i-j]*row[D-i+j])<<j for j in range(D+1))
+             for i in range(D+1)]
+    assert rank2(pairing)==D+1
+    print("machine dual L,support,relation rank,top degree,tensor pairing rank",
+          L,len(support),rank,support[top],rank2(pairing))
+    # P029: direct lower bound on dimension by a unit antidiagonal Hankel minor.
+    hankel=[sum(row[i+j]<<j for j in range(D+1)) for i in range(D+1)]
+    assert rank2(hankel)==D+1
+    print("P029 w-powers Hankel rank, implied size at least",rank2(hankel),2**(D+1))
+
+
+def sections():
+    for a,b in [(2,2),(2,4),(3,3),(3,4)]:
+        # All elements of the maximal ideal, including nonlinear z, over F2.
+        xy=list(product(range(a),range(b)))
+        def image(z,i,j):
+            return sum(1<<((i+x)*b+j+y) for k,(x,y) in enumerate(xy)
+                       if i+x<a and j+y<b and (z>>k)&1)
+        result=min(a*b-rank2(image(z,i,j) for i,j in xy) for z in range(0,1<<(a*b),2))
+        assert result==min(a,b)
+        print("all z over F2, U^a=V^b=0: a,b,rho",a,b,result)
+    def ramified(p,k,N,B,ideal,signal):
+        # Long nilpotent shift on 1,Z,...,Z^(kN-1).
+        size=k*N
+        rels=[{i+N:1,i+B:-p} if i+N<size else {i+B:-p}
+              for i in range(size-B)]
+        killed,order=matrix(p,k,rels)
+        def trunc(v): return {i:a for i,a in v.items() if i<size}
+        assert killed(trunc(ideal)) and not killed(trunc(signal))
+        assert p**(k*size)==order*p**(k*N)
+        _,aug=matrix(p,k,rels+[{i:p} for i in range(size)])
+        assert aug*p**N==p**(k*size)
+    for p,h,d in product((2,3,5),(1,2,3),(2,3,4)):
+        ramified(p,h,d+1,0,{d+1:1,0:-p},{d:p**(h-1)})
+    for p,d in product((2,3,5),range(2,6)):
+        for r in range(1,d):
+            s=d-r
+            k=s+1
+            L=s*s+1
+            N=(r+1)*L
+            B=r*L+s
+            ramified(p,k,N,B,{N:1,B:-p},{d*L:1})
+    print("mixed sections, p=2,3,5: 27 one-variable, 30 two-variable presentations")
+
+
+if __name__=='__main__':
+    direct_jets()
+    local_matrices()
+    five()
+    for L in (1,2): dual_machine(L)
+    sections()
+```
+
+```text
+F2 actual jets: xy through 6, x^2y through 6, cubic through 9 [None, 6, 9]
+Macaulay tests over F2 or Z/2^(r+1), r-1 and r: 10 pairs
+chain all tuples, including vanishing sides: n,d,delta1 1 2 6
+chain all tuples, including vanishing sides: n,d,delta1 1 3 15
+chain all tuples, including vanishing sides: n,d,delta1 2 2 18
+chain all tuples, including vanishing sides: n,d,delta1 3 2 46
+chain all tuples, including vanishing sides: n,d,delta1 2 3 66
+five variables first (d,h), R(28,48) (76, 26) 2556267747
+five variables 9 finite dual certificates
+machine dual L,support,relation rank,top degree,tensor pairing rank 1 32 31 12 5
+P029 w-powers Hankel rank, implied size at least 5 32
+machine dual L,support,relation rank,top degree,tensor pairing rank 2 1134 1133 37 17
+P029 w-powers Hankel rank, implied size at least 17 131072
+all z over F2, U^a=V^b=0: a,b,rho 2 2 2
+all z over F2, U^a=V^b=0: a,b,rho 2 4 2
+all z over F2, U^a=V^b=0: a,b,rho 3 3 3
+all z over F2, U^a=V^b=0: a,b,rho 3 4 3
+mixed sections, p=2,3,5: 27 one-variable, 30 two-variable presentations
 ```
 
 </details>
