@@ -778,6 +778,7 @@ fn finalize_partial_result(
                             missing_slots: missing_slot_entries,
                             extra_findings: acc.undet_findings,
                             extra_next_actions: acc.next_actions,
+                            include_optional,
                         },
                     );
                 }
@@ -1022,6 +1023,7 @@ fn finalize_partial_result(
                 missing_slots: missing_slot_entries,
                 extra_findings: optional_warnings.to_vec(),
                 extra_next_actions: Vec::new(),
+                include_optional,
             },
         );
     }

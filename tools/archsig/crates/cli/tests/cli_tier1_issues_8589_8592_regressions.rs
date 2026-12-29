@@ -918,6 +918,58 @@ archmap Maj3Map using Maj3 {
         "R2 Minor-4 3-observer synthesized majority candidate must be emitted: {:?}",
         cmp_m3.candidates
     );
+    // R3 Minor-6 回帰: `-H` 出力に triage --compare の `WireJson::Obj` 形式 `assignments:` が表示される
+    let cmp_m3_h = cli(
+        &ws_maj3,
+        &["triage", "--compare", "obs1", "obs2", "obs3", "-H"],
+    );
+    assert_eq!(cmp_m3_h.exit_code, 1);
+    assert!(
+        cmp_m3_h.stdout.contains("assignments:") && cmp_m3_h.stdout.contains("t.a=true"),
+        "R3 Minor-6 -H must display triage --compare assignments: {}",
+        cmp_m3_h.stdout
+    );
+
+    // 10. R3 Major-1 回帰: open_domain の `complete` 宣言差で verify 判定が反転するスナップショット比較で
+    //     偽 Established を返さず Refuted + observer_completeness_disagreement を報告すること
+    let ws_od = TempWs::new("iss8590_compare_open_domain")?;
+    ws_od.write("src/od.ts", "export const OK = true;\n")?;
+    let od_schema = r#"
+schema Od90 version 1 {
+  entity Node "node" { ok: Bool "ok"; }
+}
+"#;
+    let od_law = r#"
+law Od90Law using Od90 {
+  invariant required all_nodes_ok() { forall n: Node . n.ok }
+}
+"#;
+    let od_map = r#"
+archmap Od90Map using Od90 {
+  origin sa observed via static_analysis @ "src/od.ts:1-1";
+  snapshot s_complete by sa {
+    subject n1: Node by sa @ "src/od.ts:1-1" { ok = true; }
+    complete Node by sa;
+  }
+  snapshot s_incomplete by sa {
+    subject n1: Node by sa @ "src/od.ts:1-1" { ok = true; }
+  }
+}
+"#;
+    ws_od.setup_ws(od_schema, od_law, od_map)?;
+    assert_eq!(parse_env(&cli(&ws_od, &["lock"]))?.exit_code, 0);
+    let cmp_od = parse_env(&cli(
+        &ws_od,
+        &["triage", "--compare", "s_complete", "s_incomplete"],
+    ))?;
+    assert_eq!(
+        cmp_od.exit_code, 1,
+        "R3 Major-1 open_domain complete divergence must NOT return false Established: {cmp_od:?}"
+    );
+    assert!(
+        !cmp_od.findings.is_empty(),
+        "R3 Major-1 Refuted compare must always emit diagnostic findings: {cmp_od:?}"
+    );
     Ok(())
 }
 
@@ -1210,6 +1262,56 @@ archmap OU91Map using OU91 {
         .exit_code,
         64,
         "--eval --include-optional must fail-closed with exit 64"
+    );
+
+    // 9. R3 Minor-3 回帰: required の open_domain 未網羅に optional 警告が併存しても `applicability_satisfied` が誤反転しないこと、
+    //    および optional 内未網羅型全体 forall が warning_undetermined になること
+    let ws_od91 = TempWs::new("iss8591_open_domain_opt")?;
+    ws_od91.write("src/od91.py", "OK = True\n")?;
+    let od91_schema = r#"
+schema Od91 version 1 {
+  entity Svc "svc" {
+    req_ok: Bool "req";
+    opt_ok: Bool "opt";
+  }
+}
+"#;
+    let od91_law = r#"
+law Od91Law using Od91 {
+  invariant required all_req() { forall s: Svc . s.req_ok }
+  invariant optional opt_check(s: Svc) { s.opt_ok }
+}
+"#;
+    let od91_map = r#"
+archmap Od91Map using Od91 {
+  origin sa observed via static_analysis @ "src/od91.py:1-1";
+  snapshot v_open by sa {
+    subject s1: Svc by sa @ "src/od91.py:1-1" {
+      req_ok = true;
+      opt_ok = false;
+    }
+  }
+}
+"#;
+    ws_od91.setup_ws(od91_schema, od91_law, od91_map)?;
+    assert_eq!(parse_env(&cli(&ws_od91, &["lock"]))?.exit_code, 0);
+    let v_open_plain = parse_env(&cli(&ws_od91, &["verify", "--snapshot", "v_open"]))?;
+    let v_open_opt = parse_env(&cli(
+        &ws_od91,
+        &["verify", "--snapshot", "v_open", "--include-optional"],
+    ))?;
+    assert_eq!(v_open_plain.exit_code, 2);
+    assert_eq!(v_open_opt.exit_code, 2);
+    assert_eq!(
+        v_open_opt
+            .proof_scope
+            .as_ref()
+            .map(|p| p.applicability_satisfied),
+        v_open_plain
+            .proof_scope
+            .as_ref()
+            .map(|p| p.applicability_satisfied),
+        "R3 Minor-3 optional warning must NOT flip open_domain applicability_satisfied"
     );
     Ok(())
 }

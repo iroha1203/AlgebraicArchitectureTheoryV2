@@ -897,21 +897,65 @@ fn compile_and_run_verify_with_jobs_inner(
                 checked_tuples,
                 not_applicable_tuples,
             } => {
-                let st = if *checked_tuples == 0 && *not_applicable_tuples > 0 {
-                    "not_applicable"
+                // `optional` 不変条件内の型全体 `forall` についても開領域 `complete` 網羅を検査し、
+                // 未網羅なら `warning_undetermined` として非ブロッキング警告に落とす（R3 Minor-3）。
+                let opt_open_uncovered = ctx
+                    .ir
+                    .constraint_system
+                    .invariants
+                    .get(qname)
+                    .map(|inv| {
+                        crate::verify::open_domain::evaluate_open_domain_coverage(
+                            ctx,
+                            &snap_id,
+                            &[inv],
+                        )
+                    })
+                    .transpose()?;
+                if let Some(opt_open) = opt_open_uncovered
+                    && (opt_open.undetermined.is_some()
+                        || (opt_open.has_type_wide_forall && !opt_open.all_covered))
+                {
+                    optional_undet_invs += 1;
+                    optional_eval_docs.push(WireJson::obj([
+                        ("invariant", WireJson::Str(out.qname.clone())),
+                        ("role", WireJson::Str("optional".to_owned())),
+                        ("status", WireJson::Str("warning_undetermined".to_owned())),
+                        (
+                            "code",
+                            WireJson::Str(
+                                archsig_ir::UndeterminedCode::UnobservedDependency
+                                    .as_str()
+                                    .to_owned(),
+                            ),
+                        ),
+                    ]));
+                    let mut f = opt_open.build_uncovered_finding(ctx, &snap_id, &[]);
+                    f.id = format!("f_opt_open_{opt_idx}");
+                    f.severity = Severity::Warning;
+                    f.title = format!("[optional] {}", f.title);
+                    if let WireJson::Obj(ref mut map) = f.detail {
+                        map.insert("invariant".to_owned(), WireJson::Str(out.qname.clone()));
+                        map.insert("role".to_owned(), WireJson::Str("optional".to_owned()));
+                    }
+                    optional_warning_findings.push(f);
                 } else {
-                    "established"
-                };
-                optional_eval_docs.push(WireJson::obj([
-                    ("invariant", WireJson::Str(out.qname.clone())),
-                    ("role", WireJson::Str("optional".to_owned())),
-                    ("status", WireJson::Str(st.to_owned())),
-                    ("checked_tuples", WireJson::Nat(*checked_tuples as u64)),
-                    (
-                        "not_applicable_tuples",
-                        WireJson::Nat(*not_applicable_tuples as u64),
-                    ),
-                ]));
+                    let st = if *checked_tuples == 0 && *not_applicable_tuples > 0 {
+                        "not_applicable"
+                    } else {
+                        "established"
+                    };
+                    optional_eval_docs.push(WireJson::obj([
+                        ("invariant", WireJson::Str(out.qname.clone())),
+                        ("role", WireJson::Str("optional".to_owned())),
+                        ("status", WireJson::Str(st.to_owned())),
+                        ("checked_tuples", WireJson::Nat(*checked_tuples as u64)),
+                        (
+                            "not_applicable_tuples",
+                            WireJson::Nat(*not_applicable_tuples as u64),
+                        ),
+                    ]));
+                }
             }
             InvariantStatus::Refuted {
                 violations,
@@ -1157,6 +1201,7 @@ fn compile_and_run_verify_with_jobs_inner(
                             missing_slots: Vec::new(),
                             extra_findings: extra_f,
                             extra_next_actions: extra_actions,
+                            include_optional: req.include_optional,
                         },
                     );
                 }
@@ -1455,7 +1500,14 @@ fn compile_and_run_verify_with_jobs_inner(
             sig,
             detail,
             vec![BackendKind::BasicEval, BackendKind::Partial],
-            WireJson::obj([("snapshot", WireJson::Str(snap_id))]),
+            if req.include_optional {
+                WireJson::obj([
+                    ("snapshot", WireJson::Str(snap_id)),
+                    ("include_optional", WireJson::Bool(true)),
+                ])
+            } else {
+                WireJson::obj([("snapshot", WireJson::Str(snap_id))])
+            },
         );
     }
     if open_report.undetermined.is_some()
@@ -1475,6 +1527,7 @@ fn compile_and_run_verify_with_jobs_inner(
                 missing_slots: Vec::new(),
                 extra_findings: optional_warning_findings,
                 extra_next_actions: Vec::new(),
+                include_optional: req.include_optional,
             },
         );
     }

@@ -474,42 +474,54 @@ fn render_candidates_section(out: &mut String, candidates: &[CandidateEntry]) {
             }
         }
         if let WireJson::Obj(pmap) = &c.payload
-            && let Some(WireJson::Arr(assigns)) = pmap.get("assignments")
-            && !assigns.is_empty()
+            && let Some(assigns_val) = pmap.get("assignments")
         {
-            let changed_scope_set: Option<std::collections::BTreeSet<String>> =
-                pmap.get("changed_scope").and_then(|v| match v {
-                    WireJson::Arr(arr) => Some(
-                        arr.iter()
-                            .filter_map(|x| match x {
-                                WireJson::Str(s) => Some(s.clone()),
-                                _ => None,
-                            })
-                            .collect(),
-                    ),
-                    _ => None,
-                });
-            let mut diffs = Vec::with_capacity(assigns.len());
-            for a in assigns {
-                if let WireJson::Obj(ao) = a {
-                    let s = ao.get("subject").map_or_else(String::new, compact_wire);
-                    let f = ao.get("field").map_or_else(String::new, compact_wire);
-                    let v = ao
-                        .get("value")
-                        .map_or_else(String::new, format_assignment_value_human);
-                    if !s.is_empty() && !f.is_empty() {
-                        let key = format!("{s}.{f}");
-                        if changed_scope_set
-                            .as_ref()
-                            .is_none_or(|set| set.contains(&key))
-                        {
-                            diffs.push(format!("{key}={v}"));
+            match assigns_val {
+                WireJson::Arr(assigns) if !assigns.is_empty() => {
+                    let changed_scope_set: Option<std::collections::BTreeSet<String>> =
+                        pmap.get("changed_scope").and_then(|v| match v {
+                            WireJson::Arr(arr) => Some(
+                                arr.iter()
+                                    .filter_map(|x| match x {
+                                        WireJson::Str(s) => Some(s.clone()),
+                                        _ => None,
+                                    })
+                                    .collect(),
+                            ),
+                            _ => None,
+                        });
+                    let mut diffs = Vec::with_capacity(assigns.len());
+                    for a in assigns {
+                        if let WireJson::Obj(ao) = a {
+                            let s = ao.get("subject").map_or_else(String::new, compact_wire);
+                            let f = ao.get("field").map_or_else(String::new, compact_wire);
+                            let v = ao
+                                .get("value")
+                                .map_or_else(String::new, format_assignment_value_human);
+                            if !s.is_empty() && !f.is_empty() {
+                                let key = format!("{s}.{f}");
+                                if changed_scope_set
+                                    .as_ref()
+                                    .is_none_or(|set| set.contains(&key))
+                                {
+                                    diffs.push(format!("{key}={v}"));
+                                }
+                            }
                         }
                     }
+                    if !diffs.is_empty() {
+                        let _ = writeln!(out, "     changes: {}", diffs.join(", "));
+                    }
                 }
-            }
-            if !diffs.is_empty() {
-                let _ = writeln!(out, "     changes: {}", diffs.join(", "));
+                WireJson::Obj(amap) if !amap.is_empty() => {
+                    // `triage` / `triage --compare` の `WireJson::Obj` 形式 `assignments` を人間向けに表示する（R3 Minor-6）。
+                    let mut pairs = Vec::with_capacity(amap.len());
+                    for (k, v) in amap {
+                        pairs.push(format!("{k}={}", format_assignment_value_human(v)));
+                    }
+                    let _ = writeln!(out, "     assignments: {}", pairs.join(", "));
+                }
+                _ => {}
             }
         }
     }

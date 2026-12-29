@@ -162,19 +162,61 @@ pub(crate) fn solve_mixed_coalgebra(dctx: &DomainDispatchCtx<'_>) -> IrOut {
     let num_order = VarOrder::new(numeric_vars.clone())
         .map_err(|e| archsig_ir::IrError::invalid("var_order", e.to_string()))?;
     let num_bindings = ExprBindings::params_only(&num_order);
+    let num_var_costs = extract_numeric_var_costs(prob, &num_order);
+    let baseline_hint_z_all =
+        crate::solve::algebraic_advanced::extract_baseline_hint_z(prob, &num_order);
+    let baseline_hint_q_all =
+        crate::solve::algebraic_advanced::extract_baseline_hint_q(prob, &num_order);
 
-    let mut collected_params: Vec<BTreeMap<String, ScalarLit>> = Vec::new();
+    let score_numeric_param_set =
+        |pset: &BTreeMap<String, ScalarLit>| -> (archsig_ir::IrRat, usize) {
+            let mut ncost = archsig_ir::IrRat::from_int(num_bigint::BigInt::from(0));
+            let mut nchanged = 0usize;
+            for (vi, vname) in num_order.vars().iter().enumerate() {
+                let Some(val) = pset.get(vname) else {
+                    continue;
+                };
+                let unchanged = match val {
+                    ScalarLit::Z(z) => baseline_hint_z_all
+                        .as_ref()
+                        .and_then(|h| h.get(vi))
+                        .is_some_and(|b| b == z),
+                    ScalarLit::Q { num, den } => baseline_hint_q_all
+                        .as_ref()
+                        .and_then(|h| h.get(vi))
+                        .is_some_and(|b| b.num() == num && b.den() == den),
+                    _ => false,
+                };
+                if !unchanged {
+                    nchanged += 1;
+                    if let Some(c) = num_var_costs.get(vi)
+                        && let Some(sum) = ncost.checked_add(c)
+                    {
+                        ncost = sum;
+                    }
+                }
+            }
+            (ncost, nchanged)
+        };
+
+    let mut collected_scored: Vec<(archsig_ir::IrRat, usize, BTreeMap<String, ScalarLit>)> =
+        Vec::new();
     let mut first_undet = None;
     let mut has_freedom = false;
 
-    for &(combo_idx, _, _) in &combo_order {
+    for &(combo_idx, ref disc_cost, disc_changed) in &combo_order {
         let (ind_lits, subst_map) = &combos[combo_idx];
-        if collected_params.len() >= dctx.max_cands {
-            has_freedom = true;
-            break;
+        // 分枝限定打ち切り: すでに `max_cands` 件以上の解があり、かつ上位 `max_cands` 件の最悪合計コストを
+        // 離散変更コスト単体で上回った場合のみ探索を終了する（R3 Minor-4）。
+        if collected_scored.len() >= dctx.max_cands {
+            let kth_cost = &collected_scored[dctx.max_cands - 1].0;
+            if disc_cost.cmp_math(kth_cost).is_gt() {
+                has_freedom = true;
+                break;
+            }
         }
         let sub_prob = substitute_branch_problem(prob, &numeric_vars, subst_map);
-        match solve_numeric_branch(dctx, &sub_prob, &num_order, &num_bindings) {
+        match solve_numeric_branch(dctx, &sub_prob, &num_order, &num_bindings, &num_var_costs) {
             Ok(BranchOutcome::Solutions {
                 param_sets,
                 branch_freedom,
@@ -183,14 +225,20 @@ pub(crate) fn solve_mixed_coalgebra(dctx: &DomainDispatchCtx<'_>) -> IrOut {
                     has_freedom = true;
                 }
                 for mut pset in param_sets {
-                    if collected_params.len() >= dctx.max_cands {
-                        has_freedom = true;
-                        break;
-                    }
+                    let (num_cost, num_changed) = score_numeric_param_set(&pset);
+                    let total_cost = disc_cost
+                        .checked_add(&num_cost)
+                        .unwrap_or_else(|| disc_cost.clone());
+                    let total_changed = disc_changed + num_changed;
                     for (ik, iv) in ind_lits {
                         pset.insert(ik.clone(), iv.clone());
                     }
-                    collected_params.push(pset);
+                    collected_scored.push((total_cost, total_changed, pset));
+                }
+                collected_scored.sort_by(|a, b| a.0.cmp_math(&b.0).then_with(|| a.1.cmp(&b.1)));
+                if collected_scored.len() > dctx.max_cands {
+                    has_freedom = true;
+                    collected_scored.truncate(dctx.max_cands);
                 }
             }
             Ok(BranchOutcome::Refuted) => {}
@@ -220,6 +268,8 @@ pub(crate) fn solve_mixed_coalgebra(dctx: &DomainDispatchCtx<'_>) -> IrOut {
             Err(e) => return Err(e),
         }
     }
+    let collected_params: Vec<BTreeMap<String, ScalarLit>> =
+        collected_scored.into_iter().map(|(_, _, p)| p).collect();
 
     if !collected_params.is_empty() {
         let mut certs = BTreeMap::new();
@@ -778,11 +828,45 @@ fn cascade_outcome_to_branch_outcome(
     }
 }
 
+fn extract_numeric_var_costs(
+    prob: &LoweredSolveProblem,
+    var_order: &VarOrder,
+) -> Vec<archsig_ir::IrRat> {
+    let mut costs = vec![archsig_ir::IrRat::from_int(num_bigint::BigInt::from(0)); var_order.len()];
+    for slot in &prob.allow_slots {
+        let mut refs = BTreeSet::new();
+        collect_poly_param_vars(&slot.post_poly, &mut refs);
+        for (vi, vname) in var_order.vars().iter().enumerate() {
+            if refs.contains(vname)
+                && let Some(sum) = costs[vi].checked_add(&slot.cost)
+            {
+                costs[vi] = sum;
+            }
+        }
+    }
+    costs
+}
+
+fn collect_poly_param_vars(expr: &PolyExpr, out: &mut BTreeSet<String>) {
+    match expr {
+        PolyExpr::ParamVar(v) | PolyExpr::StateVar(v) | PolyExpr::ArgVar(v) => {
+            out.insert(v.clone());
+        }
+        PolyExpr::Neg(a) | PolyExpr::Pow(a, _) => collect_poly_param_vars(a, out),
+        PolyExpr::Add(a, b) | PolyExpr::Sub(a, b) | PolyExpr::Mul(a, b) => {
+            collect_poly_param_vars(a, out);
+            collect_poly_param_vars(b, out);
+        }
+        PolyExpr::Const(_) | PolyExpr::Unobserved { .. } => {}
+    }
+}
+
 fn solve_numeric_branch(
     dctx: &DomainDispatchCtx<'_>,
     sub_prob: &LoweredSolveProblem,
     var_order: &VarOrder,
     bindings: &ExprBindings,
+    var_costs: &[archsig_ir::IrRat],
 ) -> IrResult<BranchOutcome> {
     let ctx = dctx.ctx;
     let limits = ctx.ir.limits.clone();
@@ -805,9 +889,9 @@ fn solve_numeric_branch(
         ..SystemCascadeOptions::default()
     };
     match &sub_prob.domain {
-        CoeffDomain::Z => {
-            solve_numeric_branch_z(ctx, sub_prob, var_order, bindings, &opts, &limits)
-        }
+        CoeffDomain::Z => solve_numeric_branch_z(
+            ctx, sub_prob, var_order, bindings, &opts, &limits, var_costs,
+        ),
         CoeffDomain::Q => {
             solve_numeric_branch_q(dctx, sub_prob, var_order, bindings, &opts, &limits)
         }
@@ -851,6 +935,7 @@ fn solve_numeric_branch_z(
     bindings: &ExprBindings,
     opts: &SystemCascadeOptions<'_>,
     limits: &archsig_shigure::limits::ShigureLimits,
+    var_costs: &[archsig_ir::IrRat],
 ) -> IrResult<BranchOutcome> {
     let (eqs_z, invs_z) = match expand_z_polys(ctx, sub_prob, bindings) {
         Ok(p) => p,
@@ -911,20 +996,37 @@ fn solve_numeric_branch_z(
                 // `solve_bounded_int_system` の `Solutions` は全整数解を網羅済みのため、
                 // 冗長な再求解は行わずベースライン値との変更スロット数・L1 距離最小順で整列する（#8592）。
                 if let Some(hint) = opts.baseline_hint_z {
-                    let delta_key = |pt: &[num_bigint::BigInt]| -> (usize, num_bigint::BigInt) {
+                    let delta_key = |pt: &[num_bigint::BigInt]| -> (
+                        archsig_ir::IrRat,
+                        usize,
+                        num_bigint::BigInt,
+                    ) {
+                        let mut cost_sum =
+                            archsig_ir::IrRat::from_int(num_bigint::BigInt::from(0));
                         let mut changed = 0usize;
                         let mut l1 = num_bigint::BigInt::from(0);
-                        for (v, b) in pt.iter().zip(hint.iter()) {
+                        for (vi, (v, b)) in pt.iter().zip(hint.iter()).enumerate() {
                             let d = (v - b).abs();
                             if !d.is_zero() {
                                 changed += 1;
                                 l1 += d;
+                                if let Some(c) = var_costs.get(vi)
+                                    && let Some(sum) = cost_sum.checked_add(c)
+                                {
+                                    cost_sum = sum;
+                                }
                             }
                         }
-                        (changed, l1)
+                        (cost_sum, changed, l1)
                     };
-                    solutions
-                        .sort_by(|a, b| delta_key(a).cmp(&delta_key(b)).then_with(|| a.cmp(b)));
+                    solutions.sort_by(|a, b| {
+                        let ka = delta_key(a);
+                        let kb = delta_key(b);
+                        ka.0.cmp_math(&kb.0)
+                            .then_with(|| ka.1.cmp(&kb.1))
+                            .then_with(|| ka.2.cmp(&kb.2))
+                            .then_with(|| a.cmp(b))
+                    });
                 }
                 let branch_freedom = solutions.len() > 1;
                 let param_sets = solutions

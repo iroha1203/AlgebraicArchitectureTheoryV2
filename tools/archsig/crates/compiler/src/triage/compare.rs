@@ -1,15 +1,11 @@
 //! マルチ観測者スナップショット比較トリアージ（`archsig triage --compare <S1> <S2> [...]`, #8590）。
 
 use crate::shigure_bridge::{
-    CompileCtx, ComputeOutcomeArgs, EvalErrorHandleArgs, finalize_compute_outcome,
-    finalize_interrupted, handle_eval_error,
+    CompileCtx, ComputeOutcomeArgs, finalize_compute_outcome, finalize_interrupted,
 };
 use crate::triage::{TriageRequest, collect_triage_invariants};
 use archsig_common::control::Checkpoint;
-use archsig_eval::{
-    EvalError, InvariantEvalOutcome, InvariantStatus, VerifyEvalOptions,
-    evaluate_invariants_with_limit, format_ir_value,
-};
+use archsig_eval::format_ir_value;
 use archsig_ir::model::{FieldState, IrValue};
 use archsig_ir::{
     BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingCode, FindingKind, HumanGate,
@@ -38,35 +34,82 @@ struct DisputedSlot {
     observations: Vec<SnapSlotObs>,
 }
 
-fn summarize_outcomes(
-    outcomes: &[InvariantEvalOutcome],
+fn extract_verify_inv_summary(
+    v_env: &ResponseEnvelope,
+    v_ev: &EvidenceDoc,
+    inv_names: &[String],
 ) -> (Verdict, BTreeSet<String>, BTreeMap<String, u8>) {
     let mut violated = BTreeSet::new();
-    let mut per_inv_status = BTreeMap::new();
-    let mut has_undet = false;
-    for out in outcomes {
-        match &out.status {
-            InvariantStatus::Established { .. } => {
-                per_inv_status.insert(out.qname.clone(), 0u8);
-            }
-            InvariantStatus::Refuted { .. } => {
-                violated.insert(out.qname.clone());
-                per_inv_status.insert(out.qname.clone(), 1u8);
-            }
-            InvariantStatus::Undetermined { .. } => {
-                has_undet = true;
-                per_inv_status.insert(out.qname.clone(), 2u8);
+    let mut per_inv_status: BTreeMap<String, u8> = BTreeMap::new();
+    if let Some(WireJson::Obj(vo)) = v_ev.certificates.get("verify_outcomes")
+        && let Some(WireJson::Arr(items)) = vo.get("outcomes")
+    {
+        for item in items {
+            if let WireJson::Obj(m) = item
+                && let Some(WireJson::Str(qname)) = m.get("invariant")
+                && let Some(WireJson::Str(st)) = m.get("status")
+            {
+                match st.as_str() {
+                    "established" | "not_applicable" => {
+                        per_inv_status.insert(qname.clone(), 0u8);
+                    }
+                    "refuted" => {
+                        violated.insert(qname.clone());
+                        per_inv_status.insert(qname.clone(), 1u8);
+                    }
+                    _ => {
+                        per_inv_status.insert(qname.clone(), 2u8);
+                    }
+                }
             }
         }
     }
-    let verdict = if !violated.is_empty() {
-        Verdict::Refuted
-    } else if has_undet {
-        Verdict::Undetermined
-    } else {
-        Verdict::Established
-    };
-    (verdict, violated, per_inv_status)
+    // `partial` で全補完成立 (Verdict::Established) となった場合は全不変条件を 0 へ同期し、
+    // 逆に `open_domain` 未網羅で `Verdict::Undetermined` となった場合は対象不変条件を 2 へ反映する。
+    if v_env.verdict == Verdict::Established {
+        violated.clear();
+        for q in inv_names {
+            per_inv_status.insert(q.clone(), 0u8);
+        }
+    } else if v_env.verdict == Verdict::Refuted {
+        for f in &v_env.findings {
+            if f.severity == Severity::Blocking
+                && let WireJson::Obj(d) = &f.detail
+                && let Some(WireJson::Str(q)) = d.get("invariant")
+            {
+                violated.insert(q.clone());
+                per_inv_status.insert(q.clone(), 1u8);
+            }
+        }
+    } else if v_env.verdict == Verdict::Undetermined {
+        let mut any_marked = false;
+        for f in &v_env.findings {
+            if f.severity == Severity::Blocking
+                && let WireJson::Obj(d) = &f.detail
+            {
+                if let Some(WireJson::Str(q)) = d.get("invariant") {
+                    per_inv_status.insert(q.clone(), 2u8);
+                    any_marked = true;
+                }
+                if let Some(WireJson::Arr(invs)) = d.get("uncovered_invariants") {
+                    for iv in invs {
+                        if let WireJson::Str(q) = iv {
+                            per_inv_status.insert(q.clone(), 2u8);
+                            any_marked = true;
+                        }
+                    }
+                }
+            }
+        }
+        if !any_marked {
+            for q in inv_names {
+                if per_inv_status.get(q).copied().unwrap_or(0u8) == 0u8 {
+                    per_inv_status.insert(q.clone(), 2u8);
+                }
+            }
+        }
+    }
+    (v_env.verdict, violated, per_inv_status)
 }
 
 pub(crate) fn run_triage_compare(
@@ -136,38 +179,43 @@ pub(crate) fn run_triage_compare(
                 inputs_doc,
             );
         }
-        let opts = VerifyEvalOptions {
+        // `verify` 本体（`partial` 超評価および `open_domain` `complete` 検査を含む）と完全に一致する判定を取得する（R3 Major-1）。
+        let sub_ctx = CompileCtx {
+            ir: ctx.ir,
+            state_dir: None,
+            control: ctx.control,
+            no_cache: true,
+            no_fsync: true,
+            source_freshness: ctx.source_freshness,
+        };
+        let v_req = crate::verify::VerifyRequest {
             snapshot: Some(sid.clone()),
-            targets: inv_names.clone(),
-            bindings: BTreeMap::new(),
-            overlay: None,
-            excluded_subjects: None,
+            law_module: req.law_module.clone(),
+            targets: req.targets.clone(),
+            mode: crate::verify::VerifyMode::Invariants {
+                violation_limit: Some(archsig_eval::ViolationLimit::FirstOnly),
+            },
+            ..crate::verify::VerifyRequest::default()
         };
-        let outcomes = match evaluate_invariants_with_limit(
-            ctx.ir,
-            &opts,
-            Some(ctx.control),
-            jobs.max(1),
-            archsig_eval::ViolationLimit::FirstOnly,
-        ) {
-            Ok(o) => o,
-            Err(e @ (EvalError::Interrupted { .. } | EvalError::Undetermined { .. })) => {
-                return handle_eval_error(
-                    ctx,
-                    EvalErrorHandleArgs {
-                        command: "triage",
-                        canonical_args,
-                        cache_key: Some(cache_key),
-                        snap_id: Some(sid),
-                        backends_used: vec![BackendKind::BasicEval, BackendKind::Multisource],
-                        inputs_doc,
-                    },
-                    e,
-                );
-            }
-            Err(e) => return Err(crate::shigure_bridge::eval_err_to_ir(e)),
-        };
-        let (v, viols, inv_status) = summarize_outcomes(&outcomes);
+        let (v_env, v_ev) =
+            crate::verify::compile_and_run_verify_with_jobs(&sub_ctx, &v_req, jobs.max(1))?;
+        if v_env.verdict == Verdict::Interrupted {
+            let sig = match v_env.interrupt_kind {
+                Some(archsig_ir::InterruptKind::Sigint) => archsig_common::control::Signal::Int,
+                Some(archsig_ir::InterruptKind::Sigterm) => archsig_common::control::Signal::Term,
+                _ => archsig_common::control::Signal::Timeout,
+            };
+            return finalize_interrupted(
+                ctx,
+                "triage",
+                canonical_args,
+                sig,
+                format!("interrupted during `triage --compare` verification of `{sid}`"),
+                vec![BackendKind::BasicEval, BackendKind::Multisource],
+                inputs_doc,
+            );
+        }
+        let (v, viols, inv_status) = extract_verify_inv_summary(&v_env, &v_ev, &inv_names);
         all_verdicts.insert(v);
         all_violated_sets.insert(viols.clone());
         per_snap_verdicts.insert(sid.clone(), (v, viols));
@@ -300,6 +348,105 @@ pub(crate) fn run_triage_compare(
     });
 
     let mut findings = Vec::new();
+    // 構造差分（subject の存否・エンティティ型・owned_by・complete 宣言の不一致）を検出し、
+    // 0 フィールド subject や型違い・complete 差で `findings: []` の Refuted になるのを防ぐ（R3 Major-1）。
+    let mut all_subject_ids: BTreeSet<String> = BTreeSet::new();
+    for sid in &req.compare_snapshots {
+        let snap = &ctx.ir.object_model.snapshots[sid];
+        all_subject_ids.extend(snap.subjects.keys().cloned());
+    }
+    let mut structural_diff_count = 0usize;
+    for subj_id in &all_subject_ids {
+        let mut signatures: BTreeSet<String> = BTreeSet::new();
+        let mut obs_docs: Vec<WireJson> = Vec::new();
+        let mut sources: Vec<WireJson> = Vec::new();
+        for sid in &req.compare_snapshots {
+            let snap = &ctx.ir.object_model.snapshots[sid];
+            let sig = match snap.subjects.get(subj_id) {
+                Some(subj) => format!(
+                    "{} (owned_by={})",
+                    subj.type_qname,
+                    subj.owned_by.as_deref().unwrap_or("<none>")
+                ),
+                None => "<absent>".to_owned(),
+            };
+            signatures.insert(sig.clone());
+            sources.push(WireJson::Str(sid.clone()));
+            obs_docs.push(WireJson::obj([
+                ("snapshot", WireJson::Str(sid.clone())),
+                ("structure", WireJson::Str(sig)),
+            ]));
+        }
+        if signatures.len() > 1 {
+            findings.push(Finding {
+                id: format!("triage.compare.structural.{structural_diff_count}"),
+                kind: FindingKind::Conflict,
+                severity: Severity::Blocking,
+                code: FindingCode::Domain(archsig_ir::DomainFindingCode::MultisourceConflict),
+                title: format!(
+                    "observer structural disagreement on subject `{subj_id}` (type/ownership/presence differs)"
+                ),
+                detail: WireJson::obj([
+                    (
+                        "kind",
+                        WireJson::Str("observer_structural_disagreement".to_owned()),
+                    ),
+                    ("subject", WireJson::Str(subj_id.clone())),
+                    ("flips_verdict", WireJson::Bool(verdict_flipped)),
+                    ("sources", WireJson::Arr(sources)),
+                    ("observations", WireJson::Arr(obs_docs)),
+                ]),
+                locations: Vec::new(),
+            });
+            structural_diff_count += 1;
+        }
+    }
+    let mut complete_sigs: BTreeSet<Vec<String>> = BTreeSet::new();
+    let mut complete_obs: Vec<WireJson> = Vec::new();
+    let mut complete_sources: Vec<WireJson> = Vec::new();
+    for sid in &req.compare_snapshots {
+        let snap = &ctx.ir.object_model.snapshots[sid];
+        let mut comps: Vec<String> = snap
+            .completes
+            .iter()
+            .map(|c| match &c.filter {
+                Some((f, s)) => format!("{} where {}=={}", c.type_qname, f, s),
+                None => c.type_qname.clone(),
+            })
+            .collect();
+        comps.sort();
+        comps.dedup();
+        complete_sigs.insert(comps.clone());
+        complete_sources.push(WireJson::Str(sid.clone()));
+        complete_obs.push(WireJson::obj([
+            ("snapshot", WireJson::Str(sid.clone())),
+            (
+                "completes",
+                WireJson::Arr(comps.into_iter().map(WireJson::Str).collect()),
+            ),
+        ]));
+    }
+    if complete_sigs.len() > 1 {
+        findings.push(Finding {
+            id: "triage.compare.completeness".to_owned(),
+            kind: FindingKind::Conflict,
+            severity: Severity::Blocking,
+            code: FindingCode::Domain(archsig_ir::DomainFindingCode::MultisourceConflict),
+            title: "observer completeness disagreement (`complete` declarations differ across snapshots)"
+                .to_owned(),
+            detail: WireJson::obj([
+                (
+                    "kind",
+                    WireJson::Str("observer_completeness_disagreement".to_owned()),
+                ),
+                ("flips_verdict", WireJson::Bool(verdict_flipped)),
+                ("sources", WireJson::Arr(complete_sources)),
+                ("observations", WireJson::Arr(complete_obs)),
+            ]),
+            locations: Vec::new(),
+        });
+        structural_diff_count += 1;
+    }
     for (i, d) in disputed.iter().enumerate() {
         let obs_summary: Vec<String> = d
             .observations
@@ -471,9 +618,40 @@ pub(crate) fn run_triage_compare(
         }
     }
 
-    let verdict = if disputed.is_empty() && !verdict_flipped && !violation_set_diverged {
+    let verdict = if disputed.is_empty()
+        && structural_diff_count == 0
+        && !verdict_flipped
+        && !violation_set_diverged
+    {
         Verdict::Established
     } else {
+        if findings.is_empty() {
+            findings.push(Finding {
+                id: "triage.compare.verdict_divergence".to_owned(),
+                kind: FindingKind::Conflict,
+                severity: Severity::Blocking,
+                code: FindingCode::Domain(archsig_ir::DomainFindingCode::MultisourceConflict),
+                title: "observer snapshots diverged in verification verdict".to_owned(),
+                detail: WireJson::obj([
+                    (
+                        "kind",
+                        WireJson::Str("observer_verdict_disagreement".to_owned()),
+                    ),
+                    ("flips_verdict", WireJson::Bool(verdict_flipped)),
+                    (
+                        "sources",
+                        WireJson::Arr(
+                            req.compare_snapshots
+                                .iter()
+                                .cloned()
+                                .map(WireJson::Str)
+                                .collect(),
+                        ),
+                    ),
+                ]),
+                locations: Vec::new(),
+            });
+        }
         Verdict::Refuted
     };
 
@@ -490,8 +668,9 @@ pub(crate) fn run_triage_compare(
             gate: HumanGate::ConfirmObservation,
             options: opts_labels,
             reason: format!(
-                "resolve {} disputed slot(s) across {} observer snapshots{}",
+                "resolve {} disputed slot(s) and {} structural/completeness difference(s) across {} observer snapshots{}",
                 disputed.len(),
+                structural_diff_count,
                 req.compare_snapshots.len(),
                 if verdict_flipped {
                     " (workspace verify verdict flips across observers)"
