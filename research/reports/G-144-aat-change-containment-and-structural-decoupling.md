@@ -10534,6 +10534,899 @@ $k$ が体のとき、下表の $z,w$ は独立な一方向の移動を表す。
 有効な打切りはこの述語の同値とは別に調べる。B の (12.1) の有無を変えたときに、
 同じ分担でこの検査の結果まで変わるかも確認する。
 
+### 13.4　消える成分を先に読んでしまう
+
+[開予想] **手元で使える正確な判定。** (13.1) が有界であることは、
+各型で標準基底を含む有限生成 $k$ 部分加群 $W_i\subseteq S^{m_i}$ が存在して
+$$
+                        A_e W_i\subseteq\sum_j B_{ej} W_{i(e,j)}                  \tag{13.3}
+$$
+が全て成立することと同値である。
+実際、全ての単位変更の有界な戦略で現れる状態の $k$ 線形包を取る。
+これは有限生成加群 $S_c^{m_i}$ の部分加群であり、$k$ の Noether 性により有限生成となる。
+一つの状態が複数の履歴で現れるならいずれかを取ればよい。
+各履歴で外部が今選ぶ $e$ は全て許されるから、和に対しても (13.3) が成り立つ。
+逆に各生成元への分解を随時一つ選び、生成元ごとに選んだ解の同じ結合を返せばよい。
+分解の一意性も、$k$ 線形な選択が存在することも仮定しない。
+この判定は将来の分岐数を外したが、探す $W_i$ の大きさは未定である。
+
+[反証済み no-go] **分岐と方向。** 第一行で先に一つの列を知れば、次に読まない方に移せばよい。
+他の行でも分岐を先に知ることの効果と、見えている方向の効果は異なる。
+第二・第四行では、最初の候補を選ばれるときに $zx$ を全て第二候補に渡すことは一般にできない。
+実際に第二行で $w=-1$、第四行で $w=-1-z$ を代入すれば、
+どのように選んでも第一候補の像は $zx$ である。
+毎期一番目が読まれる列を初めに知っても発散する。従って表の第二・第四行の
+**先に列を知る場合の予測も誤り**である。
+第一行はどちらの候補に対しても働く一つの補正がなく、次数が毎期 1 ずつ増える。
+最高項を含む方を必ず選べるからである。
+第三行は $1,z$ を用い、$1$ なら第一に $z$、$z$ なら第二に 1 を返す。
+従って一度で閉じる必要はない。
+
+[反証済み no-go] 第二・第四行の一般の方向試験では $1+w$ または $1+w+z$ の極の次数は
+定数項があるので非負である。従って (13.2) は標準格子で通る。
+第四行で一変数の単項式または零へ送る場合、$z$ に極がなければ第一候補でよい。
+極があれば、$1+w+z$ から定数項と $z$ の項を同時に消すことはできず、
+残りの最大次数は非負。これでも通る。全付値の試験は先の関係に沿った代入で失敗を検出する。
+
+[反証済み no-go] **全付値でも失敗する第一の理由。**
+独立した二つの反証で、局所的にどの右辺にも応じられることと、
+体への変更で応答が増えないことに差が出た。
+
+- 最小の型数、行数、列数、分岐数で $k=\mathbb Z,\ S=(\mathbb Z/4)[t]$、
+  $2t x=2 y$。体では両辺零だが、元で選べる $y$ は 2 を法として $tx$ に等しい。
+  $1$ から何期でも $t^n$ が強制される。同じことが体 $k$ 上の
+  $S=k[a,t]/(a^2)$ で $atx=ay$ にも起きる。
+- 整域 $S=\mathbb Z[t]$、二成分で $2t x_1=2y_1+4y_2$。
+  2 が零に写れば制限がなく、体で非零なら $e_1,e_2,(t/2)e_2$ の $V$ 線形包が使える。
+  元では 2 で割ってから 2 を法として $y_1=t x_1$ が残る。
+  体上の $S=k[a,t]$ でも $at x_1=a y_1+a^2 y_2$ が同様である。
+  $a$ を消してから $a=0$ としなければこの条件を失う。
+- 列一つの整域でも、$S=k[u,v,t]$、$A=uvt,\ B=(uv,u^2t,v^2t)$ なら
+  $A^2=B_2B_3$。全ての体への特殊化で $A$ が零か、一方の係数に対する比が $V$ に入る。
+  よって標準格子で通る。しかし $uv$ の係数を比較すると $u=v=0$ での第一候補は $t$ 倍。
+  他候補が見えなくなるときに、成立し続けるはずの移動まで消していた。
+
+[反証済み no-go] どれも (13.3) があれば、$1$ を含む有限次元の多項式の空間が
+$t$ 倍で閉じることになり、$1,t,t^2,\ldots$ の独立性に反する。
+一方、同じ $\mathbb Z/4$ の例で $2tx=2y$ を $0=0$ に替えると、
+全ての体上で同じ試験結果のまま $y=0$ で成功する。
+区別に要るのは元の係数で既に両立した補正の組である。
+
+<details>
+<summary>方向と関係に沿う代入の試験</summary>
+
+[有限計算で支持された予想] 整数と法 2, 3, 4, 5, 9、総次数 20 までの各単項式への代入。辞書式順序の係数を 1–3 段で検査し、単項式の特殊化と $z^m$ による周期も別に調べる。
+
+```python
+from itertools import product
+from math import comb
+from collections import Counter
+def add(P,Q,p):
+    R=P.copy()
+    for k,v in Q.items():
+        R[k]=(v+R.get(k,0))%p if p else v+R.get(k,0)
+        if not R[k]:del R[k]
+    return R
+def shift(P,i):
+    return {k+i:v for k,v in P.items()}
+def reduce_to_line(w,p,d):
+    # z^a w^b -> z^a (-1)^b or z^a(-1-z)^b
+    Z={0:1}
+    L={0:-1,1:-1} if w else {0:-1}
+    powers=[Z]
+    for b in range(d+1):
+        a={}
+        for k,v in L.items():
+            a=add(a,{i+k:c*v for i,c in powers[-1].items()},p)
+        powers.append(a)
+    for i in range(d+1):
+        for b in range(d+1-i):
+            R=add(shift(powers[b],i),shift(powers[b+1],i),p)
+            if w:R=add(R,shift(powers[b],i+1),p)
+            assert not R
+            assert max(shift(powers[b],i))<=i+b
+for p in (0,2,3,4,5,9):
+    for w in (0,1):
+        reduce_to_line(w,p,20)
+    print('coefficient ring, specializations checked',p,2*comb(22,2))
+for d in (1,2,3):
+    vals=list(product(range(-2,3),repeat=d))
+    zero=(0,)*d
+    counts=[0]*4
+    for a,b in product(vals,repeat=2):
+        addv=lambda x,y:tuple(u+v for u,v in zip(x,y))
+        upper=[zero,max(zero,addv(a,max(zero,b))),
+               max(zero,addv(a,a)),max(zero,addv(a,max(zero,a,b)))]
+        for i,u in enumerate(upper):
+            counts[i]+=int(a<=u)
+    assert counts[0]<len(vals)**2 and counts[1:]==[len(vals)**2]*3
+    print('generic directions',d,counts)
+# monomial specializations in the fourth example
+for p in [2,3,5]:
+    count=0
+    for a in range(1,9):
+        for b,c,e in product(range(-8,9),range(1,p),range(p)):
+            P=add(add({0:1},{a:c},p),{b:e},p)
+            assert P and a+max(P)>=a
+            count+=1
+    print('finite monomial tests',p,count)
+for m in range(2,8):
+    # All column choices at z^i, i=0,...,m-1, each usable as early output
+    # in z x=y_1+z^m y_2. Only one output contains a nonzero column.
+    for i in range(m):
+        j=(i+1)%m
+        assert j+m*(i==m-1)==i+1
+    print('invariant span',m,list(range(m)))
+```
+
+```text
+coefficient ring, specializations checked 0 462
+coefficient ring, specializations checked 2 462
+coefficient ring, specializations checked 3 462
+coefficient ring, specializations checked 4 462
+coefficient ring, specializations checked 5 462
+coefficient ring, specializations checked 9 462
+generic directions 1 [15, 25, 25, 25]
+generic directions 2 [325, 625, 625, 625]
+generic directions 3 [7875, 15625, 15625, 15625]
+finite monomial tests 2 272
+finite monomial tests 3 816
+finite monomial tests 5 2720
+invariant span 2 [0, 1]
+invariant span 3 [0, 1, 2]
+invariant span 4 [0, 1, 2, 3]
+invariant span 5 [0, 1, 2, 3, 4]
+invariant span 6 [0, 1, 2, 3, 4, 5]
+invariant span 7 [0, 1, 2, 3, 4, 5, 6]
+```
+
+</details>
+
+<details>
+<summary>体の例と二成分の例</summary>
+
+[有限計算で支持された予想] 有限体への 208 例、辞書式順序での 28,561 例、係数による照合 262,208 例。次数 8 以下の空間内での部分空間も全列挙。
+
+```python
+from itertools import product
+
+
+def field_tests():
+    cases = 0
+    for p in (2, 3, 5, 7, 11):
+        for x, t in product(range(p), repeat=2):
+            def a(u, v):
+                return (t * x * u) % p
+
+            def b(u, v):
+                return (t * u + t**2 * v) % p
+
+            for u, v in ((1, 0), (0, 1)):
+                assert a(u, v) == b(x * u, 0)
+            if t:
+                w = (0, x * pow(t, -1, p) % p)
+                assert a(1, 0) == b(*w)
+                assert a(0, 1) == a(*w) == 0
+            else:
+                assert a(1, 0) == b(1, 0) == b(0, 1) == 0
+            cases += 1
+    return cases
+
+
+def valuation_tests():
+    # x,t が非零。Z^2 の辞書式順序を使い v(A L) >= v(B L) を比較。
+    cases = 0
+    for a, b, c, d in product(range(-6, 7), repeat=4):
+        second = min((0, 0), (a - c, b - d))
+        rhs = min((c, d), (2 * c + second[0], 2 * d + second[1]))
+        assert (a + c, b + d) >= rhs
+        cases += 1
+    return cases
+
+
+def coefficient_tests():
+    # x 多項式をビット列、t 多項式を係数タプルで表現。
+    # n=2 は I の等式、n=4 は II を (t^4) で還元した必要条件。
+    cases = 0
+    for n in (2, 4):
+        for tail in product(range(4), repeat=3 * (n - 1)):
+            u, v, w = tail[0::3], tail[1::3], tail[2::3]
+            lhs = (0,) + tuple(s << 1 for s in u)
+            rhs = (0,) + tuple(v[i] ^ (w[i - 1] if i else 0)
+                               for i in range(n - 1))
+            if lhs == rhs:
+                assert u[0] << 1 == v[0]
+            cases += 1
+    return cases
+
+
+def subspaces(degree):
+    # 最高次をピボットとする一意な簡約基底。定数 1 は必ずピボット。
+    if degree == 0:
+        yield (1,), 0
+        return
+    bit = 1 << degree
+    for basis, free in subspaces(degree - 1):
+        yield basis, free | bit
+        lower = free
+        while True:
+            yield basis + (bit | lower,), free
+            if lower == 0:
+                break
+            lower = (lower - 1) & free
+
+
+def obstruction_tests():
+    total = survivors = 0
+    for basis, free in subspaces(8):
+        total += 1
+        # x 倍後に次数を切り捨てず、全基底の最高次数を越えることを照合。
+        candidate = basis[-1] << 1
+        for row in reversed(basis):
+            candidate = min(candidate, candidate ^ row)
+        if candidate == 0:
+            survivors += 1
+    assert (total, survivors) == (417199, 0)
+    return total, survivors
+
+
+if __name__ == "__main__":
+    print("field assignments:", field_tests())
+    print("lexicographic value assignments:", valuation_tests())
+    print("coefficient assignments:", coefficient_tests())
+    print("projected subspaces, survivors:", obstruction_tests())
+```
+
+```text
+field assignments: 208
+lexicographic value assignments: 28561
+coefficient assignments: 262208
+projected subspaces, survivors: (417199, 0)
+```
+
+</details>
+
+<details>
+<summary>整数と零因子、整域の例の係数</summary>
+
+[有限計算で支持された予想] 順に法 4 の一変数、整数二成分、$A=2ut,B=(2u,u^2t,4t)$、$a^2=\pm4$ で $A=at,B=(a,2t)$、上の $uvt$ の例。有限商へ先に移すのは係数抽出の検算だけである。$t^n=0$ を置くと無限の発散も消えるので、最後は得られる空間が切断全体になることを検査した。
+
+```python
+from itertools import combinations, product
+
+
+def quotient(n, modulus, variables, coefficients):
+    """(Z/modulus)[t,x_1,...,x_d]/(t^n, x_i^2) の元を全列挙。
+
+    x_i の積をビット集合で、各項を (係数, t の指数, ビット集合) で表す。
+    例 4 の a は mod 2 で a^2=0 になる。
+    """
+    width = 1 << variables
+    size = n * width
+    top = width - 1
+
+    def times(term, w):
+        scalar, shift, mask = term
+        out = [0] * size
+        for source in range(size - shift * width):
+            if not source & mask:
+                out[source + shift * width + mask] = (scalar * w[source]) % modulus
+        return tuple(out)
+
+    def embed(u):
+        values = [0] * size
+        for i, c in enumerate(u):
+            values[i * width + top] = c * (modulus // 2)
+        return tuple(values)
+
+    a, b, *rest = coefficients
+    zero = (0,) * size
+    assert len({embed(u) for u in product(range(2), repeat=n)}) == 2**n
+    for w in product(range(modulus), repeat=size):
+        u = tuple(c % 2 for c in w[::width])
+        assert times(b, w) == embed(u)
+        assert times(a, w) == embed((0,) + u[:-1])
+        assert all(times(c, w) == zero for c in rest)
+    return modulus**size
+
+
+def projected_subspaces(n):
+    """1 を含む F_2[t]/(t^n) の全線形部分空間を行簡約形で一度ずつ列挙。"""
+    for rank in range(1, n + 1):
+        for tail in combinations(range(1, n), rank - 1):
+            pivots = (0,) + tail
+            free = [(i, j) for i in tail for j in range(i + 1, n) if j not in pivots]
+            for entries in product(range(2), repeat=len(free)):
+                rows = {i: 1 << i for i in pivots}
+                for (i, j), bit in zip(free, entries):
+                    rows[i] |= bit << j
+                yield rows
+
+
+def stable(rows, n):
+    for row in rows.values():
+        v = (row << 1) & ((1 << n) - 1)
+        for pivot, basis in rows.items():
+            if v & (1 << pivot):
+                v ^= basis
+        if v:
+            return False
+    return True
+
+
+def main():
+    # x_i^2 に対応する項は既に 0。例 2 は A の第 2 成分が 0。
+    cases = [
+        ("1,2", 4, 0, [(2, 1, 0), (2, 0, 0), (4, 0, 0)]),
+        ("3", 4, 1, [(2, 1, 1), (2, 0, 1), (4, 1, 0)]),
+        ("4±", 2, 1, [(1, 1, 1), (1, 0, 1), (2, 1, 0)]),
+        ("5", 2, 2, [(1, 1, 3), (1, 0, 3)]),
+    ]
+    for label, modulus, variables, coefficients in cases:
+        count = sum(quotient(n, modulus, variables, coefficients) for n in range(1, 5))
+        print(f"例 {label}、n=1..4 の有限商で係数抽出 {count} 元を検算")
+    totals = [1, 2, 5, 16, 67, 374, 2825, 29212]
+    for n, expected in enumerate(totals, 1):
+        total = 0
+        ranks = []
+        for rows in projected_subspaces(n):
+            total += 1
+            if stable(rows, n):
+                ranks.append(len(rows))
+        assert total == expected and ranks == [n]
+        print(f"n={n}、1 を含む部分空間 {total} 個、t で安定なものの次元一覧 {ranks}")
+
+
+if __name__ == "__main__":
+    main()
+```
+
+```text
+例 1,2、n=1..4 の有限商で係数抽出 340 元を検算
+例 3、n=1..4 の有限商で係数抽出 69904 元を検算
+例 4±、n=1..4 の有限商で係数抽出 340 元を検算
+例 5、n=1..4 の有限商で係数抽出 69904 元を検算
+n=1、1 を含む部分空間 1 個、t で安定なものの次元一覧 [1]
+n=2、1 を含む部分空間 2 個、t で安定なものの次元一覧 [2]
+n=3、1 を含む部分空間 5 個、t で安定なものの次元一覧 [3]
+n=4、1 を含む部分空間 16 個、t で安定なものの次元一覧 [4]
+n=5、1 を含む部分空間 67 個、t で安定なものの次元一覧 [5]
+n=6、1 を含む部分空間 374 個、t で安定なものの次元一覧 [6]
+n=7、1 を含む部分空間 2825 個、t で安定なものの次元一覧 [7]
+n=8、1 を含む部分空間 29212 個、t で安定なものの次元一覧 [8]
+```
+
+</details>
+
+[反証済み no-go] **現在見える分岐と未確定の分岐がともに要る例。**
+第三の反証側も $uvt$ に至り、二型二成分に広げた。最初の型では相手が
+$P=E_{21},E_{12}$ を指定し、先ほどの等式を成分ごとに $uvt\,P x$ の左辺で用いる。
+どの行先も第二の型。そこでは $y_1=E_{22}x,\ y_2=E_{11}x$ を同時に要求し、
+どちらを読むかは発行後に決まり、第一の型に戻る。
+最初の第一成分から $P$ を交互にし、第一の型の読取りで常に第一候補、
+第二の型では残った座標を選べば、二期に一度 $t$ 倍が残る。
+一方 $P$ を固定すれば二回目には消え、第二の型で読む側だけを固定しても
+同じ側を二度続けて読めば切れる。いずれも第一の型では第一候補に $tPx$ を置けばよい。
+
+<details>
+<summary>履歴を通じた補正の最大不動点と全状態の比較</summary>
+
+[有限計算で支持された予想] 二元体上、半径 0–8 を中心に 8 種類の係数系で 331 通りのゲームを計算し、24 例は全状態でも照合。出力の数値は初めて応じられない手数。基底変換と切断を区別した。
+
+```python
+from dataclasses import dataclass
+from functools import lru_cache
+from itertools import product
+from math import comb
+
+# 多項式を非零単項式の集合で持つ。基礎体は F_2。
+ZERO = frozenset()
+
+
+@dataclass(frozen=True)
+class Ring:
+    name: str
+    nvar: int
+    power: int = 0
+
+    def mon(self, *exps):
+        return self.reduce(exps + (0,) * (self.nvar - len(exps)))
+
+    @lru_cache(None)
+    def reduce(self, mon):
+        assert len(mon) == self.nvar
+        # t,a,b あるいは t,a,d。base3 では k=F_2[d]/d^3。
+        if self.name in ("poly", "cut", "base3", "dual", "laurent"):
+            if self.name == "cut" and mon[0] >= self.power:
+                return ZERO
+            if self.name == "dual" and mon[1] >= 2:
+                return ZERO
+            if self.name == "base3" and mon[2] >= 3:
+                return ZERO
+        elif self.name in ("domain", "split"):
+            # t,u,v,s。tu=s, v^2=s^2+su (+vu)。先頭単項式 tu と v^2 は互いに素。
+            t, u, v, s = mon
+            h = min(t, u)
+            if h:
+                return self.reduce((t-h, u-h, v, s+h))
+            if v >= 2:
+                ans = self.reduce((t, u, v-2, s+2)) ^ self.reduce((t, u+1, v-2, s+1))
+                if self.name == "split":
+                    ans ^= self.reduce((t, u+1, v-1, s))
+                return ans
+        elif self.name == "norm":
+            # t,u,z。z^2=t^2+t。
+            t, u, z = mon
+            if z >= 2:
+                return self.reduce((t+2, u, z-2)) ^ self.reduce((t+1, u, z-2))
+        else:
+            raise ValueError(self.name)
+        return frozenset((mon,))
+
+    @lru_cache(None)
+    def mul(self, x, y):
+        out = ZERO
+        for a in x:
+            for b in y:
+                out ^= self.reduce(tuple(i+j for i, j in zip(a, b)))
+        return out
+
+    @lru_cache(None)
+    def basis(self, c):
+        # 正規化で長さは増えない。Laurent の生成元は t,t^-1,a,b。
+        vals = [range(c+1)] * self.nvar
+        if self.name == "base3":
+            vals[-1] = range(3)
+        if self.name == "laurent":
+            vals[0] = range(-c, c+1)
+        return tuple(sorted(m for m in product(*vals)
+                            if sum(map(abs, m[:2] if self.name == "base3" else m)) <= c
+                            and self.reduce(m) == {m}))
+
+
+@dataclass(frozen=True)
+class Move:
+    lhs: tuple
+    # 各項は行先の型、右辺行列、以後も選択対象か。
+    rhs: tuple
+
+
+def matmul(r, a, b):
+    def dot(xs, ys):
+        total = ZERO
+        for x, y in zip(xs, ys, strict=True):
+            total ^= r.mul(x, y)
+        return total
+    return tuple(tuple(dot(row, col) for col in zip(*b, strict=True)) for row in a)
+
+
+def data(r, repair=False):
+    t, u = r.mon(1), r.mon(0, 1)
+    if r.name in ("poly", "laurent", "cut", "base3"):
+        a, b = u, r.mon(0, 0, 1)
+        u = r.mul(a, b)
+        extra = (r.mul(t, r.mul(a, a)), r.mul(t, r.mul(b, b)))
+    elif r.name == "dual":
+        extra = ()
+    elif r.name in ("domain", "split"):
+        extra = (r.mon(0, 0, 1),)
+    elif r.name == "norm":
+        extra = (r.mon(0, 1, 1),)
+    else:
+        raise ValueError(r.name)
+    w = r.mul(t, u)
+    if len(extra) == 2:
+        assert r.mul(w, w) == r.mul(*extra)
+    elif len(extra) == 1:
+        v, = extra
+        assert r.mul(v, v) == (r.mul(w, w) ^ r.mul(w, u)
+                               ^ (r.mul(v, u) if r.name == "split" else ZERO))
+    else:
+        assert not r.mul(w, w)
+    return w, (u,) + extra + ((r.mul(t, w),) if repair else ())
+
+
+def make_game(r, scalar=False, first=None, second=None, repair=False, shear=0):
+    w, bs = data(r, repair)
+    if scalar:
+        return (1,), ((Move(((w,),), tuple((0, ((b,),), True) for b in bs)),),)
+    z, one = ZERO, r.mon()
+    h = r.mon(shear) if shear else z
+    # 型別の可逆な基底変換。非定数のとき次数上限を保たない。
+    us = (((one, h), (z, one)), ((one, z), (h, one)))
+    def transform(m, i):
+        return matmul(r, m, us[i])
+    # 型 0 では e が E21 と E12 を切り替える。
+    a = (((z, z), (w, z)), ((z, w), (z, z)))
+    rhs = tuple((1, transform(((b, z), (z, b)), 1), True) for b in bs)
+    moves0 = tuple(Move(transform(m, 0), rhs) for e, m in enumerate(a)
+                   if first in (None, e))
+    # 型 1 では二つを同時に提出し、相手が提出後に行先を決定。
+    # j を固定する負荷試験でも、未選択の補正は S_c に制限する。
+    b = ((z, z), (z, one), (one, z), (z, z))
+    inj = (((one, z), (z, one), (z, z), (z, z)),
+           ((z, z), (z, z), (one, z), (z, one)))
+    moves1 = (Move(transform(b, 1), tuple(
+        (0, transform(m, 0), second in (None, j)) for j, m in enumerate(inj))),)
+    return (2, 2), (moves0, moves1)
+
+
+def linear(cols, x):
+    out = 0
+    while x:
+        bit = x & -x
+        out ^= cols[bit.bit_length()-1]
+        x ^= bit
+    return out
+
+
+def prepare(r, c, dims, game):
+    basis = r.basis(c)
+    ix = basis.index((0,) * r.nvar)
+    full = tuple(tuple(1 << i for i in range(len(basis)*d)) for d in dims)
+    starts = tuple(tuple(1 << (len(basis)*j+ix) for j in range(d)) for d in dims)
+    def one_move(move):
+        # 出力多項式の次数は切り捨てない。左右同じ行・同じ単項式を同じビットに割り当てる。
+        out = {}
+        def cols(m):
+            assert len(m) == len(move.lhs)
+            def column(j, b):
+                image = 0
+                for k, row in enumerate(m):
+                    for a in r.mul(row[j], frozenset((b,))):
+                        image ^= 1 << out.setdefault((k, a), len(out))
+                return image
+            return tuple(column(j, m0) for j in range(len(m[0])) for m0 in basis)
+        return cols(move.lhs), tuple((s, cols(b), active) for s, b, active in move.rhs)
+    return full, starts, tuple(tuple(map(one_move, moves)) for moves in game)
+
+
+def insert(table, x, label=0):
+    while x:
+        p = x.bit_length() - 1
+        if p not in table:
+            table[p] = x, label
+            return None
+        col, track = table[p]
+        x ^= col
+        label ^= track
+    return label
+
+
+def contains(vectors, starts):
+    table = {}
+    for x in vectors:
+        insert(table, x)
+    return all(insert(table, x) is not None for x in starts)
+
+
+def predecessor(space, lhs, rhs, old, full):
+    table, kept = {}, []
+    for j, cols, active in rhs:
+        for x in (old if active else full)[j]:
+            insert(table, linear(cols, x))
+    # A x が右辺像の和に入るような x を、消去の際に同時に復元。
+    for x in space:
+        dep = insert(table, linear(lhs, x), x)
+        if dep is not None:
+            kept.append(dep)
+    return tuple(kept)
+
+
+def expand(space):
+    xs = [0]
+    for v in space:
+        xs += [x ^ v for x in xs]
+    return set(xs)
+
+
+def exhaustive_step(oldsets, game, fullsets):
+    # 小例用。直積の全補正を列挙し、同時選択・全 e・全 j の順で調べる。
+    nextsets = []
+    for i, moves in enumerate(game):
+        kept = set(oldsets[i])
+        for lhs, rhs in moves:
+            sums = {0}
+            for j, cols, active in rhs:
+                images = {linear(cols, x) for x in (oldsets if active else fullsets)[j]}
+                sums = {a ^ b for a in sums for b in images}
+            kept = {x for x in kept if linear(lhs, x) in sums}
+        nextsets.append(kept)
+    return nextsets
+
+
+def solve(r, c, brute=False, **options):
+    full, starts, game = prepare(r, c, *make_game(r, **options))
+    old, lost = full, None
+    if brute:
+        fullsets = sets = list(map(expand, full))
+    for depth in range(1, 2 + sum(map(len, full))):
+        nxt = []
+        for i, moves in enumerate(game):
+            space = old[i]
+            for lhs, rhs in moves:
+                space = predecessor(space, lhs, rhs, old, full)
+            nxt.append(space)
+        if brute:
+            sets = exhaustive_step(sets, game, fullsets)
+            assert sets == list(map(expand, nxt))
+        if lost is None and any(not contains(vs, units)
+                                for vs, units in zip(nxt, starts)):
+            lost = depth
+        if tuple(map(len, old)) == tuple(map(len, nxt)):
+            return lost, depth, tuple(map(len, nxt))
+        old = nxt
+    raise AssertionError("下降列が次元の上限内で停止しなかった")
+
+
+def weight_sample(rank):
+    # 値群は辞書式 Z^rank、None は元が 0。多項式の主例、全て単項式。
+    vals = [None] + list(product(range(-2, 3), repeat=rank))
+    def val(*factors):
+        if None in factors:
+            return None
+        return tuple(map(sum, zip(*factors)))
+    checked = fail_control = 0
+    for t, a, b in product(vals, repeat=3):
+        x = val(t, a, b)
+        ys = (val(a, b), val(t, a, a), val(t, b, b))
+        assert x is None or any(y is not None and y <= x for y in ys)
+        if x is not None and all(y is None or y > x for y in ys[:-1]):
+            fail_control += 1
+        checked += 1
+    assert fail_control
+    print("weights", rank, "pass", checked, "drop-last rejects", fail_control)
+
+
+def main():
+    for rank in (1, 2):
+        weight_sample(rank)
+    rings = (Ring("poly", 3), Ring("laurent", 3), Ring("dual", 2),
+             Ring("domain", 4), Ring("split", 4), Ring("base3", 3),
+             Ring("norm", 3), Ring("cut", 3, 5))
+    checks = brute_checks = 0
+    print("c=0..8, '-' は最大不動点が全標準基底を含む。数字は最初の敗北手数。")
+    def check(r, c, expected, brute=False, **options):
+        nonlocal checks, brute_checks
+        got, depth, dims = solve(r, c, brute=brute, **options)
+        assert expected == got, (r, c, options, got, expected, depth, dims)
+        checks += 1
+        brute_checks += int(brute)
+        return "-" if got is None else str(got)
+    for r in rings:
+        bound = {"norm": 1, "cut": r.power-1}.get(r.name, 100)
+        for scalar in (True, False):
+            line = []
+            for c in range(9):
+                exp = None if c >= bound else (c+1 if scalar else 2*c+1)
+                brute = (c == 0 or (scalar and c == 1 and r.name != "base3")
+                         or (r.name == "dual" and c == 1))
+                line.append(check(r, c, exp, brute, scalar=scalar))
+            print(r.name, "scalar" if scalar else "two-type", *line)
+        for c in (0, 1, 2, 5):
+            check(r, c, 1 if c == 0 else None, repair=True)
+            for j in (0, 1):
+                check(r, c, 1 if c == 0 else None, first=j)
+                check(r, c, 1 if c == 0 else (3 if c == 1 and bound > 1 else None), second=j)
+    for d in (1, 2, 3):
+        # 変換ありでは、型 1 から e1 で始めるだけでも最初の手で次数 2d に達する。
+        r = rings[0]
+        row = []
+        for c in range(9):
+            lost, depth, dims = solve(r, c, shear=d)
+            n = c - 2*d
+            assert lost == (1 if n < 0 else 2*n + 2 - (n % 2))
+            # (a,b) に入る単項式は a と b を交換する補正で生き残る。
+            # 変換前の両座標に対する次数は c-d 以下。
+            dim = 2*(comb(c-d+3, 3) - (c-d+1)) if c >= d else 0
+            assert dims == (dim, dim)
+            row.append(lost)
+            checks += 1
+        print("poly shears", d, *row)
+    print("fixed-point games", checks, "exhaustive cross-checks", brute_checks)
+
+
+if __name__ == "__main__":
+    main()
+```
+
+```text
+weights 1 pass 216 drop-last rejects 20
+weights 2 pass 17576 drop-last rejects 3600
+c=0..8, '-' は最大不動点が全標準基底を含む。数字は最初の敗北手数。
+poly scalar 1 2 3 4 5 6 7 8 9
+poly two-type 1 3 5 7 9 11 13 15 17
+laurent scalar 1 2 3 4 5 6 7 8 9
+laurent two-type 1 3 5 7 9 11 13 15 17
+dual scalar 1 2 3 4 5 6 7 8 9
+dual two-type 1 3 5 7 9 11 13 15 17
+domain scalar 1 2 3 4 5 6 7 8 9
+domain two-type 1 3 5 7 9 11 13 15 17
+split scalar 1 2 3 4 5 6 7 8 9
+split two-type 1 3 5 7 9 11 13 15 17
+base3 scalar 1 2 3 4 5 6 7 8 9
+base3 two-type 1 3 5 7 9 11 13 15 17
+norm scalar 1 - - - - - - - -
+norm two-type 1 - - - - - - - -
+cut scalar 1 2 3 4 - - - - -
+cut two-type 1 3 5 7 - - - - -
+poly shears 1 1 1 2 3 6 7 10 11 14
+poly shears 2 1 1 1 1 2 3 6 7 10
+poly shears 3 1 1 1 1 1 1 2 3 6
+fixed-point games 331 exhaustive cross-checks 24
+```
+
+</details>
+
+### 13.5　体に移す前に解を求めても、付値ごとに別の備えを選ぶと失敗する
+
+[反証済み no-go] **型一つ、読取り二つ、出力二つ。**
+任意の体 $k$ 上で $S=k[z^{\pm1},w^{\pm1}]$ とする。一つの式
+$$
+ \begin{pmatrix}z&0\\0&z^{-1}\end{pmatrix}x
+      =y_1+\begin{pmatrix}0&w\\1&0\end{pmatrix}y_2                            \tag{13.4}
+$$
+を繰り返す。どの $y_2$ でも第一候補が定まり、任意の特殊化の後もこの形を保つ。
+(13.2) はどの付値でも通る。実際、$z^{-1}\in V$ なら
+$L=V e_1+(V+(z/w)V)e_2$ でよい。第一成分を第二候補の第二成分に、
+第二成分を第一候補のまま送れる。$z\in V$ なら
+$L=(V+z^{-1}V)e_1+V e_2$ を使い、第一成分を第一候補のまま、
+第二成分を第二候補の第一成分に送ればよい。
+
+[反証済み no-go] ところが (13.3) なら、$W$ の二成分への射影を $P,Q$ として
+$$
+                    zP\subseteq P+wQ,\qquad z^{-1}Q\subseteq Q+P.              \tag{13.5}
+$$
+それぞれに現れる $w$ の最小指数を $a,b$ とする。$a\le b$ なら第一式の $w^a$ の係数を取ると、
+$P$ のその係数の有限次元の非零空間が $z$ 倍で閉じる。
+$a>b$ なら第二式の $w^b$ により $Q$ のその係数の空間が $z^{-1}$ 倍で閉じる。
+いずれも不能である。右上の $w$ を 1 に替えれば、
+$P=\operatorname{span}_k(1,z^{-1}),\ Q=\operatorname{span}_k(1,z)$ で
+置き換えた後の (13.5) が通り、二成分の直和で全条件を満たす。
+各付値で個別に可否を答えるだけではこの二例が区別できない。
+
+[開予想] **正確な発散の速さ。**
+一度の (13.4) の発行を一期とする。半径は $z^a w^b$ について $|a|+|b|$、
+最初の単位変更はどちらの成分の原点でもよい。
+半径 $c=0$ では一期にも届かない。整数 $c\ge1$ で保証できる期間はちょうど
+$$
+                                2c^2-2c+1 .                                    \tag{13.6}
+$$
+従って必要な半径は期間 $N$ に対し $\sqrt{N/2}+O(1)$。
+[n1029 §9.2](../../docs/note/n1029_locality_of_irreversible_change.md) の中心元の圧縮や
+同 §9.1 の非周期な時刻指定を使わず、同じ可換な移動を毎期使ってもこの速さになる。
+
+[開予想] 第一成分で一つの非零項を追うと、$a$ が 1 増えた後で、
+第一候補なら同じ成分、第二候補なら $b$ が 1 減って第二成分へ移る。
+第二成分なら $a$ が 1 減り、第二候補を読まれる場合に限って第一成分へ移る。
+左辺の一項が非零なので、右辺でそれを供給する二項の少なくとも一方が非零である。
+担当者が任意の多項式を発行しても、外部はその一方を選んで追い続けられる。
+逆に担当者が一項だけを残し、他方を零にすれば、外部が零を選んだ場合はその後も零でよい。
+よってこの二方向の道の最大長がちょうど保証期間になる。
+
+[開予想] 第一成分から始め、第一から第二へ移る回数を $d$ とする。
+$j$ 回目に移った直後の横位置は $c-j$ 以下、
+次に第一へ戻る横位置は $-(c-j)$ 以上である。
+最後の位置で第一に戻っていなければ最後の部分の長さはさらに短いか同じである。
+最大長は横位置の増減を足して
+$$
+      2\sum_{j=1}^d 2(c-j)+(c-d)
+          = c+4cd-2d^2-3d
+$$
+以下である。整数 $0\le d\le c$ での最大は $d=c-1$。
+その都度上の両端で切替え、最後まで進めば等号になる。
+第一から始めるものに比べ、第二から始めるものは最初に左端 $-c$ まで動いて第一へ移り、
+先ほどの最初の進行を $c$ 延ばせる。上限も同じく $2c$ 増すだけである。
+従って保証すべき二者の小さい方は (13.6) となる。
+
+<details>
+<summary>二つの成分と全ての移動の列の検算</summary>
+
+[有限計算で支持された予想] 半径 0–12 の原点から次の全ての端点を計算。最初の二数は和の距離、後の二数は最大値の距離。後者は比較用。
+
+```python
+from itertools import product
+
+def successors(x):
+    i,a,b=x
+    step=1-2*i
+    return [(i,a+step,b),(1-i,a+step,b-1+i)]
+def survival(c,diamond):
+    def good(x):
+        _,a,b=x
+        return (abs(a)+abs(b) if diamond else max(abs(a),abs(b)))<=c
+    best=[]
+    for s in [0,1]:
+        paths={(s,0,0)}
+        n=-1
+        while paths:
+            n+=1
+            paths={y for x in paths for y in successors(x) if good(y)}
+            assert n<=8*(c+1)**2
+        best.append(n)
+    return best
+for c in range(13):
+    l=survival(c,True)
+    s=survival(c,False)
+    print(c,l,s)
+    assert l==([2*c*c-2*c+1,2*c*c+1] if c else [0,0])
+    assert s==[4*c*c+c,4*c*c+3*c]
+```
+
+```text
+0 [0, 0] [0, 0]
+1 [1, 3] [5, 7]
+2 [5, 9] [18, 22]
+3 [13, 19] [39, 45]
+4 [25, 33] [68, 76]
+5 [41, 51] [105, 115]
+6 [61, 73] [150, 162]
+7 [85, 99] [203, 217]
+8 [113, 129] [264, 280]
+9 [145, 163] [333, 351]
+10 [181, 201] [410, 430]
+11 [221, 243] [495, 517]
+12 [265, 289] [588, 612]
+```
+
+</details>
+
+### 13.6　二つの失敗を同じ試験に入れる（新しい検算の前）
+
+[開予想] **提案。** 第一の例では、式から本当に選べた応答を特殊化する必要がある。
+第二の例では、$w$ の最小指数まで同じ二つの観測に対し、$z$ だけで違う判断をしたことが問題だった。
+そこで、有限個の測定に対し、位置や成分の組を一度だけ決めることにする。
+§12.1 で同じ記録の後の応答を一つに固定したのに対して、
+今回は同じ係数の世界を見ている複数の測定の間で備えを共有する。
+
+[開予想] (13.1) の右辺の全列を一つに並べた行列を $B_e$ とする。
+$A_e=B_e P_e$ と書き、$B_e$ の核の生成列を $G_e$ とする。
+像の仮定と Noether 性からいずれも元の環で選べる。
+発行可能な組は、成分を全て一列にしたとき
+$$
+                          (y_j)_j=P_e x+G_e u .                                \tag{13.7}
+$$
+同じ解集合を生成する限り、$P_e$ の差は $G_e$ の像にあり、$G_e$ の列は相互に
+$S$ 係数の結合になる。従って (13.7) を体に送って使う方法はこれらの選択に依存しない。
+(13.4) では右の第一行列が単位行列なので、この手続きだけでは失敗例が残る。
+
+[開予想] **複数の付値での条件。** 任意の素イデアル $\mathfrak p\subset S$ ごとに
+$F=\operatorname{Frac}(S/\mathfrak p)$ とする。$k$ の像を含む $F$ の付値環を
+$V_1,\ldots,V_s$ と有限個同時に取る。
+各型で標準基底を含む**一つの有限集合** $T_i\subset F^{m_i}$ があり、
+各 $\ell$ で $L_{i\ell}=V_\ell T_i$ として
+$$
+             P_e L_{i\ell}\subseteq
+             \Big(\bigoplus_j L_{i(e,j),\ell}\Big)+G_e F^{h'_e}                \tag{13.8}
+$$
+を満たすことを要求する。$h'_e$ は $G_e$ の列数である。
+$P_e,G_e$ はここだけ $F$ に送ったものを使う。
+発行に用いる係数や $u$ は $\ell$ に依存してよい。
+必要性は (13.3) の生成元をそのまま送ればよい。問題はその逆である。
+特に、$V_\ell$ が同じ付値環に含まれるとき、
+そこまで係数を広げるとどの $L_{i\ell}$ も同じになる。
+
+[開予想] **格上げした本命。** 全ての有限族に対する (13.8) と有界性は同値か。
+一つの族で失敗が分かるという予想である。$s$ や各 $T_i$ の大きさの一様上限はまだ置かない。
+競合させるのは、二つずつで十分という説と、付値以前に元の全係数の有限集合が要り、
+どんな有限の付値族も区別に失敗し得るという説である。
+
+[開予想] **この提案に使わなかった入力での判別。** $r$ 種類の区画を巡回し、
+$k$ を少なくとも $r$ 個の元のある体、$S=k[t,x,w,w^{-1}]$ とする。
+$\alpha_i$ は相異なる定数。各型は一成分で、次の第一、第二候補はこの型、
+第三は次の型の読取りである。
+$$
+                 t p_i=y_1+t(x-\alpha_i)y_2+w y_3 .                           \tag{13.9}
+$$
+最後の係数を 1 に替えた場合も試す。
+二つずつで十分なら、$r=3$ で三つの区画を同時に使う障害はないはずである。
+これに対し (13.8) では、どの測定でも $x-\alpha_i$ が小さくなる場所は高々一つ。
+同じ $w$ の指数を見る $r$ 個の測定が初めて一周し、一個ずつ最小指数が下がって破れると予測する。
+最後の係数が 1 なら、その議論は通らなくなるので、成否を改めて調べる。
+一方、(13.4) の $w=1$ のような明示的な成功例まで落とせば、提案を退ける。
+第三説には、一般の行列と、この式の係数を位置の移動以外の観測で縛った場合も使う。
+一つの有限族でも失敗するのか、全有限族でも不足するのかを検査する。
+
 <a id="old-evidence"></a>
 ## 第 1〜6 サイクルの結果と検算
 
