@@ -6951,6 +6951,354 @@ $\mu(R)Q$ がこれを超えた説はこの実装だけで反証される。
 (11.8) では直結の採否が決まらず、(12.1) なら直結と共有した振替表の案がともに落ちると予測する。
 ここでは二つの判断、**既存の分担のまま運用できるか、独立に発行する部分を替える必要があるか** を調べる。
 
+### 12.3　最初の二説の反証と三説の違い
+
+[反証済み no-go] いずれの入力でも任意の二成分が残る一成分を決める。
+従って許可は全て単点になる。全点での最大直積の逆数を使うと $\mu(R)Q=|R|$。
+5 値の和では $25>5^{3/2}$。この説は単点での実装を排除する。
+
+[開予想] **実三重積を数値最適化せずに測る。**
+$m$ を奇素数とする。一様積での $m$ 値の和に対し、第二説の値は
+$$
+                 \mu(R)Q=\frac{(1+(m-1)\sqrt{2})^2}{m}.
+$$
+実際 $R$ 上で 1 を取る三重配列 $T$ で、通常のユークリッド単位ベクトル三つに適用した
+絶対値の最大を最小にする。最小値を $s$ とすると $Q=m^3/s^2$。
+一方は $\sqrt m$ 倍の座標ベクトルを使い、他方は二次モーメントの条件で
+各列を $1/\sqrt m$ 倍して作った作用素が縮小写像であることによる。
+加算の平行移動と零でない同時乗算で平均してよい。従って $T$ は外である定数 $c$ を取る。
+正規直交な Fourier 基底で定数の係数が $\sqrt m(1+(m-1)c)$、
+ほかの各周波数の係数は $\sqrt m(1-c)$。実ベクトルでは逆符号の二周波数は複素共役になり、
+その対の三重積のノルムは係数の絶対値の $1/\sqrt2$ 倍である。
+実際対の中で両成分の長さは等しく、同位相の余弦で等号になる。
+直交する組の和のノルムは各組の最大値に等しいので、この二つの絶対値を等しくして結論を得る。
+$m=5$ で約 $8.863$。単点の費用 $\sqrt{125}$ 以内に留まる。
+
+[反証済み no-go] **第二説も破れる。** 四元数の四つの基底元に 2 を掛ける。
+三重積 $(x,y,z)\mapsto\langle xy,z\rangle$ は実単位ベクトル上で絶対値 1 以下、
+選んだ 10 組では $\lambda=8$。これで $\mu(R)Q=10>8$。
+同じ係数の作用素でも、組ごとにノルム 1 以下であることだけでは、
+三つの接点で同じ添字を共有することを表せない。
+独立の確認として八元数では $36>\sqrt{512}$。さらに小さくするには実二次元の
+$1,i$ だけでよく $3>\sqrt8$。一値の同数の候補では反例がない。
+
+[開予想] **三接点の値。** 二辺の名前を持つ部門で、対が $(a,b)$ なら
+$mE_{ab}$ を使う。$E_{ab}$ は一つの行列単位。巡回の向きに取れば許可組上の跡は $m^3$、
+$\mu(R)Q=m^3$ に達し $m=3$ で 27。最大直積による上限に一致する。
+対角行列に限ると $m^2$ 以下。この上限と一般の単点の場合の第三説を次節で導く。
+
+<details>
+<summary>二重化した乗法、奇素数の加法、接点の名前</summary>
+
+[有限計算で支持された予想] 次元 1, 2, 4, 8, 16 で積の二乗ノルムの係数を全列挙して積性の有無を調べた。次元 16 では同じ反証を主張しない。奇素数 3–13 の比較には平方根の有理上界を使う。最後は 2–5 値の接点を調べる。
+
+```python
+from itertools import product
+from collections import Counter
+from fractions import Fraction as F
+from math import sqrt
+
+# Cayley-Dickson basis multiplication: (a,b)(c,d)=(ac-d*b,da+bc*)
+def mul(d,x,y):
+    if d==1:return 1,0
+    h=d//2
+    a=x%h
+    b=y%h
+    if x<h and y<h:return mul(h,a,b)
+    if x<h:
+        s,t=mul(h,b,a)
+        return s,h+t
+    if y<h:
+        s,t=mul(h,a,b)
+        return (-s if b else s),h+t
+    s,t=mul(h,b,a)
+    return (s if b else -s),t
+
+def check(d):
+    D=range(d)
+    c=Counter()
+    R=[]
+    for i,j in product(D,repeat=2):
+        a,k=mul(d,i,j)
+        if a==1:R.append((i,j,k))
+        for u,v in product(D,repeat=2):
+            b,l=mul(d,u,v)
+            if k==l:
+                c[tuple(sorted([i,u])+sorted([j,v]))]+=a*b
+    multiplicative=+c==Counter({(i,i,j,j):1 for i,j in product(D,repeat=2)}) and not -c
+    assert multiplicative==(d<=8)
+    assert all(len(set((x[i],x[(i+1)%3]) for x in R))==len(R) for i in range(3))
+    print('basis, norm product, positive rows, square, singleton cost squared',
+          d,multiplicative,len(R),len(R)**2,d**3)
+for d in [1,2,4,8,16]:check(d)
+
+for m in [3,5,7,11,13]:
+    R=[(a,b,(a+b)%m) for a,b in product(range(m),repeat=2)]
+    assert all(len(set((x[i],x[(i+1)%3]) for x in R))==len(R) for i in range(3))
+    hi=F(1415,1000)
+    assert hi**2>2 and ((hi*(m-1)+1)**2/m)**2<m**3
+    print('sum',m,len(R),round((sqrt(2)*(m-1)+1)**2/m,6),round(m**1.5,6))
+
+for m in [2,3,4,5]:
+    D=list(product(range(m),repeat=2))
+    # E_ab E_cd E_ef has trace δ_bc δ_de δ_fa.
+    R=[(x,y,z) for x,y,z in product(D,repeat=3)
+       if x[1]==y[0] and y[1]==z[0] and z[1]==x[0]]
+    assert len(R)==m**3 and all(len(set((x[i],x[(i+1)%3]) for x in R))==len(R) for i in range(3))
+    print('cycle',m,'diagonal upper, rows, sqrt product',m*m,len(R),m**3)
+```
+
+```text
+basis, norm product, positive rows, square, singleton cost squared 1 True 1 1 1
+basis, norm product, positive rows, square, singleton cost squared 2 True 3 9 8
+basis, norm product, positive rows, square, singleton cost squared 4 True 10 100 64
+basis, norm product, positive rows, square, singleton cost squared 8 True 36 1296 512
+basis, norm product, positive rows, square, singleton cost squared 16 False 136 18496 4096
+sum 3 9 4.885618 5.196152
+sum 5 25 8.862742 11.18034
+sum 7 49 12.852938 18.520259
+sum 11 121 20.844025 36.482873
+sum 13 169 24.841625 46.872167
+cycle 2 diagonal upper, rows, sqrt product 4 8 8
+cycle 3 diagonal upper, rows, sqrt product 9 27 27
+cycle 4 diagonal upper, rows, sqrt product 16 64 64
+cycle 5 diagonal upper, rows, sqrt product 25 125 125
+```
+
+</details>
+
+### 12.4　分布、被覆、三つの接点
+
+[開予想] **同値な測定。** 以後は第三説だけを扱う。各部門で $M_i$ 個の許可を登録し、
+組の集合 $D$ を任意に選ぶ。$U=\bigcup_{z\in D}\prod_i B_i(z_i)\subseteq R$ とすると、
+全ての問題について (12.1) が成立することと、次のそれぞれは同値である。
+$$
+ \begin{aligned}
+   \lambda^2\mu(U)&\le\sqrt{M_1M_2M_3},                                       \tag{12.2}\\
+   \lambda^2 \sum_x\mu(x)
+      \max_{z\in D:\,x_i\in B_i(z_i)\ \forall i}
+           \sqrt{q_1(z_1)q_2(z_2)q_3(z_3)}&\le1.                                \tag{12.3}
+ \end{aligned}
+$$
+ここで $q_i$ は任意の確率分布であり、空の最大は零である。
+(12.3) の左辺の対数は、各 $x$ で最大を与える組を取り、その値と $\mu(x)$ の積に
+比例する入力分布を使うと
+$2\log\lambda-L_*+\tfrac12\sum_i\mathbb E\log q_i(Z_i)$ になる。
+各期待値は $-H(Z_i)$ 以下。逆に任意の入力と許可に対し $q_i$ を実際の記録の分布に取り、
+対数和不等式を用いると (12.3) の左辺の対数は $2\log\lambda-L_*-S/2$ 以上である。
+全項が零の試験は自明。一様な $q_i$ を選べば (12.2) が出る。
+
+[開予想] **被覆から分布へ戻す。** 共同分布の独立な $b$ 件で、
+入力の $\mu^{\otimes b}$ に対する対数尤度比が $b(L_*+\epsilon)$ 以下、
+各記録列の負の対数確率が $b(H(Z_i)+\epsilon)$ 以下の組に限る。
+その確率は 1 に近づく。これらの記録列による被覆は $\mu^{\otimes b}$ の下で
+少なくとも $(1-o(1))2^{-b(L_*+\epsilon)}$。各部門の許可は対応する $b$ 個の直積、
+記録数は $2^{b(H(Z_i)+\epsilon)}$ 以下。各行列のテンソル積で試験は
+$\lambda^b$ になるので、(12.2) の対数を $b$ で割って $b$ を増やし $\epsilon$ を零に近付ければよい。
+固定した大きさでの同値とは主張しない。
+
+[開予想] **一つの接点からの上限。** $i,j,k$ を巡回順に取り、$W_j,W_k$ が共有する次元を $d$ とする。
+次の三つの式は直接に従う。
+$$
+ \begin{aligned}
+  \lambda^2\mu(U)&\le d M_i,\qquad \lambda^2\mu(U)\le M_jM_k,\\
+  2\log\lambda-L_*&\le \min\{\log d+H(Z_i),\,H(Z_j,Z_k)\}.                       \tag{12.4}
+ \end{aligned}
+$$
+$B_i$ を一つ固定すると、これと両立する他の二部門の組の合併 $V$ 全体に対し
+$B_i\times V\subseteq R$。$F=\mathbb E[W_i\mid B_i]$ とおく。
+確率零の集合は除く。$\mu_i(B_i)\|F\|_2^2\le1$。
+二つの行列のベクトル化に対する双線形形式 $\operatorname{tr}(F W_j W_k)$ の
+係数の二乗和は $d\|F\|_2^2$。二次モーメントの二つの条件で二乗平均はそれ以下なので、
+$\lambda^2\mu_i(B_i)(\mu_j\times\mu_k)(V)\le d$。和を取れば第一式が出る。
+第二式は二記録を固定して残りを合併する §11.4 の評価である。
+上の反復を各々に用い、第二式では出現した記録対の個数で数えれば最後の行を得る。
+
+[開予想] **係数 2 に達する範囲。** $I(Z_j;Z_k)\ge\log d$ となる接点が一つでもあれば、
+(12.4) の最小値を平均値で抑えて (12.1) を得る。特に行列の積を一か所で切って
+行ベクトル、任意の行列、列ベクトルにできる場合は一切の重複制限が要らない。
+全て対角なら、先の係数の二乗和はどの軸で見ても $\|F\|_2^2$ なので
+$\lambda^2\mu(U)\le\min M_i$。§12.3 の $m^2$ の上限はここから出る。
+
+[開予想] **許可の直積が交わらない場合。** $A_i$ の第 $x$ 列を
+$\sqrt{\mu_i(x)}\,\operatorname{vec} W_i(x)$ とし、各 $\sqrt{\mu_i}\,\mathbf1_{B_i(z)}$
+の張る空間への直交射影を $P_i$ とする。この部分空間は複素共役で不変。
+$P_i$ を各文字側に施した跡の配列は、$\prod_i P_i$ の記法をテンソル積と読んで、
+元の配列の射影である。二乗和は $A_iP_i A_i^*$ を §11.4 のように組み替えた
+巡回積の跡で、各二乗和ノルムの積以下。
+$A_i$ は縮小写像、$P_i$ の階数は $M_i$ 以下だからこの上限は $\sqrt{\prod_i M_i}$。
+選んだ直積どうしが交わらなければ $\sqrt\mu\,\mathbf1_U$ 自体が射影の像にある。
+このベクトルとの内積を取れば (12.2) を得る。
+一つ一つの直積内で任意に多数の点があってよく、各部門だけ見ると許可が重なってもよい。
+特に単点の記録には有効で、§12.2 の全入力に対して第三説が残る。
+(12.1) では、記録の台となる相異なる組の直積が交わらないとき、独立反復で同じ性質が保たれる。
+
+### 12.5　二通りの証明の壁
+
+[反証済み no-go] **相関を全てエントロピーの表に移す試み。**
+(11.4) の二式、$B\le J+L$、二記録固定、(12.4) はいずれも無条件に使えた。
+(11.4) の二つの行列評価を終えてから、記録のエントロピー不等式をどれだけ増やしても
+$11/7$ を上げられない。次の例では、エントロピーは全て実際の確率変数から取るが、
+$A$ と次元は不等式に入れる数値であり、この $A$ を返す行列は与えない。
+
+各部門に独立な 8 ビット $X_i$ を置く。$Z_i$ は $X_i$ と、隣の二部門の
+$(0,0),(1,3),(2,4)$ 番目のビットをそれぞれ排他的論理和にした三つの値である。
+添字は零からとし、隣を $i+1,i+2$ の順に取る。
+$H(Z_i)=11,\ H(Z_i,Z_j)=21$。二人を固定すると残りの 8 ビット中
+$0,1,2,3,4$ の五つが分かる。よって
+$$
+ S=33,\quad J=B=24,\quad K=3,\quad L=0,\quad
+ S-J+B/2=5B/6+K/3=7S/11=21 .
+$$
+$A=21$、三つの接点の次元 $2^{10}$ とすると全て通るが $S<2A$。
+実際には $X$ の台が全体なら $A\le0$ が単一の直積から出る。
+この不整合は $L$ を正にしても式だけからは消えない。
+上の情報を $n$ 回独立に取り、全部門の入力と記録のそれぞれに同じ公平な一ビットを加える。
+$S=33n+3,\ J=24n+1,\ B=24n+3,\ K=3n+3,\ L=2$ となり、
+$A=21n$、各次元 $2^{10n}$ なら上の式は全て通り、$S+2L<2A$ のままである。
+許可の重複を扱う前に記録と入力の相関を数値だけに置き換える**証明の一手**が失敗した。
+
+[反証済み no-go] **行列のまま一部門ずつ消去する試み。**
+他二部門が単点のときから始める。$T$ を跡の配列に $\sqrt\mu$ を掛けたものとし、
+一部門対他二部門で並べた行列を $T_{(i)}$ とする。このとき
+$$
+                 \|T_{(i)}\|_4^2\le\sqrt{M_jM_k}
+$$
+が得られる。$\|\cdot\|_4$ は特異値の四乗和の四乗根。
+実際 $A_i$ の作用を外すと、他二行列の積を一列にしたベクトルの二次モーメントは、
+$A_j A_j^*$ と $A_k A_k^*$ の行と列を組み替えた二行列の積をもう一度並べ替えたもの。
+その二乗和ノルムは $\sqrt{M_jM_k}$ 以下である。ここでは他二部門の未使用文字を除く。
+従って下からも
+$$
+               \lambda^2\mu(U)\ \le\ \sqrt{M_i}\,\|T_{(i)}\|_4^2                 \tag{12.5}
+$$
+を示せれば、重複のある一部門を処理できる。
+この方針は **実際の跡の配列に対して** 破れる。
+
+[反証済み no-go] §5.2 の五点を二部門で使い、第三は一点とする。
+確率の比は $a=(1,16,16,16,16)$ と $b=(2,25,25,25,25)$。
+$i=0$、$j=0$ または $i=j$ なら $T'_{ij}=1$、残りで $-1/20$。
+$P_{ij}=\sqrt{\mu_1(i)\mu_2(j)}T'_{ij}$ とする。第一の部門は
+$\{0,i\}$ の四許可。第二が $j>0$ のときは $i=j$、零のときはどれでも使う。
+$W_1(i)=e_i^\mathsf T/\sqrt{\mu_1(i)}$、
+$W_2(j)=P_{\cdot j}/(\|P\|_{\rm op}\sqrt{\mu_2(j)})$、第三で 1。
+これで $\lambda=1/\|P\|_{\rm op}$、$T_{(1)}=\lambda P$ となる。しかし
+$$
+       \mu(U)^2-4\|P\|_4^4
+         =(61/221)^2-4\cdot23248/1221025=33/1221025>0 .
+$$
+(12.5) は本命より**真に強い命題**であり、独立反復で比の隔たりは拡大する。
+この例で本命そのものは (12.4) により成立する。一方向の特異値で三つの接点を置き換えたことが問題である。
+
+<details>
+<summary>一部門での四乗和と、三部門の情報量を別々に測る</summary>
+
+[有限計算で支持された予想] 5 点の全 25 組で有理数の差を計算。24 入力ビットでは二元体の消去により全部門と各二部門のエントロピーを測った。
+
+```python
+from fractions import Fraction as F
+from math import prod
+from itertools import product,combinations
+P=range(5)
+a=[1]+[16]*4
+b=[2]+[25]*4
+def raw(i,j):
+    return 20 if i*j==0 or i==j else -1
+def one(i,j):
+    return raw(i,j)==20
+# Constant by the weighted matrix product. G=A A*, exact on the diagonal.
+R=[[sum(k*raw(i,j)*raw(l,j) for j,k in enumerate(b)) for l in P] for i in P]
+N=sum(a)*sum(b)
+s=F(sum(a[i]*a[j]*R[i][j]**2 for i,j in product(P,repeat=2)),(N*400)**2)
+p=F(sum(a[i]*b[j]*one(i,j) for i,j in product(P,repeat=2)),N)
+assert p**2>4*s
+print('area, fourth power, squared difference',p,s,p**2-4*s)
+for m in range(1,5):
+    # After n copies, the loss multiplies.
+    print(m,round(float((p**2/(4*s))**m),10))
+# Formal entropy data over 24 independent bits. Each block of 8 bits is observed at its own end.
+def rank(vec):
+    basis={}
+    for v in vec:
+        while v:
+            k=v.bit_length()
+            if k not in basis:
+                basis[k]=v
+                break
+            v^=basis[k]
+    return len(basis)
+X=[[1<<(8*i+j) for j in range(8)] for i in range(3)]
+Z=[v+[X[(i+1)%3][j]^X[(i+2)%3][k] for j,k in [(0,0),(1,3),(2,4)]] for i,v in enumerate(X)]
+hs=[rank(z) for z in Z]
+hij=[rank(x+y) for x,y in combinations(Z,2)]
+S=sum(hs);J=rank(sum(Z,[]));D=sum(rank(x) for x in X);K=2*S-sum(hij)
+assert (S,J,D,K)==(33,24,24,3)
+A=21
+assert S-J+D/2==5*D/6+K/3==min(hij)==7*S/11==A
+assert A<=(min(hs)+10)
+assert S<2*A
+print('ranks, pair ranks, S J D K A',hs,hij,S,J,D,K,A)
+```
+
+```text
+area, fourth power, squared difference 61/221 23248/1221025 33/1221025
+1 1.0003548692
+2 1.0007098644
+3 1.0010649855
+4 1.0014202327
+ranks, pair ranks, S J D K A [11, 11, 11] [21, 21, 21] 33 24 24 3 21
+```
+
+</details>
+
+### 12.6　長い閉路と交わる変更に戻す（追加検算前）
+
+[開予想] **三接点で全ての奇数長を扱えるという予測。**
+同じ記録の試験を部門の対ごとに行う。自己ループのない任意の有限多重グラフ $G$ に
+接点を辺として置き、端点の二部門で同じ添字を使う。各部門は候補に依存する複素テンソルを一つ出す。
+脚は接する辺と一対一。二次モーメントは全脚を一列にして測り、単位作用素以下とする。
+全ての添字について、各頂点の成分を掛けて足した数を $R$ 上で一定の $\lambda>0$ とする。
+ここでの添字は検査に使うもので、実装が共有してよい情報とは別である。
+
+[開予想] 任意の三色で塗り分けられる $G$ について (12.1) が成り立つという命題は
+三部門での (12.1) と同値である。三角形を取れば一方向は明らかである。
+同色の全ての部門をまとめ、候補は直積、記録は組、テンソルも積にする。
+内部に辺がないから、他の二色への全ての脚をそれぞれ一つに束ねるだけで三つの行列になる。
+順序をそろえて巡回積の跡を取る。辺のない組には次元 1 を使う。
+各行列の二次モーメントは成分の積と添字の並べ替えであり、基準積分布での条件が保たれる。
+入力の偏りは不変、記録のエントロピーの和は増えない。
+元の部門の実装で生じる許可の直積を使い続ければ足りる。これで逆が従う。
+
+[開予想] **X1 全体。** $k\ge3$、有限非自明群 $G_0$ の非自明既約表現の最小次数を $D$ とする。
+一件で $k$ 個の元の積が単位元でないことを要求する。
+基準は独立一様。各部門で
+$$
+        W_i(g)=\bigoplus_{\rho\ne1}
+               (D/d_\rho)^{(k-2)/(2k)}\sqrt{d_\rho}\,\rho(g)
+$$
+とし、一部門で符号を替える。係数の直交性から二次モーメントは条件を満たし、
+積の跡は $-D^{(k-2)/2}\sum_{\rho\ne1}d_\rho\chi_\rho(\prod_i g_i)$。
+従って $R$ 上の $\lambda^2=D^{k-2}$。全ての閉路は三色で塗れるので、
+$b$ 件の場合も (12.2) が使えれば
+$$
+              \prod_i M_i\ \ge\
+              \bigl[D^{k-2}(1-1/|G_0|)\bigr]^{2b}.                          \tag{12.6}
+$$
+これが [n1033 §7.1 X1](../../docs/note/n1033_composition_information_and_the_dynamics_of_repair.md)
+で未決の (I-a) を **全ての奇数長** で与える。
+同節の他の面と構成を合わせれば共同率領域そのものが決まる。
+同一の部門が離れた場所で同じ記録を使う場合は、その部門に同じ色を要求する。
+多くの語を同じ実装で扱うときも、それらが作る全ての辺を同時に三色で塗れれば
+各語の試験の積を使える。辺の多重度を捨てない。
+四部門の全ての二者に接点があれば、これだけでは結論は出ない。
+
+[開予想] **係数と条件の判別。** 同じ三部門を何度も使うときは、
+各組の掛ける順番と群を替えても同じ下界を足せるはずである。
+逆に部門内部で二つの脚を結ぶことを許すと、一頂点でも $\lambda$ をいくらでも大きくできる。
+当事者の共有する記録を一人分の費用だけで使ったときも失敗すると予測する。
+長さ 3–9 の巡回語、同じ辺を再使用する複数の語、異なる順序、整数の合同と
+非線形な複数の条件を混ぜて検査する。
+
 <a id="old-evidence"></a>
 ## 第 1〜6 サイクルの結果と検算
 
