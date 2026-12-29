@@ -41,12 +41,13 @@ fn extract_verify_inv_summary(
 ) -> (Verdict, BTreeSet<String>, BTreeMap<String, u8>) {
     let mut violated = BTreeSet::new();
     let mut per_inv_status: BTreeMap<String, u8> = BTreeMap::new();
+    // `verify_outcomes` の実スキーマ（`invariants[*].qname` / `status`）から各不変条件の状態を読み取る（R4 Major-2）。
     if let Some(WireJson::Obj(vo)) = v_ev.certificates.get("verify_outcomes")
-        && let Some(WireJson::Arr(items)) = vo.get("outcomes")
+        && let Some(WireJson::Arr(items)) = vo.get("invariants")
     {
         for item in items {
             if let WireJson::Obj(m) = item
-                && let Some(WireJson::Str(qname)) = m.get("invariant")
+                && let Some(WireJson::Str(qname)) = m.get("qname")
                 && let Some(WireJson::Str(st)) = m.get("status")
             {
                 match st.as_str() {
@@ -64,8 +65,22 @@ fn extract_verify_inv_summary(
             }
         }
     }
+    // `open_domain` 証跡の `missing_completes[*].invariant` に記載された未網羅不変条件もすべて Undetermined (2) へ反映する。
+    let mut marked_open_domain = false;
+    if let Some(WireJson::Obj(od)) = v_ev.certificates.get("open_domain")
+        && let Some(WireJson::Arr(missing_comps)) = od.get("missing_completes")
+    {
+        for item in missing_comps {
+            if let WireJson::Obj(m) = item
+                && let Some(WireJson::Str(qname)) = m.get("invariant")
+            {
+                per_inv_status.insert(qname.clone(), 2u8);
+                marked_open_domain = true;
+            }
+        }
+    }
     // `partial` で全補完成立 (Verdict::Established) となった場合は全不変条件を 0 へ同期し、
-    // 逆に `open_domain` 未網羅で `Verdict::Undetermined` となった場合は対象不変条件を 2 へ反映する。
+    // `Refuted` / `Undetermined` 時は `findings` 側の情報も補完する。
     if v_env.verdict == Verdict::Established {
         violated.clear();
         for q in inv_names {
@@ -82,23 +97,14 @@ fn extract_verify_inv_summary(
             }
         }
     } else if v_env.verdict == Verdict::Undetermined {
-        let mut any_marked = false;
+        let mut any_marked = marked_open_domain || per_inv_status.values().any(|&st| st == 2u8);
         for f in &v_env.findings {
             if f.severity == Severity::Blocking
                 && let WireJson::Obj(d) = &f.detail
+                && let Some(WireJson::Str(q)) = d.get("invariant")
             {
-                if let Some(WireJson::Str(q)) = d.get("invariant") {
-                    per_inv_status.insert(q.clone(), 2u8);
-                    any_marked = true;
-                }
-                if let Some(WireJson::Arr(invs)) = d.get("uncovered_invariants") {
-                    for iv in invs {
-                        if let WireJson::Str(q) = iv {
-                            per_inv_status.insert(q.clone(), 2u8);
-                            any_marked = true;
-                        }
-                    }
-                }
+                per_inv_status.insert(q.clone(), 2u8);
+                any_marked = true;
             }
         }
         if !any_marked {

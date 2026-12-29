@@ -216,7 +216,15 @@ pub(crate) fn solve_mixed_coalgebra(dctx: &DomainDispatchCtx<'_>) -> IrOut {
             }
         }
         let sub_prob = substitute_branch_problem(prob, &numeric_vars, subst_map);
-        match solve_numeric_branch(dctx, &sub_prob, &num_order, &num_bindings, &num_var_costs) {
+        match solve_numeric_branch(
+            dctx,
+            &sub_prob,
+            &num_order,
+            &num_bindings,
+            &num_var_costs,
+            baseline_hint_z_all.as_deref(),
+            baseline_hint_q_all.as_deref(),
+        ) {
             Ok(BranchOutcome::Solutions {
                 param_sets,
                 branch_freedom,
@@ -834,10 +842,14 @@ fn extract_numeric_var_costs(
 ) -> Vec<archsig_ir::IrRat> {
     let mut costs = vec![archsig_ir::IrRat::from_int(num_bigint::BigInt::from(0)); var_order.len()];
     for slot in &prob.allow_slots {
-        let mut refs = BTreeSet::new();
-        collect_poly_param_vars(&slot.post_poly, &mut refs);
+        // 既存の O(|V|) メモ化反復走査 (`PolyExpr::collect_vars`) を再利用する（R4 Minor-3）。
+        let mut states = BTreeSet::new();
+        let mut args = BTreeSet::new();
+        let mut params = BTreeSet::new();
+        slot.post_poly
+            .collect_vars(&mut states, &mut args, &mut params);
         for (vi, vname) in var_order.vars().iter().enumerate() {
-            if refs.contains(vname)
+            if (params.contains(vname) || states.contains(vname) || args.contains(vname))
                 && let Some(sum) = costs[vi].checked_add(&slot.cost)
             {
                 costs[vi] = sum;
@@ -847,26 +859,14 @@ fn extract_numeric_var_costs(
     costs
 }
 
-fn collect_poly_param_vars(expr: &PolyExpr, out: &mut BTreeSet<String>) {
-    match expr {
-        PolyExpr::ParamVar(v) | PolyExpr::StateVar(v) | PolyExpr::ArgVar(v) => {
-            out.insert(v.clone());
-        }
-        PolyExpr::Neg(a) | PolyExpr::Pow(a, _) => collect_poly_param_vars(a, out),
-        PolyExpr::Add(a, b) | PolyExpr::Sub(a, b) | PolyExpr::Mul(a, b) => {
-            collect_poly_param_vars(a, out);
-            collect_poly_param_vars(b, out);
-        }
-        PolyExpr::Const(_) | PolyExpr::Unobserved { .. } => {}
-    }
-}
-
 fn solve_numeric_branch(
     dctx: &DomainDispatchCtx<'_>,
     sub_prob: &LoweredSolveProblem,
     var_order: &VarOrder,
     bindings: &ExprBindings,
     var_costs: &[archsig_ir::IrRat],
+    baseline_hint_z: Option<&[num_bigint::BigInt]>,
+    baseline_hint_q: Option<&[archsig_shigure::algebra::Rat]>,
 ) -> IrResult<BranchOutcome> {
     let ctx = dctx.ctx;
     let limits = ctx.ir.limits.clone();
@@ -874,18 +874,14 @@ fn solve_numeric_branch(
     if num_vars == 0 {
         return eval_zero_var_branch(ctx, sub_prob, bindings);
     }
-    let baseline_hint_z =
-        crate::solve::algebraic_advanced::extract_baseline_hint_z(dctx.prob, var_order);
-    let baseline_hint_q =
-        crate::solve::algebraic_advanced::extract_baseline_hint_q(dctx.prob, var_order);
     let opts = SystemCascadeOptions {
         max_candidates: dctx.max_cands,
         max_enum_points: limits.max_enum_points,
         max_fp_points: limits.max_fp_points,
         fp_mode: FpSolveMode::Algebraic,
         allow_q_affine_with_invs: true,
-        baseline_hint_z: baseline_hint_z.as_deref(),
-        baseline_hint_q: baseline_hint_q.as_deref(),
+        baseline_hint_z,
+        baseline_hint_q,
         ..SystemCascadeOptions::default()
     };
     match &sub_prob.domain {

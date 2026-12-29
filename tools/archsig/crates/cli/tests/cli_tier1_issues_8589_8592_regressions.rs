@@ -304,6 +304,14 @@ diff --git a/src/multi.py b/src/multi.py
         impacted_del.contains(&"L89.inv_a") && impacted_del.contains(&"L89.inv_b"),
         "file deletion must impact all declarations anchored in deleted file: {impacted_del:?}"
     );
+    assert!(
+        !d_del
+            .findings
+            .iter()
+            .any(|f| f.code == FindingCode::Domain(DomainFindingCode::UnmodeledChangedPath)),
+        "R4 Major-1 file deletion must NOT emit phantom unmodeled_changed_path (`:1-2`): {:?}",
+        d_del.findings
+    );
 
     // 7. Major-4 回帰: plain diff で 1 ファイル目にハンク欠如＋2 ファイル目ありの不正入力を fail-closed 拒否
     ws.write(
@@ -969,6 +977,66 @@ archmap Od90Map using Od90 {
     assert!(
         !cmp_od.findings.is_empty(),
         "R3 Major-1 Refuted compare must always emit diagnostic findings: {cmp_od:?}"
+    );
+
+    // 11. R4 Major-2 回帰: verify_outcomes (`invariants[*].qname`) の正確な読み取りにより、
+    //     inv_a は両スナップショット Established・inv_b のみ Undetermined↔Established のとき
+    //     inv_a 側分裂スロットが偽 `flips_verdict: true` にならず、inv_b 側のみ `true` となること
+    let ws_fv = TempWs::new("iss8590_flips_verdict_precision")?;
+    ws_fv.write("src/fv.ts", "export const X = 1;\n")?;
+    let fv_schema = r#"
+schema Fv90 version 1 {
+  entity Alpha "alpha" { a: Z "a"; }
+  entity Beta "beta" { b: Bool "b"; }
+}
+"#;
+    let fv_law = r#"
+law Fv90Law using Fv90 {
+  invariant required inv_a(x: Alpha) { x.a >= 0 }
+  invariant required inv_b(y: Beta) { y.b }
+}
+"#;
+    let fv_map = r#"
+archmap Fv90Map using Fv90 {
+  origin sa observed via static_analysis @ "src/fv.ts:1-1";
+  snapshot s_undef by sa {
+    subject ax: Alpha by sa @ "src/fv.ts:1-1" { a = 1; }
+    subject by_: Beta by sa @ "src/fv.ts:1-1" {}
+  }
+  snapshot s_ok by sa {
+    subject ax: Alpha by sa @ "src/fv.ts:1-1" { a = 2; }
+    subject by_: Beta by sa @ "src/fv.ts:1-1" { b = true; }
+  }
+}
+"#;
+    ws_fv.setup_ws(fv_schema, fv_law, fv_map)?;
+    assert_eq!(parse_env(&cli(&ws_fv, &["lock"]))?.exit_code, 0);
+    let cmp_fv = parse_env(&cli(&ws_fv, &["triage", "--compare", "s_undef", "s_ok"]))?;
+    assert_eq!(cmp_fv.exit_code, 1);
+    let fv_for = |field: &str| -> Option<bool> {
+        cmp_fv.findings.iter().find_map(|f| {
+            let obj = f.detail.as_obj("d").ok()?;
+            if obj.get("field") == Some(&WireJson::Str(field.to_owned())) {
+                match obj.get("flips_verdict") {
+                    Some(WireJson::Bool(b)) => Some(*b),
+                    _ => None,
+                }
+            } else {
+                None
+            }
+        })
+    };
+    assert_eq!(
+        fv_for("b"),
+        Some(true),
+        "R4 Major-2 Beta.b causes Undetermined↔Established flip and must be flips_verdict=true: {:?}",
+        cmp_fv.findings
+    );
+    assert_eq!(
+        fv_for("a"),
+        Some(false),
+        "R4 Major-2 Alpha.a is Established in both snapshots and must NOT be false flips_verdict=true: {:?}",
+        cmp_fv.findings
     );
     Ok(())
 }

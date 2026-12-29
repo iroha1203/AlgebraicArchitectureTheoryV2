@@ -912,33 +912,101 @@ fn compile_and_run_verify_with_jobs_inner(
                         )
                     })
                     .transpose()?;
-                if let Some(opt_open) = opt_open_uncovered
-                    && (opt_open.undetermined.is_some()
-                        || (opt_open.has_type_wide_forall && !opt_open.all_covered))
-                {
-                    optional_undet_invs += 1;
-                    optional_eval_docs.push(WireJson::obj([
-                        ("invariant", WireJson::Str(out.qname.clone())),
-                        ("role", WireJson::Str("optional".to_owned())),
-                        ("status", WireJson::Str("warning_undetermined".to_owned())),
-                        (
-                            "code",
-                            WireJson::Str(
-                                archsig_ir::UndeterminedCode::UnobservedDependency
-                                    .as_str()
-                                    .to_owned(),
-                            ),
-                        ),
-                    ]));
-                    let mut f = opt_open.build_uncovered_finding(ctx, &snap_id, &[]);
-                    f.id = format!("f_opt_open_{opt_idx}");
-                    f.severity = Severity::Warning;
-                    f.title = format!("[optional] {}", f.title);
-                    if let WireJson::Obj(ref mut map) = f.detail {
-                        map.insert("invariant".to_owned(), WireJson::Str(out.qname.clone()));
-                        map.insert("role".to_owned(), WireJson::Str("optional".to_owned()));
+                if let Some(opt_open) = opt_open_uncovered {
+                    if let Some((sig, detail)) = opt_open.interrupted {
+                        return finalize_interrupted(
+                            ctx,
+                            "verify",
+                            &canon,
+                            sig,
+                            detail,
+                            vec![BackendKind::BasicEval, BackendKind::Partial],
+                            WireJson::obj([
+                                ("snapshot", WireJson::Str(snap_id)),
+                                ("include_optional", WireJson::Bool(true)),
+                            ]),
+                        );
                     }
-                    optional_warning_findings.push(f);
+                    if let Some((code, limit_info, detail)) = opt_open.undetermined {
+                        optional_undet_invs += 1;
+                        optional_eval_docs.push(WireJson::obj([
+                            ("invariant", WireJson::Str(out.qname.clone())),
+                            ("role", WireJson::Str("optional".to_owned())),
+                            ("status", WireJson::Str("warning_undetermined".to_owned())),
+                            ("code", WireJson::Str(code.as_str().to_owned())),
+                        ]));
+                        let detail_doc = if let Some(info) = &limit_info {
+                            archsig_ir::finding_detail::undetermined_detail_with_extras(
+                                code,
+                                &detail,
+                                &[
+                                    ("invariant", WireJson::Str(out.qname.clone())),
+                                    ("role", WireJson::Str("optional".to_owned())),
+                                    ("limit_name", WireJson::Str(info.limit_name.clone())),
+                                    ("limit", WireJson::Nat(info.limit)),
+                                    ("observed", WireJson::Nat(info.observed)),
+                                ],
+                            )
+                        } else {
+                            archsig_ir::finding_detail::undetermined_detail_with_extras(
+                                code,
+                                &detail,
+                                &[
+                                    ("invariant", WireJson::Str(out.qname.clone())),
+                                    ("role", WireJson::Str("optional".to_owned())),
+                                ],
+                            )
+                        };
+                        optional_warning_findings.push(Finding {
+                            id: format!("f_opt_open_{opt_idx}"),
+                            kind: FindingKind::UndeterminedReason,
+                            severity: Severity::Warning,
+                            code: FindingCode::Undetermined(code),
+                            title: format!("[optional] {detail}"),
+                            detail: detail_doc,
+                            locations: Vec::new(),
+                        });
+                    } else if opt_open.has_type_wide_forall && !opt_open.all_covered {
+                        optional_undet_invs += 1;
+                        optional_eval_docs.push(WireJson::obj([
+                            ("invariant", WireJson::Str(out.qname.clone())),
+                            ("role", WireJson::Str("optional".to_owned())),
+                            ("status", WireJson::Str("warning_undetermined".to_owned())),
+                            (
+                                "code",
+                                WireJson::Str(
+                                    archsig_ir::UndeterminedCode::UnobservedDependency
+                                        .as_str()
+                                        .to_owned(),
+                                ),
+                            ),
+                        ]));
+                        let mut f = opt_open.build_uncovered_finding(ctx, &snap_id, &[]);
+                        f.id = format!("f_opt_open_{opt_idx}");
+                        f.severity = Severity::Warning;
+                        f.title = format!("[optional] {}", f.title);
+                        if let WireJson::Obj(ref mut map) = f.detail {
+                            map.insert("invariant".to_owned(), WireJson::Str(out.qname.clone()));
+                            map.insert("role".to_owned(), WireJson::Str("optional".to_owned()));
+                        }
+                        optional_warning_findings.push(f);
+                    } else {
+                        let st = if *checked_tuples == 0 && *not_applicable_tuples > 0 {
+                            "not_applicable"
+                        } else {
+                            "established"
+                        };
+                        optional_eval_docs.push(WireJson::obj([
+                            ("invariant", WireJson::Str(out.qname.clone())),
+                            ("role", WireJson::Str("optional".to_owned())),
+                            ("status", WireJson::Str(st.to_owned())),
+                            ("checked_tuples", WireJson::Nat(*checked_tuples as u64)),
+                            (
+                                "not_applicable_tuples",
+                                WireJson::Nat(*not_applicable_tuples as u64),
+                            ),
+                        ]));
+                    }
                 } else {
                     let st = if *checked_tuples == 0 && *not_applicable_tuples > 0 {
                         "not_applicable"

@@ -47,49 +47,77 @@ fn normalize_diff_header_path(raw: &str, strip_prefix: &str) -> Option<String> {
     }
 }
 
-/// `diff --git a/<old> b/<new>` 行から旧・新パスを抽出する（クォート形式にも対応）。
+/// `diff --git a/<old> b/<new>` 行から旧・新パスを抽出する（クォート形式・空白を含む非クォートパスにも対応）。
 fn parse_diff_git_header_paths(rest: &str) -> (Option<String>, Option<String>) {
     let trimmed = rest.trim();
     if trimmed.is_empty() {
         return (None, None);
     }
-    let mut tokens: Vec<&str> = Vec::new();
-    let bytes = trimmed.as_bytes();
-    let mut i = 0usize;
-    while i < bytes.len() {
-        while i < bytes.len() && bytes[i].is_ascii_whitespace() {
-            i += 1;
-        }
-        if i >= bytes.len() {
-            break;
-        }
-        if bytes[i] == b'"' {
-            let start = i;
-            i += 1;
-            while i < bytes.len() {
-                if bytes[i] == b'\\' && i + 1 < bytes.len() {
-                    i += 2;
-                    continue;
-                }
-                if bytes[i] == b'"' {
+    if trimmed.contains('"') {
+        let mut tokens: Vec<&str> = Vec::new();
+        let bytes = trimmed.as_bytes();
+        let mut i = 0usize;
+        while i < bytes.len() {
+            while i < bytes.len() && bytes[i].is_ascii_whitespace() {
+                i += 1;
+            }
+            if i >= bytes.len() {
+                break;
+            }
+            if bytes[i] == b'"' {
+                let start = i;
+                i += 1;
+                while i < bytes.len() {
+                    if bytes[i] == b'\\' && i + 1 < bytes.len() {
+                        i += 2;
+                        continue;
+                    }
+                    if bytes[i] == b'"' {
+                        i += 1;
+                        break;
+                    }
                     i += 1;
-                    break;
                 }
-                i += 1;
+                tokens.push(&trimmed[start..i]);
+            } else {
+                let start = i;
+                while i < bytes.len() && !bytes[i].is_ascii_whitespace() {
+                    i += 1;
+                }
+                tokens.push(&trimmed[start..i]);
             }
-            tokens.push(&trimmed[start..i]);
-        } else {
-            let start = i;
-            while i < bytes.len() && !bytes[i].is_ascii_whitespace() {
-                i += 1;
+        }
+        if tokens.len() >= 2 {
+            return (
+                normalize_diff_header_path(tokens[0], "a/"),
+                normalize_diff_header_path(tokens[1], "b/"),
+            );
+        }
+        return (None, None);
+    }
+    // 非クォート形式: `git diff` は空白を含むパスをクォートしないため `" b/"` 境界で分割する（R4 Minor-5）。
+    // まず同一パス対称（`a/<p> b/<p>`）を優先検出し、非対称（リネーム等）は最後の `" b/"` 境界で分割する。
+    if let Some(after_a) = trimmed.strip_prefix("a/") {
+        for (pos, _) in after_a.match_indices(" b/") {
+            let lhs = &after_a[..pos];
+            let rhs = &after_a[pos + 3..];
+            if lhs == rhs && !lhs.is_empty() {
+                let p = normalize_plain_diff_path(lhs);
+                return (p.clone(), p);
             }
-            tokens.push(&trimmed[start..i]);
+        }
+        if let Some((lhs, rhs)) = after_a.rsplit_once(" b/") {
+            return (
+                normalize_plain_diff_path(lhs),
+                normalize_plain_diff_path(rhs),
+            );
         }
     }
-    if tokens.len() >= 2 {
+    let mut parts = trimmed.split_whitespace();
+    if let (Some(a), Some(b)) = (parts.next(), parts.next()) {
         (
-            normalize_diff_header_path(tokens[0], "a/"),
-            normalize_diff_header_path(tokens[1], "b/"),
+            normalize_diff_header_path(a, "a/"),
+            normalize_diff_header_path(b, "b/"),
         )
     } else {
         (None, None)
@@ -193,6 +221,10 @@ impl HunkState {
                 ),
             ));
         }
+        // 削除ファイル (`+++ /dev/null`) 等で出力パスが空の場合は切断検査のみ行い幽霊アンカー `":L1-L2"` を作らない（R4 Major-1）。
+        if path.is_empty() {
+            return Ok(());
+        }
         let (old_start, old_count, new_start, new_count) = self.header;
         let entry = per_file.entry(path.to_owned()).or_default();
         if self.saw_body && (!self.old_body_lines.is_empty() || !self.new_body_lines.is_empty()) {
@@ -240,6 +272,7 @@ pub(crate) fn parse_unified_diff_anchors(text: &str) -> IrResult<Vec<String>> {
     let mut in_git_binary_patch = false;
 
     let finalize_prev_file = |cur_hunk: &mut Option<HunkState>,
+                              cur_old_path: &Option<String>,
                               cur_new_path: &Option<String>,
                               per_file: &mut BTreeMap<String, Vec<(u32, u32)>>,
                               whole_files: &mut BTreeSet<String>,
@@ -252,7 +285,10 @@ pub(crate) fn parse_unified_diff_anchors(text: &str) -> IrResult<Vec<String>> {
                               saw_any_change: &mut bool|
      -> IrResult<()> {
         if let Some(hunk) = cur_hunk.take() {
-            let path = cur_new_path.as_deref().unwrap_or("");
+            let path = cur_new_path
+                .as_deref()
+                .or(cur_old_path.as_deref())
+                .unwrap_or("");
             hunk.flush(per_file, path)?;
         }
         if saw_minus_header && !saw_plus_header {
@@ -371,6 +407,7 @@ pub(crate) fn parse_unified_diff_anchors(text: &str) -> IrResult<Vec<String>> {
         if let Some(rest) = line.strip_prefix("diff --git ") {
             finalize_prev_file(
                 &mut cur_hunk,
+                &cur_old_path,
                 &cur_new_path,
                 &mut per_file,
                 &mut whole_files,
@@ -452,6 +489,7 @@ pub(crate) fn parse_unified_diff_anchors(text: &str) -> IrResult<Vec<String>> {
         if let Some(rest) = line.strip_prefix("--- ") {
             finalize_prev_file(
                 &mut cur_hunk,
+                &cur_old_path,
                 &cur_new_path,
                 &mut per_file,
                 &mut whole_files,
@@ -472,7 +510,10 @@ pub(crate) fn parse_unified_diff_anchors(text: &str) -> IrResult<Vec<String>> {
         }
         if let Some(rest) = line.strip_prefix("+++ ") {
             if let Some(hunk) = cur_hunk.take() {
-                let path = cur_new_path.as_deref().unwrap_or("");
+                let path = cur_new_path
+                    .as_deref()
+                    .or(cur_old_path.as_deref())
+                    .unwrap_or("");
                 hunk.flush(&mut per_file, path)?;
             }
             saw_plus_header = true;
@@ -494,7 +535,10 @@ pub(crate) fn parse_unified_diff_anchors(text: &str) -> IrResult<Vec<String>> {
         }
         if line.starts_with("@@ ") {
             if let Some(hunk) = cur_hunk.take() {
-                let path = cur_new_path.as_deref().unwrap_or("");
+                let path = cur_new_path
+                    .as_deref()
+                    .or(cur_old_path.as_deref())
+                    .unwrap_or("");
                 hunk.flush(&mut per_file, path)?;
             }
             let Some(header) = parse_unified_hunk_header(line) else {
@@ -518,6 +562,7 @@ pub(crate) fn parse_unified_diff_anchors(text: &str) -> IrResult<Vec<String>> {
 
     finalize_prev_file(
         &mut cur_hunk,
+        &cur_old_path,
         &cur_new_path,
         &mut per_file,
         &mut whole_files,
@@ -687,5 +732,33 @@ diff --git a/src/second.py b/src/second.py
 CORRUPT_LINE
 ";
         assert!(parse_unified_diff_anchors(corrupt_line).is_err());
+    }
+
+    #[test]
+    fn file_deletion_diff_emits_only_whole_file_without_phantom_empty_anchor() {
+        let del_diff = "\
+--- a/src/multi.py
++++ /dev/null
+@@ -1,2 +0,0 @@
+-line_1 = 1
+-line_2 = 2
+";
+        assert_eq!(
+            parse_unified_diff_anchors(del_diff).unwrap(),
+            vec!["src/multi.py:file"]
+        );
+    }
+
+    #[test]
+    fn unquoted_paths_with_spaces_in_diff_git_meta_change_stay_intact() {
+        let mode_space_diff = "\
+diff --git a/my dir/run.sh b/my dir/run.sh
+old mode 100644
+new mode 100755
+";
+        assert_eq!(
+            parse_unified_diff_anchors(mode_space_diff).unwrap(),
+            vec!["my dir/run.sh:file"]
+        );
     }
 }
