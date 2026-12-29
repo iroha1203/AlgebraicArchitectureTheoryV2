@@ -25,7 +25,7 @@
 
 [開予想] **[採用の分かれ目](#release-12)。** 8,192 区画・1,024 件で、一部門に一括 1,056 バイト。
 両予想の下で、三成分・七要求の集計器を 35 日と 78 日の追加で受け入れ、
-少なくとも 54 件の発行単位を移す必要がある。無条件では 73 日と 154 日、
+少なくとも 54 枚の表の管理を移す必要がある。無条件では 73 日と 154 日、
 563 件の移行で足りる。実際の処理・管理費は別に課す。
 [一般性と既知の方法との差](#compare-12)
 
@@ -7087,12 +7087,13 @@ cycle 5 diagonal upper, rows, sqrt product 25 125 125
 組の集合 $D$ を任意に選ぶ。$U=\bigcup_{z\in D}\prod_i B_i(z_i)\subseteq R$ とすると、
 全ての問題について (12.1) が成立することと、次のそれぞれは同値である。
 $$
- \begin{aligned}
-   \lambda^2\mu(U)&\le\sqrt{M_1M_2M_3},                                       \tag{12.2}\\
-   \lambda^2 \sum_x\mu(x)
-      \max_{z\in D:\,x_i\in B_i(z_i)\ \forall i}
-           \sqrt{q_1(z_1)q_2(z_2)q_3(z_3)}&\le1.                                \tag{12.3}
- \end{aligned}
+ \lambda^2\mu(U)\le\sqrt{M_1M_2M_3}, \tag{12.2}
+$$
+
+$$
+ \lambda^2 \sum_x\mu(x)
+    \max_{z\in D:\,x_i\in B_i(z_i)\ \forall i}
+         \sqrt{q_1(z_1)q_2(z_2)q_3(z_3)}\le1. \tag{12.3}
 $$
 ここで $q_i$ は任意の確率分布であり、空の最大は零である。
 (12.3) の左辺の対数は、各 $x$ で最大を与える組を取り、その値と $\mu(x)$ の積に
@@ -14485,7 +14486,7 @@ cyclic construction verified through 50
 ### 14.11　一部門につき変数の列を一本にする
 
 [開予想] **全ての $D$ 元部分集合を試す場合の、独立の下界と逆向き。**
-この表では、係数環を問わず、重みの選び方にもよらず、(14.7) の二つの等号は同値である。
+この表では、係数環を問わず、重みの選び方にもよらず、(14.7) の $H_k=C$ と $L_k=C$ は同値である。
 さらに (14.5) で各部門に新しい列をただ一本だけ置いた**一つの系**で、
 半径が合計以内であるかだけを問えばよい。この系の半径を $R^*$ と置き、$C=\sum_J c_J$ と書くと
 $$
@@ -15606,7 +15607,9 @@ $S=k[t]$ である。入力の全体を再読せず接続できるよう、
 一案件・一つの入力訂正あたり通常は第一段 35 日分、第二段 78 日分の追加を扱う。
 広域では 73 日分と 154 日分を扱う。この二案での予約料を一段・一日あたり 1 単位とし、
 狭い方に収まることを保証できるかで 113 と 227 のどちらを手配するかが決まる。
-日別の処理対象にアクセスできる範囲の価格であり、処理するデータ自体の従量料金は別に課す。
+日ごとの担当範囲は、各候補を照合側で復元したときに非零の行が属する日で測る。
+圧縮の仕方や一時保管場所には依存せず、先の日の分を待ち行列に入れてもその日が対象になる。
+この範囲の予約と別に、処理するデータ自体の従量料金を課す。
 この例は、局所の担当範囲だけで共通の部品を選べるかを決めるための料金設定である。
 現場の処理時間、料金水準、顧客の実績とはしていない。
 
@@ -16489,10 +16492,27 @@ $U,V,P$ に替える。各候補の先の全ての波及費用は一致する。
 振り直し 512 回で 1,536 件の審査である。予想を確認する前に狭い方で出荷できると
 断言してはいけない。通常の配布枠を 2,080 バイトに上げた場合は
 振替表の 513 件が無条件に実現できるが、日数の保証はなお (14.7) を要する。
-配布枠を戻して混在を許せば、(12.1) で事前に少なくとも 54 件の分担変更が必要となり、
-563 件で足りることは無条件である。間の最小件数を決めたとはいわない。
+配布枠を戻して §12.16 のように提出前に移行先を固定し、移行を $U,V,C$ に限れば、
+(12.1) で少なくとも 54 件の移行が必要となり、563 件で足りることは無条件である。
+間の最小件数を決めたとはいわない。
 (14.7) が別の次元で破れた場合や (12.1) が別の許容関係で破れた場合、
 ここで比較した案の採否が全て逆になるともいわない。
+
+[開予想] **累積三表も案件ごとに混ぜる場合。** 同じ規則で $U,V,C$ へ $m$ 件、
+$U,V,P$ へ $p$ 件を移す。残りは直結または振替表。累積三表の全入力を
+通常枠の一組に固定し、各者の許可をその入力に合うものに限る。
+残りの候補の積に対する安全性と被覆は保たれ、審査情報は元の一括分まで使える。
+従って (12.1) を仮定すれば §12.16 の条件付きエントロピーと二者の情報量の和から
+$$
+       (1024-m-p)\log_2\alpha + m\le12672,\qquad
+       \alpha=8191(1-2/8192)
+$$
+が必要である。$m+p\le49$ では第一項だけで超過する。
+また $M=m+2p$ とすれば左辺は
+$(1024-M)\log_2\alpha+M+p(\log_2\alpha-2)$ であり、$M\le53$ なら超過する。
+よって**移行案件が少なくとも 50 件、管理を移す表が少なくとも 54 枚**である。
+累積表では出口 $P$ だけを読めばよく、二者の情報量下限をその案件に加えなかった。
+この式は 50 件で実装できることを示さない。
 
 [開予想] **抽象化との関係。** 公開の一括変換を変えない中間の振り直しでは、
 部門内でしか使わないラッパーは公開要求の増分 $\Delta E=0$ で、
@@ -16915,15 +16935,32 @@ $H_k=\infty$ になる。これは上限値を正整数に固定しても起こ�
 $n=D$ なら一部門、$n=D+1$ なら (13.12) 一回で足りる。
 よって最初の失敗の場所は決まる。$D\ge3$ の $D+3\le n\le2D$ はここからは決まらない。
 
-[反証済み no-go] 補正を確定する前に次に読む一つの名前が分かるとする。
-$n>D$ の §14.11 の入力では、その読取りの部門以外で標準基底により表現し、
-選ばれた候補へ零を渡せる。未選択の候補も全部発行して課金してなお、
-第二期からは零、初期は $\max c_J$ までで足りる。
-同じ一系が合計を強制するという下界は消える。
-一部門の応答を他の全ての候補にも同時に引き渡せることが (14.5) の要点である。
+[反証済み no-go] **上限が零のとき。** 二成分五要求で $12,13,45$ だけを半径零、
+残りを 1 とした試験を考える。全ての要求が一つは零の試験に入る。
+各要求について、当該型の標準基底への半径零の応答を $k$ 線形に延ばせば、
+全ての型で $S_0$ の成分だけを用いて続けられる。従って $H_k=0$ で、合計の 7 より小さい。
+半径零の二組だけでは五点を覆えない。$c_I>0$ は下限の側で使っている。
+
+[反証済み no-go] **次の名前が先に分かるとき。**
+補正を確定する前に次に読む一つの名前が分かるとする。
+$2\le D<n$ の §14.11 の系では、各要求を受ける部門は $\binom{n-1}{D-1}\ge2$ 個。
+その読取りを持たない部門で標準基底により表現し、指定先に零を渡せる。
+未選択の候補も全部発行して課金してなお、第二期からは零、初期は $\max_J c_J$ までで足りる。
+同じ一系が合計を強制するという下界は消える。全系に対する先読みの上界ではない。
 逆に、名称から入力の違いを消したときの変更は §13.19 の (101) で起きる。
-異なる指定が後から選ばれる二つの出力を同じ値にすれば、
-差が 1 である条件さえ満たせない。
+異なる指定が後から選ばれる二つの出力を同じ値にすれば、差が 1 である条件さえ満たせない。
+
+[反証済み no-go] 一成分なら一要求につき一部門しかない。
+$X_i=x_i^{c_i}$ とし、順に全ての要求 $i=1,\ldots,n$ を一回ずつ、
+そのつど標準基底の係数を変数列に掛けた候補を読むと先に知らせる。
+$p_0=1$ とすれば、自由に選べる係数 $v_i$ に対し
+$$
+         p_{i-1}=u_i+X_i v_i,\qquad p_i=X_i u_i=X_i p_{i-1}-X_i^2 v_i .
+$$
+従って $(X_1^2,\ldots,X_n^2)$ を法として $p_i=X_1\cdots X_i$。
+右辺の単項式の係数は必ず 1 である。全列を先に知らせても合計が要り、
+先を知らないときの上界と一致する。最大一つ分で済むという説明は二要求で既に破れ、
+(14.7) の範囲では三要求から破れる。
 
 [反証済み no-go] **積が次の同じ段に戻るとき。**
 一成分三要求で $S=k[t]$ とし、要求を
@@ -17022,6 +17059,7 @@ noncommuting [1, 2, 3, 4, 5, 6, 7, 8, 9]
 (14.7) が示されれば、各段の局所試験の上限から全体に対する有限半径 $r$ での
 一律の延長可能性が $r\ge r_{\rm last}$ で決まり、その最悪値は (14.14) になる。
 三成分七要求では、例えば 78 日までの保証が 154 日の保証と異なる。
+[§14.26](#foreknowledge) で、全知の場合からの増分も同じ仮定で決定する。
 未知の接続先と同じ手続きのまま何期でも続けられるという十分性が中心であり、
 (14.5) という一つの厳しい系は下限を達成する側にだけ使う。
 任意の観測制約や非線形帰還、非周期に指定された時刻表、[一般の A13](../../docs/note/n1032_exchange_invariants_and_the_geometry_of_repair.md)
@@ -17073,6 +17111,711 @@ C の固有の難問、特に混在からの最適な退路や一般の導来ブ
 この余裕が全ての次元で必要とも、十分とも結論できない。
 (14.7) の三成分以上が残るのは、重なる要求ごとに (14.13) の制限を
 同時に守ったまま、全ての出力を再分解する方法がまだないためである。
+
+<a id="foreknowledge"></a>
+### 14.26　同じ履歴の全てを知ると何が安くなるか
+
+[開予想] **二つの最悪値の差。** [n1029 の (19) と §9.1 の (101)](../../docs/note/n1029_locality_of_irreversible_change.md)
+で比較する、先の分からない修復と、先を全て知る修復を §14.14 の段階的な Law で測る。
+実装に課すのは発行値についての条件であり、分岐や過去の保存を許す。
+一つの系 $F$ について、非空の長さ $N$ の履歴を用いる。$N=\infty$ も許す。
+履歴 $w$ には初期変更、要求と読取りの列を含める。各段で初期変更は零または単位とし、
+全段零も許す。初期変更も列も全てを動かす。決めた列は出力にかかわらず有効である。
+
+- $A_N(F)$ は一つの因果的な戦略で全履歴を処理するときの最小の一律半径。
+- $B_N(F)$ は各 $w$ で全履歴を知る解の最小半径を求めてから、全ての $w$ で上限を取った値。
+  読まれなかった候補も両方に含む。ここでは全知の側に初期変更の全てを与えてよい。
+
+[開予想] $A_N-B_N$ を問う。先を知らせた場合と知らせない場合のそれぞれで、
+全履歴を引き受けるために必要な予備を比べる。同じ戦略で履歴ごとの最良値との差を
+どれだけに抑えられるかは、一般にはこれより強い要求になる。
+
+[開予想] **二段とも同じ次元のときの帰結。**
+$2\le D,\ n\ge2D+1$、両段とも全ての $D$ 要求で上限 1、
+$d_2=2,\ g_2=0$ とする。$C=\binom nD$ とおく。
+この全系で、(14.7) が真なら
+$$
+      \max_F\big(A_N(F)-B_N(F)\big)=3C-1
+          \qquad\big(N\ge C(C+1)+1\big).                                    \tag{14.19}
+$$
+下界は無条件である。例えば三成分七要求で **全知の最悪値 1、因果的には少なくとも 105**。
+1,261 期以降の差の最大値を 104 と確定する上界が未証明である。
+
+[開予想] **上界の証明。** (14.7) なら (14.14) により $A_N\le3C$。
+$B_N\ge1$ ならこれでよい。$B_N=0$ なら第一段の各型、各単位入力と各要求に、
+半径零で全ての候補を埋める一手が存在する。許される一つの続きで第一手だけを取ればよい。
+第一段は線形なので、これらを $k$ 線形に延ばして先を知らずに常に零の半径で処理できる。
+§14.16 で第一段の上限を零にすれば第二段も $C$ 以内であり、$3C-1$ 以下である。
+
+[開予想] **下界の証明。** 各段に違う変数で §14.11 の一列の系を取り、(14.17) で
+現状態の各成分の二乗を次の段に渡す。他の段の出力には零を入れる。
+全知なら今期の読取りだけで足りる。各段でその名前を使う部門を避け、
+別の部門の標準基底に渡す。引渡しの候補が指定されたときはどこでもよい。
+§14.24 の先読みの検査の通り、継続には零が渡り、引渡しなら零か単位が渡る。
+どの段でも全候補の半径は 1 以内である。非零の初期変更を持つ履歴では、
+最初に単位を表す標準基底の係数がどれか一つは非零の定数項を持つ。
+その係数を変数列に掛けた候補も発行するから、最小半径は各履歴でちょうど 1。
+他方、先を知らなければ §14.16–17 により、第一段で $C$、その二乗を渡して
+第二段でさらに $C$ が必要である。これは第一段を単位入力で始めて
+$C(C+1)/2+1+C(C+1)/2$ 回以内に起こせ、残りを任意に延ばせる。
+従って、非零の初期変更で**各履歴の全知の値が 1** となる系に限っても
+最大差は同じであり、この範囲では履歴ごとの値との最大差でもある。
+
+[開予想] **逆向き。** $N=\infty$ の (14.19) を整数上で示すだけで、
+同じ $D,n$ の (14.7) が全係数環で従う。実際、整数上で §14.11 の第一段の半径が
+$C$ を超えるなら、未来の変数を零にした第一段で $C+1$ 以上が必要になる。
+整数での二乗と §14.17 の任意の非零入力からの下限を使い、第二段で
+$2(C+1)+C$ 以上となる。$B_\infty=1$ だから (14.19) と矛盾する。
+この逆向きでは有限の指定期数での失敗は仮定しない。
+元の (101) は発散し、局所試験を通らない。ここで決まるのは、局所で続けられる系での
+因果性の費用であり、(101) を含む任意の非線形系の有界性の分類は残る。
+
+[開予想] **実際に比較する二段の接点でも同じ問いが残る。**
+§14.18–20 の整数上の申請範囲では、第一段三成分、第二段一成分、
+七要求、$d_2=2,g_2=1$ である。この範囲で
+$$
+              \max_F\big(A_N(F)-B_N(F)\big)=77
+                          \qquad(N\ge638)                                   \tag{14.20}
+$$
+が (14.7) の三成分七要求から従う。下界は無条件、無期限の等式からは逆も従う。
+上界では $B_N\ge1$ なら $78-1$ でよい。$B_N=0$ なら同じ議論で
+第一段は零日、第二段は $7+1=8$ 日までで足りる。
+
+[開予想] **一成分での反例を踏まえた構成。** §14.19 の第一段の 240 候補を保ち、
+第二段の単独部分は $w_e=t b'_e$ とし、二つの担当 $i=0,1$ から
+$$
+        h=r_0+r_1+w_e(u_0+u_1),\qquad
+        r_i,\ w_e r_i,\ u_i,\ w_e u_i
+$$
+の右の八候補を発行する。各要求だけなら $1,w_e$ の包で続けられる。
+第一段の現状態 $x$ から第二段への引渡しは、今度は $t x_1x_2$ の一候補だけとする。
+どの候補でも指定のない段の値は零である。全 249 候補、112 種別であり、
+一件の発行値の大きさは通信と記憶の料金に入る。
+次の名前が分かれば、第一段はその部門を、第二段はその担当を避けて定数で表せる。
+初期の $x$ は零か単位なので引渡しでも零であり、初期に一日まで、以後は零である。
+非零の初期変更ならどちらかの段で必ず一日を要する。
+
+[開予想] 先を知らないときは $b'=0$ として第一段の単位入力から始める。
+§14.19 により 35 日以上を要する。実際にその期に選ぶ候補を、
+同じ係数を変数列に掛けたものにできる。標準基底に掛けた出力で高い次数が現れたなら、
+同じ係数のまま変数列に替えることでさらに一日進むからである。
+変数列に掛けた出力では全三成分が同じ最高次数 $h_0\ge35$ を持つ。
+そこで次の期に引渡しを選ぶ。整数の多項式環だから $t x_1x_2$ の最高次数は
+$2h_0+1$ で、まだ $b'$ を含まないその次数の係数が非零である。
+$b'$ の変数を戻してこの項を追い、第二段で異なる七要求を順に出す。
+まだ使っていない $b'_e$ を含まない項には $w_e u_i$ は寄与できない。
+どちらかの $r_i$ に非零の係数が残り、$w_e r_i$ を選ぶたび一日進む。
+よって少なくとも $2h_0+8\ge78$ 日を要する。
+§14.17 により 35 を強制するまで 630 回以内なので、計 638 回以内である。
+
+[開予想] さらに (14.7) のこの場合が偽なら、§14.11 と §14.19 の対角成分の取出しにより、
+無期限の第一段で 36 以上が必要になり、第二段で少なくとも 80 日を要する。
+上の全知の値はなお 1 だから、無期限の (14.20) に反する。
+第二段の分担と引渡しを選ぶのは下界のためであり、上界は申請範囲の全ての Law に適用される。
+この一系を採用することを申請の条件にはしていない。
+
+[有限計算で支持された予想] **査読での別計算。** 一成分の先読み、二成分の四要求、
+七要求の縮小、三部門の重なる許可、表と日数の計算を別々に確かめた。
+(14.19) と (14.20) の検算で列挙したのは、次の名前が先に分かるときの一手である。
+三成分以上の因果的な上界を計算で示したとはしない。
+
+<details>
+<summary>次の候補が分かるときの二段の全入力と一成分の重み</summary>
+
+[有限計算で支持された予想] 両段の次元をそろえ、二〜四成分で全要求・次の候補・初期変更を列挙する。出力の記号 $-1$ は変数列。下限と期数の表示は (14.19) の式の代入。末尾で一成分の式の自由係数に掛かる全ての単項式を調べる。
+
+```python
+from itertools import combinations, product
+from math import comb
+
+
+def trial(d, n):
+    # States 0 or one of the d standard basis vectors in each of two stages.
+    types = list(range(1, d+1))
+    basis = [0] + types
+    tests = list(combinations(range(n), d))
+    steps = transfers = 0
+    for e in range(n):
+        owners = [I for I in tests if e in I]
+        # Columns 1,...,d are constant. Column 0 is the variable vector.
+        names = [(stage, I, a, b) for stage in (0,1) for I in owners
+                 for a in basis for b in basis]
+        names += [(2, None, l, 1) for l in types]
+        for name in names:
+            stage, owner, a, b = name
+            # No knowledge of the other state is needed to choose the owner.
+            I = next(J for J in owners if J != owner)
+            # Each side contributes the constant vector x_a e_a.
+            for x, y in product(basis, repeat=2):
+                steps += 1
+                # Store just the nonzero emissions. Value -1 is the variable column.
+                packet = {}
+                for j, z in enumerate([x, y]):
+                    if z:
+                        for col in basis:
+                            packet[j, I, z, col] = col or -1
+                        assert packet[j, I, z, z] == z
+                for l in types:
+                    square = int(x == l)**2
+                    if square:
+                        packet[2, None, l, 1] = square
+                v = packet.get(name, 0)
+                assert (-1 in packet.values()) == bool(x or y)
+                if stage == 2:
+                    transfers += 1
+                    assert v == int(a == x)**2
+                else:
+                    assert v == 0
+                assert v in basis
+    C = comb(n, d)
+    print(d, n, 'steps', steps, 'transfer tests', transfers, 'causal lower', 3*C,
+          'gap lower', 3*C-1, 'periods', C*(C+1)+1)
+
+
+for d, n in ((2,3), (2,5), (3,7), (4,9)):
+    trial(d, n)
+
+for n, w in [(2,(1,1)), (3,(1,2,4)), (4,(3,2,4,1))]:
+    # p_i = X_i p_(i-1) - X_i^2 v_i. Expand the coefficients of each v_i
+    # and verify that no admissible monomial can contribute to the target.
+    p = {None:(0,)*n}
+    for i,c in enumerate(w):
+        def add(m, a):
+            return m[:i]+(m[i]+a,)+m[i+1:]
+        p = {j:add(m,c) for j,m in p.items()}
+        p[i] = add((0,)*n,2*c)
+        target = w[:i+1] + (0,)*(n-i-1)
+        assert p[None] == target
+        assert all(j is None or any(a>b for a,b in zip(m,target)) for j,m in p.items())
+    print('D=1', w, 'minimum', sum(w))
+```
+
+```text
+2 3 steps 1026 transfer tests 54 causal lower 9 gap lower 8 periods 13
+2 5 steps 3330 transfer tests 90 causal lower 30 gap lower 29 periods 111
+3 7 steps 54096 transfer tests 336 causal lower 105 gap lower 104 periods 1261
+4 9 steps 630900 transfer tests 900 causal lower 378 gap lower 377 periods 16003
+D=1 (1, 1) minimum 2
+D=1 (1, 2, 4) minimum 7
+D=1 (3, 2, 4, 1) minimum 10
+```
+
+</details>
+
+<details>
+<summary>七要求・249 候補の一手と移行費の別計算</summary>
+
+[有限計算で支持された予想] 第一段と第二段の全ての初期変更と次の読み方 13,944 通り。木で必要な費用を分割で調べ、混在時の必要条件は整数で検査する。対数の表示は小数第六位まで。
+
+```python
+from itertools import combinations, product
+from math import log2, comb
+
+# 木の全ての割り当てを、外す個数の並べ替えで一つにまとめて下から計算。
+def tree(D, n):
+    cost = [1] * (D+1)
+    for m in range(D+1, n+1):
+        choices = {(0,) * (D+1)}
+        for _ in range(m):
+            choices = {tuple(sorted(p[:i]+(p[i]+1,)+p[i+1:]))
+                       for p in choices for i in range(D+1)}
+        cost.append(min(sum(cost[m-t] for t in p) for p in choices if min(p)))
+    return cost
+
+for D, n in [(2, 5), (3, 7)]:
+    T = tree(D, n)[n]
+    C = comb(n, D)
+    print('n D first_lo first_hi second_lo second_hi turns',
+          n, D, C, T, 2*C+n+1, 2*T+n+1, C*(C+1)//2+n+1)
+
+# 六候補の例では第一段の c は一日の項だけなので係数一つで処理。
+def size(x):
+    n = 1
+    while not -2**(8*n-1) <= x < 2**(8*n-1):
+        n += 1
+    return n
+
+c = rows = packet = 0
+h = (1, 0, 0, 0)
+for i in range(638):
+    c += (-1)**(i%7)
+    candidates = [(h[0],0,0,0), (0,h[0],0,0),
+                  h[1:]+(0,), (0,)+h[1:], (0,0,0,c*c), (0,0,c,0)]
+    nonzero = [v for w in candidates for v in (1,c)+w if v]
+    packet += 28 + sum(20+size(v) for v in nonzero)
+    rows += len(nonzero)
+    h = candidates[(5*i+4)%6]
+    if i+1 in (1,104,638):
+        print('epochs rows bytes 1024copies', i+1, rows, packet, 1024*packet)
+
+# 通常枠で U,V,C へ移す件数。整数で比較。
+q = 8192
+n = 1024
+A = (q-1)*(q-2)
+log_alpha = log2(A/q)
+bits = 12*1056
+def safe(m, p):
+    # m 件は U,V,C、p 件は U,V,P（独立承認の情報量下界を課さない）。
+    return A**(n-m-p) <= q**(n-m-p) * 2**(bits-m)
+assert not safe(53,0) and safe(54,0)
+assert not safe(0,49) and safe(0,50)
+assert all(not safe(m,p) for m in range(54) for p in range((53-m)//2+1))
+print('log2 gamma <=', round(bits - n*log_alpha, 6))
+print('53,54 residuals', [round((n-m)*log_alpha + m-bits, 6) for m in (53,54)])
+remaining = [n]
+while remaining[-1]:
+    remaining.append(remaining[-1]*3//4)
+def E(k):
+    return 2*k+sum(min(v,k) for v in remaining[2::2])
+x, y, z = 196, 207, 58
+head = 26*(len(remaining)-1)
+print('mix', n-(x+y+z), head+E(x+y+z)+13*x+14*y+z,
+      head+E(n)+n+13*x+12*z, head+E(n)+n+12*y+13*z)
+
+# §14.19 の第一段に、同じ遅れを持つ二つの送り先と二次の引渡し一つを足す。
+# 第一段の 240 行、第二段の 8 行、引渡しの 1 行から 1 行を先に指定。
+# 最初の入力は下段の零か三成分の単位変更、上段の零か一。
+# 一期後の状態を零にでき、全出力は一日以内であることを全件検査。
+# この一手ではゼロを None、単位を ()、日数と種別の積 t b_a を (a,) と表す。
+def local_foreknowledge():
+    groups = list(combinations(range(7),3))
+    total = 0
+    for e in range(7):
+        depts = [i for i,g in enumerate(groups) if e in g]
+        lower = [(1,j,a,b) for j in depts for a,b in product(range(4),repeat=2)]
+        upper = [(2,j,a,b) for j in range(2) for a,b in product(range(2),repeat=2)]
+        names = lower+upper+[(3,0,0,0)]
+        assert len(names)==249
+        for low, high in product(range(-1,3), [0,1]):
+            x = [int(low==i) for i in range(3)]
+            for read in names:
+                chosen = next(j for j in depts if (1,j)!=read[:2])
+                second = next(i for i in range(2) if (2,i)!=read[:2])
+                outputs = {}
+                # p = sum(v_ja u_ja)。a=low の標準基底だけ使う。
+                back = [0]*3
+                for label in lower:
+                    _,j,a,b = label
+                    if j==chosen and a==low:
+                        if a==b: back[a] += 1
+                        for i in range(3):
+                            if i==b: outputs[label,i]=()
+                            if b==3: outputs[label,i]=(3*j+i,)
+                assert back==x
+                # h = r_0+r_1 + t b'_e(u_0+u_1)。
+                back = 0
+                for label in upper:
+                    _,i,a,b = label
+                    if i==second and a==0 and high:
+                        if a==b: back+=1
+                        outputs[label,3] = (105+e,) if b else ()
+                assert back==high
+                if x[0]*x[1]:
+                    outputs[(3,0,0,0),3]=(-1,)
+                assert all(name!=read and len(key)<=1 for (name,_),key in outputs.items())
+                if low>=0 or high:
+                    assert any(len(key)==1 for key in outputs.values())
+                total += 1
+    print('one-step lookahead: requests, candidates, keys, checks',7,249,112,total)
+
+local_foreknowledge()
+# 引渡しの後、異なる b'_e を次々に一回ずつ使う。
+# 追っている単項式にはまだ b'_e がない。対応する r_i のいずれかは必ず非零。
+for m in [2,3,4,5,6,9]:
+    for a,b in product(range(m),repeat=2):
+        if (a+b)%m:
+            assert a or b
+```
+
+```text
+n D first_lo first_hi second_lo second_hi turns 5 2 10 13 26 32 61
+n D first_lo first_hi second_lo second_hi turns 7 3 35 73 78 154 638
+epochs rows bytes 1024copies 1 16 364 372736
+epochs rows bytes 1024copies 104 1570 35926 36788224
+epochs rows bytes 1024copies 638 9758 223894 229267456
+log2 gamma <= -639.458934
+53,54 residuals [3.486939, -8.512533]
+mix 563 8187 8192 8186
+one-step lookahead: requests, candidates, keys, checks 7 249 112 13944
+```
+
+</details>
+
+<details>
+<summary>係数の双対を使う検算と三部門の重なる許可</summary>
+
+[有限計算で支持された予想] 二元体上で (14.2) の係数に対する制約を増やす。七要求での縮小と一色の配置、先読みする一成分の平方零商を併せて検査。三部門では符号行列 8 個、各部門に共通入力のある異なる二許可を置く 13,824 通り。二次モーメント、許可される直積、(12.2) と (12.3) の特定の重みを分数と整数で調べる。
+
+```python
+from itertools import combinations, product
+from collections import Counter
+from math import prod, comb
+from fractions import Fraction
+
+# Dual obstruction propagation over F_2. Work in coefficient-dual bases.
+# If P annihilates W, then (W cap C_j)^perp consists of vectors
+# whose contraction at j is in the contraction of P at j.
+def bits(n):
+    while n:
+        t=n&-n
+        yield t.bit_length()-1
+        n-=t
+
+def insert(rows,x):
+    while x:
+        j=(x&-x).bit_length()-1
+        if j not in rows:
+            rows[j]=x
+            return True
+        x^=rows[j]
+    return False
+
+def perp(n,equations):
+    r={}
+    for x in equations: insert(r,x)
+    free=[i for i in range(n) if i not in r]
+    cols={i:1<<i for i in free}
+    for i in sorted(r, reverse=True):
+        x=r[i]^(1<<i)
+        for j in free:
+            if (x&cols[j]).bit_count()%2:
+                cols[j]|=1<<i
+    return tuple(cols.values())
+
+def dual(columns,stars,n):
+    def contract(col,v):
+        return sum(1<<j for j,m in enumerate(col) if (m&v).bit_count()%2)
+    def extend(col,w):
+        result=0
+        for j in bits(w):
+            result^=col[j]
+        return result
+    P={}
+    rounds=[]
+    while True:
+        tests=[tuple(extend(col,w) for w in perp(len(col),(contract(col,v) for v in P.values()))) for col in columns]
+        before=len(P)
+        for star in stars:
+            for row in perp(n,(test for j in star for test in tests[j])):
+                insert(P,row)
+        rounds.append(n-len(P))
+        if len(P)==before:
+            return n-len(P),list(map(len,tests)),rounds
+
+def tensor(d,n,counts,duplicate=False):
+    edges=list(combinations(range(n),d))
+    if duplicate: edges.append(edges[0])
+    s=len(edges)
+    basis=tuple(x for x in product(range(d),repeat=s-1) if tuple(x.count(j) for j in range(d))==counts)
+    rows={}
+    def coeval(j,x):
+        return sum(1<<rows.setdefault((a,x[:j]+(a,)+x[j:]),len(rows)) for a in range(d))
+    cols=[tuple(coeval(j,x) for x in basis) for j in range(s)]
+    stars=[[j for j,e in enumerate(edges) if i in e] for i in range(n)]
+    return dual(cols,stars,len(rows))
+
+def small_dual():
+    for n,dup,expected in [(3,False,[0,2]),(4,False,[0,0,0]),(4,True,[0,0,0,12]),(5,False,[0,0,0,0,102])]:
+        c=comb(n,2)-1+dup
+        vals=[tensor(2,n,(c-i,i),dup) for i in range(1+c//2)]
+        assert [x[0] for x in vals]==expected
+        print('A dual',n,dup,expected,vals[-1][-1])
+    assert tensor(3,4,(1,1,1))[0]==3
+    print('A dual 3 4',tensor(3,4,(1,1,1)))
+
+def reduced():
+    d,n=3,7
+    h=[1,2,4,7,0,0,0]
+    stars=[set() for i in range(n)]
+    free=0
+    for I in combinations(range(n),d):
+        v=next((x for x in range(1,8) if all((x&h[i]).bit_count()%2==0 for i in I)),None)
+        if v is None:
+            free+=1
+            v=-free
+        for i in I: stars[i].add(v)
+    assert free==4
+    labels=sorted(set().union(*stars))
+    rows={(a,x):i for i,(a,x) in enumerate(product(range(d),product(range(d),repeat=free)))}
+    cols=[]
+    for l in labels:
+        if l>0:
+            cols.append([sum(1<<rows[a,x] for a in bits(l)) for x in product(range(d),repeat=free)])
+        else:
+            j=-1-l
+            cols.append([sum(1<<rows[a,x[:j]+(a,)+x[j:]] for a in range(d)) for x in product(range(d),repeat=free-1)])
+    stars=[[labels.index(l) for l in star] for star in stars]
+    ans=dual(cols,stars,len(rows))
+    print('A contracted',d,n,ans)
+    assert ans[0]==114 and ans[1][:free]==[16]*4
+
+def hall():
+    # k=n-d+1. Hall is equivalent to |union T|>=d-1+|T| on all nonempty T subset slots.
+    d,n=3,7
+    edges=[sum(1<<i for i in I) for I in combinations(range(n),d)]
+    counts=[0]*(n-d+2)
+    def visit(start,j,subsets):
+        counts[j]+=1
+        if j==n-d+1:return
+        for pos in range(start,len(edges)):
+            grew=[(u|edges[pos],t+1) for u,t in subsets]
+            if all(x.bit_count()>=d-1+t for x,t in grew):
+                visit(pos+1,j+1,subsets+grew)
+    visit(0,0,[(0,0)])
+    assert counts[-1]==191436
+    print('A one-color sparse families',counts)
+
+def lookahead():
+    # D=1, n=2,3, quotient by x_i^2. Bit position m=monomial support m.
+    for n in (2,3):
+        def mul(p,i):
+            return sum(1<<(m | 1<<i) for m in bits(p) if not m&(1<<i))
+        states={1}
+        radii=[]
+        for i in range(n):
+            states={mul(p^mul(u,i),i) for p in states for u in range(1<<(1<<n))}
+            assert states=={1<<((1<<(i+1))-1)}
+            radii.append(max(m.bit_count() for p in states for m in bits(p)))
+        print('A anticipatory D=1',n,radii,'departments per request',comb(n-1,0))
+        assert radii[-1]==n
+    for d in range(2,6):
+        for n in range(d+1,13):assert comb(n-1,d-1)>1
+
+def wall():
+    a=[1,16,16,16,16]
+    b=[2,25,25,25,25]
+    R=lambda i,j: not i or not j or i==j
+    P=lambda i,j: Fraction(1) if R(i,j) else Fraction(-1,20)
+    mass=sum(Fraction(a[i]*b[j],sum(a)*sum(b)) for i,j in product(range(5),repeat=2) if R(i,j))
+    fourth=sum(Fraction(a[i]*b[j]*a[k]*b[l],(sum(a)*sum(b))**2)*P(i,j)*P(k,j)*P(k,l)*P(i,l)
+               for i,j,k,l in product(range(5),repeat=4))
+    assert mass**2-4*fourth==Fraction(33,1221025)
+    print('B fourth-moment barrier',mass,fourth,mass**2-4*fourth)
+
+def trace():
+    H=[x for x in product((-1,1),repeat=4) if x[0]*x[2]+x[1]*x[3]==0]
+    n=len(H)
+    assert n==8 and all(sum(h[i]*h[j] for h in H)==n*(i==j) for i,j in product(range(4), repeat=2))
+    def tr(x,y,z):
+        return sum(x[2*a+b]*y[2*b+c]*z[2*c+a] for a,b,c in product(range(2),repeat=3))
+    T={(i,j,k):tr(H[i],H[j],H[k]) for i,j,k in product(range(n),repeat=3)}
+    U={x for x,v in T.items() if v==4}
+    fibers={tuple(i for i in range(n) if (i,j,k) in U) for j,k in product(range(n),repeat=2)}
+    fam=sorted(fibers.union((i,) for i in range(n)))
+    assert all(len(f)==2 for f in fibers)
+    # All dictionaries of two distinct, overlapping permissions in each department.
+    dictionaries=[(x,y) for x,y in combinations(fam,2) if set(x)&set(y)]
+    box={abc:frozenset(product(*abc)) for abc in product(fam,repeat=3)}
+    box={abc:B for abc,B in box.items() if B<=U}
+    bmax=weighted=overlap=signed=0
+    # Check (12.3) with sqrt(q_i)=(3,4)/5 (ordered), and (12.2) with uniform weights.
+    for dims in product(dictionaries,repeat=3):
+        entries={}
+        total=0
+        for signs in product(range(2), repeat=3):
+            abc=tuple(a[i] for a,i in zip(dims,signs))
+            if abc not in box:continue
+            weight=prod(3+i for i in signs)
+            total+=len(box[abc])
+            for u in box[abc]:
+                entries[u]=max(entries.get(u,0),weight)
+        if total>len(entries):
+            overlap+=1
+            if any(T[t]<0 for t in product(*(set(x)|set(y) for x,y in dims))): signed+=1
+        bmax=max(bmax,len(entries))
+        weighted=max(weighted,sum(entries.values()))
+    assert (16*bmax)**2<=n**6*8 and 16*weighted<=n**3*125
+    print('B full-rank',Counter(T.values()),'fibers',len(fibers),'dictionaries',len(dictionaries)**3,
+          'overlap',overlap,'negative',signed,'max cover',bmax,'max weighted',Fraction(16*weighted,125*n**3))
+
+def fees():
+    # Use exact arithmetic for the mixed adoption cut and reserved budget.
+    q=8192
+    alpha=Fraction((q-1)*(q-2),q)
+    assert alpha**(1024-53)*2**53>2**12672>=alpha**(1024-54)*2**54
+    ns=[1024]
+    while ns[-1]:ns.append(ns[-1]*3//4)
+    def cost(a):return sum(2+sum(i<=x for x in ns[2::2]) for i in range(1,a+1))
+    a,b,c=196,207,58
+    sizes=[(len(ns)-1)*26+cost(n)+z for n,z in [(461,13*a+14*b+c),(1024,1024+13*a+12*c),(1024,1024+12*b+13*c)]]
+    assert sizes==[8187,8192,8186]
+    print('B mixed 53 rejected 54 not rejected',sizes)
+    # Values of the tree by selecting sets of omitted points rather than partitions of n.
+    for d,n in [(2,4),(2,5),(2,6),(3,7)]:
+        table={j:1 for j in range(d+1)}
+        for j in range(d+1,n+1):
+            best=10**9
+            for assign in product(range(d+1),repeat=j):
+                hist=Counter(assign)
+                if len(hist)==d+1:best=min(best,sum(table[j-v] for v in hist.values()))
+            table[j]=best
+        s=comb(n,d)
+        print('A tree',d,n,s,table[n],2*s+n+1,2*table[n]+n+1)
+
+if __name__=='__main__':
+    lookahead()
+    small_dual()
+    reduced()
+    hall()
+    wall()
+    trace()
+    fees()
+```
+
+```text
+A anticipatory D=1 2 [1, 2] departments per request 1
+A anticipatory D=1 3 [1, 2, 3] departments per request 1
+A dual 3 False [0, 2] [2, 2]
+A dual 4 False [0, 0, 0] [12, 6, 0, 0]
+A dual 4 True [0, 0, 0, 12] [33, 25, 15, 12, 12]
+A dual 5 False [0, 0, 0, 0, 102] [212, 122, 102, 102]
+A dual 3 4 (3, [1, 1, 1, 1], [3, 3])
+A contracted 3 7 (114, [16, 16, 16, 16, 26, 26, 26, 26, 26, 26], [147, 123, 114, 114])
+A one-color sparse families [1, 35, 595, 6405, 46200, 191436]
+B fourth-moment barrier 61/221 23248/1221025 33/1221025
+B full-rank Counter({0: 256, -4: 128, 4: 128}) fibers 8 dictionaries 13824 overlap 896 negative 896 max cover 4 max weighted 13/250
+B mixed 53 rejected 54 not rejected [8187, 8192, 8186]
+A tree 2 4 6 7 17 19
+A tree 2 5 10 13 26 32
+A tree 2 6 15 21 37 49
+A tree 3 7 35 73 78 154
+```
+
+</details>
+
+<details>
+<summary>整数の双対を使う消去と先読みを許す場合</summary>
+
+[有限計算で支持された予想] 四要求で単元だけを使って消去し、自由な多項式を一成分で二〜五要求、法 2, 3, 4, 6, 9 で扱う。日数別の密な係数列による転送量の計算、零の上限の試験で五点を覆う最小個数の検査を併記。
+
+```python
+from itertools import combinations, product
+from collections import defaultdict
+
+# Integral dual test. Each echelon step is by an integral unit.
+# A dual vector is a row indexed by (input colors, output).
+def independent(rows):
+    used={}
+    for z in rows:
+        z=dict(z)
+        for j,row in used.items():
+            if j in z:
+                multiple=z[j]
+                for k,l in row.items():
+                    z[k]=z.get(k,0)-l*multiple
+                    if z[k]==0:
+                        del z[k]
+        if z:
+            pivot=min(k for k in z if abs(z[k])==1)
+            used[pivot]={k:v*z[pivot] for k,v in z.items()}
+    return used
+
+def annihilator(dim,rows):
+    # Solve by substitution in reverse creation order.
+    rr=independent(rows)
+    for i in range(dim):
+        if i not in rr:
+            x={i:1}
+            for j,R in reversed(rr.items()):
+                val=-sum(x.get(k,0)*c for k,c in R.items())
+                if val:x[j]=val
+            yield x
+
+def check_K4():
+    edges=list(combinations(range(4),2))
+    cs=[]
+    for j in range(6):
+        cs.append([(v,v|(1<<j)|64) for v in range(64) if not v>>j&1])
+    stars=[[j for j,e in enumerate(edges) if i in e] for i in range(4)]
+    dual=[]
+    rounds=[]
+    for n in range(5):
+        # u in W cap C_j is a copy along j of t with sum_a dual(t,j=a,o=a)=0.
+        bases=[]
+        for cells in cs:
+            rows=({i:v.get(a,0)+v.get(b,0) for i,(a,b) in enumerate(cells)
+                   if v.get(a,0)+v.get(b,0)} for v in dual)
+            bases.append([{k:t for i,t in T.items() for k in cells[i]} for T in annihilator(32,rows)])
+        dual=list(independent((v for star in stars for v in
+                 annihilator(128,(b for j in star for b in bases[j])))).values())
+        rounds.append(128-len(dual))
+        if len(dual)==128:break
+    print('Integral dual K4',rounds)
+    assert rounds==[28,12,0]
+
+def lookahead_poly(n,k):
+    # Direct check in the free ring forced degree n, allowing arbitrary u_i.
+    # Keep monomials of degree <=n, cap never affects this projection.
+    # At n=3 this exact formula is cheaper than iterating all k^20 controls.
+    monomials=[m for m in product(range(n+1),repeat=n) if sum(m)<=n]
+    key=(1,)*n
+    def shift(m,i):
+        return m[:i]+(m[i]+1,)+m[i+1:]
+    # Track coefficients of (1, symbolic control at stage i, monomial m).
+    def times(p,i):
+        return {shift(m,i):x for m,x in p.items() if sum(m)<n}
+    p={(0,)*n:{'constant':1}}
+    for i in range(n):
+        # If u denotes the coefficient of variable column, u0 = p - x_i u,
+        # p(next) = x_i u0. Substituting every possible u symbolically.
+        p=times(p,i)
+        for m in monomials:
+            if sum(m)<=n-2:
+                p.setdefault(shift(shift(m,i),i),{})[i,m]=-1%k
+    assert p[key]=={'constant':1}
+    return p[key]
+
+def transfer():
+    # Each polynomial encoded as a dense tuple of four coefficients.
+    # With the prescribed input b=1, the linear column is a count times t.
+    m=0
+    history=(1,0,0,0)
+    nb=nrows=0
+    for i in range(638):
+        m+=1 if (i%7)%2==0 else -1
+        a,b,c,d=history
+        ys=[(a,0,0,0),(0,a,0,0),(b,c,d,0),(0,b,c,d),(0,0,0,m*m),(0,0,m,0)]
+        payload=[1]*6+[m]*6+[q for Y in ys for q in Y]
+        payload=[q for q in payload if q]
+        nrows+=len(payload)
+        def nbyte(x):
+            for k in range(1,12):
+                if -2**(8*k-1)<=x<2**(8*k-1):return k
+        nb+=28+20*len(payload)+sum(map(nbyte,payload))
+        history=ys[(5*i+4)%6]
+        if i+1 in [1,104,638]:
+            print('Two-layer run',i+1,nrows,nb,nb*1024)
+        if i==103:assert (nrows,nb)==(1570,35926)
+
+if __name__=='__main__':
+    check_K4()
+    for n in [2,3,4,5]:
+        for k in (2,3,4,6,9):
+            assert lookahead_poly(n,k)=={'constant':1}
+        print('Free anticipatory',n,'leading 1')
+    transfer()
+if __name__=='__main__':
+    edges=list(combinations(range(5),2))
+    # D=2 n=5 is the smallest multi-component case n>=2D+1.
+    # Cost-free tests force every unit response into the scalar span of units.
+    covers=[F for F in combinations(edges,3) if set().union(*F)==set(range(5))]
+    assert not any(set().union(*F)==set(range(5)) for F in combinations(edges,2))
+    print('Zero-cost covers at n=5',len(covers),covers[0],'H=0, C=',len(edges)-3)
+```
+
+```text
+Integral dual K4 [28, 12, 0]
+Free anticipatory 2 leading 1
+Free anticipatory 3 leading 1
+Free anticipatory 4 leading 1
+Free anticipatory 5 leading 1
+Two-layer run 1 16 364 372736
+Two-layer run 104 1570 35926 36788224
+Two-layer run 638 9758 223894 229267456
+Zero-cost covers at n=5 30 ((0, 1), (0, 2), (3, 4)) H=0, C= 7
+```
+
+</details>
 
 <a id="old-evidence"></a>
 ## 付録
