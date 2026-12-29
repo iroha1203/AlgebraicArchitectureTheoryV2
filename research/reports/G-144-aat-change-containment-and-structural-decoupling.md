@@ -11427,6 +11427,209 @@ $$
 第三説には、一般の行列と、この式の係数を位置の移動以外の観測で縛った場合も使う。
 一つの有限族でも失敗するのか、全有限族でも不足するのかを検査する。
 
+### 13.7　どの二つにも対応できるのに、全体では対応できない
+
+[開予想] **旧例を見分けられるか。** §13.4 の法 4 の例は、先に $y=tx+2u$ と書いてから
+2 を零にする。$\mathbb Z[t]$ の例は $y_1=t x_1-2 y_2$ と書いて同じことをする。
+どちらも残る $t$ の無限遠で一つの付値から失敗する。
+$a$ でも同様で、$uvt$ の例でも核の第一成分は $(u,v)$ に入るので $u=v=0$ の後に
+第一成分に $t$ 倍が残る。いずれも非零な有限生成格子の第一成分の最小付値が下がってしまう。
+交互に動く二型の例では四期ごとに同じ成分へ $t^2$ 倍が戻る。
+
+[開予想] (13.4) は $\mathfrak p=0$ で、先に $w$ の位数を測り、
+次に先頭係数の $z$ の無限遠と零の位数をそれぞれ測る二つの辞書式付値を使う。
+共通の生成集合の第一、第二成分の $w$ の最小指数を $a,b$ とする。
+無限遠では第一成分の最小付値を $z$ 倍が下げる。これを $w$ 倍した第二成分から供給するには
+$a\ge b+1$ が必要。零で同じことを逆にすれば $b\ge a$ が必要で矛盾する。
+一つずつでは常に成功した。$w=1$ の変更では §13.5 の四つの生成元が全付値を同時に通る。
+
+[反証済み no-go] **判別入力の答え。** (13.9) の第三係数を $d$ と記す。
+相異なる $\alpha_i$ を持つ任意の $r\ge2$ で、$d=w,1,tw$ のどれでも、
+$r-1$ 個までは全ての試験に成功し、ちょうど $r$ 個で失敗が見える。
+$d=t$ では $y_3=p_i$ だけで有界。従って測定の個数を二つに固定する説は破れる。
+また $w$ を消せば成功に変わるという §13.5 の挙動はここでは再現しない。
+
+[開予想] 実際、各付値で $t\in V$ なら第一候補に $tp_i$、
+$x-\alpha_i$ が非零で逆数が $V$ に入るなら第二候補に $p_i/(x-\alpha_i)$ を発行する。
+両方とも使えないときだけ、$i$ から次の型に $(t/d)p_i$ を渡す必要がある。
+この場合は $t\ne0$。一つの付値でこの最後の処理に頼る型は高々一つである。
+二つの $x-\alpha_i$ の差は必ず単元だからである。
+全測定で使う最後の移動を合わせても、$r-1$ 個以下なら閉路ができない。
+各型に、そこに至るこの移動の道の長さ $b$ ごとに $(t/d)^b$ を用意すればよい。
+長さ 0 も含め、移動がなければ 1 だけとする。この構成は全ての $\mathfrak p$ で通用する。
+
+[開予想] 逆は $\mathfrak p=0$ で示す。$d=w,tw$ なら
+$w$ の零での位数、$t$ の無限遠での位数、$x=\alpha_i$ での位数をこの順で合成した
+$r$ 個の付値を使う。$d=1$ なら最初の測定を省く。各型の共通の生成集合について
+最初の段の最小値を $a_i$ とする。型 $i$ 用の付値での全段を通じた最小値を $b_i$ とする。
+左辺の最小値 $v_i(t)+b_i$ は第一、第二のいずれが供給できる値よりも真に小さい。
+第三が供給するには最初の段で少なくとも
+$$
+                                 a_i\ \ge\ 1+a_{i+1}                            \tag{13.10}
+$$
+が必要である。$d=1$ の場合には $t$ が最初の段で下がる分がこの 1 に当たる。
+一周して矛盾する。右辺の第一係数が 1 なので、全ての試験で (13.7) は元の等式そのものでよい。
+
+### 13.8　測定の個数をいくら増やしても、初めに失敗する時期は変わらない
+
+[開予想] **独立な計測。** 許す半径を $c$ とし、保証できる最大の期数を $H_c$ とする。
+$t^a w^b x^j$ の半径を $a+|b|+j$ とする。
+$d=1,tw$ の場合と $d=w$ の場合で、それぞれ
+$$
+ \begin{aligned}
+           H_c &= c(c+1)/2                                      &&(d=1,tw),\\
+ H_0&=0,\quad H_1=1,\quad
+ H_c=\max(H_{c-2}+c-1,H_{c-1}+1)\quad(c\ge2)                     &&(d=w).
+ \end{aligned}                                                    \tag{13.11}
+$$
+いずれも必要な半径は期間の平方根の定数倍である。$r$ はどちらの式にも入らない。
+$d=1$ では $w$ 自体をなくした二変数多項式環でも同じ結果になる。
+
+[開予想] 半径内で $n$ 期生き残る入力の空間を型ごとに求める。
+最初は半径内の全空間であり、次は現在の等式を満たし、かつどの後続も
+$n$ 期生き残るものに限ればよい。各行先の選択は別々に続けられるのでこれで正確である。
+三係数はどれも $t,w$ について一つの次数を持つ。
+従って $t,w$ の各次数で条件は独立であり、帰納的に空間もその直和である。
+入力 $t^a w^{-b}f(x)$、$a,b\ge0$ について $h=c-a-b$ と置き、
+生き残る $f$ の空間を $U_{i,h}(n)$ とする。
+第一候補へは $a$ が 1 増え、第二へはそのまま、第三へは
+$d=1,tw,w$ でそれぞれ $a$ が 1、$b$ が 1、両方が 1 増える。
+いずれもこの範囲に留まるので $h$ だけで決まる。
+$D_h=k[x]_{\le h}$、$\ell_i=x-\alpha_i$、$d=w$ なら $\delta=2$、他は $\delta=1$ とし、
+負の添字の空間は零とすると
+$$
+ \begin{split}
+     U_{i,h}(0)&=D_h,\\
+ U_{i,h}(n+1)&=D_h\cap
+       \big(\ell_i U_{i,h}(n)+U_{i,h-1}(n)+U_{i+1,h-\delta}(n)\big).
+ \end{split}
+$$
+
+[開予想] 正確には $s=\max(0,n-H_h)$ として $U_{i,h}(n)=\ell_i^s D_{h-s}$。
+$h=0$ では一度で零になる。以下 $h$ で帰納する。
+$U_{i,h-1}$ に定数が残る最後の期は $H_{h-1}$、
+$U_{i+1,h-\delta}$ が非零な最後の期は、$h\ge\delta$ なら $H_{h-\delta}+h-\delta$。
+後者は非零な間は常に $\alpha_i$ で消えない多項式を含む。
+このどちらかが使える間は、$\ell_i D_{h-1}$ と合わせて次の期も $D_h$ を保てる。
+この最後の期に 1 を足したものがちょうど (13.11) の $H_h$ である。
+$n\ge H_h$ では第三項は零、第二項は $H_h\ge H_{h-1}+1$ により
+$\ell_i^{s+1}$ で割り切れる。第一項だけで必要な全ての倍数を得るので主張が従う。
+単位変更 $1$ の成否は $s=0$ と一致する。
+最後の漸化式でも二つずつ下がる項を繰り返せば二次の下界、両項を比較すれば三角数の上界を得る。
+
+<details>
+<summary>型の個数と期間を別々に変えた計算</summary>
+
+[有限計算で支持された予想] 二、三、四型で素数 2, 3, 5 の体をそれぞれ使い、半径 0–8 の全単項式を変数として消去した。$d$ の順序は $w,1,tw,t$。最後に 2–11 型で採用する移動の全組合せを照合。
+
+```python
+from itertools import product
+
+# Sparse row reduction. Forms are dict[(t power,x power,w power), coefficient]
+def axpy(A,a,B,p):
+    for j,y in B.items():
+        q=(A.get(j,0)+a*y)%p
+        if q:A[j]=q
+        else:A.pop(j,None)
+def shift(f,exp):
+    return {(u+exp[0],v+exp[1],w+exp[2]):a for (u,v,w),a in f.items()}
+def add(M,f,g,p):
+    while f:
+        j=max(f)
+        if j in M:
+            f0,g0=M[j]
+            a=-f[j]
+            axpy(f,a,f0,p)
+            axpy(g,a,g0,p)
+        else:
+            a=pow(f[j],-1,p)
+            M[j]=({k:v*a%p for k,v in f.items()},{k:v*a%p for k,v in g.items()})
+            return
+    return g or None
+def space(radius):
+    return [{(u,v,w):1} for u in range(radius+1) for v in range(radius-u+1)
+            for w in range(u+v-radius,radius-u-v+1)]
+def prev(U,V,alpha,p,d):
+    M={}
+    t=(1,0,0)
+    out=[]
+    for u in U:
+        add(M,u.copy(),{},p)
+        b=shift(u,(1,1,0))
+        axpy(b,-alpha,shift(u,t),p)
+        add(M,b,{},p)
+    for v in V:
+        add(M,shift(v,d),{},p)
+    for u in U:
+        z=add(M,shift(u,t),u.copy(),p)
+        if z:out.append(z)
+    return out
+def horizon(r,p,c,d):
+    W=[space(c) for _ in range(r)]
+    one={(0,0,0):1}
+    for j in range(1,1+sum(map(len,W))):
+        U=[prev(W[i],W[(i+1)%r],i,p,d) for i in range(r)]
+        for A in U:
+            M={}
+            for u in A:add(M,u.copy(),{},p)
+            if not add(M,one.copy(),one.copy(),p):return j-1
+        if list(map(len,U))==list(map(len,W)):return -1
+        W=U
+    raise AssertionError
+# d = exponent vector of the third coefficient
+for r,p in [(2,2),(3,3),(4,5)]:
+    for d in [(0,0,1),(0,0,0),(1,0,1),(1,0,0)]:
+        H=[horizon(r,p,c,d) for c in range(9)]
+        D=[0,1]
+        for c in range(2,len(H)):D.append(max(D[-2]+c-1,D[-1]+1))
+        if d==(0,0,1):assert H==D
+        elif d==(1,0,0):assert H==[-1]*len(H)
+        else:assert H==[c*(c+1)//2 for c in range(len(H))]
+        print('types, p, exponent, horizons (-1: all)',r,p,d,H)
+
+# Each valuation can force at most one transfer. For each set of
+# transfers check a simultaneous finite list by adding powers of t/w.
+for r in range(2,12):
+    N=0
+    for I in product((False,True),repeat=r):
+        ages=[{0} for _ in range(r)]
+        for _ in range(r-1):
+            ages=[a|({v+1 for v in ages[i-1]} if I[i-1] else set())
+                  for i,a in enumerate(ages)]
+        stable=all(not b or {v+1 for v in ages[i]}<=ages[(i+1)%r]
+                   for i,b in enumerate(I))
+        assert stable==(not all(I))
+        N+=stable
+    print('simultaneous support, proper subsets',r,N)
+```
+
+```text
+types, p, exponent, horizons (-1: all) 2 2 (0, 0, 1) [0, 1, 2, 3, 5, 7, 10, 13, 17]
+types, p, exponent, horizons (-1: all) 2 2 (0, 0, 0) [0, 1, 3, 6, 10, 15, 21, 28, 36]
+types, p, exponent, horizons (-1: all) 2 2 (1, 0, 1) [0, 1, 3, 6, 10, 15, 21, 28, 36]
+types, p, exponent, horizons (-1: all) 2 2 (1, 0, 0) [-1, -1, -1, -1, -1, -1, -1, -1, -1]
+types, p, exponent, horizons (-1: all) 3 3 (0, 0, 1) [0, 1, 2, 3, 5, 7, 10, 13, 17]
+types, p, exponent, horizons (-1: all) 3 3 (0, 0, 0) [0, 1, 3, 6, 10, 15, 21, 28, 36]
+types, p, exponent, horizons (-1: all) 3 3 (1, 0, 1) [0, 1, 3, 6, 10, 15, 21, 28, 36]
+types, p, exponent, horizons (-1: all) 3 3 (1, 0, 0) [-1, -1, -1, -1, -1, -1, -1, -1, -1]
+types, p, exponent, horizons (-1: all) 4 5 (0, 0, 1) [0, 1, 2, 3, 5, 7, 10, 13, 17]
+types, p, exponent, horizons (-1: all) 4 5 (0, 0, 0) [0, 1, 3, 6, 10, 15, 21, 28, 36]
+types, p, exponent, horizons (-1: all) 4 5 (1, 0, 1) [0, 1, 3, 6, 10, 15, 21, 28, 36]
+types, p, exponent, horizons (-1: all) 4 5 (1, 0, 0) [-1, -1, -1, -1, -1, -1, -1, -1, -1]
+simultaneous support, proper subsets 2 3
+simultaneous support, proper subsets 3 7
+simultaneous support, proper subsets 4 15
+simultaneous support, proper subsets 5 31
+simultaneous support, proper subsets 6 63
+simultaneous support, proper subsets 7 127
+simultaneous support, proper subsets 8 255
+simultaneous support, proper subsets 9 511
+simultaneous support, proper subsets 10 1023
+simultaneous support, proper subsets 11 2047
+```
+
+</details>
+
 <a id="old-evidence"></a>
 ## 第 1〜6 サイクルの結果と検算
 
