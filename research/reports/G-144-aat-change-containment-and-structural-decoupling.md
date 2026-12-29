@@ -5690,3 +5690,131 @@ $h=5,6,7,8$ を試す。二欄で一手順に収まる数が $1,2,3,4$ と増え
 前二説を退ける。§7.1 の二欄との費用差は $B=K-1$ で改めて試し、
 一欄の全件と損の比較、出力先一つの比較は元のままとする。
 同じ $h$ の下で集計先を決める情報を減らせるかを、一つの集計先を残りの差で出す構成でも確認する。
+
+[開予想] **導出。** 一つの集計先 $a_0$ を決める。$p$ 種類を使うときは
+$L$ 個の $r_j$ と他の各集計先に一欄ずつ、合計 $L+p-1$ 欄を用意する。
+他の先の欄を $v_a$ とし、そこはそのまま出力し、$a_0$ には $\sum r_j-\sum_{a\ne a_0}v_a$ を出す。
+選んだ先が $a_0$ なら全ての $v_a$ を零、そうでなければ当該の一欄に $\sum r_j$ を書く。
+従って (7.6) は $l=0$ なら厳密である。群入力を加えても各桁に二欄ずつ使えば、
+$d=1$ で二欄編集の範囲の最大の出力先数は
+$$
+                   B+1\ \le\ p_{\max}\ \le\ \min(K,B+l+1).                  \tag{7.8}
+$$
+左は全群入力を含む範囲でも、右はその一部だけを使う範囲でも成立する。
+$l=O(n\log q)$ なのでこの上下は $n\log q$ 単位の対数では一致する。
+$d\ge2$ なら $L+2l+K-1\le h$ なので二欄で全出力先が使える。
+一欄では (7.4) から $pL\le h<(d+1)L$、逆に $p\le d$ なら $pL+2l\le h$。
+従って最初の二説を退ける。三角形での率は下の全件の下界を要する。
+
+<details>
+<summary>編集する欄数の試験。有限体での階数と、全ての書き込みの代入</summary>
+
+[有限計算で支持された予想] 変更量は 1–8、出力先は 1–6、桁数は 0–3、標数は 2、3、5、7 で
+(7.6) の階数を計算した。次に五つの剰余環の全変更量で集計先の式を検査する。
+最後に表示する率は第三説の係数の算術だけである。
+
+```python
+from itertools import product
+from math import ceil, log2
+from fractions import Fraction as Q
+
+def rank(rows, p):
+    a = [list(x) for x in rows]
+    r = 0
+    for j in range(len(a[0])):
+        k = next((k for k in range(r,len(a)) if a[k][j]%p),None)
+        if k is None:continue
+        a[k],a[r] = a[r],a[k]
+        w = pow(a[r][j], -1, p)
+        a[r] = [v*w%p for v in a[r]]
+        for k in range(r+1,len(a)):
+            a[k]=[(v-a[k][j]*t)%p for v,t in zip(a[k],a[r])]
+        r+=1
+    return r
+
+def independent_tests(L, K, ell, p):
+    rows=[]
+    for a,j in product(range(K),range(L)):
+        rows.append([int(k==j or k==L+a) for k in range(L+K+ell)])
+    for j in range(ell):
+        rows.append([int(k==j+L+K) for k in range(L+K+ell)])
+    return rank(rows,p)
+
+def read(z,K,m):
+    L=len(z)-K+1
+    t=z[:L]
+    y=[(sum(t)-sum(z[L:]))%m]+list(z[L:])
+    return list(t),y
+
+cases=0
+for L,K,ell,p in product(range(1,9),range(1,7),range(4),(2,3,5,7)):
+    assert independent_tests(L,K,ell,p)==L+K-1+ell
+    cases+=1
+print("field rank checks",cases,"minimal failure",independent_tests(3,2,0,2),">",3)
+for h in range(5,9):
+    L=5
+    cap=max(a for a in range(1,5) if independent_tests(L,a,0,2)<=h)
+    assert cap==h-L+1
+    direct=max(a for a in range(1,5) if L*a<=h)
+    tests=0
+    for m in (2,3,4,6,8):
+        for t in product(range(m),repeat=L):
+            for a in range(cap):
+                z=list(t)+[sum(t)%m if a==b else 0 for b in range(1,cap)]
+                assert len(z)<=h
+                assert read(z,cap,m)==(list(t),[sum(t)%m if a==b else 0 for b in range(cap)])
+                if sum(bool(x) for x in t)==1:
+                    assert sum(bool(x) for x in z) in (1,2)
+                tests+=1
+    print("slots, one edit, two edits, checked",h,direct,cap,tests)
+N=256*(256**2-1)
+ell=(N-1).bit_length()
+K=2
+L=2*ell+K+1
+assert L+2*ell+K-1<2*L
+print("one matrix, tags, bits, controls, slots",N,K,ell,L,L+2*ell+K-1)
+for beta in (0,Q(1,10),Q(1,5)):
+    print("beta, predicted common rate",beta,Q(2,3)+Q(1,5)-beta)
+```
+
+```text
+field rank checks 768 minimal failure 4 > 3
+slots, one edit, two edits, checked 5 1 1 41843
+slots, one edit, two edits, checked 6 1 2 83686
+slots, one edit, two edits, checked 7 1 3 125529
+slots, one edit, two edits, checked 8 1 4 167372
+one matrix, tags, bits, controls, slots 16776960 2 24 51 100
+beta, predicted common rate 0 13/15
+beta, predicted common rate 1/10 23/30
+beta, predicted common rate 1/5 2/3
+```
+
+</details>
+
+<a id="choice-test"></a>
+### 7.6　部品の出荷と集計先の変更を同じ申請で扱う（検算前）
+
+[開予想] §6.19 の同じ三つの処理段で、各部門は実装した行列のほかに、
+自分の利用者のどの集計先に検査データの変更を反映するかを決める。
+登録した範囲内で直前に選び直してよい。毎回、基準値から出荷量一つを変え、同じ量を選択先に反映する。
+候補の記録と集計量は (7.3) に従い、行列の識別番号は二次応答の 24 桁、集計先は一次応答とする。
+同時に全量を動かす試験も課す。集計先は行列とは別の公開型にし、承認番号を一つ置いて
+未知の接続先への交換も要求する。
+
+| 先に決める条件 | 第一・第二・第三部門 |
+| --- | --- |
+| 集計先数 $K_i$ | 128、32、2 |
+| 変更量と有料欄の上限 | $L_i=49+K_i,\ h_i=L_i+48+K_i-1$ 。(7.7) で $d_i=1,B_i=K_i-1$ |
+| 通常の登録 | 12、10、6 ビット |
+| 追加の登録 | 19、15、7 ビット |
+| 共同記録 | 全部門の範囲の組が $2^{27}$ 行以内、同一料金 |
+| 費用 | 予約した登録ビット数の和に、導入費と出荷ごとの最悪の編集費を足す |
+
+[開予想] 比べるのは通常の登録で (7.8) の差を出す案、同案に自由な射影座標を一つ足す案、
+追加登録で集計先ごとに集計を共用する案。導入費を順に $0,1,5$、編集一欄を 1 とする。
+全件必須のとき、通常枠ではどんな手順でも一欄にできず、追加枠で可能と予測する。
+出荷 $T$ 回での三費用の予測は $28+2T,29+2T,46+T$。
+同額なら導入費の低い方を採る。通常枠の任意の実装で一欄の処理割合を $3/4$ 以上にできるかも別に試す。
+割合は許可組一様で、残りには別料金で二欄の実行を認める。
+最後に集計先を行列と対にした一つの型へ替え、同じ変更での追加枠の採否を調べる。
+いずれも設計用の数値である。
