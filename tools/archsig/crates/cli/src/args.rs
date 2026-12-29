@@ -258,6 +258,7 @@ pub struct ComposeOpts {
     pub handles: Vec<String>,
     pub exposes: Vec<String>,
     pub change: Option<String>,
+    pub law_module: Option<String>,
     pub before_law: Option<String>,
     pub after_law: Option<String>,
     pub migrate: Option<String>,
@@ -1559,6 +1560,7 @@ fn build_compose_opts(args: &[String]) -> IrResult<ComposeOpts> {
         handles: Vec::new(),
         exposes: Vec::new(),
         change: None,
+        law_module: None,
         before_law: None,
         after_law: None,
         migrate: None,
@@ -1586,6 +1588,7 @@ fn build_compose_opts(args: &[String]) -> IrResult<ComposeOpts> {
             "--join" => out.joins.push(v.into_string()),
             "--expose" => push_csv(&mut out.exposes, v.as_str()),
             "--change" => out.change = Some(v.into_string()),
+            "--law-module" => out.law_module = Some(v.into_string()),
             "--before-law" => out.before_law = Some(v.into_string()),
             "--after-law" => out.after_law = Some(v.into_string()),
             "--max-steps" => {
@@ -1636,6 +1639,12 @@ fn build_compose_opts(args: &[String]) -> IrResult<ComposeOpts> {
         return Err(IrError::usage(
             "conflicting_flags",
             "`--join` on `archsig compose` requires `--assemble`",
+        ));
+    }
+    if out.law_module.is_some() && !merge {
+        return Err(IrError::usage(
+            "conflicting_flags",
+            "`--law-module` on `archsig compose` requires `--merge`",
         ));
     }
     if (out.before_law.is_some() || out.after_law.is_some()) && !internal_replace {

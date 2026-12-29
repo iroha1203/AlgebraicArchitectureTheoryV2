@@ -347,6 +347,45 @@ pub fn load_handle(state_dir: &Path, handle: &str) -> IrResult<StoredHandle> {
     Ok(stored)
 }
 
+/// ハンドル本体と監査証跡を 1 パスで読み込み、双方のダイジェスト整合を 1 回ずつ検証して返す。
+pub fn load_handle_with_evidence(
+    state_dir: &Path,
+    handle: &str,
+) -> IrResult<(StoredHandle, EvidenceDoc)> {
+    let (stored, evidence_digest) = load_handle_raw_verified(state_dir, handle)?;
+    let ev_dir = state_dir.join("evidence");
+    reject_symlink_if_exists(&ev_dir)?;
+    let ev_path = ev_dir.join(format!("{handle}.json"));
+    reject_symlink_if_exists(&ev_path)?;
+    if !ev_path.exists() {
+        return Err(IrError::invalid(
+            "corrupted_evidence",
+            format!("evidence file for handle `{handle}` is missing"),
+        ));
+    }
+    let text = read_no_symlink(&ev_path)?;
+    let doc = EvidenceDoc::from_json_bytes(text.as_bytes())?;
+    if let Some(ed) = evidence_digest.as_deref() {
+        let actual = compute_evidence_digest(&doc)?;
+        if actual != ed {
+            return Err(IrError::invalid(
+                "corrupted_evidence",
+                format!("evidence `{handle}` integrity check failed (expected {ed}, got {actual})"),
+            ));
+        }
+    }
+    if doc.ir_digest != stored.ir_digest {
+        return Err(IrError::invalid(
+            "corrupted_evidence",
+            format!(
+                "evidence `{handle}` ir_digest mismatch (store `{}`, evidence `{}`)",
+                stored.ir_digest, doc.ir_digest
+            ),
+        ));
+    }
+    Ok((stored, doc))
+}
+
 /// 現在の `ir_digest` と照合しつつ `<handle>` または `<handle>#<idx>` を読み込む（不一致時は `stale_handle`）。
 pub fn load_handle_checked(
     state_dir: &Path,

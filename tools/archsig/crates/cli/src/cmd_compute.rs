@@ -551,6 +551,7 @@ pub(crate) fn run_compose(
             correspondences: opts.correspondences.clone(),
             snapshots: opts.snapshots.clone(),
             change: opts.change.clone(),
+            law_module: opts.law_module.clone(),
         },
         ComposeMode::Visibility => ComposeRequest::Visibility {
             exposes: opts.exposes.clone(),

@@ -12,6 +12,7 @@ Never group components by naming similarity alone. Inspect three units together:
 
 - Exclude test files, mocks, and temporary test logs from `observed` facts.
 - When two identifiers may or may not alias, record `candidate alias a == b` (`--candidate --alias a==b`) and evaluate contextual equivalence with `archsig triage --aliases`.
+- When an `llm_candidate` observation disagrees with an existing `static_analysis` or `human_adopted` definite fact on the same slot, `archsig record` blocks silent overwrites (`cross_origin_overwrite_blocked`, exit `65`) and emits `--candidate` + `archsig triage` `next_actions`.
 
 ## 2. 4-Stage `archsig lock` Freshness Recovery Discipline
 
@@ -20,7 +21,7 @@ Never group components by naming similarity alone. Inspect three units together:
 | Freshness Status | Cause | Required Action |
 | --- | --- | --- |
 | `fresh` | Content and lines match lock | Safe for strict `--locked` execution |
-| `line_shifted` | Only line numbers moved (unique excerpt match in file) | Run `archsig lock --relocate` (rewrites `.archmap` ranges and `archsig.lock` atomically) |
+| `line_shifted` | Only line numbers moved (unique excerpt match in file) | Run `archsig lock --relocate` (rewrites `.archmap` ranges and `archsig.lock` atomically; succeeds with warning findings for unrelated skipped `stale_content` anchors) |
 | `stale_content` | Referenced lines changed or duplicate excerpt ambiguity exists | **Never overwrite blindly.** Inspect the cited lines and follow Stages 1–4 below |
 | `missing_file` | Referenced source file removed or moved | Update path or remove record with `archsig record --remove ...` |
 
@@ -29,7 +30,7 @@ Never group components by naming similarity alone. Inspect three units together:
 1. **Detect & scope**: Run `archsig status --freshness` and `archsig diff --impact` (`--changed PATH`) to list affected anchors and Law declarations.
 2. **Relocate shifts**: Run `archsig lock --relocate` for `line_shifted` anchors.
 3. **Inspect every `stale_content` anchor individually**:
-   - **If code semantics or values changed**: record the new state as `v2 extends v1` (`archsig record --snapshot v2 --extends v1 ...`).
+   - **If code semantics or values changed**: re-observe via `archsig record` with explicit `--at path:L1-L2` (or `v2 extends v1`), which atomically syncs the explicitly re-observed anchor in `archsig.lock` while preserving un-reobserved drifted anchors.
    - **Only if re-reading confirms observed facts are unchanged** (e.g., comment/whitespace edit on anchored lines): rehash **only that verified anchor**:
      ```sh
      archsig lock --rehash --anchor "src/service.rs:12-28"

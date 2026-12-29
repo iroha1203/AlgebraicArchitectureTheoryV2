@@ -556,6 +556,7 @@ archmap F5Map using F5Sch {
             ],
             snapshots: Vec::new(),
             change: None,
+            law_module: None,
         },
     );
     assert_eq!(env_desc.verdict, Verdict::Undetermined);
@@ -578,6 +579,7 @@ archmap F5Map using F5Sch {
             correspondences: Vec::new(),
             snapshots: vec!["s1".to_owned()],
             change: Some("F5Law.amb".to_owned()),
+            law_module: None,
         },
     );
     assert_eq!(env_guard.verdict, Verdict::Undetermined);

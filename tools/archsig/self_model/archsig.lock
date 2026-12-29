@@ -15,8 +15,8 @@ lock version 1 {
   }
 
   source "crates/cli/src/cmd_compute.rs" {
-    digest "sha256:66a3c5d9aa7558ea8b38a7598d7a932c877ca5ecf201ae4c11e6e59cf9a1b490";
-    bytes 26585;
+    digest "sha256:2973ceaf08fac2609fec273e5de79b8f52925ace460bc24f10553c1418b306a3";
+    bytes 26634;
     anchor "54-84" byte_span 2209..2960 excerpt_digest "sha256:376f4b4d73fc8c943760a9338cdb5e8b7e5c30bacd569f16a699e4975c04f9dd";
   }
 
@@ -41,9 +41,9 @@ lock version 1 {
   }
 
   source "crates/cli/src/spec.rs" {
-    digest "sha256:20843dd4ea07d684b7a7ac79d43cd7dca62493036623794b691098ce7caaeea5";
-    bytes 27253;
-    anchor "189-654" byte_span 4748..25166 excerpt_digest "sha256:c39ae83278cdb16a7eac4abd2da1eb2d3f137e05f8461cf5919169e09e767202";
+    digest "sha256:f5caaa9991b96dc632c4a5a33f0f3f676f63863c070ac4996a94eb7dc1c99fdc";
+    bytes 27322;
+    anchor "189-654" byte_span 4748..25165 excerpt_digest "sha256:0ea9a029dbac94dcf6785cc21f6af2cab67531d8c04838b20deb240afeeeb126";
   }
 
   source "crates/common/Cargo.toml" {
@@ -107,9 +107,9 @@ lock version 1 {
   }
 
   source "crates/ir/src/store.rs" {
-    digest "sha256:e71a0ade44640268ce8bfa4f89be5ab54c44bdfbd62517f9aeb9ca734b333a3b";
-    bytes 18201;
-    anchor "351-363" byte_span 12273..12654 excerpt_digest "sha256:3f275ebe0a2a934c1bc85be0ef9a78429d7129525941df37467e5c75d80546a0";
+    digest "sha256:27edd014a7c76b7880a59b51e4c4773382ac73ec227a0300280ea61a646cff52";
+    bytes 19683;
+    anchor "390-402" byte_span 13755..14136 excerpt_digest "sha256:3f275ebe0a2a934c1bc85be0ef9a78429d7129525941df37467e5c75d80546a0";
   }
 
   source "crates/lang/Cargo.toml" {
@@ -188,8 +188,8 @@ lock version 1 {
   }
 
   source "crates/tla/src/ingest.rs" {
-    digest "sha256:a103686fa83d87d83b46ff1ebcb3f3f7ad2b17fb619289fd59aa12e918e9efa9";
-    bytes 60157;
+    digest "sha256:3b64c6772747d878703ddc406c1a4174ba33ae8679b65a729715224fb5595253";
+    bytes 60195;
     anchor "295-315" byte_span 10303..11122 excerpt_digest "sha256:583341ed00cbb8c3f9b1c5dac0ea4571832cf7ef70d00ebcda590faca018154f";
   }
 

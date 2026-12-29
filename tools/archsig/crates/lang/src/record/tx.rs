@@ -85,6 +85,9 @@ pub struct RecordTxOptions<'a> {
     pub limits_override: Option<&'a BTreeMap<String, u64>>,
     /// `true` のとき `open` 時に変更前 `CheckedBundle` を構築する。
     pub build_pre_bundle: bool,
+    /// `true` のとき明示的に渡された `new_anchors` で既存ロック済みアンカーの `excerpt_digest` 等を同期更新する（`archsig record` 向け）。
+    /// `false`（既定）のときは既存ロック済みアンカーの競合上書きを抑制し、`existing_anchor_drift_preserved` を維持する（`tla ingest` 向け）。
+    pub sync_existing_anchors: bool,
 }
 
 enum OpenState {
@@ -108,6 +111,7 @@ struct WorkspaceOpenState {
     orig_map_bytes: String,
     pre_bundle: Option<CheckedBundle>,
     skip_lock: bool,
+    sync_existing_anchors: bool,
 }
 
 /// Phase 1: `.archsig/write.lock` を保持した記録トランザクション。
@@ -193,6 +197,7 @@ impl RecordTransaction {
                 orig_map_bytes,
                 pre_bundle,
                 skip_lock: opts.skip_lock,
+                sync_existing_anchors: opts.sync_existing_anchors,
             })),
             no_fsync: opts.no_fsync,
         })
@@ -337,11 +342,12 @@ impl RecordTransaction {
             OpenState::Workspace(mut w) => {
                 let formatted_map = format_archmap_file(&w.parsed.map_asts[w.target_idx]);
                 let mut new_lock_entries = Vec::new();
+                let mut reobserved_keys: BTreeSet<(String, String)> = BTreeSet::new();
                 let mut seen_new_anchor_keys: BTreeSet<(String, String)> = BTreeSet::new();
                 if !w.skip_lock {
                     for anc in new_anchors {
                         let label = anchor_label(anc);
-                        if !seen_new_anchor_keys.insert((anc.path.clone(), label)) {
+                        if !seen_new_anchor_keys.insert((anc.path.clone(), label.clone())) {
                             continue;
                         }
                         let (fdig, fbytes, lentry) = compute_anchor_entry_cached(
@@ -349,16 +355,18 @@ impl RecordTransaction {
                             anc,
                             &mut w.parsed.source_cache,
                         )?;
-                        let conflicts_locked = w.parsed.lock_ast.as_ref().is_some_and(|lf| {
-                            lf.sources.iter().any(|s| {
-                                s.path == anc.path
-                                    && s.anchors.iter().any(|old| {
-                                        old.range_label == lentry.range_label
-                                            && old.excerpt_digest != lentry.excerpt_digest
-                                    })
-                            })
-                        });
+                        let conflicts_locked = !w.sync_existing_anchors
+                            && w.parsed.lock_ast.as_ref().is_some_and(|lf| {
+                                lf.sources.iter().any(|s| {
+                                    s.path == anc.path
+                                        && s.anchors.iter().any(|old| {
+                                            old.range_label == lentry.range_label
+                                                && old.excerpt_digest != lentry.excerpt_digest
+                                        })
+                                })
+                            });
                         if !conflicts_locked {
+                            reobserved_keys.insert((anc.path.clone(), lentry.range_label.clone()));
                             new_lock_entries.push((anc.path.clone(), fdig, fbytes, lentry));
                         }
                     }
@@ -391,10 +399,17 @@ impl RecordTransaction {
                         LockCheckMode::Full,
                         &mut w.parsed.source_cache,
                     )?;
-                    for (path, _) in &rep.stale_lock_only_anchors {
-                        drifted_paths.insert(path.clone());
+                    for (path, range_label) in &rep.stale_lock_only_anchors {
+                        if !reobserved_keys.contains(&(path.clone(), range_label.clone())) {
+                            drifted_paths.insert(path.clone());
+                        }
                     }
                     for entry in rep.anchors {
+                        if reobserved_keys
+                            .contains(&(entry.path.clone(), entry.range_label.clone()))
+                        {
+                            continue;
+                        }
                         if matches!(
                             entry.status,
                             AnchorStatus::LineShifted { .. }
@@ -402,12 +417,6 @@ impl RecordTransaction {
                                 | AnchorStatus::MissingFile
                         ) {
                             drifted_paths.insert(entry.path.clone());
-                        }
-                        let is_newly_added = new_lock_entries.iter().any(|(p, _, _, le)| {
-                            p == &entry.path && le.range_label == entry.range_label
-                        });
-                        if is_newly_added {
-                            continue;
                         }
                         push_drift_warning(&entry, &mut warnings);
                     }
@@ -437,19 +446,30 @@ impl RecordTransaction {
                         if let Some(src_entry) =
                             existing.sources.iter_mut().find(|s| s.path == path)
                         {
-                            let already_exists = src_entry
+                            if let Some(prev_anc) = src_entry
                                 .anchors
-                                .iter()
-                                .any(|a| a.range_label == lentry.range_label);
-                            if !already_exists {
+                                .iter_mut()
+                                .find(|a| a.range_label == lentry.range_label)
+                            {
+                                if prev_anc.start != lentry.start
+                                    || prev_anc.end != lentry.end
+                                    || prev_anc.excerpt_digest != lentry.excerpt_digest
+                                {
+                                    *prev_anc = lentry;
+                                    lock_mutated = true;
+                                }
+                            } else {
                                 src_entry.anchors.push(lentry);
                                 src_entry
                                     .anchors
                                     .sort_by(|a, b| a.range_label.cmp(&b.range_label));
-                                if !is_drifted_file {
-                                    src_entry.digest = fdig;
-                                    src_entry.bytes = fbytes;
-                                }
+                                lock_mutated = true;
+                            }
+                            if !is_drifted_file
+                                && (src_entry.digest != fdig || src_entry.bytes != fbytes)
+                            {
+                                src_entry.digest = fdig;
+                                src_entry.bytes = fbytes;
                                 lock_mutated = true;
                             }
                         } else if !is_drifted_file {

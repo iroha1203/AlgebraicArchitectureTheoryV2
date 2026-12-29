@@ -440,6 +440,7 @@ archmap F5MissMap using F5MissSch {
             correspondences: Vec::new(),
             snapshots: vec!["s_miss".to_owned()],
             change: Some("F5MissLaw.amb".to_owned()),
+            law_module: None,
         },
     );
     assert_eq!(env_miss5.verdict, Verdict::Undetermined);
@@ -623,6 +624,7 @@ archmap F9Map using F9Sch {
             ],
             snapshots: Vec::new(),
             change: None,
+            law_module: None,
         },
     );
     assert_eq!(env9.verdict, Verdict::Established);

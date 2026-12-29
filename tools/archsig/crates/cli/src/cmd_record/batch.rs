@@ -7,7 +7,7 @@ use super::batch_parse::{
 };
 use super::{
     InterpBranchSpec, RecordItemSpec, TraceActionSpec, append_record_actions, append_trace_actions,
-    build_origin_decl, commit_record_batch, finish_record_outcome,
+    build_origin_decl, commit_record_batch, finish_record_commit,
     lower_interpretation_branch_action, parse_aliases, parse_source_anchor_cli,
     resolve_record_workspace, split_subject_type,
 };
@@ -77,15 +77,22 @@ pub(super) fn run_record_batch(
         lower_batch_item(idx + 1, item, opts, &mut actions)?;
     }
 
-    let outcome = commit_record_batch(
+    let commit_res = commit_record_batch(
         &ws_path,
         &map_rel_path,
         None,
         actions,
         global,
         root_ov.as_deref(),
-    )?;
-    finish_record_outcome(outcome, Some(items.len()), global, stderr)
+    );
+    finish_record_commit(
+        commit_res,
+        opts,
+        &map_rel_path,
+        Some(items.len()),
+        global,
+        stderr,
+    )
 }
 
 fn read_batch_text(src: &str, cwd: &Path, max_file_bytes: u64) -> IrResult<String> {

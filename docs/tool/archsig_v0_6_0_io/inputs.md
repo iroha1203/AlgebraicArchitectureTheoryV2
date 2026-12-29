@@ -250,7 +250,7 @@ lock version 1 {
 | モード | コマンド | 振る舞い |
 | --- | --- | --- |
 | **安全ロック（既定）** | `archsig lock` | 未ロックの新規アンカーのみロック項目を追加し、既存ロック済みアンカーの `excerpt_digest` を実ファイルと照合する。**既存アンカーが 1 件でも不一致（`line_shifted` / `stale_content` / `missing_file`）の場合は上書きせず exit `1`（`refuted`）で停止する** |
-| **行移動の安全追従** | `archsig lock --relocate` | `line_shifted`（元の `excerpt_digest` と完全一致する抜粋が同一ファイル内で **ただ 1 箇所** だけ別の行範囲へ移動）に限り、`.archmap` 側の全アンカー（`origin` および事実単位の `@ "path:L1'-L2'"`）と `archsig.lock` を原子的トランザクションで同時に更新する。一致 0 件（`stale_content`）または複数一致（曖昧）は追従を拒否して明示報告する |
+| **行移動の安全追従** | `archsig lock --relocate` | `line_shifted`（元の `excerpt_digest` と完全一致する抜粋が同一ファイル内で **ただ 1 箇所** だけ別の行範囲へ移動）に限り、`.archmap` 側の全アンカー（`origin` および事実単位の `@ "path:L1'-L2'"`）と `archsig.lock` を原子的トランザクションで同時に更新する。一致 0 件（`stale_content`）または複数一致（曖昧）は元のロック値を保持してスキップ報告し、1 件以上 `line_shifted` を追従できた場合は exit `0`（スキップ項目は警告と `--rehash --anchor` 案内付き）、0 件追従かつスキップ残存時は exit `1`（`refuted`）を返す |
 | **再確認後の明示再ハッシュ** | `archsig lock --rehash [--anchor "path:L1-L2"]` | 変更内容を確認したうえで、`stale_content` となったアンカーの `byte_span` と `excerpt_digest` を現在の実ファイルへ明示的に更新する |
 | **鮮度照合（読取専用）** | `archsig lock --check` / `archsig status` / `archsig diff` | `archsig.lock` を書き換えず実ファイルとバイト照合し、各アンカーを `fresh` / `line_shifted` / `stale_content` / `missing_file` に分類する |
 | **厳格固定（`--locked`） / オフライン（`--no-root`）** | 全計算コマンドの `--locked` / `--no-root` | `--locked` は `archsig.lock` の更新を一切禁止し、1 バイトでも鮮度ずれ・未ロック項目があれば即 exit `65`（`lock_stale`）で停止する。`--no-root` は実ファイル照合を省略し `proof_scope.source_freshness = "unchecked"` と明記する |
@@ -258,6 +258,6 @@ lock version 1 {
 ### 4.3 `archsig record` による安全な追記と排他制御
 AI エージェントは `.archmap` を手動編集して構文を壊す代わりに、`archsig record` で事実・候補・別名・解釈・トレース・削除を追記できる。`archsig record` は `.archsig/write.lock` に対する排他ファイルロックを取得したうえで、以下を 1 トランザクションで実行する:
 1. 指定された `path:L1-L2` が実ファイル上に存在し有効な UTF-8 行範囲であることを検証（`--mode observed` 時は必須、`proposed`/`specification` 時は `--at` または `--note` が必須）。
-2. 値が Schema（`.atoms`）のフィールド型に厳密一致し、結論注入・由来 `mode` 違反でないことを検証。
+2. 値が Schema（`.atoms`）のフィールド型に厳密一致し、結論注入・由来 `mode` 違反・異由来上書き違反（`static_analysis`/`human_adopted` 確定事実に対する異なる値の `llm_candidate` 無断上書き）でないことを検証。
 3. `.archmap` を正規フォーマット（`archsig fmt` 準拠）で原子的更新。
-4. **今回追加・更新したアンカーのみ** の `byte_span` と `excerpt_digest` を `archsig.lock` へ原子的追記する。同一ファイル内の既存ロック済みアンカーの `excerpt_digest` は **決して無断上書きしない**（既存アンカーにずれを検知した場合は、元のロック値を保持したまま `findings[]` に警告と `archsig lock --relocate` / `archsig status` への次アクションを添える）。
+4. **今回明示的に `--at` で追加・再観測したアンカーのみ** の `byte_span` と `excerpt_digest`（および同一ファイルに他の未再観測ドリフトが無い場合はファイル `digest`/`bytes`）を `archsig.lock` へ原子的に同期更新する。未再観測の他アンカーの `excerpt_digest` は **決して無断上書きしない**（未再観測アンカーにずれを検知した場合は、元のロック値を保持したまま `findings[]` に警告と `archsig lock --relocate` / `archsig status` への次アクションを添える）。

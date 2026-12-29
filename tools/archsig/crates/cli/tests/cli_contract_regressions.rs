@@ -127,11 +127,27 @@ archmap M using S {
 #[test]
 fn f3_record_preserves_locked_anchor_and_schema_digests() -> TRes {
     let ws = TempWs::new("rev_f3")?;
-    ws.setup_ws(BASE_SCHEMA, BASE_LAW, BASE_MAP)?;
+    ws.write("src/other.rs", "fn other() {}\n")?;
+    let map_with_two_files = r#"
+archmap M using S {
+  origin o0 observed via static_analysis @ "src/main.rs:1-1";
+  origin o_other observed via static_analysis @ "src/other.rs:1-1";
+  snapshot v0 by o0 {
+    subject a1: Acct by o0 @ "src/main.rs:1-1" {
+      bal = 5;
+    }
+    subject a2: Acct by o_other @ "src/other.rs:1-1" {
+      bal = 10;
+    }
+  }
+}
+"#;
+    ws.setup_ws(BASE_SCHEMA, BASE_LAW, map_with_two_files)?;
     assert_eq!(parse_env(&cli(&ws, &["lock"]))?.exit_code, 0);
 
-    // 既存ロック対象ファイルとスキーマを変更し陳腐化を発生させる
+    // 既存ロック対象ファイル（未再観測側 src/other.rs と再観測側 src/main.rs）とスキーマを変更し陳腐化を発生させる
     ws.write("src/main.rs", "fn changed_body() {}\nfn b() {}\n")?;
+    ws.write("src/other.rs", "fn other_changed() {}\n")?;
     ws.write(
         "schemas/s.atoms",
         r#"
@@ -146,7 +162,7 @@ schema S version 1 {
 "#,
     )?;
 
-    // 1) 既存 origin o0 の同一属性再利用 record でもロック済み digest を上書きせずドリフト警告を出す
+    // 1) 明示的 --at src/main.rs:1-1 の再観測は当該アンカーを同期しつつ、未再観測の src/other.rs:1-1 のロック済み digest を保護してドリフト警告を出す
     let rec1 = parse_env(&cli(
         &ws,
         &[
@@ -177,7 +193,7 @@ schema S version 1 {
         "rec1={rec1:?}"
     );
 
-    // 2) 新規 origin 名で同一範囲 (src/main.rs:1-1) を指しても既存ロック済み excerpt_digest は保護される
+    // 2) 新規 origin 名で src/main.rs:1-1 を記録しても、未再観測の src/other.rs:1-1 のロック済み digest は保護される
     let rec2 = parse_env(&cli(
         &ws,
         &[
@@ -208,7 +224,7 @@ schema S version 1 {
         "rec2={rec2:?}"
     );
 
-    // スキーマとソースアンカーの両方の陳腐化が維持されていることを確認
+    // スキーマと未再観測ソースアンカーの両方の陳腐化が維持されていることを確認
     let st = parse_env(&cli(&ws, &["status", "--freshness"]))?;
     assert_eq!(st.verdict, Verdict::Refuted);
     assert!(

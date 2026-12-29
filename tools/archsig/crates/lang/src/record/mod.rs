@@ -10,11 +10,12 @@ pub use tx::{
 
 use crate::ast::archmap::{
     ArchMapFile, ArchMapItem, BranchDecl, CandidateDecl, CompleteDecl, InterpretationDecl,
-    OriginDecl, RemoveDecl, SnapshotDecl, SnapshotItem, SourceAnchor, SubjectDecl, TraceDecl,
-    TraceEntry, UpdateDecl,
+    OriginDecl, OriginKind, RemoveDecl, SnapshotDecl, SnapshotItem, SourceAnchor, SubjectDecl,
+    TraceDecl, TraceEntry, UpdateDecl,
 };
 use crate::ast::types::TypeRef;
 use crate::error::{LangError, LangResult};
+use crate::fmt::archmap::format_value_expr;
 use crate::lock::anchor_label;
 use crate::span::Span;
 use std::collections::{BTreeMap, BTreeSet};
@@ -122,6 +123,7 @@ pub fn record_batch_opts(
             max_file_bytes: req.max_file_bytes,
             limits_override: None,
             build_pre_bundle: false,
+            sync_existing_anchors: true,
         },
     )?;
 
@@ -163,7 +165,15 @@ pub fn record_batch_opts(
     }
 
     let mut existing_snap_subjects = collect_existing_snap_subjects(tx.all_maps());
-    apply_record_batch_to_file(tx.target_map_mut(), req, &mut existing_snap_subjects)?;
+    let mut origin_kinds = collect_existing_origin_kinds(tx.all_maps());
+    let mut existing_snap_fields = collect_existing_snap_fields(tx.all_maps());
+    apply_record_batch_to_file(
+        tx.target_map_mut(),
+        req,
+        &mut existing_snap_subjects,
+        &mut origin_kinds,
+        &mut existing_snap_fields,
+    )?;
 
     let committed = tx.prepare(&new_anchors)?.commit()?;
     Ok(RecordOutcome {
@@ -293,10 +303,136 @@ fn type_refs_compatible(a: &TypeRef, b: &TypeRef) -> bool {
     a.segments == b.segments || a.segments.last() == b.segments.last()
 }
 
+type OriginKindIndex = BTreeMap<String, OriginKind>;
+
+type SnapshotFieldIndex = BTreeMap<String, BTreeMap<(String, String), Option<(String, String)>>>;
+
+fn collect_existing_origin_kinds(map_asts: &[ArchMapFile]) -> OriginKindIndex {
+    let mut kinds = BTreeMap::new();
+    for af in map_asts {
+        for m in &af.modules {
+            for it in &m.items {
+                if let ArchMapItem::Origin(o) = it {
+                    kinds.insert(o.id.clone(), o.kind);
+                }
+            }
+        }
+    }
+    kinds
+}
+
+fn collect_existing_snap_fields(map_asts: &[ArchMapFile]) -> SnapshotFieldIndex {
+    let mut index: SnapshotFieldIndex = BTreeMap::new();
+    for af in map_asts {
+        for m in &af.modules {
+            for it in &m.items {
+                if let ArchMapItem::Snapshot(s) = it {
+                    let mut fields: BTreeMap<(String, String), Option<(String, String)>> =
+                        BTreeMap::new();
+                    for si in &s.items {
+                        match si {
+                            SnapshotItem::Subject(sub) => {
+                                let sub_orig = sub.by_origin.as_deref().unwrap_or(&s.by_origin);
+                                for fa in &sub.assigns {
+                                    let orig = fa.by_origin.as_deref().unwrap_or(sub_orig);
+                                    fields.insert(
+                                        (sub.id.clone(), fa.field.clone()),
+                                        Some((format_value_expr(&fa.value), orig.to_owned())),
+                                    );
+                                }
+                            }
+                            SnapshotItem::Update(upd) => {
+                                let upd_orig = upd.by_origin.as_deref().unwrap_or(&s.by_origin);
+                                for fa in &upd.assigns {
+                                    let orig = fa.by_origin.as_deref().unwrap_or(upd_orig);
+                                    fields.insert(
+                                        (upd.subject.clone(), fa.field.clone()),
+                                        Some((format_value_expr(&fa.value), orig.to_owned())),
+                                    );
+                                }
+                            }
+                            SnapshotItem::Remove(RemoveDecl::Subject { subject, .. }) => {
+                                fields.retain(|(sid, _), _| sid != subject);
+                            }
+                            SnapshotItem::Remove(RemoveDecl::Field { subject, field, .. }) => {
+                                fields.insert((subject.clone(), field.clone()), None);
+                            }
+                            _ => {}
+                        }
+                    }
+                    index.insert(s.id.clone(), fields);
+                }
+            }
+        }
+    }
+    index
+}
+
+fn find_same_snapshot_field_fact(
+    snapshot_id: &str,
+    subject_id: &str,
+    field: &str,
+    existing_fields: &SnapshotFieldIndex,
+) -> Option<(String, String)> {
+    let fields = existing_fields.get(snapshot_id)?;
+    fields
+        .get(&(subject_id.to_owned(), field.to_owned()))
+        .cloned()
+        .flatten()
+}
+
+/// 単一の共通異由来上書き防止ゲート（`docs/tool/guideline.md` 原則 4「由来混同の禁止」）。
+///
+/// 同一スナップショット内で `static_analysis` または `human_adopted` により記録済みのスロットに対し、
+/// 異なる値を持つ `llm_candidate` 由来の確定上書き（`--candidate` なし）を fail-closed（`exit 65`）で拒否する。
+/// 同値再記録・同一由来・`human_adopted` による確定昇格・`static_analysis` 再観測・別スナップショット（`--extends` / `record --on`）は許可する。
+fn check_and_record_field_overwrite(
+    snapshot_id: &str,
+    subject_id: &str,
+    field: &str,
+    new_val: &crate::ast::archmap::ValueExpr,
+    new_origin_id: &str,
+    origin_kinds: &OriginKindIndex,
+    existing_fields: &mut SnapshotFieldIndex,
+) -> LangResult<()> {
+    let new_val_fmt = format_value_expr(new_val);
+    let new_kind = origin_kinds.get(new_origin_id).copied();
+    if new_kind == Some(OriginKind::LlmCandidate)
+        && let Some((prev_val, prev_origin_id)) =
+            find_same_snapshot_field_fact(snapshot_id, subject_id, field, existing_fields)
+    {
+        let prev_kind = origin_kinds.get(&prev_origin_id).copied();
+        if matches!(
+            prev_kind,
+            Some(OriginKind::StaticAnalysis | OriginKind::HumanAdopted)
+        ) && prev_origin_id != new_origin_id
+            && prev_val != new_val_fmt
+        {
+            let prev_kind_str = prev_kind.map_or("unknown", OriginKind::as_str);
+            return Err(LangError::invalid(
+                "cross_origin_overwrite_blocked",
+                format!(
+                    "refusing to overwrite `{subject_id}.{field}` in snapshot `{snapshot_id}` (existing `{prev_val}` by `{prev_origin_id}` [{prev_kind_str}]) with conflicting `llm_candidate` value `{new_val_fmt}` by `{new_origin_id}`; re-run with `--candidate` to record as a coexisting candidate for `archsig triage`"
+                ),
+            ));
+        }
+    }
+    existing_fields
+        .entry(snapshot_id.to_owned())
+        .or_default()
+        .insert(
+            (subject_id.to_owned(), field.to_owned()),
+            Some((new_val_fmt, new_origin_id.to_owned())),
+        );
+    Ok(())
+}
+
 fn apply_record_batch_to_file(
     file: &mut ArchMapFile,
     req: RecordBatchRequest,
     existing_snaps: &mut SnapshotSubjectIndex,
+    origin_kinds: &mut OriginKindIndex,
+    existing_fields: &mut SnapshotFieldIndex,
 ) -> LangResult<()> {
     let module = match req.module_name.as_deref() {
         Some(name) => file
@@ -324,11 +460,20 @@ fn apply_record_batch_to_file(
     };
 
     if let Some(orig) = req.new_origin {
+        let orig_id = orig.id.clone();
+        let orig_kind = orig.kind;
         insert_origin_before_snapshots(&mut module.items, orig, req.reuse_origin_if_identical)?;
+        origin_kinds.insert(orig_id, orig_kind);
     }
 
     for action in req.actions {
-        apply_single_action(module, action, existing_snaps)?;
+        apply_single_action(
+            module,
+            action,
+            existing_snaps,
+            origin_kinds,
+            existing_fields,
+        )?;
     }
     Ok(())
 }
@@ -337,10 +482,15 @@ fn apply_single_action(
     module: &mut crate::ast::archmap::ArchMapModule,
     action: RecordAction,
     existing_snaps: &mut SnapshotSubjectIndex,
+    origin_kinds: &mut OriginKindIndex,
+    existing_fields: &mut SnapshotFieldIndex,
 ) -> LangResult<()> {
     match action {
         RecordAction::AddOrigin(orig) => {
+            let orig_id = orig.id.clone();
+            let orig_kind = orig.kind;
             insert_origin_before_snapshots(&mut module.items, orig, true)?;
+            origin_kinds.insert(orig_id, orig_kind);
         }
         RecordAction::EnsureSnapshot {
             snapshot_id,
@@ -364,6 +514,7 @@ fn apply_single_action(
                 existing_snaps
                     .entry(snapshot_id.clone())
                     .or_insert_with(|| (extends.clone(), BTreeMap::new()));
+                existing_fields.entry(snapshot_id.clone()).or_default();
                 module.items.push(ArchMapItem::Snapshot(SnapshotDecl {
                     doc_comments: Vec::new(),
                     id: snapshot_id,
@@ -379,6 +530,23 @@ fn apply_single_action(
             mut subject,
         } => {
             let snap = find_snapshot_mut(&mut module.items, &snapshot_id)?;
+            let snap_orig = snap.by_origin.clone();
+            let subj_orig_default = subject
+                .by_origin
+                .clone()
+                .unwrap_or_else(|| snap_orig.clone());
+            for fa in &subject.assigns {
+                let eff_orig = fa.by_origin.as_deref().unwrap_or(&subj_orig_default);
+                check_and_record_field_overwrite(
+                    &snapshot_id,
+                    &subject.id,
+                    &fa.field,
+                    &fa.value,
+                    eff_orig,
+                    origin_kinds,
+                    existing_fields,
+                )?;
+            }
             let last_subj_pos = snap.items.iter().rposition(|it| {
                 matches!(it, SnapshotItem::Subject(s) if s.id == subject.id)
                     || matches!(
@@ -499,6 +667,22 @@ fn apply_single_action(
             update,
         } => {
             let snap = find_snapshot_mut(&mut module.items, &snapshot_id)?;
+            let upd_orig_default = update
+                .by_origin
+                .clone()
+                .unwrap_or_else(|| snap.by_origin.clone());
+            for fa in &update.assigns {
+                let eff_orig = fa.by_origin.as_deref().unwrap_or(&upd_orig_default);
+                check_and_record_field_overwrite(
+                    &snapshot_id,
+                    &update.subject,
+                    &fa.field,
+                    &fa.value,
+                    eff_orig,
+                    origin_kinds,
+                    existing_fields,
+                )?;
+            }
             snap.items.push(SnapshotItem::Update(update));
         }
         RecordAction::RemoveItem {
@@ -507,15 +691,29 @@ fn apply_single_action(
         } => {
             let snap = find_snapshot_mut(&mut module.items, &snapshot_id)?;
             let extends = snap.extends.clone();
-            if let RemoveDecl::Subject { ref subject, .. } = remove {
-                snap.items.push(SnapshotItem::Remove(remove.clone()));
-                existing_snaps
-                    .entry(snapshot_id)
-                    .or_insert_with(|| (extends, BTreeMap::new()))
-                    .1
-                    .insert(subject.clone(), None);
-            } else {
-                snap.items.push(SnapshotItem::Remove(remove));
+            match &remove {
+                RemoveDecl::Subject { subject, .. } => {
+                    snap.items.push(SnapshotItem::Remove(remove.clone()));
+                    existing_snaps
+                        .entry(snapshot_id.clone())
+                        .or_insert_with(|| (extends, BTreeMap::new()))
+                        .1
+                        .insert(subject.clone(), None);
+                    existing_fields
+                        .entry(snapshot_id)
+                        .or_default()
+                        .retain(|(sid, _), _| sid != subject);
+                }
+                RemoveDecl::Field { subject, field, .. } => {
+                    snap.items.push(SnapshotItem::Remove(remove.clone()));
+                    existing_fields
+                        .entry(snapshot_id)
+                        .or_default()
+                        .insert((subject.clone(), field.clone()), None);
+                }
+                _ => {
+                    snap.items.push(SnapshotItem::Remove(remove));
+                }
             }
         }
         RecordAction::AddCandidate {

@@ -24,7 +24,7 @@ use crate::shigure_bridge::{
     try_load_cached_compute,
 };
 use crate::verify::incremental::{
-    IncrementalPlan, IncrementalVerifyArgs, PerInvariantOutcomeRecord,
+    EvalDigestContext, IncrementalPlan, IncrementalVerifyArgs, PerInvariantOutcomeRecord,
     build_verify_outcomes_certificate, plan_incremental_verify,
 };
 use crate::verify::open_repair::run_verify_open_repair;
@@ -483,6 +483,8 @@ fn compile_and_run_verify_with_jobs_inner(
         deduped
     };
 
+    let digest_ctx = (!has_overlay).then(|| EvalDigestContext::new(ctx.ir, &req.bindings));
+
     let incremental_plan: Option<IncrementalPlan> = if let Some(raw_diff) = &req.from_diff {
         let Some(sd) = ctx.state_dir else {
             return Err(IrError::usage(
@@ -490,11 +492,14 @@ fn compile_and_run_verify_with_jobs_inner(
                 "`--from-diff <handle>` requires a persistent state directory",
             ));
         };
+        let dctx = digest_ctx
+            .as_ref()
+            .expect("from_diff is mutually exclusive with --on overlay");
         Some(plan_incremental_verify(IncrementalVerifyArgs {
             ir: ctx.ir,
+            digest_ctx: dctx,
             state_dir: sd,
             snap_id: &snap_id,
-            bindings: &req.bindings,
             violation_limit,
             target_names: &target_names,
             raw_diff_href: raw_diff,
@@ -827,14 +832,15 @@ fn compile_and_run_verify_with_jobs_inner(
                 }
             }
         }
-        outcome_records.push(PerInvariantOutcomeRecord::from_eval_outcome(
-            ctx.ir,
-            &snap_id,
-            &req.bindings,
-            violation_limit,
-            out,
-            findings_for_inv,
-        ));
+        if let Some(dctx) = &digest_ctx {
+            outcome_records.push(PerInvariantOutcomeRecord::from_eval_outcome_with_ctx(
+                dctx,
+                &snap_id,
+                violation_limit,
+                out,
+                findings_for_inv,
+            ));
+        }
     }
 
     let eff_cache_key = if incremental_plan.is_some() {

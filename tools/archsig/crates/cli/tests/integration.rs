@@ -5,6 +5,7 @@ mod cli_contract_regressions;
 mod cli_explain_human_and_cache_regressions;
 mod cli_negatives_and_nfr;
 mod cli_round8_issues_8549_8560_regressions;
+mod cli_round9_issues_8564_8567_regressions;
 mod cli_solve_and_triage_regressions;
 mod cli_tla_and_typed_ir_regressions;
 mod cli_use_cases_1_to_5;

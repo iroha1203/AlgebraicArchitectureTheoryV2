@@ -41,6 +41,7 @@ pub fn run_merge_triple_lift_with_preloaded(
         handles,
         snapshots,
         change,
+        law_module,
         ..
     } = req
     else {
@@ -50,13 +51,17 @@ pub fn run_merge_triple_lift_with_preloaded(
         ));
     };
     let backends = vec![BackendKind::MultiLift];
-    let inputs_doc = WireJson::obj([
+    let mut inputs_pairs = vec![
         ("mode", WireJson::Str("merge_triple_lift".to_owned())),
         (
             "handles",
             WireJson::Arr(handles.iter().cloned().map(WireJson::Str).collect()),
         ),
-    ]);
+    ];
+    if let Some(lm) = law_module {
+        inputs_pairs.push(("law_module", WireJson::Str(lm.clone())));
+    }
+    let inputs_doc = WireJson::obj(inputs_pairs);
     let (overlays, auto_snap) = match preloaded {
         Some(v) => v,
         None => load_overlays_from_handles(ctx, handles)?,
@@ -128,7 +133,10 @@ pub fn run_merge_triple_lift_with_preloaded(
         .constraint_system
         .invariants
         .values()
-        .filter(|i| i.role == InvariantRole::Required)
+        .filter(|i| {
+            i.role == InvariantRole::Required
+                && law_module.as_deref().is_none_or(|lm| i.module == lm)
+        })
         .collect();
     for inv in &req_invs {
         if !inv.scalar_params.is_empty() || inv.entity_params.len() != 1 {
@@ -140,6 +148,7 @@ pub fn run_merge_triple_lift_with_preloaded(
                 snap,
                 handles,
                 &overlays,
+                law_module.as_deref(),
                 inputs_doc,
                 &format!(
                     "triple_lift requires 1 entity param and 0 scalar params on invariant `{}`",
@@ -165,6 +174,7 @@ pub fn run_merge_triple_lift_with_preloaded(
                     snap,
                     handles,
                     &overlays,
+                    law_module.as_deref(),
                     inputs_doc,
                     &e.message(),
                 );
@@ -180,6 +190,7 @@ pub fn run_merge_triple_lift_with_preloaded(
             snap,
             handles,
             &overlays,
+            law_module.as_deref(),
             inputs_doc,
             "triple_lift requires field coefficients (Q or Fp(p)), got Z",
         );
@@ -210,6 +221,7 @@ pub fn run_merge_triple_lift_with_preloaded(
                         snap,
                         handles,
                         &overlays,
+                        law_module.as_deref(),
                         inputs_doc,
                         &format!("slot `{sid}.{fld}` is not scalar in `{domain}`"),
                     );
@@ -481,6 +493,7 @@ pub fn run_merge_triple_lift_with_preloaded(
                         snap,
                         handles,
                         &overlays,
+                        law_module.as_deref(),
                         inputs_doc,
                         &format!(
                             "invariant `{}` lowering failed for triple_lift: {}",
@@ -529,6 +542,7 @@ pub fn run_merge_triple_lift_with_preloaded(
                             snap,
                             handles,
                             &overlays,
+                            law_module.as_deref(),
                             inputs_doc,
                             &format!(
                                 "overlay override `{}.{}` is not scalar in `{domain}`",
@@ -664,6 +678,7 @@ pub fn run_merge_triple_lift_with_preloaded(
                 backends: backends.clone(),
                 snap_id: &snap_id,
                 merged_overrides: &merged_overrides,
+                law_module: law_module.as_deref(),
                 missing_finding_id: "f_triple_lift_reeval_missing",
                 inputs_doc: inputs_doc.clone(),
             },
@@ -1037,6 +1052,7 @@ fn run_merge_multi_concrete_fallback(
     snap: &archsig_ir::IrSnapshot,
     handles: &[String],
     overlays: &[SnapshotOverlay],
+    law_module: Option<&str>,
     inputs_doc: WireJson,
     triple_lift_bypass_reason: &str,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
@@ -1100,6 +1116,7 @@ fn run_merge_multi_concrete_fallback(
             backends: backends.clone(),
             snap_id,
             merged_overrides: &merged_overrides,
+            law_module,
             missing_finding_id: "f_multi_merge_reeval_missing",
             inputs_doc: inputs_doc.clone(),
         },

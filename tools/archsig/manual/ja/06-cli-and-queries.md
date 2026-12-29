@@ -11,11 +11,11 @@
 | 準備・保守 | `init` | 新規ワークスペース生成: `archsig init [--name NAME] [--root PATH] [--dir PATH]` |
 | 準備・保守 | `fmt` | 統一 DSL 正規フォーマット・検査: `archsig fmt [--check] [PATHS...]` |
 | 準備・保守 | `lock` | ロック更新・検査・安全追従・明示再ハッシュ: `archsig lock [--check \| --relocate \| --rehash [--anchor "path:L1-L2"]]` |
-| 準備・保守 | `record` | `.archmap` と `archsig.lock` の排他型安全更新（検証済みハンドル `--on` の `proposed` 実体化含む）: `archsig record --map PATH (--snapshot ID ... \| --batch <FILE\|-> \| --on HANDLE[#IDX] --snapshot ID)` |
+| 準備・保守 | `record` | `.archmap` と明示的 `--at` 再観測アンカーの `archsig.lock` 排他型安全同期（`static_analysis`/`human_adopted` 確定事実への異値 `llm_candidate` 上書きは exit `65` で拒否し `--candidate` を案内。`--batch`・`--on` 対応）: `archsig record --map PATH (--snapshot ID ... \| --batch <FILE\|-> \| --on HANDLE[#IDX] --snapshot ID)` |
 | 準備・保守 | `status` | 入力一括静的検査・全宣言一覧・欠測一覧・鮮度照合: `archsig status [--freshness]` |
 | 中核計算 | `verify` | 設計ルール検証（既定 1 invariant あたり上限 50 件まで違反列挙）・式評価・未観測あり段階検証・増分再検証・連続操作の安全性・局所修正可否判定: `archsig verify [--snapshot S] [--law-module M] [--target DECL]... [--max-violations N \| --all-violations] [--eval V \| --on H \| --from-diff H [--baseline H] \| --all-words [--op OP]... \| --closed-scope]` |
 | 中核計算 | `solve` | 修正案探索・構造再利用（`--from`＋任意の `--allow-scope`/`--freeze`/`--change`/`--req-dir`）・最小変更範囲・コスト最適化・不成立診断・将来要求比較・却下理由照会: `archsig solve (--change DECL \| --from HANDLE [--allow-scope SLOTS \| --freeze SLOTS \| --change DECL] [--req-dir P=V]...) [--snapshot S \| --on H] [--law-module M] [--diagnose] [--optimize ...] [--future-req DECL] [--rational-relax] [--why-not ASSIGN]` |
-| 中核計算 | `compose` | チームモデル統合・並行 PR 合流・公開 API の不足検出・内部差し替え検証・段階移行・仕様と実装の粒度比較: `archsig compose (--assemble \| --merge ... \| --visibility \| --internal-replace \| --migrate DECL \| --compare-reading)` |
+| 中核計算 | `compose` | チームモデル統合・並行 PR 合流（`--law-module MOD` 絞り込み対応）・公開 API の不足検出・内部差し替え検証・段階移行・仕様と実装の粒度比較: `archsig compose (--assemble \| --merge ... [--law-module MOD] \| --visibility \| --internal-replace \| --migrate DECL \| --compare-reading)` |
 | 中核計算 | `triage` | 複数情報源の食い違い優先順位付け（有限 enum 含む）・ID 別名の同一性チェック: `archsig triage [--snapshot S] [--target DECL]... [--aliases ...]` |
 | 中核計算 | `plan-obs` | 不足観測・目標粒度別比較・適応絞り込み・トレースからの最小実現復元/予測・操作グラフ決定性診断・Law 駆動 QA テスト設計＆カバレッジ診断: `archsig plan-obs (--from H \| --interpretation ID [--goal G] [--observe K=V]... [--adaptive] \| --from-trace ID [--predict W]... \| --op-graph [--snapshot S] [--expose E]... [--law-module M] \| --check-fibers \| --test-cases [--from-diff H \| --from-tla H \| --on H] \| --coverage)` |
 | 中核計算 | `diff` | 影響範囲算出（`--changed -` stdin パイプ・未モデル化パス分類対応）・スナップショット／候補間比較: `archsig diff (--impact [--changed PATH\|-] \| <SNAP1> [<SNAP2> \| --on H]) [--target DECL]... [--snf-reuse]` |
