@@ -1,0 +1,21 @@
+schema ServiceTopology version 1 {
+  entity TimeoutChain "cross-service request timeout budget" {
+    gateway_ms: Q "API gateway end-to-end deadline in ms";
+    auth_ms: Q "auth service call timeout in ms";
+    db_ms: Q "database query timeout in ms";
+    overhead_ms: Q "gateway serialization and network overhead in ms";
+  }
+
+  entity CapacityBudget "multi-service connection pool budget" {
+    api_pool: Q "API service pool size";
+    worker_pool: Q "worker service pool size";
+    batch_pool: Q "batch service pool size";
+    total_cap: Q "shared database connection cap";
+  }
+
+  entity ShardSplit "integer-only cluster shard allocation" {
+    primary_shards: Z "primary shard count";
+    replica_shards: Z "replica shard count";
+    total_shards: Z "fixed cluster shard count";
+  }
+}

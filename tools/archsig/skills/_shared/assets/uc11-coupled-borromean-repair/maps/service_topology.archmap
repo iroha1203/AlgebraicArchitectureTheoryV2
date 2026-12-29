@@ -1,0 +1,29 @@
+archmap TopologyObs using ServiceTopology {
+  origin sa_gateway observed via static_analysis @ "config/gateway.yaml:1-5";
+
+  origin sa_timeouts observed via static_analysis @ "src/gateway_timeouts.ts:1-6";
+
+  origin sa_cluster observed via static_analysis @ "src/cluster_pools.py:1-2";
+
+  snapshot v1_bug by sa_gateway {
+    subject t1: TimeoutChain by sa_timeouts {
+      gateway_ms = 1000;
+      auth_ms = 180;
+      db_ms = 40;
+      overhead_ms = 750;
+    }
+
+    subject b1: CapacityBudget by sa_cluster {
+      api_pool = 10;
+      worker_pool = 10;
+      batch_pool = 10;
+      total_cap = 100;
+    }
+
+    subject s1: ShardSplit by sa_cluster {
+      primary_shards = 3;
+      replica_shards = 2;
+      total_shards = 5;
+    }
+  }
+}

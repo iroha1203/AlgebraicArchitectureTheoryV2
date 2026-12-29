@@ -93,9 +93,6 @@ law ArchitectureRules using Layered {
     allow m.layer = target_layer cost 1;
     goal m.layer' == Layer.App;
   }
-  // Note: `fix` / `allow` targets must be 1-hop `<param>.<field>` paths on a declared parameter,
-  // and `solve` supports finite `data` / `Bool` / `Z` / `Q` / `Fp(p)` field rewrites.
-  // Rewriting `Owned<E, owner>` / `Ref<E>` arrow endpoints is outside current polynomial lowering (`undetermined`).
 
   correspondence tier_equiv(a: System -> b: System) {
     map a.version -> b.version;
@@ -112,6 +109,8 @@ law ArchitectureRules using Layered {
   }
 }
 ```
+
+> Note: `fix` / `allow` targets must be 1-hop `<param>.<field>` paths on a declared parameter, and `solve` supports finite `data` / `Bool` / `Z` / `Q` / `Fp(p)` field rewrites. Rewriting `Owned<E, owner>` / `Ref<E>` arrow endpoints is outside current polynomial lowering (`undetermined`).
 
 ## 4. Observation DSL (`*.archmap`) Example
 

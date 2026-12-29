@@ -1,0 +1,88 @@
+law TimeoutPolicy using ServiceTopology {
+  invariant required deadline_budget(t: TimeoutChain) {
+    t.gateway_ms - t.auth_ms - t.db_ms == t.overhead_ms
+  }
+
+  invariant required auth_sla_cap(t: TimeoutChain) {
+    t.auth_ms <= 200
+  }
+
+  invariant required db_pool_band(t: TimeoutChain) {
+    t.db_ms >= 50 and t.db_ms <= 60
+  }
+
+  change retune_timeouts(t: TimeoutChain, da: Q, dd: Q) {
+    fix t.gateway_ms;
+    fix t.overhead_ms;
+    allow t.auth_ms = t.auth_ms + da cost 1;
+    allow t.db_ms = t.db_ms + dd cost 2;
+  }
+}
+
+law PoolFloorsOnly using ServiceTopology {
+  invariant required api_floor(b: CapacityBudget) {
+    b.api_pool >= 10
+  }
+
+  invariant required worker_floor(b: CapacityBudget) {
+    b.worker_pool >= 10
+  }
+
+  invariant required batch_floor(b: CapacityBudget) {
+    b.batch_pool >= 10
+  }
+}
+
+law PoolBudgetPolicy using ServiceTopology {
+  invariant required api_floor(b: CapacityBudget) {
+    b.api_pool >= 10
+  }
+
+  invariant required worker_floor(b: CapacityBudget) {
+    b.worker_pool >= 10
+  }
+
+  invariant required batch_floor(b: CapacityBudget) {
+    b.batch_pool >= 10
+  }
+
+  invariant required global_pool_cap(b: CapacityBudget) {
+    b.api_pool + b.worker_pool + b.batch_pool <= b.total_cap
+  }
+
+  change pr1_scale_api(b: CapacityBudget, d: Q) {
+    fix b.worker_pool;
+    fix b.batch_pool;
+    fix b.total_cap;
+    allow b.api_pool = b.api_pool + d;
+    goal b.api_pool' == 40;
+  }
+
+  change pr2_scale_worker(b: CapacityBudget, d: Q) {
+    fix b.api_pool;
+    fix b.batch_pool;
+    fix b.total_cap;
+    allow b.worker_pool = b.worker_pool + d;
+    goal b.worker_pool' == 40;
+  }
+
+  change pr3_scale_batch(b: CapacityBudget, d: Q) {
+    fix b.api_pool;
+    fix b.worker_pool;
+    fix b.total_cap;
+    allow b.batch_pool = b.batch_pool + d;
+    goal b.batch_pool' == 40;
+  }
+}
+
+law ShardPolicy using ServiceTopology {
+  invariant required even_shard_split(s: ShardSplit) {
+    s.primary_shards + s.replica_shards == s.total_shards and s.primary_shards == s.replica_shards
+  }
+
+  change rebalance_shards(s: ShardSplit, dp: Z, dr: Z) {
+    fix s.total_shards;
+    allow s.primary_shards = s.primary_shards + dp;
+    allow s.replica_shards = s.replica_shards + dr;
+  }
+}

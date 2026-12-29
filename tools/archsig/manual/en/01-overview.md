@@ -60,7 +60,16 @@ Every observation origin separates **fact status** (`mode`: `observed`, `propose
 - **Static analyzer integration**: Feed deterministic analyzer facts with `--via static_analysis` alongside direct code readings (`--via llm_candidate`) and let `archsig triage` rank conflicts.
 - **TLA+ (TLC) round-trip**: Export guarded `operation`s directly from Unified IR via `archsig tla export`, then ingest TLC counterexample or pass logs via `archsig tla ingest` (bounded runs explicitly set `proof_scope.bounded = true`).
 
-## 5. Scope & Non-Goals
+## 5. Full-Lifecycle Scope: From Everyday Basics to Advanced Computation
 
-- **In scope**: Rule verification, incremental verification with missing facts, repair search and design comparison, conflict prioritization, team assembly, PR merging, staged rollouts, trace-based model reconstruction, TLA+ export/ingest, and freshness/impact tracking.
-- **Out of scope**: Automatically editing target application source code or unit tests, runtime latency profiling, or treating bounded/algebraic model re-evaluation as proof of arbitrary unmodeled runtime behavior.
+- **Everyday development basics (where most teams start)**:
+  - Verify PRDs, design specifications, and architectural conventions (layers, ownership, dependencies, caps) with `verify`, and plan minimal next reads with `plan-obs --from`.
+  - Run PR diff impact extraction (`diff --impact`), automatic line-shift tracking (`lock --relocate`), incremental re-verification (`verify --from-diff`), and conflict triage (`triage`).
+  - Derive Law-driven QA test specifications (`plan-obs --test-cases`) and generate interactive Layer 1 + Layer 2+ HTML diagrams (`$archsig-visualize`).
+- **Advanced applications on the same unified model**:
+  - **Cross-file, polyglot, and IaC + app production hardening & coupled zero-regression repair**: Enforce one Law across Terraform, K8s YAML, and app code, blocking naive local fixes with `--why-not` and synthesizing zero-regression repairs with `solve`.
+  - **Higher-order (3+ branch) concurrent PR merges**: Catch global invariant breaks across disjoint PR diffs that pass both `git merge` and every pairwise check (`compose --merge`).
+  - **Pre-implementation architecture selection, zero-downtime migrations, impossibility proofs & TLA+ bridging**: Compare future-requirement resilience (`--future-req --compare-law`), reject risky 1-step cutovers (`--migrate`), prove integer/local infeasibility (`--diagnose`), recover black-box dynamics (`--from-trace`), and bridge arbitrary-length checks to TLA+/TLC (`--all-words`, `tla export`/`ingest`).
+- **Complementary tools & non-goals**:
+  - Leave single-file syntax/type checks to existing linters and type checkers, ingesting their confirmed output as `static_analysis` facts to connect with higher-level Laws. Use ArchSig as a continuous design-spec and production-hardening gate—not as a zero-day fuzzer for intentional framework development defaults.
+  - **Out of scope**: Automatically editing target application source code or unit tests, runtime latency profiling, or treating bounded/algebraic model re-evaluation as proof of arbitrary unmodeled runtime behavior.

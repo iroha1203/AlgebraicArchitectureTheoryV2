@@ -18,6 +18,7 @@ Follow the 3-step binary resolution (`$ARCHSIG_BIN` -> `"$skill/../../bin/archsi
 ## 2. Shared References to Load as Needed
 
 - [Core Rules](../_shared/references/core-rules.md): Layer separation, 5 non-confusion rules, 4 HumanGates
+- [Advanced Modeling Patterns](../_shared/references/advanced-patterns.md): High-leverage cross-boundary/coupled modeling and production scaling practices
 - [Unified Inputs and DSL](../_shared/references/inputs-and-dsl.md): `*.atoms`, `*.law` (`view`, `invariant required`, `when`, `forall`, `Ref`, `Owned`, `arrow`), `*.archmap`
 - [Static Analysis Intake and Conflict Triage](../_shared/references/static-analysis-intake.md): Multi-language mechanical extraction (`via static_analysis`) and `triage`
 - [CLI Workflow](../_shared/references/cli-workflow.md): Exit codes, `archsig.response/1`, and `UndeterminedCode` recovery
@@ -25,22 +26,23 @@ Follow the 3-step binary resolution (`$ARCHSIG_BIN` -> `"$skill/../../bin/archsi
 
 ## 3. Compliance Audit Workflow
 
-### Step 1: Extract Rules from Specs / PRDs / Coding Standards
+### Step 1: Extract Rules from Specs / PRDs / Hardening Profiles
 
-Read the provided specification, PRD, ADR, or coding rule document and separate:
+Read the provided specification, PRD, ADR, production hardening profile, or coding rule document and separate:
 
-1. **Domain vocabulary (`*.atoms`)**: Entities, enums (`data`), structural edges (`Ref`, `Owned`, `arrow`), and value fields (`Z`, `Q`, `Bool`, `Text`, `Set`, `Map`). Never put verdict/conclusion fields (`is_violation`, `passes_rule`, etc.) in schemas.
-2. **Enforceable rules (`*.law`)**: Express each requirement as `invariant required` (with `when` preconditions so non-matching subjects evaluate to `not_applicable` rather than false failures) and helper `view`s.
+1. **Domain vocabulary (`*.atoms`)**: Entities, enums (`data`), structural edges (`Ref`, `Owned`, `arrow`), and value fields (`Z`, `Q`, `Bool`, `Text`, `Set`, `Map`). Never put verdict/conclusion fields (`is_violation`, `passes_rule`, etc.) in schemas. Start cleanly with everyday spec, layered-dependency, auth, or state-transition rules on a model that can grow into cross-service, polyglot, IaC + app hardening, and timeout/pool invariants—avoid reducing ArchSig to trivial single-file billing/money arithmetic (like `subtotal - discount == total`) or raw syntax checks disconnected from Laws.
+2. **Enforceable rules (`*.law`)**: Express each requirement as `invariant required` (with `when` preconditions so non-matching subjects evaluate to `not_applicable` rather than false failures) and helper `view`s. Separate production rules from experimental/comparison rules into distinct `law` modules (`--law-module`). On large nested `forall`s, lift the outer quantifier to a parameter (`invariant check(s: System, m: Owned<Module, s>)`) so `--jobs N` parallelism and evaluation budgets scale cleanly.
 3. **Rule provenance & ambiguity gate (`adopt_required_law`)**:
-   - Rules explicitly mandated by the spec/PRD -> `invariant required`.
-   - Implicit conventions or ambiguous clauses -> pause at `HumanGate` `adopt_required_law` before promoting them to `required`.
+   - Rules explicitly mandated by the spec/PRD or production hardening profile -> `invariant required`.
+   - Implicit conventions, intentional framework dev defaults, or ambiguous clauses -> pause at `HumanGate` `adopt_required_law` before promoting them to `required`.
 
 ### Step 2: Observe the Codebase with Strict Provenance
 
 Record only facts observed in production code (exclude test files from `observed` facts):
 
-- **Mechanical facts (`--mode observed --via static_analysis`)**: Use parsed AST, compiler, linter, type-checker, OpenAPI, or SQL schema outputs with exact 1-based line anchors (`@ "rel/path:L1-L2"`). For 50+ subjects, stream JSONL via `archsig record --batch -` or generate `maps/*.archmap` and run `fmt` + `lock`.
-- **Semantic / usage-context reading (`--via llm_candidate`)**: Use for direct code reading, grep/regex inspection, or business-intent interpretation. Record tentative or conflicting readings with `--candidate --mode proposed --via llm_candidate`.
+- **Pinpoint granularity & low-churn base origin**: Split `subject`s per file or component so `locations[]` pinpoints exact files and 1-based line ranges. Anchor the snapshot's base origin (`snapshot v1 by o_base`) to a low-churn manifest/entrypoint file (`package.json`, `Cargo.toml`, `config/manifest.yaml`) and attach per-file origins to individual subjects so future `diff --impact` and `--from-diff` QA compression stay tightly scoped.
+- **Mechanical facts (`--mode observed --via static_analysis`)**: Use parsed AST, compiler, linter, type-checker, OpenAPI, Terraform/YAML, or SQL schema outputs with exact 1-based line anchors (`@ "rel/path:L1-L2"`). For 50+ subjects, stream JSONL via `archsig record --batch -` or generate `maps/*.archmap` and run `fmt` + `lock`.
+- **Semantic / usage-context reading (`--via llm_candidate`)**: Use for direct code reading, grep/regex inspection, or business-intent interpretation. Conflicting `llm_candidate` writes on `static_analysis` slots are blocked automatically (`cross_origin_overwrite_blocked`, exit `65`); record tentative or conflicting readings with `--candidate --mode proposed --via llm_candidate`.
 - **Never fill unobserved fields with defaults**: Leave unread fields omitted (`missing`) so `archsig` reports them explicitly rather than silently assuming `0`/`false`/`[]`.
 
 ### Step 3: Validate, Verify, and Resolve Gaps or Conflicts

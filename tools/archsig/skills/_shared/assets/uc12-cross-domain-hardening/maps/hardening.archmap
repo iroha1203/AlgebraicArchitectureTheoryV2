@@ -1,0 +1,43 @@
+archmap HardeningObs using ProdHardening {
+  origin sa_manifest observed via static_analysis @ "config/manifest.yaml:1-2";
+
+  origin sa_tf observed via static_analysis @ "infra/storage.tf:1-5";
+
+  origin sa_k8s observed via static_analysis @ "deploy/app.yaml:1-5";
+
+  origin sa_session observed via static_analysis @ "src/session.ts:1-6";
+
+  snapshot v1_dev_defaults by sa_manifest {
+    subject s3_eu: StorageInfra by sa_tf {
+      region = Region.EuWest;
+      kms_encrypted = true;
+      retention_days = 365;
+    }
+
+    subject app_k8s: K8sDeployment by sa_k8s {
+      tls_enforced = true;
+      max_body_mb = 50;
+    }
+
+    subject web_sess: WebSession by sa_session {
+      cookie_secure = false;
+      cookie_samesite = SameSite.Lax;
+      cors_wildcard = false;
+      cors_credentials = true;
+    }
+  }
+
+  snapshot v2_hardened extends v1_dev_defaults by sa_manifest {
+    update s3_eu by sa_tf {
+      retention_days = 90;
+    }
+
+    update app_k8s by sa_k8s {
+      max_body_mb = 10;
+    }
+
+    update web_sess by sa_session {
+      cookie_secure = true;
+    }
+  }
+}

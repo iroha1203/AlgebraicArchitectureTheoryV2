@@ -1,0 +1,24 @@
+law HardeningLaw using ProdHardening {
+  expose session_surface(s: WebSession) {
+    reads s.cookie_secure;
+    observe_cost s.cookie_samesite = 1;
+    observe_cost s.cors_wildcard = 1;
+    observe_cost s.cors_credentials = 1;
+  }
+
+  invariant required eu_storage_gdpr(st: StorageInfra) {
+    st.region == Region.EuWest and st.kms_encrypted and st.retention_days <= 90
+  }
+
+  invariant required k8s_body_and_tls(k: K8sDeployment) {
+    k.tls_enforced and k.max_body_mb > 0 and k.max_body_mb <= 10
+  }
+
+  invariant required session_cookie_hardened(s: WebSession) {
+    s.cookie_secure and s.cookie_samesite != SameSite.None
+  }
+
+  invariant required no_wildcard_cors_with_creds(s: WebSession) {
+    not (s.cors_wildcard and s.cors_credentials)
+  }
+}

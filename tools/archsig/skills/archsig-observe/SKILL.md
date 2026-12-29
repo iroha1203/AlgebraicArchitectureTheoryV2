@@ -52,6 +52,7 @@ Load only the shared reference guide needed for the current step:
 | Task | Reference |
 | --- | --- |
 | Canonical binary resolution, layer separation, 5 non-confusion rules, 4-stage freshness guardrail, 4 HumanGates | [Core Rules](../_shared/references/core-rules.md) |
+| Growing from everyday basics into advanced patterns (coupled repair, 3+ PR merge, IaC + app hardening, impossibility proofs) & production scaling practices | [Advanced Modeling Patterns](../_shared/references/advanced-patterns.md) |
 | All 16 CLI commands, flags, `archsig.response/1`, 10 exit codes, 4-category recovery playbook for all 26 `UndeterminedCode`s, `--limit KEY=N` | [CLI Workflow](../_shared/references/cli-workflow.md) |
 | Unified DSL grammar & complete `Ref`/`Owned`/`arrow`/`Set`/`Map`/`forall`/`match` examples, 7 Law primitives, contextual field names, `fmt` | [Unified Inputs and DSL](../_shared/references/inputs-and-dsl.md) |
 | Natural-language goal -> DSL & command chain routing across the 6 compute commands | [Goal Routing and SHIGURE Operation](../_shared/references/shigure-routing.md) |
@@ -133,7 +134,7 @@ After source files change, follow the 4-stage guardrail in [Core Rules](../_shar
 
 ## 5. Bundled Unified DSL Assets and Smoke Verification
 
-Run [verify-assets.sh](../_shared/scripts/verify-assets.sh) in an isolated temp directory (never inside `skills/`) to verify all 10 use-case fixtures, separated `--root`/`--dir` `init`/`record --batch`/`tla export`+`ingest`, targeted `--rehash --anchor`, negative contracts, and Markdown relative links across all 7 SKILLs:
+Run [verify-assets.sh](../_shared/scripts/verify-assets.sh) in an isolated temp directory (never inside `skills/`) to verify all 12 use-case fixtures, separated `--root`/`--dir` `init`/`record --batch`/`tla export`+`ingest`, targeted `--rehash --anchor`, negative contracts, and Markdown relative links across all 7 SKILLs:
 
 ```sh
 sh "$skill/../_shared/scripts/verify-assets.sh" "$cli" "$work/verify-assets"
@@ -149,4 +150,6 @@ sh "$skill/../_shared/scripts/verify-assets.sh" "$cli" "$work/verify-assets"
 - **UC-8 Guarded transitions, TLA+ export, TLC log ingest**: [uc8-tla-bridge](../_shared/assets/uc8-tla-bridge/archsig.workspace)
 - **UC-9 Adaptive observation, empty fiber, minimal realization, integer obstructions**: [uc9-plan-obs-trace-int](../_shared/assets/uc9-plan-obs-trace-int/archsig.workspace)
 - **UC-10 Layered architecture (`Ref`, `Owned`, `arrow`, `Set`, `Map`, `forall`/`exists`, `match`)**: [uc10-layered-architecture](../_shared/assets/uc10-layered-architecture/archsig.workspace)
+- **UC-11 Coupled non-regression repair (`--why-not` -> `solve`), 3-branch Borromean PR merge (`--law-module`), and `Z` impossibility (`--diagnose --rational-relax`)**: [uc11-coupled-borromean-repair](../_shared/assets/uc11-coupled-borromean-repair/archsig.workspace)
+- **UC-12 Cross-domain Terraform + K8s YAML + TS hardening, `--coverage` blind spots, diff-scoped QA compression, and cross-origin overwrite guard**: [uc12-cross-domain-hardening](../_shared/assets/uc12-cross-domain-hardening/archsig.workspace)
 - **Negative contracts (JSON / legacy DSL / conclusion injection)**: [invalid-json-input.atoms](../_shared/assets/negatives/invalid-json-input.atoms) / [legacy-invalid.law](../_shared/assets/negatives/legacy-invalid.law) / [conclusion-injection.atoms](../_shared/assets/negatives/conclusion-injection.atoms)

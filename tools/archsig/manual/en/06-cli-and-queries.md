@@ -71,14 +71,14 @@ You never select internal solver names manually. The problem compiler maps your 
 
 ```sh
 # Batch observation capture in one atomic transaction (from stdin JSONL)
-archsig record --map maps/billing.archmap --snapshot v1 --batch - <<'EOF'
-{"origin":"sa_core","via":"static_analysis","mode":"observed","at":"src/billing.rs:1-4","subject":"inv1:Invoice","set":{"subtotal":"1000","discount":"300","total":"800"}}
+archsig record --map maps/topology.archmap --snapshot v1 --batch - <<'EOF'
+{"origin":"sa_timeouts","via":"static_analysis","mode":"observed","at":"src/gateway_timeouts.ts:1-6","subject":"t1:TimeoutChain","set":{"gateway_ms":"1000","auth_ms":"180","db_ms":"40","overhead_ms":"750"}}
 EOF
 
-# Record open-domain completeness for `forall x: Invoice` invariants
-archsig record --map maps/billing.archmap --snapshot v1 \
-  --origin sa_core --mode observed --via static_analysis --at src/billing.rs:1-4 \
-  --complete Billing.Invoice
+# Record open-domain completeness for `forall x: TimeoutChain` invariants
+archsig record --map maps/topology.archmap --snapshot v1 \
+  --origin sa_timeouts --mode observed --via static_analysis --at src/gateway_timeouts.ts:1-6 \
+  --complete ServiceTopology.TimeoutChain
 
 # Control violation enumeration cap (default: 50 per invariant)
 archsig verify --snapshot v1 --max-violations 10 -H
@@ -86,8 +86,8 @@ archsig verify --snapshot v1 --all-violations -H
 
 # Inspect why a specific complete-patch assignment is rejected (non-short-circuiting)
 # Unspecified fields stay pinned to their snapshot baseline; `=missing` tests a missing slot
-archsig solve --change BillingRules.adjust_discount --snapshot v1 \
-  --why-not inv1.discount=100 -H
+archsig solve --change TimeoutPolicy.retune_timeouts --snapshot v1 \
+  --why-not t1.auth_ms=210,t1.db_ms=40 -H
 
 # Offline explanation of a saved handle (4 sections with -H; reports ir_sync state)
 archsig explain h_sol_XXXXXX -H

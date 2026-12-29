@@ -1,0 +1,6 @@
+workspace CrossDomainHardening {
+  root ".";
+  schemas ["schemas/hardening.atoms"];
+  laws ["laws/hardening.law"];
+  maps ["maps/hardening.archmap"];
+}

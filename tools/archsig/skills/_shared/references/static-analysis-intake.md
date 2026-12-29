@@ -83,7 +83,7 @@ Parse deterministic schema constraints from OpenAPI YAML/JSON or SQL `CREATE TAB
 
 ```archsig
 origin spec_ddl specification via human_adopted @ "db/schema.sql:12-18";
-origin code_llm proposed via llm_candidate @ "src/orders.rs:40-48" note "unvalidated discount cap";
+origin code_llm proposed via llm_candidate @ "src/pool_config.rs:40-48" note "unvalidated pool connection cap";
 ```
 
 ## 3. Conflict Triage and Resolution Workflow
@@ -93,16 +93,16 @@ When multiple origins disagree on the same slot, record competing values via `--
 ```sh
 archsig record --workspace "$ws" --map maps/cfg.archmap --snapshot v1 \
   --candidate --origin code_llm --mode proposed --via llm_candidate \
-  --at src/orders.rs:40-48 --note "wrapper cap mismatch" --set o1.discount=10
+  --at src/pool_config.rs:40-48 --note "wrapper pool cap mismatch" --set p1.max_conns=64
 
 archsig triage --workspace "$ws" --snapshot v1 -H
 ```
 
 - `verdict: "refuted"` (exit `1`): reports minimal conflict sets (MUS), priority (`high_llm_candidate` -> `medium_conflict` -> `low_unverified`), 1-based `locations[]`, minimal confirmation supports (`candidates[]`), and HumanGate `confirm_observation`.
 - After human inspection of the cited lines:
-  - Withdraw an incorrect candidate: `archsig record --map maps/cfg.archmap --snapshot v1 --remove candidate o1.discount`
+  - Withdraw an incorrect candidate: `archsig record --map maps/cfg.archmap --snapshot v1 --remove candidate p1.max_conns`
   - Or confirm the winning value in a new revision and diff:
     ```sh
-    archsig record --map maps/cfg.archmap --snapshot v2 --extends v1 --origin sa_core --mode observed --via static_analysis --at src/orders.rs:40-48 --set o1.discount=10
-    archsig diff v1 v2 --target CfgRules.balance_ok
+    archsig record --map maps/cfg.archmap --snapshot v2 --extends v1 --origin sa_core --mode observed --via static_analysis --at src/pool_config.rs:40-48 --set p1.max_conns=64
+    archsig diff v1 v2 --target PoolRules.pool_cap_ok
     ```

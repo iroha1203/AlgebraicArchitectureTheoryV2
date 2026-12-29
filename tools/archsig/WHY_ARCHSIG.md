@@ -150,22 +150,36 @@ The SHIGURE engine does not need to solve every problem alone. Likewise, **obser
 
 ---
 
-## 6. Start Casually: All You Need Is a Single PRD
+## 6. Why ArchSig Matters Alongside Modern LLMs
+
+Modern frontier reasoning models can often solve small, self-contained checks or single-file arithmetic puzzles on their own. That is precisely why using ArchSig only for trivial equations or single-file layer checks understates what it is built for.
+
+In real-world AI-driven engineering, ArchSig complements LLMs across five structural dimensions that standalone prompting cannot substitute:
+
+1. **Millisecond deterministic CI at zero marginal cost**: Instead of spending tens of seconds and reasoning tokens on every commit, ArchSig gates PRs in tens of milliseconds at zero marginal API cost—with 100% byte-identical determinism across `--jobs` parallelism.
+2. **Cryptographic audit evidence & tamper detection**: Rather than ephemeral prose judgments, every verdict produces source-anchored (`archsig.lock`) and self-digest-verified `evidence.json` artifacts showing exactly why a property held or failed.
+3. **Context & QA test compression on large codebases**: Pinpointing only violated files and impacted Laws avoids scanning healthy files and compresses PR QA test specifications strictly to what changed (`diff --impact` -> `verify --from-diff` / `plan-obs --test-cases --from-diff`).
+4. **Unified IR amortization & automatic drift tracking**: One concise model drives verification, localization, zero-regression repair, impossibility proofs, concurrent PR merging, QA test design, and TLA+ export—while `lock --relocate` automatically tracks pure source line shifts.
+5. **Fail-closed convergence against LLM observation drift**: On ambiguous semantic code paths, independent LLM readings can flip verdicts. ArchSig blocks silent `llm_candidate` overwrites of mechanically confirmed `static_analysis` slots and uses `--candidate` + `triage` to isolate the minimal disagreements that require operational clarification.
+
+---
+
+## 7. Start Casually: All You Need Is a Single PRD
 
 Comparing ArchSig with formal methods and theorem provers can make it sound like a heavy tool that demands specialized mathematical training. In day-to-day engineering, however, the barrier to entry is quite different:
 
-- **Static analysis (linters, type checkers)**: Easy to adopt in daily work, but largely limited to syntax, types, and static structure
+- **Static analysis (linters, type checkers)**: Easy to adopt in daily work, but largely limited to single-language syntax, types, and static structure
 - **Formal methods (TLA+, Alloy, etc.)**: Powerful, yet writing and maintaining standalone formal models often carries a steep learning curve
 - **Lean theorem proving**: Built for formal mathematical proofs, making it hard to drop directly into everyday feature development
 - **ArchSig**: The SHIGURE engine handles the mathematics under the hood—**you do not need to know algebraic geometry or write formal specifications from scratch**
 
-With the bundled AI agent SKILLs ([`archsig-spec-check`](skills/archsig-spec-check/SKILL.md), [`archsig-diff-check`](skills/archsig-diff-check/SKILL.md), [`archsig-design-explore`](skills/archsig-design-explore/SKILL.md), and others), you can start casually from **a single PRD, a spec note, or a set of rules you want to preserve** alongside your existing repository.
+With the bundled AI agent SKILLs ([`archsig-spec-check`](skills/archsig-spec-check/SKILL.md), [`archsig-diff-check`](skills/archsig-diff-check/SKILL.md), [`archsig-design-explore`](skills/archsig-design-explore/SKILL.md), [`archsig-test-design`](skills/archsig-test-design/SKILL.md), and others), you can start casually from **a single PRD, a production hardening profile, or a cross-service invariant** alongside your existing repository.
 
-Your AI agent reads the spec and codebase to build the schema, Laws, and ArchMap, while ArchSig computes consistency and repair candidates. From that lightweight start, you can grow gradually into PR diff checks, multi-PR composition, static-analyzer intake, and TLA+ bridging as needed.
+Your AI agent reads the spec and codebase to build the schema, Laws, and ArchMap, while ArchSig computes consistency, zero-regression repairs, and diff-scoped QA test specifications. From that lightweight start, you can grow naturally into 3+ branch PR merge checks, pre-implementation future-resilience comparisons, zero-downtime staged migrations, and TLA+ round-trip verification.
 
 ---
 
-## 7. The Core Distinction
+## 8. The Core Distinction
 
 Expressed as concisely as possible:
 
@@ -186,7 +200,7 @@ Rather than simply extending verification techniques, ArchSig and SHIGURE aim to
 
 ## Where to Go Next
 
-- [README (English)](README.md) — Core capabilities, installation, and a quick demo
-- [User Manual Chapter 1: Overview & Core Concepts](manual/en/01-overview.md) — Unified DSL, three-valued verdicts, six core terms, and scope boundaries
+- [README (English)](README.md) — Full-lifecycle coverage (everyday basics through advanced workflows) and coupled timeout-chain repair demo
+- [User Manual Chapter 1: Overview & Core Concepts](manual/en/01-overview.md) — Unified DSL, three-valued verdicts, six core terms, and full-lifecycle scope
 - [User Manual Chapter 2: Quickstart](manual/en/02-quickstart.md) — Getting started with the bundled SKILLs and CLI
-- [User Manual Chapter 5: Practical Use Cases](manual/en/05-use-cases.md) — Eleven concrete playbooks including multi-PR merge checks, conflict triage, and TLA+ bridging
+- [User Manual Chapter 5: Practical Use Cases](manual/en/05-use-cases.md) — Thirteen progressive playbooks from everyday basics through coupled repair, 3-branch PR merging, cross-domain hardening, and TLA+ bridging

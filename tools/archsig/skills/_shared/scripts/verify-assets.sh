@@ -1,5 +1,5 @@
 #!/bin/sh
-# Verify all bundled ArchSig 0.6.1 SKILL assets (UC-1..UC-10, negative contracts, and all 7 SKILLs)
+# Verify all bundled ArchSig 0.6.1 SKILL assets (UC-1..UC-12, negative contracts, and all 7 SKILLs)
 # against a real archsig 0.6.1 binary in an isolated working directory.
 # Usage: sh _shared/scripts/verify-assets.sh /absolute/path/to/archsig /absolute/path/to/isolated-work-dir
 # POSIX sh + awk + grep only; no Python or jq dependency.
@@ -193,7 +193,9 @@ for uc in \
     uc7-multilang-aliases \
     uc8-tla-bridge \
     uc9-plan-obs-trace-int \
-    uc10-layered-architecture
+    uc10-layered-architecture \
+    uc11-coupled-borromean-repair \
+    uc12-cross-domain-hardening
 do
     copy_case "$uc"
     run_expect "${uc}_fmt_check" 0 "$work/$uc" "$cli" fmt --check
@@ -386,6 +388,58 @@ run_expect "uc10_v3_solve" 0 "$ws" "$cli" solve --change LayerRules.bump_limit -
 assert_contains "uc10_v3_solve" '"verdict":"established"'
 pass_case "uc10"
 
+# UC-11: coupled-constraint non-regression repair (--why-not -> solve -> verify --on), 3-PR Borromean merge + --law-module, Z impossibility + --rational-relax
+ws="$work/uc11-coupled-borromean-repair"
+run_expect "uc11_lock" 0 "$ws" "$cli" lock
+run_expect "uc11_ver_bug" 1 "$ws" "$cli" verify --snapshot v1_bug --law-module TimeoutPolicy
+assert_contains "uc11_ver_bug" '"verdict":"refuted"'
+assert_contains "uc11_ver_bug" 'TimeoutPolicy.deadline_budget'
+assert_contains "uc11_ver_bug" 'TimeoutPolicy.db_pool_band'
+run_expect "uc11_why_not" 1 "$ws" "$cli" solve --change TimeoutPolicy.retune_timeouts --snapshot v1_bug --law-module TimeoutPolicy --why-not t1.auth_ms=210,t1.db_ms=40
+assert_contains "uc11_why_not" 'why_not_invariant_violated'
+assert_contains "uc11_why_not" 'TimeoutPolicy.auth_sla_cap'
+run_expect "uc11_solve" 0 "$ws" "$cli" solve --change TimeoutPolicy.retune_timeouts --snapshot v1_bug --law-module TimeoutPolicy
+assert_contains "uc11_solve" '"verdict":"established"'
+h11_sol=$(extract_handle "$work/uc11_solve.stdout")
+run_expect "uc11_ver_on" 0 "$ws" "$cli" verify --on "${h11_sol}#0" --law-module TimeoutPolicy
+assert_contains "uc11_ver_on" '"verdict":"established"'
+run_expect "uc11_pr1" 0 "$ws" "$cli" solve --change PoolBudgetPolicy.pr1_scale_api --snapshot v1_bug --law-module PoolBudgetPolicy
+h11_p1=$(extract_handle "$work/uc11_pr1.stdout")
+run_expect "uc11_pr2" 0 "$ws" "$cli" solve --change PoolBudgetPolicy.pr2_scale_worker --snapshot v1_bug --law-module PoolBudgetPolicy
+h11_p2=$(extract_handle "$work/uc11_pr2.stdout")
+run_expect "uc11_pr3" 0 "$ws" "$cli" solve --change PoolBudgetPolicy.pr3_scale_batch --snapshot v1_bug --law-module PoolBudgetPolicy
+h11_p3=$(extract_handle "$work/uc11_pr3.stdout")
+run_expect "uc11_merge_2way" 0 "$ws" "$cli" compose --merge "${h11_p1}#0" "${h11_p2}#0" --law-module PoolBudgetPolicy
+assert_contains "uc11_merge_2way" '"verdict":"established"'
+run_expect "uc11_merge_3way_refuted" 1 "$ws" "$cli" compose --merge "${h11_p1}#0" "${h11_p2}#0" "${h11_p3}#0" --law-module PoolBudgetPolicy
+assert_contains "uc11_merge_3way_refuted" 'merged_invariant_violated'
+run_expect "uc11_merge_3way_scoped" 0 "$ws" "$cli" compose --merge "${h11_p1}#0" "${h11_p2}#0" "${h11_p3}#0" --law-module PoolFloorsOnly
+assert_contains "uc11_merge_3way_scoped" '"verdict":"established"'
+run_expect "uc11_shard_unsat" 1 "$ws" "$cli" solve --change ShardPolicy.rebalance_shards --snapshot v1_bug --law-module ShardPolicy --diagnose --rational-relax
+assert_contains "uc11_shard_unsat" 'integer_prime_power_unsolvable'
+assert_contains "uc11_shard_unsat" 'rational_relaxation_comparison'
+pass_case "uc11"
+
+# UC-12: cross-domain (Terraform + K8s YAML + TS) hardening, coverage blind spots, diff-scoped QA compression, and cross-origin overwrite guard
+ws="$work/uc12-cross-domain-hardening"
+run_expect "uc12_lock" 0 "$ws" "$cli" lock
+run_expect "uc12_dev_refuted" 1 "$ws" "$cli" verify --snapshot v1_dev_defaults
+assert_contains "uc12_dev_refuted" 'infra/storage.tf'
+assert_contains "uc12_dev_refuted" 'deploy/app.yaml'
+assert_contains "uc12_dev_refuted" 'src/session.ts'
+run_expect "uc12_hardened_ok" 0 "$ws" "$cli" verify --snapshot v2_hardened
+assert_contains "uc12_hardened_ok" '"verdict":"established"'
+run_expect "uc12_coverage" 1 "$ws" "$cli" plan-obs --coverage --snapshot v2_hardened --expose HardeningLaw.session_surface
+assert_contains "uc12_coverage" 'fiber_unseparated'
+run_expect "uc12_diff_impact" 0 "$ws" "$cli" diff --impact --changed src/session.ts
+h12_dif=$(extract_handle "$work/uc12_diff_impact.stdout")
+run_expect "uc12_qa_from_diff" 0 "$ws" "$cli" plan-obs --test-cases --from-diff "$h12_dif" --snapshot v2_hardened
+assert_contains "uc12_qa_from_diff" '"verdict":"established"'
+assert_contains "uc12_qa_from_diff" 'HardeningLaw.session_cookie_hardened'
+run_expect "uc12_origin_guard" 65 "$ws" "$cli" record --map maps/hardening.archmap --snapshot v2_hardened --origin llm_guess --mode observed --via llm_candidate --at src/session.ts:1-6 --subject web_sess:WebSession --set cookie_secure=false
+assert_contains "uc12_origin_guard" 'cross_origin_overwrite_blocked'
+pass_case "uc12"
+
 # Separated --root / --dir workspace: init -> batch record -> lock -> status -> verify -> tla export/ingest (bound exceeded & pass)
 sep_repo="$work/sep-repo"
 sep_ws="$work/sep-ws"
@@ -443,6 +497,7 @@ State 2: <Action_inc line 20, col 1 to line 23, col 30 of module SafeRules_s0>
 /\ open = TRUE
 12 states generated, 8 distinct states found, 0 states left on queue.
 The depth of the complete state graph search is 2.
+Finished in 00s at (2026-01-01 00:00:00)
 EOF
 run_expect "sep_tla_ingest_bound" 2 "$sep_ws" "$cli" tla ingest --workspace "$sep_ws/archsig.workspace" --root "$sep_repo" --mapping "$sep_ws/.archsig/tla/tla-mapping.json" --tlc-log "$sep_ws/.archsig/tla/tlc-bound.log" --map "$sep_ws/maps/claim.archmap" --snapshot tlc_bound --record-entity ClaimSchema.TlcCheckRecord --record-subject tlc_bound_rec
 assert_contains "sep_tla_ingest_bound" 'tla_bound_exceeded'
@@ -580,7 +635,7 @@ run_expect "ref_dsl_fmt_check" 0 "$ws_ref" "$cli" fmt --check
 run_expect "ref_dsl_status" 0 "$ws_ref" "$cli" status
 run_expect "ref_dsl_verify_v1" 0 "$ws_ref" "$cli" verify --snapshot v1
 run_expect "ref_dsl_verify_v2" 0 "$ws_ref" "$cli" verify --snapshot v2
-run_expect "ref_dsl_solve" 0 "$ws_ref" "$cli" solve --change ArchitectureRules.reroute --snapshot v1
+run_expect "ref_dsl_solve" 0 "$ws_ref" "$cli" solve --change ArchitectureRules.reclassify_module --snapshot v1
 run_expect "ref_dsl_migrate" 0 "$ws_ref" "$cli" compose --migrate ArchitectureRules.rollout --snapshot v1
 if grep -q -- '--max-length' "$shared_dir/references/cli-workflow.md"; then
     echo "FAIL [ref_cli_workflow]: nonexistent --max-length flag found in cli-workflow.md" >&2

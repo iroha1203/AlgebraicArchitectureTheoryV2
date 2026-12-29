@@ -89,9 +89,22 @@ An `undetermined` verdict (exit `2`) is a valid, non-error mathematical result i
 - **`modular_domain_expansion_leak` (`compose --compare-reading --coeff-target` exit `1`)**: Quantizing linear `when`-guards to a finite prime modulus (`Fp(p)`) caused mutually exclusive operations to overlap on new concrete inputs (`detail.leaked_witness_vectors`) or broke unique output assignment (`value_map_descends: false`). Tighten the guards or output formula before modular lowering.
 - **`derived_intersection_tor1_nonzero` (`solve --diagnose` warning)**: A common solution exists, yet multiple `invariant` groups overlap redundantly/degenerately (`detail.witness_polys`, `evidence.json` `derived_tor1`), making the design fragile under small specification edits. Deduplicate or decouple the overlapping invariants.
 - **`spectral_mode_mismatch` / `spectral_monodromy_obstruction` (`compose --compare-reading` exit `1` / `plan-obs --interpretation` warning)**: Coarse and fine linear transition operators have incompatible frame-invariant eigenmodes (`spectral_mode_mismatch`), or branches varying with a scalar parameter swap eigenvalues so no single global mode can be selected (`spectral_monodromy_obstruction`). Review the transition matrix rules or branch parameter constraints.
+- **`duplicate_field_assignment` / `cross_origin_overwrite_blocked` (exit `65`)**: Duplicate field assignments inside the same `subject`/`update` block, or conflicting `llm_candidate` overwrites on a `static_analysis`/`human_adopted` definite slot in the same snapshot, are rejected fail-closed. Record disagreements with `--candidate` and resolve via `archsig triage`, or record a new snapshot with `--extends`.
+- **`goal_references_pre_state_of_allowed_slot` / `out_of_scope_subject_violations` (`solve` exit `1`)**: Leaving an `allow`-targeted field unprimed (`x.f`) inside `goal`/`invertible` constrains the pre-change state; always prime post-change targets as `x.f'`. When multiple subjects simultaneously violate an invariant under a single-subject `change`, follow the emitted per-subject `--bind p=@snap/subj` commands in `next_actions[]`.
 - **IR subgraph DAG cache (`.archsig/cache/subgraph/`)**: Reuses verified per-patch summaries after localized edits while preserving 1-byte exact identity of `stdout` and `evidence.json` against `--no-cache`.
 
-## 5. EN / JA Quick Glossary
+## 5. Production Modeling & Scaling Best Practices
+
+Six field-tested habits to get maximum precision and throughput from ArchSig on real repositories:
+
+1. **Split `subject`s per file or component**: Keeping one `subject` per file/class ensures `findings[].locations` pinpoints exact 1-based file line ranges rather than lumping multiple files under one anchor.
+2. **Anchor the snapshot base origin to a low-churn file**: In `snapshot v1 by o_base`, avoid assigning a frequently edited feature file as `o_base` (editing it fans out `plan-obs --test-cases --from-diff` to all laws). Anchor `o_base` to a low-churn manifest (`package.json`, `Cargo.toml`, `config/manifest.yaml`) and attach per-file origins with `subject x: T by o_file`.
+3. **Lift outer quantifiers to parameters on large nested `forall`s**: On repositories with hundreds to thousands of entities, prefer `invariant check(s: System, m: Owned<Module, s>) { forall d in owned<Dependency>(s). ... }` over doubly nested `forall` inside a 1-parameter invariant. Parameter-lifted invariants reset evaluation budgets per tuple and scale cleanly across `--jobs N` while remaining 100% byte-deterministic.
+4. **Combine `--limit max_enum_points` with `--jobs N` on large workspaces**: The default `max_enum_points` is `256`. For >=257 subjects or nested quantifiers, pass `--limit max_enum_points=4096 --jobs 4` (or persist `limit max_enum_points = 4096;` in `archsig.workspace`).
+5. **Separate production, comparison, and guarded-operation Law modules**: Put distinct rule families into separate `law` modules and pass `--law-module <Mod>` (including `compose --merge --law-module`) so unrelated rules never interfere.
+6. **Ground mechanical facts in `static_analysis` and isolate semantic readings in `llm_candidate`**: Anchoring extractable facts in `static_analysis` activates the `cross_origin_overwrite_blocked` guardrail and lets `triage` converge only the genuinely ambiguous semantic slots.
+
+## 6. EN / JA Quick Glossary
 
 | English | Japanese | Role |
 | --- | --- | --- |

@@ -89,9 +89,22 @@
 - **`modular_domain_expansion_leak`（`compose --compare-reading --coeff-target` の exit `1`）**: 整数・有理仕様を剰余系（`Fp(p)` 等）へ丸めた際、本来排他的な操作ガードが同時成立するすり抜け入力が発生した、または出力値が一意に定まらなくなった状態です。`detail.leaked_witness_vectors` を確認し、ガード条件または値変換を見直してください。
 - **`derived_intersection_tor1_nonzero`（`solve --diagnose` の warning 診断）**: 共通解自体は存在しても複数ルールが冗長に重なっており、わずかな仕様変更で解が消滅しやすい状態です（`detail.witness_polys` と `evidence.json` の `derived_tor1` を参照）。ルール間の重複や従属制約を整理してください。
 - **`spectral_mode_mismatch` / `spectral_monodromy_obstruction`（`compose --compare-reading` の exit `1` / `plan-obs --interpretation` の warning 診断）**: 線形遷移の固有モードが粗い仕様と細かい実装で一致しない（`spectral_mode_mismatch`）、またはパラメータ変化に伴って固有モードが入れ替わり単一の安定モードを選べない状態です（`spectral_monodromy_obstruction`）。線形遷移規則または分岐パラメータ条件を見直してください。
+- **`duplicate_field_assignment` / `cross_origin_overwrite_blocked`（exit `65`）**: 同一の `subject`/`update` ブロック内での重複スロット代入、または同一スナップショット内で `static_analysis` / `human_adopted` の確定値へ異なる値の `llm_candidate` を上書きしようとすると拒否されます。食い違いは `--candidate` で併存させて `archsig triage` で解決するか、新スナップショット（`--extends`）へ記録してください。
+- **`goal_references_pre_state_of_allowed_slot` / `out_of_scope_subject_violations`（`solve` の exit `1`）**: `change` ブロック内の `goal`/`invertible` で `allow` 対象フィールドにプライム（`'`）を付け忘れると事前状態が制約され即座に不成立になるため、事後状態は `x.f'` と明記します。複数個体が同時に違反しているときに単一引数 `change` を実行した場合は、出力された `next_actions` の個体別 `--bind p=@snap/subj` コマンドに沿って修復してください。
 - **部分グラフ DAG キャッシュ（`.archsig/cache/subgraph/`）**: 一部のパッチ編集後も未編集パッチ要約を決定論的に再利用します（`--no-cache` 実行時と stdout / `evidence.json` は 1 バイト単位で同一）。
 
-## 5. 日英用語対応表
+## 5. 実践モデリング＆パフォーマンス・チューニング指針
+
+ArchSig の精度と高速性を実戦コードベースで最大限引き出すための 6 つの設計習慣です。
+
+1. **ファイル／クラス単位で `subject` を分ける**: 監査証跡の `locations[]` でピンポイントのファイル・1-based 行範囲を得るため、複数ファイルの事実を 1 つの `subject` にまとめず、ファイルまたはコンポーネント単位で `subject` を分離します。
+2. **スナップショット起点オリジンには低チャーンなファイルを割り当てる**: `snapshot v1 by o_base` の起点 `o_base` に頻繁に編集される機能ファイルを置くと、そのファイル変更時に `plan-obs --test-cases --from-diff` が全ルールへ波及します。起点は `package.json`・`Cargo.toml`・`config/manifest.yaml` などの低チャーンファイルにし、各ファイル固有のオリジンは `subject x: T by o_file` で個別に紐づけます。
+3. **大規模な二重 `forall` は外側量化子を引数へリフトする**: 数百〜数千エンティティ規模で `invariant check(s: System) { forall m in owned<Module>(s). forall d in owned<Dependency>(s). ... }` とネストすると 1 式あたりの評価ステップ上限に当たりやすく並列化も効きにくくなります。外側を引数へ展開した `invariant check(s: System, m: Owned<Module, s>) { forall d in owned<Dependency>(s). ... }` に書くと、各タプルで評価ステップが独立し `--jobs N` 並列実行も最大限に効きます（出力は 1 バイト単位で決定論一致）。
+4. **257 対象以上の大規模ワークスペースでは `--limit max_enum_points` と `--jobs` を併用する**: 既定 `max_enum_points = 256` を超えるモデルでは `--limit max_enum_points=4096 --jobs 4` のように明示引き上げします（プロジェクト恒久設定は `archsig.workspace` の `limit max_enum_points = 4096;`）。
+5. **本番制約 Law・対照実験 Law・ガード付き操作 Law はモジュール分離する**: 異なる目的のルールを別 `law` モジュールへ分け、`--law-module <Mod>`（`compose --merge --law-module` 含む）で明示的にスコープ指定します。
+6. **機械抽出できる事実は `static_analysis`、意味読解は `llm_candidate` へ厳密分離する**: `static_analysis` を土台にすることで異由来上書きガードが働き、曖昧な意味スロットの揺らぎだけを `triage` で短時間に収束させられます。
+
+## 6. 日英用語対応表
 
 | 日本語 | 英語 / 識別子 | 説明 |
 | --- | --- | --- |

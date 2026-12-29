@@ -20,6 +20,7 @@ Read [Core Rules](../_shared/references/core-rules.md) and [CLI Workflow](../_sh
 ## 2. Authoritative References
 
 - [QA Workflow Playbook](references/qa-workflow-playbook.md): Step-by-step recipes for full Law QA, PR diff regression planning, TLC counterexample regression, coverage gap closure, and failure-to-repair debugging
+- [Advanced Modeling Patterns](../_shared/references/advanced-patterns.md): Cross-domain hardening, low-churn snapshot base origins for tight `--from-diff` QA compression, and production scaling practices
 - [Goal Routing and SHIGURE Operation](../_shared/references/shigure-routing.md): Command chains for test design, observation planning, and repair
 - [CLI Workflow](../_shared/references/cli-workflow.md): All 16 commands, flags, exit codes, and `UndeterminedCode` recovery
 - [TLA+ (TLC) Bridge](../_shared/references/tla-bridge.md): Running TLC on guarded operations and ingesting counterexamples for `--from-tla`
@@ -45,7 +46,7 @@ Choose the entry point matching the task:
    archsig diff --impact --changed <path1> --changed <path2>
    archsig plan-obs --test-cases --from-diff <diff_handle> --snapshot <SNAP> -H
    ```
-   Scopes test cases strictly to impacted `invariant` / `operation` declarations and carries over `unmodeled_changed_path` warnings for files lacking `.archmap` anchors.
+   Scopes test cases strictly to impacted `invariant` / `operation` declarations and carries over `unmodeled_changed_path` warnings for files lacking `.archmap` anchors. **Modeling tip**: anchor the snapshot's base origin (`snapshot <SNAP> by o_base`) to a low-churn manifest file (and attach per-file origins to individual `subject`s) so editing a feature file does not fan out `--from-diff` to unrelated Laws.
 
 3. **TLC counterexample regression scenario**:
    ```sh

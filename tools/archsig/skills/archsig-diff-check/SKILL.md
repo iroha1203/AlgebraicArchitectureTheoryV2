@@ -28,6 +28,7 @@ Follow the 3-step binary resolution (`$ARCHSIG_BIN` -> `"$skill/../../bin/archsi
 ## 2. Shared References to Load as Needed
 
 - [Core Rules](../_shared/references/core-rules.md): 4-stage freshness recovery guardrail, 5 non-confusion rules, 4 HumanGates
+- [Advanced Modeling Patterns](../_shared/references/advanced-patterns.md): 3+ branch higher-order PR merges, low-churn snapshot base origins for tight `--from-diff` scoping, and production CI practices
 - [Observation Discipline](../_shared/references/observation-discipline.md): `line_shifted` vs `stale_content`, `--relocate` vs `--rehash --anchor`, `diff --impact`
 - [CLI Workflow](../_shared/references/cli-workflow.md): `status`, `lock`, `record`, `verify`, `diff`, `compose --merge`, exit codes
 
@@ -85,9 +86,9 @@ git -C "$repo" diff --name-only | "$cli" diff --workspace "$ws/archsig.workspace
 "$cli" diff --workspace "$ws/archsig.workspace" --root "$repo" <v_base> <v_next>
 ```
 
-- **Concurrent PR merge check (optional)**: If checking whether two or more PR change plans (`solve` handles `h1#0`, `h2#0`, ...) commute and merge cleanly, run:
+- **Concurrent PR merge check (2 or 3+ branches, optional)**: When checking whether two or more disjoint PR change plans (`solve` handles `h1#0`, `h2#0`, `h3#0`, ...) commute and avoid higher-order global invariant violations (pass `--law-module <SharedBase>` to check partial compatibility against a shared base Law), run:
   ```sh
-  "$cli" compose --workspace "$ws/archsig.workspace" --merge <h1#0> <h2#0>
+  "$cli" compose --workspace "$ws/archsig.workspace" --merge <h1#0> <h2#0> [<h3#0> ...] [--law-module <Mod>]
   ```
 
 ### Step 5: Report the Diff Verdict

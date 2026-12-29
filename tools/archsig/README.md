@@ -8,8 +8,8 @@ For full walkthroughs, use cases, and command references, see the [English Manua
 
 ## Core Capabilities
 
-1. **Verify properties you want to preserve (requirements, business specs, design rules, coding conventions)** — `archsig verify` / `archsig plan-obs`
-   - Check business invariants (such as discount caps, invoice/balance equations, or state-transition preconditions), public API compatibility boundaries, cross-service data consistency, and design or coding conventions against observed code facts (**Atoms**).
+1. **Verify properties you want to preserve (architecture invariants, production hardening, business specs)** — `archsig verify` / `archsig plan-obs`
+   - Check cross-service timeout chains, connection-pool budgets, authorization/security boundaries, state-transition preconditions, public API compatibility boundaries, and IaC + application consistency against observed code facts (**Atoms**).
    - Violations include 1-based source line ranges and auditable evidence. When required observations are missing, ArchSig never guesses—it returns `undetermined` with the minimal observations needed next (`plan-obs`), and also derives Evaluator-verified Law-driven QA test specifications and coverage diagnostics (`plan-obs --test-cases` / `--coverage`).
 2. **Check multi-PR / concurrent change consistency and compose models** — `archsig compose`
    - Determine whether changes from multiple concurrent PRs, teams, or AI agents can merge without violating preserved properties (`--merge`).
@@ -32,9 +32,23 @@ For full walkthroughs, use cases, and command references, see the [English Manua
 
 | Approach | Primary Strength | How ArchSig Differs |
 | --- | --- | --- |
-| **Linters / static analyzers** | Mechanical checks of language-specific syntax, types, and static structure | Uses a language-agnostic Law DSL and LLM reading to verify business specs, multi-PR merging, and repair candidates—while ingesting static-analyzer output as input. |
-| **Standalone LLM code review** | Flexible code reading and contextual understanding | Splits responsibilities: LLMs handle semantic reading while the SHIGURE engine performs exact consistency, repair, and merge calculations with reproducible audit evidence. |
-| **Standalone formal models** | Rigorous verification of abstract specifications | Treats source code as the SSOT with `archsig.lock` freshness tracking and re-observation to prevent drift—and bridges bidirectionally to TLA+ when needed. |
+| **Linters / static analyzers** | Mechanical checks of language-specific syntax, types, and single-file static structure | Leave single-file checks to existing linters, ingest their output as `static_analysis`, and use ArchSig for cross-language invariants, coupled repairs, and higher-order multi-PR merging. |
+| **Standalone LLM code review** | Flexible code reading and contextual understanding | Split responsibilities: LLMs read semantics while the SHIGURE engine computes exact verdicts, zero-regression repairs, and merges—delivering millisecond deterministic CI, cryptographic audit evidence, and observation-drift convergence. |
+| **Standalone formal models** | Rigorous verification of abstract specifications | Treat source code as the SSOT with `archsig.lock` freshness tracking, automatic line-shift relocation, and re-observation—bridging bidirectionally to TLA+ when needed. |
+
+### Full-Lifecycle Coverage: From Everyday Basics to Advanced Computation
+
+ArchSig's strength is covering the **entire software development lifecycle—from everyday spec checks, architecture conventions, PR diff checks, QA test design, and visualization up to advanced architectural computation that linters, `git merge`, and standalone LLM reviews miss**—all on **one unified model (`.atoms` / `.law` / `.archmap`)**. Start small on a daily workflow and grow the same model into coupled repair, multi-PR merging, migration planning, and TLA+ bridging without rewriting specifications.
+
+| Lifecycle Stage | Everyday Basics (Start Here) | Advanced Applications (Full Unified-IR Power) |
+| --- | --- | --- |
+| **1. Design & Specification** | Encode PRDs, design conventions, and API boundaries (`verify`); plan minimal next reads for missing facts (`plan-obs --from`) | Compare architecture resilience to upcoming requirements before coding (`solve --future-req --compare-law`); audit public boundary sufficiency (`compose --visibility`) |
+| **2. Implementation & Refactoring** | Enforce layer/dependency/cap rules, find simple repair candidates (`solve`), and compare before/after snapshots (`diff v1 v2`) | Block naive local fixes before coding (`--why-not`) -> synthesize minimal zero-regression patches (`--optimize`); verify boundary-preserving internal swaps (`--internal-replace`); prove integer/local impossibility (`--diagnose`) |
+| **3. PR Review & Parallel Dev** | Extract impacted rules (`diff --impact`), auto-track line shifts (`lock --relocate`), re-verify incrementally (`verify --from-diff`), and triage static-analysis vs. LLM disagreements (`triage`) | Catch higher-order (3+ branch Borromean) semantic merge conflicts across disjoint PRs (`compose --merge --law-module`); assemble per-team models (`--assemble`) |
+| **4. QA & Quality Assurance** | Derive Evaluator-verified boundary, partition, and guard test specs (`plan-obs --test-cases`) and compress PR regression suites (`--from-diff`) | Expose specification coverage blind spots (`--coverage`), prove arbitrary-length operation safety (`verify --all-words`), and run TLA+/TLC round-trips that auto-generate regression tests (`tla export`/`ingest` -> `--from-tla`) |
+| **5. Migration & Cross-Boundary Ops** | Visualize Layer 1 code structure + Layer 2+ Law geometry in standalone HTML (`$archsig-visualize`); audit polyglot + IaC (Terraform/K8s) production hardening (`uc12`) | Reject unsafe 1-step cutovers and plan zero-downtime staged rollouts (`compose --migrate`); reconstruct minimal black-box models from traces (`plan-obs --from-trace`) and adaptive question trees (`--interpretation --adaptive`) |
+
+> Feed mechanically confirmed single-file facts from existing linters or type checkers via `static_analysis`, and focus ArchSig Laws on architectural boundaries, coupled invariants, state transitions, and cross-service consistency. Bundled assets `UC-1`..`UC-12` reproduce the full spectrum from basics to advanced workflows.
 
 ## Getting Started
 
@@ -55,90 +69,106 @@ archsig version
 For real repositories, the fastest path is to load the bundled ArchSig SKILLs (keeping `skills/_shared/` alongside the SKILL directories) into your AI coding agent and pick the SKILL that fits your task:
 
 - **Not sure where to start?**: [archsig-help](skills/archsig-help/SKILL.md) (read-only advisor that recommends the best SKILL, DSL primitives, and commands)
-- **Check code against specs, PRDs, or coding rules**: [archsig-spec-check](skills/archsig-spec-check/SKILL.md)
-- **Check a PR or local diff against an existing workspace**: [archsig-diff-check](skills/archsig-diff-check/SKILL.md)
+- **Check code against specs, PRDs, or production hardening profiles**: [archsig-spec-check](skills/archsig-spec-check/SKILL.md)
+- **Check a PR or local diff for impact, regressions, and concurrent merges (existing workspace required)**: [archsig-diff-check](skills/archsig-diff-check/SKILL.md)
 - **Design Law-driven QA tests, find blind spots, and plan PR/TLC regressions**: [archsig-test-design](skills/archsig-test-design/SKILL.md)
-- **Explore repairs, design options, or staged migrations**: [archsig-design-explore](skills/archsig-design-explore/SKILL.md)
+- **Explore zero-regression repairs, Pareto scopes, future resilience, or staged migrations**: [archsig-design-explore](skills/archsig-design-explore/SKILL.md)
 - **Visualize how code implements Laws in a standalone HTML (Layer 1 code + Layer 2+ geometry)**: [archsig-visualize](skills/archsig-visualize/SKILL.md)
 - **All-in-one (cross-cutting tasks, large modeling, TLA+, all 16 commands)**: [archsig-observe](skills/archsig-observe/SKILL.md)
 
-See [Manual Chapter 3 (Bundled SKILLs)](manual/en/03-bundled-skill.md).
+See [Manual Chapter 3 (Bundled SKILLs)](manual/en/03-bundled-skill.md) for setup and 5 basic-to-advanced prompt templates.
 
-### First Steps with the CLI (Verifying and Repairing a Business Invariant)
+### First Steps with the CLI (Verify, Block Naive Fixes & Synthesize Coupled Repairs)
 
-Try verifying and repairing a **billing invariant (`subtotal - discount == total` and `total >= 0`)** on a TypeScript file in a temporary directory:
+Try a cross-service timeout policy spanning API gateway, auth, and database layers with **three coupled invariants (`gateway_ms - auth_ms - db_ms == overhead_ms`, `auth_ms <= 200`, and `50 <= db_ms <= 60`)**—covering basic `verify`/`diff` together with blocking a naive local fix *before* coding (`--why-not`) and synthesizing a zero-regression joint repair (`solve`):
 
 ```bash
-mkdir -p /tmp/archsig-billing-demo/src
-cd /tmp/archsig-billing-demo
+mkdir -p /tmp/archsig-timeout-demo/src
+cd /tmp/archsig-timeout-demo
 
-cat <<'EOF' > src/billing.ts
-// Business invariant: subtotal - discount == total and total >= 0
-export function buildInvoice() {
-  return { subtotal: 1000, discount: 300, total: 800 };
-}
+cat <<'EOF' > src/gateway_timeouts.ts
+// 3 coupled invariants: gateway_ms - auth_ms - db_ms == overhead_ms, auth_ms <= 200, 50 <= db_ms <= 60
+export const TIMEOUTS = { gatewayMs: 1000, authMs: 180, dbMs: 40, overheadMs: 750 };
 EOF
 
 # Initialize workspace skeleton
-archsig init --name BillingDemo --root .
+archsig init --name TimeoutDemo --root .
 ```
 
-Define the schema (`schemas/billing.atoms`), the Law (`laws/billing.law`), an empty ArchMap (`maps/billing.archmap`), and register them in `archsig.workspace`:
+Define the schema (`schemas/topology.atoms`), the Law (`laws/topology.law`), an empty ArchMap (`maps/topology.archmap`), and register them in `archsig.workspace`:
 
 ```bash
-cat <<'EOF' > schemas/billing.atoms
-schema Billing version 1 {
-  entity Invoice "invoice" {
-    subtotal: Q "gross amount";
-    discount: Q "discount";
-    total: Q "net total";
+cat <<'EOF' > schemas/topology.atoms
+schema ServiceTopology version 1 {
+  entity TimeoutChain "cross-service request timeout budget" {
+    gateway_ms: Q "API gateway end-to-end deadline in ms";
+    auth_ms: Q "auth service call timeout in ms";
+    db_ms: Q "database query timeout in ms";
+    overhead_ms: Q "gateway serialization and network overhead in ms";
   }
 }
 EOF
 
-cat <<'EOF' > laws/billing.law
-law BillingRules using Billing {
-  invariant required balanced(i: Invoice) {
-    i.subtotal - i.discount == i.total and i.total >= 0
+cat <<'EOF' > laws/topology.law
+law TimeoutPolicy using ServiceTopology {
+  invariant required deadline_budget(t: TimeoutChain) {
+    t.gateway_ms - t.auth_ms - t.db_ms == t.overhead_ms
   }
 
-  change adjust_discount(i: Invoice, dd: Q) {
-    fix i.subtotal;
-    fix i.total;
-    allow i.discount = i.discount + dd;
+  invariant required auth_sla_cap(t: TimeoutChain) {
+    t.auth_ms <= 200
+  }
+
+  invariant required db_pool_band(t: TimeoutChain) {
+    t.db_ms >= 50 and t.db_ms <= 60
+  }
+
+  change retune_timeouts(t: TimeoutChain, da: Q, dd: Q) {
+    fix t.gateway_ms;
+    fix t.overhead_ms;
+    allow t.auth_ms = t.auth_ms + da cost 1;
+    allow t.db_ms = t.db_ms + dd cost 2;
   }
 }
 EOF
 
-cat <<'EOF' > maps/billing.archmap
-archmap BillingObs using Billing {
+cat <<'EOF' > maps/topology.archmap
+archmap TopologyObs using ServiceTopology {
 }
 EOF
 
 cat <<'EOF' > archsig.workspace
-workspace BillingDemo {
+workspace TimeoutDemo {
   root ".";
-  schemas ["schemas/billing.atoms"];
-  laws ["laws/billing.law"];
-  maps ["maps/billing.archmap"];
+  schemas ["schemas/topology.atoms"];
+  laws ["laws/topology.law"];
+  maps ["maps/topology.archmap"];
 }
 EOF
 ```
 
-Check formatting, record the facts observed from `src/billing.ts:1-4` (which automatically updates `archsig.lock`), verify the business invariant, and search for a repair candidate:
+Check formatting, record the observed facts (which automatically updates `archsig.lock`), verify all invariants, reject a naive local fix before coding, and synthesize a zero-regression joint repair:
 
 ```bash
 archsig fmt --check
 
-archsig record --map maps/billing.archmap --snapshot v1 \
-  --origin llm_billing --mode observed --via llm_candidate --at src/billing.ts:1-4 \
-  --subject inv1:Invoice --set subtotal=1000 --set discount=300 --set total=800
+archsig record --map maps/topology.archmap --snapshot v1 \
+  --origin sa_timeouts --mode observed --via static_analysis --at src/gateway_timeouts.ts:1-2 \
+  --subject t1:TimeoutChain --set gateway_ms=1000 --set auth_ms=180 --set db_ms=40 --set overhead_ms=750
 
+# 1. Detect coupled violations (both deadline_budget and db_pool_band fail simultaneously)
 archsig verify --snapshot v1 -H
-archsig solve --change BillingRules.adjust_discount --snapshot v1 -H
+
+# 2. Test a naive local fix (extending auth_ms to 210ms alone) BEFORE editing code
+#    -> fails with exit 1, reporting both auth_sla_cap violation and unresolved db_pool_band
+archsig solve --change TimeoutPolicy.retune_timeouts --snapshot v1 \
+  --why-not t1.auth_ms=210,t1.db_ms=40 -H
+
+# 3. Synthesize a joint repair satisfying all three invariants at once (exit 0 + handle)
+archsig solve --change TimeoutPolicy.retune_timeouts --snapshot v1 -H
 ```
 
-For all 11 practical scenarios—including multi-PR merge checks (`archsig compose --merge`), conflict triage (`archsig triage`), TLA+ bridging (`archsig tla`), and layered-architecture modeling (`Ref`/`Owned`/`arrow`/`Set`/`Map`)—see [Practical Use Cases](manual/en/05-use-cases.md) and the bundled asset verification script.
+For all 13 practical scenarios—including 3-branch higher-order semantic PR merge conflicts and integer impossibility proofs (`uc11`), Terraform + Kubernetes + TypeScript hardening with diff-scoped QA compression (`uc12`), TLA+ bridging, and staged migrations—see [Practical Use Cases](manual/en/05-use-cases.md) and `skills/_shared/scripts/verify-assets.sh`.
 
 ## Using the Results
 
@@ -150,27 +180,27 @@ Every command returns a deterministic single-line JSON envelope (`format: "archs
    - `undetermined` (`2`): Required observations are missing or outside the solver's applicability bounds.
    - Other exit codes report input/runtime status: `usage` (`64`), `invalid` (`65`), `unsupported` (`69`), `error` (`70`), and `interrupted` (`124` timeout / `130` SIGINT / `143` SIGTERM).
 2. **Inspect the evidence and source location**:
-   In the example above, `archsig verify --snapshot v1 -H` exits with `1` (`[REFUTED]`) and reports `BillingRules.balanced` violated at `src/billing.ts:1-4`. Detailed audit artifacts are saved to `.archsig/evidence/<handle>.json` and can be inspected with:
+   In the example above, `archsig verify --snapshot v1 -H` exits with `1` (`[REFUTED]`) and pinpoints both `deadline_budget` and `db_pool_band` violations at `src/gateway_timeouts.ts:1-2`. Detailed audit artifacts are saved to `.archsig/evidence/<handle>.json` with tamper verification and can be inspected with:
    ```bash
    archsig show <handle> --evidence
    archsig explain <handle> -H
    ```
-3. **Evaluate repair candidates and re-observe after editing code**:
-   `archsig solve --change BillingRules.adjust_discount --snapshot v1 -H` exits with `0` (`[ESTABLISHED]`), issues a typed result handle (`h_sol_...`), and computes the repair candidate (`dd = -100`, i.e., `discount = 200`) that restores `BillingRules.balanced` while keeping `subtotal` and `total` fixed.
-   - Re-verify a candidate against the Law before editing code:
+3. **Re-verify the joint repair candidate and diff after editing code**:
+   `archsig solve --change TimeoutPolicy.retune_timeouts --snapshot v1 -H` exits with `0` (`[ESTABLISHED]`), issues a typed result handle (`h_sol_...`), and computes a joint repair (e.g., `auth_ms = 200, db_ms = 50`) that satisfies all three invariants while keeping `gateway_ms` and `overhead_ms` fixed.
+   - Re-verify the candidate against all Laws before editing code:
      ```bash
      archsig verify --on <handle>#0 -H
      ```
-   - Apply the chosen fix to `src/billing.ts`, record the updated observation as a new snapshot (`v2`), and confirm the violation is resolved:
+   - Apply the chosen fix to `src/gateway_timeouts.ts`, record an incremental snapshot (`v2 extends v1`), and confirm zero regressions:
      ```bash
-     archsig record --map maps/billing.archmap --snapshot v2 \
-       --origin llm_billing_v2 --mode observed --via llm_candidate --at src/billing.ts:1-4 \
-       --subject inv1:Invoice --set subtotal=1000 --set discount=200 --set total=800
+     archsig record --map maps/topology.archmap --snapshot v2 --extends v1 \
+       --origin sa_timeouts_v2 --mode observed --via static_analysis --at src/gateway_timeouts.ts:1-2 \
+       --subject t1:TimeoutChain --set auth_ms=200 --set db_ms=50
 
      archsig verify --snapshot v2 -H
      archsig diff v1 v2 -H
      ```
-   `archsig diff v1 v2 -H` reports `invariant_fixed` for `BillingRules.balanced`.
+   `archsig diff v1 v2 -H` reports `invariant_fixed` for both `deadline_budget` and `db_pool_band` with zero regressions.
 
 ## Documentation
 
@@ -185,20 +215,20 @@ Every command returns a deterministic single-line JSON envelope (`format: "archs
 - [Chapter 2: Quickstart](manual/en/02-quickstart.md)
 - [Chapter 3: Using the Bundled SKILLs](manual/en/03-bundled-skill.md)
 - [Chapter 4: Inputs, Outputs & How to Read Results](manual/en/04-inputs-and-outputs.md)
-- [Chapter 5: Practical Use Cases (11 Workflows)](manual/en/05-use-cases.md)
+- [Chapter 5: Practical Use Cases (13 Workflows)](manual/en/05-use-cases.md)
 - [Chapter 6: CLI Command Reference (All 16 Commands)](manual/en/06-cli-and-queries.md)
 - [Chapter 7: Troubleshooting, Boundaries & Glossary](manual/en/07-troubleshooting.md)
 
 ### Bundled SKILLs
 
-- [archsig-spec-check](skills/archsig-spec-check/SKILL.md) — Spec / PRD / coding-rule compliance check
-- [archsig-diff-check](skills/archsig-diff-check/SKILL.md) — PR / local diff compliance and impact check (existing workspace required)
+- [archsig-spec-check](skills/archsig-spec-check/SKILL.md) — Spec / PRD / production-hardening compliance check
+- [archsig-diff-check](skills/archsig-diff-check/SKILL.md) — PR / local diff impact, regression, and concurrent-merge check (existing workspace required)
 - [archsig-test-design](skills/archsig-test-design/SKILL.md) — Law-driven QA test specification derivation, coverage diagnostics, and PR/TLC regression planning
-- [archsig-design-explore](skills/archsig-design-explore/SKILL.md) — Repair, design alternative, and staged migration exploration
+- [archsig-design-explore](skills/archsig-design-explore/SKILL.md) — Zero-regression repair, design alternative, future-resilience, and staged migration exploration
 - [archsig-visualize](skills/archsig-visualize/SKILL.md) — Interactive standalone HTML pairing Layer 1 code structure with Layer 2+ architectural geometry
 - [archsig-observe](skills/archsig-observe/SKILL.md) — All-in-one integrated SKILL (all 16 commands, TLA+ bridge, large modeling)
 - [archsig-help](skills/archsig-help/SKILL.md) — Read-only advisor for SKILL selection, DSL/CLI usage, and troubleshooting
-- Shared foundation: `skills/_shared/` (shared references, `verify-assets.sh`, and Unified DSL assets for UC-1..UC-10 and negatives; no Python or `jq` required)
+- Shared foundation: `skills/_shared/` (shared references including `advanced-patterns.md`, `verify-assets.sh`, and Unified DSL assets for UC-1..UC-12 and negatives; no Python or `jq` required)
 
 ## Compatibility
 

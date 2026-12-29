@@ -1,0 +1,30 @@
+schema ProdHardening version 1 {
+  data Region "cloud data residency region" {
+    EuWest "EU West region";
+    UsEast "US East region";
+  }
+
+  data SameSite "cookie SameSite policy" {
+    Strict "Strict SameSite";
+    Lax "Lax SameSite";
+    None "None SameSite";
+  }
+
+  entity StorageInfra "Terraform storage compliance posture" {
+    region: Region "bucket residency region";
+    kms_encrypted: Bool "KMS encryption enabled";
+    retention_days: Z "object retention days";
+  }
+
+  entity K8sDeployment "Kubernetes ingress and body limit posture" {
+    tls_enforced: Bool "TLS ingress enforced";
+    max_body_mb: Z "request body cap in MiB";
+  }
+
+  entity WebSession "application HTTP session and CORS posture" {
+    cookie_secure: Bool "Secure flag on session cookie";
+    cookie_samesite: SameSite "SameSite attribute on session cookie";
+    cors_wildcard: Bool "Access-Control-Allow-Origin is wildcard";
+    cors_credentials: Bool "Access-Control-Allow-Credentials enabled";
+  }
+}
