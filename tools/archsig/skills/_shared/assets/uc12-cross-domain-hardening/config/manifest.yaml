@@ -1,0 +1,2 @@
+service: checkout-eu
+profile: production-hardening

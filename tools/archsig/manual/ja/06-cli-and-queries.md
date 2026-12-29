@@ -73,22 +73,22 @@
 
 ```sh
 # 1 排他トランザクションでの一括記録（stdin の JSONL から投入）
-archsig record --map maps/billing.archmap --snapshot v1 --batch - <<'EOF'
-{"origin":"sa_core","via":"static_analysis","mode":"observed","at":"src/billing.rs:1-4","subject":"inv1:Invoice","set":{"subtotal":"1000","discount":"300","total":"800"}}
+archsig record --map maps/topology.archmap --snapshot v1 --batch - <<'EOF'
+{"origin":"sa_timeouts","via":"static_analysis","mode":"observed","at":"src/gateway_timeouts.ts:1-6","subject":"t1:TimeoutChain","set":{"gateway_ms":"1000","auth_ms":"180","db_ms":"40","overhead_ms":"750"}}
 EOF
 
-# 型全体全称 `forall x: Invoice` を確定するための網羅宣言（--complete）
-archsig record --map maps/billing.archmap --snapshot v1 \
-  --origin sa_core --mode observed --via static_analysis --at src/billing.rs:1-4 \
-  --complete Billing.Invoice
+# 型全体全称 `forall x: TimeoutChain` を確定するための網羅宣言（--complete）
+archsig record --map maps/topology.archmap --snapshot v1 \
+  --origin sa_timeouts --mode observed --via static_analysis --at src/gateway_timeouts.ts:1-6 \
+  --complete ServiceTopology.TimeoutChain
 
 # 1 invariant あたりの違反列挙上限を変更（既定 50 件、または max_enum_points 内の全件）
 archsig verify --snapshot v1 --max-violations 10 -H
 archsig verify --snapshot v1 --all-violations -H
 
 # 特定の修正案がなぜ却下されるかを完全パッチ照会で一括診断（未指定欄は baseline 固定、=missing 可）
-archsig solve --change BillingRules.adjust_discount --snapshot v1 \
-  --why-not inv1.discount=100 -H
+archsig solve --change TimeoutPolicy.retune_timeouts --snapshot v1 \
+  --why-not t1.auth_ms=210,t1.db_ms=40 -H
 
 # 保存済みハンドルの判定根拠をオフライン照会（-H で 4 セクション・ir_sync 状態を表示）
 archsig explain h_sol_XXXXXX -H

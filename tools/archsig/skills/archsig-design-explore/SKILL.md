@@ -18,6 +18,7 @@ Follow the 3-step binary resolution (`$ARCHSIG_BIN` -> `"$skill/../../bin/archsi
 ## 2. Shared References to Load as Needed
 
 - [Core Rules](../_shared/references/core-rules.md): Layer separation, 5 non-confusion rules, 4 HumanGates
+- [Advanced Modeling Patterns](../_shared/references/advanced-patterns.md): Coupled non-regression repair, 3+ branch higher-order PR merging, impossibility proofs, and pre-implementation design selection
 - [Goal Routing and SHIGURE Operation](../_shared/references/shigure-routing.md): Choosing the right `solve` / `compose` flags for each design question
 - [Unified Inputs and DSL](../_shared/references/inputs-and-dsl.md): Authoring `change` (`fix`, `allow ... [cost C]`, `goal`, `invertible`), `expose`, `correspondence`, `migration`
 - [CLI Workflow](../_shared/references/cli-workflow.md): Handle chaining (`h#0`), exit codes, `UndeterminedCode` recovery, `--limit KEY=N`
@@ -29,7 +30,7 @@ Follow the 3-step binary resolution (`$ARCHSIG_BIN` -> `"$skill/../../bin/archsi
 Keep preserved constraints and permitted edits cleanly separated:
 
 - **Preserved rules**: `invariant required` (never weaken or remove without human approval at `review_constraints_or_scope`).
-- **Permitted changes (`change`)**: Explicitly `fix` immutable slots/interfaces and list only modifiable slots in `allow` (optionally with `cost C`, `goal`, or `invertible`). Never put a `fix`ed field in `allow`.
+- **Permitted changes (`change`)**: Explicitly `fix` immutable slots/interfaces and list only modifiable slots in `allow` (optionally with `cost C`, `goal`, or `invertible`). Never put a `fix`ed field in `allow`. Always prime post-change targets (`x.f'`) inside `goal` / `invertible` (unprimed `x.f` constrains pre-change state and triggers `goal_references_pre_state_of_allowed_slot`).
 - **Boundaries & migrations (when applicable)**: Declare `expose` for public API boundaries, `correspondence` for cross-module links, and `migration` (`phase`, `step`, `bridge`, `max_steps`) for staged rollouts.
 
 Validate before computing:
@@ -43,9 +44,12 @@ Validate before computing:
 
 Pick the command chain matching the user's design question (never select internal solver backends manually):
 
-- **Minimal repair / feasible design candidates**:
+- **Pre-edit regression guard on intuitive local fixes (`--why-not`) & minimal zero-regression repair**:
   ```sh
-  "$cli" solve --workspace "$ws/archsig.workspace" --change <Law.chg> --snapshot <snap> [--law-module <Mod>]
+  # Test an intuitive local fix BEFORE editing code to catch coupled-invariant regressions:
+  "$cli" solve --workspace "$ws/archsig.workspace" --change <Law.chg> --snapshot <snap> --why-not s.slot=val,... -H
+  # Synthesize zero-regression candidates (if multiple subjects violate simultaneously, follow emitted `--bind` next_actions):
+  "$cli" solve --workspace "$ws/archsig.workspace" --change <Law.chg> --snapshot <snap> [--law-module <Mod>] [--bind p=@<snap>/<subj>]
   ```
 - **Reuse prior Ariadne/movable-image certificates (`--from`, with optional scope tightening or new requirement direction)**:
   ```sh
@@ -64,13 +68,13 @@ Pick the command chain matching the user's design question (never select interna
   "$cli" solve --workspace "$ws/archsig.workspace" --change <Law.chg> --snapshot <snap> \
     --future-req <Law.future_invariant> [--future-req <RoadmapMod.req2>] [--req-dir k=v] [--compare-law <AltLaw>] [--rational-relax]
   ```
-- **Diagnose infeasibility or why a specific proposal fails**:
+- **Prove infeasibility (SNF integer obstructions, Farkas IIS, Hensel local obstructions)**:
   ```sh
-  "$cli" solve --workspace "$ws/archsig.workspace" --change <Law.chg> --snapshot <snap> --diagnose
-  "$cli" solve --workspace "$ws/archsig.workspace" --change <Law.chg> --snapshot <snap> --why-not s.slot=val -H
+  "$cli" solve --workspace "$ws/archsig.workspace" --change <Law.chg> --snapshot <snap> --diagnose [--rational-relax]
   ```
-- **Boundary-preserving internal replacement / visibility / staged migration / abstraction comparison**:
+- **Higher-order PR merging / boundary-preserving internal replacement / visibility / staged migration / abstraction comparison**:
   ```sh
+  "$cli" compose --workspace "$ws/archsig.workspace" --merge <h1#0> <h2#0> [<h3#0> ...] [--law-module <Mod>]
   "$cli" compose --workspace "$ws/archsig.workspace" --internal-replace --expose <Law.pub> --before-law <ModA> --after-law <ModB> --snapshot <snap>
   "$cli" compose --workspace "$ws/archsig.workspace" --visibility --expose <Law.pub> --change <Law.chg> --snapshot <snap>
   "$cli" compose --workspace "$ws/archsig.workspace" --migrate <Law.mig> [--correspondence <Law.c>] --max-steps N --snapshot <snap>

@@ -21,6 +21,7 @@ Load only the documents relevant to the user's question:
 
 ### Shared References (Always Present)
 - [Core Rules](../_shared/references/core-rules.md): Binary resolution, layer boundaries, 5 non-confusion rules, 4-stage freshness guardrail, known boundaries, and 4 HumanGates
+- [Advanced Modeling Patterns](../_shared/references/advanced-patterns.md): Growing from everyday basics into six high-leverage architectural patterns (coupled repairs, 3+ branch PR merges, IaC + app hardening, future resilience, impossibility proofs, black-box trace restoration) and production scaling best practices
 - [Goal Routing and SHIGURE Operation](../_shared/references/shigure-routing.md): Natural-language goal -> DSL constructs & command chain table
 - [Unified Inputs and DSL](../_shared/references/inputs-and-dsl.md): `.atoms`, `.law` (7 primitives), `.archmap`, `archsig.workspace`, types (`Ref`, `Owned`, `arrow`, `Set`, `Map`, `forall`, `match`), contextual keywords
 - [CLI Workflow](../_shared/references/cli-workflow.md): All 16 CLI commands, flags, `archsig.response/1`, 10 exit codes, 26 `UndeterminedCode`s and 4-category recovery playbook
@@ -30,9 +31,9 @@ Load only the documents relevant to the user's question:
 - [Common Loop and Model Assembly](../_shared/references/common-loop.md): Post-`init` bootstrap, batch vs incremental capture, `compose`
 
 ### Sibling SKILLs (For Routing Recommendations)
-- [archsig-spec-check](../archsig-spec-check/SKILL.md): Audit code against specs, PRDs, architecture conventions, or coding rules
-- [archsig-diff-check](../archsig-diff-check/SKILL.md): Check PR or local diffs against an **already initialized** workspace
-- [archsig-design-explore](../archsig-design-explore/SKILL.md): Explore repair candidates, Pareto scopes, future-requirement resilience, internal replacements, and staged migrations
+- [archsig-spec-check](../archsig-spec-check/SKILL.md): Audit code against specs, PRDs, production hardening profiles, or architecture conventions
+- [archsig-diff-check](../archsig-diff-check/SKILL.md): Check PR or local diffs (and concurrent merges) against an **already initialized** workspace
+- [archsig-design-explore](../archsig-design-explore/SKILL.md): Explore zero-regression repairs, Pareto scopes, future-requirement resilience, internal replacements, and staged migrations
 - [archsig-test-design](../archsig-test-design/SKILL.md): Derive Law-driven QA test specifications (`plan-obs --test-cases`, `--coverage`, `--from-diff`, `--from-tla`), translate loosely to repo tests or QA tables, and narrow failures to minimal repairs
 - [archsig-visualize](../archsig-visualize/SKILL.md): Scout a workspace and source code, interview the user, and generate a standalone interactive HTML pairing Layer 1 code structure with Layer 2+ architectural geometry
 - [archsig-observe](../archsig-observe/SKILL.md): All-in-one integrated SKILL for cross-cutting tasks, large initial modeling, TLA+, multi-service assembly, and trace realization
@@ -44,10 +45,10 @@ When installed inside an ArchSig release bundle or repository, check whether `"$
 
 | User Need | Recommended SKILL | Key Notes |
 | --- | --- | --- |
-| "Check if our repo follows this spec / PRD / coding guideline" | **`$archsig-spec-check`** | Builds or reuses `.atoms`/`.law`, runs `verify`, `plan-obs`, `triage` |
-| "Check if my PR / local diff breaks existing rules" | **`$archsig-diff-check`** | Requires existing workspace + initial laws (if none, start with `$archsig-spec-check` first) |
+| "Check if our repo/IaC/services follow this spec, PRD, or production hardening profile" | **`$archsig-spec-check`** | Builds or reuses `.atoms`/`.law`, runs `verify`, `plan-obs`, `triage` |
+| "Check if my PR / local diff breaks existing rules, or if 3+ PRs merge cleanly" | **`$archsig-diff-check`** | Requires existing workspace + initial laws (if none, start with `$archsig-spec-check` first) |
 | "Design QA tests / find test blind spots / generate PR or TLC regression scenarios" | **`$archsig-test-design`** | Runs `plan-obs --test-cases`, `--coverage`, `--from-diff`, `--from-tla`, and `--observe` + `--goal repair` |
-| "Find the smallest fix / compare design options / plan a migration" | **`$archsig-design-explore`** | Runs `solve` (`--optimize`, `--future-req`, `--diagnose`, `--why-not`) and `compose` |
+| "Block naive fixes / find zero-regression repairs / prove impossibility / compare future resilience / plan a migration" | **`$archsig-design-explore`** | Runs `solve` (`--why-not`, `--optimize`, `--future-req`, `--diagnose`, `--rational-relax`) and `compose` |
 | "Visualize how the code implements our Laws / reduce cognitive debt with an HTML diagram" | **`$archsig-visualize`** | Read-only scout + 2-3 user questions -> standalone HTML pairing Layer 1 code structure with Layer 2+ deformed geometry |
 | "Model from scratch across services / run TLA+ bridge / restore FSM from traces / combine multiple tasks" | **`$archsig-observe`** | Integrated all-in-one SKILL covering all 16 commands |
 | "Can ArchSig do X? / Explain this error or DSL syntax" | **`$archsig-help`** | Stay here; answer read-only |
@@ -56,7 +57,7 @@ When installed inside an ArchSig release bundle or repository, check whether `"$
 
 When answering a user's question, structure the response cleanly:
 
-1. **Feasibility & Scope**: State clearly whether ArchSig 0.6.1 decides this directly, handles it via TLA+ bridge (`tla export`/`ingest`), or returns `undetermined` (naming the exact boundary/code when applicable).
+1. **Feasibility, Leverage & Scope**: State clearly whether ArchSig 0.6.1 decides the task directly, bridges it to TLA+ (`tla export`/`ingest`), or returns `undetermined` (naming the exact boundary/code). Everyday basics—spec compliance, layered dependencies, PR diffs, Law-driven QA, and visualization—are great starting points on a unified model. When a user only asks about isolated single-file arithmetic or raw syntax checks, note that existing linters/tests can supply mechanical facts via `static_analysis` and show how to connect them to higher-leverage architectural workflows in [Advanced Modeling Patterns](../_shared/references/advanced-patterns.md).
 2. **Recommended SKILL**: Name the single best SKILL from the matrix above and explain why (noting any prerequisite, such as existing laws for `$archsig-diff-check`).
 3. **Suggested DSL & Command Flow**: List the specific Law primitives (e.g., `invariant required`, `change`, `expose`, `migration`) and CLI commands (`verify`, `solve`, `diff`, `triage`, `plan-obs`, `compose`, `tla`) to use.
 4. **Ready-to-Use Prompt**: Provide a short copy-pasteable prompt invoking the recommended SKILL so the user can start immediately.

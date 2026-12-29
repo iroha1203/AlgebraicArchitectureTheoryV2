@@ -1,0 +1,5 @@
+# Cross-service timeout and connection-pool SLA policy
+auth_sla_max_ms: 200
+db_timeout_min_ms: 50
+db_timeout_max_ms: 60
+global_pool_cap: 100

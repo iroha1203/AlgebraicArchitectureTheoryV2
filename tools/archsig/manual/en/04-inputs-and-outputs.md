@@ -12,9 +12,10 @@
 | `*.archmap` | `origin`, `snapshot` (`subject`/`update`/`remove`/`complete`/`candidate`), `interpretation`, `trace` | AI (`record`) / Human |
 | `archsig.lock` | Schema canonical digests, file SHA-256, 0-based `byte_span start..end`, `excerpt_digest` | **CLI-managed only** |
 
-- **No JSON input & no manual digests**: JSON syntax inputs are rejected with exit `65`. 1-based source provenance anchors `@ "rel/path:L1-L2"` may be placed on `origin` declarations or directly on individual facts (`subject` / `update` / field assignments / `candidate` / `branch` / `trace`), while `archsig lock` and `archsig record` maintain `archsig.lock` without silently overwriting drifted anchors.
+- **No JSON input & no manual digests**: JSON syntax inputs are rejected with exit `65`. 1-based source provenance anchors `@ "rel/path:L1-L2"` may be placed on `origin` declarations or directly on individual facts (`subject` / `update` / field assignments / `candidate` / `branch` / `trace`). Re-observing an anchor with explicit `--at` via `archsig record` atomically syncs that anchor in `archsig.lock` without masking unrelated drifted anchors.
 - **Exact numeric domains**: Arbitrary-precision integers `Z`, exact rationals `Q` (`3/2`; integer literals adapt in `Q` context), and prime finite fields `Fp(p)` (`2 mod 7`). Floating-point literals (`1.5`), `-0`, `1/0`, and composite `mod` are rejected with exit `65`.
 - **Conclusion-injection guard**: Identifiers such as `is_violation`, `has_mismatch`, `verdict`, `obstruction`, or `residual_ideal` in `.atoms`/`.archmap` (while domain identifiers like `is_valid` are permitted), or updating a `fix`ed field inside `allow`, trigger `conclusion_injection` (exit `65`).
+- **Same-snapshot duplication & provenance guard**: Duplicate field assignments within the same `subject`/`update` block (`duplicate_field_assignment`) and conflicting same-snapshot `llm_candidate` overwrites on `static_analysis` or `human_adopted` slots (`cross_origin_overwrite_blocked`) are rejected automatically with exit `65`. Record conflicting claims with `--candidate` and arbitrate them with `archsig triage`.
 
 ### Unified DSL Quick Reference
 
@@ -37,7 +38,7 @@
 | --- | --- | --- |
 | `fresh` | All locked schemas and excerpts match source files byte-for-byte | No action needed |
 | `line_shifted` | Exact excerpt moved uniquely to another line range in the same file | Run `archsig lock --relocate` |
-| `stale_content` | Source text at the anchored lines changed | Inspect lines -> record `v2 extends v1` if semantics changed, or `archsig lock --rehash --anchor "path:L1-L2"` only if unchanged |
+| `stale_content` | Source text at the anchored lines changed | Inspect lines -> record `v2 extends v1` with explicit `--at` if semantics changed (auto-syncs that anchor in `archsig.lock`), or `archsig lock --rehash --anchor "path:L1-L2"` only if unchanged |
 | `missing_file` | Anchored source file no longer exists | Re-observe moved/deleted files into a new snapshot |
 
 ## 2. Unified Response Envelope (`archsig.response/1`)

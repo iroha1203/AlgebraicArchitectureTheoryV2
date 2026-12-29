@@ -1,0 +1,6 @@
+workspace CoupledBorromeanDemo {
+  root ".";
+  schemas ["schemas/service_topology.atoms"];
+  laws ["laws/service_topology.law"];
+  maps ["maps/service_topology.archmap"];
+}

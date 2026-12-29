@@ -8,8 +8,8 @@
 
 ## 主な機能
 
-1. **守りたい性質の検査と Law 駆動 QA テスト設計（要件・業務仕様・設計規約・コーディング規約）** — `archsig verify` / `archsig plan-obs`
-   - 割引上限や請求金額・残高の不変条件、状態遷移の前提条件といった業務仕様、公開 API の互換性境界、複数サービス間のデータ整合性、設計規約・コーディング規約まで、コードの観測事実（**Atom**）に対して Law が成立するかを検査します。
+1. **守りたい性質の検査と Law 駆動 QA テスト設計（アーキテクチャ規約・本番硬化基準・業務仕様）** — `archsig verify` / `archsig plan-obs`
+   - サービス横断のタイムアウト連鎖・コネクションプール予算・認可/セキュリティ境界・状態遷移の前提条件・公開 API の互換性境界・IaC とアプリ設定の整合性まで、コードの観測事実（**Atom**）に対して Law が成立するかを検査します。
    - 違反時は実コードの 1-based 行範囲と根拠を示します。未観測の項目があれば推測で埋めず、`undetermined`（判定不能）と次に確認すべき最小箇所を提示します。さらに統一 Law から Evaluator 検算済みのテスト仕様（`plan-obs --test-cases`）と仕様識別カバレッジ診断（`plan-obs --coverage`）を導出できます。
 2. **複数 PR・並行変更の整合性判定とモデル統合** — `archsig compose`
    - 並行して進む複数の PR や担当者・AI エージェントの変更案が、守りたい性質を壊さずに合流できるかを判定します（`--merge`）。
@@ -32,9 +32,23 @@
 
 | アプローチ | 主な得意領域 | ArchSig との違い |
 | --- | --- | --- |
-| **Linter / 静的解析ツール** | 特定言語の構文・型・静的構造の検査 | 言語非依存の Law DSL と LLM 読解で業務仕様・複数 PR 合流・修正案探索まで扱い、静的解析結果も入力として取り込める。 |
-| **LLM 単体のコードレビュー** | 柔軟なコード読解と文脈理解 | 読解は LLM に任せ、整合性判定・修正案求解・合流計算を SHIGURE エンジンへ分業し、再現性と監査証跡を担保する。 |
-| **コードと独立した形式モデル** | 抽象仕様の厳密検証 | ソースコードを SSOT として `archsig.lock` で鮮度管理し、再観測でずれを抑える。必要に応じて TLA+ とも双方向連携する。 |
+| **Linter / 静的解析ツール** | 特定言語の構文・型・単純な単一ファイル構造検査 | 単一ファイルで済む検査は既存 Linter に任せ、その結果を `static_analysis` として取り込んだうえで、言語横断・結合制約・複数 PR 合流・修復案探索を計算する。 |
+| **LLM 単体のコードレビュー** | 柔軟なコード読解と文脈理解 | 読解は LLM に任せ、整合性判定・無回帰修復・高次合流計算を SHIGURE エンジンへ分業し、ミリ秒の決定論 CI・暗号学的監査証跡・観測ゆらぎの収束を担保する。 |
+| **コードと独立した形式モデル** | 抽象仕様の厳密検証 | ソースコードを SSOT として `archsig.lock` で鮮度管理し、行ずれ自動追従と再観測でずれを抑える。必要に応じて TLA+ とも双方向連携する。 |
+
+### 開発ライフサイクル全体のカバー範囲（基本から高度応用まで）
+
+ArchSig の強みは、**日々の開発の基本（仕様チェック・設計規約・PR 差分・QA テスト設計・可視化）**から、**Linter・`git merge`・LLM 単体レビューでは届かない高度なアーキテクチャ計算**までを、**たった 1 つの統一モデル（`.atoms` / `.law` / `.archmap`）**で貫通できる点にあります。小さく始めて、同じモデルをそのまま高度な検証・修復・合流へ広げられます。
+
+| 開発フェーズ | 日常の基本（まずはここから） | 高度な応用（統一モデルの真価） |
+| --- | --- | --- |
+| **1. 設計・仕様策定** | PRD・設計規約・API 境界の言語化と適合チェック（`verify`）、欠測箇所の最小確認計画（`plan-obs --from`） | 実装前の将来要求耐性比較（`solve --future-req --compare-law`）、公開 API 境界の十分性診断（`compose --visibility`） |
+| **2. 実装・リファクタ** | レイヤー依存・上限・状態前提の検査、単純な違反修正案探索（`solve`）、変更前後の差分確認（`diff v1 v2`） | 結合制約のナイーブ修正を編集前に阻止（`--why-not`）→ 無回帰最小パッチ合成（`--optimize`）、公開インターフェース固定の内部置換（`--internal-replace`）、整数性/局所障害の不可能証明（`--diagnose`） |
+| **3. PR レビュー・並行開発** | 変更ファイルからの影響抽出（`diff --impact`）、行ずれ自動追従（`lock --relocate`）、増分再検証（`verify --from-diff`）、静的解析 × LLM 読解の競合整理（`triage`） | テキスト無競合・2 本比較通過なのに 3 本以上で破綻する高次（Borromean）意味コンフリクト検出（`compose --merge --law-module`）、チーム別モデル統合（`--assemble`） |
+| **4. QA・品質保証** | 統一 Law からの境界値・同値分割・ガードテスト仕様生成（`plan-obs --test-cases`）、PR 差分に絞った回帰テスト圧縮（`--from-diff`） | 仕様識別カバレッジの盲点特定（`--coverage`）、任意長操作列の厳密安全性証明（`verify --all-words`）、TLA+/TLC 実機双方向往復と反例の自動回帰テスト化（`tla export`/`ingest` → `--from-tla`） |
+| **5. 移行・越境運用・理解** | コード構造（Layer 1）＋ Law 幾何（Layer 2+）の HTML 可視化（`$archsig-visualize`）、多言語・IaC（Terraform/K8s）× アプリの本番硬化監査（`uc12`） | 危険な 1 ステップ直接切替を排除するゼロダウンタイム段階移行（`compose --migrate`）、入出力トレースからのブラックボックス最小モデル復元（`plan-obs --from-trace`）と適応的最小質問木（`--interpretation --adaptive`） |
+
+> 既存 Linter や型チェッカで機械抽出できる単一ファイルの構文・型・依存事実は `static_analysis` として取り込み、ArchSig の Law はアーキテクチャ境界・結合制約・状態遷移・越境整合性へ集中させると最大の効果を発揮します（同梱アセット `UC-1`〜`UC-12` で基本から高度応用までそのまま再現できます）。
 
 ## どう試すか
 
@@ -55,90 +69,106 @@ archsig version
 実際のコードベースへ適用する場合は、同梱 SKILL 群（`skills/_shared/` と各 SKILL フォルダを同じ親ディレクトリへ配置）を AI エージェントに読み込ませ、目的に合う SKILL を選ぶのが最短です。
 
 - **何から始めるか相談したい（読み取り専用）**: [archsig-help](skills/archsig-help/SKILL.md)（最適な SKILL・DSL・コマンド列を提案）
-- **仕様書・PRD・規約・コーディングルールへの適合チェック**: [archsig-spec-check](skills/archsig-spec-check/SKILL.md)
-- **PR / ローカル差分の適合・影響チェック（既存ワークスペース前提）**: [archsig-diff-check](skills/archsig-diff-check/SKILL.md)
+- **仕様書・PRD・規約・本番硬化プロファイルへの適合チェック**: [archsig-spec-check](skills/archsig-spec-check/SKILL.md)
+- **PR / ローカル差分の適合・影響・並行合流チェック（既存ワークスペース前提）**: [archsig-diff-check](skills/archsig-diff-check/SKILL.md)
 - **Law 駆動 QA テスト設計・テスト漏れ診断・PR/TLC リグレッション計画**: [archsig-test-design](skills/archsig-test-design/SKILL.md)
-- **修復案・設計案・将来要求耐性・段階移行の探索**: [archsig-design-explore](skills/archsig-design-explore/SKILL.md)
+- **無回帰修復・パレート最適化・将来要求耐性・段階移行の探索**: [archsig-design-explore](skills/archsig-design-explore/SKILL.md)
 - **コード構造（Layer 1）と幾何（Layer 2+）をセットで HTML 可視化**: [archsig-visualize](skills/archsig-visualize/SKILL.md)
 - **統合 SKILL（複合タスク・大規模構築・TLA+ 連携・全 16 コマンド）**: [archsig-observe](skills/archsig-observe/SKILL.md)
 
-手順は [日本語マニュアル 第 3 章（同梱 SKILL ガイド）](manual/ja/03-bundled-skill.md) を参照してください。
+手順と基本〜高度の依頼テンプレート 5 例は [日本語マニュアル 第 3 章（同梱 SKILL ガイド）](manual/ja/03-bundled-skill.md) を参照してください。
 
-### CLI の最初の一歩（業務仕様の検証と修正案探索）
+### CLI の最初の一歩（分散タイムアウト連鎖の検証・ナイーブ修正阻止・無回帰修復）
 
-**請求金額の業務不変条件（`subtotal - discount == total` かつ `total >= 0`）**を例に、TypeScript コードの観測から違反検出・修正案の求解・変更後の再検証までを一時ディレクトリで試します。
+API ゲートウェイ・認証サービス・DB クエリにまたがる **3 つの結合タイムアウト制約**（`gateway_ms - auth_ms - db_ms == overhead_ms`、`auth_ms <= 200`、`50 <= db_ms <= 60`）を例に、**基本の `verify` / `diff` から、ナイーブな局所修正の事前阻止（`--why-not`）と全制約同時成立の無回帰修復（`solve`）まで**を一時ディレクトリで試します。
 
 ```bash
-mkdir -p /tmp/archsig-billing-demo/src
-cd /tmp/archsig-billing-demo
+mkdir -p /tmp/archsig-timeout-demo/src
+cd /tmp/archsig-timeout-demo
 
-cat <<'EOF' > src/billing.ts
-// 業務仕様: subtotal - discount == total かつ total >= 0
-export function buildInvoice() {
-  return { subtotal: 1000, discount: 300, total: 800 };
-}
+cat <<'EOF' > src/gateway_timeouts.ts
+// 3 つの結合制約: gateway_ms - auth_ms - db_ms == overhead_ms, auth_ms <= 200, 50 <= db_ms <= 60
+export const TIMEOUTS = { gatewayMs: 1000, authMs: 180, dbMs: 40, overheadMs: 750 };
 EOF
 
 # ワークスペース初期化
-archsig init --name BillingDemo --root .
+archsig init --name TimeoutDemo --root .
 ```
 
-スキーマ（`schemas/billing.atoms`）・Law（`laws/billing.law`）・空の観測データ（`maps/billing.archmap`）を作成し、`archsig.workspace` へ登録します。
+スキーマ（`schemas/topology.atoms`）・Law（`laws/topology.law`）・空の観測データ（`maps/topology.archmap`）を作成し、`archsig.workspace` へ登録します。
 
 ```bash
-cat <<'EOF' > schemas/billing.atoms
-schema Billing version 1 {
-  entity Invoice "invoice" {
-    subtotal: Q "gross amount";
-    discount: Q "discount";
-    total: Q "net total";
+cat <<'EOF' > schemas/topology.atoms
+schema ServiceTopology version 1 {
+  entity TimeoutChain "cross-service request timeout budget" {
+    gateway_ms: Q "API gateway end-to-end deadline in ms";
+    auth_ms: Q "auth service call timeout in ms";
+    db_ms: Q "database query timeout in ms";
+    overhead_ms: Q "gateway serialization and network overhead in ms";
   }
 }
 EOF
 
-cat <<'EOF' > laws/billing.law
-law BillingRules using Billing {
-  invariant required balanced(i: Invoice) {
-    i.subtotal - i.discount == i.total and i.total >= 0
+cat <<'EOF' > laws/topology.law
+law TimeoutPolicy using ServiceTopology {
+  invariant required deadline_budget(t: TimeoutChain) {
+    t.gateway_ms - t.auth_ms - t.db_ms == t.overhead_ms
   }
 
-  change adjust_discount(i: Invoice, dd: Q) {
-    fix i.subtotal;
-    fix i.total;
-    allow i.discount = i.discount + dd;
+  invariant required auth_sla_cap(t: TimeoutChain) {
+    t.auth_ms <= 200
+  }
+
+  invariant required db_pool_band(t: TimeoutChain) {
+    t.db_ms >= 50 and t.db_ms <= 60
+  }
+
+  change retune_timeouts(t: TimeoutChain, da: Q, dd: Q) {
+    fix t.gateway_ms;
+    fix t.overhead_ms;
+    allow t.auth_ms = t.auth_ms + da cost 1;
+    allow t.db_ms = t.db_ms + dd cost 2;
   }
 }
 EOF
 
-cat <<'EOF' > maps/billing.archmap
-archmap BillingObs using Billing {
+cat <<'EOF' > maps/topology.archmap
+archmap TopologyObs using ServiceTopology {
 }
 EOF
 
 cat <<'EOF' > archsig.workspace
-workspace BillingDemo {
+workspace TimeoutDemo {
   root ".";
-  schemas ["schemas/billing.atoms"];
-  laws ["laws/billing.law"];
-  maps ["maps/billing.archmap"];
+  schemas ["schemas/topology.atoms"];
+  laws ["laws/topology.law"];
+  maps ["maps/topology.archmap"];
 }
 EOF
 ```
 
-書式を確認し、`src/billing.ts:1-4` から読み取った事実を記録（`archsig.lock` を自動更新）したうえで、仕様検証と修正案の探索を実行します。
+書式を確認し、観測を記録（`archsig.lock` を自動更新）したうえで、① 複合違反の検出、② ナイーブ修正の編集前阻止（`--why-not`）、③ 全制約同時成立の無回帰修復（`solve`）を実行します。
 
 ```bash
 archsig fmt --check
 
-archsig record --map maps/billing.archmap --snapshot v1 \
-  --origin llm_billing --mode observed --via llm_candidate --at src/billing.ts:1-4 \
-  --subject inv1:Invoice --set subtotal=1000 --set discount=300 --set total=800
+archsig record --map maps/topology.archmap --snapshot v1 \
+  --origin sa_timeouts --mode observed --via static_analysis --at src/gateway_timeouts.ts:1-2 \
+  --subject t1:TimeoutChain --set gateway_ms=1000 --set auth_ms=180 --set db_ms=40 --set overhead_ms=750
 
+# 1. 複合違反を検出（deadline_budget と db_pool_band の 2 件が同時に違反）
 archsig verify --snapshot v1 -H
-archsig solve --change BillingRules.adjust_discount --snapshot v1 -H
+
+# 2. ナイーブな局所修正（auth_ms だけ 210ms に伸ばして予算を合わせる案）を編集前に検証
+#    -> auth_sla_cap 違反と db_pool_band 未解消を短絡せず全件報告して阻止（exit 1）
+archsig solve --change TimeoutPolicy.retune_timeouts --snapshot v1 \
+  --why-not t1.auth_ms=210,t1.db_ms=40 -H
+
+# 3. 3 つの不変条件を同時に満たす無回帰修復解を合成（exit 0 + ハンドル発行）
+archsig solve --change TimeoutPolicy.retune_timeouts --snapshot v1 -H
 ```
 
-複数 PR の整合性判定（`archsig compose --merge`）、競合トリアージ（`archsig triage`）、TLA+ 連携（`archsig tla`）、レイヤードアーキテクチャの構造モデル（`Ref`・`Owned`・`arrow`・`Set`・`Map`）を含む全 11 シナリオは [実践利用ケース集](manual/ja/05-use-cases.md) と同梱のアセット検証スクリプトで試せます。
+3 枝の高次意味 PR 合流・整数性ギャップの数学的不可能証明（`uc11`）、Terraform × Kubernetes × TypeScript 越境硬化監査・差分 QA 圧縮・異なる取得手段による上書き防止（`uc12`）、TLA+ 双方向連携、段階移行を含む全 13 シナリオは [実践利用ケース集](manual/ja/05-use-cases.md) と `skills/_shared/scripts/verify-assets.sh` でそのまま手元再現できます。
 
 ## 結果をどう使うか
 
@@ -150,27 +180,27 @@ archsig solve --change BillingRules.adjust_discount --snapshot v1 -H
    - `undetermined`（`2`）: 必要な観測が不足している、または計算の適用範囲外である。
    - その他の終了コード: `usage`（`64`）、`invalid`（`65`）、`unsupported`（`69`）、`error`（`70`）、`interrupted`（`124` タイムアウト / `130` SIGINT / `143` SIGTERM）。
 2. **根拠とソース位置を確認する**:
-   上の例では `archsig verify --snapshot v1 -H` が終了コード `1`（`[REFUTED]`）を返し、`BillingRules.balanced` の違反と 1-based の実ファイル行範囲（`src/billing.ts:1-4`）を示します。詳細な監査証跡は `.archsig/evidence/<handle>.json` へ保存され、次で確認できます。
+   上の例では `archsig verify --snapshot v1 -H` が終了コード `1`（`[REFUTED]`）を返し、`deadline_budget` と `db_pool_band` の 2 件の違反と 1-based の実ファイル行範囲（`src/gateway_timeouts.ts:1-2`）を示します。詳細な監査証跡は `.archsig/evidence/<handle>.json` へ保存され、改ざん検知付きで次から照会できます。
    ```bash
    archsig show <handle> --evidence
    archsig explain <handle> -H
    ```
-3. **修正候補を検討し、コード変更後に再観測する**:
-   `archsig solve --change BillingRules.adjust_discount --snapshot v1 -H` は終了コード `0`（`[ESTABLISHED]`）とともに型付きハンドル（`h_sol_...`）を発行し、`subtotal` と `total` を固定したまま `BillingRules.balanced` を満たす修正候補（`dd = -100`、すなわち `discount = 200`）を返します。
-   - 実コードを編集する前に、候補上で Law を再検証する:
+3. **無回帰の修正候補を検算し、コード変更後に差分検証する**:
+   `archsig solve --change TimeoutPolicy.retune_timeouts --snapshot v1 -H` は終了コード `0`（`[ESTABLISHED]`）とともに型付きハンドル（`h_sol_...`）を発行し、`gateway_ms` と `overhead_ms` を固定したまま 3 つの不変条件を同時に満たす修正候補（例: `auth_ms = 200, db_ms = 50`）を返します。
+   - 実コードを編集する前に、候補上で全 Law を再検証する:
      ```bash
      archsig verify --on <handle>#0 -H
      ```
-   - 選んだ修正を `src/billing.ts` へ反映し、新しいスナップショット（`v2`）として再観測したうえで解消を確認する:
+   - 選んだ修正を `src/gateway_timeouts.ts` へ反映し、差分スナップショット（`v2 extends v1`）を記録して解消と無回帰を確認する:
      ```bash
-     archsig record --map maps/billing.archmap --snapshot v2 \
-       --origin llm_billing_v2 --mode observed --via llm_candidate --at src/billing.ts:1-4 \
-       --subject inv1:Invoice --set subtotal=1000 --set discount=200 --set total=800
+     archsig record --map maps/topology.archmap --snapshot v2 --extends v1 \
+       --origin sa_timeouts_v2 --mode observed --via static_analysis --at src/gateway_timeouts.ts:1-2 \
+       --subject t1:TimeoutChain --set auth_ms=200 --set db_ms=50
 
      archsig verify --snapshot v2 -H
      archsig diff v1 v2 -H
      ```
-   `archsig diff v1 v2 -H` で `BillingRules.balanced` が `invariant_fixed`（解消済み）になったことを確認できます。
+   `archsig diff v1 v2 -H` で `deadline_budget` と `db_pool_band` の双方が `invariant_fixed`（解消済み）になり、退行が 0 件であることを確認できます。
 
 ## 詳しく読む
 
@@ -185,20 +215,20 @@ archsig solve --change BillingRules.adjust_discount --snapshot v1 -H
 - [第 2 章: クイックスタート](manual/ja/02-quickstart.md)
 - [第 3 章: 同梱 SKILL ガイド（専門 5 本＋統合＋ヘルプ）](manual/ja/03-bundled-skill.md)
 - [第 4 章: 入出力の仕組みと読み方](manual/ja/04-inputs-and-outputs.md)
-- [第 5 章: 実践利用ケース集（全 11 シナリオ）](manual/ja/05-use-cases.md)
+- [第 5 章: 実践利用ケース集（全 13 シナリオ）](manual/ja/05-use-cases.md)
 - [第 6 章: CLI コマンドリファレンス（全 16 コマンド）](manual/ja/06-cli-and-queries.md)
 - [第 7 章: トラブルシューティング・制約・用語集](manual/ja/07-troubleshooting.md)
 
 ### 同梱 SKILL 群
 
-- [archsig-spec-check](skills/archsig-spec-check/SKILL.md) — 仕様書・PRD・設計規約・コーディングルールの適合チェック
-- [archsig-diff-check](skills/archsig-diff-check/SKILL.md) — PR / ローカル差分の適合・影響チェック（既存ワークスペース前提）
+- [archsig-spec-check](skills/archsig-spec-check/SKILL.md) — 仕様書・PRD・設計規約・本番硬化プロファイルの適合チェック
+- [archsig-diff-check](skills/archsig-diff-check/SKILL.md) — PR / ローカル差分の適合・影響・並行合流チェック（既存ワークスペース前提）
 - [archsig-test-design](skills/archsig-test-design/SKILL.md) — Law 駆動 QA テスト設計・テスト漏れ診断・PR/TLC リグレッション計画
-- [archsig-design-explore](skills/archsig-design-explore/SKILL.md) — 修復案・設計案・将来要求耐性・段階移行の探索
+- [archsig-design-explore](skills/archsig-design-explore/SKILL.md) — 無回帰修復・設計案・将来要求耐性・段階移行の探索
 - [archsig-visualize](skills/archsig-visualize/SKILL.md) — Layer 1（コード構造）＋ Layer 2+（幾何）を対話的に HTML 可視化
 - [archsig-observe](skills/archsig-observe/SKILL.md) — 統合 SKILL（複合タスク・大規模モデリング・TLA+・全 16 コマンド）
 - [archsig-help](skills/archsig-help/SKILL.md) — リファレンス・マニュアルに基づく読み取り専用ガイド
-- 共有基盤: `skills/_shared/`（共通リファレンス・アセット検証スクリプト `verify-assets.sh`・UC-1〜UC-10 および負例の統一 DSL アセット。Python・`jq` 不要）
+- 共有基盤: `skills/_shared/`（共通リファレンス・高度モデリング指針 `advanced-patterns.md`・アセット検証スクリプト `verify-assets.sh`・UC-1〜UC-12 および負例の統一 DSL アセット。Python・`jq` 不要）
 
 ## 互換性について
 
