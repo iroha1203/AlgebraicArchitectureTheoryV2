@@ -382,6 +382,92 @@ archmap OvMap using OvSch {
         !impacted_ov.contains(&"OvLaw.inv_a"),
         "Major-3 non-transitive check: line 30 must NOT leak transitively into 1-20 anchor OvLaw.inv_a: {impacted_ov:?}"
     );
+
+    // 9. R2 Major-1 回帰: 前半の行数挿入シフト後に旧 32 行目へ純挿入した diff でも変更前ロック済みアンカー L30-35 を取りこぼさない
+    let patch_shifted_ins = "\
+--- a/src/multi.py
++++ b/src/multi.py
+@@ -15,0 +16,10 @@
++ins1 = 1
++ins2 = 2
++ins3 = 3
++ins4 = 4
++ins5 = 5
++ins6 = 6
++ins7 = 7
++ins8 = 8
++ins9 = 9
++ins10 = 10
+@@ -32,0 +43,1 @@
++ins_in_b = 42
+";
+    ws.write("shifted_ins.patch", patch_shifted_ins)?;
+    let d_si = parse_env(&cli(
+        &ws,
+        &["diff", "--impact", "--changed-diff", "shifted_ins.patch"],
+    ))?;
+    assert_eq!(d_si.exit_code, 0, "shifted insertion diff failed: {d_si:?}");
+    let impacted_si: Vec<&str> = d_si
+        .candidates
+        .iter()
+        .filter(|c| c.kind == "impacted_declaration")
+        .map(|c| c.label.as_str())
+        .collect();
+    assert!(
+        impacted_si.contains(&"L89.inv_b"),
+        "R2 Major-1 shifted pure insertion must still impact pre-edit anchor L89.inv_b (30-35): {impacted_si:?}"
+    );
+    assert!(
+        !impacted_si.contains(&"L89.inv_a"),
+        "R2 Major-1 shifted pure insertion must NOT impact L89.inv_a (1-5): {impacted_si:?}"
+    );
+
+    // 10. R2 Major-2 回帰: (a) リネーム＋編集 diff で旧パスアンカーを取りこぼさない、(b) `+++` 欠落 diff を exit 65 で拒否
+    let patch_rename = "\
+diff --git a/src/multi.py b/src/multi_renamed.py
+similarity index 90%
+rename from src/multi.py
+rename to src/multi_renamed.py
+--- a/src/multi.py
++++ b/src/multi_renamed.py
+@@ -32,1 +32,1 @@
+-line_32 = 32
++line_32 = 999
+";
+    ws.write("rename.patch", patch_rename)?;
+    let d_ren = parse_env(&cli(
+        &ws,
+        &["diff", "--impact", "--changed-diff", "rename.patch"],
+    ))?;
+    assert_eq!(d_ren.exit_code, 0, "rename diff failed: {d_ren:?}");
+    let impacted_ren: Vec<&str> = d_ren
+        .candidates
+        .iter()
+        .filter(|c| c.kind == "impacted_declaration")
+        .map(|c| c.label.as_str())
+        .collect();
+    assert!(
+        impacted_ren.contains(&"L89.inv_a") && impacted_ren.contains(&"L89.inv_b"),
+        "R2 Major-2 rename diff must impact declarations anchored on old path: {impacted_ren:?}"
+    );
+    ws.write(
+        "missing_plus_header.patch",
+        "--- a/src/multi.py\n@@ -32,1 +32,1 @@\n-line_32 = 32\n+line_32 = 999\n",
+    )?;
+    assert_eq!(
+        parse_env(&cli(
+            &ws,
+            &[
+                "diff",
+                "--impact",
+                "--changed-diff",
+                "missing_plus_header.patch"
+            ]
+        ))?
+        .exit_code,
+        65,
+        "R2 Major-2 diff missing `+++` header must fail-closed with exit 65"
+    );
     Ok(())
 }
 
@@ -788,6 +874,50 @@ archmap LkMap using LkSch {
         65,
         "Major-5 --locked must detect staleness in second compared snapshot"
     );
+
+    // 9. R2 Minor-4 回帰: 3 観測者でスロット別多数決が単一観測者と異なる合成多数決候補を生成するケース
+    let ws_maj3 = TempWs::new("iss8590_majority_synth")?;
+    ws_maj3.write("src/m3.ts", "export const M3 = 1;\n")?;
+    let maj3_schema = r#"
+schema Maj3 version 1 {
+  entity Tri "three slots" {
+    a: Bool "a";
+    b: Bool "b";
+    c: Bool "c";
+  }
+}
+"#;
+    let maj3_law = r#"
+law Maj3Law using Maj3 {
+  invariant required all_ok(t: Tri) { t.a and t.b and t.c }
+}
+"#;
+    let maj3_map = r#"
+archmap Maj3Map using Maj3 {
+  origin o1 observed via llm_candidate @ "src/m3.ts:1-1";
+  origin o2 observed via llm_candidate @ "src/m3.ts:1-1";
+  origin o3 observed via llm_candidate @ "src/m3.ts:1-1";
+  snapshot obs1 by o1 { subject t: Tri by o1 @ "src/m3.ts:1-1" { a = true; b = true; c = false; } }
+  snapshot obs2 by o2 { subject t: Tri by o2 @ "src/m3.ts:1-1" { a = true; b = false; c = true; } }
+  snapshot obs3 by o3 { subject t: Tri by o3 @ "src/m3.ts:1-1" { a = false; b = true; c = true; } }
+}
+"#;
+    ws_maj3.setup_ws(maj3_schema, maj3_law, maj3_map)?;
+    assert_eq!(parse_env(&cli(&ws_maj3, &["lock"]))?.exit_code, 0);
+    // 多数決は (T, T, T) で、どの単一観測者 (T,T,F)/(T,F,T)/(F,T,T) とも異なる合成多数決候補が生成される
+    let cmp_m3 = parse_env(&cli(
+        &ws_maj3,
+        &["triage", "--compare", "obs1", "obs2", "obs3"],
+    ))?;
+    assert_eq!(cmp_m3.exit_code, 1);
+    assert!(
+        cmp_m3
+            .candidates
+            .iter()
+            .any(|c| c.label.contains("majority")),
+        "R2 Minor-4 3-observer synthesized majority candidate must be emitted: {:?}",
+        cmp_m3.candidates
+    );
     Ok(())
 }
 
@@ -1018,6 +1148,69 @@ archmap P91Map using P91 {
     assert_eq!(v_from_diff.exit_code, 0);
     assert_eq!(v_from_diff.findings.len(), 1);
     assert_eq!(v_from_diff.findings[0].severity, Severity::Warning);
+
+    // 8. R2 Major-4 & Minor-4 回帰:
+    //    (a) optional 不変条件が未観測 (Undetermined) でも封筒検証を通過し exit 0 + warning で返すこと
+    //    (b) `--eval --include-optional` は exit 64 で拒否されること
+    let ws_ou = TempWs::new("iss8591_opt_undet")?;
+    ws_ou.write("src/u.py", "U = 1\n")?;
+    let ou_schema = r#"
+schema OU91 version 1 {
+  entity Svc "svc" {
+    req_ok: Bool "required";
+    opt_unobs: Bool "unobserved optional";
+  }
+}
+"#;
+    let ou_law = r#"
+law OU91Law using OU91 {
+  invariant required r_ok(s: Svc) { s.req_ok }
+  invariant optional o_ok(s: Svc) { s.opt_unobs }
+  view v_req(s: Svc) : Bool = s.req_ok;
+}
+"#;
+    let ou_map = r#"
+archmap OU91Map using OU91 {
+  origin sa observed via static_analysis @ "src/u.py:1-1";
+  snapshot v1 by sa {
+    subject s1: Svc by sa @ "src/u.py:1-1" {
+      req_ok = true;
+    }
+  }
+}
+"#;
+    ws_ou.setup_ws(ou_schema, ou_law, ou_map)?;
+    assert_eq!(parse_env(&cli(&ws_ou, &["lock"]))?.exit_code, 0);
+    let ou_res = parse_env(&cli(
+        &ws_ou,
+        &["verify", "--snapshot", "v1", "--include-optional"],
+    ))?;
+    assert_eq!(
+        ou_res.exit_code, 0,
+        "R2 Major-4 unobserved optional invariant must remain Established (exit 0) and pass envelope validation: {ou_res:?}"
+    );
+    assert_eq!(ou_res.findings.len(), 1);
+    assert_eq!(ou_res.findings[0].severity, Severity::Warning);
+    assert_eq!(
+        ou_res.findings[0].detail.as_obj("d")?.get("role"),
+        Some(&WireJson::Str("optional".to_owned()))
+    );
+    assert_eq!(
+        parse_env(&cli(
+            &ws_ou,
+            &[
+                "verify",
+                "--eval",
+                "OU91Law.v_req",
+                "--bind",
+                "s=@v1/s1",
+                "--include-optional"
+            ]
+        ))?
+        .exit_code,
+        64,
+        "--eval --include-optional must fail-closed with exit 64"
+    );
     Ok(())
 }
 
@@ -1445,5 +1638,57 @@ archmap Edge92Map using Edge92 {
         "unfixable subject under --each-violating must return Refuted (exit 1): {unfix:?}"
     );
     assert_eq!(unfix.verdict, Verdict::Refuted);
+
+    // 3. R2 Major-3 回帰: 他個体が Ref<Svc> で違反個体を持つ場合、ダングリング参照による exit 64 を起こさず
+    //    fail-closed の Refuted (exit 1) で停止すること
+    let ws_ref = TempWs::new("iss8592_ref_coupled")?;
+    ws_ref.write("src/r.py", "R = 1\n")?;
+    let ref_schema = r#"
+schema Ref92 version 1 {
+  entity Svc "service" {
+    timeout_ms: Z "timeout";
+  }
+  entity Router "router" {
+    primary: Ref<Svc> "primary service";
+  }
+}
+"#;
+    let ref_law = r#"
+law Ref92Law using Ref92 {
+  invariant required svc_sla(s: Svc) { s.timeout_ms >= 50 and s.timeout_ms <= 100 }
+  invariant required router_sla(r: Router) { r.primary.timeout_ms >= 50 }
+  change fix_svc(s: Svc, dt: Z) {
+    allow s.timeout_ms = s.timeout_ms + dt cost 1;
+  }
+}
+"#;
+    let ref_map = r#"
+archmap Ref92Map using Ref92 {
+  origin sa observed via static_analysis @ "src/r.py:1-1";
+  snapshot v1 by sa {
+    subject s1: Svc by sa @ "src/r.py:1-1" { timeout_ms = 200; }
+    subject s2: Svc by sa @ "src/r.py:1-1" { timeout_ms = 200; }
+    subject rt: Router by sa @ "src/r.py:1-1" { primary = @v1/s2; }
+  }
+}
+"#;
+    ws_ref.setup_ws(ref_schema, ref_law, ref_map)?;
+    assert_eq!(parse_env(&cli(&ws_ref, &["lock"]))?.exit_code, 0);
+    let ref_res = parse_env(&cli(
+        &ws_ref,
+        &[
+            "solve",
+            "--change",
+            "Ref92Law.fix_svc",
+            "--snapshot",
+            "v1",
+            "--each-violating",
+        ],
+    ))?;
+    assert_eq!(
+        ref_res.exit_code, 1,
+        "R2 Major-3 Ref-coupled violating subjects must fail-closed with Refuted (exit 1), NOT usage exit 64: {ref_res:?}"
+    );
+    assert_eq!(ref_res.verdict, Verdict::Refuted);
     Ok(())
 }

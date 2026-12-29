@@ -532,43 +532,57 @@ fn parse_unified_hunk_header(line: &str) -> Option<(u32, u32, u32, u32)> {
     Some((old_start, old_count, new_start, new_count))
 }
 
+fn push_coalesced_line_ranges(entry: &mut Vec<(u32, u32)>, lines: &mut Vec<u32>) {
+    if lines.is_empty() {
+        return;
+    }
+    lines.sort_unstable();
+    lines.dedup();
+    let mut start = lines[0];
+    let mut prev = start;
+    for &ln in &lines[1..] {
+        if ln <= prev.saturating_add(1) {
+            prev = ln;
+        } else {
+            entry.push((start, prev));
+            start = ln;
+            prev = ln;
+        }
+    }
+    entry.push((start, prev));
+    lines.clear();
+}
+
 fn flush_hunk_lines(
     per_file: &mut BTreeMap<String, Vec<(u32, u32)>>,
     path: &str,
     hunk_header: (u32, u32, u32, u32),
     saw_body: bool,
-    body_lines: &mut Vec<u32>,
+    old_body_lines: &mut Vec<u32>,
+    new_body_lines: &mut Vec<u32>,
 ) {
     let (old_start, old_count, new_start, new_count) = hunk_header;
     let entry = per_file.entry(path.to_owned()).or_default();
-    if saw_body && !body_lines.is_empty() {
-        body_lines.sort_unstable();
-        body_lines.dedup();
-        let mut start = body_lines[0];
-        let mut prev = start;
-        for &ln in &body_lines[1..] {
-            if ln <= prev.saturating_add(1) {
-                prev = ln;
-            } else {
-                entry.push((start, prev));
-                start = ln;
-                prev = ln;
-            }
-        }
-        entry.push((start, prev));
-        body_lines.clear();
+    if saw_body && (!old_body_lines.is_empty() || !new_body_lines.is_empty()) {
+        // 旧ファイル座標（変更前ロック済みアンカー照合用）と新ファイル座標（relocate 済みアンカー照合用）を
+        // 別々に範囲集約し、シフト隙間を跨ぐ過剰拡張なしに偽陰性を防ぐ（#8589）。
+        push_coalesced_line_ranges(entry, old_body_lines);
+        push_coalesced_line_ranges(entry, new_body_lines);
         return;
     }
-    body_lines.clear();
+    old_body_lines.clear();
+    new_body_lines.clear();
     if new_count > 0 {
         let s = new_start.max(1);
         let e = s.saturating_add(new_count.saturating_sub(1));
         entry.push((s, e));
-    } else if old_count > 0 {
+    }
+    if old_count > 0 {
         let s = old_start.max(1);
         let e = s.saturating_add(old_count.saturating_sub(1));
         entry.push((s, e));
-    } else {
+    }
+    if new_count == 0 && old_count == 0 {
         let s = new_start.max(old_start).max(1);
         entry.push((s, s));
     }
@@ -588,7 +602,8 @@ fn parse_unified_diff_anchors(text: &str) -> IrResult<Vec<String>> {
     let mut cur_old_line: u32 = 0;
     let mut cur_new_line: u32 = 0;
     let mut saw_body = false;
-    let mut body_lines: Vec<u32> = Vec::new();
+    let mut old_body_lines: Vec<u32> = Vec::new();
+    let mut new_body_lines: Vec<u32> = Vec::new();
     let mut saw_any_hunk_or_delete = false;
     let mut saw_file_header = false;
     let mut cur_file_had_hunk = false;
@@ -611,14 +626,18 @@ fn parse_unified_diff_anchors(text: &str) -> IrResult<Vec<String>> {
                     b'+' => {
                         saw_body = true;
                         new_rem = new_rem.saturating_sub(1);
-                        body_lines.push(cur_new_line.max(1));
+                        // 純挿入ハンクでも変更前ロック済みアンカーを取りこぼさないよう旧側境界行も記録する
+                        old_body_lines.push(cur_old_line.max(1));
+                        new_body_lines.push(cur_new_line.max(1));
                         cur_new_line = cur_new_line.saturating_add(1);
                         continue;
                     }
                     b'-' => {
                         saw_body = true;
                         old_rem = old_rem.saturating_sub(1);
-                        body_lines.push(cur_old_line.max(1));
+                        old_body_lines.push(cur_old_line.max(1));
+                        // relocate 済み新座標アンカーとの照合用に新側境界行も記録する
+                        new_body_lines.push(cur_new_line.max(1));
                         cur_old_line = cur_old_line.saturating_add(1);
                         continue;
                     }
@@ -642,7 +661,14 @@ fn parse_unified_diff_anchors(text: &str) -> IrResult<Vec<String>> {
         }
         if line.starts_with("diff --git ") {
             if let (Some(hunk), Some(path)) = (cur_hunk.take(), cur_new_path.as_deref()) {
-                flush_hunk_lines(&mut per_file, path, hunk, saw_body, &mut body_lines);
+                flush_hunk_lines(
+                    &mut per_file,
+                    path,
+                    hunk,
+                    saw_body,
+                    &mut old_body_lines,
+                    &mut new_body_lines,
+                );
             }
             old_rem = 0;
             new_rem = 0;
@@ -659,9 +685,32 @@ fn parse_unified_diff_anchors(text: &str) -> IrResult<Vec<String>> {
             saw_file_header = false;
             continue;
         }
+        if let Some(rest) = line.strip_prefix("rename from ") {
+            if let Some(old_p) = normalize_diff_header_path(rest, "a/") {
+                whole_files.insert(old_p);
+                saw_any_hunk_or_delete = true;
+                cur_file_had_hunk = true;
+            }
+            continue;
+        }
+        if let Some(rest) = line.strip_prefix("rename to ") {
+            if let Some(new_p) = normalize_diff_header_path(rest, "b/") {
+                whole_files.insert(new_p);
+                saw_any_hunk_or_delete = true;
+                cur_file_had_hunk = true;
+            }
+            continue;
+        }
         if let Some(rest) = line.strip_prefix("--- ") {
             if let (Some(hunk), Some(path)) = (cur_hunk.take(), cur_new_path.as_deref()) {
-                flush_hunk_lines(&mut per_file, path, hunk, saw_body, &mut body_lines);
+                flush_hunk_lines(
+                    &mut per_file,
+                    path,
+                    hunk,
+                    saw_body,
+                    &mut old_body_lines,
+                    &mut new_body_lines,
+                );
             }
             old_rem = 0;
             new_rem = 0;
@@ -680,7 +729,14 @@ fn parse_unified_diff_anchors(text: &str) -> IrResult<Vec<String>> {
         }
         if let Some(rest) = line.strip_prefix("+++ ") {
             if let (Some(hunk), Some(path)) = (cur_hunk.take(), cur_new_path.as_deref()) {
-                flush_hunk_lines(&mut per_file, path, hunk, saw_body, &mut body_lines);
+                flush_hunk_lines(
+                    &mut per_file,
+                    path,
+                    hunk,
+                    saw_body,
+                    &mut old_body_lines,
+                    &mut new_body_lines,
+                );
             }
             old_rem = 0;
             new_rem = 0;
@@ -693,13 +749,25 @@ fn parse_unified_diff_anchors(text: &str) -> IrResult<Vec<String>> {
                 whole_files.insert(old_p);
                 saw_any_hunk_or_delete = true;
                 cur_file_had_hunk = true;
+            } else if let (Some(old_p), Some(new_p)) = (&cur_old_path, &cur_new_path)
+                && old_p != new_p
+            {
+                // リネーム＋編集 diff では、旧パスにアンカーされた全宣言を取りこぼさないよう旧パスを全体影響扱いとする
+                whole_files.insert(old_p.clone());
             }
             saw_body = false;
             continue;
         }
         if line.starts_with("@@ ") {
             if let (Some(hunk), Some(path)) = (cur_hunk.take(), cur_new_path.as_deref()) {
-                flush_hunk_lines(&mut per_file, path, hunk, saw_body, &mut body_lines);
+                flush_hunk_lines(
+                    &mut per_file,
+                    path,
+                    hunk,
+                    saw_body,
+                    &mut old_body_lines,
+                    &mut new_body_lines,
+                );
             }
             let Some((os, oc, ns, nc)) = parse_unified_hunk_header(line) else {
                 return Err(IrError::invalid(
@@ -707,10 +775,10 @@ fn parse_unified_diff_anchors(text: &str) -> IrResult<Vec<String>> {
                     format!("malformed unified diff hunk header: `{line}`"),
                 ));
             };
-            if cur_new_path.is_none() && cur_old_path.is_none() {
+            if !saw_file_header || (cur_new_path.is_none() && cur_old_path.is_none()) {
                 return Err(IrError::invalid(
                     "invalid_unified_diff",
-                    "unified diff hunk appeared before `---`/`+++` file headers",
+                    "unified diff hunk appeared without valid `---`/`+++` file headers",
                 ));
             }
             cur_hunk = Some((os, oc, ns, nc));
@@ -719,14 +787,22 @@ fn parse_unified_diff_anchors(text: &str) -> IrResult<Vec<String>> {
             cur_old_line = os.max(1);
             cur_new_line = ns.max(1);
             saw_body = false;
-            body_lines.clear();
+            old_body_lines.clear();
+            new_body_lines.clear();
             saw_any_hunk_or_delete = true;
             cur_file_had_hunk = true;
             continue;
         }
     }
     if let (Some(hunk), Some(path)) = (cur_hunk.take(), cur_new_path.as_deref()) {
-        flush_hunk_lines(&mut per_file, path, hunk, saw_body, &mut body_lines);
+        flush_hunk_lines(
+            &mut per_file,
+            path,
+            hunk,
+            saw_body,
+            &mut old_body_lines,
+            &mut new_body_lines,
+        );
     }
     if !saw_any_hunk_or_delete || (saw_file_header && !cur_file_had_hunk && cur_new_path.is_some())
     {

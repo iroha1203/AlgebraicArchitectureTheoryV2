@@ -15,8 +15,8 @@ lock version 1 {
   }
 
   source "crates/cli/src/cmd_compute.rs" {
-    digest "sha256:b68e1dd84a3118fad551a09904374c80771e237004be4b60ed37442fa495401e";
-    bytes 39836;
+    digest "sha256:71b8339ef68f6ac816287e795ea3e9fdf6aa2713ae335b6aeac31c78a22cfe4c";
+    bytes 42683;
     anchor "55-85" byte_span 2254..3005 excerpt_digest "sha256:376f4b4d73fc8c943760a9338cdb5e8b7e5c30bacd569f16a699e4975c04f9dd";
   }
 

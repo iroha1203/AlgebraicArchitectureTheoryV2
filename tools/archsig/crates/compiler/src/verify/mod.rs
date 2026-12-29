@@ -645,7 +645,14 @@ fn compile_and_run_verify_with_jobs_inner(
                     },
                     snap_id: Some(&snap_id),
                     backends_used: vec![BackendKind::BasicEval],
-                    inputs_doc: WireJson::obj([("snapshot", WireJson::Str(snap_id.clone()))]),
+                    inputs_doc: if req.include_optional {
+                        WireJson::obj([
+                            ("snapshot", WireJson::Str(snap_id.clone())),
+                            ("include_optional", WireJson::Bool(true)),
+                        ])
+                    } else {
+                        WireJson::obj([("snapshot", WireJson::Str(snap_id.clone()))])
+                    },
                 },
                 e,
             );
@@ -960,6 +967,7 @@ fn compile_and_run_verify_with_jobs_inner(
             }
             InvariantStatus::Undetermined {
                 code,
+                limit_info,
                 missing_slots,
                 detail,
                 locations,
@@ -972,8 +980,8 @@ fn compile_and_run_verify_with_jobs_inner(
                     ("status", WireJson::Str("warning_undetermined".to_owned())),
                     ("code", WireJson::Str(code.as_str().to_owned())),
                 ]));
-                let detail_doc = if *code == archsig_ir::UndeterminedCode::UnobservedDependency
-                    || !missing_slots.is_empty()
+                // 必須経路と同一の `code` 厳密分岐で `validate_finding_detail` 仕様を満たす detail を構築する（R2 Major-4）。
+                let mut detail_doc = if *code == archsig_ir::UndeterminedCode::UnobservedDependency
                 {
                     let slot_strs: Vec<String> = missing_slots
                         .iter()
@@ -982,21 +990,40 @@ fn compile_and_run_verify_with_jobs_inner(
                     archsig_ir::finding_detail::unobserved_dependency_detail(
                         detail.clone(),
                         slot_strs,
+                        &[("invariant", WireJson::Str(out.qname.clone()))],
+                    )
+                } else if *code == archsig_ir::UndeterminedCode::GuardedOperationRequiresModelCheck
+                {
+                    archsig_ir::finding_detail::guarded_ops_detail(
+                        detail,
+                        crate::shigure_bridge::collect_ir_guarded_operations_in_module(
+                            ctx.ir,
+                            req.law_module.as_deref(),
+                        ),
+                        Some(&snap_id),
+                    )
+                } else if let Some(info) = limit_info {
+                    archsig_ir::finding_detail::undetermined_detail_with_extras(
+                        *code,
+                        detail,
                         &[
                             ("invariant", WireJson::Str(out.qname.clone())),
-                            ("role", WireJson::Str("optional".to_owned())),
+                            ("limit_name", WireJson::Str(info.limit_name.clone())),
+                            ("limit", WireJson::Nat(info.limit)),
+                            ("observed", WireJson::Nat(info.observed)),
                         ],
                     )
                 } else {
                     archsig_ir::finding_detail::undetermined_detail_with_extras(
                         *code,
                         detail,
-                        &[
-                            ("invariant", WireJson::Str(out.qname.clone())),
-                            ("role", WireJson::Str("optional".to_owned())),
-                        ],
+                        &[("invariant", WireJson::Str(out.qname.clone()))],
                     )
                 };
+                if let WireJson::Obj(ref mut map) = detail_doc {
+                    map.insert("invariant".to_owned(), WireJson::Str(out.qname.clone()));
+                    map.insert("role".to_owned(), WireJson::Str("optional".to_owned()));
+                }
                 optional_warning_findings.push(Finding {
                     id: format!("f_opt_undet_{opt_idx}"),
                     kind: FindingKind::UndeterminedReason,
@@ -1085,8 +1112,13 @@ fn compile_and_run_verify_with_jobs_inner(
                     // 欠測あり不変条件が別にある場合は `partial` で確実な反証保存違反を検査するため引き継ぐ。
                     unpreserved_open_refutation = Some(report);
                 } else {
+                    let opt_set: std::collections::BTreeSet<&str> =
+                        optional_target_names.iter().map(String::as_str).collect();
                     let mut extra_actions = Vec::new();
                     for out in &eval_res {
+                        if opt_set.contains(out.qname.as_str()) {
+                            continue;
+                        }
                         if let InvariantStatus::Undetermined {
                             code,
                             limit_info,

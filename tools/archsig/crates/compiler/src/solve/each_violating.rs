@@ -289,6 +289,103 @@ pub(crate) fn run_solve_each_violating(
 
     // 2. 各違反個体 `sid` を独立部分スナップショット（他の違反同型個体を一時除外）上で並列修復する
     let violating_vec: Vec<String> = violating_ids.iter().cloned().collect();
+
+    // 複数違反個体の独立分離前に、他個体からの Ref / owned_by / arrow 参照先になっている違反個体を検出する。
+    // 参照先個体を部分 IR から削除するとダングリング参照で usage (exit 64) になるため、
+    // 参照結合がある場合は独立分解不可として fail-closed (Refuted) で停止する（R2 Major-3）。
+    if violating_vec.len() > 1 {
+        let mut coupled_refs: Vec<(String, String)> = Vec::new();
+        for (owner_id, subj) in &snap.subjects {
+            if let Some(parent_id) = &subj.owned_by
+                && parent_id != owner_id
+                && violating_ids.contains(parent_id)
+            {
+                coupled_refs.push((owner_id.clone(), parent_id.clone()));
+            }
+            let mut refs = BTreeSet::new();
+            for fstate in subj.fields.values() {
+                if let archsig_ir::model::FieldState::Known { value, .. } = fstate {
+                    collect_value_subject_refs(value, snap_id, &mut refs);
+                }
+            }
+            for target_id in refs {
+                if &target_id != owner_id && violating_ids.contains(&target_id) {
+                    coupled_refs.push((owner_id.clone(), target_id));
+                }
+            }
+        }
+        if !coupled_refs.is_empty() {
+            coupled_refs.sort();
+            coupled_refs.dedup();
+            let pairs_str: Vec<String> = coupled_refs
+                .iter()
+                .map(|(from, to)| format!("{from} -> {to}"))
+                .collect();
+            let detail_msg = format!(
+                "violating subject(s) are referenced by other subjects via Ref/ownership/arrow ({}); cannot isolate per-subject without breaking reference integrity",
+                pairs_str.join(", ")
+            );
+            let finding = Finding {
+                id: "solve.each_violating.coupled_ref_dependency".to_owned(),
+                kind: FindingKind::Conflict,
+                severity: Severity::Blocking,
+                code: FindingCode::Domain(archsig_ir::DomainFindingCode::FiniteRepairUnsatisfiable),
+                title: format!(
+                    "{} (--each-violating): violating subjects have cross-subject references ({})",
+                    ch.qname,
+                    pairs_str.join(", ")
+                ),
+                detail: WireJson::obj([
+                    ("change", WireJson::Str(ch.qname.clone())),
+                    ("detail", WireJson::Str(detail_msg)),
+                ]),
+                locations: Vec::new(),
+            };
+            let next_actions: Vec<NextAction> = violating_vec
+                .iter()
+                .map(|sid| NextAction::RunCommand {
+                    command: format!(
+                        "archsig solve --change {} --snapshot {snap_id} --bind {param_name}=@{snap_id}/{sid}",
+                        ch.qname
+                    ),
+                    reason: format!("inspect subject `{sid}` explicitly with full reference graph"),
+                })
+                .collect();
+            return finalize_compute_outcome(
+                ctx,
+                cache_key,
+                ComputeOutcomeArgs {
+                    command: "solve",
+                    canonical_args: canon,
+                    verdict: Verdict::Refuted,
+                    interrupt_kind: None,
+                    summary: format!(
+                        "{} (--each-violating): cannot independently isolate {} violating subject(s) due to cross-subject references",
+                        ch.qname,
+                        violating_vec.len()
+                    ),
+                    findings: vec![finding],
+                    candidates: Vec::new(),
+                    missing_slots: Vec::new(),
+                    next_actions,
+                    scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                    backends_used: vec![BackendKind::BasicEval],
+                    applicability_satisfied: true,
+                    bounded: false,
+                    vacuously_true_empty_fiber: false,
+                    reevaluation_verified: false,
+                    caveat:
+                        "cross-subject references prevent independent per-subject decomposition"
+                            .to_owned(),
+                    applicability_checks: Vec::new(),
+                    certificates: BTreeMap::new(),
+                    reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(false))]),
+                    inputs_doc,
+                },
+            );
+        }
+    }
+
     let max_cands_sub = match &req.mode {
         SolveMode::Standard { max_candidates, .. } => *max_candidates,
         _ => None,
@@ -848,4 +945,43 @@ pub(crate) fn run_solve_each_violating(
             inputs_doc,
         },
     )
+}
+
+fn collect_value_subject_refs(val: &IrValue, snap_id: &str, out: &mut BTreeSet<String>) {
+    match val {
+        IrValue::SelfSubjectRef(s) => {
+            out.insert(s.clone());
+        }
+        IrValue::SubjectRef { snapshot, subject } => {
+            if snapshot == snap_id {
+                out.insert(subject.clone());
+            }
+        }
+        IrValue::Some(inner) => collect_value_subject_refs(inner, snap_id, out),
+        IrValue::Tuple(vs) | IrValue::List(vs) | IrValue::Set(vs) => {
+            for v in vs {
+                collect_value_subject_refs(v, snap_id, out);
+            }
+        }
+        IrValue::Map(ps) => {
+            for (k, v) in ps {
+                collect_value_subject_refs(k, snap_id, out);
+                collect_value_subject_refs(v, snap_id, out);
+            }
+        }
+        IrValue::Ctor { args, .. } => {
+            for a in args {
+                collect_value_subject_refs(a, snap_id, out);
+            }
+        }
+        IrValue::Unit
+        | IrValue::Bool(_)
+        | IrValue::Str(_)
+        | IrValue::Int(_)
+        | IrValue::Rat(_)
+        | IrValue::Fp { .. }
+        | IrValue::Ident(_)
+        | IrValue::None
+        | IrValue::Fn { .. } => {}
+    }
 }

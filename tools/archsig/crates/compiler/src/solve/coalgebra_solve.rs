@@ -908,68 +908,9 @@ fn solve_numeric_branch_z(
             crate::solve::bounded_int::BoundedIntSolveOutcome::Solutions {
                 mut solutions, ..
             } => {
-                // ベースライン値との変更スロット数・L1 距離が最小の解を優先する（#8592）。
+                // `solve_bounded_int_system` の `Solutions` は全整数解を網羅済みのため、
+                // 冗長な再求解は行わずベースライン値との変更スロット数・L1 距離最小順で整列する（#8592）。
                 if let Some(hint) = opts.baseline_hint_z {
-                    // ヒント付き変数を貪欲にベースライン固定した最小デルタ解も探索し先頭候補へ加える
-                    let mut pinned_eqs = eqs_z.clone();
-                    let mut pinned_sol: Option<Vec<num_bigint::BigInt>> = None;
-                    for (vi, bval) in hint.iter().enumerate() {
-                        if let Err(sig) = ctx
-                            .control
-                            .checkpoint(archsig_common::control::Checkpoint::Work)
-                        {
-                            return Ok(BranchOutcome::Interrupted(
-                                sig,
-                                "interrupted during minimal-delta baseline probe".to_owned(),
-                            ));
-                        }
-                        let mut try_eqs = pinned_eqs.clone();
-                        let mut pin_p = Poly::<num_bigint::BigInt>::var(
-                            var_order.len(),
-                            vi,
-                            num_bigint::BigInt::from(1),
-                        );
-                        pin_p = pin_p.sub(&Poly::constant(var_order.len(), bval.clone()));
-                        try_eqs.push(pin_p);
-                        match run_shigure_guarded(ctx.ir, ctx.control, || {
-                            crate::solve::bounded_int::solve_bounded_int_system(
-                                &try_eqs,
-                                &ineqs_z,
-                                var_order,
-                                limits,
-                                ctx.control,
-                            )
-                        }) {
-                            Ok(Ok(
-                                crate::solve::bounded_int::BoundedIntSolveOutcome::Solutions {
-                                    solutions: sub_sols,
-                                    ..
-                                },
-                            )) => {
-                                if let Some(first) = sub_sols.into_iter().next() {
-                                    pinned_eqs = try_eqs;
-                                    pinned_sol = Some(first);
-                                }
-                            }
-                            Ok(Ok(
-                                crate::solve::bounded_int::BoundedIntSolveOutcome::Interrupted {
-                                    signal,
-                                    detail,
-                                },
-                            )) => {
-                                return Ok(BranchOutcome::Interrupted(signal, detail));
-                            }
-                            Err(EvalError::Interrupted { signal, detail }) => {
-                                return Ok(BranchOutcome::Interrupted(signal, detail));
-                            }
-                            _ => {}
-                        }
-                    }
-                    if let Some(ps) = pinned_sol
-                        && !solutions.contains(&ps)
-                    {
-                        solutions.push(ps);
-                    }
                     let delta_key = |pt: &[num_bigint::BigInt]| -> (usize, num_bigint::BigInt) {
                         let mut changed = 0usize;
                         let mut l1 = num_bigint::BigInt::from(0);

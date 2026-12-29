@@ -500,11 +500,17 @@ pub(crate) fn run_triage_compare(
                 }
             ),
         });
-        if !candidates.is_empty() {
+        if let Some(first_cand) = candidates.first() {
+            let base_ext = match &first_cand.payload {
+                WireJson::Obj(pmap) => match pmap.get("snapshot") {
+                    Some(WireJson::Str(s)) => s.as_str(),
+                    _ => req.compare_snapshots[0].as_str(),
+                },
+                _ => req.compare_snapshots[0].as_str(),
+            };
             next_actions.push(NextAction::RunCommand {
                 command: format!(
-                    "archsig record --map <MAP> --adopt {handle_preview}#0 --snapshot <ADOPTED_SNAP> --extends {} --origin human_adjudicated",
-                    req.compare_snapshots[0]
+                    "archsig record --map <MAP> --adopt {handle_preview}#0 --snapshot <ADOPTED_SNAP> --extends {base_ext} --origin human_adjudicated",
                 ),
                 reason: "promote the human-confirmed observer choice into `observed via human_adopted`".to_owned(),
             });
