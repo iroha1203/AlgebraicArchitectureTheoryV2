@@ -5,43 +5,49 @@
 <a id="overview"></a>
 ## 要旨
 
-[開予想] **独立変更をどれだけ使い回せるか。** 中央で一つの承認を選ぶと、各部門は自分に許された候補から自由に選び直せる。
-登録の費用は、別の承認でも再利用できる局所的な許可範囲の種類数で決まる。
-同じ入力に多数の承認があってよく、部門が複数の仕事をまとめて扱ってもよい。
-このとき、候補を各部門の手元で有限群の操作に変換し、
-合成の不一致を検査するだけで、必要な登録数の下界と扱える入力の割合の上界を出せると予想する。
+[開予想] **承認を共有すると、どこまで修復が安くなるか。**
+中央で一つの承認を選ぶと、各部門はその範囲で相手を読まずに候補を替えられる。
+例えば複数の変換を合成した結果を検査するとき、隣の二部門が同じ点を受け渡す。
+この二部門を別々に監査すれば両方が点を記録する。一緒に監査すれば点は一つで済む。
+ところが変更を届ける集計先には、それぞれの部門が別の値を選べる。
+この二種類の情報が同じ記録をどれだけ使うかを、一つの不等式で測る。
 
-[開予想] **中心式。** 有限個の巡回語を検査する。各位置に群の元を一つ置き、隣り合う位置の担当は異なる。
-各語 $w$ の積が単位元と異なることを全ての組合せで保証する、空でない承認を一つ以上集める。
-$M_i$ は部門 $i$ の異なる許可範囲の数、$U$ はこれらの承認の和集合、$\mu$ は群の全入力上の一様確率。
-部門の価格を $0\le u_i\le1$ とする。隣り合う二部門の辺に $\min(1,u_i+u_j)$ の価格を付け、
-各語で最も高い二辺を除いた総額を $f_w(u)$ とする。
-$D_w$ は群の非自明な複素既約表現の最小次元。このとき
+[開予想] **中心式の最短の形。** 有限個の巡回語の各位置に独立な有限群の入力を置く。
+隣り合う位置は別部門で、離れた位置や異なる語に同じ部門が何度現れてもよい。
+一部門内では全ての値をまとめて一候補とする。承認は各部門の非空な許可範囲の直積で、
+どの入力でも各語の積が単位元と異なる。任意の承認表の和集合を $U$、
+全入力での一様確率を $\mu$ とする。
+$M_I$ は部門集合 $I$ が表から読み取れる**許可範囲の組の種類数**。
+$I$ に価格 $u_I\ge0$ を与える。一辺の価格は、そのどちらかの端に触れる全ての
+$I$ の価格を一度ずつ加え、1 で切ったもの。各語 $w$ で最も高い二辺を外した総額を $F_w$、
+その群の非自明な複素既約表現の最小次元を $D_w$ とする。このとき
 $$
-  \boxed{\displaystyle
-       -\log_2\mu(U)+\sum_i u_i\log_2 M_i
-              \ \ge\ \sum_w f_w(u)\log_2 D_w.}
+       \boxed{\displaystyle
+       -\log_2\mu(U)+\sum_I u_I\log_2 M_I
+              \ \ge\ \sum_w F_w\log_2 D_w .}
 $$
-左では同じ入力を一度だけ数える。右では一つの点を隣の部門に伝える費用と、
-点を先に固定して入力を失う費用を比べている。
-これは [§6.12 の (6.13)](#exponent) で、偏った分布や乱択を含む (6.10) と同値である。
-**一般の不等式は未証明**であり、以下では証明できた範囲と仮定した帰結を分ける。
+これは [任意の分布と出力先を含む (7.1)](#joint)、
+[任意の有限 Law に対する検査 (7.2)](#repair-inspection)、
+[整数上で最小横断数を 2 から 1 に下げる再設計の下界 (7.20)](#tau-equivalence)
+のどれとも全称命題として同値である。**一般の場合は未証明**である。
 
-[開予想] **読み方。** 次の三つの入口は同じ不等式の異なる面である。
+[開予想] **先に読みたい結果。** 実装を作る向き、既に証明できる逆向き、予想に依存する判定を分けた。
 
-| 問い | 該当箇所と結論 |
+| 問い | ここまでに得た答え |
 | --- | --- |
-| 群で書かれていない仕様でも、実装を決める前に比較できるか | [§§6.20–6.21](#all-laws)。任意の有限 Law で、局所的な検査から求める量 $J_n$ と実装を探して求める費用 $C_n$ を比較する (6.20) は中心式と同値。常に両者が等しいという説には反例がある |
-| 未知の接続先と閉路の下で、どう分担するか | [§6.8](#exchange)、[§§6.11–6.12](#many-cycles)。交換を二案で保証できる語族と、三角形で一人当たりの共通率が $2/3$ になるという含意。二色での証明、[任意分母を強制する四角形](#large-price)、[小さい表現次元の奇環](#odd) |
-| ラッパーと、実際に変更を減らす中間抽象をどう選ぶか | [§§6.6–6.7](#withdraw)、[§6.14](#local-price)。公開関数の保存、変更の次数と編集欄の最適化。[§6.19](#release) の三チームの出荷では、低料金案で全件を通せないことと三回目の費用逆転は無条件。処理率が 71％ 未満という保証には予想を使う |
+| 三者が独立に変更するには何ビット必要か | [§6.9](#reach)、[§7.8](#threshold)。三角形 X1 の共通率は予想の下で既知下界 $1/2$ から達成値 $2/3$ へ。四角形で共同の上限を課した場合は、三つの予測 $0,1,2/3$ のうち $2/3$ が無条件で最適 |
+| 未知の接続先でも承認後の変更を保てるか | [§7.13](#cutoff)。語と集計先の表では、救済用の行を含めて三条件で判定でき、二案の試験で全案数に足りる。型を一つまとめるだけで必要な登録数が変わる |
+| 既に全件を処理できるとき、一欄に下げられるか | [§7.20](#one-less)。五部門で十組中どの九組に上限を課しても一欄で全件に届く。十組とも同じ上限にすると予想の下で処理率の損が $1/14$。[§7.21](#entropy-gap) で九組以下の同時検査の限界を証明 |
+| ラッパーを足す案と、集計を共用する案をどう選ぶか | [§7.10](#choice)。三部門の出荷では 18 回まで通常の二欄、19 回目から共同の一欄が安い。全件の判断は無条件で、安価な枠だけで 75％ を扱えないという保証は条件付き |
+| どこで証明が止まるか | [§7.16](#proof-failures)。エントロピーの制約を全て使っても足りない例と、相互情報量に替えると破れる安全な行。[独立検算](#joint-tests)と[鋭さ](#sharp) |
 
-[開予想] 最初の四回の探索は [極大直積](#counter)、[案件の組替え](#splice)、
+[開予想] **探索の順序。** 最初の四回は [極大直積](#counter)、[案件の組替え](#splice)、
 [中間空間](#incidence)、[試験の重み](#weighted) の順で、次の予想に何を残したかを記す。
-[第 5 サイクル](#cycles) は弱い形 (6.1) から始めて、扱えない入力の量を入れた
-[(6.10)](#central) へ進む。[独立反証の再現](#tests)、
+[第 5 サイクル](#cycles) では部門単独の価格を使う [(6.10)](#central)、
+[第 6 サイクル](#joint) では重なり合う部門集合を同時に調べる (7.1) を問う。
 [他の問題との照合](#cross)、[先行結果との比較](#comparison) も参照されたい。
 各証拠ラベルは、別のラベルまたは節が始まるまで、直後の表・式・導出・検算を含む。
-予測を固定した節のラベルは固定時のものである。
+「検算前」の予測は固定時のもの。条件付きの証明は、仮定から結論への含意だけを指す。
 
 <a id="first"></a>
 ## 1　何を別々に選び直せるか
@@ -2281,6 +2287,7 @@ $(2,v)\mapsto 2,\ (2,u)\mapsto u$ は不変。
 二欄は中央の保管費をいくら支払っても二種類のままでは採用できない。
 
 
+<a id="reach"></a>
 ### 6.9　(6.1) が真なら、どの設計を採用できるか
 
 [開予想] **予想からの帰結。** 有限個の語と担当を固定し、各語に
@@ -10181,3 +10188,745 @@ $v$ は二次の識別用、集計先は一次で、各部門の $h$ は $L+2l+2
 一次での可否と形式的変更の可否が等しくなり、さらにこの制限から
 任意の入力分布での (7.1) を導ければ前の二説を退ける。
 三集計先以外に、集計先が一つで二次の識別が二通りの例も使い、一次の判定が破れる範囲を調べる。
+
+<a id="tau-equivalence"></a>
+### 7.23　真に横断数を下げる再設計と、任意の分布の下界が同値になる
+
+[開予想] **固定した手順での費用と、手順の選び直し。**
+[第11章 定理11.8](../../docs/aat/algebraic_geometric_theory/part_4/chapter_11_ariadne_relative_repairs.md)
+の有限次元の双対分類を、手順の微分の列に使う。
+未課金で動かせる出力の方向は 0 とし、承認と運用点は修復中には動かさない。
+有料の一欄 $e$ は剰余体上で微分の一列 $B_e$ を持つ。
+一つの変更量についての公開の一次の要求を $o$ とする。
+$\lambda(o)\ne0$ となる全ての一次形式で $\{e:\lambda B_e\ne0\}$ を取る。
+この族の最小横断数 $\tau$ は $o$ を張る最小列数である。
+実際、選んだ列で張れなければ、その列を全て消し $o$ を消さない一次形式が取れる。
+ここでは変更量自体も出力するので $o\ne0$。二欄編集なら $\tau\le2$ である。
+以下の最大値は全ての対象の運用点、部門、各候補、単独の各変更量について取る。
+
+[開予想] **部分定理。** §7.22 の整数係数の入力で、公開の許可関係は
+任意の非空な $\bar R\subseteq\prod_i V_i$ として
+$$
+ R=\{(v_i,a_i)_i:v\in\bar R,\quad a_i\in\{0,1,2\},\quad a_i\ne\sigma_i(v_i)\}.
+$$
+$v_i$ は $\ell_i$ 桁の二進で識別し、各桁の応答は二次。集計先の応答は一次である。
+$L_i>2\ell_i+3$、$h_i=L_i+2\ell_i+2$ とし、全件での任意の共同登録上限を $N_I$ とする。
+実装は §7.4 の固有な中間空間、積と実行の検査、同じ範囲での手順の共用、
+構造層の保存を全て満たすものに限る。登録数はそこで定義した極大な範囲の組で数える。
+このとき次の三条件が同値である。
+
+1. 全量の同時変更を実行でき、一次での最大の $\tau$ が 1 となる実装がある。
+2. 全量の同時変更を実行でき、単独変更の実際の最大編集欄数が 1 となる実装がある。
+3. 同じ $N_I$ の全件の安全な表があり、各行各部門の集計先が一種類である。
+
+**証明。** 2 から 1 は微分すればよい。1 から 3 には、各集計先 $a$ と各変更量 $r_j$ に対する
+$o=e_j+e_a$ を使う。異なる対の二ベクトルはどの剰余体でも比例しない。
+$\tau=1$ なら一つの列が担当できるのは一対だけである。
+従って二つの集計先には $2L_i>h_i$ 欄が必要であり、同じ範囲に入らない。
+§7.4 と同様に極大な範囲から表を取り出す過程は高次の編集の費用に依存しない。
+3 から 2 は (7.4) で $L_i+2\ell_i$ 欄あれば足り、整数係数の実装を作れる。
+全ての撤回と差し戻しで公開関数を保つこともできる。
+同じ一つの手順の一次式をそのまま高次へ延長できるとの主張は用いていない。
+
+[反証済み no-go] 既に全要求を実現することから 1 を推論できない。
+一部門一つの $v$ に対して一つの登録だけを許し、二つの集計先を許す。
+$\ell=0,L=4,h=6$ なら (7.6) 後の差を使う方法で最大編集数と最大 $\tau$ は 2 になる。
+両方の先を含む唯一の範囲が要るので 1 には下がらない。
+一つの集計先だけで他の読み方がなければこの差はない。
+
+逆に (7.7) の一次の集計先と欄の割当てを離れ、(7.3) の一般の読み方に移ると、
+1 から 2 への含意には反例がある。一部門、登録一つ、集計先一つとその変更量 $r$、
+加えて二候補を識別する一つの読み方に二つの変更量 $t_1,t_2$、次数 2 を用いる。
+$T=t_1+t_2$ と置く。有料欄を $r,t_1,t_2,z$ とし、出力は変更量自体、集計先に $r$、
+二つの識別用の先に $T(T-z),Tz$ とする。$z=0,T$ の使い分けで全量を実行でき、
+単独の各要求の $\tau$ は 1 になる。ところが (7.4) により実際の一欄編集には
+$1+2\cdot2=5$ 欄が要る。整数上の同じ実装の費用で一次と高次を比較した例である。
+
+
+[開予想] **(7.1) と同値な中間抽象の予想。** 上の三集計先の全件の問題だけを取る。
+さらに、最大 $\tau$ も最大編集欄数も 2 である実装が同じ上限で既に与えられた場合だけを取る。
+許可組一様とし、各部門の $v_i$ から語の各担当位置に値を与え、
+全許可組が群の検査を通る任意の読み方を使う。$a_i$ はそのまま読み、$\lambda_i$ は三値一様。
+群への読み方と集計先を同時に使って §7.2 の $b$ を計算する。
+次の**再設計の必要条件**を予想する。
+
+> 同じ公開応答、同じ有料欄と登録の上限を保ちながら、全量の同時変更を保ち、
+> 一次の最大横断数を 2 から 1 に下げる固有な中間抽象が存在するなら、
+> 全ての読み方と全ての価格について (7.20) が成立する。
+
+$$
+  \boxed{\displaystyle
+       \sum_I u_I\log_2 N_I
+           \ \ge\ \sum_w F_w\log_2 D_w+\sum_i c(\{i\})\log_2 3-\log_2 b .}     \tag{7.20}
+$$
+
+[開予想] **同値性の証明。** (7.1) からは先の 1 から 3 を使い、集計先が一種類という
+局所条件で (7.2) を適用すればよい。$\alpha_i=1/3$、全件なので $\rho(U)=1$。
+ここでは登録数をすでに調べた一つの実装に限定していない。
+全件を処理する中間空間の探し方と有料欄の使い方を両方変えてよい。
+
+逆に (7.20) から、まず集計先を持たない任意の語族と任意の安全な表を取る。
+その和集合を $U\ne\varnothing$、部門集合別の登録数を $M_I$、群の入力総数を $V$ とする。
+全許可組を覆わなくてよい。この表を $t$ 件直積にして、$\bar R=U^t$ とする。
+部門の $v_i$ は自分の $t$ 件の群入力全部である。
+初めの表で同じ部門が異なる語の間で候補を連動させていてもよい。
+三値の集計先を**部門ごとに一度だけ**付け、$v_i$ ごとに一つの先を任意に除く。
+局所値が二種類以上なら除く先を一定にしなくてもよい。$m$ を部門数とする。
+
+
+- 先に与える実装では、元の表の各局所範囲の $t$ 件分から、
+  $v_i$ ごとに許される二つの集計先の両方を含める。§7.4 の中間空間を作り、
+  §7.5 で一つの先の量を差で出す。識別用に $2\ell_i$ 欄を残しても
+  $L_i+2$ 欄がある。どの範囲にも基準以外の先があるので、最大の $\tau$ も編集数も 2 である。
+- 次の実装では各範囲を集計先ごとに分け、空でない範囲の全組を残す。各候補がもとの
+  範囲に入り、与えた先を含む部分に入るので全件が通る。先の 3 から 2 で一欄になる。
+- 両方とも $N_I=3^{|I|}M_I^t$ の上限で足りる。各局所範囲は元の $t$ 件の局所範囲と
+  分割した先だけで決まる。二つの実装で公開側も全ての費用上限も同じである。
+
+許可組一様で、群と集計先の組は $|U|^t2^m$ 通りに一様。従って
+$b=V^t3^m/(|U|^t2^m)=(3/2)^m\mu(U)^{-t}$。
+(7.20) の語の項は $t$ 倍になり、集計先と分割による追加の項は $t$ によらない。
+$t$ で割って極限を取ると
+$$
+      -\log_2\mu(U)+\sum_I u_I\log_2 M_I\ \ge\ \sum_w F_w\log_2D_w .
+$$
+これを任意の安全な表に使えば §7.3 の出現数による逆向きで任意の分布の (7.1) が従う。
+この部分では $q$ を大きくしたり、群を取り替えたりしない。
+
+[開予想] この逆向きだけなら、三つの先を付けたときの一定の負担が消えることを使っている。
+**逆に消えない費用**は §7.20 で分かる。そこでは扱う先が増えるのと同時に
+二欄で全件が通る同じ予算で、一欄への変更だけが新たな制約を受ける。
+そこでの不可能性は一次の $\tau$ にも及ぶ。
+実際 $d_i$ と $K_i$ が異なる (7.7) でも、先の比例しない列の議論から
+$\tau=1$ なら各範囲で $p_iL_i\le h_i<(d_i+1)L_i$。逆に $p_i\le d_i$ なら
+実際の一欄で全変更ができる。この二つが、変更量の接線が同じ二次の識別だけを加えた場合と異なる。
+
+
+<a id="sharp"></a>
+### 7.24　何がどれだけ鋭いか
+
+[開予想] **三つの集計先での一次の判定はどこまで使えるか。**
+§7.23 の $L>2\ell+3$ は (7.7) から持ち込んだ扱いやすい範囲である。
+三条件の同値には、$h=L+2\ell+2$ のまま $L>\ell+2$ で足りる。
+実際、集計先を二つ入れて全ての $\tau$ を 1 にするには
+$2L$ 本のほかに、桁ごとの変更量の単位方向に $\ell$ 本必要である。
+$2L+\ell>h$ であれば前の証明が通る。
+
+[反証済み no-go] **この下端を含めると全ての $\ell\ge1$ で破れる。**
+独立反証で得た例では一部門一登録とし、全ての $\ell$ 桁と集計先 0、1 の組を使う。
+$L=\ell+2$ とすれば $h=2L+\ell$。有料欄 $u_s,w_s$（$1\le s\le L$）、
+$z_j$（$1\le j\le\ell$）から次の出力を作る。
+$$
+  r_s=u_s+w_s,\qquad t_j=z_j,\qquad
+  \left(\sum_s u_s,\sum_s w_s,0\right),\qquad
+  (z_j^2-u_j^2,u_j^2)\quad(1\le j\le\ell).
+$$
+桁の値を $b_j$、選んだ先を $a$ とし、$z_j=t_j$、
+$u_j=b_j t_j$（$j\le\ell$）、
+$u_{\ell+1}=\mathbf1_{a=0}\sum_s r_s-\sum_{j\le\ell}u_j$、
+$u_L=0$、$w_s=r_s-u_s$ と書く。全量の同時実行ができる。
+微分の列には要求する全ての単位方向と $e_s+e_a$ があり最大 $\tau$ は 1。
+しかし一欄編集には (7.4) で $2L+2\ell$ 欄必要である。
+一つの登録なので、全範囲を含む運用点を避けることもできない。
+$\ell=1,L=3$ では七欄と八欄の差にすぎない。
+同じ七欄でも、はじめから最大二欄で処理できる §7.5 の実装はある。
+
+
+[開予想] **五部門の体積の式。** 全ての対に $1/7$ を付けて (7.1) の体積による形を
+七乗すると、十位置の $n$ 件では
+$$
+         \mu(U)^7 D^{56n}(K/d)^{20}\le\prod_{i<j}M_{\{i,j\}} .                \tag{7.21}
+$$
+
+[反証済み no-go] この予想式で、右辺を固定して三指数を別々に強める試験をする。
+一行の場合、§7.15 と同様に射影直線上で八つの点を固定し、一つの始点と
+半分に近い集合の区切りを置くと、$q=16$ では質量が $72/17^{10}$、
+$D\ge15$ なので 7 を 6 に替えれば破れる。
+一般に $q$ を大きくすると一行の質量は $q^{-8}/4$ に漸近する。
+従って 7 を減らすか、56 を増やす任意の固定量の強化が破れる。
+また同じ一行を全ての集計先の単点の組ごとに使えば、質量不変で右辺は $K^{20}$ となる。
+よって $d=1$ として $K$ を大きくすれば 20 のどんな増加でも破れる。
+
+<details>
+<summary>四つの価格で反証できる古い情報量と、十位置で指数を増減する試験</summary>
+
+[有限計算で支持された予想] §7.19 の最初の情報量は、交差を許すと
+$A,BC,CDE,BDE$ に各 $1/3$ を付けて破れる。
+三つ以下なら、大きさ四以上の集合は伝達の全てを払えるので、
+大きさ三以下の台 2,625 通りで伝達量の割当てを検査した。
+後半では $q=4,8,16,1024,2^{20}$ の行を使う。
+
+```python
+"""Sharpness tests, including the smallest possible failure of unrestricted prices."""
+from fractions import Fraction as F
+from itertools import combinations
+V=frozenset(range(5))
+E=tuple(map(frozenset,combinations(V,2)))
+S=[frozenset(A) for j in (1,2,3) for A in combinations(V,j)]
+h=[0,F(16,5),F(11,2),7,8,8]
+
+def prices():
+    # A size 4 or 5 price never obstructs the fractional-load certificate.
+    # Check ALL (including nonlaminar) supports of at most 3 smaller prices.
+    cert=set()
+    for ticks in combinations(range(20),4):
+        x=[2-(2*j in ticks)-(2*j+1 in ticks) for j in range(10)]
+        assert sum(x)==16 and min(x)>=0 and max(x)<=2
+        good=sum(1<<j for j,I in enumerate(S)
+                 if sum(a for e,a in zip(E,x) if e&I)<=2*h[len(I)])
+        cert.add(good)
+    count=0
+    for k in range(1,4):
+        for a in combinations(range(len(S)),k):
+            mask=sum(1<<j for j in a)
+            assert any(mask&r==mask for r in cert)
+            count+=1
+    active=[{0},{1,2},{2,3,4},{1,3,4}]
+    lhs=sum(h[len(I)] for I in active)/3
+    costs=sorted(min(1,F(sum(bool(e&I) for I in active),3)) for e in E)
+    rhs=sum(costs[:8])
+    assert lhs==F(227,30) < rhs==F(23,3)
+    print('All supports with <=3 nontrivial prices certified:',count)
+    print('Without laminarity, four prices suffice:',lhs,'<',rhs)
+
+def exponent():
+    # In SL2(F_q), q even >=4, fix the returning projective point and
+    # eight intermediate points. Split one edge into two complementary
+    # half sets to ensure safety. One row, one output, one word.
+    for q in (4,8,16,1024,2**20):
+        N=q+1
+        D=q-1
+        m=F((N//2)*(N-N//2),N**10)
+        assert m**7*D**56 <= 1
+        if q>=16: assert m**6*D**56 > 1
+        if q>=2**20: assert m**7*D**57 > 1
+    q=16
+    m=F(72,17**10)
+    print('Replacing 7 by 6 fails at q=16, ratio',float(m**6*15**56))
+    # For the output exponent take singleton outputs for all parties on the
+    # SAME safe input rectangle and vary every output. Then prod M=K^20.
+    K=10**8
+    assert m**7*15**56*K**21 > K**20
+    print('Replacing 20 by 21 fails at q=16, K=10^8, d=1')
+if __name__=='__main__':
+    prices()
+    exponent()
+```
+
+```text
+All supports with <=3 nontrivial prices certified: 2625
+Without laminarity, four prices suffice: 227/30 < 23/3
+Replacing 7 by 6 fails at q=16, ratio 1507.1976316255093
+Replacing 20 by 21 fails at q=16, K=10^8, d=1
+```
+
+</details>
+
+<details>
+<summary>五部門十位置で、一部門だけ全ての安全な相手に広げてから重複を数える</summary>
+
+[有限計算で支持された予想] $A_5$ で一語の八位置を先に絞り、
+残り二位置で選べる組を群の積から全て求める。240 組から 702 件の試験を作った。
+各候補の所属先の共通部分を数えて正確な和集合に戻し、(7.21) の左辺と右辺を比較する。
+この試験での最大比は 1 から遠い。こちらは相関を増やすための試験である。
+
+```python
+"""Exact union test for correlated A_5 rectangles with overlapping local choices.
+Each word has its own two-position mask per output. Intersect membership
+signatures to combine words, outputs and departments, without sampling inputs.
+"""
+from itertools import permutations, combinations, product
+from collections import Counter
+from random import Random
+from fractions import Fraction
+from math import prod
+
+rng=Random(104691)
+V='ABCDE'
+W='ABCDEACEBD'
+I={v:(W.index(v), W.rindex(v)) for v in V}
+G=[p for p in permutations(range(5)) if sum(a>b for a,b in combinations(p,2))%2==0]
+ix={p:i for i,p in enumerate(G)}
+N=len(G)
+D=3
+mul=[[ix[tuple(h[i] for i in g)] for h in G] for g in G]
+inv=[m.index(0) for m in mul]
+assert N==60 and all(mul[inv[i]][i]==0 for i in range(N))
+allmask=(1<<(N*N))-1
+
+def rect(A,B):
+    b=sum(1<<j for j in B)
+    return sum(b<<(i*N) for i in A)
+def product_set(sets):
+    out={0}
+    for s in sets:
+        out={mul[a][b] for a in out for b in s}
+        if len(out)==N: break
+    return out
+
+def local_masks():
+    # Start with a cut path, then thin some transitions and replace both
+    # positions in one randomly chosen department by the full set of pairs
+    # admitting no forbidden completion in the eight remaining positions.
+    r,c=rng.sample(range(10),2)
+    t=[rng.randrange(5) for i in range(10)]
+    S=set(rng.sample(range(5),rng.randrange(1,5)))
+    pos=[]
+    for j in range(10):
+        k=(j+1)%10
+        if k==c:
+            A=[i for i,g in enumerate(G) if g[t[j]] in S]
+        elif j==c:
+            A=[i for i,g in enumerate(G) if g.index(t[k]) not in S]
+        else:
+            A=[i for i,g in enumerate(G) if g[t[j]]==t[k]]
+        if j in ((r+1)%10,(r+2)%10,(r+4)%10,(r+7)%10) and rng.randrange(2):
+            A=rng.sample(A,rng.randint(1,3))
+        pos.append(A)
+    expanded=rng.choice(V)
+    a,b=I[expanded]
+    U=product_set(pos[a+1:b])
+    T=product_set(pos[b+1:]+pos[:a])
+    safe=0
+    correlated=False
+    first=None
+    for g in range(N):
+        # g u h t = 1 exactly when h = (g u)^(-1) t^(-1).
+        forbidden={mul[inv[mul[g][u]]][inv[s]] for u in U for s in T}
+        ok=((1<<N)-1)^sum(1<<v for v in forbidden)
+        safe |= ok<<(g*N)
+        if ok:
+            if first is not None and first!=ok: correlated=True
+            first=ok
+    masks={v:rect(pos[j],pos[k]) for v,(j,k) in I.items()}
+    assert masks[expanded]&safe == masks[expanded] and safe
+    masks[expanded]=safe
+    return masks,correlated
+
+def signatures(dom,masks):
+    # Split only nonempty pieces of a partition of the entire domain.
+    regions={0:(1<<dom)-1}
+    for j,m in enumerate(masks):
+        out={}
+        for z,A in regions.items():
+            if A&m: out[z|1<<j]=A&m
+            if A&~m: out[z]=A&~m
+        regions=out
+    return Counter({z:A.bit_count() for z,A in regions.items() if z})
+def combine(a,b):
+    out=Counter()
+    for i,x in a.items():
+        for j,y in b.items():
+            if i&j: out[i&j]+=x*y
+    return out
+
+def experiment(n,K,d,bases):
+    # Each dictionary entry is a tuple indexed by the shared output.
+    # An active output has a nonempty mask in each of the n words.
+    rows=[]
+    for base in bases:
+        choices={}
+        for v in V:
+            options=[]
+            for j in range(rng.randint(2,5)):
+                labels=rng.sample(range(K),rng.randint(1,d))
+                local=[None]*K
+                for o in labels:
+                    t=[]
+                    for w in range(n):
+                        A=base[w][v]
+                        if j>0 and rng.randrange(4):
+                            B=A & rng.getrandbits(N*N)
+                            if B: A=B
+                        t.append(A)
+                    local[o]=tuple(t)
+                options.append(tuple(local))
+            choices[v]=options
+        for j in range(rng.randint(6,17)):
+            rows.append(tuple(rng.choice(choices[v]) for v in V))
+    rows=list(set(rows))
+    R=len(rows)
+    B=Counter({(1<<R)-1:1})
+    for i in range(5):
+        C=Counter()
+        for o in range(K):
+            z=Counter({(1<<R)-1:1})
+            for w in range(n):
+                z=combine(z,signatures(N*N,[r[i][o][w] if r[i][o] else 0 for r in rows]))
+            C.update(z)
+        B=combine(B,C)
+    m=Fraction(sum(B.values()),(K*N**(2*n))**5)
+    audit=prod(len({(r[i],r[j]) for r in rows}) for i,j in combinations(range(5),2))
+    ratio=m**7*D**(56*n)*Fraction(K,d)**20/audit
+    assert 0<ratio<=1
+    return ratio, any(t.bit_count()>1 for t in B), R
+
+if __name__=='__main__':
+    data=[local_masks() for _ in range(240)]
+    pool=[x for x,_ in data]
+    corr=sum(c for _,c in data)
+    assert corr
+    largest=Fraction(0)
+    total=overlap=0
+    for n,K in product((1,2,3),(1,2,4,7)):
+        for d in sorted({1,(K+1)//2,K}):
+            for rep in range(26):
+                b=[rng.sample(pool,n) for _ in range(rng.randint(1,3))]
+                r,o,R=experiment(n,K,d,b)
+                total+=1
+                overlap+=o
+                largest=max(r,largest)
+    print('Non-Cartesian two-position expansions:',corr,'of',len(pool))
+    print('Exact-union worlds:',total,'overlapping worlds:',overlap,'maximum LHS/RHS:',float(largest))
+```
+
+```text
+Non-Cartesian two-position expansions: 46 of 240
+Exact-union worlds: 702 overlapping worlds: 648 maximum LHS/RHS: 2.2890698748558438e-27
+```
+
+</details>
+
+
+<details>
+<summary>一次と二次の食い違い、三つの集計先から元の費用を回収する計算</summary>
+
+[有限計算で支持された予想] 二つの二次応答の反例を整数の変更で検査し、
+次に (7.20) の逆向きで、一語三位置の二元群の許可組から三つを選んで 1、2、4、6 件にする。
+件数によらず三集計先を一度だけ付け、全ての射影と $b$ を直接数え直す。
+
+```python
+from fractions import Fraction as Q
+from itertools import product, combinations
+
+def quadratic():
+    count=0
+    for r,t,u,b in product(range(-3,4),range(-3,4),range(-3,4),(0,1)):
+        s=t+u
+        z=b*s
+        out=(r,s*(s-z),s*z)
+        assert out==(r,(1-b)*s*s,b*s*s)
+        reverse=(-r,(-s)*(-s+z),(-s)*(-z))
+        assert tuple((c-d)//2 for c,d in zip(out,reverse))==(r,0,0)
+        count+=1
+    assert 1+2*2>4
+    print("one flag, quadratic double read",count,"four vs five slots")
+
+def edge_case(l):
+    L=l+2
+    h=L+2*l+2
+    assert h==2*L+l and h<2*L+2*l
+    def decode(x):
+        u,w,z=x[:L],x[L:2*L],x[2*L:]
+        return (tuple(a+b for a,b in zip(u,w))+z+(sum(u),sum(w),0)+
+                tuple(v for a,b in zip(z,u) for v in (a*a-b*b,b*b)))
+    # Linear part: centre differences, then test every required direction.
+    basis=[tuple(int(i==j) for j in range(h)) for i in range(h)]
+    columns={tuple((c-d)//2 for c,d in zip(decode(e),decode(tuple(-a for a in e))))
+             for e in basis}
+    want={tuple(int(j==i or (i<L and j==L+l+a)) for j in range(L+3*l+3))
+          for i in range(L+l) for a in (0,1)}
+    assert columns==want and len(columns)==h
+    count=0
+    for b in product((0,1),repeat=l):
+        for a in (0,1):
+            for rt in product((-1,0,1),repeat=L+l):
+                r,t=rt[:L],rt[L:]
+                part=tuple(v*k for v,k in zip(b,t))
+                u=part+((a==0)*sum(r)-sum(part),0)
+                w=tuple(c-d for c,d in zip(r,u))
+                out=rt+((a==0)*sum(r),a*sum(r),0)
+                out+=tuple(v for s,d in zip(t,b) for v in ((1-d)*s*s,d*s*s))
+                assert decode(u+w+t)==out
+                count+=1
+    print("bits, controls, tangent slots, one-edit minimum, trials",l,L,h,2*L+2*l,count)
+
+def reverse(t):
+    # Three independent slots mod 2 in the group word: odd parity.
+    # Use three allowed singleton rows; group slots are still counted jointly.
+    base=((0,0,1),(1,0,0),(0,1,0))
+    points=[tuple(zip(*x)) for x in product(base,repeat=t)]
+    def names(v):
+        return [i for i in range(3) if i!=sum(v)%3]
+    old=[tuple((v,tuple(names(v))) for v in x) for x in points]
+    new=[tuple(zip(x,a)) for x in points for a in product(*map(names,x))]
+    assert len(new)==len(set(new))==3**t*2**3
+    b=Q(8**t*3**3,len(new))
+    assert b==Q(3,2)**3 * Q(8,3)**t
+    for n in range(1,4):
+        for I in combinations(range(3),n):
+            def size(rows):return len({tuple(z[i] for i in I) for z in rows})
+            M=size(base)
+            assert size(old)==M**t and size(new)==M**t*2**n<=M**t*3**n
+    print("copies, before, after, b",t,len(old),len(new),b)
+
+quadratic()
+for l in range(1,4): edge_case(l)
+for t in (1,2,4,6): reverse(t)
+```
+
+```text
+one flag, quadratic double read 686 four vs five slots
+bits, controls, tangent slots, one-edit minimum, trials 1 3 7 8 324
+bits, controls, tangent slots, one-edit minimum, trials 2 4 10 12 5832
+bits, controls, tangent slots, one-edit minimum, trials 3 5 13 16 104976
+copies, before, after, b 1 3 24 9
+copies, before, after, b 2 9 72 24
+copies, before, after, b 4 81 648 512/3
+copies, before, after, b 6 729 5832 32768/27
+```
+
+</details>
+
+<details>
+<summary>別の計算で整数の一次と二次の全係数を検査する</summary>
+
+[有限計算で支持された予想] $1\le\ell\le9$ の全候補で、各書き込みを線形形式で保持し、
+二次式は係数の外積で比較する。出力末尾はこの構成で実際に編集した欄数の度数である。
+最小横断数を 1 にする列と、全高次の応答を実行する書き込みとは異なり得る。
+
+```python
+"""Independent finite checks for the borderline L=ell+2, no dependencies.
+A coordinate of a linear form is its coefficient, quadratic forms are
+compared as full outer-product matrices (stronger than comparing polynomials).
+"""
+from itertools import product
+from collections import Counter
+
+def vector(n,j):
+    return tuple(int(i==j) for i in range(n))
+
+def add(*xs):
+    return tuple(map(sum,zip(*xs)))
+
+def sub(x,y):
+    return tuple(a-b for a,b in zip(x,y))
+
+def square(x):
+    return tuple(s*t for s in x for t in x)
+
+def decode(L,ell,slots):
+    u,w,z = slots[:L],slots[L:2*L],slots[2*L:]
+    assert len(z)==ell
+    zero=tuple(0 for c in u[0])
+    return (tuple(map(add,u,w)),z,(add(*u),add(*w),zero),
+            tuple((sub(square(t),square(a)), square(a)) for t,a in zip(z,u)))
+
+def check(ell):
+    L=ell+2
+    n=L+ell
+    h=L+2*ell+2
+    assert h==2*L+ell
+    basis=tuple(vector(n,i) for i in range(n))
+    r,t=basis[:L],basis[L:]
+    zero=(0,)*n
+    zero2=square(zero)
+    derivative_cols=set()
+    for j in range(h):
+        d=decode(L,ell,tuple((v,) for v in vector(h,j)))
+        derivative_cols.add(tuple(v[0] for v in d[0]+d[1]+d[2]))
+    demanded=set()
+    edit_hist=Counter()
+    for bits in product(range(2),repeat=ell):
+        for a in (0,1):
+            goals=tuple(add(*r) if k==a else zero for k in range(3))
+            out=tuple(tuple(square(t[j]) if b==bits[j] else zero2 for b in (0,1))
+                      for j in range(ell))
+            u=tuple(v if b else zero for b,v in zip(bits,t))
+            u=u+(sub(goals[0],add(*u)),zero)
+            w=tuple(map(sub,r,u))
+            slots=u+w+t
+            assert decode(L,ell,slots)==(r,t,goals,out)
+            for j in range(n):
+                demand=tuple(row[j] for row in r+t+goals)
+                assert demand in derivative_cols
+                demanded.add(demand)
+                edit_hist[sum(bool(row[j]) for row in slots)]+=1
+    assert len(demanded)==h
+    # Each varying bit requires a different slot for each of its two
+    # assignments under a genuine one-edit solution, via the public inverse.
+    assert 2*L+2*ell>h
+    print(f'ell={ell} L={L} h={h} candidates={2**(ell+1)} '
+          f'tau=1 single-edit minimum={2*L+2*ell} '
+          f'actual writes in this tau=1 construction={dict(sorted(edit_hist.items()))}')
+
+if __name__=="__main__":
+    for ell in range(1,10):
+        check(ell)
+```
+
+```text
+ell=1 L=3 h=7 candidates=4 tau=1 single-edit minimum=8 actual writes in this tau=1 construction={1: 10, 3: 4, 5: 2}
+ell=2 L=4 h=10 candidates=8 tau=1 single-edit minimum=12 actual writes in this tau=1 construction={1: 28, 3: 12, 5: 8}
+ell=3 L=5 h=13 candidates=16 tau=1 single-edit minimum=16 actual writes in this tau=1 construction={1: 72, 3: 32, 5: 24}
+ell=4 L=6 h=16 candidates=32 tau=1 single-edit minimum=20 actual writes in this tau=1 construction={1: 176, 3: 80, 5: 64}
+ell=5 L=7 h=19 candidates=64 tau=1 single-edit minimum=24 actual writes in this tau=1 construction={1: 416, 3: 192, 5: 160}
+ell=6 L=8 h=22 candidates=128 tau=1 single-edit minimum=28 actual writes in this tau=1 construction={1: 960, 3: 448, 5: 384}
+ell=7 L=9 h=25 candidates=256 tau=1 single-edit minimum=32 actual writes in this tau=1 construction={1: 2176, 3: 1024, 5: 896}
+ell=8 L=10 h=28 candidates=512 tau=1 single-edit minimum=36 actual writes in this tau=1 construction={1: 4864, 3: 2304, 5: 2048}
+ell=9 L=11 h=31 candidates=1024 tau=1 single-edit minimum=40 actual writes in this tau=1 construction={1: 10752, 3: 5120, 5: 4608}
+```
+
+</details>
+
+
+<details>
+<summary>一欄の問題から戻した三角形の価格を二つずつの範囲で検算する</summary>
+
+[有限計算で支持された予想] $A_5,A_6,A_7$ の三角形で両端に各二つの範囲を置く。
+一つの点の像と逆像の所属先で定め、互いに重なってもよい。
+中央は組み合わせる両端を決めてから許せる最大の範囲を二つ作る。
+中央で同じ範囲になる場合は一つとして価格を再計算した。
+合計 1,542,900 配置で各単独の価格を $1/2$、$D$ を上界 $n-1$ に置き換えて試す。
+表示の最大値は中央の二範囲が相異なる場合である。
+
+```python
+from itertools import permutations, combinations, combinations_with_replacement, product
+from fractions import Fraction
+
+def canonical_pairs(n):
+    # Four membership counts classify two ordered subsets up to S_n.
+    # Some class has >=2 elements. Its transposition corrects parity,
+    # so classification holds independently under A_n on either side.
+    for a in range(n+1):
+        for b in range(n+1-a):
+            for c in range(n+1-a-b):
+                x0=(1<<(a+c))-1
+                x1=((1<<(b+c))-1)<<a
+                if x0 and x1 and x0!=x1:
+                    yield x0,x1
+
+def even_permutations(n):
+    for p in permutations(range(n)):
+        if sum(x>y for x,y in combinations(p,2))%2==0:
+            yield p
+
+def check(n):
+    D=n-1 # upper bound from the permutation representation
+    perms=list(even_permutations(n))
+    size=n*n*len(perms)
+    points=range(n)
+    transitions=[[0]*n for _ in points]
+    for t,b in enumerate(perms):
+        for x,y in enumerate(b):
+            transitions[x][y]|=1<<t
+    labels=list(canonical_pairs(n))
+    atoms={x for pair in labels for x in pair}
+    invalid,cell={},{}
+    for X,Z in product(atoms,repeat=2):
+        forbid=area=0
+        for x,y in product(points,repeat=2):
+            if X>>x&1 and Z>>y&1:
+                forbid |= transitions[x][y]
+                area |= 1<<(n*x+y)
+        invalid[X,Z]=forbid
+        cell[X,Z]=area
+    E=[tuple(j for j in range(4) if m>>j&1) for m in range(1,16)]
+    choices=[(i,j) for i,j in combinations_with_replacement(range(len(E)),2)
+             if all((i+1|j+1)&side for side in (3,12,5,10))]
+    trials=valid=merged=0
+    best=0
+    witness=None
+    for X,Z in product(labels,repeat=2):
+        pairs=list(product(X,Z))
+        B=[]
+        for e in E:
+            bad=area=0
+            for idx in e:
+                bad |= invalid[pairs[idx]]
+                area |= cell[pairs[idx]]
+            mask=(1<<len(perms))-1-bad
+            B.append((area,mask,area.bit_count()*mask.bit_count()))
+        trials+=len(choices)
+        for i,j in choices:
+            a,b,u=B[i]
+            c,d,v=B[j]
+            if not b or not d:
+                continue
+            volume=u+v-(a&c).bit_count()*(b&d).bit_count()
+            # F=1 at singleton prices 1/2. Test in exact squared form.
+            if b==d:
+                merged+=1
+                assert (D*volume)**2 <= 4*size**2
+                continue
+            valid+=1
+            assert (D*volume)**2 <= 8*size**2
+            if volume>best:
+                best=volume
+                witness=(X,Z,E[i],E[j])
+    print(f'A{n}: {trials} incidence patterns, {valid} distinct and {merged} merged maximal pairs, '
+          f'largest mu={Fraction(best,size)}, '
+          f'max (D*mu)^2/8={Fraction((D*best)**2,8*size**2)}, witness={witness}')
+
+if __name__=="__main__":
+    for n in (5,6,7):
+        check(n)
+```
+
+```text
+A5: 160000 incidence patterns, 12003 distinct and 2253 merged maximal pairs, largest mu=16/125, max (D*mu)^2/8=512/15625, witness=((1, 2), (3, 12), (1, 2), (0, 3))
+A6: 422500 incidence patterns, 35294 distinct and 6502 merged maximal pairs, largest mu=14/135, max (D*mu)^2/8=49/1458, witness=((1, 2), (3, 12), (1, 2), (0, 3))
+A7: 960400 incidence patterns, 85712 distinct and 15412 merged maximal pairs, largest mu=152/1715, max (D*mu)^2/8=103968/2941225, witness=((1, 6), (3, 12), (1, 2), (0, 3))
+```
+
+</details>
+
+<a id="change-synthesis"></a>
+### 7.25　同じ設計のどの判断が変わるか
+
+[開予想] **予想を使う前と後。**
+最初に調べるのは、ある運用点の上で**誰が、どの候補のまま、どの変更を実行できるか**である。
+その点から見た各部門の範囲を、三つの問題で共通に扱える。
+
+| 手を加える条件 | 変わらないもの | 実際に変わるもの |
+| --- | --- | --- |
+| 同じ表を未知の接続先に渡し、候補と集計先を別型から対の型へ替える | 候補、許可組、実装で使える各欄 | 同じ集計先の異なる候補にも (7.12) が使える。全集計先のない行に許される候補が一つになる |
+| 一欄への低減を課す | 公開関係、用意する欄の上限、全量の実行、登録上限 | (7.4) と §7.23 により、同じ範囲に入れられる集計先の集合が変わる |
+| 費用を二部門それぞれから、組として読める種類数に替える | 各範囲の中で許される変更、承認全体の安全性 | 二部門に接する伝達点は一つ。二つの異なる集計先は二つ。四角形では損 $2/3$ を無条件で決定 |
+| 監査する全ての組から任意の一組だけ上限をなくす | 全部門の公開仕様、局所の費用、残る全ての上限 | (7.18) の差。五部門の一欄への低減が可能になる。**元の上限での不可能性が予想による部分** |
+
+[開予想] **作業の順序。** 例えば五部門の十操作なら、中央の担当は各二操作の候補と
+集計先の指定を受け、十操作を順に合成した結果が許されるかを確認する。
+§7.20 の伝達の割当て、試行番号、伝達点と集計先の区画を選んで一行を発行する。
+一件の全件用の試行は、§6.9 の確率的な存在証明の代わりに、
+始点三つと射影直線上の点の二進表記の異なる桁を使ってもよい。
+恒等でない射影変換が動かす始点を選び、伝達しないもう一辺で出会う二点を
+その桁と向きで区別できる。各部門には自分に属する位置の像・逆像への条件と、
+選べる集計先、変更量をどの欄に書くかだけを渡す。
+監査先は自分の部門集合に対応する範囲の組を登録する。
+その後、同じ版の同じ承認である限り、各チームや AI は相手の変更前後の実装を読まずに
+局所検査だけで候補を入れ替えられる。語の積が単位元でないことは行の全組について既に保証されている。
+承認の発行そのものを各部門が独立に行えるとは仮定していない。
+
+
+[開予想] **既知の方法だけでどこまで行けるか。**
+[§6.25](#comparison) に加えて、三つの近い考え方を切り分ける。
+
+- Shearer の不等式、分数辺被覆による関係の結合サイズの上界、線形計画の双対は
+  与えた値を各集合へ射影したときの計数に使える。例えば §7.15 の伝達点を
+  各所属範囲から回収できる場合は (7.16) の割当てが作れる。
+  一般の承認では同じ入力の行を他部門の値にも依存して選べる。各行が直積であっても
+  同じ位置の間で受け渡す点を固定できるとは限らない。§7.21 では
+  実際の記録のエントロピーの全制約と、一組でも価格のない場合の全予想を与えても足りない。
+- 冪等保存演算を使う A1 は未知の接続先での比較を演算の延長に変換する。
+  §6.8 の語だけの射影性を使っても、集計先を加えると任意の集計先演算が残る。
+  各行だけを検証する方法も、極大な行だけを検証する方法も §7.13 で破れる。
+  ここで新たに得たのは、所与の全ての行に対する**二案での必要性と任意案数での十分性**である。
+- [n1027 定理3.6](../../docs/note/n1027_shigure_v2_mathematical_foundations.md)
+  では固定した直結表示と中間表示で横断数を比較する。
+  ここでの問いは、公開関数を保つ固有な空間を選び直しても、指定された数の登録で
+  一欄へ下げられない条件である。多項式の枝の交わりと、同時に実行する手順の必須の列を用いて、
+  登録する範囲を与えられていない空間からもその範囲を読み取る。
+  (7.20) には、初めから二欄の実装が与えられているという制限を付けられる。
+
+
+[開予想] **三つの仮説に戻る。** H1 の「同じ成否」では同じ公開許可組での
+§7.12 の一行の差と §7.23 の二欄から一欄への差を説明できない。
+H2 のうち、交換と修復を独立に判定して最後に突き合わせれば足りるという説明も、
+一欄で許される範囲が交換のためさらに単点に絞られる例を取りこぼす。
+同じ構造を異なる費用で読む H3 を採る。位置を保った B1 からの復元、撤回と退路、
+G-143 との関係は [§6.22](#cross) を使う。
+ただし三つの成否が常に同値だという結論や、全ての有限関係の最適費用を
+一つの群検査が達成するという結論は得ない。
+A13 全体、無限時間の波及半径、一般の導来ブローアップの最適中心、
+記録の再承認や新旧併用の実費はこの結果の外にある。
