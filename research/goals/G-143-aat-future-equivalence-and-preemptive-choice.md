@@ -1,7 +1,7 @@
 # G-143-aat-future-equivalence-and-preemptive-choice — 未来の選択肢からの復元と先読みなし選択の大予想発見
 
 - `id`: `G-143-aat-future-equivalence-and-preemptive-choice`
-- `status`: `active`
+- `status`: `completed`
 - `research mode`: `conjecture-discovery`
 - 実行スキル: [conjecture-discovery-loop](../../.codex/skills/conjecture-discovery-loop/SKILL.md)
 - 親プログラム: [n1040（AAT・SHIGUREが解くべき10の問題）](../../docs/note/n1040_ten_problems_of_aat_and_shigure.md) 第 1 問 × 第 2 問 × 第 7 問 ＋ 横断構想
