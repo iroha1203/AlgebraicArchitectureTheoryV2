@@ -10,14 +10,37 @@ use archsig_ir::model::{FieldState, IrInvariant, IrValue};
 use archsig_ir::{
     BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingCode, FindingKind, HumanGate,
     IrError, IrResult, NextAction, OriginKind, ProofScopeKind, ResponseEnvelope, Severity,
-    SourceLocation, Verdict, WireJson, WireJsonExt, encode_ir_value, provenance_to_location,
+    SourceLocation, Verdict, WireJson, encode_ir_value, provenance_to_location,
 };
 use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Clone, Debug)]
+enum ObsState {
+    Known(IrValue),
+    Missing,
+    Absent,
+}
+
+fn obs_states_equal(a: &ObsState, b: &ObsState) -> bool {
+    match (a, b) {
+        (ObsState::Known(va), ObsState::Known(vb)) => archsig_eval::values_equal(va, vb),
+        (ObsState::Missing, ObsState::Missing) | (ObsState::Absent, ObsState::Absent) => true,
+        _ => false,
+    }
+}
+
+fn assignment_maps_equal(a: &BTreeMap<String, IrValue>, b: &BTreeMap<String, IrValue>) -> bool {
+    a.len() == b.len()
+        && a.iter().all(|(k, va)| {
+            b.get(k)
+                .is_some_and(|vb| archsig_eval::values_equal(va, vb))
+        })
+}
+
+#[derive(Clone, Debug)]
 struct SnapSlotObs {
     snapshot: String,
-    value: Option<IrValue>,
+    state: ObsState,
     formatted: String,
     origin_id: Option<String>,
     origin_kind: Option<OriginKind>,
@@ -268,7 +291,6 @@ fn collect_disputed_slots(
 
     for ((subj_id, fname), type_qname) in slot_meta {
         let mut obs_list = Vec::with_capacity(compare_snapshots.len());
-        let mut distinct_formatted = BTreeSet::new();
         let mut has_static_anchor = false;
         for sid in compare_snapshots {
             let snap = &ctx.ir.object_model.snapshots[sid];
@@ -286,43 +308,44 @@ fn collect_disputed_slots(
                     ) {
                         has_static_anchor = true;
                     }
-                    let formatted = format_ir_value(value);
-                    distinct_formatted.insert(formatted.clone());
+                    // 自己スナップショット参照（`@sid/x` → `SelfSubjectRef(x)`）を正規化し、
+                    // `Set`/`Map`/`Ctor` を含む意味同値で比較する（R8 Major-1）。
+                    let norm = crate::diff::canonicalize_self_snap_refs(value, sid);
+                    let formatted = format_ir_value(&norm);
                     SnapSlotObs {
                         snapshot: sid.clone(),
-                        value: Some(value.clone()),
+                        state: ObsState::Known(norm),
                         formatted,
                         origin_id: Some(provenance.origin_id.clone()),
                         origin_kind: Some(provenance.origin_kind),
                         location: provenance_to_location(provenance),
                     }
                 }
-                Some(FieldState::Missing { .. }) => {
-                    distinct_formatted.insert("<missing>".to_owned());
-                    SnapSlotObs {
-                        snapshot: sid.clone(),
-                        value: None,
-                        formatted: "<missing>".to_owned(),
-                        origin_id: None,
-                        origin_kind: None,
-                        location: None,
-                    }
-                }
-                None => {
-                    distinct_formatted.insert("<absent>".to_owned());
-                    SnapSlotObs {
-                        snapshot: sid.clone(),
-                        value: None,
-                        formatted: "<absent>".to_owned(),
-                        origin_id: None,
-                        origin_kind: None,
-                        location: None,
-                    }
-                }
+                Some(FieldState::Missing { .. }) => SnapSlotObs {
+                    snapshot: sid.clone(),
+                    state: ObsState::Missing,
+                    formatted: "<missing>".to_owned(),
+                    origin_id: None,
+                    origin_kind: None,
+                    location: None,
+                },
+                None => SnapSlotObs {
+                    snapshot: sid.clone(),
+                    state: ObsState::Absent,
+                    formatted: "<absent>".to_owned(),
+                    origin_id: None,
+                    origin_kind: None,
+                    location: None,
+                },
             };
             obs_list.push(obs);
         }
-        if distinct_formatted.len() <= 1 {
+        let all_semantically_equal = obs_list.first().is_none_or(|first| {
+            obs_list[1..]
+                .iter()
+                .all(|o| obs_states_equal(&first.state, &o.state))
+        });
+        if all_semantically_equal {
             agreed_slots += 1;
             continue;
         }
@@ -546,34 +569,43 @@ fn build_compare_candidates(
     per_snap_verdicts: &BTreeMap<String, (Verdict, BTreeSet<String>)>,
 ) -> Vec<CandidateEntry> {
     let mut candidates = Vec::new();
-    let mut seen_assign_keys: BTreeSet<String> = BTreeSet::new();
+    let mut seen_assign_maps: Vec<BTreeMap<String, IrValue>> = Vec::new();
     if disputed.is_empty() {
         return candidates;
     }
 
     for sid in compare_snapshots {
-        let mut assigns = BTreeMap::new();
+        let mut raw_assigns: BTreeMap<String, IrValue> = BTreeMap::new();
         let mut complete = true;
         for d in disputed {
             let Some(obs) = d.observations.iter().find(|o| &o.snapshot == sid) else {
                 complete = false;
                 break;
             };
-            if let Some(val) = &obs.value {
-                assigns.insert(format!("{}.{}", d.subject, d.field), encode_ir_value(val));
+            if let ObsState::Known(val) = &obs.state {
+                raw_assigns.insert(format!("{}.{}", d.subject, d.field), val.clone());
             } else {
                 complete = false;
                 break;
             }
         }
-        if !complete || assigns.is_empty() {
+        if !complete || raw_assigns.is_empty() {
             continue;
         }
-        let assign_wire = WireJson::Obj(assigns.into());
-        let dedup_key = assign_wire.to_canonical_json_line();
-        if !seen_assign_keys.insert(dedup_key) {
+        if seen_assign_maps
+            .iter()
+            .any(|prev| assignment_maps_equal(prev, &raw_assigns))
+        {
             continue;
         }
+        let assign_wire = WireJson::Obj(
+            raw_assigns
+                .iter()
+                .map(|(k, v)| (k.clone(), encode_ir_value(v)))
+                .collect::<BTreeMap<_, _>>()
+                .into(),
+        );
+        seen_assign_maps.push(raw_assigns);
         let (sv, sviols) = &per_snap_verdicts[sid];
         candidates.push(CandidateEntry {
             index: candidates.len(),
@@ -603,31 +635,36 @@ fn build_compare_candidates(
     }
 
     // 3 観測者以上で各分裂スロットに厳密な過半数合意がある場合は majority_vote 案も追加する。
+    // グルーピングも `values_equal` による意味同値で行う（R8 Major-1）。
     if compare_snapshots.len() >= 3 {
-        let mut maj_assigns = BTreeMap::new();
+        let mut maj_raw_assigns: BTreeMap<String, IrValue> = BTreeMap::new();
         let mut all_have_maj = true;
         for d in disputed {
-            let mut counts: BTreeMap<String, (usize, IrValue)> = BTreeMap::new();
+            let mut groups: Vec<(usize, IrValue)> = Vec::new();
             for o in &d.observations {
-                if let Some(val) = &o.value {
-                    counts
-                        .entry(o.formatted.clone())
-                        .and_modify(|(c, _)| *c += 1)
-                        .or_insert((1, val.clone()));
+                if let ObsState::Known(val) = &o.state {
+                    if let Some((cnt, _)) = groups
+                        .iter_mut()
+                        .find(|(_, rep)| archsig_eval::values_equal(rep, val))
+                    {
+                        *cnt += 1;
+                    } else {
+                        groups.push((1, val.clone()));
+                    }
                 }
             }
-            let best = counts.values().max_by_key(|(c, _)| *c);
+            let best = groups.iter().max_by_key(|(c, _)| *c);
             let threshold = compare_snapshots.len() / 2 + 1;
             if let Some((cnt, val)) = best
                 && *cnt >= threshold
             {
-                maj_assigns.insert(format!("{}.{}", d.subject, d.field), encode_ir_value(val));
+                maj_raw_assigns.insert(format!("{}.{}", d.subject, d.field), val.clone());
             } else {
                 all_have_maj = false;
                 break;
             }
         }
-        if all_have_maj && !maj_assigns.is_empty() {
+        if all_have_maj && !maj_raw_assigns.is_empty() {
             // `maj_assigns` 内の全 subject（型一致）を含む最初の比較スナップショットをベースに選ぶ（R5 Minor-1）。
             let maj_base_snap = compare_snapshots.iter().find(|sid| {
                 let snap = &ctx.ir.object_model.snapshots[*sid];
@@ -637,25 +674,33 @@ fn build_compare_candidates(
                         .is_some_and(|s| s.type_qname == d.type_qname)
                 })
             });
-            if let Some(base_sid) = maj_base_snap {
-                let assign_wire = WireJson::Obj(maj_assigns.into());
-                let dedup_key = assign_wire.to_canonical_json_line();
-                if seen_assign_keys.insert(dedup_key) {
-                    candidates.push(CandidateEntry {
-                        index: candidates.len(),
-                        kind: "observer_consensus_choice".to_owned(),
-                        label: format!(
-                            "adopt majority-vote consensus for {} disputed slot(s)",
-                            disputed.len()
-                        ),
-                        cost: None,
-                        payload: WireJson::obj([
-                            ("snapshot", WireJson::Str(base_sid.clone())),
-                            ("consensus", WireJson::Str("majority_vote".to_owned())),
-                            ("assignments", assign_wire),
-                        ]),
-                    });
-                }
+            if let Some(base_sid) = maj_base_snap
+                && !seen_assign_maps
+                    .iter()
+                    .any(|prev| assignment_maps_equal(prev, &maj_raw_assigns))
+            {
+                let assign_wire = WireJson::Obj(
+                    maj_raw_assigns
+                        .iter()
+                        .map(|(k, v)| (k.clone(), encode_ir_value(v)))
+                        .collect::<BTreeMap<_, _>>()
+                        .into(),
+                );
+                seen_assign_maps.push(maj_raw_assigns);
+                candidates.push(CandidateEntry {
+                    index: candidates.len(),
+                    kind: "observer_consensus_choice".to_owned(),
+                    label: format!(
+                        "adopt majority-vote consensus for {} disputed slot(s)",
+                        disputed.len()
+                    ),
+                    cost: None,
+                    payload: WireJson::obj([
+                        ("snapshot", WireJson::Str(base_sid.clone())),
+                        ("consensus", WireJson::Str("majority_vote".to_owned())),
+                        ("assignments", assign_wire),
+                    ]),
+                });
             }
         }
     }

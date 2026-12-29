@@ -1160,6 +1160,170 @@ archmap Sc90Map using Sc90 {
         !sc_assigns.contains_key("p.num"),
         "R5 Major-1 non-target slot p.num must NOT leak into minimal_support assignments: {sc_assigns:?}"
     );
+
+    // 13. R8 Major-1 回帰:
+    //     (a) `@obs1/s1` vs `@obs2/s1`（自己スナップショット Ref）と Set 要素順違いは意味同値で Established (exit 0)
+    //     (b) 3 観測者 Ref 多数決（`@obs1/s1`, `@obs2/s1`, `@obs3/s2`）が 2 対 1 で過半数候補を生成する
+    //     (c) `record --adopt` で採用した新スナップショット `v_adopted` に旧スナップショット `@obs1/s1` 参照が漏洩しない
+    let ws_r8 = TempWs::new("iss8590_r8_ref_set_semantic_compare")?;
+    ws_r8.write("src/r8.ts", "export const R8 = 1;\n")?;
+    let r8_schema = r#"
+schema R8Sch version 1 {
+  entity Node "target node" {
+    healthy: Bool "node healthy";
+  }
+  entity Router "router" {
+    target: Ref<Node> "active backend";
+    tags: Set<Text> "routing tags";
+    weight: Z "weight";
+  }
+}
+"#;
+    let r8_law = r#"
+law R8Law using R8Sch {
+  invariant required route_healthy(r: Router) {
+    r.target.healthy and r.weight >= 1
+  }
+}
+"#;
+    let r8_map = r#"
+archmap R8Map using R8Sch {
+  origin sa observed via static_analysis @ "src/r8.ts:1-1";
+  snapshot obs1 by sa {
+    subject s1: Node by sa @ "src/r8.ts:1-1" { healthy = true; }
+    subject s2: Node by sa @ "src/r8.ts:1-1" { healthy = false; }
+    subject rt: Router by sa @ "src/r8.ts:1-1" {
+      target = @obs1/s1;
+      tags = {"a", "b"};
+      weight = 1;
+    }
+  }
+  snapshot obs2 by sa {
+    subject s1: Node by sa @ "src/r8.ts:1-1" { healthy = true; }
+    subject s2: Node by sa @ "src/r8.ts:1-1" { healthy = false; }
+    subject rt: Router by sa @ "src/r8.ts:1-1" {
+      target = @obs2/s1;
+      tags = {"b", "a"};
+      weight = 1;
+    }
+  }
+  snapshot obs3 by sa {
+    subject s1: Node by sa @ "src/r8.ts:1-1" { healthy = true; }
+    subject s2: Node by sa @ "src/r8.ts:1-1" { healthy = false; }
+    subject rt: Router by sa @ "src/r8.ts:1-1" {
+      target = @obs3/s2;
+      tags = {"a", "b"};
+      weight = 1;
+    }
+  }
+  snapshot obs4 by sa {
+    subject s1: Node by sa @ "src/r8.ts:1-1" { healthy = true; }
+    subject s2: Node by sa @ "src/r8.ts:1-1" { healthy = false; }
+    subject rt: Router by sa @ "src/r8.ts:1-1" {
+      target = @obs4/s1;
+      tags = {"only_x"};
+      weight = 1;
+    }
+  }
+  snapshot obs5 by sa {
+    subject s1: Node by sa @ "src/r8.ts:1-1" { healthy = true; }
+    subject s2: Node by sa @ "src/r8.ts:1-1" { healthy = false; }
+    subject rt: Router by sa @ "src/r8.ts:1-1" {
+      target = @obs5/s1;
+      tags = {"b", "a"};
+      weight = 2;
+    }
+  }
+}
+"#;
+    ws_r8.setup_ws(r8_schema, r8_law, r8_map)?;
+    assert_eq!(parse_env(&cli(&ws_r8, &["lock"]))?.exit_code, 0);
+    // (a) obs1 vs obs2: `@obs1/s1` == `@obs2/s1` かつ `{"a","b"}` == `{"b","a"}` -> Established (exit 0)
+    let cmp_eq = parse_env(&cli(&ws_r8, &["triage", "--compare", "obs1", "obs2"]))?;
+    assert_eq!(
+        cmp_eq.exit_code, 0,
+        "R8 Major-1 self-snapshot Ref and Set order must be semantically equal (exit 0): {cmp_eq:?}"
+    );
+    assert_eq!(cmp_eq.verdict, Verdict::Established);
+
+    // (b) 意味重複排除: obs1 (`@obs1/s1`) + obs2 (`@obs2/s1`) vs obs3 (`@obs3/s2`) -> 2 候補
+    let cmp_dedup = parse_env(&cli(
+        &ws_r8,
+        &["triage", "--compare", "obs1", "obs2", "obs3"],
+    ))?;
+    assert_eq!(cmp_dedup.exit_code, 1);
+    assert_eq!(
+        cmp_dedup.candidates.len(),
+        2,
+        "obs1 & obs2 must deduplicate as semantically identical Ref candidate, leaving 2 candidates: {:?}",
+        cmp_dedup.candidates
+    );
+    // (c) 3 観測者多数決合成: obs4=(s1,{"only_x"},1), obs5=(s1,{"b","a"},2), obs3=(s2,{"a","b"},1)
+    //     -> majority_vote=(s1,{"a","b"},1) が既存 3 観測者のいずれとも異なる第 4 候補として生成される
+    let cmp_maj = parse_env(&cli(
+        &ws_r8,
+        &["triage", "--compare", "obs4", "obs5", "obs3"],
+    ))?;
+    assert_eq!(cmp_maj.exit_code, 1);
+    assert!(
+        cmp_maj.candidates.iter().any(|c| {
+            c.payload.as_obj("p").ok().and_then(|p| p.get("consensus"))
+                == Some(&WireJson::Str("majority_vote".to_owned()))
+        }),
+        "R8 Major-1 3-observer Ref+Set majority_vote candidate must be synthesized: {:?}",
+        cmp_maj.candidates
+    );
+    let r8_maj_idx = cmp_maj
+        .candidates
+        .iter()
+        .position(|c| {
+            c.payload.as_obj("p").ok().and_then(|p| p.get("consensus"))
+                == Some(&WireJson::Str("majority_vote".to_owned()))
+        })
+        .expect("majority_vote index");
+    let r8_h = cmp_maj
+        .handle
+        .as_deref()
+        .expect("r8 triage compare majority handle");
+
+    // (d) `record --adopt` 時に旧スナップショット `@obs4/s1` ではなく自己参照 `s1` として記録される
+    let adopt_r8 = parse_env(&cli(
+        &ws_r8,
+        &[
+            "record",
+            "--map",
+            "maps/m.archmap",
+            "--adopt",
+            &format!("{r8_h}#{r8_maj_idx}"),
+            "--snapshot",
+            "v_adopted",
+            "--extends",
+            "obs3",
+            "--origin",
+            "human_r8",
+        ],
+    ))?;
+    assert_eq!(
+        adopt_r8.exit_code, 0,
+        "record --adopt for Ref candidate failed: {adopt_r8:?}"
+    );
+    let map_after_r8 = fs::read_to_string(ws_r8.root.join("maps/m.archmap"))?;
+    let adopted_section = map_after_r8
+        .split("snapshot v_adopted")
+        .nth(1)
+        .expect("v_adopted section must exist");
+    assert!(
+        !adopted_section.contains("@obs4/")
+            && !adopted_section.contains("@obs5/")
+            && !adopted_section.contains("@obs3/")
+            && adopted_section.contains("target = s1"),
+        "R8 Major-1 record --adopt must write self-snapshot ref `target = s1` without leaking `@obs*/`:\n{adopted_section}"
+    );
+    let ver_r8_adopted = parse_env(&cli(&ws_r8, &["verify", "--snapshot", "v_adopted"]))?;
+    assert_eq!(
+        ver_r8_adopted.exit_code, 0,
+        "verify on v_adopted must pass: {ver_r8_adopted:?}"
+    );
     Ok(())
 }
 

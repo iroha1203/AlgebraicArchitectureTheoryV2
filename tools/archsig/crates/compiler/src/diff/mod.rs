@@ -895,7 +895,10 @@ fn compute_changed_slots(
     changed
 }
 
-fn canonicalize_self_snap_refs(val: &archsig_ir::IrValue, snap_id: &str) -> archsig_ir::IrValue {
+pub(crate) fn canonicalize_self_snap_refs(
+    val: &archsig_ir::IrValue,
+    snap_id: &str,
+) -> archsig_ir::IrValue {
     use archsig_ir::IrValue;
     match val {
         IrValue::SubjectRef { snapshot, subject } if snapshot == snap_id => {
