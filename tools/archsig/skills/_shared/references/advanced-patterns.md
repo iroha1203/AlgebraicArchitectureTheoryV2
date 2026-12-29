@@ -4,7 +4,7 @@ Read [Core Rules](core-rules.md) for provenance, layer boundaries, and freshness
 
 ## 1. Growing From Everyday Basics to High-Leverage Computation
 
-Start with everyday specs, architectural conventions, or PR diffs, and feed mechanical facts from linters/type checkers via `static_analysis`. What to **avoid** is reducing ArchSig to trivial single-file business arithmetic (such as `subtotal - discount == total` or shopping-cart/invoice totals) or duplicating raw syntax checks disconnected from Laws. As your workspace grows, the same `.atoms` / `.law` / `.archmap` model unlocks **architectural and distributed-system computations** that linters, `git merge`, and standalone LLM reviews systematically miss:
+Start with everyday specs, architectural conventions, or PR diffs, and feed mechanical facts from linters/type checkers via `static_analysis`. Rather than stopping at isolated single-file arithmetic or standalone syntax checks that unit tests and linters already cover, grow the same `.atoms` / `.law` / `.archmap` model into **architectural and distributed-system computations** that linters, `git merge`, and standalone LLM reviews systematically miss:
 
 | High-Leverage Problem Class | Why Ordinary Tools Miss It | ArchSig Workflow |
 | --- | --- | --- |
@@ -31,7 +31,7 @@ When 3 or more concurrent PRs modify disjoint files or fields (`git merge` repor
 3. Use `--law-module <SharedBaseLaw>` when validating partial compatibility against a shared base contract while keeping PR-specific target laws isolated.
 
 ### Pattern C: Cross-Layer Production Hardening (IaC + Config + App Code)
-ArchSig shines as a **production hardening and cross-boundary compliance gate** (not a zero-day fuzzer for mature framework defaults—distinguish intentional dev defaults from production requirements):
+ArchSig works best as a **continuous production hardening and cross-boundary compliance gate** that explicitly distinguishes intentional framework development defaults from production requirements:
 1. Anchor Terraform (`*.tf`), Kubernetes YAML, Dockerfiles, and application code (`*.ts`, `*.py`, `*.go`, `*.rs`) under one schema (`uc12-cross-domain-hardening`).
 2. Keep separate Law modules for production hardening profiles vs. experimental/roadmap comparisons so `--law-module` scopes checks cleanly.
 3. Combine `plan-obs --test-cases` with `plan-obs --coverage --expose <Law.pub>` to find `fiber_unseparated` test blind spots, and use `diff --impact --changed -` -> `plan-obs --test-cases --from-diff <h_dif>` in PR CI to compress QA test specifications to only impacted laws.

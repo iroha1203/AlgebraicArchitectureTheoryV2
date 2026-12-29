@@ -23,7 +23,7 @@ From an extracted release bundle `$bundle`, copy or link **`skills/_shared/` alo
 - **OpenAI Codex / Claude Code / generic workspaces**: place `skills/_shared/` and `skills/archsig-*/` (including `agents/openai.yaml` for default prompt metadata) under `.codex/skills/` (or `$CODEX_HOME/skills/`), `.claude/skills/`, or your tool's equivalent skills root.
 - **3-step CLI resolution**: When invoked outside the extracted bundle, each execution SKILL resolves `cli` in order: (1) explicit path or `$ARCHSIG_BIN` -> (2) bundle-relative `"$skill/../../bin/archsig"` -> (3) `command -v archsig` on `$PATH`, and verifies `format: "archsig.response/1"` and `semantics: "archsig/0.6.0"` via `archsig version`. If missing or incompatible in all three locations, it reports unverified and stops without compiling from source.
 
-## 2. Four-Part Framing and Example Prompt
+## 2. Four-Part Framing and Example Prompts
 
 At the start of a task, the SKILL structures the request into four explicit parts while keeping `--root` (target repository) separate from `$work` (writable ArchSig workspace):
 
@@ -81,7 +81,15 @@ For numeric-guarded state transitions, chain tla export -> TLC -> tla ingest -> 
 
 Load only the reference needed from `skills/_shared/references/`:
 
-- `core-rules.md` (single source of truth for 3-step binary resolution, layer boundaries, 5 non-confusion rules, 4-stage freshness guardrail, 4 HumanGates) / `advanced-patterns.md` (growing from everyday basics into six high-leverage modeling patterns + production scaling best practices) / `cli-workflow.md` (all 16 commands, 10 exit codes, 4-category recovery for 26 `UndeterminedCode`s) / `inputs-and-dsl.md` (Unified DSL syntax, 7 primitives, `Ref`/`Owned`/`arrow`/`Set`/`Map`/`forall`/`match`) / `shigure-routing.md` (goal-to-command routing) / `static-analysis-intake.md` (Rust/TS/Python/Go/OpenAPI/SQL recipes & `triage`) / `observation-discipline.md` (usage context & 4-stage lock recovery) / `tla-bridge.md` (exportable subset, TLC invocation, `TlcCheckRecord`, 6 ingestion outcomes) / `common-loop.md` (scale-based capture & `compose`)
+- `core-rules.md`: Single source of truth for 3-step binary resolution, layer boundaries, 5 non-confusion rules, 4-stage freshness guardrail, and 4 HumanGates
+- `advanced-patterns.md`: Growing from everyday basics into six high-leverage modeling patterns + production scaling best practices
+- `cli-workflow.md`: All 16 commands, 10 exit codes, and 4-category recovery for 26 `UndeterminedCode`s
+- `inputs-and-dsl.md`: Unified DSL syntax, 7 primitives, and `Ref`/`Owned`/`arrow`/`Set`/`Map`/`forall`/`match` examples
+- `shigure-routing.md`: Goal-to-command routing table
+- `static-analysis-intake.md`: Rust/TS/Python/Go/OpenAPI/SQL extraction recipes & `triage`
+- `observation-discipline.md`: Usage-context reading & 4-stage lock recovery
+- `tla-bridge.md`: Exportable subset, TLC invocation, `TlcCheckRecord`, and 6 ingestion outcomes
+- `common-loop.md`: Scale-based capture & `compose` workflows
 
 Run `verify-assets.sh` in an isolated temp directory to verify every fixture (UC-1..UC-12), negative contract, and relative link across all 7 SKILLs without Python or `jq`:
 

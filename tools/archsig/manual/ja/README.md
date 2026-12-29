@@ -11,7 +11,7 @@ ArchSig v0.6.1 の利用者向けマニュアルです。同梱 SKILL 群（`ski
 | 1 | [概要と基本概念](01-overview.md) | ArchSig の役割、日常開発の基本から高度応用までの全体像、既存 Linter との分業、統一 DSL 入力と 3 値判定、最小核概念 6 語、対象範囲 |
 | 2 | [クイックスタート](02-quickstart.md) | バンドル確認、`verify-assets.sh` 動作確認、同梱 SKILL で始める手順、基本検証から結合制約の無回帰修復まで一周する CLI デモ |
 | 3 | [同梱 SKILL ガイド（専門 5 本＋統合＋ヘルプ）](03-bundled-skill.md) | 7 本の SKILL の使い分けと配置、基本 2 本＋応用 3 本の依頼テンプレート、標準 4 ステップ、ユーザーへ返される 4 つの判断関門 |
-| 4 | [入出力の仕組みと読み方](04-inputs-and-outputs.md) | `archsig.workspace`・`.atoms`・`.law`・`.archmap`・`archsig.lock` の構造、重複・異由来保護、`archsig.response/1`・10 終了コード・`evidence.json`・`-H` 表示 |
+| 4 | [入出力の仕組みと読み方](04-inputs-and-outputs.md) | `archsig.workspace`・`.atoms`・`.law`・`.archmap`・`archsig.lock` の構造、重複代入・上書き保護、`archsig.response/1`・10 終了コード・`evidence.json`・`-H` 表示 |
 | 5 | [実践利用ケース集](05-use-cases.md) | 第 1 段階（基本の仕様・層構造・PR 差分・競合整理）→ 第 2 段階（修復・QA・越境硬化・段階検証）→ 第 3 段階（結合修復・3 枝高次合流・将来耐性・段階移行・復元・TLA+）の全 13 シナリオ |
 | 6 | [CLI コマンドリファレンス](06-cli-and-queries.md) | 全 16 コマンド、共通グローバルフラグ、ハンドル連鎖（`h_...#0`）、利用目的別の SHIGURE 自動選択ルーティング |
 | 7 | [トラブルシューティング・制約・用語集](07-troubleshooting.md) | 全 26 種の判定不能理由（`UndeterminedCode`）と対処、5 つの混同禁止ルール、実践モデリング＆性能チューニング指針、全 50 項目の計算上限、日英用語対応表 |

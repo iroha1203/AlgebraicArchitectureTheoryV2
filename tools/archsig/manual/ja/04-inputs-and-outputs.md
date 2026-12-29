@@ -15,7 +15,7 @@
 - **JSON 入力・手動ハッシュ不要**: `.atoms.json` / `.archmap.json` のような JSON 入力は syntax error（exit `65`）として拒否されます。`.archmap` には `origin` または各事実（`subject` / `update` / フィールド代入 / `candidate` / `branch` / `trace`）に `@ "rel/path:L1-L2"` だけを書きます。`archsig record` で明示 `--at` を指定して再観測したアンカーは `archsig.lock` へ自動同期されます（他の未確認アンカーの鮮度不一致は上書きせず保持します）。
 - **厳密数値**: `Z`（任意精度整数）、`Q`（厳密有理数 `3/2`。整数リテラルも `Q` 文脈では有理数扱い）、`Fp(p)`（素数 `p` を法とする剰余数、例: `2 mod 7`）を使用します。浮動小数点 `1.5`・`-0`・`1/0`・素数以外の法はすべて exit `65` で拒否されます。
 - **結論注入の型レベル禁止**: `is_violation`, `has_mismatch`, `verdict`, `residual_ideal`, `obstruction` 等の結論・診断識別子を `.atoms` / `.archmap` へ入れること（一方で `is_valid` 等は業務状態名として許容）、および `fix` 指定フィールドを `allow` で変更対象にすることは `conclusion_injection`（exit `65`）で拒否されます。
-- **同一スナップショットの重複・由来保護**: 同一 `subject` / `update` ブロック内の同一フィールド重複代入（`duplicate_field_assignment`）および、同一スナップショット内で `static_analysis` / `human_adopted` 確定スロットへ `llm_candidate` が異なる値を直接上書きする操作（`cross_origin_overwrite_blocked`）は exit `65` で自動拒否されます。複数ソース間の食い違いは `--candidate` で分離記録し、`archsig triage` で優先順位を付けて判断します。
+- **同一スナップショットの重複代入・上書き保護**: 同一 `subject` / `update` ブロック内の同一フィールド重複代入（`duplicate_field_assignment`）および、同一スナップショット内で `static_analysis` / `human_adopted` 確定スロットへ `llm_candidate` が異なる値を直接上書きする操作（`cross_origin_overwrite_blocked`）は exit `65` で自動拒否されます。複数ソース間の食い違いは `--candidate` で分離記録し、`archsig triage` で優先順位を付けて判断します。
 
 ### 統一 DSL クイックリファレンス
 

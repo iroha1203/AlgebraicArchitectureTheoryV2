@@ -168,7 +168,7 @@ archsig solve --change TimeoutPolicy.retune_timeouts --snapshot v1 \
 archsig solve --change TimeoutPolicy.retune_timeouts --snapshot v1 -H
 ```
 
-For all 13 practical scenarios—including 3-branch higher-order semantic PR merge conflicts and integer impossibility proofs (`uc11`), Terraform + Kubernetes + TypeScript hardening with diff-scoped QA compression (`uc12`), TLA+ bridging, and staged migrations—see [Practical Use Cases](manual/en/05-use-cases.md) and `skills/_shared/scripts/verify-assets.sh`.
+For all 13 practical scenarios—including 3-branch higher-order semantic PR merge conflicts and integer impossibility proofs (`uc11`), Terraform + Kubernetes + TypeScript hardening with diff-scoped QA compression and cross-origin overwrite protection (`uc12`), TLA+ bridging, and staged migrations—see [Practical Use Cases](manual/en/05-use-cases.md) and `skills/_shared/scripts/verify-assets.sh`.
 
 ## Using the Results
 

@@ -168,7 +168,7 @@ archsig solve --change TimeoutPolicy.retune_timeouts --snapshot v1 \
 archsig solve --change TimeoutPolicy.retune_timeouts --snapshot v1 -H
 ```
 
-3 枝 Borromean 高次 PR 合流・整数性ギャップの数学的不可能証明（`uc11`）、Terraform × Kubernetes × TypeScript 越境硬化監査・差分 QA 圧縮・異由来ガード（`uc12`）、TLA+ 双方向連携、段階移行を含む全 13 シナリオは [実践利用ケース集](manual/ja/05-use-cases.md) と `skills/_shared/scripts/verify-assets.sh` でそのまま手元再現できます。
+3 枝の高次意味 PR 合流・整数性ギャップの数学的不可能証明（`uc11`）、Terraform × Kubernetes × TypeScript 越境硬化監査・差分 QA 圧縮・異なる取得手段による上書き防止（`uc12`）、TLA+ 双方向連携、段階移行を含む全 13 シナリオは [実践利用ケース集](manual/ja/05-use-cases.md) と `skills/_shared/scripts/verify-assets.sh` でそのまま手元再現できます。
 
 ## 結果をどう使うか
 

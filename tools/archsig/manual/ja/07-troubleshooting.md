@@ -98,11 +98,11 @@
 ArchSig の精度と高速性を実戦コードベースで最大限引き出すための 6 つの設計習慣です。
 
 1. **ファイル／クラス単位で `subject` を分ける**: 監査証跡の `locations[]` でピンポイントのファイル・1-based 行範囲を得るため、複数ファイルの事実を 1 つの `subject` にまとめず、ファイルまたはコンポーネント単位で `subject` を分離します。
-2. **スナップショット起点オリジンには低チャーンなファイルを割り当てる**: `snapshot v1 by o_base` の起点 `o_base` に頻繁に編集される機能ファイルを置くと、そのファイル変更時に `plan-obs --test-cases --from-diff` が全ルールへ波及します。起点は `package.json`・`Cargo.toml`・`config/manifest.yaml` などの低チャーンファイルにし、各ファイル固有のオリジンは `subject x: T by o_file` で個別に紐づけます。
+2. **スナップショット起点オリジンには変更頻度の低いファイルを割り当てる**: `snapshot v1 by o_base` の起点 `o_base` に頻繁に編集される機能ファイルを置くと、そのファイル変更時に `plan-obs --test-cases --from-diff` が全ルールへ波及します。起点は `package.json`・`Cargo.toml`・`config/manifest.yaml` などの変更頻度の低いファイルにし、各ファイル固有のオリジンは `subject x: T by o_file` で個別に紐づけます。
 3. **大規模な二重 `forall` は外側量化子を引数へリフトする**: 数百〜数千エンティティ規模で `invariant check(s: System) { forall m in owned<Module>(s). forall d in owned<Dependency>(s). ... }` とネストすると 1 式あたりの評価ステップ上限に当たりやすく並列化も効きにくくなります。外側を引数へ展開した `invariant check(s: System, m: Owned<Module, s>) { forall d in owned<Dependency>(s). ... }` に書くと、各タプルで評価ステップが独立し `--jobs N` 並列実行も最大限に効きます（出力は 1 バイト単位で決定論一致）。
 4. **257 対象以上の大規模ワークスペースでは `--limit max_enum_points` と `--jobs` を併用する**: 既定 `max_enum_points = 256` を超えるモデルでは `--limit max_enum_points=4096 --jobs 4` のように明示引き上げします（プロジェクト恒久設定は `archsig.workspace` の `limit max_enum_points = 4096;`）。
 5. **本番制約 Law・対照実験 Law・ガード付き操作 Law はモジュール分離する**: 異なる目的のルールを別 `law` モジュールへ分け、`--law-module <Mod>`（`compose --merge --law-module` 含む）で明示的にスコープ指定します。
-6. **機械抽出できる事実は `static_analysis`、意味読解は `llm_candidate` へ厳密分離する**: `static_analysis` を土台にすることで異由来上書きガードが働き、曖昧な意味スロットの揺らぎだけを `triage` で短時間に収束させられます。
+6. **機械抽出できる事実は `static_analysis`、意味読解は `llm_candidate` へ厳密分離する**: `static_analysis` を土台にすることで異なる取得手段による上書き防止（`cross_origin_overwrite_blocked`）が働き、曖昧な意味スロットの揺らぎだけを `triage` で短時間に収束させられます。
 
 ## 6. 日英用語対応表
 

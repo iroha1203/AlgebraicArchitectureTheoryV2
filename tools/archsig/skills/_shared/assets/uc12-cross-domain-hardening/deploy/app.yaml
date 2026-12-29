@@ -1,3 +1,4 @@
+# Minimal illustrative fixture for cross-domain hardening checks
 apiVersion: apps/v1
 kind: Deployment
 spec:

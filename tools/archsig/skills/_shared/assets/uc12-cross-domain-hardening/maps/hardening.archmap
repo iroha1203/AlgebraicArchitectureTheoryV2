@@ -1,9 +1,9 @@
 archmap HardeningObs using ProdHardening {
   origin sa_manifest observed via static_analysis @ "config/manifest.yaml:1-2";
 
-  origin sa_tf observed via static_analysis @ "infra/storage.tf:1-5";
+  origin sa_tf observed via static_analysis @ "infra/storage.tf:2-6";
 
-  origin sa_k8s observed via static_analysis @ "deploy/app.yaml:1-5";
+  origin sa_k8s observed via static_analysis @ "deploy/app.yaml:2-6";
 
   origin sa_session observed via static_analysis @ "src/session.ts:1-6";
 

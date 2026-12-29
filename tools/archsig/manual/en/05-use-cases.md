@@ -38,10 +38,10 @@ These 13 playbooks are organized into **three progressive stages**, taking you f
 
 ## Scenario 1: Verify Code Against Specs and Business Rules
 
-- **When to use**: You want to confirm that specifications and design conventions (API auth preconditions, state-transition guards, service configuration caps) actually hold in code—without false positives on cases where a rule's precondition does not apply.
+- **When to use**: You want to confirm that specifications and design conventions (API auth preconditions, state-transition guards, service configuration caps, or domain limits) actually hold in code—without false positives on cases where a rule's precondition does not apply (the bundled minimal syntax fixture `uc1-basic-rules` uses an `Invoice` cap/consistency rule to illustrate the basic commands).
 - **Assets**: `skills/_shared/assets/uc1-basic-rules/`
 - **How it works**:
-  1. Record observed code facts with `archsig record` (single call or atomic `--batch <FILE|->`). Source line anchors and `archsig.lock` are managed automatically (minimal command shape from the bundled `uc1-basic-rules` fixture):
+  1. Record observed code facts with `archsig record` (single call or atomic `--batch <FILE|->`). Source line anchors and `archsig.lock` are managed automatically:
      ```sh
      archsig record --map maps/billing.archmap --snapshot v1 \
        --origin sa_ok --mode observed --via static_analysis --at src/invoice.rs:1-1 \
@@ -67,7 +67,7 @@ These 13 playbooks are organized into **three progressive stages**, taking you f
 - **How it works**:
   1. **Synthesize repair candidates**: `archsig solve --change Rules.fix_pair --snapshot v0` returns indexed candidates `h_...#0, #1, ...` (supporting mixed `Bool`/enum + `Z`/`Q`/`Fp` parameters and nonlinear constraints).
   2. **Inspect reasoning and re-verify before editing**: Check candidate assignments with `archsig show h#0`, inspect observed facts and applicability with `archsig explain h -H`, and re-verify against the original rules via `archsig verify --on h#0`.
-  3. **Minimize edit scope and cost**: `archsig solve --change Rules.fix_pair --snapshot v0 --optimize scope,cost` computes inclusion-minimal edit scopes and Pareto-optimal tradeoffs.
+  3. **Minimize edit scope/cost and materialize a patch**: `archsig solve --change Rules.fix_pair --snapshot v0 --optimize scope,cost` computes inclusion-minimal edit scopes and Pareto-optimal tradeoffs; chain `archsig solve --from <pareto>#0` to materialize a concrete patch from a chosen Pareto point.
 
 ## Scenario 4: Diagnose Rejected Edits and Compare Designs for Future Requirements
 
@@ -85,7 +85,7 @@ These 13 playbooks are organized into **three progressive stages**, taking you f
 - **How it works**:
   1. **Detect drift**: `archsig status --freshness` distinguishes pure line shifts (`line_shifted`) from edited code (`stale_content`) and exits `1`. Plain `archsig lock` refuses to overwrite drifted digests silently.
   2. **Auto-track pure line shifts**: `archsig lock --relocate` atomically updates moved line ranges across `.archmap` and `archsig.lock`.
-  3. **Narrow impact and diff before/after**: `archsig diff --impact` lists only the design rule declarations affected by changed files. After recording the updated snapshot, `archsig diff v0 v1 [--snf-reuse]` reports fixes (`invariant_fixed`) and regressions (`invariant_regression`).
+  3. **Narrow impact, verify impacted rules, and diff before/after**: `archsig diff --impact` (emitting `<h_dif>`) lists only the design rule declarations affected by changed files, and `archsig verify --from-diff <h_dif>` re-verifies only those impacted rules. After recording the updated snapshot, `archsig diff v0 v1 [--snf-reuse]` reports fixes (`invariant_fixed`) and regressions (`invariant_regression`).
   4. **Verify boundary-preserving internal swaps**: `archsig compose --internal-replace --expose BeforeLaw.pub_api --before-law BeforeLaw --after-law AfterLaw` checks whether replacing an internal implementation preserves all exposed guarantees.
 
 ## Scenario 6: Prioritize Conflicts Across Static Analysis, LLM Readings, and Specs

@@ -8,7 +8,7 @@
 
 ### 第 1 段階: 日常開発の基本（仕様チェック・層構造・PR 差分・競合整理）
 
-| 順 | 現場の課題・やりたいこと | シナリオ | 主コマンド | 推奨 SKILL |
+| # | 現場の課題・やりたいこと | シナリオ | 主コマンド | 推奨 SKILL |
 | ---: | --- | --- | --- | --- |
 | 1 | 仕様書・設計規約・前提条件をコードが守っているか確認したい | [シナリオ 1](#シナリオ-1-仕様書や業務ルールを実装コードが守っているか検証する) | `record`, `verify` | `archsig-spec-check` |
 | 2 | レイヤードアーキテクチャの依存方向・所有関係・ファンアウト上限を守りたい | [シナリオ 2](#シナリオ-2-レイヤードアーキテクチャの依存方向所有関係ファンアウト上限を守る) | `verify`, `solve` | `archsig-spec-check` / `archsig-design-explore` |
@@ -17,16 +17,16 @@
 
 ### 第 2 段階: 修復・品質保証（QA）・越境監査・段階検証
 
-| 順 | 現場の課題・やりたいこと | シナリオ | 主コマンド | 推奨 SKILL |
+| # | 現場の課題・やりたいこと | シナリオ | 主コマンド | 推奨 SKILL |
 | ---: | --- | --- | --- | --- |
 | 3 | ルール違反を壊さず直す修正案を探し、最小の変更範囲・コストに絞りたい | [シナリオ 3](#シナリオ-3-ルール違反の修正案を探し最小の変更範囲コストに絞る) | `solve`, `solve --optimize`, `solve --from`, `explain`, `verify --on` | `archsig-design-explore` |
-| 13 | Terraform・K8s YAML・アプリ越境で本番硬化監査し、QA 盲点検出と差分 QA テスト圧縮・異由来ガードを回したい | [シナリオ 13](#シナリオ-13-iac設定アプリ越境の本番硬化監査と差分駆動-qa-テスト圧縮) | `verify`, `plan-obs --coverage`, `diff --impact`, `plan-obs --test-cases --from-diff` | `archsig-spec-check` / `archsig-test-design` |
+| 13 | Terraform・K8s YAML・アプリ越境で本番硬化監査し、QA 盲点検出・差分 QA 圧縮・上書き保護を回したい | [シナリオ 13](#シナリオ-13-iac設定アプリ越境の本番硬化監査と差分駆動-qa-テスト圧縮) | `verify`, `plan-obs --coverage`, `diff --impact`, `plan-obs --test-cases --from-diff` | `archsig-spec-check` / `archsig-test-design` |
 | 7 | 大規模コードを全部読まずに段階検証し、任意長操作や局所修正の安全性を確かめたい | [シナリオ 7](#シナリオ-7-コード全体を読まずに段階検証し操作や局所修正の安全性を確かめる) | `verify`, `verify --all-words`, `verify --closed-scope`, `plan-obs` | `archsig-spec-check` / `archsig-observe` |
 | 9 | Go・TypeScript・Rust 混在のサービス横断で整合性と ID 同一性を確認したい | [シナリオ 9](#シナリオ-9-多言語マイクロサービス横断で整合性と-id-同一性を確認する) | `verify`, `triage --aliases` | `archsig-observe` |
 
 ### 第 3 段階: 高度なアーキテクチャ計算（結合修復・高次合流・将来耐性・段階移行・復元・TLA+）
 
-| 順 | 現場の課題・やりたいこと | シナリオ | 主コマンド | 推奨 SKILL |
+| # | 現場の課題・やりたいこと | シナリオ | 主コマンド | 推奨 SKILL |
 | ---: | --- | --- | --- | --- |
 | 12 | 結合制約のナイーブ修正を事前阻止し、3 枝並行 PR の高次意味コンフリクトと整数性不可能証明を検証したい | [シナリオ 12](#シナリオ-12-結合制約の無回帰修復3-枝高次-pr-合流整数性不可能証明) | `solve --why-not`, `solve`, `compose --merge --law-module`, `solve --diagnose --rational-relax` | `archsig-design-explore` / `archsig-diff-check` |
 | 4 | 手元の変更案が通らない理由を突き止め、実装前に将来要求へ耐える設計を定量比較したい | [シナリオ 4](#シナリオ-4-手元の変更案が通らない理由を突き止め将来の仕様変更に耐える設計を比べる) | `solve --why-not`, `solve --diagnose`, `solve --future-req --compare-law` | `archsig-design-explore` |
@@ -38,10 +38,10 @@
 
 ## シナリオ 1: 仕様書や業務ルールを実装コードが守っているか検証する
 
-- **こんな場面で**: API 認証の前提条件、状態遷移ガード、サービス設定の上限値といった仕様や設計規約が実装コードで守られているか確認したい。「特定状態のときだけ適用されるルール」で不要な誤検出を出したくない。
+- **こんな場面で**: API 認証の前提条件、状態遷移ガード、サービス設定や業務データの上限・整合といった仕様・設計規約が実装コードで守られているか確認したい。「特定状態のときだけ適用されるルール」で不要な誤検出を出したくない（同梱の最小文法サンプル `uc1-basic-rules` では `Invoice` の上限・整合ルールを題材に基本操作を示します）。
 - **サンプルアセット**: `skills/_shared/assets/uc1-basic-rules/`
 - **進め方**:
-  1. 対象コードから読み取った事実を `archsig record`（単発または `--batch <FILE|->` の一括投入）で記録します。ソース行範囲と `archsig.lock` は自動で紐づきます（下例は同梱 `uc1-basic-rules` の最小構文例）。
+  1. 対象コードから読み取った事実を `archsig record`（単発または `--batch <FILE|->` の一括投入）で記録します。ソース行範囲と `archsig.lock` は自動で紐づきます。
      ```sh
      archsig record --map maps/billing.archmap --snapshot v1 \
        --origin sa_ok --mode observed --via static_analysis --at src/invoice.rs:1-1 \
@@ -67,7 +67,7 @@
 - **進め方**:
   1. **修正候補を探索する**: `archsig solve --change Rules.fix_pair --snapshot v0` を実行すると、制約を満たす修正案がインデックス付きハンドル `h_...#0, #1, ...` として返ります（`Bool`/有限 `data` と `Z`/`Q`/`Fp` の混在パラメータや非線形制約にも対応）。
   2. **根拠を確認し、適用前に元ルール上で再検証する**: `archsig show h#0` で割当値を確認し、`archsig explain h -H` で根拠・適用範囲を確認したうえで、`archsig verify --on h#0` を実行して全ルールが通ることを事前に確かめます。
-  3. **変更範囲とコストを最小化する**: `archsig solve --change Rules.fix_pair --snapshot v0 --optimize scope,cost` を実行すると、触る箇所が最小の案やコストとのトレードオフ（パレート最適案）を並べて比較できます。
+  3. **変更範囲とコストを最小化し具体パッチへ実体化する**: `archsig solve --change Rules.fix_pair --snapshot v0 --optimize scope,cost` で最小変更範囲・コストのパレート最適案を比較し、選んだ候補を `archsig solve --from <pareto>#0` で具体パッチへ展開して再検証できます。
 
 ## シナリオ 4: 手元の変更案が通らない理由を突き止め、将来の仕様変更に耐える設計を比べる
 
@@ -85,7 +85,7 @@
 - **進め方**:
   1. **陳腐化を検出する**: `archsig status --freshness` を実行すると、行位置だけずれた箇所（`line_shifted`）と中身が書き換わった箇所（`stale_content`）を区別して報告します（exit `1`）。この状態で通常の `archsig lock` は既存アンカーを無断上書きせず安全停止します。
   2. **行移動だけを安全に追従する**: `archsig lock --relocate` で、内容が変わっていない行移動だけを `.archmap` と `archsig.lock` の双方へ原子的に追従します。
-  3. **影響するルールを絞り、修正前後を比較する**: `archsig diff --impact` で変更ファイルから影響を受ける設計ルール宣言だけを抽出します。修正後のスナップショットを記録したら `archsig diff v0 v1 [--snf-reuse]` で解消（`invariant_fixed`）や退行（`invariant_regression`）を確認します。
+  3. **影響するルールだけを検証し、修正前後を比較する**: `archsig diff --impact`（ハンドル `<h_dif>` を発行）で変更ファイルから影響を受ける設計ルール宣言だけを抽出し、`archsig verify --from-diff <h_dif>` で対象ルールのみを高速に再検証します。修正後のスナップショットを記録したら `archsig diff v0 v1 [--snf-reuse]` で解消（`invariant_fixed`）や退行（`invariant_regression`）を確認します。
   4. **公開 API を固定した内部差し替えを検証する**: `archsig compose --internal-replace --expose BeforeLaw.pub_api --before-law BeforeLaw --after-law AfterLaw` で、外部から見える振る舞いを保ったまま内部実装を置き換えられるか確認します。
 
 ## シナリオ 6: 静的解析・LLM 読解・仕様書の食い違いを優先順位付けして潰す
@@ -151,7 +151,7 @@
 
 ## シナリオ 12: 結合制約の無回帰修復・3 枝高次 PR 合流・整数性不可能証明
 
-- **こんな場面で**: API ゲートウェイ・認証・DB のタイムアウト連鎖のように 1 つの違反を局所修正すると別サービスの SLA 上限が壊れる結合制約がある、3 本以上の並行 PR が互いに素なファイルを変更して `git merge` も 2 本比較も通るのに全体合流で破綻する、あるいは「有理数なら解けるが整数では絶対不可能」なシャード配置要求を証拠付きで切り分けたい。
+- **こんな場面で**: API ゲートウェイ・認証・DB のタイムアウト連鎖のように、1 つの違反を局所修正すると別サービスの SLA 上限が壊れる結合制約を扱いたい。また、互いに素なファイルを変更して `git merge` も 2 本比較も通る 3 本以上の並行 PR の全体合流や、「有理数なら解けるが整数では絶対不可能」なシャード配置要求を証拠付きで切り分けたい。
 - **サンプルアセット**: `skills/_shared/assets/uc11-coupled-borromean-repair/`
 - **進め方**:
   1. **ナイーブな局所修正をコード編集前に阻止する**: `archsig verify --snapshot v1_bug --law-module TimeoutPolicy -H` で 2 件の複合違反（`deadline_budget`, `db_pool_band`）を確認したあと、直感的な局所案を `--why-not` で検査します。
@@ -190,9 +190,9 @@
      archsig plan-obs --coverage --snapshot v2_hardened --expose HardeningLaw.session_surface -H
      ```
      `--coverage` は公開観測に含まれていないフィールドによる識別不能ペア（`fiber_unseparated`）と最小追加観測（`web_sess.cookie_samesite`, `web_sess.cors_wildcard`）を自動提案します。
-  3. **PR 差分に関係するテスト仕様だけへ圧縮する**: スナップショット起点オリジンを低チャーンなマニフェスト（`config/manifest.yaml`）に置くことで、`src/session.ts` 編集時の `diff --impact` → `plan-obs --test-cases --from-diff` が関係するセッション系ルール（11 件）だけに絞り込まれます。
+  3. **PR 差分に関係するテスト仕様だけへ圧縮する**: スナップショット起点オリジンを変更頻度の低いマニフェスト（`config/manifest.yaml`）に置くことで、`src/session.ts` 編集時の `diff --impact` → `plan-obs --test-cases --from-diff` が関係するセッション系ルールのテストケース（11 件）だけに絞り込まれます。
      ```sh
      archsig diff --impact --changed src/session.ts
      archsig plan-obs --test-cases --from-diff <h_dif> --snapshot v2_hardened -H
      ```
-  4. **異由来上書き防止で LLM 観測ゆらぎを遮断する**: `static_analysis` で確定したスロットへ異なる値の `llm_candidate` を上書きしようとすると exit `65`（`cross_origin_overwrite_blocked`）で自動遮断され、`--candidate` ＋ `archsig triage` による安全な競合解決へ誘導されます。
+  4. **異なる取得手段による上書き防止で LLM 観測ゆらぎを遮断する**: `static_analysis` で確定したスロットへ異なる値の `llm_candidate` を上書きしようとすると exit `65`（`cross_origin_overwrite_blocked`）で自動遮断され、`--candidate` ＋ `archsig triage` による安全な競合解決へ誘導されます。

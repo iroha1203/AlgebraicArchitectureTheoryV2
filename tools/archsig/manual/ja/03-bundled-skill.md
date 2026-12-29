@@ -51,7 +51,7 @@ $archsig-diff-check・$archsig-test-design・$archsig-visualize を使い、既�
 # 応用例 3: IaC × 設定 × アプリ越境の本番硬化監査＋網羅診断と差分 QA 圧縮
 $archsig-spec-check と $archsig-test-design を使い、repo=<対象リポジトリ>（--root）、work=<一時出力先> で監査してください。
 保存したいルール: Terraform の KMS 暗号化・90 日保持上限、Kubernetes の TLS とボディ上限 10 MiB、TypeScript セッションの Secure Cookie・SameSite・CORS 認証制約を単一 Law で貫通チェックする。
-ファイル単位で subject を分け、低チャーンなマニフェストをスナップショット起点にして、verify → plan-obs --coverage → diff --impact → plan-obs --test-cases --from-diff まで実行してください。
+ファイル単位で subject を分け、変更頻度の低いマニフェストをスナップショット起点にして、verify → plan-obs --coverage → diff --impact → plan-obs --test-cases --from-diff まで実行してください。
 ```
 
 ```text
@@ -70,8 +70,8 @@ $archsig-observe を使い、現行設計と代替設計を solve --future-req -
 ## 3. SKILL が回す標準 4 ステップ（初期一括観測と鮮度回復規律）
 
 1. **バイナリ確認と初期化**: 3 段階検索で `archsig version`（`semantics: "archsig/0.6.0"`）を確認し、ソース対象（`--root`）と書込み先（`$work`）を分離して `archsig init --name ... --root ... --dir "$work/ws"` を実行します。`init` 直後の `archsig.workspace` は各配列が空（`schemas []; laws []; maps [];`）のため、最初の `.atoms` / `.law` / `.archmap` を登録してから次段へ進みます。
-2. **規模に応じた観測記録と由来分離**:
-   - **小規模・差分追加**: `archsig record`（単発コマンド）で型検査・ロック更新付きで記録します。検証済みハンドルを `proposed` スナップショットへ実体化する場合は `archsig record --on <handle>#<idx>` を用います（`observed` 由来を汚染しません）。`static_analysis` 確定スロットへの `llm_candidate` 異値上書きは自動遮断（`cross_origin_overwrite_blocked`, exit `65`）されるため、食い違いは `--candidate` と `triage` へ分離します。
+2. **規模に応じた観測記録と取得手段の分離**:
+   - **小規模・差分追加**: `archsig record`（単発コマンド）で型検査・ロック更新付きで記録します。検証済みハンドルを `proposed` スナップショットへ実体化する場合は `archsig record --on <handle>#<idx>` を用います（`observed` 事実を汚染しません）。`static_analysis` 確定スロットへの `llm_candidate` 異値上書きは自動遮断（`cross_origin_overwrite_blocked`, exit `65`）されるため、食い違いは `--candidate` と `triage` へ分離します。
    - **初期一括構築（50〜100 個体以上や静的解析出力）**: Rust / TypeScript / Python / Go の解析 JSON や OpenAPI/SQL から `.archmap` または JSONL を生成し、`archsig record --batch -` で一括投入したうえで `fmt` → `lock` → `status --freshness` を通します（`via static_analysis` はパーサ・コンパイラ等の構造化出力に限定し、文字列検索や LLM 読解は `--via llm_candidate`・競合時は `--candidate` に分離）。テストコードは `observed` から除外し、文脈キーワード（`version`, `limit`, `cost` 等）もそのままフィールド名に使えます。
 3. **検証・探索・ハンドル連鎖と TLA+ 連携**: `fmt --check` と `status --freshness` を通したうえで、`verify` / `solve` / `compose` / `triage` / `plan-obs` / `diff` を実行します。`show <handle>#0 --evidence` や `verify --on <handle>#0`、`verify --from-diff <diff-handle>`、`solve --from <handle>`、`compose --merge`、`plan-obs --from` でハンドルを連鎖し、`when` ガード付き操作の有界モデル検査には `tla export` → TLC → `tla ingest` を使います（`--jobs N` を指定しても結果と証跡は `N=1` と 1 バイト単位で一致します）。
 4. **4 段階の鮮度回復・実コード反映・差分比較**:
@@ -83,7 +83,15 @@ $archsig-observe を使い、現行設計と代替設計を solve --future-req -
 
 各 SKILL は必要に応じて `skills/_shared/references/` 配下の 9 本を参照します。
 
-- `core-rules.md`（バイナリ 3 段階解決・層分離・5 つの混同禁止ルール・4 段階鮮度回復規律・4 つの HumanGate の基準定義） / `advanced-patterns.md`（日常の基本から段階的に発展する 6 つの高度モデリングパターンと本番運用・大規模チューニング指針） / `cli-workflow.md`（全 16 コマンド・終了コード 10 種・`UndeterminedCode` 26 種の 4 分類回復手順） / `inputs-and-dsl.md`（統一 DSL 構文・7 プリミティブ・`Ref`/`Owned`/`arrow`/`Set`/`Map`/`forall`/`match` 見本） / `shigure-routing.md`（自然言語の課題別ルーティング表） / `static-analysis-intake.md`（言語・OpenAPI/SQL 別の静的解析抽出レシピと `triage`） / `observation-discipline.md`（使用文脈読解と 4 段階ロック鮮度回復） / `tla-bridge.md`（導出可能条件・TLC 実行・`TlcCheckRecord`・還流 6 区分） / `common-loop.md`（規模別反復と `compose` 連携）
+- `core-rules.md`: バイナリ 3 段階解決・層分離・5 つの混同禁止ルール・4 段階鮮度回復規律・4 つの HumanGate の基準定義
+- `advanced-patterns.md`: 日常の基本から段階的に発展する 6 つの高度モデリングパターンと本番運用・大規模チューニング指針
+- `cli-workflow.md`: 全 16 コマンド・終了コード 10 種・`UndeterminedCode` 26 種の 4 分類回復手順
+- `inputs-and-dsl.md`: 統一 DSL 構文・7 プリミティブ・`Ref`/`Owned`/`arrow`/`Set`/`Map`/`forall`/`match` 見本
+- `shigure-routing.md`: 自然言語の課題別ルーティング表
+- `static-analysis-intake.md`: 言語・OpenAPI/SQL 別の静的解析抽出レシピと `triage`
+- `observation-discipline.md`: 使用文脈読解と 4 段階ロック鮮度回復
+- `tla-bridge.md`: 導出可能条件・TLC 実行・`TlcCheckRecord`・還流 6 区分
+- `common-loop.md`: 規模別反復と `compose` 連携
 
 環境導入後はソースディレクトリと分離した作業領域で次を実行し、全 12 アセット（UC-1〜UC-12）・エラーケース・全 7 SKILL のリンク切れがないことを一括確認できます（Python・`jq` 不要）。
 
