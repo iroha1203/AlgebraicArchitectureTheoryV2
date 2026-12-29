@@ -367,7 +367,7 @@ pub(crate) fn run_solve_from_handle(
         synth_req.allow_scope = None;
         synth_req.freeze_slots = freeze_slots;
         synth_req.mode = crate::solve::SolveMode::default();
-        return crate::solve::compile_and_run_solve_no_reuse(ctx, &synth_req);
+        return crate::solve::compile_and_run_solve_no_reuse(ctx, &synth_req, 1);
     }
 
     // 再利用可能構造を含まない `solve` ハンドル: 暗黙流用せずフォールバックまたは fail-closed
@@ -415,7 +415,7 @@ pub(super) fn handle_precondition_mismatch(
         fallback_req.from_handle = None;
         fallback_req.allow_scope = None;
         fallback_req.freeze_slots.clear();
-        let (fb_env, mut fb_ev) = compile_and_run_solve_no_reuse(ctx, &fallback_req)?;
+        let (fb_env, mut fb_ev) = compile_and_run_solve_no_reuse(ctx, &fallback_req, 1)?;
 
         let reuse_doc = WireJson::obj([
             ("reused", WireJson::Bool(false)),

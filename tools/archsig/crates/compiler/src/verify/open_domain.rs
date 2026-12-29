@@ -481,6 +481,7 @@ pub(crate) struct OpenDomainUndetArgs<'a> {
     pub(crate) missing_slots: Vec<MissingSlot>,
     pub(crate) extra_findings: Vec<Finding>,
     pub(crate) extra_next_actions: Vec<NextAction>,
+    pub(crate) include_optional: bool,
 }
 
 /// 他の未決 finding・推奨行動を併記しつつ開領域未網羅の `Undetermined` 応答を確定する共通ヘルパ。
@@ -499,24 +500,90 @@ pub(crate) fn finalize_open_domain_undetermined_with_extra(
         missing_slots,
         extra_findings,
         extra_next_actions,
+        include_optional,
     } = args;
+    let open_inputs_doc = || -> WireJson {
+        if include_optional {
+            WireJson::obj([
+                ("snapshot", WireJson::Str(snap_id.to_owned())),
+                ("include_optional", WireJson::Bool(true)),
+            ])
+        } else {
+            WireJson::obj([("snapshot", WireJson::Str(snap_id.to_owned()))])
+        }
+    };
     if let Some((code, limit_info, detail)) = open_report.undetermined {
         let next_actions = actions_for_undetermined(code, limit_info.as_ref(), &detail);
-        return finalize_undetermined_outcome(
+        let opt_warnings: Vec<Finding> = extra_findings
+            .into_iter()
+            .filter(|f| f.severity == Severity::Warning)
+            .collect();
+        if opt_warnings.is_empty() {
+            return finalize_undetermined_outcome(
+                ctx,
+                None,
+                UndeterminedOutcomeArgs {
+                    command: "verify",
+                    canonical_args,
+                    code,
+                    limit_info,
+                    detail,
+                    backends_used,
+                    scope_kind: ProofScopeKind::PartialEvaluation,
+                    vacuously_true_empty_fiber: false,
+                    missing_slots,
+                    next_actions,
+                    inputs_doc: open_inputs_doc(),
+                },
+            );
+        }
+        let primary_detail = if let Some(info) = &limit_info {
+            archsig_ir::finding_detail::undetermined_detail_with_extras(
+                code,
+                &detail,
+                &[
+                    ("limit_name", WireJson::Str(info.limit_name.clone())),
+                    ("limit", WireJson::Nat(info.limit)),
+                    ("observed", WireJson::Nat(info.observed)),
+                ],
+            )
+        } else {
+            archsig_ir::finding_detail::undetermined_detail_with_extras(code, &detail, &[])
+        };
+        let mut findings = vec![Finding {
+            id: "f_open_domain_undet".to_owned(),
+            kind: FindingKind::UndeterminedReason,
+            severity: Severity::Blocking,
+            code: FindingCode::Undetermined(code),
+            title: detail.clone(),
+            detail: primary_detail,
+            locations: Vec::new(),
+        }];
+        findings.extend(opt_warnings);
+        return finalize_compute_outcome(
             ctx,
             None,
-            UndeterminedOutcomeArgs {
+            ComputeOutcomeArgs {
                 command: "verify",
                 canonical_args,
-                code,
-                limit_info,
-                detail,
-                backends_used,
-                scope_kind: ProofScopeKind::PartialEvaluation,
-                vacuously_true_empty_fiber: false,
+                verdict: Verdict::Undetermined,
+                interrupt_kind: None,
+                summary: detail,
+                findings,
+                candidates: Vec::new(),
                 missing_slots,
                 next_actions,
-                inputs_doc: WireJson::obj([("snapshot", WireJson::Str(snap_id.to_owned()))]),
+                scope_kind: ProofScopeKind::PartialEvaluation,
+                backends_used,
+                applicability_satisfied: false,
+                bounded: false,
+                vacuously_true_empty_fiber: false,
+                reevaluation_verified: false,
+                caveat: "open-domain coverage evaluation hit undetermined boundary".to_owned(),
+                applicability_checks: extra_checks,
+                certificates,
+                reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(false))]),
+                inputs_doc: open_inputs_doc(),
             },
         );
     }
@@ -527,7 +594,10 @@ pub(crate) fn finalize_open_domain_undetermined_with_extra(
     let primary = open_report.build_uncovered_finding(ctx, snap_id, &missing_slots);
     let summary = primary.title.clone();
     let mut findings = vec![primary];
-    let has_extra_undet = !extra_findings.is_empty();
+    // 非ブロッキングの optional warning が `applicability_satisfied` を誤反転させないよう Blocking のみ判定する（R3 Minor-3）。
+    let has_extra_undet = extra_findings
+        .iter()
+        .any(|f| f.severity == Severity::Blocking);
     findings.extend(extra_findings);
     let mut next_actions = open_report.build_next_actions(snap_id);
     next_actions.extend(extra_next_actions);
@@ -559,7 +629,7 @@ pub(crate) fn finalize_open_domain_undetermined_with_extra(
             applicability_checks: extra_checks,
             certificates,
             reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(false))]),
-            inputs_doc: WireJson::obj([("snapshot", WireJson::Str(snap_id.to_owned()))]),
+            inputs_doc: open_inputs_doc(),
         },
     )
 }

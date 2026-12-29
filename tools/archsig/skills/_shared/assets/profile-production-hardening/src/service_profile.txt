@@ -1,0 +1,15 @@
+cookie_http_only=true
+cookie_secure=false
+cookie_samesite=Lax
+cors_wildcard_with_credentials=false
+csp_header_configured=false
+max_body_bytes=0
+gateway_timeout_ms=1000
+downstream_timeout_ms=400
+db_query_timeout_ms=300
+replica_count=4
+pool_per_replica=15
+db_max_connections=100
+tenant_filter_enforced=true
+default_role_rank=1
+max_standard_role_rank=2

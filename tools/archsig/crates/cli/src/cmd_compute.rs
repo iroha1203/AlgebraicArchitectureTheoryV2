@@ -5,14 +5,15 @@ use crate::args::{
     TriageOpts, VerifyOpts,
 };
 use crate::cmd_maint::CmdResult;
-use crate::loader::{load_workspace_context_with_mode, resolve_cli_path};
+use crate::loader::{load_workspace_context_with_mode, read_bounded_utf8, resolve_cli_path};
 use archsig_common::control::{Checkpoint, Control};
 use archsig_common::fs::reject_symlink_if_exists;
 use archsig_compiler::{
     CompileCtx, ComposeMode, ComposeRequest, DiffMode, DiffRequest, PlanObsMode, PlanObsRequest,
     SolveRequest, SolveRequestInput, TriageRequest, VerifyMode, VerifyRequest, ViolationLimit,
-    compile_and_run_compose, compile_and_run_diff, compile_and_run_plan_obs, compile_and_run_solve,
-    compile_and_run_triage_with_jobs, compile_and_run_verify_with_jobs, parse_why_not_assignments,
+    compile_and_run_compose, compile_and_run_diff, compile_and_run_plan_obs,
+    compile_and_run_solve_with_jobs, compile_and_run_triage_with_jobs,
+    compile_and_run_verify_with_jobs, parse_why_not_assignments,
     stale_anchor_keys_from_lock_report, typecheck_why_not_assignments,
 };
 use archsig_ir::error::fs_err_to_ir;
@@ -179,6 +180,7 @@ pub(crate) fn run_verify(
         on_handle: opts.on_handle.clone(),
         from_diff: opts.from_diff.clone(),
         baseline_handle: opts.baseline.clone(),
+        include_optional: opts.include_optional,
         mode,
     };
 
@@ -239,6 +241,7 @@ pub(crate) fn run_solve(
             rational_relax: opts.rational_relax,
             max_candidates: opts.max_candidates,
             why_not: Vec::new(),
+            each_violating: opts.each_violating,
         })?;
         return run_ir_compute_for_snapshot(
             "solve",
@@ -247,7 +250,7 @@ pub(crate) fn run_solve(
             control,
             stderr,
             opts.snapshot.as_deref(),
-            |_ir, cctx| compile_and_run_solve(cctx, &req),
+            |_ir, cctx| compile_and_run_solve_with_jobs(cctx, &req, global.jobs),
         );
     }
 
@@ -288,6 +291,7 @@ pub(crate) fn run_solve(
         rational_relax: opts.rational_relax,
         max_candidates: opts.max_candidates,
         why_not,
+        each_violating: opts.each_violating,
     })?;
     let cctx = CompileCtx {
         ir: &ir,
@@ -297,7 +301,7 @@ pub(crate) fn run_solve(
         no_fsync: global.no_fsync,
         source_freshness: ctx_loaded.source_freshness,
     };
-    let (env, ev) = compile_and_run_solve(&cctx, &req)?;
+    let (env, ev) = compile_and_run_solve_with_jobs(&cctx, &req, global.jobs)?;
     Ok((env, Some(ev), true))
 }
 
@@ -316,6 +320,13 @@ pub(crate) fn run_triage(
         correspondence: opts.correspondence.clone(),
         exposes: opts.exposes.clone(),
         context_closed: opts.context_closed,
+        compare_snapshots: opts.compare_snapshots.clone(),
+    };
+    // `--compare` は複数スナップショットを比較するため、先頭 1 件だけでロック鮮度検査を絞らず全アンカーを検証する。
+    let snap_for_lock = if !opts.compare_snapshots.is_empty() {
+        None
+    } else {
+        opts.snapshot.as_deref()
     };
     run_ir_compute_for_snapshot(
         "triage",
@@ -323,7 +334,7 @@ pub(crate) fn run_triage(
         cwd,
         control,
         stderr,
-        opts.snapshot.as_deref(),
+        snap_for_lock,
         |_ir, cctx| compile_and_run_triage_with_jobs(cctx, &req, global.jobs),
     )
 }
@@ -431,33 +442,41 @@ pub(crate) fn run_plan_obs(
     })
 }
 
-fn read_changed_paths_from_stdin(max_file_bytes: u64) -> IrResult<Vec<String>> {
+fn read_bounded_stdin_utf8(
+    max_file_bytes: u64,
+    flag_label: &str,
+    err_code: &str,
+) -> IrResult<String> {
     use std::io::Read;
     let mut buf = Vec::new();
     std::io::stdin()
         .take(max_file_bytes.saturating_add(1))
         .read_to_end(&mut buf)
-        .map_err(|e| IrError::io_error(format!("failed to read stdin for `--changed -`: {e}")))?;
+        .map_err(|e| IrError::io_error(format!("failed to read stdin for `{flag_label}`: {e}")))?;
     if buf.len() as u64 > max_file_bytes {
         return Err(IrError::invalid(
             "file_too_large",
             format!(
-                "stdin changed-paths input exceeds `--max-file-bytes` ({max_file_bytes} bytes)"
+                "stdin input for `{flag_label}` exceeds `--max-file-bytes` ({max_file_bytes} bytes)"
             ),
         ));
     }
     if buf.contains(&0) {
         return Err(IrError::invalid(
-            "invalid_changed_path",
-            "stdin changed-paths input contains a NUL byte",
+            err_code,
+            format!("stdin input for `{flag_label}` contains a NUL byte"),
         ));
     }
-    let text = String::from_utf8(buf).map_err(|e| {
+    String::from_utf8(buf).map_err(|e| {
         IrError::invalid(
             "invalid_utf8",
-            format!("stdin changed-paths input must be valid UTF-8: {e}"),
+            format!("stdin input for `{flag_label}` must be valid UTF-8: {e}"),
         )
-    })?;
+    })
+}
+
+fn read_changed_paths_from_stdin(max_file_bytes: u64) -> IrResult<Vec<String>> {
+    let text = read_bounded_stdin_utf8(max_file_bytes, "--changed -", "invalid_changed_path")?;
     let mut paths = Vec::new();
     for line in text.lines() {
         let trimmed = line.trim();
@@ -466,6 +485,23 @@ fn read_changed_paths_from_stdin(max_file_bytes: u64) -> IrResult<Vec<String>> {
         }
     }
     Ok(paths)
+}
+
+fn read_changed_diff_anchors(item: &str, cwd: &Path, max_file_bytes: u64) -> IrResult<Vec<String>> {
+    let text = if item == "-" {
+        read_bounded_stdin_utf8(max_file_bytes, "--changed-diff -", "invalid_unified_diff")?
+    } else {
+        let path = resolve_cli_path(cwd, Path::new(item));
+        let content = read_bounded_utf8(&path, max_file_bytes)?;
+        if content.as_bytes().contains(&0) {
+            return Err(IrError::invalid(
+                "invalid_unified_diff",
+                format!("unified diff file `{item}` contains a NUL byte"),
+            ));
+        }
+        content
+    };
+    crate::unified_diff::parse_unified_diff_anchors(&text)
 }
 
 pub(crate) fn run_diff(
@@ -488,11 +524,17 @@ pub(crate) fn run_diff(
                 "`diff --impact` cannot take snapshot arguments or `--on`",
             ));
         }
-        let changed = if !opts.changed.is_empty() {
-            if opts.changed.iter().filter(|s| s.as_str() == "-").count() > 1 {
+        let changed = if !opts.changed.is_empty() || !opts.changed_diff.is_empty() {
+            let stdin_count = opts.changed.iter().filter(|s| s.as_str() == "-").count()
+                + opts
+                    .changed_diff
+                    .iter()
+                    .filter(|s| s.as_str() == "-")
+                    .count();
+            if stdin_count > 1 {
                 return Err(IrError::usage(
                     "duplicate_stdin",
-                    "`--changed -` may only be specified once",
+                    "`--changed -` / `--changed-diff -` may read stdin at most once",
                 ));
             }
             let mut expanded = Vec::with_capacity(opts.changed.len());
@@ -502,6 +544,13 @@ pub(crate) fn run_diff(
                 } else {
                     expanded.push(item.clone());
                 }
+            }
+            for diff_src in &opts.changed_diff {
+                expanded.extend(read_changed_diff_anchors(
+                    diff_src,
+                    cwd,
+                    global.max_file_bytes,
+                )?);
             }
             expanded
         } else if let Some(rep) = &ctx_loaded.lock_report {

@@ -31,7 +31,7 @@ archmap ArchSigCrates using ArchSigArch {
 
   origin read_eval_entry observed via llm_candidate @ "crates/eval/src/lib.rs:1-28" note "archsig-eval module tree without external runtime/parser/codegen";
 
-  origin read_compiler_entry observed via llm_candidate @ "crates/compiler/src/lib.rs:1-42" note "archsig-compiler module tree without external runtime/parser/codegen";
+  origin read_compiler_entry observed via llm_candidate @ "crates/compiler/src/lib.rs:1-43" note "archsig-compiler module tree without external runtime/parser/codegen";
 
   origin read_tla_entry observed via llm_candidate @ "crates/tla/src/lib.rs:1-20" note "archsig-tla production module tree without external runtime/parser/codegen";
 
@@ -41,7 +41,7 @@ archmap ArchSigCrates using ArchSigArch {
 
   origin read_cli_modules observed via llm_candidate @ "crates/cli/src/lib.rs:1-18" note "archsig-cli module list without external runtime/parser/codegen";
 
-  origin read_cli_spec observed via llm_candidate @ "crates/cli/src/spec.rs:189-654" note "COMMAND_SPECS implementation defining 16 top-level CLI subcommands";
+  origin read_cli_spec observed via llm_candidate @ "crates/cli/src/spec.rs:189-672" note "COMMAND_SPECS implementation defining 16 top-level CLI subcommands";
 
   origin read_cli_dispatch observed via llm_candidate @ "crates/cli/src/lib.rs:33-160" note "run_cli_with_control routing normal responses through output::emit_result and early errors through render_standalone_error";
 
@@ -51,7 +51,7 @@ archmap ArchSigCrates using ArchSigArch {
 
   origin read_cli_lower_ir observed via llm_candidate @ "crates/cli/src/loader.rs:28-56" note "LoadedContext::lower_ir constructing UnifiedIr once";
 
-  origin read_cli_compute_entry observed via llm_candidate @ "crates/cli/src/cmd_compute.rs:54-84" note "run_ir_compute invoking LoadedContext::lower_ir before executing workspace compute commands";
+  origin read_cli_compute_entry observed via llm_candidate @ "crates/cli/src/cmd_compute.rs:55-85" note "run_ir_compute invoking LoadedContext::lower_ir before executing workspace compute commands";
 
   origin read_ir_envelope observed via llm_candidate @ "crates/ir/src/envelope.rs:15-16" note "RESPONSE_FORMAT archsig.response/1 constant";
 

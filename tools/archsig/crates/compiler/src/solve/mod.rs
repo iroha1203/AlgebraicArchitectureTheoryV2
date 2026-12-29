@@ -11,6 +11,7 @@ pub(crate) mod coalgebra_lower;
 pub(crate) mod coalgebra_solve;
 pub(crate) mod coalgebra_specialize;
 pub(crate) mod diagnose;
+pub(crate) mod each_violating;
 pub(crate) mod finite_repair;
 pub(crate) mod finite_repair_decomp;
 pub(crate) mod finite_repair_decomp_graph;
@@ -123,6 +124,7 @@ pub struct SolveRequestInput {
     pub rational_relax: bool,
     pub max_candidates: Option<usize>,
     pub why_not: Vec<WhyNotAssignment>,
+    pub each_violating: bool,
 }
 
 /// `archsig solve` 実行要求。
@@ -137,6 +139,7 @@ pub struct SolveRequest {
     pub law_module: Option<String>,
     pub targets: Vec<String>,
     pub bindings: BTreeMap<String, (String, String)>,
+    pub each_violating: bool,
     pub mode: SolveMode,
 }
 
@@ -262,6 +265,7 @@ impl TryFrom<SolveRequestInput> for SolveRequest {
             law_module: input.law_module,
             targets: input.targets,
             bindings: input.bindings,
+            each_violating: input.each_violating,
             mode,
         };
         validate_solve_flags(&req)?;
@@ -449,6 +453,9 @@ impl SolveRequest {
                 ),
             ));
         }
+        if self.each_violating {
+            pairs.push(("each_violating", WireJson::Bool(true)));
+        }
         WireJson::obj(pairs).to_canonical_json_line()
     }
 }
@@ -458,14 +465,24 @@ pub fn compile_and_run_solve(
     ctx: &CompileCtx<'_>,
     req: &SolveRequest,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    compile_and_run_solve_with_jobs(ctx, req, 1)
+}
+
+/// `--jobs` ワーカー数を指定して `solve` を実行する（`--each-violating` の決定論並列修復対応）。
+pub fn compile_and_run_solve_with_jobs(
+    ctx: &CompileCtx<'_>,
+    req: &SolveRequest,
+    jobs: usize,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
     archsig_shigure::control::run_with_context(&ctx.ir.limits, ctx.control, || {
-        compile_and_run_solve_inner(ctx, req)
+        compile_and_run_solve_inner(ctx, req, jobs.max(1))
     })
 }
 
 fn compile_and_run_solve_inner(
     ctx: &CompileCtx<'_>,
     req: &SolveRequest,
+    jobs: usize,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
     validate_solve_flags(req)?;
     if req.from_handle.is_some() {
@@ -510,7 +527,7 @@ fn compile_and_run_solve_inner(
         sub_ctx.ir = &synth_ir;
         let mut sub_req = req.clone();
         sub_req.snapshot = Some(snap_id);
-        let (env, mut ev) = compile_and_run_solve_no_reuse(&sub_ctx, &sub_req)?;
+        let (env, mut ev) = compile_and_run_solve_no_reuse(&sub_ctx, &sub_req, jobs)?;
         if let Some(meta) = mr_meta
             && env.verdict != Verdict::Interrupted
             && !ev.certificates.contains_key("minimal_realization_source")
@@ -535,12 +552,13 @@ fn compile_and_run_solve_inner(
         }
         return Ok((env, ev));
     }
-    compile_and_run_solve_no_reuse(ctx, req)
+    compile_and_run_solve_no_reuse(ctx, req, jobs)
 }
 
 pub(crate) fn compile_and_run_solve_no_reuse(
     ctx: &CompileCtx<'_>,
     req: &SolveRequest,
+    jobs: usize,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
     let mut eff_req = req.clone();
     if let Some(lm) = eff_req.law_module.clone() {
@@ -644,7 +662,19 @@ pub(crate) fn compile_and_run_solve_no_reuse(
         SolveMode::Optimize { .. } => {
             return run_solve_optimize(&eff_ctx, &snap_id, eff_ch, &canon, Some(&cache_key), req);
         }
-        SolveMode::Standard { .. } => {}
+        SolveMode::Standard { .. } => {
+            if req.each_violating {
+                return each_violating::run_solve_each_violating(
+                    &eff_ctx,
+                    &snap_id,
+                    eff_ch,
+                    &canon,
+                    Some(&cache_key),
+                    req,
+                    jobs,
+                );
+            }
+        }
     }
     if needs_algebraic_solver(eff_ch) {
         return run_solve_algebraic(&eff_ctx, &snap_id, eff_ch, &canon, Some(&cache_key), req);
@@ -721,6 +751,26 @@ fn validate_solve_flags(req: &SolveRequest) -> IrResult<()> {
             SolveMode::Standard { .. }
             | SolveMode::Optimize { .. }
             | SolveMode::FutureReq { .. } => {}
+        }
+    }
+    if req.each_violating {
+        let mode_conflict = !matches!(
+            req.mode,
+            SolveMode::Standard {
+                diagnose: false,
+                rational_relax: false,
+                ..
+            }
+        );
+        if mode_conflict
+            || req.from_handle.is_some()
+            || req.on_handle.is_some()
+            || !req.bindings.is_empty()
+        {
+            return Err(IrError::usage(
+                "conflicting_flags",
+                "`--each-violating` on `archsig solve` cannot be combined with `--bind`, `--from`, `--on`, `--diagnose`, `--rational-relax`, `--optimize`, `--future-req`, or `--why-not`",
+            ));
         }
     }
     if req.max_candidates() == Some(0) {

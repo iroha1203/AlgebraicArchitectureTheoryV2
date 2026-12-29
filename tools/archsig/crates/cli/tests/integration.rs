@@ -8,6 +8,7 @@ mod cli_round10_issues_8576_8579_regressions;
 mod cli_round8_issues_8549_8560_regressions;
 mod cli_round9_issues_8564_8567_regressions;
 mod cli_solve_and_triage_regressions;
+mod cli_tier1_issues_8589_8592_regressions;
 mod cli_tla_and_typed_ir_regressions;
 mod cli_use_cases_1_to_5;
 mod cli_use_cases_6_to_9;

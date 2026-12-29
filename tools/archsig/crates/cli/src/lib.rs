@@ -10,6 +10,7 @@ mod human;
 mod loader;
 mod output;
 mod spec;
+mod unified_diff;
 
 use archsig_common::control::{Control, Signal};
 use archsig_ir::{InterruptKind, IrError, ResponseEnvelope, Verdict};

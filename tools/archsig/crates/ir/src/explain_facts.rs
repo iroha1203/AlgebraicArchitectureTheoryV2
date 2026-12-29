@@ -346,7 +346,14 @@ impl DepFilter {
 fn collect_target_snapshots(ir: &UnifiedIr, inputs: &WireJson) -> Vec<String> {
     let mut picked = BTreeSet::new();
     if let WireJson::Obj(map) = inputs {
-        for key in ["snapshot", "snapshots", "base", "target", "candidate"] {
+        for key in [
+            "snapshot",
+            "snapshots",
+            "compare_snapshots",
+            "base",
+            "target",
+            "candidate",
+        ] {
             if let Some(v) = map.get(key) {
                 match v {
                     WireJson::Str(s) if ir.object_model.snapshots.contains_key(s) => {
@@ -1291,6 +1298,8 @@ fn build_drifted_rerun_command(command: &str, inputs: &WireJson) -> String {
             _ => None,
         })
     };
+    let get_bool =
+        |key: &str| -> bool { map.and_then(|m| m.get(key)) == Some(&WireJson::Bool(true)) };
     let mut parts = vec!["archsig".to_owned(), command.to_owned()];
     match command {
         "verify" => {
@@ -1302,6 +1311,9 @@ fn build_drifted_rerun_command(command: &str, inputs: &WireJson) -> String {
                 parts.push("--snapshot".to_owned());
                 parts.push(s.to_owned());
             }
+            if get_bool("include_optional") {
+                parts.push("--include-optional".to_owned());
+            }
         }
         "solve" => {
             parts.push("--change".to_owned());
@@ -1309,6 +1321,9 @@ fn build_drifted_rerun_command(command: &str, inputs: &WireJson) -> String {
             if let Some(s) = get_str("snapshot") {
                 parts.push("--snapshot".to_owned());
                 parts.push(s.to_owned());
+            }
+            if get_bool("each_violating") {
+                parts.push("--each-violating".to_owned());
             }
         }
         "diff" => {
@@ -1342,7 +1357,16 @@ fn build_drifted_rerun_command(command: &str, inputs: &WireJson) -> String {
             }
         }
         "triage" => {
-            if let Some(s) = get_str("snapshot") {
+            if let Some(WireJson::Arr(snaps)) = map.and_then(|m| m.get("compare_snapshots"))
+                && !snaps.is_empty()
+            {
+                parts.push("--compare".to_owned());
+                for s in snaps {
+                    if let WireJson::Str(sid) = s {
+                        parts.push(sid.clone());
+                    }
+                }
+            } else if let Some(s) = get_str("snapshot") {
                 parts.push("--snapshot".to_owned());
                 parts.push(s.to_owned());
             }

@@ -643,4 +643,17 @@ if grep -q -- '--max-length' "$shared_dir/references/cli-workflow.md"; then
 fi
 pass_case "ref_inputs_and_dsl_smoke"
 
+# Production Hardening Profile starter asset (`--include-optional` advisory warning vs blocking required)
+copy_case "profile-production-hardening"
+ws_prof="$work/profile-production-hardening"
+run_expect "prof_fmt" 0 "$ws_prof" "$cli" fmt --check
+run_expect "prof_lock" 0 "$ws_prof" "$cli" lock
+run_expect "prof_verify_req" 0 "$ws_prof" "$cli" verify --snapshot v_dev_defaults --locked
+assert_contains "prof_verify_req" '"verdict":"established"'
+run_expect "prof_verify_opt" 0 "$ws_prof" "$cli" verify --snapshot v_dev_defaults --include-optional --locked
+assert_contains "prof_verify_opt" '"verdict":"established"'
+assert_contains "prof_verify_opt" '"severity":"warning"'
+assert_contains "prof_verify_opt" '"role":"optional"'
+pass_case "profile_production_hardening"
+
 echo "ALL CHECKS PASSED ($pass_count cases)"

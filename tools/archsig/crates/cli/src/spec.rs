@@ -267,6 +267,10 @@ pub(crate) const COMMAND_SPECS: &[CommandSpec] = &[
                 "from-handle",
                 "--on HANDLE[#IDX] [--snapshot ID] [--extends ID] [--origin ID] [--via KIND] [--at PATH:L1-L2] [--note TEXT]",
             ),
+            (
+                "adopt",
+                "--adopt TRIAGE_HANDLE[#IDX] --snapshot ID [--extends ID] [--origin ID] [--at PATH:L1-L2] [--note TEXT]",
+            ),
         ],
         flags: &[
             FlagSpec::value_flag("--batch"),
@@ -290,6 +294,7 @@ pub(crate) const COMMAND_SPECS: &[CommandSpec] = &[
             },
             FlagSpec::value_flag("--interpretation"),
             FlagSpec::value_flag("--on"),
+            FlagSpec::value_flag("--adopt"),
             FlagSpec::value_flag("--branch"),
             FlagSpec::value_flag("--where"),
             FlagSpec::value_flag("--param"),
@@ -301,15 +306,15 @@ pub(crate) const COMMAND_SPECS: &[CommandSpec] = &[
     },
     CommandSpec {
         name: "verify",
-        usage: "archsig verify [--snapshot ID] [--law-module MOD] [--target DECL]... [--from-diff H [--baseline H]] [--max-violations N | --all-violations] [--eval VIEW | --on H | --all-words | --closed-scope]",
+        usage: "archsig verify [--snapshot ID] [--law-module MOD] [--target DECL]... [--from-diff H [--baseline H]] [--max-violations N | --all-violations] [--include-optional] [--eval VIEW | --on H | --all-words | --closed-scope]",
         modes: &[
             (
                 "default",
-                "[--snapshot ID] [--law-module MOD] [--target DECL]... [--bind P=@SNAP/SUBJ]... [--on H] [--max-violations N | --all-violations]",
+                "[--snapshot ID] [--law-module MOD] [--target DECL]... [--bind P=@SNAP/SUBJ]... [--on H] [--max-violations N | --all-violations] [--include-optional]",
             ),
             (
                 "incremental",
-                "--from-diff DIFF_HANDLE [--baseline VERIFY_HANDLE] [--snapshot ID] [--law-module MOD] [--target DECL]... [--bind P=@SNAP/SUBJ]... [--max-violations N | --all-violations]",
+                "--from-diff DIFF_HANDLE [--baseline VERIFY_HANDLE] [--snapshot ID] [--law-module MOD] [--target DECL]... [--bind P=@SNAP/SUBJ]... [--max-violations N | --all-violations] [--include-optional]",
             ),
             (
                 "eval",
@@ -343,16 +348,17 @@ pub(crate) const COMMAND_SPECS: &[CommandSpec] = &[
             FlagSpec::value_flag("--change"),
             FlagSpec::value_flag("--max-violations"),
             FlagSpec::bool_flag("--all-violations"),
+            FlagSpec::bool_flag("--include-optional"),
         ],
         accepts_positionals: false,
     },
     CommandSpec {
         name: "solve",
-        usage: "archsig solve (--change DECL | --from HANDLE) [--on HANDLE] [--snapshot ID] [--law-module MOD] [--diagnose] [--optimize ...] [--future-req DECL] [--allow-scope SLOTS | --freeze SLOTS] [--why-not SUBJ.FIELD=VAL] [--rational-relax]",
+        usage: "archsig solve (--change DECL | --from HANDLE) [--on HANDLE] [--snapshot ID] [--law-module MOD] [--each-violating] [--diagnose] [--optimize ...] [--future-req DECL] [--allow-scope SLOTS | --freeze SLOTS] [--why-not SUBJ.FIELD=VAL] [--rational-relax]",
         modes: &[
             (
                 "default",
-                "--change DECL [--on HANDLE] [--snapshot ID] [--law-module MOD] [--target DECL]... [--bind P=@SNAP/SUBJ]... [--diagnose] [--rational-relax] [--max-candidates N]",
+                "--change DECL [--on HANDLE] [--snapshot ID] [--law-module MOD] [--target DECL]... [--bind P=@SNAP/SUBJ]... [--each-violating] [--diagnose] [--rational-relax] [--max-candidates N]",
             ),
             (
                 "optimize",
@@ -381,6 +387,7 @@ pub(crate) const COMMAND_SPECS: &[CommandSpec] = &[
             FlagSpec::value_flag("--law-module"),
             FlagSpec::aliases("--target", &["--target", "--targets"]),
             FlagSpec::value_flag("--bind"),
+            FlagSpec::bool_flag("--each-violating"),
             FlagSpec::bool_flag("--diagnose"),
             FlagSpec::value_flag("--optimize"),
             FlagSpec::value_flag("--future-req"),
@@ -452,11 +459,15 @@ pub(crate) const COMMAND_SPECS: &[CommandSpec] = &[
     },
     CommandSpec {
         name: "triage",
-        usage: "archsig triage [--snapshot ID] [--law-module MOD] [--target DECL]... [--aliases ...]",
+        usage: "archsig triage ([--snapshot ID] | --compare SNAP1 SNAP2... | --aliases ...) [--law-module MOD] [--target DECL]...",
         modes: &[
             (
                 "multisource",
                 "[--snapshot ID] [--law-module MOD] [--target DECL]...",
+            ),
+            (
+                "compare",
+                "--compare SNAP1 SNAP2 [SNAP3...] [--law-module MOD] [--target DECL]...",
             ),
             (
                 "aliases",
@@ -471,8 +482,9 @@ pub(crate) const COMMAND_SPECS: &[CommandSpec] = &[
             FlagSpec::value_flag("--correspondence"),
             FlagSpec::value_flag("--expose"),
             FlagSpec::bool_flag("--context-closed"),
+            FlagSpec::bool_flag("--compare"),
         ],
-        accepts_positionals: false,
+        accepts_positionals: true,
     },
     CommandSpec {
         name: "plan-obs",
@@ -540,11 +552,11 @@ pub(crate) const COMMAND_SPECS: &[CommandSpec] = &[
     },
     CommandSpec {
         name: "diff",
-        usage: "archsig diff (--impact [--changed PATH|-] | <SNAP1> [<SNAP2> | --on H]) [--target DECL]...",
+        usage: "archsig diff (--impact [--changed PATH|-] [--changed-diff PATH|-] | <SNAP1> [<SNAP2> | --on H]) [--target DECL]...",
         modes: &[
             (
                 "impact",
-                "--impact [--changed PATH|-]... [--target DECL]...",
+                "--impact [--changed PATH|-]... [--changed-diff PATH|-]... [--target DECL]...",
             ),
             (
                 "snapshots",
@@ -558,6 +570,7 @@ pub(crate) const COMMAND_SPECS: &[CommandSpec] = &[
         flags: &[
             FlagSpec::bool_flag("--impact"),
             FlagSpec::value_flag("--changed"),
+            FlagSpec::value_flag("--changed-diff"),
             FlagSpec::value_flag("--on"),
             FlagSpec::aliases("--target", &["--target", "--targets"]),
             FlagSpec::bool_flag("--snf-reuse"),

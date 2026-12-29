@@ -1415,7 +1415,7 @@ fn run_solve_optimize_rational_halfspace(
         sub_req.from_handle = None;
         sub_req.allow_scope = None;
         sub_req.freeze_slots = freeze_slots;
-        let (env, _ev) = crate::solve::compile_and_run_solve_no_reuse(&sub_ctx, &sub_req)?;
+        let (env, _ev) = crate::solve::compile_and_run_solve_no_reuse(&sub_ctx, &sub_req, 1)?;
         match env.verdict {
             Verdict::Established => {
                 let scope_id = if allowed_slots.is_empty() {

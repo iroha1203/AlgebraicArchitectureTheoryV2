@@ -122,10 +122,14 @@ archsig record --map maps/billing.archmap --snapshot v2 \
 
 # 5. 検証済みハンドル（solve / plan-obs --from-trace / compose --assemble）の proposed スナップショット実体化
 archsig record --map maps/billing.archmap --on h_sol_7f3a#0 --snapshot cand_fix_0
+
+# 6. triage / triage --compare の人間確認済み候補を observed via human_adopted へ昇格記録
+archsig record --map maps/billing.archmap --adopt h_tri_9a1b#0 --snapshot v2_adopted --extends v1 --origin human_adjudicated
 ```
 
-* 主要フラグ: `--map`, `--batch <FILE|->`, `--on <HANDLE>[#<IDX>]`, `--snapshot`, `--extends`, `--origin ID`, `--mode observed|proposed|specification`, `--via KIND`, `--at PATH:L1-L2`, `--note TEXT`, `--subject ID:TypeRef`, `--owned-by SUBJ_ID`, `--set FIELD=VAL`（複数可）, `--complete <TypeRef> [--where <Field>==<Subj>]`, `--candidate`, `--alias S1==S2`, `--remove subject|field|complete|candidate ...`, `--interpretation ID --on SNAP --branch ID [--param NAME:Type]... [--where EXPR]`, `--trace ID --on TypeRef[,...] --observing TypeExpr --entry '...'`。
+* 主要フラグ: `--map`, `--batch <FILE|->`, `--on <HANDLE>[#<IDX>]`, `--adopt <TRIAGE_HANDLE>[#<IDX>]`, `--snapshot`, `--extends`, `--origin ID`, `--mode observed|proposed|specification`, `--via KIND`, `--at PATH:L1-L2`, `--note TEXT`, `--subject ID:TypeRef`, `--owned-by SUBJ_ID`, `--set FIELD=VAL`（複数可）, `--complete <TypeRef> [--where <Field>==<Subj>]`, `--candidate`, `--alias S1==S2`, `--remove subject|field|complete|candidate ...`, `--interpretation ID --on SNAP --branch ID [--param NAME:Type]... [--where EXPR]`, `--trace ID --on TypeRef[,...] --observing TypeExpr --entry '...'`。
 * `--on <handle>[#<idx>]` は `solve`・`plan-obs --from-trace`・`compose --assemble` の検証済みハンドルから `proposed`（元由来が `specification` 時は `specification`）のスナップショットを原子追記し、元の `observed` 由来を一切汚染しない（`--mode observed` 指定や陳腐化ハンドルは exit `64` / `65` で拒否）。
+* `--adopt <triage_handle>[#<idx>]` は `triage` / `triage --compare` の候補を `observed via human_adopted` として原子追記し、対象スロットに残る競合 `candidate` を自動整理する（`triage` 以外のハンドル・範囲外インデックス・陳腐化/改ざんハンドル・`--mode`/`--via` 矛盾指定は exit `64` / `65` で拒否）。
 * `--origin` の再利用と `--subject` の冪等 upsert: 既存 `origin` と `(mode, kind)` が一致する場合は新しい `origin` を重複生成せず、`--at` を各事実・対象ノードへ付与する。同一スナップショット（または `extends` 親チェーン上）の既存 `subject` への同じ型・所有者での再指定は既存定義に統合され、型不一致のみ `subject_type_mismatch`（exit `65`）で拒否する。`--remove candidate` は単独除去時に `--origin ID` で由来絞り込みでき、`--extends` や `--set` との併用時は `TARGET@origin` で由来を指定できる（省略時は全由来を対象とする）。
 * `--set` の値は統一 DSL の `ValueExpr` 構文でパースされ、Schema に対して即時型検査される。型不一致・存在しない行範囲・結論注入・由来 `mode` 違反（`observed_snapshot_mode_violation`）・同一 `subject`/`update` ブロック内の重複フィールド代入（`duplicate_field_assignment`）・異由来上書き（同一スナップショット内で `static_analysis` または `human_adopted` の確定事実に対する異なる値の異由来 `llm_candidate` 上書き: `cross_origin_overwrite_blocked`）は、`archsig record` 書込み前および `.archmap` 静的検査（`status` / `verify` 等）の双方で拒否され（`--batch` では 1 件でも失敗すると `.archmap` と `archsig.lock` をロールバック）、ファイルは一切汚れない（exit `65`）。`cross_origin_overwrite_blocked` および `observed_snapshot_mode_violation` 発生時は `candidate` による併存記録と `archsig triage` を案内する（別スナップショット間の `extends` + `update`、同値再記録、同一由来、`human_adopted` による確定昇格、`candidate` 併存は許可）。
 * 明示的な `--at path:L1-L2` を伴う `archsig record` による再観測では、当該アンカーの `byte_span`・`excerpt_digest`（および同一ファイルに他の未再観測ドリフトが無い場合はファイル `digest`/`bytes`）を `archsig.lock` へ原子的に同期更新する。未再観測の他アンカーの `excerpt_digest` は無断上書きしない（ずれ検知時は警告と `lock --relocate` 案内を返す）。
@@ -148,6 +152,7 @@ archsig verify --target BillingRules.non_negative_total --snapshot v1
 archsig verify --law-module BillingRules --snapshot v1
 archsig verify --max-violations 10 --snapshot v1     # 1 invariant あたりの違反列挙上限を 10 件に変更
 archsig verify --all-violations --snapshot v1        # max_enum_points 内の全違反タプルを取得
+archsig verify --include-optional --snapshot v1      # required に加え optional を非ブロッキング warning として併記監査
 archsig verify --eval BillingRules.net_amount --bind inv=@v1/inv_cancel
 archsig verify --on h_sol_7f3a#0                     # solve / 最小線形実現ハンドル上で再検証
 archsig verify --from-diff h_dif_12ab [--baseline h_ver_90cd]  # 影響宣言のみ再検証し非影響宣言は eval_digest 整合継承
@@ -160,6 +165,7 @@ archsig verify --closed-scope --expose ModA.pub,ModB.pub \
 * 通常評価経路では、`max_enum_points` 内のタプルを走査し、既定で 1 `invariant` あたり最大 **50 件** までの違反タプルを `findings[]`（`code: "invariant_violated"`）へ列挙する。
   * `--max-violations <N>`（`N >= 1`、0 や非整数は exit `64`）で 1 `invariant` あたりの列挙上限を変更でき、`--all-violations` で `max_enum_points` 内の全違反タプルを取得できる。`--max-violations` と `--all-violations` の併用、および `--eval` / `--all-words` / `--closed-scope` との併用は不可（exit `64`）。
   * 走査した違反総数と打ち切り有無は、各 `invariant_violated` の `detail`（`violation_index`, `total_violations`, `truncated`）、応答 `summary`、および監査証跡 `certificates.verify_violations` に明記する（`--jobs N` でも `--jobs 1` と順序・内容が一致する）。
+* `--include-optional` は対象ワークスペース（`--law-module` 指定時はそのモジュール）内の全 `invariant optional`（明示 `--target` で既に必須評価対象に含めたものを除く）を `required` とあわせて評価し、`optional` の違反・未観測を `severity: "warning"`（`detail.role: "optional"`）および `certificates.optional_invariants` として報告する。欠測を含む `partial` 経路を含め、すべての `required` が成立していれば全体の `verdict` は `established`（exit `0`）を維持する（`--eval` / `--all-words` / `--closed-scope` とは併用不可、exit `64`。キャッシュキーは `--include-optional` 有無で分離）。
 * `--law-module <MOD>` で検証対象の Law モジュールを絞り込める。`--all-words --op <OP>`（複数可）で検査対象の `operation` 部分集合を絞り込める（多エンティティ `invariant` を含む場合は `undetermined` exit `2` と `tla export` 案内を返す）。`--on <handle>` は修復候補ハンドルに加え、`plan-obs --from-trace` の最小線形実現ハンドル（`--all-words` 併用可）も受理する（具体割当てを持たない `pareto_point` ハンドルは exit `65` `empty_candidate` で拒否する）。
 * `--from-diff <diff-handle> [--baseline <verify-handle>]` は、`diff --impact` が算出した影響 Law 宣言のみを再評価し、非影響宣言は先行 `verify` ハンドル（対象スナップショット自身または `extends` 祖先スナップショットの検証ハンドル）から `eval_digest`（依存型・ネスト `data` 型/`is_finite`・`FnCall`・全 50 上限・スナップショット）完全一致を検証したうえで継承し、全件 `verify` と一致する統合結果を単一パスで返す。非影響宣言が 0 件かつ `--baseline` 未指定時はベースラインなしで単一パス完了する。先行ハンドル不在・曖昧・ダイジェスト不一致・陳腐化 diff ハンドルは暗黙流用せず fail-closed（exit `65`）とし、先行 `undetermined_*` は常に再評価する。また `--snapshot <S> --locked` は `<S>` とその `extends` 祖先鎖で参照されるアンカーに限定して鮮度検査する。
 * `--bind param=@snap/subj` で特定個体へ束縛可能（`--all-words` / `--closed-scope` との併用は不可、exit `64`）。未束縛のエンティティ引数は対象スナップショット内の全適合個体へ全称展開される。
@@ -171,6 +177,7 @@ archsig verify --closed-scope --expose ModA.pub,ModB.pub \
 
 ```sh
 archsig solve --change BillingRules.adjust_discount --snapshot v1 [--law-module BillingRules] [--target BillingRules.non_negative_total] [--bind inv=@v1/inv_cancel]
+archsig solve --change FleetLaw.fix_svc --snapshot v1 --each-violating [--jobs 4]
 archsig solve --change BillingRules.adjust_discount --snapshot v1 --diagnose
 archsig solve --change BillingRules.adjust_discount --snapshot v1 --optimize scope|cost|scope,cost
 archsig solve --change BillingRules.adjust_discount --snapshot v1 \
@@ -183,6 +190,7 @@ archsig solve --change BillingRules.adjust_discount --snapshot v1 \
 ```
 
 * `--law-module <MOD>` で適用する Law モジュールを、`--target <DECL>` で対象 `invariant` を、`--bind param=@snap/subj` で特定個体への束縛を指定できる。`--on <handle>` は `plan-obs --from-trace` の最小線形実現ハンドルを受理する。2 段以上の `Ref<E>` 連鎖参照および `Set<有限型>` 有限修復にも対応する。
+* `--each-violating` は単一エンティティ引数の `change` に対し、対象スナップショット上で違反している同型エンティティ群（`fix <optional_invariant>` を含む）を自動抽出し、独立部分スナップショット上で（`--jobs` 決定論並列に）個別修復→互いに素なパッチを合成→フルスナップショット上で全対象不変条件および `fix <field>` を独立再評価した単一ハンドルを返す（`goal` / `invertible` / `when` / `fix <view>` を持つ `change` は `undetermined` (`applicability_condition_not_met`)、結合不変条件違反や修復不能個体がある場合は `refuted` / `undetermined` で fail-closed。非単一エンティティ `change` や `--bind`/`--from`/`--on`/`--optimize`/`--why-not`/`--diagnose`/`--future-req`/`--rational-relax` との併用は exit `64`）。また標準 `solve` の候補順位付けではベースライン維持により変更コスト・変更スロット数が最小の解を優先し、`-H` の `changes:` 表示では変更済みスロットのみを表示する。
 * `--optimize scope` は変更スロット数 `|scope|` 最小化、`--optimize cost` は重み付き `allow ... cost C` 最小化を主目的として区別し、`Q` 線形不等式（`rational_halfspace`）・離散多候補 `allow`・`fix` 済み変数の非線形 invariant 定数畳み込みに対応する。
 * `--from <handle>[#<IDX>]` は先行 `solve` の Ariadne 不能証明書・`--future-req` 可動方向の像（movable image）・`--optimize` の Pareto スコープ証明書（`pareto_scopes`）を再利用し、スコープ制約付き具体パッチ合成や `--allow-scope SLOTS`（CSV または `none`）・`--freeze SLOTS`・`--change DECL`・`--req-dir P=V` による再判定を実行する（`--change` 省略可。構造・ターゲット・スナップショット不一致や非線形条件外では暗黙流用せず fail-closed または通常求解へフォールバック）。
 * `--future-req` は複数回指定およびクロスモジュール `Module.req` 参照に対応し、`Z` スキーマでは `--rational-relax` 併用により明示的な `Z → Q` 緩和評価が可能。
@@ -228,12 +236,15 @@ archsig compose --compare-reading --coarse CoarseRules --fine FineRules \
 ```
 
 #### `archsig triage`
-複数情報源の競合トリアージ（有限 enum 競合・ベースライン違反区分含む）と、多言語・複数サービス間の別名／文脈同値性解析を実行する。
+複数情報源の競合トリアージ（有限 enum・有限 `Text` 候補集合の競合・ベースライン違反区分含む）、マルチ観測者スナップショット間比較（`--compare`）、および多言語・複数サービス間の別名／文脈同値性解析を実行する。
 
 ```sh
 archsig triage [--law-module BillingRules] [--target BillingRules.discount_within_cap] --snapshot v1
+archsig triage --compare obs_auditor obs_architect obs_qa [--law-module BillingRules] [--target BillingRules.discount_within_cap]
 archsig triage --aliases [--law-module SvcRules] [--correspondence SvcMap] [--expose SvcRules.public_api] [--context-closed] --snapshot v1
 ```
+
+* `--compare <SNAP1> <SNAP2> [<SNAP3>...]` は 2 つ以上のスナップショット間でスロット値・由来と `verify` 判定を比較し、一致時は `established`（exit `0`）、分裂時は判定反転を伴うスロットを最優先とする `observer_disagreement`・`certificates.observer_comparison`・採用候補 `candidates[]`（3 観測者以上の多数決案含む）および `record --adopt` 案内を返す（1 スナップショットのみ・重複・`--aliases` 併用は exit `64`、未存在スナップショットは exit `65`）。
 
 #### `archsig plan-obs`
 未確定・複数解釈・レガシー解析での最小観測計画、適応絞り込み、操作グラフ有限決定、最小線形実現復元、および Law 駆動 QA テスト設計・カバレッジ診断を計算する。
@@ -268,12 +279,14 @@ archsig plan-obs --op-graph [--snapshot v1] [--expose Mod.pub]... [--law-module 
 archsig diff --impact                                # archsig.lock と実ファイルの差分から影響範囲を精密算出
 archsig diff --impact --changed src/a.rs,src/b.rs    # 指定パス集合からの影響範囲＋未モデル化パス分類
 git diff --name-only | archsig diff --impact --changed -  # stdin 改行区切りパス入力
+git diff -U0 | archsig diff --impact --changed-diff -     # Unified Diff ハンク行範囲による精密影響解析
 archsig diff v1 v2 [--snf-reuse]                     # v1 → v2 の全差分スロット・判定遷移・退行・SNF再利用
 archsig diff v1 --on h_sol_7f3a#0                    # 候補ハンドル適用前後の比較
 archsig diff v1 v2 --target BillingRules.non_negative_total
 ```
 
-* `--changed -` は stdin から改行区切りの変更パスを受理する（他パスとの併用可、`--changed -` の重複指定は exit `64` `duplicate_stdin`）。空 stdin は 0 件として扱い `archsig.lock` へ暗黙フォールバックしない。NUL バイト・非 UTF-8・`--max-file-bytes` 超過は exit `65` で fail-closed とする。
+* `--changed -` は stdin から改行区切りの変更パスを受理する（他パスとの併用可、`--changed -` / `--changed-diff -` の stdin 重複指定は exit `64` `duplicate_stdin`）。空 stdin は 0 件として扱い `archsig.lock` へ暗黙フォールバックしない。NUL バイト・非 UTF-8・`--max-file-bytes` 超過は exit `65` で fail-closed とする。
+* `--changed-diff <PATH|->` は Unified Diff（`git diff -U0` / 標準 `git diff`）の `+++` と `@@` ハンクから変更行範囲 `path:L1-L2`（削除ファイルは `path:file`）を抽出し、登録アンカーと区間重なりを持つ宣言だけを精密に影響判定する（コンテキスト行やアンカー外ハンクは無関係宣言を巻き込まず、アンカー外変更は `unmodeled_changed_path` として報告する。ハンク欠如の不正 diff や存在しないファイルは exit `65`、`--impact` なしは exit `64`）。またスナップショットヘッダ起点（`snapshot S by o_header`）のみの暗黙継承が独自フィールド由来を持つ `subject` の未観測スロットへ過剰ファンアウトしないよう依存辺を分離する。
 * `.archmap` にアンカーが存在しない変更パスは `unmodeled_paths` として分類し、`unmodeled_changed_path`（`warning`）で明示報告するとともに、`next_actions[]` に `archsig verify --from-diff <handle>` を提案する。
 
 ---

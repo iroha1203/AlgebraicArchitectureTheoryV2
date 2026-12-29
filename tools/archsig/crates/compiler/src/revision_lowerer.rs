@@ -22,6 +22,7 @@ pub(crate) struct RevisionConstraintLowerer<'a> {
     pub(crate) ir: &'a UnifiedIr,
     pub(crate) domain: &'a CoeffDomain,
     pub(crate) field_types: &'a BTreeMap<String, ResolvedType>,
+    pub(crate) text_codecs: Option<&'a BTreeMap<String, Vec<String>>>,
     pub(crate) dep_mode: DepAnalysisMode,
     pub(crate) control: &'a Control,
 }
@@ -253,7 +254,37 @@ impl<'a> RevisionConstraintLowerer<'a> {
                     .get(&coord)
                     .cloned()
                     .unwrap_or(ResolvedType::Z);
-                let val = scalar_to_ir_value_in_ir(self.ir, lit, &ty)?;
+                let val = if matches!(ty, ResolvedType::Text) {
+                    let codec = self
+                        .text_codecs
+                        .and_then(|m| m.get(&coord))
+                        .ok_or_else(|| {
+                            EvalError::Ir(format!("missing text codec for triage coord `{coord}`"))
+                        })?;
+                    let idx_int = match lit {
+                        ScalarLit::Z(n) => n.clone(),
+                        ScalarLit::Q { num, den } if *den == num_bigint::BigInt::from(1) => {
+                            num.clone()
+                        }
+                        ScalarLit::Fp { value, .. } => num_bigint::BigInt::from(value.clone()),
+                        _ => {
+                            return Err(EvalError::Ir(format!(
+                                "non-integer text codec index for `{coord}`"
+                            )));
+                        }
+                    };
+                    let idx: usize = idx_int.try_into().map_err(|_| {
+                        EvalError::Ir(format!("out-of-range text codec index for `{coord}`"))
+                    })?;
+                    let text = codec.get(idx).ok_or_else(|| {
+                        EvalError::Ir(format!(
+                            "text codec index {idx} out of bounds for `{coord}`"
+                        ))
+                    })?;
+                    archsig_ir::model::IrValue::Str(text.clone())
+                } else {
+                    scalar_to_ir_value_in_ir(self.ir, lit, &ty)?
+                };
                 if spec.insert_as_opt {
                     overlay.insert_opt((subj_id.clone(), fname.clone()), Some(val));
                 } else {
