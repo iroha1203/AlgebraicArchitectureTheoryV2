@@ -516,6 +516,12 @@ pub(crate) fn parse_unified_diff_anchors(text: &str) -> IrResult<Vec<String>> {
                     .unwrap_or("");
                 hunk.flush(&mut per_file, path)?;
             }
+            if !saw_minus_header {
+                return Err(IrError::invalid(
+                    "invalid_unified_diff",
+                    "unified diff `+++` header appeared without preceding `---` header",
+                ));
+            }
             saw_plus_header = true;
             cur_file_had_hunk = false;
             cur_new_path = normalize_diff_header_path(rest, "b/");
@@ -547,7 +553,10 @@ pub(crate) fn parse_unified_diff_anchors(text: &str) -> IrResult<Vec<String>> {
                     format!("malformed unified diff hunk header: `{line}`"),
                 ));
             };
-            if !saw_plus_header || (cur_new_path.is_none() && cur_old_path.is_none()) {
+            if !saw_minus_header
+                || !saw_plus_header
+                || (cur_new_path.is_none() && cur_old_path.is_none())
+            {
                 return Err(IrError::invalid(
                     "invalid_unified_diff",
                     "unified diff hunk appeared without valid `---`/`+++` file headers",
@@ -732,6 +741,15 @@ diff --git a/src/second.py b/src/second.py
 CORRUPT_LINE
 ";
         assert!(parse_unified_diff_anchors(corrupt_line).is_err());
+
+        // 4. `---` ヘッダ欠落の `+++` + `@@` のみ -> fail-closed (R5 Minor-2)
+        let missing_minus_header = "\
++++ b/src/x.py
+@@ -1,1 +1,1 @@
+-a
++b
+";
+        assert!(parse_unified_diff_anchors(missing_minus_header).is_err());
     }
 
     #[test]

@@ -1038,6 +1038,59 @@ archmap Fv90Map using Fv90 {
         "R4 Major-2 Alpha.a is Established in both snapshots and must NOT be false flips_verdict=true: {:?}",
         cmp_fv.findings
     );
+
+    // 12. R5 Major-1 回帰: `--target` で絞り込んだ triage の minimal_support.payload.assignments に
+    //     非対象スロットの候補が混入せず、record --adopt が未審査の llm_candidate 既知値を昇格しないこと
+    let ws_scope = TempWs::new("iss8590_triage_target_scope")?;
+    ws_scope.write("src/sc.ts", "export const X = 1;\n")?;
+    let sc_schema = r#"
+schema Sc90 version 1 {
+  entity Jwt "jwt" { algo: Text "alg"; }
+  entity Port "port" { num: Z "port number"; }
+}
+"#;
+    let sc_law = r#"
+law Sc90Law using Sc90 {
+  invariant required jwt_ok(j: Jwt) { j.algo == "RS256" }
+  invariant required port_ok(p: Port) { p.num == 443 }
+}
+"#;
+    let sc_map = r#"
+archmap Sc90Map using Sc90 {
+  origin sa observed via static_analysis @ "src/sc.ts:1-1";
+  origin llm_obs observed via llm_candidate @ "src/sc.ts:1-1";
+  origin llm_prop proposed via llm_candidate @ "src/sc.ts:1-1";
+  origin sa_prop proposed via static_analysis @ "src/sc.ts:1-1";
+  snapshot v1 by sa {
+    subject j: Jwt by sa @ "src/sc.ts:1-1" { algo = "RS256"; }
+    subject p: Port by llm_obs @ "src/sc.ts:1-1" { num = 80; }
+    candidate j.algo = "none" by llm_prop;
+    candidate p.num = 443 by sa_prop;
+  }
+}
+"#;
+    ws_scope.setup_ws(sc_schema, sc_law, sc_map)?;
+    assert_eq!(parse_env(&cli(&ws_scope, &["fmt"]))?.exit_code, 0);
+    assert_eq!(parse_env(&cli(&ws_scope, &["lock"]))?.exit_code, 0);
+    let sc_tri = parse_env(&cli(
+        &ws_scope,
+        &["triage", "--snapshot", "v1", "--target", "Sc90Law.jwt_ok"],
+    ))?;
+    assert_eq!(sc_tri.exit_code, 1);
+    let sc_assigns = sc_tri.candidates[0]
+        .payload
+        .as_obj("p")?
+        .get("assignments")
+        .and_then(|v| v.as_obj("a").ok())
+        .expect("assignments obj");
+    assert!(
+        sc_assigns.contains_key("j.algo"),
+        "target slot j.algo must be present: {sc_assigns:?}"
+    );
+    assert!(
+        !sc_assigns.contains_key("p.num"),
+        "R5 Major-1 non-target slot p.num must NOT leak into minimal_support assignments: {sc_assigns:?}"
+    );
     Ok(())
 }
 

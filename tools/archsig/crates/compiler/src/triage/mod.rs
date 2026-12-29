@@ -892,6 +892,26 @@ fn run_triage_multisource(
             });
         }
         if let Some(sg) = &detail.support_goal {
+            // `--target` / `--law-module` で選択された不変条件の support_fields に属する候補座標だけを
+            // 既知値補完の対象に限定し、未審査スロットの `llm_candidate` 既知値昇格や候補削除を防ぐ（R5 Major-1）。
+            let active_target_coords: BTreeSet<String> = covered_missing_coords
+                .iter()
+                .filter(|coord| {
+                    let Some((subj_id, fname)) = coord.split_once('.') else {
+                        return false;
+                    };
+                    let Some(subj) = snap.subjects.get(subj_id) else {
+                        return false;
+                    };
+                    selected_invs.iter().any(|inv| {
+                        inv.support_fields.iter().any(|(ent, f)| {
+                            f == fname
+                                && crate::inv_support::entity_matches_qname(&subj.type_qname, ent)
+                        })
+                    })
+                })
+                .cloned()
+                .collect();
             for sup in &sg.minimal_supports {
                 let mut assigns = BTreeMap::new();
                 for cid in &sup.support {
@@ -899,9 +919,9 @@ fn run_triage_multisource(
                         assigns.insert(coord.clone(), archsig_ir::encode_ir_value(val));
                     }
                 }
-                // `sup.support` で上書きされなかった候補対象スロットに既知値がある場合は、
+                // `sup.support` で上書きされなかった選択対象スロットに既知値がある場合は、
                 // 競合候補を棄却して既知値を人間採択できるよう `assignments` に含める。
-                for coord in &covered_missing_coords {
+                for coord in &active_target_coords {
                     if !assigns.contains_key(coord)
                         && let Some((subj_id, fname)) = coord.split_once('.')
                         && let Some(subj) = snap.subjects.get(subj_id)

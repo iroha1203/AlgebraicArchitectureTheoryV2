@@ -602,23 +602,34 @@ pub(crate) fn run_triage_compare(
                 }
             }
             if all_have_maj && !maj_assigns.is_empty() {
-                let assign_wire = WireJson::Obj(maj_assigns.into());
-                let dedup_key = assign_wire.to_canonical_json_line();
-                if seen_assign_keys.insert(dedup_key) {
-                    candidates.push(CandidateEntry {
-                        index: candidates.len(),
-                        kind: "observer_consensus_choice".to_owned(),
-                        label: format!(
-                            "adopt majority-vote consensus for {} disputed slot(s)",
-                            disputed.len()
-                        ),
-                        cost: None,
-                        payload: WireJson::obj([
-                            ("snapshot", WireJson::Str(req.compare_snapshots[0].clone())),
-                            ("consensus", WireJson::Str("majority_vote".to_owned())),
-                            ("assignments", assign_wire),
-                        ]),
-                    });
+                // `maj_assigns` 内の全 subject（型一致）を含む最初の比較スナップショットをベースに選ぶ（R5 Minor-1）。
+                let maj_base_snap = req.compare_snapshots.iter().find(|sid| {
+                    let snap = &ctx.ir.object_model.snapshots[*sid];
+                    disputed.iter().all(|d| {
+                        snap.subjects
+                            .get(&d.subject)
+                            .is_some_and(|s| s.type_qname == d.type_qname)
+                    })
+                });
+                if let Some(base_sid) = maj_base_snap {
+                    let assign_wire = WireJson::Obj(maj_assigns.into());
+                    let dedup_key = assign_wire.to_canonical_json_line();
+                    if seen_assign_keys.insert(dedup_key) {
+                        candidates.push(CandidateEntry {
+                            index: candidates.len(),
+                            kind: "observer_consensus_choice".to_owned(),
+                            label: format!(
+                                "adopt majority-vote consensus for {} disputed slot(s)",
+                                disputed.len()
+                            ),
+                            cost: None,
+                            payload: WireJson::obj([
+                                ("snapshot", WireJson::Str(base_sid.clone())),
+                                ("consensus", WireJson::Str("majority_vote".to_owned())),
+                                ("assignments", assign_wire),
+                            ]),
+                        });
+                    }
                 }
             }
         }
