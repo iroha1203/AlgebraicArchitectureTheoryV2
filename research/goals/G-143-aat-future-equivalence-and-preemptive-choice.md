@@ -5,7 +5,7 @@
 - `research mode`: `conjecture-discovery`
 - 実行スキル: [conjecture-discovery-loop](../../.codex/skills/conjecture-discovery-loop/SKILL.md)
 - 親プログラム: [n1040（AAT・SHIGUREが解くべき10の問題）](../../docs/note/n1040_ten_problems_of_aat_and_shigure.md) 第 1 問 × 第 2 問 × 第 7 問 ＋ 横断構想
-- tracking Issue: 初回ループ起動時に `Discovery Loop: G-143-aat-future-equivalence-and-preemptive-choice` を作成する
+- tracking Issue: [#8571](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/issues/8571)（`Discovery Loop: G-143-aat-future-equivalence-and-preemptive-choice`）
 - 成果物: `research/reports/G-143-aat-future-equivalence-and-preemptive-choice.md`
 
 ## 1. 裸の問いと研究目的
@@ -52,7 +52,8 @@
 ## 5. 達成条件と横断チェック対象
 
 - **共通達成条件**: [conjecture-discovery-loop](../../.codex/skills/conjecture-discovery-loop/SKILL.md) の「大定理の予想」認定の 7 条件すべてを満たし、独立 3 レーン査読すべてで `No major findings` を得ること。
-- **固有の波及・工学要件（条件 ⑤・⑥）**:
-  1. **数学的波及**: 舞台 A（代数・変更先行試験）と舞台 B（離散・多段階先読みなし選択）に共通して働く不変量・障害・試験原理を与えるか、あるいは得た機構を第 6 問（合流持ち上げ・[n1038](../../docs/note/n1038_irreversible_translation_and_multiary_partial_quotients.md)）や第 8 問（相手未定時の移行経路・[n1039](../../docs/note/n1039_dynamic_support_profiles_and_optimal_path_gluing.md)）へ適用して具体的な新予想・最小反例を導けること。
-  2. **ソフトウェア工学への実質的影響**: 現在のテスト・型検査・静的解析をすべて通過した複数の設計案・修正案（AI 駆動開発での生成候補を含む）を比較するとき、「将来の仕様変更で詰まない案」「次の要求が分からない段階で選択肢を潰さない案」を決定論的に見分けるために、何をどれだけ試験・記録すればよいかが予想から具体的に読み取れること。
+- **固有の Rising Sea・波及・工学要件（以下をすべて満たすこと）**:
+  1. **一般水位の保持（特殊例退避の禁止）**: 予想の statement は、特定の係数環（$\mathbb{F}_2$ のみ等）・一次方程式限定・匿名個数集計のみといった計算しやすい狭い設定へ退避せず、一般の係数環や非線形制約、および可否・費用・経路比較・候補識別ありを含む AAT 本来の語彙（Atom、Law、実現、変更、観測、抽象化）の水位で自然に述べられていること。
+  2. **舞台 A と舞台 B の真の貫通（一方向埋め込みの禁止）**: 舞台 B の特殊モデルを舞台 A や他問題へ埋め込んで再現するだけでは完了とみなさない。確定する予想（または対になる 2 本）が証明されたときに、**舞台 A（[n1036](../../docs/note/n1036_nonlinear_minimal_realization_and_law_discovery.md) の非線形多項式における変更先行試験・有限段整合から大域解への飛躍）** と **舞台 B（多段階・合流付きの先読みなし選択）** の**両方の未解決の壁**が具体的に動くこと（あわせて第 6 問 [n1038](../../docs/note/n1038_irreversible_translation_and_multiary_partial_quotients.md) または第 8 問 [n1039](../../docs/note/n1039_dynamic_support_profiles_and_optimal_path_gluing.md) の既存の未解決障壁にも効くこと）。
+  3. **ソフトウェア工学への実質的影響**: 現在のテスト・型検査・静的解析をすべて通過した複数の設計案・修正案（AI 駆動開発での生成候補を含む）を比較するとき、匿名個数集計のような特殊前提に頼らず、**現実の設計・検証の主流ケース（候補識別あり、非線形仕様、可否または費用・経路の観測）** のもとで、「将来の仕様変更で詰まない案」と「次の要求が分からない段階で選択肢を潰さない案」を決定論的に見分けるために何の構造・障害・試験を見ればよいかが予想から直接読み取れること。
 - **横断チェック対象**: [n1040](../../docs/note/n1040_ten_problems_of_aat_and_shigure.md) の第 3 問（冪零試験点との比較）、第 6 問（合流での状態割当障害）、第 8 問（経路・比較の貼り合わせ）。
