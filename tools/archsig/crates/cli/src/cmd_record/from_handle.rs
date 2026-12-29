@@ -377,11 +377,30 @@ pub(super) fn run_record_adopt(
         ));
     }
 
+    if let Some(existing_snap) = ir.object_model.snapshots.get(&snap_id)
+        && existing_snap.provenance.origin_mode != archsig_ir::OriginMode::Observed
+    {
+        return Err(IrError::usage(
+            "conflicting_snapshot_mode",
+            format!(
+                "snapshot `{snap_id}` already exists with `{}` origin mode; `record --adopt` records `observed via human_adopted` facts and cannot overwrite a `proposed` snapshot",
+                existing_snap.provenance.origin_mode.as_str()
+            ),
+        ));
+    }
+
     let cand_snap = payload_obj.get("snapshot").and_then(|v| match v {
         WireJson::Str(s) => Some(s.clone()),
         _ => None,
     });
-    let base_snap_id = opts.extends.clone().or(cand_snap);
+    let effective_extends = if ir.object_model.snapshots.contains_key(&snap_id) {
+        opts.extends.clone()
+    } else {
+        opts.extends
+            .clone()
+            .or_else(|| cand_snap.clone().filter(|s| s != &snap_id))
+    };
+    let base_snap_id = effective_extends.clone().or(cand_snap);
     if let Some(ext) = &opts.extends
         && !ir.object_model.snapshots.contains_key(ext)
     {
@@ -488,7 +507,7 @@ pub(super) fn run_record_adopt(
 
     let mut actions = vec![RecordAction::EnsureSnapshot {
         snapshot_id: snap_id.clone(),
-        extends: opts.extends.clone(),
+        extends: effective_extends.clone(),
         by_origin: origin_id.clone(),
     }];
 
@@ -514,7 +533,7 @@ pub(super) fn run_record_adopt(
         .candidates_by_snapshot
         .get(&snap_id)
         .or_else(|| {
-            opts.extends
+            effective_extends
                 .as_deref()
                 .and_then(|ext| ir.candidate_family.candidates_by_snapshot.get(ext))
         });

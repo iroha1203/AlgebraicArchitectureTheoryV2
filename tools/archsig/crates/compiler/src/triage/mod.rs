@@ -899,6 +899,17 @@ fn run_triage_multisource(
                         assigns.insert(coord.clone(), archsig_ir::encode_ir_value(val));
                     }
                 }
+                // `sup.support` で上書きされなかった候補対象スロットに既知値がある場合は、
+                // 競合候補を棄却して既知値を人間採択できるよう `assignments` に含める。
+                for coord in &covered_missing_coords {
+                    if !assigns.contains_key(coord)
+                        && let Some((subj_id, fname)) = coord.split_once('.')
+                        && let Some(subj) = snap.subjects.get(subj_id)
+                        && let Some(FieldState::Known { value, .. }) = subj.fields.get(fname)
+                    {
+                        assigns.insert(coord.clone(), archsig_ir::encode_ir_value(value));
+                    }
+                }
                 candidates_out.push(CandidateEntry {
                     index: candidates_out.len(),
                     kind: "minimal_support".to_owned(),

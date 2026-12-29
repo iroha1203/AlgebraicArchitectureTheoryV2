@@ -754,6 +754,15 @@ fn try_lower_homogeneous_linear_for_subject(
     for fname in subj.fields.keys() {
         let coord = format!("{}.{fname}", subj.id);
         if lc.coord_domains.contains_key(&coord) {
+            // `Text` 座標は座標ごとに独立した離散インデックス表 (`text_codecs`) へ写像されているため、
+            // 異座標間の線形等式へ低下すると無関係な文字列番号を等置してしまう（Major-2 対策）。
+            // また Bool / 有限 enum も多項式等式ではなく AllowedTuples 経路で厳密評価する。
+            if !matches!(
+                lc.field_types.get(&coord),
+                Some(ResolvedType::Z | ResolvedType::Q | ResolvedType::Fp(_))
+            ) {
+                return Ok(None);
+            }
             field_to_var.push((fname.clone(), coord.clone()));
             var_names.push(coord);
         }

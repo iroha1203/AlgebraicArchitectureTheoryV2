@@ -477,9 +477,8 @@ fn render_candidates_section(out: &mut String, candidates: &[CandidateEntry]) {
             && let Some(WireJson::Arr(assigns)) = pmap.get("assignments")
             && !assigns.is_empty()
         {
-            let changed_scope_set: std::collections::BTreeSet<String> = pmap
-                .get("changed_scope")
-                .and_then(|v| match v {
+            let changed_scope_set: Option<std::collections::BTreeSet<String>> =
+                pmap.get("changed_scope").and_then(|v| match v {
                     WireJson::Arr(arr) => Some(
                         arr.iter()
                             .filter_map(|x| match x {
@@ -489,8 +488,7 @@ fn render_candidates_section(out: &mut String, candidates: &[CandidateEntry]) {
                             .collect(),
                     ),
                     _ => None,
-                })
-                .unwrap_or_default();
+                });
             let mut diffs = Vec::with_capacity(assigns.len());
             for a in assigns {
                 if let WireJson::Obj(ao) = a {
@@ -501,7 +499,10 @@ fn render_candidates_section(out: &mut String, candidates: &[CandidateEntry]) {
                         .map_or_else(String::new, format_assignment_value_human);
                     if !s.is_empty() && !f.is_empty() {
                         let key = format!("{s}.{f}");
-                        if changed_scope_set.is_empty() || changed_scope_set.contains(&key) {
+                        if changed_scope_set
+                            .as_ref()
+                            .is_none_or(|set| set.contains(&key))
+                        {
                             diffs.push(format!("{key}={v}"));
                         }
                     }

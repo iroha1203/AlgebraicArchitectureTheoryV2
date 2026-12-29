@@ -119,7 +119,7 @@ pub(crate) fn run_solve_each_violating(
 
     let mut violating_ids: BTreeSet<String> = BTreeSet::new();
     let mut violated_inv_names: Vec<String> = Vec::new();
-    let mut init_undet: Option<(UndeterminedCode, String)> = None;
+    let mut init_undet: Option<(UndeterminedCode, String, BTreeSet<archsig_eval::SlotKey>)> = None;
 
     for out in &init_eval {
         match &out.status {
@@ -142,16 +142,25 @@ pub(crate) fn run_solve_each_violating(
                     }
                 }
             }
-            InvariantStatus::Undetermined { code, detail, .. } => {
-                if init_undet.is_none() {
-                    init_undet = Some((*code, detail.clone()));
+            InvariantStatus::Undetermined {
+                code,
+                detail,
+                missing_slots,
+                ..
+            } => {
+                if let Some((_, _, existing_ms)) = &mut init_undet {
+                    existing_ms.extend(missing_slots.iter().cloned());
+                } else {
+                    init_undet = Some((*code, detail.clone(), missing_slots.clone()));
                 }
             }
         }
     }
 
     if violated_inv_names.is_empty() {
-        if let Some((code, detail)) = init_undet {
+        if let Some((code, detail, ms_keys)) = init_undet {
+            let mslots =
+                crate::shigure_bridge::slot_keys_to_missing_slots(ctx.ir, snap_id, &ms_keys);
             return crate::shigure_bridge::finalize_undetermined_outcome(
                 ctx,
                 cache_key,
@@ -164,7 +173,7 @@ pub(crate) fn run_solve_each_violating(
                     backends_used: vec![BackendKind::BasicEval],
                     scope_kind: ProofScopeKind::ExactAlgebraicModel,
                     vacuously_true_empty_fiber: false,
-                    missing_slots: Vec::new(),
+                    missing_slots: mslots,
                     next_actions: Vec::new(),
                     inputs_doc,
                 },
@@ -404,11 +413,16 @@ pub(crate) fn run_solve_each_violating(
 
     for (sid, env, _ev) in &per_subject_results {
         if env.verdict == Verdict::Interrupted {
+            let sig = match env.interrupt_kind {
+                Some(archsig_ir::InterruptKind::Sigint) => archsig_common::control::Signal::Int,
+                Some(archsig_ir::InterruptKind::Sigterm) => archsig_common::control::Signal::Term,
+                _ => archsig_common::control::Signal::Timeout,
+            };
             return finalize_interrupted(
                 ctx,
                 "solve",
                 canon,
-                archsig_common::control::Signal::Timeout,
+                sig,
                 format!("interrupted while repairing violating subject `{sid}`"),
                 vec![BackendKind::ShigureSolve],
                 inputs_doc,
@@ -635,16 +649,24 @@ pub(crate) fn run_solve_each_violating(
     };
 
     let mut reeval_violations: Vec<(String, String)> = Vec::new();
-    let mut reeval_undet: Option<(UndeterminedCode, String)> = None;
+    let mut reeval_undet: Option<(UndeterminedCode, String, BTreeSet<archsig_eval::SlotKey>)> =
+        None;
     for out in &full_reeval {
         match &out.status {
             InvariantStatus::Established { .. } => {}
             InvariantStatus::Refuted { detail, .. } => {
                 reeval_violations.push((out.qname.clone(), detail.clone()));
             }
-            InvariantStatus::Undetermined { code, detail, .. } => {
-                if reeval_undet.is_none() {
-                    reeval_undet = Some((*code, detail.clone()));
+            InvariantStatus::Undetermined {
+                code,
+                detail,
+                missing_slots,
+                ..
+            } => {
+                if let Some((_, _, existing_ms)) = &mut reeval_undet {
+                    existing_ms.extend(missing_slots.iter().cloned());
+                } else {
+                    reeval_undet = Some((*code, detail.clone(), missing_slots.clone()));
                 }
             }
         }
@@ -707,7 +729,8 @@ pub(crate) fn run_solve_each_violating(
         );
     }
 
-    if let Some((code, detail)) = reeval_undet {
+    if let Some((code, detail, ms_keys)) = reeval_undet {
+        let mslots = crate::shigure_bridge::slot_keys_to_missing_slots(ctx.ir, snap_id, &ms_keys);
         return crate::shigure_bridge::finalize_undetermined_outcome(
             ctx,
             cache_key,
@@ -722,7 +745,7 @@ pub(crate) fn run_solve_each_violating(
                 backends_used,
                 scope_kind: ProofScopeKind::ExactAlgebraicModel,
                 vacuously_true_empty_fiber: false,
-                missing_slots: Vec::new(),
+                missing_slots: mslots,
                 next_actions: Vec::new(),
                 inputs_doc,
             },

@@ -38,17 +38,24 @@ struct DisputedSlot {
     observations: Vec<SnapSlotObs>,
 }
 
-fn summarize_outcomes(outcomes: &[InvariantEvalOutcome]) -> (Verdict, BTreeSet<String>) {
+fn summarize_outcomes(
+    outcomes: &[InvariantEvalOutcome],
+) -> (Verdict, BTreeSet<String>, BTreeMap<String, u8>) {
     let mut violated = BTreeSet::new();
+    let mut per_inv_status = BTreeMap::new();
     let mut has_undet = false;
     for out in outcomes {
         match &out.status {
-            InvariantStatus::Established { .. } => {}
+            InvariantStatus::Established { .. } => {
+                per_inv_status.insert(out.qname.clone(), 0u8);
+            }
             InvariantStatus::Refuted { .. } => {
                 violated.insert(out.qname.clone());
+                per_inv_status.insert(out.qname.clone(), 1u8);
             }
             InvariantStatus::Undetermined { .. } => {
                 has_undet = true;
+                per_inv_status.insert(out.qname.clone(), 2u8);
             }
         }
     }
@@ -59,7 +66,7 @@ fn summarize_outcomes(outcomes: &[InvariantEvalOutcome]) -> (Verdict, BTreeSet<S
     } else {
         Verdict::Established
     };
-    (verdict, violated)
+    (verdict, violated, per_inv_status)
 }
 
 pub(crate) fn run_triage_compare(
@@ -113,6 +120,7 @@ pub(crate) fn run_triage_compare(
     let inv_names: Vec<String> = selected_invs.iter().map(|i| i.qname.clone()).collect();
 
     let mut per_snap_verdicts: BTreeMap<String, (Verdict, BTreeSet<String>)> = BTreeMap::new();
+    let mut per_snap_inv_status: BTreeMap<String, BTreeMap<String, u8>> = BTreeMap::new();
     let mut all_verdicts: BTreeSet<Verdict> = BTreeSet::new();
     let mut all_violated_sets: BTreeSet<BTreeSet<String>> = BTreeSet::new();
 
@@ -159,22 +167,30 @@ pub(crate) fn run_triage_compare(
             }
             Err(e) => return Err(crate::shigure_bridge::eval_err_to_ir(e)),
         };
-        let (v, viols) = summarize_outcomes(&outcomes);
+        let (v, viols, inv_status) = summarize_outcomes(&outcomes);
         all_verdicts.insert(v);
         all_violated_sets.insert(viols.clone());
         per_snap_verdicts.insert(sid.clone(), (v, viols));
+        per_snap_inv_status.insert(sid.clone(), inv_status);
     }
 
     let verdict_flipped = all_verdicts.len() > 1;
     let violation_set_diverged = all_violated_sets.len() > 1;
 
-    // どの (Entity, field) がスナップショット間で判定差が出た不変条件の support に含まれるかを収集
+    // どの (Entity, field) がスナップショット間で判定差（Established/Refuted/Undetermined のいずれかの差）が出た
+    // 不変条件の support に含まれるかを収集する（Minor-2: Established vs Undetermined 反転も検出）。
     let mut diverged_invs: BTreeSet<String> = BTreeSet::new();
     for inv in &selected_invs {
-        let states: BTreeSet<bool> = req
+        let states: BTreeSet<u8> = req
             .compare_snapshots
             .iter()
-            .map(|sid| per_snap_verdicts[sid].1.contains(&inv.qname))
+            .map(|sid| {
+                per_snap_inv_status
+                    .get(sid)
+                    .and_then(|m| m.get(&inv.qname))
+                    .copied()
+                    .unwrap_or(0u8)
+            })
             .collect();
         if states.len() > 1 {
             diverged_invs.insert(inv.qname.clone());

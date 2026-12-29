@@ -1276,7 +1276,14 @@ fn compile_and_run_verify_with_jobs_inner(
                         applicability_checks: checks,
                         certificates,
                         reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(true))]),
-                        inputs_doc: WireJson::obj([("snapshot", WireJson::Str(snap_id))]),
+                        inputs_doc: if req.include_optional {
+                            WireJson::obj([
+                                ("snapshot", WireJson::Str(snap_id)),
+                                ("include_optional", WireJson::Bool(true)),
+                            ])
+                        } else {
+                            WireJson::obj([("snapshot", WireJson::Str(snap_id))])
+                        },
                     },
                 );
             }
@@ -1291,20 +1298,27 @@ fn compile_and_run_verify_with_jobs_inner(
             .iter()
             .filter_map(|qname| ctx.ir.constraint_system.invariants.get(qname))
             .collect();
-        let mut non_missing_with_opt = non_missing_undet_findings;
-        non_missing_with_opt.extend(optional_warning_findings);
+        let opt_set: std::collections::BTreeSet<&str> =
+            optional_target_names.iter().map(String::as_str).collect();
+        let req_eval_res: Vec<InvariantEvalOutcome> = eval_res
+            .iter()
+            .filter(|out| !opt_set.contains(out.qname.as_str()))
+            .cloned()
+            .collect();
         return run_verify_partial_with_jobs(
             ctx,
             PartialVerifyArgs {
                 snap_id: &snap_id,
                 canonical_args: &canon,
                 cache_key: eff_cache_key,
-                eval_outcomes: &eval_res,
+                eval_outcomes: &req_eval_res,
                 all_target_invs: ordered_target_invs,
                 extra_not_applicable: inherited_not_applicable_total,
                 extra_certificates: extra_certs,
                 opts: &opts,
-                non_missing_undet: &non_missing_with_opt,
+                non_missing_undet: &non_missing_undet_findings,
+                optional_warnings: &optional_warning_findings,
+                include_optional: req.include_optional,
                 unpreserved_open_refutation,
                 jobs,
             },
@@ -1313,9 +1327,14 @@ fn compile_and_run_verify_with_jobs_inner(
 
     // 2b. 欠測以外の Undetermined（ResourceLimitExceeded / FiniteEnumerationOutOfScope 等）をそのまま返す。
     if !non_missing_undet_findings.is_empty() {
+        let opt_set: std::collections::BTreeSet<&str> =
+            optional_target_names.iter().map(String::as_str).collect();
         let first_summary = non_missing_undet_findings[0].title.clone();
         let mut next_actions = Vec::new();
         for out in &eval_res {
+            if opt_set.contains(out.qname.as_str()) {
+                continue;
+            }
             if let InvariantStatus::Undetermined {
                 code,
                 limit_info,
@@ -1365,7 +1384,14 @@ fn compile_and_run_verify_with_jobs_inner(
                 applicability_checks: Vec::new(),
                 certificates,
                 reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(false))]),
-                inputs_doc: WireJson::obj([("snapshot", WireJson::Str(snap_id))]),
+                inputs_doc: if req.include_optional {
+                    WireJson::obj([
+                        ("snapshot", WireJson::Str(snap_id)),
+                        ("include_optional", WireJson::Bool(true)),
+                    ])
+                } else {
+                    WireJson::obj([("snapshot", WireJson::Str(snap_id))])
+                },
             },
         );
     }
@@ -1473,7 +1499,14 @@ fn compile_and_run_verify_with_jobs_inner(
             applicability_checks: checks,
             certificates,
             reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(true))]),
-            inputs_doc: WireJson::obj([("snapshot", WireJson::Str(snap_id))]),
+            inputs_doc: if req.include_optional {
+                WireJson::obj([
+                    ("snapshot", WireJson::Str(snap_id)),
+                    ("include_optional", WireJson::Bool(true)),
+                ])
+            } else {
+                WireJson::obj([("snapshot", WireJson::Str(snap_id))])
+            },
         },
     )
 }

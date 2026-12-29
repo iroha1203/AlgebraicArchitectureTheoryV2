@@ -528,6 +528,30 @@ impl DependencyGraph {
     pub fn invalidation_cone(&self, seeds: &[IrNode]) -> BTreeSet<IrNode> {
         let mut visited = BTreeSet::new();
         let mut stack: Vec<IrNode> = seeds.to_vec();
+        // 0. 入力シードに直接含まれる行範囲アンカー（`path:s-e` や `path:file`）のみを 1 段だけ
+        //    同一ファイルの重なる登録済みアンカーへ展開する（DFS 内で再展開すると区間重なりが
+        //    推移閉包になり、`:file` や部分重なりアンカー経由で非重なり宣言へ誤波及するため）。
+        for seed in seeds {
+            if let IrNode::Anchor(span_key) = seed
+                && let Some((path, seed_range)) = parse_anchor_span_range(span_key)
+                && let Some(file_spans) = self.forward.get(&IrNode::Anchor(path.to_owned()))
+            {
+                for cand in file_spans {
+                    let IrNode::Anchor(cand_key) = cand else {
+                        continue;
+                    };
+                    if cand_key == span_key {
+                        continue;
+                    }
+                    if let Some((cpath, cand_range)) = parse_anchor_span_range(cand_key)
+                        && cpath == path
+                        && anchor_ranges_overlap(seed_range, cand_range)
+                    {
+                        stack.push(cand.clone());
+                    }
+                }
+            }
+        }
         while let Some(node) = stack.pop() {
             if !visited.insert(node.clone()) {
                 continue;
@@ -541,26 +565,6 @@ impl DependencyGraph {
             }
             match &node {
                 IrNode::Anchor(span_key) => {
-                    // 0. 行範囲シード（`path:s-e` や `path:file`）が同一ファイルの登録済み行範囲アンカーと
-                    //    区間重なりを持つ場合、重なる登録済みアンカーへ展開する（非重なり範囲は巻き込まない）。
-                    if let Some((path, seed_range)) = parse_anchor_span_range(span_key)
-                        && let Some(file_spans) = self.forward.get(&IrNode::Anchor(path.to_owned()))
-                    {
-                        for cand in file_spans {
-                            let IrNode::Anchor(cand_key) = cand else {
-                                continue;
-                            };
-                            if cand_key == span_key || visited.contains(cand) {
-                                continue;
-                            }
-                            if let Some((cpath, cand_range)) = parse_anchor_span_range(cand_key)
-                                && cpath == path
-                                && anchor_ranges_overlap(seed_range, cand_range)
-                            {
-                                stack.push(cand.clone());
-                            }
-                        }
-                    }
                     // 1. 確定事実由来の Anchor から到達した場合に限り、起源ノードに対応する全継承先ノードを展開する。
                     //    これにより origin Slot 直接シードや origin 側のみの interpretation/candidate 経由での子汚染を防ぐ。
                     if let Some(origin_nodes) = self.baseline_anchor_origins.get(span_key) {

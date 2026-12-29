@@ -31,6 +31,8 @@ pub struct PartialVerifyArgs<'a> {
     pub extra_certificates: BTreeMap<String, WireJson>,
     pub opts: &'a VerifyEvalOptions,
     pub non_missing_undet: &'a [Finding],
+    pub optional_warnings: &'a [Finding],
+    pub include_optional: bool,
     pub unpreserved_open_refutation: Option<crate::verify::open_domain::OpenDomainReport>,
     pub jobs: usize,
 }
@@ -49,6 +51,8 @@ pub fn run_verify_partial_with_jobs(
         extra_certificates,
         opts,
         non_missing_undet,
+        optional_warnings,
+        include_optional,
         unpreserved_open_refutation,
         jobs,
     } = args;
@@ -125,6 +129,8 @@ pub fn run_verify_partial_with_jobs(
             &all_target_invs,
             unpreserved_open_refutation,
             extra_certificates,
+            optional_warnings,
+            include_optional,
         );
     }
 
@@ -574,6 +580,8 @@ pub fn run_verify_partial_with_jobs(
         &all_target_invs,
         unpreserved_open_refutation,
         extra_certificates,
+        optional_warnings,
+        include_optional,
     )
 }
 
@@ -680,7 +688,19 @@ fn finalize_partial_result(
     all_target_invs: &[&IrInvariant],
     unpreserved_open_refutation: Option<crate::verify::open_domain::OpenDomainReport>,
     extra_certificates: BTreeMap<String, WireJson>,
+    optional_warnings: &[Finding],
+    include_optional: bool,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let partial_inputs_doc = || -> WireJson {
+        if include_optional {
+            WireJson::obj([
+                ("snapshot", WireJson::Str(snap_id.to_owned())),
+                ("include_optional", WireJson::Bool(true)),
+            ])
+        } else {
+            WireJson::obj([("snapshot", WireJson::Str(snap_id.to_owned()))])
+        }
+    };
     let mut missing_slot_entries: Vec<MissingSlot> =
         build_missing_slot_entries(ctx.ir, &acc.missing_all);
     missing_slot_entries.sort_by(|a, b| a.subject.cmp(&b.subject).then(a.field.cmp(&b.field)));
@@ -744,6 +764,7 @@ fn finalize_partial_result(
                                 .to_owned(),
                         });
                     }
+                    acc.undet_findings.extend(optional_warnings.iter().cloned());
                     return crate::verify::open_domain::finalize_open_domain_undetermined_with_extra(
                         ctx,
                         crate::verify::open_domain::OpenDomainUndetArgs {
@@ -765,7 +786,9 @@ fn finalize_partial_result(
                     report,
                 } => (findings, report),
             };
+        let mut refuted_findings = refuted_findings;
         let summary = refuted_findings[0].title.clone();
+        refuted_findings.extend(optional_warnings.iter().cloned());
         let reeval_ok = acc.refuted_kleene_ok && acc.refuted_mus_ok;
         if ref_report.has_any_forall {
             certs.insert(
@@ -805,7 +828,7 @@ fn finalize_partial_result(
                     ),
                     ("mus_verified", WireJson::Bool(acc.refuted_mus_ok)),
                 ]),
-                inputs_doc: WireJson::obj([("snapshot", WireJson::Str(snap_id.to_owned()))]),
+                inputs_doc: partial_inputs_doc(),
             },
         );
     }
@@ -939,6 +962,7 @@ fn finalize_partial_result(
             .first()
             .map(|f| f.title.clone())
             .unwrap_or_else(|| format!("partial evaluation undetermined on `{snap_id}`"));
+        acc.undet_findings.extend(optional_warnings.iter().cloned());
         set_verify_outcomes_verdict(&mut certs, Verdict::Undetermined);
         return finalize_compute_outcome(
             ctx,
@@ -963,7 +987,7 @@ fn finalize_partial_result(
                 applicability_checks: acc.checks,
                 certificates: certs,
                 reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(false))]),
-                inputs_doc: WireJson::obj([("snapshot", WireJson::Str(snap_id.to_owned()))]),
+                inputs_doc: partial_inputs_doc(),
             },
         );
     }
@@ -978,7 +1002,7 @@ fn finalize_partial_result(
             sig,
             detail,
             vec![BackendKind::Partial],
-            WireJson::obj([("snapshot", WireJson::Str(snap_id.to_owned()))]),
+            partial_inputs_doc(),
         );
     }
     if open_report.undetermined.is_some()
@@ -996,7 +1020,7 @@ fn finalize_partial_result(
                 extra_checks: acc.checks,
                 backends_used: vec![BackendKind::Partial],
                 missing_slots: missing_slot_entries,
-                extra_findings: Vec::new(),
+                extra_findings: optional_warnings.to_vec(),
                 extra_next_actions: Vec::new(),
             },
         );
@@ -1010,13 +1034,21 @@ fn finalize_partial_result(
         acc.checks.extend(open_report.checks);
     }
 
+    let opt_suffix = if optional_warnings.is_empty() {
+        String::new()
+    } else {
+        format!(
+            " (with {} optional advisory warning(s))",
+            optional_warnings.len()
+        )
+    };
     let summary = if acc.not_applicable_tuples > 0 {
         format!(
-            "all invariants hold across all valid completions of `{snap_id}` ({} not_applicable)",
+            "all invariants hold across all valid completions of `{snap_id}` ({} not_applicable){opt_suffix}",
             acc.not_applicable_tuples
         )
     } else {
-        format!("all invariants hold across all valid completions of `{snap_id}`")
+        format!("all invariants hold across all valid completions of `{snap_id}`{opt_suffix}")
     };
     set_verify_outcomes_verdict(&mut certs, Verdict::Established);
     finalize_compute_outcome(
@@ -1028,7 +1060,7 @@ fn finalize_partial_result(
             verdict: Verdict::Established,
             interrupt_kind: None,
             summary,
-            findings: Vec::new(),
+            findings: optional_warnings.to_vec(),
             candidates: Vec::new(),
             missing_slots: missing_slot_entries,
             next_actions: Vec::new(),
@@ -1048,7 +1080,7 @@ fn finalize_partial_result(
                     WireJson::Bool(acc.established_kleene_ok),
                 ),
             ]),
-            inputs_doc: WireJson::obj([("snapshot", WireJson::Str(snap_id.to_owned()))]),
+            inputs_doc: partial_inputs_doc(),
         },
     )
 }

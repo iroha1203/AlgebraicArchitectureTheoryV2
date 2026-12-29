@@ -914,6 +914,15 @@ fn solve_numeric_branch_z(
                     let mut pinned_eqs = eqs_z.clone();
                     let mut pinned_sol: Option<Vec<num_bigint::BigInt>> = None;
                     for (vi, bval) in hint.iter().enumerate() {
+                        if let Err(sig) = ctx
+                            .control
+                            .checkpoint(archsig_common::control::Checkpoint::Work)
+                        {
+                            return Ok(BranchOutcome::Interrupted(
+                                sig,
+                                "interrupted during minimal-delta baseline probe".to_owned(),
+                            ));
+                        }
                         let mut try_eqs = pinned_eqs.clone();
                         let mut pin_p = Poly::<num_bigint::BigInt>::var(
                             var_order.len(),
@@ -922,12 +931,7 @@ fn solve_numeric_branch_z(
                         );
                         pin_p = pin_p.sub(&Poly::constant(var_order.len(), bval.clone()));
                         try_eqs.push(pin_p);
-                        if let Ok(Ok(
-                            crate::solve::bounded_int::BoundedIntSolveOutcome::Solutions {
-                                solutions: sub_sols,
-                                ..
-                            },
-                        )) = run_shigure_guarded(ctx.ir, ctx.control, || {
+                        match run_shigure_guarded(ctx.ir, ctx.control, || {
                             crate::solve::bounded_int::solve_bounded_int_system(
                                 &try_eqs,
                                 &ineqs_z,
@@ -935,10 +939,30 @@ fn solve_numeric_branch_z(
                                 limits,
                                 ctx.control,
                             )
-                        }) && let Some(first) = sub_sols.into_iter().next()
-                        {
-                            pinned_eqs = try_eqs;
-                            pinned_sol = Some(first);
+                        }) {
+                            Ok(Ok(
+                                crate::solve::bounded_int::BoundedIntSolveOutcome::Solutions {
+                                    solutions: sub_sols,
+                                    ..
+                                },
+                            )) => {
+                                if let Some(first) = sub_sols.into_iter().next() {
+                                    pinned_eqs = try_eqs;
+                                    pinned_sol = Some(first);
+                                }
+                            }
+                            Ok(Ok(
+                                crate::solve::bounded_int::BoundedIntSolveOutcome::Interrupted {
+                                    signal,
+                                    detail,
+                                },
+                            )) => {
+                                return Ok(BranchOutcome::Interrupted(signal, detail));
+                            }
+                            Err(EvalError::Interrupted { signal, detail }) => {
+                                return Ok(BranchOutcome::Interrupted(signal, detail));
+                            }
+                            _ => {}
                         }
                     }
                     if let Some(ps) = pinned_sol

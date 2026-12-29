@@ -252,6 +252,136 @@ diff --git a/src/multi.py b/src/multi.py
         .exit_code,
         65
     );
+
+    // 5. Major-4 回帰: ハンク本文内に `--- ` / `+++ ` を含む削除・追加行があってもヘッダ誤認せず抽出できる
+    let patch_triple_dash = "\
+--- a/src/multi.py
++++ b/src/multi.py
+@@ -31,2 +31,2 @@
+--- comment line deleted
++++ comment line added
+ line_32 = 32
+";
+    ws.write("triple_dash.patch", patch_triple_dash)?;
+    let d_td = parse_env(&cli(
+        &ws,
+        &["diff", "--impact", "--changed-diff", "triple_dash.patch"],
+    ))?;
+    assert_eq!(
+        d_td.exit_code, 0,
+        "Major-4 hunk body starting with `--- `/`+++ ` must parse cleanly: {d_td:?}"
+    );
+    let impacted_td: Vec<&str> = d_td
+        .candidates
+        .iter()
+        .filter(|c| c.kind == "impacted_declaration")
+        .map(|c| c.label.as_str())
+        .collect();
+    assert!(impacted_td.contains(&"L89.inv_b"), "{impacted_td:?}");
+    assert!(!impacted_td.contains(&"L89.inv_a"), "{impacted_td:?}");
+
+    // 6. ファイル削除ハンク (`+++ /dev/null`) はファイル全体影響として L89.inv_a / inv_b 両方を拾う
+    let patch_del = "\
+--- a/src/multi.py
++++ /dev/null
+@@ -1,2 +0,0 @@
+-line_1 = 1
+-line_2 = 2
+";
+    ws.write("delete_file.patch", patch_del)?;
+    let d_del = parse_env(&cli(
+        &ws,
+        &["diff", "--impact", "--changed-diff", "delete_file.patch"],
+    ))?;
+    assert_eq!(d_del.exit_code, 0, "file deletion diff failed: {d_del:?}");
+    let impacted_del: Vec<&str> = d_del
+        .candidates
+        .iter()
+        .filter(|c| c.kind == "impacted_declaration")
+        .map(|c| c.label.as_str())
+        .collect();
+    assert!(
+        impacted_del.contains(&"L89.inv_a") && impacted_del.contains(&"L89.inv_b"),
+        "file deletion must impact all declarations anchored in deleted file: {impacted_del:?}"
+    );
+
+    // 7. Major-4 回帰: plain diff で 1 ファイル目にハンク欠如＋2 ファイル目ありの不正入力を fail-closed 拒否
+    ws.write(
+        "plain_hunkless_first.patch",
+        "--- a/src/header.py\n+++ b/src/header.py\n--- a/src/multi.py\n+++ b/src/multi.py\n@@ -32,1 +32,1 @@\n-line_32 = 32\n+line_32 = 33\n",
+    )?;
+    assert_eq!(
+        parse_env(&cli(
+            &ws,
+            &[
+                "diff",
+                "--impact",
+                "--changed-diff",
+                "plain_hunkless_first.patch"
+            ]
+        ))?
+        .exit_code,
+        65
+    );
+
+    // 8. Major-3 回帰: 同一ファイルに重なりアンカー (1-20, 15-35) や `:file` アンカーが併存しても推移展開で非重なり宣言へ誤波及しない
+    let ws_ov = TempWs::new("iss8589_non_transitive")?;
+    let mut ov_lines = Vec::new();
+    for i in 1..=40 {
+        ov_lines.push(format!("v{i} = {i}"));
+    }
+    ws_ov.write("src/ov.py", &(ov_lines.join("\n") + "\n"))?;
+    let ov_schema = r#"
+schema OvSch version 1 {
+  entity SegA "1-20" { a: Z "a"; }
+  entity SegB "15-35" { b: Z "b"; }
+  entity SegFile "whole file" { f: Z "f"; }
+}
+"#;
+    let ov_law = r#"
+law OvLaw using OvSch {
+  invariant required inv_a(x: SegA) { x.a >= 0 }
+  invariant required inv_b(y: SegB) { y.b >= 0 }
+  invariant required inv_f(z: SegFile) { z.f >= 0 }
+}
+"#;
+    let ov_map = r#"
+archmap OvMap using OvSch {
+  origin oa observed via static_analysis @ "src/ov.py:1-20";
+  origin ob observed via static_analysis @ "src/ov.py:15-35";
+  origin ofile observed via static_analysis @ "src/ov.py";
+  snapshot v1 by ofile {
+    subject sa: SegA by oa @ "src/ov.py:1-20" { a = 1; }
+    subject sb: SegB by ob @ "src/ov.py:15-35" { b = 2; }
+    subject sf: SegFile by ofile @ "src/ov.py" { f = 3; }
+  }
+}
+"#;
+    ws_ov.setup_ws(ov_schema, ov_law, ov_map)?;
+    assert_eq!(parse_env(&cli(&ws_ov, &["lock"]))?.exit_code, 0);
+    ws_ov.write(
+        "line30.patch",
+        "--- a/src/ov.py\n+++ b/src/ov.py\n@@ -30,1 +30,1 @@\n-v30 = 30\n+v30 = 300\n",
+    )?;
+    let d_ov = parse_env(&cli(
+        &ws_ov,
+        &["diff", "--impact", "--changed-diff", "line30.patch"],
+    ))?;
+    assert_eq!(d_ov.exit_code, 0);
+    let impacted_ov: Vec<&str> = d_ov
+        .candidates
+        .iter()
+        .filter(|c| c.kind == "impacted_declaration")
+        .map(|c| c.label.as_str())
+        .collect();
+    assert!(
+        impacted_ov.contains(&"OvLaw.inv_b") && impacted_ov.contains(&"OvLaw.inv_f"),
+        "line 30 must impact 15-35 and :file anchors: {impacted_ov:?}"
+    );
+    assert!(
+        !impacted_ov.contains(&"OvLaw.inv_a"),
+        "Major-3 non-transitive check: line 30 must NOT leak transitively into 1-20 anchor OvLaw.inv_a: {impacted_ov:?}"
+    );
     Ok(())
 }
 
@@ -504,6 +634,160 @@ archmap M90 using S90 {
         65
     );
     fs::write(&handle_file, orig_handle_json)?;
+
+    // 6. Minor-1 回帰: 通常 triage（非 --compare）ハンドルから `--extends` 省略で record --adopt でき、競合 candidate が除去される
+    let tri_text_fresh = parse_env(&cli(
+        &ws,
+        &[
+            "triage",
+            "--snapshot",
+            "obs_auditor",
+            "--target",
+            "L90.jwt_rs256",
+        ],
+    ))?;
+    assert_eq!(tri_text_fresh.exit_code, 1);
+    let tri_text_h = tri_text_fresh
+        .handle
+        .as_deref()
+        .expect("triage text handle");
+    let adopt_normal = parse_env(&cli(
+        &ws,
+        &[
+            "record",
+            "--map",
+            "maps/m.archmap",
+            "--adopt",
+            &format!("{tri_text_h}#0"),
+            "--snapshot",
+            "v_text_adopted",
+            "--origin",
+            "human_jwt_ok",
+        ],
+    ))?;
+    assert_eq!(
+        adopt_normal.exit_code, 0,
+        "Minor-1 record --adopt without --extends must inherit base snapshot: {adopt_normal:?}"
+    );
+    assert_eq!(parse_env(&cli(&ws, &["fmt", "--check"]))?.exit_code, 0);
+    assert_eq!(parse_env(&cli(&ws, &["lock", "--check"]))?.exit_code, 0);
+    assert_eq!(
+        parse_env(&cli(
+            &ws,
+            &[
+                "verify",
+                "--snapshot",
+                "v_text_adopted",
+                "--target",
+                "L90.jwt_rs256"
+            ]
+        ))?
+        .exit_code,
+        0
+    );
+
+    // 7. Major-2 回帰: 同一 subject 上の 2 つの Text 候補フィールド比較 `c.primary == c.backup` で
+    //    座標別 text_codecs のインデックス番号誤等置（偽 Established / 偽 Refuted）を起こさないこと
+    let ws_t2 = TempWs::new("iss8590_two_text_eq")?;
+    ws_t2.write("src/pair.ts", "export const P = 'beta';\n")?;
+    let t2_schema = r#"
+schema TwoText version 1 {
+  entity Pair "two text fields" {
+    primary: Text "primary alg";
+    backup: Text "backup alg";
+  }
+}
+"#;
+    let t2_law = r#"
+law TwoTextLaw using TwoText {
+  invariant required same_alg(p: Pair) { p.primary == p.backup }
+}
+"#;
+    let t2_map = r#"
+archmap TwoTextMap using TwoText {
+  origin sa observed via static_analysis @ "src/pair.ts:1-1";
+  origin llm1 proposed via llm_candidate @ "src/pair.ts:1-1";
+  origin llm2 proposed via llm_candidate @ "src/pair.ts:1-1";
+  snapshot s_mismatch by sa {
+    subject p: Pair by sa @ "src/pair.ts:1-1" {
+      primary = "alpha";
+      backup = "beta";
+    }
+    candidate p.primary = "beta" by llm1;
+    candidate p.backup = "gamma" by llm2;
+  }
+}
+"#;
+    ws_t2.setup_ws(t2_schema, t2_law, t2_map)?;
+    assert_eq!(parse_env(&cli(&ws_t2, &["lock"]))?.exit_code, 0);
+    // primary codec: ["alpha"->0, "beta"->1], backup codec: ["beta"->0, "gamma"->1]
+    // もしインデックス 0==0 を誤等置すると (alpha, beta) が偽 Established になるが、正しくは Refuted (conflict) でなければならない
+    let tri_t2 = parse_env(&cli(&ws_t2, &["triage", "--snapshot", "s_mismatch"]))?;
+    assert_eq!(
+        tri_t2.exit_code, 1,
+        "Major-2 two-Text equality must NOT falsely establish (alpha[0] == beta[0]): {tri_t2:?}"
+    );
+    assert_eq!(tri_t2.verdict, Verdict::Refuted);
+
+    // 8. Major-5 回帰: `triage --compare S1 S2 --locked` で 2 番目スナップショットのソースが陳腐化していれば exit 65 で拒否
+    let ws_lk = TempWs::new("iss8590_compare_locked")?;
+    ws_lk.write("src/a.ts", "export const A = 1;\n")?;
+    ws_lk.write("src/b.ts", "export const B = 1;\n")?;
+    let lk_schema = r#"
+schema LkSch version 1 {
+  entity Flag "flag" { ok: Bool "ok"; }
+}
+"#;
+    let lk_law = r#"
+law LkLaw using LkSch {
+  invariant required is_ok(f: Flag) { f.ok }
+}
+"#;
+    let lk_map = r#"
+archmap LkMap using LkSch {
+  origin oa observed via static_analysis @ "src/a.ts:1-1";
+  origin ob observed via static_analysis @ "src/b.ts:1-1";
+  snapshot s1 by oa {
+    subject f: Flag by oa @ "src/a.ts:1-1" { ok = true; }
+  }
+  snapshot s2 by ob {
+    subject f: Flag by ob @ "src/b.ts:1-1" { ok = true; }
+  }
+  snapshot s_missing by oa {
+    subject f: Flag by oa @ "src/a.ts:1-1" {}
+  }
+}
+"#;
+    ws_lk.setup_ws(lk_schema, lk_law, lk_map)?;
+    assert_eq!(parse_env(&cli(&ws_lk, &["lock"]))?.exit_code, 0);
+    // Minor-2 回帰: Established (s1) vs Undetermined (s_missing) でも flips_verdict=true を検出する
+    let cmp_eu = parse_env(&cli(&ws_lk, &["triage", "--compare", "s1", "s_missing"]))?;
+    assert_eq!(
+        cmp_eu.exit_code, 1,
+        "Established vs Undetermined must refute"
+    );
+    assert!(
+        cmp_eu.findings.iter().any(|f| {
+            f.detail
+                .as_obj("d")
+                .ok()
+                .and_then(|o| o.get("flips_verdict"))
+                == Some(&WireJson::Bool(true))
+        }),
+        "Minor-2 Established vs Undetermined must set flips_verdict=true: {:?}",
+        cmp_eu.findings
+    );
+    // s2 側の src/b.ts のみを改変して --locked 実行 -> exit 65
+    ws_lk.write("src/b.ts", "export const B = 999;\n")?;
+    assert_eq!(
+        parse_env(&cli(
+            &ws_lk,
+            &["--locked", "triage", "--compare", "s1", "s2"]
+        ))?
+        .exit_code,
+        65,
+        "Major-5 --locked must detect staleness in second compared snapshot"
+    );
     Ok(())
 }
 
@@ -636,6 +920,104 @@ archmap M91 using S91 {
         .exit_code,
         64
     );
+
+    // 6. Major-1 回帰: 欠測あり partial 経路での `--include-optional` が
+    //    (a) required 全補完成立時に偽 Undetermined / 偽 Refuted に化けず Established + warning を返すこと
+    //    (b) required 欠測で Undetermined のときも optional warning を保持すること
+    let ws_p = TempWs::new("iss8591_partial_opt")?;
+    ws_p.write("src/p.py", "X = 1\n")?;
+    let p_schema = r#"
+schema P91 version 1 {
+  entity Cfg "partial config" {
+    a: Bool "tautology var";
+    b: Bool "required flag";
+    opt_flag: Bool "optional hardening flag";
+  }
+}
+"#;
+    let p_law = r#"
+law P91Law using P91 {
+  invariant required taut_req(c: Cfg) { c.a or (not c.a) }
+  invariant required need_b(c: Cfg) { c.b }
+  invariant optional opt_hard(c: Cfg) { c.opt_flag }
+}
+"#;
+    let p_map = r#"
+archmap P91Map using P91 {
+  origin sa observed via static_analysis @ "src/p.py:1-1";
+  snapshot s_partial_ok by sa {
+    subject c1: Cfg by sa @ "src/p.py:1-1" {
+      b = true;
+      opt_flag = false;
+    }
+  }
+  snapshot s_partial_ref by sa {
+    subject c1: Cfg by sa @ "src/p.py:1-1" {
+      b = false;
+      opt_flag = false;
+    }
+  }
+}
+"#;
+    ws_p.setup_ws(p_schema, p_law, p_map)?;
+    assert_eq!(parse_env(&cli(&ws_p, &["lock"]))?.exit_code, 0);
+    // (a) `a` が欠測なので partial 経路に入るが、taut_req は全補完成立・need_b は既知成立・opt_hard のみ違反 -> Established (exit 0) + 1 warning
+    let p_ok = parse_env(&cli(
+        &ws_p,
+        &["verify", "--snapshot", "s_partial_ok", "--include-optional"],
+    ))?;
+    assert_eq!(
+        p_ok.exit_code, 0,
+        "Major-1 partial + --include-optional must remain Established (exit 0), not false Undetermined/Refuted: {p_ok:?}"
+    );
+    assert_eq!(p_ok.verdict, Verdict::Established);
+    assert_eq!(p_ok.findings.len(), 1);
+    assert_eq!(p_ok.findings[0].severity, Severity::Warning);
+    assert_eq!(
+        p_ok.findings[0].detail.as_obj("d")?.get("role"),
+        Some(&WireJson::Str("optional".to_owned()))
+    );
+    // (b) required 違反 + 欠測 + optional 違反 -> Refuted (exit 1) かつ blocking + warning 両方保持
+    let p_ref = parse_env(&cli(
+        &ws_p,
+        &[
+            "verify",
+            "--snapshot",
+            "s_partial_ref",
+            "--include-optional",
+        ],
+    ))?;
+    assert_eq!(p_ref.exit_code, 1);
+    assert!(
+        p_ref
+            .findings
+            .iter()
+            .any(|f| f.severity == Severity::Blocking)
+    );
+    assert!(
+        p_ref
+            .findings
+            .iter()
+            .any(|f| f.severity == Severity::Warning)
+    );
+
+    // 7. `--from-diff` と `--include-optional` の併用
+    let d_h = parse_env(&cli(&ws, &["diff", "--impact", "--changed", "src/web.py"]))?;
+    assert_eq!(d_h.exit_code, 0);
+    let v_from_diff = parse_env(&cli(
+        &ws,
+        &[
+            "verify",
+            "--snapshot",
+            "v_dev",
+            "--from-diff",
+            d_h.handle.as_deref().expect("diff handle"),
+            "--include-optional",
+        ],
+    ))?;
+    assert_eq!(v_from_diff.exit_code, 0);
+    assert_eq!(v_from_diff.findings.len(), 1);
+    assert_eq!(v_from_diff.findings[0].severity, Severity::Warning);
     Ok(())
 }
 
@@ -958,5 +1340,110 @@ archmap SaasMap using Saas {
         !first_changes_line.contains("acme.sub_state="),
         "#8592 -H changes: must omit unchanged allow slot `acme.sub_state`: {first_changes_line}"
     );
+
+    // Part D (Minor-5 & Minor-7 回帰):
+    // 1. 0 個体違反の `--each-violating` は exit 0 (noop) を返し、`-H` で未変更スロットをノイズ表示しない
+    let noop_s = parse_env(&cli(
+        &ws,
+        &[
+            "solve",
+            "--change",
+            "FleetLaw.fix_svc",
+            "--snapshot",
+            "v_repaired",
+            "--each-violating",
+        ],
+    ))?;
+    assert_eq!(
+        noop_s.exit_code, 0,
+        "0-violation --each-violating must succeed as noop: {noop_s:?}"
+    );
+    let noop_h = cli(
+        &ws,
+        &[
+            "solve",
+            "--change",
+            "FleetLaw.fix_svc",
+            "--snapshot",
+            "v_repaired",
+            "--each-violating",
+            "-H",
+        ],
+    );
+    assert_eq!(noop_h.exit_code, 0);
+    assert!(
+        !noop_h.stdout.contains("changes:"),
+        "Minor-5 empty changed_scope noop must not dump unchanged allow slots in -H: {}",
+        noop_h.stdout
+    );
+
+    // 2. 非単一エンティティ change への `--each-violating` は exit 64、1 個体修復不能時は Refuted (exit 1)
+    let ws_e2 = TempWs::new("iss8592_edge")?;
+    ws_e2.write("src/e.py", "E = 1\n")?;
+    let e2_schema = r#"
+schema Edge92 version 1 {
+  entity Box "box" {
+    val: Z "val";
+    locked_v: Z "locked";
+  }
+}
+"#;
+    let e2_law = r#"
+law Edge92Law using Edge92 {
+  invariant required ok_box(b: Box) { b.val >= 10 and b.val <= 20 and b.locked_v >= 1 }
+  change fix_val(b: Box, dv: Z) {
+    fix b.locked_v;
+    allow b.val = b.val + dv cost 1;
+  }
+  change fix_pair(a: Box, b: Box, dv: Z) {
+    allow a.val = a.val + dv cost 1;
+    allow b.val = b.val + dv cost 1;
+  }
+}
+"#;
+    let e2_map = r#"
+archmap Edge92Map using Edge92 {
+  origin sa observed via static_analysis @ "src/e.py:1-1";
+  snapshot v1 by sa {
+    subject b1: Box by sa @ "src/e.py:1-1" { val = 5; locked_v = 1; }
+    subject b2: Box by sa @ "src/e.py:1-1" { val = 5; locked_v = 0; }
+  }
+}
+"#;
+    ws_e2.setup_ws(e2_schema, e2_law, e2_map)?;
+    assert_eq!(parse_env(&cli(&ws_e2, &["lock"]))?.exit_code, 0);
+    // 非単一エンティティ change -> exit 64
+    assert_eq!(
+        parse_env(&cli(
+            &ws_e2,
+            &[
+                "solve",
+                "--change",
+                "Edge92Law.fix_pair",
+                "--snapshot",
+                "v1",
+                "--each-violating",
+            ]
+        ))?
+        .exit_code,
+        64
+    );
+    // b2 は fix された locked_v=0 のため修復不能 -> Refuted (exit 1)
+    let unfix = parse_env(&cli(
+        &ws_e2,
+        &[
+            "solve",
+            "--change",
+            "Edge92Law.fix_val",
+            "--snapshot",
+            "v1",
+            "--each-violating",
+        ],
+    ))?;
+    assert_eq!(
+        unfix.exit_code, 1,
+        "unfixable subject under --each-violating must return Refuted (exit 1): {unfix:?}"
+    );
+    assert_eq!(unfix.verdict, Verdict::Refuted);
     Ok(())
 }
