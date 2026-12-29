@@ -15,8 +15,8 @@ GOAL id は `G-<NNN>-<領域>-<テーマ>` とする。`<NNN>` は 101 から始
 
 ## active
 
-- [G-143-aat-future-equivalence-and-preemptive-choice](G-143-aat-future-equivalence-and-preemptive-choice.md)
-  (`conjecture-discovery`。変更先行試験・多段階先読みなし選択・未来からの復元に関する大定理の予想発見)
+- [G-144-aat-change-containment-and-structural-decoupling](G-144-aat-change-containment-and-structural-decoupling.md)
+  (`conjecture-discovery`。変更波及の封じ込め・未知接続先での部品交換・並列統合容量・外部仕様保存の中間抽象に関する大定理の予想発見)
 - [G-132-aat-visible-cycle-reflection](G-132-aat-visible-cycle-reflection.md)
   (可視閉路による既存修復障害の零性反映、整数補正と実貼り合わせ、有限判定と失敗入力)
 - [G-sft-conway-01](G-sft-conway-01.md)
@@ -50,6 +50,8 @@ G-142 Fで両者の比較定理を証明する。具体的な特殊化は
 
 ## completed
 
+- [G-143-aat-future-equivalence-and-preemptive-choice](G-143-aat-future-equivalence-and-preemptive-choice.md)
+  (`grand-conjecture-forged`。変更先行試験・多段階先読みなし選択・未来からの復元に関する大定理の予想 (29.2) を Cycle 8 で確定、[レポート](../reports/G-143-aat-future-equivalence-and-preemptive-choice.md))
 - [G-138-aat-specified-repair-lifting](G-138-aat-specified-repair-lifting.md)
   (指定補正の錐障害、全解のtorsor、実Čech比較への接続、有限表示整数判定)
 - [G-137-aat-safe-coarsening-order](G-137-aat-safe-coarsening-order.md)
