@@ -5,7 +5,7 @@
 <a id="overview"></a>
 ## 変更のどの部分を先に決めるか
 
-[開予想] **第 7 サイクル。** 仕様を満たす全ての候補を先に見てから承認する場合と、
+[開予想] **第 8 サイクル。** 仕様を満たす全ての候補を先に見てから承認する場合と、
 後続の変更が分かる前に共通部品を配る場合では、必要な修復手段の数が違う。
 同じに見える変更から差を取り、どの段階でその差が一つの独立した要求になるかを測る。
 
@@ -17,7 +17,7 @@
 次の判別点は、変更に対して共用できる応答を Law 自体から取り出し、
 その選び方が将来の波及と中間抽象の採否をどこまで決めるかである。
 
-[第 7 サイクル](#chronology) ・ [設定 B の予想と射程](#old-overview) ・ [先行六回の根拠](#old-evidence)
+[第 7 サイクル](#chronology) ・ [第 8 サイクル](#two-factors) ・ [設定 B の予想と射程](#old-overview) ・ [先行六回の根拠](#old-evidence)
 
 <a id="chronology"></a>
 ## 9　仕様を知らされる順に共通部品を作る
@@ -1786,7 +1786,7 @@ $w\ge 1/(2t+10)$ を予測する。$t=21$ では両方は成り立たない。
 
 ### 10.2　幅を増やしても閉じない差
 
-[開予想] **一方向。** $b$ は部分商で増えず、直和で加法的である。
+[紙上証明済み・査読通過] **一方向。** $b$ は部分商で増えず、直和で加法的である。
 部分加群を一方へ射影して像と核の生成元を使えば劣加法、個別の最大を与える
 部分加群の直和で逆向きが従う。従って (10.1) の右辺は常に左辺以下である。
 長さ比にも同じ片側の不等式がある。最初の例の $S/(y)$ は 1 を実現し、
@@ -1840,7 +1840,7 @@ $\binom{x}{y}(y,x)=xyI_2$。幅比は $1/2$ のままで必要欄数が半減す
 長さ比は $1/4$ である。$ze_i$ が独立なら $e_i,xe_i,ye_i,ze_i$ は全て独立で、
 $xy,x,y$ をこの順に掛ければ分かる。$N=S$ が達成する。
 
-[開予想] **一行一列での最小性。** 32 元未満の有限局所環は長さ四以下。
+[紙上証明済み・査読通過] **一行一列での最小性。** 32 元未満の有限局所環は長さ四以下。
 零と単元は直ちに一致する。極大イデアルが単項なら $b(S)=1$。
 $a\in\mathfrak m\setminus\mathfrak m^2$ に対しては、
 $\mathfrak m^2$ を含み $a$ を含まない超平面で割って単項の場合に戻せる。
@@ -2087,11 +2087,11 @@ truncated 5 (1, 2, 3, 4, 8, 17, 40)
 <a id="perfect8"></a>
 ### 10.4　接続して読める倍率と、一つの実装で通せる倍率
 
-[開予想] **判別命題。** 空でない有限単純グラフ $H$ に §10.2 の積を入れた環を $S(H)$ とする。
+[紙上証明済み・査読通過] **判別命題。** 空でない有限単純グラフ $H$ に §10.2 の積を入れた環を $S(H)$ とする。
 元のグラフの非空な全誘導部分グラフについて $M=z$ で (10.1) が成り立つことと、
 グラフの完全性とは同値である。有限体は一つ固定してもよく、写しを増やす必要もない。
 
-[開予想] **両辺を別の実験で測る。** まず [n1035 (1068)](../../docs/note/n1035_effective_radii_and_asymptotic_matrix_ranks.md)
+[紙上証明済み・査読通過] **両辺を別の実験で測る。** まず [n1035 (1068)](../../docs/note/n1035_effective_radii_and_asymptotic_matrix_ranks.md)
 に従い、$L_i$ を $n\times s$、$R_i$ を $s\times n$ として
 $$
  \beta(H)=\sup n/s,\qquad \sum_i L_iR_i=I_n,\qquad
@@ -2130,7 +2130,7 @@ $$
 $\mu(Y)\le\dim Y/u_iY\le\dim\ker(u_i:N\to N)=q$。
 中の段と最後の段の和で $q$ に届く。従って (10.4) が成り立つ。
 
-[開予想] **実装側の一つの単項式。** (10.2) を満たす実装について
+[紙上証明済み・査読通過] **実装側の一つの単項式。** (10.2) を満たす実装について
 $$
                \det\left(\sum_i x_i L_iR_i\right)
 $$
@@ -2152,7 +2152,7 @@ $$
 
 ### 10.5　奇数閉路とその補グラフの双方で差を出す
 
-[開予想] **定量形。** $m=2d+1,\ d\ge2$ とする。
+[紙上証明済み・査読通過] **定量形。** $m=2d+1,\ d\ge2$ とする。
 $$
  \begin{aligned}
  \beta(C_m)&\le m/2 < d+1-d/m \le \eta(C_m),\\
@@ -2165,7 +2165,7 @@ $d$ 点からなるクリークの全巡回移動で足せばよい。
 $\dim I_i=a$ で $A_i$ は $I_i$ 上で $B_i$ の逆である。
 以下の添字は $m$ で巡回する。
 
-[開予想] **奇数閉路。** $I_i,I_{i+1}$ は $i+3,i+5,\ldots,i+2d-1$ の
+[紙上証明済み・査読通過] **奇数閉路。** $I_i,I_{i+1}$ は $i+3,i+5,\ldots,i+2d-1$ の
 $d-1$ 個の $A$ の共通核に入る。この $d-1$ 点は独立集合なので核の余次元は $(d-1)a$。
 従って $s_i=\dim(I_i\cap I_{i+1})\ge(d+1)a-q$。
 $$
@@ -2186,7 +2186,7 @@ $$
 $$
 $i$ で足すと階数が消えて $m\sum_i s_i\le md a$。これが第一行を与える。
 
-[開予想] **補グラフ。** 元の閉路で二つずつ進む順に並べ直すと、非辺は距離 $d$ の対である。
+[紙上証明済み・査読通過] **補グラフ。** 元の閉路で二つずつ進む順に並べ直すと、非辺は距離 $d$ の対である。
 $\delta=q-2a$ と置く。$I_i,I_{i+1}\subset\ker A_{i+d+1}$ より
 $\dim(I_i\cap I_{i+1})\ge a-\delta$。
 $$
@@ -2212,7 +2212,7 @@ $X_{i,i+1}$ が一方で単射、他方で零なので交わりが零である�
 従って $0\ge h+2(2h-\delta)-2\delta=5a-(5d-1)\delta$。
 これが第二行を与える。二つの像を交換する写像を恒等写像とみなす必要はなかった。
 
-[開予想] **結論。** Chudnovsky–Robertson–Seymour–Thomas の強完全グラフ定理により、
+[紙上証明済み・査読通過] **結論。** Chudnovsky–Robertson–Seymour–Thomas の強完全グラフ定理により、
 完全でなければ誘導部分に今のどちらかが現れる。
 従って説 II が残り、七角形の補グラフだけで説 I と III の指定した予測が破れる。
 Lovász の複製補題を補グラフに使えば、完全なグラフの各頂点を
@@ -2233,14 +2233,14 @@ Lovász の複製補題を補グラフに使えば、完全なグラフの各頂
 <a id="packing8"></a>
 ### 10.6　交差項を相殺しても奇数閉路の倍率は増えない
 
-[開予想] **強化。** 任意の体で $m=2d+1\ge5$ とする。§10.4 の量について
+[紙上証明済み・査読通過] **強化。** 任意の体で $m=2d+1\ge5$ とする。§10.4 の量について
 $$
                        \beta(C_m)=d,\qquad \beta(C_m(t))=td                  \tag{10.7}
 $$
 である。特に五角形で $zI_n$ の内的階数は $\lceil n/2\rceil$。
 $n=2$ の上界は隣り合わない二つを使い、余った一件は一欄で通す。
 
-[開予想] **下からの導出。** 五角形で独立探索が得た議論を長い閉路にも延ばす。
+[紙上証明済み・査読通過] **下からの導出。** 五角形で独立探索が得た議論を長い閉路にも延ばす。
 (10.2) で $n>ds$ となる反例のうち $s$ 最小のものを取る。
 任意の零でない部分空間 $T\subseteq k^s$ について
 $$
@@ -2250,7 +2250,7 @@ $$
 中間を $T$ で割っても全ての積をこの商で計算でき、より小さな反例になる。
 中間が零なら正の次元の単位行列を作れない。転置した系にも同じことがいえる。
 
-[開予想] **中間の重なり。** 以下では $a,b$ は個々の階数の総和である。
+[紙上証明済み・査読通過] **中間の重なり。** 以下では $a,b$ は個々の階数の総和である。
 $$
  \begin{gathered}
  U_i=\operatorname{im}R_i,\quad b=\sum_i\dim U_i,\quad a=\sum_i\dim\operatorname{im}L_i,
@@ -2272,7 +2272,7 @@ $$
                      2b\le2ds+f+h.                                        \tag{10.9}
 $$
 
-[開予想] **出力での重なり。**
+[紙上証明済み・査読通過] **出力での重なり。**
 $Y_i=\operatorname{im}L_iR_{i+1}=\operatorname{im}L_{i+1}R_i$、
 $r=\dim\sum_i Y_i,\ c=\sum_i\dim Y_i,\ w=\sum_i\dim(Y_{i-1}\cap Y_i)$ とする。
 $L_iF_i\subseteq Y_{i-1}+Y_i$ なので $n\le b-f+r$。
@@ -2288,7 +2288,7 @@ $$
 最後の二式を足して $2n\le 2ds+a-b$。転置すると $a,b$ が入れ替わるので、
 $n\le ds$ となり矛盾する。非隣接の $d$ 点で等号にできる。
 
-[開予想] **同数の写し。** 頂点ごとに $t$ 個の左因子を横に、右因子を縦に並べると
+[紙上証明済み・査読通過] **同数の写し。** 頂点ごとに $t$ 個の左因子を横に、右因子を縦に並べると
 元の閉路の (10.2) を $ts$ 欄で満たす。逆に独立集合の $td$ 点が同時に通る。
 測定側では (10.3) の同じ頂点から来た $t$ 個をまとめると、
 対角は $at$ 次の単位行列。両向きのブロックが一致するとは限らないが、
@@ -2684,7 +2684,7 @@ mixed 9 6 5 packing 24
 
 ### 10.7　この分解で説明できない変更
 
-[開予想] **既知結果との差。** §10.4 の実装側は n1035 §173 の積、測定側は
+[紙上証明済み・査読通過] **既知結果との差。** §10.4 の実装側は n1035 §173 の積、測定側は
 分数 Haemers 数の制約を強くしたものである。強完全グラフ定理を用いた。
 本稿で追加したのは、全有限加群での測定を (10.3) に戻せること、
 両側を最適化してなお残る差の (10.6)、(10.7)、32 元の反例と倍率の無界性である。
@@ -2695,19 +2695,342 @@ mixed 9 6 5 packing 24
 
 [反証済み no-go] **実装を替えるとどうなるか。** 32 元の例で、任意の条件分岐と逆引きを許し、
 入力語と出力語だけを数えるなら $zx$ は $x$ の定数項一ビットで決まる。
-一欄に五件入れて取り出せる。必要な容量は入力の全 $2^n$ 通りを区別することから
+一欄に五件入れて取り出せる。必要な容量は出力の全 $2^n$ 通りを区別することから
 $\lceil n/5\rceil$ 欄であり、多項式恒等式での $n$ 欄とは異なる。
 引数を増やしたり実装を変えたりできる通常の開発の下界に §10.3 を使うことはできない。
 この比較は欄数だけを測ったものなので、使用メモリ、実行手順や変更箇所の価格を含む
 採否の例にも数えない。
 
-[開予想] **元の問いへ戻る。** §10.2 は完全性を備えた積のモデルでの判定にはなった。
+[開予想] **元の問いへ戻る。** §10.4–6 で、全ての誘導部分グラフにおける一致を完全性で判定できた。
 しかし B の承認で相手の値を知らずに選ぶ表を、ここで作った環に替えてはいない。
 従って X1 の率や一般の交差変更の証明書の長さにはならない。
 A の任意の接続先での交換が比べるのは変更案からの選択操作全体であり、
 加群への作用を個別に数えるだけでは足りない。
 C の両側分解も、指定された全ての値の間に入る欄の最小化であり、
 元の仕様上の修復費用を下げる表現変換の選択はまだ残る。
+
+<details>
+<summary>独立反証による二元体の行空間全探索（主列による枝刈り）</summary>
+
+[有限計算で支持された予想] 長さ 5 から 15 の奇数で一欄、5 と 7 で二欄、5 で三欄。$T=\operatorname{im}(R_i)_i$ と $\sum H_{ij}T$ が独立であることを直接調べる。主列の隣の位置は、頂点番号を逆順、頂点内の番号を昇順としたとき、ある交換後の行の先頭になる。従ってそのような相異なる位置の数が $ms-n$ を超える候補は除ける。末尾二数は伸長を試した回数と通った回数。
+
+```python
+"""Exact binary independent-subspace search, with RREF prefix pruning.
+
+Let R be the vertical stack of R_i, L the horizontal stack of L_i,
+and M_i swap i,i+1 and zero other coordinates.  A solution exists
+iff T=im R has dimension n and T intersects sum_i M_i T trivially.
+This property is inherited by every subspace. Hence it suffices to test
+dimension floor(m/2)*s+1, rejecting partial RREF bases immediately
+upon a nontrivial intersection. We enumerate rows in decreasing pivot
+order, with pivot = least nonzero bit. Each subspace occurs once in
+the unpruned recursion. No randomization, no assumptions of symmetry.
+"""
+from itertools import combinations
+
+
+def shifts(x,s,m):
+    mask=(1<<s)-1
+    for k in range(m):
+        a=s*k
+        b=s*((k+1)%m)
+        y=((x>>a&mask)<<b)|((x>>b&mask)<<a)
+        if y:
+            yield y
+
+
+def append_to_basis(basis,x):
+    while x:
+        k=x.bit_length()-1
+        if not basis[k]:
+            basis[k]=x
+            return True
+        x^=basis[k]
+    return False
+
+
+def search(m,s,n):
+    D=m*s
+    visited=[0]*(n+1)
+    surviving=[0]*(n+1)
+    # If a pivot occurs at lane u of block i then for either neighbour
+    # j, M_{ij} applied to its row leads at lane u of block j under
+    # the order "decreasing block, increasing lane": a possible entry
+    # in block i appears only when i<j, hence comes later. Thus rank MT
+    # is at least the number of distinct such neighbour positions.
+    full=(1<<D)-1
+    allowed=set()
+    total=eligible=patterns=0
+    for pivots in combinations(range(D),n):
+        free_entries=sum(D-1-p for p in pivots)-n*(n-1)//2
+        total+=1<<free_entries
+        bits=sum(1<<p for p in pivots)
+        neighbors=(((bits<<s)|(bits>>(D-s))|(bits>>s)|(bits<<(D-s)))&full)
+        if neighbors.bit_count()>D-n:
+            continue
+        eligible+=1<<free_entries
+        patterns+=1
+        prefix=0
+        for p in reversed(pivots):
+            prefix|=1<<p
+            allowed.add(prefix)
+    num=den=1
+    for k in range(n):
+        num*=(1<<(D-k))-1
+        den*=(1<<(n-k))-1
+    assert total*den==num
+    print('Gaussian count =',total,'after pivot bound =',eligible,'patterns =',patterns)
+    cache=[tuple(shifts(x,s,m)) for x in range(1<<D)]
+
+    def extend(rows,ceiling,used,mt,r):
+        h=len(rows)+1
+        for p in range(ceiling-1,n-h-1,-1):
+            pivot=1<<p
+            if used|pivot not in allowed:
+                continue
+            free=full^((2*pivot-1)|used)
+            sub=free
+            while True:
+                visited[h]+=1
+                x=pivot|sub
+                b=mt.copy()
+                nr=r
+                for v in cache[x]:
+                    if append_to_basis(b,v):
+                        nr+=1
+                        if nr>D-n:
+                            break
+                else:
+                    test=b.copy()
+                    if append_to_basis(test,x) and all(append_to_basis(test,t) for t in rows):
+                        surviving[h]+=1
+                        new=rows+[x]
+                        if h==n:
+                            return new
+                        result=extend(new,p,used|pivot,b,nr)
+                        if result is not None:
+                            return result
+                if not sub:
+                    break
+                sub=(sub-1)&free
+        return None
+    result=extend([],D,0,[0]*D,0)
+    return result,visited[1:],surviving[1:]
+
+
+
+for m,s in [(i,1) for i in range(5,16,2)]+[(5,2),(7,2),(5,3)]:
+    for n in [m//2*s,m//2*s+1]:
+        result,visited,surviving=search(m,s,n)
+        print(m,s,n,bool(result),sum(visited),sum(surviving))
+        assert bool(result)==(n==m//2*s)
+```
+
+```text
+Gaussian count = 155 after pivot bound = 62 patterns = 5
+5 1 2 True 3 2
+Gaussian count = 155 after pivot bound = 0 patterns = 0
+5 1 3 False 0 0
+Gaussian count = 11811 after pivot bound = 1016 patterns = 7
+7 1 3 True 7 3
+Gaussian count = 11811 after pivot bound = 0 patterns = 0
+7 1 4 False 0 0
+Gaussian count = 3309747 after pivot bound = 32704 patterns = 9
+9 1 4 True 15 4
+Gaussian count = 3309747 after pivot bound = 0 patterns = 0
+9 1 5 False 0 0
+Gaussian count = 3548836819 after pivot bound = 2096128 patterns = 11
+11 1 5 True 31 5
+Gaussian count = 3548836819 after pivot bound = 0 patterns = 0
+11 1 6 False 0 0
+Gaussian count = 14877590196755 after pivot bound = 268402688 patterns = 13
+13 1 6 True 63 6
+Gaussian count = 14877590196755 after pivot bound = 0 patterns = 0
+13 1 7 False 0 0
+Gaussian count = 246614610741341843 after pivot bound = 68717379584 patterns = 15
+15 1 7 True 127 7
+Gaussian count = 246614610741341843 after pivot bound = 0 patterns = 0
+15 1 8 False 0 0
+Gaussian count = 53743987 after pivot bound = 6882744 patterns = 85
+5 2 4 True 13 4
+Gaussian count = 109221651 after pivot bound = 33792 patterns = 2
+5 2 5 False 81 10
+Gaussian count = 955841412523283 after pivot bound = 2813516986112 patterns = 259
+7 2 6 True 57 6
+Gaussian count = 1919209135381395 after pivot bound = 270532608 patterns = 2
+7 2 7 False 273 14
+Gaussian count = 61291693863308051 after pivot bound = 1261187908031936 patterns = 1805
+5 3 6 True 34 6
+Gaussian count = 246614610741341843 after pivot bound = 871851753472 patterns = 30
+5 3 7 False 117272 2146
+```
+
+</details>
+
+<details>
+<summary>査読時の別法（核の数え上げと動的計画法）</summary>
+
+[有限計算で支持された予想] 32 元と 16 元で二件の全因子、五角形で二次までの核、さらに二欄で (10.9) の左辺を変形した $2b-f-h$ の最大値を閉路の長さ 21 までの表示した五例で測る。
+
+```python
+from itertools import product,combinations
+from collections import Counter
+# Truncated polynomial arithmetic with t^1 forbidden, t^4 optionally killed.
+for kill in [0,1<<4]:
+    ring=[i for i in range(64) if not (i & (2 | kill))]
+    def times(a,b):
+        e=0
+        while a:
+            bit=a&-a
+            e^=b<<(bit.bit_length()-1)
+            a^=bit
+        return e & (63^kill)
+    z=32
+    # Enumerate every pair of column and row factors, with all units.
+    solutions=sum(times(a,c)==z and times(a,d)==0 and times(b,c)==0 and times(b,d)==z for a,b,c,d in product(ring,repeat=4))
+    # Enumerate the lattice and find width via intervals annihilated by m.
+    ideals={frozenset([0])}
+    for u in ring:
+        U={times(u,v) for v in ring}
+        ideals|={frozenset(x^y for x in I for y in U) for I in ideals}
+    def socle(I):
+        return {a for a in ring if all(times(a,v) in I for v in ring if not v&1)}
+    widths={I:max((len(socle(J))//len(J)).bit_length()-1 for J in ideals if I<=J) for I in ideals if len(I)<len(ring)}
+    print('size,outer solutions,quotients,b(S),min b(S/I) preserving z',len(ring),solutions,len(widths),widths[frozenset([0])],min(b for I,b in widths.items() if z not in I))
+    assert bool(solutions)==bool(kill)
+    assert min(b for I,b in widths.items() if z not in I)==2
+# Compute all kernel sizes simultaneously. Each bit represents one assignment of the blocks.
+def kernel_hist(m,a,anti=False):
+    edges=[(i,j) for i,j in combinations(range(m),2) if ((j-i in [1,m-1]) != anti)]
+    n=m*a
+    N=2**(a*a*len(edges))
+    one=(1<<N)-1
+    coeff=[(one//((1<<(2**i))+1))<<(2**i) for i in range(a*a*len(edges))]
+    def masks(i):
+        labels=[(j,e) if i==h else (h,e) for e,(h,j) in enumerate(edges) if i in [h,j]]
+        table={}
+        for v in range(1<<n):
+            key=tuple((v>>(j*a)) % (1<<a) for j,_ in [(i,None)]+labels)
+            if key not in table:
+                good=one
+                for r in range(a):
+                    rhs=one if v>>(i*a+r)&1 else 0
+                    for j,e in labels:
+                        for c in range(a):
+                            if v>>(j*a+c)&1: rhs^=coeff[e*a*a+r*a+c]
+                    good &= one^rhs
+                table[key]=good
+            yield table[key]
+    count=[0]*(n+1)
+    for terms in zip(*(masks(i) for i in range(m))):
+        yes=one
+        for t in terms: yes&=t
+        i=0
+        while yes:
+            yes,count[i]=yes&count[i],yes^count[i]
+            i+=1
+    assert sum(v.bit_count() for v in count)==N
+    hist={n-k:v.bit_count() for k,v in enumerate(count) if v}
+    print('kernel',m,a,anti,hist)
+    return hist
+for m,anti,expected in [(5,0,3),(6,0,3),(7,0,4),(7,1,3),(9,0,5)]:
+    assert min(kernel_hist(m,1,anti))==expected
+assert kernel_hist(5,2)=={6:1142,7:14430,8:179460,9:541560,10:311984}
+# For s=1 over F2, remove indices contributing zero to I. Edge cancellation then forces
+# equality of nonzero rank-one matrices on each connected component. Test all active sets.
+for m in (5,6,7,9):
+    opt=0
+    for a in product([0,1],repeat=m):
+        sizes=[]
+        j=0 if all(a) else a.index(0)
+        for s in range(1,m+1):
+            if a[(j+s)%m]:
+                if (s==1 or not a[(j+s-1)%m]): sizes.append(0)
+                sizes[-1]+=1
+        opt=max(opt,sum(z%2 for z in sizes))
+    assert opt==m//2
+    print('outer, s=1',m,opt)
+# Verify the combined inequality 2b-f-h <= 2ds directly on all input tuples by DP,
+# maximizing scores on paths with fixed initial/final pairs and common intersection.
+def bound(m):
+    # F2^2 lattice as sets of nonzero vectors encoded by indicator masks.
+    sub=[0,1,2,4,7]
+    def dim(A):return A.bit_length() and min(2,A.bit_count())
+    def score(a,b,c):
+        return 2*dim(b)-dim(b&((a|c) if (a|c) in sub else 7))
+    D={(a,b,a,b,a&b):0 for a,b in product(sub,repeat=2)}
+    for i in range(2,m):
+        E={}
+        for (a,b,x,y,H),n in D.items():
+            for z in sub:
+                k=a,b,y,z,H&z
+                E[k]=max(E.get(k,-1),n+score(x,y,z))
+        D=E
+    return max(n+score(x,y,a)+score(y,a,b)-dim(H) for (a,b,x,y,H),n in D.items())
+for m in (5,7,9,11,21):
+    v=bound(m)
+    print('2b-f-h, s=2',m,v)
+    assert v==4*(m//2)
+```
+
+```text
+size,outer solutions,quotients,b(S),min b(S/I) preserving z 32 0 11 2 2
+size,outer solutions,quotients,b(S),min b(S/I) preserving z 16 96 6 2 2
+kernel 5 1 0 {5: 12, 4: 15, 3: 5}
+kernel 6 1 0 {6: 22, 5: 30, 4: 10, 3: 2}
+kernel 7 1 0 {7: 44, 6: 49, 5: 28, 4: 7}
+kernel 7 1 1 {7: 6976, 6: 6804, 5: 2268, 4: 315, 3: 21}
+kernel 9 1 0 {9: 112, 8: 207, 7: 136, 6: 48, 5: 9}
+kernel 5 2 False {10: 311984, 9: 541560, 8: 179460, 7: 14430, 6: 1142}
+outer, s=1 5 2
+outer, s=1 6 3
+outer, s=1 7 3
+outer, s=1 9 4
+2b-f-h, s=2 5 8
+2b-f-h, s=2 7 12
+2b-f-h, s=2 9 16
+2b-f-h, s=2 11 20
+2b-f-h, s=2 21 40
+```
+
+</details>
+
+### 10.8　第 8 サイクルの判定
+
+[紙上証明済み・査読通過] **部分結果。** 線形な応答のセパレータに関する
+§10.2 の下界と §§10.3–6 を残す。査読は `30edf812d` を固定して行った。
+
+| 独立査読 | 中心としての判定 | 部分結果としての判定 |
+| --- | --- | --- |
+| 厳密性 | Major findings。(10.1) は偽。新しい判定には証明がある | No major findings。32 元の全因子、核の全列挙、(10.9) の別法 |
+| 新規性・波及 | Major findings。整数の一素数の桁では Smith 標準形に戻る。積の条件から X1 は出ない | No major findings。全加群による判別と強完全グラフ定理の間の二つの倍率を確認 |
+| 工学 | Major findings。分岐を許せば二件一欄不可が五件一欄可になる | No major findings。出力の区別数の表記を修正 |
+
+[反証済み no-go] **三説とも差し戻し。** 幅を全接続先で測り直した後のずれを
+分類できたことが前進である。
+
+| 認定条件 | 今回の判定 |
+| --- | --- |
+| 1　多世界 | (10.1) は 32 元で破れる。部分結果は異なる体・零因子・閉路で検査 |
+| 2　一般性 | 未達。線形な応答に依存 |
+| 3　実在根拠・壁 | 奇環の厳密値まで証明。本命の未決の壁は残らない |
+| 4　新規性 | 測定と実装の差に一つの判定。一般の候補には不足 |
+| 5　波及 | n1035 の積に帰結。二領域への帰結はない |
+| 6　工学 | 通常の分岐の費用を判定できない |
+| 7　査読 | 部分結果のみ通過 |
+
+| GOAL §5 | 判定と引継ぎ |
+| --- | --- |
+| 1　一般性 | 一般の有限局所環を扱うが任意の非線形な応答を落とす |
+| 2　既存未解決課題 | A13 の選択、B の X1・B1、C の修復障害の低減には届かない |
+| 3①　交換と並列統合 | 同時に通せる件数と独立に選び直せる範囲が異なる |
+| 3②　中間抽象の選択 | 両側の役割の固定は除けたが、表現を変えた後の費用の保証は残る |
+| 横断 | 第 6 問の持ち上げとの比較。第 5 問の最適値、第 8 問の退路、G-143 の変更列は未判定 |
+
+[開予想] **残す結果**は接続先ごとの試験と共通実装の差を与える (10.4)–(10.7)。
+**退ける説明**は測定する相手を増やすだけで実装が決まるという説。
+**次の一問**は、同じ局所規則で全地点に承認と復元手段を配るとき、
+個々の点での測定から何を増やせば、任意の分岐を許す共通実装の費用を決められるかである。
 
 <a id="old-evidence"></a>
 ## 第 1〜6 サイクルの結果と検算
