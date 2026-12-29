@@ -20,11 +20,15 @@ $$
 どこまでまとめて試せば、これ以上の節約が誤差内に収まるかを [§31](#joint) で問う。
 [§35](#both) が任意長の手順・複数資源での同値な形である。
 
+[紙上証明済み・査読通過] **二件で初めて見える差。** [§33 の二例](#smallpair) で、受入側から公開側へ追記でき、
+公開側1ビットに2、受入側に1を払うとする。一件では選べる容量の対が全て同じで、最安はともに5。
+二件の最安は $C_4\times C_2$ で10、$Q_8$ で9になる。後者では**二件に同じ一ビットを使える**。
+
 | G-145 の三要件 | 主要な結果と予想が初めて与える保証 |
 | --- | --- |
 | 1　一般性 | [§30](#twoends) の二欄の容量を、双方の補助記録、全ての分岐・比較・履歴を許して導く。非可換な核も [§34.4](#hidden) で価格を変える |
 | 2　第6問 × 第8問 | [§32](#spec) の元の切断方程式が全件数で解を持つ増設量と、[§36](#purchase) の移行の常時退路に必要な予備を、同じ集合から求める |
-| 3　設計と発注 | 細分後も残る規模を (85) で保証する。予備ワーカーを買うかの選択だけで逆に全単価を復元できる。[決まる価格と未解決の幅](#notyet) |
+| 3　設計と発注 | 細分後も残る規模を (85) で保証する。予備ワーカーを買うかの選択だけで逆に全単価を復元できる。[既存の判断まで決まった例](#repair41) |
 
 | 七条件 | 第4回の判別 |
 | --- | --- |
@@ -32,9 +36,10 @@ $$
 | 3　証明の壁 | [§25](#walls) の相手の最大効果・交代形式の階数、[§34](#hidden) の座標ごとの商。いずれも長期に誤差が残る |
 | 4　新規性と統一 | 素数核では (88)、切替も拡大を持つと (89)。両端だけで決める説、一件で全てを決める説を棄却 |
 | 5–6　波及と実用 | (81) は更新に群作用を仮定せず、(99) は有料の伝送・共用・復旧も含む。主な二課題と限界は [§38](#audit4) |
-| 7　独立査読 | [判定表](#review4) で中心予想と部分結果を分ける |
+| 7　独立査読 | [判定表](#review4) で中心は2担当から差し戻し、部分結果は通過 |
 
-[開予想] **現在は第4回の独立査読用の原稿。** 定理等の表示は証明候補を含む。
+[開予想] **第4回の中心予想は差し戻し。** 問題9.18 の既設枚数での存在と、無条件に決まる発注例が理由である。
+部分結果は三担当を通過した。新たな二証明は [§36.5](#repair41) に分けた。
 各証拠表示は次の表示までの主張・証明・適用例を含む。$C_d=\mathbb Z/d$、$s^n=s^{\times n}$。
 探索時の節番号を保ち、新しい結果を先に置いた。[付録一](#third) に §§19–29、
 [付録二](#earlier) に §§1–18 の [n1038 の比較分布](#response)、
@@ -50,7 +55,7 @@ $C_8\to C_4$ の必要量が5ビットから4ビットになった。
 では全ての情報をどちらかに寄せればよいか。**一件で可能な分け方の全てを知っても、二件に要る量は決まらない。**
 [§33](#smallpair) では位数8でこの差が出る。
 
-[開予想] **定理29（両端の最小容量、査読用）。**
+[紙上証明済み・査読通過] **定理29（両端の最小容量）。**
 [§26.2](#endpoint) の名前付きの終端同定を使う。許された具体的な再同定の群を $D$、
 公開する欄への制限を $s:D\twoheadrightarrow P$、核を $K$ とする。以後対数は底2。
 実際に使った対応 $d$ があり、公開側 $X$ から $p=s(d)$ を、同じ版の $X,Y$ から $d$ を戻せることを求める。
@@ -153,7 +158,7 @@ $X$ が公開値だけなら、逆向きの1ビットがない場合の $Y$ は4
 一方、過去の対応を使わない一回の事後集計なら積の途中の情報は不要である。
 このように、記録を再利用する時点と通信の条件は結論に不可欠である。
 
-[開予想] **数え方。** ここまでの定理は更新を終えて次に渡す情報の容量について述べる。
+[紙上証明済み・査読通過] **数え方。** ここまでの定理は更新を終えて次に渡す情報の容量について述べる。
 作業領域・伝送・表の大きさ・復旧開始時に両端を合わせる費用は [§36](#purchase) で課金する。
 制約のない双方向通信なら、毎回 $p$ を一度返せば足りる。
 どんな圧縮でも $M_X\ge |P|,\ M_X M_Y\ge |D|$ であるから、
@@ -188,7 +193,7 @@ $U\cap K^n$ に縮めると $t$ を保って $r/n=R$ にできる。
 
 ### 31.1　単価、まとめる件数、保証の同値
 
-[開予想] **命題31（同値の証明、査読用）。** $a\ge0$ を有理数とし、
+[紙上証明済み・査読通過] **命題31（同値の証明）。** $a\ge0$ を有理数とし、
 $$
  b_a(s)=\min_{U\le D}(r_U+a t_U),\qquad
  h_a(s)=\lim_{n\to\infty}\frac{b_a(s^n)}n=\min_{(t,r)\in\mathcal C(s)}(r+a t).
@@ -238,7 +243,7 @@ $n$ が大きいときの追加誤差は $k\max(T,R)/n$ 以下である。位数
 
 ## 32　第6問。解が存在する原始グラフの規模を仕様から作る
 
-[開予想] **命題32（問題9.18 への適用、査読用）。**
+[紙上証明済み・査読通過] **命題32（問題9.18 への適用）。**
 [第9章の問題9.18](../../docs/aat/algebraic_geometric_theory/part_3/chapter_9_quotients_symmetry_and_lifts.md)
 の入力を使う。名前付きグラフと辺、可逆な辺作用、経路 Law、可視部分群 $P$ を与える。
 グラフ、ファイバー、$P$ の表は有限。経路とその合成に長さの制限はない。
@@ -332,7 +337,7 @@ $2^{n-j}3^j,\ 0\le j\le n$ の非負整数係数の和である。
 
 ### 32.2　仕様が同型な個体の一括取扱いを許す場合
 
-[開予想] **(82) の内部の点。** ここは問題9.18 の解の存在に緩和を加えた用法である。
+[紙上証明済み・査読通過] **(82) の内部の点。** ここは問題9.18 の解の存在に緩和を加えた用法である。
 一枚ごとに、元の実装の許された自己比較 $L_i\le K$ の軌道で個体をまとめてよいとする。
 辺の自然性で軌道への作用は定義できる。各変更を実際の比較 $d\in D$ で実施でき、
 まとめた後での移動は順序・合成と整合しなければならない。
@@ -381,7 +386,7 @@ $b$ の選択の差は軌道上で消え、連続する二つの移動の積は�
 
 ### 33.1　独立反証でさらに小さくなった例
 
-[開予想] **命題33（査読用）。** 次の二表では、全ての部分群から得られる**一件の対の集合**が同じで、
+[紙上証明済み・査読通過] **命題33。** 次の二表では、全ての部分群から得られる**一件の対の集合**が同じで、
 個体を一切まとめない端も同じである。
 $$
  A:C_4\times C_2\longrightarrow C_2\quad\text{（第一成分の偶奇）},\qquad
@@ -414,7 +419,7 @@ $h_a=\min(1,a)$。分裂の有無は原点の有無で分かる。両説の反�
 
 ### 33.2　素数位数の核で成立することと、そこでさえ失敗すること
 
-[開予想] **命題34（査読用）。** $s_i:D_i\to P_i$ の各核 $K_i$ の位数が素数 $p_i$ なら、
+[紙上証明済み・査読通過] **命題34。** $s_i:D_i\to P_i$ の各核 $K_i$ の位数が素数 $p_i$ なら、
 $$
  b_a\left(\prod_i s_i\right)=
  \min_J\left\{a\sum_{i\in J}\log p_i+b\left(\prod_{i\notin J}s_i\right)\right\}.
@@ -456,7 +461,7 @@ $(e_i)=(1,3),(2,2)$ では $|D|=64,|P|=16, h_\infty=4$ が同じで、$h_2$ は3
 
 ### 34.1　二つの切替が異なる上位ビットの差を作るとき
 
-[開予想] **命題35（例26 の正確な値、査読用）。** [§25.4](#counterprice) の $T,S,K,D$ について、全ての $n$ で
+[紙上証明済み・査読通過] **命題35（例26 の正確な値）。** [§25.4](#counterprice) の $T,S,K,D$ について、全ての $n$ で
 $$
  b(s^n)=3n-\lfloor n/4\rfloor,\qquad h(s)=11/4.
 $$
@@ -613,7 +618,7 @@ $B=H\cap K^n,\ t=\log_p|B|,\ r=\log_p[P^n:s^n(H)]$。
 次の族では、カウンタの上位桁に対して同時に使える切替の数と、
 その切替自体が隠す比較の数を分けて数え直すことができる。
 
-[開予想] **定理36（切替にも隠れた比較がある場合、査読用）。**
+[紙上証明済み・査読通過] **定理36（切替にも隠れた比較がある場合）。**
 任意の素数 $p$ と $q\ge2$ で $p^{q-1}>2$ とする。$A=(\mathbb Z/p^q)^d$, $V=\mathbb F_{p^d}\simeq A/pA\simeq p^{q-1}A$、$E\le V$ は加法部分群とする。$\pi:G\twoheadrightarrow E$ は任意の有限群の全射で、$M=\ker\pi$ が基本可換 $p$ 群であればよい。中心性、$G$ の指数 $p$、分裂は仮定しない。
 $$
  D=A\rtimes G,\qquad g\cdot a=a+p^{q-1}(\pi(g)\bar a),\qquad
@@ -733,7 +738,7 @@ $A=C_4,G=E=C_2$、反転作用で $H=\langle(1,1)\rangle$ は位数2、$Y_0=\mat
 
 ### 34.4　非可換な補正で変わる二つの価格
 
-[開予想] **例38（査読用）。** この節では $p$ を奇素数とする。
+[紙上証明済み・査読通過] **例38。** この節では $p$ を奇素数とする。
 
 $\pi:G\to E$ の核 $M$ が任意の有限群なら、$F=M^p[M,M]$ は $G$ で正規である。$\bar G=G/F$ とすれば $M/F$ は基本可換 $p$ 群であり、§34.2 が使える。各 $H$ の像を取れば $t$ は増えず $r$ は変わらないので $\bar G$ 側の価格は下界である。他方、(89) の実現だけなら $M$ に仮定は要らず、$v_G(S)$ のまま取れば上界である（$Q$ は Sylow $p$ 部分群に替えても像が同じ）。従ってこの二つの有限計算が一致する価格は解決し、特に各 $v_G(S)=v_{\bar G}(S)$ なら全長・全価格で公式が有効になる。次はこの一致が実際に壊れる場合である。
 
@@ -771,7 +776,7 @@ $$
 
 ## 35　どの長さでも二つの予約を同時に守れるか
 
-[開予想] **定理39（予想30の手順全体での形、査読用）。**
+[紙上証明済み・査読通過] **定理39（予想30の手順全体での形）。**
 原始的な入力を [§20](#rate) の (46) とする。
 公開手順 $x$、内部の案 $y$ は同じ長さ、許可対 $w=(x,y)$ と比較の全射のグラフが同期正則である。
 部品と許可表が場所ごとに違ってよい。全射の像、核、抽象化も入力とともに変わる。
@@ -818,7 +823,7 @@ $$
 
 ### 35.1　直積の扱いと、語を区切ったときの誤差
 
-[開予想] **証明。** 一般に $D\le\widehat D$ とし、$\hat s$ を $D$ に制限して像に余域を替えたものを $s$ とする。
+[紙上証明済み・査読通過] **証明。** 一般に $D\le\widehat D$ とし、$\hat s$ を $D$ に制限して像に余域を替えたものを $s$ とする。
 $i=\log[\widehat D:D]$ として、上に閉じた (94) の集合の Hausdorff 距離は $i$ 以下である。
 実際、$\widehat U$ を $D$ と交差させると $t$ は増えず、
 $[D:D\cap\widehat U]\le[\widehat D:\widehat U]$ なのでどちらの成分も増えない。
@@ -880,7 +885,7 @@ $$
 一方、最大を与えた語族自体で下極限が $V-A/l$ 以上である。
 $\eta$ を小さく、$l$ を大きくできるから1が従う。
 予想30ならば (96)–(97) も補題22の極限集合の有理多面体上の近似も有効で、
-$V$ の上下界と上式が所要幅で使える最短長を得る。
+$V$ の上下界と、それ以降は上式が所要幅で使える長さを得る。
 
 例えば $\Delta(q)\le-\delta<0$ のときの保証には、両側の誤差の合計を $\delta/2$ 未満にして、
 得た長さ以降は余分な予約不要とする。それより短い全手順を列挙し、
@@ -892,14 +897,16 @@ $\Delta>0$ なら長さに比例した不足が無限回ある。
 
 **逆向き。** 文字一種、各文字で $s$ の独立な実行、他費用零で (95) を使う。
 $\Delta(q)$ は (96) の一件での集合に対する $\min_f\max_j(f_j-q_j)$ に等しい。
-$\ell(x,y)=(a+\chi)x+y$ とし、$q$ を $[0,\lceil\log |D|\rceil]^2$ で動かすと
+(95) の $\Delta$ は $q$ について最大値ノルムで Lipschitz 定数1を持つ。ここでは有理予算から実予算へ連続に延長する。
+$\ell(x,y)=(a+\chi)x+y$ とし、$q$ を実正方形 $[0,\lceil\log |D|\rceil]^2$ で動かすと
 $$
  \min_q\{\ell(q)+(a+\chi+1)\max(0,\Delta(q))\}
              =(a+\chi)\log|P|+\log|K|+h_a(s).                    \tag{98}
 $$
 実際、括弧の分だけ両成分を増せば予約を満たし、右辺の最適点そのものを $q$ として取れる。
 上限は (94) のどちらの成分も $\log|D|$ 以下だからである。
-$\Delta$ は $q$ について Lipschitz 定数1なので有理網で計算できる。
+例えば $C_3$ の恒等射、$\chi=0$、$a=1$ では最適な $q=(\log 3,0)$ は有理でない。
+値の近似は上の連続性から有理網で計算できる。
 これで §31.1 に戻る。□
 
 [反証済み no-go] **違う案を平均してはならない。** 公開語が一種類の文字の反復で、
@@ -910,7 +917,7 @@ $q=(1/2,1/2)$ なら (95) は $1/2$ であり、凸包を先に取れば0を返�
 安全な各案の区別を保持しなければ必要な同時容量を誤る。
 一方、同じ案の同じ全射を何度も使うときには (82) の凸性が働く。
 
-[開予想] **二つの反復が要る数値例。**
+[紙上証明済み・査読通過] **二つの反復が要る数値例。**
 許可語は $a^i b^j$、$i,j>0$。引き渡す側を二通りから決め、
 一方では $a$ の全件で §33.1 の $A$、他方では $b$ の全件で $B$ の対応を必要とする。
 残りは自明な射で、他費用を両案に共通とし差し引く。
@@ -929,7 +936,7 @@ $\lceil 3j/2\rceil$ を達成できる。いずれも整数である。
 
 ## 36　第8問。復旧用のワーカーと通信、記録の発注
 
-[開予想] **定理40（発注の必要十分条件、査読用）。**
+[紙上証明済み・査読通過] **定理40（発注の必要十分条件）。**
 [§5.1](#design) の三サービスと [§27.1](#buy) の顧客目録を使う。
 移行中にも新しい対応を受け付け、いつでも復旧に入れるようにする。
 ワーカーを一枠増やすか、復旧の準備をして三枠で進めるか。
@@ -944,7 +951,8 @@ $n$ 部門が一つの目録サービスを使う。各部門の旧システム�
 確定前なら、どこからでも逆順で戻せることを全ての許可された前進について求める。
 一つの部署では入口・変換・出口を非同期で進める。
 前進と復旧の操作、隣り合う版、各状態の占有量、遷移中の確保・返却は §5.1 の表に従う。
-一時領域2、通常3枠、追加1枠が借りられる。§5.1 の方式 $s$ をここでは $j$ と書く。
+一時領域2、通常3枠、追加1枠が借りられる。
+一時領域は移行の各操作に占有される二つの場所を数える。記録を更新する処理の作業メモリは別に課金する。§5.1 の方式 $s$ をここでは $j$ と書く。
 
 | 方式 | 事前に予約するもの | $212$ での帰結 |
 | --- | --- | --- |
@@ -974,6 +982,9 @@ $212$ は全ての完了経路で通る。そこでは3枠が埋まり、必要�
 値を戻す手段を確保すればその手段も使う。
 検索が止まることだけから情報の流れについて推論しない。
 検索と別に、返信処理を保証する設備も購入できるとする。
+例えば、外から来た変更を取込み口が二つに分け、一方へは $g$、他方へは公開用の $s(g)$ を固定の順序で配送する。
+この配送に受入側が自由に値を添えるには追加の送信枠を予約する。
+送信枠を使わずに時刻や順序を選んで値を伝えられる環境なら、その手段も送信に含めて料金を設定する。
 
 | 課金対象 | 料金と内容 |
 | --- | --- |
@@ -1032,7 +1043,7 @@ $M_X,M_Y$ を別々にビット切上げしても最良額の差は全件で $\m
 全段で同じ方式を採る発注を返せることはこの議論の結論である。
 
 **発注の出力。** 入力は原始表、料金、正の有理許容差 $\delta$。
-出力は、追加ワーカーを発注するか、見送ってどの設備と準備を選ぶか、及び全長に通用する保持の書式である。
+出力は、全段で追加ワーカーを発注するか、全段で見送ってどの設備と準備を選ぶか、及び全長に通用する保持の書式である。
 率は最良から $\delta$ 以内とする。
 予想30から (99) の各候補を幅 $\delta/8$ で挟み、上端の最も低い案を採れる。
 下限は混用も任意の補助記録も含む最適値に対するものである。
@@ -1063,6 +1074,8 @@ $k$ 部門ずつ同じ二欄の書式と遷移表を使い、余りだけは一�
   短期の案件で一回分の費用が重要なら、候補ごとにそれも加えて比較する。
 
 **発注の選択だけからの逆向き。**
+上の出力のうち「全段で購入」「全段で見送り」の一ビットだけを使い、
+いずれでも混用を含む最適値からの誤差を保証する。混用した発注で一段でも買ったかだけを答える場合は含めない。
 $a\ge0$ で $h_a$ を求めたい。$\mu=1+a$、$t$ を現在の上下界の中点、
 $\rho=1+t$ とする。$\gamma>\lceil\log|P|\rceil+1$ とし、
 追加送信にも正の料金 $\beta$ を置く。$h_a\le h_{a+1}$ なので
@@ -1093,7 +1106,7 @@ $\rho=1+lt,\ \gamma>l\lceil\log|P|\rceil+1$ として $l$ を大きくすれば�
 
 ### 36.3　価格の差が発注まで届く例
 
-[開予想] **非可換な核のあるキューで途中の単価を測る。**
+[紙上証明済み・査読通過] **非可換な核のあるキューで途中の単価を測る。**
 §27.3 の二本のキューは、次位置、再試行、公開された偶奇という同じ観測を持ち、
 再試行での送り $\tau=0,4$ が異なる。目録の件数、各公開変更の選択肢の数は同じ。
 $\tau=0$ は分裂する。$\tau=4$ では
@@ -1159,9 +1172,9 @@ $$
 
 <a id="notyet"></a>
 
-### 36.4　無条件の見積もりでまだ決まらない発注
+### 36.4　当初の見積もりでは価格差の符号が決まらなかった入力
 
-[開予想] **例41。** (72) は §34.1 で決着した。次は、工学検査で新たに選んだ操作表である。
+[紙上証明済み・査読通過] **例41。** (72) は §34.1 で決着した。次は、工学検査で新たに選んだ操作表である。
 五つの4進カウンタと三つの切替を持つ。$A=(\mathbb Z/4)^5$、
 $V=\mathbb F_2^5,\ E=\mathbb F_2^3$ とし、$z\in E$ による変更を $I+2T_z$、
 $T_z=z_1 T+z_2 S+z_3 Q$ とする。各列を第一座標が最下位ビットの整数として
@@ -1175,7 +1188,7 @@ $D=A\rtimes E$、$K=\langle 2e_1\rangle$、$|P|=4096$。
 第一列を選んだ $7\cdot31$ 通りを調べる。$T$ による $e_1$ の最初の五つの反復像が基底なので尽くしている。
 $D$ を作る切替操作 $I+2T_z$ 自体は可換である。
 
-**現在の上下界。** $b(s)=4$ であり
+**初めの上下界。** $b(s)=4$ であり
 $$
                     17/5\le h_\infty(s)\le 19/5 .                  \tag{101}
 $$
@@ -1200,7 +1213,18 @@ $w_i=0$ でも $\operatorname{pr}_i W\ne0$ なので、
 消去空間 $W^\perp$ の基底を $A^5$ に持ち上げた群と同時切替の一つ目で生成すれば、
 高位だけの部分は $W^\perp$ で、核とは自明に交わる。位数 $2^{41}$、可視指数の対数は19である。□
 
-[開予想] **中心予想を外した差。**
+[有限計算で支持された予想] **二件ではまだ改善しないことの別計測。**
+$W\to(K^2)^*$ が同型なので、第一・第二のビットを読む形の基底を $w_1,w_2$ とすると
+残る係数は16ビット。各 $W$ に対し128元体で $\xi^7=\xi+1$ を満たす $\xi$ を使い、
+$w=w_1+\xi w_2$ とする。$E^2$ の標準基底 $z$ 六本に対し、
+$w_1,w_2$ と六本の $T_z^*w$ が独立であることを全65,536通りで確認した。
+従ってどの切替空間 $X$ に対しても、係数拡大後の $Y$ の次元は
+$2+\dim X$ 以上である。係数拡大では次元が変わらず $b(s^2)=8$ を得る。
+一方、四つのカウンタの証明に使った「異なる二作用の比も既約」という性質は既に失われている。
+実際 $S$ は $4,19$ の張る平面を $T$ による同じ平面の像に写す。
+この検査は (101) の下限を全長で改善するものではない。
+
+[紙上証明済み・査読通過] **当初の評価だけで残った幅。** [次節](#repair41) の下限で発注が決まる。
 $c=14,\mu=9/2,\beta=1/4,\gamma=6,\rho=23/5$ を取る。
 (88) から $h_{9/2}=h_\infty,\ h_{7/2}=\min(h_\infty,7/2)$。従って
 $$
@@ -1214,6 +1238,268 @@ $$
 同じ表で上下界の両端が実現されるという意味ではない。
 この表だけに通用する別証明が得られても、定理40が問う**入力全体に通用する発注保証**は別に残る。
 この一件の難しさから計算不能性は推論しない。
+
+<a id="repair41"></a>
+
+### 36.5　同じ例、同じ料金で予備の購入を決められる
+
+[開予想] **独立査読で得た二つの証明案。** 例41を予想30の必要な例に数えられない。
+工学担当は最初の関係式の台から、新規性担当は局所に現れる例外を先に処理して、それぞれ全長の下限を得た。
+元の (101) の両側の不等式とは両立する。以下は査読時に新しく出た主張である。
+
+#### 関係式の台を選ぶ方法
+
+§36.4 の記法で $h_\infty\ge15/4$ を示す。従って (99) では
+$R_3=70+15/4=73.75,\ R_4=73.6$ で、差は $3/20>1/20$。
+仕様の $18/5$ の上限も、どの定数を足しても不可能である。
+有限検査は§37 の末尾にまとめた。次の証明で用いる有限の表はこの一ファイルで作れる。
+
+#### 線形空間の不等式
+
+$E=\mathbb F_2^3,\ V=\mathbb F_2^5$ とし、$W\le(V^*)^n$ は $e_1$ たちへの制限が同型、$X\le E^n$ は任意とする。
+$Y=W+\sum_{z\in X}T_z^* W$ として
+$$
+ 4\dim X+3\dim W-4\dim Y\le0
+$$
+を示せばよい。実際、§36.4 の高位だけの部分の次元上限と切替なしでの低位の上限から、
+$b(s^n)\ge4n-(\dim X+\dim W-\dim Y)\ge 15n/4$ となる。
+
+最小の反例の長さ $n$ を取る。座標の任意の空でない集合 $S$ への三空間の射影を $X_S,W_S,Y_S$、
+次元を $x_S,w_S,y_S$ とすると
+$$
+ 4x_S+3w_S>4y_S. \tag{41a}
+$$
+実際、三空間の $S$ で零の部分を $X',W',Y'$ とする。$W'$ の次元は $n-w_S<n$。
+$S$ の外から $n-w_S$ 座標を選び、$W'$ のそれらの座標 $I$ での $e_1$ への制限を同型にできる。
+$X'$ を $I$ へ射影するときの核は、$Y'$ の同じ射影の核に線形単射で入る。
+$W$ から各成分の $e_1$ での値が 1 となる一つの $w$ を取り、$z\mapsto T_z^*w$ とすればよい。
+各非零切替が可逆であることと、$z$ が $S\cup I$ で零であることを使った。
+$Y'$ の射影は $W'$ の射影と、$X'$ の射影によるその全変換を含む。
+従って最小性から $4\dim X'+3\dim W'-4\dim Y'\le0$ であり、元から引くと (41a) を得る。$I$ が空でもよい。
+
+一座標 $i$ において、$W_i$ には $e_1$ で非零の元がある。$X_i,W_i$ の全ての部分空間で (41a) を調べると、
+次の5種に限られる。$Y_i$ は $W_i$ とその全変換から生成される。
+
+| 種類 | $(x_i,w_i,y_i)$ | 可能な空間対の数 |
+| --- | --- | --- |
+| A | $(3,5,5)$ | 1 |
+| B | $(3,4,5)$ | 30 |
+| C | $(2,2,3)$ | 1 |
+| D | $(2,5,5)$ | 7 |
+| E | $(3,3,5)$ | 140 |
+
+各種とも $y_i\ge x_i+1$ なので、$Y$ が各 $Y_i$ の直積なら (41a) が全体で破れる。
+そこで $Y_S$ が $\prod_{i\in S} Y_i$ の真部分空間となる包含最小の $S$ を取る。
+以後 $x=x_S,w=w_S,y=y_S$ とし、$a,b,c,d,e$ を $S$ 内の各種の個数とする。$m=|S|\ge2$。
+$L_X=\sum x_i-x$, $L_W=\sum w_i-w$, $k=\sum y_i-y$ と置く。
+関係式の空間 $H=(Y_S)^\perp\le\bigoplus_{i\in S}Y_i^*$ の次元は $k\ge1$ であり、
+最小性から各 $Y_i^*$ への射影は単射である。
+
+#### 関係式からの二つの評価
+
+固定した $0\ne(v_i)_i\in H$ を取る。各 $v_i$ は $Y_i^*$ の非零元である。
+$\prod X_i$ と $\prod W_i$ の間の双線形形式
+$$
+ (z,u)\longmapsto\sum_{i\in S} v_i(T_{z_i}^*u_i)
+$$
+は $X_S\times W_S$ で零になり、階数は $L_X+L_W$ 以下である。
+各一座標の階数は A, B, C, D, E の順に $3,2,1,2,1$ 以上である。
+A, B, D, E では $z_i\mapsto T_{z_i}v_i$ が単射で、$W_i$ への制限で高々 $5-w_i$ 次元失うからである。
+C では $T_z^*W_i$ たちだけで $Y_i$ を張ることを有限表で検査した。
+また $X_S$ は一座標ごとには全射なので、$L_W=0$ は不可能であり、同様に $L_X=0$ も不可能である。
+従って
+$$
+ L_X+L_W\ge3a+2b+c+2d+e,\qquad L_X\ge1. \tag{41b}
+$$
+さらに $k>y_i-w_i$ なら $X_S$ は $i$ 一か所に台を持つ非零元を含まない。
+もしあれば対応する $T_z^*$ による $W_S$ の像から、$H$ の $i$ 成分は次元 $w_i$ の像を消す。
+$H$ の $i$ への単射性から $k\le y_i-w_i$ となるためである。
+従って $i$ を捨てても $x$ は変わらず、$L_X\ge x_i$。
+(41a) と (41b) から $L_X+2a+2b+c+3d+2e<4k$ である。$k=1$ なら $c=2$, $L_X=1$ しかないが、
+$H$ を最初の C 座標に制限し、$z$ による変換も使うと次段落の理由で $L_W\ge2$。
+これでは $4x+3w>4y$ が成り立たない。
+$c>0$ なら $k\le3$、そうでなければ $k\le5$ なので $m\le10$。
+
+次に $X_S$ の座標を、前に採った座標が零の元で新しい成分が非零になる限り採る。
+最初は好きな座標を採れる。$M=\max x_i$ とすれば少なくとも $\lceil x/M\rceil$ 個採る。
+$W_S$ の関係式の空間 $(W_S)^\perp\le\bigoplus W_i^*$ には $H$ の制限と、
+任意の $z\in X_S$ による $(v_i\circ T_{z_i}^*|_{W_i})_i$ のすべてが入る。
+新しい座標ごとに上記の $z$ を固定して $H$ を動かせば、
+前で零のまま今の成分に少なくとも次元 $k-(y_i-w_i)$ を得る。
+$T_{z_i}^*$ が可逆で、その $W_i$ 上の像が $Y_i$ に入るためである。
+最初に選ぶ $i$ では $k+1+x_i>y_i$ ならこれらの関係式は $W_i^*$ 全体に写る。
+実際、全てを消す非零元 $u\in W_i$ があれば、$u$ と $T_z^*u$、$z\in X_i$ が張る $1+x_i$ 次元空間が
+$H$ の $i$ 成分の消去空間に入る。ここで $1+x_i$ 次元になるのは $T_z$ が非零の $z$ で固有値 $0,1$ を持たないからである。
+$F_0=\max(\{1\}\cup\{w_i:k+1+x_i>y_i\})$ とすれば
+$$
+ L_W\ge F_0+(k-1-[e>0])\left\lfloor\frac{x-1}{M}\right\rfloor. \tag{41c}
+$$
+ただし $F_0=1$ を使うのは $k\ge2$ で全て D のときである。
+$k\ge3$ で A だけ、または A と一つの E だけなら、E を除いても $x$ は変わらない。
+すべての基底位置を A から採れ、$L_W\ge5+k\lfloor(x-1)/3\rfloor$ となる。
+
+$m=2,\ldots,10$、上記の $k$、$M\le x\le\sum x_i$、
+$\max(m,\max w_i)\le w\le\sum w_i$、(41a)–(41c) とその補足を有限列挙すると次だけである。
+$w\ge m$ は元の $W$ での隠れた座標の独立性による。
+
+| 種類の組 | $k$ | $(L_X,L_W)$ |
+| --- | --- | --- |
+| EE | 5 | (3,3) |
+| DD | 5 | (2,5) |
+| CC | 3 | (2,2) |
+| BB | 5 | (3,4) |
+| AA | 4,5 | (3,5) |
+| ADD | 5 | (4,5) |
+| AAD | 5 | (5,5) |
+| AAA | 5 | (6,5) |
+
+#### 残る二座標と三座標
+
+有限計算で次を確認する。$R_z=T_z$ または $T_z^*$ とし、$F$ が可逆、$\sigma$ が部分空間 $X_0\le E$ から $E$ への線形単射であるとする。
+$F R_z=R_{\sigma z}F$ が $z\in X_0$ と定義域の部分空間 $U$ 上で常に成立するとき、以下の三場合で $F$ は恒等に限る。
+
+- $R_z=T_z^*$、$\dim X_0=3,\ \dim U=3$。
+- $R_z=T_z^*$、$\dim X_0=2,\ \dim U=5$。
+- $R_z=T_z$、$\dim X_0=3,\ \dim U=4$。
+
+$X_0,U,\sigma$ ごとに $F$ の25成分の一次方程式を解く。順に26040, 294, 5208系、非零解は各155,7,31系、全て恒等だけである。
+
+二座標の場合、$X_S,W_S$ ともに同型のグラフである。隠れた二座標は独立なので、$W_S$ の同型は $e_1$ への制限を保てない。
+CC では唯一の平面対で二つの同型の $6^2$ 通りを全て試す。$y=3$ となるのは1通りで隠れた値が等しい。
+EE, DD, BB と $k=5$ の AA では $Y_S$ が可逆な $F:V^*\to V^*$ のグラフで、$W_S$ はその制限である。
+$X_S$ の同型を $\sigma$ とすると $F T_z^*=T_{\sigma z}^*F$ が $W_1$ 上で成り立つ。
+上の第一または第二の場合により隠れた値が等しくなり矛盾。
+AA の $k=4$ では $W_S$ の同型を $F$ と書く。$Y_S$ の第一成分への射影核が第二成分で直線 $J$ なので、
+$(T_{\sigma z}^* F-F T_z^*)(V^*)\subseteq J$ である。
+双対を取ると $F^* T_{\sigma z}=T_z F^*$ が超平面 $J^\perp$ 上で成立し、第三の場合により $F$ は恒等となる。
+
+三座標の場合、全て $x=3$ で $W_i=Y_i=V^*$ である。
+$H$ の各成分への射影は同型で、$\dim H=L_W=5$ より $H=(W_S)^\perp$。
+従って全ての $z\in X_S$ で $H$ が $T_z$ に保たれる。
+ADD と AAD は D の一座標で零、A で非零の $z$ がある。
+非零元を $T_z$ で写すと零の成分と非零の成分を持つ元が $H$ に入り、単射性に反する。
+AAA なら $X_S$ は三つの全空間の同型によるグラフである。
+このとき $H$ の一座標から他の座標への同型が全ての切替を保つので、第三の場合からいずれも恒等である。
+従って $H$ が $(e_1,e_1,e_1)$ を含み、$W_S$ の三つの隠れた値の和が零になる。これはその独立性に反する。
+以上で反例は存在しない。
+
+
+<details>
+<summary>独立なもう一つの方法。切替を選ぶ順序を変えても購入が決まる</summary>
+
+[開予想] **もう一つの下限。**
+第4回案の (101) 自体は正しい。ただし同じ T,S,Q, 同じ料金で
+$$
+ b(s^n)\ge 4n-\lfloor n/3\rfloor,\qquad
+ 11/3\le h_\infty(s)\le 19/5 .
+$$
+従って $R_3-R_4\ge 11/3-18/5=1/15>1/20$、4枠を購入する。仕様でも $q=18/5$ は任意の固定余裕で破れる。この例での正確な極限値や、全ての表での計算可能性は結論していない。
+
+#### 使う有限表
+
+§37 の末尾から二番目の検査で全数を調べる。
+$V=\mathbb F_2^5$、$K=\langle1\rangle$（整数は最下位ビットから先の列）、$E=\mathbb F_2^3$、
+$A_z=z_1T+z_2S+z_3Q$ とする。星は転置。$A,B$ や $A,B,C$ は独立な二つ又は三つの添字の行列を指す。特定の添字の順序に依存しない記述は同じ部分空間の基底を一種類調べればよい。
+
+1. 全非零 $A_z$ は既約で、各非零ベクトルの軌道長は31。
+   $\dim U=3, AU=BU=D, D\cap K=0$ を満たす場合、添字の平面は $\langle6,1\rangle$、
+   $U=\langle19,10,5\rangle,D=D_*:=\langle20,9,3\rangle$ に限る。
+   $\dim U=2, AU=BU=D$ なら $\dim(U+D)=4$。
+   任意の $q$ 次元の添字空間 $L$ で、$D_*$ のうち全 $z\in L$ について $A_zv\in D_*$ となる $v$ の次元は $3-q$ 以下である。
+2. $\dim W=1,2,3,4$ での $\dim(T^*W+S^*W+Q^*W)$ の最小値は順に $3,4,5,5$。
+   $T^{-1}S,T^{-1}Q$ は共通の非零真不変部分空間を持たない。基底変更後の $A^{-1}B,A^{-1}C$ も同様である。共通不変性は $AU=BU=CU$ と同値だからである。
+3. 二組の独立な行列対の間に非零の同時絡作用素があれば二組は等しく、作用素は恒等である。
+   $(A^{-1}B,A^{-1}C)$ と $(T^{-1}S,T^{-1}Q)$ の間も同様で、$A=T,B=S,C=Q$ を得る。
+   さらに、$AG-GT,BG-GS,CG-GQ$ の全列が一つの直線に入る場合も、全行が一つの直線に入る場合も、$G\ne0$ なら $G=I$ かつ $(A,B,C)=(T,S,Q)$。これらは線形連立の核次元を検査する。直線の条件では三行列の15本を一本ずつ指定直線の元とするため15個の補助係数を用いる。
+4. $j=2$ 座標の各々で独立な $A_i,B_i$ を指定し、対応する対角作用素を $A,B$ とする。
+   $W\le (V^*)^2$ が $(K^2)^*$ に同型で写るとき $\dim(W+A^*W+B^*W)>3$。
+   実際、左辺が3以下なら、各射影 $W_i$ は零でなく、1次元ならその非零元と二像は独立だから矛盾する（$W$ の次元からの増分が射影後に増えることはない）。射影はともに2次元。検算では一座標で可能なのは添字の平面 $\langle5,3\rangle$ と $W_i=\langle16,11\rangle$ のみ。座標間での二つの基底の取り替えを全て試すと $K^2$ への同型性を満たす24通りの全てで次元は4以上。
+
+#### 三つの作用
+
+各座標で独立な三つの作用を持つ組について、添字の一括基底変更で先頭を $T,S,Q$ にし、対応する対角作用素を $A,B,C$ とする。
+$W\le (V^*)^j$ の $K^j$ への制限が全射で
+$$
+            W+A^*W+B^*W+C^*W\subset Y,\qquad
+            \dim Y=\dim W+1
+$$
+なら、$j\ge2$ かつ $\dim W=4,5$ はいずれも不可能。
+
+各座標射影 $W_i$ は非零だから、有限表2より次元4以上、$Y_i=V^*$ である。
+$\dim W=4$ の場合、$Y$ を先頭の $V^*$ と同一視する。各座標射影は同型 $F_i$ で、$A_i^*F_i-F_i T^*$ と他の二差は $W$ 上零。$G=(F_i^*)^{-1}$ とすれば $A_iG-GT$ 等の全列が共通の直線に属する。
+$\dim W=5$ の場合、$W_i$ が4次元なら $W\to W_i$ の核と $Y\to Y_i$ の核は等しい直線である。従ってこの直線は $A^*$ に不変であり、有限表1に反する。
+よって $W$ を先頭の $V^*$ と同一視できる。各座標射影を同型 $F_i$ とすれば $A_i^*F_i-F_iT^*$ 等の像は、$Y$ のうち先頭座標零の部分の射影に入る。$G=(F_i^*)^{-1}$ とした三差の全行が共通の直線に属する。
+いずれも有限表3より全 $F_i=I$。$W$ の $K^j$ への制限の階数が1となり矛盾する。
+
+#### 切替のまとめ方を変える
+
+§34.1 と同様に、$X\le E^n, R\le D\le V^n, D\cap K^n=0$ を取り、全 $z\in X$ で $A_zR\subset D$ とする。$A_z$ は座標ごとの作用。ここだけ $D$ は上位だけの部分を表す。示すのは
+$$
+               \dim X+\dim R\le (4+1/3)n .
+$$
+これを $n$ で帰納する。$n=0$ で明らか。$D[J]$ は $J$ だけに台がある部分とする。
+
+$X^*$ 内で各座標が読む3本が張る空間 $L_i$ を考え、最初は $H=0$ とする。
+初めから零の座標はまとめて $J_0$ とし、$q_0=0$ とする。以後は次の順にする。
+
+1. 未選択のうち $D[\{i\}]=D_*$ の座標があれば一つを優先して選ぶ。これを前半とする。
+2. それがなくなれば、商 $X^*/H$ で $L_i$ の像の次元が最小の未選択座標を選ぶ。これを後半とする。
+
+選択時に $H$ を $H+L_i$ に上げ、初めて含まれた座標を全て同じ組 $J$ として選択済みにする。次元の増加を $q$、$j=|J|$ と置く。双対基底による $q$ 本の切替は、先行する全座標で零、今の組の各座標で少なくとも一本が非零、そのうち選んだ座標では $q$ 本が独立となる。後半では全座標で $q$ 本が独立である。
+
+$U$ を、$R$ のうち今の組までに台を持つベクトルの、今の組への射影とする。$D_0=D[J]$ と書く。
+切替の作用で $U$ は $D_0$ に入る。従って任意の座標部分集合において $U$ の射影次元は $D_0$ の射影次元以下である。
+実際、その部分集合内で座標に順序を置き、前が零の元を今の座標に射影した次元を足す。座標ごとにその位置で非零な切替を選べば、その作用は可逆であり、各項の次元を下げない。$J_0$ では $U\subset D_0$ である。
+
+$$
+ d=4j-\dim U,\quad s=4j-\dim D_0,\quad e=\dim(U+D_0)-\dim D_0 .
+$$
+よって $d\ge s\ge0$。
+前半で選んだ座標 $i$ について、他の座標への射影次元を比べると
+$\dim U[\{i\}]\ge3-(d-s)$。有限表1より
+$\dim (U[\{i\}]\cap D_*)\le 3-q$ なので $e\ge q-(d-s)$ となる。
+$q=3$ では $U[\{i\}]$ は1次元以下である（全ての像が $D_*$ に入るのは零と5だけである）。従って $q=3$ なら少なくとも $d-s\ge1$ である。
+
+#### $s=0$ の組を除く帰納
+
+一つでも $s=0$ ならその $J$ を除いて射影する。$D[J]$ が $K^j$ の補空間なので、射影した $D$ も核と自明に交わる。$X$ の減少は $q$ 以下（他の各組の選んだ一座標に基底が残る）。$R$ の減少は $\dim R[J]$。
+前半なら $R[J]\subset D_0$ であり、選んだ座標にだけ支持のある部分で $D_*$ に対し次元を $q$ 以上失う。従って合計の減少は $4j$ 以下。$J_0$ も同様。
+
+後半では $d'=4j-\dim R[J]$ として $q-d'\le j/3$ を示す。
+$W=D_0^\perp, Y=R[J]^\perp$ とすると $W$ の $K^j$ への制限は同型、$W$ と各転置による像は $Y$ に入る。
+
+- $d'=0$ なら $W$ が不変。$q=1$ なら一座標への射影が全射で $j\ge5$。
+  $q\ge2$ なら $W$ 内で非零最小の共通不変部分空間を取る。各座標射影は零か同型で、有限表3の二作用の結果から非零のものは全て同じ。5次元部分における $K^j$ への制限の階数が1で矛盾。
+- $q=2,d'=1$ なら $j\ge3$。一座標は有限表2に頼らず、非零の元と二像の独立性で除く。二座標は有限表4。
+- $q=3,d'=1$ なら $j\ge6$。有限表2で $j\le3$ が除かれ、先の三作用の議論で4と5も除かれる。
+- $q=3,d'=2$ なら $j\ge3$。$j\le2$ ではどの座標も $W_i$ の次元は高々2で、$W_i$ に転置による各像を加えた次元は少なくとも3増える。次元1では非零元と三像の独立性、次元2では消去ベクトル $v$ が存在すると $v,Tv,Sv,Qv$ の4本が $W_i^\perp$ に入る矛盾を使う。基底変更により同じである。
+
+これで帰納できる。
+
+#### 全ての組で $s\ge1$ の場合
+
+どの時点までの組についても $\sum e\le \sum s$ が成り立つ。実際 $R\subset D$ の各部分を順に射影すると、その時点までに支持をもつ $D$ から各組のみの $D_0$ の直和を除いた商の次元は $\sum e$ 以上、$\sum s$ 以下である。
+前半では $q-d\le j$ である。$q=3$ の場合も上の $d-s\ge1$ と $s\ge1$ から分かる。従って $e\ge q-(d-s)$ より
+$$
+ q-d\le j/3+2(e-s)/3 .
+$$
+これは $J_0$ でも成立する。後半には次を使う。
+$$
+ q-d\le j/3+(e-s)/3 .
+$$
+$e\ge0, 1\le s\le d$ より確認が要るのは $3(q-d)-j+s>0$ だけで、有限（$j<3q-2d$）である。
+
+- $q=2$。$j=d=s=1$ は有限表1から前半で選択済み。
+  $(j,d,s)=(1,2,2),(3,1,1)$ は $e\ge1$。そうでないと $U=D_0$ が一作用に不変で $5\mid 4j-d$ となる。
+  $(2,1,1)$ は $e\ge2$。実際 $AU=BU=D_0$ で $Y=U^\perp$ は3次元、$(A^{-1}B)^*$ 不変、$W=D_0^\perp=(A^{-1})^*Y$ は $(K^2)^*$ に全射。各 $Y_i$ は非零、$(A^{-1}B)^*$ が1次元不変部分を持たないから射影の像も核も1次元にはならず、どちらも3次元で写る。$Y_i^\perp$ は2次元で $A_i,B_i$ による像が同じだから、有限表1より $\dim(Y_i+W_i)=5$、$e=\dim(Y+W)-3\ge2$。
+- $q=3,s=d$。$AU=BU=CU=D_0$ より $Y=U^\perp$ は二つの転置した比の作用に不変。有限表2から $5\mid j+d$。一座標に射影し核を取る操作を繰り返せばよい。残るのは $j+d=5,j\ge2$。全ての射影が非零（$W=(A^{-1})^*Y$ が $(K^j)^*$ へ全射）で、5次元の $Y$ の各射影は同型。有限表3の比の絡作用素より、各射影も3本の作用も全座標で一致する。これでは $W$ の $K^j$ への制限が全射にならない。
+- $q=3,s<d$。$j=1,d=3,s\ge2$ なら非零元の三像が独立なので不可能。
+  残る $d=2,s=1,j=1,2,3$ では $W=D_0^\perp,Y=U^\perp$ の次元は $j+1,j+2$ で、$A^*W+B^*W+C^*W\subset Y$。$j\le2$ なら有限表2に反する。$j=3$ では $e\ge1$ が必要で、$e=0$ なら $W\subset Y$ となり、先の三作用の議論に反する。
+
+以上の二係数の評価を足す。前半まででも全体でも $\sum(e-s)\le0$ であることにより、$\sum(q-d)\le n/3$。これは所要の次元評価である。
+$|P|=2^{12}$、$\dim D\le4n$ なので (101) の導出と同じ群の分解で下界を得る。□
+
+</details>
 
 <a id="trials4"></a>
 
@@ -2733,6 +3019,406 @@ restriction bijective on 5 copies
 
 </details>
 
+<details>
+<summary>15　例41で二件の必要量を128元体で別に測る</summary>
+
+核への制限を固定した全 $2^{16}$ 通りで八列の階数を測る。128元体で非零元に全て逆元があること、二つの作用に共通の像を持つ平面も確認する。
+
+```python
+from itertools import product
+N=32
+T,S,Q=(2,4,8,16,5),(20,24,3,1,7),(6,13,24,23,29)
+def apply(A,v):
+    r=0
+    for j,a in enumerate(A):
+        if (v>>j)&1:r^=a
+    return r
+def plus(A,B):return tuple(a^b for a,b in zip(A,B))
+Id=(1,2,4,8,16); Z=(0,)*5
+V=[Z]
+for A in [T,S,Q]:V.extend([plus(B,A) for B in V])
+def star(A):
+    return tuple(sum(((a>>i)&1)<<j for j,a in enumerate(A)) for i in range(5))
+dual=[[apply(star(A),x) for x in range(N)] for A in V]
+# F128 = F2[x]/(x^7+x+1)
+def mul(a,b):
+    c=0
+    while b:
+        if b&1:c^=a
+        b>>=1
+        a<<=1
+        if a&128:a^=131
+    return c
+M=[[mul(a,b) for b in range(128)] for a in range(128)]
+IV=[0]+[M[a].index(1) for a in range(1,128)]
+def rank(cols):
+    piv={}
+    for c in cols:
+        for i,x in enumerate(c):
+            if x:
+                if i not in piv:
+                    piv[i]=[M[IV[x]][v] for v in c]
+                    break
+                for j,y in enumerate(piv[i]):
+                    c[j]^=M[x][y]
+    return len(piv)
+def xy(v,w=0):return [(v>>i&1)+2*(w>>i&1) for i in range(5)]
+def test(u,v,w,t):
+    c=[[0]*5+xy(dual[a][w],dual[a][t]) for a in (1,2,4)]
+    c +=[xy(dual[a][u],dual[a][v])+[0]*5 for a in (1,2,4)]
+    return rank(c+[xy(u)+xy(w),xy(v)+xy(t)])
+from collections import Counter
+Z=Counter()
+for a,b,c,d in product(range(0,32,2),repeat=4):
+    r=test(a+1,b,c,d+1)
+    Z[r]+=1
+    if r<8 and Z[r]<4: print(a+1,b,c,d+1,r)
+print(Z)
+assert Z=={8:65536}
+H={0,4,19,4^19}
+print(sorted(apply(S,v) for v in H))
+assert {apply(S,v) for v in H}=={apply(T,v) for v in H}
+```
+
+標準出力
+
+```text
+Counter({8: 65536})
+[0, 3, 8, 11]
+```
+
+</details>
+
+<details>
+<summary>16　別計測。例外となる座標から処理する下限</summary>
+
+§36.5 の折りたたみの証明で使う部分空間、絡作用素、一次元の誤差と、次元の残りの場合の検査。
+
+```python
+from collections import Counter
+from functools import reduce
+from itertools import combinations, permutations
+from operator import xor
+
+T=(2,4,8,16,5)
+S=(20,24,3,1,7)
+Q=(6,13,24,23,29)
+def value(M,x): return reduce(xor,(a for i,a in enumerate(M) if x>>i&1),0)
+def mul(M,N): return tuple(value(M,x) for x in N)
+def plus(M,N): return tuple(a^b for a,b in zip(M,N))
+def tr(M): return tuple(sum(((v>>i)&1)<<j for j,v in enumerate(M)) for i in range(5))
+def elts(B): return [value(B,i) for i in range(1<<len(B))]
+def inv(M): return tuple(elts(M).index(1<<i) for i in range(5))
+def basis(xs):
+    b=[]
+    for x in xs:
+        for y in b: x=min(x,x^y)
+        if x:
+            b=[min(y,y^x) for y in b]+[x]
+    return tuple(sorted(b,reverse=True))
+def rk(xs):
+    piv={}
+    for x in xs:
+        while x:
+            i=x.bit_length()
+            if i not in piv: piv[i]=x; break
+            x ^= piv[i]
+    return len(piv)
+def subspaces(d):
+    a=[{()}]
+    for i in range(d):
+        a.append({basis(b+(x,)) for b in a[-1] for x in range(1,1<<d) if x not in elts(b)})
+    return a
+def times(M,H): return basis(mul(M,H))
+A=[tuple(value(v,z) for v in zip(T,S,Q)) for z in range(8)]
+At=list(map(tr,A))
+pairs=list(permutations(range(1,8),2))
+triples=[(a,b,c) for a,b,c in permutations(range(1,8),3) if c!=a^b]
+P=subspaces(3)[2]
+V=subspaces(5)
+assert list(map(len,V))==[1,31,155,155,31,1]
+assert len(P)==7 and len(pairs)==42 and len(triples)==168
+for M in A[1:]:
+    for x in range(1,32):
+        u=x
+        orbit=[]
+        for _ in range(31):
+            orbit.append(u)
+            u=value(M,u)
+        assert u==x and set(orbit)==set(range(1,32))
+print('Irreducible nonzero switches:',len(A)-1)
+Cstar=(20,9,3)
+exception=[]
+for a,b in P:
+    for U in V[3]:
+        C=times(A[a],U)
+        if times(A[b],U)==C and 1 not in elts(C): exception.append(((a,b),U,C))
+    for U in V[2]:
+        C=times(A[a],U)
+        if times(A[b],U)==C: assert rk(U+C)==4
+assert exception==[((6,1),(19,10,5),Cstar)]
+print('Exceptional plane, U and C:',exception)
+for q in (1,2,3):
+    for X in subspaces(3)[q]:
+        J=basis(x for x in elts(Cstar) if all(value(A[z],x) in elts(Cstar) for z in X))
+        assert len(J)<=3-q
+        if q==3: assert basis(x for x in range(32) if all(value(A[z],x) in elts(Cstar) for z in X))==(5,)
+print('C* self-intersection estimate checked on 15 subspaces')
+def span3(B): return basis(sum((mul(At[z],B) for z in (1,2,4)),()))
+growth=[]
+for w in range(1,5):
+    growth.append(min(len(span3(B)) for B in V[w]))
+assert growth==[3,4,5,5]
+print('Least dimension of T^*W + S^*W + Q^*W:',growth)
+# There is no proper common invariant subspace for T^{-1}S,T^{-1}Q.
+assert not any(times(T,U)==times(S,U)==times(Q,U) for k in range(1,5) for U in V[k])
+print('Irreducible joint ratio action verified')
+# Two equal switches up to simultaneous conjugation, allowing changed names.
+units=[tuple((1<<i) if j==k else 0 for j in range(5)) for i in range(5) for k in range(5)]
+def col(G):return sum(x<<(5*i) for i,x in enumerate(G))
+def inter(M,N,G):return plus(mul(M,G),mul(G,N))
+for a,b in pairs:
+    for c,d in pairs:
+        v=[col(inter(A[a],A[c],G)) | col(inter(A[b],A[d],G))<<25 for G in units]
+        assert 25-rk(v)==int((a,b)==(c,d))
+print('Pair intertwiners checked:',len(pairs)**2)
+B1,B2=mul(inv(T),S),mul(inv(T),Q)
+for a,b,c in triples:
+    C1,C2=mul(inv(A[a]),A[b]),mul(inv(A[a]),A[c])
+    v=[col(inter(C1,B1,G)) | col(inter(C2,B2,G))<<25 for G in units]
+    assert 25-rk(v)==int((a,b,c)==(1,2,4))
+    for transform in (lambda x:x,tr):
+        mats=[(A[a],T),(A[b],S),(A[c],Q)]
+        constraints=[sum(col(transform(inter(M,N,G)))<<(25*i) for i,(M,N) in enumerate(mats)) for G in units]
+        for line in range(1,32):
+            v=constraints+[line<<(5*i) for i in range(15)]
+            assert 40-rk(v)==int((a,b,c)==(1,2,4))
+print('Triple ratio and rank-one intertwiners checked:',len(triples),2*len(triples)*31)
+# Common 2-space W with full K^2 restriction and at most one dimension of error.
+choices=[]
+for X in P:
+    for W in V[2]:
+        if any(w&1 for w in W) and rk(W+sum((mul(At[z],W) for z in X),()))<=3:
+            choices.append((X,W))
+assert choices==[((5,3),(16,11))]
+X,W=choices[0]
+total=0
+for X2 in permutations(elts(X)[1:],2):
+    for W2 in permutations(elts(W)[1:],2):
+        WW=tuple(a | b<<5 for a,b in zip(W,W2))
+        if rk(v&33 for v in WW)<2: continue
+        YY=WW+tuple(value(At[x],w) | value(At[x2],w2)<<5 for x,x2 in zip(X,X2) for w,w2 in zip(W,W2))
+        assert rk(YY)>3
+        total+=1
+print('Unique one-coordinate option and number of relevant two-coordinate bases:',choices,total)
+# Enumerate remaining local cases for q-d <= (j+e-s)/3. d >= s >= 1, so j < 3q-2d.
+cases=Counter()
+for q in (1,2,3):
+    for j in range(1,3*q):
+        for d in range(1,4*j+1):
+            for s in range(1,d+1):
+                need=3*(q-d)-j+s
+                if need<=0:continue
+                if q==2:
+                    if j==d==s==1: reason='exception already processed'
+                    elif j==2 and d==s==1 and need<=2: reason='rank two'
+                    elif d==s and (4*j-d)%5 and need<=1: reason='irreducibility'
+                    else: raise AssertionError((q,j,d,s,need))
+                elif q==3:
+                    if s==d and (j+d)%5: reason='joint irreducibility'
+                    elif s==d and j+d==5 and j>=2: reason='ratio'
+                    elif j==1 and d==3 and s>=2: reason='switch image'
+                    elif s==1 and d==2 and j<=2: reason='growth'
+                    elif s==1 and d==2 and j==3 and need<=1:reason='rank one'
+                    else: raise AssertionError((q,j,d,s,need))
+                else: raise AssertionError((q,j,d,s,need))
+                cases[reason]+=1
+print('Potential exceptions to the last inequality:',dict(cases))
+```
+
+標準出力
+
+```text
+Irreducible nonzero switches: 7
+Exceptional plane, U and C: [((6, 1), (19, 10, 5), (20, 9, 3))]
+C* self-intersection estimate checked on 15 subspaces
+Least dimension of T^*W + S^*W + Q^*W: [3, 4, 5, 5]
+Irreducible joint ratio action verified
+Pair intertwiners checked: 1764
+Triple ratio and rank-one intertwiners checked: 168 10416
+Unique one-coordinate option and number of relevant two-coordinate bases: [((5, 3), (16, 11))] 24
+Potential exceptions to the last inequality: {'exception already processed': 1, 'irreducibility': 2, 'rank two': 1, 'joint irreducibility': 9, 'growth': 2, 'switch image': 1, 'ratio': 3, 'rank one': 1}
+```
+
+</details>
+
+<details>
+<summary>17　工学査読。最初に現れる関係式から求めた下限</summary>
+
+§36.5 の五種類の局所候補、条件 (41a)–(41c) の整数解、二つの平面の同型と行列同士の関係を全検査する。
+
+```python
+"""G-145 §36.4. Finite checks in the 15/4 lower bound on the rate."""
+from itertools import product, permutations
+from collections import Counter
+
+def span(xs):
+    A={0}
+    for x in xs:
+        if x not in A:
+            A |= {a^x for a in A}
+    return frozenset(A)
+
+def dim(A):
+    return len(A).bit_length()-1
+
+def basis(A):
+    q=[]
+    for x in sorted(A):
+        if x not in span(q): q.append(x)
+    return tuple(q)
+
+def spaces(d):
+    A={frozenset((0,))}
+    for i in range(d):
+        A |= {U|frozenset(x^a for x in U) for U in A for a in range(1<<i,2<<i)}
+    return A
+
+def dot(x,y):
+    return (x&y).bit_count() & 1
+
+def extend(v,w):
+    F={0:0}
+    for a,b in zip(v,w):
+        F.update({u^a:f^b for u,f in F.items()})
+    return tuple(F[j] for j in range(32))
+
+T=(2,4,8,16,5)
+S=(20,24,3,1,7)
+Q=(6,13,24,23,29)
+M=[extend([1,2,4,8,16],[(t*x)^(s*y)^(q*z) for x,y,z in zip(T,S,Q)])
+   for q,s,t in product((0,1),repeat=3)]
+Mt=[tuple(sum((1<<i)*dot(A[1<<i],w) for i in range(5)) for w in range(32)) for A in M]
+for A in (M,Mt):
+    assert all(len(span([v]+[B[v] for B in A]))==16 for v in range(1,32))
+    assert all(len(set(B))==32 for B in A[1:])
+
+# A single-coordinate test. A nonzero hidden bit restricts W.
+types=Counter()
+exceptional=[]
+for X,W in product(spaces(3), spaces(5)):
+    if not any(w&1 for w in W):continue
+    transforms=span(Mt[z][w] for z in X for w in W)
+    y=dim(span(W | transforms))
+    if 4*dim(X)+3*dim(W)>4*y:
+        types[dim(X),dim(W),y]+=1
+        if dim(X)==dim(W)==2:
+            assert W <= transforms
+            exceptional.append((X,W))
+print('singleton types',sorted(types.items()))
+assert types=={(2,5,5):7,(2,2,3):1,(3,4,5):30,(3,5,5):1,(3,3,5):140}
+
+
+# The five types in order are 355,345,223,255,335.
+def scenarios():
+    for a,b,c,d,e in product(range(11),repeat=5):
+        n=a+b+c+d+e
+        if not 2<=n<=10:continue
+        X=3*a+3*b+2*c+2*d+3*e
+        W=5*a+4*b+2*c+5*d+3*e
+        Y=5*a+5*b+3*c+5*d+5*e
+        maxX=3 if a+b+e else 2
+        maxW=5 if a+d else 4 if b else 3 if e else 2
+        for k in range(2,4 if c else 6):
+            if 2*a+2*b+c+3*d+2*e+1>=4*k:continue
+            minLx=max(3 if a+b+(k>=3)*e else 1,2 if c+d else 1)
+            for Lx in range(minLx,X-maxX+1):
+                x=X-Lx
+                for Lw in range(W-max(maxW,n)+1):
+                    w=W-Lw
+                    if 4*x+3*w<=4*(Y-k):continue
+                    if Lx+Lw<3*a+2*b+c+2*d+e:continue
+                    if Lw<(maxW if k>=3 else 5 if a else 4 if b else 3 if e else 2 if c else 1)+(k-1-int(e>0))*((x-1)//maxX):continue
+                    if k>=3 and b+c+d==0 and e<=1 and Lw<5+k*((x-1)//3):continue
+                    yield (a,b,c,d,e,k,Lx,Lw)
+print('integer possibilities',list(scenarios()))
+# Exceptional pair. All linear graph identifications of the planes.
+def isos(U):
+    a,b=basis(U)
+    for u,v in permutations(U-{0},2):
+        yield {0:0,a:u,b:v,a^b:u^v}
+(X,W),=exceptional
+seen=Counter()
+for G,F in product(isos(X),isos(W)):
+    coupled=[w|(F[w]<<5) for w in W]
+    y=dim(span(coupled+[Mt[z][w]|(Mt[G[z]][F[w]]<<5) for z in X for w in W]))
+    if y==3:
+        seen['graph']+=1
+        assert all((w&1)==(F[w]&1) for w in W)
+print('exceptional plane graphs',seen['graph'])
+
+def null(E,n):
+    piv={}
+    for row in E:
+        while row:
+            i=row.bit_length()-1
+            if i not in piv:
+                piv[i]=row
+                break
+            row ^= piv[i]
+    sol=[]
+    for i in range(n):
+        if i in piv:continue
+        v=1<<i
+        for j,u in sorted(piv.items()):
+            if dot(u,v):v|=1<<j
+        sol.append(v)
+    return sol
+# Intertwiners F R_z = R_{Gz} F on a specified subspace of the source.
+# Rdual is the transpose table. The 25 unknown entries of F are row-major.
+def intertwiners(R,Rdual,xdim,wdim):
+    count=Counter()
+    for X in spaces(3):
+        if dim(X)!=xdim:continue
+        Z=basis(X)
+        images=[a for a in permutations(range(1,8),xdim) if dim(span(a))==xdim]
+        for W in spaces(5):
+            if dim(W)!=wdim:continue
+            U=basis(W)
+            blocks={}
+            for z in Z:
+                for a in range(1,8):
+                    blocks[z,a]=[(R[z][v]<<(5*i))^sum(v<<(5*j) for j in range(5) if Rdual[a][1<<i]>>j&1)
+                            for i in range(5) for v in U]
+            for G in images:
+                rows=[r for pair in zip(Z,G) for r in blocks[pair]]
+                kt=null(rows,25)
+                count[len(kt)]+=1
+                for f in span(kt)-{0}:
+                    L=[(f>>(5*i))&31 for i in range(5)]
+                    if dim(span(L))<5:continue
+                    def F(x):return sum(dot(x,y)<<i for i,y in enumerate(L))
+                    assert all(F(R[z][v])==R[a][F(v)] for z,a in zip(Z,G) for v in U)
+                    assert L==[1,2,4,8,16] and G==Z
+    return sorted(count.items())
+print('dual three switches on a three-plane',intertwiners(Mt,M,3,3))
+print('dual two switches',intertwiners(Mt,M,2,5))
+print('primal three switches on a hyperplane',intertwiners(M,Mt,3,4))
+```
+
+標準出力
+
+```text
+singleton types [((2, 2, 3), 1), ((2, 5, 5), 7), ((3, 3, 5), 140), ((3, 4, 5), 30), ((3, 5, 5), 1)]
+integer possibilities [(0, 0, 0, 0, 2, 5, 3, 3), (0, 0, 0, 2, 0, 5, 2, 5), (0, 0, 2, 0, 0, 3, 2, 2), (0, 2, 0, 0, 0, 5, 3, 4), (1, 0, 0, 2, 0, 5, 4, 5), (2, 0, 0, 0, 0, 4, 3, 5), (2, 0, 0, 0, 0, 5, 3, 5), (2, 0, 0, 1, 0, 5, 5, 5), (3, 0, 0, 0, 0, 5, 6, 5)]
+exceptional plane graphs 1
+dual three switches on a three-plane [(0, 25885), (1, 155)]
+dual two switches [(0, 287), (1, 7)]
+primal three switches on a hyperplane [(0, 5177), (1, 31)]
+```
+
+</details>
+
 <a id="audit4"></a>
 
 ## 38　第6問と第8問のどこが変わるか
@@ -2774,7 +3460,7 @@ restriction bijective on 5 copies
 | B・付録E 問題E.1 の局所保持、全ての同点最適経路の比較 | 実際の終端対応を使うときの (75)–(77),(81)。後続に回数の上限がない場合を含む | 実行中に双方が使える容量を (95) で保証し、同じ版で後から対応を戻す。長さ無制限の原始入力からの全解再生成一般までは含めない |
 | C・一時資源、再生資源、常時退路を守る必要予備 | §14 の安全性、§5.1 の局所最適を捨てる必要、(99) の式、個別の価格表 | **全入力で**予備を何枠にし、何をどの側で保持するかを、手続きとして (95),(99) で保証できる。逆に発注の選択から予想30が戻る |
 
-主たる二設定は **A と C** である。A に二つの記録を新設する必要はなく、C に積を保つ実装を要求していない。
+第4回で狙った二設定は **A と C** である。A での増設は規模の設計であり、既に枚数を指定してある入力での存在判定に、そのまま使える保証はない。A に二つの記録を新設する必要はなく、C に積を保つ実装を要求していない。
 C での下界には、未知の入力に備えた同じ個体への復旧だけを使った。
 復旧不要なら追加枠の恩恵が消え、個体への対応が不要なら二欄の下限まで消える。
 核の非可換性も例38で長期の費用そのものを変える。
@@ -2797,7 +3483,18 @@ G-143 §§30–31 の合流先での一ビットの復号と比べると、今�
 
 ### 38.2　認定条件の照合と査読
 
-[開予想] **第4回の査読入力。** 次は認定前の自己点検である。
+[開予想] **第4回は差し戻し。** [対象原稿](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/commit/1aaf58f50574636029ac3b3faa75e9ce5cea7208) への独立査読。
+判定の対象に、その査読で得た §36.5 の証明案はまだ含まない。
+
+| 独立査読 | 予想30 | 部分結果 | 判定の根拠 |
+| --- | --- | --- | --- |
+| 厳密性・反証 | No major findings | No major findings | 履歴の前向き遷移、位数8の二表とキューの直積、絡作用素と例37の核を別計測。(98) で実予算に延長し、長さの最小性を外した。定理40の出力を全段購入か全段見送りかに明記 |
+| 新規性・波及 | **Major finding** | No major findings | 問題9.18 の固定グラフでの存在と一様な増設を区別。例41でも切替の順序を選ぶと下限が $11/3$ |
+| 工学 | **Major finding** | No major findings | 全件更新、返信、料金と履歴、復旧を検査。例41を別に解き、3枠73.75に対し4枠73.6。例41での採用は予想不要 |
+
+(98) の原稿では有理予算上で最小を取ると読めた。§35.2 に加えた三元群の例で最小は達成されず、値の近似は保たれる。
+発注は混用も含めて比較する。出力を「一部でも買ったか」に替えると、一段だけの購入で一件当たりの差を消せる。
+独立の再計算でもキューの二件の部分群数は $1795,643$、遅延した繰上がりは $9216$ 通りで一致した。
 
 | 条件 | 検査対象 |
 | --- | --- |
@@ -2805,9 +3502,16 @@ G-143 §§30–31 の合流先での一ビットの復号と比べると、今�
 | 2　一般性と鋭さ | 合成、両端の観測、後続、退路、二つの資源を一つずつ変えた結果。§§30.3,32,33,35,36.3 |
 | 3　証明の壁 | (69) の相手による上界、(70) の同時測定、(88) の拡張は長期の等号を反証。(71) の収束と (91) の一般化は未決。命題35、定理36と例38が部分証明 |
 | 4　水位上昇 | 手順ごとの選択の後にも同じ配置で後続を受ける条件から、価格と複製を一つの (82) にした。§33 で二説の予測を棄却 |
-| 5　実質的な波及 | §38.1 の A × C。追加した商だけに依存せず、必要な枠と検索の可用性が料金に残る |
-| 6　設計への影響 | (85),(99) の両方向。双方に履歴、引数、回線購入を許す。例41の価格と決着済みのキューを区別 |
-| 7　査読 | 厳密性、新規性・波及、工学で中心予想と部分結果をそれぞれ判定する |
+| 5　実質的な波及 | **未達**。C では退路に必要な枠が料金に残る。A の固定された一つの入力での存在は §38.1 の増設と別に必要 |
+| 6　設計への影響 | **未達**。(85),(99) の両方向は残るが例41が無条件に決まる |
+| 7　査読 | **未達**。部分結果のみ三担当を通過 |
+
+**次回への引継ぎ。**
+
+- **残す結果。** 同じ部分群から出る二つの値、全履歴を許す (81)、混合される核、非可換な補正、任意長の予約と全入力での発注同値。新しい下限は次に再検査する。
+- **退けた説明。** 一件の全ての容量対、核を各件で許してからの共用、増設問題だけによる波及、初めの見積もりで決まらないことだけによる工学例。
+- **次に判別する一問。** 反復の極限に移る前に、同じ判断に必要な比較のまとまりはどこまで長くなるか。
+  既設の枚数も予約する状態数も指定したままで、合成が守れるか、どの予約で常時復旧できるかを決めたい。
 
 <a id="third"></a>
 
