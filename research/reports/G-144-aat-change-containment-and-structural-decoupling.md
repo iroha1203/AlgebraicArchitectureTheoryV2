@@ -488,7 +488,7 @@ $$
 そちらの係数も全て $t$ の倍数になり、$x$ の寄与は高々 $t^2x$ の倍数。
 §9.4 と同じく親へ戻す際に最初の桁の $x$ が失われる。
 根では必要数が $r+1$ から高々 $r$ に下がる。
-例えば $r=8$ でも、一斉に与えるなら 9 枚、二回に分けるなら 25 枚、
+例えば $r=8$ でも、一回の分岐なら 9 枚、二回に分けるなら 25 枚、
 八回に分けると 256 枚を要する。
 
 <details>
@@ -1540,12 +1540,82 @@ $p$ 欄以外はそもそも不可能。
 全履歴を因果的に持ち上げられることと同値である。
 各 $R_n$ 点は階数 $r$ の直和因子とその中の $q$ 本の列であり、
 前の段の列もその因子に入ることは葉からの制限で従う。
-§9.1 の四枚と八枚は最初の異なるビットを読む前の指定が一致し、
-各行列の小行列式の条件は全て満たす。
+四枚の指定はこの条件を満たす。八枚の指定はそのままでは満たさない。
+$d,c$ が同じでも、最後に読む $b$ の違いが $t^2 e_1$ として第三桁に現れるからである。
+そこで各葉に分岐しない一段を足し、第五桁で元の指定の $t$ 倍を要求する。
+第三桁までの値は一致し、$R_4\to R_5$ の $t$ 倍は単射なので
+行を消す条件は元と同じ。第四桁から第五桁への行の延長は自由である。
+全ての部分族で欄数を保ち、各行列の小行列式の条件も満たす。
+一般に離散付値環では各葉に十分な段数 $l$ を足して $t^l$ 倍すれば
+同じ理由ですべての共通部の値を零にできる。
+
+§9.5 の無界性もこの一致条件を保つ。(9.6) の全列に $y^P$ を掛ければ幹の値は零。
+末端を $T'\ge T$ まで延長し、$B$ で $y^P u\in\mathfrak n^{T'}$ なら
+$u\in\mathfrak n^T$ とする。これは $y^P B$ に対する Artin–Rees と $B$ の整域性から可能である。
+従って不可能な側は元の矛盾に戻り、一枚抜いた側は同じ多項式で任意の桁まで解ける。
 $\mathbf R\pi_*\mathcal O\simeq\mathcal O$ はこの変換について既知だが、
 履歴上の同時持ち上げの十分条件にはならない。
 
-[反証済み no-go] **片側を自由にしたときの最小の差。** 二出力、一欄、一列。
+<details>
+<summary>先に公開されてしまう桁の検査と一段の延長</summary>
+
+[有限計算で支持された予想] $\mathbb F_2[[t]]$ 上で §9.1 の全ての対を各共有段で比べた。第三数が時期より早く相違する対と段の個数。最後は消去行の大域連立を各部分族で解いたときに失敗する部分族のビット表示である。
+
+```python
+from itertools import product, combinations
+
+# F2[[t]]. One independent bit for each coordinate at each vertex.
+def rows(r,delay):
+    p, n = r+1, r+1+delay
+    bits=list(product(range(2),repeat=r))
+    cols={}
+    for w in bits:
+        u=[1 << (r-1+w[0])]
+        for i in range(1,r):
+            u=[1 << (r-1-i)]+[a*w[i] for a in u]
+        cols[w]=[0]*(1+delay)+u
+    early=sum(cols[w][:j]!=cols[v][:j]
+              for w,v in combinations(bits,2)
+              for j in range(1,r+1) if w[:j-1]==v[:j-1])
+    vertices={}
+    blocks=[]
+    for w in bits:
+        path=[vertices.setdefault((k,w[:k]),len(vertices)) for k in range(n)]
+        blocks.append([sum(a << (p*path[k-i]) for i,a in enumerate(cols[w][:k+1]))
+                       for k in range(n)])
+    def ok(mask):
+        piv={}
+        for i,block in enumerate(blocks):
+            if not (mask>>i)&1:
+                continue
+            for z in block:
+                while z:
+                    j=z.bit_length()-1
+                    if j not in piv:
+                        piv[j]=z
+                        break
+                    z^=piv[j]
+        return sum(j<p for j in piv)<p
+    bad=[i for i in range(1<<len(bits)) if not ok(i)]
+    print(len(bits),n,early,bad)
+    assert bad==[(1<<len(bits))-1]
+for r in (2,3):
+    for delay in sorted({0,r-2,r-1}):
+        rows(r,delay)
+```
+
+```text
+4 3 0 [15]
+4 4 0 [15]
+8 4 4 [255]
+8 5 0 [255]
+8 6 0 [255]
+```
+
+</details>
+
+[反証済み no-go] **片側を自由にしたときの最小の差。** 離散付値環、二出力、一欄、一列。
+一葉なら列を共通の $t$ の冪で割って単元座標のある直線に載せられ、一出力なら全体を使える。
 第二桁でどちらかを知る二つの変更 $t e_1,t e_2$ は共通の直線には載らない。
 両側の分解 $M=UV$ を許せば $U=M,V=1$、根では $U=0$ とできる。
 最初の桁に単元が必要かどうかで答えが変わる。二つの因子の情報をいつ誰が
@@ -1557,9 +1627,66 @@ $\mathbf R\pi_*\mathcal O\simeq\mathcal O$ はこの変換について既知だ�
 直和因子の直接列挙、一般の環での破れは冪零方向の積、次元による判定は脇枝を除いた
 解の差から調べた。後二者からそれぞれ §9.7、§9.6 の強化を得た。
 前者の全探索と §9.5 の消去は有限範囲の裏付けに限る。
-既存の単元欄を固定してよければ、各チームから消去行の生成系を受ければよい。
+既存の単元欄を固定し、接合点以後の枝を各チームが独立に選べるなら、
+各チームからその点の消去行の生成系を受ければよい。
+後の点も共有するなら、その点で交わりを取ってから戻す必要がある。
+例えば $\mathbb Z/4$ の $e_1$ と $e_1+2e_2$ は、各々を根へ落とすと同じ条件だが、
+第二段を共有すると消去行 $(a,b)$ に $a=2b=0$ が必要で単元座標が消える。
 しかし引数、分岐、欄の共用を含む実装全体の選択や費用には、これだけでは答えない。
 各期に最適な基底を無償で移し替える判断はしない。
+
+[反証済み no-go] **閉路の情報も落ちる。** $\mathbb F_3$ の三角形で
+$x_{i+1}-x_i=d_i$ とする。どの $d_i$ も非零なら各辺の許容組を列にしたときの消去行は零のみ。
+二辺ずつなら各三解だが、$(1,1,1)$ と $(1,1,2)$ で三辺は三解と零解に分かれる。
+指定された値を出すことと、関係に適合する値をどれか選ぶことを区別する必要がある。
+
+<details>
+<summary>閉路の整合、合流の時点、単元の必要性を外した小例</summary>
+
+[有限計算で支持された予想] 前半は三つの消去行集合、各一辺を外した解数、全体の解数。後半は $\mathbb Z/4$ で、各列の消去行を先に制限した共通部分、共通部分を先に取ってから制限した集合。
+
+```python
+from itertools import product
+
+A=list(range(3))
+def constraints(ds):
+    tables=[[(u,(u+d)%3) for u in A] for d in ds]
+    ann=[[row for row in product(A,repeat=2)
+          if all(sum(x*y for x,y in zip(row,t))%3==0 for t in P)]
+         for P in tables]
+    num=[sum(all((x[i],x[(i+1)%3]) in P
+                 for i,P in enumerate(tables) if i!=j)
+             for x in product(A,repeat=3)) for j in range(4)]
+    print(ds,ann,num)
+constraints((1,1,1))
+constraints((1,1,2))
+
+def lines(columns):
+    return {(a%2,b%2) for a,b in product(range(4),repeat=2)
+            if all((a*x+b*y)%4==0 for x,y in columns)}
+for u,v in [((1,0),(1,2)), ((2,0),(0,2))]:
+    print(u,v,sorted(lines([u])&lines([v])),sorted(lines([u,v])))
+```
+
+```text
+(1, 1, 1) [[(0, 0)], [(0, 0)], [(0, 0)]] [3, 3, 3, 3]
+(1, 1, 2) [[(0, 0)], [(0, 0)], [(0, 0)]] [3, 3, 3, 0]
+(1, 0) (1, 2) [(0, 0), (0, 1)] [(0, 0)]
+(2, 0) (0, 2) [(0, 0)] [(0, 0)]
+```
+
+</details>
+
+[開予想] **近い理論。** (9.1) の射影と共通部分は木上の制約伝播、(9.2) は有限長の Matlis 双対、
+§9.6 の $b(R)$ は有限階数環の理論や
+[n1036 (15.5)](../../docs/note/n1036_nonlinear_minimal_realization_and_law_discovery.md)
+の Dilworth 数と重なる。ここで追加したのは、極小な失敗を一つの道に戻すと、
+脇枝の先までたどらずに道沿いだけで独立な生成元の個数を測れること、
+深さ別の一致例、二次元以上で列一つの条件から任意個の照合を強制する構成である。
+Fefferman–Shvartsman の Lipschitz 選択の有限性原理にも次元について指数的な試験数が現れる。
+ここでは桁を一つも緩められず、選択対象は実線形空間内の凸集合でなく局所環上の直和因子である。
+非 Archimedes 空間上の選択の有限性、加群束の Helly 数に関する既存文献を網羅しておらず、
+一般の選択原理について優先性は主張しない。
 
 <a id="old-evidence"></a>
 ## 第 1〜6 サイクルの結果と検算
