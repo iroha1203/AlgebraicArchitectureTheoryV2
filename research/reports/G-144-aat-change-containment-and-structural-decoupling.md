@@ -2,6 +2,47 @@
 
 [研究目標](../goals/G-144-aat-change-containment-and-structural-decoupling.md) ・ [AAT の第 4・7 問](../../docs/note/n1040_ten_problems_of_aat_and_shigure.md)
 
+<a id="overview"></a>
+## 要旨
+
+[開予想] **独立変更をどれだけ使い回せるか。** 中央で一つの承認を選ぶと、各部門は自分に許された候補から自由に選び直せる。
+登録の費用は、別の承認でも再利用できる局所的な許可範囲の種類数で決まる。
+同じ入力に多数の承認があってよく、部門が複数の仕事をまとめて扱ってもよい。
+このとき、候補を各部門の手元で有限群の操作に変換し、
+合成の不一致を検査するだけで、必要な登録数の下界と扱える入力の割合の上界を出せると予想する。
+
+[開予想] **中心式。** 有限個の巡回語を検査する。各位置に群の元を一つ置き、隣り合う位置の担当は異なる。
+各語 $w$ の積が単位元と異なることを全ての組合せで保証する承認を集める。
+$M_i$ は部門 $i$ の異なる許可範囲の数、$U$ はこれらの承認の和集合、$\mu$ は群の全入力上の一様確率。
+部門の価格を $0\le u_i\le1$ とする。隣り合う二部門の辺に $\min(1,u_i+u_j)$ の価格を付け、
+各語で最も高い二辺を除いた総額を $f_w(u)$ とする。
+$D_w$ は群の非自明な複素既約表現の最小次元。このとき
+$$
+  \boxed{\displaystyle
+       -\log_2\mu(U)+\sum_i u_i\log_2 M_i
+              \ \ge\ \sum_w f_w(u)\log_2 D_w.}
+$$
+左では同じ入力を一度だけ数える。右では一つの点を隣の部門に伝える費用と、
+点を先に固定して入力を失う費用を比べている。
+これは [§6.12 の (6.13)](#exponent) で、偏った分布や乱択を含む (6.10) と同値である。
+**一般の不等式は未証明**であり、以下では証明できた範囲と仮定した帰結を分ける。
+
+[開予想] **読み方。** 次の三つの入口は同じ不等式の異なる面である。
+
+| 問い | 該当箇所と結論 |
+| --- | --- |
+| 群で書かれていない仕様でも、実装を決める前に比較できるか | [§§6.20–6.21](#all-laws)。任意の有限 Law で、局所的な検査から求める量 $J_n$ と実装を探して求める費用 $C_n$ を比較する (6.20) は中心式と同値。常に両者が等しいという説には反例がある |
+| 未知の接続先と閉路の下で、どう分担するか | [§6.8](#exchange)、[§§6.11–6.12](#many-cycles)。交換を二案で保証できる語族と、三角形で一人当たりの共通率が $2/3$ になるという含意。二色での証明、[任意分母を強制する四角形](#large-price)、[小さい表現次元の奇環](#odd) |
+| ラッパーと、実際に変更を減らす中間抽象をどう選ぶか | [§§6.6–6.7](#withdraw)、[§6.14](#local-price)。公開関数の保存、変更の次数と編集欄の最適化。[§6.19](#release) の三チームの出荷では、低料金案の不可能性は予想に依存し、全件を通す構成と三回目の費用逆転は予想に依存しない |
+
+[開予想] 最初の四回の探索は [極大直積](#counter)、[案件の組替え](#splice)、
+[中間空間](#incidence)、[試験の重み](#weighted) の順で、次の予想に何を残したかを記す。
+[第 5 サイクル](#cycles) は弱い形 (6.1) から始めて、扱えない入力の量を入れた
+[(6.10)](#central) へ進む。[独立反証の再現](#tests)、
+[他の問題との照合](#cross)、[先行結果との比較](#comparison) も参照されたい。
+各証拠ラベルは、別のラベルまたは節が始まるまで、直後の表・式・導出・検算を含む。
+予測を固定した節のラベルは固定時のものである。
+
 <a id="first"></a>
 ## 1　何を別々に選び直せるか
 
@@ -2002,6 +2043,7 @@ $\mathcal M_1\cdots\mathcal M_k(PT)\ge1$。各変数に順に二乗ノルムの�
 従って単一の奇環でも $\log(m_i/M_i)$ の正の部分と $\log B_i$ がそれぞれ $o(n\log q)$ なら
 無制限の重複の下で X1 の総和が出る。この条件は全辞書について証明できてはいない。
 
+<a id="withdraw"></a>
 ### 6.6　途中で一部の承認を撤回しても公開関数を保てるか
 
 [開予想] **部分定理（閉部分の任意の族）。** 今度は係数の特殊化や同時初期化を仮定しない。
@@ -2131,6 +2173,7 @@ $m\ge2$ とすれば全候補が同じ接線を持つ。このままでは $t$ �
 一欄・三承認で成功する。$y=0,t^m,2t^m$ の一座標では失敗した。
 候補の対ごとの接触次数を全部集めても、三つを同時に見たときの係数の独立性は分からない。
 
+<a id="exchange"></a>
 ### 6.8　同じ部門が何度現れても、どの位置を組み替えられるか
 
 [開予想] **部分定理。** 語ごとに、群の位数は三以上とする。
@@ -2335,6 +2378,7 @@ $r=(1,1/2,1/2)$ も実現できる（この比較では他二部門の $a_i$ は
 失う場合を判別する。§6.7 の段階的分割では、実装があればその表を取り出せ、任意の表を実装に戻せる。
 この族の任意の中間抽象に対する率下界が破れれば B の同じ率下界も破れ、その逆も成り立つ。
 
+<a id="central"></a>
 ### 6.10　格上げの判別入力（追加検算前）
 
 [開予想] 一部だけを扱えればよい場合、射影直線上で送る点をあらかじめ一つに固定すると、
@@ -4838,3 +4882,458 @@ $M_i\le2^{\ell_i}$。受理した文字列の各組が安全で全入力を覆�
 全ての三つ組を使う四部門と、七部門の Fano 平面で、第二の方法を実行できるかも判別する。
 どちらも各対がいずれかの三角形に含まれる。普通の三色塗分けはどちらでも不可能だが、
 七部門だけは各三角形の偶数個をそろえられると予測する。
+
+### 6.24　三角形をいくつ共有しても使える下界
+
+[開予想] **部分定理。** 全語が長さ三なら、次のそれぞれで (6.10) が成立する。
+一つの部門の承認が語間で相関し、入力が偏り、同じ点が何度でも覆われてよい。
+
+1. 全ての $D_w\le9$。
+2. 全ての $D_w\le18$ で、各部門に二元体上のある共通のベクトル空間の非零ベクトルを割り当てられ、
+   各三角形で三本の和が 0 になる。
+
+特に同じ三部門を使う任意の件数では 2 の割当てがある。
+二元体は検査の抽出にのみ使い、群の標数や実装の係数環に制限は置かない。
+例えば $\mathrm{SL}_2(\mathbb F_{16})$ は射影直線の置換表現により $D\le16$ であり、
+§6.15 の六項を退ける方の不等式は、この定理からも独立に出る。
+
+**最初の一語の評価。** 部門の集合 $S$ の全ての範囲を固定し、§6.11 の台を一語に射影する。
+一部門だけ選んだ語では、その部門の集合を $P$ とすると、残りの二入力の積は
+$P$ の逆元を避ける。従って密度は $\alpha(1-\alpha)\le1/4$ 以下
+（$\alpha=|P|/|G|$）。二部門以上選んだ語では三つの範囲の直積になり、その密度を
+$\gamma=\prod_i\alpha_i$ とする。$T=1-|G|\mathbf1_{\prod g=1}$ の各位置での平均は 0 である。
+従って指示関数との内積では、三つの指示関数それぞれから平均を引ける。
+§6.4 と同じ行列係数の縮約を一語一回の内積に使うと
+$$
+       \gamma\le D^{-1/2}\prod_i\sqrt{\alpha_i(1-\alpha_i)}.
+$$
+すなわち各表現での係数が $d_\rho^{-1/2}$、三行列の積の跡が
+各 Hilbert–Schmidt ノルムの積以下で、表現の和も二乗和で抑えられる。
+二乗して $\gamma>0$ で割り、算術平均と幾何平均を二回比較すると
+$$
+       D\gamma\le\prod_i(1-\alpha_i)\le (1-\gamma^{1/3})^3,\qquad
+       \gamma\le(1+D^{1/3})^{-3}.                                           \tag{6.23}
+$$
+$\gamma=0$ でも同じである。
+
+**全部門で同時に使う。** 一つの $S$ を固定したまま、各語への射影の密度の積で
+全体の台の密度を上から抑える。§6.4 と同じ相対エントロピーの評価により
+$$
+ H(A_S)+D_{\rm KL}(\nu\Vert\mu)\ge\sum_w c(D_w,|w\cap S|),\qquad
+ c(D,j)=
+ \begin{cases}
+    0&j=0,\\
+    2&j=1,\\
+    3\log(1+D^{1/3})&j=2,3 .
+ \end{cases}
+$$
+ここで $|w\cap S|$ は当該語で選んだ部門数である。
+価格については各 $u_i=0,1/2,1$ を試せばよい。
+実際、右辺の目標 $f_w$ は $1,u_i+u_j,u_j+u_k,u_k+u_i$ の最小値。
+線形に分ける等式は、端点の指定のほか $u_i=u_j$ と $u_i+u_j=1$ だけである。
+頂点では、等式の連結成分に端点の指定があれば各値が 0 か 1、
+なければある $t$ または $1-t$ が伝わる。$t=1/2$ が強制されなければ動かせてしまう。
+従って任意の連結の仕方で半整数までで十分になる。
+
+価格 1 の部門は全て、0 の部門は一つも取らない。
+価格 $1/2$ の部門では 1 の場合は独立な公平なビットを使う。
+2 の場合はベクトルの張る有限空間で一様な線形汎関数を取り、値が 1 の部門だけを選ぶ。
+同じ三角形の任意の二本は一次独立で、三本での値は偶数個の 1 を持つ四通りで等確率。
+従っていずれでも $\mathbb E H(A_S)\le\sum u_i H(A_i)$。
+各語で $\mathbb E c(D_w,|w\cap S|)\ge f_w(u)\log D_w$ となることは、
+三価格の 27 通りで確認できる。例えば三つとも $1/2$ のとき、
+$K=(1+D^{1/3})^3$ とすれば、必要なのは順に
+$4^{3/8}K^{1/2}\ge D$、$K^{3/4}\ge D$ である。
+下記で各三価格を全て確認する。これで定理が従う。
+
+[反証済み no-go] この抽出と (6.23) をそのまま用いた一語ごとの比較は、
+それぞれ 10、19 で届かない。これは証明の一手の限界で、群や承認を構成した反例ではない。
+四部門の全三つ組で 2 の割当てがあれば、二式を引いて任意の二部門のベクトルが等しくなり、
+どれも零となる。七部門の Fano 平面では各点を $\mathbb F_2^3$ の非零ベクトルで表せばよい。
+後者は三色で塗れないが 2 が適用できる。
+
+<details>
+<summary>二通りの抽出の届く範囲、七部門と四部門、衝突確率の反例</summary>
+
+[開予想] 立方根を $10^{-8}$ 幅で挟み、下側で成立を、上側で不足を比較する。
+両側とも指数の分母を払った有理数の比較だけで判定する。
+
+```python
+from itertools import combinations, product
+from fractions import Fraction as Q
+from collections import Counter
+def root(d):
+    a,b=0,10**9
+    while b-a>1:
+        m=(a+b)//2
+        if m**3<=d*10**24:a=m
+        else:b=m
+    return Q(a,10**8),Q(b,10**8)
+def compare(d,even):
+    samples=[b for b in product(range(2),repeat=3) if not even or sum(b)%2==0]
+    lower,upper=[(1+x)**3 for x in root(d)]
+    misses=[]
+    for u in product(range(3),repeat=3):
+        t=min(2,sum(u)-max(u))
+        hit=Counter(sum(int(c==2 or (c==1 and b)) for c,b in zip(u,B))
+                    for B in samples)
+        goal=d**(t*len(samples))
+        def test(K):return (4**hit[1]*K**(hit[2]+hit[3]))**2
+        if test(lower)<goal:
+            assert test(upper)<goal
+            misses.append(u)
+    return misses
+for even,D in [(False,9),(True,18)]:
+    assert all(not compare(d,even) for d in range(1,D+1))
+    print('even',even,'through',D,'first missed prices * 2',compare(D+1,even))
+def assignments(n,W):
+    good=[b for b in product(range(2),repeat=n)
+          if all(sum(b[i] for i in T)%2==0 for T in W)]
+    marginals=[Counter(tuple(b[i] for i in T) for b in good) for T in W]
+    print('departments / triples / assignments / first distribution',
+          n,len(W),len(good),sorted(marginals[0].items()))
+    if n==7: assert all(len(m)==4 and set(m.values())=={2} for m in marginals)
+    else: assert len(good)==1
+assignments(4,list(combinations(range(4),3)))
+assignments(7,[(a-1,b-1,c-1) for a,b,c in combinations(range(1,8),3) if a^b^c==0])
+
+N=256*(256**2-1)
+mass=Q(128*129,257**3)
+p=Q(1,32)
+rest=1-Q(1,N)-mass
+b2=p*p/mass+(1-p)**2/rest
+assert b2<2<255*p<p/mass
+print('collision / target / peak',b2,255*p,p/mass)
+```
+
+```text
+even False through 9 first missed prices * 2 [(1, 1, 1)]
+even True through 18 first missed prices * 2 [(1, 1, 1)]
+departments / triples / assignments / first distribution 4 4 1 [((0, 0, 0), 1)]
+departments / triples / assignments / first distribution 7 7 8 [((0, 0, 0), 2), ((0, 1, 1), 2), ((1, 0, 1), 2), ((1, 1, 0), 2)]
+collision / target / peak 36374661669625854463/18717871512013897728 255/32 16974593/528384
+```
+
+</details>
+
+[開予想] **異なる長さを混ぜる。** §6.20 の独立反証が出した一般の補正を、
+一語への射影を使って導く。選んだ部門集合を $S$ とし、残りを一部門にまとめた後、
+その連続区間を積に縮める。残る辺数を $t$、異なる部門数を $h$ とする。
+全ての部門が選ばれなかった語、すなわち $S$ と所有部門の共通部分が空の語は飛ばす。
+他では $t=b_w(S)\ge2$。積に縮める写像は一様分布を一様分布に写すので、
+元の台の密度は像の密度以下。像は安全な直積に入る。
+各部門で全出現位置をまとめて平均を引き、(6.23) の三つの関数を $h$ 個に替える。
+表現の係数は $d_\rho^{1-t/2}$ となり、縮約は §6.4 の通り。従って
+$$
+       D^{t-2}\gamma\le(1-\gamma^{1/h})^h,\qquad
+       -\log\gamma\ge h\log(1+D^{(t-2)/h}).                                 \tag{6.24}
+$$
+一語に射影した台の密度を全部掛ければ、§6.24 の三角形と同じ使い方ができる。
+
+[開予想] $(ABC,3),(ABAC,5),(ABCBAC,3)$ の三語で、数字を $D$ とする。
+この組を任意回反復しても (6.10) は成立する。
+部門数が三なら同一語内のどの二辺も少なくとも一部門を共有し、
+辺の順序が変わる等式は $u_i=u_j$ だけなので再び 27 通りに帰着する。
+下記では半分の価格の部門を二組に分け、一方の組と他方の組を半々に使って
+(6.24) の平均が目標に届く組合せを全 27 通りで示す。
+一方、$ABCBAC$ だけの全て半分の価格では、同じ二組の使い方による下界に約 0.72 ビット不足する。
+用いたのは根の下側の近似で、各下側の誤差は $2^{-64}$ 未満。
+$\log_2(1+x)$ の導関数は非負の $x$ で 2 未満だから、示した不足は丸めでは消えない。
+
+[反証済み no-go] 第四の独立反証は §6.21 の二つの強化を別の群・別の確率でも退けた。
+二部門の $R=\{(0,a),(0,c),(1,b)\}$ で順に確率 $1/4,1/4,1/2$、価格 $1/4,1/2$ とする。
+第一の列を $m$ 種類扱えば両部門とも少なくとも $m$ 種類が要り質量は $m/2^n$ 以下、
+第二部門で各列の全相手を許せば両方達成。従って $C_n=3n/4$。
+各語の辺価格は $3/4$ なので、検査の値は $\min((3/8)\log V,n-(5/8)\log V)$ 以下。
+従って $J_n\le3n/8$。
+
+三角形で $A_{100}$ を使い、価格を $1/3,2/3,1$ とすると $f=1$。
+$H=\{1,\ldots,50\}$、三部門の条件を $a(1)=1,\ b^{-1}(1)\in H,\ c(1)\notin H$ とすれば
+$abc$ は 1 を動かす。直積の質量は $1/400$。そこへ確率 $1/20$ を置くと、
+§6.21 と同じ衝突確率の失敗が出る。実際、単純性から非自明な既約表現は忠実で、
+互いに素な 50 個の互換の偶数個の積のなす階数 49 の基本可換二群に制限すれば
+少なくとも 49 個の一次指標が要る。従って $D\ge49$、一方で $D\le99$ である。
+
+<details>
+<summary>部門の選び方の比較、足りなかった一語の部分表探索、別入力での過大評価</summary>
+
+[有限計算で支持された予想] (6.24) の異なる三語とその一語だけの比較に続き、
+$D=3$ に $A_5$ を使って後者の一語で三つの 16 行の表を作る。
+一つの点を動かす条件で、途中の点や最初と最後の所属の取り方を変える。
+各 65,535 通りの空でない部分表で和集合を包除法で数え、
+同じ登録数の最大体積について 27 価格を検査する。比較は整数で行い、最後の二例では
+対数の表示と $m$ が最大のときの費用の数値確認に浮動小数も使う。
+
+```python
+from fractions import Fraction as Q
+from itertools import product
+from functools import lru_cache
+from math import log2
+
+ALL = frozenset('ABC')
+PRICES = tuple(dict(zip('ABC', t)) for t in product(range(3),repeat=3)) # doubled prices
+WORDS = (('ABC',3),('ABAC',5),('ABCBAC',3))
+
+def edges(w):
+    return tuple(zip(w,w[1:]+w[:1]))
+
+def target_squared(words,p):
+    # 2^(twice targeted score)
+    result=1
+    for w,d in words:
+        prices=sorted(min(2,p[a]+p[b]) for a,b in edges(w))
+        result*= d**sum(prices[:-2])
+    return result
+
+@lru_cache(None)
+def lower_root(x,r):
+    # Rigorous floor of 2^64*x^(1/r)
+    scale=2**64
+    N=x*scale**r
+    lo,hi=0,N+1
+    while hi-lo>1:
+        m=(hi+lo)//2
+        if m**r<=N:
+            lo=m
+        else:
+            hi=m
+    return Q(lo,scale)
+
+@lru_cache(None)
+def penalty(word,d,paid,strong):
+    # Lower bound to reciprocal volume with all unpaid owners merged;
+    # t is the #edges surviving cyclic contraction and h #owners after merging.
+    t=sum(1 for a,b in edges(word) if a in paid or b in paid)
+    if not t:
+        return 1
+    assert t>=2
+    h=len(set(word)&paid)+int(bool(set(word)-paid))
+    if not strong:
+        return d**(t-2)
+    return (1+lower_root(d**(t-2),h))**h
+
+def reciprocal(words,paid,strong):
+    r=1
+    for w,d in words:
+        r*=penalty(w,d,paid,strong)
+    return r
+
+def certificate(words,p,strong):
+    ones=frozenset(i for i in ALL if p[i]==2)
+    half=frozenset(i for i in ALL if p[i]==1)
+    labels=sorted(half)
+    candidates=[]
+    target=target_squared(words,p)
+    for bits in product(range(2),repeat=len(labels)):
+        S=frozenset(i for i,b in zip(labels,bits) if b)
+        H=ones|S
+        K=ones|(half-S)
+        r=Q(reciprocal(words,H,strong)*reciprocal(words,K,strong),target)
+        candidates.append((r,''.join(sorted(H)) or '-', ''.join(sorted(K)) or '-'))
+    return max(candidates)
+
+def check(words):
+    print('Family',words)
+    for strong in [False,True]:
+        results=[(certificate(words,p,strong),tuple(p.values())) for p in PRICES]
+        failures=[(c,t) for c,t in results if c[0]<1]
+        nontrivial=[(c,t) for c,t in results if target_squared(words,dict(zip('ABC',t)))>1]
+        (r,H,K),t=min(nontrivial)
+        print('strengthened' if strong else 'unstrengthened', 'certified',27-len(failures),'of 27',
+              'worst positive-target gap',round(log2(r)/2,8),'bits',
+              'at doubled prices',t,'via',H,K)
+        if strong:
+            print('uncertified',[(t,round(log2(c[0])/2,6)) for c,t in failures])
+    return not failures
+
+if __name__=='__main__':
+    assert check(WORDS)
+    check((('ABCBAC',3),))
+
+"""Exhaust nonempty subfamilies of three fixed 16-row designs over A5.
+
+Word ABCBAC, each owner's world A5 x A5; identity maps; D=3.  Check
+|U|^2 D^(2 f) <= V^2 prod_i M_i^(2 u_i).  No sampling or floating-point
+decisions.  This ambient test suffices for arbitrary rho with these images.
+"""
+from itertools import combinations, permutations, product
+from math import log2, prod
+
+
+G=tuple(p for p in permutations(range(5)) if sum(x>y for x,y in combinations(p,2))%2==0)
+W='ABCBAC'
+V=len(G)**len(W)
+assert len(G)==60
+def bits(predicate):
+    return sum(1<<i for i,g in enumerate(G) if predicate(g))
+def row(c,H,y2,y3,y4,y5):
+    # Every ordered product moves c.  Products act right to left.
+    return (bits(lambda g:g.index(c) in H),bits(lambda g:g[y2] not in H),
+            bits(lambda g:g[y3]==y2),bits(lambda g:g[y4]==y3),
+            bits(lambda g:g[y5]==y4),bits(lambda g:g[c]==y5))
+
+def check(name,rows):
+    m=len(rows)
+    assert m==16 and len(set(rows))==16
+    # Each owner sees a product of two nonempty factors. Equal local sets
+    # are exactly equal pairs of bitmasks.
+    labels=[]
+    for owner in 'ABC':
+        loc=[tuple(r[j] for j,a in enumerate(W) if a==owner) for r in rows]
+        assert all(all(t) for t in loc)
+        labels.append([1<<loc.index(t) for t in loc])
+    signatures=list(zip(*labels))
+    masks=[((1<<60)-1,)*6]
+    proj=[(0,0,0)]
+    counts=[0]
+    for f in range(1,1<<m):
+        b=f&-f
+        j=b.bit_length()-1
+        t=f^b
+        masks.append(tuple(a&c for a,c in zip(masks[t],rows[j])))
+        proj.append(tuple(a|c for a,c in zip(proj[t],signatures[j])))
+        counts.append((-1)**(f.bit_count()+1)*prod(a.bit_count() for a in masks[-1]))
+    # Subset zeta transform of signed intersection sizes gives union counts.
+    for j in range(m):
+        b=1<<j
+        for f in range(1,1<<m):
+            if f&b:
+                counts[f]+=counts[f^b]
+    assert max(counts)<=V and counts[-1]==max(counts)
+    # Retain maximal mass for each cardinality triple (dominates at all prices).
+    maxima={}
+    for f in range(1,1<<m):
+        sig=tuple(t.bit_count() for t in proj[f])
+        maxima[sig]=max(maxima.get(sig,0),counts[f])
+    worst=(1,10**200,None)
+    for p in PRICES:
+        target=target_squared(((W,3),),p)
+        for sig,volume in maxima.items():
+            lhs=target*volume**2
+            rhs=V**2*prod(mi**ui for mi,ui in zip(sig,p.values()))
+            assert lhs<=rhs
+            if tuple(p.values())==(1,1,1) and lhs*worst[1]>rhs*worst[0]:
+                worst=(lhs,rhs,sig)
+    print(name, 'subfamilies',2**m-1, 'price vertices',len(PRICES),
+          'distinct counts',len(maxima),'overlapping pairs',
+          sum(prod(a.bit_count() for a in masks[f])>0 for f in range(1<<m) if f.bit_count()==2),
+          'least half-price slack in bits',round(log2(worst[1]/worst[0])/2,8))
+if __name__=='__main__':
+    check('independent path states',[row(0,(0,1),*y) for y in product(range(2),repeat=4)])
+    check('varying anchor and cut',[row(c,H,a,b,a,b) for c,H,a,b in
+          product(range(2),((0,1),(1,2)),range(2),range(2))])
+    check('overlapping endpoint cuts',[row(0,H,0,0,0,0) for H in
+          list(combinations(range(5),2))+list(combinations(range(5),3))[:6]])
+
+"""Exact finite checks for the two proposed strengthenings.  Run with Python 3."""
+from fractions import Fraction as Q
+from math import factorial, log2
+
+
+def diagonal():
+    # X={0,1}, Y={a,b,c}, R={(0,a),(0,c),(1,b)}, masses (1/4,1/4,1/2).
+    # All safe rows fix x, and rows with distinct x have disjoint y sets.
+    # For m distinct x, both counts >=m and mass <=m/2^n with joint equality.
+    # Prices 1/4,1/2 cost n-log2(m)/4. Max atom 2^-n gives b>=V/2^n.
+    # Thus J is bounded by min(3/8 log V,n-5/8 log V).
+    for n in range(1, 16):
+        count = 2**n
+        min_cost, argmin = min((n - log2(m)/4,m) for m in range(1,count+1))
+        assert (min_cost,argmin) == (3*n/4,count)
+        assert 3*n/8 < min_cost
+    print("Diagonal (2,3 types) C_n/n=3/4, J_n/n <= 3/8; finite check n=1..15")
+
+
+def collision():
+    # G=A_100. Let H={1,...,50}. Form B=F x L x T where
+    # F fixes 1, L maps a point of H to 1, T maps 1 outside H.
+    # Then a*b*c cannot fix 1. R=all nonidentity products.
+    q=100
+    N=factorial(q)//2
+    V=N**3
+    F=N//q
+    L=T=N//2
+    B=F*L*T
+    R=V-N**2
+    p=Q(1,20)
+    rho_b = p/B
+    rho_other = (1-p)/(R-B)
+    assert 0 < B < R and B*rho_b+(R-B)*rho_other == 1
+    assert Q(B,V)==Q(1,400)
+    b_coll=V*(B*rho_b**2+(R-B)*rho_other**2)
+    b_max=V*max(rho_b,rho_other)
+    # A_100 simple, each nontrivial irrep faithful on its subgroup of even
+    # products of 50 disjoint transpositions, an elementary 2-group of rank 49.
+    D_lower=q//2-1
+    D_upper=q-1
+    assert b_coll<2 and b_max==20
+    assert D_lower/b_coll > 1/p
+    assert D_upper/b_max < 1/p
+    print(f"A_{q} triangle, u=(1/3,2/3,1), b_collision={float(b_coll):.10f}, b_max={b_max}")
+    print(f"C_1 <= {log2(1/p):.8f}; collision J_1 >= {log2(D_lower/b_coll):.8f}")
+    print(f"Gap >= {log2(p*D_lower/b_coll):.8f} bits. Original witness score <= {log2(D_upper/b_max):.8f}.")
+
+
+if __name__ == "__main__":
+    diagonal()
+    collision()
+```
+
+```text
+Family (('ABC', 3), ('ABAC', 5), ('ABCBAC', 3))
+unstrengthened certified 26 of 27 worst positive-target gap -2.37744375 bits at doubled prices (1, 1, 1) via BC A
+strengthened certified 27 of 27 worst positive-target gap 1.52698994 bits at doubled prices (1, 1, 1) via BC A
+uncertified []
+Family (('ABCBAC', 3),)
+unstrengthened certified 26 of 27 worst positive-target gap -1.5849625 bits at doubled prices (1, 1, 1) via C AB
+strengthened certified 26 of 27 worst positive-target gap -0.71996717 bits at doubled prices (1, 1, 1) via C AB
+uncertified [((1, 1, 1), -0.719967)]
+independent path states subfamilies 65535 price vertices 27 distinct counts 97 overlapping pairs 0 least half-price slack in bits 5.00675607
+varying anchor and cut subfamilies 65535 price vertices 27 distinct counts 128 overlapping pairs 24 least half-price slack in bits 5.00675607
+overlapping endpoint cuts subfamilies 65535 price vertices 27 distinct counts 16 overlapping pairs 96 least half-price slack in bits 5.00675607
+Diagonal (2,3 types) C_n/n=3/4, J_n/n <= 3/8; finite check n=1..15
+A_100 triangle, u=(1/3,2/3,1), b_collision=1.9047619048, b_max=20
+C_1 <= 4.32192809; collision J_1 >= 4.68509917
+Gap >= 0.36317108 bits. Original witness score <= 2.30742853.
+```
+
+</details>
+
+<a id="comparison"></a>
+### 6.25　何が既知の道具で、どこを新しく問うか
+
+[開予想] 本命は一つの不等式である。任意の有限 Law から作る合成試験の値 $J_n$ は、
+その Law で独立に変更を承認するための費用 $C_n$ を、件数を別々に選んでも一件当たりで超えない。
+検査では一つの承認を誰が使うかを入力にしない。実装ではどの群を使って表を調べるかを入力にしない。
+(6.20) としてこれを問い、(6.10) という有限の一つの形に戻して反証する。
+ある群族の率が線形計画に従うというだけの主張よりも、
+一件の分布、許可組の一部の承認、複数の違う閉路の同時利用に関する分まで強い。
+
+[開予想] **直接の比較対象。** 以下は原典のどの主張と区別したかの記録である。
+
+| 比較したもの | 共通して使った道具 | それだけで残る問い |
+| --- | --- | --- |
+| [n1032 A1・A2、B1](../../docs/note/n1032_exchange_invariants_and_the_geometry_of_repair.md) | 冪等保存演算、許容木、位置付きの指定 | 組替えが強制する元の表の全行 (3.2)、再登場を含む全ての保存演算の形 §6.8。射影性が分かった後の二案打切りは A2 でも出る |
+| [n1033 X1–X10](../../docs/note/n1033_composition_information_and_the_dynamics_of_repair.md#aat33-x) | 指示関数の射影、型の方法、点の伝達、線形計画 | X1 の全件の奇環のほか、同じ部門で相関している複数の語での偏りの負担と達成可能な割合。単一の偶環の全件を新たな達成とは数えない |
+| [n1034 L1、L7–L9](../../docs/note/n1034_universal_limits_of_observation_and_change.md#n34-I) | 許可後の情報を分けること、行列係数の評価 | 中央の許可番号と各部門の旧値の組を数えるときには L8 の点の到達による最適性が破れる。ここでは再利用する部門別の許可範囲を数え、中央の番号を別料金とする |
+| Gowers の *Quasirandom groups*、分数被覆、グラフエントロピー、零誤り通信 | 一つの直積の体積、敵対的分布と被覆、局所的な識別 | 部門が自分の入力から一意に符号を決める必要がない。承認を全入力で選び、後で局所変更する。特に同じ一つの直積の上限を足すと行数を数え、各部門の種類数の積の平方根は出ない |
+| 形式概念分析の閉包、イデアルの剰余の貼り合わせ、Čech 複体、冪級数の合成逆元と斉次補間 | (3.1)、(4.2)、(6.6)、(6.16) の証明の部品 | 任意の撤回と差し戻しの下での存在の必要性、どの中間空間からも消えない候補を回収する下界、高次の書き込みを許す場合の編集上限と価格への変換 |
+| [n1027 §3.5](../../docs/note/n1027_shigure_v2_mathematical_foundations.md) の中間抽象、[第 11 章](../../docs/aat/algebraic_geometric_theory/part_4/chapter_11_ariadne_relative_repairs.md) の横断数 | 構造層の保存、固定した有料欄での一次の費用 | 局所変更を保つまま**手順自体を選び直す**ときの最小登録量。§6.19 の同じ接空間の像で費用だけが下がる変更は $\Delta E$ だけで選べない |
+
+[開予想] **調査の範囲。** リポジトリの目標・研究報告・上記の一次の記述と、
+[n1034 §12.8](../../docs/note/n1034_universal_limits_of_observation_and_change.md) の先行研究との対応を照合した。
+外部の論文データベースで新着論文を含め網羅的な調査はできていない。
+特に多者非決定性通信の長方形被覆、重なりのある集合の極大作用素、
+分配的なイデアル族のコホモロジーには別の記述がある可能性がある。
+各道具の発明や外部文献での初出を主張するものではない。
+比較の核心は (6.13) の任意の和集合での部門ごとの指数にあり、
+§6.5 の二つの失敗は、それぞれ既存の切り分けの組合せと、承認の係数の最適化では埋まらない点を特定している。
+
+[開予想] **射程。** A では未知の接続先への交換で、任意の語数と案数で使える構造条件を得た。
+一般の A13 の計算可能性、非可換空間の全ての因果的な波及速度は残る。
+B では (6.10) が真なら X1 の奇環の総和と (6.12) が決まる。
+C では (6.6) の撤回、(6.16) の高次応答、(6.18) を任意の中間空間で測る同値性が、
+同じ情報下界をどの実装にも課す根拠である。
+任意の整数イデアルで最適な導来ブローアップの中心を求めたわけではない。
+この二つの問題の接点は、**各部門が同じ運用点で独立に替えられる候補の範囲を保持しながら、
+その範囲を別の実現でも何度使えるか**である。
