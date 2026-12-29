@@ -11630,6 +11630,958 @@ simultaneous support, proper subsets 11 2047
 
 </details>
 
+### 13.9　複数の測定から元の環上の補正規則へ
+
+[開予想] **第 11 回で得た命題。** $D=\max(1,\sum_i m_i)$ とする。
+各 $\mathfrak p$ ごとに、$k$ の像を含む $F$ の付値環の階数が高々 $h<\infty$ なら、
+**(13.8) は $D^{\max(0,h-1)}$ 個以下の族で調べれば十分**である。
+$h$ は素イデアルごとに選べる。これが全ての $\mathfrak p$ で成立すれば (13.1) は有界である。
+従って $k$ が有限次元の Noether 環、特に整数環、体、有限環およびそれらの上の有限生成代数なら
+(13.8) の予想をこの個数付きで得る。ここで次元は Krull 次元をいう。
+付値環の階数はその素イデアルの鎖の長さの上限で、値群の有理階数とは区別する。
+
+[開予想] 実際、$k'$ を $F$ での $k$ の像、$q=\operatorname{trdeg}_{\operatorname{Frac}k'} F$ とすれば
+$h=\dim k'+q$ でよい。付値環の任意の有限の素イデアル鎖を区別する元を有限個取り、
+$k'$ にこれらと $F$ の体生成元またはその逆元のうち付値環に入る方を添加する。
+この部分環への縮約で鎖の長さは保たれる。
+添加した元の数を $b$ とすれば、$k'$ 上の $b$ 変数の多項式環からこの部分環への全射の核は、
+$\operatorname{Frac} k'$ 上で高さ $b-q$、従って元でも高さは少なくとも $b-q$。
+Noether 環上の多項式環の次元定理により主張が従う。
+(13.9) の $d=1$ で $w$ を除けば $k[t,x]$、$h=2$、$D=r$ となり上限は正確である。
+
+[開予想] 証明を三つに分ける。
+
+1. 同じ型の組について、**一つの有限集合で全付値に対応できる**ところまで持ち上げる。
+   一段上で互いに異なる測定を扱うときの同時性に $D$ が掛かる。
+2. その有限集合が付値ごとに別の応答係数を使うことを許したまま、
+   $k$ 上の有限生成加群で閉じる応答に変える。ここで射影的なモデルの上の切断を使う。
+3. 各既約成分の一般点だけで分かった結果を、特殊な位置とその厚みを含めて元の環に戻す。
+
+[開予想] これは無限個の付値や素イデアルを有限個に選出する算法までは与えない。
+同時に対応しなければならない付値の**個数**を制限する。
+また、(13.6), (13.11) のような発散の速度もこの命題だけからは出ない。
+
+### 13.10　一段目で合わせる格子の Helly 数
+
+[開予想] $U$ を体 $F$ の階数 1 の付値環とする。$F^D$ 内の有限生成で階数 $D$ の
+$U$ 格子の集合を幾つか考える。それぞれが有限和と $F^\times$ 倍で閉じているとする。
+**有限個のそのような集合のうち、どの $D$ 個以下にも共通な格子があれば、全部に共通な格子がある。**
+型別の格子の直和に限っても成立する。全型の次元が零なら以下は不要である。
+
+[開予想] 極小の失敗族を取り、個数 $a$ が $D$ を超えるとする。
+第 $i$ 集合以外の全てに属する格子 $M_i$ を一つずつ選ぶ。
+目標は係数 $c_i\in F^\times$ を選び、
+$$
+                M=\sum_i c_i M_i=\sum_{i\ne j} c_i M_i
+                  \quad(\text{全ての }j)                                      \tag{13.12}
+$$
+とすることである。すると $M$ は全てに属し矛盾する。
+各格子から一つの基底を取り、その列に出所 $i$ を記す。
+有限生成で捩れのない付値環上の加群は自由である。ここでは絶対値最大の成分を選び、
+そこを他の列から消していく方法でも分かる。
+
+[開予想] 階数 1 なので値群 $\Gamma$ を実数に入れ、絶対値を $\exp(-v)$ とする。
+単体 $\{u_i\ge0,\sum u_i=1\}$ 上で、全列から取る $D$ 本の組 $B$ に対する
+$$
+                     |\det B|\prod_{b\in B}u_{i(b)}
+$$
+の最大値を考える。最大値は常に正である。全ての最大化する組に色 $j$ が現れる点の集合は開である。
+これらの開集合が単体を被覆すれば、各面もその面の色のみで被覆される。
+KKM 補題の開被覆版により全ての開集合の共通点があり、そこで $D$ 本に $a>D$ 色が必要となって矛盾する。
+ここでは閉被覆版からも従う。各開集合への所属を「その補集合からの距離が正」で表し、
+距離が一定値以上の閉集合に縮める。単体がコンパクトなので全体を覆うように正の一定値を取れる。
+
+[開予想] よって各色 $j$ を避ける最大の組 $B_j$ が同一点で取れる。
+零の $u_i$ は十分小さい正数にしてもこの性質を失わない。
+実数の重みを $F^\times$ の重みで置き換えるのに稠密性は不要である。
+各列 $b$ を基底 $B_j$ の列 $b'$ で展開した係数を $\eta_{b',b}$ とすれば、
+列を一本取り替えた行列式との比較から、$s_i=-\log u_i$ は
+$$
+       s_{i(b')}-s_{i(b)}\le v(\eta_{b',b})\qquad(\eta_{b',b}\ne0)
+$$
+を全ての $j$ で満たす。差の制約なので、零から各頂点へ長さ 0 の辺を足し、
+右辺を辺長とした最短距離を取れば $\Gamma$ 内の解がある。
+負閉路がないことは実数解から従う。これを $v(c_i)$ として実現すれば、
+各 $B_j$ の列を対応する $c_i$ 倍したものが他の全列を $U$ 上で生成する。
+従って (13.12) が得られる。
+
+### 13.11　全ての付値で同じ生成集合を使う
+
+[開予想] 以下では $F$ とその部分環 $k'$、(13.7) の行列だけを使う。
+$F$ の $k'$ を含む付値環全体を $X$ とする。
+$X$ には、有限個の元の所属・非所属を指定する開かつ閉の集合で位相を入れる。
+$X$ はコンパクトである。$\{0,1\}^F$ の中で、部分環、$k'$ を含むこと、
+非零元かその逆元が入ることは閉条件である。
+各型で $F$ 上全体を張る有限集合の組 $T=(T_i)$ を使う。標準基底を含む条件は一時外せる。
+全ての標準基底を各 $T_i$ から展開するのに使った非零係数と 1 を全型共通で掛けて和を取り、
+標準基底も加えればよい。各付値での (13.8) は和と全型共通の非零スカラー倍で保たれるからである。
+
+[開予想] 固定した $T$ が (13.8) に成功する点は開かつ閉である。
+$G_e$ の像で割ったベクトル空間で、右辺を生成する有限列は全体を張る。
+その中の基底のどれかを選び、他の生成列と左辺の列の全座標が付値環に入るかを調べればよい。
+絶対値に代えて行列式の付値が最小の基底を選べば、この検査は正確である。
+零次元も含め、有限個の条件で済む。
+
+[開予想] **帰納の主張。** $X$ の階数が全て $h$ 以下のとき、
+$N(h)=D^{\max(0,h-1)}$ 個ずつ成功すれば、一つの $T$ が $X$ 全体で成功する。
+$h=0$ は自明。$h\ge1$ で、まず階数 1 の付値環 $U\in X$ を一つ固定し、
+その全ての細分 $X_U=\{V\in X: V\subseteq U\}$ に共通な $T$ を作る。
+$h=1$ なら $X_U=\{U\}$ なので仮定そのものである。
+
+[開予想] $h\ge2$ の場合、$X^{N(h)}$ を、各成分で同じ $T$ が使える点の組で覆い、
+コンパクト性から**有限個の $T$ の候補**を残す。
+$X_U$ の $N(h-1)$ 個以下の各非空な組 $J$ に対して、
+この候補のうち $J$ で同時に成功するものから $U$ 格子 $\bigoplus_i U T_i$ を取り、
+その非零スカラー倍の有限非空和を全て許した集合を $C_J$ とする。
+$J$ は無限にあり得るが $C_J$ は有限種類しかない。
+$D$ 個以下の $J$ を合わせても $N(h)$ 個以下なので、対応する $C_J$ には共通元がある。
+§13.10 より全てに共通な $M=\bigoplus_i M_i$ を取れる。
+$M$ は $U$ で成功し、各 $J$ では **$U$ まで広げると $M$ になるように**同時に成功する。
+実際、和を作った通りに各候補の列をスカラー倍して合わせればよい。
+
+[開予想] **剰余体への帰着。** $\mathfrak m$ を $U$ の極大イデアル、$K=U/\mathfrak m$ とする。
+$V\subseteq U$ のとき $\mathfrak m\subset V$ であり、$V$ は $K$ の付値環 $\bar V$ の逆像である。
+こうして $X_U$ は $k'$ の像を含む $K$ の付値環全体に対応し、後者の階数は $h-1$ 以下である。
+$M_i$ の基底で剰余を取る。$V$ 格子 $L_i$ の $U$ への拡大が $M_i$ なら、
+$\mathfrak m M_i\subseteq L_i\subseteq M_i$ であり、$L_i$ は剰余の格子の逆像である。
+同時に使う有限集合もそのまま還元でき、逆に剰余で全体を張る有限集合を任意に持ち上げれば
+$U$ で $M_i$ を生成する。
+
+[開予想] $N_e=\bigoplus_j M_{i(e,j)}$、
+$H_e=N_e\cap\operatorname{im}_F G_e$ と置く。
+$N_e/H_e$ は $F$ 上の商への像なので自由な有限生成 $U$ 加群、従って $H_e$ は直和因子である。
+$U$ での成功から $P_e$ は $M_i\to N_e/H_e$ を誘導する。
+これを $U$ 上で $N_e$ に持ち上げ、$H_e$ の基底とともに還元して新しい $P_e,G_e$ とする。
+元の包含は、商での像が $\bigoplus_j L_{i(e,j)}$ の像に入るかどうかである。
+この像は $\mathfrak m(N_e/H_e)$ を含むので、剰余での (13.8) と完全に同値となる。
+したがって帰納法が $K$ 上で使える。その結論を持ち上げると、
+$X_U$ 全体に共通な一組 $T^U$ を得る。
+
+### 13.12　異なる一段目どうしをつなぐ
+
+[開予想] 各 $T^U$ は標準基底を含むようにしておく。
+これが失敗する付値環 $V$ では必ず $V\not\subseteq U$。
+従って $a\in V\setminus U$ がある。$T^U$ の全ての非零成分 $z$ について
+$v_V(bz)\ge0$ となる $b\in F^\times$ を取る。例えば最も付値が小さい成分の逆元でよい。
+$g=b a^n$ とすると、$U$ が階数 1 だから $n$ を十分大きく取って
+$$
+                    v_U(g)<0,\qquad v_V(gz)\ge0\quad(\text{全成分 }z)
+$$
+とできる。$V$ について後者は開条件で、失敗する点の集合はコンパクトである。
+そこで有限個のこのような $g$ で失敗する全ての点を覆う。失敗がなければ既に終了である。
+
+[開予想] $U$ ごとに得たこの有限集合を $J_U$ とし、
+$b_U(V)=\max_{g\in J_U}v_V(g)$ と置く。
+$T^U$ が使えない点では $b_U(V)+v_V(z)\ge0$ が全成分について成り立つ。
+一方、$V\subseteq U$ なら $b_U(V)<0$。
+自明付値以外の全ての $V$ には階数 1 への粗化がある。
+従って $b_U(V)\le0$ という開集合で、自明付値も含め全てを覆える。
+ここでも有限個の $U$ に絞る。自明付値しかなければ最初から任意の基底でよい。
+
+[開予想] 各 $T^U$ の全列に、一つずつ $g_W\in J_W$ を選んだ積
+$\prod_{W\ne U}g_W^{-1}$ を掛ける。全ての選び方と全ての $U$ を合わせて一組の有限集合とする。
+$V$ で見た各 $U$ の乗数の最小付値は
+$$
+                          b_U(V)-\sum_W b_W(V) .
+$$
+従って共通のスカラーを除けば、$T^U$ を付値 $b_U(V)$ の元で拡大縮小したものの和である。
+成功するものの中に標準格子を含むものが一つはあり、失敗するものは全て標準格子に含まれる。
+よって和は成功する。これで §13.11 の帰納が閉じた。
+特に、細分全体で先に一つの候補を得ることが必要だった。
+$V\subset U$ では $a$ が選べず、(13.4) の二つの付値をこの段だけで分けることはできない。
+
+### 13.13　分母ごとに違う応答から有限個の補正を作る
+
+[開予想] **同じ $T$ が全付値で成功する場合。** $F$ 上の関係 (13.7) を保ったまま、
+各型で $F$ 上全体を張る有限生成 $k'$ 部分加群 $W_i^0\subset F^{m_i}$ を作り、
+$$
+               P_e W_i^0\subseteq\Big(\bigoplus_j W_{i(e,j)}^0\Big)
+                                         +\operatorname{im}_F G_e              \tag{13.13}
+$$
+とする。$k'$ は $k$ の像であり Noether 環である。
+
+[開予想] 一つの付値環で、各型の全生成列に全ての $e$ で応答する係数を固定する。
+$G_e$ の像では係数が $F$ にあればよい。他の列の結合に使う係数は全てその付値環に入る。
+この同じ応答が通る点を集めると開集合である。コンパクト性で有限個の応答を選ぶ。
+その有限個の係数（$G_e$ 側は不要）と $k'$ 上の体生成元を、
+それぞれ $\mathbb P^1_{k'}$ の座標として与えた $\operatorname{Spec}F$ の像の閉包を取り、
+被約構造を入れる。これは関数体 $F$ の整な射影的 $k'$ スキーム $Y$ である。
+
+[開予想] 各点の局所環を支配する $F$ の付値環を一つ取る。
+それが選ぶ応答の係数の各座標はその点で有限であり、付近で正則である。
+実際、無限遠が中心なら逆数が付値環の極大イデアルに入ってしまう。
+$T_i$ の生成する $\mathcal O_Y$ 加群を $\mathcal M_i$ とする。
+これは有理関数のベクトルの中の連接加群である。各 $e$ で有理関数のベクトル空間を
+$\operatorname{im}_F G_e$ で割り、$\bigoplus_j\mathcal M_{i(e,j)}$ の像を $\mathcal Q_e$ とする。
+局所での応答により $P_e\mathcal M_i\subseteq\mathcal Q_e$。
+この像と、像への全射の核も連接である。
+
+[開予想] 全てを同じ非常に豊富な可逆層の十分大きな冪で捩る。
+Serre の消滅定理を有限個の核に使うと、像への全射が大域切断でも全射になる。
+同時に各 $\mathcal M_i$ の捩りは大域切断で生成される。
+これらの切断は射影性により $k'$ 上有限生成、整性と捩れのなさから一般点での値により決まる。
+一般点で捩りを全て同じ基底で読み、各型で得た切断の加群を $W_i^0$ とすれば (13.13) を得る。
+必要なのはこの三つの標準事実（付値環による支配、射影的スキームの連接層の有限性、
+Serre の定理）であり、正規化の有限性や特異点解消を仮定しない。
+
+[開予想] **元の環に戻す。** 任意のイデアル $I$ について、$S/I$ で
+(13.7) の**元の** $P_e,G_e$ を使った (13.13) を考える。
+係数側も $F$ に代えて $S/I$ を使い、有限生成 $k$ 部分加群が標準基底を含むことを求める。
+これが失敗する $I$ があれば包含について極大のものを取る。単位イデアルは成功する。
+
+[開予想] 二つの成功する商 $S/J,S/L$ が $I\subseteq J\cap L,\ JL\subseteq I$ を満たすとする。
+一番目の有限生成元（標準基底も含む）と各 $e$ の応答を $S/I$ に持ち上げる。
+(13.7) で生じる差の各成分は $J/I$ に入る。
+その有限個の成分 $b$ ごとに、二番目の生成元を持ち上げて $b$ 倍したものを全型に足す。
+これで差を埋められ、足したものの応答も $bL=0$ により正確である。
+従って $I$ は素でなければならない。素でなければ $a,b\notin I,\ ab\in I$ から
+$J=I+(a), L=I+(b)$ を取れるからである。
+
+[開予想] $I$ が素なら $F=\operatorname{Frac}(S/I)$ 上で既に得た (13.13) を使う。
+生成元とその全応答の自由係数の分母を一度に払うと、$S/I$ 内で応答について閉じた
+有限生成 $k$ 部分加群が得られる。$F$ 上全体を張るので、その $S/I$ 線形包には
+全ての標準基底の共通の非零元 $d$ 倍が入る。これを表すのに要る有限個のスカラーを
+全型に掛けたものも合わせ、$d$ 倍が $k$ 線形包に含まれるようにする。
+$S/I$ でさらに $d$ を零にした商の成功を持ち上げれば、今度の差は各成分が $d b$ と書ける。
+今作った加群の $b$ 倍をそれぞれ加えれば差が埋まる。これは極大性に反する。
+以上により $I=0$ でも成功し、(13.3) を得る。途中で商の上で核を取り直してはいない。
+
+### 13.14　別の方法による測定と、非線形な変更
+
+[開予想] **整数値での (13.12) の別証明。** 値群が整数のときは、全ての重みを 0 から始める。
+各基底について行列式の付値に各列の色の重みを足し、その最小値を取る。
+最小にする基底の全てに現れる色があればその重みを 1 上げる。すると最小値は少なくとも 1 上がる。
+ところが単色の基底もあるので $n$ 回後の最小値は、最初の単色基底の最大付値に
+$D\min_i s_i\le Dn/a$ を足したもの以下である。$a>D$ により必ず止まる。
+これで各色を避ける基底が得られる。次は整数行列を各素数で調べた後、
+除いた色の全列を残りで再現する係数を一本ずつ求めた。
+
+<details>
+<summary>異なる基底を使った格子の和の検査</summary>
+
+[有限計算で支持された予想] 2–4 次元。素数 2, 3, 5 で 306 組。乱数の種、列の伸縮幅、同率時に変更する色を固定した。
+
+```python
+from itertools import combinations, permutations, product
+from random import Random
+from math import prod
+R=Random(9181)
+
+def det(columns):
+    d=len(columns)
+    return sum((-1)**sum(i>j for h,i in enumerate(p) for j in p[h+1:])
+               *prod(c[k] for c,k in zip(columns,p))
+               for p in permutations(range(d)))
+
+def order(u,p):
+    assert u
+    e=0
+    while not u%p:e,u=e+1,u//p
+    return e
+
+def run(cols,p):
+    n=len(cols)
+    d=len(cols[0])
+    subset={}
+    for B in combinations(product(range(n),range(d)),d):
+        u=det([cols[i][k] for i,k in B])
+        if u:
+            J=tuple(i for i,_ in B)
+            subset[J]=min(order(u,p),subset.get(J,10**9))
+    w=[0]*n
+    while True:
+        values={J:q+sum(w[i] for i in J) for J,q in subset.items()}
+        low=min(values.values())
+        assert low>=sum(w)
+        j=next((i for i in range(n)
+                if all(i in J for J,z in values.items() if z==low)),None)
+        if j is None:break
+        w[j]+=1
+    # For each omitted color solve for every scaled column in a basis
+    # of the remaining columns by Cramer's rule, including all ties.
+    scaled=[[tuple(x*p**a for x in c) for c in A] for a,A in zip(w,cols)]
+    for i in range(n):
+        sub=[col for j,M in enumerate(scaled) if j!=i for col in M]
+        B=next(B for B in combinations(sub,d)
+               if det(B) and order(det(B),p)==low)
+        for b in scaled[i]:
+            for j in range(d):
+                a=det(B[:j]+(b,)+B[j+1:])
+                assert a==0 or order(a,p)>=low
+    return sum(w)
+
+for d,count in [(2,60),(3,36),(4,6)]:
+    for p in (2,3,5):
+        steps=[]
+        for _ in range(count):
+            bases=[]
+            while len(bases)<d+1:
+                M=[tuple(R.randrange(-5,6) for _ in range(d)) for _ in range(d)]
+                if det(M):
+                    bases.append([tuple(x*p**e for x in c)
+                                 for c,e in zip(M,[R.randrange(6) for _ in M])])
+            steps.append(run(bases,p))
+        print('D, p, examples, steps sum, max',d,p,count,sum(steps),max(steps))
+```
+
+```text
+D, p, examples, steps sum, max 2 2 60 232 9
+D, p, examples, steps sum, max 2 3 60 199 10
+D, p, examples, steps sum, max 2 5 60 260 9
+D, p, examples, steps sum, max 3 2 36 231 13
+D, p, examples, steps sum, max 3 3 36 193 11
+D, p, examples, steps sum, max 3 5 36 169 11
+D, p, examples, steps sum, max 4 2 6 43 15
+D, p, examples, steps sum, max 4 3 6 49 13
+D, p, examples, steps sum, max 4 5 6 34 11
+```
+
+</details>
+
+[開予想] **段階を追って引き渡す規則。** 同じ読取りの候補に複数の段 $b=1,\ldots,l$ を持たせる。
+先に基礎項目を確定し、次に派生項目を受け取って確定する。
+各段の最初の変更は独立に零または単位変更を取れる。
+低い段を発行する担当者は、高い段の初期変更・状態・選択を観測できない。
+外部が選ぶ $e$ と $j$ は全段で共通で、どの初期変更にも同じ全ての列が許される。
+このとき、$S$ 上の任意の多項式ベクトル $Q_e^b$ を用いた
+$$
+      (y_j^b)_j=P_e^b x^b+G_e^b u^b+Q_e^b(x^{<b},u^{<b})                       \tag{13.14}
+$$
+について、**全体の有界性は各段の $Q$ を外した関係の有界性と同値**である。
+$P_e^b,G_e^b$ は任意の行列で、解の関係が最初から与えられているときは
+(13.7) からの議論がそのまま使える。内部で選ぶ $u^b$ をも有界にする上界が得られる。
+定数項、二つの異なる補正の積、整数上の高次の混合項を許す。
+
+[開予想] 必要性は、初めの第 $b$ 段だけが零と単位変更で違う二つの実行を、同じ外部選択で追う。
+低い段の発行と内部の選択は同じなので差で多項式項は消える。
+高い段には零を選んでおけばよい。各時点で差を返す手続きは将来を使わない。
+逆に、第 $b$ 段で押さえるべき低い段の全ての値がある $S_c$ に留まれば、
+多項式項の全成分はある固定の $S_d$ に入る。
+第 $b$ 段単独の (13.3) に相当する有限生成加群に $S_d$ を掛けて使う。
+標準基底を含むので外から来るこの項を加えても加群に留まる。
+自由係数も単独の各生成元への応答で使った有限個の値に $S_d$ を掛ければよい。
+これは何期でも同じであり、低い段から順に構成すれば主張が従う。
+
+[反証済み no-go] 観測の順を外すと、$S=k[t]$、最初の段は二つの値 $u,v$ を任意に発行し、
+第二段は $y=tx-uv$ を発行する一経路で失敗する。第二段単独なら $t$ 倍を繰り返す。
+しかし第一段で第二段を読めれば $(u,v)=(t,x)$ で $y=0$ を保てる。
+逆に積の有無が費用に影響しないという意味でもない。第一段の二つの独立な単位変更を
+$t^a,t^b$ に一回だけ送り、次に第二段でその積だけを読めば、$a,b>0$ のとき
+必要半径は $\max(a,b)$ から $a+b$ になる。
+
+<details>
+<summary>非線形項を通したときの観測と候補の選択</summary>
+
+[有限計算で支持された予想] 法 2, 3, 4, 5, 9。$tx-uv$ を二入力の全履歴で調べる（同じ状態は合併、探索半径の上限は順に 4, 2, 2, 1, 1）。後半は各段で $z^e x=y_1+z^{2e}y_2$ に応じ、第一段の出力 $a_j$ を使って第二段の出力に $a_j(x_{\rm low}+a_j)$ を加える。$e=\pm1$ とその後の二分岐の全列を 6 期まで調べた。
+
+```python
+from itertools import product
+
+# One path. For each public lower output u,v the upper values
+# for 0 and 1 must share the same lower history.
+def mul(f,g,p):
+    c={}
+    for i,a in f.items():
+        for j,b in g.items():c[i+j]=(c.get(i+j,0)+a*b)%p
+    return {i:a for i,a in c.items() if a}
+def add(f,g,p):
+    return {i:(f.get(i,0)+g.get(i,0))%p for i in f.keys()|g.keys()
+            if (f.get(i,0)+g.get(i,0))%p}
+def hit(x,u,v,p):
+    return add(mul(x,{1:1},p),mul(mul(u,v,p),{0:p-1},p),p)
+def key(x):
+    return tuple(sorted(x.items()))
+def trial(c,p):
+    f=[{i:v for i,v in enumerate(t) if v} for t in product(range(p),repeat=c+1)]
+    h={key(mul(u,v,p)):mul(u,v,p) for u,v in product(f,f)}
+    states={((),((0,1),))}
+    for n in range(c+1):
+        new=set()
+        for x,y in states:
+            for z in h.values():
+                a,b=[hit(dict(w),z,{0:1},p) for w in (x,y)]
+                if all(max(u,default=0)<=c for u in (a,b)):
+                    new.add((key(a),key(b)))
+        assert bool(new)==(n<c)
+        states=new
+    return len(h)
+
+for p,max_c in [(2,4),(3,2),(4,2),(5,1),(9,1)]:
+    print('base, distinct products in each search',p,[trial(c,p) for c in range(max_c+1)])
+    for i,j in product(range(1,12),repeat=2):
+        assert max(mul({i:1},{j:1},p))==i+j
+    for a in product(range(p),repeat=3):
+        x={i:v for i,v in enumerate(a) if v}
+        assert not hit(x,{1:1},x,p)
+
+# Nonconstant e selected before simultaneous outputs.
+# Linear parts admit fixed W in the Laurent algebra with z,z^-1.
+# The second stage also includes a polynomial of the first stage.
+def split(x,e,p):
+    h=({}, {})
+    for i,v in x.items():
+        j=int(i>0) if e==1 else int(i<0)
+        h[j][i+e*(1-2*j)]=v
+    assert add(h[0],mul({2*e:1},h[1],p),p)==mul({e:1},x,p)
+    return h
+
+for p in (2,3,4,5,9):
+    states={(key(x),key(y)) for x,y in product(({}, {0:1}), repeat=2)}
+    seen=states.copy()
+    for n in range(6):
+        new=set()
+        for x,y in states:
+            for e in (-1,1):
+                a=split(dict(x),e,p)
+                b=split(dict(y),e,p)
+                for j in (0,1):
+                    q=mul(a[j],add(dict(x),a[j],p),p)
+                    z=add(b[j],q,p)
+                    assert all(abs(i)<=1 for i in a[j])
+                    assert all(abs(i)<=2 for i in z)
+                    new.add((key(a[j]),key(z)))
+        states=new
+        seen.update(new)
+    print('base, states through six rounds',p,len(seen))
+```
+
+```text
+base, distinct products in each search 2 [2, 7, 23, 79, 272]
+base, distinct products in each search 3 [3, 21, 143]
+base, distinct products in each search 4 [4, 43, 535]
+base, distinct products in each search 5 [5, 85]
+base, distinct products in each search 9 [9, 417]
+base, states through six rounds 2 10
+base, states through six rounds 3 30
+base, states through six rounds 4 37
+base, states through six rounds 5 41
+base, states through six rounds 9 45
+```
+
+</details>
+
+### 13.15　次元の上限を置かなくても有限個で失敗が分かる
+
+[開予想] **一般の Noether 環。** §13.6 の本命はこの場合にも成立する。
+独立に反証を試みた側で、§13.11 の有限候補の選出を必要としない方法が得られた。
+§13.10 の個数の評価と役割を分ける。以下では同時に使う個数の一様な上限は得ない。
+
+[開予想] まず (13.8) を、有限個の頂点のベクトル空間と線形写像の図として書く。
+頂点に $X_i=F^{m_i}$ および $Y_e=(\bigoplus_j X_{i(e,j)})/\operatorname{im}_F G_e$ を置き、
+矢印は $P_e$ を商に送った $a_e:X_i\to Y_e$ と、各成分からの写像 $b_{ej}:X_{i(e,j)}\to Y_e$ とする。
+ある付値環族に関して図が**実現可能**とは、全頂点に体上で張る有限集合を一つずつ選べて、
+族の各付値環でその線形包の間に全矢印が入り、各 $Y_e$ の格子は $b_{ej}$ の像の和で生成されることとする。
+$Y_e$ には像の列を選べるので、これは (13.8) と同値である。以下ではこの形の矢印を持つ任意の図を使う。
+
+[開予想] 同じ族での実現可能性は、有限直和、商、拡大で保たれる。
+商には列の像を使う。拡大では商の生成列を各頂点で固定した体上の線形切断で持ち上げる。
+各矢印を先に通すか切断を先に通すかの差を、有限個の商の生成列で求め、
+部分図の列で展開する。その全ての係数と 1 を部分図の列に全頂点で共通に掛け合わせ、
+元の持ち上げ列に加える。各矢印に関する差はこれで吸収される。
+商で $b_{ej}$ による生成に用いた結合を持ち上げる際の差も、同じ差の付値環係数での結合である。
+部分図でも $b_{ej}$ による生成があるので、必要な生成性も保たれる。
+任意の部分図にこの性質を主張しているわけではない。
+
+[開予想] **格子を一つにする補題。** $U$ は $F$ の付値環、$K$ はその剰余体、
+$\mathcal D$ は $K$ の付値環の集合とする。
+各有限 $J\subseteq\mathcal D$ に対し、各頂点の全体を張る有限生成 $U$ 格子 $L_J$ と
+その剰余 $\bar L_J$ の上の図があり、後者は $J$ で実現可能とする。
+さらに、有限個の添字をどう選んでも、全ての選んだ格子を保ち、各剰余の矢印を誘導する
+**共通の $F$ 線形の矢印**が存在するとする。矢印はこの有限個の添字に依存してよい。
+このとき有限個の $L_J$ の非零スカラー倍の和で、
+その剰余の図が全ての有限 $J$ で実現可能となるものがある。
+
+[開予想] ここで和の剰余上の矢印は一意である。各項から和への写像は剰余を取っても
+合わせて全射になるからである。有限個の和を作った後も共通の持ち上げの仮定は保たれる。
+同様にそのような和の間の包含は剰余の図の射を誘導する。
+各頂点の直和を $E$ とし、$N=\dim_F E$ で帰納する。$N=0$ は自明とする。
+
+[開予想] **正規化。** 添字の集合に、各 $J_0$ について $\{J:J\supseteq J_0\}$ を含む超フィルターを選ぶ。
+以下「ほとんど」はこの意味とし、添字に $j,k$ も用いる。
+非零な線形汎関数 $f$ に対し $n_j(f)$ を $f(L_j)$ の非零元の付値の最小値とする。
+$f\preceq g$ を、ほとんどの $j$ についてほとんどの $k$ で
+$$
+                n_j(g)-n_j(f)\le n_k(g)-n_k(f)
+$$
+が成立することと定める。二重に取る順は固定する。全順序の不等式と超フィルター性、
+差の加法から全前順序であり、同値は差がほとんど定数であることと一致する。
+異なる同値類の有限個の代表は線形独立である。非零係数の関係があれば、
+係数を掛けた各項の $n_j$ はほとんどの $j$ で相異なり、最小の項だけが消えない。
+従って類は高々 $N$ 個である。最小の $f$ を選び各 $L_j$ を $n_j(f)=0$ となるように伸縮する。
+するとどの固定した非零 $g$ についても、ほとんどの $j$ に対してほとんどの $k$ で
+$n_j(g)\le n_k(g)$ となる。
+
+[開予想] **有限和で覆う。** この最後の不等式だけから、超フィルターに属する任意の集合 $A$ 内の
+有限個の格子の和でほとんどの $L_k$ を含められる。
+実際、次元 0 はよい。非零 $g$ を選び、ほとんどの $k$ で $g(L_k)\subseteq g(L_j)$ となる
+$j\in A$ を取る。$x\in L_j$ で $g(L_j)=U g(x)$ として、$x$ に沿い $\ker g$ に射影する。
+射影後の格子にも、汎関数の引き戻しにより同じ不等式が成り立つ。
+$A$ を先の包含を満たす添字に限って、射影後に次元帰納を使う。
+射影での変化量は全て $Ux$ に入るから、得た有限和に $L_j$ を足せばよい。
+この段階だけでは頂点ごとの分解は不要である。
+
+[開予想] **共通部分を剰余で選ぶ。** 正規化後の有限和のうち、ほとんどの $L_j$ を含むものを $M$ とする。
+$\bar M$ 内で、ほとんどの $\bar L_j$ の像を含む最小の部分図を $A(M)$ とする。
+実際、その像の和を超フィルターに属する添字集合ごとに取り、次元最小のものを選べば、
+さらに任意のそのような添字集合との交わりに限っても同じ和である。
+$f(M)=U$ かつ各 $f(L_j)=U$ より $A(M)$ は非零である。
+固定した有限 $J_0$ を含む添字だけでこの和を得られ、その中の有限個で足りるから、
+直和と商により $A(M)$ は全ての有限 $J_0$ で実現可能である。
+同じ条件を満たす $M'\subseteq M$ の間では $A(M')\to A(M)$ は全射となる。
+両方で和を与える添字集合を共通に絞ればよい。
+$\dim_K A(M)$ 最大の $M_0$ を選べば、その中のこのような $M$ では全て同型になる。
+
+[開予想] **残りの次元への帰納。** 有限 $J$ ごとに、$J$ を含む添字で $L_j\subseteq M_0$ となるものから、
+ほとんどの $L_k$ を含む有限和 $M_J$ を先の方法で作る。
+$\bar M_J$ は $J$ で実現可能である。
+各頂点ごとに $r$ を $A(M_0)$ のその頂点の次元として、
+$p:M_0\to U^r$ を剰余で $A(M_0)$ に制限すると同型になるように選ぶ。
+$F$ への延長も $p$ と書く。$C_J=M_J\cap\ker p$ とすれば、
+$p$ は $M_J$ でも分裂全射で $\bar C_J$ はベクトル空間として
+$\bar M_J/A(M_J)$ と同型である。この商から図を移す。
+
+[開予想] ここで任意の有限個の $M_J$ に対して**同じ切断**を取れることが要る。
+これら全てに含まれるほとんどの $L_j$ から、再びほとんどの格子を含む有限和 $M_*$ を取る。
+$A(M_*)$ の基底を $M_*$ に持ち上げ、$p$ での像を可逆行列で直せば、
+値が $M_*$ に入り、全ての剰余で所定の $A(M_J)$ を張る切断 $s$ が得られる。
+この有限族の共通の持ち上げ矢印を $\ker p$ に制限し、行先で $1-sp$ を作用させると、
+各 $C_J$ を保ち商の矢印を同時に誘導する。従って元より小さい次元で帰納法を使える。
+
+[開予想] 得られた $C=\sum_J c_J C_J$ と同じ係数で $M=\sum_J c_J M_J$ を作る。
+和は有限である。この有限族に先の共通切断を取り、$c$ を $c_J$ のうち付値最小のものとすれば、
+各頂点で $M=c\,s(U^r)\oplus C$ である。
+剰余で第一項は最小を与えた項からの $A(M_J)$ の同型な像で、部分図となる。
+商に誘導されるのは $1-sp$ を用いた先の共通の持ち上げを $C$ で還元した図である。
+この図は帰納法によるものと一致する。各項から剰余への像が合わせて全射であるためである。
+よって拡大を使い、$\bar M$ が全ての有限族で実現可能と分かる。これで補題を得た。
+
+[開予想] **帰納を閉じる。** $k'$ を含む $F$ の各付値環 $V$ は有限階数である。
+実際、その極大イデアルを $k'$ に縮約した $\mathfrak q$ で $k'$ を局所化すれば、
+これが $V$ に入り、Noether 局所環の次元は有限なので §13.9 の評価を使える。
+従って真の細分を無限に繰り返すことはできない。
+そのような鎖があれば、交わりはまた $X$ の付値環であり、無限に長い粗化の鎖を持ってしまう。
+
+[開予想] そこでこの整礎な順序で、$F$ 自身から各細分の剰余体に移る帰納を使う。
+各段の部分環は $k'$ のそのときの像とし、許す付値環は全て対応する細分である。
+全ての有限族で実現可能であるとし、まず一段目の任意の $U$ を固定する。
+剰余体の付値環の各有限族 $J$ を引き戻し、その実現に使った有限集合の $U$ 線形包を $L_J$ とする。
+元の矢印がこれらを同時に保ち、$b_{ej}$ による生成も成り立つ。
+$\bar L_J$ は同じ有限集合の剰余で $J$ において実現可能である。
+補題より、全ての有限族で実現可能な剰余を持つ一つの格子を得る。
+ここで取った格子は元の格子の有限和と伸縮によるので $U$ でも生成を保つ。
+帰納法で剰余体の全付値環に共通の有限集合を得る。
+これを格子に持ち上げれば、§13.11 と同じく全細分で実現可能である。
+$Y_e$ でも $b_{ej}$ の像の和が拡大して $U$ 格子全体となるので、
+生成の検査も剰余で済む。最後に §13.12 を全頂点に適用する。
+成功するものの和は $b_{ej}$ による生成を保ち、失敗するものは全頂点で吸収される。
+これで帰納が閉じ、後は §13.13 がそのまま通る。
+
+[開予想] **切断を使わない別法。** §13.13 の (13.13) までには、
+整閉包の付値判定だけを使う方法もある。$e$ ごとに $Y_e$ の基底を固定し、
+右辺の列 $b_{ej}(T_{i(e,j)})$ の最大次数の小行列式の $k'$ 線形包を $D_e$、
+一列を $a_e(T_i)$ の列に替えたものも加えた包を $E_e$ とする。
+ここで最大次数とは $\dim Y_e$。零次元は無視する。
+全付値で $v(E_e)=v(D_e)$（非零元の最小値）なので、変数 $u$ を加えて
+$k'[E_e u]$ は $k'[D_e u]$ 上整である。実際、後者を含む $F(u)$ の全付値環で
+$F$ への制限を取るとこの等式から前者も入る。
+有限生成性と次数分解により、ある $n$ で $E_e^{n+1}=D_e E_e^n$。
+Cramer 則で $D_e a_e(T_i)$ は右辺の列の $E_e$ 係数の包に入るから、
+両辺の列に共通して $E_e^{n+1}$ を掛ければ $k'$ 係数の包含が得られる。
+全ての $e$ でこの乗数を掛け合わせれば (13.13) となる。
+
+<details>
+<summary>離散・非離散の二通りの格子で補題の操作を検査</summary>
+
+[有限計算で支持された予想] 値群 $\mathbb Z+\sqrt2\mathbb Z$ で正規化の有無による差、次に二元体上の切断された付値環で格子の和と共通の座標への射影を比較。超フィルターそのものの計算ではない。
+
+```python
+from dataclasses import dataclass
+from itertools import combinations
+
+
+@dataclass(frozen=True)
+class Value:
+    """a+b√2 の厳密な比較。"""
+    a: int
+    b: int = 0
+
+    def __add__(self, other):
+        return Value(self.a + other.a, self.b + other.b)
+
+    def __neg__(self):
+        return Value(-self.a, -self.b)
+
+    def __sub__(self, other):
+        return self + (-other)
+
+    def __lt__(self, other):
+        a, b = (self - other).a, (self - other).b
+        if b == 0:
+            return a < 0
+        if b > 0:
+            return a < 0 and a * a > 2 * b * b
+        return a < 0 or a * a < 2 * b * b
+
+
+def dense_example(length):
+    """F=F_2(x,y)、v(x)=1, v(y)=√2 とする。t^(a+b√2) は x^a y^b。
+    u_i=(1+(3-2√2)^i)/2、s_i=1-u_i は値群内だが極限 1/2 は値群外。
+    c_i=Σ_{j<i} t^s_j、L_i=O(1,c_i,0)+O(0,t²,0)+O(0,0,t^u_i)。
+    L_i の有限和はその後の格子を決して含まない。第三座標で正規化すると
+    異なる二つの和は以後の全てを含む。体の元の丸めや実数近似を使わず、
+    極大行列式の最小値で有限和の包含を調べる。
+    """
+    u = []
+    a, b = 1, 0
+    for _ in range(length):
+        assert (1 + a) % 2 == b % 2 == 0
+        u.append(Value((1 + a) // 2, b // 2))
+        a, b = 3 * a - 4 * b, 3 * b - 2 * a
+    s = [Value(1) - value for value in u]
+    assert all(s[i] < s[i + 1] for i in range(length - 1))
+
+    def volume(indices, normalized):
+        shifts = {i: -u[i] if normalized else Value(0) for i in indices}
+        z = min(u[i] + shifts[i] for i in indices)
+        p = min(shifts.values())
+        det = p + p + Value(2)
+        for i, j in combinations(indices, 2):
+            det = min(det, shifts[i] + shifts[j] + s[min(i, j)])
+        return z + det
+
+    for k in range(1, length):
+        assert volume(range(k + 1), False) < volume(range(k), False)
+    for i, j in combinations(range(length), 2):
+        assert volume([i, j], True) < min(volume([i], True), volume([j], True))
+    checked = 0
+    for i, j, k in combinations(range(length), 3):
+        assert volume([i, j], True) == volume([i, j, k], True)
+        checked += 1
+    return checked
+
+
+def echelon(values):
+    """F_2 部分空間の被約基底。"""
+    rows = {}
+    for v in values:
+        for pivot in sorted(rows, reverse=True):
+            if v >> pivot & 1:
+                v ^= rows[pivot]
+        if v:
+            pivot = v.bit_length() - 1
+            for p in rows:
+                if rows[p] >> pivot & 1:
+                    rows[p] ^= v
+            rows[pivot] = v
+    return tuple(sorted(rows.values()))
+
+
+def lattice_sums(d=3, depth=2):
+    """O=F_2[[t]] で t^depth O^d⊆L⊆O^d の全格子を列挙。
+    t^(depth+1) まで保持して還元での像の次元と共通切断の和の分解を検算。
+    """
+    q = (1 << ((depth + 1) * d)) - 1
+    last = tuple(1 << (depth * d + i) for i in range(d))
+
+    def times_t(lattice, power=1):
+        return tuple((v << (d * power)) & q for v in lattice)
+
+    def combine(a, b):
+        return echelon(a + b)
+
+    def included(a, b):
+        return combine(a, b) == b
+
+    def image_dim(a, b):
+        tb = echelon(times_t(b))
+        return len(combine(a, tb)) - len(tb)
+
+    lattices = {last}
+    queue = [last]
+    while queue:
+        smaller = queue.pop()
+        for x in range(1, 1 << (depth * d)):
+            larger = combine(smaller, tuple((x << (d * i)) & q for i in range(depth)))
+            if larger not in lattices:
+                lattices.add(larger)
+                queue.append(larger)
+    total = echelon(1 << i for i in range(d * (depth + 1)))
+    assert total in lattices
+    assert all(included(times_t(m), m) and image_dim(m, m) == d for m in lattices)
+    count = 0
+    for star in lattices:
+        r = image_dim(star, total)
+        if not 0 < r < d:
+            continue
+        # M_*→M_0 で残る r 列を座標射影 p に選ぶ。
+        reduced = echelon(v & ((1 << d) - 1) for v in star)
+        mask = sum(1 << (v.bit_length() - 1 + i * d)
+                   for v in reduced for i in range(depth + 1))
+
+        def complement(m):
+            rows = {}
+            kernel = []
+            for v in m:
+                while v & mask:
+                    i = (v & mask).bit_length() - 1
+                    if i in rows:
+                        v ^= rows[i]
+                    else:
+                        rows[i] = v
+                        break
+                else:
+                    kernel.append(v)
+            return echelon(kernel)
+
+        eligible = [m for m in lattices if included(star, m) and image_dim(star, m) == r]
+        for m in eligible:
+            cm = complement(m)
+            assert len(cm) + (depth + 1) * r == len(m)
+            assert combine(cm, star) == m
+            for n in eligible:
+                cn = complement(n)
+                for power in range(depth + 1):
+                    result = combine(m, times_t(n, power))
+                    assert image_dim(star, result) == r
+                    assert complement(result) == combine(cm, times_t(cn, power))
+                    count += 1
+    return len(lattices), count
+
+
+if __name__ == "__main__":
+    print("dense group, normalized triples", dense_example(32))
+    print("DVR lattices, compatible sums", lattice_sums())
+```
+
+```text
+dense group, normalized triples 4960
+DVR lattices, compatible sums (129, 2982)
+```
+
+</details>
+
+### 13.16　別方向からの反証試験
+
+[開予想] Laurent 多項式の移動だけの式でも、全方向の個別の検査と、同じ粗化を持つ
+二付値の検査の間に差が出る。各型に一つの式
+$p_i=\sum_j z^{-\delta_j} y_j$ を用意する。
+一つの非零項を追うと、どれかの行先で位置は $\delta_j$ だけ移る。
+有限な支持の中に留まれれば、実際に一項だけをそこへ移すことができ、
+逆も §13.5 と同じ追跡で分かる。
+各型で自己に戻る変位を $a,b$、相手に移る変位を $c,d$ とすれば、
+両型の原点から有限な範囲に留まれる条件は、自己変位のどちらかが零か、
+ある整数 $n>0,\ p,q\ge0$ で $n(c+d)+pa+qb=0$ となることである。
+必要性は無限に歩いたときに同じ状態に戻る部分を取ればよい。
+十分性はこの回数だけ往復し途中で自己へ戻ることを繰り返すか、零移動の型に移ればよい。
+
+[開予想] 一つの付値では、自己変位が両方とも負のときに $c+d$ が負なら失敗する。
+それ以外では自己へ戻れる型まで送るか、往復で最小値が下がらないように二つの格子を選べる。
+二つの細分なら、両方の自己変位が粗い段階で非正、いずれも零ベクトルでないとき、
+異なる細分でそれぞれを負にできる。ここで $c+d$ が粗い段で負なら二つを合わせると失敗する。
+次はこの二つの負条件を整数方向の探索で比較した。記載の小さい変位では、
+厳密な三つの負条件の同時成立は整数方向で検出できる。実際、矛盾する非負有理結合があれば
+全順序群でも同時成立しない。なければ有理係数の分離により整数方向がある。
+二つの細分での失敗については検出できたものだけで既に全ての失敗例を説明できた。
+
+<details>
+<summary>6,561 通りの移動と、三変数の例、有限商の必要次元</summary>
+
+[有限計算で支持された予想] 二変数の各変位は二座標とも $-1,0,1$。方向の成分の絶対値は 3 以下。半径は座標の絶対値の最大。三変数の例は二元体上、2–10 型の真部分集合を列挙。最後は (13.7) から始めるとき、二つの $P$ が $x,y$、$G=(x^n,y^n)$ の例。どの特殊化でも $T=\{1\}$ で足りるのに、元の環で閉じる加群には $(x^n,y^n)$ で割った全ての $n^2$ 個の標準単項式が必要となる。
+
+```python
+from collections import Counter, deque
+from itertools import combinations, product
+from math import gcd
+
+
+def dot(a, b):
+    return sum(x * y for x, y in zip(a, b, strict=True))
+
+
+def add(a, b):
+    return tuple(x + y for x, y in zip(a, b, strict=True))
+
+
+def viable(actions, bound):
+    """箱内の全状態から行き先のない点を消して最大の閉集合を計算する。"""
+    d = len(actions[0][0][1])
+    points = list(product(range(-bound, bound + 1), repeat=d))
+    degree = {(i, u): 0 for i in range(len(actions)) for u in points}
+    incoming = {node: [] for node in degree}
+    for node in degree:
+        i, u = node
+        for j, delta in actions[i]:
+            dst = j, add(u, delta)
+            if dst in degree:
+                degree[node] += 1
+                incoming[dst].append(node)
+    todo = deque(node for node in degree if degree[node] == 0)
+    while todo:
+        for src in incoming[todo.popleft()]:
+            degree[src] -= 1
+            if degree[src] == 0:
+                todo.append(src)
+    return all(degree[i, (0,) * d] > 0 for i in range(len(actions)))
+
+
+def relation(a, b, cross):
+    """2 型の支持の有向閉路。自ループだけの閉路または n 往復する閉路。"""
+    if (0, 0) in (a, b):
+        return True
+    # -cross ∈ cone(a,b)。独立なら Cramer 則で分母は 2 以下、
+    # 分子は 4 以下。従属なら片方に沿って整数倍で書ける。
+    return any(all(n * w + p * u + q * v == 0
+                   for w, u, v in zip(cross, a, b, strict=True))
+               for n, p, q in product((1, 2), range(5), range(5)))
+
+
+def two_states():
+    """各型で自己と他型の二分岐。自ループ変位 a,b、型間変位 c,d。"""
+    steps = list(product(range(-1, 2), repeat=2))
+    # 三つの厳密な負条件に解があるとき、その開扇形の端の原始ベクトルは
+    # a,b に垂直なら各成分が 1 以下、c+d に垂直なら 2 以下（絶対値）。
+    # 二端の和、または半平面なら内向き法線がこの探索範囲で負条件を満たす。
+    rays = [w for w in product(range(-3, 4), repeat=2) if gcd(*w) == 1]
+    neg = {s: {w for w in rays if dot(s, w) < 0} for s in steps}
+    possible_neg = {s: {w for w in rays if dot(s, w) <= 0 and any(s)}
+                    for s in steps}
+    counts, radii = Counter(), Counter()
+    for a, b, c, d in product(steps, repeat=4):
+        cross = add(c, d)
+        # 個別検査では両方の自ループが同時に負でなければよい。
+        singles = all(dot(w, cross) >= 0 for w in neg[a] & neg[b])
+        # 同じ粗付値 w の二つの辞書式細分で、それぞれ片方を負にできる場合も
+        # 共通生成集合の w での最小値が型間の両不等式を満たさなければならない。
+        pair = all(dot(w, cross) >= 0 for w in possible_neg[a] & possible_neg[b])
+        cycle = relation(a, b, cross)
+        assert pair == cycle, (a, b, c, d)
+        actions = [[(0, a), (1, c)], [(1, b), (0, d)]]
+        if cycle:
+            radius = next(r for r in range(13) if viable(actions, r))
+            radii[radius] += 1
+            counts['global'] += 1
+        else:
+            assert not viable(actions, 3)
+            counts['singles_only' if singles else 'single_rejected'] += 1
+    print("2 types, Laurent rank 2", dict(counts), "minimum radii", dict(radii))
+    assert sum(counts.values()) == 9 ** 4
+
+
+def obstruction(n):
+    """a<n は全素点で必ず通るが、零素点の a=n で落ちる例。
+
+    S=F_2[x^±,y^±,z^±]。型 i の自ループは x^{-i} y と x^{i+1}/y。
+    別のどの型にも z で移る。両自ループがともに負になる条件は
+    (i+1)v(x)<v(y)<i v(x) で、全順序群でも異なる i について排反。
+    したがって a<n の族に対し、どの付値でも自ループの一方を使える i がある。
+    T_i={1,z}、他は {1} でよい。全て単元なので非零素点でも成り立つ。
+
+    零素点で v_i は v_i(z)=(-1,0), v_i(x)=(0,-2), v_i(y)=(0,-2i-1)
+    の単項式付値（辞書式順序）。第一成分が全型で最小となる型 i を取る。
+    v_i では自ループを両方使えず、他型への z 遷移は第一成分を 1 下げる
+    必要がある。ゆえに n 個では共通 T がない。
+    """
+    choices = [[(i, (-i, 1, 0)), (i, (i + 1, -1, 0))]
+               + [(j, (0, 0, 1)) for j in range(n) if j != i] for i in range(n)]
+    valuations = [((0, 0, -1), (-2, -2 * i - 1, 0)) for i in range(n)]
+    for i, val in enumerate(valuations):
+        losing = [j for j in range(n) if all(
+            tuple(dot(p, s) for p in val) < (0, 0) for _, s in choices[j][:2])]
+        assert losing == [i]
+    zero, z = (0, 0, 0), (0, 0, 1)
+    checked = 0
+    for size in range(n):
+        for family in combinations(range(n), size):
+            good = min(set(range(n)) - set(family))
+            gens = [[zero, z] if i == good else [zero] for i in range(n)]
+            for ix in family:
+                val = valuations[ix]
+                def value(s):
+                    return tuple(dot(p, s) for p in val)
+                minima = [min(map(value, gen)) for gen in gens]
+                for i in range(n):
+                    assert any(add(minima[i], value(step)) >= minima[j]
+                               for j, step in choices[i])
+            checked += 1
+    assert checked == 2 ** n - 1
+    if n <= 6:
+        assert not any(viable(choices, r) for r in range(4))
+    return checked
+
+
+def torsion(n):
+    """S=F_2[x,y]、1 型、2 辺、P=x,y、G=(x^n,y^n) 共通。
+
+    全素点の全付値族で T={1}。一方 W の像は S/(x^n,y^n) で
+    1 を含む x,y 安定部分空間なので次元 n^2。標準単項式の張る空間で達成。
+    """
+    basis = {(0, 0)}
+    for _ in range(2 * n):
+        basis |= {(a + i, b + j) for a, b in basis for i, j in ((0, 1), (1, 0))
+                  if a + i < n and b + j < n}
+    assert basis == set(product(range(n), repeat=2))
+    return len(basis)
+
+
+if __name__ == "__main__":
+    two_states()
+    print("n-way obstruction, proper subsets", {n: obstruction(n) for n in range(2, 11)})
+    print("torsion, minimum dimensions", {n: torsion(n) for n in (2, 3, 5, 8, 16, 32)})
+```
+
+```text
+2 types, Laurent rank 2 {'single_rejected': 2776, 'global': 3321, 'singles_only': 464} minimum radii {1: 2920, 0: 289, 2: 112}
+n-way obstruction, proper subsets {2: 3, 3: 7, 4: 15, 5: 31, 6: 63, 7: 127, 8: 255, 9: 511, 10: 1023}
+torsion, minimum dimensions {2: 4, 3: 9, 5: 25, 8: 64, 16: 256, 32: 1024}
+```
+
+</details>
+
+### 13.17　同じ配送変更に対する交換と承認（比較前）
+
+[開予想] **いつ誰が選ぶか。** [n1029 §11.1](../../docs/note/n1029_locality_of_irreversible_change.md)
+の差分での変換の考え方を、§12.7 の三段の配送先の切替えに用いる。
+一つの案件ごとに同じ一組の表 $A,B,C$ が区画の振替 $P=CBA$ を決める。
+審査で候補を選び直した後、その組で移行を始める。
+一つの案件の一つの単位変更から、旧版を読み直す経路と移管した区画から読む経路の
+全ての将来の列で集計を保つ。各期、今の結果は照合のために両経路とも記録し、
+次にどの経路の確定値を引き継ぐかは後で決まる。
+過去に確定したものは再計算の入力にもなるため差し替えない。
+経路表自体は一つの移行中は同じ版である。
+
+[開予想] **差分の読取り。** 差分は符号付きであり、同じ集計先では足す。
+移管された区画の旧・新の両者から引ける受渡し記録を区画ごとに持ち、
+移管されなかった区画の寄与は、同じ配布先での増減が相殺するため零である。
+移管を記録する欄は実際の二つの区画番号を伴い、異なるときだけ行がある。
+この例では、区画内の全てのスロットからの受渡しを同一の監査項目で合計する。
+出力形式の世代と集計期間の相対位置を二つの整数で表し、一つずらす作用を $z,w$ とする。
+二方向（旧から新、新から旧）の変換を一対で記録する。
+互換性の照合では、前の世代からの差を各方向に一世代進めたものに対し、
+同じ経路での応答 $y$ と、方向が入れ替わる受渡し $u_s$ を足したものを読む。
+二方向の一方にだけ集計期間を一つ繰り越す運用と、同じ期間に突き合わせる運用を比べる。
+
+$$
+        \begin{pmatrix}z&0\\0&z^{-1}\end{pmatrix}x
+         = y + \sum_{s:P(s)\ne s}
+            \begin{pmatrix}0&d\\1&0\end{pmatrix}u_s,\qquad d=w\ \text{または}\ 1 .
+                                                                    \tag{13.15}
+$$
+
+[開予想] これを各入力差分に対する出力の等式として課す。任意の条件分岐・引数渡しを許す。
+入力 1 のみでも必要な式となり、係数の解は入力差分を掛けて全ての整数入力へ拡張できる。
+外部が次に選べるのは $y$ またはいずれか一つの $u_s$。選ばれなかったものも
+今期の公表で変更した範囲に数える。区画間の総和で照合できない場合、
+区画別に残高を保存する場合、今後の読取りを制限した場合は別の Law になる。
+これは既存のライブラリの挙動を推定したものではなく、採用時に固定する版間の規則である。
+
+[開予想] **比較。** 移管なし、少なくとも一つ、全ての三区分で、各発行後に
+どの接続先を選んでも応じられる最小半径を調べる。移管数だけで改善し続けるなら、
+区画を一つ動かす許可の証明を使っても十分な性能を保証できない。
+一つでも動くときに (13.4) と同じなら、承認すべき対象は **全ての独立な選び直しの後も
+移管の経路が残る** ことである。これなら §12.7 で検査した条件がそのまま現れる。
+逆に移管がなくても他の実装で同じ期間を保証できれば、この関係を退ける。
+また同じ三表を別の単位で発行したときと、発行単位を変えずに集計期間を変えたときも比較する。
+
 <a id="old-evidence"></a>
 ## 第 1〜6 サイクルの結果と検算
 
