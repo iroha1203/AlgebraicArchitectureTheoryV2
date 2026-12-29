@@ -108,11 +108,13 @@ pub enum DomainFindingCode {
     CoverageGap,
     OpGraphSeparationDeficit,
     OpGraphExtensionObstruction,
+    GoalReferencesPreStateOfAllowedSlot,
+    OutOfScopeSubjectViolations,
 }
 
 impl DomainFindingCode {
-    /// 全 103 種のドメイン・保守系 `Finding` コード一覧。
-    pub const ALL: [Self; 103] = [
+    /// 全 105 種のドメイン・保守系 `Finding` コード一覧。
+    pub const ALL: [Self; 105] = [
         Self::InvariantViolated,
         Self::PartialRefuted,
         Self::SafeSchemeCounterexampleWord,
@@ -216,6 +218,8 @@ impl DomainFindingCode {
         Self::CoverageGap,
         Self::OpGraphSeparationDeficit,
         Self::OpGraphExtensionObstruction,
+        Self::GoalReferencesPreStateOfAllowedSlot,
+        Self::OutOfScopeSubjectViolations,
     ];
 
     pub const fn as_str(self) -> &'static str {
@@ -325,6 +329,10 @@ impl DomainFindingCode {
             Self::CoverageGap => "coverage_gap",
             Self::OpGraphSeparationDeficit => "op_graph_separation_deficit",
             Self::OpGraphExtensionObstruction => "op_graph_extension_obstruction",
+            Self::GoalReferencesPreStateOfAllowedSlot => {
+                "goal_references_pre_state_of_allowed_slot"
+            }
+            Self::OutOfScopeSubjectViolations => "out_of_scope_subject_violations",
         }
     }
 
@@ -333,7 +341,7 @@ impl DomainFindingCode {
     }
 }
 
-/// 全 `findings[].code` の正規統合型（26 種の `UndeterminedCode` ＋ 103 種の `DomainFindingCode`）。
+/// 全 `findings[].code` の正規統合型（26 種の `UndeterminedCode` ＋ 105 種の `DomainFindingCode`）。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum FindingCode {
     Undetermined(UndeterminedCode),

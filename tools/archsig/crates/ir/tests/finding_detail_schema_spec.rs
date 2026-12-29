@@ -769,4 +769,68 @@ fn p4_p5_unified_single_shape_schemas_false_match_and_exhaustive_finding_codes()
         ]),
     );
     validate_finding_detail(&live_ok).unwrap();
+
+    let pre_state_ok = mk_finding(
+        FindingKind::Obstruction,
+        DomainFindingCode::GoalReferencesPreStateOfAllowedSlot.as_str(),
+        WireJson::obj([
+            ("change", WireJson::Str("Base.mediate".to_owned())),
+            ("clause_kind", WireJson::Str("goal".to_owned())),
+            ("clause_index", WireJson::Nat(0)),
+            (
+                "slots",
+                WireJson::Arr(vec![WireJson::Str("c.x".to_owned())]),
+            ),
+            (
+                "suggested_primed_slots",
+                WireJson::Arr(vec![WireJson::Str("c.x'".to_owned())]),
+            ),
+            (
+                "detail",
+                WireJson::Str("use `c.x'` for post-change state".to_owned()),
+            ),
+        ]),
+    );
+    validate_finding_detail(&pre_state_ok).unwrap();
+    assert!(
+        validate_finding_detail(&mk_finding(
+            FindingKind::Obstruction,
+            DomainFindingCode::GoalReferencesPreStateOfAllowedSlot.as_str(),
+            detail_text("missing required keys"),
+        ))
+        .is_err()
+    );
+
+    let oos_ok = mk_finding(
+        FindingKind::Obstruction,
+        DomainFindingCode::OutOfScopeSubjectViolations.as_str(),
+        WireJson::obj([
+            ("change", WireJson::Str("FleetL.fix_svc".to_owned())),
+            ("snapshot", WireJson::Str("v1".to_owned())),
+            (
+                "out_of_scope_subjects",
+                WireJson::Arr(vec![
+                    WireJson::Str("svc_07".to_owned()),
+                    WireJson::Str("svc_19".to_owned()),
+                ]),
+            ),
+            (
+                "violated_invariants",
+                WireJson::Arr(vec![WireJson::Str("FleetL.valid_timeout".to_owned())]),
+            ),
+            (
+                "detail",
+                WireJson::Str("multiple subjects violate required invariants".to_owned()),
+            ),
+        ]),
+    );
+    validate_finding_detail(&oos_ok).unwrap();
+    assert!(
+        validate_finding_detail(&mk_finding(
+            FindingKind::Obstruction,
+            DomainFindingCode::OutOfScopeSubjectViolations.as_str(),
+            detail_text("missing required keys"),
+        ))
+        .is_err()
+    );
 }

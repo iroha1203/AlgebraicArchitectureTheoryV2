@@ -292,6 +292,43 @@ pub(crate) fn finalize_refuted_with_diagnosis(
     findings.extend(diag.findings);
     certs.extend(diag.certificates);
 
+    let mut next_actions = Vec::new();
+    if let Some(ch) = dctx
+        .ctx
+        .ir
+        .change_model
+        .changes
+        .get(&dctx.prob.change_qname)
+    {
+        findings.extend(
+            crate::solve::refuted_hints::collect_goal_pre_state_warnings(
+                dctx.ctx.ir,
+                &dctx.prob.snapshot_id,
+                ch,
+                &dctx.prob.explicit_bindings,
+                Some(dctx.prob),
+            ),
+        );
+        if let Some((oos_finding, oos_actions)) =
+            crate::solve::refuted_hints::analyze_out_of_scope_subject_violations(
+                dctx.ctx,
+                &dctx.prob.snapshot_id,
+                ch,
+                dctx.req,
+                &dctx.prob.active_targets,
+                &certs,
+            )
+        {
+            findings.push(oos_finding);
+            next_actions.extend(oos_actions);
+        }
+    }
+    next_actions.push(NextAction::AskHuman {
+        gate: HumanGate::ReviewConstraintsOrScope,
+        options: vec!["expand_allow".to_owned(), "review_invariant".to_owned()],
+        reason: "no repair satisfies constraints within current allow scope".to_owned(),
+    });
+
     finalize_compute_outcome(
         dctx.ctx,
         dctx.cache_key,
@@ -304,11 +341,7 @@ pub(crate) fn finalize_refuted_with_diagnosis(
             findings,
             candidates: Vec::new(),
             missing_slots: Vec::new(),
-            next_actions: vec![NextAction::AskHuman {
-                gate: HumanGate::ReviewConstraintsOrScope,
-                options: vec!["expand_allow".to_owned(), "review_invariant".to_owned()],
-                reason: "no repair satisfies constraints within current allow scope".to_owned(),
-            }],
+            next_actions,
             scope_kind: ProofScopeKind::ExactAlgebraicModel,
             backends_used: backends,
             applicability_satisfied: true,

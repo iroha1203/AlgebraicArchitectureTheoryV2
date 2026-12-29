@@ -24,6 +24,7 @@ pub(crate) mod optimize_lower;
 pub(crate) mod optimize_math;
 pub(crate) mod optimize_verify;
 pub(crate) mod part7_groupoid;
+pub(crate) mod refuted_hints;
 pub(crate) mod restore;
 pub(crate) mod reuse;
 pub(crate) mod syzygy_diag;
@@ -985,7 +986,7 @@ fn run_finite_repair_path(
             )
         }
         FiniteRepairStatus::Refuted { detail } => {
-            let finding = Finding {
+            let mut findings = vec![Finding {
                 id: "f_fin_ref".to_owned(),
                 kind: FindingKind::Obstruction,
                 severity: Severity::Blocking,
@@ -993,7 +994,7 @@ fn run_finite_repair_path(
                 title: format!("`{}` の有限修復候補は存在しません", ch.qname),
                 detail: WireJson::obj([("detail", WireJson::Str(detail.clone()))]),
                 locations: Vec::new(),
-            };
+            }];
             let mut ref_certs = BTreeMap::new();
             ref_certs.insert(
                 "finite_repair".to_owned(),
@@ -1012,6 +1013,44 @@ fn run_finite_repair_path(
                     ("verified", WireJson::Bool(true)),
                 ]),
             );
+            findings.extend(
+                crate::solve::refuted_hints::collect_goal_pre_state_warnings(
+                    ctx.ir,
+                    snap_id,
+                    ch,
+                    &req.bindings,
+                    None,
+                ),
+            );
+            let mut next_actions = Vec::new();
+            if let Ok((active_invs, _)) = crate::solve::lower::resolve_active_targets(
+                ctx.ir,
+                ch,
+                &req.targets,
+                req.law_module.as_deref(),
+            ) {
+                let active_names: Vec<String> =
+                    active_invs.into_iter().map(|i| i.qname.clone()).collect();
+                if let Some((oos_finding, oos_actions)) =
+                    crate::solve::refuted_hints::analyze_out_of_scope_subject_violations(
+                        ctx,
+                        snap_id,
+                        ch,
+                        req,
+                        &active_names,
+                        &ref_certs,
+                    )
+                {
+                    findings.push(oos_finding);
+                    next_actions.extend(oos_actions);
+                }
+            }
+            next_actions.push(NextAction::AskHuman {
+                gate: HumanGate::ReviewConstraintsOrScope,
+                options: vec!["expand_allow_scope".to_owned(), "relax_goal".to_owned()],
+                reason: "no finite assignment within `allow` scope satisfies all constraints"
+                    .to_owned(),
+            });
             finalize_compute_outcome(
                 ctx,
                 cache_key,
@@ -1021,16 +1060,10 @@ fn run_finite_repair_path(
                     verdict: Verdict::Refuted,
                     interrupt_kind: None,
                     summary: detail,
-                    findings: vec![finding],
+                    findings,
                     candidates: Vec::new(),
                     missing_slots: Vec::new(),
-                    next_actions: vec![NextAction::AskHuman {
-                        gate: HumanGate::ReviewConstraintsOrScope,
-                        options: vec!["expand_allow_scope".to_owned(), "relax_goal".to_owned()],
-                        reason:
-                            "no finite assignment within `allow` scope satisfies all constraints"
-                                .to_owned(),
-                    }],
+                    next_actions,
                     scope_kind: ProofScopeKind::ExactAlgebraicModel,
                     backends_used: vec![BackendKind::FiniteRepair],
                     applicability_satisfied: true,

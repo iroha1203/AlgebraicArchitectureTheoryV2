@@ -4,7 +4,9 @@ use crate::args::GlobalOpts;
 use archsig_common::control::Control;
 use archsig_common::fs::{read_bounded_no_symlink, reject_symlink_if_exists};
 use archsig_ir::error::fs_err_to_ir;
-use archsig_ir::{IrError, IrResult, SourceFreshness, UnifiedIr, lower_bundle_with_control};
+use archsig_ir::{
+    IrError, IrResult, LowerOptions, SourceFreshness, UnifiedIr, lower_bundle_with_options,
+};
 use archsig_lang::check::{
     CheckedBundle, WorkspaceLoadOptions, load_workspace_with_options, parse_adhoc_workspace,
 };
@@ -32,11 +34,20 @@ impl LoadedContext {
     /// `bundle.workspace` は後続処理向けに保持する）。同一 `LoadedContext` に対して
     /// 2 回呼び出さないこと。
     pub(crate) fn lower_ir(&mut self, control: &Control) -> IrResult<UnifiedIr> {
-        let ir = lower_bundle_with_control(
+        self.lower_ir_with_options(control, LowerOptions::default())
+    }
+
+    pub(crate) fn lower_ir_with_options(
+        &mut self,
+        control: &Control,
+        options: LowerOptions,
+    ) -> IrResult<UnifiedIr> {
+        let ir = lower_bundle_with_options(
             &self.bundle,
             Some(&self.root_dir),
             &mut self.source_cache,
             control,
+            options,
         )?;
         self.bundle.archmap.snapshots.clear();
         self.bundle.archmap.interpretations.clear();

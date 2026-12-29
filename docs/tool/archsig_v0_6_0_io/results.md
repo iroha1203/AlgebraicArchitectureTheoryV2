@@ -123,13 +123,14 @@
 | `explain_observed_facts` / `explain_applicability` / `explain_backend_and_evidence` / `explain_reevaluation` | `handle`/`ir_sync`/`fact_count`/`total_fact_count`/`truncated`/`omitted_count`/`missing_fact_count`/`facts_scope`/`facts`（読込・低下失敗時は `ir_sync_error` 併記）, `applicability_satisfied`/`checks`, `backends_used`/`backend_reasons`（英語統一）/`certificate_summaries`（小配列・小オブジェクト展開）, `reevaluation_verified`/`reevaluation` | `archsig explain <handle>` 根拠 4 節（`ir_sync == "drifted"` 時は警告＋フラグ復元済み再実行コマンドを `next_actions[]` に付与） |
 | `why_not_fix_violated` / `why_not_allow_out_of_scope` / `why_not_goal_violated` / `why_not_invariant_violated` | `fix_kind`/`target`/`detail`, `reason`/`subject`/`field`/`assigned`/`detail`（未指定連動スロット競合時は `pinned_unspecified_slots` 併記）, `goal_kind`（`"goal" \| "invertible"`）/`expression`（表面 DSL 表記）/`detail`, `invariant`/`bindings`/`detail` | `solve --why-not` 違反理由 |
 | `unmodeled_changed_path` / `tla_liveness_violated` / `tla_bound_exceeded` / `coverage_gap` / `op_graph_separation_deficit` / `op_graph_extension_obstruction` | `path`/`detail`（`unmodeled_changed_path`）, `trace_steps[]`/`lasso_loop_start`/`exceeded_variables[]`（TLA+ 還流系）, `detail`/未分離ファイバー・最小追加観測（`coverage_gap`・`op_graph_separation_deficit`・`op_graph_extension_obstruction`） | `diff --impact` 未モデル化パス検知、`tla ingest` 活性違反・`TypeOK` 超過変数特定、`plan-obs --coverage` テスト漏れ、および `plan-obs --op-graph` 分離不足／延長障害 |
+| `goal_references_pre_state_of_allowed_slot` / `out_of_scope_subject_violations` | `change`/`clause_kind`/`clause_index`/`slots`/`suggested_primed_slots`/`detail`（`goal_references_pre_state_of_allowed_slot`）, `change`/`snapshot`/`out_of_scope_subjects`/`violated_invariants`/`detail`（`out_of_scope_subject_violations`） | `solve` の `refuted` 時診断（`goal`/`invertible` プライム漏れ警告、複数・スコープ外個体同時違反時の `--bind` 誘導） |
 
 ### 2.4 `next_actions[]`（AI 自律ループの機械可読ガイド）
 AI エージェントが次の 1 手を推測で誤らないよう、状態に応じて具体的な次アクションを返す。
 
 | `action` | 主なフィールド | 発行される状況 |
 | --- | --- | --- |
-| `"run_command"` | `command`, `reason` | 未決ハンドルに対する `archsig plan-obs --from ...`、鮮度ずれに対する `archsig diff --impact` や `archsig lock --relocate`、`diff --impact` 後の `archsig verify --from-diff <h>`、`explain` の `drifted` 時再実行、候補検算の `archsig verify --on ...`、TLA+ 反例還流後の `verify`/`plan-obs --test-cases --from-tla`/`solve` 等 |
+| `"run_command"` | `command`, `reason` | 未決ハンドルに対する `archsig plan-obs --from ...`、鮮度ずれに対する `archsig diff --impact` や `archsig lock --relocate`、`diff --impact` 後の `archsig verify --from-diff <h>`、`explain` の `drifted` 時再実行、候補検算の `archsig verify --on ...`、複数個体違反で `solve` が `refuted` となった際の個別 `--bind` 実行、TLA+ 反例還流後の `verify`/`plan-obs --test-cases --from-tla`/`solve` 等 |
 | `"record_observation"` | `snapshot`, `subject`, `field`, `suggested_locations`, `reason` | `unobserved_dependency` で不足スロットが特定されたとき |
 | `"run_tla"` | `command`, `reason` | ガード付き `operation` に `--all-words` を実行したとき、または並行インターリービング検証が必要なとき（`--workspace` / `--root` および実モジュール名を伝播） |
 | `"adjust_limit"` | `limit_name`, `current`, `observed`, `command` | 設定可能な SHIGURE 50 項目上限の `resource_limit_exceeded` 発生時（`max_cech_simplices`・`max_view_depth` 等の固定上限超過時は `"ask_human"` / `review_constraints_or_scope` を発行） |

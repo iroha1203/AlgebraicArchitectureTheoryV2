@@ -42,12 +42,44 @@ pub fn lower_bundle_with_cache(
     lower_bundle_with_control(bundle, root_dir, source_cache, &Control::unlimited())
 }
 
+/// `UnifiedIr` ローワリングのオプション。
+#[derive(Clone, Copy, Debug)]
+pub struct LowerOptions {
+    /// `DependencyGraph` を構築するかどうか（`diff` / `verify --all-words` のみ参照、既定 `true`）。
+    pub build_dependency_graph: bool,
+}
+
+impl Default for LowerOptions {
+    fn default() -> Self {
+        Self {
+            build_dependency_graph: true,
+        }
+    }
+}
+
 /// 共有 `SourceFileCache` と協調中断 `Control` を使って `CheckedBundle` を `UnifiedIr` へローワリングする。
 pub fn lower_bundle_with_control(
     bundle: &CheckedBundle,
     root_dir: Option<&Path>,
     source_cache: &mut SourceFileCache,
     control: &Control,
+) -> IrResult<UnifiedIr> {
+    lower_bundle_with_options(
+        bundle,
+        root_dir,
+        source_cache,
+        control,
+        LowerOptions::default(),
+    )
+}
+
+/// 明示的な `LowerOptions` を指定して `CheckedBundle` を `UnifiedIr` へローワリングする。
+pub fn lower_bundle_with_options(
+    bundle: &CheckedBundle,
+    root_dir: Option<&Path>,
+    source_cache: &mut SourceFileCache,
+    control: &Control,
+    options: LowerOptions,
 ) -> IrResult<UnifiedIr> {
     control
         .checkpoint(Checkpoint::Work)
@@ -73,9 +105,11 @@ pub fn lower_bundle_with_control(
     )?;
 
     let mut decl_kind_lookup = BTreeMap::new();
-    for (mn, lm) in &bundle.laws.modules {
-        for (dn, dk) in &lm.decl_kinds {
-            decl_kind_lookup.insert(format!("{mn}.{dn}"), *dk);
+    if options.build_dependency_graph {
+        for (mn, lm) in &bundle.laws.modules {
+            for (dn, dk) in &lm.decl_kinds {
+                decl_kind_lookup.insert(format!("{mn}.{dn}"), *dk);
+            }
         }
     }
 
@@ -111,16 +145,20 @@ pub fn lower_bundle_with_control(
     control
         .checkpoint(Checkpoint::Work)
         .map_err(|sig| IrError::interrupted(sig, "IR lowering interrupted"))?;
-    let dependency_graph = build_dependency_graph(&DepGraphInputs {
-        object_model: &object_model,
-        operation_system: &operation_system,
-        visibility_cover: &visibility_cover,
-        constraint_system: &constraint_system,
-        change_model: &change_model,
-        correspondence_model: &correspondence_model,
-        candidate_family: &candidate_family,
-        decl_kind_lookup: &decl_kind_lookup,
-    });
+    let dependency_graph = if options.build_dependency_graph {
+        build_dependency_graph(&DepGraphInputs {
+            object_model: &object_model,
+            operation_system: &operation_system,
+            visibility_cover: &visibility_cover,
+            constraint_system: &constraint_system,
+            change_model: &change_model,
+            correspondence_model: &correspondence_model,
+            candidate_family: &candidate_family,
+            decl_kind_lookup: &decl_kind_lookup,
+        })
+    } else {
+        crate::model::DependencyGraph::default()
+    };
 
     control
         .checkpoint(Checkpoint::Work)

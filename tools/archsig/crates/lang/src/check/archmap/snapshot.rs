@@ -8,7 +8,8 @@ use super::{
     require_origin,
 };
 use crate::ast::archmap::{
-    CandidateDecl, FieldAssign, OriginMode, RemoveDecl, SnapshotDecl, SnapshotItem, ValueExprKind,
+    CandidateDecl, FieldAssign, OriginKind, OriginMode, RemoveDecl, SnapshotDecl, SnapshotItem,
+    ValueExprKind,
 };
 use crate::check::conclusion_injection::reject_conclusion_injection;
 use crate::check::schema::{
@@ -17,6 +18,7 @@ use crate::check::schema::{
 use crate::check::value_type::{ValueTypeCtx, check_value_expr};
 use crate::error::LangResult;
 use crate::span::{SourceFile, Span};
+use crate::typed::CheckedValue;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
@@ -62,6 +64,8 @@ pub(super) struct AssignApplyCtx<'a> {
     pub subjects: &'a mut BTreeMap<String, Arc<MaterializedSubject>>,
     pub candidates: &'a mut Vec<MaterializedCandidateField>,
     pub updated_map_fields: &'a mut HashSet<(String, String)>,
+    pub local_protected_fields:
+        &'a mut HashMap<(String, String), (CheckedValue, String, OriginKind)>,
     pub anchored_origins: &'a mut HashSet<String>,
     pub vctx: &'a ValueTypeCtx<'a>,
     pub catalog: &'a CheckedSchemaCatalog,
@@ -72,7 +76,19 @@ pub(super) fn apply_assigns(
     assigns: &[FieldAssign],
     ctx: &mut AssignApplyCtx<'_>,
 ) -> LangResult<()> {
+    let mut seen_fields: HashSet<&str> = HashSet::with_capacity(assigns.len());
     for a in assigns {
+        if !seen_fields.insert(a.field.as_str()) {
+            return Err(span_err(
+                ctx.files,
+                a.span,
+                "duplicate_field_assignment",
+                format!(
+                    "duplicate assignment to `{}.{}` within the same block in snapshot `{}`",
+                    ctx.subj_id, a.field, ctx.snap_id
+                ),
+            ));
+        }
         let orig_id = a.by_origin.as_deref().unwrap_or(ctx.def_orig);
         let orig = require_origin(orig_id, ctx.origins, a.span, ctx.files)?;
         check_observed_snapshot_origin(ctx.snap_mode, orig, a.span, ctx.files)?;
@@ -109,6 +125,32 @@ pub(super) fn apply_assigns(
         let fty = resolve_subject_field_type(subj_ref, &a.field, a.span, ctx.catalog, ctx.files)?;
         let checked_val = check_value_expr(&a.value, &fty, ctx.vctx, ctx.files)?;
 
+        // 同一スナップショット内での異由来上書き防止ゲート（#8567 / #8579 整合）。
+        let slot_key = (ctx.subj_id.to_owned(), a.field.clone());
+        let mut preserve_protected_origin = false;
+        if orig.kind == OriginKind::LlmCandidate
+            && let Some((prev_val, prev_origin_id, prev_kind)) =
+                ctx.local_protected_fields.get(&slot_key)
+            && prev_origin_id != orig_id
+        {
+            if checked_val.as_ref() != Some(prev_val) {
+                return Err(span_err(
+                    ctx.files,
+                    a.span,
+                    "cross_origin_overwrite_blocked",
+                    format!(
+                        "refusing to overwrite `{}.{}` in snapshot `{}` (already recorded by `{prev_origin_id}` [{}]) with conflicting `llm_candidate` assignment by `{orig_id}`; record it as a coexisting `candidate` declaration and run `archsig triage`",
+                        ctx.subj_id,
+                        a.field,
+                        ctx.snap_id,
+                        prev_kind.as_str(),
+                    ),
+                ));
+            }
+            // 同値 `llm_candidate` 再記録は許可するが、元の保護由来（static_analysis / human_adopted）を降格させない。
+            preserve_protected_origin = true;
+        }
+
         let Some(subj_arc) = ctx.subjects.get_mut(ctx.subj_id) else {
             return Err(span_err(
                 ctx.files,
@@ -118,6 +160,17 @@ pub(super) fn apply_assigns(
             ));
         };
         let subj = Arc::make_mut(subj_arc);
+        if !preserve_protected_origin {
+            match (&checked_val, orig.kind) {
+                (Some(val), OriginKind::StaticAnalysis | OriginKind::HumanAdopted) => {
+                    ctx.local_protected_fields
+                        .insert(slot_key, (val.clone(), orig_id.to_owned(), orig.kind));
+                }
+                _ => {
+                    ctx.local_protected_fields.remove(&slot_key);
+                }
+            }
+        }
         if checked_val.is_none() {
             subj.fields.remove(&a.field);
         } else {
@@ -418,6 +471,8 @@ pub(super) fn materialize_snapshot(
 
     let mut newly_added_subjects: Vec<(String, String, Option<String>)> = Vec::new();
     let mut updated_map_fields: HashSet<(String, String)> = HashSet::new();
+    let mut local_protected_fields: HashMap<(String, String), (CheckedValue, String, OriginKind)> =
+        HashMap::new();
     let mut local_cand_keys: HashSet<(String, String, String)> = HashSet::new();
     let mut local_alias_keys: HashSet<(String, String, String)> = HashSet::new();
 
@@ -485,6 +540,7 @@ pub(super) fn materialize_snapshot(
                     subjects: &mut subjects,
                     candidates: &mut candidates,
                     updated_map_fields: &mut updated_map_fields,
+                    local_protected_fields: &mut local_protected_fields,
                     anchored_origins,
                     vctx: &vctx,
                     catalog,
@@ -536,6 +592,7 @@ pub(super) fn materialize_snapshot(
                     subjects: &mut subjects,
                     candidates: &mut candidates,
                     updated_map_fields: &mut updated_map_fields,
+                    local_protected_fields: &mut local_protected_fields,
                     anchored_origins,
                     vctx: &vctx,
                     catalog,
@@ -556,6 +613,7 @@ pub(super) fn materialize_snapshot(
                     live_types.remove(subject);
                     live_owners.remove(subject);
                     newly_added_subjects.retain(|(id, _, _)| id != subject);
+                    local_protected_fields.retain(|(sid, _), _| sid != subject);
                     for s_arc in subjects.values_mut() {
                         if s_arc.missing_map_keys.values().any(|m| m.contains(subject)) {
                             for missing in Arc::make_mut(s_arc).missing_map_keys.values_mut() {
@@ -581,6 +639,7 @@ pub(super) fn materialize_snapshot(
                     };
                     let _ = resolve_subject_field_type(s_arc, field, *span, catalog, files)?;
                     Arc::make_mut(s_arc).fields.remove(field);
+                    local_protected_fields.remove(&(subject.clone(), field.clone()));
                 }
                 RemoveDecl::CandidateField {
                     subject,
@@ -870,5 +929,171 @@ archmap M using S {
                 "p".to_owned()
             )))
         );
+    }
+
+    #[test]
+    fn issue_8579_rejects_duplicate_field_assignment_in_subject_and_update() {
+        let schema = r#"
+schema S79 version 1 {
+  entity Order "order" {
+    discount: Z "discount";
+    cap: Z "cap";
+  }
+}
+"#;
+        let law = "law L79 using S79 {}\n";
+        let dup_in_subject = r#"
+archmap M79 using S79 {
+  origin sa observed via static_analysis @ "a.rs:1";
+  origin llm observed via llm_candidate @ "a.rs:1";
+  snapshot v0 by sa {
+    subject o1: Order {
+      discount = 300 by sa;
+      discount = 200 by llm;
+      cap = 250;
+    }
+  }
+}
+"#;
+        let err = crate::test_support::check_inline_result(schema, law, dup_in_subject)
+            .expect_err("duplicate field assignment in subject must be rejected");
+        assert_eq!(err.code, "duplicate_field_assignment");
+        assert!(err.message.contains("o1.discount"), "msg={}", err.message);
+        assert!(err.line.is_some(), "expected line info on error: {err:?}");
+
+        let dup_in_update = r#"
+archmap M79 using S79 {
+  origin sa observed via static_analysis @ "a.rs:1";
+  snapshot v0 by sa {
+    subject o1: Order {
+      discount = 300;
+      cap = 250;
+    }
+    update o1 by sa {
+      discount = 250;
+      discount = 200;
+    }
+  }
+}
+"#;
+        let err_upd = crate::test_support::check_inline_result(schema, law, dup_in_update)
+            .expect_err("duplicate field assignment in update must be rejected");
+        assert_eq!(err_upd.code, "duplicate_field_assignment");
+        assert!(
+            err_upd.message.contains("o1.discount"),
+            "msg={}",
+            err_upd.message
+        );
+    }
+
+    #[test]
+    fn issue_8579_same_snapshot_cross_origin_overwrite_guard_and_allowed_evolutions() {
+        let schema = r#"
+schema S79 version 1 {
+  entity Order "order" {
+    discount: Z "discount";
+    cap: Z "cap";
+  }
+}
+"#;
+        let law = "law L79 using S79 {}\n";
+
+        // 1. Same snapshot: static_analysis -> conflicting llm_candidate update is rejected.
+        let blocked_sa = r#"
+archmap M79 using S79 {
+  origin sa observed via static_analysis @ "a.rs:1";
+  origin llm observed via llm_candidate @ "a.rs:1";
+  snapshot v0 by sa {
+    subject o1: Order {
+      discount = 300;
+      cap = 250;
+    }
+    update o1 by llm {
+      discount = 200;
+    }
+  }
+}
+"#;
+        let err = crate::test_support::check_inline_result(schema, law, blocked_sa)
+            .expect_err("conflicting llm_candidate update over static_analysis must fail");
+        assert_eq!(err.code, "cross_origin_overwrite_blocked");
+        assert!(
+            err.message.contains("candidate") && err.message.contains("triage"),
+            "msg={}",
+            err.message
+        );
+
+        // 2. Same snapshot: human_adopted -> conflicting llm_candidate update is also rejected.
+        let blocked_human = r#"
+archmap M79 using S79 {
+  origin hu observed via human_adopted @ "a.rs:1";
+  origin llm observed via llm_candidate @ "a.rs:1";
+  snapshot v0 by hu {
+    subject o1: Order {
+      discount = 300;
+      cap = 250;
+    }
+    update o1 by llm {
+      discount = 180;
+    }
+  }
+}
+"#;
+        let err_h = crate::test_support::check_inline_result(schema, law, blocked_human)
+            .expect_err("conflicting llm_candidate update over human_adopted must fail");
+        assert_eq!(err_h.code, "cross_origin_overwrite_blocked");
+
+        // 3. Same snapshot: same-value llm_candidate update is allowed, and keeps protection against subsequent conflict.
+        let same_then_conflict = r#"
+archmap M79 using S79 {
+  origin sa observed via static_analysis @ "a.rs:1";
+  origin llm1 observed via llm_candidate @ "a.rs:1";
+  origin llm2 observed via llm_candidate @ "a.rs:1";
+  snapshot v0 by sa {
+    subject o1: Order {
+      discount = 300;
+      cap = 250;
+    }
+    update o1 by llm1 {
+      discount = 300;
+    }
+    update o1 by llm2 {
+      discount = 150;
+    }
+  }
+}
+"#;
+        let err_chain = crate::test_support::check_inline_result(schema, law, same_then_conflict)
+            .expect_err("same-value llm_candidate must not downgrade static_analysis protection");
+        assert_eq!(err_chain.code, "cross_origin_overwrite_blocked");
+
+        // 4. Negative cases that MUST be accepted:
+        //    - extends + update across snapshots by llm_candidate
+        //    - coexisting `candidate` declaration in same snapshot
+        //    - same-snapshot promotion by `human_adopted`
+        let allowed = r#"
+archmap M79 using S79 {
+  origin sa observed via static_analysis @ "a.rs:1";
+  origin hu observed via human_adopted @ "a.rs:1";
+  origin llm observed via llm_candidate @ "a.rs:1";
+  snapshot v0 by sa {
+    subject o1: Order {
+      discount = 300;
+      cap = 250;
+    }
+    candidate o1.discount = 200 by llm;
+    update o1 by hu {
+      cap = 300;
+    }
+  }
+  snapshot v1 extends v0 by sa {
+    update o1 by llm {
+      discount = 200;
+    }
+  }
+}
+"#;
+        crate::test_support::check_inline_result(schema, law, allowed)
+            .expect("extends update, candidate coexistence, and human_adopted update must succeed");
     }
 }
