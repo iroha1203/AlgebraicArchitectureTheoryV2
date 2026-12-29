@@ -1814,6 +1814,421 @@ III では特に七角形の補グラフで、一頂点一個では等号、大�
 複数の写しについては各頂点同数の場合と個数が違う場合を分ける。
 上界で使う写像の連鎖が元の頂点だけで閉じるかを調べる。
 
+<a id="scale8"></a>
+### 10.3　32 元で二倍、二次の積だけで任意倍
+
+[反証済み no-go] **小さな反例と無界性。** 独立探索で閉路を使わずさらに縮んだ。
+有限体 $k$ と正整数 $r$ で
+$$
+             T=k[t]/(t^{3r}),\qquad S=k+t^rT,\qquad z=t^{3r-1}
+$$
+とする。$\mathfrak m^3=0$。任意の $n$ に対し $zI_n=UV$ を $T$ に移し、
+両因子を多項式へ持ち上げる。積は $t^{3r-1}(I_n+tH)$ となり、
+$k(t)$ 上で階数 $n$。従って $w_S(z)=1$ である。
+
+一方 $ze_i$ が $zN$ の基底なら $t^{r+j}e_i$（$0\le j<r$）の全てが
+$\mathfrak mN/\mathfrak m^2N$ で独立である。従属式に
+$t^{2r-1},t^{2r-2},\ldots,t^r$ を順に掛けて各係数を消去すればよい。
+よって $b(N)\ge r b(zN)$。$N=S$ では任意のイデアル $J$ で
+$\mu(J)\le\dim_k J/t^rJ=\dim_k\ker(t^r:J\to J)\le r$ なので等号になる。
+(10.1) は任意の倍率で破れる。
+$r=2$、$k=\mathbb F_2$ は $x=t^2,y=t^3$ を使って
+$\mathbb F_2[x,y]/(x^3,x^2y,y^2)$、$z=xy$ と書ける。
+$x^2$ も零にすると同じ $xy$ に対し今度は
+$\binom{x}{y}(y,x)=xyI_2$。幅比は $1/2$ のままで必要欄数が半減する。
+実際後者は $b(S)=2$、$b(zS)=1$ と分解の上界で挟める。
+長さ比は $1/4$ である。$ze_i$ が独立なら $e_i,xe_i,ye_i,ze_i$ は全て独立で、
+$xy,x,y$ をこの順に掛ければ分かる。$N=S$ が達成する。
+
+[開予想] **一行一列での最小性。** 32 元未満の有限局所環は長さ四以下。
+零と単元は直ちに一致する。極大イデアルが単項なら $b(S)=1$。
+$a\in\mathfrak m\setminus\mathfrak m^2$ に対しては、
+$\mathfrak m^2$ を含み $a$ を含まない超平面で割って単項の場合に戻せる。
+残りは $\dim_k\mathfrak m/\mathfrak m^2=2,\ \dim_k\mathfrak m^2=1$、
+$\mathfrak m^3=0,\ \mathfrak m^2=ka$ である。乗法による双線形形式の階数が二なら、
+双対基底を持ち上げて $aI_2$ は一欄で作れる。$b(S)=2$ は長さ三の真のイデアルが
+$\mathfrak m$ だけであることから従う。階数一なら根基の非零ベクトルの持ち上げ $u$ は
+$\mathfrak m u=0$ を満たす。$Su\cap\mathfrak m^2=0$ なので $S/Su$ で $a$ を残して
+単項の場合に戻せる。係数体の埋め込みは使っていない。
+
+
+<details>
+<summary>32 元の全巡回商、幅 1〜4 の根基内での全探索、無作為な商</summary>
+
+[有限計算で支持された予想] 二元体。$(x,y)$ の入力係数の空間 $U$ を全列挙した。$xy$ を一に取る積で同一視して、$x^2$ の出力を消すには $(v_x,v_y)\mapsto(0,v_x)$ の像を消す必要がある。最後は乱数種 52397、各千個の自由加群の商である。
+
+```python
+"""Exhaustive and randomized checks of the length-five scalar counterexample."""
+from itertools import combinations, product
+from fractions import Fraction
+from random import Random
+
+def rank(rows):
+    basis = {}
+    for a in rows:
+        while a:
+            i = a.bit_length()
+            if i not in basis:
+                basis[i] = a
+                break
+            a ^= basis[i]
+    return len(basis)
+
+def spaces(d):
+    for k in range(d+1):
+        for pivots in combinations(range(d),k):
+            extra=[(i,j) for i,p in enumerate(pivots) for j in range(p+1,d) if j not in pivots]
+            for m in range(1<<len(extra)):
+                x = [1<<p for p in pivots]
+                for q,(i,j) in enumerate(extra):
+                    if m>>q&1: x[i]|=1<<j
+                yield x
+
+def span(gens):
+    v = {0}
+    for g in gens:
+        v.update([a^g for a in v])
+    return frozenset(v)
+
+monomials = [(0,0),(1,0),(0,1),(2,0),(1,1)]
+X, Y, XX, Z = 2,4,8,16
+
+def mult(a,b):
+    p=0
+    for i,(ix,iy) in enumerate(monomials):
+        for j,(jx,jy) in enumerate(monomials):
+            if a>>i&1 and b>>j&1 and (ix+jx,iy+jy) in monomials:
+                p ^= 1<<monomials.index((ix+jx,iy+jy))
+    return p
+
+S=range(32)
+mul=[[mult(a,b) for b in S] for a in S]
+def check_ring():
+    for a,b,c in product(S,repeat=3):
+        assert mul[a][b]==mul[b][a]
+        assert mul[a][b^c]==mul[a][b]^mul[a][c]
+        assert mul[mul[a][b]][c]==mul[a][mul[b][c]]
+    assert [a for a in S if 1 not in mul[a]]==list(range(0,32,2))
+    assert mul[X][Y]==Z and mul[Y][Y]==0 and mul[X][X]==XX
+    print('ring, all 32^3 triples verified')
+
+def check_cyclic():
+    ideals=[span(g) for g in spaces(5) if all(mul[x][a] in span(g) for x in (X,Y) for a in g)]
+    def quotient_width(I):
+        widths=[]
+        for J in ideals:
+            if I<=J:
+                mJplusI=span([mul[x][a] for x in (X,Y) for a in J]+list(I))
+                widths.append(len(J).bit_length()-len(mJplusI).bit_length())
+        return max(widths)
+    widths = {I: quotient_width(I) for I in ideals if len(I)<32}
+    ratios={I:Fraction(int(Z not in I),b) for I,b in widths.items()}
+    assert max(ratios.values())==Fraction(1,2)
+    assert ratios[span([XX])]==Fraction(1,2)
+    print('cyclic quotients',len(widths),'max RHS',max(ratios.values()),
+          'witnesses',sorted(sorted(I) for I,q in ratios.items() if q==Fraction(1,2)))
+
+def check_inner():
+    # A single middle generator u in S^n gives the cyclic image S*u.
+    # Each listed pair is the image of a column in S^2.
+    g1=0
+    for a,b in product(S,repeat=2):
+        image={(mul[s][a],mul[s][b]) for s in S}
+        if {(Z,0),(0,Z)}<=image: g1+=1
+    assert g1==0
+    print('zI2, all 32^2 single generators excluded')
+    # For the radical case in arbitrary d write v in (F2^d)^2
+    # and let J(v_x,v_y)=(0,v_x). Maximal independent outputs
+    # = dim(im V + im J V) - dim(im J V).
+    # Here J comes from x^2 after identifying the xy pairing with I.
+    for d in range(1,5):
+        best,count=0,0
+        for U in spaces(2*d):
+            noise=[(v<<d)&((1<<(2*d))-1) for v in U]
+            n=rank(U+noise)-rank(noise)
+            best=max(n,best)
+            count+=1
+        assert best==d
+        print('radical factors d=%d, all %d spaces, max n=%d'%(d,count,best))
+
+def free_action(a,g,dim):
+    return sum(mul[a][g>>(5*i)&31]<<(5*i) for i in range(dim))
+
+def check_random_modules():
+    rng=Random(52397)
+    for dim in (1,2,3,5,8):
+        n=5*dim
+        for _ in range(1000):
+            R=[rng.getrandbits(n) for _ in range(rng.randrange(2*dim+1))]
+            J=[free_action(a,g,dim) for a in (1,X,Y,XX,Z) for g in R]
+            m=[1<<i for i in range(n) if i%5!=0]
+            m2=[1<<i for i in range(n) if i%5 in (3,4)]
+            z=[1<<i for i in range(n) if i%5==4]
+            t=rank(z+J)-rank(J)
+            mid=rank(m+J)-rank(m2+J)
+            assert mid>=2*t
+        print('1000 random quotients of S^%d, middle layer >=2t'%dim)
+
+if __name__=='__main__':
+    check_ring()
+    check_cyclic()
+    check_inner()
+    check_random_modules()
+```
+
+```text
+ring, all 32^3 triples verified
+cyclic quotients 11 max RHS 1/2 witnesses [[0], [0, 8], [0, 24]]
+zI2, all 32^2 single generators excluded
+radical factors d=1, all 5 spaces, max n=1
+radical factors d=2, all 67 spaces, max n=2
+radical factors d=3, all 2825 spaces, max n=3
+radical factors d=4, all 417199 spaces, max n=4
+1000 random quotients of S^1, middle layer >=2t
+1000 random quotients of S^2, middle layer >=2t
+1000 random quotients of S^3, middle layer >=2t
+1000 random quotients of S^5, middle layer >=2t
+1000 random quotients of S^8, middle layer >=2t
+```
+
+</details>
+
+<details>
+<summary>積の長さと幅の違い、桁を飛ばした部分環</summary>
+
+[有限計算で支持された予想] $\mathbb F_2$ で四次元までの平方零の可換行列対を列挙した。積が零なら $x$、非零なら $xy$ を読み、長さと幅の各比を最大化。後半は三つの標数で $r=1,2,3,4,8,17,40$、最高次の係数を取る乗法の階数と $t^r$ 倍の核を測った。
+
+```python
+from itertools import product,combinations
+from fractions import Fraction
+
+def rank(rows,p):
+    b={}
+    for row in rows:
+        v=[a % p for a in row]
+        for i,x in enumerate(v):
+            if not x:
+                continue
+            if i in b:
+                v=[(a-x*c)%p for a,c in zip(v,b[i])]
+                continue
+            b[i]=[a*pow(x,-1,p)%p for a in v]
+            break
+    return len(b)
+
+# All commuting square-zero x,y on F2^n, n<=4.
+def act(m,v):
+    y=0
+    for i,a in enumerate(m):
+        if v>>i&1: y^=a
+    return y
+def space(n):
+    yield (0,)
+    for k in range(1,n+1):
+        for P in combinations(range(n),k):
+            extra=[(i,j) for i in P for j in range(i+1,n) if j not in P]
+            for mask in range(1<<len(extra)):
+                vec={i:1<<i for i in P}
+                for a,(i,j) in enumerate(extra):
+                    if (mask>>a)&1: vec[i]+=1<<j
+                yield tuple(act(tuple(vec.values()),v) for v in range(1<<k))
+def basic(n):
+    rng=range(2**n)
+    spaces=list(space(n))
+    ss=[m for m in product(rng,repeat=n) if not any(act(m,c) for c in m)]
+    M=[[act(m,x) for x in rng] for m in ss]
+    sub=[{i: {f[x] for x in U} for i,U in enumerate(spaces)
+          if all(f[x] in U for x in U)} for f in M]
+    best=[(Fraction(),Fraction())]*2
+    total=[0,0]
+    for i,f in enumerate(M):
+        for j,g in enumerate(M):
+            if any(f[x]!=g[y] for x,y in zip(ss[j],ss[i])): continue
+            z={f[g[v]] for v in rng}
+            kind=int(len(z)>1)
+            total[kind]+=1
+            size=(z if kind else set(f))
+            if len(size)==1: continue
+            b=0
+            for u in sub[i].keys() & sub[j].keys():
+                L={x^y for x in sub[i][u] for y in sub[j][u]}
+                b=max(b,len(spaces[u]).bit_length()-len(L).bit_length())
+            a=len(size).bit_length()-1
+            best[kind]=tuple(map(max,best[kind],(Fraction(a,n),Fraction(a,b))))
+    print(n,total,[(str(x),str(y)) for x,y in best])
+    assert best[0][0]<=Fraction(1,2) and best[0][1]<=1
+    assert best[1][0]<=Fraction(1,4) and best[1][1]<=Fraction(1,2)
+for n in (1,2,3,4): basic(n)
+
+# Multiplication on t^r,...,t^(2r-1) followed by reading t^(3r-1).
+for p in (2,3,5):
+    tests=(1,2,3,4,8,17,40)
+    for r in tests:
+        basis=[0]+list(range(r,3*r))
+        for a in (r,):
+            assert len([j for j in basis if j+a>=3*r])==r
+        Q=[[int(i+j==3*r-1) for j in range(r,2*r)] for i in range(r,2*r)]
+        assert rank(Q,p)==r
+    print("truncated",p,tests)
+```
+
+```text
+1 [1, 0] [('0', '0'), ('0', '0')]
+2 [10, 0] [('1/2', '1'), ('0', '0')]
+3 [148, 0] [('1/3', '1/2'), ('0', '0')]
+4 [8296, 2520] [('1/2', '1'), ('1/4', '1/2')]
+truncated 2 (1, 2, 3, 4, 8, 17, 40)
+truncated 3 (1, 2, 3, 4, 8, 17, 40)
+truncated 5 (1, 2, 3, 4, 8, 17, 40)
+```
+
+</details>
+
+<a id="perfect8"></a>
+### 10.4　接続して読める倍率と、一つの実装で通せる倍率
+
+[開予想] **判別命題。** 空でない有限単純グラフ $H$ に §10.2 の積を入れた環を $S(H)$ とする。
+元のグラフの非空な全誘導部分グラフについて $M=z$ で (10.1) が成り立つことと、
+グラフの完全性とは同値である。有限体は一つ固定してもよく、写しを増やす必要もない。
+
+[開予想] **両辺を別の実験で測る。** まず [n1035 (1068)](../../docs/note/n1035_effective_radii_and_asymptotic_matrix_ranks.md)
+に従い、$L_i$ を $n\times s$、$R_i$ を $s\times n$ として
+$$
+ \beta(H)=\sup n/s,\qquad \sum_i L_iR_i=I_n,\qquad
+ L_iR_j+L_jR_i=0\quad(ij\text{ が辺}).                                   \tag{10.2}
+$$
+次に $a\times a$ ブロックを持つ行列 $X$ について
+$$
+ \eta(H)=\inf\frac{\operatorname{rank} X}{a},\qquad
+ X_{ii}=I_a,\quad X_{ij}=X_{ji},\quad
+ X_{ij}=0\quad(i\ne j,\ ij\text{ が非辺}).                                 \tag{10.3}
+$$
+全て正整数で変化させる。二番目は分数 Haemers 数にブロックの一致を課したもの。
+転置して一致する条件と異なる。答えは
+$$
+                  w_{S(H)}(z)=1/\beta(H),\qquad
+                  \sup_N b(zN)/b(N)=1/\eta(H).                             \tag{10.4}
+$$
+
+実装側は n1035 定理 336 の一組版である。因子に単元があれば、欄と入出力の基底変換をして
+左因子の一行一列を単位成分だけにする。入力には出力の逆の変換を施して積 $zI_n$ を保つ。
+右因子なら転置すればよい。残りは $n-1$ 件、$s-1$ 欄となる。
+$\beta\ge1$ なので単元を取り除く過程ではこれ以上の倍率を作れない。
+両因子が極大イデアルに入れば一次係数の条件はちょうど (10.2)。逆にその一次式が分解になる。
+
+接続先側は $a=\dim zN>0,\ q=\dim\mathfrak mN/\mathfrak m^2N$ と置く。
+$z$ 倍の $k$ 線形切断、$u_i$ 倍、剰余を合成して $B_i:k^a\to k^q$、
+中段から $u_i$ 倍して $zN$ に射影する写像を $A_i:k^q\to k^a$ とする。
+$X_{ij}=A_iB_j$ は (10.3) を満たす。$q\le b(N)$ で $b(zN)=a$ である。
+逆に (10.3) を階数 $q$ で $X_{ij}=A_iB_j$ と分解する。
+$N=k^a\oplus k^q\oplus k^a$ に
+$$
+        u_i(v,w,x)=(0,B_i v,A_i w),\qquad z(v,w,x)=(0,0,v)
+$$
+とし、各辺の元を積で作用させる。(10.3) はまさにこの作用が両順で一致する条件である。
+任意の頂点 $i$ と部分加群 $Y$ について
+$\mu(Y)\le\dim Y/u_iY\le\dim\ker(u_i:N\to N)=q$。
+中の段と最後の段の和で $q$ に届く。従って (10.4) が成り立つ。
+
+[開予想] **実装側の一つの単項式。** (10.2) を満たす実装について
+$$
+               \det\left(\sum_i x_i L_iR_i\right)
+$$
+は全て 1 の点で 1 である。非零係数の単項式の指数 $a_i$ を一組取ると、
+$\sum_i a_i=n$、どのクリーク $C$ でも $\sum_{i\in C}a_i\le s$ である。
+実際、形式変数で $x_i=y_i^2$ とすれば $C$ の項の和は
+$(\sum_{i\in C}y_i L_i)(\sum_{i\in C}y_i R_i)$ で階数は高々 $s$。
+$C$ の元の $x_i$ だけに一斉に変数 $T$ を掛けると、行列式の $T$ の次数は
+列展開で高々 $s$ となる。標数二でも単項式は合流しない。
+これは各辺の交差項を別々に零とする強い仮定を使わない。
+独立集合とクリーク分割に対しては
+$$
+              \alpha(H)\le\beta(H)\le\eta(H)\le\theta(H)                   \tag{10.5}
+$$
+となる。左端は独立集合の各座標での包含と射影を一欄にまとめればよく、中央は §10.2、
+右端はクリークごとに 1 の行列を置けばよい。
+完全グラフ理論の完全性があれば、全誘導部分で両端が同じである。
+
+### 10.5　奇数閉路とその補グラフの双方で差を出す
+
+[開予想] **定量形。** $m=2d+1,\ d\ge2$ とする。
+$$
+ \begin{aligned}
+ \beta(C_m)&\le m/2 < d+1-d/m \le \eta(C_m),\\
+ \beta(\overline C_m)&\le m/d < 2+5/(5d-1) \le \eta(\overline C_m).
+ \end{aligned}                                                           \tag{10.6}
+$$
+実装側は §10.4 の単項式の不等式を、前者では全辺、後者では連続しない
+$d$ 点からなるクリークの全巡回移動で足せばよい。
+接続側は (10.3) を $A_iB_j$ と分け、$I_i=\operatorname{im}B_i\subset k^q$ とする。
+$\dim I_i=a$ で $A_i$ は $I_i$ 上で $B_i$ の逆である。
+以下の添字は $m$ で巡回する。
+
+[開予想] **奇数閉路。** $I_i,I_{i+1}$ は $i+3,i+5,\ldots,i+2d-1$ の
+$d-1$ 個の $A$ の共通核に入る。この $d-1$ 点は独立集合なので核の余次元は $(d-1)a$。
+従って $s_i=\dim(I_i\cap I_{i+1})\ge(d+1)a-q$。
+$$
+ S_i=B_i^{-1}I_{i+1},\qquad T_i=B_{i+1}^{-1}I_i,\qquad
+ X_i=A_iB_{i+1}=A_{i+1}B_i,\qquad K_i=\ker X_i,\quad r_i=\operatorname{rank} X_i .
+$$
+$B_i v=B_{i+1} w$ なら $X_i v=w,\ X_i w=v$ である。
+$S_i$ と $T_i$ が等しいとまではいえない。両者は $\operatorname{im}X_i$ に入り、
+$S_i\subset K_{i-1}$、$T_i\subset K_{i+1}$ である。後者二つは二つ隣との積が零のため。
+従って $W_i=S_i\cap T_i$ は $K_{i-1}\cap K_{i+1}$ に入り、次元は $2s_i-r_i$ 以上。
+
+$W_i,W_{i+2},\ldots,W_{i+2(d-1)},S_{i+2d}$ をこの順に交わすと、
+初めと最後の交わりだけで既に零である。$W_i\subset K_{i-1}$ で
+$X_{i-1}$ は $S_{i-1}$ に単射だからである。連続する二つを入れる共通の核を使えば
+$$
+ 0\ge \sum_{j=0}^{d-1}(2s_{i+2j}-r_{i+2j})+s_{i+2d}
+                 -\sum_{j=0}^{d-1}(a-r_{i+2j+1}).
+$$
+$i$ で足すと階数が消えて $m\sum_i s_i\le md a$。これが第一行を与える。
+
+[開予想] **補グラフ。** 元の閉路で二つずつ進む順に並べ直すと、非辺は距離 $d$ の対である。
+$\delta=q-2a$ と置く。$I_i,I_{i+1}\subset\ker A_{i+d+1}$ より
+$\dim(I_i\cap I_{i+1})\ge a-\delta$。
+$$
+ P_i=\bigcap_{j=0}^{d-1} I_{i+j},\quad
+ W_i=A_i P_i,\quad W'_i=A_{i+d-1}P_i,\quad E_i=W_i\cap W'_i .
+$$
+各段で高々 $\delta$ 次元失うので $\dim W_i=\dim W_i'\ge h=a-(d-1)\delta$。
+$W_i,W'_i$ は同じ $X_{i,i+d-1}$ の像に入る。
+$A_i$ が $I_{i+d}$ を消すのでこの像は高々 $\delta$ 次元、
+従って $\dim E_i\ge 2h-\delta$ である。
+
+一方、$W_i,W'_{i-d}$ はともに $\ker X_{i,i-1}$ に入る。
+実際、$W_i$ を $B_i$ で戻すと $I_{i+d-1}$ にも入り $A_{i-1}$ が消し、
+$W'_{i-d}$ を $B_{i-1}$ で戻すと $I_{i-d}$ にも入り $A_i$ が消す。
+この核は高々 $\delta$ 次元である。$X_{i,i-1}$ は
+$B_i^{-1}I_{i-1}$ 上単射だからである。
+そこで
+$$
+               W_i,\qquad E_{i-d},\qquad E_{i-2d}=E_{i+1}
+$$
+を順に交わす。隣同士は今の型の共通核に入る。最初と最後は
+$X_{i,i+1}$ が一方で単射、他方で零なので交わりが零である。
+従って $0\ge h+2(2h-\delta)-2\delta=5a-(5d-1)\delta$。
+これが第二行を与える。二つの像を交換する写像を恒等写像とみなす必要はなかった。
+
+[開予想] **結論。** Chudnovsky–Robertson–Seymour–Thomas の強完全グラフ定理により、
+完全でなければ誘導部分に今のどちらかが現れる。
+従って説 II が残り、七角形の補グラフだけで説 I と III の指定した予測が破れる。
+完全グラフ理論の複製補題を補グラフに使えば、完全なグラフの各頂点を
+異なる個数の独立な写しに替えても性質は保たれる。
+この結論は **全誘導部分** への量化に依存する。
+五角形に、その全点と隣接する独立な三頂点を加えると、全体では独立数もクリーク分割数も 3、
+五角形だけ抜き出すと差がある。
+
+[開予想] **さらに鋭い予測（検算前）。** 五角形の独立探索で得た次元評価から、
+全ての奇数閉路で実装側だけをもっと強く試せる。
+(10.2) の分子は $s$ 欄当たり、単項式なら $\lfloor ms/2\rfloor$ まで可能性が残る。
+交差項を相殺できることに着目しても、実は独立集合だけで得る $ds$ が最良だと予測する。
+二番目の説を破る最初の候補は $s=2$ の七角形で七件、九角形で九件である。
+逆に一つの欄に複数の要素を選んだ全ての線形結合でも、空間の重なりを測って
+それぞれ六件、八件以下になればこの強化を支持する。
+独立な写しを $t$ 個に増やした五角形についても、$2t+10$ の余分が残るか $2t$ で止まるかを調べる。
+
 <a id="old-evidence"></a>
 ## 第 1〜6 サイクルの結果と検算
 
