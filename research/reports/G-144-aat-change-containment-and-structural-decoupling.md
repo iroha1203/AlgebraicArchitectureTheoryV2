@@ -7271,7 +7271,7 @@ ranks, pair ranks, S J D K A [11, 11, 11] [21, 21, 21] 33 24 24 3 21
 
 [開予想] **X1 全体。** $k\ge3$、有限非自明群 $G_0$ の非自明既約表現の最小次数を $D$ とする。
 一件で $k$ 個の元の積が単位元でないことを要求する。
-基準は独立一様。各部門で
+基準は独立一様。既約表現はユニタリに取り、各部門で
 $$
         W_i(g)=\bigoplus_{\rho\ne1}
                (D/d_\rho)^{(k-2)/(2k)}\sqrt{d_\rho}\,\rho(g)
@@ -9172,7 +9172,7 @@ $$
 このテンソル積を置く。作用素ノルムで抑え、中央の列について Cauchy–Schwarz を用いると
 $\sqrt{M_A M_B M_C}(\|M_0\|_{\rm op}^2+\|M_1\|_{\rm op}^2)^{b/2}$ 以下。
 $n=8192,\ b=1024$、各 8,448 ビットなら $2^{-24.86}$ 未満である。
-固定点数の平均は 1 なので、半数以上動く全件の測度は $(1-2/n)^b>0.778$ である。
+固定点数の平均は 1 なので、半数以上動く全件の測度は $(1-2/n)^b$ 以上で、$0.778$ を超える。
 
 [開予想] 別に、各許可の各射影で密度 $\epsilon=1/(9n^2)$ 以下の部分を切り分け、
 全員の残部だけで (12.10) を要求してもよい。
@@ -9666,6 +9666,16 @@ $d=2,t=4$ で対数の中は $7/2$。二つの役割を区別しない集計で�
 例えば $A=B=C=\left(\begin{smallmatrix}1&1\\1&-1\end{smallmatrix}\right)$ のとき跡は零である。
 $C$ だけで負の一か所を右上へ移せば跡は $4$ になる。
 
+[開予想] **この実験の限界。** この三次式では、別の簡単な試験が (12.11) からの下界よりも強くなる。
+$C$ と、$A$ の第一行、$B$ の第一列以外を固定する。残る二列の符号を $a,b$ とすれば、
+跡は $C_{11} a\cdot b$ と $a,b$ のアフィン式との和になる。
+二人の記録を固定し、今の $C$ と組める場合にはその直積で跡が一定である。
+四隅の差を取ると $a$ の差と $b$ の差の張る二空間が直交する。
+$r$ 次元のアフィン空間は、独立な $r$ 座標への射影が単射だから、符号列を高々 $2^r$ 本しか含まない。
+従って一つの記録対では高々 $2^d$ 組。
+固定した成分について平均すると $M_A M_B\ge 2^d\Pr[T=t]$ となる。
+(12.11) の目的は主項が消えないことの検査である。この族で既知の全下界を超えたとはいえない。
+
 <details>
 <summary>三次式の全配置と、異なる標数での経路数</summary>
 
@@ -9978,6 +9988,367 @@ print('reassignments',2,1023)
 U V C, direct sufficient 754 1946
 conditional exclusion from 1024 1024 1109
 reassignments 2 1023
+```
+
+</details>
+
+### 12.16　案件ごとに分担を替える場合（査読での追加比較）
+
+[開予想] **元の比較を広げる。** §12.9 の四方式では全案件に同一の分担を採用した。
+工学査読で、振替表と $U,V,C$ を案件ごとに使い分ける案が出た。
+提出前に移行案件を固定し、残りを直結とし、必要ならその振替表も使うとする。
+どの分担でも一括の成功が必要で、現在の提出を知る審査側は全件を使ってよい。
+
+[開予想] **(12.1) による下限。** 移行を $m$ 件で済ませられたとする。
+それらの入力を通常枠の一組に固定し、残る $1024-m$ 件のみ変える。
+各部門の許可をこの固定値と組めるものに限り、そこから直結分を取り出せる。
+直結の入力の独立性と許可が保たれ、三つの記録の枠は一括分を丸ごと使ってよい。
+よって
+$$
+     \left((8192-1)(1-2/8192)\right)^{1024-m} \le 2^{12672}.
+$$
+指数 975 でこの式は破れる。したがって **少なくとも 50 件** は移行する必要がある。
+全件を同じ管理方式にする制限はこの結論に使わなかった。
+現在の入力によって無償で移行案件を選び直せるとはしていない。
+
+[開予想] **無条件の実装。** 583 件を $U,V,C$ に移し、残る 441 件では振替表を用いる。
+直結の開始部門を $A,C,B$ の順に $x=193,y=206,z=42$ 件とする。
+§12.8 で、異なる開始部門のものも移行したものもまとめ、一つの $s,h$ を選ぶ。
+各案件で二つの像が異なる点が半数以上という条件は同じであり、四分の一以上の進捗が保たれる。
+必要な回数の上限は、整数で $n_0=1024,\ n_{j+1}=\lfloor3n_j/4\rfloor$ とすると 22。
+全員に $22\cdot26=572$ ビットで表を渡す。
+
+[開予想] 第 $a+1$ 回を零 $\lfloor a/2\rfloor$ 個、1 一個、$a$ の偶奇一ビットで表す。
+$u$ 件の回数の合計は $D(u)=\sum_j\min(n_j,u)$ 以下なので、
+回の指定の長さは $E(u)=2u+\lfloor(D(u)-u)/2\rfloor$ 以下。
+部門 $A$ は移行案件の回を読む必要がない。従って各部門の本体は
+$$
+\begin{aligned}
+ 572+E(441)+13x+14y+z&=8181,\\
+ 572+E(1024)+1024+13x+12z&=8180,\\
+ 572+E(1024)+1024+12y+13z&=8185
+\end{aligned}
+$$
+ビット以内で、32 バイトを足しても 1,056 バイトに収まる。
+件ごとの局所検査は §12.8 と同じ。表の数は同節の上限の範囲であり、
+計数表の初期化と最大の選択は 22 回分で済む。予約対象では各案件を元と同じく 13 ビット二欄で処理する。
+新しい審査は $1+583+512=1096$ 件となる。
+従って §12.9 の 1,536 件を全方式にわたる最小値と解してはならない。
+この拡張でも、限られた容量で分担変更が必須かという主判断に (12.1) が使える。
+最小移行件数を決めるには、上限 583 と予想による下限 50 の間が残る。
+
+<details>
+<summary>混在案の局所復号</summary>
+
+[有限計算で支持された予想] 半数または全ての区画が移る 1,024 件で記録を組み立てる。設定表の移行件数の最適化はしていない。末尾は実際に使った回数、回数指定の元の長さの総和、各本体の長さ。
+
+```python
+from array import array
+from random import Random
+from math import log2
+
+l=13
+q,b=2**l,1024
+w=32-l
+mask=(1<<w)-1
+assert array('I').itemsize==4
+rng=Random(144210)
+D=list(range(q))
+def tab(p):
+    return array('I',((x<<w)|rng.randrange(1<<w) for x in p))
+def inverse(t):
+    r=array('I',[0])*q
+    for i,e in enumerate(t):
+        r[e>>w]=(i<<w)|((-e)&mask)
+    return r
+def comp(y,x):
+    r=array('I',[0])*q
+    for i,u in enumerate(x):
+        v=y[u>>w]
+        r[i]=(v&~mask)|((u+v)&mask)
+    return r
+def generate():
+    for j in range(b):
+        # Choose a final change moving exactly half, or all, of the upper addresses.
+        S=D[:]
+        rng.shuffle(S)
+        if j%8:S=S[:q//2]
+        P=D[:]
+        for a,c in zip(S,S[1:]+S[:1]):P[a]=c
+        P=tab(P)
+        rng.shuffle(S:=D[:])
+        A=tab(S)
+        rng.shuffle(S)
+        B=tab(S)
+        V=comp(B,A)
+        C=comp(P,inverse(V))
+        assert comp(C,V)==P
+        assert comp(V,inverse(A))==B
+        yield (A,B,C,V)
+def bit(x,h):
+    return (x&h).bit_count()&1
+def binary(x,width):
+    return format(x,'0%db'%width)
+from fractions import Fraction as F
+b,q=1024,8192
+alpha=(q-1)*F(q-2,q)
+assert alpha**975>2**12672>=alpha**974
+left=[b]
+while left[-1]:
+    left.append(3*left[-1]//4)
+print('population envelope',left)
+head=26*(len(left)-1)
+def ledger(x,y,z):
+    r=x+y+z
+    full=sum(left)
+    sub=sum(min(r,n) for n in left)
+    def length(n,s):return 2*n+(s-n)//2
+    f,h=length(b,full),length(r,sub)
+    return [head+h+13*x+14*y+z,head+f+b+13*x+12*z,head+f+b+12*y+13*z]
+best=(0,0,0,0)
+for z in range(257):
+    for x in range(257):
+        y=(8192-ledger(x,0,z)[2])//12
+        if y<0 or ledger(x,y,z)[1]>8192:continue
+        while y>=0 and max(ledger(x,y,z))>8192:y-=1
+        if y>=0:best=max(best,(x+y+z,x,y,z))
+r,x,y,z=best
+print('one construction',best,ledger(x,y,z),'migrated',b-r,'reviews',1+b-r+512)
+
+for i in range(1,len(left)):
+    code='0'*((i-1)//2)+'1'+str((i-1)%2)
+    assert 2*code.index('1')+int(code[-1])+1==i
+# A,C,B first, then U,V,C.
+rows=list(generate())
+order=[0]*x+[2]*y+[1]*z+[3]*(b-r)
+group={}
+for j,(A,B,C,V) in enumerate(rows):
+    a,bb,c=((A,B,C),(B,C,A),(C,A,B),(None,V,C))[order[j]]
+    group[j]=(a,bb,inverse(c))
+bodies=[['']*b for _ in range(3)]
+total=0
+links=[]
+while group:
+    counts=[0]*q
+    for a,bb,ci in group.values():
+        for i in D:
+            k=a[i]>>w if a is not None else i
+            counts[i]+=(bb[k]>>w)!=(ci[i]>>w)
+    s=max(D,key=counts.__getitem__)
+    assert 2*counts[s]>=len(group)
+    vals={}
+    bins=[[] for _ in range(l)]
+    for j,(a,bb,ci) in group.items():
+        k=a[s]>>w if a is not None else s
+        v=bb[k]>>w
+        d=v^(ci[s]>>w)
+        if d:
+            bins[d.bit_length()-1].append(d)
+            vals[j]=k,v,d
+    h=0
+    for k,ds in enumerate(bins):
+        if sum(bit(d,h) for d in ds)*2<len(ds):
+            h|=1<<k
+    links.append((s,h))
+    total+=len(group)
+    size=len(group)
+    t=len(links)-1
+    tag='0'*(t//2)+'1'+str(t%2)
+    for j,(k,v,d) in vals.items():
+        if bit(d,h):
+            e=str(bit(v,h))
+            r=order[j]
+            if r==3:
+                bodies[1][j]=bodies[2][j]=tag+e
+            else:
+                u=binary(k,l)
+                bodies[r][j]=tag+u
+                bodies[(r+1)%3][j]=tag+u+e
+                bodies[(r+2)%3][j]=tag+e
+            del group[j]
+    assert 4*len(group)<=3*size
+
+assert 2*l*len(links)<=head
+seeds=''.join(binary(s,l)+binary(h,l) for s,h in links).ljust(head,'0')
+messages=[seeds+''.join(t) for t in bodies]
+for i,msg in enumerate(messages):
+    assert len(msg)<=ledger(x,y,z)[i]<=8192
+    bits=binary(int.from_bytes(int(msg.ljust(8192,'0'),2).to_bytes(1024,'big'),'big'),8192)
+    p=head
+    for j,row in enumerate(rows):
+        r=order[j]
+        if r==3 and i==0:continue
+        k=bits.index('1',p)
+        idx=2*(k-p)+int(bits[k+1])
+        p=k+2
+        u=2*l*idx
+        s,h=int(bits[u:u+l],2),int(bits[u+l:u+2*l],2)
+        role=(i-r)%3
+        if role!=2 and r!=3:
+            y0=int(bits[p:p+l],2)
+            p+=l
+        else:y0=s
+        t=row[3] if r==3 and i==1 else row[i]
+        if role==0:
+            assert (t[s]>>w)==y0
+        elif role==1:
+            assert bit(t[y0]>>w,h)==int(bits[p])
+            p+=1
+        else:
+            assert bit(inverse(t)[s]>>w,h)!=int(bits[p])
+            p+=1
+    assert p==len(msg)
+print('mixed',len(links),total,[len(s) for s in messages])
+```
+
+```text
+population envelope [1024, 768, 576, 432, 324, 243, 182, 136, 102, 76, 57, 42, 31, 23, 17, 12, 9, 6, 4, 3, 2, 1, 0]
+one construction (441, 193, 206, 42) [8181, 8180, 8185] migrated 583 reviews 1096
+mixed 11 2953 [7177, 7408, 7413]
+```
+
+</details>
+
+<details>
+<summary>査読での別計算</summary>
+
+[有限計算で支持された予想] 符号行列の全 4,096 組、四乗和を閉じた歩道で取る計算、6 点の合成、7 個の名前の全ての部分集合の組。ほかに符号付きの辞書 48,000 標本、複素階数一の 1,440 標本を検査。
+
+```python
+from fractions import Fraction as F
+from itertools import product, combinations, permutations
+from math import prod, log2
+from collections import Counter
+
+# Signs. Direct sum over all 4,096 triples with no multiplication tables.
+X=list(product([-1,1],repeat=4))
+def score(x,y,z):
+    return sum(x[2*i+j]*y[2*j+k]*z[2*k+i] for i,j,k in product(range(2),repeat=3))
+hist=Counter(score(*w) for w in product(X,repeat=3))
+assert hist[4]==896 and sum(k*k*v for k,v in hist.items())==8*4096
+print("sign",sorted(hist.items()))
+# Real trace on eight letters including signs. Sample two distinct permissions per axis.
+# Check the uniform budget and several biased weights.
+from random import Random
+r=Random(4)
+A=[(1,1,0,0),(1,-1,0,0),(0,0,1,1),(0,0,1,-1),(1,0,0,-1),(0,1,1,0)]
+# Tighten to sum of two bases by adjoining missing two rows
+A+=[(1,0,0,1),(0,1,-1,0)]
+assert all(sum(a[i]*a[j] for a in A)==4*(i==j) for i,j in product(range(4),repeat=2))
+# V=A/2. mu_i depends on x via h^2. q_i proportional to (1,2)^2.
+def core(A,h):
+    labels=list(product(range(2),repeat=3))
+    allx=list(product(range(8),repeat=3))
+    score_sq={w:score(*(A[x] for x in w))**2 for w in allx}
+    T={w:F(score(*(A[x] for x in w)),prod(h[x] for x in w)) for w in allx}
+    # Construct all axis-shared boxes via fibers for each level, then sample.
+    rs=0; n=0; overlap=0; m=0; raw=0
+    for t in sorted(set(T.values())-{F(0)}):
+        S={w for w,v in T.items() if v==t}
+        axes=[]
+        for i in range(3):
+            f={}
+            for w in S:f.setdefault(w[:i]+w[i+1:],set()).add(w[i])
+            axes.append(sorted(set(q for g in f.values() for k in range(1,len(g)+1) for q in combinations(sorted(g),k))))
+        if not all(len(ax)>1 for ax in axes):continue
+        for _ in range(4000):
+            B=[r.sample(ax,2) for ax in axes]
+            val={}
+            raw+=1
+            for z in labels:
+                box=list(product(*(B[i][z[i]] for i in range(3))))
+                if all(w in S for w in box):
+                    for w in box:val.setdefault(w,[]).append(z)
+            if not val: continue
+            n+=1
+            bu=sum(score_sq[w] for w in val)
+            assert bu**2<=8*64**2
+            if any(len(z)>1 for z in val.values()):
+                overlap+=1; m=max(m,bu)
+            if not all(len(set(z[i] for zz in val.values() for z in zz))>1 for i in range(3)):continue
+            for ex in product([(1,2),(2,1),(1,1)],repeat=3):
+                a=sum(score_sq[w]*max(prod(ex[i][z[i]] for i in range(3)) for z in zz) for w,zz in val.items())
+                den=prod(x*x+y*y for x,y in ex)*64**2
+                rs=max(rs,F(a*a,den))
+                assert a*a<=den
+    print("signed overlap",h,raw,n,overlap,F(m,64),rs)
+for h in ((1,)*8,(1,2,1,2,2,1,2,1)):core(A,h)
+# Compute the fourth moment from closed walks.
+a=[F(x,65) for x in [1]+[16]*4];b=[F(x,102) for x in [2]+[25]*4]
+def phase(i,j):return F(1) if 0 in [i,j] or i==j else F(-1,20)
+mass=sum(a[i]*b[j] for i,j in product(range(5),repeat=2) if phase(i,j)==1)
+t4=sum(a[i]*b[j]*a[k]*b[l]*phase(i,j)*phase(k,j)*phase(k,l)*phase(i,l) for i,j,k,l in product(range(5),repeat=4))
+assert mass**2-4*t4==F(33,1221025)
+print("12.5",mass,t4,mass**2-4*t4)
+# Compare the denominator to the 1056 B budget without using logarithms or the paper's Bonferroni bound.
+n=8192
+def exclude(size):
+    return 2**(12*size)*n**1024 < ((n-1)*(n-2))**1024
+assert exclude(1109) and not exclude(1110)
+print("conditional log success 1056",12*1056-1024*log2((n-1)*(1-2/n)))
+# Robust no-anchor. Search every choice of a rotation and of a point for a positive return, by actual composition.
+n=6;J={0,1,2}
+g=[p for p in permutations(range(n)) if sum(p[i]>p[j] for i,j in combinations(range(n),2))%2==0]
+sets=([p for p in g if p[0]==0 or p[1]==1],[p for p in g if not {p[0],p[1]}&J],[p for p in g if {p.index(0),p.index(1)}<=J])
+assert all(any(z[y[x[i]]]!=i for i in [0,1]) for x,y,z in product(*sets))
+for rot in range(3):
+    s=sets[rot:]+sets[:rot]
+    assert all(any(z[y[x[i]]]==i for x,y,z in product(*s)) for i in range(n))
+    count=Counter((i,v) for p in s[0] for i,v in enumerate(p))
+    assert min(count.values())/720>1/(9*n*n)
+print("safe without anchor",list(map(len,sets)))
+# Count common intersections by fusing two endpoint overlaps as a set mask; check every case of disjointness.
+k=1;h=6;r=k+h;N=2**r-1
+agree=0;peak=0
+for x,y,z in product(range(1,N+1),repeat=3):
+    multi=(x&y&z).bit_count()
+    peak=max(peak,multi)
+    agree+=bool(multi)
+assert agree==8**r-7**h*(8**k-(2**k-1)**3)
+print("split level",peak,agree,15+F(agree,N**3))
+# Verify (12.8) with a redundant complex frame of low-rank matrices.
+from math import prod
+r=Random(6)
+v=[(1,0),(0,1),(1,1j),(1,-1j)]
+W=[tuple(a*b.conjugate() for a in u for b in w) for u in v for w in v]
+assert all(sum(x[i]*x[j].conjugate() for x in W)==9*(i==j) for i,j in product(range(4),repeat=2))
+lookup={w:score(*(W[i] for i in w)) for w in product(range(16),repeat=3)}
+def enlarge(w):
+    val=lookup[w];a=[[i] for i in w]
+    for i in r.sample(range(3),3):
+        for j in r.sample(range(16),16):
+            if j not in a[i]:
+                a[i].append(j)
+                if any(lookup[z]!=val for z in product(*a)):a[i].pop()
+    return tuple(tuple(sorted(x)) for x in a)
+def c_sq(b):
+    return F(sum(round(abs(sum(W[x][j] for x in b))**2) for j in range(4)),9*len(b))
+cases=intersect=0;mx=F(0)
+for level in set(lookup.values())-{0}:
+    allowed=[w for w,v in lookup.items() if v==level]
+    boxes=sorted({enlarge(r.choice(allowed)) for _ in range(300)})
+    for _ in range(120):
+        B=r.sample(boxes,min(len(boxes),r.randint(2,8)))
+        X=[set(product(*box)) for box in B]
+        U=set.union(*X)
+        cases+=1
+        intersect+=len(U)<sum(map(len,X))
+        cost=prod(sum(c_sq(a) for a in set(ax)) for ax in zip(*B))
+        ratio=F(len(U)*round(abs(level)**2),9**3)**2/cost
+        assert ratio<=1
+        mx=max(mx,ratio)
+print("rank one, complex",cases,intersect,mx)
+```
+
+```text
+sign [(-8, 32), (-4, 896), (0, 2240), (4, 896), (8, 32)]
+signed overlap (1, 1, 1, 1, 1, 1, 1, 1) 16000 5914 49 3/8 1/128
+signed overlap (1, 2, 1, 2, 2, 1, 2, 1) 32000 5346 1696 3/8 45/1024
+12.5 61/221 23248/1221025 33/1221025
+conditional log success 1056 -639.4589343171556
+safe without anchor [108, 72, 72]
+split level 7 1273609 31999354/2048383
+rank one, complex 1440 316 64/729
 ```
 
 </details>
