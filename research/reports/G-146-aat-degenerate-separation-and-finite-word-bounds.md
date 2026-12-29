@@ -361,6 +361,233 @@ $z$ 以外が線形同型で最後がモニック二次式なので、第二文�
 | 部分 | C で充足 | 壁が未達 | 部分 | 未達 | C で充足 | 中心未通過 |
 
 
+## 5　二つの二次操作で予想 Q を反証する
+
+[反証済み no-go] [n1037 §8.2](../../docs/note/n1037_polynomial_word_length_bounds_and_nilpotent_thresholds.md#82-二次操作で指数の塔の高さは変数数に比例するか) の予想 Q は、**ガードなし、二文字、整数係数、一次残差、標数零の幾何点**で破れる。任意の素標数でも同じ手数を達成できる。
+
+[紙上証明済み・査読通過] 規模を比べるため、$f^{[r]}$ を $r$ 回の反復とし、非負整数上で
+
+$$
+ E_0=1,\quad E_{j+1}=2^{E_j},\qquad
+ F_0(t)=t+1,\quad F_{i+1}(t)=F_i^{[t]}(t)
+$$
+
+とする。この節の $F_i$ は増大率であって、個々の変更写像とは区別する。$F_1(t)=2t,\ F_2(t)=t2^t$ である。
+[第3サイクルの事前比較](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/issues/8595#issuecomment-8183309229) は、同じ二文字の装置に通常の入力と平方零の入力を通すものだった。
+
+| 説 | 通常の入力 | 平方零の入力 | 結果 |
+|---|---|---|---|
+| Q | 高さ $O(N)$ の塔以内 | 同左 | 反証 |
+| 塔を越すのは厚みの効果 | 塔以内 | 塔を越える | 反証 |
+| 同じ状態を次の桁の反復にも使える | 先頭だけで $F_h(n)$ 手必要 | 同左 | 両方で達成 |
+
+**定理 5。** $h,n\ge0$ とする。$N=9h+2n+8$ 座標で、最短違反が有限かつ $F_h(n)$ 手以上である系が存在する。操作は二次以下の二つ、残差は一座標の読み出しである。整数版の係数は $0,\pm1$ で足りる。
+
+### 5.1　必要な投入量を逆算する
+
+[紙上証明済み・査読通過] 自然数 $X,Y,K_1,\ldots,K_h$ を零から始める。先頭で $X$ を任意回一つずつ増やし、手続き $P_h$ を通った後、$X$ を $n$ 回減らせれば受理する。減らす辺は直前に正値を要求する。
+
+* $P_0$ は $X$ を一つ減らして戻る。
+* $P_i$ は $P_{i-1}$ を任意回呼び、戻るたびに $K_i$ を一つ増やす。次いで $X,K_i$ を各一つ減らして $Y$ を一つ増やす組を任意回行う。最後に同時に $(X,Y,K_i)\leftarrow(Y,0,0)$ として戻る。
+
+呼出し時と復帰時に $Y$ とその層以下の補助変数は全て零である。$Y$ を使うのは下位を呼び終わってからでよい。
+$P_i$ が $t$ 以上を返せる必要十分条件は、入力が $F_i(t)$ 以上であること。実際、下位を $k$ 回呼んだ後に $v$ 残り、その後の組を $l$ 回行うなら $k,v\ge l$ であり、帰納法で
+
+$$
+ X_{\rm in}\ge F_{i-1}^{[k]}(v)\ge F_i(l).
+$$
+
+逆に $k=l=t$ を選び、下から順に必要量を満たす実行を使えばよい。各 $F_i$ は単調で恒等以上である。
+丁度の量から一度も余らせない実行を以下で標準実行と呼ぶ。
+
+### 5.2　全ての誤分岐を二つの全域写像に含める
+
+[紙上証明済み・査読通過] 制御位置を次の表で指定する。文字は実行順で読む。$\rho_i=C_{i+1}$（$i<h$）、$\rho_h=A_n$ とする。空欄に対応する辺はない。
+
+| 位置 | 0 | 1 |
+|---|---|---|
+| $G$ | $X$ を増やし $G$ | $E_h$ |
+| $E_0$ | $X$ を減らし $\rho_0$ | |
+| $E_i\ (i>0)$ | $E_{i-1}$ | $U_i$ |
+| $C_i$ | $K_i$ を増やし $E_i$ | |
+| $U_i$ | $X$ を減らし $V_i$ | $(X,Y,K_i)\leftarrow(Y,0,0)$ として $\rho_i$ |
+| $V_i$ | $K_i$ を減らし $Y$ を増やして $U_i$ | |
+| $A_j\ (j>0)$ | $X$ を減らし $A_{j-1}$ | |
+| $A_0$ | | |
+
+位置は $4h+n+3$ 個である。データ列を $z$ と書く。各文字について、表の辺 $e:q\to r$ ごとにアフィン更新 $T_e$ と、減らす前の変数（減算がないとき $1$）を読む $g_e$ を定める。
+各位置に $s_q,p_q$ を置き、最初は $s_G=1,p_G=c$ 以外を全て零とする。$c=1$ が通常の入力である。
+
+$$
+ s'_r=\sum_{e:q\to r}s_q,\qquad
+ z'=\sum_{e:q\to r\ \mathrm{all}}s_q T_e(z),\qquad
+ p'_r=\sum_{e:q\to r}p_q g_e(z),\qquad h_{\rm obs}=p_{A_0}.             \tag{3}
+$$
+
+中央の和だけはその文字の全辺にわたる。$s$ は一つの位置でだけ $1$、辺がないと全て零になる。$p$ は同じ位置で $c$ に検査値を全て掛けたものとなる。最初の不正な減算は必ず零を掛けるので、その後データが負になっても違反は復活しない。
+従って全域の二文字で十分である。初期点一つの違反は全初期点共通の安定手数の下界になる。
+
+標準実行の $P_i$ 内の手数を $T_i(t)$ と書くと
+
+$$
+ T_0(t)=1,\qquad
+ T_i(t)=4t+2+\sum_{j=0}^{t-1}T_{i-1}(F_{i-1}^{[j]}(t)),\qquad
+ D=F_h(n)+1+T_h(n)+n.                                                \tag{4}
+$$
+
+どの成功路も最後の $t$ 回の下位呼出しで、後ろから数えて順に $t,F_{i-1}(t),\ldots$ 以上を返す必要がある。
+呼出しと復帰に各一手、組に二手、切替えと終了に各一手だから (4) が最小である。ただしこの等号は標準実行の検査積が残るときのものとする。
+
+$F_3(n)\ge E_n$、$F_4(n)\ge F_3(F_3(n))\ge E_{2^n}$（$n\ge2$）。従って **$h=4$ を固定**し $n$ を増やすだけで $E_{C(2n+44)}$ を任意の固定 $C$ に対して越す。$c=u$、$k[u]/(u^2)$ に替えると、指定した初期条件で全ての被約試験を全語で通ったまま、同じ最短手数を要する。§5.3 の体を $k$ とすればよい。全初期点で $B_{\rm red}=0$ と主張するものではない。□
+
+
+### 5.3　周期が長くても検査積が消える場合
+
+[紙上証明済み・査読通過] 正標数でも一つの単元 $a$ を用い、自然数 $j$ を $[j]=a^j-1$ で表せる。増減は $y\mapsto a^{\pm1}(y+1)-1$、減算時の検査は $y$ である。通常の加算表示では $[j]=j$ とする。
+独立反証から得た次の判定は、有限体の濃度と標数の差に加え、零因子が起こす消失も扱える。
+
+**命題 6。** 任意の可換環で、$W(t)=\prod_{j=1}^t[j]$ とし、
+
+$$
+ J_1(t)=W(2t)W(t),\qquad
+ J_i(t)=W(t)^2\prod_{j=0}^{t-1}J_{i-1}(F_{i-1}^{[j]}(t))\quad(i\ge2)
+$$
+
+とする。$H_0(t)=W(t+1),\ H_i(t)=J_i(t)W(t)$（$i\ge1$）と置く。
+(3) の違反があることと $cH_h(n)\ne0$ は同値であり、あるときの長さは (4) である。
+
+**証明。** 連続する正の $t$ 個の $[j]$ の積は $W(t)$ の倍数である。加算版は二項係数、乗算版は $\mathbb Z[T]$ で $T^j-1$ を円分多項式に分け、区間に $d$ の倍数が少なくとも $\lfloor t/d\rfloor$ 個あることから従う。環の中で除算しない。
+自然数上で不正な経路は最初の違反で $[0]=0$ を掛ける。
+$P_1$ で出力が $t$ 以上なら連続した $X$ の減算が $2t$ 回以上、$K_1$ の減算が $t$ 回以上ある。
+さらに上の各層では最後の $t$ 回の下位呼出しに (4) と同じ順で帰納法を使い、最後の組の $X,K_i$ で $W(t)^2$ を得る。
+尾部 $n$ 回も同様で、$h=0$ なら $P_0$ と連続する。どの受理路の積も $H_h(n)$ の倍数で、標準実行の積は丁度それに等しい。□
+
+体上で $c=1$ のとき、加算なら正標数、乗算なら $a$ の有限位数が $F_h(n)$ 以下だと、先頭の投入量をその周期で減らして全く同じ状態にできるので成功しない。
+反対に標準実行のどの計数値も $F_h(n)$ を越えない。よって周期がこれより大きいか無限なら成功する。例えば任意の素標数の代数閉体で十分大きな位数を選べる。
+
+[反証済み no-go] 環への単なる周期判定の延長は、加算では $\mathbb Z/6,\ h=0,n=2$（$3!=0$）、乗算では $\mathbb Z/9,\ a=4,h=0,n=1$（位数 $3$、$[1][2]=0$）で破れる。
+検算 3 の探索範囲で法を増やす順にこれらが最小である。$\mathbb Z[\epsilon]/(\epsilon^2)$ の $1+\epsilon$ でも位数は無限だが検査二回で消える。
+
+[紙上証明済み・査読通過] 下表は逆算した標準語の手数と、出力量からの順方向の独立検算である。
+$0\le x\le2048$ の表を層ごとに作り、下位の最大出力量を $k$ 回反復した値と $k$ の小さい方の最大値を取った。下位の最大値が単調なので、各回でそれを選んでよい。二文字での幅優先探索は (3) から直接計算し、$h=0,1,2$ で最短長を照合した。
+
+| $h$ | $n$ | 最小の投入量 | 最短長 | 加算、法 11 |
+|---|---|---|---|---|
+| 0 | 2 | 3 | 7 | 7 |
+| 1 | 2 | 4 | 19 | 19 |
+| 2 | 2 | 8 | 55 | 55 |
+| 3 | 2 | 2048 | 12355 | 検出不能 |
+
+最後の行は法 $65537$ で $a=2$ と $3$ でも成否が分かれる。逆算、順方向、円分因子、剰余環上の全周期の検査範囲とコードを末尾に載せた。独立査読では法 2–21 を素数冪に分け、付値を使った逆向き最短路 85,850 件を別に照合した。§6.1 の小例（位置表に必要なビット数に縮めたもの）も検算 3 の最後で扱う。
+
+
+## 6　場所ごとの座標数が何段の反復を支えるか
+
+[紙上証明済み・査読通過] $N,b\ge1$、$K=bN$ とする。変更と単元ガードは二次以下、観測は一次以下、有限な文字数は自由とする。
+$b(S)\le b$ での $D,R$ の有限値の最大を $D_*(N,b),R_*(N,b)$ と書く。$D_{\rm field}$ は $D_*$ のうち $b$ 個以下の体の直積だけを使った最大である。
+
+**定理 7。** $r=\lceil\log_2(5K+6)\rceil$ とする。$K\ge4(r+1)^2$ のとき
+
+$$
+ F_{K-4r-4}(2)\ \le\ \min(D_{\rm field},R_*)\ \le\
+ \max(D_{\rm field},R_*)\ \le\ F_{K+7}(2).                           \tag{5}
+$$
+
+右端は全ての $K$ で成り立つ。左端は任意に指定した $b$ 個の標数で達成できる下界である。$b=1$ でガードを全て除いても左端は保たれる。
+$R_*$ は元の環の冪零の深さに依存しない。$D_*$ の上側にはまだ隔たりがある。
+
+### 6.1　ほぼ全ての座標を使う下界
+
+[紙上証明済み・査読通過] (3) の文字数の節約をやめ、辺に別々の名前を付ける。$n=2,\ h=K-4r-4$ とする。
+場所をまたぐ代入はできないため、$U_i$ の終了時に $X,K_i$ を零にして新しい位置に移る。そこで $Y$ を減らして $X$ を増やす辺を任意回使い、残った $Y$ を零にして戻る。
+復元できる量はもとの $Y$ 以下で、全量を復元できる。§5.1 はそのまま成立し、制御位置は $5h+5$ 個になる。
+$h+2$ 個の計数用の座標を各体に分けて置く。増減、消去、保持は各場所だけでできる。各減算はその場所だけで単元を検査する。正標数では十分大きい位数の表示を使う。
+各文字の係数は直積の成分ごとに自由に選べる。
+
+* $b\ge r$ なら、位置の二進表示を一ビットずつ別の場所に置く。各辺で始点の全ビットをガードで照合する。ビット $z$ が $1$ なら $z$、$0$ なら $1-z$ を要求する。同じ場所で減算もあれば二つを掛けても二次である。行先のビットを定数で書く。受理位置からだけ実行できる一辺で専用座標を零から $1$ にする。
+* $b<r$ なら $N\ge 3r+2$ である。一つの場所に各ビットごとに二座標を置き、初めは値に対応する片方だけを $1$ にする。各辺は始点の指定側だけを読み、行先の指定側に写し、他方を零にする。始点を一ビットでも違えるとその対は永久に零である。末尾で別の文字を反復し、受理ビットに対応する座標 $z_j$ の積を $y'_1=z_1,\ y'_j=y_{j-1}z_j$ で読む。この間はビットと計数値を保ち、他の文字では $y$ を全て零に戻す。初期 $y=0$ から $y_r\ne0$ になるには正しい受理が必要である。
+
+観測は、指定した場所で専用座標または $y_r$ を読み、他の場所では $D$ 用に $0$、$R$ 用に $1$ を読む。
+$b=1$ なら減算検査の積を §5.2 のように一座標に蓄え、積の読み出しをもう一段延ばせばガードも要らない。
+全て $K$ 座標内に収まる。従ってどちらの成功にも少なくとも $F_h(2)$ 手がかかる。□
+
+
+### 6.2　異なる標数を通る上界
+
+[紙上証明済み・査読通過] まず一つの系の最短語を一つ取り、長さ $i=0,1,\ldots$ の末尾と、その直前にいた点を並べる。各行は自分の点で成功し、より短い行はその点で失敗する。
+$R$ では各剰余体で $G_wh_w$ を取る。体の直積の $D$ では終点で $h\ne0$ となる場所を一つ選び、そこで $G_wh_w$、他で $G_w$ を取る。
+異なる行でも同じ場所では係数が同じ体にあるため、§2.1 の簡約を **名前の変数なしに、場所ごとに体上で** 行える。先頭係数の大小を比べる必要もない。
+
+既に処理した全場所で指数が成分ごとに以下、未処理の他の場所の積が現在行で全て非零となる前の行だけを使う。先頭単項式で割れる限り簡約し、後の場所に残す式を掛け直す。簡約に使った全ての前の行について、残る場所の非零条件を引き継ぐ。§2.1 と同じ帰納法で、最後に先頭単項式の指数を連結した $\alpha_i\in\mathbb N^K$ が残り、
+
+$$
+ k<i\ \Longrightarrow\ \alpha_k\not\le\alpha_i
+$$
+
+となる。途中で同じ場所の係数以外は割っていない。
+
+**次数。** $a_0(i)=2^{i+3},\ a_{j+1}(i)=(2+a_j(i))^{(N+1)(i+2)}$ とする。
+最初の次数は合成と積を合わせて $a_0(i)$ 以下。場所を一つ処理するとき、$A=a_j(i)$ 以下の次数の一行には高々 $(1+A)^N$ 回の簡約しか起きない。次数順で先頭単項式が毎回下がるからである。
+他の場所の積の次数は、もとの $A$ に前の行までの最大次数をこの回数だけ足したもの以下。行 $0$ から $i$ までで $A(1+(1+A)^N)^i\le a_{j+1}(i)$ が得られる。
+$z=K+8+i$ とすれば $\log_2(2+a_b(i))\le z^{3b+1}\le 2^{z^3}$ だから、全成分は $2^{2^{z^3}}$ 以下である。
+
+**長さ。** 初め全体を一つの $\mathbb N^K$ として持つ。一つの $j$ 次元の部分で指数を一つ選ぶたび、その後の同じ部分の指数は、少なくとも一つの自由座標が選んだ値を下回る。
+その座標と値で分け、重なれば最初の該当座標を選ぶ。元の部分を高々 $j\,2^{2^{z^3}}$ 個の $(j-1)$ 次元の部分で置き換えればよい。$j=0$ なら消える。既に固定した座標は同じなので比較を保つ。
+時計 $z$ は一手で一つ進む。どの時点でも部分の総数は
+
+$$
+ 1+zK\,2^{2^{z^3}}\ \le\ F_4(z)
+$$
+
+以下である（$z\ge9$、例えば $F_3(z)$ は既に $F_2$ の四回以上の反復を含む）。
+
+次元 $j$ 以下の部分だけを選ぶ連続区間の終了時計は、開始が $z$ なら $F_{j+5}^{[2]}(z)$ 以下と帰納する。
+$j=0$ は個数から従う。$j>0$ では次元 $j$ を選べるのは高々 $F_4(z)$ 回。
+その間と前後の小さい次元の区間に帰納法を使う。次元 $j$ の一手も含め $F_{j+4}$ の $3(F_4(z)+1)$ 回の反復で足りる。
+これは $z+F_{j+5}(z)$ 回以下だから帰納が閉じる。
+最後に $F_{K+6}(2)\ge K+8$ より $F_{K+5}^{[2]}(K+8)\le F_{K+7}(2)$。これで (5) を得た。□
+
+同じ体 $k$ に全係数を置く全域系で、初期値を任意の $k$ 代数に取る場合にも、$D$ は一列の簡約で抑えられる。引く前の短い残差がその代数で零だからである。
+従って幾何点から任意の厚みへ移っても、この係数条件とガードなしのもとでは、最悪の反復の段数は $N+O(\log(N+1))$ で共通になる。
+
+
+### 6.3　既知の計算量とここで比べた量
+
+[紙上証明済み・査読通過] 体上の全域多項式操作については、多項式オートマトンの全語零判定が非常に近い。
+Benedikt, Duff, Sharad, Worrell, [Polynomial automata: Zeroness and applications](https://doi.org/10.1109/LICS.2017.8005101)（LICS 2017、[書誌](https://github.com/AliaumeL/transducer-bib/blob/815f0aed4a57176b82a3cf7fd3e5278eeb99ff71/hilbert-method.bib)）の定理 1 と系 1 から同値判定の Ackermann 完全性が得られるとの[後続論文の記述](https://github.com/lclem/lax-946791/blob/0168b3fee2e2575f955043b618d5f2a961d86f99/paper/05_Hadamard.tex#L728-L730)がある。
+Ghosh と Lopez の [Computability of Equivariant Gröbner bases](https://github.com/AliaumeL/AtomicHilbert/blob/58aab374c926b91376030f407f0be2ee24cd762f/src/applications.tex) では体上の無限変数の対称性を用いた零判定も扱う。
+確認した範囲は公開されたこれらの資料で、LICS 原論文の全文、リセット付きカウンタの逆計算や制御された Dickson 列の長さに関する文献の全てまでは照合していない。急増大そのものの初出を主張しない。
+
+計算量から (3) の二次・二文字・一次残差という制約や、(5) の各環境の**状態座標だけ**を数えた段数は引用していない。上では構成と証明を与えた。通常の有理係数入力での困難性からも、n1037 §7.18 の二次化と有限全探索を通じて Q のような小さな上限への疑いが生じる。
+同じ二文字でも一つを禁止すれば残った一文字だけでは §5.2 の受理路は書けない。全ての一文字系が Q の範囲に収まるかは残る。
+定理 7 を使えば、有限個の拠点が同時に通す復旧語に、文字数や拠点ごとの標数を予算に入れずに上限を設定できる。上限を $B$ とすると $m$ 文字の列挙数は $\sum_{i=0}^B m^i$ であり、値は非常に大きいので実装の試験回数には向かない。具体系では小さな証明や §4 の判定を優先する。
+
+[開予想] **引継ぎ。** 残すのは (5) の上下評価と (3) の全域二文字での反証。塔の上限と「厚みだけが塔を越す原因」という説明を退ける。
+次に判別するのは、係数を任意の環に戻した $D_*$、および具体テストを全て通る実現の最小検出次数にも、同じ $K$ 段が現れるかである。
+
+
+## 第 3 サイクルの判定
+
+[反証済み no-go] **固定実現の最小検出次数を $K$ だけで抑える案。** 各査読から一座標の反例が出た。
+$s\ge1$ とし、$A=\mathbb Z/2^{s+1}$、$x_0=0$、変更を $x'=2^s,\ x'=x^2$、観測を $x$ とする。
+$D=1$、全被約試験で全語零だが、局所 Artin 環への写像では $2$ が極大イデアルに入る。
+その $s$ 乗を零とする試験では見えず、$A$ 自身でようやく見える。$k[u]/(u^{s+1})$ と $u^s$ でも同じ。
+正の遅れを問う最小の座標数、場所数、語長で破れ、無関係な座標を足しても破れる。これは $D_*$ の上界の反証にはならない。
+
+| 独立査読 | 中心候補の認定 | 部分結果 |
+|---|---|---|
+| 厳密性・反証 | Major。固定係数から既に深さが生じる | No major findings。付値で逆向きにも最短路を検算 |
+| 新規性・波及 | Major。平方零の信号を一つ掛けるだけでは最小次数を決めない | No major findings。文字数・係数・積・段数の明示性を評価 |
+| 工学 | Major。入力精度と、試験で区別すべき仕様が必要 | No major findings。周期だけでは環を選べず、語長と全列挙数も異なる |
+
+| 1 反証 | 2 鋭さ | 3 根拠・壁 | 4 新規性 | 5 波及 | 6 工学 | 7 査読 |
+|---|---|---|---|---|---|---|
+| 中心反証 | 反例確定 | 根拠のみ | B・C で進展 | B・C に帰結 | A が未達 | 部分のみ通過 |
+
+[開予想] **差し戻し。** 残すのは定理 5–7。既に入力された高次成分まで動的な深さとする説明を退ける。
+次の一問は、静的な入力の精度を別に測れば、共通に配る変更の語長と、退化を検出する次数に双方向の評価が得られるかである。
+
+
 <details>
 <summary>検算 1　独立反証の全探索、直積と局所環</summary>
 
@@ -856,6 +1083,619 @@ for rule in [('b','a'),('a','b')]:
 ```text
 ('b', 'a') 4096 words, loss over Q and F2(T) [8, 8]
 ('a', 'b') 4096 words, loss over Q and F2(T) [0, 0]
+```
+
+</details>
+
+<details>
+<summary>検算 3　二文字での下界、算術、順方向と逆方向</summary>
+
+[紙上証明済み・査読通過] Python 3.11 以上、標準ライブラリのみ。
+
+```python
+from functools import cache
+from math import prod
+from collections import deque
+
+# 逆方向の要求最小値から最短の実行を作る。0 と 1 は実行順。
+@cache
+def plan(i, n):
+    if i == 0:
+        return n+1, "0"
+    x, calls = n, []
+    for j in range(n):
+        x, word = plan(i-1, x)
+        calls.append("0"+word+"0")
+    return x, "".join(calls[::-1])+"1"+"00"*n+"1"
+
+def path(h, n):
+    x, w = plan(h, n)
+    return x, "0"*x+"1"+w+"0"*n
+
+# 剰余環で、各辺の検査値を出す。
+def run(h, n, word, a, mod):
+    x = y = 0
+    ks = [0]*(h+1)
+    it, guards = iter(word), []
+    def inc(x):
+        return (x+1 if a is None else a*(x+1)-1) % mod
+    def dec(x):
+        guards.append(x)
+        return (x-1 if a is None else pow(a,-1,mod)*(x+1)-1) % mod
+    def sub(i):
+        nonlocal x, y
+        if not i:
+            assert next(it) == "0"
+            x = dec(x)
+            return
+        while next(it) == "0":
+            sub(i-1)
+            assert next(it) == "0"
+            ks[i] = inc(ks[i])
+        while next(it) == "0":
+            x = dec(x)
+            assert next(it) == "0"
+            ks[i], y = dec(ks[i]), inc(y)
+        x, y, ks[i] = y, 0, 0
+    while next(it) == "0":
+        x = inc(x)
+    sub(h)
+    for j in range(n):
+        assert next(it) == "0"
+        x = dec(x)
+    assert x == y == sum(ks) == 0 and next(it, None) is None
+    return prod(guards) % mod
+
+for h,n in [(0,2),(1,2),(2,2),(2,3),(3,2)]:
+    x, w = path(h,n)
+    hit = [bool(run(h,n,w,a,m)) for a,m in
+           [(None,2),(None,5),(None,9),(None,2053),(2,65537),(3,65537)]]
+    assert hit[3] and hit[5]
+    print(h,n,x,len(w),hit)
+
+# 順方向にデータと検査値の積を同時に列挙する。
+# cap は先頭投入量。正の出力を保ち、同じ残量・検査積では最短だけを残す。
+def first(h,n,cap,mod):
+    def sub(i,x):
+        if not i:
+            return {(x-1,x%mod):1} if x else {}
+        work = deque([(x,0,1,0)])
+        seen, ans = set(), {}
+        while work:
+            v, k, p, t = work.popleft()
+            if (v,k,p,t) in seen:
+                continue
+            seen.add((v,k,p,t))
+            r = p
+            for b in range(min(v,k)+1):
+                key = (b,r)
+                ans[key] = min(ans.get(key,10**9),t+2*b+2)
+                r = r*(k-b)*(v-b) % mod
+            # Pi-1(0) は i>1 で繰り返せる。ここでは n>0。
+            if v:
+                for (z,u),dt in cache_sub(i-1,v).items():
+                    if z:
+                        work.append((z,k+1,p*u%mod,t+dt+2))
+        return ans
+    cache_sub = cache(sub)
+    good = []
+    for x in range(cap+1):
+        for (v,p),t in cache_sub(h,x).items():
+            if v>=n and p*prod(range(v-n+1,v+1))%mod:
+                good.append((x,x+1+t+n))
+    return min(good,default=None)
+
+for h,n in [(0,2),(1,2),(2,1),(2,2)]:
+    x,w = path(h,n)
+    hits = []
+    for m in range(2,41):
+        ans = first(h,n,x+2,m)
+        if ans:
+            assert ans == (x,len(w)) and run(h,n,w,None,m)
+            hits.append(m)
+        else:
+            assert not run(h,n,w,None,m)
+    print("nonzero",h,n,hits)
+
+# 下位の最大到達量の表だけで前から解く。投入量の逆算式は使わない。
+best = [-1]+list(range(2048))
+for i in range(1,5):
+    nxt = []
+    for x in range(len(best)):
+        k = m = 0
+        y = x
+        while y > m:   # これ以上 y が増えることはない
+            y = best[y]
+            k += 1
+            m = max(m, min(k,y))
+        nxt.append(m)
+    assert nxt == sorted(nxt)
+    best = nxt
+    print(i,"first with 2", next((x for x,y in enumerate(best) if y>=2), None),
+          "last two", best[-2:])
+```
+
+```text
+0 2 3 7 [False, True, True, True, True, True]
+1 2 4 19 [False, True, True, True, True, True]
+2 2 8 55 [False, False, False, True, True, True]
+2 3 24 153 [False, False, False, True, True, True]
+3 2 2048 12355 [False, False, False, True, False, True]
+nonzero 0 2 [4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]
+nonzero 1 2 [5, 7, 9, 10, 11, 13, 14, 15, 17, 18, 19, 20, 21, 22, 23, 25, 26, 27, 28, 29, 30, 31, 33, 34, 35, 36, 37, 38, 39, 40]
+nonzero 2 1 [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]
+nonzero 2 2 [11, 13, 17, 19, 22, 23, 25, 26, 29, 31, 33, 34, 37, 38, 39]
+1 first with 2 4 last two [1023, 1024]
+2 first with 2 8 last two [7, 8]
+3 first with 2 2048 last two [1, 2]
+4 first with 2 None last two [1, 1]
+```
+
+```python
+from collections import deque
+from itertools import product
+
+# 辺は (到着, 検査座標, データのアフィン変換)。
+def graph(h,n):
+    Q = ["G","E0"]+[p+str(i) for i in range(1,h+1) for p in "ECUV"]
+    Q += ["A"+str(i) for i in range(n,-1,-1)]
+    X,Y = 0,1
+    edges = {}
+    def edge(q,b,r,test=None,changes=()):
+        edges[Q.index(q),b] = Q.index(r),test,changes
+    def ret(i):
+        return "C"+str(i+1) if i<h else "A"+str(n)
+    edge("G",0,"G",None,[(X,X,1)])
+    edge("G",1,"E"+str(h))
+    edge("E0",0,ret(0),X,[(X,X,-1)])
+    for i in range(1,h+1):
+        E,C,U,V = [p+str(i) for p in "ECUV"]
+        K = i+1
+        edge(E,0,"E"+str(i-1))
+        edge(C,0,E,None,[(K,K,1)])
+        edge(E,1,U)
+        edge(U,0,V,X,[(X,X,-1)])
+        edge(V,0,U,K,[(K,K,-1),(Y,Y,1)])
+        edge(U,1,ret(i),None,[(X,Y,0),(K,None,0),(Y,None,0)])
+    for i in range(n,0,-1):
+        edge("A"+str(i),0,"A"+str(i-1),X,[(X,X,-1)])
+    return len(Q), edges
+
+def check(h,n,m):
+    q,E = graph(h,n)
+    D = (0,)*(h+2)
+    S = (1,)+(0,)*(q-1)
+    init = D,S,S
+    todo, seen = deque([(init,0)]), {init}
+    while todo:
+        (d,s,p),t = todo.popleft()
+        if p[-1]:
+            return t
+        for b in [0,1]:
+            a,u,v = [0]*len(D),[0]*q,[0]*q
+            for (j,c),(r,k,changes) in E.items():
+                if c!=b or not (s[j] or p[j]):
+                    continue
+                u[r] += s[j]
+                v[r] += p[j]*(1 if k is None else d[k])
+                image = list(d)
+                for dest,src,z in changes:
+                    image[dest] = z+(0 if src is None else d[src])
+                for i,y in enumerate(image):
+                    a[i] += s[j]*y
+            nxt = tuple(tuple(x%m for x in w) for w in (a,u,v))
+            if nxt not in seen:
+                seen.add(nxt)
+                todo.append((nxt,t+1))
+
+for h,n in [(0,2),(1,2),(2,2)]:
+    print("binary BFS",h,n,[check(h,n,m) for m in [2,3,5,7,9,11]])
+
+# 位置をビットごとに照合する場合。すべての辺の始点・終点を自由にした有限検査。
+for q in range(2,10):
+    k = (q-1).bit_length()
+    def bits(v):
+        return [(v>>i)&1 for i in range(k)]
+    for a,b,c,e in product(range(q),repeat=4):
+        states = [(1-r,r) for r in bits(a)]
+        out = [((1-z)*v[j],z*v[j]) for v,j,z in zip(states,bits(b),bits(c))]
+        chain = [0]*k
+        for _ in range(k):
+            chain = [w*v[j] for w,v,j in zip([1]+chain,out,bits(e))]
+        assert chain[-1] == (a==b and c==e)
+print("bit check 2..9 OK")
+```
+
+```text
+binary BFS 0 2 [None, None, 7, 7, 7, 7]
+binary BFS 1 2 [None, None, 19, 19, 19, 19]
+binary BFS 2 2 [None, None, None, None, None, 55]
+bit check 2..9 OK
+```
+
+```python
+"""Python 3.9+。円分多項式の指数と剰余環で別々に全探索する。"""
+from functools import cache, reduce
+from itertools import product
+from operator import add, sub
+
+B = 32
+
+
+@cache
+def target(h, n):
+    """必要投入量と標準実行の階乗引数列。末尾の n 回も含む。"""
+    if h == 0:
+        return n + 1, (n + 1,)
+    x, lengths = n, [n, n]
+    if h == 1:
+        return 2*n, (2*n, n, n)
+    for _ in range(n):
+        x, lower = target(h - 1, x)
+        if x > B:
+            return B + 1, ()
+        lengths.extend(lower[:-1])
+    return x, (*lengths, n)
+
+
+# L[r] は Π_{j=1}^r (T^j-1) の Φ_d ごとの指数。区間積は差で計算。
+L = [tuple(r // d for d in range(1, B + 1)) for r in range(B + 1)]
+
+
+def merge(out, key, value):
+    out[key] = tuple(map(min, out[key], value)) if key in out else value
+
+
+@cache
+def natural(h, x):
+    """出力ごとの全実行の積の gcd。X=0 以降の空呼出しは出力を変えない。"""
+    if h == 0:
+        return {x - 1: tuple(map(sub, L[x], L[x-1]))} if x else {}
+    out, frontier, k = {}, {x: L[0]}, 0
+    while frontier:
+        nxt = {}
+        for t, cost in frontier.items():
+            for y in range(min(k, t) + 1):
+                merge(out, y, tuple(c + a - b + d - e for c, a, b, d, e in
+                                     zip(cost, L[t], L[t-y], L[k], L[k-y])))
+            if t:
+                for u, v in natural(h-1, t).items():
+                    merge(nxt, u, tuple(map(add, cost, v)))
+        k, frontier = k + 1, nxt
+    return out
+
+
+for h in range(7):
+    for n in range(B+1):
+        f, lengths = target(h, n)
+        expected = tuple(map(sum, zip(*(L[r] for r in lengths)))) if f <= B else None
+        found = {}
+        for x in range(B+1):
+            for y, cost in natural(h, x).items():
+                if y >= n:
+                    merge(found, x, tuple(c+a-b for c, a, b in zip(cost, L[y], L[y-n])))
+        assert min(found, default=B+1) == min(f, B+1)
+        if found:
+            assert found[f] == expected, (h, n, f, found[f], expected)
+            assert all(all(u >= v for u, v in zip(cost, expected)) for cost in found.values())
+print("円分因子と投入量の照合 OK  h=0..6, n,x=0..32")
+
+
+def modular(m, a, poly=None):
+    """Z/m または e²=b e+c の二次環。x+ye は x+my と表す。a=0 は加算。"""
+    size = m*m if poly else m
+    if poly:
+        b, c = poly
+        vec = lambda x, y: x % m + m*(y % m)
+        plus = lambda x, y: vec(x%m + y%m, x//m + y//m)
+
+        def mul(x, y):
+            u, v = divmod(x, m)
+            w, z = divmod(y, m)
+            return vec(v*z + c*u*w, u*z + v*w + b*u*w)
+    else:
+        plus = lambda x, y: (x+y) % m
+        mul = lambda x, y: x*y % m
+    if a:
+        inv = next((z for z in range(size) if mul(a, z) == 1), None)
+        if inv is None:
+            return
+        inc = lambda x: plus(mul(a, x), plus(a, m-1))
+        dec = lambda x: plus(mul(inv, x), plus(inv, m-1))
+    else:
+        inc = lambda x: plus(x, 1)
+        dec = lambda x: plus(x, m-1)
+    orbit = [0]
+    while inc(orbit[-1]):
+        orbit.append(inc(orbit[-1]))
+
+    @cache
+    def run(h, x):
+        if h == 0:
+            return {(dec(x), x)} if x else set()
+        todo, seen, out = {(x, 0, 1)}, set(), set()
+        while todo:
+            t, k, p = todo.pop()
+            seen.add((t, k, p))
+            for u, v in run(h-1, t):
+                state = u, inc(k), mul(p, v)
+                if state[-1] and state not in seen:
+                    todo.add(state)
+            y = 0
+            while p:
+                out.add((y, p))
+                p = mul(mul(p, t), k)
+                t, k, y = dec(t), dec(k), inc(y)
+        return out
+
+    for h, coeff in product(range(5), (1, m) if poly == (0, 0) else (1,)):
+        first = {}
+        for j, x in enumerate(orbit):
+            for y, p in run(h, x):
+                n, p = 0, mul(coeff, p)
+                while p:
+                    first.setdefault(n, j)
+                    n, p, y = n+1, mul(p, y), dec(y)
+        for n in range(len(orbit)+1):
+            f, lengths = target(h, n)
+            valid = f < len(orbit) and reduce(mul, (y for t in lengths for y in orbit[1:t+1]), coeff)
+            assert first.get(n) == (f if valid else None), (m, poly, coeff, a, h, n, first)
+            if not valid and f < len(orbit):
+                yield m, a, h, n, f, len(orbit), coeff
+
+
+bad = [row for m in range(2, 22) for a in range(m) for row in modular(m, a)]
+print("剰余環で全周期を照合 OK  m=2..21, 加算と全単元, h=0..4")
+assert (21, 2, 1, 2, 4, 6, 1) in bad  # 被約環でも 2,3 の二つの位数に分かれる
+for multiplicative in (False, True):
+    print("周期>F で全語零となる最小例 (m,a,h,n,F,周期,係数)",
+          min((v for v in bad if bool(v[1]) == multiplicative), key=lambda v: (v[0], v[4])))
+for p, irr in [(2, (1, 1)), (3, (0, 2)), (5, (0, 2))]:
+    assert not any(row for a in range(p*p) for row in modular(p, a, irr))
+    dual = [row for a in range(p*p) for row in modular(p, a, (0, 0))]
+    assert all(a >= p for _, a, *_ in dual)
+    assert (p, p+1, 0, 0, 1, p, p) in dual
+    print(f"F_{p*p} と F_{p}[e]/e² で照合 OK  加算・全単元・h=0..4・全周期")
+```
+
+```text
+円分因子と投入量の照合 OK  h=0..6, n,x=0..32
+剰余環で全周期を照合 OK  m=2..21, 加算と全単元, h=0..4
+周期>F で全語零となる最小例 (m,a,h,n,F,周期,係数) (6, 0, 0, 2, 3, 6, 1)
+周期>F で全語零となる最小例 (m,a,h,n,F,周期,係数) (9, 4, 0, 1, 2, 3, 1)
+F_4 と F_2[e]/e² で照合 OK  加算・全単元・h=0..4・全周期
+F_9 と F_3[e]/e² で照合 OK  加算・全単元・h=0..4・全周期
+F_25 と F_5[e]/e² で照合 OK  加算・全単元・h=0..4・全周期
+```
+
+```python
+"""第3稿独立検算。標準実行語も剰余環の検査積も保持しない。"""
+from functools import lru_cache
+from math import prod, gcd
+from heapq import heappop, heappush
+
+def factors(m):
+    for p in range(2,m+1):
+        e = 0
+        while m%p == 0:
+            e += 1
+            m //= p
+        if e:
+            yield p,e
+
+def order(m,a):
+    if not a:
+        return m
+    return next(i for i in range(1,m+1) if pow(a,i,m)==1)
+
+@lru_cache(None)
+def summary(p,e,a):
+    # 各 p^e 成分で検査値の p 進付値を辺の費用とする。
+    m = p**e
+    period = order(m,a)
+    def val(u):
+        return sum(u%(p**k) == 0 for k in range(1,e+1))
+    def read(i):
+        return i if a==0 else pow(a,i,m)-1
+    costs = [val(read(i)) for i in range(period)]
+    S = [0]
+    for v in costs[1:]:
+        S.append(S[-1]+v)
+    def interval(t,n):
+        return S[t]-S[t-n]
+    # B[out] に (in, 付値, 長さ)。下位の出力から入力へ遡る。
+    B = [[] for _ in costs]
+    for x in range(1,period):
+        B[x-1].append((x,costs[x],1))
+    ans = {}
+    for h in range(5):
+        for y,rows in enumerate(B):
+            for x,c,t in rows:
+                for n in range(y+1):
+                    val_tot = c+interval(y,n)
+                    for v in range(e-val_tot):
+                        k = h,n,v
+                        ans[k] = min(ans.get(k,10**6), 1+x+t+n)
+        if h == 4:
+            break
+        C = [[] for _ in costs]
+        for y in range(period):
+            # 出力 y のとき U への切替時の X,K はどちらも y 以上。
+            # 全候補から逆辺だけで Dijkstra 法。最後に K=0 から入る経路を選ぶ。
+            q = []
+            best = {}
+            def push(x,k,c,t):
+                if c<e and best.get((x,k,c),10**6)>t:
+                    best[(x,k,c)] = t
+                    heappush(q,(t,x,k,c))
+            for x in range(y,period):
+                for k in range(y,period):
+                    push(x,k,interval(x,y)+interval(k,y),2*y+2)
+            while q:
+                t,x,k,c = heappop(q)
+                if best[(x,k,c)] < t:
+                    continue
+                if k==0:
+                    C[y].append((x,c,t))
+                for u,d,z in B[x]:
+                    push(u,(k-1)%period,c+d,t+z+2)
+        B = C
+    return ans
+
+def counts(h,n):
+    # 法21以下では、正の出力が2以上の際に残り得るのは深さ2まで。
+    # 無駄なしの呼出木は内部節点 I、葉 x-n、辺数 I+x-n-1。
+    # 手数は葉1ずつ、辺4ずつ、内部節点2ずつに投入・終了を加算。
+    if h == 0:
+        x,I,W = n+1,0,[n+1]
+    elif n == 0:
+        x,I,W = 0,1,[]
+    elif n == 1:
+        x,I,W = 2,h,[2]+[1]*(2*h)
+    elif h == 1:
+        x,I,W = 2*n,1,[2*n,n,n]
+    elif h == 2:
+        x,I,W = n*2**n,1+n,[n]*3+[z for j in range(n) for z in (n<<j,n<<(j+1))]
+    elif (h,n) == (3,2):
+        x,I = 8*2**8,1+2+2+8
+        W = [2]*3+counts(2,2)[2][1:]+counts(2,8)[2][1:]
+    else:
+        return 22,None,[]
+    return x,6*x-4*n+6*I-3,W
+
+def check():
+    bad = [[],[]]
+    total = 0
+    for m in range(2,22):
+        for a in range(m):
+            if a and gcd(a,m)>1:
+                continue
+            L = order(m,a)
+            w = [1]
+            for j in range(1,L+1):
+                w.append(w[-1]*(j if a==0 else pow(a,j,m)-1)%m)
+            for c in range(m):
+                tables = []
+                for p,e in factors(m):
+                    v = sum(c%(p**k)==0 for k in range(1,e+1))
+                    if v<e:
+                        tables.append((v,summary(p,e,a%(p**e))))
+                for h in range(5):
+                    for n in range(L+1):
+                        total += 1
+                        got = min((B[(h,n,v)] for v,B in tables if (h,n,v) in B),default=None)
+                        x,t,W = counts(h,n)
+                        want = t if x<L and c*prod(w[z] for z in W)%m else None
+                        assert got==want, (m,a,c,h,n,got,want)
+                        if c==1 and x<L and want is None:
+                            bad[bool(a)].append((m,x,h,n,a))
+    print('CRT・逆向き最短路の照合',total,'周期だけでは決まらない最小例',list(map(min,bad)))
+    for h,n in [(0,2),(1,2),(2,2),(2,3),(3,2)]:
+        x,t,W = counts(h,n)
+        hits = []
+        for a,m in [(0,2),(0,5),(0,9),(0,2053),(2,65537),(3,65537)]:
+            value = 1
+            for r in W:
+                for k in range(1,r+1):
+                    value = value*(k if not a else pow(a,k,m)-1)%m
+            hits.append(int(bool(value)))
+        print(h,n,x,t,hits)
+    print('固定実現の反例 (s, D, 最小試験次数)')
+    for s in [1,2,3,4,8,16,32,64,128]:
+        t = next(r for r in range(s+1) if 2**s % (2**(r+1)) != 0)
+        assert t==s
+        print((s,1,t), end=' ' if s<128 else '')
+    print()
+
+if __name__=='__main__':
+    check()
+
+def audit_design(h,b):
+    # 定理7の読出しを加えた小例。各場所の計数器は異なる標数で動かす。
+    from collections import deque
+    n = 2
+    G = ('G',0)
+    accept = ('A',0)
+    def ret(i):
+        return ('A',n) if i==h else ('C',i+1)
+    edges = []
+    def edge(u,v,inc=None,dec=None,clear=()):
+        edges.append((u,v,inc,dec,clear))
+    edge(G,G,inc=0)
+    edge(G,('E',h))
+    edge(('E',0),ret(0),dec=0)
+    for i in range(1,h+1):
+        edge(('E',i),('E',i-1))
+        edge(('E',i),('U',i))
+        edge(('C',i),('E',i),inc=i+1)
+        edge(('U',i),('V',i),dec=0)
+        edge(('V',i),('U',i),inc=1,dec=i+1)
+        edge(('U',i),('Z',i),clear=(0,i+1))
+        edge(('Z',i),('Z',i),inc=0,dec=1)
+        edge(('Z',i),ret(i),clear=(1,))
+    for j in range(1,n+1):
+        edge(('A',j),('A',j-1),dec=0)
+    ids = {u:i for i,u in enumerate(sorted({s for e in edges for s in e[:2]}))}
+    assert len(ids)==5*h+5
+    r = (len(ids)-1).bit_length()
+    p = [11,13,17,19]
+    fields = [p[i%b] for i in range(h+2)]
+    def bits(u):
+        return tuple((ids[u]>>j)&1 for j in range(r))
+    def encode(u):
+        return tuple((1-x,x) for x in bits(u))
+    init = (encode(G),(0,)*(h+2),0)
+    Q = deque([(init,0)])
+    seen = {init}
+    while Q:
+        (q,d,y),t = Q.popleft()
+        def add(v):
+            if v not in seen:
+                Q.append((v,t+1))
+                seen.add(v)
+        if b>=r:
+            if q==encode(accept):
+                return t+1
+        else:
+            # 読出しを途中で挟む語も許す。p は非零の経路だけが残る。
+            z = sum(pair[j]<<i for i,(pair,j) in enumerate(zip(q,bits(accept))))
+            z |= (b==1)<<r
+            y1 = ((2*y+1)&z)
+            if y1>>(r-1+(b==1)):
+                return t+1
+            add((q,d,y1))
+        for u,v,inc,dec,clear in edges:
+            q1 = tuple(((1-j)*pair[k],j*pair[k]) for pair,k,j in zip(q,bits(u),bits(v)))
+            # ビット対の全零は各更新で不変。受理に至らない。
+            if (0,0) in q1 or (dec is not None and d[dec]==0):
+                continue
+            d1 = list(d)
+            if dec is not None:
+                d1[dec]-=1
+            if inc is not None:
+                d1[inc] = (d1[inc]+1)%fields[inc]
+            for j in clear:
+                d1[j] = 0
+            add((q1,tuple(d1),0))
+
+for h in range(3):
+    out = [audit_design(h,b) for b in (1,2,4)]
+    print('場所間の移し替えと末尾の照合を含む最短長 h,b=1/2/4',h,out)
+    assert out==[[11,10,8],[27,26,23],[71,70,67]][h]
+```
+
+```text
+CRT・逆向き最短路の照合 85850 周期だけでは決まらない最小例 [(6, 3, 0, 2, 0), (9, 2, 0, 1, 4)]
+0 2 3 7 [0, 1, 1, 1, 1, 1]
+1 2 4 19 [0, 1, 1, 1, 1, 1]
+2 2 8 55 [0, 0, 0, 1, 1, 1]
+2 3 24 153 [0, 0, 0, 1, 1, 1]
+3 2 2048 12355 [0, 0, 0, 1, 0, 1]
+固定実現の反例 (s, D, 最小試験次数)
+(1, 1, 1) (2, 1, 2) (3, 1, 3) (4, 1, 4) (8, 1, 8) (16, 1, 16) (32, 1, 32) (64, 1, 64) (128, 1, 128)
+場所間の移し替えと末尾の照合を含む最短長 h,b=1/2/4 0 [11, 10, 8]
+場所間の移し替えと末尾の照合を含む最短長 h,b=1/2/4 1 [27, 26, 23]
+場所間の移し替えと末尾の照合を含む最短長 h,b=1/2/4 2 [71, 70, 67]
 ```
 
 </details>
