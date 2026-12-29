@@ -99,7 +99,7 @@
 | `id` | `String` | 応答内一意の識別子（`f_01`, ...） |
 | `kind` | enum | `"violation"` \| `"counterexample"` \| `"obstruction"` \| `"conflict"` \| `"missing"` \| `"candidate_solution"` \| `"migration_step"` \| `"visibility_gap"` \| `"regression"` \| `"realization"` \| `"undetermined_reason"` |
 | `severity` | enum | `"blocking"` \| `"warning"` \| `"info"` |
-| `code` | `String` | 機械判定用コード（`FindingCode` 網羅定義: 26 種の `UndeterminedCode` ＋ 103 種のドメイン／保守系コード。例: `invariant_violated`, `unobserved_dependency`, `empty_interpretation_fiber`, `integer_prime_power_unsolvable`, `false_match_counterexample`, `conflict_set` 等。なお `triage` の `high_llm_candidate` は `conflict_set` / `support_candidate` / `insufficient_candidates` の `detail.priority` 値として表現する） |
+| `code` | `String` | 機械判定用コード（`FindingCode` 網羅定義: 26 種の `UndeterminedCode` ＋ 105 種のドメイン／保守系コード。例: `invariant_violated`, `unobserved_dependency`, `empty_interpretation_fiber`, `integer_prime_power_unsolvable`, `false_match_counterexample`, `conflict_set` 等。なお `triage` の `high_llm_candidate` は `conflict_set` / `support_candidate` / `insufficient_candidates` の `detail.priority` 値として表現する） |
 | `title` | `String` | 平易な 1 行見出し（独自造語禁止・[公開用語集](../archsig_terminology.md)準拠） |
 | `detail` | `Object` | 種別固有の厳密値（必ず `WireJson::Obj` とし、全種別共通で機械検証される） |
 | `locations[]` | `Location[]` | 関連する全実コード位置。**`--root` が有効なすべてのコマンドで 1-based `line_start`/`line_end`、`origin_id`、`origin_mode`、`origin_kind` を自動付与する** |

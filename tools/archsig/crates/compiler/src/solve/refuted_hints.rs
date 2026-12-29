@@ -1,11 +1,13 @@
 //! `solve` が `Refuted` 時の実運用診断ヒント（#8576 事前状態 `goal` 警告・#8577 複数個体同時違反 `--bind` 誘導）。
 
 use crate::shigure_bridge::CompileCtx;
-use crate::solve::SolveRequest;
 use crate::solve::lower::{LoweredSolveProblem, resolve_entity_tuples};
+use crate::solve::lower_expr::poly_expr_to_const_scalar;
+use crate::solve::{SolveMode, SolveRequest};
+use archsig_common::control::{Checkpoint, Control, Signal};
 use archsig_eval::{
-    EvalCtx, EvalTrace, EvalVal, InvariantStatus, VerifyEvalOptions, ViolationLimit, eval_expr,
-    evaluate_invariants_with_limit,
+    EvalCtx, EvalError, EvalTrace, EvalVal, InvariantStatus, VerifyEvalOptions, ViolationLimit,
+    eval_expr, evaluate_invariants_with_limit,
 };
 use archsig_ir::{
     DomainFindingCode, Finding, FindingCode, FindingKind, IrChange, IrChangeClause, IrValue,
@@ -13,22 +15,28 @@ use archsig_ir::{
     format_typed_expr, provenance_to_location, visit_typed_expr,
 };
 use archsig_shigure::algebra::scalar::Rat;
-use archsig_shigure::ir::term::{PolyExpr, ScalarLit};
-use num_bigint::BigInt;
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use archsig_shigure::ir::term::ScalarLit;
+use num_traits::Zero;
+use std::collections::{BTreeMap, BTreeSet};
 
 const MAX_BIND_NEXT_ACTIONS: usize = 10;
 const MAX_HINT_LOCATIONS: usize = 16;
+
+pub(crate) type HintInterrupt = (Signal, String);
 
 /// `change` 内の `goal` / `invertible` 式が同一 `change` の `allow` 対象スロットを
 /// プライムなし（事前状態）のみで参照し、不成立に寄与した場合の診断警告を収集する（#8576）。
 pub(crate) fn collect_goal_pre_state_warnings(
     ir: &UnifiedIr,
+    control: &Control,
     snap_id: &str,
     ch: &IrChange,
     explicit_bindings: &BTreeMap<String, (String, String)>,
     prob_opt: Option<&LoweredSolveProblem>,
-) -> Vec<Finding> {
+) -> Result<Vec<Finding>, HintInterrupt> {
+    if let Err(sig) = control.checkpoint(Checkpoint::Work) {
+        return Err((sig, "interrupted before goal pre-state analysis".to_owned()));
+    }
     let mut allowed_target_fields: BTreeSet<(String, String)> = BTreeSet::new();
     let mut allowed_type_fields: BTreeSet<(String, String)> = BTreeSet::new();
     for allow in &ch.allows {
@@ -52,7 +60,7 @@ pub(crate) fn collect_goal_pre_state_warnings(
         }
     }
     if allowed_target_fields.is_empty() && allowed_type_fields.is_empty() {
-        return Vec::new();
+        return Ok(Vec::new());
     }
 
     let snap = ir.object_model.snapshots.get(snap_id);
@@ -72,61 +80,76 @@ pub(crate) fn collect_goal_pre_state_warnings(
         .collect();
 
     for (clause_kind, clause_idx, expr) in clauses {
-        let mut pre_refs: BTreeSet<(String, String, String)> = BTreeSet::new();
-        let mut post_refs: BTreeSet<(String, String, String)> = BTreeSet::new();
-        let mut post_type_fields: BTreeSet<(String, String)> = BTreeSet::new();
+        if let Err(sig) = control.checkpoint(Checkpoint::Work) {
+            return Err((sig, "interrupted during goal pre-state analysis".to_owned()));
+        }
+        let mut conjuncts: Vec<&TypedExpr> = Vec::new();
+        flatten_and_conjuncts(expr, &mut conjuncts);
 
-        visit_typed_expr(expr, &mut |node| {
-            if let TypedExprKind::FieldAccess {
-                target,
-                owner_type_qname,
-                field,
-                primed,
-            } = &node.kind
-            {
-                let disp_target = match &target.kind {
-                    TypedExprKind::Var(v) => v.clone(),
-                    _ => format_typed_expr(target),
-                };
-                if *primed {
-                    post_refs.insert((disp_target, owner_type_qname.clone(), field.clone()));
-                    post_type_fields.insert((owner_type_qname.clone(), field.clone()));
-                } else {
-                    let is_allowed = allowed_type_fields
-                        .contains(&(owner_type_qname.clone(), field.clone()))
-                        || matches!(
-                            &target.kind,
-                            TypedExprKind::Var(v)
-                                if allowed_target_fields.contains(&(v.clone(), field.clone()))
-                        );
-                    if is_allowed {
-                        pre_refs.insert((disp_target, owner_type_qname.clone(), field.clone()));
+        let mut unprimed_only_set: BTreeSet<(String, String, String)> = BTreeSet::new();
+        let mut unprimed_conjuncts: Vec<&TypedExpr> = Vec::new();
+        for conj in conjuncts {
+            let mut pre_refs: BTreeSet<(String, String, String)> = BTreeSet::new();
+            let mut post_refs: BTreeSet<(String, String, String)> = BTreeSet::new();
+
+            visit_typed_expr(conj, &mut |node| {
+                if let TypedExprKind::FieldAccess {
+                    target,
+                    owner_type_qname,
+                    field,
+                    primed,
+                } = &node.kind
+                {
+                    let disp_target = match &target.kind {
+                        TypedExprKind::Var(v) => v.clone(),
+                        _ => format_typed_expr(target),
+                    };
+                    if *primed {
+                        post_refs.insert((disp_target, owner_type_qname.clone(), field.clone()));
+                    } else {
+                        let is_allowed = allowed_type_fields
+                            .contains(&(owner_type_qname.clone(), field.clone()))
+                            || matches!(
+                                &target.kind,
+                                TypedExprKind::Var(v)
+                                    if allowed_target_fields.contains(&(v.clone(), field.clone()))
+                            );
+                        if is_allowed {
+                            pre_refs.insert((disp_target, owner_type_qname.clone(), field.clone()));
+                        }
                     }
                 }
-            }
-        });
+            });
 
-        let unprimed_only: Vec<(String, String, String)> = pre_refs
-            .into_iter()
-            .filter(|(disp, owner_ty, field)| {
-                !post_refs.contains(&(disp.clone(), owner_ty.clone(), field.clone()))
-                    && !post_type_fields.contains(&(owner_ty.clone(), field.clone()))
-            })
-            .collect();
+            // 同一連言枝内で同一ターゲット・フィールドが事後状態（プライム付き）でも参照されている場合は
+            // 意図的な事前/事後比較（例: c.x' >= c.x + 10）とみなして除外する。
+            let mut conj_has_unprimed_only = false;
+            for item in pre_refs {
+                if !post_refs.contains(&item) {
+                    unprimed_only_set.insert(item);
+                    conj_has_unprimed_only = true;
+                }
+            }
+            if conj_has_unprimed_only {
+                unprimed_conjuncts.push(conj);
+            }
+        }
+        let unprimed_only: Vec<(String, String, String)> = unprimed_only_set.into_iter().collect();
         if unprimed_only.is_empty() {
             continue;
         }
 
         if !clause_contributed_to_refutation(
             ir,
+            control,
             snap_id,
             ch,
             explicit_bindings,
             prob_opt,
             clause_kind,
             clause_idx,
-            expr,
-        ) {
+            &unprimed_conjuncts,
+        )? {
             continue;
         }
 
@@ -191,82 +214,117 @@ pub(crate) fn collect_goal_pre_state_warnings(
         });
     }
 
-    out
+    Ok(out)
+}
+
+fn scalar_lit_is_zero(lit: &ScalarLit) -> bool {
+    match lit {
+        ScalarLit::Z(n) => n.is_zero(),
+        ScalarLit::Q { num, .. } => num.is_zero(),
+        ScalarLit::Fp { value, modulus } => {
+            if modulus.is_zero() {
+                return false;
+            }
+            (value % modulus).is_zero()
+        }
+    }
+}
+
+fn scalar_lit_violates_le_zero(lit: &ScalarLit, strict: bool) -> Option<bool> {
+    let v = match lit {
+        ScalarLit::Z(n) => Rat::from_int(n.clone()),
+        ScalarLit::Q { num, den } => Rat::new(num.clone(), den.clone())?,
+        // `Fp(p)` は順序体ではないため順序不等式を定数評価しない。
+        ScalarLit::Fp { .. } => return None,
+    };
+    Some(if strict {
+        !v.is_negative()
+    } else {
+        !v.is_zero() && !v.is_negative()
+    })
+}
+
+fn flatten_and_conjuncts<'a>(expr: &'a TypedExpr, out: &mut Vec<&'a TypedExpr>) {
+    if let TypedExprKind::Binary {
+        op: archsig_lang::ast::expr::BinaryOp::And,
+        lhs,
+        rhs,
+    } = &expr.kind
+    {
+        flatten_and_conjuncts(lhs, out);
+        flatten_and_conjuncts(rhs, out);
+    } else {
+        out.push(expr);
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
 fn clause_contributed_to_refutation(
     ir: &UnifiedIr,
+    control: &Control,
     snap_id: &str,
     ch: &IrChange,
     explicit_bindings: &BTreeMap<String, (String, String)>,
     prob_opt: Option<&LoweredSolveProblem>,
     clause_kind: &str,
     clause_idx: usize,
-    expr: &TypedExpr,
-) -> bool {
+    unprimed_conjuncts: &[&TypedExpr],
+) -> Result<bool, HintInterrupt> {
     if let Some(prob) = prob_opt {
         let prefix = format!("{clause_kind}_{clause_idx}_");
         let mut saw_any = false;
-        let mut all_const = true;
+        let mut any_const_eval = false;
         let mut any_const_contradicted = false;
 
         for c in &prob.equalities {
             if c.label.starts_with(&prefix) {
                 saw_any = true;
-                match eval_const_poly_expr(&c.poly) {
-                    Some(v) => {
-                        if !v.is_zero() {
-                            any_const_contradicted = true;
-                        }
+                if let Some(lit) = poly_expr_to_const_scalar(&c.poly, 0) {
+                    any_const_eval = true;
+                    if !scalar_lit_is_zero(&lit) {
+                        any_const_contradicted = true;
                     }
-                    None => all_const = false,
                 }
             }
         }
         for c in &prob.inequalities_le_zero {
             if c.label.starts_with(&prefix) {
                 saw_any = true;
-                match eval_const_poly_expr(&c.poly) {
-                    Some(v) => {
-                        let violated = if c.strict {
-                            !v.is_negative()
-                        } else {
-                            !v.is_zero() && !v.is_negative()
-                        };
-                        if violated {
-                            any_const_contradicted = true;
-                        }
+                if let Some(lit) = poly_expr_to_const_scalar(&c.poly, 0)
+                    && let Some(violated) = scalar_lit_violates_le_zero(&lit, c.strict)
+                {
+                    any_const_eval = true;
+                    if violated {
+                        any_const_contradicted = true;
                     }
-                    None => all_const = false,
                 }
             }
         }
         for c in &prob.invertibles {
             if c.label.starts_with(&prefix) {
                 saw_any = true;
-                match eval_const_poly_expr(&c.poly) {
-                    Some(v) => {
-                        if v.is_zero() {
-                            any_const_contradicted = true;
-                        }
+                if let Some(lit) = poly_expr_to_const_scalar(&c.poly, 0) {
+                    any_const_eval = true;
+                    if scalar_lit_is_zero(&lit) {
+                        any_const_contradicted = true;
                     }
-                    None => all_const = false,
                 }
             }
         }
 
         if saw_any {
-            if all_const {
-                return any_const_contradicted;
+            if any_const_eval {
+                // 連言内に「成立済みの事前状態定数制約」と「別フィールドの変数制約」が混在する場合、
+                // 定数制約がすべて成立しているなら事前参照起因の偽陽性警告を抑制する。
+                return Ok(any_const_contradicted);
             }
-            return true;
+            return Ok(true);
         }
     }
 
     // 有限修復経路または非多項式ゴール: 初期スナップショット上で明示的に `true` へ確定評価される式のみ除外する。
     let Some(snap) = ir.object_model.snapshots.get(snap_id) else {
-        return true;
+        return Ok(true);
     };
     let entity_params: Vec<_> = ch
         .params
@@ -281,10 +339,10 @@ fn clause_contributed_to_refutation(
         explicit_bindings,
         ir.limits.max_enum_points,
     ) else {
-        return true;
+        return Ok(true);
     };
     if tuples.is_empty() {
-        return false;
+        return Ok(false);
     }
     let ectx = EvalCtx {
         ir,
@@ -292,10 +350,16 @@ fn clause_contributed_to_refutation(
         overlay: None,
         post_overlay: None,
         excluded_subjects: None,
-        control: None,
+        control: Some(control),
     };
     let mut all_const_true = true;
     for tup in &tuples {
+        if let Err(sig) = control.checkpoint(Checkpoint::Work) {
+            return Err((
+                sig,
+                "interrupted during goal pre-state evaluation".to_owned(),
+            ));
+        }
         let mut env: BTreeMap<String, EvalVal> = BTreeMap::new();
         for (pname, sid) in tup {
             env.insert(
@@ -306,63 +370,19 @@ fn clause_contributed_to_refutation(
                 }),
             );
         }
-        let mut trace = EvalTrace::default();
-        match eval_expr(&ectx, expr, &env, &mut trace, 0) {
-            Ok(EvalVal::Known(IrValue::Bool(true))) => {}
-            Ok(EvalVal::Known(IrValue::Bool(false))) => return true,
-            _ => {
-                all_const_true = false;
+        for &conj in unprimed_conjuncts {
+            let mut trace = EvalTrace::default();
+            match eval_expr(&ectx, conj, &env, &mut trace, 0) {
+                Ok(EvalVal::Known(IrValue::Bool(true))) => {}
+                Ok(EvalVal::Known(IrValue::Bool(false))) => return Ok(true),
+                Err(EvalError::Interrupted { signal, detail }) => return Err((signal, detail)),
+                _ => {
+                    all_const_true = false;
+                }
             }
         }
     }
-    !all_const_true
-}
-
-/// 変数を含まない定数 `PolyExpr` DAG をメモ化付きで厳密 `Rat` 値として評価する（変数・未観測を含む場合は `None`）。
-fn eval_const_poly_expr(expr: &PolyExpr) -> Option<Rat> {
-    fn go(expr: &PolyExpr, memo: &mut HashMap<*const PolyExpr, Option<Rat>>) -> Option<Rat> {
-        let key = std::ptr::from_ref(expr);
-        if let Some(cached) = memo.get(&key) {
-            return cached.clone();
-        }
-        let val = match expr {
-            PolyExpr::Const(lit) => match lit {
-                ScalarLit::Z(n) => Some(Rat::from_int(n.clone())),
-                ScalarLit::Q { num, den } => Rat::new(num.clone(), den.clone()),
-                ScalarLit::Fp { value, modulus } => {
-                    let rem = value % modulus;
-                    Some(Rat::from_int(BigInt::from(rem)))
-                }
-            },
-            PolyExpr::Neg(inner) => go(inner, memo).map(|v| -v),
-            PolyExpr::Add(lhs, rhs) => Some(go(lhs, memo)? + go(rhs, memo)?),
-            PolyExpr::Sub(lhs, rhs) => Some(go(lhs, memo)? - go(rhs, memo)?),
-            PolyExpr::Mul(lhs, rhs) => Some(go(lhs, memo)? * go(rhs, memo)?),
-            PolyExpr::Pow(base, exp) => {
-                let mut b = go(base, memo)?;
-                let mut e = *exp;
-                let mut acc = Rat::one();
-                while e > 0 {
-                    if e & 1 == 1 {
-                        acc = acc * b.clone();
-                    }
-                    e >>= 1;
-                    if e > 0 {
-                        b = b.clone() * b;
-                    }
-                }
-                Some(acc)
-            }
-            PolyExpr::StateVar(_)
-            | PolyExpr::ArgVar(_)
-            | PolyExpr::ParamVar(_)
-            | PolyExpr::Unobserved { .. } => None,
-        };
-        memo.insert(key, val.clone());
-        val
-    }
-    let mut memo = HashMap::new();
-    go(expr, &mut memo)
+    Ok(!all_const_true)
 }
 
 /// 単一エンティティ引数の `change` に対する `solve` が `Refuted` のとき、
@@ -375,13 +395,13 @@ pub(crate) fn analyze_out_of_scope_subject_violations(
     req: &SolveRequest,
     active_targets: &[String],
     certs: &BTreeMap<String, WireJson>,
-) -> Option<(Finding, Vec<NextAction>)> {
+) -> Result<Option<(Finding, Vec<NextAction>)>, HintInterrupt> {
     if active_targets.is_empty() {
-        return None;
+        return Ok(None);
     }
     // 純粋な整数可除性障害（SNF divisor > 1、例: 2*d == 1）は単一個体でも真に UNSAT のため除外する。
     if is_pure_snf_divisibility_obstruction(certs) {
-        return None;
+        return Ok(None);
     }
 
     let entity_params: Vec<(&str, &str)> = ch
@@ -390,10 +410,12 @@ pub(crate) fn analyze_out_of_scope_subject_violations(
         .filter_map(|(name, ty)| ty.target_qname().map(|tq| (name.as_str(), tq)))
         .collect();
     if entity_params.len() != 1 {
-        return None;
+        return Ok(None);
     }
     let (param_name, param_type) = entity_params[0];
-    let snap = ctx.ir.object_model.snapshots.get(snap_id)?;
+    let Some(snap) = ctx.ir.object_model.snapshots.get(snap_id) else {
+        return Ok(None);
+    };
 
     let eval_opts = VerifyEvalOptions {
         snapshot: Some(snap_id.to_owned()),
@@ -402,19 +424,23 @@ pub(crate) fn analyze_out_of_scope_subject_violations(
         overlay: None,
         excluded_subjects: None,
     };
-    let outcomes = evaluate_invariants_with_limit(
+    let outcomes = match evaluate_invariants_with_limit(
         ctx.ir,
         &eval_opts,
         Some(ctx.control),
         1,
         ViolationLimit::UpTo(256),
-    )
-    .ok()?;
+    ) {
+        Ok(o) => o,
+        Err(EvalError::Interrupted { signal, detail }) => return Err((signal, detail)),
+        Err(_) => return Ok(None),
+    };
 
     let mut violated_invariants: BTreeSet<String> = BTreeSet::new();
+    let mut same_type_violated_invs: BTreeSet<String> = BTreeSet::new();
     let mut same_type_violators: BTreeSet<String> = BTreeSet::new();
     let mut other_type_violators: BTreeSet<String> = BTreeSet::new();
-    let mut extra_same_type_inv_params: BTreeSet<String> = BTreeSet::new();
+    let mut candidate_extra_inv_params: BTreeSet<String> = BTreeSet::new();
 
     for out in &outcomes {
         if let InvariantStatus::Refuted { violations, .. } = &out.status {
@@ -422,14 +448,8 @@ pub(crate) fn analyze_out_of_scope_subject_violations(
                 continue;
             }
             violated_invariants.insert(out.qname.clone());
-            if let Some(inv) = ctx.ir.constraint_system.invariants.get(&out.qname)
-                && inv.entity_params.len() == 1
-                && let Some((inv_p, inv_ty)) = inv.entity_params.first()
-                && inv_ty.target_qname() == Some(param_type)
-                && inv_p != param_name
-            {
-                extra_same_type_inv_params.insert(inv_p.clone());
-            }
+            let mut inv_has_same_type_violator = false;
+            let mut inv_has_other_type_violator = false;
             for v in violations {
                 for val in v.bindings.values() {
                     if let Some(sid) = val.subject_ref_id()
@@ -437,11 +457,24 @@ pub(crate) fn analyze_out_of_scope_subject_violations(
                     {
                         if subj.type_qname == param_type {
                             same_type_violators.insert(sid.to_owned());
+                            inv_has_same_type_violator = true;
                         } else {
                             other_type_violators.insert(sid.to_owned());
+                            inv_has_other_type_violator = true;
                         }
                     }
                 }
+            }
+            if inv_has_same_type_violator && !inv_has_other_type_violator {
+                same_type_violated_invs.insert(out.qname.clone());
+            }
+            if let Some(inv) = ctx.ir.constraint_system.invariants.get(&out.qname)
+                && inv.entity_params.len() == 1
+                && let Some((inv_p, inv_ty)) = inv.entity_params.first()
+                && inv_ty.target_qname() == Some(param_type)
+                && inv_p != param_name
+            {
+                candidate_extra_inv_params.insert(inv_p.clone());
             }
         }
     }
@@ -456,7 +489,7 @@ pub(crate) fn analyze_out_of_scope_subject_violations(
             .collect(),
         None => {
             if same_type_violators.len() < 2 && other_type_violators.is_empty() {
-                return None;
+                return Ok(None);
             }
             same_type_violators
                 .iter()
@@ -466,8 +499,42 @@ pub(crate) fn analyze_out_of_scope_subject_violations(
         }
     };
     if out_of_scope_subjects.is_empty() {
-        return None;
+        return Ok(None);
     }
+
+    // 提案コマンドが `binding_type_mismatch`（exit 64）や他型違反で即破綻しないよう、
+    // active_targets 内で同名別型パラメータ衝突や他型違反がある場合は同型違反不変条件へ `--target` を絞り込む。
+    let has_param_type_conflict = |scope_invs: &[String], pname: &str| -> bool {
+        scope_invs.iter().any(|iq| {
+            ctx.ir
+                .constraint_system
+                .invariants
+                .get(iq)
+                .is_some_and(|inv| {
+                    inv.entity_params
+                        .iter()
+                        .any(|(ep, ety)| ep == pname && ety.target_qname() != Some(param_type))
+                })
+        })
+    };
+
+    let any_active_conflict = has_param_type_conflict(active_targets, param_name)
+        || candidate_extra_inv_params
+            .iter()
+            .any(|ep| has_param_type_conflict(active_targets, ep));
+    let narrow_targets: Option<Vec<String>> = if (!other_type_violators.is_empty()
+        || any_active_conflict)
+        && !same_type_violated_invs.is_empty()
+    {
+        Some(same_type_violated_invs.iter().cloned().collect())
+    } else {
+        None
+    };
+    let effective_scope: &[String] = narrow_targets.as_deref().unwrap_or(active_targets);
+    let safe_extra_params: Vec<String> = candidate_extra_inv_params
+        .into_iter()
+        .filter(|ep| !has_param_type_conflict(effective_scope, ep))
+        .collect();
 
     let mut locs: Vec<SourceLocation> = Vec::new();
     let mut seen_loc = BTreeSet::new();
@@ -553,24 +620,48 @@ pub(crate) fn analyze_out_of_scope_subject_violations(
         .filter(|s| bound_subj.is_none_or(|bs| s.as_str() != bs))
         .count();
 
-    for sid in bind_candidates {
-        let mut cmd = format!("archsig solve --change {} --snapshot {snap_id}", ch.qname);
-        if let Some(lm) = &req.law_module {
-            cmd.push_str(&format!(" --law-module {lm}"));
+    if !has_param_type_conflict(effective_scope, param_name) {
+        for sid in bind_candidates {
+            let mut cmd = format!("archsig solve --change {} --snapshot {snap_id}", ch.qname);
+            if let Some(oh) = &req.on_handle {
+                cmd.push_str(&format!(" --on {oh}"));
+            }
+            if let Some(lm) = &req.law_module {
+                cmd.push_str(&format!(" --law-module {lm}"));
+            }
+            if let Some(narrowed) = &narrow_targets {
+                for tgt in narrowed {
+                    cmd.push_str(&format!(" --target {tgt}"));
+                }
+            } else {
+                for tgt in &req.targets {
+                    cmd.push_str(&format!(" --target {tgt}"));
+                }
+            }
+            if let SolveMode::Standard {
+                diagnose,
+                rational_relax,
+                ..
+            } = &req.mode
+            {
+                if *diagnose {
+                    cmd.push_str(" --diagnose");
+                }
+                if *rational_relax {
+                    cmd.push_str(" --rational-relax");
+                }
+            }
+            cmd.push_str(&format!(" --bind {param_name}=@{snap_id}/{sid}"));
+            for extra_p in &safe_extra_params {
+                cmd.push_str(&format!(" --bind {extra_p}=@{snap_id}/{sid}"));
+            }
+            next_actions.push(NextAction::RunCommand {
+                command: cmd,
+                reason: format!(
+                    "repair violating subject `{sid}` individually via `--bind` (1 of {total_bind_targets} violating `{param_type}` subject(s))"
+                ),
+            });
         }
-        for tgt in &req.targets {
-            cmd.push_str(&format!(" --target {tgt}"));
-        }
-        cmd.push_str(&format!(" --bind {param_name}=@{snap_id}/{sid}"));
-        for extra_p in &extra_same_type_inv_params {
-            cmd.push_str(&format!(" --bind {extra_p}=@{snap_id}/{sid}"));
-        }
-        next_actions.push(NextAction::RunCommand {
-            command: cmd,
-            reason: format!(
-                "repair violating subject `{sid}` individually via `--bind` (1 of {total_bind_targets} violating `{param_type}` subject(s))"
-            ),
-        });
     }
 
     if !other_type_violators.is_empty() {
@@ -579,8 +670,12 @@ pub(crate) fn analyze_out_of_scope_subject_violations(
             .take(6)
             .map(String::as_str)
             .collect();
+        let mut verify_cmd = format!("archsig verify --snapshot {snap_id}");
+        if let Some(oh) = &req.on_handle {
+            verify_cmd.push_str(&format!(" --on {oh}"));
+        }
         next_actions.push(NextAction::RunCommand {
-            command: format!("archsig verify --snapshot {snap_id}"),
+            command: verify_cmd,
             reason: format!(
                 "resolve violations on other-type subject(s) outside `{}` scope ({}) before re-verifying",
                 ch.qname,
@@ -589,7 +684,7 @@ pub(crate) fn analyze_out_of_scope_subject_violations(
         });
     }
 
-    Some((finding, next_actions))
+    Ok(Some((finding, next_actions)))
 }
 
 fn is_pure_snf_divisibility_obstruction(certs: &BTreeMap<String, WireJson>) -> bool {

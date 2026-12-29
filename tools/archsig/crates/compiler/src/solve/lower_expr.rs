@@ -1442,12 +1442,12 @@ pub(crate) enum WhenEvalResult {
 
 const MAX_CONST_POLY_BITS: u64 = 4_096;
 
-fn poly_expr_to_const_scalar(poly: &PolyExpr, depth: usize) -> Option<ScalarLit> {
+pub(crate) fn poly_expr_to_const_scalar(poly: &PolyExpr, depth: usize) -> Option<ScalarLit> {
     let mut memo: std::collections::HashMap<usize, ScalarLit> = std::collections::HashMap::new();
     poly_expr_to_const_scalar_memo(poly, depth, &mut memo)
 }
 
-fn poly_expr_to_const_scalar_memo(
+pub(crate) fn poly_expr_to_const_scalar_memo(
     poly: &PolyExpr,
     depth: usize,
     memo: &mut std::collections::HashMap<usize, ScalarLit>,

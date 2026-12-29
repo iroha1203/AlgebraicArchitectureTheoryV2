@@ -107,9 +107,9 @@ lock version 1 {
   }
 
   source "crates/ir/src/store.rs" {
-    digest "sha256:b72b46aa3c9ed00a322fa73fd7bf14bcf660287b84818ad019d32ca956abe606";
-    bytes 29536;
-    anchor "664-676" byte_span 23608..23989 excerpt_digest "sha256:3f275ebe0a2a934c1bc85be0ef9a78429d7129525941df37467e5c75d80546a0";
+    digest "sha256:f190da4d5dcb5ac85f2dc8aa4c143cfcca25a62bc86186f15da5b958f0b45f1b";
+    bytes 39738;
+    anchor "701-713" byte_span 25350..25731 excerpt_digest "sha256:3f275ebe0a2a934c1bc85be0ef9a78429d7129525941df37467e5c75d80546a0";
   }
 
   source "crates/lang/Cargo.toml" {

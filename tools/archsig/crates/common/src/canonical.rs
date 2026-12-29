@@ -597,8 +597,17 @@ impl CanonicalJsonHasher {
 
     /// 既定深度上限を検査しつつ `Json` 値を正規 JSON バイト列として直接ハッシュへ書き込む。
     pub fn try_write_json_value(&mut self, value: &Json) -> Result<(), Box<crate::issue::Issue>> {
+        self.try_write_json_value_at_depth(value, 0)
+    }
+
+    /// 開始深度 `start_depth` から既定深度上限を検査しつつ `Json` 値を正規 JSON バイト列として直接ハッシュへ書き込む。
+    pub fn try_write_json_value_at_depth(
+        &mut self,
+        value: &Json,
+        start_depth: usize,
+    ) -> Result<(), Box<crate::issue::Issue>> {
         value.write_controlled(
-            0,
+            start_depth,
             crate::limits::DEFAULT_MAX_JSON_DEPTH,
             &mut |text| {
                 self.write_raw(text.as_bytes());

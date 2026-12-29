@@ -815,3 +815,509 @@ archmap M79 using S79 {
 
     Ok(())
 }
+
+#[test]
+fn issue_8576_fp5_mixed_conjunction_and_finite_repair_edges() -> TRes {
+    let ws = TempWs::new("iss8576_edges")?;
+    ws.write("src/cfg.py", "X = 2\nY = 10\nFLAG = False\n")?;
+    let schema = r#"
+schema S76E version 1 {
+  entity Cfg "config" {
+    x: Fp(5) "mod 5 field";
+    y: Q "scalar field";
+    flag: Bool "bool field";
+  }
+}
+"#;
+    let law = r#"
+law L76E using S76E {
+  invariant required ok_q(c: Cfg) { c.y >= 0 }
+  invariant required ok_fp(c: Cfg) { c.x == c.x }
+
+  // Fp(5): 7 mod 5 == 2 mod 5 は事前状態で既に成立しているので、別の矛盾で Refuted になっても誤警告しないこと
+  change fp5_satisfied_pre_goal(c: Cfg, d: Fp(5)) {
+    allow c.x = c.x + d;
+    goal c.x == 7 mod 5;
+    goal c.x' == 1 mod 5;
+    goal c.x' == 2 mod 5;
+  }
+
+  // Fp(5): 3 mod 5 != 2 mod 5 は事前状態で不成立なので、警告を発すること
+  change fp5_contradicted_pre_goal(c: Cfg, d: Fp(5)) {
+    allow c.x = c.x + d;
+    goal c.x == 3 mod 5;
+  }
+
+  // 混在連言: 事前状態 conjunct `c.y >= 5` は既に成立しており、後ろの事後矛盾のみが不成立 -> 誤警告しないこと
+  change mixed_conj_satisfied_pre(c: Cfg, dy: Q) {
+    allow c.y = c.y + dy;
+    goal c.y >= 5 and c.y' >= 500;
+    goal c.y' <= 100;
+  }
+
+  // 混在連言: 事前状態 conjunct `c.y >= 500` が不成立 -> 警告を発すること
+  change mixed_conj_contradicted_pre(c: Cfg, dy: Q) {
+    allow c.y = c.y + dy;
+    goal c.y >= 500 and c.y' >= 10;
+  }
+
+  // 有限修復 (Bool): 事前状態 c.flag == true が不成立 -> 警告を発すること
+  change finite_bool_pre_goal(c: Cfg, f: Bool) {
+    allow c.flag = f;
+    goal c.flag == true;
+  }
+}
+"#;
+    let map = r#"
+archmap M76E using S76E {
+  origin sa observed via static_analysis @ "src/cfg.py:1-3";
+  snapshot v1 by sa {
+    subject c0: Cfg by sa @ "src/cfg.py:1-3" {
+      x = 2 mod 5;
+      y = 10;
+      flag = false;
+    }
+  }
+}
+"#;
+    ws.setup_ws(schema, law, map)?;
+    assert_eq!(parse_env(&cli(&ws, &["lock"]))?.exit_code, 0);
+
+    // 1. Fp(5) 既成立 (2 == 7 mod 5) -> 誤警告なし
+    let fp_sat = parse_env(&cli(
+        &ws,
+        &[
+            "solve",
+            "--change",
+            "L76E.fp5_satisfied_pre_goal",
+            "--snapshot",
+            "v1",
+            "--target",
+            "L76E.ok_fp",
+        ],
+    ))?;
+    assert_eq!(fp_sat.exit_code, 1, "expected refuted: {fp_sat:?}");
+    assert!(
+        !fp_sat.findings.iter().any(|f| f.code
+            == FindingCode::Domain(DomainFindingCode::GoalReferencesPreStateOfAllowedSlot)),
+        "Fp(5) satisfied modular equality 2 == 7 (mod 5) must not emit false warning: {:?}",
+        fp_sat.findings
+    );
+
+    // 2. Fp(5) 不成立 (2 == 3 mod 5) -> 警告あり
+    let fp_bad = parse_env(&cli(
+        &ws,
+        &[
+            "solve",
+            "--change",
+            "L76E.fp5_contradicted_pre_goal",
+            "--snapshot",
+            "v1",
+            "--target",
+            "L76E.ok_fp",
+        ],
+    ))?;
+    assert_eq!(fp_bad.exit_code, 1, "expected refuted: {fp_bad:?}");
+    assert!(
+        fp_bad.findings.iter().any(|f| f.code
+            == FindingCode::Domain(DomainFindingCode::GoalReferencesPreStateOfAllowedSlot)),
+        "Fp(5) contradicted pre-state goal must emit warning: {:?}",
+        fp_bad.findings
+    );
+
+    // 3. 混在連言（事前 conjunct は成立） -> 誤警告なし
+    let mc_sat = parse_env(&cli(
+        &ws,
+        &[
+            "solve",
+            "--change",
+            "L76E.mixed_conj_satisfied_pre",
+            "--snapshot",
+            "v1",
+            "--target",
+            "L76E.ok_q",
+        ],
+    ))?;
+    assert_eq!(mc_sat.exit_code, 1, "expected refuted: {mc_sat:?}");
+    assert!(
+        !mc_sat.findings.iter().any(|f| f.code
+            == FindingCode::Domain(DomainFindingCode::GoalReferencesPreStateOfAllowedSlot)),
+        "satisfied pre-state conjunct inside mixed conjunction must not emit false warning: {:?}",
+        mc_sat.findings
+    );
+
+    // 4. 混在連言（事前 conjunct が不成立） -> 警告あり
+    let mc_bad = parse_env(&cli(
+        &ws,
+        &[
+            "solve",
+            "--change",
+            "L76E.mixed_conj_contradicted_pre",
+            "--snapshot",
+            "v1",
+            "--target",
+            "L76E.ok_q",
+        ],
+    ))?;
+    assert_eq!(mc_bad.exit_code, 1, "expected refuted: {mc_bad:?}");
+    assert!(
+        mc_bad.findings.iter().any(|f| f.code
+            == FindingCode::Domain(DomainFindingCode::GoalReferencesPreStateOfAllowedSlot)),
+        "contradicted pre-state conjunct inside mixed conjunction must emit warning: {:?}",
+        mc_bad.findings
+    );
+
+    // 5. 有限修復 (Bool) の事前状態参照不成立 -> 警告あり
+    let bool_bad = parse_env(&cli(
+        &ws,
+        &[
+            "solve",
+            "--change",
+            "L76E.finite_bool_pre_goal",
+            "--snapshot",
+            "v1",
+            "--target",
+            "L76E.ok_q",
+        ],
+    ))?;
+    assert_eq!(bool_bad.exit_code, 1, "expected refuted: {bool_bad:?}");
+    assert!(
+        bool_bad.findings.iter().any(|f| f.code
+            == FindingCode::Domain(DomainFindingCode::GoalReferencesPreStateOfAllowedSlot)),
+        "finite Bool repair contradicted pre-state goal must emit warning: {:?}",
+        bool_bad.findings
+    );
+
+    Ok(())
+}
+
+#[test]
+fn issue_8577_param_type_collision_other_type_bound_and_on_propagation() -> TRes {
+    let ws = TempWs::new("iss8577_collisions")?;
+    ws.write("src/sys.py", "# svc + db\n")?;
+    let schema = r#"
+schema S77C version 1 {
+  entity Svc "service" {
+    load: Q "load";
+    cap: Q "cap";
+    max_cap: Q "max_cap";
+  }
+  entity Db "database" {
+    conns: Q "conns";
+    limit: Q "limit";
+  }
+}
+"#;
+    let law = r#"
+law L77C using S77C {
+  invariant required cap_ok(s: Svc) { s.load <= s.cap and s.cap <= s.max_cap }
+  invariant required db_ok(s: Db) { s.conns <= s.limit }
+  invariant required db_ok_distinct(db: Db) { db.conns <= db.limit }
+
+  change fix_svc(s: Svc, d: Q) {
+    allow s.cap = s.cap + d;
+  }
+}
+"#;
+    let map = r#"
+archmap M77C using S77C {
+  origin sa observed via static_analysis @ "src/sys.py:1-1";
+  snapshot v1 by sa {
+    subject svc_a: Svc by sa @ "src/sys.py:1-1" { load = 150; cap = 100; max_cap = 200; }
+    subject svc_b: Svc by sa @ "src/sys.py:1-1" { load = 160; cap = 100; max_cap = 200; }
+    subject svc_ok: Svc by sa @ "src/sys.py:1-1" { load = 50; cap = 100; max_cap = 110; }
+    subject db_1: Db by sa @ "src/sys.py:1-1" { conns = 200; limit = 100; }
+  }
+}
+"#;
+    ws.setup_ws(schema, law, map)?;
+    assert_eq!(parse_env(&cli(&ws, &["lock"]))?.exit_code, 0);
+
+    // 1. 同名異型パラメータ `db_ok(s: Db)` が active_targets に共存し、Db 側にも違反がある場合:
+    //    `--bind s=@v1/svc_a` だけだと `binding_type_mismatch` (exit 64) になるため、
+    //    提案コマンドは `--target L77C.cap_ok` へ安全に絞り込まれ、そのまま実行して exit 0 で成功すること。
+    let res = parse_env(&cli(
+        &ws,
+        &[
+            "solve",
+            "--change",
+            "L77C.fix_svc",
+            "--snapshot",
+            "v1",
+            "--target",
+            "L77C.cap_ok",
+            "--target",
+            "L77C.db_ok",
+        ],
+    ))?;
+    assert_eq!(res.exit_code, 1, "expected refuted: {res:?}");
+    let diag = res
+        .findings
+        .iter()
+        .find(|f| f.code == FindingCode::Domain(DomainFindingCode::OutOfScopeSubjectViolations))
+        .expect("must emit out_of_scope_subject_violations");
+    let detail = diag.detail.as_obj("diag.detail")?;
+    let oos_subjects: Vec<&str> = detail
+        .get("out_of_scope_subjects")
+        .and_then(|v| v.as_arr("out_of_scope_subjects").ok())
+        .expect("out_of_scope_subjects")
+        .iter()
+        .filter_map(|v| v.as_str("v").ok())
+        .collect();
+    assert!(
+        oos_subjects.contains(&"db_1")
+            && oos_subjects.contains(&"svc_a")
+            && oos_subjects.contains(&"svc_b"),
+        "out_of_scope_subjects must include svc_a, svc_b, and other-type db_1: {oos_subjects:?}"
+    );
+    let bind_cmd = res
+        .next_actions
+        .iter()
+        .find_map(|a| match a {
+            NextAction::RunCommand { command, .. } if command.contains("--bind s=@v1/svc_a") => {
+                Some(command.as_str())
+            }
+            _ => None,
+        })
+        .expect("must suggest --bind s=@v1/svc_a");
+    assert!(
+        bind_cmd.contains("--target L77C.cap_ok"),
+        "suggested command must narrow --target to avoid db_ok(s: Db) type mismatch: {bind_cmd}"
+    );
+    assert!(
+        !bind_cmd.contains("L77C.db_ok"),
+        "suggested command must exclude colliding db_ok: {bind_cmd}"
+    );
+    let tokens: Vec<&str> = bind_cmd
+        .split_whitespace()
+        .skip(1) // skip "archsig"
+        .collect();
+    let exec_suggested = parse_env(&cli(&ws, &tokens))?;
+    assert_eq!(
+        exec_suggested.exit_code, 0,
+        "suggested command must execute cleanly without exit 64: {bind_cmd} -> {exec_suggested:?}"
+    );
+
+    // 2. 既に `--bind s=@v1/svc_a` を指定した状態で他型 `db_1` 違反 (異名パラメータ db_ok_distinct) により
+    //    Refuted になる場合も `out_of_scope_subject_violations` で診断され `out_of_scope_subjects` に `db_1` が記録されること。
+    let bound_refuted = parse_env(&cli(
+        &ws,
+        &[
+            "solve",
+            "--change",
+            "L77C.fix_svc",
+            "--snapshot",
+            "v1",
+            "--bind",
+            "s=@v1/svc_a",
+            "--target",
+            "L77C.cap_ok",
+            "--target",
+            "L77C.db_ok_distinct",
+        ],
+    ))?;
+    assert_eq!(
+        bound_refuted.exit_code, 1,
+        "expected refuted: {bound_refuted:?}"
+    );
+    let bound_diag = bound_refuted
+        .findings
+        .iter()
+        .find(|f| f.code == FindingCode::Domain(DomainFindingCode::OutOfScopeSubjectViolations))
+        .expect(
+            "bound solve with out-of-scope db_1 violation must emit out_of_scope_subject_violations",
+        );
+    let bound_oos: Vec<&str> = bound_diag
+        .detail
+        .as_obj("detail")?
+        .get("out_of_scope_subjects")
+        .and_then(|v| v.as_arr("out_of_scope_subjects").ok())
+        .expect("out_of_scope_subjects")
+        .iter()
+        .filter_map(|v| v.as_str("v").ok())
+        .collect();
+    assert!(
+        bound_oos.contains(&"db_1") && !bound_oos.contains(&"svc_a"),
+        "bound out_of_scope_subjects must exclude bound svc_a and include db_1: {bound_oos:?}"
+    );
+
+    // 3. --on <handle> 指定時、提案コマンドに --on <handle> が保持されること
+    let fix_a = parse_env(&cli(
+        &ws,
+        &[
+            "solve",
+            "--change",
+            "L77C.fix_svc",
+            "--snapshot",
+            "v1",
+            "--bind",
+            "s=@v1/svc_a",
+            "--target",
+            "L77C.cap_ok",
+        ],
+    ))?;
+    assert_eq!(fix_a.exit_code, 0);
+    let h_a = format!("{}#0", fix_a.handle.as_deref().expect("handle"));
+    let on_both = parse_env(&cli(
+        &ws,
+        &[
+            "solve",
+            "--change",
+            "L77C.fix_svc",
+            "--snapshot",
+            "v1",
+            "--on",
+            &h_a,
+            "--target",
+            "L77C.cap_ok",
+            "--target",
+            "L77C.db_ok",
+        ],
+    ))?;
+    assert_eq!(
+        on_both.exit_code, 1,
+        "expected refuted with --on: {on_both:?}"
+    );
+    let propagated = on_both.next_actions.iter().any(|a| match a {
+        NextAction::RunCommand { command, .. } => {
+            command.contains(&format!("--on {h_a}")) && command.contains("--bind s=@v1/svc_b")
+        }
+        _ => false,
+    });
+    assert!(
+        propagated,
+        "suggested command must propagate --on {h_a}: {:?}",
+        on_both.next_actions
+    );
+
+    Ok(())
+}
+
+#[test]
+fn issue_8579_remove_missing_provenance_preservation_and_llm_over_llm() -> TRes {
+    let schema = r#"
+schema S79E version 1 {
+  entity Svc "service" {
+    timeout: Z "timeout";
+    retries: Z "retries";
+  }
+}
+"#;
+    let law = r#"
+law L79E using S79E {
+  invariant required ok(s: Svc) { s.timeout >= 100 }
+}
+"#;
+
+    // 1. update で missing を代入して保護済み static_analysis 値を消す操作 -> cross_origin_overwrite_blocked (exit 65)
+    let ws_miss = TempWs::new("iss8579_missing_overwrite")?;
+    ws_miss.write("src/svc.py", "TIMEOUT = 30\nRETRIES = 3\n")?;
+    let map_miss = r#"
+archmap M79E using S79E {
+  origin sa observed via static_analysis @ "src/svc.py:1-2";
+  origin llm observed via llm_candidate @ "src/svc.py:1-2";
+  snapshot v1 by sa {
+    subject api: Svc by sa @ "src/svc.py:1-2" {
+      timeout = 30;
+      retries = 3;
+    }
+    update api by llm @ "src/svc.py:1-2" {
+      timeout = missing;
+    }
+  }
+}
+"#;
+    ws_miss.setup_ws(schema, law, map_miss)?;
+    let out_miss = cli(&ws_miss, &["verify", "--snapshot", "v1"]);
+    assert_eq!(out_miss.exit_code, 65, "{}", out_miss.stdout);
+    assert!(
+        out_miss.stdout.contains("cross_origin_overwrite_blocked"),
+        "overwriting protected field with missing must emit cross_origin_overwrite_blocked: {}",
+        out_miss.stdout
+    );
+
+    // 2. 同値 llm_candidate update 再記録後、MaterializedField の provenance (origin_id) が static_analysis のまま保持されること
+    //    (違反レポートの locations[].origin_id が `sa` のまま維持されることで外部観測できる)
+    let ws_prov = TempWs::new("iss8579_same_value_provenance")?;
+    ws_prov.write("src/svc.py", "TIMEOUT = 30\nRETRIES = 3\n")?;
+    let map_prov = r#"
+archmap M79E using S79E {
+  origin sa observed via static_analysis @ "src/svc.py:1-1";
+  origin llm observed via llm_candidate @ "src/svc.py:2-2";
+  snapshot v1 by sa {
+    subject api: Svc by sa @ "src/svc.py:1-1" {
+      timeout = 30;
+      retries = 3;
+    }
+    update api by llm @ "src/svc.py:2-2" {
+      timeout = 30;
+    }
+  }
+}
+"#;
+    ws_prov.setup_ws(schema, law, map_prov)?;
+    assert_eq!(parse_env(&cli(&ws_prov, &["lock"]))?.exit_code, 0);
+    let ver_prov = parse_env(&cli(&ws_prov, &["verify", "--snapshot", "v1"]))?;
+    assert_eq!(ver_prov.exit_code, 1, "timeout=30 violates >=100");
+    let viol = ver_prov
+        .findings
+        .iter()
+        .find(|f| f.code == FindingCode::Domain(DomainFindingCode::InvariantViolated))
+        .expect("invariant_violated finding");
+    assert!(
+        !viol.locations.is_empty(),
+        "violation must carry provenance locations"
+    );
+    assert!(
+        viol.locations.iter().all(|loc| loc.origin_id == "sa"),
+        "same-value llm_candidate re-record must NOT downgrade static_analysis origin_id: {:?}",
+        viol.locations
+    );
+
+    // 3. 同一スナップショット内で llm_candidate が別の llm_candidate 値を更新するのは許可されること +
+    //    remove field / remove subject 後の再代入も許可されること
+    let ws_llm = TempWs::new("iss8579_llm_over_llm_and_remove")?;
+    ws_llm.write("src/svc.py", "TIMEOUT = 150\nRETRIES = 3\n")?;
+    let map_llm = r#"
+archmap M79E using S79E {
+  origin sa observed via static_analysis @ "src/svc.py:1-2";
+  origin llm1 observed via llm_candidate @ "src/svc.py:1-2";
+  origin llm2 observed via llm_candidate @ "src/svc.py:1-2";
+  snapshot v1 by sa {
+    subject api: Svc by llm1 @ "src/svc.py:1-2" {
+      timeout = 120;
+      retries = 3;
+    }
+    update api by llm2 @ "src/svc.py:1-2" {
+      timeout = 150;
+    }
+    subject tmp: Svc by sa @ "src/svc.py:1-2" {
+      timeout = 100;
+      retries = 1;
+    }
+    remove tmp.timeout;
+    update tmp by llm1 @ "src/svc.py:1-2" {
+      timeout = 200;
+    }
+    subject tmp2: Svc by sa @ "src/svc.py:1-2" {
+      timeout = 100;
+      retries = 1;
+    }
+    remove subject tmp2;
+    subject tmp2: Svc by llm1 @ "src/svc.py:1-2" {
+      timeout = 250;
+      retries = 2;
+    }
+  }
+}
+"#;
+    ws_llm.setup_ws(schema, law, map_llm)?;
+    assert_eq!(parse_env(&cli(&ws_llm, &["lock"]))?.exit_code, 0);
+    let ver_llm = parse_env(&cli(&ws_llm, &["verify", "--snapshot", "v1"]))?;
+    assert_eq!(
+        ver_llm.exit_code, 0,
+        "llm over llm and update after remove field/subject must pass: {ver_llm:?}"
+    );
+
+    Ok(())
+}

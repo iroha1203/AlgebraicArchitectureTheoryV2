@@ -285,6 +285,7 @@ fn hash_jnode_canonical_depth(
 pub(crate) fn try_stream_verify_evidence_json(
     bytes: &[u8],
     only_cert_key: Option<&str>,
+    project_fields: Option<&[&str]>,
 ) -> Option<(String, String, Option<WireJson>, Vec<String>)> {
     if bytes.starts_with(&[0xEF, 0xBB, 0xBF]) {
         return None;
@@ -296,7 +297,8 @@ pub(crate) fn try_stream_verify_evidence_json(
         pos: 0,
         hasher: archsig_common::canonical::CanonicalJsonHasher::new(),
     };
-    let (ir_digest, cert_val, cert_keys) = scanner.parse_evidence_root(only_cert_key)?;
+    let (ir_digest, cert_val, cert_keys) =
+        scanner.parse_evidence_root(only_cert_key, project_fields)?;
     scanner.skip_ws();
     if scanner.pos != scanner.bytes.len() {
         return None;
@@ -619,9 +621,12 @@ impl<'a> StreamEvidenceScanner<'a> {
         }
     }
 
-    /// `invalidation_cone` は全フィールドを厳格検証＋正規ハッシュしつつ、
-    /// `verify --from-diff` が参照する `affected_law_decls` と `unmodeled_paths` だけを `WireJson` 化する。
-    fn parse_invalidation_cone_minimal_and_hash(&mut self, depth: usize) -> Option<WireJson> {
+    /// 指定フィールド集合のみを `WireJson` へ投影しつつ、オブジェクト全フィールドを厳格検証＋正規ハッシュする。
+    fn parse_projected_object_and_hash(
+        &mut self,
+        depth: usize,
+        project_fields: &[&str],
+    ) -> Option<WireJson> {
         if depth >= archsig_common::limits::DEFAULT_MAX_JSON_DEPTH {
             return None;
         }
@@ -650,7 +655,7 @@ impl<'a> StreamEvidenceScanner<'a> {
             self.skip_ws();
             self.eat(b':')?;
             self.hasher.write_byte(b':');
-            if key.as_ref() == "affected_law_decls" || key.as_ref() == "unmodeled_paths" {
+            if project_fields.contains(&key.as_ref()) {
                 let val = self.parse_wire_and_hash(depth + 1)?;
                 map.insert(key.as_ref().to_owned(), val);
             } else {
@@ -672,9 +677,11 @@ impl<'a> StreamEvidenceScanner<'a> {
 
     /// `certificates` オブジェクトを全量厳格検証＋正規ハッシュしつつ、
     /// `only_cert_key` に一致する単一証明書だけを `WireJson` へ実体化し全キー一覧を返す。
+    /// `project_fields` が `Some(fields)` かつ対象証明書が JSON オブジェクトの場合、指定トップレベルキーだけを実体化する。
     fn scan_certificates_selective_and_hash(
         &mut self,
         only_cert_key: Option<&str>,
+        project_fields: Option<&[&str]>,
     ) -> Option<(Option<WireJson>, Vec<String>)> {
         self.skip_ws();
         self.eat(b'{')?;
@@ -704,8 +711,11 @@ impl<'a> StreamEvidenceScanner<'a> {
             self.eat(b':')?;
             self.hasher.write_byte(b':');
             if only_cert_key == Some(key.as_ref()) {
-                let val = if key.as_ref() == "invalidation_cone" {
-                    self.parse_invalidation_cone_minimal_and_hash(2)?
+                self.skip_ws();
+                let val = if let Some(fields) = project_fields
+                    && self.bytes.get(self.pos) == Some(&b'{')
+                {
+                    self.parse_projected_object_and_hash(2, fields)?
                 } else {
                     self.parse_wire_and_hash(2)?
                 };
@@ -922,6 +932,7 @@ impl<'a> StreamEvidenceScanner<'a> {
     fn parse_evidence_root(
         &mut self,
         only_cert_key: Option<&str>,
+        project_fields: Option<&[&str]>,
     ) -> Option<(String, Option<WireJson>, Vec<String>)> {
         self.skip_ws();
         self.eat(b'{')?;
@@ -948,7 +959,8 @@ impl<'a> StreamEvidenceScanner<'a> {
         self.skip_ws();
         self.eat(b':')?;
         self.hasher.write_byte(b':');
-        let (cert_val, cert_keys) = self.scan_certificates_selective_and_hash(only_cert_key)?;
+        let (cert_val, cert_keys) =
+            self.scan_certificates_selective_and_hash(only_cert_key, project_fields)?;
         self.skip_ws();
         self.eat(b',')?;
         self.hasher.write_byte(b',');
@@ -1045,7 +1057,7 @@ mod stream_evidence_tests {
         };
         let pretty = doc.try_to_pretty_json().expect("pretty");
         let (stream_digest, stream_ir_digest, selected, keys) =
-            try_stream_verify_evidence_json(pretty.as_bytes(), Some("verify_outcomes"))
+            try_stream_verify_evidence_json(pretty.as_bytes(), Some("verify_outcomes"), None)
                 .expect("fast path");
         let expected_digest = crate::store::compute_evidence_digest(&doc).expect("expected");
         assert_eq!(stream_digest, expected_digest);
@@ -1056,10 +1068,26 @@ mod stream_evidence_tests {
             vec!["ground_eval".to_owned(), "verify_outcomes".to_owned()]
         );
 
+        // Explicit field projection returns only requested keys while hashing full document.
+        let (proj_digest, _, proj_selected, _) = try_stream_verify_evidence_json(
+            pretty.as_bytes(),
+            Some("verify_outcomes"),
+            Some(&["count", "flag"]),
+        )
+        .expect("fast path projected");
+        assert_eq!(proj_digest, expected_digest);
+        assert_eq!(
+            proj_selected,
+            Some(WireJson::obj([
+                ("count", WireJson::Int(-42)),
+                ("flag", WireJson::Bool(true)),
+            ]))
+        );
+
         // Out-of-order keys fall back to None (full JNode path).
         let reordered = r#"{"reevaluation":{},"ir_digest":"sha256:x","inputs":{},"certificates":{},"applicability_checks":[]}"#;
         assert!(
-            try_stream_verify_evidence_json(reordered.as_bytes(), Some("verify_outcomes"))
+            try_stream_verify_evidence_json(reordered.as_bytes(), Some("verify_outcomes"), None)
                 .is_none()
         );
 
@@ -1068,6 +1096,75 @@ mod stream_evidence_tests {
             "\"snapshot\": \"v0\"",
             "\"snapshot\": \"v0\", \"snapshot\": \"v1\"",
         );
-        assert!(try_stream_verify_evidence_json(dup.as_bytes(), Some("verify_outcomes")).is_none());
+        assert!(
+            try_stream_verify_evidence_json(dup.as_bytes(), Some("verify_outcomes"), None)
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn stream_verifier_rejects_or_falls_back_on_edge_cases() {
+        let base = r#"{"applicability_checks":[],"certificates":{"c":{"k":1}},"inputs":{},"ir_digest":"sha256:00","reevaluation":{}}"#;
+        assert!(try_stream_verify_evidence_json(base.as_bytes(), Some("c"), None).is_some());
+
+        // UTF-8 BOM must fall back to None.
+        let mut with_bom = vec![0xEF, 0xBB, 0xBF];
+        with_bom.extend_from_slice(base.as_bytes());
+        assert!(try_stream_verify_evidence_json(&with_bom, Some("c"), None).is_none());
+
+        // Unpaired high surrogate must fall back to None.
+        let bad_surrogate = base.replace("\"sha256:00\"", "\"\\uD800\"");
+        assert!(
+            try_stream_verify_evidence_json(bad_surrogate.as_bytes(), Some("c"), None).is_none()
+        );
+
+        // Unpaired low surrogate must fall back to None.
+        let bad_low_surrogate = base.replace("\"sha256:00\"", "\"\\uDC00\"");
+        assert!(
+            try_stream_verify_evidence_json(bad_low_surrogate.as_bytes(), Some("c"), None)
+                .is_none()
+        );
+
+        // Valid surrogate pair (U+1F600) hashes identically to JNode canonical hash.
+        let valid_surrogate = base.replace("\"sha256:00\"", "\"\\uD83D\\uDE00\"");
+        let (stream_d, stream_ir, _, _) =
+            try_stream_verify_evidence_json(valid_surrogate.as_bytes(), Some("c"), None)
+                .expect("valid surrogate pair");
+        assert_eq!(stream_ir, "\u{1F600}");
+        let node = parse_strict_json(valid_surrogate.as_bytes()).expect("strict parse");
+        let mut h = archsig_common::canonical::CanonicalJsonHasher::new();
+        hash_jnode_canonical(&node, &mut h).expect("hash");
+        assert_eq!(stream_d, h.finish());
+
+        // Escaped object keys in sorted decoded order match JNode canonical hash.
+        let escaped_keys = r#"{"applicability_checks":[],"certificates":{"c":{"a\nb":1,"a\"b":2}},"inputs":{},"ir_digest":"sha256:00","reevaluation":{}}"#;
+        let (ek_d, _, ek_sel, _) =
+            try_stream_verify_evidence_json(escaped_keys.as_bytes(), Some("c"), None)
+                .expect("escaped keys");
+        let ek_node = parse_strict_json(escaped_keys.as_bytes()).expect("strict parse");
+        let mut ek_h = archsig_common::canonical::CanonicalJsonHasher::new();
+        hash_jnode_canonical(&ek_node, &mut ek_h).expect("hash");
+        assert_eq!(ek_d, ek_h.finish());
+        assert_eq!(
+            ek_sel,
+            Some(WireJson::obj([
+                ("a\nb", WireJson::Nat(1)),
+                ("a\"b", WireJson::Nat(2)),
+            ]))
+        );
+
+        // Negative zero (-0), float, and trailing garbage fall back to None.
+        let neg_zero = base.replace(":1", ":-0");
+        assert!(try_stream_verify_evidence_json(neg_zero.as_bytes(), Some("c"), None).is_none());
+        let float_val = base.replace(":1", ":1.5");
+        assert!(try_stream_verify_evidence_json(float_val.as_bytes(), Some("c"), None).is_none());
+        let trailing = format!("{base} 123");
+        assert!(try_stream_verify_evidence_json(trailing.as_bytes(), Some("c"), None).is_none());
+
+        // Nesting depth > DEFAULT_MAX_JSON_DEPTH (256) falls back to None.
+        let max_d = archsig_common::limits::DEFAULT_MAX_JSON_DEPTH;
+        let deep_arr = format!("{}{}", "[".repeat(max_d), "]".repeat(max_d));
+        let too_deep = base.replace("\"inputs\":{}", &format!("\"inputs\":{deep_arr}"));
+        assert!(try_stream_verify_evidence_json(too_deep.as_bytes(), Some("c"), None).is_none());
     }
 }

@@ -1013,15 +1013,30 @@ fn run_finite_repair_path(
                     ("verified", WireJson::Bool(true)),
                 ]),
             );
-            findings.extend(
-                crate::solve::refuted_hints::collect_goal_pre_state_warnings(
-                    ctx.ir,
-                    snap_id,
-                    ch,
-                    &req.bindings,
-                    None,
-                ),
-            );
+            match crate::solve::refuted_hints::collect_goal_pre_state_warnings(
+                ctx.ir,
+                ctx.control,
+                snap_id,
+                ch,
+                &req.bindings,
+                None,
+            ) {
+                Ok(warns) => findings.extend(warns),
+                Err((sig, idetail)) => {
+                    return finalize_interrupted(
+                        ctx,
+                        "solve",
+                        canon,
+                        sig,
+                        idetail,
+                        vec![BackendKind::BasicEval],
+                        WireJson::obj([
+                            ("change", WireJson::Str(ch.qname.clone())),
+                            ("snapshot", WireJson::Str(snap_id.to_owned())),
+                        ]),
+                    );
+                }
+            }
             let mut next_actions = Vec::new();
             if let Ok((active_invs, _)) = crate::solve::lower::resolve_active_targets(
                 ctx.ir,
@@ -1031,18 +1046,33 @@ fn run_finite_repair_path(
             ) {
                 let active_names: Vec<String> =
                     active_invs.into_iter().map(|i| i.qname.clone()).collect();
-                if let Some((oos_finding, oos_actions)) =
-                    crate::solve::refuted_hints::analyze_out_of_scope_subject_violations(
-                        ctx,
-                        snap_id,
-                        ch,
-                        req,
-                        &active_names,
-                        &ref_certs,
-                    )
-                {
-                    findings.push(oos_finding);
-                    next_actions.extend(oos_actions);
+                match crate::solve::refuted_hints::analyze_out_of_scope_subject_violations(
+                    ctx,
+                    snap_id,
+                    ch,
+                    req,
+                    &active_names,
+                    &ref_certs,
+                ) {
+                    Ok(Some((oos_finding, oos_actions))) => {
+                        findings.push(oos_finding);
+                        next_actions.extend(oos_actions);
+                    }
+                    Ok(None) => {}
+                    Err((sig, idetail)) => {
+                        return finalize_interrupted(
+                            ctx,
+                            "solve",
+                            canon,
+                            sig,
+                            idetail,
+                            vec![BackendKind::BasicEval],
+                            WireJson::obj([
+                                ("change", WireJson::Str(ch.qname.clone())),
+                                ("snapshot", WireJson::Str(snap_id.to_owned())),
+                            ]),
+                        );
+                    }
                 }
             }
             next_actions.push(NextAction::AskHuman {

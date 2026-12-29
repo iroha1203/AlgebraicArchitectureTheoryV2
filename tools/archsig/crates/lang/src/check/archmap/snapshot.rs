@@ -131,7 +131,6 @@ pub(super) fn apply_assigns(
         if orig.kind == OriginKind::LlmCandidate
             && let Some((prev_val, prev_origin_id, prev_kind)) =
                 ctx.local_protected_fields.get(&slot_key)
-            && prev_origin_id != orig_id
         {
             if checked_val.as_ref() != Some(prev_val) {
                 return Err(span_err(
@@ -147,7 +146,8 @@ pub(super) fn apply_assigns(
                     ),
                 ));
             }
-            // 同値 `llm_candidate` 再記録は許可するが、元の保護由来（static_analysis / human_adopted）を降格させない。
+            // 同値 `llm_candidate` 再記録は許可するが、元の保護由来（static_analysis / human_adopted）を
+            // 保護テーブルと実体化フィールドの双方で降格させない。
             preserve_protected_origin = true;
         }
 
@@ -174,16 +174,18 @@ pub(super) fn apply_assigns(
         if checked_val.is_none() {
             subj.fields.remove(&a.field);
         } else {
-            subj.fields.insert(
-                a.field.clone(),
-                MaterializedField {
-                    value: checked_val,
-                    origin_id: orig_id.to_owned(),
-                    anchor: eff_anchor,
-                    ty: fty,
-                    span: a.span,
-                },
-            );
+            if !preserve_protected_origin {
+                subj.fields.insert(
+                    a.field.clone(),
+                    MaterializedField {
+                        value: checked_val,
+                        origin_id: orig_id.to_owned(),
+                        anchor: eff_anchor,
+                        ty: fty,
+                        span: a.span,
+                    },
+                );
+            }
             subj.missing_map_keys.remove(&a.field);
             ctx.updated_map_fields
                 .insert((ctx.subj_id.to_owned(), a.field.clone()));

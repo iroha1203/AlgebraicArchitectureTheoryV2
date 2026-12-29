@@ -300,27 +300,51 @@ pub(crate) fn finalize_refuted_with_diagnosis(
         .changes
         .get(&dctx.prob.change_qname)
     {
-        findings.extend(
-            crate::solve::refuted_hints::collect_goal_pre_state_warnings(
-                dctx.ctx.ir,
-                &dctx.prob.snapshot_id,
-                ch,
-                &dctx.prob.explicit_bindings,
-                Some(dctx.prob),
-            ),
-        );
-        if let Some((oos_finding, oos_actions)) =
-            crate::solve::refuted_hints::analyze_out_of_scope_subject_violations(
-                dctx.ctx,
-                &dctx.prob.snapshot_id,
-                ch,
-                dctx.req,
-                &dctx.prob.active_targets,
-                &certs,
-            )
-        {
-            findings.push(oos_finding);
-            next_actions.extend(oos_actions);
+        match crate::solve::refuted_hints::collect_goal_pre_state_warnings(
+            dctx.ctx.ir,
+            dctx.ctx.control,
+            &dctx.prob.snapshot_id,
+            ch,
+            &dctx.prob.explicit_bindings,
+            Some(dctx.prob),
+        ) {
+            Ok(warns) => findings.extend(warns),
+            Err((sig, detail)) => {
+                return crate::shigure_bridge::finalize_interrupted(
+                    dctx.ctx,
+                    "solve",
+                    dctx.canon,
+                    sig,
+                    detail,
+                    backends,
+                    dctx.inputs_doc.clone(),
+                );
+            }
+        }
+        match crate::solve::refuted_hints::analyze_out_of_scope_subject_violations(
+            dctx.ctx,
+            &dctx.prob.snapshot_id,
+            ch,
+            dctx.req,
+            &dctx.prob.active_targets,
+            &certs,
+        ) {
+            Ok(Some((oos_finding, oos_actions))) => {
+                findings.push(oos_finding);
+                next_actions.extend(oos_actions);
+            }
+            Ok(None) => {}
+            Err((sig, detail)) => {
+                return crate::shigure_bridge::finalize_interrupted(
+                    dctx.ctx,
+                    "solve",
+                    dctx.canon,
+                    sig,
+                    detail,
+                    backends,
+                    dctx.inputs_doc.clone(),
+                );
+            }
         }
     }
     next_actions.push(NextAction::AskHuman {
