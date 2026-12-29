@@ -1,7 +1,7 @@
 # 共有反証チェックリスト(refutation checklist)
 
 全レビュー SKILL が読む横断 reference。scope 記載要件、帰属、機械 scan、
-ArchSig の3つの基本入力、finding ゼロの条件、identity 記述を扱う。Lean 固有の statement・自明化・移植監査は
+ArchSig の3つの基本入力、finding ゼロの条件、identity 記述・不要なメタ記述の排除を扱う。Lean 固有の statement・自明化・移植監査は
 `lean-refutation-checklist.md`、実行手順は `review-protocol.md` を参照する。
 
 ## 4. no-go 適用範囲(scope 記載の要件)
@@ -112,7 +112,7 @@ ArchSig への入力、CLI flag、schema field を導入・拡張する差分で
   ない」等)が習慣的に併記されている場合、それが防ぐ読者の具体的な誤解を
   特定できなければ finding とする。防ぐ必要のある否定は、結論の近くで
   一度だけ書く。
-- マニュアル・README・SKILL・公開文書を編集した差分では、自己言及メタ記述
+- ガイドライン・仕様書・README・SKILL・公開文書などの文書を編集した差分では、自己言及メタ記述
   （「ここでは〇〇については書きません」等）、編集過程で生じた読者に利益のない注意書きや余計な説明、
   前後の脈絡から浮いた記述が紛れ込んでいないかを確認する
   （判定基準の詳細は [Workflow guideline「ドキュメントの品質とレビュー方針」](../../../docs/workflow/guideline.md#ドキュメントの品質とレビュー方針)
