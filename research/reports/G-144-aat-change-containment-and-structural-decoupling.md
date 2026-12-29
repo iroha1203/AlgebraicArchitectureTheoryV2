@@ -268,6 +268,1299 @@ two directions 5 [5, 5, 1, 5, 1, 1, 0]
 
 </details>
 
+<a id="dimension"></a>
+### 9.5　任意の深さに通用する有限試験と Krull 次元
+
+[開予想] **判別定理の候補。** 固定した可換 Noether 局所環 $R$ について、
+どの $p,r$ に対しても試験する葉数に木と入力によらない上限があることと
+$\dim R\le1$ は同値である。二次元以上なら既に $p=3,r=2$、各葉一列で破れる。
+
+[開予想] **有限になる向き。** $G=\operatorname{gr}_{\mathfrak m}R$ とし、
+無限剰余体の場合は一次式 $h\in G_1$ を一般に選んで
+$$
+ \delta_n=\dim_k(G_n/hG_{n-1})\quad(n\ge1),\qquad
+ e'=1+\sum_{n\ge1}\delta_n=\dim_k(G/hG)
+$$
+とする。ここでは $e'$ が有限になるように選べばよい。
+$G$ は有限生成の標準次数環で次元は $\dim R$（Hilbert–Samuel の次元定理）。
+一次元なら次元一の極小素イデアルに入らない一次式を、有限個の真部分空間を避けて選べる。
+零次元なら $h=0$ でもよい。有限剰余体なら $R[T]_{\mathfrak m R[T]}$ に移す。
+この平坦拡大で剰余体は $k(T)$、随伴次数環はスカラー拡大となる。
+(9.1) の有限回の核、像、共通部分は平坦拡大と可換で、根での次元は変わらない。
+従って各部分族の成否も変わらない。
+
+§9.4 の補題を第 $n$ 段で
+$$
+               2^{q-1+p\sum_{j\ge n}\delta_j}                                \tag{9.4}
+$$
+枚に変える。$h$ の持ち上げによる
+$E_{n+1}/E_n\to E_n/E_{n-1}$ は $G_{n-1}\to G_n$ の双対で核次元 $\delta_n$。
+従って子の $N/J$ のうちこの乗法で一段だけ下がる分は少なくとも
+$\dim_k N/J-p\delta_n$。$S/U$ がこれを受けるので
+$q'_i\le q_i+p\delta_n$。あとは同じ帰納で、子に必要な枚数を足しても (9.4) 以下。
+根で $T=0$、$q\le p$ ゆえ上限 $2^{pe'-1}$ を得る。これは最適値の主張ではない。
+例えば $k[[x,y]]/(xy)$ では $h=x+y$ で $e'=2$。
+
+[開予想] **無限になる向き。** 最初に $k[[x,y]]$ で機構を見る。
+$D_i=x-y^i\ (1\le i\le s)$ と $D_*=x$ を用いる。$s\ge2$、
+$N=s(s+1)/2-1$、$c_*=y^N,\ c_i=0$（通常の $i$）とする。
+$$
+                       A\equiv c_i\pmod{D_i}\qquad(i=1,\ldots,s,*)             \tag{9.5}
+$$
+は全部では不可能である。最初の $s$ 本を満たすと $A$ は $\prod_{i=1}^sD_i$ の倍数で、
+$x=0$ に置けば $y^{N+1}$ の倍数になってしまう。一つだけ抜けば必ず可能。
+$*$ を抜けば $A=0$、通常の $j$ を抜けば
+$A=y^{j-1}\prod_{1\le i\le s,\,i\ne j}(y^i-x)$ を取る。
+これは有限体でも成り立ち、異なる定数の数に頼らない。
+
+[開予想] **任意の二次元以上の環で有限桁の列にする。** 極大イデアルで完備化しても
+有限桁の問題は変わらない。完備化の二次元の整域商を取り、正規化の極大イデアルで
+局所化した二次元正規局所整域 $B$ に送る。ここでは次の標準事実を用いる。
+
+- Noether 局所環の完備化は次元を保つ。最大長の素イデアル鎖で上から二つ下の素イデアルによる商が使える。
+- 完備 Noether 局所整域は優秀環で正規化は有限。整拡大の上昇定理と比較不能定理により、
+  長さ二の鎖の上端で局所化できる。$R$ の極大イデアルの像は $B$ の極大イデアル $\mathfrak n$ に入る。
+- 二次元正規局所環は Serre の条件 $S_2$ で Cohen–Macaulay である。
+  整域商のパラメータ系を完備化に持ち上げて $x,y$ とする。その像は $B$ でもパラメータ系である。
+  どの $D_i,y$ も、異なるどの $D_i,D_j$ も $B$ でパラメータ系なので正則列になる。
+
+従って $B$ でも (9.5) の議論が通る。具体的に $\bigcap_{1\le i\le s}D_i B$ が積に等しいことは、
+$D_i$ を法としてそれ以前の因子を一つずつ消去すればよい。
+$x$ を法とした $y^N$ は $y^{N+1}$ の倍数でない。
+$B\to\bigoplus_i B/D_iB$ の余核に Krull の共通部分定理を使えば、
+ある $P\ge1$ で $A\equiv c_i\bmod (D_i,\mathfrak n^P)$ も同時には解けない。
+
+$L>P$ とし、第 $P$ 段まで共通の幹を使い、そこから各 $i$ に一本ずつ枝を出す。
+各枝の第 $T$ 段で次の一列を要求する。
+$$
+                          (y^L,D_i,c_i y^L)^\top .                            \tag{9.6}
+$$
+$T$ は次を満たすまで大きくする。全 $i$ で $D_i\notin(y^L,\mathfrak n^T)$、
+また $y^L u\in(D_i,\mathfrak n^T)$ なら $u\in(D_i,\mathfrak n^P)$ とする。
+前者は $y$ を法とした $x\ne0$ と Krull の共通部分定理から、
+後者は $B/D_iB$ 内の $y^L(B/D_iB)$ に対する Artin–Rees と $y^L$ の単射性から従う。
+この $T$ は有限で、全ての列は完備化の第 $T$ 桁を元の環に戻せる。
+
+平面の法線を $(a_i,b_i,-d_i)$ とし、単元座標を一つ持たせる。
+$B$ に移して列を消す式を見れば、前者から $b_i$ は非単元、
+後者から $a_i-d_i c_i\in(D_i,\mathfrak n^P)$、従って $a_i$ も非単元。
+局所準同型なので $d_i$ が元の環で単元である。$d_i=1$ と正規化すると
+幹では $a_i$ の第 $P$ 桁までが共通であり、(9.5) の有限桁の不可能性に反する。
+逆に一つ抜けば上の多項式 $A$ により
+$(A,y^L(c_i-A)/D_i,-1)$ を取れる。この割算は整数多項式として割り切れるので
+零因子がある環にも代入でき、第二成分は幹で全て 0 となる。
+正規化へ移したのは不可能性だけで、成功する側は元の環の上にある。
+以上で任意に大きな極小失敗を得た。
+
+[反証済み no-go] **二つの説明の失敗。** 生成数が二でも一次元の交差なら有限であり、
+正則局所整域でも二次元の平面なら無界である。
+一枚の見かけの階数だけでなく、照合のたびに落とす桁の方向が問題になる。
+
+<details>
+<summary>平面の三〜八枚と二直線の検算</summary>
+
+[有限計算で支持された予想] $k=\mathbb F_2$、(9.6) で $P=N+1,L=P+1,T=2P+1$ とした。$k[[x,y]]/(D_i)$ は $k[[y]]$ であり必要な除法の桁は $P$ まで足りる。斉次式を全て展開し、幹で係数を共有する二つの多項式の連立を消去した。各行に葉数、共通の桁数、深さ、全件の成否、一枚抜いて成功する個数を示す。最後に平面と二直線で $\delta_n$ を直接比較する。
+
+```python
+from collections import defaultdict
+
+def equations(leaves,s):
+    N=s*(s+1)//2-1
+    P=N+1
+    L=P+1
+    T=P+L
+    # Unknowns are the two coefficients in z = a X + b Y, not the
+    # interpolating one-variable polynomial. Bit zero is the RHS.
+    indices, basis = {}, {}
+    def column(i,c,u,v):
+        j=i if u+v>=P else -1
+        return 1 << indices.setdefault((j,c,u,v),len(indices)+1)
+    for i in leaves:
+        rows=defaultdict(int)
+        if i==0: rows[0,N+L]=1
+        for u in range(T):
+            for v in range(T-u):
+                if u+v+L<T: rows[u,v+L]^=column(i,0,u,v)
+                if u+v+1<T: rows[u+1,v]^=column(i,1,u,v)
+                if i and u+v+i<T: rows[u,v+i]^=column(i,1,u,v)
+        for x in rows.values():
+            while x:
+                j=x.bit_length()-1
+                if not j: return False
+                if j not in basis:
+                    basis[j]=x
+                    break
+                x^=basis[j]
+    return True
+
+for s in range(2,8):
+    full=set(range(s+1))
+    P=s*(s+1)//2
+    ok=sum(equations(full-{j},s) for j in full)
+    print("plane",s+1,P,2*P+1,equations(full,s),ok)
+    assert not equations(full,s) and ok==s+1
+
+# Dimensions of G_n/(x+y)G_{n-1} on the plane and on xy=0.
+def delta(n,cross):
+    def mons(m):
+        return [(a,m-a) for a in range(m+1) if not (cross and 0<a<m)]
+    out=mons(n)
+    span={}
+    for a,b in mons(n-1):
+        v=sum(1<<j for j,w in enumerate(out) if w in ((a+1,b),(a,b+1)))
+        while v:
+            j=v.bit_length()
+            if j not in span:
+                span[j]=v
+                break
+            v^=span[j]
+    return len(out)-len(span)
+for cross in (False,True):
+    print("cross",cross,[delta(n,cross) for n in range(1,11)])
+```
+
+```text
+plane 3 3 7 False 3
+plane 4 6 13 False 4
+plane 5 10 21 False 5
+plane 6 15 31 False 6
+plane 7 21 43 False 7
+plane 8 28 57 False 8
+cross False [1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+cross True [1, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+```
+
+</details>
+
+<a id="one-path"></a>
+### 9.6　一履歴から見た分岐数と、深さを限ったときの最良値
+
+[開予想] **独立な反証探索から得た強化。** 失敗する極小な木では、根から葉へどの道を取っても
+道沿いに出る脇枝の総数は $r\,b(R)$ 以下である。ここで
+$$
+ b(R)=\sup_{I\subseteq R}\mu_R(I),\qquad
+ \mu_R(K)=\dim_k K/\mathfrak m K
+$$
+で、$I$ はイデアルを走る。この上限は出力数 $p$ を含まない。
+$p>r$ の場合だけ考える。空の指定の木には配置がある。
+
+葉 $x$ までの道を一つ取る。脇枝 $i$ から分岐点へ戻ってくる (9.1) の行の集合を
+さらに $R^{1\times p}$ へ引き戻し $S_i$ とする。$x$ だけ抜いたときには、
+道の終わりまで消去行の基底を延ばしてから $R$ へ持ち上げれば、全ての $S_i$ に含まれる
+階数 $p-r$ の直和因子 $C$ を得る。空になった道の末尾では任意に延ばせる。
+次に $i$ の中の一葉だけ抜く。今度は $x$ の指定を消す行が $p-r$ 本あり、
+$j\ne i$ の全 $S_j$ に入る。全部が $S_i$ にも入れば、その枝へ一本ずつ延長できて元の木が通る。
+そこで一本 $w_i\notin S_i$ を取る。商 $R^{1\times p}/C\simeq R^r$ で
+$\bar w_i$ は他の全てが張る部分加群に入らない。それらは自分で張る加群の極小生成系である。
+実際、剰余体に落とした生成系に従属があれば、中山の補題で一つ除ける。
+$R^r$ の部分加群の生成数は、一座標への射影とその核に分けて帰納すれば高々 $r b(R)$ である。
+
+[開予想] **前節の数との関係。** $\dim R\le1$ なら $b(R)\le e'$。
+§9.5 の平坦拡大では個々の生成数が変わらない。$G$ は $T$ が $h$ として作用する
+$k[T]$ 上で $e'$ 元で生成される。$G/hG$ の斉次基底の持ち上げから次数で帰納すればよい。
+$I$ の初期イデアルを $M\subseteq G$ とする。$k[T]^{e'}\to G$ によるその逆像は
+単項イデアル整域上の自由加群の部分加群なので $e'$ 元以下で生成できる。
+従って $\dim_k M/TM\le e'$。再び斉次元を選び、これらの初期形をもつ元で生成したイデアルを $J\subset I$ とする。
+最低次数から順に引くと任意の $n$ について $I\subset J+\mathfrak m^n$。
+$R/J$ の Krull の共通部分定理で $I=J$ を得る。
+
+[開予想] **深さによる限界。** 極小な木で各節点で子を等確率で選ぶ。
+最大の辺数を $d\ge1$ とすると、各葉の確率の逆数は高々
+$$
+ H_d(r b(R)),\qquad H_d(l)=\max_{\substack{h_j\ge1,\ 1\le j\le d\\ \sum_j(h_j-1)\le l}}\prod_j h_j
+ =(a+1)^{d-c}(a+2)^c,\quad l=ad+c,\quad 0\le c<d .                         \tag{9.7}
+$$
+有限の $l$ で、二つの因子が 2 以上違えば近づけて積を増やせることを使った。
+確率の和は 1 なので葉数も同じ数以下。特に $2^{rb(R)}$ で足りる。
+
+[開予想] 離散付値環では $b(R)=1$ で、最良値は $H_d(r)$ そのものである。
+$r=0$ なら一枚で決まる。$r>0$ のとき $h_j=1$ の段を省略し、$p=r+1$ で示す。
+それ以上の $p$ では列を零で延ばすと (9.1) で同じ値になる。
+$a_j=\sum_{\ell>j}(h_\ell-1)$ とし、第 1 分岐の $i$ 番目に $x=e_{a_1+i}$ を渡す。
+第 $j$ 分岐（$j\ge2$）では、受け取った $x$ から $h=h_j$ 個の子へ順に
+$$
+ y_i=e_{a_j+i}\quad(i<h),\qquad y_h=\sum_{i<h} e_{a_j+i}+t x
+$$
+を渡す。各葉では最後に受け取った列の $t$ 倍を指定する。
+全てそろえば、新たな $h-1$ 座標と $tx$ が残る。
+一枚を欠くと、その側の列は §9.4 と同じ帰納で $t$ 倍しか寄与できない。
+残る $h-1$ 列の新座標部分は単元行列式をもつ。従って $t$ で割れる和では、
+そちらの係数も全て $t$ の倍数になり、$x$ の寄与は高々 $t^2x$ の倍数。
+§9.4 と同じく親へ戻す際に最初の桁の $x$ が失われる。
+根では必要数が $r+1$ から高々 $r$ に下がる。
+例えば $r=8$ でも、一斉に与えるなら 9 枚、二回に分けるなら 25 枚、
+八回に分けると 256 枚を要する。
+
+<details>
+<summary>直和因子を直接列挙した独立探索（異なる分岐数・長さ・各葉の任意の列数）</summary>
+
+[有限計算で支持された予想] $q=2,3$、$e=0,1,2$ は順に $\mathbb F_q[[t]],\mathbb Z_q,\mathbb Z_q[t]/(t^2-q)$。最終ループに列記した桁数と出力数・欄数に限る。各葉で全部分加群を列挙する。木には、可能な直和因子の集合および一枚ずつ抜いたときの集合族を記す。後者の中でより大きい集合は、像と共通部分が包含を保つので省ける。どれかが元と一致したら上で極小になれない。同じ状態では最多枚数だけを残す。兄弟を増やすたびに可能な集合が真に減らないと極小になれず、予想の上限を打ち切りに用いていない。段数は根を 1 と数える。
+
+```python
+"""Exhaustive finite checks. No tree size bound is assumed. Python stdlib."""
+from itertools import product
+
+
+def bits(mask):
+    while mask:
+        b = mask & -mask
+        yield b.bit_length()-1
+        mask ^= b
+
+
+class Level:
+    def __init__(self, q, e, p, n, lower):
+        # e=0 F_q[[t]], e=1 Z_q, e>1 Z_q[t]/(t**e-q). q prime.
+        # Coefficients in base q, t acts by shift.
+        self.q, self.p, self.n, self.lower = q, p, n, lower
+        B = q**n
+        self.N = N = B**p
+        coords = [tuple(reversed(z)) for z in product(range(B), repeat=p)]
+        pack = lambda z: sum(c*B**j for j,c in enumerate(z))
+        mul_t = [pack([x*q%B for x in z]) for z in coords]
+        self.tP = sum(1 << i for i in set(mul_t))
+        if lower:
+            self.red = [sum((x%(B//q))*(B//q)**i for i,x in enumerate(z)) for z in coords]
+            self.inject = [pack([(a//((B//q)**i))%(B//q)*q for i in range(p)])
+                           for a in range(lower.N)]
+        if q == 2 and (e == 0 or e >= n):
+            add = [[a^b for b in range(N)] for a in range(N)]
+        else:
+            def scalar_add(a,b):
+                if e == 1:
+                    return (a+b)%B
+                s,carry = 0,[0]*(e or n)
+                for j in range(n):
+                    i = j%(e or n)
+                    carry[i], c = divmod((a//q**j)%q+(b//q**j)%q+carry[i],q)
+                    s += q**j*c
+                return s
+            tab = [[scalar_add(x,y) for y in range(B)] for x in range(B)]
+            add = [[pack([tab[x][y] for x,y in zip(z,w)]) for z in coords] for w in coords]
+        # Every finite module admits a composition series with simple quotients.
+        modules,seen = [1],{1}
+        t_fibers = [0]*N
+        for i,x in enumerate(mul_t):
+            t_fibers[x] |= 1 << i
+        for M in modules:
+            candidates = sum(t_fibers[x] for x in bits(M & self.tP)) & ~M
+            base = tuple(bits(M))
+            while candidates:
+                x = (candidates & -candidates).bit_length()-1
+                y,A = x,M
+                for _ in range(q-1):
+                    trans = add[y]
+                    A |= sum(1 << trans[i] for i in base)
+                    y = add[x][y]
+                assert A.bit_count() == q*M.bit_count()
+                candidates &= ~A
+                if A not in seen:
+                    seen.add(A)
+                    modules.append(A)
+        self.modules = modules
+        self.tM = {M:sum(1 << z for z in {mul_t[x] for x in bits(M)}) for M in modules}
+        orders = {q**i:i for i in range(n*p+1)}
+        self.prim = {M:orders[M.bit_count()]-orders[(M & self.tP).bit_count()] for M in modules}
+        if lower:
+            self.D = {M:sum(1 << i for i,x in enumerate(self.inject) if M >> x & 1)
+                      for M in modules}
+            assert set(self.D.values()) == set(lower.modules)
+
+    def summands(self, r):
+        # Independent reductions lift to a free summand. Same cardinality gives equality.
+        self.W = [M for M in self.modules
+                  if self.prim[M] == r and M.bit_count() == self.q**(self.n*r)]
+        self.full = (1 << len(self.W))-1
+        self.F = {M:sum(1 << j for j,W in enumerate(self.W) if M & ~W == 0)
+                  for M in self.modules}
+        if not self.lower:
+            return 0
+        idx = {W:i for i,W in enumerate(self.lower.W)}
+        self.pi = [1 << idx[sum(1 << j for j in {self.red[x] for x in bits(W)})]
+                   for W in self.W]
+        for M in self.modules:
+            assert self.project(self.F[M]) == self.lower.F[self.D[M]]
+        return len(self.modules)
+
+    def project(self, mask):
+        out = 0
+        for j in bits(mask):
+            out |= self.pi[j]
+        return out
+
+    def quotient_checks(self):
+        if not self.lower:
+            return 0,0
+        count,subcount = 0,0
+        for N in self.modules:
+            D = self.D[N]
+            for U in self.lower.modules:
+                if U & ~D or self.lower.tM[D] & ~U:
+                    continue
+                # Includes U with primitive directions provided reductions of N survive.
+                if any((U >> self.red[x]) & 1 for x in bits(N & ~self.tP)):
+                    continue
+                tU = sum(1 << self.inject[x] for x in bits(U))
+                base = tU | self.tM[N]
+                S = next(L for L in self.modules if not base & ~L)
+                assert not S & ~(N & self.tP)
+                assert N.bit_count()*U.bit_count() == D.bit_count()*S.bit_count()
+                count += 1
+                for V in self.modules:
+                    if V & ~N:
+                        continue
+                    if V.bit_count()*S.bit_count() != N.bit_count()*(S & V).bit_count():
+                        continue
+                    subcount += 1
+                    E = self.D[V]
+                    assert E.bit_count()*U.bit_count() == D.bit_count()*(E & U).bit_count()
+        return count,subcount
+
+
+# Exact dynamic program using feasible summands only. The state remembers the
+# feasible mask and all masks upon deleting one leaf. Keep the maximum size
+# for each state. Intersection and projection are monotone, so supersets in
+# the deletion family are redundant. Any deletion equal to the intact mask
+# rules out minimality even after merging at ancestors.
+def profile(f, deleted):
+    d = set(deleted)
+    if f in d:
+        return None
+    return f, tuple(sorted(x for x in d if not any(y != x and y & ~x == 0 for y in d)))
+
+
+def summarize(states, project):
+    out,cache = {},{}
+    def pi(x):
+        if x not in cache:
+            cache[x] = project(x)
+        return cache[x]
+    for (f,d), size in states.items():
+        key = profile(pi(f), [pi(x) for x in d])
+        if key:
+            out[key] = max(out.get(key,0), size)
+    return out
+
+
+def close(children):
+    # Arbitrary positive arity. Every appended child must strictly shrink the
+    # full feasible mask, so termination is independent of the claimed bound.
+    joined,frontier,layers = dict(children),children,[]
+    while frontier:
+        layers.append(len(frontier))
+        after = {}
+        for (f,d), size in frontier.items():
+            if not f:
+                continue
+            for (g,e), more in children.items():
+                h = f & g
+                if h == f or h == g:
+                    continue
+                a = tuple(x & g for x in d)
+                if h in a:
+                    continue
+                b = tuple(x & f for x in e)
+                if h in b:
+                    continue
+                k = profile(h,a+b)
+                if size+more > joined.get(k,0):
+                    joined[k] = size+more
+                    after[k] = size+more
+        frontier = after
+    return joined,layers
+
+
+def all_trees(levels):
+    sent,log = {},[]
+    for level in reversed(levels):
+        states,layers = close(sent) if sent else ({},[])
+        for f in set(level.F.values()):
+            if f != level.full:
+                key = (f,(level.full,))
+                states[key] = max(states.get(key,0),1)
+        if level.lower:
+            sent = summarize(states, level.project)
+        log.append((level.n,layers,len(states),len(sent) if level.lower else '-'))
+    return max(v for (f,_),v in states.items() if not f),log
+
+
+def run(q,e,p,depth,tree_ranks):
+    levels = []
+    for n in range(1,depth+1):
+        levels.append(Level(q,e,p,n,levels[-1] if levels else None))
+    counts = [0,0]
+    for level in levels:
+        a,b = level.quotient_checks()
+        counts[0] += a
+        counts[1] += b
+    print(f'q={q} e={e} p={p} depth={depth} modules={[len(x.modules) for x in levels]}',
+          'quotients/subchecks=',counts,flush=True)
+    for r in range(1,p+1):
+        checks = sum(level.summands(r) for level in levels)
+        print(f'  r={r} W={[len(x.W) for x in levels]} local_checks={checks}',end='',flush=True)
+        if r in tree_ranks:
+            largest,log = all_trees(levels)
+            print(f' max_minimal_leaves={largest} DP={log}',end='',flush=True)
+            assert largest == (r+1 if depth == 2 else 2**r)
+        print(flush=True)
+
+
+if __name__ == '__main__':
+    for q,e,p,n,ranks in [
+            (2,0,3,3,[1,2]),(2,1,3,3,[1,2]),(2,2,3,3,[1,2]),
+            (2,0,2,4,[1]),(2,1,2,4,[1]),(2,2,2,4,[1]),
+            (3,0,2,3,[1]),(3,1,2,3,[1]),(3,2,2,3,[1]),
+            (3,0,3,2,[1,2]),(3,1,3,2,[1,2]),
+            (2,0,4,2,[1,2,3]),(2,1,4,2,[1,2,3])]:
+        run(q,e,p,n,ranks)
+    print('PASS')
+```
+
+```text
+q=2 e=0 p=3 depth=3 modules=[16, 129, 802] quotients/subchecks= [3328, 25837]
+  r=1 W=[7, 28, 112] local_checks=931 max_minimal_leaves=2 DP=[(3, [], 148, 36), (2, [36, 567], 603, 36), (1, [36], 36, '-')]
+  r=2 W=[7, 28, 112] local_checks=931 max_minimal_leaves=4 DP=[(3, [], 673, 113), (2, [113, 5551, 3976], 9640, 148), (1, [148, 21], 148, '-')]
+  r=3 W=[1, 1, 1] local_checks=931
+q=2 e=1 p=3 depth=3 modules=[16, 129, 802] quotients/subchecks= [3328, 25837]
+  r=1 W=[7, 28, 112] local_checks=931 max_minimal_leaves=2 DP=[(3, [], 148, 36), (2, [36, 567], 603, 36), (1, [36], 36, '-')]
+  r=2 W=[7, 28, 112] local_checks=931 max_minimal_leaves=4 DP=[(3, [], 673, 113), (2, [113, 5551, 3976], 9640, 148), (1, [148, 21], 148, '-')]
+  r=3 W=[1, 1, 1] local_checks=931
+q=2 e=2 p=3 depth=3 modules=[16, 129, 802] quotients/subchecks= [3328, 25837]
+  r=1 W=[7, 28, 112] local_checks=931 max_minimal_leaves=2 DP=[(3, [], 148, 36), (2, [36, 567], 603, 36), (1, [36], 36, '-')]
+  r=2 W=[7, 28, 112] local_checks=931 max_minimal_leaves=4 DP=[(3, [], 673, 113), (2, [113, 5551, 3976], 9640, 148), (1, [148, 21], 148, '-')]
+  r=3 W=[1, 1, 1] local_checks=931
+q=2 e=0 p=2 depth=4 modules=[5, 15, 37, 83] quotients/subchecks= [318, 1222]
+  r=1 W=[3, 6, 12, 24] local_checks=135 max_minimal_leaves=2 DP=[(4, [], 46, 22), (3, [22, 180], 202, 46), (2, [46], 46, 10), (1, [10], 10, '-')]
+  r=2 W=[1, 1, 1, 1] local_checks=135
+q=2 e=1 p=2 depth=4 modules=[5, 15, 37, 83] quotients/subchecks= [318, 1222]
+  r=1 W=[3, 6, 12, 24] local_checks=135 max_minimal_leaves=2 DP=[(4, [], 46, 22), (3, [22, 180], 202, 46), (2, [46], 46, 10), (1, [10], 10, '-')]
+  r=2 W=[1, 1, 1, 1] local_checks=135
+q=2 e=2 p=2 depth=4 modules=[5, 15, 37, 83] quotients/subchecks= [318, 1222]
+  r=1 W=[3, 6, 12, 24] local_checks=135 max_minimal_leaves=2 DP=[(4, [], 46, 22), (3, [22, 180], 202, 46), (2, [46], 46, 10), (1, [10], 10, '-')]
+  r=2 W=[1, 1, 1, 1] local_checks=135
+q=3 e=0 p=2 depth=3 modules=[6, 23, 76] quotients/subchecks= [214, 758]
+  r=1 W=[4, 12, 36] local_checks=99 max_minimal_leaves=2 DP=[(3, [], 53, 17), (2, [17, 108], 125, 15), (1, [15], 15, '-')]
+  r=2 W=[1, 1, 1] local_checks=99
+q=3 e=1 p=2 depth=3 modules=[6, 23, 76] quotients/subchecks= [214, 758]
+  r=1 W=[4, 12, 36] local_checks=99 max_minimal_leaves=2 DP=[(3, [], 53, 17), (2, [17, 108], 125, 15), (1, [15], 15, '-')]
+  r=2 W=[1, 1, 1] local_checks=99
+q=3 e=2 p=2 depth=3 modules=[6, 23, 76] quotients/subchecks= [214, 758]
+  r=1 W=[4, 12, 36] local_checks=99 max_minimal_leaves=2 DP=[(3, [], 53, 17), (2, [17, 108], 125, 15), (1, [15], 15, '-')]
+  r=2 W=[1, 1, 1] local_checks=99
+q=3 e=0 p=3 depth=2 modules=[28, 445] quotients/subchecks= [1408, 8377]
+  r=1 W=[13, 117] local_checks=445 max_minimal_leaves=2 DP=[(2, [], 131, 14), (1, [14, 78], 92, '-')]
+  r=2 W=[13, 117] local_checks=445 max_minimal_leaves=3 DP=[(2, [], 417, 27), (1, [27, 273, 234], 534, '-')]
+  r=3 W=[1, 1] local_checks=445
+q=3 e=1 p=3 depth=2 modules=[28, 445] quotients/subchecks= [1408, 8377]
+  r=1 W=[13, 117] local_checks=445 max_minimal_leaves=2 DP=[(2, [], 131, 14), (1, [14, 78], 92, '-')]
+  r=2 W=[13, 117] local_checks=445 max_minimal_leaves=3 DP=[(2, [], 417, 27), (1, [27, 273, 234], 534, '-')]
+  r=3 W=[1, 1] local_checks=445
+q=2 e=0 p=4 depth=2 modules=[67, 1983] quotients/subchecks= [8899, 74155]
+  r=1 W=[15, 120] local_checks=1983 max_minimal_leaves=2 DP=[(2, [], 136, 16), (1, [16, 105], 121, '-')]
+  r=2 W=[35, 560] local_checks=1983 max_minimal_leaves=3 DP=[(2, [], 1151, 51), (1, [51, 1120, 420], 1591, '-')]
+  r=3 W=[15, 120] local_checks=1983 max_minimal_leaves=4 DP=[(2, [], 1916, 66), (1, [66, 1765, 2520, 840], 5191, '-')]
+  r=4 W=[1, 1] local_checks=1983
+q=2 e=1 p=4 depth=2 modules=[67, 1983] quotients/subchecks= [8899, 74155]
+  r=1 W=[15, 120] local_checks=1983 max_minimal_leaves=2 DP=[(2, [], 136, 16), (1, [16, 105], 121, '-')]
+  r=2 W=[35, 560] local_checks=1983 max_minimal_leaves=3 DP=[(2, [], 1151, 51), (1, [51, 1120, 420], 1591, '-')]
+  r=3 W=[15, 120] local_checks=1983 max_minimal_leaves=4 DP=[(2, [], 1916, 66), (1, [66, 1765, 2520, 840], 5191, '-')]
+  r=4 W=[1, 1] local_checks=1983
+PASS
+```
+
+</details>
+
+<details>
+<summary>深さ別の下界の全分岐パターン（欄数 1〜8）</summary>
+
+[有限計算で支持された予想] $\mathbb F_2[[t]]$。共有する行の各桁を大域連立方程式の一変数とし、消去で最初の桁に残る条件を数えた。$h_j\ge2$ の全 255 通り、全一枚削除を検査。コードは各葉の列に $t$ を掛けずに一桁多く条件を課す。最終桁は葉ごとに独立で、列に単元座標があるため最終の一式は常に解け、同じ成否になる。
+
+```python
+"""Independent global equation test for all ordered branching patterns.
+Equal characteristic two. One primitive covector defines a hyperplane.
+An ancestor digit is a shared variable for all paths through that node.
+The homogeneous system has a primitive solution iff the constraints
+induced on the first (root) digit have rank strictly less than p.
+"""
+from math import prod
+
+
+def compositions(n):
+    if n == 0:
+        yield ()
+    for a in range(1,n+1):
+        for rest in compositions(n-a):
+            yield (a,)+rest
+
+
+def cases(r,h):
+    p = r+1
+    next_id = 1
+    result = []
+    def descend(prefix, path, a, x):
+        nonlocal next_id
+        if prefix == len(h):
+            rows = []
+            for exp in range(len(path)):
+                row = 0
+                for degree,coordinates in enumerate(x[:exp+1]):
+                    row ^= coordinates << (p*path[exp-degree])
+                rows.append(row)
+            result.append(rows)
+            return
+        b = h[prefix]
+        a2 = a-(b-1)
+        for i in range(b):
+            if not prefix or i < b-1:
+                y = [1 << (a2+i)]
+            else:
+                y = [((1 << (b-1))-1) << a2]+x
+            idx = next_id
+            next_id += 1
+            descend(prefix+1,path+[idx],a2,y)
+    descend(0,[0],r,[])
+    assert len(result)==prod(h)
+    return result
+
+
+def root_rank(p, rows, drop):
+    pivots = {}
+    for i,group in enumerate(rows):
+        if i == drop:
+            continue
+        for row in group:
+            while row:
+                j = row.bit_length()-1
+                if j not in pivots:
+                    pivots[j] = row
+                    break
+                row ^= pivots[j]
+    return sum(i < p for i in pivots)
+
+
+if __name__ == '__main__':
+    for r in range(1,9):
+        maxima,patterns,checks = {},0,0
+        for parts in compositions(r):
+            h = tuple(x+1 for x in parts)
+            rows = cases(r,h)
+            assert root_rank(r+1,rows,-1) == r+1
+            for i in range(len(rows)):
+                assert root_rank(r+1,rows,i) == r
+            checks += len(rows)
+            patterns += 1
+            d = len(h)
+            maxima[d] = max(maxima.get(d,0),len(rows))
+        for d,f in maxima.items():
+            a,b = divmod(r,d)
+            assert f == (a+1)**(d-b)*(a+2)**b
+        print(f'r={r} patterns={patterns} single_deletions={checks} by_depth={[maxima[d] for d in range(1,r+1)]}',flush=True)
+    print('PASS')
+```
+
+```text
+r=1 patterns=1 single_deletions=2 by_depth=[2]
+r=2 patterns=2 single_deletions=7 by_depth=[3, 4]
+r=3 patterns=4 single_deletions=24 by_depth=[4, 6, 8]
+r=4 patterns=8 single_deletions=82 by_depth=[5, 9, 12, 16]
+r=5 patterns=16 single_deletions=280 by_depth=[6, 12, 18, 24, 32]
+r=6 patterns=32 single_deletions=956 by_depth=[7, 16, 27, 36, 48, 64]
+r=7 patterns=64 single_deletions=3264 by_depth=[8, 20, 36, 54, 72, 96, 128]
+r=8 patterns=128 single_deletions=11144 by_depth=[9, 25, 48, 81, 108, 144, 192, 256]
+PASS
+```
+
+</details>
+
+<details>
+<summary>脇枝ごとに独立な行を取り出す探索（混合標数・重複成分・尖点を含む）</summary>
+
+[有限計算で支持された予想] 剰余体は $\mathbb F_2$。前の三環に加え、$x^2=tx=0$ または $x^2=2x=0$ の成分を持つ環、二重直線、$\mathbb F_2[[t^2,t^3]]$ を試す。末尾で指定した 20 条件で乱数種 1440707、各 500 木。失敗した木から一件ずつ落とし、一つの極小族で脇枝の個数と各行を調べる。辞書は極小族の葉数別件数、直後は道上の脇枝数に一を加えた最大値。三段・二出力の三つ組は一枚一列の深さ二の完全二分木での射影核の数、兄弟の状態数、四枚全部を必要とする組数。
+
+```python
+"""Finite dual-row search for minimally impossible trees. Python 3.10+, stdlib.
+Each bit of an integer is an actual row of (R/m^j)^p. No field Gaussian
+elimination is assumed, so these tests also work in mixed characteristic.
+"""
+from itertools import product
+from functools import lru_cache
+from random import Random
+from collections import Counter
+import sys
+
+class Ring:
+    # Basis exponents i for elements t^i, order w_i. In 'fat' and 'embedded'
+    # the last exponent -1 is a second generator x with x^2=0.
+    def __init__(self,kind,n):
+        self.kind,self.n = kind,n
+        mixed=kind in ('Z2','ram','mixed')
+        self.e=2 if kind=='ram' else 1
+        if kind in ('Z2','mixed'): self.w={0:0}
+        elif kind=='ram': self.w={0:0,1:1}
+        elif kind=='cusp': self.w={0:0,**{i:i//2 for i in range(2,2*n)}}
+        else: self.w={i:i for i in range(n)}
+        if kind in ('mixed','embedded'): self.w[-1]=1
+        if kind=='square':
+            assert n==3
+            self.w={0:0,1:1,-1:1,-2:2}
+        if kind=='fat': self.w.update({-1-i:i+1 for i in range(n-1)})
+        mods={i:(2**((n-w+self.e-1)//self.e) if mixed and i>=0 else 2)
+                    for i,w in self.w.items()}
+        self.bits=sorted((w+s*self.e,i,s) for i,w in self.w.items()
+                        for s in range(mods[i].bit_length()-1))
+        self.f=[0]+[sum(w<j for w,i,s in self.bits) for j in range(1,n+1)]
+        self.eprime=1 if kind in ('Z2','ram','DVR') else 2
+        size=1<<len(self.bits)
+        def decode(a):
+            d={i:0 for i in mods}
+            for j,(_,i,s) in enumerate(self.bits): d[i]+=((a>>j)&1)<<s
+            return d
+        def encode(d): return sum(((d[i]>>s)&1)<<j for j,(_,i,s) in enumerate(self.bits))
+        def mult(a,b):
+            d={i:0 for i in mods}
+            for i,u in a.items():
+                for j,v in b.items():
+                    if not u*v or i<0 and j<0: continue
+                    k=i+j
+                    if i<0 or j<0:
+                        k=min(i,j)-max(i,j)
+                    z=u*v
+                    if kind=='ram' and k==2: k,z=0,2*z
+                    if k in d: d[k]+=z
+            return encode(d)
+        ds=[decode(i) for i in range(size)]
+        self.mul=[[mult(a,b) for b in ds] for a in ds]
+        self.add=[[encode({i:a[i]+b[i] for i in mods}) for b in ds] for a in ds]
+        self.neg=[a.index(0) for a in self.add]
+        # Exhaustive ring identities up through size 32.
+        if size<=32:
+            m,t=self.mul,self.add
+            for a,b,c in product(range(size),repeat=3):
+                assert m[m[a][b]][c]==m[a][m[b][c]]
+                assert m[a][t[b][c]]==t[m[a][b]][m[a][c]]
+
+class Search:
+    def __init__(self,R,p):
+        self.R,self.p=R,p
+        self.q=[1<<f for f in R.f]
+        self.Q=[q**p for q in self.q]
+        self.all=[(1<<s)-1 for s in self.Q]
+        self.tensor={}; self.kcache={}
+        # Rows are encoded by interleaving p coordinate bits. Lower bits
+        # record the row at shallower levels, exactly, even over Z/2^n.
+        for n in range(1,R.n+1):
+            q=self.q[n]
+            for axis in range(p):
+                t=[0]*q
+                for j in range(q):
+                    h=sum(((j>>i)&1)<<(axis+i*p) for i in range(R.f[n]))
+                    mask=1<<h
+                    for i in range(R.f[n]*p):
+                        if i%p!=axis: mask|=mask<<(1<<i)
+                    t[j]=mask
+                self.tensor[n,axis]=t
+    @lru_cache(None)
+    def term(self,n,i,a):
+        q=self.q[n]; z={}
+        for v,b in enumerate(self.tensor[n,i]):
+            u=self.R.mul[a][v]&(q-1)
+            z[u]=z.get(u,0)|b
+        return z
+    def kernel(self,n,cs):
+        key=n,cs
+        if key in self.kcache: return self.kcache[key]
+        q=self.q[n]; R=self.R; m=q-1
+        ts=[self.term(n,i,a) for i,a in enumerate(cs)]
+        ts.sort(key=len)
+        z=ts[0]
+        for t in ts[1:-1]:
+            u={}
+            for a,v in z.items():
+                for b,w in t.items():
+                    s=R.add[a][b]&m
+                    u[s]=u.get(s,0)|(v&w)
+            z=u
+        k=0
+        for a,v in z.items(): k|=v&ts[-1].get(R.neg[a]&m,0)
+        self.kcache[key]=k
+        return k
+    def project(self,n,v):
+        k=self.Q[n]
+        while k>self.Q[n-1]:
+            k//=2; v|=v>>k
+        return v&self.all[n-1]
+    def profile(self,t,active,n=1,out=None):
+        if isinstance(t,int): k=self.ks[t] if t in active else self.all[n]
+        else:
+            k=self.all[n]
+            for c in t:
+                z=self.profile(c,active,n+1,out)
+                k&=self.project(n+1,z)
+        if out is not None: out[t]=k
+        return k
+    def minimal(self,t,threshold,rng):
+        active=set(range(len(self.ks)))
+        if self.profile(t,active).bit_count()>=threshold: return ()
+        order=list(active); rng.shuffle(order)
+        for i in order:
+            if self.profile(t,active-{i}).bit_count()<threshold: active.remove(i)
+        return tuple(sorted(active))
+    def audit(self,t,active,threshold):
+        active=set(active); raw={}; profiles={}
+        m=self.profile(t,active,1,raw)
+        assert m.bit_count()<threshold
+        for i in active:
+            profiles[i]={}
+            assert self.profile(t,active-{i},1,profiles[i]).bit_count()>=threshold
+        @lru_cache(None)
+        def sub(v):
+            if isinstance(v,int): return set([v])&active
+            return set().union(*(sub(c) for c in v))
+        maxcost=0
+        def visit(v,path,groups):
+            nonlocal maxcost
+            if isinstance(v,int):
+                groups=groups+[(v,len(path)+1,raw[v])]
+                maxcost=max(maxcost,len(groups))
+                assert len(groups)-1<=(self.p-(threshold.bit_length()-1))*self.R.eprime
+                for i,_,_ in groups:
+                    row=0
+                    for j,node in enumerate(path+[v],1):
+                        lift=profiles[i][node]
+                        if j==1: lift &=~m
+                        else:
+                            step=self.Q[j-1]
+                            lift &= (self.all[j]//self.all[j-1])<<row
+                        assert lift
+                        row=(lift&-lift).bit_length()-1
+                    for l,n,h in groups:
+                        # Private obstruction for i, every other constraint met.
+                        assert ((h>>(row%self.Q[n]))&1)==(i!=l)
+                return
+            for child in v:
+                if not sub(child): continue
+                k=len(path)+1
+                extra=[(min(sub(s)),k,self.project(k+1,raw[s]))
+                       for s in v if s!=child and sub(s)]
+                visit(child,path+[v],groups+extra)
+        visit(t,[],[])
+        assert len(active)<=2**(maxcost-1)
+        return maxcost
+    def sharp(self):
+        # Balanced binary tightness example, target row annihilates q.
+        assert self.R.eprime==1 and self.R.n>=self.p
+        self.ks=[]
+        def build(k,q):
+            if k==1:
+                self.ks.append(self.kernel(self.p,q))
+                return len(self.ks)-1
+            e=tuple(int(i==k-2) for i in range(self.p))
+            z=tuple(self.R.add[a][self.R.mul[2][b]] for a,b in zip(e,q))
+            return build(k-1,e),build(k-1,z)
+        t=tuple(build(self.p-1,tuple(int(j==i) for j in range(self.p))) for i in (self.p-2,self.p-1))
+        assert len(self.ks)==2**(self.p-1)
+        assert self.audit(t,range(len(self.ks)),2)==self.p
+        return len(self.ks)
+    def example(self):
+        if self.p!=3 or self.R.n<3: return
+        t=((0,1),(2,3))
+        self.ks=[self.kernel(3,c) for c in ((1,0,0),(1,2,0),(1,0,0),(1,0,2))]
+        assert self.audit(t,range(4),2)==3
+    def random(self,loops,rng):
+        hist=Counter(); cost=0; best=None
+        for trial in range(loops):
+            self.ks=[]; cs=[]
+            strategy=trial%5; threshold=2 if self.p==2 or trial%7 else 4
+            def tree(n):
+                if n==self.R.n or (n>=2 and rng.random()<.09):
+                    q=self.q[n]
+                    z=self.all[n]; cols=[]
+                    for _ in range(1+int(rng.random()<.1)):
+                        if strategy==0: c=tuple(rng.randrange(q) for i in range(self.p))
+                        elif strategy in (1,2):
+                            c=(1,)+tuple(2*rng.randrange(q//2) for i in range(self.p-1))
+                        elif strategy==3: c=tuple(2*rng.randrange(q//2) for i in range(self.p))
+                        else:
+                            a=rng.randrange(1,n)
+                            c=(1<<self.R.f[a],)+tuple(
+                              self.q[a+1]*rng.randrange(q//self.q[a+1]) for j in range(self.p-1))
+                        z&=self.kernel(n,c); cols.append(c)
+                    cs.append((n,cols)); self.ks.append(z); return len(self.ks)-1
+                return tuple(tree(n+1) for _ in range(rng.choice((1,2,2,3))))
+            t=tree(1)
+            a=self.minimal(t,threshold,rng)
+            if not a: continue
+            hist[len(a)]+=1; cost=max(cost,self.audit(t,a,threshold))
+            if best is None or len(a)>len(best): best=a
+        return dict(sorted(hist.items())),cost
+    def exhaustive(self):
+        # Exactly all trees with two levels of binary splits and a single
+        # column per grandchild, quotienting by equality of projected kernels.
+        assert self.R.n==3 and self.p==2
+        kern={self.project(3,self.kernel(3,c)) for c in product(range(self.q[3]),repeat=2)}
+        pairs=set()
+        for x in kern:
+            for y in kern:
+                a=self.project(2,x&y)
+                b=self.project(2,x); c=self.project(2,y)
+                pairs.add((a,min(b,c),max(b,c)))
+        total=0
+        for a,b,c in pairs:
+            for u,v,w in pairs:
+                if a&u!=1: continue
+                if b&u!=1 and c&u!=1 and v&a!=1 and w&a!=1: total+=1
+        if self.R.eprime==1: assert total==0
+        return len(kern),len(pairs),total
+
+if __name__=='__main__':
+    rng=Random(1440707)
+    loops=int(sys.argv[1]) if len(sys.argv)>1 else 500
+    s=Search(Ring("square",3),2)
+    s.ks=[s.kernel(3,c) for c in ((0,2),(0,4),(8,6))]
+    assert s.audit(((0,1,2),),range(3),2)==3
+    print("F2[x,y]/(x^2,y^2) minimal ternary example 3")
+    Search.term.cache_clear()
+    for kind in ("DVR","Z2","ram"):
+        s=Search(Ring(kind,4),4)
+        print(kind,"p=4 minimal binary example",s.sharp(),flush=True)
+        Search.term.cache_clear()
+    for kind,n in [('DVR',3),('Z2',3),('ram',3),('embedded',3),('mixed',3),
+                    ('fat',3),('cusp',3),('DVR',5),('Z2',5),('ram',5)]:
+        R=Ring(kind,n)
+        for p in (2,3):
+            s=Search(R,p)
+            extra=s.exhaustive() if n==3 and p==2 else ''
+            s.example()
+            print(kind,n,p,extra,s.random(loops,rng),flush=True)
+            Search.term.cache_clear()
+```
+
+```text
+F2[x,y]/(x^2,y^2) minimal ternary example 3
+DVR p=4 minimal binary example 8
+Z2 p=4 minimal binary example 8
+ram p=4 minimal binary example 8
+DVR 3 2 (10, 13, 0) ({1: 85, 2: 254}, 2)
+DVR 3 3  ({1: 9, 2: 106, 3: 112, 4: 20}, 3)
+Z2 3 2 (10, 13, 0) ({1: 79, 2: 253}, 2)
+Z2 3 3  ({1: 8, 2: 101, 3: 106, 4: 24}, 3)
+ram 3 2 (10, 13, 0) ({1: 64, 2: 271}, 2)
+ram 3 3  ({1: 9, 2: 108, 3: 108, 4: 28}, 3)
+embedded 3 2 (26, 18, 0) ({1: 223, 2: 182}, 2)
+embedded 3 3  ({1: 84, 2: 217, 3: 37, 4: 10}, 3)
+mixed 3 2 (26, 18, 0) ({1: 197, 2: 207}, 2)
+mixed 3 3  ({1: 80, 2: 239, 3: 24, 4: 4}, 3)
+fat 3 2 (29, 18, 0) ({1: 223, 2: 195}, 2)
+fat 3 3  ({1: 85, 2: 247, 3: 37, 4: 7}, 3)
+cusp 3 2 (29, 18, 0) ({1: 163, 2: 220}, 2)
+cusp 3 3  ({1: 81, 2: 220, 3: 37, 4: 10}, 3)
+DVR 5 2  ({1: 91, 2: 384}, 2)
+DVR 5 3  ({1: 7, 2: 167, 3: 227, 4: 46}, 3)
+Z2 5 2  ({1: 105, 2: 370}, 2)
+Z2 5 3  ({1: 17, 2: 161, 3: 231, 4: 49}, 3)
+ram 5 2  ({1: 95, 2: 383}, 2)
+ram 5 3  ({1: 12, 2: 154, 3: 240, 4: 55}, 3)
+```
+
+</details>
+
+<a id="line-case"></a>
+### 9.7　一欄だけなら何が違うか
+
+[開予想] **滑らかな平面。** $r=1$ で $G$ が整域なら、一次元でなくても二枚で足りる。
+零列だけの葉には制約がない。その他の葉で、まず一葉だけで通るとする。
+非零な指定列の最小次数を $j$、その次数をもつ成分を $i$ とすると、直線の生成元では
+第 $i$ 成分が単元でなければならない。そこを 1 として、残りは $n-j$ 桁まで一意である。
+$G$ が整域なので、次数 $j$ の元を掛けると位数はちょうど $j$ 上がるからである。
+それより先の桁は任意に取れる。各葉で最も長く指定する列を使えば、
+枝上のある段まで直線の値を指定しただけになる。
+二枚ずつ通るなら共通の段への指定が一致し、指定のない先は自由に延長できる。
+特に正則局所環では §9.5 の $r=2,p=3$ は最小である。
+
+[開予想] **整域でも一欄が破れる。** 独立探索で得た固定環は
+$$
+ R=\bigl(\mathbb F_2[x,y,u,v]/(u^2-x^5,v^2-y^5)\bigr)_{(x,y,u,v)} .
+$$
+$x,y,u,v$ を $s^2,t^2,s^5,t^5$ へ送れば、$1,u,v,uv$ の四種類の項を指数の偶奇で
+区別できるので整域である。正規形での全次数が $\mathfrak m$ 進位数になる。
+二つの置換は全次数を上げるだけで、局所化で単元を掛けても最低次は変わらない。
+
+$\mathbb F_2[T]$ で互いに素な正次数、定数項 1 の多項式 $f_i$ をいくつでも選び、
+特別な $f_*=T$ を足す。通常のものの積の次数を $n\ge2$、全ての最大次数を $d$ とする。
+$n+1$ 桁までを幹とし、$N=n+d+3$ 桁でそれぞれ
+$$
+ \bigl(u y^d f_i(x/y)+v y^{d+1},\, \epsilon_i uv y^{n+d}\bigr),
+ \qquad \epsilon_i=[i=*]
+$$
+を要求する。斉次化した表記は多項式を意味する。第一成分の次数は $d+1$、
+第二成分は 0 または次数 $N-1$ なので、直線を $(1,a_i)$ と書ける。
+$a_i$ の $u$ 成分のうち $x,y$ 次数 $n-1$ の多項式を $y^{n-1}P(x/y)$、
+$v$ 成分の次数 $n$ を $y^n Q_i(x/y)$ とする。前者は共通。積の $uv$ 成分から
+$$
+                  P+f_i Q_i=\epsilon_i,\qquad \deg P<n
+$$
+が必要で、全部の $f_i$ では不可能。一つ抜けば、特別な葉を抜いたときは $P=0$、
+通常の葉を抜いたときは残る通常の多項式の積でよい。
+$Q_i$ を割算で決めて上の二成分だけで $a_i$ を作ると、$u^2,v^2$ から来る項は
+次数 $N$ 以上になり、十分性も従う。このように二次元整域の間でも一欄の成否には差がある。
+
+
+<details>
+<summary>一欄・固定整域で 3〜129 枚の極小失敗</summary>
+
+[有限計算で支持された予想] 13 枚までは各葉の全傾きの方程式を消去し、成功する場合の代入も検査。33、65、129 枚は互いに素な多項式と省略ごとの解の検査であり、全消去ではない。
+
+```python
+"""One fixed local domain, r=1, p=2, over F2.  Python 3.10+, no dependencies.
+
+R = F2[x,y,u,v]_(x,y,u,v) / (u^2-x^5, v^2-y^5).
+Given s ordinary leaves there is one more distinguished leaf (*).
+The trunk ends at h=n+1 and all leaves are at N=n+d+3.
+
+The small checks construct the actual multiplication equations for arbitrary
+slopes in R/m^N and solve them by binary Gaussian elimination.  The stress
+tests check the polynomial obstruction and every single-deletion witness.
+"""
+
+from itertools import count, product
+
+
+def degree(a):
+    return a.bit_length() - 1
+
+
+def divpol(a, b):
+    """Euclidean division of bit-packed polynomials over F2."""
+    assert b
+    q = 0
+    while (k := a.bit_length() - b.bit_length()) >= 0:
+        q |= 1 << k
+        a ^= b << k
+    return q, a
+
+
+def mulpol(a, b):
+    result = 0
+    while b:
+        result ^= a << degree(b & -b)
+        b &= b - 1
+    return result
+
+
+def coprime(a, b):
+    while b:
+        a, b = b, divpol(a, b)[1]
+    return a == 1
+
+
+def polynomials(s):
+    # Scan odd monic polynomials in increasing degree, retaining those
+    # coprime to all previously retained ones. This also excludes T.
+    result, total = [], 1
+    for f in count(3, 2):
+        if coprime(total, f):
+            result.append(f)
+            total = mulpol(total, f)
+            if len(result) == s:
+                return result + [2], total  # distinguished polynomial T last
+
+
+def monomials(N):
+    # Reduce u^2 to x^5 and v^2 to y^5. Neither change lowers total degree.
+    for u, v in product(range(2), repeat=2):
+        for x in range(N-u-v):
+            for y in range(N-u-v-x):
+                yield (x, y, u, v)
+
+
+def mulmon(a, b):
+    x, y, u, v = (i+j for i, j in zip(a, b))
+    return x+5*(u//2), y+5*(v//2), u % 2, v % 2
+
+
+def hom(f, d, u, v):
+    """Monomials of u^u v^v y^d f(x/y), with exponents supplied as arguments."""
+    assert degree(f) <= d
+    while f:
+        j = degree(f & -f)
+        yield j, d-j, u, v
+        f &= f - 1
+
+
+def full_equations(fs, n, d):
+    """Pack augmented equations with their right-hand side in bit zero."""
+    h, N = n+1, n+d+3
+    basis = list(monomials(N))
+    common = {m: k+1 for k, m in enumerate(m for m in basis if sum(m) < h)}
+    local = [m for m in basis if sum(m) >= h]
+    equations, indices = [], []
+    for i, f in enumerate(fs):
+        idx = common.copy()
+        start = 1 + len(common) + len(local)*i
+        idx.update({m: j for j, m in enumerate(local, start)})
+        indices.append(idx)
+        left = list(hom(f, d, 1, 0)) + [(0, d+1, 0, 1)]
+        # The first coordinate is nonzero, of order d+1. The second
+        # has order N-1 or is zero. This forces a line of form (1,a).
+        assert min(map(sum, left)) == d+1 < N-1
+        rows = {(0, n+d, 1, 1): 1} if i == len(fs)-1 else {}
+        for m, j in idx.items():
+            for term in left:
+                out = mulmon(m, term)
+                if sum(out) < N:
+                    rows[out] = rows.get(out, 0) ^ (1 << j)
+        equations.append(list(rows.values()))
+    return equations, indices
+
+
+def soluble(blocks, omit=None):
+    pivots = {}
+    for i, rows in enumerate(blocks):
+        if i == omit:
+            continue
+        for row in rows:
+            while row:
+                j = degree(row)
+                if not j:
+                    return False
+                if j not in pivots:
+                    pivots[j] = row
+                    break
+                row ^= pivots[j]
+    return True
+
+
+def check(s, direct):
+    fs, total = polynomials(s)
+    n, d = degree(total), max(map(degree, fs))
+    assert n >= 2 and n == sum(map(degree, fs[:-1]))
+    assert total & 1 and fs[-1] == 2
+    # In the uv component of total x,y-degree n+d, a common polynomial
+    # P of degree below n must reduce to 0 at every ordinary f and to
+    # 1 modulo T. The ordinary f are coprime and their product has degree n.
+    for i in range(s):
+        rest, remainder = divpol(total, fs[i])
+        assert remainder == 0 and coprime(rest, fs[i])
+    if direct:
+        blocks, indices = full_equations(fs, n, d)
+        assert not soluble(blocks)
+    for omit in range(s+1):
+        P = 0 if omit == s else divpol(total, fs[omit])[0]
+        assert degree(P) < n
+        if direct:
+            assert soluble(blocks, omit)
+            assignment = 1  # augmented RHS bit
+        for i, f in enumerate(fs):
+            if i == omit:
+                continue
+            delta = int(i == s)
+            Q, rem = divpol(P ^ delta, f)
+            assert rem == 0 and degree(Q) <= n
+            assert P ^ mulpol(Q, f) == delta
+            # The two scalar terms from u^2 and v^2 vanish mod m^N.
+            assert min(5+(n-1)+d, 5+n+(d+1)) >= n+d+3
+            if direct:
+                for m in hom(P, n-1, 1, 0):
+                    assignment |= 1 << indices[i][m]
+                for m in hom(Q, n, 0, 1):
+                    assignment |= 1 << indices[i][m]
+        if direct:
+            assert all(not ((row & assignment).bit_count() % 2)
+                       for i, rows in enumerate(blocks) if i != omit for row in rows)
+    print("leaves=%d d=%d n=%d trunk=%d depth=%d full=NO deletions=%d/%d %s" %
+          (s+1, d, n, n+1, n+d+3, s+1, s+1,
+           "GF2-elimination+witnesses" if direct else "polynomial-certificates"))
+
+
+if __name__ == "__main__":
+    for size in (2, 3, 4, 5, 6, 8, 12, 32, 64, 128):
+        check(size, direct=(size <= 12))
+```
+
+```text
+leaves=3 d=2 n=3 trunk=4 depth=8 full=NO deletions=3/3 GF2-elimination+witnesses
+leaves=4 d=3 n=6 trunk=7 depth=12 full=NO deletions=4/4 GF2-elimination+witnesses
+leaves=5 d=3 n=9 trunk=10 depth=15 full=NO deletions=5/5 GF2-elimination+witnesses
+leaves=6 d=4 n=13 trunk=14 depth=20 full=NO deletions=6/6 GF2-elimination+witnesses
+leaves=7 d=4 n=17 trunk=18 depth=24 full=NO deletions=7/7 GF2-elimination+witnesses
+leaves=9 d=5 n=26 trunk=27 depth=34 full=NO deletions=9/9 GF2-elimination+witnesses
+leaves=13 d=5 n=46 trunk=47 depth=54 full=NO deletions=13/13 GF2-elimination+witnesses
+leaves=33 d=7 n=175 trunk=176 depth=185 full=NO deletions=33/33 polynomial-certificates
+leaves=65 d=8 n=423 trunk=424 depth=434 full=NO deletions=65/65 polynomial-certificates
+leaves=129 d=10 n=995 trunk=996 depth=1008 full=NO deletions=129/129 polynomial-certificates
+```
+
+</details>
+
+<details>
+<summary>§9.2 の三枚を全探索、最大 17 枚までの別の系列</summary>
+
+[有限計算で支持された予想] 各葉に一列、幹二桁。位数 16 の等標数および混合標数の二環で直線の集合を作り、二枚ずつ通って全体で落ちる三枚を数える。後半は直交する一次の元の個数を変えて全ての傾きを調べた。
+
+```python
+"""Exhaustive checks in two local rings of order 16, then a growing family.
+
+Run with Python 3.10+ and the standard library.  No input or output files.
+"""
+
+from collections import Counter
+from itertools import combinations, product
+
+
+def char_two_mul(a, b):
+    """F2[x,y]/(x^2,y^2). Bit i represents the squarefree monomial i."""
+    result = 0
+    for i, j in product(range(4), repeat=2):
+        if not i & j and a >> i & b >> j & 1:
+            result ^= 1 << (i | j)
+    return result
+
+
+def char_four_mul(a, b):
+    """(Z/4)[x]/x^2.  a = a0 + 4*a1 represents a0 + a1*x."""
+    a1, a0 = divmod(a, 4)
+    b1, b0 = divmod(b, 4)
+    return (a0 * b0) % 4 + 4 * ((a0 * b1 + a1 * b0) % 4)
+
+
+def check_small_ring(name, mul):
+    # Elements 0..size-1 are representatives of R/m^j for j=1,2,3.
+    sizes = (2, 8, 16)
+    table = [[mul(i, j) for j in range(16)] for i in range(16)]
+
+    def reduce_set(line, size):
+        return frozenset((a % size, b % size) for a, b in line)
+
+    def enumerate_lines(size):
+        return {
+            frozenset((table[t][a] % size, table[t][b] % size) for t in range(size))
+            for a, b in product(range(size), repeat=2)
+            if (a | b) & 1  # a unit coordinate
+        }
+
+    levels = [enumerate_lines(size) for size in sizes]
+    assert [len(lines) for lines in levels] == [3, 12, 24]
+    for j in (1, 2):
+        assert {reduce_set(line, sizes[j-1]) for line in levels[j]} == levels[j-1]
+
+    parents = {line: reduce_set(line, sizes[1]) for line in levels[2]}
+    # The common parent determines the root, so test parent sets exactly.
+    allowed = {
+        v: frozenset(parents[line] for line in levels[2] if v in line)
+        for v in product(range(16), repeat=2)
+    }
+    columns = [(2, 0), (4, 0), (6, 8)]
+    sets = [allowed[v] for v in columns]
+    slopes = [
+        sorted(b for line in group for a, b in line if a == 1)
+        for group in sets
+    ]
+    assert slopes == [[0, 2], [0, 4], [2, 4]]
+    assert not set.intersection(*map(set, sets))
+    assert all(len(a & b) == 1 for a, b in combinations(sets, 2))
+
+    # Exhaust all unordered triples of distinct leaf columns.  Repeated
+    # columns cannot occur in an inclusion-minimal obstruction.
+    frequencies = Counter(allowed.values())
+    minimal_triples = sum(
+        frequencies[a] * frequencies[b] * frequencies[c]
+        for a, b, c in combinations(frequencies, 3)
+        if a & b and b & c and a & c and not a & b & c
+    )
+    assert minimal_triples > 0
+    print(name, "lines", [len(level) for level in levels],
+          "slopes", slopes, "minimal_triples", minimal_triples)
+
+
+def check_orthogonal(d):
+    # m has basis e_1,...,e_d,z with e_i e_j = [i=j] z and z m = 0.
+    # Nonzero first-order leaf components force the (1,a) chart.
+    # For a = c + sum a_i e_i mod m^2, multiplication by w in span(e_i)
+    # gives c*w + dot(a,w)*z. Encode w by its d-bit mask.
+    vectors = [1 << i for i in range(d)] + [(1 << d) - 1]
+    chosen = Counter()
+    for c, a in product(range(2), range(1 << d)):
+        failed = tuple(
+            j for j, w in enumerate(vectors)
+            if c or (a & w).bit_count() % 2 != int(j == d)
+        )
+        if len(failed) <= 1:
+            chosen[failed] += 1
+    assert chosen == {(j,): 1 for j in range(d+1)}
+    print("dot d=%d parents=%d full=0 remove_one=%d x 1" %
+          (d, 2 << d, len(chosen)))
+
+
+if __name__ == "__main__":
+    check_small_ring("F2[x,y]/(x^2,y^2)", char_two_mul)
+    check_small_ring("(Z/4)[x]/x^2", char_four_mul)
+    for dimension in (1, 2, 3, 4, 8, 12, 16):
+        check_orthogonal(dimension)
+```
+
+```text
+F2[x,y]/(x^2,y^2) lines [3, 12, 24] slopes [[0, 2], [0, 4], [2, 4]] minimal_triples 96
+(Z/4)[x]/x^2 lines [3, 12, 24] slopes [[0, 2], [0, 4], [2, 4]] minimal_triples 96
+dot d=1 parents=4 full=0 remove_one=2 x 1
+dot d=2 parents=8 full=0 remove_one=3 x 1
+dot d=3 parents=16 full=0 remove_one=4 x 1
+dot d=4 parents=32 full=0 remove_one=5 x 1
+dot d=8 parents=512 full=0 remove_one=9 x 1
+dot d=12 parents=8192 full=0 remove_one=13 x 1
+dot d=16 parents=131072 full=0 remove_one=17 x 1
+```
+
+</details>
+
+<a id="common-frame-application"></a>
+### 9.8　何を交換できるか、どこまでを抽象化したか
+
+[開予想] **観測点での全交換。** ある段の前後の木を自由に足せる場合に、
+その段で他の部品と照合するものは $D$ のうち単元座標をもつ行の集合 $D^\circ$ でよい。
+照合には同じ段への列の追加も許す。
+全ての相手・全ての欄数について、旧側で可能なら新側でも可能となる必要十分条件は
+$$
+                        D^\circ_{\rm old}\subseteq D^\circ_{\rm new}.
+$$
+十分性は使用中の独立な行をそのまま延ばせることから従う。必要性は差にある行を $\lambda$ とし、
+その核の基底を照合する側の指定列とすれば、$p-1$ 欄で通るにはその段で
+$\lambda$ の単元倍が必要だからである。照合を追加の子にしたければ、
+核の基底を一桁持ち上げればその消去行の像は同じになる。
+$D^\circ\ne\varnothing$ ならこれは $D$ を生成する。実際、非単元座標ばかりの行は
+固定した単元座標付きの行を足してから引ける。$D^\circ=\varnothing$ なら
+$p$ 欄以外はそもそも不可能。
+これは時間と桁の共有条件をもつ直和因子に関する比較である。
+[n1032 A13](../../docs/note/n1032_exchange_invariants_and_the_geometry_of_repair.md)
+の任意の有限関係、全案数の上限はここから出ない。
+
+[開予想] **[n1027 定理 3.6](../../docs/note/n1027_shigure_v2_mathematical_foundations.md) との関係。**
+各葉で列を横に並べた $p\times q$ 行列を転置する。足りない列は零で補い $q\ge r$ とする。
+行列が各履歴に沿って既に確定した桁で一致しているとき、
+(9.1) で $s_{\min}\le r$ であることは、まさに同定理の Kempf 解消へ
+全履歴を因果的に持ち上げられることと同値である。
+各 $R_n$ 点は階数 $r$ の直和因子とその中の $q$ 本の列であり、
+前の段の列もその因子に入ることは葉からの制限で従う。
+§9.1 の四枚と八枚は最初の異なるビットを読む前の指定が一致し、
+各行列の小行列式の条件は全て満たす。
+$\mathbf R\pi_*\mathcal O\simeq\mathcal O$ はこの変換について既知だが、
+履歴上の同時持ち上げの十分条件にはならない。
+
+[反証済み no-go] **片側を自由にしたときの最小の差。** 二出力、一欄、一列。
+第二桁でどちらかを知る二つの変更 $t e_1,t e_2$ は共通の直線には載らない。
+両側の分解 $M=UV$ を許せば $U=M,V=1$、根では $U=0$ とできる。
+最初の桁に単元が必要かどうかで答えが変わる。二つの因子の情報をいつ誰が
+変えられるかも必要になる。直和因子の結果だけでは、最小横断数を下げる最適な
+セパレータの存在や、[n1029 (101)](../../docs/note/n1029_locality_of_irreversible_change.md)
+の空間伝播の停止を結論できない。
+
+[開予想] **独立反証の範囲と採用判断。** 三つの独立な探索で、一本の桁の上限は
+直和因子の直接列挙、一般の環での破れは冪零方向の積、次元による判定は脇枝を除いた
+解の差から調べた。後二者からそれぞれ §9.7、§9.6 の強化を得た。
+前者の全探索と §9.5 の消去は有限範囲の裏付けに限る。
+既存の単元欄を固定してよければ、各チームから消去行の生成系を受ければよい。
+しかし引数、分岐、欄の共用を含む実装全体の選択や費用には、これだけでは答えない。
+各期に最適な基底を無償で移し替える判断はしない。
+
 <a id="old-evidence"></a>
 ## 第 1〜6 サイクルの結果と検算
 
