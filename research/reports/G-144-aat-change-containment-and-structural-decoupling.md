@@ -3519,6 +3519,1526 @@ $H$ を $s^{-1}Hs$ に替えると根を変えたことになる。窓で一様�
   元の根での極限は自明な部分群であり、点灯を反転した対で一ビットを共用する費用は $1/2$。
   窓内で根を選び直すと $3/4$。片側の半直線全てで同一視した場合にもこの差があるかを見る。
 
+### 11.9　固定した群と動かした根
+
+[開予想] **試験対象の削減。** 上の第一の予測は (11.9) の証明から従う。
+必要な固定群ごとの結論を使ったのは、極限 $\mu$ に対して、ある一つの $m$ の条件が
+大きな確率で成り立つときだけである。よって $X^H\ne\varnothing$ の部分群上の
+全ての共役不変確率測度について、それぞれほとんど至る所で成り立てば足りる。
+可測性は §11.6 の可算個の条件による。
+部分群が可算個なら、無限個の共役を持つ各点の質量は零だから、有限個の共役を持つ点だけでよい。
+
+[開予想] **上半連続性。** $w_i\ge0,\ \sum w_i=1$ とし、
+$$
+ q(H,F;w)=\inf_{s\in\mathcal D(H,F)}\frac{w\cdot s}{|F|},\qquad
+ p_H(w)=\sup_{(F_m)}\limsup_m q(H,F_m;w).
+$$
+(11.1) の右辺は全ての $H,w$ で $w\cdot r\ge p_H(w)$ と同値。
+実際、ある窓列で正の余裕を足しても通らないなら、閉凸な上方領域から各回分離し、
+分離する非負の価格に収束部分列を取ればよい。価格についての等連続性は次のように確保する。
+どの窓の記録も一件当たり $c|F|$ より大きな一種類は、窓の真の値へ置き換えられる。
+その種類を読む者は自分の許可を単点にして旧値も手元で読める。
+他の読者の許可と元から両立するので全員分の値を使用してよい。
+従って価格の $\ell^1$ 距離に対して $c$ が共通の Lipschitz 定数となる。
+
+[開予想] $\Gamma$ の交換子が中心に入るとする。交換子群は有限生成系の二元ずつの
+交換子で生成される有限生成アーベル群。アーベル化も有限生成なので、
+各部分群は両方における交わりと像の生成元を持ち上げて有限生成。従って部分群は可算個。
+$H_j\to H$ なら十分大きい $j$ で $H\subseteq H_j$ である。
+$X^{H_j}\ne\varnothing$ として、$H_j\backslash\Gamma$ 上の窓を動かし、
+各有限集合に対して相対的な増加が零へ行く列 $F_j$ を考える。
+次の比較を示す。
+$$
+                 \limsup_j q(H_j,F_j;w)\le p_H(w).                      \tag{11.10}
+$$
+
+[開予想] **商の間で位置を戻す。** 固定した有限の近傍について、$F_j$ で
+割合 $1-o(1)$ の点では $H\backslash\Gamma\to H_j\backslash\Gamma$ で
+新たな同一視が起きない。二点の差を $g$ とし
+$sgs^{-1}\in H_j$ だが $sgs^{-1}\notin H$ となる点 $H_js$ を調べる。
+$C_g=\{tgt^{-1}g^{-1}:t\in\Gamma\}$ は中心の部分群である。
+$C_g/(C_g\cap H)$ が有限なら、全ての共役について所属はやがて一致する。
+実際、有限個の代表だけを比べればよい。
+無限なら、任意の $l$ に対し $t_1,\ldots,t_l$ で共役した $g$ が
+$C_g\cap H$ を法として全て異なるように選べる。
+相違を与える有限個の中心元は十分大きい $j$ で $H_j$ にも入らない。
+このとき各 $H_js$ に対して $H_jst_i$ で $g$ が固定されるのは高々一つである。
+二つあれば相違を与える中心元が $H_j$ に入る。
+各 $t_i$ は窓の一様分布を $o(1)$ しか変えないので、固定される割合の上極限は $1/l$ 以下。
+この議論では代表 $s$ の選び方で悪い点が増えることもない。
+
+[開予想] $p_H(w)+\epsilon$ が上限となる $D,\xi$ を固定 $H$ に対し §11.6 と同様に取り、
+同節の分割で $F_j$ を切る。$LL^{-1}D$ 上で新しい同一視のない根を持つ区画は
+一つずつ $H\backslash\Gamma$ に持ち上げられ、$D$ での端も内部の禁止も同じ。
+$X^{H_j}\subseteq X^H$ だから応答は増えず、端の割合の小さい区画にこの上限が使える。
+大きな割合の区画と端の追加費は §11.6 と同様に任意に小さく、
+新たな同一視しかない区画も全体の $o(1)$。これで (11.10) が出る。
+各 $j$ で $p_{H_j}(w)-1/j$ 以上かつ第 $j$ 段までの相対増加が $1/j$ 以下の窓を取れば上半連続性が従う。
+価格が同時に動いても先の等連続性でよい。
+
+[開予想] **n1034 §9.9 への代入。** 整数 Heisenberg 群では
+$(a,b,c)(x,y,z)=(a+x,b+y,c+z+ay)$。
+$|a|,|b|\le m,\ |c|\le m^2$ の箱で従順性が分かり、交換子は中央の第三座標に入る。
+n1034 の公開承認一つに全部門をまとめ、各復元者は公開と各自の専用の二種類を読むとする。
+この場合は [同 §7 の固定容量の比較と §9.3 (24)](../../docs/note/n1034_universal_limits_of_observation_and_change.md)
+により、窓での領域が $|F|(r_0+\theta\cdot r)\ge\log\tau_{\theta,H,F}$、
+$0\le\theta_i\le1$ と非負性で尽きる。価格ごとの右辺が固定長で達成できる最小加重費用と等しいことまでは要らない。
+各右辺を $|F|$ で割ると価格に関して等連続であり、端を単点にした上側の値との差は
+$c|\partial_E F|/|F|$ 以下。同 §9.3 の端を固定した表での劣加法性と入力制限での単調性があるから、
+(11.10) の導出はこの上側の値にもそのまま適用できる。
+窓列で正の余裕を足しても不等式が破れ続けるなら価格に収束部分列を取る。
+従って同 §9.9 の窓列の上極限の上限を用いた (23) とその上半連続性がともに従う。
+ここでは担当名を変える外部の群は同節どおり自明である。
+
+### 11.10　どの仮定を削ると何が壊れるか
+
+[反証済み no-go] **正規な部分群に限る予測と、点ごとに全て置く予測。**
+§11.1 の 8 元群で四点への作用は忠実で、点の安定化群は位数 2、共役は二つ。
+各々は二点を固定する。核に入る部分群では 16 配置と指数 8 以上、
+それ以外で配置を固定するにはこの安定化群の一つへの射影が要り、8 配置と指数 4 以上。
+最大は $3/4$、正規だけなら $1/2$。無限指数のときは窓が大きくなるので零。
+正則作用の比較例には自明な安定化群しかなく $1/2$ である。
+これは (11.1) を使わずにも確認できる。有限群で完全復元するときは
+安定化群がちょうど $H$ である入力の個数を、同じ安定化群の記録の個数が
+全 $H$ について上回るか等しければよい。軌道を一つずつ同変に割り当てられる。
+逆に完全復元できるなら単射で安定化群を保つ。
+$M$ 文字では、指数 $d$ の $H$ に固定される記録 $M^d$ のうち、
+より大きい安定化群を持つものは部分群数の定数倍の $M^{d-1}$ 以下。
+従って極限では各群の固定点数の対数を指数で割った最大値になる。
+
+[反証済み no-go] **有限件数での等号。** 位数 2 の群で入れ替わる二点を二組取る。
+$b$ 件で $4^b$ 点全てが自由なので $M^2-M\ge4^b$ が必要十分。
+$M=2^b$ では足りず $M=2^b+1$ で初めて足りる。閉包を外せない。
+また、同じ剰余類の異なる地点で同じ値を選び直すと誤る。
+二地点で二値が等しい Law、両方の定数配置を許すだけで、
+正しくは単点を要し率 1、同一視すると全群の試験値 0、自明群の値 $1/2$ である。
+
+[反証済み no-go] **単点を省く。** 整数上で定数応答 $o$、許可は $\{o,a\},\{o,b\}$ の二つ、
+隣り合う $aa,bb$ を禁止する。入力は無理回転を長さ $1/2$ の二区間で符号化した列の軌道閉包とする。
+どの列にも周期はない。実際、極限に取った回転の初期値で読むと端の高々二位置を除いて同じ列であり、
+非零の移動で二つの区間がずれる開区間を軌道は無限回通る。
+どの有限窓も交互の許可だけで通り、率は零と出る。
+しかし出力は必ず交互である。両端に当たらない回転点の一列を全件同じにして入れる。
+どの有限の入力模様にも奇数歩進んで同じ模様が現れる。二歩ずつの回転の軌道も稠密だからである。
+有限半径の規則では交互に出せない。
+二つの異なる許可のどちらにも $o$ 以外の値が要るのでこの型では三値で最小となる。
+
+[反証済み no-go] **変更後の禁止の距離を無制限にする。** 整数上で各点に印とデータを一ビットずつ持つ。
+印は二つ以下。$s,s+d$ に印があれば $s+2d,s+3d$ のデータを等しくする。$d>0$ とする。
+$X=Y$、応答はそのまま、許可は全単点と、印を保ってデータを任意にする二点集合。
+自明な部分群の窓では印の場所を高々二つ記し、台の収まる等号の二点だけデータを添えれば足りる。
+他の部分群では印はなく全データを自由にできる。従って窓列の条件での率は零。
+局所実装では印のない全配置で全データを区別しなければならない。
+任意の有限半径で、ある一点を $s+2d$ とし、十分遠くに印二個と同じデータの相手を置ける。
+各件で独立にでき、限った範囲の入力が同じでもこの点には単点が必要である。
+従って印なしの定数入力だけでも率 1 以上。
+印への制約を加えたことで、目の前のデータを伏せてよいかが遠方の二点に依存している。
+
+[反証済み no-go] **従順性を外す。** 二生成自由群で、有限指数正規部分群の真に減少する列
+$\Gamma=\Gamma_0\supset\Gamma_1\supset\cdots$、交わりが自明なものを使う。
+存在は自由群の残余有限性による。単位元以外の深さを所属する最大番号とし、
+その偶奇を文字にした配置 $c_0$ を作る。単位元では 0 とする。
+この軌道閉包の全点で安定化群は自明である。
+深さ $n$ の元 $g$ に対し、どの移動 $s$ でも $sv$ の深さを $n+1$ とする $v$ を
+$\Gamma_{n+2}$ の有限個の剰余類代表から選べる。
+$sgv=(sgs^{-1})sv$ の深さは $n$ なので、$v$ と $gv$ で一致しない。
+有限個の代表での不一致は極限でも残る。
+
+[反証済み no-go] この軌道閉包と自由なデータビットの全配置の積を入力とし、データだけを完全復元する。
+自明な部分群では四正則木の展開により窓列が存在せず、他の固定系は空。試験は率零を許す。
+しかし任意の実装で作成と復元を合成した有限範囲を取る。
+十分深い $\Gamma_n$ でその範囲が商に単射になる。
+$\Gamma_n$ の中だけを全て 0 に置き換えた $c_0$ は有限商から来る。
+どの位置でもその範囲の模様は真の入力で実現できる。範囲内で $\Gamma_n$ に入る点は高々一つで、
+あればその点を単位元へ左移動すればよい。ほかの点の深さは変わらない。
+よってこの商で全データを復元でき、文字数の比較から率 1 以上。直接記録で達する。
+
+[反証済み no-go] **有限指数への制限と、従順性だけでの上半連続性。**
+独立反証の例を半直線にも延ばす。ランプ点灯群
+$(\bigoplus_{\mathbb Z} C_2)\rtimes\mathbb Z$ の点を $(M,n)$ で書く。
+右からの $a$ は高さ $n$ の点灯反転、$t$ は一段の上昇。
+高さと点灯の台を同じ長い区間に入れた全点で、$a$ は集合を保ち $t$ による増加率は区間長の逆数である。
+入力には次の値を置く。
+
+- 全体で定数の $p,c'\in\{0,1\}$ を任意に取り、
+  各点に $e=(n+p)\bmod2$、$h=c'+|\{i\in M:i+p\text{ は奇数}\}|\bmod2$ を置く。
+- 高さのみに依存する先の無理回転の列を添える。
+- 応答はビット $u(v)=u(va)$。この等式のもとで任意とし、変更後も同じ等式を課す。
+  全ての許可が単点に強制されるものとして、ここでは復元そのものも要求する。
+
+左移動で $p,c'$ と回転の列が替わるだけなので閉な不変集合である。
+入力を固定する部分群の元は高さが零であり、点灯の上記の偶奇が零となる $p$ が必要十分。
+従って有限指数では一つも試験できない。
+商上で窓 $F$ が会う $a$ 軌道の個数 $d$ が必要ビット数になる。
+各軌道に自由に一ビット置け、対応を知ると復元できるからである。
+$a$ の不動点数を $f$ とすると
+$$
+             2d=|F|+f+|Fa\setminus F|,\qquad
+             2f\le |F|+|Ft\setminus F|.
+$$
+不動点は $e=0$ に限られ、$t$ で $e$ が反転することを使った。
+従って窓列の試験値は $3/4$ 以下。全ての偶数位置での反転が生成する部分群では、
+高さを $2m$ 個の連続した整数とし、その間の奇数位置の点灯を全通り動かして $3/4$ に達する。
+
+[反証済み no-go] $2m^2$ 以上の偶数位置だけを同一視した部分群でも、
+その先の窓を使えば各 $m$ で $3/4$ になる。元の根でこれらの群は自明な部分群へ収束し、
+そこでは $f=0$ で値は $1/2$。上半連続ではない。
+同一視を $[2m^2,2m^2+2m)$ に限ると、各固定 $m$ では不動点の高さは有限種類なので
+値は $1/2$ になる（各高さの点数は $|Ft\setminus F|$ 以下）。
+それでも区間とともに窓を動かせば $3/4$ である。§11.6 で一つの根だけを極限に取れない理由がここにある。
+
+[開予想] **局所実装の別計測。** $b$ を 4 の倍数とし、一件目の $e,h$ だけを使う。
+$e=0$ の地点は応答の先頭 $3b/4$ ビットを置く。$e=1$ の地点は一段下の残り $b/4$ と、
+自分の応答のうち $h$ が指定する半分を置く。
+後者は反転した相手と補い合う。二ビットの指示を含めて $3/4+2/b$ である。
+
+### 11.11　独立計測と再現用の検算
+
+[開予想] **読み手が重なる場合。** §11.1 の三値の和で、読者が自分だけの記録を見るなら、
+全ての値を別に出せる必要があり、一部門 $\log 3$。辺を読める場合は全記録で
+$3^{2b}$ 通りの入力を区別する必要がある。
+一部門を選び、その両隣の二つの辺にそれぞれ他端の部門の値を載せる。
+選んだ部門は二つの値から自分の値が分かる。三通りを交互に使えば共通率は
+$\frac23\log3$。ここで共用されるのは引数として読める値である。
+
+<details>
+<summary>8 元商の全ての部分群による試験と、三部門の 729 入力</summary>
+
+[有限計算で支持された予想] 安定化群がちょうど各部分群である点を大きい群から順に引き、実装の必要文字数を整数二分探索した。表示は件数、最小文字数、丸めた率。末尾は辺の文字数と入力数。
+
+```python
+from itertools import product
+from math import log2,prod
+P = list(product(range(2), repeat=3))
+e = P[0]
+def mul(g,h):
+    a,b,c=g
+    x,y,z=h
+    return a^x,b^y,c^z^(a&y)
+def sub(H):
+    return all(mul(g,h) in H for g in H for h in H)
+hs=[frozenset(g for i,g in enumerate(P) if not i or (m>>(i-1))&1)
+    for m in range(128)]
+hs=sorted(filter(sub,hs), key=lambda x:(-len(x),sorted(x)))
+def normal(H):
+    return all({mul(g,h) for h in H}=={mul(h,g) for h in H} for g in P)
+
+def exact(count):
+    values=[]
+    for i,H in enumerate(hs):
+        strict=sum(values[j] for j in range(i) if H<hs[j])
+        values.append(count[i]-strict)
+    assert min(values)>=0
+    return values
+
+def test(t,tags):
+    K={e,t}
+    cosets=sorted({tuple(sorted(mul(g,k) for k in K)) for g in P})
+    action=[[cosets.index(tuple(sorted(mul(g,k) for k in C))) for C in cosets]
+            for g in P]
+    fixed=[sum(all(action[P.index(h)][i]==i for h in H) for i in range(len(cosets)))
+           *tags for H in hs]
+    idx=[8//len(H) for H in hs]
+    rate=[(log2(n)/i if n else 0) for i,n in zip(idx,fixed)]
+    print('points, fixed, normal, all', len(cosets),fixed,
+          max(v for v,H in zip(rate,hs) if normal(H)),max(rate))
+    for b in (1,2,3,4,5,8,12,16,32,64):
+        need=exact([n**b for n in fixed])
+        def enough(m):
+            return all(x>=y for x,y in zip(exact([m**i for i in idx]),need))
+        lo,hi=0,1
+        while not enough(hi):
+            lo,hi=hi,2*hi
+        while hi-lo>1:
+            mid=(lo+hi)//2
+            if enough(mid): hi=mid
+            else: lo=mid
+        assert all(hi**i >= n**b for i,n in zip(idx,fixed))
+        print(b,hi,round(log2(hi)/b,6))
+test((1,0,0),4)
+test(e,2)
+
+# One copy of each edge is read by its endpoints. Rotate the absent edge.
+edges=((0,1),(1,2),(2,0))
+choices=[t for t in product(range(3),repeat=3) if sum(t)%3==0]
+maps=[((0,2),(1,1)),((1,0),(2,2)),((2,1),(0,0))]
+outputs=[{} for _ in edges]
+seen=[set() for _ in edges]
+for rows in product(choices,repeat=3):
+    msg=[[] for _ in edges]
+    for x,plan in zip(rows,maps):
+        for owner,edge in plan:
+            assert owner in edges[edge]
+            msg[edge].append(x[owner])
+    msg=list(map(tuple,msg))
+    for i in range(3):
+        seen[i].add(msg[i])
+        key=msg[i-1],msg[i]
+        answer=tuple(x[i] for x in rows)
+        assert outputs[i].setdefault(key,answer)==answer
+print('joined',list(map(len,seen)),len(choices)**3)
+assert prod(map(len,seen))==len(choices)**3
+```
+
+```text
+points, fixed, normal, all 4 [0, 0, 0, 0, 0, 0, 0, 8, 8, 16] 0.5 0.75
+1 2 1.0
+2 3 0.792481
+3 5 0.773976
+4 9 0.792481
+5 14 0.761471
+8 65 0.752796
+12 513 0.750235
+16 4097 0.750022
+32 16777217 0.75
+64 281474976710657 0.75
+points, fixed, normal, all 8 [0, 0, 0, 0, 0, 0, 0, 0, 0, 16] 0.5 0.5
+1 2 1.0
+2 3 0.792481
+3 3 0.528321
+4 5 0.580482
+5 6 0.516993
+8 17 0.510933
+12 65 0.501864
+16 257 0.500352
+32 65537 0.500001
+64 4294967297 0.5
+joined [9, 9, 9] 729
+```
+
+</details>
+
+<details>
+<summary>有限群 8 種、入力位相と剰余類の衝突</summary>
+
+[有限計算で支持された予想] 完全復元一種類。表示した群と文字数で全配置の軌道を固定点数の型でまとめ、型ごとの選択個数を全列挙した。1–4 件で 372,724 件を比較。追加の $S_3$ では剰余類内で選び直す規則を交換し、$C_3$ では出力で消えた入力の位相を使っている。
+
+```python
+from collections import Counter
+from itertools import product
+from math import prod, log2
+
+
+def cyclic(n):
+    return [[(i + j) % n for j in range(n)] for i in range(n)]
+
+
+def dihedral(n):
+    # (i,j) = r^i s^j を i + nj で表す。
+    return [[(i + (-1)**(i//n) * j) % n + n*((i//n + j//n) % 2)
+             for j in range(2*n)] for i in range(2*n)]
+
+
+class Marks:
+    def __init__(self, group):
+        self.group = group
+        self.G = range(len(group))
+        size = len(group)
+        subgroups = []
+        for subset in range(1, 1 << size, 2):
+            H = frozenset(g for g in self.G if (subset >> g) & 1)
+            if all(group[g][h] in H for g in H for h in H):
+                subgroups.append(H)
+        self.Hs = sorted(subgroups, key=len, reverse=True)
+        self.indices = tuple(size//len(H) for H in self.Hs)
+        self.supers = tuple(tuple(i for i, K in enumerate(self.Hs) if H < K)
+                            for H in self.Hs)
+        self.cache = {}
+
+    def fixed(self, X):
+        return tuple(sum(all(x[self.group[h][v]] == x[v]
+                             for h in H for v in self.G) for x in X)
+                     for H in self.Hs)
+
+    def exact(self, fixed):
+        ans = []
+        for value, upper in zip(fixed, self.supers):
+            ans.append(value - sum(ans[j] for j in upper))
+        assert min(ans) >= 0
+        return tuple(ans)
+
+    def alphabet_marks(self, q):
+        if q not in self.cache:
+            self.cache[q] = self.exact(tuple(q**d for d in self.indices))
+        return self.cache[q]
+
+    def check(self, fixed, b):
+        wanted = tuple(x**b for x in fixed)
+        exact = self.exact(wanted)
+        q = 1
+        while any(q**d < x for d, x in zip(self.indices, wanted)):
+            q += 1
+        floor_q = q
+        while any(a < x for a, x in zip(self.alphabet_marks(q), exact)):
+            q += 1
+        # 取り除いた上位固定点は高々 |Sub(G)| q^(d-1) 個。
+        # q >= floor_q + |Sub(G)| なら q^d - |Sub(G)| q^(d-1) >= floor_q^d。
+        assert floor_q <= q <= floor_q + len(self.Hs)
+        return floor_q, q
+
+    def orbit_counts(self, colors):
+        words = set(product(range(colors), repeat=len(self.G)))
+        types = Counter()
+        while words:
+            x = min(words)
+            orbit = {tuple(x[v] for v in self.group[g]) for g in self.G}
+            types[self.fixed(orbit)] += 1
+            words.difference_update(orbit)
+        return types
+
+
+def exhaustive():
+    total = strict = 0
+    for name, group, colors in [('C2', cyclic(2), 3), ('C3', cyclic(3), 3),
+                                ('C4', cyclic(4), 3), ('V4', dihedral(2), 3),
+                                ('C5', cyclic(5), 2), ('C6', cyclic(6), 2),
+                                ('S3', dihedral(3), 2), ('D8', dihedral(4), 2)]:
+        marks = Marks(group)
+        types = marks.orbit_counts(colors)
+        assert sum(c*k[-1] for k,c in types.items()) == colors**len(group)
+        assert tuple(sum(k[j]*c for k,c in types.items())
+                     for j in range(len(marks.Hs))) == tuple(
+                         colors**d for d in marks.indices)
+        cases = prod(x+1 for x in types.values()) - 1
+        mult = (range(x+1) for x in types.values())
+        checked = gaps = maxgap = 0
+        for counts in product(*mult):
+            if not any(counts):
+                continue
+            fixed = tuple(sum(v*c for v,c in zip(column, counts))
+                          for column in zip(*types))
+            checked += 1
+            for b in (1, 2, 3, 4):
+                q0, q = marks.check(fixed, b)
+                gaps += q > q0
+                maxgap = max(maxgap, q - q0)
+        print(name, 'A', colors, '固定点数の型の組合せ', checked, '/', cases,
+              '厳密な差の件数', gaps, '最大差', maxgap)
+        total += 4*checked
+        strict += gaps
+    print('全検査数', total, '厳密な差の件数', strict)
+    # 3 文字で二つの自由な C2 軌道。q=2^b だと定数符号が使えず常に不足。
+    marks = Marks(cyclic(2))
+    fixed = marks.fixed([(0,1), (1,0), (0,2), (2,0)])
+    for b in range(1, 13):
+        assert marks.check(fixed, b) == (2**b, 2**b+1)
+    print('C2 自由な 4 点、b=1..12 で必要文字数はすべて 2^b+1')
+
+
+def collision():
+    # S3 上で Y は x(g)=x(gs)。X は一つの g<s> に正の値 a を持ち、
+    # 他では 0。許可は全単点または全集合。復元要求はない。
+    # s が右に掛かる両地点で独立に選ぶので、全許可は単点に限る。
+    m = Marks(dihedral(3))
+    s = 3
+    pairs = {frozenset((v, m.group[v][s])) for v in m.G}
+    assert len(pairs) == 3
+    L = 4
+    X = {tuple(a if v in edge else 0 for v in m.G)
+         for edge in pairs for a in range(1, L+1)}
+    assert {tuple(x[v] for v in row) for row in m.group for x in X} == X
+    fixed = m.fixed(X)
+    correct = []
+    mistaken = []
+    for H, d, n in zip(m.Hs, m.indices, fixed):
+        if n == 0:
+            continue
+        cosets = sorted({tuple(sorted(m.group[h][v] for h in H))
+                         for v in m.G})
+        pos = [next(i for i,C in enumerate(cosets) if v in C) for v in m.G]
+        V = {tuple(x[C[0]] for C in cosets) for x in X
+             if all(len({x[v] for v in C}) == 1 for C in cosets)}
+        assert len(V) == n
+        edge_image = {(pos[v], pos[m.group[v][s]]) for v in m.G}
+        masks = [set() for _ in range(2)]
+        universe = tuple(range(L+1))
+        # 全 V について元の値を含む許可だけを列挙。重複する決定は一度で足りる。
+        decisions = {P for x in V for P in product(*(((a,), universe) for a in x))}
+        for P in decisions:
+            for tie in range(2):
+                safe = all((tie and u == v) or
+                           all(a == b for a in P[u] for b in P[v])
+                           for u,v in edge_image)
+                if safe:
+                    masks[tie].add(frozenset(x for x in V if all(
+                        a in allowed for a,allowed in zip(x,P))))
+        # この例では単点被覆しかないか、全体を一つで覆えるかの二択。
+        for dst, family in zip((correct, mistaken), masks):
+            if frozenset(V) in family:
+                dst.append(0)
+            else:
+                assert family == {frozenset((x,)) for x in V}
+                dst.append(log2(n)/d)
+        print('S3 衝突 H', sorted(H), '商の大きさ', d, '|V|', n, '独立・同一',
+              round(correct[-1],6), round(mistaken[-1],6))
+    assert max(correct) == log2(L)/3 > max(mistaken) == log2(3*L)/6
+    qs = [m.check(fixed,b) for b in (1,2,3,6,9,12)]
+    print('S3 b=1,2,3,6,9,12 の固定点下限・実装文字数', qs)
+    print('独立な選び直しの必要率', round(max(correct),6),
+          '誤って同一化した場合', round(max(mistaken),6))
+
+
+def phase():
+    # X の r は t 方向の位相。応答には定数の古いビットだけを残す。
+    # 入力を読めば b 文字を 3 点に分散できる。応答だけを見る場合は常に定数。
+    G = cyclic(3)
+    marks = Marks(G)
+    X = {tuple(((r+i) % 3, a) for i in range(3))
+         for r in range(3) for a in range(2)}
+    Y = {tuple(a for _,a in x) for x in X}
+    assert marks.fixed(X) == (0,6) and marks.fixed(Y) == (2,2)
+    b = 6
+    outputs = {}
+    for rows in product(sorted(X),repeat=b):
+        encoded = tuple(tuple(rows[i][v][1] for i in range(b)
+                              if i % 3 == rows[0][v][0]) for v in range(3))
+        assert len({len(z) for z in encoded}) == 1
+        # 位相を第一行から別途各点に書く。復元はそこから並べ直す。
+        code = tuple((rows[0][v][0], encoded[v]) for v in range(3))
+        expected = tuple(row[0][1] for row in rows)
+        decoded = tuple(next(z for j,z in code if j == i % 3)[i//3]
+                        for i in range(b))
+        assert expected == decoded
+        outputs[code] = expected
+    assert len(outputs) == 3*2**b
+    print('C3 入力位相付き', len(X)**b, '束で復元。極限率は 1/3、応答だけなら 1')
+
+
+if __name__ == '__main__':
+    exhaustive()
+    collision()
+    phase()
+```
+
+```text
+C2 A 3 固定点数の型の組合せ 15 / 15 厳密な差の件数 20 最大差 1
+C3 A 3 固定点数の型の組合せ 35 / 35 厳密な差の件数 23 最大差 1
+C4 A 3 固定点数の型の組合せ 303 / 303 厳密な差の件数 305 最大差 1
+V4 A 3 固定点数の型の組合せ 4095 / 4095 厳密な差の件数 5003 最大差 1
+C5 A 2 固定点数の型の組合せ 20 / 20 厳密な差の件数 0 最大差 0
+C6 A 2 固定点数の型の組合せ 179 / 179 厳密な差の件数 62 最大差 1
+S3 A 2 固定点数の型の組合せ 335 / 335 厳密な差の件数 114 最大差 1
+D8 A 2 固定点数の型の組合せ 88199 / 88199 厳密な差の件数 33596 最大差 1
+全検査数 372724 厳密な差の件数 39123
+C2 自由な 4 点、b=1..12 で必要文字数はすべて 2^b+1
+S3 衝突 H [0, 3] 商の大きさ 3 |V| 4 独立・同一 0.666667 0
+S3 衝突 H [0, 4] 商の大きさ 3 |V| 4 独立・同一 0.666667 0
+S3 衝突 H [0, 5] 商の大きさ 3 |V| 4 独立・同一 0.666667 0
+S3 衝突 H [0] 商の大きさ 6 |V| 12 独立・同一 0.597494 0.597494
+S3 b=1,2,3,6,9,12 の固定点下限・実装文字数 [(2, 2), (3, 3), (4, 5), (16, 17), (64, 65), (256, 257)]
+独立な選び直しの必要率 0.666667 誤って同一化した場合 0.597494
+C3 入力位相付き 46656 束で復元。極限率は 1/3、応答だけなら 1
+```
+
+</details>
+
+<details>
+<summary>ランプ点灯群の動く根と窓</summary>
+
+[有限計算で支持された予想] 三つの高さ、位相別の全部分群、12 点までの全非空部分窓、それ以上では個数を両端付近に限る。動く窓を $m=1,2,3,4,6,8,10$ で比較。局所実装は $b=4$、二通りの位相内の印と三つの独立な応答列で全 8,192 件。無理回転の列は部分群の制限だけに使い、数値で近似していない。
+
+```python
+from fractions import Fraction
+from itertools import combinations, product
+
+
+def subspaces(mask, size):
+    valid = {x for x in range(1 << size) if (x & mask).bit_count() % 2 == 0}
+    found = {frozenset((0,))}
+    for x in sorted(valid):
+        found.update([H | frozenset(h^x for h in H) for H in found])
+    return sorted(found,key=lambda H:(len(H), sorted(H)))
+
+
+def windows(points):
+    if len(points) <= 12:
+        lengths = range(1,len(points)+1)
+    else:
+        lengths = [1,2,3,len(points)-3,len(points)-2,len(points)-1,len(points)]
+    for k in lengths:
+        for us in combinations(points,k):
+            yield set(us)
+
+
+def finite_checks():
+    groups = tested = equality = 0
+    size = 3
+    for phase in (0,1):
+        mask = sum(1 << i for i in range(size) if (i+phase)%2)
+        for H in subspaces(mask,size):
+            groups += 1
+            rep = {x:min(x^h for h in H) for x in range(1 << size)}
+            points = list(product(sorted(set(rep.values())), range(size)))
+            a = {(x,i):(rep[x^(1<<i)],i) for x,i in points}
+            t = {(x,i):(x,i+1) for x,i in points}
+            assert all(a[a[v]]==v for v in points)
+            orbits = {v:min(v,a[v]) for v in points}
+            for F in windows(points):
+                tested += 1
+                n = len(F)
+                bits = len({orbits[v] for v in F})
+                loops = sum(a[v]==v for v in F)
+                da = len({a[v] for v in F}-F)
+                dt = len({t[v] for v in F}-F)
+                assert 2*bits == n + loops + da
+                assert 2*loops <= n + dt
+                assert 4*bits <= 3*n + 2*da + dt
+                equality += 4*bits == 3*n + 2*da + dt
+            # 全窓では、全 2^|points| 列挙が小さい場合の別検算。
+            if len(points) <= 12:
+                j = {v:r for r,v in enumerate(points)}
+                V = sum(all(row[j[v]]==row[j[a[v]]] for v in points)
+                        for row in product((0,1),repeat=len(points)))
+                assert V == 2**len(set(orbits.values()))
+    print('長さ 3 の位相・部分群', groups, '部分窓', tested,
+          '上界で等号', equality)
+
+
+def moving():
+    # H_m は遠い区間 I_m の偶数ランプだけ。各固定 H_m の不動点は有限の高さに
+    # 限られ、任意の Følner 列における比率は 0 (各高さの点数 <= |Ft-F|)。
+    # 局所極限も自明群。I_m の中央に根を移すと極限は偶数又は奇数ランプ全体。
+    for m in (1,2,3,4,6,8,10):
+        start = 2*m*m
+        I = range(start,start+2*m)
+        H = set(I[::2])
+        free = [i for i in I if i not in H]
+        F = {(x,n) for x in range(1 << len(free)) for n in I}
+        flip = {n:0 if n in H else 1 << free.index(n) for n in I}
+        Fa = {(x^flip[n],n) for x,n in F}
+        Ft = {(x,n+1) for x,n in F}
+        # 直接、会う a 軌道の代表を列挙する。
+        bits = len({(min(x,x^flip[n]),n) for x,n in F})
+        assert Fa == F
+        assert Fraction(len(Ft-F),len(F)) == Fraction(1,2*m)
+        assert Fraction(bits,len(F)) == Fraction(3,4)
+        assert min(H) > m
+        print('移動 m',m,'|F|',len(F),'δ_t',Fraction(len(Ft-F),len(F)),
+              'D/|F|',Fraction(bits,len(F)))
+
+
+def local_code():
+    # b が 4 の倍数。第 1 件の位相と h を各点に 2 ビットで添える。
+    # 位相 0 の v は u(v) の先頭 3/4 を記録。
+    # 位相 1 の w は u(w t^-1) の末尾 1/4 と u(w) の h 側の半分を記録。
+    # 位相 0 は t 先の記録から、位相 1 は a 先の記録から残りを読む。
+    # v, vt, vta, vta t^-1 に必要なデータを全列挙する。
+    b = 4
+    W = list(product(range(2),repeat=b))
+    tested = 0
+    for h in (0,1):
+        codes = set()
+        for left,mid,right in product(W,repeat=3):
+            first,second = mid[:b//2],mid[b//2:]
+            lo,hi = (first,second) if h==0 else (second,first)
+            records = (left[:3],left[3:]+lo,right[3:]+hi,right[:3])
+            l1,l2,r2,r1 = records
+            assert l1+l2[:1] == left and r1+r2[:1] == right
+            assert (l2[1:]+r2[1:] if h==0 else r2[1:]+l2[1:]) == mid
+            assert all(len(z)==3 for z in records)
+            codes.add(records)
+            tested += 1
+        assert len(codes)==len(W)**3
+    print('局所実装 b=4 の全データ',tested,'一般の率 3/4+2/b')
+
+
+if __name__=='__main__':
+    finite_checks()
+    moving()
+    local_code()
+```
+
+```text
+長さ 3 の位相・部分群 10 部分窓 33994 上界で等号 72
+移動 m 1 |F| 4 δ_t 1/2 D/|F| 3/4
+移動 m 2 |F| 16 δ_t 1/4 D/|F| 3/4
+移動 m 3 |F| 48 δ_t 1/6 D/|F| 3/4
+移動 m 4 |F| 128 δ_t 1/8 D/|F| 3/4
+移動 m 6 |F| 768 δ_t 1/12 D/|F| 3/4
+移動 m 8 |F| 4096 δ_t 1/16 D/|F| 3/4
+移動 m 10 |F| 20480 δ_t 1/20 D/|F| 3/4
+局所実装 b=4 の全データ 8192 一般の率 3/4+2/b
+```
+
+</details>
+
+<details>
+<summary>一つの窓で一様分布・一件を仮定するとどうなるか</summary>
+
+[有限計算で支持された予想] 4 値までの一部門の単点を含む全許可族、5 値の非一様な例。分数被覆の主双対を有理数で解き、1、2 件の整数被覆と比較。分数被覆数 $t$ なら双対解を $t$ で割った分布でどの許可列も確率は $t^{-b}$ 以下。逆に主問題の解から引いた許可を独立に並べて、$O(bt^b)$ 本で全列を覆える。
+
+```python
+from fractions import Fraction as Q
+from functools import lru_cache
+from itertools import combinations, product
+from math import log2
+
+
+def solve(rows):
+    a = [list(map(Q,row)) for row in rows]
+    for i in range(len(a)):
+        p = next((j for j in range(i,len(a)) if a[j][i]),None)
+        if p is None:
+            return None
+        a[i],a[p] = a[p],a[i]
+        a[i] = [x/a[i][i] for x in a[i]]
+        for j in range(len(a)):
+            if i!=j and a[j][i]:
+                a[j] = [x-a[j][i]*y for x,y in zip(a[j],a[i])]
+    return tuple(row[-1] for row in a)
+
+
+def fractional(n,edges):
+    # 双対の頂点。制約は各辺の重み和 <= 1、および非負性。
+    A = [tuple((e>>j)&1 for j in range(n)) for e in edges]
+    equations = [row+(1,) for row in A]
+    equations += [tuple(int(i==j) for j in range(n))+(0,) for i in range(n)]
+    dual = Q(0)
+    for rows in combinations(equations,n):
+        w = solve(rows)
+        if w and min(w)>=0 and all(sum(x*y for x,y in zip(row,w))<=1 for row in A):
+            if sum(w)>dual:
+                dual,witness = sum(w),w
+    # 主問題の頂点。s 本の正の辺に対し s 行の被覆不等式が等号。
+    primal = Q(n+1)
+    for s in range(1,min(n,len(A))+1):
+        for selected in combinations(A,s):
+            rows = list(zip(*selected))
+            for active in combinations(rows,s):
+                x = solve([row+(1,) for row in active])
+                if x and min(x)>0 and all(
+                        sum(u*v for u,v in zip(row,x))>=1 for row in rows):
+                    primal = min(primal,sum(x))
+    assert primal == dual
+    return primal,tuple(x/dual for x in witness)
+
+
+def integral(n,edges,b):
+    # 枚数の直接探索。未被覆のうち候補の少ない点から分岐する。
+    V = list(product(range(n),repeat=b))
+    boxes = [sum(1<<i for i,v in enumerate(V)
+                 if all((e>>j)&1 for e,j in zip(es,v)))
+             for es in product(edges,repeat=b)]
+    covering = [[box for box in boxes if (box>>i)&1] for i in range(len(V))]
+    order = sorted(range(len(V)),key=lambda i:len(covering[i]))
+
+    @lru_cache(None)
+    def cover(uncovered):
+        if not uncovered:
+            return 0
+        i = next(i for i in order if (uncovered>>i)&1)
+        return 1+min(cover(uncovered & ~box) for box in covering[i])
+    result = cover((1<<len(V))-1)
+    cover.cache_clear()
+    return result
+
+
+@lru_cache(None)
+def compare(n,edges):
+    t,p = fractional(n,edges)
+    q1,q2 = (integral(n,edges,b) for b in (1,2))
+    assert t<=q1 and t*t<=q2<=q1*q1
+    return t,p,q1,q2
+
+
+def all_families():
+    for n in range(1,5):
+        mandatory = [1<<i for i in range(n)]
+        optional = [e for e in range(1,1<<n) if e not in mandatory]
+        distinct = set()
+        gap = improved = 0
+        for mask in range(1<<len(optional)):
+            edges = mandatory+[e for i,e in enumerate(optional) if (mask>>i)&1]
+            maximal = tuple(sorted(e for e in edges if all(
+                e==f or e&f!=e for f in edges)))
+            distinct.add(maximal)
+            t,p,q1,q2 = compare(n,maximal)
+            gap += t<q1
+            improved += q2<q1*q1
+        print('n',n,'全許可族',1<<len(optional),'極大元の族',len(distinct),
+              '分数被覆と1件の差',gap,'2件で改善',improved)
+
+
+def extremes():
+    t,p,q1,q2 = compare(3,(3,5,6))
+    assert (t,q1,q2)==(Q(3,2),2,3) and len(set(p))==1
+    print('三角形',t,p,'1件・2件',q1,q2,
+          '一様分布の1件最小エントロピー',round(log2(3)-2/3,6),
+          '極限率',round(log2(t),6))
+    t,p,q1,q2 = compare(5,(3,5,6,8,16))
+    assert (t,q1,q2)==(Q(7,2),4,15)
+    assert p == (Q(1,7),)*3+(Q(2,7),)*2
+    # 一様なら各行を三角形、単点、単点のどの成分かで先に符号化し、
+    # 三角形成分の内部だけを上記の被覆で処理する。
+    uniform = log2(5)-(3/5)*log2(3)+(3/5)*log2(1.5)
+    assert uniform < log2(t)
+    print('非一様な極値分布',p,'1件・2件',q1,q2,
+          '一様の上限',round(uniform,6),'必要率',round(log2(t),6))
+
+
+if __name__=='__main__':
+    all_families()
+    extremes()
+```
+
+```text
+n 1 全許可族 1 極大元の族 1 分数被覆と1件の差 0 2件で改善 0
+n 2 全許可族 2 極大元の族 2 分数被覆と1件の差 0 2件で改善 0
+n 3 全許可族 16 極大元の族 9 分数被覆と1件の差 1 2件で改善 1
+n 4 全許可族 2048 極大元の族 114 分数被覆と1件の差 548 2件で改善 516
+三角形 3/2 (Fraction(1, 3), Fraction(1, 3), Fraction(1, 3)) 1件・2件 2 3 一様分布の1件最小エントロピー 0.918296 極限率 0.584963
+非一様な極値分布 (Fraction(1, 7), Fraction(1, 7), Fraction(1, 7), Fraction(2, 7), Fraction(2, 7)) 1件・2件 4 15 一様の上限 1.721928 必要率 1.807355
+```
+
+</details>
+
+[開予想] **別の読み方では、二部門ずつの容量に加えて係数 2 が出る。**
+二つのビット $A,B$ が入力。三値の二部門にそれぞれ $A,B$ を渡し、
+変更後は $(2,2)$ だけを禁じる。許可は各単点か全集合。
+それぞれ $Z_1,Z_2$ から許可を出す。旧値 $P=A\oplus B$ と $1-P$ を
+$(Z_1,Z_3)$ と $(Z_2,Z_3)$ からそれぞれ復元する。非負の率で必要十分なのは
+$$
+        r_i+r_j\ge1\quad(i\ne j),\qquad r_1+r_2+2r_3\ge3 .
+$$
+一様な独立入力で、各件でどちらかの実ビットを単点として出す。
+従って $P^b$ を与えれば $Z_1,Z_2$ から全部分かり、
+$H(Z_1,Z_2\mid P^b)\ge b$。さらに $I(Z_i;P^b)\ge b-H(Z_3)$ を $i=1,2$ で加える。
+逆には割合 $\min(1,r_3)$ の $P$ は $Z_3$、残りは $Z_1,Z_2$ の両方に置く。
+残る容量で一件ずつ $A$ か $B$ を各自の記録に入れられる。
+最後の面を落とすと $(1,1,0)$ が誤って通る。
+
+<details>
+<summary>決定的な分割と相関した三記録の許可</summary>
+
+[有限計算で支持された予想] 一件。3,375 通りの決定的な分割と、二値三記録で各記録組を一つの入力に割り当てるか使わないかの $5^8$ 通り。異なる入力が同じ記録組に入れないことは旧値と一方のビットで分かる。各台で入力一様かつ条件付き一様な場合を検査した。
+
+```python
+from collections import Counter
+from itertools import product
+from math import lcm, prod
+
+inputs = list(product(range(2), repeat=2))
+triples = list(product(range(2), repeat=3))
+bounds = [((1,1,0),1), ((1,0,1),1), ((0,1,1),1), ((1,1,2),3)]
+
+
+def feasible(support):
+    """support の元は (x の番号, 記録三組)。各出力の台を直接比較。"""
+    old = {}
+    seen = {}
+    for i,z in support:
+        a,b = inputs[i]
+        for j,x in enumerate((a,b)):
+            key = (j,z[j],z[2])
+            value = (a^b)^j
+            if old.setdefault(key,value) != value:
+                return False
+            seen.setdefault((j,z[j]),set()).add(x)
+    # 対応する入力値が一つなら単点が最も厳しい。二つなら全集合に限る。
+    return all(any(len(seen[(j,z[j])]) == 1 for j in range(2))
+               for _,z in support)
+
+
+def partitions(word=(0,)):
+    if len(word)==len(inputs):
+        yield word
+    else:
+        for j in range(max(word)+2):
+            yield from partitions(word+(j,))
+
+
+def deterministic():
+    parts = tuple(partitions())
+    valid = Counter()
+    for choice in product(parts, repeat=3):
+        table = list(enumerate(zip(*choice)))
+        if feasible(table):
+            valid[tuple(max(x)+1 for x in choice)] += 1
+    front = sorted(q for q in valid if not any(
+        u!=q and all(a<=b for a,b in zip(u,q)) for u in valid))
+    assert front == [(1,2,2), (2,1,2), (2,4,1), (3,3,1), (4,2,1)]
+    print('決定的な分割の三組', len(parts)**3, '有効', sum(valid.values()),
+          '極小の文字数', front)
+    assert (2,2,1) not in valid  # 各対の和、三つ全部の和だけなら通る。
+
+
+def entropy_test(support):
+    # 各 x が一様、与えた x の台でも一様。浮動小数点を使わない。
+    sizes = Counter(i for i,z in support)
+    batch = lcm(*sizes.values())
+    total = len(inputs)*batch
+    scaled = []
+    for j in range(3):
+        c = Counter()
+        for i,z in support:
+            c[z[j]] += batch//sizes[i]
+        assert sum(c.values()) == total
+        scaled.append(prod(x**x for x in c.values()))
+    for weights, bound in bounds:
+        # 2^(total*H) = total^total / product(c_i^c_i)
+        assert total**(total*sum(weights)) >= 2**(bound*total)*prod(
+            n**w for n,w in zip(scaled, weights))
+
+
+def correlated():
+    # 記録三組から x は確定。各三組につき未使用、または四入力のどれか。
+    all_sources = valid = randomizable = dependent = 0
+    for owners in product(range(-1,4),repeat=8):
+        if any(i not in owners for i in range(4)):
+            continue
+        all_sources += 1
+        support = [(i,z) for i,z in zip(owners,triples) if i >= 0]
+        if not feasible(support):
+            continue
+        valid += 1
+        randomizable += len(support)>4
+        for i in range(4):
+            fiber = [z for x,z in support if x==i]
+            if len(fiber) < prod(len(set(c)) for c in zip(*fiber)):
+                dependent += 1
+                break
+        entropy_test(support)
+    assert valid and randomizable
+    print('二値三記録の全割当', 5**8, '全入力を含む', all_sources,
+          '有効な台', valid, '非決定的にできる台', randomizable,
+          '条件付き独立にできない台', dependent)
+
+
+def correlated_extra():
+    # 二値で真の相関を要しない場合に備え、各点で共通の乱数を二種類に追加。
+    support = [(i,(a+2*r,r,a^b)) for i,(a,b) in enumerate(inputs) for r in range(2)]
+    assert feasible(support)
+    entropy_test(support)
+    # 部分的な複製を含める。左に送る単点の位置を乱数で変更。
+    support = [(i, (a,2,a^b)) for i,(a,b) in enumerate(inputs)]
+    support += [(i, (2,b,a^b)) for i,(a,b) in enumerate(inputs)]
+    assert feasible(support)
+    assert not feasible(support + [(0,(2,2,0))])
+    entropy_test(support)
+    print('三値・三値・二値の相関選択で成立。独立な組合せへの拡大は失敗')
+
+
+if __name__=='__main__':
+    deterministic()
+    correlated()
+    correlated_extra()
+```
+
+```text
+決定的な分割の三組 3375 有効 819 極小の文字数 [(1, 2, 2), (2, 1, 2), (2, 4, 1), (3, 3, 1), (4, 2, 1)]
+二値三記録の全割当 390625 全入力を含む 166824 有効な台 672 非決定的にできる台 520 条件付き独立にできない台 0
+三値・三値・二値の相関選択で成立。独立な組合せへの拡大は失敗
+```
+
+</details>
+
+<details>
+<summary>一般の複素行列、重複する許可、対独立な三つの記録</summary>
+
+[有限計算で支持された予想] 二値の重み表 6,560 個と、許可に隠れた成分がある表 6,606 個。異なる 2,323 個の Gram 入力で各 49 補完、二乗の有理区間で (11.4) を照合した。後半に直和での等号例、位相の積と、分割を省く補助評価が破れる例を含む。
+
+```python
+from collections import Counter
+from fractions import Fraction as Q
+from functools import cache
+from itertools import combinations, product
+from math import isqrt, log2, prod
+
+BITS = (0, 1)
+BOX = ((0,), (1,), (0, 1))
+TRIPLES = tuple(product(BITS, repeat=3))
+ZTRIPLES = tuple(product(range(3), repeat=3))
+PAIRS = ((0, 1), (1, 2), (2, 0))
+DEN = 4
+COMPLETIONS = tuple(product(
+    [(x, 0) for x in range(-DEN, 1)] + [(-2, 2), (-2, -2)], repeat=2
+))
+
+
+def entropy_exp(counts, n):
+    """2^{n H}。ゼロ頻度の項を省く。"""
+    return Q(n**n, prod(c**c for c in counts.values() if c))
+
+
+def costs(law):
+    """law は (X,Z) から正の整数重みへの辞書。"""
+    n = sum(law.values())
+
+    def hist(g):
+        cnt = Counter()
+        for (x, z), w in law.items():
+            cnt[g(x, z)] += w
+        return cnt
+
+    def h(g):
+        return entropy_exp(hist(g), n)
+
+    xcounts = [hist(lambda x, z: x[i]) for i in range(3)]
+    zi = [h(lambda x, z: z[i]) for i in range(3)]
+    s = prod(zi)
+    j = h(lambda x, z: z)
+    b = s * prod(entropy_exp(c, n) for c in xcounts) / prod(
+        h(lambda x, z: (x[i], z[i])) for i in range(3))
+    k = s**2 / prod(h(lambda x, z: (z[i], z[t])) for i, t in PAIRS)
+    return n, xcounts, (s / j)**2 * b, b**5 * k**2
+
+
+@cache
+def completion(n0, n1, both, only0, only1):
+    """行列の自由成分を格子上で選ぶ。Gram の最大固有値は二次式で挟む。"""
+    n = n0 + n1
+    d = DEN
+    scale = 1 << 60
+    least_hi = least_lo = None
+    for (a, b), (c, e) in COMPLETIONS:
+        # M_0 が自由な only1 では (a+ib)/d、M_1 が自由な only0 では (c+ie)/d。
+        u = n0 * (d*d*(both + only0) + (a*a + b*b)*only1)
+        v = n1 * (d*d*(both + only1) + (c*c + e*e)*only0)
+        re = d*d*both + d*(c*only0 + a*only1)
+        im = d*(b*only1 - e*only0)
+        rad = ((u-v)**2 + 4*n0*n1*(re*re + im*im)) * scale**2
+        root = isqrt(rad)
+        lo = (u + v) * scale + root
+        hi = lo + int(root*root != rad)
+        least_lo = lo if least_lo is None else min(least_lo, lo)
+        least_hi = hi if least_hi is None else min(least_hi, hi)
+    num = 2*n**3*d*d*scale
+    return Q(num, least_hi), Q(num, least_lo)
+
+
+def rectangular(law, counts):
+    """1×2, 2×2, 2×1。強制成分以外では複素数で相殺を試す。
+
+    W_1(a)=√(n/n_a)e_a^T、W_3(c)=√(n/n_c)e_c。頻度 0 では零。
+    W_2(y)_{ac}=√(n_a n_c) M_y(a,c)。箱内では M_y=1 を強制し
+    トレース n を得る。W_2 の共分散の非零固有値は列
+    √(n_y/n) vec(W_2(y)) の 2×2 Gram のもの。最大固有値の平方根で
+    W_2 を割る。completion は正規化後の λ² の最大値を上下から挟む。
+    """
+    left, middle, right = counts
+    forced = set()
+    for x, z in law:
+        box = tuple(BOX[t] for t in z)
+        assert all(a in s for a, s in zip(x, box))
+        forced.update(product(*box))
+    weights = Counter()
+    for a, c in product(BITS, repeat=2):
+        key = ((a, 0, c) in forced, (a, 1, c) in forced)
+        weights[key] += left[a]*right[c]
+    return completion(middle[0], middle[1], weights[True, True],
+                      weights[True, False], weights[False, True])
+
+
+def binary():
+    for counts in product(range(3), repeat=8):
+        if any(counts):
+            yield {(t, t): w for t, w in zip(TRIPLES, counts) if w}
+
+
+def hidden():
+    # z=2 は二値の両方を許す。隠れた三成分の独立性を仮定しない。
+    for size in range(1, 4):
+        for support in combinations(ZTRIPLES, size):
+            for correlated in BITS:
+                law = {}
+                for j, z in enumerate(support):
+                    if correlated:
+                        for h in BITS:
+                            x = tuple(h if a == 2 else a for a in z)
+                            law[x, z] = law.get((x, z), 0) + (h+1)*(j+1)
+                    else:
+                        for x in product(*(BOX[a] for a in z)):
+                            law[x, z] = 8 >> z.count(2)
+                yield law
+
+
+def exhaustive(name, laws):
+    total = positive = 0
+    equal = [0, 0]
+    nearest = [float('inf')]*2
+    for law in laws:
+        n, counts, r1, r2 = costs(law)
+        low, high = rectangular(law, counts)
+        total += 1
+        positive += low > 1
+        for i, (power, rhs) in enumerate(((2*n, r1), (6*n, r2))):
+            if high**power > rhs:
+                verdict = '反例' if low**power > rhs else '上下界の精度不足'
+                raise AssertionError((verdict, i+1, law, low, high, rhs))
+            if low**power == rhs and low > 1:
+                equal[i] += 1
+            elif low > 1:
+                nearest[i] = min(nearest[i], log2(rhs / low**power) / power)
+    print(name, '重み表数', total, 'A>0', positive, 'A>0 で等号', equal,
+          'A>0 で等号以外の最小差 (bit)', nearest)
+
+
+def equality(dims):
+    """各結合の添字 a_i は独立一様。X_i=((a_{i-1},a_i),h_{i+1})、
+    Z_i=((a_{i-1},a_i),h_i)。h は独立一様な三ビット。各箱は二元集合。
+    W_i は √(d_{i-1}d_i) E_{a_{i-1},a_i} と (-1)^h E_{01} の直和。
+    後者は二乗零、符号平均零で共分散の交差項も零。
+    """
+    law = {}
+    for a in product(*(range(d) for d in dims)):
+        for h in TRIPLES:
+            x = tuple((a[i-1], a[i], h[(i+1) % 3]) for i in range(3))
+            z = tuple((a[i-1], a[i], h[i]) for i in range(3))
+            law[x, z] = 1
+    n, counts, r1, r2 = costs(law)
+    for i, c in enumerate(counts):
+        assert all(2*dims[i-1]*dims[i]*v == n for v in c.values())
+    lam2 = prod(dims)**2
+    assert lam2**(2*n) == r1 and lam2**(6*n) == r2
+    print('直和・非自明な箱、両式等号', dims, 'λ²', lam2)
+
+
+def pauli(d, m):
+    """d は 2 の冪。m=2 は符号付き二進 Pauli、m=d=4 は複素 Weyl。
+    P(a,b,c)e_j = ω^(c+<b,j>)e_{a+j}。W=√d P。g,h 独立一様、
+    k=(gh)^(-1) で X=Z=(g,h,k)。すべての対が独立。
+    """
+    assert m == 2 or d == m == 4
+    add = (lambda a, b: a ^ b) if m == 2 else (lambda a, b: (a+b) % d)
+    dot = (lambda a, b: (a & b).bit_count() % 2) if m == 2 else (lambda a, b: a*b % m)
+    roots = (1, -1) if m == 2 else (1, 1j, -1, -1j)
+    group = tuple(product(range(d), range(d), range(m)))
+
+    def mul(g, h):
+        a, b, c = g
+        u, v, w = h
+        return add(a, u), add(b, v), (c+w+dot(b, u)) % m
+
+    def inv(g):
+        a, b, c = g
+        return a if m == 2 else -a % d, b if m == 2 else -b % d, (dot(b, a)-c) % m
+
+    for j, k in product(range(d), repeat=2):
+        assert sum(roots[(dot(b, j)-dot(b, k)) % m] for b in range(d)) == d*(j == k)
+    for g, h in product(group, repeat=2):
+        k = inv(mul(g, h))
+        assert mul(g, mul(h, k)) == (0, 0, 0)
+        assert mul(h, mul(k, g)) == (0, 0, 0)
+    # 両右辺は (5/2) log₂|G|。λ²=d^5。
+    assert len(group)**5 == m**5 * (d**5)**2
+    print('対独立 d,m', d, m, '対の数', len(group)**2,
+          '両式の差 (bit)', 2.5*log2(m))
+
+
+def cross():
+    """固有空間を分割しない補助評価の反例。添字三つのうちちょうど
+    一つだけ 1..d-1、残りは零として一様抽選。X_i=Z_i は隣接する対。
+    W_i(x)=E_x/√p_i(x)。全ての台で λ²=27(d-1)^2。R=E W*W と
+    L=E WW* はともに diag(d,1,...,1)。D=max||W||_F²=3(d-1)。
+    """
+    for d in range(2, 300):
+        D = 3*(d-1)
+        c = d*d + d-1
+        if c*c > D**3:
+            law = {}
+            for t in range(3):
+                for a in range(1, d):
+                    v = [0]*3
+                    v[t] = a
+                    x = tuple((v[j-1], v[j]) for j in range(3))
+                    law[x, x] = 1
+            n, _, r1, r2 = costs(law)
+            lam2 = 27*(d-1)**2
+            assert lam2**(2*n)*3**n == r1
+            assert lam2**(6*n)*3**(3*n) == r2
+            print('補助評価 tr(RL) ≤ D^(3/2) の族内最小反例 d,D,c',
+                  d, D, c, '両本式の差 (bit)', log2(3)/2)
+            return
+    raise AssertionError()
+
+
+if __name__ == '__main__':
+    exhaustive('二値、各重み 0/1/2', binary())
+    exhaustive('箱、台の大きさ 1..3、二通りの分布', hidden())
+    print('Gram の異なる入力数と各入力の補完数', completion.cache_info().currsize,
+          len(COMPLETIONS))
+    for dims in ((1, 1, 2), (2, 3, 5), (1, 2, 37)):
+        equality(dims)
+    for d in (2, 4, 8, 16):
+        pauli(d, 2)
+    pauli(4, 4)
+    cross()
+```
+
+```text
+二値、各重み 0/1/2 重み表数 6560 A>0 6144 A>0 で等号 [16, 16] A>0 で等号以外の最小差 (bit) [0.4591479170272448, 0.4591479170272448]
+箱、台の大きさ 1..3、二通りの分布 重み表数 6606 A>0 4860 A>0 で等号 [12, 12] A>0 で等号以外の最小差 (bit) [0.2344538297564781, 0.19988187830635398]
+Gram の異なる入力数と各入力の補完数 2323 49
+直和・非自明な箱、両式等号 (1, 1, 2) λ² 4
+直和・非自明な箱、両式等号 (2, 3, 5) λ² 900
+直和・非自明な箱、両式等号 (1, 2, 37) λ² 5476
+対独立 d,m 2 2 対の数 64 両式の差 (bit) 2.5
+対独立 d,m 4 2 対の数 1024 両式の差 (bit) 2.5
+対独立 d,m 8 2 対の数 16384 両式の差 (bit) 2.5
+対独立 d,m 16 2 対の数 262144 両式の差 (bit) 2.5
+対独立 d,m 4 4 対の数 4096 両式の差 (bit) 5.0
+補助評価 tr(RL) ≤ D^(3/2) の族内最小反例 d,D,c 22 63 505 両本式の差 (bit) 0.792481250360578
+```
+
+</details>
+
+<details>
+<summary>群の指標による検査の独立反証</summary>
+
+[有限計算で支持された予想] 交代群、線形群と、二件を連動させる例。$A_5$ の許可入力 212,400 個で 6,912,000 候補を調べ、周辺確率による再割当てを試す。$D$ は既知の指標表の値を入力。大きい交代群は個数でまとめている。全辞書の最適化ではない。末尾の行列試験は指数の数値条件だけで、元の群の承認の実現を示さない。
+
+```python
+from array import array
+from collections import Counter
+from itertools import permutations, product
+from math import factorial, log2, fsum
+
+
+def alternating(m):
+    return [g for g in permutations(range(m))
+            if sum(g[i] > g[j] for i in range(m) for j in range(i + 1, m)) % 2 == 0]
+
+
+def linear3():
+    # GL(3,2) の非零ベクトルへの作用。点番号は 0,...,6。
+    out = []
+    for a, b, c in permutations(range(1, 8), 3):
+        if a ^ b != c:
+            out.append(tuple(v - 1 for v in (a, b, a ^ b, c, a ^ c, b ^ c, a ^ b ^ c)))
+    return out
+
+
+def special_linear2():
+    # SL(2,5) の非零ベクトルへの忠実な作用。中心の -I も区別する。
+    pts = list(product(range(5), repeat=2))[1:]
+    return [tuple(pts.index(((a*x + b*y) % 5, (c*x + d*y) % 5)) for x, y in pts)
+            for a, b, c, d in product(range(5), repeat=4) if (a*d - b*c) % 5 == 1]
+
+
+def entropy(freq):
+    total = sum(freq.values())
+    return -fsum(p * log2(p) for n in freq.values() if (p := n/total))
+
+
+def check(name, N, D, n, h, joint=None):
+    rhs = n*(11*log2(D) + 8*log2(1 - 1/N))/7
+    print(f"{name:34} n={n} sumH={h:.8f} rhs={rhs:.8f} excess={h-rhs:.8f}",
+          "" if joint is None else f"joint={joint:.8f}")
+    assert h > rhs + 1e-8
+
+
+def group_check(group, N):
+    m = len(group[0])
+    S = set(group)
+    assert len(S) == len(group) == N and tuple(range(m)) in S
+    assert all(tuple(x[y[j]] for j in range(m)) in S for x in S for y in S)
+    assert all(sorted(g) == list(range(m)) for g in group)
+    assert all(Counter(g[t] for g in group) == Counter(dict.fromkeys(range(m), N//m))
+               for t in range(m))
+
+
+def first_bit(a, c, m):
+    j = (a ^ c) & -(a ^ c)
+    return sum(1 << i for i in range(m) if (i & j) == (a & j))
+
+
+def act(name, G, N, D):
+    """F=xyz に対し F(t)≠t，a=x^-1(t)，c=x^-1 F(t)，b=z(t)。
+    記録は (t,S), (S,b), (b,t)。復号集合は x^-1(t)∈S，y(b)∉S，z(t)=b。
+    三つの条件で xyz(t)≠t。任意の (F,x,z) から y は一意。
+    b は (F,x) に独立な一様分布なので z の全走査を集約する。
+    """
+    group_check(G, N)
+    m = len(G[0])
+    ts = Counter()
+    for f in G:
+        t = next((j for j in range(m) if f[j] != j), None)
+        if t is None:
+            continue
+        for inv_x in G:
+            a, c = inv_x[t], inv_x[f[t]]
+            s = first_bit(a, c, m)
+            assert s >> a & 1 and not s >> c & 1
+            ts[t, s] += 1
+    assert sum(ts.values()) * N == N*N*(N - 1)
+    T, S = Counter(), Counter()
+    for (t, s), w in ts.items():
+        T[t] += w
+        S[s] += w
+    cost = entropy(ts) + entropy(T) + entropy(S) + 2*log2(m)
+    # この方式では第2、第3記録のそれぞれが b を含む。整数でも下界と比較。
+    assert m**14 * N**8 >= D**11 * (N - 1)**8
+    check(name, N, D, 1, cost, entropy(ts) + log2(m))
+    return ts, cost
+
+
+def optimize_a5(G, baseline):
+    """A5 の全 212400 入力に対し、動く点・有向切断の全選択を許す。
+    直前の三周辺確率の積が最大の記録を採る。最小値の保証はない。
+    """
+    m, N = 5, 60
+    size = 1 << m
+    labels = [(t*size + s, s*m + b, b*m + t)
+              for t, s, b in product(range(m), range(size), range(m))]
+    candidates = {}
+    for t, b, a, c in product(range(m), repeat=4):
+        if a != c:
+            candidates[t, b, a, c] = [((t*size + s)*m + b)
+                                       for s in range(1, size) if s >> a & 1 and not s >> c & 1]
+    rows, start = [], Counter()
+    for inv_x, y, z in product(G, repeat=3):
+        row = array("H")
+        for t, b in enumerate(z):
+            a, c = inv_x[t], y[b]
+            if a != c:
+                if not row:
+                    start[(t*size + first_bit(a, c, m))*m + b] += 1
+                row.extend(candidates[t, b, a, c])
+        if row:
+            rows.append(row)
+    assert len(rows) == N*N*(N - 1) == sum(start.values())
+    assert sum(map(len, rows)) == N**3 * (m - 1) * 2**(m - 2)
+    print("A5 入力数", len(rows), "候補総数", sum(map(len, rows)))
+    counts = start
+    last = float("inf")
+    for step in range(9):
+        freqs = [Counter() for _ in range(3)]
+        for key, w in counts.items():
+            for i, label in enumerate(labels[key]):
+                freqs[i][label] += w
+        h = fsum(map(entropy, freqs))
+        if step == 0:
+            assert abs(h - baseline) < 1e-10
+        elif abs(h - last) < 1e-11:
+            break
+        assert h <= last + 1e-10
+        check(f"A5 周辺確率による再割当て {step}", N, 3, 1, h, entropy(counts))
+        last = h
+        u, v, w = freqs
+        weights = [u[a]*v[b]*w[c] for a, b, c in labels]
+        counts = Counter(max(row, key=weights.__getitem__) for row in rows)
+    return h
+
+
+def greedy(source, sets):
+    """重みつきの有限集合被覆。各時点で未被覆の質量が最大の集合を取る。"""
+    rem, answer = dict(source), Counter()
+    while rem:
+        best = max(sets, key=lambda s: sum(rem.get(x, 0) for x in sets[s]))
+        answer[best] += sum(rem.pop(x, 0) for x in sets[best])
+        assert answer[best] > 0
+    return answer
+
+
+def block_a5(G, n=2):
+    """二座標の選択を連動させる。各座標で A5 は 2 重推移的なので、
+    (t1,t2) 決定後の (a_i,c_i) は相異なる点の一様な順序対で座標間独立。
+    さらに b ベクトルが独立一様。入力は R^2 上で全数を重み付き集約。
+    """
+    m = 5
+    moves = Counter(tuple(i for i in range(m) if g[i] != i) for g in G)
+    assert moves.pop(()) == 1
+    pairs = list(permutations(range(m), 2))
+    for a, c in pairs:
+        assert Counter((g[a], g[c]) for g in G) == Counter(dict.fromkeys(pairs, 3))
+    mass = Counter({(a, c): u*v for a, u in moves.items() for c, v in moves.items()})
+    t_sets = {t: [p for p in mass if all(i in s for i, s in zip(t, p))]
+              for t in product(range(m), repeat=n)}
+    T = greedy(mass, t_sets)
+    cuts = {s: [(a, c) for a, c in pairs if s >> a & 1 and not s >> c & 1]
+            for s in range(1, 2**m - 1)}
+    s_sets = {(i, j): list(product(a, b)) for i, a in cuts.items() for j, b in cuts.items()}
+    S = greedy(Counter(product(pairs, repeat=n)), s_sets)
+    assert sum(S.values()) == 20**n and sum(T.values()) == 59**n
+    assert sum(T.values()) * sum(S.values()) * m**n * (3*12)**n == (60**2*59)**n
+    B = n*log2(m)
+    check("A5 二座標の同時選択", 60, 3, n, 2*(entropy(T)+entropy(S)+B), entropy(T)+entropy(S)+B)
+    # 共有乱数で、二つの座標を同時に反転するかを選択。復号に乱数は不要。
+    # 入力の座標順を交換して上記の選択を行い、結果を元の順に戻す操作。
+    ts = Counter()
+    for t, u in T.items():
+        for s, v in S.items():
+            ts[t, s] += u*v
+            ts[t[::-1], s[::-1]] += u*v
+    t_mix, s_mix = Counter(), Counter()
+    for (t, s), w in ts.items():
+        t_mix[t] += w
+        s_mix[s] += w
+    check("A5 二座標の共有乱数", 60, 3, n, entropy(ts)+entropy(t_mix)+entropy(s_mix)+2*B,
+          entropy(ts)+B)
+
+
+def extreme(degree):
+    """A_m。最初に動く点と最下位の相違ビットで分離する。m は 2 の冪。
+    A_m の非自明複素既約表現の最小次元 m-1 を使用 (m>=8)。
+    先頭 j 点を固定する偶置換は (m-j)!/2 個 (m-j>=2)。
+    相違ビット j と向きごとに、指定された a に対応する c は m/2^(j+1) 個。
+    """
+    m = degree
+    assert m >= 8 and m.bit_count() == 1
+    N = factorial(m)//2
+    fixed, total = N, 0
+    terms = []
+    for j in range(m-2):
+        after = fixed//(m-j)
+        w = fixed - after
+        total += w
+        if p := w/(N-1):
+            terms.append(-p*log2(p))
+        fixed = after
+    S = Counter({(j, side): (m//2)*(m >> (j+1))
+                 for j in range(m.bit_length()-1) for side in (0, 1)})
+    assert total == N-1 and sum(S.values()) == m*(m-1)
+    cost = 2*(fsum(terms)+entropy(S)+log2(m))
+    check(f"A_{m}", N, m-1, 1, cost, cost/2)
+    print("  sumH/log2 D", cost/log2(m-1))
+
+
+def matrix_test(q, r):
+    """抽象行列の反証試験。実群の記録ではない。
+    M=q sqrt(r) E_ab ⊗ W_uv。W_uv e_j = (-1)^(v・j) e_(j xor u)。
+    三つの (a,b) は有向三角形を作り、(u,v) の xor 和は 0。
+    各行列のベクトル化の二次モーメントは単位行列。符号は絶対値で扱う。
+    """
+    assert r.bit_count() == q.bit_count() == 1
+    keys = list(product(range(r), repeat=2))
+    W = {(u, v): [(j ^ u, (-1)**((j & v).bit_count() % 2)) for j in range(r)]
+         for u, v in keys}
+    for a, b in product(keys, repeat=2):
+        hs = sum(s*t for (i, s), (j, t) in zip(W[a], W[b]) if i == j)
+        assert hs == r*(a == b)
+    nonzero = sum_sq = 0
+    for a, b, c in product(keys, repeat=3):
+        trace = 0
+        for j, (k, s) in enumerate(W[c]):
+            l, t = W[b][k]
+            i, u = W[a][l]
+            trace += (j == i)*s*t*u
+        assert abs(trace) == r * (a[0] ^ b[0] ^ c[0] == a[1] ^ b[1] ^ c[1] == 0)
+        nonzero += bool(trace)
+        sum_sq += trace**2
+    assert nonzero == r**4
+    dim = q*r
+    plate = q*q*r
+    assert (plate*r) == dim**2
+    assert sum_sq * q**3 * plate**3 == dim**3 * (dim**2)**3
+    Q, R = q.bit_length()-1, r.bit_length()-1
+    L = 6*Q + 5*R
+    A = 6*(Q + R)
+    pair_sum = 3*Q
+    T = 3*Q + 2*R
+    assert 2**L == r*r*plate**3
+    assert 2*pair_sum + 5*A == 6*L and 2*T + A == 2*L
+    if r == q**3:
+        H = A + T
+        assert 2*H == 3*L + pair_sum and 7*H == 11*L
+    print(f"行列のみ q={q} r={r} L={L} A={A} 三対の和={pair_sum} 全相関={T}")
+
+
+if __name__ == "__main__":
+    A5 = alternating(5)
+    _, base = act("A5", A5, 60, 3)
+    act("GL(3,2)", linear3(), 168, 3)
+    act("SL(2,5)", special_linear2(), 120, 2)
+    act("A6", alternating(6), 360, 5)
+    optimize_a5(A5, base)
+    block_a5(A5)
+    for degree in (8, 64, 1024, 16384):
+        extreme(degree)
+    for q, r in ((1, 1), (8, 1), (1, 8), (2, 8)):
+        matrix_test(q, r)
+```
+
+```text
+A5                                 n=1 sumH=10.87777699 rhs=2.46294388 excess=8.41483312 joint=5.43888850
+GL(3,2)                            n=1 sumH=11.68264770 rhs=2.48081178 excess=9.20183592 joint=5.84132385
+SL(2,5)                            n=1 sumH=15.12258677 rhs=1.55763105 excess=13.56495572 joint=7.56128440
+A6                                 n=1 sumH=11.40569094 rhs=3.64415779 excess=7.76153314 joint=5.70284547
+A5 入力数 212400 候補総数 6912000
+A5 周辺確率による再割当て 0                   n=1 sumH=10.87777699 rhs=2.46294388 excess=8.41483312 joint=5.43888850
+A5 周辺確率による再割当て 1                   n=1 sumH=10.79499327 rhs=2.46294388 excess=8.33204939 joint=5.39563576
+A5 周辺確率による再割当て 2                   n=1 sumH=10.75132109 rhs=2.46294388 excess=8.28837721 joint=5.37467873
+A5 周辺確率による再割当て 3                   n=1 sumH=10.73483971 rhs=2.46294388 excess=8.27189583 joint=5.36550186
+A5 周辺確率による再割当て 4                   n=1 sumH=10.72897874 rhs=2.46294388 excess=8.26603487 joint=5.36180588
+A5 二座標の同時選択                        n=2 sumH=19.98688853 rhs=4.92588775 excess=15.06100077 joint=9.99344426
+A5 二座標の共有乱数                        n=2 sumH=20.95188853 rhs=4.92588775 excess=16.02600077 joint=10.47594426
+A_8                                n=1 sumH=12.01986638 rhs=4.41147595 excess=7.60839043 joint=6.00993319
+  sumH/log2 D 4.28156279122452
+A_64                               n=1 sumH=18.00004871 rhs=9.39286845 excess=8.60718026 joint=9.00002435
+  sumH/log2 D 3.011411367371745
+A_1024                             n=1 sumH=26.00000002 rhs=15.71207068 excess=10.28792934 joint=13.00000001
+  sumH/log2 D 2.6003665418026705
+A_16384                            n=1 sumH=34.00000000 rhs=21.99986162 excess=12.00013838 joint=17.00000000
+  sumH/log2 D 2.428586704001411
+行列のみ q=1 r=1 L=0 A=0 三対の和=0 全相関=0
+行列のみ q=8 r=1 L=18 A=18 三対の和=9 全相関=9
+行列のみ q=1 r=8 L=15 A=18 三対の和=0 全相関=6
+行列のみ q=2 r=8 L=21 A=24 三対の和=3 全相関=9
+```
+
+</details>
+
+<a id="routing-choices"></a>
+### 11.12　三段の経路を共同で切り替える（採否の検算前）
+
+[開予想] **設計上の入力。** 以下の数字は容量計画の例で、実測や特定製品の既定値ではない。
+仮想区画に配送する入口、再配分器、出口を別チームが管理する。各段は 32 ビットの番地を変換する。
+上位 16 ビットの区画を一対一に振り替え、下位 16 ビットの位置には区画別の巡回加算を行う。
+区画の消失・重複を禁じ、全単射はどれでも使える。変更前の出口の番号で正規化しておく。
+段階移行で、各対象について **実際に一つ以上の区画が別の出口へ動く** ことを確認してから
+旧経路の監視を縮小する。三段の変更が相殺して試験中のトラフィックが全て旧経路に戻れば違反となる。
+どの区画を動かすかは供給者や顧客から来る各変更案が決める。承認側では固定しない。
+
+[開予想] **操作順。** 変更前の共通状態から、適合する三表 $A,B,C$ の任意の組を承認に出せる。
+審査時にはその三表を読める。後から切り離した三つの開発環境で各者は
+自分の変更候補を選び直せる。審査から渡った記録と手元の新しい候補だけで各者は判定でき、
+元の案を含む任意の独立な選び直しが同時に通る必要がある。
+全体を読み直す権限が不要な一括の変更単位を選ぶ。事前の受理印だけを各者に渡して
+一つずつ全体を再審査する方式は、このサービス水準を満たさない。
+悪意ある虚偽報告の検出や別のバッチの記録を混ぜた再利用は別問題である。
+
+[開予想] **二種類の分担。** 同じ三表の全ての組が対象である。
+
+- 直結では、独立な配布単位がそのまま $A,B,C$ である。
+  一部門内のラッパー、条件分岐、関数引数、圧縮表、索引、任意の共同作成法を許す。
+  一つの部門が読める審査結果から、その部門だけで許可された表の集合が定まる。
+- 共有では、独立な配布単位を $U=A,\ V=BA,\ P=CBA$ とし、
+  稼働時には順に $U,\ VU^{-1},\ PV^{-1}$ を使う。積は右の写像を先に適用する。
+  入口は $U$、再配分器は $U,V$、出口は $V,P$ を参照する。
+  同じ版の複数の参照先を一つの目録で切り替える。
+  何を独立に選び直すかが変わるため、導入には所有分担を変える権限が要る。
+  他者の値を引数で共用して隣の実変換も自動で変える案は共有側に含める。
+  この案を直接の三表が独立な場合の下界で排除しない。
+
+[開予想] **判定規則を先に固定する。** $b=1024$ 件一括。審査結果は一部門当たり
+1 KiB と付帯情報 32 バイトまでの固定枠。付帯情報の全ビットも符号化に使ってよい。
+本体の予算を 4 KiB に広げた場合も比べる。
+これは現場での展開データと、切断しておく審査先への配布量を分ける設計である。
+直前の特定の案に依存する状態・引数・共通番号・鍵・表の差分は、
+どの経路で届いても読める部門の枠に全て入れる。
+既に各部門が元の案の控えを持ち続ける運用にはこの下界を使わない。
+判定対象の新しい候補自体は手元にあり、与えられた候補の可否を計算するコードを自由に選べる。
+
+[開予想] ほかの価格も次のように定める。
+
+1. 一つの展開環境で新旧二版の表と複製、承認表、逆引き、索引、作業領域に計 4 GiB。
+   表の一行は区画番号と加算量の 4 バイト。欄の数、配置した複製数を掛けて課金する。
+   生成する場合はプログラムも保管し、その大きさと作業領域を数える。
+   各環境に計算手順・小表等で 16 MiB を確保し、全列挙した表をこの定額だけで置けるとはしない。
+   変換の全行の参照・書込み・検査は一回の準備で $100\,b\,2^{16}$ 回まで。
+   展開後も一回の通過で表の直接参照は 6 回までとする。計算時間の実測値には換算しない。
+2. 整合した切替えを可能とする。途中の混在は認めず、旧版を戻せる。
+   中間の番地を振り直して最終経路を保つ要求を、一回に変更元となる設定表二つまでの変更で扱う。
+3. 以上を満たす方式の中で、最初の 1,024 回の振り直しまでの人による表の発行・移行審査件数を最小化する。
+   既存の直結は既に管理中。共有案は少なくとも各件の $V,P$ を新しい管理対象として審査する。
+   自動生成した派生表の再構築には上の計算・容量を課し、人の審査を別に要する場合はその件数も足す。
+   費用の単位は担当者が別々に検査して確定する表であり、ファイルの書換え回数とは区別する。
+
+[開予想] **二つの予測。** 三組の二者試験の下界だけなら小さい枠でも直結を排除できない。
+新しい (11.8) なら小さい枠で全ての直結を排除し、共有案が採用可能になると予測する。
+大きい枠なら動いた一区画を示す実装があり、短い運用では直結を残す。
+採否には全権限での任意の分岐実装の下界と、記録以外の費用を含む実装の両方を必要とする。
+
 <a id="old-evidence"></a>
 ## 第 1〜6 サイクルの結果と検算
 
