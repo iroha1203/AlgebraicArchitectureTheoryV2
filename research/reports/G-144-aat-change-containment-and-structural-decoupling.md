@@ -1763,7 +1763,7 @@ $$
    $$
                       w_S(M)=\sup_{N\ne0}\frac{b(MN)}{b(N)} .             \tag{10.1}
    $$
-   一人ずつ全ての接続先を調べることと、共通の欄の両側を同時に設計することが同じ率を与えるという予測である。
+   個別に全ての接続先を調べることと、共通の欄の両側を同時に設計することが同じ率を与えるという予測である。
 
 [開予想] **最初の判別。** $S=k[x,y]/(x,y)^2$、$M=x$ に対し、$x^2=0$ より
 第一説は $1/2$、第二説も $1/2$、第三説は $S/(y)$ を使って 1 を予測する。
@@ -2147,7 +2147,8 @@ $$
 $$
 となる。左端は独立集合の各座標での包含と射影を一欄にまとめればよく、中央は §10.2、
 右端はクリークごとに 1 の行列を置けばよい。
-完全グラフ理論の完全性があれば、全誘導部分で両端が同じである。
+ここで $\alpha$ は独立数、$\theta$ は最小クリーク分割数。
+グラフが perfect なら全誘導部分で両端が同じである。
 
 ### 10.5　奇数閉路とその補グラフの双方で差を出す
 
@@ -2214,7 +2215,7 @@ $X_{i,i+1}$ が一方で単射、他方で零なので交わりが零である�
 [開予想] **結論。** Chudnovsky–Robertson–Seymour–Thomas の強完全グラフ定理により、
 完全でなければ誘導部分に今のどちらかが現れる。
 従って説 II が残り、七角形の補グラフだけで説 I と III の指定した予測が破れる。
-完全グラフ理論の複製補題を補グラフに使えば、完全なグラフの各頂点を
+Lovász の複製補題を補グラフに使えば、完全なグラフの各頂点を
 異なる個数の独立な写しに替えても性質は保たれる。
 この結論は **全誘導部分** への量化に依存する。
 五角形に、その全点と隣接する独立な三頂点を加えると、全体では独立数もクリーク分割数も 3、
@@ -2228,6 +2229,485 @@ $X_{i,i+1}$ が一方で単射、他方で零なので交わりが零である�
 逆に一つの欄に複数の要素を選んだ全ての線形結合でも、空間の重なりを測って
 それぞれ六件、八件以下になればこの強化を支持する。
 独立な写しを $t$ 個に増やした五角形についても、$2t+10$ の余分が残るか $2t$ で止まるかを調べる。
+
+<a id="packing8"></a>
+### 10.6　交差項を相殺しても奇数閉路の倍率は増えない
+
+[開予想] **強化。** 任意の体で $m=2d+1\ge5$ とする。§10.4 の量について
+$$
+                       \beta(C_m)=d,\qquad \beta(C_m(t))=td                  \tag{10.7}
+$$
+である。特に五角形で $zI_n$ の内的階数は $\lceil n/2\rceil$。
+$n=2$ の上界は隣り合わない二つを使い、余った一件は一欄で通す。
+
+[開予想] **下からの導出。** 五角形で独立探索が得た議論を長い閉路にも延ばす。
+(10.2) で $n>ds$ となる反例のうち $s$ 最小のものを取る。
+任意の零でない部分空間 $T\subseteq k^s$ について
+$$
+                         \dim\sum_i L_i T>d\dim T.                          \tag{10.8}
+$$
+さもなければ出力を $\sum_i L_i T$ で割り、入力はその商への線形切断に制限する。
+中間を $T$ で割っても全ての積をこの商で計算でき、より小さな反例になる。
+中間が零なら正の次元の単位行列を作れない。転置した系にも同じことがいえる。
+
+[開予想] **中間の重なり。** 以下では $a,b$ は個々の階数の総和である。
+$$
+ \begin{gathered}
+ U_i=\operatorname{im}R_i,\quad b=\sum_i\dim U_i,\quad a=\sum_i\dim\operatorname{im}L_i,
+ \quad T=\bigcap_i U_i,\quad h=\dim T,\\
+ F_i=U_i\cap(U_{i-1}+U_{i+1}),\quad f=\sum_i\dim F_i,\qquad
+ G_i=\bigcap_{j=0}^{d}U_{i+2j}.
+ \end{gathered}
+$$
+$U_i$ から二つずつ進み交わりを取る。$U_{l+2}$ を足すときに失う次元は
+$\dim U_l-\dim(U_l\cap U_{l+2})$ 以下で、これは
+$s-\dim U_{l+1}-\dim U_{l+2}+\dim F_{l+1}$ 以下である。
+三つの和の次元が $s$ 以下であることを使った。
+$d$ 回進むと $i$ 以外の全ての添字を一度ずつ引く。
+また $G_i,G_{i+1}$ は双方とも $F_i$ に入り、その交わりは $T$。
+従って
+$$
+ m(b-ds)\le d f+\sum_i\dim G_i,\quad
+ 2\sum_i\dim G_i\le f+mh,\quad
+                     2b\le2ds+f+h.                                        \tag{10.9}
+$$
+
+[開予想] **出力での重なり。**
+$Y_i=\operatorname{im}L_iR_{i+1}=\operatorname{im}L_{i+1}R_i$、
+$r=\dim\sum_i Y_i,\ c=\sum_i\dim Y_i,\ w=\sum_i\dim(Y_{i-1}\cap Y_i)$ とする。
+$L_iF_i\subseteq Y_{i-1}+Y_i$ なので $n\le b-f+r$。
+一方 $\operatorname{im}L_i$ は $Y_{i-1}+Y_i$ を含み、全ての像の和は全出力を覆う。
+従って $n\le r+a-2c+w$。
+$Y_i$ を周に沿って一つずつ加えれば、最初と最後の一対を除き、各交わりの分は必ず失う。
+始点を動かして平均を取ると $r\le c-(1-1/m)w$。
+さらに $L_iT\subseteq Y_{i-1}\cap Y_i$ より (10.8) で $w\ge dh$。
+ゆえに
+$$
+ n\le a-r-(1-2/m)w\le a-r-h,\qquad n\le b-f+r\le 2ds-b+h+r .
+$$
+最後の二式を足して $2n\le 2ds+a-b$。転置すると $a,b$ が入れ替わるので、
+$n\le ds$ となり矛盾する。非隣接の $d$ 点で等号にできる。
+
+[開予想] **同数の写し。** 頂点ごとに $t$ 個の左因子を横に、右因子を縦に並べると
+元の閉路の (10.2) を $ts$ 欄で満たす。逆に独立集合の $td$ 点が同時に通る。
+測定側では (10.3) の同じ頂点から来た $t$ 個をまとめると、
+対角は $at$ 次の単位行列。両向きのブロックが一致するとは限らないが、
+五角形では隣同士の像の交わりが各々 $3at-q$ 次元以上である。
+同じ点の左右との交わりは直和なので $2(3at-q)\le at$。
+よって $\eta(C_5(t))\ge 5t/2$。§10.1 の $t=21$ なら、
+実装は一件当たり $1/42$、測定値は高々 $2/105$ である。
+
+<details>
+<summary>実装側の全 374 部分空間と、5 点以下の全グラフ</summary>
+
+[有限計算で支持された予想] 実装側では $R_i$ を縦に並べた像を $U$ とする。辺 $ij$ ごとに二座標を交換して他を消す作用素を $H_{ij}$ とし、$\sum H_{ij}U$ を消す必要から、$U$ が送れる独立な件数は $\dim(U+\sum H_{ij}U)-\dim\sum H_{ij}U$。逆にその商の基底へ入力を制限し双対行を取れば実現できる。二元体で一欄を全探索、二、三、五、十欄は乱数種 151 で各 6,000 個と等号例。測定側は出力に指定したスカラーと二次の全ブロックを試した。
+
+```python
+"""Independent standard-library checks for the five-cycle scalar example."""
+from itertools import combinations, product
+from random import Random
+
+def rank2(rows):
+    pivots = {}
+    for x in rows:
+        while x:
+            p = x.bit_length()
+            if p not in pivots:
+                pivots[p] = x
+                break
+            x ^= pivots[p]
+    return len(pivots)
+
+def rankp(rows, p):
+    pivots = {}
+    for x in rows:
+        a = [j % p for j in x]
+        for i in range(len(a)):
+            j = a[i]
+            if not j: continue
+            if i not in pivots:
+                pivots[i] = [(k * pow(j, -1, p)) % p for k in a]
+                break
+            a = [(z-j*y) % p for z, y in zip(a, pivots[i])]
+    return len(pivots)
+
+def multiply(x, y):
+    """F2 basis 1,x_0,...,x_4,z,w_0,...,w_4."""
+    q = ((x & 1)*y) ^ ((y & 1)*x) ^ (x & y & 1)
+    for i in range(5):
+        xi = x >> (i+1) & 1
+        yi = y >> (i+1) & 1
+        j = (i+1)%5+1
+        q ^= (xi & yi) << 6
+        q ^= ((xi & (y >> j)) ^ (yi & (x >> j))) << (7+i)
+    return q
+
+def ring_check():
+    basis = [1<<i for i in range(12)]
+    for a, b, c in product(basis, repeat=3):
+        assert multiply(a,b) == multiply(b,a)
+        assert multiply(a,multiply(b,c)) == multiply(multiply(a,b),c)
+    for x in range(4096):
+        assert multiply(1,x) == x
+        if x&1:
+            assert multiply(multiply(x,x),multiply(x,x)) == 1
+        else:
+            assert multiply(multiply(x,x),x)==0
+    p = [basis[1],basis[3]]
+    assert [[multiply(i,j) for j in p] for i in p] == [[64,0],[0,64]]
+    print('ring size=4096, radical^3=0, zI2 via x0,x2 verified')
+
+def scalar_check():
+    edges = [(i,(i+1)%5) for i in range(5)]
+    for p in (2,3,5):
+        optimum = 5
+        for w in product(range(p), repeat=5):
+            a = [[int(i==j) for j in range(5)] for i in range(5)]
+            for x,(i,j) in zip(w,edges):
+                a[i][j]=a[j][i]=x
+            optimum = min(optimum,rankp(a,p))
+        assert optimum == 3
+        print('C5 scalar minrank over F%d = %d'%(p,optimum))
+
+def spaces2(d):
+    """Canonical RREF rows, represented as bitmasks."""
+    for k in range(d+1):
+        for roots in combinations(range(d),k):
+            positions = [(i,j) for i,r in enumerate(roots) for j in range(r+1,d) if j not in roots]
+            for mask in range(1<<len(positions)):
+                rows = [1<<r for r in roots]
+                for index,(i,j) in enumerate(positions):
+                    if mask >> index & 1: rows[i] |= 1<<j
+                yield rows
+
+def left_capacity(cols,d,edges):
+    """Maximal n with the specified column space before discarding interference."""
+    mask=(1<<d)-1
+    noise = [(((x >> (i*d)) & mask) << (j*d)) ^ (((x >> (j*d)) & mask) << (i*d))
+             for i,j in edges for x in cols]
+    return rank2(cols+noise)-rank2(noise)
+
+def left_check():
+    edges = [(i,(i+1)%5) for i in range(5)]
+    all_spaces = list(spaces2(5))
+    assert len(all_spaces)==374
+    assert max(left_capacity(x,1,edges) for x in all_spaces) == 2
+    print('d=1, all 374 spaces, max n=2')
+    rng=Random(151)
+    for d in (2,3,5,10):
+        best=left_capacity([1<<j for j in list(range(d))+list(range(2*d,3*d))],d,edges)
+        for _ in range(6000):
+            cols=[rng.getrandbits(5*d) for j in range(rng.randrange(1,2*d+3))]
+            best=max(best,left_capacity(cols,d,edges))
+        assert best==2*d
+        print('d=%d, 6000 random spaces and witness, max n=%d'%(d,best))
+
+def block_check():
+    """For t=2, exhaustive 16^5 choices. Reduce by a Schur complement on vertices 0,2."""
+    def mul2(a,b):
+        return sum((((b & 3) if a >> (2*i) & 1 else 0)^((b >> 2) if a >> (2*i+1) & 1 else 0))<<(2*i) for i in (0,1))
+    def concat(a,b,c):
+        return ((a&3) | ((b&3)<<2) | ((c&3)<<4), (a>>2) | ((b>>2)<<2) | ((c>>2)<<4))
+    vals=range(16)
+    mul=[[mul2(a,b) for b in vals] for a in vals]
+    rows=[[[concat(a,b,c) for c in vals] for b in vals] for a in vals]
+    diffs=[9^mul[x][x] for x in vals]
+    hist=[0]*11
+    for a,b,c,d,e in product(vals,repeat=5):
+        rr=rows[diffs[a]^mul[b][b]][mul[b][c]][mul[a][e]]
+        ss=rows[mul[c][b]][diffs[c]][d]
+        tt=rows[mul[e][a]][d][diffs[e]]
+        hist[4+rank2(rr+ss+tt)] +=1
+    assert sum(hist)==16**5
+    print('C5 symmetric blocks F2, t=2, rank histogram',dict(enumerate(hist)))
+    assert min(i for i,x in enumerate(hist) if x)==6
+
+def graph_check():
+    """Verify gap for scalar symmetric minrank vs independence first appears at order five."""
+    for n in range(1,6):
+        pairs=list(combinations(range(n),2))
+        gaps=0
+        for mask in range(1<<len(pairs)):
+            edges=[e for j,e in enumerate(pairs) if mask>>j&1]
+            independent=max(v.bit_count() for v in range(1<<n) if not any((v>>i & v>>j)&1 for i,j in edges))
+            possible=[1<<i for i in range(n)]
+            opt=n
+            for x in range(1<<len(edges)):
+                rows=possible.copy()
+                for k,(i,j) in enumerate(edges):
+                    if x>>k & 1:
+                        rows[i] ^= 1<<j
+                        rows[j] ^= 1<<i
+                opt=min(opt,rank2(rows))
+                if opt == independent: break
+            assert opt>=independent
+            if opt>independent:
+                gaps+=1
+                assert n==5 and len(edges)==5
+                assert all(sum(j in e for e in edges)==2 for j in range(n))
+        print('simple labeled graphs order %d, %d with scalar symmetric F2 minrank > independence'%(n,gaps))
+        assert gaps==(12 if n==5 else 0)
+
+if __name__=='__main__':
+    ring_check()
+    scalar_check()
+    left_check()
+    graph_check()
+    block_check()
+```
+
+```text
+ring size=4096, radical^3=0, zI2 via x0,x2 verified
+C5 scalar minrank over F2 = 3
+C5 scalar minrank over F3 = 3
+C5 scalar minrank over F5 = 3
+d=1, all 374 spaces, max n=2
+d=2, 6000 random spaces and witness, max n=4
+d=3, 6000 random spaces and witness, max n=6
+d=5, 6000 random spaces and witness, max n=10
+d=10, 6000 random spaces and witness, max n=20
+simple labeled graphs order 1, 0 with scalar symmetric F2 minrank > independence
+simple labeled graphs order 2, 0 with scalar symmetric F2 minrank > independence
+simple labeled graphs order 3, 0 with scalar symmetric F2 minrank > independence
+simple labeled graphs order 4, 0 with scalar symmetric F2 minrank > independence
+simple labeled graphs order 5, 12 with scalar symmetric F2 minrank > independence
+C5 symmetric blocks F2, t=2, rank histogram {0: 0, 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 1142, 7: 14430, 8: 179460, 9: 541560, 10: 311984}
+```
+
+</details>
+
+<details>
+<summary>七角形、補グラフ、九角形、拡大体の独立検算</summary>
+
+[有限計算で支持された予想] (10.3) の評価を直接検査した。出力の真偽値は補グラフかどうか。全列挙は二元体上の五角形の二次ブロック、七角形の補グラフと九角形のスカラー、三・四・五元体上の五角形および四元体上の七角形のスカラー。二元体上のより大きな非可換ブロックは乱数種 8 の標本。
+
+```python
+from itertools import product,combinations
+from fractions import Fraction
+from random import Random
+from math import gcd
+rng=Random(8)
+def graph(m,anti):
+    v=2*m+1
+    return [(i,j) for i,j in combinations(range(v),2) if (min(j-i,v-j+i)!=1)==anti]
+def brank(rows):
+    lead={}
+    for a in rows:
+        while a:
+            p=a.bit_length()
+            if p not in lead:
+                lead[p]=a
+                break
+            a ^= lead[p]
+    return len(lead)
+def lb(m,anti):
+    return 2+Fraction(5,5*m-1) if anti else m+1-Fraction(m,2*m+1)
+def binary(m,anti,d,samples=None):
+    n=(2*m+1)*d
+    edges=graph(m,anti)
+    low=(m+1 if not anti else 3)*d
+    key=(1<<(d*d))-1
+    def block(rows,i,j,t):
+        for a in range(d):
+            rows[d*i+a]^=((t>>(a*d))&((1<<d)-1))<<(d*j)
+    def walk(k,rows):
+        nonlocal low
+        if k==len(edges):
+            low=min(low,brank(rows))
+            return
+        i,j=edges[k]
+        for mask in range(key+1):
+            t=mask^(mask>>1)
+            if mask:
+                bit=mask&-mask
+                block(rows,i,j,bit)
+                block(rows,j,i,bit)
+            walk(k+1,rows[:])
+    rows=[1<<i for i in range(n)]
+    if samples is None:
+        low=n
+        walk(0,rows)
+    else:
+        low=n
+        for _ in range(samples):
+            r=rows[:]
+            for i,j in edges:
+                t=rng.randint(0,key)
+                block(r,i,j,t)
+                block(r,j,i,t)
+            low=min(low,brank(r))
+    assert low>=d*lb(m,anti)
+    print(('exhaustive' if samples is None else 'sample'), 'binary',2*m+1,anti,d,'min rank',low,'bound',d*lb(m,anti),flush=True)
+def scalar(m,anti,p):
+    v=2*m+1
+    edges=graph(m,anti)
+    def add(a,b):
+        return a^b if p==4 else (a+b)%p
+    def mul(a,b):
+        if p==4:
+            return ((0,0,0,0),(0,1,2,3),(0,2,3,1),(0,3,1,2))[a][b]
+        return a*b%p
+    def rank(rows):
+        lead={}
+        for row in rows:
+            while any(row):
+                k=next(i for i,x in enumerate(row) if x)
+                if k not in lead:
+                    lead[k]=row
+                    break
+                t=next(a for a in range(1,p) if add(row[k],mul(a,lead[k][k]))==0)
+                row=[add(x,mul(t,y)) for x,y in zip(row,lead[k])]
+        return len(lead)
+    best=v
+    for weights in product(range(p),repeat=len(edges)):
+        rows=[[int(i==j) for i in range(v)] for j in range(v)]
+        for w,(i,j) in zip(weights,edges):
+            rows[i][j]=rows[j][i]=w
+        best=min(best,rank(rows))
+    assert best>=lb(m,anti)
+    print('exhaustive scalar',v,anti,p,'min rank',best,flush=True)
+for m in (2,3,4,5,16,503,1000000):
+    v=2*m+1
+    assert gcd(v,m)==1 and 3*m%v==m-1
+    assert lb(m,False)>Fraction(v,2) and lb(m,True)>Fraction(v,m)
+for p in (3,4,5):
+    scalar(2,False,p)
+scalar(3,False,4)
+for args in ((3,True,1),(4,False,1),(3,False,3,5000),(4,True,4,3000),(2,False,2)):
+    binary(*args)
+```
+
+```text
+exhaustive scalar 5 False 3 min rank 3
+exhaustive scalar 5 False 4 min rank 3
+exhaustive scalar 5 False 5 min rank 3
+exhaustive scalar 7 False 4 min rank 4
+exhaustive binary 7 True 1 min rank 3 bound 33/14
+exhaustive binary 9 False 1 min rank 5 bound 41/9
+sample binary 7 False 3 min rank 17 bound 75/7
+sample binary 9 True 4 min rank 33 bound 172/19
+exhaustive binary 5 False 2 min rank 6 bound 26/5
+```
+
+</details>
+
+<details>
+<summary>式 (10.9) と交差項の消去を別々に検算</summary>
+
+[有限計算で支持された予想] 二元体で $s=2$、長さ五と七では全ての部分空間の組。さらに長さ五、七、九で四つの欄数それぞれ 500 通りを乱数種 9440 で取り、第三数に交差項を消した後の標本最大値、末尾に独立集合による達成値を示す。ランダムな部分空間は最適な配置をほとんど拾わない。
+
+```python
+from random import Random
+from itertools import combinations,product
+rnd=Random(9440)
+def dim(X):
+    return len(X).bit_length()-1
+def sub(g):
+    X={0}
+    for a in g:
+        X.update([a^x for x in X])
+    return X
+def lattice(s):
+    S={frozenset({0})}
+    for x in range(1,1<<s):
+        S.update([U|frozenset(a^x for a in U) for U in S])
+    return list(S)
+def check(U,s):
+    m=len(U); d=m//2
+    T=set.intersection(*(set(X) for X in U))
+    b=sum(dim(X) for X in U)
+    f,g=0,0
+    for i,X in enumerate(U):
+        W=sub(U[i-1]|U[(i+1)%m])
+        f+=dim(X&W)
+        Y=set(X)
+        for j in range(1,d+1):
+            Y.intersection_update(U[(i+2*j)%m])
+        g+=dim(Y)
+    assert m*(b-d*s)<=d*f+g and 2*g<=f+m*dim(T)
+    assert 2*b<=2*d*s+f+dim(T)
+def rank(V):
+    piv={}
+    for z in V:
+        while z:
+            j=z.bit_length()
+            if j not in piv:
+                piv[j]=z
+                break
+            z ^= piv[j]
+    return len(piv)
+def packed(m,s,columns):
+    mask=(1<<s)-1
+    err=[]
+    for x in columns:
+        blocks=[(x>>(s*i))&mask for i in range(m)]
+        for j in range(m):
+            i=(j+1)%m
+            err.append((blocks[i]<<(s*j))^(blocks[j]<<(s*i)))
+    return rank(columns+err)-rank(err)
+for m in (5,7,9):
+    if m<=7:
+        small=lattice(2)
+        for U in product(small,repeat=m): check(U,2)
+        print("all spaces",m,len(small)**m)
+    for s in (2,3,4,6):
+        best=0
+        for _ in range(500):
+            U=[sub(rnd.getrandbits(s) for _ in range(rnd.randrange(s+2))) for i in range(m)]
+            check(U,s)
+            columns=[rnd.getrandbits(m*s) for _ in range(rnd.randrange(1,m*s+1))]
+            best=max(best,packed(m,s,columns))
+        assert best<=s*(m//2)
+        witness=[1<<(i*s+j) for i in range(0,m-1,2) for j in range(s)]
+        assert packed(m,s,witness)==s*(m//2)
+        print("mixed",m,s,best,"packing",len(witness))
+```
+
+```text
+all spaces 5 3125
+mixed 5 2 2 packing 4
+mixed 5 3 3 packing 6
+mixed 5 4 3 packing 8
+mixed 5 6 5 packing 12
+all spaces 7 78125
+mixed 7 2 2 packing 6
+mixed 7 3 3 packing 9
+mixed 7 4 4 packing 12
+mixed 7 6 5 packing 18
+mixed 9 2 3 packing 8
+mixed 9 3 3 packing 12
+mixed 9 4 4 packing 16
+mixed 9 6 5 packing 24
+```
+
+</details>
+
+### 10.7　この分解で説明できない変更
+
+[開予想] **既知結果との差。** §10.4 の実装側は n1035 §173 の積、測定側は
+分数 Haemers 数の制約を強くしたものである。強完全グラフ定理を用いた。
+本稿で追加したのは、全有限加群での測定を (10.3) に戻せること、
+両側を最適化してなお残る差の (10.6)、(10.7)、32 元の反例と倍率の無界性である。
+単純な奇数閉路では [n1035 §11](../../docs/note/n1035_effective_radii_and_asymptotic_matrix_ranks.md)
+のように辺に沿う積を両方向で零と課さなくても同じ倍率になる。
+ブロックを転置せずに一致させる分数最小階数の文献や、
+行列空間の圧縮に関する全ての既存評価は調査し切れていない。
+
+[反証済み no-go] **実装を替えるとどうなるか。** 32 元の例で、任意の条件分岐と逆引きを許し、
+入力語と出力語だけを数えるなら $zx$ は $x$ の定数項一ビットで決まる。
+一欄に五件入れて取り出せる。必要な容量は入力の全 $2^n$ 通りを区別することから
+$\lceil n/5\rceil$ 欄であり、多項式恒等式での $n$ 欄とは異なる。
+引数を増やしたり実装を変えたりできる通常の開発の下界に §10.3 を使うことはできない。
+この比較は欄数だけを測ったものなので、使用メモリ、実行手順や変更箇所の価格を含む
+採否の例にも数えない。
+
+[開予想] **元の問いへ戻る。** §10.2 は完全性を備えた積のモデルでの判定にはなった。
+しかし B の承認で相手の値を知らずに選ぶ表を、ここで作った環に替えてはいない。
+従って X1 の率や一般の交差変更の証明書の長さにはならない。
+A の任意の接続先での交換が比べるのは変更案からの選択操作全体であり、
+加群への作用を個別に数えるだけでは足りない。
+C の両側分解も、指定された全ての値の間に入る欄の最小化であり、
+元の仕様上の修復費用を下げる表現変換の選択はまだ残る。
 
 <a id="old-evidence"></a>
 ## 第 1〜6 サイクルの結果と検算
