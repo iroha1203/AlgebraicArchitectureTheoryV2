@@ -2,9 +2,11 @@
 
 [GOAL](../goals/G-146-aat-degenerate-separation-and-finite-word-bounds.md) ・ [追跡 Issue #8595](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/issues/8595) ・ [n1040 第3問](../../docs/note/n1040_ten_problems_of_aat_and_shigure.md)
 
-[開予想] 第 4 サイクルまでの候補は、§9 の (10) である。実現の係数に初めから含まれる精度と、実行で生じる遅れを分けた。一般環での上側が未決であり、採用判断への影響と反復段数に関する対立説の比較を要する。
+[反証済み no-go] 第 5 サイクルで、単項式数による一様手数の予測が破れた。剰余状態が一つで二変数・二次でも、幅 1 の最良値 5 を二方向が越える。
 
-[紙上証明済み・査読通過] 主な結果は、§§2–4 の単元ガードと退路の分類、§§5–6 の二次操作の語長、§§7–8 の試験次数との双方向の評価、§§10–11 の多方向試験の最小費用。§12 で二つの採否を計算した。ラベルは次のラベルまでの命題とその根拠を指す。Lean 形式化は対象に含めていない。
+[紙上証明済み・査読通過] §§14–15 でこのときの全環での最良値 6 を示した。先行する結果は §§2–4 の単元ガードと退路の分類、§§5–6 の二次操作の語長、§§7–8 の試験次数との双方向の評価、§§10–11 の多方向試験の最小費用である。ラベルは次のラベルまでの命題とその根拠を指す。Lean 形式化は行っていない。
+
+[開予想] §9 の (10) は一般環での上側が未決。大予想としての認定には至っていない。
 
 ## 1　どの変更を共通にするか
 
@@ -1231,6 +1233,215 @@ Cohen の構造定理、Artin–Rees、Noether 正規化、完全交叉の双対
 | 3②　安全と常時退路 | §§4,12.2 で判定を区別。ここでも (10) による追加の採用保証が残る |
 
 **差し戻しの引継ぎ。** 残すのは定理 1 から命題 14 までの各部分結果と式 (15) であり、(10) は未決。退けるのは、補助座標による転移と個別の採用例だけで一般の工学判断まで動いたとする説明。次の一問は、**指定された実現をそのまま使って、どの精度で何手の試験により安全と復旧を保証するか**である。
+
+
+## 14　指定した次数の検査には何手必要か
+
+[開予想] **第 5 サイクルの問い。** 一つの実現に対し、具体値で同じ状態に何度戻っても、内部の微小な差は変化し得る。試験の次数を指定したとき、何回の再訪を検査すれば十分か。ここから、短い手順で何が決まるかを、実現の座標に読出し装置を付けずに調べる。
+
+[紙上証明済み・査読通過] **入力。** 局所環 $A$、極大イデアル $\mathfrak m$、剰余体 $k$ を取り、$\mathfrak m^{r+1}=0$ とする。$N,r\ge1$。実現の係数と初期条件は指定する。目的は、各時点でその時点の Law が成立するかを、操作を何回繰り返しても保証することである。
+
+* 運用状態には、制御位置と各場所の剰余状態を記録する。到達するものは $M$ 個以下とする。どの操作名を選べるか、行先、復旧目標、操作費用はこの記録で決まる。有限個の異なる引数は同じ処理への別の入力として区別できる。並行した候補では各候補の記録の組を使う。
+* 状態ごとに各座標の剰余値の持ち上げを一つ選び、そこからの差 $x\in\mathfrak m^N$ を読む。各辺の更新は任意の多項式で、移動先の中心を引いた後の定数項は $\mathfrak m$ に入る。Law の残差も任意の多項式。特に次数 $r$ を超す状態単項式は全て零である。
+* 判定は全ての有効語と全ての指定した残差について行う。差が出る場所は一つで足りる。複数の環を使うとき、各場所の更新は他所の値を直接は参照せず、操作名と運用状態を共有する。$N,r$ には場所ごとの上限を使える。同じ環で複数部品の値を直接掛けるときは、座標を合わせて数える。
+
+§1 の単元ガードはこの条件に入る。有限体上での零判定や、記録に基づく処理の拒否、複数の条件分岐も許す。実際の値に依存する分岐を有限の記録に落とせない場合まで有限性を主張しない。
+有効な各辺と費用を列挙できれば、復旧、退路喪失、デッドロック、入力の拒否は記録上の到達で判定できる。値の検査には環の演算と零判定も要る。非負費用での復旧には目標からの最短路を使う。これらの計算をしても、同一の記録に戻ったときの Law の成否はまだ決まらない。
+
+[反証済み no-go] 可否を正確に記録するという前提は外せない。$\mathbb Q[\epsilon]/(\epsilon^2)$ で初期 $(x,y)=(0,0)$、$x\leftarrow x\pm\epsilon$ の二文字と、$x=n\epsilon$ のときだけ $y\leftarrow\epsilon$ とする文字を使う。剰余状態は一つだが、$y\ne0$ まで $n+1$ 手である。異なる $a\epsilon,b\epsilon$ は同じ平行移動列で片方だけを $n\epsilon$ にできる。三番目の文字の可否を保つ有限の記録は存在しない。
+
+[紙上証明済み・査読通過] 一つの運用状態、全ての文字が有効、初期 $x=0$ のときの最短違反の有限値の最大を $T(N,r)$ とする。更新と観測の全係数、環、操作名の個数は自由。環などを限定した場合も同じ記法で限定を明記する。
+初期点の平行移動で一般の初期値も扱える。$n_j=\binom{N+j-1}j,\ d_r=\binom{N+r}r$ とする。
+
+### 14.1　再訪を数える
+
+[紙上証明済み・査読通過] **定理 15。** 操作名ごとに正整数の費用を与えたとき、費用最小の違反語のうち最も長いものの長さを考える。環と実現のほか費用も自由にして上限を $T^+(N,r)$ とする。
+$M$ 状態での最短違反の有限値の最大を $T_M(N,r)$ とすれば
+
+$$
+ M\big(T(N,r)+1\big)-1\ \le\ T_M(N,r)\ \le\
+ M\big(T^+(N,r)+1\big)-1 .                                          \tag{16}
+$$
+
+**証明。** 一つの状態で正次数の単項式 $x^\alpha$（$1\le|\alpha|\le r$）の値を並べると、各更新はこの列のアフィン写像で書ける。残差は一次以下。$n=d_r-1$ 変数、線形部分 $A_j$、平行移動 $b_j$、読み出しの行 $u$ とする。正の長さの費用最小の違反では初期値は零に選べ、残差の定数項も零である。
+最初の文字 $j$ が寄与する $u A_{i_t}\cdots A_{i_1} b_j$ が非零でなければならない。残る和は最初の文字を除いた語での出力だからである。
+
+[n1037 §4.2 の (4)](../../docs/note/n1037_polynomial_word_length_bounds_and_nilpotent_thresholds.md) の普遍行列による短縮を使う。アフィン一次の全操作数共通の上限を $B$ とすると、$B$ 個の行列の積は、文字の出現を少なくとも一つ省いた積の線形結合になる。各位置に独立な行列を置いて各行列に関する次数 1 の成分を取るためである。順序が変わっても、元の各出現を高々一度しか使わないので費用は真に下がる。
+上の積が短縮できれば、短縮後の非零の寄与を持つ語と、その最初の一文字を省いた語の少なくとも片方がより安い違反になる。以上で $T\le T^+\le B<\infty$。
+
+最短違反語の始点から終点までに、同じ運用状態に $t+1$ 回滞在したとする。隣り合う滞在間の $t$ 個の経路をそれぞれ一つの操作とみなす。最後の滞在から実際の違反までを残差に合成する。この $t$ 個の経路は、同じ運用状態からなら任意の順で何度でも実行できる。
+操作の個数が減っても長い経路の反復で手数が増える可能性がある。そこで各経路に元の手数を費用として課す。この $t$ 文字の実行より安い違反があれば元の語が短縮できる。よって $t\le T^+$。全状態で足せば右の不等式になる。
+
+左の不等式には $M$ 個の制御位置を循環させる。最初の $M-1$ 手は値を保ち、最後の位置でだけ残差を読み、そこから最初の位置へ移るたびに元の一操作を選ぶ。ちょうど $MT+M-1$ 手が必要となる。位置を自前の状態変数から作る場合、上界は使えるがこの達成は要求しない。□
+
+[n1037 §§2.7, 3.2](../../docs/note/n1037_polynomial_word_length_bounds_and_nilpotent_thresholds.md) の (2e)、(2f)、(G1) は行加群、局所でのイデアルの比較、有限制御を用いる。位置を巡回する下界も同資料にある。ここで追加したのは、指定した点での任意の多項式作用を扱い、手数の異なる経路を費用付きの問題で挟むこと、及び (G1) の数を越える最初の例で必要十分な手数を決めることである。
+
+### 14.2　一方向のときの最良値
+
+[紙上証明済み・査読通過] **命題 16。** 幅 1 以下の試験では、$T$ と $T^+$ はともに $d_r-1$ である。ここでは環も動かす。上界は、各非零元がいずれかの局所主イデアル環への写像で非零になる環でも成立する。
+
+**上界。** 主イデアルが全順序をなす環の $s$ 次正方行列と行 $u$、列 $v$ を使い、$u A_w v\ne0$ となる語を取る。そこから順序を保って文字を削り、もう削れないときの長さは $s-1$ 以下である。
+
+実際、$v$ の成分から他の全てを割るものを選べる。これをくくって $u$ に移し、基底変換で残りの列を $e_1$ にする。
+空語で成功しないなら行の第 1 成分は零。最初の文字を実行した直後から各手の後で第 1 成分を零にしても、もとの語での非零と、そこからさらに文字を削った全語での零は変わらない。
+射影を $I-e_1e_1^\top$ で展開すれば、変更項の左端に $u A_{w'} e_1$ が現れ、$w'$ は真に短い部分列だからである。
+従って最初の一手を除いた残りについて、$s-1$ 次元に帰納できる。$s=1$ では空語で既に成功する。
+定数単項式も含めた $s=d_r$ の列に適用すればよい。試験環の像で非零ならもとの環でも非零である。
+
+**達成。** $A=\mathbb Q[t]/(t^{r+1})$、相異なる素数 $p_i$ とし、初期 $x_i=t$、一操作 $x'_i=p_i x_i$ を取る。$|\alpha|\le r$ に対し $z_\alpha=\prod p_i^{\alpha_i}$ は全て相異なる。
+残差を
+
+$$
+ \sum_{|\alpha|\le r}
+ \frac{t^{r-|\alpha|}x^\alpha}{\prod_{\beta\ne\alpha}(z_\alpha-z_\beta)}
+$$
+
+とする。$j$ 手後の $t^r$ の係数は、$Z^j$ を $d_r$ 点で補間した最高次係数である。従って $d_r-1$ 手目で初めて $1$ になる。任意の標数でも、十分大きな体で有限個の単項式の値が全て相異なる点を選べばよい。□
+
+同じ最良値は任意の幅で、次の各場合にも成立する。
+
+1. 一文字。$d_r$ 次の行列の特性方程式を使える。
+2. $N=1$。[n1037 §2.1 の (U1)](../../docs/note/n1037_polynomial_word_length_bounds_and_nilpotent_thresholds.md#n37-subword) により、次数 $r$ の残差には $r$ 個以下の文字を残す部分列で足りる。
+3. $r=1$。差は剰余体上のベクトル空間に入る。非零値で消えない線形形式を選んで各座標へ適用すれば体上の $N$ 座標のアフィン系になる。従って上の証明を使える。
+
+
+## 15　初めて単項式数を越える実現
+
+[反証済み no-go] [第 5 サイクルの判別表](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/issues/8595#issuecomment-8184619478) の三説を、元の状態のまま比較した。第 3 説は、$j$ 次単項式の係数が $\mathfrak m$ の $0,\ldots,r-j$ 層でそれぞれ一度ずつ効くとした予測である。
+
+| 最も遅い初違反の予測 | $(N,r,M)=(2,2,2)$ | $(1,2,3)$ |
+|---|---|---|
+| $M-1+d_r-1$ | 6 | 4 |
+| $Md_r-1$ | 11 | 8 |
+| $M(1+\sum_{j=1}^r(r+1-j)n_j)-1$ | 15 | 11 |
+| **必要十分な手数** | **13** | **8** |
+
+最良値の予測として三説はいずれも一般には誤る。第 3 説が上界としても破れるかは別の問いである。二番目の入力の答えは命題 16 と (16) による。最初の入力で、幅 1 の場合と比べて二手の差が生じる。
+
+### 15.1　二変数・二次での反例
+
+[紙上証明済み・査読通過] **定理 17。** 全ての局所環にわたり
+$T(2,2)=T^+(2,2)=6$、従って $T_M(2,2)=7M-1$ である。
+
+独立の反証から得たものを示す。$u^2=v^2=0,\ 2uv\ne0$ とする。
+例えば $k[u,v]/(u^2,v^2)$ で $2$ が単元の場合、または $(\mathbb Z/p^2)[v]/(v^2)$、$p$ が奇素数で $u=p$ の場合が該当する。
+初期 $(0,0)$、実行順で二文字を使う。
+
+$$
+ B(x,y)=(0,x),\qquad C(x,y)=(u+y,v-x-y),\qquad
+ h=x(x+2y+2u-2v).                                                    \tag{17}
+$$
+
+$C^3$ は恒等であり、$h$ は $B$ の直後にも、原点から $C$ だけを使った後にも零。
+$g(x)=x(2u-x)$ とすると、$h\circ C\circ B=g$、$h\circ C^2\circ B=-g$。
+五手以内で違反するには、最後の $B$ の前に高々三手で $g(x)\ne0$ とする必要がある。この範囲の $x$ は $0,u,u+v,2u$ だけで、全て $g(x)=0$。
+四手の `CBCC` では $x=v$ となり、続く `BC` で $2uv$ が出る。ほかに `CCBCBC` で $-2uv$ が出る。
+
+[紙上証明済み・査読通過] 構築側では別に $\mathbb F_3[u,v]/(u^2,v^2)$ で
+$A=(-x+y+u,-x+u-v),\ B=(0,x),\ h=x(x+y+u+v)$ を得た。
+ここでは平行移動二本の成分と一次係数の計六個を独立な方向とし、各語の二次形式の係数行を取った。五手までの行を消し六手の行を残す線形形式を、方向間の対称な積の表として読んだ。階数 2 の表が上の $u,v$ による表示を与えた。検算 5 ではこの二変数表示から直接再計算する。
+命題 16 により、変数数、試験次数、文字数、幅のどれか一つを 1 に減らすと、単項式数からのこの超過は起きない。
+
+### 15.2　全ての更新と環での上界
+
+[紙上証明済み・査読通過] $\mathfrak m^3=0$ として $N$ 変数の一般の更新を考える。語の一部を順序を保って削れば必ず零になる違反を一つ取る。費用最小の語は必ずこの条件を満たす。
+残差に単元の一次係数があれば、違反前では一座標を他座標の多項式で書ける。実際、原点での残差は零としてよく、可逆な線形変換で $h=x_N+Q(x)$、$Q$ は斉次二次、とできる。零点で $x_N\in\mathfrak m^2$ だから、$x_N=-Q(x_1,\ldots,x_{N-1},0)$ である。
+これを各更新に代入し、最後の一手を観測に含めれば、一つ少ない変数で、違反までの手数が一つ少ない例になる。途中の真部分列でも代入は正しい。$N=2$ では一変数の (U1) により全体で三手以下である。
+
+そこで一次係数は全て $\mathfrak m$ に入るとする。
+残差の非定数部分は、一次係数を $V=\mathfrak m/\mathfrak m^2$ で、二次係数を $k$ で読めば足りる。積には $V\times V\to\mathfrak m^2$ を使う。更新に必要なのは $V^N$ の上での
+$X\mapsto A_iX+b_i$（$A_i$ は $k$ 上の行列、$b_i\in V^N$）だけである。二次以上の更新を無視できるのはこの段階に限る。
+
+末尾の操作を後ろから一つずつ観測に合成する。$i$ 操作を合成した式を $P_i$、その斉次二次部分を $H_i$ とする。$H_i$ は $n_2$ 次元に属するので、$i\le n_2$ で $H_i$ がそれまでのものの線形結合になる（$H_0=0$ なら $i=0$）。もとの語がこれより短ければ既に上界内である。
+$P_i$ から同じ結合を引く。各 $P_j$（$j<i$）に、もとの語から末尾 $i$ 文字を除いた共通の接頭語の到達点を入れた値は、途中を削った語の出力だから零。定数項も零である。ただし $i$ が語長に等しい場合はその長さで止める。
+これで、前に残った操作列で非零を返す一次式 $\ell$ が得られ、その真部分列では零になる。
+
+最初の平行移動 $b$ の寄与だけを見ればよい。実際、最初の文字を省いたときの出力は零である。
+残りの線形部分の積を $P$ として $\ell(Pb)\ne0$、その真部分列では零となる。二変数で行列三個の積は、[n1037 §4.2](../../docs/note/n1037_polynomial_word_length_bounds_and_nilpotent_thresholds.md) の二次正方行列の恒等式により順序を保った真部分列の線形結合である。
+従って $i$ 個の末尾に加えて必要なのは最初の一手と高々二手。合計 $3+1+2=6$。□
+
+一般の $N$ で同じ一手をより正確に書ける。$k$ 上の同じ行列族について、全ての積の線形包を張るまでに必要な最大語長を $\lambda$ とする（単位行列の長さは零）。費用が全て等しく長さ最小の語を取るとき、一次係数が全て $\mathfrak m$ に入る場合の上界は $n_2+\lambda+1$ である。最後の行列の短縮は、より短い任意の語を使える。
+一方向なら $\ell(Pb)$ は体上の行と列の積で読める。二方向あると $P$ の異なる成分の和を読み、その相殺を検査できる。これが超過の原因である。
+
+
+### 15.3　剰余標数 2 では何が失われるか
+
+[紙上証明済み・査読通過] **命題 18。** 剰余標数 2 に限ると、費用が一様で運用状態が一つなら $T(2,2)=5$ である。体は動かす。混合標数も含む。
+
+**証明。** 達成は命題 16。六手で初めて違反する例があるとして §15.2 の $H,\ell,V$ を用いる。$H$ の全ての引戻しが張る空間は三次元、行列の積を張る長さは 2 でなければならない。
+特に $I,A_j$ の張る空間は三次元で、二手までで行列全体を張る。一手までの次元が 2 以下なら一つの行列と恒等行列の線形結合しかなく、特性方程式で閉じるからである。
+また $H$ は $xy$ の項を持つ。標数 2 では $x^2,y^2$ の線形包が全ての線形代入で保たれるためである。
+
+二手までの引戻し $H_w$ は二次形式全体を張る。一手までの張る空間 $U$ は二次元である。実際、一手で三次元全てを張れば、基底として長さ 1 以下の三行を選べる。その各行にもう一手を合成して基底へ戻すと、差は一次式である。五手までの全語で零なので、この差は任意の三手までの入力で零、従って前節により全入力で零。基底の三行も原点で零だから全語で零になってしまう。
+
+六手の出力で消えない $k$ 線形形式 $\chi:\mathfrak m^2\to k$ を取り、第一手の平行移動を $b=(b_1,b_2)$ とする。
+各引戻しの一次係数の列 $L\in V^2$ を二次正方行列
+$Z(L)_{ij}=\chi(L_i b_j)$ で読む。$L^\top P b$ の値に $\chi$ を掛けると $\sum Z(L)_{ij}P_{ij}$ である。
+
+長さ二以下の引戻しについて $H_w\mapsto Z(L_w)$ は一つの線形写像 $\Phi$ に定まる。
+実際、二次部分の関係を取れば一次部分の値は三手までの全ての入力で零。第一手を残したときと省いたときの差から、二手までの全行列積に対する値が零になり、従って係数行列は零である。
+$H'(X+Y)-H'(X)-H'(Y)=X^\top B_{H'}Y$ で極化行列を定め、操作 $j$ の平行移動を $b^{(j)}$ と書く。代入後の一次係数 $L'$ について
+$Z(L')=A_j^\top Z(L)+A_j^\top B_{H'} Z(b^{(j)})$ である。従ってこの変換は $(H',Z(L))$ に関して線形である。
+$U$ 上で、各操作による一次係数の変化はこの $\Phi$ と両立する。すなわち、引戻した後の行列は $\Phi(A_j^* H')$ となる（$H'\in U$）。ここで $A_j^*$ は線形部分による二次形式への代入である。
+
+六手の末尾三手でこの両立性が破れる。末尾二手の二次部分 $H'$ に次の作用を施し、$\Phi(A_j^*H')$ を引いた行列が零なら、§15.2 の一次式は残り三手で非零を出せない。さらにこの差は必ず **階数 2** である。
+実際、最初の一手と、その後の高々一手を使っても差の観測は零だから、差の行列は $I,A_i$ と直交する。階数 1 なら $u^\top P v$ であり、$I,A_i$ が全て $v$ の張る直線を保存することになる。全行列を生成することに反する。
+
+必要なら剰余体を完全閉包に拡大して、これらの線形関係と階数を調べる。$U$ と平方の空間との交わりを $x^2$ に取る。$H$ が交差項を持つので、$y^2$ は $U$ の外に選べる。
+$F=\Phi(x^2),\ G=\Phi(y^2)$ とする。平方の平行移動は一次項を生じない。
+$A_j$ の第一行を $(a_j,b'_j)$ とすれば、$x^2\in U$ より
+
+$$
+ A_j^\top F=a_j^2 F+(b'_j)^2 G .
+$$
+
+$b'_j\ne0$ となる操作がある。なければ不変直線ができる。
+$F$ が可逆なら全ての $A_j^\top$ が $I,GF^{-1}$ の線形包に入り矛盾。
+従って $F$ の行空間は一次元以下で、上式から $G$ の各行もそこに入る。
+すると $y^2$ での両立性の差は $A_j^\top G$ と $F,G$ の線形結合の差なので階数は高々 1。$U$ での差は零ゆえ、全二次形式で階数は高々 1 になり矛盾する。□
+
+
+### 15.4　検査と判断
+
+[紙上証明済み・査読通過] 例として $A=(\mathbb Z/9)[v]/(v^2),\ u=3$ を固定し、受信と確定を交互に行う二段の処理を考える。受信は未確定値を保つ。確定で (17) の一方を選び、次の受信位置へ戻る。残差は確定の直前に読み、初期の受信位置での値は零。復旧目標を受信位置とし、各操作の実行費用を 1 とする。有効な処理は常にあり、どこからでも費用 1 以内で戻れる。
+一方向だけでの上限は 11 手、二方向を許した全体は 13 手。実行順 `CBCCBC` の各文字の前に受信を入れ、さらに一度受信すると、初めて非零を読める。
+$u,v$ の平方は零なので、全被約試験は全語で合格する。幅 1 ならどれほど深くしても $uv$ は残らず、幅 2・次数 2・長さ 4 の一つの試験で検出できる。下限は (13) による。
+従って 11 手までの全語の一致と一手復旧を要求するだけならこの処理を見逃し、同じ入力を 13 手まで検査すれば落とせる。これらは定理 17 で既に決まる。手数は一本の実行の深さである。空語を含む有効語は 11 手までで 126 本、13 手までで 254 本ある。環の演算や実行記録、初期化にも別に費用が掛かる。
+
+二つの位置を同じ座標に入れることもできる。受信は $1-x$ が単元なら $x\leftarrow x+1$、確定は $x$ が単元なら (17) に $(x-1,y)$ を入れる。$P(x)=10x^3-15x^4+6x^5$ として残差を $P(x)h(x-1,y)$ にする。$P(x)$ は $x^3$ の倍数、$P(x)-1$ は $(x-1)^3$ の倍数である。初期 $(0,0)$ から剰余 0 と 1 が交互に出るので、二つの実行は一致する。
+受信のガードだけ外すと二度の受信で、残差の剰余が $32\bmod 3$ となる。確定のガードを外すと初手の $C$ と受信で $2u$ が出る。
+
+検算 5 の第一本は二つの平方零元を持つ整数係数環で全 127 語を直接計算する。第二本は掛け算表と到達状態の個数を使い、同じ二つの出力と別の実現を調べる。§14.2 の達成も三変数・三次まで検算する。
+第三本は $k=\mathbb F_2$ の二操作で線形部分二つと二次形式の全 2048 組を取り、平行移動と一次係数の計六成分を形式的に独立にした。各長さまでの値を二次形式とみて線形包が最後に増すまでの手数を記録した。
+これが 4 以下であることと、$\mathbb F_8$ で 5 が必要なことを照合した。後者では二つの倍率を $w,w^3$（$w^3+w+1=0$）に取った。
+独立検算では逆代入による二次形式の線形包を使い、同じ分布を得た。混合標数での全到達グラフも収録した。後者の末尾では $\mathbb F_3[u,v]/(u^2,v^2)$ に新たな変数と関係 $uz=vz=0,\ z^2=uv$ が加わると幅 2 での達成が破れることを調べた。次数 2 で $uv$ を残すと、三つの方向の一次関係にそれぞれ $v,u,z$ を掛ければ全係数が消える。達成は指定した入力環に依存する。
+
+[開予想] この結果は単項式を数えれば十分という説明を退ける。上側で差を生んだのは、**同じ場所にある複数の方向を通じて、行列の異なる成分を同時に読むこと**である。
+一般の $N,r$ について、同じ運用状態に戻るとき、どの積まで新しい応答が出るかは未決。係数の層を全て別の自由な状態とする評価は二変数の時点で最良でない。射影により制御できる範囲と、多方向のまま評価すべき範囲を区別する必要がある。
+
+
+## 第 5 サイクルの判定
+
+[反証済み no-go] 中心候補 $T_M=Md_r-1$ は (17) で反証された。再訪で数えるべきものに、別々の方向を使った行列成分の読取りが含まれていなかった。
+
+| 独立査読 | 中心候補の認定 | 部分結果 |
+|---|---|---|
+| 厳密性・反証 | Major。最後の $B$ からの逆算でも 6 手 | No major findings。二次式の逆代入と 36 次元の線形包、$\mathbb F_8$ の全補間係数で検算 |
+| 新規性・波及 | Major。三説とも一般には敗れ、有限な記録の仮定も残る | No major findings。費用付きの再訪と多方向の相殺。剰余標数 2 の費用付き上界はこの判定に含めない |
+| 工学 | Major。13 手での採否は定理 17 で既に決まる | No major findings。法 9,25,49 の到達グラフを直接計算し、受信を含めて 13 手と確認 |
+
+| 1 反証 | 2 鋭さ | 3 根拠・壁 | 4 新規性 | 5 波及 | 6 工学 | 7 査読 |
+|---|---|---|---|---|---|---|
+| 中心反証 | 最小例 | 部分結果 | 三説を退けた | 部分のみ | 条件付の採用保証が残る | 部分のみ通過 |
+
+| G-146 §5 の固有要件 | 第 5 サイクル終了時の照合 |
+|---|---|
+| 1　一般性 | 混合標数・多方向・非線形は含む。無限の剰余軌道は (16) の射程外 |
+| 2　既存未解決課題 | A と B で次数固定の新しい差。C の有限な記録そのものを未解決課題への波及とはしない |
+| 3①　退化と防御の分離 | 一方向では全語で見えず、二方向で 13 手を要する実装がある。中心候補は破れた |
+| 3②　安全と常時退路 | 復旧を認証したまま安全検査の手数が変わる。有限記録がない場合が残る |
+
+[開予想] **差し戻しの引継ぎ。** 残すのは (16)、一方向での部分列による短縮、多方向での (17) とその最良性。単項式の数だけが手数を決める説明を退ける。次の一問は、どの違反が一方向の全試験から抜けるかを、実現の環と、元の変更に対する語の短縮から判定できるかである。
 
 
 <details>
@@ -3375,6 +3586,451 @@ K=2, Z/729 (10, 486, 254, 'AAAAAAAABC')
 rollback, 99 means infinity 1 (8, 2, 1, 1)
 rollback, 99 means infinity 2 (5, 2, 99, 3)
 rollback, 99 means infinity 3 (5, 2, 99, 99)
+```
+
+</details>
+
+<details>
+<summary>検算 5　再訪手数、二方向の積、剰余標数 2、逆代入、混合標数の運用、実座標のガード</summary>
+
+[紙上証明済み・査読通過] Python 3.11 以上、標準ライブラリのみ。
+
+```python
+"""Exact integer coefficient check in Z[u,v]/(u^2,v^2).
+
+Specialize to K[u,v]/(u^2,v^2) for any field K of characteristic
+other than 2, or to (Z/p^2 Z)[v]/(v^2), u=p, for any odd prime p.
+In either local ring m=(u,v), m^3=0 and 2uv != 0.
+"""
+from itertools import product
+from math import comb
+
+
+def evaluate(word):
+    # x = a*u + b*v and y = c*u + d*v. Apply letters left to right.
+    a = b = c = d = 0
+    for letter in word:
+        if letter == "B":  # (0, x)
+            a, b, c, d = 0, 0, a, b
+        else:  # C = (u+y, v-x-y)
+            a, b, c, d = 1+c, d, -a-c, 1-b-d
+    # h = x*(x + 2*y + 2*u - 2*v) is a multiple of uv.
+    return a*(b + 2*d - 2) + b*(a + 2*c + 2)
+
+
+bound = comb(2+2, 2) - 1
+print("N=2 r=2 bound=", bound, sep="")
+for n in range(bound + 2):
+    hits = {}
+    for letters in product("BC", repeat=n):
+        word = "".join(letters)
+        coefficient = evaluate(word)
+        if coefficient:
+            hits[word] = coefficient
+    print(f"length={n} checked={2**n} nonzero h/(uv)={hits}")
+    assert hits == ({} if n <= bound else {"CBCCBC": 2, "CCBCBC": -2})
+```
+
+```text
+N=2 r=2 bound=5
+length=0 checked=1 nonzero h/(uv)={}
+length=1 checked=2 nonzero h/(uv)={}
+length=2 checked=4 nonzero h/(uv)={}
+length=3 checked=8 nonzero h/(uv)={}
+length=4 checked=16 nonzero h/(uv)={}
+length=5 checked=32 nonzero h/(uv)={}
+length=6 checked=64 nonzero h/(uv)={'CBCCBC': 2, 'CCBCBC': -2}
+```
+
+```python
+"""All computations use the actual named actions, in their execution order."""
+from itertools import product
+from fractions import Fraction as Q
+from math import comb, prod
+
+# An r=2 deviation in width one is a multiple of t, t^3=0.
+# On the two modes run a diagonal map; only the second mode reads the law.
+lam=(1,2,3,4,6,9)
+weights=[Q(1,prod(t-u for u in lam if u!=t)) for t in lam]
+def eval1(x,y):
+    return sum(a*v for a,v in zip(weights,[1,x,y,x*x,x*y,y*y]))
+assert [eval1(2**i,3**i) for i in range(6)]==[0]*5+[1]
+print("principal, N=2, M=2",[(i,int(eval1(2**(i//2),3**(i//2)))) for i in range(1,12,2)])
+print("one variable, M=3",[(i,(i//3)*(i//3-1)) for i in range(2,9,3)])
+
+# Represent vu, u and v by basis positions 3,1,2, modulo u^2=v^2=0.
+def run(p,M,other):
+    z=(0,0,0,0)
+    def add(*xs):return tuple(sum(v)%p for v in zip(*xs))
+    def scale(c,v):return tuple(c*t%p for t in v)
+    def mul(x,y):
+        return tuple(sum(x[j]*y[i^j] for j in range(4) if (j&i)==j)%p for i in range(4))
+    u=(0,1,0,0); v=(0,0,1,0)
+    layer={(0,z,z):1}
+    first=None
+    for s in range(7*M):
+        out={}
+        hits=0
+        for (i,x,y),c in layer.items():
+            if i==M-1:
+                h=mul(x,add(x,y,u,v)) if other else mul(x,add(x,scale(2,y),scale(2,u),scale(-2,v)))
+                if h!=z:hits+=c
+                b,c0=(z,x),(add(scale(-1,x),y,u),add(scale(-1,x),u,scale(-1,v)))
+                if not other:c0=add(u,y),add(v,scale(-1,x),scale(-1,y))
+                edges=[(0,*b),(0,*c0)]
+            else:edges=[(i+1,x,y)]
+            for f in edges:out[f]=out.get(f,0)+c
+        if hits:
+            first=(s,hits)
+            break
+        layer=out
+    return first
+for p in (2,3,5,7,11):
+    for M in (1,2,3):
+        a=run(p,M,False)
+        assert a==((7*M-1,2) if p>2 else None)
+    print("p",p,"two-variable order 2, first and count", [run(p,i,False) for i in (1,2,3)])
+print("other F3 system",run(3,1,True))
+assert run(3,1,True)==(6,2)
+
+# Ordinary 3-variable, order 3, 2 modes. Every frequency is distinct.
+def sharp(N,r):
+    primes=(2,3,5,7)
+    freq=[]
+    for exps in product(range(r+1), repeat=N):
+        if sum(exps)<=r:
+            y=1
+            for p,e in zip(primes,exps):y*=p**e
+            freq.append(y)
+    d=comb(N+r,r)
+    assert len(set(freq))==d
+    w=[Q(1,prod(t-u for u in freq if u!=t)) for t in freq]
+    assert [sum(a*t**j for a,t in zip(w,freq)) for j in range(d)]==[0]*(d-1)+[1]
+    return 2*d-1
+print("N=3,r=3,M=2",sharp(3,3))
+```
+
+```text
+principal, N=2, M=2 [(1, 0), (3, 0), (5, 0), (7, 0), (9, 0), (11, 1)]
+one variable, M=3 [(2, 0), (5, 0), (8, 2)]
+p 2 two-variable order 2, first and count [None, None, None]
+p 3 two-variable order 2, first and count [(6, 2), (13, 2), (20, 2)]
+p 5 two-variable order 2, first and count [(6, 2), (13, 2), (20, 2)]
+p 7 two-variable order 2, first and count [(6, 2), (13, 2), (20, 2)]
+p 11 two-variable order 2, first and count [(6, 2), (13, 2), (20, 2)]
+other F3 system (6, 2)
+N=3,r=3,M=2 39
+```
+
+```python
+"""Order two: operate on formal linear directions, retain every quadratic coefficient."""
+from itertools import product
+from collections import Counter
+
+def mon(i,j):
+    return 1 << (max(i,j)*(max(i,j)+1)//2+min(i,j))
+def mul(a,b):
+    s=0
+    for i,j in product(range(6),repeat=2):
+        if (a>>i)&(b>>j)&1:s ^= mon(i,j)
+    return s
+table=[[mul(i,j) for j in range(64)] for i in range(64)]
+def add(v,E):
+    while v:
+        t=v.bit_length()
+        if t not in E:E[t]=v;return True
+        v ^= E[t]
+    return False
+
+def last(A,B):
+    # coefficient of b_0 is (1,2), of b_1 (4,8), of the readout (16,32)
+    states={(0,0)}
+    seen=set()
+    E=[{} for _ in range(8)]
+    hit=[0]*8
+    d=0
+    while states:
+        nxt=set()
+        for x,y in states:
+            L=table[x][16]^table[y][32]
+            a,b,c=table[x][x],table[x][y],table[y][y]
+            for t in range(8):
+                v=L^(a if t&1 else 0)^(b if t&2 else 0)^(c if t&4 else 0)
+                if add(v,E[t]):hit[t]=d
+            for j,(f,g,h,i) in enumerate([A,B]):
+                nxt.add((f*x^g*y^(1<<(2*j)),h*x^i*y^(2<<(2*j))))
+        seen |= states
+        states=nxt-seen;d+=1
+    return hit
+out=Counter()
+for a,b in product(product([0,1],repeat=4),repeat=2):
+    out.update(last(a,b))
+print("F2, two generators, formal order two", sorted(out.items()))
+assert sum(out.values())==2048 and max(out)<=5
+
+# Width-one example over F8=F2[w]/(w^3+w+1): six distinct frequencies.
+def mm(a,b):
+    v=0
+    for _ in range(3):
+        if b&1:v^=a
+        b>>=1
+        a=(a<<1)^(11 if a&4 else 0)
+    return v
+# Pick exponents 1,3; 0,1,2,3,4,6 are distinct modulo 7.
+def power(a,n):
+    x=1
+    for _ in range(n):x=mm(x,a)
+    return x
+freq=[power(2,i) for i in [0,1,3,2,4,6]]
+coeff=[]
+for z in freq:
+    a=1
+    for w in freq:
+        if w!=z:a=mm(a,z^w)
+    coeff.append(power(a,6))
+out=[]
+for j in range(6):
+    v=0
+    for a,z in zip(coeff,freq):v^=mm(a,power(z,j))
+    out.append(v)
+print("F8",freq,coeff,out)
+assert out==[0]*5+[1]
+```
+
+```text
+F2, two generators, formal order two [(1, 20), (2, 840), (3, 876), (4, 312)]
+F8 [1, 2, 3, 4, 6, 5] [6, 1, 7, 7, 6, 1] [0, 0, 0, 0, 0, 1]
+```
+
+```python
+from itertools import combinations_with_replacement as cw, product
+from collections import Counter
+from functools import cache
+from heapq import heappush, heappop
+
+# Reverse substitution on degree-two expressions in x,y; A translations, B translations, L.
+pairs=[tuple(sorted(pair)) for pair in cw(range(8),2)]
+def mono(i,j): return 1<<pairs.index(tuple(sorted((i,j))))
+def pull_sub(A,s):
+    (a,b,c,d)=A
+    vals=[([0]*a+[1]*b+[2+s]),([0]*c+[1]*d+[3+s])]+[[k] for k in range(2,8)]
+    ret=[]
+    for i,j in pairs:
+        r=0
+        for u,v in product(vals[i],vals[j]):r ^= mono(u,v)
+        ret.append(r)
+    return ret
+def apply(P,h):
+    q=0
+    while h:
+        bit=h&-h
+        q^=P[bit.bit_length()-1]
+        h^=bit
+    return q
+def enlarge(E,v):
+    while v:
+        t=v&-v
+        if t not in E:E[t]=v;return True
+        v^=E[t]
+    return False
+def comp(P,h,prices):
+    # Cheaper pullbacks suffice as a basis, ties prefer longest witnesses.
+    Q=[(0,0,h)]; subspace={}; outputs={}; last=0
+    while Q:
+        c,t,h=heappop(Q)
+        if not enlarge(subspace,h):continue
+        if enlarge(outputs,h>>15): last=max(last,-t)
+        for p,cost in zip(P,prices):heappush(Q,(c+cost,t-1,apply(p,h)))
+    return last
+def check2():
+    mats=list(product((0,1),repeat=4))
+    prices=[(1,1),(1,2),(2,3),(3,4),(1,3),(1,4),(1,5),(1,6),(2,5),(3,5),(4,5)]
+    hist={P:Counter() for P in prices}
+    for A,B in product(mats,repeat=2):
+        P=[pull_sub(A,0),pull_sub(B,2)]
+        for t in range(8):
+            h=mono(0,6)^mono(1,7)^((t%2)*mono(0,0))^(((t>>1)%2)*mono(0,1))^((t>>2)*mono(1,1))
+            for C in prices: hist[C][comp(P,h,C)]+=1
+    for C,H in hist.items():print(C,sorted(H.items()))
+
+def mixed(p):
+    # u=p in (Z/p^2)[v]/(v^2). Store the actual constant and first derivative wrt v.
+    m=p**2
+    def chk(w):
+        x=y=dx=dy=0
+        for a in w:
+            if a=='B': x,y,dx,dy=0,x,0,dx
+            else: x,y,dx,dy=(p+y)%m,(-x-y)%m,dy,(1-dx-dy)%m
+        h=(x*(x+2*y+2*p))%m
+        dh=(dx*(x+2*y+2*p)+x*(dx+2*dy-2))%m
+        assert h==0
+        return dh
+    hits={''.join(w):chk(w) for n in range(7) for w in product('BC',repeat=n) if chk(w)}
+    print('mixed',p,hits)
+    assert hits==({} if p==2 else {'CBCCBC':2*p,'CCBCBC':m-2*p})
+
+def f8():
+    # GF(8), exponents of primitive w from w^3=w+1.
+    exp=[1,2,4,3,6,7,5]
+    def lincomb(row,c):
+        out=0
+        for x,y in zip(row,c):
+            if x and y:out ^= exp[(exp.index(x)+exp.index(y))%7]
+        return out
+    mat=[[exp[(e*i)%7] for e in [0,1,3,2,4,6]] for i in range(6)]
+    sols=[z for z in product(range(8),repeat=6) if all(lincomb(row,z)==(i==5) for i,row in enumerate(mat))]
+    print("F8 exhaustive interpolation",sols)
+    assert sols==[(6,1,7,7,6,1)]
+if __name__=='__main__':
+    for p in (2,3,5,7,11):mixed(p)
+    f8()
+    check2()
+```
+
+```text
+mixed 2 {}
+mixed 3 {'CBCCBC': 6, 'CCBCBC': 3}
+mixed 5 {'CBCCBC': 10, 'CCBCBC': 15}
+mixed 7 {'CBCCBC': 14, 'CCBCBC': 35}
+mixed 11 {'CBCCBC': 22, 'CCBCBC': 99}
+F8 exhaustive interpolation [(6, 1, 7, 7, 6, 1)]
+(1, 1) [(1, 20), (2, 840), (3, 876), (4, 312)]
+(1, 2) [(1, 20), (2, 840), (3, 876), (4, 312)]
+(2, 3) [(1, 20), (2, 840), (3, 876), (4, 312)]
+(3, 4) [(1, 20), (2, 840), (3, 876), (4, 312)]
+(1, 3) [(1, 20), (2, 840), (3, 876), (4, 312)]
+(1, 4) [(1, 20), (2, 840), (3, 876), (4, 312)]
+(1, 5) [(1, 20), (2, 840), (3, 876), (4, 312)]
+(1, 6) [(1, 20), (2, 840), (3, 876), (4, 312)]
+(2, 5) [(1, 20), (2, 840), (3, 876), (4, 312)]
+(3, 5) [(1, 20), (2, 840), (3, 876), (4, 312)]
+(4, 5) [(1, 20), (2, 840), (3, 876), (4, 312)]
+```
+
+```python
+from itertools import product
+from collections import Counter,deque
+# Whole mixed-characteristic state graph, explicit valid traces and translations.
+for p in (2,3,5,7):
+    m=p*p
+    z=(0,0)
+    u=(p,0)
+    v=(0,1)
+    def plus(*els):return tuple(sum(t)%m for t in zip(*els))
+    def neg(el):return tuple(-a%m for a in el)
+    def mult(x,y):
+        (a,b),(c,d)=x,y
+        return a*c%m,(a*d+b*c)%m
+    def law(x,y):
+        return mult(x,plus(x,y,y,u,u,neg(v),neg(v)))
+    def succ(s):
+        i,x,y=s
+        if i==0: return {'R':(1,x,y)}
+        return {'B':(0,z,x),'C':(0,plus(u,y),plus(v,neg(x),neg(y)))}
+    start=0,z,z
+    q=deque([start]);seen={start};bad=set()
+    while q:
+        s=q.popleft()
+        if s[0] and law(*s[1:])!=z:bad.add(s)
+        assert succ(s) and (not s[0] or all(not e[0] for e in succ(s).values()))
+        for t in succ(s).values():
+            if t not in seen: seen.add(t);q.append(t)
+    print('Z/%d[v]/(v²) reachable'%m,len(seen),'bad',len(bad))
+    layer={'':start}
+    cnt=0
+    for n in range(14):
+        cnt+=len(layer)
+        failures={w:law(*s[1:]) for w,s in layer.items() if s in bad}
+        if n in (11,13):print(n,'words',cnt,'failures',failures)
+        if n<13 or p==2: assert not failures
+        else:assert failures=={'RCRBRCRCRBRCR':(0,2*p),'RCRCRBRCRBRCR':(0,(-2*p)%m)}
+        layer={w+a:r for w,s in layer.items() for a,r in succ(s).items()}
+# F3 test targets with width 2 and length 4 have bilinear multiplication into a line.
+def eq(B,a,b):
+    s,t,u=B
+    x,y=a
+    z,w=b
+    return (s*x*z+t*(x*w+y*z)+u*y*w)%3
+V=list(product(range(3),repeat=2))
+cases=0
+for B in product(range(3),repeat=3):
+    for u,v in product(V,repeat=2):
+        if not(eq(B,u,u)==eq(B,v,v)==0 and eq(B,u,v)!=0): continue
+        cases+=1
+        assert not any(eq(B,u,z)==eq(B,v,z)==0 and eq(B,z,z)==eq(B,u,v) for z in V)
+print('F3 multiplication tables, candidate u,v with nonzero product',cases,'none extend by z')
+# Tiny exact-guard example with arbitrary positive n.
+for n in (1,2,3,5,8,13,21,34,55):
+    S={(0,0)}
+    step=0
+    while not any(y for x,y in S):
+        S={(x+d,y) for x,y in S for d in (-1,1)}|{(x,1) for x,y in S if x==n}
+        step+=1
+    assert step==n+1
+    print('n',n,'first',step)
+```
+
+```text
+Z/4[v]/(v²) reachable 18 bad 0
+11 words 126 failures {}
+13 words 254 failures {}
+Z/9[v]/(v²) reachable 30 bad 4
+11 words 126 failures {}
+13 words 254 failures {'RCRBRCRCRBRCR': (0, 6), 'RCRCRBRCRBRCR': (0, 3)}
+Z/25[v]/(v²) reachable 54 bad 8
+11 words 126 failures {}
+13 words 254 failures {'RCRBRCRCRBRCR': (0, 10), 'RCRCRBRCRBRCR': (0, 15)}
+Z/49[v]/(v²) reachable 78 bad 12
+11 words 126 failures {}
+13 words 254 failures {'RCRBRCRCRBRCR': (0, 14), 'RCRCRBRCRBRCR': (0, 35)}
+F3 multiplication tables, candidate u,v with nonzero product 96 none extend by z
+n 1 first 2
+n 2 first 3
+n 3 first 4
+n 5 first 6
+n 8 first 9
+n 13 first 14
+n 21 first 22
+n 34 first 35
+n 55 first 56
+```
+
+```python
+from itertools import product
+# Z/9[v]/(v^2)
+zero=(0,0);unit=(1,0);u=(3,0);v=(0,1)
+def plus(*a):return tuple(sum(c)%9 for c in zip(*a))
+def sc(q,x):return tuple(q*a%9 for a in x)
+def mul(x,y):
+    a,b=x; c,d=y
+    return (a*c%9,(a*d+b*c)%9)
+def val(x,y):
+    X=plus(x,sc(-1,unit))
+    a=mul(x,x); b=mul(a,x); c=mul(b,x)
+    P=plus(sc(10,b),sc(-15,c),sc(6,mul(x,c)))
+    return mul(P,mul(X,plus(X,sc(2,y),sc(2,u),sc(-2,v))))
+for ignore in ["","R","CB"]:
+    layer={"":(zero,zero)}
+    for i in range(14):
+        ans={w:val(x,y) for w,(x,y) in layer.items() if val(x,y)!=zero}
+        if ans:
+            print(ignore or "both guards",i,ans)
+            break
+        nxt={}
+        for w,(x,y) in layer.items():
+            if (1-x[0])%3 or "R" in ignore:nxt[w+"R"]=plus(x,unit),y
+            if x[0]%3 or "B" in ignore:
+                X=plus(x,sc(-1,unit))
+                nxt[w+"B"]=zero,X
+                nxt[w+"C"]=plus(u,y),plus(v,sc(-1,X),sc(-1,y))
+        layer=nxt
+    assert i==(13 if not ignore else 2)
+```
+
+```text
+both guards 13 {'RCRBRCRCRBRCR': (0, 6), 'RCRCRBRCRBRCR': (0, 3)}
+R 2 {'RR': (8, 8)}
+CB 2 {'BC': (1, 0), 'CR': (6, 0)}
 ```
 
 </details>
