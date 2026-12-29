@@ -1204,3 +1204,495 @@ $$
 各欄上限 1, 2, 3 に対して、表が存在しない、中央に最低七行、最低三行と予測する。
 共用列の導入・保守を 5、直結の複製を三つとしたときの採用も比べる。
 さらに交換の試験では一項制約と等号だけの型で、初めて失敗する案数が閉包を破る最小の入力集合の大きさに等しいかを試す。
+
+
+### 5.2　重みの効き方と五点での破綻
+
+[反証済み no-go] $\Sigma=WW^{\mathsf T}$ と書く。三説の平均での最良値は順に
+$\max_r\sqrt{M/r}\sum_{j\le r}\lambda_j(\Sigma)$、
+$\sqrt{M}\|P\Sigma P\|_{\rm HS}$、
+$\sqrt{M}\|\Sigma\|_{\rm HS}$ である。ここで $P$ は辺の張る空間への射影、
+$\lambda_j$ は降順の固有値である。最初は固有基底で対角成分を上から順に 1 にする。
+残り二つは Cauchy–Schwarz の等号で、圧縮した作用素自体を正規化して使える。
+必要な平均面積で割った比は次の通りである（表示は小数第三位に丸めた）。
+
+| 入力 | 固有値をそろえる | 辺の張る空間だけ | (5.1) の平均 |
+| --- | ---: | ---: | ---: |
+| 三値 | 0.987 | 1.059 | 1.067 |
+| 13 値 | 3.464 | 0.984 | 3.464 |
+| 四値 | 0.976 | 1.071 | 1.088 |
+
+[反証済み no-go] 13 値では全てを 1 にする関数の射影の二乗ノルムが $4\cdot12/13^2$。
+他の二例では共通部の質量を $a$、各残部の質量を $b=(1-a)/M$ とすると、$W$ は残部間の差の方向で
+$b$、残部の定数方向と共通部の基底で
+$\left(\begin{smallmatrix} b&\sqrt{Mab}\\\sqrt{Mab}&a\end{smallmatrix}\right)$ になる。
+最後の二次元での辺の方向は $(\sqrt b,\sqrt{Ma})$。これで全ての数値が出る。
+三つの判別入力では第三説だけが残った。
+
+[反証済み no-go] **一部門で (5.1) を破る。** 別の入力を独立反証が見つけた。
+$X=\{0,1,2,3,4\}$ で質量の比 $1,16,16,16,16$、辺は $A_i=\{0,i\}$（$1\le i\le4$）。
+一辺を承認したときそこで 1、外で $-1/20$ を取る試験をそれぞれ 25 回、
+全体を承認し定数 1 を取る試験を 2 回使う。確率の分母 65 を外し、直交基底でのベクトルを
+$v_i=(1,-1/5,\ldots,4,\ldots,-1/5)$、$v_*=(1,4,4,4,4)$ とする。
+$R=25\sum_i v_iv_i^{\mathsf T}+2v_*v_*^{\mathsf T}$ は
+$R_{00}=102,\ R_{0i}=93,\ R_{ii}=435,\ R_{ij}=-6$（正の異なる添字）となる。
+ところが (5.1) を足すと
+$$
+     1830\ \le\ \operatorname{tr}((\mathbb E Q)R)
+            \ \le\ 2\sqrt{836928},\qquad
+     1830^2-4\cdot836928=1188>0.                                    \tag{5.2}
+$$
+各試験には個別に定数 1 を取る範囲の直線を使える。全てに共通な重みがない。
+共通の重みを使う限り、自己共役と固有値の二乗和の上限を保って負の固有値も許す拡張でも救えない。
+
+[紙上証明済み・査読通過] **小さい場合との比較。** 一部門で $|X|\le M$ なら恒等作用素で十分。
+二辺 $A,B$ なら、その正規化指示関数への射影の和を $G$ とし $Q=\sqrt G$ を使う。
+一辺の検査は平方根の作用素単調性から従う（正規化射影 $P_A$ に対し $\sqrt G\succeq P_A$）。
+両辺では $\sqrt t\ge(3t-t^2)/2$（$t\ge0$）を使う。
+$T=1$ が両辺で成立すれば $\langle T,GT\rangle=\mu A+\mu B$、
+$\|GT\|^2=\mu A+\mu B+2\mu(A\cap B)$ なのでちょうど和集合の下界となる。
+一辺ではその射影でよい。従って五点は四辺を用いるとき最小。
+一般の三辺については有限探索の外を主張しない。
+
+[反証済み no-go] **局所からの帰納も止まる。**
+三点一様で $\{0,2\},\{1,2\}$ を使い、直交基底で
+$$
+ Q=\frac1{100}\begin{pmatrix}49&-14&35\\-14&49&35\\35&35&90\end{pmatrix}
+$$
+とする。正定値で $\operatorname{tr}Q^2<2$。
+全体でエネルギー 1、一辺では他の一点での値を最適化しても $1-(.70)^2/(3\cdot.49)=2/3$。
+三部門に複写して、辺の番号が全て一致する二組だけを除く。和集合は $000,111$ を除く 25 点。
+外の二点で同じ値を選び二次式を最小化すると
+$$
+  1-\frac{2(.70)^6}{27((.49)^3-(.14)^3)}<25/27 .
+$$
+一部門の全不等式を満たす作用素がそのまま積に移る、という証明の一手への反例である。
+
+
+### 5.3　表を見て選び直すと回復するか
+
+[紙上証明済み・査読通過] **部分定理。** 全ての有限入力で (5.1) を要求することと、任意の部門数に対して、
+各 $D,T$ を見た後でその一回だけに有効な $Q_i$ が存在することは同値である。
+一部門で共通の重みがない例は、二部門追加すれば **その一回だけでも** 有効な重みがない例になる。
+抽選の可否に量称順の違いが現れるのは部門数を固定したときである。
+
+**導出。** 一方は平均以上の一例を選ぶ。逆を対偶で示す。
+共通の重みがなければ、$\bigotimes_i Q_i$ のコンパクトな凸包上、既に有限個の条件を同時に満たせない。
+実際、各不等式は閉集合を定める。有限個の差のベクトルの凸集合を非負象限から強分離し、
+分離汎関数の非負の係数を和 1 にして、試験 $c=(D_c,T_c)$ の有限分布を得る。
+元の入力を直交基底で表し $w_c$ を $T_c$ のベクトル、$S=\mathbb E_c w_c w_c^{\mathsf T}$ とする。
+すると
+$$
+     \alpha=\max_{Q_i}\operatorname{tr}((\bigotimes_i Q_i)S)
+                 < \beta=\mathbb E_c\mu(U_c).
+$$
+
+第一部門に独立な一様番号 $g\in[H]$ を足し、その辺の各々を $g$ ごとの別の辺にする。
+新たに $y,z\in[N]$ を単点の辞書の部門として足す。$N=H^3$。
+各 $(g,y,z)$ で独立に確率 $b$ で作動させて試験 $c$ を選び、対応する承認を置く。
+作動時は $w_c$、停止時は $-b\,\mathbb E_c w_c/(1-b)$ を用いる。
+全体で一つの表とそこで 1 を取る関数である。$0<b<1$ は $\alpha/(1-b)<\beta$ となるように選ぶ。
+
+この独立ブロックの次元 $d$ と長さの上限 $K$ は $H$ に依存しない。
+§4.5 と同じ $v_{yz}$ の共分散は $\Sigma\preceq b I_H\otimes S/(H(1-b))$。
+新二部門を除く重みの積を $P=Q'_1\otimes Q_2\otimes\cdots$ とすると、
+$Q'_1$ の $H$ 個の対角ブロックの平均は、二乗ノルムの凸性から許された元の $Q_1$ である。
+従って
+$$
+ \operatorname{tr}(P\Sigma)\le b\alpha/(1-b),\qquad
+ \|P\|_{\rm HS}^2\le H\prod_i M_i .
+$$
+
+$A_P$ の各ブロックを $\sqrt P v_{yz}$ とする。
+任意の固定 $\epsilon>0$ で、全ての $P$ に対し同時に
+$\|A_P\|_{\rm op}^2/N\le\operatorname{tr}(P\Sigma)+\epsilon$ が高確率で成り立つ。転置方向も同様である。
+§4.5 の網の議論で変更する箇所を明記する。
+
+- ブロックを $K$ で割り、必要なら $K\ge1$ とする。$C_0=\sqrt{\prod M_i}$ とおく。
+  $B'=I_N\otimes P$ で $\|B'\|_{\rm op}\le C_0\sqrt H,\ \|B'\|_{\rm HS}^2\le C_0^2 NH$。
+  対角項では $\sum w_a^2\le d\|B'\|_{\rm HS}^2,\ \max w_a\le d\|B'\|_{\rm op}$。
+  非対角項では上記の二つのノルムをそのまま使う。
+  元の大きさに戻すと、対数モーメントは $0\le u\le c_1/\sqrt H$ で $c_2 N H u^2$ 以下。
+  正定数 $c_1,c_2$ は $d,K,C_0$ のみに依存する。
+- 固定の許容誤差 $\eta>0$ で $Q-\mathbb EQ>\eta NH$ の確率は $u=c_1/\sqrt H$ により
+  $\exp(-c_1\eta N\sqrt H+c_2c_1^2N)$ 以下。
+  $P$ の半径 $N^{-2}$ の網の対数は $O(H^2\log N)$、単位球面の固定半径の網の対数は $O_\epsilon(N)$。
+  $P$ を戻すと $N$ で割った誤差は $O(K^2/N)$、期待値についても消える。
+  球面の網の半径と $\eta$ を十分小さくできるのは $\operatorname{tr}(P\Sigma)$ の上界が一様だからである。
+
+追加二部門の重みを $L,R$ とする。$\xi$ をブロック $\sqrt P v_{yz}/N$ を並べたベクトルとして、
+$L$ と $R$ を別々の側に作用させて Cauchy–Schwarz を使うと
+$$
+   \langle \xi,(L\otimes R\otimes I)\xi\rangle
+    \le \|(L\otimes I\otimes I)\xi\|\,\|(I\otimes R\otimes I)\xi\|
+    \le b\alpha/(1-b)+\epsilon .
+$$
+実際、最初の二乗ノルムは $\operatorname{tr}(L^2)\|A_P\|_{\rm op}^2/N^2$ 以下で
+$\operatorname{tr}(L^2)\le N$。他方も同様である。面積は独立な平均なので $b\beta$ に確率収束する。
+十分小さな $\epsilon$ で所望の反例を得る。
+
+[反証済み no-go] **一定倍でも救えない。** (5.2) の試験を $l$ 個直積にし、第一部門の一つの集合を
+$l$ 個の入力の直積とする。要求面積の平均は $\beta^l$、共分散は $S^{\otimes l}$、
+辺は $4^l$ 個。従って最良値は $\alpha^l$ である。
+各 $l$ に上の二部門追加を一度行い、例えば $b=1/2$ として $H$ を十分大きくすれば、
+一回の評価で必要な補正係数も $(\beta/\alpha)^l/4$ 以上にできる。
+三部門という固定数で発散する。もっとも、これは許可割合も減る族であり、群の積の表での下界を決めない。
+
+[紙上証明済み・査読通過] さらに $H=\lceil e^{C l}\rceil$ で足りる。実際、$d=5^l,\ K=1,\ C_0=2^l$ で上の
+$c_1$ は $1/(8dC_0)$、$c_2$ は $32(d+1)C_0^2$ と取れる。
+$\epsilon$ と $\eta$、球面の網の半径を $\alpha^l$ の十分小さな定数倍にする。
+ここで $\alpha=2\sqrt{836928}/(65\cdot102)$、$\beta=1830/(65\cdot102)$。
+$P$ の網の対数は $O((dH)^2\log(NdC_0))$、球面の側は $O(lN)$。
+従って $C$ を十分大きな固定値にすれば両方の対数の和を裾の指数が上回る。
+面積も分散 $1/(HN^2)$ 以下なので $\beta^l/2$ の任意の固定相対精度で集中する。
+総登録数の対数が $O(l)$ でも、必要な係数は $l$ に指数的となる。
+部門数が固定の全ての表で登録数の対数に対し劣線形な対数損失に抑えることもできない。
+
+### 5.4　どこまでなら重みを先に選べるか
+
+[紙上証明済み・査読通過] **部分命題。** 各部門に線形作用素 $A_i$ があり、行の和は 1、
+$A_i(x,y)$ が非零なら $x$ を含む登録辺が全て $y$ も含み、
+$\|A_i^* A_i\|_{\rm HS}^2\le M_i$ とする。ここで行は関数の値に作用する表示、随伴は確率測度でとる。
+$Q_i=A_i^* A_i$ とすれば (5.1) が成り立つ。
+実際、入力がある行で承認されていれば、各値を上の $y$ に動かしても同じ行で承認される。
+従って $(\bigotimes A_i)T$ は $U_D$ 上で 1 のままである。
+
+一様な $M+1$ 値で $\{0,i\}$ を $M$ 個使う場合、$A$ は 0 を固定し、
+他の各点ではその点の値を $1-t$、0 の値を $t$ だけ使う。
+$\|A^*A\|_{\rm HS}^2=1+M(1-t)^4+2Mt^2((1-t)^2+1)+M^2t^4$。
+$t=1/M$ でこれは $M-3+10/M-7/M^2+3/M^3$ となり、$M\ge3$ で $M$ 以下である。
+例えば $M=12$ の場合、辺の張る空間だけでは失敗したのに、任意の部門数の全ての承認表で成功する。
+直和の各部分でこの条件を満たすときには作用素も直和にできる。テンソル積でも二乗ノルムは掛け算になる。
+全ての部門が共通の値を持ち、そこでの承認の重複が表の全行数になっても使える。
+
+[反証済み no-go] ただしこの手順を万能にはできない。
+所属する辺の集合が互いに包含不能な $n$ 個の異なる点だけからなると $A=I$ しかない。
+例えば四つのラベルの二元部分集合全六個を点に取り、各ラベルを含むことを四辺とすれば $6>4$ である。
+差はラベル数に対して指数的にもなる。各点に単一の行き先の集合を先に割り当てる証明が破綻する例である。
+
+### 5.5　交換が初めて落ちる案数を公開条件から計算する
+
+[紙上証明済み・査読通過] **部分定理。** 一つの共有型 $X$ の一項制約、等号、全ての値指定だけの二つの系を取る。
+交換前の一項関係の族を $\mathcal A$、交換後を $\mathcal B$ とし、各単点は両方に入れる。
+$c(L)=\bigcap\{A\in\mathcal A:L\subseteq A\}$ とし、空交叉は $X$。
+未知の全接続先で交換に初めて失敗する案数は
+
+$$
+    \min\{\,|L|:\varnothing\ne L\subseteq S\in\mathcal B,\quad c(L)\not\subseteq S\,\}.               \tag{5.3}
+$$
+
+空なら無限大。小さい案数では、各入力の値の集合を $L$ とすれば、
+交換前のどの保存演算の値も $c(L)$ にある。よって交換後の関係も全て保存する。
+逆に最小の $L=\{a_1,\ldots,a_m\}, z\in c(L)\setminus S$ を取る。値指定から $m\ge2$。
+$m$ 項演算で、$z$ が出現すれば $z$、他は $y_j\ne a_j$ となる最初の $j$ の入力値を返す。
+そのような $j$ がなければ $z$ を返す。冪等で、入力にない値を返すのはちょうど
+$(a_j)_j\mapsto z$ だけなので $\mathcal A$ を保つ。
+この入力で許容木の出力が $a_j$ なら、根からその値を渡した子をたどる。
+第 $j$ 枝を一度も通らず $x_j$ の葉に到達することになり矛盾。
+従って根は必ず $z$ で、A1 により交換に失敗する。
+
+[紙上証明済み・査読通過] $q=|X|\ge3$ なら、有限の最初の失敗は $q-1$ 以下。
+$X=L\cup\{z\}$、交換後に $L$、交換前に $L\setminus\{a_j\}$ 全てを置けば等号が出る。
+従って一般の A13 でも $B(1,q,2)\ge q-1$。一型でも案数上限は有界定数にはできない。
+$n$ 件を扱うことと、$m$ 案で失敗することは違う。複数型の関係を自由に導入できる A13 の計算可能性は残る。
+
+### 5.6　部門ごとの数が同じでも変わる設計
+
+[紙上証明済み・査読通過] **三部門の API の例。** 保存、照合、配布を別々のチームが担当する。
+各チームが扱えるモードは現行 0、併用 1、新方式 2 の三つ。三者とも新方式にすると
+旧署名を検査する経路が消えるため、この期間は $222$ だけを禁じる。
+独立のチームは中央の承認後は再照会しない。各値に独立な一つの変更値を持たせ、(4.3) の原点で
+次回の変更を判断する。登録する束は各部門二種類までとし、全ての許可組を選べることが必須である。
+
+$2$ を含まない辺と含む辺が各部門に一つずつ要る。実際、他の二部門がともに $2$ のときに
+自部門の $0,1$ をともに受ける必要がある。従って前者は $\{0,1\}$。
+有料欄が一つなら (4.4) で不可能。二つなら後者から欠ける $u_i\in\{0,1\}$ が各部門にあり、
+$\prod_i\{u_i,2\}$ のうち許された七組は全て異なる行を必要とする。
+$\{0,1\}$ と $\{2\}$ を使えば七行で足りる。三欄なら、各行で一部門だけを $\{0,1\}$ に、
+残りを三値全体にする三行で足りる。$022,202,220$ のうち二つを同じ行に入れられないのでこれが最小である。
+
+[紙上証明済み・査読通過] **判断を分ける費用。** まず許可表と欄上限を満たさない案は費用を無限大とする。
+中央一行の固定費 1、部門一種類の固定費 1、有料欄の用意は上限内なら追加費用 0 とする。
+生成を共通に使うと登録費は二欄で 13、三欄で 9。三欄を利用できるなら後者を採用する。
+次に比較用に各部門九欄までとし、同じ三行で §4.4 の三つの実装を選ぶ。
+一回に一つの候補の値を異なる値へ書き替え（例えば整数で $0,1,2,\ldots$）、三箇所に配る。
+ラッパーの自由座標は凍結し、有料欄に数えない。共用列の導入保守は固定 5、
+自由なラッパーの追加保守は固定 1。毎回この承認の範囲で行い、承認を替える移行費は含めない。
+$n$ 回なら総費用は $9+3n,10+3n,14+n$。二回まで直結、三回目から共用列を採用する。
+現在の可否と微分の像だけでは三者を選べない。大きな閉路族への一般化は、反証された (5.1) からは出ない。
+
+<details>
+<summary>表を選ぶ試験、固定欄の最適化、一項制約の閉包。標準ライブラリでの再現</summary>
+
+[有限計算で支持された予想] 最初の三行だけ浮動小数の表示を使う。次は三部門の反例での最小値。
+a は (5.2) の直接計算に続き、質量比 $1,n,\ldots,n$、外で $-1/p$、相対回数 $q$ の有理数探索。
+b は辞書を重複込みの順序なし二項として全列挙し、使用行数を動的計画法で最小化する。
+c は三値で全冪等二項演算、四値まで全ての一項関係族の対を調べる。
+五、六値では乱数種 913、各 1500 対。検出した入力では葉までに通った枝の集合を添え、
+有限集合の閉包で許容木を高さに上限なく調べる。全関係で全演算を列挙したのは三値二項だけである。
+
+```python
+from fractions import Fraction as F
+from itertools import product, combinations, combinations_with_replacement
+from collections import Counter
+from functools import lru_cache
+from random import Random
+from math import sqrt
+
+def spectra():
+    for m,a in [(2,F(1,7)),(12,F(1,13)),(3,F(1,12))]:
+        b=(1-a)/m
+        if m==12:
+            q=sqrt(m)
+            y=m*(a+b)**2/(b+m*a)
+            assert m*y*y<1
+            vals=(q,q*y,q)
+        else:
+            d=sqrt((a-b)**2+4*m*a*b)
+            e,f=[((a+b+x)/2)**2 for x in (d,-d)]
+            s=1-(m-1)*m*b*b
+            u=((b+m*a)**2*b+m*a*(b+a)**2)/(b+m*a)
+            s4=((a*a+b*b+2*m*a*b)**2-2*(a*b-m*a*b)**2)
+            vals=(max(sqrt(m)*e/s,(e+(m-1)*b*b)/s,sqrt(m/(m+1))),
+                  sqrt(m*((m-1)*b**4+u**2))/s,
+                  sqrt(m*((m-1)*b**4+s4))/s)
+            assert vals[0]<1<min(vals[1:])
+        print("levels",m,[round(x,3) for x in vals])
+    a,c,t,d=F(49,100),-F(14,100),F(35,100),F(9,10)
+    h=a+c+t
+    assert (a+c)*d>2*t*t and 2*(a*a+c*c+2*t*t)+d*d<2
+    assert 2*h+2*t+d==3 and h*h==a
+    score=1-2*h**6/(27*(a**3+c**3))
+    assert 27*score<25
+    print("tensor",score)
+    for m in range(3,3000):
+        t=F(1,m)
+        v=1+m*(1-t)**4+2*m*t*t*((1-t)**2+1)+m*m*t**4
+        assert v==m-3+10*t-7*t**2+3*t**3<=m
+
+def check_a():
+    # All inner products use weights 1,16,16,16,16; normalize by dividing by 65.
+    # The five test functions are fixed at one on the four petals and the whole union.
+    for m in [4]:
+        w=[1]+[16]*m
+        sets=[{0,i} for i in range(1,m+1)]+[set(range(m+1))]
+        tests=[[1 if j in S else -F(1,20) for j in range(m+1)] for S in sets]
+        alphas=[25]*m+[2]
+        vectors=[[v[0]]+[4*t for t in v[1:]] for v in tests]
+        demand=sum(a*sum(w[i] for i in S) for S,a in zip(sets,alphas))
+        R=[[sum(a*v[i]*v[j] for v,a in zip(vectors,alphas)) for j in range(m+1)] for i in range(m+1)]
+        sqnorm=sum(z*z for row in R for z in row)
+        print('a: weighted test matrix R, with 65 denominator dropped')
+        for r in R:print([int(t) for t in r])
+        print('a: demand, HS squared, strict gap',demand,sqnorm,demand*demand-m*sqnorm)
+        assert demand==1830 and sqnorm==836928 and demand*demand-m*sqnorm==1188
+    # Rational search for related sunflower certificates, for variable m.
+    for m in [2,3,4,5,6,7,8,12,24]:
+        hit=None
+        total=0
+        for n,p,q in product(range(1,35),range(1,61),range(1,35)):
+            # unnormalized masses 1,n,...n ; opposite entries -1/p ; test weights q,..q,1.
+            d=p*p+n*(p*p+m-1)
+            o=p*p+n*(m-2-2*p)
+            u=p+n*(p-m+1)
+            w=1+m*n
+            norm=m*d*d*q*q+m*(m-1)*o*o*q*q+2*q*m*u*u*p*p+w*w*p**4
+            demand=(m*(1+n)*q+w)*p*p
+            if demand*demand>m*norm:
+                if not hit:hit=(n,p,q)
+                total+=1
+        print('a: m, first n/p/q, # hits/69360',m,hit,total)
+
+def check_b():
+    # Pairs are unordered; repetitions are allowed. Ordered pairs give identical optima.
+    axes=range(3)
+    allwords=list(product(axes,repeat=3))
+    target=(1<<26)-1
+    boxes={s:sum(1<<i for i,w in enumerate(allwords) if all(s[j]>>w[j]&1 for j in axes))
+            for s in product(range(1,8),repeat=3)}
+    for h in [1,2,3]:
+        pairs=list(combinations_with_replacement([m for m in range(1,8) if m.bit_count()<=h],2))
+        hist=Counter()
+        for labels in product(pairs,repeat=3):
+            best={0:0}
+            for s in product(*labels):
+                b=boxes[s]
+                if b&~target:continue
+                for k,r in list(best.items()):
+                    best[k|b]=min(best.get(k|b,9),r+1)
+            hist[best.get(target,None)]+=1
+        print('b: h, worlds, optimum distribution',h,len(pairs)**3,hist)
+        expected=[None,None,7,3][h]
+        assert min((k for k in hist if k),default=None)==expected
+
+def bits(mask):
+    return [i for i in range(mask.bit_length()) if mask>>i&1]
+
+def words(values,b):
+    return product(values,repeat=b)
+
+def subsets(n):
+    return [k for k in range(1,(1<<n)-1) if k.bit_count()>=2]
+
+def preserved(f,S,b):
+    return all((1<<f[x])&S for x in words(bits(S),b))
+
+def reach(f,assignment):
+    # All possible outputs at that assignment for trees of arbitrary height.
+    # P is the set of branches visited in the prefix. A leaf j is allowed iff j in P.
+    b=len(assignment)
+    R=[{assignment[j] for j in bits(P)} for P in range(1<<b)]
+    changed=True
+    while changed:
+        changed=False
+        for P in reversed(range(1<<b)):
+            old=len(R[P])
+            R[P].update({f[x] for x in product(*(R[P|(1<<j)] for j in range(b)))})
+            changed|=old<len(R[P])
+    return R[0]
+
+@lru_cache(maxsize=None)
+def witness(n,L,z):
+    assignment=tuple(bits(L))
+    b=len(assignment)
+    def op(x):
+        if z in x:return z
+        return next((a for a,i in zip(x,assignment) if a!=i),z)
+    f={x:op(x) for x in words(range(n),b)}
+    assert all(f[(i,)*b]==i for i in range(n))
+    assert reach(f,assignment)=={z}
+    # validate exactly the unary sets this operation preserves
+    if n<=5:
+        for S in subsets(n):
+            assert preserved(f,S,b)==bool(L&~S or S>>z&1)
+    return True
+
+def allfamilies(n):
+    ss=subsets(n)
+    return [tuple(ss[i] for i in bits(s)) for s in range(1<<len(ss))]
+
+def predict(n,B,A):
+    for b in range(2,n):
+        for ll in combinations(range(n),b):
+            L=sum(1<<j for j in ll)
+            closure=(1<<n)-1
+            for M in B:
+                if not L&~M:closure&=M
+            for S in A:
+                if not L&~S and closure&~S:
+                    z=bits(closure&~S)[0]
+                    assert witness(n,L,z)
+                    return b
+    return None
+
+def check_c():
+    n=3
+    pairs=subsets(n)
+    families=allfamilies(n)
+    bad=set()
+    args=[w for w in words(range(n),2) if w[0]!=w[1]]
+    total=0
+    for vals in words(range(n),len(args)):
+        f=dict(zip(args,vals))
+        f.update({(j,j):j for j in range(n)})
+        saved={S for S in pairs if preserved(f,S,2)}
+        stopped={S for S in pairs if any(all(not S>>r&1 for r in reach(f,w)) for w in words(bits(S),2))}
+        for B,A in product(families,repeat=2):
+            if set(B)<=saved and set(A)&stopped:bad.add((B,A))
+            # whenever predicted safe, the height-one term works
+            if set(B)<=saved and not predict(n,B,A):assert set(A)<=saved
+        total+=1
+    assert bad=={(B,A) for B,A in product(families,repeat=2) if predict(n,B,A)}
+    print('c: idempotent operations on three symbols, failures among 64 pairs',total,len(bad))
+    for n in [2,3,4]:
+        families=allfamilies(n)
+        hist=Counter(predict(n,B,A) for B,A in product(families,repeat=2))
+        print('c: n, exhaustive family pairs, first failure hist',n,len(families)**2,hist)
+    rng=Random(913)
+    for n in [5,6]:
+        sub=subsets(n)
+        def random_family():
+            density=rng.choice([0,.03,.2,.7,.98,1])
+            return tuple(k for k in sub if rng.random()<density)
+        hist=Counter(predict(n,random_family(),random_family()) for _ in range(1500))
+        print('c: n, 1500 seeded family pairs, first failure hist',n,hist)
+    for n in [3,4,5,6,7]:
+        S=(1<<(n-1))-1
+        B=tuple(k for k in subsets(n) if k&~S==0 and k!=S)
+        A=(S,)
+        b=predict(n,B,A)
+        print('c: strict threshold world n, arity',n,b)
+        assert b==n-1
+    print('c: witness cache',witness.cache_info())
+
+spectra()
+check_a()
+check_b()
+check_c()
+```
+
+```text
+levels 2 [0.987, 1.059, 1.067]
+levels 12 [3.464, 0.984, 3.464]
+levels 3 [0.976, 1.071, 1.088]
+tensor 8359/9045
+a: weighted test matrix R, with 65 denominator dropped
+[102, 93, 93, 93, 93]
+[93, 435, -6, -6, -6]
+[93, -6, 435, -6, -6]
+[93, -6, -6, 435, -6]
+[93, -6, -6, -6, 435]
+a: demand, HS squared, strict gap 1830 836928 1188
+a: m, first n/p/q, # hits/69360 2 None 0
+a: m, first n/p/q, # hits/69360 3 None 0
+a: m, first n/p/q, # hits/69360 4 (9, 14, 9) 4884
+a: m, first n/p/q, # hits/69360 5 (8, 12, 8) 7781
+a: m, first n/p/q, # hits/69360 6 (8, 13, 8) 9126
+a: m, first n/p/q, # hits/69360 7 (9, 14, 9) 9728
+a: m, first n/p/q, # hits/69360 8 (9, 15, 10) 9905
+a: m, first n/p/q, # hits/69360 12 (13, 22, 14) 8539
+a: m, first n/p/q, # hits/69360 24 (25, 43, 28) 1532
+b: h, worlds, optimum distribution 1 216 Counter({None: 216})
+b: h, worlds, optimum distribution 2 9261 Counter({None: 9234, 7: 27})
+b: h, worlds, optimum distribution 3 21952 Counter({None: 21888, 7: 27, 4: 27, 3: 10})
+c: idempotent operations on three symbols, failures among 64 pairs 729 37
+c: n, exhaustive family pairs, first failure hist 2 1 Counter({None: 1})
+c: n, exhaustive family pairs, first failure hist 3 64 Counter({2: 37, None: 27})
+c: n, exhaustive family pairs, first failure hist 4 1048576 Counter({2: 854815, None: 150721, 3: 43040})
+c: n, 1500 seeded family pairs, first failure hist 5 Counter({None: 785, 2: 607, 3: 81, 4: 27})
+c: n, 1500 seeded family pairs, first failure hist 6 Counter({None: 722, 2: 639, 4: 73, 3: 52, 5: 14})
+c: strict threshold world n, arity 3 2
+c: strict threshold world n, arity 4 3
+c: strict threshold world n, arity 5 4
+c: strict threshold world n, arity 6 5
+c: strict threshold world n, arity 7 6
+c: witness cache CacheInfo(hits=911913, misses=177, maxsize=None, currsize=177)
+```
+
+</details>
+
+### 5.7　次に判別するもの
+
+[反証済み no-go] 事前の三例で第三説が残った後、独立の五点例で (5.1) も落ちた。
+同じ演算子による全ての表の評価から一つの表だけの評価へ移っても、§5.3 の逆向きがある。
+§5.3 の補正係数を発散させた直積族では、許可割合が $l$ に対し指数的に小さい。許されない組が一件当たりごく少ない閉路への含意は別に調べる。
+
+[開予想] 残すのは表の選択時点を変換する構成、(5.3) の案数、実装の採用費である。
+重みの選び方だけで任意の表の全ての重複を解消する説明を退ける。
+次は **許可割合の損と、各部門の選択をどれだけ繰り返して使うかを分離すると、閉路の容量と変更欄の
+必要量を一緒に決められるか** を判別する。
+
+[反証済み no-go] **第 4 サイクルの判定。** 独立反証は五点の厳密な差と、全ての葉に効く
+(5.3) の演算を得た。三つの予測は全て任意の表では通らない。
+新規性査読から、許可割合を 1 へ近づけても同じ種類の破綻を起こせるという別案が出た。
+これを次の検算で最初に試す。
+
+| 査読 | 中心 | 部分結果 |
+| --- | --- | --- |
+| 厳密性 | Major finding。五点で (5.1) を反証 | No major findings。試験間の Gram 行列、二次形式の直接最小化、許容木の閉包も照合 |
+| 新規性 | Major finding。一般の奇環では解決に至らない | No major findings。二部門を足す量称の変換と最小の閉包違反からの非交換を残す |
+| 工学 | Major finding。承認できる表を落とす | No major findings。三値の全登録案と固定費を別計算で確認 |
+
+[開予想] 七条件について、1 は反証、2 は一部門四辺の最小点数、3 は部分結果の証明、
+4 は重みの三説を比較して全て差し戻し、5 は A の下界と C の構成に留まり、
+6 は有限の採用判断のみ、7 は部分結果だけ通過。
