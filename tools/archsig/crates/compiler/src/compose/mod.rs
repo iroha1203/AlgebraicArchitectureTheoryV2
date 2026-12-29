@@ -84,6 +84,7 @@ pub enum ComposeRequest {
         correspondences: Vec<String>,
         snapshots: Vec<String>,
         change: Option<String>,
+        law_module: Option<String>,
     },
     Visibility {
         exposes: Vec<String>,
@@ -191,6 +192,7 @@ impl ComposeRequest {
                 correspondences,
                 snapshots,
                 change,
+                law_module: _,
             } => (
                 correspondences.as_slice(),
                 snapshots.as_slice(),
@@ -307,7 +309,7 @@ impl ComposeRequest {
                 coeff_target.as_deref(),
             ),
         };
-        WireJson::obj([
+        let mut pairs = vec![
             ("mode", WireJson::Str(self.mode().as_str().to_owned())),
             ("correspondences", str_arr(correspondences)),
             ("snapshots", str_arr(snapshots)),
@@ -325,8 +327,15 @@ impl ComposeRequest {
             ("coarse", opt_str(coarse)),
             ("fine", opt_str(fine)),
             ("coeff_target", opt_str(coeff_target)),
-        ])
-        .to_canonical_json_line()
+        ];
+        if let Self::Merge {
+            law_module: Some(lm),
+            ..
+        } = self
+        {
+            pairs.push(("law_module", WireJson::Str(lm.clone())));
+        }
+        WireJson::obj(pairs).to_canonical_json_line()
     }
 }
 

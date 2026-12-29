@@ -334,6 +334,7 @@ fn run_tla_ingest_impl(
         max_file_bytes: Some(max_bytes),
         limits_override: Some(&req.limits),
         build_pre_bundle: true,
+        sync_existing_anchors: false,
     };
     let mut tx = match (&req.workspace_path, &map_source) {
         (Some(ws_path), IngestMapSource::Explicit(p)) => RecordTransaction::open(

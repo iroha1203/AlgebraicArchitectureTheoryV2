@@ -476,11 +476,22 @@ pub(crate) fn run_lock(
             ) {
                 Ok(rep) => {
                     let skipped_findings = relocate_skipped_findings(&rep);
-                    let verdict = if skipped_findings.is_empty() {
+                    let verdict = if skipped_findings.is_empty() || !rep.relocated.is_empty() {
                         Verdict::Established
                     } else {
                         Verdict::Refuted
                     };
+                    let mut next_actions = Vec::new();
+                    for (p, rng, st) in &rep.skipped {
+                        if matches!(st, archsig_lang::lock::AnchorStatus::StaleContent { .. }) {
+                            next_actions.push(NextAction::RunCommand {
+                                command: format!("archsig lock --rehash --anchor {p}:{rng}"),
+                                reason: format!(
+                                    "re-observe `{p}:{rng}` via `archsig record` or explicitly rehash after verifying content changes"
+                                ),
+                            });
+                        }
+                    }
                     noncompute_envelope(
                         "lock",
                         verdict,
@@ -491,17 +502,22 @@ pub(crate) fn run_lock(
                         ),
                         skipped_findings,
                         Vec::new(),
-                        Vec::new(),
+                        next_actions,
                     )
                 }
                 Err(e) if matches!(e.exit, archsig_lang::error::LangExitKind::Refuted) => {
+                    let next_actions = ctx
+                        .lock_report
+                        .as_ref()
+                        .map(lock_drift_next_actions)
+                        .unwrap_or_default();
                     noncompute_envelope(
                         "lock",
                         Verdict::Refuted,
                         e.message.clone(),
                         Vec::new(),
                         Vec::new(),
-                        Vec::new(),
+                        next_actions,
                     )
                 }
                 Err(e) => Err(IrError::from(e)),

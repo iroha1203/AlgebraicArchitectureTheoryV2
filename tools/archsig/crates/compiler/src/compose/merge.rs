@@ -52,6 +52,7 @@ pub(crate) fn run_merge_with_preloaded(
         correspondences,
         snapshots: _,
         change: _,
+        law_module,
     } = req
     else {
         return Err(IrError::usage(
@@ -59,6 +60,16 @@ pub(crate) fn run_merge_with_preloaded(
             "expected Merge compose mode",
         ));
     };
+    if let Some(lm) = law_module.as_deref() {
+        if handles.is_empty() {
+            return Err(IrError::usage(
+                "conflicting_flags",
+                "`--law-module` on `archsig compose --merge` requires PR handles",
+            ));
+        }
+        crate::shigure_bridge::validate_law_module_exists(ctx.ir, lm)
+            .map_err(|e| IrError::invalid("unknown_law_module", e.message))?;
+    }
     if handles.len() >= 3 {
         return crate::compose::merge_multi::run_merge_triple_lift_with_preloaded(
             ctx, canon, cache_key, req, preloaded,
@@ -140,7 +151,10 @@ fn run_merge_two_diagram(
     preloaded: Option<(Vec<SnapshotOverlay>, String)>,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
     let ComposeRequest::Merge {
-        handles, snapshots, ..
+        handles,
+        snapshots,
+        law_module,
+        ..
     } = req
     else {
         return Err(IrError::usage(
@@ -149,13 +163,17 @@ fn run_merge_two_diagram(
         ));
     };
     let mut backends = vec![BackendKind::Localize];
-    let inputs_doc = WireJson::obj([
+    let mut inputs_pairs = vec![
         ("mode", WireJson::Str("merge_diagram".to_owned())),
         (
             "handles",
             WireJson::Arr(handles.iter().cloned().map(WireJson::Str).collect()),
         ),
-    ]);
+    ];
+    if let Some(lm) = law_module {
+        inputs_pairs.push(("law_module", WireJson::Str(lm.clone())));
+    }
+    let inputs_doc = WireJson::obj(inputs_pairs);
     let (mut overlays, auto_snap) = match preloaded {
         Some(v) => v,
         None => load_overlays_from_handles(ctx, handles)?,
@@ -294,7 +312,10 @@ fn run_merge_two_diagram(
         .constraint_system
         .invariants
         .values()
-        .filter(|i| i.role == InvariantRole::Required)
+        .filter(|i| {
+            i.role == InvariantRole::Required
+                && law_module.as_deref().is_none_or(|lm| i.module == lm)
+        })
         .collect();
     let inv_exprs: Vec<_> = req_invs.iter().map(|i| &i.body).collect();
     let mut inv_params = Vec::new();
@@ -443,6 +464,7 @@ fn run_merge_two_diagram(
             backends: backends.clone(),
             snap_id: &snap_id,
             merged_overrides: &merged_overrides,
+            law_module: law_module.as_deref(),
             missing_finding_id: "f_merge_reeval_missing",
             inputs_doc: inputs_doc.clone(),
         },
@@ -826,6 +848,7 @@ pub(crate) struct MergedReevalArgs<'a> {
     pub(crate) backends: Vec<BackendKind>,
     pub(crate) snap_id: &'a str,
     pub(crate) merged_overrides: &'a BTreeMap<(String, String), IrValue>,
+    pub(crate) law_module: Option<&'a str>,
     pub(crate) missing_finding_id: &'a str,
     pub(crate) inputs_doc: WireJson,
 }
@@ -843,12 +866,22 @@ pub(crate) fn reevaluate_merged_overlay(
     ctx: &CompileCtx<'_>,
     args: MergedReevalArgs<'_>,
 ) -> IrResult<MergedReevalOutcome> {
+    let targets = if let Some(lm) = args.law_module {
+        let resolved = crate::shigure_bridge::resolve_law_module_targets(ctx.ir, lm, &[])?;
+        if resolved.is_empty() {
+            return Ok(MergedReevalOutcome::Established);
+        }
+        resolved
+    } else {
+        Vec::new()
+    };
     let mut merged_overlay = SnapshotOverlay::for_snapshot(args.snap_id.to_owned());
     for (k, v) in args.merged_overrides {
         merged_overlay.insert_known(k.clone(), v.clone());
     }
     let eval_opts = VerifyEvalOptions {
         snapshot: Some(args.snap_id.to_owned()),
+        targets,
         overlay: Some(merged_overlay),
         ..Default::default()
     };

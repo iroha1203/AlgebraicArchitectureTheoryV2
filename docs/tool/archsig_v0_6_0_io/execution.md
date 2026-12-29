@@ -127,8 +127,8 @@ archsig record --map maps/billing.archmap --on h_sol_7f3a#0 --snapshot cand_fix_
 * 主要フラグ: `--map`, `--batch <FILE|->`, `--on <HANDLE>[#<IDX>]`, `--snapshot`, `--extends`, `--origin ID`, `--mode observed|proposed|specification`, `--via KIND`, `--at PATH:L1-L2`, `--note TEXT`, `--subject ID:TypeRef`, `--owned-by SUBJ_ID`, `--set FIELD=VAL`（複数可）, `--complete <TypeRef> [--where <Field>==<Subj>]`, `--candidate`, `--alias S1==S2`, `--remove subject|field|complete|candidate ...`, `--interpretation ID --on SNAP --branch ID [--param NAME:Type]... [--where EXPR]`, `--trace ID --on TypeRef[,...] --observing TypeExpr --entry '...'`。
 * `--on <handle>[#<idx>]` は `solve`・`plan-obs --from-trace`・`compose --assemble` の検証済みハンドルから `proposed`（元由来が `specification` 時は `specification`）のスナップショットを原子追記し、元の `observed` 由来を一切汚染しない（`--mode observed` 指定や陳腐化ハンドルは exit `64` / `65` で拒否）。
 * `--origin` の再利用と `--subject` の冪等 upsert: 既存 `origin` と `(mode, kind)` が一致する場合は新しい `origin` を重複生成せず、`--at` を各事実・対象ノードへ付与する。同一スナップショット（または `extends` 親チェーン上）の既存 `subject` への同じ型・所有者での再指定は既存定義に統合され、型不一致のみ `subject_type_mismatch`（exit `65`）で拒否する。`--remove candidate` は単独除去時に `--origin ID` で由来絞り込みでき、`--extends` や `--set` との併用時は `TARGET@origin` で由来を指定できる（省略時は全由来を対象とする）。
-* `--set` の値は統一 DSL の `ValueExpr` 構文でパースされ、Schema に対して即時型検査される。型不一致・存在しない行範囲・結論注入・由来 `mode` 違反は書込み前に拒否され（`--batch` では 1 件でも失敗すると `.archmap` と `archsig.lock` をロールバック）、ファイルは一切汚れない（exit `65`）。
-* 既存ロック済みアンカーの `excerpt_digest` は無断上書きしない（ずれ検知時は警告と `lock --relocate` 案内を返す）。
+* `--set` の値は統一 DSL の `ValueExpr` 構文でパースされ、Schema に対して即時型検査される。型不一致・存在しない行範囲・結論注入・由来 `mode` 違反（`observed_snapshot_mode_violation`）・異由来上書き（`static_analysis` または `human_adopted` の確定事実に対する異なる値の `llm_candidate` 上書き: `cross_origin_overwrite_blocked`）は書込み前に拒否され（`--batch` では 1 件でも失敗すると `.archmap` と `archsig.lock` をロールバック）、ファイルは一切汚れない（exit `65`）。`cross_origin_overwrite_blocked` および `observed_snapshot_mode_violation` 発生時は `--candidate` による併存記録と `archsig triage` を案内する `next_actions` を返す（同値再記録・同一由来・`human_adopted` による確定昇格・`--candidate` 併存は許可）。
+* 明示的な `--at path:L1-L2` を伴う `archsig record` による再観測では、当該アンカーの `byte_span`・`excerpt_digest`（および同一ファイルに他の未再観測ドリフトが無い場合はファイル `digest`/`bytes`）を `archsig.lock` へ原子的に同期更新する。未再観測の他アンカーの `excerpt_digest` は無断上書きしない（ずれ検知時は警告と `lock --relocate` 案内を返す）。
 
 #### `archsig status [--freshness]`
 * 旧 `check` + `digest` + `inspect` + `evidence --all` を 1 コマンドに統合。
@@ -203,9 +203,9 @@ archsig solve --change BillingRules.adjust_discount --snapshot v1 \
 archsig compose --assemble --snapshots v1_order,v1_inv,v1_billing \
   (--correspondence OrderInvLink,InvBillingLink | --join order.id==billing.order_id)
 
-# 2. 並行変更（2 本 PR の合流 / 3 本以上の三重障害・Z/不等式/多エンティティ具体フォールバック / 3 パッチ以上の非可換重なり補正）
-archsig compose --merge h_pr_a#0 h_pr_b#0
-archsig compose --merge h_pr_a#0 h_pr_b#0 h_pr_c#0 [--change BillingRules.ambient_change]
+# 2. 並行変更（2 本 PR の合流 / 3 本以上の三重障害・Z/不等式/多エンティティ具体フォールバック / 3 パッチ以上の非可換重なり補正 / `--law-module` による共通 Base Law のみでの部分合流検証）
+archsig compose --merge h_pr_a#0 h_pr_b#0 [--law-module BaseRules]
+archsig compose --merge h_pr_a#0 h_pr_b#0 h_pr_c#0 [--change BillingRules.ambient_change] [--law-module BaseRules]
 archsig compose --merge --expose P1,P2,P3 --correspondence Link12,Link23,Link13 --snapshot v1
 
 # 3. 公開インターフェースの局所可視性・偽一致検出・最小追加公開補完（複数 expose 指定可、実 DSL フィールド名出力・盲点時は coverage_gap）

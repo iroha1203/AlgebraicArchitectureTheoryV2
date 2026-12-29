@@ -3185,6 +3185,7 @@ archmap HolM using HolS {
         correspondences: vec!["HolL.c_sym".to_owned()],
         snapshots: vec!["v_ok".to_owned()],
         change: None,
+        law_module: None,
     };
     let (c_env, _) = compile_and_run_compose(&ctx_h, &c_req).unwrap();
     assert_eq!(c_env.verdict, Verdict::Refuted);

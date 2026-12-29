@@ -364,15 +364,15 @@ pub(crate) fn run_record(
         )?;
     }
 
-    let outcome = commit_record_batch(
+    let commit_res = commit_record_batch(
         &ws_path,
         &map_rel_path,
         new_origin,
         actions,
         global,
         root_ov.as_deref(),
-    )?;
-    finish_record_outcome(outcome, None, global, stderr)
+    );
+    finish_record_commit(commit_res, opts, &map_rel_path, None, global, stderr)
 }
 
 fn resolve_record_workspace(
@@ -797,6 +797,83 @@ fn finish_record_outcome(
         None,
         true,
     ))
+}
+
+fn finish_record_commit(
+    commit_res: IrResult<RecordOutcome>,
+    opts: &RecordOpts,
+    map_rel_path: &str,
+    batch_count: Option<usize>,
+    global: &GlobalOpts,
+    stderr: &mut String,
+) -> CmdResult {
+    match commit_res {
+        Ok(outcome) => finish_record_outcome(outcome, batch_count, global, stderr),
+        Err(err)
+            if matches!(
+                err.code.as_str(),
+                "cross_origin_overwrite_blocked" | "observed_snapshot_mode_violation"
+            ) =>
+        {
+            let mut env = crate::error_envelope("record", &err);
+            let mut next_actions = Vec::new();
+            if batch_count.is_some() {
+                let mut cmd = format!("archsig record --map {map_rel_path} --candidate");
+                if let Some(snap) = &opts.snapshot {
+                    cmd.push_str(&format!(" --snapshot {snap}"));
+                }
+                if let Some(orig) = &opts.origin {
+                    cmd.push_str(&format!(" --origin {orig}"));
+                }
+                next_actions.push(NextAction::RunCommand {
+                    command: cmd,
+                    reason: "set `\"candidate\": true` on conflicting batch items (or pass `--candidate`) to coexist with existing definite facts instead of overwriting".to_owned(),
+                });
+            } else {
+                let mut cmd = format!("archsig record --map {map_rel_path} --candidate");
+                if let Some(snap) = &opts.snapshot {
+                    cmd.push_str(&format!(" --snapshot {snap}"));
+                }
+                if let Some(ext) = &opts.extends {
+                    cmd.push_str(&format!(" --extends {ext}"));
+                }
+                if let Some(orig) = &opts.origin {
+                    cmd.push_str(&format!(" --origin {orig}"));
+                }
+                if let Some(mode) = &opts.mode {
+                    cmd.push_str(&format!(" --mode {mode}"));
+                }
+                if let Some(via) = &opts.via {
+                    cmd.push_str(&format!(" --via {via}"));
+                }
+                if let Some(at) = &opts.at {
+                    cmd.push_str(&format!(" --at {at}"));
+                }
+                if let Some(subj) = &opts.subject {
+                    cmd.push_str(&format!(" --subject {subj}"));
+                }
+                for s in &opts.sets {
+                    cmd.push_str(&format!(" --set {s}"));
+                }
+                next_actions.push(NextAction::RunCommand {
+                    command: cmd,
+                    reason: "record the conflicting observation as a coexisting candidate instead of overwriting existing definite facts".to_owned(),
+                });
+            }
+            let triage_cmd = match &opts.snapshot {
+                Some(snap) => format!("archsig triage --snapshot {snap}"),
+                None => "archsig triage".to_owned(),
+            };
+            next_actions.push(NextAction::RunCommand {
+                command: triage_cmd,
+                reason: "prioritize and resolve multi-source conflicts after recording candidate"
+                    .to_owned(),
+            });
+            env.next_actions = next_actions;
+            Ok((env, None, false))
+        }
+        Err(err) => Err(err),
+    }
 }
 
 fn origin_exists_in_target_map(

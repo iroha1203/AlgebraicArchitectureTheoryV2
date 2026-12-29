@@ -66,6 +66,7 @@ fn run_merge_sym(
         correspondences: vec![corr.to_owned()],
         snapshots: vec![snap.to_owned()],
         change: None,
+        law_module: None,
     };
     let (env, ev) = compile_and_run_compose(&ctx, &req).expect("compose run");
     env.validate(true).expect("envelope valid");

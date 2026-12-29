@@ -1585,6 +1585,7 @@ fn request_modes_preserve_canonical_args_and_reject_conflicting_solve_flags() {
         correspondences: vec![],
         snapshots: vec![],
         change: None,
+        law_module: None,
     };
     assert!(c_merge.canonical_args().contains("\"handles\":[\"h1\"]"));
     let c_vis = ComposeRequest::Visibility {

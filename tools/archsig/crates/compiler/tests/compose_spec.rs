@@ -239,6 +239,7 @@ archmap Merge2Map using Merge2 {
             correspondences: Vec::new(),
             snapshots: vec!["s1".to_owned()],
             change: None,
+            law_module: None,
         },
     );
     assert_eq!(env_conflict.verdict, Verdict::Refuted);
@@ -269,6 +270,7 @@ law MergeOkLaw using Merge2 {
             correspondences: Vec::new(),
             snapshots: vec!["s1".to_owned()],
             change: None,
+            law_module: None,
         },
     );
     assert_eq!(env_merged.verdict, Verdict::Established);
@@ -327,6 +329,7 @@ archmap Merge3Map using Merge3 {
             correspondences: Vec::new(),
             snapshots: vec!["s1".to_owned()],
             change: Some("Merge3Law.amb".to_owned()),
+            law_module: None,
         },
     );
     assert_eq!(env_tri.verdict, Verdict::Refuted);
@@ -369,6 +372,7 @@ archmap MergeZMap using MergeZ {
             correspondences: Vec::new(),
             snapshots: vec!["s1".to_owned()],
             change: None,
+            law_module: None,
         },
     );
     assert_eq!(
@@ -440,6 +444,7 @@ archmap OvMap using OvSch {
             ],
             snapshots: vec!["s1".to_owned()],
             change: None,
+            law_module: None,
         },
     );
     assert_eq!(env_ov.verdict, Verdict::Established);
@@ -514,6 +519,7 @@ law OvBadLaw using OvSch {
             ],
             snapshots: vec!["s1".to_owned()],
             change: None,
+            law_module: None,
         },
     );
     assert_eq!(env_ov_bad.verdict, Verdict::Refuted);

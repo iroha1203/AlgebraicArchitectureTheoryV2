@@ -6,15 +6,16 @@
 //! - 標準 `verify` は各不変条件の判定結果と `eval_digest` を `certificates["verify_outcomes"]` に永続化する。
 //! - `verify --from-diff <h_diff>` は:
 //!   1. `<h_diff>` が `diff --impact` 由来であり、`ir_digest` が現行 IR と完全一致することを検証する。
-//!   2. 先行 `verify` ベースライン（`--baseline` 明示または `.archsig/handles/h_ver_*.json` 自動決定論探索）を検証し、
-//!      非影響不変条件すべての `eval_digest` が現行 IR と一致することを検証する（不一致・欠落・曖昧時は fail-closed）。
+//!   2. 先行 `verify` ベースライン（`--baseline` 明示または `.archsig/store/h_ver_*.json` 自動決定論探索）を検証し、
+//!      非影響不変条件すべての `eval_digest` が現行 IR と一致することを検証する（不一致・欠落・改ざん時は fail-closed。
+//!      自動探索時は `(ancestor_distance, is_incremental, handle)` 最小の改ざん検証済みベースラインを決定論選択し、`(0, false)` 一致で早期打ち切りする）。
 //!   3. 影響を受けた不変条件のみを再評価し、非影響不変条件の確定判定（`established` / `not_applicable` / `refuted`）を
 //!      再評価せずに引き継いで単一パスで全件 `verify` と同値の統合結果を返す。
 
 use archsig_common::canonical::sha256_digest;
 use archsig_eval::{InvariantEvalOutcome, InvariantStatus, ViolationLimit, format_ir_value};
-use archsig_ir::model::FieldState;
-use archsig_ir::store::{HandleRef, load_evidence, load_handle};
+use archsig_ir::model::{FieldState, IrCompleteDecl, IrSubject};
+use archsig_ir::store::{HandleRef, load_handle_with_evidence};
 use archsig_ir::{
     Finding, IrError, IrInvariant, IrResult, IrValue, ProvenanceRef, TypedExpr, TypedExprKind,
     TypedQuantDomain, UnifiedIr, Verdict, WireJson, WireJsonExt, format_resolved_type,
@@ -435,274 +436,347 @@ fn collect_invariant_footprint(
     }
 }
 
-/// 単一不変条件の判定結果に影響しうる全入力（宣言・推移参照 view・スキーマ型・参照スロット値と由来・complete・bindings・limits）の正規 SHA-256 ダイジェスト。
-pub(crate) fn compute_invariant_eval_digest(
-    ir: &UnifiedIr,
-    snap_id: &str,
-    inv_qname: &str,
-    bindings: &BTreeMap<String, (String, String)>,
-    violation_limit: ViolationLimit,
-) -> String {
-    compute_invariant_eval_digest_with_label(
-        ir,
-        snap_id,
-        snap_id,
-        inv_qname,
-        bindings,
-        violation_limit,
-    )
+type SubjectListByType<'a> = BTreeMap<&'a str, Vec<(&'a str, &'a IrSubject)>>;
+type CompleteListByType<'a> = BTreeMap<&'a str, Vec<&'a IrCompleteDecl>>;
+
+/// スナップショットごとの型別インデックスと不変メタデータを 1 回だけ構築し、
+/// 全不変条件の `eval_digest` 計算を `O(N_inv * N_subjects)` から `O(N_inv + N_subjects)` へ縮減する。
+pub(crate) struct EvalDigestContext<'a> {
+    ir: &'a UnifiedIr,
+    bindings: &'a BTreeMap<String, (String, String)>,
+    bindings_doc: WireJson,
+    limits_canonical: String,
+    subjects_by_snap_type: BTreeMap<&'a str, SubjectListByType<'a>>,
+    completes_by_snap_type: BTreeMap<&'a str, CompleteListByType<'a>>,
 }
 
-pub(crate) fn compute_invariant_eval_digest_with_label(
-    ir: &UnifiedIr,
-    snap_id: &str,
-    label_snap_id: &str,
-    inv_qname: &str,
-    bindings: &BTreeMap<String, (String, String)>,
-    violation_limit: ViolationLimit,
-) -> String {
-    let Some(inv) = ir.constraint_system.invariants.get(inv_qname) else {
-        return sha256_digest(format!("missing_invariant:{inv_qname}").as_bytes());
-    };
-    let fp = collect_invariant_footprint(ir, inv, bindings);
-
-    let inv_doc = WireJson::obj([
-        ("qname", WireJson::Str(inv.qname.clone())),
-        ("role", WireJson::Str(format!("{:?}", inv.role))),
-        (
-            "entity_params",
-            WireJson::Arr(
-                inv.entity_params
-                    .iter()
-                    .map(|(n, t)| WireJson::Str(format!("{n}:{}", format_resolved_type(t))))
-                    .collect(),
-            ),
-        ),
-        (
-            "scalar_params",
-            WireJson::Arr(
-                inv.scalar_params
-                    .iter()
-                    .map(|(n, t)| WireJson::Str(format!("{n}:{}", format_resolved_type(t))))
-                    .collect(),
-            ),
-        ),
-        (
-            "when",
-            inv.when_expr
-                .as_ref()
-                .map_or(WireJson::Null, |w| WireJson::Str(format_typed_expr(w))),
-        ),
-        ("body", WireJson::Str(format_typed_expr(&inv.body))),
-    ]);
-
-    let views_doc: Vec<WireJson> = fp
-        .views
-        .iter()
-        .filter_map(|vq| ir.visibility_cover.views.get(vq))
-        .map(|v| {
-            WireJson::obj([
-                ("qname", WireJson::Str(v.qname.clone())),
-                (
-                    "params",
-                    WireJson::Arr(
-                        v.params
-                            .iter()
-                            .map(|(n, t)| WireJson::Str(format!("{n}:{}", format_resolved_type(t))))
-                            .collect(),
-                    ),
-                ),
-                ("ret_ty", WireJson::Str(format_resolved_type(&v.ret_ty))),
-                ("body", WireJson::Str(format_typed_expr(&v.body))),
-            ])
-        })
-        .collect();
-
-    let data_docs: Vec<WireJson> = fp
-        .data_types
-        .iter()
-        .filter_map(|dq| ir.object_model.data_types.get(dq))
-        .map(|d| {
-            let ctors: Vec<WireJson> = d
-                .ctors
-                .iter()
-                .map(|c| {
-                    WireJson::obj([
-                        ("name", WireJson::Str(c.name.clone())),
-                        (
-                            "args",
-                            WireJson::Arr(
-                                c.args
-                                    .iter()
-                                    .map(|t| WireJson::Str(format_resolved_type(t)))
-                                    .collect(),
-                            ),
-                        ),
-                    ])
-                })
-                .collect();
-            WireJson::obj([
-                ("qname", WireJson::Str(d.qname.clone())),
-                ("is_finite", WireJson::Bool(d.is_finite)),
-                ("ctors", WireJson::Arr(ctors)),
-            ])
-        })
-        .collect();
-
-    // 対象スナップショットおよび bindings / SubjectRef が参照する全スナップショットの関連対象を収集する。
-    let mut snap_queue: Vec<String> = vec![snap_id.to_owned()];
-    for (bs, _) in bindings.values() {
-        snap_queue.push(bs.clone());
+impl<'a> EvalDigestContext<'a> {
+    pub(crate) fn new(ir: &'a UnifiedIr, bindings: &'a BTreeMap<String, (String, String)>) -> Self {
+        let mut subjects_by_snap_type: BTreeMap<&'a str, SubjectListByType<'a>> = BTreeMap::new();
+        let mut completes_by_snap_type: BTreeMap<&'a str, CompleteListByType<'a>> = BTreeMap::new();
+        for (sid, snap) in &ir.object_model.snapshots {
+            let mut by_ty: SubjectListByType<'a> = BTreeMap::new();
+            for (subj_id, subj) in &snap.subjects {
+                by_ty
+                    .entry(subj.type_qname.as_str())
+                    .or_default()
+                    .push((subj_id.as_str(), subj));
+            }
+            subjects_by_snap_type.insert(sid.as_str(), by_ty);
+            let mut c_by_ty: CompleteListByType<'a> = BTreeMap::new();
+            for c in &snap.completes {
+                c_by_ty.entry(c.type_qname.as_str()).or_default().push(c);
+            }
+            completes_by_snap_type.insert(sid.as_str(), c_by_ty);
+        }
+        Self {
+            ir,
+            bindings,
+            bindings_doc: bindings_wire(bindings),
+            limits_canonical: ir.limits.to_json().canonical(),
+            subjects_by_snap_type,
+            completes_by_snap_type,
+        }
     }
-    let mut visited_snaps = BTreeSet::new();
-    let mut snap_docs: BTreeMap<String, WireJson> = BTreeMap::new();
 
-    while let Some(sid) = snap_queue.pop() {
-        if !visited_snaps.insert(sid.clone()) {
-            continue;
-        }
-        let Some(snap) = ir.object_model.snapshots.get(&sid) else {
-            snap_docs.insert(sid, WireJson::Null);
-            continue;
+    pub(crate) fn compute_digest(
+        &self,
+        snap_id: &str,
+        inv_qname: &str,
+        violation_limit: ViolationLimit,
+    ) -> String {
+        self.compute_digests_for_labels(snap_id, &[snap_id.to_owned()], inv_qname, violation_limit)
+            .into_iter()
+            .next()
+            .unwrap_or_default()
+    }
+
+    pub(crate) fn compute_digests_for_labels(
+        &self,
+        snap_id: &str,
+        label_snap_ids: &[String],
+        inv_qname: &str,
+        violation_limit: ViolationLimit,
+    ) -> Vec<String> {
+        let Some(inv) = self.ir.constraint_system.invariants.get(inv_qname) else {
+            let d = sha256_digest(format!("missing_invariant:{inv_qname}").as_bytes());
+            return vec![d; label_snap_ids.len()];
         };
-        let mut subj_docs = Vec::new();
-        for (subj_id, subj) in &snap.subjects {
-            if !fp.entity_types.contains(&subj.type_qname) {
-                continue;
-            }
-            let include_all = fp.all_fields_types.contains(&subj.type_qname);
-            let read_set = fp.read_fields.get(&subj.type_qname);
-            let mut field_docs = BTreeMap::new();
-            for (fname, fstate) in &subj.fields {
-                if !include_all && !read_set.is_some_and(|fs| fs.contains(fname)) {
-                    continue;
-                }
-                match fstate {
-                    FieldState::Known {
-                        value,
-                        ty,
-                        provenance,
-                    } => {
-                        let mut ref_snaps = BTreeSet::new();
-                        collect_ir_value_snapshots(value, &mut ref_snaps);
-                        for rs in ref_snaps {
-                            if !visited_snaps.contains(&rs) {
-                                snap_queue.push(rs);
-                            }
-                        }
-                        field_docs.insert(
-                            fname.clone(),
-                            WireJson::obj([
-                                ("state", WireJson::Str("known".to_owned())),
-                                ("value", WireJson::Str(format_ir_value(value))),
-                                ("ty", WireJson::Str(format_resolved_type(ty))),
-                                ("provenance", provenance_wire(provenance)),
-                            ]),
-                        );
-                    }
-                    FieldState::Missing { ty } => {
-                        field_docs.insert(
-                            fname.clone(),
-                            WireJson::obj([
-                                ("state", WireJson::Str("missing".to_owned())),
-                                ("ty", WireJson::Str(format_resolved_type(ty))),
-                            ]),
-                        );
-                    }
-                }
-            }
-            let mut missing_keys_doc = BTreeMap::new();
-            for (fname, keys) in &subj.missing_map_keys {
-                if include_all || read_set.is_some_and(|fs| fs.contains(fname)) {
-                    missing_keys_doc.insert(
-                        fname.clone(),
-                        WireJson::Arr(keys.iter().cloned().map(WireJson::Str).collect()),
-                    );
-                }
-            }
-            let endpoints_doc = match &subj.arrow_endpoints {
-                Some((f, t)) => WireJson::Arr(vec![
-                    f.as_ref()
-                        .map_or(WireJson::Null, |s| WireJson::Str(s.clone())),
-                    t.as_ref()
-                        .map_or(WireJson::Null, |s| WireJson::Str(s.clone())),
-                ]),
-                None => WireJson::Null,
-            };
-            subj_docs.push(WireJson::obj([
-                ("id", WireJson::Str(subj_id.clone())),
-                ("type_qname", WireJson::Str(subj.type_qname.clone())),
-                ("is_arrow", WireJson::Bool(subj.is_arrow)),
-                (
-                    "owned_by",
-                    subj.owned_by
-                        .as_ref()
-                        .map_or(WireJson::Null, |s| WireJson::Str(s.clone())),
-                ),
-                (
-                    "children",
-                    WireJson::Arr(subj.children.iter().cloned().map(WireJson::Str).collect()),
-                ),
-                ("arrow_endpoints", endpoints_doc),
-                ("provenance", provenance_wire(&subj.provenance)),
-                ("fields", WireJson::Obj(field_docs.into())),
-                ("missing_map_keys", WireJson::Obj(missing_keys_doc.into())),
-            ]));
-        }
+        let fp = collect_invariant_footprint(self.ir, inv, self.bindings);
 
-        let mut complete_docs: Vec<WireJson> = snap
-            .completes
+        let inv_doc = WireJson::obj([
+            ("qname", WireJson::Str(inv.qname.clone())),
+            ("role", WireJson::Str(format!("{:?}", inv.role))),
+            (
+                "entity_params",
+                WireJson::Arr(
+                    inv.entity_params
+                        .iter()
+                        .map(|(n, t)| WireJson::Str(format!("{n}:{}", format_resolved_type(t))))
+                        .collect(),
+                ),
+            ),
+            (
+                "scalar_params",
+                WireJson::Arr(
+                    inv.scalar_params
+                        .iter()
+                        .map(|(n, t)| WireJson::Str(format!("{n}:{}", format_resolved_type(t))))
+                        .collect(),
+                ),
+            ),
+            (
+                "when",
+                inv.when_expr
+                    .as_ref()
+                    .map_or(WireJson::Null, |w| WireJson::Str(format_typed_expr(w))),
+            ),
+            ("body", WireJson::Str(format_typed_expr(&inv.body))),
+        ]);
+
+        let views_doc: Vec<WireJson> = fp
+            .views
             .iter()
-            .filter(|c| fp.entity_types.contains(&c.type_qname))
-            .map(|c| {
+            .filter_map(|vq| self.ir.visibility_cover.views.get(vq))
+            .map(|v| {
                 WireJson::obj([
-                    ("type_qname", WireJson::Str(c.type_qname.clone())),
+                    ("qname", WireJson::Str(v.qname.clone())),
                     (
-                        "filter",
-                        c.filter.as_ref().map_or(WireJson::Null, |(k, v)| {
-                            WireJson::Arr(vec![WireJson::Str(k.clone()), WireJson::Str(v.clone())])
-                        }),
+                        "params",
+                        WireJson::Arr(
+                            v.params
+                                .iter()
+                                .map(|(n, t)| {
+                                    WireJson::Str(format!("{n}:{}", format_resolved_type(t)))
+                                })
+                                .collect(),
+                        ),
                     ),
-                    ("provenance", provenance_wire(&c.provenance)),
+                    ("ret_ty", WireJson::Str(format_resolved_type(&v.ret_ty))),
+                    ("body", WireJson::Str(format_typed_expr(&v.body))),
                 ])
             })
             .collect();
-        complete_docs.sort_by_key(|w| w.to_canonical_json_line());
 
-        let doc_key = if sid == snap_id {
-            label_snap_id.to_owned()
-        } else {
-            sid
-        };
-        snap_docs.insert(
-            doc_key,
-            WireJson::obj([
-                ("mode", WireJson::Str(snap.mode.as_str().to_owned())),
-                ("subjects", WireJson::Arr(subj_docs)),
-                ("completes", WireJson::Arr(complete_docs)),
-            ]),
-        );
-    }
+        let data_docs: Vec<WireJson> = fp
+            .data_types
+            .iter()
+            .filter_map(|dq| self.ir.object_model.data_types.get(dq))
+            .map(|d| {
+                let ctors: Vec<WireJson> = d
+                    .ctors
+                    .iter()
+                    .map(|c| {
+                        WireJson::obj([
+                            ("name", WireJson::Str(c.name.clone())),
+                            (
+                                "args",
+                                WireJson::Arr(
+                                    c.args
+                                        .iter()
+                                        .map(|t| WireJson::Str(format_resolved_type(t)))
+                                        .collect(),
+                                ),
+                            ),
+                        ])
+                    })
+                    .collect();
+                WireJson::obj([
+                    ("qname", WireJson::Str(d.qname.clone())),
+                    ("is_finite", WireJson::Bool(d.is_finite)),
+                    ("ctors", WireJson::Arr(ctors)),
+                ])
+            })
+            .collect();
 
-    let mut pairs = vec![
-        (
-            "format_version",
-            WireJson::Nat(VERIFY_OUTCOMES_FORMAT_VERSION),
-        ),
-        ("snapshot", WireJson::Str(label_snap_id.to_owned())),
-        ("violation_limit", violation_limit_wire(violation_limit)),
-        ("bindings", bindings_wire(bindings)),
-        ("limits", WireJson::Str(ir.limits.to_json().canonical())),
-        ("invariant", inv_doc),
-        ("views", WireJson::Arr(views_doc)),
-        ("data_types", WireJson::Arr(data_docs)),
-        ("snapshots", WireJson::Obj(snap_docs.into())),
-    ];
-    if fp.has_fn_call {
-        pairs.push(("full_ir_digest", WireJson::Str(ir.ir_digest.clone())));
+        // 対象スナップショットおよび bindings / SubjectRef が参照する全スナップショットの関連対象を収集する。
+        let mut snap_queue: Vec<String> = vec![snap_id.to_owned()];
+        for (bs, _) in self.bindings.values() {
+            snap_queue.push(bs.clone());
+        }
+        let mut visited_snaps = BTreeSet::new();
+        let mut raw_snap_docs: BTreeMap<String, WireJson> = BTreeMap::new();
+
+        while let Some(sid) = snap_queue.pop() {
+            if !visited_snaps.insert(sid.clone()) {
+                continue;
+            }
+            let Some(snap) = self.ir.object_model.snapshots.get(&sid) else {
+                raw_snap_docs.insert(sid, WireJson::Null);
+                continue;
+            };
+            let mut matched_subjects: Vec<(&str, &IrSubject)> = Vec::new();
+            if let Some(by_ty) = self.subjects_by_snap_type.get(sid.as_str()) {
+                for ty_qname in &fp.entity_types {
+                    if let Some(list) = by_ty.get(ty_qname.as_str()) {
+                        matched_subjects.extend(list.iter().copied());
+                    }
+                }
+            }
+            if fp.entity_types.len() > 1 {
+                matched_subjects.sort_unstable_by_key(|(id, _)| *id);
+            }
+            let mut subj_docs = Vec::with_capacity(matched_subjects.len());
+            for (subj_id, subj) in matched_subjects {
+                let include_all = fp.all_fields_types.contains(&subj.type_qname);
+                let read_set = fp.read_fields.get(&subj.type_qname);
+                let mut field_docs = BTreeMap::new();
+                for (fname, fstate) in &subj.fields {
+                    if !include_all && !read_set.is_some_and(|fs| fs.contains(fname)) {
+                        continue;
+                    }
+                    match fstate {
+                        FieldState::Known {
+                            value,
+                            ty,
+                            provenance,
+                        } => {
+                            let mut ref_snaps = BTreeSet::new();
+                            collect_ir_value_snapshots(value, &mut ref_snaps);
+                            for rs in ref_snaps {
+                                if !visited_snaps.contains(&rs) {
+                                    snap_queue.push(rs);
+                                }
+                            }
+                            field_docs.insert(
+                                fname.clone(),
+                                WireJson::obj([
+                                    ("state", WireJson::Str("known".to_owned())),
+                                    ("value", WireJson::Str(format_ir_value(value))),
+                                    ("ty", WireJson::Str(format_resolved_type(ty))),
+                                    ("provenance", provenance_wire(provenance)),
+                                ]),
+                            );
+                        }
+                        FieldState::Missing { ty } => {
+                            field_docs.insert(
+                                fname.clone(),
+                                WireJson::obj([
+                                    ("state", WireJson::Str("missing".to_owned())),
+                                    ("ty", WireJson::Str(format_resolved_type(ty))),
+                                ]),
+                            );
+                        }
+                    }
+                }
+                let mut missing_keys_doc = BTreeMap::new();
+                for (fname, keys) in &subj.missing_map_keys {
+                    if include_all || read_set.is_some_and(|fs| fs.contains(fname)) {
+                        missing_keys_doc.insert(
+                            fname.clone(),
+                            WireJson::Arr(keys.iter().cloned().map(WireJson::Str).collect()),
+                        );
+                    }
+                }
+                let endpoints_doc = match &subj.arrow_endpoints {
+                    Some((f, t)) => WireJson::Arr(vec![
+                        f.as_ref()
+                            .map_or(WireJson::Null, |s| WireJson::Str(s.clone())),
+                        t.as_ref()
+                            .map_or(WireJson::Null, |s| WireJson::Str(s.clone())),
+                    ]),
+                    None => WireJson::Null,
+                };
+                subj_docs.push(WireJson::obj([
+                    ("id", WireJson::Str(subj_id.to_owned())),
+                    ("type_qname", WireJson::Str(subj.type_qname.clone())),
+                    ("is_arrow", WireJson::Bool(subj.is_arrow)),
+                    (
+                        "owned_by",
+                        subj.owned_by
+                            .as_ref()
+                            .map_or(WireJson::Null, |s| WireJson::Str(s.clone())),
+                    ),
+                    (
+                        "children",
+                        WireJson::Arr(subj.children.iter().cloned().map(WireJson::Str).collect()),
+                    ),
+                    ("arrow_endpoints", endpoints_doc),
+                    ("provenance", provenance_wire(&subj.provenance)),
+                    ("fields", WireJson::Obj(field_docs.into())),
+                    ("missing_map_keys", WireJson::Obj(missing_keys_doc.into())),
+                ]));
+            }
+
+            let mut complete_docs: Vec<WireJson> = Vec::new();
+            if let Some(c_by_ty) = self.completes_by_snap_type.get(sid.as_str()) {
+                for ty_qname in &fp.entity_types {
+                    if let Some(list) = c_by_ty.get(ty_qname.as_str()) {
+                        for c in list {
+                            complete_docs.push(WireJson::obj([
+                                ("type_qname", WireJson::Str(c.type_qname.clone())),
+                                (
+                                    "filter",
+                                    c.filter.as_ref().map_or(WireJson::Null, |(k, v)| {
+                                        WireJson::Arr(vec![
+                                            WireJson::Str(k.clone()),
+                                            WireJson::Str(v.clone()),
+                                        ])
+                                    }),
+                                ),
+                                ("provenance", provenance_wire(&c.provenance)),
+                            ]));
+                        }
+                    }
+                }
+            }
+            if complete_docs.len() > 1 {
+                complete_docs.sort_by_key(|w| w.to_canonical_json_line());
+            }
+
+            raw_snap_docs.insert(
+                sid,
+                WireJson::obj([
+                    ("mode", WireJson::Str(snap.mode.as_str().to_owned())),
+                    ("subjects", WireJson::Arr(subj_docs)),
+                    ("completes", WireJson::Arr(complete_docs)),
+                ]),
+            );
+        }
+
+        let vlim_wire = violation_limit_wire(violation_limit);
+        let mut out = Vec::with_capacity(label_snap_ids.len());
+        for (idx, label_snap_id) in label_snap_ids.iter().enumerate() {
+            let is_last = idx + 1 == label_snap_ids.len();
+            let snap_docs: BTreeMap<String, WireJson> = if label_snap_id == snap_id {
+                if is_last {
+                    std::mem::take(&mut raw_snap_docs)
+                } else {
+                    raw_snap_docs.clone()
+                }
+            } else {
+                let mut renamed: BTreeMap<String, WireJson> = raw_snap_docs
+                    .iter()
+                    .filter(|(k, _)| k.as_str() != snap_id && k.as_str() != label_snap_id)
+                    .map(|(k, v)| (k.clone(), v.clone()))
+                    .collect();
+                if let Some(target_doc) = raw_snap_docs.get(snap_id) {
+                    renamed.insert(label_snap_id.clone(), target_doc.clone());
+                }
+                renamed
+            };
+            let mut pairs = vec![
+                (
+                    "format_version",
+                    WireJson::Nat(VERIFY_OUTCOMES_FORMAT_VERSION),
+                ),
+                ("snapshot", WireJson::Str(label_snap_id.clone())),
+                ("violation_limit", vlim_wire.clone()),
+                ("bindings", self.bindings_doc.clone()),
+                ("limits", WireJson::Str(self.limits_canonical.clone())),
+                ("invariant", inv_doc.clone()),
+                ("views", WireJson::Arr(views_doc.clone())),
+                ("data_types", WireJson::Arr(data_docs.clone())),
+                ("snapshots", WireJson::Obj(snap_docs.into())),
+            ];
+            if fp.has_fn_call {
+                pairs.push(("full_ir_digest", WireJson::Str(self.ir.ir_digest.clone())));
+            }
+            let doc = WireJson::obj(pairs);
+            out.push(sha256_digest(doc.to_canonical_json_line().as_bytes()));
+        }
+        out
     }
-    let doc = WireJson::obj(pairs);
-    sha256_digest(doc.to_canonical_json_line().as_bytes())
 }
 
 #[derive(Clone, Debug)]
@@ -719,16 +793,14 @@ pub(crate) struct PerInvariantOutcomeRecord {
 }
 
 impl PerInvariantOutcomeRecord {
-    pub(crate) fn from_eval_outcome(
-        ir: &UnifiedIr,
+    pub(crate) fn from_eval_outcome_with_ctx(
+        digest_ctx: &EvalDigestContext<'_>,
         snap_id: &str,
-        bindings: &BTreeMap<String, (String, String)>,
         violation_limit: ViolationLimit,
         out: &InvariantEvalOutcome,
         findings_for_inv: Vec<Finding>,
     ) -> Self {
-        let eval_digest =
-            compute_invariant_eval_digest(ir, snap_id, &out.qname, bindings, violation_limit);
+        let eval_digest = digest_ctx.compute_digest(snap_id, &out.qname, violation_limit);
         match &out.status {
             InvariantStatus::Established {
                 checked_tuples,
@@ -885,7 +957,7 @@ fn load_and_validate_diff_handle(
             format!("`--from-diff` expects a diff handle without `#idx`, got `{raw_diff_href}`"),
         ));
     }
-    let stored = load_handle(state_dir, &href.handle)?;
+    let (stored, ev) = load_handle_with_evidence(state_dir, &href.handle)?;
     if stored.command != "diff" {
         return Err(IrError::invalid(
             "invalid_diff_handle",
@@ -904,7 +976,6 @@ fn load_and_validate_diff_handle(
             ),
         ));
     }
-    let ev = load_evidence(state_dir, &stored.handle)?;
     let Some(cone_val) = ev.certificates.get("invalidation_cone") else {
         return Err(IrError::invalid(
             "invalid_diff_handle",
@@ -987,17 +1058,15 @@ fn try_parse_baseline_handle(
     handle_id: &str,
     expected_snap: &str,
     allowed_snaps: &[String],
-    expected_bindings: &BTreeMap<String, (String, String)>,
-    expected_limit: ViolationLimit,
+    expected_bindings_canon: &str,
+    expected_limit_canon: &str,
     unaffected_digests: &BTreeMap<String, Vec<String>>,
 ) -> Result<ParsedBaseline, BaselineCheckErr> {
-    let stored =
-        load_handle(state_dir, handle_id).map_err(|e| BaselineCheckErr::Malformed(e.message))?;
+    let (stored, ev) = load_handle_with_evidence(state_dir, handle_id)
+        .map_err(|e| BaselineCheckErr::Malformed(e.message))?;
     if stored.command != "verify" {
         return Err(BaselineCheckErr::NotVerify);
     }
-    let ev = load_evidence(state_dir, &stored.handle)
-        .map_err(|e| BaselineCheckErr::Malformed(e.message))?;
     let Some(vo_val) = ev.certificates.get("verify_outcomes") else {
         return Err(BaselineCheckErr::NoOutcomes);
     };
@@ -1030,16 +1099,13 @@ fn try_parse_baseline_handle(
     let b_wire = vo.get("bindings").ok_or_else(|| {
         BaselineCheckErr::Malformed("missing verify_outcomes.bindings".to_owned())
     })?;
-    if b_wire.to_canonical_json_line() != bindings_wire(expected_bindings).to_canonical_json_line()
-    {
+    if b_wire.to_canonical_json_line() != expected_bindings_canon {
         return Err(BaselineCheckErr::BindingsMismatch);
     }
     let lim_wire = vo.get("violation_limit").ok_or_else(|| {
         BaselineCheckErr::Malformed("missing verify_outcomes.violation_limit".to_owned())
     })?;
-    if lim_wire.to_canonical_json_line()
-        != violation_limit_wire(expected_limit).to_canonical_json_line()
-    {
+    if lim_wire.to_canonical_json_line() != expected_limit_canon {
         return Err(BaselineCheckErr::LimitMismatch);
     }
     let invs_arr = vo
@@ -1049,6 +1115,8 @@ fn try_parse_baseline_handle(
         })?
         .as_arr("verify_outcomes.invariants")
         .map_err(|e| BaselineCheckErr::Malformed(e.message))?;
+
+    // 非影響不変条件のみを抽出し、Finding デシリアライズ前に eval_digest を即照合して早期リジェクトする。
     let mut parsed_map: BTreeMap<String, InheritedInvariantOutcome> = BTreeMap::new();
     for item in invs_arr {
         let obj = item
@@ -1057,13 +1125,22 @@ fn try_parse_baseline_handle(
         let qname = obj
             .get("qname")
             .and_then(|v| v.as_str("qname").ok())
-            .ok_or_else(|| BaselineCheckErr::Malformed("missing qname".to_owned()))?
-            .to_owned();
+            .ok_or_else(|| BaselineCheckErr::Malformed("missing qname".to_owned()))?;
+        let Some(expected_digests) = unaffected_digests.get(qname) else {
+            continue;
+        };
         let eval_digest = obj
             .get("eval_digest")
             .and_then(|v| v.as_str("eval_digest").ok())
-            .ok_or_else(|| BaselineCheckErr::Malformed("missing eval_digest".to_owned()))?
-            .to_owned();
+            .ok_or_else(|| BaselineCheckErr::Malformed("missing eval_digest".to_owned()))?;
+        let expected_digest = expected_digests
+            .get(ancestor_distance)
+            .or_else(|| expected_digests.first());
+        if expected_digest.map(String::as_str) != Some(eval_digest) {
+            return Err(BaselineCheckErr::DigestMismatch {
+                qname: qname.to_owned(),
+            });
+        }
         let status = obj
             .get("status")
             .and_then(|v| v.as_str("status").ok())
@@ -1099,10 +1176,10 @@ fn try_parse_baseline_handle(
             }
         }
         parsed_map.insert(
-            qname.clone(),
+            qname.to_owned(),
             InheritedInvariantOutcome {
-                qname,
-                eval_digest,
+                qname: qname.to_owned(),
+                eval_digest: eval_digest.to_owned(),
                 status,
                 checked_tuples,
                 not_applicable_tuples,
@@ -1114,17 +1191,11 @@ fn try_parse_baseline_handle(
         );
     }
 
-    for (qname, expected_digests) in unaffected_digests {
-        let Some(rec) = parsed_map.get(qname) else {
-            return Err(BaselineCheckErr::MissingInvariant(qname.clone()));
-        };
-        let expected_digest = expected_digests
-            .get(ancestor_distance)
-            .or_else(|| expected_digests.first());
-        if expected_digest != Some(&rec.eval_digest) {
-            return Err(BaselineCheckErr::DigestMismatch {
-                qname: qname.clone(),
-            });
+    if parsed_map.len() < unaffected_digests.len() {
+        for qname in unaffected_digests.keys() {
+            if !parsed_map.contains_key(qname) {
+                return Err(BaselineCheckErr::MissingInvariant(qname.clone()));
+            }
         }
     }
 
@@ -1136,42 +1207,11 @@ fn try_parse_baseline_handle(
     })
 }
 
-fn canonical_inherited_fingerprint(rec: &InheritedInvariantOutcome) -> String {
-    let norm_findings: Vec<WireJson> = rec
-        .findings
-        .iter()
-        .map(|f| {
-            let mut cloned = f.clone();
-            cloned.id.clear();
-            cloned.to_wire_json()
-        })
-        .collect();
-    WireJson::obj([
-        ("status", WireJson::Str(rec.status.clone())),
-        ("checked_tuples", WireJson::Nat(rec.checked_tuples as u64)),
-        (
-            "not_applicable_tuples",
-            WireJson::Nat(rec.not_applicable_tuples as u64),
-        ),
-        (
-            "reported_violations",
-            WireJson::Nat(rec.reported_violations as u64),
-        ),
-        (
-            "total_violations",
-            WireJson::Nat(rec.total_violations as u64),
-        ),
-        ("truncated", WireJson::Bool(rec.truncated)),
-        ("findings", WireJson::Arr(norm_findings)),
-    ])
-    .to_canonical_json_line()
-}
-
 pub(crate) struct IncrementalVerifyArgs<'a> {
     pub ir: &'a UnifiedIr,
+    pub digest_ctx: &'a EvalDigestContext<'a>,
     pub state_dir: &'a Path,
     pub snap_id: &'a str,
-    pub bindings: &'a BTreeMap<String, (String, String)>,
     pub violation_limit: ViolationLimit,
     pub target_names: &'a [String],
     pub raw_diff_href: &'a str,
@@ -1183,9 +1223,9 @@ pub(crate) fn plan_incremental_verify(
 ) -> IrResult<IncrementalPlan> {
     let IncrementalVerifyArgs {
         ir,
+        digest_ctx,
         state_dir,
         snap_id,
-        bindings,
         violation_limit,
         target_names,
         raw_diff_href,
@@ -1201,19 +1241,12 @@ pub(crate) fn plan_incremental_verify(
         if diff.affected_law_decls.contains(qname) {
             affected_invariants.push(qname.clone());
         } else {
-            let digs: Vec<String> = allowed_snaps
-                .iter()
-                .map(|anc| {
-                    compute_invariant_eval_digest_with_label(
-                        ir,
-                        snap_id,
-                        anc,
-                        qname,
-                        bindings,
-                        violation_limit,
-                    )
-                })
-                .collect();
+            let digs = digest_ctx.compute_digests_for_labels(
+                snap_id,
+                &allowed_snaps,
+                qname,
+                violation_limit,
+            );
             unaffected_digests.insert(qname.clone(), digs);
         }
     }
@@ -1229,6 +1262,9 @@ pub(crate) fn plan_incremental_verify(
         });
     }
 
+    let expected_bindings_canon = digest_ctx.bindings_doc.to_canonical_json_line();
+    let expected_limit_canon = violation_limit_wire(violation_limit).to_canonical_json_line();
+
     let chosen_baseline = if let Some(raw_b) = explicit_baseline {
         let href = HandleRef::parse(raw_b)?;
         if href.candidate_index.is_some() {
@@ -1242,8 +1278,8 @@ pub(crate) fn plan_incremental_verify(
             &href.handle,
             snap_id,
             &allowed_snaps,
-            bindings,
-            violation_limit,
+            &expected_bindings_canon,
+            &expected_limit_canon,
             &unaffected_digests,
         ) {
             Ok(b) => b,
@@ -1345,60 +1381,49 @@ pub(crate) fn plan_incremental_verify(
             }
         }
         handle_ids.sort();
-        let mut valid: Vec<ParsedBaseline> = Vec::new();
+        // 決定論的優先順位 `(ancestor_distance, is_incremental, handle)` の最小要素を探す。
+        // `handle_ids` は辞書順ソート済みのため、`(0, false, hid)` に最初に一致した時点でそれが一意の最小候補となり
+        // 残余の履歴ハンドルを走査せずに安全に打ち切れる（改ざん検証 + eval_digest 一致により結果は決定論的に一意）。
+        let mut best: Option<ParsedBaseline> = None;
         for hid in handle_ids {
             if let Ok(pb) = try_parse_baseline_handle(
                 state_dir,
                 &hid,
                 snap_id,
                 &allowed_snaps,
-                bindings,
-                violation_limit,
+                &expected_bindings_canon,
+                &expected_limit_canon,
                 &unaffected_digests,
             ) {
-                valid.push(pb);
+                let is_optimal = pb.ancestor_distance == 0 && !pb.is_incremental;
+                let replace = match &best {
+                    None => true,
+                    Some(cur) => {
+                        (pb.ancestor_distance, pb.is_incremental, pb.handle.as_str())
+                            < (
+                                cur.ancestor_distance,
+                                cur.is_incremental,
+                                cur.handle.as_str(),
+                            )
+                    }
+                };
+                if replace {
+                    best = Some(pb);
+                }
+                if is_optimal {
+                    break;
+                }
             }
         }
-        if valid.is_empty() {
-            return Err(IrError::invalid(
+        best.ok_or_else(|| {
+            IrError::invalid(
                 "baseline_not_found",
                 format!(
                     "no matching prior `verify` baseline handle found for snapshot `{snap_id}` covering all {} unaffected invariant(s) with matching eval digests; run full `archsig verify` first or pass `--baseline <h_ver>`",
                     unaffected_digests.len()
                 ),
-            ));
-        }
-        // 全候補が非影響不変条件の判定で一致することを確認する（矛盾があれば fail-closed）。
-        let first = &valid[0];
-        for other in &valid[1..] {
-            for qname in unaffected_digests.keys() {
-                let fp_a = first
-                    .outcomes
-                    .get(qname)
-                    .map(canonical_inherited_fingerprint);
-                let fp_b = other
-                    .outcomes
-                    .get(qname)
-                    .map(canonical_inherited_fingerprint);
-                if fp_a != fp_b {
-                    return Err(IrError::invalid(
-                        "ambiguous_baseline",
-                        format!(
-                            "multiple candidate baseline handles (`{}` vs `{}`) disagree on unaffected invariant `{qname}`; pass `--baseline <h_ver>` explicitly",
-                            first.handle, other.handle
-                        ),
-                    ));
-                }
-            }
-        }
-        // 最も近いスナップショット（自身優先）かつ非増分の完全 `verify` ベースラインを優先し、同率なら辞書順先頭を決定論選択する。
-        valid.sort_by(|a, b| {
-            a.ancestor_distance
-                .cmp(&b.ancestor_distance)
-                .then_with(|| a.is_incremental.cmp(&b.is_incremental))
-                .then_with(|| a.handle.cmp(&b.handle))
-        });
-        valid.remove(0)
+            )
+        })?
     };
 
     let mut inherited = BTreeMap::new();

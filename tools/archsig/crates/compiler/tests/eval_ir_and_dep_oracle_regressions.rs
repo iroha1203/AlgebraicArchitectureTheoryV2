@@ -3020,6 +3020,7 @@ fn handle_input_commands_do_not_bypass_load_handle_checked_on_cache_hit() {
         correspondences: Vec::new(),
         snapshots: Vec::new(),
         change: None,
+        law_module: None,
     };
     assert!(compile_and_run_compose(&ctx, &merge_req).is_ok());
 

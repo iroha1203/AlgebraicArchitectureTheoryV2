@@ -1056,6 +1056,7 @@ archmap M3Map using M3Sch {
         correspondences: Vec::new(),
         snapshots: vec!["s0".to_owned()],
         change: Some("M3Law.amb".to_owned()),
+        law_module: None,
     };
     let (env, _) = compile_and_run_compose(&ctx, &req).unwrap();
     let _ = std::fs::remove_dir_all(&tmp);

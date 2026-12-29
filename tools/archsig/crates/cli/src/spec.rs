@@ -402,7 +402,7 @@ pub(crate) const COMMAND_SPECS: &[CommandSpec] = &[
             ),
             (
                 "merge",
-                "--merge (H1 H2... [--correspondence DECL]... | --expose E1,E2,E3... [--correspondence DECL]... | --correspondence DECL...) [--change DECL] [--snapshot ID]",
+                "--merge (H1 H2... [--correspondence DECL]... | --expose E1,E2,E3... [--correspondence DECL]... | --correspondence DECL...) [--change DECL] [--law-module MOD] [--snapshot ID]",
             ),
             (
                 "visibility",
@@ -437,6 +437,7 @@ pub(crate) const COMMAND_SPECS: &[CommandSpec] = &[
             FlagSpec::value_flag("--join"),
             FlagSpec::value_flag("--expose"),
             FlagSpec::value_flag("--change"),
+            FlagSpec::value_flag("--law-module"),
             FlagSpec::value_flag("--before-law"),
             FlagSpec::value_flag("--after-law"),
             FlagSpec::value_flag("--max-steps"),
