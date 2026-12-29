@@ -608,3 +608,556 @@ $$
 $a_j$ は第 $j$ ビットだけ 0 の語とする。$\{X,S\setminus\{a_1\},\ldots,S\setminus\{a_m\}\}$ と
 $X$ の所属関係を全極大直積で覆い、中央に $S\times\{X\}$ を追加する。
 二案で十分なら二案又は全案数、対角の追加承認が新しい障害を作れば初めて失敗するのは $m$ 案と予測する。
+
+### 4.2　どの閉部分を通るか
+
+[紙上証明済み・査読通過] **部分命題（承認の射影空間）。** $A$ は単位的可換環、$D$ は空でない有限集合とする。
+$Y_D$ は $X$ 上固有で、$z_d\ne0$ の標準開集合では $Z_d$ を経由する。
+$\mathcal O_X\to\mathbf R\pi_*\mathcal O_{Y_D}$ が同型であるための必要十分条件は
+
+$$
+ 0\longrightarrow A\longrightarrow\bigoplus_d A/I_d
+ \longrightarrow\bigoplus_{d<e} A/(I_d+I_e)\longrightarrow\cdots
+ \longrightarrow A/\sum_d I_d\longrightarrow 0                           \tag{4.2}
+$$
+
+の完全性である。矢印は制限の交代和。$x$ の剰余体上のファイバーは $x\in Z_d$ の数を $B(x)$ とすると
+$\mathbb P^{B(x)-1}$ で、0 個なら空である。
+
+**導出。** 射影空間の閉部分なので固有であり、体上では禁止した $z_d$ が 0 となる。
+各標準開集合とその有限交叉はアフィン。従って大域切断の導来関手をその Čech 複体で計算できる。
+総次数 0 の Laurent 単項式 $z^\nu$ ごとに直和分解する。正、負の指数の添字集合を $P,N$ とする。
+空でない $J\subseteq D$ で $z_j$ を全て可逆化した項における係数は
+
+$$
+  \begin{cases}
+    A/\sum_{j\in J\cup P}I_j & (N\subseteq J),\\
+    0 & (\text{それ以外}).
+  \end{cases}
+$$
+
+$\nu\ne0$ なら $P,N$ はともに非空。$p\in P$ を一つ固定すると $J$ と $J\cup\{p\}$ の間の写像は恒等。
+$p$ の挿入位置の符号を付けた逆写像（$p$ のない項では 0）が縮約を与える。$N$ が空でないから
+$p$ を消しても空集合へ出ない。$\nu=0$ で残るものに単位を加えたのが (4.2) である。
+計算は $A$ の局所化と可換で、構造層についても従う。
+
+[反証済み no-go] **平面での不可能性。** 体 $K$ 上 $A=K[x,y]/(xy(x-y))$ とする。
+最初の二直線では 0、対角線では $x$ という関数は、二直線ずつのスキームとしての交わりで一致する。
+全体で最初の二直線上 0 の多項式は $xy$ の倍数で、対角線上 $x$ にはならない。
+どの $\pi$ でも開集合ごとに三直線のいずれかを経由すれば、引き戻した三つの関数は
+重なりで一致し、$Y$ に一つの正則関数を作る。
+単位が同型で固有なら $\pi$ は全射である。実際、像の外の開集合で構造層が消えてしまう。
+各直線の一般点を持ち上げれば降りた関数は指定の三つと一致するはずで矛盾。
+この障害は (4.2) の最初の関数の貼り合わせにあり、射影空間を他の中間抽象に替えても消えない。
+二つなら $\bigcap I_d=0$ の下で (4.2) は常に完全なので三つが最小である。
+対して三本の座標軸では、定数項を共有する三つの一変数多項式はその和から定数項の二倍を引けば降りる。
+高次の項も次の分解で消える。点だけの被覆では区別できない。
+
+[紙上証明済み・査読通過] **同時に初期化できる Law。** 係数環を $B$、有限な変更箇所を $V$ とする。
+各 $v$ を初期値へ戻す $B$ 代数自己準同型 $e_v:A\to A$ が冪等で互いに可換であるとする。
+$S\subseteq V$ だけを使う閉部分は $\prod_{v\notin S}e_v$ の核で切る。
+加群として $A=\bigoplus_{F\subseteq V} A_F$、
+$A_F=\operatorname{im}(\prod_{v\in F}(1-e_v)\prod_{v\notin F}e_v)$ である。
+$A_F A_H\subseteq A_{F\cup H}$ で、$S$ への制限は $F\subseteq S$ の項だけを残す。
+ゆえに (4.2) は $A_F$ ごとに $F\subseteq S_d$ となる承認を頂点とした単体の増大余鎖複体になる。
+**$A_F\ne0$ の全ての $F$ を覆うことが必要十分**である。
+この場合は縮約が係数環上で分裂しており、$B$ の任意の変更後も保存する。
+平坦性・被約性は要らない。初期化の交換則がない場合の十分性には (4.2) 自体が使える。
+
+[反証済み no-go] 一点だけの台を保っても $A=K[u]/u^2,\ I=(u)$ では $u$ を失う。
+また $B$ の変更と $X$ 上の任意の基底変換は違う。
+例えば $K[x,y]/xy$ の二軸を $x=y$ に引き戻すと両イデアルが $(x)$ になり、この一例に帰着する。
+従って正則関数の保存と、任意の試験環の全ての点の持ち上げは分ける。
+
+
+### 4.3　局所変更を他部門と独立に実行するための必要十分条件
+
+[紙上証明済み・査読通過] **表示と費用を固定する。** 部門 $i$ に一つ以上の入力欄を持たせる。以下で「口」と呼ぶのは
+候補を一つ選ぶ入力欄で、一部門に複数あればそれらも独立に選ぶ。候補名 $v$ にその口の名前も含める。
+全ての口に一つずつ候補を与える許可組の集合を $R$ とし、各候補は少なくとも一度許可されるとする。
+$K$ は許可組の部分集合全体からなる単体複体。$V_i$ は部門 $i$ の候補名の集合、$V$ はその直和集合。
+一つの承認は各口に非空の候補集合を指定し、その全ての組合せを許すものとする。
+$S_i$ は部門内の指定の束、$S=\bigcup_i S_i$ と書く。数えるのは口別の総数ではなく、部門別に使い回す
+束の種類 $M_i$ である。
+
+[紙上証明済み・査読通過] 非零可換環 $B$ 上で、$v$ に $w_v\ge1$ 個の独立な変更値 $u_{v,j}$ を持たせる。
+同じ候補の全ての欄を 0 に戻す操作を初期化とする。まず公開空間を
+
+$$
+ A_K=B[u_{v,j}]\big/\left(\ \prod_{v\in F}u_{v,j_v}:
+                    F\notin K,\quad 1\le j_v\le w_v\ \right),\qquad
+ X_K=\operatorname{Spec}A_K                                                   \tag{4.3}
+$$
+
+とする。重み 1 なら Stanley–Reisner 環である。これは当該変更を同時に行うことを禁ずる Law であり、
+例えば候補が三つずつでただ一組を禁じるだけでも、各二者試験が通る三次障害となる。
+複雑な許可表を作る前段の Law は単調でなくてよい。許否の計算を省けるとは主張しない。
+一つの候補に関する他の整数多項式の応答は、例えば $r_{v,j}=u_{v,j}+u_{v,j}^2$ を追加の公開量として読める。
+以下の一般化では積で書けない制約も扱う。
+
+[紙上証明済み・査読通過] **比較対象を辞書から独立に定義する。** 任意の固有な $\pi:Y\to X_K$ で構造層の単位が同型となるものを候補とする。
+特定のブローアップの形、既約性、滑らかさは要求しない。一つの剰余体上の原点の上で調べる。
+点 $y$ で $u_{v,1}$ の引き戻しが局所環で 0 でないとき、その候補は $y$ のどの近傍でも消えない。
+このような候補の全体を $S(y)$ とする。点での値は全て 0 であることに注意する。
+次の検査を行う。
+
+1. 異なる口で消えない候補を一つずつ任意個選べば、引き戻した $u_{v,1}$ の積も 0 でない。
+   これは他部門を読まずに変更を合成するときの必要な検査である。
+2. 全ての口が残った点で、各 $v\in S(y)$ の変更値の各単位方向を、それぞれ部門内の有料欄で出せる。
+   他部門の欄と承認状態は凍結する。一欄は一つのスカラーであり、点ごとに固定した微分で公開量に写る。
+   一部門で用意できる欄は $h_i$ 個。ここでは像に入ることを検査し、最少何欄で出せるかは別に測る。
+   **既に許された組**に対しては、同じ局所手順で実際の変更も同時に実行できることを要求する。
+   すなわち選択した候補の集合が $K$ の顔である場合を検査する。これだけでは独立に選び直してよいとはいえない。
+3. 登録費は全ての口が残る点で得た **包含極大な**
+   $S(y)$ の部門別制限の種類を一単位として測る。各極大な範囲で同じ制限に同じ局所手順を使える実装を求める。
+   使用範囲を狭く告知するだけなら種類を増やさない。異なる許可リストを一つの万能プログラムで解釈しても
+   リストが異なれば別に数える。登録と実行の費用を混ぜない。
+
+[紙上証明済み・査読通過] **部分定理（任意の中間空間からの下界、逆構成付き）。**
+この検査を通り、部門 $i$ の種類数が $m_i$ 以下となる中間抽象が存在するための必要十分条件は、
+$R$ を覆う承認表で
+
+$$
+       M_i\le m_i,\qquad
+       \sum_{v\in S_i} w_v\le h_i\quad(\text{各行、各 } i)                     \tag{4.4}
+$$
+
+となるものがあることである。必要性には 2 の一次での可解性だけでよく、十分性では
+任意の $B$ 代数に値を取る同時変更まで実現し、各単位方向を一欄で出せる。
+
+**必要性。** 体への特殊化で問題になるときは、一つの体 $k$ を持つ $B$ の素点を選ぶ。
+各許可組 $F$ に沿って、その $u_{v,1}$ を全て $t$、残りを 0 として
+$\operatorname{Spec} k[[t]]\to X_K$ を取る。単位と固有性から全射である。
+一般点の上の一点を取り、その閉包の像は閉じているので原点上のある $y$ を含む。
+$y$ の局所環で $u_{v,1}$ は $v\in F$ なら消えない。一般化した点で非零だからである。
+従って $F\subseteq S(y)$。検査 1 と (4.3) から $S(y)$ 内でどの組合せを取っても許される。
+有限なので極大なものだけで全許可組が覆われる。
+部門ごとに $v\in S_i(y)$ の各単位方向は線形独立であり、検査 2 の同じ微分の像に入る。
+階数は $h_i$ 以下。これは非線形な内部実装に対しても有効な制約である。
+種類数の主張は検査 3 から従う。
+
+**十分性。** (4.4) の表で $I_d=(u_{v,j}:v\notin S(d))$ とし $Y_D$ を作る。
+初期化分解の非零部分はちょうど $K$ なので (4.2) が完全である。
+原点上で $z_d\ne0$ となる行の集合を $J$ とする。その局所環では
+$S(y)=\bigcap_{d\in J} S(d)$ である。含まれない座標は定義式により消える。
+逆に同じ剰余体上で $[z]$ をその値に保ち、共通部分内の任意の顔の各変数を独立な不定元にできる。
+従って各変数もそれらの積も消えない。検査 1 が通る。任意の $B$ 代数上の実行には $B$ 上の行の座標点を使い、一般の $y$ からの実行は $\kappa(y)$ 代数で行う。
+各行の座標点では行そのものが現れ、
+他の点で現れる極大な範囲は増えない。
+その行で部門ごとに候補名と欄番号順に有料スカラーを割り当て、$[z]$ を固定する。
+一つの口から一候補を選べば異なる口の全ての組合せが顔になるので、任意の変更値がそのまま使える。
+極大でない点ではそれを含む行の手順に従い、消えた候補は値を 0 に保つ。
+これはアフィンな一つの局所手順を選んでからの実行であり、どの行かを射影空間上の一つの正則関数で読む必要はない。
+
+
+### 4.4　非線形と整数で残る費用差
+
+[紙上証明済み・査読通過] (4.3) で候補ごとに **任意の局所 Law**
+$B[u_{v,1},\ldots,u_{v,w_v}]/J_v$ を入れられる。各座標軸を含むとする。
+今度はその Law を満たす変更だけを要求する。例えば $6u_1u_2=0$、$u_1u_2(u_1+u_2-1)=0$、
+$(u_1u_2)^2=0$ が入る。前者は整数上ねじれがあり、二番目では $(2,-1)$ が許可されても
+$(1,-1)$ は許されない。初期化は依然可換、各許可組の軸だけを残す試験も使える。
+従って (4.4) は同じ証明で必要十分である。単位方向の独立性だけを使う必要性と、
+**許可された変更全体**を同じ欄で実現する十分性を分けている。
+
+[紙上証明済み・査読通過] **費用。** 各 $u_{v,j}$ が $p\ge2$ 箇所の公開先に同じ値として現れる Law を置く。
+一箇所を主欄にし他の $p-1$ 箇所をそれに等置すれば公開空間は変わらない。
+候補辺は手で編集するスカラー欄で、値が変わったもの一つを 1 とする。出力の機械的な生成は
+編集に数えず、生成の導入と保守には別の固定費を課す。承認と選択済みの局所手順を凍結する。
+全候補に同じ $Y_D$ を用い、直結の有料欄もその承認の範囲内だけ開ける。直結は一つの変更値ごとに
+$p$ 欄を持ち、等値の組だけ実行できる。微分の定義域も等値制約を満たす接ベクトルで、
+表には等値を課す前の各欄の列を示す。上限はまず直結にも十分に取る。
+
+| 候補 | 有料欄から公開先への微分（単一の変更値） | 要求 $o=(1,\ldots,1)$ の最小費用 |
+| --- | --- | --- |
+| 直結 | $p$ 本の単位列 | $p$ |
+| 直結に $Y_D\times\mathbb P^a$ の自由なラッパーを重ねる | 直結に零列を追加 | $p$ |
+| (4.4) の承認で同じ値を配る | $o$ を一列で出す | $1$。その承認で消える候補なら不能 |
+
+[紙上証明済み・査読通過] 直結では等置した全公開先の値を正しく出すために $p$ 箇所とも書く。
+体上の一次方程式では [定理 11.8 の線形代数](../../docs/aat/algebraic_geometric_theory/part_4/chapter_11_ariadne_relative_repairs.md)
+でこの数字が $\tau(\mathcal H_o)$ であることを直接検査できる。
+各座標を読む双対元が直結の各単点を強制し、後者では $\lambda(o)\ne0$ なら必ず共用列を検出する。
+一般の環でもこの選択した応答は原式に代入して同じ費用になる。全ての環で体と同じ双対分離が働くとは仮定しない。
+複数の口の同時要求の費用は異なる欄なので加算される。
+$Y_D\times\mathbb P^a$ は構造層を保存し、各点の実現可能な要求空間の増分 $\Delta E$ は 0、
+相対接次元の増分 $\Delta G$ は $a$。後者の構成では点ごとに使える候補を絞るので、
+全公開要求への微分の像は承認を課す前より縮み得る。三案の間では承認が同じため、像も同じになる。[n1027 定理 3.8](../../docs/note/n1027_shigure_v2_mathematical_foundations.md)
+の埋め込みの仮定をここに流用していない。$\Delta E$ だけではこの二つを選べない。
+単なる複製の解消だけなら全候補に共通欄を用意する案もある。
+その案は原点で禁止組も全て同時に選べてしまい、検査 1 を満たさない。
+(4.4) の下界は**変更を分けて実行できる**実装にかかる。
+
+[反証済み no-go] **構造条件を落とす試験。**
+検査 1 を落とすと、二口の各二値で一組を禁じるだけで恒等射が全候補を同じ点で扱える。
+一つのリストでは両口の両候補を含む必要があり、禁止組を承認してしまう。候補の出現を要求する限り
+一口または二口の一方が一値ならこの破綻はない。
+一欄での実現を十分性で主張するのは、承認前の選定でなく変更の時点である。
+同じ微分という条件を落として候補名で実行時に回路を別々に選べば、一口二候補で一スカラーを
+どちらの出力にも振り向けられる。階数 2 の下界は消える。
+有料辺を変えずにラッパーを足すだけで横断数が下がるという推論は $p=2$ で既に落ちる。
+
+
+### 4.5　局所射影を最適化しても失うもの
+
+[反証済み no-go] 一部門で二辺 $\{0,1\},\{0,2\}$ を使うと、定数 1 の射影は
+$(4/3,2/3,2/3)$、一様測度での二乗ノルムは $8/9$ に留まる。全体を覆い、どちらの辺も省けない。
+入れ子なら大きい方、互いに素なら和で足りる。二辺の重なりと両側の差が非空である最小例である。
+局所空間を選び直せばこの場合は定数の直線でよい。
+
+[紙上証明済み・査読通過] **二部門以下での (4.1)。** 一つの直積 $C$ では各辺の指示関数が張る直線を取り、
+$\mu(C)\le L(T)$ である。二部門なら片方の同じ辺を使う全ての直積を一つにまとめられる。
+従って $\mu(U)\le L(T)\min(M_1,M_2)$。一般にもある $i$ で $M_i\ge\prod_{j\ne i}M_j$ なら
+他の辺を全て指定してから $i$ の辺をまとめれば (4.1) が成立する。
+
+[反証済み no-go] **三部門での (4.1)。** 独立反証では 16 元の二元部分集合 120 個を使う例が出た。
+以下ではその原因を先ほどの **二辺、三つの値** まで縮める。
+減らすのは重なりを作る局所パターンであって、大きな表の総サイズの最小性は主張しない。
+
+三値を順に $\{1\},\{1,2\},\{2\}$ とし、分布を $a=(3,1,3)/7$ とする。
+$C_{ij}$ は二値の表す集合が交わるとき 1、それ以外 0 とし、
+$W=\operatorname{diag}(\sqrt a)\,C\,\operatorname{diag}(\sqrt a)$ とする。
+$a$ に従い独立に選んだ二つが交わる確率 $s=31/49$ は $\operatorname{tr}W^2$ に等しい。
+$W$ の固有値は $(2+\sqrt7)/7,3/7,(2-\sqrt7)/7$。二乗して降順に $\lambda_1,\lambda_2,\lambda_3$ とすると
+
+$$
+ \max_{1\le j\le3}\sqrt{2/j}\,(\lambda_1+\cdots+\lambda_j)/s<0.987.          \tag{4.5}
+$$
+
+二つの辺で作る和集合は、最初の二つの固有方向に収まらない。一方向だけ取っても三方向を取っても規格化で損をする。
+この損が他の二部門での射影の工夫で戻らないようにする。
+
+**構成。** $H=10^{24},\ N=H^3$ とし、第一部門の入力は一様な $g\in[H]$ と分布 $a$ の $i$。
+他部門は一様な $y,z\in[N]$。各 $(g,y,z)$ で独立に確率 $b=1/1000$ で作動させ、
+作動時には独立な $j\sim a$ を選ぶ。$i$ を許すのは作動して $C_{ij}=1$ のときだけ。
+各 $g$ に二つの辺を登録し、$j$ 内の各番号に対応する辺を $\{y\},\{z\}$ と組み合わせる。
+従って $M_1\le2H,M_2,M_3\le N$。$p=bs$ とし、作動時は $T=C_{ij}$、停止時は
+$T=-b(Ca)_i/(1-b)$ とする。許可上では 1、各座標の期待値は 0 である。
+
+**同時に全射影を抑える。** 独立な三次元ブロック $V_{gyz}=(\sqrt{a_i}T(g,i,y,z))_i$ は
+長さが 1 以下で、$v_{yz}=H^{-1/2}\bigoplus_g V_{gyz}$ と置くと
+
+$$
+ \Sigma=\mathbb E v_{yz}v_{yz}^{\mathsf T}
+ \ \preceq\ \frac{b}{H(1-b)}I_H\otimes W^2.
+$$
+
+停止時の外積を、作動時の二次モーメントで抑えた。階数 $r$ の直交射影 $P$ に対し
+$\operatorname{tr}(P\Sigma)\le .989p\sqrt{r/(2H)}$ となる。実際、上位 $r$ 個の固有値の和を使い、
+$r=0,H,2H,3H$ では (4.5)、間は折れ線と平方根の凹性を使えばよい。
+$A_P$ を行 $y$、列ブロック $z$ に $P v_{yz}$ を置いた行列とする。確率 $.99$ 以上で一斉に
+
+$$
+  \|A_P\|_{\rm op}^2\le .997\,Np\sqrt{r/(2H)}                                \tag{4.6}
+$$
+
+が成立する。$y,z$ を逆にした行列も含める。以下にこの確率評価を示す。
+すると他部門の階数 $l,m$ の射影を掛けた全エネルギーは、片方を恒等に戻す二通りの評価によって
+$\min(l,m)\cdot .997\,p\sqrt{r/(2H)}/N$ 以下。ここで直交基底表示で $v_{yz}$ にさらに $1/N$ が掛かる。
+従って $L(T)\sqrt{2HN^2}\le .997\,p$。
+一方 $\mu(U)$ は $HN^2$ 個の独立な $[0,1]$ 値（作動時 $(Ca)_j$、停止時 0）の平均で、
+期待値 $p$。Chebyshev の不等式で確率 $.99$ 以上で $.998\,p$ 以上となる。同時に満たす表が存在する。
+
+<details>
+<summary>確率評価 (4.6) の導出。有限の表についての存在証明</summary>
+
+[紙上証明済み・査読通過] 実直交射影を使う。単位ベクトル $t$ と $P$ を固定し、$a'=(g,z)$ ごとに
+$W_{a'}'=\sum_y t_y V_{gyz}$ とおく。これらは独立で
+$\mathbb E\exp\langle u,W'_{a'}\rangle\le \exp(\|u\|^2/2)$ である（有界な和への Hoeffding の補題）。
+$Q=H\|A_P^{\mathsf T}t\|^2=(W')^{\mathsf T}B' W'$、
+$B'=I_N\otimes P$、$R'=Nr$ と置く。$\mathbb E Q=HN\operatorname{tr}(P\Sigma)$ である。
+
+$Q$ をブロック対角項 $D'$ と他の項 $F'$ に分ける。
+対角ブロックの跡を $w_a$ と書くと $w_a\le3,\ \sum_a w_a=R'$。
+各単位方向の $2k$ 次モーメントは両側の裾 $2e^{-x^2/2}$ の積分から $2^{k+1}k!$ 以下。
+ブロックを対角化して重み付き Jensen の不等式を使うと $\mathbb E (D'_a)^k\le 2^{k+1}k! w_a^k$。
+指数関数を展開し、一次まで引いて残る等比級数を足すと、$0\le u\le1/12$ で
+$\log\mathbb E e^{u(D'-\mathbb E D')}\le16u^2\sum_a w_a^2\le48R'u^2$。
+
+独立な公平コインで添字の部分集合 $J$ を作ると
+$F'=4\mathbb E_J (W'_J)^{\mathsf T} B'_{J,J^c} W'_{J^c}$。
+指数を平均の内側に移し、$C'=B'_{J,J^c}$ とする。まず $W'_J$ の指数モーメントから
+$\mathbb E\exp(8u^2\|C'W'_{J^c}\|^2)$ で抑えられる。
+独立標準正規ベクトル $G$ で $\mathbb E_G e^{4u\langle G,v\rangle}=e^{8u^2\|v\|^2}$ と書き直し、
+$W'_{J^c}$ の同じ指数モーメントを使えば、これは $\mathbb E_G\exp(8u^2\|C'^{\mathsf T}G\|^2)$ 以下。
+特異値 $\sigma_j\le1,\sum_j\sigma_j^2\le R'$ なので対数は
+$-\frac12\sum_j\log(1-16u^2\sigma_j^2)\le16R'u^2$（$16u^2\le1/2$）。
+両者を Cauchy–Schwarz で合わせて $0\le u\le1/24$ で
+$\log\mathbb E e^{u(Q-\mathbb E Q)}\le128 Nr u^2$。
+
+$\gamma=10^{-6}$、$u=\min(\gamma\sqrt{H/r}/256,1/24)$ とすると
+$Q-\mathbb E Q>N\gamma\sqrt{Hr}$ の確率は
+$\exp[-N\min(\gamma^2 H/512,\gamma\sqrt H/48)]$ 以下。
+$t$ に半径 $.001$、各階数の $P$ に Frobenius 距離で半径 $\epsilon=\gamma/(N\sqrt H)$ の網を取る。
+体積比から両向きの全組数は
+$2(3H)\cdot2001^N(1+2\sqrt{3H}/\epsilon)^{(3H)^2}$ 以下で、和を取っても失敗確率は $.01$ より小さい。
+$\|A_P^{\mathsf T}t\|^2$ は $P$ に線形な式で書けて
+$\sum_z\|\sum_y t_y v_{yz}\|^2\le N^2$。従って $P$ を戻す誤差は $\epsilon N^2$ 以下。
+$t$ を戻すと二次形式の上限の $.002$ 倍以内の誤差であるから、
+$(.989p+2\sqrt2\gamma)/.998<.997p$ で (4.6) が出る。
+
+</details>
+
+### 4.6　承認を一つ増やして初めて落ちる案数を指定する
+
+[反証済み no-go] **二案での打切りの一般化。** §4.1 の所属関係で $F_j=S\setminus\{a_j\}$ と書く。
+$b<m$ なら、任意の $b$ 個の $S$ の元はどれか一つの $F_j$ に同時に入る。
+第二部門をその $F_j$ に固定すると、どの冪等保存演算でも第一部門の像は $S$ に入る。
+従って追加行を反復した対角入力では追加行をそのまま出力できる。他は §2.2 の極大化で延びる。
+
+$m$ 案では、第一部門の出力の第 $j$ ビットを $\bigwedge_{i\ne j}(x_i)_j$ とする。
+第二部門は全員一致ならその集合、それ以外なら $X$ とする。ともに冪等である。
+$F_j$ が全員一致した場合、第 $j$ 入力は $j$ 以外に一つは 0 を持ち、その 0 は出力に残る。
+よって $R$ を保つ。ところが $(a_i)_i$ にどの許容木を適用しても、根の第 $j$ ビットは 1 になる。
+0 の起源は $a_j$ しかなく、各出現からの道にある第 $j$ 枝で消えるためである。
+隠れた中央の番号が全て追加行ならその行に戻らねばならず、これは不可能。
+従って初めての交換失敗はちょうど $m$ 案。全ての極大直積は第二辺が $X$ を含み、
+$F_j$ の部分族を自由に選ぶことで $2^m$ 通り。
+共有二型と中央の型の三型、最大値数 $2^m+1$、二項関係での下界である。
+[A13](../../docs/note/n1032_exchange_invariants_and_the_geometry_of_repair.md) の**計算可能な**上限は否定しない。
+
+<details>
+<summary>二辺の損、符号付き縮約、局所環と交換。Python 3.10 以上の標準ライブラリ</summary>
+
+[有限計算で支持された予想] local は二つの局所 Law を同時に課したときの剰余環での解数、
+veto は一組を禁じた二値の組の数と極大直積の数。
+gap は確率証明の定数を有理数で外から評価し、巨大な乱数表を生成していない。
+縮約の符号は六行まで全探索。直線は有限体ごとに相異なる三方向全ての一次制限を検査する。
+最後に追加行の対角と葉の条件を直接調べる。
+
+```python
+from fractions import Fraction as F
+from itertools import combinations, product
+from math import isqrt
+from operator import and_
+from functools import cache, reduce
+
+def costs():
+    # Menu of scalar probes, exact costs in two nonlinear local laws.
+    for n in (2,3,4,5,6,8,9,12):
+        legal = [(u,v) for u,v in product(range(n),repeat=2)
+                 if 6*u*v % n == u*v*(u+v-1) % n == 0]
+        assert all((0,a) in legal and (a,0) in legal for a in range(n))
+        assert all(sum(x!=0 for x in [u,v]*5)
+                   == 5*((u!=0)+(v!=0)) for u,v in legal)
+        print("local",n,len(legal))
+    # Distinct registration budgets in an all-or-nothing 3-way veto.
+    star = [set(t) for t in [(0,1),(0,2)]]
+    ones = (F(1),)*3
+    fit = (F(4,3),F(2,3),F(2,3))
+    assert all(sum(ones[i]-fit[i] for i in s)==0 for s in star)
+    print("fixed",sum(x*x for x in fit)/3)
+    for k in range(2,7):
+        R = set(product((0,1),repeat=k))-{(1,)*k}
+        boxes = [set(product(*a)) for a in product(((0,),(1,),(0,1)),repeat=k)]
+        safe = [b for b in boxes if b<=R]
+        maximal = [b for b in safe if not any(b<c for c in safe)]
+        assert len(maximal)==k and set().union(*maximal)==R
+        assert all(sum(x in b for b in maximal)==1 for x in R if sum(x)==k-1)
+        print("veto",k,len(R),len(maximal))
+
+def gap():
+    s = F(31,49)
+    # Strict rational upper bound for sqrt(7)
+    hi = F(2645752,1000000)
+    assert hi**2 > 7
+    c = (11+4*hi)/49
+    ratios = [2*(c/s)**2, ((c+F(9,49))/s)**2, F(2,3)]
+    assert max(ratios) < F(987,1000)**2
+    b = F(1,1000)
+    p = b*s
+    assert F(987,1000)/(1-b)<F(989,1000)
+    H = 10**24
+    N = H**3
+    g = F(1,10**6)
+    eps = g/(N*isqrt(H))
+    tail = min(g*g*H/512,g*isqrt(H)/48)
+    def bits(x):
+        return int(x).bit_length()
+    lognets = bits(6*H)+N*bits(2001)+(3*H)**2*bits(1+2*(isqrt(3*H)+1)/eps)
+    assert 12*N>lognets and (tail-12)*N>7 and 2**7>100
+    assert H*N*N*(p/500)**2>100
+    assert (F(989,1000)*p+3*g)/F(998,1000)<F(997,1000)*p
+    print("gap",s,"tail",tail,"net bits < 12N")
+def bits(mask):
+    while mask:
+        low = mask & -mask
+        yield low
+        mask ^= low
+
+def cech_test():
+    tests = 0
+    # Nonzero homogeneous multidegrees matter only through their sign sets.
+    # The map at chart J has coefficients in A / sum_{i in J union pos} I_i.
+    for n in range(1,7):
+        universe = (1<<n)-1
+        for pattern in product((-1,0,1),repeat=n):
+            pos = sum(1<<i for i,v in enumerate(pattern) if v>0)
+            neg = sum(1<<i for i,v in enumerate(pattern) if v<0)
+            if not pos or not neg:
+                continue
+            pivot = pos & -pos
+            def diff(J):
+                for bit in bits(universe ^ J):
+                    yield J | bit, (-1)**((J & (bit-1)).bit_count())
+            def h(J):
+                if J & pivot:
+                    assert (J ^ pivot) | pos == J | pos
+                    yield J ^ pivot, (-1)**((J & (pivot-1)).bit_count())
+            for J in range(1,universe+1):
+                if neg & ~J:
+                    continue
+                coefs = {}
+                for u,v in [(h,diff),(diff,h)]:
+                    for mid,a in u(J):
+                        for target,c in v(mid):
+                            assert target and not neg & ~target
+                            coefs[target] = coefs.get(target,0)+a*c
+                assert {k:v for k,v in coefs.items() if v} == {J:1}
+                tests += 1
+    print("II: checked dh + hd = id on",tests,"admissible signed chart terms for 1..6 ideals")
+    count = 0
+    for q in (2,3,5,7,11,19):
+        directions = [(1,t) for t in range(q)]+[(0,1)]
+        for triple in combinations(directions,3):
+            # Affine-linear restrictions at degree one have rank exactly two,
+            # whereas three linear branch values can be chosen independently.
+            assert all((x*w-y*z)%q for (x,y),(z,w) in combinations(triple,2))
+            count += 1
+    print("II: checked",count,"distinct field-line triples, all have degree-one defect 1")
+
+def operation_test():
+    for m in (3,4,5):
+        top = (1<<m)-1
+        X = (1<<(top+1))-1
+        S = X ^ (1<<top)
+        a = [top ^ (1<<j) for j in range(m)]
+        C = [S ^ (1<<i) for i in a]
+        def u(row):
+            return reduce(and_, (v | (1<<j) for j,v in enumerate(row)), top)
+        @cache
+        def words(mask):
+            return [bit.bit_length()-1 for bit in bits(mask)]
+        @cache
+        def advance(j, partial, mask):
+            vals = {x & (v | (1<<j)) for x in words(partial) for v in words(mask)}
+            return sum(1<<v for v in vals)
+        def image(row):
+            vals = 1<<top
+            for j,mask in enumerate(row):
+                vals = advance(j,vals,mask)
+            return vals
+        assert u(a)==top and all(u([x]*m)==x for x in range(top+1))
+        assert all(image([c]*m) == c for c in C)
+        checks = 0
+        for b in range(1,m):
+            for row in product(range(top),repeat=b):
+                assert any(i not in row for i in a)
+                checks += 1
+        print("III: m =",m,"checked",checks,"shorter S-tuples, unanimity preservation, bad S tuple")
+        if m<=4:
+            rectangles = []
+            for J in range(1<<m):
+                left = reduce(and_,(C[j] for j in range(m) if J>>j&1),X)
+                right = 1 | (J<<1)
+                rectangles.append((left,right))
+            rectangles.append((S,1))
+            failures = 0
+            for tup in product(rectangles,repeat=m):
+                left = image([l for l,r in tup])
+                right = reduce(and_,(r for l,r in tup))
+                if len(set(tup))==1:
+                    ok = (left,right)==tup[0]
+                else:
+                    ok = any(not (left&~l or right&~r) for l,r in rectangles)
+                if not ok:
+                    assert tup == ((S,1),)*m
+                    failures += 1
+            assert failures==1
+            print("III: m =",m,"",len(rectangles)**m,"rectangle tuples; sole failure is the extra diagonal")
+        if m==3:
+            # State is (evaluated value, set of coordinates with some leaf
+            # reachable by a path missing its own branch).
+            leaves = [(a[j],1<<j) for j in range(m)]
+            def compose(children):
+                value = u([c[0] for c in children])
+                bad = 0
+                for j,(_,mask) in enumerate(children):
+                    bad |= mask & ~(1<<j)
+                assert value == top^bad
+                return value,bad
+            nodes = leaves+[compose(c) for c in product(leaves,repeat=m)]
+            good = sum(compose(c)[1]==0 for c in product(nodes,repeat=m))
+            print("III: m = 3",len(nodes)**m,"rooted terms up to height 2",good,"satisfy the all-occurrences condition and all fail")
+
+costs()
+gap()
+cech_test()
+operation_test()
+```
+
+```text
+local 2 3
+local 3 6
+local 4 12
+local 5 9
+local 6 18
+local 8 28
+local 9 33
+local 12 72
+fixed 8/9
+veto 2 3 2
+veto 3 7 3
+veto 4 15 4
+veto 5 31 5
+veto 6 63 6
+gap 31/49 tail 62500/3 net bits < 12N
+II: checked dh + hd = id on 13104 admissible signed chart terms for 1..6 ideals
+II: checked 1441 distinct field-line triples, all have degree-one defect 1
+III: m = 3 checked 56 shorter S-tuples, unanimity preservation, bad S tuple
+III: m = 3  729 rectangle tuples; sole failure is the extra diagonal
+III: m = 3 27000 rooted terms up to height 2 125 satisfy the all-occurrences condition and all fail
+III: m = 4 checked 3615 shorter S-tuples, unanimity preservation, bad S tuple
+III: m = 4  83521 rectangle tuples; sole failure is the extra diagonal
+III: m = 5 checked 954304 shorter S-tuples, unanimity preservation, bad S tuple
+```
+
+</details>
+
+### 4.7　どこへ戻るか
+
+[反証済み no-go] 三説の判別入力では貼り合わせと射影の選び直しが共に効いたが、そのまま任意の表へ
+拡張した (4.1) は落ちた。第一部門の複数の固有方向に不均等に分かれた量を、
+射影の階数だけでは回収できない。二つの辺の交わりを縮めてもこの仕組みは残り得る。
+任意の射影を許したことと、重みを連続に変えてよいことは違う。
+この反例は [n1033 X1](../../docs/note/n1033_composition_information_and_the_dynamics_of_repair.md) への反例ではない。
+
+[開予想] 残すのは (4.2)–(4.4)、三部門での射影の損、交換の遅延である。
+点の被覆だけでの関数の保存と、階数だけで全てを検出する説明を退ける。
+次に判別するのは **固有方向を重み付きで同時に使えば、任意の重なりでも中間抽象に必要な登録数を抑えられるか** である。
+
+### 4.8　圧縮と判定
+
+[反証済み no-go] **第 3 サイクル。** 独立反証は (4.1) の確率反例と (4.2) の多重次数別の縮約、
+$m$ 案の非延長を返した。重なりを作る最小の局所例と確率評価を §4.5 に残した。
+
+| 査読 | 中心 | 部分結果 |
+| --- | --- | --- |
+| 厳密性 | Major finding。三部門で反証 | 検査 2 と反例の量称を修正後 No major findings。直接の共分散計算、到達値の閉包でも確認 |
+| 新規性 | Major finding。X1 に使う有限不等式そのものが偽 | No major findings。中間空間からの逆算と有料欄の同時制限を残す |
+| 工学 | Major finding。採用できる表を誤って落とす | 同じ承認で像と最少欄数を分離後 No major findings。剰余環四種、複製数三種で再計算 |
+
+[開予想] **系譜。** 全点の承認 → 極大直積の欠落と部門別の名前の衝突 → 交わり (3.1) と案件の
+組替え (3.2) → 局所で消える変更に注目 → (4.2) の貼り合わせと (4.4) の登録・欄数制限。
+この経路に対して、(4.1) の射影と §4.6 の追加行が別々の反例になった。
+(4.4) で極大な範囲だけを数えると §4.6 の追加行は見えない。そこで交換試験を省くことはできない。
+
+| 七条件 | 第 3 サイクルの結論 |
+| --- | --- |
+| 1 | 中心は反証。有限環・異なる部門数・重複・非極大な承認で検査 |
+| 2 | 部分結果で二辺、三直線、三部門、最初の失敗案数を特定 |
+| 3 | 部分結果を証明。二つの射影の失敗は予想自体の反証 |
+| 4 | 三説の判別後に残った第二説も強い形は偽 |
+| 5 | C から B の表を逆算できた。奇環の下界は未達 |
+| 6 | 同じ許可組・微分の像で有料編集 $p,p,1$。大規模な採用判断は未達 |
+| 7 | 中心は全て差し戻し、部分結果は全て通過 |
