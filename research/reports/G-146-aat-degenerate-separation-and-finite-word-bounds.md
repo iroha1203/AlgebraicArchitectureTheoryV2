@@ -1,12 +1,21 @@
-# G-146　何か所で、どの深さまで、何手先を試せばよいか
+# G-146　休眠する差は何方向で、何手先に現れるか
 
 [GOAL](../goals/G-146-aat-degenerate-separation-and-finite-word-bounds.md) ・ [追跡 Issue #8595](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/issues/8595) ・ [n1040 第3問](../../docs/note/n1040_ten_problems_of_aat_and_shigure.md)
 
-[反証済み no-go] 第 5 サイクルで、単項式数による一様手数の予測が破れた。剰余状態が一つで二変数・二次でも、幅 1 の最良値 5 を二方向が越える。
+[反証済み no-go] **第 6 サイクル。** 一方向の試験が全て見逃す値と、次元を越えて初めて出力される値は、一般の環では一致しない。有限の入力関係だけで見逃しが確定するかに差がある。
 
-[紙上証明済み・査読通過] §§14–15 でこのときの全環での最良値 6 を示した。先行する結果は §§2–4 の単元ガードと退路の分類、§§5–6 の二次操作の語長、§§7–8 の試験次数との双方向の評価、§§10–11 の多方向試験の最小費用である。ラベルは次のラベルまでの命題とその根拠を指す。Lean 形式化は行っていない。
+[紙上証明済み・査読通過] 二つの実装で同じ語に同じ違反が出ても、積の関係を変えると、次数 2、剰余体 $\mathbb F_5$ で検出に要する最小幅が 2 から 4 に増える（§16.3）。前段の主な結果を下にまとめた。証拠ラベルは次のラベルまでの命題とその根拠を指す。Lean 形式化は行っていない。
 
-[開予想] §9 の (10) は一般環での上側が未決。大予想としての認定には至っていない。
+| 設定 | ここまでの到達点 | 残る問い |
+|---|---|---|
+| A　退化の分離 | §§7–12 の試験次数・幅・長さの下限と達成、§16 の一方向での不可視性 | 所与の実現で試験をどの手数まで続けるか |
+| B　全域変更 | §§5–6 の二次二操作による予想 Q の反証、§§14–15 の二次・二変数での最良手数 | 高次・多方向での上界、n1037 の予想 A |
+| C　永久安全と退路 | §§1–4 の単元ガードの一様性と、開目標への復旧を巡る決定可能性の区別 | 非線形の変更を含む共通の採用基準 |
+
+[開予想] 固定した入力のまま試験の次数と変更列の長さを一緒に見積もることが次の課題である。§9 の (10) と §16.4 の $D_A=C_A^{\rm f}$ は未決。大予想として認定していない。
+
+<details>
+<summary>第 1 サイクル　実行可否を共有する場所と一様有限決定</summary>
 
 ## 1　どの変更を共通にするか
 
@@ -171,6 +180,10 @@ $(0,1),(0,2),(1,0),(2,0),(0,0),(1,1)$ と進む。全ての短い語は末尾の
 |---|---|---|---|---|---|---|
 | 部分 | 部分 | 壁が未達 | 部分 | 未達 | 部分 | 中心未通過 |
 
+</details>
+
+<details>
+<summary>第 2 サイクル　文字数と常時退路、準アフィン開集合</summary>
 
 ## 3　有限決定の三つの条件
 
@@ -363,6 +376,10 @@ $z$ 以外が線形同型で最後がモニック二次式なので、第二文�
 |---|---|---|---|---|---|---|
 | 部分 | C で充足 | 壁が未達 | 部分 | 未達 | C で充足 | 中心未通過 |
 
+</details>
+
+<details>
+<summary>第 3 サイクル　二次操作の塔上界の反証と反復の段数</summary>
 
 ## 5　二つの二次操作で予想 Q を反証する
 
@@ -568,7 +585,6 @@ Ghosh と Lopez の [Computability of Equivariant Gröbner bases](https://github
 [開予想] **引継ぎ。** 残すのは (5) の上下評価と (3) の全域二文字での反証。塔の上限と「厚みだけが塔を越す原因」という説明を退ける。
 次に判別するのは、係数を任意の環に戻した $D_*$、および具体テストを全て通る実現の最小検出次数にも、同じ $K$ 段が現れるかである。
 
-
 ## 第 3 サイクルの判定
 
 [反証済み no-go] **固定実現の最小検出次数を $K$ だけで抑える案。** 各査読から一座標の反例が出た。
@@ -590,6 +606,10 @@ $D=1$、全被約試験で全語零だが、局所 Artin 環への写像では $
 [開予想] **差し戻し。** 残すのは定理 5–7。既に入力された高次成分まで動的な深さとする説明を退ける。
 次の一問は、静的な入力の精度を別に測れば、共通に配る変更の語長と、退化を検出する次数に双方向の評価が得られるかである。
 
+</details>
+
+<details>
+<summary>第 4 サイクル　最小次数・幅と初期条件の精度</summary>
 
 ## 7　入力の精度と実行で生じる深さを分ける
 
@@ -1208,7 +1228,6 @@ Cohen の構造定理、Artin–Rees、Noether 正規化、完全交叉の双対
 
 [開予想] 有限探索で反証可能なのは個別の恒等式や具体的な強化であり、(10) の漸近定数が存在しないことを示すには単発の大きな数では足りない。(11)(12) で扱える範囲の外が残る。
 
-
 ## 第 4 サイクルの判定
 
 [開予想] **(10) を中心として認定するには至らない。** 厳密性の査読は予想に矛盾を見つけていない。定理 9 の上下評価と、定理 12、命題 13・14 の幅の差は確定した。
@@ -1234,6 +1253,10 @@ Cohen の構造定理、Artin–Rees、Noether 正規化、完全交叉の双対
 
 **差し戻しの引継ぎ。** 残すのは定理 1 から命題 14 までの各部分結果と式 (15) であり、(10) は未決。退けるのは、補助座標による転移と個別の採用例だけで一般の工学判断まで動いたとする説明。次の一問は、**指定された実現をそのまま使って、どの精度で何手の試験により安全と復旧を保証するか**である。
 
+</details>
+
+<details>
+<summary>第 5 サイクル　多方向の再訪と最初に単項式数を越える例</summary>
 
 ## 14　指定した次数の検査には何手必要か
 
@@ -1419,7 +1442,6 @@ $u,v$ の平方は零なので、全被約試験は全語で合格する。幅 1
 [開予想] この結果は単項式を数えれば十分という説明を退ける。上側で差を生んだのは、**同じ場所にある複数の方向を通じて、行列の異なる成分を同時に読むこと**である。
 一般の $N,r$ について、同じ運用状態に戻るとき、どの積まで新しい応答が出るかは未決。係数の層を全て別の自由な状態とする評価は二変数の時点で最良でない。射影により制御できる範囲と、多方向のまま評価すべき範囲を区別する必要がある。
 
-
 ## 第 5 サイクルの判定
 
 [反証済み no-go] 中心候補 $T_M=Md_r-1$ は (17) で反証された。再訪で数えるべきものに、別々の方向を使った行列成分の読取りが含まれていなかった。
@@ -1443,6 +1465,155 @@ $u,v$ の平方は零なので、全被約試験は全語で合格する。幅 1
 
 [開予想] **差し戻しの引継ぎ。** 残すのは (16)、一方向での部分列による短縮、多方向での (17) とその最良性。単項式の数だけが手数を決める説明を退ける。次の一問は、どの違反が一方向の全試験から抜けるかを、実現の環と、元の変更に対する語の短縮から判定できるかである。
 
+</details>
+
+## 16　一方向で区別できない差と、次元を越えてから生じる差
+
+[紙上証明済み・査読通過] **第 6 サイクルの問い。** §15 では、同じ実現で、幅を増やすことと、調べる語を長くすることの両方が必要だった。この二つは同じ差を測るのか。環 $A$ を一つ固定し、次のイデアルを比べる。ここでの添字付き $D_A$ は §1 の手数 $D$ と区別する。
+
+* $C_A$ は局所 Artin 環で幅が高々 1 のものへの全準同型の核の共通部分。深さ、剰余体、混合標数の制限はない。
+* $D_A$ は $n\ge1$、行 $u$、列 $v$ と有限個の $n$ 次変更行列を動かし、空語を含む全ての $|w|<n$ で $uM_wv=0$ という前提の下で、全ての $uM_wv$ が生成するイデアル。係数も状態も $A$ 自身に置く。全ての $A$ 代数で比較する [n1037 §4.2](../../docs/note/n1037_polynomial_word_length_bounds_and_nilpotent_thresholds.md) の普遍値とは量化が異なる。
+* $P_A$ は $U,V\in A[T]$ で $UV=0$ のときの係数同士の全ての積が生成するイデアル。$P_A=0$ は Armendariz 環の条件。$S_A$ は $a^2=b^2=0$ のときの $ab$ が生成するイデアル。
+
+**定理 19。** $C_A^{\rm f}$ を、ある有限生成 $\mathbb Z$ 部分代数 $B\subseteq A$ で既に $C_B$ に入る元全体とする。値を読むための有限個の入力と、それらが満たす関係だけで不可視性が確定することを意味する。次が成立する。
+
+$$
+ \begin{aligned}
+ C_{\,\mathbb Z[X]/I}&=\overline I/I && (X\text{ は有限}),\\
+ C_A^{\rm f}&=\bigcap_{A\to V/J}\ker(A\to V/J)
+     &&(V\text{ は付値環、}J\text{ は真のイデアル}),\\
+ S_A&\subseteq D_A\subseteq D_A^*\subseteq C_A^{\rm f}\subseteq C_A,\qquad
+ S_A\subseteq P_A\subseteq D_A^* .                                     \tag{18}
+ \end{aligned}
+$$
+
+$\overline I$ は整閉包。$D_A^*$ は $J_0=0,\ J_{i+1}/J_i=D_{A/J_i}$ としたときの $\bigcup_iJ_i$。すなわち、短い語の零を既に得た一致に置き換えることも許す。
+
+**証明。** 幅 1 以下の局所 Artin 環 $T$ は離散付値環の商になる。体なら $T[[t]]/(t)$。等標数で体でない場合は係数体と極大イデアルの生成元から得られる。混合標数では Cohen の構造定理により、剰余体を持ち上げる完備離散付値環 $W$（一様化元 $p$）からの写像と、極大イデアルを生成する $y$ を取り、$W[[Y]]\twoheadrightarrow T$ を得る。$p=y^e u\ne0$ とし単元 $u$ を $U$ に持ち上げると、$p-Y^eU$ は極大イデアルの平方に入らない。これで割った環は一次元正則局所環だからよい。
+
+$A=\mathbb Z[X]/I$ のとき、$V/J$ への代入の各変数を $V$ に持ち上げる。$IV$ は単項で整閉、従って $\overline I$ は $J$ に入る。逆に $g\notin\overline I$ なら $I\ne0$ のとき整閉包の離散付値判定法を使い、$v(g)<v(I)$ として一様化元の $v(I)$ 乗で切る。$I=0$ なら分数体で十分である。これで一行目と、二行目の左から右への包含が従う。
+ここで用いた既知の結果は Cohen の構造定理（Stacks Project, *The Cohen structure theorem*）と Huneke–Swanson, *Integral Closure of Ideals, Rings, and Modules* 第 6 章の付値判定法である。
+
+$x\notin C_A^{\rm f}$ なら $x$ を含む各有限生成部分環から $x$ を残す離散付値環の商への写像がある。有限個の指定元を全て含む部分環の集合をそれぞれ含む超フィルターを取る。各元をそれを含む部分環上で写し、その他では零を入れると、超積へ $x$ を残す準同型を得る。商の超積は、元の離散付値環の超積をイデアルの超積で割ったもの。前者は整域で任意の二元が割り切りで比較可能だから付値環である。二行目が従う。
+
+$V/J$ では命題 16 の射影による短縮が使える。全ての短語が写して零なら全語が写して零だから、$J_i$ についての帰納で $D_A^*\subseteq C_A^{\rm f}$ を得る。残る $C_A^{\rm f}\subseteq C_A$ は制限による。$S_A$ の二つの包含には $(a+bT)(a-bT)$ と、$u=(a,b),\ v=(b,-a)^\top,\ M_1=E_{12},\ M_2=E_{21}$ を使う。
+
+最後に $D_R=0$ なら $P_R=0$ を示す。零積 $UV=0$ で非零の係数積 $u_iv_j$ があるとして、$s=\max(i+j:u_iv_j\ne0)$ とする。両多項式に十分な $T$ の冪を掛けて $s\ge\max(\deg U,\deg V)$ としてよい。$n=s+1$ とし、$u=(u_0,\ldots,u_s),\ v=(v_s,\ldots,v_0)^\top$、上隣に 1 を並べたシフト $H$ と $B=E_{n1}$ を使う。
+$uH^kv$ は $UV$ の $s-k$ 次係数、$uH^aBH^bv=u_{s-a}v_{s-b}$（指数は $0,\ldots,s$）。後者が非零なら $a+b\ge s$ で等号達成がある。二つの $B$ の間には少なくとも $s$ 個の $H$ が必要。従って初違反は $n$ 手目となり矛盾。$R=A/D_A^*$ には、短語が有限個なので $D_R=0$。よって $P_A\subseteq D_A^*$ も得た。□
+
+最大和だけの議論で全ての係数積が一回で $D_A$ に入るとはしていない。任意の環のまま $D_A=0$ と $P_A=0$ の向きの違いが試験できる。有限型での最初の等式だけは付値判定法の応用であり、新規性をそこに置かない。
+
+### 16.1　対立する三説と、異なる二つの乗法
+
+[反証済み no-go] [検算前の予測](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/issues/8595#issuecomment-8185161164) と結果は次の通り。$A_3=\mathbb F_3[x,y]/(x^3,y^3)$、$A_\mu$ は下記の三方向の環。$W$ はその二次部分である。
+
+| $D_A$ の説明 | $x^2y\in D_{A_3}$ | $D_{A_\mu}$ | 全環での判定 |
+|---|---|---|---|
+| $S_A$ | 否 | $0$ | $A_3$ で反証 |
+| $P_A$ | 是 | $0$ | 別の入力 (19) で反証 |
+| $C_A$ | 是 | $W$ | 無限に根を取れる入力で反証 |
+| 結果 | 是 | サイズ 4 まで零、全サイズは未決 | いずれも一般には成り立たない |
+
+[紙上証明済み・査読通過] **二変数の三乗。** $A_3$ で平方零元は全て $\mathfrak m^2$ に入るので $S_{A_3}\subseteq\mathfrak m^4$。一方
+$(y^2+xyT+x^2T^2)(y-xT)=0$。定理 19 のシフトで和が最大の積 $x^2y$ が三手で現れる。$x,y$ を交換してもよい。従って $D=P=C=\mathfrak m^3$（ここでは環の添字を省略）。実際、幅 1 以下なら $(x),(y)$ は比較可能で三次が全て消える。低次は $x=t,y=zt$ として $\mathbb F_3(z)[t]/(t^3)$ で残せる。二つの指数を共に 2 に減らすと $S=D=P=C=(xy)$。検算ではシフトと異なる二行列でも再現した。
+
+**三次で切れる乗法。** $A=k\oplus L\oplus W$、$k$ は体、$L,W$ の次数は 1 と 2、三次以上は零。一次同士の積 $\mu$ が
+$\mu(a,b)\ne0$（$a,b\ne0$）を満たすとする。
+
+* このとき $P_A=0$。零積をなす二多項式の片方の定数体への像が非零なら、他方の最低の層を見て他方が零。両方が極大イデアル係数なら、両方に一次層があればその層の最高次係数同士の積が残る。
+* 最小サイズの遅延例は、$u,v$ が共に極大イデアルに入る。実際、片方に単元があれば、必要なら転置して命題 16 の射影で一手と一次元を同時に除ける。最短の違反語の全ての真に短い語が零なので、射影後も選んだ最初の一手に続く全ての短語について零である。
+* 従って $k$ 上の行列 $M$ と $L$ の列 $u_i,v_j$ だけで
+  $\beta(M)=\sum M_{ij}\mu(u_i,v_j)$ を調べればよい。一方の列の張る次元が 1 以下なら、線形形式で検出して体上の一行一列の短縮になる。$n=2$ で両方が独立なら $\ker\beta$ は階数 1 の行列を含まない。第一列への射影が単射で次元は高々 2。単位行列が入る場合には特性方程式から部分代数である。従ってこの族では遅延の最小サイズは 3 以上。
+
+**事前入力。** $k=\mathbb F_3,\ L=W=K=\mathbb F_{27},\ \mu(a,b)=ab^3+a^3b$。$-1$ が平方でないので上の条件を満たす。ところが $C_A=W$。まず一次は二重数への写像で分離できる。二次の積が幅 1 で残るなら、一次の像の最小付値 $b$ に対し $2b$ は長さ未満である。$b$ 次の先頭係数を読む非零線形形式 $\ell$ に対し、$\ell(a)\ell(a')$ は $\mu$ を経由する。剰余体を代数閉包まで拡大して線形に延ばすと、三つの埋込みによる分解で $\mu$ の各座標は隣り合う二座標の交差積の和になる。各座標軸の平方は零だから $\ell$ も零となり矛盾。$K^\times$ による第一層の倍率 $c$ は第二層で $c^4$ になる。四乗のなす位数 13 の群は $k$ 上 $K$ を生成するので、全サイズでの $D_A$ は零か $W$ の二択である。
+
+サイズ 3 の検算では $u_i$ のほうが張る次元が大きい側に転置し、基底変換と共通倍率により $(1,a,a^2)$ または $(1,a,0)$ に直した。$a^3=a+1$。位数 13 の $K^\times/k^\times$ は二次元部分空間に自由かつ推移的に作用する。非自明な倍率ならその元だけで $K$ を生成し、不変な二次元部分空間はないからである。$v$ を射影的に列挙し、$\beta(I)=\beta(M)=\beta(M^2)=0$ の全候補について、$\beta(MN)=\beta(NM)=0$ で結ぶ。各極大クリークで生成代数がなお $\ker\beta$ に入ることを確認した。単位行列を加えたり文字を非零定数倍したりしても各長さ以下の積の張る空間は同じである。独立に $v$ を先に固定し、長さ 3 の全ての順序付き三つ組でも検算した。もっと長い初違反があれば、最後の三手の直前の列から始めれば三手で破れる。
+
+### 16.2　係数同士の全ての積を調べても足りない
+
+[反証済み no-go] **独立反証の最小サイズ。** $K/k$ を次数 $h$ の巡回拡大、生成元を $\sigma$ とし、$K=k[a]$ 上の二変更を $A(x)=ax,\ B(x)=d\sigma(x)$ とする。次の二組を使う。
+
+| $h$ | $k$ | $a$ | $\sigma(a)$ | $d$ |
+|---|---|---|---|---|
+| 3 | $\mathbb F_7(s)$ | $a^3=s$ | $2a$ | $a^2$ |
+| 4 | $\mathbb F_5$ | $a^4=2$ | $2a=a^5$ | $a^3$ |
+
+上は $s$ に関する Eisenstein、下は一次・二次のモニック因子がないことで既約。$BA$ は $AB$ のスカラー倍。$A^i B^j,\ 0\le i,j<h$ は自己準同型の基底になる（体の相異なる埋込みの一次独立性）。$E$ を $i+j<h$ の部分の張る空間とし、$X=Y=K$ に基底 $1,a,\ldots,a^{h-1}$ を取って $X\otimes Y$ と行列空間を成分ごとに同一視する。局所環を
+$$
+ R=k\ \oplus\ (X\oplus Y)\ \oplus\
+ \big(K\oplus K\oplus ((X\otimes Y)/E)\big)                           \tag{19}
+$$
+とする。同じ側の積は体の積、交差積はテンソルの剰余とし、三次は零。
+
+$E$ は階数 1 の行列を含まない。あれば非退化なトレース対により $x\mapsto b\operatorname{Tr}_{K/k}(cx)$ と書ける。$E$ での表示を $\sum_j w_j B^j$ とし $d_j=\prod_{i<j}\sigma^i(d)$ とすれば、$w_jd_j=b\sigma^j(c)$ である。$w_{h-1}\in k^\times$、$w_{h-2}\in k+ka$ なので、$w_{h-2}/w_{h-1}=\alpha+\beta a$ のノルムが $N(d)$ に等しい。$h=3$ では $\alpha^3+s\beta^3=s^2$ が必要だが、左辺の有限な $s$ 進付値は 3 を法として 0 または 1。$h=4$ では $\alpha^4-2\beta^4=2$ が必要だが、左辺は $0,1,3,4$ のいずれかである。
+
+非零の一次の元同士の積が零なら、同じ側の体の積から二つは反対側にあり、階数 1 のテンソルが $E$ に入ってしまう。従って $P_R=0$。ところが $u$ と $v$ に $X$ と $Y$ の基底を並べると、$uM_wv$ はその行列の剰余そのもの。長さ $h$ の $AB^{h-1}$ で非零になり、全出力は交差部分を張る。$X$ のみ、または $Y$ のみを $K[t]/(t^3)$ の一次に写す二試験により $C_R$ は交差部分に含まれる。従って $0=P_R\subsetneq D_R=C_R$。$h=3$ は §16.1 の零積のない乗法で最小、文字は一つなら特性方程式で足りるので二つが最小である。$h=4$ は有限環の例で、全有限環についてのサイズ最小性は主張しない。
+
+[紙上証明済み・査読通過] **文字数とサイズの最小性。** さらに任意の可換環でサイズ 2 からの寄与は $P$ に入る。各文字から単位行列の倍を引いて
+$M=\left(\begin{smallmatrix}0&a\\ b&c\end{smallmatrix}\right)$、同様に $N,L$ の三成分を $(d,e,f),(g,h,i)$ とする。直接掛けると $MNL=fML+egM-bgN+bdL$。二文字の積までに帰着できる。$u=(p,q),v=(x,y)^\top$ とし $H=ae-bd,\ J=af-cd,\ K=bf-ce$ とおくと、$uv=uMv=uNv=0$ の下で
+$$
+ (p+qT)\big((Kx+Hy)+(Hx+Jy)T\big)=0,\qquad uMNv=p(Hx+Jy).
+$$
+定数、一次、二次の係数は順に $e\,uMv-b\,uNv+Kuv,\ Huv+f\,uMv-c\,uNv,\ a\,uNv-d\,uMv$。従って (19) のサイズ 3 は $D_A\not\subseteq P_A$ を示す例全体でも最小である。
+
+### 16.3　同じ違反でも検査に要する幅が変わる
+
+[紙上証明済み・査読通過] $h=4$ で剰余体を $\mathbb F_5$ に固定し、次数 2 で $AB^3$ の出力を残す。まず (19) の同じ側の二次部分を $\operatorname{Sym}^2 X,\operatorname{Sym}^2 Y$ とした、関係の少ない環 $R^+$ を取る。$P=0$ は同じである。$D=C$ はやはり交差部分。交差以外を分けるには、同じ側の基底をそれぞれ体の元の $t$ 倍に写し、一変数の三次切断を使える。各変数の次数は 5 未満なので、$\mathbb F_5$ の値だけでも分離できる。$C$ の定義では引き続き剰余体拡大を許す。
+
+$R^+$ なら $\mathbb F_5[s,t]/(s^2,t^2)$ に、番号を 1 から振って
+$u=(s,0,t,0),\ v=(s,0,2t,0)^\top$ と写す。交差部分の読取りは $F(M)=2M_{13}+M_{31}$ に $st$ を掛けたもの。$F(E)=0,\ F(AB^3)=1$ だから準同型が得られる。幅 1 では残らず、幅 2、長さ 4 で最小となる。
+
+一方、関係を増やして (19) にするとこの写像は使えない。例えば $x_1x_3=x_2^2$ を保たない。試験の二次部分から $\mathbb F_5$ へ、出力を残す線形形式を取る。一次同士の積に合成した対称双線形形式の階数は幅以下である。同じ側で非零なら体の積に非零の線形形式を掛けた形なので階数が 4 以上。両側の対角ブロックとも零なら交差ブロックの階数の二倍である。交差ブロックは $E$ を消し非零だから階数は 2 以上。実際 $E$ は $K$ の全ての倍率を含むので、非零列を全ての倍率で動かすと全空間を張り、階数 1 の形式で消せない。
+
+逆に $\left(\begin{smallmatrix}0&F\\ F^\top&0\end{smallmatrix}\right)$ は階数 4 であり、根基で割って四次元の一次層を作る。この形式を積として値域を一次元の二次層にすればよい。従って最小の幅は 4、最小長は 6 である。出力は二次の積なので次数 1 以下では残らない。これは剰余体を固定した時の計算である。
+
+実行順に $B,B,B,A$ が最初の違反の一つである。二変更を受け付ける実装と、同じ状態で読取りだけ零にする実装を比較し、全入力で読取りが一致することを採用条件とする。空語を含む長さ 3 以下の 15 語では通り、4 以下の 31 語のうち $F$ で 8 語を区別できる。元の環で違反する 14 語のうち 6 語はこの試験では消える。全ての具体値ではどの語も一致する。二次までの検査を基礎体で保存する費用は、各状態の四成分だけでも $R^+$ の最小長試験で 16 個、$R$ では 24 個の体要素になる（同じ長さの基底で密に保存する場合）。ガード判定、実行、準備、保持する語数はこのほかに必要。検出できた違反を却下するにはこれで足りる。この一方向の含意を、検出しなかった全実装の採用保証には使えない。
+
+### 16.4　無限の関係と有限の検査を交換すると壊れる
+
+[反証済み no-go] $A$ を $k[t_j]/(t_j^{2^j})$、$j\ge1$ の入れ子の和集合とする。$t_j=t_{j+1}^2$ で各段は次の段に単射で入る。$z=t_1\ne0$。任意の二元は同じ段に入るので割り切りで比較できる。従って $D_A=0$、さらに $C_A^{\rm f}=0$。しかし $z=t_j^{2^{j-1}}$ は固定されたどの Artin 局所試験でも消え、$0\ne z\in C_A$ となる。各有限段に限れば $z$ を残す最小長は $2^{j-1}+1$ で、実際にそこで切ればよい。幅を 2 以上に増やすだけでは全体の $z$ は見えない。各有限段では一致していた二つの零判定が、極限で異なる。
+
+[紙上証明済み・査読通過] 混合標数の対照に $A=(\mathbb Z/p^2)[x]/(x^2)$ を取ると、$S_A=D_A=P_A=C_A=(px)$。$p$ と $x$ が正に二方向で、$x=0$ と $p=0$ の一方向試験の核は交わると $(px)$ になる。検算 6 で $p=2,3,5$ の順に行列積を調べた。
+
+[開予想] **残る二つの壁。** 一つ目は、全ての短語条件を一つの可換なパラメータによる零積に還元し、係数を個別に読む方針である。定理 19 のシフトは一方向を与えるが、(19) により逆向きは零か否かだけでも破れる。二つ目は、どの有限個の入力にも一方向で残す試験があれば、入力を増やした後にも Artin 試験で残せるとする方針である。上の根の例はその一手と $D_A=C_A$ 自体を反証する。$D_A=C_A^{\rm f}$ が常に成立するかはどちらでも決まらない。これは有限生成 $\mathbb Z$ 代数での $D_A=C_A$ と同値である。部分環での $D$ の証人が元の環にも移るからである。特に二つ目の壁はこの後継予想の証明を阻むものではない。回復したとしても、§16.3 の二つの例の必要幅をこの等式だけから区別することはできない。
+
+<details>
+<summary>三方向の判別入力についてサイズ 4 の列挙を再現するための正規化</summary>
+
+[紙上証明済み・査読通過] §16.1 の $A_\mu$ を使う。$u=br+cs$ が独立な $b,c\in K$ と体上の行 $r,s$ で書ける場合を先に除く。$T=\mu(b,-)^{-1}\mu(c,-)$ は $k$ 上の固有値がない。三次の特性多項式は既約分離的で、各固有値 $\lambda$ への射影で短語の条件は $(r+\lambda s)M_wv_\lambda=0$ となる。体上の短縮で全語零が従う。転置でも同様。これは任意のサイズで成立する。
+
+残りは $u_i$ を列に並べた $3\times4$ 行列 $U$ と $v_i$ を行に並べた $4\times3$ 行列 $V$ がともに階数 3。$P=UV$ は階数 2 または 3。$P$ が同じ二組は中間の基底変換で移り合う。実際、$V$ の像を対応させるとその上で $U$ が合い、残りの一元は $U$ の核（階数 3 の場合）、または $P$ の像を補う元の逆像（階数 2 の場合）を選べる。空語で零となる $P$ の射影点は 364。共通の非零倍率と Frobenius を $G$ として $P\mapsto GPG^\top$ でそれぞれ 5、7 軌道になる。
+
+* 階数 3 なら最後の状態を両側で空け、文字 $M$ を左上の $3\times3$ 部分 $A$ と、余った列 $p$、行 $q$、右下の数で書く。全てで $p=0$ または全てで $q=0$ ならサイズ 3 に帰着する。そうでなければ二つの真部分空間で全空間は覆えず、両方非零の線形結合が選べる。$A$ はスカラーであり得ない。$M^2$ の条件で $pq$ の出力が非零となるからである。$A$ からスカラーを引き射影的に正規化し、第 4 状態の倍率で $p$ も正規化すると、$M^2$ の条件で $q$ が一意に決まる。
+* 階数 2 では番号 1,2 を共有、3 を行側のみ、4 を列側のみとする。$A=M_{(1,2,3),(1,2,4)}$ の最終列 $s$、最終行 $t$ がともに非零の文字を取る。全てで $s=0$ なら第 4 状態から上三状態へ出られず、全てで $t=0$ なら第 3 状態に入れない。$M$ をスカラー移動と倍率で正規化した後、$I+\lambda E_{43}$ で基底変換しても両端は変わらない。$p=M_{(1,2,3),3}$ は $s$ の倍だけ変わり、$s$ の最初の非零位置で零にできる。$M^2$ の条件で $q=M_{4,(1,2,4)}$ が一意に決まる。いずれも固定した非零元との積が全単射であることを使う。
+* $M^3$ の条件を確認後、次の文字を $I,M$ を法として選び、短語の条件のうち線形なものを先に解く。残りの二乗・三乗と混合語の条件を全て調べ、同時に使える独立な文字集合を再帰列挙する。候補全体で生成した代数が零出力なら、その部分集合は省ける。階数ごとに 585、1183 個の最初の文字、1044、1708 組の二文字を通し、さらに大きい集合の検査を含めて違反はなかった。サイズ 5 以上について非存在を導くものではない。
+
+</details>
+
+## 第 6 サイクルの判定
+
+[反証済み no-go] 前進は三説の構成的反証、行列サイズの最小性、同じ交差部分に対する検出費用の差の発見。$D_A=C_A^{\rm f}$ は後継の問いにとどめる。
+
+| 独立査読 | 中心候補の認定 | 部分結果 |
+|---|---|---|
+| 厳密性・反証 | Major。根の例は有限生成環の後継予想に対する証明の壁にはならない | No major findings。定理 19 と最小性を確認。$U$ を固定し $V$ の左核を使ってサイズ 4 の両階数を再現 |
+| 新規性・波及 | Major。固定環でサイズを全て合計しても普遍語長とガードの条件は出ない | No major findings。係数積と反復による接続、最小サイズ 3、最小幅の差。独立に巡回対角の係数を計算（検算 6 末尾） |
+| 工学 | Major。採用保証は未決。一件の却下は予想を使わない | No major findings。指数と倍率から 15 語、31 語を再現。16 と 24 は密に保存した四成分の費用に限る |
+
+| 1 反証 | 2 鋭さ | 3 根拠・壁 | 4 新規性 | 5 波及 | 6 工学 | 7 査読 |
+|---|---|---|---|---|---|---|
+| 中心反証 | 最小反例 | 後継は未達 | 部分結果 | A のみ | 採用保証が残る | 部分のみ通過 |
+
+| G-146 §5 の固有要件 | 第 6 サイクル終了時の照合 |
+|---|---|
+| 1　一般性 | 任意の環を比較した。$D_A$ はサイズと語長を忘れる。非線形の合成やガードへの新しい上界が出ない |
+| 2　既存未解決課題 | A の最小試験で前進。(19) で $E$ を関係に入れたことだけでは B の予想 A、C の復旧に波及しない |
+| 3①　退化と防御の分離 | 候補を却下する最小試験と、全ての違反を残す試験は異なる。任意の実現の合格に何手必要かが残る |
+| 3②　安全と常時退路 | §4 の結果は残るが、今回の三説からの追加の判定なし |
+
+[開予想] **引継ぎ。** 定理 19、(19)、同じ交差部分で幅が変わる例を残す。一方向で失われる値の集合だけで検出手順を決める説明を退ける。次は、**同じ地点で状態を表す成分数と、実際の違反を残す試験の次数が、許される再訪回数をどこまで制限するか**を判別する。
+
+## 付録　有限検算の入力・コード・標準出力
 
 <details>
 <summary>検算 1　独立反証の全探索、直積と局所環</summary>
@@ -4031,6 +4202,815 @@ for ignore in ["","R","CB"]:
 both guards 13 {'RCRBRCRCRBRCR': (0, 6), 'RCRCRBRCRBRCR': (0, 3)}
 R 2 {'RR': (8, 8)}
 CB 2 {'BC': (1, 0), 'CR': (6, 0)}
+```
+
+</details>
+
+<details>
+<summary>検算 6　二つの乗法と行列の長さ、同じ交差積の最小試験</summary>
+
+[紙上証明済み・査読通過] Python 3.11 以上、標準ライブラリのみ。
+
+```python
+#!/usr/bin/env python3
+"""Independent finite checks for C, D and P.  Stdlib only, Python 3.11.
+
+A witness for D != P: base k=F5, X=Y=k^4, V=X+Y. Set
+    R=k + V + (K + K + (X tensor Y)/E),
+where X=Y=K as k-spaces, K=F625, and same-side products use the field
+multiplication in K. Addition is direct and m^3=0.
+E is the span of short words of the two matrices below. A pure X and a
+pure Y have product zero exactly when their outer product belongs to E.
+The two same-side field products make this the only possible obstruction
+to nonzero products on V. Consequently the finite rank-one check implies
+P=0 for polynomials of *every* degree by leading coefficient on V.
+The F27 test at the end uses restrictions justified in the printed notes.
+No universal upper bound on D for that ring is inferred from the test.
+"""
+from itertools import product
+from collections import Counter
+
+
+def add_basis(rows, v, q):
+    for i in range(len(v)):
+        c = v[i]
+        if not c:
+            continue
+        if i not in rows:
+            d = pow(c, -1, q)
+            rows[i] = tuple(x * d % q for x in v)
+            return True
+        v = tuple((x-c*y) % q for x, y in zip(v, rows[i]))
+    return False
+
+
+def basis(vectors, q):
+    rows = {}
+    for v in vectors:
+        add_basis(rows, v, q)
+    return rows
+
+
+def orthogonal(rows, n, q):
+    out = []
+    for j in range(n):
+        if j in rows:
+            continue
+        v = [0] * n
+        v[j] = 1
+        for i in sorted(rows, reverse=True):
+            v[i] = -sum(x*y for x,y in zip(v, rows[i])) % q
+        out.append(tuple(v))
+    return out
+
+
+def points(n, q):
+    for i in range(n):
+        for tail in product(range(q), repeat=n-i-1):
+            yield (0,) * i + (1,) + tail
+
+
+def projective_span(vectors, q):
+    vs = tuple(zip(*vectors))
+    for c in points(len(vectors), q):
+        yield tuple(sum(a*b for a,b in zip(c,v)) % q for v in vs)
+
+
+def outer(a, b, q):
+    return tuple(x*y % q for x in a for y in b)
+
+
+def ident(n):
+    return tuple(int(i==j) for i in range(n) for j in range(n))
+
+
+def mm(a, b, n, q):
+    return tuple(sum(a[n*i+s]*b[n*s+j] for s in range(n)) % q
+                 for i in range(n) for j in range(n))
+
+
+def short_words(mats, n, q, last):
+    w = {'':ident(n)}
+    yield w
+    for _ in range(last):
+        w = {u+t:mm(a,b,n,q) for u,a in w.items() for t,b in mats.items()}
+        yield w
+
+
+def residual(B, v, q):
+    for i in sorted(B):
+        if v[i]:
+            v = tuple((x-v[i]*y) % q for x,y in zip(v,B[i]))
+    return v
+
+
+def rank_one_inside(B, n, q):
+    ps = list(points(n,q))
+    return sum(not any(residual(B,outer(x,y,q),q)) for x in ps for y in ps)
+
+
+def test_f5():
+    print("A. D != P, finite commutative local F5-algebra")
+    n,q = 4,5
+    # In the basis 1,a,a^2,a^3 of F5[a]/(a^4-2), A=a*, B=a^3*Frob.
+    A = (0,0,0,2, 1,0,0,0, 0,1,0,0, 0,0,1,0)
+    B = (0,4,0,0, 0,0,3,0, 0,0,0,1, 1,0,0,0)
+    assert mm(B,A,n,q)==tuple(2*x%q for x in mm(A,B,n,q))
+    w = list(short_words({'A':A,'B':B}, n,q,6))
+    assert w[4]['AAAA']==w[4]['BBBB']==tuple(2*x%q for x in ident(4))
+    E = basis([v for layer in w[:n] for v in layer.values()],q)
+    assert len(E)==10
+    print(" A =",A," B =",B)
+    print(" BA=2AB; A^4=B^4=2I.  dim E =",len(E))
+    print(" monomial basis of E:", [i for layer in w[:4] for i in layer if 'BA' not in i])
+    ps = list(points(n,q))
+    bad = rank_one_inside(E,n,q)
+    print(" nonzero rank-one lines inside E:",bad,"/",len(ps)**2)
+    assert not bad
+    print(" N(alpha+beta*a) =",sorted({(a**4-2*b**4)%5 for a,b in product(range(5),repeat=2)}),
+          " N(a^3) =",pow(-2,3,5))
+    print(" R: dimensions 1+8+(4+4+6)=23; |R|=5^23; P=0 (all degrees).")
+    for l, layer in enumerate(w):
+        nz = [i or 'empty' for i,x in layer.items() if any(residual(E,x,q))]
+        print(" L =",l,"nonzero =",len(nz),"/",len(layer),"first =",nz[:2])
+        if l<4:
+            assert not nz
+    print(" AB^3 residue vector =",residual(E,w[4]['ABBB'],q))
+    assert any(residual(E,w[4]['ABBB'],q))
+    full = basis([v for layer in w for v in layer.values()],q)
+    assert len(full)==16
+    print(" dim span of output values by L=6 =",len(full)-len(E),
+          "(entire mixed product summand).")
+    print(" Two maps to K[t]/t^3 using just X or just Y give C inside the mixed summand.")
+    print(" Thus D=C has dimension 6. The same construction works for n=3 below.")
+    for d in (1,2):
+        for divisor in product(range(5),repeat=d):
+            a = [3,0,0,0,1]
+            for i in range(4,d-1,-1):
+                for j,c in enumerate(divisor):
+                    a[i-d+j]=(a[i-d+j]-c*a[i])%5
+            assert any(a[:d])
+    print(" x^4-2 is irreducible over F5 (all monic linear/quadratic divisors checked).")
+    # Small finite Kummer examples. For h=3 the binary norm equation has
+    # roots over these finite fields. Those give a rank-one matrix in E.
+    for q,zeta,s in [(7,2,2),(13,3,2),(19,7,2)]:
+        assert pow(zeta,3,q)==1 and s not in {pow(a,3,q) for a in range(q)}
+        A = (0,0,s, 1,0,0, 0,1,0)
+        B = (0,zeta*s%q,0, 0,0,zeta*zeta*s%q, 1,0,0)
+        E3 = basis([v for layer in short_words({'A':A,'B':B},3,q,2)
+                    for v in layer.values()],q)
+        bad = rank_one_inside(E3,3,q)
+        assert bad
+        print(" control n=3, q =",q,"dim E =",len(E3),"rank-one lines =",bad)
+
+def test_minimal_degree():
+    # Multilinear identities over Z. Evaluating each group on its unit vectors
+    # verifies every coefficient. Scalar-shift M,N,L to make top left entries zero.
+    print("A2. Minimal witness size among finite-type algebras over fields")
+    e3 = [(1,0,0),(0,1,0),(0,0,1)]
+    e2 = [(1,0),(0,1)]
+    def multiply(A,B):
+        return tuple(sum(A[i+k]*B[2*k+j] for k in (0,1)) for i in (0,2) for j in (0,1))
+    for (a,b,c),(d,e,f),(g,h,i) in product(e3,repeat=3):
+        M,N,L = (0,a,b,c),(0,d,e,f),(0,g,h,i)
+        ml = multiply(M,L)
+        assert multiply(multiply(M,N),L)==tuple(f*x+e*g*y-b*g*z+b*d*w
+                                                 for x,y,z,w in zip(ml,M,N,L))
+    print(" n=2, all integer coefficients checked: MNL=f ML + eg M - bg N + bd L")
+    print(" M=(0,a;b,c), N=(0,d;e,f), L=(0,g;h,i). All words reduce to length <=2.")
+    for (a,b,c),(d,e,f),(p,q),(x,y) in product(e3,e3,e2,e2):
+        H,J,K = a*e-b*d, a*f-c*d, b*f-c*e
+        uv = p*x+q*y
+        umv,unv = p*a*y+q*(b*x+c*y),p*d*y+q*(e*x+f*y)
+        umnv = p*(a*e*x+a*f*y)+q*(c*e*x+(b*d+c*f)*y)
+        g0,g1 = K*x+H*y,H*x+J*y
+        assert p*g0 == e*umv-b*unv+K*uv
+        assert p*g1+q*g0 == H*uv+f*umv-c*unv
+        assert q*g1 == a*unv-d*umv
+        assert umnv == p*g1+c*unv+b*d*uv
+    print(" For uv=uMv=uNv=0, (p+qT)(g0+g1*T)=0 and uMNv=p*g1, so D_(n=2) <= P.")
+    # Monomial matrices: column j=(r,c,m) means c*s^m times the r-th unit vector.
+    def mul(A,B):
+        return tuple((A[r][0],a*b%7,i+j) for r,b,j in B for _,a,i in [A[r]])
+    I = ((0,1,0),(1,1,0),(2,1,0))
+    A = ((1,1,0),(2,1,0),(0,1,1))
+    B = ((2,1,0),(0,2,1),(1,4,1))
+    assert mul(B,A)==tuple((r,2*c%7,m) for r,c,m in mul(A,B))
+    assert mul(A,mul(A,A))==tuple((r,c,1) for r,c,_ in I)
+    assert mul(B,mul(B,B))==tuple((r,c,2) for r,c,_ in I)
+    assert len(basis([(1,1,1),(1,2,4),(1,4,2)],7))==3
+    print(" n=3 over k=F7(s): BA=2AB; A^3=sI; B^3=s^2 I; Fourier rank=3.")
+    print(" K=k[a], a^3=s, sigma(a)=2a, A=L_a, B=L_(a^2) sigma.")
+    print(" E=span(A^i B^j:i+j<3) has dimension 6; AB^2 outside E.")
+    print(" If a rank-one map b Tr(c x) is in E then N(alpha+beta*a)=s^2.")
+    print(" But v_s(alpha^3+s beta^3)=min(3v_s(alpha),1+3v_s(beta)) is 0 or 1 mod 3.")
+    print(" R dimensions 1+6+(3+3+3)=16 over k. Thus n=3 is minimal; P=0, dim D=dim C=3.")
+
+
+def test_cubics():
+    print("B. k[x,y]/(x^3,y^3)")
+    # Work first over Z, so these certificates work in every characteristic.
+    # f=y^2+xy*T+x^2*T^2, g=y-x*T.
+    f = [(0,2,1),(1,1,1),(2,0,1)]
+    g = [(0,1,1),(1,0,-1)]
+    coeff = Counter()
+    vals = set()
+    for i,(a,b,c) in enumerate(f):
+        for j,(s,t,d) in enumerate(g):
+            if a+s<3 and b+t<3:
+                vals.add((a+s,b+t))
+                coeff[(i+j,a+s,b+t)] += c*d
+    assert all(v==0 for v in coeff.values())
+    assert vals=={(1,2),(2,1)}
+    print(" fg=0 integrally, surviving coefficient products =", sorted(vals))
+    # u=(x^2,xy,y^2), v=(y,-x,0)^t. Output coordinates in (x^2y,xy^2).
+    A = (0,0,0,0,0,0,0,0,1)
+    H = (0,1,0,0,0,1,1,0,0)
+    # All products have nonnegative entries <=1, checked over Z.
+    layer = {'':ident(3)}
+    for length in range(4):
+        outs = {w:(M[0]-M[4],M[3]-M[7]) for w,M in layer.items()}
+        print(" L =",length,"nonzero =",[(w,z) for w,z in outs.items() if any(z)])
+        if length<3:
+            assert all(not any(z) for z in outs.values())
+        else:
+            assert outs["AHH"]==(0,-1)
+        layer = {w+c:tuple(sum(M[3*i+s]*N[3*s+j] for s in range(3))
+                           for i in range(3) for j in range(3))
+                 for w,M in layer.items() for c,N in (("A",A),("H",H))}
+    # Swap x,y. Both cubic monomials belong to D. All m^3 dies in every
+    # chain target by comparability of (x),(y), since x^3=y^3=0. A map to
+    # k(z)[t]/t^3 by x->t,y->z*t separates all lower degrees.
+    print(" Swapping x and y gives D=P=C=m^3, dimension 3.")
+
+
+def f27():
+    """F3[a], a^3=a+1. Base-3 encoding of coefficient vectors."""
+    vec = [ (i%3,(i//3)%3,i//9) for i in range(27)]
+    def enc(x,y,z):
+        return x%3+3*(y%3)+9*(z%3)
+    def add(i,j):
+        a,b,c = vec[i]
+        d,e,f = vec[j]
+        return enc(a+d,b+e,c+f)
+    def mul(i,j):
+        a,b,c = vec[i]
+        d,e,f = vec[j]
+        z = b*f+c*e
+        return enc(a*d+z,a*e+b*d+z+c*f,a*f+b*e+c*d+c*f)
+    sig = [mul(i,mul(i,i)) for i in range(27)]
+    B = [[add(mul(i,sig[j]),mul(sig[i],j)) for j in range(27)] for i in range(27)]
+    assert all(sig[sig[sig[i]]]==i for i in range(27))
+    assert all(B[i][j] for i,j in product(range(1,27),repeat=2))
+    print("C. F3 + K + K, K=F27, B(a,b)=ab^3+a^3b")
+    print(" all 26^2 products of nonzero linear components are nonzero, hence P=0.")
+    print(" over K, B becomes the off-diagonal symmetric product in 3 coordinates.")
+    print(" For C: the three coordinate squares vanish after extension. A map into")
+    print(" any chain ring would give a rank-one leading form annihilating the")
+    print(" relations; diagonal coefficients force this form to be zero. C=K(deg2).")
+    return vec,B,mul,sig
+
+
+def mul3(a,b):
+    return tuple((a[i]*b[j]+a[i+1]*b[j+3]+a[i+2]*b[j+6])%3
+                 for i in (0,3,6) for j in (0,1,2))
+
+
+def maximal_cliques(neighbours):
+    def visit(current,P,X):
+        if not P and not X:
+            yield current
+            return
+        u = max(P|X,key=lambda v:len(P & neighbours[v]))
+        for v in sorted(P-neighbours[u]):
+            yield from visit(current + [v], P & neighbours[v], X & neighbours[v])
+            P.remove(v)
+            X.add(v)
+    yield from visit([],set(range(len(neighbours))),set())
+
+
+def probe_f27_3(vec,B,*unused):
+    print(" Exhaustive restricted problem n=3: all F3 matrices, u,v pure degree one.")
+    print(" By transpose take rank(u)>=rank(v). Rank <=1 on either side cannot fail")
+    print(" by scalar reachability. Scale both ports by the same nonzero member of K.")
+    print(" K*/F3* acts transitively on 2-planes. A state change now normalizes u.")
+    I = ident(3)
+    for U in [(1,3,9),(1,3,0)]:
+        r = 3 if U[-1] else 2
+        stats = Counter()
+        for vv in points(9,3):
+            V = tuple(vv[i]+3*vv[i+1]+9*vv[i+2] for i in (0,3,6))
+            if not 2<=len(basis([vec[v] for v in V],3))<=r:
+                continue
+            forms = list(zip(*(vec[B[u][v]] for u in U for v in V)))
+            def good(M):
+                return all(sum(x*y for x,y in zip(row,M))%3==0 for row in forms)
+            if not good(I):
+                continue
+            stats['port_pairs']+=1
+            # Scalar shifts and nonzero scalar multiplication of a generator
+            # preserve the spaces spanned by words of every bounded length.
+            L = orthogonal(basis(forms+[(1,)+(0,)*8],3),9,3)
+            gens = [M for M in projective_span(L,3) if good(mul3(M,M))]
+            stats['letters']+=len(gens)
+            edges = [set() for _ in gens]
+            for i,a in enumerate(gens):
+                for j in range(i):
+                    b = gens[j]
+                    if good(mul3(a,b)) and good(mul3(b,a)):
+                        edges[i].add(j)
+                        edges[j].add(i)
+            for clique in maximal_cliques(edges):
+                stats['maximal_alphabets']+=1
+                alphabet = list(basis([gens[i] for i in clique],3).values())
+                used = basis([I],3)
+                todo = [I]
+                while todo:
+                    a = todo.pop()
+                    for b in alphabet:
+                        c = mul3(a,b)
+                        if add_basis(used,c,3):
+                            if not good(c):
+                                raise AssertionError(('failure',U,V,alphabet,c))
+                            todo.append(c)
+                stats['max_dim'] = max(stats['max_dim'],len(used))
+        print(" rank(u) =",r,dict(stats),"failures=0")
+
+
+
+def probe_f27_4(vec,B,mul,sig):
+    # Full-rank degree-one ports, rank(UV)=2 or 3. U is the 3x4 matrix
+    # with the u_i as columns, V is the 4x3 matrix with v_i as rows.
+    # Invariant subspaces permitting a state deletion reduce to n<=3.
+    U = (1,3,9)
+    def m4(a,b):
+        return tuple((a[i]*b[j]+a[i+1]*b[j+4]+a[i+2]*b[j+8]+a[i+3]*b[j+12])%3
+                     for i in (0,4,8,12) for j in (0,1,2,3))
+    def dot(a,b):
+        return sum(x*y for x,y in zip(a,b))%3
+    def block(M,p,q,r):
+        if rk==3:
+            return M[:3]+p[:1]+M[3:6]+p[1:2]+M[6:]+p[2:]+q+(r,)
+        return (M[:2]+p[:1]+M[2:5]+p[1:2]+M[5:8]+p[2:]+M[8:]
+                +q[:2]+(r,)+q[2:])
+    def good4(M):
+        return all(dot(M,row)==0 for row in forms4)
+    def close(gens):
+        seen = basis([ident(4)],3)
+        todo = [ident(4)]
+        while todo:
+            a = todo.pop()
+            for b in gens:
+                w = m4(a,b)
+                if add_basis(seen,w,3):
+                    if not good4(w):
+                        return False
+                    todo.append(w)
+        return True
+    def flattened(M):
+        return tuple(y for v in M for y in vec[v])
+    def lift(M):
+        return tuple(M[i]+3*M[i+1]+9*M[i+2] for i in (0,3,6))
+    def normalize(P):
+        z = next(c for c in P if c)
+        return tuple(z*x%3 for x in P)
+    seen = set()
+    counts = {2:Counter(),3:Counter()}
+    ps = list(points(3,3))
+    allq = list(product(range(3),repeat=3))
+    for P in points(9,3):
+        if P in seen:
+            continue
+        U = (1,3,9)
+        V = lift(P)
+        rk = len(basis([vec[v] for v in V],3))
+        stats = counts.get(rk)
+        if rk<2:
+            continue
+        forms = list(zip(*(vec[B[u][v]] for u in U for v in V)))
+        if any(dot(ident(3),row) for row in forms):
+            continue
+        # P transforms as G P G^t under common scaling or common Frobenius.
+        for t in range(3):
+            def twisted(x):
+                for _ in range(t):
+                    x=sig[x]
+                return x
+            for a in range(1,27):
+                GT = flattened([mul(a,twisted(u)) for u in U])
+                G = tuple(GT[j*3+i] for i in range(3) for j in range(3))
+                seen.add(normalize(mul3(mul3(G,P),GT)))
+        stats['port_orbits']+=1
+        if rk==2:
+            # Factor P_ij = sum_{h=1,2} U_ih V_hj and complete both bases.
+            cols = list(zip(*[vec[v] for v in V]))
+            ux = list(basis(cols,3).values())
+            uc = next(z for z in map(lambda i: vec[i],U)
+                      if len(basis(ux+[z],3))==3)
+            U = lift(tuple(z for w in ux+[uc] for z in w))
+            yy = [next((a,b) for a,b in product(range(3),repeat=2)
+                       if all((a*x+b*y-z)%3==0 for x,y,z in zip(ux[0],ux[1],c)))
+                  for c in cols]
+            vy = list(zip(*yy))
+            vc = next(vec[i] for i in (1,3,9) if len(basis(vy+[vec[i]],3))==3)
+            V = lift(tuple(z for w in vy+[vc] for z in w))
+            forms = list(zip(*(vec[B[u][v]] for u in U for v in V)))
+        forms4 = [block(row,(0,)*3,(0,)*3,0) for row in forms]
+        def test3(M):
+            return tuple(dot(M,row) for row in forms)
+        def dual(D,E):
+            # Equations on N imposed by u D N E v=0.
+            Dt = tuple(D[j*4+i] for i in range(4) for j in range(4))
+            Et = tuple(E[j*4+i] for i in range(4) for j in range(4))
+            return [m4(m4(Dt,f),Et) for f in forms4]
+        mappers = {p:{test3(outer(p,q,3)):q for q in allq} for p in ps}
+        assert all(len(L)==27 for L in mappers.values())
+        L = orthogonal(basis(forms+[(1,)+(0,)*8],3),9,3)
+        def first_letters():
+            for A in projective_span(L,3):
+                if rk==3:
+                    # p,q both nonzero, normalize p projectively by scaling
+                    # the fourth state. M^2 fixes q uniquely by division.
+                    need = tuple(-x%3 for x in test3(mul3(A,A)))
+                    if not any(need):
+                        continue
+                    for p in ps:
+                        yield A,p,mappers[p][need]
+                else:
+                    # A = M_{(1,2,3),(1,2,4)}. Denote its last column
+                    # by s and last row by t; each must be nonzero for
+                    # our chosen linear combination of letters.
+                    s,t = A[2::3], A[6:]
+                    if not any(s) or not any(t):
+                        continue
+                    index = next(i for i,c in enumerate(s) if c)
+                    # A shear by E43 replaces p by p+lambda*s.
+                    # Choose p[index]=0. M^2 fixes q uniquely.
+                    scale = s[index]
+                    ss = tuple(x*scale%3 for x in s)
+                    fixed = mul3(A[:2]+(0,)+A[3:5]+(0,)+A[6:8]+(0,),A)
+                    for p in allq:
+                        if p[index]:
+                            continue
+                        known = tuple((x+y)%3 for x,y in zip(fixed,outer(p,t,3)))
+                        need = tuple(-x*scale%3 for x in test3(known))
+                        yield A,p,mappers[ss][need]
+        I0 = ident(4)
+        for A,p,q in first_letters():
+            for r in range(3):
+                M = block(A,p,q,r)
+                M2 = m4(M,M)
+                assert good4(I0) and good4(M) and good4(M2)
+                if not good4(m4(M,M2)):
+                    continue
+                stats['admissible_M']+=1
+                I = ident(4)
+                rows = forms4+dual(M,I)+dual(I,M)+dual(M2,I)+dual(M,M)+dual(I,M2)
+                # Fix N00=0 and N at a nonzero position in M=0.
+                rows += [(1,)+(0,)*15]
+                idx = next(i for i,c in enumerate(M) if c)
+                rows += [(0,)*idx+(1,)+(0,)*(15-idx)]
+                possible = orthogonal(basis(rows,3),16,3)
+                normals = []
+                for N in projective_span(possible,3):
+                    N2 = m4(N,N)
+                    if not all(map(good4,(N2,m4(N,N2),m4(M,N2),m4(N2,M),m4(N,m4(M,N))))):
+                        continue
+                    stats['admissible_pairs']+=1
+                    normals.append(N)
+                    if not close([M,N]):
+                        raise AssertionError(("n4 failure",U,V,M,N))
+                if normals and not close([M]+normals):
+                    # Every larger valid alphabet has a basis among these
+                    # normalized generators. Enumerate the compatible subsets
+                    # until their entire algebra satisfies the output equations.
+                    def recurse(chosen,options):
+                        if not options or close(chosen+options):
+                            return
+                        for j,X in enumerate(options):
+                            now = chosen+[X]
+                            if len(basis([I]+now,3))<len(now)+1:
+                                continue
+                            if any(not good4(m4(a,b)) for a,b in product(now,repeat=2)):
+                                continue
+                            if any(not good4(m4(a,m4(b,c))) for a,b,c in product(now,repeat=3)):
+                                continue
+                            stats["larger_search_nodes"]+=1
+                            if not close(now):
+                                raise AssertionError(("failure",U,V,rk,now))
+                            recurse(now,options[j+1:])
+                    recurse([M],normals)
+    print(" n=4, full-rank ports, 2 <= rank(UV) <= 3, all alphabet sizes.")
+    print(" normalized nonzero UV up to scalar:",len(seen))
+    for rk in (2,3):
+        print(" rank(UV) =",rk,dict(counts[rk]),"failures=0")
+
+
+if __name__=='__main__':
+    print("Independent matrix and coefficient checks")
+    test_f5()
+    test_minimal_degree()
+    test_cubics()
+    data=f27()
+    print(" Dimension reductions for the F27 case:")
+    print(" If v has a unit entry, take v=e1, u=(0,u0). For each first letter on")
+    print(" the right use its lower first column and the lower-right blocks of")
+    print(" all matrices. Last exit from e1 reduces a witness to dimension n-1.")
+    print(" Transpose for u. Otherwise m^3=0 permits degree-one ports and F3 matrices.")
+    print(" If u spans at most 2 coordinates, write u=b*r+c*s. For independent b,c,")
+    print(" set T=B(b,-)^(-1) B(c,-). T has no F3 eigenvalue by nonsingularity,")
+    print(" so its cubic is irreducible and separable. Project to each eigenline:")
+    print(" (r+lambda*s) M_w v_lambda=0 for all short words implies all words.")
+    print(" Rank 1 and the transpose case also follow from scalar reachability.")
+    probe_f27_3(*data)
+    probe_f27_4(*data)
+    print(" No counterexample to D=C concluded for F27. Size n>=5 remains open in this check.")
+```
+
+```text
+Independent matrix and coefficient checks
+A. D != P, finite commutative local F5-algebra
+ A = (0, 0, 0, 2, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0)  B = (0, 4, 0, 0, 0, 0, 3, 0, 0, 0, 0, 1, 1, 0, 0, 0)
+ BA=2AB; A^4=B^4=2I.  dim E = 10
+ monomial basis of E: ['', 'A', 'B', 'AA', 'AB', 'BB', 'AAA', 'AAB', 'ABB', 'BBB']
+ nonzero rank-one lines inside E: 0 / 24336
+ N(alpha+beta*a) = [0, 1, 3, 4]  N(a^3) = 2
+ R: dimensions 1+8+(4+4+6)=23; |R|=5^23; P=0 (all degrees).
+ L = 0 nonzero = 0 / 1 first = []
+ L = 1 nonzero = 0 / 2 first = []
+ L = 2 nonzero = 0 / 4 first = []
+ L = 3 nonzero = 0 / 8 first = []
+ L = 4 nonzero = 14 / 16 first = ['AAAB', 'AABA']
+ L = 5 nonzero = 20 / 32 first = ['AAABB', 'AABAB']
+ L = 6 nonzero = 20 / 64 first = ['AAABBB', 'AABABB']
+ AB^3 residue vector = (0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 3, 0, 0)
+ dim span of output values by L=6 = 6 (entire mixed product summand).
+ Two maps to K[t]/t^3 using just X or just Y give C inside the mixed summand.
+ Thus D=C has dimension 6. The same construction works for n=3 below.
+ x^4-2 is irreducible over F5 (all monic linear/quadratic divisors checked).
+ control n=3, q = 7 dim E = 6 rank-one lines = 9
+ control n=3, q = 13 dim E = 6 rank-one lines = 9
+ control n=3, q = 19 dim E = 6 rank-one lines = 27
+A2. Minimal witness size among finite-type algebras over fields
+ n=2, all integer coefficients checked: MNL=f ML + eg M - bg N + bd L
+ M=(0,a;b,c), N=(0,d;e,f), L=(0,g;h,i). All words reduce to length <=2.
+ For uv=uMv=uNv=0, (p+qT)(g0+g1*T)=0 and uMNv=p*g1, so D_(n=2) <= P.
+ n=3 over k=F7(s): BA=2AB; A^3=sI; B^3=s^2 I; Fourier rank=3.
+ K=k[a], a^3=s, sigma(a)=2a, A=L_a, B=L_(a^2) sigma.
+ E=span(A^i B^j:i+j<3) has dimension 6; AB^2 outside E.
+ If a rank-one map b Tr(c x) is in E then N(alpha+beta*a)=s^2.
+ But v_s(alpha^3+s beta^3)=min(3v_s(alpha),1+3v_s(beta)) is 0 or 1 mod 3.
+ R dimensions 1+6+(3+3+3)=16 over k. Thus n=3 is minimal; P=0, dim D=dim C=3.
+B. k[x,y]/(x^3,y^3)
+ fg=0 integrally, surviving coefficient products = [(1, 2), (2, 1)]
+ L = 0 nonzero = []
+ L = 1 nonzero = []
+ L = 2 nonzero = []
+ L = 3 nonzero = [('AHH', (0, -1)), ('HAH', (0, 1))]
+ Swapping x and y gives D=P=C=m^3, dimension 3.
+C. F3 + K + K, K=F27, B(a,b)=ab^3+a^3b
+ all 26^2 products of nonzero linear components are nonzero, hence P=0.
+ over K, B becomes the off-diagonal symmetric product in 3 coordinates.
+ For C: the three coordinate squares vanish after extension. A map into
+ any chain ring would give a rank-one leading form annihilating the
+ relations; diagonal coefficients force this form to be zero. C=K(deg2).
+ Dimension reductions for the F27 case:
+ If v has a unit entry, take v=e1, u=(0,u0). For each first letter on
+ the right use its lower first column and the lower-right blocks of
+ all matrices. Last exit from e1 reduces a witness to dimension n-1.
+ Transpose for u. Otherwise m^3=0 permits degree-one ports and F3 matrices.
+ If u spans at most 2 coordinates, write u=b*r+c*s. For independent b,c,
+ set T=B(b,-)^(-1) B(c,-). T has no F3 eigenvalue by nonsingularity,
+ so its cubic is irreducible and separable. Project to each eigenline:
+ (r+lambda*s) M_w v_lambda=0 for all short words implies all words.
+ Rank 1 and the transpose case also follow from scalar reachability.
+ Exhaustive restricted problem n=3: all F3 matrices, u,v pure degree one.
+ By transpose take rank(u)>=rank(v). Rank <=1 on either side cannot fail
+ by scalar reachability. Scale both ports by the same nonzero member of K.
+ K*/F3* acts transitively on 2-planes. A state change now normalizes u.
+ rank(u) = 3 {'port_pairs': 364, 'letters': 2925, 'maximal_alphabets': 533, 'max_dim': 4} failures=0
+ rank(u) = 2 {'port_pairs': 117, 'letters': 2925, 'maximal_alphabets': 234, 'max_dim': 4} failures=0
+ n=4, full-rank ports, 2 <= rank(UV) <= 3, all alphabet sizes.
+ normalized nonzero UV up to scalar: 364
+ rank(UV) = 2 {'port_orbits': 5, 'admissible_M': 585, 'admissible_pairs': 1044, 'larger_search_nodes': 432} failures=0
+ rank(UV) = 3 {'port_orbits': 7, 'admissible_M': 1183, 'admissible_pairs': 1708, 'larger_search_nodes': 1008} failures=0
+ No counterexample to D=C concluded for F27. Size n>=5 remains open in this check.
+```
+
+```python
+"""The 3-dimensional commutative multiplication over F3. Search at size 3."""
+from itertools import product
+F=list(product(range(3),repeat=3))
+def mul(a,b):
+    # t^3=t+1
+    p=[0]*5
+    for i,j in product(range(3),repeat=2):p[i+j]+=a[i]*b[j]
+    for i in (4,3):
+        p[i-3]+=p[i];p[i-2]+=p[i]
+    return tuple(x%3 for x in p[:3])
+def add(a,b):return tuple((x+y)%3 for x,y in zip(a,b))
+def cube(a):return mul(mul(a,a),a)
+def mu(a,b):return add(mul(a,cube(b)),mul(cube(a),b))
+assert all(any(mu(a,b)) for a,b in product(F[1:],repeat=2))
+zero=F[0]
+I=(1,0,0,0,1,0,0,0,1)
+def mm(x,y):
+    return tuple((a*b+d*e+g*h)%3
+                 for a,d,g in (x[:3],x[3:6],x[6:]) for b,e,h in (y[::3],y[1::3],y[2::3]))
+def kernel(M):
+    pivot={}
+    for row in M:
+        for i,u in pivot.items():
+            if row[i]:row=[(x-row[i]*y)%3 for x,y in zip(row,u)]
+        i=next((j for j,z in enumerate(row) if z),None)
+        if i is not None:pivot[i]=[(z*row[i])%3 for z in row]
+    free=[j for j in range(9) if j not in pivot]
+    for vals in product(range(3),repeat=len(free)):
+        if next((x for x in vals if x),0)!=1:continue
+        v=[0]*9
+        for j,x in zip(free,vals):v[j]=x
+        for i in reversed(pivot):v[i]=(-sum(x*y for x,y in zip(pivot[i],v)))%3
+        yield tuple(v)
+def test(v):
+    cols=list(zip(*(mu(a,b) for b in v for a in [(1,0,0),(0,1,0),(0,0,1)])))
+    k=c=d=e=0
+    for u in kernel(cols):
+        rows=[u[:3],u[3:6],u[6:]]
+        if len({min(x,tuple(-q%3 for q in x)) for x in rows if any(x)})<2:continue
+        R=list(zip(*(mu(a,b) for a in rows for b in v)))
+        def ok(x):
+            return all(sum(a*b for a,b in zip(r,x))%3==0 for r in R)
+        assert ok(I)
+        k+=1
+        alive=[x for x in kernel(R+[(1,)+(0,)*8]) if ok(mm(x,x))]
+        c+=len(alive)
+        for x in alive:
+            p=[y for y in alive if ok(mm(x,y)) and ok(mm(y,x))]
+            d+=len(p)
+            for y in p:
+                for z in p:
+                    if ok(mm(y,z)) and ok(mm(z,y)):
+                        e+=1
+                        if not ok(mm(mm(y,x),z)):
+                            print("hit",v,rows,y,x,z,flush=True)
+                            return True
+    print(v,k,c,d,e,flush=True)
+    return False
+if __name__=='__main__':
+    for v in [((1,0,0),(0,1,0),(0,0,1)),((1,0,0),(0,1,0),zero)]:
+        test(v)
+```
+
+```text
+((1, 0, 0), (0, 1, 0), (0, 0, 1)) 364 2925 31473 382941
+((1, 0, 0), (0, 1, 0), (0, 0, 0)) 351 6903 82719 1043055
+```
+
+```python
+# Each state coordinate is linear in s,t, with s^2=t^2=0.
+A=((0,0,0,2),(1,0,0,0),(0,1,0,0),(0,0,1,0))
+B=((0,4,0,0),(0,0,3,0),(0,0,0,1),(1,0,0,0))
+def move(m,v):
+    return tuple(tuple(sum(mi*vi[j] for mi,vi in zip(row,v))%5
+                       for j in (0,1)) for row in m)
+def observe(v):
+    return (v[0][1]+v[2][0])%5
+v0=((1,0),(0,0),(0,2),(0,0))
+words={'':v0}
+for i in range(5):
+    bad=[(w,observe(v)) for w,v in words.items() if observe(v)]
+    print('F5',i,len(words),bad)
+    if i<4: assert not bad
+    else: assert ('BBBA',1) in bad
+    words={w+c:move(m,v) for w,v in words.items() for m,c in [(A,'A'),(B,'B')]}
+# R=(Z/p^2)[x]/(x^2).  u=(p,x),v=(x,-p).
+for p in (2,3,5):
+    v=((0,1),(-p,0))
+    T=(((0,1),(0,0)),((0,0),(1,0)))
+    def trans(m,v):
+        return tuple(tuple(sum(mi*vi[j] for mi,vi in zip(row,v))%(p*p)
+                           for j in (0,1)) for row in m)
+    def obs(z):
+        return (p*z[0][0]%(p*p),(p*z[0][1]+z[1][0])%(p*p))
+    front=[v]
+    for i in range(3):
+        print('mixed',p,i,[obs(w) for w in front])
+        assert any(obs(w)!=(0,0) for w in front)==(i==2)
+        front=[trans(m,w) for w in front for m in T]
+# k[t^(1/2^j)]/(t) at finite stages, tracking z=t^(1/2).
+for j in (1,2,3,5,8):
+    d=2**j
+    h=d//2+1
+    assert all((l-1)//(d//2)==0 for l in range(1,h))
+    print('j,dimension,min length',j,d,h)
+
+from itertools import product
+from collections import Counter
+def rank(rows):
+    piv={}
+    for r in rows:
+        for i,x in enumerate(r):
+            if r[i]==0:continue
+            if i not in piv:
+                piv[i]=[c*pow(r[i],-1,5)%5 for c in r]
+                break
+            r=[(a-r[i]*b)%5 for a,b in zip(r,piv[i])]
+    return len(piv)
+def adj(m,n):
+    return [[sum(a*b for a,b in zip(r,c))%5 for c in zip(*n)] for r in m]
+F=[[0,0,2,0],[0,0,0,0],[1,0,0,0],[0,0,0,0]]
+def val(m):
+    return sum(x*y for r,t in zip(F,m) for x,y in zip(r,t))%5
+Id=[[int(i==j) for j in range(4)] for i in range(4)]
+layer=[Id]
+for i in range(4):
+    assert all(val(m)==0 for m in layer)
+    layer=[adj(a,m) for a in (A,B) for m in layer]
+assert val(adj(A,adj(B,adj(B,B))))==1
+zero=[0]*4
+H=[zero+r for r in F]+[list(r)+zero for r in zip(*F)]
+assert rank(H)==4
+print('rank(cross), rank(symmetric)',rank(F),rank(H))
+dist=Counter()
+for f in product(range(5),repeat=4):
+    gram=[[f[(i+j)%4]*(1 if i+j<4 else 2)%5 for i in range(4)] for j in range(4)]
+    dist[rank(gram)]+=1
+assert dist=={0:1,4:624}
+print('F625 multiplication forms',dict(dist))
+```
+
+```text
+F5 0 1 []
+F5 1 2 []
+F5 2 4 []
+F5 3 8 []
+F5 4 16 [('AAAB', 2), ('AABA', 1), ('ABAA', 3), ('ABBB', 3), ('BAAA', 4), ('BABB', 4), ('BBAB', 2), ('BBBA', 1)]
+mixed 2 0 [(0, 0)]
+mixed 2 1 [(0, 0), (0, 0)]
+mixed 2 2 [(0, 0), (0, 2), (0, 2), (0, 0)]
+mixed 3 0 [(0, 0)]
+mixed 3 1 [(0, 0), (0, 0)]
+mixed 3 2 [(0, 0), (0, 6), (0, 3), (0, 0)]
+mixed 5 0 [(0, 0)]
+mixed 5 1 [(0, 0), (0, 0)]
+mixed 5 2 [(0, 0), (0, 20), (0, 5), (0, 0)]
+j,dimension,min length 1 2 2
+j,dimension,min length 2 4 3
+j,dimension,min length 3 8 5
+j,dimension,min length 5 32 17
+j,dimension,min length 8 256 129
+rank(cross), rank(symmetric) 2 4
+F625 multiplication forms {0: 1, 4: 624}
+```
+
+```python
+from itertools import product
+from collections import Counter
+
+def acts(i,j,t):
+    # A^i B^j on a^t, a^4=2.  B(a^s)=2^s*a^(s+3).
+    q,r=divmod(i+3*j+t,4)
+    return r,pow(2,t*j+3*j*(j-1)//2+q,5)
+
+def value(w):
+    i,j=w.count('A'),w.count('B')
+    inv=sum(w[:t].count('A') for t,c in enumerate(w) if c=='B')
+    e0,c0=acts(i,j,0)
+    e2,c2=acts(i,j,2)
+    y=(c0*(e0==2)+2*c2*(e2==0))*pow(2,inv,5)%5
+    assert bool(y)==(j%2==1 and (i-j)%4==2)
+    return y
+
+for d in range(5):
+    print(d,[(w,val) for w in map(''.join,product('AB',repeat=d)) if (val:=value(w))])
+V=list(product(range(5),repeat=4))
+def pairing(u,v):
+    return tuple(sum(v[acts(i,j,t)[0]]*acts(i,j,t)[1]*u[t] for t in range(4))%5
+                 for i in range(4) for j in range(4-i))
+
+# Dual to a rank-one matrix in E: the 4x4 array M_{rt}=v_r u_t
+# has no A^i B^j coefficient with i+j>=4. Monomial matrices on each cyclic
+# diagonal have 2^(j*t) harmonics, so use inverse Fourier transform there.
+def dual_pairing(u,v):
+    return tuple(sum(v[(t+d)%4]*u[t]*pow(2,-j*t-(t+d)//4,5) for t in range(4))%5
+                 for i in range(4) for j in range(4-i,4) for d in [(i-j)%4])
+def projective(x):
+    return next((a for a in x if a),0)==1
+L=[x for x in V if projective(x)]
+print(len(L)**2)
+for f in (pairing,dual_pairing):
+    print(f.__name__,sum(not any(f(u,v)) for u in L for v in L))
+```
+
+```text
+0 []
+1 []
+2 []
+3 []
+4 [('AAAB', 2), ('AABA', 1), ('ABAA', 3), ('ABBB', 3), ('BAAA', 4), ('BABB', 4), ('BBAB', 2), ('BBBA', 1)]
+24336
+pairing 0
+dual_pairing 0
 ```
 
 </details>
