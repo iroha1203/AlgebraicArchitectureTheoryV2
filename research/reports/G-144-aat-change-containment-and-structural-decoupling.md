@@ -87,6 +87,187 @@ $k[[x,y]]$ と $k[[x,y]]/(xy)$ では生成数はどちらも 2、次元は 2 �
 後者でどの固定した $p,r$ に対しても有界。$k=\mathbb F_2$ でも同じと予測する。
 高い段で生じる一次関係の個数と、差を一桁戻しても区別できる関係の個数を比べる。
 
+<a id="return-rows"></a>
+### 9.3　全履歴に通用する最小の欄数
+
+[開予想] **命題と導出。** $R$ を可換 Noether 局所環とし、木は §9.1 のものとする。
+節点において使用する $s$ 個の共有欄は $R_n^p$ の階数 $s$ の直和因子で表す。
+基底を替えても同じ範囲と数える。葉では対象の列を全て出すために係数を選べる。
+その最小の $s$ は、次の行加群で決まる。
+
+$$
+ D_x=\{\lambda:\lambda v=0\quad(\text{葉 }x\text{ の各列 }v)\},
+ \qquad
+ D_a=\bigcap_{c\text{ は }a\text{ の子}}\operatorname{im}(D_c\to R_{n(a)}^{1\times p}),
+ \qquad s_{\min}=p-\dim_k D_{\rm root}.                                  \tag{9.1}
+$$
+
+実際、求める直和因子を消す $p-s$ 行を選べば、根で独立なまま子に延長できる。
+一桁前の消す行が持ち上がるのは、直和分解を剰余環に移したものも直和分解だからである。
+逆に根で独立な行を任意に子へ延ばし続ける。同じ兄弟の間で子の選択は独立。
+根での独立性により全ての点で単元小行列式があり、共通核が求める直和因子になる。
+各親の基底を子で伸ばすこともできる。この逆向きに一度も特定の表示の分解を仮定していない。
+
+[開予想] **なぜ桁を落とすだけでは足りないか。** $E$ を $k$ の移入包、
+$E_n=0:_E\mathfrak m^n$ とする。有限長加群での $\operatorname{Hom}_R(-,E)$ は完全な双対である。
+実際 $k$ の双対は $k$、移入性が完全性を与え、有限長での二重双対は組成列により従う。
+$E_n$ は $R_n$ の双対で、行の直交部分 $M_a=D_a^\perp\subset E_{n(a)}^p$ を使うと、
+$$
+ M_x=\sum_{v\ \text{指定列}} v E_{n(x)},\qquad
+ M_a=\sum_{c\text{ は }a\text{ の子}}\bigl(M_c\cap E_{n(a)}^p\bigr),\qquad
+ s_{\min}=\dim_k M_{\rm root}.                                               \tag{9.2}
+$$
+葉では方程式の転置、途中では行の制限の双対が包含であること、交わりと和の交換を使った。
+一つの子から来た項を $J_c$ と書く。
+$\operatorname{soc}M=0:_M\mathfrak m=M\cap E_1^p$ は根へ残る。
+一方、和を取った後で消去すると、それぞれの子の底にはなかった方向が現れ得る。
+離散付値環なら $E_n$ を $R_n$ と同一視でき、$E_{n-1}\to E_n$ は $t$ 倍である。
+従って子の**和の中で** $t$ で割れるものを全て割り、一段戻す。
+葉の条件をそれぞれ根に戻す方法はこの差を見落とす。
+
+[開予想] **追加の接続先での交換。** 木の任意の節点で、後から決まる他の部品の列を同じ欄で扱う。
+$D_a$ が旧部品から新部品へ包含なら、合流する全ての相手で費用は増えない。
+実際、式 (9.1) の像と共通部分は包含を保つ。逆に包含がない場合に
+全ての費用比較で検出できるかは、単元が一つもない行の扱いに注意が要る。
+根の体上では旧側にあって新側にない行が張る直線を、別の子の列の共通核にすればよい。
+一般の桁での扱いは後で分ける。
+
+<a id="two-power"></a>
+### 9.4　一本の桁で必要な試験数はちょうど $2^r$
+
+[開予想] **上界に用いる補題。** 葉を減らしたときの式 (9.2) の加群を $M'_a$ とする。
+その枝の葉を全部捨てたときは 0。第 $n$ 段の $M=M_a$ に対し
+$$
+ \mathfrak m M\subseteq T\subseteq M\cap E_{n-1}^p,\qquad
+ q=\dim_k(M/T)>0,\qquad E_0=0
+$$
+とする。離散付値環なら高々 $2^{q-1}$ 枚で $M'_a+T=M$ を保てる。
+
+葉では一枚でよい。内部で、$M/T$ における像 $A_i$ が全体を張るように子の集合を
+包含に関して極小に選び、個数を $h$ とする。各 $A_i$ は他の全ての和の外にベクトルをもつので、
+$q_i=\dim_k A_i\le q-h+1$。子の $N=M_i$ と $J=N\cap E_n^p$ に対し
+$U=J\cap T,\ S=U+\mathfrak m N$ とする。$\mathfrak m N\subseteq S\subseteq J$。
+$t$ 倍は $N/J$ を $E_n^p/E_{n-1}^p$ に単射で送る。
+従って $tN$ の像をさらに $E_n^p/E_{n-1}^p$ で測ると $\dim_k N/J$ 次元あり、
+$U\subseteq E_{n-1}^p$ なので
+$$
+ q'_i=\dim_k N/S=q_i+\dim_k N/J-\dim_k S/U\ \le q_i.                          \tag{9.3}
+$$
+ここで $N/U$ は長さの加法で計算し、$S/U$ は $J/U$ の部分空間である。
+$N'+S=N$ を保てば中山の補題で $N'+U=N$。
+$E_n^p$ と交わすと $N'\cap E_n^p$ は $A_i$ を保つ。
+$q'_i=0$ の子は不要である。帰納的に必要な枚数の和は
+$h2^{q-h}\le2^{q-1}$。これで補題を得た。
+
+[開予想] **$p$ を上限から外す。** $k_0=r+1$ とし、$\dim_k\operatorname{soc}M\ge k_0$
+となる最も深い節点を取る。葉なら終わり。離散付値環では
+$\dim_k\operatorname{soc}M=\dim_k M/tM$（$t$ 倍の核と余核の長さを比べる）。
+各 $J_i$ の最小生成数は高々 $r$。和の最小生成数が $k_0$ 以上となる
+極小な子集合を選び直すと、その大きさ $h$ は 2 以上である。
+この和を $M$ とし、$M/tM$ での $J_i$ の像を取ると、任意の一個を除いた像の和は
+次元 $k_0-1$ 以下である。全ての子が独自の方向をもつため、
+一個の像に他の $h-2$ 個を加えてみれば $q_i\le k_0-h+1$。
+$T=tM$ に対し (9.3) と補題で高々 $h2^{k_0-h}\le2^r$ 枚を残せばよい。
+必要な次元は根まで残る。試験の深さ、分岐数、列数、剰余体の大きさに依存しない。
+
+[開予想] **下界。** $p=r+1$、基底を $e_1,\ldots,e_{r+1}$ とする。
+枝名 $b_1,\ldots,b_r$ は全二進列。根から一桁ずつ読ませる。各葉で
+$$
+ x_1=e_{r+b_1},\qquad
+ x_j=e_{r+1-j}+b_j t x_{j-1}\quad(2\le j\le r),\qquad v=t x_r .
+$$
+$F_a$ は最初の $a$ 本が張る部分加群とする。$j$ 個のビットが見えた部分木が親に渡す項は、
+全葉を残すと $F_{r-j}+R x_j$（親の桁まで）である。
+一枚欠けば、その項を体に落とした像は $F_{r-j}$ の像に含まれる。
+
+実際、葉では $t$ を割ればよい。$a=r-j$、二つの子から来る項の和は
+$F_a+Rt x_j$ で、割ると主張通り。一方、欠けた側からは帰納法と完全時への包含により
+$F_{a-1}+Rt(e_a+(1-c)t x_j)$ 以下しか来ない。$c$ は完全な側のビットである。
+両方の和は $F_{a-1}+R(e_a+ct x_j)+Rt^2 x_j$ 以下。
+ここで $t$ で割れる元の $e_a$ 係数は $t$ の倍数だから、割った像の第一桁には
+$F_a$ しか残らない。根では全葉で $r+1$、一枚でも欠けば高々 $r$ となる。
+閉じた一点の階数、あるいは $r+1$ 履歴だけを調べる二説はいずれも $r=2$ で破れる。
+
+<details>
+<summary>四枚・八枚の全ての部分族、三枚の冪零方向</summary>
+
+[有限計算で支持された予想] 式 (9.2) の消去と別に、指定列を消す行を列挙した。先頭の列に因子 $t$ があるため、最後の一桁は自由である。各行を一桁ずつ切り、共通部分を取る。出力は剰余標数、等標数か混合標数か、欄数、葉数、不可能な部分族のビット表示。最後の三行は部分族 1〜7 の許す $a$ の個数。
+
+```python
+from itertools import product
+from collections import Counter
+
+# R = F_l[t]/t^n or Z/l^n. Enumerate all covectors, including nonprimitive.
+def calc(ell, mixed, r):
+    bits = list(product(range(2), repeat=r))
+    p, n = r+1, r+1
+    cols = []
+    for w in bits:
+        d = w[0]
+        v = [0]*p
+        v[r-1+d] = 1
+        for j in range(1,r):
+            v = [w[j]*ell*a for a in v]
+            v[r-j-1] = 1
+        cols.append([ell*a for a in v])
+    def dot(x,y):
+        if mixed:
+            return sum(u*v for u,v in zip(x,y)) % ell**n
+        # Each nonzero entry of y is a monomial with coefficient 1.
+        return any(sum(u//ell**(k-(pow_exp[v])) for u,v in zip(x,y)
+                       if v and pow_exp[v]<=k) % ell for k in range(n))
+    pow_exp = {ell**k:k for k in range(n)}
+    def cut(x,k):
+        return tuple(a % ell**k for a in x)
+    vals = list(product(range(ell**(n-1)),repeat=p))
+    # A digit not occurring in an equation is ignored.
+    pool = {w:{a for a in vals if not dot(a,v)}
+            for w,v in zip(bits,cols)}
+    def test(mask):
+        active = {w:pool[w] for i,w in enumerate(bits) if (mask>>i)&1}
+        for k in range(n-1,0,-1):
+            nxt = {}
+            for w,S in active.items():
+                D = {cut(a,k) for a in S}
+                if w[:-1] in nxt:
+                    nxt[w[:-1]] &= D
+                else:
+                    nxt[w[:-1]] = D
+            active = nxt
+        return len(active[()])>1
+    bad = [i for i in range(1,1<<len(bits)) if not test(i)]
+    assert bad == [(1<<len(bits))-1]
+    print(ell, "mixed" if mixed else "equal", r, len(bits), bad)
+for ell,r in [(2,2),(2,3),(3,2)]:
+    for mixed in (False,True):
+        calc(ell,mixed,r)
+
+# Three leaves: k[x,y]/(x^2,y^2), a mod (x,y)^2 in order 1,x,y.
+for ell in (2,3,5):
+    feasible = Counter()
+    for a,b,c in product(range(ell),repeat=3):
+        sat = [not a and not c, not a and not b, not a and (b+c)%ell==1]
+        for m in range(1,8):
+            if all(sat[i] for i in range(3) if m>>i&1):
+                feasible[m]+=1
+    print("two directions",ell,[feasible[m] for m in range(1,8)])
+    assert all(feasible[m] for m in range(1,7)) and not feasible[7]
+```
+
+```text
+2 equal 2 4 [15]
+2 mixed 2 4 [15]
+2 equal 3 8 [255]
+2 mixed 3 8 [255]
+3 equal 2 4 [15]
+3 mixed 2 4 [15]
+two directions 2 [2, 2, 1, 2, 1, 1, 0]
+two directions 3 [3, 3, 1, 3, 1, 1, 0]
+two directions 5 [5, 5, 1, 5, 1, 1, 0]
+```
+
+</details>
+
 <a id="old-evidence"></a>
 ## 第 1〜6 サイクルの結果と検算
 
