@@ -11907,8 +11907,8 @@ $P_e^b,G_e^b$ は任意の行列で、解の関係が最初から与えられて
 [反証済み no-go] 観測の順を外すと、$S=k[t]$、最初の段は二つの値 $u,v$ を任意に発行し、
 第二段は $y=tx-uv$ を発行する一経路で失敗する。第二段単独なら $t$ 倍を繰り返す。
 しかし第一段で第二段を読めれば $(u,v)=(t,x)$ で $y=0$ を保てる。
-逆に積の有無が費用に影響しないという意味でもない。第一段の二つの独立な単位変更を
-$t^a,t^b$ に一回だけ送り、次に第二段でその積だけを読めば、$a,b>0$ のとき
+逆に積の有無が費用に影響しないという意味でもない。第一段の一つの単位変更を
+二座標 $t^a,t^b$ に同時に一回だけ送り、次に第二段でその積だけを読めば、$a,b>0$ のとき
 必要半径は $\max(a,b)$ から $a+b$ になる。
 
 <details>
@@ -12005,7 +12005,10 @@ base, states through six rounds 9 45
 ### 13.15　整閉包と付値の検査を別々に確かめる
 
 [開予想] **切断を使わない別法。** §13.13 の (13.13) までには、
-整閉包の付値判定だけを使う方法もある。$e$ ごとに $Y_e$ の基底を固定し、
+整閉包の付値判定だけを使う方法もある。
+$Y_e=(\bigoplus_j F^{m_{i(e,j)}})/\operatorname{im}_F G_e$ とし、
+$a_e,b_{ej}$ をそれぞれ $P_e$ と各直和成分の入射をこの商へ送った写像とする。
+$e$ ごとに $Y_e$ の基底を固定し、
 右辺の列 $b_{ej}(T_{i(e,j)})$ の最大次数の小行列式の $k'$ 線形包を $D_e$、
 一列を $a_e(T_i)$ の列に替えたものも加えた包を $E_e$ とする。
 ここで最大次数とは $\dim Y_e$。零次元は無視する。
@@ -12361,8 +12364,9 @@ $p_i=\sum_j z^{-\delta_j} y_j$ を用意する。
 
 [開予想] 一つの付値では、自己変位が両方とも負のときに $c+d$ が負なら失敗する。
 それ以外では自己へ戻れる型まで送るか、往復で最小値が下がらないように二つの格子を選べる。
-二つの細分なら、両方の自己変位が粗い段階で非正、いずれも零ベクトルでないとき、
-異なる細分でそれぞれを負にできる。ここで $c+d$ が粗い段で負なら二つを合わせると失敗する。
+零素点で整数方向の単項式付値を粗い段に選んだとする。両方の自己変位がその段で非正、
+いずれも零ベクトルでないとき、二つの辞書式の単項式細分でそれぞれを負にできる。
+値が零のベクトルにはそのベクトルの負を次の方向に取ればよい。任意の固定した粗付値にはこの性質を仮定しない。ここで $c+d$ が粗い段で負なら二つを合わせると失敗する。
 次はこの二つの負条件を整数方向の探索で比較した。記載の小さい変位では、
 厳密な三つの負条件の同時成立は整数方向で検出できる。実際、矛盾する非負有理結合があれば
 全順序群でも同時成立しない。なければ有理係数の分離により整数方向がある。
@@ -12734,6 +12738,176 @@ Bruhat–Tits 建物の Helly 型定理、線形制御・多次元システム�
 いずれも本命より強い十分条件の反証である。
 有限族の大きさを条件に織り込み、混合行列式で同じ列を作り直すと両方を越えられた。
 従ってこの二つを未証明の大予想に対する現存の壁には数えない。
+
+<details>
+<summary>厳密性査読からの独立計算</summary>
+
+[有限計算で支持された予想] 可能な状態に消える線形形式を二元体で逆に求め、(13.4), (13.15) を半径 0–8、(13.9) を 0–7 で別計算した。共通粗化は 2–7 型の最小値候補を列挙。法 4 で三次の冪零元があるときは、三組のうち二組で成功する場合を含めて、混合行列式の生成加群自体を照合した。
+
+```python
+from itertools import product,combinations
+from functools import reduce
+from operator import xor
+from random import Random
+from collections import Counter
+
+def image_kernel(block):
+    # all second components y of combinations with first component zero
+    piv={}
+    for u,v in block:
+        while u:
+            i=u.bit_length()
+            if i in piv:
+                a,b=piv[i]
+                u ^= a
+                v ^= b
+            else:
+                piv[i]=u,v
+                break
+        else:
+            if v: yield v
+
+def span(L):
+    basis={}
+    for w in L:
+        while w:
+            p=w.bit_length()
+            if p in basis:
+                w ^= basis[p]
+            else:
+                basis[p]=w
+                break
+    return list(basis.values())
+
+def dual(N, dims, data, units):
+    # annihilator recurrence: C'_i=sum_e A_e^t {f: (B_ej^t f)_j is in sum C_j}
+    C=[[] for _ in dims]
+    for step in range(1,N+1):
+        D=[[] for _ in dims]
+        for i,targets,dualcolumns in data:
+            block=list(dualcolumns)
+            shift=0
+            for j in targets:
+                block.extend((w<<shift,0) for w in C[j])
+                shift+=dims[j]
+            D[i].extend(image_kernel(block))
+        D=list(map(span,D))
+        if any(w & units[i] for i in range(len(units)) for w in D[i]):
+            return step-1
+        if all(len(c)==len(d) for c,d in zip(C,D)): return -1
+        C=D
+    return N
+
+def lag(c,delta,copies):
+    # every physical input and every candidate vector can be dense with both coordinates
+    cells=[(a,b,i) for a,b in product(range(-c,c+1),repeat=2) if abs(a)+abs(b)<=c for i in (0,1)]
+    col={x:1<<u for u,x in enumerate(cells)}
+    n=len(cells)
+    dualcols=[]
+    for a,b,i in product(range(-c-1,c+2),range(-c-1,c+2),(0,1)):
+        y=col.get((a,b,i),0)
+        for j in range(copies):
+            y |= col.get((a,b-(1-i)*delta,1-i),0)<<((j+1)*n)
+        x=col.get((a-1+2*i,b,i),0)
+        if x or y: dualcols.append((y,x))
+    return dual(150,[n],[(0,[0]*(1+copies),dualcols)],[col[0,0,0]|col[0,0,1]])
+for delta,copies in product((0,1),(0,1,3)):
+    values=[lag(c,delta,copies) for c in range(9)]
+    print('dual (13.4) and (13.15)',delta,copies,values)
+    assert values==[0]+[c if copies==0 else 2*c*c-2*c+1 if delta else -1 for c in range(1,9)]
+def horizon(c,dt,dw):
+    terms=[(a,b,h) for a,b,h in product(range(c+1),range(-c,c+1),range(c+1)) if a+abs(b)+h<=c]
+    col={p:1<<j for j,p in enumerate(terms)}
+    n=len(terms)
+    data=[]
+    for i in (0,1):
+        cols=[]
+        for a,b,h in product(range(c+2),range(-c,c+2),range(c+2)):
+            x=col.get((a-1,b,h),0)
+            y=col.get((a,b,h),0)
+            u=col.get((a-1,b,h-1),0) ^ (i*x)
+            v=col.get((a-dt,b-dw,h),0)
+            if x or y or u or v: cols.append((y|(u<<n)|(v<<(n+n)),x))
+        data.append((i,[i,i,1-i],cols))
+    return dual(100,[n,n],data,[col[0,0,0]]*2)
+for dt,dw in product((0,1),repeat=2):
+    values=[horizon(c,dt,dw) for c in range(8)]
+    print('dual (13.9)',dt,dw,values)
+    assert values==([0,1,2,3,5,7,10,13] if (dt,dw)==(0,1) else [-1]*8 if (dt,dw)==(1,0) else [c*(c+1)//2 for c in range(8)])
+def test_dim(r):
+    # count proper sets by brute force of minima (a_i=-h_i), modulo common translation.
+    # needed by (13.9) at the common coarse place; no finite heights can solve the full cycle.
+    feasible={sum((1<<j) for j in range(r) if H[j]<H[(j+1)%r]) for H in product(range(r),repeat=r)}
+    assert all(any(A & X == A for X in feasible) for A in range((1<<r)-1))
+    assert (1<<r)-1 not in feasible
+    return 2**r-1
+print('coarse minima feasible proper families', [test_dim(r) for r in range(2,8)])
+# Test mixed-column closure over k=Z/4, S=k[t]/t^3, with actual submodules rather than a determinant-only identity.
+def add(a,b):return tuple((x+y)%4 for x,y in zip(a,b))
+def neg(a):return tuple((-x)%4 for x in a)
+def mul(a,b):
+    x,y,z=a
+    u,v,w=b
+    return (x*u%4,(x*v+y*u)%4,(x*w+y*v+z*u)%4)
+def act(a,x):return mul(a,x[:3])+mul(a,x[3:])
+def det(x,y):return add(mul(x[:3],y[3:]),neg(mul(x[3:],y[:3])))
+def residues(T):
+    # remove arbitrary constants since both standard basis vectors are always present
+    H={(0,0,0,0)}
+    for x in T:
+        y=x[1:3]+x[4:]
+        if y not in H:
+            H={add(h,tuple(t*v for v in y)) for h in H for t in range(4)}
+    return H
+rng=Random(8177011)
+def vec():return tuple(rng.randrange(4) for j in range(6))
+def apply(P,x):return add(act(x[:3],P[0]),act(x[3:],P[1]))
+def ok(T,P,G):
+    B=residues(T+[act(g,G) for g in [(1,0,0),(0,1,0),(0,0,1)]])
+    return all((y[1:3]+y[4:]) in B for y in map(lambda x:apply(P,x),T))
+def thinvec():
+    a,b,c,u,v,w=vec()
+    return a,2*b%4,c,u,2*v%4,w
+def test_mixed():
+    I=[(1,0,0,0,0,0),(0,0,0,1,0,0)]
+    counts=Counter()
+    for k in range(120):
+        generate=vec if k<20 else thinvec
+        T=[I+[generate() for _ in range(rng.randrange(1,3))] for i in range(3)]
+        H=[set() for _ in T]
+        for triple in product(*T):
+            for i in range(3):
+                H[i].add(act(det(triple[(i+1)%3],triple[(i+2)%3]),triple[i]))
+        M=sorted(set.union(*H))
+        R=residues(M)
+        assert all(residues(H[i]|H[i-1])==R for i in range(3))
+        for trial in range(24):
+            P=generate(),generate()
+            G=vec()
+            num=sum(ok(U,P,G) for U in T)
+            if num>=2:
+                assert ok(M,P,G)
+                counts[num,len(R)<256]+=1
+    print('mixed modules (number satisfying, result proper)',dict(sorted(counts.items())))
+test_mixed()
+```
+
+```text
+dual (13.4) and (13.15) 0 0 [0, 1, 2, 3, 4, 5, 6, 7, 8]
+dual (13.4) and (13.15) 0 1 [0, -1, -1, -1, -1, -1, -1, -1, -1]
+dual (13.4) and (13.15) 0 3 [0, -1, -1, -1, -1, -1, -1, -1, -1]
+dual (13.4) and (13.15) 1 0 [0, 1, 2, 3, 4, 5, 6, 7, 8]
+dual (13.4) and (13.15) 1 1 [0, 1, 5, 13, 25, 41, 61, 85, 113]
+dual (13.4) and (13.15) 1 3 [0, 1, 5, 13, 25, 41, 61, 85, 113]
+dual (13.9) 0 0 [0, 1, 3, 6, 10, 15, 21, 28]
+dual (13.9) 0 1 [0, 1, 2, 3, 5, 7, 10, 13]
+dual (13.9) 1 0 [-1, -1, -1, -1, -1, -1, -1, -1]
+dual (13.9) 1 1 [0, 1, 3, 6, 10, 15, 21, 28]
+coarse minima feasible proper families [3, 7, 15, 31, 63, 127]
+mixed modules (number satisfying, result proper) {(2, False): 156, (2, True): 784, (3, False): 95, (3, True): 582}
+```
+
+</details>
 
 <a id="old-evidence"></a>
 ## 第 1〜6 サイクルの結果と検算
