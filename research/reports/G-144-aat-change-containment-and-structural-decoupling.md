@@ -9640,3 +9640,544 @@ $g=4/(j^2+j-4)$ で、必要な共通上限は出力先分を除き
 $(2j+1)r_0-(2j-3)g$ と予測する。
 この予測は、全組での最適な伝達をそのまま使う方法より鋭く、
 $j=2$ では一般どうしの辺を二本とも使わなくてよいとするものである。
+
+<a id="one-less"></a>
+### 7.20　一組だけ監査を外せる設計と、全ての監査を要求する設計
+
+[開予想] **部分定理と条件付きの最適性。** §7.19 の各対を $r_0$ 回ずつ通る語で、
+$m=j+2$、$p=\binom m2$、$k=r_0p$、$g=4/(j^2+j-4)$ と置く。
+各部門の出力先のために必要な追加率を同じ $a$ とする。
+一欄では $a=\kappa-\delta$、別型での交換を要求し $d<K$ なら $a=\kappa$、
+二欄で全ての集計先を扱えるとき $a=0$ である。
+各二人組の登録に課す同じ上限を、全件が通るようにどこまで下げられるか。
+次の上限で達成でき、(7.1) が成立すればこれが最小である。
+
+$$
+ \begin{aligned}
+     r_{\text{全て}} &= (2j+1)(r_0-2/p)+2a,\\
+     r_{\text{一組除く}} &=(2j+1)r_0-(2j-3)g+2a,\\
+     r_{\text{全て}}-r_{\text{一組除く}}
+                    &=\frac{8(j-1)}{(j^2+j-4)(j+1)(j+2)}>0 .                \tag{7.18}
+ \end{aligned}
+$$
+(7.1) の全てを要するわけではない。以下の二種類の価格だけで足りる。
+変更の手順が持つ有料欄の上限の判定は §7.5、交換を課す場合は §7.9 による。
+
+**全組の構成。** 全件には伝達量が合計 $k-2$、出力先は各 $a$ 必要となる (7.9) を用いる。
+ここでの「必要」はこの計画の損が 0 であるための条件である。
+伝達をどの対にも $r_0-2/p$ ずつ配る。一組は $2j+1$ 通りの対に触れる。
+全ての対に $1/(2j+1)$ を付けると、全ての辺の価格が 1 になり、各部門の価格の和は
+対の価格の総和の二倍。よって (7.10) の下界と構成が一致する。
+
+**一組を除いた構成。** 記録しない一組の部門を特別、残り $j$ 部門を一般と呼ぶ。
+一つの対の伝達量を $r_0$ から次の表の第二行だけ引く。同じ対に辺が複数あれば均分してよい。
+
+| 対 | 特別どうし | 特別と一般 | 一般どうし |
+| --- | ---: | ---: | ---: |
+| 伝達しない量 | $(j-2)g$ | 0 | $g$ |
+| 記録先につける価格 | 0 | $1/(2j)$ | $(j-2)/(j(2j-3))$ |
+
+伝達しない量の総和は $(j-2+\binom j2)g=2$。一対 $r_0$ の範囲を越えない。
+実際 $j=2$ なら $g=2=r_0$、$j\ge3$ なら $g\le1/2$ かつ $(j-2)g\le1$。
+特別と一般を一つずつ選ぶと、触れる対にある非伝達量は $(j-2)g+(j-1)g$。
+一般どうしなら $(2j-3)g$。従って全ての指定で同じ上限に達する。
+
+第三行で一辺に集まる価格は特別どうし、一般どうしで 1、
+特別と一般で $1-(j-1)/(2j(2j-3))$。各部門に集まる価格も 1 以下である。
+価格の総和 $S$ は $(j^2+j-4)/(4j-6)$。価格 1 の辺が少なくとも二本あり、
+$F=(2j+1)r_0 S-2$ なので、$F/S+2a$ は構成と等しい。
+差は通分で得る。二つの達成では、全体を一度に見て各対の伝達を決め、件数で割り振る。
+各部門が許可範囲の内部で選び直すたびにこの計算を行う必要はない。
+
+[開予想] **五部門での設計判断。** $r=23/4$ なら、交換なしで次の三通りに分かれる。
+
+- 編集二欄なら $r\ge28/5$ であり、全件の準備が可能。
+- 一欄でも任意の一組の監査を免除すれば $r\ge57/10$ なので全件が可能。
+  このとき残ったどの監査先も記録数の上限を変えない。
+- 十組とも必要で一欄なら、全件には (7.1) の下で $r\ge29/5$ が要る。
+  一部の処理なら、$y_i=1/10$、全辺 $x_e=111/140$ で
+  $7x_e+2/10=23/4$。従って $8-10x_e=1/14$ の損で達成。
+  各対の価格 $1/7$ で $8+5(4/7)(1/10)-(10/7)(23/4)=1/14$ だから、
+  予想が与える下界も同じ。全件の費用に限らず処理率にも差が残る。
+
+この三つでは、§7.8 の各桁の出力先を一つずつ除く条件を課し、さらに五部門の集計先の
+番号の和が偶数という条件を課しても値は変わらない。
+各部門で各偶奇の残りは $\lfloor K/2\rfloor-l$ 以上で、十分大きい件数で一定割合以上になる。
+偶数条件は 16 行の直積で覆える。従って §7.8 の追加条件の二つを満たす。
+各部門で許す集計先が群入力によって異なり、全部門を結ぶ条件もある例である。
+
+[開予想] 追加条件を課す前の同じ五部門で、$r=119/20$ とする。
+$\kappa=1/5,\delta=1/10$ の一欄で交換なしなら $29/5$ で達成できる。
+別型の交換も課すと三条件により出力先は単点になり、
+一組の免除では $59/10$ で達成、全てでは (7.1) の下で 6 が必要である。
+対の型の全組では、各部門で全二位置と集計先が単点に限られる。
+従って必要十分な率は無条件に $2(6+1/5)=62/5$。
+各案の交換を証明するのに使う表は一件一語と各出力先の独立な組合せになっている。
+ここで決めたのは交換を求める全行で一欄とする場合であり、
+救済行に別の編集を許す表とは分ける。
+
+
+<a id="entropy-gap"></a>
+### 7.21　十のうち九つまでの同時検査からは、十組の下界を証明できない
+
+[反証済み no-go] **(7.1) を小さい価格族に分ける試み。** §7.20 の一般の $m$ に対し、
+出力先は一つとする。一語の情報量を $\log_2 D$ 単位で測り、偏りを 0 とする。
+空集合の情報は 0 とし、任意の $s$ 部門が読む情報を次の値にする。
+$$
+ \begin{aligned}
+   H_1&=r_0(m-1)-(j-2)g,\\
+   H_s&=\min\left(k-2,\ r_0\left(p-\binom{m-s}2\right)-(2j-3)g\right)
+                                            &&(2\le s\le m).                \tag{7.19}
+ \end{aligned}
+$$
+この表は以下の三つの性質を持つ。
+
+1. 適当な単位を選べば実際の確率変数のエントロピーである。
+2. 二部門の集合のうち一つでも価格 0 のものがあれば、他の**任意の大きさの集合**に
+   どんな価格を付けても (7.1) を満たす。
+3. 全ての二部門の集合に $1/(2j+1)$ を付けると (7.1) を満たさない。
+
+**第一。** $H_0=0$ として増分は非負で単調非増加。
+実際、上限 $k-2$ で切る前の最初の三つの増分は
+$r_0(j+1)-(j-2)g,\ r_0j-(j-1)g,\ r_0(j-1)$ である。
+$(j-1)g\le r_0$ なのは $j=2$ で等号、$j\ge3$ では $4(j-1)\le j^2+j-4$ による。
+以後は $r_0$ ずつ減り、最後は 0。上から切っても順序は同じである。
+よって $H_s$ は $\min(s,l)$（$1\le l\le m$）の非負有理結合である。
+係数は増分とその次の増分の差でよい。$m$ 以上の素数 $P$ を取り、
+有限体上の独立一様な $l$ 個の係数を持つ次数 $l-1$ 以下の多項式を、
+各部門に一つずつ割り当てた相異なる点で評価する。$s$ 個の評価の階数は
+Vandermonde 行列から $\min(s,l)$。分母を払った個数だけ独立な多項式を使えばよい。
+$D>1$ で $\log_2 D$ と同じ単位を厳密に要するなら、$D$ の素因数ごとにその素数の十分大きい
+共通の次数の拡大体を使い、素因数の重複も含めて足す。語の件数も同じ整数倍にすればよい。
+
+
+**第二。** 抜けた対を特別として §7.20 の伝達量を取る。
+一部門には少なくとも $(j-2)g$ の非伝達量が接し、その対以外の二人組には $(2j-3)g$ が接する。
+三人以上なら必ずそのような二人組を含む。従って価格が正のどの集合 $I$ でも、
+触れる伝達量は $H_{|I|}$ 以下である。各位置の辺に戻して、伝達量は合計 $k-2$、一本あたり 1 以下なので
+$$
+       F\le\sum_e x_e c(e)\le\sum_I u_I \sum_{e:\,e\cap I\ne\varnothing}x_e
+                       \le\sum_I u_I H_{|I|}.
+$$
+価格の異なる検査ごとに、どの対が抜けるかを変えても、左辺の記録に使う情報の表は同じである。
+
+**第三。** $H_2=r_{\text{一組除く}}$（$a=0$）は (7.18) の全組の必要値に厳密に足りない。
+従って (7.1) の成立を仮定したとき、価格族をこれより小さくし、
+記録どうしのエントロピーに関する全ての制約を加えても、全組の下界を導くことはできない。
+出力先についても各部門に独立な情報量 $a$ を付ければ、
+費用が $H_s+sa$ になり、(7.1) の追加分はその増分以下で、全組の価格ではちょうど等しい。
+ここでも**安全な行を作れたという主張ではない**。反例が退けるのは、実際の行の構造に戻らずに
+小さい価格族だけから下界を推論する方法である。
+$\log_2 D$ に対する許可組一様の偏りが十分小さければ、この厳密な差は偏りを入れても残る。
+
+[反証済み no-go] 五部門では (7.19) が §7.19 の二つ目の情報量を与える。
+一つ目 $3.2,5.5,7,8,8$ も交差しない監査先の全価格で通る。
+この増分も非負で単調非増加である。正価格の二人組と、正価格の三人組の補集合を対のリストに入れる。
+異なる対は互いに素なので、高々二対である。そのどれも使わない五角形が取れる。
+この五辺の非伝達量を各 $2/5$、他を 0 とする。
+単独には $4/5$、指定の二人組には $8/5$、三人以上の指定には全ての非伝達量が接する。
+よって同じ証明で通る。全組の検査に入れると両方の表が落ちる。
+
+<details>
+<summary>全ての欠落対について二つの式の一致を照合し、エントロピーの実現係数を再構成する</summary>
+
+[有限計算で支持された予想] $m=4,5,6,7,10,13$ で両方の式を有理数で計算。
+全ての正価格候補の検査は欠落対を一つに固定して全ての部分集合で行う。
+後半は編集数による違いと、群入力に応じて先を除く条件、集計先の偶数条件の検算である。
+
+```python
+from itertools import combinations, product, permutations
+from fractions import Fraction as Q
+from math import comb
+
+def edges(m):
+    return [(1<<i) | (1<<j) for i,j in combinations(range(m),2)]
+
+def examine(m):
+    j=m-2
+    r=1 if m%2 else 2
+    pairs=edges(m)
+    k=r*len(pairs)
+    g=Q(4,j*j+j-4)
+    full=Q((2*m-3)*(k-2),len(pairs))
+    less=(2*j+1)*r-(2*j-3)*g
+    assert full-less==Q(8*(j-1),(j*j+j-4)*(j+1)*(j+2))
+    unif=Q(k-2,len(pairs))
+    assert sum([unif]*len(pairs))==k-2 and 0<unif<r
+    assert all(sum(bool(e&p) for p in pairs)==2*m-3 for e in pairs)
+
+    H=[0,r*(m-1)-(j-2)*g]+[min(k-2,r*(len(pairs)-comb(m-s,2))-(2*j-3)*g)
+                            for s in range(2,m+1)]
+    delta=[a-b for a,b in zip(H[1:],H)]+[0]
+    mult=[a-b for a,b in zip(delta,delta[1:])]
+    assert min(mult)>=0 and H[2]==less
+    assert all(H[s]==sum(t*min(s,l) for l,t in enumerate(mult,1)) for s in range(m+1))
+    passed=0
+    # By symmetry use one missing pair for all 2^m-1 subsets.
+    # Independently test every missing pair against all remaining pair budgets.
+    for missing in pairs:
+        a={e:(e&missing).bit_count() for e in pairs}
+        x={e:r-[g,0,(j-2)*g][a[e]] for e in pairs}
+        u={e:[Q(j-2,j*(2*j-3)),Q(1,2*j),0][a[e]] for e in pairs}
+        assert sum(x.values())==k-2 and 0<=min(x.values())<=max(x.values())<=r
+        assert all(sum(x[e] for e in pairs if e&p)==less for p in pairs if p!=missing)
+        load={e:sum(u[p] for p in pairs if e&p) for e in pairs}
+        assert max(load.values())==1
+        F=sum(sorted(list(load.values())*r)[:-2])
+        assert F/sum(u.values())==less
+        if missing==pairs[0]:
+            for s in range(1,1<<m):
+                if s==missing:continue
+                assert sum(x[e] for e in pairs if e&s)<=H[s.bit_count()]
+                passed+=1
+    print("teams, full, one less, difference, subsets checked",
+          m,full,less,full-less,passed)
+    if m==5:print("profile",*[str(x) for x in H])
+
+def examples():
+    w='ABCDEACEBD'
+    assert {frozenset(t) for t in zip(w,w[1:]+w[:1])}==set(map(frozenset,combinations('ABCDE',2)))
+    rc=Q(23,4)
+    a=Q(1,10)
+    t=(rc-2*a)/7
+    assert t==Q(111,140) and 8-10*t==8+5*a*Q(4,7)-10*rc/7==Q(1,14)
+    for extra in (Q(0),a,2*a):
+        print("extra, all, any nine",extra,Q(28,5)+2*extra,Q(11,2)+2*extra)
+    assert Q(11,2)+2*a<rc<Q(28,5)+2*a
+    assert Q(11,2)+4*a<Q(119,20)<Q(28,5)+4*a
+    print("one-edit loss",8-10*t,"paired",2*(6+2*a))
+
+    # Non-product local masks and an even sum of all five flags.
+    l=3
+    k=12
+    for tag in range(1<<l):
+        choices=set(range(k))-{2*i+((tag>>i)&1) for i in range(l)}
+        assert len(choices)==k-l
+        assert all(len([a for a in choices if a%2==p])>=k//2-l for p in (0,1))
+    mask_count=0
+    for a in product(range(4),repeat=5):
+        hits=sum(all(x%2==b for x,b in zip(a,p)) for p in product((0,1),repeat=5)
+                 if not sum(p)%2)
+        assert hits==int(sum(a)%2==0)
+        mask_count+=hits
+    print("covered flag tuples mod four",mask_count)
+
+for n in (4,5,6,7,10,13):
+    examine(n)
+examples()
+```
+
+```text
+teams, full, one less, difference, subsets checked 4 25/3 8 1/3 14
+teams, full, one less, difference, subsets checked 5 28/5 11/2 1/10 30
+profile 0 7/2 11/2 15/2 8 8
+teams, full, one less, difference, subsets checked 6 84/5 67/4 1/20 62
+teams, full, one less, difference, subsets checked 7 209/21 129/13 8/273 126
+teams, full, one less, difference, subsets checked 10 1496/45 565/17 7/765 1022
+teams, full, one less, difference, subsets checked 13 874/39 717/32 5/1248 8190
+extra, all, any nine 0 28/5 11/2
+extra, all, any nine 1/10 29/5 57/10
+extra, all, any nine 1/5 6 59/10
+one-edit loss 1/14 paired 62/5
+covered flag tuples mod four 512
+```
+
+</details>
+
+
+<details>
+<summary>別の実現と全ての非交差の価格族を使った五部門での独立検算</summary>
+
+[有限計算で支持された予想] 五元体で次数 0–3 の多項式を全て評価し、
+31 通りの射影の繊維を実際に数えた。
+交差しない価格の台を列挙し、各台で全ての重みを同時に処理できる五角形を探した。
+一組が抜けるときの伝達と全組のときの損も別に検査する。
+
+```python
+"""Independent finite tests for the five-party claim. Python 3, stdlib only."""
+from fractions import Fraction as F
+from itertools import combinations, permutations, product
+from functools import cache
+
+V = frozenset(range(5))
+E = tuple(map(frozenset, combinations(sorted(V), 2)))
+Isets = tuple(frozenset(i for i in V if mask >> i & 1) for mask in range(1, 32))
+h = [F(0), F(16,5), F(11,2), F(7), F(8), F(8)]
+
+def check_lp():
+    def loss(x,y,missing=None):
+        assert all(0 <= a <= 1 for a in x.values()) and sum(x.values()) <= 8
+        assert all(0 <= a <= F(1,10) for a in y.values())
+        for p in E:
+            total = sum(x[e] for e in E if e & p) + sum(y[i] for i in p)
+            assert (total > F(23,4)) == (p == missing)
+        return F(17,2)-sum(x.values())-sum(y.values())
+    # Check coefficients in the aggregate dual, then compare primal and dual.
+    assert all(sum(bool(e&p) for p in E) == 7 for e in E)
+    assert all(sum(i in p for p in E) == 4 for i in V)
+    y = {i:F(1,10) for i in V}
+    bound = F(17,2)-(len(E)*F(23,4)+(7-4)*sum(y.values()))/7
+    assert loss({e:F(111,140) for e in E}, y) == bound == F(1,14)
+    assert F(17,2)-8-sum(y.values()) == 0
+    for p in E:
+        assert not loss({e:F(1,2) if e==p or e.isdisjoint(p) else 1 for e in E},y,p)
+    print('LP dual and primal agree:', bound, 'and 0 for all 10 omitted pairs')
+
+def check_entropy():
+    # A uniform vector over F_5^r is viewed through the five evaluation maps
+    # of the polynomial with the vector as its coefficients. Verify all ranks
+    # by directly counting image fibers. Independent copies add entropies.
+    hh = {I: 0 for I in Isets}
+    for r, copies in enumerate((9,8,5,10), start=1):
+        images = [tuple(sum(a * i**j for j,a in enumerate(coefs)) % 5 for i in range(5))
+                  for coefs in product(range(5),repeat=r)]
+        for I in Isets:
+            fibers = {}
+            for z in images:
+                t = tuple(z[i] for i in I)
+                fibers[t] = fibers.get(t,0)+1
+            assert len(set(fibers.values())) == 1
+            dim = min(r,len(I))
+            assert len(fibers) == 5**dim
+            hh[I] += F(copies*dim,10)
+    assert all(hh[I]==h[len(I)] for I in Isets)
+    print('All 31 entropy values verified from uniform fibers in units of 10 log(5)')
+
+def check_prices():
+    # A fractional eight-edge vector gives an upper bound on the price of
+    # the cheapest eight edges. Its uncapped price is a further upper bound.
+    # Requiring all active-set loads <= h certifies every real price vector.
+    # No need to test size 1,4,5 for compatibility: they always obey the load.
+    cycles = set()
+    for p in permutations(range(5)):
+        cycles.add(frozenset(frozenset((p[i-1],p[i])) for i in range(5)))
+    assert len(cycles)==12
+    certs = []
+    for c in cycles:
+        x = {e:F(3,5) if e in c else 1 for e in E}
+        assert sum(x.values())==8 and all(0<=v<=1 for v in x.values())
+        good = frozenset(I for I in Isets if sum(x[e] for e in E if e&I)<=h[len(I)])
+        assert all(I in good for I in Isets if len(I) in (1,4,5))
+        certs.append(good)
+
+    def supports(indices):
+        yield frozenset()
+        for j,I in enumerate(indices):
+            rest = [J for J in indices[j+1:] if I<=J or J<=I or I.isdisjoint(J)]
+            for tail in supports(rest):
+                yield tail | {I}
+    # Include size 4 as well to count all laminar supports, not only maximal ones.
+    count = 0
+    minimum = len(certs)
+    for S in supports([I for I in Isets if 2<=len(I)<=4]):
+        forbidden = {I if len(I)==2 else V-I for I in S if len(I) in [2,3]}
+        assert all(a.isdisjoint(b) for a,b in combinations(forbidden,2))
+        ncerts = sum(S<=c for c in certs)
+        assert ncerts
+        count+=1
+        minimum=min(minimum,ncerts)
+    # Each singleton and the whole set may independently be present or absent.
+    print('Laminar supports certified:',count*2**6,'minimum number of cycle certificates:',minimum)
+
+if __name__=='__main__':
+    check_lp()
+    check_entropy()
+    check_prices()
+```
+
+```text
+LP dual and primal agree: 1/14 and 0 for all 10 omitted pairs
+All 31 entropy values verified from uniform fibers in units of 10 log(5)
+Laminar supports certified: 15104 minimum number of cycle certificates: 4
+```
+
+</details>
+
+
+<details>
+<summary>線形計画から離れ、五部門が実際に取り替えられる行を射影直線上に作る</summary>
+
+[有限計算で支持された予想] $q=4,8$ で全行列から置換を作る。
+始点と比較先を置く 90 通りの位置で、非単位の入力に対する行の探索、
+半分に近い集合とその補集合での行の正確な大きさを検算する。
+最後に十組での伝達、各一組を外した伝達とも整数件数の割付から計算する。
+有限の $q$ では点数が $q+1$ で試行番号にも費用がかかる。表示した率は二重極限での率である。
+
+```python
+"""Finite projective-action stress test. Standalone, no external data or packages."""
+from itertools import combinations, product
+from fractions import Fraction as F
+from random import Random
+from math import prod
+
+WORD = 'ABCDEACEBD'
+EDGES = tuple(frozenset((WORD[i-1], WORD[i])) for i in range(10))
+assert len(set(EDGES))==10 and all(len(e)==2 for e in EDGES)
+
+def matrices(h,poly):
+    q=1<<h
+    def mul(a,b):
+        z=0
+        while b:
+            if b&1: z ^= a
+            b >>= 1
+            a <<= 1
+            if a&q: a ^= poly
+        return z
+    inv = [q] + [next(b for b in range(1,q) if mul(a,b)==1) for a in range(1,q)]
+    def dehom(a,b):
+        return mul(a,inv[b]) if b else q
+    # Row vectors: applying permutations from left to right gives the word product.
+    H = [tuple([dehom(mul(x,a)^c,mul(x,b)^d) for x in range(q)] + [dehom(a,b)])
+         for a,b,c,d in product(range(q),repeat=4) if mul(a,d)^mul(b,c)==1]
+    assert len(H) == len(set(H)) == q*(q*q-1)
+    assert all(len(set(p))==q+1 for p in H)
+    assert len(set(p[:3] for p in H))==len(H)
+    return H
+
+def check(h,poly):
+    q=1<<h
+    N=q+1
+    H=matrices(h,poly)
+    rng=Random(9129+h)
+    pts=range(N)
+    sep = [frozenset(x for x in pts if ((x>>j)&1)==b)
+           for j in range(q.bit_length()) for b in (0,1)]
+    assert all(any(x in S and y not in S for S in sep) for x in pts for y in pts if x!=y)
+    balanced=frozenset(range(N//2))
+    assert balanced in sep or len(balanced)==q//2
+    U = frozenset(pts)
+    singles = [frozenset((x,)) for x in pts]
+    # Bit masks represent entire sets of admissible matrices. Test cardinality
+    # and label identifiability separately on every possible local transition.
+    masks = {}
+    for A in singles+[U-balanced]:
+        for B in singles+[balanced]:
+            if len(A)>1 and len(B)>1: continue
+            masks[A,B]=sum(1<<k for k,g in enumerate(H) if any(g[x] in B for x in A))
+            assert masks[A,B].bit_count()*N == len(A)*len(B)*len(H)
+    assert len(set(masks.values()))==len(masks)
+    seen=0
+    for start in range(10):
+        for cut in range(10):
+            if cut==start: continue
+            active = set(range(10)) - {start,cut}
+            nlabels = {P:N**sum(bool(EDGES[e]&P) for e in active) for P in EDGES}
+            assert prod(nlabels.values())==N**56
+            # The selected bounded tests include adjacent cuts and cuts opposite
+            # the start. Arbitrary subsets of the labels could be kept.
+            for trial in range(15):
+                word=[rng.choice(H) for _ in range(10)]
+                v=list(range(3))
+                for i in range(10):
+                    v=[word[(start+i)%10][x] for x in v]
+                if v==[0,1,2]: continue
+                r=next(x for x,y in enumerate(v) if x!=y)
+                states={start:r}
+                i=start
+                u=r
+                while i!=cut:
+                    u=word[i][u]
+                    i=(i+1)%10
+                    if i!=cut: states[i]=u
+                i=start
+                v=r
+                while i!=cut:
+                    i=(i-1)%10
+                    v=word[i].index(v)
+                    if i!=cut: states[i]=v
+                assert u!=v and set(states)==active|{start}
+                S=next(S for S in sep if u in S and v not in S)
+                for j,g in enumerate(word):
+                    if (j+1)%10==cut:
+                        assert g[states[j]] in S
+                    elif j==cut:
+                        assert g.index(states[(j+1)%10]) not in S
+                    else:
+                        assert g[states[j]]==states[(j+1)%10]
+                # Now test exact product counts for a balanced separating set
+                # on the same state labels. Compute all reachable images before
+                # the cut and all possible preimages after the cut.
+                counts=[]
+                allowed=[]
+                for j in range(10):
+                    A=U-balanced if j==cut else singles[states[j]]
+                    B=balanced if (j+1)%10==cut else singles[states[(j+1)%10]]
+                    mask=masks[A,B]
+                    counts.append(mask.bit_count())
+                    allowed.append(mask)
+                row=F(prod(counts),len(H)**10)
+                assert row==F(len(balanced)*(N-len(balanced)),N**10)
+                mass=row*N**8
+                assert mass**7*(q-1)**56 <= prod(nlabels.values())
+                if trial==0:
+                    A={r}
+                    for k in range((cut-start)%10):
+                        j=(start+k)%10
+                        A={g[x] for l,g in enumerate(H) if allowed[j]>>l&1 for x in A}
+                    B={r}
+                    for k in range((start-cut)%10):
+                        j=(start-k-1)%10
+                        B={g.index(x) for l,g in enumerate(H) if allowed[j]>>l&1 for x in B}
+                    assert A==balanced and B==U-balanced and not A&B
+                seen+=1
+    print(f'q={q}, group={len(H)}, distinct local masks={len(masks)}, covered samples={seen}, all 90 ordered cuts')
+
+def check_mixture():
+    pairs = tuple(combinations(range(10),2))
+    for p in range(10):
+        # Missing constraint, average over both-free edges inside the four
+        # half-weight edges. The omitted pair is the only over-budget one.
+        free = [i for i,e in enumerate(EDGES) if i==p or not e&EDGES[p]]
+        assert len(free)==4
+        schedule=tuple(combinations(free,2))
+        x=[F(sum(i not in a for a in schedule),len(schedule)) for i in range(10)]
+        assert sum(x)==8
+        used=[sum(x[i] for i in range(10) if EDGES[i]&P)+F(1,5) for P in EDGES]
+        assert used[p]>F(23,4) and max(used[:p]+used[p+1:])==F(57,10)
+    # Full constraints. Pin one additional marked state in 1/14 of the
+    # coordinates, symmetrically over eight possible choices and all cuts.
+    schedule = [set(a) for a in pairs for _ in range(13*8)] + [
+        set(a)|{i} for a in pairs for i in range(10) if i not in a]
+    x=[F(sum(i not in a for a in schedule),len(schedule)) for i in range(10)]
+    assert set(x)=={F(111,140)} and 8-sum(x)==F(1,14)
+    assert all(sum(x[i] for i in range(10) if EDGES[i]&P)+F(1,5)==F(23,4) for P in EDGES)
+    print('Coordinate mixtures verified, including all ten omitted pairs')
+
+if __name__=='__main__':
+    check(2,0b111)
+    check(3,0b1011)
+    check_mixture()
+```
+
+```text
+q=4, group=60, distinct local masks=35, covered samples=1325, all 90 ordered cuts
+q=8, group=504, distinct local masks=99, covered samples=1349, all 90 ordered cuts
+Coordinate mixtures verified, including all ten omitted pairs
+```
+
+</details>
+
+
+<a id="inverse-prediction"></a>
+### 7.22　既に二欄で動く設計だけから元の予想を取り戻せるか（追加検算前）
+
+[開予想] 残った論点は、同じ登録予算で動く二欄の実装が既にあるとき、
+**最小横断数を一つに減らす問題だけ**に (7.1) の内容がどれほど残るかである。
+次の三説を比較する。
+
+1. 一次の横断数だけを問題にすれば、全ての要求方向が既に実現できるので追加の制約は消える。
+2. 追加の制約はあるが、全件、係数は整数、集計先が三つで、
+   しかも二欄の実装が既にある入力だけなら、偏った分布と任意の出力先を扱う (7.1) の一部しか残らない。
+3. この限定を全て付けても、全件の一次の横断数を一つにする登録費の普遍的な下界と、
+   一般の (7.1) は同値である。より高次の変更の実行も同じ中間空間で保証できる。
+
+[開予想] 次の入力で分ける。固定した有限の候補 $v$ に対して三つの集計先のうち一つを
+$\sigma_i(v)$ として除き、残る二つから $a$ を選ぶ。§7.5 で $d=1,B=2$。
+$v$ は二次の識別用、集計先は一次で、各部門の $h$ は $L+2l+2$。
+全件について、二欄で同時に動かせたときにも一欄を不可能にする入力を試す。
+次に §7.1 の任意の安全な行族の和集合だけを許可組にしたものを何件も束ね、
+上の三集計先を一度だけ付ける。比較するのは同一の公開変更を持つ二つの中間空間である。
+一次での可否と形式的変更の可否が等しくなり、さらにこの制限から
+任意の入力分布での (7.1) を導ければ前の二説を退ける。
+三集計先以外に、集計先が一つで二次の識別が二通りの例も使い、一次の判定が破れる範囲を調べる。
