@@ -166,7 +166,7 @@ pub fn record_batch_opts(
 
     let mut existing_snap_subjects = collect_existing_snap_subjects(tx.all_maps());
     let mut origin_kinds = collect_existing_origin_kinds(tx.all_maps());
-    let mut existing_snap_fields = collect_existing_snap_fields(tx.all_maps());
+    let mut existing_snap_fields = collect_existing_snap_fields(tx.all_maps(), &origin_kinds);
     apply_record_batch_to_file(
         tx.target_map_mut(),
         req,
@@ -321,7 +321,29 @@ fn collect_existing_origin_kinds(map_asts: &[ArchMapFile]) -> OriginKindIndex {
     kinds
 }
 
-fn collect_existing_snap_fields(map_asts: &[ArchMapFile]) -> SnapshotFieldIndex {
+fn should_preserve_protected_origin(
+    existing_entry: Option<&Option<(String, String)>>,
+    new_val_fmt: &str,
+    new_origin_id: &str,
+    origin_kinds: &OriginKindIndex,
+) -> bool {
+    let Some(Some((prev_val, prev_origin_id))) = existing_entry else {
+        return false;
+    };
+    let prev_kind = origin_kinds.get(prev_origin_id).copied();
+    let new_kind = origin_kinds.get(new_origin_id).copied();
+    new_kind == Some(OriginKind::LlmCandidate)
+        && matches!(
+            prev_kind,
+            Some(OriginKind::StaticAnalysis | OriginKind::HumanAdopted)
+        )
+        && prev_val == new_val_fmt
+}
+
+fn collect_existing_snap_fields(
+    map_asts: &[ArchMapFile],
+    origin_kinds: &OriginKindIndex,
+) -> SnapshotFieldIndex {
     let mut index: SnapshotFieldIndex = BTreeMap::new();
     for af in map_asts {
         for m in &af.modules {
@@ -335,20 +357,32 @@ fn collect_existing_snap_fields(map_asts: &[ArchMapFile]) -> SnapshotFieldIndex 
                                 let sub_orig = sub.by_origin.as_deref().unwrap_or(&s.by_origin);
                                 for fa in &sub.assigns {
                                     let orig = fa.by_origin.as_deref().unwrap_or(sub_orig);
-                                    fields.insert(
-                                        (sub.id.clone(), fa.field.clone()),
-                                        Some((format_value_expr(&fa.value), orig.to_owned())),
-                                    );
+                                    let val_fmt = format_value_expr(&fa.value);
+                                    let key = (sub.id.clone(), fa.field.clone());
+                                    if !should_preserve_protected_origin(
+                                        fields.get(&key),
+                                        &val_fmt,
+                                        orig,
+                                        origin_kinds,
+                                    ) {
+                                        fields.insert(key, Some((val_fmt, orig.to_owned())));
+                                    }
                                 }
                             }
                             SnapshotItem::Update(upd) => {
                                 let upd_orig = upd.by_origin.as_deref().unwrap_or(&s.by_origin);
                                 for fa in &upd.assigns {
                                     let orig = fa.by_origin.as_deref().unwrap_or(upd_orig);
-                                    fields.insert(
-                                        (upd.subject.clone(), fa.field.clone()),
-                                        Some((format_value_expr(&fa.value), orig.to_owned())),
-                                    );
+                                    let val_fmt = format_value_expr(&fa.value);
+                                    let key = (upd.subject.clone(), fa.field.clone());
+                                    if !should_preserve_protected_origin(
+                                        fields.get(&key),
+                                        &val_fmt,
+                                        orig,
+                                        origin_kinds,
+                                    ) {
+                                        fields.insert(key, Some((val_fmt, orig.to_owned())));
+                                    }
                                 }
                             }
                             SnapshotItem::Remove(RemoveDecl::Subject { subject, .. }) => {
@@ -386,6 +420,7 @@ fn find_same_snapshot_field_fact(
 /// 同一スナップショット内で `static_analysis` または `human_adopted` により記録済みのスロットに対し、
 /// 異なる値を持つ `llm_candidate` 由来の確定上書き（`--candidate` なし）を fail-closed（`exit 65`）で拒否する。
 /// 同値再記録・同一由来・`human_adopted` による確定昇格・`static_analysis` 再観測・別スナップショット（`--extends` / `record --on`）は許可する。
+/// 同値 `llm_candidate` 再記録時も、元の `static_analysis` / `human_adopted` 保護由来は降格させず維持する。
 fn check_and_record_field_overwrite(
     snapshot_id: &str,
     subject_id: &str,
@@ -406,15 +441,18 @@ fn check_and_record_field_overwrite(
             prev_kind,
             Some(OriginKind::StaticAnalysis | OriginKind::HumanAdopted)
         ) && prev_origin_id != new_origin_id
-            && prev_val != new_val_fmt
         {
-            let prev_kind_str = prev_kind.map_or("unknown", OriginKind::as_str);
-            return Err(LangError::invalid(
-                "cross_origin_overwrite_blocked",
-                format!(
-                    "refusing to overwrite `{subject_id}.{field}` in snapshot `{snapshot_id}` (existing `{prev_val}` by `{prev_origin_id}` [{prev_kind_str}]) with conflicting `llm_candidate` value `{new_val_fmt}` by `{new_origin_id}`; re-run with `--candidate` to record as a coexisting candidate for `archsig triage`"
-                ),
-            ));
+            if prev_val != new_val_fmt {
+                let prev_kind_str = prev_kind.map_or("unknown", OriginKind::as_str);
+                return Err(LangError::invalid(
+                    "cross_origin_overwrite_blocked",
+                    format!(
+                        "refusing to overwrite `{subject_id}.{field}` in snapshot `{snapshot_id}` (existing `{prev_val}` by `{prev_origin_id}` [{prev_kind_str}]) with conflicting `llm_candidate` value `{new_val_fmt}` by `{new_origin_id}`; re-run with `--candidate` to record as a coexisting candidate for `archsig triage`"
+                    ),
+                ));
+            }
+            // 同値 `llm_candidate` 再記録は許可するが、保護由来（static_analysis / human_adopted）を降格させない。
+            return Ok(());
         }
     }
     existing_fields

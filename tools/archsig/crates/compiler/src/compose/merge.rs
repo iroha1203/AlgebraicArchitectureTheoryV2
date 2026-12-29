@@ -61,6 +61,12 @@ pub(crate) fn run_merge_with_preloaded(
         ));
     };
     if let Some(lm) = law_module.as_deref() {
+        if handles.is_empty() {
+            return Err(IrError::usage(
+                "conflicting_flags",
+                "`--law-module` on `archsig compose --merge` requires PR handles",
+            ));
+        }
         crate::shigure_bridge::validate_law_module_exists(ctx.ir, lm)
             .map_err(|e| IrError::invalid("unknown_law_module", e.message))?;
     }

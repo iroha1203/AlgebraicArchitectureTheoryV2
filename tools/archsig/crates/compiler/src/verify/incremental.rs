@@ -6,8 +6,9 @@
 //! - 標準 `verify` は各不変条件の判定結果と `eval_digest` を `certificates["verify_outcomes"]` に永続化する。
 //! - `verify --from-diff <h_diff>` は:
 //!   1. `<h_diff>` が `diff --impact` 由来であり、`ir_digest` が現行 IR と完全一致することを検証する。
-//!   2. 先行 `verify` ベースライン（`--baseline` 明示または `.archsig/handles/h_ver_*.json` 自動決定論探索）を検証し、
-//!      非影響不変条件すべての `eval_digest` が現行 IR と一致することを検証する（不一致・欠落・曖昧時は fail-closed）。
+//!   2. 先行 `verify` ベースライン（`--baseline` 明示または `.archsig/store/h_ver_*.json` 自動決定論探索）を検証し、
+//!      非影響不変条件すべての `eval_digest` が現行 IR と一致することを検証する（不一致・欠落・改ざん時は fail-closed。
+//!      自動探索時は `(ancestor_distance, is_incremental, handle)` 最小の改ざん検証済みベースラインを決定論選択し、`(0, false)` 一致で早期打ち切りする）。
 //!   3. 影響を受けた不変条件のみを再評価し、非影響不変条件の確定判定（`established` / `not_applicable` / `refuted`）を
 //!      再評価せずに引き継いで単一パスで全件 `verify` と同値の統合結果を返す。
 
@@ -744,17 +745,15 @@ impl<'a> EvalDigestContext<'a> {
                     raw_snap_docs.clone()
                 }
             } else {
-                raw_snap_docs
+                let mut renamed: BTreeMap<String, WireJson> = raw_snap_docs
                     .iter()
-                    .map(|(k, v)| {
-                        let key = if k == snap_id {
-                            label_snap_id.clone()
-                        } else {
-                            k.clone()
-                        };
-                        (key, v.clone())
-                    })
-                    .collect()
+                    .filter(|(k, _)| k.as_str() != snap_id && k.as_str() != label_snap_id)
+                    .map(|(k, v)| (k.clone(), v.clone()))
+                    .collect();
+                if let Some(target_doc) = raw_snap_docs.get(snap_id) {
+                    renamed.insert(label_snap_id.clone(), target_doc.clone());
+                }
+                renamed
             };
             let mut pairs = vec![
                 (

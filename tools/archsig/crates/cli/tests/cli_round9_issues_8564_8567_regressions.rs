@@ -590,7 +590,7 @@ archmap M67 using S67 {
         "blocked llm_candidate value must not be written: {map_after_block}"
     );
 
-    // 2. 同値 (discount=300) の llm_candidate 記録は矛盾しないため許可される
+    // 2. 同値 (discount=300) の llm_candidate 記録は矛盾しないため許可されるが、元の static_analysis 保護由来は降格させない
     let same_val = parse_env(&cli(
         &ws,
         &[
@@ -614,6 +614,39 @@ archmap M67 using S67 {
     assert_eq!(
         same_val.exit_code, 0,
         "#8567 same-value llm_candidate record must be allowed: {same_val:?}"
+    );
+    // 2b. 同値 llm_candidate 記録の直後でも、別値 llm_candidate 上書きは依然として cross_origin_overwrite_blocked (exit 65) で拒否される
+    let blocked_after_same = cli(
+        &ws,
+        &[
+            "record",
+            "--map",
+            "maps/m.archmap",
+            "--snapshot",
+            "v0",
+            "--origin",
+            "llm_02",
+            "--mode",
+            "observed",
+            "--via",
+            "llm_candidate",
+            "--at",
+            "src/pricing.py:1-2",
+            "--set",
+            "o1.discount=150",
+        ],
+    );
+    assert_eq!(
+        blocked_after_same.exit_code, 65,
+        "#8567 conflicting llm_candidate overwrite after same-value llm_candidate must still be blocked: {}",
+        blocked_after_same.stdout
+    );
+    assert!(
+        blocked_after_same
+            .stdout
+            .contains("cross_origin_overwrite_blocked"),
+        "stdout={}",
+        blocked_after_same.stdout
     );
 
     // 3. 提案された --candidate 併存記録を実行 -> 成功し、直後の archsig triage が high_llm_candidate 競合として検出する
@@ -723,5 +756,169 @@ archmap M67 using S67 {
         "expected --candidate guidance on observed_snapshot_mode_violation: {:?}",
         mode_env.next_actions
     );
+    Ok(())
+}
+
+#[test]
+fn round9_review_boundary_regressions() -> TRes {
+    // 1. #8566 Major 2 回帰: snap_id ("a_v2") < label_snap_id ("v1") かつ --bind で @v1 参照時、
+    //    a_v2 の変更が v1 のドキュメントに上書き消去されず baseline_digest_mismatch を検知すること
+    {
+        let ws = TempWs::new("iss8566_snap_order_bind")?;
+        ws.write("src/a.py", "val = 10\n")?;
+        ws.write("src/b.py", "val = 10\n")?;
+        let schema = r#"
+schema S66B version 1 {
+  entity A "a" { v: Z "v"; }
+  entity B "b" { v: Z "v"; }
+}
+"#;
+        let law = r#"
+law L66B using S66B {
+  invariant required pair_ok(a: A, b: B) { a.v <= b.v }
+}
+"#;
+        let map = r#"
+archmap M66B using S66B {
+  origin sa_a observed via static_analysis @ "src/a.py:1-1";
+  origin sa_b observed via static_analysis @ "src/b.py:1-1";
+  snapshot v1 by sa_a {
+    subject a1: A by sa_a @ "src/a.py:1-1" { v = 10; }
+    subject b1: B by sa_b @ "src/b.py:1-1" { v = 10; }
+  }
+  snapshot a_v2 extends v1 by sa_a {
+    update a1 by sa_a @ "src/a.py:1-1" { v = 99; }
+  }
+}
+"#;
+        ws.setup_ws(schema, law, map)?;
+        assert_eq!(parse_env(&cli(&ws, &["lock"]))?.exit_code, 0);
+        let base_v1 = parse_env(&cli(
+            &ws,
+            &[
+                "verify",
+                "--snapshot",
+                "v1",
+                "--bind",
+                "b=@v1/b1",
+                "--no-cache",
+            ],
+        ))?;
+        assert_eq!(base_v1.exit_code, 0);
+        let h_v1 = base_v1.handle.expect("v1 handle");
+        // src/b.py に無関係な diff を作り pair_ok 以外をシミュレートせず、明示 --baseline で v1 継承を試す
+        // a_v2 上で a1.v=99 に変わっているため、v1 ベースラインの eval_digest とは必ず不一致になるべき
+        ws.write("src/unmodeled.py", "x = 1\n")?;
+        let diff_u = parse_env(&cli(
+            &ws,
+            &[
+                "diff",
+                "--impact",
+                "--changed",
+                "src/unmodeled.py",
+                "--no-cache",
+            ],
+        ))?;
+        let h_dif = diff_u.handle.expect("diff handle");
+        let inc_bad = cli(
+            &ws,
+            &[
+                "verify",
+                "--snapshot",
+                "a_v2",
+                "--bind",
+                "b=@v1/b1",
+                "--from-diff",
+                &h_dif,
+                "--baseline",
+                &h_v1,
+                "--no-cache",
+            ],
+        );
+        assert_eq!(
+            inc_bad.exit_code, 65,
+            "#8566 snap_id < label_snap_id with --bind must detect change and fail-closed with baseline_digest_mismatch: {}",
+            inc_bad.stdout
+        );
+        assert!(
+            inc_bad.stdout.contains("baseline_digest_mismatch"),
+            "stdout={}",
+            inc_bad.stdout
+        );
+    }
+
+    // 2. #8565 Minor 5 回帰: required 不変条件が 0 件の有効な Law モジュールに対する compose --merge --law-module
+    {
+        let ws = TempWs::new("iss8565_empty_req_mod")?;
+        let schema = r#"
+schema S65E version 1 {
+  entity Box "box" { a: Q "a"; b: Q "b"; }
+}
+"#;
+        let law = r#"
+law EmptyBase using S65E {
+  invariant optional opt_note(x: Box) { x.a + x.b <= 0 }
+}
+law PR1 using S65E {
+  invariant required pr1_g(x: Box) { x.a == 1 }
+  change c1(x: Box, d: Q) { allow x.a = x.a + d; }
+}
+law PR2 using S65E {
+  invariant required pr2_g(x: Box) { x.b == 1 }
+  change c2(x: Box, d: Q) { allow x.b = x.b + d; }
+}
+"#;
+        let map = r#"
+archmap M65E using S65E {
+  origin o0 specification via human_adopted note "seed";
+  snapshot v0 by o0 {
+    subject b0: Box { a = 0; b = 0; }
+  }
+}
+"#;
+        ws.setup_ws(schema, law, map)?;
+        let h1 = format!(
+            "{}#0",
+            parse_env(&cli(
+                &ws,
+                &[
+                    "solve",
+                    "--change",
+                    "PR1.c1",
+                    "--law-module",
+                    "PR1",
+                    "--snapshot",
+                    "v0",
+                ],
+            ))?
+            .handle
+            .expect("h1")
+        );
+        let h2 = format!(
+            "{}#0",
+            parse_env(&cli(
+                &ws,
+                &[
+                    "solve",
+                    "--change",
+                    "PR2.c2",
+                    "--law-module",
+                    "PR2",
+                    "--snapshot",
+                    "v0",
+                ],
+            ))?
+            .handle
+            .expect("h2")
+        );
+        // EmptyBase には required invariant が 0 件なので、PR1/PR2 の required にフォールバックせず Established (exit 0)
+        let merged = parse_env(&cli(
+            &ws,
+            &["compose", "--merge", &h1, &h2, "--law-module", "EmptyBase"],
+        ))?;
+        assert_eq!(merged.exit_code, 0, "EmptyBase merge failed: {merged:?}");
+        assert_eq!(merged.verdict, Verdict::Established);
+    }
+
     Ok(())
 }
