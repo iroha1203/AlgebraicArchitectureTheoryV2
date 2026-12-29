@@ -1,0 +1,33 @@
+archmap ProductionHardeningObs using ProductionHardening {
+  origin sa_web observed via static_analysis @ "src/service_profile.txt:1-6";
+
+  origin sa_chain observed via static_analysis @ "src/service_profile.txt:7-12";
+
+  origin sa_rbac observed via static_analysis @ "src/service_profile.txt:13-15";
+
+  snapshot v_dev_defaults by sa_web {
+    subject api_web: WebEndpoint by sa_web @ "src/service_profile.txt:1-6" {
+      cookie_http_only = true;
+      cookie_secure = false;
+      cookie_samesite = SameSitePolicy.Lax;
+      cors_wildcard_with_credentials = false;
+      csp_header_configured = false;
+      max_body_bytes = 0;
+    }
+
+    subject checkout_chain: TimeoutPoolChain by sa_chain @ "src/service_profile.txt:7-12" {
+      gateway_timeout_ms = 1000;
+      downstream_timeout_ms = 400;
+      db_query_timeout_ms = 300;
+      replica_count = 4;
+      pool_per_replica = 15;
+      db_max_connections = 100;
+    }
+
+    subject tenant_rbac: TenantAccessBoundary by sa_rbac @ "src/service_profile.txt:13-15" {
+      tenant_filter_enforced = true;
+      default_role_rank = 1;
+      max_standard_role_rank = 2;
+    }
+  }
+}

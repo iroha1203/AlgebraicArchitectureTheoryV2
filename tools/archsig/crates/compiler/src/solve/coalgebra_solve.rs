@@ -129,6 +129,35 @@ pub(crate) fn solve_mixed_coalgebra(dctx: &DomainDispatchCtx<'_>) -> IrOut {
         &prob.domain,
         ctx.ir.limits.max_enum_points,
     );
+    // ベースラインの離散値を多く維持する分岐（離散変更コスト最小）から優先探索する（#8592）。
+    let mut combo_order: Vec<(usize, archsig_ir::IrRat, usize)> = (0..combos.len())
+        .map(|combo_idx| {
+            let mut disc_cost = archsig_ir::IrRat::from_int(num_bigint::BigInt::from(0));
+            let mut disc_changed = 0usize;
+            for slot in &prob.allow_slots {
+                if let Some(dpost) = &slot.discrete_post
+                    && let Some(val) = dpost.branch_values.get(combo_idx)
+                {
+                    let unchanged = slot.baseline.as_ref().is_some_and(|b| {
+                        let norm_b = archsig_eval::normalize_value_for_type(b, &slot.field_ty);
+                        archsig_eval::values_equal(&norm_b, val)
+                    });
+                    if !unchanged {
+                        disc_changed += 1;
+                        if let Some(sum) = disc_cost.checked_add(&slot.cost) {
+                            disc_cost = sum;
+                        }
+                    }
+                }
+            }
+            (combo_idx, disc_cost, disc_changed)
+        })
+        .collect();
+    combo_order.sort_by(|a, b| {
+        a.1.cmp_math(&b.1)
+            .then_with(|| a.2.cmp(&b.2))
+            .then_with(|| a.0.cmp(&b.0))
+    });
     let numeric_vars = collect_numeric_vars(prob);
     let num_order = VarOrder::new(numeric_vars.clone())
         .map_err(|e| archsig_ir::IrError::invalid("var_order", e.to_string()))?;
@@ -138,7 +167,8 @@ pub(crate) fn solve_mixed_coalgebra(dctx: &DomainDispatchCtx<'_>) -> IrOut {
     let mut first_undet = None;
     let mut has_freedom = false;
 
-    for (ind_lits, subst_map) in &combos {
+    for &(combo_idx, _, _) in &combo_order {
+        let (ind_lits, subst_map) = &combos[combo_idx];
         if collected_params.len() >= dctx.max_cands {
             has_freedom = true;
             break;
@@ -760,12 +790,18 @@ fn solve_numeric_branch(
     if num_vars == 0 {
         return eval_zero_var_branch(ctx, sub_prob, bindings);
     }
+    let baseline_hint_z =
+        crate::solve::algebraic_advanced::extract_baseline_hint_z(dctx.prob, var_order);
+    let baseline_hint_q =
+        crate::solve::algebraic_advanced::extract_baseline_hint_q(dctx.prob, var_order);
     let opts = SystemCascadeOptions {
         max_candidates: dctx.max_cands,
         max_enum_points: limits.max_enum_points,
         max_fp_points: limits.max_fp_points,
         fp_mode: FpSolveMode::Algebraic,
         allow_q_affine_with_invs: true,
+        baseline_hint_z: baseline_hint_z.as_deref(),
+        baseline_hint_q: baseline_hint_q.as_deref(),
         ..SystemCascadeOptions::default()
     };
     match &sub_prob.domain {
@@ -869,7 +905,62 @@ fn solve_numeric_branch_z(
             Err(e) => return eval_err_to_branch_stop(e),
         };
         return Ok(match outcome {
-            crate::solve::bounded_int::BoundedIntSolveOutcome::Solutions { solutions, .. } => {
+            crate::solve::bounded_int::BoundedIntSolveOutcome::Solutions {
+                mut solutions, ..
+            } => {
+                // ベースライン値との変更スロット数・L1 距離が最小の解を優先する（#8592）。
+                if let Some(hint) = opts.baseline_hint_z {
+                    // ヒント付き変数を貪欲にベースライン固定した最小デルタ解も探索し先頭候補へ加える
+                    let mut pinned_eqs = eqs_z.clone();
+                    let mut pinned_sol: Option<Vec<num_bigint::BigInt>> = None;
+                    for (vi, bval) in hint.iter().enumerate() {
+                        let mut try_eqs = pinned_eqs.clone();
+                        let mut pin_p = Poly::<num_bigint::BigInt>::var(
+                            var_order.len(),
+                            vi,
+                            num_bigint::BigInt::from(1),
+                        );
+                        pin_p = pin_p.sub(&Poly::constant(var_order.len(), bval.clone()));
+                        try_eqs.push(pin_p);
+                        if let Ok(Ok(
+                            crate::solve::bounded_int::BoundedIntSolveOutcome::Solutions {
+                                solutions: sub_sols,
+                                ..
+                            },
+                        )) = run_shigure_guarded(ctx.ir, ctx.control, || {
+                            crate::solve::bounded_int::solve_bounded_int_system(
+                                &try_eqs,
+                                &ineqs_z,
+                                var_order,
+                                limits,
+                                ctx.control,
+                            )
+                        }) && let Some(first) = sub_sols.into_iter().next()
+                        {
+                            pinned_eqs = try_eqs;
+                            pinned_sol = Some(first);
+                        }
+                    }
+                    if let Some(ps) = pinned_sol
+                        && !solutions.contains(&ps)
+                    {
+                        solutions.push(ps);
+                    }
+                    let delta_key = |pt: &[num_bigint::BigInt]| -> (usize, num_bigint::BigInt) {
+                        let mut changed = 0usize;
+                        let mut l1 = num_bigint::BigInt::from(0);
+                        for (v, b) in pt.iter().zip(hint.iter()) {
+                            let d = (v - b).abs();
+                            if !d.is_zero() {
+                                changed += 1;
+                                l1 += d;
+                            }
+                        }
+                        (changed, l1)
+                    };
+                    solutions
+                        .sort_by(|a, b| delta_key(a).cmp(&delta_key(b)).then_with(|| a.cmp(b)));
+                }
                 let branch_freedom = solutions.len() > 1;
                 let param_sets = solutions
                     .iter()

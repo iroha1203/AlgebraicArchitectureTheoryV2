@@ -125,6 +125,35 @@ pub fn build_dependency_graph(inp: &DepGraphInputs<'_>) -> DependencyGraph {
                 continue;
             }
             origin_by_ptr.insert(ptr, (snap_id.as_str(), subj_id.as_str()));
+            // スナップショット起点オリジン（`snapshot S by o_header`）のみを暗黙継承した subject が
+            // 独自のフィールド別オリジンを持つ場合、未観測（Missing）スロットへスナップショット起点を
+            // 誤接続して過剰ファンアウトするのを防ぐ（#8589）。
+            let subj_inherits_snap_header = subj.provenance.origin_id == snap.provenance.origin_id
+                && subj.provenance.anchor_path == snap.provenance.anchor_path
+                && subj.provenance.range_label == snap.provenance.range_label;
+            let explicit_field_provs: Vec<&ProvenanceRef> = if subj_inherits_snap_header {
+                let mut seen_keys = BTreeSet::new();
+                let mut provs = Vec::new();
+                for fstate in subj.fields.values() {
+                    if let FieldState::Known { provenance, .. } = fstate
+                        && (provenance.origin_id != snap.provenance.origin_id
+                            || provenance.anchor_path != snap.provenance.anchor_path
+                            || provenance.range_label != snap.provenance.range_label)
+                    {
+                        let key = (
+                            provenance.origin_id.as_str(),
+                            provenance.anchor_path.as_deref(),
+                            provenance.range_label.as_deref(),
+                        );
+                        if seen_keys.insert(key) {
+                            provs.push(provenance);
+                        }
+                    }
+                }
+                provs
+            } else {
+                Vec::new()
+            };
             for (fname, fstate) in &subj.fields {
                 let slot_node = IrNode::Slot {
                     snapshot: snap_id.clone(),
@@ -140,11 +169,21 @@ pub fn build_dependency_graph(inp: &DepGraphInputs<'_>) -> DependencyGraph {
                         );
                     }
                     FieldState::Missing { .. } => {
-                        add_baseline_provenance_anchor_edges(
-                            &mut graph,
-                            &subj.provenance,
-                            slot_node.clone(),
-                        );
+                        if !explicit_field_provs.is_empty() {
+                            for prov in &explicit_field_provs {
+                                add_baseline_provenance_anchor_edges(
+                                    &mut graph,
+                                    prov,
+                                    slot_node.clone(),
+                                );
+                            }
+                        } else {
+                            add_baseline_provenance_anchor_edges(
+                                &mut graph,
+                                &subj.provenance,
+                                slot_node.clone(),
+                            );
+                        }
                     }
                 }
                 graph.add_edge(

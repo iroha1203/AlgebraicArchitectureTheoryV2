@@ -1,0 +1,589 @@
+//! マルチ観測者スナップショット比較トリアージ（`archsig triage --compare <S1> <S2> [...]`, #8590）。
+
+use crate::shigure_bridge::{
+    CompileCtx, ComputeOutcomeArgs, EvalErrorHandleArgs, finalize_compute_outcome,
+    finalize_interrupted, handle_eval_error,
+};
+use crate::triage::{TriageRequest, collect_triage_invariants};
+use archsig_common::control::Checkpoint;
+use archsig_eval::{
+    EvalError, InvariantEvalOutcome, InvariantStatus, VerifyEvalOptions,
+    evaluate_invariants_with_limit, format_ir_value,
+};
+use archsig_ir::model::{FieldState, IrValue};
+use archsig_ir::{
+    BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingCode, FindingKind, HumanGate,
+    IrError, IrResult, NextAction, OriginKind, ProofScopeKind, ResponseEnvelope, Severity,
+    SourceLocation, Verdict, WireJson, WireJsonExt, encode_ir_value, provenance_to_location,
+};
+use std::collections::{BTreeMap, BTreeSet};
+
+#[derive(Clone, Debug)]
+struct SnapSlotObs {
+    snapshot: String,
+    value: Option<IrValue>,
+    formatted: String,
+    origin_id: Option<String>,
+    origin_kind: Option<OriginKind>,
+    location: Option<SourceLocation>,
+}
+
+#[derive(Clone, Debug)]
+struct DisputedSlot {
+    subject: String,
+    field: String,
+    type_qname: String,
+    flips_verdict: bool,
+    has_static_anchor: bool,
+    observations: Vec<SnapSlotObs>,
+}
+
+fn summarize_outcomes(outcomes: &[InvariantEvalOutcome]) -> (Verdict, BTreeSet<String>) {
+    let mut violated = BTreeSet::new();
+    let mut has_undet = false;
+    for out in outcomes {
+        match &out.status {
+            InvariantStatus::Established { .. } => {}
+            InvariantStatus::Refuted { .. } => {
+                violated.insert(out.qname.clone());
+            }
+            InvariantStatus::Undetermined { .. } => {
+                has_undet = true;
+            }
+        }
+    }
+    let verdict = if !violated.is_empty() {
+        Verdict::Refuted
+    } else if has_undet {
+        Verdict::Undetermined
+    } else {
+        Verdict::Established
+    };
+    (verdict, violated)
+}
+
+pub(crate) fn run_triage_compare(
+    ctx: &CompileCtx<'_>,
+    req: &TriageRequest,
+    cache_key: &archsig_ir::store::CommandCacheKey,
+    canonical_args: &str,
+    jobs: usize,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    if req.compare_snapshots.len() < 2 {
+        return Err(IrError::usage(
+            "invalid_flag_value",
+            "`archsig triage --compare` requires at least 2 distinct snapshot IDs",
+        ));
+    }
+    let mut seen_snaps = BTreeSet::new();
+    for sid in &req.compare_snapshots {
+        if !seen_snaps.insert(sid.as_str()) {
+            return Err(IrError::usage(
+                "duplicate_snapshot",
+                format!("duplicate snapshot `{sid}` passed to `triage --compare`"),
+            ));
+        }
+        if !ctx.ir.object_model.snapshots.contains_key(sid) {
+            return Err(IrError::invalid(
+                "unknown_snapshot",
+                format!("unknown snapshot `{sid}` passed to `triage --compare`"),
+            ));
+        }
+    }
+
+    let inputs_doc = WireJson::obj([
+        ("mode", WireJson::Str("compare".to_owned())),
+        (
+            "compare_snapshots",
+            WireJson::Arr(
+                req.compare_snapshots
+                    .iter()
+                    .cloned()
+                    .map(WireJson::Str)
+                    .collect(),
+            ),
+        ),
+        (
+            "targets",
+            WireJson::Arr(req.targets.iter().cloned().map(WireJson::Str).collect()),
+        ),
+    ]);
+
+    let selected_invs = collect_triage_invariants(ctx.ir, req)?;
+    let inv_names: Vec<String> = selected_invs.iter().map(|i| i.qname.clone()).collect();
+
+    let mut per_snap_verdicts: BTreeMap<String, (Verdict, BTreeSet<String>)> = BTreeMap::new();
+    let mut all_verdicts: BTreeSet<Verdict> = BTreeSet::new();
+    let mut all_violated_sets: BTreeSet<BTreeSet<String>> = BTreeSet::new();
+
+    for sid in &req.compare_snapshots {
+        if let Err(sig) = ctx.control.checkpoint(Checkpoint::Work) {
+            return finalize_interrupted(
+                ctx,
+                "triage",
+                canonical_args,
+                sig,
+                "interrupted during `triage --compare`".to_owned(),
+                vec![BackendKind::BasicEval, BackendKind::Multisource],
+                inputs_doc,
+            );
+        }
+        let opts = VerifyEvalOptions {
+            snapshot: Some(sid.clone()),
+            targets: inv_names.clone(),
+            bindings: BTreeMap::new(),
+            overlay: None,
+            excluded_subjects: None,
+        };
+        let outcomes = match evaluate_invariants_with_limit(
+            ctx.ir,
+            &opts,
+            Some(ctx.control),
+            jobs.max(1),
+            archsig_eval::ViolationLimit::FirstOnly,
+        ) {
+            Ok(o) => o,
+            Err(e @ (EvalError::Interrupted { .. } | EvalError::Undetermined { .. })) => {
+                return handle_eval_error(
+                    ctx,
+                    EvalErrorHandleArgs {
+                        command: "triage",
+                        canonical_args,
+                        cache_key: Some(cache_key),
+                        snap_id: Some(sid),
+                        backends_used: vec![BackendKind::BasicEval, BackendKind::Multisource],
+                        inputs_doc,
+                    },
+                    e,
+                );
+            }
+            Err(e) => return Err(crate::shigure_bridge::eval_err_to_ir(e)),
+        };
+        let (v, viols) = summarize_outcomes(&outcomes);
+        all_verdicts.insert(v);
+        all_violated_sets.insert(viols.clone());
+        per_snap_verdicts.insert(sid.clone(), (v, viols));
+    }
+
+    let verdict_flipped = all_verdicts.len() > 1;
+    let violation_set_diverged = all_violated_sets.len() > 1;
+
+    // どの (Entity, field) がスナップショット間で判定差が出た不変条件の support に含まれるかを収集
+    let mut diverged_invs: BTreeSet<String> = BTreeSet::new();
+    for inv in &selected_invs {
+        let states: BTreeSet<bool> = req
+            .compare_snapshots
+            .iter()
+            .map(|sid| per_snap_verdicts[sid].1.contains(&inv.qname))
+            .collect();
+        if states.len() > 1 {
+            diverged_invs.insert(inv.qname.clone());
+        }
+    }
+
+    // 全比較スナップショット上の (subject_id, field_name) ユニオンを収集
+    let mut slot_meta: BTreeMap<(String, String), String> = BTreeMap::new();
+    for sid in &req.compare_snapshots {
+        let snap = &ctx.ir.object_model.snapshots[sid];
+        for (subj_id, subj) in &snap.subjects {
+            for fname in subj.fields.keys() {
+                slot_meta
+                    .entry((subj_id.clone(), fname.clone()))
+                    .or_insert_with(|| subj.type_qname.clone());
+            }
+        }
+    }
+
+    let mut agreed_slots = 0usize;
+    let mut disputed: Vec<DisputedSlot> = Vec::new();
+    let total_slots = slot_meta.len();
+
+    for ((subj_id, fname), type_qname) in slot_meta {
+        let mut obs_list = Vec::with_capacity(req.compare_snapshots.len());
+        let mut distinct_formatted = BTreeSet::new();
+        let mut has_static_anchor = false;
+        for sid in &req.compare_snapshots {
+            let snap = &ctx.ir.object_model.snapshots[sid];
+            let obs = match snap
+                .subjects
+                .get(&subj_id)
+                .and_then(|s| s.fields.get(&fname))
+            {
+                Some(FieldState::Known {
+                    value, provenance, ..
+                }) => {
+                    if matches!(
+                        provenance.origin_kind,
+                        OriginKind::StaticAnalysis | OriginKind::HumanAdopted
+                    ) {
+                        has_static_anchor = true;
+                    }
+                    let formatted = format_ir_value(value);
+                    distinct_formatted.insert(formatted.clone());
+                    SnapSlotObs {
+                        snapshot: sid.clone(),
+                        value: Some(value.clone()),
+                        formatted,
+                        origin_id: Some(provenance.origin_id.clone()),
+                        origin_kind: Some(provenance.origin_kind),
+                        location: provenance_to_location(provenance),
+                    }
+                }
+                Some(FieldState::Missing { .. }) => {
+                    distinct_formatted.insert("<missing>".to_owned());
+                    SnapSlotObs {
+                        snapshot: sid.clone(),
+                        value: None,
+                        formatted: "<missing>".to_owned(),
+                        origin_id: None,
+                        origin_kind: None,
+                        location: None,
+                    }
+                }
+                None => {
+                    distinct_formatted.insert("<absent>".to_owned());
+                    SnapSlotObs {
+                        snapshot: sid.clone(),
+                        value: None,
+                        formatted: "<absent>".to_owned(),
+                        origin_id: None,
+                        origin_kind: None,
+                        location: None,
+                    }
+                }
+            };
+            obs_list.push(obs);
+        }
+        if distinct_formatted.len() <= 1 {
+            agreed_slots += 1;
+            continue;
+        }
+        let flips_verdict = selected_invs.iter().any(|inv| {
+            diverged_invs.contains(&inv.qname)
+                && inv.support_fields.iter().any(|(ent, f)| {
+                    f == &fname && crate::inv_support::entity_matches_qname(&type_qname, ent)
+                })
+        });
+        disputed.push(DisputedSlot {
+            subject: subj_id,
+            field: fname,
+            type_qname,
+            flips_verdict,
+            has_static_anchor,
+            observations: obs_list,
+        });
+    }
+
+    // 判定反転に直結するスロット → static_analysis 対立 → その他の順に優先ソート
+    disputed.sort_by(|a, b| {
+        b.flips_verdict
+            .cmp(&a.flips_verdict)
+            .then_with(|| b.has_static_anchor.cmp(&a.has_static_anchor))
+            .then_with(|| a.subject.cmp(&b.subject))
+            .then_with(|| a.field.cmp(&b.field))
+    });
+
+    let mut findings = Vec::new();
+    for (i, d) in disputed.iter().enumerate() {
+        let obs_summary: Vec<String> = d
+            .observations
+            .iter()
+            .map(|o| {
+                let via = o.origin_kind.map_or("unobserved", |k| k.as_str());
+                format!("{}={} ({})", o.snapshot, o.formatted, via)
+            })
+            .collect();
+        let mut locs = Vec::new();
+        let mut sources = Vec::new();
+        let mut obs_docs = Vec::new();
+        for o in &d.observations {
+            if let Some(loc) = &o.location
+                && !locs.contains(loc)
+            {
+                locs.push(loc.clone());
+            }
+            sources.push(WireJson::Str(match &o.origin_id {
+                Some(oid) => format!("{}:{}", o.snapshot, oid),
+                None => o.snapshot.clone(),
+            }));
+            obs_docs.push(WireJson::obj([
+                ("snapshot", WireJson::Str(o.snapshot.clone())),
+                ("value", WireJson::Str(o.formatted.clone())),
+                (
+                    "origin_id",
+                    o.origin_id
+                        .as_ref()
+                        .map_or(WireJson::Null, |x| WireJson::Str(x.clone())),
+                ),
+                (
+                    "origin_kind",
+                    o.origin_kind
+                        .map_or(WireJson::Null, |k| WireJson::Str(k.as_str().to_owned())),
+                ),
+            ]));
+        }
+        let flip_tag = if d.flips_verdict {
+            " [VERDICT-IMPACTING]"
+        } else {
+            ""
+        };
+        findings.push(Finding {
+            id: format!("triage.compare.disputed.{i}"),
+            kind: FindingKind::Conflict,
+            severity: Severity::Blocking,
+            code: FindingCode::Domain(archsig_ir::DomainFindingCode::MultisourceConflict),
+            title: format!(
+                "observer disagreement on `{}.{}`{flip_tag}: {}",
+                d.subject,
+                d.field,
+                obs_summary.join(", ")
+            ),
+            detail: WireJson::obj([
+                ("kind", WireJson::Str("observer_disagreement".to_owned())),
+                ("subject", WireJson::Str(d.subject.clone())),
+                ("field", WireJson::Str(d.field.clone())),
+                ("type", WireJson::Str(d.type_qname.clone())),
+                ("flips_verdict", WireJson::Bool(d.flips_verdict)),
+                ("has_static_anchor", WireJson::Bool(d.has_static_anchor)),
+                ("sources", WireJson::Arr(sources)),
+                ("observations", WireJson::Arr(obs_docs)),
+            ]),
+            locations: locs,
+        });
+    }
+
+    // 採用候補の構築（各観測スナップショット案 ＋ 3 観測者以上の多数決案）
+    let mut candidates = Vec::new();
+    let mut seen_assign_keys: BTreeSet<String> = BTreeSet::new();
+    if !disputed.is_empty() {
+        for sid in &req.compare_snapshots {
+            let mut assigns = BTreeMap::new();
+            let mut complete = true;
+            for d in &disputed {
+                let Some(obs) = d.observations.iter().find(|o| &o.snapshot == sid) else {
+                    complete = false;
+                    break;
+                };
+                if let Some(val) = &obs.value {
+                    assigns.insert(format!("{}.{}", d.subject, d.field), encode_ir_value(val));
+                } else {
+                    complete = false;
+                    break;
+                }
+            }
+            if !complete || assigns.is_empty() {
+                continue;
+            }
+            let assign_wire = WireJson::Obj(assigns.into());
+            let dedup_key = assign_wire.to_canonical_json_line();
+            if !seen_assign_keys.insert(dedup_key) {
+                continue;
+            }
+            let (sv, sviols) = &per_snap_verdicts[sid];
+            candidates.push(CandidateEntry {
+                index: candidates.len(),
+                kind: "observer_consensus_choice".to_owned(),
+                label: format!(
+                    "adopt `{sid}` ({}, {} violation(s)) for {} disputed slot(s)",
+                    sv.as_str(),
+                    sviols.len(),
+                    disputed.len()
+                ),
+                cost: None,
+                payload: WireJson::obj([
+                    ("snapshot", WireJson::Str(sid.clone())),
+                    ("verdict", WireJson::Str(sv.as_str().to_owned())),
+                    ("assignments", assign_wire),
+                    (
+                        "disputed_slots",
+                        WireJson::Arr(
+                            disputed
+                                .iter()
+                                .map(|d| WireJson::Str(format!("{}.{}", d.subject, d.field)))
+                                .collect(),
+                        ),
+                    ),
+                ]),
+            });
+        }
+
+        // 3 観測者以上で各分裂スロットに厳密な過半数合意がある場合は majority_vote 案も追加
+        if req.compare_snapshots.len() >= 3 {
+            let mut maj_assigns = BTreeMap::new();
+            let mut all_have_maj = true;
+            for d in &disputed {
+                let mut counts: BTreeMap<String, (usize, IrValue)> = BTreeMap::new();
+                for o in &d.observations {
+                    if let Some(val) = &o.value {
+                        counts
+                            .entry(o.formatted.clone())
+                            .and_modify(|(c, _)| *c += 1)
+                            .or_insert((1, val.clone()));
+                    }
+                }
+                let best = counts.values().max_by_key(|(c, _)| *c);
+                let threshold = req.compare_snapshots.len() / 2 + 1;
+                if let Some((cnt, val)) = best
+                    && *cnt >= threshold
+                {
+                    maj_assigns.insert(format!("{}.{}", d.subject, d.field), encode_ir_value(val));
+                } else {
+                    all_have_maj = false;
+                    break;
+                }
+            }
+            if all_have_maj && !maj_assigns.is_empty() {
+                let assign_wire = WireJson::Obj(maj_assigns.into());
+                let dedup_key = assign_wire.to_canonical_json_line();
+                if seen_assign_keys.insert(dedup_key) {
+                    candidates.push(CandidateEntry {
+                        index: candidates.len(),
+                        kind: "observer_consensus_choice".to_owned(),
+                        label: format!(
+                            "adopt majority-vote consensus for {} disputed slot(s)",
+                            disputed.len()
+                        ),
+                        cost: None,
+                        payload: WireJson::obj([
+                            ("snapshot", WireJson::Str(req.compare_snapshots[0].clone())),
+                            ("consensus", WireJson::Str("majority_vote".to_owned())),
+                            ("assignments", assign_wire),
+                        ]),
+                    });
+                }
+            }
+        }
+    }
+
+    let verdict = if disputed.is_empty() && !verdict_flipped && !violation_set_diverged {
+        Verdict::Established
+    } else {
+        Verdict::Refuted
+    };
+
+    let handle_preview =
+        crate::shigure_bridge::compute_outcome_handle(ctx, "triage", canonical_args);
+    let mut next_actions = Vec::new();
+    if verdict == Verdict::Refuted {
+        let opts_labels: Vec<String> = if candidates.is_empty() {
+            vec!["clarify_observation_boundary".to_owned()]
+        } else {
+            candidates.iter().map(|c| format!("#{}", c.index)).collect()
+        };
+        next_actions.push(NextAction::AskHuman {
+            gate: HumanGate::ConfirmObservation,
+            options: opts_labels,
+            reason: format!(
+                "resolve {} disputed slot(s) across {} observer snapshots{}",
+                disputed.len(),
+                req.compare_snapshots.len(),
+                if verdict_flipped {
+                    " (workspace verify verdict flips across observers)"
+                } else {
+                    ""
+                }
+            ),
+        });
+        if !candidates.is_empty() {
+            next_actions.push(NextAction::RunCommand {
+                command: format!(
+                    "archsig record --map <MAP> --adopt {handle_preview}#0 --snapshot <ADOPTED_SNAP> --extends {} --origin human_adjudicated",
+                    req.compare_snapshots[0]
+                ),
+                reason: "promote the human-confirmed observer choice into `observed via human_adopted`".to_owned(),
+            });
+        }
+    }
+
+    let per_snap_docs: Vec<WireJson> = req
+        .compare_snapshots
+        .iter()
+        .map(|sid| {
+            let (v, viols) = &per_snap_verdicts[sid];
+            WireJson::obj([
+                ("snapshot", WireJson::Str(sid.clone())),
+                ("verdict", WireJson::Str(v.as_str().to_owned())),
+                (
+                    "violated_invariants",
+                    WireJson::Arr(viols.iter().cloned().map(WireJson::Str).collect()),
+                ),
+            ])
+        })
+        .collect();
+
+    let mut certificates = BTreeMap::new();
+    certificates.insert(
+        "observer_comparison".to_owned(),
+        WireJson::obj([
+            (
+                "compared_snapshots",
+                WireJson::Arr(
+                    req.compare_snapshots
+                        .iter()
+                        .cloned()
+                        .map(WireJson::Str)
+                        .collect(),
+                ),
+            ),
+            ("total_slots", WireJson::Nat(total_slots as u64)),
+            ("agreed_slots", WireJson::Nat(agreed_slots as u64)),
+            ("disputed_slots", WireJson::Nat(disputed.len() as u64)),
+            ("verdict_flipped", WireJson::Bool(verdict_flipped)),
+            (
+                "violation_set_diverged",
+                WireJson::Bool(violation_set_diverged),
+            ),
+            ("per_snapshot_verdicts", WireJson::Arr(per_snap_docs)),
+        ]),
+    );
+
+    let summary = if verdict == Verdict::Established {
+        format!(
+            "triage --compare ({}): full agreement across {} slot(s) ({})",
+            req.compare_snapshots.join(" vs "),
+            total_slots,
+            per_snap_verdicts[&req.compare_snapshots[0]].0.as_str()
+        )
+    } else {
+        format!(
+            "triage --compare ({}): {} disputed slot(s) out of {}{} ({} candidate choice(s))",
+            req.compare_snapshots.join(" vs "),
+            disputed.len(),
+            total_slots,
+            if verdict_flipped {
+                " [verdict flipped]"
+            } else {
+                ""
+            },
+            candidates.len()
+        )
+    };
+
+    finalize_compute_outcome(
+        ctx,
+        Some(cache_key),
+        ComputeOutcomeArgs {
+            command: "triage",
+            canonical_args,
+            verdict,
+            interrupt_kind: None,
+            summary,
+            findings,
+            candidates,
+            missing_slots: Vec::new(),
+            next_actions,
+            scope_kind: ProofScopeKind::ExactAlgebraicModel,
+            backends_used: vec![BackendKind::BasicEval, BackendKind::Multisource],
+            applicability_satisfied: true,
+            bounded: false,
+            vacuously_true_empty_fiber: false,
+            reevaluation_verified: true,
+            caveat: "exact multi-observer snapshot agreement and verdict-impact comparison"
+                .to_owned(),
+            applicability_checks: Vec::new(),
+            certificates,
+            reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(true))]),
+            inputs_doc,
+        },
+    )
+}

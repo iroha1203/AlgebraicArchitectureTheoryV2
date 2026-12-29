@@ -1,0 +1,31 @@
+schema ProductionHardening version 1 {
+  data SameSitePolicy "session cookie SameSite directive" {
+    NonePolicy "SameSite=None or omitted";
+    Lax "SameSite=Lax";
+    Strict "SameSite=Strict";
+  }
+
+  entity WebEndpoint "HTTP application security and cookie defaults" {
+    cookie_http_only: Bool "whether session cookie sets HttpOnly";
+    cookie_secure: Bool "whether session cookie sets Secure";
+    cookie_samesite: SameSitePolicy "configured SameSite attribute";
+    cors_wildcard_with_credentials: Bool "whether Access-Control-Allow-Origin is wildcard alongside credentials";
+    csp_header_configured: Bool "whether Content-Security-Policy header is configured by default";
+    max_body_bytes: Z "maximum accepted raw request body size in bytes (0 means unbounded)";
+  }
+
+  entity TimeoutPoolChain "cross-service timeout and DB connection pool chain" {
+    gateway_timeout_ms: Z "API gateway end-to-end deadline in ms";
+    downstream_timeout_ms: Z "downstream RPC timeout in ms";
+    db_query_timeout_ms: Z "database query timeout in ms";
+    replica_count: Z "Kubernetes deployment replica count";
+    pool_per_replica: Z "database connections per application replica";
+    db_max_connections: Z "database server max_connections budget";
+  }
+
+  entity TenantAccessBoundary "RBAC and multi-tenant isolation settings" {
+    tenant_filter_enforced: Bool "whether every tenant query enforces tenant_id scoping";
+    default_role_rank: Z "numeric privilege rank assigned to standard users";
+    max_standard_role_rank: Z "maximum allowed privilege rank for standard users";
+  }
+}

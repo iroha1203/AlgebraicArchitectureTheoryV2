@@ -1,6 +1,7 @@
 //! Stage B-4 パス 4 `triage`: 多源統合衝突トリアージ + 別名・文脈同値性解析（`computations.md §2.4`）。
 
 pub(crate) mod aliases;
+pub(crate) mod compare;
 pub(crate) mod lower;
 pub(crate) mod lower_fast;
 pub(crate) mod quotient_norm;
@@ -20,7 +21,7 @@ use crate::shigure_bridge::{
 use crate::triage::aliases::run_triage_aliases;
 use crate::triage::lower::{
     TriageLowerCtx, ir_rat_to_cost_lit, is_triage_coord_ty, lower_triage_constraints_with_jobs,
-    scalar_from_triage_value,
+    scalar_from_triage_value_with_text,
 };
 use archsig_eval::resolve_target_snapshot;
 use archsig_ir::model::{FieldState, IrCandidate, IrRat, IrSnapshot, IrSubject};
@@ -53,11 +54,12 @@ pub struct TriageRequest {
     pub correspondence: Option<String>,
     pub exposes: Vec<String>,
     pub context_closed: bool,
+    pub compare_snapshots: Vec<String>,
 }
 
 impl TriageRequest {
     pub fn canonical_args(&self, snap_id: &str) -> String {
-        WireJson::obj([
+        let mut pairs = vec![
             ("snapshot", WireJson::Str(snap_id.to_owned())),
             (
                 "law_module",
@@ -81,8 +83,20 @@ impl TriageRequest {
                 WireJson::Arr(self.exposes.iter().cloned().map(WireJson::Str).collect()),
             ),
             ("context_closed", WireJson::Bool(self.context_closed)),
-        ])
-        .to_canonical_json_line()
+        ];
+        if !self.compare_snapshots.is_empty() {
+            pairs.push((
+                "compare",
+                WireJson::Arr(
+                    self.compare_snapshots
+                        .iter()
+                        .cloned()
+                        .map(WireJson::Str)
+                        .collect(),
+                ),
+            ));
+        }
+        WireJson::obj(pairs).to_canonical_json_line()
     }
 }
 
@@ -176,6 +190,24 @@ fn compile_and_run_triage_with_dep_mode_inner(
         no_cache: ctx.no_cache || dep_mode == DepAnalysisMode::NaiveOracle,
         ..*ctx
     };
+    if !req.compare_snapshots.is_empty() {
+        for t in &req.targets {
+            resolve_named_decl(&eff_ctx.ir.constraint_system.invariants, t, "target")?;
+        }
+        let canonical_args = req.canonical_args(&req.compare_snapshots[0]);
+        let cache_key = crate::shigure_bridge::make_cache_key(&eff_ctx, "triage", &canonical_args);
+        if let Some(hit) = try_load_cached_compute(&eff_ctx, &cache_key)? {
+            return Ok(hit);
+        }
+        return compare::run_triage_compare(
+            &eff_ctx,
+            req,
+            &cache_key,
+            &canonical_args,
+            jobs.max(1),
+        );
+    }
+
     let snap_id =
         resolve_target_snapshot(eff_ctx.ir, req.snapshot.as_deref()).map_err(eval_err_to_ir)?;
     for t in &req.targets {
@@ -276,6 +308,32 @@ fn run_triage_multisource(
     let mut trusted_assignments: BTreeMap<String, ScalarLit> = BTreeMap::new();
     let mut field_types: BTreeMap<String, ResolvedType> = BTreeMap::new();
     let mut known_scalars: BTreeMap<String, ScalarLit> = BTreeMap::new();
+    let mut text_value_sets: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+
+    for c in cands {
+        let coord = format!("{}.{}", c.subject, c.field);
+        if let Some(archsig_ir::model::IrValue::Str(s)) = &c.value {
+            text_value_sets.entry(coord).or_default().insert(s.clone());
+        }
+    }
+    for (subj_id, subj) in &snap.subjects {
+        for (fname, fstate) in &subj.fields {
+            let coord = format!("{subj_id}.{fname}");
+            if let Some(set) = text_value_sets.get_mut(&coord)
+                && let FieldState::Known {
+                    value: archsig_ir::model::IrValue::Str(s),
+                    ty: ResolvedType::Text,
+                    ..
+                } = fstate
+            {
+                set.insert(s.clone());
+            }
+        }
+    }
+    let text_codecs: BTreeMap<String, Vec<String>> = text_value_sets
+        .into_iter()
+        .map(|(k, v)| (k, v.into_iter().collect()))
+        .collect();
 
     for (subj_id, subj) in &snap.subjects {
         for (fname, fstate) in &subj.fields {
@@ -283,7 +341,9 @@ fn run_triage_multisource(
             let ty = match fstate {
                 FieldState::Known { ty, .. } | FieldState::Missing { ty } => ty.clone(),
             };
-            if !is_triage_coord_ty(ctx.ir, &ty) {
+            if !is_triage_coord_ty(ctx.ir, &ty)
+                || (matches!(ty, ResolvedType::Text) && !text_codecs.contains_key(&coord))
+            {
                 continue;
             }
             field_types.insert(coord.clone(), ty.clone());
@@ -291,7 +351,14 @@ fn run_triage_multisource(
             if let FieldState::Known {
                 value, provenance, ..
             } = fstate
-                && let Some(lit) = scalar_from_triage_value(ctx.ir, value, &ty, &coeff_domain)
+                && let Some(lit) = scalar_from_triage_value_with_text(
+                    ctx.ir,
+                    &coord,
+                    value,
+                    &ty,
+                    &coeff_domain,
+                    &text_codecs,
+                )
             {
                 coord_domains
                     .entry(coord.clone())
@@ -314,17 +381,17 @@ fn run_triage_multisource(
     }
 
     let mut cand_specs = Vec::new();
+    let mut cand_ir_values: BTreeMap<String, (String, archsig_ir::model::IrValue)> =
+        BTreeMap::new();
     let mut covered_missing_coords = BTreeSet::new();
     let default_cost_rat = IrRat::from_i64(1);
 
     for (idx, c) in cands.iter().enumerate() {
         let coord = format!("{}.{}", c.subject, c.field);
         let ty = field_types.get(&coord).cloned().unwrap_or(ResolvedType::Z);
-        let Some(lit) = c
-            .value
-            .as_ref()
-            .and_then(|v| scalar_from_triage_value(ctx.ir, v, &ty, &coeff_domain))
-        else {
+        let Some(lit) = c.value.as_ref().and_then(|v| {
+            scalar_from_triage_value_with_text(ctx.ir, &coord, v, &ty, &coeff_domain, &text_codecs)
+        }) else {
             return finalize_undetermined_outcome(
                 ctx,
                 Some(cache_key),
@@ -371,8 +438,12 @@ fn run_triage_multisource(
             .get(&c.subject)
             .map_or("", |s| s.type_qname.as_str());
         let cost_rat = costs.lookup(subj_tq, &c.field).unwrap_or(&default_cost_rat);
+        let cand_id = format!("cand_{idx}_{}", c.provenance.origin_id);
+        if let Some(v) = &c.value {
+            cand_ir_values.insert(cand_id.clone(), (coord.clone(), v.clone()));
+        }
         cand_specs.push(CandidateRecordSpec {
-            id: format!("cand_{idx}_{}", c.provenance.origin_id),
+            id: cand_id,
             coord: coord.clone(),
             value: lit,
             cost: ir_rat_to_cost_lit(cost_rat, &coeff_domain),
@@ -424,6 +495,7 @@ fn run_triage_multisource(
             coeff_domain: &coeff_domain,
             coord_domains: &coord_domains,
             field_types: &field_types,
+            text_codecs: &text_codecs,
             covered_missing_coords: &covered_missing_coords,
             control: ctx.control,
             dep_mode,
@@ -715,6 +787,17 @@ fn run_triage_multisource(
             })),
         );
     }
+    if !text_codecs.is_empty() {
+        certificates.insert(
+            "text_codecs".to_owned(),
+            WireJson::obj(text_codecs.iter().map(|(coord, vals)| {
+                (
+                    coord.as_str(),
+                    WireJson::Arr(vals.iter().cloned().map(WireJson::Str).collect()),
+                )
+            })),
+        );
+    }
 
     if let Some(detail) = &outcome.multisource() {
         certificates.insert("multisource".to_owned(), detail.to_json());
@@ -810,16 +893,24 @@ fn run_triage_multisource(
         }
         if let Some(sg) = &detail.support_goal {
             for sup in &sg.minimal_supports {
+                let mut assigns = BTreeMap::new();
+                for cid in &sup.support {
+                    if let Some((coord, val)) = cand_ir_values.get(cid) {
+                        assigns.insert(coord.clone(), archsig_ir::encode_ir_value(val));
+                    }
+                }
                 candidates_out.push(CandidateEntry {
                     index: candidates_out.len(),
                     kind: "minimal_support".to_owned(),
                     label: sup.support.join(", "),
                     cost: sup.total_cost.clone(),
                     payload: WireJson::obj([
+                        ("snapshot", WireJson::Str(snap_id.to_owned())),
                         (
                             "support",
                             WireJson::Arr(sup.support.iter().cloned().map(WireJson::Str).collect()),
                         ),
+                        ("assignments", WireJson::Obj(assigns.into())),
                         ("stability_verified", WireJson::Bool(sup.stability_verified)),
                     ]),
                 });

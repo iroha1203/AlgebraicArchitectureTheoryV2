@@ -5,14 +5,15 @@ use crate::args::{
     TriageOpts, VerifyOpts,
 };
 use crate::cmd_maint::CmdResult;
-use crate::loader::{load_workspace_context_with_mode, resolve_cli_path};
+use crate::loader::{load_workspace_context_with_mode, read_bounded_utf8, resolve_cli_path};
 use archsig_common::control::{Checkpoint, Control};
 use archsig_common::fs::reject_symlink_if_exists;
 use archsig_compiler::{
     CompileCtx, ComposeMode, ComposeRequest, DiffMode, DiffRequest, PlanObsMode, PlanObsRequest,
     SolveRequest, SolveRequestInput, TriageRequest, VerifyMode, VerifyRequest, ViolationLimit,
-    compile_and_run_compose, compile_and_run_diff, compile_and_run_plan_obs, compile_and_run_solve,
-    compile_and_run_triage_with_jobs, compile_and_run_verify_with_jobs, parse_why_not_assignments,
+    compile_and_run_compose, compile_and_run_diff, compile_and_run_plan_obs,
+    compile_and_run_solve_with_jobs, compile_and_run_triage_with_jobs,
+    compile_and_run_verify_with_jobs, parse_why_not_assignments,
     stale_anchor_keys_from_lock_report, typecheck_why_not_assignments,
 };
 use archsig_ir::error::fs_err_to_ir;
@@ -22,7 +23,7 @@ use archsig_tla::{
     IntBound, TlaExportCtx, TlaExportRequest, TlaIngestCliRequest, TlaOutOptions, run_tla_export,
     run_tla_ingest_cli,
 };
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 pub(crate) fn parse_kv_pair(raw: &str, flag: &str) -> IrResult<(String, String)> {
@@ -179,6 +180,7 @@ pub(crate) fn run_verify(
         on_handle: opts.on_handle.clone(),
         from_diff: opts.from_diff.clone(),
         baseline_handle: opts.baseline.clone(),
+        include_optional: opts.include_optional,
         mode,
     };
 
@@ -239,6 +241,7 @@ pub(crate) fn run_solve(
             rational_relax: opts.rational_relax,
             max_candidates: opts.max_candidates,
             why_not: Vec::new(),
+            each_violating: opts.each_violating,
         })?;
         return run_ir_compute_for_snapshot(
             "solve",
@@ -247,7 +250,7 @@ pub(crate) fn run_solve(
             control,
             stderr,
             opts.snapshot.as_deref(),
-            |_ir, cctx| compile_and_run_solve(cctx, &req),
+            |_ir, cctx| compile_and_run_solve_with_jobs(cctx, &req, global.jobs),
         );
     }
 
@@ -288,6 +291,7 @@ pub(crate) fn run_solve(
         rational_relax: opts.rational_relax,
         max_candidates: opts.max_candidates,
         why_not,
+        each_violating: opts.each_violating,
     })?;
     let cctx = CompileCtx {
         ir: &ir,
@@ -297,7 +301,7 @@ pub(crate) fn run_solve(
         no_fsync: global.no_fsync,
         source_freshness: ctx_loaded.source_freshness,
     };
-    let (env, ev) = compile_and_run_solve(&cctx, &req)?;
+    let (env, ev) = compile_and_run_solve_with_jobs(&cctx, &req, global.jobs)?;
     Ok((env, Some(ev), true))
 }
 
@@ -316,14 +320,19 @@ pub(crate) fn run_triage(
         correspondence: opts.correspondence.clone(),
         exposes: opts.exposes.clone(),
         context_closed: opts.context_closed,
+        compare_snapshots: opts.compare_snapshots.clone(),
     };
+    let snap_for_lock = opts
+        .snapshot
+        .as_deref()
+        .or_else(|| opts.compare_snapshots.first().map(String::as_str));
     run_ir_compute_for_snapshot(
         "triage",
         global,
         cwd,
         control,
         stderr,
-        opts.snapshot.as_deref(),
+        snap_for_lock,
         |_ir, cctx| compile_and_run_triage_with_jobs(cctx, &req, global.jobs),
     )
 }
@@ -431,33 +440,41 @@ pub(crate) fn run_plan_obs(
     })
 }
 
-fn read_changed_paths_from_stdin(max_file_bytes: u64) -> IrResult<Vec<String>> {
+fn read_bounded_stdin_utf8(
+    max_file_bytes: u64,
+    flag_label: &str,
+    err_code: &str,
+) -> IrResult<String> {
     use std::io::Read;
     let mut buf = Vec::new();
     std::io::stdin()
         .take(max_file_bytes.saturating_add(1))
         .read_to_end(&mut buf)
-        .map_err(|e| IrError::io_error(format!("failed to read stdin for `--changed -`: {e}")))?;
+        .map_err(|e| IrError::io_error(format!("failed to read stdin for `{flag_label}`: {e}")))?;
     if buf.len() as u64 > max_file_bytes {
         return Err(IrError::invalid(
             "file_too_large",
             format!(
-                "stdin changed-paths input exceeds `--max-file-bytes` ({max_file_bytes} bytes)"
+                "stdin input for `{flag_label}` exceeds `--max-file-bytes` ({max_file_bytes} bytes)"
             ),
         ));
     }
     if buf.contains(&0) {
         return Err(IrError::invalid(
-            "invalid_changed_path",
-            "stdin changed-paths input contains a NUL byte",
+            err_code,
+            format!("stdin input for `{flag_label}` contains a NUL byte"),
         ));
     }
-    let text = String::from_utf8(buf).map_err(|e| {
+    String::from_utf8(buf).map_err(|e| {
         IrError::invalid(
             "invalid_utf8",
-            format!("stdin changed-paths input must be valid UTF-8: {e}"),
+            format!("stdin input for `{flag_label}` must be valid UTF-8: {e}"),
         )
-    })?;
+    })
+}
+
+fn read_changed_paths_from_stdin(max_file_bytes: u64) -> IrResult<Vec<String>> {
+    let text = read_bounded_stdin_utf8(max_file_bytes, "--changed -", "invalid_changed_path")?;
     let mut paths = Vec::new();
     for line in text.lines() {
         let trimmed = line.trim();
@@ -466,6 +483,257 @@ fn read_changed_paths_from_stdin(max_file_bytes: u64) -> IrResult<Vec<String>> {
         }
     }
     Ok(paths)
+}
+
+fn normalize_diff_header_path(raw: &str, strip_prefix: &str) -> Option<String> {
+    let before_tab = raw.split('\t').next().unwrap_or(raw).trim();
+    if before_tab.is_empty() || before_tab == "/dev/null" {
+        return None;
+    }
+    let unquoted =
+        if before_tab.len() >= 2 && before_tab.starts_with('"') && before_tab.ends_with('"') {
+            &before_tab[1..before_tab.len() - 1]
+        } else {
+            before_tab
+        };
+    let stripped = unquoted
+        .strip_prefix(strip_prefix)
+        .unwrap_or(unquoted)
+        .trim_start_matches("./");
+    if stripped.is_empty() {
+        None
+    } else {
+        Some(stripped.replace('\\', "/"))
+    }
+}
+
+fn parse_hunk_range_pair(tok: &str, prefix: char) -> Option<(u32, u32)> {
+    let rest = tok.strip_prefix(prefix)?;
+    if let Some((s, c)) = rest.split_once(',') {
+        let start = s.parse::<u32>().ok()?;
+        let count = c.parse::<u32>().ok()?;
+        Some((start, count))
+    } else {
+        let start = rest.parse::<u32>().ok()?;
+        Some((start, 1))
+    }
+}
+
+fn parse_unified_hunk_header(line: &str) -> Option<(u32, u32, u32, u32)> {
+    let inner = line.strip_prefix("@@ ")?;
+    let end_idx = inner.find(" @@")?;
+    let mut parts = inner[..end_idx].split_whitespace();
+    let old_tok = parts.next()?;
+    let new_tok = parts.next()?;
+    let (old_start, old_count) = parse_hunk_range_pair(old_tok, '-')?;
+    let (new_start, new_count) = parse_hunk_range_pair(new_tok, '+')?;
+    Some((old_start, old_count, new_start, new_count))
+}
+
+fn flush_hunk_lines(
+    per_file: &mut BTreeMap<String, Vec<(u32, u32)>>,
+    path: &str,
+    hunk_header: (u32, u32, u32, u32),
+    saw_body: bool,
+    body_lines: &mut Vec<u32>,
+) {
+    let (old_start, old_count, new_start, new_count) = hunk_header;
+    let entry = per_file.entry(path.to_owned()).or_default();
+    if saw_body && !body_lines.is_empty() {
+        body_lines.sort_unstable();
+        body_lines.dedup();
+        let mut start = body_lines[0];
+        let mut prev = start;
+        for &ln in &body_lines[1..] {
+            if ln <= prev.saturating_add(1) {
+                prev = ln;
+            } else {
+                entry.push((start, prev));
+                start = ln;
+                prev = ln;
+            }
+        }
+        entry.push((start, prev));
+        body_lines.clear();
+        return;
+    }
+    body_lines.clear();
+    if new_count > 0 {
+        let s = new_start.max(1);
+        let e = s.saturating_add(new_count.saturating_sub(1));
+        entry.push((s, e));
+    } else if old_count > 0 {
+        let s = old_start.max(1);
+        let e = s.saturating_add(old_count.saturating_sub(1));
+        entry.push((s, e));
+    } else {
+        let s = new_start.max(old_start).max(1);
+        entry.push((s, s));
+    }
+}
+
+fn parse_unified_diff_anchors(text: &str) -> IrResult<Vec<String>> {
+    if text.trim().is_empty() {
+        return Ok(Vec::new());
+    }
+    let mut per_file: BTreeMap<String, Vec<(u32, u32)>> = BTreeMap::new();
+    let mut whole_files: BTreeSet<String> = BTreeSet::new();
+    let mut cur_old_path: Option<String> = None;
+    let mut cur_new_path: Option<String> = None;
+    let mut cur_hunk: Option<(u32, u32, u32, u32)> = None;
+    let mut cur_old_line: u32 = 0;
+    let mut cur_new_line: u32 = 0;
+    let mut saw_body = false;
+    let mut body_lines: Vec<u32> = Vec::new();
+    let mut saw_any_hunk_or_delete = false;
+    let mut saw_file_header = false;
+    let mut cur_file_had_hunk = false;
+
+    for raw_line in text.lines() {
+        let line = raw_line.strip_suffix('\r').unwrap_or(raw_line);
+        if line.starts_with("diff --git ") {
+            if let (Some(hunk), Some(path)) = (cur_hunk.take(), cur_new_path.as_deref()) {
+                flush_hunk_lines(&mut per_file, path, hunk, saw_body, &mut body_lines);
+            }
+            if saw_file_header && !cur_file_had_hunk && cur_new_path.is_some() {
+                return Err(IrError::invalid(
+                    "invalid_unified_diff",
+                    "unified diff file entry is missing `@@` hunk headers",
+                ));
+            }
+            cur_old_path = None;
+            cur_new_path = None;
+            saw_body = false;
+            cur_file_had_hunk = false;
+            saw_file_header = false;
+            continue;
+        }
+        if let Some(rest) = line.strip_prefix("--- ") {
+            if let (Some(hunk), Some(path)) = (cur_hunk.take(), cur_new_path.as_deref()) {
+                flush_hunk_lines(&mut per_file, path, hunk, saw_body, &mut body_lines);
+            }
+            cur_old_path = normalize_diff_header_path(rest, "a/");
+            saw_body = false;
+            continue;
+        }
+        if let Some(rest) = line.strip_prefix("+++ ") {
+            if let (Some(hunk), Some(path)) = (cur_hunk.take(), cur_new_path.as_deref()) {
+                flush_hunk_lines(&mut per_file, path, hunk, saw_body, &mut body_lines);
+            }
+            saw_file_header = true;
+            cur_file_had_hunk = false;
+            cur_new_path = normalize_diff_header_path(rest, "b/");
+            if cur_new_path.is_none()
+                && let Some(old_p) = cur_old_path.clone()
+            {
+                whole_files.insert(old_p);
+                saw_any_hunk_or_delete = true;
+                cur_file_had_hunk = true;
+            }
+            saw_body = false;
+            continue;
+        }
+        if line.starts_with("@@ ") {
+            if let (Some(hunk), Some(path)) = (cur_hunk.take(), cur_new_path.as_deref()) {
+                flush_hunk_lines(&mut per_file, path, hunk, saw_body, &mut body_lines);
+            }
+            let Some((os, oc, ns, nc)) = parse_unified_hunk_header(line) else {
+                return Err(IrError::invalid(
+                    "invalid_unified_diff",
+                    format!("malformed unified diff hunk header: `{line}`"),
+                ));
+            };
+            if cur_new_path.is_none() && cur_old_path.is_none() {
+                return Err(IrError::invalid(
+                    "invalid_unified_diff",
+                    "unified diff hunk appeared before `---`/`+++` file headers",
+                ));
+            }
+            cur_hunk = Some((os, oc, ns, nc));
+            cur_old_line = os.max(1);
+            cur_new_line = ns.max(1);
+            saw_body = false;
+            body_lines.clear();
+            saw_any_hunk_or_delete = true;
+            cur_file_had_hunk = true;
+            continue;
+        }
+        if cur_hunk.is_some()
+            && let Some(first) = line.bytes().next()
+        {
+            match first {
+                b' ' => {
+                    saw_body = true;
+                    cur_old_line = cur_old_line.saturating_add(1);
+                    cur_new_line = cur_new_line.saturating_add(1);
+                }
+                b'+' => {
+                    saw_body = true;
+                    body_lines.push(cur_new_line.max(1));
+                    cur_new_line = cur_new_line.saturating_add(1);
+                }
+                b'-' => {
+                    saw_body = true;
+                    body_lines.push(cur_old_line.max(1));
+                    cur_old_line = cur_old_line.saturating_add(1);
+                }
+                b'\\' => {}
+                _ => {}
+            }
+        }
+    }
+    if let (Some(hunk), Some(path)) = (cur_hunk.take(), cur_new_path.as_deref()) {
+        flush_hunk_lines(&mut per_file, path, hunk, saw_body, &mut body_lines);
+    }
+    if !saw_any_hunk_or_delete || (saw_file_header && !cur_file_had_hunk && cur_new_path.is_some())
+    {
+        return Err(IrError::invalid(
+            "invalid_unified_diff",
+            "input for `--changed-diff` must be a valid unified diff containing `+++` and `@@` hunks",
+        ));
+    }
+
+    let mut out = Vec::new();
+    for wf in &whole_files {
+        out.push(format!("{wf}:file"));
+    }
+    for (path, mut ranges) in per_file {
+        if whole_files.contains(&path) {
+            continue;
+        }
+        ranges.sort_unstable();
+        let mut merged: Vec<(u32, u32)> = Vec::new();
+        for (s, e) in ranges {
+            if let Some(last) = merged.last_mut()
+                && s <= last.1.saturating_add(1)
+            {
+                last.1 = last.1.max(e);
+            } else {
+                merged.push((s, e));
+            }
+        }
+        for (s, e) in merged {
+            out.push(format!("{path}:{s}-{e}"));
+        }
+    }
+    Ok(out)
+}
+
+fn read_changed_diff_anchors(item: &str, cwd: &Path, max_file_bytes: u64) -> IrResult<Vec<String>> {
+    let text = if item == "-" {
+        read_bounded_stdin_utf8(max_file_bytes, "--changed-diff -", "invalid_unified_diff")?
+    } else {
+        let path = resolve_cli_path(cwd, Path::new(item));
+        let content = read_bounded_utf8(&path, max_file_bytes)?;
+        if content.as_bytes().contains(&0) {
+            return Err(IrError::invalid(
+                "invalid_unified_diff",
+                format!("unified diff file `{item}` contains a NUL byte"),
+            ));
+        }
+        content
+    };
+    parse_unified_diff_anchors(&text)
 }
 
 pub(crate) fn run_diff(
@@ -488,11 +756,17 @@ pub(crate) fn run_diff(
                 "`diff --impact` cannot take snapshot arguments or `--on`",
             ));
         }
-        let changed = if !opts.changed.is_empty() {
-            if opts.changed.iter().filter(|s| s.as_str() == "-").count() > 1 {
+        let changed = if !opts.changed.is_empty() || !opts.changed_diff.is_empty() {
+            let stdin_count = opts.changed.iter().filter(|s| s.as_str() == "-").count()
+                + opts
+                    .changed_diff
+                    .iter()
+                    .filter(|s| s.as_str() == "-")
+                    .count();
+            if stdin_count > 1 {
                 return Err(IrError::usage(
                     "duplicate_stdin",
-                    "`--changed -` may only be specified once",
+                    "`--changed -` / `--changed-diff -` may read stdin at most once",
                 ));
             }
             let mut expanded = Vec::with_capacity(opts.changed.len());
@@ -502,6 +776,13 @@ pub(crate) fn run_diff(
                 } else {
                     expanded.push(item.clone());
                 }
+            }
+            for diff_src in &opts.changed_diff {
+                expanded.extend(read_changed_diff_anchors(
+                    diff_src,
+                    cwd,
+                    global.max_file_bytes,
+                )?);
             }
             expanded
         } else if let Some(rep) = &ctx_loaded.lock_report {

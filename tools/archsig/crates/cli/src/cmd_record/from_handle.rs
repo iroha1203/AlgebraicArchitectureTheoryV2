@@ -13,11 +13,11 @@ use archsig_common::control::{Checkpoint, Control};
 use archsig_ir::minimal_realization::PersistedMinimalRealization;
 use archsig_ir::{
     IrError, IrResult, IrValue, UnifiedIr, Verdict, WireJson, WireJsonExt, decode_wire_ir_value,
-    extract_overlay_from_handle, load_evidence, load_minimal_realization_opt,
+    extract_overlay_from_handle, load_evidence, load_handle_checked, load_minimal_realization_opt,
 };
 use archsig_lang::ast::archmap::{
-    FieldAssign, OriginDecl, OriginKind, OriginMode, SubjectDecl, UpdateDecl, ValueExpr,
-    ValueExprKind,
+    FieldAssign, OriginDecl, OriginKind, OriginMode, RemoveDecl, SourceAnchor, SubjectDecl,
+    UpdateDecl, ValueExpr, ValueExprKind,
 };
 use archsig_lang::ast::types::FpLit;
 use archsig_lang::lock::LockCheckMode;
@@ -251,6 +251,331 @@ pub(super) fn run_record_from_handle(
         root_ov.as_deref(),
     )?;
     finish_record_outcome(outcome, None, global, stderr)
+}
+
+/// `archsig record --adopt <triage_handle>[#<idx>]` により、`triage` / `triage --compare` の
+/// 人間確認済み候補を `observed via human_adopted` として原子的に昇格記録する（#8590）。
+pub(super) fn run_record_adopt(
+    opts: &RecordOpts,
+    global: &GlobalOpts,
+    cwd: &Path,
+    control: &Control,
+    stderr: &mut String,
+) -> CmdResult {
+    let raw_adopt = opts.adopt.as_deref().ok_or_else(|| {
+        IrError::usage(
+            "missing_adopt_handle",
+            "`archsig record --adopt` requires `<triage_handle>[#<idx>]`",
+        )
+    })?;
+    if let Some(m) = opts.mode.as_deref()
+        && m != "observed"
+    {
+        return Err(IrError::usage(
+            "conflicting_flags",
+            format!(
+                "`archsig record --adopt` always records `observed via human_adopted` and forbids `--mode {m}`"
+            ),
+        ));
+    }
+    if let Some(v) = opts.via.as_deref()
+        && v != "human_adopted"
+    {
+        return Err(IrError::usage(
+            "conflicting_flags",
+            format!(
+                "`archsig record --adopt` always records `via human_adopted` and forbids `--via {v}`"
+            ),
+        ));
+    }
+    if opts.on.is_some()
+        || opts.candidate
+        || opts.interpretation.is_some()
+        || opts.trace.is_some()
+        || opts.subject.is_some()
+        || opts.owned_by.is_some()
+        || opts.branch.is_some()
+        || opts.where_expr.is_some()
+        || opts.observing.is_some()
+        || !opts.branch_params.is_empty()
+        || !opts.entries.is_empty()
+        || !opts.sets.is_empty()
+        || !opts.aliases.is_empty()
+        || !opts.completes.is_empty()
+        || !opts.removes.is_empty()
+    {
+        return Err(IrError::usage(
+            "conflicting_flags",
+            "`archsig record --adopt <handle>` cannot be combined with `--on`, `--candidate`, `--interpretation`, `--trace`, `--subject`, `--owned-by`, `--branch`, `--where`, `--param`, `--observing`, `--entry`, `--set`, `--alias`, `--complete`, or `--remove`",
+        ));
+    }
+    let snap_id = opts.snapshot.clone().ok_or_else(|| {
+        IrError::usage(
+            "missing_snapshot",
+            "`archsig record --adopt` requires `--snapshot <ID>`",
+        )
+    })?;
+
+    let (ws_path, ws_dir, map_rel_path, root_ov) = resolve_record_workspace(global, cwd)?;
+
+    let mut load_global = global.clone();
+    load_global.maps.clear();
+    let mut ctx_loaded =
+        load_workspace_context_with_mode(&load_global, cwd, stderr, LockCheckMode::FastFreshness)?;
+    if let Err(sig) = control.checkpoint(Checkpoint::Work) {
+        return Ok((crate::interrupted_envelope("record", sig), None, true));
+    }
+    let ir = ctx_loaded.lower_ir(control)?;
+
+    let href = archsig_ir::store::HandleRef::parse(raw_adopt)?;
+    let loaded = load_handle_checked(&ctx_loaded.state_dir, &href, &ir.ir_digest)?;
+    if loaded.stored.command != "triage" {
+        return Err(IrError::invalid(
+            "unsupported_handle",
+            format!(
+                "`archsig record --adopt {raw_adopt}` requires a `triage` handle, got `{}`",
+                loaded.stored.command
+            ),
+        ));
+    }
+    let cand_idx = href.candidate_index.unwrap_or(0);
+    let cand = loaded
+        .stored
+        .envelope
+        .candidates
+        .get(cand_idx)
+        .ok_or_else(|| {
+            IrError::invalid(
+                "candidate_out_of_range",
+                format!(
+                    "triage handle `{}` has {} candidate(s); index #{cand_idx} is out of range",
+                    href.handle,
+                    loaded.stored.envelope.candidates.len()
+                ),
+            )
+        })?;
+    let payload_obj = cand.payload.as_obj("triage.candidate.payload")?;
+    let assigns_obj = payload_obj
+        .get("assignments")
+        .ok_or_else(|| {
+            IrError::invalid(
+                "unsupported_handle",
+                format!(
+                    "triage candidate `{}#{cand_idx}` (kind `{}`) has no adoptable `assignments` payload",
+                    href.handle, cand.kind
+                ),
+            )
+        })?
+        .as_obj("triage.candidate.payload.assignments")?;
+    if assigns_obj.is_empty() {
+        return Err(IrError::invalid(
+            "empty_candidate",
+            format!(
+                "triage candidate `{}#{cand_idx}` contains no slot assignments to adopt",
+                href.handle
+            ),
+        ));
+    }
+
+    let cand_snap = payload_obj.get("snapshot").and_then(|v| match v {
+        WireJson::Str(s) => Some(s.clone()),
+        _ => None,
+    });
+    let base_snap_id = opts.extends.clone().or(cand_snap);
+    if let Some(ext) = &opts.extends
+        && !ir.object_model.snapshots.contains_key(ext)
+    {
+        return Err(IrError::usage(
+            "unknown_snapshot",
+            format!("unknown snapshot `{ext}` passed to `--extends`"),
+        ));
+    }
+    let ref_snap = base_snap_id
+        .as_deref()
+        .or_else(|| {
+            ir.object_model
+                .snapshots
+                .contains_key(&snap_id)
+                .then_some(snap_id.as_str())
+        })
+        .and_then(|s| ir.object_model.snapshots.get(s));
+
+    let short_h = sanitize_ident_suffix(
+        href.handle
+            .strip_prefix("h_")
+            .unwrap_or(&href.handle)
+            .chars()
+            .take(8)
+            .collect::<String>()
+            .as_str(),
+    );
+    let origin_id = opts
+        .origin
+        .clone()
+        .unwrap_or_else(|| format!("human_adopted_{short_h}"));
+
+    if let Some(existing_orig) = ir.object_model.origins.get(&origin_id)
+        && (existing_orig.origin_mode != archsig_ir::OriginMode::Observed
+            || existing_orig.origin_kind != archsig_ir::OriginKind::HumanAdopted)
+    {
+        return Err(IrError::usage(
+            "conflicting_origin_provenance",
+            format!(
+                "origin `{origin_id}` already exists as `{} via {}`; `record --adopt` requires `observed via human_adopted`",
+                existing_orig.origin_mode.as_str(),
+                existing_orig.origin_kind.as_str()
+            ),
+        ));
+    }
+
+    let explicit_anchor = opts
+        .at
+        .as_deref()
+        .map(parse_source_anchor_cli)
+        .transpose()?;
+
+    // ベーススナップショットから各採用スロットのアンカーを引き継ぐ（--at 明示時はそちらを優先）
+    let mut parsed_slots: Vec<(String, String, IrValue, Option<SourceAnchor>)> =
+        Vec::with_capacity(assigns_obj.len());
+    let mut fallback_origin_anchor: Option<SourceAnchor> = explicit_anchor.clone();
+    for (coord, val_json) in assigns_obj {
+        let Some((subj_id, field)) = coord.split_once('.') else {
+            return Err(IrError::invalid(
+                "invalid_handle",
+                format!("malformed assignment key `{coord}` in triage handle"),
+            ));
+        };
+        let ir_val = decode_wire_ir_value(val_json)?;
+        let slot_anchor = explicit_anchor.clone().or_else(|| {
+            ref_snap.and_then(|snap| {
+                let subj = snap.subjects.get(subj_id)?;
+                let prov = match subj.fields.get(field) {
+                    Some(archsig_ir::model::FieldState::Known { provenance, .. }) => provenance,
+                    _ => &subj.provenance,
+                };
+                provenance_to_source_anchor(prov)
+            })
+        });
+        if fallback_origin_anchor.is_none() {
+            fallback_origin_anchor = slot_anchor.clone();
+        }
+        parsed_slots.push((subj_id.to_owned(), field.to_owned(), ir_val, slot_anchor));
+    }
+    if fallback_origin_anchor.is_none()
+        && let Some(snap) = ref_snap
+    {
+        fallback_origin_anchor = provenance_to_source_anchor(&snap.provenance);
+    }
+
+    let origin_already_exists =
+        origin_exists_in_target_map(&ws_dir, &map_rel_path, &origin_id, global.max_file_bytes)?;
+    let sp = Span::new(0, 0, 0);
+    let new_origin = if origin_already_exists {
+        None
+    } else {
+        Some(OriginDecl {
+            doc_comments: Vec::new(),
+            id: origin_id.clone(),
+            mode: OriginMode::Observed,
+            kind: OriginKind::HumanAdopted,
+            anchor: fallback_origin_anchor.clone(),
+            note: Some(opts.note.clone().unwrap_or_else(|| {
+                format!("human-adopted resolution from triage handle {raw_adopt}")
+            })),
+            span: sp,
+        })
+    };
+
+    let mut actions = vec![RecordAction::EnsureSnapshot {
+        snapshot_id: snap_id.clone(),
+        extends: opts.extends.clone(),
+        by_origin: origin_id.clone(),
+    }];
+
+    let mut by_subject: BTreeMap<String, Vec<FieldAssign>> = BTreeMap::new();
+    let mut adopted_pairs: Vec<(String, String)> = Vec::new();
+    for (subj_id, field, ir_val, slot_anchor) in parsed_slots {
+        let value = ir_value_to_value_expr(&ir_val, sp)?;
+        by_subject
+            .entry(subj_id.clone())
+            .or_default()
+            .push(FieldAssign {
+                field: field.clone(),
+                value,
+                by_origin: Some(origin_id.clone()),
+                anchor: slot_anchor.or_else(|| fallback_origin_anchor.clone()),
+                span: sp,
+            });
+        adopted_pairs.push((subj_id, field));
+    }
+
+    let target_snap_cands = ir
+        .candidate_family
+        .candidates_by_snapshot
+        .get(&snap_id)
+        .or_else(|| {
+            opts.extends
+                .as_deref()
+                .and_then(|ext| ir.candidate_family.candidates_by_snapshot.get(ext))
+        });
+
+    for (subj_id, assigns) in by_subject {
+        actions.push(RecordAction::UpdateSubject {
+            snapshot_id: snap_id.clone(),
+            update: UpdateDecl {
+                subject: subj_id,
+                by_origin: Some(origin_id.clone()),
+                anchor: fallback_origin_anchor.clone(),
+                assigns,
+                span: sp,
+            },
+        });
+    }
+
+    if let Some(existing_cands) = target_snap_cands {
+        for (subj_id, field) in adopted_pairs {
+            let has_cand = existing_cands
+                .iter()
+                .any(|c| c.subject == subj_id && c.field == field);
+            if has_cand {
+                actions.push(RecordAction::RemoveItem {
+                    snapshot_id: snap_id.clone(),
+                    remove: RemoveDecl::CandidateField {
+                        subject: subj_id,
+                        field,
+                        by_origin: None,
+                        span: sp,
+                    },
+                });
+            }
+        }
+    }
+
+    let outcome = commit_record_batch(
+        &ws_path,
+        &map_rel_path,
+        new_origin,
+        actions,
+        global,
+        root_ov.as_deref(),
+    )?;
+    finish_record_outcome(outcome, None, global, stderr)
+}
+
+fn provenance_to_source_anchor(prov: &archsig_ir::ProvenanceRef) -> Option<SourceAnchor> {
+    let path = prov.anchor_path.clone()?;
+    let raw = match (prov.line_start, prov.line_end) {
+        (Some(s), Some(e)) => format!("{path}:{s}-{e}"),
+        (Some(s), None) => format!("{path}:{s}"),
+        (None, _) => path.clone(),
+    };
+    Some(SourceAnchor {
+        raw,
+        path,
+        line_start: prov.line_start,
+        line_end: prov.line_end,
+        span: Span::new(0, 0, 0),
+    })
 }
 
 fn build_actions_from_minimal_realization(

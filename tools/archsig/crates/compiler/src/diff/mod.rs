@@ -313,11 +313,34 @@ fn run_diff_impact(
     let mut impacted_derived = BTreeSet::new();
     let mut impact_locs: Vec<SourceLocation> = Vec::new();
     for prov in ctx.ir.object_model.origins.values() {
-        if prov
-            .anchor_path
-            .as_ref()
-            .is_some_and(|p| normalized_changed.contains(p))
-            && let Some(loc) = provenance_to_location(prov)
+        if prov.anchor_path.as_ref().is_some_and(|p| {
+            normalized_changed.iter().any(|ch| {
+                if ch == p {
+                    return true;
+                }
+                let (cp, cr) = split_anchor_range(ch);
+                if cp != p {
+                    return false;
+                }
+                match (cr, prov.line_start, prov.line_end) {
+                    (Some("file"), _, _) | (_, None, _) => true,
+                    (Some(r), Some(ps), pe_opt) => {
+                        let pe = pe_opt.unwrap_or(ps);
+                        if let Some((a, b)) = r.split_once('-') {
+                            a.parse::<usize>()
+                                .ok()
+                                .zip(b.parse::<usize>().ok())
+                                .is_some_and(|(cs, ce)| cs <= pe && ps <= ce)
+                        } else {
+                            r.parse::<usize>()
+                                .ok()
+                                .is_some_and(|cl| cl <= pe && ps <= cl)
+                        }
+                    }
+                    _ => false,
+                }
+            })
+        }) && let Some(loc) = provenance_to_location(prov)
             && !impact_locs.contains(&loc)
         {
             impact_locs.push(loc);

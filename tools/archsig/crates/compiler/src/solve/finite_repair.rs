@@ -431,6 +431,7 @@ pub fn solve_finite_repair_with_options(
     all_solutions.sort_by(|a, b| {
         a.total_cost
             .cmp_math(&b.total_cost)
+            .then_with(|| a.changed_scope.len().cmp(&b.changed_scope.len()))
             .then_with(|| a.assignments.cmp(&b.assignments))
     });
     let mut valid_solutions: Vec<FiniteRepairSolution> = Vec::with_capacity(all_solutions.len());

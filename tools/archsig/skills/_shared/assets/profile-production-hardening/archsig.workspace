@@ -1,0 +1,6 @@
+workspace ProductionHardeningProfile {
+  root ".";
+  schemas ["schemas/production_hardening.atoms"];
+  laws ["laws/production_hardening.law"];
+  maps ["maps/production_hardening.archmap"];
+}

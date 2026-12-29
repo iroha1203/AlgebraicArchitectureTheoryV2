@@ -30,6 +30,7 @@ use std::collections::{BTreeMap, BTreeSet};
 pub(crate) struct RestoredCandidate {
     pub(crate) entry: CandidateEntry,
     pub(crate) cost: IrRat,
+    pub(crate) changed_count: usize,
     pub(crate) reeval_ok: bool,
     pub(crate) detail_msg: String,
 }
@@ -187,6 +188,7 @@ pub(crate) fn restore_and_reeval_candidate(
     Ok(RestoredCandidate {
         entry,
         cost: total_cost,
+        changed_count: changed_scope.len(),
         reeval_ok,
         detail_msg,
     })
@@ -425,6 +427,7 @@ pub(crate) fn sort_and_reindex_candidates(items: &mut [RestoredCandidate]) {
     items.sort_by(|a, b| {
         a.cost
             .cmp_math(&b.cost)
+            .then_with(|| a.changed_count.cmp(&b.changed_count))
             .then_with(|| a.entry.label.cmp(&b.entry.label))
     });
     for (idx, item) in items.iter_mut().enumerate() {
@@ -511,6 +514,7 @@ mod tests {
                 payload: WireJson::Null,
             },
             cost,
+            changed_count: 0,
             reeval_ok: true,
             detail_msg: String::new(),
         }
