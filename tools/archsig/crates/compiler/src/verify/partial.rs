@@ -421,10 +421,17 @@ pub fn run_verify_partial_with_jobs(
                                         cache_key,
                                         snap_id: Some(snap_id),
                                         backends_used: vec![BackendKind::Partial],
-                                        inputs_doc: WireJson::obj([(
-                                            "snapshot",
-                                            WireJson::Str(snap_id.to_owned()),
-                                        )]),
+                                        inputs_doc: if include_optional {
+                                            WireJson::obj([
+                                                ("snapshot", WireJson::Str(snap_id.to_owned())),
+                                                ("include_optional", WireJson::Bool(true)),
+                                            ])
+                                        } else {
+                                            WireJson::obj([(
+                                                "snapshot",
+                                                WireJson::Str(snap_id.to_owned()),
+                                            )])
+                                        },
                                     },
                                     e,
                                 );

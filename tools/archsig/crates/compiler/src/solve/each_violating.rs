@@ -13,12 +13,53 @@ use archsig_eval::{
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
     BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingCode, FindingKind, InvariantRole,
-    IrChange, IrError, IrRat, IrResult, IrValue, NextAction, ProofScopeKind, ResponseEnvelope,
-    Severity, SnapshotOverlay, UndeterminedCode, Verdict, WireJson, WireJsonExt,
+    IrChange, IrError, IrRat, IrResult, IrSnapshot, IrValue, NextAction, ProofScopeKind,
+    ResponseEnvelope, Severity, SnapshotOverlay, UndeterminedCode, Verdict, WireJson, WireJsonExt,
     decode_wire_ir_value, encode_ir_value,
 };
 use num_bigint::BigInt;
 use std::collections::{BTreeMap, BTreeSet};
+
+struct EachViolatingEnv<'a> {
+    ctx: &'a CompileCtx<'a>,
+    snap_id: &'a str,
+    snap: &'a IrSnapshot,
+    ch: &'a IrChange,
+    param_name: &'a str,
+    target_entity_qname: &'a str,
+    canon: &'a str,
+    cache_key: Option<&'a CommandCacheKey>,
+    req: &'a SolveRequest,
+    jobs: usize,
+    inputs_doc: WireJson,
+}
+
+struct InitialViolationScan {
+    violating_ids: BTreeSet<String>,
+    violated_inv_names: Vec<String>,
+    init_undet: Option<(UndeterminedCode, String, BTreeSet<archsig_eval::SlotKey>)>,
+}
+
+struct ComposedPatches {
+    overlay: SnapshotOverlay,
+    merged_assignments: BTreeMap<(String, String), IrValue>,
+    merged_changed_scope: BTreeSet<(String, String)>,
+    total_cost: IrRat,
+    per_subject_costs: BTreeMap<String, WireJson>,
+    backends_used: Vec<BackendKind>,
+    failed_subjects: Vec<(String, String)>,
+    undet_stop: Option<(String, ResponseEnvelope)>,
+}
+
+enum ComposeStep {
+    Interrupted(archsig_common::control::Signal, String),
+    Done(Box<ComposedPatches>),
+}
+
+enum EvalStageOutcome<T> {
+    EarlyReturn(Box<(ResponseEnvelope, EvidenceDoc)>),
+    Ok(T),
+}
 
 fn parse_ir_rat_str(raw: &str) -> Option<IrRat> {
     let trimmed = raw.trim();
@@ -80,100 +121,209 @@ pub(crate) fn run_solve_each_violating(
             ),
         ));
     }
-    let (param_name, target_entity_qname) = (&entity_params[0].0, &entity_params[0].1);
-
-    let inputs_doc = WireJson::obj([
-        ("change", WireJson::Str(ch.qname.clone())),
-        ("snapshot", WireJson::Str(snap_id.to_owned())),
-        ("each_violating", WireJson::Bool(true)),
-    ]);
-
     let snap = ctx.ir.object_model.snapshots.get(snap_id).ok_or_else(|| {
         IrError::usage("unknown_snapshot", format!("snapshot `{snap_id}` missing"))
     })?;
 
-    // `goal` / `invertible` / `when` / `fix <view>` を含む `change` は複数個体独立分解の前提外のため、
-    // 0 違反 noop や全体再評価での偽 `Established` を防ぐよう入口で fail-closed 拒否する（R6 Major-1）。
-    let fixed_views: Vec<&String> = ch
-        .fixed_decls
-        .iter()
-        .filter(|d| !ctx.ir.constraint_system.invariants.contains_key(*d))
-        .collect();
-    if ch.has_goal
-        || !ch.goal_exprs.is_empty()
-        || ch.has_invertible
-        || !ch.invertible_exprs.is_empty()
-        || ch.when_expr.is_some()
-        || !fixed_views.is_empty()
-    {
-        let mut unsupported_clauses = Vec::new();
-        if ch.has_goal || !ch.goal_exprs.is_empty() {
-            unsupported_clauses.push("goal");
-        }
-        if ch.has_invertible || !ch.invertible_exprs.is_empty() {
-            unsupported_clauses.push("invertible");
-        }
-        if ch.when_expr.is_some() {
-            unsupported_clauses.push("when");
-        }
-        if !fixed_views.is_empty() {
-            unsupported_clauses.push("fix <view>");
-        }
-        return crate::shigure_bridge::finalize_undetermined_outcome(
-            ctx,
-            cache_key,
-            crate::shigure_bridge::UndeterminedOutcomeArgs {
-                command: "solve",
-                canonical_args: canon,
-                code: UndeterminedCode::ApplicabilityConditionNotMet,
-                limit_info: None,
-                detail: format!(
-                    "`--each-violating` requires an invariant-restoration `change` without {} clause(s); use explicit `--bind` per subject for `{}`",
-                    unsupported_clauses.join("/"),
-                    ch.qname
-                ),
-                backends_used: vec![BackendKind::BasicEval],
-                scope_kind: ProofScopeKind::ExactAlgebraicModel,
-                vacuously_true_empty_fiber: false,
-                missing_slots: Vec::new(),
-                next_actions: Vec::new(),
-                inputs_doc,
-            },
-        );
+    let env = EachViolatingEnv {
+        ctx,
+        snap_id,
+        snap,
+        ch,
+        param_name: entity_params[0].0.as_str(),
+        target_entity_qname: entity_params[0].1.as_str(),
+        canon,
+        cache_key,
+        req,
+        jobs,
+        inputs_doc: WireJson::obj([
+            ("change", WireJson::Str(ch.qname.clone())),
+            ("snapshot", WireJson::Str(snap_id.to_owned())),
+            ("each_violating", WireJson::Bool(true)),
+        ]),
+    };
+
+    // 0. `goal` / `invertible` / `when` / `fix <view>` を含む `change` は入口で fail-closed 拒否する。
+    if let Some(early) = reject_unsupported_clauses(&env)? {
+        return Ok(early);
     }
 
     let active_targets = active_required_targets(ctx, req, ch);
 
-    // 1. フルスナップショット上で全違反個体を特定する
-    let init_eval = match evaluate_invariants_with_limit(
-        ctx.ir,
-        &VerifyEvalOptions {
-            snapshot: Some(snap_id.to_owned()),
-            targets: active_targets.clone(),
-            bindings: BTreeMap::new(),
-            overlay: None,
-            excluded_subjects: None,
-        },
-        Some(ctx.control),
-        jobs.max(1),
-        ViolationLimit::All,
-    ) {
-        Ok(o) => o,
-        Err(e @ (EvalError::Interrupted { .. } | EvalError::Undetermined { .. })) => {
-            return handle_eval_error(
+    // 1. フルスナップショット上で全違反個体を特定する（`active_targets` 空時は他モジュール漏洩防止のため評価しない）。
+    let scan = match scan_initial_violations(&env, &active_targets)? {
+        EvalStageOutcome::EarlyReturn(r) => return Ok(*r),
+        EvalStageOutcome::Ok(s) => s,
+    };
+
+    if scan.violated_inv_names.is_empty() {
+        return finalize_zero_violation_outcome(&env, scan.init_undet);
+    }
+    if scan.violating_ids.is_empty() {
+        return finalize_no_matching_subjects_outcome(&env, &scan.violated_inv_names);
+    }
+
+    // 2. 複数違反個体の参照結合検査後、各違反個体を独立部分スナップショット上で並列修復する。
+    let violating_vec: Vec<String> = scan.violating_ids.iter().cloned().collect();
+    if violating_vec.len() > 1 {
+        let coupled_refs = find_coupled_subject_refs(snap, snap_id, &scan.violating_ids);
+        if !coupled_refs.is_empty() {
+            return finalize_coupled_refs_outcome(&env, &violating_vec, &coupled_refs);
+        }
+    }
+
+    let per_subject_results = match solve_violating_subjects(&env, &violating_vec)? {
+        EvalStageOutcome::EarlyReturn(r) => return Ok(*r),
+        EvalStageOutcome::Ok(r) => r,
+    };
+
+    // 3. 各個体の結果を検査し、互いに素なパッチを合成する。
+    let composed = match compose_subject_patches(snap_id, &per_subject_results)? {
+        ComposeStep::Interrupted(sig, msg) => {
+            return finalize_interrupted(
                 ctx,
-                crate::shigure_bridge::EvalErrorHandleArgs {
-                    command: "solve",
-                    canonical_args: canon,
-                    cache_key,
-                    snap_id: Some(snap_id),
-                    backends_used: vec![BackendKind::BasicEval, BackendKind::ShigureSolve],
-                    inputs_doc,
-                },
-                e,
+                "solve",
+                canon,
+                sig,
+                msg,
+                vec![BackendKind::ShigureSolve],
+                env.inputs_doc,
             );
         }
-        Err(e) => return Err(eval_err_to_ir(e)),
+        ComposeStep::Done(c) => *c,
+    };
+
+    if !composed.failed_subjects.is_empty() {
+        return finalize_failed_subjects_outcome(
+            &env,
+            violating_vec.len(),
+            &composed.failed_subjects,
+            composed.backends_used,
+        );
+    }
+    if let Some((sid, sub_env)) = composed.undet_stop {
+        return finalize_sub_undetermined_outcome(&env, &sid, sub_env, composed.backends_used);
+    }
+
+    // 4. フルスナップショット独立再評価（複数個体間の結合不変条件および `fix <field>` を厳密検算）。
+    if let Some(early) = reevaluate_composed_overlay(
+        &env,
+        &active_targets,
+        &violating_vec,
+        composed.overlay,
+        &composed.merged_changed_scope,
+        &composed.backends_used,
+    )? {
+        return Ok(early);
+    }
+
+    // 5. 全必須不変条件の独立再評価に完全通過した単一合成ハンドルを発行する。
+    finalize_established_each_violating(
+        &env,
+        &violating_vec,
+        &composed.merged_assignments,
+        &composed.merged_changed_scope,
+        &composed.total_cost,
+        composed.per_subject_costs,
+        composed.backends_used,
+    )
+}
+
+fn reject_unsupported_clauses(
+    env: &EachViolatingEnv<'_>,
+) -> IrResult<Option<(ResponseEnvelope, EvidenceDoc)>> {
+    let ch = env.ch;
+    let fixed_views: Vec<&String> = ch
+        .fixed_decls
+        .iter()
+        .filter(|d| !env.ctx.ir.constraint_system.invariants.contains_key(*d))
+        .collect();
+    if !ch.has_goal
+        && ch.goal_exprs.is_empty()
+        && !ch.has_invertible
+        && ch.invertible_exprs.is_empty()
+        && ch.when_expr.is_none()
+        && fixed_views.is_empty()
+    {
+        return Ok(None);
+    }
+    let mut unsupported_clauses = Vec::new();
+    if ch.has_goal || !ch.goal_exprs.is_empty() {
+        unsupported_clauses.push("goal");
+    }
+    if ch.has_invertible || !ch.invertible_exprs.is_empty() {
+        unsupported_clauses.push("invertible");
+    }
+    if ch.when_expr.is_some() {
+        unsupported_clauses.push("when");
+    }
+    if !fixed_views.is_empty() {
+        unsupported_clauses.push("fix <view>");
+    }
+    let out = crate::shigure_bridge::finalize_undetermined_outcome(
+        env.ctx,
+        env.cache_key,
+        crate::shigure_bridge::UndeterminedOutcomeArgs {
+            command: "solve",
+            canonical_args: env.canon,
+            code: UndeterminedCode::ApplicabilityConditionNotMet,
+            limit_info: None,
+            detail: format!(
+                "`--each-violating` requires an invariant-restoration `change` without {} clause(s); use explicit `--bind` per subject for `{}`",
+                unsupported_clauses.join("/"),
+                ch.qname
+            ),
+            backends_used: vec![BackendKind::BasicEval],
+            scope_kind: ProofScopeKind::ExactAlgebraicModel,
+            vacuously_true_empty_fiber: false,
+            missing_slots: Vec::new(),
+            next_actions: Vec::new(),
+            inputs_doc: env.inputs_doc.clone(),
+        },
+    )?;
+    Ok(Some(out))
+}
+
+fn scan_initial_violations(
+    env: &EachViolatingEnv<'_>,
+    active_targets: &[String],
+) -> IrResult<EvalStageOutcome<InitialViolationScan>> {
+    // `--law-module` に対象 required 不変条件が 0 件のとき、`targets: []` を渡すと
+    // `evaluate_invariants_with_limit` が全モジュールへ展開してしまうため空のまま返す（R7 Major-1）。
+    let init_eval = if active_targets.is_empty() {
+        Vec::new()
+    } else {
+        match evaluate_invariants_with_limit(
+            env.ctx.ir,
+            &VerifyEvalOptions {
+                snapshot: Some(env.snap_id.to_owned()),
+                targets: active_targets.to_vec(),
+                bindings: BTreeMap::new(),
+                overlay: None,
+                excluded_subjects: None,
+            },
+            Some(env.ctx.control),
+            env.jobs.max(1),
+            ViolationLimit::All,
+        ) {
+            Ok(o) => o,
+            Err(e @ (EvalError::Interrupted { .. } | EvalError::Undetermined { .. })) => {
+                let early = handle_eval_error(
+                    env.ctx,
+                    crate::shigure_bridge::EvalErrorHandleArgs {
+                        command: "solve",
+                        canonical_args: env.canon,
+                        cache_key: env.cache_key,
+                        snap_id: Some(env.snap_id),
+                        backends_used: vec![BackendKind::BasicEval, BackendKind::ShigureSolve],
+                        inputs_doc: env.inputs_doc.clone(),
+                    },
+                    e,
+                )?;
+                return Ok(EvalStageOutcome::EarlyReturn(Box::new(early)));
+            }
+            Err(e) => return Err(eval_err_to_ir(e)),
+        }
     };
 
     let mut violating_ids: BTreeSet<String> = BTreeSet::new();
@@ -190,10 +340,10 @@ pub(crate) fn run_solve_each_violating(
                         if let IrValue::SubjectRef { subject, .. }
                         | IrValue::SelfSubjectRef(subject)
                         | IrValue::Ident(subject) = val
-                            && let Some(subj) = snap.subjects.get(subject)
+                            && let Some(subj) = env.snap.subjects.get(subject)
                             && crate::inv_support::entity_matches_qname(
                                 &subj.type_qname,
-                                target_entity_qname,
+                                env.target_entity_qname,
                             )
                         {
                             violating_ids.insert(subject.clone());
@@ -216,250 +366,276 @@ pub(crate) fn run_solve_each_violating(
         }
     }
 
-    if violated_inv_names.is_empty() {
-        if let Some((code, detail, ms_keys)) = init_undet {
-            let mslots =
-                crate::shigure_bridge::slot_keys_to_missing_slots(ctx.ir, snap_id, &ms_keys);
-            return crate::shigure_bridge::finalize_undetermined_outcome(
-                ctx,
-                cache_key,
-                crate::shigure_bridge::UndeterminedOutcomeArgs {
-                    command: "solve",
-                    canonical_args: canon,
-                    code,
-                    limit_info: None,
-                    detail,
-                    backends_used: vec![BackendKind::BasicEval],
-                    scope_kind: ProofScopeKind::ExactAlgebraicModel,
-                    vacuously_true_empty_fiber: false,
-                    missing_slots: mslots,
-                    next_actions: Vec::new(),
-                    inputs_doc,
-                },
-            );
-        }
-        // すでに全不変条件が成立している場合は 0 件変更の noop 候補を返す
-        let cand = CandidateEntry {
-            index: 0,
-            kind: "repair".to_owned(),
-            label: "noop (0 violating subjects)".to_owned(),
-            cost: Some("0".to_owned()),
-            payload: WireJson::obj([
-                ("snapshot", WireJson::Str(snap_id.to_owned())),
-                ("assignments", WireJson::Arr(Vec::new())),
-                ("changed_scope", WireJson::Arr(Vec::new())),
-                ("repaired_subjects", WireJson::Arr(Vec::new())),
-                ("total_cost", WireJson::Str("0".to_owned())),
-                ("reevaluation_verified", WireJson::Bool(true)),
-            ]),
-        };
-        let mut certs = BTreeMap::new();
-        certs.insert(
-            "each_violating".to_owned(),
-            WireJson::obj([
-                ("repaired_subjects", WireJson::Arr(Vec::new())),
-                ("global_reevaluation_verified", WireJson::Bool(true)),
-            ]),
-        );
-        return finalize_compute_outcome(
-            ctx,
-            cache_key,
-            ComputeOutcomeArgs {
+    Ok(EvalStageOutcome::Ok(InitialViolationScan {
+        violating_ids,
+        violated_inv_names,
+        init_undet,
+    }))
+}
+
+fn finalize_zero_violation_outcome(
+    env: &EachViolatingEnv<'_>,
+    init_undet: Option<(UndeterminedCode, String, BTreeSet<archsig_eval::SlotKey>)>,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    if let Some((code, detail, ms_keys)) = init_undet {
+        let mslots =
+            crate::shigure_bridge::slot_keys_to_missing_slots(env.ctx.ir, env.snap_id, &ms_keys);
+        return crate::shigure_bridge::finalize_undetermined_outcome(
+            env.ctx,
+            env.cache_key,
+            crate::shigure_bridge::UndeterminedOutcomeArgs {
                 command: "solve",
-                canonical_args: canon,
-                verdict: Verdict::Established,
-                interrupt_kind: None,
-                summary: format!(
-                    "{}: snapshot `{snap_id}` already satisfies all active invariants (0 violating subjects)",
-                    ch.qname
-                ),
-                findings: Vec::new(),
-                candidates: vec![cand],
-                missing_slots: Vec::new(),
-                next_actions: Vec::new(),
-                scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                canonical_args: env.canon,
+                code,
+                limit_info: None,
+                detail,
                 backends_used: vec![BackendKind::BasicEval],
-                applicability_satisfied: true,
-                bounded: false,
-                vacuously_true_empty_fiber: false,
-                reevaluation_verified: true,
-                caveat: "snapshot already satisfies all active required invariants".to_owned(),
-                applicability_checks: Vec::new(),
-                certificates: certs,
-                reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(true))]),
-                inputs_doc,
-            },
-        );
-    }
-
-    if violating_ids.is_empty() {
-        let f = Finding {
-            id: "solve.each_violating.no_matching_subjects".to_owned(),
-            kind: FindingKind::Conflict,
-            severity: Severity::Blocking,
-            code: FindingCode::Domain(archsig_ir::DomainFindingCode::FiniteRepairUnsatisfiable),
-            title: format!(
-                "no violating subjects of type `{target_entity_qname}` matched active violations: {}",
-                violated_inv_names.join(", ")
-            ),
-            detail: WireJson::obj([
-                ("change", WireJson::Str(ch.qname.clone())),
-                ("entity_type", WireJson::Str(target_entity_qname.clone())),
-                (
-                    "detail",
-                    WireJson::Str(format!(
-                        "violated invariants ({}) do not bind any violating subject of `{target_entity_qname}`",
-                        violated_inv_names.join(", ")
-                    )),
-                ),
-            ]),
-            locations: Vec::new(),
-        };
-        return finalize_compute_outcome(
-            ctx,
-            cache_key,
-            ComputeOutcomeArgs {
-                command: "solve",
-                canonical_args: canon,
-                verdict: Verdict::Refuted,
-                interrupt_kind: None,
-                summary: format!(
-                    "{} (--each-violating): no violating `{target_entity_qname}` subjects found to repair active violations",
-                    ch.qname
-                ),
-                findings: vec![f],
-                candidates: Vec::new(),
-                missing_slots: Vec::new(),
-                next_actions: Vec::new(),
                 scope_kind: ProofScopeKind::ExactAlgebraicModel,
-                backends_used: vec![BackendKind::BasicEval, BackendKind::ShigureSolve],
-                applicability_satisfied: true,
-                bounded: false,
                 vacuously_true_empty_fiber: false,
-                reevaluation_verified: false,
-                caveat: "active violations are not attributable to single-entity subjects of the change parameter type".to_owned(),
-                applicability_checks: Vec::new(),
-                certificates: BTreeMap::new(),
-                reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(false))]),
-                inputs_doc,
+                missing_slots: mslots,
+                next_actions: Vec::new(),
+                inputs_doc: env.inputs_doc.clone(),
             },
         );
     }
+    let cand = CandidateEntry {
+        index: 0,
+        kind: "repair".to_owned(),
+        label: "noop (0 violating subjects)".to_owned(),
+        cost: Some("0".to_owned()),
+        payload: WireJson::obj([
+            ("snapshot", WireJson::Str(env.snap_id.to_owned())),
+            ("assignments", WireJson::Arr(Vec::new())),
+            ("changed_scope", WireJson::Arr(Vec::new())),
+            ("repaired_subjects", WireJson::Arr(Vec::new())),
+            ("total_cost", WireJson::Str("0".to_owned())),
+            ("reevaluation_verified", WireJson::Bool(true)),
+        ]),
+    };
+    let mut certs = BTreeMap::new();
+    certs.insert(
+        "each_violating".to_owned(),
+        WireJson::obj([
+            ("repaired_subjects", WireJson::Arr(Vec::new())),
+            ("global_reevaluation_verified", WireJson::Bool(true)),
+        ]),
+    );
+    finalize_compute_outcome(
+        env.ctx,
+        env.cache_key,
+        ComputeOutcomeArgs {
+            command: "solve",
+            canonical_args: env.canon,
+            verdict: Verdict::Established,
+            interrupt_kind: None,
+            summary: format!(
+                "{}: snapshot `{}` already satisfies all active invariants (0 violating subjects)",
+                env.ch.qname, env.snap_id
+            ),
+            findings: Vec::new(),
+            candidates: vec![cand],
+            missing_slots: Vec::new(),
+            next_actions: Vec::new(),
+            scope_kind: ProofScopeKind::ExactAlgebraicModel,
+            backends_used: vec![BackendKind::BasicEval],
+            applicability_satisfied: true,
+            bounded: false,
+            vacuously_true_empty_fiber: false,
+            reevaluation_verified: true,
+            caveat: "snapshot already satisfies all active required invariants".to_owned(),
+            applicability_checks: Vec::new(),
+            certificates: certs,
+            reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(true))]),
+            inputs_doc: env.inputs_doc.clone(),
+        },
+    )
+}
 
-    // 2. 各違反個体 `sid` を独立部分スナップショット（他の違反同型個体を一時除外）上で並列修復する
-    let violating_vec: Vec<String> = violating_ids.iter().cloned().collect();
+fn finalize_no_matching_subjects_outcome(
+    env: &EachViolatingEnv<'_>,
+    violated_inv_names: &[String],
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let f = Finding {
+        id: "solve.each_violating.no_matching_subjects".to_owned(),
+        kind: FindingKind::Conflict,
+        severity: Severity::Blocking,
+        code: FindingCode::Domain(archsig_ir::DomainFindingCode::FiniteRepairUnsatisfiable),
+        title: format!(
+            "no violating subjects of type `{}` matched active violations: {}",
+            env.target_entity_qname,
+            violated_inv_names.join(", ")
+        ),
+        detail: WireJson::obj([
+            ("change", WireJson::Str(env.ch.qname.clone())),
+            (
+                "entity_type",
+                WireJson::Str(env.target_entity_qname.to_owned()),
+            ),
+            (
+                "detail",
+                WireJson::Str(format!(
+                    "violated invariants ({}) do not bind any violating subject of `{}`",
+                    violated_inv_names.join(", "),
+                    env.target_entity_qname
+                )),
+            ),
+        ]),
+        locations: Vec::new(),
+    };
+    finalize_compute_outcome(
+        env.ctx,
+        env.cache_key,
+        ComputeOutcomeArgs {
+            command: "solve",
+            canonical_args: env.canon,
+            verdict: Verdict::Refuted,
+            interrupt_kind: None,
+            summary: format!(
+                "{} (--each-violating): no violating `{}` subjects found to repair active violations",
+                env.ch.qname, env.target_entity_qname
+            ),
+            findings: vec![f],
+            candidates: Vec::new(),
+            missing_slots: Vec::new(),
+            next_actions: Vec::new(),
+            scope_kind: ProofScopeKind::ExactAlgebraicModel,
+            backends_used: vec![BackendKind::BasicEval, BackendKind::ShigureSolve],
+            applicability_satisfied: true,
+            bounded: false,
+            vacuously_true_empty_fiber: false,
+            reevaluation_verified: false,
+            caveat: "active violations are not attributable to single-entity subjects of the change parameter type".to_owned(),
+            applicability_checks: Vec::new(),
+            certificates: BTreeMap::new(),
+            reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(false))]),
+            inputs_doc: env.inputs_doc.clone(),
+        },
+    )
+}
 
-    // 複数違反個体の独立分離前に、他個体からの Ref / owned_by / arrow 参照先になっている違反個体を検出する。
-    // 参照先個体を部分 IR から削除するとダングリング参照で usage (exit 64) になるため、
-    // 参照結合がある場合は独立分解不可として fail-closed (Refuted) で停止する（R2 Major-3）。
-    if violating_vec.len() > 1 {
-        let mut coupled_refs: Vec<(String, String)> = Vec::new();
-        for (owner_id, subj) in &snap.subjects {
-            if let Some(parent_id) = &subj.owned_by
-                && parent_id != owner_id
-                && violating_ids.contains(parent_id)
-            {
-                coupled_refs.push((owner_id.clone(), parent_id.clone()));
-            }
-            let mut refs = BTreeSet::new();
-            for fstate in subj.fields.values() {
-                if let archsig_ir::model::FieldState::Known { value, .. } = fstate {
-                    collect_value_subject_refs(value, snap_id, &mut refs);
-                }
-            }
-            for target_id in refs {
-                if &target_id != owner_id && violating_ids.contains(&target_id) {
-                    coupled_refs.push((owner_id.clone(), target_id));
-                }
+fn find_coupled_subject_refs(
+    snap: &IrSnapshot,
+    snap_id: &str,
+    violating_ids: &BTreeSet<String>,
+) -> Vec<(String, String)> {
+    let mut coupled_refs: Vec<(String, String)> = Vec::new();
+    for (owner_id, subj) in &snap.subjects {
+        if let Some(parent_id) = &subj.owned_by
+            && parent_id != owner_id
+            && violating_ids.contains(parent_id)
+        {
+            coupled_refs.push((owner_id.clone(), parent_id.clone()));
+        }
+        let mut refs = BTreeSet::new();
+        for fstate in subj.fields.values() {
+            if let archsig_ir::model::FieldState::Known { value, .. } = fstate {
+                collect_value_subject_refs(value, snap_id, &mut refs);
             }
         }
-        if !coupled_refs.is_empty() {
-            coupled_refs.sort();
-            coupled_refs.dedup();
-            let pairs_str: Vec<String> = coupled_refs
-                .iter()
-                .map(|(from, to)| format!("{from} -> {to}"))
-                .collect();
-            let detail_msg = format!(
-                "violating subject(s) are referenced by other subjects via Ref/ownership/arrow ({}); cannot isolate per-subject without breaking reference integrity",
-                pairs_str.join(", ")
-            );
-            let finding = Finding {
-                id: "solve.each_violating.coupled_ref_dependency".to_owned(),
-                kind: FindingKind::Conflict,
-                severity: Severity::Blocking,
-                code: FindingCode::Domain(archsig_ir::DomainFindingCode::FiniteRepairUnsatisfiable),
-                title: format!(
-                    "{} (--each-violating): violating subjects have cross-subject references ({})",
-                    ch.qname,
-                    pairs_str.join(", ")
-                ),
-                detail: WireJson::obj([
-                    ("change", WireJson::Str(ch.qname.clone())),
-                    ("detail", WireJson::Str(detail_msg)),
-                ]),
-                locations: Vec::new(),
-            };
-            let next_actions: Vec<NextAction> = violating_vec
-                .iter()
-                .map(|sid| NextAction::RunCommand {
-                    command: format!(
-                        "archsig solve --change {} --snapshot {snap_id} --bind {param_name}=@{snap_id}/{sid}",
-                        ch.qname
-                    ),
-                    reason: format!("inspect subject `{sid}` explicitly with full reference graph"),
-                })
-                .collect();
-            return finalize_compute_outcome(
-                ctx,
-                cache_key,
-                ComputeOutcomeArgs {
-                    command: "solve",
-                    canonical_args: canon,
-                    verdict: Verdict::Refuted,
-                    interrupt_kind: None,
-                    summary: format!(
-                        "{} (--each-violating): cannot independently isolate {} violating subject(s) due to cross-subject references",
-                        ch.qname,
-                        violating_vec.len()
-                    ),
-                    findings: vec![finding],
-                    candidates: Vec::new(),
-                    missing_slots: Vec::new(),
-                    next_actions,
-                    scope_kind: ProofScopeKind::ExactAlgebraicModel,
-                    backends_used: vec![BackendKind::BasicEval],
-                    applicability_satisfied: true,
-                    bounded: false,
-                    vacuously_true_empty_fiber: false,
-                    reevaluation_verified: false,
-                    caveat:
-                        "cross-subject references prevent independent per-subject decomposition"
-                            .to_owned(),
-                    applicability_checks: Vec::new(),
-                    certificates: BTreeMap::new(),
-                    reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(false))]),
-                    inputs_doc,
-                },
-            );
+        for target_id in refs {
+            if &target_id != owner_id && violating_ids.contains(&target_id) {
+                coupled_refs.push((owner_id.clone(), target_id));
+            }
         }
     }
+    coupled_refs.sort();
+    coupled_refs.dedup();
+    coupled_refs
+}
 
-    let max_cands_sub = match &req.mode {
+fn finalize_coupled_refs_outcome(
+    env: &EachViolatingEnv<'_>,
+    violating_vec: &[String],
+    coupled_refs: &[(String, String)],
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let pairs_str: Vec<String> = coupled_refs
+        .iter()
+        .map(|(from, to)| format!("{from} -> {to}"))
+        .collect();
+    let detail_msg = format!(
+        "violating subject(s) are referenced by other subjects via Ref/ownership/arrow ({}); cannot isolate per-subject without breaking reference integrity",
+        pairs_str.join(", ")
+    );
+    let finding = Finding {
+        id: "solve.each_violating.coupled_ref_dependency".to_owned(),
+        kind: FindingKind::Conflict,
+        severity: Severity::Blocking,
+        code: FindingCode::Domain(archsig_ir::DomainFindingCode::FiniteRepairUnsatisfiable),
+        title: format!(
+            "{} (--each-violating): violating subjects have cross-subject references ({})",
+            env.ch.qname,
+            pairs_str.join(", ")
+        ),
+        detail: WireJson::obj([
+            ("change", WireJson::Str(env.ch.qname.clone())),
+            ("detail", WireJson::Str(detail_msg)),
+        ]),
+        locations: Vec::new(),
+    };
+    let next_actions: Vec<NextAction> = violating_vec
+        .iter()
+        .map(|sid| NextAction::RunCommand {
+            command: format!(
+                "archsig solve --change {} --snapshot {} --bind {}=@{}/{sid}",
+                env.ch.qname, env.snap_id, env.param_name, env.snap_id
+            ),
+            reason: format!("inspect subject `{sid}` explicitly with full reference graph"),
+        })
+        .collect();
+    finalize_compute_outcome(
+        env.ctx,
+        env.cache_key,
+        ComputeOutcomeArgs {
+            command: "solve",
+            canonical_args: env.canon,
+            verdict: Verdict::Refuted,
+            interrupt_kind: None,
+            summary: format!(
+                "{} (--each-violating): cannot independently isolate {} violating subject(s) due to cross-subject references",
+                env.ch.qname,
+                violating_vec.len()
+            ),
+            findings: vec![finding],
+            candidates: Vec::new(),
+            missing_slots: Vec::new(),
+            next_actions,
+            scope_kind: ProofScopeKind::ExactAlgebraicModel,
+            backends_used: vec![BackendKind::BasicEval],
+            applicability_satisfied: true,
+            bounded: false,
+            vacuously_true_empty_fiber: false,
+            reevaluation_verified: false,
+            caveat: "cross-subject references prevent independent per-subject decomposition"
+                .to_owned(),
+            applicability_checks: Vec::new(),
+            certificates: BTreeMap::new(),
+            reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(false))]),
+            inputs_doc: env.inputs_doc.clone(),
+        },
+    )
+}
+
+fn solve_violating_subjects(
+    env: &EachViolatingEnv<'_>,
+    violating_vec: &[String],
+) -> IrResult<EvalStageOutcome<Vec<(String, ResponseEnvelope, EvidenceDoc)>>> {
+    let max_cands_sub = match &env.req.mode {
         SolveMode::Standard { max_candidates, .. } => *max_candidates,
         _ => None,
     };
+    let ir_ref = env.ctx.ir;
+    let source_freshness = env.ctx.source_freshness;
+    let ch_qname = env.ch.qname.as_str();
+    let req_law_module = env.req.law_module.as_deref();
+    let req_targets = env.req.targets.as_slice();
+    let param_name = env.param_name;
+    let snap_id = env.snap_id;
 
-    let ir_ref = ctx.ir;
-    let source_freshness = ctx.source_freshness;
-    let ch_qname = ch.qname.as_str();
-    let req_law_module = req.law_module.as_deref();
-    let req_targets = req.targets.as_slice();
     let solve_one_subject = |sid: &str,
                              ctrl: &archsig_common::control::Control|
      -> IrResult<(String, ResponseEnvelope, EvidenceDoc)> {
         let mut bindings = BTreeMap::new();
-        bindings.insert((*param_name).clone(), (snap_id.to_owned(), sid.to_owned()));
+        bindings.insert(param_name.to_owned(), (snap_id.to_owned(), sid.to_owned()));
         let sub_req = SolveRequest {
             change: ch_qname.to_owned(),
             from_handle: None,
@@ -479,7 +655,7 @@ pub(crate) fn run_solve_each_violating(
         };
         // 1 個体のみ違反時は IR を複製せず直接借用し、複数個体時も `solve` 未使用の `dependency_graph` /
         // `correspondence_model` / `candidate_family` を複製しない軽量部分 IR を構築する（R6 Minor-2）。
-        let (env, ev) = if violating_vec.len() == 1 {
+        let (out_env, out_ev) = if violating_vec.len() == 1 {
             let sub_ctx = CompileCtx {
                 ir: ir_ref,
                 state_dir: None,
@@ -492,7 +668,7 @@ pub(crate) fn run_solve_each_violating(
         } else {
             let mut sub_obj = ir_ref.object_model.clone();
             if let Some(sub_snap) = sub_obj.snapshots.get_mut(snap_id) {
-                for other in &violating_vec {
+                for other in violating_vec {
                     if other != sid {
                         sub_snap.subjects.remove(other);
                     }
@@ -530,69 +706,75 @@ pub(crate) fn run_solve_each_violating(
             };
             compile_and_run_solve(&sub_ctx, &sub_req)?
         };
-        Ok((sid.to_owned(), env, ev))
+        Ok((sid.to_owned(), out_env, out_ev))
     };
 
-    let per_subject_results: Vec<(String, ResponseEnvelope, EvidenceDoc)> =
-        if jobs <= 1 || violating_vec.len() <= 1 {
-            let mut res = Vec::with_capacity(violating_vec.len());
-            for sid in &violating_vec {
-                if let Err(sig) = ctx.control.checkpoint(Checkpoint::Work) {
-                    return finalize_interrupted(
-                        ctx,
-                        "solve",
-                        canon,
-                        sig,
-                        "interrupted during `--each-violating` solve".to_owned(),
-                        vec![BackendKind::ShigureSolve],
-                        inputs_doc,
-                    );
-                }
-                res.push(solve_one_subject(sid, ctx.control)?);
+    if env.jobs <= 1 || violating_vec.len() <= 1 {
+        let mut res = Vec::with_capacity(violating_vec.len());
+        for sid in violating_vec {
+            if let Err(sig) = env.ctx.control.checkpoint(Checkpoint::Work) {
+                let early = finalize_interrupted(
+                    env.ctx,
+                    "solve",
+                    env.canon,
+                    sig,
+                    "interrupted during `--each-violating` solve".to_owned(),
+                    vec![BackendKind::ShigureSolve],
+                    env.inputs_doc.clone(),
+                )?;
+                return Ok(EvalStageOutcome::EarlyReturn(Box::new(early)));
             }
-            res
-        } else {
-            let worker_count = jobs.min(violating_vec.len());
-            let shared_ctrl = ctx.control.shared();
-            let next_idx = std::sync::atomic::AtomicUsize::new(0);
-            type SubjectSolveSlot =
-                std::sync::Mutex<Option<IrResult<(String, ResponseEnvelope, EvidenceDoc)>>>;
-            let slots: Vec<SubjectSolveSlot> = (0..violating_vec.len())
-                .map(|_| std::sync::Mutex::new(None))
-                .collect();
-            std::thread::scope(|scope| {
-                for _ in 0..worker_count {
-                    let w_shared = shared_ctrl.clone();
-                    let next_ref = &next_idx;
-                    let vec_ref = &violating_vec;
-                    let out_ref = &slots;
-                    scope.spawn(move || {
-                        let w_ctrl = w_shared.into_control();
-                        loop {
-                            let idx = next_ref.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                            let Some(sid) = vec_ref.get(idx) else {
-                                break;
-                            };
-                            let r = solve_one_subject(sid, &w_ctrl);
-                            if let Ok(mut guard) = out_ref[idx].lock() {
-                                *guard = Some(r);
-                            }
-                        }
-                    });
+            res.push(solve_one_subject(sid, env.ctx.control)?);
+        }
+        return Ok(EvalStageOutcome::Ok(res));
+    }
+
+    let worker_count = env.jobs.min(violating_vec.len());
+    let shared_ctrl = env.ctx.control.shared();
+    let next_idx = std::sync::atomic::AtomicUsize::new(0);
+    type SubjectSolveSlot =
+        std::sync::Mutex<Option<IrResult<(String, ResponseEnvelope, EvidenceDoc)>>>;
+    let slots: Vec<SubjectSolveSlot> = (0..violating_vec.len())
+        .map(|_| std::sync::Mutex::new(None))
+        .collect();
+    std::thread::scope(|scope| {
+        for _ in 0..worker_count {
+            let w_shared = shared_ctrl.clone();
+            let next_ref = &next_idx;
+            let vec_ref = violating_vec;
+            let out_ref = &slots;
+            let solve_ref = &solve_one_subject;
+            scope.spawn(move || {
+                let w_ctrl = w_shared.into_control();
+                loop {
+                    let idx = next_ref.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    let Some(sid) = vec_ref.get(idx) else {
+                        break;
+                    };
+                    let r = solve_ref(sid, &w_ctrl);
+                    if let Ok(mut guard) = out_ref[idx].lock() {
+                        *guard = Some(r);
+                    }
                 }
             });
-            let mut ordered = Vec::with_capacity(violating_vec.len());
-            for cell in slots {
-                let r = cell.into_inner().ok().flatten().ok_or_else(|| {
-                    IrError::internal("worker_panic", "each-violating worker panicked")
-                })?;
-                ordered.push(r?);
-            }
-            ordered
-        };
+        }
+    });
+    let mut ordered = Vec::with_capacity(violating_vec.len());
+    for cell in slots {
+        let r =
+            cell.into_inner().ok().flatten().ok_or_else(|| {
+                IrError::internal("worker_panic", "each-violating worker panicked")
+            })?;
+        ordered.push(r?);
+    }
+    Ok(EvalStageOutcome::Ok(ordered))
+}
 
-    // 3. 各個体の結果を検査し、互いに素なパッチを合成する
-    let mut composed_overlay = SnapshotOverlay::for_snapshot(snap_id.to_owned());
+fn compose_subject_patches(
+    snap_id: &str,
+    per_subject_results: &[(String, ResponseEnvelope, EvidenceDoc)],
+) -> IrResult<ComposeStep> {
+    let mut overlay = SnapshotOverlay::for_snapshot(snap_id.to_owned());
     let mut merged_assignments: BTreeMap<(String, String), IrValue> = BTreeMap::new();
     let mut merged_changed_scope: BTreeSet<(String, String)> = BTreeSet::new();
     let mut total_cost = IrRat::from_int(BigInt::from(0));
@@ -601,31 +783,26 @@ pub(crate) fn run_solve_each_violating(
     let mut failed_subjects: Vec<(String, String)> = Vec::new();
     let mut undet_stop: Option<(String, ResponseEnvelope)> = None;
 
-    for (sid, env, _ev) in &per_subject_results {
-        if env.verdict == Verdict::Interrupted {
-            let sig = match env.interrupt_kind {
+    for (sid, sub_env, _ev) in per_subject_results {
+        if sub_env.verdict == Verdict::Interrupted {
+            let sig = match sub_env.interrupt_kind {
                 Some(archsig_ir::InterruptKind::Sigint) => archsig_common::control::Signal::Int,
                 Some(archsig_ir::InterruptKind::Sigterm) => archsig_common::control::Signal::Term,
                 _ => archsig_common::control::Signal::Timeout,
             };
-            return finalize_interrupted(
-                ctx,
-                "solve",
-                canon,
+            return Ok(ComposeStep::Interrupted(
                 sig,
                 format!("interrupted while repairing violating subject `{sid}`"),
-                vec![BackendKind::ShigureSolve],
-                inputs_doc,
-            );
+            ));
         }
-        if let Some(ps) = &env.proof_scope {
+        if let Some(ps) = &sub_env.proof_scope {
             for b in &ps.backends_used {
                 backends_set.insert(*b);
             }
         }
-        match env.verdict {
+        match sub_env.verdict {
             Verdict::Established => {
-                let Some(best) = env.candidates.first() else {
+                let Some(best) = sub_env.candidates.first() else {
                     failed_subjects.push((
                         sid.clone(),
                         "sub-solve returned established without concrete candidate".to_owned(),
@@ -695,7 +872,7 @@ pub(crate) fn run_solve_each_violating(
                         continue;
                     }
                     merged_assignments.insert(key.clone(), val.clone());
-                    composed_overlay.insert_known(key.clone(), val);
+                    overlay.insert_known(key.clone(), val);
                     if sub_changed_set.contains(&key) {
                         merged_changed_scope.insert(key);
                     }
@@ -710,148 +887,183 @@ pub(crate) fn run_solve_each_violating(
                 }
             }
             Verdict::Refuted => {
-                failed_subjects.push((sid.clone(), env.summary.clone()));
+                failed_subjects.push((sid.clone(), sub_env.summary.clone()));
             }
             Verdict::Undetermined => {
                 if undet_stop.is_none() {
-                    undet_stop = Some((sid.clone(), env.clone()));
+                    undet_stop = Some((sid.clone(), sub_env.clone()));
                 }
             }
             _ => {
-                failed_subjects.push((sid.clone(), env.summary.clone()));
+                failed_subjects.push((sid.clone(), sub_env.summary.clone()));
             }
         }
     }
 
-    let backends_used: Vec<BackendKind> = backends_set.into_iter().collect();
+    Ok(ComposeStep::Done(Box::new(ComposedPatches {
+        overlay,
+        merged_assignments,
+        merged_changed_scope,
+        total_cost,
+        per_subject_costs,
+        backends_used: backends_set.into_iter().collect(),
+        failed_subjects,
+        undet_stop,
+    })))
+}
 
-    if !failed_subjects.is_empty() {
-        let findings: Vec<Finding> = failed_subjects
-            .iter()
-            .enumerate()
-            .map(|(i, (sid, msg))| Finding {
-                id: format!("solve.each_violating.failed.{i}"),
-                kind: FindingKind::Conflict,
-                severity: Severity::Blocking,
-                code: FindingCode::Domain(archsig_ir::DomainFindingCode::FiniteRepairUnsatisfiable),
-                title: format!("failed to independently repair `{sid}`: {msg}"),
-                detail: WireJson::obj([
-                    ("subject", WireJson::Str(sid.clone())),
-                    ("detail", WireJson::Str(msg.clone())),
-                ]),
-                locations: Vec::new(),
-            })
-            .collect();
-        return finalize_compute_outcome(
-            ctx,
-            cache_key,
-            ComputeOutcomeArgs {
-                command: "solve",
-                canonical_args: canon,
-                verdict: Verdict::Refuted,
-                interrupt_kind: None,
-                summary: format!(
-                    "{} (--each-violating): {} of {} violating subject(s) could not be independently repaired",
-                    ch.qname,
-                    failed_subjects.len(),
-                    violating_vec.len()
-                ),
-                findings,
-                candidates: Vec::new(),
-                missing_slots: Vec::new(),
-                next_actions: Vec::new(),
-                scope_kind: ProofScopeKind::ExactAlgebraicModel,
-                backends_used,
-                applicability_satisfied: true,
-                bounded: false,
-                vacuously_true_empty_fiber: false,
-                reevaluation_verified: false,
-                caveat: "at least one violating subject had no independent repair or conflicted on a shared slot".to_owned(),
-                applicability_checks: Vec::new(),
-                certificates: BTreeMap::new(),
-                reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(false))]),
-                inputs_doc,
-            },
-        );
-    }
-
-    if let Some((sid, sub_env)) = undet_stop {
-        let code = sub_env
-            .findings
-            .iter()
-            .find_map(|f| match f.code {
-                FindingCode::Undetermined(c) => Some(c),
-                _ => None,
-            })
-            .unwrap_or(UndeterminedCode::ApplicabilityConditionNotMet);
-        return crate::shigure_bridge::finalize_undetermined_outcome(
-            ctx,
-            cache_key,
-            crate::shigure_bridge::UndeterminedOutcomeArgs {
-                command: "solve",
-                canonical_args: canon,
-                code,
-                limit_info: None,
-                detail: format!(
-                    "independent repair for `{sid}` returned undetermined: {}",
-                    sub_env.summary
-                ),
-                backends_used,
-                scope_kind: ProofScopeKind::ExactAlgebraicModel,
-                vacuously_true_empty_fiber: false,
-                missing_slots: sub_env.missing_slots,
-                next_actions: sub_env.next_actions,
-                inputs_doc,
-            },
-        );
-    }
-
-    // 4. 必須のフルスナップショット独立再評価（複数個体間の結合不変条件を厳密検算）
-    let full_reeval = match evaluate_invariants_with_limit(
-        ctx.ir,
-        &VerifyEvalOptions {
-            snapshot: Some(snap_id.to_owned()),
-            targets: active_targets,
-            bindings: BTreeMap::new(),
-            overlay: Some(composed_overlay),
-            excluded_subjects: None,
+fn finalize_failed_subjects_outcome(
+    env: &EachViolatingEnv<'_>,
+    total_violating: usize,
+    failed_subjects: &[(String, String)],
+    backends_used: Vec<BackendKind>,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let findings: Vec<Finding> = failed_subjects
+        .iter()
+        .enumerate()
+        .map(|(i, (sid, msg))| Finding {
+            id: format!("solve.each_violating.failed.{i}"),
+            kind: FindingKind::Conflict,
+            severity: Severity::Blocking,
+            code: FindingCode::Domain(archsig_ir::DomainFindingCode::FiniteRepairUnsatisfiable),
+            title: format!("failed to independently repair `{sid}`: {msg}"),
+            detail: WireJson::obj([
+                ("subject", WireJson::Str(sid.clone())),
+                ("detail", WireJson::Str(msg.clone())),
+            ]),
+            locations: Vec::new(),
+        })
+        .collect();
+    finalize_compute_outcome(
+        env.ctx,
+        env.cache_key,
+        ComputeOutcomeArgs {
+            command: "solve",
+            canonical_args: env.canon,
+            verdict: Verdict::Refuted,
+            interrupt_kind: None,
+            summary: format!(
+                "{} (--each-violating): {} of {} violating subject(s) could not be independently repaired",
+                env.ch.qname,
+                failed_subjects.len(),
+                total_violating
+            ),
+            findings,
+            candidates: Vec::new(),
+            missing_slots: Vec::new(),
+            next_actions: Vec::new(),
+            scope_kind: ProofScopeKind::ExactAlgebraicModel,
+            backends_used,
+            applicability_satisfied: true,
+            bounded: false,
+            vacuously_true_empty_fiber: false,
+            reevaluation_verified: false,
+            caveat: "at least one violating subject had no independent repair or conflicted on a shared slot".to_owned(),
+            applicability_checks: Vec::new(),
+            certificates: BTreeMap::new(),
+            reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(false))]),
+            inputs_doc: env.inputs_doc.clone(),
         },
-        Some(ctx.control),
-        jobs.max(1),
-        ViolationLimit::FirstOnly,
-    ) {
-        Ok(o) => o,
-        Err(e @ (EvalError::Interrupted { .. } | EvalError::Undetermined { .. })) => {
-            return handle_eval_error(
-                ctx,
-                crate::shigure_bridge::EvalErrorHandleArgs {
-                    command: "solve",
-                    canonical_args: canon,
-                    cache_key,
-                    snap_id: Some(snap_id),
-                    backends_used,
-                    inputs_doc,
-                },
-                e,
-            );
+    )
+}
+
+fn finalize_sub_undetermined_outcome(
+    env: &EachViolatingEnv<'_>,
+    sid: &str,
+    sub_env: ResponseEnvelope,
+    backends_used: Vec<BackendKind>,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let code = sub_env
+        .findings
+        .iter()
+        .find_map(|f| match f.code {
+            FindingCode::Undetermined(c) => Some(c),
+            _ => None,
+        })
+        .unwrap_or(UndeterminedCode::ApplicabilityConditionNotMet);
+    crate::shigure_bridge::finalize_undetermined_outcome(
+        env.ctx,
+        env.cache_key,
+        crate::shigure_bridge::UndeterminedOutcomeArgs {
+            command: "solve",
+            canonical_args: env.canon,
+            code,
+            limit_info: None,
+            detail: format!(
+                "independent repair for `{sid}` returned undetermined: {}",
+                sub_env.summary
+            ),
+            backends_used,
+            scope_kind: ProofScopeKind::ExactAlgebraicModel,
+            vacuously_true_empty_fiber: false,
+            missing_slots: sub_env.missing_slots,
+            next_actions: sub_env.next_actions,
+            inputs_doc: env.inputs_doc.clone(),
+        },
+    )
+}
+
+fn reevaluate_composed_overlay(
+    env: &EachViolatingEnv<'_>,
+    active_targets: &[String],
+    violating_vec: &[String],
+    composed_overlay: SnapshotOverlay,
+    merged_changed_scope: &BTreeSet<(String, String)>,
+    backends_used: &[BackendKind],
+) -> IrResult<Option<(ResponseEnvelope, EvidenceDoc)>> {
+    // `--law-module` に対象 required 不変条件が 0 件のとき、`targets: []` で全モジュールへ展開しない（R7 Major-1）。
+    let full_reeval = if active_targets.is_empty() {
+        Vec::new()
+    } else {
+        match evaluate_invariants_with_limit(
+            env.ctx.ir,
+            &VerifyEvalOptions {
+                snapshot: Some(env.snap_id.to_owned()),
+                targets: active_targets.to_vec(),
+                bindings: BTreeMap::new(),
+                overlay: Some(composed_overlay),
+                excluded_subjects: None,
+            },
+            Some(env.ctx.control),
+            env.jobs.max(1),
+            ViolationLimit::FirstOnly,
+        ) {
+            Ok(o) => o,
+            Err(e @ (EvalError::Interrupted { .. } | EvalError::Undetermined { .. })) => {
+                let early = handle_eval_error(
+                    env.ctx,
+                    crate::shigure_bridge::EvalErrorHandleArgs {
+                        command: "solve",
+                        canonical_args: env.canon,
+                        cache_key: env.cache_key,
+                        snap_id: Some(env.snap_id),
+                        backends_used: backends_used.to_vec(),
+                        inputs_doc: env.inputs_doc.clone(),
+                    },
+                    e,
+                )?;
+                return Ok(Some(early));
+            }
+            Err(e) => return Err(eval_err_to_ir(e)),
         }
-        Err(e) => return Err(eval_err_to_ir(e)),
     };
 
     let mut reeval_violations: Vec<(String, String)> = Vec::new();
-    for (subj_id, fname) in &merged_changed_scope {
-        let subj_tq = snap
+    for (subj_id, fname) in merged_changed_scope {
+        let subj_tq = env
+            .snap
             .subjects
             .get(subj_id)
             .map(|s| s.type_qname.as_str())
-            .unwrap_or(target_entity_qname);
-        if ch
+            .unwrap_or(env.target_entity_qname);
+        if env
+            .ch
             .fixed_fields
             .iter()
-            .any(|(tq, f)| f == fname && (tq == subj_tq || tq == target_entity_qname))
+            .any(|(tq, f)| f == fname && (tq == subj_tq || tq == env.target_entity_qname))
         {
             reeval_violations.push((
-                ch.qname.clone(),
+                env.ch.qname.clone(),
                 format!("composed overlay modified fixed field `{subj_id}.{fname}`"),
             ));
         }
@@ -903,17 +1115,17 @@ pub(crate) fn run_solve_each_violating(
                 locations: Vec::new(),
             })
             .collect();
-        return finalize_compute_outcome(
-            ctx,
-            cache_key,
+        let out = finalize_compute_outcome(
+            env.ctx,
+            env.cache_key,
             ComputeOutcomeArgs {
                 command: "solve",
-                canonical_args: canon,
+                canonical_args: env.canon,
                 verdict: Verdict::Refuted,
                 interrupt_kind: None,
                 summary: format!(
                     "{} (--each-violating): composed repair of {} subject(s) violated {} coupled invariant(s)",
-                    ch.qname,
+                    env.ch.qname,
                     violating_vec.len(),
                     reeval_violations.len()
                 ),
@@ -922,7 +1134,7 @@ pub(crate) fn run_solve_each_violating(
                 missing_slots: Vec::new(),
                 next_actions: Vec::new(),
                 scope_kind: ProofScopeKind::ExactAlgebraicModel,
-                backends_used,
+                backends_used: backends_used.to_vec(),
                 applicability_satisfied: true,
                 bounded: false,
                 vacuously_true_empty_fiber: false,
@@ -931,35 +1143,49 @@ pub(crate) fn run_solve_each_violating(
                 applicability_checks: Vec::new(),
                 certificates: BTreeMap::new(),
                 reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(true))]),
-                inputs_doc,
+                inputs_doc: env.inputs_doc.clone(),
             },
-        );
+        )?;
+        return Ok(Some(out));
     }
 
     if let Some((code, detail, ms_keys)) = reeval_undet {
-        let mslots = crate::shigure_bridge::slot_keys_to_missing_slots(ctx.ir, snap_id, &ms_keys);
-        return crate::shigure_bridge::finalize_undetermined_outcome(
-            ctx,
-            cache_key,
+        let mslots =
+            crate::shigure_bridge::slot_keys_to_missing_slots(env.ctx.ir, env.snap_id, &ms_keys);
+        let out = crate::shigure_bridge::finalize_undetermined_outcome(
+            env.ctx,
+            env.cache_key,
             crate::shigure_bridge::UndeterminedOutcomeArgs {
                 command: "solve",
-                canonical_args: canon,
+                canonical_args: env.canon,
                 code,
                 limit_info: None,
                 detail: format!(
                     "global reevaluation of composed repair returned undetermined: {detail}"
                 ),
-                backends_used,
+                backends_used: backends_used.to_vec(),
                 scope_kind: ProofScopeKind::ExactAlgebraicModel,
                 vacuously_true_empty_fiber: false,
                 missing_slots: mslots,
                 next_actions: Vec::new(),
-                inputs_doc,
+                inputs_doc: env.inputs_doc.clone(),
             },
-        );
+        )?;
+        return Ok(Some(out));
     }
 
-    // 5. 全必須不変条件の独立再評価に完全通過した単一合成ハンドルを発行
+    Ok(None)
+}
+
+fn finalize_established_each_violating(
+    env: &EachViolatingEnv<'_>,
+    violating_vec: &[String],
+    merged_assignments: &BTreeMap<(String, String), IrValue>,
+    merged_changed_scope: &BTreeSet<(String, String)>,
+    total_cost: &IrRat,
+    per_subject_costs: BTreeMap<String, WireJson>,
+    backends_used: Vec<BackendKind>,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
     let assign_json: Vec<WireJson> = merged_assignments
         .iter()
         .map(|((subj, field), val)| {
@@ -987,7 +1213,7 @@ pub(crate) fn run_solve_each_violating(
         label,
         cost: Some(total_cost.to_display_string()),
         payload: WireJson::obj([
-            ("snapshot", WireJson::Str(snap_id.to_owned())),
+            ("snapshot", WireJson::Str(env.snap_id.to_owned())),
             ("assignments", WireJson::Arr(assign_json)),
             ("changed_scope", WireJson::Arr(scope_json)),
             ("repaired_subjects", WireJson::Arr(repaired_json.clone())),
@@ -996,7 +1222,7 @@ pub(crate) fn run_solve_each_violating(
         ]),
     };
 
-    let handle_preview = crate::shigure_bridge::compute_outcome_handle(ctx, "solve", canon);
+    let handle_preview = crate::shigure_bridge::compute_outcome_handle(env.ctx, "solve", env.canon);
     let next_actions = vec![
         NextAction::RunCommand {
             command: format!("archsig verify --on {handle_preview}#0"),
@@ -1025,16 +1251,16 @@ pub(crate) fn run_solve_each_violating(
     );
 
     finalize_compute_outcome(
-        ctx,
-        cache_key,
+        env.ctx,
+        env.cache_key,
         ComputeOutcomeArgs {
             command: "solve",
-            canonical_args: canon,
+            canonical_args: env.canon,
             verdict: Verdict::Established,
             interrupt_kind: None,
             summary: format!(
                 "{} (--each-violating): composed zero-regression repair for {} violating subject(s) (total cost={})",
-                ch.qname,
+                env.ch.qname,
                 violating_vec.len(),
                 total_cost.to_display_string()
             ),
@@ -1052,7 +1278,7 @@ pub(crate) fn run_solve_each_violating(
             applicability_checks: Vec::new(),
             certificates: certs,
             reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(true))]),
-            inputs_doc,
+            inputs_doc: env.inputs_doc.clone(),
         },
     )
 }

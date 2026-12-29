@@ -6,7 +6,7 @@ use crate::shigure_bridge::{
 use crate::triage::{TriageRequest, collect_triage_invariants};
 use archsig_common::control::Checkpoint;
 use archsig_eval::format_ir_value;
-use archsig_ir::model::{FieldState, IrValue};
+use archsig_ir::model::{FieldState, IrInvariant, IrValue};
 use archsig_ir::{
     BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingCode, FindingKind, HumanGate,
     IrError, IrResult, NextAction, OriginKind, ProofScopeKind, ResponseEnvelope, Severity,
@@ -32,6 +32,24 @@ struct DisputedSlot {
     flips_verdict: bool,
     has_static_anchor: bool,
     observations: Vec<SnapSlotObs>,
+}
+
+struct CompareEvalSummary {
+    per_snap_verdicts: BTreeMap<String, (Verdict, BTreeSet<String>)>,
+    verdict_flipped: bool,
+    violation_set_diverged: bool,
+    diverged_invs: BTreeSet<String>,
+}
+
+enum CompareEvalStep {
+    Interrupted(archsig_common::control::Signal, String),
+    Done(CompareEvalSummary),
+}
+
+struct SlotComparison {
+    total_slots: usize,
+    agreed_slots: usize,
+    disputed: Vec<DisputedSlot>,
 }
 
 fn extract_verify_inv_summary(
@@ -118,21 +136,15 @@ fn extract_verify_inv_summary(
     (v_env.verdict, violated, per_inv_status)
 }
 
-pub(crate) fn run_triage_compare(
-    ctx: &CompileCtx<'_>,
-    req: &TriageRequest,
-    cache_key: &archsig_ir::store::CommandCacheKey,
-    canonical_args: &str,
-    jobs: usize,
-) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
-    if req.compare_snapshots.len() < 2 {
+fn validate_compare_snapshots(ctx: &CompileCtx<'_>, snapshots: &[String]) -> IrResult<()> {
+    if snapshots.len() < 2 {
         return Err(IrError::usage(
             "invalid_flag_value",
             "`archsig triage --compare` requires at least 2 distinct snapshot IDs",
         ));
     }
     let mut seen_snaps = BTreeSet::new();
-    for sid in &req.compare_snapshots {
+    for sid in snapshots {
         if !seen_snaps.insert(sid.as_str()) {
             return Err(IrError::usage(
                 "duplicate_snapshot",
@@ -146,28 +158,16 @@ pub(crate) fn run_triage_compare(
             ));
         }
     }
+    Ok(())
+}
 
-    let inputs_doc = WireJson::obj([
-        ("mode", WireJson::Str("compare".to_owned())),
-        (
-            "compare_snapshots",
-            WireJson::Arr(
-                req.compare_snapshots
-                    .iter()
-                    .cloned()
-                    .map(WireJson::Str)
-                    .collect(),
-            ),
-        ),
-        (
-            "targets",
-            WireJson::Arr(req.targets.iter().cloned().map(WireJson::Str).collect()),
-        ),
-    ]);
-
-    let selected_invs = collect_triage_invariants(ctx.ir, req)?;
+fn evaluate_snapshots_for_compare(
+    ctx: &CompileCtx<'_>,
+    req: &TriageRequest,
+    selected_invs: &[&IrInvariant],
+    jobs: usize,
+) -> IrResult<CompareEvalStep> {
     let inv_names: Vec<String> = selected_invs.iter().map(|i| i.qname.clone()).collect();
-
     let mut per_snap_verdicts: BTreeMap<String, (Verdict, BTreeSet<String>)> = BTreeMap::new();
     let mut per_snap_inv_status: BTreeMap<String, BTreeMap<String, u8>> = BTreeMap::new();
     let mut all_verdicts: BTreeSet<Verdict> = BTreeSet::new();
@@ -175,15 +175,10 @@ pub(crate) fn run_triage_compare(
 
     for sid in &req.compare_snapshots {
         if let Err(sig) = ctx.control.checkpoint(Checkpoint::Work) {
-            return finalize_interrupted(
-                ctx,
-                "triage",
-                canonical_args,
+            return Ok(CompareEvalStep::Interrupted(
                 sig,
                 "interrupted during `triage --compare`".to_owned(),
-                vec![BackendKind::BasicEval, BackendKind::Multisource],
-                inputs_doc,
-            );
+            ));
         }
         // `verify` 本体（`partial` 超評価および `open_domain` `complete` 検査を含む）と完全に一致する判定を取得する（R3 Major-1）。
         let sub_ctx = CompileCtx {
@@ -211,15 +206,10 @@ pub(crate) fn run_triage_compare(
                 Some(archsig_ir::InterruptKind::Sigterm) => archsig_common::control::Signal::Term,
                 _ => archsig_common::control::Signal::Timeout,
             };
-            return finalize_interrupted(
-                ctx,
-                "triage",
-                canonical_args,
+            return Ok(CompareEvalStep::Interrupted(
                 sig,
                 format!("interrupted during `triage --compare` verification of `{sid}`"),
-                vec![BackendKind::BasicEval, BackendKind::Multisource],
-                inputs_doc,
-            );
+            ));
         }
         let (v, viols, inv_status) = extract_verify_inv_summary(&v_env, &v_ev, &inv_names);
         all_verdicts.insert(v);
@@ -228,13 +218,8 @@ pub(crate) fn run_triage_compare(
         per_snap_inv_status.insert(sid.clone(), inv_status);
     }
 
-    let verdict_flipped = all_verdicts.len() > 1;
-    let violation_set_diverged = all_violated_sets.len() > 1;
-
-    // どの (Entity, field) がスナップショット間で判定差（Established/Refuted/Undetermined のいずれかの差）が出た
-    // 不変条件の support に含まれるかを収集する（Minor-2: Established vs Undetermined 反転も検出）。
     let mut diverged_invs: BTreeSet<String> = BTreeSet::new();
-    for inv in &selected_invs {
+    for inv in selected_invs {
         let states: BTreeSet<u8> = req
             .compare_snapshots
             .iter()
@@ -251,9 +236,22 @@ pub(crate) fn run_triage_compare(
         }
     }
 
-    // 全比較スナップショット上の (subject_id, field_name) ユニオンを収集
+    Ok(CompareEvalStep::Done(CompareEvalSummary {
+        per_snap_verdicts,
+        verdict_flipped: all_verdicts.len() > 1,
+        violation_set_diverged: all_violated_sets.len() > 1,
+        diverged_invs,
+    }))
+}
+
+fn collect_disputed_slots(
+    ctx: &CompileCtx<'_>,
+    compare_snapshots: &[String],
+    selected_invs: &[&IrInvariant],
+    diverged_invs: &BTreeSet<String>,
+) -> SlotComparison {
     let mut slot_meta: BTreeMap<(String, String), String> = BTreeMap::new();
-    for sid in &req.compare_snapshots {
+    for sid in compare_snapshots {
         let snap = &ctx.ir.object_model.snapshots[sid];
         for (subj_id, subj) in &snap.subjects {
             for fname in subj.fields.keys() {
@@ -264,15 +262,15 @@ pub(crate) fn run_triage_compare(
         }
     }
 
+    let total_slots = slot_meta.len();
     let mut agreed_slots = 0usize;
     let mut disputed: Vec<DisputedSlot> = Vec::new();
-    let total_slots = slot_meta.len();
 
     for ((subj_id, fname), type_qname) in slot_meta {
-        let mut obs_list = Vec::with_capacity(req.compare_snapshots.len());
+        let mut obs_list = Vec::with_capacity(compare_snapshots.len());
         let mut distinct_formatted = BTreeSet::new();
         let mut has_static_anchor = false;
-        for sid in &req.compare_snapshots {
+        for sid in compare_snapshots {
             let snap = &ctx.ir.object_model.snapshots[sid];
             let obs = match snap
                 .subjects
@@ -353,20 +351,30 @@ pub(crate) fn run_triage_compare(
             .then_with(|| a.field.cmp(&b.field))
     });
 
+    SlotComparison {
+        total_slots,
+        agreed_slots,
+        disputed,
+    }
+}
+
+fn collect_structural_and_completeness_findings(
+    ctx: &CompileCtx<'_>,
+    compare_snapshots: &[String],
+    verdict_flipped: bool,
+) -> Vec<Finding> {
     let mut findings = Vec::new();
-    // 構造差分（subject の存否・エンティティ型・owned_by・complete 宣言の不一致）を検出し、
-    // 0 フィールド subject や型違い・complete 差で `findings: []` の Refuted になるのを防ぐ（R3 Major-1）。
     let mut all_subject_ids: BTreeSet<String> = BTreeSet::new();
-    for sid in &req.compare_snapshots {
+    for sid in compare_snapshots {
         let snap = &ctx.ir.object_model.snapshots[sid];
         all_subject_ids.extend(snap.subjects.keys().cloned());
     }
-    let mut structural_diff_count = 0usize;
+    let mut structural_idx = 0usize;
     for subj_id in &all_subject_ids {
         let mut signatures: BTreeSet<String> = BTreeSet::new();
         let mut obs_docs: Vec<WireJson> = Vec::new();
         let mut sources: Vec<WireJson> = Vec::new();
-        for sid in &req.compare_snapshots {
+        for sid in compare_snapshots {
             let snap = &ctx.ir.object_model.snapshots[sid];
             let sig = match snap.subjects.get(subj_id) {
                 Some(subj) => format!(
@@ -385,7 +393,7 @@ pub(crate) fn run_triage_compare(
         }
         if signatures.len() > 1 {
             findings.push(Finding {
-                id: format!("triage.compare.structural.{structural_diff_count}"),
+                id: format!("triage.compare.structural.{structural_idx}"),
                 kind: FindingKind::Conflict,
                 severity: Severity::Blocking,
                 code: FindingCode::Domain(archsig_ir::DomainFindingCode::MultisourceConflict),
@@ -404,13 +412,14 @@ pub(crate) fn run_triage_compare(
                 ]),
                 locations: Vec::new(),
             });
-            structural_diff_count += 1;
+            structural_idx += 1;
         }
     }
+
     let mut complete_sigs: BTreeSet<Vec<String>> = BTreeSet::new();
     let mut complete_obs: Vec<WireJson> = Vec::new();
     let mut complete_sources: Vec<WireJson> = Vec::new();
-    for sid in &req.compare_snapshots {
+    for sid in compare_snapshots {
         let snap = &ctx.ir.object_model.snapshots[sid];
         let mut comps: Vec<String> = snap
             .completes
@@ -438,8 +447,9 @@ pub(crate) fn run_triage_compare(
             kind: FindingKind::Conflict,
             severity: Severity::Blocking,
             code: FindingCode::Domain(archsig_ir::DomainFindingCode::MultisourceConflict),
-            title: "observer completeness disagreement (`complete` declarations differ across snapshots)"
-                .to_owned(),
+            title:
+                "observer completeness disagreement (`complete` declarations differ across snapshots)"
+                    .to_owned(),
             detail: WireJson::obj([
                 (
                     "kind",
@@ -451,194 +461,277 @@ pub(crate) fn run_triage_compare(
             ]),
             locations: Vec::new(),
         });
-        structural_diff_count += 1;
     }
-    for (i, d) in disputed.iter().enumerate() {
-        let obs_summary: Vec<String> = d
-            .observations
-            .iter()
-            .map(|o| {
-                let via = o.origin_kind.map_or("unobserved", |k| k.as_str());
-                format!("{}={} ({})", o.snapshot, o.formatted, via)
-            })
-            .collect();
-        let mut locs = Vec::new();
-        let mut sources = Vec::new();
-        let mut obs_docs = Vec::new();
-        for o in &d.observations {
-            if let Some(loc) = &o.location
-                && !locs.contains(loc)
-            {
-                locs.push(loc.clone());
+    findings
+}
+
+fn build_disputed_slot_findings(disputed: &[DisputedSlot]) -> Vec<Finding> {
+    disputed
+        .iter()
+        .enumerate()
+        .map(|(i, d)| {
+            let obs_summary: Vec<String> = d
+                .observations
+                .iter()
+                .map(|o| {
+                    let via = o.origin_kind.map_or("unobserved", |k| k.as_str());
+                    format!("{}={} ({})", o.snapshot, o.formatted, via)
+                })
+                .collect();
+            let mut locs = Vec::new();
+            let mut sources = Vec::new();
+            let mut obs_docs = Vec::new();
+            for o in &d.observations {
+                if let Some(loc) = &o.location
+                    && !locs.contains(loc)
+                {
+                    locs.push(loc.clone());
+                }
+                sources.push(WireJson::Str(match &o.origin_id {
+                    Some(oid) => format!("{}:{}", o.snapshot, oid),
+                    None => o.snapshot.clone(),
+                }));
+                obs_docs.push(WireJson::obj([
+                    ("snapshot", WireJson::Str(o.snapshot.clone())),
+                    ("value", WireJson::Str(o.formatted.clone())),
+                    (
+                        "origin_id",
+                        o.origin_id
+                            .as_ref()
+                            .map_or(WireJson::Null, |x| WireJson::Str(x.clone())),
+                    ),
+                    (
+                        "origin_kind",
+                        o.origin_kind
+                            .map_or(WireJson::Null, |k| WireJson::Str(k.as_str().to_owned())),
+                    ),
+                ]));
             }
-            sources.push(WireJson::Str(match &o.origin_id {
-                Some(oid) => format!("{}:{}", o.snapshot, oid),
-                None => o.snapshot.clone(),
-            }));
-            obs_docs.push(WireJson::obj([
-                ("snapshot", WireJson::Str(o.snapshot.clone())),
-                ("value", WireJson::Str(o.formatted.clone())),
-                (
-                    "origin_id",
-                    o.origin_id
-                        .as_ref()
-                        .map_or(WireJson::Null, |x| WireJson::Str(x.clone())),
+            let flip_tag = if d.flips_verdict {
+                " [VERDICT-IMPACTING]"
+            } else {
+                ""
+            };
+            Finding {
+                id: format!("triage.compare.disputed.{i}"),
+                kind: FindingKind::Conflict,
+                severity: Severity::Blocking,
+                code: FindingCode::Domain(archsig_ir::DomainFindingCode::MultisourceConflict),
+                title: format!(
+                    "observer disagreement on `{}.{}`{flip_tag}: {}",
+                    d.subject,
+                    d.field,
+                    obs_summary.join(", ")
                 ),
-                (
-                    "origin_kind",
-                    o.origin_kind
-                        .map_or(WireJson::Null, |k| WireJson::Str(k.as_str().to_owned())),
-                ),
-            ]));
+                detail: WireJson::obj([
+                    ("kind", WireJson::Str("observer_disagreement".to_owned())),
+                    ("subject", WireJson::Str(d.subject.clone())),
+                    ("field", WireJson::Str(d.field.clone())),
+                    ("type", WireJson::Str(d.type_qname.clone())),
+                    ("flips_verdict", WireJson::Bool(d.flips_verdict)),
+                    ("has_static_anchor", WireJson::Bool(d.has_static_anchor)),
+                    ("sources", WireJson::Arr(sources)),
+                    ("observations", WireJson::Arr(obs_docs)),
+                ]),
+                locations: locs,
+            }
+        })
+        .collect()
+}
+
+fn build_compare_candidates(
+    ctx: &CompileCtx<'_>,
+    compare_snapshots: &[String],
+    disputed: &[DisputedSlot],
+    per_snap_verdicts: &BTreeMap<String, (Verdict, BTreeSet<String>)>,
+) -> Vec<CandidateEntry> {
+    let mut candidates = Vec::new();
+    let mut seen_assign_keys: BTreeSet<String> = BTreeSet::new();
+    if disputed.is_empty() {
+        return candidates;
+    }
+
+    for sid in compare_snapshots {
+        let mut assigns = BTreeMap::new();
+        let mut complete = true;
+        for d in disputed {
+            let Some(obs) = d.observations.iter().find(|o| &o.snapshot == sid) else {
+                complete = false;
+                break;
+            };
+            if let Some(val) = &obs.value {
+                assigns.insert(format!("{}.{}", d.subject, d.field), encode_ir_value(val));
+            } else {
+                complete = false;
+                break;
+            }
         }
-        let flip_tag = if d.flips_verdict {
-            " [VERDICT-IMPACTING]"
-        } else {
-            ""
-        };
-        findings.push(Finding {
-            id: format!("triage.compare.disputed.{i}"),
-            kind: FindingKind::Conflict,
-            severity: Severity::Blocking,
-            code: FindingCode::Domain(archsig_ir::DomainFindingCode::MultisourceConflict),
-            title: format!(
-                "observer disagreement on `{}.{}`{flip_tag}: {}",
-                d.subject,
-                d.field,
-                obs_summary.join(", ")
+        if !complete || assigns.is_empty() {
+            continue;
+        }
+        let assign_wire = WireJson::Obj(assigns.into());
+        let dedup_key = assign_wire.to_canonical_json_line();
+        if !seen_assign_keys.insert(dedup_key) {
+            continue;
+        }
+        let (sv, sviols) = &per_snap_verdicts[sid];
+        candidates.push(CandidateEntry {
+            index: candidates.len(),
+            kind: "observer_consensus_choice".to_owned(),
+            label: format!(
+                "adopt `{sid}` ({}, {} violation(s)) for {} disputed slot(s)",
+                sv.as_str(),
+                sviols.len(),
+                disputed.len()
             ),
-            detail: WireJson::obj([
-                ("kind", WireJson::Str("observer_disagreement".to_owned())),
-                ("subject", WireJson::Str(d.subject.clone())),
-                ("field", WireJson::Str(d.field.clone())),
-                ("type", WireJson::Str(d.type_qname.clone())),
-                ("flips_verdict", WireJson::Bool(d.flips_verdict)),
-                ("has_static_anchor", WireJson::Bool(d.has_static_anchor)),
-                ("sources", WireJson::Arr(sources)),
-                ("observations", WireJson::Arr(obs_docs)),
+            cost: None,
+            payload: WireJson::obj([
+                ("snapshot", WireJson::Str(sid.clone())),
+                ("verdict", WireJson::Str(sv.as_str().to_owned())),
+                ("assignments", assign_wire),
+                (
+                    "disputed_slots",
+                    WireJson::Arr(
+                        disputed
+                            .iter()
+                            .map(|d| WireJson::Str(format!("{}.{}", d.subject, d.field)))
+                            .collect(),
+                    ),
+                ),
             ]),
-            locations: locs,
         });
     }
 
-    // 採用候補の構築（各観測スナップショット案 ＋ 3 観測者以上の多数決案）
-    let mut candidates = Vec::new();
-    let mut seen_assign_keys: BTreeSet<String> = BTreeSet::new();
-    if !disputed.is_empty() {
-        for sid in &req.compare_snapshots {
-            let mut assigns = BTreeMap::new();
-            let mut complete = true;
-            for d in &disputed {
-                let Some(obs) = d.observations.iter().find(|o| &o.snapshot == sid) else {
-                    complete = false;
-                    break;
-                };
-                if let Some(val) = &obs.value {
-                    assigns.insert(format!("{}.{}", d.subject, d.field), encode_ir_value(val));
-                } else {
-                    complete = false;
-                    break;
+    // 3 観測者以上で各分裂スロットに厳密な過半数合意がある場合は majority_vote 案も追加する。
+    if compare_snapshots.len() >= 3 {
+        let mut maj_assigns = BTreeMap::new();
+        let mut all_have_maj = true;
+        for d in disputed {
+            let mut counts: BTreeMap<String, (usize, IrValue)> = BTreeMap::new();
+            for o in &d.observations {
+                if let Some(val) = &o.value {
+                    counts
+                        .entry(o.formatted.clone())
+                        .and_modify(|(c, _)| *c += 1)
+                        .or_insert((1, val.clone()));
                 }
             }
-            if !complete || assigns.is_empty() {
-                continue;
+            let best = counts.values().max_by_key(|(c, _)| *c);
+            let threshold = compare_snapshots.len() / 2 + 1;
+            if let Some((cnt, val)) = best
+                && *cnt >= threshold
+            {
+                maj_assigns.insert(format!("{}.{}", d.subject, d.field), encode_ir_value(val));
+            } else {
+                all_have_maj = false;
+                break;
             }
-            let assign_wire = WireJson::Obj(assigns.into());
-            let dedup_key = assign_wire.to_canonical_json_line();
-            if !seen_assign_keys.insert(dedup_key) {
-                continue;
-            }
-            let (sv, sviols) = &per_snap_verdicts[sid];
-            candidates.push(CandidateEntry {
-                index: candidates.len(),
-                kind: "observer_consensus_choice".to_owned(),
-                label: format!(
-                    "adopt `{sid}` ({}, {} violation(s)) for {} disputed slot(s)",
-                    sv.as_str(),
-                    sviols.len(),
-                    disputed.len()
-                ),
-                cost: None,
-                payload: WireJson::obj([
-                    ("snapshot", WireJson::Str(sid.clone())),
-                    ("verdict", WireJson::Str(sv.as_str().to_owned())),
-                    ("assignments", assign_wire),
-                    (
-                        "disputed_slots",
-                        WireJson::Arr(
-                            disputed
-                                .iter()
-                                .map(|d| WireJson::Str(format!("{}.{}", d.subject, d.field)))
-                                .collect(),
-                        ),
-                    ),
-                ]),
-            });
         }
-
-        // 3 観測者以上で各分裂スロットに厳密な過半数合意がある場合は majority_vote 案も追加
-        if req.compare_snapshots.len() >= 3 {
-            let mut maj_assigns = BTreeMap::new();
-            let mut all_have_maj = true;
-            for d in &disputed {
-                let mut counts: BTreeMap<String, (usize, IrValue)> = BTreeMap::new();
-                for o in &d.observations {
-                    if let Some(val) = &o.value {
-                        counts
-                            .entry(o.formatted.clone())
-                            .and_modify(|(c, _)| *c += 1)
-                            .or_insert((1, val.clone()));
-                    }
-                }
-                let best = counts.values().max_by_key(|(c, _)| *c);
-                let threshold = req.compare_snapshots.len() / 2 + 1;
-                if let Some((cnt, val)) = best
-                    && *cnt >= threshold
-                {
-                    maj_assigns.insert(format!("{}.{}", d.subject, d.field), encode_ir_value(val));
-                } else {
-                    all_have_maj = false;
-                    break;
-                }
-            }
-            if all_have_maj && !maj_assigns.is_empty() {
-                // `maj_assigns` 内の全 subject（型一致）を含む最初の比較スナップショットをベースに選ぶ（R5 Minor-1）。
-                let maj_base_snap = req.compare_snapshots.iter().find(|sid| {
-                    let snap = &ctx.ir.object_model.snapshots[*sid];
-                    disputed.iter().all(|d| {
-                        snap.subjects
-                            .get(&d.subject)
-                            .is_some_and(|s| s.type_qname == d.type_qname)
-                    })
-                });
-                if let Some(base_sid) = maj_base_snap {
-                    let assign_wire = WireJson::Obj(maj_assigns.into());
-                    let dedup_key = assign_wire.to_canonical_json_line();
-                    if seen_assign_keys.insert(dedup_key) {
-                        candidates.push(CandidateEntry {
-                            index: candidates.len(),
-                            kind: "observer_consensus_choice".to_owned(),
-                            label: format!(
-                                "adopt majority-vote consensus for {} disputed slot(s)",
-                                disputed.len()
-                            ),
-                            cost: None,
-                            payload: WireJson::obj([
-                                ("snapshot", WireJson::Str(base_sid.clone())),
-                                ("consensus", WireJson::Str("majority_vote".to_owned())),
-                                ("assignments", assign_wire),
-                            ]),
-                        });
-                    }
+        if all_have_maj && !maj_assigns.is_empty() {
+            // `maj_assigns` 内の全 subject（型一致）を含む最初の比較スナップショットをベースに選ぶ（R5 Minor-1）。
+            let maj_base_snap = compare_snapshots.iter().find(|sid| {
+                let snap = &ctx.ir.object_model.snapshots[*sid];
+                disputed.iter().all(|d| {
+                    snap.subjects
+                        .get(&d.subject)
+                        .is_some_and(|s| s.type_qname == d.type_qname)
+                })
+            });
+            if let Some(base_sid) = maj_base_snap {
+                let assign_wire = WireJson::Obj(maj_assigns.into());
+                let dedup_key = assign_wire.to_canonical_json_line();
+                if seen_assign_keys.insert(dedup_key) {
+                    candidates.push(CandidateEntry {
+                        index: candidates.len(),
+                        kind: "observer_consensus_choice".to_owned(),
+                        label: format!(
+                            "adopt majority-vote consensus for {} disputed slot(s)",
+                            disputed.len()
+                        ),
+                        cost: None,
+                        payload: WireJson::obj([
+                            ("snapshot", WireJson::Str(base_sid.clone())),
+                            ("consensus", WireJson::Str("majority_vote".to_owned())),
+                            ("assignments", assign_wire),
+                        ]),
+                    });
                 }
             }
         }
     }
 
-    let verdict = if disputed.is_empty()
+    candidates
+}
+
+pub(crate) fn run_triage_compare(
+    ctx: &CompileCtx<'_>,
+    req: &TriageRequest,
+    cache_key: &archsig_ir::store::CommandCacheKey,
+    canonical_args: &str,
+    jobs: usize,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    validate_compare_snapshots(ctx, &req.compare_snapshots)?;
+
+    let inputs_doc = WireJson::obj([
+        ("mode", WireJson::Str("compare".to_owned())),
+        (
+            "compare_snapshots",
+            WireJson::Arr(
+                req.compare_snapshots
+                    .iter()
+                    .cloned()
+                    .map(WireJson::Str)
+                    .collect(),
+            ),
+        ),
+        (
+            "targets",
+            WireJson::Arr(req.targets.iter().cloned().map(WireJson::Str).collect()),
+        ),
+    ]);
+
+    let selected_invs = collect_triage_invariants(ctx.ir, req)?;
+    let eval_summary = match evaluate_snapshots_for_compare(ctx, req, &selected_invs, jobs)? {
+        CompareEvalStep::Interrupted(sig, msg) => {
+            return finalize_interrupted(
+                ctx,
+                "triage",
+                canonical_args,
+                sig,
+                msg,
+                vec![BackendKind::BasicEval, BackendKind::Multisource],
+                inputs_doc,
+            );
+        }
+        CompareEvalStep::Done(s) => s,
+    };
+
+    let slots = collect_disputed_slots(
+        ctx,
+        &req.compare_snapshots,
+        &selected_invs,
+        &eval_summary.diverged_invs,
+    );
+
+    let mut findings = collect_structural_and_completeness_findings(
+        ctx,
+        &req.compare_snapshots,
+        eval_summary.verdict_flipped,
+    );
+    let structural_diff_count = findings.len();
+    findings.extend(build_disputed_slot_findings(&slots.disputed));
+
+    let candidates = build_compare_candidates(
+        ctx,
+        &req.compare_snapshots,
+        &slots.disputed,
+        &eval_summary.per_snap_verdicts,
+    );
+
+    let verdict = if slots.disputed.is_empty()
         && structural_diff_count == 0
-        && !verdict_flipped
-        && !violation_set_diverged
+        && !eval_summary.verdict_flipped
+        && !eval_summary.violation_set_diverged
     {
         Verdict::Established
     } else {
@@ -654,7 +747,10 @@ pub(crate) fn run_triage_compare(
                         "kind",
                         WireJson::Str("observer_verdict_disagreement".to_owned()),
                     ),
-                    ("flips_verdict", WireJson::Bool(verdict_flipped)),
+                    (
+                        "flips_verdict",
+                        WireJson::Bool(eval_summary.verdict_flipped),
+                    ),
                     (
                         "sources",
                         WireJson::Arr(
@@ -686,10 +782,10 @@ pub(crate) fn run_triage_compare(
             options: opts_labels,
             reason: format!(
                 "resolve {} disputed slot(s) and {} structural/completeness difference(s) across {} observer snapshots{}",
-                disputed.len(),
+                slots.disputed.len(),
                 structural_diff_count,
                 req.compare_snapshots.len(),
-                if verdict_flipped {
+                if eval_summary.verdict_flipped {
                     " (workspace verify verdict flips across observers)"
                 } else {
                     ""
@@ -717,7 +813,7 @@ pub(crate) fn run_triage_compare(
         .compare_snapshots
         .iter()
         .map(|sid| {
-            let (v, viols) = &per_snap_verdicts[sid];
+            let (v, viols) = &eval_summary.per_snap_verdicts[sid];
             WireJson::obj([
                 ("snapshot", WireJson::Str(sid.clone())),
                 ("verdict", WireJson::Str(v.as_str().to_owned())),
@@ -743,13 +839,16 @@ pub(crate) fn run_triage_compare(
                         .collect(),
                 ),
             ),
-            ("total_slots", WireJson::Nat(total_slots as u64)),
-            ("agreed_slots", WireJson::Nat(agreed_slots as u64)),
-            ("disputed_slots", WireJson::Nat(disputed.len() as u64)),
-            ("verdict_flipped", WireJson::Bool(verdict_flipped)),
+            ("total_slots", WireJson::Nat(slots.total_slots as u64)),
+            ("agreed_slots", WireJson::Nat(slots.agreed_slots as u64)),
+            ("disputed_slots", WireJson::Nat(slots.disputed.len() as u64)),
+            (
+                "verdict_flipped",
+                WireJson::Bool(eval_summary.verdict_flipped),
+            ),
             (
                 "violation_set_diverged",
-                WireJson::Bool(violation_set_diverged),
+                WireJson::Bool(eval_summary.violation_set_diverged),
             ),
             ("per_snapshot_verdicts", WireJson::Arr(per_snap_docs)),
         ]),
@@ -759,16 +858,18 @@ pub(crate) fn run_triage_compare(
         format!(
             "triage --compare ({}): full agreement across {} slot(s) ({})",
             req.compare_snapshots.join(" vs "),
-            total_slots,
-            per_snap_verdicts[&req.compare_snapshots[0]].0.as_str()
+            slots.total_slots,
+            eval_summary.per_snap_verdicts[&req.compare_snapshots[0]]
+                .0
+                .as_str()
         )
     } else {
         format!(
             "triage --compare ({}): {} disputed slot(s) out of {}{} ({} candidate choice(s))",
             req.compare_snapshots.join(" vs "),
-            disputed.len(),
-            total_slots,
-            if verdict_flipped {
+            slots.disputed.len(),
+            slots.total_slots,
+            if eval_summary.verdict_flipped {
                 " [verdict flipped]"
             } else {
                 ""

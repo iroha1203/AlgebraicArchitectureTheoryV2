@@ -116,6 +116,24 @@ pub fn build_dependency_graph(inp: &DepGraphInputs<'_>) -> DependencyGraph {
     // 1. Anchor <-> Slot <-> TypeField（確定事実・精密由来のみ。未変更継承対象は継承テーブルへ圧縮）
     let mut origin_by_ptr: HashMap<usize, (&str, &str)> = HashMap::new();
     for (snap_id, snap) in &inp.object_model.snapshots {
+        // 自身および `extends` 祖先スナップショットのヘッダ起点オリジン集合を収集する（R7 Minor-2）。
+        let mut snap_header_keys: BTreeSet<(&str, Option<&str>, Option<&str>)> = BTreeSet::new();
+        let mut visited_snaps: BTreeSet<&str> = BTreeSet::new();
+        let mut cur_snap = Some(snap);
+        while let Some(s) = cur_snap {
+            if !visited_snaps.insert(s.id.as_str()) {
+                break;
+            }
+            snap_header_keys.insert((
+                s.provenance.origin_id.as_str(),
+                s.provenance.anchor_path.as_deref(),
+                s.provenance.range_label.as_deref(),
+            ));
+            cur_snap = s
+                .extends
+                .as_deref()
+                .and_then(|parent_id| inp.object_model.snapshots.get(parent_id));
+        }
         for (subj_id, subj) in &snap.subjects {
             let ptr = Arc::as_ptr(subj) as usize;
             if let Some(&(origin_snap, origin_subj)) = origin_by_ptr.get(&ptr)
@@ -125,27 +143,29 @@ pub fn build_dependency_graph(inp: &DepGraphInputs<'_>) -> DependencyGraph {
                 continue;
             }
             origin_by_ptr.insert(ptr, (snap_id.as_str(), subj_id.as_str()));
-            // スナップショット起点オリジン（`snapshot S by o_header`）のみを暗黙継承した subject が
-            // 独自のフィールド別オリジンを持つ場合、未観測（Missing）スロットへスナップショット起点を
-            // 誤接続して過剰ファンアウトするのを防ぐ（#8589）。
-            let subj_inherits_snap_header = subj.provenance.origin_id == snap.provenance.origin_id
-                && subj.provenance.anchor_path == snap.provenance.anchor_path
-                && subj.provenance.range_label == snap.provenance.range_label;
+            // スナップショット起点オリジン（自身または `extends` 親の `snapshot S by o_header`）のみを
+            // 暗黙継承した subject が独自のフィールド別オリジンを持つ場合、未観測（Missing）スロットへ
+            // スナップショット起点を誤接続して過剰ファンアウトするのを防ぐ（#8589, R7 Minor-2）。
+            let subj_prov_key = (
+                subj.provenance.origin_id.as_str(),
+                subj.provenance.anchor_path.as_deref(),
+                subj.provenance.range_label.as_deref(),
+            );
+            let subj_inherits_snap_header = snap_header_keys.contains(&subj_prov_key);
             let explicit_field_provs: Vec<&ProvenanceRef> = if subj_inherits_snap_header {
                 let mut seen_keys = BTreeSet::new();
                 let mut provs = Vec::new();
                 for fstate in subj.fields.values() {
-                    if let FieldState::Known { provenance, .. } = fstate
-                        && (provenance.origin_id != snap.provenance.origin_id
-                            || provenance.anchor_path != snap.provenance.anchor_path
-                            || provenance.range_label != snap.provenance.range_label)
-                    {
+                    if let FieldState::Known { provenance, .. } = fstate {
                         let key = (
                             provenance.origin_id.as_str(),
                             provenance.anchor_path.as_deref(),
                             provenance.range_label.as_deref(),
                         );
-                        if seen_keys.insert(key) {
+                        if key != subj_prov_key
+                            && !snap_header_keys.contains(&key)
+                            && seen_keys.insert(key)
+                        {
                             provs.push(provenance);
                         }
                     }

@@ -1216,7 +1216,14 @@ fn compile_and_run_verify_with_jobs_inner(
                     sig,
                     detail,
                     vec![BackendKind::BasicEval, BackendKind::Partial],
-                    WireJson::obj([("snapshot", WireJson::Str(snap_id))]),
+                    if req.include_optional {
+                        WireJson::obj([
+                            ("snapshot", WireJson::Str(snap_id)),
+                            ("include_optional", WireJson::Bool(true)),
+                        ])
+                    } else {
+                        WireJson::obj([("snapshot", WireJson::Str(snap_id))])
+                    },
                 );
             }
             crate::verify::open_domain::OpenDomainRefutationFilter::AllUnpreserved { report } => {

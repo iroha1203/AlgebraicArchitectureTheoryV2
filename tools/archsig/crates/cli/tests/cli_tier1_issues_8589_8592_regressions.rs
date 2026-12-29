@@ -476,6 +476,75 @@ rename to src/multi_renamed.py
         65,
         "R2 Major-2 diff missing `+++` header must fail-closed with exit 65"
     );
+
+    // 11. R7 Minor-2 回帰: `v2 extends v1 by o_h2 { update wm { known_v = 20 by o_a; } }` で
+    // 親ヘッダ起点 `o_h1` のファイル変更が `v2.wm` の Missing スロットへ過剰ファンアウトしない
+    let ws_ext = TempWs::new("iss8589_r7_extends_fanout")?;
+    ws_ext.write("src/h1.py", "H1 = 1\n")?;
+    ws_ext.write("src/h2.py", "H2 = 2\n")?;
+    ws_ext.write("src/field_a.py", "FA = 10\n")?;
+    let ext_schema = r#"
+schema ExtSch version 1 {
+  entity WithMissing "entity with missing slot" {
+    known_v: Z "known field";
+    miss_v: Z "missing field";
+  }
+}
+"#;
+    let ext_law = r#"
+law ExtLaw using ExtSch {
+  invariant required inv_miss(w: WithMissing) { w.miss_v >= 0 }
+}
+"#;
+    let ext_map = r#"
+archmap ExtMap using ExtSch {
+  origin o_h1 observed via static_analysis @ "src/h1.py:1-1";
+  origin o_h2 observed via static_analysis @ "src/h2.py:1-1";
+  origin o_a observed via static_analysis @ "src/field_a.py:1-1";
+  snapshot v1 by o_h1 {
+    subject wm: WithMissing {
+      known_v = 10 by o_a;
+    }
+  }
+  snapshot v2 extends v1 by o_h2 {
+    update wm {
+      known_v = 20 by o_a;
+    }
+  }
+}
+"#;
+    ws_ext.setup_ws(ext_schema, ext_law, ext_map)?;
+    assert_eq!(parse_env(&cli(&ws_ext, &["lock"]))?.exit_code, 0);
+    let d_h1 = parse_env(&cli(
+        &ws_ext,
+        &["diff", "--impact", "--changed", "src/h1.py"],
+    ))?;
+    assert_eq!(d_h1.exit_code, 0);
+    let impacted_h1: Vec<&str> = d_h1
+        .candidates
+        .iter()
+        .filter(|c| c.kind == "impacted_declaration")
+        .map(|c| c.label.as_str())
+        .collect();
+    assert!(
+        !impacted_h1.contains(&"ExtLaw.inv_miss"),
+        "R7 Minor-2 parent header `src/h1.py` must NOT fanout to updated child subject Missing slot: {impacted_h1:?}"
+    );
+    let d_fa = parse_env(&cli(
+        &ws_ext,
+        &["diff", "--impact", "--changed", "src/field_a.py"],
+    ))?;
+    assert_eq!(d_fa.exit_code, 0);
+    let impacted_fa: Vec<&str> = d_fa
+        .candidates
+        .iter()
+        .filter(|c| c.kind == "impacted_declaration")
+        .map(|c| c.label.as_str())
+        .collect();
+    assert!(
+        impacted_fa.contains(&"ExtLaw.inv_miss"),
+        "R7 Minor-2 explicit field anchor `src/field_a.py` must impact ExtLaw.inv_miss: {impacted_fa:?}"
+    );
     Ok(())
 }
 
@@ -2000,5 +2069,65 @@ archmap R6Map using R6Sch {
         ver_opt_after.exit_code, 0,
         "R6 Major-1 repaired overlay must satisfy fixed optional invariant R6Law.opt_tight: {ver_opt_after:?}"
     );
+
+    // 9. R7 Major-1 回帰: `--law-module ModA` に required 不変条件が 0 件のとき、
+    // 別モジュール `ModB` の違反 required 不変条件が `--each-violating` へ漏洩しない
+    let ws_r7 = TempWs::new("iss8592_r7_empty_law_module")?;
+    ws_r7.write("src/m.py", "M = 1\n")?;
+    let r7_schema = r#"
+schema R7Sch version 1 {
+  entity Svc "svc" {
+    val: Z "value";
+  }
+}
+"#;
+    let r7_law_a = r#"
+law ModA using R7Sch {
+  invariant optional opt_only(s: Svc) { s.val >= 50 }
+  change fix_svc(s: Svc, dv: Z) {
+    allow s.val = s.val + dv cost 1;
+  }
+}
+"#;
+    let r7_law_b = r#"
+law ModB using R7Sch {
+  invariant required b_strict(s: Svc) { s.val >= 100 }
+}
+"#;
+    let r7_map = r#"
+archmap R7Map using R7Sch {
+  origin sa observed via static_analysis @ "src/m.py:1-1";
+  snapshot v1 by sa {
+    subject s1: Svc by sa @ "src/m.py:1-1" { val = 10; }
+  }
+}
+"#;
+    ws_r7.write("schemas/s.atoms", r7_schema)?;
+    ws_r7.write("laws/mod_a.law", r7_law_a)?;
+    ws_r7.write("laws/mod_b.law", r7_law_b)?;
+    ws_r7.write("maps/m.archmap", r7_map)?;
+    ws_r7.write(
+        "archsig.workspace",
+        "workspace R7Ws {\n  root \".\";\n  schemas [\"schemas/s.atoms\"];\n  laws [\"laws/mod_a.law\", \"laws/mod_b.law\"];\n  maps [\"maps/m.archmap\"];\n}\n",
+    )?;
+    assert_eq!(parse_env(&cli(&ws_r7, &["lock"]))?.exit_code, 0);
+    let r7_res = parse_env(&cli(
+        &ws_r7,
+        &[
+            "solve",
+            "--change",
+            "ModA.fix_svc",
+            "--law-module",
+            "ModA",
+            "--snapshot",
+            "v1",
+            "--each-violating",
+        ],
+    ))?;
+    assert_eq!(
+        r7_res.exit_code, 0,
+        "R7 Major-1 `--law-module ModA` with 0 required invariants must NOT leak ModB.b_strict violation: {r7_res:?}"
+    );
+    assert_eq!(r7_res.verdict, Verdict::Established);
     Ok(())
 }
