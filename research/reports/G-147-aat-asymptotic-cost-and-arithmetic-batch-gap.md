@@ -9,6 +9,39 @@
 [n36]: ../../docs/note/n1036_nonlinear_minimal_realization_and_law_discovery.md
 [n40]: ../../docs/note/n1040_ten_problems_of_aat_and_shigure.md
 
+[反証済み no-go] **第3回の圧縮。** 各場所で解くこと、誤差率が零に近付くこと、ある件数で最適になることは互いに異なる。
+演算の追加により誤差を抑えられる一方、**既存の積を一定数ずつ使う追加方法には限界がある**（定理6）。
+これは追加方法についての不可能性である。GOAL 全体の不可能性は示していない。
+
+| 経路 | 得た結果 | 残る点 |
+| --- | --- | --- |
+| 同じ局所値 → 格子と件数 | 命題1。整数観測表で、極限と全ての大きい件数が既知でも指定件数の達成と係数幅は一様に決められない | 極限の正の差 |
+| 旧操作への検査追加 → 操作の拡張 | 命題2–3。有限個の追加検査は破れ、二つの可換なべきに分ける方法は一族で成功 | 可逆な場合の G からは整数の運用判断が残る |
+| 長さ・単発 → 反復幅 | 命題4。非可逆な操作と片逆を含む系で全観測を一斉に制御 | 上の一様な操作数制限は定理6で破れる |
+| 一定数の積 → 生成された代数 | 命題7。反例の全ての長さを、解に応じた和を一つ追加して制御 | 任意の Law に同じことができるか |
+
+[開予想] **継続。** 3回ごとの圧縮を行った。7条件と固有要件は下の査読表の通り。停止には至っていない。
+
+### 第3回の査読と照合
+
+[反証済み no-go] S の誤差条件と保存条件の両立を反証した。3者は中心候補にそれぞれ拒否権を行使した。
+
+| 査読 | 中心 S | 部分結果 |
+| --- | --- | --- |
+| 厳密性 | Major findings。定理6があらゆる定数を破る | No major findings。零環の除外と双対数の例の対象を明示。7色への縮小と Hall の評価を取得 |
+| 新規性・一般性 | Major findings。S から A、C 双方への帰結を採用できない | No major findings。操作追加後の全組での反証と同じ系列の回復が新しい部分 |
+| 工学 | Major findings。展開の項数は共用した演算回数と違う | No major findings。数式上の制御を運用全体に広げない |
+
+[反証済み no-go] 7条件は1で失敗、2・3・4は部分結果として一般の係数・鋭さと二つの障害（旧文字、有界個の積）を確保、5・6未達、7は部分通過。
+固有1では非可逆・非平坦でも測れるが中心が反証され、固有2では §2 の C 以外に無条件の達成を数えず、
+固有3では有限件からの見積もりと整数の採用に共通の正の許容幅を要する。
+
+[開予想] 残すのは命題4・定理6・命題7。固定個の積だけで足りるとの説明を退ける。
+次は解に応じて和を取る操作にすれば、全ての有限恒等式について有効な比較を一度に得られるかを調べる。
+
+<details>
+<summary>第1回　同じ局所値を返す三組、整数観測表の逆問題と係数幅（§§1–2）</summary>
+
 <a id="examples"></a>
 ## 1　同じ観測から分かれる三つの量
 
@@ -208,6 +241,11 @@ Davis–Putnam–Robinson–Matiyasevich の定理に反する。逆に有限個
 [開予想] **次の問い。** 残すのは共通の整性と、全ての大きい件数が分かっても一点に残る算術的な差である。
 退けたのは場所ごとの最適化と、極限で誤差を消せば有限件で達成できるとの説明である。
 次に、最適な件数の違いを一件あたり正の幅の差にまで保てるかを調べる。
+
+</details>
+
+<details>
+<summary>第2回　可逆な操作だけを扱う候補 G と、式ごとに費用を払う場合の比較（§§3–4）</summary>
 
 <a id="finite"></a>
 ## 3　有限の実現で一致する変更列を、どこまでの誤差で代用できるか
@@ -457,6 +495,441 @@ $Q=P*\langle t\rangle,\ j=\mathrm{id}$ として有限像の有無と同値に�
 可逆な語だけで測る G から、非可逆な操作、非線形な残差と更新、非平坦な係数変更を含む一般の実装費用に進めるか。
 特に長さで測る像と、実装の自由な行数が一致しない場合を次に判別する。
 
+</details>
+
+<details>
+<summary>第3回　予想 S の定義、反復幅の計算と非可逆な場合の部分証明（§§5.1–5.3）</summary>
+
+<a id="main"></a>
+## 5　式を選ぶ前に操作を増やす
+
+[開予想] **第3サイクル。** §1 の A、B、C はいずれも「各場所または一件で選び直せる写像」を同一視した。
+§3 では可逆な写像で、**どの試験も通る**という情報を、**試験を少し破ればどれだけ節約できるか**という量に移した。
+ここからは、非可逆な変更を含めて、全ての局所実現で同じ値になる観測の利用価格を比較する。
+同じ記録を何度も読む仕様では、別々の観測を選ぶたびに実装自体を作り替えてよいとは限らない。
+
+### 5.1　何を固定し、何を変えてよいか
+
+[開予想] §1 と同様に零環は除く。$R$ を有限表示された可換単位環、$E$ を $R$ 係数の非可換多項式の有限列とする。式を成分に分けて書く。
+$D$ は任意の可換 $R$ 代数である。$X$ は各 Atom に割り当てる $b$ 次正方行列の組。
+Law は $E(X)=0$、変更は代入の変更、係数を移す抽象化は環準同型とする。
+$f$ は観測の差を表す非可換多項式である。**有限恒等式**とは、全ての有限 $D$ と全ての $b\ge1$ で、全ての $E$ の解について $f(X)=0$ となることをいう。
+関数環の変数を $R$ に取れば、点、ジェット、混合標数での特殊化を一つの入力で指定できる。元の多項式に現れる有限個の係数を文字で与え、関係を課すこともできる。
+
+[開予想] 費用は実装の中間の自由な行数から測る。以下で反復するのは**既に選んだ一つの行列**である。反復した後の分解は自由に選び直せる。
+$$
+  s_D(B)=\inf_{n\ge1}\frac{\iota_D(B^{\oplus n})}{n}.
+$$
+§1 の $q_D$ は $X$ も本数ごとに最適化する点が違う。
+$h$ は稼働する部分を表す新しい文字である。式 $g$ の定数項の $I$ だけを $h$ に替えた式を $g^h$ と書く。
+$E'$ に現れる全ての文字 $Z$（未使用の指定文字も含む）について
+$$
+  L(E')=\{g^h:g\in E'\}\ \cup\ \{h^2-h\}\ \cup\
+            \{hZ-Z,\;Zh-Z: Z\text{ は新旧の文字}\}.
+$$
+列の重複を許す。$h$ も費用を払う対象である。厳密に満たす場合、像に制限すると $h$ は単位であり、残りで全操作は零である。
+
+[開予想] **予想 S。** $R,E$ だけから、新しい操作と関係を有限個加えた $E^+\supset E$ を一様に構成でき、次の二つが同時に成り立つ。
+
+* **保存。** 旧操作の積が有限種類になる $E$ の厳密解は全て、いくつかの組に増やせば $E^+$ の厳密解の中で使える。
+  正確には、ある $k\ge1$ の $kb$ 次解で、旧操作の第一組は元の解を直和因子として持つ。
+  全ての新旧操作を $b$ 次ブロックに切ると各ブロック行と列で非零なのは高々一つで、その値は元の操作の積である。空積も許す。
+* **誤差。** $R,E,f$ から常に停止して整数 $C\ge1$ を計算できる。$f$ が有限恒等式なら、**任意の** $D,b$ と
+  **制約を全く課さない**新旧操作と $h$ の代入について
+$$
+       s_D(f^h)\ \le\ C \sum_{e\in L(E^+)} s_D(e).                     \tag{8}
+$$
+
+[開予想] 保存は有限な表での実装を、配線の組替えと既存操作の合成だけで使い続けられることを言う。
+$k$ や積の長さには上限を置かない。特に $(8)$ の対象には、ブロック形でない代入、積が無限種類になる代入、零でも冪等でもない $h$ が全て含まれる。
+答えを出すのは二つの全域的なアルゴリズムである。有限恒等式かどうかの判定器は与えない。
+$E^+$ は観測 $f$ の選択前に一度だけ決まり、その後は任意の数の観測を試せる。
+(8) の右辺の $s$ を $\iota$ に替えても同値である。代入全体の $n$ 重直和に使い $n$ で割って極限を取れるからである。
+
+[紙上証明済み・査読通過] **保存が働く箇所。** 有限の環の各実現を残せば、保存の全主張が出る。
+まず有限恒等式は任意の $D$ の厳密解でも成り立つ。もし非零の成分があれば、係数と代入の成分が生成する有限型の可換 $\mathbb Z$ 代数 $B$ に下ろす。
+その元の零化イデアルを含む極大イデアルで局所化すると、まだ零でない。Krull の共通部分定理によりその極大イデアルの適当な冪で割っても残る。
+剰余体が有限であり（有限型 $\mathbb Z$ 代数の極大イデアルに対する零点定理）、各層はその上で有限次元だからこの商は有限。
+有限個の非零成分も有限直積で同時に残せる。$h$ の像が自由でないときも、厳密な $L(E)$ で $f^h=0$ である。
+実際、同様に有限環に下ろす。有限可換環は Artin 局所環の有限直積であり、各因子で直和因子は自由である。正階数では定義が適用でき、階数零なら $f^h=0$ は直接分かる。
+従って元の環でも非零成分は生じない。
+
+[紙上証明済み・査読通過] 次に厳密解の積の集合が有限のとき、各ブロックでの各等式に出る行列は
+その集合と零から式の各単項式に一つずつ選び係数を掛けて足したものであり、$k$ によらず有限種類である。
+これらの零と非零および元の積の相異を保つ有限商を一つ選ぶ。
+その商での持ち上げの非零ブロックを同じ積に戻せば、全ての等式が各ブロックで成り立つ。
+従って保存の試験は有限な実現だけで足りる。$f$ が有限恒等式でなければ、非零の値を取る有限な代入を持ち上げ $h=I$ とする。
+有限環で非零の行列 $A$ は $|\operatorname{im} A|^n\le |D|^{\iota_D(A^{\oplus n})}$ より $s_D(A)>0$。よって (8) はどの定数でも偽である。
+
+### 5.2　長さ、単発の幅、反復した幅の判別
+
+[開予想] [実験前の予測](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/issues/8626#issuecomment-8226560254) を比較する。
+長さの価格は有限長の任意の非零 $D$ 加群 $V$ で $\ell(\operatorname{im} A_V)/\ell(V)$ を取り上限を取るものとした。
+分解は $V$ に移せ、同じ行列の直和では長さが加わる。従って、この価格は常に $s_D$ 以下である。
+
+| 測り方と予想 | $2^{a-1}$、$D=\mathbb Z/2^a$ | $rt$、$D=\mathbb F_2[r,t]/(r^2,t^2)$ | $xy=1$ から $yx=1$ |
+| --- | --- | --- | --- |
+| L　長さで十分 | $1/a$ でも一様に制御 | $1/4$ まで下がる | 長さは一致 |
+| A　単発の幅が反復後も残る。制御には同じ式からの両側イデアルへの所属が必要 | 1 | 1 のまま | 追加式が必要 |
+| S　反復での分解。形式的な帰結よりも広く制御 | 1 | $1/2$ | 追加式は不要 |
+| 判別 | L の倍率が発散 | L、A とも外れる | A の必要性が破れる |
+
+[反証済み no-go] **L。** $a\ge2$。巡回加群に分けると $2^{a-1}$ の長さの価格は $1/a$。
+その $n$ 重直和は像が $n$ 元を必要とし、主イデアル環で自由加群の部分商に必要な生成元はその階数以下だから幅 $n$。
+$R=\mathbb Z,\ E=\{x=0\}, f=x$ を固定し、保存を満たすどの $E^+$ でも $x=0$ の一件の解を持ち上げる。
+$h=I$ のまま $x$ 全体を $2^{a-1}I$ に替えると各違反成分は $2^{a-1}$ 倍である。
+$k$ 件なら全ての長さ価格の和は $|L|k/a$ 以下、出力幅は $k$。
+従って $D$ に依存しない $C$ では (8) の右辺を長さに替えられない。これは補助操作を任意に選べるままの反証である。
+
+[反証済み no-go] **一回と二回。** 等標数の $r,t$ の環での (9) は [n1035 定理335、(1067)][n35] の例である。これと、構築に使わなかった $D=(\mathbb Z/4)[t]/t^2,\ r=2$ の両方を考える。
+$z=rt$ とする。長さの価格は $1/4$ である。実際、$zV$ の基底の原像が張る自由加群からの写像に核があれば、
+その中に極大イデアル $\mathfrak m$ で消える非零元がある。$D$ で $\mathfrak m$ に消される部分は $\mathbb F_2 z$ だけだから基底に関係が生じてしまう。
+長さ4の正則加群で上界を達成する。一方、
+$$
+ \binom r t \begin{pmatrix}t&r\end{pmatrix}=zI_2,\qquad
+ \iota_D(zI_n)=\lceil n/2\rceil .                                    \tag{9}
+$$
+下界は任意の分解 $zI_n=UV$、幅 $w$ で示せる。$U$ に単元があれば行と中間の基底を替えて一つの単位成分を分離し、
+出力の基底変更の逆を入力に行う。残りの行と列は $zI_{n-1}$ の幅 $w-1$ の分解となる。$V$ でも同様である。
+単元がないとき全ての成分は $\mathfrak m$ にある。$\mathfrak m/\mathfrak m^2$ の $r,t$ 成分だけを残すと
+$I_n=U_rV_t+U_tV_r$ が $\mathbb F_2$ 上で成立する。ゆえに $n\le2w$ である。
+同じ議論で $\mathfrak m\setminus\mathfrak m^2$ の元の反復幅は一件あたり1である。
+$z$ のみ $(9)$ で半分になる。多項式環での $rt$ は分数体での下界で1、二つの平方を消す非平坦な商で $1/2$、剰余体では0となる。
+
+[反証済み no-go] **三変数の独立な試験。** 体 $k$ 上の $x,y,z$ を使う交代行列
+$B=\left(\begin{smallmatrix}0&x&-y\\-x&0&z\\y&-z&0\end{smallmatrix}\right)$ は分数体で階数2である。
+多項式環でも $(x,y,z)^2$ で割っても反復幅は3である。
+実際、$B^{\oplus n}=UV$ の定数部は $U_0V_0=0$。
+一次部 $U_0V_1+U_1V_0$ に $x=I_2,y=E_{12},z=E_{21}$ を代入すると、左は階数 $6n$ になる。
+三つのブロック行を零と置くと、最後は $E_{12}E_{21}-E_{21}E_{12}$ が可逆なことから全成分が消える。
+右は $2(\operatorname{rank} U_0+\operatorname{rank} V_0)\le 2w$ 以下。
+二次以上を消した環での長さの価格は $3/2$。像は $\mathfrak m V$ の三重和に入り、$\mathfrak m V$ の三重和を消すので、全長の半分までである。
+$V=k^2\oplus k^2$ の前半から後半へ上の三つの写像を置き、この上限を達成できる。
+これは [n1035 (760)][n35] の一次係数による障害を、反復と長さの比較に使ったものである。
+
+[紙上証明済み・査読通過] **片逆の比較。** どの $D$ でも、$s(A+B)\le s(A)+s(B)$、$s(PAQ)\le s(A)$、$s(A^{\oplus n})=ns(A)$。
+それぞれ反復して分解し、劣加法による極限を取ればよい。さらに
+$$
+ s(I_j\oplus A)=j+s(A),\qquad s(I-XY)=s(I-YX).
+$$
+第一式の下界で、$I_{nj}\oplus A^{\oplus n}$ を幅 $w$ で分解する。
+恒等部分が分裂するため残りは $P\oplus D^{nj}\simeq D^w$ を満たす加群 $P$ を通る。
+実際、恒等部分への射影とそこからの包含の間が恒等で、他の入力からの像はその射影の核 $P$ にある。
+$P^{\oplus l}\oplus D^{nj}\simeq D^{l(w-nj)+nj}$ だから、$l$ 回使って $l$ を無限にすれば $n s(A)\le w-nj$。
+$w$ の最小を取り $n$ についても極限を取る。上界は直和でよい。
+第二式は $\left(\begin{smallmatrix}I&X\\Y&I\end{smallmatrix}\right)$ に左右両方から可逆な行列を掛け、どちらの対角から消去してもよいことから従う。
+これには射影加群の自由性も消去則も要らない。
+
+[反証済み no-go] $E=\{xy-I\}$、$f=yx-I$ では $E^+=E$ のままでも (8) が成立する。
+実際、$(Y+I-h)(X+I-h)-I$ と $YX-h$ の差は $(Y-Yh)+(X-hX)+(h^2-h)$。
+逆順でも同じ展開と上の第二式を使えば、出力幅は関係違反の幅の和に $s(h^2-h)$ を足したもの以下である。
+一方、片側無限の基底の左右のシフトを $x,y$ に取れば $xy=I,\ yx\ne I$。
+従って $f$ は元の両側イデアルに入らない。代数の中で等しいことを必要とする A はこの点でも破れる。(8) の右辺だけを単発の幅に替える操作は §5.1 の通り同値である。
+
+<a id="partial"></a>
+### 5.3　反復幅で有限恒等式を一斉に制御できる場合
+
+[紙上証明済み・査読通過] **命題 4。** 任意の $R$ と互いに素な $2\le p<q$ について、次の $E$ は S の二条件を満たす。
+$$
+       uv=vu=1,\qquad ux^p v=x^q,\qquad st=1 .
+$$
+さらに任意個の無制約の文字を加えてよい。$x$ は可逆でなくてよく、$t$ の逆として $s$ が働くのは式では一方だけである。
+追加の文字がこれらと可換である必要もない。結論は**全ての非可換多項式の観測**に同時に及ぶ。
+以下では $E^+$ で実際には $ts-1$ は零にならず、(8) はなお成立する。
+
+[紙上証明済み・査読通過] **拡張の作り方。** $x,u$ と可換な冪等元 $e$ と、$e$ を単位とする部分の文字 $y,a,a',b,b'$ を加える。
+後者の各文字は両側から $e$ を掛けても変わらないと指定する。加える式は
+$$
+ x^p e=x^p,\quad xy=yx=e,\quad aa'=a'a=bb'=b'b=e,\quad
+ axa'=x^p,\quad bxb'=x^q,\quad ab=ba,\quad ue=ba'.
+$$
+$e$ は構造を表す文字であり、全体の稼働を表す $h$ とは別である。$s,t$ と自由な文字には一切の追加式を置かない。
+
+[紙上証明済み・査読通過] **保存の証明。** 元の有限な積モノイドを $M$ とする。
+$x^q M\subseteq x^p M$ は $u$ による共役で濃度が同じなので等号。従って $x^p=x^{p+1}g$ となる $g$ があり、
+反復すると $x^p=x^{p+j}g^j$ である。十分先の周期の中の冪等な冪を $e$ とすれば $ex^p=x^p$ である。
+これは $x^p$ と $x^q$ のいずれの冪にも現れる唯一の冪等元だから $u$ と可換である。
+$xe$ の $e$ 上の位数を $N$ とする（零部分では1）。共役から $N$ は $pq$ と互いに素である。
+
+[紙上証明済み・査読通過] $k$ を $p^k\equiv1\bmod N$ となる正整数にし、組 $i=0,\ldots,k-1$ で $x$ を $x^{p^i}$ に替え、他の旧文字はそのまま複製する。
+$e$ は全組に同じものを使い、$y$ は各組の $xe$ の逆の冪、$a$ は $e$ を使い $i$ を $i-1$ へ巡回させ、$b=ua$ と置く。
+$e$ の像の上で $a$ は $p$ 倍のべきに移し、$u$ は $q/p$ 倍に移す。
+補いの部分では $x^p$ が既に零である。全ての式が成り立ち、逆向きの文字も同じ種類のブロックで作れる。
+この議論は $e$ の像が自由でない場合にも適用できる。
+
+[紙上証明済み・査読通過] **有限恒等式の検出。** 一時的に $ts=1$ も課した表示代数を $B$ とする。
+$B$ で零でない元は有限の係数環上の行列への写像で検出できる。次の三段階で示す。
+
+1. $x,u,v$ とその追加操作だけを取ると、$e$ により (5) の群環と $R\langle x,u,u^{-1}\rangle/(x^p)$ の直積になる。
+   前者で $x$ の共役は全て可換で、各語は平行移動と二つの指数で決まる。実際、§3.3 の最小指数の計算で、
+   二指数が零かつ $\sum \pm p^i q^j=0$ の語は単位元になる。逆は $\mathbb Z[1/(pq)]\rtimes\mathbb Z^2$ に作用を書けばよい。
+   有限個の相異なる語は $pq$ と互いに素な法と、両方の乗法位数の十分大きい公倍数を用いる有限商で同時に分離できる。
+   後者の基底は $u$ の冪の間に $x$ を挟み、$x$ が $p$ 個連続しない語である。
+   $u$ の指数を十分大きい法で読み、$x$ の全出現数が指定数を超える語も零とすれば、有限個の基底語をそのまま別の基底語として残せる。
+   これは巡回群と $x$ の語の積で $x^p$ を含む語および出現数超過の語を消す商であり、結合的である。
+2. この直積、$R[s,s^{-1}]$、自由な文字の代数の、$R$ 上の自由積を取る。
+   各因子に $R$ への増大写像を選ぶ。直積では群環側を使う。各因子には $1$ と増大イデアルの基底を合わせた基底がある。
+   実際、直積の群環の単位を全体の単位で置き換え、残りの各基底から増大値を単位倍して引けばよい。
+   各元を増大イデアルの基底語が隣り合うたび異なる因子から来る形の線形結合に直す。
+   手順1と、$s$ の指数を法で読むこと、自由語の次数を切ることで、使った有限個の基底を保ったまま各因子を有限自由にできる。
+3. 語長 $l$ 以下のこのような交互の語を空語も含めて基底にする。各因子の作用を別々に作る。
+   その因子で始まらない長さ $l$ 未満の語と、その頭に一つその因子の基底を足した語の組には左正則作用を置く。
+   残る長さ $l$ の語には増大写像で作用させる。この直和は単位的な作用で、長さ $l$ までの交互の積は空語に作用させると元の基底語を取り出す。
+   これが上の表示の独立性も示す。非零係数一つを残す $R$ の有限商に移せば検出できる。
+
+[紙上証明済み・査読通過] **誤差の証明。** 従って有限恒等式は $B$ で零であり、$E^+$ と $ts-1$ が生成する両側イデアルに入る。
+単位を $h$ で読み直せば $f^h$ は $L(E^+)$ と $ts-h$ の生成するイデアルに入る。実際、前者の稼働条件を課した商の中で
+$h$ の両側に挟まれた部分は $h$ を単位とし、そこで元のイデアル表示が使える。
+積と和での $s_D$ の不等式および §5.2 の片逆の評価を使えば (8) を得る。
+全域的な $C$ を得るには、有限環での反例と、最後のイデアル表示を並行列挙する。
+係数の等しさも $R$ の関係からの有限導出を列挙すればよい。前者が先なら1、後者なら積の項数の2倍と1の大きい方を返す。
+他の文字を $x=e=a=b=0,\ u=v=1$（対応する逆や $y$ も零）とすれば、片側シフトにより $ts-1$ は $E^+$ の代数では非零のままである（$R\ne0$）。
+
+[反証済み no-go] **ここでも旧文字だけでは足りない。** $p=2,q=3,\ R=\mathbb Z$ に戻り、追加が旧文字だけの有限個の有限恒等式だとする。
+$s=t=1$ とし、自由文字は零、$x,u$ は群の文字とする。
+各追加式の各項を有限像で一致する語ごとに集めると、係数和が零である。
+有限個の異なる類を分ける有限商の直積を取り、正則置換を全ての素数で読めば分かる。
+よって命題2で有限個の語の差として近似できる。
+一方、$x^p$ と $u^i x^p v^i$ の積の順を入れ替えた差は全ての $i$ で有限恒等式である。上の $e$ の上では可換であり、残りでは零だからである。
+命題2で $x$ を $x^{2^d}$ に替えたとき、この式の $i=d+2$ は $\theta_{d+1}$ の残る語と同じ階数差を持つ。
+これが有限個の旧式だけで全観測を扱えるという説明を退ける。
+
+</details>
+
+<details>
+<summary>第3回　有界個の積による拡張を全て退ける反例と、その修復（§§5.4–5.5）</summary>
+
+<a id="monomial"></a>
+### 5.4　どれだけ組を増やしても、既存の操作の積だけでは一般に失敗する
+
+[反証済み no-go] **定理 6（第3回の反証）。** 予想 S の**保存と誤差を同時に満たすことはできない**。
+ある固定した $R,E$ に対し、保存を満たすどの有限の $E^+$ にも、(8) の定数が存在しない有限恒等式がある。
+計算可能性を外しても、$h=I$、誤差を測る場所を複素数体だけにしても破れる。
+新しい操作については条件を緩め、各入力ブロックから出す非零の項を一つから任意の一様有界個に増やし、
+各項に任意のスカラーを掛けてもよい。旧操作には S の条件を置く。
+
+[反証済み no-go] **考え方。** 左端と右端の間に何個の中間点を置いても、有限の厳密解なら端から端への積が零になる Law を書く。
+長い一列を作ると、その積だけを生かし、一周期に一度だけ違反させることができる。
+このままでは長い積を別の文字に入れて検査される危険がある。
+そこで各点の値を同じ有限群の異なる表現で読み、**どんなに長い操作の積も一つの群元に戻す**。
+少数の群元の線形結合が零かどうかは、後述の補題により少数の点の色だけで決まる。
+その点以外に穴を開けて厳密解に直せるため、補助操作を含めて違反を低い階数に集中できる。
+保存は、操作の積の取り方を厳密解から誤差を測る代入へ移すときに使う。
+
+#### 一つの位置の値を有限群で読む
+
+[反証済み no-go] $H=\operatorname{PSL}_2(\mathbb F_{47})$、位数 $51888$ とする。使う性質は以下である。
+
+* $H$ は非可換単純群で中心が自明である。ここは $\operatorname{PSL}_2$ の既知の単純性定理を使う。
+* 色11種類を、互いに同型でない48次元の複素既約表現 $\rho_i$ で表す。
+  各表現は射影的にも忠実で、$H$ のどの自己同型で移しても型が変わらず、非自明な位数47の元の指標値は常に1。
+  $R_0=\mathbb Z[\zeta_{23},1/|H|]$ 上で行列も各型への中心射影 $P_i$ も書ける。
+
+[反証済み no-go] 後者を確認する。射影直線上の代表ベクトルを一つずつ固定する。行列で移る先の代表のスカラー倍を、
+$\mathbb F_{47}^{\times}/\{\pm1\}$ の非自明な指標に通して、その点への置換に掛け合わせる。
+逆指標の各対から一つ取れば11個ある。これは点安定群の一次元指標からの誘導である。
+二つの型の絡作用素の行列成分は対角と、それ以外の二つの軌道で決まる。
+対角の自由度は指標が一致したときだけ1。
+異なる二点を固定する対角行列は両点の代表に逆向きの倍率で作用するので、非対角では指標が逆のときだけ自由度1である。
+各点安定群は全てのスカラー類を持つ。これで既約性と相異を得る。
+射影核は単純性から自明である。位数47の元の固定点は一つで、そこでの倍率は符号を除き1。
+中心射影には通常の指標公式 $P_i=48\sum_{g\in H}\chi_i(g^{-1})g/|H|$ を使う。
+
+[反証済み no-go] 自己同型は Sylow 47 部分群を置換する。この部分群は48点のそれぞれに対応する（各点の平行移動群である）。
+従ってその置換での共役が射影直線上の $H$ の作用を移す。
+$\operatorname{PGL}_2$ の作用を合成して $\infty,0,1$ を固定すれば、平行移動群を正規化して0と1を固定する。
+素体の加法群は1で生成されるため、残った置換は恒等である。
+$\operatorname{PGL}_2$ の共役は代表ベクトルの取り直しに過ぎず、各型を保つ。
+
+#### 固定する Law と全ての有限実現で消える積
+
+[反証済み no-go] $R=R_0\times R_0,\ c=(1,0)$ とする。以下の各式は残差に $c$ を掛けて課す。
+加えて**各旧文字** $X$ に $(1-c)(X-I)=0$ を課す。まず $H$ の乗法表を群の文字で書き、別の可逆文字 $a,d,v$ とその逆を入れる。
+$$
+ dad^{-1}=a^2,\qquad av=va .
+$$
+$H$ は $aHa^{-1}$ とも $vHv^{-1}$ とも要素ごとに可換とする。
+$\sum_i P_i=1$ を課し、以下の11色に対応させる。
+表中の $L,M,B,C$ は文字を増やさず $P_i$ の線形結合として読む。
+
+| 色 | $L$ | $M$ | $B$ | $C$ |
+| --- | --- | --- | --- | --- |
+| 穴 $0,A_a,D_a,A_v,D_v$ の5種類 | 0 | 0 | 0 | 1 |
+| 左端 $L_{++},L_{-+},L_{+-}$ | 第一符号 | 0 | 0 | 第二符号 |
+| 中間 $M_{++},M_{+-}$ | 0 | 1 | 0 | 第二符号 |
+| 右端 $B_{++}$ | 0 | 0 | 1 | 1 |
+
+[反証済み no-go] $F_j=v^j F v^{-j}$ と書く。距離1の禁止条件と三つの更新則を課す。
+$$
+ \begin{aligned}
+  P_{A_g}\, gP_{D_g}g^{-1}&=0\quad(g=a,v),\qquad C^2=I,\\
+  aLa^{-1}&=-LC,\qquad
+  aMa^{-1}=C_{-1}MC,\qquad
+  aBa^{-1}=C_{-1}B.
+ \end{aligned}
+$$
+$n\ge3$ に対して $f_n=cL M_1\cdots M_{n-2} B_{n-1}$ を取る。
+$a$ で共役すると隣り合う $C_j$ が順に相殺され、$-f_n$ になる。遠い位置の可換性は使っていない。
+有限環の $c$ 成分では $a$ は二乗と共役で位数が奇数である。2 が単元なので $f_n=0$ である。
+これで全ての $n$ に対する有限恒等式を得た。
+
+#### 厳密解をたくさん一緒に置く
+
+[反証済み no-go] 奇数 $P\ge3$ を取り、$m$ を法 $P$ での 2 の位数とする。可解群
+$$
+ T=(\mathbb Z/P\rtimes_2\mathbb Z/m)\times\mathbb Z/n,\qquad
+ (r,j,x)(s,l,y)=(r+2^j s,j+l,x+y)
+$$
+を位置の集合に取る。三座標の単位移動を $a_0,d_0,v_0$ と書く。
+位置の時刻を $\tau=2^{-j}r\bmod P$ の $0,\dots,P-1$ の代表、列を $x$ とすれば、右から $a_0$ を掛けると時刻、
+$v_0$ を掛けると列が一つずつ進む。$d_0a_0d_0^{-1}=a_0^2$ は厳密に成立する。
+全位置に $H$ の成分を一つずつ置き、左移動と合わせた群 $G=H^T\rtimes T$ を取る。
+元の $H$ は単位位置に、$a,d,v$ は上の三つの移動に取る。ここで $n,P$ が変わっても $E$ は変えない。
+
+[反証済み no-go] 色配置 $\xi:T\to\{1,\ldots,11\}$ ごとに、$G$ を次の複素空間 $W$ に作用させる。
+$$
+ W=\bigoplus_{t\in T}\bigotimes_{z\in T}\mathbb C^{48},\qquad
+ \lambda=(\lambda_s)_{s\in T}\in H^T\ \longmapsto\
+       \bigotimes_{z\in T}\rho_{\xi(z)}(\lambda_{tz}) \quad(t\text{ 区画上}).
+$$
+$w\in T$ は区画 $t$ を $wt$ に送り、内部は変えない。この式で $w\lambda w^{-1}$ の $s$ 成分は $\lambda_{w^{-1}s}$ になるので群作用である。
+恒等になるには移動が自明で、各テンソル因子がスカラーでなければならない。射影的な忠実性からこの作用も忠実である。
+位置 $s$ の $H$ の型射影は区画 $t$ で $\xi(t^{-1}s)$ を読む。従って上の式が成立するかどうかは、各位置から右に時刻と列を進めて、表で直接検査できる。
+
+[反証済み no-go] **意図的な誤りとその修復。** 次の配置 $\xi_*$ を作る。
+
+* 列0は $C=1$、$L=(-1)^\tau$ の左端。
+* 列1から $n-2$ は $M_{++}$、最後は $B_{++}$。
+
+[反証済み no-go] 違反は最終時刻から0へ戻るときの列0だけ。
+これを直すには任意の中間列 $i$ を全時刻で穴 $0$ にし、時刻 $P-1$ に限って列 $0,\ldots,i-1$ の $C$ を $-1$ にする。
+最終時刻は偶数だから左端にも対応する色がある。列0では余分な負号が消え、その右側では負号が対になる。
+一つだけ残るところは穴なので両辺が零である。よって全式が満たされる。
+これらの厳密な配置に、さらに $g=a,v$ のそれぞれについて、全体が穴で単位位置に $A_g$、
+任意の位置 $w\notin\{1,g_0\}$ に $D_g$ を置き、他を $0$ としたものを全て加える。禁止した隣接は生じない。
+この有限個の厳密な配置の表現の直和を $\pi$、次元を $b$ とする。
+各旧文字の値を $(\pi(g_X),I_b)$ とすれば $\mathbb C\times\mathbb C$ 上で積の有限な厳密解ができる。
+
+#### どのように組を増やしても残るもの
+
+[反証済み no-go] 保存で得た $kb$ 次解を取る。各旧文字の第二成分は全体で恒等であり、零でない旧ブロックは必ず $(\pi(g),I_b)$ である。
+従って旧文字は全てブロック対角である。各対角で第一成分に使う群元を読む。
+$\pi$ は忠実なので、元の $H$ の行先は準同型 $H\to G$ になっている。$T$ は可解だからその像は $H^T$ の中である。
+各位置への射影は自明か自己同型である。
+
+[反証済み no-go] 非自明な位置の個数を $r$ とする。各区画で位数47の元の規格化した跡を取ると、テンソル積から $48^{-r}$。
+指定した型の射影の和が単位なので、そこには11種類の表現しかなく、同じ跡は $1/48$ である。従って位置はただ一つ $s$ に決まる。
+$g=a,v$ の行先の移動成分を $u$ とする。可換条件から $us\ne s$ である。同じ位置では $H$ 全体どうしが可換となってしまう。
+また $s^{-1}us\ne g_0$ なら、単位位置に $A_g$、$s^{-1}us$ に $D_g$ を置いた厳密な配置の区画 $t=s$ で、禁止条件に反する。
+自己同型や位置ごとの内部共役は型を変えないためである。従って $s^{-1}us=g_0$。
+
+[反証済み no-go] ここで**全ての組の全てのブロックを、同じ群元の $\xi_*$ での作用に移す**。
+係数は第一成分だけを取り、各ブロックの新しい次元は $\dim W$ とする。$h=I$ とする。
+旧 $H$ の位置は組ごとに異なってよい。各組で $v$ の $i$ 乗により位置は $s v_0^i$ に移る。
+従ってどの組でも $f_n$ は $t^{-1}s$ の列が0のときだけ符号つき恒等となり、出力階数を全次元で割った値は $1/n$。
+最初の一組だけで測ると $k$ で薄まる問題があり、そのために二種類の禁止条件を使った。
+
+#### 少数の積の和が零かどうかは、少数の位置だけで決まる
+
+[反証済み no-go] $r$ 個の $H^T$ の元を取る。これらのテンソルの線形結合が零であるかどうかを決めるために、
+高々 $(r-1)(r-2)$ 個の位置だけで色を読めば足りる（$r=1$ なら零個）。
+しかも位置の集合 $J$ は**各元の成分だけ**から選べる。
+
+[反証済み no-go] 最初は $J$ を空とし、各元を別の組にする。
+異なる組の代表二つが $J$ の外で $r-1$ 箇所未満しか異ならなければ、その相違点全てを $J$ に入れ、二組を併合する。
+各組の中では $J$ の外の成分は全て等しい。併合は高々 $r-1$ 回なので所要の個数に収まる。
+最後に $J$ の外の代表テンソルはどの色配置でも線形独立である。
+実際、一組を指定して、他の各組につき指定組と異なる点を一つずつ重複なく選べる。
+その点の二つの行列は比例しない。指定組を消さずに他方だけを消す線形汎関数を取り、残る点では指定組を消さない線形汎関数を取る。
+積を取ると指定組だけが残る。従って零かどうかは各組の $J$ 上での線形結合だけで決まる。
+
+[反証済み no-go] **量化の順と階数。** $E^+$ を先に固定する。各式を展開し、一つの入力ブロックから出る項数の上限 $r_0\ge1$ を取る。
+各文字の許す項数が $K$ なら、単項式ごとに $K^{\text{長さ}}$ を足せばよい。
+$n=r_0^2+3$ に固定する。$P$ はこれ以後いくらでも大きく取る。上の持ち上げは $P$ ごとに違ってよい。
+
+[反証済み no-go] 一式・一入力ブロックを取り、出力ブロックと移動 $w$ が同じ項ごとに集める。
+各群元を $w\lambda$ と書けば、区画 $t$ で移動前に $H^T$ の元を作用させる形である。
+元の直和では全ての厳密な配置で各和が零である。実際、同じ入力区画から別の移動は別の区画へ行く。
+各和に上の補題を適用し、読む位置を元の添字で $J$ とする。区画 $t$ では $t^{-1}J$ の色だけでよい。
+この選び方は $t$ によらない。$t^{-1}J$ に時刻 $P-1$ の位置が入る $t$ の割合は高々 $|J|/P$。
+それ以外では、中間列が $|J|$ より多いので読まない列に穴を開けて修復できる。
+従って同じ線形結合は $\xi_*$ でも零である。ここで修復に用いる列は和ごとに選び直してよい。
+実際に残差を測る代入は一つの $\xi_*$ に固定したままである。
+
+[反証済み no-go] 各入力ブロックについて例外の区画の割合は和を全て合わせても高々 $r_0^3/P$。
+その区画以外の全列が零なので、$k$ を掛けた後でも一式の階数を全次元で割った値は同じ上限を持つ。
+従って (8) は $1/n\le C|E^+|r_0^3/P$ を要求する。$P$ を奇数のまま大きくして矛盾。
+**固定した** $R,E$、**任意の**有限拡張、その後で**一つの** $f_n$、最後に全ての $C$ を破る列、という順である。
+
+[反証済み no-go] **非平坦な別例。** $R=R_0[\epsilon]/\epsilon^2$ にして、上の $c$ を掛ける前の式を課す。
+$(1-c)(X-I)=0$ の代わりに、各旧単元文字に別の旧文字 $Y_X$ と式 $Y_X=\epsilon(I+X)$ を加える。
+先の $\pi$ を $\mathbb C[\epsilon]/\epsilon^2$ に定数として移し、$Y_X$ を指定した厳密解では、積の値は群元、$\epsilon$ 倍の二群元の和、零のいずれかだから有限である。
+持ち上げの各単元文字は剰余で可逆だから各行に群元のブロックが一つある。これが非対角なら $Y_X$ に非零ブロックが二つ現れる。
+従って旧単元文字は全てブロック対角である。後は $\epsilon$ で割った商で上の証明を使える。
+積環に特有の分解だけで起きる障害ではない。
+
+[反証済み no-go] **どこまで小さくできるか。** 奇数時刻の最小の非自明な巡回は3である。長さを固定した検査では中間列が一つもなければ修復できない。
+$J$ の上界は併合手順としては鋭い。全て同じ基準列のほかに $r-1$ 本の列を用意し、各々を基準列から互いに素な $r-2$ 個ずつの位置だけ変えれば達する。
+これは上の一定の閾値で併合する手順についての鋭さである。必要な最小色数や最小の群は未確定である。
+
+[反証済み no-go] **位置数の最良の上限（厳密性査読での強化）。** Hall の結婚定理を使うと、一般のテンソルの補題で
+$|J|\le\max(0,r-2)$ で足りる。各組を一つずつ指定し、他の各組に、指定した組と代表が異なる $J$ 外の点を一つずつ重複なく割り当てたい。
+できなければ、ある $d$ 組について候補の和集合が $d-1$ 個以下である。これを $J$ に加え、指定組とこの $d$ 組を併合する。
+組数は $d$ 減り、費用は $d-1$ 以下だから、一回でも併合すれば合計 $r-2$ 個以下。停止時には上の線形汎関数が使える。
+各和の項数を $r_i$ とすれば $\sum_i|J_i|\le\sum_i r_i\le r_0$。従って $n=\max(4,r_0+1)$ とし、一式の例外率を $r_0/P$ にできる。
+
+[反証済み no-go] 非比例性だけを仮定するならこの位置数は小さくできない。
+$r\ge3$、位置は $r-2$ 個、各項 $j=1,\dots,r$ の因子を全て $\operatorname{diag}(1,j)$ とする。
+テンソルを列とみたときの行空間は $j^0,\ldots,j^{r-2}$ の張る空間である。
+任意の一箇所だけ $\operatorname{diag}(1,j^2)$ に替えると $j^{r-1}$ が現れ、Vandermonde の独立性から、もとの線形関係の一つが破れる。
+従って事前に省ける位置は一つもない。これは $H$ の表現だけに制限した下界ではない。
+
+[反証済み no-go] **さらに7色への縮小（厳密性査読で得た別証明）。** 二つの禁止条件と四つの専用の穴およびその配置は全て消せる。
+$H$ と $vHv^{-1}$ の可換性は残す。$n\ge4$ だから $i=2$ の修復配置がある。
+各組で $a,v$ の移動を位置 $s$ で共役し直して $\alpha=s^{-1}u_a s,\ \beta=s^{-1}u_v s$ とする。
+$dad^{-1}=a^2$ の第二・第三座標から $\alpha=(r,0,0)$。
+高さ0、列0で $L(\tau+r)=L(\tau+1)$ となる。奇数周期で隣接する符号が同じ場所は一箇所なので $r=1$。
+$av=va$ より $\beta=(u,0,w)$ となる（$m$ は2の乗法位数）。
+同じ修復配置の高さ0、時刻 $P-1$、列1の位置 $y$ では $M=1,\ C=-1$。
+更新後も $M=1$ なので $C(y\beta^{-1})=-1$。この高さでは負の箇所は同時刻の列0と1だけである。
+従って $u=0,\ w\in\{0,1\}$。$w=0$ は可換性に反する。これで $\beta=v_0$ が従う。
+7色なら上の議論で47を31、48を32、23を15、51888を14880に替え、位数15の巡回群の非自明指標の逆対7組を使える。
+
+[反証済み no-go] **既知との差。**
+奇数周期での符号反転と末端の違反は [n1035 §12.3][n35] で既に使われ、同 §39.6 は旧表示で有限個の積では不足することを示している。
+ここでの追加は、任意の有界個の項で作る操作を新たに許し、いくら組を増やしても全ての組で誤差が残ることである。
+文献上の初出を主張しない。
+
+### 5.5　反証をどう取り込むか
+
+[紙上証明済み・査読通過] **命題 7。** 上の同じ $E$ で、新操作を**既存操作の積の $R$ 係数線形結合**まで許し、その項数を個々の解に応じて変えるだけで、
+破れた全ての $f_n$ に (8) を同時に回復できる。ここでは $f_n$ 以外の全恒等式までは主張しない。
+
+[紙上証明済み・査読通過] $c$ の側で $T=Ca,\ N=vM,\ D'=vB$ と置くと
+$$
+ aL=-LT,\qquad TN=NT,\qquad TD'=D'a.
+$$
+例えば $Ca vM=C v C_{-1}MCa=vMCa$ である。新たな一文字 $P'$ に
+$$
+    LP'=-L,\qquad P'N=NP',\qquad P'D'=D'
+$$
+を課す（残差に $c$ を掛ける）。有限な積の解では $c$ の側の $a$ の位数 $m$ が奇数なので、$P'=cT^m$ を取れる。
+これは元の解を一組のままで保つ。$C$ は群元の線形結合であり、$T^m$ を展開したときの項数を固定する必要はない。
+
+[紙上証明済み・査読通過] 逆に $L(P'N^j)D'$ を左右の順で計算すると $2LN^j D'=0$。
+$f_n=cLN^{n-2}D'v^{-(n-1)}$ だから、2 の可逆性により実際にイデアル表示がある。
+$j$ 回の交換と両端の二式で表示でき、$h$ に移したときも §5.3 と同じ有限列挙で誤差定数を取れる。
+ここで $P'$ は各解に依存してよいが、その三つの式は $n$ にも元の解にも依存しない。
+
+[開予想] **引継ぎ。** 保つのは、全ての既存の有限実現を残し、後から選ぶ全観測に対する誤差を同時に測るという要求である。
+退けるのは、補助操作が一定数の既存の積だけを読めば十分という説明である。
+次は、元の操作から生成した代数の全体を使うことが、任意の Law にも十分かを判別する。
+
+</details>
+
+<details>
+<summary>第1回と第2回の独立査読・7条件・GOAL との照合</summary>
+
 ### 第1回の査読と照合
 
 [紙上証明済み・査読通過] 三者は構築時の履歴を引き継がず、中心候補と部分結果を別々に審査した。
@@ -486,6 +959,8 @@ $Q=P*\langle t\rangle,\ j=\mathrm{id}$ として有限像の有無と同値に�
 5は A のみ、6は償却を打ち切る限界のみ、7は部分通過。
 固有1では $D=\mathbb Z/p^a$ 上の $p^{a-1}I$ の長さの比 $1/a$ と幅の比1が食い違う。
 固有2は整数観測表での全件数の比較、固有3は共用や分岐を含めた二つの採用判断へ進む。
+
+</details>
 
 <details>
 <summary>第1回の有限検算　単純因子と整数条件</summary>
@@ -1585,6 +2060,1202 @@ index 2 480 (6, 0, 0, 0) 476
 without G, n, disjoint edges 240 120
 index 2 4800 (6, 0, 0, 0) 4796
 without G, n, disjoint edges 2400 1200
+```
+
+</details>
+
+<details>
+<summary>第3回の長さと幅、片逆、非可逆な操作の拡張（Python 3、標準ライブラリ）</summary>
+
+[有限計算で支持された予想] 一つ目では (9) を実現する全ての幅1の因子を列挙。後半は二次行列の片逆の試験で、$h$ は法2と3で全数、法4では対角と左上・右下が零で右上が非零の場合を用いる。三変数の試験では二次の置換後の像を列挙する。二つ目は §5.3 の構成を冪零部つきで計算する。$\mathbb Z/12$ では周期部分の $e$ を4倍の射影に取り、自由でない直和因子を含める。最後は法2、3、4、6 の二次の $u,x$ を全列挙し、合格数、非零で冪零な数、非自明な $e$ を持つ数を表示。
+
+```python
+from itertools import product
+from fractions import Fraction
+
+# ふたつの長さ4の局所環。元は a+b*t、前者の a,b は F2[r]/r²、後者では Z/4。
+def tests(mixed):
+    def add4(x,y):
+        return (x+y)%4 if mixed else x^y
+    def mul4(x,y):
+        return x*y%4 if mixed else ((x%2)*y)^((y%2)*(x&2))
+    def add(x,y):
+        return add4(x%4,y%4)+4*add4(x//4,y//4)
+    def mul(x,y):
+        a,b=x%4,x//4
+        c,d=y%4,y//4
+        return mul4(a,c)+4*add4(mul4(a,d),mul4(b,c))
+    elems=range(16)
+    inv={a:next(b for b in elems if not add(a,b)) for a in elems}
+    def sub(x,y):
+        return add(x,inv[y])
+    def price(x):
+        return 0 if x==0 else 1 if x==8 else 2  # s の2倍、同型類は本文で証明
+    widths=sum([mul(a,c),mul(a,d),mul(b,c),mul(b,d)]==[8,0,0,8]
+               for a,b,c,d in product(elems,repeat=4))
+    assert widths and mul(2,4)==8 and mul(2,2)==mul(4,4)==0
+    print("mixed",mixed,"one-column factorizations",widths)
+    # 一般の h で全ての片逆、左右の補正と15種類の非零係数
+    peak,ok=Fraction(0),0
+    for h,x,y in product(elems, repeat=3):
+        err=[sub(mul(x,y),h),sub(mul(h,h),h)]
+        err += [sub(mul(v,h),v) for v in (x,y)]*2
+        target=sub(mul(y,x),h)
+        total=sum(map(price,err))
+        if not total:
+            assert not target
+            ok+=1
+        else:
+            peak=max(peak,Fraction(price(target),total))
+        assert all(price(mul(c,target))<=price(target) for c in elems)
+    print("triples",16**3,"exact",ok,"peak",str(peak))
+
+tests(False)
+tests(True)
+
+# 全ての F2, F3 の 2 次行列。 Z/4 は h を非単元が対角の例と非対角に絞る
+def mat_tests(q):
+    d=list(product(range(q),repeat=4))
+    ix={x:j for j,x in enumerate(d)}
+    def mul(x,y):
+        a,b,c,e=x
+        r,s,t,u=y
+        return ix[((a*r+b*t)%q,(a*s+b*u)%q,(c*r+e*t)%q,(c*s+e*u)%q)]
+    def rank(x):
+        if not any(x):
+            return 0
+        a,b,c,e=x
+        if q==4 and not any(v%2 for v in x):
+            return 1+((a*e-b*c)//4)%2
+        return 1+int((a*e-b*c)%q!=0)
+    R=[[rank(tuple((a-b)%q for a,b in zip(x,y))) for y in d] for x in d]
+    P=[[mul(x,y) for y in d] for x in d]
+    rows=range(len(d))
+    trial=rows if q!=4 else [j for j,(a,b,c,e) in enumerate(d)
+                             if (not b and not c) or (b and not a and not e)]
+    count=exact=0
+    best=Fraction(0)
+    for h in trial:
+        g=R[P[h][h]][h]
+        cost=[R[P[v][h]][v]+R[P[h][v]][v] for v in rows]
+        for x in rows:
+            for y in rows:
+                e=R[P[x][y]][h]+cost[x]+cost[y]+g
+                f=R[P[y][x]][h]
+                count+=1
+                assert f<=e+g
+                if e==0:
+                    exact+=1
+                elif f>best*e:
+                    best=Fraction(f,e)
+    print("base",q,"triples",count,"exact",exact,"peak",str(best))
+for q in (2,3,4):
+    mat_tests(q)
+
+# 一次係数を二次行列で置換して三変数の下界を検査
+for q in (2,3,5):
+    def image(v):
+        a,b,c,d,e,f=v
+        return (c-f,d,-a,b*(-1)+e,b,-c)
+    # ブロック [0,I,-E12; -I,0,E21; E12,-E21,0] をそのまま計算
+    im={tuple(z%q for z in image(v)) for v in product(range(q),repeat=6)}
+    assert len(im)==q**6
+    print("skew",q,"image",len(im))
+for a in range(2,13):
+    q=2**a
+    assert {q//2*i%q for i in range(q)}=={0,q//2}
+print("length denominator",list(range(2,13)))
+```
+
+```text
+mixed False one-column factorizations 96
+triples 4096 exact 9 peak 1
+mixed True one-column factorizations 96
+triples 4096 exact 9 peak 1
+base 2 triples 4096 exact 13 peak 1
+base 3 triples 531441 exact 73 peak 1
+base 4 triples 1835008 exact 101 peak 1
+skew 2 image 64
+skew 3 image 729
+skew 5 image 15625
+length denominator [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+```
+
+```python
+from itertools import product
+from math import gcd
+
+# 各行に高々一つの非零成分を持つ行列を (列,値) で表す。零行の列は0。
+def test(p,q,n,mixed):
+    k=1
+    while pow(p,k,n)!=1:
+        k+=1
+    base,unit=(12,4) if mixed else (5,1)
+    z=(0,0)
+    d=n+p
+    def times(a,b):
+        def entry(j,v):
+            l,w=b[j]
+            w=w*v%base
+            return (l,w) if w else z
+        return tuple(entry(*r) for r in a)
+    def one(d):
+        return tuple((i,1) for i in range(d))
+    def power(x,l):
+        out=one(len(x))
+        while l:
+            if l%2: out=times(out,x)
+            x,l=times(x,x),l//2
+        return out
+    def diag(arr):
+        return tuple((i+j*d,v) if v else z
+                     for j,a in enumerate(arr) for i,v in a)
+    def perm(r):
+        return tuple((r*i%n,1) for i in range(n))+one(d)[n:]
+    # x は位数 n の部分と冪零度 p の部分をもつ。u は添字に q/p を掛ける。
+    x=tuple(((i-1)%n,unit) for i in range(n))+(z,)+tuple((i-1,1) for i in range(n+1,d))
+    u,v=perm(p*pow(q,-1,n)%n),perm(q*pow(p,-1,n)%n)
+    e=power(x,n*(1+p//n))
+    assert times(e,e)==e and times(u,v)==one(d)
+    assert times(times(u,power(x,p)),v)==power(x,q)
+    assert all(times(power(x,p),power(x,j))==power(x,j+p) for j in range(n))
+    # x の nilpotent 部分を残したまま第一組に入れる
+    X=diag([power(x,pow(p,j)) for j in range(k)])
+    Y=diag([times(e,power(x,(-pow(p,j))%n)) for j in range(k)])
+    E=diag([e]*k)
+    U,V=(diag([a]*k) for a in (u,v))
+    def shift(step):
+        return tuple((i+((j+step)%k)*d,v) if v else z for j in range(k) for i,v in e)
+    A,A1=shift(1),shift(-1)
+    B,B1=times(U,A),times(A1,V)
+    assert X[:d]==x and times(U,V)==one(d*k)
+    for a,b in ((X,Y),(A,A1),(B,B1)):
+        assert times(a,b)==times(b,a)==E
+    assert times(times(A,X),A1)==power(X,p)
+    assert times(times(B,X),B1)==power(X,q)
+    assert times(A,B)==times(B,A) and times(U,E)==times(B,A1)
+    assert times(times(U,power(X,p)),V)==power(X,q)
+    for j in range(1,9):
+        a=power(X,p)
+        b=times(times(power(U,j),a),power(V,j))
+        assert times(a,b)==times(b,a)
+    return d,k,sum(v!=0 for i,v in E)
+for p,q in ((2,3),(3,5),(5,7)):
+    for mixed in (False,True):
+        rows=[(n,*test(p,q,n,mixed)) for n in range(2,26) if gcd(n,p*q)==1]
+        print(p,q,mixed,"count",len(rows),"max blocks",max(rows,key=lambda row:row[2]))
+# 有限行列全数調査。2×2 の x に可逆性を仮定しない
+def all_pairs(l,p,q):
+    mats=list(product(range(l),repeat=4))
+    def mul(m,n):
+        a,b,c,d=m
+        e,f,g,h=n
+        return ((a*e+b*g)%l,(a*f+b*h)%l,(c*e+d*g)%l,(c*f+d*h)%l)
+    I=(1,0,0,1)
+    invertible={u:v for u in mats for v in mats if mul(u,v)==I}
+    count=nil=nonunit=0
+    for x in mats:
+        powers=[I]
+        while True:
+            y=mul(powers[-1],x)
+            if y in powers:
+                j=powers.index(y)
+                break
+            powers.append(y)
+        period=len(powers)-j
+        def f(r):
+            return powers[r] if r<j else powers[j+(r-j)%period]
+        e=f(period*(j+1))
+        for u,v in invertible.items():
+            def conj(z):
+                return mul(mul(u,z),v)
+            if conj(f(p))!=f(q): continue
+            assert mul(f(p),e)==f(p) and conj(e)==e
+            assert gcd(period,p*q)==1
+            z=f(p)
+            for _ in range(6):
+                z=conj(z)
+                assert mul(z,f(p))==mul(f(p),z)
+            count+=1
+            nil+=int(not any(e) and any(x))
+            nonunit+=int(e!=I and any(e))
+    print("all",l,p,q,count,nil,nonunit)
+for l in (2,3,4,6):
+    for p,q in ((2,3),(5,7)):
+        all_pairs(l,p,q)
+```
+
+```text
+2 3 False count 8 max blocks (25, 27, 20, 500)
+2 3 True count 8 max blocks (25, 27, 20, 500)
+3 5 False count 12 max blocks (19, 22, 18, 342)
+3 5 True count 12 max blocks (19, 22, 18, 342)
+5 7 False count 16 max blocks (23, 28, 22, 506)
+5 7 True count 16 max blocks (23, 28, 22, 506)
+all 2 2 3 36 18 6
+all 2 5 7 48 18 6
+all 3 2 3 528 384 48
+all 3 5 7 912 384 96
+all 4 2 3 2976 2592 192
+all 4 5 7 7680 6048 384
+all 6 2 3 19008 10080 8352
+all 6 5 7 43776 10080 26496
+```
+
+</details>
+
+<details>
+<summary>第3回の反証、別の係数での再計測、修復（Python 3、標準ライブラリ）</summary>
+
+[有限計算で支持された予想] 一つ目が独立反証担当の検算。円分整数のまま群の全要素を使い、位置の計算は9種類の $n,P$ で照合した。二つ目は標数139での各群元の計算、基底列での射影と、別のテンソルでの線形関係の再計測。三つ目は §5.5 の $P'$ を各時刻・各列で乗算し、予測した違反と比較する。$48^{|T|}$ 次の全行列の生成は行わず、各因子、位置、和の相殺を個別に検査した。一般の拡張に対する量称は紙上の論証に依る。
+
+```python
+from collections import Counter
+from itertools import combinations, combinations_with_replacement, permutations, product
+from math import gcd
+from random import Random
+
+rng = Random(147003)
+
+
+def group_checks():
+    """Exact principal-series calculations in Z[z]/(1+...+z^22)."""
+    q = 47
+    Hsize = q * (q*q - 1) // 2
+    inf = q
+    inv = [0] + [pow(a, -1, q) for a in range(1, q)]
+    base = next(g for g in range(2, q) if len({pow(g, k, q) for k in range(q-1)}) == q-1)
+    log = {pow(base, k, q): k % 23 for k in range(q-1)}
+    assert all(log[r] == log[q-r] for r in range(1, q))
+
+    def canon(a, b, c, d):
+        g = a % q, b % q, c % q, d % q
+        return min(g, tuple(-x % q for x in g))
+
+    def mul(g, f):
+        a, b, c, d = g
+        e, j, k, l = f
+        return canon(a*e+b*k, a*j+b*l, c*e+d*k, c*j+d*l)
+
+    I = (1, 0, 0, 1)
+    u = (1, 1, 0, 1)
+    v = (1, 0, 1, 1)
+    group, seen = [I], {I}
+    for g in group:
+        for h in (u, v):
+            gh = mul(g, h)
+            if gh not in seen:
+                seen.add(gh)
+                group.append(gh)
+    assert len(group) == Hsize == 51888
+    assert all((a*d-b*c) % q == 1 for a, b, c, d in group)
+
+    def vector_image(g, z):
+        a, b, c, d = g
+        r, s = (a, c) if z == inf else ((a*z+b) % q, (c*z+d) % q)
+        if not s:
+            return inf, log[r]
+        return r*inv[s] % q, log[s]
+
+    def fixed(g):
+        a, b, c, d = g
+        out = [log[a]] if c == 0 else []
+        for z in range(q):
+            if (c*z*z+(d-a)*z-b) % q == 0:
+                out.append(log[(c*z+d) % q])
+        return tuple(sorted(out))
+
+    for _ in range(2048):
+        f, g, z = rng.choice(group), rng.choice(group), rng.randrange(q+1)
+        y, cy = vector_image(g, z)
+        x, cx = vector_image(f, y)
+        assert vector_image(mul(f, g), z) == (x, (cx+cy) % 23)
+
+    # Accumulate common data for the exact character Gram matrix and projectors.
+    hist, data, counts = Counter(), Counter(), Counter()
+    for g in group:
+        a, b, c, d = g
+        exps = fixed(g)
+        assert fixed(canon(a, base*b, inv[base]*c, d)) == exps
+        counts[len(exps)] += 1
+        if len(exps) == 1:
+            assert exps == (0,)
+        if len(exps) == 48:
+            assert g == I
+        if not exps:
+            continue
+        hist[exps] += 1
+        y, s = vector_image(g, inf)
+        for exp in exps:
+            data[y, s, exp] += 1
+    assert counts[1] == 2208
+    rank_one_proj = Hsize // 48
+    for i, j in product(range(1, 12), repeat=2):
+        gram = [0]*23
+        for exps, mult in hist.items():
+            for a in exps:
+                for b in exps:
+                    gram[(i*a-j*b) % 23] += mult
+        gram[0] -= (i == j)*Hsize
+        assert len(set(gram)) == 1
+        col = [[0]*23 for _ in range(q+1)]
+        for (y, s, exp), mult in data.items():
+            col[y][(i*s-j*exp) % 23] += mult
+        col[inf][0] -= (i == j)*rank_one_proj
+        assert all(len(set(c)) == 1 for c in col)
+    # A central operator is determined by its value on the infinity vector,
+    # since the monomial action is transitive on the coordinate lines.
+    assert [l for l in range(1001) if 48**l == 48] == [1]
+    print("H = PSL2(47):", len(group), "elements, fixed-line histogram", sorted(counts.items()))
+    print("  121/121 character inner products and 121/121 central projector actions verified exactly.")
+    print("  All outer diagonal conjugates preserve fixed eigenvalue exponents; 2048 monomial product checks.")
+
+
+def table(n, p):
+    assert p >= 3 and p % 2 and n >= 3
+    m = 1
+    while pow(2, m, p) != 1:
+        m += 1
+    T = list(product(range(p), range(m), range(n)))
+    powers = [pow(2, j, p) for j in range(m)]
+
+    def mul(s, t):
+        u, j, x = s
+        w, k, y = t
+        return (u+powers[j]*w) % p, (j+k) % m, (x+y) % n
+
+    def inv(s):
+        u, j, x = s
+        return -u*powers[-j % m] % p, -j % m, -x % n
+
+    def tau(s):
+        u, j, x = s
+        return u*powers[-j % m] % p
+
+    a, d, v = (1, 0, 0), (0, 1, 0), (0, 0, 1)
+    return T, mul, inv, tau, a, d, v
+
+
+# Values are L, M, Q and the outgoing sign C.
+values = {"O": (0, 0, 0, 1), "L++": (1, 0, 0, 1), "L-+": (-1, 0, 0, 1),
+          "L+-": (1, 0, 0, -1), "M++": (0, 1, 0, 1),
+          "M+-": (0, 1, 0, -1), "R++": (0, 0, 1, 1)}
+for marker in ("Aa", "Ba", "Av", "Bv"):
+    values[marker] = values["O"]
+assert len(values) == 11
+
+
+def symbol(n, p, x, time, hole=None):
+    if hole == x:
+        return "O"
+    negative = (hole is not None and time == p-1 and x < hole)
+    if x == 0:
+        if negative:
+            assert not (time % 2)
+            return "L+-"
+        return "L-+" if time % 2 else "L++"
+    if x == n-1:
+        assert not negative
+        return "R++"
+    return "M+-" if negative else "M++"
+
+
+def config_checks():
+    cases = ((3, 3), (4, 5), (5, 9), (7, 15), (11, 31), (19, 63),
+             (20, 127), (5, 257), (7, 511))
+    checks = marker_pairs = patches = 0
+    for n, p in cases:
+        T, mul, inv, tau, a, d, v = table(n, p)
+        N, m = len(T), len(T)//(n*p)
+        assert mul(mul(d, a), inv(d)) == mul(a, a)
+        assert mul(a, v) == mul(v, a) and mul(d, v) == mul(v, d)
+        assert Counter(map(tau, T)) == Counter({t: m*n for t in range(p)})
+        assert all(mul(s, inv(s)) == T[0] == mul(inv(s), s) for s in T)
+        assert all(tau(mul(s, a)) == (tau(s)+1) % p for s in T)
+        assert all(mul(s, v)[2] == (s[2]+1) % n for s in T)
+        assert all(mul(mul(s, d), inv(d)) == s for s in T)
+        prior, nxt = {s: mul(s, inv(v)) for s in T}, {s: mul(s, a) for s in T}
+        for i in (None, *range(1, n-1)):
+            cells = {s: values[symbol(n, p, s[2], tau(s), i)] for s in T}
+            errors = []
+            hits = 0
+            for s in T:
+                L, M, Q, C = cells[s]
+                Cm = cells[prior[s]][3]
+                assert C*C == 1
+                if cells[nxt[s]][:3] != (-L*C, Cm*M*C, Cm*Q):
+                    errors.append(s)
+                if L:
+                    t = s
+                    res = L
+                    for j in range(1, n):
+                        t = mul(t, v)
+                        res *= cells[t][2 if j == n-1 else 1]
+                    hits += bool(res)
+            assert len(errors) == (m if i is None else 0)
+            assert all(tau(s) == p-1 and s[2] == 0 for s in errors)
+            assert hits == (N//n if i is None else 0)
+            checks += N
+        # Check all positions and shifts for small T, sample full traversals on larger T.
+        positions = T if N <= 100 else rng.sample(T, min(7, N))
+        shifts = T if N <= 100 else rng.sample(T, min(11, N))
+        for q in positions:
+            for X in (a, v):
+                unique = mul(mul(q, X), inv(q))
+                candidates = shifts if N <= 100 else shifts+[T[0], unique]
+                for w in candidates:
+                    marker_pairs += 1
+                    r = mul(inv(q), mul(w, q))
+                    if r == T[0]:
+                        assert w == T[0]
+                    elif r == X:
+                        assert w == unique
+                    else:
+                        # A at identity, B at r. All other cells are neutral.
+                        good = not (mul(T[0], X) == r)
+                        bad = mul(inv(q), mul(w, q)) == r
+                        assert good and bad
+                assert mul(unique, q) == mul(q, X)
+        # The number of exceptional primary sectors must be identical at all old sites.
+        for q in positions:
+            assert sum(mul(inv(t), q)[2] == 0 for t in T) == N//n
+        # Each fixed position, after arbitrary multiplication by w, sees exactly N/p seams.
+        for j in range(4):
+            J = rng.sample(T, min(n-3, 2+j))
+            w = rng.choice(T)
+            count, bad = Counter(), 0
+            for t in T:
+                z = inv(mul(w, t))
+                obs = [mul(z, s) for s in J]
+                seam = False
+                for s0, s in zip(J, obs):
+                    if tau(s) == p-1:
+                        count[s0] += 1
+                        seam = True
+                if seam:
+                    bad += 1
+                    continue
+                free = set(range(1, n-1)).difference(s[2] for s in obs)
+                i = min(free)
+                assert all(symbol(n, p, s[2], tau(s), i) == symbol(n, p, s[2], tau(s))
+                           for s in obs)
+                patches += 1
+            assert all(count[s] == N//p for s in J) and bad <= len(J)*N//p
+        print("  n=%2d p=%3d height=%2d |T|=%6d  bad seam=%d  f hits=%d  repairs=%d" %
+              (n, p, m, N, m, N//n, n-2))
+    print("  Exactly checked", checks, "time cells,", marker_pairs, "shift/marker cases,",
+          patches, "nonseam observation patches.")
+
+
+def cluster(labels):
+    l = len(labels)
+    N = len(labels[0])
+    groups = [[i] for i in range(l)]
+    J = set()
+    while True:
+        for a, b in combinations(range(len(groups)), 2):
+            j, k = groups[a][0], groups[b][0]
+            diff = [x for x in range(N) if x not in J and labels[j][x] != labels[k][x]]
+            if len(diff) < l-1:
+                J.update(diff)
+                groups[a] += groups[b]
+                del groups[b]
+                break
+        else:
+            break
+    assert len(J) <= (l-1)*(l-2)
+    for g in groups:
+        assert all(len({labels[i][x] for i in g}) == 1 for x in range(N) if x not in J)
+    for g, h in combinations(groups, 2):
+        assert sum(labels[g[0]][x] != labels[h[0]][x] for x in range(N) if x not in J) >= l-1
+    return J, groups
+
+
+def span(rows, p):
+    """Canonical RREF for a row space. Columns are the terms being summed."""
+    basis = {}
+    for row in rows:
+        v = list(row)
+        for c in sorted(basis):
+            if v[c]:
+                v = [(x-v[c]*y) % p for x, y in zip(v, basis[c])]
+        if any(v):
+            pivot = next(c for c in range(len(v)) if v[c])
+            invpivot = pow(v[pivot], -1, p)
+            v = [x*invpivot % p for x in v]
+            for c, u in basis.items():
+                if u[pivot]:
+                    basis[c] = [(x-u[pivot]*y) % p for x, y in zip(u, v)]
+            basis[pivot] = v
+    return tuple(tuple(basis[c]) for c in sorted(basis))
+
+
+def tensor_rows(labels, types, sites, p=7):
+    # Z/3 represented by diag(1, 2^(j*g)), j=1,2, in F_7.
+    # Distinct labels are projectively distinct at either type.
+    # For short tensors, enumerate every diagonal entry directly.
+    N = len(labels)
+    rows = [(1,)*N]
+    for x in sites:
+        vals = [pow(2, labels[i][x]*types[x], p) for i in range(N)]
+        rows += [tuple(a*b % p for a, b in zip(row, vals)) for row in rows]
+    return rows
+
+
+def tensor_test(labels, types):
+    J, groups = cluster(labels)
+    full = span(tensor_rows(labels, types, range(len(types))), 7)
+    reduced_rows = []
+    for row in tensor_rows(labels, types, sorted(J)):
+        for g in groups:
+            reduced_rows.append(tuple(x if i in g else 0 for i, x in enumerate(row)))
+    reduced = span(reduced_rows, 7)
+    # Equality of row spaces is equivalent to equality of zero tests for all coefficients.
+    assert full == reduced
+    return len(full), len(J), len(groups)
+
+
+def tensor_checks():
+    tested, dependent, saved = 0, 0, 0
+    for sites, top in ((1, 5), (2, 5), (3, 3)):
+        all_labels = list(product(range(3), repeat=sites))
+        for l in range(1, top+1):
+            for labels in combinations_with_replacement(all_labels, l):
+                for types in product((1, 2), repeat=sites):
+                    rank, size, _ = tensor_test(labels, types)
+                    tested += 1
+                    dependent += rank < l
+                    saved += size < sites
+    for _ in range(450):
+        sites, l = rng.randrange(3, 10), rng.randrange(2, 9)
+        labels = [tuple(rng.randrange(3) for _ in range(sites)) for _ in range(l)]
+        if rng.randrange(2):
+            labels[1] = labels[0]
+        types = [rng.choice((1, 2)) for _ in range(sites)]
+        rank, size, _ = tensor_test(labels, types)
+        tested += 1
+        dependent += rank < l
+        saved += size < sites
+
+    # A one-coordinate change can matter; no test may assume that all small sums are independent.
+    labels = [(0,), (1,), (2,)]
+    assert span(tensor_rows(labels, (1,), [0]), 7) != span(tensor_rows(labels, (2,), [0]), 7)
+    # Long supports with prescribed almost-equal clusters and many internal dependencies.
+    for l in (3, 4, 7, 17, 47):
+        sites = 5000
+        base = tuple(rng.randrange(3) for _ in range(sites))
+        labels = [base]
+        for i in range(l-1):
+            y = list(base)
+            for k in range(i*(l-2), (i+1)*(l-2)):
+                y[k] = (y[k]+1) % 3
+            labels.append(tuple(y))
+        J, groups = cluster(labels)
+        assert len(J) == (l-1)*(l-2) and len(groups) == 1
+    print("  Tensor zero-test row spaces agree in", tested, "cases over F7;", dependent,
+          "dependent,", saved, "discarded at least one coordinate.")
+    print("  Greedy fixed-coordinate bound attained for term counts 3,4,7,17,47 at support length 5000.")
+
+
+def matrix_checks():
+    # R0 maps to Z/139 and Z/139^2: units and explicit primitive roots below.
+    # 2 by 2 matrices are stored as quadruples.
+    count = noncommuting = 0
+    for mod in (139, 139**2):
+        assert gcd(mod, 51888) == 1
+        root = next(x for x in range(2, mod) if pow(x, 23, mod) == 1
+                    and sum(pow(x, j, mod) for j in range(23)) % mod == 0)
+        assert pow(root, 23, mod) == 1
+
+        def mul(X, Y):
+            a, b, c, d = X
+            e, f, g, h = Y
+            return ((a*e+b*g) % mod, (a*f+b*h) % mod,
+                    (c*e+d*g) % mod, (c*f+d*h) % mod)
+
+        def neg(X):
+            return tuple(-u % mod for u in X)
+
+        def randmat():
+            return tuple(rng.randrange(mod) for _ in range(4))
+
+        def involution():
+            z = rng.randrange(mod)
+            return rng.choice(((1, z, 0, mod-1), (mod-1, 0, z, 1)))
+
+        I = 1, 0, 0, 1
+        for n in (3, 4, 17, 139, 257):
+            for rep in range(80):
+                B = [randmat() for _ in range(n)]
+                C = [involution() for _ in range(n-1)]
+                assert all(mul(x, x) == I for x in C)
+                base, image = I, I
+                for i, b in enumerate(B):
+                    base = mul(base, b)
+                    value = neg(b) if not i else mul(C[i-1], b)
+                    if i < n-1:
+                        value = mul(value, C[i])
+                    image = mul(image, value)
+                assert image == neg(base)
+                noncommuting += mul(C[0], B[-1]) != mul(B[-1], C[0])
+                count += 1
+        # Conjugation by a unipotent a of odd order mod with d*a*d^-1=a^2.
+        a = 1, 1, 0, 1
+        d = 2, 0, 0, 1
+        dinv = pow(2, -1, mod), 0, 0, 1
+        assert mul(mul(d, a), dinv) == mul(a, a)
+        # aX+Xa=0 forces 2X21=0, then 2X11=2X22=0 then 2X12=0.
+        assert pow(2, -1, mod)*2 % mod == 1
+    print("  Telescoping in M2(Z/139), M2(Z/139^2):", count,
+          "cases,", noncommuting, "noncommuting remote pairs.")
+
+    lifted = 0
+    for k in range(1, 9):
+        count = 0
+        for p in permutations(range(k)):
+            offdiag = any(x != y for x, y in enumerate(p))
+            # Component 2 of a nonzero group label is identity.
+            # Over dual numbers the support of epsilon(I+X) includes both
+            # the diagonal and the displaced entry in each displaced row.
+            displaced = any(len({i, p[i]}) > 1 for i in range(k))
+            assert displaced == offdiag
+            count += not displaced
+            lifted += 1
+        assert count == 1
+    print("  Product-ring and dual-number support constraints: only identity among permutations")
+    print("  of each size 1 through 8, a total of", lifted, "permutations checked.")
+
+
+def bounds_checks():
+    # Check the quantifier order and integer gap at very large thresholds.
+    for r, W, K in ((1, 2, 1), (13, 8, 91), (10**30, 10**60, 10**360)):
+        n = W**2 + 3
+        threshold = n*r*W**3*K
+        p = threshold + 1 + (threshold % 2)
+        assert p % 2 and p > threshold and p-2 <= threshold
+        for k in (1, p+1, 10**2000):
+            assert p*k > k*K*r*W**3*n
+    print("  Integer contradiction threshold checked up to K=10^360 and k=10^2000.")
+
+
+if __name__ == "__main__":
+    print("Exact factor-level checks for theorem 6. Seed 147003, standard library only.")
+    group_checks()
+    print("Torus configurations and repairs")
+    config_checks()
+    print("Fixed-coordinate lemma")
+    tensor_checks()
+    print("Ring identities and thresholds")
+    matrix_checks()
+    bounds_checks()
+    print("PASS. Finite computations complement the general proof and do not enumerate E+.")
+```
+
+```text
+Exact factor-level checks for theorem 6. Seed 147003, standard library only.
+H = PSL2(47): 51888 elements, fixed-line histogram [(0, 24863), (1, 2208), (2, 24816), (48, 1)]
+  121/121 character inner products and 121/121 central projector actions verified exactly.
+  All outer diagonal conjugates preserve fixed eigenvalue exponents; 2048 monomial product checks.
+Torus configurations and repairs
+  n= 3 p=  3 height= 2 |T|=    18  bad seam=2  f hits=6  repairs=1
+  n= 4 p=  5 height= 4 |T|=    80  bad seam=4  f hits=20  repairs=2
+  n= 5 p=  9 height= 6 |T|=   270  bad seam=6  f hits=54  repairs=3
+  n= 7 p= 15 height= 4 |T|=   420  bad seam=4  f hits=60  repairs=5
+  n=11 p= 31 height= 5 |T|=  1705  bad seam=5  f hits=155  repairs=9
+  n=19 p= 63 height= 6 |T|=  7182  bad seam=6  f hits=378  repairs=17
+  n=20 p=127 height= 7 |T|= 17780  bad seam=7  f hits=889  repairs=18
+  n= 5 p=257 height=16 |T|= 20560  bad seam=16  f hits=4112  repairs=3
+  n= 7 p=511 height= 9 |T|= 32193  bad seam=9  f hits=4599  repairs=5
+  Exactly checked 763420 time cells, 14722 shift/marker cases, 314462 nonseam observation patches.
+Fixed-coordinate lemma
+  Tensor zero-test row spaces agree in 41036 cases over F7; 13817 dependent, 34088 discarded at least one coordinate.
+  Greedy fixed-coordinate bound attained for term counts 3,4,7,17,47 at support length 5000.
+Ring identities and thresholds
+  Telescoping in M2(Z/139), M2(Z/139^2): 800 cases, 800 noncommuting remote pairs.
+  Product-ring and dual-number support constraints: only identity among permutations
+  of each size 1 through 8, a total of 46233 permutations checked.
+  Integer contradiction threshold checked up to K=10^360 and k=10^2000.
+PASS. Finite computations complement the general proof and do not enumerate E+.
+```
+
+```python
+from collections import Counter
+from itertools import product
+p,l=47,139
+size=(p*p-1)*p//2
+z=pow(2,6,l)
+assert pow(z,23,l)==1 and z!=1
+dl={pow(5,i,p):i for i in range(46)}
+assert len(dl)==46
+# 射影直線、最後の点が無限遠。g を左から作用させる
+def elements():
+    for a,c in product(range(p),repeat=2):
+        if not (a or c) or (a,c)>((-a)%p,(-c)%p):
+            continue
+        for r in range(p):
+            if a:
+                b,d=r,((1+c*r)*pow(a,-1,p))%p
+            else:
+                b,d=(-pow(c,-1,p))%p,r
+            yield (a,b,c,d)
+def action(g):
+    a,b,c,d=g
+    for u in range(p+1):
+        x,y=((a*u+b)%p,(c*u+d)%p) if u<p else (a,c)
+        yield (x*pow(y,-1,p)%p,dl[y]%23) if y else (p,dl[x]%23)
+powz=[[pow(z,i*j,l) for j in range(23)] for i in range(12)]
+def trace(g):
+    roots=[e for u,(v,e) in enumerate(action(g)) if u==v]
+    return tuple(sum(r[e] for e in roots)%l for r in powz[1:])
+def compose(g,h):
+    a,b,c,d=g
+    i,j,k,m=h
+    return ((a*i+b*k)%p,(a*j+b*m)%p,(c*i+d*k)%p,(c*j+d*m)%p)
+g1=(1,1,0,1)
+g2=(0,46,1,0)
+aa=[list(action(g)) for g in (g1,g2)]
+assert trace(g1)==(1,)*11
+# 生成元との積、PGL による共役と中心射影の最終列を全元で照合する
+T=Counter()
+for g in elements():
+    a,b,c,d=g
+    img=list(action(g))
+    assert set(s for s,t in img)==set(range(p+1))
+    for j,h in enumerate((g1,g2)):
+        val=[(aa[j][i][0],(aa[j][i][1]+v)%23) for i,v in img]
+        assert val==list(action(compose(h,g)))
+    ch=trace(g)
+    assert ch==trace((a,b*5%p,c*pow(5,-1,p)%p,d))==trace((d,-b%p,-c%p,a))
+    T[(ch,)+img[-1]]+=1
+assert T.total()==size
+for i,j in product(range(1,12),repeat=2):
+    vals=[0]*(p+1)
+    for (ch,k,e),cnt in T.items():
+        vals[k]+=cnt*ch[i-1]*powz[j][e]
+    col=[v*48*pow(size,-1,l)%l for v in vals]
+    assert col==[0]*p+[int(i==j)]
+print("PSL",T.total(),"patterns",len(T),"colors",11,"pairs",11**2,"unipotent",trace(g1))
+# 他の位置の差で線形独立な組を分ける。小さな二元テンソルで消滅判定を別計算する
+def chosen(labels):
+    m=len(labels)
+    reps=list(range(m))
+    kept=set()
+    while True:
+        for pos,i in enumerate(reps):
+            for j in reps[:pos]:
+                diff={x for x,(a,b) in enumerate(zip(labels[i],labels[j])) if a!=b}
+                if len(diff-kept)<m-1:
+                    kept|=diff
+                    reps.remove(i)
+                    break
+            else: continue
+            break
+        else: return kept
+from random import Random
+rng=Random(147)
+def span(rows):
+    basis={}
+    for r in rows:
+        u=list(r)
+        for i,v in sorted(basis.items()):
+            u=[(a-u[i]*b)%l for a,b in zip(u,v)]
+        if any(u):
+            i=next(j for j,c in enumerate(u) if c)
+            v=[x*pow(u[i],-1,l)%l for x in u]
+            for j,w in list(basis.items()):
+                basis[j]=[(a-w[i]*b)%l for a,b in zip(w,v)]
+            basis[i]=v
+    return [v for i,v in sorted(basis.items())]
+def rows(labels,colors):
+    m=len(labels)
+    out=[[1]*m]
+    for i,x in enumerate(colors):
+        vals=[pow(2+x,g[i],l) for g in labels]
+        out=span(out+[[u*v%l for u,v in zip(r,vals)] for r in out])
+    return out
+for m in range(2,8):
+    n=m*m+3
+    peak=0
+    for _ in range(100):
+        labels=[]
+        for j in range(m):
+            seq=([rng.randrange(4) for _ in range(n)] if j==0 or rng.randrange(3)==0
+                 else rng.choice(labels).copy())
+            for i in rng.sample(range(n),rng.randrange(m)):
+                seq[i]=rng.randrange(4)
+            labels.append(seq)
+        kept=chosen(labels)
+        assert len(kept)<=(m-1)*(m-2)
+        peak=max(peak,len(kept))
+        c=[rng.randrange(2) for _ in range(n)]
+        d=[v if j in kept else 1-v for j,v in enumerate(c)]
+        assert rows(labels,c)==rows(labels,d)
+    print("terms",m,"trials",100,"max kept",peak)
+```
+
+```text
+PSL 51888 patterns 14077 colors 11 pairs 121 unipotent (1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1)
+terms 2 trials 100 max kept 0
+terms 3 trials 100 max kept 2
+terms 4 trials 100 max kept 5
+terms 5 trials 100 max kept 10
+terms 6 trials 100 max kept 11
+terms 7 trials 100 max kept 19
+```
+
+```python
+from itertools import product
+
+# 左から右へ、P'= (Ca)^p をそのまま乗算する。
+# (v f)(t,x)=f(t,x+1)。各時刻で独立に全ての対角候補も試す。
+def run(n,p,hole):
+    def point(t,x):
+        if x==hole:
+            return 0,0,0,1
+        return ((-1)**t if x==0 else 0,int(0<x<n-1),int(x==n-1),
+                -1 if t==p-1 and x<hole else 1)
+    def at(t,x):
+        return point(t%p,x%n)
+    Q=[]
+    for x in range(n):
+        val=1
+        for t in range(p):
+            val*=at(t,x)[-1]
+        Q.append(val)
+    def score(z,t):
+        left=middle=right=0
+        for x in range(n):
+            y=(x+1)%n
+            left+=bool(at(t,x)[0]*(z[x]+1))
+            middle+=bool(at(t,y)[1]*(z[x]-z[y]))
+            right+=bool(at(t,y)[2]*(z[x]-1))
+        return left+middle+right
+    defect=signal=new=0
+    for t in range(p):
+        new+=score(Q,t)
+        for x in range(n):
+            l,m,b,c=at(t,x)
+            f=at(t,x-1)[-1]
+            defect+=int((-l*c,f*m*c,f*b)!=at(t+1,x)[:3])
+            s=l*at(t,x+n-1)[2]
+            for i in range(1,n-1):
+                s*=at(t,x+i)[1]
+            signal+=int(s!=0)
+    if hole>0:
+        assert defect==signal==new==0
+    else:
+        assert (defect,signal,new)==(1,p,p)
+    return (defect,signal,new)
+for n in range(3,10):
+    for p in (3,5,9,13,101):
+        for i in range(1,n-1):
+            run(n,p,i)
+        ans=run(n,p,-1)
+    print("columns",n,"exact repairs",5*(n-2),"exception",ans)
+# 一時刻の全 n 列で P' を選び直し、補正なしの最小違反を数える。
+for n in (3,4,6,9):
+    best=min(int(z[0]!=-1)+sum(int(z[i-1]!=z[i]) for i in range(1,n-1))
+             +int(z[n-2]!=1) for z in product((-1,0,1),repeat=n))
+    print("diagonal",3**n,"minimum",best)
+    assert best==1
+```
+
+```text
+columns 3 exact repairs 5 exception (1, 101, 101)
+columns 4 exact repairs 10 exception (1, 101, 101)
+columns 5 exact repairs 15 exception (1, 101, 101)
+columns 6 exact repairs 20 exception (1, 101, 101)
+columns 7 exact repairs 25 exception (1, 101, 101)
+columns 8 exact repairs 30 exception (1, 101, 101)
+columns 9 exact repairs 35 exception (1, 101, 101)
+diagonal 27 minimum 1
+diagonal 81 minimum 1
+diagonal 729 minimum 1
+diagonal 19683 minimum 1
+```
+
+</details>
+
+<details>
+<summary>第3回の厳密性査読での再計測（Python 3、標準ライブラリ）</summary>
+
+[有限計算で支持された予想] 三次行列の核と像、異なる二つの群の指標の直交性、専用の穴を使わない位置復元、非対角の補助行列、自由代数の恒等式、Hall の上限と鋭さを別の方法で検査した。
+
+```python
+from itertools import product
+from collections import Counter
+from math import gcd
+
+# 命題4。F2^3 の全ての線形写像を8点の像で表す。
+# x^3 の核と像の直和から e を作る。
+def fitting(p,q):
+    I=tuple(range(8))
+    def mul(x,y):
+        return tuple(x[i] for i in y)
+    def power(x,j):
+        y=I
+        while j:
+            if j%2: y=mul(y,x)
+            x,j=mul(x,x),j//2
+        return y
+    maps=[(0,a,b,a^b,c,a^c,b^c,a^b^c) for a,b,c in product(I,repeat=3)]
+    units=[u for u in maps if len(set(u))==8]
+    counts=Counter()
+    for x in maps:
+        h=power(x,3)
+        split={a^b:a for a in set(h) for b in I if not h[b]}
+        e=tuple(split[i] for i in I)
+        xp,xq=power(x,p),power(x,q)
+        for u in units:
+            if mul(u,xp)!=mul(xq,u): continue
+            assert mul(e,e)==e and mul(xp,e)==xp and mul(e,u)==mul(u,e)
+            N=next(j for j in range(1,169) if mul(power(x,j),e)==e)
+            assert gcd(N,p*q)==1
+            k=next(j for j in range(1,N+1) if (p**j-1)%N==0)
+            blocks=[power(x,p**i) for i in range(k)]
+            for i,z in enumerate(blocks):
+                y=mul(power(z,N-1),e)
+                assert mul(z,y)==mul(y,z)==e
+                shifted=mul(blocks[(i+1)%k],e)
+                assert shifted==power(z,p)
+                assert mul(u,shifted)==mul(power(z,q),u)
+            counts[k]+=1
+    print('F2^3',p,q,'pairs',sum(counts.values()),'blocks',sorted(counts.items()))
+
+# 定理6。上三角部分群 B を用いて B と U w B に分解。
+# 特性多項式から指標値を求め、B の一次元指標への射影の跡も計算する。
+def characters(p):
+    r=(p-1)//2
+    phi=[1]*23 if r==23 else [1,-1,0,1,-1,1,0,-1,1]  # Phi_15
+    def vanish(coeff):
+        v=coeff[:]
+        for i in range(len(v)-len(phi),-1,-1):
+            a=v[i+len(phi)-1]
+            for j,b in enumerate(phi): v[i+j]-=a*b
+        return not any(v)
+    z=next(g for g in range(2,p) if len({pow(g,k,p) for k in range(p-1)})==p-1)
+    vals={}
+    for k in range(p-1):
+        tr=(pow(z,k,p)+pow(z,-k,p))%p
+        vals.setdefault(tr,[]).append(k%r)
+    B,H=Counter(),Counter()
+    for h in range(r):
+        a,d=pow(z,h,p),pow(z,-h,p)
+        for b in range(p):
+            e=(0,)*(p+1) if (h,b)==(0,0) else tuple(vals[(a+d)%p])
+            B[h,e]+=1
+            H[e]+=1
+            for t in range(p):
+                H[tuple(vals.get((t*a+b)%p,()))]+=1
+    size=sum(H.values())
+    assert size==(p+1)*sum(B.values())==p*(p*p-1)//2
+    assert H[(0,)]==p*p-1 and H[(0,)*(p+1)]==1
+    colors=range(1,r//2+1)
+    for i,j in product(colors,repeat=2):
+        gram,proj=[0]*r,[0]*r
+        for e,num in H.items():
+            for u,v in product(e,repeat=2): gram[(i*u-j*v)%r]+=num
+        for (h,e),num in B.items():
+            for u in e: proj[(i*u-j*h)%r]+=num
+        if i==j:
+            gram[0]-=size
+            proj[0]-=sum(B.values())
+        assert vanish(gram) and vanish(proj)
+    print('PSL2',p,'order',size,'unipotents',H[(0,)],'Gram and B tests',len(colors)**2)
+
+# 時刻と列の非交和の上の置換として T を生成する。
+def positions(n,p):
+    U=tuple(range(p))
+    V=tuple(range(p,p+n))
+    one=U+V
+    a,d,v=U[1:]+U[:1]+V,tuple(2*i%p for i in U)+V,U+V[1:]+V[:1]
+    def compose(g,h):
+        return tuple(g[i] for i in h)
+    group=[one,a,d,v]
+    ix={x:i for i,x in enumerate(group)}
+    for g in group:
+        for h in (a,d,v):
+            f=compose(g,h)
+            if f not in ix:
+                ix[f]=len(group)
+                group.append(f)
+    b=len(group)
+    A,D,V=1,2,3
+    T=range(b)
+    op=[[ix[compose(g,h)] for h in group] for g in group]
+    inv=[row.index(0) for row in op]
+    assert op[D][A]==op[op[A][A]][D]
+    time=[-group[inv[i]][0]%p for i in T]
+    col=[g[p]-p for g in group]
+    def mask(test):
+        return sum(1<<j for j in T if test(j))
+    for g in (A,V):
+        markers=[mask(lambda t: op[inv[t]][s] not in (0,g)) for s in T]
+        for s in T:
+            left=mask(lambda t: op[inv[t]][s]==0)
+            ok=[u for u in T if op[u][s]!=s and not left&markers[op[u][s]]]
+            assert len(ok)==1 and op[ok[0]][s]==op[s][g]
+    # マーカーなしでも i=2 の修復で両移動が決まる。移動候補を全列挙。
+    if n>=4:
+        C=[-1 if time[y]==p-1 and col[y]<2 else 1 for y in T]
+        L=[(-1)**time[y] if not col[y] else 0 for y in T]
+        M=[int(0<col[y]<n-1 and col[y]!=2) for y in T]
+        old=[]
+        for a in T:
+            if not any(op[d][a]==op[op[a][a]][d] for d in T): continue
+            if any(L[op[y][a]]!=-L[y]*C[y] for y in T): continue
+            for v in range(1,b):
+                if op[a][v]!=op[v][a]: continue
+                if all(M[op[y][a]]==C[op[y][inv[v]]]*M[y]*C[y] for y in T):
+                    old.append((a,v))
+        assert old==[(A,V)]
+    # 符号付き部分置換。各列に非零の行番号+1と符号を記録する。
+    def mul(g,h):
+        return tuple(g[z-1] if z>0 else -g[-z-1] if z<0 else 0 for z in h)
+    def shift(g):
+        return tuple(op[y][inv[g]]+1 for y in T)
+    def diagonal(f):
+        return tuple((y+1)*f(time[y],col[y]) for y in T)
+    def neq(g,h):
+        return sum(x!=y for x,y in zip(g,h))
+    def neg(g):
+        return tuple(-z for z in g)
+    a,v=shift(A),shift(V)
+    for hole in (-1,*range(1,n-1)):
+        l=diagonal(lambda t,x: (-1)**t if x==0 else 0)
+        m=diagonal(lambda t,x: int(0<x<n-1 and x!=hole))
+        r=diagonal(lambda t,x: int(x==n-1))
+        c=diagonal(lambda t,x: -1 if t==p-1 and x<hole else 1)
+        # L++ 型への B 指標射影を s と s*a で使った積が非零となる区画。
+        good=mask(lambda y: l[y]>0 and c[y]>0)
+        adj=mask(lambda y: good&(1<<op[y][A]))
+        hits=(good&adj).bit_count()
+        u,w,z=mul(c,a),mul(v,m),mul(v,r)
+        test=[neq(mul(a,l),neg(mul(l,u))),neq(mul(u,w),mul(w,u)),
+              neq(mul(u,z),mul(z,a))]
+        P=shift(0)
+        for _ in range(p): P=mul(u,P)
+        extra=[neq(mul(l,P),neg(l)),neq(mul(P,w),mul(w,P)),neq(mul(P,z),z)]
+        F=l
+        for _ in range(n-2): F=mul(F,w)
+        rank=sum(x!=0 for x in mul(F,z))
+        assert hits==sum(test)==(b//(p*n) if hole<0 else 0)
+        assert rank==sum(extra)==(b//n if hole<0 else 0)
+    print('n P |T|',n,p,b,'marker trials',2*b*b,'seam and f',b//(n*p),b//n)
+
+# 命題7。n=3 で非対角成分も許す。L=E11, N=E12, D'=E23。
+# [P',N] の非零成分は第1行と第2列に限られる。
+def endpoints():
+    hist=Counter()
+    for a,b,c,d,e,f,g,h,i in product((-1,0,1),repeat=9):
+        left=int((a,b,c)!=(-1,0,0))
+        right=int((b,e,h)!=(0,1,0))
+        middle=2 if (d or f) and (d or g) else int(any((d,a-e,f,g)))
+        hist[left+middle+right]+=1
+    assert min(hist)==1
+    print("P' integer matrices",sum(hist.values()),'rank costs',sorted(hist.items()))
+    for j in range(1,258):
+        expr=Counter({'L'+'N'*j+'D':-2})
+        for s in ('LP','L'):
+            expr[s+'N'*j+'D']+=1
+        for i in range(j):
+            l,r='L'+'N'*i,'N'*(j-1-i)+'D'
+            expr[l+'PN'+r]-=1
+            expr[l+'NP'+r]+=1
+        expr['L'+'N'*j+'PD']-=1
+        expr['L'+'N'*j+'D']+=1
+        assert not any(expr.values())
+    print('free algebra certificates',257)
+
+for p,q in ((2,3),(2,11),(5,7)): fitting(p,q)
+for prime in (47,31): characters(prime)
+for n,p in ((3,3),(4,3),(4,5),(5,7),(6,9),(7,15)): positions(n,p)
+endpoints()
+
+# Hall の条件とその破れを全集合で検査。候補位置はビット列。
+from itertools import combinations, combinations_with_replacement
+from math import prod
+def select(labels):
+    reps=list(labels)
+    J=0
+    while len(reps)>1:
+        for d in range(1,len(reps)):
+            for group in combinations(range(len(reps)),d+1):
+                # どの代表を基準にしても相違点の和集合は同じ。
+                union=sum(1<<j for j,u in enumerate(zip(*(reps[i] for i in group)))
+                          if len(set(u))>1)
+                if (union&~J).bit_count()<d:
+                    J|=union
+                    for i in reversed(group[1:]): reps.pop(i)
+                    break
+            else: continue
+            break
+        else: break
+    assert J.bit_count()<=max(0,len(labels)-2)
+    return J
+
+# 各ラベル k の行列は diag(1,k^a) で a=1,2。
+# 全成分の展開を避けて整数の Gram 行列を直接計算する。
+def gram(labels,mask):
+    return [[prod(1+(a*b)**(1+(mask>>i&1)) for i,(a,b) in enumerate(zip(x,y)))
+             for x in labels] for y in labels]
+
+def rank(A):
+    r=0
+    while A:
+        h=A[0]
+        if h[0]:
+            r+=1
+            A=[[h[0]*a-u[0]*b for a,b in zip(u[1:],h[1:])] for u in A[1:]]
+        else:
+            assert not any(h)
+            A=[u[1:] for u in A[1:]]
+    return r
+
+def combined(F,G):
+    return rank([[a+b for a,b in zip(f,g)] for f,g in zip(F,G)])
+
+tests=changes=0
+for sites,top in ((2,5),(3,4)):
+    values=list(product((1,2,3),repeat=sites))
+    for r in range(1,top+1):
+        for labels in combinations_with_replacement(values,r):
+            kept=select(labels)
+            seen={}
+            for mask in range(1<<sites):
+                G=gram(labels,mask)
+                rr=rank(G)
+                F=seen.setdefault(mask&kept,G)
+                if G is not F:
+                    assert rr==rank(F)==combined(F,G)
+                    changes+=1
+                tests+=1
+print('Gram tests',tests,'same retained colors',changes)
+for r in range(3,11):
+    labels=[(i,)*(r-2) for i in range(1,r+1)]
+    assert select(labels)==(1<<(r-2))-1
+    F=gram(labels,0)
+    assert rank(F)==r-1
+    assert all(combined(F,gram(labels,1<<i))==r for i in range(r-2))
+print('sharp for diagonal matrices',list(range(3,11)))
+```
+
+```text
+F2^3 2 3 pairs 4704 blocks [(1, 4704)]
+F2^3 2 11 pairs 5376 blocks [(1, 4704), (2, 336), (3, 336)]
+F2^3 5 7 pairs 12600 blocks [(1, 12264), (2, 336)]
+PSL2 47 order 51888 unipotents 2208 Gram and B tests 121
+PSL2 31 order 14880 unipotents 960 Gram and B tests 49
+n P |T| 3 3 18 marker trials 648 seam and f 2 6
+n P |T| 4 3 24 marker trials 1152 seam and f 2 6
+n P |T| 4 5 80 marker trials 12800 seam and f 4 20
+n P |T| 5 7 105 marker trials 22050 seam and f 3 21
+n P |T| 6 9 324 marker trials 209952 seam and f 6 54
+n P |T| 7 15 420 marker trials 352800 seam and f 4 60
+P' integer matrices 19683 rank costs [(1, 33), (2, 513), (3, 4221), (4, 14916)]
+free algebra certificates 257
+Gram tests 259716 same retained colors 221169
+sharp for diagonal matrices [3, 4, 5, 6, 7, 8, 9, 10]
 ```
 
 </details>
