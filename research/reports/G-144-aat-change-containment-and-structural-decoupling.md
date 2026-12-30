@@ -2150,7 +2150,7 @@ $B$ を一段広げる全ての方法は、商で $\pi,t^{-1}$ の両方が零�
 軸に掛けて消せる係数の生成元 $\pi^{h-i}$ を列全体に掛けて低い次数で再挿入する。
 これで各軸より後に残る関係も生成される。所属と射影はこの消去による。
 
-[有限計算で支持された予想] **独立計測。** $h=6,c=5$ でも二進の値は 27 で、§15.12 の
+[有限計算で支持された予想] **独立計測。** 追加の $h=6,c=5$ でも二進の値は 27 で、§15.12 の三説を代入して得る
 29、28、28 のどれでもない。三進 $h=8,c=5$ も 34。$h=16,c=7$ の二進では
 純粋な単項式で残る幅が $7,4,1$、調べる部分加群は 225 個で、80 が得られた。
 以下では $Q$ を増やす方法と、次節の $J$ を縮める方法を併用する。
@@ -3857,8 +3857,8 @@ $s^b$ が入る。これは小さい剰余体で項を別々に読む方法を�
 
 [有限計算で支持された予想] **§15.18 の第三・第四の入力。** $a^4=ab=b^2=0$ の環で幅 3 なら
 $b=d=6$、その $k^-$ は三層の一変数なので $b=d=5$ となる。
-一方 $a^3=b^2=0$ だけを課す環では、最終層 $(a^2 b)$ を落としても
-幅 2 で $b=d=4$ である。このとき二成分の下限は 9 となり、(15.6) と一致した。
+一方 $a^3=b^2=0$ だけを課す環では幅 2 で $b=d=5$、
+最終層 $(a^2 b)$ を落とした商では $b=d=4$ である。このとき二成分の下限は 9 となり、(15.6) と一致した。
 $h=4,c=2$ の一変数では (15.22) の下限が 8 であった。
 同じ日付幅と冪零指数でも、一成分のどの要求を合わせるかが既に効いている。
 標数 2 と 4 で型の違う環をさらに調べた。二元体上で
@@ -7402,7 +7402,9 @@ h 16 omit request 10 minimum 24
 [開予想] **採用する単位。** [§12.7](evidence/G-144-cycles-07-12.md#primary-choice) と同じ
 8,192 区画の移管 1,024 案件で、旧区画と新しい行先の一組ごとに
 旧版と新版を照合する。移動した区画のうちどの区画で一件の訂正が来てもよい。
-一括一回で各案件一件を扱う。新しい接点は日次の集計器の一版を一括内で共用する。
+一括一回で各案件一件を扱う。各案件・版の同じ旧区画では一つの訂正列を順に進める。
+次の一括に別の区画を選べる。休止した列を再開する保管は §17.5 の末尾で別に取る。
+新しい接点は日次の集計器の一版を一括内で共用する。
 別の集計器を使う顧客の一括はもう一版分の資源を購入する。
 発行するのは例えば取込みと再送にある二つの巡回カウンタの差である。
 一日の値は**下位 16 ビットが仕様**の二系列で、差を足し、一日送ると $t$ 倍になる。
@@ -7479,7 +7481,8 @@ $11\cdot 8^2=704$ 候補。各乗数は標準基底の第一列に掛けた候�
 [開予想] **入力と検査。** 各対 $I$ の担当は、二系列の 4 日分を一列にした
 $8\times 8$ の表を渡す。初めの二本は定数の標準基底、足りない列は零で埋める。
 この各列、対の両方の要求、全ての候補に、同じ表の列を組み合わせる係数 8 個を付ける。
-検査側は、全ての発行値をこの表から復元して (13.1) の両辺の
+検査側は初めに全ての欄数と 16 ビットの語の長さを検査し、過不足があれば受け付けない。
+全ての発行値をこの表から復元して (13.1) の両辺の
 $0,\ldots,6$ 次を全て比較する。後ろの三日を切って比較してはいけない。
 通れば張る空間 $W_I$ から必ず同じ空間へ戻せる。
 単位入力の応答があるので、多項式係数でそれらを足せば一期の全入力での可解性も従う。
@@ -7518,7 +7521,7 @@ $2^a$ を法とする一つの合同に制限するには、各列の値を計�
 <details>
 <summary>行列だけから作った試験の再検査</summary>
 
-[有限計算で支持された予想] 三候補の 11 要求に分配を加え、四つ目までの使わない候補の係数は零とする。検査のために係数を一つ壊す。組み合わせて初めて発散する二つの移動と、四候補の密な行列 5 対でも試す。
+[有限計算で支持された予想] 三候補の 11 要求に分配を加え、四つ目までの使わない候補の係数は零とする。検査のために係数を一つ壊す。空の応答や列の欠落、長さや語の範囲の違反も与える。組み合わせて初めて発散する二つの移動と、四候補の密な行列 5 対でも試す。
 
 ```python
 # Local certificates from dense coefficient rows, using only 16-bit residues.
@@ -7598,11 +7601,19 @@ def certificate(A,B):
         ans.append(cols)
     return W,ans,it+1
 def check(A,B,T):
+    if len(T)!=3:return False
     W,ans,it=T
-    assert W[:2]==[unit(i,8) for i in range(2)] and len(W)<=8
+    s=len(W)
+    if not (2<=s<=8 and len(ans)==2):return False
+    def vector(v,n):return len(v)==n and all(type(a) is int and 0<=a<65536 for a in v)
+    if any(not vector(v,8) for v in W):return False
+    if W[:2]!=[unit(i,8) for i in range(2)]:return False
     for R,cols in zip((A,B),ans):
-        s=len(W)
+        # Here the four-candidate matrices have ten polynomial columns.
+        if not (1<=len(R)<=10 and len(cols)==s):return False
+        if any(len(row)!=10 or not all(vector(v,4) for v in row) for row in R):return False
         for x,C in zip(W,cols):
+            if not vector(C,4*s):return False
             h=val(R,0,x)
             for i in range(len(C)//s):
                 h=add(h,val(R,i+1,mix(W,C[s*i:s*(i+1)])),1)
@@ -7642,6 +7653,14 @@ for e in (0,1):
     for i in (0,1):L[e][i][2+i][0]=1
     L[e][e][1-e][1]=M-1
 assert all(certificate(A,A) for A in L) and certificate(*L) is None
+assert not check(*L,([unit(i,8) for i in range(8)],[[],[]],0))
+W,ans,n=certificate(A,B)
+for w,c in [(W,ans[:1]),(W,[ans[0][:-1],ans[1]]),([W[0][:-1]]+W[1:],ans),
+            (W,[[ans[0][0][:-1]]+ans[0][1:],ans[1]]),
+            (W,[[ans[0][0]+(0,)]+ans[0][1:],ans[1]]),
+            (W,[[(65536,)+ans[0][0][1:]]+ans[0][1:],ans[1]])]:
+    assert not check(A,B,(w,c,n))
+print('empty responses, 6 malformed records rejected')
 # Dense conditions. Build some nontrivial local invariant spaces.
 rng=Random(144)
 for i in range(5):
@@ -7659,6 +7678,7 @@ print('corrupted certificate, pair failure, 5 dense pairs OK')
 
 ```text
 pairs, width, sweeps 66 (4, 3) (8, 16) 183
+empty responses, 6 malformed records rejected
 corrupted certificate, pair failure, 5 dense pairs OK
 ```
 
@@ -7794,9 +7814,9 @@ $7a$ 個の比較用の要素と $2^{15}$ 語の逆元表を取っても 1 MiB �
 
 [開予想] **出荷後の課金。** 一件ごとに①入力、②全候補、③読取り名と日次の二基準値、
 ④翌日報告を転送する。四つとも 32 バイトの見出しに版、要求、日数、個数、
-案件・区画と処理番号、段階、選択番号を含める。上位 13 ビットの旧・新区画番号と
-10 ビットの案件番号を一語に入れられる。例えば 16 ビット四つ、64 ビット三つを使う。
-旧・新区画番号は各 13 ビットなので、10 ビットと合わせ 36 ビットである。
+案件・区画と処理番号、段階、選択番号を含める。例えば 16 ビット四つ、64 ビット三つを使う。
+後の三語を順に処理番号、10 ビットの案件番号と各 13 ビットの旧・新区画番号、
+段階と 10 ビットの候補番号に割り当てる。
 新たな引数や別の発行データを渡すなら同じ転送に加算する。
 二つの表引きによる座標変換と全候補の発行に続け、(16.12) を 3 積和で出す。
 一件につき
@@ -7829,6 +7849,19 @@ $$
 表の保管と伝送を全て数える比較に圧縮は必要ない。
 これは経路表の審査と稼働に使う [§12.8](evidence/G-144-cycles-07-12.md#primary-choice)
 の領域と参照回数を**別に購入して足す**場合の集計器分の値である。
+
+[開予想] **次の一括までの保管。** 読取りと翌日報告を終えた時点で一括を終える。
+全ての区画で別々の訂正列を休止し再開できるように、上に加えて両方式とも 4 GiB を買う。
+版・案件・旧区画で直接引ける各枠に、選んだ状態 $2N$ バイトと 32 バイトの見出しを置く。
+見出しの空きで使用中かどうかも示す。二版で $2\cdot1024\cdot8192(2N+32)$ バイト、
+四週で 2,348,810,240、広域で 3,959,422,976 である。
+各一括で装置内の読書きは $2\cdot1024(2N+32)$ バイト、順に 286,720 と 483,328。
+両方式とも 512 KiB と、各バイト 64 操作、各案件で添字等 64 操作を含め
+$2^{25}$ 語操作を別に加える。始めに一回、各見出しの使用状態を零にするのにも
+$2^{24}$ 枠、各 32 バイト、各 64 操作を取る。365 回分の記録が消えても
+未完の列の状態は失わない。同じキーで複数の未完の列を扱うにはその分の追加枠を要する。
+両版が使用中なら、古い版の全ての訂正列が終了するまで次の版の導入を待つ。
+待たずにさらに一版を稼働させる場合は、経路表、部品、未完の列を含めた追加の保管が必要である。
 
 <details>
 <summary>発行前後の四つの場合の計算</summary>
@@ -7877,6 +7910,11 @@ for P,m in product([4,1024],[27,51]):
     mac=(P+2)*N*N+3*m
     print('online: bytes, MAC per item',wire,mac,'batch',jobs*wire,jobs*mac)
     print('archive 365 batches',365*jobs*wire)
+    suspended=2*8192*jobs*(2*N+32)
+    traffic=2*jobs*(2*N+32)
+    assert suspended<=4*2**30 and traffic<=2**19
+    assert 64*traffic+1024*64<=2**25
+    print('suspended states, local transfer per batch',suspended,traffic)
 ```
 
 ```text
@@ -7888,6 +7926,7 @@ offline bytes, table twice 2248440 711720
 local value cache 67584
 online: bytes, MAC per item 832 17577 batch 851968 17998848
 archive 365 batches 310968320
+suspended states, local transfer per batch 2348810240 286720
 P 4 slots 52 N 102 cuts 1632
 bytes: spec certificates program columns 9600 76032 1269492 6159780
 work: MAC 1959936 148534848 4499521920 40342883328 38203488 1997568 sum 45033101088
@@ -7896,6 +7935,7 @@ offline bytes, table twice 7514904 2538984
 local value cache 67584
 online: bytes, MAC per item 1456 62577 batch 1490944 64078848
 archive 365 batches 544194560
+suspended states, local transfer per batch 3959422976 483328
 P 1024 slots 28 N 54 cuts 864
 bytes: spec certificates program columns 403440000 17309952 71739540 1806948
 work: MAC 71074646016 43737408 667647360 6281763840 5668704 143327232 sum 78216790560
@@ -7904,6 +7944,7 @@ offline bytes, table twice 494296440 143479080
 local value cache 17301504
 online: bytes, MAC per item 110992 2991897 batch 113655808 3063702528
 archive 365 batches 41484369920
+suspended states, local transfer per batch 2348810240 286720
 P 1024 slots 52 N 102 cuts 1632
 bytes: spec certificates program columns 403440000 17309952 255959412 6159780
 work: MAC 71074646016 148534848 4499521920 40342883328 38203488 511377408 sum 116615167008
@@ -7912,6 +7953,7 @@ offline bytes, table twice 682869144 511918824
 local value cache 17301504
 online: bytes, MAC per item 209536 10674657 batch 214564864 10930848768
 archive 365 batches 78316175360
+suspended states, local transfer per batch 3959422976 483328
 ```
 
 </details>
@@ -7935,7 +7977,8 @@ archive 365 batches 78316175360
    一候補につき二行を加えるので行数は枠内である。局所試験の値も
    同じ線形結合で足り、追加したどの名前を次に選んでも同じ $X$ に入る。
    12 要求の全てを使い、四候補と 1,024 候補、二つの日数でそれぞれ
-   1,024 件を発行、指定、報告まで実行した。追加候補の関係を復号した全ての語で比較した。
+   1,024 件を発行、指定、報告まで実行した。四候補では各要求で全ての名前、1,024 候補では
+   一括で全ての名前、各要求で 85 または 86 名を選んだ。追加候補の関係は復号した全ての語で比較した。
    入力は単位に加え、到達しないものも含め、安定した $X$ から選んで末日に値を持たせた。
    従って一括のバイト数を測る試験であり、全件に末日までの費用が不可避だという下限ではない。
 
@@ -8223,11 +8266,19 @@ def certificate(A,B):
         ans.append(cols)
     return W,ans,it+1
 def check(A,B,T):
+    if len(T)!=3:return False
     W,ans,it=T
-    assert W[:2]==[unit(i,8) for i in range(2)] and len(W)<=8
+    s=len(W)
+    if not (2<=s<=8 and len(ans)==2):return False
+    def vector(v,n):return len(v)==n and all(type(a) is int and 0<=a<65536 for a in v)
+    if any(not vector(v,8) for v in W):return False
+    if W[:2]!=[unit(i,8) for i in range(2)]:return False
     for R,cols in zip((A,B),ans):
-        s=len(W)
+        # Here the four-candidate matrices have ten polynomial columns.
+        if not (1<=len(R)<=10 and len(cols)==s):return False
+        if any(len(row)!=10 or not all(vector(v,4) for v in row) for row in R):return False
         for x,C in zip(W,cols):
+            if not vector(C,4*s):return False
             h=val(R,0,x)
             for i in range(len(C)//s):
                 h=add(h,val(R,i+1,mix(W,C[s*i:s*(i+1)])),1)
@@ -8261,6 +8312,7 @@ def raw_registration():
         data=certificate(R[e],R[f])
         assert data is not None and check(R[e],R[f],data)
         W0,L,n=data
+        assert not check(R[e],R[f],(W0,[[],[]],n))
         g=len(V)
         V.append(tuple(map(series,W0)))
         size=len(W0)
@@ -8394,11 +8446,26 @@ def mixing(P,e):
     return M
 def stacked(M):
     return [int.from_bytes(b''.join(z.to_bytes(5,'little') for z in v),'little') for v in zip(*M)]
+def header(e,m,P,seq,case,old,new,stage,code):
+    key=(case<<26)|(old<<13)|new
+    tag=(stage<<10)|code
+    frame=pack('<4H3Q',1,e,m,P,seq,key,tag)
+    version,ee,mm,pp,ss,k,v=unpack('<4H3Q',frame)
+    assert (version,ee,mm,pp,ss)==(1,e,m,P,seq)
+    assert (k>>26,(k>>13)&8191,k&8191,v>>10,v&1023)==(case,old,new,stage,code)
+    return frame
+
+from itertools import product
+for inputs in product((0,11),(27,51),(4,1024),(0,2**64-1),(0,1023),(0,8191),(0,8191),range(4)):
+    for code in (0,inputs[2]-1):
+        assert len(header(*inputs,code))==32
+
 def transfer(e,x,y,l,p,seq,P,m,M,S):
     N=2*m
-    j=seq%P
+    j=((seq>>2)|((seq&3)<<8))%P
     def head(stage,code=0):
-        return pack('<4H3Q',1,e,m,P,seq,stage,code)
+        old=(3*seq+7)%8192
+        return header(e,m,P,seq,seq%1024,old,(old+1)%8192,stage,code)
     def words(v):return pack('<%dH'%len(v),*v)
     req=head(0)+words([x.get(i,0) for i in range(N)])
     raw=bytearray(2*P*N)
@@ -8422,7 +8489,7 @@ def transfer(e,x,y,l,p,seq,P,m,M,S):
     state={2*i:v for i,v in a.items()}|{2*i+1:v for i,v in b.items()}
     z=[0]+[((l[i]+a.get(i,0))*(p[i]+b.get(i,0))-l[i]*p[i])%MOD for i in range(m)]
     reply=head(3)+words(z)
-    return sum(map(len,(req,msg,pick,reply))),state
+    return sum(map(len,(req,msg,pick,reply))),state,j
 
 def batch(P,m):
     step,its=build(m-1,W,groups)
@@ -8439,6 +8506,7 @@ def batch(P,m):
     M=[mixing(P,e) for e in range(12)]
     S=[stacked(v) for v in M]
     size=nz=0
+    used=[set() for _ in range(12)]
     for i in range(1024):
         e=i%12
         # Fill the entire invariant module, including late dates.
@@ -8449,10 +8517,13 @@ def batch(P,m):
         direct(e,x,out)
         l=[rng.randrange(MOD) for j in range(m)]
         p=[rng.randrange(MOD) for j in range(m)]
-        n,st=transfer(e,x,out,l,p,i,P,m,M[e],S[e])
+        n,st,pick=transfer(e,x,out,l,p,i,P,m,M[e],S[e])
+        used[e].add(pick)
         encode(U,alpha,st)
         size+=n
         nz+=bool(st and max(st)//2==m-1)
+    assert len(set.union(*used))==P
+    assert min(map(len,used))==min(P,85)
     assert size==1024*(128+2*N*(P+2)+2*(m+1))
     print('batch P days, cuts, bytes, selected at last date',P,m+1,its,size,nz,flush=True)
 for P,m in [(4,27),(4,51),(1024,27),(1024,51)]:batch(P,m)
@@ -8484,8 +8555,8 @@ closed bases 594
 runs 9216
 dense build, pair tables, cuts, rows, bytes, decoded checks 66 264 2592 355860 1024
 pairs, local responses 66 396
-batch P days, cuts, bytes, selected at last date 4 28 264 851968 270
-batch P days, cuts, bytes, selected at last date 4 52 264 1490944 263
+batch P days, cuts, bytes, selected at last date 4 28 264 851968 316
+batch P days, cuts, bytes, selected at last date 4 52 264 1490944 314
 batch P days, cuts, bytes, selected at last date 1024 28 264 113655808 499
 batch P days, cuts, bytes, selected at last date 1024 52 264 214564864 492
 field,1 [(0, 5, 2, 0), (6, 6, 0, 0)]
@@ -8511,6 +8582,9 @@ mod 4, triangle [(0, 3, 7, 6), (1, 4, 4, 5), (2, 5, 5, 5), (3, 6, 5, 5), (4, 7, 
 どの版にも適用できる表や固定のプログラムは購入済みの作業域に置ける。
 提出を読んでから選び直しに使える全情報は、訂正の部品や引数を経由しても
 [§12.7–9](evidence/G-144-cycles-07-12.md#primary-choice) の配布枠に含める。
+各部門が判定する新候補自体は手元にあるが、元案の控えを各部門が持ち続ける運用には
+下界を使わない。例えば $V$ を採るときは、提出前に $V$ を所有することを決め、
+従来の $A,B$ を審査後に組み合わせて $V$ を無償で配ることはできない。
 確定後の発行は §17.5 で別に課金する。従って両方の保証があれば、
 先に許可を配り、選び直した版を一つ確定し、旧区画から確定版の行先を引き、
 該当する一件に登録済みの発行を使えばよい。
@@ -8558,14 +8632,14 @@ $(U,VU^{-1},PV^{-1})$ で全単射になる。出口だけで $P$ を検査で�
 [開予想] 512 件を一度ずつ振り直すとき、両方なら **四週と $U,V,C$** を採る。
 一括全件が同じ分担の四案では審査は 1,536 件。直結は少なくとも 1,024 件、
 振替表 $T$ は 513 件で済むが、この配布枠を守れない。
-$U,V,P$ は 2,560 件である。案件ごとに分担を変えられるなら
+$U,V,P$ は 2,560 件である。案件ごとに異なる分担を提出前に固定できるなら
 [§12.16](evidence/G-144-cycles-07-12.md#mix-10) の 563 件の移行と振替表の併用で
 1,076 件にできる。B なら [§14.22](evidence/G-144-cycles-07-12.md#orthogonal)
 の下界も保たれる。移行が少なくとも 50 案件、管理を移す表が少なくとも 54 枚。
 50 案件なら 90 枚以上であり、両最小値を同時には取れない。混在の最適値は開いている。
 
 [開予想] **狭い適用範囲。** 提出で半数以上が動く案件だけの一括に
-1,024–1,109 バイトを用意する場合が B の効く範囲である。
+1,024–1,109 バイトを用意した場合にこの比較ができる。下端が最小予算だとはいわない。
 それ以外の提出には 4,128 バイトを毎回確保する。
 一部門 1,946 バイト以上なら振替表で配れるので、例えば 2,080 バイトなら
 四案では振替表を選ぶ。A の四週での一律保証はこの場合も未決である。
@@ -8578,7 +8652,17 @@ A または B が他の入力で偽だとしても、表の未決欄が全て逆
 にある、全知と先読みなしの費用の差が破れる状況を調べる。
 [§13.14](evidence/G-144-cycles-07-12.md#ordered) の局所試験で有界性を判定できる範囲でも、
 部品の試験に合わせて幾らの定数を予約すれば足りるかは残っていた。
-先に将来の読取りまで一つ決めてから、その読取り専用の実装を作ることはできない。
+ここでの $t$ は n1029 の位置 $z$、期は別に $n$ である。読取りの指定を、次期に
+一つだけが 1 となる指示 $\epsilon_j(n+1)$ とすれば
+$x_{n+1}=\sum_j\epsilon_j(n+1)y_{n,j}$。
+[§13.19](evidence/G-144-cycles-07-12.md#local-response) の通り、
+二元体で最初だけ $y_{0,2}-y_{0,1}=1$、$y_{0,1}=g_0$ と置き、
+$\epsilon_2(1)=\beta$ なら $x_1=g_0+\beta$。その後 $z$ 倍を繰り返せば
+(101) の破綻を生む二履歴となる。これは有限幅の試験に落ちる。
+各期の発行全体が修復 $h_n$ に当たり、(16.13) の $B(w)$ は同じ履歴での
+最小費用であるから、(19) の $A_N$ 側に対応する。
+
+[開予想] 先に将来の読取りまで一つ決めてから、その読取り専用の実装を作ることはできない。
 今回の (16.13) は、履歴で変わる全知の費用を先に引いた後でも、段ごとの
 **一律の発行半径そのもの**が現れるという等式である。
 
@@ -8593,7 +8677,8 @@ A または B が他の入力で偽だとしても、表の未決欄が全て逆
   同じ履歴を知った人が節約する日数も、元の位置で課金している。
 - 一般の Noether 環で要求数をいくらでも増やしてよい場合は、
   一軸で有限な一律上限があることと Artin 性が同値になる（§§15.8、15.17 と有限直積）。
-  軸以外の合流を含めると §16.4 の次元による判定になる。
+  軸以外の合流を含める場合、係数が Artin 局所環なら §16.4 の次元と係数の有限性による
+  判定になる。有限直積では零でない成分ごとに適用する。
   整数でも要求数を固定すれば三要求の §15.21 があり、任意の数の要求の
   正確な上限や、非可換な移動での成長次数までは出ない。
   任意の未知文脈での静的な交換比較 [A13](../../docs/note/n1032_exchange_invariants_and_the_geometry_of_repair.md)
@@ -8623,8 +8708,8 @@ $\log_2(5)/9$ と $1/3$ の二数は、この目標の $\log q$ 単位の共通�
 全体は無限である。全座標の単位からの保証に対し、局所試験だけから一つの単位を省くと、
 その一座標で $t$ 倍し続ける一要求を見落とす。試験は一手を何度も別々に試すだけでも不足する。
 読取りの先取りについては §17.2、同じ段への非線形な帰還は一成分二要求の §16.9、
-基準値を減らす場合は §16.10 に小さい反例がある。係数ごとの独立性を課せば §17.2 で
-費用が増える。B では §12.14 の一文字と二値の反例で、基準分布の積、
+基準値を減らす場合は §16.10 に小さい反例がある。状態の各座標を日ごとに独立なイデアルの直和に限ると
+§17.2 で 26 が 36 になる。B では §12.14 の一文字と二値の反例で、基準分布の積、
 モーメント、許可の直積全体での一定値、各者への課金がそれぞれ必要となる。
 どちらも、結論を出したい入力から反例だけを除く制約を置かない。
 
@@ -8666,7 +8751,7 @@ $\log_2(5)/9$ と $1/3$ の二数は、この目標の $\log q$ 単位の共通�
 | 問い | 同じ例で測れること | 届かないこと |
 | --- | --- | --- |
 | 第 5 問 | 入口の振り直しで直結は $\{A\},\{B,C\}$ を打つ必要があり $B$ を補正すれば達成。従って最小横断数は 2。振替表でも $U,V,C$ でも 1。§17.7 の全 55 数だけからの最悪半径の推定は二例で最大絶対誤差 1 以上 | 任意の局所観測での近似率の限界 |
-| 第 6・7 問 | $U=A,V=BA$ から $B=VU^{-1}$ に戻せるので、最終写像に対する要求の増分 $\Delta E=0$。部門内だけのラッパーは横断数を下げず、$T$ は下げても独立承認には効かない。B なら通常枠では一部門の所有権の変更で両方を解消 | 設定 C の一般の導来ブローアップの存在や最適性 |
+| 第 6・7 問 | [付録 §12.8](evidence/G-144-cycles-07-12.md#primary-choice) の $U=A,V=BA$ から $B=VU^{-1}$ に戻せる。置換を固定すれば加算座標の変換と逆変換は双対数環上でも通り、最終写像に対する要求の増分 $\Delta E=0$。部門内だけのラッパーは横断数を下げず、$T$ は下げても独立承認には効かない。B なら通常枠では一部門の所有権の変更で両方を解消 | 設定 C の一般の導来ブローアップの存在や最適性 |
 | 第 8 問 | 版の確定後は一つの訂正列の間、経路と集計器の版を固定する。切替え前の表・逆表と発行部品も一版ずつ保管。旧版の受付に戻せる。二版とも使用中のとき第三版は受け付けない | 既に発行した値の取消し、継続中の訂正を新しい版に強制移行する費用、世代数無制限の最適計画 |
 
 [開予想] G-143 §29.2 の $\mathcal E$ は、先に値を固定したとき全精度で残りの
@@ -8959,6 +9044,346 @@ units 6 136 0 1.0 0.0 0.0
 
 </details>
 
+[有限計算で支持された予想] **重なりと逆符号を同時に残す場合。** 各部門で $2\times2$ の行列単位四つから
+二つを順序付きで選び、その和と差をそれぞれ新しい文字に足す。元の二つの重みは各
+$1-2\epsilon$、新しい二文字は各 $\epsilon$、ほかは 1 とする。
+これらの行列を $E_i$、重みを $m_i$、各部門の重みの和を $M_i$ とすれば、
+$\mu_i=m_i/M_i,\ W_i=\sqrt{M_i}E_i$。和と差で交差項が消える。
+元の積 $\operatorname{tr}(E_1 E_2 E_3)=1$ の全点を取れば、
+(12.3) の係数 $\lambda^2\mu$ はその点の重みの積である。
+順序付き $12^3$ 組を添字の入替えと巡回で 76 組に整理し、六つの比率で測った。
+同じ文字を含む異なる許可の両方に結果の分布で $10^{-10}$ 超の確率がある場合を
+別に集計した。許可の全列挙は関係を固定して行い、確率の取り方は多始点探索である。
+
+<details>
+<summary>和と差、二つずつの符号、重みの六通りを検査</summary>
+
+[有限計算で支持された予想] モーメントと許容関係は整数で検査。比率の分子・分母、最大スコア、最小余裕、上の重なりがあるときの最大スコアを小数点以下 6 桁に丸めて出す。
+
+```python
+# Independent stress test with seed 14413.
+import itertools as it
+from random import Random
+from math import sqrt, log2, cos, sin, pi
+from collections import defaultdict
+rnd = Random(14413)
+near = 1e-10
+def norm2(v):
+    return sqrt(sum(x*x for x in v))
+def normalize(v):
+    s=norm2(v)
+    return tuple(x/s for x in v)
+def eye(n):
+    return [[int(i==j) for j in range(n)] for i in range(n)]
+def had(A, j,k, theta=pi/4, phase=1):
+    s,c=sin(theta),cos(theta)
+    a,b=A[j],A[k]
+    A[j]=[c*x+phase*s*y for x,y in zip(a,b)]
+    A[k]=[c*y-phase.conjugate()*s*x for x,y in zip(a,b)]
+def tensor(A,B,C,dims):
+    h,i,j=dims
+    T={}
+    for xi,(a,b,c) in enumerate(it.product(A,B,C)):
+        ix=(xi//len(B)//len(C),xi//len(C)%len(B),xi%len(C))
+        e=sum(a[u*i+v]*b[v*j+w]*c[w*h+u] for u in range(h) for v in range(i) for w in range(j))
+        if abs(e)>near:T[ix]=e
+    return T
+def bits(S):
+    return [j for j in range(S.bit_length()) if S>>j & 1]
+def subs(S):
+    b=S
+    while b:
+        yield b
+        b=(b-1)&S
+def allboxes(E):
+    # process a point, enumerate only its possible boxes from its coordinate fibres
+    fibre=[defaultdict(int) for i in range(3)]
+    for e in E:
+        for i in range(3):fibre[i][e[:i]+e[i+1:]] |= 1<<e[i]
+    options={}
+    for e in E:
+        axes=[fibre[i][e[:i]+e[i+1:]] for i in range(3)]
+        covered=[]
+        for z in it.product(*(subs(s) for s in axes)):
+            if all((z[i]& (1<<e[i])) and min(bits(z[i]))==e[i] for i in range(3)):
+                box=tuple(it.product(*(bits(s) for s in z)))
+                if all(x in E for x in box):
+                    for x in box:options.setdefault(x,[]).append(z)
+    return options
+def H(v):
+    return sum(-p*log2(p) for p in v if p)
+def direct(W,D,w):
+    # Convert winning weights to a joint law. Verify original entropy deficit.
+    assigned=[]
+    for e,xs in D.items():
+        z=max(xs,key=lambda z:w[0][z[0]]*w[1][z[1]]*w[2][z[2]])
+        v=W[e]*w[0][z[0]]*w[1][z[1]]*w[2][z[2]]
+        if v:assigned.append((v,z,e))
+    s=sum(v for v,z,e in assigned)
+    Z=[defaultdict(float) for _ in range(3)]
+    d=0
+    for v,z,e in assigned:
+        p=v/s
+        d+=p*log2(p/W[e])
+        for i,a in enumerate(z):Z[i][a]+=p
+    return s,2*d+sum(H(t.values()) for t in Z)
+
+from math import prod
+
+def dilute(pair, n=4):
+    a,b=pair
+    A=eye(n)
+    A.extend([[int(j==a)+s*int(j==b) for j in range(n)] for s in [1,-1]])
+    return A
+
+def mass(pair,u,d,n=4):
+    q=[d-2*u*int(j in pair) for j in range(n)]+[u,u]
+    A=dilute(pair,n)
+    assert all(t>0 for t in q)
+    assert all(sum(row[i]*row[j]*p for row,p in zip(A,q))==d*int(i==j) for i in range(n) for j in range(n))
+    return q
+
+def opt(D,W,v0,nstep):
+    # select all possible eligible boxes at each point, no pre-pruning
+    u,v,t=v0
+    best=0
+    used=0
+    for _ in range(nstep):
+        totals=[[0.] * len(s) for s in (u,v,t)]
+        S=0.
+        for e,zs in D:
+            r,a,b,c=max((u[a]*v[b]*t[c],a,b,c) for a,b,c in zs)
+            r*=W[e]; S+=r
+            totals[0][a]+=r; totals[1][b]+=r; totals[2][c]+=r
+        used+=1
+        if S<best+1e-13:break
+        best=S
+        st=(u,v,t)
+        u,v,t=([sqrt(x/S) for x in y] for y in totals)
+    return best,st,used
+def attacks():
+    n=4
+    pairs=list(it.permutations(range(n),2))
+    # Mod out the three shared basis swaps and cyclic permutations.
+    def canonical(P):
+        for z in it.product((0,1),repeat=3):
+            Q=tuple(tuple(a^(2*z[i]+z[(i+1)%3]) for a in p) for i,p in enumerate(P))
+            for j in range(3):
+                if Q[j:]+Q[:j]<P:return False
+        return True
+    counts=defaultdict(int)
+    bestscore=defaultdict(float)
+    bestmixed=defaultdict(float)
+    minslack=defaultdict(lambda:1e99)
+    for P in it.product(pairs,repeat=3):
+        counts['raw']+=1
+        if not canonical(P):continue
+        counts['orbit']+=1
+        mats=[dilute(p) for p in P]
+        R={x for x,v in tensor(*mats,(2,2,2)).items() if v==1}
+        D=allboxes(R)
+        assert len(D)==len(R)
+        counts['incidences']+=sum(len(q) for q in D.values())
+        items=sorted(D.items())
+
+        # Winner labels for every old matrix unit and its superposition extensions.
+        unit={0:1,1:2,2:4,3:8}
+        starter=[[0.]*64 for i in range(3)]
+        for i,(a,b) in enumerate(P):
+            for j in range(4):
+                idx=unit[j]+(48 if j==a else 16 if j==b else 0)
+                starter[i][idx]=.5
+        allw=[[1. if j in (1,2,4,8) else 0. for j in range(64)] for i in range(3)]
+        for u,d in [(1,10**12),(1,100),(1,6),(1,3),(49,100),(499999,10**6)]:
+            rows=[mass(pair,u,d) for pair in P]
+            # R has raw trace exactly 1, mu_i(j)=row[j]/sum(row).
+            # W_i(j)=sqrt(sum(row)/d)*A_i(j); then lambda^2=prod(sum(row)/d)
+            W={e:prod(q[x] for x,q in zip(e,rows))/d**3 for e in R}
+            scores=[]
+            for k in range(6):
+                if k==0:v0=starter
+                elif k==1:v0=[normalize(row) for row in allw]
+                elif k==2:v0=[[1./8]*64 for i in range(3)]
+                else:
+                    v0=[]
+                    for i in range(3):
+                        unknown=rnd.uniform(-1.5,2.5)
+                        v0.append(normalize([rnd.expovariate(1)*(1+j.bit_count())**unknown for j in range(64)]))
+                score,st,used=opt(items,W,v0,70)
+                counts['iter']+=used
+                counts['starts']+=1
+                mass_used=[[0.]*64 for i in range(3)]
+                for x,zs in items:
+                    f,a,b,c=max((st[0][a]*st[1][b]*st[2][c],a,b,c) for a,b,c in zs)
+                    for i,idx in enumerate((a,b,c)):
+                        mass_used[i][idx]+=f*W[x]/score
+                mixed=any(any(s[a]>1e-10 and s[b]>1e-10 and a&b for a,b in it.combinations(range(64),2)) for s in mass_used)
+                if mixed:
+                    counts['mixed']+=1
+                    bestmixed[u,d]=max(bestmixed[u,d],score)
+                scores.append((score,k))
+                val,gap=direct(W,D,st)
+                assert abs(val-score)<1e-8 and gap<-2*log2(val)+1e-7
+                if gap< -1e-8:raise ValueError((P,u,d,score,gap,st))
+                bestscore[u,d]=max(bestscore[u,d],score)
+                minslack[u,d]=min(minslack[u,d],gap)
+            counts['instances']+=1
+    print({k:v for k,v in counts.items() if k not in ('mixed','iter')})
+    for u,d in bestscore.keys():
+        print(u,d,round(bestscore[u,d],6),round(minslack[u,d],6)+0.,round(bestmixed[u,d],6))
+
+attacks()
+```
+
+```text
+{'raw': 1728, 'orbit': 76, 'incidences': 54370, 'starts': 2736, 'instances': 456}
+1 1000000000000 1.0 0.0 1.0
+1 100 0.99954 0.001311 0.99954
+1 6 1.0 0.0 1.0
+1 3 1.0 0.0 1.0
+49 100 1.0 0.0 1.0
+499999 1000000 1.0 0.0 1.0
+```
+
+</details>
+
+<a id="local-trace"></a>
+#### 17.9.1　一部門の許可だけで足りる場合
+
+[開予想] **反証側の観察からの拡張。** 二部門で文字ごとに行列単位と単点の許可を使うと、
+残る部門で同じ文字を複数の許可に使っても、行列単位の添字ごとに寄与を合わせられる。
+ここから単点と行列単位の制限を外す。
+[付録 (12.3)](evidence/G-144-cycles-07-12.md#trace-cost) で一部門を選び、第 2 とする。
+各部門で $p_{ia}=\mu_i(B_i(a))>0$ の許可だけを取り、次を作る。
+$$
+ V_i(x)=\sqrt{\mu_i(x)}\,W_i(x),\qquad
+ c_{ia}(x)=\mathbf1_{B_i(a)}(x)\mu_i(x)/p_{ia},\qquad
+ C_{ia}=\sum_x\sqrt{c_{ia}(x)}\,V_i(x).
+$$
+$D_b=C_{2b}$ として、二つの単位ベクトルで測る量を置く。
+$$
+ \theta_2^2=\max_{\|r\|=\|s\|=1}
+      \sum_b\|D_b^*r\|^2\|D_b s\|^2.                                      \tag{17.4}
+$$
+**(12.3) の左辺は常に $\theta_2$ 以下。** 従って一部門で $\theta_i\le1$ なら B が成立する。
+他の二部門の行列の階数や許可の重なりには追加の制限がない。
+
+[開予想] **証明。** 第 2 の番号 $b$ を固定する。ほかの部門を $x,z$ とし、
+許された組 $(a,b,c)$ で $x\in B_1(a),z\in B_3(c)$ となるものを取る。
+第 2 の許可の全点で跡が同じだから
+$$
+ \begin{aligned}
+  T&=\lambda\sqrt{\mu_1(x)p_{2b}\mu_3(z)}\\
+   &=\sqrt{c_{1a}(x)}\,\operatorname{tr}(C_{1a}D_b V_3(z))\\
+   &=\sqrt{c_{3c}(z)}\,\operatorname{tr}(V_1(x)D_b C_{3c}).
+ \end{aligned}
+$$
+各 $x,z$ で $T^2\max\sqrt{q_1(a)q_3(c)}$ を足した値を $S_b$ とする。
+選べない点は零。もとの (12.3) の最大を $b$ ごとの和で抑え、第 2 の文字を先に足すと、
+左辺は $\sum_b\sqrt{q_2(b)}S_b$ 以下である。
+
+[開予想] $T$ の二つの表示を一つずつ使う。各点で前者には $\sqrt{q_1(a)}$、
+後者には $\sqrt{q_3(c)}$ を掛け、それぞれの絶対値をその番号全てにわたる二乗和の
+平方根で抑える。$x,z$ に Cauchy–Schwarz を使い、$\sum_x c_{1a}(x)=\sum_z c_{3c}(z)=1$
+と、残る $V_3,V_1$ の二次モーメントの制限を使う。行列のノルムは二乗和ノルムとして
+$$
+ \begin{aligned}
+ S_b^2
+ &\le\left(\sum_a q_1(a)\|C_{1a}D_b\|_2^2\right)
+       \left(\sum_c q_3(c)\|D_b C_{3c}\|_2^2\right)\\
+ &=\operatorname{tr}(P D_bD_b^*)\operatorname{tr}(Q D_b^*D_b),\\
+ P&=\sum_a q_1(a)C_{1a}^*C_{1a},\qquad Q=\sum_c q_3(c)C_{3c} C_{3c}^* .
+ \end{aligned}
+$$
+各 $\|C_{ia}\|_2\le1$ なので $P,Q$ は跡が 1 以下の半正定値行列である。
+両者をスペクトル分解すると (17.4) により $\sum_b S_b^2\le\theta_2^2$。
+最後に $b$ について Cauchy–Schwarz を使って結論を得る。
+(12.3) から同じ許可での (12.1) への含意に反復は不要である。
+
+[開予想] **二つの帰結。** 第 2 の許可だけ互いに素で $D_b$ の階数が一以下なら、
+任意の $r,s$ で
+$$
+ \sum_b \|D_b^* r\|^2\|D_b s\|^2
+   =\sum_b \|D_b\|_2^2 |r^*D_b s|^2\le1.
+$$
+最後は互いに素な許可の正規化指示ベクトルの直交性と (11.3) を使った。
+また $D_b$ が全て $l$ 次ユニタリ行列の $1/\sqrt l$ 倍なら、
+互いに重なっていても $l^2$ 個までなら足りる。単なる二次モーメント条件から
+いつも (17.4) が 1 以下になるわけではない。四文字それぞれに単点許可を置き、
+$V_2$ を $E_{11},E_{22},(E_{12}+E_{21})/\sqrt2,(E_{12}-E_{21})/\sqrt2$
+とすると列は正規直交だが、$r=s=e_1$ で $1+1/4+1/4=3/2$ となる。
+三部門を全てこの組にしても、跡が正の同じ値になる関係を選べる。
+これは補助評価での損失であり、B の反例ではない。
+
+[有限計算で支持された予想] **どの部門にも重なりがあり、行列が全て階数二の入力。**
+$I$ を単位行列、$X$ を二成分の交換、$Z=\operatorname{diag}(1,-1)$、$J=ZX$ とする。
+基準は四文字の一様分布。第 1・第 2 は $\sqrt2(I,J,X,Z)$、第 3 は
+$(I+J,I-J,X+Z,X-Z)$ を $W_i$ とする。全ての二次モーメントが単位行列で、
+$\lambda=4$ の 20 点が許容関係である。文字を零から数えて許可を
+$$
+  (01,0,23),\qquad (0,01,2),\qquad (0,1,01)
+$$
+と置く。例えば $01$ は二文字の集合である。第 2 の三つの $D_b$ が上のユニタリの例に当たる。
+一方で $(0,0,0)$ と $(1,0,0)$ は部門ごとに共通の許可を持つのに跡が逆符号であり、
+§12.10 の位相条件も外れる。許可の有効な直積は六つ、その合併は六点。
+四通りの許可を持つ点もある。各部門の三つの振幅 $\sqrt{q_i}$ を $0,1,2,3$ の比で
+動かして (12.3) の二乗を直接比較した。ここでの $1/4$ は調べた範囲の最大である。
+
+<details>
+<summary>階数二で重なる三者許可と局所の評価</summary>
+
+[有限計算で支持された予想] 実際の行列から第 1・第 2 の共通の倍率を除き、跡 2 の点で検査する。増幅前の内積、行列式、許可の直積、和の二乗を整数または有理数で確認した。
+
+```python
+from itertools import product
+from collections import Counter
+I=(1,0,0,1)
+X=(0,1,1,0)
+Z=(1,0,0,-1)
+J=(0,1,-1,0)
+def join(a,b,s):return tuple(x+s*y for x,y in zip(a,b))
+def trace(a,b,c):
+    return sum(a[2*i+j]*b[2*j+k]*c[2*k+i] for i,j,k in product(range(2),repeat=3))
+A=B=[I,J,X,Z]
+C=[join(a,b,s) for a,b in [(I,J),(X,Z)] for s in (1,-1)]
+
+from fractions import Fraction as F
+def dot(a,b):return sum(x*y for x,y in zip(a,b))
+for rows,s in zip([A,B,C],[2,2,4]):
+    assert all(dot(a,b)==s*int(a==b) for a,b in product(rows,repeat=2))
+    assert all(r[0]*r[3]!=r[1]*r[2] for r in rows)
+P=(((0,1),(0,),(2,3)),((0,),(0,1),(2,)),((0,),(1,),(0,1)))
+T={(i,j,k):trace(A[i],B[j],C[k]) for i,j,k in product(range(4),repeat=3)}
+assert (T[0,0,0],T[1,0,0])==(2,-2)
+D={}
+for ids in product(range(3),repeat=3):
+    box=list(product(*(axis[idx] for axis,idx in zip(P,ids))))
+    if all(T[p]==2 for p in box):
+        for p in box:D.setdefault(p,[]).append(ids)
+print('valid boxes, points, overlap',len(set(t for box in D.values() for t in box)),len(D),max(map(len,D.values())))
+assert all({t[i] for box in D.values() for t in box}==set(range(3)) for i in range(3))
+for b in P[1]:
+    M=tuple(sum(B[j][i] for j in b) for i in range(4))
+    assert dot(M[:2],M[:2])==dot(M[2:],M[2:])==len(b)
+    assert not dot(M[:2],M[2:])
+chi2=F(len(P[1]),4)
+amps=sorted(set(tuple(F(v,max(row)) for v in row)
+       for row in product(range(4),repeat=3) if max(row)))
+hi=F()
+for a,b,c in product(amps,repeat=3):
+    mass=sum(max(a[i]*b[j]*c[k] for i,j,k in valid) for valid in D.values())/4
+    hi=max(hi,mass**2/dot(a,a)/dot(b,b)/dot(c,c))
+print('tests, maximum squared, bound',len(amps)**3,hi,chi2)
+assert hi<=chi2
+```
+
+```text
+valid boxes, points, overlap 6 6 4
+tests, maximum squared, bound 117649 1/4 3/4
+```
+
+</details>
+
 <a id="round-thirteen"></a>
 ### 17.10　第 13 回の判定と引継ぎ
 
@@ -8976,7 +9401,7 @@ units 6 136 0 1.0 0.0 0.0
 | 問い | 予測の差と検査で残ったもの | 比較 |
 | --- | --- | --- |
 | 一成分の値で多成分も足りるか | 法 8・幅一の 2 と 3 が分かれた。§15.3 の全三要求の検査と四要求の反例、§15.9 の全次元への式 | `a9234d4b3` |
-| 各位置の最低桁だけでよいか | §15.12 の 29、28、28 に対して二進の六層・幅 5 は 27。§15.15 の十一層・幅 6 は二項までの 39 と全列の 40 も異なる | `4fb216e23`、`d59a29f57` |
+| 各位置の最低桁だけでよいか | §15.12 の 41、40、39 に対して二進の七層・幅 6 は 38。§15.15 の十一層・幅 6 は二項までの 39 と全列の 40 も異なる | `4fb216e23`、`d59a29f57` |
 | 整数の試験は $(n-D+1)c$ で足りるか | 二成分三要求、幅 2 の 4 が 5 で破れ、§15.21 の別の族では 6。法を取るときは三辺全ての全列を使う | `bdffc9801`、`3f05ffabe` |
 | 全座標の後に幅を足せるか | §15.22 で二層・幅一の三方向が予想した 1 を超えて 2。$B_e$ の指数は増えない | `3f05ffabe` |
 | $\gamma_D$ は桁数分か、一層を分けるか、最後にも方向の損失があるか | 四層・幅一の 4、3、4 に対し 3。§16.3 の新しい九層・幅 4 の入力は 25、発行半径 28。§15.18 の多成分・幅二以上の等号は残る | `a38b4aca0` |
