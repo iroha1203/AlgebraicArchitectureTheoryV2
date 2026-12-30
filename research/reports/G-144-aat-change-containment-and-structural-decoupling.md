@@ -3089,7 +3089,7 @@ $$
 $$
 この一族の最小半径は $3c-1$ である。$c=2$ は $B$ も一列 $tu+t^2v$ だけにできる。
 一成分は全試験の積を使って $nc$ 以下、$n=D$ は試験そのものである。
-幅一の整数の場合は、§15.9 の証明を各素数で局所化して使う方法も下で検討する。
+幅一の整数の場合は §15.21 で示す。
 
 [開予想] **下限。** 半径 $3c-2$ で解があったとする。整数上で全乗数が $2c-2$ 次以下となる。
 ここで乗数と解を二進の剰余体に写す。
@@ -3278,3 +3278,1165 @@ $p=c$ は常に使え、先を知らせた場合の最小半径も $p$ として
 整数の反例でも (15.24) と (15.10) の双方を計測する。
 また §15.19 の $3c-1$ が、三要求、二成分での整数の**全入力**の上限か、
 $3c$ まで必要な系があるかを比較する。後者なら (14.8) の上限に一致する。
+
+<a id="integer-triangle"></a>
+### 15.21　整数の三要求では位置と桁を一緒に拡大する
+
+[反証済み no-go] **§15.20 の整数の二説。** 体でない主イデアル整域では
+$$
+                 F_{2,3}(k,1)=2,\qquad F_{2,3}(k,c)=3c\quad(c\ge2).       \tag{15.26}
+$$
+$c=2$ に現れた順に、$(n-D+1)c=4$、前節の一列版で 5、さらに次の三列で 6 となる。
+$k=\mathbb Z$ なら $8t^2 v,\ (t+4t^2)u,\ 8t^2 u$。
+同じ二成分、同じ日付幅でも、入力内で別々の日に置く係数の比が効く。
+
+[開予想] **下限。** 素元 $\pi$ を取り、$c\ge2$ に対し
+$$
+   P(z)=
+     \begin{cases}
+       1+z & c=2,\\
+       1+z+z^{c-1} & c>2 ,
+     \end{cases}
+   \qquad
+   g=\pi^{2c-1}t^c,\qquad w=tP(\pi^2t).
+$$
+三辺に順に $gv,wu,gu$ を加える。半径 $3c-1$ までで解があれば、
+各乗数の次数は $2c-1$ 以下である。$t=z/\pi^2$ として三辺の乗数を一斉に
+$\pi^\lambda$ 倍し、全てが $k_{(\pi)}[z]$ に入る最小の整数 $\lambda$ を取る。
+乗数加群は有限生成であり、少なくとも一つの剰余は非零である。
+局所化して変換した乗数加群を $A,B,C$ とすると、各対で同じ $X$ を生成するので
+$u,v$ の二射影から順に
+$$
+       A+B+\frac{zP}{\pi^2} B=A+C+\frac{z^c}{\pi} C,\qquad
+       A+B+\frac{z^c}{\pi} A=B+C .
+$$
+第一式を $\pi^2$ 倍、第二式を $\pi$ 倍して剰余を取ると $\bar A=\bar B=0$。
+続いて第一式を $\pi$ 倍、第二式をそのまま使うと
+$$
+              zP B_1=z^c\bar C,\qquad z^c A_1=\bar C\ne0,
+             \qquad A_1=\overline{A/\pi},\quad B_1=\overline{B/\pi}.
+$$
+従って $P B_1=z^{2c-1}A_1$。$P(0)=1$ と乗数の次数制限から
+$B_1=\langle z^{2c-1}\rangle,\ A_1=\langle P\rangle$ である。
+$A_1$ に定数係数が非零の元があるので、変換前の整性から $\lambda\le1$。
+一方、単位入力から $\pi^\lambda\in A+B+(z^c/\pi) A$。定数係数から $\lambda\ge1$。
+$\lambda=1$ としてこの包含を $z^2$ を法として読み、$\pi$ で割って剰余を取ると
+$1\in\langle1+z\rangle\bmod z^2$ となり矛盾する。
+ここで最後の包は剰余体上の線形包である。
+
+[開予想] **上限と最小性。** (13.12) で $3c$ は常に足りる。
+$c=1$ では $W_i=V+tU_i$ とし、全ての $U_i$ の全成分の最大公約元を $g_0$ とする。
+全零なら $V$ でよい。他の二辺を $j,k'$ とし、$U_j,U_{k'}$ の全成分を $g_0$ で割ったものと
+$t\det(U_j,U_{k'})/g_0$ で乗数 $P_i$ を生成する。
+$X=\sum_i P_i W_i$ は定数を含み二次以下である。どの辺 $i$ を除いても同じになる。
+定数の乗数は他の辺にも出る。一次の乗数と定数列の積は、行列式を一列について展開して
+残りの二辺の一次の列に移せる。$u_j^a u_i-u_i^a u_j$ は符号を除き二列の行列式と
+標準基底の積なので、定数の乗数と一次の列の積も移せる。ここで $u_i\in U_i$、上添字は座標である。
+二次の項には (13.12) がそのまま使える。下限 2 は (15.23)。
+従って §15.19 の反例は $(D,n,c)$ の辞書式順序で最小である。
+
+[有限計算で支持された予想] **どこまで有限の桁で読めるか。**
+(15.26) の例を $\pi=2$ として $2^h$ で読んだとき、$c=2,3,4,5,6$ に対し
+$3c$ を強制する最初の $h$ は順に $10,16,25,31,37$。
+整数で使えた乗数の次数の上限 $2c-1$ は、法を取った後には課せない。
+例えば $c=2,h=9$ はこの上限を外すと半径 5 で通る。
+後半は §15.19 の一列版で $t$ を $t^s$ に替え、半径 $5s-1$ での全体の消去と
+$5s$ での整数の生成を別の方法で確認する。
+
+
+<details>
+<summary>整数の二つの族を別々に検査する</summary>
+
+[有限計算で支持された予想] 前半は §15.19 と同じ一桁ずつの消去。後半は二進の全係数と、整数上で各対が生成した格子の指数を使用する。
+
+```python
+# Equal labels within one test set share one group. A vector uses key 2*i+d.
+from itertools import combinations
+from struct import pack,unpack
+from random import Random
+
+MOD=65536
+def plus(v,a,w):
+    if a%MOD:
+        for j,x in w.items():
+            b=(v.get(j,0)+a*x)%MOD
+            if b:v[j]=b
+            else:v.pop(j,None)
+def scale(v,a):
+    y={}
+    plus(y,a,v)
+    return y
+def restrict(columns,a,j,mask):
+    # Each z is [f, (UB_i f)_i]. Cut by one congruence.
+    p=[z[a+1].get(j,0)&mask for z in columns]
+    if not any(p):return
+    i=min((i for i,v in enumerate(p) if v),key=lambda i:p[i]&-p[i])
+    v=p[i]&-p[i]
+    inv=pow(p[i]//v,-1,MOD)
+    for k,b in enumerate(p):
+        if k!=i and b:
+            for x,y in zip(columns[k],columns[i]):plus(x,-(b//v)*inv,y)
+    columns[i]=[scale(z,(mask+1)//v) for z in columns[i]]
+    columns[:]=[z for z in columns if z[0]]
+def start(B,m):
+    C=[[{i:1}]+[{j+2*i:x for j,x in b.items()} for b in B] for i in range(m)]
+    for a,b in enumerate(B):
+        for j in range(2*m,2*m+2*c):restrict(C,a,j,MOD-1)
+    return C
+def missing(I,C,alpha):
+    target=sum(1<<i for i,a in enumerate(alpha) if a<H)
+    piv={}
+    for u in I:
+        for z in C[u]:
+            for a,x in enumerate(z[1:2+1] if u==0 else z[1:]):
+                b=sum(((t>>alpha[i])&1)<<i for i,t in x.items())
+                while b:
+                    i=b.bit_length()-1
+                    if i not in piv:
+                        piv[i]=b,(u,a,z)
+                        target^=1<<i
+                        if not target:return 0,[src for _,src in piv.values()]
+                        break
+                    b^=piv[i][0]
+    h=target&-target
+    for i,(v,_) in sorted(piv.items()):
+        if (h&v).bit_count()%2:h|=1<<i
+    return h,None
+def build(r,W,groups):
+    N=2*r+2
+    C=[start(w,r+1) for w in W]
+    U=[{i:1} for i in range(N)]
+    alpha=[0]*N
+    for it in range(H*N+1):
+        all_basis=[]
+        for I in groups:
+            h,B=missing(I,C,alpha)
+            if h:break
+            all_basis.append(B)
+        if not h:return (U,alpha,all_basis),it
+        S=[i for i in range(N) if h>>i&1]
+        j=max(S,key=lambda i:alpha[i])
+        J=[(i,1<<(alpha[j]-alpha[i])) for i in S if i!=j]
+        def change(x):
+            a=(x.get(j,0)+sum(v*x.get(i,0) for i,v in J))%MOD
+            if a:x[j]=a
+            else:x.pop(j,None)
+        for i,v in J:plus(U[j],v,U[i])
+        alpha[j]+=1
+        mask=(1<<alpha[j])-1
+        if any(U[j].get(i,0)&mask for i in (0,1)):return None,it+1
+        for w,P in zip(W,C):
+            for z in P:
+                for v in z[1:]:change(v)
+            for a in range(len(w)):restrict(P,a,j,mask)
+    raise AssertionError
+
+
+
+
+for c in range(2,7):
+    e=({0:1},{1:1})
+    for H in range(2*c,12*c):
+        MOD=1<<H
+        g=1<<(2*c-1)
+        f={2:1,4:4,2*c:1<<(2*c-2)}
+        W=[e+({2*c+1:g},),e+(f,),e+({2*c:g},)]
+        G=[[0,1],[0,2],[1,2]]
+        if build(3*c-1,W,G)[0] is None:
+            assert build(3*c,W,G)[0]
+            print('c',c,'min h',H,flush=True)
+            break
+    else:print(c,'no counter',H,flush=True)
+
+# Direct check of every integral upper certificate for the one-column family.
+from itertools import combinations
+import argparse
+
+def basis(rows):
+    pivots = {}
+    for v in rows:
+        while v:
+            p = v.bit_length()-1
+            if p not in pivots:
+                pivots[p] = v
+                break
+            v ^= pivots[p]
+    return tuple(pivots[i] for i in sorted(pivots, reverse=True))
+
+def orthogonal(rows, n):
+    P = basis(rows)
+    mask = sum(1 << (x.bit_length()-1) for x in P)
+    ret = []
+    for j in range(n):
+        if (mask >> j) & 1:
+            continue
+        x = 1 << j
+        for row in reversed(P):
+            if (row & x).bit_count() & 1:
+                x |= 1 << (row.bit_length()-1)
+        ret.append(x)
+    assert len(P)+len(ret)==n
+    assert all((x&y).bit_count()%2==0 for x in ret for y in P)
+    return ret
+
+def lower(s):
+    r = 5*s-1
+    n, nf = 2*(r+1), r-2*s+1
+    u,v = 1,2
+    generators = [
+        [u,v,u << (4*s)],
+        [u,v,(u << (2*s)) | (v << (4*s))],
+        [u,v,0],
+    ]
+    # Annihilator of the current upper bound for the image of X.
+    perp, records = (), [n]
+    while True:
+        pieces = []
+        for W in generators:
+            conditions = [sum((((w << (2*h)) & row).bit_count() & 1) << h
+                              for h in range(nf)) for w in W for row in perp]
+            polys = orthogonal(conditions,nf)
+            prods = []
+            for f in polys:
+                for w in W:
+                    out = 0
+                    for h in range(nf):
+                        if (f>>h)&1:
+                            out ^= w << (2*h)
+                    prods.append(out)
+            pieces.append(basis(prods))
+        nxt = basis(row for a,b in combinations(pieces,2) for row in orthogonal(a+b,n))
+        assert len(nxt)>=len(perp)
+        if len(nxt)==len(perp):
+            break
+        perp = nxt
+        records.append(n-len(perp))
+    # It is enough if either u or v is absent.
+    assert any(row & 3 for row in perp), (s,records)
+    return records
+
+def index(rows, n):
+    # Absolute determinant for the first n independent rows after integral
+    # Euclidean elimination. The row operations preserve the Z-span.
+    A = [list(x) for x in rows]
+    idx = 1
+    for j in range(n):
+        for i in range(j+1,len(A)):
+            while A[i][j]:
+                q = A[j][j] // A[i][j]
+                A[j] = [x-q*y for x,y in zip(A[j],A[i])]
+                A[j],A[i] = A[i],A[j]
+        idx *= abs(A[j][j])
+    return idx
+
+def upper(s):
+    # Basis of X: degrees 0,s,2s,3s each have u and v; 4s,5s have 2u.
+    X = [(i*s,d,1) for i in range(4) for d in (0,1)]+[(4*s,0,2),(5*s,0,2)]
+    coords = {(h,d):(i,a) for i,(h,d,a) in enumerate(X)}
+    blocks = []
+    for extra,multipliers in [
+        ([(2*s,0,1)],[(0,1),(s,1),(2*s,2),(3*s,2)]),
+        ([(s,0,1),(2*s,1,1)],[(0,1),(s,1)]),
+        ([(2*s,0,2)],[(0,1),(s,1),(2*s,1),(3*s,1)]),
+    ]:
+        rows=[]
+        for h,b in multipliers:
+            for w in [[(0,0,1)],[(0,1,1)],extra]:
+                row=[0]*len(X)
+                for j,d,a in w:
+                    i,scale=coords[(h+j,d)]
+                    assert (a*b)%scale==0
+                    row[i]+=a*b//scale
+                rows.append(row)
+        blocks.append(rows)
+    ids=[index(A+B,len(X)) for A,B in combinations(blocks,2)]
+    assert ids==[1,1,1]
+    return ids
+
+
+for s in range(1,7):
+    print('shift',s,lower(s),upper(s))
+```
+
+```text
+c 2 min h 10
+c 3 min h 16
+c 4 min h 25
+c 5 min h 31
+c 6 min h 37
+shift 1 [10, 6, 4, 2, 0] [1, 1, 1]
+shift 2 [20, 12, 8, 4, 0] [1, 1, 1]
+shift 3 [30, 18, 12, 6, 0] [1, 1, 1]
+shift 4 [40, 24, 16, 8, 0] [1, 1, 1]
+shift 5 [50, 30, 20, 10, 0] [1, 1, 1]
+shift 6 [60, 36, 24, 12, 0] [1, 1, 1]
+```
+
+</details>
+
+
+<a id="two-residues"></a>
+### 15.22　(15.24) だけを使う証明は一日目から破れる
+
+[反証済み no-go] **最小反例。** $D=2,n=3$ とし $k=K[a,b]/(a,b)^2$。
+$\mathfrak m=(a,b)$、$k^-=K$。$u,v$ を標準基底とし、
+$\lambda=0,a,b$ の三辺で $L_\lambda=R^2+s^{-c}R(u+\lambda v)$ とする。
+$E_2$ の第二説は $c$ を予測するが、この一組で $2c$ が必要である。
+
+[開予想] **計算。** 初回の各辺の商は $s^c R$。各対の和を取り三対で交わすと
+$$
+                  W=\mathfrak m R u+s^c R^2
+$$
+を得る。実際、$s^c$ で切って第二座標を見ると $(a)\cap(b)=0$。
+残る一対から第一座標には $a-b$ を掛けると零になる。
+さらに $(W:L_\lambda)=s^c(\mathfrak m R+s^c R)$。各辺にこれを掛けると全て
+$$
+     Z=(\mathfrak m R+s^c R)u+(s^c\mathfrak m R+s^{2c}R)v
+$$
+となり、この表示で既に各辺の更新で固定されている。
+$s^{2c-1}v$ は入らない。一方、幅一、二成分、三要求でこれより小さい $D,c,n$ は対象外か
+一つの辺だけであり、そのとき $s^c R^D$ が残る。
+法 4 と双対数環の全三組に反例はなく、位数 8 の上記二元体の例で 300 組。
+位数 8 未満の非体の有限可換局所環はこの二つで尽きる。
+位数 4 でも幅 2 なら $\lambda=0,2,s$（双対数環では $2$ をその冪零生成元に置き換える）
+で $s^2 v$ が落ちる。
+
+[反証済み no-go] §15.20 の第一説も常には成り立たない。幅一、双対数環、
+$D=2$ の全要求数で $E_2=1$ であることを下で検査する。
+第三説では $k=\mathbb Z/16,c=2$ で 4 だが、
+(15.22) の下限 8 と (15.25) より少なくとも 5。
+**破れたのは一様な上限を強めた補助命題**である。
+(15.6) により $\mathfrak m^2=0$ なら本来の半径は $3c-1$ で足りる。
+$Z$ の全方向を使い切る前に、今の要求で足せる係数を別に見る必要がある。
+
+
+<details>
+<summary>各辺の初回と二回目の係数を計算する</summary>
+
+[有限計算で支持された予想] 幅一の部分加群を全列挙し、重複を許す順不同の三つ組で計算する。幅二は一組の反証である。
+
+```python
+"""Exact finite tests for the triangle of rank 2 lattices. Python 3.9+.
+
+For c=1 write L(U)=R^2+s^(-1)U, U<=k^2. Every module Z
+containing sR^2 has the form W+sR^2. For f=a+sb+s^2d+...
+membership in (Z:L(U)) is equivalent to
+    aU=0, a k^2<=W, bU<=W.
+Thus (Z:L(U))L(U) is P + sQ + s^2R^2, where
+    P = sum_{allowed a} a k^2 + sum_{allowed b} bU,
+    Q = sum_{allowed b} b k^2 + U.
+All degrees are independent because each allowed monomial works alone.
+For n=3 the three stars consist of the three pairs of lattices. Iterate
+the intersection of their sums. A loss of any degree-one vector rules
+out every fixed Z containing sR^2, by monotonicity. If W stabilizes
+without such a loss then the intersection is fixed for each star,
+because every star sum lies in Z.
+"""
+from functools import lru_cache
+from itertools import combinations_with_replacement, product
+
+
+def ring(tag):
+    if tag == 'Z4':
+        return range(4), lambda x, y: (x+y) % 4, lambda x, y: x*y % 4
+    if tag in ('dual', 'squarezero'):
+        # Bit 0 is the scalar. The other bits span the square-zero ideal.
+        return (range(4 if tag == 'dual' else 8), int.__xor__,
+                lambda x, y: (x & y & 1) ^ ((x & 1)*(y & ~1)) ^ ((y & 1)*(x & ~1)))
+    raise ValueError(tag)
+
+
+def exhaust(tag):
+    k, add, mul = ring(tag)
+    V = frozenset(product(k, repeat=2))
+    O = frozenset([(0, 0)])
+
+    def scale(a, x):
+        return mul(a, x[0]), mul(a, x[1])
+
+    def line(x):
+        return frozenset(scale(a, x) for a in k)
+
+    @lru_cache(None)
+    def times(a, M):
+        return frozenset(scale(a, x) for x in M)
+
+    @lru_cache(None)
+    def plus(M, N):
+        if M <= N:
+            return N
+        if N <= M:
+            return M
+        return frozenset((add(x,u), add(y,v)) for x,y in M for u,v in N)
+
+    def total(family):
+        S = O
+        for T in family:
+            S = plus(S, T)
+        return S
+
+    cyclic = set(map(line, V))
+    modules, seen = [O], {O}
+    for M in modules:
+        for N in cyclic:
+            T = plus(M, N)
+            if T not in seen:
+                seen.add(T)
+                modules.append(T)
+
+    @lru_cache(None)
+    def trace(W, U):
+        A = [a for a in k if times(a,U) == O and times(a,V) <= W]
+        B = [b for b in k if times(b,U) <= W]
+        P = total([times(a,V) for a in A] + [times(b,U) for b in B])
+        Q = total([times(b,V) for b in B] + [U])
+        return P, Q
+
+    def step(W, triple):
+        (Pa,Qa), (Pb,Qb), (Pc,Qc) = [trace(W,U) for U in triple]
+        P = plus(Pa,Pb) & plus(Pb,Pc) & plus(Pc,Pa)
+        Q = plus(Qa,Qb) & plus(Qb,Qc) & plus(Qc,Qa)
+        assert P <= W
+        return P, Q
+
+    def works(triple):
+        W = V
+        while True:
+            P, Q = step(W, triple)
+            if Q != V:
+                return False
+            if P == W:
+                return True
+            W = P
+
+    if tag == 'squarezero':
+        triple = tuple(line((1,a)) for a in (0,2,4))
+        W, Q = step(V, triple)
+        radical = [a for a in k if not (a & 1)]
+        assert Q == V and W == frozenset((a,0) for a in radical)
+        P, Q = step(W, triple)
+        assert P == W and Q == frozenset(product(k, radical))
+        assert (0,1) not in Q
+        # For each U the explicit multipliers s*m, s^2 realize this
+        # entire smaller module, which therefore is itself fixed.
+        for U in triple:
+            assert total(times(a,U) for a in radical) == P
+            assert plus(total(times(a,V) for a in radical), U) == Q
+        print("witness W0=k^2, W1=m e1 + s R^2, "
+              "Z=m e1 + s(k e1 + m e2) + s^2 R^2; s e2 missing")
+
+    failed = tested = 0
+    for triple in combinations_with_replacement(modules, 3):
+        tested += 1
+        failed += not works(triple)
+    print(tag, "submodules", len(modules), "unordered triples", tested, "failed", failed)
+    assert (failed > 0) == (tag == 'squarezero')
+
+
+def check_order_four_c_two(tag):
+    # A=k[s]/s^2. For L_i=R^2+s^-2 R(1,a_i) we must have f=s^2 b.
+    # First star sums modulo s^2 are A-spans of pairs (1,a_i).
+    k, plus, times = ring(tag)
+    A = list(product(k,repeat=2))
+    def add(x,y):
+        return plus(x[0],y[0]), plus(x[1],y[1])
+    def mul(x,y):
+        return times(x[0],y[0]), plus(times(x[0],y[1]),times(x[1],y[0]))
+    slopes = ( (0,0), (2,0), (0,1) )
+    U = [{(a,mul(a,t)) for a in A} for t in slopes]
+    W = set.intersection(*[
+        {(add(x,u),add(y,v)) for x,y in U[i] for u,v in U[j]}
+        for i,j in ((0,1),(1,2),(0,2))
+    ])
+    assert not any(x[0] & 1 for x,y in W)
+    # Consequently for both edges of the star with slopes 0,2,
+    # b mod (m,s) = 0. The second components of all f L_i reduce
+    # to multiples of s^3 modulo m, which excludes s^2 e2.
+    print(tag, "c=2 |W|",len(W),"unit first components",0,"s^2 e2 missing")
+
+
+if __name__ == '__main__':
+    for tag in ('Z4','dual','squarezero'):
+        exhaust(tag)
+    for tag in ('Z4','dual'):
+        check_order_four_c_two(tag)
+```
+
+```text
+Z4 submodules 15 unordered triples 680 failed 0
+dual submodules 15 unordered triples 680 failed 0
+witness W0=k^2, W1=m e1 + s R^2, Z=m e1 + s(k e1 + m e2) + s^2 R^2; s e2 missing
+squarezero submodules 101 unordered triples 176851 failed 300
+Z4 c=2 |W| 16 unit first components 0 s^2 e2 missing
+dual c=2 |W| 16 unit first components 0 s^2 e2 missing
+```
+
+</details>
+
+### 15.23　イデアルが一列でない環での判別
+
+[開予想] **長さ三層まで。** $\mathfrak m^3=0$ なら $b=d$。実際、
+$S=\operatorname{Ann}_k\mathfrak m$ と書く。$S[[s]]$ は全ての更新 (15.19) で固定される。
+$L$ の剰余での最大の極が $i$ なら $s^i S[[s]] L=S[[s]]$ だからである。
+$\mathfrak m\ne0$ として
+$$
+         H_p=(J:R+s^{-p}\mathfrak m R),\qquad
+         J=H_p+s^{-p}\mathfrak m H_p\quad(0\le p\le c).
+$$
+$H_c$ に剰余が $s^b$ の元 $f$ がある。剰余の単元は持ち上げて割れる。
+その $c$ 次未満の係数は $S$ に入るので $b\ge c$ である。
+$\mathfrak m^2=0$ ならこれで $b=d=c$。
+
+[開予想] $\mathfrak m^2\ne0$ として、$b\le2c-2$ なら $j=b-c,\ p=c-1$ で
+$j<p,\ j+p<b$ である。上記の分解から $J$ の $j$ 次係数は全て
+$S+\mathfrak m^2=S$ に入る。ところが $s^{-c}\mathfrak m f\subseteq J$ の
+$j$ 次係数には $\mathfrak m$ の任意の値を取れるので矛盾する。
+従って $2c-1\le b\le d\le2c$。$b=2c-1$ の場合、
+$s^{-c}\mathfrak m f$ の $c-1$ 次以外は $S$ に入るから、
+$s^{c-1}\mathfrak m\subseteq J$。従って $f$ の $b$ 次以外を取り除き、
+$s^b$ が入る。これは小さい剰余体で項を別々に読む方法を与える。
+四層以上では $\mathfrak m^2\subseteq S$ という一手が通らない。
+
+[有限計算で支持された予想] **§15.18 の第三・第四の入力。** $a^4=ab=b^2=0$ の環で幅 3 なら
+$b=d=6$、その $k^-$ は三層の一変数なので $b=d=5$ となる。
+一方 $a^3=b^2=0$ だけを課す環では、最終層 $(a^2 b)$ を落としても
+幅 2 で $b=d=4$ である。このとき二成分の下限は 9 となり、(15.6) と一致した。
+$h=4,c=2$ の一変数では (15.22) の下限が 8 であった。
+同じ日付幅と冪零指数でも、一成分のどの要求を合わせるかが既に効いている。
+標数 2 と 4 で型の違う環をさらに調べた。二元体上で
+$\mathfrak m/\mathfrak m^2$ の次元 $u$、$\mathfrak m^2$ の次元 $v$、
+$\mathfrak m^3=0$ として $(u,v)=(2,1),(2,2),(3,1)$ の対称な積の表
+112 通りも幅 1,2 で全て調べた。同型な場合を含む。
+
+
+<details>
+<summary>二元体上の一般の積と非斉次の関係</summary>
+
+[有限計算で支持された予想] mono は零にならない極大の単項式の指数、glued は $ab=0,a^p=b^q$ を表す。出力は幅、検査した $L$ の数、切断した $J$ の次元、$b,d$、異なる次数を結ぶ制限のある箇所の数。polys では全ての $W$ について (15.10) での半径の下側と上側を確認する。
+
+```python
+"""Independent finite tests over binary algebras. Python 3.10+, standard library only."""
+from itertools import product
+from time import monotonic
+from functools import cache
+from sys import argv
+
+def ones(x):
+    while x:
+        bit=x&-x
+        yield bit.bit_length()-1
+        x-=bit
+
+def rem(B,x):
+    y=0
+    while x:
+        p=x.bit_length()-1
+        if p in B:x ^= B[p]
+        else:
+            y|=1<<p
+            x^=1<<p
+    return y
+
+def add(B,x):
+    x=rem(B,x)
+    if not x:return False
+    p=x.bit_length()-1
+    for i,y in B.items():
+        if y>>p&1:B[i]^=x
+    B[p]=x
+    return True
+
+def basis(xs):
+    B={}
+    for x in xs:add(B,x)
+    return B
+
+def restrict(B,fn):
+    """Vectors of B with fn(x)=0, by binary elimination."""
+    hist={}
+    K={}
+    for x in B.values():
+        y=fn(x)
+        while y:
+            p=y.bit_length()-1
+            if p in hist:
+                h,k=hist[p]
+                x^=h
+                y^=k
+            else:
+                hist[p]=x,y
+                break
+        else:add(K,x)
+    return K
+
+def meet(A,B):
+    return restrict(A,lambda x:rem(B,x))
+
+def unpack(B):
+    xs=[0]
+    for b in B.values():xs += [x^b for x in xs]
+    return xs
+
+class Ring:
+    def __init__(self,name,M,gens):
+        self.name=name
+        self.n=n=len(M)
+        self.mask=(1<<n)-1
+        self.M=M
+        self.gens=gens
+        @cache
+        def mul(x,y):
+            z=0
+            for i in ones(x):
+                for j in ones(y):z^=M[i][j]
+            return z
+        self.mul=mul
+        self.q=1
+        S={1<<i for i in range(1,n)}
+        while S:
+            S={mul(x,g) for x in S for g in gens}-{0}
+            self.q+=1
+            assert self.q<=n
+        for x,y,z in product([1<<i for i in range(n)],repeat=3):
+            assert mul(x,y)==mul(y,x) and mul(x,mul(y,z))==mul(mul(x,y),z)
+        @cache
+        def scal(x,y):
+            if not x or not y:return 0
+            if x==1:return y
+            z=0
+            while y:
+                shift=((y&-y).bit_length()-1)//n*n
+                z ^= mul(x,(y>>shift)&self.mask)<<shift
+                y &= ~(self.mask<<shift)
+            return z
+        self.scal=scal
+        def poly(x,y):
+            z=0
+            while y:
+                shift=((y&-y).bit_length()-1)//n*n
+                z^=scal((y>>shift)&self.mask,x)<<shift
+                y &= ~(self.mask<<shift)
+            return z
+        self.poly=poly
+
+    def subs(self,c,stable):
+        """All submodules of k^c, optionally s-stable, via simple extensions."""
+        n=self.n
+        ops=[lambda x,g=g:self.scal(g,x) for g in self.gens]
+        if stable:ops.append(lambda x:x<<n&((1<<(n*c))-1))
+        seen={()}
+        current=[({},())]
+        while current:
+            nxt=[]
+            for B,G in current:
+                yield B,G
+                Q={i:1<<i for i in range(n*c) if i not in B}
+                for op in ops:
+                    Q=restrict(Q,lambda x:rem(B,op(x)))
+                for a in unpack(Q)[1:]:
+                    C=B.copy()
+                    add(C,a)
+                    key=tuple(sorted(C.values()))
+                    if key in seen:continue
+                    seen.add(key)
+                    radical=basis(op(x) for op in ops for x in C.values())
+                    H=[x for x in C.values() if add(radical,x)]
+                    nxt.append((C,tuple(H)))
+            current=nxt
+
+    def exact(self,c,tail=True,r=None,verbose=False,limit=None):
+        """Compute J or the maximal simultaneous polynomial space for D=1."""
+        n=self.n
+        N=(self.q-1)*c if tail else r+1
+        B={i:1<<i for i in range(n*N)}
+        def update(B,G):
+            C=B.copy()
+            if tail:
+                C.update({i:1<<i for i in range(n*N,n*(N+c))})
+                W=[1<<(n*c),*G]
+                low=(1<<(c*n))-1
+                def mult(x,g):
+                    return self.poly(x,g) & ((1<<((N+c)*n))-1)
+                def resid(y):
+                    return (rem(B,y>>(c*n))<<(c*n))|(y&low)
+                def clip(y):
+                    return y>>(c*n)
+            else:
+                W=[1,*(g<<n for g in G)]
+                def mult(x,g):return self.poly(x,g)
+                def resid(y):return rem(B,y)
+                def clip(y):return y
+            for g in W[1:]:
+                C=restrict(C,lambda x:resid(mult(x,g)))
+            out=basis(clip(mult(x,g)) for g in W for x in C.values())
+            assert all(not rem(B,x) for x in out.values())
+            return out
+        def measures(B):
+            if not tail:return len(B),not rem(B,1)
+            b=min((i for i in range(N) if any(y>>n*i&1 for y in B.values())),default=N)
+            d=min((i for i in range(N) if not rem(B,1<<(n*i))),default=N)
+            mixed=sum(any(y>>(n*i)&self.mask for y in B.values() if y.bit_length()>n*(i+1)) for i in range(N))
+            return len(B),b,d,mixed
+        cnt=0
+        tests=[]
+        for _,G in self.subs(c,tail):
+            cnt+=1
+            if G:tests.append(G)
+            U=update(B,G)
+            if len(U)<len(B):
+                B=U
+                if verbose:print('  new',measures(B),G,flush=True)
+                if not tail and rem(B,1):return False,cnt
+            if limit and cnt>=limit:break
+        while True:
+            old=len(B)
+            for G in tests:
+                U=update(B,G)
+                if len(U)<len(B):
+                    B=U
+                    if verbose:print('  new',measures(B),G,flush=True)
+                    if not tail and rem(B,1):return False,cnt
+            if len(B)==old:break
+        if tail:return measures(B),cnt,sorted(B.values())
+        return True,cnt
+
+def monomial(*bounds):
+    """Monomial algebra from maximal allowed exponent tuples."""
+    E=sorted(set().union(*(set(product(*(range(t+1) for t in b))) for b in bounds)),key=lambda x:(sum(x),x))
+    words={e:1<<i for i,e in enumerate(E)}
+    M=[[words.get(tuple(a+b for a,b in zip(x,y)),0) for x in E] for y in E]
+    return Ring('mono'+str(bounds),M,[words[e] for e in E if sum(e)==1])
+
+def cubic(u,v,p):
+    """m^3=0; u linear generators, v independent socle directions."""
+    n=1+u+v
+    M=[[0]*n for _ in range(n)]
+    for i in range(n):M[i][0]=M[0][i]=1<<i
+    it=iter(p)
+    for i in range(1,1+u):
+        for j in range(i,1+u):
+            M[i][j]=M[j][i]=next(it)<<(1+u)
+    return Ring('cubic'+str((u,v,p)),M,[1<<i for i in range(1,n)])
+
+def glued(p,q):
+    """x^p=y^q, xy=0."""
+    n=p+q
+    M=[[0]*n for _ in range(n)]
+    for i in range(n):M[i][0]=M[0][i]=1<<i
+    for i in range(1,p+1):
+        for j in range(1,p-i+1):M[i][j]=1<<(i+j)
+    for i in range(1,q):
+        for j in range(1,q-i+1):M[p+i][p+j]=1<<(p+i+j if i+j<q else p)
+    return Ring('glued'+str((p,q)),M,[2,1<<(p+1)])
+
+def test(A,c,poly=True,verbose=False):
+    T=monotonic()
+    (dim,b,d,mixed),cnt,B=A.exact(c,verbose=verbose)
+    row=[A.name,c,cnt,(dim,b,d,mixed)]
+    if b!=d or mixed:row.append(B)
+    if poly:
+        u=2*c-1+d
+        row+=['polys',A.exact(c,False,u-1),A.exact(c,False,u)]
+    assert b==d and not mixed
+    if poly:assert not row[-2][0] and row[-1][0]
+    if A.name.startswith('cubic'):return cnt
+    print(*row,flush=True)
+
+if __name__=='__main__':
+    mode='small'
+    if mode=='small':
+        for c in (1,2):
+            for A in [monomial((i,)) for i in range(1,6)]+[monomial((1,1)),glued(2,2),glued(2,3),monomial((2,0),(0,2)),monomial((2,0),(0,1)),monomial((2,1)),monomial((1,1,1))]:
+                test(A,c,poly=A.n*c<=10)
+    if True:
+        for A in [monomial((2,)),monomial((3,)),monomial((4,)),glued(2,2),monomial((1,1)),glued(2,3),monomial((2,0),(0,1)),monomial((2,1))]:
+            for c in (3,4,5):
+                if A.n*c<=18:test(A,c,False)
+    if True:
+        test(monomial((3,0),(0,1)),3,False)
+        test(monomial((2,0),(1,1)),2,True)
+        n=0;total=0
+        for c in (1,2):
+            for u,v in [(2,1),(2,2),(3,1)]:
+                for p in product(range(1<<v),repeat=u*(u+1)//2):
+                    if len(basis(p))==v:
+                        total+=test(cubic(u,v,p),c,False);n+=1
+        print('quadratic',n,total)
+```
+
+```text
+mono((1,),) 1 3 (1, 1, 1, 0) polys (False, 3) (True, 3)
+mono((2,),) 1 4 (5, 1, 1, 0) polys (False, 4) (True, 4)
+mono((3,),) 1 5 (9, 2, 2, 0) polys (False, 5) (True, 5)
+mono((4,),) 1 6 (16, 2, 2, 0) polys (False, 6) (True, 6)
+mono((5,),) 1 7 (26, 2, 2, 0) polys (False, 7) (True, 7)
+mono((1, 1),) 1 7 (4, 2, 2, 0) polys (False, 7) (True, 7)
+glued(2, 2) 1 7 (4, 2, 2, 0) polys (False, 7) (True, 7)
+glued(2, 3) 1 10 (11, 2, 2, 0) polys (False, 10) (True, 10)
+mono((2, 0), (0, 2)) 1 14 (6, 2, 2, 0) polys (False, 14) (True, 14)
+mono((2, 0), (0, 1)) 1 9 (7, 1, 1, 0) polys (False, 9) (True, 9)
+mono((2, 1),) 1 13 (13, 2, 2, 0) polys (False, 13) (True, 13)
+mono((1, 1, 1),) 1 47 (12, 3, 3, 0) polys (False, 47) (True, 47)
+mono((1,),) 2 7 (2, 2, 2, 0) polys (False, 10) (True, 15)
+mono((2,),) 2 13 (8, 3, 3, 0) polys (False, 23) (True, 37)
+mono((3,),) 2 23 (17, 4, 4, 0) polys (False, 50) (True, 83)
+mono((4,),) 2 37 (29, 5, 5, 0) polys (False, 105) (True, 177)
+mono((5,),) 2 59 (49, 5, 5, 0)
+mono((1, 1),) 2 47 (8, 4, 4, 0) polys (False, 102) (True, 159)
+glued(2, 2) 2 43 (8, 4, 4, 0) polys (False, 102) (True, 159)
+glued(2, 3) 2 85 (21, 4, 4, 0) polys (False, 289) (True, 461)
+mono((2, 0), (0, 2)) 2 163 (12, 4, 4, 0) polys (False, 885) (True, 1153)
+mono((2, 0), (0, 1)) 2 61 (12, 3, 3, 0) polys (False, 250) (True, 331)
+mono((2, 1),) 2 207 (22, 5, 5, 0)
+mono((1, 1, 1),) 2 4979 (24, 6, 6, 0)
+mono((2,),) 3 38 (11, 5, 5, 0)
+mono((2,),) 4 87 (14, 7, 7, 0)
+mono((2,),) 5 192 (17, 9, 9, 0)
+mono((3,),) 3 87 (26, 6, 6, 0)
+mono((3,),) 4 331 (32, 9, 9, 0)
+mono((4,),) 3 192 (43, 8, 8, 0)
+glued(2, 2) 3 199 (12, 6, 6, 0)
+glued(2, 2) 4 787 (16, 8, 8, 0)
+mono((1, 1),) 3 207 (12, 6, 6, 0)
+mono((1, 1),) 4 899 (16, 8, 8, 0)
+glued(2, 3) 3 608 (32, 6, 6, 0)
+mono((2, 0), (0, 1)) 3 333 (17, 5, 5, 0)
+mono((2, 0), (0, 1)) 4 1441 (22, 7, 7, 0)
+mono((2, 1),) 3 2481 (31, 8, 8, 0)
+mono((3, 0), (0, 1)) 3 918 (35, 6, 6, 0)
+mono((2, 0), (1, 1)) 2 151 (12, 4, 4, 0) polys (False, 629) (True, 849)
+quadratic 224 27101
+```
+
+</details>
+
+<details>
+<summary>標数 4、加法群に位数 2 と 4 が混在する例</summary>
+
+[有限計算で支持された予想] simple は $x^p=q,ox=0$ の商、quad は $1,x,y$ の加法位数と $x^2,xy,y^2$ の積を二ビットずつ詰めたもの。零化イデアルによる制限も入れて (15.19) の両端と、小さい場合には多項式の半径を調べる。
+
+```python
+"""Finite local Z/4-algebras, exact tests incl. mixed-characteristic carries."""
+from itertools import product
+from functools import cache
+from time import monotonic
+from sys import argv
+
+class Ring:
+    def __init__(self,name,M,orders,gens):
+        self.name=name
+        self.n=n=len(orders)*2
+        self.mask=(1<<n)-1
+        self.legal=sum((o-1)<<(i*2) for i,o in enumerate(orders))
+        low=sum((o==4)<<(i*2) for i,o in enumerate(orders))
+        self.gens=gens
+        self.carry=low*(((1<<(n*1000))-1)//self.mask)
+        @cache
+        def mul(x,y):
+            z=0
+            for i in range(len(M)):
+                a=x>>(2*i)&3
+                if not a:continue
+                for j in range(len(M)):
+                    b=y>>(2*j)&3
+                    for _ in range(a*b%4):z=self.plus(z,M[i][j])
+            return z
+        self.mul=mul
+        S={1<<(2*i) for i in range(len(M))}
+        for x,y,z in product(S,repeat=3):
+            assert mul(x,y)==mul(y,x) and mul(x,mul(y,z))==mul(mul(x,y),z)
+            assert self.plus(mul(x,z),mul(x,z))==mul(x,self.plus(z,z))
+        self.q=0
+        S={1}
+        while S:
+            S={mul(x,g) for x in S for g in gens}-{0}
+            self.q+=1
+            assert self.q<=n
+        @cache
+        def scal(x,y):
+            if x==1:return y
+            z=0
+            while y:
+                shift=((y&-y).bit_length()-1)//n*n
+                z |= mul(x,(y>>shift)&self.mask)<<shift
+                y &= ~(self.mask<<shift)
+            return z
+        self.scal=scal
+
+    def poly(self,x,y):
+        z=0
+        while y:
+            shift=((y&-y).bit_length()-1)//self.n*self.n
+            z=self.plus(z,self.scal((y>>shift)&self.mask,x)<<shift)
+            y &= ~(self.mask<<shift)
+        return z
+
+    def plus(self,x,y):return x^y^((x&y&self.carry)<<1)
+    def sub(self,x,y):return x^y^(((~x)&y&self.carry)<<1)
+
+    def rem(self,B,x):
+        z=0
+        while x:
+            p=x&-x
+            if p in B:x=self.sub(x,B[p])
+            else:
+                z|=p
+                x^=p
+        return z
+
+    def add(self,B,x):
+        x=self.rem(B,x)
+        if not x:return False
+        p=x&-x
+        B[p]=x
+        double=(x&self.carry)<<1
+        if double:self.add(B,double)
+        return True
+
+    def basis(self,xs):
+        B={}
+        for x in xs:self.add(B,x)
+        return B
+
+    def key(self,B):
+        """Canonical rows modulo all larger pivots."""
+        C={}
+        for p in sorted(B,reverse=True):
+            C[p]=p|self.rem(C,B[p]^p)
+        return tuple(C.values())
+
+    def kernel(self,B,fn,C):
+        """Kernel of B -> additive target modulo C, using full binary bases."""
+        H={p:(0,y) for p,y in C.items()}
+        K={}
+        for p in sorted(B,reverse=True):
+            x=B[p]
+            y=fn(x)
+            while y:
+                r=y&-y
+                if r not in H:
+                    H[r]=(x,y)
+                    break
+                h,k=H[r]
+                x=self.sub(x,h)
+                y=self.sub(y,k)
+            else:self.add(K,x)
+        assert len(K)==len(B)+len(C)-len(H)
+        return K
+
+    def universe(self,c):
+        return {1<<i:1<<i for i in range(c*self.n) if self.legal>>(i%self.n)&1}
+
+    def subs(self,c,stable):
+        n=self.n
+        ops=[lambda x,g=g:self.scal(g,x) for g in self.gens]
+        if stable:ops.append(lambda x:x<<n&((1<<(n*c))-1))
+        seen={()}
+        current=[({},())]
+        while current:
+            nxt=[]
+            for B,G in current:
+                yield B,G
+                Q=self.universe(c)
+                for op in ops:Q=self.kernel(Q,op,B)
+                ext=[x for p,x in Q.items() if p not in B]
+                xs=[0]
+                for x in ext:xs += [self.plus(x,y) for y in xs]
+                for a in xs[1:]:
+                    C=B.copy()
+                    self.add(C,a)
+                    assert len(C)==len(B)+1
+                    key=self.key(C)
+                    if key in seen:continue
+                    seen.add(key)
+                    radical=self.basis(op(x) for op in ops for x in C.values())
+                    H=[x for x in C.values() if self.add(radical,x)]
+                    nxt.append((C,tuple(H)))
+            current=nxt
+
+    def exact(self,c,tail=True,r=None):
+        n=self.n
+        N=(self.q-1)*c if tail else r+1
+        B=self.universe(N)
+        ext={p:x for p,x in self.universe(N+c).items() if p>=1<<(n*N)}
+        def update(B,G):
+            if tail:
+                C=B|ext
+                W=[1<<(n*c),*G]
+                target={p<<(n*c):x<<(n*c) for p,x in B.items()}
+                def mult(x,g):return self.poly(x,g)&((1<<((N+c)*n))-1)
+                def clip(y):return y>>(c*n)
+            else:
+                C=B.copy()
+                W=[1,*(g<<n for g in G)]
+                target=B
+                def mult(x,g):return self.poly(x,g)
+                def clip(y):return y
+            for g in W[1:]:C=self.kernel(C,lambda x:mult(x,g),target)
+            out=self.basis(clip(mult(x,g)) for g in W for x in C.values())
+            assert all(not self.rem(B,x) for x in out.values())
+            return out
+        tests=[G for _,G in self.subs(c,tail)]
+        while True:
+            old=len(B)
+            for G in tests:
+                U=update(B,G)
+                if len(U)<len(B):
+                    B=U
+                    if not tail and self.rem(B,1):return False,len(tests)
+            if len(B)==old:break
+        if not tail:return True,len(tests)
+        b=min((i for i in range(N) if any(y>>n*i&1 for y in B.values())),default=N)
+        d=min((i for i in range(N) if not self.rem(B,1<<(n*i))),default=N)
+        mixed=sum(any(self.rem(B,y&(self.mask<<(n*i))) for y in B.values()) for i in range(N))
+        return (len(B),b,d,mixed),len(tests),self.key(B)
+
+def simple(p,q=0,o=4):
+    """Z4[x]/(x^p-q, o*x). For q=2 and o=2, p>=2."""
+    M=[[0]*p for _ in range(p)]
+    for i in range(p):
+        for j in range(p):
+            if i+j<p:M[i][j]=1<<(2*(i+j))
+            else:M[i][j]=(q<<(2*(i+j-p))) if o==4 or i+j==p else 0
+    return Ring('simple'+str((p,q,o)),M,[4]+[o]*(p-1),[2]+([4] if p>1 else []))
+
+def quad(orders,a,b,c):
+    M=[[1,4,16],[4,a,b],[16,b,c]]
+    return Ring('quad'+str((orders,a,b,c)),M,[4,*orders],[2,4,16])
+
+def test(A,c,poly):
+    T=monotonic()
+    (dim,b,d,mixed),cnt,B=A.exact(c)
+    row=[A.name,c,cnt,(dim,b,d,mixed)]
+    if b!=d or mixed:row.append(B)
+    if poly:
+        u=2*c-1+d
+        row+=['poly',A.exact(c,False,u-1),A.exact(c,False,u)]
+    assert b==d and not mixed
+    if poly:assert not row[-2][0] and row[-1][0]
+    if A.name.startswith('cubic'):return cnt
+    print(*row,flush=True)
+
+if __name__=='__main__':
+    mode='small'
+    if mode=='small':
+        for c in (1,2,3):
+            for A in [simple(1),simple(2),simple(2,2),simple(3,2,2),simple(3),simple(3,2),quad((2,2),2,0,2),quad((2,2),0,2,0),quad((4,2),0,8,0),quad((4,4),8,0,32)]:
+                if A.legal.bit_count()*c<=16:test(A,c,A.legal.bit_count()*c<=10)
+```
+
+```text
+simple(1, 0, 4) 1 3 (1, 1, 1, 0) poly (False, 3) (True, 3)
+simple(2, 0, 4) 1 7 (4, 2, 2, 0) poly (False, 7) (True, 7)
+simple(2, 2, 4) 1 5 (9, 2, 2, 0) poly (False, 5) (True, 5)
+simple(3, 2, 2) 1 5 (9, 2, 2, 0) poly (False, 5) (True, 5)
+simple(3, 0, 4) 1 13 (13, 2, 2, 0) poly (False, 13) (True, 13)
+simple(3, 2, 4) 1 7 (26, 2, 2, 0) poly (False, 7) (True, 7)
+quad((2, 2), 2, 0, 2) 1 7 (4, 2, 2, 0) poly (False, 7) (True, 7)
+quad((2, 2), 0, 2, 0) 1 7 (4, 2, 2, 0) poly (False, 7) (True, 7)
+quad((4, 2), 0, 8, 0) 1 20 (6, 2, 2, 0) poly (False, 20) (True, 20)
+quad((4, 4), 8, 0, 32) 1 27 (7, 2, 2, 0) poly (False, 27) (True, 27)
+simple(1, 0, 4) 2 7 (2, 2, 2, 0) poly (False, 15) (True, 15)
+simple(2, 0, 4) 2 47 (8, 4, 4, 0) poly (False, 159) (True, 159)
+simple(2, 2, 4) 2 23 (17, 4, 4, 0) poly (False, 83) (True, 83)
+simple(3, 2, 2) 2 23 (17, 4, 4, 0) poly (False, 83) (True, 83)
+simple(3, 0, 4) 2 207 (22, 5, 5, 0)
+simple(3, 2, 4) 2 59 (49, 5, 5, 0)
+quad((2, 2), 2, 0, 2) 2 43 (8, 4, 4, 0) poly (False, 159) (True, 159)
+quad((2, 2), 0, 2, 0) 2 47 (8, 4, 4, 0) poly (False, 159) (True, 159)
+quad((4, 2), 0, 8, 0) 2 311 (12, 4, 4, 0) poly (False, 4025) (True, 4025)
+quad((4, 4), 8, 0, 32) 2 761 (14, 4, 4, 0)
+simple(1, 0, 4) 3 13 (3, 3, 3, 0) poly (False, 129) (True, 129)
+simple(2, 0, 4) 3 207 (12, 6, 6, 0)
+simple(2, 2, 4) 3 87 (26, 6, 6, 0)
+simple(3, 2, 2) 3 87 (26, 6, 6, 0)
+quad((2, 2), 2, 0, 2) 3 199 (12, 6, 6, 0)
+quad((2, 2), 0, 2, 0) 3 207 (12, 6, 6, 0)
+quad((4, 2), 0, 8, 0) 3 3134 (18, 6, 6, 0)
+```
+
+</details>
+
+<a id="coefficient-at-request"></a>
+## 16　要求ごとに合計できる係数
+
+### 16.1　全方向と同時発行の間（第 13 回、追加の検算前）
+
+[開予想] **残す観測。** §15.22 の三方向は、どの一つの方向を次に使えるかに対しては
+$s^{2c}$ を要求する。その一方、どの対の係数を加えても
+$s^c(\mathfrak m R+s^c R)$ が得られるので、$s^{2c}$ の位置では全ての応答を同時に作れる。
+全ての方向に同じ列を使う保証を先に取り、その後で $c$ を足したのが (15.25) の損失である。
+**次に読む値の方向を選ぶ前に、既に使える係数**を直接測る。
+
+[開予想] $Z=Z(W)$ は (15.24) で作る。$k$ は §15.2 の任意の環。
+$L_I$ は $R^D\subseteq L_I\subseteq s^{-c}R^D$ の全てを動く。
+このような $L_I$ は、多項式部分との共通部分を取って $W_I$ とすれば $L_I=RW_I$ である。
+$$
+         B_e=\sum_{I\ni e}(Z:L_I),\qquad
+         \gamma_D(k,c)=\sup_{n,(L_I),e}
+                           \min\{j\ge0:s^j\in B_e\}.                      \tag{16.1}
+$$
+$E_D\le\gamma_D\le E_D+c$。一成分のとき $Z$ は常に $J$ を含み、
+$L=s^{-c}R$ と $J$ の計算に使った試験で $\gamma_1=c+d$ である。
+$D$ を増やす効果が残るのはどこか。
+
+[開予想] **切り戻し。** $r=\gamma_D+c-1,\ Y=t^r Z$ なら
+$t^{c-1}R^D\subseteq Y$ なので、$sR$ は全ての $(Y:L_I)$ に入る。
+$X=Y\cap k[t]^D$ の元を表示し、係数の負次数を切れば、
+(15.25) と同様に $c-1$ 次以下の補正だけが残る。
+ここで各座標の補正は $t^r B_e$ に入る。
+定数列に掛ける係数を各辺に分け、各係数をさらに多項式部分で切る。
+捨てた負次数は和が零なので、元の補正がちょうど出る。従って
+$$
+                         F_D(k,c)\le c-1+\gamma_D(k,c).                     \tag{16.2}
+$$
+今回の証明は一手ごとの最小半径を使っていない。
+
+[開予想] **対立予想。** $D\ge2,\ h\ge2$ で同じ $B_e$ を比較する。
+第三説は制限を一層だけ外したまま一日以上損をするかを調べるため、反証が出ればその大きさも測る。
+
+| 説 | 全ての $n$ の $\gamma_D$ | $h=4,c=1$ | $h=4,c=2$ | $h=7,c=5$ | $h=16,c=3$ |
+| --- | --- | --- | --- | --- | --- |
+| 全桁を使い切る | $hc$ | 4 | 8 | 35 | 48 |
+| 最終層を分ける | $2c+d(k^-,c)$ | 3 | 7 | 28 | 24 |
+| 方向の選択で最後の層も残る | $\min(hc,2c+d(k,c))$ | 4 | 8 | $10+d(k,5)$ 以下 | 25 |
+
+[開予想] 数字は整数の二進の剰余を用いた。第三説の $h=4,c=1$ は
+(15.7) の $F_1=3$ を使う。$h=7,c=5$ は第二説と第一説を区別する。
+有限の環では要求数を無制限にした検査も行う。先の三辺を含む
+$\mathfrak m^2=0$ で $2c$ を超えるか、幅一で $D$ と桁を同時に変えて半径と係数の間に差が出るか、
+幅二で異なる次数を結ぶ列が差を作るかを測る。
+未使用の入力として幅 4、法 $2^9$、三成分以上での全く異なる向きの組、
+および非主イデアル環での合流も調べる。第二説から一日でもはみ出れば、
+(16.2) での損か半径の予想自体の反証かを従来の多項式の消去で判別する。
+
+
+### 16.2　一軸を外しても何が残るか（検算前）
+
+[開予想] **経路の合流を戻す。** [§13.2](evidence/G-144-cycles-07-12.md#local-response) の一般の
+有限生成可換 $k$ 代数 $S$ に戻り、生成元の積の長さで測る。長さ零の入力は $k$ の像とする。
+全要求数で共通に保証できる半径を $F_D(S/S_0,c)$ と書く。
+有限個の生成元を固定しても日ごとに区別できる内訳が増える場合に、次の三つを区別する。
+
+1. **長さの上限だけで足りる。** $k$ が Artin 環なら常に有限。
+2. **増え方で決まる。** $k$ が Artin 局所環で剰余体が無限のときは、
+   $S$ の Krull 次元が 1 以下ならば有限、2 以上なら無限。
+   $k$ が有限なら全ての $S$ で有限。
+3. **独立な最初の移動で決まる。** 剰余体が無限のとき、
+   剰余体上でも一次で区別できる移動が二つあれば無限。
+
+[開予想] $\mathbb Q[x,y]$ は第一説、$\mathbb Q[x,y]/(xy)$ や
+$\mathbb Q[x,y]/(xy-1)$ は第三説と第二説で異なる。
+二変数を残したまま $\mathbb F_q$ で有限の側に替わるなら、一成分、幅一の同じ上限は
+射影直線の $q+1$ 個の向きを合わせた $q+1$ か、二つの向きを同時に使う要求も課した
+$q+2$ か、全係数の消去で区別する。逆元の項がある場合は、片端だけを見る方法と
+両方の端に同じ補正を使う方法を比較する。
+
+[開予想] **履歴ごとの比較。** 先を知らない選択と知っている選択について、別々に最大値を取る方法に加え、
+[n1029 (19)](../../docs/note/n1029_locality_of_irreversible_change.md) と同じく、
+一つの戦略が**各履歴で個別の最適値から何日まで遅れるか**を調べる。
+$x=y_1+y_2$ と分ける要求を通常の要求と同様に許し、別の要求でも同じ試験幅を課す。
+先に二者の最大を取って引けば §15.17 の例で試験の幅だけ引ける。
+各履歴で先に引いてもその分が消えるか、元の半径が全て残るか。
+二つの成分の積を読み取る翌日の訂正を同じ履歴に含め、
+全履歴で一つの戦略を使う場合と個々の履歴で別々に決めてよい場合を比較する。
