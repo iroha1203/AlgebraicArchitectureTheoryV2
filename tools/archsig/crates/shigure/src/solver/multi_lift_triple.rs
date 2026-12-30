@@ -314,18 +314,6 @@ pub(super) fn eval_jacobian_at<C: RingCoeff>(
     eval_jacobian_polys(&j_polys, a, num_vars)
 }
 
-fn mat_vec_mul<C: RingCoeff>(mat: &[Vec<C>], vec: &[C], zero_c: &C) -> Vec<C> {
-    mat.iter()
-        .map(|row| {
-            let mut acc = zero_c.zero_like();
-            for (a, x) in row.iter().zip(vec) {
-                acc = acc.add_ref(&a.mul_ref(x));
-            }
-            acc
-        })
-        .collect()
-}
-
 fn fmt_vec<C: RingCoeff>(v: &[C]) -> Vec<String> {
     v.iter().map(ToString::to_string).collect()
 }
@@ -403,7 +391,7 @@ where
 
     let mut non_tangent_directions = Vec::new();
     for (did, v) in &dirs {
-        let jv = mat_vec_mul(&j_mat, v, zero_c);
+        let jv = crate::algebra::matrix::mat_vec(&j_mat, v, zero_c);
         if jv.iter().any(|c| !c.coeff_is_zero()) {
             non_tangent_directions.push(did.clone());
         }

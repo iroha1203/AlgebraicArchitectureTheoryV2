@@ -22,21 +22,8 @@ fn checked_mat_vec_z(
     limits: &ShigureLimits,
     ctx: &str,
 ) -> Result<Vec<BigInt>, SilenceReason> {
-    let mut out = Vec::with_capacity(mat.len());
-    for (r, row) in mat.iter().enumerate() {
-        if r & 15 == 0 {
-            crate::control::check_cancelled_silence(ctx)?;
-        }
-        let mut acc = BigInt::zero();
-        for (a, b) in row.iter().zip(v.iter()) {
-            acc += a * b;
-            limits
-                .check_bigint_bits(&acc, ctx)
-                .map_err(map_algebra_err)?;
-        }
-        out.push(acc);
-    }
-    Ok(out)
+    crate::algebra::matrix::mat_vec_bounded(mat, v, &BigInt::zero(), limits, ctx)
+        .map_err(map_algebra_err)
 }
 
 fn checked_mat_mul_z(
@@ -46,25 +33,8 @@ fn checked_mat_mul_z(
     limits: &ShigureLimits,
     ctx: &str,
 ) -> Result<Vec<Vec<BigInt>>, SilenceReason> {
-    let mut out = Vec::with_capacity(a.len());
-    for (r, a_row) in a.iter().enumerate() {
-        if r & 15 == 0 {
-            crate::control::check_cancelled_silence(ctx)?;
-        }
-        let mut row = Vec::with_capacity(cols);
-        for c in 0..cols {
-            let mut acc = BigInt::zero();
-            for (k, b_row) in b.iter().enumerate() {
-                acc += &a_row[k] * &b_row[c];
-                limits
-                    .check_bigint_bits(&acc, ctx)
-                    .map_err(map_algebra_err)?;
-            }
-            row.push(acc);
-        }
-        out.push(row);
-    }
-    Ok(out)
+    crate::algebra::matrix::mat_mul_bounded(a, b, cols, &BigInt::zero(), limits, ctx)
+        .map_err(map_algebra_err)
 }
 
 fn verified_snf_solve_z(

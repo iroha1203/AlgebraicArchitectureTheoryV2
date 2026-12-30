@@ -54,8 +54,14 @@ pub(crate) fn compute_atlas_refinement<B: AtlasRingBackend>(
     let condition_c = check_condition_c0_to_c6(ref_spec)?;
 
     // 2. 粗→細 cochain 比較写像 p^0, p^1 と可換性 d_f^0 p^0 == p^1 d_c^0（F3）。
-    let (p0, p1, p0_z, p1_z, v_map_idx, e_map_idx) =
-        build_refinement_cochain_maps(ref_spec, coarse_graph, &fine_graph);
+    let RefinementCochainMaps {
+        p0,
+        p1,
+        p0_z,
+        p1_z,
+        v_map: v_map_idx,
+        e_map: e_map_idx,
+    } = build_refinement_cochain_maps(ref_spec, coarse_graph, &fine_graph);
     let lhs = mat_mul(
         &fine_graph.d0,
         &p0,
@@ -236,19 +242,20 @@ fn check_nerve_aligns_with_graph<C: RingCoeff>(
     Ok(em == nem)
 }
 
-#[allow(clippy::type_complexity)]
+struct RefinementCochainMaps<C> {
+    p0: Vec<Vec<C>>,
+    p1: Vec<Vec<C>>,
+    p0_z: Vec<Vec<BigInt>>,
+    p1_z: Vec<Vec<BigInt>>,
+    v_map: Vec<usize>,
+    e_map: Vec<Option<(usize, i8)>>,
+}
+
 fn build_refinement_cochain_maps<C: RingCoeff>(
     ref_spec: &AtlasRefinementSpec,
     coarse: &EvaluatedGraph<C>,
     fine: &EvaluatedGraph<C>,
-) -> (
-    Vec<Vec<C>>,
-    Vec<Vec<C>>,
-    Vec<Vec<BigInt>>,
-    Vec<Vec<BigInt>>,
-    Vec<usize>,
-    Vec<Option<(usize, i8)>>,
-) {
+) -> RefinementCochainMaps<C> {
     let one = coarse.zero.one_like();
     let neg_one = coarse.zero.sub_ref(&one);
     let mut v_map = vec![0usize; fine.vertices.len()];
@@ -284,7 +291,14 @@ fn build_refinement_cochain_maps<C: RingCoeff>(
         }
     }
 
-    (p0, p1, p0_z, p1_z, v_map, e_map)
+    RefinementCochainMaps {
+        p0,
+        p1,
+        p0_z,
+        p1_z,
+        v_map,
+        e_map,
+    }
 }
 
 struct RefinementComparison<'a, C: RingCoeff> {

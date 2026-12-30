@@ -194,3 +194,27 @@ pub fn fs_err_to_ir(err: archsig_common::fs::FsError) -> IrError {
         out
     }
 }
+
+pub(crate) fn read_no_symlink(path: &std::path::Path) -> IrResult<String> {
+    archsig_common::fs::read_no_symlink(path).map_err(fs_err_to_ir)
+}
+
+pub(crate) fn reject_symlink_if_exists(path: &std::path::Path) -> IrResult<()> {
+    archsig_common::fs::reject_symlink_if_exists(path).map_err(fs_err_to_ir)
+}
+
+pub(crate) fn write_atomic_no_symlink_opts(
+    path: &std::path::Path,
+    bytes: &[u8],
+    no_fsync: bool,
+) -> IrResult<()> {
+    archsig_common::fs::write_atomic_no_symlink_opts(path, bytes, no_fsync).map_err(fs_err_to_ir)
+}
+
+pub(crate) fn ensure_dir_no_symlink(dir: &std::path::Path) -> IrResult<()> {
+    use archsig_common::fs::FsErrorKind;
+    archsig_common::fs::ensure_dir_no_symlink(dir).map_err(|e| match e.kind {
+        FsErrorKind::SymlinkRejected => IrError::symlink_rejected(&e.message),
+        _ => IrError::io_error(e.message),
+    })
+}

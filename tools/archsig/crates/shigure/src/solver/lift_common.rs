@@ -263,36 +263,16 @@ where
 }
 
 pub(crate) fn lit_to_q(lit: &ScalarLit) -> Result<Rat, AlgebraError> {
-    match lit {
-        ScalarLit::Q { num, den } => {
-            Rat::new(num.clone(), den.clone()).ok_or_else(|| AlgebraError::OutOfScope {
-                detail: "zero denominator in Q literal".to_owned(),
-            })
-        }
-        ScalarLit::Z(z) => Ok(Rat::from_int(z.clone())),
-        other => Err(AlgebraError::DomainMismatch {
-            expected: "Q".to_owned(),
-            actual: other.domain().to_string(),
-        }),
-    }
+    Rat::from_scalar_lit_in_domain(lit, &CoeffDomain::Q)
 }
 
 pub(crate) fn lit_to_z(lit: &ScalarLit) -> Result<BigInt, AlgebraError> {
-    match lit {
-        ScalarLit::Z(z) => Ok(z.clone()),
-        other => Err(AlgebraError::DomainMismatch {
-            expected: "Z".to_owned(),
-            actual: other.domain().to_string(),
-        }),
-    }
+    BigInt::from_scalar_lit_in_domain(lit, &CoeffDomain::Z)
 }
 
 pub(crate) fn lit_to_fp(lit: &ScalarLit, p: &BigUint) -> Result<FpElem, AlgebraError> {
     match lit {
-        ScalarLit::Fp { value, modulus } if modulus == p => Ok(FpElem::from_checked_prime(
-            BigInt::from(value.clone()),
-            p.clone(),
-        )),
+        ScalarLit::Fp { .. } => FpElem::from_scalar_lit_in_domain(lit, &CoeffDomain::Fp(p.clone())),
         other => Err(AlgebraError::DomainMismatch {
             expected: format!("Fp({p})"),
             actual: other.domain().to_string(),

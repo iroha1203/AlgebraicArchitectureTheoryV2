@@ -2,27 +2,17 @@
 
 use crate::codes::Verdict;
 use crate::envelope::{CandidateEntry, EvidenceDoc, ResponseEnvelope};
-use crate::error::{IrError, IrResult, fs_err_to_ir};
+use crate::error::{
+    IrError, IrResult, ensure_dir_no_symlink, read_no_symlink, reject_symlink_if_exists,
+    write_atomic_no_symlink_opts,
+};
 use crate::json_wire::{
     WireJson, WireJsonExt, hash_jnode_canonical, jnode_to_wire_owned, parse_wire_json, req_field,
     try_stream_verify_evidence_json,
 };
 use archsig_common::canonical::{CanonicalJsonHasher, sha256_digest};
-use archsig_common::fs::{self as cfs, FsErrorKind};
 use archsig_common::json::{JNode, JValue, parse as parse_strict_json};
 use std::path::{Path, PathBuf};
-
-fn read_no_symlink(path: &Path) -> IrResult<String> {
-    cfs::read_no_symlink(path).map_err(fs_err_to_ir)
-}
-
-fn reject_symlink_if_exists(path: &Path) -> IrResult<()> {
-    cfs::reject_symlink_if_exists(path).map_err(fs_err_to_ir)
-}
-
-fn write_atomic_no_symlink_opts(path: &Path, bytes: &[u8], no_fsync: bool) -> IrResult<()> {
-    cfs::write_atomic_no_symlink_opts(path, bytes, no_fsync).map_err(fs_err_to_ir)
-}
 
 /// `<handle>#<idx>` パース結果。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -187,13 +177,6 @@ impl StoredHandle {
 pub struct LoadedHandle {
     pub stored: StoredHandle,
     pub selected_candidate: Option<CandidateEntry>,
-}
-
-fn ensure_dir_no_symlink(dir: &Path) -> IrResult<()> {
-    cfs::ensure_dir_no_symlink(dir).map_err(|e| match e.kind {
-        FsErrorKind::SymlinkRejected => IrError::symlink_rejected(&e.message),
-        _ => IrError::io_error(e.message),
-    })
 }
 
 fn compute_store_digest_from_fields(

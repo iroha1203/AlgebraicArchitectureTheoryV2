@@ -18,9 +18,7 @@ pub(super) fn check_z(
     limits.check_bigint_bits(val, ctx).map_err(map_algebra_err)
 }
 
-pub(super) fn dot_z(a: &[BigInt], b: &[BigInt]) -> BigInt {
-    a.iter().zip(b).map(|(x, y)| x * y).sum()
-}
+pub(super) use crate::algebra::matrix::dot_z;
 
 pub(super) fn norm_sq_z(a: &[BigInt]) -> BigInt {
     a.iter().map(|x| x * x).sum()
@@ -35,28 +33,15 @@ pub(super) fn norm_sq_rat(v: &[Rat]) -> Rat {
 }
 
 pub(super) fn zero_mat_z(rows: usize, cols: usize) -> Vec<Vec<BigInt>> {
-    vec![vec![BigInt::zero(); cols]; rows]
+    crate::algebra::matrix::mat_zero(rows, cols, &BigInt::zero())
 }
 
 pub(super) fn identity_mat_z(n: usize) -> Vec<Vec<BigInt>> {
-    (0..n)
-        .map(|i| {
-            let mut r = vec![BigInt::zero(); n];
-            r[i] = BigInt::one();
-            r
-        })
-        .collect()
+    crate::algebra::matrix::mat_id(n, &BigInt::zero())
 }
 
 pub(super) fn transpose_z(mat: &[Vec<BigInt>], cols: usize) -> Vec<Vec<BigInt>> {
-    let rows = mat.len();
-    let mut out = zero_mat_z(cols, rows);
-    for (r, row) in mat.iter().enumerate() {
-        for (c, val) in row.iter().enumerate() {
-            out[c][r] = val.clone();
-        }
-    }
-    out
+    crate::algebra::matrix::mat_transpose(mat, mat.len(), cols, &BigInt::zero())
 }
 
 pub(super) fn mat_mul_z(
@@ -66,18 +51,8 @@ pub(super) fn mat_mul_z(
     limits: &ShigureLimits,
     ctx: &str,
 ) -> Result<Vec<Vec<BigInt>>, SilenceReason> {
-    let mut out = zero_mat_z(a.len(), b_cols);
-    for (out_row, a_row) in out.iter_mut().zip(a.iter()) {
-        for (c, cell) in out_row.iter_mut().enumerate() {
-            let mut acc = BigInt::zero();
-            for (k, a_val) in a_row.iter().enumerate() {
-                acc += a_val * &b[k][c];
-            }
-            check_z(&acc, limits, ctx)?;
-            *cell = acc;
-        }
-    }
-    Ok(out)
+    crate::algebra::matrix::mat_mul_bounded(a, b, b_cols, &BigInt::zero(), limits, ctx)
+        .map_err(map_algebra_err)
 }
 
 pub(super) fn mat_vec_z(
@@ -86,13 +61,8 @@ pub(super) fn mat_vec_z(
     limits: &ShigureLimits,
     ctx: &str,
 ) -> Result<Vec<BigInt>, SilenceReason> {
-    let mut out = Vec::with_capacity(a.len());
-    for row in a {
-        let val = dot_z(row, v);
-        check_z(&val, limits, ctx)?;
-        out.push(val);
-    }
-    Ok(out)
+    crate::algebra::matrix::mat_vec_bounded(a, v, &BigInt::zero(), limits, ctx)
+        .map_err(map_algebra_err)
 }
 
 /// 対称／一般グラム行列 `B^T B` の Bareiss 厳密整数行列式を計算する（空基底は `1`）。

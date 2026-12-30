@@ -792,40 +792,4 @@ fn standard_basis<C: RingCoeff>(dim: usize, zero: &C) -> Vec<Vec<C>> {
         .collect()
 }
 
-pub fn mat_vec<C: RingCoeff>(mat: &[Vec<C>], x: &[C], zero: &C) -> Vec<C> {
-    mat.iter()
-        .map(|row| {
-            let mut acc = zero.zero_like();
-            for (a, v) in row.iter().zip(x) {
-                if !a.coeff_is_zero() && !v.coeff_is_zero() {
-                    acc = acc.add_ref(&a.mul_ref(v));
-                }
-            }
-            acc
-        })
-        .collect()
-}
-
-pub fn mat_mul<C: RingCoeff>(
-    lhs: &[Vec<C>],
-    rhs: &[Vec<C>],
-    rhs_cols: usize,
-    zero: &C,
-) -> Vec<Vec<C>> {
-    let m = lhs.len();
-    let mut out = vec![vec![zero.zero_like(); rhs_cols]; m];
-    for i in 0..m {
-        for (k, aik) in lhs[i].iter().enumerate() {
-            if aik.coeff_is_zero() {
-                continue;
-            }
-            for j in 0..rhs_cols {
-                let bkj = &rhs[k][j];
-                if !bkj.coeff_is_zero() {
-                    out[i][j] = out[i][j].add_ref(&aik.mul_ref(bkj));
-                }
-            }
-        }
-    }
-    out
-}
+pub use crate::algebra::matrix::{mat_mul, mat_vec};

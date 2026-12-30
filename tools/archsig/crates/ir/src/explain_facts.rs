@@ -5,7 +5,7 @@ use crate::codes::{BackendKind, FindingKind, ProofScopeKind, Severity, SourceFre
 use crate::envelope::{CandidateEntry, EvidenceDoc, Finding, MissingSlot, ResponseEnvelope};
 use crate::error::{IrError, IrResult};
 use crate::finding_codes::{DomainFindingCode, FindingCode};
-use crate::ir_digest::format_ir_value;
+use crate::ir_digest::format_ir_value_canonical;
 use crate::json_wire::{WireJson, WireJsonExt, WireJsonObject};
 use crate::model::{FieldState, UnifiedIr};
 use crate::provenance::{ProvenanceRef, SourceLocation};
@@ -59,7 +59,7 @@ impl ObservedFactEntry {
                 value, provenance, ..
             } => (
                 ObservedFactState::Observed {
-                    value: format_ir_value(&value.resolve_self_snap(snap_id)),
+                    value: format_ir_value_canonical(&value.resolve_self_snap(snap_id)),
                 },
                 provenance,
             ),

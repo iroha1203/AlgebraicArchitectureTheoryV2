@@ -874,46 +874,6 @@ fn unknown_flag_or_pos(tok: &str, cmd: &str) -> IrError {
     }
 }
 
-fn is_repeatable_subcommand_flag(cmd_name: &str, key: &str) -> bool {
-    matches!(
-        (cmd_name, key),
-        (
-            "record",
-            "--set" | "--alias" | "--complete" | "--remove" | "--param" | "--entry"
-        ) | (
-            "verify",
-            "--target" | "--bind" | "--op" | "--param-val" | "--expose"
-        ) | (
-            "solve",
-            "--freeze"
-                | "--target"
-                | "--bind"
-                | "--optimize"
-                | "--future-req"
-                | "--req-dir"
-                | "--compare-law"
-                | "--why-not"
-        ) | (
-            "compose",
-            "--correspondence" | "--snapshot" | "--join" | "--expose"
-        ) | ("triage", "--target" | "--expose")
-            | (
-                "plan-obs",
-                "--target" | "--max-state-dim" | "--expose" | "--observe" | "--predict"
-            )
-            | ("diff", "--changed" | "--changed-diff" | "--target")
-            | (
-                "tla export",
-                "--subject"
-                    | "--bound"
-                    | "--param"
-                    | "--op"
-                    | "--state-constraint"
-                    | "--eventually"
-            )
-    )
-}
-
 fn parse_with_spec(args: &[String], cmd_name: &str) -> IrResult<ParsedSpecTokens> {
     let spec: &CommandSpec = find_command_spec(cmd_name).expect("command spec must exist");
     let mut flags = Vec::new();
@@ -924,9 +884,7 @@ fn parse_with_spec(args: &[String], cmd_name: &str) -> IrResult<ParsedSpecTokens
         let tok = args[i].as_str();
         let (name, inline_val) = split_flag_token(tok);
         if let Some(fs) = spec.flags.iter().find(|f| f.matches(name)) {
-            if matches!(fs.arity, FlagArity::Value)
-                && !is_repeatable_subcommand_flag(cmd_name, fs.key)
-                && !seen_single.insert(fs.key)
+            if matches!(fs.arity, FlagArity::Value) && !fs.repeatable && !seen_single.insert(fs.key)
             {
                 return Err(IrError::usage(
                     "conflicting_flags",

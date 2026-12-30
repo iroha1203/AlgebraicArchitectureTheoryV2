@@ -800,6 +800,45 @@ impl UnifiedIr {
         crate::ir_digest::compute_law_model_digest(self, law_module, decl_qnames)
     }
 
+    /// エンティティ完全修飾名または短縮名を一意に解決する（曖昧な短縮名は `ambiguous_entity` エラー）。
+    pub fn resolve_entity_qname_checked(
+        &self,
+        sort_name: &str,
+    ) -> crate::error::IrResult<Option<String>> {
+        if self.object_model.entities.contains_key(sort_name) {
+            return Ok(Some(sort_name.to_owned()));
+        }
+        if sort_name.contains('.') {
+            return Ok(None);
+        }
+        let suffix = format!(".{sort_name}");
+        let matches: Vec<&String> = self
+            .object_model
+            .entities
+            .keys()
+            .filter(|k| k.ends_with(&suffix))
+            .collect();
+        match matches.as_slice() {
+            [only] => Ok(Some((*only).clone())),
+            [] => Ok(None),
+            many => Err(crate::error::IrError::usage(
+                "ambiguous_entity",
+                format!(
+                    "ambiguous entity short name `{sort_name}` matches multiple schema entities: {}",
+                    many.iter()
+                        .map(|s| s.as_str())
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                ),
+            )),
+        }
+    }
+
+    /// エンティティ完全修飾名または一意な短縮名を解決する（未検出・曖昧時は `None`）。
+    pub fn resolve_entity_qname(&self, sort_name: &str) -> Option<String> {
+        self.resolve_entity_qname_checked(sort_name).ok().flatten()
+    }
+
     pub fn collect_missing_slots(&self) -> Vec<crate::envelope::MissingSlot> {
         let mut missing_slots = Vec::new();
         for snap in self.object_model.snapshots.values() {

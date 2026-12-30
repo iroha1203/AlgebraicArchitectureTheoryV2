@@ -1027,30 +1027,9 @@ fn ir_value_to_value_expr(val: &IrValue, sp: Span) -> IrResult<ValueExpr> {
 }
 
 fn resolve_entity_type_ref_str(ir: &UnifiedIr, sort_name: &str) -> IrResult<String> {
-    if ir.object_model.entities.contains_key(sort_name) || sort_name.contains('.') {
-        return Ok(sort_name.to_owned());
-    }
-    let suffix = format!(".{sort_name}");
-    let matches: Vec<&String> = ir
-        .object_model
-        .entities
-        .keys()
-        .filter(|k| k.ends_with(&suffix))
-        .collect();
-    match matches.as_slice() {
-        [only] => Ok((*only).clone()),
-        [] => Ok(sort_name.to_owned()),
-        many => Err(IrError::usage(
-            "ambiguous_entity",
-            format!(
-                "ambiguous entity short name `{sort_name}` matches multiple schema entities: {}",
-                many.iter()
-                    .map(|s| s.as_str())
-                    .collect::<Vec<_>>()
-                    .join(", ")
-            ),
-        )),
-    }
+    Ok(ir
+        .resolve_entity_qname_checked(sort_name)?
+        .unwrap_or_else(|| sort_name.to_owned()))
 }
 
 fn sanitize_ident_suffix(raw: &str) -> String {

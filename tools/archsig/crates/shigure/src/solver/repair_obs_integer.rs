@@ -545,40 +545,13 @@ fn find_minimal_sufficient_subsets_z(
     Ok((best_cost.unwrap_or_else(Rat::zero), best_sets))
 }
 
-fn next_comb(indices: &mut [usize], n: usize) -> bool {
-    let k = indices.len();
-    for i in (0..k).rev() {
-        if indices[i] < n - k + i {
-            indices[i] += 1;
-            for j in (i + 1)..k {
-                indices[j] = indices[j - 1] + 1;
-            }
-            return true;
-        }
-    }
-    false
-}
-
-fn dot_z(a: &[BigInt], b: &[BigInt]) -> BigInt {
-    a.iter().zip(b).map(|(x, y)| x * y).sum()
-}
+use crate::algebra::hitting_set::next_comb;
+use crate::algebra::matrix::dot_z;
 
 pub(super) fn mat_mul_z(
     lhs: &[Vec<BigInt>],
     rhs: &[Vec<BigInt>],
     rhs_cols: usize,
 ) -> Vec<Vec<BigInt>> {
-    let m = lhs.len();
-    let mut out = vec![vec![BigInt::zero(); rhs_cols]; m];
-    for i in 0..m {
-        for (k, aik) in lhs[i].iter().enumerate() {
-            if aik.is_zero() {
-                continue;
-            }
-            for j in 0..rhs_cols {
-                out[i][j] += aik * &rhs[k][j];
-            }
-        }
-    }
-    out
+    crate::algebra::matrix::mat_mul(lhs, rhs, rhs_cols, &BigInt::zero())
 }

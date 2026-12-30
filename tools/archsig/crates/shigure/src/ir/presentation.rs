@@ -151,6 +151,28 @@ impl Presentation {
     pub fn operation(&self, name: &str) -> Option<&OperationDecl> {
         self.operations.iter().find(|op| op.name == name)
     }
+
+    /// 表示内の全状態法則・操作定義域法則・更新式・観測式に出現するパラメータ名を収集する。
+    pub fn collect_params(&self, out: &mut std::collections::BTreeSet<String>) {
+        for phase in &self.phases {
+            for law in &phase.state_laws {
+                law.polynomial.collect_params(out);
+            }
+        }
+        for op in &self.operations {
+            for dlaw in &op.domain_laws {
+                dlaw.polynomial.collect_params(out);
+            }
+            for expr in op.updates.values() {
+                expr.collect_params(out);
+            }
+        }
+        for obs in &self.observations {
+            for expr in &obs.components {
+                expr.collect_params(out);
+            }
+        }
+    }
 }
 
 /// 変更前後を結ぶ状態比較射 `h: after_phase -> before_phase`（G-140 P0, E1）。

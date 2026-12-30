@@ -21,7 +21,7 @@ archmap ArchSigCrates using ArchSigArch {
 
   origin read_main_entry observed via llm_candidate @ "src/main.rs:1-8" note "root binary entry point delegating to archsig::run_process without external runtime/parser/codegen";
 
-  origin read_common_entry observed via llm_candidate @ "crates/common/src/lib.rs:4-10" note "archsig-common production module tree without external runtime/parser/codegen";
+  origin read_common_entry observed via llm_candidate @ "crates/common/src/lib.rs:4-11" note "archsig-common production module tree without external runtime/parser/codegen";
 
   origin read_lang_entry observed via llm_candidate @ "crates/lang/src/lib.rs:1-14" note "archsig-lang production module tree without external runtime/parser/codegen";
 
@@ -41,7 +41,7 @@ archmap ArchSigCrates using ArchSigArch {
 
   origin read_cli_modules observed via llm_candidate @ "crates/cli/src/lib.rs:1-18" note "archsig-cli module list without external runtime/parser/codegen";
 
-  origin read_cli_spec observed via llm_candidate @ "crates/cli/src/spec.rs:189-672" note "COMMAND_SPECS implementation defining 16 top-level CLI subcommands";
+  origin read_cli_spec observed via llm_candidate @ "crates/cli/src/spec.rs:207-693" note "COMMAND_SPECS implementation defining 16 top-level CLI subcommands";
 
   origin read_cli_dispatch observed via llm_candidate @ "crates/cli/src/lib.rs:33-160" note "run_cli_with_control routing normal responses through output::emit_result and early errors through render_standalone_error";
 
@@ -57,7 +57,7 @@ archmap ArchSigCrates using ArchSigArch {
 
   origin read_ir_codes observed via llm_candidate @ "crates/ir/src/codes.rs:327-347" note "resolve_exit_code mapping Undetermined=2, Invalid=65, Unsupported=69";
 
-  origin read_ir_store observed via llm_candidate @ "crates/ir/src/store.rs:701-713" note "load_handle_checked verifying stored ir_digest equality";
+  origin read_ir_store observed via llm_candidate @ "crates/ir/src/store.rs:684-696" note "load_handle_checked verifying stored ir_digest equality";
 
   origin read_lang_ci_def observed via llm_candidate @ "crates/lang/src/check/conclusion_injection.rs:81-127" note "detect_conclusion_injection and reject_conclusion_injection definitions";
 

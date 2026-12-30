@@ -12,7 +12,7 @@ use crate::ir::presentation::{
 };
 use crate::ir::provenance::SourceRef;
 use crate::ir::result::{ReevalCheck, SilenceReason};
-use crate::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
+use crate::ir::term::{CoeffDomain, PolyExpr};
 use crate::solver::common_solve::{
     ParamWitness, decide_fp_quotient_exact, decide_z_quotient_unit_safe,
 };
@@ -766,21 +766,14 @@ pub(crate) fn collect_change_and_eval_origins(
     }
 }
 
-/// パラメータ多項式 `Poly<Rat>` を対応する `PolyExpr`（`ParamVar`）へ変換する。
-pub(crate) fn poly_q_to_expr(poly: &Poly<Rat>, vars: &VarOrder) -> PolyExpr {
+/// パラメータ多項式 `Poly<C>` を対応する `PolyExpr`（`ParamVar`）へ変換する。
+pub(crate) fn poly_to_param_expr<C: RingCoeff>(poly: &Poly<C>, vars: &VarOrder) -> PolyExpr {
     if poly.is_zero() {
-        return PolyExpr::int(0);
+        return PolyExpr::constant(poly.zero_coeff().to_scalar_lit());
     }
     let mut acc: Option<PolyExpr> = None;
     for (mono, coeff) in poly.terms() {
-        let mut term = if coeff.den().is_one() {
-            PolyExpr::Const(ScalarLit::Z(coeff.num().clone()))
-        } else {
-            PolyExpr::Const(ScalarLit::Q {
-                num: coeff.num().clone(),
-                den: coeff.den().clone(),
-            })
-        };
+        let mut term = PolyExpr::constant(coeff.to_scalar_lit());
         for (idx, &exp) in mono.exps().iter().enumerate() {
             if exp > 0 {
                 let v = PolyExpr::ParamVar(vars.vars()[idx].clone());
@@ -793,5 +786,10 @@ pub(crate) fn poly_q_to_expr(poly: &Poly<Rat>, vars: &VarOrder) -> PolyExpr {
             Some(prev) => PolyExpr::sum(prev, term),
         });
     }
-    acc.unwrap_or_else(|| PolyExpr::int(0))
+    acc.unwrap_or_else(|| PolyExpr::constant(poly.zero_coeff().to_scalar_lit()))
+}
+
+/// パラメータ多項式 `Poly<Rat>` を対応する `PolyExpr`（`ParamVar`）へ変換する。
+pub(crate) fn poly_q_to_expr(poly: &Poly<Rat>, vars: &VarOrder) -> PolyExpr {
+    poly_to_param_expr(poly, vars)
 }

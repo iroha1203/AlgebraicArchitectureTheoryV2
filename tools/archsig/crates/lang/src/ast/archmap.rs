@@ -53,34 +53,7 @@ impl OriginMode {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub enum OriginKind {
-    StaticAnalysis,
-    RuntimeObservation,
-    LlmCandidate,
-    HumanAdopted,
-}
-
-impl OriginKind {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            OriginKind::StaticAnalysis => "static_analysis",
-            OriginKind::RuntimeObservation => "runtime_observation",
-            OriginKind::LlmCandidate => "llm_candidate",
-            OriginKind::HumanAdopted => "human_adopted",
-        }
-    }
-
-    pub fn parse(s: &str) -> Option<Self> {
-        match s {
-            "static_analysis" => Some(OriginKind::StaticAnalysis),
-            "runtime_observation" => Some(OriginKind::RuntimeObservation),
-            "llm_candidate" => Some(OriginKind::LlmCandidate),
-            "human_adopted" => Some(OriginKind::HumanAdopted),
-            _ => None,
-        }
-    }
-}
+pub use archsig_common::origin::OriginKind;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SourceAnchor {

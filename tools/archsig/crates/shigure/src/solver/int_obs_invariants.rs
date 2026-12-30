@@ -34,14 +34,8 @@ fn mat_add_z(
     b: &[Vec<BigInt>],
     limits: &ShigureLimits,
 ) -> Result<Vec<Vec<BigInt>>, SilenceReason> {
-    let mut out = a.to_vec();
-    for (out_row, b_row) in out.iter_mut().zip(b.iter()) {
-        for (cell, bv) in out_row.iter_mut().zip(b_row.iter()) {
-            *cell += bv;
-            super::int_obs_math::check_z(cell, limits, "laplacian mat_add")?;
-        }
-    }
-    Ok(out)
+    crate::algebra::matrix::mat_add_bounded(a, b, limits, "laplacian mat_add")
+        .map_err(map_algebra_err)
 }
 
 fn rat_pow_signed(base: &Rat, exp_positive_sign: bool, exp_abs: u32) -> Result<Rat, SilenceReason> {

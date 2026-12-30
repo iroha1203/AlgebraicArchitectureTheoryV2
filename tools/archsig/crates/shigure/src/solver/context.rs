@@ -35,23 +35,6 @@ pub(crate) fn display_polys<C: RingCoeff>(polys: &[Poly<C>], vars: &VarOrder) ->
 
 pub(crate) fn collect_presentation_params(pres: &Presentation) -> BTreeSet<String> {
     let mut params = BTreeSet::new();
-    for ph in &pres.phases {
-        for l in &ph.state_laws {
-            l.polynomial.collect_params(&mut params);
-        }
-    }
-    for op in &pres.operations {
-        for dlaw in &op.domain_laws {
-            dlaw.polynomial.collect_params(&mut params);
-        }
-        for expr in op.updates.values() {
-            expr.collect_params(&mut params);
-        }
-    }
-    for obs in &pres.observations {
-        for expr in &obs.components {
-            expr.collect_params(&mut params);
-        }
-    }
+    pres.collect_params(&mut params);
     params
 }

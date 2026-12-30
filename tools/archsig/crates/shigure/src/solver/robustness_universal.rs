@@ -193,7 +193,7 @@ fn collect_direct_residuals_in_u(
                             });
                         };
                         for p in res {
-                            eqs.push(poly_to_expr_fp(&p, &u_vars, m));
+                            eqs.push(super::common_format::poly_to_param_expr(&p, &u_vars));
                         }
                     }
                     CoeffDomain::Z => {
@@ -213,49 +213,7 @@ fn collect_direct_residuals_in_u(
 }
 
 fn poly_to_expr_q(poly: &Poly<Rat>, vars: &VarOrder) -> PolyExpr {
-    let mut acc: Option<PolyExpr> = None;
-    for (mono, coeff) in poly.terms() {
-        let mut term = PolyExpr::constant(coeff.to_scalar_lit());
-        for (idx, &e) in mono.exps().iter().enumerate() {
-            if e > 0 {
-                let var = PolyExpr::param(&vars.vars()[idx]);
-                let factor = if e == 1 { var } else { PolyExpr::pow(var, e) };
-                term = PolyExpr::prod(term, factor);
-            }
-        }
-        acc = Some(match acc {
-            None => term,
-            Some(prev) => PolyExpr::sum(prev, term),
-        });
-    }
-    acc.unwrap_or_else(|| PolyExpr::constant(Rat::zero().to_scalar_lit()))
-}
-
-fn poly_to_expr_fp(poly: &Poly<FpElem>, vars: &VarOrder, modulus: &BigUint) -> PolyExpr {
-    let mut acc: Option<PolyExpr> = None;
-    for (mono, coeff) in poly.terms() {
-        let mut term = PolyExpr::constant(ScalarLit::Fp {
-            value: coeff.value().clone(),
-            modulus: modulus.clone(),
-        });
-        for (idx, &e) in mono.exps().iter().enumerate() {
-            if e > 0 {
-                let var = PolyExpr::param(&vars.vars()[idx]);
-                let factor = if e == 1 { var } else { PolyExpr::pow(var, e) };
-                term = PolyExpr::prod(term, factor);
-            }
-        }
-        acc = Some(match acc {
-            None => term,
-            Some(prev) => PolyExpr::sum(prev, term),
-        });
-    }
-    acc.unwrap_or_else(|| {
-        PolyExpr::constant(ScalarLit::Fp {
-            value: BigUint::zero(),
-            modulus: modulus.clone(),
-        })
-    })
+    super::common_format::poly_to_param_expr(poly, vars)
 }
 
 fn build_ext_vars(u_names: &[String], num_invs: usize) -> Result<VarOrder, SilenceReason> {

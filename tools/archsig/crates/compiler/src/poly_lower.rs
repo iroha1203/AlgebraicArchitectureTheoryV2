@@ -11,7 +11,7 @@ use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::algebra::poly::{AlgebraError, Poly};
 use archsig_shigure::algebra::poly_expr::{ExprBindings, VarOrder};
 use archsig_shigure::algebra::scalar::{FpElem, Rat, RingCoeff};
-use archsig_shigure::ir::provenance::{OriginKind as ShOriginKind, SourceRef};
+use archsig_shigure::ir::provenance::SourceRef;
 use archsig_shigure::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
 use num_bigint::BigInt;
 use num_integer::Integer;
@@ -106,14 +106,12 @@ fn active_max_bigint_bits() -> u64 {
 
 fn check_bigint_bits(value: &BigInt, context: &str) -> Result<(), PolyLowerError> {
     let max_bits = active_max_bigint_bits();
-    let bits = value.bits();
-    if bits > max_bits {
-        return Err(PolyLowerError::resource_limit(
+    archsig_common::limits::check_bigint_bits(value, max_bits).map_err(|bits| {
+        PolyLowerError::resource_limit(
             ResourceLimitInfo::new("max_bigint_bits", max_bits, bits),
             format!("{context}: BigInt bit length {bits} exceeds limit ({max_bits})"),
-        ));
-    }
-    Ok(())
+        )
+    })
 }
 
 pub(crate) fn check_scalar_lit_bits(lit: &ScalarLit, context: &str) -> Result<(), PolyLowerError> {
@@ -139,20 +137,15 @@ pub(crate) fn check_scalar_lit_bits(lit: &ScalarLit, context: &str) -> Result<()
 
 /// `Z` 乗算の事前ビット長検査（非零なら `bits(a * b) >= bits(a) + bits(b) - 1`）。
 fn check_z_mul_bits_pre(a: &BigInt, b: &BigInt, context: &str) -> Result<(), PolyLowerError> {
-    if a.is_zero() || b.is_zero() {
-        return Ok(());
-    }
     let max_bits = active_max_bigint_bits();
-    let lower_bound = a.bits().saturating_add(b.bits()).saturating_sub(1);
-    if lower_bound > max_bits {
-        return Err(PolyLowerError::resource_limit(
+    archsig_common::limits::check_mul_bits_lower_bound(a, b, max_bits).map_err(|lower_bound| {
+        PolyLowerError::resource_limit(
             ResourceLimitInfo::new("max_bigint_bits", max_bits, lower_bound),
             format!(
                 "{context}: BigInt multiplication estimated bit length {lower_bound} exceeds limit ({max_bits})"
             ),
-        ));
-    }
-    Ok(())
+        )
+    })
 }
 
 /// `Q` 中間乗算の事前ビット長検査（約分による縮退を許容するため `2 * max_bits` を中間ガードとする）。
@@ -161,21 +154,15 @@ fn check_q_intermediate_mul_bits_pre(
     b: &BigInt,
     context: &str,
 ) -> Result<(), PolyLowerError> {
-    if a.is_zero() || b.is_zero() {
-        return Ok(());
-    }
     let max_bits = active_max_bigint_bits();
-    let guard = max_bits.saturating_mul(2);
-    let est = a.bits().saturating_add(b.bits());
-    if est > guard {
-        return Err(PolyLowerError::resource_limit(
+    archsig_common::limits::check_mul_bits_intermediate_bound(a, b, max_bits).map_err(|est| {
+        PolyLowerError::resource_limit(
             ResourceLimitInfo::new("max_bigint_bits", max_bits, est),
             format!(
                 "{context}: rational intermediate product estimated bit length {est} exceeds limit ({max_bits})"
             ),
-        ));
-    }
-    Ok(())
+        )
+    })
 }
 
 pub(crate) fn fold_neg_const(lit: &ScalarLit) -> Result<ScalarLit, PolyLowerError> {
@@ -390,10 +377,10 @@ pub struct PolyLowerEnv<'a> {
 /// 実績の `ProvenanceRef` を SHIGURE の `SourceRef` へ写像する。
 pub fn provenance_to_source_ref(p: &ProvenanceRef) -> SourceRef {
     let kind = match (p.origin_mode, p.origin_kind) {
-        (_, OriginKind::StaticAnalysis) => ShOriginKind::StaticAnalysis,
-        (_, OriginKind::RuntimeObservation) => ShOriginKind::RuntimeObservation,
-        (OriginMode::Proposed, _) | (_, OriginKind::LlmCandidate) => ShOriginKind::LlmCandidate,
-        (_, OriginKind::HumanAdopted) => ShOriginKind::HumanAdopted,
+        (_, OriginKind::StaticAnalysis) => OriginKind::StaticAnalysis,
+        (_, OriginKind::RuntimeObservation) => OriginKind::RuntimeObservation,
+        (OriginMode::Proposed, _) | (_, OriginKind::LlmCandidate) => OriginKind::LlmCandidate,
+        (_, OriginKind::HumanAdopted) => OriginKind::HumanAdopted,
     };
     let mut sr = SourceRef::new(&p.origin_id, kind);
     if let Some(anc) = &p.anchor_path {

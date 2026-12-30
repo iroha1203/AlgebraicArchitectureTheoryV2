@@ -2,40 +2,7 @@
 
 use archsig_common::canonical::{Json, JsonObject};
 
-/// 観測・読解・採用の由来種別。
-/// LLM の読解候補・静的解析・実行観測・人間採用を型で区別し混同を防ぐ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub enum OriginKind {
-    /// 静的解析による観測事実。
-    StaticAnalysis,
-    /// 実行観測による事実。
-    RuntimeObservation,
-    /// LLM による読解候補（確定事実ではない）。
-    LlmCandidate,
-    /// 人間が採用・確認した宣言または事実。
-    HumanAdopted,
-}
-
-impl OriginKind {
-    pub fn wire(self) -> &'static str {
-        match self {
-            OriginKind::StaticAnalysis => "static_analysis",
-            OriginKind::RuntimeObservation => "runtime_observation",
-            OriginKind::LlmCandidate => "llm_candidate",
-            OriginKind::HumanAdopted => "human_adopted",
-        }
-    }
-
-    pub fn from_wire(s: &str) -> Option<Self> {
-        match s {
-            "static_analysis" => Some(OriginKind::StaticAnalysis),
-            "runtime_observation" => Some(OriginKind::RuntimeObservation),
-            "llm_candidate" => Some(OriginKind::LlmCandidate),
-            "human_adopted" => Some(OriginKind::HumanAdopted),
-            _ => None,
-        }
-    }
-}
+pub use archsig_common::origin::OriginKind;
 
 /// 元の Atom 定義・Law・ArchMap の位置への由来参照。
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]

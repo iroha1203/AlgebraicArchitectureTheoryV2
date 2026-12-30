@@ -192,21 +192,7 @@ impl CheckedVisibilityTask {
     }
 }
 
-fn conv_err(detail: impl Into<String>) -> ValidationError {
-    ValidationError::ConversionError {
-        detail: detail.into(),
-    }
-}
-
-fn require_non_empty(s: &str, context: &str) -> Result<(), ValidationError> {
-    if s.trim().is_empty() {
-        Err(ValidationError::EmptyName {
-            context: context.to_owned(),
-        })
-    } else {
-        Ok(())
-    }
-}
+use crate::ir::validate::{conv_err, require_non_empty};
 
 fn validate_coords_and_patches(
     global_coords: &[String],
