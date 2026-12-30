@@ -176,32 +176,10 @@ pub(crate) fn finalize_candidates_established(
     };
 
     if dctx.req.is_diagnose()
-        && let Err(eval_err) = crate::solve::tower_diag::append_tower_lim1_diagnostics(
+        && let Err(eval_err) = crate::solve::ariadne_finalize::append_solve_structural_diagnostics(
             dctx.ctx,
             dctx.prob,
             false,
-            &mut backends,
-            &mut findings,
-            &mut certs,
-        )
-    {
-        return crate::solve::ariadne_finalize::handle_diag_eval_error(dctx, backends, eval_err);
-    }
-    if dctx.req.is_diagnose()
-        && let Err(eval_err) = crate::solve::tor1_diag::append_derived_tor1_diagnostics(
-            dctx.ctx,
-            dctx.prob,
-            &mut backends,
-            &mut findings,
-            &mut certs,
-        )
-    {
-        return crate::solve::ariadne_finalize::handle_diag_eval_error(dctx, backends, eval_err);
-    }
-    if dctx.req.is_diagnose()
-        && let Err(eval_err) = crate::solve::syzygy_diag::append_linear_syzygy_diagnostics(
-            dctx.ctx,
-            dctx.prob,
             &mut backends,
             &mut findings,
             &mut certs,

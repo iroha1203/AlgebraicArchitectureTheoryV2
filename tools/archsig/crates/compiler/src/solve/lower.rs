@@ -121,17 +121,20 @@ impl SolveLowerScope<'_> {
     }
 }
 
-#[allow(clippy::too_many_arguments)]
 fn prepare_solve_inputs<'a>(
     ir: &'a UnifiedIr,
-    snap_id: &str,
-    ch: &'a IrChange,
-    targets: &[String],
-    law_module: Option<&str>,
-    explicit_bindings: &BTreeMap<String, (String, String)>,
+    req: &SolveLowerRequest<'a>,
     scope: SolveLowerScope<'_>,
-    control: &Control,
 ) -> Result<Result<PreparedSolveInputs<'a>, SolveLowerOutcome>, IrError> {
+    let SolveLowerRequest {
+        snap_id,
+        ch,
+        targets,
+        law_module,
+        explicit_bindings,
+        control,
+        ..
+    } = *req;
     let snap = ir.object_model.snapshots.get(snap_id).ok_or_else(|| {
         IrError::usage("unknown_snapshot", format!("unknown snapshot `{snap_id}`"))
     })?;
@@ -908,6 +911,17 @@ fn lower_change_and_invariant_constraints(
     Ok(Ok(acc))
 }
 
+/// `solve` 多項式低下の入力パラメータ束。
+pub struct SolveLowerRequest<'a> {
+    pub snap_id: &'a str,
+    pub ch: &'a IrChange,
+    pub targets: &'a [String],
+    pub law_module: Option<&'a str>,
+    pub explicit_bindings: &'a BTreeMap<String, (String, String)>,
+    pub freeze_slots: &'a [String],
+    pub control: &'a Control,
+}
+
 pub fn lower_solve_problem_in_module(
     ir: &UnifiedIr,
     snap_id: &str,
@@ -919,81 +933,55 @@ pub fn lower_solve_problem_in_module(
 ) -> Result<SolveLowerOutcome, IrError> {
     lower_solve_problem_with_scope(
         ir,
-        snap_id,
-        ch,
-        targets,
-        law_module,
-        explicit_bindings,
-        &[],
+        &SolveLowerRequest {
+            snap_id,
+            ch,
+            targets,
+            law_module,
+            explicit_bindings,
+            freeze_slots: &[],
+            control,
+        },
         SolveLowerScope::Full,
-        control,
     )
 }
 
-#[allow(clippy::too_many_arguments)]
 pub fn lower_solve_problem_in_module_with_freeze(
     ir: &UnifiedIr,
-    snap_id: &str,
-    ch: &IrChange,
-    targets: &[String],
-    law_module: Option<&str>,
-    explicit_bindings: &BTreeMap<String, (String, String)>,
-    freeze_slots: &[String],
-    control: &Control,
+    req: &SolveLowerRequest<'_>,
 ) -> Result<SolveLowerOutcome, IrError> {
-    lower_solve_problem_with_scope(
-        ir,
-        snap_id,
-        ch,
-        targets,
-        law_module,
-        explicit_bindings,
-        freeze_slots,
-        SolveLowerScope::Full,
-        control,
-    )
+    lower_solve_problem_with_scope(ir, req, SolveLowerScope::Full)
 }
 
 /// `solve --why-not` 専用低下器。
 ///
 /// `required invariant`・`fixed_views`・パラメータ非依存 `goal` の多項式低下を行わず、
 /// 対象 `change` の `allow`・`invertible`・パラメータ依存 `goal` のみを低下する。
-#[allow(clippy::too_many_arguments)]
 pub fn lower_solve_problem_for_why_not(
     ir: &UnifiedIr,
-    snap_id: &str,
-    ch: &IrChange,
-    targets: &[String],
-    law_module: Option<&str>,
-    explicit_bindings: &BTreeMap<String, (String, String)>,
+    req: &SolveLowerRequest<'_>,
     param_dependent_goal_indices: &BTreeSet<usize>,
-    control: &Control,
 ) -> Result<SolveLowerOutcome, IrError> {
     lower_solve_problem_with_scope(
         ir,
-        snap_id,
-        ch,
-        targets,
-        law_module,
-        explicit_bindings,
-        &[],
+        req,
         SolveLowerScope::WhyNot(param_dependent_goal_indices),
-        control,
     )
 }
 
-#[allow(clippy::too_many_arguments)]
 fn lower_solve_problem_with_scope(
     ir: &UnifiedIr,
-    snap_id: &str,
-    ch: &IrChange,
-    targets: &[String],
-    law_module: Option<&str>,
-    explicit_bindings: &BTreeMap<String, (String, String)>,
-    freeze_slots: &[String],
+    req: &SolveLowerRequest<'_>,
     scope: SolveLowerScope<'_>,
-    control: &Control,
 ) -> Result<SolveLowerOutcome, IrError> {
+    let SolveLowerRequest {
+        snap_id,
+        ch,
+        explicit_bindings,
+        freeze_slots,
+        control,
+        ..
+    } = *req;
     if let Err(sig) = control.checkpoint(Checkpoint::Work) {
         return Ok(SolveLowerOutcome::Interrupted {
             signal: sig,
@@ -1001,16 +989,7 @@ fn lower_solve_problem_with_scope(
         });
     }
 
-    let mut prep = match prepare_solve_inputs(
-        ir,
-        snap_id,
-        ch,
-        targets,
-        law_module,
-        explicit_bindings,
-        scope,
-        control,
-    )? {
+    let mut prep = match prepare_solve_inputs(ir, req, scope)? {
         Ok(p) => p,
         Err(early) => return Ok(early),
     };

@@ -28,11 +28,50 @@ use std::path::Path;
 
 pub(crate) const VERIFY_OUTCOMES_FORMAT_VERSION: u64 = 1;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum InheritedStatus {
+    Established,
+    NotApplicable,
+    Refuted,
+    UndeterminedMissing,
+    UndeterminedOther,
+}
+
+impl InheritedStatus {
+    pub(crate) const fn as_str(self) -> &'static str {
+        match self {
+            Self::Established => "established",
+            Self::NotApplicable => "not_applicable",
+            Self::Refuted => "refuted",
+            Self::UndeterminedMissing => "undetermined_missing",
+            Self::UndeterminedOther => "undetermined_other",
+        }
+    }
+
+    pub(crate) fn parse(s: &str) -> Option<Self> {
+        match s {
+            "established" => Some(Self::Established),
+            "not_applicable" => Some(Self::NotApplicable),
+            "refuted" => Some(Self::Refuted),
+            "undetermined_missing" => Some(Self::UndeterminedMissing),
+            "undetermined_other" => Some(Self::UndeterminedOther),
+            _ => None,
+        }
+    }
+
+    pub(crate) const fn is_inheritable(self) -> bool {
+        matches!(
+            self,
+            Self::Established | Self::NotApplicable | Self::Refuted
+        )
+    }
+}
+
 #[derive(Clone, Debug)]
 pub(crate) struct InheritedInvariantOutcome {
     pub qname: String,
     pub eval_digest: String,
-    pub status: String,
+    pub status: InheritedStatus,
     pub checked_tuples: usize,
     pub not_applicable_tuples: usize,
     pub reported_violations: usize,
@@ -981,7 +1020,7 @@ fn write_ir_value_json_str(h: &mut CanonicalJsonHasher, val: &IrValue) {
 pub(crate) struct PerInvariantOutcomeRecord {
     pub qname: String,
     pub eval_digest: String,
-    pub status: String,
+    pub status: InheritedStatus,
     pub checked_tuples: usize,
     pub not_applicable_tuples: usize,
     pub reported_violations: usize,
@@ -1005,14 +1044,14 @@ impl PerInvariantOutcomeRecord {
                 not_applicable_tuples,
             } => {
                 let status = if *checked_tuples == 0 && *not_applicable_tuples > 0 {
-                    "not_applicable"
+                    InheritedStatus::NotApplicable
                 } else {
-                    "established"
+                    InheritedStatus::Established
                 };
                 Self {
                     qname: out.qname.clone(),
                     eval_digest,
-                    status: status.to_owned(),
+                    status,
                     checked_tuples: *checked_tuples,
                     not_applicable_tuples: *not_applicable_tuples,
                     reported_violations: 0,
@@ -1029,7 +1068,7 @@ impl PerInvariantOutcomeRecord {
             } => Self {
                 qname: out.qname.clone(),
                 eval_digest,
-                status: "refuted".to_owned(),
+                status: InheritedStatus::Refuted,
                 checked_tuples: 0,
                 not_applicable_tuples: 0,
                 reported_violations: violations.len(),
@@ -1045,14 +1084,14 @@ impl PerInvariantOutcomeRecord {
                 let status = if *code == archsig_ir::UndeterminedCode::UnobservedDependency
                     || !missing_slots.is_empty()
                 {
-                    "undetermined_missing"
+                    InheritedStatus::UndeterminedMissing
                 } else {
-                    "undetermined_other"
+                    InheritedStatus::UndeterminedOther
                 };
                 Self {
                     qname: out.qname.clone(),
                     eval_digest,
-                    status: status.to_owned(),
+                    status,
                     checked_tuples: 0,
                     not_applicable_tuples: 0,
                     reported_violations: 0,
@@ -1068,7 +1107,7 @@ impl PerInvariantOutcomeRecord {
         Self {
             qname: inh.qname.clone(),
             eval_digest: inh.eval_digest.clone(),
-            status: inh.status.clone(),
+            status: inh.status,
             checked_tuples: inh.checked_tuples,
             not_applicable_tuples: inh.not_applicable_tuples,
             reported_violations: inh.reported_violations,
@@ -1082,7 +1121,7 @@ impl PerInvariantOutcomeRecord {
         WireJson::obj([
             ("qname", WireJson::Str(self.qname.clone())),
             ("eval_digest", WireJson::Str(self.eval_digest.clone())),
-            ("status", WireJson::Str(self.status.clone())),
+            ("status", WireJson::Str(self.status.as_str().to_owned())),
             ("checked_tuples", WireJson::Nat(self.checked_tuples as u64)),
             (
                 "not_applicable_tuples",
@@ -1266,11 +1305,13 @@ fn try_parse_baseline_handle(
                 qname: qname.to_owned(),
             });
         }
-        let status = obj
+        let status_raw = obj
             .get("status")
             .and_then(|v| v.as_str("status").ok())
-            .ok_or_else(|| BaselineCheckErr::Malformed("missing status".to_owned()))?
-            .to_owned();
+            .ok_or_else(|| BaselineCheckErr::Malformed("missing status".to_owned()))?;
+        let status = InheritedStatus::parse(status_raw).ok_or_else(|| {
+            BaselineCheckErr::Malformed(format!("unknown verify outcome status `{status_raw}`"))
+        })?;
         let checked_tuples = obj
             .get("checked_tuples")
             .and_then(|v| v.as_u64("checked_tuples").ok())
@@ -1557,10 +1598,7 @@ pub(crate) fn plan_incremental_verify(
         if diff.affected_law_decls.contains(qname) {
             reverify_invariants.push(qname.clone());
         } else if let Some(rec) = chosen_baseline.outcomes.get(qname) {
-            if matches!(
-                rec.status.as_str(),
-                "established" | "not_applicable" | "refuted"
-            ) {
+            if rec.status.is_inheritable() {
                 inherited.insert(qname.clone(), rec.clone());
             } else {
                 // `undetermined_*` は partial / 超評価 / open_domain の整合性を完全に保つため再評価へ回す。

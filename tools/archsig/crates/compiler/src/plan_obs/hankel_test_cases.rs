@@ -354,6 +354,17 @@ fn check_coeff_bits<C: RingCoeff>(c: &C, max_bits: u64, enforce: bool) -> Result
     Ok(())
 }
 
+type WordEvalRow = (Vec<String>, Vec<String>);
+
+struct RealizationParseSpec<'a> {
+    sort_rec: &'a PersistedRealizationSort,
+    end_ops: &'a [&'a PersistedRealizationOp],
+    used_ops: &'a [bool],
+    enforce_bit_limit: bool,
+    max_bits: u64,
+    control: &'a archsig_common::control::Control,
+}
+
 struct TypedRealization<C: RingCoeff> {
     zero: C,
     init_state: Vec<C>,
@@ -364,36 +375,31 @@ struct TypedRealization<C: RingCoeff> {
 
 impl<C: RingCoeff> TypedRealization<C> {
     fn parse_from(
-        sort_rec: &PersistedRealizationSort,
-        end_ops: &[&PersistedRealizationOp],
-        used_ops: &[bool],
+        spec: &RealizationParseSpec<'_>,
         zero: C,
-        enforce_bit_limit: bool,
-        max_bits: u64,
-        control: &archsig_common::control::Control,
         parse_elem: &impl Fn(&str) -> Result<C, EvalWordErr>,
     ) -> Result<Self, EvalWordErr> {
         let parse_checked = |s: &str| -> Result<C, EvalWordErr> {
             let v = parse_elem(s)?;
-            check_coeff_bits(&v, max_bits, enforce_bit_limit)?;
+            check_coeff_bits(&v, spec.max_bits, spec.enforce_bit_limit)?;
             Ok(v)
         };
-        let mut init_state = Vec::with_capacity(sort_rec.input_matrix.len());
-        for r in &sort_rec.input_matrix {
-            control
+        let mut init_state = Vec::with_capacity(spec.sort_rec.input_matrix.len());
+        for r in &spec.sort_rec.input_matrix {
+            spec.control
                 .checkpoint(Checkpoint::Work)
                 .map_err(EvalWordErr::Interrupted)?;
             init_state.push(parse_checked(&r[0])?);
         }
-        let mut op_mats = Vec::with_capacity(end_ops.len());
-        for (i, op) in end_ops.iter().enumerate() {
-            if !used_ops.get(i).copied().unwrap_or(false) {
+        let mut op_mats = Vec::with_capacity(spec.end_ops.len());
+        for (i, op) in spec.end_ops.iter().enumerate() {
+            if !spec.used_ops.get(i).copied().unwrap_or(false) {
                 op_mats.push(None);
                 continue;
             }
             let mut mat = Vec::with_capacity(op.matrix.len());
             for row in &op.matrix {
-                control
+                spec.control
                     .checkpoint(Checkpoint::Work)
                     .map_err(EvalWordErr::Interrupted)?;
                 let parsed_row = row
@@ -404,9 +410,9 @@ impl<C: RingCoeff> TypedRealization<C> {
             }
             op_mats.push(Some(mat));
         }
-        let mut out_mat = Vec::with_capacity(sort_rec.output_matrix.len());
-        for row in &sort_rec.output_matrix {
-            control
+        let mut out_mat = Vec::with_capacity(spec.sort_rec.output_matrix.len());
+        for row in &spec.sort_rec.output_matrix {
+            spec.control
                 .checkpoint(Checkpoint::Work)
                 .map_err(EvalWordErr::Interrupted)?;
             let parsed_row = row
@@ -420,7 +426,7 @@ impl<C: RingCoeff> TypedRealization<C> {
             init_state,
             op_mats,
             out_mat,
-            enforce_bit_limit,
+            enforce_bit_limit: spec.enforce_bit_limit,
         })
     }
 
@@ -467,7 +473,7 @@ impl<C: RingCoeff> TypedRealization<C> {
         max_bits: u64,
         control: &archsig_common::control::Control,
         fmt_elem: &impl Fn(&C) -> String,
-    ) -> Result<Vec<(Vec<String>, Vec<String>)>, EvalWordErr> {
+    ) -> Result<Vec<WordEvalRow>, EvalWordErr> {
         let mut state_by_word: BTreeMap<&[usize], Vec<C>> = BTreeMap::new();
         let mut out_pairs = Vec::with_capacity(words.len());
         for word in words {
@@ -512,17 +518,18 @@ impl ParsedRealization {
         max_bits: u64,
         control: &archsig_common::control::Control,
     ) -> Result<Self, EvalWordErr> {
+        let spec = RealizationParseSpec {
+            sort_rec,
+            end_ops,
+            used_ops,
+            enforce_bit_limit: !matches!(domain, CoeffDomain::Fp(_)),
+            max_bits,
+            control,
+        };
         match domain {
             CoeffDomain::Z => {
-                let typed = TypedRealization::parse_from(
-                    sort_rec,
-                    end_ops,
-                    used_ops,
-                    BigInt::from(0),
-                    true,
-                    max_bits,
-                    control,
-                    &|s| match parse_scalar_lit_str(s, domain).ok_or_else(|| {
+                let typed = TypedRealization::parse_from(&spec, BigInt::from(0), &|s| {
+                    match parse_scalar_lit_str(s, domain).ok_or_else(|| {
                         EvalWordErr::Ir(IrError::invalid(
                             "invalid_handle",
                             format!("invalid Z scalar `{s}`"),
@@ -533,81 +540,57 @@ impl ParsedRealization {
                             "invalid_handle",
                             format!("expected Z literal, got {other}"),
                         ))),
-                    },
-                )?;
+                    }
+                })?;
                 Ok(Self::Z(typed))
             }
             CoeffDomain::Q => {
-                let typed = TypedRealization::parse_from(
-                    sort_rec,
-                    end_ops,
-                    used_ops,
-                    Rat::zero(),
-                    true,
-                    max_bits,
-                    control,
-                    &|s| {
-                        let lit = parse_scalar_lit_str(s, domain).ok_or_else(|| {
-                            EvalWordErr::Ir(IrError::invalid(
-                                "invalid_handle",
-                                format!("invalid Q scalar `{s}`"),
-                            ))
-                        })?;
-                        lit.to_rat_non_fp().ok_or_else(|| {
-                            EvalWordErr::Ir(IrError::invalid(
-                                "invalid_handle",
-                                format!("expected Q literal, got {lit}"),
-                            ))
-                        })
-                    },
-                )?;
+                let typed = TypedRealization::parse_from(&spec, Rat::zero(), &|s| {
+                    let lit = parse_scalar_lit_str(s, domain).ok_or_else(|| {
+                        EvalWordErr::Ir(IrError::invalid(
+                            "invalid_handle",
+                            format!("invalid Q scalar `{s}`"),
+                        ))
+                    })?;
+                    lit.to_rat_non_fp().ok_or_else(|| {
+                        EvalWordErr::Ir(IrError::invalid(
+                            "invalid_handle",
+                            format!("expected Q literal, got {lit}"),
+                        ))
+                    })
+                })?;
                 Ok(Self::Q(typed))
             }
             CoeffDomain::Fp(p) => {
                 let zero = FpElem::try_zero(p.clone()).map_err(|e| {
                     EvalWordErr::Ir(IrError::invalid("invalid_handle", e.to_string()))
                 })?;
-                let typed = TypedRealization::parse_from(
-                    sort_rec,
-                    end_ops,
-                    used_ops,
-                    zero,
-                    false,
-                    max_bits,
-                    control,
-                    &|s| {
-                        let lit = parse_scalar_lit_str(s, domain).ok_or_else(|| {
-                            EvalWordErr::Ir(IrError::invalid(
-                                "invalid_handle",
-                                format!("invalid Fp scalar `{s}`"),
-                            ))
-                        })?;
-                        match lit {
-                            ScalarLit::Fp { value, modulus } if &modulus == p => {
-                                FpElem::try_new(BigInt::from(value), modulus).map_err(|e| {
-                                    EvalWordErr::Ir(IrError::invalid(
-                                        "invalid_handle",
-                                        e.to_string(),
-                                    ))
-                                })
-                            }
-                            ScalarLit::Z(n) => {
-                                let m_bi = BigInt::from(p.clone());
-                                let rem = ((n % &m_bi) + &m_bi) % &m_bi;
-                                FpElem::try_new(rem, p.clone()).map_err(|e| {
-                                    EvalWordErr::Ir(IrError::invalid(
-                                        "invalid_handle",
-                                        e.to_string(),
-                                    ))
-                                })
-                            }
-                            other => Err(EvalWordErr::Ir(IrError::invalid(
-                                "invalid_handle",
-                                format!("expected Fp({p}) literal, got {other}"),
-                            ))),
+                let typed = TypedRealization::parse_from(&spec, zero, &|s| {
+                    let lit = parse_scalar_lit_str(s, domain).ok_or_else(|| {
+                        EvalWordErr::Ir(IrError::invalid(
+                            "invalid_handle",
+                            format!("invalid Fp scalar `{s}`"),
+                        ))
+                    })?;
+                    match lit {
+                        ScalarLit::Fp { value, modulus } if &modulus == p => {
+                            FpElem::try_new(BigInt::from(value), modulus).map_err(|e| {
+                                EvalWordErr::Ir(IrError::invalid("invalid_handle", e.to_string()))
+                            })
                         }
-                    },
-                )?;
+                        ScalarLit::Z(n) => {
+                            let m_bi = BigInt::from(p.clone());
+                            let rem = ((n % &m_bi) + &m_bi) % &m_bi;
+                            FpElem::try_new(rem, p.clone()).map_err(|e| {
+                                EvalWordErr::Ir(IrError::invalid("invalid_handle", e.to_string()))
+                            })
+                        }
+                        other => Err(EvalWordErr::Ir(IrError::invalid(
+                            "invalid_handle",
+                            format!("expected Fp({p}) literal, got {other}"),
+                        ))),
+                    }
+                })?;
                 Ok(Self::Fp(typed))
             }
         }
@@ -618,7 +601,7 @@ impl ParsedRealization {
         words: &[Vec<usize>],
         max_bits: u64,
         control: &archsig_common::control::Control,
-    ) -> Result<Vec<(Vec<String>, Vec<String>)>, EvalWordErr> {
+    ) -> Result<Vec<WordEvalRow>, EvalWordErr> {
         match self {
             Self::Z(r) => r.eval_bfs_words(words, max_bits, control, &BigInt::to_string),
             Self::Q(r) => r.eval_bfs_words(words, max_bits, control, &Rat::to_string),

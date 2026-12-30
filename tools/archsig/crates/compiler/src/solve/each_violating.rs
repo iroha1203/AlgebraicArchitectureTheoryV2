@@ -729,42 +729,20 @@ fn solve_violating_subjects(
         return Ok(EvalStageOutcome::Ok(res));
     }
 
-    let worker_count = env.jobs.min(violating_vec.len());
-    let shared_ctrl = env.ctx.control.shared();
-    let next_idx = std::sync::atomic::AtomicUsize::new(0);
-    type SubjectSolveSlot =
-        std::sync::Mutex<Option<IrResult<(String, ResponseEnvelope, EvidenceDoc)>>>;
-    let slots: Vec<SubjectSolveSlot> = (0..violating_vec.len())
-        .map(|_| std::sync::Mutex::new(None))
-        .collect();
-    std::thread::scope(|scope| {
-        for _ in 0..worker_count {
-            let w_shared = shared_ctrl.clone();
-            let next_ref = &next_idx;
-            let vec_ref = violating_vec;
-            let out_ref = &slots;
-            let solve_ref = &solve_one_subject;
-            scope.spawn(move || {
-                let w_ctrl = w_shared.into_control();
-                loop {
-                    let idx = next_ref.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                    let Some(sid) = vec_ref.get(idx) else {
-                        break;
-                    };
-                    let r = solve_ref(sid, &w_ctrl);
-                    if let Ok(mut guard) = out_ref[idx].lock() {
-                        *guard = Some(r);
-                    }
-                }
-            });
-        }
-    });
+    let results = crate::parallel_pool::run_parallel_indexed(
+        violating_vec,
+        env.jobs,
+        env.ctx.control,
+        |_idx, sid, w_ctrl| solve_one_subject(sid, w_ctrl),
+        || {
+            Err(IrError::internal(
+                "worker_panic",
+                "each-violating worker panicked",
+            ))
+        },
+    );
     let mut ordered = Vec::with_capacity(violating_vec.len());
-    for cell in slots {
-        let r =
-            cell.into_inner().ok().flatten().ok_or_else(|| {
-                IrError::internal("worker_panic", "each-violating worker panicked")
-            })?;
+    for r in results {
         ordered.push(r?);
     }
     Ok(EvalStageOutcome::Ok(ordered))

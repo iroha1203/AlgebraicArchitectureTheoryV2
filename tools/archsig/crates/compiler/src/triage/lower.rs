@@ -3,7 +3,7 @@
 use crate::inv_support::{
     InvSupportInfo, analyze_invariant_support, field_matches_support_set, subject_matches_inv,
 };
-use crate::poly_lower::{PolyLowerError, scalar_from_typed_ir_value};
+use crate::poly_lower::PolyLowerError;
 use crate::revision_lowerer::{
     AllowedTupleEvalSpec, MissingTuplePolicy, RevisionConstraintLowerer, RevisionStopInfo,
 };
@@ -578,14 +578,6 @@ pub(crate) fn lower_triage_constraints_with_jobs(
             let matched_any = !matching_subjs.is_empty();
 
             if jobs > 1 && matching_subjs.len() > 1 {
-                let worker_count = jobs.min(matching_subjs.len());
-                let shared_ctrl = lc.control.shared();
-                let next_idx = std::sync::atomic::AtomicUsize::new(0);
-                let results_buf: Vec<
-                    std::sync::Mutex<Option<archsig_eval::EvalResult<LoweredTriageConstraints>>>,
-                > = (0..matching_subjs.len())
-                    .map(|_| std::sync::Mutex::new(None))
-                    .collect();
                 let ir_ref = lc.ir;
                 let snap_id_ref = lc.snap_id;
                 let snap_ref = lc.snap;
@@ -598,56 +590,36 @@ pub(crate) fn lower_triage_constraints_with_jobs(
                 let candidate_coords_ref = lc.candidate_coords;
                 let dep_mode_val = lc.dep_mode;
                 let env_ref = &inv_env;
-                std::thread::scope(|scope| {
-                    for _ in 0..worker_count {
-                        let worker_shared = shared_ctrl.clone();
-                        let next_ref = &next_idx;
-                        let subjs_ref = &matching_subjs;
-                        let out_ref = &results_buf;
-                        scope.spawn(move || {
-                            let worker_ctrl = worker_shared.into_control();
-                            archsig_shigure::control::run_with_context(
-                                &ir_ref.limits,
-                                &worker_ctrl,
-                                || {
-                                    let worker_lc = TriageLowerCtx {
-                                        ir: ir_ref,
-                                        snap_id: snap_id_ref,
-                                        snap: snap_ref,
-                                        selected_invs: selected_invs_ref,
-                                        coeff_domain: coeff_domain_ref,
-                                        coord_domains: coord_domains_ref,
-                                        field_types: field_types_ref,
-                                        text_codecs: text_codecs_ref,
-                                        covered_missing_coords: covered_ref,
-                                        candidate_coords: candidate_coords_ref,
-                                        control: &worker_ctrl,
-                                        dep_mode: dep_mode_val,
-                                    };
-                                    loop {
-                                        let idx = next_ref
-                                            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                                        let Some(&(subj_id, subj)) = subjs_ref.get(idx) else {
-                                            break;
-                                        };
-                                        let res = lower_single_triage_subject(
-                                            &worker_lc, env_ref, subj_id, subj,
-                                        );
-                                        if let Ok(mut slot) = out_ref[idx].lock() {
-                                            *slot = Some(res);
-                                        }
-                                    }
-                                },
-                            );
-                        });
-                    }
-                });
-                for cell in results_buf {
-                    let sub_out = cell.into_inner().ok().flatten().unwrap_or_else(|| {
+                let results = crate::parallel_pool::run_parallel_indexed_with_shigure_context(
+                    &matching_subjs,
+                    jobs,
+                    &ir_ref.limits,
+                    lc.control,
+                    |_idx, &(subj_id, subj), worker_ctrl| {
+                        let worker_lc = TriageLowerCtx {
+                            ir: ir_ref,
+                            snap_id: snap_id_ref,
+                            snap: snap_ref,
+                            selected_invs: selected_invs_ref,
+                            coeff_domain: coeff_domain_ref,
+                            coord_domains: coord_domains_ref,
+                            field_types: field_types_ref,
+                            text_codecs: text_codecs_ref,
+                            covered_missing_coords: covered_ref,
+                            candidate_coords: candidate_coords_ref,
+                            control: worker_ctrl,
+                            dep_mode: dep_mode_val,
+                        };
+                        lower_single_triage_subject(&worker_lc, env_ref, subj_id, subj)
+                    },
+                    || {
                         Err(archsig_eval::EvalError::Ir(
                             "triage worker panicked".to_owned(),
                         ))
-                    })?;
+                    },
+                );
+                for sub_res in results {
+                    let sub_out = sub_res?;
                     if merge_triage_sub(&mut out, sub_out) {
                         return Ok(out);
                     }
@@ -863,18 +835,7 @@ pub(crate) fn scalar_from_triage_value_with_text(
     scalar_from_triage_value(ir, val, ty, domain)
 }
 
-pub(crate) fn scalar_from_value_or_bool(
-    val: &IrValue,
-    ty: &ResolvedType,
-    domain: &CoeffDomain,
-) -> Option<ScalarLit> {
-    if matches!(ty, ResolvedType::Bool)
-        && let IrValue::Bool(b) = val
-    {
-        return crate::poly_lower::int_to_scalar(&i64::from(*b).into(), domain).ok();
-    }
-    scalar_from_typed_ir_value(val, ty, domain)
-}
+pub(crate) use crate::poly_lower::scalar_from_value_or_bool;
 
 pub(crate) fn scalar_from_triage_value(
     ir: &UnifiedIr,

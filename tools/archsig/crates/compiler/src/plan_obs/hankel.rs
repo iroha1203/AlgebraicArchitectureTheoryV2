@@ -323,6 +323,55 @@ pub(crate) fn run_plan_obs_hankel(
         );
     }
 
+    run_hankel_post_synthesis_checks(
+        ctx,
+        req,
+        cache_key,
+        canonical_args,
+        HankelPostSynthArgs {
+            trace_id,
+            trace,
+            trace_locs,
+            coeff_domain,
+            prov,
+            built,
+            parsed_predict_words,
+            synth_out,
+            inputs_doc,
+        },
+    )
+}
+
+struct HankelPostSynthArgs<'a> {
+    trace_id: &'a str,
+    trace: &'a IrTrace,
+    trace_locs: Vec<archsig_ir::SourceLocation>,
+    coeff_domain: CoeffDomain,
+    prov: Provenance,
+    built: BuiltHankel,
+    parsed_predict_words: Vec<ParsedPredictWord>,
+    synth_out: archsig_shigure::ir::result::SolverOutcome,
+    inputs_doc: WireJson,
+}
+
+fn run_hankel_post_synthesis_checks(
+    ctx: &CompileCtx<'_>,
+    req: &PlanObsRequest,
+    cache_key: &CommandCacheKey,
+    canonical_args: &str,
+    args: HankelPostSynthArgs<'_>,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let HankelPostSynthArgs {
+        trace_id,
+        trace,
+        trace_locs,
+        coeff_domain,
+        prov,
+        built,
+        parsed_predict_words,
+        synth_out,
+        inputs_doc,
+    } = args;
     let synth_verdict = synth_out.verdict.clone();
     let mut final_outcome = synth_out.clone();
     let mut long_refutations = Vec::new();
@@ -569,7 +618,7 @@ pub(crate) fn run_plan_obs_hankel(
         }
     }
 
-    if let archsig_shigure::ir::result::Verdict::Undetermined(reason) = &final_outcome.verdict {
+    if let archsig_shigure::ir::result::Verdict::Undetermined(ref reason) = final_outcome.verdict {
         return crate::shigure_bridge::finalize_shigure_undetermined(
             ctx,
             crate::shigure_bridge::ShigureUndetArgs {
@@ -587,6 +636,58 @@ pub(crate) fn run_plan_obs_hankel(
         );
     }
 
+    finalize_hankel_outcome(
+        ctx,
+        cache_key,
+        canonical_args,
+        HankelFinalizeArgs {
+            trace_id,
+            trace_locs,
+            coeff_domain,
+            built,
+            parsed_predict_words,
+            final_outcome,
+            long_refutations,
+            computed_predictions,
+            prediction_eval_failed,
+            inputs_doc,
+        },
+    )
+}
+
+type LongWordRefutation = (Vec<String>, Vec<ScalarLit>, Vec<ScalarLit>);
+
+struct HankelFinalizeArgs<'a> {
+    trace_id: &'a str,
+    trace_locs: Vec<archsig_ir::SourceLocation>,
+    coeff_domain: CoeffDomain,
+    built: BuiltHankel,
+    parsed_predict_words: Vec<ParsedPredictWord>,
+    final_outcome: archsig_shigure::ir::result::SolverOutcome,
+    long_refutations: Vec<LongWordRefutation>,
+    computed_predictions: Vec<HankelPrediction>,
+    prediction_eval_failed: Option<String>,
+    inputs_doc: WireJson,
+}
+
+fn finalize_hankel_outcome(
+    ctx: &CompileCtx<'_>,
+    cache_key: &CommandCacheKey,
+    canonical_args: &str,
+    args: HankelFinalizeArgs<'_>,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let HankelFinalizeArgs {
+        trace_id,
+        trace_locs,
+        coeff_domain,
+        built,
+        parsed_predict_words,
+        final_outcome,
+        long_refutations,
+        computed_predictions,
+        prediction_eval_failed,
+        inputs_doc,
+    } = args;
     let mut verdict = map_shigure_verdict(&final_outcome.verdict);
     if !long_refutations.is_empty() {
         verdict = Verdict::Refuted;

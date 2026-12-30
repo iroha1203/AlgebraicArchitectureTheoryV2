@@ -573,6 +573,74 @@ pub(crate) fn run_migrate_protocol(
         })));
     }
 
+    execute_protocol_direct_and_path_checks(
+        ctx,
+        mig,
+        eff_max_steps,
+        PreparedProtocolTask {
+            phases,
+            start_phase,
+            end_phase,
+            sref,
+            prov,
+            domain,
+            id_updates,
+            sc_map,
+            before_pres,
+            ops_declared,
+            allowed_ops,
+            width_rejected_candidates,
+            phase_decls,
+            start_laws,
+            end_laws,
+            change_spec,
+        },
+    )
+}
+
+struct PreparedProtocolTask {
+    phases: Vec<ProtoPhaseInfo>,
+    start_phase: String,
+    end_phase: String,
+    sref: Option<archsig_shigure::ir::provenance::SourceRef>,
+    prov: archsig_shigure::ir::provenance::Provenance,
+    domain: CoeffDomain,
+    id_updates: BTreeMap<String, PolyExpr>,
+    sc_map: BTreeMap<String, PolyExpr>,
+    before_pres: Presentation,
+    ops_declared: Vec<OperationDecl>,
+    allowed_ops: Vec<String>,
+    width_rejected_candidates: Vec<RejectedPathCandidate>,
+    phase_decls: Vec<PhaseDecl>,
+    start_laws: Vec<StateLaw>,
+    end_laws: Vec<StateLaw>,
+    change_spec: ChangeSpec,
+}
+
+fn execute_protocol_direct_and_path_checks(
+    ctx: &CompileCtx<'_>,
+    mig: &IrMigration,
+    eff_max_steps: usize,
+    prepared: PreparedProtocolTask,
+) -> IrResult<MigrateProtoExec> {
+    let PreparedProtocolTask {
+        phases,
+        start_phase,
+        end_phase,
+        sref,
+        prov,
+        domain,
+        id_updates,
+        sc_map,
+        before_pres,
+        ops_declared,
+        allowed_ops,
+        width_rejected_candidates,
+        phase_decls,
+        start_laws,
+        end_laws,
+        change_spec,
+    } = prepared;
     // 1. 長さ 1 の直接切替検査（宣言済み直接ステップがあれば個別に検査し、無ければ直接切替検査用操作で確認）
     let declared_direct_ops: Vec<OperationDecl> = ops_declared
         .iter()

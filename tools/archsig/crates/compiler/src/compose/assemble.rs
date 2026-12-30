@@ -296,227 +296,261 @@ pub fn run_assemble(
             equivalence_classes,
             assembled_subjects,
             cech_overlap_count,
-        } => {
-            // 操作自然性チェック: correspondence の translate が map 等式に対して実評価可換か検証
-            match check_translate_naturality(
-                ctx.ir,
+        } => finalize_assemble_established(
+            ctx,
+            AssembleEstablishedArgs {
+                canon,
+                cache_key,
                 snapshots,
-                &assembled_subjects,
-                &corrs,
-                ctx.control,
-            ) {
-                Err(e) => {
-                    return crate::compose::eval_err_to_compose_interrupted_or_ir(
-                        ctx, canon, backends, inputs_doc, e,
-                    );
-                }
-                Ok(Some(NaturalityOutcome::Undetermined {
+                correspondences,
+                corrs: &corrs,
+                backends,
+                inputs_doc,
+                equivalence_classes,
+                assembled_subjects,
+                cech_overlap_count,
+            },
+        ),
+    }
+}
+
+struct AssembleEstablishedArgs<'a> {
+    canon: &'a str,
+    cache_key: Option<&'a CommandCacheKey>,
+    snapshots: &'a [String],
+    correspondences: &'a [String],
+    corrs: &'a [&'a archsig_ir::model::IrCorrespondence],
+    backends: Vec<BackendKind>,
+    inputs_doc: WireJson,
+    equivalence_classes: Vec<Vec<(String, String)>>,
+    assembled_subjects: BTreeMap<String, AssembledSubject>,
+    cech_overlap_count: usize,
+}
+
+fn finalize_assemble_established(
+    ctx: &CompileCtx<'_>,
+    args: AssembleEstablishedArgs<'_>,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let AssembleEstablishedArgs {
+        canon,
+        cache_key,
+        snapshots,
+        correspondences,
+        corrs,
+        backends,
+        inputs_doc,
+        equivalence_classes,
+        assembled_subjects,
+        cech_overlap_count,
+    } = args;
+    // 操作自然性チェック: correspondence の translate が map 等式に対して実評価可換か検証
+    match check_translate_naturality(ctx.ir, snapshots, &assembled_subjects, corrs, ctx.control) {
+        Err(e) => {
+            return crate::compose::eval_err_to_compose_interrupted_or_ir(
+                ctx, canon, backends, inputs_doc, e,
+            );
+        }
+        Ok(Some(NaturalityOutcome::Undetermined {
+            code,
+            detail,
+            missing_slots,
+        })) => {
+            let ms = slot_keys_to_missing_slots(
+                ctx.ir,
+                snapshots.first().map_or("", String::as_str),
+                &missing_slots,
+            );
+            return finalize_compose_undet_structured(
+                ctx,
+                ComposeUndetArgs {
+                    canon,
+                    cache_key,
+                    backends,
+                    scope_kind: ProofScopeKind::PartialEvaluation,
                     code,
                     detail,
-                    missing_slots,
-                })) => {
-                    let ms = slot_keys_to_missing_slots(
-                        ctx.ir,
-                        snapshots.first().map_or("", String::as_str),
-                        &missing_slots,
-                    );
-                    return finalize_compose_undet_structured(
+                    locations: Vec::new(),
+                    next_actions: Vec::new(),
+                    inputs_doc,
+                },
+                None,
+                ms,
+                Vec::new(),
+            );
+        }
+        Ok(Some(NaturalityOutcome::Refuted(op_conflict))) => {
+            return finalize_compute_outcome(
+                ctx,
+                cache_key,
+                ComputeOutcomeArgs {
+                    command: "compose",
+                    canonical_args: canon,
+                    verdict: Verdict::Refuted,
+                    interrupt_kind: None,
+                    summary: op_conflict.clone(),
+                    findings: vec![Finding {
+                        id: "f_asm_nat".to_owned(),
+                        kind: FindingKind::Obstruction,
+                        severity: Severity::Blocking,
+                        code: FindingCode::Domain(
+                            archsig_ir::DomainFindingCode::OperationNaturalityConflict,
+                        ),
+                        title: op_conflict.clone(),
+                        detail: archsig_ir::finding_detail::detail_text(op_conflict),
+                        locations: Vec::new(),
+                    }],
+                    candidates: Vec::new(),
+                    missing_slots: Vec::new(),
+                    next_actions: Vec::new(),
+                    scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                    backends_used: backends,
+                    applicability_satisfied: true,
+                    bounded: true,
+                    vacuously_true_empty_fiber: false,
+                    reevaluation_verified: true,
+                    caveat: "translated operation naturality failed".to_owned(),
+                    applicability_checks: Vec::new(),
+                    certificates: BTreeMap::new(),
+                    reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(true))]),
+                    inputs_doc,
+                },
+            );
+        }
+        Ok(None) => {}
+    }
+
+    let (synth_ir, synth_snap) = build_assembled_ir(ctx.ir, snapshots, &assembled_subjects);
+    let eval_out = match evaluate_invariants(
+        &synth_ir,
+        &VerifyEvalOptions {
+            snapshot: Some(synth_snap.clone()),
+            ..Default::default()
+        },
+        Some(ctx.control),
+    ) {
+        Ok(out) => out,
+        Err(mut e) => {
+            if let EvalError::Undetermined { missing_slots, .. } = &mut e {
+                *missing_slots = map_assembled_missing(ctx.ir, &assembled_subjects, missing_slots);
+            }
+            return crate::compose::eval_err_to_compose_interrupted_or_ir(
+                ctx, canon, backends, inputs_doc, e,
+            );
+        }
+    };
+
+    let mut missing_keys: BTreeSet<SlotKey> = BTreeSet::new();
+    let mut refuted_findings = Vec::new();
+    for inv_out in &eval_out {
+        match &inv_out.status {
+            InvariantStatus::Refuted {
+                detail, locations, ..
+            } => {
+                refuted_findings.push(Finding {
+                    id: format!("f_asm_law_{}", refuted_findings.len()),
+                    kind: FindingKind::Obstruction,
+                    severity: Severity::Blocking,
+                    code: FindingCode::Domain(archsig_ir::DomainFindingCode::GlobalLawViolated),
+                    title: format!("{}: {detail}", inv_out.qname),
+                    detail: WireJson::obj([("invariant", WireJson::Str(inv_out.qname.clone()))]),
+                    locations: locations.clone(),
+                });
+            }
+            InvariantStatus::Undetermined {
+                code,
+                limit_info,
+                missing_slots,
+                detail,
+                locations,
+                ..
+            } => {
+                if *code == UndeterminedCode::UnobservedDependency {
+                    for k in missing_slots {
+                        missing_keys.insert(k.clone());
+                    }
+                } else {
+                    return crate::compose::finalize_compose_undet_with_limit(
                         ctx,
                         ComposeUndetArgs {
                             canon,
                             cache_key,
                             backends,
                             scope_kind: ProofScopeKind::PartialEvaluation,
-                            code,
-                            detail,
-                            locations: Vec::new(),
-                            next_actions: Vec::new(),
-                            inputs_doc,
-                        },
-                        None,
-                        ms,
-                        Vec::new(),
-                    );
-                }
-                Ok(Some(NaturalityOutcome::Refuted(op_conflict))) => {
-                    return finalize_compute_outcome(
-                        ctx,
-                        cache_key,
-                        ComputeOutcomeArgs {
-                            command: "compose",
-                            canonical_args: canon,
-                            verdict: Verdict::Refuted,
-                            interrupt_kind: None,
-                            summary: op_conflict.clone(),
-                            findings: vec![Finding {
-                                id: "f_asm_nat".to_owned(),
-                                kind: FindingKind::Obstruction,
-                                severity: Severity::Blocking,
-                                code: FindingCode::Domain(
-                                    archsig_ir::DomainFindingCode::OperationNaturalityConflict,
-                                ),
-                                title: op_conflict.clone(),
-                                detail: archsig_ir::finding_detail::detail_text(op_conflict),
-                                locations: Vec::new(),
-                            }],
-                            candidates: Vec::new(),
-                            missing_slots: Vec::new(),
-                            next_actions: Vec::new(),
-                            scope_kind: ProofScopeKind::ExactAlgebraicModel,
-                            backends_used: backends,
-                            applicability_satisfied: true,
-                            bounded: true,
-                            vacuously_true_empty_fiber: false,
-                            reevaluation_verified: true,
-                            caveat: "translated operation naturality failed".to_owned(),
-                            applicability_checks: Vec::new(),
-                            certificates: BTreeMap::new(),
-                            reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(true))]),
-                            inputs_doc,
-                        },
-                    );
-                }
-                Ok(None) => {}
-            }
-
-            let (synth_ir, synth_snap) = build_assembled_ir(ctx.ir, snapshots, &assembled_subjects);
-            let eval_out = match evaluate_invariants(
-                &synth_ir,
-                &VerifyEvalOptions {
-                    snapshot: Some(synth_snap.clone()),
-                    ..Default::default()
-                },
-                Some(ctx.control),
-            ) {
-                Ok(out) => out,
-                Err(mut e) => {
-                    if let EvalError::Undetermined { missing_slots, .. } = &mut e {
-                        *missing_slots =
-                            map_assembled_missing(ctx.ir, &assembled_subjects, missing_slots);
-                    }
-                    return crate::compose::eval_err_to_compose_interrupted_or_ir(
-                        ctx, canon, backends, inputs_doc, e,
-                    );
-                }
-            };
-
-            let mut missing_keys: BTreeSet<SlotKey> = BTreeSet::new();
-            let mut refuted_findings = Vec::new();
-            for inv_out in &eval_out {
-                match &inv_out.status {
-                    InvariantStatus::Refuted {
-                        detail, locations, ..
-                    } => {
-                        refuted_findings.push(Finding {
-                            id: format!("f_asm_law_{}", refuted_findings.len()),
-                            kind: FindingKind::Obstruction,
-                            severity: Severity::Blocking,
-                            code: FindingCode::Domain(
-                                archsig_ir::DomainFindingCode::GlobalLawViolated,
-                            ),
-                            title: format!("{}: {detail}", inv_out.qname),
-                            detail: WireJson::obj([(
-                                "invariant",
-                                WireJson::Str(inv_out.qname.clone()),
-                            )]),
+                            code: *code,
+                            detail: detail.clone(),
                             locations: locations.clone(),
-                        });
-                    }
-                    InvariantStatus::Undetermined {
-                        code,
-                        limit_info,
-                        missing_slots,
-                        detail,
-                        locations,
-                        ..
-                    } => {
-                        if *code == UndeterminedCode::UnobservedDependency {
-                            for k in missing_slots {
-                                missing_keys.insert(k.clone());
-                            }
-                        } else {
-                            return crate::compose::finalize_compose_undet_with_limit(
-                                ctx,
-                                ComposeUndetArgs {
-                                    canon,
-                                    cache_key,
-                                    backends,
-                                    scope_kind: ProofScopeKind::PartialEvaluation,
-                                    code: *code,
-                                    detail: detail.clone(),
-                                    locations: locations.clone(),
-                                    next_actions: Vec::new(),
-                                    inputs_doc,
-                                },
-                                limit_info.clone(),
-                            );
-                        }
-                    }
-                    InvariantStatus::Established { .. } => {}
+                            next_actions: Vec::new(),
+                            inputs_doc,
+                        },
+                        limit_info.clone(),
+                    );
                 }
             }
+            InvariantStatus::Established { .. } => {}
+        }
+    }
 
-            if !refuted_findings.is_empty() {
-                let mut certs = BTreeMap::new();
-                certs.insert(
-                    "empty_witness".to_owned(),
-                    WireJson::obj([(
-                        "kind",
-                        WireJson::Str("assembled_global_law_violation".to_owned()),
-                    )]),
-                );
-                return finalize_compute_outcome(
-                    ctx,
-                    cache_key,
-                    ComputeOutcomeArgs {
-                        command: "compose",
-                        canonical_args: canon,
-                        verdict: Verdict::Refuted,
-                        interrupt_kind: None,
-                        summary: format!(
-                            "assembled global model violates {} required invariant(s)",
-                            refuted_findings.len()
-                        ),
-                        findings: refuted_findings,
-                        candidates: Vec::new(),
-                        missing_slots: Vec::new(),
-                        next_actions: Vec::new(),
-                        scope_kind: ProofScopeKind::ExactAlgebraicModel,
-                        backends_used: backends,
-                        applicability_satisfied: true,
-                        bounded: true,
-                        vacuously_true_empty_fiber: false,
-                        reevaluation_verified: true,
-                        caveat: "global law evaluation failed on assembled model".to_owned(),
-                        applicability_checks: Vec::new(),
-                        certificates: certs,
-                        reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(true))]),
-                        inputs_doc,
-                    },
-                );
-            }
+    if !refuted_findings.is_empty() {
+        let mut certs = BTreeMap::new();
+        certs.insert(
+            "empty_witness".to_owned(),
+            WireJson::obj([(
+                "kind",
+                WireJson::Str("assembled_global_law_violation".to_owned()),
+            )]),
+        );
+        return finalize_compute_outcome(
+            ctx,
+            cache_key,
+            ComputeOutcomeArgs {
+                command: "compose",
+                canonical_args: canon,
+                verdict: Verdict::Refuted,
+                interrupt_kind: None,
+                summary: format!(
+                    "assembled global model violates {} required invariant(s)",
+                    refuted_findings.len()
+                ),
+                findings: refuted_findings,
+                candidates: Vec::new(),
+                missing_slots: Vec::new(),
+                next_actions: Vec::new(),
+                scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                backends_used: backends,
+                applicability_satisfied: true,
+                bounded: true,
+                vacuously_true_empty_fiber: false,
+                reevaluation_verified: true,
+                caveat: "global law evaluation failed on assembled model".to_owned(),
+                applicability_checks: Vec::new(),
+                certificates: certs,
+                reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(true))]),
+                inputs_doc,
+            },
+        );
+    }
 
-            if !missing_keys.is_empty() {
-                let has_explicit_missing = missing_keys.iter().any(|k| {
-                    let orig_sub = k.subject.split("#t").next().unwrap_or(k.subject.as_str());
-                    assembled_subjects
-                        .get(orig_sub)
-                        .and_then(|asub| {
-                            asub.members.iter().find_map(|(sid, oid)| {
-                                ctx.ir
-                                    .object_model
-                                    .snapshots
-                                    .get(sid)
-                                    .and_then(|s| s.subjects.get(oid))
-                                    .and_then(|o| o.fields.get(&k.field))
-                                    .filter(|fs| fs.is_missing())
-                            })
-                        })
-                        .is_some()
-                });
-                let has_expose = !ctx.ir.visibility_cover.exposes.is_empty();
-                if has_expose && !has_explicit_missing {
-                    return finalize_compose_undet(
+    if !missing_keys.is_empty() {
+        let has_explicit_missing = missing_keys.iter().any(|k| {
+            let orig_sub = k.subject.split("#t").next().unwrap_or(k.subject.as_str());
+            assembled_subjects
+                .get(orig_sub)
+                .and_then(|asub| {
+                    asub.members.iter().find_map(|(sid, oid)| {
+                        ctx.ir
+                            .object_model
+                            .snapshots
+                            .get(sid)
+                            .and_then(|s| s.subjects.get(oid))
+                            .and_then(|o| o.fields.get(&k.field))
+                            .filter(|fs| fs.is_missing())
+                    })
+                })
+                .is_some()
+        });
+        let has_expose = !ctx.ir.visibility_cover.exposes.is_empty();
+        if has_expose && !has_explicit_missing {
+            return finalize_compose_undet(
                         ctx,
                         ComposeUndetArgs {
                             canon,
@@ -533,262 +567,254 @@ pub fn run_assemble(
                             inputs_doc,
                         },
                     );
-                }
-                let remapped_missing =
-                    map_assembled_missing(ctx.ir, &assembled_subjects, &missing_keys);
-                let mslots = slot_keys_to_missing_slots(
-                    ctx.ir,
-                    snapshots.first().map_or("", String::as_str),
-                    &remapped_missing,
-                );
-                return finalize_compute_outcome(
-                    ctx,
+        }
+        let remapped_missing = map_assembled_missing(ctx.ir, &assembled_subjects, &missing_keys);
+        let mslots = slot_keys_to_missing_slots(
+            ctx.ir,
+            snapshots.first().map_or("", String::as_str),
+            &remapped_missing,
+        );
+        return finalize_compute_outcome(
+            ctx,
+            cache_key,
+            ComputeOutcomeArgs {
+                command: "compose",
+                canonical_args: canon,
+                verdict: Verdict::Undetermined,
+                interrupt_kind: None,
+                summary: "assembled global law evaluation depends on missing slot(s)".to_owned(),
+                findings: vec![make_undetermined_finding(
+                    "f_asm_missing",
+                    UndeterminedCode::UnobservedDependency,
+                    "missing slot(s) in assembled snapshots",
+                    "assembled global law evaluation depends on missing slot(s)",
+                    &mslots,
+                )],
+                candidates: Vec::new(),
+                missing_slots: mslots,
+                next_actions: vec![NextAction::RunCommand {
+                    command: "archsig plan-obs --from <handle>".to_owned(),
+                    reason: "observe missing slots before assembling global model".to_owned(),
+                }],
+                scope_kind: ProofScopeKind::PartialEvaluation,
+                backends_used: backends,
+                applicability_satisfied: false,
+                bounded: true,
+                vacuously_true_empty_fiber: false,
+                reevaluation_verified: false,
+                caveat: "global law depends on unobserved slots".to_owned(),
+                applicability_checks: Vec::new(),
+                certificates: BTreeMap::new(),
+                reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(false))]),
+                inputs_doc,
+            },
+        );
+    }
+
+    let candidate_payload = build_assemble_payload(
+        &equivalence_classes,
+        &assembled_subjects,
+        cech_overlap_count,
+    );
+    let mut certs = BTreeMap::new();
+    certs.insert("assembled_map".to_owned(), candidate_payload.clone());
+    certs.insert(
+        "cech_overlap".to_owned(),
+        WireJson::obj([("edge_count", WireJson::Nat(cech_overlap_count as u64))]),
+    );
+    if let Err(e) = crate::compose::part7_recon::attach_assemble_part7_certs(
+        ctx,
+        snapshots,
+        &assembled_subjects,
+        &synth_ir,
+        &synth_snap,
+        &mut certs,
+    ) {
+        if let EvalError::Interrupted { signal, detail } = e {
+            return finalize_interrupted(
+                ctx, "compose", canon, signal, detail, backends, inputs_doc,
+            );
+        }
+        return Err(crate::shigure_bridge::eval_err_to_ir(e));
+    }
+    let verified_count = eval_out
+        .iter()
+        .filter(|e| {
+            matches!(e.status, InvariantStatus::Established { .. })
+                && ctx
+                    .ir
+                    .constraint_system
+                    .invariants
+                    .get(&e.qname)
+                    .is_some_and(|inv| inv.role == InvariantRole::Required)
+        })
+        .count();
+    let mut checks = vec![
+        ApplicabilityCheck {
+            name: "equivalence_classes_nonempty".to_owned(),
+            passed: !equivalence_classes.is_empty(),
+            detail: format!("{} classes", equivalence_classes.len()),
+        },
+        ApplicabilityCheck {
+            name: "global_required_invariants_verified".to_owned(),
+            passed: true,
+            detail: format!("{verified_count} verified"),
+        },
+    ];
+    let mut verdict = Verdict::Established;
+    let mut findings = Vec::new();
+    let mut next_actions = Vec::new();
+    let mut reeval_ok = true;
+    match crate::compose::holonomy_lift::check_compose_holonomy_symmetry(
+        ctx,
+        correspondences,
+        snapshots,
+    )? {
+        crate::compose::holonomy_lift::HolonomyCheckOutcome::None => {}
+        crate::compose::holonomy_lift::HolonomyCheckOutcome::Interrupted(sig, detail) => {
+            return finalize_interrupted(ctx, "compose", canon, sig, detail, backends, inputs_doc);
+        }
+        crate::compose::holonomy_lift::HolonomyCheckOutcome::ResourceLimitExceeded(
+            limit_info,
+            detail,
+        ) => {
+            return crate::compose::finalize_compose_undet_with_limit(
+                ctx,
+                ComposeUndetArgs {
+                    canon,
                     cache_key,
-                    ComputeOutcomeArgs {
-                        command: "compose",
-                        canonical_args: canon,
-                        verdict: Verdict::Undetermined,
-                        interrupt_kind: None,
-                        summary: "assembled global law evaluation depends on missing slot(s)"
-                            .to_owned(),
-                        findings: vec![make_undetermined_finding(
-                            "f_asm_missing",
-                            UndeterminedCode::UnobservedDependency,
-                            "missing slot(s) in assembled snapshots",
-                            "assembled global law evaluation depends on missing slot(s)",
-                            &mslots,
-                        )],
-                        candidates: Vec::new(),
-                        missing_slots: mslots,
-                        next_actions: vec![NextAction::RunCommand {
-                            command: "archsig plan-obs --from <handle>".to_owned(),
-                            reason: "observe missing slots before assembling global model"
-                                .to_owned(),
-                        }],
-                        scope_kind: ProofScopeKind::PartialEvaluation,
-                        backends_used: backends,
-                        applicability_satisfied: false,
-                        bounded: true,
-                        vacuously_true_empty_fiber: false,
-                        reevaluation_verified: false,
-                        caveat: "global law depends on unobserved slots".to_owned(),
-                        applicability_checks: Vec::new(),
-                        certificates: BTreeMap::new(),
-                        reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(false))]),
-                        inputs_doc,
-                    },
-                );
-            }
-
-            let candidate_payload = build_assemble_payload(
-                &equivalence_classes,
-                &assembled_subjects,
-                cech_overlap_count,
-            );
-            let mut certs = BTreeMap::new();
-            certs.insert("assembled_map".to_owned(), candidate_payload.clone());
-            certs.insert(
-                "cech_overlap".to_owned(),
-                WireJson::obj([("edge_count", WireJson::Nat(cech_overlap_count as u64))]),
-            );
-            if let Err(e) = crate::compose::part7_recon::attach_assemble_part7_certs(
-                ctx,
-                snapshots,
-                &assembled_subjects,
-                &synth_ir,
-                &synth_snap,
-                &mut certs,
-            ) {
-                if let EvalError::Interrupted { signal, detail } = e {
-                    return finalize_interrupted(
-                        ctx, "compose", canon, signal, detail, backends, inputs_doc,
-                    );
-                }
-                return Err(crate::shigure_bridge::eval_err_to_ir(e));
-            }
-            let verified_count = eval_out
-                .iter()
-                .filter(|e| {
-                    matches!(e.status, InvariantStatus::Established { .. })
-                        && ctx
-                            .ir
-                            .constraint_system
-                            .invariants
-                            .get(&e.qname)
-                            .is_some_and(|inv| inv.role == InvariantRole::Required)
-                })
-                .count();
-            let mut checks = vec![
-                ApplicabilityCheck {
-                    name: "equivalence_classes_nonempty".to_owned(),
-                    passed: !equivalence_classes.is_empty(),
-                    detail: format!("{} classes", equivalence_classes.len()),
-                },
-                ApplicabilityCheck {
-                    name: "global_required_invariants_verified".to_owned(),
-                    passed: true,
-                    detail: format!("{verified_count} verified"),
-                },
-            ];
-            let mut verdict = Verdict::Established;
-            let mut findings = Vec::new();
-            let mut next_actions = Vec::new();
-            let mut reeval_ok = true;
-            match crate::compose::holonomy_lift::check_compose_holonomy_symmetry(
-                ctx,
-                correspondences,
-                snapshots,
-            )? {
-                crate::compose::holonomy_lift::HolonomyCheckOutcome::None => {}
-                crate::compose::holonomy_lift::HolonomyCheckOutcome::Interrupted(sig, detail) => {
-                    return finalize_interrupted(
-                        ctx, "compose", canon, sig, detail, backends, inputs_doc,
-                    );
-                }
-                crate::compose::holonomy_lift::HolonomyCheckOutcome::ResourceLimitExceeded(
-                    limit_info,
+                    backends,
+                    scope_kind: ProofScopeKind::BoundedModelCheck,
+                    code: UndeterminedCode::ResourceLimitExceeded,
                     detail,
-                ) => {
-                    return crate::compose::finalize_compose_undet_with_limit(
-                        ctx,
-                        ComposeUndetArgs {
-                            canon,
-                            cache_key,
-                            backends,
-                            scope_kind: ProofScopeKind::BoundedModelCheck,
-                            code: UndeterminedCode::ResourceLimitExceeded,
-                            detail,
-                            locations: Vec::new(),
-                            next_actions: Vec::new(),
-                            inputs_doc,
-                        },
-                        limit_info,
-                    );
-                }
-                crate::compose::holonomy_lift::HolonomyCheckOutcome::Undetermined {
-                    code,
-                    detail,
-                    missing_slots,
-                } => {
-                    return finalize_undetermined_outcome(
-                        ctx,
-                        cache_key,
-                        UndeterminedOutcomeArgs {
-                            command: "compose",
-                            canonical_args: canon,
-                            code,
-                            detail,
-                            backends_used: backends,
-                            scope_kind: ProofScopeKind::PartialEvaluation,
-                            vacuously_true_empty_fiber: false,
-                            missing_slots,
-                            next_actions: Vec::new(),
-                            inputs_doc,
-                            limit_info: None,
-                        },
-                    );
-                }
-                crate::compose::holonomy_lift::HolonomyCheckOutcome::Report { report, finding } => {
-                    certs.insert("holonomy_h2".to_owned(), report.to_json());
-                    checks.push(ApplicabilityCheck {
-                        name: "symmetry_lift_h2_checked".to_owned(),
-                        passed: finding.is_none(),
-                        detail: format!(
-                            "|H|={}, |K|={}",
-                            report.visible_group_order, report.vertical_group_order
-                        ),
-                    });
-                    reeval_ok = report.verified;
-                    if let Some(f) = finding {
-                        verdict = Verdict::Refuted;
-                        findings.push(f);
-                        next_actions.push(NextAction::RunCommand {
-                            command: "archsig compose --merge".to_owned(),
-                            reason: "resolve holonomy or H^2 symmetry obstruction".to_owned(),
-                        });
-                    }
-                }
-            }
-
-            if verdict == Verdict::Established && !reeval_ok {
-                verdict = Verdict::Undetermined;
-                findings.push(crate::shigure_bridge::make_undetermined_finding(
-                    "f_asm_reeval_fail",
-                    UndeterminedCode::ApplicabilityConditionNotMet,
-                    "assembled global model failed independent verification",
-                    "assembled global model failed independent reevaluation",
-                    &[],
-                ));
-            }
-            let (summary, candidates, caveat) = if verdict == Verdict::Refuted {
-                (
-                    format!(
-                        "holonomy or H^2 symmetry obstruction refuted global assembly across {} snapshot(s)",
-                        snapshots.len()
-                    ),
-                    Vec::new(),
-                    "holonomy or H^2 symmetry obstruction refuted global assembly".to_owned(),
-                )
-            } else if verdict == Verdict::Undetermined {
-                (
-                    format!(
-                        "assembled global model could not be verified across {} snapshot(s)",
-                        snapshots.len()
-                    ),
-                    Vec::new(),
-                    "independent verification failed or could not complete".to_owned(),
-                )
-            } else {
-                (
-                    format!(
-                        "assembled {} equivalence class(es) across {} snapshot(s); {verified_count} global law(s) verified",
-                        equivalence_classes.len(),
-                        snapshots.len()
-                    ),
-                    vec![CandidateEntry {
-                        index: 0,
-                        kind: "assembled_model".to_owned(),
-                        label: format!(
-                            "{} merged object(s) across {} snapshots",
-                            assembled_subjects.len(),
-                            snapshots.len()
-                        ),
-                        cost: None,
-                        payload: candidate_payload,
-                    }],
-                    "inclusion, restriction, and global laws verified on assembled snapshot"
-                        .to_owned(),
-                )
-            };
-
-            finalize_compute_outcome(
-                ctx,
-                cache_key,
-                ComputeOutcomeArgs {
-                    command: "compose",
-                    canonical_args: canon,
-                    verdict,
-                    interrupt_kind: None,
-                    summary,
-                    findings,
-                    candidates,
-                    missing_slots: Vec::new(),
-                    next_actions,
-                    scope_kind: ProofScopeKind::ExactAlgebraicModel,
-                    backends_used: backends,
-                    applicability_satisfied: reeval_ok,
-                    bounded: true,
-                    vacuously_true_empty_fiber: false,
-                    reevaluation_verified: reeval_ok,
-                    caveat,
-                    applicability_checks: checks,
-                    certificates: certs,
-                    reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(reeval_ok))]),
+                    locations: Vec::new(),
+                    next_actions: Vec::new(),
                     inputs_doc,
                 },
-            )
+                limit_info,
+            );
+        }
+        crate::compose::holonomy_lift::HolonomyCheckOutcome::Undetermined {
+            code,
+            detail,
+            missing_slots,
+        } => {
+            return finalize_undetermined_outcome(
+                ctx,
+                cache_key,
+                UndeterminedOutcomeArgs {
+                    command: "compose",
+                    canonical_args: canon,
+                    code,
+                    detail,
+                    backends_used: backends,
+                    scope_kind: ProofScopeKind::PartialEvaluation,
+                    vacuously_true_empty_fiber: false,
+                    missing_slots,
+                    next_actions: Vec::new(),
+                    inputs_doc,
+                    limit_info: None,
+                },
+            );
+        }
+        crate::compose::holonomy_lift::HolonomyCheckOutcome::Report { report, finding } => {
+            certs.insert("holonomy_h2".to_owned(), report.to_json());
+            checks.push(ApplicabilityCheck {
+                name: "symmetry_lift_h2_checked".to_owned(),
+                passed: finding.is_none(),
+                detail: format!(
+                    "|H|={}, |K|={}",
+                    report.visible_group_order, report.vertical_group_order
+                ),
+            });
+            reeval_ok = report.verified;
+            if let Some(f) = finding {
+                verdict = Verdict::Refuted;
+                findings.push(f);
+                next_actions.push(NextAction::RunCommand {
+                    command: "archsig compose --merge".to_owned(),
+                    reason: "resolve holonomy or H^2 symmetry obstruction".to_owned(),
+                });
+            }
         }
     }
+
+    if verdict == Verdict::Established && !reeval_ok {
+        verdict = Verdict::Undetermined;
+        findings.push(crate::shigure_bridge::make_undetermined_finding(
+            "f_asm_reeval_fail",
+            UndeterminedCode::ApplicabilityConditionNotMet,
+            "assembled global model failed independent verification",
+            "assembled global model failed independent reevaluation",
+            &[],
+        ));
+    }
+    let (summary, candidates, caveat) = if verdict == Verdict::Refuted {
+        (
+            format!(
+                "holonomy or H^2 symmetry obstruction refuted global assembly across {} snapshot(s)",
+                snapshots.len()
+            ),
+            Vec::new(),
+            "holonomy or H^2 symmetry obstruction refuted global assembly".to_owned(),
+        )
+    } else if verdict == Verdict::Undetermined {
+        (
+            format!(
+                "assembled global model could not be verified across {} snapshot(s)",
+                snapshots.len()
+            ),
+            Vec::new(),
+            "independent verification failed or could not complete".to_owned(),
+        )
+    } else {
+        (
+            format!(
+                "assembled {} equivalence class(es) across {} snapshot(s); {verified_count} global law(s) verified",
+                equivalence_classes.len(),
+                snapshots.len()
+            ),
+            vec![CandidateEntry {
+                index: 0,
+                kind: "assembled_model".to_owned(),
+                label: format!(
+                    "{} merged object(s) across {} snapshots",
+                    assembled_subjects.len(),
+                    snapshots.len()
+                ),
+                cost: None,
+                payload: candidate_payload,
+            }],
+            "inclusion, restriction, and global laws verified on assembled snapshot".to_owned(),
+        )
+    };
+
+    finalize_compute_outcome(
+        ctx,
+        cache_key,
+        ComputeOutcomeArgs {
+            command: "compose",
+            canonical_args: canon,
+            verdict,
+            interrupt_kind: None,
+            summary,
+            findings,
+            candidates,
+            missing_slots: Vec::new(),
+            next_actions,
+            scope_kind: ProofScopeKind::ExactAlgebraicModel,
+            backends_used: backends,
+            applicability_satisfied: reeval_ok,
+            bounded: true,
+            vacuously_true_empty_fiber: false,
+            reevaluation_verified: reeval_ok,
+            caveat,
+            applicability_checks: checks,
+            certificates: certs,
+            reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(reeval_ok))]),
+            inputs_doc,
+        },
+    )
 }
 
 fn map_assembled_missing(

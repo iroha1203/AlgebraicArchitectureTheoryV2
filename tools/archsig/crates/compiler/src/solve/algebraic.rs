@@ -52,13 +52,15 @@ pub fn run_solve_algebraic(
 
     let prob = match crate::solve::lower::lower_solve_problem_in_module_with_freeze(
         ctx.ir,
-        snap_id,
-        ch,
-        &req.targets,
-        req.law_module.as_deref(),
-        &req.bindings,
-        &req.freeze_slots,
-        ctx.control,
+        &crate::solve::lower::SolveLowerRequest {
+            snap_id,
+            ch,
+            targets: &req.targets,
+            law_module: req.law_module.as_deref(),
+            explicit_bindings: &req.bindings,
+            freeze_slots: &req.freeze_slots,
+            control: ctx.control,
+        },
     )? {
         SolveLowerOutcome::Ready(p) => p,
         SolveLowerOutcome::Interrupted { signal, detail } => {

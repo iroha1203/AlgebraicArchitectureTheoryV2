@@ -14,8 +14,8 @@ use crate::solve::ariadne_cache::{
     eliminate_leaf_cached, synthesize_merge_cached,
 };
 use crate::solve::ariadne_finalize::{
-    finish_dual_scope_classification, finish_plain_ariadne_solve, handle_diag_eval_error,
-    run_ariadne_alg, run_ariadne_cached,
+    AriadneFinalizeCtx, finish_dual_scope_classification, finish_plain_ariadne_solve,
+    handle_diag_eval_error, run_ariadne_alg, run_ariadne_cached,
 };
 use crate::solve::lower::LoweredSolveProblem;
 use archsig_ir::store::CommandCacheKey;
@@ -153,24 +153,22 @@ pub(crate) fn try_ariadne_solve<C: AriadneCoeff>(
         }
     };
 
+    let fctx = AriadneFinalizeCtx {
+        dctx,
+        prep: &prep,
+        tree_res: &tree_res,
+        strategy,
+        orig_eqs: eqs,
+        zero,
+        limits: &limits,
+        eqs_q_diag,
+    };
     if has_candidates {
-        let out = finish_dual_scope_classification(
-            dctx,
-            &prep,
-            &tree_res,
-            strategy,
-            eqs,
-            zero,
-            &limits,
-            from_optimize_scope,
-            eqs_q_diag,
-        )?;
+        let out = finish_dual_scope_classification(&fctx, from_optimize_scope)?;
         return Ok(Some((out.0, out.1, stats)));
     }
 
-    let out = finish_plain_ariadne_solve(
-        dctx, &prep, &tree_res, strategy, eqs, zero, &limits, eqs_q_diag,
-    )?;
+    let out = finish_plain_ariadne_solve(&fctx)?;
     Ok(Some((out.0, out.1, stats)))
 }
 
@@ -320,13 +318,15 @@ pub fn run_ariadne_optimize_scope_with_stats(
 ) -> IrResult<Option<AriadneBenchRun>> {
     let prob = match crate::solve::lower::lower_solve_problem_in_module_with_freeze(
         ctx.ir,
-        snap_id,
-        ch,
-        &req.targets,
-        req.law_module.as_deref(),
-        &req.bindings,
-        &req.freeze_slots,
-        ctx.control,
+        &crate::solve::lower::SolveLowerRequest {
+            snap_id,
+            ch,
+            targets: &req.targets,
+            law_module: req.law_module.as_deref(),
+            explicit_bindings: &req.bindings,
+            freeze_slots: &req.freeze_slots,
+            control: ctx.control,
+        },
     )? {
         crate::solve::lower::SolveLowerOutcome::Ready(p) => p,
         _ => return Ok(None),
