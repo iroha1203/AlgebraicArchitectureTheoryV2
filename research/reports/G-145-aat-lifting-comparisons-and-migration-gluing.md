@@ -14,7 +14,7 @@
 数値を加算して全ての可能性を実現する有限の一覧は一般には存在しない。
 [率と初回の最良値に頼る二説](#fivecases) も退けられた。
 
-[開予想] **第5回の主要な帰結。** 有限群の全射 $s:D\to P$ が与えられたとき
+[紙上証明済み・査読通過] **第5回の主要な帰結。** 有限群の全射 $s:D\to P$ が与えられたとき
 $$
  b(n)=\min_{U\le D^n,\ U\cap(\ker s)^n=1}\log_2 [P^n:s^n(U)]
 $$
@@ -43,7 +43,7 @@ $$
 
 ## 39　切断に使える枚数と、二つの記録に入る状態数
 
-[開予想] **第5回の予想42と対立説。** 一つの仕事に対して、個体を区別する変更の全体から
+[反証済み no-go] **第5回の予想42と対立説。** 一つの仕事に対して、個体を区別する変更の全体から
 公表する比較への有限群の全射 $s:D\to P$ を取る。$K=\ker s$、$U\le D$ について
 $$
        t_U=\log |U\cap K|,\qquad r_U=\log[P:s(U)],\qquad
@@ -80,7 +80,7 @@ $$
 ### 39.1　全ての個数・全ての点で一件ずつに戻る条件
 
 
-[開予想] $j_p=v_p|sH|$ を使うと $r_p=v_p|P|-j_p$ で相互に加法的に変換できる。以下の条件では単一座標の全部分群を列挙するだけで、**全ての多重度の全ての点**とその実現が得られる。部分群そのものの分解は主張しない。
+[紙上証明済み・査読通過] $j_p=v_p|sH|$ を使うと $r_p=v_p|P|-j_p$ で相互に加法的に変換できる。以下の条件では単一座標の全部分群を列挙するだけで、**全ての多重度の全ての点**とその実現が得られる。部分群そのものの分解は主張しない。
 
 **定義域が全て可換な場合。**
 
@@ -186,7 +186,7 @@ $$
  \tag{*}
 $$
 
-なお $x\mapsto bx,\ z\mapsto N_r(b)z$ は $b\ne0$ で $D_r$ の自己同型。$r$ 個の $b$ を $g_r(N_r(b)z)$ が中心双対の基底になるよう選んで、これらの自己同型の対角写像で $D_r\to D_r^r$ とすれば、核を避けて $d=2r$、中心次元 $r$ を達成する。ノルムは $F_r^*$ 上に全射なのでこの選択は可能。1 件で $d=1$ を達成するには $(1,0)$ が生成する位数 4 の巡回群を用いればよい。
+なお $x\mapsto bx,\ z\mapsto N_r(b)z$ は $b\ne0$ で $D_r$ の自己同型。$r$ 個の $b$ を $g_r(N_r(b)z)$ が中心双対の基底になるよう選んで、これらの自己同型の対角写像で $D_r\to D_r^r$ とすれば、核を避けて $d=2r$、中心次元 $r$ を達成する。ノルムは $F_r^*$ 上に全射なのでこの選択は可能。1 件で $d=1$ を達成するには、$g_r(N_r(b))=1$ となる $b$ をノルムの全射性で選び、$(b,0)$ が生成する位数 4 の巡回群を用いればよい。後掲の定数項の場合は $b=1$ でよい。
 
 #### 2. 一つの位置に関する小補題
 
@@ -218,7 +218,7 @@ $s_2$ では $|D_2|=64,\ |P_2|=32$。$m=1$ では $a\le1$ なので $d\le1$ で�
 
 ## 41　十二カウンタの二表。どちらも発注と既設の切断を決められる
 
-[開予想] **命題44（[事前に置いた](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/issues/8594#issuecomment-8186992221) 25段階の検査）。**
+[紙上証明済み・査読通過] **命題44（[事前に置いた](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/issues/8594#issuecomment-8186992221) 25段階の検査）。**
 [例41](#notyet) と同じ形の半直積を使う。
 $V=\mathbb F_{4096}$ は多項式 $X^{12}+X^6+X^4+X+1$ の根 $a$ の冪基底で書く。
 係数の整数表示は定数項を最下位ビットとする。
@@ -255,7 +255,7 @@ $48j$ 部門、公開側に $24j$ ビットを余分に、受入側に核の量�
 
 ### 41.1　群から線形空間へ。二件・四件の書式
 
-[開予想] (101) と同様に、核と自明に交わる任意の部分群について、
+[紙上証明済み・査読通過] (101) と同様に、核と自明に交わる任意の部分群について、
 切替への像 $X\le E^n$ と、高位だけの部分を消し、核の各ビットへの制限が同型となる $W\le(V^*)^n$ を取る。
 $Y=W+\sum_{z\in X}T_z^*W$ とする。ここで $T_z$ は各位置にその位置の切替を作用させる。
 高位だけの部分は次元 $11n$ 以下、切替なしの低位は次元 $12n-\dim Y$ 以下であるから、
@@ -283,7 +283,7 @@ $Y=W$ なので節約は1。余りは切替を使わずに処理し (102) の上
 
 ### 41.2　一つの位置で得られる節約
 
-[開予想] $L\le E$ は次元 $x$、$B\le V^*$ は正の次元 $w$、
+[紙上証明済み・査読通過] $L\le E$ は次元 $x$、$B\le V^*$ は正の次元 $w$、
 $C=B+\sum_{z\in L}T_z^* B$ は次元 $y$ とする。
 
 **両方の表で $x+w-y\le w/2$。**
@@ -346,7 +346,7 @@ $E$ のこの三つの元の273乗の $a^{273}$ に関する指数はそれぞ�
 
 ### 41.3　同じ関係で結ばれた位置をまとめる
 
-[開予想] 元の表について $4\dim X+3\dim W\le4\dim Y$ を示す。
+[紙上証明済み・査読通過] 元の表について $4\dim X+3\dim W\le4\dim Y$ を示す。
 最小の反例の長さ $n$ を取り、空でない位置集合 $S$ への射影を添字 $S$ で表すと、
 [§36.5](#repair41) と同様に
 $$
@@ -434,7 +434,7 @@ $\operatorname{Tr}(c b),\ c\in\mathbb F_{16}$ という四次元以内の情報�
 
 ### 41.4　記憶の増量とワーカーの購入を同じ料金で比べる
 
-[開予想] [§36.1](#purchase) で $N$ 部署、$P,K$ は部署全体の直積とする。
+[紙上証明済み・査読通過] [§36.1](#purchase) で $N$ 部署、$P,K$ は部署全体の直積とする。
 公開側 $\log|P|+T$ ビット、受入側 $\log|K|+R$ ビットを確保した後、超過1ビットごとに $\mu,\nu>0$ を払う。
 2群では $f(t)=\min_{U:t_U=t}r_U$ とおく。
 転用準備1、追加ワーカー $3/2$、追加送信と返信は各1という事前の料金で、
@@ -468,7 +468,7 @@ $f(t)=b(s^{2n-t})$ であり、この $b$ の一件当たり増分は0以上5以
 <details>
 <summary>非可換な核を持つ再試行操作と、別のカウンタを同じ記録に入れる</summary>
 
-[開予想] 反例のために実装方法の種類を禁止する必要はない。$C$ は任意の2群の全射で核が基本可換とする。もう一系統は再試行のあるキューで、次の二つを比べる。
+[紙上証明済み・査読通過] 反例のために実装方法の種類を禁止する必要はない。$C$ は任意の2群の全射で核が基本可換とする。もう一系統は再試行のあるキューで、次の二つを比べる。
 
 - $A$ は状態 $(i,b,c)\in C_4\times C_2^2$、次位置、二つのフラグの反転、公開は $i$ の偶奇。全比較は同じ直積による移動。
 - $Q$ は §27.3 の $(i,b)\in C_8\times C_2$、次位置と $(-i+4b,1-b)$ の再試行、公開は $i$ の偶奇。全比較は $Q_{16}$、核は $Q_8$。
@@ -483,7 +483,7 @@ $$
 
 キューの可視空間で $B$ の補空間を取り、そこへ制限しても $C$ への可視射影は変わらない。この部分を $C$ に射影したときに可視像が単位ならキューの可視像も単位だから、その核は $H$ の $C$ への射影に含まれる。指数部の下限が出る。逆は $C$ の最適な部分群と、$A$ は一件ずつ、$Q$ は §36.3 の二件ごとのグラフと余りを使えばよい。$z>m$ は $z=m$ より得でない。
 
-**具体例。** $C$ は §24.2 で $d=5,K=\langle1\rangle,E=\langle t\rangle$ の5カウンタ（切替は一つ）を $5j$ 部署使う。再試行キューを $m=2j$ 部署。予約 $T=j,R=9j$。公開側は $50j+2j+j=53j$ ビット、受入側は $5j+6j+9j=20j$ ビットを有償で保持する。カウンタ $n$ 件の $B(n)=2n-\lfloor n/5\rfloor$。この一件ごとの差が1か2なので (105a) は $Q$ ならキューを先に、$A$ ならカウンタを先に許容すれば最適。$Q$ の $f(T)=9j$、$A$ は $9j+\lceil j/5\rceil$。$N=7j$ とし、実験の料金を $(\mu,\nu)=(2,1)$ なら $A$ だけ受入側の増量、$(40,20)$ なら $A$ だけ4枠発注となる。$Q$ はどちらも追加不要。カウンタを4件以下に刻めば、キューと自由に同一の組に入れても、カウンタの切替の利得がなくなり、$Q$ でも $R$ に $j$ 足りない。従って一件表の精密化だけで発注を決められず、非可換な核の二件とカウンタの五件の共用の両方が判断に必要。
+**具体例。** $C$ は §24.2 で $d=5,K=\langle1\rangle,E=\langle t\rangle$ の5カウンタ（切替は一つ）を $5j$ 部署使う。再試行キューを $m=2j$ 部署。予約 $T=j,R=9j$。公開側は $50j+2j+j=53j$ ビット、受入側は $5j+6j+9j=20j$ ビットを有償で保持する。カウンタ $n$ 件の $B(n)=2n-\lfloor n/5\rfloor$。この一件ごとの差が1か2なので (105a) は $Q$ ならキューを先に、$A$ ならカウンタを先に許容すれば最適。$Q$ の $f(T)=9j$、$A$ は $9j+\lceil j/5\rceil$。$N=7j$ とし、実験の料金を $(\mu,\nu)=(2,1)$ なら $A$ では受入側の増量が最適な一案である。$j=6$ では受入側2ビットと公開側1ビットの増量が同額2になる。$(40,20)$ なら $A$ だけ4枠発注となる。$Q$ はどちらも追加不要。カウンタを4件以下に刻めば、キューと自由に同一の組に入れても、カウンタの切替の利得がなくなり、$Q$ でも $R$ に $j$ 足りない。従って一件表の精密化だけで発注を決められず、非可換な核の二件とカウンタの五件の共用の両方が判断に必要。
 
 </details>
 
@@ -491,7 +491,7 @@ $$
 
 ## 42　二種類の2群で既に試験長の上限を計算できない
 
-[開予想] **定理45。** [Bridson–Wilton の定理 A](https://arxiv.org/abs/1401.2273)（The triviality problem for profinite completions, Invent. Math. 202 (2015), 839–874）を使う。有限表示群が非自明な有限商を持つかどうかは決定不能である。
+[紙上証明済み・査読通過] **定理45。** [Bridson–Wilton の定理 A](https://arxiv.org/abs/1401.2273)（The triviality problem for profinite completions, Invent. Math. 202 (2015), 839–874）を使う。有限表示群が非自明な有限商を持つかどうかは決定不能である。
 
 **予想42の有効性の部分は破れる。** 2種類の全射、2群、冪零度2以下、群の指数（元の位数の最小公倍数）8以下、可換核に限っても、指定した一次等式を満たす点が一つでもあるかどうかが決定不能になる。核を使わない $t=0$ の点だけで起きる。各入力別の有限生成性や実錐の計算可能近似はこの論証だけでは否定しない。
 
@@ -607,7 +607,7 @@ $$
 $$
 である。第0成分を $m_0$ 個にしても §42.5.2 冒頭の上限 $3f m_0+2e m_1$ が成り立つからである。従って (105b) を作るには実際に $t_2=0$ で等号を与える $m_0=1$ の生成元が必要である（$m_1=0$ で等号は §42.5.2 の第0成分の交換子のため取れない）。この生成元の長さだけの計算可能な一様上界でも矛盾する。たとえ全入力で有限生成であっても計算可能な上界は存在しない。有限生成を要求しない有効な半線形表示も同じ理由で存在しない。
 
-[開予想] この節では各表別に有限生成元が存在しないとは結論しない。また (105b) の等号の有無だけでは、実錐の閉包の有効近似の可否を結論しない。固定した $n$ での最大値は $3f+2en$ 以下で有限全列挙から決定できる。反証するのは任意の $n$ を一度に扱う一様停止である。
+[紙上証明済み・査読通過] この節では各表別に有限生成元が存在しないとは結論しない。また (105b) の等号の有無だけでは、実錐の閉包の有効近似の可否を結論しない。固定した $n$ での最大値は $3f+2en$ 以下で有限全列挙から決定できる。反証するのは任意の $n$ を一度に扱う一様停止である。
 
 **もう一つの直接の読み方。** 2群なので、$s_0$ の設備を一台と $s$ の設備を $n$ 台置き、
 $2^{(\dim V-e+f)n}$ 枚を指定すれば、その大きさでの (22) の成立が (105b) に等しい。
@@ -621,7 +621,7 @@ $(\dim V-e+f)n$ ビットにすれば、予約を守れるかも等価である�
 
 ## 43　一つの比較の節約から、隣どうしの対応とその合成を読む
 
-[開予想] **補題46（対と四隅）。** 有限個の正方形の型に、東・西同士、北・南同士で合わせる辺色を指定する。
+[紙上証明済み・査読通過] **補題46（対と四隅）。** 有限個の正方形の型に、東・西同士、北・南同士で合わせる辺色を指定する。
 四隅の番号は左下から順に時計回りに $2,3,2,3$ または $3,2,3,2$ とし、
 色に方向の別（東西、南北）と、東西なら下、南北なら左の番号を含める。
 型ごとに有限可解群の全射 $s_i$、正数 $\lambda_i$ を計算でき、
@@ -643,7 +643,7 @@ $t_U=0$ だけを許す場合や $t_U$ をさらに高く買う場合にも同�
 
 ### 43.1　全射の構成
 
-[開予想] 辺色ごとに相異なる素数 $q\ge2^{16}$ で $q\equiv1\bmod 6,\ q\equiv2\bmod5$ を順に取る。
+[紙上証明済み・査読通過] 辺色ごとに相異なる素数 $q\ge2^{16}$ で $q\equiv1\bmod 6,\ q\equiv2\bmod5$ を順に取る。
 存在は算術級数の素数定理（Dirichlet）でよい。
 $F=\mathbb F_{q^5}$、$M_q=(q^5-1)/(q-1)$、$\alpha_q=\log_q M_q$ と置く。
 $4<\alpha_q<4.1$。$M_q$ は $q-1$ と互いに素で、どの辺色の素数でも割れない。
@@ -677,7 +677,7 @@ $$
 
 ### 43.2　忘れた座標に逃げた交換子も数える
 
-[開予想] 積全体について $U$ の $H$ たちへの像を $L$ とする。
+[紙上証明済み・査読通過] 積全体について $U$ の $H$ たちへの像を $L$ とする。
 位数の互いに素な部分に分け $L=L_M\times L_2\times L_3$ と書く。
 $B=U\cap\prod_e N_{q(e)}$ は素数ごとに直積に分かれる。$q$ の辺を $n_q$ 本とし、
 $B_q$ の第一座標への像を $X$、その次元を $d$、中心内の部分の次元を $c$、
@@ -706,7 +706,7 @@ $L_M$ 上の各辺の指標 $\chi_e$ を、$C_{M_q}$ への射影を上の生成
 
 ### 43.3　対応の抽出。二本だけが得をする
 
-[開予想] 一族の本数を $a$ とし、$d,\delta$ もその族での寄与とする。
+[紙上証明済み・査読通過] 一族の本数を $a$ とし、$d,\delta$ もその族での寄与とする。
 その族で引ける量は $\log q$ 単位で $d-\delta$ と、非自明ならさらに $\alpha_q$ 以下。
 次のただ一つの場合を「対」と呼ぶ。非自明な軌道の二本で、$X_e$ が同じ非零空間であり、異符号である場合である。
 **対以外では引ける量が $\alpha_q a$ 以下**となる。
@@ -741,7 +741,7 @@ $b=0$ なら東と北への対応は二置換 $E,N$ であり、全ての隅が�
 
 ### 43.4　逆に対応から実装を作る
 
-[開予想] 色と向きの合うどんな部分対応にも、対には $N_q$ の対角、残りには残す中心一つを置く。
+[紙上証明済み・査読通過] 色と向きの合うどんな部分対応にも、対には $N_q$ の対角、残りには残す中心一つを置く。
 $H$ は対の $C_{M_q}$ を対角、残りを自由、隅は各成分で一定にする。
 これらは選んだ部分群を保つから半直積が取れる。対の二つで忘れる中心は相補的なので $t_U=0$。
 指数の因子は、対ごとに $q^5 M_q$、残り一辺ごとに $q^5$、隅の各成分ごとに $p^{\#\text{頂点}-1}$。
@@ -780,7 +780,7 @@ $t_U=0$ の面だけでも同じ反証が成立する。必要なのは無限個
 
 ## 44　種類ごとの個数をあらかじめ固定する
 
-[開予想] **定理48（単一表の厳密な下限）。** 任意の有限 Wang タイル集合 $\mathcal T$ から
+[紙上証明済み・査読通過] **定理48（単一表の厳密な下限）。** 任意の有限 Wang タイル集合 $\mathcal T$ から
 **一つ**の有限可解群の全射 $s:D\to P$ と正整数 $A,R$ が有効に得られる。
 $h_a(s)=\inf_{n\ge1} b_a(s^n)/n$ は [§31](#joint) の量である。
 任意の $1\le a\le\infty$ に対し次の二つが同時に成り立つ。
@@ -806,7 +806,7 @@ $$
 
 ### 44.1　九枚で一つの正方形を作る
 
-[開予想] 空集合は一枚だけで左右の合わないものに替え、一種類なら同じ型に二つの名前を与え、
+[紙上証明済み・査読通過] 空集合は一枚だけで左右の合わないものに替え、一種類なら同じ型に二つの名前を与え、
 型数を $M\ge2$ とする。色を $C_r$ に単射で入れる。辺色に位置と向きの別を付けて、隣へ移るごとに
 $(i,j)\in(\mathbb Z/3)^2$ がその方向に一つ進むことを強制する。具体的には接続の軸と負方向側の位置を両端の色に含める。
 さらに補題46の隅の指定を加える。
@@ -826,7 +826,7 @@ $(i,j)\in(\mathbb Z/3)^2$ がその方向に一つ進むことを強制する。
 
 ### 44.2　整数の個数を固定し、周期配置を作る
 
-[開予想] 一位置当たり $L=2M r^4$ 枚とし、各位置で以下の割合を指定する。
+[紙上証明済み・査読通過] 一位置当たり $L=2M r^4$ 枚とし、各位置で以下の割合を指定する。
 いずれも左下の番号2と3が各半分である。
 
 - 四つの位置では $t$ と四方向の値を全て独立に一様。
@@ -856,7 +856,7 @@ $C_r^4$ の全 $r^4$ 通りを試した配置を合併すると、検査中の�
 
 ### 44.3　大きな配置での損失と整除
 
-[開予想] 平面の配置から任意の正整数 $n$ に対して $k=2\lfloor\sqrt n/2\rfloor$ とし、
+[紙上証明済み・査読通過] 平面の配置から任意の正整数 $n$ に対して $k=2\lfloor\sqrt n/2\rfloor$ とし、
 $k\times k$ の部分を取る。$k>0$ なら、上と同じく偶数辺のトーラスの接続に四変数を割り当てる。
 外周をまたぐ接続でも、負方向側の元の色から二記号を作って検査中の中継に置く。
 正方向側へ渡す所を含め外周の**全ての**接続を切る（中継自体は残す）。
@@ -875,7 +875,7 @@ $k\times k$ の部分を取る。$k>0$ なら、上と同じく偶数辺のト�
 
 ### 44.4　ほとんど等号ならどの大きさでも正方形を読める
 
-[開予想] 逆にある $a$ で $h_a=\log A$ とする。
+[紙上証明済み・査読通過] 逆にある $a$ で $h_a=\log A$ とする。
 直積で長さを増やせるから、$n\to\infty$ で (106) の左辺が $o(n)$ となる列を取れる。
 対に入らない辺を持つ枚数も、長さが4を超える隅の閉路に触れる枚数も $o(n)$ である。
 後者では $4\ell\le8(\ell-1)$ を使う。
@@ -900,7 +900,7 @@ $(v/4-1)\log p$ 以上である。
 従ってたった一つの $s$ で $b(s^n)>n h_\infty(s)$ が全ての正整数で起きる。
 数値だけを残す予想でも、有限個の生成元では足りない。
 
-[開予想] **帰結50。** 有限表から $h_a=\log A$ を判定することも、有限回でこの基準値に達するかを判定することも一様にはできない。
+[紙上証明済み・査読通過] **帰結50。** 有限表から $h_a=\log A$ を判定することも、有限回でこの基準値に達するかを判定することも一様にはできない。
 前者には Berger のドミノ問題、後者には Gurevich–Koryakov の周期版を使う
 （[n1034、K5–K10 の典拠](../../docs/note/n1034_universal_limits_of_observation_and_change.md)）。
 この還元で得た入力に限れば、前者は (110) の違反を有限の枚数で見つけることで否定例を、後者は等号で肯定例を見つけられる。
@@ -911,7 +911,7 @@ $(v/4-1)\log p$ 以上である。
 
 ## 45　仕様と発注を先に固定した二つの判定
 
-[開予想] **定理51。** 次の二つにはそれぞれ、有限表と二つの正整数からの一様な判定法がない。
+[紙上証明済み・査読通過] **定理51。** 次の二つにはそれぞれ、有限表と二つの正整数からの一様な判定法がない。
 
 1. [問題9.18](../../docs/aat/algebraic_geometric_theory/part_3/chapter_9_quotients_symmetry_and_lifts.md) の、
    **既にファイバーが指定された一つの原始入力**に、合成を守る持ち上げが存在するか。
@@ -930,7 +930,7 @@ $(v/4-1)\log p$ 以上である。
 
 ### 45.1　固定されたグラフでの判定と全解
 
-[開予想] まず任意の有限全射 $s:D\to P$ で $K\ne1$ とし、一つ $1\ne k\in K$ を固定する。
+[紙上証明済み・査読通過] まず任意の有限全射 $s:D\to P$ で $K\ne1$ とし、一つ $1\ne k\in K$ を固定する。
 状態は長さ $n\ge1$ の $D$ のレコードと $1$ から $k_n$ までの一枚の番号である。
 原始辺は位置 $i\ge1$ ごとに次の可逆操作を行うループで、該当位置がなければ恒等である。
 
@@ -944,7 +944,7 @@ $D$ に一位置ずつ戻し、対応する位置の値に左から掛ければ�
 後者の辺作用の台を比較すれば、左から掛けられる元の像は指定された可視変更に限られる。
 
 **原始入力に対する全解。** 第一の辺でどの位置が非自明に動けるかは長さを識別する。
-その各長さの推移成分は枚番号ごとである。第一の辺を保つ写像は、枚番号を置換し、
+その各長さの推移成分は枚番号ごとである。第一の辺を保つ全単射は、枚番号を置換し、
 元の枚ごとに $D^n$ を左から掛けるものに尽きる。
 後者の辺による条件を合わせると、先頭 $n$ 位置の可視群に制限したときの全解と核共役は
 [§10](#protocol) の (21)–(24) に $s^n,k_n$ を用いたものに正確に一致する。
@@ -977,17 +977,29 @@ $$
 **各グラフが有限のときの全列挙と矛盾しない。**
 またこの結論は [§32.1](#spec) の $g_n$ を使った必要条件だけでは出ない。
 
-**細分。** 位置ごとの全ての変更部分群への制限の可否を、各長さの積で保存する表示変更なら、
+**細分。** 各長さ $n$ について、位置をまたぐものを含む全ての $Q\le P^n$ 上で、複製前の一枚に整合切断があるかどうかを保存する表示変更なら、
 (111) の生成する指数のリスト自体を保存する。よって $n\log A$ 以上、平面配置がなければ
 $n(\log A+\eta)$ 以上の複製ビット数が残る。
 最小状態総数には推移成分の大きさも掛ける。
 (45) の一段の位数制限があれば核のビット数にも下限が出る。
 単に最終の真偽を保存するという条件だけでこの結論は出ない。
 
+[反証済み no-go] **一位置の全てを比べるだけでも足りない。** [§40](#fivecases) の位数64の群 $D=D_2$ を、
+低位 $V=\mathbb F_2^4$ で $C_4^4$ と合わせた $D'=D\times_V C_4^4$ に替え、同じ $P=P_2$ への射を取る。
+一位置で切断する $Q$ は全て一致する。実際 $D$ に戻せるなら低位の次元は高々1で、
+零なら追加成分を零にできる。非零なら可視平方も非零である。
+平方が核に入れば単位でなければならず、ノルムの異方性に反するからである。
+そこで $Q$ は位数4の巡回群であり、生成元の低位をそのまま4進に持ち上げられる。逆は射影すればよい。
+一方 $D^2$ なら最小指数は16、$(D')^2$ なら64である。
+後者で切断する $Q\le P^2$ では、平方の追加成分が元の低位8ビットを全て区別する。
+可視平方は二つの可視中心座標に入るから、切断の下で低位の像は高々4元。
+その核も高々4元で $|Q|\le16$。二つの巡回群の積で達成する。
+この差と、一位置での12個の $Q$ の一致は §46 の検算13にある。
+
 
 ### 45.2　いつまで同じ予約で運用できるか
 
-[開予想] 可視移動が $P$、個体の対応が $D$、公開する欄への制限が $s$ の部門を $n$ 個とする。
+[紙上証明済み・査読通過] 可視移動が $P$、個体の対応が $D$、公開する欄への制限が $s$ の部門を $n$ 個とする。
 実際の要求の時期、保管し直せる情報、応答と伝送の扱いは [§36.1](#purchase) の通りである。
 受入側だけ増設できるという仮定も外し、次の二通りのどちらでもよい。
 
@@ -1027,7 +1039,7 @@ $\min(n/2,n\eta-\lceil\sqrt n\rceil\log R)-2$ となる。
 
 ### 45.3　適用する条件を外すとどうなるか
 
-[開予想] これらの結論は、非可換な核を持つ $s$ に限っても変わらない。
+[紙上証明済み・査読通過] これらの結論は、非可換な核を持つ $s$ に限っても変わらない。
 $s$ を $D\times J\to P$ に替え $J$ を任意の有限非可換群とする。
 $U$ を $D$ に射影すれば $r_U$ は変わらず $t_U$ は増えない。逆は $J$ 成分を単位とする。
 従って実現できる $t=0$ の全指数も、全ての非負の係数での最小値も同じである。
@@ -2721,6 +2733,931 @@ commuting 4 120 576
 
 </details>
 
+<details>
+<summary>13　全ての長さの部分群について比較する必要</summary>
+
+一件の全ての部分群と切断を検査し、二件の可視像の最大値が初めて変わることを確かめる。
+
+```python
+"""Necessity of testing *all* subgroups of the visible product in section 45.1.
+V=F16, E=F4 and N(v)=v^5. Tied extra C4 lifts raise the minimum index."""
+from itertools import product
+def mult(a,b):
+    y=0
+    while b:
+        if b&1: y^=a
+        b>>=1
+        a=(a<<1)^(19 if a&8 else 0)
+    return y
+
+V=range(16)
+four=lambda x:mult(mult(x,x),mult(x,x))
+N=lambda x:mult(x,four(x))
+E={v for v in V if four(v)==v}
+alpha=next(a for a in V if a^four(a)==1)
+def beta(x,y):
+    v=mult(mult(x,alpha),four(y))
+    return v^four(v)
+D=set(product(V,E))
+P=set(product(V,range(2)))
+def mul(d,e,public=False):
+    x,z=d; y,w=e
+    return x^y,z^w^(beta(x,y)&(1 if public else 15))
+def s(x):return x[0],x[1]&1
+for x,y in product(D,repeat=2):
+    assert s(mul(x,y))==mul(s(x),s(y),True)
+assert all(mul(d,d)==(0,N(d[0])) for d in D)
+I=(0,0)
+def closure(g,G,public):
+    J=set(G)|{g}
+    while True:
+        step={mul(x,y,public) for x,y in product(J,repeat=2)}-J
+        if not step: return frozenset(J)
+        J|=step
+def subgroups(G,public):
+    seen={frozenset({I})};todo=list(seen)
+    while todo:
+        H=todo.pop()
+        for g in G-H:
+            H2=closure(g,H,public)
+            if H2 not in seen:
+                seen.add(H2)
+                todo.append(H2)
+    return seen
+subs=subgroups(D,False)
+split={frozenset(map(s,H)) for H in subs if len(set(map(s,H)))==len(H)}
+print('one position',len(subs),'subgroups of D,',len(subgroups(P,True)),'of P;',len(split),'lift to D.')
+# For D'=D x_V C4^4 attach explicit roots of the public elements.
+for H in split:
+    xs={x for x,k in H}
+    assert len(xs)<=2
+    if len(xs)==1:continue
+    x,=(xs-{0})
+    assert len(H)==4 and N(x)&1
+    generator=(x,0)
+    assert generator in H
+    c=tuple((x>>i)&1 for i in range(4))
+    images={}
+    u=I
+    for j in range(4):
+        value=tuple(j*i%4 for i in c)
+        assert all(v%2==(u[0]>>i)&1 for i,v in enumerate(value))
+        images[u]=value
+        u=mul(u,generator,True)
+    assert set(images)==H
+    for a,b in product(H,repeat=2):
+        assert images[mul(a,b,True)]==tuple((x+y)%4 for x,y in zip(images[a],images[b]))
+# Explicit D^2 diagonal: a counterexample to preservation under coordinate tests.
+b=next(b for b in range(1,16) if N(b)!=1)
+def graph(d):return ((d[0],d[1]),(mult(d[0],b),mult(d[1],N(b))))
+def vis(d):return tuple(map(s, graph(d)))
+assert len(set(map(vis,D)))==64
+for d,e in product(D,repeat=2):assert graph(mul(d,e))==tuple(mul(x,y) for x,y in zip(graph(d),graph(e)))
+# Distinct x in a split subgroup of P^2 must yield distinct squares in C4^8.
+# y=x+2z coordinatewise, so this identity tests all potential extra lifts.
+for x,z in product(range(256),repeat=2):
+    y=tuple(((x>>i)&1)+2*((z>>i)&1) for i in range(8))
+    assert sum(((2*j)%4//2)<<i for i,j in enumerate(y))==x
+print('D^2 diagonal order',len(D),'index',len(P)**2//len(D))
+print("D'^2 at most",4*4,"index at least",len(P)**2//16,"achieved by two cyclic lifts")
+```
+
+標準出力
+
+```text
+one position 101 subgroups of D, 78 of P; 12 lift to D.
+D^2 diagonal order 64 index 16
+D'^2 at most 16 index at least 64 achieved by two cyclic lifts
+```
+
+</details>
+
+<details>
+<summary>14　手順、復旧、原始辺と後続、発注の別計算</summary>
+
+資源と復旧の60通り、四種の表の全解と後続二位置、25段階の料金を検査。
+
+```python
+"""Independent checks of the order, repayment and fixed-graph conditions, Python 3."""
+from itertools import permutations, product, combinations
+from collections import Counter
+from fractions import Fraction as F
+from functools import lru_cache
+
+# 1. The resources for every interleaving and all reverse paths.
+def stage(j,C,B):
+    def resources(x):
+        a,m,r=x
+        return x.count(1), (a==2)+(m==1)+(r==2)
+    states = [x for x in product(range(3), repeat=3)
+              if all(abs(x[i]-x[i+1])<=1 for i in range(2))
+              and (x[1]!=2 or x==(2,2,2))
+              and all(a<=b for a,b in zip(resources(x),(C,B)))]
+    first=(0,0,0)
+    def allowed(x,y):
+        diff=[i for i in range(3) if x[i]!=y[i]]
+        if len(diff)!=1 or abs(x[diff[0]]-y[diff[0]])!=1: return False
+        i=diff[0]
+        extra= int(not j and i!=1 and x[i]==2) + 2*int(j and i==1 and x[i]==0)
+        return resources(x)[1]+extra<=B
+    paths={first:[(first,)]}
+    back={first}
+    for y in sorted(states,key=sum)[1:]:
+        paths[y]=[p+(y,) for x in paths if allowed(x,y) and sum(x)<sum(y) for p in paths[x]]
+        if any(allowed(y,x) for x in back): back.add(y)
+    accepted=paths.get((2,2,2),[])
+    unsafe={x for x in states if paths[x] and x not in back}
+    assert all((2,1,2) in p for p in accepted)
+    return len(accepted),sum(all(x in back for x in p) for p in accepted),not unsafe
+for C,B,j in product(range(5),range(6),range(2)):
+    forward,safe,all_back=stage(j,C,B)
+    assert bool(forward)==(C>=2 and B>=3)
+    assert bool(safe)==(C>=2 and B>=4-j)
+    assert bool(forward and all_back)==bool(safe)
+    if C==2 and B>=3: assert forward==4
+print('resources',[(j,B,stage(j,2,B)) for j,B in product(range(2),(3,4))])
+
+# 2. Calculate possible named edge maps directly by transporting a single state per component.
+def then(f,g): return tuple(g[i] for i in f)
+def named(name,mul,size,k,m):
+    points=range(size*m)
+    irange=range(size)
+    edges=[tuple(i//size*size+mul(i%size,h) for i in points) for h in irange]
+    tests=[tuple(i//size*size+mul(i%size,k) if i%2==p else i for i in points) for p in (0,1)]
+    def lifts(p):
+        for bases in product(points,repeat=m):
+            if len({i//size for i in bases})!=m: continue
+            f=tuple(edges[i%size][bases[i//size]] for i in points)
+            if all(then(f,tests[q^p])==then(tests[q],f) for q in (0,1)):
+                assert all(then(f,e)==then(e,f) for e in edges)
+                yield f
+    ker=list(lifts(0))
+    I=tuple(points)
+    def invol(f): return then(f,f)==I
+    def commute(f,g): return then(f,g)==then(g,f)
+    solutions=[f for f in lifts(1) if invol(f)]
+    # Directly enumerate every first solution extended to two later coordinates.
+    tailg=[g for g in ker if invol(g)]
+    all3=[(f,g,h) for f in solutions for g in tailg if commute(f,g)
+          for h in tailg if commute(f,h) and commute(g,h)]
+    counts=Counter(sum(commute(f,g) for g in ker) for f in solutions)
+    # A naive extension that permits all tail automorphisms independently is invalid.
+    unrestricted=sum(sum(commute(f,g) for g in tailg)**2 for f in solutions)
+    print('graph',name, m,'solutions/aut',counts,'tail2/all',len(all3),unrestricted)
+    return len(solutions)
+for m in [1,2,3]:
+    assert named('C4',lambda x,y:(x+y)%4,4,2,m)==[0,2,0][m-1]
+    assert named('V4',lambda x,y:x^y,4,2,m)==[2,6,20][m-1]
+for m in (1,2):
+    # x=rotation + 4*reflection bit, k=reflection, noncentral and in K.
+    mul=lambda x,y: (x+(-1 if x>=4 else 1)*y)%4+((x^y)&4)
+    assert named('D8',mul,8,4,m)>0
+    mul=lambda x,y: (x+(-1 if x>=4 else 1)*y+2*((x&y)>>2))%4+((x^y)&4)
+    assert (named('Q8',mul,8,4,m)>0)==(m==2)
+
+# 3. Every accepted sequence must be covered by an admissible family of sets of d
+# at one reception state. For exactly two public states the public value is all X
+# can carry even if chi=1. Test Y without assuming a group action/consistent labels.
+def covers(mul,M):
+    univ=frozenset(range(4))
+    types=[frozenset(S) for i in (1,2) for S in combinations(univ,i)
+           if len({x%2 for x in S})==len(S)]
+    families=[C for k in range(1,M+1) for C in combinations(types,k)
+              if frozenset.union(*C)==univ]
+    def next_ok(A,B):
+        return all(any({mul(g,x) for x in a}<=b for b in B) for a in A for g in univ)
+    result=[]
+    while families:
+        result.append(len(families))
+        prev=families
+        families=[A for A in prev if any(next_ok(A,B) for B in prev)]
+        if len(prev)==len(families): return result,True
+    return result,False
+for name,mul in [('C4',lambda x,y:(x+y)%4),('V4',lambda x,y:x^y)]:
+    for M in (2,3,4):
+        chain,yes=covers(mul,M)
+        assert yes==(name=='V4' or M==4)
+        print('independent X=2',name,M,chain,yes)
+
+# 4. Recover the extra cost by searching individual stage reservations, then keeping
+# the lower envelope over all capacity choices. Costs in half units.
+def staged(n):
+    options=[]
+    for j,workers,send,reply in product(range(2),(3,4),range(2),range(2)):
+        if stage(j,2,workers)[1]:
+            limit=0 if not j or reply else (1 if send else 2)
+            options.append((limit,2*j+3*(workers-3)+2*send+2*reply))
+    costs={0:0}
+    for _ in range(n):
+        new={}
+        for level,p in costs.items():
+            for limit,q in options:
+                key=max(level,limit)
+                new[key]=min(new.get(key,10**10),p+q)
+        costs=new
+    return {k:F(v,2)-n for k,v in costs.items()}
+staged=lru_cache(None)(staged)
+def allcost(n,T,R,f,mu,nu):
+    scores=[]
+    for level,cost in staged(n).items():
+        if level==0:
+            scores.append((cost,'4',0,0))
+        else:
+            for t,r in enumerate(f):
+                dx=max(0,t-T)
+                dy=max(0,r-(level==1)*t-R)
+                scores.append((cost+mu*dx+nu*dy, '3' if level==2 else '3send',dx,dy))
+    best=min(x[0] for x in scores)
+    return best,{s[1:] for s in scores if s[0]==best}
+def renewal(m,basic,blocks):
+    # costs from all lengths achievable with the stated good blocks
+    out=[0]
+    for i in range(1,m+1):
+        out.append(min([out[-1]+basic]+[out[i-k]+k*basic-delta for k,delta in blocks if k<=i]))
+    return out
+for n in range(1,15): assert staged(n)=={0:F(n,2),1:F(n+1,2),2:0}
+for j in range(20):
+    for i in (3,4):
+        n=5*j+i
+        f=renewal(2*n,3,[(4,1),(5,2)])[::-1]
+        R=13*j+(8 if i==3 else 11)
+        assert f[n]==R+(i==3)
+        for nu in [1,24]:
+            cost,methods=allcost(2*n,n,R,f,nu*5,nu)
+            assert cost==min(n,nu*(i==3))
+            if nu==24 and i==3 and j in [4,5]: print('five',j,cost,sorted(methods))
+for d in (2,4):
+    first=[None]*25
+    for j in range(1,81):
+        n=24*j
+        f=renewal(2*n,5,[(d,1)])[::-1]
+        for q in range(96,121):
+            if f[n]>q*j+64 and first[q-96] is None: first[q-96]=j
+        R=112*j+64
+        for nu in [1,24]:
+            cost,methods=allcost(2*n,n,R,f,nu*5,nu)
+            assert cost==min(n,nu*max(0,f[n]-R))
+            if nu==24 and j in [32,33,63,64,65]: print('dozen',d,j,cost,sorted(methods))
+    print('each q first failure',d,first)
+    assert all((value is None)==(q>=120-24//d) for q,value in enumerate(first,96))
+
+# 5. Mixed queues via resource allocation over all admissible known local modes
+# extended by one block at a time. Do not preassign a hidden budget to either service.
+def merge(a,b):
+    ans=[10**9]*(len(a)+len(b)-1)
+    for i,x in enumerate(a):
+        for j,y in enumerate(b):
+            ans[i+j]=min(ans[i+j],x+y)
+    return ans
+for j in range(1,26):
+    for Q in [True,False]:
+        f=[0]
+        for _ in range(j):
+            f=merge(f,[9,8,6,4,2,0])
+            f=merge(f,[2,0,0,0,0,0,0] if Q else [2,1,0,0,0,0,0])
+        assert min(f[:j+1])==9*j+(0 if Q else (j+4)//5)
+        for nu in [1,20]:
+            cost,methods=allcost(7*j,j,9*j,f,nu*2,nu)
+            assert cost==(0 if Q else min((j+4)//5*nu,F(7*j,2)))
+            if not Q and j in (1,6,7,11): print('mixed A',j,nu,cost,sorted(methods))
+print('all assertions passed')
+```
+
+標準出力
+
+```text
+resources [(0, 3, (4, 0, False)), (0, 4, (4, 4, True)), (1, 3, (4, 4, True)), (1, 4, (4, 4, True))]
+graph C4 1 solutions/aut Counter() tail2/all 0 0
+graph V4 1 solutions/aut Counter({2: 2}) tail2/all 8 8
+graph C4 2 solutions/aut Counter({4: 2}) tail2/all 8 8
+graph V4 2 solutions/aut Counter({4: 4, 8: 2}) tail2/all 120 136
+graph C4 3 solutions/aut Counter() tail2/all 0 0
+graph V4 3 solutions/aut Counter({8: 12, 16: 6, 48: 2}) tail2/all 1856 2432
+graph D8 1 solutions/aut Counter({2: 2}) tail2/all 8 8
+graph Q8 1 solutions/aut Counter() tail2/all 0 0
+graph D8 2 solutions/aut Counter({8: 8}) tail2/all 224 288
+graph Q8 2 solutions/aut Counter({8: 4}) tail2/all 16 16
+independent X=2 C4 2 [2] False
+independent X=2 C4 3 [22] False
+independent X=2 C4 4 [72] True
+independent X=2 V4 2 [2] True
+independent X=2 V4 3 [22, 14] True
+independent X=2 V4 4 [72] True
+five 4 23 [('4', 0, 0)]
+five 5 24 [('3', 0, 1)]
+dozen 2 32 0 [('3', 0, 0)]
+dozen 2 33 0 [('3', 0, 0)]
+dozen 2 63 0 [('3', 0, 0)]
+dozen 2 64 0 [('3', 0, 0)]
+dozen 2 65 0 [('3', 0, 0)]
+each q first failure 2 [6, 6, 7, 8, 9, 10, 11, 13, 17, 22, 33, 65, None, None, None, None, None, None, None, None, None, None, None, None, None]
+dozen 4 32 0 [('3', 0, 0)]
+dozen 4 33 48 [('3', 0, 2)]
+dozen 4 63 1488 [('3', 0, 62)]
+dozen 4 64 1536 [('3', 0, 64), ('4', 0, 0)]
+dozen 4 65 1560 [('4', 0, 0)]
+each q first failure 4 [4, 4, 5, 5, 5, 5, 6, 6, 7, 8, 9, 10, 11, 13, 17, 22, 33, 65, None, None, None, None, None, None, None]
+mixed A 1 1 1 [('3', 0, 1)]
+mixed A 1 20 7/2 [('4', 0, 0)]
+mixed A 6 1 2 [('3', 0, 2), ('3', 1, 0)]
+mixed A 6 20 21 [('4', 0, 0)]
+mixed A 7 1 2 [('3', 0, 2), ('3', 1, 0)]
+mixed A 7 20 49/2 [('4', 0, 0)]
+mixed A 11 1 3 [('3', 0, 3), ('3', 1, 1)]
+mixed A 11 20 77/2 [('4', 0, 0)]
+all assertions passed
+```
+
+</details>
+
+<details>
+<summary>15　例41の二つのワーカー数での差</summary>
+
+局所候補と残る次元の組を数える。
+
+```python
+"""Check local projected pairs and the support bound of section 36.5 independently."""
+from itertools import combinations_with_replacement as multi
+from collections import Counter
+from functools import reduce
+from operator import xor
+from fractions import Fraction as F
+V=(2,4,8,16,5),(20,24,3,1,7),(6,13,24,23,29)
+def image(z,u):
+    return sum((((u&reduce(xor,(V[i][j] for i in range(3) if z>>i&1),0)).bit_count()&1)<<j) for j in range(5))
+def span(S):
+    A={0}
+    for x in S:
+        if x not in A: A|={a^x for a in A}
+    return frozenset(A)
+def spaces(n):
+    todo=[frozenset({0})]
+    seen=set(todo)
+    while todo:
+        X=todo.pop()
+        for i in range(1,2**n):
+            if i in X:continue
+            U=span([*X,i])
+            if U not in seen:seen.add(U);todo.append(U)
+    return seen
+def dim(U):return len(U).bit_length()-1
+C=Counter()
+for B in spaces(5):
+    if all(v%2==0 for v in B):continue
+    for L in spaces(3):
+        images=span(image(z,v) for z in L for v in B)
+        Y=span(B|images)
+        a,b,c=map(dim,(L,B,Y))
+        if 4*a+3*b>4*c:
+            C[a,b,c]+=1
+            if (a,b,c)==(2,2,3):assert Y==images
+print(C)
+assert C=={(3,5,5):1,(3,4,5):30,(2,2,3):1,(2,5,5):7,(3,3,5):140}
+Dct={(3,5,5):'A',(3,4,5):'B',(2,2,3):'C',(2,5,5):'D',(3,3,5):'E'}
+answer=[]
+for m in range(2,11):
+    for S in multi(C,m):
+        letters=''.join(sorted(map(Dct.get,S)))
+        X,W,Y=map(sum,zip(*S))
+        M=max(x for x,w,y in S)
+        rank=sum(dict(A=3,B=2,C=1,D=2,E=1)[t] for t in letters)
+        for k in range(2,1+min(y for x,w,y in S)):
+            for x in range(M,X):
+                lx=X-x
+                if any(lx<x_i and k>y_i-w_i for x_i,w_i,y_i in S):continue
+                F0=max([1]+[w_i for x_i,w_i,y_i in S if k+1+x_i>y_i])
+                min_loss=max(1,rank-lx,F0+(k-1-('E' in letters))*((x-1)//M))
+                if k>=3 and letters.count('A')>=m-1 and not set(letters)-set('AE'):
+                    min_loss=max(min_loss,5+k*((x-1)//3))
+                wmin=max(m,max(w for _,w,y in S),4*(Y-k-x)//3+1)
+                for w in range(wmin,W-min_loss+1):
+                    answer.append((letters,k,lx,W-w))
+print(sorted(answer))
+assert len(answer)==9
+r3=14+F(9,2)*12+1+1+F(15,4)
+r4=14+F(9,2)*12+1+F(23,5)
+print('costs 3 and 4',r3,r4,'gap',r3-r4)
+assert r3-r4==F(3,20)
+```
+
+標準出力
+
+```text
+Counter({(3, 3, 5): 140, (3, 4, 5): 30, (2, 5, 5): 7, (3, 5, 5): 1, (2, 2, 3): 1})
+[('AA', 4, 3, 5), ('AA', 5, 3, 5), ('AAA', 5, 6, 5), ('AAD', 5, 5, 5), ('ADD', 5, 4, 5), ('BB', 5, 3, 4), ('CC', 3, 2, 2), ('DD', 5, 2, 5), ('EE', 5, 3, 3)]
+costs 3 and 4 295/4 368/5 gap 3/20
+```
+
+</details>
+
+<details>
+<summary>16　十二カウンタの別計算</summary>
+
+§41 の二つの表の双対と低次元での例外を集合演算で調べる。
+
+```python
+from itertools import combinations,product
+from operator import xor
+from functools import reduce
+from collections import Counter
+def span(bs):
+ s={0}
+ for w in bs:s|={w^a for a in s}
+ return frozenset(s)
+def dim(bs):
+ return len(span(bs)).bit_length()-1
+def bases(n):
+ l=[{frozenset((0,)):()}]
+ for j in range(n):
+  more={}
+  for S,B in l[-1].items():
+   for x in range(1,1<<n):
+    if x not in S:
+     T=S|{y^x for y in S}
+     more.setdefault(T,B+(x,))
+  l.append(more)
+ return l
+powers=[1]
+for i in range(4094):
+ t=powers[-1]*2
+ powers.append(t^4179 if t>=4096 else t)
+lg={v:i for i,v in enumerate(powers)}
+assert len(lg)==4095
+def mul(x,y):
+ return powers[(lg[x]+lg[y])%4095] if x and y else 0
+def frob(x,i):return powers[(lg[x]<<i)%4095] if x else 0
+def trace(x):return reduce(xor,[frob(x,i) for i in range(12)])
+ts={x:trace(x) for x in range(4096)}
+assert Counter(ts.values())=={0:2048,1:2048}
+dual={x:sum(ts[mul(x,1<<i)]<<i for i in range(12)) for x in range(4096)}
+back={v:u for u,v in dual.items()}
+assert len(back)==4096
+E=[reduce(xor,[powers[p] for i,p in enumerate([4,5,20,21]) if z>>i&1],0) for z in range(16)]
+print('E',E)
+print('degrees',Counter(next(i for i in range(1,13) if frob(mul(u,powers[-lg[v]]),i)==mul(u,powers[-lg[v]])) for u,v in combinations(E[1:],2)))
+stab=[(i,c) for c in powers if powers[(15*lg[c])%4095] in {mul(v,powers[-lg[frob(E[1],i)]]) for v in E[1:] for i in range(12)}
+      for i in range(12) if {mul(powers[(15*lg[c])%4095],frob(v,i)) for v in E}==set(E)]
+print('stabilizers',len(stab),set(i for i,c in stab))
+flipped=back[sum(1<<i for i in (0,3,6,7,9))]
+for orig in (True,False):
+ U=[[frob(mul(z,u),8)^(flipped if not orig and i>=8 and ts[mul(32,u)] else 0) for u in range(4096)] for i,z in enumerate(E)]
+ for i in range(1,16):
+  assert len(set(U[i]))==len({v^U[i][v] for v in range(4096)})==4096
+ q,d,a=(3,4,389) if orig else (11,2,2871)
+ vec=[back[a]]
+ for j in range(d):vec.append(U[q][vec[-1]])
+ W=span(vec[:-1]);assert len(W)==1<<d and vec[-1] in W
+ read=set()
+ for x in W:
+  v=[]
+  for _ in range(d):v.append(ts[x]);x=U[q][x]
+  read.add(tuple(v))
+ print('orbit',list(map(dual.get,vec)),len(read))
+ for r,Ls in enumerate(bases(4)):
+  if r<2:continue
+  count=ext=0
+  for L,B in Ls.items():
+   I=L-{0}
+   for v in range(1,4096):
+    Z=tuple(U[z][v] for z in I)
+    H=span([v]+[U[z][v] for z in B])
+    assert len(H)==2**(r+1)
+    # The transform of each u in Z must avoid H for the same choice of switch.
+    assert any(all(U[k][u] not in H for u in Z) for k in I)
+    count+=1
+    if not orig:continue
+    Cset=set()
+    for u in Z:
+     a=next(U[k][u] for k in B if U[k][u] not in H)
+     if all(U[k][u] in H or (U[k][u]^a) in H for k in B):
+      Cset.add(H|{x^a for x in H})
+    for C in Cset:
+     good={u for u in C if all(U[k][u] in C for k in I)}
+     assert len(good)<=4
+    ext+=len(Cset)
+  print(orig,r,count,ext,flush=True)
+print('minimal relations')
+for m in range(2,8):
+ for b,k,x in product(range(m+1),range(1,13),range(4,4*m+1)):
+  if k>1 and x>4*(m-1):continue
+  for w in range(11+(b!=m),12*m-b+1):
+   if 4*x+3*w<=4*(12*m-k):continue
+   lx,lw=4*m-x,12*m-b-w
+   if lx+lw<4*m-b:continue
+   if lw<(12 if k>=8 else k)-(b==m)+(k-(b!=0))*((x-1)//4):continue
+   print(m,b,k,x,w)
+```
+
+標準出力
+
+```text
+E [0, 16, 32, 48, 543, 527, 575, 559, 1086, 1070, 1054, 1038, 1569, 1585, 1537, 1553]
+degrees Counter({12: 102, 6: 3})
+stabilizers 15 {0}
+orbit [389, 1486, 646, 2534, 3883] 16
+True 2 143325 1155
+True 3 61425 30
+True 4 4095 0
+orbit [2871, 3367, 1552] 4
+False 2 143325 0
+False 3 61425 0
+False 4 4095 0
+minimal relations
+2 0 12 4 12
+2 2 12 4 11
+```
+
+</details>
+
+<details>
+<summary>17　欠けた辺と全ての閉路</summary>
+
+1–4枚の部分単射の全組と、三種類の具体的な配置を調べる。
+
+```python
+from collections import Counter
+from itertools import combinations,product,permutations
+from math import sqrt,log2,prod,isqrt
+from fractions import Fraction as F
+
+def partial(m):
+ for size in range(m+1):
+  for x in combinations(range(m),size):
+   for y in permutations(range(m),size):
+    yield dict(zip(x,y))
+def components(m,a,b):
+ adj=[[] for _ in range(m*4)]
+ def link(i,j):
+  adj[i].append(j)
+  adj[j].append(i)
+ for i,j in a.items():
+  link(4*i+1,4*j)
+  link(4*i+2,4*j+3)
+ for i,j in b.items():
+  link(4*i+2,4*j+1)
+  link(4*i+3,4*j)
+ comp=[];seen=set()
+ for w in range(4*m):
+  if w in seen:continue
+  s={w};stack=[w]
+  while stack:
+   v=stack.pop()
+   for t in adj[v]:
+    if t not in s:s.add(t);stack.append(t)
+  seen|=s
+  comp.append((len(s),all(len(adj[t])==2 for t in s),w))
+ return comp
+for m in range(1,5):
+ cnt=Counter()
+ for a,b in product(partial(m),repeat=2):
+  c=components(m,a,b)
+  paths=[v for v,closed,w in c if not closed]
+  cycles=[v for v,closed,w in c if closed]
+  unmatched=4*m-2*len(a)-2*len(b)
+  assert len(paths)==unmatched
+  assert all(v%4==0 for v in cycles)
+  if not unmatched:assert all(v==4 for v in cycles)==all(a[b[i]]==b[a[i]] for i in range(m))
+  lb=unmatched*7+sum((v/4-1)*(1 if v>=4 else log2(3)) for v,_,__ in c)
+  assert lb>=unmatched+sum(v/4-1 for v in cycles)+sum(paths)/4
+  cnt['all']+=1
+  cnt['eq']+=lb==0
+ print('partial pairs',m,cnt)
+T={(a,((v+t)//12-v//12),((a*(v+t))//24-(a*v)//24),2*((a*v)//24)-a*(v//12),2*((a*(v+t))//24)-a*((v+t)//12)) for t,v in product(range(12,36),range(24)) for a in ([3] if t<24 else [1])}
+assert len(T)==17
+assert all(2*up==a*d+r-l and up>0 and d>0 for a,d,up,l,r in T)
+q=1
+for k in range(130):
+ a=3 if q<2 else 1
+ for j in range(130):
+  l=j*q;r=l+q
+  p=(a,int(r)-int(l),int(a*r/2)-int(a*l/2),2*int(a*l/2)-a*int(l),2*int(a*r/2)-a*int(r))
+  assert p in T
+ q*=F(a,2)
+print('aperiodic tiles',len(T),130*130)
+# Actual phase/mask/bit decorated cells and edge accounting. E,N,W,S.
+def construct(ts,r,k,n,cut):
+ m=len(ts);M=m*2*r**4;N=M*9
+ hist=Counter()
+ def sheet(grid,active,mult):
+  w=len(grid)
+  if not mult:return
+  for z in product(range(r),repeat=4):
+   for X,Y in product(range(w),repeat=2):
+    t=grid[Y][X]
+    mask=(z[X%2],z[2+Y%2],z[1-X%2],z[3-Y%2]) if active else z
+    e,h,l,d=ts[t]
+    u,v,g,b=mask
+    top=grid[(Y+1)%w][X];right=grid[Y][(X+1)%w]
+    H,V=(u,v) if active else (g,b)
+    for x,y,f in product(range(3),range(3),range(2)):
+     if x<2 and y<2:state=t,mask
+     elif x==2 and y==2:state=(active,)
+     elif x==2:
+      p=(u,(e-u)%r)[y]
+      p1=(H,(ts[right][2]-H)%r)[y]
+      if active and (X<w-1 or not cut):assert p==p1
+      state=(active,p,p if active else p1)
+     else:
+      p=(v,(h-v)%r)[x]
+      p1=(V,(ts[top][3]-V)%r)[x]
+      if active and (Y<w-1 or not cut):assert p==p1
+      state=(active,p,p if active else p1)
+     hist[x,y,f,state]+=mult
+ def edges(x,y,f,state):
+  if x<2 and y<2:
+   t,mask=state
+   c=ts[t]
+   payload=[('inside',t,mask)]*4
+   for d,p in ((2*(1-x),y),(1+2*(1-y),x)):
+    payload[d]=('sym',mask[d] if not p else (c[d]-mask[d])%r)
+  elif x==2 and y==2:payload=[('active',state[0])]*4
+  else:
+   check,a,b=state
+   elem=('active',check)
+   payload=[('sym',b),elem,('sym',a),elem] if x==2 else [elem,('sym',b),elem,('sym',a)]
+  for d,p in enumerate(payload):
+   yield d,(d%2,(x-(d==2))%3,(y-(d==3))%3,f^(d<2),p)
+ if k:
+  grid=[[(x+y)%2 for x in range(k)]for y in range(k)]
+  sheet(grid,True,1)
+ else:grid=[]
+ for t in range(m):
+  sheet([[t]],False,mult=n-sum(row.count(t) for row in grid))
+ # If k*k<n, supply active n-k*k separately and subtract excess idle rows.
+ if k*k<n:
+  sheet([[0]],True,n-k*k)
+  sheet([[0]],False,-(n-k*k))
+ by_edges=[Counter(),Counter()]
+ for item,n0 in hist.items():
+  for d,col in edges(*item):by_edges[d>=2][col]+=n0
+ assert by_edges[0]==by_edges[1]
+ assert sum(hist.values())==n*N
+ for x,y,f in product(range(3),range(3),range(2)):
+  assert sum(v for (i,j,l,s),v in hist.items() if (i,j,l)==(x,y,f))==n*M//2
+ # Cut the wraps at every micro-row, and count every individual corner.
+ if k:
+  w=3*k
+  a={x+w*y:((x+1)%w)+w*y for x,y in product(range(w),repeat=2) if x<w-1 or not cut}
+  b={x+w*y:x+w*((y+1)%w) for x,y in product(range(w),repeat=2) if y<w-1 or not cut}
+  cs=components(w*w,a,b)
+  oo=sum(v for v,closed,_ in cs if not closed or v!=4)
+  assert oo<=8*w if cut else oo==0
+  paths=sum(not closed for _,closed,_ in cs)
+  assert paths==4*w if cut else paths==0
+ un=24*r**4*k*cut+4*N*(n-k*k)
+ assert un<=40*N*sqrt(n)
+ assert 7*un<=1000*N*(isqrt(n-1)+1)
+ print('counts',m,r,k,n,cut,len(hist),len(by_edges[0]),un)
+T0=[(1,1,0,0),(0,0,1,1),(1,0,0,0)]
+construct(T0,2,2,4,False)
+construct(T0,2,4,16,False)
+for n in [1,4,6,11,16,31]:
+ construct(T0,2,2*(isqrt(n)//2),n,True)
+```
+
+標準出力
+
+```text
+partial pairs 1 Counter({'all': 4, 'eq': 1})
+partial pairs 2 Counter({'all': 49, 'eq': 4})
+partial pairs 3 Counter({'all': 1156, 'eq': 18})
+partial pairs 4 Counter({'all': 43681, 'eq': 120})
+aperiodic tiles 17 16900
+counts 3 2 2 4 False 436 440 0
+counts 3 2 4 16 False 436 440 0
+counts 3 2 0 1 True 436 440 3456
+counts 3 2 2 4 True 436 440 768
+counts 3 2 2 6 True 436 440 7680
+counts 3 2 2 11 True 436 440 24960
+counts 3 2 4 16 True 436 440 1536
+counts 3 2 4 31 True 436 440 53376
+```
+
+</details>
+
+<details>
+<summary>18　整数条件と正例の独立検算</summary>
+
+候補関係の除外と小さい行列の式を別に検査する。
+
+```python
+from itertools import product, combinations, permutations
+from collections import Counter
+from functools import reduce
+from operator import xor
+from fractions import Fraction
+def bits(a):return [i for i in range(a.bit_length()) if a>>i&1]
+def sp(B):
+ S={0}
+ for x in B:S|={v^x for v in S}
+ return frozenset(S)
+def rank(B):return len(sp(B)).bit_length()-1
+def allspace(n):
+ prev={frozenset((0,)):()}
+ for j in range(n+1):
+  yield prev
+  if j==n:break
+  more={}
+  for S,B in prev.items():
+   for v in range(1,1<<n):
+    if v not in S:
+     R=S|{v^x for x in S}
+     more.setdefault(R,B+(v,))
+  prev=more
+def pow2orbit():
+ x=1;pow2=[]
+ for _ in range(15):
+  pow2.append(x)
+  x*=2
+  if x&16:x^=19
+ return pow2
+power=pow2orbit()
+def product16(x,y):return power[(power.index(x)+power.index(y))%15] if x and y else 0
+def norm(x):return power[(5*power.index(x))%15] if x else 0
+def q(x):return norm(x)%2
+def freeq(x):return x+sum(1<<(4+k) for k,(i,j) in enumerate(combinations(range(4),2)) if x>>i&1 and x>>j&1)
+tables={}
+for fun in (norm,freeq):
+ good=set()
+ for u,spaces in enumerate(allspace(4)):
+  for W in spaces:
+   h=rank(map(fun,W))
+   if fun is freeq:assert h==u*(u+1)//2
+   if h==rank(map(q,W)):good.add(W)
+ tables[fun]=good
+ print(fun.__name__,len(good),sorted(good,key=len))
+assert tables[freeq]==tables[norm]
+possible=[]
+for a in range(1,16):
+ W=[(x,product16(a,x)) for x in range(16)]
+ if rank((q(x)<<1)|q(y) for x,y in W)==rank((norm(x)<<4)|norm(y) for x,y in W)==2:possible.append(a)
+assert possible
+print('second copy',possible)
+# Independent §42 graph measure. X^2+X+I has order 3 and no fixed vector.
+for n in range(1,5):
+ elems=range(1<<n);excl=range(1,1<<n)
+ good=0;id=tuple(1<<i for i in range(n))
+ for m in product(excl,repeat=n):
+  if rank(m)<n:continue
+  def fn(x):return reduce(xor,(m[i] for i in bits(x)),0)
+  if all(fn(fn(fn(i)))==i for i in id) and all(fn(x)!=x for x in excl):
+   C=set()
+   for x,y,z in product(elems,repeat=3):
+    C.add((x,fn(x),fn(fn(x)),y,fn(y),z,fn(fn(z))))
+   for x,h1,h2,y1,k1,y2,k2 in C:
+    assert (0,0,0,x,h1,0,0) in C
+    assert (0,0,0,0,0,x,h2) in C
+    assert (0,0,0,h1,h2,0,0) in C
+    assert (0,0,0,0,x^h1^h2,0,0) in C
+   good+=1
+ print('size, fixed-point-free order 3 and graph counts',n,good,good*2**(2*n*n),flush=True)
+# §42.3 finite fields check all possible rim images: rank-one image cycle via incidence relations
+for d in (5,7,9):
+ def flatten(cols):return sum(v<<(j*d) for j,v in enumerate(cols))
+ def cols(M):return [(M>>(d*j))%2**d for j in range(d)]
+ def unit(i,j):return 1<<(d*j+i)
+ rim=[unit(i,(i+1)%d) for i in range(d)]
+ peg=unit(0,0);extra=unit(0,3)+unit(1,4)
+ S=sp(rim+[peg,extra])
+ ones={M for M in S if rank(cols(M))==1}
+ def mm(A,B):return flatten([reduce(xor,(cols(A)[i] for i in bits(c)),0) for c in cols(B)])
+ ns=[z for z in ones if mm(z,z)==0]
+ out=Counter()
+ for x in ns:
+  w=[x]
+  for i in range(1,d):w.append(next(y for y in ns if mm(w[-1],y)))
+  for y in ones:
+   if mm(y,y)!=y:continue
+   if mm(y,w[0])==w[0] and mm(w[-1],y)==w[-1]:
+    out[tuple(w),y]+=1
+ print('d,rank1,conjugacies',d,len(ones),len(out))
+ assert len(out)==1 and (tuple(rim),peg) in out
+```
+
+標準出力
+
+```text
+norm 11 [frozenset({0}), frozenset({0, 6}), frozenset({0, 8}), frozenset({0, 10}), frozenset({0, 1}), frozenset({0, 12}), frozenset({0, 4}), frozenset({0, 5}), frozenset({0, 15}), frozenset({0, 14}), frozenset({0, 9})]
+freeq 11 [frozenset({0}), frozenset({0, 6}), frozenset({0, 8}), frozenset({0, 10}), frozenset({0, 1}), frozenset({0, 12}), frozenset({0, 4}), frozenset({0, 5}), frozenset({0, 15}), frozenset({0, 14}), frozenset({0, 9})]
+second copy [2, 3, 4, 5, 6, 7, 9, 11, 13, 14]
+size, fixed-point-free order 3 and graph counts 1 0 0
+size, fixed-point-free order 3 and graph counts 2 2 512
+size, fixed-point-free order 3 and graph counts 3 0 0
+size, fixed-point-free order 3 and graph counts 4 112 481036337152
+d,rank1,conjugacies 5 8 1
+d,rank1,conjugacies 7 10 1
+d,rank1,conjugacies 9 12 1
+```
+
+</details>
+
+<details>
+<summary>19　切替を絡める写像の独立な列挙</summary>
+
+§36.5 の部分空間と可逆写像を検査する。
+
+```python
+from itertools import combinations,combinations_with_replacement,product
+from collections import Counter
+from functools import reduce
+from operator import xor
+def span(B):
+ s={0}
+ for b in B:s|={x^b for x in s}
+ return frozenset(s)
+def allspace(n):
+ old={frozenset((0,)):()}
+ for dim in range(n+1):
+  for S,B in old.items():yield S,B
+  if dim==n:return
+  new={}
+  for S,B in old.items():
+   for v in range(1,1<<n):
+    if v in S:continue
+    new.setdefault(S|{x^v for x in S},B+(v,))
+  old=new
+def dot(x,y):return (x&y).bit_count()%2
+T,S,Q=[(2,4,8,16,5),(20,24,3,1,7),(6,13,24,23,29)]
+A=[[reduce(xor,(m[j] for i,m in enumerate((T,S,Q)) if z>>i&1),0) for j in range(5)] for z in range(8)]
+star=[[sum(dot(a,v)<<j for j,a in enumerate(mat))for v in range(32)]for mat in A]
+V=dict(allspace(5));E=dict(allspace(3))
+tri=Counter();es={}
+for X,B in E.items():
+ for W,C in V.items():
+  if not any(v&1 for v in W):continue
+  p=span(star[z][v] for z in X for v in W)
+  Y=p|W
+  y=(len(span(Y))).bit_length()-1
+  key=(len(B),len(C),y)
+  if 4*len(B)+3*len(C)<=4*y:continue
+  tri[key]+=1
+  if key==(2,2,3):
+   assert len(p)==8
+   es[key]=B,C
+print(tri,es)
+keys=[(3,5,5),(3,4,5),(2,2,3),(2,5,5),(3,3,5)]
+def integers():
+ for m in range(2,11):
+  for p in combinations_with_replacement(range(5),m):
+   X,W,Y=zip(*(keys[i] for i in p))
+   for k in range(1,min(Y)+1):
+    lx0=max([1]+[x for x,w,y in zip(X,W,Y) if k>y-w])
+    for x in range(max(X),sum(X)-lx0+1):
+     lx=sum(X)-x
+     f0=max([1]+[w for a,w,y in zip(X,W,Y) if k+1+a>y])
+     lw0=max(1, sum([3,2,1,2,1][i] for i in p)-lx,
+           f0+(k-1-(4 in p))*((x-1)//max(X)))
+     if k>=3 and p.count(0)==m-p.count(4) and p.count(4)<=1:
+      lw0=max(lw0,5+k*((x-1)//3))
+     for w in range(max(m,max(W)),sum(W)-lw0+1):
+      if 4*x+3*w>4*(sum(Y)-k):yield ''.join('ABCDE'[i] for i in p),k,lx,sum(W)-w
+print(list(integers()))
+# Enumerate image of an invertible F by fixing image of a spanning system gleaned
+# from one nonzero vector and its transforms, rather than solving 25-variable equations.
+for trans,dx,du in [(True,3,3),(True,2,5),(False,3,4)]:
+ M=star if trans else [[reduce(xor,[a for j,a in enumerate(mat) if v>>j&1],0) for v in range(32)]for mat in A]
+ # Restrict sigmas to bases and enumerate pairs of transformed orbits as partial function F.
+ sys=aut=0
+ for X,B in E.items():
+  if len(B)!=dx:continue
+  for sigma in product(range(1,8),repeat=dx):
+   if len(span(sigma))!=1<<dx:continue
+   for U,C in V.items():
+    if len(C)!=du:continue
+    sys+=1
+    def extend(F,v,w):
+     if v in F:return F if F[v]==w else None
+     if w in F.values():return None
+     return F|{x^v:y^w for x,y in F.items()}
+    # infer all F by traversing input vectors whose values are already known first
+    def enum(fs,us):
+     if not us:yield fs;return
+     x=next((x for x in us if x in fs),next(iter(us)))
+     for y in ([fs[x]] if x in fs else range(1,32)):
+      G=extend(fs,x,y)
+      if G is None:continue
+      for b,z in zip(B,sigma):
+       G=extend(G,M[b][x],M[z][y])
+       if G is None:break
+      if G is not None:yield from enum(G,us-{x})
+    for fs in enum({0:0},U-{0}):
+     assert len(fs)==32 and all(x==y for x,y in fs.items())
+     aut+=1
+ print('systems, invertibles',sys,aut)
+```
+
+標準出力
+
+```text
+Counter({(3, 3, 5): 140, (3, 4, 5): 30, (2, 5, 5): 7, (2, 2, 3): 1, (3, 5, 5): 1}) {(2, 2, 3): ((3, 5), (11, 16))}
+[('AA', 4, 3, 5), ('AA', 5, 3, 5), ('BB', 5, 3, 4), ('CC', 3, 2, 2), ('DD', 5, 2, 5), ('EE', 5, 3, 3), ('AAA', 5, 6, 5), ('AAD', 5, 5, 5), ('ADD', 5, 4, 5)]
+systems, invertibles 26040 155
+systems, invertibles 294 7
+systems, invertibles 5208 31
+```
+
+</details>
+
 <a id="audit5"></a>
 
 ## 47　どの問いに対して何を失ったか
@@ -2746,7 +3683,7 @@ commuting 4 120 576
 観測される率・有限長の達成の違いが既に扱われている。
 ここで導いたのは有限群の全射の全ての冪で、**部分群を全く指定せずに**対応を取り出す (108)、
 その合成の損失をビット数で払わせる (106)、初めから一つの表を反復する (109)–(110) である。
-群符号・有限群の冪の部分群束・表現の埋め込みに関する外部文献を網羅した先取性の主張はしない。
+§43.5 の行を使う機構は、Kari の *A small aperiodic set of Wang tiles* や Culik の乗算を使う非周期タイルに近い。17種は §46 の検査10の範囲に限った数である。群符号・有限群の冪の部分群束・表現の埋め込みに関する外部文献を網羅した先取性の主張はしない。
 
 | 固有要件 | 原課題と前進 | 残る点 |
 | --- | --- | --- |
@@ -2761,10 +3698,32 @@ commuting 4 120 576
 
 <a id="review5"></a>
 
-### 47.1　独立査読に渡す論点
+### 47.1　三担当の判定と引継ぎ
 
-[開予想] 予想42の中心と、§36.5、§§39–45 にある部分結果を区別する。
-特に大きい極限でだけ達成される値、位数の異なる群の対、既設の複製の整数条件を再検査する。
+[反証済み no-go] [第5回の対象原稿](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/commit/97fb26a8ff2e549aaffa387d1c667c7a0a67feb4) に対する独立査読。
+中心は予想42、部分結果は §§39–45 と [§36.5](#repair41) の二つの新しい下限である。
+
+| 独立担当 | 中心 | 部分結果 | 所見と反映 |
+| --- | --- | --- | --- |
+| 厳密性・反証 | Major finding | No major findings | 二つの不可能性を区別。十二カウンタを各表208845件の双対で別計算。§40 の任意の非零汎関数ではノルムで元を選んだ。§45 の持ち上げの全単射性を明記 |
+| 新規性・波及 | Major finding | No major findings | 四枚以下の部分単射対44890組の道・閉路、固定した個数の正負を検査。問題9.18 の既設枚数と C の予備に直接の進展。乗算による配置の先行例を追記 |
+| 工学 | Major finding | No major findings | 原始操作、後続位置の選択、資源60組と発注を再検査。§41.4 の同額例、§45.1 の全ての部分群を各長さで試す必要と、16対64の反例を明記 |
+
+| 条件 | 第5回の結果 |
+| --- | --- |
+| 1　異質な世界 | 反証。二次形式、切替、群の冪、配置で違う機構を確認 |
+| 2　水位と鋭さ | 全ての表の主張が可解群で破綻。合成と退路を外したときの差は §45.3 |
+| 3　証明の壁 | 一座標ずつへの射影と、有効な大きさまで拡張する方法を両方否定。§39.1 は成立 |
+| 4　新規性 | 部分結果。交換子から対応を抽出し、失敗した合成の数を記憶量で測る (106) |
+| 5　波及 | 部分結果。A の全解と存在、C の予約判定が動いた。予想42の寄与にはできない |
+| 6　主な設計 | 部分結果。最小料金から発注が変わる。短い表の計算は予想42を用いない |
+| 7　独立査読 | 中心は三担当とも拒否。部分結果のみ通過 |
+
+**次の一問。** [判定不能な等号](#oneproduct) を、正の許容差での決定に替えれば一般の表から計算できるか。
+
+- 残す結果は (106) の対の抽出と、既設のままでの (111) と (112)、及び全長で解けた発注の例。
+- 退けた説明は、有限に多くの分け方で足りるという三説。有限達成の失敗だけから近似の失敗は導かれない。
+- 次は、閉路の個数が等号に届かなかった分を保つ。四歩で戻るかを、一般の変更列が同じ個体に戻る割合に広げる。
 
 <a id="fourth"></a>
 
@@ -3970,7 +4929,7 @@ $$
 
 ### 36.5　同じ例、同じ料金で予備の購入を決められる
 
-[開予想] **独立査読で得た二つの証明案。** 例41を予想30の必要な例に数えられない。
+[紙上証明済み・査読通過] **独立査読で得た二つの証明（第5回で再検査）。** 例41を予想30の必要な例に数えられない。
 工学担当は最初の関係式の台から、新規性担当は局所に現れる例外を先に処理して、それぞれ全長の下限を得た。
 元の (101) の両側の不等式とは両立する。以下は査読時に新しく出た主張である。
 
@@ -4114,7 +5073,7 @@ AAA なら $X_S$ は三つの全空間の同型によるグラフである。
 <details>
 <summary>独立なもう一つの方法。切替を選ぶ順序を変えても購入が決まる</summary>
 
-[開予想] **もう一つの下限。**
+[紙上証明済み・査読通過] **もう一つの下限。**
 第4回案の (101) 自体は正しい。ただし同じ T,S,Q, 同じ料金で
 $$
  b(s^n)\ge 4n-\lfloor n/3\rfloor,\qquad
