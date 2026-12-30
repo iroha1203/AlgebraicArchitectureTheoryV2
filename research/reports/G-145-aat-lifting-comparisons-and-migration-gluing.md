@@ -883,7 +883,9 @@ $m=15,N=32768$ では、既設1 MiB は旗の下限786432 byteを超えるが、
 
 **準備、処理、公開資料の費用。** $m=15$ なら $T$ の履歴一件は高々31時刻と15行である。$Y$ の最長一列に載る履歴は高々32個。各マスクに一バイトを使っても14880 byte、進捗は32ビットで31個。部分列は時刻の選択ビットでよく、合成値は (144) から決まる。履歴の包含は総稼働数で位置を決め、対応する行の一致を重複度込みで突き合わせればよい。各隣接段階で全行対・全時刻を調べても $31^2\cdot15^2$ 組。全ての時刻三つ組でも $\binom{32}3\cdot15$ 件の比較。$Q_8$ の積と巡回は各64、24件、包含は50件のテンプレートである。一変更で用いる行の出所、巡回、平行移動、重複度の偶奇の指示は各32ビット以下。公開時刻の限定に1件ずつの全体表の列挙は要らない。
 
-例えば公開表・作業・コードの共用枠を1 MiB、4096件ごとに準備と処理を合わせて $2^{26}$ 個の32ビット表処理枠で見積もる。上の照合、比較、署名・出力一組をそれぞれ32枠で数えても、入力の検査、$4096\cdot15$ 行の転送、検算の群表を含めてこの枠に入る。これはバイナリと CPU の実測値でなく固定した表処理での価格モデルである。段階が変われば準備し直し、複数の公開履歴を同時に使うときは必要な共用枠をその個数分、個々のログがジョブ固有ならその容量も課金する。再同定の独立な最悪段階の下限は公開値が共通な場合だけでも成立する。
+例えば公開表・作業・コードの共用枠を1 MiB、4096件ごとに準備と処理を合わせて $2^{26}$ 個の32ビット表処理枠で見積もる。上の照合、比較、署名・出力一組をそれぞれ32枠で数えても、これらは合計
+$32(31^2\cdot15^2+\binom{32}3\cdot15+4096\cdot15)=11266080$
+枠以内である。残りは入力の読取り、総数による位置の同定、各段の比較表の準備、進捗の合成、符号の処理とメモリ管理に回せる。これはバイナリと CPU の実測値でなく固定した表処理での価格モデルである。段階が変われば準備し直し、複数の公開履歴を同時に使うときは必要な共用枠をその個数分、個々のログがジョブ固有ならその容量も課金する。再同定の独立な最悪段階の下限は公開値が共通な場合だけでも成立する。
 
 ### 73.4　独立計算の範囲
 
@@ -913,7 +915,7 @@ $$
 
 組織内の手順の再認証を考える。既設の手順全てを維持し、隣接交換の修正だけで異なる検証手順の差を解消する。各同順位セルは n1039 R6 の順序付き分割である。頂点が全順序、辺が交換、二次セルは独立な二交換の四角か三イベントの六角。一つの比較操作は、同じ端点に至る二列の交換を再承認する際、引渡し先 $p$ 個体の対応を巡回させることができる。向きを逆にすれば差の符号を反転させる。一般の再同定群の中心にこの巡回を持たせてもよい。以下の補正の対象はこの中心への読みである。
 
-追加容量で許される**検証時の全セル**を $X_{b,s}$ とする。各比較で別途実行される承認処理の巡回量 $c$ は、全ての三次セルの全ての面で符号付き和が零になることを要求する。これにより同じ一回の変更を三段階で再承認する整合性を検査する。個々の比較そのものに与えられた差なので、一手の巡回の積で既に与えられた微分の像とは仮定しない。例えば比較ごとに独立した転送先のオフセットを申告してこの三次検査を通す表は実装できる。比較操作を独立には持たないプロトコルでは同じ診断にはならない。
+追加容量で許される**検証時の全セル**を $X_{b,s}$ とする。各比較で別途実行される承認処理の巡回量 $c$ は、三次セルごとに、その全ての面での符号付き和が零になることを要求する。これにより同じ一回の変更を三段階で再承認する整合性を検査する。個々の比較そのものに与えられた差なので、一手の巡回の積で既に与えられた微分の像とは仮定しない。例えば比較ごとに独立した転送先のオフセットを申告してこの三次検査を通す表は実装できる。比較操作を独立には持たないプロトコルでは同じ診断にはならない。
 
 引渡しの際、比較ごとの例外処理は残さず、旧日程の交換ごとに定まる補正 $h$ だけで処理する。
 全承認処理のいずれにも対応する条件は
@@ -977,16 +979,23 @@ $$
 
 同じリリースで、15件の仕様の合流と、それを各サービスに有効にする順序を扱う。更新ログの対応と個々の検証差は独立して指定できる。現行の $2^{20}$ 件の停止・復元ができる装置を継続するか、4 MiB 装置へ移すかを先に決める。次に各担当が持ち込む任意の有限接続図で $b$ 内に少なくとも一本の日程があることを照合し、検証用に (147) の数だけ機動的な一時枠とワーカー、別に停止用一ワーカーを買う。接続図は特定の部品表には固定しない。容量枠は種類ごとに1、1 MiB の停止復元枠も1である。取決めは通常の予約とは別に比較検査の制御機の費用も払う。以下は仮想の共通料金で、市価ではない。
 
-* 共用コード、公開表、作業領域 1 MiB 当たり $1/8$、$2^{26}$ 回の32ビット表処理当たり $1/8$、いずれも使用した枠数に切り上げる。4096回の復元・比較照会を一課金単位とし、更新時には表を準備し直す。複数語の読取り、積、除算は実際に使用する語数・処理数に従う。機器にかかわらず両方の見積で同じ上限を前払いする。個別の内部実装、分岐、外部記憶を使えるが、停止時に固有の情報を置く部分は停止復元枠、その他は制御機に算入する。
-* $n$ イベント、$L$ 本の接続と資源の表、検証可能な順序が $A$ 本のとき、接頭辞集合の前進・後退計算は $2^n$ 集合でできる。全承認表を扱うなら、各許容順序で高々3箇所の隣接を同時刻にして、各々の全解消を調べれば三次までが得られる。候補当たり解消は高々24。$U=1+L+2^n+(n+1)^3 A$ とすると、公開の図と制約、照合、全三次の微分行列、消去用の共用表は $O(U^2)$ 語、準備は $O(U^3)$ 回の添字・係数処理、実行と復元は一段 $O(U)$ 回で足りる。配列の添字、合計重量、有限体の演算が多語ならその単価も上がる。全日程ごとに独立な承認資料を扱えばこの表自体が大きくなり得る。固定長に依存する一律の小さな処理費を仮定しない。
+* 共用コード、公開表、作業領域 1 MiB 当たり $1/8$、$2^{26}$ 回の32ビット表処理当たり $1/8$、いずれも使用した枠数に切り上げる。4096回の復元・比較照会を一課金単位とし、更新時には表を準備し直す。複数語の読取り、積、除算は実際に使用する語数・処理数に従う。同じ図面・版・照会数なら両機器に同じ制御機の枠を予約する。一つの更新の $2^{20}$ 件は同じ段階と同じ承認版を使う。この段階・版と全体の移行記録を固定しても **各件の再同定を区別するため変わり得る情報** は、保存場所や分岐・引数の形によらず合計して停止復元枠に課金する。
+* 承認版ごとの $q$ 桁、公開した履歴、移行中の全体の順序、実行位置、世代と各接続の個体対応は制御機に有償で永続化する。イベント番号による実行済みの列を $n$ 語、現在の長さを一語、各接続の世代と名寄せの入力表を含む $L$ 語を取る。取消しのたび末尾を読んで長さを更新する。各切替と位置の更新は一緒に確定し、準備と逆操作の表処理に数える。これらの値を各件の再同定によって変えて復元に使えば、その情報も前項の停止復元枠に足す。各件ごとに別々の順序を採用する場合は共通一列の見積りは使えない。
+* $n$ イベント、$L$ 語の接続・資源・対応の表、検証可能な順序が $A$ 本のとき、接頭辞集合の前進・後退計算は $2^n$ 集合でできる。全承認表を扱うなら、各許容順序で高々3箇所の隣接を同時刻にして、各々の全解消を調べれば三次までが得られる。候補当たり解消は高々24。$U=1+L+2^n+(n+1)^3 A$ とすると、公開の図と制約、照合、全三次の微分行列、消去用の共用表は $O(U^2)$ 語、準備は $O(U^3)$ 回の添字・係数処理、実行と復元は一段 $O(U)$ 回で足りる。配列の添字、合計重量、有限体の演算が多語ならその単価も上がる。全日程ごとに独立な承認資料を扱えばこの表自体が大きくなり得る。固定長に依存する一律の小さな処理費を仮定しない。
 * 五イベントの第一例なら、公開のセルを最大541件、32バイトの行で持てる。98行180列と補正用の180列の表を各4バイトとしても141120バイト。表を例えば $98\times(180+180)$ の消去と転置に使い回す。85段で各 $180$ 行、$278$ 成分の消去でも約430万成分の処理。二元で一成分8表処理枠を取っても、切断32通りと各セルの高々120通りの解消を事前に列挙して照合し、三次検査と実運用4096照会を加えた処理を $2^{27}$ 枠内、表とコードと作業領域を2 MiB 内で見積もれる。切断と解消は全順序120本のピーク表を先に作り参照すればよい。研究用の全ての係数体の検算を本番で毎回動かすという想定ではない。
 
-発注の主たる判断を「この上限の予備で引き受けられるか、できるとき既設と大型のどちらを採用するか」とする。日程の存在だけでは受入れにならない。既設の全ての比較に修正を返すこと、個体を復元して各接頭辞から切り戻すことをともに要求する。例えば五イベントの第一例で制御費は §73 の $1/4$ と上の $1/2$。一時18、ワーカー19、停止復元4を買えば $41.75$。既設1のままなら $38.75$。業務上の経路にかかる追加作業は選んだ日程ごとに前記の件数を別途支払う。全ての図面で制御費がこの定数になる扱いはしない。
+この区別は必要である。11イベントで二つの資源がそれぞれ単位重みの道、上限が各10、先行なしなら全ての順序付き分割が許される。置換多面体全体なので $r_s=0$ であるが、連結かつ一次が零なので $q$ は辺数から頂点数を引いて1を加えたもの。従って
+$$
+ q=11!\,(11-3)/2+1=159667201.
+$$
+二元でも版ごとの補正だけで4 MiB を超える。図面ごとに払う制御機を止め、全てを停止復元枠だけに詰めるなら、この例では大型案でも容量が足りない。
+
+発注の主たる判断を「この上限の予備で引き受けられるか、できるとき既設と大型のどちらを採用するか」とする。日程の存在だけでは受入れにならない。既設の全ての比較に修正を返すこと、個体を復元して各接頭辞から切り戻すことをともに要求する。例えば五イベントの第一例で、公開段階と承認版を各一つ準備し、照会を4096回ずつ行う際の制御費は §73 の $1/4$ と上の $1/2$。一時18、ワーカー19、停止復元4を買えば $41.75$。既設1のままなら $38.75$。$2^{20}$ 件全てを一度に戻す料金は別に明記する。制御機の準備まで4096件ごと繰り返す保守的な見積りなら、同じ表の容量代 $3/8$ は一度でよく、処理代は $256\cdot3/8=96$。このとき両機器の提示額は順に $137.375$ と $134.375$。業務上の経路にかかる追加作業は選んだ日程ごとに前記の件数を別途支払う。全ての図面で制御費がこの定数になる扱いはしない。
 
 | どの評価を使うか | 同一の取決めに対する結論 |
 | --- | --- |
 | 両方 | 1 MiB を棄却、4 MiB で引き受けられる。係数1の (147) は全体としてこれ以上縮められない |
-| Aを外す | 更新先4 MiB は可能だが、既設のほうが安い。既知の旗の下限も整数評価も1 MiB の可否を決めず、更新の要否が残る |
+| A を外す | 更新先4 MiB は可能だが、同じ制御枠で条件を満たせば既設のほうが安い。既知の旗の下限も整数評価も1 MiB の可否を決めず、更新の要否が残る |
 | C2 を外す | 既設は不可。大型でも全接続図で約束した予備枠内に補正が収まるか未決。二倍の購入なら別の取決めで通る。五イベントの個別計算は残る |
 | 両方を外す | 実装の上限と、既知の二倍による取決め、個別の階数検査は残る。上の選定を一般には決めない |
 
@@ -1026,6 +1035,17 @@ $$
 **独立な構築。** 反証担当は二元の二読みを第一平方で調べ、六点の円板と七点の壁を得た。証明担当は混合積の上限と二元の整数鎖、§69 の旗の実現と §70 の安定性・コピーの証明を得た。工学担当は周期付きログと共用予備、六点の整数消去と立方複体の壁を得た。射影束を介する異なる順位の外積と、圧縮・展開を合わせた。これらの担当を査読には数えない。
 
 **引継ぎ。** 残すのは定理65–70、例71と命題72のうち査読を通る範囲。退けた説明は、比較を運ぶ対象数の対数だけで全順位の損失を線形に抑えられること。次の一問は、再同定の積まで運べるのに要る大きさを仕様から測って、(142) を線形に抑えられるかである。C では交わりと和の両方のうち、共通の瞬間だけで判定できる部分を調べる。
+
+### 75.1　査読で増えた試験
+
+[反証済み no-go] **中心を読む指定はいつでも運べるか。** §71.1 で外部自己同型を忘れると破れる。§73.1 の $m=1$ の球面上の比較を $Q_8$ の中心へ移す。例えば例71の二元の各射集合を §60.1 の表示で $Q_8$ に拡げ、中心に同じ補正を入れる。円周との積で、一周に $i\mapsto j\mapsto k\mapsto i$ の輸送を置ける。有限な円周の面半順序の一辺にだけこの自己同型を置き、他では恒等とすればよい。補正が中心なので両方向は可換。球面への制限で指定した中心の比較が残る。ところが一周後も共役な指定は各元の像が $\{\pm1\}$ に入る。その中心化群は $Q_8$ 全体で、一桁の全ての読みが $-1$ を消す。指定を一つに固定する方法だけでは拾えない。三重被覆ならこの輸送は消える。
+
+[有限計算で支持された予想] **増量の前後とも二次がある場合にも (143) が成り立つ例。** ここでの一般化は未決である。有限例は検算15、16に詳しい。
+
+1. 十イベント。$K_{2,3}$ を二組置き、各組で左を $0,1$、右を $2,3,4$ と番号付ける。全ての前組の後で後組を行う。各辺当たりの二資源の負担は前組 $(4,5)$、後組 $(6,7)$。資源一は前の0から後の2、資源二は前の3から後の0を単位の橋で結ぶ。$b=(18,21)$、$\kappa=(1,1)$、$B=(35,41)$。順序付き分割の複体は二組の直積。前組では二次が消え、後組で初めて現れる。二元係数で旧・新の二次は各一次元で、包含の階数は零。
+2. 八イベント。先行なし。第一資源は $\{0,1\},\{2,3,4\}$ 間の完全二部に各10、道 $0,5,6,7$ に各1。第二は道 $0,1,5,6,7$ に順に $10,10,20,20$、道 $0,2,3,4$ に各1。$b=(45,27)$、$\kappa=(1,1)$、$B=(89,53)$。小さい重みの和は各3なので禁止は大きな辺だけで決まる。旧第一の許容空間は §74.3 と同様に $S^2$ の型。旧第二の太い道では $0,1$ の順だけが自由で、その二点が $5,6,7$ より前に来る場合と時間反転の二つ。旧第一の日程への射影に対し各々で残り三時刻は凸な範囲を動き、二点の最大より1ずつ遅くするか、最小より1ずつ早くして連続な切断がある。従って旧は二つの $S^2$ の型。新では道の交互に並ぶ二組を完全に分ける二切断だけが禁止で $S^2$ の型。包含は太い道への射影により、ホモトピーを除き二点を経由する。各資源は連結で、二つの主要な制約は0と1の時刻を共有する。
+
+[開予想] **一律に保証する範囲。** $t=1$ の説と任意の $t>0$ に反例があるという説は排他的だが、最良値が0と1の間という可能性も残る。C2 を全ての次数で否定するのに一つの次数の反例で足りる一方、(146) を覆すには二次での検査が要る。§74.5 はこの違いと、11イベントで補正表だけでも装置の容量を超える指摘を反映した。
 
 <a id="trial8"></a>
 
@@ -1305,7 +1325,7 @@ p,d,r0,m,valuation,lower,linear 7 4 2 11 0 11 8
 <details>
 <summary>第8回 検算 3　混合積を第一平方で別に調べる</summary>
 
-比較の結合と定数差を確かめる。二元の $Q=BA\wedge BB$ で一次生成元の指数を列として使う。混合積だけが、三次からの $\mathrm{Sq}^1$ の像を広げる。整数持ち上げの空間では二次元のファイバー生成元しか四次までの積に影響せず、三次は底の像、底の四次は単射で移る（底の一次は零、ファイバーの一次、三次も零）。法4への係数の完全列から、混合積の2倍は法4でも非零となる。後半は第7回の奇素数での増大イデアルの外積とノルム、同一周期の反復だけで生じる多項係数の付値を独立に検査したもの。
+比較の結合と定数差を確かめる。二元の $Q=BA\wedge BB$ で一次生成元の指数を列として使う。混合積だけが、三次からの $\mathrm{Sq}^1$ の像を広げる。整数持ち上げの空間では三次は底の像、底の四次は単射で移る（底の一次は零、ファイバーの一次、三次も零）。法4への係数の完全列から、混合積の2倍は法4でも非零となる。後半は第7回の奇素数での増大イデアルの外積とノルム、同一周期の反復だけで生じる多項係数の付値を独立に検査したもの。
 
 ```python
 """Finite standard-library checks for mixed and single A examples.
@@ -3122,6 +3142,600 @@ largest source H2 witness None
 n 8 generated 900 seed 18181 order style 0 statistics [('nontrivial', 776), ('source H1', 157), ('source H2', 3)] witnesses [([(6, 4, [(0, 7, 1), (5, 0, 1), (3, 0, 1), (4, 5, 1), (1, 7, 3), (6, 3, 1), (2, 3, 1)])], [], (4, 0, 2), (1, 0, 0), 0), ([(6, 5, [(3, 7, 1), (6, 3, 2), (1, 7, 1), (2, 3, 2), (0, 2, 3), (5, 1, 1), (4, 3, 1)])], [], (2, 0, 2), (1, 0, 0), 0)]
 n 8 generated 900 seed 18182 order style 1 statistics [('nontrivial', 853), ('source H1', 66)] witnesses []
 n 8 generated 900 seed 18183 order style 2 statistics [('nontrivial', 816), ('source H1', 13)] witnesses []
+```
+
+</details>
+
+<details>
+<summary>第8回 検算 12　査読の独立計算。混合積と五乗</summary>
+
+実射影空間の胞体鎖で積を調べ、符号付き軌道和基底を直接使って、各微分列の有理包の整数局所環での飽和を計算する。各段で残った列の最小付値の座標を1に直す。五乗は最後に付値0で検出される。
+
+```python
+"""Independently check the mixed product on RP-infinity and the
+weight-5 comparison complex on signed orbit sums, not power sums."""
+from functools import cache
+from itertools import combinations,product
+from fractions import Fraction
+from collections import Counter
+from math import comb
+def cellular():
+    # Differential/2 on product cellular chains of RP-infinity.
+    def dd(t):
+        for i,n in enumerate(t):
+            if n and not n%2:
+                yield t[:i]+(n-1,)+t[i+1:],(-1)**sum(t[:i])
+    simple=[t for t in product(range(5),repeat=3) if sum(t)==4]
+    good=Counter()
+    for a,b in combinations(simple,2):
+        for sign in [1,-1]:
+            delta=Counter(dict(dd(a)))
+            for t,v in dd(b):delta[t]+=sign*v
+            if not any(delta.values()):
+                pair=tuple(int(t in {a,b}) for t in ((2,2,0),(2,1,1),(2,0,2)))
+                good[pair]+=1
+                if pair[1]:print("integral cycle",a,sign,b,"aa*bb,aa*bc,aa*cc",pair)
+    # Repeated products evaluate trivially on every integral cycle because
+    # at least one odd-coordinate boundary occurs only in the given column.
+    for name in [(2,2,0),(2,0,2)]:
+        assert any([a for a in simple if key in dict(dd(a))]==[name] for key,v in dd(name))
+    assert good[0,1,0]>0
+    print("product CW chain basis",len(simple),"two-term cycles",dict(good))
+
+# Each block tagged (vector of exponents y on even slots, vector of
+# exponents y on odd slots b). The latter are strictly increasing. Free
+# x-power is kept outside. Signs come from increasing odd-slot exponents.
+@cache
+def partitions(n,lo,strict):
+    if not n:yieldval=[()]
+    else:yieldval=[(i,)+s for i in range(lo,n+1) for s in partitions(n-i,i+int(strict),strict)]
+    return tuple(yieldval)
+@cache
+def blocks(m,cap,k):
+    out=[]
+    for a in range(m+1):
+        for even in partitions(a,1,False):
+            for odd in partitions(m-a,1,True):
+                if len(even)+len(odd)<=cap and len(odd)==k:
+                    out.append((even,tuple(i-1 for i in odd)))
+    return out
+def sizes(f,p):
+    old=0
+    for i in f:
+        yield p**i-old
+        old=p**i
+def basis(m,h,F,cap):
+    if not F:
+        if h==0:yield m,()
+        return
+    for a in range(m+1):
+        for b in range(min(a,h)+1):
+            for B in blocks(a,cap[0],b):
+                for x,row in basis(m-a,h-b,F[1:],cap[1:]):yield x,(B,)+row
+def split(row):
+    qu={}
+    for mask in range(1<<len(row)):
+        a=tuple(v for j,v in enumerate(row) if mask>>j&1)
+        b=tuple(v for j,v in enumerate(row) if not mask>>j&1)
+        sign=(-1)**sum(i>j for i in a for j in b)
+        qu[a,b]=sign
+    yield from qu.items()
+def differential(f,x,B,p):
+    caps=tuple(sizes(f,p))
+    parity=(-1)**(len(f)-1)
+    for i,(E,O) in enumerate(B):
+        for j,a in enumerate(O):
+            ro=O[:j]+O[j+1:]
+            for power,pref,xmult in [(a,1,1),(a+1,-p,0)]:
+                if power:
+                    multiplicity=E.count(power)+1
+                    re=tuple(sorted(E+(power,)))
+                else:
+                    multiplicity=caps[i]-len(E)-len(ro)
+                    re=E
+                yield (f,x+xmult,B[:i]+((re,ro),)+B[i+1:]),parity*pref*multiplicity
+            parity=-parity
+    for e in sorted(set(range(3))-set(f)):
+        ff=tuple(sorted(f+(e,)))
+        i=ff.index(e)
+        if i==len(f):
+            yield (ff,x,B+(((),()),)),(-1)**i
+            continue
+        L=tuple(sizes(ff,p)); E,O=B[i]
+        for (a,b),_ in split(E):
+            for (c,d),sgn in split(O):
+                if len(a)+len(c)>L[i] or len(b)+len(d)>L[i+1]:continue
+                yield (ff,x,B[:i]+((a,c),(b,d))+B[i+1:]),sgn*(-1)**i
+def vecs(m,k,p):
+    for l in range(1,4):
+        for f in combinations(range(3),l):
+            for x,B in basis(m,l-1+2*m-k,f,tuple(sizes(f,p))):yield f,x,B
+def pivot(col,table,p):
+    row={u:(Fraction(v) if not p else v%p) for u,v in col.items() if v and (not p or v%p)}
+    while row:
+        i=min(row)
+        if i not in table:
+            norm=1/row[i] if not p else pow(row[i],-1,p)
+            table[i]={u:(v*norm if not p else (v*norm)%p) for u,v in row.items()}
+            return 1
+        f=row[i]
+        for j,a in table[i].items():
+            v=row.get(j,0)-f*a
+            if p:v%=p
+            if v:row[j]=v
+            elif j in row:del row[j]
+    return 0
+def val(n,p):
+    a=0
+    assert n
+    while not n%p:n//=p;a+=1
+    return a
+def saturate(col,piv,p):
+    row={k:Fraction(v) for k,v in col.items() if v}
+    for i,w in piv.items():
+        mult=row.get(i)
+        if mult:
+            for j,b in w.items():
+                n=row.get(j,0)-mult*b
+                if n:row[j]=n
+                elif j in row:del row[j]
+    if not row:return None
+    assert all(a.denominator%p for a in row.values())
+    i=min(row,key=lambda j:(val(row[j].numerator,p),j))
+    t=val(row[i].numerator,p)
+    piv[i]={j:b/row[i] for j,b in row.items()}
+    return t
+def check(m,p):
+    inp=list(vecs(m,2*m-1,p))
+    out={s:i for i,s in enumerate(vecs(m,2*m,p))}
+    def image(t):
+        y=Counter()
+        for u,v in differential(*t,p):y[u]+=v
+        return y
+    qs={};res={};sat={};cost=Counter()
+    for t in inp:
+        y=image(t)
+        col={out[u]:v for u,v in y.items()}
+        double=Counter()
+        for u,v in y.items():
+            for w,r in differential(*u,p):double[w]+=v*r
+        assert not any(double.values())
+        pivot(col,qs,0)
+        pivot(col,res,p)
+        cost[saturate(col,sat,p)]+=1
+    print("signed orbit p",p,"basis sizes",len(inp),len(out),"ranks Q,Fp",len(qs),len(res),end=' ')
+    power={out[(i,),m,(((),()),)]:1 for i in range(3)}
+    for f in (0,p):
+        table=qs if not f else res
+        print("augmented",len(table)+pivot(power,table,f),end=' ')
+    print("end")
+    assert len(sat)==len(qs)-1
+    v=saturate(power,sat,p)
+    assert v==0
+    print("saturated Q span over Z_(p), rank",len(sat)-1,"valuation of residual x^5",v)
+    # Independent dual evaluation: extend the chosen image basis by this
+    # power and compare its rank to the rank before adjoining the power.
+    return len(qs)
+if __name__=="__main__":
+    cellular()
+    for p in (7,11,13,17,19):check(5,p)
+```
+
+標準出力
+```text
+integral cycle (1, 1, 2) -1 (2, 1, 1) aa*bb,aa*bc,aa*cc (0, 1, 0)
+integral cycle (1, 2, 1) 1 (2, 1, 1) aa*bb,aa*bc,aa*cc (0, 1, 0)
+product CW chain basis 15 two-term cycles {(0, 0, 0): 31, (0, 1, 0): 2}
+signed orbit p 7 basis sizes 249 534 ranks Q,Fp 213 203 augmented 214 augmented 204 end
+saturated Q span over Z_(p), rank 213 valuation of residual x^5 0
+signed orbit p 11 basis sizes 249 534 ranks Q,Fp 213 203 augmented 214 augmented 204 end
+saturated Q span over Z_(p), rank 213 valuation of residual x^5 0
+signed orbit p 13 basis sizes 249 534 ranks Q,Fp 213 203 augmented 214 augmented 204 end
+saturated Q span over Z_(p), rank 213 valuation of residual x^5 0
+signed orbit p 17 basis sizes 249 534 ranks Q,Fp 213 203 augmented 214 augmented 204 end
+saturated Q span over Z_(p), rank 213 valuation of residual x^5 0
+signed orbit p 19 basis sizes 249 534 ranks Q,Fp 213 203 augmented 214 augmented 204 end
+saturated Q span over Z_(p), rank 213 valuation of residual x^5 0
+```
+
+</details>
+
+<details>
+<summary>第8回 検算 13　査読の独立計算。七点の禁止と五点の共用予備</summary>
+
+全順列で隣の比較を抜いたときの現れ方を調べ、全解消を持つセルだけで二元の微分を作る。神経による検算7と、列挙方法の違う検算10との照合。
+
+```python
+"""Build the face lattice of ordered partitions from permutation cosets.
+An accepted cell is an unordered-tie stratum whose every refinement is
+a permutation meeting each constraint. No forbidden nerve is used."""
+from itertools import permutations,combinations
+from collections import Counter
+from functools import lru_cache
+from math import factorial,prod
+@lru_cache(None)
+def tables(n,degree=3):
+    V=(1<<n)-1
+    data=[]
+    for k in range(degree+1):
+        c=Counter()
+        for merges in combinations(range(n-1),k):
+            size=[1]
+            for j in range(n-1):
+                if j in merges:size[-1]+=1
+                else:size.append(1)
+            mult=prod(factorial(i) for i in size)
+            for order in permutations(range(n)):
+                a=[];w=0
+                for i in range(n):
+                    w|=1<<order[i]
+                    if i not in merges and i<n-1:a.append(w)
+                c[tuple(a)]=mult
+        data.append(c)
+    return data
+def complex(n,bad):
+    allc=tables(n)
+    c=[set(s for s in allc[0] if bad.isdisjoint(s))]
+    for k in range(1,len(allc)):
+        v=Counter(a[:j]+a[j+1:] for a in c[-1] for j in range(len(a)))
+        p=Counter()
+        fset=Counter()
+        for a in c[0]:
+            for omit in combinations(range(n-1),k):
+                fset[tuple(x for j,x in enumerate(a) if j not in omit)]+=1
+        c.append(set(a for a,v in fset.items() if allc[k][a]==v))
+    actual=set().union(*c[0])
+    return c,actual
+def mat(c,k,pruned=()):
+    lower={a:i for i,a in enumerate(sorted(c[k-1]-set(pruned)))}
+    cols={a:0 for a in c[k]}
+    for a,i in lower.items():
+        for j in range(len(a)):
+            b=a[:j]+a[j+1:]
+            if b in cols:cols[b]|=1<<i
+    return cols
+def push(elim,x):
+    while x:
+        i=x.bit_length()
+        if i not in elim:elim[i]=x;return 1
+        x^=elim[i]
+    return 0
+def rank(cols):
+    piv={}
+    for x in cols.values():push(piv,x)
+    return len(piv)
+def ranks(c):
+    return [0]+[rank(mat(c,k)) for k in range(1,len(c))]
+def mapcheck(n,weak,strong):
+    c,ac=complex(n,weak);d,ad=complex(n,strong)
+    rc=ranks(c);rd=ranks(d)
+    bc=tuple(len(c[i])-rc[i]-rc[i+1] for i in range(len(c)-1))
+    bd=tuple(len(d[i])-rd[i]-rd[i+1] for i in range(len(d)-1))
+    # Alternate calculation: track cokernel dual of ker d2 by projection
+    # onto quotient modulo all old cells.
+    quotient=rank(mat(d,3,c[2]))
+    image=len(c[2])-rc[2]-rd[3]+quotient
+    print("n",n,"bad",len(weak),len(strong),"old/new cells",
+          list(map(len,c)),list(map(len,d)),"Betti",bc,bd,
+          "image H2",image,"old d2 rank",rc[2],
+          "inextensible ideal count",2**n-2-len(weak)-len(ac))
+    return image,bc,bd,rc[2]
+def masks(s):
+    return {sum(1<<(int(c)-1) for c in item) for item in s.split()}
+def obstruction():
+    strong=masks("12 357 45 67")
+    weak=masks("12 123 124 125 35 45 145 345 126 456 37 357 2357 457 3457 67 167 267 367 467 3567")
+    orbits={}
+    for top in strong:
+        pairs=[]
+        avail=[s for s in range(1,127) if s not in weak]
+        for a,b in combinations(avail,2):
+            if a|b!=127 and (a&b)==top:pairs.append((a,b))
+            assert not (a&b and (a|b)==top)
+        orbits[top]=len(pairs)
+    assert sum(orbits.values())==71
+    print("meet violations",orbits)
+    assert mapcheck(7,weak,strong)[0]==1
+    for s in masks("1256 127"):
+        assert mapcheck(7,weak|{s},strong)[0]==0
+def shared():
+    for a,b,pools,res,exact in [([1]*3,[2]*3,(4,8),6,6),
+        ([1,2,2],[2,1,2],(8,8),10,4),([2,1,1],[1,2,1],(4,4),4,0)]:
+        def value(s):
+            u=(s&3).bit_count()
+            return [sum(w[j]*(2-u if s>>(j+2)&1 else u) for j in range(3)) for w in (a,b)]
+        vals={s:value(s) for s in range(1,31)}
+        costs={s:sum(max(0,x-y) for x,y in zip(v,pools)) for s,v in vals.items()}
+        opt=max(sum(max(0,y-x) for x,y in zip(v,pools)) for v in vals.values())
+        assert opt==res
+        weak={s for s,v in costs.items() if v}
+        first=None
+        for add in sorted(set(costs.values())|{res}):
+            strong={s for s,v in costs.items() if v>add}
+            print("weights",a,b,"reserve",add,"s_*",opt,"s_all",max(costs.values()))
+            h=mapcheck(5,weak,strong)
+            if h[0]==0 and first is None:first=add
+        assert first==exact
+if __name__=="__main__":
+    obstruction();shared()
+```
+
+標準出力
+```text
+meet violations {24: 21, 3: 25, 84: 3, 96: 22}
+n 7 bad 21 4 old/new cells [2580, 7038, 6810, 2743] [4176, 12096, 12708, 5754] Betti (1, 0, 1) (1, 0, 1) image H2 1 old d2 rank 4459 inextensible ideal count 0
+n 7 bad 22 4 old/new cells [2484, 6750, 6506, 2615] [4176, 12096, 12708, 5754] Betti (1, 0, 0) (1, 0, 1) image H2 0 old d2 rank 4267 inextensible ideal count 1
+n 7 bad 22 4 old/new cells [2508, 6810, 6544, 2607] [4176, 12096, 12708, 5754] Betti (1, 0, 0) (1, 0, 1) image H2 0 old d2 rank 4303 inextensible ideal count 0
+weights [1, 1, 1] [2, 2, 2] reserve 0 s_* 6 s_all 6
+n 5 bad 2 2 old/new cells [96, 180, 98, 12] [96, 180, 98, 12] Betti (1, 0, 1) (1, 0, 1) image H2 1 old d2 rank 85 inextensible ideal count 0
+weights [1, 1, 1] [2, 2, 2] reserve 6 s_* 6 s_all 6
+n 5 bad 2 0 old/new cells [96, 180, 98, 12] [120, 240, 150, 30] Betti (1, 0, 1) (1, 0, 0) image H2 0 old d2 rank 85 inextensible ideal count 0
+weights [1, 2, 2] [2, 1, 2] reserve 0 s_* 10 s_all 4
+n 5 bad 2 2 old/new cells [96, 180, 98, 12] [96, 180, 98, 12] Betti (1, 0, 1) (1, 0, 1) image H2 1 old d2 rank 85 inextensible ideal count 0
+weights [1, 2, 2] [2, 1, 2] reserve 4 s_* 10 s_all 4
+n 5 bad 2 0 old/new cells [96, 180, 98, 12] [120, 240, 150, 30] Betti (1, 0, 1) (1, 0, 0) image H2 0 old d2 rank 85 inextensible ideal count 0
+weights [1, 2, 2] [2, 1, 2] reserve 10 s_* 10 s_all 4
+n 5 bad 2 0 old/new cells [96, 180, 98, 12] [120, 240, 150, 30] Betti (1, 0, 1) (1, 0, 0) image H2 0 old d2 rank 85 inextensible ideal count 0
+weights [2, 1, 1] [1, 2, 1] reserve 0 s_* 4 s_all 8
+n 5 bad 8 8 old/new cells [48, 72, 26, 0] [48, 72, 26, 0] Betti (2, 0, 0) (2, 0, 0) image H2 0 old d2 rank 26 inextensible ideal count 0
+weights [2, 1, 1] [1, 2, 1] reserve 2 s_* 4 s_all 8
+n 5 bad 8 4 old/new cells [48, 72, 26, 0] [80, 144, 72, 8] Betti (2, 0, 0) (1, 1, 0) image H2 0 old d2 rank 26 inextensible ideal count 0
+weights [2, 1, 1] [1, 2, 1] reserve 4 s_* 4 s_all 8
+n 5 bad 8 2 old/new cells [48, 72, 26, 0] [96, 180, 98, 12] Betti (2, 0, 0) (1, 0, 1) image H2 0 old d2 rank 26 inextensible ideal count 0
+weights [2, 1, 1] [1, 2, 1] reserve 8 s_* 4 s_all 8
+n 5 bad 8 0 old/new cells [48, 72, 26, 0] [120, 240, 150, 30] Betti (2, 0, 0) (1, 0, 0) image H2 0 old d2 rank 26 inextensible ideal count 0
+```
+
+</details>
+
+<details>
+<summary>第8回 検算 14　査読での外部自己同型</summary>
+
+四元数群の一周後に共役な元、全指標と不変指標を調べる。
+
+```python
+from itertools import product
+Q=(1,-1,2,-2,3,-3,4,-4)
+def mul(a,b):
+    s=1 if a*b>0 else -1
+    a,b=abs(a),abs(b)
+    if a==1 or b==1: return s*a*b
+    if a==b: return -s
+    return (s if (a,b) in [(2,3),(3,4),(4,2)] else -s)*(9-a-b)
+def inv(a):
+    return a if abs(a)==1 else -a
+def r(a): return (1 if a>0 else -1)*[0,1,3,4,2][abs(a)]
+assert all(r(mul(a,b))==mul(r(a),r(b)) for a,b in product(Q,repeat=2))
+targets=[a for a in Q if any(r(a)==mul(mul(g,a),inv(g)) for g in Q)]
+char=[]
+for p in product(range(2),repeat=8):
+    c=dict(zip(Q,p))
+    if all(c[mul(a,b)]==(c[a]^c[b]) for a,b in product(Q,repeat=2)):
+        char.append(c)
+print("images respecting conjugacy",targets,"#characters",len(char),"#detect -1",sum(c[-1] for c in char),"#nonzero invariant",sum(any(c.values()) and all(c[x]==c[r(x)] for x in Q) for c in char))
+```
+
+標準出力
+```text
+images respecting conjugacy [1, -1] #characters 4 #detect -1 0 #nonzero invariant 0
+```
+
+</details>
+
+<details>
+<summary>第8回 検算 15　査読での十点の追試</summary>
+
+二部グラフの直列、別の二本の橋、二次の入替り。二元係数の積の各項を計算する。
+
+```python
+from itertools import combinations, permutations
+p=range(5)
+full=31
+base=[(i,j) for i in (0,1) for j in (2,3,4)]
+b=(18,21)
+def cut(m): return sum(((m>>i) ^ (m>>j)) & 1 for i,j in base)
+def demand(stage,m):
+    return ((4*cut(m) + ((m>>0)&1), 5*cut(m)+((m>>3)&1)) if stage==0
+            else (6*cut(m) + (1-((m>>2)&1)), 7*cut(m) + (1-((m>>0)&1))))
+kappa=tuple(min(demand(a,m)[i] for a in range(2) for m in range(32) if (a,m) not in [(0,0),(1,31)]) for i in range(2))
+B=tuple(2*b[i]-kappa[i] for i in range(2))
+print('kappa, b, B',kappa,b,B)
+assert demand(0,31)==demand(1,0)==kappa==(1,1)
+def submasks(m):
+    s=m
+    while True:
+        yield s
+        if not s: break
+        s=(s-1)&m
+def build(a,b):
+    forbid={m for m in range(32) if any(q>u for q,u in zip(demand(a,m),b))}
+    cells=[{} for i in range(5)]
+    def extend(p,s):
+        if s==31:
+            tab=cells[5-len(p)]
+            tab[p]=len(tab)
+        for t in submasks(full^s):
+            if t and all((s|u) not in forbid for u in submasks(t)):
+                extend(p+(t,),s|t)
+    extend((),0)
+    assert cells[0]
+    print(a,b,'forbid',sorted(forbid),'cells',list(map(len,cells)))
+    return cells
+def boundary(X,x):
+    y=0
+    for i,t in enumerate(x):
+        for u in submasks(t):
+            if u and t!=u:
+                y^=1<<X[4-len(x)][x[:i]+(u,t^u)+x[i+1:]]
+    return y
+def rank(cols):
+    sub={}
+    for z in cols:
+        while z:
+            d=z.bit_length()
+            if d not in sub:
+                sub[d]=z
+                break
+            z^=sub[d]
+    return len(sub)
+def H(X,Y,k):
+    dx=rank(boundary(X,x) for x in X[k])
+    dy=rank(boundary(Y,x) for x in Y[k+1])
+    projmask=sum(1<<j for x,j in Y[k].items() if x not in X[k])
+    trans=rank(boundary(Y,x)&projmask for x in Y[k+1])
+    return len(X[k])-dx-dy+trans
+R=[]
+for a in (0,1):
+    X,Y=build(a,b),build(a,B)
+    r=[[H(P,Q,k) for k in range(3)] for P,Q in [(X,X),(Y,Y),(X,Y)]]
+    R.append(r)
+    print('stage',a,'old, new, image',r)
+print('total H2 old, new, image',[sum(R[0][j][k]*R[1][j][2-k] for k in range(3)) for j in range(3)])
+```
+
+標準出力
+```text
+kappa, b, B (1, 1) (18, 21) (35, 41)
+0 (18, 21) forbid [3, 28] cells [96, 180, 98, 12, 0]
+0 (35, 41) forbid [] cells [120, 240, 150, 30, 1]
+stage 0 old, new, image [[1, 0, 1], [1, 0, 0], [1, 0, 0]]
+1 (18, 21) forbid [1, 2, 3, 6, 7, 9, 10, 11, 12, 14, 17, 18, 19, 20, 22, 24, 25, 26, 28, 30] cells [4, 3, 0, 0, 0]
+1 (35, 41) forbid [3, 28] cells [96, 180, 98, 12, 0]
+stage 1 old, new, image [[1, 0, 0], [1, 0, 1], [1, 0, 0]]
+total H2 old, new, image [1, 1, 0]
+```
+
+</details>
+
+<details>
+<summary>第8回 検算 16　査読での八点の追試</summary>
+
+先行なしの二つの連結グラフ。§75.1 の切断と順序を全て調べる。最後の空間の型は本文の導出による。
+
+```python
+"""An eight-event test where both H2 groups are nonzero, both kappas
+positive.  No precedence.  Independent of the search in the report."""
+from itertools import permutations,product,combinations
+from collections import Counter
+V=set(range(8)); U=set(range(5)); W={0,1,5,6,7}
+A=[(a,b,10) for a in (0,1) for b in (2,3,4)]+[(0,5,1),(5,6,1),(6,7,1)]
+B=[(0,1,10),(1,5,10),(5,6,20),(6,7,20),(0,2,1),(2,3,1),(3,4,1)]
+caps=(45,27)
+def cuts(vertices):
+    for n in range(1,len(vertices)):
+        yield from map(set,combinations(sorted(vertices),n))
+def val(S,g):return sum(w for i,j,w in g if (i in S)!=(j in S))
+def admissible(s,t):return val(s,A)<=t[0] and val(s,B)<=t[1]
+def orders(vertices):
+    for p in permutations(sorted(vertices)):yield p,[set(p[:i]) for i in range(1,len(p))]
+def main():
+    lower=tuple(min(val(s,g) for s in cuts(V)) for g in (A,B))
+    assert lower==(1,1)
+    enlarged=tuple(2*b-k for b,k in zip(caps,lower))
+    print("caps, kappas, new",caps,lower,enlarged)
+    oldcount=Counter();newcount=Counter()
+    for s in cuts(V):
+        bad1=s&U in ({0,1},{2,3,4})
+        bad2=val(s,B[:4])>20
+        alt=s&W in ({0,5,7},{1,6})
+        assert (val(s,A)>45)==bad1 and (val(s,B)>27)==bad2
+        assert val(s,A)<=89 and (val(s,B)>53)==alt
+        oldcount[bad1,bad2]+=1;newcount[alt]+=1
+    print("old bad flags and new alternating",dict(oldcount),dict(newcount))
+    good={p for p,f in orders(W) if all(val(s,B[:4])<=20 for s in f)}
+    base={(0,1,5,6,7),(1,0,5,6,7)}
+    assert good==base|{p[::-1] for p in base}
+    print("old P5 orders",sorted(good))
+    for label,threshold in [("old",caps),("new",enlarged)]:
+        indices=[p for p,f in orders(V) if all(admissible(s,threshold) for s in f)]
+        print(label,"admissible total orders",len(indices),"example",indices[0])
+    print("old has two copies of S2, new one S2, inclusion factors up to homotopy through two points")
+if __name__=="__main__":main()
+```
+
+標準出力
+```text
+caps, kappas, new (45, 27) (1, 1) (89, 53)
+old bad flags and new alternating {(False, False): 86, (False, True): 152, (True, False): 8, (True, True): 8} {False: 238, True: 16}
+old P5 orders [(0, 1, 5, 6, 7), (1, 0, 5, 6, 7), (7, 6, 5, 0, 1), (7, 6, 5, 1, 0)]
+old admissible total orders 840 example (0, 2, 1, 3, 4, 5, 6, 7)
+new admissible total orders 32256 example (0, 1, 2, 3, 4, 5, 6, 7)
+old has two copies of S2, new one S2, inclusion factors up to homotopy through two points
+```
+
+</details>
+
+<details>
+<summary>第8回 検算 17　装置・共有資料・照会単位の確認</summary>
+
+五イベントの順列から同時刻の候補を作り直し、二元の階数、費用、停止可否を計算する。最後は版別資料とジョブごとの記録の料金の区別。
+
+```python
+from itertools import permutations
+from collections import Counter
+from math import factorial,comb
+E=[(a,b) for a in (0,1) for b in (2,3,4)]
+def cost(x):
+    return sum(x.index(b)<x.index(a) for a,b in E)
+def peak(x):
+    return max(sum((a in x[:k])!=(b in x[:k]) for a,b in E) for k in range(1,5))
+def cell(order,mask):
+    c=[]
+    for i,v in enumerate(order):
+        if i and mask>>(i-1)&1:c[-1]|=1<<v
+        else:c.append(1<<v)
+    return tuple(c)
+indices=range(5)
+def rank(cols):
+    piv={}
+    for x in cols:
+        while x:
+            i=(x&-x).bit_length()-1
+            if i not in piv:
+                piv[i]=x
+                break
+            x^=piv[i]
+    return len(piv)
+def d(cells,cofaces):
+    # A facet is a refinement obtained by merging exactly one adjacent pair.
+    lookup={c:i for i,c in enumerate(cofaces)}
+    cols=[0]*len(cofaces)
+    for row,x in enumerate(cells):
+        for i in range(len(x)-1):
+            y=x[:i]+(x[i]|x[i+1],)+x[i+2:]
+            if y in lookup:cols[lookup[y]]|=1<<row
+    return rank(cols)
+for capacity in (4,6):
+    schedules=list(permutations(indices))
+    allowed=[x for x in schedules if peak(x)<=capacity]
+    cells=[[] for _ in indices]
+    # The top vertex set of each face determines whether the whole face is allowed.
+    for m in range(16):
+        n=Counter(cell(x,m) for x in schedules)
+        a=Counter(cell(x,m) for x in allowed)
+        cells[m.bit_count()].extend(c for c in n if n[c]==a[c])
+    r=[d(cells[i],cells[i+1]) for i in range(4)]
+    assert r==([95,85,12,0] if capacity==4 else [119,121,29,1])
+    print('capacity, ranks, cheapest, multiplicity, no stop slot',capacity,r,
+          min(map(cost,allowed)),sum(cost(x)==min(map(cost,allowed)) for x in allowed),
+          sum(peak(x)<capacity for x in allowed))
+n=11
+print("release bits when all allowed",factorial(n)*(n-3)//2+1)
+print("clock words",32*(31**2*15**2+comb(32,3)*15+4096*15))
+for batches in (1,256):
+    price=3+3*batches
+    print("batches, cost with 4 MiB and 1 MiB",batches,
+          [37+device+price/8 for device in (4,1)])
+```
+
+標準出力
+```text
+capacity, ranks, cheapest, multiplicity, no stop slot 4 [95, 85, 12, 0] 1 12 48
+capacity, ranks, cheapest, multiplicity, no stop slot 6 [119, 121, 29, 1] 0 12 96
+release bits when all allowed 159667201
+clock words 11266080
+batches, cost with 4 MiB and 1 MiB 1 [41.75, 38.75]
+batches, cost with 4 MiB and 1 MiB 256 [137.375, 134.375]
 ```
 
 </details>
