@@ -12,7 +12,7 @@ use crate::ir::result::multi_lift::MultiLiftOutcomeDetail;
 use crate::ir::result::{SilenceReason, SolverDetail, SolverOutcome, Verdict};
 use crate::ir::term::{CoeffDomain, ScalarLit};
 use crate::solver::runner::TaskRunner;
-use num_bigint::{BigInt, BigUint};
+use num_bigint::BigInt;
 
 pub(super) fn map_algebra_err(err: AlgebraError) -> SilenceReason {
     SilenceReason::from_algebra_with(err, |other| SilenceReason::FiniteEnumerationOutOfScope {
@@ -35,10 +35,10 @@ pub(super) fn scalar_lit_to_rat(lit: &ScalarLit) -> Result<Rat, SilenceReason> {
 
 pub(super) fn scalar_lit_to_fp_checked(
     lit: &ScalarLit,
-    p: &BigUint,
+    zero: &FpElem,
 ) -> Result<FpElem, SilenceReason> {
-    let domain = CoeffDomain::Fp(p.clone());
-    FpElem::from_scalar_lit_in_domain(lit, &domain).map_err(|err| {
+    let domain = CoeffDomain::Fp(zero.modulus().clone());
+    zero.cast_scalar_lit(lit).map_err(|err| {
         SilenceReason::from_algebra_with(err, |_| SilenceReason::UnsupportedCoeffRing {
             domain: domain.clone(),
             detail: "incompatible scalar literal in Fp multi_lift task".to_owned(),
@@ -100,7 +100,7 @@ pub fn solve_multi_lift_task(task: &CheckedMultiLiftTask) -> SolverOutcome {
                                 tl,
                                 &zero,
                                 |e, b| Poly::from_expr_fp(e, b, p),
-                                |lit| scalar_lit_to_fp_checked(lit, p),
+                                |lit| scalar_lit_to_fp_checked(lit, &zero),
                                 &limits,
                                 r.checks_mut(),
                             )?
@@ -140,7 +140,7 @@ pub fn solve_multi_lift_task(task: &CheckedMultiLiftTask) -> SolverOutcome {
                                 fr,
                                 &zero,
                                 |e, b| Poly::from_expr_fp(e, b, p),
-                                |lit| scalar_lit_to_fp_checked(lit, p),
+                                |lit| scalar_lit_to_fp_checked(lit, &zero),
                                 &limits,
                                 r.checks_mut(),
                             )?

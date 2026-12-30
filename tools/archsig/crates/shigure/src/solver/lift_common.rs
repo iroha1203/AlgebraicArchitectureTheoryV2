@@ -270,11 +270,11 @@ pub(crate) fn lit_to_z(lit: &ScalarLit) -> Result<BigInt, AlgebraError> {
     BigInt::from_scalar_lit_in_domain(lit, &CoeffDomain::Z)
 }
 
-pub(crate) fn lit_to_fp(lit: &ScalarLit, p: &BigUint) -> Result<FpElem, AlgebraError> {
+pub(crate) fn lit_to_fp(lit: &ScalarLit, zero: &FpElem) -> Result<FpElem, AlgebraError> {
     match lit {
-        ScalarLit::Fp { .. } => FpElem::from_scalar_lit_in_domain(lit, &CoeffDomain::Fp(p.clone())),
+        ScalarLit::Fp { .. } => zero.cast_scalar_lit(lit),
         other => Err(AlgebraError::DomainMismatch {
-            expected: format!("Fp({p})"),
+            expected: format!("Fp({})", zero.modulus()),
             actual: other.domain().to_string(),
         }),
     }
