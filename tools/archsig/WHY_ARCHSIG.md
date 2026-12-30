@@ -158,9 +158,14 @@ In real-world AI-driven engineering, ArchSig complements LLMs across five struct
 
 1. **Millisecond deterministic CI at zero marginal cost**: Instead of spending tens of seconds and reasoning tokens on every commit, ArchSig gates PRs in tens of milliseconds at zero marginal API cost—with 100% byte-identical determinism across `--jobs` parallelism.
 2. **Cryptographic audit evidence & tamper detection**: Rather than ephemeral prose judgments, every verdict produces source-anchored (`archsig.lock`) and self-digest-verified `evidence.json` artifacts showing exactly why a property held or failed.
-3. **Context & QA test compression on large codebases**: Pinpointing only violated files and impacted Laws avoids scanning healthy files and compresses PR QA test specifications strictly to what changed (`diff --impact` -> `verify --from-diff` / `plan-obs --test-cases --from-diff`).
-4. **Unified IR amortization & automatic drift tracking**: One concise model drives verification, localization, zero-regression repair, impossibility proofs, concurrent PR merging, QA test design, and TLA+ export—while `lock --relocate` automatically tracks pure source line shifts.
-5. **Fail-closed convergence against LLM observation drift**: On ambiguous semantic code paths, independent LLM readings can flip verdicts. ArchSig blocks silent `llm_candidate` overwrites of mechanically confirmed `static_analysis` slots and uses `--candidate` + `triage` to isolate the minimal disagreements that require operational clarification.
+3. **Context & QA test compression on large codebases**: Pinpointing only violated files and hunk-precise impacted Laws (`git diff -U0 | archsig diff --impact --changed-diff -`) avoids scanning healthy files and compresses PR QA test specifications (`verify --from-diff` / `plan-obs --test-cases --from-diff`). On small scalar-only models, full `verify` is already fast enough that baseline-loading overhead dominates; the incremental path shines on heavy pairwise/quantified checks and QA test compression.
+4. **Unified IR amortization & automatic drift tracking**: One concise model drives verification, localization, zero-regression repair, impossibility proofs, concurrent PR merging, QA test design, and TLA+ export. That single model also covers `verify --include-optional` for blocking vs. advisory checks, `solve --each-violating` for multi-subject repair, and `lock --relocate` for pure line shifts.
+5. **Fail-closed convergence against LLM observation drift**: On ambiguous semantic code paths, independent LLM readings can flip verdicts. ArchSig blocks silent `llm_candidate` overwrites of `static_analysis` slots and supports finite `Text` and enum candidate triage. Multiple observer snapshots can be compared via `triage --compare` to isolate verdict-flipping slots and promoted via `record --adopt` (`observed via human_adopted`).
+
+### Practical Boundaries (What ArchSig Is—and Is Not—For)
+
+- **Continuous compliance & production hardening, not CVE fuzzing**: ArchSig excels at auditing gaps between your production security/compliance profile and framework development defaults or semantic pitfalls (such as implicit type coercion) with exact source anchors. It does not replace upstream CVE fuzzers, dynamic security scanners, or runtime profiling.
+- **Complementary to linters and real tests**: Keep single-file syntax/type checks in existing linters (ingesting confirmed facts as `static_analysis`), and treat model verification (`exact_algebraic_model` / `bounded_model_check`) alongside—never as a substitute for—unit/integration tests and runtime verification.
 
 ---
 
@@ -173,9 +178,9 @@ Comparing ArchSig with formal methods and theorem provers can make it sound like
 - **Lean theorem proving**: Built for formal mathematical proofs, making it hard to drop directly into everyday feature development
 - **ArchSig**: The SHIGURE engine handles the mathematics under the hood—**you do not need to know algebraic geometry or write formal specifications from scratch**
 
-With the bundled AI agent SKILLs ([`archsig-spec-check`](skills/archsig-spec-check/SKILL.md), [`archsig-diff-check`](skills/archsig-diff-check/SKILL.md), [`archsig-design-explore`](skills/archsig-design-explore/SKILL.md), [`archsig-test-design`](skills/archsig-test-design/SKILL.md), and others), you can start casually from **a single PRD, a production hardening profile, or a cross-service invariant** alongside your existing repository.
+With the bundled AI agent SKILLs ([`archsig-spec-check`](skills/archsig-spec-check/SKILL.md), [`archsig-diff-check`](skills/archsig-diff-check/SKILL.md), [`archsig-design-explore`](skills/archsig-design-explore/SKILL.md), [`archsig-test-design`](skills/archsig-test-design/SKILL.md), and others), you can start casually from **a single PRD, the bundled production hardening profile (`profile-production-hardening` with `verify --include-optional`), or a cross-service invariant** alongside your existing repository.
 
-Your AI agent reads the spec and codebase to build the schema, Laws, and ArchMap, while ArchSig computes consistency, zero-regression repairs, and diff-scoped QA test specifications. From that lightweight start, you can grow naturally into 3+ branch PR merge checks, pre-implementation future-resilience comparisons, zero-downtime staged migrations, and TLA+ round-trip verification.
+Your AI agent reads the spec and codebase to build the schema, Laws, and ArchMap, while ArchSig computes consistency, zero-regression repairs, and diff-scoped QA test specifications. From that lightweight start, you can grow naturally into multi-observer convergence (`triage --compare` -> `record --adopt`), 3+ branch PR merge checks, pre-implementation future-resilience comparisons, zero-downtime staged migrations, and TLA+ round-trip verification.
 
 ---
 

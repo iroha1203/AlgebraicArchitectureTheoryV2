@@ -1,6 +1,6 @@
 # 統一出力封筒（`archsig.response/1`）と監査証跡仕様
 
-本書は、ArchSig v0.6.x（現行 v0.6.1、仕様識別子 `archsig/0.6.0`）の全コマンドが返す **統一出力封筒（`archsig.response/1`）**、型付きハンドル、自動行番号解決付き `findings[]`、AI 自律ループ用の `next_actions[]`、`proof_scope`、監査証跡（`evidence.json`）、および `-H` / `--human` 表示形式を規定する。
+本書は、ArchSig v0.6.x（仕様識別子 `archsig/0.6.0`）の全コマンドが返す **統一出力封筒（`archsig.response/1`）**、型付きハンドル、自動行番号解決付き `findings[]`、AI 自律ループ用の `next_actions[]`、`proof_scope`、監査証跡（`evidence.json`）、および `-H` / `--human` 表示形式を規定する。
 
 旧版の `ShigureOutcome`（22 個の縦割り `Option` 欄）および基本チェックと SHIGURE エンジンで分かれていた旧版の別フォーマット出力は完全に廃止する。
 
@@ -191,7 +191,7 @@ Scope: exact_algebraic_model | backends=[snf, integer_obstruction] | freshness=f
 Evidence: .archsig/evidence/h_sol_9f2a4c.json (inspect via `archsig show h_sol_9f2a4c --evidence`)
 ```
 
-* **v0.6.1 `-H` 出力品質規約**:
+* **v0.6.x `-H` 出力品質規約**:
   * 欠測スロット（`missing_slots`）および `record_observation` の `suggested_locations`（`path:L1-L2`）を表示する。
   * `solve --why-not` は生 IR AST ダンプや 3 重出力を行わず、表面 DSL 表記（`a.tier >= 1 implies a.balance == 100` 等）で表示する。
   * 小さな配列・小オブジェクト・分岐名・反例引数・`certificates` 要約を展開表示し、SHIGURE 内部マングル名（`v_Schema_Entity_field`, `ext_...` 等）はファイルパス境界を保護したうえで `Entity.field` へ復元する。

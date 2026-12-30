@@ -89,20 +89,21 @@
 - **`modular_domain_expansion_leak`（`compose --compare-reading --coeff-target` の exit `1`）**: 整数・有理仕様を剰余系（`Fp(p)` 等）へ丸めた際、本来排他的な操作ガードが同時成立するすり抜け入力が発生した、または出力値が一意に定まらなくなった状態です。`detail.leaked_witness_vectors` を確認し、ガード条件または値変換を見直してください。
 - **`derived_intersection_tor1_nonzero`（`solve --diagnose` の warning 診断）**: 共通解自体は存在しても複数ルールが冗長に重なっており、わずかな仕様変更で解が消滅しやすい状態です（`detail.witness_polys` と `evidence.json` の `derived_tor1` を参照）。ルール間の重複や従属制約を整理してください。
 - **`spectral_mode_mismatch` / `spectral_monodromy_obstruction`（`compose --compare-reading` の exit `1` / `plan-obs --interpretation` の warning 診断）**: 線形遷移の固有モードが粗い仕様と細かい実装で一致しない（`spectral_mode_mismatch`）、またはパラメータ変化に伴って固有モードが入れ替わり単一の安定モードを選べない状態です（`spectral_monodromy_obstruction`）。線形遷移規則または分岐パラメータ条件を見直してください。
-- **`duplicate_field_assignment` / `cross_origin_overwrite_blocked`（exit `65`）**: 同一の `subject`/`update` ブロック内での重複スロット代入、または同一スナップショット内で `static_analysis` / `human_adopted` の確定値へ異なる値の `llm_candidate` を上書きしようとすると拒否されます。食い違いは `--candidate` で併存させて `archsig triage` で解決するか、新スナップショット（`--extends`）へ記録してください。
-- **`goal_references_pre_state_of_allowed_slot` / `out_of_scope_subject_violations`（`solve` の exit `1`）**: `change` ブロック内の `goal`/`invertible` で `allow` 対象フィールドにプライム（`'`）を付け忘れると事前状態が制約され即座に不成立になるため、事後状態は `x.f'` と明記します。複数個体が同時に違反しているときに単一引数 `change` を実行した場合は、出力された `next_actions` の個体別 `--bind p=@snap/subj` コマンドに沿って修復してください。
+- **`duplicate_field_assignment` / `cross_origin_overwrite_blocked`（exit `65`）**: 同一の `subject`/`update` ブロック内での重複スロット代入、または同一スナップショット内で `static_analysis` / `human_adopted` の確定値へ異なる値の `llm_candidate` を上書きしようとすると拒否されます。`.archmap` の手編集ではなく `archsig record` 経由で記録し、食い違いは `--candidate` で併存させて `archsig triage`（複数観測者間は `triage --compare` → `record --adopt`）で解決するか、新スナップショット（`--extends`）へ記録してください。
+- **`goal_references_pre_state_of_allowed_slot` / `out_of_scope_subject_violations`（`solve` の exit `1`）**: `change` ブロック内の `goal`/`invertible` で `allow` 対象フィールドにプライム（`'`）を付け忘れると事前状態が制約され即座に不成立になるため、事後状態は `x.f'` と明記します。複数個体が同時に違反しているときに単一引数 `change` を実行した場合は、独立修復できるケースでは `solve --each-violating` を利用するか、出力された `next_actions` の個体別 `--bind p=@snap/subj` コマンドに沿って修復してください。
 - **部分グラフ DAG キャッシュ（`.archsig/cache/subgraph/`）**: 一部のパッチ編集後も未編集パッチ要約を決定論的に再利用します（`--no-cache` 実行時と stdout / `evidence.json` は 1 バイト単位で同一）。
 
 ## 5. 実践モデリング＆パフォーマンス・チューニング指針
 
-ArchSig の精度と高速性を実戦コードベースで最大限引き出すための 6 つの設計習慣です。
+ArchSig の精度と高速性を実戦コードベースで最大限引き出すための 7 つの設計習慣です。
 
 1. **ファイル／クラス単位で `subject` を分ける**: 監査証跡の `locations[]` でピンポイントのファイル・1-based 行範囲を得るため、複数ファイルの事実を 1 つの `subject` にまとめず、ファイルまたはコンポーネント単位で `subject` を分離します。
-2. **スナップショット起点オリジンには変更頻度の低いファイルを割り当てる**: `snapshot v1 by o_base` の起点 `o_base` に頻繁に編集される機能ファイルを置くと、そのファイル変更時に `plan-obs --test-cases --from-diff` が全ルールへ波及します。起点は `package.json`・`Cargo.toml`・`config/manifest.yaml` などの変更頻度の低いファイルにし、各ファイル固有のオリジンは `subject x: T by o_file` で個別に紐づけます。
+2. **スナップショット起点オリジンには変更頻度の低いファイルを割り当て、PR 差分はハンク行粒度で渡す**: `snapshot v1 by o_base` の起点 `o_base` に頻繁に編集される機能ファイルを置くと、そのファイル変更時に `plan-obs --test-cases --from-diff` が全ルールへ波及します。起点は `package.json`・`Cargo.toml`・`config/manifest.yaml` などの変更頻度の低いファイルにし、各ファイル固有のオリジンは `subject x: T by o_file` で個別に紐づけたうえで、PR 差分では `git diff -U0 | archsig diff --impact --changed-diff -` を使ってアンカー外ハンクの不要な波及を抑えます。
 3. **大規模な二重 `forall` は外側量化子を引数へリフトする**: 数百〜数千エンティティ規模で `invariant check(s: System) { forall m in owned<Module>(s). forall d in owned<Dependency>(s). ... }` とネストすると 1 式あたりの評価ステップ上限に当たりやすく並列化も効きにくくなります。外側を引数へ展開した `invariant check(s: System, m: Owned<Module, s>) { forall d in owned<Dependency>(s). ... }` に書くと、各タプルで評価ステップが独立し `--jobs N` 並列実行も最大限に効きます（出力は 1 バイト単位で決定論一致）。
 4. **257 対象以上の大規模ワークスペースでは `--limit max_enum_points` と `--jobs` を併用する**: 既定 `max_enum_points = 256` を超えるモデルでは `--limit max_enum_points=4096 --jobs 4` のように明示引き上げします（プロジェクト恒久設定は `archsig.workspace` の `limit max_enum_points = 4096;`）。
-5. **本番制約 Law・対照実験 Law・ガード付き操作 Law はモジュール分離する**: 異なる目的のルールを別 `law` モジュールへ分け、`--law-module <Mod>`（`compose --merge --law-module` 含む）で明示的にスコープ指定します。
-6. **機械抽出できる事実は `static_analysis`、意味読解は `llm_candidate` へ厳密分離する**: `static_analysis` を土台にすることで異なる取得手段による上書き防止（`cross_origin_overwrite_blocked`）が働き、曖昧な意味スロットの揺らぎだけを `triage` で短時間に収束させられます。
+5. **本番制約・対照実験・ガード付き操作はモジュール分離し、必須と推奨は `required` / `optional` で分ける**: 異なる目的のルールを別 `law` モジュールへ分け、`--law-module <Mod>`（`compose --merge --law-module` 含む）で明示的にスコープ指定します。本番硬化プロファイルでは必須要件を `invariant required`、フレームワークの開発用デフォルト設定との差分確認や推奨事項を `invariant optional` に分け、`verify --include-optional` で非ブロッキング警告として併記監査することで過剰な誤検知による CI ブロックを避けられます。
+6. **機械抽出事実は `static_analysis`、意味読解は `llm_candidate` へ分離し、複数観測者で収束させる**: `static_analysis` を土台にすることで異なる取得手段による上書き防止（`cross_origin_overwrite_blocked`）が働きます。曖昧な意味スロットで複数観測者の判定が割れた場合は `archsig triage --compare` で判定反転箇所を抽出し、運用境界を明文化して人間が確認した選択を `archsig record --adopt` で `observed via human_adopted` へ昇格させます。
+7. **増分検証（`verify --from-diff`）の適用特性を踏まえて使い分ける**: 少数の軽量な単一スカラー不変条件だけのワークスペースでは全件 `verify` 自体が非常に高速なため、ベースライン読込等の固定費が支配的になり `verify --from-diff` が全件 `verify` と同水準になることがあります（結果は全件 `verify` と 100% 一致します）。増分ワークフローは、ペアワイズ・多重全称評価などの高負荷モデルでの再検証高速化、`plan-obs --test-cases --from-diff` による QA テスト仕様の圧縮、および影響宣言と未モデル化変更パスの精密な切り分けで最も高い効果を発揮します。
 
 ## 6. 日英用語対応表
 

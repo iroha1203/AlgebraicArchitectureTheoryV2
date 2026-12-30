@@ -157,9 +157,14 @@ ArchSig は単体でもルール検証・違反診断・修復探索・変更統
 
 1. **ミリ秒の決定論 CI とゼロ限界コスト**: 推論 API に数十秒かける代わりに、毎コミットを数十ミリ秒・追加 API コストなしで決定論的にゲートできます（並列実行しても出力は 1 バイト単位で一致）。
 2. **改ざん検知付きの暗号学的監査証跡**: LLM の揮発的な文章判断ではなく、ソース行アンカー（`archsig.lock`）と自己ダイジェスト検証付きの `evidence.json` により「どの根拠からなぜ成立／反証したか」を再現・監査できます。
-3. **大規模コードベースの読込節約と QA テスト圧縮**: 違反箇所と影響ルールだけをピンポイント特定するため、健全なファイルの走査や無関係なテスト仕様の生成を大幅に削減できます（`diff --impact` → `verify --from-diff` / `plan-obs --test-cases --from-diff`）。
-4. **統一 IR の多目的再利用によるコスト回収とドリフト自動追従**: 1 つの統一モデルから「検証・局所説明・無回帰修復・不可能証明・並行 PR 合流・QA テスト設計・TLA+ 導出」を一気通貫で計算でき、コード編集に伴う行ずれも `lock --relocate` で自動追従します。
-5. **LLM の観測ゆらぎに対するフェイルクローズ収束**: 曖昧なコードでは LLM 同士でも判定が割れ得ます。ArchSig は機械確定の `static_analysis` に対する `llm_candidate` の無断上書きをブロックし、`--candidate` と `triage` によって確認すべき最小の食い違いだけへ収束させます。
+3. **大規模コードベースの読込節約と QA テスト圧縮**: Unified Diff ハンク行粒度で影響ルールだけを特定することで（`git diff -U0 | archsig diff --impact --changed-diff -`）、健全なファイルの走査や無関係なテスト仕様の生成を抑えられます（`verify --from-diff` / `plan-obs --test-cases --from-diff`）。なお、軽量な単一スカラー不変条件だけの小規模モデルでは全件 `verify` 自体が十分高速なため、増分経路はペアワイズ等の高負荷評価や QA テスト圧縮で特に効果を発揮します。
+4. **統一 IR の多目的再利用によるコスト回収とドリフト自動追従**: 1 つの統一モデルで検証・局所説明・無回帰修復・不可能証明・並行 PR 合流・QA テスト設計・TLA+ 導出を一貫計算できます。必須／推奨チェックの分離（`verify --include-optional`）、複数違反個体の独立修復（`solve --each-violating`）、行ずれの自動追従（`lock --relocate`）も同じモデル上で完結します。
+5. **LLM の観測ゆらぎに対するフェイルクローズ収束**: 曖昧なコードでは LLM 同士でも判定が割れ得ます。ArchSig は機械確定の `static_analysis` に対する `llm_candidate` の無断上書きを遮断し、有限 `Text`・enum 候補を含む `--candidate` トリアージに対応します。さらに複数観測者のスナップショットを `triage --compare` で比較して判定反転箇所だけを抽出し、人間確定後に `record --adopt` で `observed via human_adopted` へ昇格できます。
+
+### 実務上の適用境界（得意な領域と役割分担）
+
+- **CVE ファザー代替ではなく、継続的な仕様・本番硬化監査**: ArchSig は、自プロジェクトの本番セキュリティ／コンプライアンス基準とフレームワークの開発用デフォルト設定・仕様上の落とし穴（暗黙の型変換など）との差分を、コードアンカー付きで継続監査する用途に適しています。上流 OSS のゼロデイ探索用 CVE ファザー、動的セキュリティスキャナ、実行時プロファイラの代替ではありません。
+- **既存 Linter と実テストとの補完関係**: 単一ファイル内の構文・型チェックは既存 Linter へ任せて結果を `static_analysis` として取り込み、モデル検証（`exact_algebraic_model` / `bounded_model_check`）は単体・統合テストや実行時確認を置き換えるのではなく補完する位置づけで使います。
 
 ---
 
@@ -172,9 +177,9 @@ ArchSig は単体でもルール検証・違反診断・修復探索・変更統
 - **Lean 定理証明**: 数学的な定式化と証明が前提となり、通常の開発フローには組み込みにくい
 - **ArchSig**: 計算核は SHIGURE エンジンが担う一方、**利用者は数学や形式仕様をゼロから書く必要がありません**
 
-ArchSig には AI エージェント向けの同梱 SKILL 群（[`archsig-spec-check`](skills/archsig-spec-check/SKILL.md)・[`archsig-diff-check`](skills/archsig-diff-check/SKILL.md)・[`archsig-design-explore`](skills/archsig-design-explore/SKILL.md)・[`archsig-test-design`](skills/archsig-test-design/SKILL.md) など）が用意されています。まずは **手元の PRD 1 枚、本番硬化プロファイル、あるいは複数サービスをまたぐ設計規約と既存リポジトリ** からカジュアルに始められます。
+ArchSig には AI エージェント向けの同梱 SKILL 群（[`archsig-spec-check`](skills/archsig-spec-check/SKILL.md)・[`archsig-diff-check`](skills/archsig-diff-check/SKILL.md)・[`archsig-design-explore`](skills/archsig-design-explore/SKILL.md)・[`archsig-test-design`](skills/archsig-test-design/SKILL.md) など）が用意されています。まずは **手元の PRD 1 枚、同梱の本番硬化プロファイル（`profile-production-hardening` と `verify --include-optional`）、あるいは複数サービスをまたぐ設計規約と既存リポジトリ** からカジュアルに始められます。
 
-AI エージェントがコードと仕様を読み取ってスキーマ・Law・ArchMap を組み立て、ArchSig が整合性・無回帰修復・差分 QA テスト仕様を計算します。そこから 3 本以上の並行 PR 合流、将来要求耐性の設計比較、ゼロダウンタイム段階移行、TLA+ 実機連携へと段階的に広げられます。
+AI エージェントがコードと仕様を読み取ってスキーマ・Law・ArchMap を組み立て、ArchSig が整合性・無回帰修復・差分 QA テスト仕様を計算します。そこから複数観測者の収束（`triage --compare` → `record --adopt`）、3 本以上の並行 PR 合流、将来要求耐性の設計比較、ゼロダウンタイム段階移行、TLA+ 実機連携へと段階的に広げられます。
 
 ---
 

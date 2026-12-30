@@ -15,7 +15,7 @@
 - **No JSON input & no manual digests**: JSON syntax inputs are rejected with exit `65`. 1-based source provenance anchors `@ "rel/path:L1-L2"` may be placed on `origin` declarations or directly on individual facts (`subject` / `update` / field assignments / `candidate` / `branch` / `trace`). Re-observing an anchor with explicit `--at` via `archsig record` atomically syncs that anchor in `archsig.lock` without masking unrelated drifted anchors.
 - **Exact numeric domains**: Arbitrary-precision integers `Z`, exact rationals `Q` (`3/2`; integer literals adapt in `Q` context), and prime finite fields `Fp(p)` (`2 mod 7`). Floating-point literals (`1.5`), `-0`, `1/0`, and composite `mod` are rejected with exit `65`.
 - **Conclusion-injection guard**: Identifiers such as `is_violation`, `has_mismatch`, `verdict`, `obstruction`, or `residual_ideal` in `.atoms`/`.archmap` (while domain identifiers like `is_valid` are permitted), or updating a `fix`ed field inside `allow`, trigger `conclusion_injection` (exit `65`).
-- **Same-snapshot duplication & provenance guard**: Duplicate field assignments within the same `subject`/`update` block (`duplicate_field_assignment`) and conflicting same-snapshot `llm_candidate` overwrites on `static_analysis` or `human_adopted` slots (`cross_origin_overwrite_blocked`) are rejected automatically with exit `65`. Record conflicting claims with `--candidate` and arbitrate them with `archsig triage`.
+- **Same-snapshot duplication & provenance guard**: Duplicate field assignments within the same `subject`/`update` block (`duplicate_field_assignment`) and conflicting same-snapshot `llm_candidate` overwrites on `static_analysis` or `human_adopted` slots (`cross_origin_overwrite_blocked`) are rejected automatically with exit `65`. Record conflicting claims with `--candidate` (including finite enums and finite `Text` candidates), arbitrate them with `archsig triage` (or `triage --compare` across observer snapshots), and promote human-confirmed choices via `record --adopt` into `observed via human_adopted`.
 
 ### Unified DSL Quick Reference
 
@@ -26,7 +26,7 @@
 | --- | --- |
 | `view` | Pure derived expression (supports `match`, `forall`, `exists`, arithmetic, and helper lookups) |
 | `expose` | Public boundary / observable interface fields shared across modules or replacements |
-| `invariant` | Design rule (`required` or optional, with optional `when` guard) that must hold on observations |
+| `invariant` | Design rule (`required` or `optional`, with optional `when` guard) evaluated on observations (`optional` rules surface as non-blocking warnings via `verify --include-optional`) |
 | `operation` | State transition (unguarded or `when`-guarded) used by `--all-words` and `tla export` |
 | `change` | Permitted edit space (`fix` immutable slots, `allow ... [cost C]`, optional `goal` / `invertible`) |
 | `correspondence` | Structural alignment across schemas, services, or before/after revisions |

@@ -15,7 +15,7 @@
 
 ## 2. Overall Architecture and Three-Valued Verdicts
 
-ArchSig v0.6.1 uses one strict Unified DSL for all inputs, sharing a single lexical grammar and type system. The diagram below summarizes how users, AI agents, source code, Unified DSL files, the ArchSig CLI (SHIGURE engine), TLA+ integration, and outputs connect:
+ArchSig v0.6.x uses one strict Unified DSL for all inputs, sharing a single lexical grammar and type system. The diagram below summarizes how users, AI agents, source code, Unified DSL files, the ArchSig CLI (SHIGURE engine), TLA+ integration, and outputs connect:
 
 ```mermaid
 flowchart TD
@@ -63,13 +63,13 @@ Every observation origin separates **fact status** (`mode`: `observed`, `propose
 ## 5. Full-Lifecycle Scope: From Everyday Basics to Advanced Computation
 
 - **Everyday development basics (where most teams start)**:
-  - Verify PRDs, design specifications, and architectural conventions (layers, ownership, dependencies, caps) with `verify`, and plan minimal next reads with `plan-obs --from`.
-  - Run PR diff impact extraction (`diff --impact`), automatic line-shift tracking (`lock --relocate`), incremental re-verification (`verify --from-diff`), and conflict triage (`triage`).
+  - Verify PRDs, design specifications, and architectural conventions (layers, ownership, dependencies, caps) with `verify` (plus `--include-optional` to separate blocking vs. advisory checks), and plan minimal next reads with `plan-obs --from`.
+  - Run hunk-precise PR diff impact extraction (`diff --impact --changed-diff -`), automatic line-shift tracking (`lock --relocate`), incremental re-verification (`verify --from-diff`), and multi-source / multi-observer conflict convergence (`triage`, `triage --compare` -> `record --adopt`).
   - Derive Law-driven QA test specifications (`plan-obs --test-cases`) and generate interactive Layer 1 + Layer 2+ HTML diagrams (`$archsig-visualize`).
 - **Advanced applications on the same unified model**:
-  - **Cross-file, polyglot, and IaC + app production hardening & coupled zero-regression repair**: Enforce one Law across Terraform, K8s YAML, and app code, blocking naive local fixes with `--why-not` and synthesizing zero-regression repairs with `solve`.
+  - **Cross-file, polyglot, and IaC + app production hardening & coupled zero-regression repair**: Enforce one Law across Terraform, K8s YAML, and app code, blocking naive local fixes with `--why-not` and synthesizing zero-regression repairs with `solve` (including multi-subject independent repair via `--each-violating`).
   - **Higher-order (3+ branch) concurrent PR merges**: Catch global invariant breaks across disjoint PR diffs that pass both `git merge` and every pairwise check (`compose --merge`).
   - **Pre-implementation architecture selection, zero-downtime migrations, impossibility proofs & TLA+ bridging**: Compare future-requirement resilience (`--future-req --compare-law`), reject risky 1-step cutovers (`--migrate`), prove integer/local infeasibility (`--diagnose`), recover black-box dynamics (`--from-trace`), and bridge arbitrary-length checks to TLA+/TLC (`--all-words`, `tla export`/`ingest`).
 - **Complementary tools & non-goals**:
-  - Leave single-file syntax/type checks to existing linters and type checkers, ingesting their confirmed output as `static_analysis` facts to connect with higher-level Laws. Use ArchSig as a continuous design-spec and production-hardening gate that tracks gaps between framework development defaults and production requirements.
-  - **Out of scope**: Automatically editing target application source code or unit tests, runtime latency profiling, or treating bounded/algebraic model re-evaluation as proof of arbitrary unmodeled runtime behavior.
+  - Leave single-file syntax/type checks to existing linters and type checkers, ingesting their confirmed output as `static_analysis` facts to connect with higher-level Laws. Use ArchSig as a continuous design-spec and production-hardening gate that tracks gaps between framework development defaults (or semantic pitfalls) and production requirements—not as a replacement for upstream CVE fuzzers.
+  - **Out of scope**: Automatically editing target application source code or unit tests, CVE fuzzing or dynamic security scanning, runtime latency profiling, or treating bounded/algebraic model re-evaluation as proof of arbitrary unmodeled runtime behavior.

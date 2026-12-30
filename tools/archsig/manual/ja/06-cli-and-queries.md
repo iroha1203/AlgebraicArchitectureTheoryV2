@@ -16,13 +16,13 @@
 | 中核計算 | `verify` | 設計ルール検証（既定 1 invariant あたり上限 50 件まで違反列挙、`--include-optional` で `optional` 非ブロッキング警告併記）・式評価・未観測あり段階検証・増分再検証・連続操作の安全性・局所修正可否判定: `archsig verify [--snapshot S] [--law-module M] [--target DECL]... [--max-violations N \| --all-violations] [--include-optional] [--eval V \| --on H \| --from-diff H [--baseline H] \| --all-words [--op OP]... \| --closed-scope]` |
 | 中核計算 | `solve` | 修正案探索（複数違反個体の自動独立修復 `--each-violating`・最小実デルタ優先順位付け対応）・構造再利用（`--from`＋任意の `--allow-scope`/`--freeze`/`--change`/`--req-dir`）・最小変更範囲・コスト最適化・不成立診断・将来要求比較・却下理由照会: `archsig solve (--change DECL \| --from HANDLE [--allow-scope SLOTS \| --freeze SLOTS \| --change DECL] [--req-dir P=V]...) [--snapshot S \| --on H] [--law-module M] [--each-violating] [--diagnose] [--optimize ...] [--future-req DECL] [--rational-relax] [--why-not ASSIGN]` |
 | 中核計算 | `compose` | チームモデル統合・並行 PR 合流（`--law-module MOD` 絞り込み対応）・公開 API の不足検出・内部差し替え検証・段階移行・仕様と実装の粒度比較: `archsig compose (--assemble \| --merge ... [--law-module MOD] \| --visibility \| --internal-replace \| --migrate DECL \| --compare-reading)` |
-| 中核計算 | `triage` | 複数情報源の食い違い優先順位付け（有限 enum・有限 `Text` 含む）・マルチ観測者比較（`--compare`）・ID 別名の同一性チェック: `archsig triage ([--snapshot S] \| --compare S1 S2... \| --aliases ...) [--law-module M] [--target DECL]...` |
+| 中核計算 | `triage` | 複数情報源の食い違い優先順位付け（有限 enum・有限 `Text` 含む）・複数観測者比較（`--compare`）・ID 別名の同一性チェック: `archsig triage ([--snapshot S] \| --compare S1 S2... \| --aliases ...) [--law-module M] [--target DECL]...` |
 | 中核計算 | `plan-obs` | 不足観測・目標粒度別比較・適応絞り込み・トレースからの最小実現復元/予測・操作グラフ決定性診断・Law 駆動 QA テスト設計＆カバレッジ診断: `archsig plan-obs (--from H \| --interpretation ID [--goal G] [--observe K=V]... [--adaptive] \| --from-trace ID [--predict W]... \| --op-graph [--snapshot S] [--expose E]... [--law-module M] \| --check-fibers \| --test-cases [--from-diff H \| --from-tla H \| --on H] \| --coverage)` |
 | 中核計算 | `diff` | 影響範囲算出（`--changed -` パス・`--changed-diff -` Unified Diff ハンク行粒度・未モデル化パス分類対応）・スナップショット／候補間比較: `archsig diff (--impact [--changed PATH\|-] [--changed-diff PATH\|-] \| <SNAP1> [<SNAP2> \| --on H]) [--target DECL]... [--snf-reuse]` |
 | 照会・連携 | `show` | 保存済みハンドル・候補割当て・`evidence.json` 抽出: `archsig show <HANDLE>[#<IDX>] [--evidence] [--candidate IDX]` |
 | 照会・連携 | `explain` | 判定根拠（観測事実・適用範囲・英語統一されたバックエンド/証明証跡・`ir_sync`＋`drifted` 再実行案内）のオフライン照会: `archsig explain <HANDLE>[#<IDX>] [--candidate IDX]`（`-H` で 4 セクション表示） |
 | 照会・連携 | `tla` (`export` / `ingest`) | TLA+/`.cfg`/`tla-mapping.json` 導出（`--from-mapping`・複数主体・`--op`/`--state-constraint`/`--eventually`/`--fairness`）と TLC ログ還流（6 区分＋タイムライン）: `archsig tla export ...` / `archsig tla ingest ...` |
-| 情報 | `version` | バージョン（`0.6.1`）・出力形式・仕様識別子（`archsig/0.6.0`）返却: `archsig version` |
+| 情報 | `version` | バイナリ版数（例: `0.6.1`）・出力形式・仕様識別子（`archsig/0.6.0`）返却: `archsig version` |
 | 情報 | `help` | コマンド一覧と共通フラグ返却: `archsig help [COMMAND]` |
 
 ---
@@ -86,9 +86,24 @@ archsig record --map maps/topology.archmap --snapshot v1 \
 archsig verify --snapshot v1 --max-violations 10 -H
 archsig verify --snapshot v1 --all-violations -H
 
+# 必須要件（required）に加え任意チェック（optional）を非ブロッキング警告として併記監査（--locked は archsig lock 済み前提）
+archsig verify --snapshot v_dev_defaults --include-optional --locked -H
+
 # 特定の修正案がなぜ却下されるかを完全パッチ照会で一括診断（未指定欄は baseline 固定、=missing 可）
 archsig solve --change TimeoutPolicy.retune_timeouts --snapshot v1 \
   --why-not t1.auth_ms=210,t1.db_ms=40 -H
+
+# 複数の違反個体を独立修復して単一ハンドルへ合成（--jobs 決定論並列対応）
+archsig solve --change FleetLaw.fix_svc --snapshot v1 --each-violating --jobs 4 -H
+
+# Unified Diff ハンク行粒度で影響宣言を精密抽出し、影響ルールのみ増分再検証
+git diff -U0 | archsig diff --impact --changed-diff -
+archsig verify --from-diff h_dif_XXXXXX --baseline h_ver_YYYYYY -H
+
+# 複数観測者スナップショット比較と人間確定候補の observed via human_adopted 昇格
+archsig triage --compare obs_auditor obs_architect obs_qa -H
+archsig record --map maps/cfg.archmap --adopt h_tri_XXXXXX#0 \
+  --snapshot v2_adopted --extends v1 --origin human_adjudicated
 
 # 保存済みハンドルの判定根拠をオフライン照会（-H で 4 セクション・ir_sync 状態を表示）
 archsig explain h_sol_XXXXXX -H

@@ -1,6 +1,6 @@
 # ArchSig 日本語マニュアル
 
-ArchSig v0.6.1 の利用者向けマニュアルです。同梱 SKILL 群（`skills/`：専門 5 本［`archsig-test-design` 含む］・統合 `archsig-observe`・ガイド `archsig-help`・共有 `_shared`）を通じた AI エージェント運用から、統一 DSL による入力作成・全 16 CLI コマンドの実行・`archsig.response/1` 出力の読み方・13 の実践利用ケース・大規模チューニングとトラブルシューティングまでを体系的に解説します。
+ArchSig v0.6.x の利用者向けマニュアルです。同梱 SKILL 群（`skills/`：専門 5 本［`archsig-test-design` 含む］・統合 `archsig-observe`・ガイド `archsig-help`・共有 `_shared`）を通じた AI エージェント運用から、統一 DSL による入力作成・全 16 CLI コマンドの実行・`archsig.response/1` 出力の読み方・13 の実践利用ケース・大規模チューニングとトラブルシューティングまでを体系的に解説します。
 
 [English Manual](../en/README.md) | [言語選択へ戻る](../README.md)
 

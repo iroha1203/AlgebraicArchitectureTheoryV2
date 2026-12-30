@@ -1,6 +1,6 @@
 # 適合基準（全 9 ユースケース・負例・自己モデル）
 
-本書は、ArchSig v0.6.x（現行 v0.6.1、仕様識別子 `archsig/0.6.0`）の I/O 仕様に対する実装の適合性を判定する **必須テストシナリオ（全 9 実践ユースケース＋必須負例＋非機能要件＋自己モデル）** を定める。
+本書は、ArchSig v0.6.x（仕様識別子 `archsig/0.6.0`）の I/O 仕様に対する実装の適合性を判定する **必須テストシナリオ（全 9 実践ユースケース＋必須負例＋非機能要件＋自己モデル）** を定める。
 実装は本書に定める全項目を、統一 DSL 入力・自動ロック・統一出力封筒（`archsig.response/1`）のみで通過しなければならない。
 
 ---
@@ -48,4 +48,4 @@
 4. **協調中断安全性**: `--timeout`・`SIGINT`・`SIGTERM` 中断時に破損ファイルや一時ゴミを残さず、対応終了コード（`124`/`130`/`143`）と `interrupt_kind` で終了すること。
 5. **表現不変性**: ID 名・ファイル分割・コメント・ソースパスを変更しても、数学的に同型な対象に対する判定と解集合の構造が一致すること。
 6. **自己モデル適合**: ArchSig 自身のアーキテクチャ規律・三層分離・16 コマンド上限・疎結合境界を `tools/archsig/self_model/`（`.atoms` / `.law` / `.archmap` / `archsig.lock`）で原始観測事実と実コードアンカーにより表現し、ビルド済みバイナリ自身で `fmt --check`・`lock --check`・`verify --no-cache`・`diff --impact`・`plan-obs --test-cases` が成立することを確認する（自己検査の成功を入力事実へ再投入する循環・結論注入は禁止）。
-7. **v0.6.1 拡張適合（増分再検証・QA テスト設計・最小線形実現・再構成・TLA+ 6 区分）**: `verify --from-diff` は全件 `verify` と結果同値であり前提不一致時は fail-closed（exit `65`）すること、`plan-obs --test-cases` の全出力ケースが通常 Evaluator で期待判定と一致すること、`record --on <handle>#<idx>` が元の `observed` 由来を汚染しないこと、`tla ingest` が 6 区分（活性違反 `liveness_violated` および `TypeOK` 超過変数特定を含む）を厳密分離することを確認する。
+7. **v0.6.x 拡張適合（増分再検証・QA テスト設計・最小線形実現・再構成・TLA+ 6 区分）**: `verify --from-diff` は全件 `verify` と結果同値であり前提不一致時は fail-closed（exit `65`）すること、`plan-obs --test-cases` の全出力ケースが通常 Evaluator で期待判定と一致すること、`record --on <handle>#<idx>` が元の `observed` 由来を汚染しないこと、`tla ingest` が 6 区分（活性違反 `liveness_violated` および `TypeOK` 超過変数特定を含む）を厳密分離することを確認する。

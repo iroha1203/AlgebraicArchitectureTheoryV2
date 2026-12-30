@@ -10,15 +10,17 @@
 
 1. **守りたい性質の検査と Law 駆動 QA テスト設計（アーキテクチャ規約・本番硬化基準・業務仕様）** — `archsig verify` / `archsig plan-obs`
    - サービス横断のタイムアウト連鎖・コネクションプール予算・認可/セキュリティ境界・状態遷移の前提条件・公開 API の互換性境界・IaC とアプリ設定の整合性まで、コードの観測事実（**Atom**）に対して Law が成立するかを検査します。
+   - 必須要件（`invariant required`）と推奨チェック・フレームワーク開発用デフォルト設定との差分確認（`invariant optional`）を `verify --include-optional` で分離監査できます（同梱スターター `profile-production-hardening` を利用可能）。
    - 違反時は実コードの 1-based 行範囲と根拠を示します。未観測の項目があれば推測で埋めず、`undetermined`（判定不能）と次に確認すべき最小箇所を提示します。さらに統一 Law から Evaluator 検算済みのテスト仕様（`plan-obs --test-cases`）と仕様識別カバレッジ診断（`plan-obs --coverage`）を導出できます。
 2. **複数 PR・並行変更の整合性判定とモデル統合** — `archsig compose`
-   - 並行して進む複数の PR や担当者・AI エージェントの変更案が、守りたい性質を壊さずに合流できるかを判定します（`--merge`）。
+   - 並行して進む複数の PR や担当者・AI エージェントの変更案が、守りたい性質を壊さずに合流できるかを判定します（`--merge`、`--law-module` による部分合流絞り込みに対応）。
    - チームやサービス単位で分担観測したモデルの統合（`--assemble`）、公開境界を固定した内部実装の置換検証（`--internal-replace`）、段階移行計画の検証（`--migrate`）にも対応します。
 3. **守りたい性質を保ったままコードを直す修正案の探索と増分再検証** — `archsig solve` / `archsig diff`
-   - 固定したい部分と変更してよい範囲を Law に宣言することで、制約を満たす修正候補を探索します（有界整数差分不等式、`Q` 狭義不等式、`--from` 構造再利用、最小線形実現・再構成ハンドルに対応）。
-   - 複数候補の列挙、最小変更範囲・コストの最適化（`--optimize`）、不成立診断や特定案の却下理由照会（`--diagnose` / `--why-not`）、将来要求への耐性確認（`--future-req`）、変更後の影響抽出（`diff --impact --changed -`）と単一パス増分再検証（`verify --from-diff`）まで一貫して扱えます。
-4. **TLA+ や既存静的解析ツールとの連携** — `archsig triage` / `archsig tla`
-   - **既存静的解析ツール連携**: コンパイラ・型チェッカ・Linter から得た事実を `static_analysis` として **ArchMap（観測データ）** へ取り込み、仕様書や LLM 読解候補との食い違いを優先順位付けできます（`archsig triage`）。
+   - 固定したい部分と変更してよい範囲を Law に宣言することで、制約を満たす修正候補を探索します。有界整数差分不等式、`Q` 狭義不等式、複数違反個体の独立修復（`--each-violating`）、構造再利用（`--from`）、最小線形実現ハンドルに対応します。
+   - 変更差分が最小の候補を優先した複数解列挙、最小変更範囲・コスト最適化（`--optimize`）、不成立診断や特定案の却下理由照会（`--diagnose` / `--why-not`）、将来要求への耐性確認（`--future-req`）を行えます。
+   - Unified Diff ハンク行粒度での影響抽出（`diff --impact --changed-diff -` / `--changed -`）と、単一パスでの増分再検証（`verify --from-diff`）まで一貫して扱えます。
+4. **複数観測の収束と TLA+・既存静的解析ツールとの連携** — `archsig triage` / `archsig record` / `archsig tla`
+   - **既存静的解析ツール連携と複数観測者の収束**: コンパイラ・型チェッカ・Linter から得た事実を `static_analysis` として記録し、異値 `llm_candidate` による無断上書きを遮断します。有限 enum・有限 `Text` 候補を含む食い違いは `triage` で優先順位付けでき、複数観測者スナップショット間の判定反転は `triage --compare` で抽出し、人間が確定した選択を `record --adopt` で `observed via human_adopted` へ昇格できます。
    - **TLA+（TLC）双方向連携**: ガード付き状態遷移や複数エンティティ・複数主体の並行処理（`--op`・`--state-constraint`・`--eventually`/`--fairness`・`--from-mapping`）を TLA+ 仕様へ導出し（`archsig tla export`）、TLC の通過結果・安全性/デッドロック/活性違反の反例タイムライン・`TypeOK` 超過変数診断を根拠付きで取り込めます（`archsig tla ingest`）。
 
 ## 特徴（他のアプローチとの違い）
@@ -43,12 +45,18 @@ ArchSig の強みは、**日々の開発の基本（仕様チェック・設計�
 | 開発フェーズ | 日常の基本（まずはここから） | 高度な応用（統一モデルの真価） |
 | --- | --- | --- |
 | **1. 設計・仕様策定** | PRD・設計規約・API 境界の言語化と適合チェック（`verify`）、欠測箇所の最小確認計画（`plan-obs --from`） | 実装前の将来要求耐性比較（`solve --future-req --compare-law`）、公開 API 境界の十分性診断（`compose --visibility`） |
-| **2. 実装・リファクタ** | レイヤー依存・上限・状態前提の検査、単純な違反修正案探索（`solve`）、変更前後の差分確認（`diff v1 v2`） | 結合制約のナイーブ修正を編集前に阻止（`--why-not`）→ 無回帰最小パッチ合成（`--optimize`）、公開インターフェース固定の内部置換（`--internal-replace`）、整数性/局所障害の不可能証明（`--diagnose`） |
-| **3. PR レビュー・並行開発** | 変更ファイルからの影響抽出（`diff --impact`）、行ずれ自動追従（`lock --relocate`）、増分再検証（`verify --from-diff`）、静的解析 × LLM 読解の競合整理（`triage`） | テキスト無競合・2 本比較通過なのに 3 本以上で破綻する高次（Borromean）意味コンフリクト検出（`compose --merge --law-module`）、チーム別モデル統合（`--assemble`） |
+| **2. 実装・リファクタ** | レイヤー依存・上限・状態前提の検査、修正案探索（`solve`、複数違反個体の独立修復 `--each-violating`）、変更前後の差分確認（`diff v1 v2`） | 結合制約のナイーブ修正を編集前に阻止（`--why-not`）→ 無回帰最小パッチ合成（`--optimize`）、公開インターフェース固定の内部置換（`--internal-replace`）、整数性/局所障害の不可能証明（`--diagnose`） |
+| **3. PR レビュー・並行開発** | Unified Diff ハンク行粒度の影響抽出（`diff --impact --changed-diff -`）、行ずれ自動追従（`lock --relocate`）、増分再検証（`verify --from-diff`）、静的解析 × LLM・複数観測者の競合収束（`triage`・`triage --compare` → `record --adopt`） | テキスト無競合・2 本比較通過なのに 3 本以上で破綻する高次（Borromean）意味コンフリクト検出（`compose --merge --law-module`）、チーム別モデル統合（`--assemble`） |
 | **4. QA・品質保証** | 統一 Law からの境界値・同値分割・ガードテスト仕様生成（`plan-obs --test-cases`）、PR 差分に絞った回帰テスト圧縮（`--from-diff`） | 仕様識別カバレッジの盲点特定（`--coverage`）、任意長操作列の厳密安全性証明（`verify --all-words`）、TLA+/TLC 実機双方向往復と反例の自動回帰テスト化（`tla export`/`ingest` → `--from-tla`） |
-| **5. 移行・越境運用・理解** | コード構造（Layer 1）＋ Law 幾何（Layer 2+）の HTML 可視化（`$archsig-visualize`）、多言語・IaC（Terraform/K8s）× アプリの本番硬化監査（`uc12`） | 危険な 1 ステップ直接切替を排除するゼロダウンタイム段階移行（`compose --migrate`）、入出力トレースからのブラックボックス最小モデル復元（`plan-obs --from-trace`）と適応的最小質問木（`--interpretation --adaptive`） |
+| **5. 移行・越境運用・理解** | コード構造（Layer 1）＋ Law 幾何（Layer 2+）の HTML 可視化（`$archsig-visualize`）、多言語・IaC（Terraform/K8s）× アプリの本番硬化監査（`uc12`・`profile-production-hardening`＋`verify --include-optional`） | 危険な 1 ステップ直接切替を排除するゼロダウンタイム段階移行（`compose --migrate`）、入出力トレースからのブラックボックス最小モデル復元（`plan-obs --from-trace`）と適応的最小質問木（`--interpretation --adaptive`） |
 
-> 既存 Linter や型チェッカで機械抽出できる単一ファイルの構文・型・依存事実は `static_analysis` として取り込み、ArchSig の Law はアーキテクチャ境界・結合制約・状態遷移・越境整合性へ集中させると最大の効果を発揮します（同梱アセット `UC-1`〜`UC-12` で基本から高度応用までそのまま再現できます）。
+> 既存 Linter や型チェッカで機械抽出できる単一ファイルの構文・型・依存事実は `static_analysis` として取り込み、ArchSig の Law はアーキテクチャ境界・結合制約・状態遷移・越境整合性へ集中させると最大の効果を発揮します（同梱アセット `UC-1`〜`UC-12` および `profile-production-hardening` で基本から高度応用までそのまま再現できます）。
+
+### 適用境界と運用の勘どころ
+
+- **CVE ファザー代替ではなく、本番硬化の継続監査**: ArchSig は上流 OSS のゼロデイ脆弱性を探すファザーではなく、自プロジェクトの本番セキュリティ基準とフレームワークの開発用デフォルト設定・仕様上の落とし穴（暗黙の型変換など）との差分を継続監査する用途に適しています。必須要件（`required`）と推奨確認（`optional`）を分けることで過剰な CI ブロックを防げます。
+- **曖昧な意味読解の収束**: TLS プロキシ前提か直接 HTTP かといった曖昧な意味スロットでは、独立した LLM 読解の間でも判定が割れ得ます。機械確定できる事実は `static_analysis` に固定し、複数観測者間の判定反転箇所を絞り込んで人間判断を明示昇格させます。
+- **増分検証の適用特性**: 軽量な単一スカラー不変条件だけの小規模モデルでは全件 `verify` 自体が高速なためベースライン読込固定費が支配的になりやすく、増分ワークフローはペアワイズ等の高負荷評価や差分 QA テスト圧縮で真価を発揮します。変更頻度の低いスナップショット起点の選び方など具体的な運用指針は [日本語マニュアル 第 7 章 §5](manual/ja/07-troubleshooting.md#5-実践モデリングパフォーマンスチューニング指針) を参照してください。
 
 ## どう試すか
 
@@ -168,7 +176,7 @@ archsig solve --change TimeoutPolicy.retune_timeouts --snapshot v1 \
 archsig solve --change TimeoutPolicy.retune_timeouts --snapshot v1 -H
 ```
 
-3 枝の高次意味 PR 合流・整数性ギャップの数学的不可能証明（`uc11`）、Terraform × Kubernetes × TypeScript 越境硬化監査・差分 QA 圧縮・異なる取得手段による上書き防止（`uc12`）、TLA+ 双方向連携、段階移行を含む全 13 シナリオは [実践利用ケース集](manual/ja/05-use-cases.md) と `skills/_shared/scripts/verify-assets.sh` でそのまま手元再現できます。
+3 枝の高次意味 PR 合流・整数性ギャップの数学的不可能証明（`uc11`）、Terraform × Kubernetes × TypeScript 越境硬化監査・差分 QA 圧縮・異なる取得手段による上書き防止（`uc12`）、必須／推奨チェック分離の本番硬化プロファイル（`profile-production-hardening` と `verify --include-optional`）、TLA+ 双方向連携、段階移行を含む全 13 シナリオは [実践利用ケース集](manual/ja/05-use-cases.md) と `skills/_shared/scripts/verify-assets.sh` でそのまま手元再現できます。
 
 ## 結果をどう使うか
 
@@ -228,7 +236,7 @@ archsig solve --change TimeoutPolicy.retune_timeouts --snapshot v1 -H
 - [archsig-visualize](skills/archsig-visualize/SKILL.md) — Layer 1（コード構造）＋ Layer 2+（幾何）を対話的に HTML 可視化
 - [archsig-observe](skills/archsig-observe/SKILL.md) — 統合 SKILL（複合タスク・大規模モデリング・TLA+・全 16 コマンド）
 - [archsig-help](skills/archsig-help/SKILL.md) — リファレンス・マニュアルに基づく読み取り専用ガイド
-- 共有基盤: `skills/_shared/`（共通リファレンス・高度モデリング指針 `advanced-patterns.md`・アセット検証スクリプト `verify-assets.sh`・UC-1〜UC-12 および負例の統一 DSL アセット。Python・`jq` 不要）
+- 共有基盤: `skills/_shared/`（共通リファレンス・高度モデリング指針 `advanced-patterns.md`・アセット検証スクリプト `verify-assets.sh`・UC-1〜UC-12・`profile-production-hardening` および負例の統一 DSL アセット。Python・`jq` 不要）
 
 ## 互換性について
 
