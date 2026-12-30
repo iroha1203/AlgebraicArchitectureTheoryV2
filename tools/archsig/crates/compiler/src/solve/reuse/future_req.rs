@@ -8,13 +8,15 @@
 //! - 全 SHIGURE 線形代数呼び出しを `run_shigure_guarded` 経由とし、`Control` / 資源上限を伝播する（Major-6）。
 
 use super::{
-    compute_snapshot_digest, encode_req_bindings_wire, encode_views_wire, format_coeff_domain_tag,
-    handle_precondition_mismatch, parse_coeff_domain_tag, parse_fp_scalar, parse_rat_scalar,
-    resolve_change_in_mod, resolve_invariant_in_mod,
+    ReuseCertHeader, ReuseMismatch, compute_snapshot_digest, encode_inv_for_digest,
+    encode_req_bindings_wire, encode_views_wire, format_coeff_domain_tag,
+    handle_precondition_mismatch, parse_fp_scalar, parse_rat_scalar, req_arr, req_str, req_str_vec,
+    resolve_change_in_mod, resolve_invariant_in_mod, verify_reuse_bindings,
+    verify_reuse_law_module, verify_reuse_snapshot,
 };
 use crate::shigure_bridge::{
-    CompileCtx, ComputeOutcomeArgs, finalize_compute_outcome, handle_eval_err_or_undet,
-    run_shigure_guarded,
+    CompileCtx, ComputeOutcomeArgs, algebra_err_to_eval_err, finalize_compute_outcome,
+    handle_eval_err_or_undet, run_shigure_guarded,
 };
 use crate::solve::future_req::{collect_compare_invs, detect_future_req_domain};
 use crate::solve::{SolveMode, SolveRequest};
@@ -44,26 +46,6 @@ pub(crate) struct FutureReqReuseBuildArgs<'a> {
     pub(crate) domain: &'a CoeffDomain,
     pub(crate) is_linear: bool,
     pub(crate) req: &'a SolveRequest,
-}
-
-fn encode_inv_for_digest(inv: &IrInvariant) -> WireJson {
-    let eparams: Vec<WireJson> = inv
-        .entity_params
-        .iter()
-        .map(|(n, ty)| WireJson::Str(format!("{n}:{ty:?}")))
-        .collect();
-    WireJson::obj([
-        ("qname", WireJson::Str(inv.qname.clone())),
-        ("role", WireJson::Str(format!("{:?}", inv.role))),
-        ("entity_params", WireJson::Arr(eparams)),
-        ("body", WireJson::Str(format_typed_expr(&inv.body))),
-        (
-            "when",
-            inv.when_expr
-                .as_ref()
-                .map_or(WireJson::Null, |w| WireJson::Str(format_typed_expr(w))),
-        ),
-    ])
 }
 
 /// `solve --future-req` の再利用前提検証用 Law 構造ダイジェスト。
@@ -322,176 +304,108 @@ pub(crate) fn build_future_req_reusable_structure(
     ]))
 }
 
-pub(super) fn reuse_future_req_movable_image(
+struct ParsedFutureReqCert<'a> {
+    header: ReuseCertHeader<'a>,
+    future_req: &'a str,
+    req_vars: Vec<String>,
+    internal_vars: Vec<String>,
+    compare_laws: Vec<String>,
+    saved_targets: Vec<String>,
+    var_slots: Option<&'a WireJson>,
+    var_canon_slots: Option<&'a WireJson>,
+    cands_arr: &'a [WireJson],
+}
+
+impl<'a> ParsedFutureReqCert<'a> {
+    fn parse(reuse_w: &'a WireJson, freq_w: &'a WireJson) -> IrResult<Self> {
+        let r_obj = reuse_w.as_obj("reusable_future_req")?;
+        let f_obj = freq_w.as_obj("future_req")?;
+        let header = ReuseCertHeader::parse(r_obj)?;
+        let future_req = req_str(r_obj, "future_req")?;
+        let req_vars = req_str_vec(r_obj, "req_vars", "req_var")?;
+        let internal_vars = req_str_vec(r_obj, "internal_vars", "internal_var")?;
+        let compare_laws: Vec<String> = r_obj
+            .get("compare_laws")
+            .and_then(|v| v.as_arr("compare_laws").ok())
+            .map(|arr| {
+                arr.iter()
+                    .filter_map(|e| e.as_str("cmp").ok().map(ToOwned::to_owned))
+                    .collect()
+            })
+            .unwrap_or_default();
+        let saved_targets: Vec<String> = r_obj
+            .get("targets")
+            .and_then(|v| v.as_arr("targets").ok())
+            .map(|a| {
+                a.iter()
+                    .filter_map(|e| e.as_str("t").ok().map(ToOwned::to_owned))
+                    .collect()
+            })
+            .unwrap_or_default();
+        let cands_arr = req_arr(f_obj, "candidates")?;
+        Ok(Self {
+            header,
+            future_req,
+            req_vars,
+            internal_vars,
+            compare_laws,
+            saved_targets,
+            var_slots: r_obj.get("internal_var_slots"),
+            var_canon_slots: r_obj.get("internal_var_canonical_slots"),
+            cands_arr,
+        })
+    }
+}
+
+fn validate_future_req_reuse_mode(mode: &SolveMode, handle: &str) -> IrResult<()> {
+    match mode {
+        SolveMode::Optimize { .. } => Err(IrError::usage(
+            "conflicting_flags",
+            format!(
+                "`--from {handle}` holds a `--future-req` movable-direction image and cannot be combined with `--optimize`"
+            ),
+        )),
+        SolveMode::WhyNot { .. } => Err(IrError::usage(
+            "conflicting_flags",
+            "`--from` cannot be combined with `--why-not`",
+        )),
+        SolveMode::FutureReq { .. } | SolveMode::Standard { .. } => Ok(()),
+    }
+}
+
+struct VerifiedFutureReqPreconditions {
+    target_snap: String,
+    req_dirs_map: BTreeMap<String, String>,
+}
+
+fn verify_future_req_preconditions(
     ctx: &CompileCtx<'_>,
     req: &SolveRequest,
     handle: &str,
-    reuse_w: &WireJson,
-    freq_w: &WireJson,
-) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
-    // モード適合性検査（Major-6: `--optimize` や `--why-not` を黙殺しない）
-    match &req.mode {
-        SolveMode::Optimize { .. } => {
-            return Err(IrError::usage(
-                "conflicting_flags",
-                format!(
-                    "`--from {handle}` holds a `--future-req` movable-direction image and cannot be combined with `--optimize`"
-                ),
-            ));
-        }
-        SolveMode::WhyNot { .. } => {
-            return Err(IrError::usage(
-                "conflicting_flags",
-                "`--from` cannot be combined with `--why-not`",
-            ));
-        }
-        SolveMode::FutureReq { .. } | SolveMode::Standard { .. } => {}
-    }
-
-    let r_obj = reuse_w.as_obj("reusable_future_req")?;
-    let f_obj = freq_w.as_obj("future_req")?;
-
-    let saved_change = r_obj
-        .get("change")
-        .and_then(|v| v.as_str("change").ok())
-        .ok_or_else(|| IrError::invalid("corrupt_reuse_cert", "missing `change`"))?;
-    let saved_snap = r_obj
-        .get("snapshot")
-        .and_then(|v| v.as_str("snapshot").ok())
-        .ok_or_else(|| IrError::invalid("corrupt_reuse_cert", "missing `snapshot`"))?;
-    let saved_freq = r_obj
-        .get("future_req")
-        .and_then(|v| v.as_str("future_req").ok())
-        .ok_or_else(|| IrError::invalid("corrupt_reuse_cert", "missing `future_req`"))?;
-    let saved_domain_str = r_obj
-        .get("domain")
-        .and_then(|v| v.as_str("domain").ok())
-        .ok_or_else(|| IrError::invalid("corrupt_reuse_cert", "missing `domain`"))?;
-    let saved_domain = parse_coeff_domain_tag(saved_domain_str).ok_or_else(|| {
-        IrError::invalid(
-            "corrupt_reuse_cert",
-            format!("invalid domain `{saved_domain_str}`"),
-        )
-    })?;
-    let saved_linear = r_obj
-        .get("linear")
-        .and_then(|v| v.as_bool("linear").ok())
-        .unwrap_or(false);
-    let saved_snap_digest = r_obj
-        .get("snapshot_digest")
-        .and_then(|v| v.as_str("snapshot_digest").ok())
-        .ok_or_else(|| IrError::invalid("corrupt_reuse_cert", "missing `snapshot_digest`"))?;
-    let saved_law_digest = r_obj
-        .get("law_structure_digest")
-        .and_then(|v| v.as_str("law_structure_digest").ok())
-        .ok_or_else(|| IrError::invalid("corrupt_reuse_cert", "missing `law_structure_digest`"))?;
-    let saved_law_mod = r_obj
-        .get("law_module")
-        .and_then(|v| match v {
-            WireJson::Null => Some(None),
-            WireJson::Str(s) => Some(Some(s.as_str())),
-            _ => None,
-        })
-        .ok_or_else(|| IrError::invalid("corrupt_reuse_cert", "invalid `law_module`"))?;
-    let saved_req_bindings = r_obj
-        .get("req_bindings")
-        .ok_or_else(|| IrError::invalid("corrupt_reuse_cert", "missing `req_bindings`"))?;
-    let req_vars: Vec<String> = r_obj
-        .get("req_vars")
-        .and_then(|v| v.as_arr("req_vars").ok())
-        .ok_or_else(|| IrError::invalid("corrupt_reuse_cert", "missing `req_vars`"))?
-        .iter()
-        .map(|e| e.as_str("req_var").map(ToOwned::to_owned))
-        .collect::<IrResult<Vec<_>>>()?;
-    let internal_vars: Vec<String> = r_obj
-        .get("internal_vars")
-        .and_then(|v| v.as_arr("internal_vars").ok())
-        .ok_or_else(|| IrError::invalid("corrupt_reuse_cert", "missing `internal_vars`"))?
-        .iter()
-        .map(|e| e.as_str("internal_var").map(ToOwned::to_owned))
-        .collect::<IrResult<Vec<_>>>()?;
-    let saved_compare_laws: Vec<String> = r_obj
-        .get("compare_laws")
-        .and_then(|v| v.as_arr("compare_laws").ok())
-        .map(|arr| {
-            arr.iter()
-                .filter_map(|e| e.as_str("cmp").ok().map(ToOwned::to_owned))
-                .collect()
-        })
-        .unwrap_or_default();
-
+    cert: &ParsedFutureReqCert<'_>,
+) -> IrResult<Result<VerifiedFutureReqPreconditions, ReuseMismatch>> {
     // 1. 線形性前提検査
-    if !saved_linear {
-        return handle_precondition_mismatch(
-            ctx,
-            req,
-            handle,
+    if !cert.header.linear {
+        return Ok(Err(ReuseMismatch::new(
             "non_linear_future_req",
             format!(
                 "stored `--future-req` structure in `{handle}` is non-linear; structural reuse requires affine laws"
             ),
-        );
+        )));
     }
 
     // 2. スナップショット名・値一致検査
-    let target_snap = if let Some(s) = &req.snapshot {
-        s.clone()
-    } else if ctx.ir.object_model.snapshots.contains_key(saved_snap) {
-        saved_snap.to_owned()
-    } else {
-        return handle_precondition_mismatch(
-            ctx,
-            req,
-            handle,
-            "snapshot_mismatch",
-            format!("saved snapshot `{saved_snap}` does not exist in current workspace"),
-        );
+    let target_snap = match verify_reuse_snapshot(ctx, req, handle, &cert.header)? {
+        Ok(s) => s,
+        Err(m) => return Ok(Err(m)),
     };
-    if target_snap != saved_snap {
-        return handle_precondition_mismatch(
-            ctx,
-            req,
-            handle,
-            "snapshot_mismatch",
-            format!(
-                "requested snapshot `{target_snap}` differs from handle snapshot `{saved_snap}`"
-            ),
-        );
-    }
-    let cur_snap_digest = compute_snapshot_digest(ctx.ir, &target_snap)?;
-    if cur_snap_digest != saved_snap_digest {
-        return handle_precondition_mismatch(
-            ctx,
-            req,
-            handle,
-            "snapshot_values_mismatch",
-            format!("snapshot `{target_snap}` field values changed since handle `{handle}`"),
-        );
-    }
 
     // 3. bindings / law_module / compare_laws / change / future_req / domain / law_structure_digest 一致検査
-    if &encode_req_bindings_wire(&req.bindings) != saved_req_bindings {
-        return handle_precondition_mismatch(
-            ctx,
-            req,
-            handle,
-            "bindings_mismatch",
-            format!("`--bind` bindings differ from source handle `{handle}`"),
-        );
+    if let Err(m) = verify_reuse_bindings(req, handle, &cert.header) {
+        return Ok(Err(m));
     }
-    if let Some(lm) = &req.law_module
-        && saved_law_mod != Some(lm.as_str())
-    {
-        return handle_precondition_mismatch(
-            ctx,
-            req,
-            handle,
-            "law_module_mismatch",
-            format!(
-                "`--law-module {lm}` differs from handle law_module `{}`",
-                saved_law_mod.unwrap_or("<all>")
-            ),
-        );
+    if let Err(m) = verify_reuse_law_module(req, &cert.header) {
+        return Ok(Err(m));
     }
     let (req_dirs_map, req_freq_target, req_compare_laws) = match &req.mode {
         SolveMode::FutureReq {
@@ -503,100 +417,79 @@ pub(super) fn reuse_future_req_movable_image(
         _ => (BTreeMap::new(), "", &[][..]),
     };
 
-    if !req_compare_laws.is_empty() && req_compare_laws != saved_compare_laws.as_slice() {
-        return handle_precondition_mismatch(
-            ctx,
-            req,
-            handle,
+    if !req_compare_laws.is_empty() && req_compare_laws != cert.compare_laws.as_slice() {
+        return Ok(Err(ReuseMismatch::new(
             "compare_law_mismatch",
-            "requested `--compare-law` differs from handle".to_owned(),
-        );
+            "requested `--compare-law` differs from handle",
+        )));
     }
 
-    let effective_law_mod = req.law_module.as_deref().or(saved_law_mod);
+    let effective_law_mod = req.law_module.as_deref().or(cert.header.law_module);
     let resolved_ch = if req.change.is_empty() {
-        match ctx.ir.change_model.changes.get(saved_change) {
+        match ctx.ir.change_model.changes.get(cert.header.change) {
             Some(c) => c,
             None => {
-                return handle_precondition_mismatch(
-                    ctx,
-                    req,
-                    handle,
+                return Ok(Err(ReuseMismatch::new(
                     "change_missing",
-                    format!("saved change `{saved_change}` not found in current workspace"),
-                );
+                    format!(
+                        "saved change `{}` not found in current workspace",
+                        cert.header.change
+                    ),
+                )));
             }
         }
     } else {
         let c = resolve_change_in_mod(ctx.ir, &req.change, effective_law_mod)?;
-        if c.qname != saved_change {
-            return handle_precondition_mismatch(
-                ctx,
-                req,
-                handle,
+        if c.qname != cert.header.change {
+            return Ok(Err(ReuseMismatch::new(
                 "change_mismatch",
                 format!(
-                    "`--change {}` differs from handle change `{saved_change}`",
-                    c.qname
+                    "`--change {}` differs from handle change `{}`",
+                    c.qname, cert.header.change
                 ),
-            );
+            )));
         }
         c
     };
 
     let resolved_freq = if req_freq_target.is_empty() {
-        match ctx.ir.constraint_system.invariants.get(saved_freq) {
+        match ctx.ir.constraint_system.invariants.get(cert.future_req) {
             Some(inv) => inv,
             None => {
-                return handle_precondition_mismatch(
-                    ctx,
-                    req,
-                    handle,
+                return Ok(Err(ReuseMismatch::new(
                     "future_req_missing",
-                    format!("saved future_req `{saved_freq}` not found in current workspace"),
-                );
+                    format!(
+                        "saved future_req `{}` not found in current workspace",
+                        cert.future_req
+                    ),
+                )));
             }
         }
     } else {
         let inv = resolve_invariant_in_mod(ctx.ir, req_freq_target, effective_law_mod)?;
-        if inv.qname != saved_freq {
-            return handle_precondition_mismatch(
-                ctx,
-                req,
-                handle,
+        if inv.qname != cert.future_req {
+            return Ok(Err(ReuseMismatch::new(
                 "future_req_mismatch",
                 format!(
-                    "`--future-req {}` differs from handle `{saved_freq}`",
-                    inv.qname
+                    "`--future-req {}` differs from handle `{}`",
+                    inv.qname, cert.future_req
                 ),
-            );
+            )));
         }
         inv
     };
 
     // `--compare-law` を `future_req.rs` と同一ロジック (`InvariantRole::Required`) で収集（Major-4）
-    let comp_invs = match collect_compare_invs(ctx, &saved_compare_laws) {
+    let comp_invs = match collect_compare_invs(ctx, &cert.compare_laws) {
         Ok(c) => c,
         Err(e) => {
-            return handle_precondition_mismatch(
-                ctx,
-                req,
-                handle,
+            return Ok(Err(ReuseMismatch::new(
                 "compare_law_missing",
                 e.to_string(),
-            );
+            )));
         }
     };
-    let comp_mods: BTreeSet<&str> = saved_compare_laws.iter().map(String::as_str).collect();
-    let saved_target_names: Vec<String> = r_obj
-        .get("targets")
-        .and_then(|v| v.as_arr("targets").ok())
-        .map(|a| {
-            a.iter()
-                .filter_map(|e| e.as_str("t").ok().map(ToOwned::to_owned))
-                .collect()
-        })
-        .unwrap_or_default();
+    let comp_mods: BTreeSet<&str> = cert.compare_laws.iter().map(String::as_str).collect();
     let mut base_invs: Vec<&IrInvariant> = if req.targets.is_empty() {
         ctx.ir
             .constraint_system
@@ -606,7 +499,7 @@ pub(super) fn reuse_future_req_movable_image(
                 i.role == InvariantRole::Required
                     && i.scalar_params.is_empty()
                     && !comp_mods.contains(i.module.as_str())
-                    && saved_law_mod.is_none_or(|lm| i.module == lm)
+                    && cert.header.law_module.is_none_or(|lm| i.module == lm)
             })
             .collect()
     } else {
@@ -628,14 +521,11 @@ pub(super) fn reuse_future_req_movable_image(
     }
     let mut cur_target_names: Vec<String> = base_invs.iter().map(|i| i.qname.clone()).collect();
     cur_target_names.sort();
-    if cur_target_names != saved_target_names {
-        return handle_precondition_mismatch(
-            ctx,
-            req,
-            handle,
+    if cur_target_names != cert.saved_targets {
+        return Ok(Err(ReuseMismatch::new(
             "targets_mismatch",
-            "active target invariants changed since handle".to_owned(),
-        );
+            "active target invariants changed since handle",
+        )));
     }
 
     // 現在ワークスペースの係数域を独立に再検出して照合（Major-4）
@@ -648,20 +538,18 @@ pub(super) fn reuse_future_req_movable_image(
     ) {
         Ok(d) => d,
         Err(e) => {
-            return handle_precondition_mismatch(ctx, req, handle, "domain_mismatch", e.message());
+            return Ok(Err(ReuseMismatch::new("domain_mismatch", e.message())));
         }
     };
-    if cur_domain != saved_domain {
-        return handle_precondition_mismatch(
-            ctx,
-            req,
-            handle,
+    if cur_domain != cert.header.domain {
+        return Ok(Err(ReuseMismatch::new(
             "domain_mismatch",
             format!(
-                "current coefficient domain `{}` differs from handle domain `{saved_domain_str}`",
-                format_coeff_domain_tag(&cur_domain)
+                "current coefficient domain `{}` differs from handle domain `{}`",
+                format_coeff_domain_tag(&cur_domain),
+                cert.header.domain_str
             ),
-        );
+        )));
     }
 
     let cur_law_digest = compute_future_req_law_structure_digest(
@@ -673,25 +561,47 @@ pub(super) fn reuse_future_req_movable_image(
         &cur_domain,
         &req.bindings,
     );
-    if cur_law_digest != saved_law_digest {
-        return handle_precondition_mismatch(
-            ctx,
-            req,
-            handle,
+    if cur_law_digest != cert.header.law_structure_digest {
+        return Ok(Err(ReuseMismatch::new(
             "structure_mismatch",
             format!("law, view, or change clauses changed since handle `{handle}`"),
-        );
+        )));
     }
 
+    Ok(Ok(VerifiedFutureReqPreconditions {
+        target_snap,
+        req_dirs_map,
+    }))
+}
+
+pub(super) fn reuse_future_req_movable_image(
+    ctx: &CompileCtx<'_>,
+    req: &SolveRequest,
+    handle: &str,
+    reuse_w: &WireJson,
+    freq_w: &WireJson,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    // モード適合性検査（Major-6: `--optimize` や `--why-not` を黙殺しない）
+    validate_future_req_reuse_mode(&req.mode, handle)?;
+
+    let cert = ParsedFutureReqCert::parse(reuse_w, freq_w)?;
+    let VerifiedFutureReqPreconditions {
+        target_snap,
+        req_dirs_map,
+    } = match verify_future_req_preconditions(ctx, req, handle, &cert)? {
+        Ok(v) => v,
+        Err(m) => return handle_precondition_mismatch(ctx, req, handle, m.code, m.detail),
+    };
+
     // `--req-dir` キー検証
-    let req_set: BTreeSet<&str> = req_vars.iter().map(String::as_str).collect();
+    let req_set: BTreeSet<&str> = cert.req_vars.iter().map(String::as_str).collect();
     for k in req_dirs_map.keys() {
         if !req_set.contains(k.as_str()) {
             return Err(IrError::usage(
                 "unknown_req_dir_var",
                 format!(
                     "`--req-dir` references unknown scalar parameter `{k}` (expected one of: {})",
-                    req_vars.join(", ")
+                    cert.req_vars.join(", ")
                 ),
             ));
         }
@@ -700,27 +610,21 @@ pub(super) fn reuse_future_req_movable_image(
     // 任意の `--allow-scope` / `--freeze` による内部変数列部分集合の解決（1 対多・共有を fail-closed: Major-4）
     let allowed_int_indices: Vec<usize> = resolve_allowed_internal_vars(
         req,
-        &internal_vars,
-        r_obj.get("internal_var_slots"),
-        r_obj.get("internal_var_canonical_slots"),
+        &cert.internal_vars,
+        cert.var_slots,
+        cert.var_canon_slots,
     )?;
-    let full_scope = allowed_int_indices.len() == internal_vars.len();
-
-    let cands_arr = f_obj
-        .get("candidates")
-        .and_then(|v| v.as_arr("candidates").ok())
-        .ok_or_else(|| IrError::invalid("corrupt_reuse_cert", "missing `future_req.candidates`"))?;
-
+    let full_scope = allowed_int_indices.len() == cert.internal_vars.len();
     let allowed_names: Vec<String> = allowed_int_indices
         .iter()
-        .map(|&i| internal_vars[i].clone())
+        .map(|&i| cert.internal_vars[i].clone())
         .collect();
-    let canon = req.canonical_args(&target_snap, saved_change);
+    let canon = req.canonical_args(&target_snap, cert.header.change);
     let inputs_doc = WireJson::obj([
         ("from_handle", WireJson::Str(handle.to_owned())),
-        ("change", WireJson::Str(saved_change.to_owned())),
+        ("change", WireJson::Str(cert.header.change.to_owned())),
         ("snapshot", WireJson::Str(target_snap.clone())),
-        ("future_req", WireJson::Str(saved_freq.to_owned())),
+        ("future_req", WireJson::Str(cert.future_req.to_owned())),
         (
             "req_dir",
             WireJson::obj(
@@ -736,22 +640,22 @@ pub(super) fn reuse_future_req_movable_image(
         ),
     ]);
 
-    let eval_res = match &saved_domain {
+    let eval_res = match &cert.header.domain {
         CoeffDomain::Q => {
             let zero_q = Rat::zero();
             match eval_future_req_reuse_over_field(FutureReqEvalArgs {
                 ctx,
-                cands_arr,
-                req_vars: &req_vars,
-                internal_vars: &internal_vars,
+                cands_arr: cert.cands_arr,
+                req_vars: &cert.req_vars,
+                internal_vars: &cert.internal_vars,
                 req_dirs_map: &req_dirs_map,
                 allowed_int_indices: &allowed_int_indices,
                 full_scope,
                 zero_c: &zero_q,
                 parse_scalar: parse_rat_scalar,
-            }) {
-                Ok(Ok(r)) => r,
-                Ok(Err(eval_err)) => {
+            })? {
+                Ok(r) => r,
+                Err(eval_err) => {
                     return handle_eval_err_or_undet(
                         ctx,
                         "solve",
@@ -761,26 +665,25 @@ pub(super) fn reuse_future_req_movable_image(
                         eval_err,
                     );
                 }
-                Err(ir_err) => return Err(ir_err),
             }
         }
         CoeffDomain::Fp(p) => {
             let zero_fp = FpElem::try_zero(p.clone())
                 .map_err(|e| IrError::invalid("corrupt_reuse_cert", e.to_string()))?;
-            let p_cl = p.clone();
+            let zero_for_parse = zero_fp.clone();
             match eval_future_req_reuse_over_field(FutureReqEvalArgs {
                 ctx,
-                cands_arr,
-                req_vars: &req_vars,
-                internal_vars: &internal_vars,
+                cands_arr: cert.cands_arr,
+                req_vars: &cert.req_vars,
+                internal_vars: &cert.internal_vars,
                 req_dirs_map: &req_dirs_map,
                 allowed_int_indices: &allowed_int_indices,
                 full_scope,
                 zero_c: &zero_fp,
-                parse_scalar: move |raw: &str| parse_fp_scalar(raw, &p_cl),
-            }) {
-                Ok(Ok(r)) => r,
-                Ok(Err(eval_err)) => {
+                parse_scalar: move |raw: &str| parse_fp_scalar(raw, &zero_for_parse),
+            })? {
+                Ok(r) => r,
+                Err(eval_err) => {
                     return handle_eval_err_or_undet(
                         ctx,
                         "solve",
@@ -790,7 +693,6 @@ pub(super) fn reuse_future_req_movable_image(
                         eval_err,
                     );
                 }
-                Err(ir_err) => return Err(ir_err),
             }
         }
         CoeffDomain::Z => {
@@ -817,12 +719,50 @@ pub(super) fn reuse_future_req_movable_image(
         );
     }
 
+    finalize_future_req_reuse_outcome(FutureReqFinalizeArgs {
+        ctx,
+        handle,
+        cert: &cert,
+        canon: &canon,
+        full_scope,
+        allowed_names: &allowed_names,
+        eval_res,
+        inputs_doc,
+    })
+}
+
+struct FutureReqFinalizeArgs<'a> {
+    ctx: &'a CompileCtx<'a>,
+    handle: &'a str,
+    cert: &'a ParsedFutureReqCert<'a>,
+    canon: &'a str,
+    full_scope: bool,
+    allowed_names: &'a [String],
+    eval_res: FutureReqReuseEval,
+    inputs_doc: WireJson,
+}
+
+fn finalize_future_req_reuse_outcome(
+    args: FutureReqFinalizeArgs<'_>,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let FutureReqFinalizeArgs {
+        ctx,
+        handle,
+        cert,
+        canon,
+        full_scope,
+        allowed_names,
+        eval_res,
+        inputs_doc,
+    } = args;
+    let saved_change = cert.header.change;
+    let saved_freq = cert.future_req;
     let reuse_cert = WireJson::obj([
         ("reused", WireJson::Bool(true)),
         ("kind", WireJson::Str("future_req_movable_image".to_owned())),
         ("theorem", WireJson::Str("SHIGURE_Prop_4.9".to_owned())),
         ("source_handle", WireJson::Str(handle.to_owned())),
-        ("domain", WireJson::Str(saved_domain_str.to_owned())),
+        ("domain", WireJson::Str(cert.header.domain_str.to_owned())),
         ("full_scope", WireJson::Bool(full_scope)),
         (
             "allowed_internal_vars",
@@ -858,7 +798,7 @@ pub(super) fn reuse_future_req_movable_image(
         None,
         ComputeOutcomeArgs {
             command: "solve",
-            canonical_args: &canon,
+            canonical_args: canon,
             verdict,
             interrupt_kind: None,
             summary: if verdict == Verdict::Established {
@@ -1040,6 +980,101 @@ where
     Ok(out)
 }
 
+fn build_req_direction_vecs<C, F>(
+    req_vars: &[String],
+    req_dirs_map: &BTreeMap<String, String>,
+    zero_c: &C,
+    parse_scalar: &F,
+) -> IrResult<Vec<(String, Vec<C>)>>
+where
+    C: RingCoeff,
+    F: Fn(&str) -> IrResult<C>,
+{
+    let n_req = req_vars.len();
+    let one_c = zero_c.one_like();
+    if req_dirs_map.is_empty() {
+        Ok(req_vars
+            .iter()
+            .enumerate()
+            .map(|(idx, rv)| {
+                let mut v = vec![zero_c.zero_like(); n_req];
+                v[idx] = one_c.clone();
+                (format!("dir_{rv}"), v)
+            })
+            .collect())
+    } else {
+        let mut v = Vec::with_capacity(n_req);
+        for rv in req_vars {
+            if let Some(raw) = req_dirs_map.get(rv) {
+                v.push(parse_scalar(raw)?);
+            } else {
+                v.push(zero_c.zero_like());
+            }
+        }
+        Ok(vec![("dir_custom".to_owned(), v)])
+    }
+}
+
+fn try_fast_coker_obstruction<C: archsig_shigure::algebra::syzygy::FieldCoeff>(
+    saved_coker: &[Vec<C>],
+    jt_tau: &[C],
+    r: usize,
+    zero_c: &C,
+) -> IrResult<Option<Vec<C>>> {
+    for cb in saved_coker {
+        if cb.len() != r {
+            return Err(IrError::invalid(
+                "corrupt_reuse_cert",
+                "coker_basis vector length mismatch",
+            ));
+        }
+        let mut pair = zero_c.zero_like();
+        for (c_i, v_i) in cb.iter().zip(jt_tau) {
+            if !c_i.coeff_is_zero() && !v_i.coeff_is_zero() {
+                pair = pair.add_ref(&c_i.mul_ref(v_i));
+            }
+        }
+        if !pair.coeff_is_zero() {
+            let inv = pair.coeff_inv().expect("nonzero field element");
+            let cert: Vec<C> = cb.iter().map(|c| c.mul_ref(&inv)).collect();
+            return Ok(Some(cert));
+        }
+    }
+    Ok(None)
+}
+
+fn format_req_lift_wire<C: ToString>(
+    req_id: &str,
+    jt_tau: &[C],
+    liftable: bool,
+    witness_key: &str,
+    witness: &[C],
+) -> WireJson {
+    WireJson::obj([
+        ("req_id", WireJson::Str(req_id.to_owned())),
+        (
+            "jt_tau_vector",
+            WireJson::Arr(
+                jt_tau
+                    .iter()
+                    .map(|x| WireJson::Str(x.to_string()))
+                    .collect(),
+            ),
+        ),
+        ("liftable", WireJson::Bool(liftable)),
+        (
+            witness_key,
+            WireJson::Arr(
+                witness
+                    .iter()
+                    .map(|x| WireJson::Str(x.to_string()))
+                    .collect(),
+            ),
+        ),
+        ("verified", WireJson::Bool(true)),
+    ])
+}
+
 fn eval_future_req_reuse_over_field<C, F>(
     args: FutureReqEvalArgs<'_, C, F>,
 ) -> IrResult<Result<FutureReqReuseEval, archsig_eval::EvalError>>
@@ -1060,28 +1095,7 @@ where
     } = args;
 
     let n_req = req_vars.len();
-    let one_c = zero_c.one_like();
-    let req_vecs: Vec<(String, Vec<C>)> = if req_dirs_map.is_empty() {
-        req_vars
-            .iter()
-            .enumerate()
-            .map(|(idx, rv)| {
-                let mut v = vec![zero_c.zero_like(); n_req];
-                v[idx] = one_c.clone();
-                (format!("dir_{rv}"), v)
-            })
-            .collect()
-    } else {
-        let mut v = Vec::with_capacity(n_req);
-        for rv in req_vars {
-            if let Some(raw) = req_dirs_map.get(rv) {
-                v.push(parse_scalar(raw)?);
-            } else {
-                v.push(zero_c.zero_like());
-            }
-        }
-        vec![("dir_custom".to_owned(), v)]
-    };
+    let req_vecs = build_req_direction_vecs(req_vars, req_dirs_map, zero_c, &parse_scalar)?;
 
     let mut all_liftable = !cands_arr.is_empty();
     let mut all_verified = true;
@@ -1171,7 +1185,12 @@ where
                 solve_affine_field(&j_z_eff, &zero_r, n_eff, zero_c)
             }) {
                 Ok(Ok(sol)) => sol,
-                Ok(Err(e)) => return Ok(Err(alg_err_to_eval_err(e))),
+                Ok(Err(e)) => {
+                    return Ok(Err(algebra_err_to_eval_err(
+                        e,
+                        "reuse linear algebra error",
+                    )));
+                }
                 Err(eval_err) => return Ok(Err(eval_err)),
             };
             let kdim = match ksol {
@@ -1214,57 +1233,25 @@ where
                 }
 
                 // 全範囲なら保存済み coker_basis で O(coker_dim * r) 即時障害判定を先行実行
-                let mut fast_obstructed: Option<Vec<C>> = None;
-                if full_scope {
-                    for cb in &saved_coker {
-                        if cb.len() != r {
-                            return Err(IrError::invalid(
-                                "corrupt_reuse_cert",
-                                "coker_basis vector length mismatch",
-                            ));
-                        }
-                        let mut pair = zero_c.zero_like();
-                        for (c_i, v_i) in cb.iter().zip(&jt_tau) {
-                            if !c_i.coeff_is_zero() && !v_i.coeff_is_zero() {
-                                pair = pair.add_ref(&c_i.mul_ref(v_i));
-                            }
-                        }
-                        if !pair.coeff_is_zero() {
-                            let inv = pair.coeff_inv().expect("nonzero field element");
-                            let cert: Vec<C> = cb.iter().map(|c| c.mul_ref(&inv)).collect();
-                            fast_obstructed = Some(cert);
-                            break;
-                        }
-                    }
-                }
+                let fast_obstructed = if full_scope {
+                    try_fast_coker_obstruction(&saved_coker, &jt_tau, r, zero_c)?
+                } else {
+                    None
+                };
 
                 if let Some(cert) = fast_obstructed {
-                    let cert_ok = verify_coker_cert(&cert, &j_z_eff, &jt_tau, zero_c);
-                    if !cert_ok {
+                    if !verify_coker_cert(&cert, &j_z_eff, &jt_tau, zero_c) {
                         all_verified = false;
                         break;
                     }
                     cand_all_lift = false;
-                    req_lift_wires.push(WireJson::obj([
-                        ("req_id", WireJson::Str(req_id.clone())),
-                        (
-                            "jt_tau_vector",
-                            WireJson::Arr(
-                                jt_tau
-                                    .iter()
-                                    .map(|x| WireJson::Str(x.to_string()))
-                                    .collect(),
-                            ),
-                        ),
-                        ("liftable", WireJson::Bool(false)),
-                        (
-                            "cokernel_certificate",
-                            WireJson::Arr(
-                                cert.iter().map(|x| WireJson::Str(x.to_string())).collect(),
-                            ),
-                        ),
-                        ("verified", WireJson::Bool(true)),
-                    ]));
+                    req_lift_wires.push(format_req_lift_wire(
+                        req_id,
+                        &jt_tau,
+                        false,
+                        "cokernel_certificate",
+                        &cert,
+                    ));
                     continue;
                 }
 
@@ -1272,7 +1259,12 @@ where
                     solve_affine_field(&j_z_eff, &neg_jt_tau, n_eff, zero_c)
                 }) {
                     Ok(Ok(s)) => s,
-                    Ok(Err(e)) => return Ok(Err(alg_err_to_eval_err(e))),
+                    Ok(Err(e)) => {
+                        return Ok(Err(algebra_err_to_eval_err(
+                            e,
+                            "reuse linear algebra error",
+                        )));
+                    }
                     Err(eval_err) => return Ok(Err(eval_err)),
                 };
                 match sol {
@@ -1281,35 +1273,17 @@ where
                         verified,
                         ..
                     } => {
-                        let lift_ok =
-                            verified && verify_lift_solution(&j_z_eff, &particular, &jt_tau);
-                        if !lift_ok {
+                        if !(verified && verify_lift_solution(&j_z_eff, &particular, &jt_tau)) {
                             all_verified = false;
                             break;
                         }
-                        req_lift_wires.push(WireJson::obj([
-                            ("req_id", WireJson::Str(req_id.clone())),
-                            (
-                                "jt_tau_vector",
-                                WireJson::Arr(
-                                    jt_tau
-                                        .iter()
-                                        .map(|x| WireJson::Str(x.to_string()))
-                                        .collect(),
-                                ),
-                            ),
-                            ("liftable", WireJson::Bool(true)),
-                            (
-                                "dz_particular",
-                                WireJson::Arr(
-                                    particular
-                                        .iter()
-                                        .map(|x| WireJson::Str(x.to_string()))
-                                        .collect(),
-                                ),
-                            ),
-                            ("verified", WireJson::Bool(true)),
-                        ]));
+                        req_lift_wires.push(format_req_lift_wire(
+                            req_id,
+                            &jt_tau,
+                            true,
+                            "dz_particular",
+                            &particular,
+                        ));
                     }
                     AffineSolutionField::Inconsistent {
                         certificate,
@@ -1328,35 +1302,17 @@ where
                             Some(inv) => certificate.iter().map(|c| c.mul_ref(&inv)).collect(),
                             None => certificate,
                         };
-                        let cert_ok =
-                            verified && verify_coker_cert(&norm_cert, &j_z_eff, &jt_tau, zero_c);
-                        if !cert_ok {
+                        if !(verified && verify_coker_cert(&norm_cert, &j_z_eff, &jt_tau, zero_c)) {
                             all_verified = false;
                             break;
                         }
-                        req_lift_wires.push(WireJson::obj([
-                            ("req_id", WireJson::Str(req_id.clone())),
-                            (
-                                "jt_tau_vector",
-                                WireJson::Arr(
-                                    jt_tau
-                                        .iter()
-                                        .map(|x| WireJson::Str(x.to_string()))
-                                        .collect(),
-                                ),
-                            ),
-                            ("liftable", WireJson::Bool(false)),
-                            (
-                                "cokernel_certificate",
-                                WireJson::Arr(
-                                    norm_cert
-                                        .iter()
-                                        .map(|x| WireJson::Str(x.to_string()))
-                                        .collect(),
-                                ),
-                            ),
-                            ("verified", WireJson::Bool(true)),
-                        ]));
+                        req_lift_wires.push(format_req_lift_wire(
+                            req_id,
+                            &jt_tau,
+                            false,
+                            "cokernel_certificate",
+                            &norm_cert,
+                        ));
                     }
                 }
             }
@@ -1435,24 +1391,6 @@ where
         findings,
         candidate_details,
     }))
-}
-
-fn alg_err_to_eval_err(e: archsig_shigure::algebra::poly::AlgebraError) -> archsig_eval::EvalError {
-    match e {
-        archsig_shigure::algebra::poly::AlgebraError::Cancelled { signal, detail } => {
-            archsig_eval::EvalError::interrupted(signal, detail)
-        }
-        archsig_shigure::algebra::poly::AlgebraError::ResourceLimitExceeded {
-            limit_name,
-            limit,
-            observed,
-            detail,
-        } => archsig_eval::EvalError::resource_limit(
-            archsig_ir::ResourceLimitInfo::new(limit_name, limit, observed),
-            detail,
-        ),
-        other => archsig_eval::EvalError::invalid(format!("reuse linear algebra error: {other}")),
-    }
 }
 
 fn verify_lift_solution<C: RingCoeff>(j_z: &[Vec<C>], dz: &[C], jt_tau: &[C]) -> bool {

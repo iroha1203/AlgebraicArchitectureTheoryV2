@@ -175,9 +175,9 @@ pub(super) fn scalar_lit_to_rat(lit: &ScalarLit) -> Result<Rat, SilenceReason> {
     })
 }
 
-pub(super) fn scalar_lit_to_fp(lit: &ScalarLit, p: &BigUint) -> Result<FpElem, SilenceReason> {
-    let domain = CoeffDomain::Fp(p.clone());
-    FpElem::from_scalar_lit_in_domain(lit, &domain).map_err(|e| {
+pub(super) fn scalar_lit_to_fp(lit: &ScalarLit, zero: &FpElem) -> Result<FpElem, SilenceReason> {
+    let domain = CoeffDomain::Fp(zero.modulus().clone());
+    zero.cast_scalar_lit(lit).map_err(|e| {
         SilenceReason::from_algebra_with(e, |_| SilenceReason::UnsupportedCoeffRing {
             domain: domain.clone(),
             detail: "scalar literal incompatible with Fp modulus".to_owned(),
@@ -185,26 +185,32 @@ pub(super) fn scalar_lit_to_fp(lit: &ScalarLit, p: &BigUint) -> Result<FpElem, S
     })
 }
 
-pub(super) fn solve_safe_scheme_q(
+pub(super) fn solve_safe_scheme_with_backend<C: RingCoeff, B: SafeSchemeBackend<C>>(
     spec: &SafeSchemeTaskSpec,
-    _clauses: &mut Vec<MathClause>,
+    backend: &B,
+    domain_label: &str,
+    expand_poly: impl Fn(
+        &crate::ir::term::PolyExpr,
+        &crate::algebra::poly_expr::ExprBindings,
+    ) -> Result<Poly<C>, crate::algebra::poly::AlgebraError>,
+    convert_lit: impl Fn(&ScalarLit) -> Result<C, SilenceReason>,
     checks: &mut Vec<ApplicabilityCheck>,
 ) -> Result<SafeSchemeOutcomeDetail, SilenceReason> {
     let (vars, bindings) = build_vars_and_bindings(spec)?;
     let limits = crate::control::active_limits_rc();
-    let laws: Vec<Poly<Rat>> = spec
+    let laws: Vec<Poly<C>> = spec
         .laws
         .iter()
-        .map(|l| Poly::from_expr_q(&l.poly, &bindings).map_err(map_algebra_err))
+        .map(|l| expand_poly(&l.poly, &bindings).map_err(map_algebra_err))
         .collect::<Result<_, _>>()?;
-    let ops: Vec<OpRepls<Rat>> = spec
+    let ops: Vec<OpRepls<C>> = spec
         .operations
         .iter()
         .map(|op| {
             let repls = spec
                 .vars
                 .iter()
-                .map(|v| Poly::from_expr_q(&op.updates[v], &bindings).map_err(map_algebra_err))
+                .map(|v| expand_poly(&op.updates[v], &bindings).map_err(map_algebra_err))
                 .collect::<Result<Vec<_>, _>>()?;
             Ok(OpRepls {
                 name: op.name.clone(),
@@ -217,7 +223,7 @@ pub(super) fn solve_safe_scheme_q(
         let vec = spec
             .vars
             .iter()
-            .map(|v| scalar_lit_to_rat(&st.values[v]))
+            .map(|v| convert_lit(&st.values[v]))
             .collect::<Result<Vec<_>, _>>()?;
         init_vecs.push((st.id.clone(), vec));
     }
@@ -227,23 +233,38 @@ pub(super) fn solve_safe_scheme_q(
         let mut b = Vec::with_capacity(spec.vars.len());
         for v in &spec.vars {
             let (cl, el) = &st.values[v];
-            a.push(scalar_lit_to_rat(cl)?);
-            b.push(scalar_lit_to_rat(el)?);
+            a.push(convert_lit(cl)?);
+            b.push(convert_lit(el)?);
         }
         dual_vecs.push((st.id.clone(), a, b));
     }
     solve_single_location_generic(
         SingleLocationSolveCtx {
             spec,
-            backend: &FieldGroebnerBackend { zero: Rat::zero() },
+            backend,
             vars: &vars,
             laws,
             ops,
             init_vecs,
             dual_vecs,
             limits: &limits,
-            domain_label: "",
+            domain_label,
         },
+        checks,
+    )
+}
+
+pub(super) fn solve_safe_scheme_q(
+    spec: &SafeSchemeTaskSpec,
+    _clauses: &mut Vec<MathClause>,
+    checks: &mut Vec<ApplicabilityCheck>,
+) -> Result<SafeSchemeOutcomeDetail, SilenceReason> {
+    solve_safe_scheme_with_backend(
+        spec,
+        &FieldGroebnerBackend { zero: Rat::zero() },
+        "",
+        Poly::from_expr_q,
+        scalar_lit_to_rat,
         checks,
     )
 }
@@ -254,68 +275,21 @@ pub(super) fn solve_safe_scheme_fp(
     _clauses: &mut Vec<MathClause>,
     checks: &mut Vec<ApplicabilityCheck>,
 ) -> Result<SafeSchemeOutcomeDetail, SilenceReason> {
-    let (vars, bindings) = build_vars_and_bindings(spec)?;
-    let limits = crate::control::active_limits_rc();
     let zero_fp = FpElem::try_zero(modulus.clone()).map_err(|e| {
         SilenceReason::from_algebra_with(e, |_| SilenceReason::UnsupportedCoeffRing {
             domain: CoeffDomain::Fp(modulus.clone()),
             detail: format!("modulus `{modulus}` is not prime"),
         })
     })?;
-    let laws: Vec<Poly<FpElem>> = spec
-        .laws
-        .iter()
-        .map(|l| Poly::from_expr_fp(&l.poly, &bindings, modulus).map_err(map_algebra_err))
-        .collect::<Result<_, _>>()?;
-    let ops: Vec<OpRepls<FpElem>> = spec
-        .operations
-        .iter()
-        .map(|op| {
-            let repls = spec
-                .vars
-                .iter()
-                .map(|v| {
-                    Poly::from_expr_fp(&op.updates[v], &bindings, modulus).map_err(map_algebra_err)
-                })
-                .collect::<Result<Vec<_>, _>>()?;
-            Ok(OpRepls {
-                name: op.name.clone(),
-                repls,
-            })
-        })
-        .collect::<Result<_, SilenceReason>>()?;
-    let mut init_vecs = Vec::with_capacity(spec.initial_states.len());
-    for st in &spec.initial_states {
-        let vec = spec
-            .vars
-            .iter()
-            .map(|v| scalar_lit_to_fp(&st.values[v], modulus))
-            .collect::<Result<Vec<_>, _>>()?;
-        init_vecs.push((st.id.clone(), vec));
-    }
-    let mut dual_vecs = Vec::with_capacity(spec.dual_states.len());
-    for st in &spec.dual_states {
-        let mut a = Vec::with_capacity(spec.vars.len());
-        let mut b = Vec::with_capacity(spec.vars.len());
-        for v in &spec.vars {
-            let (cl, el) = &st.values[v];
-            a.push(scalar_lit_to_fp(cl, modulus)?);
-            b.push(scalar_lit_to_fp(el, modulus)?);
-        }
-        dual_vecs.push((st.id.clone(), a, b));
-    }
-    solve_single_location_generic(
-        SingleLocationSolveCtx {
-            spec,
-            backend: &FieldGroebnerBackend { zero: zero_fp },
-            vars: &vars,
-            laws,
-            ops,
-            init_vecs,
-            dual_vecs,
-            limits: &limits,
-            domain_label: "",
-        },
+    let backend = FieldGroebnerBackend {
+        zero: zero_fp.clone(),
+    };
+    solve_safe_scheme_with_backend(
+        spec,
+        &backend,
+        "",
+        |expr, bindings| Poly::from_expr_fp(expr, bindings, modulus),
+        |lit| scalar_lit_to_fp(lit, &zero_fp),
         checks,
     )
 }

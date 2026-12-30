@@ -7,8 +7,10 @@
 //!   逆写像＋独立再評価（`restore_and_reeval_candidate`）した正当な候補のみを出力する。
 
 use super::{
-    compute_snapshot_digest, encode_req_bindings_wire, encode_views_wire, format_coeff_domain_tag,
-    handle_precondition_mismatch, parse_coeff_domain_tag, resolve_change_in_mod,
+    ReuseCertHeader, ReuseMismatch, compute_snapshot_digest, encode_inv_for_digest,
+    encode_req_bindings_wire, encode_views_wire, format_coeff_domain_tag,
+    handle_precondition_mismatch, req_arr, req_obj, req_str, req_str_vec, resolve_change_in_mod,
+    verify_reuse_bindings, verify_reuse_law_module, verify_reuse_snapshot,
 };
 use crate::poly_lower::scalar_from_typed_ir_value;
 use crate::shigure_bridge::{
@@ -145,23 +147,7 @@ fn compute_ariadne_law_structure_digest<C: AriadneCoeff>(
     sorted_targets.dedup();
     for tq in &sorted_targets {
         if let Some(inv) = ir.constraint_system.invariants.get(tq) {
-            let eparams: Vec<WireJson> = inv
-                .entity_params
-                .iter()
-                .map(|(n, ty)| WireJson::Str(format!("{n}:{ty:?}")))
-                .collect();
-            inv_entries.push(WireJson::obj([
-                ("qname", WireJson::Str(inv.qname.clone())),
-                ("role", WireJson::Str(format!("{:?}", inv.role))),
-                ("entity_params", WireJson::Arr(eparams)),
-                ("body", WireJson::Str(format_typed_expr(&inv.body))),
-                (
-                    "when",
-                    inv.when_expr
-                        .as_ref()
-                        .map_or(WireJson::Null, |w| WireJson::Str(format_typed_expr(w))),
-                ),
-            ]));
+            inv_entries.push(encode_inv_for_digest(inv));
         }
     }
 
@@ -336,585 +322,410 @@ pub(crate) fn build_ariadne_reusable_structure<C: AriadneCoeff>(
     ]))
 }
 
-pub(super) fn reuse_ariadne_impossibility_cert(
-    ctx: &CompileCtx<'_>,
-    req: &SolveRequest,
-    handle: &str,
-    a_obj: &WireJsonObject,
-    reuse_w: &WireJson,
-) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
-    // モード適合性検査（Major-6）
-    match &req.mode {
-        SolveMode::FutureReq { .. } => {
-            return Err(IrError::usage(
-                "handle_kind_mismatch",
-                format!(
-                    "`--from {handle}` holds an Ariadne impossibility certificate, not a `--future-req` movable-direction image"
-                ),
-            ));
-        }
-        SolveMode::WhyNot { .. } => {
-            return Err(IrError::usage(
-                "conflicting_flags",
-                "`--from` cannot be combined with `--why-not`",
-            ));
-        }
+struct ParsedAriadneCert<'a> {
+    header: ReuseCertHeader<'a>,
+    allow_vars_disjoint: bool,
+    goal_refs_scalar: bool,
+    ir_digest: &'a str,
+    targets: Vec<String>,
+    candidate_edges: Vec<String>,
+    candidate_baselines: &'a WireJsonObject,
+    candidate_post_exprs: &'a WireJsonObject,
+    minimal_scope_witnesses: &'a [WireJson],
+}
+
+impl<'a> ParsedAriadneCert<'a> {
+    fn parse(reuse_w: &'a WireJson) -> IrResult<Self> {
+        let obj = reuse_w.as_obj("reusable_scope_structure")?;
+        let header = ReuseCertHeader::parse(obj)?;
+        let allow_vars_disjoint = obj
+            .get("allow_vars_disjoint")
+            .and_then(|v| v.as_bool("allow_vars_disjoint").ok())
+            .unwrap_or(false);
+        let goal_refs_scalar = obj
+            .get("goal_refs_scalar_param")
+            .and_then(|v| v.as_bool("goal_refs_scalar_param").ok())
+            .unwrap_or(true);
+        let ir_digest = req_str(obj, "ir_digest")?;
+        let targets = req_str_vec(obj, "targets", "target")?;
+        let candidate_edges = req_str_vec(obj, "candidate_edges", "edge")?;
+        let candidate_baselines = req_obj(obj, "candidate_baselines")?;
+        let candidate_post_exprs = req_obj(obj, "candidate_post_exprs")?;
+        let minimal_scope_witnesses = req_arr(obj, "minimal_scope_witnesses")?;
+        Ok(Self {
+            header,
+            allow_vars_disjoint,
+            goal_refs_scalar,
+            ir_digest,
+            targets,
+            candidate_edges,
+            candidate_baselines,
+            candidate_post_exprs,
+            minimal_scope_witnesses,
+        })
+    }
+}
+
+fn validate_ariadne_reuse_mode(mode: &SolveMode, handle: &str) -> IrResult<()> {
+    match mode {
+        SolveMode::FutureReq { .. } => Err(IrError::usage(
+            "handle_kind_mismatch",
+            format!(
+                "`--from {handle}` holds an Ariadne impossibility certificate, not a `--future-req` movable-direction image"
+            ),
+        )),
+        SolveMode::WhyNot { .. } => Err(IrError::usage(
+            "conflicting_flags",
+            "`--from` cannot be combined with `--why-not`",
+        )),
         SolveMode::Optimize { axes, .. }
             if !(axes.len() == 1 && axes.first().map(String::as_str) == Some("scope")) =>
         {
-            return Err(IrError::usage(
+            Err(IrError::usage(
                 "conflicting_flags",
                 "`--from` on an Ariadne certificate only supports `--optimize scope`",
-            ));
+            ))
         }
-        SolveMode::Standard { .. } | SolveMode::Optimize { .. } => {}
+        SolveMode::Standard { .. } | SolveMode::Optimize { .. } => Ok(()),
     }
+}
 
-    let obj = reuse_w.as_obj("reusable_scope_structure")?;
-    let saved_change = obj
-        .get("change")
-        .and_then(|v| v.as_str("change").ok())
-        .ok_or_else(|| IrError::invalid("corrupt_reuse_cert", "missing `change`"))?;
-    let saved_snap = obj
-        .get("snapshot")
-        .and_then(|v| v.as_str("snapshot").ok())
-        .ok_or_else(|| IrError::invalid("corrupt_reuse_cert", "missing `snapshot`"))?;
-    let saved_domain_str = obj
-        .get("domain")
-        .and_then(|v| v.as_str("domain").ok())
-        .ok_or_else(|| IrError::invalid("corrupt_reuse_cert", "missing `domain`"))?;
-    let saved_domain = parse_coeff_domain_tag(saved_domain_str).ok_or_else(|| {
-        IrError::invalid(
-            "corrupt_reuse_cert",
-            format!("invalid domain `{saved_domain_str}`"),
-        )
-    })?;
-    let saved_linear = obj
-        .get("linear")
-        .and_then(|v| v.as_bool("linear").ok())
-        .unwrap_or(false);
-    let saved_disjoint = obj
-        .get("allow_vars_disjoint")
-        .and_then(|v| v.as_bool("allow_vars_disjoint").ok())
-        .unwrap_or(false);
-    let saved_goal_refs_scalar = obj
-        .get("goal_refs_scalar_param")
-        .and_then(|v| v.as_bool("goal_refs_scalar_param").ok())
-        .unwrap_or(true);
-    let saved_snap_digest = obj
-        .get("snapshot_digest")
-        .and_then(|v| v.as_str("snapshot_digest").ok())
-        .ok_or_else(|| IrError::invalid("corrupt_reuse_cert", "missing `snapshot_digest`"))?;
-    let saved_law_digest = obj
-        .get("law_structure_digest")
-        .and_then(|v| v.as_str("law_structure_digest").ok())
-        .ok_or_else(|| IrError::invalid("corrupt_reuse_cert", "missing `law_structure_digest`"))?;
-    let saved_ir_digest = obj
-        .get("ir_digest")
-        .and_then(|v| v.as_str("ir_digest").ok())
-        .ok_or_else(|| IrError::invalid("corrupt_reuse_cert", "missing `ir_digest`"))?;
-    let saved_law_mod = obj
-        .get("law_module")
-        .and_then(|v| match v {
-            WireJson::Null => Some(None),
-            WireJson::Str(s) => Some(Some(s.as_str())),
-            _ => None,
-        })
-        .ok_or_else(|| IrError::invalid("corrupt_reuse_cert", "invalid `law_module`"))?;
-    let saved_targets: Vec<String> = obj
-        .get("targets")
-        .and_then(|v| v.as_arr("targets").ok())
-        .ok_or_else(|| IrError::invalid("corrupt_reuse_cert", "missing `targets`"))?
-        .iter()
-        .map(|el| el.as_str("target").map(ToOwned::to_owned))
-        .collect::<IrResult<Vec<_>>>()?;
-    let saved_req_bindings = obj
-        .get("req_bindings")
-        .ok_or_else(|| IrError::invalid("corrupt_reuse_cert", "missing `req_bindings`"))?;
-    let candidate_edges: Vec<String> = obj
-        .get("candidate_edges")
-        .and_then(|v| v.as_arr("candidate_edges").ok())
-        .ok_or_else(|| IrError::invalid("corrupt_reuse_cert", "missing `candidate_edges`"))?
-        .iter()
-        .map(|el| el.as_str("edge").map(ToOwned::to_owned))
-        .collect::<IrResult<Vec<_>>>()?;
-    let candidate_baselines = obj
-        .get("candidate_baselines")
-        .and_then(|v| v.as_obj("candidate_baselines").ok())
-        .ok_or_else(|| IrError::invalid("corrupt_reuse_cert", "missing `candidate_baselines`"))?;
-    let candidate_post_exprs = obj
-        .get("candidate_post_exprs")
-        .and_then(|v| v.as_obj("candidate_post_exprs").ok())
-        .ok_or_else(|| IrError::invalid("corrupt_reuse_cert", "missing `candidate_post_exprs`"))?;
-    let minimal_scope_witnesses = obj
-        .get("minimal_scope_witnesses")
-        .and_then(|v| v.as_arr("minimal_scope_witnesses").ok())
-        .ok_or_else(|| {
-            IrError::invalid("corrupt_reuse_cert", "missing `minimal_scope_witnesses`")
-        })?;
+enum AriadneScopeOutcome {
+    Ready {
+        queried_scope: BTreeSet<String>,
+        subset_lowered: Option<Box<(LoweredSolveProblem, VarOrder)>>,
+    },
+    Mismatch(ReuseMismatch),
+    EarlyOutcome(Box<(ResponseEnvelope, EvidenceDoc)>),
+}
 
-    // 前提 1: 線形性
-    if !saved_linear {
-        return handle_precondition_mismatch(
-            ctx,
-            req,
-            handle,
+struct FieldSubsetCheck {
+    is_affine: bool,
+    cur_law_digest: String,
+    pos_slots_valid: Result<BTreeSet<String>, String>,
+}
+
+enum FieldSubsetOutcome {
+    Checked(FieldSubsetCheck),
+    Mismatch(ReuseMismatch),
+    EarlyOutcome(Box<(ResponseEnvelope, EvidenceDoc)>),
+}
+
+struct FieldSubsetCtx<'a> {
+    ctx: &'a CompileCtx<'a>,
+    handle: &'a str,
+    cert: &'a ParsedAriadneCert<'a>,
+    lowered: &'a LoweredSolveProblem,
+    resolved_ch: &'a IrChange,
+    var_order: &'a VarOrder,
+    cand_edge_set: &'a BTreeSet<String>,
+    canon_err: &'a str,
+    allow_reparam: bool,
+}
+
+fn verify_subset_change_over_field<C: AriadneCoeff>(
+    fctx: &FieldSubsetCtx<'_>,
+    zero: &C,
+) -> IrResult<FieldSubsetOutcome> {
+    let bindings = ExprBindings::params_only(fctx.var_order);
+    let inputs_err = WireJson::obj([
+        ("from_handle", WireJson::Str(fctx.handle.to_owned())),
+        ("change", WireJson::Str(fctx.resolved_ch.qname.clone())),
+    ]);
+    let eqs_res = match run_shigure_guarded(fctx.ctx.ir, fctx.ctx.control, || {
+        fctx.lowered
+            .equalities
+            .iter()
+            .map(|c| zero.poly_from_expr(&c.poly, &bindings))
+            .collect::<Result<Vec<Poly<C>>, _>>()
+    }) {
+        Ok(r) => r,
+        Err(eval_err) => {
+            let outcome = handle_eval_err_or_undet(
+                fctx.ctx,
+                "solve",
+                fctx.canon_err,
+                vec![BackendKind::ShigureSolve],
+                inputs_err,
+                eval_err,
+            )?;
+            return Ok(FieldSubsetOutcome::EarlyOutcome(Box::new(outcome)));
+        }
+    };
+    let Ok(eqs) = eqs_res else {
+        return Ok(FieldSubsetOutcome::Mismatch(ReuseMismatch::new(
             "non_linear_problem",
-            "saved Ariadne certificate is not marked linear".to_owned(),
-        );
-    }
-
-    // 前提 2: スナップショット名・値一致
-    let target_snap = if let Some(s) = &req.snapshot {
-        s.clone()
-    } else if ctx.ir.object_model.snapshots.contains_key(saved_snap) {
-        saved_snap.to_owned()
-    } else {
-        return handle_precondition_mismatch(
-            ctx,
-            req,
-            handle,
-            "snapshot_mismatch",
-            format!("saved snapshot `{saved_snap}` does not exist in current workspace"),
-        );
+            format!("failed to expand {} polynomials", zero.domain_tag()),
+        )));
     };
-    if target_snap != saved_snap {
-        return handle_precondition_mismatch(
-            ctx,
-            req,
-            handle,
-            "snapshot_mismatch",
-            format!(
-                "requested snapshot `{target_snap}` differs from handle snapshot `{saved_snap}`"
-            ),
-        );
-    }
-    let cur_snap_digest = compute_snapshot_digest(ctx.ir, &target_snap)?;
-    if cur_snap_digest != saved_snap_digest {
-        return handle_precondition_mismatch(
-            ctx,
-            req,
-            handle,
-            "snapshot_values_mismatch",
-            format!("snapshot `{target_snap}` field values changed since handle `{handle}`"),
-        );
-    }
-
-    // 前提 3: law_module / --target / --bind 一致（全分岐で厳密照合: Major-3）
-    if let Some(lm) = &req.law_module
-        && saved_law_mod != Some(lm.as_str())
-    {
-        return handle_precondition_mismatch(
-            ctx,
-            req,
-            handle,
-            "law_module_mismatch",
-            format!(
-                "`--law-module {lm}` does not match handle law_module `{}`",
-                saved_law_mod.unwrap_or("<all>")
-            ),
-        );
-    }
-
-    let cur_req_bindings = encode_req_bindings_wire(&req.bindings);
-    if &cur_req_bindings != saved_req_bindings {
-        return handle_precondition_mismatch(
-            ctx,
-            req,
-            handle,
-            "bindings_mismatch",
-            format!("`--bind` bindings differ from source handle `{handle}`"),
-        );
-    }
-
-    let effective_law_mod = req.law_module.as_deref().or(saved_law_mod);
-
-    // 対象 change を law_module 補完付きで事前解決し、全分岐共通で resolve_active_targets と saved_targets を厳密照合（Major-1）
-    let target_ch_for_targets = if req.change.is_empty() {
-        match ctx.ir.change_model.changes.get(saved_change) {
-            Some(ch) => ch,
-            None => {
-                return handle_precondition_mismatch(
-                    ctx,
-                    req,
-                    handle,
-                    "change_missing",
-                    format!("saved change `{saved_change}` not found in current workspace"),
-                );
-            }
-        }
-    } else {
-        resolve_change_in_mod(ctx.ir, &req.change, effective_law_mod)?
-    };
-    let (active_invs, _) = resolve_active_targets(
-        ctx.ir,
-        target_ch_for_targets,
-        &req.targets,
-        effective_law_mod,
+    let is_affine = eqs.iter().all(Poly::is_affine);
+    let cur_law_digest = compute_ariadne_law_structure_digest(
+        fctx.ctx.ir,
+        fctx.lowered,
+        fctx.resolved_ch,
+        fctx.var_order,
+        zero,
+        fctx.allow_reparam,
     )?;
-    let mut cur_active_targets: Vec<String> = active_invs.iter().map(|i| i.qname.clone()).collect();
-    cur_active_targets.sort();
-    cur_active_targets.dedup();
-    if cur_active_targets != saved_targets {
-        return handle_precondition_mismatch(
-            ctx,
-            req,
-            handle,
-            "targets_mismatch",
-            format!("active target invariants differ from source handle `{handle}`"),
-        );
+    let pos_slots_valid = check_positive_slots_subset(
+        fctx.lowered,
+        fctx.var_order,
+        zero,
+        fctx.cand_edge_set,
+        fctx.cert.candidate_baselines,
+        fctx.cert.candidate_post_exprs,
+        fctx.allow_reparam,
+    );
+    Ok(FieldSubsetOutcome::Checked(FieldSubsetCheck {
+        is_affine,
+        cur_law_digest,
+        pos_slots_valid,
+    }))
+}
+
+fn resolve_explicit_scope_override(
+    ctx: &CompileCtx<'_>,
+    req: &SolveRequest,
+    handle: &str,
+    cert: &ParsedAriadneCert<'_>,
+    cand_edge_set: &BTreeSet<String>,
+    target_ch: &IrChange,
+) -> IrResult<AriadneScopeOutcome> {
+    if !req.change.is_empty() && target_ch.qname != cert.header.change {
+        return Ok(AriadneScopeOutcome::Mismatch(ReuseMismatch::new(
+            "change_mismatch",
+            format!(
+                "`--change {}` differs from handle change `{}` when using `--allow-scope`/`--freeze`",
+                target_ch.qname, cert.header.change
+            ),
+        )));
     }
-
-    // 対象 change の決定と構造・線形性・係数域・範囲部分集合検査
-    let cand_edge_set: BTreeSet<String> = candidate_edges.iter().cloned().collect();
-    let effective_change_name = if req.change.is_empty() {
-        saved_change.to_owned()
+    if ctx.ir.ir_digest != cert.ir_digest {
+        return Ok(AriadneScopeOutcome::Mismatch(ReuseMismatch::new(
+            "structure_digest_mismatch",
+            format!(
+                "workspace IR digest changed since handle `{handle}`; cannot reuse certificate without re-verifying structure"
+            ),
+        )));
+    }
+    let scope = if let Some(allowed) = &req.allow_scope {
+        let mut s = BTreeSet::new();
+        for slot in allowed {
+            if !cand_edge_set.contains(slot) {
+                return Err(IrError::usage(
+                    "unknown_scope_slot",
+                    format!(
+                        "`--allow-scope` slot `{slot}` is not in handle candidate edges [{}]",
+                        cert.candidate_edges.join(", ")
+                    ),
+                ));
+            }
+            s.insert(slot.clone());
+        }
+        s
     } else {
-        target_ch_for_targets.qname.clone()
+        let mut frozen = BTreeSet::new();
+        for slot in &req.freeze_slots {
+            if !cand_edge_set.contains(slot) {
+                return Err(IrError::usage(
+                    "unknown_scope_slot",
+                    format!(
+                        "`--freeze` slot `{slot}` is not in handle candidate edges [{}]",
+                        cert.candidate_edges.join(", ")
+                    ),
+                ));
+            }
+            frozen.insert(slot.clone());
+        }
+        cand_edge_set.difference(&frozen).cloned().collect()
     };
+    Ok(AriadneScopeOutcome::Ready {
+        queried_scope: scope,
+        subset_lowered: None,
+    })
+}
 
-    let mut subset_lowered: Option<(LoweredSolveProblem, VarOrder)> = None;
-
-    let queried_scope: BTreeSet<String> = if req.allow_scope.is_some()
-        || !req.freeze_slots.is_empty()
+fn resolve_subset_change_scope(
+    ctx: &CompileCtx<'_>,
+    req: &SolveRequest,
+    handle: &str,
+    cert: &ParsedAriadneCert<'_>,
+    cand_edge_set: &BTreeSet<String>,
+    target_snap: &str,
+    resolved_ch: &IrChange,
+) -> IrResult<AriadneScopeOutcome> {
+    if resolved_ch.qname == cert.header.change && ctx.ir.ir_digest == cert.ir_digest {
+        return Ok(AriadneScopeOutcome::Ready {
+            queried_scope: cand_edge_set.clone(),
+            subset_lowered: None,
+        });
+    }
+    if !cert.allow_vars_disjoint {
+        return Ok(AriadneScopeOutcome::Mismatch(ReuseMismatch::new(
+            "shared_allow_params",
+            format!(
+                "source handle `{handle}` shares parameters across allow clauses; cannot safely reuse for another `--change`"
+            ),
+        )));
+    }
+    let lowered = match lower_solve_problem_in_module(
+        ctx.ir,
+        target_snap,
+        resolved_ch,
+        &req.targets,
+        req.law_module.as_deref().or(cert.header.law_module),
+        &req.bindings,
+        ctx.control,
+    )? {
+        SolveLowerOutcome::Ready(p) => p,
+        _ => {
+            return Ok(AriadneScopeOutcome::Mismatch(ReuseMismatch::new(
+                "lowering_not_ready",
+                format!(
+                    "change `{}` did not lower cleanly to algebraic system",
+                    resolved_ch.qname
+                ),
+            )));
+        }
+    };
+    if lowered.domain != cert.header.domain {
+        return Ok(AriadneScopeOutcome::Mismatch(ReuseMismatch::new(
+            "domain_mismatch",
+            format!(
+                "change `{}` domain `{}` differs from handle domain `{}`",
+                resolved_ch.qname,
+                format_coeff_domain_tag(&lowered.domain),
+                cert.header.domain_str
+            ),
+        )));
+    }
+    if !lowered.discrete_params.is_empty()
+        || !lowered.inequalities_le_zero.is_empty()
+        || !lowered.invertibles.is_empty()
     {
-        if !req.change.is_empty() && target_ch_for_targets.qname != saved_change {
-            return handle_precondition_mismatch(
-                ctx,
-                req,
-                handle,
-                "change_mismatch",
-                format!(
-                    "`--change {}` differs from handle change `{saved_change}` when using `--allow-scope`/`--freeze`",
-                    target_ch_for_targets.qname
-                ),
-            );
-        }
-        if ctx.ir.ir_digest != saved_ir_digest {
-            return handle_precondition_mismatch(
-                ctx,
-                req,
-                handle,
-                "structure_digest_mismatch",
-                format!(
-                    "workspace IR digest changed since handle `{handle}`; cannot reuse certificate without re-verifying structure"
-                ),
-            );
-        }
-        if let Some(allowed) = &req.allow_scope {
-            let mut scope = BTreeSet::new();
-            for slot in allowed {
-                if !cand_edge_set.contains(slot) {
-                    return Err(IrError::usage(
-                        "unknown_scope_slot",
-                        format!(
-                            "`--allow-scope` slot `{slot}` is not in handle candidate edges [{}]",
-                            candidate_edges.join(", ")
-                        ),
-                    ));
-                }
-                scope.insert(slot.clone());
-            }
-            scope
-        } else {
-            let mut frozen = BTreeSet::new();
-            for slot in &req.freeze_slots {
-                if !cand_edge_set.contains(slot) {
-                    return Err(IrError::usage(
-                        "unknown_scope_slot",
-                        format!(
-                            "`--freeze` slot `{slot}` is not in handle candidate edges [{}]",
-                            candidate_edges.join(", ")
-                        ),
-                    ));
-                }
-                frozen.insert(slot.clone());
-            }
-            cand_edge_set.difference(&frozen).cloned().collect()
-        }
-    } else if !req.change.is_empty() {
-        let resolved_ch = target_ch_for_targets;
-        if resolved_ch.qname == saved_change && ctx.ir.ir_digest == saved_ir_digest {
-            cand_edge_set.clone()
-        } else {
-            if !saved_disjoint {
-                return handle_precondition_mismatch(
-                    ctx,
-                    req,
-                    handle,
-                    "shared_allow_params",
-                    format!(
-                        "source handle `{handle}` shares parameters across allow clauses; cannot safely reuse for another `--change`"
-                    ),
-                );
-            }
-            let lowered = match lower_solve_problem_in_module(
-                ctx.ir,
-                &target_snap,
-                resolved_ch,
-                &req.targets,
-                req.law_module.as_deref().or(saved_law_mod),
-                &req.bindings,
-                ctx.control,
-            )? {
-                SolveLowerOutcome::Ready(p) => p,
-                _ => {
-                    return handle_precondition_mismatch(
-                        ctx,
-                        req,
-                        handle,
-                        "lowering_not_ready",
-                        format!(
-                            "change `{}` did not lower cleanly to algebraic system",
-                            resolved_ch.qname
-                        ),
-                    );
-                }
-            };
-            if lowered.domain != saved_domain {
-                return handle_precondition_mismatch(
-                    ctx,
-                    req,
-                    handle,
-                    "domain_mismatch",
-                    format!(
-                        "change `{}` domain `{}` differs from handle domain `{saved_domain_str}`",
-                        resolved_ch.qname,
-                        format_coeff_domain_tag(&lowered.domain)
-                    ),
-                );
-            }
-            if !lowered.discrete_params.is_empty()
-                || !lowered.inequalities_le_zero.is_empty()
-                || !lowered.invertibles.is_empty()
-            {
-                return handle_precondition_mismatch(
-                    ctx,
-                    req,
-                    handle,
-                    "non_linear_or_mixed_constraints",
-                    format!(
-                        "change `{}` contains discrete, inequality, or invertible constraints outside Ariadne linear reuse scope",
-                        resolved_ch.qname
-                    ),
-                );
-            }
-            // 全 `allow` 句（ゼロコスト・正コスト双方）の変数共有を禁止（Major-3）
-            if let Err(reason) = all_allow_vars_disjoint(&lowered) {
-                return handle_precondition_mismatch(
-                    ctx,
-                    req,
-                    handle,
-                    "shared_allow_params",
-                    reason,
-                );
-            }
-            let cur_goal_refs_scalar = change_goals_reference_scalar_params(resolved_ch);
-            if cur_goal_refs_scalar != saved_goal_refs_scalar {
-                return handle_precondition_mismatch(
-                    ctx,
-                    req,
-                    handle,
-                    "structure_mismatch",
-                    "goal scalar-parameter reference structure differs from source handle"
-                        .to_owned(),
-                );
-            }
-            let allow_reparam = !saved_goal_refs_scalar;
-            let var_order = VarOrder::new(lowered.search_vars.clone())
-                .map_err(|e| IrError::invalid("var_order", e.to_string()))?;
-            let bindings = ExprBindings::params_only(&var_order);
-            let canon_err = req.canonical_args(&target_snap, &resolved_ch.qname);
-            let inputs_err = WireJson::obj([
-                ("from_handle", WireJson::Str(handle.to_owned())),
-                ("change", WireJson::Str(resolved_ch.qname.clone())),
-            ]);
+        return Ok(AriadneScopeOutcome::Mismatch(ReuseMismatch::new(
+            "non_linear_or_mixed_constraints",
+            format!(
+                "change `{}` contains discrete, inequality, or invertible constraints outside Ariadne linear reuse scope",
+                resolved_ch.qname
+            ),
+        )));
+    }
+    // 全 `allow` 句（ゼロコスト・正コスト双方）の変数共有を禁止（Major-3）
+    if let Err(reason) = all_allow_vars_disjoint(&lowered) {
+        return Ok(AriadneScopeOutcome::Mismatch(ReuseMismatch::new(
+            "shared_allow_params",
+            reason,
+        )));
+    }
+    let cur_goal_refs_scalar = change_goals_reference_scalar_params(resolved_ch);
+    if cur_goal_refs_scalar != cert.goal_refs_scalar {
+        return Ok(AriadneScopeOutcome::Mismatch(ReuseMismatch::new(
+            "structure_mismatch",
+            "goal scalar-parameter reference structure differs from source handle",
+        )));
+    }
+    let allow_reparam = !cert.goal_refs_scalar;
+    let var_order = VarOrder::new(lowered.search_vars.clone())
+        .map_err(|e| IrError::invalid("var_order", e.to_string()))?;
+    let canon_err = req.canonical_args(target_snap, &resolved_ch.qname);
 
-            let (is_affine, cur_law_digest, pos_slots_valid) = match &lowered.domain {
-                CoeffDomain::Q => {
-                    let eqs_res = match run_shigure_guarded(ctx.ir, ctx.control, || {
-                        lowered
-                            .equalities
-                            .iter()
-                            .map(|c| Poly::from_expr_q(&c.poly, &bindings))
-                            .collect::<Result<Vec<Poly<Rat>>, _>>()
-                    }) {
-                        Ok(r) => r,
-                        Err(eval_err) => {
-                            return handle_eval_err_or_undet(
-                                ctx,
-                                "solve",
-                                &canon_err,
-                                vec![BackendKind::ShigureSolve],
-                                inputs_err,
-                                eval_err,
-                            );
-                        }
-                    };
-                    let Ok(eqs_q) = eqs_res else {
-                        return handle_precondition_mismatch(
-                            ctx,
-                            req,
-                            handle,
-                            "non_linear_problem",
-                            "failed to expand Q polynomials".to_owned(),
-                        );
-                    };
-                    let aff = eqs_q.iter().all(Poly::is_affine);
-                    let ld = compute_ariadne_law_structure_digest(
-                        ctx.ir,
-                        &lowered,
-                        resolved_ch,
-                        &var_order,
-                        &Rat::zero(),
-                        allow_reparam,
-                    )?;
-                    let pv = check_positive_slots_subset(
-                        &lowered,
-                        &var_order,
-                        &Rat::zero(),
-                        &cand_edge_set,
-                        candidate_baselines,
-                        candidate_post_exprs,
-                        allow_reparam,
-                    );
-                    (aff, ld, pv)
-                }
-                CoeffDomain::Fp(p) => {
-                    let Ok(zero_fp) = FpElem::try_zero(p.clone()) else {
-                        return handle_precondition_mismatch(
-                            ctx,
-                            req,
-                            handle,
-                            "domain_mismatch",
-                            "invalid Fp modulus".to_owned(),
-                        );
-                    };
-                    let eqs_res = match run_shigure_guarded(ctx.ir, ctx.control, || {
-                        lowered
-                            .equalities
-                            .iter()
-                            .map(|c| Poly::from_expr_fp(&c.poly, &bindings, p))
-                            .collect::<Result<Vec<Poly<FpElem>>, _>>()
-                    }) {
-                        Ok(r) => r,
-                        Err(eval_err) => {
-                            return handle_eval_err_or_undet(
-                                ctx,
-                                "solve",
-                                &canon_err,
-                                vec![BackendKind::ShigureSolve],
-                                inputs_err,
-                                eval_err,
-                            );
-                        }
-                    };
-                    let Ok(eqs_fp) = eqs_res else {
-                        return handle_precondition_mismatch(
-                            ctx,
-                            req,
-                            handle,
-                            "non_linear_problem",
-                            "failed to expand Fp polynomials".to_owned(),
-                        );
-                    };
-                    let aff = eqs_fp.iter().all(Poly::is_affine);
-                    let ld = compute_ariadne_law_structure_digest(
-                        ctx.ir,
-                        &lowered,
-                        resolved_ch,
-                        &var_order,
-                        &zero_fp,
-                        allow_reparam,
-                    )?;
-                    let pv = check_positive_slots_subset(
-                        &lowered,
-                        &var_order,
-                        &zero_fp,
-                        &cand_edge_set,
-                        candidate_baselines,
-                        candidate_post_exprs,
-                        allow_reparam,
-                    );
-                    (aff, ld, pv)
-                }
-                CoeffDomain::Z => {
-                    return handle_precondition_mismatch(
-                        ctx,
-                        req,
-                        handle,
-                        "domain_mismatch",
-                        "integer domain Z is outside Ariadne field reuse".to_owned(),
-                    );
-                }
-            };
-            if !is_affine {
-                return handle_precondition_mismatch(
-                    ctx,
-                    req,
-                    handle,
-                    "non_linear_problem",
-                    format!(
-                        "change `{}` has non-linear equations; cannot reuse linear Ariadne certificate",
-                        resolved_ch.qname
-                    ),
-                );
-            }
-            if cur_law_digest != saved_law_digest {
-                return handle_precondition_mismatch(
-                    ctx,
-                    req,
-                    handle,
-                    "structure_mismatch",
-                    format!(
-                        "change `{}` law/view/goal/zero-cost-allow structure differs from handle `{handle}`",
-                        resolved_ch.qname
-                    ),
-                );
-            }
-            let sub_scope = match pos_slots_valid {
-                Ok(s) => s,
-                Err(reason) => {
-                    return handle_precondition_mismatch(
-                        ctx,
-                        req,
-                        handle,
-                        "scope_not_subset",
-                        reason,
-                    );
-                }
-            };
-            // `goal` がスカラー引数を直接参照している場合、正コスト `allow` の削除により
-            // 当該引数がスロットから切り離されて自由変数化し得るため安全側にフォールバックする（Major-2）
-            if saved_goal_refs_scalar && sub_scope != cand_edge_set {
-                return handle_precondition_mismatch(
-                    ctx,
-                    req,
-                    handle,
-                    "goal_scalar_param_subset_change",
-                    format!(
-                        "change `{}` omits positive-cost allow slot(s) while `goal` directly references scalar parameters; falling back to avoid uncoupled parameter mismatch",
-                        resolved_ch.qname
-                    ),
-                );
-            }
-            subset_lowered = Some((*lowered, var_order));
-            sub_scope
-        }
-    } else {
-        if ctx.ir.ir_digest != saved_ir_digest {
-            return handle_precondition_mismatch(
-                ctx,
-                req,
-                handle,
-                "structure_digest_mismatch",
-                format!("workspace IR digest changed since handle `{handle}`"),
-            );
-        }
-        cand_edge_set.clone()
+    let fctx = FieldSubsetCtx {
+        ctx,
+        handle,
+        cert,
+        lowered: &lowered,
+        resolved_ch,
+        var_order: &var_order,
+        cand_edge_set,
+        canon_err: &canon_err,
+        allow_reparam,
     };
+    let field_outcome = match &lowered.domain {
+        CoeffDomain::Q => verify_subset_change_over_field(&fctx, &Rat::zero())?,
+        CoeffDomain::Fp(p) => {
+            let Ok(zero_fp) = FpElem::try_zero(p.clone()) else {
+                return Ok(AriadneScopeOutcome::Mismatch(ReuseMismatch::new(
+                    "domain_mismatch",
+                    "invalid Fp modulus",
+                )));
+            };
+            verify_subset_change_over_field(&fctx, &zero_fp)?
+        }
+        CoeffDomain::Z => {
+            return Ok(AriadneScopeOutcome::Mismatch(ReuseMismatch::new(
+                "domain_mismatch",
+                "integer domain Z is outside Ariadne field reuse",
+            )));
+        }
+    };
+    let FieldSubsetCheck {
+        is_affine,
+        cur_law_digest,
+        pos_slots_valid,
+    } = match field_outcome {
+        FieldSubsetOutcome::Checked(c) => c,
+        FieldSubsetOutcome::Mismatch(m) => return Ok(AriadneScopeOutcome::Mismatch(m)),
+        FieldSubsetOutcome::EarlyOutcome(out) => return Ok(AriadneScopeOutcome::EarlyOutcome(out)),
+    };
+    if !is_affine {
+        return Ok(AriadneScopeOutcome::Mismatch(ReuseMismatch::new(
+            "non_linear_problem",
+            format!(
+                "change `{}` has non-linear equations; cannot reuse linear Ariadne certificate",
+                resolved_ch.qname
+            ),
+        )));
+    }
+    if cur_law_digest != cert.header.law_structure_digest {
+        return Ok(AriadneScopeOutcome::Mismatch(ReuseMismatch::new(
+            "structure_mismatch",
+            format!(
+                "change `{}` law/view/goal/zero-cost-allow structure differs from handle `{handle}`",
+                resolved_ch.qname
+            ),
+        )));
+    }
+    let sub_scope = match pos_slots_valid {
+        Ok(s) => s,
+        Err(reason) => {
+            return Ok(AriadneScopeOutcome::Mismatch(ReuseMismatch::new(
+                "scope_not_subset",
+                reason,
+            )));
+        }
+    };
+    // `goal` がスカラー引数を直接参照している場合、正コスト `allow` の削除により
+    // 当該引数がスロットから切り離されて自由変数化し得るため安全側にフォールバックする（Major-2）
+    if cert.goal_refs_scalar && &sub_scope != cand_edge_set {
+        return Ok(AriadneScopeOutcome::Mismatch(ReuseMismatch::new(
+            "goal_scalar_param_subset_change",
+            format!(
+                "change `{}` omits positive-cost allow slot(s) while `goal` directly references scalar parameters; falling back to avoid uncoupled parameter mismatch",
+                resolved_ch.qname
+            ),
+        )));
+    }
+    Ok(AriadneScopeOutcome::Ready {
+        queried_scope: sub_scope,
+        subset_lowered: Some(Box::new((*lowered, var_order))),
+    })
+}
 
-    // 定理 4.7 / AAT 定理 11.8 の双対判定（不能ハイパー辺ヒット検査 + 極小範囲包含検査の二重独立検証）
+struct AriadneDualVerdict {
+    globally_infeasible: bool,
+    obstructions: Vec<Vec<String>>,
+    matching_minimal_scopes: Vec<Vec<String>>,
+    blocking_obstructions: Vec<Vec<String>>,
+    hitting_ok: bool,
+    containment_ok: bool,
+}
+
+fn evaluate_ariadne_dual_certificate(
+    a_obj: &WireJsonObject,
+    handle: &str,
+    queried_scope: &BTreeSet<String>,
+) -> IrResult<Result<AriadneDualVerdict, ReuseMismatch>> {
     let globally_infeasible = a_obj
         .get("globally_infeasible")
         .and_then(|v| v.as_bool("globally_infeasible").ok())
@@ -924,19 +735,13 @@ pub(super) fn reuse_ariadne_impossibility_cert(
         .and_then(|v| v.as_bool("verified").ok())
         .unwrap_or(false);
     if !cert_verified {
-        return handle_precondition_mismatch(
-            ctx,
-            req,
-            handle,
+        return Ok(Err(ReuseMismatch::new(
             "unverified_source_certificate",
             format!("Ariadne certificate in handle `{handle}` is not marked verified"),
-        );
+        )));
     }
 
-    let minimal_scopes: Vec<Vec<String>> = a_obj
-        .get("minimal_scopes")
-        .and_then(|v| v.as_arr("minimal_scopes").ok())
-        .ok_or_else(|| IrError::invalid("corrupt_reuse_cert", "missing `minimal_scopes`"))?
+    let minimal_scopes: Vec<Vec<String>> = req_arr(a_obj, "minimal_scopes")?
         .iter()
         .map(|row| {
             row.as_arr("scope")?
@@ -946,10 +751,7 @@ pub(super) fn reuse_ariadne_impossibility_cert(
         })
         .collect::<IrResult<Vec<_>>>()?;
 
-    let obstructions: Vec<Vec<String>> = a_obj
-        .get("obstruction_hyperedges")
-        .and_then(|v| v.as_arr("obstruction_hyperedges").ok())
-        .ok_or_else(|| IrError::invalid("corrupt_reuse_cert", "missing `obstruction_hyperedges`"))?
+    let obstructions: Vec<Vec<String>> = req_arr(a_obj, "obstruction_hyperedges")?
         .iter()
         .map(|ob| {
             let oo = ob.as_obj("obstruction")?;
@@ -963,12 +765,7 @@ pub(super) fn reuse_ariadne_impossibility_cert(
                     "obstruction hyperedge is not verified",
                 ));
             }
-            oo.get("support_edges")
-                .ok_or_else(|| IrError::invalid("corrupt_reuse_cert", "missing `support_edges`"))?
-                .as_arr("support_edges")?
-                .iter()
-                .map(|el| el.as_str("edge").map(ToOwned::to_owned))
-                .collect::<IrResult<Vec<_>>>()
+            req_str_vec(oo, "support_edges", "edge")
         })
         .collect::<IrResult<Vec<_>>>()?;
 
@@ -986,23 +783,200 @@ pub(super) fn reuse_ariadne_impossibility_cert(
     let hitting_ok = !globally_infeasible && blocking_obstructions.is_empty();
     let containment_ok = !globally_infeasible && !matching_minimal_scopes.is_empty();
     if hitting_ok != containment_ok {
-        return handle_precondition_mismatch(
-            ctx,
-            req,
-            handle,
+        return Ok(Err(ReuseMismatch::new(
             "dual_certificate_inconsistent",
             format!(
                 "Theorem 4.7 cross-check failed on handle `{handle}`: hitting_ok={hitting_ok} != containment_ok={containment_ok}"
             ),
+        )));
+    }
+    Ok(Ok(AriadneDualVerdict {
+        globally_infeasible,
+        obstructions,
+        matching_minimal_scopes,
+        blocking_obstructions,
+        hitting_ok,
+        containment_ok,
+    }))
+}
+
+pub(super) fn reuse_ariadne_impossibility_cert(
+    ctx: &CompileCtx<'_>,
+    req: &SolveRequest,
+    handle: &str,
+    a_obj: &WireJsonObject,
+    reuse_w: &WireJson,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    // モード適合性検査（Major-6）
+    validate_ariadne_reuse_mode(&req.mode, handle)?;
+
+    let cert = ParsedAriadneCert::parse(reuse_w)?;
+
+    // 前提 1: 線形性
+    if !cert.header.linear {
+        return handle_precondition_mismatch(
+            ctx,
+            req,
+            handle,
+            "non_linear_problem",
+            "saved Ariadne certificate is not marked linear".to_owned(),
         );
     }
 
+    // 前提 2: スナップショット名・値一致
+    let target_snap = match verify_reuse_snapshot(ctx, req, handle, &cert.header)? {
+        Ok(s) => s,
+        Err(m) => return handle_precondition_mismatch(ctx, req, handle, m.code, m.detail),
+    };
+
+    // 前提 3: law_module / --bind / --target 一致（全分岐で厳密照合: Major-3）
+    if let Err(m) = verify_reuse_law_module(req, &cert.header) {
+        return handle_precondition_mismatch(ctx, req, handle, m.code, m.detail);
+    }
+    if let Err(m) = verify_reuse_bindings(req, handle, &cert.header) {
+        return handle_precondition_mismatch(ctx, req, handle, m.code, m.detail);
+    }
+
+    let effective_law_mod = req.law_module.as_deref().or(cert.header.law_module);
+    let target_ch_for_targets = if req.change.is_empty() {
+        match ctx.ir.change_model.changes.get(cert.header.change) {
+            Some(ch) => ch,
+            None => {
+                return handle_precondition_mismatch(
+                    ctx,
+                    req,
+                    handle,
+                    "change_missing",
+                    format!(
+                        "saved change `{}` not found in current workspace",
+                        cert.header.change
+                    ),
+                );
+            }
+        }
+    } else {
+        resolve_change_in_mod(ctx.ir, &req.change, effective_law_mod)?
+    };
+    let (active_invs, _) = resolve_active_targets(
+        ctx.ir,
+        target_ch_for_targets,
+        &req.targets,
+        effective_law_mod,
+    )?;
+    let mut cur_active_targets: Vec<String> = active_invs.iter().map(|i| i.qname.clone()).collect();
+    cur_active_targets.sort();
+    cur_active_targets.dedup();
+    if cur_active_targets != cert.targets {
+        return handle_precondition_mismatch(
+            ctx,
+            req,
+            handle,
+            "targets_mismatch",
+            format!("active target invariants differ from source handle `{handle}`"),
+        );
+    }
+
+    // 対象 change の決定と構造・線形性・係数域・範囲部分集合検査
+    let cand_edge_set: BTreeSet<String> = cert.candidate_edges.iter().cloned().collect();
+    let effective_change_name = if req.change.is_empty() {
+        cert.header.change.to_owned()
+    } else {
+        target_ch_for_targets.qname.clone()
+    };
+
+    let scope_outcome = if req.allow_scope.is_some() || !req.freeze_slots.is_empty() {
+        resolve_explicit_scope_override(
+            ctx,
+            req,
+            handle,
+            &cert,
+            &cand_edge_set,
+            target_ch_for_targets,
+        )?
+    } else if !req.change.is_empty() {
+        resolve_subset_change_scope(
+            ctx,
+            req,
+            handle,
+            &cert,
+            &cand_edge_set,
+            &target_snap,
+            target_ch_for_targets,
+        )?
+    } else if ctx.ir.ir_digest != cert.ir_digest {
+        AriadneScopeOutcome::Mismatch(ReuseMismatch::new(
+            "structure_digest_mismatch",
+            format!("workspace IR digest changed since handle `{handle}`"),
+        ))
+    } else {
+        AriadneScopeOutcome::Ready {
+            queried_scope: cand_edge_set.clone(),
+            subset_lowered: None,
+        }
+    };
+
+    let (queried_scope, subset_lowered) = match scope_outcome {
+        AriadneScopeOutcome::Ready {
+            queried_scope,
+            subset_lowered,
+        } => (queried_scope, subset_lowered),
+        AriadneScopeOutcome::Mismatch(m) => {
+            return handle_precondition_mismatch(ctx, req, handle, m.code, m.detail);
+        }
+        AriadneScopeOutcome::EarlyOutcome(out) => return Ok(*out),
+    };
+
+    // 定理 4.7 / AAT 定理 11.8 の双対判定（不能ハイパー辺ヒット検査 + 極小範囲包含検査の二重独立検証）
+    let dual = match evaluate_ariadne_dual_certificate(a_obj, handle, &queried_scope)? {
+        Ok(d) => d,
+        Err(m) => return handle_precondition_mismatch(ctx, req, handle, m.code, m.detail),
+    };
+
+    finalize_ariadne_reuse_outcome(AriadneFinalizeArgs {
+        ctx,
+        req,
+        handle,
+        cert: &cert,
+        target_snap: &target_snap,
+        effective_change_name: &effective_change_name,
+        queried_scope: &queried_scope,
+        subset_lowered: subset_lowered.as_deref(),
+        dual: &dual,
+    })
+}
+
+struct AriadneFinalizeArgs<'a> {
+    ctx: &'a CompileCtx<'a>,
+    req: &'a SolveRequest,
+    handle: &'a str,
+    cert: &'a ParsedAriadneCert<'a>,
+    target_snap: &'a str,
+    effective_change_name: &'a str,
+    queried_scope: &'a BTreeSet<String>,
+    subset_lowered: Option<&'a (LoweredSolveProblem, VarOrder)>,
+    dual: &'a AriadneDualVerdict,
+}
+
+fn finalize_ariadne_reuse_outcome(
+    args: AriadneFinalizeArgs<'_>,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let AriadneFinalizeArgs {
+        ctx,
+        req,
+        handle,
+        cert,
+        target_snap,
+        effective_change_name,
+        queried_scope,
+        subset_lowered,
+        dual,
+    } = args;
     let queried_scope_vec: Vec<String> = queried_scope.iter().cloned().collect();
-    let canon = req.canonical_args(&target_snap, &effective_change_name);
+    let canon = req.canonical_args(target_snap, effective_change_name);
     let inputs_doc = WireJson::obj([
         ("from_handle", WireJson::Str(handle.to_owned())),
-        ("change", WireJson::Str(effective_change_name.clone())),
-        ("snapshot", WireJson::Str(target_snap.clone())),
+        ("change", WireJson::Str(effective_change_name.to_owned())),
+        ("snapshot", WireJson::Str(target_snap.to_owned())),
         (
             "queried_scope",
             WireJson::Arr(
@@ -1026,7 +1000,7 @@ pub(super) fn reuse_ariadne_impossibility_cert(
             WireJson::Str("SHIGURE_Thm_4.7_AAT_Thm_11.8".to_owned()),
         ),
         ("source_handle", WireJson::Str(handle.to_owned())),
-        ("domain", WireJson::Str(saved_domain_str.to_owned())),
+        ("domain", WireJson::Str(cert.header.domain_str.to_owned())),
         (
             "queried_scope",
             WireJson::Arr(
@@ -1037,17 +1011,17 @@ pub(super) fn reuse_ariadne_impossibility_cert(
                     .collect(),
             ),
         ),
-        ("feasible", WireJson::Bool(hitting_ok)),
-        ("hitting_check", WireJson::Bool(hitting_ok)),
-        ("containment_check", WireJson::Bool(containment_ok)),
+        ("feasible", WireJson::Bool(dual.hitting_ok)),
+        ("hitting_check", WireJson::Bool(dual.hitting_ok)),
+        ("containment_check", WireJson::Bool(dual.containment_ok)),
         (
             "obstruction_count",
-            WireJson::Nat(obstructions.len() as u64),
+            WireJson::Nat(dual.obstructions.len() as u64),
         ),
         (
             "matching_minimal_scopes",
             WireJson::Arr(
-                matching_minimal_scopes
+                dual.matching_minimal_scopes
                     .iter()
                     .map(|m| WireJson::Arr(m.iter().cloned().map(WireJson::Str).collect()))
                     .collect(),
@@ -1056,7 +1030,7 @@ pub(super) fn reuse_ariadne_impossibility_cert(
         (
             "blocking_obstructions",
             WireJson::Arr(
-                blocking_obstructions
+                dual.blocking_obstructions
                     .iter()
                     .map(|b| WireJson::Arr(b.iter().cloned().map(WireJson::Str).collect()))
                     .collect(),
@@ -1067,15 +1041,15 @@ pub(super) fn reuse_ariadne_impossibility_cert(
     let mut certs = BTreeMap::new();
     certs.insert("structural_reuse".to_owned(), reuse_cert.clone());
 
-    if hitting_ok {
+    if dual.hitting_ok {
         let max_cands = req.max_candidates().unwrap_or(usize::MAX);
-        let cands = match &subset_lowered {
+        let cands = match subset_lowered {
             Some((sub_prob, sub_vo)) => match restore_subset_change_candidates(
                 ctx,
                 sub_prob,
                 sub_vo,
-                minimal_scope_witnesses,
-                &queried_scope,
+                cert.minimal_scope_witnesses,
+                queried_scope,
                 max_cands,
             )? {
                 Ok(cs) => cs,
@@ -1089,7 +1063,9 @@ pub(super) fn reuse_ariadne_impossibility_cert(
                     );
                 }
             },
-            None => extract_witness_candidates(minimal_scope_witnesses, &queried_scope, max_cands)?,
+            None => {
+                extract_witness_candidates(cert.minimal_scope_witnesses, queried_scope, max_cands)?
+            }
         };
         if cands.is_empty() {
             return handle_precondition_mismatch(
@@ -1113,7 +1089,7 @@ pub(super) fn reuse_ariadne_impossibility_cert(
                 summary: format!(
                     "{effective_change_name}: scope [{}] is feasible via reused Ariadne certificate `{handle}` ({} matching minimal scope(s))",
                     queried_scope_vec.join(", "),
-                    matching_minimal_scopes.len()
+                    dual.matching_minimal_scopes.len()
                 ),
                 findings: Vec::new(),
                 candidates: cands,
@@ -1133,7 +1109,7 @@ pub(super) fn reuse_ariadne_impossibility_cert(
                     passed: true,
                     detail: format!(
                         "snapshot/law/domain/linearity verified; {} obstruction(s) hit by scope",
-                        obstructions.len()
+                        dual.obstructions.len()
                     ),
                 }],
                 certificates: certs,
@@ -1145,11 +1121,12 @@ pub(super) fn reuse_ariadne_impossibility_cert(
             },
         )
     } else {
-        let blocking_desc: Vec<String> = blocking_obstructions
+        let blocking_desc: Vec<String> = dual
+            .blocking_obstructions
             .iter()
             .map(|b| format!("{{{}}}", b.join(", ")))
             .collect();
-        let detail_msg = if globally_infeasible {
+        let detail_msg = if dual.globally_infeasible {
             format!(
                 "scope [{}] is infeasible because source Ariadne certificate `{handle}` is globally infeasible",
                 queried_scope_vec.join(", ")
@@ -1158,7 +1135,7 @@ pub(super) fn reuse_ariadne_impossibility_cert(
             format!(
                 "scope [{}] misses {} unfreezable obstruction tuple(s): {}",
                 queried_scope_vec.join(", "),
-                blocking_obstructions.len(),
+                dual.blocking_obstructions.len(),
                 blocking_desc.join(", ")
             )
         };
@@ -1170,7 +1147,7 @@ pub(super) fn reuse_ariadne_impossibility_cert(
             title: format!(
                 "許可範囲 [{}] では修復不能（不能ハイパー辺 {} 件を未ヒット）",
                 queried_scope_vec.join(", "),
-                blocking_obstructions.len()
+                dual.blocking_obstructions.len()
             ),
             detail: WireJson::obj([
                 ("detail", WireJson::Str(detail_msg.clone())),
@@ -1192,7 +1169,8 @@ pub(super) fn reuse_ariadne_impossibility_cert(
                 missing_slots: Vec::new(),
                 next_actions: vec![NextAction::AskHuman {
                     gate: HumanGate::ReviewConstraintsOrScope,
-                    options: blocking_obstructions
+                    options: dual
+                        .blocking_obstructions
                         .iter()
                         .flatten()
                         .cloned()
@@ -1217,7 +1195,7 @@ pub(super) fn reuse_ariadne_impossibility_cert(
                     passed: true,
                     detail: format!(
                         "snapshot/law/domain/linearity verified; {} blocking obstruction(s) found",
-                        blocking_obstructions.len()
+                        dual.blocking_obstructions.len()
                     ),
                 }],
                 certificates: certs,
@@ -1302,10 +1280,7 @@ fn extract_witness_candidates(
             break;
         }
         let wo = w.as_obj("witness")?;
-        let edges = wo
-            .get("edges")
-            .and_then(|v| v.as_arr("edges").ok())
-            .ok_or_else(|| IrError::invalid("corrupt_reuse_cert", "witness missing `edges`"))?;
+        let edges = req_arr(wo, "edges")?;
         let fits = edges
             .iter()
             .all(|e| e.as_str("edge").is_ok_and(|s| queried_scope.contains(s)));
@@ -1352,37 +1327,20 @@ fn restore_subset_change_candidates(
             break;
         }
         let wo = w.as_obj("witness")?;
-        let edges = wo
-            .get("edges")
-            .and_then(|v| v.as_arr("edges").ok())
-            .ok_or_else(|| IrError::invalid("corrupt_reuse_cert", "witness missing `edges`"))?;
+        let edges = req_arr(wo, "edges")?;
         let fits = edges
             .iter()
             .all(|e| e.as_str("edge").is_ok_and(|s| queried_scope.contains(s)));
         if !fits {
             continue;
         }
-        let payload = wo
-            .get("payload")
-            .and_then(|v| v.as_obj("payload").ok())
-            .ok_or_else(|| IrError::invalid("corrupt_reuse_cert", "witness missing `payload`"))?;
-        let assigns = payload
-            .get("assignments")
-            .and_then(|v| v.as_arr("assignments").ok())
-            .ok_or_else(|| {
-                IrError::invalid("corrupt_reuse_cert", "witness missing `assignments`")
-            })?;
+        let payload = req_obj(wo, "payload")?;
+        let assigns = req_arr(payload, "assignments")?;
         let mut slot_vals: BTreeMap<String, &WireJson> = BTreeMap::new();
         for a in assigns {
             let ao = a.as_obj("assignment")?;
-            let subj = ao
-                .get("subject")
-                .and_then(|v| v.as_str("subject").ok())
-                .ok_or_else(|| IrError::invalid("corrupt_reuse_cert", "missing `subject`"))?;
-            let field = ao
-                .get("field")
-                .and_then(|v| v.as_str("field").ok())
-                .ok_or_else(|| IrError::invalid("corrupt_reuse_cert", "missing `field`"))?;
+            let subj = req_str(ao, "subject")?;
+            let field = req_str(ao, "field")?;
             let val = ao
                 .get("value")
                 .ok_or_else(|| IrError::invalid("corrupt_reuse_cert", "missing `value`"))?;
@@ -1431,19 +1389,23 @@ fn restore_subset_change_candidates(
     Ok(Ok(out))
 }
 
-fn decode_wire_scalar<C: AriadneCoeff>(val: &WireJson, domain: &CoeffDomain) -> Option<C> {
+fn decode_wire_scalar<C: AriadneCoeff>(
+    val: &WireJson,
+    domain: &CoeffDomain,
+    zero: &C,
+) -> Option<C> {
     let vo = val.as_obj("value").ok()?;
     match (vo.get("kind")?.as_str("kind").ok()?, domain) {
         ("q", CoeffDomain::Q) => {
             let num = BigInt::from_str(vo.get("num")?.as_str("num").ok()?).ok()?;
             let den = BigInt::from_str(vo.get("den")?.as_str("den").ok()?).ok()?;
             let lit = ScalarLit::rat(num, den)?;
-            C::from_scalar_lit_in_domain(&lit, domain).ok()
+            zero.lit_to_coeff(&lit)
         }
         ("z", CoeffDomain::Q) => {
             let n = BigInt::from_str(vo.get("v")?.as_str("v").ok()?).ok()?;
             let lit = ScalarLit::rat(n, BigInt::from(1))?;
-            C::from_scalar_lit_in_domain(&lit, domain).ok()
+            zero.lit_to_coeff(&lit)
         }
         ("fp", CoeffDomain::Fp(p)) => {
             let stored_p = num_bigint::BigUint::from_str(vo.get("p")?.as_str("p").ok()?).ok()?;
@@ -1452,7 +1414,7 @@ fn decode_wire_scalar<C: AriadneCoeff>(val: &WireJson, domain: &CoeffDomain) -> 
             }
             let v = BigInt::from_str(vo.get("v")?.as_str("v").ok()?).ok()?;
             let lit = ScalarLit::fp(v, p.clone())?;
-            C::from_scalar_lit_in_domain(&lit, domain).ok()
+            zero.lit_to_coeff(&lit)
         }
         _ => None,
     }
@@ -1471,7 +1433,7 @@ fn recover_subset_params_coeff<C: AriadneCoeff>(
         let Some(&val_w) = slot_vals.get(&label) else {
             return Err(format!("witness missing assignment for slot `{label}`"));
         };
-        let Some(target_c) = decode_wire_scalar::<C>(val_w, &sub_prob.domain) else {
+        let Some(target_c) = decode_wire_scalar::<C>(val_w, &sub_prob.domain, zero) else {
             return Err(format!(
                 "failed to decode scalar value for slot `{label}` in domain `{:?}`",
                 sub_prob.domain

@@ -104,6 +104,27 @@ pub(crate) fn poly_lower_err_to_eval_err(
     }
 }
 
+/// `AlgebraError` を `EvalError`（中断・資源上限・その他不正）へ忠実に写像する。
+pub(crate) fn algebra_err_to_eval_err(
+    e: archsig_shigure::algebra::poly::AlgebraError,
+    context: &str,
+) -> EvalError {
+    use archsig_shigure::algebra::poly::AlgebraError;
+    match e {
+        AlgebraError::Cancelled { signal, detail } => EvalError::interrupted(signal, detail),
+        AlgebraError::ResourceLimitExceeded {
+            limit_name,
+            limit,
+            observed,
+            detail,
+        } => EvalError::resource_limit(
+            archsig_ir::ResourceLimitInfo::new(limit_name, limit, observed),
+            detail,
+        ),
+        other => EvalError::invalid(format!("{context}: {other}")),
+    }
+}
+
 /// コンパイラ実行コンテキスト。
 #[derive(Clone, Copy)]
 pub struct CompileCtx<'a> {

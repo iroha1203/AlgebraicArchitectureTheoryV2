@@ -136,7 +136,7 @@ impl ControlDomainOps<FpElem> for FpDomainOps {
     }
 
     fn lit_to_coeff(&self, lit: &ScalarLit) -> Result<FpElem, SilenceReason> {
-        scalar_lit_to_fp(lit, &self.modulus)
+        scalar_lit_to_fp(lit, &self.zero_fp)
     }
 
     fn peel_candidates(&self, deg: u64, max_enum_points: usize) -> PeelCandidates<FpElem> {

@@ -5,10 +5,8 @@
 //! 分母が $1$ でない多生成元（非単項）$\mathbb{Z}$ イデアルは誤確定せず
 //! `SilenceReason::UnsupportedCoeffRing` による undetermined（判断不能）を返す。
 
-use super::safe_scheme::{OpRepls, build_vars_and_bindings, map_algebra_err};
-use super::safe_scheme_field::{
-    SafeSchemeBackend, SingleLocationSolveCtx, solve_single_location_generic,
-};
+use super::safe_scheme::map_algebra_err;
+use super::safe_scheme_field::SafeSchemeBackend;
 use crate::algebra::MonomialOrder;
 use crate::algebra::StrongGroebnerBasisZ;
 use crate::algebra::groebner::GroebnerBasis;
@@ -268,62 +266,14 @@ pub(super) fn solve_safe_scheme_z(
     _clauses: &mut Vec<MathClause>,
     checks: &mut Vec<ApplicabilityCheck>,
 ) -> Result<SafeSchemeOutcomeDetail, SilenceReason> {
-    let (vars, bindings) = build_vars_and_bindings(spec)?;
-    let limits = crate::control::active_limits_rc();
-    let laws: Vec<Poly<BigInt>> = spec
-        .laws
-        .iter()
-        .map(|l| Poly::from_expr_z(&l.poly, &bindings).map_err(map_algebra_err))
-        .collect::<Result<_, _>>()?;
-    let ops: Vec<OpRepls<BigInt>> = spec
-        .operations
-        .iter()
-        .map(|op| {
-            let repls = spec
-                .vars
-                .iter()
-                .map(|v| Poly::from_expr_z(&op.updates[v], &bindings).map_err(map_algebra_err))
-                .collect::<Result<Vec<_>, _>>()?;
-            Ok(OpRepls {
-                name: op.name.clone(),
-                repls,
-            })
-        })
-        .collect::<Result<_, SilenceReason>>()?;
-    let mut init_vecs = Vec::with_capacity(spec.initial_states.len());
-    for st in &spec.initial_states {
-        let vec = spec
-            .vars
-            .iter()
-            .map(|v| scalar_lit_to_z(&st.values[v]))
-            .collect::<Result<Vec<_>, _>>()?;
-        init_vecs.push((st.id.clone(), vec));
-    }
-    let mut dual_vecs = Vec::with_capacity(spec.dual_states.len());
-    for st in &spec.dual_states {
-        let mut a = Vec::with_capacity(spec.vars.len());
-        let mut b = Vec::with_capacity(spec.vars.len());
-        for v in &spec.vars {
-            let (cl, el) = &st.values[v];
-            a.push(scalar_lit_to_z(cl)?);
-            b.push(scalar_lit_to_z(el)?);
-        }
-        dual_vecs.push((st.id.clone(), a, b));
-    }
-    solve_single_location_generic(
-        SingleLocationSolveCtx {
-            spec,
-            backend: &ZSafeSchemeBackend {
-                display_raw_generators: true,
-            },
-            vars: &vars,
-            laws,
-            ops,
-            init_vecs,
-            dual_vecs,
-            limits: &limits,
-            domain_label: "integer",
+    super::safe_scheme_field::solve_safe_scheme_with_backend(
+        spec,
+        &ZSafeSchemeBackend {
+            display_raw_generators: true,
         },
+        "integer",
+        Poly::from_expr_z,
+        scalar_lit_to_z,
         checks,
     )
 }
