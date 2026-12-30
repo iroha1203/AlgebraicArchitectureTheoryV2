@@ -27,13 +27,13 @@ use std::collections::{BTreeMap, HashMap};
 use std::fmt;
 
 pub(super) type LocalAffineSolution<C> = (Vec<C>, Vec<Vec<C>>);
-pub(super) type OverlapEntry = (usize, usize, usize, usize, String);
+type OverlapEntry = (usize, usize, usize, usize, String);
 
-pub(super) struct AffineLayout<'a> {
-    pub patch_pos: &'a HashMap<&'a str, usize>,
-    pub offsets: &'a [usize],
-    pub total_x: usize,
-    pub overlaps: &'a [OverlapEntry],
+struct AffineLayout<'a> {
+    patch_pos: &'a HashMap<&'a str, usize>,
+    offsets: &'a [usize],
+    total_x: usize,
+    overlaps: &'a [OverlapEntry],
 }
 
 pub(super) trait AffineScalar: RingCoeff + fmt::Display {
@@ -71,17 +71,18 @@ impl AffineScalar for BigInt {
     }
 }
 
-pub(super) fn vec_from_lit<C: AffineScalar>(v: &[ScalarLit], zero: &C) -> Vec<C> {
+fn vec_from_lit<C: AffineScalar>(v: &[ScalarLit], zero: &C) -> Vec<C> {
     v.iter().map(|l| C::from_lit(l, zero)).collect()
 }
 
-pub(super) fn mat_from_lit<C: AffineScalar>(m: &[Vec<ScalarLit>], zero: &C) -> Vec<Vec<C>> {
+fn mat_from_lit<C: AffineScalar>(m: &[Vec<ScalarLit>], zero: &C) -> Vec<Vec<C>> {
     m.iter().map(|r| vec_from_lit(r, zero)).collect()
 }
 
-pub(super) use crate::algebra::matrix::{mat_mul, mat_vec};
+pub(super) use crate::algebra::matrix::mat_mul;
+use crate::algebra::matrix::mat_vec;
 
-pub(super) fn verify_local_laws_on_x<C: AffineScalar>(
+fn verify_local_laws_on_x<C: AffineScalar>(
     af: &VisibilityAffineSpec,
     offsets: &[usize],
     x_vec: &[C],

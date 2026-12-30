@@ -452,11 +452,28 @@ fn verify_subset_change_over_field<C: AriadneCoeff>(
             return Ok(FieldSubsetOutcome::EarlyOutcome(Box::new(outcome)));
         }
     };
-    let Ok(eqs) = eqs_res else {
-        return Ok(FieldSubsetOutcome::Mismatch(ReuseMismatch::new(
-            "non_linear_problem",
-            format!("failed to expand {} polynomials", zero.domain_tag()),
-        )));
+    let eqs = match eqs_res {
+        Ok(eqs) => eqs,
+        Err(
+            e @ (archsig_shigure::algebra::poly::AlgebraError::Cancelled { .. }
+            | archsig_shigure::algebra::poly::AlgebraError::ResourceLimitExceeded { .. }),
+        ) => {
+            let outcome = handle_eval_err_or_undet(
+                fctx.ctx,
+                "solve",
+                fctx.canon_err,
+                vec![BackendKind::ShigureSolve],
+                inputs_err,
+                super::algebra_err_to_reuse_eval_err(e),
+            )?;
+            return Ok(FieldSubsetOutcome::EarlyOutcome(Box::new(outcome)));
+        }
+        Err(_) => {
+            return Ok(FieldSubsetOutcome::Mismatch(ReuseMismatch::new(
+                "non_linear_problem",
+                format!("failed to expand {} polynomials", zero.domain_tag()),
+            )));
+        }
     };
     let is_affine = eqs.iter().all(Poly::is_affine);
     let cur_law_digest = compute_ariadne_law_structure_digest(

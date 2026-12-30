@@ -29,25 +29,24 @@ use num_bigint::BigInt;
 use std::collections::BTreeMap;
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub(super) struct TypedWord {
-    pub len: usize,
-    pub src: String,
-    pub dst: String,
-    pub path: Vec<String>,
+struct TypedWord {
+    len: usize,
+    src: String,
+    dst: String,
+    path: Vec<String>,
 }
 
-pub(super) type HankelTableMap<'a> =
-    BTreeMap<(String, String, Vec<String>), &'a HankelTableEntrySpec>;
+type HankelTableMap<'a> = BTreeMap<(String, String, Vec<String>), &'a HankelTableEntrySpec>;
 
-pub(super) struct HankelWordAtlas {
-    pub total_n: usize,
-    pub d_bound: usize,
-    pub max_word_len: usize,
-    pub words_all: Vec<TypedWord>,
-    pub sort_map: BTreeMap<String, HankelSortSpec>,
+struct HankelWordAtlas {
+    total_n: usize,
+    d_bound: usize,
+    max_word_len: usize,
+    words_all: Vec<TypedWord>,
+    sort_map: BTreeMap<String, HankelSortSpec>,
 }
 
-pub(super) fn check_dim_limit(
+fn check_dim_limit(
     observed: usize,
     limits: &ShigureLimits,
     what: &str,
@@ -66,7 +65,7 @@ pub(super) fn check_dim_limit(
     Ok(())
 }
 
-pub(super) fn build_word_atlas(
+fn build_word_atlas(
     spec: &HankelTaskSpec,
     limits: &ShigureLimits,
 ) -> Result<HankelWordAtlas, SilenceReason> {
@@ -166,7 +165,7 @@ pub(super) fn build_word_atlas(
     })
 }
 
-pub(super) fn col_words_for_sort<'a>(atlas: &'a HankelWordAtlas, sort: &str) -> Vec<&'a TypedWord> {
+fn col_words_for_sort<'a>(atlas: &'a HankelWordAtlas, sort: &str) -> Vec<&'a TypedWord> {
     atlas
         .words_all
         .iter()
@@ -174,7 +173,7 @@ pub(super) fn col_words_for_sort<'a>(atlas: &'a HankelWordAtlas, sort: &str) -> 
         .collect()
 }
 
-pub(super) fn row_words_for_sort<'a>(atlas: &'a HankelWordAtlas, sort: &str) -> Vec<&'a TypedWord> {
+fn row_words_for_sort<'a>(atlas: &'a HankelWordAtlas, sort: &str) -> Vec<&'a TypedWord> {
     atlas
         .words_all
         .iter()
@@ -182,7 +181,7 @@ pub(super) fn row_words_for_sort<'a>(atlas: &'a HankelWordAtlas, sort: &str) -> 
         .collect()
 }
 
-pub(super) fn check_table_completeness<'a>(
+fn check_table_completeness<'a>(
     table: &'a [HankelTableEntrySpec],
     atlas: &HankelWordAtlas,
 ) -> Result<HankelTableMap<'a>, Vec<String>> {
@@ -213,14 +212,14 @@ pub(super) fn check_table_completeness<'a>(
     }
 }
 
-pub(super) fn compose_paths(v: &[String], w: &[String]) -> Vec<String> {
+fn compose_paths(v: &[String], w: &[String]) -> Vec<String> {
     let mut out = Vec::with_capacity(v.len() + w.len());
     out.extend(v.iter().cloned());
     out.extend(w.iter().cloned());
     out
 }
 
-pub(super) fn compose_op_paths(v: &[String], e: &str, w: &[String]) -> Vec<String> {
+fn compose_op_paths(v: &[String], e: &str, w: &[String]) -> Vec<String> {
     let mut out = Vec::with_capacity(v.len() + 1 + w.len());
     out.extend(v.iter().cloned());
     out.push(e.to_owned());
@@ -228,7 +227,7 @@ pub(super) fn compose_op_paths(v: &[String], e: &str, w: &[String]) -> Vec<Strin
     out
 }
 
-pub(super) fn table_block<'a>(
+fn table_block<'a>(
     map: &'a BTreeMap<(String, String, Vec<String>), &HankelTableEntrySpec>,
     src: &str,
     dst: &str,
@@ -345,12 +344,12 @@ pub(super) struct SortDecompEntry<C: RingCoeff, D> {
     pub state_dim: usize,
     pub h_s: Vec<Vec<C>>,
     pub total_c: usize,
-    pub total_r: usize,
-    pub snf_diagonals: Vec<String>,
+    total_r: usize,
+    snf_diagonals: Vec<String>,
     pub u1: Vec<Vec<C>>,
-    pub v2_kernel: Vec<Vec<C>>,
-    pub row_words: Vec<TypedWord>,
-    pub col_words: Vec<TypedWord>,
+    v2_kernel: Vec<Vec<C>>,
+    row_words: Vec<TypedWord>,
+    col_words: Vec<TypedWord>,
     pub extra: D,
 }
 
@@ -1151,13 +1150,13 @@ fn compare_realizations<C: RingCoeff, B: HankelRingBackend<C>>(
     ))
 }
 
-pub(super) struct LinearRealization<C: RingCoeff> {
-    pub inputs: BTreeMap<String, Vec<Vec<C>>>,
-    pub outputs: BTreeMap<String, Vec<Vec<C>>>,
-    pub ops: BTreeMap<String, Vec<Vec<C>>>,
+struct LinearRealization<C: RingCoeff> {
+    inputs: BTreeMap<String, Vec<Vec<C>>>,
+    outputs: BTreeMap<String, Vec<Vec<C>>>,
+    ops: BTreeMap<String, Vec<Vec<C>>>,
 }
 
-pub(super) fn convert_scalar_in_domain<C: RingCoeff>(
+fn convert_scalar_in_domain<C: RingCoeff>(
     lit: &ScalarLit,
     domain: &CoeffDomain,
     zero: &C,
@@ -1185,7 +1184,7 @@ pub(super) fn convert_scalar_in_domain<C: RingCoeff>(
     Ok(val)
 }
 
-pub(super) fn convert_matrix<C: RingCoeff>(
+fn convert_matrix<C: RingCoeff>(
     raw: &[Vec<ScalarLit>],
     domain: &CoeffDomain,
     zero: &C,
@@ -1202,7 +1201,7 @@ pub(super) fn convert_matrix<C: RingCoeff>(
     Ok(out)
 }
 
-pub(super) fn lower_body<C: RingCoeff>(
+fn lower_body<C: RingCoeff>(
     body: &HankelRealizationBodySpec,
     domain: &CoeffDomain,
     zero: &C,
@@ -1237,7 +1236,7 @@ pub(super) fn h_mat_mul<C: RingCoeff>(
     mat_mul_bounded(a, b, b_cols, zero, limits, "hankel mat_mul").map_err(map_algebra_err)
 }
 
-pub(super) fn eval_word_op<C: RingCoeff>(
+fn eval_word_op<C: RingCoeff>(
     real: &LinearRealization<C>,
     atlas: &HankelWordAtlas,
     src: &str,
@@ -1254,7 +1253,7 @@ pub(super) fn eval_word_op<C: RingCoeff>(
     Ok(cur)
 }
 
-pub(super) fn eval_word_action<C: RingCoeff>(
+fn eval_word_action<C: RingCoeff>(
     real: &LinearRealization<C>,
     atlas: &HankelWordAtlas,
     src: &str,
@@ -1269,9 +1268,9 @@ pub(super) fn eval_word_action<C: RingCoeff>(
     h_mat_mul(&real.outputs[dst], &t_i, p_src, zero, limits)
 }
 
-pub(super) type HankelBlocks<C> = (Vec<Vec<C>>, usize, Vec<Vec<C>>, usize);
+type HankelBlocks<C> = (Vec<Vec<C>>, usize, Vec<Vec<C>>, usize);
 
-pub(super) fn build_r_and_o<C: RingCoeff>(
+fn build_r_and_o<C: RingCoeff>(
     real: &LinearRealization<C>,
     atlas: &HankelWordAtlas,
     sort: &str,
@@ -1321,7 +1320,7 @@ pub(super) fn build_r_and_o<C: RingCoeff>(
     Ok((r_mat, total_c, o_mat, total_r))
 }
 
-pub(super) fn eval_laws<C: RingCoeff>(
+fn eval_laws<C: RingCoeff>(
     laws: &[HankelLawSpec],
     real: &LinearRealization<C>,
     atlas: &HankelWordAtlas,
@@ -1368,7 +1367,7 @@ pub(super) fn eval_laws<C: RingCoeff>(
     Ok(failures)
 }
 
-pub(super) fn find_separating_word<C: RingCoeff>(
+fn find_separating_word<C: RingCoeff>(
     left_real: &LinearRealization<C>,
     right_real: &LinearRealization<C>,
     atlas: &HankelWordAtlas,
@@ -1407,7 +1406,7 @@ pub(super) fn check_matrix_limits_z(
     Ok(())
 }
 
-pub(super) fn build_outcome(
+fn build_outcome(
     verdict: Verdict,
     coeff_domain: CoeffDomain,
     point_domain: PointDomain,

@@ -8,15 +8,15 @@
 //! - 全 SHIGURE 線形代数呼び出しを `run_shigure_guarded` 経由とし、`Control` / 資源上限を伝播する（Major-6）。
 
 use super::{
-    ReuseCertHeader, ReuseMismatch, compute_snapshot_digest, encode_inv_for_digest,
-    encode_req_bindings_wire, encode_views_wire, format_coeff_domain_tag,
+    ReuseCertHeader, ReuseMismatch, algebra_err_to_reuse_eval_err, compute_snapshot_digest,
+    encode_inv_for_digest, encode_req_bindings_wire, encode_views_wire, format_coeff_domain_tag,
     handle_precondition_mismatch, parse_fp_scalar, parse_rat_scalar, req_arr, req_str, req_str_vec,
     resolve_change_in_mod, resolve_invariant_in_mod, verify_reuse_bindings,
     verify_reuse_law_module, verify_reuse_snapshot,
 };
 use crate::shigure_bridge::{
-    CompileCtx, ComputeOutcomeArgs, algebra_err_to_eval_err, finalize_compute_outcome,
-    handle_eval_err_or_undet, run_shigure_guarded,
+    CompileCtx, ComputeOutcomeArgs, finalize_compute_outcome, handle_eval_err_or_undet,
+    run_shigure_guarded,
 };
 use crate::solve::future_req::{collect_compare_invs, detect_future_req_domain};
 use crate::solve::{SolveMode, SolveRequest};
@@ -1186,10 +1186,7 @@ where
             }) {
                 Ok(Ok(sol)) => sol,
                 Ok(Err(e)) => {
-                    return Ok(Err(algebra_err_to_eval_err(
-                        e,
-                        "reuse linear algebra error",
-                    )));
+                    return Ok(Err(algebra_err_to_reuse_eval_err(e)));
                 }
                 Err(eval_err) => return Ok(Err(eval_err)),
             };
@@ -1260,10 +1257,7 @@ where
                 }) {
                     Ok(Ok(s)) => s,
                     Ok(Err(e)) => {
-                        return Ok(Err(algebra_err_to_eval_err(
-                            e,
-                            "reuse linear algebra error",
-                        )));
+                        return Ok(Err(algebra_err_to_reuse_eval_err(e)));
                     }
                     Err(eval_err) => return Ok(Err(eval_err)),
                 };

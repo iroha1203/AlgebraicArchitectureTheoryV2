@@ -36,6 +36,28 @@ pub(super) struct ReuseMismatch {
     pub(super) detail: String,
 }
 
+/// 再利用計算内の `AlgebraError` を `EvalError`（中断・資源上限・不正）へ写像する。
+pub(super) fn algebra_err_to_reuse_eval_err(
+    e: archsig_shigure::algebra::poly::AlgebraError,
+) -> archsig_eval::EvalError {
+    use archsig_shigure::algebra::poly::AlgebraError;
+    match e {
+        AlgebraError::Cancelled { signal, detail } => {
+            archsig_eval::EvalError::interrupted(signal, detail)
+        }
+        AlgebraError::ResourceLimitExceeded {
+            limit_name,
+            limit,
+            observed,
+            detail,
+        } => archsig_eval::EvalError::resource_limit(
+            archsig_ir::ResourceLimitInfo::new(limit_name, limit, observed),
+            detail,
+        ),
+        other => archsig_eval::EvalError::invalid(format!("reuse linear algebra error: {other}")),
+    }
+}
+
 impl ReuseMismatch {
     pub(super) fn new(code: &'static str, detail: impl Into<String>) -> Self {
         Self {
