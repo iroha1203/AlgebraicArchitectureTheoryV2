@@ -1,6 +1,6 @@
 # ArchSig Manual (English)
 
-This is the complete user manual for ArchSig v0.6.1. It guides you from core concepts and AI agent operation via the bundled SKILLs (`skills/`: 5 specialized SKILLs including `archsig-test-design`, integrated `archsig-observe`, read-only `archsig-help`, and `_shared/`) to Unified DSL inputs (`archsig.workspace`, `*.atoms`, `*.law`, `*.archmap`, `archsig.lock`), all 16 CLI commands, the `archsig.response/1` envelope, 13 practical workflows, and production tuning & troubleshooting.
+This is the complete user manual for ArchSig v0.6.x. It guides you from core concepts and AI agent operation via the bundled SKILLs (`skills/`: 5 specialized SKILLs including `archsig-test-design`, integrated `archsig-observe`, read-only `archsig-help`, and `_shared/`) to Unified DSL inputs (`archsig.workspace`, `*.atoms`, `*.law`, `*.archmap`, `archsig.lock`), all 16 CLI commands, the `archsig.response/1` envelope, 13 practical workflows, and production tuning & troubleshooting.
 
 [日本語マニュアル](../ja/README.md) | [Language Selection](../README.md)
 

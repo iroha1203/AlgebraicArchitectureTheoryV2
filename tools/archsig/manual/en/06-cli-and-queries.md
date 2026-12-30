@@ -22,7 +22,7 @@ All flags support both `--flag value` and `--flag=value`. Run `archsig help <COM
 | Inspection & Bridge | `show` | Inspect saved handle details, candidate assignments, and `evidence.json`: `archsig show <HANDLE>[#<IDX>] [--evidence] [--candidate IDX]` |
 | Inspection & Bridge | `explain` | Explain verdict grounds offline in English (observed facts, scope, backends/certificates, `ir_sync` + `drifted` rerun guidance): `archsig explain <HANDLE>[#<IDX>] [--candidate IDX]` (`-H` renders 4 sections) |
 | Inspection & Bridge | `tla` (`export` / `ingest`) | Bidirectional TLA+/TLC bridge (`--from-mapping`, multi-subject, `--op`, `--state-constraint`, `--eventually`/`--fairness`, 6 ingestion outcomes + timeline): `archsig tla export ...` / `archsig tla ingest ...` |
-| Info | `version` | Emit binary version (`0.6.1`) and `semantics: "archsig/0.6.0"`: `archsig version` |
+| Info | `version` | Emit binary version (e.g. `0.6.1`) and `semantics: "archsig/0.6.0"`: `archsig version` |
 | Info | `help` | List commands and global flags: `archsig help [COMMAND]` |
 
 ---

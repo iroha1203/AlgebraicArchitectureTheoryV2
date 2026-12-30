@@ -4,7 +4,7 @@
 
 ## 1. Why Use the Bundled SKILL and How to Install It
 
-Modeling real codebases demands strict separation between observed code facts, unverified hypotheses, and desired design laws. ArchSig v0.6.1 ships **7 bundled SKILLs** backed by a shared reference foundation (`skills/_shared/`) that enforce these invariants systematically across all 16 CLI commands, prevent test files or guessed defaults from polluting observations, and guard anchor freshness with `archsig.lock`.
+Modeling real codebases demands strict separation between observed code facts, unverified hypotheses, and desired design laws. ArchSig v0.6.x ships **7 bundled SKILLs** backed by a shared reference foundation (`skills/_shared/`) that enforce these invariants systematically across all 16 CLI commands, prevent test files or guessed defaults from polluting observations, and guard anchor freshness with `archsig.lock`.
 
 | Category | SKILL Name | Primary Use Case & Prerequisite |
 | --- | --- | --- |

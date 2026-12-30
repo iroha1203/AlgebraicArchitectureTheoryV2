@@ -22,7 +22,7 @@
 | 照会・連携 | `show` | 保存済みハンドル・候補割当て・`evidence.json` 抽出: `archsig show <HANDLE>[#<IDX>] [--evidence] [--candidate IDX]` |
 | 照会・連携 | `explain` | 判定根拠（観測事実・適用範囲・英語統一されたバックエンド/証明証跡・`ir_sync`＋`drifted` 再実行案内）のオフライン照会: `archsig explain <HANDLE>[#<IDX>] [--candidate IDX]`（`-H` で 4 セクション表示） |
 | 照会・連携 | `tla` (`export` / `ingest`) | TLA+/`.cfg`/`tla-mapping.json` 導出（`--from-mapping`・複数主体・`--op`/`--state-constraint`/`--eventually`/`--fairness`）と TLC ログ還流（6 区分＋タイムライン）: `archsig tla export ...` / `archsig tla ingest ...` |
-| 情報 | `version` | バージョン（`0.6.1`）・出力形式・仕様識別子（`archsig/0.6.0`）返却: `archsig version` |
+| 情報 | `version` | バイナリ版数（例: `0.6.1`）・出力形式・仕様識別子（`archsig/0.6.0`）返却: `archsig version` |
 | 情報 | `help` | コマンド一覧と共通フラグ返却: `archsig help [COMMAND]` |
 
 ---

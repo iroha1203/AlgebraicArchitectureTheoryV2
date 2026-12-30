@@ -1,6 +1,6 @@
 # AI ネイティブ CLI・実行仕様
 
-本書は、ArchSig v0.6.x（現行 v0.6.1、仕様識別子 `archsig/0.6.0`）の CLI コマンド体系（全 16 コマンド・増設なし）、共通フラグ、ハンドル連鎖、終了コード規約、協調中断、並列実行、および外部形式手法（TLA+）連携の実行規約を定める。
+本書は、ArchSig v0.6.x（仕様識別子 `archsig/0.6.0`）の CLI コマンド体系（全 16 コマンド・増設なし）、共通フラグ、ハンドル連鎖、終了コード規約、協調中断、並列実行、および外部形式手法（TLA+）連携の実行規約を定める。
 
 旧版の `--ask 'id=shigure_...(Target,...)'` 文字列埋め込み構文、44 種の問い名、手動 SHA-256 取得コマンド（`digest`）および個別補助コマンド（`evidence`, `impact`, `reobserve`, `law-fibers`）は、すべて本仕様の統一コマンド体系へ統合・刷新する。
 
@@ -333,7 +333,7 @@ archsig tla ingest --mapping .archsig/tla/cand_a/tla-mapping.json \
 ```
 
 #### `archsig version` / `archsig help [COMMAND]` / `<COMMAND> --help` (`-h`)
-* バージョン（`0.6.1`・仕様識別子 `archsig/0.6.0`）と各コマンドのヘルプを返す。
+* バイナリ版数（`Cargo.toml` の版数、例: `0.6.1`）・仕様識別子 `archsig/0.6.0` と各コマンドのヘルプを返す。
 * 全 16 コマンド（`archsig tla export --help` / `archsig tla ingest --help` を含む）で `--help` / `-h` を受理し、モード別の必須／任意オプションを終了コード `0` で表示する。
 * 各計算コマンドで選択された実行モードと両立しないモード外フラグ（例: `--closed-scope` 無しの `--expose`/`--change`、`--all-words` 無しの `--dual-probe`、`--aliases` 無しの `--expose` 等）は黙殺せず、終了コード `64`（`conflicting_flags`）で拒否する。
 

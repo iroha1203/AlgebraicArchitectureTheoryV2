@@ -1,6 +1,6 @@
 # ArchSig ⇔ TLA+（TLC）双方向連携仕様
 
-この文書は、[ArchSig v0.6.0 製品コンセプト §8.3](archsig_v0_6_0_concept.md#83-後段専門検証レイヤ-tla-等の形式手法との双方向連携) および [ArchSig v0.6.0 I/O 仕様](archsig_v0_6_0_io/README.md) に基づき、ArchSig（v0.6.1 統一 DSL）と TLA+（TLC モデル検査器）をプログラミング言語非依存に接続するための双方向対応規約と CLI 仕様を定める。
+この文書は、[ArchSig v0.6.0 製品コンセプト §8.3](archsig_v0_6_0_concept.md#83-後段専門検証レイヤ-tla-等の形式手法との双方向連携) および [ArchSig v0.6.x I/O 仕様](archsig_v0_6_0_io/README.md) に基づき、ArchSig（v0.6.x 統一 DSL）と TLA+（TLC モデル検査器）をプログラミング言語非依存に接続するための双方向対応規約と CLI 仕様を定める。
 
 ## 1. 位置づけと不変条件
 
