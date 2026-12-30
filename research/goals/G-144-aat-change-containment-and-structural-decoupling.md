@@ -1,11 +1,11 @@
 # G-144-aat-change-containment-and-structural-decoupling — 変更波及の封じ込め・並列統合容量・中間抽象による障害低減
 
 - `id`: `G-144-aat-change-containment-and-structural-decoupling`
-- `status`: `active`
+- `status`: `completed`
 - `research mode`: `conjecture-discovery`
 - 実行スキル: [conjecture-discovery-loop](../../.codex/skills/conjecture-discovery-loop/SKILL.md)
 - 親プログラム: [n1040（AAT・SHIGUREが解くべき10の問題）](../../docs/note/n1040_ten_problems_of_aat_and_shigure.md) 第 4 問（変更波及の封じ込めと並列統合容量）× 第 7 問後半（硬直化と中間抽象の構成）
-- tracking Issue: 未作成（初回サイクル D0 で `Discovery Loop: G-144-aat-change-containment-and-structural-decoupling` を作成する）
+- tracking Issue: [#8587](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/issues/8587)（`Discovery Loop: G-144-aat-change-containment-and-structural-decoupling`）
 - 成果物: `research/reports/G-144-aat-change-containment-and-structural-decoupling.md`
 
 ## 1. 研究目的と中心の問い
