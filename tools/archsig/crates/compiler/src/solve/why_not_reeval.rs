@@ -532,6 +532,7 @@ pub(super) fn build_established_candidate(
     norm_assigns: &[NormAssign],
     ov_json_items: Vec<WireJson>,
     assigns_desc: &str,
+    cost_str: &str,
 ) -> CandidateEntry {
     let mut concrete_assigns = BTreeMap::new();
     let mut scope = BTreeSet::new();
@@ -555,6 +556,7 @@ pub(super) fn build_established_candidate(
                     .collect(),
             ),
         ),
+        ("total_cost", WireJson::Str(cost_str.to_owned())),
     ]);
     let label = if concrete_assigns.is_empty() {
         assigns_desc.to_owned()
@@ -569,7 +571,7 @@ pub(super) fn build_established_candidate(
         index: 0,
         kind: "repair_candidate".to_owned(),
         label,
-        cost: Some("0".to_owned()),
+        cost: Some(cost_str.to_owned()),
         payload,
     }
 }

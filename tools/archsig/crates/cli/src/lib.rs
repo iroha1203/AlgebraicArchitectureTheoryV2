@@ -237,14 +237,30 @@ pub(crate) fn error_envelope(command: &str, err: &IrError) -> ResponseEnvelope {
         LangExitKind::Unsupported => Verdict::Unsupported,
         LangExitKind::Error => Verdict::Error,
     };
-    let issue = archsig_ir::IssueItem {
+    let extra_issues = err.extra_issues();
+    let mut issues = Vec::with_capacity(1 + extra_issues.len());
+    issues.push(archsig_ir::IssueItem {
         code: err.code.clone(),
         message: err.message.clone(),
         path: err.path.clone(),
         line: err.line,
         col: err.col,
+    });
+    for extra in extra_issues {
+        issues.push(archsig_ir::IssueItem {
+            code: extra.code.clone(),
+            message: extra.message.clone(),
+            path: extra.path.clone(),
+            line: extra.line,
+            col: extra.col,
+        });
+    }
+    let summary = if issues.len() > 1 {
+        format!("{} ({} issues total)", err.message, issues.len())
+    } else {
+        err.message.clone()
     };
-    ResponseEnvelope::error(command, verdict, err.message.clone(), vec![issue])
+    ResponseEnvelope::error(command, verdict, summary, issues)
 }
 
 pub(crate) fn interrupted_envelope(command: &str, sig: Signal) -> ResponseEnvelope {

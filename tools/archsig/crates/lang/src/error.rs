@@ -37,6 +37,7 @@ pub struct LangErrorDetail {
     pub col: Option<usize>,
     pub interrupted: Option<archsig_common::control::Signal>,
     pub resource_limit: Option<(String, u64, u64)>,
+    pub extra_issues: Vec<LangError>,
 }
 
 /// 統一 DSL の字句・構文・静的検査・ロック検証エラー。
@@ -63,6 +64,7 @@ impl LangError {
             col: None,
             interrupted: None,
             resource_limit: None,
+            extra_issues: Vec::new(),
         }))
     }
 
@@ -80,6 +82,7 @@ impl LangError {
             col: None,
             interrupted: Some(signal),
             resource_limit: None,
+            extra_issues: Vec::new(),
         }))
     }
 
@@ -99,6 +102,7 @@ impl LangError {
             col: None,
             interrupted: None,
             resource_limit: Some((limit_name.into(), limit, observed)),
+            extra_issues: Vec::new(),
         }))
     }
 
@@ -137,6 +141,18 @@ impl LangError {
         self.0.line = Some(line);
         self.0.col = Some(col);
         self
+    }
+
+    /// 複数エラーを先頭を主エラー・残りを `extra_issues` として統合する。
+    pub fn combine(errors: Vec<LangError>) -> Option<Self> {
+        let mut iter = errors.into_iter();
+        let mut first = iter.next()?;
+        for mut next in iter {
+            let nested = std::mem::take(&mut next.0.extra_issues);
+            first.0.extra_issues.push(next);
+            first.0.extra_issues.extend(nested);
+        }
+        Some(first)
     }
 }
 

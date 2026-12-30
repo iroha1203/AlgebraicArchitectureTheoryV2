@@ -7,6 +7,13 @@ use std::fmt;
 
 pub type IrResult<T> = Result<T, IrError>;
 
+/// `IrError` 付属情報（エラー構造体サイズを 128 バイト未満に抑えるため `Box` 格納）。
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+struct IrErrorExtra {
+    resource_limit: Option<ResourceLimitInfo>,
+    extra_issues: Vec<IrError>,
+}
+
 /// IR 構築・封筒検証・ハンドルストア操作におけるエラー。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct IrError {
@@ -17,7 +24,7 @@ pub struct IrError {
     pub line: Option<u64>,
     pub col: Option<u64>,
     pub interrupted: Option<Signal>,
-    pub resource_limit: Option<Box<ResourceLimitInfo>>,
+    extra: Option<Box<IrErrorExtra>>,
 }
 
 impl IrError {
@@ -30,7 +37,7 @@ impl IrError {
             line: None,
             col: None,
             interrupted: None,
-            resource_limit: None,
+            extra: None,
         }
     }
 
@@ -43,7 +50,7 @@ impl IrError {
             line: None,
             col: None,
             interrupted: Some(signal),
-            resource_limit: None,
+            extra: None,
         }
     }
 
@@ -56,7 +63,10 @@ impl IrError {
             line: None,
             col: None,
             interrupted: None,
-            resource_limit: Some(Box::new(info)),
+            extra: Some(Box::new(IrErrorExtra {
+                resource_limit: Some(info),
+                extra_issues: Vec::new(),
+            })),
         }
     }
 
@@ -65,7 +75,15 @@ impl IrError {
     }
 
     pub fn resource_limit_info(&self) -> Option<&ResourceLimitInfo> {
-        self.resource_limit.as_deref()
+        self.extra
+            .as_deref()
+            .and_then(|e| e.resource_limit.as_ref())
+    }
+
+    pub fn extra_issues(&self) -> &[IrError] {
+        self.extra
+            .as_deref()
+            .map_or(&[], |e| e.extra_issues.as_slice())
     }
 
     pub fn with_location(
@@ -149,13 +167,28 @@ impl From<LangError> for IrError {
         } else {
             err.code.clone()
         };
-        let resource_limit = err.resource_limit.as_ref().map(|(name, limit, observed)| {
-            Box::new(ResourceLimitInfo {
-                limit_name: name.clone(),
-                limit: *limit,
-                observed: *observed,
-            })
-        });
+        let resource_limit =
+            err.resource_limit
+                .as_ref()
+                .map(|(name, limit, observed)| ResourceLimitInfo {
+                    limit_name: name.clone(),
+                    limit: *limit,
+                    observed: *observed,
+                });
+        let extra_issues: Vec<IrError> = err
+            .extra_issues
+            .iter()
+            .cloned()
+            .map(IrError::from)
+            .collect();
+        let extra = if resource_limit.is_none() && extra_issues.is_empty() {
+            None
+        } else {
+            Some(Box::new(IrErrorExtra {
+                resource_limit,
+                extra_issues,
+            }))
+        };
         Self {
             exit: err.exit,
             code,
@@ -164,7 +197,7 @@ impl From<LangError> for IrError {
             line: err.line.map(|l| l as u64),
             col: err.col.map(|c| c as u64),
             interrupted: err.interrupted,
-            resource_limit,
+            extra,
         }
     }
 }

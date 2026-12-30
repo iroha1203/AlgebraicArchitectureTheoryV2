@@ -9,6 +9,7 @@ mod boundary;
 mod suite;
 mod tla;
 
+pub(crate) use boundary::collect_when_guard_fields;
 pub(crate) use suite::{
     GuardEval, derive_law_test_suite, eval_operation_guard, evaluate_entity_invariants_for_subject,
 };

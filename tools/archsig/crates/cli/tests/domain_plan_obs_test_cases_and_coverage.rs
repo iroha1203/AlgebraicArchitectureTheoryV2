@@ -2147,3 +2147,425 @@ archmap LetSelfM using LetSelfS {
 
     Ok(())
 }
+
+#[test]
+fn coverage_finite_when_guard_exit0_undetermined_cert_and_primary_subject_tc_ids() -> TRes {
+    // 1. #8629 & #8630: finite enum x Bool when-guarded invariant + multi-subject guarded operation
+    // where lexicographically first subject (`a_closed`) makes `when` false and second (`b_open`) makes `when` true.
+    let ws = TempWs::new("cov_when_guard_and_tc_ids")?;
+    ws.write("src/ep.rs", "pub struct Endpoint;\n")?;
+    ws.setup_ws(
+        r#"
+schema GuardS version 1 {
+  data Mode "mode" {
+    Public "public";
+    Internal "internal";
+  }
+  entity Endpoint "endpoint" {
+    mode: Mode "endpoint mode";
+    requires_auth: Bool "requires auth";
+    has_audit: Bool "audit logging enabled";
+    locked: Bool "locked flag";
+  }
+}
+"#,
+        r#"
+law GuardL using GuardS {
+  view is_public(m: Mode): Bool = match m {
+    Mode.Public => true;
+    Mode.Internal => false;
+  };
+  expose pub_ep(e: Endpoint) {
+    reads e.mode;
+    reads e.requires_auth;
+    reads e.has_audit;
+    reads e.locked;
+  }
+  expose obs_auth_only(e: Endpoint) {
+    reads e.requires_auth;
+    reads e.has_audit;
+    reads e.locked;
+  }
+  expose obs_mode_only(e: Endpoint) {
+    reads e.mode;
+    reads e.has_audit;
+    reads e.locked;
+  }
+  invariant required public_needs_auth(e: Endpoint) when e.mode == Mode.Public {
+    e.requires_auth == true
+  }
+  invariant required view_guarded_audit(e: Endpoint) when is_public(e.mode) {
+    e.has_audit == true
+  }
+  operation unlock_ep(e: Endpoint) when e.locked == true {
+    e.locked' = false;
+  }
+}
+"#,
+        r#"
+archmap GuardM using GuardS {
+  origin o observed via static_analysis @ "src/ep.rs:1-1";
+  snapshot v1 by o {
+    subject a_closed: Endpoint {
+      mode = Mode.Internal;
+      requires_auth = false;
+      has_audit = false;
+      locked = false;
+    }
+    subject b_open: Endpoint {
+      mode = Mode.Public;
+      requires_auth = true;
+      has_audit = true;
+      locked = true;
+    }
+  }
+}
+"#,
+    )?;
+    assert_eq!(cli(&ws, &["lock"]).exit_code, 0);
+
+    // #8630 + Major #3: --test-cases must select guard-satisfying subject `b_open` (not `a_closed`)
+    // for both guard_pass AND minimal_negative derivation.
+    let tc_out = cli(
+        &ws,
+        &["plan-obs", "--test-cases", "--snapshot", "v1", "--no-cache"],
+    );
+    assert_eq!(
+        tc_out.exit_code, 0,
+        "test-cases failed: stdout={} stderr={}",
+        tc_out.stdout, tc_out.stderr
+    );
+    let tc_env = parse_env(&tc_out)?;
+    let tc_ev = load_evidence(&ws, &tc_env);
+    let tc_cert = jget(jget(&tc_ev, "certificates").unwrap(), "test_cases").unwrap();
+    let tc_cases = jarr(jget(tc_cert, "cases").unwrap()).unwrap();
+    let tc_ids: std::collections::BTreeSet<String> = tc_cases
+        .iter()
+        .filter_map(|c| jget(c, "id").and_then(jstr).map(str::to_owned))
+        .collect();
+    assert!(
+        tc_cases.iter().any(|c| {
+            jget(c, "category").and_then(jstr) == Some("guard_pass")
+                && jget(c, "law_decl").and_then(jstr) == Some("GuardL.unlock_ep")
+        }),
+        "#8630 expected guard_pass for GuardL.unlock_ep on b_open: {tc_cases:?}"
+    );
+    assert!(
+        tc_cases.iter().any(|c| {
+            jget(c, "category").and_then(jstr) == Some("minimal_negative")
+                && jget(c, "law_decl").and_then(jstr) == Some("GuardL.public_needs_auth")
+        }),
+        "Major #3 expected minimal_negative for GuardL.public_needs_auth on b_open: {tc_cases:?}"
+    );
+    let omitted = jarr(jget(tc_cert, "omitted_cases").unwrap()).unwrap();
+    assert!(
+        !omitted
+            .iter()
+            .any(|o| jget(o, "reason").and_then(jstr) == Some("guard_branch_not_reached")),
+        "#8630 must not omit guard_branch_not_reached when b_open satisfies guard: {omitted:?}"
+    );
+
+    // #8629: --coverage with full expose must exit 0 (Established)
+    let cov_out = cli(
+        &ws,
+        &[
+            "plan-obs",
+            "--coverage",
+            "--snapshot",
+            "v1",
+            "--expose",
+            "GuardL.pub_ep",
+            "--no-cache",
+        ],
+    );
+    assert_eq!(
+        cov_out.exit_code, 0,
+        "#8629 finite when-guarded invariant with full expose must exit 0: stdout={}",
+        cov_out.stdout
+    );
+    assert_eq!(parse_env(&cov_out)?.verdict, Verdict::Established);
+
+    // Major #1 Counterexample 1: omitting `when`-guard field (`e.mode`) from `--expose` MUST be caught
+    // as `fiber_unseparated` (exit 1), NEVER falsely exit 0!
+    let cov_no_mode = cli(
+        &ws,
+        &[
+            "plan-obs",
+            "--coverage",
+            "--snapshot",
+            "v1",
+            "--expose",
+            "GuardL.obs_auth_only",
+            "--no-cache",
+        ],
+    );
+    assert_eq!(
+        cov_no_mode.exit_code, 1,
+        "Major #1: omitting when-guard field e.mode must fail as fiber_unseparated (exit 1): {}",
+        cov_no_mode.stdout
+    );
+    let cov_no_mode_env = parse_env(&cov_no_mode)?;
+    assert_eq!(cov_no_mode_env.verdict, Verdict::Refuted);
+
+    // Major #4 / #8630 (non-vacuous): omitting `e.requires_auth` triggers `fiber_unseparated` citing
+    // concrete `TC-XX` witness IDs in `items[].detail`; every cited `TC-XX` MUST exist in `tc_ids`!
+    let cov_no_auth = cli(
+        &ws,
+        &[
+            "plan-obs",
+            "--coverage",
+            "--snapshot",
+            "v1",
+            "--expose",
+            "GuardL.obs_mode_only",
+            "--no-cache",
+        ],
+    );
+    assert_eq!(
+        cov_no_auth.exit_code, 1,
+        "expected fiber_unseparated when requires_auth is unobserved: {}",
+        cov_no_auth.stdout
+    );
+    let cov_no_auth_env = parse_env(&cov_no_auth)?;
+    let cov_no_auth_ev = load_evidence(&ws, &cov_no_auth_env);
+    let cov_diag = jget(
+        jget(&cov_no_auth_ev, "certificates").unwrap(),
+        "coverage_diagnosis",
+    )
+    .expect("coverage_diagnosis certificate");
+    let items = jarr(jget(cov_diag, "items").unwrap()).unwrap();
+    let mut cited_tc_ids: Vec<String> = Vec::new();
+    for item in items {
+        if let Some(detail) = jget(item, "detail").and_then(jstr) {
+            for seg in detail.split('`') {
+                if seg.starts_with("TC-") {
+                    cited_tc_ids.push(seg.to_owned());
+                }
+            }
+        }
+    }
+    assert!(
+        !cited_tc_ids.is_empty(),
+        "Major #4 non-vacuity: expected at least one TC-XX witness cited in fiber_unseparated details, got items={items:?}"
+    );
+    for w in &cited_tc_ids {
+        assert!(
+            tc_ids.contains(w),
+            "#8630 coverage witness `{w}` must exist in --test-cases IDs {tc_ids:?}"
+        );
+    }
+
+    // Major #1 Counterexample 2: body field under a `when` guard whose single-field perturbation
+    // never flips pass/fail MUST remain fail-closed exit 2 (`untested_boundary`), NOT false exit 0!
+    let ws_body = TempWs::new("cov_when_body_field_fail_closed")?;
+    ws_body.write("src/acc.rs", "pub struct Account;\n")?;
+    ws_body.setup_ws(
+        r#"
+schema AccS version 1 {
+  data Role "role" { Guest "guest"; Admin "admin"; }
+  data Tier "tier" { Free "free"; Pro "pro"; }
+  entity Account "account" {
+    active: Bool "active";
+    role: Role "role";
+    tier: Tier "tier";
+    balance: Z "balance";
+  }
+}
+"#,
+        r#"
+law AccL using AccS {
+  expose obs_no_tier(a: Account) {
+    reads a.active;
+    reads a.role;
+    reads a.balance;
+  }
+  invariant required admin_pro(a: Account) when a.active {
+    a.balance >= 0 and (a.role == Role.Admin implies a.tier == Tier.Pro)
+  }
+}
+"#,
+        r#"
+archmap AccM using AccS {
+  origin o observed via static_analysis @ "src/acc.rs:1-1";
+  snapshot v1 by o {
+    subject a1: Account {
+      active = true;
+      role = Role.Guest;
+      tier = Tier.Free;
+      balance = 10;
+    }
+  }
+}
+"#,
+    )?;
+    let cov_body = cli(
+        &ws_body,
+        &[
+            "plan-obs",
+            "--coverage",
+            "--snapshot",
+            "v1",
+            "--expose",
+            "AccL.obs_no_tier",
+            "--no-cache",
+        ],
+    );
+    assert_eq!(
+        cov_body.exit_code, 2,
+        "Major #1 CE2: unperturbed body field a.tier under when guard must stay fail-closed exit 2: {}",
+        cov_body.stdout
+    );
+    assert_eq!(parse_env(&cov_body)?.verdict, Verdict::Undetermined);
+
+    // Major #2 Counterexample: operation with `e.a and (e.b or e.c)` exposing only `e.a` MUST NOT
+    // suppress `guard_partial_field_coverage` (must stay fail-closed exit 2, NOT false exit 0)!
+    let ws_op = TempWs::new("cov_op_partial_guard_fail_closed")?;
+    ws_op.write("src/op.rs", "pub struct Gate;\n")?;
+    ws_op.setup_ws(
+        r#"
+schema GateS version 1 {
+  entity Gate "gate" {
+    a: Bool "a";
+    b: Bool "b";
+    c: Bool "c";
+  }
+}
+"#,
+        r#"
+law GateL using GateS {
+  expose obs_a(g: Gate) { reads g.a; }
+  operation trip(g: Gate) when g.a and (g.b or g.c) {
+    g.a' = false;
+  }
+}
+"#,
+        r#"
+archmap GateM using GateS {
+  origin o observed via static_analysis @ "src/op.rs:1-1";
+  snapshot v1 by o {
+    subject g1: Gate { a = true; b = true; c = true; }
+  }
+}
+"#,
+    )?;
+    let cov_op = cli(
+        &ws_op,
+        &[
+            "plan-obs",
+            "--coverage",
+            "--snapshot",
+            "v1",
+            "--expose",
+            "GateL.obs_a",
+            "--no-cache",
+        ],
+    );
+    assert_eq!(
+        cov_op.exit_code, 2,
+        "Major #2: guard_partial_field_coverage must stay fail-closed exit 2: {}",
+        cov_op.stdout
+    );
+    assert_eq!(parse_env(&cov_op)?.verdict, Verdict::Undetermined);
+
+    // Round 2 Major #1 Counterexample: disjunctive `when x.a or x.b` on `e1 { a = true; b = true; limit = 20 }`
+    // exposing only `x.limit` MUST remain fail-closed exit 2 (`untested_boundary`), NOT false exit 0!
+    let ws_disj = TempWs::new("cov_disj_when_guard_fail_closed")?;
+    ws_disj.write("src/disj.rs", "pub struct Rule;\n")?;
+    ws_disj.setup_ws(
+        r#"
+schema DisjS version 1 {
+  entity Rule "rule" {
+    a: Bool "flag a";
+    b: Bool "flag b";
+    limit: Z "limit";
+  }
+}
+"#,
+        r#"
+law DisjL using DisjS {
+  expose obs_limit(r: Rule) { reads r.limit; }
+  invariant required min_limit(r: Rule) when r.a or r.b {
+    r.limit >= 10
+  }
+}
+"#,
+        r#"
+archmap DisjM using DisjS {
+  origin o observed via static_analysis @ "src/disj.rs:1-1";
+  snapshot v1 by o {
+    subject r1: Rule { a = true; b = true; limit = 20; }
+  }
+}
+"#,
+    )?;
+    let cov_disj = cli(
+        &ws_disj,
+        &[
+            "plan-obs",
+            "--coverage",
+            "--snapshot",
+            "v1",
+            "--expose",
+            "DisjL.obs_limit",
+            "--no-cache",
+        ],
+    );
+    assert_eq!(
+        cov_disj.exit_code, 2,
+        "Round 2 Major #1: disjunctive when-guard with unobserved a/b must stay fail-closed exit 2: {}",
+        cov_disj.stdout
+    );
+    assert_eq!(parse_env(&cov_disj)?.verdict, Verdict::Undetermined);
+
+    // #8629 part 2: true exit 2 (Undetermined, unobserved slot) MUST preserve non-empty coverage_diagnosis
+    let ws_miss = TempWs::new("cov_undetermined_keeps_cert")?;
+    ws_miss.write("src/ep.rs", "pub struct Endpoint;\n")?;
+    ws_miss.setup_ws(
+        r#"
+schema MissS version 1 {
+  entity Ep "ep" {
+    x: Z "x";
+  }
+}
+"#,
+        r#"
+law MissL using MissS {
+  expose pub_ep(e: Ep) { reads e.x; }
+  invariant required pos_x(e: Ep) { e.x >= 0 }
+}
+"#,
+        r#"
+archmap MissM using MissS {
+  origin o observed via static_analysis @ "src/ep.rs:1-1";
+  snapshot v1 by o {
+    subject e1: Ep { }
+  }
+}
+"#,
+    )?;
+    let cov_miss = cli(
+        &ws_miss,
+        &[
+            "plan-obs",
+            "--coverage",
+            "--snapshot",
+            "v1",
+            "--expose",
+            "MissL.pub_ep",
+            "--no-cache",
+        ],
+    );
+    assert_eq!(cov_miss.exit_code, 2, "stdout={}", cov_miss.stdout);
+    let cov_miss_env = parse_env(&cov_miss)?;
+    assert_eq!(cov_miss_env.verdict, Verdict::Undetermined);
+    let cov_miss_ev = load_evidence(&ws_miss, &cov_miss_env);
+    let miss_diag = jget(
+        jget(&cov_miss_ev, "certificates").unwrap(),
+        "coverage_diagnosis",
+    );
+    assert!(
+        miss_diag.is_some(),
+        "#8629 undetermined coverage must retain non-empty certificates.coverage_diagnosis: {cov_miss_ev:?}"
+    );
+    Ok(())
+}

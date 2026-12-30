@@ -1522,3 +1522,74 @@ law CoreVis using S57 {
 
     Ok(())
 }
+
+#[test]
+fn diff_impact_pre_relocate_preserves_declared_line_range_when_byte_span_drifted() -> TRes {
+    let ws = TempWs::new("diff_pre_relocate_line_span")?;
+    ws.write(
+        "src/auth.rs",
+        "pub fn check_token() -> bool {\n    true\n}\n",
+    )?;
+    let schema = r#"
+schema AuthS version 1 {
+  entity Auth "auth" {
+    enforced: Bool "enforced";
+  }
+}
+"#;
+    let law = r#"
+law AuthL using AuthS {
+  invariant required must_enforce(a: Auth) { a.enforced == true }
+}
+"#;
+    let map = r#"
+archmap AuthM using AuthS {
+  origin o_auth observed via static_analysis @ "src/auth.rs:1-2";
+  snapshot v1 by o_auth {
+    subject auth_svc: Auth by o_auth @ "src/auth.rs:1-2" {
+      enforced = true;
+    }
+  }
+}
+"#;
+    ws.setup_ws(schema, law, map)?;
+    assert_eq!(parse_env(&cli(&ws, &["lock"]))?.exit_code, 0);
+
+    // Prepend 2 lines so anchored excerpt shifts from lines 1-2 to lines 3-4 while archsig.lock still holds old byte_span
+    ws.write(
+        "src/auth.rs",
+        "// header line 1\n// header line 2\npub fn check_token() -> bool {\n    true\n}\n",
+    )?;
+
+    // Before `lock --relocate`: diff --impact must keep declared 1-2 (not stale byte_span re-projected to 1-3)
+    let diff_pre = parse_env(&cli(&ws, &["diff", "--impact"]))?;
+    assert_eq!(diff_pre.exit_code, 0, "diff_pre={diff_pre:?}");
+    let auth_locs_pre: Vec<(usize, usize)> = diff_pre
+        .findings
+        .iter()
+        .flat_map(|f| f.locations.iter())
+        .filter(|loc| loc.path == "src/auth.rs")
+        .map(|loc| (loc.line_start, loc.line_end))
+        .collect();
+    assert!(
+        !auth_locs_pre.is_empty() && auth_locs_pre.iter().all(|&(s, e)| s == 1 && e == 2),
+        "#8633 pre-relocate diff --impact must preserve declared line range (1, 2), got: {auth_locs_pre:?}"
+    );
+
+    // After `lock --relocate`: diff --impact --changed src/auth.rs reports relocated (3, 4)
+    assert_eq!(parse_env(&cli(&ws, &["lock", "--relocate"]))?.exit_code, 0);
+    let diff_post = parse_env(&cli(&ws, &["diff", "--impact", "--changed", "src/auth.rs"]))?;
+    assert_eq!(diff_post.exit_code, 0, "diff_post={diff_post:?}");
+    let auth_locs_post: Vec<(usize, usize)> = diff_post
+        .findings
+        .iter()
+        .flat_map(|f| f.locations.iter())
+        .filter(|loc| loc.path == "src/auth.rs")
+        .map(|loc| (loc.line_start, loc.line_end))
+        .collect();
+    assert!(
+        !auth_locs_post.is_empty() && auth_locs_post.iter().all(|&(s, e)| s == 3 && e == 4),
+        "#8633 post-relocate diff --impact must report relocated (3, 4), got: {auth_locs_post:?}"
+    );
+    Ok(())
+}

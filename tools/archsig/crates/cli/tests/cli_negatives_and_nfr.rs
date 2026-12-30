@@ -574,3 +574,91 @@ archmap SelfMap using SelfArch {
     let _ = Ordering::Relaxed;
     Ok(())
 }
+
+#[test]
+fn multi_issue_reporting_for_conclusion_injection_and_invalid_source_anchors() -> TRes {
+    // 1. Multiple conclusion_injection violations in schema reported together in issues[]
+    let ws_schema = TempWs::new("multi_ci_schema")?;
+    ws_schema.setup_ws(
+        r#"schema S version 1 {
+  entity E "e" {
+    is_violation: Bool "v1";
+    has_mismatch: Bool "v2";
+  }
+}
+"#,
+        "law L using S {\n  invariant required ok(e: E) { e.is_violation == false }\n}\n",
+        "archmap M using S {\n  origin o0 specification via human_adopted note \"s\";\n  snapshot v0 by o0 { subject x: E { is_violation = false; has_mismatch = false; } }\n}\n",
+    )?;
+    let out_ci = cli(&ws_schema, &["status"]);
+    assert_eq!(out_ci.exit_code, 65, "stdout={}", out_ci.stdout);
+    let env_ci = parse_env(&out_ci)?;
+    assert_eq!(
+        env_ci
+            .issues
+            .iter()
+            .filter(|i| i.code == "conclusion_injection")
+            .count(),
+        2,
+        "#8634 expected all 2 schema conclusion_injection violations in issues[]: {:?}",
+        env_ci.issues
+    );
+
+    // 2. Multiple conclusion_injection violations in archmap reported together in issues[]
+    let ws_map = TempWs::new("multi_ci_map")?;
+    ws_map.setup_ws(
+        STD_SCHEMA,
+        STD_LAW,
+        r#"archmap M using S {
+  origin o0 specification via human_adopted note "s";
+  snapshot v_refuted by o0 {
+    subject is_violation: Acct { bal = 5; zbal = 1; modv = 1 mod 3; }
+  }
+}
+"#,
+    )?;
+    let out_ci_map = cli(&ws_map, &["status"]);
+    assert_eq!(out_ci_map.exit_code, 65, "stdout={}", out_ci_map.stdout);
+    let env_ci_map = parse_env(&out_ci_map)?;
+    assert_eq!(
+        env_ci_map
+            .issues
+            .iter()
+            .filter(|i| i.code == "conclusion_injection")
+            .count(),
+        2,
+        "#8634 expected all 2 archmap conclusion_injection violations in issues[]: {:?}",
+        env_ci_map.issues
+    );
+
+    // 3. Multiple out-of-bounds invalid_source_anchor entries in `archsig lock` reported together in issues[]
+    let ws_anc = TempWs::new("multi_invalid_anchors")?;
+    ws_anc.write("src/a.rs", "fn a() {}\n")?;
+    ws_anc.write("src/b.rs", "fn b() {}\n")?;
+    ws_anc.setup_ws(
+        STD_SCHEMA,
+        STD_LAW,
+        r#"archmap M using S {
+  origin o1 observed via static_analysis @ "src/a.rs:1-50";
+  origin o2 observed via static_analysis @ "src/b.rs:10-20";
+  snapshot v0 by o1 {
+    subject a1: Acct by o2 { bal = 5; zbal = 1; modv = 1 mod 3; }
+  }
+}
+"#,
+    )?;
+    let out_lk = cli(&ws_anc, &["lock"]);
+    assert_eq!(out_lk.exit_code, 65, "stdout={}", out_lk.stdout);
+    let env_lk = parse_env(&out_lk)?;
+    assert_eq!(
+        env_lk
+            .issues
+            .iter()
+            .filter(|i| i.code == "invalid_source_anchor")
+            .count(),
+        2,
+        "#8634 expected all 2 invalid_source_anchor errors in issues[]: {:?}",
+        env_lk.issues
+    );
+    Ok(())
+}

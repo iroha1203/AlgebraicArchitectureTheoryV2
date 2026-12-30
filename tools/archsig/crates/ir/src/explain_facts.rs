@@ -1399,6 +1399,14 @@ fn build_drifted_rerun_command(command: &str, inputs: &WireJson) -> String {
         }
         _ => {}
     }
+    if let Some(WireJson::Obj(lim_map)) = map.and_then(|m| m.get("limit_overrides")) {
+        for (k, v) in lim_map {
+            if let WireJson::Nat(n) = v {
+                parts.push("--limit".to_owned());
+                parts.push(format!("{k}={n}"));
+            }
+        }
+    }
     parts.join(" ")
 }
 

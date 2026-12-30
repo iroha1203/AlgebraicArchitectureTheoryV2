@@ -2977,3 +2977,83 @@ archmap R7Map using R7Sch {
     assert_eq!(r7_res.verdict, Verdict::Established);
     Ok(())
 }
+
+#[test]
+fn bounded_int_solve_ranks_by_l1_delta_and_why_not_reports_actual_cost() -> TRes {
+    let ws = TempWs::new("solve_l1_delta_and_why_not_cost")?;
+    let schema = r#"
+schema TimeoutS version 1 {
+  entity Svc "service" {
+    db_ms: Z "db timeout";
+    req_ms: Z "request timeout";
+  }
+}
+"#;
+    let law = r#"
+law TimeoutL using TimeoutS {
+  invariant required within_budget(s: Svc) { s.db_ms <= s.req_ms and s.db_ms >= 50 }
+  change tune_db(s: Svc, d_db: Z) {
+    fix s.req_ms;
+    allow s.db_ms = s.db_ms + d_db cost 3;
+    goal d_db >= -100 and d_db <= -1;
+  }
+}
+"#;
+    let map = r#"
+archmap TimeoutM using TimeoutS {
+  origin o1 observed via static_analysis @ "src/main.rs:1-2";
+  snapshot v1 by o1 {
+    subject api: Svc { db_ms = 300; req_ms = 250; }
+  }
+}
+"#;
+    ws.setup_ws(schema, law, map)?;
+    assert_eq!(cli(&ws, &["lock"]).exit_code, 0);
+
+    // 1. Bounded integer solve must rank minimal numeric delta d_db=-50 ahead of lexicographically earlier d_db=-100
+    let s_out = cli(
+        &ws,
+        &[
+            "solve",
+            "--change",
+            "TimeoutL.tune_db",
+            "--snapshot",
+            "v1",
+            "--no-cache",
+        ],
+    );
+    assert_eq!(s_out.exit_code, 0, "stdout={}", s_out.stdout);
+    let s_env = parse_env(&s_out)?;
+    assert_eq!(s_env.verdict, Verdict::Established);
+    assert_eq!(
+        s_env.candidates[0].label, "d_db=-50",
+        "#8632 expected d_db=-50 as top candidate (not lexicographic d_db=-100), got: {:?}",
+        s_env.candidates
+    );
+    assert_eq!(s_env.candidates[0].cost.as_deref(), Some("3"));
+
+    // 2. solve --why-not for a valid patch must report actual allow cost ("3"), not hardcoded "0"
+    let wn_out = cli(
+        &ws,
+        &[
+            "solve",
+            "--change",
+            "TimeoutL.tune_db",
+            "--snapshot",
+            "v1",
+            "--why-not",
+            "api.db_ms=250",
+            "--no-cache",
+        ],
+    );
+    assert_eq!(wn_out.exit_code, 0, "stdout={}", wn_out.stdout);
+    let wn_env = parse_env(&wn_out)?;
+    assert_eq!(wn_env.verdict, Verdict::Established);
+    assert_eq!(
+        wn_env.candidates[0].cost.as_deref(),
+        Some("3"),
+        "#8632 solve --why-not must report actual allow cost 3 (not 0): {:?}",
+        wn_env.candidates
+    );
+    Ok(())
+}

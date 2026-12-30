@@ -15,8 +15,8 @@ archsig plan-obs --test-cases --snapshot v1 -H
 ```
 
 Check `certificates.test_cases` in the saved evidence document:
-- `cases[]`: Every entry has `id`, `category`, `law_decl`, `given`, `when`, `then` (`expected_verdict`, `detail`, `violated_invariants`), `observed_slots`, `source_anchors`, and `evaluator_verified: true`.
-- `omitted_cases[]`: Unbounded, nonlinear, multi-parameter, or unobserved declarations that were intentionally **not** fabricated. Address missing observations via `record` or document manual QA checks.
+- `cases[]`: Every entry has `id`, `category`, `law_decl`, `given`, `when`, `then` (`expected_verdict`, `detail`, `violated_invariants`), `observed_slots`, `source_anchors`, and `evaluator_verified: true`. Currently covers single-entity-parameter `invariant` / `operation` declarations.
+- `omitted_cases[]`: Unbounded, nonlinear, multi-entity-parameter (e.g., `(s: System, m: Owned<Module, s>)`), or unobserved declarations that were intentionally **not** fabricated. Address missing observations via `record`, model standalone QA rules with a single entity parameter (`Ref<Owner>` / flat fields), or document manual QA checks.
 
 ## 2. Specification Coverage Diagnosis (Detecting Test Blind Spots)
 
@@ -28,7 +28,7 @@ archsig plan-obs --coverage --snapshot v1 --expose <obs1> --expose <obs2>
 archsig plan-obs --coverage --interpretation faults --change Law.fix --goal repair --expose <obs1>
 ```
 
-Reading the result:
+Reading the result (`certificates.coverage_diagnosis` is populated on `established`, `refuted`, and `undetermined`; targets single-entity-parameter `invariant` / `operation` / `expose` declarations):
 - `status: "covered"` -> Current observations separate passing/failing or guard-pass/reject fibers.
 - `status: "fiber_unseparated"` -> A violation or fault produces the exact same observation as a normal state (blind spot). Add the minimum-cost `recommended_addition` listed in `candidates[]` (`coverage_recommendation`) to your test assertions or probes.
 - `status: "unobserved"` -> Missing slots block evaluation; observe and `record` them first.

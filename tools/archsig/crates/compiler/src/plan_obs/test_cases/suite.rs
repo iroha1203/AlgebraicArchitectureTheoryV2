@@ -38,6 +38,7 @@ struct SuiteAcc {
     missing_slots: BTreeSet<SlotKey>,
     resource_limit_hit: Option<(archsig_ir::ResourceLimitInfo, String)>,
     next_id_num: usize,
+    next_cov_id_num: usize,
     per_inv_candidates: BTreeMap<String, Vec<CandidatePoolEntry>>,
 }
 
@@ -49,9 +50,46 @@ impl SuiteAcc {
             missing_slots: BTreeSet::new(),
             resource_limit_hit: None,
             next_id_num: 1,
+            next_cov_id_num: 1,
             per_inv_candidates: BTreeMap::new(),
         }
     }
+}
+
+fn alloc_case_id(is_primary: bool, next_id_num: &mut usize, next_cov_id_num: &mut usize) -> String {
+    if is_primary {
+        let id = format!("TC-{:02}", *next_id_num);
+        *next_id_num += 1;
+        id
+    } else {
+        let id = format!("COV-{:02}", *next_cov_id_num);
+        *next_cov_id_num += 1;
+        id
+    }
+}
+
+/// ガード付き不変条件／操作に対し、同一スナップショット内で `when` ガードを満たす最初の個体を
+/// 優先選択する（該当個体がない場合は先頭個体 `0` へフォールバック）。
+fn pick_primary_subject_index(
+    ctx: &CompileCtx<'_>,
+    snap_id: &str,
+    matching: &[(&String, &archsig_ir::model::IrSubject)],
+    pname: &str,
+    when_expr: Option<&TypedExpr>,
+) -> archsig_eval::EvalResult<usize> {
+    let Some(w) = when_expr else {
+        return Ok(0);
+    };
+    let empty_ov = SnapshotOverlay::for_snapshot(snap_id);
+    for (idx, (sid, _)) in matching.iter().enumerate() {
+        if matches!(
+            eval_operation_guard(ctx, snap_id, sid, pname, w, &empty_ov)?,
+            GuardEval::True
+        ) {
+            return Ok(idx);
+        }
+    }
+    Ok(0)
 }
 
 pub(crate) fn derive_law_test_suite(
@@ -104,6 +142,7 @@ fn derive_invariant_boundary_and_partition_cases(
         missing_slots,
         resource_limit_hit,
         next_id_num,
+        next_cov_id_num,
         per_inv_candidates,
     } = acc;
     for inv in target_invs {
@@ -147,14 +186,28 @@ fn derive_invariant_boundary_and_partition_cases(
             continue;
         }
         let same_entity_invs = collect_relevant_invs_for_type(oracle_invs, ent_tq);
-        let subjects_to_process: &[(&String, &archsig_ir::model::IrSubject)] = if all_subjects {
-            &matching_subjects
+        let primary_idx = pick_primary_subject_index(
+            ctx,
+            snap_id,
+            &matching_subjects,
+            pname,
+            inv.when_expr.as_ref(),
+        )?;
+        let first_base_sid = matching_subjects[primary_idx].0;
+        let subjects_to_process: Vec<(&String, &archsig_ir::model::IrSubject)> = if all_subjects {
+            let mut ordered = Vec::with_capacity(matching_subjects.len());
+            ordered.push(matching_subjects[primary_idx]);
+            for (i, pair) in matching_subjects.iter().enumerate() {
+                if i != primary_idx {
+                    ordered.push(*pair);
+                }
+            }
+            ordered
         } else {
-            &matching_subjects[..1]
+            vec![matching_subjects[primary_idx]]
         };
-        let first_base_sid = matching_subjects[0].0;
 
-        for &(base_sid, base_subj) in subjects_to_process {
+        for (base_sid, base_subj) in subjects_to_process {
             let anchors = collect_subject_anchors(ctx, base_subj);
 
             let mut extracted: Vec<ExtractedPoint> = Vec::new();
@@ -326,8 +379,7 @@ fn derive_invariant_boundary_and_partition_cases(
                 obs_set.insert(format!("{target_sid}.{fld}"));
                 let observed_slots: Vec<String> = obs_set.into_iter().collect();
 
-                let id = format!("TC-{:02}", *next_id_num);
-                *next_id_num += 1;
+                let id = alloc_case_id(base_sid == first_base_sid, next_id_num, next_cov_id_num);
                 cases.push(DerivedTestCase {
                     id,
                     category: cat.to_owned(),
@@ -378,17 +430,27 @@ fn derive_exclusive_negative_cases(
         if inv.entity_params.len() != 1 || !inv.scalar_params.is_empty() {
             continue;
         }
-        let (_, pty) = &inv.entity_params[0];
+        let (pname, pty) = &inv.entity_params[0];
         let Some(ent_tq) = resolve_entity_type_name(pty) else {
             continue;
         };
-        let Some((base_sid, base_subj)) = snap
+        let matching_subjects: Vec<(&String, &archsig_ir::model::IrSubject)> = snap
             .subjects
             .iter()
-            .find(|(_, s)| type_qname_matches(&s.type_qname, ent_tq))
-        else {
+            .filter(|(_, s)| type_qname_matches(&s.type_qname, ent_tq))
+            .map(|(k, s)| (k, s.as_ref()))
+            .collect();
+        if matching_subjects.is_empty() {
             continue;
-        };
+        }
+        let primary_idx = pick_primary_subject_index(
+            ctx,
+            snap_id,
+            &matching_subjects,
+            pname,
+            inv.when_expr.as_ref(),
+        )?;
+        let (base_sid, base_subj) = matching_subjects[primary_idx];
         let anchors = collect_subject_anchors(ctx, base_subj);
         let same_entity_invs = collect_relevant_invs_for_type(oracle_invs, ent_tq);
 
@@ -509,6 +571,7 @@ fn derive_operation_guard_and_step_cases(
         omitted,
         missing_slots,
         next_id_num,
+        next_cov_id_num,
         ..
     } = acc;
     for op in target_ops {
@@ -555,13 +618,29 @@ fn derive_operation_guard_and_step_cases(
             continue;
         }
         let same_entity_invs = collect_relevant_invs_for_type(oracle_invs, op_ent_tq);
-        let op_subjects: &[(&String, &archsig_ir::model::IrSubject)] = if all_subjects {
-            &matching_op_subjects
+        let primary_op_idx = pick_primary_subject_index(
+            ctx,
+            snap_id,
+            &matching_op_subjects,
+            op_pname,
+            op.when_expr.as_ref(),
+        )?;
+        let primary_op_sid = matching_op_subjects[primary_op_idx].0;
+        let op_subjects: Vec<(&String, &archsig_ir::model::IrSubject)> = if all_subjects {
+            let mut ordered = Vec::with_capacity(matching_op_subjects.len());
+            ordered.push(matching_op_subjects[primary_op_idx]);
+            for (i, pair) in matching_op_subjects.iter().enumerate() {
+                if i != primary_op_idx {
+                    ordered.push(*pair);
+                }
+            }
+            ordered
         } else {
-            &matching_op_subjects[..1]
+            vec![matching_op_subjects[primary_op_idx]]
         };
 
-        for &(base_sid, base_subj) in op_subjects {
+        for (base_sid, base_subj) in op_subjects {
+            let is_primary_op = base_sid == primary_op_sid;
             let anchors = collect_subject_anchors(ctx, base_subj);
 
             let Some(when_expr) = &op.when_expr else {
@@ -591,8 +670,7 @@ fn derive_operation_guard_and_step_cases(
                         .collect::<BTreeSet<_>>()
                         .into_iter()
                         .collect();
-                    let id = format!("TC-{:02}", *next_id_num);
-                    *next_id_num += 1;
+                    let id = alloc_case_id(is_primary_op, next_id_num, next_cov_id_num);
                     cases.push(DerivedTestCase {
                         id,
                         category: "transition_sequence".to_owned(),
@@ -740,8 +818,7 @@ fn derive_operation_guard_and_step_cases(
                             } else {
                                 "refuted"
                             };
-                            let id = format!("TC-{:02}", *next_id_num);
-                            *next_id_num += 1;
+                            let id = alloc_case_id(is_primary_op, next_id_num, next_cov_id_num);
                             cases.push(DerivedTestCase {
                                 id,
                                 category: "guard_pass".to_owned(),
@@ -798,8 +875,7 @@ fn derive_operation_guard_and_step_cases(
                             );
                             given_ov.insert((tsid, fld), val);
                         }
-                        let id = format!("TC-{:02}", *next_id_num);
-                        *next_id_num += 1;
+                        let id = alloc_case_id(is_primary_op, next_id_num, next_cov_id_num);
                         cases.push(DerivedTestCase {
                             id,
                             category: "guard_reject".to_owned(),
