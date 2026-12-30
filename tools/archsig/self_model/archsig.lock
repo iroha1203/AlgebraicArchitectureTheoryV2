@@ -15,8 +15,8 @@ lock version 1 {
   }
 
   source "crates/cli/src/cmd_compute.rs" {
-    digest "sha256:66845e9b3fcdfd852cebde28ef32b62d761549ec9d3a9b38003e6609b049c069";
-    bytes 29446;
+    digest "sha256:72b70d09f9f53eebbddf24e530eabd68aa3f6f6362ada236a7bd2caebb877ab5";
+    bytes 29649;
     anchor "55-85" byte_span 2242..2993 excerpt_digest "sha256:376f4b4d73fc8c943760a9338cdb5e8b7e5c30bacd569f16a699e4975c04f9dd";
   }
 
@@ -170,8 +170,8 @@ lock version 1 {
   }
 
   source "crates/shigure/src/lib.rs" {
-    digest "sha256:48870f1dcda141bb559b18ed7cea02d6eecab4d48381c260017d4a33a030ff43";
-    bytes 932;
+    digest "sha256:24668be559ebffbf538ada80aeeeeee82128a4dd79c16b2a4701c7f871821e6e";
+    bytes 890;
     anchor "1-10" byte_span 0..358 excerpt_digest "sha256:e209a957aceeb11083bba9fe9cab539aa4d771bf771b1ce3e1e0eb02c7d72e7f";
   }
 
@@ -188,8 +188,8 @@ lock version 1 {
   }
 
   source "crates/tla/src/ingest.rs" {
-    digest "sha256:3b64c6772747d878703ddc406c1a4174ba33ae8679b65a729715224fb5595253";
-    bytes 60195;
+    digest "sha256:e3d1e10d73b7e821ee90331203423e21d0d2743c0fba5c09b6c020720f599796";
+    bytes 63166;
     anchor "295-315" byte_span 10303..11122 excerpt_digest "sha256:583341ed00cbb8c3f9b1c5dac0ea4571832cf7ef70d00ebcda590faca018154f";
   }
 

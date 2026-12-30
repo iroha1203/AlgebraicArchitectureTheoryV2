@@ -49,18 +49,6 @@ pub mod visibility;
 
 #[cfg(test)]
 mod tests;
-#[cfg(test)]
-mod tests_deformation_atlas;
-#[cfg(test)]
-mod tests_deformation_atlas_edges;
-#[cfg(test)]
-mod tests_family_robustness;
-#[cfg(test)]
-mod tests_morphism_flow;
-#[cfg(test)]
-mod tests_morphism_flow_exec;
-#[cfg(test)]
-mod tests_occurrence_revision;
 
 pub use artin::{
     ArtinTaskSpec, AuxiliaryDefSpec, BaseChangeSpec, CheckedArtinTask, CompositeStageSpec,

@@ -1,10 +1,6 @@
 //! CLI `explain`・`-H` 人間可読出力・`--why-not`・`--out`・サイズ上限の回帰テスト。
 
-use crate::common::TRes;
-use crate::common::TempWs;
-use crate::common::cli;
-use crate::common::parse_env;
-use archsig_cli::run_cli_with_control;
+use crate::common::{TRes, TempWs, cli, cli_ctrl, copy_dir_recursive, parse_env};
 use archsig_common::control::Checkpoint;
 use archsig_common::control::Control;
 use archsig_common::control::Signal;
@@ -23,21 +19,6 @@ fn wire_field<'a>(w: &'a WireJson, key: &str) -> Option<&'a WireJson> {
         WireJson::Obj(m) => m.get(key),
         _ => None,
     }
-}
-
-fn copy_dir_recursive(src: &std::path::Path, dst: &std::path::Path) -> TRes<()> {
-    fs::create_dir_all(dst)?;
-    for entry in fs::read_dir(src)? {
-        let entry = entry?;
-        let ty = entry.file_type()?;
-        let dst_path = dst.join(entry.file_name());
-        if ty.is_dir() {
-            copy_dir_recursive(&entry.path(), &dst_path)?;
-        } else {
-            fs::copy(entry.path(), dst_path)?;
-        }
-    }
-    Ok(())
 }
 
 fn setup_basic_ws(tag: &str) -> TRes<TempWs> {
@@ -210,6 +191,7 @@ fn explain_covers_verify_solve_triage_diff_tla_offline_and_drift() -> TRes {
     copy_dir_recursive(
         &ws.root.join(".archsig"),
         &offline_dir.root.join(".archsig"),
+        false,
     )?;
     let ex_offline = cli(&offline_dir, &["explain", &v_h]);
     assert_eq!(ex_offline.exit_code, 0);
@@ -574,11 +556,6 @@ const MAP_INLINE_FILE_ANCHOR: &str = r#"archmap M using S {
     subject e1: E by o @ "src/main.rs" { x = -1; y = 2; }
   }
 }"#;
-
-fn cli_ctrl(ws: &TempWs, args: &[&str], control: Control) -> archsig_cli::CliOutput {
-    let owned: Vec<String> = args.iter().map(|s| (*s).to_owned()).collect();
-    run_cli_with_control(&owned, &ws.root, control)
-}
 
 #[test]
 fn cli_interrupted_preserves_out_dir_and_confirmed_handle() -> TRes {

@@ -7,29 +7,9 @@
 //! 4. `diff --impact --changed crates/cli/src/spec.rs`（`fixed_16_cli_commands` 等への影響検知）
 //! 5. `plan-obs --test-cases`（Evaluator 検算済み Law テストケース導出）
 
-use crate::common::{TRes, TempWs, cli, parse_env};
+use crate::common::{TRes, TempWs, cli, copy_dir_recursive, parse_env};
 use archsig_ir::{DomainFindingCode, FindingCode, SourceFreshness, Verdict};
-use std::fs;
 use std::path::Path;
-
-fn copy_dir_recursive(src: &Path, dst: &Path) -> TRes {
-    fs::create_dir_all(dst)?;
-    for entry in fs::read_dir(src)? {
-        let entry = entry?;
-        let name = entry.file_name();
-        if name == ".archsig" {
-            continue;
-        }
-        let from = entry.path();
-        let to = dst.join(&name);
-        if entry.file_type()?.is_dir() {
-            copy_dir_recursive(&from, &to)?;
-        } else {
-            fs::copy(&from, &to)?;
-        }
-    }
-    Ok(())
-}
 
 #[test]
 fn h2_h3_self_model_lock_verify_diff_impact_and_test_cases() -> TRes {
@@ -44,7 +24,7 @@ fn h2_h3_self_model_lock_verify_diff_impact_and_test_cases() -> TRes {
     );
 
     let ws = TempWs::new("self_model_verify")?;
-    copy_dir_recursive(&self_model_src, &ws.root)?;
+    copy_dir_recursive(&self_model_src, &ws.root, true)?;
     let root_str = archsig_root.to_string_lossy().to_string();
 
     // 1. `fmt --check`: セルフモデルの全 DSL が正規書式と一致すること。

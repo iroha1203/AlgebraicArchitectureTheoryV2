@@ -351,238 +351,12 @@ pub fn validate_lift_task(spec: LiftTaskSpec) -> Result<CheckedLiftTask, Validat
 
     // 相対 reading 整合検査
     if let Some(rel) = &spec.relative_reading {
-        let mut obs_set = BTreeSet::new();
-        for v in &rel.obs_vars {
-            if v.trim().is_empty() {
-                return Err(ValidationError::EmptyName {
-                    context: "obs_var".to_owned(),
-                });
-            }
-            if param_set.contains(v.as_str()) || !obs_set.insert(v.as_str()) {
-                return Err(ValidationError::DuplicateDecl {
-                    kind: "obs_var",
-                    name: v.clone(),
-                });
-            }
-        }
-        let mut obs_law_seen = BTreeSet::new();
-        for ol in &rel.obs_laws {
-            if ol.name.trim().is_empty() {
-                return Err(ValidationError::EmptyName {
-                    context: "obs_law".to_owned(),
-                });
-            }
-            if !obs_law_seen.insert(ol.name.as_str()) {
-                return Err(ValidationError::DuplicateDecl {
-                    kind: "obs_law",
-                    name: ol.name.clone(),
-                });
-            }
-            check_named_poly(
-                ol,
-                dom,
-                &obs_set,
-                &empty_vars,
-                &param_set,
-                &format!("obs_law `{}`", ol.name),
-            )?;
-        }
-        let mut rm_seen = BTreeSet::new();
-        for (ov, expr) in &rel.reading_map {
-            if !obs_set.contains(ov.as_str()) {
-                return Err(ValidationError::UnknownRef {
-                    kind: "obs_var",
-                    name: ov.clone(),
-                    context: format!("{ctx} reading_map"),
-                });
-            }
-            if !rm_seen.insert(ov.as_str()) {
-                return Err(ValidationError::DuplicateDecl {
-                    kind: "reading_map_var",
-                    name: ov.clone(),
-                });
-            }
-            check_expr_refs(
-                expr,
-                dom,
-                &var_set,
-                &empty_vars,
-                &param_set,
-                &format!("reading_map `{ov}`"),
-            )?;
-        }
-        if rm_seen.len() != obs_set.len() {
-            return Err(ValidationError::ConversionError {
-                detail: "reading_map must assign every observation variable".to_owned(),
-            });
-        }
-        let mut dl_seen = BTreeSet::new();
-        for (ov, coords) in &rel.designated_obs_lift {
-            if !obs_set.contains(ov.as_str()) {
-                return Err(ValidationError::UnknownRef {
-                    kind: "obs_var",
-                    name: ov.clone(),
-                    context: format!("{ctx} designated_obs_lift"),
-                });
-            }
-            if !dl_seen.insert(ov.as_str()) {
-                return Err(ValidationError::DuplicateDecl {
-                    kind: "designated_obs_lift_var",
-                    name: ov.clone(),
-                });
-            }
-            if coords.len() != rp_dim {
-                return Err(ValidationError::ConversionError {
-                    detail: format!(
-                        "designated_obs_lift for `{ov}` has {} coordinates in R', expected {rp_dim}",
-                        coords.len()
-                    ),
-                });
-            }
-            for expr in coords {
-                check_expr_refs(
-                    expr,
-                    dom,
-                    &empty_vars,
-                    &empty_vars,
-                    &empty_vars,
-                    &format!("designated_obs_lift `{ov}`"),
-                )?;
-            }
-        }
-        if dl_seen.len() != obs_set.len() {
-            return Err(ValidationError::ConversionError {
-                detail: "designated_obs_lift must assign every observation variable".to_owned(),
-            });
-        }
-        if let Some(rr) = &rel.raw_read_diff {
-            if rr.label.trim().is_empty() {
-                return Err(ValidationError::EmptyName {
-                    context: "raw_read_diff.label".to_owned(),
-                });
-            }
-            check_expr_refs(
-                &rr.expr,
-                dom,
-                &var_set,
-                &empty_vars,
-                &param_set,
-                &format!("raw_read_diff `{}`", rr.label),
-            )?;
-        }
+        validate_relative_reading(rel, dom, &var_set, &param_set, rp_dim, &ctx)?;
     }
 
     // 宣言文脈被覆の整合検査
     if let Some(cover) = &spec.declaration_cover {
-        let mut ctx_map: BTreeMap<&str, &DeclarationContextSpec> = BTreeMap::new();
-        for c in &cover.contexts {
-            if c.name.trim().is_empty() {
-                return Err(ValidationError::EmptyName {
-                    context: "declaration_context".to_owned(),
-                });
-            }
-            if ctx_map.insert(c.name.as_str(), c).is_some() {
-                return Err(ValidationError::DuplicateDecl {
-                    kind: "declaration_context",
-                    name: c.name.clone(),
-                });
-            }
-            let mut cv_seen = BTreeSet::new();
-            for v in &c.vars {
-                if !var_set.contains(v.as_str()) {
-                    return Err(ValidationError::UnknownRef {
-                        kind: "variable",
-                        name: v.clone(),
-                        context: format!("declaration_context `{}`", c.name),
-                    });
-                }
-                if !cv_seen.insert(v.as_str()) {
-                    return Err(ValidationError::DuplicateDecl {
-                        kind: "context_var",
-                        name: v.clone(),
-                    });
-                }
-            }
-            let mut cl_seen = BTreeSet::new();
-            for l in &c.laws {
-                if !law_names.contains(l.as_str()) {
-                    return Err(ValidationError::UnknownRef {
-                        kind: "law",
-                        name: l.clone(),
-                        context: format!("declaration_context `{}`", c.name),
-                    });
-                }
-                if !cl_seen.insert(l.as_str()) {
-                    return Err(ValidationError::DuplicateDecl {
-                        kind: "context_law",
-                        name: l.clone(),
-                    });
-                }
-            }
-            let mut co_seen = BTreeSet::new();
-            for obs in &c.observations {
-                if obs.name.trim().is_empty() {
-                    return Err(ValidationError::EmptyName {
-                        context: "context_observation".to_owned(),
-                    });
-                }
-                if !co_seen.insert(obs.name.as_str()) {
-                    return Err(ValidationError::DuplicateDecl {
-                        kind: "context_observation",
-                        name: obs.name.clone(),
-                    });
-                }
-                // 観測式は全体変数集合に対して整合すること（個別文脈内での参照閉包性は E7 検査対象）。
-                check_named_poly(
-                    obs,
-                    dom,
-                    &var_set,
-                    &empty_vars,
-                    &param_set,
-                    &format!("declaration_context `{}` obs `{}`", c.name, obs.name),
-                )?;
-            }
-        }
-        if let Some(cech) = &cover.two_context_cech {
-            let Some(left_ctx) = ctx_map.get(cech.left_context.as_str()) else {
-                return Err(ValidationError::UnknownRef {
-                    kind: "declaration_context",
-                    name: cech.left_context.clone(),
-                    context: "two_context_cech.left_context".to_owned(),
-                });
-            };
-            let Some(right_ctx) = ctx_map.get(cech.right_context.as_str()) else {
-                return Err(ValidationError::UnknownRef {
-                    kind: "declaration_context",
-                    name: cech.right_context.clone(),
-                    context: "two_context_cech.right_context".to_owned(),
-                });
-            };
-            let left_vars: BTreeSet<&str> = left_ctx.vars.iter().map(String::as_str).collect();
-            let right_vars: BTreeSet<&str> = right_ctx.vars.iter().map(String::as_str).collect();
-            let mut sv_seen = BTreeSet::new();
-            for sv in &cech.shared_vars {
-                if !var_set.contains(sv.as_str())
-                    || !left_vars.contains(sv.as_str())
-                    || !right_vars.contains(sv.as_str())
-                {
-                    return Err(ValidationError::UnknownRef {
-                        kind: "variable",
-                        name: sv.clone(),
-                        context: format!(
-                            "two_context_cech.shared_vars (must belong to both `{}` and `{}`)",
-                            cech.left_context, cech.right_context
-                        ),
-                    });
-                }
-                if !sv_seen.insert(sv.as_str()) {
-                    return Err(ValidationError::DuplicateDecl {
-                        kind: "shared_var",
-                        name: sv.clone(),
-                    });
-                }
-            }
-        }
+        validate_declaration_cover(cover, dom, &var_set, &law_names, &param_set)?;
     }
 
     // affine_allowed 検査
@@ -651,6 +425,257 @@ pub fn validate_lift_task(spec: LiftTaskSpec) -> Result<CheckedLiftTask, Validat
     }
 
     Ok(CheckedLiftTask { spec })
+}
+
+fn validate_relative_reading(
+    rel: &RelativeReadingSpec,
+    dom: &CoeffDomain,
+    var_set: &BTreeSet<&str>,
+    param_set: &BTreeSet<&str>,
+    rp_dim: usize,
+    ctx: &str,
+) -> Result<(), ValidationError> {
+    let empty_vars = BTreeSet::new();
+    let mut obs_set = BTreeSet::new();
+    for v in &rel.obs_vars {
+        if v.trim().is_empty() {
+            return Err(ValidationError::EmptyName {
+                context: "obs_var".to_owned(),
+            });
+        }
+        if param_set.contains(v.as_str()) || !obs_set.insert(v.as_str()) {
+            return Err(ValidationError::DuplicateDecl {
+                kind: "obs_var",
+                name: v.clone(),
+            });
+        }
+    }
+    let mut obs_law_seen = BTreeSet::new();
+    for ol in &rel.obs_laws {
+        if ol.name.trim().is_empty() {
+            return Err(ValidationError::EmptyName {
+                context: "obs_law".to_owned(),
+            });
+        }
+        if !obs_law_seen.insert(ol.name.as_str()) {
+            return Err(ValidationError::DuplicateDecl {
+                kind: "obs_law",
+                name: ol.name.clone(),
+            });
+        }
+        check_named_poly(
+            ol,
+            dom,
+            &obs_set,
+            &empty_vars,
+            param_set,
+            &format!("obs_law `{}`", ol.name),
+        )?;
+    }
+    let mut rm_seen = BTreeSet::new();
+    for (ov, expr) in &rel.reading_map {
+        if !obs_set.contains(ov.as_str()) {
+            return Err(ValidationError::UnknownRef {
+                kind: "obs_var",
+                name: ov.clone(),
+                context: format!("{ctx} reading_map"),
+            });
+        }
+        if !rm_seen.insert(ov.as_str()) {
+            return Err(ValidationError::DuplicateDecl {
+                kind: "reading_map_var",
+                name: ov.clone(),
+            });
+        }
+        check_expr_refs(
+            expr,
+            dom,
+            var_set,
+            &empty_vars,
+            param_set,
+            &format!("reading_map `{ov}`"),
+        )?;
+    }
+    if rm_seen.len() != obs_set.len() {
+        return Err(ValidationError::ConversionError {
+            detail: "reading_map must assign every observation variable".to_owned(),
+        });
+    }
+    let mut dl_seen = BTreeSet::new();
+    for (ov, coords) in &rel.designated_obs_lift {
+        if !obs_set.contains(ov.as_str()) {
+            return Err(ValidationError::UnknownRef {
+                kind: "obs_var",
+                name: ov.clone(),
+                context: format!("{ctx} designated_obs_lift"),
+            });
+        }
+        if !dl_seen.insert(ov.as_str()) {
+            return Err(ValidationError::DuplicateDecl {
+                kind: "designated_obs_lift_var",
+                name: ov.clone(),
+            });
+        }
+        if coords.len() != rp_dim {
+            return Err(ValidationError::ConversionError {
+                detail: format!(
+                    "designated_obs_lift for `{ov}` has {} coordinates in R', expected {rp_dim}",
+                    coords.len()
+                ),
+            });
+        }
+        for expr in coords {
+            check_expr_refs(
+                expr,
+                dom,
+                &empty_vars,
+                &empty_vars,
+                &empty_vars,
+                &format!("designated_obs_lift `{ov}`"),
+            )?;
+        }
+    }
+    if dl_seen.len() != obs_set.len() {
+        return Err(ValidationError::ConversionError {
+            detail: "designated_obs_lift must assign every observation variable".to_owned(),
+        });
+    }
+    if let Some(rr) = &rel.raw_read_diff {
+        if rr.label.trim().is_empty() {
+            return Err(ValidationError::EmptyName {
+                context: "raw_read_diff.label".to_owned(),
+            });
+        }
+        check_expr_refs(
+            &rr.expr,
+            dom,
+            var_set,
+            &empty_vars,
+            param_set,
+            &format!("raw_read_diff `{}`", rr.label),
+        )?;
+    }
+    Ok(())
+}
+
+fn validate_declaration_cover(
+    cover: &DeclarationCoverSpec,
+    dom: &CoeffDomain,
+    var_set: &BTreeSet<&str>,
+    law_names: &BTreeSet<&str>,
+    param_set: &BTreeSet<&str>,
+) -> Result<(), ValidationError> {
+    let empty_vars = BTreeSet::new();
+    let mut ctx_map: BTreeMap<&str, &DeclarationContextSpec> = BTreeMap::new();
+    for c in &cover.contexts {
+        if c.name.trim().is_empty() {
+            return Err(ValidationError::EmptyName {
+                context: "declaration_context".to_owned(),
+            });
+        }
+        if ctx_map.insert(c.name.as_str(), c).is_some() {
+            return Err(ValidationError::DuplicateDecl {
+                kind: "declaration_context",
+                name: c.name.clone(),
+            });
+        }
+        let mut cv_seen = BTreeSet::new();
+        for v in &c.vars {
+            if !var_set.contains(v.as_str()) {
+                return Err(ValidationError::UnknownRef {
+                    kind: "variable",
+                    name: v.clone(),
+                    context: format!("declaration_context `{}`", c.name),
+                });
+            }
+            if !cv_seen.insert(v.as_str()) {
+                return Err(ValidationError::DuplicateDecl {
+                    kind: "context_var",
+                    name: v.clone(),
+                });
+            }
+        }
+        let mut cl_seen = BTreeSet::new();
+        for l in &c.laws {
+            if !law_names.contains(l.as_str()) {
+                return Err(ValidationError::UnknownRef {
+                    kind: "law",
+                    name: l.clone(),
+                    context: format!("declaration_context `{}`", c.name),
+                });
+            }
+            if !cl_seen.insert(l.as_str()) {
+                return Err(ValidationError::DuplicateDecl {
+                    kind: "context_law",
+                    name: l.clone(),
+                });
+            }
+        }
+        let mut co_seen = BTreeSet::new();
+        for obs in &c.observations {
+            if obs.name.trim().is_empty() {
+                return Err(ValidationError::EmptyName {
+                    context: "context_observation".to_owned(),
+                });
+            }
+            if !co_seen.insert(obs.name.as_str()) {
+                return Err(ValidationError::DuplicateDecl {
+                    kind: "context_observation",
+                    name: obs.name.clone(),
+                });
+            }
+            // 観測式は全体変数集合に対して整合すること（個別文脈内での参照閉包性は E7 検査対象）。
+            check_named_poly(
+                obs,
+                dom,
+                var_set,
+                &empty_vars,
+                param_set,
+                &format!("declaration_context `{}` obs `{}`", c.name, obs.name),
+            )?;
+        }
+    }
+    if let Some(cech) = &cover.two_context_cech {
+        let Some(left_ctx) = ctx_map.get(cech.left_context.as_str()) else {
+            return Err(ValidationError::UnknownRef {
+                kind: "declaration_context",
+                name: cech.left_context.clone(),
+                context: "two_context_cech.left_context".to_owned(),
+            });
+        };
+        let Some(right_ctx) = ctx_map.get(cech.right_context.as_str()) else {
+            return Err(ValidationError::UnknownRef {
+                kind: "declaration_context",
+                name: cech.right_context.clone(),
+                context: "two_context_cech.right_context".to_owned(),
+            });
+        };
+        let left_vars: BTreeSet<&str> = left_ctx.vars.iter().map(String::as_str).collect();
+        let right_vars: BTreeSet<&str> = right_ctx.vars.iter().map(String::as_str).collect();
+        let mut sv_seen = BTreeSet::new();
+        for sv in &cech.shared_vars {
+            if !var_set.contains(sv.as_str())
+                || !left_vars.contains(sv.as_str())
+                || !right_vars.contains(sv.as_str())
+            {
+                return Err(ValidationError::UnknownRef {
+                    kind: "variable",
+                    name: sv.clone(),
+                    context: format!(
+                        "two_context_cech.shared_vars (must belong to both `{}` and `{}`)",
+                        cech.left_context, cech.right_context
+                    ),
+                });
+            }
+            if !sv_seen.insert(sv.as_str()) {
+                return Err(ValidationError::DuplicateDecl {
+                    kind: "shared_var",
+                    name: sv.clone(),
+                });
+            }
+        }
+    }
+    Ok(())
 }
 
 fn validate_square_zero_spec(

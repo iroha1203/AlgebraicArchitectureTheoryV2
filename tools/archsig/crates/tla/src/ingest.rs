@@ -904,6 +904,127 @@ fn build_ingest_outcome(
         &effective_limits_digest,
     );
 
+    let cert_build = build_ingest_certificate_and_exceeded(
+        mapping,
+        parsed_log,
+        effective_corr,
+        origin_mode,
+        snap_id,
+        &ce_subject_ids,
+        rec_subject_id.as_deref(),
+    );
+    let ce_locations = build_ingest_ce_locations(
+        log_text,
+        log_rel_path,
+        parsed_log,
+        orig_verdict_id,
+        orig_trace_id,
+        origin_mode,
+    );
+    let detail_wire = WireJson::Obj(cert_build.cert.into());
+    let solve_cmd_opt = suggest_solve_change_cmd(post_ingest_ir, &mapping.law_module, snap_id);
+    let mut classified = classify_ingest_outcome(IngestClassifyCtx {
+        mapping,
+        parsed_log,
+        snap_id,
+        ingest_handle: &ingest_handle,
+        violated_law: cert_build.violated_law.as_deref(),
+        violated_view: cert_build.violated_view.as_deref(),
+        exceeded_vars: &cert_build.exceeded_vars,
+        detail_wire: &detail_wire,
+        ce_locations,
+        solve_cmd_opt: solve_cmd_opt.as_deref(),
+    });
+
+    for (i, w) in drift_warnings.iter().enumerate() {
+        classified.findings.push(Finding {
+            id: format!("tla.lock_drift.{i}"),
+            kind: FindingKind::Violation,
+            severity: Severity::Warning,
+            code: archsig_ir::FindingCode::Domain(
+                archsig_ir::DomainFindingCode::ExistingAnchorDriftPreserved,
+            ),
+            title: w.message.clone(),
+            detail: archsig_ir::finding_detail::anchor_drift_detail(&w.path, &w.range_label, None),
+            locations: Vec::new(),
+        });
+    }
+    if !drift_warnings.is_empty() {
+        classified.next_actions.push(NextAction::RunCommand {
+            command: "archsig lock --relocate".to_owned(),
+            reason:
+                "existing locked anchors drifted and were preserved; inspect before updating lock"
+                    .to_owned(),
+        });
+    }
+    let effective_freshness =
+        if !drift_warnings.is_empty() && source_freshness == SourceFreshness::Fresh {
+            SourceFreshness::Stale
+        } else {
+            source_freshness
+        };
+
+    let mut certs = BTreeMap::new();
+    certs.insert("tla_ingest".to_owned(), detail_wire);
+    finalize_tla_outcome(TlaOutcomeArgs {
+        handle_command: "tla-ingest",
+        display_command: "tla ingest",
+        ir_digest: effective_ir_digest,
+        limits_digest: &effective_limits_digest,
+        canonical_args,
+        state_dir: req.state_dir.as_deref(),
+        no_fsync: req.out_opts.no_fsync,
+        source_freshness: effective_freshness,
+        verdict: classified.verdict,
+        interrupt_kind: None,
+        summary: classified.summary,
+        findings: classified.findings,
+        candidates: Vec::new(),
+        missing_slots: Vec::new(),
+        next_actions: classified.next_actions,
+        scope_kind: classified.scope_kind,
+        applicability_satisfied: classified.applicability_satisfied,
+        bounded: classified.bounded,
+        reevaluation_verified: true,
+        caveat: classified.caveat,
+        applicability_checks: vec![ApplicabilityCheck {
+            name: "tlc_log_strict_parse".to_owned(),
+            passed: true,
+            detail: format!("correspondence_kind={effective_corr}"),
+        }],
+        certificates: certs,
+        reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(true))]),
+        ir: post_ingest_ir,
+        inputs_doc: WireJson::obj([
+            (
+                "mapping",
+                WireJson::Str(req.mapping_path.display().to_string()),
+            ),
+            (
+                "tlc_log",
+                WireJson::Str(req.tlc_log_path.display().to_string()),
+            ),
+            ("snapshot", WireJson::Str(snap_id.to_owned())),
+        ]),
+    })
+}
+
+struct IngestCertBuild {
+    cert: BTreeMap<String, WireJson>,
+    violated_law: Option<String>,
+    violated_view: Option<String>,
+    exceeded_vars: Vec<ExceededVarInfo>,
+}
+
+fn build_ingest_certificate_and_exceeded(
+    mapping: &ParsedMapping,
+    parsed_log: &ParsedTlcLog,
+    effective_corr: &str,
+    origin_mode: OriginMode,
+    snap_id: &str,
+    ce_subject_ids: &[String],
+    rec_subject_id: Option<&str>,
+) -> IngestCertBuild {
     let violated_law = match &parsed_log.outcome {
         TlcOutcomeKind::InvariantViolated(inv) => mapping.inv_to_law.get(inv).cloned(),
         _ => None,
@@ -1005,8 +1126,8 @@ fn build_ingest_outcome(
             WireJson::Arr(ce_subject_ids.iter().cloned().map(WireJson::Str).collect()),
         );
     }
-    if let Some(rec) = &rec_subject_id {
-        cert.insert("record_subject".to_owned(), WireJson::Str(rec.clone()));
+    if let Some(rec) = rec_subject_id {
+        cert.insert("record_subject".to_owned(), WireJson::Str(rec.to_owned()));
     }
 
     // F4: 全ステップ trace_steps[] にアクション対応と前後状態差分 diff を付与
@@ -1095,6 +1216,22 @@ fn build_ingest_outcome(
         Vec::new()
     };
 
+    IngestCertBuild {
+        cert,
+        violated_law,
+        violated_view,
+        exceeded_vars,
+    }
+}
+
+fn build_ingest_ce_locations(
+    log_text: &str,
+    log_rel_path: &str,
+    parsed_log: &ParsedTlcLog,
+    orig_verdict_id: &str,
+    orig_trace_id: &str,
+    origin_mode: OriginMode,
+) -> Vec<SourceLocation> {
     let (vl1, vl2) = byte_span_to_line_range(
         log_text,
         parsed_log.verdict_span.0,
@@ -1124,11 +1261,48 @@ fn build_ingest_outcome(
     if let Some(tl) = trace_loc {
         ce_locations.push(tl);
     }
+    ce_locations
+}
 
-    let detail_wire = WireJson::Obj(cert.clone().into());
+struct IngestClassifyCtx<'a> {
+    mapping: &'a ParsedMapping,
+    parsed_log: &'a ParsedTlcLog,
+    snap_id: &'a str,
+    ingest_handle: &'a str,
+    violated_law: Option<&'a str>,
+    violated_view: Option<&'a str>,
+    exceeded_vars: &'a [ExceededVarInfo],
+    detail_wire: &'a WireJson,
+    ce_locations: Vec<SourceLocation>,
+    solve_cmd_opt: Option<&'a str>,
+}
+
+struct ClassifiedIngestOutcome {
+    verdict: Verdict,
+    scope_kind: ProofScopeKind,
+    applicability_satisfied: bool,
+    bounded: bool,
+    summary: String,
+    caveat: String,
+    findings: Vec<Finding>,
+    next_actions: Vec<NextAction>,
+}
+
+fn classify_ingest_outcome(ctx: IngestClassifyCtx<'_>) -> ClassifiedIngestOutcome {
+    let IngestClassifyCtx {
+        mapping,
+        parsed_log,
+        snap_id,
+        ingest_handle,
+        violated_law,
+        violated_view,
+        exceeded_vars,
+        detail_wire,
+        ce_locations,
+        solve_cmd_opt,
+    } = ctx;
     let mut findings = Vec::new();
     let mut next_actions = Vec::new();
-    let solve_cmd_opt = suggest_solve_change_cmd(post_ingest_ir, &mapping.law_module, snap_id);
 
     let (verdict, scope_kind, applicability_satisfied, bounded, summary, caveat) = match &parsed_log
         .outcome
@@ -1170,7 +1344,7 @@ fn build_ingest_outcome(
             )
         }
         TlcOutcomeKind::InvariantViolated(inv) => {
-            let law_label = violated_law.as_deref().unwrap_or(inv.as_str());
+            let law_label = violated_law.unwrap_or(inv.as_str());
             findings.push(Finding {
                 id: "tla.invariant_violated".to_owned(),
                 kind: FindingKind::Counterexample,
@@ -1191,9 +1365,9 @@ fn build_ingest_outcome(
                 reason: "generate regression test specification from TLC counterexample trace"
                     .to_owned(),
             });
-            if let Some(scmd) = &solve_cmd_opt {
+            if let Some(scmd) = solve_cmd_opt {
                 next_actions.push(NextAction::RunCommand {
-                    command: scmd.clone(),
+                    command: scmd.to_owned(),
                     reason: "explore repair candidates against the counterexample snapshot"
                         .to_owned(),
                 });
@@ -1228,9 +1402,9 @@ fn build_ingest_outcome(
                 command: format!("archsig verify --snapshot {snap_id}"),
                 reason: "inspect deadlock final state against original Law invariants".to_owned(),
             });
-            if let Some(scmd) = &solve_cmd_opt {
+            if let Some(scmd) = solve_cmd_opt {
                 next_actions.push(NextAction::RunCommand {
-                    command: scmd.clone(),
+                    command: scmd.to_owned(),
                     reason: "explore state/guard repair options for deadlock state".to_owned(),
                 });
             }
@@ -1245,7 +1419,6 @@ fn build_ingest_outcome(
         }
         TlcOutcomeKind::LivenessViolated(prop_opt) => {
             let prop_label = violated_view
-                .as_deref()
                 .or(prop_opt.as_deref())
                 .unwrap_or("temporal_property");
             let lasso_suffix = match (parsed_log.lasso_loop_start, parsed_log.lasso_stuttering) {
@@ -1274,9 +1447,9 @@ fn build_ingest_outcome(
                 command: format!("archsig verify --snapshot {snap_id}"),
                 reason: "inspect lasso trace state against original Law invariants".to_owned(),
             });
-            if let Some(scmd) = &solve_cmd_opt {
+            if let Some(scmd) = solve_cmd_opt {
                 next_actions.push(NextAction::RunCommand {
-                    command: scmd.clone(),
+                    command: scmd.to_owned(),
                     reason: "explore repair options for liveness obstruction".to_owned(),
                 });
             }
@@ -1305,7 +1478,7 @@ fn build_ingest_outcome(
                 locations: ce_locations,
             });
             next_actions.push(NextAction::RunTla {
-                command: build_widened_export_command(mapping, &exceeded_vars),
+                command: build_widened_export_command(mapping, exceeded_vars),
                 reason: "widen exceeded `--bound` range(s) while preserving existing flags and rerun TLC".to_owned(),
             });
             (
@@ -1319,77 +1492,16 @@ fn build_ingest_outcome(
         }
     };
 
-    for (i, w) in drift_warnings.iter().enumerate() {
-        findings.push(Finding {
-            id: format!("tla.lock_drift.{i}"),
-            kind: FindingKind::Violation,
-            severity: Severity::Warning,
-            code: archsig_ir::FindingCode::Domain(
-                archsig_ir::DomainFindingCode::ExistingAnchorDriftPreserved,
-            ),
-            title: w.message.clone(),
-            detail: archsig_ir::finding_detail::anchor_drift_detail(&w.path, &w.range_label, None),
-            locations: Vec::new(),
-        });
-    }
-    if !drift_warnings.is_empty() {
-        next_actions.push(NextAction::RunCommand {
-            command: "archsig lock --relocate".to_owned(),
-            reason:
-                "existing locked anchors drifted and were preserved; inspect before updating lock"
-                    .to_owned(),
-        });
-    }
-    let effective_freshness =
-        if !drift_warnings.is_empty() && source_freshness == SourceFreshness::Fresh {
-            SourceFreshness::Stale
-        } else {
-            source_freshness
-        };
-
-    let mut certs = BTreeMap::new();
-    certs.insert("tla_ingest".to_owned(), detail_wire);
-    finalize_tla_outcome(TlaOutcomeArgs {
-        handle_command: "tla-ingest",
-        display_command: "tla ingest",
-        ir_digest: effective_ir_digest,
-        limits_digest: &effective_limits_digest,
-        canonical_args,
-        state_dir: req.state_dir.as_deref(),
-        no_fsync: req.out_opts.no_fsync,
-        source_freshness: effective_freshness,
+    ClassifiedIngestOutcome {
         verdict,
-        interrupt_kind: None,
-        summary,
-        findings,
-        candidates: Vec::new(),
-        missing_slots: Vec::new(),
-        next_actions,
         scope_kind,
         applicability_satisfied,
         bounded,
-        reevaluation_verified: true,
+        summary,
         caveat,
-        applicability_checks: vec![ApplicabilityCheck {
-            name: "tlc_log_strict_parse".to_owned(),
-            passed: true,
-            detail: format!("correspondence_kind={effective_corr}"),
-        }],
-        certificates: certs,
-        reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(true))]),
-        ir: post_ingest_ir,
-        inputs_doc: WireJson::obj([
-            (
-                "mapping",
-                WireJson::Str(req.mapping_path.display().to_string()),
-            ),
-            (
-                "tlc_log",
-                WireJson::Str(req.tlc_log_path.display().to_string()),
-            ),
-            ("snapshot", WireJson::Str(snap_id.to_owned())),
-        ]),
-    })
+        findings,
+        next_actions,
+    }
 }
 
 struct MappingDigestCheckCtx<'a> {

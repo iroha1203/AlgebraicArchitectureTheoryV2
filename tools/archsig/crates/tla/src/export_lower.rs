@@ -109,21 +109,25 @@ pub(crate) fn collect_export_fields(
             };
 
             let (kind, init_tla, bound) = lower_field_value(
-                ir,
-                subject,
-                entity_full,
-                short_name,
-                &full_name,
-                &subj_key,
-                &short_ent_key,
-                fty,
-                val,
-                multi_subject,
-                req,
-                &mut used_bound_keys,
-                &mut missing_bounds,
-                bounded_var_count,
-                assumptions,
+                &FieldLowerSpec {
+                    ir,
+                    subject,
+                    entity_full,
+                    short_name,
+                    full_name: &full_name,
+                    subj_key: &subj_key,
+                    short_ent_key: &short_ent_key,
+                    fty,
+                    val,
+                    multi_subject,
+                    req,
+                },
+                FieldLowerAcc {
+                    used_bound_keys: &mut used_bound_keys,
+                    missing_bounds: &mut missing_bounds,
+                    bounded_var_count,
+                    assumptions,
+                },
             )?;
 
             if !missing_bounds.is_empty() {
@@ -176,24 +180,50 @@ pub(crate) fn collect_export_fields(
     Ok((fields, subj_field_to_var))
 }
 
-#[allow(clippy::too_many_arguments)]
-fn lower_field_value(
-    ir: &UnifiedIr,
-    subject: &IrSubject,
-    entity_full: &str,
-    short_name: &str,
-    full_name: &str,
-    subj_key: &str,
-    short_ent_key: &str,
-    fty: &ResolvedType,
-    val: &IrValue,
+struct FieldLowerSpec<'a> {
+    ir: &'a UnifiedIr,
+    subject: &'a IrSubject,
+    entity_full: &'a str,
+    short_name: &'a str,
+    full_name: &'a str,
+    subj_key: &'a str,
+    short_ent_key: &'a str,
+    fty: &'a ResolvedType,
+    val: &'a IrValue,
     multi_subject: bool,
-    req: &TlaExportRequest,
-    used_bound_keys: &mut BTreeSet<String>,
-    missing_bounds: &mut Vec<MissingBoundHint>,
-    bounded_var_count: &mut u64,
-    assumptions: &mut Vec<String>,
+    req: &'a TlaExportRequest,
+}
+
+struct FieldLowerAcc<'a> {
+    used_bound_keys: &'a mut BTreeSet<String>,
+    missing_bounds: &'a mut Vec<MissingBoundHint>,
+    bounded_var_count: &'a mut u64,
+    assumptions: &'a mut Vec<String>,
+}
+
+fn lower_field_value(
+    spec: &FieldLowerSpec<'_>,
+    acc: FieldLowerAcc<'_>,
 ) -> IrResult<(ScalarKind, String, Option<IntBound>)> {
+    let FieldLowerSpec {
+        ir,
+        subject,
+        entity_full,
+        short_name,
+        full_name,
+        subj_key,
+        short_ent_key,
+        fty,
+        val,
+        multi_subject,
+        req,
+    } = *spec;
+    let FieldLowerAcc {
+        used_bound_keys,
+        missing_bounds,
+        bounded_var_count,
+        assumptions,
+    } = acc;
     let suggest_key = if multi_subject { subj_key } else { short_name };
     match fty {
         ResolvedType::Z => {
@@ -984,15 +1014,19 @@ pub(crate) fn translate_invariants(
             ent_params.push((ep.clone(), ent.clone()));
         }
         let full_tla = translate_bool_over_tuples(
-            ir,
-            &inv.qname,
-            &inv.module,
-            &ent_params,
-            inv.when_expr.as_ref(),
-            &inv.body,
-            subjects_by_entity,
-            subj_field_to_var,
-            used_top_idents,
+            &TupleBoolTranslateEnv {
+                ir,
+                subjects_by_entity,
+                subj_field_to_var,
+                used_top_idents,
+            },
+            &TupleBoolTarget {
+                decl_qname: &inv.qname,
+                module: &inv.module,
+                ent_params: &ent_params,
+                when_expr: inv.when_expr.as_ref(),
+                body_expr: &inv.body,
+            },
             used_views,
         )?;
         let tla_invariant = inv_tla_names
@@ -1018,20 +1052,25 @@ pub(crate) fn translate_state_constraints(
     used_top_idents: &BTreeSet<String>,
     used_views: &mut BTreeSet<String>,
 ) -> IrResult<Vec<StateConstraintSpec>> {
+    let env = TupleBoolTranslateEnv {
+        ir,
+        subjects_by_entity,
+        subj_field_to_var,
+        used_top_idents,
+    };
     let mut out = Vec::with_capacity(views.len());
     for view in views {
         let ent_params = extract_view_entity_params(view, "--state-constraint")?;
         used_views.insert(view.qname.clone());
         let body = translate_bool_over_tuples(
-            ir,
-            &view.qname,
-            &view.module,
-            &ent_params,
-            None,
-            &view.body,
-            subjects_by_entity,
-            subj_field_to_var,
-            used_top_idents,
+            &env,
+            &TupleBoolTarget {
+                decl_qname: &view.qname,
+                module: &view.module,
+                ent_params: &ent_params,
+                when_expr: None,
+                body_expr: &view.body,
+            },
             used_views,
         )?;
         let tla_constraint = sc_tla_names
@@ -1057,20 +1096,25 @@ pub(crate) fn translate_eventually_properties(
     used_top_idents: &BTreeSet<String>,
     used_views: &mut BTreeSet<String>,
 ) -> IrResult<Vec<PropertySpec>> {
+    let env = TupleBoolTranslateEnv {
+        ir,
+        subjects_by_entity,
+        subj_field_to_var,
+        used_top_idents,
+    };
     let mut out = Vec::with_capacity(views.len());
     for view in views {
         let ent_params = extract_view_entity_params(view, "--eventually")?;
         used_views.insert(view.qname.clone());
         let body = translate_bool_over_tuples(
-            ir,
-            &view.qname,
-            &view.module,
-            &ent_params,
-            None,
-            &view.body,
-            subjects_by_entity,
-            subj_field_to_var,
-            used_top_idents,
+            &env,
+            &TupleBoolTarget {
+                decl_qname: &view.qname,
+                module: &view.module,
+                ent_params: &ent_params,
+                when_expr: None,
+                body_expr: &view.body,
+            },
             used_views,
         )?;
         let tla_property = prop_tla_names
@@ -1113,19 +1157,39 @@ fn extract_view_entity_params(view: &IrView, flag_name: &str) -> IrResult<Vec<(S
     Ok(ent_params)
 }
 
-#[allow(clippy::too_many_arguments)]
+struct TupleBoolTranslateEnv<'a> {
+    ir: &'a UnifiedIr,
+    subjects_by_entity: &'a BTreeMap<String, Vec<String>>,
+    subj_field_to_var: &'a BTreeMap<(String, String), String>,
+    used_top_idents: &'a BTreeSet<String>,
+}
+
+struct TupleBoolTarget<'a> {
+    decl_qname: &'a str,
+    module: &'a str,
+    ent_params: &'a [(String, String)],
+    when_expr: Option<&'a archsig_ir::TypedExpr>,
+    body_expr: &'a archsig_ir::TypedExpr,
+}
+
 fn translate_bool_over_tuples(
-    ir: &UnifiedIr,
-    decl_qname: &str,
-    module: &str,
-    ent_params: &[(String, String)],
-    when_expr: Option<&archsig_ir::TypedExpr>,
-    body_expr: &archsig_ir::TypedExpr,
-    subjects_by_entity: &BTreeMap<String, Vec<String>>,
-    subj_field_to_var: &BTreeMap<(String, String), String>,
-    used_top_idents: &BTreeSet<String>,
+    env: &TupleBoolTranslateEnv<'_>,
+    target: &TupleBoolTarget<'_>,
     used_views: &mut BTreeSet<String>,
 ) -> IrResult<String> {
+    let TupleBoolTranslateEnv {
+        ir,
+        subjects_by_entity,
+        subj_field_to_var,
+        used_top_idents,
+    } = *env;
+    let TupleBoolTarget {
+        decl_qname,
+        module,
+        ent_params,
+        when_expr,
+        body_expr,
+    } = *target;
     let tuples = if ent_params.is_empty() {
         vec![Vec::new()]
     } else {

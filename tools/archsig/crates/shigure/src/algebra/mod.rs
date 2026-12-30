@@ -44,23 +44,7 @@ pub mod syzygy;
 pub mod tower_lim1;
 
 #[cfg(test)]
-mod tests;
-#[cfg(test)]
-mod tests_constructible;
-#[cfg(test)]
-mod tests_issue6930;
-#[cfg(test)]
-mod tests_issue6931;
-#[cfg(test)]
-mod tests_issue6932;
-#[cfg(test)]
-mod tests_issue6933;
-#[cfg(test)]
-mod tests_limits;
-#[cfg(test)]
-mod tests_phase4;
-#[cfg(test)]
-mod tests_phase5;
+mod tests_whitebox;
 
 pub use ariadne::{
     AriadneDualClassification, AriadneDualObstruction, AriadneLocalSummary, AriadneMergeNode,

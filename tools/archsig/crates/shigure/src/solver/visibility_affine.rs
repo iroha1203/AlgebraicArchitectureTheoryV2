@@ -29,7 +29,7 @@ use std::fmt;
 pub(super) type LocalAffineSolution<C> = (Vec<C>, Vec<Vec<C>>);
 type OverlapEntry = (usize, usize, usize, usize, String);
 
-struct AffineLayout<'a> {
+pub(super) struct AffineLayout<'a> {
     patch_pos: &'a HashMap<&'a str, usize>,
     offsets: &'a [usize],
     total_x: usize,

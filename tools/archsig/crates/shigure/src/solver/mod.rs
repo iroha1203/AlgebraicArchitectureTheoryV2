@@ -95,69 +95,7 @@ mod visibility_affine_field;
 mod visibility_affine_z;
 
 #[cfg(test)]
-mod tests_artin;
-#[cfg(test)]
-mod tests_atlas;
-#[cfg(test)]
-mod tests_chevalley;
-#[cfg(test)]
-mod tests_diagnostics;
-#[cfg(test)]
-mod tests_diagram;
-#[cfg(test)]
-mod tests_family_audit_regressions;
-#[cfg(test)]
-mod tests_family_chevalley_regressions;
-#[cfg(test)]
-mod tests_family_existential_regressions;
-#[cfg(test)]
-mod tests_family_observation_regressions;
-#[cfg(test)]
-mod tests_hankel;
-#[cfg(test)]
-mod tests_int_obs;
-#[cfg(test)]
-mod tests_issue7042_regressions;
-#[cfg(test)]
-mod tests_issue7043_regressions;
-#[cfg(test)]
-mod tests_lift;
-#[cfg(test)]
-mod tests_lift_boundary_regressions;
-#[cfg(test)]
-mod tests_migration_plan;
-#[cfg(test)]
-mod tests_migration_plan_regressions;
-#[cfg(test)]
-mod tests_multi_lift;
-#[cfg(test)]
-mod tests_multisource;
-#[cfg(test)]
-mod tests_observation;
-#[cfg(test)]
-mod tests_occurrence;
-#[cfg(test)]
-mod tests_open_repair;
-#[cfg(test)]
-mod tests_partial;
-#[cfg(test)]
-mod tests_partial_open;
-#[cfg(test)]
-mod tests_path;
-#[cfg(test)]
-mod tests_repair_obs;
-#[cfg(test)]
-mod tests_revision;
-#[cfg(test)]
-mod tests_robustness;
-#[cfg(test)]
-mod tests_safe_scheme;
-#[cfg(test)]
-mod tests_safe_scheme_control;
-#[cfg(test)]
-mod tests_transfer;
-#[cfg(test)]
-mod tests_visibility;
+mod tests_whitebox;
 
 pub use artin::solve_artin_task;
 pub use atlas::solve_atlas_task;
