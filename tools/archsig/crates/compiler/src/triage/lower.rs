@@ -32,8 +32,25 @@ pub(crate) struct TriageLowerCtx<'a> {
     pub field_types: &'a BTreeMap<String, ResolvedType>,
     pub text_codecs: &'a BTreeMap<String, Vec<String>>,
     pub covered_missing_coords: &'a BTreeSet<String>,
+    pub candidate_coords: &'a BTreeSet<(&'a str, &'a str)>,
     pub control: &'a Control,
     pub dep_mode: crate::inv_support::DepAnalysisMode,
+}
+
+pub(crate) fn build_candidate_coord_set<'a>(
+    ir: &'a UnifiedIr,
+    snap_id: &str,
+) -> BTreeSet<(&'a str, &'a str)> {
+    ir.candidate_family
+        .candidates_by_snapshot
+        .get(snap_id)
+        .map(|cands| {
+            cands
+                .iter()
+                .map(|c| (c.subject.as_str(), c.field.as_str()))
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 impl<'a> TriageLowerCtx<'a> {
@@ -75,15 +92,7 @@ pub(crate) struct LoweredTriageConstraints {
 }
 
 fn is_coord_in_candidates(lc: &TriageLowerCtx<'_>, subj_id: &str, fname: &str) -> bool {
-    lc.ir
-        .candidate_family
-        .candidates_by_snapshot
-        .get(lc.snap_id)
-        .is_some_and(|cands| {
-            cands
-                .iter()
-                .any(|c| c.subject == subj_id && c.field == fname)
-        })
+    lc.candidate_coords.contains(&(subj_id, fname))
 }
 
 pub(crate) fn push_non_scalar_violation(
@@ -586,6 +595,7 @@ pub(crate) fn lower_triage_constraints_with_jobs(
                 let field_types_ref = lc.field_types;
                 let text_codecs_ref = lc.text_codecs;
                 let covered_ref = lc.covered_missing_coords;
+                let candidate_coords_ref = lc.candidate_coords;
                 let dep_mode_val = lc.dep_mode;
                 let env_ref = &inv_env;
                 std::thread::scope(|scope| {
@@ -610,6 +620,7 @@ pub(crate) fn lower_triage_constraints_with_jobs(
                                         field_types: field_types_ref,
                                         text_codecs: text_codecs_ref,
                                         covered_missing_coords: covered_ref,
+                                        candidate_coords: candidate_coords_ref,
                                         control: &worker_ctrl,
                                         dep_mode: dep_mode_val,
                                     };
@@ -949,6 +960,7 @@ mod tests {
             ("it1.c".to_owned(), BTreeSet::from([ScalarLit::Z(5.into())])),
         ]);
         let empty_text_codecs = BTreeMap::new();
+        let candidate_coords = build_candidate_coord_set(&ir, "s1");
         let lc_ok = TriageLowerCtx {
             ir: &ir,
             snap_id: "s1",
@@ -959,6 +971,7 @@ mod tests {
             field_types: &field_types,
             text_codecs: &empty_text_codecs,
             covered_missing_coords: &covered,
+            candidate_coords: &candidate_coords,
             control: &ctrl,
             dep_mode: crate::inv_support::DepAnalysisMode::Pruned,
         };

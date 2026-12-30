@@ -116,7 +116,7 @@ fn check_bigint_bits(value: &BigInt, context: &str) -> Result<(), PolyLowerError
     Ok(())
 }
 
-fn check_scalar_lit_bits(lit: &ScalarLit, context: &str) -> Result<(), PolyLowerError> {
+pub(crate) fn check_scalar_lit_bits(lit: &ScalarLit, context: &str) -> Result<(), PolyLowerError> {
     match lit {
         ScalarLit::Z(n) => check_bigint_bits(n, context),
         ScalarLit::Q { num, den } => {
@@ -178,7 +178,7 @@ fn check_q_intermediate_mul_bits_pre(
     Ok(())
 }
 
-fn fold_neg_const(lit: &ScalarLit) -> Result<ScalarLit, PolyLowerError> {
+pub(crate) fn fold_neg_const(lit: &ScalarLit) -> Result<ScalarLit, PolyLowerError> {
     let res = match lit {
         ScalarLit::Z(n) => ScalarLit::Z(-n),
         ScalarLit::Q { num, den } => ScalarLit::Q {
@@ -196,7 +196,7 @@ fn fold_neg_const(lit: &ScalarLit) -> Result<ScalarLit, PolyLowerError> {
     Ok(res)
 }
 
-fn fold_add_sub_const(
+pub(crate) fn fold_add_sub_const(
     a: &ScalarLit,
     b: &ScalarLit,
     is_sub: bool,
@@ -250,7 +250,7 @@ fn fold_add_sub_const(
     Ok(res)
 }
 
-fn fold_mul_const(a: &ScalarLit, b: &ScalarLit) -> Result<ScalarLit, PolyLowerError> {
+pub(crate) fn fold_mul_const(a: &ScalarLit, b: &ScalarLit) -> Result<ScalarLit, PolyLowerError> {
     let ctx = "poly_lower const mul";
     let res = match (a, b) {
         (ScalarLit::Z(x), ScalarLit::Z(y)) => {
@@ -291,7 +291,7 @@ fn fold_mul_const(a: &ScalarLit, b: &ScalarLit) -> Result<ScalarLit, PolyLowerEr
     Ok(res)
 }
 
-fn fold_pow_const(base: &ScalarLit, exp: u32) -> Result<ScalarLit, PolyLowerError> {
+pub(crate) fn fold_pow_const(base: &ScalarLit, exp: u32) -> Result<ScalarLit, PolyLowerError> {
     let one = match base {
         ScalarLit::Z(_) => ScalarLit::Z(BigInt::one()),
         ScalarLit::Q { .. } => ScalarLit::Q {
@@ -311,6 +311,7 @@ fn fold_pow_const(base: &ScalarLit, exp: u32) -> Result<ScalarLit, PolyLowerErro
         check_scalar_lit_bits(base, "poly_lower const pow")?;
         return Ok(base.clone());
     }
+    let _guard = PolyLowerGuard::enter();
     let mut acc = one;
     let mut cur = base.clone();
     let mut k = exp;
@@ -1213,6 +1214,11 @@ fn eval_affine_poly_ring<C: RingCoeff>(
     }
 
     let nvars = var_names.len();
+    let var_index: HashMap<&str, usize> = var_names
+        .iter()
+        .enumerate()
+        .map(|(i, n)| (n.as_str(), i))
+        .collect();
     let mut work = vec![AffFrame::Visit(poly)];
     let mut vals: Vec<RingAffForm<C>> = Vec::new();
     let mut memo: HashMap<usize, RingAffForm<C>> = HashMap::new();
@@ -1231,7 +1237,7 @@ fn eval_affine_poly_ring<C: RingCoeff>(
                         });
                     }
                     PolyExpr::StateVar(v) | PolyExpr::ArgVar(v) | PolyExpr::ParamVar(v) => {
-                        let idx = var_names.iter().position(|n| n == v).ok_or_else(|| {
+                        let idx = *var_index.get(v.as_str()).ok_or_else(|| {
                             PolyLowerError::NonPolynomial(format!(
                                 "undeclared linear variable `{v}`"
                             ))

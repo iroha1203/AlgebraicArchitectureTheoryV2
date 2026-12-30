@@ -13,13 +13,11 @@ use crate::solve::lower_expr::{
 use archsig_common::control::{Checkpoint, Control};
 use archsig_eval::{EvalCtx, EvalError, EvalTrace, EvalVal, SlotKey, eval_expr, format_ir_value};
 use archsig_ir::{
-    BinaryOp, IrChange, IrInvariant, IrRat, IrSnapshot, IrValue, IrView, SourceLocation, TypedExpr,
-    TypedExprKind, TypedPattern, TypedPatternKind, UnaryOp, UndeterminedCode, UnifiedIr,
+    BinaryOp, IrChange, IrInvariant, IrSnapshot, IrValue, IrView, SourceLocation, TypedExpr,
+    TypedExprKind, TypedPattern, UnaryOp, UndeterminedCode, UnifiedIr,
 };
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::ir::term::{CoeffDomain, PolyExpr};
-use num_bigint::BigInt;
-use num_integer::Integer;
 use std::collections::{BTreeMap, BTreeSet};
 
 pub(crate) struct BranchSpecCtx<'a> {
@@ -897,47 +895,14 @@ fn match_typed_pattern(
     val: &IrValue,
     env: &mut BTreeMap<String, EvalVal>,
 ) -> bool {
-    match (&pat.kind, val) {
-        (TypedPatternKind::Wildcard, _) => true,
-        (TypedPatternKind::Unit, IrValue::Unit) => true,
-        (TypedPatternKind::Bool(a), IrValue::Bool(b)) => a == b,
-        (TypedPatternKind::String(a), IrValue::Str(b)) => a == b,
-        (TypedPatternKind::Int(a), IrValue::Int(b)) => a == b,
-        (TypedPatternKind::Rat { num, den }, IrValue::Rat(r)) => {
-            IrRat::try_new(num.clone(), den.clone()).is_some_and(|lit| lit == *r)
-        }
-        (
-            TypedPatternKind::Fp { value, modulus },
-            IrValue::Fp {
-                value: vv,
-                modulus: vm,
-            },
-        ) => {
-            modulus == vm && {
-                let m = BigInt::from(modulus.clone());
-                value.mod_floor(&m) == vv.mod_floor(&m)
+    match crate::typed_expr_specialize::match_typed_pattern(pat, val, true) {
+        Some(bindings) => {
+            for (k, v) in bindings {
+                env.insert(k, EvalVal::Known(v));
             }
-        }
-        (TypedPatternKind::None, IrValue::None) => true,
-        (TypedPatternKind::Some(ip), IrValue::Some(iv)) => match_typed_pattern(ip, iv, env),
-        (TypedPatternKind::Tuple(ps), IrValue::Tuple(vs)) if ps.len() == vs.len() => ps
-            .iter()
-            .zip(vs)
-            .all(|(p, v)| match_typed_pattern(p, v, env)),
-        (
-            TypedPatternKind::Ctor {
-                ctor_qname, args, ..
-            },
-            IrValue::Ctor { path, args: vargs },
-        ) if path == ctor_qname && args.len() == vargs.len() => args
-            .iter()
-            .zip(vargs)
-            .all(|(p, v)| match_typed_pattern(p, v, env)),
-        (TypedPatternKind::Var(name), v) => {
-            env.insert(name.clone(), EvalVal::Known(v.clone()));
             true
         }
-        _ => false,
+        None => false,
     }
 }
 
@@ -946,66 +911,5 @@ pub(crate) fn ir_value_to_typed_expr(
     val: &IrValue,
     ty: &ResolvedType,
 ) -> Option<TypedExpr> {
-    let kind = match val {
-        IrValue::Unit => TypedExprKind::Unit,
-        IrValue::Bool(b) => TypedExprKind::Bool(*b),
-        IrValue::Str(s) => TypedExprKind::String(s.clone()),
-        IrValue::Int(n) => TypedExprKind::Int(n.clone()),
-        IrValue::Rat(r) => TypedExprKind::Rat {
-            num: r.num().clone(),
-            den: r.den().clone(),
-        },
-        IrValue::Fp { value, modulus } => TypedExprKind::Fp {
-            value: value.clone(),
-            modulus: modulus.clone(),
-        },
-        IrValue::None => TypedExprKind::None,
-        IrValue::Some(inner) => {
-            let ResolvedType::Option(inner_ty) = ty else {
-                return None;
-            };
-            let te = ir_value_to_typed_expr(ir, inner, inner_ty)?;
-            TypedExprKind::Some(Box::new(te))
-        }
-        IrValue::Tuple(vs) => {
-            let ResolvedType::Tuple(ts) = ty else {
-                return None;
-            };
-            if vs.len() != ts.len() {
-                return None;
-            }
-            let items = vs
-                .iter()
-                .zip(ts.iter())
-                .map(|(v, t)| ir_value_to_typed_expr(ir, v, t))
-                .collect::<Option<Vec<_>>>()?;
-            TypedExprKind::Tuple(items)
-        }
-        IrValue::Ctor { path, args } => {
-            let ResolvedType::Data(dq) = ty else {
-                return None;
-            };
-            let dt = ir.object_model.data_types.get(dq)?;
-            let ctor = dt
-                .ctors
-                .iter()
-                .find(|c| (c.qname == *path || c.name == *path) && c.args.len() == args.len())?;
-            let targs = args
-                .iter()
-                .zip(ctor.args.iter())
-                .map(|(a, aty)| ir_value_to_typed_expr(ir, a, aty))
-                .collect::<Option<Vec<_>>>()?;
-            TypedExprKind::Ctor {
-                data_qname: dq.clone(),
-                ctor_qname: ctor.qname.clone(),
-                ctor_short: ctor.name.clone(),
-                args: targs,
-            }
-        }
-        _ => return None,
-    };
-    Some(TypedExpr {
-        kind,
-        ty: ty.clone(),
-    })
+    crate::typed_expr_specialize::ir_value_to_typed_expr(ir, val, ty)
 }

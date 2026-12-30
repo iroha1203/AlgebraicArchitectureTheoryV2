@@ -49,13 +49,13 @@ use crate::solve::finite_repair::{
 use crate::solve::future_req::run_solve_future_req;
 use crate::solve::lower::{EntityTupleError, resolve_entity_tuples};
 use crate::solve::optimize::run_solve_optimize;
-use archsig_eval::{EvalError, SlotKey, resolve_target_snapshot, slot_key_to_ir_type};
+use archsig_eval::{EvalError, SlotKey, resolve_target_snapshot};
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
     ApplicabilityCheck, BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingCode,
-    FindingKind, HumanGate, IrChange, IrError, IrResult, IrValue, MissingSlot, NextAction,
-    ProofScopeKind, ResourceLimitInfo, ResponseEnvelope, Severity, UndeterminedCode, Verdict,
-    WireJson, WireJsonExt, encode_ir_value, provenance_to_location,
+    FindingKind, HumanGate, IrChange, IrError, IrResult, IrValue, NextAction, ProofScopeKind,
+    ResourceLimitInfo, ResponseEnvelope, Severity, UndeterminedCode, Verdict, WireJson,
+    WireJsonExt, encode_ir_value,
 };
 use archsig_lang::check::schema::ResolvedType;
 use std::collections::{BTreeMap, BTreeSet};
@@ -1212,25 +1212,7 @@ fn finalize_finite_undetermined(
         missing_slots,
         inputs_doc,
     } = args;
-    let snap = &ctx.ir.object_model.snapshots[snap_id];
-    let mslots: Vec<MissingSlot> = missing_slots
-        .iter()
-        .map(|k| {
-            let locs = snap
-                .subjects
-                .get(&k.subject)
-                .and_then(|s| provenance_to_location(&s.provenance))
-                .into_iter()
-                .collect();
-            MissingSlot {
-                snapshot: k.snapshot.clone(),
-                subject: k.subject.clone(),
-                field: k.display_field(),
-                field_type: slot_key_to_ir_type(ctx.ir, k),
-                suggested_locations: locs,
-            }
-        })
-        .collect();
+    let mslots = crate::shigure_bridge::slot_keys_to_missing_slots(ctx.ir, snap_id, missing_slots);
 
     let qh_report = if code == UndeterminedCode::UnobservedDependency && !missing_slots.is_empty() {
         match crate::partial_quantifier::analyze_repair_quantifier_hierarchy(

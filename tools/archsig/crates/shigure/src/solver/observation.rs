@@ -594,55 +594,11 @@ fn enumerate_all_minimal_hitting_sets(
     m_obs: usize,
     unique_masks: &[u64],
 ) -> Result<Vec<u64>, SilenceReason> {
-    let mut minimal_masks: Vec<u64> = Vec::new();
-    let mut visited = 0usize;
-    for size in 1..=m_obs {
-        let mut indices: Vec<usize> = (0..size).collect();
-        loop {
-            visited += 1;
-            if visited & 63 == 0 {
-                crate::control::check_cancelled_silence("minimal observation subset search")?;
-            }
-            let max_subset_steps = crate::control::limit_get(|l| l.max_subset_steps);
-            if visited > max_subset_steps {
-                return Err(SilenceReason::ResourceLimitExceeded {
-                    limit_name: "max_subset_steps".to_owned(),
-                    limit: max_subset_steps as u64,
-                    observed: visited as u64,
-                    detail: format!(
-                        "minimal observation subset search exceeded step limit ({max_subset_steps})"
-                    ),
-                });
-            }
-            let mut mask: u64 = 0;
-            for &idx in &indices {
-                mask |= 1u64 << idx;
-            }
-            if minimal_masks.iter().all(|&min| (mask & min) != min)
-                && unique_masks.iter().all(|&dm| (dm & mask) != 0)
-            {
-                minimal_masks.push(mask);
-            }
-            if !next_combination(&mut indices, m_obs) {
-                break;
-            }
-        }
-    }
-    Ok(minimal_masks)
-}
-
-fn next_combination(indices: &mut [usize], n: usize) -> bool {
-    let k = indices.len();
-    for i in (0..k).rev() {
-        if indices[i] < n - k + i {
-            indices[i] += 1;
-            for j in (i + 1)..k {
-                indices[j] = indices[j - 1] + 1;
-            }
-            return true;
-        }
-    }
-    false
+    crate::algebra::hitting_set::enumerate_minimal_hitting_sets_u64(
+        m_obs,
+        unique_masks,
+        "observation",
+    )
 }
 
 fn compute_law_readout_comparison(

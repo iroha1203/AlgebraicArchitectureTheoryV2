@@ -15,9 +15,7 @@
 use archsig_common::canonical::{CanonicalJsonHasher, sha256_digest};
 use archsig_eval::{InvariantEvalOutcome, InvariantStatus, ViolationLimit, format_ir_value};
 use archsig_ir::model::{FieldState, IrCompleteDecl, IrSubject};
-use archsig_ir::store::{
-    HandleRef, load_handle_certificate_fields_verified, load_handle_certificate_verified,
-};
+use archsig_ir::store::{HandleRef, load_handle_certificate_verified};
 use archsig_ir::{
     Finding, IrError, IrInvariant, IrResult, IrValue, ProvenanceRef, TypedExpr, TypedExprKind,
     TypedQuantDomain, UnifiedIr, Verdict, WireJson, WireJsonExt, format_resolved_type,
@@ -1139,86 +1137,7 @@ pub(crate) fn build_verify_outcomes_certificate(
     ])
 }
 
-struct LoadedDiffImpact {
-    handle: String,
-    affected_law_decls: BTreeSet<String>,
-    unmodeled_paths: Vec<String>,
-}
-
-fn load_and_validate_diff_handle(
-    state_dir: &Path,
-    raw_diff_href: &str,
-    live_ir_digest: &str,
-) -> IrResult<LoadedDiffImpact> {
-    let href = HandleRef::parse(raw_diff_href)?;
-    if href.candidate_index.is_some() {
-        return Err(IrError::usage(
-            "invalid_diff_handle",
-            format!("`--from-diff` expects a diff handle without `#idx`, got `{raw_diff_href}`"),
-        ));
-    }
-    let (stored, cone_opt, _) = load_handle_certificate_fields_verified(
-        state_dir,
-        &href.handle,
-        "invalidation_cone",
-        &["affected_law_decls", "unmodeled_paths"],
-    )?;
-    if stored.command != "diff" {
-        return Err(IrError::invalid(
-            "invalid_diff_handle",
-            format!(
-                "`--from-diff` handle `{}` came from `{}`, expected `diff --impact`",
-                stored.handle, stored.command
-            ),
-        ));
-    }
-    if stored.ir_digest != live_ir_digest {
-        return Err(IrError::invalid(
-            "stale_diff_handle",
-            format!(
-                "diff handle `{}` was computed on ir_digest `{}` which does not match current workspace ir_digest `{live_ir_digest}`; re-run `archsig diff --impact` first",
-                stored.handle, stored.ir_digest
-            ),
-        ));
-    }
-    let Some(cone_val) = cone_opt.as_ref() else {
-        return Err(IrError::invalid(
-            "invalid_diff_handle",
-            format!(
-                "diff handle `{}` does not contain `invalidation_cone` (must be produced by `archsig diff --impact`)",
-                stored.handle
-            ),
-        ));
-    };
-    let cone = cone_val.as_obj("diff.invalidation_cone")?;
-    let affected_raw = cone
-        .get("affected_law_decls")
-        .ok_or_else(|| {
-            IrError::invalid(
-                "invalid_diff_handle",
-                format!(
-                    "diff handle `{}` is missing `invalidation_cone.affected_law_decls`",
-                    stored.handle
-                ),
-            )
-        })?
-        .as_arr("diff.affected_law_decls")?;
-    let mut affected_law_decls = BTreeSet::new();
-    for item in affected_raw {
-        affected_law_decls.insert(item.as_str("diff.affected_law_decls[]")?.to_owned());
-    }
-    let mut unmodeled_paths = Vec::new();
-    if let Some(up_raw) = cone.get("unmodeled_paths") {
-        for item in up_raw.as_arr("diff.unmodeled_paths")? {
-            unmodeled_paths.push(item.as_str("diff.unmodeled_paths[]")?.to_owned());
-        }
-    }
-    Ok(LoadedDiffImpact {
-        handle: stored.handle,
-        affected_law_decls,
-        unmodeled_paths,
-    })
-}
+use crate::shigure_bridge::load_and_validate_diff_handle;
 
 struct ParsedBaseline {
     handle: String,
@@ -1437,7 +1356,7 @@ pub(crate) fn plan_incremental_verify(
         raw_diff_href,
         explicit_baseline,
     } = args;
-    let diff = load_and_validate_diff_handle(state_dir, raw_diff_href, &ir.ir_digest)?;
+    let diff = load_and_validate_diff_handle(state_dir, raw_diff_href, &ir.ir_digest, false)?;
 
     let allowed_snaps = snapshot_ancestor_chain(ir, snap_id);
 

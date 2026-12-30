@@ -22,7 +22,7 @@ use archsig_ir::{
     ApplicabilityCheck, BackendKind, CandidateEntry, EvidenceDoc, FinalizeOutcomeArgs, Finding,
     FindingCode, InterruptKind, InterruptedOutcomeArgs, IrError, IrResult, MissingSlot, NextAction,
     ProofScopeKind, ResourceLimitInfo, ResponseEnvelope, SourceFreshness, StoredHandle,
-    UndeterminedCode, UnifiedIr, Verdict, WireJson, finalize_and_persist_outcome,
+    UndeterminedCode, UnifiedIr, Verdict, WireJson, WireJsonExt, finalize_and_persist_outcome,
     finalize_interrupted_outcome, provenance_to_location,
 };
 use archsig_shigure::control::run_with_context;
@@ -1170,6 +1170,101 @@ pub(crate) fn resolve_law_module_targets(
     Ok(out)
 }
 
+/// `diff --impact` ハンドルから検証済みで抽出した影響範囲データ（`verify --from-diff` / `plan-obs --test-cases --from-diff` 共通ゲート）。
+pub(crate) struct LoadedDiffImpact {
+    pub handle: String,
+    pub affected_law_decls: BTreeSet<String>,
+    pub unmodeled_paths: Vec<String>,
+    pub matched_anchors: Vec<String>,
+}
+
+/// `--from-diff <diff-handle>` を検証し、`invalidation_cone` の必須フィールドを厳格抽出する。
+/// `wrong_kind_is_usage` が `true` の場合は非 `diff --impact` ハンドルを `usage`（exit 64）、
+/// `false` の場合は `invalid`（exit 65）として返す。
+pub(crate) fn load_and_validate_diff_handle(
+    state_dir: &Path,
+    raw_diff_href: &str,
+    live_ir_digest: &str,
+    wrong_kind_is_usage: bool,
+) -> IrResult<LoadedDiffImpact> {
+    let href = archsig_ir::HandleRef::parse(raw_diff_href)?;
+    if href.candidate_index.is_some() {
+        return Err(IrError::usage(
+            "invalid_diff_handle",
+            format!("`--from-diff` expects a diff handle without `#idx`, got `{raw_diff_href}`"),
+        ));
+    }
+    let (stored, cone_opt, _) = archsig_ir::store::load_handle_certificate_fields_verified(
+        state_dir,
+        &href.handle,
+        "invalidation_cone",
+        &["affected_law_decls", "unmodeled_paths", "matched_anchors"],
+    )?;
+    let make_kind_err = |msg: String| {
+        if wrong_kind_is_usage {
+            IrError::usage("invalid_diff_handle", msg)
+        } else {
+            IrError::invalid("invalid_diff_handle", msg)
+        }
+    };
+    if stored.command != "diff" {
+        return Err(make_kind_err(format!(
+            "`--from-diff` handle `{}` came from `{}`, expected `diff --impact`",
+            stored.handle, stored.command
+        )));
+    }
+    if stored.ir_digest != live_ir_digest {
+        return Err(IrError::invalid(
+            "stale_diff_handle",
+            format!(
+                "diff handle `{}` was computed on ir_digest `{}` which does not match current workspace ir_digest `{live_ir_digest}`; re-run `archsig diff --impact` first",
+                stored.handle, stored.ir_digest
+            ),
+        ));
+    }
+    let Some(cone_val) = cone_opt.as_ref() else {
+        return Err(make_kind_err(format!(
+            "diff handle `{}` does not contain `invalidation_cone` (must be produced by `archsig diff --impact`)",
+            stored.handle
+        )));
+    };
+    let cone = cone_val.as_obj("diff.invalidation_cone")?;
+    let affected_raw = cone
+        .get("affected_law_decls")
+        .ok_or_else(|| {
+            IrError::invalid(
+                "invalid_diff_handle",
+                format!(
+                    "diff handle `{}` is missing `invalidation_cone.affected_law_decls`",
+                    stored.handle
+                ),
+            )
+        })?
+        .as_arr("diff.affected_law_decls")?;
+    let mut affected_law_decls = BTreeSet::new();
+    for item in affected_raw {
+        affected_law_decls.insert(item.as_str("diff.affected_law_decls[]")?.to_owned());
+    }
+    let mut unmodeled_paths = Vec::new();
+    if let Some(up_raw) = cone.get("unmodeled_paths") {
+        for item in up_raw.as_arr("diff.unmodeled_paths")? {
+            unmodeled_paths.push(item.as_str("diff.unmodeled_paths[]")?.to_owned());
+        }
+    }
+    let mut matched_anchors = Vec::new();
+    if let Some(ma_raw) = cone.get("matched_anchors") {
+        for item in ma_raw.as_arr("diff.matched_anchors")? {
+            matched_anchors.push(item.as_str("diff.matched_anchors[]")?.to_owned());
+        }
+    }
+    Ok(LoadedDiffImpact {
+        handle: stored.handle,
+        affected_law_decls,
+        unmodeled_paths,
+        matched_anchors,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1442,5 +1537,18 @@ mod tests {
                 ..
             }
         ));
+    }
+
+    #[test]
+    fn load_and_validate_diff_handle_rejects_candidate_index_suffix() {
+        let err = load_and_validate_diff_handle(
+            Path::new("/nonexistent"),
+            "h_dif_0123456789ab#0",
+            "sha256:0000",
+            false,
+        )
+        .err()
+        .expect("diff handle with #idx must be rejected");
+        assert_eq!(err.code, "invalid_diff_handle");
     }
 }

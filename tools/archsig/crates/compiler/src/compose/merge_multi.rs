@@ -92,12 +92,17 @@ pub fn run_merge_triple_lift_with_preloaded(
     let mut ambient_slots: BTreeSet<(String, String)> = BTreeSet::new();
     if let Some(ch_name) = change {
         let ch = resolve_change_ir(ctx.ir, ch_name)?;
+        let allowed_refs: BTreeSet<(&str, &str)> = ch
+            .allows
+            .iter()
+            .map(|a| (a.type_field.0.as_str(), a.type_field.1.as_str()))
+            .collect();
         for a in &ch.allows {
             ambient_type_fields.insert(a.type_field.clone());
         }
         for (sid, subj) in &snap.subjects {
             for fname in subj.fields.keys() {
-                if ambient_type_fields.contains(&(subj.type_qname.clone(), fname.clone())) {
+                if allowed_refs.contains(&(subj.type_qname.as_str(), fname.as_str())) {
                     ambient_slots.insert((sid.clone(), fname.clone()));
                 }
             }

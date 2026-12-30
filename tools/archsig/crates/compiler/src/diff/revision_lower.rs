@@ -72,6 +72,7 @@ fn lower_linear_rows_for_snap(
     inv_infos: &BTreeMap<String, InvSupportInfo>,
 ) -> LoweredLinearRows {
     let lowerer = inp.revision_lowerer();
+    let var_name_set: BTreeSet<&str> = inp.var_names.iter().map(String::as_str).collect();
     let mut rows = Vec::new();
     let mut fully_linear_invs = BTreeSet::new();
     let empty_info = InvSupportInfo::default();
@@ -111,7 +112,7 @@ fn lower_linear_rows_for_snap(
             for (ent, fname) in support_fields {
                 if entity_matches_qname(&subj.type_qname, ent) {
                     let coord = format!("{}.{fname}", subj.id);
-                    if inp.var_names.contains(&coord) {
+                    if var_name_set.contains(coord.as_str()) {
                         field_to_var.push((fname.clone(), coord));
                     } else {
                         all_fields_in_vars = false;

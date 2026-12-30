@@ -1440,151 +1440,56 @@ pub(crate) enum WhenEvalResult {
     Interrupted(Signal, String),
 }
 
-const MAX_CONST_POLY_BITS: u64 = 4_096;
-
 pub(crate) fn poly_expr_to_const_scalar(poly: &PolyExpr, depth: usize) -> Option<ScalarLit> {
-    let mut memo: std::collections::HashMap<usize, ScalarLit> = std::collections::HashMap::new();
+    let mut memo: std::collections::HashMap<usize, Option<ScalarLit>> =
+        std::collections::HashMap::new();
     poly_expr_to_const_scalar_memo(poly, depth, &mut memo)
 }
 
 pub(crate) fn poly_expr_to_const_scalar_memo(
     poly: &PolyExpr,
     depth: usize,
-    memo: &mut std::collections::HashMap<usize, ScalarLit>,
+    memo: &mut std::collections::HashMap<usize, Option<ScalarLit>>,
 ) -> Option<ScalarLit> {
     if depth > 64 {
         return None;
     }
     let ptr = poly as *const PolyExpr as usize;
     if let Some(cached) = memo.get(&ptr) {
-        return Some(cached.clone());
+        return cached.clone();
     }
     let res = match poly {
-        PolyExpr::Const(lit) => Some(lit.clone()),
+        PolyExpr::Const(lit) => {
+            crate::poly_lower::check_scalar_lit_bits(lit, "poly_expr_to_const_scalar const")
+                .ok()
+                .map(|()| lit.clone())
+        }
         PolyExpr::StateVar(_)
         | PolyExpr::ArgVar(_)
         | PolyExpr::ParamVar(_)
         | PolyExpr::Unobserved { .. } => None,
-        PolyExpr::Neg(inner) => match poly_expr_to_const_scalar_memo(inner, depth + 1, memo)? {
-            ScalarLit::Z(n) => Some(ScalarLit::Z(-n)),
-            ScalarLit::Q { num, den } => ScalarLit::rat(-num, den),
-            ScalarLit::Fp { value, modulus } => ScalarLit::fp(-BigInt::from(value), modulus),
-        },
-        PolyExpr::Add(a, b) => {
-            let la = poly_expr_to_const_scalar_memo(a, depth + 1, memo)?;
-            let lb = poly_expr_to_const_scalar_memo(b, depth + 1, memo)?;
-            match (la, lb) {
-                (ScalarLit::Z(x), ScalarLit::Z(y)) => {
-                    let s = x + y;
-                    (s.bits() <= MAX_CONST_POLY_BITS).then_some(ScalarLit::Z(s))
-                }
-                (ScalarLit::Q { num: n1, den: d1 }, ScalarLit::Q { num: n2, den: d2 }) => {
-                    let num = n1 * &d2 + n2 * &d1;
-                    let den = d1 * d2;
-                    if num.bits() > MAX_CONST_POLY_BITS || den.bits() > MAX_CONST_POLY_BITS {
-                        return None;
-                    }
-                    ScalarLit::rat(num, den)
-                }
-                (
-                    ScalarLit::Fp {
-                        value: v1,
-                        modulus: m1,
-                    },
-                    ScalarLit::Fp {
-                        value: v2,
-                        modulus: m2,
-                    },
-                ) if m1 == m2 => ScalarLit::fp(BigInt::from(v1) + BigInt::from(v2), m1),
-                _ => None,
-            }
+        PolyExpr::Neg(inner) => poly_expr_to_const_scalar_memo(inner, depth + 1, memo)
+            .and_then(|v| crate::poly_lower::fold_neg_const(&v).ok()),
+        PolyExpr::Add(a, b) | PolyExpr::Sub(a, b) => {
+            let is_sub = matches!(poly, PolyExpr::Sub(_, _));
+            poly_expr_to_const_scalar_memo(a, depth + 1, memo)
+                .zip(poly_expr_to_const_scalar_memo(b, depth + 1, memo))
+                .and_then(|(la, lb)| crate::poly_lower::fold_add_sub_const(&la, &lb, is_sub).ok())
         }
-        PolyExpr::Sub(a, b) => {
-            let la = poly_expr_to_const_scalar_memo(a, depth + 1, memo)?;
-            let lb = poly_expr_to_const_scalar_memo(b, depth + 1, memo)?;
-            match (la, lb) {
-                (ScalarLit::Z(x), ScalarLit::Z(y)) => {
-                    let s = x - y;
-                    (s.bits() <= MAX_CONST_POLY_BITS).then_some(ScalarLit::Z(s))
-                }
-                (ScalarLit::Q { num: n1, den: d1 }, ScalarLit::Q { num: n2, den: d2 }) => {
-                    let num = n1 * &d2 - n2 * &d1;
-                    let den = d1 * d2;
-                    if num.bits() > MAX_CONST_POLY_BITS || den.bits() > MAX_CONST_POLY_BITS {
-                        return None;
-                    }
-                    ScalarLit::rat(num, den)
-                }
-                (
-                    ScalarLit::Fp {
-                        value: v1,
-                        modulus: m1,
-                    },
-                    ScalarLit::Fp {
-                        value: v2,
-                        modulus: m2,
-                    },
-                ) if m1 == m2 => ScalarLit::fp(BigInt::from(v1) - BigInt::from(v2), m1),
-                _ => None,
-            }
-        }
-        PolyExpr::Mul(a, b) => {
-            let la = poly_expr_to_const_scalar_memo(a, depth + 1, memo)?;
-            let lb = poly_expr_to_const_scalar_memo(b, depth + 1, memo)?;
-            match (la, lb) {
-                (ScalarLit::Z(x), ScalarLit::Z(y)) => {
-                    let p = x * y;
-                    (p.bits() <= MAX_CONST_POLY_BITS).then_some(ScalarLit::Z(p))
-                }
-                (ScalarLit::Q { num: n1, den: d1 }, ScalarLit::Q { num: n2, den: d2 }) => {
-                    let num = n1 * n2;
-                    let den = d1 * d2;
-                    if num.bits() > MAX_CONST_POLY_BITS || den.bits() > MAX_CONST_POLY_BITS {
-                        return None;
-                    }
-                    ScalarLit::rat(num, den)
-                }
-                (
-                    ScalarLit::Fp {
-                        value: v1,
-                        modulus: m1,
-                    },
-                    ScalarLit::Fp {
-                        value: v2,
-                        modulus: m2,
-                    },
-                ) if m1 == m2 => ScalarLit::fp(BigInt::from(v1) * BigInt::from(v2), m1),
-                _ => None,
-            }
-        }
+        PolyExpr::Mul(a, b) => poly_expr_to_const_scalar_memo(a, depth + 1, memo)
+            .zip(poly_expr_to_const_scalar_memo(b, depth + 1, memo))
+            .and_then(|(la, lb)| crate::poly_lower::fold_mul_const(&la, &lb).ok()),
         PolyExpr::Pow(base, exp) => {
             if *exp > 64 {
-                return None;
-            }
-            let b = poly_expr_to_const_scalar_memo(base, depth + 1, memo)?;
-            match b {
-                ScalarLit::Z(x) => {
-                    let p = x.pow(*exp);
-                    (p.bits() <= MAX_CONST_POLY_BITS).then_some(ScalarLit::Z(p))
-                }
-                ScalarLit::Q { num, den } => {
-                    let n = num.pow(*exp);
-                    let d = den.pow(*exp);
-                    if n.bits() > MAX_CONST_POLY_BITS || d.bits() > MAX_CONST_POLY_BITS {
-                        return None;
-                    }
-                    ScalarLit::rat(n, d)
-                }
-                ScalarLit::Fp { value, modulus } => {
-                    let m = BigInt::from(modulus.clone());
-                    let p = BigInt::from(value).modpow(&BigInt::from(*exp), &m);
-                    ScalarLit::fp(p, modulus)
-                }
+                None
+            } else {
+                poly_expr_to_const_scalar_memo(base, depth + 1, memo)
+                    .and_then(|b| crate::poly_lower::fold_pow_const(&b, *exp).ok())
             }
         }
-    }?;
+    };
     memo.insert(ptr, res.clone());
-    Some(res)
+    res
 }
 
 fn scalar_lit_to_ir_value(lit: &ScalarLit, ty: &ResolvedType) -> Option<IrValue> {
@@ -2957,5 +2862,28 @@ archmap M using S {
             archsig_ir::Verdict::Refuted,
             "100 flat `and` clauses with unsat parity must decide Refuted: {env_unsat:?}"
         );
+    }
+
+    #[test]
+    fn poly_expr_to_const_scalar_enforces_active_bit_limit_and_memoizes_non_const_dag() {
+        use archsig_shigure::ir::term::{PolyExpr, ScalarLit};
+        use archsig_shigure::limits::ShigureLimits;
+
+        let mut limits = ShigureLimits::default();
+        limits.max_bigint_bits = 128;
+        let ctrl = archsig_common::control::Control::unlimited();
+        archsig_shigure::control::run_with_context(&limits, &ctrl, || {
+            // (2^64)^64 would allocate 4096 bits without pre-op bit guard; must return None immediately.
+            let big_base = PolyExpr::Const(ScalarLit::Z(BigInt::from(1u128 << 64)));
+            let huge_pow = PolyExpr::Pow(std::sync::Arc::new(big_base), 64);
+            assert!(poly_expr_to_const_scalar(&huge_pow, 0).is_none());
+
+            // 50-level shared non-const DAG (2^50 paths without None memoization) must finish instantly.
+            let mut dag = std::sync::Arc::new(PolyExpr::ParamVar("x".to_owned()));
+            for _ in 0..50 {
+                dag = std::sync::Arc::new(PolyExpr::Add(dag.clone(), dag));
+            }
+            assert!(poly_expr_to_const_scalar(&dag, 0).is_none());
+        });
     }
 }

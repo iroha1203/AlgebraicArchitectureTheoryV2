@@ -486,6 +486,7 @@ fn run_triage_multisource(
         true
     });
 
+    let candidate_coords = crate::triage::lower::build_candidate_coord_set(ctx.ir, snap_id);
     let lowered = match lower_triage_constraints_with_jobs(
         &TriageLowerCtx {
             ir: ctx.ir,
@@ -497,6 +498,7 @@ fn run_triage_multisource(
             field_types: &field_types,
             text_codecs: &text_codecs,
             covered_missing_coords: &covered_missing_coords,
+            candidate_coords: &candidate_coords,
             control: ctx.control,
             dep_mode,
         },

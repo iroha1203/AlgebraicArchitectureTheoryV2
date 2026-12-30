@@ -151,75 +151,99 @@ pub(crate) fn run_plan_obs_test_cases_on_realization(
     }
 
     let max_bits = ctx.ir.limits.max_bigint_bits;
-    for (idx, word_indices) in words.iter().enumerate() {
-        if let Err(sig) = ctx.control.checkpoint(Checkpoint::Work) {
+    let parsed = match ParsedRealization::parse(sort_rec, &end_ops, &domain, max_bits) {
+        Ok(p) => p,
+        Err(EvalWordErr::Ir(e)) => return Err(e),
+        Err(EvalWordErr::Interrupted(sig)) => {
             return finalize_interrupted(
                 ctx,
                 "plan-obs",
                 canonical_args,
                 sig,
-                "interrupted while evaluating minimal realization test words".to_owned(),
+                "interrupted while parsing realization matrices".to_owned(),
                 vec![BackendKind::Observations, BackendKind::HankelRealization],
                 inputs_doc,
             );
         }
+        Err(EvalWordErr::BitLimitExceeded {
+            observed_bits,
+            limit_bits,
+        }) => {
+            return finalize_undetermined_outcome(
+                ctx,
+                Some(cache_key),
+                UndeterminedOutcomeArgs {
+                    command: "plan-obs",
+                    canonical_args,
+                    code: UndeterminedCode::ResourceLimitExceeded,
+                    detail: format!(
+                        "realization test-case evaluation exceeded max_bigint_bits ({observed_bits} > {limit_bits})"
+                    ),
+                    backends_used: vec![BackendKind::Observations, BackendKind::HankelRealization],
+                    scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                    vacuously_true_empty_fiber: false,
+                    missing_slots: Vec::new(),
+                    next_actions: Vec::new(),
+                    inputs_doc,
+                    limit_info: Some(ResourceLimitInfo {
+                        limit_name: "max_bigint_bits".to_owned(),
+                        limit: limit_bits,
+                        observed: observed_bits,
+                    }),
+                },
+            );
+        }
+    };
+    let evaluated_words = match parsed.eval_bfs_words(&words, max_bits, ctx.control) {
+        Ok(v) => v,
+        Err(EvalWordErr::Ir(e)) => return Err(e),
+        Err(EvalWordErr::Interrupted(sig)) => {
+            return finalize_interrupted(
+                ctx,
+                "plan-obs",
+                canonical_args,
+                sig,
+                "interrupted during realization matrix-vector evaluation".to_owned(),
+                vec![BackendKind::Observations, BackendKind::HankelRealization],
+                inputs_doc,
+            );
+        }
+        Err(EvalWordErr::BitLimitExceeded {
+            observed_bits,
+            limit_bits,
+        }) => {
+            return finalize_undetermined_outcome(
+                ctx,
+                Some(cache_key),
+                UndeterminedOutcomeArgs {
+                    command: "plan-obs",
+                    canonical_args,
+                    code: UndeterminedCode::ResourceLimitExceeded,
+                    detail: format!(
+                        "realization test-case evaluation exceeded max_bigint_bits ({observed_bits} > {limit_bits})"
+                    ),
+                    backends_used: vec![BackendKind::Observations, BackendKind::HankelRealization],
+                    scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                    vacuously_true_empty_fiber: false,
+                    missing_slots: Vec::new(),
+                    next_actions: Vec::new(),
+                    inputs_doc,
+                    limit_info: Some(ResourceLimitInfo {
+                        limit_name: "max_bigint_bits".to_owned(),
+                        limit: limit_bits,
+                        observed: observed_bits,
+                    }),
+                },
+            );
+        }
+    };
+    for (idx, (word_indices, (state_strs, out_strs))) in
+        words.iter().zip(evaluated_words).enumerate()
+    {
         let op_names: Vec<String> = word_indices
             .iter()
             .map(|&oi| end_ops[oi].op.clone())
             .collect();
-        let (state_strs, out_strs) = match eval_realization_word(
-            sort_rec,
-            &end_ops,
-            word_indices,
-            &domain,
-            max_bits,
-            ctx.control,
-        ) {
-            Ok(pair) => pair,
-            Err(EvalWordErr::Ir(e)) => return Err(e),
-            Err(EvalWordErr::Interrupted(sig)) => {
-                return finalize_interrupted(
-                    ctx,
-                    "plan-obs",
-                    canonical_args,
-                    sig,
-                    "interrupted during realization matrix-vector evaluation".to_owned(),
-                    vec![BackendKind::Observations, BackendKind::HankelRealization],
-                    inputs_doc,
-                );
-            }
-            Err(EvalWordErr::BitLimitExceeded {
-                observed_bits,
-                limit_bits,
-            }) => {
-                return finalize_undetermined_outcome(
-                    ctx,
-                    Some(cache_key),
-                    UndeterminedOutcomeArgs {
-                        command: "plan-obs",
-                        canonical_args,
-                        code: UndeterminedCode::ResourceLimitExceeded,
-                        detail: format!(
-                            "realization test-case evaluation exceeded max_bigint_bits ({observed_bits} > {limit_bits})"
-                        ),
-                        backends_used: vec![
-                            BackendKind::Observations,
-                            BackendKind::HankelRealization,
-                        ],
-                        scope_kind: ProofScopeKind::ExactAlgebraicModel,
-                        vacuously_true_empty_fiber: false,
-                        missing_slots: Vec::new(),
-                        next_actions: Vec::new(),
-                        inputs_doc,
-                        limit_info: Some(ResourceLimitInfo {
-                            limit_name: "max_bigint_bits".to_owned(),
-                            limit: limit_bits,
-                            observed: observed_bits,
-                        }),
-                    },
-                );
-            }
-        };
         let out_display = if out_strs.len() == 1 {
             out_strs[0].clone()
         } else {
@@ -344,8 +368,11 @@ pub(crate) fn run_plan_obs_test_cases_on_realization(
     )
 }
 
-fn check_bigint_bits(n: &BigInt, max_bits: u64) -> Result<(), EvalWordErr> {
-    let bits = n.bits();
+fn check_coeff_bits<C: RingCoeff>(c: &C, max_bits: u64, enforce: bool) -> Result<(), EvalWordErr> {
+    if !enforce {
+        return Ok(());
+    }
+    let bits = c.coeff_max_bits();
     if bits > max_bits {
         return Err(EvalWordErr::BitLimitExceeded {
             observed_bits: bits,
@@ -355,193 +382,221 @@ fn check_bigint_bits(n: &BigInt, max_bits: u64) -> Result<(), EvalWordErr> {
     Ok(())
 }
 
-fn check_rat_bits(r: &Rat, max_bits: u64) -> Result<(), EvalWordErr> {
-    let nb = r.num().bits();
-    if nb > max_bits {
-        return Err(EvalWordErr::BitLimitExceeded {
-            observed_bits: nb,
-            limit_bits: max_bits,
-        });
-    }
-    let db = r.den().bits();
-    if db > max_bits {
-        return Err(EvalWordErr::BitLimitExceeded {
-            observed_bits: db,
-            limit_bits: max_bits,
-        });
-    }
-    Ok(())
+struct TypedRealization<C: RingCoeff> {
+    zero: C,
+    init_state: Vec<C>,
+    op_mats: Vec<Vec<Vec<C>>>,
+    out_mat: Vec<Vec<C>>,
+    enforce_bit_limit: bool,
 }
 
-fn eval_realization_word(
-    sort_rec: &PersistedRealizationSort,
-    end_ops: &[&PersistedRealizationOp],
-    word_indices: &[usize],
-    domain: &CoeffDomain,
-    max_bits: u64,
-    control: &archsig_common::control::Control,
-) -> Result<(Vec<String>, Vec<String>), EvalWordErr> {
-    match domain {
-        CoeffDomain::Z => {
-            let parse = |s: &str| -> Result<BigInt, EvalWordErr> {
-                match parse_scalar_lit_str(s, domain).ok_or_else(|| {
-                    EvalWordErr::Ir(IrError::invalid(
-                        "invalid_handle",
-                        format!("invalid Z scalar `{s}`"),
-                    ))
-                })? {
-                    ScalarLit::Z(n) => {
-                        check_bigint_bits(&n, max_bits)?;
-                        Ok(n)
-                    }
-                    other => Err(EvalWordErr::Ir(IrError::invalid(
-                        "invalid_handle",
-                        format!("expected Z literal, got {other}"),
-                    ))),
-                }
-            };
-            let mut state: Vec<BigInt> = sort_rec
-                .input_matrix
-                .iter()
-                .map(|r| parse(&r[0]))
-                .collect::<Result<_, _>>()?;
-            for &oi in word_indices {
-                control
-                    .checkpoint(Checkpoint::Work)
-                    .map_err(EvalWordErr::Interrupted)?;
-                let mat = &end_ops[oi].matrix;
-                let mut next = Vec::with_capacity(mat.len());
-                for row in mat {
-                    let mut acc = BigInt::from(0);
-                    for (c, sv) in row.iter().zip(&state) {
-                        acc += parse(c)? * sv;
-                        check_bigint_bits(&acc, max_bits)?;
-                    }
-                    next.push(acc);
-                }
-                state = next;
+impl<C: RingCoeff> TypedRealization<C> {
+    fn parse_from(
+        sort_rec: &PersistedRealizationSort,
+        end_ops: &[&PersistedRealizationOp],
+        zero: C,
+        enforce_bit_limit: bool,
+        max_bits: u64,
+        parse_elem: &impl Fn(&str) -> Result<C, EvalWordErr>,
+    ) -> Result<Self, EvalWordErr> {
+        let parse_checked = |s: &str| -> Result<C, EvalWordErr> {
+            let v = parse_elem(s)?;
+            check_coeff_bits(&v, max_bits, enforce_bit_limit)?;
+            Ok(v)
+        };
+        let init_state = sort_rec
+            .input_matrix
+            .iter()
+            .map(|r| parse_checked(&r[0]))
+            .collect::<Result<Vec<_>, _>>()?;
+        let op_mats = end_ops
+            .iter()
+            .map(|op| {
+                op.matrix
+                    .iter()
+                    .map(|row| row.iter().map(|c| parse_checked(c)).collect())
+                    .collect()
+            })
+            .collect::<Result<Vec<Vec<Vec<_>>>, _>>()?;
+        let out_mat = sort_rec
+            .output_matrix
+            .iter()
+            .map(|row| row.iter().map(|c| parse_checked(c)).collect())
+            .collect::<Result<Vec<Vec<_>>, _>>()?;
+        Ok(Self {
+            zero,
+            init_state,
+            op_mats,
+            out_mat,
+            enforce_bit_limit,
+        })
+    }
+
+    fn mat_vec(&self, mat: &[Vec<C>], state: &[C], max_bits: u64) -> Result<Vec<C>, EvalWordErr> {
+        let mut next = Vec::with_capacity(mat.len());
+        for row in mat {
+            let mut acc = self.zero.clone();
+            for (c, sv) in row.iter().zip(state) {
+                acc = acc.add_ref(&c.mul_ref(sv));
+                check_coeff_bits(&acc, max_bits, self.enforce_bit_limit)?;
             }
-            let mut out = Vec::with_capacity(sort_rec.output_matrix.len());
-            for row in &sort_rec.output_matrix {
-                let mut acc = BigInt::from(0);
-                for (c, sv) in row.iter().zip(&state) {
-                    acc += parse(c)? * sv;
-                    check_bigint_bits(&acc, max_bits)?;
-                }
-                out.push(acc.to_string());
-            }
-            Ok((state.into_iter().map(|x| x.to_string()).collect(), out))
+            next.push(acc);
         }
-        CoeffDomain::Q => {
-            let parse = |s: &str| -> Result<Rat, EvalWordErr> {
-                let lit = parse_scalar_lit_str(s, domain).ok_or_else(|| {
-                    EvalWordErr::Ir(IrError::invalid(
-                        "invalid_handle",
-                        format!("invalid Q scalar `{s}`"),
-                    ))
-                })?;
-                let r = lit.to_rat_non_fp().ok_or_else(|| {
-                    EvalWordErr::Ir(IrError::invalid(
-                        "invalid_handle",
-                        format!("expected Q literal, got {lit}"),
-                    ))
-                })?;
-                check_rat_bits(&r, max_bits)?;
-                Ok(r)
-            };
-            let mut state: Vec<Rat> = sort_rec
-                .input_matrix
-                .iter()
-                .map(|r| parse(&r[0]))
-                .collect::<Result<_, _>>()?;
-            for &oi in word_indices {
-                control
-                    .checkpoint(Checkpoint::Work)
-                    .map_err(EvalWordErr::Interrupted)?;
-                let mat = &end_ops[oi].matrix;
-                let mut next = Vec::with_capacity(mat.len());
-                for row in mat {
-                    let mut acc = Rat::zero();
-                    for (c, sv) in row.iter().zip(&state) {
-                        acc = acc.add_ref(&parse(c)?.mul_ref(sv));
-                        check_rat_bits(&acc, max_bits)?;
+        Ok(next)
+    }
+
+    /// BFS 接頭辞順に並んだ語リストに対して、親語の状態ベクトルを再利用して $O(1)$ 行列積/語で評価する。
+    fn eval_bfs_words(
+        &self,
+        words: &[Vec<usize>],
+        max_bits: u64,
+        control: &archsig_common::control::Control,
+        fmt_elem: &impl Fn(&C) -> String,
+    ) -> Result<Vec<(Vec<String>, Vec<String>)>, EvalWordErr> {
+        let mut state_by_word: BTreeMap<&[usize], Vec<C>> = BTreeMap::new();
+        let mut out_pairs = Vec::with_capacity(words.len());
+        for word in words {
+            control
+                .checkpoint(Checkpoint::Work)
+                .map_err(EvalWordErr::Interrupted)?;
+            let state = if let Some((&last_op, prefix)) = word.split_last() {
+                if let Some(prev) = state_by_word.get(prefix) {
+                    self.mat_vec(&self.op_mats[last_op], prev, max_bits)?
+                } else {
+                    let mut st = self.init_state.clone();
+                    for &oi in word {
+                        control
+                            .checkpoint(Checkpoint::Work)
+                            .map_err(EvalWordErr::Interrupted)?;
+                        st = self.mat_vec(&self.op_mats[oi], &st, max_bits)?;
                     }
-                    next.push(acc);
+                    st
                 }
-                state = next;
-            }
-            let mut out = Vec::with_capacity(sort_rec.output_matrix.len());
-            for row in &sort_rec.output_matrix {
-                let mut acc = Rat::zero();
-                for (c, sv) in row.iter().zip(&state) {
-                    acc = acc.add_ref(&parse(c)?.mul_ref(sv));
-                    check_rat_bits(&acc, max_bits)?;
-                }
-                out.push(acc.to_string());
-            }
-            Ok((state.into_iter().map(|x| x.to_string()).collect(), out))
+            } else {
+                self.init_state.clone()
+            };
+            let out = self.mat_vec(&self.out_mat, &state, max_bits)?;
+            let state_strs = state.iter().map(fmt_elem).collect();
+            let out_strs = out.iter().map(fmt_elem).collect();
+            state_by_word.insert(word.as_slice(), state);
+            out_pairs.push((state_strs, out_strs));
         }
-        CoeffDomain::Fp(p) => {
-            let parse = |s: &str| -> Result<FpElem, EvalWordErr> {
-                let lit = parse_scalar_lit_str(s, domain).ok_or_else(|| {
-                    EvalWordErr::Ir(IrError::invalid(
-                        "invalid_handle",
-                        format!("invalid Fp scalar `{s}`"),
-                    ))
+        Ok(out_pairs)
+    }
+}
+
+enum ParsedRealization {
+    Z(TypedRealization<BigInt>),
+    Q(TypedRealization<Rat>),
+    Fp(TypedRealization<FpElem>),
+}
+
+impl ParsedRealization {
+    fn parse(
+        sort_rec: &PersistedRealizationSort,
+        end_ops: &[&PersistedRealizationOp],
+        domain: &CoeffDomain,
+        max_bits: u64,
+    ) -> Result<Self, EvalWordErr> {
+        match domain {
+            CoeffDomain::Z => {
+                let typed = TypedRealization::parse_from(
+                    sort_rec,
+                    end_ops,
+                    BigInt::from(0),
+                    true,
+                    max_bits,
+                    &|s| match parse_scalar_lit_str(s, domain).ok_or_else(|| {
+                        EvalWordErr::Ir(IrError::invalid(
+                            "invalid_handle",
+                            format!("invalid Z scalar `{s}`"),
+                        ))
+                    })? {
+                        ScalarLit::Z(n) => Ok(n),
+                        other => Err(EvalWordErr::Ir(IrError::invalid(
+                            "invalid_handle",
+                            format!("expected Z literal, got {other}"),
+                        ))),
+                    },
+                )?;
+                Ok(Self::Z(typed))
+            }
+            CoeffDomain::Q => {
+                let typed = TypedRealization::parse_from(
+                    sort_rec,
+                    end_ops,
+                    Rat::zero(),
+                    true,
+                    max_bits,
+                    &|s| {
+                        let lit = parse_scalar_lit_str(s, domain).ok_or_else(|| {
+                            EvalWordErr::Ir(IrError::invalid(
+                                "invalid_handle",
+                                format!("invalid Q scalar `{s}`"),
+                            ))
+                        })?;
+                        lit.to_rat_non_fp().ok_or_else(|| {
+                            EvalWordErr::Ir(IrError::invalid(
+                                "invalid_handle",
+                                format!("expected Q literal, got {lit}"),
+                            ))
+                        })
+                    },
+                )?;
+                Ok(Self::Q(typed))
+            }
+            CoeffDomain::Fp(p) => {
+                let zero = FpElem::try_zero(p.clone()).map_err(|e| {
+                    EvalWordErr::Ir(IrError::invalid("invalid_handle", e.to_string()))
                 })?;
-                match lit {
-                    ScalarLit::Fp { value, modulus } if &modulus == p => {
-                        FpElem::try_new(BigInt::from(value), modulus).map_err(|e| {
-                            EvalWordErr::Ir(IrError::invalid("invalid_handle", e.to_string()))
-                        })
-                    }
-                    ScalarLit::Z(n) => {
-                        let m_bi = BigInt::from(p.clone());
-                        let rem = ((n % &m_bi) + &m_bi) % &m_bi;
-                        FpElem::try_new(rem, p.clone()).map_err(|e| {
-                            EvalWordErr::Ir(IrError::invalid("invalid_handle", e.to_string()))
-                        })
-                    }
-                    other => Err(EvalWordErr::Ir(IrError::invalid(
-                        "invalid_handle",
-                        format!("expected Fp({p}) literal, got {other}"),
-                    ))),
-                }
-            };
-            let zero = FpElem::try_zero(p.clone())
-                .map_err(|e| EvalWordErr::Ir(IrError::invalid("invalid_handle", e.to_string())))?;
-            let mut state: Vec<FpElem> = sort_rec
-                .input_matrix
-                .iter()
-                .map(|r| parse(&r[0]))
-                .collect::<Result<_, _>>()?;
-            for &oi in word_indices {
-                control
-                    .checkpoint(Checkpoint::Work)
-                    .map_err(EvalWordErr::Interrupted)?;
-                let mat = &end_ops[oi].matrix;
-                let mut next = Vec::with_capacity(mat.len());
-                for row in mat {
-                    let mut acc = zero.clone();
-                    for (c, sv) in row.iter().zip(&state) {
-                        acc = acc.add_ref(&parse(c)?.mul_ref(sv));
-                    }
-                    next.push(acc);
-                }
-                state = next;
+                let typed =
+                    TypedRealization::parse_from(sort_rec, end_ops, zero, false, max_bits, &|s| {
+                        let lit = parse_scalar_lit_str(s, domain).ok_or_else(|| {
+                            EvalWordErr::Ir(IrError::invalid(
+                                "invalid_handle",
+                                format!("invalid Fp scalar `{s}`"),
+                            ))
+                        })?;
+                        match lit {
+                            ScalarLit::Fp { value, modulus } if &modulus == p => {
+                                FpElem::try_new(BigInt::from(value), modulus).map_err(|e| {
+                                    EvalWordErr::Ir(IrError::invalid(
+                                        "invalid_handle",
+                                        e.to_string(),
+                                    ))
+                                })
+                            }
+                            ScalarLit::Z(n) => {
+                                let m_bi = BigInt::from(p.clone());
+                                let rem = ((n % &m_bi) + &m_bi) % &m_bi;
+                                FpElem::try_new(rem, p.clone()).map_err(|e| {
+                                    EvalWordErr::Ir(IrError::invalid(
+                                        "invalid_handle",
+                                        e.to_string(),
+                                    ))
+                                })
+                            }
+                            other => Err(EvalWordErr::Ir(IrError::invalid(
+                                "invalid_handle",
+                                format!("expected Fp({p}) literal, got {other}"),
+                            ))),
+                        }
+                    })?;
+                Ok(Self::Fp(typed))
             }
-            let mut out = Vec::with_capacity(sort_rec.output_matrix.len());
-            for row in &sort_rec.output_matrix {
-                let mut acc = zero.clone();
-                for (c, sv) in row.iter().zip(&state) {
-                    acc = acc.add_ref(&parse(c)?.mul_ref(sv));
-                }
-                out.push(acc.value().to_string());
-            }
-            Ok((
-                state.into_iter().map(|x| x.value().to_string()).collect(),
-                out,
-            ))
+        }
+    }
+
+    fn eval_bfs_words(
+        &self,
+        words: &[Vec<usize>],
+        max_bits: u64,
+        control: &archsig_common::control::Control,
+    ) -> Result<Vec<(Vec<String>, Vec<String>)>, EvalWordErr> {
+        match self {
+            Self::Z(r) => r.eval_bfs_words(words, max_bits, control, &BigInt::to_string),
+            Self::Q(r) => r.eval_bfs_words(words, max_bits, control, &Rat::to_string),
+            Self::Fp(r) => r.eval_bfs_words(words, max_bits, control, &|x| x.value().to_string()),
         }
     }
 }

@@ -157,17 +157,24 @@ pub fn run_verify_safe_scheme(
         let mut seen_qnames: BTreeSet<&str> = BTreeSet::new();
         for raw_op in &req.ops {
             let (qname, op) = if let Some(lm) = req.law_module.as_deref() {
-                let scoped: BTreeMap<String, IrOperation> = ctx
+                let found = ctx
                     .ir
                     .operation_system
                     .operations
-                    .iter()
+                    .get_key_value(raw_op)
                     .filter(|(_, o)| o.module == lm)
-                    .map(|(k, v)| (k.clone(), v.clone()))
-                    .collect();
-                let (resolved_q, _) = archsig_ir::resolve_named_decl(&scoped, raw_op, "operation")?;
-                let orig = &ctx.ir.operation_system.operations[resolved_q.as_str()];
-                (orig.qname.as_str(), orig)
+                    .or_else(|| {
+                        let qualified = format!("{lm}.{raw_op}");
+                        ctx.ir
+                            .operation_system
+                            .operations
+                            .get_key_value(&qualified)
+                            .filter(|(_, o)| o.module == lm)
+                    });
+                let (resolved_q, orig) = found.ok_or_else(|| {
+                    IrError::usage("unknown_operation", format!("unknown operation `{raw_op}`"))
+                })?;
+                (resolved_q.as_str(), orig)
             } else {
                 let (resolved_q, orig) = archsig_ir::resolve_named_decl(
                     &ctx.ir.operation_system.operations,

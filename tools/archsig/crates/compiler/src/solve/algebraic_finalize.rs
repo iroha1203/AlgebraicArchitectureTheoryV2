@@ -12,12 +12,12 @@ use crate::solve::lower::LoweredSolveProblem;
 use crate::solve::restore::{
     rat_slice_to_param_map, restore_and_reeval_candidate, sort_and_reindex_candidates,
 };
-use archsig_eval::{EvalError, SlotKey, slot_key_to_ir_type};
+use archsig_eval::{EvalError, SlotKey};
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
     ApplicabilityCheck, BackendKind, EvidenceDoc, Finding, FindingCode, FindingKind, HumanGate,
-    MissingSlot, NextAction, ProofScopeKind, ResourceLimitInfo, ResponseEnvelope, Severity,
-    SourceLocation, UndeterminedCode, Verdict, WireJson, provenance_to_location,
+    NextAction, ProofScopeKind, ResourceLimitInfo, ResponseEnvelope, Severity, SourceLocation,
+    UndeterminedCode, Verdict, WireJson,
 };
 use archsig_shigure::algebra::ExprBindings;
 use archsig_shigure::algebra::halfspace::{
@@ -479,25 +479,7 @@ pub(crate) fn finalize_lower_undetermined(args: LowerUndetArgs<'_>) -> IrResultA
         locations,
         inputs_doc,
     } = args;
-    let snap = &ctx.ir.object_model.snapshots[snap_id];
-    let mslots: Vec<MissingSlot> = missing_slots
-        .iter()
-        .map(|k| {
-            let locs = snap
-                .subjects
-                .get(&k.subject)
-                .and_then(|s| provenance_to_location(&s.provenance))
-                .into_iter()
-                .collect();
-            MissingSlot {
-                snapshot: k.snapshot.clone(),
-                subject: k.subject.clone(),
-                field: k.display_field(),
-                field_type: slot_key_to_ir_type(ctx.ir, k),
-                suggested_locations: locs,
-            }
-        })
-        .collect();
+    let mslots = crate::shigure_bridge::slot_keys_to_missing_slots(ctx.ir, snap_id, missing_slots);
     let acts = if code == UndeterminedCode::UnobservedDependency {
         vec![NextAction::RunCommand {
             command: "archsig plan-obs --from <handle>".to_owned(),

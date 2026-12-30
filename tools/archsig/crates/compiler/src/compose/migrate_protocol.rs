@@ -204,57 +204,66 @@ pub(crate) fn run_migrate_protocol(
                 };
                 reg_coord(&canonical_ep, f);
             }
-            if let Some(via_name) = via
-                && let Some(op) = resolve_op_opt(ctx.ir, &mig.module, via_name)
-            {
-                let op_param_tys = map_param_types(&op.params);
-                for (op_pname, op_pty) in &op.params {
-                    if is_entity_ty(op_pty)
-                        && resolve_mig_param_strict(
-                            op_pname,
-                            Some(op_pty),
-                            &entity_params,
-                            &mig_param_by_type,
-                        )
-                        .is_none()
-                    {
+            if let Some(via_name) = via {
+                let op_opt = match resolve_op_checked(ctx.ir, &mig.module, via_name) {
+                    Ok(op) => Some(op),
+                    Err(OpResolveErr::Ambiguous(msg)) => {
                         return Ok(MigrateProtoExec::Inapplicable(format!(
-                            "migration step `{step_id}` via `{via_name}` has ambiguous entity parameter `{op_pname}` for same-type migration parameters [{}]; align parameter names with the migration declaration",
-                            entity_params.iter().cloned().collect::<Vec<_>>().join(", ")
+                            "migration step `{step_id}`: {msg}"
                         )));
                     }
-                }
-                for pa in &op.post_assigns {
-                    let op_ty = op_param_tys.get(pa.target.as_str()).copied();
-                    let Some(canonical_ep) = resolve_mig_param_strict(
-                        &pa.target,
-                        op_ty,
-                        &entity_params,
-                        &mig_param_by_type,
-                    ) else {
-                        return Ok(MigrateProtoExec::Inapplicable(format!(
-                            "migration step `{step_id}` via `{via_name}` post-assigns ambiguous entity parameter `{}`",
-                            pa.target
-                        )));
-                    };
-                    reg_coord(&canonical_ep, &pa.field);
-                }
-                if let Some(w) = &op.when_expr {
-                    let mut pairs = Vec::new();
-                    collect_param_field_pairs(w, &mut pairs);
-                    for (op_ep, f) in pairs {
-                        let op_ty = op_param_tys.get(op_ep.as_str()).copied();
+                    Err(OpResolveErr::Unknown) => None,
+                };
+                if let Some(op) = op_opt {
+                    let op_param_tys = map_param_types(&op.params);
+                    for (op_pname, op_pty) in &op.params {
+                        if is_entity_ty(op_pty)
+                            && resolve_mig_param_strict(
+                                op_pname,
+                                Some(op_pty),
+                                &entity_params,
+                                &mig_param_by_type,
+                            )
+                            .is_none()
+                        {
+                            return Ok(MigrateProtoExec::Inapplicable(format!(
+                                "migration step `{step_id}` via `{via_name}` has ambiguous entity parameter `{op_pname}` for same-type migration parameters [{}]; align parameter names with the migration declaration",
+                                entity_params.iter().cloned().collect::<Vec<_>>().join(", ")
+                            )));
+                        }
+                    }
+                    for pa in &op.post_assigns {
+                        let op_ty = op_param_tys.get(pa.target.as_str()).copied();
                         let Some(canonical_ep) = resolve_mig_param_strict(
-                            &op_ep,
+                            &pa.target,
                             op_ty,
                             &entity_params,
                             &mig_param_by_type,
                         ) else {
                             return Ok(MigrateProtoExec::Inapplicable(format!(
-                                "migration step `{step_id}` via `{via_name}` guard references ambiguous entity parameter `{op_ep}`"
+                                "migration step `{step_id}` via `{via_name}` post-assigns ambiguous entity parameter `{}`",
+                                pa.target
                             )));
                         };
-                        reg_coord(&canonical_ep, &f);
+                        reg_coord(&canonical_ep, &pa.field);
+                    }
+                    if let Some(w) = &op.when_expr {
+                        let mut pairs = Vec::new();
+                        collect_param_field_pairs(w, &mut pairs);
+                        for (op_ep, f) in pairs {
+                            let op_ty = op_param_tys.get(op_ep.as_str()).copied();
+                            let Some(canonical_ep) = resolve_mig_param_strict(
+                                &op_ep,
+                                op_ty,
+                                &entity_params,
+                                &mig_param_by_type,
+                            ) else {
+                                return Ok(MigrateProtoExec::Inapplicable(format!(
+                                    "migration step `{step_id}` via `{via_name}` guard references ambiguous entity parameter `{op_ep}`"
+                                )));
+                            };
+                            reg_coord(&canonical_ep, &f);
+                        }
                     }
                 }
             }
@@ -374,11 +383,20 @@ pub(crate) fn run_migrate_protocol(
         let mut updates = id_updates.clone();
         let mut domain_laws = Vec::new();
         if let Some(via_name) = &st.via {
-            let Some(op) = resolve_op_opt(ctx.ir, &mig.module, via_name) else {
-                return Ok(MigrateProtoExec::Inapplicable(format!(
-                    "step `{}` references unknown operation `{via_name}`",
-                    st.id
-                )));
+            let op = match resolve_op_checked(ctx.ir, &mig.module, via_name) {
+                Ok(op) => op,
+                Err(OpResolveErr::Ambiguous(msg)) => {
+                    return Ok(MigrateProtoExec::Inapplicable(format!(
+                        "step `{}`: {msg}",
+                        st.id
+                    )));
+                }
+                Err(OpResolveErr::Unknown) => {
+                    return Ok(MigrateProtoExec::Inapplicable(format!(
+                        "step `{}` references unknown operation `{via_name}`",
+                        st.id
+                    )));
+                }
             };
             if let Some((arg_name, _)) = op.params.iter().find(|(_, ty)| !is_entity_ty(ty)) {
                 return Ok(MigrateProtoExec::Inapplicable(format!(
@@ -854,12 +872,26 @@ fn eval_path_spec(
     }
 }
 
-fn resolve_op_opt<'a>(ir: &'a UnifiedIr, module: &str, name: &str) -> Option<&'a IrOperation> {
-    ir.operation_system.operations.get(name).or_else(|| {
-        ir.operation_system
-            .operations
-            .get(&format!("{module}.{name}"))
-    })
+enum OpResolveErr {
+    Unknown,
+    Ambiguous(String),
+}
+
+fn resolve_op_checked<'a>(
+    ir: &'a UnifiedIr,
+    module: &str,
+    name: &str,
+) -> Result<&'a IrOperation, OpResolveErr> {
+    match archsig_ir::resolve_named_decl_in_module(
+        &ir.operation_system.operations,
+        module,
+        name,
+        "operation",
+    ) {
+        Ok((_, op)) => Ok(op),
+        Err(e) if e.code == "ambiguous_operation" => Err(OpResolveErr::Ambiguous(e.message)),
+        Err(_) => Err(OpResolveErr::Unknown),
+    }
 }
 
 fn is_entity_ty(ty: &ResolvedType) -> bool {
@@ -1045,4 +1077,67 @@ fn collect_param_field_pairs(expr: &TypedExpr, out: &mut Vec<(String, String)>) 
             out.push((p.clone(), field.clone()));
         }
     });
+}
+
+#[cfg(test)]
+mod op_resolve_tests {
+    use super::*;
+    use archsig_lang::check::check_bundle;
+    use archsig_lang::parser::{
+        archmap::parse_archmap_file, law::parse_law_file, schema::parse_schema_file,
+        workspace::parse_workspace_file,
+    };
+    use archsig_lang::span::SourceFile;
+
+    #[test]
+    fn resolve_op_checked_detects_ambiguous_operation_across_modules() {
+        let f0 = SourceFile::new(
+            0,
+            "archsig.workspace".to_owned(),
+            "workspace T { root \".\"; schemas [\"a.atoms\"]; laws [\"a.law\", \"b.law\"]; maps [\"a.archmap\"]; }\n".to_owned(),
+        );
+        let f1 = SourceFile::new(
+            1,
+            "a.atoms".to_owned(),
+            "schema S version 1 { entity E \"e\" { a: Z \"a\"; } }\n".to_owned(),
+        );
+        let f2 = SourceFile::new(
+            2,
+            "a.law".to_owned(),
+            "law ModA using S { operation step_op(x: E) { x.a' = x.a + 1; } }\n".to_owned(),
+        );
+        let f3 = SourceFile::new(
+            3,
+            "b.law".to_owned(),
+            "law ModB using S { operation step_op(x: E) { x.a' = x.a + 2; } }\n".to_owned(),
+        );
+        let f4 = SourceFile::new(
+            4,
+            "a.archmap".to_owned(),
+            "archmap M using S { origin o1 observed via static_analysis @ \"a.rs:1\"; snapshot s1 by o1 { subject e1: E { a = 0; } } }\n".to_owned(),
+        );
+        let bundle = check_bundle(
+            vec![f0.clone(), f1.clone(), f2.clone(), f3.clone(), f4.clone()],
+            &parse_workspace_file(&f0).unwrap(),
+            &[parse_schema_file(&f1).unwrap()],
+            &[parse_law_file(&f2).unwrap(), parse_law_file(&f3).unwrap()],
+            &[parse_archmap_file(&f4).unwrap()],
+            None,
+        )
+        .unwrap();
+        let ir = archsig_ir::lower_bundle(&bundle, None).unwrap();
+
+        // Different module using unqualified `step_op` must report Ambiguous instead of Unknown/silent pick.
+        assert!(matches!(
+            resolve_op_checked(&ir, "ModC", "step_op"),
+            Err(OpResolveErr::Ambiguous(_))
+        ));
+        // Own module `ModA` still resolves unambiguously to `ModA.step_op`.
+        assert_eq!(
+            resolve_op_checked(&ir, "ModA", "step_op")
+                .ok()
+                .map(|o| o.qname.as_str()),
+            Some("ModA.step_op")
+        );
+    }
 }
