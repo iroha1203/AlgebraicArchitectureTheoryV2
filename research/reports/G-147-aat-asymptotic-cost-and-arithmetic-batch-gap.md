@@ -263,8 +263,8 @@ $`B_i`$ が $`a_i\times b_i`$ ブロックなら、端点 $`A_{ij},D_{ij}`$ は�
 ```math
  \begin{split}
  H_M&= M\sum_{e\in L(E^+)}\iota_D(e)+
-       \sum_i\iota_D\left(B_i(Y)-\sum_{j=1}^{m_i} A_{ij} f^h D_{ij}\right),\\
- M&>C\sum_i m_i .
+       \sum_i\iota_D\left(B_i(Y)-\sum_{j=1}^{m_i} A_{ij} f^h D_{ij}\right),
+ \\ M&>C\sum_i m_i .
  \end{split}                                                           \tag{15}
 ```
 $`M`$ は整数であり、各違反の式を $`M`$ 個並べてもよい。最適化では補助操作の使用を強制しない。
@@ -400,9 +400,9 @@ $`v t v^{-1}`$ と $`t`$ は台が交わらない。従って交換子の位数�
 [開予想] $`E^+`$ の文字と共用しない新しい文字を使って、次のリストの費用を最小にする。
 ```math
  \begin{aligned}
- J&=\sum_{e\in L(E^+)}\iota_D(e),\\
- W&=F-\sum_{i=1}^r A_i X D_i-C_1 h D'_1-C_2 h D'_2,\\
- H_M&=M J+\iota_D(X)+\iota_D(W),\qquad M=B+2C+1 .
+ J&=\sum_{e\in L(E^+)}\iota_D(e),
+ \\ W&=F-\sum_{i=1}^r A_i X D_i-C_1 h D'_1-C_2 h D'_2,
+ \\ H_M&=M J+\iota_D(X)+\iota_D(W),\qquad M=B+2C+1 .
  \end{aligned}                                                        \tag{18}
 ```
 これは (15) の二つの要求 $`X`$ と $`F-\sum A_iXD_i`$ で、後者だけに二対の端点を許す場合である。
@@ -466,10 +466,10 @@ T を外せば、(16) の厳密解があるかという問いは依然として�
 係数の変更に合わせて同じ構成を使え、$`s=2m+2`$ とすると、任意の零でない可換環 $`D`$ で
 ```math
  \begin{split}
-   r_D^A(b)&\ge b+b q_D^{\mathcal P}/K,\\
-   r_D^A(b)=b&\ \Longrightarrow\ r_D^{\mathcal P}(b)=0,\\
-   r_D^{\mathcal P}(b)=0&\ \Longrightarrow\
-       r_D^A(sb)=sb,\qquad r_D^A((s+1)b)=(s+1)b .
+   r_D^A(b)&\ge b+b q_D^{\mathcal P}/K,
+   \\ r_D^A(b)=b&\ \Longrightarrow\ r_D^{\mathcal P}(b)=0,
+   \\ r_D^{\mathcal P}(b)=0&\ \Longrightarrow
+       \ r_D^A(sb)=sb,\qquad r_D^A((s+1)b)=(s+1)b .
  \end{split}                                                            \tag{19}
 ```
 単項イデアル整域では一行目の $`b q_D^{\mathcal P}`$ を $`r_D^{\mathcal P}(b)`$ にできる。
