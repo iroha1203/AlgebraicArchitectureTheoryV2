@@ -23,35 +23,35 @@ archmap ArchSigCrates using ArchSigArch {
 
   origin read_common_entry observed via llm_candidate @ "crates/common/src/lib.rs:4-11" note "archsig-common production module tree without external runtime/parser/codegen";
 
-  origin read_lang_entry observed via llm_candidate @ "crates/lang/src/lib.rs:1-14" note "archsig-lang production module tree without external runtime/parser/codegen";
+  origin read_lang_entry observed via llm_candidate @ "crates/lang/src/lib.rs:1-17" note "archsig-lang production module tree without external runtime/parser/codegen";
 
   origin read_shigure_entry observed via llm_candidate @ "crates/shigure/src/lib.rs:1-10" note "archsig-shigure pure algebraic/discrete module tree without external runtime/parser/codegen";
 
-  origin read_ir_entry observed via llm_candidate @ "crates/ir/src/lib.rs:1-25" note "archsig-ir module tree without external runtime/parser/codegen";
+  origin read_ir_entry observed via llm_candidate @ "crates/ir/src/lib.rs:1-26" note "archsig-ir module tree without external runtime/parser/codegen";
 
   origin read_eval_entry observed via llm_candidate @ "crates/eval/src/lib.rs:1-28" note "archsig-eval module tree without external runtime/parser/codegen";
 
-  origin read_compiler_entry observed via llm_candidate @ "crates/compiler/src/lib.rs:1-49" note "archsig-compiler module tree without external runtime/parser/codegen";
+  origin read_compiler_entry observed via llm_candidate @ "crates/compiler/src/lib.rs:1-50" note "archsig-compiler module tree without external runtime/parser/codegen";
 
   origin read_tla_entry observed via llm_candidate @ "crates/tla/src/lib.rs:1-20" note "archsig-tla production module tree without external runtime/parser/codegen";
 
-  origin read_tla_export observed via llm_candidate @ "crates/tla/src/export.rs:669-711" note "render_tla_module_ext/render_tla_cfg_ext/publish_output_dir pure Rust TLA+ file generation without Java/TLC invocation";
+  origin read_tla_export observed via llm_candidate @ "crates/tla/src/export.rs:669-728" note "render_tla_module_ext/render_tla_cfg_ext/publish_output_dir pure Rust TLA+ file generation without Java/TLC invocation";
 
-  origin read_tla_ingest observed via llm_candidate @ "crates/tla/src/ingest.rs:295-315" note "parse_mapping_bytes/parse_tlc_log_ext pure Rust TLC log parsing without Java/TLC invocation";
+  origin read_tla_ingest observed via llm_candidate @ "crates/tla/src/ingest.rs:296-312" note "parse_mapping_bytes/parse_tlc_log_ext pure Rust TLC log parsing without Java/TLC invocation";
 
   origin read_cli_modules observed via llm_candidate @ "crates/cli/src/lib.rs:1-18" note "archsig-cli module list without external runtime/parser/codegen";
 
   origin read_cli_spec observed via llm_candidate @ "crates/cli/src/spec.rs:207-693" note "COMMAND_SPECS implementation defining 16 top-level CLI subcommands";
 
-  origin read_cli_dispatch observed via llm_candidate @ "crates/cli/src/lib.rs:33-160" note "run_cli_with_control routing normal responses through output::emit_result and early errors through render_standalone_error";
+  origin read_cli_dispatch observed via llm_candidate @ "crates/cli/src/lib.rs:33-173" note "run_cli_with_control routing normal responses through output::emit_result and early errors through render_standalone_error";
 
   origin read_cli_output observed via llm_candidate @ "crates/cli/src/output.rs:28-74" note "output::emit_result calling env.validate before emitting responses";
 
-  origin read_cli_limit_err observed via llm_candidate @ "crates/cli/src/lib.rs:171-217" note "error_envelope mapping ResourceLimitExceeded to Verdict::Undetermined (exit 2)";
+  origin read_cli_limit_err observed via llm_candidate @ "crates/cli/src/lib.rs:175-232" note "error_envelope mapping ResourceLimitExceeded to Verdict::Undetermined (exit 2)";
 
-  origin read_cli_lower_ir observed via llm_candidate @ "crates/cli/src/loader.rs:28-56" note "LoadedContext::lower_ir constructing UnifiedIr once";
+  origin read_cli_lower_ir observed via llm_candidate @ "crates/cli/src/loader.rs:29-57" note "LoadedContext::lower_ir and lower_ir_with_options constructing UnifiedIr once";
 
-  origin read_cli_compute_entry observed via llm_candidate @ "crates/cli/src/cmd_compute.rs:55-85" note "run_ir_compute invoking LoadedContext::lower_ir before executing workspace compute commands";
+  origin read_cli_compute_entry observed via llm_candidate @ "crates/cli/src/cmd_compute.rs:55-142" note "run_ir_compute / run_ir_compute_for_snapshot_opts invoking LoadedContext::lower_ir_with_options before executing workspace compute commands";
 
   origin read_ir_envelope observed via llm_candidate @ "crates/ir/src/envelope.rs:15-16" note "RESPONSE_FORMAT archsig.response/1 constant";
 

@@ -88,7 +88,7 @@ origin code_llm proposed via llm_candidate @ "src/pool_config.rs:40-48" note "un
 
 ## 3. Conflict Triage and Resolution Workflow
 
-When multiple origins disagree on the same slot, record competing values via `--candidate`, prioritize confirmation with `triage`, then resolve into `v2 extends v1`:
+When multiple origins disagree on the same slot (including finite `Text` candidates), record competing values via `--candidate`, prioritize confirmation with `triage`, or compare independent observer snapshots directly with `triage --compare`:
 
 ```sh
 archsig record --workspace "$ws" --map maps/cfg.archmap --snapshot v1 \
@@ -96,13 +96,16 @@ archsig record --workspace "$ws" --map maps/cfg.archmap --snapshot v1 \
   --at src/pool_config.rs:40-48 --note "wrapper pool cap mismatch" --set p1.max_conns=64
 
 archsig triage --workspace "$ws" --snapshot v1 -H
+# Or compare two or more independent observer snapshots directly:
+archsig triage --workspace "$ws" --compare obs_a obs_b -H
 ```
 
-- `verdict: "refuted"` (exit `1`): reports minimal conflict sets (MUS), priority (`high_llm_candidate` -> `medium_conflict` -> `low_unverified`), 1-based `locations[]`, minimal confirmation supports (`candidates[]`), and HumanGate `confirm_observation`.
+- `verdict: "refuted"` (exit `1`): reports minimal conflict sets (MUS) / verdict-flipping slots, priority (`high_llm_candidate` -> `medium_conflict` -> `low_unverified`), 1-based `locations[]`, minimal confirmation supports (`candidates[]`), and HumanGate `confirm_observation`.
 - After human inspection of the cited lines:
-  - Withdraw an incorrect candidate: `archsig record --map maps/cfg.archmap --snapshot v1 --remove candidate p1.max_conns`
-  - Or confirm the winning value in a new revision and diff:
+  - Promote the human-confirmed triage candidate directly as `observed via human_adopted`:
     ```sh
-    archsig record --map maps/cfg.archmap --snapshot v2 --extends v1 --origin sa_core --mode observed --via static_analysis --at src/pool_config.rs:40-48 --set p1.max_conns=64
+    archsig record --workspace "$ws" --map maps/cfg.archmap \
+      --adopt <triage_handle>#<idx> --snapshot v2 --extends v1
     archsig diff v1 v2 --target PoolRules.pool_cap_ok
     ```
+  - Or withdraw an incorrect candidate (`archsig record --map maps/cfg.archmap --snapshot v1 --remove candidate p1.max_conns`) and record the confirmed value in `v2 extends v1`.

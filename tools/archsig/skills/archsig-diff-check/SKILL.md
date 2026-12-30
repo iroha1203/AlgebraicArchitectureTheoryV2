@@ -1,6 +1,6 @@
 ---
 name: archsig-diff-check
-description: Check whether a pull request or local code diff conforms to existing ArchSig 0.6.1 design rules and measure its impact. Requires an already initialized ArchSig workspace with schemas, laws, and maps; if none exists, stops and guides the user to create initial laws and workspace first instead of guessing. Runs freshness detection, `diff --impact --changed -` (with unmodeled path detection), 4-stage lock recovery, incremental `v2 extends v1` observation, `verify --from-diff` / `verify`, `diff`, and optional `compose --merge`.
+description: Check whether a pull request or local code diff conforms to existing ArchSig 0.6.1 design rules and measure its impact. Requires an already initialized ArchSig workspace with schemas, laws, and maps; if none exists, stops and guides the user to create initial laws and workspace first instead of guessing. Runs freshness detection, `diff --impact --changed-diff -` / `--changed -` (with unmodeled path detection), 4-stage lock recovery, incremental `v2 extends v1` observation, `verify --from-diff` / `verify`, `diff`, and optional `compose --merge`.
 compatibility: Requires a single archsig 0.6.1 binary (semantics archsig/0.6.0) matching the host OS/CPU, an existing ArchSig workspace, and sibling `../_shared/` directory. No Python runtime required for core operation.
 ---
 
@@ -79,7 +79,7 @@ Never overwrite `stale_content` anchors blindly. Follow [Core Rules §4](../_sha
 "$cli" status --workspace "$ws/archsig.workspace" --root "$repo" --freshness
 # If Step 3 updated `.archmap` (via `record` or `--relocate`), refresh the `diff --impact` handle
 # so `verify --from-diff` matches the current `ir_digest` (otherwise it fails closed with `stale_diff_handle`):
-git -C "$repo" diff --name-only | "$cli" diff --workspace "$ws/archsig.workspace" --root "$repo" --impact --changed -
+git -C "$repo" diff -U0 | "$cli" diff --workspace "$ws/archsig.workspace" --root "$repo" --impact --changed-diff -
 # Single-pass incremental re-verification using the latest `diff --impact` handle (accepts `--baseline <v_base_verify_handle>` across `extends` ancestors; skips baseline when 0 invariants are unaffected):
 "$cli" verify --workspace "$ws/archsig.workspace" --root "$repo" --snapshot <v_next> --from-diff <h_dif> [--baseline <h_ver_base>] -H
 # Or full verification on the new snapshot (`--locked` scopes anchor freshness checks to `<v_next>` and its `extends` ancestor chain):
