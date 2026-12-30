@@ -37,6 +37,17 @@ pub struct PartialVerifyArgs<'a> {
     pub jobs: usize,
 }
 
+fn build_partial_inputs_doc(snap_id: &str, include_optional: bool) -> WireJson {
+    if include_optional {
+        WireJson::obj([
+            ("snapshot", WireJson::Str(snap_id.to_owned())),
+            ("include_optional", WireJson::Bool(true)),
+        ])
+    } else {
+        WireJson::obj([("snapshot", WireJson::Str(snap_id.to_owned()))])
+    }
+}
+
 pub fn run_verify_partial_with_jobs(
     ctx: &CompileCtx<'_>,
     args: PartialVerifyArgs<'_>,
@@ -171,7 +182,7 @@ pub fn run_verify_partial_with_jobs(
                     signal,
                     detail,
                     vec![BackendKind::Partial],
-                    WireJson::obj([("snapshot", WireJson::Str(snap_id.to_owned()))]),
+                    build_partial_inputs_doc(snap_id, include_optional),
                 );
             }
             prepared_items.push(PreparedSubject::Item {
@@ -203,7 +214,7 @@ pub fn run_verify_partial_with_jobs(
                         "verify",
                         canonical_args,
                         vec![BackendKind::Partial],
-                        WireJson::obj([("snapshot", WireJson::Str(snap_id.to_owned()))]),
+                        build_partial_inputs_doc(snap_id, include_optional),
                         e,
                     );
                 }
@@ -343,7 +354,7 @@ pub fn run_verify_partial_with_jobs(
                             signal,
                             detail,
                             vec![BackendKind::Partial],
-                            WireJson::obj([("snapshot", WireJson::Str(snap_id.to_owned()))]),
+                            build_partial_inputs_doc(snap_id, include_optional),
                         );
                     }
                     PartialSubjectPrep::Undetermined(u) => {
@@ -421,17 +432,10 @@ pub fn run_verify_partial_with_jobs(
                                         cache_key,
                                         snap_id: Some(snap_id),
                                         backends_used: vec![BackendKind::Partial],
-                                        inputs_doc: if include_optional {
-                                            WireJson::obj([
-                                                ("snapshot", WireJson::Str(snap_id.to_owned())),
-                                                ("include_optional", WireJson::Bool(true)),
-                                            ])
-                                        } else {
-                                            WireJson::obj([(
-                                                "snapshot",
-                                                WireJson::Str(snap_id.to_owned()),
-                                            )])
-                                        },
+                                        inputs_doc: build_partial_inputs_doc(
+                                            snap_id,
+                                            include_optional,
+                                        ),
                                     },
                                     e,
                                 );
@@ -698,16 +702,7 @@ fn finalize_partial_result(
     optional_warnings: &[Finding],
     include_optional: bool,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
-    let partial_inputs_doc = || -> WireJson {
-        if include_optional {
-            WireJson::obj([
-                ("snapshot", WireJson::Str(snap_id.to_owned())),
-                ("include_optional", WireJson::Bool(true)),
-            ])
-        } else {
-            WireJson::obj([("snapshot", WireJson::Str(snap_id.to_owned()))])
-        }
-    };
+    let partial_inputs_doc = || -> WireJson { build_partial_inputs_doc(snap_id, include_optional) };
     let mut missing_slot_entries: Vec<MissingSlot> =
         build_missing_slot_entries(ctx.ir, &acc.missing_all);
     missing_slot_entries.sort_by(|a, b| a.subject.cmp(&b.subject).then(a.field.cmp(&b.field)));
@@ -749,7 +744,7 @@ fn finalize_partial_result(
                         sig,
                         detail,
                         vec![BackendKind::Partial],
-                        WireJson::obj([("snapshot", WireJson::Str(snap_id.to_owned()))]),
+                        partial_inputs_doc(),
                     );
                 }
                 crate::verify::open_domain::OpenDomainRefutationFilter::AllUnpreserved {
@@ -898,7 +893,7 @@ fn finalize_partial_result(
                 sig,
                 detail,
                 vec![BackendKind::Partial],
-                WireJson::obj([("snapshot", WireJson::Str(snap_id.to_owned()))]),
+                partial_inputs_doc(),
             );
         }
         let pos_uncovered = open_report.has_type_wide_forall && !open_report.all_covered;

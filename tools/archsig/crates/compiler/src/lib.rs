@@ -13,6 +13,7 @@ pub(crate) mod shigure_silence;
 pub(crate) mod snapshot_ref_graph;
 pub(crate) mod solve;
 pub(crate) mod triage;
+pub(crate) mod typed_expr_specialize;
 pub(crate) mod verify;
 
 pub use compose::{ComposeMode, ComposeRequest, compile_and_run_compose};

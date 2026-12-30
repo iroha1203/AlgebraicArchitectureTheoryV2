@@ -1157,7 +1157,7 @@ impl ParetoBackend<BigInt> for ZBackend {
 
 impl<C: FieldCoeff> ParetoBackend<C> for FieldBackend<C> {
     fn from_lit(lit: &ScalarLit, zero: &C) -> Result<C, SilenceReason> {
-        scalar_lit_to_field(lit, zero)
+        zero.cast_scalar_lit(lit).map_err(map_algebra_silence)
     }
 
     fn is_invertible_square(mat: &[Vec<C>], d: usize, zero: &C) -> Result<bool, SilenceReason> {
@@ -1280,43 +1280,6 @@ impl<C: FieldCoeff> ParetoBackend<C> for FieldBackend<C> {
     }
 }
 
-fn scalar_lit_to_field<C: FieldCoeff>(lit: &ScalarLit, zero: &C) -> Result<C, SilenceReason> {
-    match lit {
-        ScalarLit::Z(n) => Ok(bigint_to_ring(n, zero)),
-        ScalarLit::Q { num, den } => {
-            let num_c = bigint_to_ring(num, zero);
-            let den_c = bigint_to_ring(den, zero);
-            let inv =
-                den_c
-                    .coeff_inv()
-                    .ok_or_else(|| SilenceReason::ApplicabilityConditionNotMet {
-                        condition: "nonzero_denominator".to_owned(),
-                        detail: "denominator is zero in field".to_owned(),
-                    })?;
-            Ok(num_c.mul_ref(&inv))
-        }
-        ScalarLit::Fp { value, .. } => Ok(bigint_to_ring(&BigInt::from(value.clone()), zero)),
-    }
-}
-
-fn bigint_to_ring<C: RingCoeff>(n: &BigInt, zero: &C) -> C {
-    use num_traits::Signed;
-    let abs = n.abs();
-    let mag_bytes = abs.to_u32_digits().1;
-    let two_pow_32 = {
-        let mut acc = zero.one_like();
-        for _ in 0..32 {
-            acc = acc.add_ref(&acc);
-        }
-        acc
-    };
-    let mut val = zero.zero_like();
-    for &digit in mag_bytes.iter().rev() {
-        val = val.mul_ref(&two_pow_32).add_ref(&zero.u32_like(digit));
-    }
-    if n.is_negative() { val.neg_ref() } else { val }
-}
-
 fn big_to_c<B: ParetoBackend<C>, C: RingCoeff>(z: &BigInt, zero: &C) -> Result<C, SilenceReason> {
     B::from_lit(&ScalarLit::Z(z.clone()), zero)
 }
@@ -1373,5 +1336,23 @@ fn is_supported_by_positive_weights(pts: &[(Rat, Rat)], idx: usize) -> bool {
     match (lower, upper) {
         (Some(lo), Some(hi)) => lo <= hi,
         _ => true,
+    }
+}
+
+#[cfg(test)]
+mod field_lit_guard_tests {
+    use super::*;
+    use crate::algebra::scalar::FpElem;
+    use num_bigint::BigUint;
+
+    #[test]
+    fn field_backend_from_lit_rejects_fp_modulus_mismatch() {
+        let zero_f5 = FpElem::try_zero(BigUint::from(5u32)).unwrap();
+        let lit_f7 = ScalarLit::fp(BigInt::from(3), BigUint::from(7u32)).unwrap();
+        let res = FieldBackend::<FpElem>::from_lit(&lit_f7, &zero_f5);
+        assert!(
+            res.is_err(),
+            "Fp(7) literal must be rejected when solving over Fp(5)"
+        );
     }
 }

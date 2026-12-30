@@ -766,10 +766,6 @@ fn collect_used_fields_inlined(
     }
 }
 
-pub(super) fn ctor_paths_match(a: &str, b: &str) -> bool {
-    a == b || a.ends_with(&format!(".{b}")) || b.ends_with(&format!(".{a}"))
-}
-
 /// 有限制御 `IrValue`（特に `.archmap` 由来の短縮コンストラクタ名）をスキーマの完全修飾 `ctor.qname` へ正規化する。
 pub(super) fn canonicalize_control_value(
     ir: &UnifiedIr,
@@ -791,7 +787,10 @@ pub(super) fn canonicalize_control_value(
             .map(IrValue::Tuple),
         (ResolvedType::Data(dq), IrValue::Ctor { path, args }) => {
             let dt = ir.object_model.data_types.get(dq)?;
-            let ctor = dt.ctors.iter().find(|c| ctor_paths_match(&c.qname, path))?;
+            let ctor = dt
+                .ctors
+                .iter()
+                .find(|c| crate::typed_expr_specialize::ctor_paths_match(&c.qname, path))?;
             if ctor.args.len() != args.len() {
                 return None;
             }

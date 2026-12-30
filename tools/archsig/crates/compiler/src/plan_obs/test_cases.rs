@@ -178,68 +178,37 @@ pub(crate) fn run_plan_obs_test_cases(
     req: &PlanObsRequest,
     cache_key: &CommandCacheKey,
     canonical_args: &str,
+    preloaded_diff: Option<crate::shigure_bridge::LoadedDiffImpact>,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
     // 1. `--from-tla <tla-ingest-handle>` 経路（B8）
     if let Some(raw_tla) = &req.from_tla {
         return run_test_cases_from_tla(ctx, req, raw_tla, cache_key, canonical_args);
     }
 
-    // 2. `--from-diff <diff-handle>` の読み込みと検証（B10）
+    // 2. `--from-diff <diff-handle>` の読み込みと検証（B10: `plan_obs/mod.rs` で事前検証済みなら再利用）
     let mut diff_affected_decls: Option<BTreeSet<String>> = None;
     let mut diff_unmodeled_paths: Vec<String> = Vec::new();
     let mut diff_matched_anchors: Vec<String> = Vec::new();
-    if let Some(raw_diff) = &req.from_diff {
+    if let Some(loaded_diff) = preloaded_diff {
+        diff_affected_decls = Some(loaded_diff.affected_law_decls);
+        diff_unmodeled_paths = loaded_diff.unmodeled_paths;
+        diff_matched_anchors = loaded_diff.matched_anchors;
+    } else if let Some(raw_diff) = &req.from_diff {
         let Some(sd) = ctx.state_dir else {
             return Err(IrError::usage(
                 "missing_state_dir",
                 "`plan-obs --test-cases --from-diff` requires a persistent state directory",
             ));
         };
-        let href = HandleRef::parse(raw_diff)?;
-        let loaded = load_handle_checked(sd, &href, &ctx.ir.ir_digest)?;
-        if loaded.stored.envelope.command != "diff" {
-            return Err(IrError::usage(
-                "invalid_handle",
-                format!(
-                    "`--from-diff {}` expects a `diff --impact` handle, got command `{}`",
-                    href.handle, loaded.stored.envelope.command
-                ),
-            ));
-        }
-        let ev = load_evidence(sd, &href.handle)?;
-        let Some(cone) = ev.certificates.get("invalidation_cone") else {
-            return Err(IrError::usage(
-                "invalid_handle",
-                format!(
-                    "`--from-diff {}` is not a `diff --impact` handle (missing `invalidation_cone` certificate)",
-                    href.handle
-                ),
-            ));
-        };
-        let cone_obj = cone.as_obj("certificates.invalidation_cone")?;
-        let mut affected = BTreeSet::new();
-        if let Some(WireJson::Arr(decls)) = cone_obj.get("affected_law_decls") {
-            for d in decls {
-                if let WireJson::Str(s) = d {
-                    affected.insert(s.clone());
-                }
-            }
-        }
-        if let Some(WireJson::Arr(unm)) = cone_obj.get("unmodeled_paths") {
-            for u in unm {
-                if let WireJson::Str(s) = u {
-                    diff_unmodeled_paths.push(s.clone());
-                }
-            }
-        }
-        if let Some(WireJson::Arr(mat)) = cone_obj.get("matched_anchors") {
-            for m in mat {
-                if let WireJson::Str(s) = m {
-                    diff_matched_anchors.push(s.clone());
-                }
-            }
-        }
-        diff_affected_decls = Some(affected);
+        let loaded_diff = crate::shigure_bridge::load_and_validate_diff_handle(
+            sd,
+            raw_diff,
+            &ctx.ir.ir_digest,
+            true,
+        )?;
+        diff_affected_decls = Some(loaded_diff.affected_law_decls);
+        diff_unmodeled_paths = loaded_diff.unmodeled_paths;
+        diff_matched_anchors = loaded_diff.matched_anchors;
     }
 
     let snap_id = match resolve_target_snapshot(ctx.ir, req.snapshot.as_deref()) {

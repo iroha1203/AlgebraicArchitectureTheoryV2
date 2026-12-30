@@ -251,3 +251,109 @@ pub fn verify_minimal_hitting_sets(
     }
     true
 }
+
+/// 大きさ `k = indices.len()` の組合せを辞書式次順へ進める（`n` 要素から `k` 要素）。
+pub(crate) fn next_comb(indices: &mut [usize], n: usize) -> bool {
+    let k = indices.len();
+    for i in (0..k).rev() {
+        if indices[i] < n - k + i {
+            indices[i] += 1;
+            for j in (i + 1)..k {
+                indices[j] = indices[j - 1] + 1;
+            }
+            return true;
+        }
+    }
+    false
+}
+
+/// 共通の `u64` ビットマスク包含極小横断集合列挙（最大 64 要素、`max_obs_indices`・`max_subset_steps`・中断を遵守）。
+pub(crate) fn enumerate_minimal_hitting_sets_u64(
+    universe_size: usize,
+    unique_masks: &[u64],
+    item_label: &str,
+) -> Result<Vec<u64>, crate::ir::result::SilenceReason> {
+    use crate::ir::result::SilenceReason;
+    if unique_masks.is_empty() {
+        return Ok(vec![0]);
+    }
+    if unique_masks.contains(&0) {
+        return Ok(Vec::new());
+    }
+    let limits = crate::limits::active_limits();
+    if universe_size > limits.max_obs_indices {
+        return Err(SilenceReason::ResourceLimitExceeded {
+            limit_name: "max_obs_indices".to_owned(),
+            limit: limits.max_obs_indices as u64,
+            observed: universe_size as u64,
+            detail: format!(
+                "{item_label} count {universe_size} exceeds max_obs_indices ({})",
+                limits.max_obs_indices
+            ),
+        });
+    }
+    if universe_size > u64::BITS as usize {
+        return Err(SilenceReason::FiniteEnumerationOutOfScope {
+            detail: format!("{item_label} count {universe_size} exceeds 64-bit mask"),
+        });
+    }
+    let mut minimal_masks: Vec<u64> = Vec::new();
+    let mut visited = 0usize;
+    for size in 1..=universe_size {
+        let mut indices: Vec<usize> = (0..size).collect();
+        loop {
+            visited += 1;
+            if visited & 63 == 0 {
+                crate::control::check_cancelled_silence(&format!(
+                    "minimal {item_label} subset search"
+                ))?;
+            }
+            if visited > limits.max_subset_steps {
+                return Err(SilenceReason::ResourceLimitExceeded {
+                    limit_name: "max_subset_steps".to_owned(),
+                    limit: limits.max_subset_steps as u64,
+                    observed: visited as u64,
+                    detail: format!(
+                        "minimal {item_label} subset search exceeded step limit ({})",
+                        limits.max_subset_steps
+                    ),
+                });
+            }
+            let mut mask = 0u64;
+            for &idx in &indices {
+                mask |= 1u64 << idx;
+            }
+            if minimal_masks.iter().all(|&min| (mask & min) != min)
+                && unique_masks.iter().all(|&dm| (dm & mask) != 0)
+            {
+                minimal_masks.push(mask);
+            }
+            if !next_comb(&mut indices, universe_size) {
+                break;
+            }
+        }
+    }
+    Ok(minimal_masks)
+}
+
+#[cfg(test)]
+mod u64_guard_tests {
+    use super::*;
+    use crate::ir::result::SilenceReason;
+    use crate::limits::ShigureLimits;
+
+    #[test]
+    fn u64_hitting_set_rejects_universe_over_64() {
+        let mut limits = ShigureLimits::default();
+        limits.max_obs_indices = 128;
+        let ctrl = archsig_common::control::Control::unlimited();
+        let res = crate::control::run_with_context(&limits, &ctrl, || {
+            enumerate_minimal_hitting_sets_u64(65, &[1u64], "observation")
+        });
+        assert!(matches!(
+            res,
+            Err(SilenceReason::FiniteEnumerationOutOfScope { ref detail })
+                if detail.contains("64-bit mask")
+        ));
+    }
+}

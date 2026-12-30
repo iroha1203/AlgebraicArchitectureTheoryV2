@@ -732,81 +732,9 @@ pub(super) fn enumerate_minimal_hitting_sets(
     m_queries: usize,
     unique_masks: &[u64],
 ) -> Result<Vec<u64>, SilenceReason> {
-    if unique_masks.is_empty() {
-        return Ok(vec![0]);
-    }
-    if unique_masks.contains(&0) {
-        return Ok(Vec::new());
-    }
-    let limits = crate::limits::active_limits();
-    if m_queries > limits.max_obs_indices {
-        return Err(SilenceReason::ResourceLimitExceeded {
-            limit_name: "max_obs_indices".to_owned(),
-            limit: limits.max_obs_indices as u64,
-            observed: m_queries as u64,
-            detail: format!(
-                "query count {m_queries} exceeds max_obs_indices ({})",
-                limits.max_obs_indices
-            ),
-        });
-    }
-    if m_queries > u64::BITS as usize {
-        return Err(SilenceReason::FiniteEnumerationOutOfScope {
-            detail: format!("query count {m_queries} exceeds 64-bit mask"),
-        });
-    }
-    let mut minimal_masks: Vec<u64> = Vec::new();
-    let mut visited = 0usize;
-    for size in 1..=m_queries {
-        let mut indices: Vec<usize> = (0..size).collect();
-        loop {
-            visited += 1;
-            if visited & 63 == 0
-                && let Some(sig) = crate::control::is_cancelled()
-            {
-                return Err(SilenceReason::ApplicabilityConditionNotMet {
-                    condition: format!("cancelled:{}", sig.wire()),
-                    detail: "minimal hitting set search interrupted".to_owned(),
-                });
-            }
-            if visited > limits.max_subset_steps {
-                return Err(SilenceReason::ResourceLimitExceeded {
-                    limit_name: "max_subset_steps".to_owned(),
-                    limit: limits.max_subset_steps as u64,
-                    observed: visited as u64,
-                    detail: format!(
-                        "minimal query subset search exceeded step limit ({})",
-                        limits.max_subset_steps
-                    ),
-                });
-            }
-            let mut mask = 0u64;
-            for &idx in &indices {
-                mask |= 1u64 << idx;
-            }
-            if minimal_masks.iter().all(|&min| (mask & min) != min)
-                && unique_masks.iter().all(|&dm| (dm & mask) != 0)
-            {
-                minimal_masks.push(mask);
-            }
-            if !next_comb(&mut indices, m_queries) {
-                break;
-            }
-        }
-    }
-    Ok(minimal_masks)
-}
-
-fn next_comb(indices: &mut [usize], n: usize) -> bool {
-    let k = indices.len();
-    for i in (0..k).rev() {
-        if indices[i] < n - k + i {
-            indices[i] += 1;
-            for j in (i + 1)..k {
-                indices[j] = indices[j - 1] + 1;
-            }
-            return true;
-        }
-    }
-    false
+    crate::algebra::hitting_set::enumerate_minimal_hitting_sets_u64(
+        m_queries,
+        unique_masks,
+        "query",
+    )
 }

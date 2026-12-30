@@ -283,6 +283,7 @@ fn compile_and_run_plan_obs_inner(
     };
 
     let mut preloaded_realization = None;
+    let mut preloaded_diff: Option<crate::shigure_bridge::LoadedDiffImpact> = None;
     let preloaded_handle = match req.mode {
         PlanObsMode::FromHandle => {
             let raw_handle = req.from_handle.as_deref().ok_or_else(|| {
@@ -334,15 +335,28 @@ fn compile_and_run_plan_obs_inner(
             None
         }
         PlanObsMode::TestCases => {
-            // キャッシュ照会より前に先行ハンドル（`--from-diff` / `--from-tla` / `--on`）の陳腐化検査を必ず通過させる
-            if let Some(raw_h) = req.from_diff.as_deref().or(req.from_tla.as_deref()) {
+            // キャッシュ照会より前に先行ハンドル（`--from-diff` / `--from-tla` / `--on`）の検証・陳腐化検査を必ず通過させる
+            if let Some(raw_diff) = req.from_diff.as_deref() {
                 let sd = ctx.state_dir.ok_or_else(|| {
                     IrError::usage(
                         "missing_state_dir",
-                        "`plan-obs --test-cases --from-diff/--from-tla` requires a state directory",
+                        "`plan-obs --test-cases --from-diff` requires a persistent state directory",
                     )
                 })?;
-                let href = HandleRef::parse(raw_h)?;
+                preloaded_diff = Some(crate::shigure_bridge::load_and_validate_diff_handle(
+                    sd,
+                    raw_diff,
+                    &ctx.ir.ir_digest,
+                    true,
+                )?);
+            } else if let Some(raw_tla) = req.from_tla.as_deref() {
+                let sd = ctx.state_dir.ok_or_else(|| {
+                    IrError::usage(
+                        "missing_state_dir",
+                        "`plan-obs --test-cases --from-tla` requires a state directory",
+                    )
+                })?;
+                let href = HandleRef::parse(raw_tla)?;
                 let _ = load_handle_checked(sd, &href, &ctx.ir.ir_digest)?;
             }
             if let Some(raw_on) = req.on_handle.as_deref() {
@@ -443,9 +457,15 @@ fn compile_and_run_plan_obs_inner(
                 sub_ctx.ir = &synth_ir;
                 let mut sub_req = req.clone();
                 sub_req.snapshot = Some(sid);
-                return run_plan_obs_test_cases(&sub_ctx, &sub_req, &cache_key, &canonical_args);
+                return run_plan_obs_test_cases(
+                    &sub_ctx,
+                    &sub_req,
+                    &cache_key,
+                    &canonical_args,
+                    preloaded_diff,
+                );
             }
-            run_plan_obs_test_cases(ctx, req, &cache_key, &canonical_args)
+            run_plan_obs_test_cases(ctx, req, &cache_key, &canonical_args, preloaded_diff)
         }
         PlanObsMode::Coverage => run_plan_obs_coverage(ctx, req, &cache_key, &canonical_args),
         PlanObsMode::OpGraph => run_plan_obs_op_graph(ctx, &canonical_args, &cache_key, req),
