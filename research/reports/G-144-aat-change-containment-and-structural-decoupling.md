@@ -84,6 +84,7 @@ $$
 一成分で $B_I=\{1,t^5\},\{1,t^4\}$ を使い、別に二成分の非対角の列も調べる。
 整数係数、複数の移動、低い段の値を掛ける後続、次の読取りの有無でも条件を外して比較する。
 
+<a id="first-modules"></a>
 ### 15.3　同じ遅れの中での違い（反例と次の検算前の比較）
 
 [反証済み no-go] **二成分での反例。** $k=\mathbb Z/8$、$V=k^2$。
@@ -375,111 +376,7 @@ $(1,i)$ の辺なら $s_{j+1}\le b_j+1,\ b_{j+1}\le b_j+i$、
 どちらでも帰納を進められるが、最後には $s_r\le T(r-1)+1<h$ となり矛盾する。
 $r=1$ の下限は一つの遅れ $U=V$ で十分である。
 
-<details>
-<summary>係数と部分群を直接列挙する</summary>
-
-[有限計算で支持された予想] 法 2、4、8、二成分。三要求は各三辺に重複を許す順不同の全割当て。四要求は §15.3 の入力を同じ整数から作る。各半径での停止可否と、法 8 では各次数に残る状態数を示す。
-
-```python
-from itertools import combinations, combinations_with_replacement, product
-from functools import lru_cache
-from collections import Counter
-
-def check(q):
-    V=frozenset(product(range(q), repeat=2))
-    zero=frozenset({(0,0)})
-    @lru_cache(None)
-    def plus(x,y):
-        if x<=y:return y
-        if y<=x:return x
-        return frozenset(((i+k)%q,(j+l)%q) for i,j in x for k,l in y)
-    @lru_cache(None)
-    def mult(x,c):
-        return frozenset((i*c%q,j*c%q) for i,j in x)
-    @lru_cache(None)
-    def row(u,x,y):
-        # All coefficients of one copy of the standard and delayed columns.
-        a=b=zero
-        for c in range(q):
-            v,w=mult(V,c),mult(u,c)
-            if v<=x and w<=y:
-                a=plus(a,v)
-                b=plus(b,w)
-        return a,b
-    @lru_cache(None)
-    def admissible(u,prev,x,nxt):
-        return plus(row(u,x,nxt)[0],row(u,prev,x)[1])
-    def run(n,d,r,trace=False):
-        ed=list(combinations(range(n),2))
-        W=[V]*(r+1)
-        while True:
-            if trace:print([len(w) for w in W])
-            if W[0]!=V:return False
-            A=[zero]+W+[zero]
-            fresh=[]
-            for j in range(1,r+2):
-                ok=V
-                for e in range(n):
-                    s=zero
-                    for I,u in zip(ed,d):
-                        if e in I:s=plus(s,admissible(u,*A[j-1:j+2]))
-                    ok=ok & s
-                fresh.append(ok)
-            if fresh==W:return True
-            W=fresh
-    # Generate the additive subgroups by closure under adding one element.
-    lines={frozenset((a*x%q,a*y%q) for a in range(q)) for x,y in V}
-    modules={zero}
-    while True:
-        new={plus(l,m) for l in lines for m in modules}
-        if new==modules:break
-        modules=new
-    count=Counter()
-    for d in combinations_with_replacement(modules,3):
-        count[next(r for r in range(4) if run(3,d,r))]+=1
-    print('modulus, modules, triangles',q,len(modules),sorted(count.items()))
-    B=frozenset((i,j) for i,j in V if j%2==0)
-    A=mult(V,2)
-    C=mult(B,2)
-    data=(A,B,B,C,V,B)
-    for r in range(4):
-        print('four',q,r,run(4,data,r,q==8 and r in (2,3)))
-for modulus in (2,4,8):
-    check(modulus)
-```
-
-```text
-modulus, modules, triangles 2 5 [(0, 5), (1, 30)]
-four 2 0 False
-four 2 1 True
-four 2 2 True
-four 2 3 True
-modulus, modules, triangles 4 15 [(0, 15), (1, 521), (2, 144)]
-four 4 0 False
-four 4 1 False
-four 4 2 True
-four 4 3 True
-modulus, modules, triangles 8 37 [(0, 37), (1, 6174), (2, 2928)]
-four 8 0 False
-four 8 1 False
-[64, 64, 64]
-[64, 64, 32]
-[64, 64, 16]
-[64, 64, 8]
-[64, 32, 8]
-[64, 16, 4]
-[16, 16, 4]
-four 8 2 False
-[64, 64, 64, 64]
-[64, 64, 64, 32]
-[64, 64, 64, 16]
-[64, 64, 64, 8]
-[64, 64, 32, 8]
-[64, 64, 16, 4]
-four 8 3 True
-```
-
-</details>
+[有限計算で支持された予想] 法 2、4、8 の全三要求は [§15.3](#first-modules) の同じ検査を参照。
 
 <details>
 <summary>二成分の上限構成を検査する</summary>
@@ -1439,7 +1336,7 @@ $$
 特に $D=1$ で全要求数を動かすなら、**全ての $W$ で同じ $X$ が使えるか**を問える。
 $X=k[t]_{\le r}$ から $X\mapsto(X:W)W$ で真に縮むものを一つずつ選ぶ。
 各段で全ての解を含み、$k$ 上の長さが有限だから有限個の要求で成否が決まる。
-失敗の証人に要する要求数は高々 $(r+1)\operatorname{length}_k k$ である。
+失敗を示すのに要する要求数は高々 $(r+1)\operatorname{length}_k k$ である。
 
 [反証済み no-go] **§15.7 後半の両説を同じ入力で落とす。**
 一成分、$h=3,c=2$。$W_{ab}=\langle 1,\pi^a t,\pi^b t^2\rangle$ と書く。
@@ -5814,7 +5711,7 @@ $u$ の係数を上記の零と 1 に替えてから積を取る。
 $r\ge g_b+d_b z+E$ が必要である。冪零元にそのまま二乗を使うと、
 法 4 で $2t$ の二乗が零になり、この証明の一手が失敗する。
 
-[開予想] **境界。** 同じ段へ戻す入力に任意の積を許せば、一成分二要求で破れる。
+[開予想] **同じ段に積を戻すとき。** 同じ段へ戻す入力に任意の積を許せば、一成分二要求で破れる。
 最初は $y=t$ を発行する定数多項式、もう一つは $y=x^2$ とするとどちらも単独で幅一である。
 零を保つ規則だけでも、最初を $y\equiv tx\bmod t^2$（局所では $y=t x(0)$ を選ぶ）とすればよい。
 $1$ から最初の要求の後に何度でも二乗を選べると、最小の非零次数が毎回倍になり、
@@ -6489,6 +6386,332 @@ d=2 ell=5 ring='parallel' q=3 count=13815 states=714 best=9
 
 </details>
 
+<a id="prepared"></a>
+### 16.12　一成分では未証明の等号を使わなくてよい
+
+[開予想] **剰余を用いた別の切り戻し。** 独立検査で得た改善である。
+$B_e$ の剰余の位数の最小を $v_e$ とし、$g'$ を $v_e$ の全要求・全ラベル族での上限とする。
+(16.9) の右辺で $g$ を $g'$ に替えられる。特に一成分では、一般の可換 Artin 局所環で
+$$
+          F_1(k,c;q)=\max\{2c-1+b(k,c),\,q+d(k,c)\}.                        \tag{16.14}
+$$
+$J$ がどの $Z$ にも含まれ $s^cJ\subseteq B_e$ だから $g'\le c+b$、
+下限は (15.21) と (16.9) である。$b=d$ の真偽から値を切り離した。
+多成分の (16.3) の上限はまだ残っている。
+
+[開予想] **証明。** $r\ge\max(q+E,c-1+g')$ とし、$X=\{x\in k[t]^D:s^r x\in Z\}$ とする。
+各要求である一つの $(Z:L_I)$ に剰余の位数 $v_e$ の元がある。
+Weierstrass の準備により、この商はモニックな $v_e$ 次の多項式 $p(s)$ で
+$p\bmod\mathfrak m=s^{v_e}$ となるものを含む。実際、剰余の単元を除き、低い次数の項だけを
+$\mathfrak m^i$ ごとに順次残し、高い次数の誤差は $s^{v_e}$ の倍数として
+単元に吸収すれば、$\mathfrak m^h=0$ で終わる。同様に任意の級数を $p$ で割って
+次数 $v_e$ 未満の一意な余りを取れる。二つの表示の差を各層で比較すれば一意性が従う。
+
+[開予想] $s^r x$ の (15.24) の表示で、各 $W_I$ の列に掛かる級数を
+$s^c p$ で割った余りに替える。列との積の誤差は一つずつ $p R^D\subseteq Z$ に入る。
+各余りは次数 $c+v_e-1$ 以下。列は $s$ の正次数を持たず、積は $Z$ にあるので
+負次数もない。入力との差は次数 $r$ 以下の $p R^D$ の元である。
+多項式としても $p$ で割り切れる。各座標をそのまま先ほど選んだ一辺の
+定数列に掛けると、その係数は $(Z:L_I)$ に入り、ほかのどの列に掛けても
+次数 $0,\ldots,r$ に収まる。最後に $s^{-r}$ を掛けて戻すと (15.10) の表示ができた。
+この方法では級数を切った誤差を全辺の係数で同時に処理する必要がない。
+
+<details>
+<summary>多項式の入力位置と逆向きの全試験を別々に計算する</summary>
+
+[有限計算で支持された予想] 二元体、その冪零拡大と整数の剰余。初期位置を 0 から 3 まで増やす。後半は四種類以上の要求を組み合わせた例と二成分の幅一。終端の負のシフトと通常の多項式での消去を比較する。
+
+```python
+"""Independent exact finite tests for the polynomial and infinity games.
+
+No third-party packages. The additive groups of these rings are free over
+Z/(2^r). Every submodule is represented by additive generators. The universal
+issuing game on a family U_I of local invariant modules is
+    W = sum_{I contains e} (W : U_I) U_I
+for each request e. Coefficients in the polynomial game are polynomials.
+For the infinity game pass to k[[s]] / s^C, use t^j to denote s^(C-1-j),
+and allow the coefficient of a local generator to start at t^(-c).
+The check that s^(C-1) k^D lies in the truncated answer certifies this
+cutoff: multiplying the lifts by s then gives all of s^C R^D by Nakayama.
+The short set is used below.
+"""
+from itertools import product, combinations
+from functools import lru_cache
+import sys
+
+class Ring:
+    def __init__(self,name,m=2,exps=(1,)):
+        self.name,self.m,self.exps=name,m,exps
+        self.labels=list(product(*(range(i) for i in exps)))
+        self.b=len(self.labels)
+        self.one=(1,)+(0,)*(self.b-1)
+        self.zero=(0,)*self.b
+        self.elems=list(product(range(m),repeat=self.b))
+        self.basis=[tuple(int(i==j) for i in range(self.b)) for j in range(self.b)]
+        self.rules=[]
+        for i,p in enumerate(self.labels):
+            for j,q in enumerate(self.labels):
+                z=tuple(x+y for x,y in zip(p,q))
+                if z in self.labels:
+                    self.rules.append((i,j,self.labels.index(z)))
+        self.tables={(x,y):self.mul(x,y) for x in self.basis for y in self.elems}
+    def mul(self,x,y):
+        r=[0]*self.b
+        for i,j,k in self.rules:r[k]+=x[i]*y[j]
+        return tuple(x%self.m for x in r)
+    def scalar(self,x,v):
+        b=self.b
+        return sum((self.tables[x,v[i:i+b]] for i in range(0,len(v),b)),())
+    def __repr__(self):return self.name
+
+def unit(n,i):
+    return (0,)*i+(1,)+(0,)*(n-i-1)
+
+def eliminate(k,rows,cols,keep=False):
+    """Howell-style elimination. If !keep return the nonpivot tails."""
+    m=k.m
+    live=[v for v in rows if any(v)]
+    piv=[]
+    for j in range(cols):
+        if not live:break
+        a=min(((z[j]&-z[j],i) for i,z in enumerate(live) if z[j]),default=None)
+        if not a:continue
+        p,i=a
+        v=live.pop(i)
+        inv=pow(v[j]//p,-1,m)
+        if inv!=1:v=tuple(inv*x%m for x in v)
+        for i,w in enumerate(live):
+            if w[j]:
+                f=w[j]//p
+                live[i]=tuple((x-f*y)%m for x,y in zip(w,v))
+        if p>1:live.append(tuple((x*(m//p))%m for x in v))
+        if keep:piv.append(v)
+    return tuple(piv) if keep else tuple(v[cols:] for v in live if any(v[cols:]))
+
+def basis(k,rows,n):return eliminate(k,rows,n,True)
+def contains(k,W,v):
+    for u in W:
+        j=next(i for i,x in enumerate(u) if x)
+        if v[j]:
+            a,r=divmod(v[j],u[j])
+            if r:return False
+            v=tuple((x-a*y)%k.m for x,y in zip(v,u))
+    return not any(v)
+def size(k,W):
+    r=1
+    for v in W:r*=k.m//next(x for x in v if x)
+    return r
+
+def all_U(k,D,c):
+    """Enumerate all invariant modules U inside P_c containing constants."""
+    d=D*k.b; n=d*c
+    vs=list(product(range(k.m),repeat=n))
+    queue=[()]
+    seen={frozenset({(0,)*n})}
+    for B in queue:
+        yield B
+        for v in vs:
+            if contains(k,B,v):continue
+            T=basis(k,B+tuple(k.scalar(a,v) for a in k.basis),n)
+            key=frozenset(x for x in vs if contains(k,T,x))
+            if key not in seen:
+                queue.append(T)
+                seen.add(key)
+
+@lru_cache(None)
+def operators(k,D,c,U,h,infty):
+    """Joint candidate maps and dimensions. h=C-1 for the infinity game."""
+    d=D*k.b; n=(h+1)*d; q=n+c*d
+    gs=[unit(d,j*k.b)+(0,)*(c*d) for j in range(D)]+[(0,)*d+v for v in U]
+    maps=[]
+    for j in range(-c if infty else 0,h+1):
+        for x in k.basis:
+            out=[]
+            for g in gs:
+                y=k.scalar(x,g)
+                if j<0:y=y[-j*d:]
+                else:y=(0,)*(j*d)+y
+                out.extend(y+(0,)*(q-len(y)))
+            maps.append(tuple(out))
+    return tuple(maps),len(gs),q,n
+
+def image(k,D,c,U,h,infty,W):
+    M,r,q,n=operators(k,D,c,U,h,infty)
+    rows=[]
+    for i in range(r):
+        for w in W:rows.append((0,)*(q*i)+w+(0,)*(q*(r-i)-n))
+    f=len(M)
+    rows=[w+(0,)*f for w in rows]+[v+unit(f,i) for i,v in enumerate(M)]
+    ker=eliminate(k,rows,q*r)
+    ret=[]
+    for a in ker:
+        p=tuple(sum(x*y for x,y in zip(a,col))%k.m for col in zip(*M))
+        ret.extend(p[j*q:j*q+n] for j in range(r))
+    return basis(k,ret,n)
+
+def fixed(k,D,c,requests,h,infty=False):
+    n=(h+1)*D*k.b
+    W=tuple(unit(n,i) for i in range(n))
+    cache={}
+    while True:
+        orig=size(k,W)
+        for req in requests:
+            acc=[]
+            for U in req:
+                key=(W,U)
+                if key not in cache: cache[key]=image(k,D,c,U,h,infty,W)
+                acc.extend(cache[key])
+            W=basis(k,acc,n)
+            if not W:return -1
+        if size(k,W)==orig:break
+    for j in range(h+1):
+        if any(not contains(k,W,unit(n,j*D*k.b+l*k.b)) for l in range(D)):
+            return j-1
+    return h
+
+def test(k,D,c,requests,C,qs=range(4)):
+    E=C-1-fixed(k,D,c,requests,C-1,True)
+    assert E<C, "Need a larger cutoff"
+    data=[]
+    h=0
+    for q in qs:
+        h=max(h,q)
+        while fixed(k,D,c,requests,h)<q:
+            h+=1
+            if h>q+E+2*c:raise AssertionError((k,D,c,h,E))
+        data.append(h)
+    return E,data,[max(data[0],q+E) for q in qs]
+
+def scalar_tests(k,c,C):
+    us=list(all_U(k,1,c))
+    requests=[(u,) for u in us]
+    a=test(k,1,c,requests,C)
+    print(k,'D=1','c=',c,'modules=',len(us),'E, F, conjecture',a,flush=True)
+    assert a[1]==a[2]
+
+def d2_extreme(k,c,h,infty=False,verbose=False):
+    """Exhaust all distinct images with pairwise-intersecting request supports.
+
+    A support S at a state W may be enlarged to contain every U with image
+    inside the next state. Pairwise intersections suffice because one may
+    assign to the edge ij any U in S_i intersect S_j. Repeated requests may
+    be copied, which also permits a family with fewer than two requests.
+    """
+    D=2; n=(h+1)*D*k.b
+    us=list(all_U(k,D,c))
+    full=tuple(unit(n,j) for j in range(n))
+    def contained(V,W):
+        return all(contains(k,W,v) for v in V)
+    @lru_cache(None)
+    def jumps(W):
+        images=[image(k,D,c,u,h,infty,W) for u in us]
+        states={0:()}
+        for U in images:
+            for t,V in list(states.items()):
+                if not t or not contained(U,V):
+                    B=basis(k,V+U,n)
+                    tag=sum((1<<i) for i,T in enumerate(images) if contained(T,B))
+                    states[tag]=B
+        return sorted(((size(k,V),t,V) for t,V in states.items() if t and size(k,V)<size(k,W)),key=lambda v:v[0])
+    best=[h,None]
+    seen=set()
+    def dfs(W,previous):
+        state=(W,previous)
+        if state in seen:return
+        seen.add(state)
+        j=0
+        while j<=h and all(contains(k,W,unit(n,j*D*k.b+l*k.b)) for l in range(D)):j+=1
+        if j-1<best[0]:
+            best[:]=j-1,previous
+            if verbose:print('candidate',best,flush=True)
+        if best[0]<0:return
+        for _,t,V in jumps(W):
+            if all(t&r for r in previous):
+                ps=tuple(sorted(set(previous)|{t}))
+                dfs(V,ps)
+            if best[0]<0:return
+    dfs(full,())
+    if verbose:print('visited',len(seen),jumps.cache_info())
+    return best[0],None if best[1] is None else [tuple(u for i,u in enumerate(us) if (t>>i)&1) for t in best[1]]
+
+def witness(k,D,c):
+    # Four supports on labels A, B, D, F, plus D-2 extra coordinates.
+    # Each label is the positive-degree part of a k-submodule containing k^D.
+    def term(i,x,tilted=False):
+        v=k.zero*i+x+k.zero*(D-i-1)
+        return (k.zero*(D*max(c-2,0))+
+            (v if tilted else k.zero*D)*(c>1)+v)
+    radical=[u for u in k.elems if u[0]%2==0 and u!=k.zero]
+    def nil(i):
+        return basis(k,[term(i,x) for x in radical],k.b*D*c)
+    a=(term(1,k.one),); b=nil(1); d=nil(0); f=(term(0,k.one,True),)
+    aux=[(term(j,k.one),) for j in range(2,D)]
+    reqs=[(a,b),(a,f),(a,d),(b,d,f)]
+    # A D-subset containing all extra requests uses the one common label
+    # of its pair of original requests. If an extra request is missing,
+    # choose its extra coordinate. Enlarging support sets can only help.
+    out=[r+tuple(aux) for r in reqs]
+    for i in range(len(aux)):
+        out.append((a,b,d,f)+tuple(aux[:i]+aux[i+1:]))
+    return out
+
+def run(long=False):
+    rings=[Ring('F2'),Ring('Z/4',4),Ring('Z/8',8),Ring('dual',2,(2,)),
+        Ring('F2[x]/x^3',2,(3,)),Ring('F2[x,y]/(x^2,y^2)',2,(2,2))]
+    for k in rings:
+        for c in [1,2]:
+            if c==2 and len(k.elems)>8:continue
+            scalar_tests(k,c,1+c*((k.m.bit_length()-2)+sum(e-1 for e in k.exps)))
+    f2=rings[0]
+    local=test(f2,1,2,[(((0,1),),)],1,range(5))
+    print('fixed-system counterexample',local,flush=True)
+    assert local==(0,[2,3,3,3,4],[2,2,2,3,4])
+    for k,D,c,ell in [(rings[1],2,2,2),(rings[2],2,2,3),(rings[2],3,2,3),
+                     (rings[-1],2,1,3)]:
+        reqs=witness(k,D,c)
+        H=(ell+1)*c-1
+        bad=fixed(k,D,c,reqs,H-1); good=fixed(k,D,c,reqs,H)
+        print(k,'D=',D,'c=',c,'lower witness H=',H,
+            'largest q won at H-1 and H:',bad,good,flush=True)
+        assert bad<0<=good
+    for k,E,H in [(f2,1,1),(rings[1],1,2),(rings[3],1,2)]+(
+            [(rings[2],2,3)] if long else []):
+        top=d2_extreme(k,1,E,True)[0]
+        bad=d2_extreme(k,1,H-1)[0]
+        good=d2_extreme(k,1,H)[0]
+        assert top==0 and bad<0 and good==H-E
+        print(k,'D=2 c=1 exhaustive E and F(0)',E,H,flush=True)
+    if long:
+        scalar_tests(rings[1],3,4)
+        scalar_tests(rings[3],3,4)
+        scalar_tests(Ring('Z/16',16),2,7)
+if __name__=='__main__':run(False)
+```
+
+```text
+F2 D=1 c= 1 modules= 2 E, F, conjecture (0, [1, 1, 2, 3], [1, 1, 2, 3])
+F2 D=1 c= 2 modules= 5 E, F, conjecture (0, [3, 3, 3, 3], [3, 3, 3, 3])
+Z/4 D=1 c= 1 modules= 3 E, F, conjecture (1, [2, 2, 3, 4], [2, 2, 3, 4])
+Z/4 D=1 c= 2 modules= 15 E, F, conjecture (2, [5, 5, 5, 5], [5, 5, 5, 5])
+Z/8 D=1 c= 1 modules= 4 E, F, conjecture (1, [2, 2, 3, 4], [2, 2, 3, 4])
+Z/8 D=1 c= 2 modules= 37 E, F, conjecture (3, [6, 6, 6, 6], [6, 6, 6, 6])
+dual D=1 c= 1 modules= 3 E, F, conjecture (1, [2, 2, 3, 4], [2, 2, 3, 4])
+dual D=1 c= 2 modules= 15 E, F, conjecture (2, [5, 5, 5, 5], [5, 5, 5, 5])
+F2[x]/x^3 D=1 c= 1 modules= 4 E, F, conjecture (1, [2, 2, 3, 4], [2, 2, 3, 4])
+F2[x]/x^3 D=1 c= 2 modules= 37 E, F, conjecture (3, [6, 6, 6, 6], [6, 6, 6, 6])
+F2[x,y]/(x^2,y^2) D=1 c= 1 modules= 7 E, F, conjecture (2, [3, 3, 4, 5], [3, 3, 4, 5])
+fixed-system counterexample (0, [2, 3, 3, 3, 4], [2, 2, 2, 3, 4])
+Z/4 D= 2 c= 2 lower witness H= 5 largest q won at H-1 and H: -1 3
+Z/8 D= 2 c= 2 lower witness H= 7 largest q won at H-1 and H: -1 3
+Z/8 D= 3 c= 2 lower witness H= 7 largest q won at H-1 and H: -1 3
+F2[x,y]/(x^2,y^2) D= 2 c= 1 lower witness H= 3 largest q won at H-1 and H: -1 1
+F2 D=2 c=1 exhaustive E and F(0) 1 1
+Z/4 D=2 c=1 exhaustive E and F(0) 1 2
+dual D=2 c=1 exhaustive E and F(0) 1 2
+```
+
+</details>
+
 <a id="ordinary-deployment"></a>
 ## 17　出荷してからも処理できるか
 
@@ -6524,3 +6747,1685 @@ d=2 ell=5 ring='parallel' q=3 count=13815 states=714 best=9
 局所試験から部品を作る場合と、一般の式を直接消去する場合で、
 同じ入力に対し一方が半径 26 で失敗するかも調べる。
 両方とも一つの入力で成功するだけでは一律保証は主張しない。
+
+<a id="three-names"></a>
+### 17.2　三候補で予測どおりの日数になる
+
+[開予想] **二要求ずつの試験。** 各対に二つの定数列に加えて、次の一列を持たせた空間を使う。
+分ける要求と遅らせる要求なら $(0,2t^c)$、分ける要求と $w$ なら $(w,0)$、
+それ以外は $(0,t^c)$。分ける要求では第二座標の定数を第一候補へ、
+$2t^c$ の一列は係数 1 として第二候補へ渡す。遅らせる要求では第一座標は定数なのでそのままよい。
+$w$ の要求で $(w,0)$ を使えるなら $a=f+wg$ を定数二つで表示して $b_1=f,a_1=g$ とする。
+それ以外の対では $a$ が定数なので $b_3=t^c a$ だけ出す。これで毎期どの候補も選べる。
+
+[開予想] **三つの役割。** 半径 $r$ の任意の戦略での全状態の $k$ 線形包を両成分に射影し、
+$H,K$ とする。分ける要求と遅らせる要求から
+$$
+                        2t^c H\subseteq K\subseteq H+2t^c H .
+$$
+従って $H$ は法 $2^{h-1}$ では次数 $r-c$ 以下となる。
+$P=RH$ とし、$w$ の要求で $f=b_1,\ g=a_1,\ p=a-f-wg$ と置く。
+$$
+               g,wg,wf\in H,\qquad t^c p\in K,\qquad p\in s^c H+2H.
+$$
+特に $f=a-wg-p\in P$。$L=R+Rw$ とすると $f,g\in(P:L)$ であり、
+$P\subseteq (P:L)L+s^c P+2P$。$s^c P\subseteq(P:L)$ と 2 の冪零性で
+$P=(P:L)L$ を得る。$f$ に $H$ への所属を課す必要はなかった。
+
+[開予想] §15.17 の残りの二日幅の議論も通る。
+法 2 での $H$ の最大次数を $n_0$ とすれば $p$ は $n_0-c$ 以下。
+$w=t^c$ の $f,g$ も $wf,wg$ から同じ上限になる。
+従って $n_0-c$ より大きく $c$ より小さい位置に値がない。
+$w=t^{c-1}$ では $a$ の $n_0$ 次が非零なら $g$ の $n_0-c+1$ 次が非零だから、
+$n_0\ge 2c-1$ となる。
+法 $2^{h-1}$ で $s^{r-c}P$ の像に対して、実際に使った $w$ だけでの (15.19) を適用できる。
+法 $2^{15}$ で必要な剰余次数は 18、法 8 では 3
+（[§15.15](#sparse-columns) の整数検査と §15.17）。
+従って $r\ge c+n_0+18$ または $c+n_0+3$。それぞれ 26、8 が下限となる。
+この計算は候補の値を決める手続きについての仮定を使わない。
+
+[開予想] **読取りを制限した場合。** 全候補を変えず、必ず一番目だけが次に来るとすると、
+最小半径は $c$。第一座標が定数なら $w$ の要求で第三候補の第二座標だけに送る。
+第二座標が定数か $2t^c$ の定数倍なら、分ける要求で後者を第二候補に渡せる。
+遅らせる要求は第一座標が定数のままなので足りる。単位入力で遅らせると $c$ が必要である。
+§17.1 で三つから一つへ変える比較は、後続への経路を一つに減らした。
+後の二つも等式と費用に含める。
+
+[開予想] **等式を直接検査する方法。** 半径内から始めた部分加群 $X$ に対し、
+要求 $e$ で $X$ に値を全て戻せる入力だけを残す。
+$X$ の各生成元 $v$ の $(v,A_e v)$ と各 $(0,B_{ej} v)$ の張る部分加群を作り、
+後ろの座標が零の部分だけを取る。軸の消去は §15.15 と同じく、
+軸を消す元を掛けて出る列を再び入れる。高い座標から順に消せるので、
+低い座標だけに軸を持つ列で必要な部分が得られる。これは (15.10) を使わず、
+法の零因子を許したまま入力ごとに全ての分け方を許す。
+読取りを一つに絞る検査では、残りの候補に半径だけを課す。
+縮小した段で入力と要求の組を覚えておけば、§16.10 の降下を使って
+実装が何を出すかに応じた選択ができる。
+
+[有限計算で支持された予想] **三候補版の実行。** 16 ビットで全 55 対が 3 日で通る。
+半径 25 では 104 回の真の縮小で単位を失い、26 では 95 回で長さ 600 の空間に達する。
+その 54 本の生成列に対する全応答 1,620 本を作った。
+どの実装でも前者の 104 回以内に 26 日目以降を強制できる。
+今回の実装は外部の選択に 12 回答えるまでに 26 日目へ達し、
+翌日の報告で 27 日目に 32768 が出た。発行した全候補と 32 バイトの見出しは
+一回で最大 356 バイト、12 回で 4,056 バイトであった。
+この数には入力、後の指定、翌日報告の転送は含めていない。全てを含む料金は §17.5 で求める。
+4 ビット、六要求の方も最小は 8 だった。
+
+<details>
+<summary>三候補と一つの読取りの比較、入力から報告まで</summary>
+
+[有限計算で支持された予想] 各要求を行列の作用で与える。下限で得た縮小を逆にたどり、既に外に出た段は飛ばす。応答を全座標の列に直して送り、受信後に同じ値が得られることを確かめる。
+
+```python
+# Series are interleaved. Row j at date i is key 3*i+j.
+from itertools import combinations
+from struct import pack,unpack
+from random import Random
+
+MOD=65536
+def plus(v,a,w):
+    if a%MOD:
+        for j,x in w.items():
+            b=(v.get(j,0)+a*x)%MOD
+            if b:v[j]=b
+            else:v.pop(j,None)
+def scale(v,a):
+    y={}
+    plus(y,a,v)
+    return y
+class Frame:
+    def __init__(self):
+        self.B={}
+        self.C={}
+    def push(self,v,c=None):
+        v=v.copy()
+        c=c.copy() if c else {}
+        while v:
+            i=max(v);x=v[i];w=self.B.get(i)
+            if w and x%w[i]==0:
+                a=-(x//w[i])
+                plus(v,a,w);plus(c,a,self.C[i])
+                continue
+            d=x&-x
+            a=pow(x//d,-1,MOD)
+            v=scale(v,a);c=scale(c,a)
+            u=self.C.get(i)
+            self.B[i]=v;self.C[i]=c
+            if d!=1:self.push(scale(v,MOD//d),scale(c,MOD//d))
+            if w is None:return
+            v=w.copy();c=u.copy()
+    def read(self,v):
+        v=v.copy()
+        y={}
+        while v:
+            i=max(v);b=self.B.get(i)
+            if not b or v[i]%b[i]:return None
+            d=v[i]//b[i]
+            plus(v,-d,b);plus(y,d,self.C[i])
+        return y
+    def length(self):
+        return sum(H+1-v[i].bit_length() for i,v in self.B.items())
+
+
+
+def init(h,c):
+    global H,C,MOD,weights
+    H,C,MOD=h,c,1<<h
+    weights=[None,None]+([{3:2},{2:2},{3:4},{2:4},{3:8},{3:16},{1:1,3:2},{2:1},{3:1}]
+                        if h==16 else [{1:2},{2:2},{1:1},{2:1}])
+
+def K(e):return (2,1)[e] if e<2 else 3
+def col(v,i):
+    return {j//2:a for j,a in v.items() if j%2==i}
+def act(e,node,x):
+    # node zero for the input; positive indices for output slots.
+    a,b=col(x,0),col(x,1)
+    out={}
+    def put(row,v,f,k=1):
+        for i,r in v.items():
+            for lag,z in f.items():
+                h=3*(i+lag)+row
+                out[h]=(out.get(h,0)+r*z*k)%MOD
+    if e==0:
+        if node==0:put(0,b,{0:1})
+        elif node==1:put(0,a,{0:1})
+        else:put(0,a,{C:2})
+    elif e==1:
+        if node==0:put(0,a,{C:2})
+        else:put(0,b,{0:1})
+    elif node==0:put(2,a,{C:1})
+    elif node==1:
+        put(0,a,weights[e],-1)
+        put(1,b,weights[e],-1)
+        put(2,b,{C:1})
+    elif node==2:
+        put(0,a,{0:1})
+        put(2,a,{C:1})
+    else:
+        put(1,a,{0:1})
+        put(2,b,{0:1})
+    return {i:v for i,v in out.items() if v}
+def check(e,x,y):
+    assert K(e)==len(y)
+    total=act(e,0,x)
+    for j,v in enumerate(y,1):plus(total,-1,act(e,j,v))
+    assert not total
+def full(r):
+    U=Frame()
+    for i in range(2*r+2):U.push({i:1})
+    return U
+
+def direct(r,E,first=False):
+    X=P=full(r)
+    N=2*r+2
+    trace=[]
+    changed=True
+    while changed:
+        changed=False
+        for e in E:
+            Z=Frame()
+            def lift(y):return {N+i:v for i,v in y.items()}
+            for j in range(1,K(e)+1):
+                for x in (P if first and j!=1 else X).B.values():
+                    Z.push(lift(act(e,j,x)))
+            for x in X.B.values():Z.push(x|lift(act(e,0,x)))
+            Y=Frame()
+            for i,v in Z.B.items():
+                if i<N:Y.push(v)
+            if Y.length()<X.length():
+                changed=True
+                trace.append((e,X))
+                X=Y
+                if any(X.read({i:1}) is None for i in (0,1)):return None,trace
+    return X,trace
+
+def adapter(X,e):
+    Y=Frame()
+    for j in range(1,K(e)+1):
+        for i,x in X.B.items():Y.push(act(e,j,x),{(j,i):1})
+    T={}
+    for k,x in X.B.items():
+        code=Y.read(act(e,0,x))
+        assert code is not None
+        y=[{} for _ in range(K(e))]
+        for (j,i),a in code.items():plus(y[j-1],a,X.B[i])
+        check(e,x,y)
+        for v in y:assert X.read(v) is not None
+        T[k]=y
+    return T
+def respond(e,x):
+    y=[{} for _ in range(K(e))]
+    for i,a in X.read(x).items():
+        for u,v in zip(y,T[e][i]):plus(u,a,v)
+    check(e,x,y)
+    return y
+
+def send(e,x,out,step,L):
+    # 32 bytes with version, request, slots, outputs, transaction, sequence and reserved data.
+    fmt='<4H3Q'
+    head=pack(fmt,1,e,L,len(out),27,step,0)
+    body=b''.join(pack('<%dH'%(2*L),*(v.get(i,0) for i in range(2*L))) for v in out)
+    buf=head+body
+    assert unpack(fmt,buf[:32])==(1,e,L,len(out),27,step,0)
+    rows=[]
+    for i in range(32,len(buf),4*L):
+        a=unpack('<%dH'%(2*L),buf[i:i+4*L])
+        rows.append({j:b for j,b in enumerate(a) if b})
+    assert rows==out
+    return len(buf)
+def next_day(x,l,r,L):
+    z=[0]+[(x.get(2*i,0)*x.get(2*i+1,0)+l*x.get(2*i+1,0)+r*x.get(2*i,0))%MOD for i in range(L)]
+    return pack('<%dH'%len(z),*z)
+
+for h,c,r in [(4,2,8),(16,3,26)]:
+    init(h,c)
+    E=range(len(weights))
+    pairs=list(combinations(E,2))
+    assert all(direct(c,I)[0] is not None for I in pairs)
+    only=next(i for i in range(r+1) if direct(i,E,True)[0] is not None)
+    fail,L=direct(r-1,E)
+    X,G=direct(r,E)
+    print('h c r pairs, first-only',h,c,r,len(pairs),only,flush=True)
+    print('failure, success, length',len(L),len(G),X and X.length(),flush=True)
+    assert fail is None and X is not None
+    X.C={j:{j:1} for j in X.B}
+    T=[adapter(X,e) for e in E]
+    print('basis',len(X.B),'outputs',sum(len(u) for A in T for u in A.values()))
+    x=next({i:1} for i in (0,1) if L[-1][1].read({i:1}) is not None
+           and any(L[-1][1].read(y) is None for y in respond(L[-1][0],{i:1})))
+    wire=[]
+    for e,prev in reversed(L):
+        if prev.read(x) is None:continue
+        out=respond(e,x)
+        wire.append(send(e,x,out,len(wire),r+1))
+        x=next(v for v in out if prev.read(v) is None)
+        if max(x)>=2*r:break
+    assert max(x)//2==r
+    daily=next(next_day(x,l,p,r+1) for l,p in [(0,0),(1,0),(0,1)] if any(next_day(x,l,p,r+1)[-2:]))
+    print('adversary',len(wire),'wire peak and total',max(wire),sum(wire),'summary day, value',r+1,int.from_bytes(daily[-2:],'little'))
+```
+
+```text
+h c r pairs, first-only 4 2 8 15 2
+failure, success, length 14 8 53
+basis 18 outputs 270
+adversary 5 wire peak and total 140 628 summary day, value 9 8
+h c r pairs, first-only 16 3 26 55 3
+failure, success, length 104 95 600
+basis 54 outputs 1620
+adversary 12 wire peak and total 356 4056 summary day, value 27 32768
+```
+
+</details>
+
+[有限計算で支持された予想] **独立な測定と省ける要求の検査。** 直前の操作の最大解は $H\times K$ の形になる。
+各要求が入力の片方にしか条件を掛けないからである。従って $T=t^c$ として
+$$
+    K\subseteq H+2T H,\qquad 2T H\subseteq K,\qquad
+    H\subseteq \bigl(K\cap(H:w)\bigr)+(H\cap wH)+(K:T)
+$$
+の三つを独立に反復すればよい。最後の三項が $b_1,a_2,a-b_1-a_2$ の範囲である。
+積がはみ出しても零に切らず、上限までの多項式を未知数とする商を使う。
+全 11 要求の 26 に対し、表の順に一つずつ外すと
+$3,23,23,24,23,24,23,23,24,25,24$ になった。一つも省けない。
+$t+2t^3$ を $t$ に替えるだけでも 24 に減る。一方、全要求のまま $H,K$ のそれぞれを
+日ごとに独立なイデアルの直和とする設計では **36** まで広がる。
+26 日の最大解では例えば $2t^8+16t^{14}$ が $H$ に入り、その二項を切り離せない。
+これが §15.15 の係数を結ぶ関係が、一つの出荷の予備に現れた例である。
+この 36 は実装の制限を外した下限には使わない。
+
+<details>
+<summary>二系列の直積での検算と 11 通りの削除</summary>
+
+[有限計算で支持された予想] 初めに小さい環で核と像を全数検査し、各最大解で具体的な生成列を照合する。次数ごとの部分だけを残す比較も、それ以外の列を使える比較も、一つ下と予測の二つの半径で行う。
+
+```python
+#!/usr/bin/env python3
+"""Exact bounded-degree safety game over (Z/2^h)[t], no dependencies.
+
+The safe region stays a rectangle A x B: request 0 only constrains b,
+and every other request only constrains a.  For T=t^c, q=2T, the
+conditions for keeping the rectangle indefinitely are
+
+  B <= A + q A,   q A <= B,
+  A <= (B intersect (A:w)) + (A intersect w A) + (B:T)   for each w.
+
+The last sum comprises b1, a2=w*a1, and a-b1-a2 respectively.
+No degree truncation of the equations is allowed.
+
+Start at the full rectangle. Each individual update is monotone and
+contracting, so iteration in any fair order gives the greatest invariant
+rectangle, also for history-dependent play. Failure of a unit to survive
+an update is conclusive. Log2 cardinalities detect stabilization exactly.
+
+Pair bounds also follow directly. Without 0, take A=<1>, B=<1,T> and
+answer each w with b1=a1=0. With 0 and 1 take A=<1>, B=<1,q>. With 0
+and w take A=B=<1,w>: for a=x+y*w use b1=x, a1=y. All these modules
+have degree at most c.
+
+Check the minimum after single deletions and termwise tests.
+"""
+
+from argparse import ArgumentParser
+from itertools import combinations, product
+from random import Random
+
+
+def monomial(degree, coefficient=1):
+    return ((degree, coefficient),)
+
+
+ONE = monomial(0)
+LARGE = (16, 3, (monomial(3, 2), monomial(2, 2), monomial(3, 4),
+                 monomial(2, 4), monomial(3, 8), monomial(3, 16),
+                 ((1, 1), (3, 2)), monomial(2), monomial(3)))
+SMALL = (4, 2, (monomial(1, 2), monomial(2, 2), monomial(1), monomial(2)))
+
+
+class Solver:
+    def __init__(self, instance, degree):
+        self.h, self.c, ws = instance
+        self.D = degree
+        self.N = degree + self.c + 1
+        self.m = 1 << self.h
+        self.mask = self.m - 1
+        self.T, self.q = monomial(self.c), monomial(self.c, 2)
+        self.requests = (None, None) + ws
+        self.zero = (0,) * self.N
+        self.full = tuple((0,) * i + (1,) + (0,) * (self.N - i - 1)
+                          for i in range(self.D + 1))
+        self.one = self.full[0]
+
+    def eliminate(self, rows, kernel=False):
+        """Basis of first N columns and images of their relations.
+
+        With kernel=True, rows carry a payload after column N. Each pivot
+        has minimal valuation in the remaining matrix, hence divides the
+        entire row and column. Row operations are invertible, and the
+        annihilator of that pivot kills its whole constraint row. Its
+        action on the payload must be retained, even for a nonzero pivot.
+        """
+        n, m, mask = self.N, self.m, self.mask
+        work = list(rows)
+        basis, relations = [], []
+        while work:
+            divisor = m
+            for i, row in enumerate(work):
+                for j, x in enumerate(row[:n]):
+                    if x and (x & -x) < divisor:
+                        divisor, pivot, column = x & -x, i, j
+                        if divisor == 1:
+                            break
+                if divisor == 1:
+                    break
+            if divisor == m:
+                if kernel:
+                    relations.extend(row[n:] for row in work if any(row[n:]))
+                break
+            row = work.pop(pivot)
+            inv = pow(row[column] // divisor, -1, m)
+            if inv != 1:
+                row = tuple((inv * x) & mask for x in row)
+            basis.append(row[:n])
+            if kernel and divisor != 1:
+                rem = tuple((x * (m // divisor)) & mask for x in row[n:])
+                if any(rem):
+                    relations.append(rem)
+            for i, other in enumerate(work):
+                if other[column]:
+                    f = other[column] // divisor
+                    work[i] = tuple((x - f * y) & mask for x, y in zip(other, row))
+        return tuple(basis), tuple(relations)
+
+    def span(self, rows):
+        return self.eliminate(rows)[0]
+
+    def bits(self, P):
+        return sum(self.h + 1 - min(x & -x for x in row if x).bit_length()
+                   for row in P)
+
+    def times(self, poly, P):
+        if poly == ONE:
+            return P
+        out = []
+        for p in P:
+            r = [0] * self.N
+            for i, x in enumerate(p):
+                if x:
+                    for e, coeff in poly:
+                        r[i + e] = (r[i + e] + coeff * x) & self.mask
+            out.append(tuple(r))
+        return tuple(out)
+
+    def pre(self, P, poly, Q):
+        """Return all p in P for which poly*p belongs to Q."""
+        if not P or (poly == ONE and P == Q):
+            return P
+        rows = [wp + p for wp, p in zip(self.times(poly, P), P)]
+        rows.extend(q + self.zero for q in Q)
+        result = self.span(self.eliminate(rows, kernel=True)[1])
+        return P if self.bits(result) == self.bits(P) else result
+
+    def has_one(self, P):
+        return self.bits(P) == self.bits(self.span(P + (self.one,)))
+
+    def axis_core(self, P):
+        """Greatest direct sum of coefficient ideals contained in P."""
+        return tuple(p for e in self.full for p in self.pre((e,), ONE, P))
+
+    def solve(self, ids=None, trace=False, early=True, axis=False):
+        ids = tuple(range(len(self.requests))) if ids is None else tuple(ids)
+        A = B = self.full
+        steps = 0
+        while True:
+            start = A, B
+            steps += 1
+            for j in ids:
+                oldA, oldB = A, B
+                if j == 0:
+                    B = self.pre(B, ONE, A + self.times(self.q, A))
+                elif j == 1:
+                    A = self.pre(A, self.q, B)
+                else:
+                    w = self.requests[j]
+                    b1 = self.pre(B, w, A)
+                    a2 = self.pre(A, ONE, self.times(w, A))
+                    residual = self.pre(self.full, self.T, B)
+                    A = self.pre(A, ONE, b1 + a2 + residual)
+                    if axis and len(w) > 1 and A != oldA:
+                        # The monomial updates already preserve axis modules.
+                        A = self.axis_core(A)
+                if trace and (A != oldA or B != oldB):
+                    print("pass", steps, "request", j, "bits", self.bits(A),
+                          self.bits(B), "units", self.has_one(A), self.has_one(B))
+                if early and ((A != oldA and not self.has_one(A)) or
+                              (B != oldB and not self.has_one(B))):
+                    return False, A, B, steps
+            if start == (A, B):
+                return self.has_one(A) and self.has_one(B), A, B, steps
+
+
+def arithmetic_check():
+    """Tiny nonfield kernel-image checks by exhaustive enumeration."""
+    rng = Random(137)
+    for h in (1, 2, 3):
+        s = Solver((h, 1, ()), 1)
+        def exhaust(rows, width):
+            return {tuple(sum(x*y for x, y in zip(coeff, col)) % s.m
+                          for col in zip(*rows))
+                    for coeff in product(range(s.m), repeat=len(rows))} if rows else {(0,)*width}
+        for _ in range(10):
+            rows = [tuple(rng.randrange(s.m) for _ in range(2*s.N)) for _ in range(3)]
+            rows[0] = tuple((2*x) % s.m for x in rows[0][:s.N]) + rows[0][s.N:]
+            actual = exhaust(rows, 2*s.N)
+            basis, images = s.eliminate(rows, kernel=True)
+            assert (1 << s.bits(basis)) == len({r[:s.N] for r in actual})
+            assert exhaust(images, s.N) == {r[s.N:] for r in actual if r[:s.N] == s.zero}
+
+
+def verify_winning_modules(s, A, B):
+    """Check a compact triangular generating set against the full fixed point."""
+    if s.h == 4:
+        va = [0,0,0,0,1,1,2,3,3]
+        vb = [0,0,0,0,1,1,2,2,3]
+        twists = ((), ())
+    else:
+        va = [0,0,0,0,0,0,1,1,1,2,2,3,3,4,5,5,6,6,8,8,9,11,11,13,15,15,15]
+        vb = [0,0,0,0,0,0,1,1,1,2,2,2,3,3,4,4,5,6,6,7,7,9,9,10,12,12,14]
+        twists = ((8,10,12), (11,13,15))
+    for j, (module, v) in enumerate(((A, va), (B, vb))):
+        rows = []
+        for i, power in enumerate(v):
+            row = [0] * s.N
+            row[i] = 1 << power
+            if i in twists[j]:
+                row[14+3*j] = 16 << j
+            rows.append(tuple(row))
+        assert s.bits(module) == s.bits(s.span(rows)) == s.bits(s.span(tuple(rows) + module))
+
+
+def check(instance, degree, expected):
+    s = Solver(instance, degree)
+    win, A, B, steps = s.solve(early=False)
+    print("h,c", instance[:2], "degree", degree, "requests all",
+          "win", win, "bits", (s.bits(A), s.bits(B)), "sweeps", steps,
+          flush=True)
+    assert win == expected
+    if win:
+        verify_winning_modules(s, A, B)
+    else:
+        assert all(row[0] % 2 == 0 for row in A + B)
+
+
+def threshold_check(case, expected, ids=None, axis=False):
+    outcomes = [Solver(case, d).solve(ids=ids, axis=axis)[0]
+                for d in (expected - 1, expected)]
+    assert outcomes == [False, True], (case, expected, ids, axis, outcomes)
+
+
+def main():
+    parser = ArgumentParser()
+    parser.add_argument("--deletions", action="store_true")
+    parser.add_argument("--axis", action="store_true")
+    args = parser.parse_args(["--deletions","--axis"])
+    arithmetic_check()
+    for case, threshold in [(SMALL, 8), (LARGE, 26)]:
+        s = Solver(case, case[1])
+        pairs = list(combinations(range(len(s.requests)), 2))
+        failed = [pair for pair in pairs if not s.solve(pair)[0]]
+        print("h,c", case[:2], "pairs at c", len(pairs), "failures", failed,
+              flush=True)
+        assert not failed
+        check(case, threshold - 1, False)
+        check(case, threshold, True)
+    if args.axis:
+        threshold_check(LARGE, 36, axis=True)
+        print("h=16, coefficient ideals only: minimum 36", flush=True)
+        h, c, ws = LARGE
+        pure = (h, c, ws[:6] + (monomial(1),) + ws[7:])
+        threshold_check(pure, 24)
+        print("h=16, t replacing t+2t^3: minimum 24", flush=True)
+    if args.deletions:
+        for case, costs in [(SMALL, [2, 6, 7, 6, 7, 6]),
+                            (LARGE, [3, 23, 23, 24, 23, 24, 23, 23, 24, 25, 24])]:
+            for j, d in enumerate(costs):
+                ids = tuple(k for k in range(len(costs)) if j != k)
+                threshold_check(case, d, ids=ids)
+                print("h", case[0], "omit request", j, "minimum", d, flush=True)
+
+
+if __name__ == "__main__":
+    main()
+```
+
+```text
+h,c (4, 2) pairs at c 15 failures []
+h,c (4, 2) degree 7 requests all win False bits (18, 18) sweeps 8
+h,c (4, 2) degree 8 requests all win True bits (26, 27) sweeps 5
+h,c (16, 3) pairs at c 55 failures []
+h,c (16, 3) degree 25 requests all win False bits (266, 289) sweeps 25
+h,c (16, 3) degree 26 requests all win True bits (288, 312) sweeps 21
+h=16, coefficient ideals only: minimum 36
+h=16, t replacing t+2t^3: minimum 24
+h 4 omit request 0 minimum 2
+h 4 omit request 1 minimum 6
+h 4 omit request 2 minimum 7
+h 4 omit request 3 minimum 6
+h 4 omit request 4 minimum 7
+h 4 omit request 5 minimum 6
+h 16 omit request 0 minimum 3
+h 16 omit request 1 minimum 23
+h 16 omit request 2 minimum 23
+h 16 omit request 3 minimum 24
+h 16 omit request 4 minimum 23
+h 16 omit request 5 minimum 24
+h 16 omit request 6 minimum 23
+h 16 omit request 7 minimum 23
+h 16 omit request 8 minimum 24
+h 16 omit request 9 minimum 25
+h 16 omit request 10 minimum 24
+```
+
+</details>
+
+<a id="admission"></a>
+### 17.3　登録前に何を買えばよいか
+
+[開予想] **採用する単位。** [§12.7](evidence/G-144-cycles-07-12.md#primary-choice) と同じ
+8,192 区画の移管 1,024 案件で、旧区画と新しい行先の一組ごとに
+旧版と新版を照合する。移動した区画のうちどの区画で一件の訂正が来てもよい。
+一括一回で各案件一件を扱う。新しい接点は日次の集計器の一版を一括内で共用する。
+別の集計器を使う顧客の一括はもう一版分の資源を購入する。
+発行するのは例えば取込みと再送にある二つの巡回カウンタの差である。
+一日の値は**下位 16 ビットが仕様**の二系列で、差を足し、一日送ると $t$ 倍になる。
+同じ遅れなら同じ行へ足す。日付以外の内訳を求める集計や桁あふれを許さない
+金額の照合にこの判断は使えない。稼働実績や市価を推定した例でもない。
+
+[開予想] 一日に起こる読取りの**回数**と、値が属する**発効日の範囲**は別に測る。
+取消し、再送、照合のやり直し等、最大 12 種類の切替えを各回に指定できる。
+発行した版の各行は別々の読取り先から既に参照でき、後続の重複排除や再実行で
+どの名前の結果を次入力にするかは後で決まる。日次の二系列から組数も報告するため、
+後から届いた照合時点の二つの基準値を使い (16.12) の翌日訂正を出す。
+この例では基準値二つは毎日任意である。入出力と報告の日付を**元の訂正から**数える。
+既に締めた日付の再オープンは別運用となる。同じ履歴を隠れた引数に持たせたり、
+符号化した行に分けたりしても、読み出した非零の値の発効日は同じである。
+どのように分岐し、表や履歴や圧縮を使ってもよい。
+
+[開予想] **固定する仕様。** 各要求は (13.1) で、二系列の一つの型、
+係数の次数 3 以下、候補数は $1$ から $P$、行数は $2P+2$ 以下である。
+四つまでの読取り先の通常の部品では $P=4$。移管先内の宛先ごとに照合できる
+大きい部品も対象に含め $P=1024$ とする。どちらも一手の可解性に加えて、
+どの二要求でも全候補を当日から 3 日先までに保てることを受入条件とする。
+試験はこの二系列の発行に対するもの。翌日報告は共通の処理であり、日付をもう一つ使う。
+全 66 対の判定に必要な入力は §17.4 で与える。
+要求が少なければ同じ要求を複写してもよい。
+顧客はこの範囲の**任意の係数と等式**を指定する。将来の登録に応じて
+好きな組だけを断ることは一律保証に含めない。
+
+[開予想] **選択肢。** 当日込み四週の区画を使い続けるか、八週まで更新できる領域を
+先に確保するか。前者は $0,\ldots,27$、後者は $0,\ldots,55$ である。
+同じ接点で予約日数の短い保証を優先する。
+広い方なら (15.6) により二系列で 50 日先、翌日報告を入れて 51 日先までで足りる。
+従って 52 日分を用意し、残り 4 日は使わない。
+登録、運用、切替え時の保管と演算も全て次節以降の上限内という条件を課す。
+一つの案件に何日必要かを知ってから設備を割り当てる個別審査も可能だが、
+ここで決めたいのは**認定した全ての部品が将来も一律に四週の設備で動くか**である。
+
+[開予想] **判断が残る範囲。** 次の有限な一件が、候補 A から従う。
+$$
+                          F_{2,12}(\mathbb Z/65536,3)=26 .                 \tag{17.1}
+$$
+§15.15 で $k^-$ の $b=d=18$。従って (16.3) の上限をこの一環、一幅、二成分、
+12 要求までで示すだけで (17.1) が出る。下限は §17.2 で既に出ている。
+後で読取り先と基準値をどちらも選べるため、27 日目以降の候補が一つでもあれば
+28 日目以降に非零の訂正を要求できる。四週に必要十分な二系列の半径は従って 26 以下である。
+
+[開予想] (17.1) から二種類とも四週での採用が保証される。
+逆に $P=1024$ での四週の保証から (17.1) が従う。
+(15.1) の各対で $W_I$ は標準基底と残りの 6 行の部分加群で表せる。
+後者の生成列は多くても 6 本（次節）。従って一要求で多くても
+$11\cdot 8^2=704$ 候補。各乗数は標準基底の第一列に掛けた候補の第一成分そのものである。
+この値を用いて各候補の等式と入力の二式を書けば、右辺の次数は 3 以下、
+行は高々 $2\cdot704+2$ 本に収まる。行の和で複数の要求の値を略してはいない。
+任意の局所試験から取ったこの系も局所試験を通り、その実際の登録用の応答は
+自分の対の列に対応する乗数一つを 1、ほかを 0 とすればよい。
+従って (17.1) が偽なら、同じ範囲の行列と、直ちに構成できる試験データを持つ一つの
+登録で四週の保証が破れる。日数だけの数学的な最大値に手元の実装が到達する方向は
+§17.4–5 の構成と費用も要する。
+
+[開予想] これで**大きい部品も含める採用判断と (17.1) は同値**となる。
+四候補だけでは逆向きは主張しない。ただし三候補で既に下限を使い切り、
+四候補にも 26 を超えない一律の保証は得ていない。
+(16.3) がほかの環やもっと多くの要求で破れることから、この出荷ができないとはいえない。
+
+[開予想] **同じ履歴でも決まる。** §17.1 の 11 要求に通常の二者への分配を一つ加える。
+四候補でも、§17.2 の 104 回と分配一回で、任意の因果戦略に対して
+全知の費用零、因果的な費用 27 以上を示す履歴を選べる。分配を加える前に
+半径 26 で続けられた実装を、分配では $(x,0)$ を出すように延ばせる。
+従ってこの 12 要求では (16.13) の差の最小保証は 105 期以降 **ちょうど 27** である。
+全ての許される部品にもこれが最悪という帰結は (17.1) による。
+
+<a id="word-construction"></a>
+### 17.4　試験の式から部品を作る
+
+[開予想] **入力と検査。** 各対 $I$ の担当は、二系列の 4 日分を一列にした
+$8\times 8$ の表を渡す。初めの二本は定数の標準基底、足りない列は零で埋める。
+この各列、対の両方の要求、全ての候補に、同じ表の列を組み合わせる係数 8 個を付ける。
+検査側は、全ての発行値をこの表から復元して (13.1) の両辺の
+$0,\ldots,6$ 次を全て比較する。後ろの三日を切って比較してはいけない。
+通れば張る空間 $W_I$ から必ず同じ空間へ戻せる。
+単位入力の応答があるので、多項式係数でそれらを足せば一期の全入力での可解性も従う。
+
+[開予想] この書式で無期限の保証を全て表せる。任意の手続きが試験を通れば、
+到達状態の包を取る。定数項を引くと残りは 6 座標の部分加群である。
+ある座標で零でない桁の最も低い列を選び、ほかの全ての列のその座標を消す。
+選んだ列を残して次の座標へ移れば 6 本で生成できる。各列の応答を包に取れることは
+(13.1) の線形性による。発行する手続き自体の線形性は仮定しない。
+同じ対に複数の合格表があるときは任意の一つを使ってよい。
+(17.1) の下では、どの表で作る (15.1) も上限 26 を満たすからである。
+個別審査である表からの構成が失敗しただけで、ほかの表や手続きがないとは結論しない。
+
+[開予想] **試験データの用意。** 大きい部品は各対の設計者がこの有限の表を添えて登録する。
+表そのものが、二要求で任意の順序と読取りに応じる局所の実装にもなる。
+提出内容の大きさ、受信と検査を次節で数える。既存の巨大な行列だけから
+そのような実装を発見する作業はこの枠では受けない。
+一方、四候補なら行列だけからこの表まで作れる。
+
+[開予想] 後者は $W=k^8$ から各要求で入力と全候補に $W$ の列を使い、
+(13.1) を満たす係数の核を計算して入力へ射影し、$W$ を置き換える。
+高々 8 列に戻し、定数の消失を検査する。対の二要求で一巡し変化がなければ止める。
+長さ 128 なので 129 巡あれば足りる。最後に定数二列と正次数の高々 6 列に直し、
+一列ずつの応答を同じ消去で出す。$C v=b$ の可解性は $C v-\lambda b=0$
+の核の生成列に $\lambda$ が奇数のものがあることと同値であり、逆数を掛ければ解が得られる。
+次の検算は 12 要求を四候補に零列で広げた全 66 対を確認する。
+
+[開予想] **合同一つの追加。** いずれの消去でも、生成列の線形結合を
+$2^a$ を法とする一つの合同に制限するには、各列の値を計算し、
+全て零でなければ値の最低桁 $v<a$ の列を一つ取る。
+その値を $2^v$ で割った奇数の逆元を使い、他の列のその合同の値を順に消す。
+選んだ列は $2^{a-v}$ 倍したものと置き換える。こうすると制限後も全てを生成する。
+ほかの列では残らない値を消す条件は、この一列の係数が $2^{a-v}$ の倍数となることだからである。
+核を求める際は元の列の係数も持たせ、合同を一つずつ追加する。
+
+<details>
+<summary>行列だけから作った試験の再検査</summary>
+
+[有限計算で支持された予想] 三候補の 11 要求に分配を加え、四つ目までの使わない候補の係数は零とする。検査のために係数を一つ壊す。組み合わせて初めて発散する二つの移動と、四候補の密な行列 5 対でも試す。
+
+```python
+# Local certificates from dense coefficient rows, using only 16-bit residues.
+from itertools import combinations
+from random import Random
+M=65536
+def unit(i,n):return tuple(int(j==i) for j in range(n))
+def add(X,Y,a):
+    return tuple((x+a*y)%M for x,y in zip(X,Y)) if a%M else X
+def mix(B,x):
+    v=(0,)*len(B[0])
+    for a,w in zip(x,B):
+        if a:v=add(v,w,a)
+    return v
+def pivot(B,i):
+    k=min(range(len(B)),key=lambda j:(B[j][i]&-B[j][i]) or M)
+    x=B[k][i]
+    if not x:return B,None,0
+    v=x&-x
+    P=B[k]
+    inv=pow(x//v,-1,M)
+    return [add(z,P,-(z[i]//v)*inv) for l,z in enumerate(B) if k!=l],P,v
+def ker(A):
+    # A is a list of columns of the map.
+    n=len(A)
+    V=[a+unit(i,n) for i,a in enumerate(A)]
+    r=len(A[0])
+    for i in range(r):
+        if not V:break
+        V,x,v=pivot(V,i)
+        if v and v>1:V.append(tuple((a*(M//v))%M for a in x))
+    return [x[r:] for x in V]
+def gen(B,d):
+    B=list(B)
+    out=[]
+    for i in range(d):
+        if not B:break
+        B,x,v=pivot(B,i)
+        if v:out.append(x)
+    return out
+def solve(B,x):
+    for u in ker(B+[tuple(-a%M for a in x)]):
+        if u[-1]&1:
+            t=pow(u[-1],-1,M)
+            return tuple(a*t%M for a in u[:-1])
+    return None
+def val(A,i,x):
+    z=[0]*(len(A)*7)
+    for j,row in enumerate(A):
+        for u in (0,1):
+            for s,a in enumerate(row[2*i+u]):
+                if a:
+                    for t,b in enumerate(x[u::2]):
+                        k=7*j+s+t
+                        z[k]=(z[k]+a*b)%M
+    return tuple(z)
+def images(A,W):
+    return [val(A,i,x) for i in range(len(A[0])//2) for x in W]
+def certificate(A,B):
+    W=[unit(i,8) for i in range(8)]
+    for it in range(129):
+        old=len(W)
+        saved=W
+        for R in (A,B):
+            V=ker(images(R,W))
+            W=gen((mix(W,v) for v in V),8)
+            if not W or any(solve(W,unit(i,8)) is None for i in range(2)):return None
+        if old<=len(W) and all(solve(W,x) is not None for x in saved):break
+    else:raise AssertionError
+    W=[unit(i,8) for i in range(2)]+[(0,0)+x for x in gen((v[2:] for v in W),6)]
+    ans=[]
+    for R in (A,B):
+        s=len(W)
+        V=images(R,W)
+        cols=[solve(V[s:],tuple(-a%M for a in y)) for y in V[:s]]
+        assert None not in cols
+        ans.append(cols)
+    return W,ans,it+1
+def check(A,B,T):
+    W,ans,it=T
+    assert W[:2]==[unit(i,8) for i in range(2)] and len(W)<=8
+    for R,cols in zip((A,B),ans):
+        s=len(W)
+        for x,C in zip(W,cols):
+            h=val(R,0,x)
+            for i in range(len(C)//s):
+                h=add(h,val(R,i+1,mix(W,C[s*i:s*(i+1)])),1)
+            if any(h):return False
+    return True
+
+def rules():
+    W=[{3:2},{2:2},{3:4},{2:4},{3:8},{3:16},{1:1,3:2},{2:1},{3:1}]
+    one={0:1}
+    def row(*xs):
+        pol=[[0]*4 for _ in range(10)]
+        for col,w,a in xs:
+            for lag,v in w.items():pol[col][lag]=(a*v)%M
+        return pol
+    yield [row((1,one,1),(2,one,-1),(4,{3:2},-1))]
+    yield [row((0,{3:2},1),(3,one,-1))]
+    for w in W:
+        yield [row((2,w,1),(4,one,-1)),row((3,w,1),(6,one,-1)),
+               row((0,{3:1},1),(3,{3:1},-1),(4,{3:1},-1),(7,one,-1))]
+    yield [row((i,one,1),(2+i,one,-1),(4+i,one,-1)) for i in (0,1)]
+
+U=list(rules())
+data=[]
+for A,B in combinations(U,2):
+    T=certificate(A,B)
+    assert T and check(A,B,T)
+    data.append((len(T[0]),T[2]))
+print('pairs, width, sweeps',len(data),min(data),max(data),sum(q for _,q in data))
+# Corrupt the first coefficient of the first split.
+A,B=U[0],U[1]
+W,ans,n=certificate(A,B)
+ans[0][0]=add(ans[0][0],unit(0,len(ans[0][0])),1)
+assert not check(A,B,(W,ans,n))
+# A one-step shift followed by the opposite transfer can repeat forever.
+L=[[[[0]*4 for j in range(10)] for i in (0,1)] for e in (0,1)]
+for e in (0,1):
+    for i in (0,1):L[e][i][2+i][0]=1
+    L[e][e][1-e][1]=M-1
+assert all(certificate(A,A) for A in L) and certificate(*L) is None
+# Dense conditions. Build some nontrivial local invariant spaces.
+rng=Random(144)
+for i in range(5):
+    R=[]
+    for e in range(2):
+        A=[[[rng.randrange(M) for d in range(4)] for j in range(10)] for _ in range(10)]
+        for row in A:
+            for j in range(2):
+                row[j]=[(-sum((i+e+l+1)*row[2+2*l+j][d] for l in range(4)))%M for d in range(4)]
+        R.append(A)
+    T=certificate(*R)
+    assert T and check(*R,T)
+print('corrupted certificate, pair failure, 5 dense pairs OK')
+```
+
+```text
+pairs, width, sweeps 66 (4, 3) (8, 16) 183
+corrupted certificate, pair failure, 5 dense pairs OK
+```
+
+</details>
+
+[開予想] **全ての対から一つの部品へ。** $m=r+1$ 日分、$N=2m$ とする。
+まず $r=26$、広い領域では $r=50$ を使う。入力・出力を $k^N$ に入れる。
+(15.10) の解を全て含む上限 $X$ を
+$$
+               X=\{x:(U x)_i\equiv0\bmod 2^{\alpha_i}\},\qquad
+          U\in\operatorname{GL}_N(k),\quad 0\le\alpha_i\le16
+$$
+で保持する。初めは単位行列と全て零の指数にする。
+$W_I$ の一列 $b$ と乗数 $f$ の積は二系列の畳込みである。
+各対で $(X:W_I)$ の生成列を、$1,t,\ldots,t^{m-1}$ から始める。
+各乗数の列に、8 本の $b$ それぞれについて、積の先頭 $N$ 語に $U$ を掛けた値と、
+末尾にはみ出た 6 語を付ける。まず末尾が零となるよう全ての合同を追加する。
+生成列は以後も各対で高々 $m$ 本である。
+
+[開予想] 各要求で (15.10) の右辺の生成列 $v=bf$ を取り、
+$\alpha_i<16$ の各 $i$ で $(Uv)_i$ の下から $\alpha_i+1$ 番目のビットを読む。
+これは $X/2X$ の座標である。どの要求でもこの二元ベクトルが全体を張れば、
+$X=Y+2X$ から $X=Y$ が従う（$Y$ はその要求の右辺、$2^{16}X=0$）。
+そうでないときには、ある要求で全てのベクトルを消す非零の線形形式を取り、
+係数 1 の座標集合を $J$ とする。$j\in J$ を $\alpha_j$ が最大になるように選び、
+$$
+         U_j\ \longleftarrow\ U_j+
+                \sum_{i\in J,\ i\ne j} 2^{\alpha_j-\alpha_i}U_i,\qquad
+         \alpha_j\ \longleftarrow\ \alpha_j+1 .
+$$
+これで元の全条件に線形形式一つの消滅を足したことになる。
+その要求に応じられる全ての解を含んだまま長さが一つ減り、$U$ は可逆のままである。
+各対でも積に掛けた $U$ の第 $j$ 行だけ更新し、その行の合同を全ての $b$ で追加する。
+単位入力が一つでも失われたらこの表での (15.10) は失敗。
+一度も失わず全要求が通れば成功であり、真の縮小は高々 $16N$ 回で終わる。
+
+[開予想] **出荷する表。** 停止時に要求ごとに、二元ベクトルの基底を与えた元の列 $v$ を残す。
+本数は $\alpha_i<16$ の個数で、高々 $N$。それらの $(Uv)_i$ を各行で $2^{\alpha_i}$
+で割り、下位 $16-\alpha_i$ ビットを整数として取り出す。この正方行列は法 2 で可逆、
+従って法 $2^{16}$ でも可逆である。その逆行列と、各列の $b$ に報告されていた
+全ての局所応答に $f$ を掛けた値を記録する。
+その発行値は $X$ に入り、(13.1) が成り立つ。
+
+[開予想] 入力 $x$ を受けたら $U x$ を同じように割った列に逆行列を掛ける。
+これで入力がもとの列の和で正確に出る。実際、各行の等式を $2^{16-\alpha_i}$ で読み、
+$2^{\alpha_i}$ を掛ければ $U x$ のその行の一致になり、$\alpha_i=16$ の行は既に零である。
+同じ係数で発行値の表を足せばよい。どの名前を後で選ばれても次の $x$ にできる。
+不定な表を探索している間に実行回数が膨らむ手順は含まない。
+
+<a id="deploy-cost"></a>
+### 17.5　有限の配備費と記録の検査
+
+[開予想] **費用の規則。** ここでは次のような設備を固定して判定する。
+稼働中は 1,024 案件の一括で各一件を処理し、各キーで一回ずつ順に確定する。
+同時に処理する一括は一つ。次の一括と区別するための版と番号は固定長でよく、
+古い番号の再利用は旧版の引継ぎと保管が終わってからにする。
+アプリケーションの転送バイト、作業・保管バイト、16 ビット値の積和と
+比較・ビット演算などの語の処理を課金する。一積和は 32 ビットで積と一項の加算を行い
+直ちに下位 16 ビットを取る。負号はあらかじめ法の代表に直せる。
+MiB、GiB はそれぞれ $2^{20}$、$2^{30}$ バイトである。
+実時間の性能保証、通信路の再送や障害時の可用性の推定は行わない。
+
+[開予想] **発行前の手配。** 一度の登録ごとに四候補版は 64 MiB、大きい版は 2 GiB の
+作業域とし、仕様・試験データを受けて部品を送り出す転送を順に 4 MiB、1 GiB に置く。
+一つの登録に $2^{38}$ 積和、階数の判定に $2^{34}$ 回の軸の照会と $2^{35}$ 回の
+64 ビットの排他的論理和、さらに $2^{44}$ 回の 64 ビット以下の補助的な語の操作を割り当てる。
+一度の登録で組み直すのは一版分である。運用する上限に直接合わせて一度作る。
+以下に上限の計算を示す。初回の表作成も含む。
+
+[開予想] 要求数 $n=12$、対の数 $p=66$、列数 $w=8$、行数 $a=2P+2$ とする。
+仕様の係数は $2na^2\cdot4$ バイト、対ごとの入力列と応答の係数は
+$2pw(8+2Pw)$ バイトである。記録順は固定し、余る場所は零で埋める。
+発行に要る指数、$U$、各要求の逆行列、各候補への変換に
+$$
+                       2\{N+(1+n+nP)N^2\}\quad\text{バイト}                \tag{17.2}
+$$
+を使う。製品に付ける版・幅・個数・表の位置などには一版 64 KiB を別に取る。
+例えば一つの候補に 4 バイトずつの位置を持たせて 49,152 バイト。
+部品の仕様に依存する値は登録時の変換と一緒に送る。列の一時記憶は
+$Q=m+w(N+6)$ 語ずつ $pm$ 列、応答の復元値は $2pw\cdot8P$ 語あればよい。
+行列の各行は 7 日分ずつ比較し、各対の作業域は再利用する。
+
+[開予想] **生成の積和。** $S=pwm,\ k_0=16N$ として各回の上限を足す。
+係数環 $k$ と区別するため、ここだけ縮小回数の上限を $k_0$ と書いた。
+
+| 操作 | 積和の上限 | 根拠 |
+| --- | --- | --- |
+| 受信した表の復元と検査 | $2pw(8Pw+16a^2)$ | 両要求の各入力列。行列の各位置で 4 日と 4 日の積 |
+| 初期化 | $6S(Q+3)+8S$ | 初期のシフトと、各列の末尾 6 語での消去 |
+| $U$ の更新と積への反映 | $k_0(S+N)N$ | 一つの行だけを変える |
+| 各対の全ての合同 | $k_0 S(Q+3)$ | 各制限で高々 $m$ 列を更新、消去係数も含む |
+| 逆行列 | $3nN^3$ | 単位行列と連結し、奇数の軸で行を消す |
+| 出力の各列 | $nNPm\cdot8$ | 一つの局所応答と乗数との積 |
+
+[開予想] 逆元は奇数 32,768 個分を初めに $v=1$ から $v\gets v(2-av)$ を
+4 回繰り返し作る。誤差 $1-av$ が毎回二乗される。積和は別に $2^{18}$ 回。
+四候補の試験表を一から作る場合に限り、さらに $2^{34}$ 回以内を加える。
+実際、一要求の核は最高 $T=40$ 列、$7a=70$ 行で、
+係数を残す消去は $70T(T+70+3)$ 回、初期の列は $32aT$ 回。
+入力への射影と 8 本への整理に $64T+8T(8+3)$ 回、
+単位と前の 8 本を含むかの検査は各 $8\cdot9(8+9+3)+9$ 回から
+一要求 50 万回以内である。最終列の作成と応答の計算を一対あたり
+さらに 20 回分見込んで、$66(2\cdot129+20)\cdot500000<2^{34}$ となる。
+
+[開予想] **階数と入出力。** 二元の階数判定では一巡 $2S$ 本の列、各々 $N$ ビットなので、
+$H=(k_0+1)2SN$ 回の軸照会、$H\lceil N/64\rceil$ 回の語の排他的論理和で足りる。
+消去後の非零行の先頭位置は単調に動く。列を読んで座標を取り出す操作も $H$ 個のビットで足り、
+消す線形形式は毎回独立な行を一度ずつ逆にたどれば得られる。
+補助的な処理の数え方は配列上の語の読書き、比較、加減、シフト、論理演算を各一回とする。
+最小桁は $v$ と $-v$ のビット積で読み、消去中の一列あたり
+係数の選択、零の検査、書込みを含む $Q$ 語の走査を 8 回採ってもよい。
+積和・軸照会・排他的論理和の各一回につき補助 64 操作を割り当てる。
+積和では二つの入力と累積値の読書きと添字、比較を含め、
+軸照会では 2 語以内の比較と対応する列・添字の記録を含められる。
+零の列も走査する回数で上表を取っている。
+初期・終了時の転送、逆元の準備、軸の逆順の読取りなどに別に
+$2^{36}$ 操作を加えても、上表の大きい方の数値と試験表作成の和で $2^{44}$ に収まる。
+これは語を一つずつ扱う配列での見積もりであり、Python のオブジェクトの大きさや命令数ではない。
+
+[有限計算で支持された予想] **発行前の合計。** 表中はバイト。仕様、試験表、(17.2)、
+列の一時記憶、復元した局所応答が主な配列である。これ以外は、各要求 $N$ 本までの軸番号、
+一要求分の二元の行列、拡大行列、行比較、逆元表、固定長の目次を
+4 MiB に収められる。例えば 64 ビットで $12N$ 個の軸番号、$2N^2$ 個の行列要素、
+$7a$ 個の比較用の要素と $2^{15}$ 語の逆元表を取っても 1 MiB 未満である。
+試験行列は重ねて保存せず、一式を読み込んで使い回せる。
+
+| $P$ | 使用日数 | 仕様 | 試験表 | 部品一版 | 列 | 局所応答 | 上の表の積和の計 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 4 | 28 | 9,600 | 76,032 | 355,860 | 1,806,948 | 67,584 | 7,001,337,120 |
+| 4 | 52 | 9,600 | 76,032 | 1,269,492 | 6,159,780 | 67,584 | 45,033,101,088 |
+| 1,024 | 28 | 403,440,000 | 17,309,952 | 71,739,540 | 1,806,948 | 17,301,504 | 78,216,790,560 |
+| 1,024 | 52 | 403,440,000 | 17,309,952 | 255,959,412 | 6,159,780 | 17,301,504 | 116,615,167,008 |
+
+[開予想] **出荷後の課金。** 一件ごとに①入力、②全候補、③読取り名と日次の二基準値、
+④翌日報告を転送する。四つとも 32 バイトの見出しに版、要求、日数、個数、
+案件・区画と処理番号、段階、選択番号を含める。上位 13 ビットの旧・新区画番号と
+10 ビットの案件番号を一語に入れられる。例えば 16 ビット四つ、64 ビット三つを使う。
+旧・新区画番号は各 13 ビットなので、10 ビットと合わせ 36 ビットである。
+新たな引数や別の発行データを渡すなら同じ転送に加算する。
+二つの表引きによる座標変換と全候補の発行に続け、(16.12) を 3 積和で出す。
+一件につき
+$$
+                128+2N(P+2)+2(m+1)\ \text{バイト},\qquad
+                (P+2)N^2+3m\ \text{積和} .                                \tag{17.3}
+$$
+基準値は日ごとに受け取る。検査に必要な右辺の展開は登録時に済んでいる。
+候補の一つを持ち越せば、過去の入力を毎回取り寄せる必要はない。
+
+[有限計算で支持された予想] **1,024 件一括の必要量と手配する上限。** 二版分は
+(17.2) の二倍に各 64 KiB を足しても収まる値を選んだ。
+一括の全データをそのまま一部保管し、直近 365 回分を残す場合を示す。
+一括は処理の単位であり、365 回を履歴の上限とはしていない。
+
+| $P$ | 使用日数 | 一件のバイト | 一括のバイト / 枠 | 一括の積和 / 枠 | 二版の枠 | 保管バイト / 枠 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 4 | 28 | 832 | 851,968 / 1 MiB | 17,998,848 / $2^{25}$ | 1 MiB | 310,968,320 / 512 MiB |
+| 4 | 52 | 1,456 | 1,490,944 / 2 MiB | 64,078,848 / $2^{26}$ | 4 MiB | 544,194,560 / 1 GiB |
+| 1,024 | 28 | 110,992 | 113,655,808 / 128 MiB | 3,063,702,528 / $2^{32}$ | 192 MiB | 41,484,369,920 / 48 GiB |
+| 1,024 | 52 | 209,536 | 214,564,864 / 256 MiB | 10,930,848,768 / $2^{34}$ | 512 MiB | 78,316,175,360 / 80 GiB |
+
+[開予想] 転送はアプリケーションの四通分で、送受信両側で同じものを二度は課さない。
+保管先は装置内。書込みには別に表中の一括分のバイト数を毎回使う。
+作業域は二版と転送量二つ分、各案件で $N$ 語ずつ 4 列、目次と作業用にさらに 1 MiB
+を見込んで、順に 8 MiB、16 MiB、512 MiB、1 GiB に収める。
+積和の一回ごとに読書き・添字など 32 語操作、転送一バイトあたり
+保管・復号を含め 64 語操作、さらに一括に $2^{20}$ 語操作を取る。
+古い履歴を全て残す実装には、さらに全期間分の保管費が掛かる。
+表の保管と伝送を全て数える比較に圧縮は必要ない。
+これは経路表の審査と稼働に使う [§12.8](evidence/G-144-cycles-07-12.md#primary-choice)
+の領域と参照回数を**別に購入して足す**場合の集計器分の値である。
+
+<details>
+<summary>発行前後の四つの場合の計算</summary>
+
+[有限計算で支持された予想] 同じ規則で全配列と語の積和を数える。上表の積和の外に逆元の準備と、小さい場合には試験表の生成がある。
+
+```python
+from math import ceil
+n=12
+
+w=8
+d=2
+c=3
+pairs=n*(n-1)//2
+jobs=1024
+from itertools import product
+for P,m in product([4,1024],[27,51]):
+    rows=2*P+2
+    N=d*m
+    steps=16*N
+    Q=m+w*(N+6)
+    S=pairs*w*m
+    E=(n-1)*w*m
+    R=n*E
+    tests=2*pairs*w
+    spec=2*n*rows**2*4
+    cert=2*pairs*w*(8+2*P*w)
+    program=2*(N+(1+n+n*P)*N*N)
+    cache=2*pairs*m*Q
+    print('P',P,'slots',m+1,'N',N,'cuts',steps)
+    print('bytes: spec certificates program columns',spec,cert,program,cache)
+    validate=tests*(P*8*w+rows*rows*16)
+    init=pairs*w*6*m*(Q+3)+S*8
+    regroup=steps*(S+N)*N
+    filtercost=steps*pairs*w*m*(Q+3)
+    invert=3*n*N**3
+    generate=n*N*P*m*8
+    probes=(steps+1)*R*N
+    print('work: MAC',validate,init,regroup,filtercost,invert,generate,'sum',validate+init+regroup+filtercost+invert+generate)
+    print('rank',probes,probes*ceil(N/64))
+    print('offline bytes, table twice',spec+cert+program+cache,2*program)
+    # An extra per request for each basis vector in each pair to keep all local responses.
+    print('local value cache',tests*P*16)
+    # request with input, candidates, selection and baselines, summary
+    wire=4*32+2*N*(P+2)+2*(m+1)
+    mac=(P+2)*N*N+3*m
+    print('online: bytes, MAC per item',wire,mac,'batch',jobs*wire,jobs*mac)
+    print('archive 365 batches',365*jobs*wire)
+```
+
+```text
+P 4 slots 28 N 54 cuts 864
+bytes: spec certificates program columns 9600 76032 355860 1806948
+work: MAC 1959936 43737408 667647360 6281763840 5668704 559872 sum 7001337120
+rank 1331795520 1331795520
+offline bytes, table twice 2248440 711720
+local value cache 67584
+online: bytes, MAC per item 832 17577 batch 851968 17998848
+archive 365 batches 310968320
+P 4 slots 52 N 102 cuts 1632
+bytes: spec certificates program columns 9600 76032 1269492 6159780
+work: MAC 1959936 148534848 4499521920 40342883328 38203488 1997568 sum 45033101088
+rank 8970578496 17941156992
+offline bytes, table twice 7514904 2538984
+local value cache 67584
+online: bytes, MAC per item 1456 62577 batch 1490944 64078848
+archive 365 batches 544194560
+P 1024 slots 28 N 54 cuts 864
+bytes: spec certificates program columns 403440000 17309952 71739540 1806948
+work: MAC 71074646016 43737408 667647360 6281763840 5668704 143327232 sum 78216790560
+rank 1331795520 1331795520
+offline bytes, table twice 494296440 143479080
+local value cache 17301504
+online: bytes, MAC per item 110992 2991897 batch 113655808 3063702528
+archive 365 batches 41484369920
+P 1024 slots 52 N 102 cuts 1632
+bytes: spec certificates program columns 403440000 17309952 255959412 6159780
+work: MAC 71074646016 148534848 4499521920 40342883328 38203488 511377408 sum 116615167008
+rank 8970578496 17941156992
+offline bytes, table twice 682869144 511918824
+local value cache 17301504
+online: bytes, MAC per item 209536 10674657 batch 214564864 10930848768
+archive 365 batches 78316175360
+```
+
+</details>
+
+<a id="run-release"></a>
+### 17.6　配備の再現
+
+[有限計算で支持された予想] **別の実装からの確認。** 次の一つの検算では三つの経路を通った。
+
+1. §17.2 の試験表で $W$ が等しいものをまとめた (15.1) を使う。候補数は分ける要求で 90、
+   ほかは各 18。§17.4 の一ビットずつの縮小を 276 回行うと半径 25 が失敗、
+   26 では 264 回で安定する。全生成列と 9,216 回の発行に対し
+   乗数を候補から読み戻して元の入力と全候補の等式を確認する。
+2. 三候補版と分配の 12 要求で、四候補分を持つ行列を直接渡す。
+   §17.4 の局所試験生成から全 66 対の表、式 (17.2) の 355,860 バイトの発行部品を作る。
+   全 2,592 本の出力列の応答を元の行列で確認し、
+   保存した部品を別の読取り手続きで動かして 64 件各 16 回とも一致する。
+   一つ下の半径ではこの試験表でも構成に失敗する。
+3. 同じ三候補版と分配を §17.2 の短い列のまま検査する。
+   追加の名前には初めの候補の係数付きの和を課して全部を埋める。
+   一候補につき二行を加えるので行数は枠内である。局所試験の値も
+   同じ線形結合で足り、追加したどの名前を次に選んでも同じ $X$ に入る。
+   12 要求の全てを使い、四候補と 1,024 候補、二つの日数でそれぞれ
+   1,024 件を発行、指定、報告まで実行した。追加候補の関係を復号した全ての語で比較した。
+   入力は単位に加え、到達しないものも含め、安定した $X$ から選んで末日に値を持たせた。
+   従って一括のバイト数を測る試験であり、全件に末日までの費用が不可避だという下限ではない。
+
+[有限計算で支持された予想] 四場合で転送は §17.5 の一括分と一致した。
+第三の検算では共通な組合せをまとめ、40 ビット間隔で係数を一時的に並べて
+繰上がりが隣に入らないようにし、多数の候補を一度に計算している。
+保存する発行値は 16 ビットである。この短縮を §17.5 の一般上限には使っていない。
+検算に使う任意精度整数や辞書に関する時間・容量から計算の上限を推定したものでもない。
+
+<details>
+<summary>同じ構成を小さい規則と一括の発行で動かす</summary>
+
+[有限計算で支持された予想] 末尾で §16.7 の入力拡大の予測を照合する。各組は (初期位置の上限, 最小半径, 一つ下で失敗するまでの縮小数, 成功までの縮小数)。半径が初期位置に足りないときの縮小数は零とした。
+
+```python
+# Equal labels within one test set share one group. A vector uses key 2*i+d.
+from itertools import combinations
+from random import Random
+
+MOD=65536
+def plus(v,a,w):
+    if a%MOD:
+        for j,x in w.items():
+            b=(v.get(j,0)+a*x)%MOD
+            if b:v[j]=b
+            else:v.pop(j,None)
+def scale(v,a):
+    y={}
+    plus(y,a,v)
+    return y
+def local_basis():
+    e=({0:1},{1:1})
+    # 0 is the center. 1..8 stress the lift. 9,10 test mod 2.
+    tagged=[{7:2},{6:2},{4:2},{6:4},{4:4},{6:8},{6:16},{2:1,6:2}]
+    groups=[[] for _ in range(11)]
+    W=[]
+    pair={}
+    for i,j in combinations(range(11),2):
+        if i==0:
+            a=(tagged[j-1],) if j<=8 else (({4:1},) if j==9 else ({6:1},))
+        else:a=({7:1},)
+        z=e+a
+        if z not in W:W.append(z)
+        k=W.index(z)
+        pair[i,j]=k
+        for p in (i,j):
+            if k not in groups[p]:groups[p].append(k)
+    return W,groups,pair
+
+def times(w,f):
+    p={}
+    for i,v in w.items():
+        for j,b in f.items():
+            k=i+2*j
+            p[k]=(p.get(k,0)+v*b)%MOD
+    return {i:x for i,x in p.items() if x}
+
+def verify(e,x,out):
+    k=0;total={}
+    for j in groups[e]:
+        for a,b in enumerate(W[j]):
+            # The first direction publishes f in coordinate zero.
+            f={q//2:v for q,v in out[k].items() if q%2==0}
+            plus(total,1,times(b,f))
+            for w in W[j]:
+                assert out[k]==times(w,f)
+                k+=1
+    assert k==len(out) and x==total
+
+def restrict(columns,a,j,mask):
+    # Each z is [f, (UB_i f)_i]. Cut by one congruence.
+    p=[z[a+1].get(j,0)&mask for z in columns]
+    if not any(p):return
+    i=min((i for i,v in enumerate(p) if v),key=lambda i:p[i]&-p[i])
+    v=p[i]&-p[i]
+    inv=pow(p[i]//v,-1,MOD)
+    for k,b in enumerate(p):
+        if k!=i and b:
+            for x,y in zip(columns[k],columns[i]):plus(x,-(b//v)*inv,y)
+    columns[i]=[scale(z,(mask+1)//v) for z in columns[i]]
+    columns[:]=[z for z in columns if z[0]]
+def start(B,m):
+    C=[[{i:1}]+[{j+D*i:x for j,x in b.items()} for b in B] for i in range(m)]
+    for a,b in enumerate(B):
+        for j in range(D*m,D*(m+c)):restrict(C,a,j,MOD-1)
+    return C
+def missing(I,C,alpha):
+    target=sum(1<<i for i,a in enumerate(alpha) if a<height)
+    piv={}
+    for u in I:
+        for z in C[u]:
+            for a,x in enumerate(z[1:]):
+                b=sum(((t>>alpha[i])&1)<<i for i,t in x.items())
+                while b:
+                    i=b.bit_length()-1
+                    if i not in piv:
+                        piv[i]=b,(u,a,z)
+                        target^=1<<i
+                        if not target:return 0,[src for _,src in piv.values()]
+                        break
+                    b^=piv[i][0]
+    h=target&-target
+    for i,(v,_) in sorted(piv.items()):
+        if (h&v).bit_count()%2:h|=1<<i
+    return h,None
+def build(r,W,groups):
+    if r<q:return None,0
+    N=D*(r+1)
+    C=[start(w,r+1) for w in W]
+    U=[{i:1} for i in range(N)]
+    alpha=[0]*N
+    for it in range(height*N+1):
+        all_basis=[]
+        for I in groups:
+            h,B=missing(I,C,alpha)
+            if h:break
+            all_basis.append(B)
+        if not h:return (U,alpha,all_basis),it
+        S=[i for i in range(N) if h>>i&1]
+        j=max(S,key=lambda i:alpha[i])
+        J=[(i,1<<(alpha[j]-alpha[i])) for i in S if i!=j]
+        def change(x):
+            a=(x.get(j,0)+sum(v*x.get(i,0) for i,v in J))%MOD
+            if a:x[j]=a
+            else:x.pop(j,None)
+        for i,v in J:plus(U[j],v,U[i])
+        alpha[j]+=1
+        mask=(1<<alpha[j])-1
+        if any(U[j].get(i,0)&mask for i in range(D*(q+1))):return None,it+1
+        for w,P in zip(W,C):
+            for z in P:
+                for v in z[1:]:change(v)
+            for a in range(len(w)):restrict(P,a,j,mask)
+    raise AssertionError
+
+
+def inverse(A):
+    n=len(A)
+    M=[v+[int(i==j) for j in range(n)] for i,v in enumerate(A)]
+    for i in range(n):
+        j=next(j for j in range(i,n) if M[j][i]&1)
+        M[i],M[j]=M[j],M[i]
+        t=pow(M[i][i],-1,MOD)
+        M[i]=[(v*t)%MOD for v in M[i]]
+        for j,row in enumerate(M):
+            if i!=j and row[i]:
+                M[j]=[(v-row[i]*w)%MOD for v,w in zip(row,M[i])]
+    return [r[n:] for r in M]
+def encode(U,alpha,x):
+    y=[sum(x.get(i,0)*v for i,v in row.items())%MOD for row in U]
+    assert all(t%(1<<a)==0 for t,a in zip(y,alpha))
+    return [t>>a for t,a in zip(y,alpha) if a<16]
+def prepare(e,B,alpha,K,local):
+    A=[[z[a+1].get(i,0)>>v for g,a,z in B] for i,v in enumerate(alpha) if v<16]
+    table=[]
+    for g,a,z in B:
+        f=z[0]
+        y=[{} for _ in range(K)]
+        for j,w in local(e,g,a):
+            y[j]=times(w,f)
+        table.append(y)
+    return inverse(A),table
+def apply(T,C):
+    A,T=T
+    v=[sum(x*y for x,y in zip(row,C))%MOD for row in A]
+    y=[{} for _ in T[0]]
+    for d,R in zip(v,T):
+        if d:
+            for x,w in zip(y,R):plus(x,d,w)
+    return y
+def columns(e,g,a):
+    j=0
+    for p in groups[e]:
+        B=W[p]
+        if g==p:
+            yield from enumerate(B,j+a*len(B))
+            return
+        j+=len(B)**2
+    raise AssertionError
+D,height,c,q=2,16,3,0
+W,groups,_=local_basis()
+low,n=build(25,W,groups)
+assert low is None
+(U,alpha,B),m=build(26,W,groups)
+print('cuts',n,m,'length',sum(16-a for a in alpha))
+T=[]
+for e,I in enumerate(groups):
+    K=sum(len(W[g])**2 for g in I)
+    code=prepare(e,B[e],alpha,K,columns)
+    T.append(code)
+    for g,a,z in B[e]:
+        x=times(W[g][a],z[0])
+        y=apply(code,encode(U,alpha,x))
+        verify(e,x,y)
+        for v in y:encode(U,alpha,v)
+print('closed bases',sum(len(A) for A in B))
+rng=Random(8597)
+count=0
+for i in range(1024):
+    x={0:rng.randrange(MOD),1:rng.randrange(MOD)}
+    for j in range(9):
+        e=rng.randrange(11)
+        y=apply(T[e],encode(U,alpha,x))
+        verify(e,x,y)
+        count+=1
+        x=rng.choice([v for v in y if v] or y)
+print('runs',count)
+
+# Apply the same builder to the three-slot laws, with a split request.
+from struct import pack,unpack
+# Local certificates from dense coefficient rows, using only 16-bit residues.
+from itertools import combinations
+from random import Random
+LOCMOD=65536
+def unit(i,n):return tuple(int(j==i) for j in range(n))
+def add(X,Y,a):
+    return tuple((x+a*y)%LOCMOD for x,y in zip(X,Y)) if a%LOCMOD else X
+def mix(B,x):
+    v=(0,)*len(B[0])
+    for a,w in zip(x,B):
+        if a:v=add(v,w,a)
+    return v
+def pivot(B,i):
+    k=min(range(len(B)),key=lambda j:(B[j][i]&-B[j][i]) or LOCMOD)
+    x=B[k][i]
+    if not x:return B,None,0
+    v=x&-x
+    P=B[k]
+    inv=pow(x//v,-1,LOCMOD)
+    return [add(z,P,-(z[i]//v)*inv) for l,z in enumerate(B) if k!=l],P,v
+def ker(A):
+    # A is a list of columns of the map.
+    n=len(A)
+    V=[a+unit(i,n) for i,a in enumerate(A)]
+    r=len(A[0])
+    for i in range(r):
+        if not V:break
+        V,x,v=pivot(V,i)
+        if v and v>1:V.append(tuple((a*(LOCMOD//v))%LOCMOD for a in x))
+    return [x[r:] for x in V]
+def gen(B,d):
+    B=list(B)
+    out=[]
+    for i in range(d):
+        if not B:break
+        B,x,v=pivot(B,i)
+        if v:out.append(x)
+    return out
+def solve(B,x):
+    for u in ker(B+[tuple(-a%LOCMOD for a in x)]):
+        if u[-1]&1:
+            t=pow(u[-1],-1,LOCMOD)
+            return tuple(a*t%LOCMOD for a in u[:-1])
+    return None
+def val(A,i,x):
+    z=[0]*(len(A)*7)
+    for j,row in enumerate(A):
+        for u in (0,1):
+            for s,a in enumerate(row[2*i+u]):
+                if a:
+                    for t,b in enumerate(x[u::2]):
+                        k=7*j+s+t
+                        z[k]=(z[k]+a*b)%LOCMOD
+    return tuple(z)
+def images(A,W):
+    return [val(A,i,x) for i in range(len(A[0])//2) for x in W]
+def certificate(A,B):
+    W=[unit(i,8) for i in range(8)]
+    for it in range(129):
+        old=len(W)
+        saved=W
+        for R in (A,B):
+            V=ker(images(R,W))
+            W=gen((mix(W,v) for v in V),8)
+            if not W or any(solve(W,unit(i,8)) is None for i in range(2)):return None
+        if old<=len(W) and all(solve(W,x) is not None for x in saved):break
+    else:raise AssertionError
+    W=[unit(i,8) for i in range(2)]+[(0,0)+x for x in gen((v[2:] for v in W),6)]
+    ans=[]
+    for R in (A,B):
+        s=len(W)
+        V=images(R,W)
+        cols=[solve(V[s:],tuple(-a%LOCMOD for a in y)) for y in V[:s]]
+        assert None not in cols
+        ans.append(cols)
+    return W,ans,it+1
+def check(A,B,T):
+    W,ans,it=T
+    assert W[:2]==[unit(i,8) for i in range(2)] and len(W)<=8
+    for R,cols in zip((A,B),ans):
+        s=len(W)
+        for x,C in zip(W,cols):
+            h=val(R,0,x)
+            for i in range(len(C)//s):
+                h=add(h,val(R,i+1,mix(W,C[s*i:s*(i+1)])),1)
+            if any(h):return False
+    return True
+
+def rules():
+    W=[{3:2},{2:2},{3:4},{2:4},{3:8},{3:16},{1:1,3:2},{2:1},{3:1}]
+    one={0:1}
+    def row(*xs):
+        pol=[[0]*4 for _ in range(10)]
+        for col,w,a in xs:
+            for lag,v in w.items():pol[col][lag]=(a*v)%LOCMOD
+        return pol
+    yield [row((1,one,1),(2,one,-1),(4,{3:2},-1))]
+    yield [row((0,{3:2},1),(3,one,-1))]
+    for w in W:
+        yield [row((2,w,1),(4,one,-1)),row((3,w,1),(6,one,-1)),
+               row((0,{3:1},1),(3,{3:1},-1),(4,{3:1},-1),(7,one,-1))]
+    yield [row((i,one,1),(2+i,one,-1),(4+i,one,-1)) for i in (0,1)]
+
+
+def raw_registration():
+    # Applicant gives dense rows only. Deduction of the local tables is included.
+    def series(u):return {i:z for i,z in enumerate(u) if z}
+    R=list(rules())
+    G=[[] for _ in R]
+    V=[]
+    answer={}
+    for e,f in combinations(range(12),2):
+        data=certificate(R[e],R[f])
+        assert data is not None and check(R[e],R[f],data)
+        W0,L,n=data
+        g=len(V)
+        V.append(tuple(map(series,W0)))
+        size=len(W0)
+        for i,A in zip((e,f),L):
+            G[i].append(g)
+            for b,y in enumerate(A):
+                answer[i,g,b]=[(j,series(mix(W0,y[j*size:(j+1)*size]))) for j in range(4)]
+    def loc(i,g,b):return answer[i,g,b]
+    assert build(25,V,G)[0] is None
+    (U0,alpha0,Y),cuts=build(26,V,G)
+    K=4
+    total=0
+    tables=[]
+    def verify_rows(e,x,y):
+        for row in R[e]:
+            T=[0]*30
+            for j,v in enumerate([x]+y):
+                for i,a in v.items():
+                    for d,b in enumerate(row[2*j+i%2]):
+                        T[i//2+d]+=a*b
+            assert all(t%LOCMOD==0 for t in T)
+    for e,cols in enumerate(Y):
+        tab=prepare(e,cols,alpha0,K,loc)
+        tables.append(tab)
+        for g,a,z in cols:
+            x=times(V[g][a],z[0])
+            y=apply(tab,encode(U0,alpha0,x))
+            verify_rows(e,x,y)
+            for v in y:encode(U0,alpha0,v)
+            total+=len(y)
+    # Dense two-byte program with 54 slots, including unused positions.
+    N=len(U0)
+    def words(v,n):
+        assert len(v)<=n
+        return pack('<%dH'%n,*(list(v)+[0]*(n-len(v))))
+    ser=bytearray(words(alpha0,N))
+    def row(v):return [v.get(i,0) for i in range(N)]
+    for u in U0:ser.extend(words(row(u),N))
+    for inv,outputs in tables:
+        for z in inv:ser.extend(words(z,N))
+        ser.extend(bytes(2*N*(N-len(inv))))
+        for cols in outputs:
+            for v in cols:ser.extend(words(row(v),N))
+        ser.extend(bytes(2*K*N*(N-len(outputs))))
+    assert len(ser)==2*(N+(1+12+12*K)*N*N)
+    # Execute this representation as decoded by a different reader.
+    data=unpack('<%dH'%(len(ser)//2),ser)
+    def dot(i,x):return sum(a*b for a,b in zip(data[i:i+N],x))%LOCMOD
+    def send(e,x):
+        p=[dot(N+i*N,x) for i in range(N)]
+        a=[t>>v for t,v in zip(p,data[:N]) if v<16]
+        h=N+N*N+e*N*N*(K+1)
+        b=[dot(h+i*N,a) for i in range(N)]
+        out=[[0]*N for _ in range(K)]
+        for i,z in enumerate(b):
+            for j,d in enumerate(out):
+                start=h+N*N+(i*K+j)*N
+                for u,t in enumerate(data[start:start+N]):d[u]+=z*t
+        return [series([t%LOCMOD for t in d]) for d in out]
+    random=Random(11)
+    for i in range(64):
+        x={i%2:1}
+        for j in range(16):
+            e=random.randrange(12)
+            y=send(e,row(x))
+            verify_rows(e,x,y)
+            assert y==apply(tables[e],encode(U0,alpha0,x))
+            x=random.choice([v for v in y if v] or y)
+    print('dense build, pair tables, cuts, rows, bytes, decoded checks',len(V),cuts,total,len(ser),64*16,flush=True)
+raw_registration()
+
+W,groups,pair=local_basis()
+for i in range(11):pair[i,11]=pair[0,i] if i else pair[0,1]
+groups.append(sorted(set(pair[i,11] for i in range(11))))
+def count(e):
+    return 2 if e in (0,11) else (1 if e==1 else 3)
+def local(e,g,a):
+    if e==11:yield 0,W[g][a]
+    elif e==0:
+        if a==1:yield 0,{0:1}
+        if a==2 and g==pair[0,1]:yield 1,{0:1}
+    elif e==1:
+        if a==0:yield 0,{7:2}
+    elif g==pair[0,e]:
+        if a==0:
+            yield 0,{1:1}
+            yield 2,W[g][2]
+        if a==2:
+            yield 0,{0:1}
+            yield 1,W[g][2]
+    elif a==0:yield 2,{7:1}
+def parts(x,i):return {j//2:v for j,v in x.items() if j%2==i}
+def direct(e,x,y):
+    assert len(y)==count(e)
+    a,b=parts(x,0),parts(x,1)
+    p=[parts(z,0) for z in y];u=[parts(z,1) for z in y]
+    if e==11:
+        v=y[0].copy()
+        plus(v,1,y[1])
+        assert v==x
+    elif e==0:
+        v=p[0].copy()
+        plus(v,2,{j+3:z for j,z in p[1].items()})
+        assert v==b
+    elif e==1:assert u[0]==scale({j+3:z for j,z in a.items()},2)
+    else:
+        w=W[pair[0,e]][2]
+        assert p[1]==parts(times(w,p[0]),0)
+        assert p[2]==parts(times(w,u[0]),0)
+        v=a.copy()
+        plus(v,-1,u[0]);plus(v,-1,p[1])
+        assert u[2]=={j+3:z for j,z in v.items()}
+for (e,f),g in pair.items():
+    for E in (e,f):
+        assert g in groups[E]
+        for i,x in enumerate(W[g]):
+            out=[{} for _ in range(count(E))]
+            for j,y in local(E,g,i):out[j]=y
+            direct(E,x,out)
+            assert all(not y or y in W[g] or y==scale(W[g][2],2) for y in out)
+print('pairs, local responses',len(pair),len(pair)*6)
+assert build(25,W,groups)[0] is None
+
+# Fixed additional outputs are scalar combinations of the base slots.
+# Order on the wire is coordinate first, then candidate.
+def mixing(P,e):
+    k=count(e)
+    M=[tuple(int(i==j) for i in range(k)) if j<k else
+       tuple((1+2*(j*(2*e+1+6*i)+43*e+127*i))%MOD for i in range(k))
+       for j in range(P)]
+    return M
+def stacked(M):
+    return [int.from_bytes(b''.join(z.to_bytes(5,'little') for z in v),'little') for v in zip(*M)]
+def transfer(e,x,y,l,p,seq,P,m,M,S):
+    N=2*m
+    j=seq%P
+    def head(stage,code=0):
+        return pack('<4H3Q',1,e,m,P,seq,stage,code)
+    def words(v):return pack('<%dH'%len(v),*v)
+    req=head(0)+words([x.get(i,0) for i in range(N)])
+    raw=bytearray(2*P*N)
+    # 40-bit lanes are sufficient for three products of 16-bit values.
+    for i in range(N):
+        A,B,C=([v.get(i,0) for v in y]+[0]*3)[:3]
+        u=sum(Z*t for Z,t in zip(S,(A,B,C))).to_bytes(5*P,'little')
+        block=memoryview(raw)[2*P*i:2*P*(i+1)]
+        block[::2],block[1::2]=u[::5],u[1::5]
+        chk=unpack('<%dH'%P,block)
+        if len(y)==1:assert all(t==a*A%MOD for t,(a,) in zip(chk,M))
+        if len(y)==2:assert all(t==(a*A+b*B)%MOD for t,(a,b) in zip(chk,M))
+        if len(y)==3:assert all(t==(a*A+b*B+c*C)%MOD for t,(a,b,c) in zip(chk,M))
+    msg=head(1)+raw
+    pick=head(2,j)+words(l+p)
+    a,b={},{}
+    for i in range(N):
+        j0=32+2*(P*i+j)
+        z=int.from_bytes(msg[j0:j0+2],'little')
+        if z:(a,b)[i%2][i//2]=z
+    state={2*i:v for i,v in a.items()}|{2*i+1:v for i,v in b.items()}
+    z=[0]+[((l[i]+a.get(i,0))*(p[i]+b.get(i,0))-l[i]*p[i])%MOD for i in range(m)]
+    reply=head(3)+words(z)
+    return sum(map(len,(req,msg,pick,reply))),state
+
+def batch(P,m):
+    step,its=build(m-1,W,groups)
+    U,alpha,B=step
+    N=2*m
+    T=[prepare(e,B[e],alpha,count(e),local) for e in range(12)]
+    for e,Y in enumerate(B):
+        for g,a,z in Y:
+            x=times(W[g][a],z[0])
+            out=apply(T[e],encode(U,alpha,x))
+            direct(e,x,out)
+            for v in out:encode(U,alpha,v)
+    J=inverse([[b.get(i,0) for i in range(N)] for b in U])
+    M=[mixing(P,e) for e in range(12)]
+    S=[stacked(v) for v in M]
+    size=nz=0
+    for i in range(1024):
+        e=i%12
+        # Fill the entire invariant module, including late dates.
+        z=[(rng.randrange(MOD)<<a)%MOD for a in alpha]
+        x={j:v for j,row in enumerate(J) if (v:=sum(a*b for a,b in zip(z,row))%MOD)}
+        if i<4:x={i%2:1}
+        out=apply(T[e],encode(U,alpha,x))
+        direct(e,x,out)
+        l=[rng.randrange(MOD) for j in range(m)]
+        p=[rng.randrange(MOD) for j in range(m)]
+        n,st=transfer(e,x,out,l,p,i,P,m,M[e],S[e])
+        encode(U,alpha,st)
+        size+=n
+        nz+=bool(st and max(st)//2==m-1)
+    assert size==1024*(128+2*N*(P+2)+2*(m+1))
+    print('batch P days, cuts, bytes, selected at last date',P,m+1,its,size,nz,flush=True)
+for P,m in [(4,27),(4,51),(1024,27),(1024,51)]:batch(P,m)
+
+def test(name,h,n,c0,T,groups,probes):
+    global D,height,MOD,c,q
+    D,height,MOD,c=n,h,1<<h,c0
+    results=[]
+    for q,r in probes:
+        a,lo=build(r-1,T,groups)
+        b,hi=build(r,T,groups)
+        assert a is None and b is not None,(name,q,r,lo,hi,bool(a),bool(b))
+        results.append((q,r,lo,hi))
+    print(name,results)
+
+test('field,1',1,1,3,[[{0:1},{i:1}] for i in (2,3)],[[0],[1]],[(0,5),(6,6)])
+test('field,2',1,2,3,[[{0:1},{1:1},{6:1}]],[[0],[0]],[(0,3),(6,9)])
+test('mod 4,1',2,1,2,[[{0:1},{i:a}] for i,a in [(1,1),(2,1),(2,2)]],
+     [[0],[1],[2]],[(0,5),(4,6)])
+w=[[{0:1},{1:1},x] for x in ({4:1},{4:1,5:2},{4:1,3:1})]
+test('mod 4, triangle',2,2,2,w,[[0,1],[0,2],[1,2]],[(i,i+3) for i in (0,1,2,3,4,6)])
+w,g,_=local_basis()
+test('16-bit,11',16,2,3,w,g,[(3,26),(8,29),(19,40)])
+```
+
+```text
+cuts 276 264 length 600
+closed bases 594
+runs 9216
+dense build, pair tables, cuts, rows, bytes, decoded checks 66 264 2592 355860 1024
+pairs, local responses 66 396
+batch P days, cuts, bytes, selected at last date 4 28 264 851968 270
+batch P days, cuts, bytes, selected at last date 4 52 264 1490944 263
+batch P days, cuts, bytes, selected at last date 1024 28 264 113655808 499
+batch P days, cuts, bytes, selected at last date 1024 52 264 214564864 492
+field,1 [(0, 5, 2, 0), (6, 6, 0, 0)]
+field,2 [(0, 3, 1, 5), (6, 9, 1, 3)]
+mod 4,1 [(0, 5, 4, 2), (4, 6, 1, 2)]
+mod 4, triangle [(0, 3, 7, 6), (1, 4, 4, 5), (2, 5, 5, 5), (3, 6, 5, 5), (4, 7, 5, 5), (6, 9, 5, 5)]
+16-bit,11 [(3, 26, 265, 264), (8, 29, 260, 264), (19, 40, 260, 264)]
+```
+
+</details>
