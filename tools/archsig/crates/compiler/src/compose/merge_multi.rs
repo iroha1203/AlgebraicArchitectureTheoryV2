@@ -147,14 +147,16 @@ pub fn run_merge_triple_lift_with_preloaded(
         if !inv.scalar_params.is_empty() || inv.entity_params.len() != 1 {
             return run_merge_multi_concrete_fallback(
                 ctx,
-                canon,
-                cache_key,
-                &snap_id,
-                snap,
-                handles,
-                &overlays,
-                law_module.as_deref(),
-                inputs_doc,
+                MergeConcreteFallbackArgs {
+                    canon,
+                    cache_key,
+                    snap_id: &snap_id,
+                    snap,
+                    handles,
+                    overlays: &overlays,
+                    law_module: law_module.as_deref(),
+                    inputs_doc,
+                },
                 &format!(
                     "triple_lift requires 1 entity param and 0 scalar params on invariant `{}`",
                     inv.qname
@@ -173,14 +175,16 @@ pub fn run_merge_triple_lift_with_preloaded(
             Err(e) => {
                 return run_merge_multi_concrete_fallback(
                     ctx,
-                    canon,
-                    cache_key,
-                    &snap_id,
-                    snap,
-                    handles,
-                    &overlays,
-                    law_module.as_deref(),
-                    inputs_doc,
+                    MergeConcreteFallbackArgs {
+                        canon,
+                        cache_key,
+                        snap_id: &snap_id,
+                        snap,
+                        handles,
+                        overlays: &overlays,
+                        law_module: law_module.as_deref(),
+                        inputs_doc,
+                    },
                     &e.message(),
                 );
             }
@@ -189,14 +193,16 @@ pub fn run_merge_triple_lift_with_preloaded(
     if matches!(domain, CoeffDomain::Z) {
         return run_merge_multi_concrete_fallback(
             ctx,
-            canon,
-            cache_key,
-            &snap_id,
-            snap,
-            handles,
-            &overlays,
-            law_module.as_deref(),
-            inputs_doc,
+            MergeConcreteFallbackArgs {
+                canon,
+                cache_key,
+                snap_id: &snap_id,
+                snap,
+                handles,
+                overlays: &overlays,
+                law_module: law_module.as_deref(),
+                inputs_doc,
+            },
             "triple_lift requires field coefficients (Q or Fp(p)), got Z",
         );
     }
@@ -220,14 +226,16 @@ pub fn run_merge_triple_lift_with_preloaded(
                 let Some(lit) = scalar_from_typed_ir_value(value, ty, &domain) else {
                     return run_merge_multi_concrete_fallback(
                         ctx,
-                        canon,
-                        cache_key,
-                        &snap_id,
-                        snap,
-                        handles,
-                        &overlays,
-                        law_module.as_deref(),
-                        inputs_doc,
+                        MergeConcreteFallbackArgs {
+                            canon,
+                            cache_key,
+                            snap_id: &snap_id,
+                            snap,
+                            handles,
+                            overlays: &overlays,
+                            law_module: law_module.as_deref(),
+                            inputs_doc,
+                        },
                         &format!("slot `{sid}.{fld}` is not scalar in `{domain}`"),
                     );
                 };
@@ -492,14 +500,16 @@ pub fn run_merge_triple_lift_with_preloaded(
                     }
                     return run_merge_multi_concrete_fallback(
                         ctx,
-                        canon,
-                        cache_key,
-                        &snap_id,
-                        snap,
-                        handles,
-                        &overlays,
-                        law_module.as_deref(),
-                        inputs_doc,
+                        MergeConcreteFallbackArgs {
+                            canon,
+                            cache_key,
+                            snap_id: &snap_id,
+                            snap,
+                            handles,
+                            overlays: &overlays,
+                            law_module: law_module.as_deref(),
+                            inputs_doc,
+                        },
                         &format!(
                             "invariant `{}` lowering failed for triple_lift: {}",
                             inv.qname,
@@ -541,14 +551,16 @@ pub fn run_merge_triple_lift_with_preloaded(
                     } else {
                         return run_merge_multi_concrete_fallback(
                             ctx,
-                            canon,
-                            cache_key,
-                            &snap_id,
-                            snap,
-                            handles,
-                            &overlays,
-                            law_module.as_deref(),
-                            inputs_doc,
+                            MergeConcreteFallbackArgs {
+                                canon,
+                                cache_key,
+                                snap_id: &snap_id,
+                                snap,
+                                handles,
+                                overlays: &overlays,
+                                law_module: law_module.as_deref(),
+                                inputs_doc,
+                            },
                             &format!(
                                 "overlay override `{}.{}` is not scalar in `{domain}`",
                                 slot_key.0, slot_key.1
@@ -643,9 +655,55 @@ pub fn run_merge_triple_lift_with_preloaded(
         }
     };
 
+    finalize_merge_triple_lift_outcome(
+        ctx,
+        MergeTripleLiftFinalArgs {
+            canon,
+            cache_key,
+            snap_id,
+            snap,
+            handles,
+            overlays: &overlays,
+            law_module: law_module.clone(),
+            backends,
+            inputs_doc,
+            sh_out,
+        },
+    )
+}
+
+struct MergeTripleLiftFinalArgs<'a> {
+    canon: &'a str,
+    cache_key: Option<&'a CommandCacheKey>,
+    snap_id: String,
+    snap: &'a archsig_ir::IrSnapshot,
+    handles: &'a [String],
+    overlays: &'a [SnapshotOverlay],
+    law_module: Option<String>,
+    backends: Vec<BackendKind>,
+    inputs_doc: WireJson,
+    sh_out: archsig_shigure::ir::result::SolverOutcome,
+}
+
+fn finalize_merge_triple_lift_outcome(
+    ctx: &CompileCtx<'_>,
+    args: MergeTripleLiftFinalArgs<'_>,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let MergeTripleLiftFinalArgs {
+        canon,
+        cache_key,
+        snap_id,
+        snap,
+        handles,
+        overlays,
+        law_module,
+        backends,
+        inputs_doc,
+        sh_out,
+    } = args;
     // 全枝のオーバーレイを合成した具体スロット更新を構築する（updates/assignments の実体化 + 独立再評価用）
     let mut merged_overrides: BTreeMap<(String, String), archsig_ir::IrValue> = BTreeMap::new();
-    for ov in &overlays {
+    for ov in overlays {
         for key @ (sid, fld) in ov.override_keys() {
             if let Some(archsig_ir::OverlayEntry::Known(v)) = ov.get_override_key(key) {
                 let resolved = v.resolve_self_snap(&snap_id).into_owned();
@@ -1048,19 +1106,32 @@ fn check_multi_handle_slot_conflicts(
     Ok(Some(res))
 }
 
-#[allow(clippy::too_many_arguments)]
+struct MergeConcreteFallbackArgs<'a> {
+    canon: &'a str,
+    cache_key: Option<&'a CommandCacheKey>,
+    snap_id: &'a str,
+    snap: &'a archsig_ir::IrSnapshot,
+    handles: &'a [String],
+    overlays: &'a [SnapshotOverlay],
+    law_module: Option<&'a str>,
+    inputs_doc: WireJson,
+}
+
 fn run_merge_multi_concrete_fallback(
     ctx: &CompileCtx<'_>,
-    canon: &str,
-    cache_key: Option<&CommandCacheKey>,
-    snap_id: &str,
-    snap: &archsig_ir::IrSnapshot,
-    handles: &[String],
-    overlays: &[SnapshotOverlay],
-    law_module: Option<&str>,
-    inputs_doc: WireJson,
+    args: MergeConcreteFallbackArgs<'_>,
     triple_lift_bypass_reason: &str,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let MergeConcreteFallbackArgs {
+        canon,
+        cache_key,
+        snap_id,
+        snap,
+        handles,
+        overlays,
+        law_module,
+        inputs_doc,
+    } = args;
     let backends = vec![BackendKind::BasicEval];
     let mut merged_overrides: BTreeMap<(String, String), archsig_ir::IrValue> = BTreeMap::new();
     let mut missing_keys: Vec<archsig_eval::SlotKey> = Vec::new();

@@ -337,45 +337,14 @@ pub(crate) fn lower_constraint_formula(
             else_branch,
         } => {
             if let Some(extra_env) = collect_fixed_eval_bindings_inner(cond, env, acc, true) {
-                return match eval_fixed_when_with_env(
-                    acc.ir,
-                    acc.snap_id,
-                    cond,
-                    acc.tup,
-                    &extra_env,
-                    control,
-                ) {
-                    WhenEvalResult::True => {
+                return match eval_fixed_bool_for_formula(cond, &extra_env, acc, control) {
+                    FixedBoolEval::Bool(true) => {
                         lower_constraint_formula(then_branch, env, acc, control, depth + 1)
                     }
-                    WhenEvalResult::False => {
+                    FixedBoolEval::Bool(false) => {
                         lower_constraint_formula(else_branch, env, acc, control, depth + 1)
                     }
-                    WhenEvalResult::Missing { slots, .. } => {
-                        acc.missing_acc.extend(slots);
-                        None
-                    }
-                    WhenEvalResult::Interrupted(signal, detail) => {
-                        Some(SolveLowerOutcome::Interrupted { signal, detail })
-                    }
-                    WhenEvalResult::Undetermined {
-                        code,
-                        limit_info,
-                        detail,
-                    } => Some(SolveLowerOutcome::Undetermined {
-                        code,
-                        limit_info,
-                        detail,
-                        missing_slots: BTreeSet::new(),
-                        locations: acc.locs.clone(),
-                    }),
-                    WhenEvalResult::Invalid(msg) => Some(SolveLowerOutcome::Undetermined {
-                        code: UndeterminedCode::ApplicabilityConditionNotMet,
-                        limit_info: None,
-                        detail: msg,
-                        missing_slots: BTreeSet::new(),
-                        locations: acc.locs.clone(),
-                    }),
+                    FixedBoolEval::Stop(stop) => stop,
                 };
             }
             Some(SolveLowerOutcome::Undetermined {
@@ -512,56 +481,18 @@ pub(crate) fn lower_constraint_formula(
             rhs,
         } => {
             if let Some(extra_env) = collect_fixed_eval_bindings_inner(lhs, env, acc, true) {
-                return match eval_fixed_when_with_env(
-                    acc.ir,
-                    acc.snap_id,
-                    lhs,
-                    acc.tup,
-                    &extra_env,
-                    control,
-                ) {
-                    WhenEvalResult::False => None,
-                    WhenEvalResult::True => {
+                return match eval_fixed_bool_for_formula(lhs, &extra_env, acc, control) {
+                    FixedBoolEval::Bool(false) => None,
+                    FixedBoolEval::Bool(true) => {
                         lower_constraint_formula(rhs, env, acc, control, depth + 1)
                     }
-                    WhenEvalResult::Missing { slots, .. } => {
-                        acc.missing_acc.extend(slots);
-                        None
-                    }
-                    WhenEvalResult::Interrupted(signal, detail) => {
-                        Some(SolveLowerOutcome::Interrupted { signal, detail })
-                    }
-                    WhenEvalResult::Undetermined {
-                        code,
-                        limit_info,
-                        detail,
-                    } => Some(SolveLowerOutcome::Undetermined {
-                        code,
-                        limit_info,
-                        detail,
-                        missing_slots: BTreeSet::new(),
-                        locations: acc.locs.clone(),
-                    }),
-                    WhenEvalResult::Invalid(msg) => Some(SolveLowerOutcome::Undetermined {
-                        code: UndeterminedCode::ApplicabilityConditionNotMet,
-                        limit_info: None,
-                        detail: msg,
-                        missing_slots: BTreeSet::new(),
-                        locations: acc.locs.clone(),
-                    }),
+                    FixedBoolEval::Stop(stop) => stop,
                 };
             }
             if let Some(extra_env) = collect_fixed_eval_bindings_inner(rhs, env, acc, true) {
-                return match eval_fixed_when_with_env(
-                    acc.ir,
-                    acc.snap_id,
-                    rhs,
-                    acc.tup,
-                    &extra_env,
-                    control,
-                ) {
-                    WhenEvalResult::True => None,
-                    WhenEvalResult::False => {
+                return match eval_fixed_bool_for_formula(rhs, &extra_env, acc, control) {
+                    FixedBoolEval::Bool(true) => None,
+                    FixedBoolEval::Bool(false) => {
                         if let Some(neg_lhs) = try_negate_formula_expr(lhs) {
                             lower_constraint_formula(&neg_lhs, env, acc, control, depth + 1)
                         } else {
@@ -575,31 +506,7 @@ pub(crate) fn lower_constraint_formula(
                             })
                         }
                     }
-                    WhenEvalResult::Missing { slots, .. } => {
-                        acc.missing_acc.extend(slots);
-                        None
-                    }
-                    WhenEvalResult::Interrupted(signal, detail) => {
-                        Some(SolveLowerOutcome::Interrupted { signal, detail })
-                    }
-                    WhenEvalResult::Undetermined {
-                        code,
-                        limit_info,
-                        detail,
-                    } => Some(SolveLowerOutcome::Undetermined {
-                        code,
-                        limit_info,
-                        detail,
-                        missing_slots: BTreeSet::new(),
-                        locations: acc.locs.clone(),
-                    }),
-                    WhenEvalResult::Invalid(msg) => Some(SolveLowerOutcome::Undetermined {
-                        code: UndeterminedCode::ApplicabilityConditionNotMet,
-                        limit_info: None,
-                        detail: msg,
-                        missing_slots: BTreeSet::new(),
-                        locations: acc.locs.clone(),
-                    }),
+                    FixedBoolEval::Stop(stop) => stop,
                 };
             }
             Some(SolveLowerOutcome::Undetermined {
@@ -617,83 +524,21 @@ pub(crate) fn lower_constraint_formula(
             rhs,
         } => {
             if let Some(extra_env) = collect_fixed_eval_bindings_inner(lhs, env, acc, true) {
-                return match eval_fixed_when_with_env(
-                    acc.ir,
-                    acc.snap_id,
-                    lhs,
-                    acc.tup,
-                    &extra_env,
-                    control,
-                ) {
-                    WhenEvalResult::True => None,
-                    WhenEvalResult::False => {
+                return match eval_fixed_bool_for_formula(lhs, &extra_env, acc, control) {
+                    FixedBoolEval::Bool(true) => None,
+                    FixedBoolEval::Bool(false) => {
                         lower_constraint_formula(rhs, env, acc, control, depth + 1)
                     }
-                    WhenEvalResult::Missing { slots, .. } => {
-                        acc.missing_acc.extend(slots);
-                        None
-                    }
-                    WhenEvalResult::Interrupted(signal, detail) => {
-                        Some(SolveLowerOutcome::Interrupted { signal, detail })
-                    }
-                    WhenEvalResult::Undetermined {
-                        code,
-                        limit_info,
-                        detail,
-                    } => Some(SolveLowerOutcome::Undetermined {
-                        code,
-                        limit_info,
-                        detail,
-                        missing_slots: BTreeSet::new(),
-                        locations: acc.locs.clone(),
-                    }),
-                    WhenEvalResult::Invalid(msg) => Some(SolveLowerOutcome::Undetermined {
-                        code: UndeterminedCode::ApplicabilityConditionNotMet,
-                        limit_info: None,
-                        detail: msg,
-                        missing_slots: BTreeSet::new(),
-                        locations: acc.locs.clone(),
-                    }),
+                    FixedBoolEval::Stop(stop) => stop,
                 };
             }
             if let Some(extra_env) = collect_fixed_eval_bindings_inner(rhs, env, acc, true) {
-                return match eval_fixed_when_with_env(
-                    acc.ir,
-                    acc.snap_id,
-                    rhs,
-                    acc.tup,
-                    &extra_env,
-                    control,
-                ) {
-                    WhenEvalResult::True => None,
-                    WhenEvalResult::False => {
+                return match eval_fixed_bool_for_formula(rhs, &extra_env, acc, control) {
+                    FixedBoolEval::Bool(true) => None,
+                    FixedBoolEval::Bool(false) => {
                         lower_constraint_formula(lhs, env, acc, control, depth + 1)
                     }
-                    WhenEvalResult::Missing { slots, .. } => {
-                        acc.missing_acc.extend(slots);
-                        None
-                    }
-                    WhenEvalResult::Interrupted(signal, detail) => {
-                        Some(SolveLowerOutcome::Interrupted { signal, detail })
-                    }
-                    WhenEvalResult::Undetermined {
-                        code,
-                        limit_info,
-                        detail,
-                    } => Some(SolveLowerOutcome::Undetermined {
-                        code,
-                        limit_info,
-                        detail,
-                        missing_slots: BTreeSet::new(),
-                        locations: acc.locs.clone(),
-                    }),
-                    WhenEvalResult::Invalid(msg) => Some(SolveLowerOutcome::Undetermined {
-                        code: UndeterminedCode::ApplicabilityConditionNotMet,
-                        limit_info: None,
-                        detail: msg,
-                        missing_slots: BTreeSet::new(),
-                        locations: acc.locs.clone(),
-                    }),
+                    FixedBoolEval::Stop(stop) => stop,
                 };
             }
             Some(SolveLowerOutcome::Undetermined {
@@ -1644,6 +1489,50 @@ fn try_eval_fixed_constraint(
     try_eval_fixed_constraint_inner(expr, env, acc, control, false)
 }
 
+enum FixedBoolEval {
+    Bool(bool),
+    Stop(Option<SolveLowerOutcome>),
+}
+
+fn eval_fixed_bool_for_formula(
+    expr: &TypedExpr,
+    extra_env: &BTreeMap<String, EvalVal>,
+    acc: &mut FormulaLowerAcc<'_>,
+    control: &Control,
+) -> FixedBoolEval {
+    match eval_fixed_when_with_env(acc.ir, acc.snap_id, expr, acc.tup, extra_env, control) {
+        WhenEvalResult::True => FixedBoolEval::Bool(true),
+        WhenEvalResult::False => FixedBoolEval::Bool(false),
+        WhenEvalResult::Missing { slots, .. } => {
+            acc.missing_acc.extend(slots);
+            FixedBoolEval::Stop(None)
+        }
+        WhenEvalResult::Interrupted(signal, detail) => {
+            FixedBoolEval::Stop(Some(SolveLowerOutcome::Interrupted { signal, detail }))
+        }
+        WhenEvalResult::Undetermined {
+            code,
+            limit_info,
+            detail,
+        } => FixedBoolEval::Stop(Some(SolveLowerOutcome::Undetermined {
+            code,
+            limit_info,
+            detail,
+            missing_slots: BTreeSet::new(),
+            locations: acc.locs.clone(),
+        })),
+        WhenEvalResult::Invalid(msg) => {
+            FixedBoolEval::Stop(Some(SolveLowerOutcome::Undetermined {
+                code: UndeterminedCode::ApplicabilityConditionNotMet,
+                limit_info: None,
+                detail: msg,
+                missing_slots: BTreeSet::new(),
+                locations: acc.locs.clone(),
+            }))
+        }
+    }
+}
+
 fn try_eval_fixed_constraint_inner(
     expr: &TypedExpr,
     env: &PolyLowerEnv<'_>,
@@ -1652,55 +1541,30 @@ fn try_eval_fixed_constraint_inner(
     allow_with_collector: bool,
 ) -> Option<Option<SolveLowerOutcome>> {
     let extra_env = collect_fixed_eval_bindings_inner(expr, env, acc, allow_with_collector)?;
-    let res =
-        match eval_fixed_when_with_env(acc.ir, acc.snap_id, expr, acc.tup, &extra_env, control) {
-            WhenEvalResult::True => None,
-            WhenEvalResult::False => {
-                let one = match int_to_scalar(&BigInt::from(1), acc.domain) {
-                    Ok(s) => s,
-                    Err(e) => {
-                        return Some(Some(poly_err_to_solve_outcome(
-                            &e,
-                            Some(acc.snap_id),
-                            None,
-                            acc.locs.clone(),
-                        )));
-                    }
-                };
-                acc.equalities.push(LoweredConstraint {
-                    label: format!("{}_{}", acc.label_prefix, acc.equalities.len()),
-                    poly: PolyExpr::constant(one),
-                    strict: false,
-                    locations: acc.locs.clone(),
-                });
-                None
-            }
-            WhenEvalResult::Missing { slots, .. } => {
-                acc.missing_acc.extend(slots);
-                None
-            }
-            WhenEvalResult::Interrupted(signal, detail) => {
-                Some(SolveLowerOutcome::Interrupted { signal, detail })
-            }
-            WhenEvalResult::Undetermined {
-                code,
-                limit_info,
-                detail,
-            } => Some(SolveLowerOutcome::Undetermined {
-                code,
-                limit_info,
-                detail,
-                missing_slots: BTreeSet::new(),
+    let res = match eval_fixed_bool_for_formula(expr, &extra_env, acc, control) {
+        FixedBoolEval::Bool(true) => None,
+        FixedBoolEval::Bool(false) => {
+            let one = match int_to_scalar(&BigInt::from(1), acc.domain) {
+                Ok(s) => s,
+                Err(e) => {
+                    return Some(Some(poly_err_to_solve_outcome(
+                        &e,
+                        Some(acc.snap_id),
+                        None,
+                        acc.locs.clone(),
+                    )));
+                }
+            };
+            acc.equalities.push(LoweredConstraint {
+                label: format!("{}_{}", acc.label_prefix, acc.equalities.len()),
+                poly: PolyExpr::constant(one),
+                strict: false,
                 locations: acc.locs.clone(),
-            }),
-            WhenEvalResult::Invalid(msg) => Some(SolveLowerOutcome::Undetermined {
-                code: UndeterminedCode::ApplicabilityConditionNotMet,
-                limit_info: None,
-                detail: msg,
-                missing_slots: BTreeSet::new(),
-                locations: acc.locs.clone(),
-            }),
-        };
+            });
+            None
+        }
+        FixedBoolEval::Stop(stop) => stop,
+    };
     Some(res)
 }
 

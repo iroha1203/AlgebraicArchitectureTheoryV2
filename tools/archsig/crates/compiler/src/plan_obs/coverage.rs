@@ -6,10 +6,10 @@
 //! 数学的に診断し、未カバー項目と追加すべき最小費用のテスト／観測条件を返す。
 
 use crate::plan_obs::goal::{
-    GoalCandidate, GoalCondition, GoalConditionKind, GoalEvalStop, build_candidate_goal_states,
-    check_fiber_goal, eval_condition_on_candidate, evaluate_conditions_for_goal,
-    expose_observe_cost, format_ir_rat, handle_goal_stop, select_min_cost_satisfying,
-    slot_observe_cost, type_qname_matches, view_observe_cost,
+    GoalCandidate, GoalCondition, GoalConditionKind, GoalEvalStop, GoalStateBuildSpec, GoalStopCtx,
+    build_candidate_goal_states, check_fiber_goal, eval_condition_on_candidate,
+    evaluate_conditions_for_goal, expose_observe_cost, format_ir_rat, handle_goal_stop,
+    select_min_cost_satisfying, slot_observe_cost, type_qname_matches, view_observe_cost,
 };
 use crate::plan_obs::interp_lower::resolve_entity_type_name;
 use crate::plan_obs::test_cases::{
@@ -246,12 +246,14 @@ pub(crate) fn run_plan_obs_coverage(
         Err(stop) => {
             return handle_goal_stop(
                 ctx,
-                cache_key,
-                canonical_args,
-                &snap_id,
-                vec![BackendKind::BasicEval, BackendKind::CheckFibers],
-                ProofScopeKind::BoundedModelCheck,
-                inputs_doc,
+                GoalStopCtx {
+                    cache_key,
+                    canonical_args,
+                    snap_id: &snap_id,
+                    backends_used: vec![BackendKind::BasicEval, BackendKind::CheckFibers],
+                    scope_kind: ProofScopeKind::BoundedModelCheck,
+                    inputs_doc,
+                },
                 stop,
             );
         }
@@ -304,12 +306,119 @@ pub(crate) fn run_plan_obs_coverage(
         }
     };
 
-    let mut items: Vec<CoverageItem> = Vec::new();
-    let mut missing_slots: BTreeSet<SlotKey> = suite.missing_slots.clone();
-    let mut rec_additions: BTreeMap<String, (IrRat, Vec<String>)> = BTreeMap::new();
+    let env = CoverageEnv {
+        ctx,
+        cache_key,
+        canonical_args,
+        snap_id: &snap_id,
+        snap,
+        goal,
+        active_conditions: &active_conditions,
+        candidate_pool: &candidate_pool,
+        inputs_doc: &inputs_doc,
+    };
+    let mut acc = CoverageAcc {
+        items: Vec::new(),
+        missing_slots: suite.missing_slots.clone(),
+        rec_additions: BTreeMap::new(),
+    };
 
+    if let Err(early) = diagnose_invariant_coverage(&env, &target_invs, &suite, &mut acc) {
+        return *early;
+    }
+    if let Err(early) = diagnose_operation_guard_coverage(&env, &target_ops, &suite, &mut acc) {
+        return *early;
+    }
+    if let Err(early) = diagnose_fault_hypothesis_coverage(
+        &env,
+        interp_opt,
+        &target_invs,
+        change_decl,
+        req.law_module.as_deref(),
+        &mut acc,
+    ) {
+        return *early;
+    }
+
+    finalize_coverage_outcome(&env, acc)
+}
+
+type CoverageStepResult = Result<(), Box<IrResult<(ResponseEnvelope, EvidenceDoc)>>>;
+
+struct CoverageEnv<'a> {
+    ctx: &'a CompileCtx<'a>,
+    cache_key: &'a CommandCacheKey,
+    canonical_args: &'a str,
+    snap_id: &'a str,
+    snap: &'a IrSnapshot,
+    goal: PlanObsGoal,
+    active_conditions: &'a [GoalCondition<'a>],
+    candidate_pool: &'a [GoalCondition<'a>],
+    inputs_doc: &'a WireJson,
+}
+
+impl CoverageEnv<'_> {
+    fn eval_err(
+        &self,
+        e: archsig_eval::EvalError,
+    ) -> Box<IrResult<(ResponseEnvelope, EvidenceDoc)>> {
+        Box::new(handle_eval_error(
+            self.ctx,
+            EvalErrorHandleArgs {
+                command: "plan-obs",
+                canonical_args: self.canonical_args,
+                cache_key: Some(self.cache_key),
+                snap_id: Some(self.snap_id),
+                backends_used: vec![BackendKind::BasicEval, BackendKind::CheckFibers],
+                inputs_doc: self.inputs_doc.clone(),
+            },
+            e,
+        ))
+    }
+
+    fn goal_stop(&self, stop: GoalEvalStop) -> Box<IrResult<(ResponseEnvelope, EvidenceDoc)>> {
+        Box::new(handle_goal_stop(
+            self.ctx,
+            GoalStopCtx {
+                cache_key: self.cache_key,
+                canonical_args: self.canonical_args,
+                snap_id: self.snap_id,
+                backends_used: vec![BackendKind::BasicEval, BackendKind::CheckFibers],
+                scope_kind: ProofScopeKind::BoundedModelCheck,
+                inputs_doc: self.inputs_doc.clone(),
+            },
+            stop,
+        ))
+    }
+}
+
+struct CoverageAcc {
+    items: Vec<CoverageItem>,
+    missing_slots: BTreeSet<SlotKey>,
+    rec_additions: BTreeMap<String, (IrRat, Vec<String>)>,
+}
+
+fn diagnose_invariant_coverage(
+    env: &CoverageEnv<'_>,
+    target_invs: &[&IrInvariant],
+    suite: &crate::plan_obs::test_cases::DerivedTestSuite,
+    acc: &mut CoverageAcc,
+) -> CoverageStepResult {
+    let CoverageEnv {
+        ctx,
+        snap_id,
+        snap,
+        active_conditions,
+        candidate_pool,
+        ..
+    } = *env;
+    let CoverageAcc {
+        items,
+        missing_slots,
+        rec_additions,
+    } = acc;
     // --- 次元 1: `invariant required` 識別カバレッジ（エンティティ全 subject ごとに基底スナップショットを含めて検査） ---
-    for inv in &target_invs {
+    for inv in target_invs {
         let Some(ent_tq) = (inv.entity_params.len() == 1 && inv.scalar_params.is_empty())
             .then(|| resolve_entity_type_name(&inv.entity_params[0].1))
             .flatten()
@@ -356,56 +465,22 @@ pub(crate) fn run_plan_obs_coverage(
         for sid in &matching_sids {
             let (mut pass_cands, mut fail_cands) =
                 match collect_invariant_pass_fail_states_for_subject(
-                    ctx,
-                    &snap_id,
-                    snap,
+                    env,
                     inv,
                     ent_tq,
                     sid,
                     &suite.cases,
-                    &mut missing_slots,
+                    missing_slots,
                 ) {
                     Ok(v) => v,
-                    Err(e) => {
-                        return handle_eval_error(
-                            ctx,
-                            EvalErrorHandleArgs {
-                                command: "plan-obs",
-                                canonical_args,
-                                cache_key: Some(cache_key),
-                                snap_id: Some(&snap_id),
-                                backends_used: vec![
-                                    BackendKind::BasicEval,
-                                    BackendKind::CheckFibers,
-                                ],
-                                inputs_doc,
-                            },
-                            e,
-                        );
-                    }
+                    Err(e) => return Err(env.eval_err(e)),
                 };
 
             // 基底スナップショット状態 `base:{sid}` も Evaluator で評価して pass/fail プールに含める
             let base_eval =
-                match evaluate_entity_invariants_for_subject(ctx, &snap_id, sid, &[*inv], None) {
+                match evaluate_entity_invariants_for_subject(ctx, snap_id, sid, &[*inv], None) {
                     Ok(v) => v,
-                    Err(e) => {
-                        return handle_eval_error(
-                            ctx,
-                            EvalErrorHandleArgs {
-                                command: "plan-obs",
-                                canonical_args,
-                                cache_key: Some(cache_key),
-                                snap_id: Some(&snap_id),
-                                backends_used: vec![
-                                    BackendKind::BasicEval,
-                                    BackendKind::CheckFibers,
-                                ],
-                                inputs_doc,
-                            },
-                            e,
-                        );
-                    }
+                    Err(e) => return Err(env.eval_err(e)),
                 };
             if let Some(rec) = base_eval.into_iter().find(|r| r.qname == inv.qname) {
                 let base_cand = GoalCandidate {
@@ -439,37 +514,24 @@ pub(crate) fn run_plan_obs_coverage(
             }
 
             let active_for_ent = filter_conditions_for_candidates(
-                &snap_id,
+                snap_id,
                 snap,
                 &ctx.ir.visibility_cover.views,
-                &active_conditions,
+                active_conditions,
                 &pass_cands,
                 &fail_cands,
             );
             let split = match find_unseparated_pair(
                 ctx,
-                &snap_id,
+                snap_id,
                 snap,
                 &pass_cands,
                 &fail_cands,
                 &active_for_ent,
-                &mut missing_slots,
+                missing_slots,
             ) {
                 Ok(s) => s,
-                Err(e) => {
-                    return handle_eval_error(
-                        ctx,
-                        EvalErrorHandleArgs {
-                            command: "plan-obs",
-                            canonical_args,
-                            cache_key: Some(cache_key),
-                            snap_id: Some(&snap_id),
-                            backends_used: vec![BackendKind::BasicEval, BackendKind::CheckFibers],
-                            inputs_doc,
-                        },
-                        e,
-                    );
-                }
+                Err(e) => return Err(env.eval_err(e)),
             };
 
             match split {
@@ -478,16 +540,16 @@ pub(crate) fn run_plan_obs_coverage(
                 }
                 FiberCheckOutcome::Unseparated(p_id, f_id, obs_disp) => {
                     let pool_for_ent = filter_conditions_for_candidates(
-                        &snap_id,
+                        snap_id,
                         snap,
                         &ctx.ir.visibility_cover.views,
-                        &candidate_pool,
+                        candidate_pool,
                         &pass_cands,
                         &fail_cands,
                     );
                     let best_add = match find_min_cost_separating_addition(
                         ctx,
-                        &snap_id,
+                        snap_id,
                         snap,
                         &pass_cands,
                         &fail_cands,
@@ -495,23 +557,7 @@ pub(crate) fn run_plan_obs_coverage(
                         &pool_for_ent,
                     ) {
                         Ok(v) => v,
-                        Err(e) => {
-                            return handle_eval_error(
-                                ctx,
-                                EvalErrorHandleArgs {
-                                    command: "plan-obs",
-                                    canonical_args,
-                                    cache_key: Some(cache_key),
-                                    snap_id: Some(&snap_id),
-                                    backends_used: vec![
-                                        BackendKind::BasicEval,
-                                        BackendKind::CheckFibers,
-                                    ],
-                                    inputs_doc,
-                                },
-                                e,
-                            );
-                        }
+                        Err(e) => return Err(env.eval_err(e)),
                     };
                     if let Some((ref cond_name, ref cost)) = best_add {
                         let entry = rec_additions
@@ -601,9 +647,30 @@ pub(crate) fn run_plan_obs_coverage(
             });
         }
     }
+    Ok(())
+}
 
+fn diagnose_operation_guard_coverage(
+    env: &CoverageEnv<'_>,
+    target_ops: &[&IrOperation],
+    suite: &crate::plan_obs::test_cases::DerivedTestSuite,
+    acc: &mut CoverageAcc,
+) -> CoverageStepResult {
+    let CoverageEnv {
+        ctx,
+        snap_id,
+        snap,
+        active_conditions,
+        candidate_pool,
+        ..
+    } = *env;
+    let CoverageAcc {
+        items,
+        missing_slots,
+        rec_additions,
+    } = acc;
     // --- 次元 2: `operation` `when` ガード分岐カバレッジ（全 subject ごとに基底スナップショットを含めて検査） ---
-    for op in &target_ops {
+    for op in target_ops {
         let Some(when_expr) = &op.when_expr else {
             continue;
         };
@@ -651,7 +718,7 @@ pub(crate) fn run_plan_obs_coverage(
         let mut first_unseparated: Option<UnseparatedGap> = None;
         let mut any_unobserved = false;
         let mut first_untested: Option<String> = None;
-        let empty_ov = SnapshotOverlay::for_snapshot(&snap_id);
+        let empty_ov = SnapshotOverlay::for_snapshot(snap_id);
 
         for sid in &matching_sids {
             let mut pass_cands: Vec<GoalCandidate> = suite
@@ -662,7 +729,7 @@ pub(crate) fn run_plan_obs_coverage(
                         && c.category == "guard_pass"
                         && c.subject_id.as_deref() == Some(sid.as_str())
                 })
-                .map(|c| test_case_to_goal_candidate(&snap_id, c))
+                .map(|c| test_case_to_goal_candidate(snap_id, c))
                 .collect();
             let mut reject_cands: Vec<GoalCandidate> = suite
                 .cases
@@ -672,10 +739,10 @@ pub(crate) fn run_plan_obs_coverage(
                         && c.category == "guard_reject"
                         && c.subject_id.as_deref() == Some(sid.as_str())
                 })
-                .map(|c| test_case_to_goal_candidate(&snap_id, c))
+                .map(|c| test_case_to_goal_candidate(snap_id, c))
                 .collect();
 
-            match eval_operation_guard(ctx, &snap_id, sid, op_pname, when_expr, &empty_ov) {
+            match eval_operation_guard(ctx, snap_id, sid, op_pname, when_expr, &empty_ov) {
                 Ok(GuardEval::True) => pass_cands.push(GoalCandidate {
                     id: format!("base:{sid}"),
                     subject_id: Some((*sid).clone()),
@@ -692,20 +759,7 @@ pub(crate) fn run_plan_obs_coverage(
                     missing_slots.extend(ms);
                     any_unobserved = true;
                 }
-                Err(e) => {
-                    return handle_eval_error(
-                        ctx,
-                        EvalErrorHandleArgs {
-                            command: "plan-obs",
-                            canonical_args,
-                            cache_key: Some(cache_key),
-                            snap_id: Some(&snap_id),
-                            backends_used: vec![BackendKind::BasicEval, BackendKind::CheckFibers],
-                            inputs_doc,
-                        },
-                        e,
-                    );
-                }
+                Err(e) => return Err(env.eval_err(e)),
             }
 
             if pass_cands.is_empty() || reject_cands.is_empty() {
@@ -721,37 +775,24 @@ pub(crate) fn run_plan_obs_coverage(
             }
 
             let active_for_ent = filter_conditions_for_candidates(
-                &snap_id,
+                snap_id,
                 snap,
                 &ctx.ir.visibility_cover.views,
-                &active_conditions,
+                active_conditions,
                 &pass_cands,
                 &reject_cands,
             );
             let split = match find_unseparated_pair(
                 ctx,
-                &snap_id,
+                snap_id,
                 snap,
                 &pass_cands,
                 &reject_cands,
                 &active_for_ent,
-                &mut missing_slots,
+                missing_slots,
             ) {
                 Ok(s) => s,
-                Err(e) => {
-                    return handle_eval_error(
-                        ctx,
-                        EvalErrorHandleArgs {
-                            command: "plan-obs",
-                            canonical_args,
-                            cache_key: Some(cache_key),
-                            snap_id: Some(&snap_id),
-                            backends_used: vec![BackendKind::BasicEval, BackendKind::CheckFibers],
-                            inputs_doc,
-                        },
-                        e,
-                    );
-                }
+                Err(e) => return Err(env.eval_err(e)),
             };
 
             match split {
@@ -760,16 +801,16 @@ pub(crate) fn run_plan_obs_coverage(
                 }
                 FiberCheckOutcome::Unseparated(p_id, r_id, obs_disp) => {
                     let pool_for_ent = filter_conditions_for_candidates(
-                        &snap_id,
+                        snap_id,
                         snap,
                         &ctx.ir.visibility_cover.views,
-                        &candidate_pool,
+                        candidate_pool,
                         &pass_cands,
                         &reject_cands,
                     );
                     let best_add = match find_min_cost_separating_addition(
                         ctx,
-                        &snap_id,
+                        snap_id,
                         snap,
                         &pass_cands,
                         &reject_cands,
@@ -777,23 +818,7 @@ pub(crate) fn run_plan_obs_coverage(
                         &pool_for_ent,
                     ) {
                         Ok(v) => v,
-                        Err(e) => {
-                            return handle_eval_error(
-                                ctx,
-                                EvalErrorHandleArgs {
-                                    command: "plan-obs",
-                                    canonical_args,
-                                    cache_key: Some(cache_key),
-                                    snap_id: Some(&snap_id),
-                                    backends_used: vec![
-                                        BackendKind::BasicEval,
-                                        BackendKind::CheckFibers,
-                                    ],
-                                    inputs_doc,
-                                },
-                                e,
-                            );
-                        }
+                        Err(e) => return Err(env.eval_err(e)),
                     };
                     if let Some((ref cond_name, ref cost)) = best_add {
                         let entry = rec_additions
@@ -863,7 +888,33 @@ pub(crate) fn run_plan_obs_coverage(
             });
         }
     }
+    Ok(())
+}
 
+fn diagnose_fault_hypothesis_coverage(
+    env: &CoverageEnv<'_>,
+    interp_opt: Option<&archsig_ir::model::IrInterpretation>,
+    target_invs: &[&IrInvariant],
+    change_decl: Option<&archsig_ir::model::IrChange>,
+    law_module: Option<&str>,
+    acc: &mut CoverageAcc,
+) -> CoverageStepResult {
+    let CoverageEnv {
+        ctx,
+        cache_key,
+        canonical_args,
+        snap_id,
+        snap,
+        goal,
+        active_conditions,
+        candidate_pool,
+        inputs_doc,
+    } = *env;
+    let CoverageAcc {
+        items,
+        missing_slots,
+        rec_additions,
+    } = acc;
     // --- 次元 3: 故障仮説（`interpretation`）カバレッジ ---
     let target_interps: Vec<&archsig_ir::model::IrInterpretation> = if let Some(it) = interp_opt {
         vec![it]
@@ -877,7 +928,7 @@ pub(crate) fn run_plan_obs_coverage(
     };
 
     if goal != PlanObsGoal::Detect && target_interps.is_empty() {
-        return finalize_undetermined_outcome(
+        return Err(Box::new(finalize_undetermined_outcome(
             ctx,
             Some(cache_key),
             UndeterminedOutcomeArgs {
@@ -893,10 +944,10 @@ pub(crate) fn run_plan_obs_coverage(
                 vacuously_true_empty_fiber: false,
                 missing_slots: Vec::new(),
                 next_actions: Vec::new(),
-                inputs_doc,
+                inputs_doc: inputs_doc.clone(),
                 limit_info: None,
             },
-        );
+        )));
     }
 
     for interp in target_interps {
@@ -907,7 +958,7 @@ pub(crate) fn run_plan_obs_coverage(
                 parametric_skip = true;
                 break 'branch_loop;
             }
-            let mut ov = SnapshotOverlay::for_snapshot(&snap_id);
+            let mut ov = SnapshotOverlay::for_snapshot(snap_id);
             for (sid, fld, bval, _, _) in &br.assigns {
                 match bval {
                     archsig_ir::CheckedBranchVal::Value(opt_v) => {
@@ -956,13 +1007,15 @@ pub(crate) fn run_plan_obs_coverage(
         for br_cand in branch_cands {
             match build_candidate_goal_states(
                 ctx,
-                &snap_id,
-                std::slice::from_ref(&br_cand),
-                &target_invs,
-                goal,
-                change_decl,
-                false,
-                req.law_module.as_deref(),
+                &GoalStateBuildSpec {
+                    snap_id,
+                    candidates: std::slice::from_ref(&br_cand),
+                    target_invs,
+                    goal,
+                    change_decl,
+                    relative_repair_keys: false,
+                    law_module,
+                },
             ) {
                 Ok((mut one_states, ms)) => {
                     if !ms.is_empty() {
@@ -1005,18 +1058,7 @@ pub(crate) fn run_plan_obs_coverage(
                     }
                     GoalEvalStop::Fatal(_) => {}
                 },
-                Err(stop) => {
-                    return handle_goal_stop(
-                        ctx,
-                        cache_key,
-                        canonical_args,
-                        &snap_id,
-                        vec![BackendKind::BasicEval, BackendKind::CheckFibers],
-                        ProofScopeKind::BoundedModelCheck,
-                        inputs_doc,
-                        stop,
-                    );
-                }
+                Err(stop) => return Err(env.goal_stop(stop)),
             }
         }
 
@@ -1027,7 +1069,7 @@ pub(crate) fn run_plan_obs_coverage(
         let mut fibers: BTreeMap<String, Vec<usize>> = BTreeMap::new();
         for (cand, state) in det_cands.into_iter().zip(det_states.into_iter()) {
             let mut local_ms = BTreeSet::new();
-            match eval_tuple_key(ctx, &snap_id, snap, &cand, &active_refs, &mut local_ms) {
+            match eval_tuple_key(ctx, snap_id, snap, &cand, &active_refs, &mut local_ms) {
                 Ok(Some(obs_key)) => {
                     let idx = obs_cands.len();
                     obs_cands.push(cand);
@@ -1055,20 +1097,7 @@ pub(crate) fn run_plan_obs_coverage(
                         first_branch_untested = Some(e.to_string());
                     }
                 }
-                Err(e) => {
-                    return handle_eval_error(
-                        ctx,
-                        EvalErrorHandleArgs {
-                            command: "plan-obs",
-                            canonical_args,
-                            cache_key: Some(cache_key),
-                            snap_id: Some(&snap_id),
-                            backends_used: vec![BackendKind::BasicEval, BackendKind::CheckFibers],
-                            inputs_doc,
-                        },
-                        e,
-                    );
-                }
+                Err(e) => return Err(env.eval_err(e)),
             }
         }
 
@@ -1091,11 +1120,11 @@ pub(crate) fn run_plan_obs_coverage(
             sorted_pool.sort_by(|a, b| a.cost.cmp(&b.cost).then_with(|| a.name.cmp(&b.name)));
             let mut best_add: Option<(String, IrRat)> = None;
             for extra in sorted_pool {
-                let mut combined = active_conditions.clone();
+                let mut combined = active_conditions.to_vec();
                 combined.push(extra.clone());
                 let (comb_reports, comb_missing) = match evaluate_conditions_for_goal(
                     ctx,
-                    &snap_id,
+                    snap_id,
                     snap,
                     &obs_cands,
                     &obs_states,
@@ -1104,18 +1133,7 @@ pub(crate) fn run_plan_obs_coverage(
                 ) {
                     Ok(v) => v,
                     Err(stop) if !is_hard_goal_stop(&stop) => continue,
-                    Err(stop) => {
-                        return handle_goal_stop(
-                            ctx,
-                            cache_key,
-                            canonical_args,
-                            &snap_id,
-                            vec![BackendKind::BasicEval, BackendKind::CheckFibers],
-                            ProofScopeKind::BoundedModelCheck,
-                            inputs_doc,
-                            stop,
-                        );
-                    }
+                    Err(stop) => return Err(env.goal_stop(stop)),
                 };
                 if !comb_missing.is_empty() {
                     continue;
@@ -1136,11 +1154,11 @@ pub(crate) fn run_plan_obs_coverage(
             if best_add.is_none() {
                 match evaluate_conditions_for_goal(
                     ctx,
-                    &snap_id,
+                    snap_id,
                     snap,
                     &obs_cands,
                     &obs_states,
-                    &candidate_pool,
+                    candidate_pool,
                     goal,
                 ) {
                     Ok((pool_reports, _)) => {
@@ -1150,18 +1168,7 @@ pub(crate) fn run_plan_obs_coverage(
                             .map(|r| (r.condition.clone(), r.observation_cost.clone()));
                     }
                     Err(stop) if !is_hard_goal_stop(&stop) => {}
-                    Err(stop) => {
-                        return handle_goal_stop(
-                            ctx,
-                            cache_key,
-                            canonical_args,
-                            &snap_id,
-                            vec![BackendKind::BasicEval, BackendKind::CheckFibers],
-                            ProofScopeKind::BoundedModelCheck,
-                            inputs_doc,
-                            stop,
-                        );
-                    }
+                    Err(stop) => return Err(env.goal_stop(stop)),
                 }
             }
             if let Some((ref cond_name, ref cost)) = best_add {
@@ -1221,7 +1228,28 @@ pub(crate) fn run_plan_obs_coverage(
             });
         }
     }
+    Ok(())
+}
 
+fn finalize_coverage_outcome(
+    env: &CoverageEnv<'_>,
+    acc: CoverageAcc,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let CoverageEnv {
+        ctx,
+        cache_key,
+        canonical_args,
+        snap_id,
+        goal,
+        active_conditions,
+        inputs_doc,
+        ..
+    } = *env;
+    let CoverageAcc {
+        items,
+        missing_slots,
+        rec_additions,
+    } = acc;
     // 集計・判定
     let covered_count = items.iter().filter(|i| i.status == "covered").count();
     let unobserved_count = items.iter().filter(|i| i.status == "unobserved").count();
@@ -1252,7 +1280,7 @@ pub(crate) fn run_plan_obs_coverage(
                 vacuously_true_empty_fiber: false,
                 missing_slots: Vec::new(),
                 next_actions: Vec::new(),
-                inputs_doc,
+                inputs_doc: inputs_doc.clone(),
                 limit_info: None,
             },
         );
@@ -1260,7 +1288,7 @@ pub(crate) fn run_plan_obs_coverage(
 
     // 確定反例（fiber_unseparated）が 0 件のまま未観測・適用範囲外（untested）が残る場合は fail-closed Undetermined (exit 2)
     if unseparated_count == 0 && (unobserved_count > 0 || untested_count > 0) {
-        let slots = slot_keys_to_missing_slots(ctx.ir, &snap_id, &missing_slots);
+        let slots = slot_keys_to_missing_slots(ctx.ir, snap_id, &missing_slots);
         let actions: Vec<NextAction> = slots
             .iter()
             .map(|m| NextAction::RecordObservation {
@@ -1309,7 +1337,7 @@ pub(crate) fn run_plan_obs_coverage(
                 vacuously_true_empty_fiber: false,
                 missing_slots: slots,
                 next_actions: actions,
-                inputs_doc,
+                inputs_doc: inputs_doc.clone(),
                 limit_info: None,
             },
         );
@@ -1373,7 +1401,7 @@ pub(crate) fn run_plan_obs_coverage(
         rec_wire.push(payload);
     }
 
-    let missing_out = slot_keys_to_missing_slots(ctx.ir, &snap_id, &missing_slots);
+    let missing_out = slot_keys_to_missing_slots(ctx.ir, snap_id, &missing_slots);
     for m in &missing_out {
         next_actions.push(NextAction::RecordObservation {
             snapshot: m.snapshot.clone(),
@@ -1398,7 +1426,7 @@ pub(crate) fn run_plan_obs_coverage(
     certificates.insert(
         "coverage_diagnosis".to_owned(),
         WireJson::obj([
-            ("snapshot", WireJson::Str(snap_id.clone())),
+            ("snapshot", WireJson::Str(snap_id.to_owned())),
             ("goal", WireJson::Str(goal.as_str().to_owned())),
             ("active_observations", WireJson::Arr(active_names)),
             ("total_items", WireJson::Nat(items.len() as u64)),
@@ -1453,7 +1481,7 @@ pub(crate) fn run_plan_obs_coverage(
             applicability_checks: Vec::new(),
             certificates,
             reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(true))]),
-            inputs_doc,
+            inputs_doc: inputs_doc.clone(),
         },
     )
 }
@@ -1831,17 +1859,17 @@ fn test_case_to_goal_candidate(snap_id: &str, tc: &DerivedTestCase) -> GoalCandi
     }
 }
 
-#[allow(clippy::too_many_arguments)]
 fn collect_invariant_pass_fail_states_for_subject(
-    ctx: &CompileCtx<'_>,
-    snap_id: &str,
-    snap: &IrSnapshot,
+    env: &CoverageEnv<'_>,
     inv: &IrInvariant,
     ent_tq: &str,
     sid: &str,
     cases: &[DerivedTestCase],
     missing_slots: &mut BTreeSet<SlotKey>,
 ) -> archsig_eval::EvalResult<(Vec<GoalCandidate>, Vec<GoalCandidate>)> {
+    let CoverageEnv {
+        ctx, snap_id, snap, ..
+    } = *env;
     let mut pass = Vec::new();
     let mut fail = Vec::new();
     for tc in cases {

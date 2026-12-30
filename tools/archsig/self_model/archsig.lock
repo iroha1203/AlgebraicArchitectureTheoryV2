@@ -65,9 +65,9 @@ lock version 1 {
   }
 
   source "crates/compiler/src/lib.rs" {
-    digest "sha256:c9410508d47530a28f493bc32c1c655ba551dcc0b5253fa06be7b8953ba0bbcd";
-    bytes 2089;
-    anchor "1-46" byte_span 0..1721 excerpt_digest "sha256:f5bcc45bd92918c5c7610ff85983ddde07912f3666b30e72b004fbb17a860629";
+    digest "sha256:0cea6dda4b997c2e060f575e77187c17068505318731f873a9caf55517d750d0";
+    bytes 2179;
+    anchor "1-49" byte_span 0..1811 excerpt_digest "sha256:aaf156d2a9298bbb3f71fb2ca352d0a3c49136b928d0b9b0aab82f6360be1d1c";
   }
 
   source "crates/eval/Cargo.toml" {

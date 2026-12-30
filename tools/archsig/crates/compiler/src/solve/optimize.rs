@@ -126,7 +126,17 @@ pub fn run_solve_optimize(
     if !prob.inequalities_le_zero.is_empty() && prob.invertibles.is_empty() {
         if matches!(prob.domain, archsig_shigure::ir::term::CoeffDomain::Q) {
             return run_solve_optimize_rational_halfspace(
-                ctx, snap_id, canon, cache_key, req, ch, &prob, axes, inputs_doc,
+                ctx,
+                RationalHalfspaceArgs {
+                    snap_id,
+                    canon,
+                    cache_key,
+                    req,
+                    ch,
+                    prob: &prob,
+                    axes,
+                    inputs_doc,
+                },
             );
         }
     }
@@ -1311,18 +1321,31 @@ fn build_v0_solvable_pareto_candidates(
         .collect()
 }
 
-#[allow(clippy::too_many_arguments)]
+struct RationalHalfspaceArgs<'a> {
+    snap_id: &'a str,
+    canon: &'a str,
+    cache_key: Option<&'a CommandCacheKey>,
+    req: &'a SolveRequest,
+    ch: &'a IrChange,
+    prob: &'a crate::solve::lower::LoweredSolveProblem,
+    axes: &'a [String],
+    inputs_doc: WireJson,
+}
+
 fn run_solve_optimize_rational_halfspace(
     ctx: &CompileCtx<'_>,
-    snap_id: &str,
-    canon: &str,
-    cache_key: Option<&CommandCacheKey>,
-    req: &SolveRequest,
-    ch: &IrChange,
-    prob: &crate::solve::lower::LoweredSolveProblem,
-    axes: &[String],
-    inputs_doc: WireJson,
+    args: RationalHalfspaceArgs<'_>,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let RationalHalfspaceArgs {
+        snap_id,
+        canon,
+        cache_key,
+        req,
+        ch,
+        prob,
+        axes,
+        inputs_doc,
+    } = args;
     use archsig_shigure::algebra::scalar::Rat;
 
     let k = prob.allow_slots.len();

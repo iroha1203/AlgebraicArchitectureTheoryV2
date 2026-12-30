@@ -635,13 +635,16 @@ fn evaluate_algebraic_reachability(
     let ctx = wctx.ctx;
     match lower_solve_problem_for_why_not(
         ctx.ir,
-        wctx.snap_id,
-        wctx.ch,
-        &wctx.req.targets,
-        wctx.req.law_module.as_deref(),
-        &wctx.req.bindings,
+        &crate::solve::lower::SolveLowerRequest {
+            snap_id: wctx.snap_id,
+            ch: wctx.ch,
+            targets: &wctx.req.targets,
+            law_module: wctx.req.law_module.as_deref(),
+            explicit_bindings: &wctx.req.bindings,
+            freeze_slots: &[],
+            control: ctx.control,
+        },
         &wctx.param_dependent_goal_indices,
-        ctx.control,
     ) {
         Ok(SolveLowerOutcome::Ready(prob)) => {
             let search_set: BTreeSet<&str> = prob.search_vars.iter().map(String::as_str).collect();

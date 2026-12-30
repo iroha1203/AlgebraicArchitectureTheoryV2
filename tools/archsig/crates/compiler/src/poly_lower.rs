@@ -468,6 +468,20 @@ pub fn scalar_from_typed_ir_value(
     }
 }
 
+/// `IrValue::Bool` を `0`/`1` へ写像した上で `scalar_from_typed_ir_value` を適用する共通変換。
+pub(crate) fn scalar_from_value_or_bool(
+    val: &IrValue,
+    ty: &ResolvedType,
+    domain: &CoeffDomain,
+) -> Option<ScalarLit> {
+    if matches!(ty, ResolvedType::Bool)
+        && let IrValue::Bool(b) = val
+    {
+        return int_to_scalar(&i64::from(*b).into(), domain).ok();
+    }
+    scalar_from_typed_ir_value(val, ty, domain)
+}
+
 /// `PolyExpr` 内で参照されている全状態変数名（`PolyExpr::StateVar(v)`）を収集する（共有 DAG 上で O(|V|) 反復走査）。
 pub fn collect_poly_state_vars(poly: &PolyExpr, out: &mut BTreeSet<String>) {
     let mut stack = vec![poly];

@@ -412,6 +412,82 @@ where
         .cloned()
         .chain(input_vars.iter().cloned())
         .collect();
+    assemble_symbolic_optimize_model(
+        ctx,
+        prob,
+        SymOptAssemblyInputs {
+            domain,
+            default_origin,
+            zero,
+            one,
+            k,
+            n,
+            edge_ids,
+            input_slots,
+            input_vars,
+            input_idx_map,
+            v0_lits,
+            sym_allow_posts,
+            zv_eqs,
+            eqs_w,
+            zv_vars,
+            w_vars,
+        },
+        build_queries,
+    )
+}
+
+struct SymOptAssemblyInputs<'a> {
+    domain: &'a CoeffDomain,
+    default_origin: &'a SourceRef,
+    zero: ScalarLit,
+    one: ScalarLit,
+    k: usize,
+    n: usize,
+    edge_ids: Vec<String>,
+    input_slots: Vec<(String, String)>,
+    input_vars: Vec<String>,
+    input_idx_map: BTreeMap<(String, String), usize>,
+    v0_lits: Vec<ScalarLit>,
+    sym_allow_posts: BTreeMap<(String, String), PolyExpr>,
+    zv_eqs: Vec<PolyExpr>,
+    eqs_w: Vec<PolyExpr>,
+    zv_vars: Vec<String>,
+    w_vars: Vec<String>,
+}
+
+fn assemble_symbolic_optimize_model<F>(
+    ctx: &CompileCtx<'_>,
+    prob: &LoweredSolveProblem,
+    inputs: SymOptAssemblyInputs<'_>,
+    build_queries: F,
+) -> Result<SymbolicOptimizeModel, OptimizeLowerErr>
+where
+    F: FnOnce(
+        &[(String, String)],
+        &BTreeMap<(String, String), usize>,
+        &[String],
+        &SourceRef,
+    ) -> Result<Vec<OverwriteQuerySpec>, OptimizeLowerErr>,
+{
+    let SymOptAssemblyInputs {
+        domain,
+        default_origin,
+        zero,
+        one,
+        k,
+        n,
+        edge_ids,
+        input_slots,
+        input_vars,
+        input_idx_map,
+        v0_lits,
+        sym_allow_posts,
+        zv_eqs,
+        eqs_w,
+        zv_vars,
+        w_vars,
+    } = inputs;
     let p_vars = prob.search_vars.len();
 
     let mut u0_vec = vec![zero.clone(); k];

@@ -7,8 +7,7 @@ use crate::plan_obs::interp_candidates::{
     try_lower_target_equations_with_change,
 };
 use crate::poly_lower::{
-    coeff_domain_from_stats, int_to_scalar, provenance_to_source_ref, scalar_from_typed_ir_value,
-    scalar_to_ir_value,
+    coeff_domain_from_stats, int_to_scalar, provenance_to_source_ref, scalar_to_ir_value,
 };
 use archsig_eval::expr::{EvalCtx, eval_expr};
 use archsig_eval::{
@@ -833,15 +832,4 @@ pub(crate) fn ir_value_to_scalar(val: &IrValue, domain: &CoeffDomain) -> Option<
     }
 }
 
-pub(crate) fn scalar_from_value_or_bool(
-    val: &IrValue,
-    ty: &ResolvedType,
-    domain: &CoeffDomain,
-) -> Option<ScalarLit> {
-    if matches!(ty, ResolvedType::Bool)
-        && let IrValue::Bool(b) = val
-    {
-        return int_to_scalar(&i64::from(*b).into(), domain).ok();
-    }
-    scalar_from_typed_ir_value(val, ty, domain)
-}
+pub(crate) use crate::poly_lower::scalar_from_value_or_bool;

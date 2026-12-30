@@ -139,17 +139,15 @@ pub(crate) fn collect_goal_pre_state_warnings(
             continue;
         }
 
-        if !clause_contributed_to_refutation(
+        let rctx = RefutationClauseCtx {
             ir,
             control,
             snap_id,
             ch,
             explicit_bindings,
             prob_opt,
-            clause_kind,
-            clause_idx,
-            &unprimed_conjuncts,
-        )? {
+        };
+        if !clause_contributed_to_refutation(&rctx, clause_kind, clause_idx, &unprimed_conjuncts)? {
             continue;
         }
 
@@ -258,18 +256,29 @@ fn flatten_and_conjuncts<'a>(expr: &'a TypedExpr, out: &mut Vec<&'a TypedExpr>) 
     }
 }
 
-#[allow(clippy::too_many_arguments)]
+struct RefutationClauseCtx<'a> {
+    ir: &'a UnifiedIr,
+    control: &'a Control,
+    snap_id: &'a str,
+    ch: &'a IrChange,
+    explicit_bindings: &'a BTreeMap<String, (String, String)>,
+    prob_opt: Option<&'a LoweredSolveProblem>,
+}
+
 fn clause_contributed_to_refutation(
-    ir: &UnifiedIr,
-    control: &Control,
-    snap_id: &str,
-    ch: &IrChange,
-    explicit_bindings: &BTreeMap<String, (String, String)>,
-    prob_opt: Option<&LoweredSolveProblem>,
+    rctx: &RefutationClauseCtx<'_>,
     clause_kind: &str,
     clause_idx: usize,
     unprimed_conjuncts: &[&TypedExpr],
 ) -> Result<bool, HintInterrupt> {
+    let RefutationClauseCtx {
+        ir,
+        control,
+        snap_id,
+        ch,
+        explicit_bindings,
+        prob_opt,
+    } = *rctx;
     if let Some(prob) = prob_opt {
         let prefix = format!("{clause_kind}_{clause_idx}_");
         let mut saw_any = false;

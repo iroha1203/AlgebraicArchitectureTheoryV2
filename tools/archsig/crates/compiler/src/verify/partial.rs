@@ -133,15 +133,17 @@ pub fn run_verify_partial_with_jobs(
     if target_invs.is_empty() {
         return finalize_partial_result(
             ctx,
-            snap_id,
-            canonical_args,
-            cache_key,
-            acc,
-            &all_target_invs,
-            unpreserved_open_refutation,
-            extra_certificates,
-            optional_warnings,
-            include_optional,
+            FinalizePartialArgs {
+                snap_id,
+                canonical_args,
+                cache_key,
+                acc,
+                all_target_invs: &all_target_invs,
+                unpreserved_open_refutation,
+                extra_certificates,
+                optional_warnings,
+                include_optional,
+            },
         );
     }
 
@@ -222,56 +224,23 @@ pub fn run_verify_partial_with_jobs(
         }
     }
 
+    let results = crate::parallel_pool::run_parallel_indexed(
+        &checked_specs,
+        jobs,
+        ctx.control,
+        |_i, checked, worker_ctrl| {
+            run_shigure_guarded(ctx.ir, worker_ctrl, || solve_partial_task(checked))
+        },
+        || Err(EvalError::Ir("partial worker panicked".to_owned())),
+    );
     let mut solved_map: BTreeMap<
         usize,
         Result<archsig_shigure::ir::result::SolverOutcome, EvalError>,
-    > = BTreeMap::new();
-    if jobs > 1 && checked_specs.len() > 1 {
-        let worker_count = jobs.min(checked_specs.len());
-        let next_idx = std::sync::atomic::AtomicUsize::new(0);
-        let results_buf: Vec<
-            std::sync::Mutex<Option<Result<archsig_shigure::ir::result::SolverOutcome, EvalError>>>,
-        > = (0..checked_specs.len())
-            .map(|_| std::sync::Mutex::new(None))
-            .collect();
-        let shared_ctrl = ctx.control.shared();
-        std::thread::scope(|scope| {
-            for _ in 0..worker_count {
-                let next_ref = &next_idx;
-                let specs_ref = &checked_specs;
-                let out_ref = &results_buf;
-                let worker_shared = shared_ctrl.clone();
-                let ir = ctx.ir;
-                scope.spawn(move || {
-                    let worker_ctrl = worker_shared.into_control();
-                    loop {
-                        let i = next_ref.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                        let Some(checked) = specs_ref.get(i) else {
-                            break;
-                        };
-                        let res =
-                            run_shigure_guarded(ir, &worker_ctrl, || solve_partial_task(checked));
-                        if let Ok(mut slot) = out_ref[i].lock() {
-                            *slot = Some(res);
-                        }
-                    }
-                });
-            }
-        });
-        for (i, cell) in results_buf.into_iter().enumerate() {
-            let res = cell
-                .into_inner()
-                .ok()
-                .flatten()
-                .unwrap_or_else(|| Err(EvalError::Ir("partial worker panicked".to_owned())));
-            solved_map.insert(compiled_indices[i], res);
-        }
-    } else {
-        for (i, checked) in checked_specs.iter().enumerate() {
-            let res = run_shigure_guarded(ctx.ir, ctx.control, || solve_partial_task(checked));
-            solved_map.insert(compiled_indices[i], res);
-        }
-    }
+    > = results
+        .into_iter()
+        .enumerate()
+        .map(|(i, res)| (compiled_indices[i], res))
+        .collect();
 
     let mut task_counter = 0usize;
     for (idx, item) in prepared_items.into_iter().enumerate() {
@@ -584,15 +553,17 @@ pub fn run_verify_partial_with_jobs(
 
     finalize_partial_result(
         ctx,
-        snap_id,
-        canonical_args,
-        cache_key,
-        acc,
-        &all_target_invs,
-        unpreserved_open_refutation,
-        extra_certificates,
-        optional_warnings,
-        include_optional,
+        FinalizePartialArgs {
+            snap_id,
+            canonical_args,
+            cache_key,
+            acc,
+            all_target_invs: &all_target_invs,
+            unpreserved_open_refutation,
+            extra_certificates,
+            optional_warnings,
+            include_optional,
+        },
     )
 }
 
@@ -689,19 +660,33 @@ impl PartialAgg {
     }
 }
 
-#[allow(clippy::too_many_arguments)]
-fn finalize_partial_result(
-    ctx: &CompileCtx<'_>,
-    snap_id: &str,
-    canonical_args: &str,
-    cache_key: Option<&CommandCacheKey>,
-    mut acc: PartialAgg,
-    all_target_invs: &[&IrInvariant],
+struct FinalizePartialArgs<'a> {
+    snap_id: &'a str,
+    canonical_args: &'a str,
+    cache_key: Option<&'a CommandCacheKey>,
+    acc: PartialAgg,
+    all_target_invs: &'a [&'a IrInvariant],
     unpreserved_open_refutation: Option<crate::verify::open_domain::OpenDomainReport>,
     extra_certificates: BTreeMap<String, WireJson>,
-    optional_warnings: &[Finding],
+    optional_warnings: &'a [Finding],
     include_optional: bool,
+}
+
+fn finalize_partial_result(
+    ctx: &CompileCtx<'_>,
+    args: FinalizePartialArgs<'_>,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let FinalizePartialArgs {
+        snap_id,
+        canonical_args,
+        cache_key,
+        mut acc,
+        all_target_invs,
+        unpreserved_open_refutation,
+        extra_certificates,
+        optional_warnings,
+        include_optional,
+    } = args;
     let partial_inputs_doc = || -> WireJson { build_partial_inputs_doc(snap_id, include_optional) };
     let mut missing_slot_entries: Vec<MissingSlot> =
         build_missing_slot_entries(ctx.ir, &acc.missing_all);

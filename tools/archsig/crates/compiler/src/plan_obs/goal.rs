@@ -476,18 +476,30 @@ pub(crate) fn repair_solution_key(
     key
 }
 
+pub(crate) struct GoalStateBuildSpec<'a> {
+    pub snap_id: &'a str,
+    pub candidates: &'a [GoalCandidate],
+    pub target_invs: &'a [&'a IrInvariant],
+    pub goal: PlanObsGoal,
+    pub change_decl: Option<&'a IrChange>,
+    pub relative_repair_keys: bool,
+    pub law_module: Option<&'a str>,
+}
+
 /// 全候補に対する目標状態（不変条件真偽ベクトル・有効修復集合）を通常 Evaluator 経由で計算する。
-#[allow(clippy::too_many_arguments)]
 pub(crate) fn build_candidate_goal_states(
     ctx: &CompileCtx<'_>,
-    snap_id: &str,
-    candidates: &[GoalCandidate],
-    target_invs: &[&IrInvariant],
-    goal: PlanObsGoal,
-    change_decl: Option<&IrChange>,
-    relative_repair_keys: bool,
-    law_module: Option<&str>,
+    spec: &GoalStateBuildSpec<'_>,
 ) -> Result<(Vec<CandidateGoalState>, BTreeSet<SlotKey>), GoalEvalStop> {
+    let GoalStateBuildSpec {
+        snap_id,
+        candidates,
+        target_invs,
+        goal,
+        change_decl,
+        relative_repair_keys,
+        law_module,
+    } = *spec;
     let mut missing_slots = BTreeSet::new();
     let target_qnames: Vec<String> = target_invs.iter().map(|i| i.qname.clone()).collect();
     let mut out = Vec::with_capacity(candidates.len());
@@ -1589,6 +1601,220 @@ pub(crate) fn run_plan_obs_check_fibers_with_goal(
         target_invs.push(inv);
     }
 
+    let ResolvedGoalConditions {
+        conditions,
+        entity_tq,
+        target_invs,
+    } = match resolve_check_fibers_goal_conditions(ctx, req, goal, change_decl, target_invs)? {
+        Ok(res) => res,
+        Err(guarded_ex_qname) => {
+            return finalize_undetermined_outcome(
+                ctx,
+                Some(cache_key),
+                UndeterminedOutcomeArgs {
+                    command: "plan-obs",
+                    canonical_args,
+                    code: UndeterminedCode::ApplicabilityConditionNotMet,
+                    detail: format!(
+                        "guarded expose `{guarded_ex_qname}` is not supported in `--check-fibers --goal`"
+                    ),
+                    backends_used: vec![BackendKind::CheckFibers],
+                    scope_kind: ProofScopeKind::BoundedModelCheck,
+                    vacuously_true_empty_fiber: false,
+                    missing_slots: Vec::new(),
+                    next_actions: Vec::new(),
+                    inputs_doc: init_inputs_doc,
+                    limit_info: None,
+                },
+            );
+        }
+    };
+
+    let candidates: Vec<GoalCandidate> = snap
+        .subjects
+        .iter()
+        .filter(|(_, s)| type_qname_matches(&s.type_qname, &entity_tq))
+        .map(|(sid, s)| GoalCandidate {
+            id: sid.clone(),
+            subject_id: Some(sid.clone()),
+            overlay: None,
+            locations: provenance_to_location(&s.provenance).into_iter().collect(),
+        })
+        .collect();
+
+    let inputs_doc = WireJson::obj([
+        ("snapshot", WireJson::Str(snap_id.clone())),
+        ("goal", WireJson::Str(goal.as_str().to_owned())),
+        (
+            "targets",
+            WireJson::Arr(
+                target_invs
+                    .iter()
+                    .map(|i| WireJson::Str(i.qname.clone()))
+                    .collect(),
+            ),
+        ),
+        (
+            "exposes",
+            WireJson::Arr(
+                conditions
+                    .iter()
+                    .map(|c| WireJson::Str(c.name.clone()))
+                    .collect(),
+            ),
+        ),
+        (
+            "change",
+            change_decl.map_or(WireJson::Null, |c| WireJson::Str(c.qname.clone())),
+        ),
+    ]);
+
+    if candidates.is_empty() {
+        return finalize_undetermined_outcome(
+            ctx,
+            Some(cache_key),
+            UndeterminedOutcomeArgs {
+                command: "plan-obs",
+                canonical_args,
+                code: UndeterminedCode::ApplicabilityConditionNotMet,
+                detail: format!(
+                    "no subjects of type `{entity_tq}` found in snapshot `{snap_id}` for `--check-fibers --goal {}`",
+                    goal.as_str()
+                ),
+                backends_used: vec![BackendKind::CheckFibers],
+                scope_kind: ProofScopeKind::BoundedModelCheck,
+                vacuously_true_empty_fiber: false,
+                missing_slots: Vec::new(),
+                next_actions: Vec::new(),
+                inputs_doc,
+                limit_info: None,
+            },
+        );
+    }
+
+    let (states, mut missing_slots) = match build_candidate_goal_states(
+        ctx,
+        &GoalStateBuildSpec {
+            snap_id: &snap_id,
+            candidates: &candidates,
+            target_invs: &target_invs,
+            goal,
+            change_decl,
+            relative_repair_keys: true,
+            law_module: None,
+        },
+    ) {
+        Ok(res) => res,
+        Err(stop) => {
+            return handle_goal_stop(
+                ctx,
+                GoalStopCtx {
+                    cache_key,
+                    canonical_args,
+                    snap_id: &snap_id,
+                    backends_used: vec![BackendKind::CheckFibers],
+                    scope_kind: ProofScopeKind::BoundedModelCheck,
+                    inputs_doc,
+                },
+                stop,
+            );
+        }
+    };
+
+    let (reports, cond_missing) = match evaluate_conditions_for_goal(
+        ctx,
+        &snap_id,
+        snap,
+        &candidates,
+        &states,
+        &conditions,
+        goal,
+    ) {
+        Ok(res) => res,
+        Err(stop) => {
+            return handle_goal_stop(
+                ctx,
+                GoalStopCtx {
+                    cache_key,
+                    canonical_args,
+                    snap_id: &snap_id,
+                    backends_used: vec![BackendKind::CheckFibers],
+                    scope_kind: ProofScopeKind::BoundedModelCheck,
+                    inputs_doc,
+                },
+                stop,
+            );
+        }
+    };
+    missing_slots.extend(cond_missing);
+
+    if !missing_slots.is_empty() {
+        let missing = slot_keys_to_missing_slots(ctx.ir, &snap_id, &missing_slots);
+        let actions: Vec<NextAction> = missing
+            .iter()
+            .map(|m| NextAction::RecordObservation {
+                snapshot: m.snapshot.clone(),
+                subject: m.subject.clone(),
+                field: m.field.clone(),
+                suggested_locations: m.suggested_locations.clone(),
+                reason: format!(
+                    "observe missing slot `{}.{}` required for `--check-fibers --goal {}`",
+                    m.subject,
+                    m.field,
+                    goal.as_str()
+                ),
+            })
+            .collect();
+        return finalize_undetermined_outcome(
+            ctx,
+            Some(cache_key),
+            UndeterminedOutcomeArgs {
+                command: "plan-obs",
+                canonical_args,
+                code: UndeterminedCode::UnobservedDependency,
+                detail: "target invariant or exposed observers depend on unobserved snapshot slots"
+                    .to_owned(),
+                backends_used: vec![BackendKind::CheckFibers],
+                scope_kind: ProofScopeKind::BoundedModelCheck,
+                vacuously_true_empty_fiber: false,
+                missing_slots: missing,
+                next_actions: actions,
+                inputs_doc,
+                limit_info: None,
+            },
+        );
+    }
+
+    finalize_check_fibers_goal_outcome(
+        ctx,
+        cache_key,
+        canonical_args,
+        CheckFibersGoalFinalArgs {
+            snap_id,
+            entity_tq,
+            goal,
+            target_invs: &target_invs,
+            conditions: &conditions,
+            candidates: &candidates,
+            reports: &reports,
+            inputs_doc,
+        },
+    )
+}
+
+struct ResolvedGoalConditions<'a> {
+    conditions: Vec<GoalCondition<'a>>,
+    entity_tq: String,
+    target_invs: Vec<&'a IrInvariant>,
+}
+
+fn resolve_check_fibers_goal_conditions<'a>(
+    ctx: &CompileCtx<'a>,
+    req: &PlanObsRequest,
+    goal: PlanObsGoal,
+    change_decl: Option<&IrChange>,
+    mut target_invs: Vec<&'a IrInvariant>,
+) -> IrResult<Result<ResolvedGoalConditions<'a>, String>> {
     let field_costs = collect_field_observe_costs(ctx.ir);
     let mut conditions = Vec::with_capacity(req.exposes.len());
     let mut target_tq: Option<String> = None;
@@ -1624,26 +1850,7 @@ pub(crate) fn run_plan_obs_check_fibers_with_goal(
                     ));
                 }
                 if ex.when_expr.is_some() {
-                    return finalize_undetermined_outcome(
-                        ctx,
-                        Some(cache_key),
-                        UndeterminedOutcomeArgs {
-                            command: "plan-obs",
-                            canonical_args,
-                            code: UndeterminedCode::ApplicabilityConditionNotMet,
-                            detail: format!(
-                                "guarded expose `{}` is not supported in `--check-fibers --goal`",
-                                ex.qname
-                            ),
-                            backends_used: vec![BackendKind::CheckFibers],
-                            scope_kind: ProofScopeKind::BoundedModelCheck,
-                            vacuously_true_empty_fiber: false,
-                            missing_slots: Vec::new(),
-                            next_actions: Vec::new(),
-                            inputs_doc: init_inputs_doc,
-                            limit_info: None,
-                        },
-                    );
+                    return Ok(Err(ex.qname.clone()));
                 }
                 let Some(obs_tq) = ex
                     .params
@@ -1775,156 +1982,41 @@ pub(crate) fn run_plan_obs_check_fibers_with_goal(
             .collect();
     }
 
-    let candidates: Vec<GoalCandidate> = snap
-        .subjects
-        .iter()
-        .filter(|(_, s)| type_qname_matches(&s.type_qname, &entity_tq))
-        .map(|(sid, s)| GoalCandidate {
-            id: sid.clone(),
-            subject_id: Some(sid.clone()),
-            overlay: None,
-            locations: provenance_to_location(&s.provenance).into_iter().collect(),
-        })
-        .collect();
+    Ok(Ok(ResolvedGoalConditions {
+        conditions,
+        entity_tq,
+        target_invs,
+    }))
+}
 
-    let inputs_doc = WireJson::obj([
-        ("snapshot", WireJson::Str(snap_id.clone())),
-        ("goal", WireJson::Str(goal.as_str().to_owned())),
-        (
-            "targets",
-            WireJson::Arr(
-                target_invs
-                    .iter()
-                    .map(|i| WireJson::Str(i.qname.clone()))
-                    .collect(),
-            ),
-        ),
-        (
-            "exposes",
-            WireJson::Arr(
-                conditions
-                    .iter()
-                    .map(|c| WireJson::Str(c.name.clone()))
-                    .collect(),
-            ),
-        ),
-        (
-            "change",
-            change_decl.map_or(WireJson::Null, |c| WireJson::Str(c.qname.clone())),
-        ),
-    ]);
+struct CheckFibersGoalFinalArgs<'a> {
+    snap_id: String,
+    entity_tq: String,
+    goal: PlanObsGoal,
+    target_invs: &'a [&'a IrInvariant],
+    conditions: &'a [GoalCondition<'a>],
+    candidates: &'a [GoalCandidate],
+    reports: &'a [ConditionEvalReport],
+    inputs_doc: WireJson,
+}
 
-    if candidates.is_empty() {
-        return finalize_undetermined_outcome(
-            ctx,
-            Some(cache_key),
-            UndeterminedOutcomeArgs {
-                command: "plan-obs",
-                canonical_args,
-                code: UndeterminedCode::ApplicabilityConditionNotMet,
-                detail: format!(
-                    "no subjects of type `{entity_tq}` found in snapshot `{snap_id}` for `--check-fibers --goal {}`",
-                    goal.as_str()
-                ),
-                backends_used: vec![BackendKind::CheckFibers],
-                scope_kind: ProofScopeKind::BoundedModelCheck,
-                vacuously_true_empty_fiber: false,
-                missing_slots: Vec::new(),
-                next_actions: Vec::new(),
-                inputs_doc,
-                limit_info: None,
-            },
-        );
-    }
-
-    let (states, mut missing_slots) = match build_candidate_goal_states(
-        ctx,
-        &snap_id,
-        &candidates,
-        &target_invs,
+fn finalize_check_fibers_goal_outcome(
+    ctx: &CompileCtx<'_>,
+    cache_key: &CommandCacheKey,
+    canonical_args: &str,
+    args: CheckFibersGoalFinalArgs<'_>,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let CheckFibersGoalFinalArgs {
+        snap_id,
+        entity_tq,
         goal,
-        change_decl,
-        true,
-        None,
-    ) {
-        Ok(res) => res,
-        Err(stop) => {
-            return handle_goal_stop(
-                ctx,
-                cache_key,
-                canonical_args,
-                &snap_id,
-                vec![BackendKind::CheckFibers],
-                ProofScopeKind::BoundedModelCheck,
-                inputs_doc,
-                stop,
-            );
-        }
-    };
-
-    let (reports, cond_missing) = match evaluate_conditions_for_goal(
-        ctx,
-        &snap_id,
-        snap,
-        &candidates,
-        &states,
-        &conditions,
-        goal,
-    ) {
-        Ok(res) => res,
-        Err(stop) => {
-            return handle_goal_stop(
-                ctx,
-                cache_key,
-                canonical_args,
-                &snap_id,
-                vec![BackendKind::CheckFibers],
-                ProofScopeKind::BoundedModelCheck,
-                inputs_doc,
-                stop,
-            );
-        }
-    };
-    missing_slots.extend(cond_missing);
-
-    if !missing_slots.is_empty() {
-        let missing = slot_keys_to_missing_slots(ctx.ir, &snap_id, &missing_slots);
-        let actions: Vec<NextAction> = missing
-            .iter()
-            .map(|m| NextAction::RecordObservation {
-                snapshot: m.snapshot.clone(),
-                subject: m.subject.clone(),
-                field: m.field.clone(),
-                suggested_locations: m.suggested_locations.clone(),
-                reason: format!(
-                    "observe missing slot `{}.{}` required for `--check-fibers --goal {}`",
-                    m.subject,
-                    m.field,
-                    goal.as_str()
-                ),
-            })
-            .collect();
-        return finalize_undetermined_outcome(
-            ctx,
-            Some(cache_key),
-            UndeterminedOutcomeArgs {
-                command: "plan-obs",
-                canonical_args,
-                code: UndeterminedCode::UnobservedDependency,
-                detail: "target invariant or exposed observers depend on unobserved snapshot slots"
-                    .to_owned(),
-                backends_used: vec![BackendKind::CheckFibers],
-                scope_kind: ProofScopeKind::BoundedModelCheck,
-                vacuously_true_empty_fiber: false,
-                missing_slots: missing,
-                next_actions: actions,
-                inputs_doc,
-                limit_info: None,
-            },
-        );
-    }
-
-    let best_conditions = select_min_cost_satisfying(&reports);
+        target_invs,
+        conditions,
+        candidates,
+        reports,
+        inputs_doc,
+    } = args;
+    let best_conditions = select_min_cost_satisfying(reports);
     let satisfied = !best_conditions.is_empty();
     let verdict = if satisfied {
         Verdict::Established
@@ -2107,17 +2199,28 @@ pub(crate) fn run_plan_obs_check_fibers_with_goal(
     )
 }
 
-#[allow(clippy::too_many_arguments)]
+pub(crate) struct GoalStopCtx<'a> {
+    pub cache_key: &'a CommandCacheKey,
+    pub canonical_args: &'a str,
+    pub snap_id: &'a str,
+    pub backends_used: Vec<BackendKind>,
+    pub scope_kind: ProofScopeKind,
+    pub inputs_doc: WireJson,
+}
+
 pub(crate) fn handle_goal_stop(
     ctx: &CompileCtx<'_>,
-    cache_key: &CommandCacheKey,
-    canonical_args: &str,
-    snap_id: &str,
-    backends_used: Vec<BackendKind>,
-    scope_kind: ProofScopeKind,
-    inputs_doc: WireJson,
+    stop_ctx: GoalStopCtx<'_>,
     stop: GoalEvalStop,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let GoalStopCtx {
+        cache_key,
+        canonical_args,
+        snap_id,
+        backends_used,
+        scope_kind,
+        inputs_doc,
+    } = stop_ctx;
     match stop {
         GoalEvalStop::Eval(e) => handle_eval_error(
             ctx,

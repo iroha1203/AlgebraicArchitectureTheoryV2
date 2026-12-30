@@ -750,7 +750,66 @@ fn run_triage_multisource(
         );
     }
 
-    let has_ns_violations = !lowered.non_scalar_violations.is_empty();
+    finalize_triage_multisource_outcome(
+        ctx,
+        cache_key,
+        canonical_args,
+        TriageMultisourceFinalArgs {
+            snap_id,
+            snap,
+            inputs_doc,
+            selected_invs,
+            source_locs,
+            cand_ir_values,
+            enum_codecs,
+            text_codecs,
+            non_scalar_violations: lowered.non_scalar_violations,
+            missing_slots,
+            undeclared_slots,
+            covered_missing_coords,
+            outcome,
+        },
+    )
+}
+
+struct TriageMultisourceFinalArgs<'a> {
+    snap_id: &'a str,
+    snap: &'a archsig_ir::model::IrSnapshot,
+    inputs_doc: WireJson,
+    selected_invs: Vec<&'a archsig_ir::model::IrInvariant>,
+    source_locs: BTreeMap<String, SourceLocation>,
+    cand_ir_values: BTreeMap<String, (String, archsig_ir::model::IrValue)>,
+    enum_codecs: BTreeMap<String, Vec<String>>,
+    text_codecs: BTreeMap<String, Vec<String>>,
+    non_scalar_violations: Vec<Finding>,
+    missing_slots: Vec<archsig_ir::MissingSlot>,
+    undeclared_slots: Vec<String>,
+    covered_missing_coords: BTreeSet<String>,
+    outcome: archsig_shigure::ir::result::SolverOutcome,
+}
+
+fn finalize_triage_multisource_outcome(
+    ctx: &CompileCtx<'_>,
+    cache_key: &archsig_ir::store::CommandCacheKey,
+    canonical_args: &str,
+    args: TriageMultisourceFinalArgs<'_>,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let TriageMultisourceFinalArgs {
+        snap_id,
+        snap,
+        inputs_doc,
+        selected_invs,
+        source_locs,
+        cand_ir_values,
+        enum_codecs,
+        text_codecs,
+        non_scalar_violations,
+        missing_slots,
+        undeclared_slots,
+        covered_missing_coords,
+        outcome,
+    } = args;
+    let has_ns_violations = !non_scalar_violations.is_empty();
     let verdict = if has_ns_violations {
         Verdict::Refuted
     } else {
@@ -775,7 +834,7 @@ fn run_triage_multisource(
             },
         );
     }
-    let mut findings = lowered.non_scalar_violations;
+    let mut findings = non_scalar_violations;
     let mut candidates_out = Vec::new();
     let mut certificates = BTreeMap::new();
     if !enum_codecs.is_empty() {

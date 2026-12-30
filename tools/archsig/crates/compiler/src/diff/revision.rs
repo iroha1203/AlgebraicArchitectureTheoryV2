@@ -3,9 +3,7 @@
 use crate::diff::DiffRequest;
 use crate::diff::revision_lower::{SnfBuildInput, build_revision_constraints_and_snf};
 use crate::inv_support::{DepAnalysisMode, analyze_invariant_support, field_matches_support_set};
-use crate::poly_lower::{
-    coeff_domain_from_stats, int_to_scalar, provenance_to_source_ref, scalar_from_typed_ir_value,
-};
+use crate::poly_lower::{coeff_domain_from_stats, provenance_to_source_ref};
 use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, EvalErrorHandleArgs, UndeterminedOutcomeArgs,
     actions_for_undetermined, eval_err_to_ir, finalize_compute_outcome, finalize_interrupted,
@@ -692,18 +690,7 @@ fn seed_bool_domain(
     }
 }
 
-fn scalar_from_value_or_bool(
-    val: &IrValue,
-    ty: &ResolvedType,
-    domain: &CoeffDomain,
-) -> Option<ScalarLit> {
-    if matches!(ty, ResolvedType::Bool)
-        && let IrValue::Bool(b) = val
-    {
-        return int_to_scalar(&i64::from(*b).into(), domain).ok();
-    }
-    scalar_from_typed_ir_value(val, ty, domain)
-}
+use crate::poly_lower::scalar_from_value_or_bool;
 
 fn infer_diff_coeff_domain(
     base: &IrSnapshot,

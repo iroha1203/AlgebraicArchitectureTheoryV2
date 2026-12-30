@@ -67,18 +67,50 @@ where
     }
 }
 
-#[allow(clippy::too_many_arguments)]
+/// `solve --diagnose` 時の 3 種構造診断（`tower_lim1` / `derived_tor1` / `linear_syzygy`）を順に付与する共通ヘルパ。
+pub(crate) fn append_solve_structural_diagnostics(
+    ctx: &crate::shigure_bridge::CompileCtx<'_>,
+    prob: &crate::solve::lower::LoweredSolveProblem,
+    is_refuted: bool,
+    backends: &mut Vec<BackendKind>,
+    findings: &mut Vec<archsig_ir::Finding>,
+    certs: &mut BTreeMap<String, WireJson>,
+) -> Result<(), EvalError> {
+    crate::solve::tower_diag::append_tower_lim1_diagnostics(
+        ctx, prob, is_refuted, backends, findings, certs,
+    )?;
+    crate::solve::tor1_diag::append_derived_tor1_diagnostics(ctx, prob, backends, findings, certs)?;
+    crate::solve::syzygy_diag::append_linear_syzygy_diagnostics(
+        ctx, prob, backends, findings, certs,
+    )?;
+    Ok(())
+}
+
+pub(super) struct AriadneFinalizeCtx<'a, C: AriadneCoeff> {
+    pub dctx: &'a DomainDispatchCtx<'a>,
+    pub prep: &'a PreparedAriadne<C>,
+    pub tree_res: &'a AriadneTreeResult<C>,
+    pub strategy: EliminationStrategy,
+    pub orig_eqs: &'a [Poly<C>],
+    pub zero: &'a C,
+    pub limits: &'a archsig_shigure::limits::ShigureLimits,
+    pub eqs_q_diag: &'a [Poly<Rat>],
+}
+
 pub(super) fn finish_dual_scope_classification<C: AriadneCoeff>(
-    dctx: &DomainDispatchCtx<'_>,
-    prep: &PreparedAriadne<C>,
-    tree_res: &AriadneTreeResult<C>,
-    strategy: EliminationStrategy,
-    orig_eqs: &[Poly<C>],
-    zero: &C,
-    limits: &archsig_shigure::limits::ShigureLimits,
+    fctx: &AriadneFinalizeCtx<'_, C>,
     from_optimize_scope: bool,
-    eqs_q_diag: &[Poly<Rat>],
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let AriadneFinalizeCtx {
+        dctx,
+        prep,
+        tree_res,
+        strategy,
+        orig_eqs,
+        zero,
+        limits,
+        eqs_q_diag,
+    } = *fctx;
     let total_vars = prep.var_names.len();
     let cls = match run_ariadne_alg(dctx, || {
         compute_dual_minimal_scopes(
@@ -286,35 +318,17 @@ pub(super) fn finish_dual_scope_classification<C: AriadneCoeff>(
     };
 
     let mut findings = Vec::new();
-    if dctx.req.is_diagnose() {
-        if let Err(eval_err) = crate::solve::tower_diag::append_tower_lim1_diagnostics(
+    if dctx.req.is_diagnose()
+        && let Err(eval_err) = append_solve_structural_diagnostics(
             dctx.ctx,
             dctx.prob,
             false,
             &mut backends,
             &mut findings,
             &mut certs,
-        ) {
-            return handle_diag_eval_error(dctx, backends, eval_err);
-        }
-        if let Err(eval_err) = crate::solve::tor1_diag::append_derived_tor1_diagnostics(
-            dctx.ctx,
-            dctx.prob,
-            &mut backends,
-            &mut findings,
-            &mut certs,
-        ) {
-            return handle_diag_eval_error(dctx, backends, eval_err);
-        }
-        if let Err(eval_err) = crate::solve::syzygy_diag::append_linear_syzygy_diagnostics(
-            dctx.ctx,
-            dctx.prob,
-            &mut backends,
-            &mut findings,
-            &mut certs,
-        ) {
-            return handle_diag_eval_error(dctx, backends, eval_err);
-        }
+        )
+    {
+        return handle_diag_eval_error(dctx, backends, eval_err);
     }
 
     finalize_compute_outcome(
@@ -359,17 +373,19 @@ pub(super) fn finish_dual_scope_classification<C: AriadneCoeff>(
     )
 }
 
-#[allow(clippy::too_many_arguments)]
 pub(super) fn finish_plain_ariadne_solve<C: AriadneCoeff>(
-    dctx: &DomainDispatchCtx<'_>,
-    prep: &PreparedAriadne<C>,
-    tree_res: &AriadneTreeResult<C>,
-    strategy: EliminationStrategy,
-    orig_eqs: &[Poly<C>],
-    zero: &C,
-    _limits: &archsig_shigure::limits::ShigureLimits,
-    eqs_q_diag: &[Poly<Rat>],
+    fctx: &AriadneFinalizeCtx<'_, C>,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let AriadneFinalizeCtx {
+        dctx,
+        prep,
+        tree_res,
+        strategy,
+        orig_eqs,
+        zero,
+        eqs_q_diag,
+        ..
+    } = *fctx;
     let mut certs = BTreeMap::new();
     certs.insert(
         "ariadne".to_owned(),

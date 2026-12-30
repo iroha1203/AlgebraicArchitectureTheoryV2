@@ -3,8 +3,8 @@
 
 use crate::plan_obs::goal::{
     CandidateGoalState, ConditionEvalReport, GoalCandidate, GoalCondition, GoalConditionKind,
-    GoalEvalStop, build_candidate_goal_states, check_fiber_goal, common_repair_keys,
-    decode_and_verify_common_minimal_repairs, eval_condition_on_candidate,
+    GoalEvalStop, GoalStateBuildSpec, GoalStopCtx, build_candidate_goal_states, check_fiber_goal,
+    common_repair_keys, decode_and_verify_common_minimal_repairs, eval_condition_on_candidate,
     evaluate_conditions_for_goal, expose_observe_cost, format_ir_rat, handle_goal_stop,
     observed_value_matches, parse_typed_literal, select_min_cost_satisfying, slot_observe_cost,
     type_qname_matches, view_observe_cost,
@@ -302,12 +302,14 @@ pub(crate) fn run_plan_obs_interp_goal_or_observe(
             Err(stop) => {
                 return handle_goal_stop(
                     ctx,
-                    cache_key,
-                    canonical_args,
-                    snap_id,
-                    vec![BackendKind::Observations],
-                    ProofScopeKind::ExactAlgebraicModel,
-                    inputs_doc,
+                    GoalStopCtx {
+                        cache_key,
+                        canonical_args,
+                        snap_id,
+                        backends_used: vec![BackendKind::Observations],
+                        scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                        inputs_doc,
+                    },
                     stop,
                 );
             }
@@ -349,7 +351,7 @@ pub(crate) fn run_plan_obs_interp_goal_or_observe(
     }
 
     let initial_branch_count = all_candidates.len();
-    let mut backends_used = vec![BackendKind::Observations];
+    let backends_used = vec![BackendKind::Observations];
 
     // 2. `--observe <key=val>` による観測ファイバー絞り込み（B2）。
     let remaining_candidates = if req.observations.is_empty() {
@@ -366,12 +368,14 @@ pub(crate) fn run_plan_obs_interp_goal_or_observe(
             Err(stop) => {
                 return handle_goal_stop(
                     ctx,
-                    cache_key,
-                    canonical_args,
-                    snap_id,
-                    backends_used,
-                    ProofScopeKind::ExactAlgebraicModel,
-                    inputs_doc,
+                    GoalStopCtx {
+                        cache_key,
+                        canonical_args,
+                        snap_id,
+                        backends_used,
+                        scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                        inputs_doc,
+                    },
                     stop,
                 );
             }
@@ -445,24 +449,28 @@ pub(crate) fn run_plan_obs_interp_goal_or_observe(
     // 3. 各残存候補について目標状態（不変条件真偽 / 有効修復集合）を通常 Evaluator 経由で計算する。
     let (states, goal_missing) = match build_candidate_goal_states(
         ctx,
-        snap_id,
-        &remaining_candidates,
-        &target_invs,
-        goal,
-        change_decl,
-        false,
-        None,
+        &GoalStateBuildSpec {
+            snap_id,
+            candidates: &remaining_candidates,
+            target_invs: &target_invs,
+            goal,
+            change_decl,
+            relative_repair_keys: false,
+            law_module: None,
+        },
     ) {
         Ok(res) => res,
         Err(stop) => {
             return handle_goal_stop(
                 ctx,
-                cache_key,
-                canonical_args,
-                snap_id,
-                backends_used,
-                ProofScopeKind::ExactAlgebraicModel,
-                inputs_doc,
+                GoalStopCtx {
+                    cache_key,
+                    canonical_args,
+                    snap_id,
+                    backends_used,
+                    scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                    inputs_doc,
+                },
                 stop,
             );
         }
@@ -519,7 +527,7 @@ pub(crate) fn run_plan_obs_interp_goal_or_observe(
     let mut certificates = BTreeMap::new();
     let mut findings = Vec::new();
     let mut candidates_out = Vec::new();
-    let mut next_actions = Vec::new();
+    let next_actions = Vec::new();
 
     // M2: 明示 `--expose` がある場合は早期リターンより前に厳密検証する（不正・ガード付き `--expose` のバイパス防止）。
     let prevalidated_conditions = if !req.exposes.is_empty() {
@@ -528,12 +536,14 @@ pub(crate) fn run_plan_obs_interp_goal_or_observe(
             Err(stop) => {
                 return handle_goal_stop(
                     ctx,
-                    cache_key,
-                    canonical_args,
-                    snap_id,
-                    backends_used,
-                    ProofScopeKind::ExactAlgebraicModel,
-                    inputs_doc,
+                    GoalStopCtx {
+                        cache_key,
+                        canonical_args,
+                        snap_id,
+                        backends_used,
+                        scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                        inputs_doc,
+                    },
                     stop,
                 );
             }
@@ -558,12 +568,14 @@ pub(crate) fn run_plan_obs_interp_goal_or_observe(
                 Err(stop) => {
                     return handle_goal_stop(
                         ctx,
-                        cache_key,
-                        canonical_args,
-                        snap_id,
-                        backends_used,
-                        ProofScopeKind::ExactAlgebraicModel,
-                        inputs_doc,
+                        GoalStopCtx {
+                            cache_key,
+                            canonical_args,
+                            snap_id,
+                            backends_used,
+                            scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                            inputs_doc,
+                        },
                         stop,
                     );
                 }
@@ -700,6 +712,67 @@ pub(crate) fn run_plan_obs_interp_goal_or_observe(
         );
     }
 
+    run_interp_goal_condition_planning(
+        ctx,
+        req,
+        cache_key,
+        canonical_args,
+        InterpGoalPlanArgs {
+            snap_id,
+            snap,
+            interp_id,
+            goal,
+            target_invs: &target_invs,
+            initial_branch_count,
+            remaining_candidates,
+            remaining_ids,
+            states,
+            goal_decided_now,
+            prevalidated_conditions,
+            backends_used,
+            inputs_doc,
+        },
+    )
+}
+
+struct InterpGoalPlanArgs<'a> {
+    snap_id: &'a str,
+    snap: &'a IrSnapshot,
+    interp_id: &'a str,
+    goal: PlanObsGoal,
+    target_invs: &'a [&'a archsig_ir::model::IrInvariant],
+    initial_branch_count: usize,
+    remaining_candidates: Vec<GoalCandidate>,
+    remaining_ids: Vec<String>,
+    states: Vec<CandidateGoalState>,
+    goal_decided_now: bool,
+    prevalidated_conditions: Option<Vec<GoalCondition<'a>>>,
+    backends_used: Vec<BackendKind>,
+    inputs_doc: WireJson,
+}
+
+fn run_interp_goal_condition_planning(
+    ctx: &CompileCtx<'_>,
+    req: &PlanObsRequest,
+    cache_key: &CommandCacheKey,
+    canonical_args: &str,
+    args: InterpGoalPlanArgs<'_>,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let InterpGoalPlanArgs {
+        snap_id,
+        snap,
+        interp_id,
+        goal,
+        target_invs,
+        initial_branch_count,
+        remaining_candidates,
+        remaining_ids,
+        states,
+        goal_decided_now,
+        prevalidated_conditions,
+        mut backends_used,
+        inputs_doc,
+    } = args;
     // 4b. 候補観測条件を構築し、残存ファイバー上で各条件（個別＋結合）を比較評価する（B1・B2）。
     let conditions = match prevalidated_conditions {
         Some(c) => c,
@@ -709,12 +782,14 @@ pub(crate) fn run_plan_obs_interp_goal_or_observe(
                 Err(stop) => {
                     return handle_goal_stop(
                         ctx,
-                        cache_key,
-                        canonical_args,
-                        snap_id,
-                        vec![BackendKind::RepairObs, BackendKind::BasicEval],
-                        ProofScopeKind::ExactAlgebraicModel,
-                        inputs_doc,
+                        GoalStopCtx {
+                            cache_key,
+                            canonical_args,
+                            snap_id,
+                            backends_used: vec![BackendKind::RepairObs, BackendKind::BasicEval],
+                            scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                            inputs_doc,
+                        },
                         stop,
                     );
                 }
@@ -734,12 +809,14 @@ pub(crate) fn run_plan_obs_interp_goal_or_observe(
         Err(stop) => {
             return handle_goal_stop(
                 ctx,
-                cache_key,
-                canonical_args,
-                snap_id,
-                backends_used,
-                ProofScopeKind::ExactAlgebraicModel,
-                inputs_doc,
+                GoalStopCtx {
+                    cache_key,
+                    canonical_args,
+                    snap_id,
+                    backends_used,
+                    scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                    inputs_doc,
+                },
                 stop,
             );
         }
@@ -787,13 +864,15 @@ pub(crate) fn run_plan_obs_interp_goal_or_observe(
             reports.iter().filter(|r| !r.is_combined).collect();
         match run_goal_adaptive_tree(
             ctx,
-            snap,
-            interp_id,
-            goal,
-            &remaining_candidates,
-            &states,
-            &single_reports,
-            req.max_strata,
+            &AdaptiveTreeSpec {
+                snap,
+                interp_id,
+                goal,
+                candidates: &remaining_candidates,
+                states: &states,
+                single_reports: &single_reports,
+                max_strata: req.max_strata,
+            },
         ) {
             Ok(Some(info)) => {
                 backends_used.push(BackendKind::RepairObs);
@@ -840,6 +919,78 @@ pub(crate) fn run_plan_obs_interp_goal_or_observe(
         None
     };
 
+    finalize_interp_goal_plan_outcome(
+        ctx,
+        req,
+        cache_key,
+        canonical_args,
+        InterpGoalPlanFinalArgs {
+            snap_id,
+            snap,
+            interp_id,
+            goal,
+            target_invs,
+            initial_branch_count,
+            remaining_candidates: &remaining_candidates,
+            remaining_ids,
+            goal_decided_now,
+            reports: &reports,
+            best_conditions: &best_conditions,
+            single_or_combined_ok,
+            adaptive_info,
+            backends_used,
+            inputs_doc,
+        },
+    )
+}
+
+struct InterpGoalPlanFinalArgs<'a> {
+    snap_id: &'a str,
+    snap: &'a IrSnapshot,
+    interp_id: &'a str,
+    goal: PlanObsGoal,
+    target_invs: &'a [&'a archsig_ir::model::IrInvariant],
+    initial_branch_count: usize,
+    remaining_candidates: &'a [GoalCandidate],
+    remaining_ids: Vec<String>,
+    goal_decided_now: bool,
+    reports: &'a [ConditionEvalReport],
+    best_conditions: &'a [&'a ConditionEvalReport],
+    single_or_combined_ok: bool,
+    adaptive_info: Option<GoalAdaptiveTreeInfo>,
+    backends_used: Vec<BackendKind>,
+    inputs_doc: WireJson,
+}
+
+fn finalize_interp_goal_plan_outcome(
+    ctx: &CompileCtx<'_>,
+    req: &PlanObsRequest,
+    cache_key: &CommandCacheKey,
+    canonical_args: &str,
+    args: InterpGoalPlanFinalArgs<'_>,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let InterpGoalPlanFinalArgs {
+        snap_id,
+        snap,
+        interp_id,
+        goal,
+        target_invs,
+        initial_branch_count,
+        remaining_candidates,
+        remaining_ids,
+        goal_decided_now,
+        reports,
+        best_conditions,
+        single_or_combined_ok,
+        adaptive_info,
+        backends_used,
+        inputs_doc,
+    } = args;
+    let mut certificates = BTreeMap::new();
+    let mut findings = Vec::new();
+    let mut candidates_out = Vec::new();
+    let mut next_actions = Vec::new();
+
     let adaptive_decidable = adaptive_info.as_ref().is_some_and(|a| a.decidable);
     let satisfied = goal_decided_now || single_or_combined_ok || adaptive_decidable;
 
@@ -860,7 +1011,7 @@ pub(crate) fn run_plan_obs_interp_goal_or_observe(
             })
         });
 
-    for bc in &best_conditions {
+    for bc in best_conditions {
         let cost_str = format_ir_rat(&bc.observation_cost);
         candidates_out.push(CandidateEntry {
             index: candidates_out.len(),
@@ -1916,17 +2067,29 @@ fn ir_rat_to_shigure_rat(r: &IrRat) -> Rat {
     Rat::new(r.num().clone(), r.den().clone()).unwrap_or_else(Rat::one)
 }
 
-#[allow(clippy::too_many_arguments)]
+struct AdaptiveTreeSpec<'a> {
+    snap: &'a IrSnapshot,
+    interp_id: &'a str,
+    goal: PlanObsGoal,
+    candidates: &'a [GoalCandidate],
+    states: &'a [CandidateGoalState],
+    single_reports: &'a [&'a ConditionEvalReport],
+    max_strata: Option<usize>,
+}
+
 fn run_goal_adaptive_tree(
     ctx: &CompileCtx<'_>,
-    snap: &IrSnapshot,
-    interp_id: &str,
-    goal: PlanObsGoal,
-    candidates: &[GoalCandidate],
-    states: &[CandidateGoalState],
-    single_reports: &[&ConditionEvalReport],
-    max_strata: Option<usize>,
+    spec: &AdaptiveTreeSpec<'_>,
 ) -> Result<Option<GoalAdaptiveTreeInfo>, AdaptiveTreeStop> {
+    let AdaptiveTreeSpec {
+        snap,
+        interp_id,
+        goal,
+        candidates,
+        states,
+        single_reports,
+        max_strata,
+    } = *spec;
     if single_reports.is_empty() || candidates.is_empty() {
         return Ok(None);
     }
@@ -2161,21 +2324,22 @@ fn solve_repair_goal_adaptive_dp(
     };
 
     let initial: Vec<usize> = (0..n_cand).collect();
-    let mut memo: BTreeMap<Vec<usize>, Option<(Rat, AdaptiveTreeNode)>> = BTreeMap::new();
-    let mut pruned_dp_equiv = 0usize;
-
-    let result = repair_dp_recurse(
+    let dp_ctx = RepairDpCtx {
         ctx,
-        &initial,
         candidates,
         states,
-        &dedup_reports,
-        &dedup_costs,
-        &mut memo,
+        reports: &dedup_reports,
+        costs: &dedup_costs,
         max_states,
         limit_name,
-        &mut pruned_dp_equiv,
-    )?;
+    };
+    let mut dp_state = RepairDpState {
+        memo: BTreeMap::new(),
+        pruned_dp_equiv: 0,
+    };
+
+    let result = repair_dp_recurse(&dp_ctx, &initial, &mut dp_state)?;
+    let pruned_dp_equiv = dp_state.pruned_dp_equiv;
 
     match result {
         Some((cost, tree)) => {
@@ -2223,23 +2387,39 @@ fn solve_repair_goal_adaptive_dp(
     }
 }
 
-#[allow(clippy::too_many_arguments)]
-fn repair_dp_recurse(
-    ctx: &CompileCtx<'_>,
-    subset: &[usize],
-    candidates: &[GoalCandidate],
-    states: &[CandidateGoalState],
-    reports: &[&ConditionEvalReport],
-    costs: &[Rat],
-    memo: &mut BTreeMap<Vec<usize>, Option<(Rat, AdaptiveTreeNode)>>,
+struct RepairDpCtx<'a> {
+    ctx: &'a CompileCtx<'a>,
+    candidates: &'a [GoalCandidate],
+    states: &'a [CandidateGoalState],
+    reports: &'a [&'a ConditionEvalReport],
+    costs: &'a [Rat],
     max_states: usize,
-    limit_name: &str,
-    pruned_dp_equiv: &mut usize,
+    limit_name: &'a str,
+}
+
+struct RepairDpState {
+    memo: BTreeMap<Vec<usize>, Option<(Rat, AdaptiveTreeNode)>>,
+    pruned_dp_equiv: usize,
+}
+
+fn repair_dp_recurse(
+    dp: &RepairDpCtx<'_>,
+    subset: &[usize],
+    state: &mut RepairDpState,
 ) -> Result<Option<(Rat, AdaptiveTreeNode)>, AdaptiveTreeStop> {
-    if let Some(cached) = memo.get(subset) {
+    let RepairDpCtx {
+        ctx,
+        candidates,
+        states,
+        reports,
+        costs,
+        max_states,
+        limit_name,
+    } = *dp;
+    if let Some(cached) = state.memo.get(subset) {
         return Ok(cached.clone());
     }
-    if memo.len() >= max_states {
+    if state.memo.len() >= max_states {
         return Err(AdaptiveTreeStop::Undetermined {
             code: UndeterminedCode::ResourceLimitExceeded,
             detail: format!(
@@ -2248,11 +2428,11 @@ fn repair_dp_recurse(
             limit_info: Some(ResourceLimitInfo {
                 limit_name: limit_name.to_owned(),
                 limit: max_states as u64,
-                observed: (memo.len() + 1) as u64,
+                observed: (state.memo.len() + 1) as u64,
             }),
         });
     }
-    if memo.len() & 63 == 0
+    if state.memo.len() & 63 == 0
         && let Err(sig) = ctx
             .control
             .checkpoint(archsig_common::control::Checkpoint::Work)
@@ -2275,7 +2455,7 @@ fn repair_dp_recurse(
             candidates: subset.iter().map(|&i| candidates[i].id.clone()).collect(),
         };
         let res = Some((Rat::zero(), leaf));
-        memo.insert(subset.to_vec(), res.clone());
+        state.memo.insert(subset.to_vec(), res.clone());
         return Ok(res);
     }
 
@@ -2300,7 +2480,7 @@ fn repair_dp_recurse(
                 e.insert((qi, buckets));
             }
             std::collections::btree_map::Entry::Occupied(mut e) => {
-                *pruned_dp_equiv += 1;
+                state.pruned_dp_equiv += 1;
                 if costs[qi] < costs[e.get().0] {
                     e.insert((qi, buckets));
                 }
@@ -2322,18 +2502,7 @@ fn repair_dp_recurse(
         let mut children = BTreeMap::new();
         let mut all_ok = true;
         for (val, child_subset) in buckets {
-            match repair_dp_recurse(
-                ctx,
-                &child_subset,
-                candidates,
-                states,
-                reports,
-                costs,
-                memo,
-                max_states,
-                limit_name,
-                pruned_dp_equiv,
-            )? {
+            match repair_dp_recurse(dp, &child_subset, state)? {
                 Some((cc, cn)) => {
                     if cc > max_child_cost {
                         max_child_cost = cc;
@@ -2365,7 +2534,7 @@ fn repair_dp_recurse(
         }
     }
 
-    if memo.len() >= max_states {
+    if state.memo.len() >= max_states {
         return Err(AdaptiveTreeStop::Undetermined {
             code: UndeterminedCode::ResourceLimitExceeded,
             detail: format!(
@@ -2374,10 +2543,10 @@ fn repair_dp_recurse(
             limit_info: Some(ResourceLimitInfo {
                 limit_name: limit_name.to_owned(),
                 limit: max_states as u64,
-                observed: (memo.len() + 1) as u64,
+                observed: (state.memo.len() + 1) as u64,
             }),
         });
     }
-    memo.insert(subset.to_vec(), best.clone());
+    state.memo.insert(subset.to_vec(), best.clone());
     Ok(best)
 }
