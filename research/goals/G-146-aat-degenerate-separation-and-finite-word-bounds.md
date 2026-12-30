@@ -1,11 +1,11 @@
 # G-146-aat-degenerate-separation-and-finite-word-bounds — 見かけの適合の分離と多項式・ガード付き変更列の有限決定
 
 - `id`: `G-146-aat-degenerate-separation-and-finite-word-bounds`
-- `status`: `active`
+- `status`: `completed`
 - `research mode`: `conjecture-discovery`
 - 実行スキル: [conjecture-discovery-loop](../../.codex/skills/conjecture-discovery-loop/SKILL.md)
 - 親プログラム: [n1040（AAT・SHIGUREが解くべき10の問題）](../../docs/note/n1040_ten_problems_of_aat_and_shigure.md) 第 3 問（見かけの適合の分離と変更列の有限決定）
-- tracking Issue: 未作成（初回サイクル D0 で `Discovery Loop: G-146-aat-degenerate-separation-and-finite-word-bounds` を作成する）
+- tracking Issue: [#8595](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/issues/8595)（`Discovery Loop: G-146-aat-degenerate-separation-and-finite-word-bounds`）
 - 成果物: `research/reports/G-146-aat-degenerate-separation-and-finite-word-bounds.md`
 
 ## 1. 研究目的と中心の問い
