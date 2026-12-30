@@ -15,6 +15,12 @@ GOAL id は `G-<NNN>-<領域>-<テーマ>` とする。`<NNN>` は 101 から始
 
 ## active
 
+- [G-149-aat-evolving-vocabulary-bridges-and-governance-stability](G-149-aat-evolving-vocabulary-bridges-and-governance-stability.md)
+  (`conjecture-discovery`。動く語彙・担体における個体・比較の追跡、普遍最小共通拡張理論、および自己更新する検証網の安定性に関する大定理の予想発見)
+- [G-148-aat-law-identification-privacy-and-abstraction-synthesis](G-148-aat-law-identification-privacy-and-abstraction-synthesis.md)
+  (`conjecture-discovery`。偽陽性を排する最小観測・介入による Law 発見と修復出力、秘密保存診断、および硬直化を解消する最適中間抽象の逆算に関する大定理の予想発見)
+- [G-147-aat-asymptotic-cost-and-arithmetic-batch-gap](G-147-aat-asymptotic-cost-and-arithmetic-batch-gap.md)
+  (`conjecture-discovery`。局所検査・バッチ試行からの大域最小コスト近似と、連続・局所緩和に対する離散整数実現ギャップに関する大定理の予想発見)
 - [G-132-aat-visible-cycle-reflection](G-132-aat-visible-cycle-reflection.md)
   (可視閉路による既存修復障害の零性反映、整数補正と実貼り合わせ、有限判定と失敗入力)
 - [G-sft-conway-01](G-sft-conway-01.md)
