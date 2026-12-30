@@ -91,7 +91,7 @@ Load only the reference needed from `skills/_shared/references/`:
 - `tla-bridge.md`: Exportable subset, TLC invocation, `TlcCheckRecord`, and 6 ingestion outcomes
 - `common-loop.md`: Scale-based capture & `compose` workflows
 
-Run `verify-assets.sh` in an isolated temp directory to verify every fixture (UC-1..UC-12), negative contract, and relative link across all 7 SKILLs without Python or `jq`:
+Run `verify-assets.sh` in an isolated temp directory to verify every fixture (UC-1..UC-12, `profile-production-hardening`), negative contract, and relative link across all 7 SKILLs without Python or `jq`:
 
 ```sh
 sh "$bundle/skills/_shared/scripts/verify-assets.sh" "$cli" /tmp/archsig-smoke

@@ -14,13 +14,13 @@ cli="$bundle/bin/archsig"
 
 `stdout` emits a single-line deterministic JSON envelope (`archsig.response/1`, `semantics: "archsig/0.6.0"`, `"version": "0.6.1"`).
 
-To verify all bundled UC-1..UC-12 and negative assets against the binary in an isolated directory (pure POSIX `sh`, no Python required):
+To verify all bundled UC-1..UC-12, `profile-production-hardening`, and negative assets against the binary in an isolated directory (pure POSIX `sh`, no Python required):
 
 ```sh
 sh "$bundle/skills/_shared/scripts/verify-assets.sh" "$cli" /tmp/archsig-smoke
 ```
 
-Seeing `ALL CHECKS PASSED (36 cases)` confirms the binary, assets, and SKILL links work end-to-end. UC-1..UC-10 cover everyday specification checks, dependency architecture, diff impact, conflict triage, staged migration, and TLA+ bridging, while `uc11-coupled-borromean-repair` (coupled non-regression repair, 3-branch higher-order PR merging, and integer impossibility proofs) and `uc12-cross-domain-hardening` (Terraform + Kubernetes + TypeScript hardening and diff-scoped QA compression) demonstrate advanced production workflows.
+Seeing `ALL CHECKS PASSED (37 cases)` confirms the binary, assets, and SKILL links work end-to-end. UC-1..UC-10 cover everyday specification checks, dependency architecture, diff impact, conflict triage, staged migration, and TLA+ bridging, while `uc11-coupled-borromean-repair` (coupled non-regression repair, 3-branch higher-order PR merging, and integer impossibility proofs), `uc12-cross-domain-hardening` (Terraform + Kubernetes + TypeScript hardening and diff-scoped QA compression), and `profile-production-hardening` (`verify --include-optional` blocking vs advisory hardening checks) demonstrate advanced production workflows.
 
 ## 2. Recommended Path: Start with an AI Agent + Bundled SKILLs
 

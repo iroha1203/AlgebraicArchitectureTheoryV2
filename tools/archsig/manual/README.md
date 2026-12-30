@@ -17,7 +17,7 @@ An extracted ArchSig release archive is self-contained and requires no Python ru
 ├── bin/
 │   └── archsig                  # Standalone CLI executable (archsig.exe on Windows)
 ├── skills/
-│   ├── _shared/                 # Shared references (incl. advanced-patterns.md), scripts/verify-assets.sh, and UC-1..UC-12 + negative DSL assets
+│   ├── _shared/                 # Shared references (incl. advanced-patterns.md), scripts/verify-assets.sh, UC-1..UC-12, profile-production-hardening, and negative DSL assets
 │   ├── archsig-observe/         # Integrated all-in-one AI agent SKILL
 │   ├── archsig-spec-check/      # Spec / PRD / production-hardening compliance SKILL
 │   ├── archsig-diff-check/      # PR / diff compliance, impact, and merge SKILL
