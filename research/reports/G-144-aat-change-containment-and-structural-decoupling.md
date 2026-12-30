@@ -5,11 +5,55 @@
 <a id="overview"></a>
 ## 同じ変更を最後まで扱えるか、誰が独立に出荷できるか
 
-[開予想] **第 13 回を継続中。** [第 12 回の A](evidence/G-144-cycles-07-12.md#one-time-axis) は日数の上限を扱う。
-この日数で実際のデータを格納できるか、発行を始めるまでに計算が終わるかが残ったため、達成判定を撤回した。
-[第 13 回](#word-window)では、[発行の順序](evidence/G-144-cycles-07-12.md#local-response)を保って、二つを同時に問う。
-B については [独立承認の費用 (12.1) 第三説](evidence/G-144-cycles-07-12.md#trace-cost) と
-[三部門の実装](evidence/G-144-cycles-07-12.md#release-12)を引き続き比較に使う。
+[開予想] **第 13 回の二予想（H2、査読前）。** 更新を発行した後でどの値を読むかが決まり、
+部門は許可を受けた後で別々の候補を選び直す。前者には何日分の訂正を残すか、
+後者には各部門が何ビット読むかという二つの費用がある。
+[同じ移管で片方だけを変えた比較](#same-release) では、一方の全ての応答を知っても他方は決まらない。
+[第 12 回の配備判断](evidence/G-144-cycles-07-12.md#one-time-axis) は必要な記憶と計算を
+現実の範囲に抑えられず撤回した。今回の出荷の候補は次の通りである。
+
+| 問い | 無条件で分かる範囲 | 予想が真なら |
+| --- | --- | --- |
+| A　後から読まれる変更の封じ込め | [三候補の 11 要求](#three-names) で 28 日分が必要。全登録に 52 日分で十分 | [四週で全登録を受けられる](#admission)。二系列・16 ビット・幅 3。翌日報告込み |
+| B　三部門の並列統合 | [管理表を移す](evidence/G-144-cycles-07-12.md#primary-choice) と 1,024 件を一部門 1,056 バイトで承認できる | 直結と共通振替表はその枠で不可。一部門の移行で十分。移動が半数未満なら別枠を使う |
+
+[開予想] **[A　最後の一層を分ける](#gamma)。** $k$ は可換 Artin 局所環、
+$\mathfrak m$ は極大イデアル。日付を $t$ の次数とし、今見える要求ごとに
+[全ての候補を発行してから一つが読まれる](evidence/G-144-cycles-07-12.md#local-response)。
+計 $D$ 成分で任意の $D$ 要求ずつの無期限の試験を幅 $c\ge1$ で通したとき、
+全要求に通じる最良の一律半径を $F_D$ とする。$s=1/t,\ R=k[[s]]$ とし、
+$s^{-c}R^D$ と $R^D$ の間の部分加群 $L_I$ を各試験 $I$ に置く。
+$(Z:L)=\{a\in R:aL\subseteq Z\}$ とし、$Z$ は全要求 $e$ で $Z=\sum_{I\ni e}(Z:L_I)L_I$ を満たす $R^D$ の最大部分加群。
+$\gamma_D$ は $s^j\in\sum_{I\ni e}(Z:L_I)$ となる最小 $j$ の全入力での上限である。
+一成分の [共通イデアル](#scalar-ideal) で剰余の最初の位置 $b$ と単項 $s^d$ の最初の位置 $d$ を測る。
+予想は $b=d$ と次の式である。
+$$
+             \gamma_D(k,c)=c+\gamma_1(k/\operatorname{Ann}_k\mathfrak m,c)
+                    \qquad(D\ge2,\ \mathfrak m\ne0).
+$$
+[開予想] これで $F_D=c-1+\gamma_D$ が出る。$\gamma_1=c+d$、体では $\gamma_D=c$。
+[非線形な多段合成](#same-position) と [同じ履歴で全知が節約する日数](#history-price) にもこの値が現れる。
+
+[開予想] **[B　三つの接点での縮約](evidence/G-144-cycles-07-12.md#trace-cost)。**
+任意の同時分布で、有限の提出 $X$ と各者の受信記録 $Z_i$ から決まる許可に $X\in\prod_i B_i(Z_i)\subseteq R$ を課す。
+ここで $R$ は任意の有限許容関係。全台の積確率 $\mu$ に対し、三者が各自の文字に割り当てる有限複素行列の列表示の
+二次モーメントが各 $\mu_i$ で単位行列以下、積の跡が $R$ 上で一定の $\lambda>0$ なら
+$$
+                    \sum_i H(Z_i)+2D_{\rm KL}(p_X\Vert\mu)\ge4\log_2\lambda .
+$$
+[開予想] これで [n1033 X1 の全奇数長](evidence/G-144-cycles-07-12.md#x1-odd) に届く。
+三角形では共通率の下界を $11/21$ から構成値 $2/3$ まで引き上げる。
+
+[開予想] **判定の案内。** どちらも一般形は未証明。試みた証明と有限計算の区別は各節と
+[第 13 回の照合表](#round-thirteen) に置いた。
+
+| 条件 | A | B |
+| --- | --- | --- |
+| 1・2　反証と一般性 | [整数](#integer-triangle)、[合流と次元](#growth)、冪零、読取り順と積 | [重複・非可換積・整数の三次式](evidence/G-144-cycles-07-12.md#integer-trace) |
+| 3　部分結果と壁 | [一成分の全解](#prepared)、三層、[全方向と係数の違い](#barriers-13) | [一様な下界と二つの証明の壁](evidence/G-144-cycles-07-12.md#obstructions-10) |
+| 4・5　新規性と固有要件 1・2 | [n1029 の (19)・(101) への帰結](#reach-13) | X1。C の一般解は含めない |
+| 6　固有要件 3 | [登録から二版の保管までの費用](#deploy-cost) | [分担、最小横断数、混在](#same-release) |
+| 7 と横断 | 独立査読は未確定 | [第 5・6・8 問と G-143](#reach-13) |
 
 <a id="word-window"></a>
 ## 15　一日に何を持ち越せるか
@@ -4492,7 +4536,10 @@ $X$ をこの解とし上限を $r$ とすれば $s^r RX\subseteq Z$。
 逆は (16.2)。特に一列のイデアルの場合、(15.7) は任意の成分数で (16.3) を与える。
 一成分の $b=d$ も、幅一の $L$ は次数について斉次で (15.19) が斉次性を保つことから従う。
 $\mathbb Z/16$ の幅一で (16.1) の値は 3 であり、§16.1 の第一説と第三説の 4 は破れる。
-§15.18 の第三説も、同じ環、三成分、幅一で $2+F_1(\mathbb Z/4,1)=4$ を予測して破れる。
+§15.18 の第三説の式を幅一まで延ばすと、同じ環、三成分で
+$2+F_1(\mathbb Z/4,1)=4$ と出て (15.7) に反する。こうして「成分ごとに層が外れる」
+という説明は一般には使えない。ただし同節で既解決の場合を除いた比較、特に幅二以上の
+三成分で第三説が予測した上限の等号までは、これで退けられない。
 
 [開予想] **幅二以上の検査を有限にする。** 環が有限なら、ラベルにできる $L$ は有限個である。
 各要求が持つラベル集合はどの $D$ 個以下を取っても共通のラベルを持つ。
@@ -7004,6 +7051,14 @@ for h,c,r in [(4,2,8),(16,3,26)]:
     assert max(x)//2==r
     daily=next(next_day(x,l,p,r+1) for l,p in [(0,0),(1,0),(0,1)] if any(next_day(x,l,p,r+1)[-2:]))
     print('adversary',len(wire),'wire peak and total',max(wire),sum(wire),'summary day, value',r+1,int.from_bytes(daily[-2:],'little'))
+for lead,r in [(2,26),(4,24)]:
+    init(16,3)
+    weights[8][3]=lead
+    E=range(11)
+    sig=''.join(str(next(i for i in range(4) if direct(i,I)[0] is not None))
+                for I in combinations(E,2))
+    assert direct(r-1,E)[0] is None and direct(r,E)[0] is not None
+    print('coefficient, pair minima, minimum',lead,sig,r)
 ```
 
 ```text
@@ -7015,6 +7070,8 @@ h c r pairs, first-only 16 3 26 55 3
 failure, success, length 104 95 600
 basis 54 outputs 1620
 adversary 12 wire peak and total 356 4056 summary day, value 27 32768
+coefficient, pair minima, minimum 2 3323233323333333333333333333333333333333333333333333333 26
+coefficient, pair minima, minimum 4 3323233323333333333333333333333333333333333333333333333 24
 ```
 
 </details>
@@ -7286,6 +7343,14 @@ def main():
         pure = (h, c, ws[:6] + (monomial(1),) + ws[7:])
         threshold_check(pure, 24)
         print("h=16, t replacing t+2t^3: minimum 24", flush=True)
+
+        for lead,r in [(2,26),(4,24)]:
+            changed=(h,c,ws[:6]+(((1,1),(3,lead)),)+ws[7:])
+            threshold_check(changed,r)
+            pairs=combinations(range(11),2)
+            sig=''.join(str(next(i for i in range(4) if Solver(changed,i).solve(ids=I)[0]))
+                        for I in pairs)
+            print('rectangle: coefficient, pair minima, minimum',lead,sig,r)
     if args.deletions:
         for case, costs in [(SMALL, [2, 6, 7, 6, 7, 6]),
                             (LARGE, [3, 23, 23, 24, 23, 24, 23, 23, 24, 25, 24])]:
@@ -7308,6 +7373,8 @@ h,c (16, 3) degree 25 requests all win False bits (266, 289) sweeps 25
 h,c (16, 3) degree 26 requests all win True bits (288, 312) sweeps 21
 h=16, coefficient ideals only: minimum 36
 h=16, t replacing t+2t^3: minimum 24
+rectangle: coefficient, pair minima, minimum 2 3323233323333333333333333333333333333333333333333333333 26
+rectangle: coefficient, pair minima, minimum 4 3323233323333333333333333333333333333333333333333333333 24
 h 4 omit request 0 minimum 2
 h 4 omit request 1 minimum 6
 h 4 omit request 2 minimum 7
@@ -8429,3 +8496,491 @@ mod 4, triangle [(0, 3, 7, 6), (1, 4, 4, 5), (2, 5, 5, 5), (3, 6, 5, 5), (4, 7, 
 ```
 
 </details>
+
+<a id="same-release"></a>
+### 17.7　同じ移管で何を一つずつ変えられるか
+
+[開予想] **H2 の検査。** 経路が決まると、どの区画で訂正が発生し得るかが変わる。
+三部門は各 1,024 件の表の一括を提出する。確定前に各部門が自分の許可で独立に
+選び直しても、どの案件にも実際に動く区画が一つは残らなければならない。
+その**移管した旧区画と実際の行先**を指定して日次の訂正が来る。
+動かなければこの訂正は発生しない。経路を決める際に、担当させたくない区画を
+避けることもできる。ただし元の提出は常に選び直せる。
+
+[開予想] 訂正の仕様を提出に先立って登録し、§17.3 のように一括内で共用する。
+どの版にも適用できる表や固定のプログラムは購入済みの作業域に置ける。
+提出を読んでから選び直しに使える全情報は、訂正の部品や引数を経由しても
+[§12.7–9](evidence/G-144-cycles-07-12.md#primary-choice) の配布枠に含める。
+確定後の発行は §17.5 で別に課金する。従って両方の保証があれば、
+先に許可を配り、選び直した版を一つ確定し、旧区画から確定版の行先を引き、
+該当する一件に登録済みの発行を使えばよい。
+表の参照は直結、振替表付き、再配分器までの累積、出口までの累積で順に 3、5、4、5 回。
+二版の経路表等 992 MiB と作業域、検査 $100\cdot1024\cdot8192$ 表操作以内の手当ても残す。
+
+[開予想] **逆向き。** 任意の一つの集計器を固定すれば、許可に含めるべき提出も、
+独立に選び直せる組への制約も変わらない。従って (12.7) の情報下限はそのまま要る。
+逆に全区画が動く提出を一つ選び、そのままの三表を選び直す。このとき任意の一つの案件の
+一つの旧区画で、任意の認定済み集計器の任意の単位入力から訂正を始められる。
+他の案件の入力を零に固定し、それらの出力や経路表を一緒に計算しても、
+一件に対する履歴戦略の一つになる。他の区画の値でこの区画の訂正を相殺した場合は
+このキーに対する (13.1) を満たさない。従って (17.1) の必要性は経路の選び方にも残る。
+移管のない組も認めて訂正を省く設計や、複数キーの合計だけを公開する設計には使えない。
+
+[有限計算で支持された予想] **A だけを動かす。** 三者の全部の候補、許可、情報と審査費、
+確定する経路を変えない。§17.1 の $t+2t^3$ を $t+4t^3$ に替える。
+局所の条件を強めて全 55 対の**最小**半径を順に並べても一致する。
+ところが全体では 26 と 24 になる。読取り後の報告を含めると当日込み 28 日と 26 日であり、
+例えば残り 26 日の時点で一方だけ引き受けられる。§17.2 の二通りの検算の
+係数を変えた行に、全対の列と全体の値を載せた。係数の違いはどの部門の許可からも読めない。
+
+[開予想] **B だけを動かす。** 集計器の全式と、経路が同じ場合の全てのキーの
+発行・読取り・日数を保ち、直結から $U,V,P$ に替える。ここでの $P=CBA$ は
+出口の累積表であり、§17.3 の候補数の枠とは区別する。公開する実変換の三つ組は
+$(U,VU^{-1},PV^{-1})$ で全単射になる。出口だけで $P$ を検査できる。
+直結では一件でも、提出によらない同じ許可だけでは足りない。
+三部門の各々への射影はどんな表も含むから、三つとも全てを許し、
+全区画を戻す組も通すことになる。半数以上が動く提出だけでも射影は変わらない。
+どの一件の訂正の全履歴を与えてもこの区別は復元できない。
+さらに通常枠での成否までを分けるのが B である。これは設計の二つの測定の独立性で、
+二命題の論理的独立性は主張しない。
+
+[開予想] **実際に選ぶ案。** 同じ発行単位を一括の全てに採用する場合、
+一部門 1,056 バイトで比較する。条件を満たす選択肢で更新可能な範囲を短くし、
+設定表の審査数を少なくする。無条件で実装のある案と不可能と分かった案の間を未決とした。
+
+| 配布と日数 | 無条件 | A のみ | B のみ | 両方 |
+| --- | --- | --- | --- | --- |
+| 直結・部門内のラッパーまたは振替表、四週 | 未決 | 未決 | 不可 | 不可 |
+| 同じ分担、八週 | 未決 | 未決 | 不可 | 不可 |
+| $U,V,C$ または $U,V,P$、四週 | 未決 | 可 | 未決 | 可 |
+| 同じ分担、八週 | 可 | 可 | 可 | 可 |
+
+[開予想] 512 件を一度ずつ振り直すとき、両方なら **四週と $U,V,C$** を採る。
+一括全件が同じ分担の四案では審査は 1,536 件。直結は少なくとも 1,024 件、
+振替表 $T$ は 513 件で済むが、この配布枠を守れない。
+$U,V,P$ は 2,560 件である。案件ごとに分担を変えられるなら
+[§12.16](evidence/G-144-cycles-07-12.md#mix-10) の 563 件の移行と振替表の併用で
+1,076 件にできる。B なら [§14.22](evidence/G-144-cycles-07-12.md#orthogonal)
+の下界も保たれる。移行が少なくとも 50 案件、管理を移す表が少なくとも 54 枚。
+50 案件なら 90 枚以上であり、両最小値を同時には取れない。混在の最適値は開いている。
+
+[開予想] **狭い適用範囲。** 提出で半数以上が動く案件だけの一括に
+1,024–1,109 バイトを用意する場合が B の効く範囲である。
+それ以外の提出には 4,128 バイトを毎回確保する。
+一部門 1,946 バイト以上なら振替表で配れるので、例えば 2,080 バイトなら
+四案では振替表を選ぶ。A の四週での一律保証はこの場合も未決である。
+A または B が他の入力で偽だとしても、表の未決欄が全て逆になるわけではない。
+
+<a id="reach-13"></a>
+### 17.8　何を仮定すると、どの問いが動くか
+
+[開予想] **A の問い。** [n1029 の (19) と (101)](../../docs/note/n1029_locality_of_irreversible_change.md)
+にある、全知と先読みなしの費用の差が破れる状況を調べる。
+[§13.14](evidence/G-144-cycles-07-12.md#ordered) の局所試験で有界性を判定できる範囲でも、
+部品の試験に合わせて幾らの定数を予約すれば足りるかは残っていた。
+先に将来の読取りまで一つ決めてから、その読取り専用の実装を作ることはできない。
+今回の (16.13) は、履歴で変わる全知の費用を先に引いた後でも、段ごとの
+**一律の発行半径そのもの**が現れるという等式である。
+
+- 無条件には各段の単位入力に §15.8 の上限、§15.17 の下限があり、
+  §16.8 で先に広がった入力の追加費用も取れる。体、一成分、幅一の主イデアル環、
+  三層までの環では §§15–16 の正確な値が使える。
+- A なら残る任意の可換 Artin 局所環、多成分の各段についても、
+  (16.10)–(16.13) で有限半径での一律保証の成否と、何期から最悪差が一定になるかの上限を得る。
+  例えば 16 ビット・二成分・幅 3 の翌日訂正までで、全要求数での差の最良定数を
+  $[27,51]$ の下端に決定する。12 要求までなら §17.3 の実装も付く。
+  各次元で実際に発行するものは今の変更に対する修復で、選び損ねたときの後続の修復も、
+  同じ履歴を知った人が節約する日数も、元の位置で課金している。
+- 一般の Noether 環で要求数をいくらでも増やしてよい場合は、
+  一軸で有限な一律上限があることと Artin 性が同値になる（§§15.8、15.17 と有限直積）。
+  軸以外の合流を含めると §16.4 の次元による判定になる。
+  整数でも要求数を固定すれば三要求の §15.21 があり、任意の数の要求の
+  正確な上限や、非可換な移動での成長次数までは出ない。
+  任意の未知文脈での静的な交換比較 [A13](../../docs/note/n1032_exchange_invariants_and_the_geometry_of_repair.md)
+  も別に残る。
+
+[開予想] **B の問い。** 目標の設定 B が指定する
+[n1033 §§7.1–4 の X1](../../docs/note/n1033_composition_information_and_the_dynamics_of_repair.md)
+を、同じ辞書、候補名、全部門の選び直し、件数と群に関する元の極限で測る。
+[n1040 第 4 問](../../docs/note/n1040_ten_problems_of_aat_and_shigure.md) の短い記述にある
+$\log_2(5)/9$ と $1/3$ の二数は、この目標の $\log q$ 単位の共通率とは異なる。
+ここで決めると予想するのは次の量である。
+
+- 三角形の共通率の既知の下限 $1/2$ は無条件で $11/21$ まで上がった（付録 (11.8)）。
+  [B](evidence/G-144-cycles-07-12.md#trace-cost) なら $2/3$、総和は 2 になり、
+  [§12.6](evidence/G-144-cycles-07-12.md#x1-odd) の (12.6) により奇数長の全てで
+  全体の率に対する面が定まり、他の面と合わせて領域が出る。
+  有限件の段階から許可の重複を制限せず、各者が再使用する各項に課金する。
+- 部門の候補を、変更箇所とそこでの値を含む一つの Atom と見る。位置付きの禁止を
+  全て除いた後の関係に直接試験を置くので、禁止の個数が等しくても差が出る。
+  (11.3) の群表現の直交性を使えない
+  [整数の三次式](evidence/G-144-cycles-07-12.md#integer-trace) でも下界は増える。
+  B1 の分類や、交差変更の局所証明書に長さの下限を与えたとはいわない。
+
+[開予想] **鋭さ。** A で試験する $D$ 要求のうち、ある一組だけを試験しなければ、
+その組に $D$ 個の座標を順に回る移動を一つずつ与え、一辺だけ $t$ 倍すればよい。
+各移動ではそれ以外の座標を零にし、組外は恒等とする。残る試験の最大半径は 1 以下、
+全体は無限である。全座標の単位からの保証に対し、局所試験だけから一つの単位を省くと、
+その一座標で $t$ 倍し続ける一要求を見落とす。試験は一手を何度も別々に試すだけでも不足する。
+読取りの先取りについては §17.2、同じ段への非線形な帰還は一成分二要求の §16.9、
+基準値を減らす場合は §16.10 に小さい反例がある。係数ごとの独立性を課せば §17.2 で
+費用が増える。B では §12.14 の一文字と二値の反例で、基準分布の積、
+モーメント、許可の直積全体での一定値、各者への課金がそれぞれ必要となる。
+どちらも、結論を出したい入力から反例だけを除く制約を置かない。
+
+[開予想] **既知の方法との距離。** [§14.25](evidence/G-144-cycles-07-12.md#compare-12)
+と [§12.15](evidence/G-144-cycles-07-12.md#integer-trace) に挙げた比較に、次を加える。
+
+1. 制御不変部分空間と安全ゲームの前像反復は固定した系と半径に使える。
+   §17.4 の一つの実現の計算にも使う。今回必要なのは、有限の各試験の勝てる空間が
+   全て異なってよいときの、全ての規則を通じた最良値である。
+   §17.7 の二例では全ての対の最良値を知っても、この一実現での長さは決まらない。
+2. 体の場合の §15.8 の正規化は、付値で重みを付けた和を合わせる Helly 型の議論である。
+   Gaubert と Meunier の熱帯凸性に関する Helly の定理では、熱帯半環の座標に
+   最大と平行移動を使う。ここでは同じ付値列でも異なる方向の列があり、係数の相殺がある。
+   定数列を入れ替えて小行列式の付値を制御すると、冪零元を含む列での共通の和まで出る。
+   その段階で得る (15.6) は $k$ を固定した後の等号には届かない。
+3. イデアルの商と積も単独では既知である。一成分で $L$ が 1 を含むとき、
+   $(J:L)L$ は $L$ から $J$ への全準同型の像の和である。
+   実際 $s^c L\subset R$ で、$s^c$ を掛けてから 1 の像を使い $s^c$ を消せる。
+   ところが多成分では全ての準同型を許せず、同一の係数で全ての読取りを実現する。
+   $Z$ が含む全方向の量 $E_D$、その時点で要求ごとに出せる係数の量 $\gamma_D$ を
+   混同すると §15.22 で一日の幅から誤る。$J$ を座標ごとに使う方針も §16.11 で破れる。
+   二つの量に分けると既に広がった入力、初回に必要な余分な日数、読取りの後の積、
+   全知との差に同じ値を使える。しかも (16.3) の右辺は全成分の組合せを調べずに済む。
+4. B の三つの行列の跡は既知の行列積の表現である。Finner 型の積分評価なら
+   独立な入力を各関数がどれだけ読むかで指数を付けられる。
+   [§12.4](evidence/G-144-cycles-07-12.md#trace-cost) の (12.3) は
+   三入力を見てからその点で使える許可の重みの最大を取る。重なりのある許可を
+   別々に加えれば同じ点を何度も払う。一方、最大の許可一つの測度も実三重積も
+   §12.3 の比較で失敗する。辺での添字共有を残した試験が、同じ候補を再利用する許可、
+   交差する複数の語と、整数の積の制約でこの損失を除けるかが問われている。
+
+[開予想] **調査の限界。** この比較は上の定理の内容と付録で確かめた定式化の範囲である。
+付値環上の凸性、可換環の加群のトレース、切替え制御の文献、
+三重積の因数分解と通信量の研究について、網羅的な優先性は調べられていない。
+
+[開予想] **[n1040](../../docs/note/n1040_ten_problems_of_aat_and_shigure.md) と
+[G-143](G-143-aat-future-equivalence-and-preemptive-choice.md) への照合。**
+
+| 問い | 同じ例で測れること | 届かないこと |
+| --- | --- | --- |
+| 第 5 問 | 入口の振り直しで直結は $\{A\},\{B,C\}$ を打つ必要があり $B$ を補正すれば達成。従って最小横断数は 2。振替表でも $U,V,C$ でも 1。§17.7 の全 55 数だけからの最悪半径の推定は二例で最大絶対誤差 1 以上 | 任意の局所観測での近似率の限界 |
+| 第 6・7 問 | $U=A,V=BA$ から $B=VU^{-1}$ に戻せるので、最終写像に対する要求の増分 $\Delta E=0$。部門内だけのラッパーは横断数を下げず、$T$ は下げても独立承認には効かない。B なら通常枠では一部門の所有権の変更で両方を解消 | 設定 C の一般の導来ブローアップの存在や最適性 |
+| 第 8 問 | 版の確定後は一つの訂正列の間、経路と集計器の版を固定する。切替え前の表・逆表と発行部品も一版ずつ保管。旧版の受付に戻せる。二版とも使用中のとき第三版は受け付けない | 既に発行した値の取消し、継続中の訂正を新しい版に強制移行する費用、世代数無制限の最適計画 |
+
+[開予想] G-143 §29.2 の $\mathcal E$ は、先に値を固定したとき全精度で残りの
+正の Law が通れば一つの実現があるという性質である。今回の一段の有限半径では、
+任意の有限期間を全分岐に対して通せれば、§16.10 の下降列の停止で一つの戦略が出る。
+各枝の全知の解しかなければ、分配の例のように読取り前の一手すら揃わない。
+
+[開予想] G-143 §35.7 の桁損失と今回の違いは、$\Delta=0$ でも試せる。
+体上一変数で二要求の残差を $y_i-tM_i x$ とし、入力と両出力を変数にする。
+級数で各次数の最小を測ると、出力を残差だけ直して核に入り、
+写像は精度を下げないから $d_\omega(u)=\omega(Au)$ である。従って
+$\beta_{A,\omega}(n)=n-1$（単位重み、$n\ge1$）、言語の $\lambda(0)=1$。
+行列を両方とも $e_1$ から $e_2$ への一方向の移動とすれば半径 1。
+二番目だけを逆向きの移動に替えると交互に読んで発散する。
+一回の補正で保存できる精度を揃えても、同じ項を繰り返し使えるかが変わる。
+
+<a id="trace-recheck"></a>
+### 17.9　同時承認の式も別に壊せるか
+
+[有限計算で支持された予想] B の命題だけから始めた独立の反証側でも
+(12.3) に帰着した。全ての局所部分集合のうち、積が許容関係に入るものを列挙する。
+同じ集合を重ねて登録しても、その集合を使えるときの番号の確率をまとめてよい。
+各点で三者の重みの積が最大の許可を選び、(12.3) の各項を確率に直してから、
+各部門の受信分布で重みの二乗を更新する。複数の初期値で最大 55 回の反復。
+最後に元のエントロピーの式でも余裕を調べた。全ての局所確率の最大を求めたとはいえない。
+
+[有限計算で支持された予想] **測定の対応。** 行列を一列にした行にそれぞれ
+$\sqrt{\mu_i(x_i)}$ を掛けたものを作り、三つの積の跡を $T(x)$ とした。
+この行を並べた行列の列が正規直交なら二次モーメントの条件を満たす。
+選んだ関係上で偏角が一定、$\log_2|T(x)|^2$ が三つの局所関数の和なら、
+一部門で偏角を打ち消して各関数の 2 の冪を正規化すればよい。
+現れない文字の重みも正に取れる。こうして $W(x)=|T(x)|^2=\lambda^2\mu(x)$。
+(12.3) の項の係数に $W$ を直接使い、(12.1) の余裕は
+$\sum_i H(Z_i)+2\sum_x p_X(x)\log_2(p_X(x)/W(x))$ で検査できる。
+
+[有限計算で支持された予想] **追試。** 二値の非空関係 255 個を含む 829 例に加え、
+空でない一組の座標上で和の偶奇が一定な 106 例では一様基準で試験を強くした。
+該当する座標の数が最大となる組を使う。一つならその値で $\sqrt2$、他は 1、
+二つなら $(1,(-1)^x)$ とその縦列、三つなら各 $\operatorname{diag}(1,(-1)^x)$ とし、
+二つ目の成分の符号を一か所で偶奇に合わせる。
+$\lambda^2$ は順に 2、4、4。ほかに異なる行列の大きさ、穴をあけた関係、
+複素数の位相、複写される片側の割合が $10^{-15}$ の場合も使った。
+違反の検出は余裕が $-10^{-8}$ を下回ることとした。偏角の一致、直交性、
+局所関数の解も浮動小数点であり、等号の証明には用いない。
+
+<details>
+<summary>許可を点ごとに選ぶ９３５例の検査</summary>
+
+[有限計算で支持された予想] 乱数の種は 14413。入力数、点と許可の組数、複数の許可を持つ点が二つ以上ある入力数、(12.3) の最大測定値、(12.1) の最小余裕、重なる入力に限った最大値（該当なしは零）を出す。
+
+```python
+# Independent stress test with seed 14413.
+import itertools as it
+from random import Random
+from math import sqrt, log2, cos, sin, pi
+from collections import defaultdict
+rnd = Random(14413)
+near = 1e-10
+def norm2(v):
+    return sqrt(sum(x*x for x in v))
+def normalize(v):
+    s=norm2(v)
+    return tuple(x/s for x in v)
+def eye(n):
+    return [[int(i==j) for j in range(n)] for i in range(n)]
+def had(A, j,k, theta=pi/4, phase=1):
+    s,c=sin(theta),cos(theta)
+    a,b=A[j],A[k]
+    A[j]=[c*x+phase*s*y for x,y in zip(a,b)]
+    A[k]=[c*y-phase.conjugate()*s*x for x,y in zip(a,b)]
+def tensor(A,B,C,dims):
+    h,i,j=dims
+    T={}
+    for xi,(a,b,c) in enumerate(it.product(A,B,C)):
+        ix=(xi//len(B)//len(C),xi//len(C)%len(B),xi%len(C))
+        e=sum(a[u*i+v]*b[v*j+w]*c[w*h+u] for u in range(h) for v in range(i) for w in range(j))
+        if abs(e)>near:T[ix]=e
+    return T
+def spectral(A):
+    # maximum column Gram distance from identity. Calls use isometric columns
+    return max(abs(sum(r[x].conjugate()*r[y] for r in A)-(x==y)) for x in range(len(A[0])) for y in range(len(A[0])))
+def level(T,R):
+    # Factor abs(T)^2 on every coordinate axis over the chosen positive entries.
+    # Scaling to actual distributions mu_i uses these log2 weights and lambda.
+    names = sorted({(i,x) for e in R for i,x in enumerate(e)})
+    rows = {}
+    coeff = {}
+    for e in R:
+        eq=[float(e[i]==x) for i,x in names]+[log2(abs(T[e])**2)]
+        for v in sorted(rows):
+            if abs(eq[v])>1e-9:eq=[b-eq[v]*a for b,a in zip(eq,rows[v])]
+        piv=next((j for j,b in enumerate(eq[:-1]) if abs(b)>1e-9),None)
+        if piv is None:
+            if abs(eq[-1])>1e-8:return False
+        else:rows[piv]=[a/eq[piv] for a in eq]
+    return True
+def bits(S):
+    return [j for j in range(S.bit_length()) if S>>j & 1]
+def subs(S):
+    b=S
+    while b:
+        yield b
+        b=(b-1)&S
+def allboxes(E):
+    # process a point, enumerate only its possible boxes from its coordinate fibres
+    fibre=[defaultdict(int) for i in range(3)]
+    for e in E:
+        for i in range(3):fibre[i][e[:i]+e[i+1:]] |= 1<<e[i]
+    options={}
+    for e in E:
+        axes=[fibre[i][e[:i]+e[i+1:]] for i in range(3)]
+        covered=[]
+        for z in it.product(*(subs(s) for s in axes)):
+            if all((z[i]& (1<<e[i])) and min(bits(z[i]))==e[i] for i in range(3)):
+                box=tuple(it.product(*(bits(s) for s in z)))
+                if all(x in E for x in box):
+                    for x in box:options.setdefault(x,[]).append(z)
+    return options
+def H(v):
+    return sum(-p*log2(p) for p in v if p)
+def direct(W,D,w):
+    # Convert winning weights to a joint law. Verify original entropy deficit.
+    assigned=[]
+    for e,xs in D.items():
+        z=max(xs,key=lambda z:w[0][z[0]]*w[1][z[1]]*w[2][z[2]])
+        v=W[e]*w[0][z[0]]*w[1][z[1]]*w[2][z[2]]
+        if v:assigned.append((v,z,e))
+    s=sum(v for v,z,e in assigned)
+    Z=[defaultdict(float) for _ in range(3)]
+    d=0
+    for v,z,e in assigned:
+        p=v/s
+        d+=p*log2(p/W[e])
+        for i,a in enumerate(z):Z[i][a]+=p
+    return s,2*d+sum(H(t.values()) for t in Z)
+def run(W, nstarts=8):
+    D=allboxes(W)
+    if not D:return None
+    axes=[sorted({z[i] for zz in D.values() for z in zz}) for i in range(3)]
+    best=0
+    total=0
+    for k in range(nstarts):
+        # Full set of nonempty subsets as possible Zi. Each allowed tuple is scored.
+        w=[]
+        for axis in axes:
+            if k==0:arr=[int(b.bit_count()==1) for b in axis]
+            elif k==1:arr=[b.bit_count()**3 for b in axis]
+            elif k==2:arr=[1]*len(axis)
+            else:
+                a=rnd.uniform(-2,4)
+                arr=[rnd.expovariate(1)*b.bit_count()**a for b in axis]
+            w.append(dict(zip(axis,normalize(arr))))
+        old=0
+        for loop in range(55):
+            u,v,t=w
+            scores=[defaultdict(float) for _ in range(3)]
+            score=0.
+            for e,zs in D.items():
+                prob,a,b,c=max((u.get(a,0)*v.get(b,0)*t.get(c,0),a,b,c) for a,b,c in zs)
+                val=prob*W[e]
+                if val:
+                    score+=val
+                    scores[0][a]+=val
+                    scores[1][b]+=val
+                    scores[2][c]+=val
+            total+=1
+            if score>best:
+                best=score
+                wbest=w
+            if score-old<1e-12:break
+            old=score
+            w=[{a:sqrt(g.get(a,0)/score) for a in axis} for g,axis in zip(scores,axes)]
+    s,deficit=direct(W,D,wbest)
+    assert abs(s-best)<1e-7 and deficit< -2*log2(s)+1e-7
+    if deficit< -1e-8:
+        print('COUNTEREXAMPLE',deficit,W,wbest,flush=True)
+        raise ValueError()
+    return best,deficit,total,sum(len(v) for v in D.values()),sum(len(v)>1 for v in D.values())
+summary=defaultdict(lambda:[0,0,0,0,0.,1e100,0.,None])
+def add(name,W,nstarts=8):
+    if not W:return
+    score,deficit,total,choices,noverlap=run(W,nstarts)
+    row=summary[name]
+    row[0]+=1;row[1]+=total;row[2]+=choices;row[3]+=int(noverlap>=2)
+    row[4]=max(row[4],score);row[5]=min(row[5],deficit)
+    if noverlap>=2 and score>row[6]:row[6]=score;row[7]=W
+def report():
+    for name,row in sorted(summary.items()):
+        print(name,row[0],row[2],row[3],round(row[4],6),round(row[5],6)+0.,round(row[6],6))
+def sweep():
+    # cases with all positive entries of one common phase and factorable magnitudes
+    for mode in ('split','Walsh','rotation','complex','isometry','rectangular'):
+        for trial in range(90):
+            dims=(1,2,3) if mode=='rectangular' else (2,2,2)
+            M=[]
+            for i in range(3):
+                n=dims[i]*dims[(i+1)%3]
+                A=eye(n)
+                if mode=='isometry':A.extend([[0]*n for j in range(2)])
+                for j in range({'split':rnd.randint(1,4),'Walsh':4,'rotation':9,'complex':4,'isometry':3,'rectangular':4}[mode]):
+                    if mode=='Walsh':a,b=[(0,1),(2,3),(0,2),(1,3)][j]
+                    elif mode=='isometry' and j<2:a,b=rnd.randrange(n),n+j
+                    else:a,b=rnd.sample(range(len(A)),2)
+                    had(A,a,b,theta=(rnd.uniform(0,pi) if mode in ('rotation','isometry') else pi/4),phase=(rnd.choice((1j,-1j,1,-1)) if mode=='complex' else rnd.choice((1,-1))))
+                if mode=='Walsh':
+                    A=[[v*rnd.choice((1,)) for v in a] for a in A]
+                    mask=[rnd.choice([1,-1]) for j in range(n)]
+                    A=[[x*y for x,y in zip(a,mask)] for a in A]
+                A=[[x*s for x in a] for a,s in zip(A,[rnd.choice([1,-1]) for a in A])]
+                assert spectral(A)<near
+                M.append(A)
+            T=tensor(*M,dims)
+            assert abs(sum(abs(x)**2 for x in T.values())-dims[0]*dims[1]*dims[2])<near
+            groups=defaultdict(list)
+            for x,a in T.items():
+                z=a/abs(a)
+                groups[round(z.real,7),round(z.imag,7)].append(x)
+            E=max(groups.values(),key=lambda R:sum(abs(T[x])**2 for x in R))
+            levels=defaultdict(list)
+            for x in E:levels[round(abs(T[x]),9)].append(x)
+            R=max(levels.values(),key=lambda R:sum(abs(T[x])**2 for x in R))
+            E.sort(key=lambda x:-abs(T[x]))
+            S=[]
+            for x in E:
+                if level(T,S+[x]):S.append(x)
+            if len(S)>len(R):R=S
+            assert level(T,R)
+            add(mode,{x:abs(T[x])**2 for x in R},7)
+def structured():
+    # Matrix units and exactly duplicated columns, including dependent and asymmetric cases.
+    for dims in ((1,1,1),(1,2,3),(2,2,2),(2,3,5),(3,3,3),(4,4,4)):
+        T=tensor(*(eye(dims[i]*dims[(i+1)%3]) for i in range(3)),dims)
+        add('units',{x:1. for x in T})
+    for eps in (.5,1e-3,1e-9,1e-15):
+        M=[]
+        for i in range(3):
+            A=eye(4)
+            A.extend([[0]*4 for j in range(4)])
+            for j in range(4):
+                A[j][j]=sqrt(1-eps)
+                A[j+4][j]=sqrt(eps)
+            assert spectral(A)<near
+            M.append(A)
+
+        W={(u+4*a,v+4*b,w+4*c):eps**(a+b+c)*(1-eps)**(3-a-b-c)
+            for u,v,w in tensor(eye(4),eye(4),eye(4),(2,2,2)) for a,b,c in it.product((0,1),repeat=3)}
+        add('duplicates',W)
+        for j in range(3):
+            S={e:y for e,y in W.items() if sum(v>=4 for v in e)<=j}
+            add('punctured',S)
+    # Uniform scalar channels: remove one corner, parity or star union.
+    for n in (2,3,4):
+        U={x:n**-3 for x in it.product(range(n),repeat=3)}
+        for test in (lambda x:all(x),lambda x:sum(x)%2,lambda x:sum(y>0 for y in x)>=2,lambda x:len(set(x))==1):
+            add('scalar',{x:y for x,y in U.items() if not test(x)})
+def allbinary():
+    # 255 restrictions of the constant scalar test on 3 uniform bits.
+    for n in range(256):
+        W={x:1/8 for j,x in enumerate(it.product(range(2),repeat=3)) if n>>j&1}
+        add('binary',W,5)
+        if not W:continue
+        L=max(m.bit_count() for m in range(8) if
+              len({sum(e[i] for i in bits(m))%2 for e in W})==1)
+        if L:
+            state=rnd.getstate()
+            add('binary_parity',{e:(2 if L==1 else 4)/8 for e in W},5)
+            rnd.setstate(state)
+
+for fn in (structured,allbinary,sweep):
+    fn()
+print('family cases incidences overlapping best_score min_slack best_on_nonsingletons')
+report()
+```
+
+```text
+family cases incidences overlapping best_score min_slack best_on_nonsingletons
+Walsh 90 5766 80 1.0 0.0 1.0
+binary 255 2952 221 1.0 0.0 1.0
+binary_parity 106 552 72 1.0 0.0 1.0
+complex 90 883 56 1.0 0.0 1.0
+duplicates 4 2048 4 1.0 0.0 1.0
+isometry 90 16095 90 1.0 0.0 1.0
+punctured 12 1536 8 1.0 0.0 1.0
+rectangular 90 3093 89 1.0 0.0 1.0
+rotation 90 1864 90 0.974345 0.074991 0.974345
+scalar 12 14271 11 0.5 2.0 0.5
+split 90 4021 90 1.0 0.0 1.0
+units 6 136 0 1.0 0.0 0.0
+```
+
+</details>
+
+<a id="round-thirteen"></a>
+### 17.10　第 13 回の判定と引継ぎ
+
+[開予想] **差戻しと系譜。** 第 6 回の C への翻訳は波及の数から外した。
+第 10 回の B は最大の許可から再使用する許可族へ、第 11 回は履歴全体で使える応答へ、
+第 12 回の A は全部門の幅の合計へ進んだ。第 12 回の配備判断は、必要な内訳の数と
+最初の探索に有限の現実的な上限がなく差し戻された。
+第 13 回では複数の変更が同じ日に入るときの相殺を残した。
+一日に残る桁の列 → 離れた日を結ぶ合同 → どの試験にも再分解できる $J$ →
+全方向を保つ $Z$ と各要求で同時に使える係数の和 $B_e$ の区別、の順である。
+
+[有限計算で支持された予想] **対立予測の記録。** 事前に置いた比較と結果を対応させる。
+「支持」は示した入力と証明済みの範囲に限る。右端の番号は比較を置いたコミットである。
+
+| 問い | 予測の差と検査で残ったもの | 比較 |
+| --- | --- | --- |
+| 一成分の値で多成分も足りるか | 法 8・幅一の 2 と 3 が分かれた。§15.3 の全三要求の検査と四要求の反例、§15.9 の全次元への式 | `a9234d4b3` |
+| 各位置の最低桁だけでよいか | §15.12 の 29、28、28 に対して二進の六層・幅 5 は 27。§15.15 の十一層・幅 6 は二項までの 39 と全列の 40 も異なる | `4fb216e23`、`d59a29f57` |
+| 整数の試験は $(n-D+1)c$ で足りるか | 二成分三要求、幅 2 の 4 が 5 で破れ、§15.21 の別の族では 6。法を取るときは三辺全ての全列を使う | `bdffc9801`、`3f05ffabe` |
+| 全座標の後に幅を足せるか | §15.22 で二層・幅一の三方向が予想した 1 を超えて 2。$B_e$ の指数は増えない | `3f05ffabe` |
+| $\gamma_D$ は桁数分か、一層を分けるか、最後にも方向の損失があるか | 四層・幅一の 4、3、4 に対し 3。§16.3 の新しい九層・幅 4 の入力は 25、発行半径 28。§15.18 の多成分・幅二以上の等号は残る | `a38b4aca0` |
+| 一軸、二軸、同じ場所への合流 | 二変数の平面と二直線、有限体と無限体で第一・第三説が破れ、§16.4 の次元と係数による判定。有限体の平面の一成分では $q+2$ | `a38b4aca0` |
+| 先に広がった変更 | 同じ位置を使うと 11、11、9 も 6、6、5 も外れ、§16.8 の 6、9、6。§16.12 で一成分は全て決定 | `9dd3ea050` |
+| 複数候補をまとめて発行できると下限は消えるか | 三候補の等式だけでも 26。読取り先が決まっていれば 3。§17.6 で 66 対の試験から発行し直し 1,024 件を動かした | `3bdeb2014` |
+| B の最大直積、実三重積、三つの添字 | 付録 §§12.2–3 の二反例で第三説が残る。今回も別の反証側が §17.9 で全ての点で許可を選び直した | 第 10 回 |
