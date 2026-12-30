@@ -112,11 +112,32 @@ jobs:
           cp tools/archsig/WHY_ARCHSIG.jp.md package/WHY_ARCHSIG.jp.md
           cp -R tools/archsig/skills package/skills
           cp -R tools/archsig/manual package/manual
+          test -s "package/bin/${{ matrix.binary_name }}"
+          test -s package/LICENSE
+          test -s package/README.md
+          test -s package/README.jp.md
           test -s package/WHY_ARCHSIG.md
           test -s package/WHY_ARCHSIG.jp.md
-          test -s package/skills/archsig-observe/SKILL.md
+          for skill in \
+            archsig-observe \
+            archsig-spec-check \
+            archsig-diff-check \
+            archsig-design-explore \
+            archsig-test-design \
+            archsig-visualize \
+            archsig-help; do
+            test -s "package/skills/${skill}/SKILL.md"
+            test -s "package/skills/${skill}/agents/openai.yaml"
+          done
           test -s package/skills/_shared/scripts/verify-assets.sh
+          test -s package/skills/_shared/assets/profile-production-hardening/archsig.workspace
+          test -s package/skills/_shared/assets/profile-production-hardening/schemas/production_hardening.atoms
+          test -s package/skills/_shared/assets/profile-production-hardening/laws/production_hardening.law
+          test -s package/skills/_shared/assets/profile-production-hardening/maps/production_hardening.archmap
+          test -s package/skills/_shared/assets/profile-production-hardening/src/service_profile.txt
           test -s package/manual/README.md
+          test -s package/manual/en/README.md
+          test -s package/manual/ja/README.md
 
       - name: Create tar archive
         if: matrix.archive_format == 'tar.gz'

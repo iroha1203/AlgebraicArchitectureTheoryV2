@@ -82,7 +82,7 @@ and `view unbounded_domain_exhausted(r: TlcCheckRecord): Bool = candidate_surviv
 - **Separated `--root` and `--dir` paths**: `tla ingest` accepts `--mapping` and `--tlc-log` inside either `workspace.root` or the separated workspace directory (paths outside both or symlinks fail with exit `65`). Files under `workspace.root` receive `@ "rel/path:L1-L2"` anchors tracked by `archsig.lock`; files under the separated workspace dir (e.g., `$work/ws/.archsig/tla/run1/`) omit `@` and record metadata in the `origin` `note` field (`tlc_log=...`).
 - **Origin provenance**: If the exported source snapshot was `specification`, ingested facts get `Origin.mode = specification`; otherwise (`observed` / `proposed`) they get `Origin.mode = proposed` (`via runtime_observation`). `observed` snapshots are never polluted.
 
-## 5. Ingesting Results and Handling All 5 Outcome Branches (`archsig tla ingest`)
+## 5. Ingesting Results and Handling All 6 Outcomes (`archsig tla ingest`)
 
 ```sh
 archsig tla ingest \
@@ -96,7 +96,7 @@ archsig tla ingest \
   -H
 ```
 
-(`tla ingest` is disallowed under `--locked`.) Full counterexample traces (`trace_steps[]` with per-step action, `archsig_operation`, state values, `diff` from previous state, and `lasso_loop_start`) are persisted in `evidence` and rendered as a human-readable `Timeline` under `-H`. Handle all 5 outcome branches deterministically:
+(`tla ingest` is disallowed under `--locked`.) Full counterexample traces (`trace_steps[]` with per-step action, `archsig_operation`, state values, `diff` from previous state, and `lasso_loop_start`) are persisted in `evidence` and rendered as a human-readable `Timeline` under `-H`. Handle all 6 ingestion outcomes (grouped into 5 rows below) deterministically:
 
 | Outcome Branch | Trigger in TLC Log | Exit / Verdict | Appended Fact, Detail & Next Action |
 | --- | --- | --- | --- |

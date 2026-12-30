@@ -21,8 +21,8 @@ Use `SHA256SUMS.txt` to verify checksums.
 Each archive is self-contained (no Python / Node / Java runtime required) and includes:
 
 - `bin/archsig` (`bin/archsig.exe` on Windows)
-- `skills/` (bundled AI agent SKILLs including `archsig-observe/`, specialized SKILLs, and `_shared/` references, scripts, and use-case assets)
-- `manual/` (English and Japanese user manuals)
+- `skills/` (7 bundled AI agent SKILLs: 5 specialized SKILLs [`archsig-spec-check/`, `archsig-diff-check/`, `archsig-test-design/`, `archsig-design-explore/`, `archsig-visualize/`], integrated `archsig-observe/`, and read-only `archsig-help/`, plus `_shared/` references, `scripts/verify-assets.sh`, UC-1..UC-12, `profile-production-hardening/`, and negative assets)
+- `manual/` (English `manual/en/` and Japanese `manual/ja/` user manuals)
 - `README.md`, `README.jp.md`, `WHY_ARCHSIG.md`, `WHY_ARCHSIG.jp.md`, `LICENSE`
 
 ## Getting Started
@@ -83,4 +83,4 @@ ArchSig guarantees that its computed conclusions (`established`, `refuted`, `und
 - Release tag: `vX.Y.Z`
 - Issues / PRs: #...
 - User manual: `manual/README.md` (`manual/en/README.md`, `manual/ja/README.md`)
-- Bundled SKILL: `skills/archsig-observe/SKILL.md`
+- Bundled SKILLs: `skills/archsig-observe/SKILL.md` (plus `archsig-spec-check`, `archsig-diff-check`, `archsig-test-design`, `archsig-design-explore`, `archsig-visualize`, `archsig-help`)

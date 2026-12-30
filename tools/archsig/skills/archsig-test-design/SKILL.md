@@ -1,6 +1,6 @@
 ---
 name: archsig-test-design
-description: Law-driven QA test design, coverage gap diagnosis, diff/TLA+ regression planning, and failure-to-repair debugging with ArchSig. Derives framework-agnostic Given/When/Then test specifications (boundary on/off-points, equivalence partitions, guard pass/reject, minimal single-invariant negative cases, transition sequences, and TLC counterexample scenarios) via `plan-obs --test-cases` / `--coverage` / `--from-diff` / `--from-tla`, translates them into the target repository's test code or QA checklist without coupling code generation into the ArchSig binary, and diagnoses test failures with `--observe` + `--goal repair`.
+description: Law-driven QA test design, coverage gap diagnosis, diff/TLA+ regression planning, and failure-to-repair debugging with ArchSig 0.6.1. Derives framework-agnostic Given/When/Then test specifications (boundary on/off-points, equivalence partitions, guard pass/reject, minimal single-invariant negative cases, transition sequences, and TLC counterexample scenarios) via `plan-obs --test-cases` / `--coverage` / `--from-diff` / `--from-tla`, translates them into the target repository's test code or QA checklist without coupling code generation into the ArchSig binary, and diagnoses test failures with `--observe` + `--goal repair`.
 compatibility: Requires a single archsig 0.6.1 binary (semantics archsig/0.6.0) matching the host OS/CPU and sibling `../_shared/references/` directory. Does not add language-specific test generators to ArchSig.
 ---
 
@@ -43,7 +43,8 @@ Choose the entry point matching the task:
 
 2. **PR / Diff minimal QA regression plan**:
    ```sh
-   archsig diff --impact --changed <path1> --changed <path2>
+   # Prefer hunk-level precision via unified diff (or use --changed <path1> ...):
+   git diff -U0 | archsig diff --impact --changed-diff -
    archsig plan-obs --test-cases --from-diff <diff_handle> --snapshot <SNAP> -H
    ```
    Scopes test cases strictly to impacted `invariant` / `operation` declarations and carries over `unmodeled_changed_path` warnings for files lacking `.archmap` anchors. **Modeling tip**: anchor the snapshot's base origin (`snapshot <SNAP> by o_base`) to a low-churn manifest file (and attach per-file origins to individual `subject`s) so editing a feature file does not fan out `--from-diff` to unrelated Laws.

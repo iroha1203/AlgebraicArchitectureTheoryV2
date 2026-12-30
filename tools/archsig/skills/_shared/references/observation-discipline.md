@@ -27,7 +27,7 @@ Never group components by naming similarity alone. Inspect three units together:
 
 ### Strict 4-Stage Recovery Workflow
 
-1. **Detect & scope**: Run `archsig status --freshness` and `archsig diff --impact` (`--changed PATH`) to list affected anchors and Law declarations.
+1. **Detect & scope**: Run `archsig status --freshness` and `archsig diff --impact` (`--changed-diff PATH|-` for hunk-level precision, or `--changed PATH|-`) to list affected anchors and Law declarations.
 2. **Relocate shifts**: Run `archsig lock --relocate` for `line_shifted` anchors.
 3. **Inspect every `stale_content` anchor individually**:
    - **If code semantics or values changed**: re-observe via `archsig record` with explicit `--at path:L1-L2` (or `v2 extends v1`), which atomically syncs the explicitly re-observed anchor in `archsig.lock` while preserving un-reobserved drifted anchors.

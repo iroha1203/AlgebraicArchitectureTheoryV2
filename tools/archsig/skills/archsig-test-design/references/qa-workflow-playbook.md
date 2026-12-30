@@ -36,8 +36,9 @@ Reading the result:
 ## 3. PR Diff Minimal QA Regression Plan (`--from-diff`)
 
 ```sh
-# 1. Compute exact impact scope from changed file paths
-archsig diff --impact --changed src/billing.rs --changed src/helper_unmodeled.rs
+# 1. Compute exact impact scope from unified diff hunks (or changed file paths via --changed)
+git diff -U0 | archsig diff --impact --changed-diff -
+# Or file-level: archsig diff --impact --changed src/billing.rs --changed src/helper_unmodeled.rs
 
 # 2. Derive test cases scoped strictly to impacted Law declarations
 archsig plan-obs --test-cases --from-diff <diff_handle> --snapshot v1 -H

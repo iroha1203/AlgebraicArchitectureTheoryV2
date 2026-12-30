@@ -18,13 +18,13 @@ cli="$bundle/bin/archsig"
 {"candidates":[],"command":"version","evidence_ref":null,"exit_code":0,"findings":[{"code":"version_info","detail":{"format":"archsig.response/1","semantics":"archsig/0.6.0","version":"0.6.1"},"id":"version.info","kind":"candidate_solution","locations":[],"severity":"info","title":"ArchSig CLI version"}],"format":"archsig.response/1","handle":null,"interrupt_kind":null,"issues":[],"missing_slots":[],"next_actions":[],"proof_scope":null,"semantics":"archsig/0.6.0","summary":"archsig 0.6.1 (semantics archsig/0.6.0)","verdict":"established"}
 ```
 
-同梱サンプル（全 12 アセット UC-1〜UC-12＋エラーケース＋SKILL リンク検査）を一時作業ディレクトリで一括検証するには次を実行します（Python 不要）。
+同梱サンプル（UC-1〜UC-12＋`profile-production-hardening`＋エラーケース＋SKILL リンク検査）を一時作業ディレクトリで一括検証するには次を実行します（Python 不要）。
 
 ```sh
 sh "$bundle/skills/_shared/scripts/verify-assets.sh" "$cli" /tmp/archsig-smoke
 ```
 
-`ALL CHECKS PASSED (36 cases)` が表示されれば準備完了です。UC-1〜UC-10 で基本の仕様検証・依存構造・差分・トリアージ・段階移行・TLA+ 連携までを一通り確認でき、`uc11-coupled-borromean-repair`（結合制約の無回帰修復・3 枝高次 PR 合流・整数性不可能証明）と `uc12-cross-domain-hardening`（Terraform × Kubernetes × TypeScript 越境硬化監査・差分 QA 圧縮）では高度な実戦パターンをそのまま再現できます。
+`ALL CHECKS PASSED (37 cases)` が表示されれば準備完了です。UC-1〜UC-10 で基本の仕様検証・依存構造・差分・トリアージ・段階移行・TLA+ 連携までを一通り確認でき、`uc11-coupled-borromean-repair`（結合制約の無回帰修復・3 枝高次 PR 合流・整数性不可能証明）、`uc12-cross-domain-hardening`（Terraform × Kubernetes × TypeScript 越境硬化監査・差分 QA 圧縮）、および `profile-production-hardening`（`verify --include-optional` による必須・任意チェック分離）では高度な実戦パターンをそのまま再現できます。
 
 ## 2. 推奨ルート: AI エージェント＋同梱 SKILL 群から始める
 

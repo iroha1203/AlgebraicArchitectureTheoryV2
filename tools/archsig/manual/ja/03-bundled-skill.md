@@ -93,7 +93,7 @@ $archsig-observe を使い、現行設計と代替設計を solve --future-req -
 - `tla-bridge.md`: 導出可能条件・TLC 実行・`TlcCheckRecord`・還流 6 区分
 - `common-loop.md`: 規模別反復と `compose` 連携
 
-環境導入後はソースディレクトリと分離した作業領域で次を実行し、全 12 アセット（UC-1〜UC-12）・エラーケース・全 7 SKILL のリンク切れがないことを一括確認できます（Python・`jq` 不要）。
+環境導入後はソースディレクトリと分離した作業領域で次を実行し、全アセット（UC-1〜UC-12・`profile-production-hardening`）・エラーケース・全 7 SKILL のリンク切れがないことを一括確認できます（Python・`jq` 不要）。
 
 ```sh
 sh "$bundle/skills/_shared/scripts/verify-assets.sh" "$cli" /tmp/archsig-smoke
