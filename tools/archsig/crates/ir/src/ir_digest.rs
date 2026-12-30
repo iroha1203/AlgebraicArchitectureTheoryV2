@@ -361,7 +361,9 @@ fn stream_single_snapshot(
                     provenance,
                 } => {
                     h.write_json_str_body("known:");
-                    h.write_json_str_body(&format_ir_value(&value.resolve_self_snap(sid)));
+                    h.write_json_str_body(&format_ir_value_canonical(
+                        &value.resolve_self_snap(sid),
+                    ));
                     h.write_json_str_body(":");
                     h.write_json_str_body(&format_resolved_type(ty));
                     if include_provenance {
@@ -1025,12 +1027,12 @@ fn format_resolved_params(params: &[(String, ResolvedType)]) -> String {
 
 fn format_opt_ir_value(val: Option<&IrValue>) -> String {
     match val {
-        Some(v) => format_ir_value(v),
+        Some(v) => format_ir_value_canonical(v),
         None => "missing".to_owned(),
     }
 }
 
-pub(crate) fn format_ir_value(val: &IrValue) -> String {
+pub(crate) fn format_ir_value_canonical(val: &IrValue) -> String {
     match val {
         IrValue::Unit => "()".to_owned(),
         IrValue::Bool(b) => b.to_string(),
@@ -1042,28 +1044,34 @@ pub(crate) fn format_ir_value(val: &IrValue) -> String {
         IrValue::SelfSubjectRef(subject) => format!("self::{subject}"),
         IrValue::Ident(s) => format!("id({s})"),
         IrValue::None => "none".to_owned(),
-        IrValue::Some(inner) => format!("some({})", format_ir_value(inner)),
+        IrValue::Some(inner) => format!("some({})", format_ir_value_canonical(inner)),
         IrValue::Tuple(items) => {
-            let ss: Vec<String> = items.iter().map(format_ir_value).collect();
+            let ss: Vec<String> = items.iter().map(format_ir_value_canonical).collect();
             format!("({})", ss.join(","))
         }
         IrValue::List(items) => {
-            let ss: Vec<String> = items.iter().map(format_ir_value).collect();
+            let ss: Vec<String> = items.iter().map(format_ir_value_canonical).collect();
             format!("[{}]", ss.join(","))
         }
         IrValue::Set(items) => {
-            let ss: Vec<String> = items.iter().map(format_ir_value).collect();
+            let ss: Vec<String> = items.iter().map(format_ir_value_canonical).collect();
             format!("{{{}}}", ss.join(","))
         }
         IrValue::Map(pairs) => {
             let ss: Vec<String> = pairs
                 .iter()
-                .map(|(k, v)| format!("{}:{}", format_ir_value(k), format_ir_value(v)))
+                .map(|(k, v)| {
+                    format!(
+                        "{}:{}",
+                        format_ir_value_canonical(k),
+                        format_ir_value_canonical(v)
+                    )
+                })
                 .collect();
             format!("map{{{}}}", ss.join(","))
         }
         IrValue::Ctor { path, args } => {
-            let ss: Vec<String> = args.iter().map(format_ir_value).collect();
+            let ss: Vec<String> = args.iter().map(format_ir_value_canonical).collect();
             format!("{path}({})", ss.join(","))
         }
         IrValue::Fn {

@@ -1,14 +1,7 @@
 //! AAT 第16章 §16.12・付録 C §C.5–C.7 `integer_obstruction` 計算の出力詳細 JSON 構造。
 
+use super::str_matrix_json as matrix_to_json;
 use archsig_common::canonical::{Json, JsonObject};
-
-fn matrix_to_json(mat: &[Vec<String>]) -> Json {
-    Json::Arr(
-        mat.iter()
-            .map(|r| Json::Arr(r.iter().map(Json::str).collect()))
-            .collect(),
-    )
-}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PrimePowerCheckEntry {

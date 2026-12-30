@@ -555,9 +555,21 @@ fn build_cokernel_complex_and_rho(
 
     // 各次数で (cell, coarse_block) ごとに存在する fine block の昇順リスト `[b_0, b_1, ..., b_{k-1}]`
     // を求め、k >= 2 のとき k-1 個の座標 `(cell, coarse_block, b_j - b_0)` (j = 1..k) を Q の基底とする。
-    let (q_coords0, rho0, q0_lookup) = build_cokernel_degree(&fine_cpx.coords0, &f2c)?;
-    let (q_coords1, rho1, q1_lookup) = build_cokernel_degree(&fine_cpx.coords1, &f2c)?;
-    let (q_coords2, rho2, _) = build_cokernel_degree(&fine_cpx.coords2, &f2c)?;
+    let CokernelDegree {
+        coords: q_coords0,
+        rho: rho0,
+        lookup: q0_lookup,
+    } = build_cokernel_degree(&fine_cpx.coords0, &f2c)?;
+    let CokernelDegree {
+        coords: q_coords1,
+        rho: rho1,
+        lookup: q1_lookup,
+    } = build_cokernel_degree(&fine_cpx.coords1, &f2c)?;
+    let CokernelDegree {
+        coords: q_coords2,
+        rho: rho2,
+        ..
+    } = build_cokernel_degree(&fine_cpx.coords2, &f2c)?;
 
     // Q 上の微分 d^0_Q, d^1_Q は rho ∘ d_fine = d_Q ∘ rho から一意に定まる。
     // 各 Q 座標 (cell, cbi, first_fb, fb) は fine 座標 (cell, fb) の像であり、
@@ -579,11 +591,11 @@ fn build_cokernel_complex_and_rho(
                 continue;
             }
             if let Some(entries) = q1_lookup.get(&(ei, cbi)) {
-                for &(q_row, e_first, e_fb) in entries {
-                    if e_fb == fb {
-                        d0_q[q_row][q_col] += &sign;
-                    } else if e_first == fb {
-                        d0_q[q_row][q_col] -= &sign;
+                for entry in entries {
+                    if entry.fb == fb {
+                        d0_q[entry.q_row][q_col] += &sign;
+                    } else if entry.first_fb == fb {
+                        d0_q[entry.q_row][q_col] -= &sign;
                     }
                 }
             }
@@ -603,14 +615,13 @@ fn build_cokernel_complex_and_rho(
             // 辺 ei 上での e_{f_fb} - e_{f_first} を Q^1 基底で表す:
             //   (e_{f_fb} - e_{e_first}) - (e_{f_first} - e_{e_first})。
             if let Some(entries) = q1_lookup.get(&(ei, cbi)) {
-                for &(q_col, e_first, e_fb) in entries {
-                    if e_fb == f_fb {
-                        d1_q[q_row][q_col] += &sign;
+                for entry in entries {
+                    if entry.fb == f_fb {
+                        d1_q[q_row][entry.q_row] += &sign;
                     }
-                    if e_fb == f_first {
-                        d1_q[q_row][q_col] -= &sign;
+                    if entry.fb == f_first {
+                        d1_q[q_row][entry.q_row] -= &sign;
                     }
-                    let _ = e_first;
                 }
             }
         }
@@ -636,18 +647,22 @@ fn build_cokernel_complex_and_rho(
     Ok((q_data, rho0, rho1, rho2))
 }
 
-#[allow(clippy::type_complexity)]
+struct CokernelLookupEntry {
+    q_row: usize,
+    first_fb: usize,
+    fb: usize,
+}
+
+struct CokernelDegree {
+    coords: Vec<(usize, usize, usize, usize)>,
+    rho: Vec<Vec<BigInt>>,
+    lookup: BTreeMap<(usize, usize), Vec<CokernelLookupEntry>>,
+}
+
 fn build_cokernel_degree(
     fine_coords: &[(usize, String, String)],
     f2c: &[usize],
-) -> Result<
-    (
-        Vec<(usize, usize, usize, usize)>,
-        Vec<Vec<BigInt>>,
-        BTreeMap<(usize, usize), Vec<(usize, usize, usize)>>,
-    ),
-    SilenceReason,
-> {
+) -> Result<CokernelDegree, SilenceReason> {
     let mut grouped: BTreeMap<(usize, usize), Vec<(usize, usize)>> = BTreeMap::new();
     for (col, (cell, _, lbl)) in fine_coords.iter().enumerate() {
         let fbi = parse_block_index(lbl)?;
@@ -657,7 +672,7 @@ fn build_cokernel_degree(
 
     let mut q_coords = Vec::new();
     let mut rho = Vec::new();
-    let mut lookup: BTreeMap<(usize, usize), Vec<(usize, usize, usize)>> = BTreeMap::new();
+    let mut lookup: BTreeMap<(usize, usize), Vec<CokernelLookupEntry>> = BTreeMap::new();
 
     for ((cell, cbi), mut items) in grouped {
         items.sort_by_key(|&(fbi, _)| fbi);
@@ -675,11 +690,19 @@ fn build_cokernel_degree(
             lookup
                 .entry((cell, cbi))
                 .or_default()
-                .push((q_row, first_fb, fb));
+                .push(CokernelLookupEntry {
+                    q_row,
+                    first_fb,
+                    fb,
+                });
         }
     }
 
-    Ok((q_coords, rho, lookup))
+    Ok(CokernelDegree {
+        coords: q_coords,
+        rho,
+        lookup,
+    })
 }
 
 /// D1–D2: 一般 `V(g_1, ..., g_r) ∩ D(h)` の標準 cycle + full 2-skeleton 構成と probe 検算。

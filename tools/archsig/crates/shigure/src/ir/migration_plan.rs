@@ -200,11 +200,7 @@ impl CheckedMigrationPlanTask {
     }
 }
 
-fn conv_err(detail: impl Into<String>) -> ValidationError {
-    ValidationError::ConversionError {
-        detail: detail.into(),
-    }
-}
+use crate::ir::validate::conv_err;
 
 pub fn validate_migration_plan_task(
     spec: MigrationPlanTaskSpec,

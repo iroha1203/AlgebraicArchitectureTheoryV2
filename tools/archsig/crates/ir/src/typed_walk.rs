@@ -338,6 +338,52 @@ pub fn collect_free_vars(expr: &TypedExpr, out: &mut BTreeSet<String>) {
     rec(expr, &BTreeSet::new(), out);
 }
 
+/// 式中の自由変数と型を深さ上限つきで収集する（深さ超過時は `false` を返す）。
+pub fn collect_free_vars_typed(
+    expr: &TypedExpr,
+    out: &mut BTreeMap<String, archsig_lang::check::schema::ResolvedType>,
+    max_depth: usize,
+) -> bool {
+    fn rec(
+        expr: &TypedExpr,
+        shadowed: &BTreeSet<String>,
+        out: &mut BTreeMap<String, archsig_lang::check::schema::ResolvedType>,
+        depth: usize,
+        max_depth: usize,
+    ) -> bool {
+        if depth > max_depth {
+            return false;
+        }
+        archsig_common::maybe_grow_stack(|| {
+            if let TypedExprKind::Var(name) = &expr.kind {
+                if !shadowed.contains(name.as_str()) {
+                    out.entry(name.clone()).or_insert_with(|| expr.ty.clone());
+                }
+                return true;
+            }
+            let mut ok = true;
+            for_each_scoped_child(expr, &mut |child| {
+                if !ok {
+                    return;
+                }
+                if child.newly_bound.is_empty() {
+                    if !rec(child.expr, shadowed, out, depth + 1, max_depth) {
+                        ok = false;
+                    }
+                } else {
+                    let mut inner = shadowed.clone();
+                    inner.extend(child.newly_bound);
+                    if !rec(child.expr, &inner, out, depth + 1, max_depth) {
+                        ok = false;
+                    }
+                }
+            });
+            ok
+        })
+    }
+    rec(expr, &BTreeSet::new(), out, 0, max_depth)
+}
+
 /// 式中に出現する全変数名（自由変数＋束縛変数）を収集する。
 pub fn collect_all_vars(expr: &TypedExpr, out: &mut BTreeSet<String>) {
     if let TypedExprKind::Var(name) = &expr.kind {

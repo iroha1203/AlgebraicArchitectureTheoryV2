@@ -140,20 +140,7 @@ pub(super) fn mat_mul_ring<C: RingCoeff>(
     zero: &C,
     limits: &ShigureLimits,
 ) -> Result<Vec<Vec<C>>, AlgebraError> {
-    let mut out = vec![vec![zero.zero_like(); d]; d];
-    for i in 0..d {
-        for j in 0..d {
-            let mut acc = zero.zero_like();
-            for k in 0..d {
-                if !a[i][k].coeff_is_zero() && !b[k][j].coeff_is_zero() {
-                    acc = acc.add_ref(&a[i][k].mul_ref(&b[k][j]));
-                    limits.check_coeff(&acc, "tower mat_mul")?;
-                }
-            }
-            out[i][j] = acc;
-        }
-    }
-    Ok(out)
+    crate::algebra::matrix::mat_mul_bounded(a, b, d, zero, limits, "tower mat_mul")
 }
 
 pub(super) fn mat_vec_ring<C: RingCoeff>(
@@ -162,30 +149,10 @@ pub(super) fn mat_vec_ring<C: RingCoeff>(
     zero: &C,
     limits: &ShigureLimits,
 ) -> Result<Vec<C>, AlgebraError> {
-    let mut out = Vec::with_capacity(a.len());
-    for row in a {
-        let mut acc = zero.zero_like();
-        for (a_ij, v_j) in row.iter().zip(v) {
-            if !a_ij.coeff_is_zero() && !v_j.coeff_is_zero() {
-                acc = acc.add_ref(&a_ij.mul_ref(v_j));
-                limits.check_coeff(&acc, "tower mat_vec")?;
-            }
-        }
-        out.push(acc);
-    }
-    Ok(out)
+    crate::algebra::matrix::mat_vec_bounded(a, v, zero, limits, "tower mat_vec")
 }
 
-pub(super) fn identity_mat_ring<C: RingCoeff>(d: usize, zero: &C) -> Vec<Vec<C>> {
-    let one = zero.one_like();
-    (0..d)
-        .map(|i| {
-            let mut row = vec![zero.zero_like(); d];
-            row[i] = one.clone();
-            row
-        })
-        .collect()
-}
+pub(super) use crate::algebra::matrix::mat_id as identity_mat_ring;
 
 pub(super) fn compose_period<C: RingCoeff>(
     mats: &[Vec<Vec<C>>],
@@ -286,85 +253,23 @@ pub(super) fn i_minus_m<C: RingCoeff>(m: &[Vec<C>], d: usize, zero: &C) -> Vec<V
         .collect()
 }
 
-pub(super) fn convert_step_z(
+pub(super) fn convert_step<C: RingCoeff>(
     step: &TowerStepSpec,
-) -> Result<(Vec<Vec<BigInt>>, Vec<BigInt>), AlgebraError> {
-    let conv_lit = |lit: &ScalarLit| -> Result<BigInt, AlgebraError> {
-        match lit {
-            ScalarLit::Z(n) => Ok(n.clone()),
-            _ => Err(AlgebraError::DomainMismatch {
-                expected: "Z".to_owned(),
-                actual: lit.to_string(),
-            }),
-        }
-    };
+    zero: &C,
+) -> Result<(Vec<Vec<C>>, Vec<C>), AlgebraError> {
     let mat = step
         .matrix
         .iter()
-        .map(|r| r.iter().map(conv_lit).collect::<Result<Vec<_>, _>>())
+        .map(|r| {
+            r.iter()
+                .map(|lit| zero.cast_scalar_lit(lit))
+                .collect::<Result<Vec<_>, _>>()
+        })
         .collect::<Result<Vec<_>, _>>()?;
     let vec = step
         .forcing
         .iter()
-        .map(conv_lit)
-        .collect::<Result<Vec<_>, _>>()?;
-    Ok((mat, vec))
-}
-
-fn convert_step_q(step: &TowerStepSpec) -> Result<(Vec<Vec<Rat>>, Vec<Rat>), AlgebraError> {
-    let conv_lit = |lit: &ScalarLit| -> Result<Rat, AlgebraError> {
-        match lit {
-            ScalarLit::Z(n) => Ok(Rat::from_int(n.clone())),
-            ScalarLit::Q { num, den } => {
-                Rat::new(num.clone(), den.clone()).ok_or_else(|| AlgebraError::OutOfScope {
-                    detail: "zero denominator in rational tower scalar".to_owned(),
-                })
-            }
-            ScalarLit::Fp { .. } => Err(AlgebraError::DomainMismatch {
-                expected: "Q".to_owned(),
-                actual: "Fp".to_owned(),
-            }),
-        }
-    };
-    let mat = step
-        .matrix
-        .iter()
-        .map(|r| r.iter().map(conv_lit).collect::<Result<Vec<_>, _>>())
-        .collect::<Result<Vec<_>, _>>()?;
-    let vec = step
-        .forcing
-        .iter()
-        .map(conv_lit)
-        .collect::<Result<Vec<_>, _>>()?;
-    Ok((mat, vec))
-}
-
-fn convert_step_fp(
-    step: &TowerStepSpec,
-    p: &BigUint,
-) -> Result<(Vec<Vec<FpElem>>, Vec<FpElem>), AlgebraError> {
-    let conv_lit = |lit: &ScalarLit| -> Result<FpElem, AlgebraError> {
-        match lit {
-            ScalarLit::Z(n) => Ok(FpElem::from_checked_prime(n.clone(), p.clone())),
-            ScalarLit::Fp { value, modulus } if modulus == p => Ok(FpElem::from_checked_prime(
-                BigInt::from(value.clone()),
-                p.clone(),
-            )),
-            _ => Err(AlgebraError::DomainMismatch {
-                expected: format!("Fp({p})"),
-                actual: lit.to_string(),
-            }),
-        }
-    };
-    let mat = step
-        .matrix
-        .iter()
-        .map(|r| r.iter().map(conv_lit).collect::<Result<Vec<_>, _>>())
-        .collect::<Result<Vec<_>, _>>()?;
-    let vec = step
-        .forcing
-        .iter()
-        .map(conv_lit)
+        .map(|lit| zero.cast_scalar_lit(lit))
         .collect::<Result<Vec<_>, _>>()?;
     Ok((mat, vec))
 }
@@ -378,7 +283,7 @@ fn analyze_field_tower_q(
     let mut mats = Vec::with_capacity(period);
     let mut forcings = Vec::with_capacity(period);
     for st in &spec.period_steps {
-        let (m, f) = convert_step_q(st)?;
+        let (m, f) = convert_step(st, &zero)?;
         mats.push(m);
         forcings.push(f);
     }
@@ -395,7 +300,7 @@ fn analyze_field_tower_fp(
     let mut mats = Vec::with_capacity(period);
     let mut forcings = Vec::with_capacity(period);
     for st in &spec.period_steps {
-        let (m, f) = convert_step_fp(st, p)?;
+        let (m, f) = convert_step(st, &zero)?;
         mats.push(m);
         forcings.push(f);
     }
@@ -628,7 +533,7 @@ fn analyze_z_tower(
     let mut mats = Vec::with_capacity(period);
     let mut forcings = Vec::with_capacity(period);
     for st in &spec.period_steps {
-        let (m, f) = convert_step_z(st)?;
+        let (m, f) = convert_step(st, &zero)?;
         mats.push(m);
         forcings.push(f);
     }

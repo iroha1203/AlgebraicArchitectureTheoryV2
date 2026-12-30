@@ -275,26 +275,33 @@ fn solve_typed<B: ParetoBackend<C>, C: RingCoeff>(
         let patch_res =
             evaluate_fixed_overwrite_scope::<B, C>(&patch_sys, &v0, &t_mat, k_cols, n, spec, zero)?;
 
-        let (solv_mask, solv_count, all_unsolvable, obs_sufficient, min_cost, opt_sets, reeval_ok) =
-            match spec.mode {
-                OverwriteMode::FixedOverwrite => {
-                    let res = evaluate_fixed_overwrite_scope::<B, C>(
-                        &sys, &v0, &t_mat, k_cols, n, spec, zero,
-                    )?;
-                    (
-                        Vec::new(),
-                        None,
-                        res.all_unsolvable,
-                        res.sufficient,
-                        res.min_cost,
-                        res.optimal_sets,
-                        res.reeval_verified,
-                    )
+        let ScopeEvalOutcome {
+            solv_mask,
+            solv_count,
+            all_unsolvable,
+            obs_sufficient,
+            min_cost,
+            opt_sets,
+            reeval_ok,
+        } = match spec.mode {
+            OverwriteMode::FixedOverwrite => {
+                let res = evaluate_fixed_overwrite_scope::<B, C>(
+                    &sys, &v0, &t_mat, k_cols, n, spec, zero,
+                )?;
+                ScopeEvalOutcome {
+                    solv_mask: Vec::new(),
+                    solv_count: None,
+                    all_unsolvable: res.all_unsolvable,
+                    obs_sufficient: res.sufficient,
+                    min_cost: res.min_cost,
+                    opt_sets: res.optimal_sets,
+                    reeval_ok: res.reeval_verified,
                 }
-                OverwriteMode::ChooseWithinScope => evaluate_choose_within_scope::<B, C>(
-                    &k_indices, &edges, &faces, &input_pts, spec, zero,
-                )?,
-            };
+            }
+            OverwriteMode::ChooseWithinScope => evaluate_choose_within_scope::<B, C>(
+                &k_indices, &edges, &faces, &input_pts, spec, zero,
+            )?,
+        };
 
         let b_k_rank = if spec.lattice_generators.is_none() {
             B::rank_matrix(&sys.b_input, n, zero)?
@@ -595,7 +602,16 @@ fn evaluate_fixed_overwrite_scope<B: ParetoBackend<C>, C: RingCoeff>(
     })
 }
 
-#[allow(clippy::type_complexity)]
+struct ScopeEvalOutcome {
+    solv_mask: Vec<bool>,
+    solv_count: Option<usize>,
+    all_unsolvable: bool,
+    obs_sufficient: bool,
+    min_cost: Option<Rat>,
+    opt_sets: Vec<Vec<String>>,
+    reeval_ok: bool,
+}
+
 fn evaluate_choose_within_scope<B: ParetoBackend<C>, C: RingCoeff>(
     scope_edge_indices: &[usize],
     edges: &[EdgeData<C>],
@@ -603,18 +619,7 @@ fn evaluate_choose_within_scope<B: ParetoBackend<C>, C: RingCoeff>(
     input_pts: &[Vec<C>],
     spec: &OverwriteParetoSpec,
     zero: &C,
-) -> Result<
-    (
-        Vec<bool>,
-        Option<usize>,
-        bool,
-        bool,
-        Option<Rat>,
-        Vec<Vec<String>>,
-        bool,
-    ),
-    SilenceReason,
-> {
+) -> Result<ScopeEvalOutcome, SilenceReason> {
     let d = spec.nucleus_dim;
     let n = spec.input_dim;
     let limits = crate::limits::active_limits();
@@ -680,15 +685,15 @@ fn evaluate_choose_within_scope<B: ParetoBackend<C>, C: RingCoeff>(
     let solv_count = solv_mask.iter().filter(|&&b| b).count();
     let all_unsolvable = !spec.empty_family && solv_count == 0;
     if spec.empty_family || all_unsolvable {
-        return Ok((
+        return Ok(ScopeEvalOutcome {
             solv_mask,
-            Some(0),
-            true,
-            true,
-            Some(Rat::zero()),
-            vec![vec![]],
-            all_unsolvable,
-        ));
+            solv_count: Some(0),
+            all_unsolvable: true,
+            obs_sufficient: true,
+            min_cost: Some(Rat::zero()),
+            opt_sets: vec![vec![]],
+            reeval_ok: all_unsolvable,
+        });
     }
 
     // 各入力点上の全問い合わせ結果表を先に計算
@@ -751,15 +756,15 @@ fn evaluate_choose_within_scope<B: ParetoBackend<C>, C: RingCoeff>(
     };
 
     let subset = find_min_cost_subsets(&spec.queries, is_suf)?;
-    Ok((
+    Ok(ScopeEvalOutcome {
         solv_mask,
-        Some(solv_count),
-        false,
-        subset.sufficient,
-        subset.min_cost,
-        subset.optimal_sets,
-        reeval_all_ok,
-    ))
+        solv_count: Some(solv_count),
+        all_unsolvable: false,
+        obs_sufficient: subset.sufficient,
+        min_cost: subset.min_cost,
+        opt_sets: subset.optimal_sets,
+        reeval_ok: reeval_all_ok,
+    })
 }
 
 struct SubsetCostSummary {
@@ -869,19 +874,7 @@ where
     })
 }
 
-fn next_comb(indices: &mut [usize], n: usize) -> bool {
-    let k = indices.len();
-    for i in (0..k).rev() {
-        if indices[i] < n - k + i {
-            indices[i] += 1;
-            for j in (i + 1)..k {
-                indices[j] = indices[j - 1] + 1;
-            }
-            return true;
-        }
-    }
-    false
-}
+use crate::algebra::hitting_set::next_comb;
 
 /// 経路 $w = e_1 \cdots e_m$ の各辺平行移動への左係数積 $M_{e_m} \cdots M_{e_{j+1}}$ を構成 21.27 で累積する。
 fn accumulate_path_h<C: RingCoeff>(

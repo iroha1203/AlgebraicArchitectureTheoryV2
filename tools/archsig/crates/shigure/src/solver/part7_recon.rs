@@ -464,39 +464,11 @@ impl ReidentificationGroupoidCert {
 }
 
 fn mat_mul_field<C: RingCoeff>(a: &[Vec<C>], b: &[Vec<C>], zero: &C) -> Vec<Vec<C>> {
-    let m = a.len();
-    let k = a.first().map_or(0, Vec::len);
     let n = b.first().map_or(0, Vec::len);
-    let mut out = vec![vec![zero.zero_like(); n]; m];
-    for i in 0..m {
-        for p in 0..k {
-            if a[i][p].coeff_is_zero() {
-                continue;
-            }
-            for j in 0..n {
-                if !b[p][j].coeff_is_zero() {
-                    let prod = a[i][p].mul_ref(&b[p][j]);
-                    out[i][j] = out[i][j].add_ref(&prod);
-                }
-            }
-        }
-    }
-    out
+    crate::algebra::matrix::mat_mul(a, b, n, zero)
 }
 
-fn mat_vec_field<C: RingCoeff>(a: &[Vec<C>], x: &[C], zero: &C) -> Vec<C> {
-    let mut out = Vec::with_capacity(a.len());
-    for row in a {
-        let mut acc = zero.zero_like();
-        for (c, v) in row.iter().zip(x) {
-            if !c.coeff_is_zero() && !v.coeff_is_zero() {
-                acc = acc.add_ref(&c.mul_ref(v));
-            }
-        }
-        out.push(acc);
-    }
-    out
-}
+use crate::algebra::matrix::mat_vec as mat_vec_field;
 
 /// ベクトル集合をピボット行還元して一次独立な基底を抽出する（決定論的）。
 fn extract_independent_basis<C: FieldCoeff>(vecs: &[Vec<C>], dim: usize) -> Vec<Vec<C>> {

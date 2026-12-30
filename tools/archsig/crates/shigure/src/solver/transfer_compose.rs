@@ -630,7 +630,13 @@ pub(crate) fn append_composite_transfer_obligations(
     Ok(())
 }
 
-#[allow(clippy::type_complexity)]
+pub(crate) struct FormattedRestoredTransfer {
+    pub(crate) state_comparison: BTreeMap<String, BTreeMap<String, String>>,
+    pub(crate) word_translation: BTreeMap<String, Vec<String>>,
+    pub(crate) composed_lift: BTreeMap<String, String>,
+    pub(crate) step_lifts: Vec<(String, BTreeMap<String, String>)>,
+}
+
 pub(crate) fn format_restored_transfer(
     steps: &[TransferStepSpec],
     composed_h: &StateMorphism,
@@ -638,15 +644,7 @@ pub(crate) fn format_restored_transfer(
     composed_lift: &BTreeMap<String, PolyExpr>,
     free_vars: &VarOrder,
     coeff_domain: &CoeffDomain,
-) -> Result<
-    (
-        BTreeMap<String, BTreeMap<String, String>>,
-        BTreeMap<String, Vec<String>>,
-        BTreeMap<String, String>,
-        Vec<(String, BTreeMap<String, String>)>,
-    ),
-    SilenceReason,
-> {
+) -> Result<FormattedRestoredTransfer, SilenceReason> {
     let (sc, wt) = format_state_morphism(
         composed_h,
         &steps.last().expect("last").comparison.after,
@@ -673,5 +671,10 @@ pub(crate) fn format_restored_transfer(
         }
         sl.push((name.clone(), fm));
     }
-    Ok((sc, wt, cl, sl))
+    Ok(FormattedRestoredTransfer {
+        state_comparison: sc,
+        word_translation: wt,
+        composed_lift: cl,
+        step_lifts: sl,
+    })
 }

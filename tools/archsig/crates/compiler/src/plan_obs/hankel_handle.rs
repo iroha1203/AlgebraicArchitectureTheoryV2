@@ -80,7 +80,9 @@ fn resolve_sort_state_var_names(
     state_dim: usize,
     domain: &CoeffDomain,
 ) -> Vec<String> {
-    let ent = resolve_ir_entity_qname(ir, sort_name).and_then(|q| ir.object_model.entities.get(&q));
+    let ent = ir
+        .resolve_entity_qname(sort_name)
+        .and_then(|q| ir.object_model.entities.get(&q));
     if let Some(e) = ent {
         let matching: Vec<String> = e
             .fields
@@ -183,7 +185,7 @@ pub(crate) fn build_overlay_from_minimal_realization(
                 ),
             ));
         }
-        let Some(resolved_qname) = resolve_ir_entity_qname_checked(ir, &s.sort)? else {
+        let Some(resolved_qname) = ir.resolve_entity_qname_checked(&s.sort)? else {
             return Err(IrError::invalid(
                 "realization_schema_mismatch",
                 format!(
@@ -574,7 +576,7 @@ pub(crate) fn run_verify_safe_scheme_on_realization(
     }
 
     // 2. 対象エンティティの `invariant required` を状態座標 vars 上の多項式へ低下
-    let entity_qname = resolve_ir_entity_qname(ctx.ir, &sort_rec.sort);
+    let entity_qname = ctx.ir.resolve_entity_qname(&sort_rec.sort);
     let mut sh_laws = Vec::new();
     let inputs_doc = WireJson::obj([
         ("on_handle", WireJson::Str(handle_id.to_owned())),
@@ -1019,42 +1021,6 @@ pub(super) fn select_realization_sort<'a>(
             ),
         ))
     }
-}
-
-fn resolve_ir_entity_qname_checked(ir: &UnifiedIr, sort_name: &str) -> IrResult<Option<String>> {
-    if ir.object_model.entities.contains_key(sort_name) {
-        return Ok(Some(sort_name.to_owned()));
-    }
-    if sort_name.contains('.') {
-        return Ok(None);
-    }
-    let suffix = format!(".{sort_name}");
-    let matches: Vec<&String> = ir
-        .object_model
-        .entities
-        .keys()
-        .filter(|k| k.ends_with(&suffix))
-        .collect();
-    match matches.as_slice() {
-        [only] => Ok(Some((*only).clone())),
-        [] => Ok(None),
-        many => Err(IrError::usage(
-            "ambiguous_entity",
-            format!(
-                "ambiguous entity short name `{sort_name}` matches multiple schema entities: {}",
-                many.iter()
-                    .map(|s| s.as_str())
-                    .collect::<Vec<_>>()
-                    .join(", ")
-            ),
-        )),
-    }
-}
-
-fn resolve_ir_entity_qname(ir: &UnifiedIr, sort_name: &str) -> Option<String> {
-    resolve_ir_entity_qname_checked(ir, sort_name)
-        .ok()
-        .flatten()
 }
 
 fn is_zero_scalar_lit(lit: &ScalarLit) -> bool {

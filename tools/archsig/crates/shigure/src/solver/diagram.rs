@@ -167,33 +167,36 @@ pub fn solve_diagram_task(task: &CheckedDiagramTask) -> SolverOutcome {
         }
     };
 
-    let (obligations, commutativity_residuals, structural_mismatches) =
-        match collect_diagram_obligations(
-            &spec.vertices,
-            &spec.edges,
-            &spec.relations,
-            spec.direction,
-            &param_vars,
-            coeff_domain,
-        ) {
-            Ok(data) => data,
-            Err(reason) => {
-                return undetermined_diagram(
-                    coeff_domain,
-                    &point_domain,
-                    checks,
-                    provenance,
-                    vec![],
-                    DiagramOutcomeDetail {
-                        direction: spec.direction,
-                        commutativity_residuals: BTreeMap::new(),
-                        structural_mismatches: BTreeMap::new(),
-                        restored_diagram: None,
-                    },
-                    reason,
-                );
-            }
-        };
+    let DiagramObligations {
+        obligations,
+        commutativity_residuals,
+        structural_mismatches,
+    } = match collect_diagram_obligations(
+        &spec.vertices,
+        &spec.edges,
+        &spec.relations,
+        spec.direction,
+        &param_vars,
+        coeff_domain,
+    ) {
+        Ok(data) => data,
+        Err(reason) => {
+            return undetermined_diagram(
+                coeff_domain,
+                &point_domain,
+                checks,
+                provenance,
+                vec![],
+                DiagramOutcomeDetail {
+                    direction: spec.direction,
+                    commutativity_residuals: BTreeMap::new(),
+                    structural_mismatches: BTreeMap::new(),
+                    restored_diagram: None,
+                },
+                reason,
+            );
+        }
+    };
 
     if !structural_mismatches.is_empty() {
         checks.push(ApplicabilityCheck::failed(
@@ -333,7 +336,11 @@ pub fn solve_diagram_task(task: &CheckedDiagramTask) -> SolverOutcome {
                 })
                 .collect();
 
-            let (re_obs, re_resids, re_mismatches) = match collect_diagram_obligations(
+            let DiagramObligations {
+                obligations: re_obs,
+                commutativity_residuals: re_resids,
+                structural_mismatches: re_mismatches,
+            } = match collect_diagram_obligations(
                 &restored_vertices_ir,
                 &restored_edges_ir,
                 &spec.relations,
@@ -609,7 +616,12 @@ fn build_diagram_provenance(
     )
 }
 
-#[allow(clippy::type_complexity)]
+struct DiagramObligations {
+    obligations: Vec<PreservationObligation>,
+    commutativity_residuals: BTreeMap<String, Vec<String>>,
+    structural_mismatches: BTreeMap<String, String>,
+}
+
 fn collect_diagram_obligations(
     vertices: &[DiagramVertex],
     edges: &[DiagramEdge],
@@ -617,14 +629,7 @@ fn collect_diagram_obligations(
     direction: MorphismDirection,
     param_vars: &VarOrder,
     coeff_domain: &CoeffDomain,
-) -> Result<
-    (
-        Vec<PreservationObligation>,
-        BTreeMap<String, Vec<String>>,
-        BTreeMap<String, String>,
-    ),
-    SilenceReason,
-> {
+) -> Result<DiagramObligations, SilenceReason> {
     let pres_by_name: BTreeMap<&str, &Presentation> = vertices
         .iter()
         .map(|v| (v.name.as_str(), &v.presentation))
@@ -673,5 +678,9 @@ fn collect_diagram_obligations(
         }
     }
 
-    Ok((obligations, commutativity_residuals, structural_mismatches))
+    Ok(DiagramObligations {
+        obligations,
+        commutativity_residuals,
+        structural_mismatches,
+    })
 }

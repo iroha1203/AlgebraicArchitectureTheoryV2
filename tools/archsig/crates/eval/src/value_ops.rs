@@ -300,29 +300,21 @@ pub fn eval_rem(val: EvalVal, modulus: &BigUint) -> EvalResult<EvalVal> {
 }
 
 fn check_bigint_bits(n: &BigInt, max_bits: u64, op_desc: &str) -> EvalResult<()> {
-    let bits = n.bits();
-    if bits > max_bits {
-        return Err(EvalError::resource_limit(
+    archsig_common::limits::check_bigint_bits(n, max_bits).map_err(|bits| {
+        EvalError::resource_limit(
             ResourceLimitInfo::new("max_bigint_bits", max_bits, bits),
             format!("{op_desc} bit-length ({bits}) exceeds max_bigint_bits={max_bits}"),
-        ));
-    }
-    Ok(())
+        )
+    })
 }
 
 fn check_mul_bits_bound(a: &BigInt, b: &BigInt, max_bits: u64, op_desc: &str) -> EvalResult<()> {
-    if !a.is_zero() && !b.is_zero() {
-        let lower = a.bits().saturating_add(b.bits()).saturating_sub(1);
-        if lower > max_bits {
-            return Err(EvalError::resource_limit(
-                ResourceLimitInfo::new("max_bigint_bits", max_bits, lower),
-                format!(
-                    "{op_desc} product bit-length (>={lower}) exceeds max_bigint_bits={max_bits}"
-                ),
-            ));
-        }
-    }
-    Ok(())
+    archsig_common::limits::check_mul_bits_lower_bound(a, b, max_bits).map_err(|lower| {
+        EvalError::resource_limit(
+            ResourceLimitInfo::new("max_bigint_bits", max_bits, lower),
+            format!("{op_desc} product bit-length (>={lower}) exceeds max_bigint_bits={max_bits}"),
+        )
+    })
 }
 
 fn checked_rat_add(a: &IrRat, b: &IrRat, max_bits: u64, op_desc: &str) -> EvalResult<IrRat> {

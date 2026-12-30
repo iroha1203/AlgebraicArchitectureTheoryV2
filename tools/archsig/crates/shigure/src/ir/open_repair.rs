@@ -138,9 +138,7 @@ impl CheckedOpenRepairTask {
     }
 }
 
-fn err(msg: impl Into<String>) -> ValidationError {
-    ValidationError::ConversionError { detail: msg.into() }
-}
+use crate::ir::validate::conv_err as err;
 
 fn validate_closed_impossibility(
     vctx: &ValidationCtx<'_>,

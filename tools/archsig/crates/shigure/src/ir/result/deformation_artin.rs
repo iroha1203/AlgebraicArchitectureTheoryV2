@@ -478,9 +478,7 @@ pub use crate::ir::result::diagnostics_atlas::{
     PartitionStratumSummary, RPointContrastResult, UpperSemicontinuityRefutation,
 };
 
-fn str_map_json(map: &BTreeMap<String, String>) -> Json {
-    Json::Obj(map.iter().map(|(k, v)| (k.clone(), Json::str(v))).collect())
-}
+use super::str_map_json;
 
 fn opt_nu_json(nu: Option<usize>) -> Json {
     match nu {

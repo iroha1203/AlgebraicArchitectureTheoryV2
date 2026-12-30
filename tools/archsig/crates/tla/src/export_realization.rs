@@ -268,7 +268,9 @@ pub(crate) fn run_tla_export_from_realization(
                 format!("law module `{}` has no declarations in IR", req.law_module),
             ));
         }
-        let entity_full = resolve_ir_entity_qname(ctx.ir, &sort_rec.sort)
+        let entity_full = ctx
+            .ir
+            .resolve_entity_qname(&sort_rec.sort)
             .unwrap_or_else(|| sort_rec.sort.clone());
         let mut req_invs: Vec<&IrInvariant> = Vec::new();
         for inv in ctx.ir.constraint_system.invariants.values() {
@@ -584,26 +586,5 @@ fn sanitize_module_name(raw: &str) -> String {
         format!("M_{out}")
     } else {
         out
-    }
-}
-
-fn resolve_ir_entity_qname(ir: &archsig_ir::UnifiedIr, sort_name: &str) -> Option<String> {
-    if ir.object_model.entities.contains_key(sort_name) {
-        return Some(sort_name.to_owned());
-    }
-    if sort_name.contains('.') {
-        return None;
-    }
-    let suffix = format!(".{sort_name}");
-    let matches: Vec<&String> = ir
-        .object_model
-        .entities
-        .keys()
-        .filter(|k| k.ends_with(&suffix))
-        .collect();
-    if matches.len() == 1 {
-        Some(matches[0].clone())
-    } else {
-        None
     }
 }

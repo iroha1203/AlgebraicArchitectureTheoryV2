@@ -41,6 +41,18 @@ use crate::ir::term::CoeffDomain;
 use archsig_common::canonical::{Json, JsonObject};
 use std::collections::BTreeMap;
 
+pub(super) fn str_map_json(map: &BTreeMap<String, String>) -> Json {
+    Json::Obj(map.iter().map(|(k, v)| (k.clone(), Json::str(v))).collect())
+}
+
+pub(super) fn str_matrix_json(mat: &[Vec<String>]) -> Json {
+    Json::Arr(
+        mat.iter()
+            .map(|r| Json::Arr(r.iter().map(Json::str).collect()))
+            .collect(),
+    )
+}
+
 /// 紙上証明条項ごとの適用条件検査の記録（R3.2 / Tool guideline 数学対応規律）。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ApplicabilityCheck {

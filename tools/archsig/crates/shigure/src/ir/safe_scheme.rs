@@ -91,9 +91,7 @@ impl CheckedSafeSchemeTask {
     }
 }
 
-fn err(msg: impl Into<String>) -> ValidationError {
-    ValidationError::ConversionError { detail: msg.into() }
-}
+use crate::ir::validate::conv_err as err;
 
 pub fn validate_safe_scheme_task(
     spec: SafeSchemeTaskSpec,

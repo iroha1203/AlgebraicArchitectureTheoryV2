@@ -78,36 +78,7 @@ pub(super) fn mat_from_lit<C: AffineScalar>(m: &[Vec<ScalarLit>], zero: &C) -> V
     m.iter().map(|r| vec_from_lit(r, zero)).collect()
 }
 
-pub(super) fn mat_mul<C: RingCoeff>(
-    a: &[Vec<C>],
-    b: &[Vec<C>],
-    b_cols: usize,
-    zero: &C,
-) -> Vec<Vec<C>> {
-    let mut out = vec![vec![zero.zero_like(); b_cols]; a.len()];
-    for (i, row) in a.iter().enumerate() {
-        for (j, cell) in out[i].iter_mut().enumerate() {
-            let mut acc = zero.zero_like();
-            for (k, av) in row.iter().enumerate() {
-                acc = acc.add_ref(&av.mul_ref(&b[k][j]));
-            }
-            *cell = acc;
-        }
-    }
-    out
-}
-
-pub(super) fn mat_vec<C: RingCoeff>(a: &[Vec<C>], x: &[C], zero: &C) -> Vec<C> {
-    a.iter()
-        .map(|row| {
-            let mut acc = zero.zero_like();
-            for (c, v) in row.iter().zip(x) {
-                acc = acc.add_ref(&c.mul_ref(v));
-            }
-            acc
-        })
-        .collect()
-}
+pub(super) use crate::algebra::matrix::{mat_mul, mat_vec};
 
 pub(super) fn verify_local_laws_on_x<C: AffineScalar>(
     af: &VisibilityAffineSpec,

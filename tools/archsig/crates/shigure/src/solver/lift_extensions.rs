@@ -327,8 +327,10 @@ pub(crate) fn compute_relative_cone<B: LiftRingBackend>(
                 } else {
                     (None, None, None)
                 }
-            } else if let Some((eval_base, ker_j_rho)) =
-                align_ambient_to_obs(ctx, &j_rho, &reading_polys, &obs_lift_rp)
+            } else if let Some(AmbientObsAlignment {
+                eval_base,
+                kernel_basis: ker_j_rho,
+            }) = align_ambient_to_obs(ctx, &j_rho, &reading_polys, &obs_lift_rp)
             {
                 if grad_vanishes_on_basis(&grad_rr, &ker_j_rho, &z) {
                     let eval_full = concat_vecs(&eval_base, &ctx.param_vals_rp);
@@ -414,8 +416,14 @@ pub(crate) fn compute_declaration_cover<B: LiftRingBackend>(
             detail: format!("missing right context `{}`", cech.right_context),
         })?;
 
-    let (p_l, k_l) = solve_context_local_lift(ctx, &left_ctx.vars, &left_ctx.laws)?;
-    let (p_r, k_r) = solve_context_local_lift(ctx, &right_ctx.vars, &right_ctx.laws)?;
+    let ContextLocalLift {
+        particular: p_l,
+        kernel_basis: k_l,
+    } = solve_context_local_lift(ctx, &left_ctx.vars, &left_ctx.laws)?;
+    let ContextLocalLift {
+        particular: p_r,
+        kernel_basis: k_r,
+    } = solve_context_local_lift(ctx, &right_ctx.vars, &right_ctx.laws)?;
 
     let var_idx: BTreeMap<&str, usize> = ctx
         .spec
@@ -624,12 +632,21 @@ pub(crate) fn compute_declaration_cover<B: LiftRingBackend>(
     })
 }
 
-#[allow(clippy::type_complexity)]
+struct ContextLocalLift<C> {
+    particular: Vec<C>,
+    kernel_basis: Vec<Vec<C>>,
+}
+
+struct AmbientObsAlignment<C> {
+    eval_base: Vec<Vec<C>>,
+    kernel_basis: Vec<Vec<C>>,
+}
+
 fn solve_context_local_lift<B: LiftRingBackend>(
     ctx: &LiftContext<'_, B>,
     ctx_var_names: &[String],
     ctx_law_names: &[String],
-) -> Result<(Vec<B::Coeff>, Vec<Vec<B::Coeff>>), SilenceReason> {
+) -> Result<ContextLocalLift<B::Coeff>, SilenceReason> {
     let n = ctx.spec.variables.len();
     let dm = ctx.ext.kernel_dim();
     let z = ctx.backend.zero();
@@ -742,7 +759,10 @@ fn solve_context_local_lift<B: LiftRingBackend>(
                 .iter()
                 .map(|kb| expand_subset_delta(n, &ctx_var_indices, dm, kb, &z))
                 .collect();
-            Ok((full_p, full_k))
+            Ok(ContextLocalLift {
+                particular: full_p,
+                kernel_basis: full_k,
+            })
         }
         None => Err(SilenceReason::ApplicabilityConditionNotMet {
             condition: "two_context_local_lift_exists".to_owned(),
@@ -751,13 +771,12 @@ fn solve_context_local_lift<B: LiftRingBackend>(
     }
 }
 
-#[allow(clippy::type_complexity)]
 fn align_ambient_to_obs<B: LiftRingBackend>(
     ctx: &LiftContext<'_, B>,
     j_rho: &[Vec<B::Coeff>],
     reading_polys: &[Poly<B::Coeff>],
     obs_lift_rp: &[Vec<B::Coeff>],
-) -> Option<(Vec<Vec<B::Coeff>>, Vec<Vec<B::Coeff>>)> {
+) -> Option<AmbientObsAlignment<B::Coeff>> {
     let full = concat_vecs(&ctx.ambient_lift_rp, &ctx.param_vals_rp);
     let mut neg_w = Vec::new();
     for (rp_poly, y_rp) in reading_polys.iter().zip(obs_lift_rp) {
@@ -767,10 +786,10 @@ fn align_ambient_to_obs<B: LiftRingBackend>(
     }
     let num_cols = ctx.ambient_lift_rp.len() * ctx.ext.kernel_dim();
     match ctx.backend.solve_affine(j_rho, &neg_w, num_cols).ok()? {
-        Some((particular, kernel_basis)) => Some((
-            apply_m_shift(&ctx.ext, &ctx.ambient_lift_rp, &particular).ok()?,
+        Some((particular, kernel_basis)) => Some(AmbientObsAlignment {
+            eval_base: apply_m_shift(&ctx.ext, &ctx.ambient_lift_rp, &particular).ok()?,
             kernel_basis,
-        )),
+        }),
         None => None,
     }
 }

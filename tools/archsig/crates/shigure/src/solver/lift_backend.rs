@@ -166,7 +166,7 @@ impl FieldRingAdapter for FpFieldAdapter {
     }
 
     fn convert_lit(&self, lit: &ScalarLit) -> Result<FpElem, AlgebraError> {
-        lit_to_fp(lit, &self.p)
+        lit_to_fp(lit, &self.zero_fp)
     }
 
     fn lift_mat_z(&self, mat: &[Vec<BigInt>]) -> Vec<Vec<FpElem>> {

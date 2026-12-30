@@ -101,30 +101,9 @@ fn lookup_presentation<'a>(pair: &'a ComparisonPair, name: &str) -> Option<&'a P
     }
 }
 
-fn collect_presentation_params(pres: &Presentation, out: &mut BTreeSet<String>) {
-    for phase in &pres.phases {
-        for law in &phase.state_laws {
-            law.polynomial.collect_params(out);
-        }
-    }
-    for op in &pres.operations {
-        for dlaw in &op.domain_laws {
-            dlaw.polynomial.collect_params(out);
-        }
-        for expr in op.updates.values() {
-            expr.collect_params(out);
-        }
-    }
-    for obs in &pres.observations {
-        for expr in &obs.components {
-            expr.collect_params(out);
-        }
-    }
-}
-
 fn collect_pair_params(pair: &ComparisonPair, out: &mut BTreeSet<String>) {
-    collect_presentation_params(&pair.before, out);
-    collect_presentation_params(&pair.after, out);
+    pair.before.collect_params(out);
+    pair.after.collect_params(out);
     for sc in &pair.state_comparisons {
         for expr in sc.map.values() {
             expr.collect_params(out);

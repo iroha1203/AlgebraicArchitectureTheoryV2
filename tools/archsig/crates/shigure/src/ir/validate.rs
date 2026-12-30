@@ -391,6 +391,18 @@ pub(crate) fn collect_presentation_unobserved(pres: &Presentation, out: &mut BTr
     }
 }
 
+impl ValidationError {
+    pub(crate) fn conversion(detail: impl Into<String>) -> Self {
+        Self::ConversionError {
+            detail: detail.into(),
+        }
+    }
+}
+
+pub(crate) fn conv_err(detail: impl Into<String>) -> ValidationError {
+    ValidationError::conversion(detail)
+}
+
 pub(crate) fn require_non_empty(name: &str, context: &str) -> Result<(), ValidationError> {
     if name.trim().is_empty() {
         Err(ValidationError::EmptyName {
@@ -399,6 +411,33 @@ pub(crate) fn require_non_empty(name: &str, context: &str) -> Result<(), Validat
     } else {
         Ok(())
     }
+}
+
+pub(crate) fn validate_matrix_shape(
+    vctx: &ValidationCtx<'_>,
+    mat: &[Vec<ScalarLit>],
+    rows: usize,
+    cols: usize,
+    label: &str,
+) -> Result<(), ValidationError> {
+    if mat.len() != rows {
+        return Err(ValidationError::conversion(format!(
+            "{label}: row count {} != expected {rows}",
+            mat.len()
+        )));
+    }
+    for (idx, r) in mat.iter().enumerate() {
+        if r.len() != cols {
+            return Err(ValidationError::conversion(format!(
+                "{label}: row {idx} length {} != expected {cols}",
+                r.len()
+            )));
+        }
+        for (cidx, cell) in r.iter().enumerate() {
+            vctx.check_scalar(cell, &format!("{label}[{idx}][{cidx}]"))?;
+        }
+    }
+    Ok(())
 }
 
 pub(crate) fn validate_allowed_params(

@@ -1,9 +1,56 @@
 //! ファイル読込サイズ上限・JSON ネスト深度上限・SHIGURE 50 項目計算上限の共通定義。
 
 use crate::canonical::{Json, JsonObject};
+use num_bigint::{BigInt, BigUint};
+use num_traits::Zero;
 
 use std::io::Read;
 use std::path::Path;
+
+/// `BigInt` のビット長が上限 `max_bits` を超えていないか検査し、超過時は実測ビット長を `Err` で返す。
+#[inline]
+pub fn check_bigint_bits(value: &BigInt, max_bits: u64) -> Result<(), u64> {
+    let bits = value.bits();
+    if bits > max_bits {
+        return Err(bits);
+    }
+    Ok(())
+}
+
+/// `BigUint` のビット長が上限 `max_bits` を超えていないか検査し、超過時は実測ビット長を `Err` で返す。
+#[inline]
+pub fn check_biguint_bits(value: &BigUint, max_bits: u64) -> Result<(), u64> {
+    let bits = value.bits();
+    if bits > max_bits {
+        return Err(bits);
+    }
+    Ok(())
+}
+
+/// 非零 `BigInt` 乗算の事前下界ビット長（`bits(a) + bits(b) - 1`）を検査し、超過時は下界を `Err` で返す。
+#[inline]
+pub fn check_mul_bits_lower_bound(a: &BigInt, b: &BigInt, max_bits: u64) -> Result<(), u64> {
+    if !a.is_zero() && !b.is_zero() {
+        let lower = a.bits().saturating_add(b.bits()).saturating_sub(1);
+        if lower > max_bits {
+            return Err(lower);
+        }
+    }
+    Ok(())
+}
+
+/// 約分前の有理数中間積など向けの事前ビット長ガード（`bits(a) + bits(b) <= 2 * max_bits`）。
+#[inline]
+pub fn check_mul_bits_intermediate_bound(a: &BigInt, b: &BigInt, max_bits: u64) -> Result<(), u64> {
+    if !a.is_zero() && !b.is_zero() {
+        let guard = max_bits.saturating_mul(2);
+        let est = a.bits().saturating_add(b.bits());
+        if est > guard {
+            return Err(est);
+        }
+    }
+    Ok(())
+}
 
 /// 入力ファイル読込の既定最大バイト数（64 MiB）。
 pub const DEFAULT_MAX_FILE_BYTES: u64 = 64 * 1024 * 1024;

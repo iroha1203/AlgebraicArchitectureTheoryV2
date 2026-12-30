@@ -548,13 +548,13 @@ pub fn solve_transfer_task(task: &CheckedTransferTask) -> SolverOutcome {
         &free_vars,
         coeff_domain,
     ) {
-        Ok((sc, wt, cl, sl)) => Some(RestoredTransfer {
+        Ok(formatted) => Some(RestoredTransfer {
             parameter_assignments: witness.display_assignments(),
             free_parameters: witness.free_parameters(),
-            step_lifts: sl,
-            composed_lift: cl,
-            composed_state_comparison: sc,
-            composed_word_translation: wt,
+            step_lifts: formatted.step_lifts,
+            composed_lift: formatted.composed_lift,
+            composed_state_comparison: formatted.state_comparison,
+            composed_word_translation: formatted.word_translation,
             reeval,
         }),
         Err(reason) => {

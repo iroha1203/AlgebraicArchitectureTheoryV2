@@ -46,9 +46,8 @@ pub trait ShigureLimitsExt {
 impl ShigureLimitsExt for ShigureLimits {
     /// `BigInt` のビット長上限を検査する。
     fn check_bigint_bits(&self, value: &BigInt, context: &str) -> Result<(), AlgebraError> {
-        let bits = value.bits();
-        if bits > self.max_bigint_bits {
-            return Err(AlgebraError::ResourceLimitExceeded {
+        archsig_common::limits::check_bigint_bits(value, self.max_bigint_bits).map_err(|bits| {
+            AlgebraError::ResourceLimitExceeded {
                 limit_name: "max_bigint_bits".to_owned(),
                 limit: self.max_bigint_bits,
                 observed: bits,
@@ -56,16 +55,14 @@ impl ShigureLimitsExt for ShigureLimits {
                     "{context}: BigInt bit length {bits} exceeds limit ({})",
                     self.max_bigint_bits
                 ),
-            });
-        }
-        Ok(())
+            }
+        })
     }
 
     /// `BigUint` のビット長上限を検査する。
     fn check_biguint_bits(&self, value: &BigUint, context: &str) -> Result<(), AlgebraError> {
-        let bits = value.bits();
-        if bits > self.max_bigint_bits {
-            return Err(AlgebraError::ResourceLimitExceeded {
+        archsig_common::limits::check_biguint_bits(value, self.max_bigint_bits).map_err(|bits| {
+            AlgebraError::ResourceLimitExceeded {
                 limit_name: "max_bigint_bits".to_owned(),
                 limit: self.max_bigint_bits,
                 observed: bits,
@@ -73,9 +70,8 @@ impl ShigureLimitsExt for ShigureLimits {
                     "{context}: BigUint bit length {bits} exceeds limit ({})",
                     self.max_bigint_bits
                 ),
-            });
-        }
-        Ok(())
+            }
+        })
     }
 
     /// `Rat` の分子・分母ビット長上限を検査する。

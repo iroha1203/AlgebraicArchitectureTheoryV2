@@ -32,17 +32,7 @@ fn ambient_allowed(e: &OpenRepairEdgeSpec) -> bool {
     }
 }
 
-fn mat_id<C: FieldCoeff>(d: usize, zero: &C) -> Vec<Vec<C>> {
-    let z = zero.zero_like();
-    let o = zero.one_like();
-    (0..d)
-        .map(|r| {
-            (0..d)
-                .map(|c| if r == c { o.clone() } else { z.clone() })
-                .collect()
-        })
-        .collect()
-}
+use crate::algebra::matrix::mat_id;
 
 fn mat_mul_field<C: FieldCoeff>(
     a: &[Vec<C>],
@@ -50,23 +40,8 @@ fn mat_mul_field<C: FieldCoeff>(
     zero: &C,
     limits: &ShigureLimits,
 ) -> Result<Vec<Vec<C>>, SilenceReason> {
-    let d = a.len();
-    let z = zero.zero_like();
-    let mut out = vec![vec![z; d]; d];
-    for i in 0..d {
-        for j in 0..d {
-            let mut acc = zero.zero_like();
-            for (k, b_row) in b.iter().enumerate() {
-                let prod = a[i][k].mul_ref(&b_row[j]);
-                acc = acc.add_ref(&prod);
-            }
-            limits
-                .check_coeff(&acc, "open_repair mat_mul")
-                .map_err(map_algebra_err)?;
-            out[i][j] = acc;
-        }
-    }
-    Ok(out)
+    crate::algebra::matrix::mat_mul_bounded(a, b, a.len(), zero, limits, "open_repair mat_mul")
+        .map_err(map_algebra_err)
 }
 
 fn mat_vec_field<C: FieldCoeff>(
@@ -75,18 +50,8 @@ fn mat_vec_field<C: FieldCoeff>(
     zero: &C,
     limits: &ShigureLimits,
 ) -> Result<Vec<C>, SilenceReason> {
-    let mut out = Vec::with_capacity(m.len());
-    for row in m {
-        let mut acc = zero.zero_like();
-        for (a, b) in row.iter().zip(v) {
-            acc = acc.add_ref(&a.mul_ref(b));
-        }
-        limits
-            .check_coeff(&acc, "open_repair mat_vec")
-            .map_err(map_algebra_err)?;
-        out.push(acc);
-    }
-    Ok(out)
+    crate::algebra::matrix::mat_vec_bounded(m, v, zero, limits, "open_repair mat_vec")
+        .map_err(map_algebra_err)
 }
 
 fn parse_edge_transport<C: FieldCoeff>(

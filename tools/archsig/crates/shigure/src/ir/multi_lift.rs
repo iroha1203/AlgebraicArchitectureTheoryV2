@@ -95,9 +95,7 @@ impl CheckedMultiLiftTask {
     }
 }
 
-fn err(msg: impl Into<String>) -> ValidationError {
-    ValidationError::ConversionError { detail: msg.into() }
-}
+use crate::ir::validate::conv_err as err;
 
 pub fn validate_multi_lift_task(
     spec: MultiLiftTaskSpec,

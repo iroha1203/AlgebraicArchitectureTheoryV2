@@ -705,15 +705,4 @@ fn constrained_repair_json(s: &ConstrainedRepairSummary) -> Json {
     Json::Obj(obj)
 }
 
-fn str_map_json(map: &BTreeMap<String, String>) -> Json {
-    Json::Obj(map.iter().map(|(k, v)| (k.clone(), Json::str(v))).collect())
-}
-
-fn partition_json(partition: &[Vec<String>]) -> Json {
-    Json::Arr(
-        partition
-            .iter()
-            .map(|b| Json::Arr(b.iter().map(Json::str).collect()))
-            .collect(),
-    )
-}
+use super::{str_map_json, str_matrix_json as partition_json};

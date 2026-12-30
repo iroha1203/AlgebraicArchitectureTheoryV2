@@ -1554,43 +1554,6 @@ fn scalar_lit_to_ir_value(lit: &ScalarLit, ty: &ResolvedType) -> Option<IrValue>
     }
 }
 
-fn collect_free_vars(
-    expr: &TypedExpr,
-    bound: &BTreeSet<String>,
-    free: &mut BTreeMap<String, ResolvedType>,
-    depth: usize,
-) -> bool {
-    if depth > 64 {
-        return false;
-    }
-    if let TypedExprKind::Var(name) = &expr.kind {
-        if !bound.contains(name.as_str()) {
-            free.entry(name.clone()).or_insert_with(|| expr.ty.clone());
-        }
-        return true;
-    }
-    let mut ok = true;
-    for_each_scoped_child(expr, &mut |child| {
-        if !ok {
-            return;
-        }
-        if child.newly_bound.is_empty() {
-            if !collect_free_vars(child.expr, bound, free, depth + 1) {
-                ok = false;
-            }
-        } else {
-            let mut next_bound = bound.clone();
-            for b in &child.newly_bound {
-                next_bound.insert(b.clone());
-            }
-            if !collect_free_vars(child.expr, &next_bound, free, depth + 1) {
-                ok = false;
-            }
-        }
-    });
-    ok
-}
-
 /// 変更対象変数・探索パラメータを一切含まず、かつ 1 つ以上の `Unobserved` スロットを含む場合に限り
 /// `true` を返して未観測スロット名を収集する。
 fn poly_expr_unobserved_only(
@@ -1639,7 +1602,7 @@ fn collect_fixed_eval_bindings_inner(
         return None;
     }
     let mut free = BTreeMap::new();
-    if !collect_free_vars(expr, &BTreeSet::new(), &mut free, 0) {
+    if !archsig_ir::typed_walk::collect_free_vars_typed(expr, &mut free, 64) {
         return None;
     }
     let mut extra_env = BTreeMap::new();

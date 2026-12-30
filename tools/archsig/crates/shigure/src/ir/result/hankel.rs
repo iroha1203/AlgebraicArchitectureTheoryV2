@@ -1,15 +1,8 @@
 //! AAT 第23章 §23.4 `hankel_realization` 計算の出力詳細 JSON 構造。
 
+use super::str_matrix_json as matrix_to_json;
 use crate::ir::result::ReevalCheck;
 use archsig_common::canonical::{Json, JsonObject};
-
-fn matrix_to_json(mat: &[Vec<String>]) -> Json {
-    Json::Arr(
-        mat.iter()
-            .map(|r| Json::Arr(r.iter().map(Json::str).collect()))
-            .collect(),
-    )
-}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct HankelSortMinimalityEntry {

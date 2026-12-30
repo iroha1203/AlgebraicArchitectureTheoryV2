@@ -531,9 +531,7 @@ fn left_mul_row_z(row_vec: &[BigInt], mat: &[Vec<BigInt>], cols: usize) -> Vec<B
     out
 }
 
-fn dot_z(a: &[BigInt], b: &[BigInt]) -> BigInt {
-    a.iter().zip(b).map(|(x, y)| x * y).sum()
-}
+use crate::algebra::matrix::dot_z;
 
 pub(crate) fn split_pair_mut<T>(mat: &mut [Vec<T>], a: usize, b: usize) -> (&mut [T], &mut [T]) {
     debug_assert_ne!(a, b);

@@ -74,36 +74,7 @@ impl CheckedIntObsTask {
     }
 }
 
-fn err(msg: impl Into<String>) -> ValidationError {
-    ValidationError::ConversionError { detail: msg.into() }
-}
-
-fn validate_matrix_shape(
-    vctx: &ValidationCtx<'_>,
-    mat: &[Vec<ScalarLit>],
-    rows: usize,
-    cols: usize,
-    label: &str,
-) -> Result<(), ValidationError> {
-    if mat.len() != rows {
-        return Err(err(format!(
-            "{label}: row count {} != expected {rows}",
-            mat.len()
-        )));
-    }
-    for (idx, r) in mat.iter().enumerate() {
-        if r.len() != cols {
-            return Err(err(format!(
-                "{label}: row {idx} length {} != expected {cols}",
-                r.len()
-            )));
-        }
-        for (cidx, cell) in r.iter().enumerate() {
-            vctx.check_scalar(cell, &format!("{label}[{idx}][{cidx}]"))?;
-        }
-    }
-    Ok(())
-}
+use crate::ir::validate::{conv_err as err, validate_matrix_shape};
 
 fn validate_complex(
     vctx: &ValidationCtx<'_>,

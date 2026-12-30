@@ -591,11 +591,7 @@ fn substitute_single_var<C: RingCoeff>(
 }
 
 pub(crate) fn lift_z_to_q(poly: &Poly<BigInt>) -> Poly<Rat> {
-    let mut out = Poly::zero(poly.num_vars(), Rat::zero());
-    for (m, c) in poly.terms() {
-        out.add_term(m.clone(), Rat::from_int(c.clone()));
-    }
-    out
+    poly.to_rat_poly()
 }
 
 fn solve_z_system(
