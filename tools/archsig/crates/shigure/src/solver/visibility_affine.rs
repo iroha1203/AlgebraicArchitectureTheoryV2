@@ -1,18 +1,18 @@
 //! AAT 第20章後半（§20.9–20.11）アフィン変更族ソルバー（$\mathbb{Q} / \mathbb{F}_p / \mathbb{Z}$ 統一ループ）。
 
 use super::visibility_affine_field::FieldBackend;
-use super::visibility_affine_z::{
-    eval_patch_visibility_z, eval_shared_matching_z, solve_patch_local_z,
-};
+use super::visibility_affine_z::ZBackend;
 use crate::algebra::hitting_set::{
     HittingSetInput, HittingSetOutcome, enumerate_minimal_hitting_sets,
 };
+use crate::algebra::matrix::{mat_mul_bounded, mat_vec_bounded};
 use crate::algebra::poly::AlgebraError;
 use crate::algebra::scalar::{FpElem, Rat, RingCoeff};
 use crate::ir::provenance::MathClause;
 use crate::ir::result::visibility::{
-    FalseMatchCounterexample, PatchVisibilityResult, UnresolvedVisibilityCounterexample,
-    VisibilityCounterexample, VisibilityOutcomeDetail, WeightedCompletionEntry,
+    FalseMatchCounterexample, ImageFactorizationSummary, PatchVisibilityResult,
+    UnresolvedVisibilityCounterexample, VisibilityCounterexample, VisibilityOutcomeDetail,
+    WeightedCompletionEntry,
 };
 use crate::ir::result::{ApplicabilityCheck, ReevalCheck, SilenceReason};
 use crate::ir::term::{CoeffDomain, ScalarLit};
@@ -20,19 +20,20 @@ use crate::ir::visibility::{
     VisibilityAffineCandidateKind, VisibilityAffineCandidateSpec, VisibilityAffinePatchSpec,
     VisibilityAffineSpec,
 };
+use crate::limits::ShigureLimitsExt;
 use num_bigint::BigInt;
 use num_traits::Zero;
 use std::collections::{BTreeMap, HashMap};
 use std::fmt;
 
 pub(super) type LocalAffineSolution<C> = (Vec<C>, Vec<Vec<C>>);
-pub(super) type OverlapEntry = (usize, usize, usize, usize, String);
+type OverlapEntry = (usize, usize, usize, usize, String);
 
-pub(super) struct AffineLayout<'a> {
-    pub patch_pos: &'a HashMap<&'a str, usize>,
-    pub offsets: &'a [usize],
-    pub total_x: usize,
-    pub overlaps: &'a [OverlapEntry],
+struct AffineLayout<'a> {
+    patch_pos: &'a HashMap<&'a str, usize>,
+    offsets: &'a [usize],
+    total_x: usize,
+    overlaps: &'a [OverlapEntry],
 }
 
 pub(super) trait AffineScalar: RingCoeff + fmt::Display {
@@ -70,17 +71,18 @@ impl AffineScalar for BigInt {
     }
 }
 
-pub(super) fn vec_from_lit<C: AffineScalar>(v: &[ScalarLit], zero: &C) -> Vec<C> {
+fn vec_from_lit<C: AffineScalar>(v: &[ScalarLit], zero: &C) -> Vec<C> {
     v.iter().map(|l| C::from_lit(l, zero)).collect()
 }
 
-pub(super) fn mat_from_lit<C: AffineScalar>(m: &[Vec<ScalarLit>], zero: &C) -> Vec<Vec<C>> {
+fn mat_from_lit<C: AffineScalar>(m: &[Vec<ScalarLit>], zero: &C) -> Vec<Vec<C>> {
     m.iter().map(|r| vec_from_lit(r, zero)).collect()
 }
 
-pub(super) use crate::algebra::matrix::{mat_mul, mat_vec};
+pub(super) use crate::algebra::matrix::mat_mul;
+use crate::algebra::matrix::mat_vec;
 
-pub(super) fn verify_local_laws_on_x<C: AffineScalar>(
+fn verify_local_laws_on_x<C: AffineScalar>(
     af: &VisibilityAffineSpec,
     offsets: &[usize],
     x_vec: &[C],
@@ -280,20 +282,273 @@ pub(super) fn map_algebra_err(err: AlgebraError) -> SilenceReason {
     })
 }
 
+/// 周囲線形写像 `m_rows` と基準点読み出し `r_x0`・評価値 `l_x0_minus_c` から、
+/// オフセット文字列ベクトルおよび `M*y + offset` 形式の式行を構築する。
+pub(super) fn build_linear_formula_rows<C: AffineScalar>(
+    m_rows: &[Vec<C>],
+    r_x0: &[C],
+    l_x0_minus_c: &[C],
+    zero: &C,
+) -> (Vec<String>, Vec<String>) {
+    let m_rx0 = mat_vec(m_rows, r_x0, zero);
+    let offset_c: Vec<C> = l_x0_minus_c
+        .iter()
+        .zip(&m_rx0)
+        .map(|(a, b)| a.sub_ref(b))
+        .collect();
+    let offset_str: Vec<String> = offset_c.iter().map(ToString::to_string).collect();
+    let mut formula_rows = Vec::with_capacity(m_rows.len());
+    for (r_idx, row) in m_rows.iter().enumerate() {
+        let terms: Vec<String> = row
+            .iter()
+            .enumerate()
+            .filter(|(_, v)| !v.coeff_is_zero())
+            .map(|(j, v)| format!("{v}*y[{j}]"))
+            .collect();
+        let mut expr = if terms.is_empty() {
+            "0".to_owned()
+        } else {
+            terms.join(" + ")
+        };
+        if !offset_c[r_idx].coeff_is_zero() {
+            expr = format!("{expr} + {}", offset_str[r_idx]);
+        }
+        formula_rows.push(expr);
+    }
+    (offset_str, formula_rows)
+}
+
+pub(super) fn format_matrix_strings<C: AffineScalar>(m: &[Vec<C>]) -> Vec<Vec<String>> {
+    m.iter()
+        .map(|r| r.iter().map(ToString::to_string).collect())
+        .collect()
+}
+
+pub(super) struct PatchImageInputs<'a, C: AffineScalar> {
+    pub patch_id: &'a str,
+    pub p_mat: &'a [Vec<C>],
+    pub e_mat: &'a [Vec<C>],
+    pub r_x0: &'a [C],
+    pub l_x0_minus_c: &'a [C],
+    pub m_i: usize,
+    pub d_i: usize,
+    pub zero: &'a C,
+}
+
+/// 係数環（体 $\mathbb{Q}/\mathbb{F}_p$ vs 整数 $\mathbb{Z}$）ごとの線形代数プリミティブ境界。
 pub(super) trait AffineBackend<C: AffineScalar> {
+    type PreparedPatch;
+
+    /// 周囲 $\mathbb{Z}$ 延長フラグの表現（体は `None`、整数環は `Some(holds)`）。
+    fn ambient_z_flag(&self, holds: bool) -> Option<bool>;
+
+    /// 線形系 `mat * s = rhs` を解き、解が存在すれば `(particular, kernel_basis)` を返す。
+    fn solve_linear_system(
+        &self,
+        mat: &[Vec<C>],
+        num_cols: usize,
+        rhs: &[C],
+        zero: &C,
+        ctx: &str,
+    ) -> Result<Option<LocalAffineSolution<C>>, SilenceReason>;
+
+    /// パッチ可視性判定に向けて `P = R * A` の核基底および分解データを準備する。
+    fn prepare_patch_image(
+        &self,
+        patch_id: &str,
+        p_mat: &[Vec<C>],
+        m_i: usize,
+        zero: &C,
+    ) -> Result<Self::PreparedPatch, SilenceReason>;
+
+    /// 準備済み分解から `ker(P)` の基底を返す。
+    fn kernel_basis<'a>(&self, prepared: &'a Self::PreparedPatch) -> &'a [Vec<C>];
+
+    /// `ker(P) ⊆ ker(E)` 成立時の実像因子化と周囲 $\mathbb{Z}$ 延長可否を構築する。
+    fn build_image_factorization(
+        &self,
+        prepared: &Self::PreparedPatch,
+        inputs: &PatchImageInputs<'_, C>,
+    ) -> Result<(Option<bool>, ImageFactorizationSummary), SilenceReason>;
+
     fn eval_patch_visibility(
         &self,
         patch: &VisibilityAffinePatchSpec,
         r_mat: &[Vec<C>],
         local_solution_empty: bool,
         zero: &C,
-    ) -> Result<(PatchVisibilityResult, Option<Vec<C>>), SilenceReason>;
+    ) -> Result<(PatchVisibilityResult, Option<Vec<C>>), SilenceReason> {
+        let x0 = vec_from_lit(&patch.base_point, zero);
+        let a_mat = mat_from_lit(&patch.direction_matrix, zero);
+        let l_mat = mat_from_lit(&patch.eval_matrix, zero);
+        let c_vec = vec_from_lit(&patch.eval_offset, zero);
+        let m_i = a_mat.first().map_or(0, Vec::len);
+
+        let r_x0 = mat_vec(r_mat, &x0, zero);
+        let l_x0_minus_c: Vec<C> = mat_vec(&l_mat, &x0, zero)
+            .into_iter()
+            .zip(&c_vec)
+            .map(|(lx, c)| lx.sub_ref(c))
+            .collect();
+
+        if m_i == 0 {
+            let zero_m = vec![vec![zero.zero_like(); r_mat.len()]; l_mat.len()];
+            return Ok((
+                PatchVisibilityResult {
+                    patch_id: patch.id.clone(),
+                    locally_visible: true,
+                    ambient_z_extension_exists: self.ambient_z_flag(true),
+                    image_factorization: Some(ImageFactorizationSummary {
+                        ambient_linear: Some(format_matrix_strings(&zero_m)),
+                        offset: l_x0_minus_c.iter().map(ToString::to_string).collect(),
+                        formula_rows: l_x0_minus_c.iter().map(ToString::to_string).collect(),
+                        table_map: None,
+                        verified: true,
+                    }),
+                    visibility_counterexample: None,
+                    local_solution_empty,
+                },
+                None,
+            ));
+        }
+
+        let p_mat = mat_mul(r_mat, &a_mat, m_i, zero);
+        let e_mat = mat_mul(&l_mat, &a_mat, m_i, zero);
+        let prepared = self.prepare_patch_image(&patch.id, &p_mat, m_i, zero)?;
+
+        for kv in self.kernel_basis(&prepared) {
+            let ev = mat_vec(&e_mat, kv, zero);
+            if ev.iter().any(|val| !val.coeff_is_zero()) {
+                let diff = mat_vec(&a_mat, kv, zero);
+                let x2: Vec<C> = x0.iter().zip(&diff).map(|(a, b)| a.add_ref(b)).collect();
+                let r_x2 = mat_vec(r_mat, &x2, zero);
+                let l_x2_minus_c: Vec<C> = mat_vec(&l_mat, &x2, zero)
+                    .into_iter()
+                    .zip(&c_vec)
+                    .map(|(lx, c)| lx.sub_ref(c))
+                    .collect();
+                let verified = r_x0 == r_x2 && l_x0_minus_c != l_x2_minus_c;
+                let cx = VisibilityCounterexample {
+                    patch_id: patch.id.clone(),
+                    first_label: "x0".to_owned(),
+                    first_point: x0.iter().map(ToString::to_string).collect(),
+                    second_label: "x0 + A*t".to_owned(),
+                    second_point: x2.iter().map(ToString::to_string).collect(),
+                    shared_readout_values: r_x0.iter().map(ToString::to_string).collect(),
+                    first_eval: l_x0_minus_c.iter().map(ToString::to_string).collect(),
+                    second_eval: l_x2_minus_c.iter().map(ToString::to_string).collect(),
+                    verified,
+                };
+                return Ok((
+                    PatchVisibilityResult {
+                        patch_id: patch.id.clone(),
+                        locally_visible: false,
+                        ambient_z_extension_exists: self.ambient_z_flag(false),
+                        image_factorization: None,
+                        visibility_counterexample: Some(cx),
+                        local_solution_empty,
+                    },
+                    Some(diff),
+                ));
+            }
+        }
+
+        let (ambient_z_extension_exists, image_factorization) = self.build_image_factorization(
+            &prepared,
+            &PatchImageInputs {
+                patch_id: &patch.id,
+                p_mat: &p_mat,
+                e_mat: &e_mat,
+                r_x0: &r_x0,
+                l_x0_minus_c: &l_x0_minus_c,
+                m_i,
+                d_i: r_mat.len(),
+                zero,
+            },
+        )?;
+
+        Ok((
+            PatchVisibilityResult {
+                patch_id: patch.id.clone(),
+                locally_visible: true,
+                ambient_z_extension_exists,
+                image_factorization: Some(image_factorization),
+                visibility_counterexample: None,
+                local_solution_empty,
+            },
+            None,
+        ))
+    }
 
     fn solve_patch_local(
         &self,
         patch: &VisibilityAffinePatchSpec,
         zero: &C,
-    ) -> Result<Option<LocalAffineSolution<C>>, SilenceReason>;
+    ) -> Result<Option<LocalAffineSolution<C>>, SilenceReason> {
+        let x0 = vec_from_lit(&patch.base_point, zero);
+        let a_mat = mat_from_lit(&patch.direction_matrix, zero);
+        let l_mat = mat_from_lit(&patch.eval_matrix, zero);
+        let c_vec = vec_from_lit(&patch.eval_offset, zero);
+        let n_i = x0.len();
+        let m_i = a_mat.first().map_or(0, Vec::len);
+        let limits = crate::limits::active_limits();
+
+        if l_mat.is_empty() {
+            return Ok(Some((x0, a_mat)));
+        }
+        if m_i == 0 {
+            let lx0 = mat_vec_bounded(&l_mat, &x0, zero, &limits, "visibility_local_m0")
+                .map_err(map_algebra_err)?;
+            return if lx0 == c_vec {
+                Ok(Some((x0, vec![Vec::new(); n_i])))
+            } else {
+                Ok(None)
+            };
+        }
+
+        let e_mat = mat_mul_bounded(&l_mat, &a_mat, m_i, zero, &limits, "visibility_local_e")
+            .map_err(map_algebra_err)?;
+        let lx0 = mat_vec_bounded(&l_mat, &x0, zero, &limits, "visibility_local_rhs")
+            .map_err(map_algebra_err)?;
+        let mut rhs = Vec::with_capacity(c_vec.len());
+        for (c, lx) in c_vec.iter().zip(lx0) {
+            let val = c.sub_ref(&lx);
+            limits
+                .check_coeff(&val, "visibility_local_rhs")
+                .map_err(map_algebra_err)?;
+            rhs.push(val);
+        }
+        let Some((particular, kernel_basis)) = self.solve_linear_system(
+            &e_mat,
+            m_i,
+            &rhs,
+            zero,
+            &format!("patch `{}` local solve", patch.id),
+        )?
+        else {
+            return Ok(None);
+        };
+        let step = mat_vec_bounded(&a_mat, &particular, zero, &limits, "visibility_local_step")
+            .map_err(map_algebra_err)?;
+        let mut a_out = Vec::with_capacity(x0.len());
+        for (a, b) in x0.iter().zip(step) {
+            let val = a.add_ref(&b);
+            limits
+                .check_coeff(&val, "visibility_local_a")
+                .map_err(map_algebra_err)?;
+            a_out.push(val);
+        }
+        let d_free = kernel_basis.len();
+        let mut k_mat = vec![vec![zero.zero_like(); d_free]; m_i];
+        for (col_idx, kv) in kernel_basis.iter().enumerate() {
+            for (row_idx, val) in kv.iter().enumerate() {
+                k_mat[row_idx][col_idx] = val.clone();
+            }
+        }
+        let t_out = mat_mul_bounded(&a_mat, &k_mat, d_free, zero, &limits, "visibility_local_t")
+            .map_err(map_algebra_err)?;
+        Ok(Some((a_out, t_out)))
+    }
 
     fn eval_shared_matching(
         &self,
@@ -303,40 +558,183 @@ pub(super) trait AffineBackend<C: AffineScalar> {
         s_mat: &[Vec<C>],
         layout: &AffineLayout<'_>,
         zero: &C,
-    ) -> Result<Option<(FalseMatchCounterexample, Vec<C>)>, SilenceReason>;
-}
+    ) -> Result<Option<(FalseMatchCounterexample, Vec<C>)>, SilenceReason> {
+        if layout.overlaps.is_empty() || h_mat.is_empty() {
+            return Ok(None);
+        }
+        let total_x = layout.total_x;
+        let total_free: usize = local_affines
+            .iter()
+            .map(|(_, t)| t.first().map_or(0, Vec::len))
+            .sum();
+        let mut a_stack = Vec::with_capacity(total_x);
+        let mut t_block = vec![vec![zero.zero_like(); total_free]; total_x];
+        let mut row_off = 0usize;
+        let mut col_off = 0usize;
+        for (a_i, t_i) in local_affines {
+            a_stack.extend(a_i.iter().cloned());
+            let cols_i = t_i.first().map_or(0, Vec::len);
+            for (r, row) in t_i.iter().enumerate() {
+                for (c, val) in row.iter().enumerate() {
+                    t_block[row_off + r][col_off + c] = val.clone();
+                }
+            }
+            row_off += a_i.len();
+            col_off += cols_i;
+        }
 
-struct ZBackend;
+        let limits = crate::limits::active_limits();
+        let witness_x = if s_mat.is_empty() {
+            let h_a = mat_vec_bounded(h_mat, &a_stack, zero, &limits, "visibility_match_ha")
+                .map_err(map_algebra_err)?;
+            if h_a.iter().any(|v| !v.coeff_is_zero()) {
+                Some(a_stack.clone())
+            } else {
+                let h_t = mat_mul_bounded(
+                    h_mat,
+                    &t_block,
+                    total_free,
+                    zero,
+                    &limits,
+                    "visibility_match_ht",
+                )
+                .map_err(map_algebra_err)?;
+                if let Some(bad_col) =
+                    (0..total_free).find(|&c| h_t.iter().any(|row| !row[c].coeff_is_zero()))
+                {
+                    let mut cand = Vec::with_capacity(total_x);
+                    for r in 0..total_x {
+                        let val = a_stack[r].add_ref(&t_block[r][bad_col]);
+                        limits
+                            .check_coeff(&val, "visibility_match_cand")
+                            .map_err(map_algebra_err)?;
+                        cand.push(val);
+                    }
+                    Some(cand)
+                } else {
+                    None
+                }
+            }
+        } else if total_free == 0 {
+            let s_a = mat_vec_bounded(s_mat, &a_stack, zero, &limits, "visibility_match_sa")
+                .map_err(map_algebra_err)?;
+            if s_a.iter().all(RingCoeff::coeff_is_zero)
+                && mat_vec_bounded(h_mat, &a_stack, zero, &limits, "visibility_match_ha")
+                    .map_err(map_algebra_err)?
+                    .iter()
+                    .any(|v| !v.coeff_is_zero())
+            {
+                Some(a_stack.clone())
+            } else {
+                None
+            }
+        } else {
+            let st = mat_mul_bounded(
+                s_mat,
+                &t_block,
+                total_free,
+                zero,
+                &limits,
+                "visibility_match_st",
+            )
+            .map_err(map_algebra_err)?;
+            let neg_sa: Vec<C> =
+                mat_vec_bounded(s_mat, &a_stack, zero, &limits, "visibility_match_sa")
+                    .map_err(map_algebra_err)?
+                    .into_iter()
+                    .map(|v| v.neg_ref())
+                    .collect();
+            match self.solve_linear_system(&st, total_free, &neg_sa, zero, "shared matching")? {
+                None => None,
+                Some((particular, kernel_basis)) => {
+                    let tt0 = mat_vec_bounded(
+                        &t_block,
+                        &particular,
+                        zero,
+                        &limits,
+                        "visibility_match_xpart",
+                    )
+                    .map_err(map_algebra_err)?;
+                    let mut x_part = Vec::with_capacity(a_stack.len());
+                    for (a, b) in a_stack.iter().zip(tt0) {
+                        let val = a.add_ref(&b);
+                        limits
+                            .check_coeff(&val, "visibility_match_xpart")
+                            .map_err(map_algebra_err)?;
+                        x_part.push(val);
+                    }
+                    if mat_vec_bounded(h_mat, &x_part, zero, &limits, "visibility_match_hx")
+                        .map_err(map_algebra_err)?
+                        .iter()
+                        .any(|v| !v.coeff_is_zero())
+                    {
+                        Some(x_part)
+                    } else {
+                        let mut bad_x = None;
+                        for gv in &kernel_basis {
+                            crate::control::check_cancelled_silence("visibility_match_ker")?;
+                            let tg =
+                                mat_vec_bounded(&t_block, gv, zero, &limits, "visibility_match_tg")
+                                    .map_err(map_algebra_err)?;
+                            if mat_vec_bounded(h_mat, &tg, zero, &limits, "visibility_match_htg")
+                                .map_err(map_algebra_err)?
+                                .iter()
+                                .any(|v| !v.coeff_is_zero())
+                            {
+                                let mut cand = Vec::with_capacity(x_part.len());
+                                for (a, b) in x_part.iter().zip(tg) {
+                                    let val = a.add_ref(&b);
+                                    limits
+                                        .check_coeff(&val, "visibility_match_badx")
+                                        .map_err(map_algebra_err)?;
+                                    cand.push(val);
+                                }
+                                bad_x = Some(cand);
+                                break;
+                            }
+                        }
+                        bad_x
+                    }
+                }
+            }
+        };
 
-impl AffineBackend<BigInt> for ZBackend {
-    fn eval_patch_visibility(
-        &self,
-        patch: &VisibilityAffinePatchSpec,
-        r_mat: &[Vec<BigInt>],
-        local_solution_empty: bool,
-        _zero: &BigInt,
-    ) -> Result<(PatchVisibilityResult, Option<Vec<BigInt>>), SilenceReason> {
-        eval_patch_visibility_z(patch, r_mat, local_solution_empty)
-    }
-
-    fn solve_patch_local(
-        &self,
-        patch: &VisibilityAffinePatchSpec,
-        _zero: &BigInt,
-    ) -> Result<Option<LocalAffineSolution<BigInt>>, SilenceReason> {
-        solve_patch_local_z(patch)
-    }
-
-    fn eval_shared_matching(
-        &self,
-        af: &VisibilityAffineSpec,
-        local_affines: &[LocalAffineSolution<BigInt>],
-        h_mat: &[Vec<BigInt>],
-        s_mat: &[Vec<BigInt>],
-        layout: &AffineLayout<'_>,
-        _zero: &BigInt,
-    ) -> Result<Option<(FalseMatchCounterexample, Vec<BigInt>)>, SilenceReason> {
-        eval_shared_matching_z(af, local_affines, h_mat, s_mat, layout)
+        let Some(x_vec) = witness_x else {
+            return Ok(None);
+        };
+        let mut selections = BTreeMap::new();
+        for (p_idx, p) in af.patches.iter().enumerate() {
+            let slice = &x_vec[layout.offsets[p_idx]..layout.offsets[p_idx] + p.coords.len()];
+            selections.insert(
+                p.id.clone(),
+                slice.iter().map(ToString::to_string).collect(),
+            );
+        }
+        let verified = verify_local_laws_on_x(af, layout.offsets, &x_vec, zero)
+            && mat_vec_bounded(s_mat, &x_vec, zero, &limits, "visibility_verify")
+                .map_err(map_algebra_err)?
+                .iter()
+                .all(RingCoeff::coeff_is_zero);
+        for (i, ci, j, cj, coord) in layout.overlaps {
+            let v1 = &x_vec[layout.offsets[*i] + *ci];
+            let v2 = &x_vec[layout.offsets[*j] + *cj];
+            if v1 != v2 {
+                return Ok(Some((
+                    FalseMatchCounterexample {
+                        local_selections: selections,
+                        row_ids: None,
+                        mismatched_coord: coord.clone(),
+                        left_patch: af.patches[*i].id.clone(),
+                        left_value: v1.to_string(),
+                        right_patch: af.patches[*j].id.clone(),
+                        right_value: v2.to_string(),
+                        verified,
+                    },
+                    x_vec,
+                )));
+            }
+        }
+        unreachable!("non-zero H * x must witness an overlap mismatch")
     }
 }
 

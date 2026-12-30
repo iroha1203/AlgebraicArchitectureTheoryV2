@@ -19,7 +19,7 @@ use crate::ir::result::{
 };
 use crate::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
 use crate::solver::lift_backend::LiftRingBackend;
-use num_bigint::{BigInt, BigUint};
+use num_bigint::BigInt;
 use num_traits::{One, Zero};
 use std::collections::{BTreeMap, BTreeSet};
 

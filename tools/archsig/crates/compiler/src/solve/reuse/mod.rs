@@ -20,15 +20,226 @@ use crate::solve::{SolveMode, SolveRequest, compile_and_run_solve_no_reuse};
 use archsig_common::canonical::sha256_digest;
 use archsig_ir::store::{load_evidence, load_handle};
 use archsig_ir::{
-    ApplicabilityCheck, BackendKind, EvidenceDoc, FieldState, IrError, IrResult, NextAction,
-    ProofScopeKind, ResponseEnvelope, UndeterminedCode, UnifiedIr, Verdict, WireJson, WireJsonExt,
-    encode_ir_value, format_typed_expr,
+    ApplicabilityCheck, BackendKind, EvidenceDoc, FieldState, HandleRef, IrError, IrInvariant,
+    IrResult, NextAction, ProofScopeKind, ResponseEnvelope, StoredHandle, UndeterminedCode,
+    UnifiedIr, Verdict, WireJson, WireJsonExt, WireJsonObject, encode_ir_value, format_typed_expr,
 };
 use archsig_shigure::algebra::scalar::{FpElem, Rat};
 use archsig_shigure::ir::term::CoeffDomain;
 use num_bigint::{BigInt, BigUint};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::str::FromStr;
+
+/// 再利用前提不一致のコードと詳細メッセージ。
+pub(super) struct ReuseMismatch {
+    pub(super) code: &'static str,
+    pub(super) detail: String,
+}
+
+/// 再利用計算内の `AlgebraError` を `EvalError`（中断・資源上限・不正）へ写像する。
+pub(super) fn algebra_err_to_reuse_eval_err(
+    e: archsig_shigure::algebra::poly::AlgebraError,
+) -> archsig_eval::EvalError {
+    use archsig_shigure::algebra::poly::AlgebraError;
+    match e {
+        AlgebraError::Cancelled { signal, detail } => {
+            archsig_eval::EvalError::interrupted(signal, detail)
+        }
+        AlgebraError::ResourceLimitExceeded {
+            limit_name,
+            limit,
+            observed,
+            detail,
+        } => archsig_eval::EvalError::resource_limit(
+            archsig_ir::ResourceLimitInfo::new(limit_name, limit, observed),
+            detail,
+        ),
+        other => archsig_eval::EvalError::invalid(format!("reuse linear algebra error: {other}")),
+    }
+}
+
+impl ReuseMismatch {
+    pub(super) fn new(code: &'static str, detail: impl Into<String>) -> Self {
+        Self {
+            code,
+            detail: detail.into(),
+        }
+    }
+}
+
+/// Ariadne / Future-Req 再利用証明書に共通するヘッダ項目。
+pub(super) struct ReuseCertHeader<'a> {
+    pub(super) change: &'a str,
+    pub(super) snapshot: &'a str,
+    pub(super) domain_str: &'a str,
+    pub(super) domain: CoeffDomain,
+    pub(super) linear: bool,
+    pub(super) snapshot_digest: &'a str,
+    pub(super) law_structure_digest: &'a str,
+    pub(super) law_module: Option<&'a str>,
+    pub(super) req_bindings: &'a WireJson,
+}
+
+impl<'a> ReuseCertHeader<'a> {
+    pub(super) fn parse(obj: &'a WireJsonObject) -> IrResult<Self> {
+        let change = req_str(obj, "change")?;
+        let snapshot = req_str(obj, "snapshot")?;
+        let domain_str = req_str(obj, "domain")?;
+        let domain = parse_coeff_domain_tag(domain_str).ok_or_else(|| {
+            IrError::invalid(
+                "corrupt_reuse_cert",
+                format!("invalid domain `{domain_str}`"),
+            )
+        })?;
+        let linear = obj
+            .get("linear")
+            .and_then(|v| v.as_bool("linear").ok())
+            .unwrap_or(false);
+        let snapshot_digest = req_str(obj, "snapshot_digest")?;
+        let law_structure_digest = req_str(obj, "law_structure_digest")?;
+        let law_module = obj
+            .get("law_module")
+            .and_then(|v| match v {
+                WireJson::Null => Some(None),
+                WireJson::Str(s) => Some(Some(s.as_str())),
+                _ => None,
+            })
+            .ok_or_else(|| IrError::invalid("corrupt_reuse_cert", "invalid `law_module`"))?;
+        let req_bindings = obj
+            .get("req_bindings")
+            .ok_or_else(|| IrError::invalid("corrupt_reuse_cert", "missing `req_bindings`"))?;
+        Ok(Self {
+            change,
+            snapshot,
+            domain_str,
+            domain,
+            linear,
+            snapshot_digest,
+            law_structure_digest,
+            law_module,
+            req_bindings,
+        })
+    }
+}
+
+pub(super) fn req_str<'a>(obj: &'a WireJsonObject, key: &str) -> IrResult<&'a str> {
+    obj.get(key)
+        .and_then(|v| v.as_str(key).ok())
+        .ok_or_else(|| IrError::invalid("corrupt_reuse_cert", format!("missing `{key}`")))
+}
+
+pub(super) fn req_arr<'a>(obj: &'a WireJsonObject, key: &str) -> IrResult<&'a [WireJson]> {
+    obj.get(key)
+        .and_then(|v| v.as_arr(key).ok())
+        .ok_or_else(|| IrError::invalid("corrupt_reuse_cert", format!("missing `{key}`")))
+}
+
+pub(super) fn req_obj<'a>(obj: &'a WireJsonObject, key: &str) -> IrResult<&'a WireJsonObject> {
+    obj.get(key)
+        .and_then(|v| v.as_obj(key).ok())
+        .ok_or_else(|| IrError::invalid("corrupt_reuse_cert", format!("missing `{key}`")))
+}
+
+pub(super) fn req_str_vec(
+    obj: &WireJsonObject,
+    key: &str,
+    elem_label: &str,
+) -> IrResult<Vec<String>> {
+    req_arr(obj, key)?
+        .iter()
+        .map(|el| el.as_str(elem_label).map(ToOwned::to_owned))
+        .collect()
+}
+
+pub(super) fn verify_reuse_snapshot(
+    ctx: &CompileCtx<'_>,
+    req: &SolveRequest,
+    handle: &str,
+    header: &ReuseCertHeader<'_>,
+) -> IrResult<Result<String, ReuseMismatch>> {
+    let target_snap = if let Some(s) = &req.snapshot {
+        s.clone()
+    } else if ctx.ir.object_model.snapshots.contains_key(header.snapshot) {
+        header.snapshot.to_owned()
+    } else {
+        return Ok(Err(ReuseMismatch::new(
+            "snapshot_mismatch",
+            format!(
+                "saved snapshot `{}` does not exist in current workspace",
+                header.snapshot
+            ),
+        )));
+    };
+    if target_snap != header.snapshot {
+        return Ok(Err(ReuseMismatch::new(
+            "snapshot_mismatch",
+            format!(
+                "requested snapshot `{target_snap}` differs from handle snapshot `{}`",
+                header.snapshot
+            ),
+        )));
+    }
+    let cur_snap_digest = compute_snapshot_digest(ctx.ir, &target_snap)?;
+    if cur_snap_digest != header.snapshot_digest {
+        return Ok(Err(ReuseMismatch::new(
+            "snapshot_values_mismatch",
+            format!("snapshot `{target_snap}` field values changed since handle `{handle}`"),
+        )));
+    }
+    Ok(Ok(target_snap))
+}
+
+pub(super) fn verify_reuse_law_module(
+    req: &SolveRequest,
+    header: &ReuseCertHeader<'_>,
+) -> Result<(), ReuseMismatch> {
+    if let Some(lm) = &req.law_module
+        && header.law_module != Some(lm.as_str())
+    {
+        return Err(ReuseMismatch::new(
+            "law_module_mismatch",
+            format!(
+                "`--law-module {lm}` does not match handle law_module `{}`",
+                header.law_module.unwrap_or("<all>")
+            ),
+        ));
+    }
+    Ok(())
+}
+
+pub(super) fn verify_reuse_bindings(
+    req: &SolveRequest,
+    handle: &str,
+    header: &ReuseCertHeader<'_>,
+) -> Result<(), ReuseMismatch> {
+    if &encode_req_bindings_wire(&req.bindings) != header.req_bindings {
+        return Err(ReuseMismatch::new(
+            "bindings_mismatch",
+            format!("`--bind` bindings differ from source handle `{handle}`"),
+        ));
+    }
+    Ok(())
+}
+
+pub(super) fn encode_inv_for_digest(inv: &IrInvariant) -> WireJson {
+    let eparams: Vec<WireJson> = inv
+        .entity_params
+        .iter()
+        .map(|(n, ty)| WireJson::Str(format!("{n}:{ty:?}")))
+        .collect();
+    WireJson::obj([
+        ("qname", WireJson::Str(inv.qname.clone())),
+        ("role", WireJson::Str(format!("{:?}", inv.role))),
+        ("entity_params", WireJson::Arr(eparams)),
+        ("body", WireJson::Str(format_typed_expr(&inv.body))),
+        (
+            "when",
+            inv.when_expr
+                .as_ref()
+                .map_or(WireJson::Null, |w| WireJson::Str(format_typed_expr(w))),
+        ),
+    ])
+}
 
 pub(crate) fn format_coeff_domain_tag(domain: &CoeffDomain) -> String {
     match domain {
@@ -152,15 +363,13 @@ pub(super) fn parse_rat_scalar(raw: &str) -> IrResult<Rat> {
     }
 }
 
-pub(super) fn parse_fp_scalar(raw: &str, p: &BigUint) -> IrResult<FpElem> {
+pub(super) fn parse_fp_scalar(raw: &str, zero: &FpElem) -> IrResult<FpElem> {
     let n = BigInt::from_str(raw.trim()).map_err(|_| {
         IrError::usage(
             "invalid_req_dir_value",
             format!("invalid Fp scalar `{raw}`"),
         )
     })?;
-    let zero = FpElem::try_zero(p.clone())
-        .map_err(|e| IrError::invalid("invalid_modulus", e.to_string()))?;
     Ok(zero.with_same_modulus(n))
 }
 
@@ -212,7 +421,7 @@ pub(crate) fn run_solve_from_handle(
         .from_handle
         .as_deref()
         .ok_or_else(|| IrError::usage("missing_from_handle", "`--from` requires a handle"))?;
-    let href = archsig_ir::HandleRef::parse(raw_handle)?;
+    let href = HandleRef::parse(raw_handle)?;
     let handle = href.handle.as_str();
 
     let state_dir = ctx.state_dir.ok_or_else(|| {
@@ -255,119 +464,7 @@ pub(crate) fn run_solve_from_handle(
     if let Some(ps_w) = source_ev.certificates.get("pareto_scopes")
         && let Ok(ps_obj) = ps_w.as_obj("pareto_scopes")
     {
-        let idx = href.candidate_index.unwrap_or(0);
-        let cand = stored
-            .envelope
-            .candidates
-            .iter()
-            .find(|c| c.index == idx)
-            .ok_or_else(|| {
-                IrError::invalid(
-                    "out_of_range_candidate",
-                    format!(
-                        "candidate index #{idx} out of range for handle `{handle}` (count {})",
-                        stored.envelope.candidates.len()
-                    ),
-                )
-            })?;
-        let scope_id = match &cand.payload {
-            WireJson::Obj(m) => m
-                .get("scope_id")
-                .and_then(|v| v.as_str("scope_id").ok())
-                .map(str::to_owned),
-            _ => None,
-        };
-        let src_snap = ps_obj
-            .get("snapshot")
-            .and_then(|v| v.as_str("snapshot").ok())
-            .map(str::to_owned);
-        let src_change = ps_obj
-            .get("change")
-            .and_then(|v| v.as_str("change").ok())
-            .map(str::to_owned);
-        let eff_change = if !req.change.is_empty() {
-            req.change.clone()
-        } else if let Some(c) = src_change {
-            c
-        } else {
-            return Err(IrError::usage(
-                "missing_change",
-                "`solve --from <pareto_handle>` could not determine target `--change`",
-            ));
-        };
-        let eff_snap = req.snapshot.clone().or(src_snap);
-
-        let allowed_slots: std::collections::BTreeSet<String> =
-            if let Some(explicit) = &req.allow_scope {
-                explicit.iter().cloned().collect()
-            } else if let Some(sid) = scope_id.as_deref()
-                && let Some(WireJson::Obj(scopes_map)) = ps_obj.get("scopes")
-                && let Some(WireJson::Arr(arr)) = scopes_map.get(sid)
-            {
-                arr.iter()
-                    .filter_map(|v| v.as_str("scope_slot").ok().map(str::to_owned))
-                    .collect()
-            } else {
-                return Err(IrError::invalid(
-                    "invalid_pareto_scope",
-                    format!(
-                        "pareto candidate `{raw_handle}` does not map to a concrete scope slot set"
-                    ),
-                ));
-            };
-
-        let ch = resolve_change_in_mod(ctx.ir, &eff_change, req.law_module.as_deref())?;
-        let resolved_snap = archsig_eval::resolve_target_snapshot(ctx.ir, eff_snap.as_deref())
-            .map_err(crate::shigure_bridge::eval_err_to_ir)?;
-        let snap = &ctx.ir.object_model.snapshots[&resolved_snap];
-
-        let mut freeze_slots = req.freeze_slots.clone();
-        for (subj_id, subj) in &snap.subjects {
-            for rule in &ch.allows {
-                if crate::inv_support::entity_matches_qname(&subj.type_qname, &rule.type_field.0) {
-                    let slot_key = format!("{subj_id}.{}", rule.type_field.1);
-                    if !allowed_slots.contains(&slot_key) && !freeze_slots.contains(&slot_key) {
-                        freeze_slots.push(slot_key);
-                    }
-                }
-            }
-        }
-        let saved_targets: Vec<String> = ps_obj
-            .get("targets")
-            .and_then(|v| match v {
-                WireJson::Arr(arr) => Some(
-                    arr.iter()
-                        .filter_map(|x| x.as_str("target").ok().map(str::to_owned))
-                        .collect(),
-                ),
-                _ => None,
-            })
-            .unwrap_or_default();
-        let mut req_targets_sorted = req.targets.clone();
-        req_targets_sorted.sort();
-        let mut saved_targets_sorted = saved_targets;
-        saved_targets_sorted.sort();
-        if req_targets_sorted != saved_targets_sorted {
-            return handle_precondition_mismatch(
-                ctx,
-                req,
-                handle,
-                "targets_mismatch",
-                format!(
-                    "pareto scope handle `{handle}` was computed for targets {:?}, which differs from requested targets {:?}",
-                    saved_targets_sorted, req_targets_sorted
-                ),
-            );
-        }
-
-        let mut synth_req = req.clone();
-        synth_req.change = eff_change;
-        synth_req.snapshot = Some(resolved_snap);
-        synth_req.from_handle = None;
-        synth_req.allow_scope = None;
-        synth_req.freeze_slots = freeze_slots;
-        synth_req.mode = crate::solve::SolveMode::default();
-        return crate::solve::compile_and_run_solve_no_reuse(ctx, &synth_req, 1);
+        return reuse_pareto_scope_handle(ctx, req, raw_handle, &href, &stored, ps_obj);
     }
 
     // 再利用可能構造を含まない `solve` ハンドル: 暗黙流用せずフォールバックまたは fail-closed
@@ -380,6 +477,127 @@ pub(crate) fn run_solve_from_handle(
             "handle `{handle}` does not contain a reusable Ariadne impossibility certificate, future-req movable-direction image, or Pareto scope certificate"
         ),
     )
+}
+
+fn reuse_pareto_scope_handle(
+    ctx: &CompileCtx<'_>,
+    req: &SolveRequest,
+    raw_handle: &str,
+    href: &HandleRef,
+    stored: &StoredHandle,
+    ps_obj: &WireJsonObject,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let handle = href.handle.as_str();
+    let idx = href.candidate_index.unwrap_or(0);
+    let cand = stored
+        .envelope
+        .candidates
+        .iter()
+        .find(|c| c.index == idx)
+        .ok_or_else(|| {
+            IrError::invalid(
+                "out_of_range_candidate",
+                format!(
+                    "candidate index #{idx} out of range for handle `{handle}` (count {})",
+                    stored.envelope.candidates.len()
+                ),
+            )
+        })?;
+    let scope_id = match &cand.payload {
+        WireJson::Obj(m) => m
+            .get("scope_id")
+            .and_then(|v| v.as_str("scope_id").ok())
+            .map(str::to_owned),
+        _ => None,
+    };
+    let src_snap = ps_obj
+        .get("snapshot")
+        .and_then(|v| v.as_str("snapshot").ok())
+        .map(str::to_owned);
+    let src_change = ps_obj
+        .get("change")
+        .and_then(|v| v.as_str("change").ok())
+        .map(str::to_owned);
+    let eff_change = if !req.change.is_empty() {
+        req.change.clone()
+    } else if let Some(c) = src_change {
+        c
+    } else {
+        return Err(IrError::usage(
+            "missing_change",
+            "`solve --from <pareto_handle>` could not determine target `--change`",
+        ));
+    };
+    let eff_snap = req.snapshot.clone().or(src_snap);
+
+    let allowed_slots: BTreeSet<String> = if let Some(explicit) = &req.allow_scope {
+        explicit.iter().cloned().collect()
+    } else if let Some(sid) = scope_id.as_deref()
+        && let Some(WireJson::Obj(scopes_map)) = ps_obj.get("scopes")
+        && let Some(WireJson::Arr(arr)) = scopes_map.get(sid)
+    {
+        arr.iter()
+            .filter_map(|v| v.as_str("scope_slot").ok().map(str::to_owned))
+            .collect()
+    } else {
+        return Err(IrError::invalid(
+            "invalid_pareto_scope",
+            format!("pareto candidate `{raw_handle}` does not map to a concrete scope slot set"),
+        ));
+    };
+
+    let ch = resolve_change_in_mod(ctx.ir, &eff_change, req.law_module.as_deref())?;
+    let resolved_snap = archsig_eval::resolve_target_snapshot(ctx.ir, eff_snap.as_deref())
+        .map_err(crate::shigure_bridge::eval_err_to_ir)?;
+    let snap = &ctx.ir.object_model.snapshots[&resolved_snap];
+
+    let mut freeze_slots = req.freeze_slots.clone();
+    for (subj_id, subj) in &snap.subjects {
+        for rule in &ch.allows {
+            if crate::inv_support::entity_matches_qname(&subj.type_qname, &rule.type_field.0) {
+                let slot_key = format!("{subj_id}.{}", rule.type_field.1);
+                if !allowed_slots.contains(&slot_key) && !freeze_slots.contains(&slot_key) {
+                    freeze_slots.push(slot_key);
+                }
+            }
+        }
+    }
+    let saved_targets: Vec<String> = ps_obj
+        .get("targets")
+        .and_then(|v| match v {
+            WireJson::Arr(arr) => Some(
+                arr.iter()
+                    .filter_map(|x| x.as_str("target").ok().map(str::to_owned))
+                    .collect(),
+            ),
+            _ => None,
+        })
+        .unwrap_or_default();
+    let mut req_targets_sorted = req.targets.clone();
+    req_targets_sorted.sort();
+    let mut saved_targets_sorted = saved_targets;
+    saved_targets_sorted.sort();
+    if req_targets_sorted != saved_targets_sorted {
+        return handle_precondition_mismatch(
+            ctx,
+            req,
+            handle,
+            "targets_mismatch",
+            format!(
+                "pareto scope handle `{handle}` was computed for targets {:?}, which differs from requested targets {:?}",
+                saved_targets_sorted, req_targets_sorted
+            ),
+        );
+    }
+
+    let mut synth_req = req.clone();
+    synth_req.change = eff_change;
+    synth_req.snapshot = Some(resolved_snap);
+    synth_req.from_handle = None;
+    synth_req.allow_scope = None;
+    synth_req.freeze_slots = freeze_slots;
+    synth_req.mode = SolveMode::default();
+    compile_and_run_solve_no_reuse(ctx, &synth_req, 1)
 }
 
 /// 適用前提不一致または独立検算失敗時の共通処理（決して暗黙流用しない・通常 `solve` ハンドルを上書きしない）:
