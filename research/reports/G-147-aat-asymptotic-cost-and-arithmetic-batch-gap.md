@@ -998,8 +998,16 @@ $`e_iXe_j=0\ (i\gt j)`$ と $`X=0`$ を $`E`$ に、$`f=\sum_i e_i X e_i`$ を�
   同稿は停止まで $`T_0`$ 段なら規格化した違反が高々 $`16^{-T_0}`$ となることも明記する。
   §9.2 では有限の実現がいくら大きくても、拡張後の**全体**で $`h=I`$ としてよい。
   第一組が全体のごく一部でも、その大きさが率の差を決めることはない。ここで (16) を拡張**前**に課すことが効く。
-* [Chen の線形像](https://github.com/Crykkkk/math/blob/d0d7f7acbf58742e48ebfdee7392eb766ed69e6f/preprints/universal-images/source/main.tex) と [Dugongue の階数錐の切断](https://github.com/Dugongue/MathProofs/blob/2a1e5a5ff0a33bd616278199f1dfa36f52ed8fb6/UniversalRank/RankCone.md) の主要な主張は支持等式で指定した面を含む。
-  T と (15) ではそのような厳密な等式を制約として先に許す必要がない。
+* [Chen の線形像 §7](https://github.com/Crykkkk/math/blob/d0d7f7acbf58742e48ebfdee7392eb766ed69e6f/preprints/universal-images/source/main.tex#L782-L799) では、関数従属性と独立性の違反に対する費用の和を $`p_\Sigma`$ とし、全ての有限な同時分布で $`H(Y)\le c\,p_\Sigma`$ となる最小の倍率を調べる。
+  エントロピーベクトルの集合の閉包全体で、違反が零なら $`H(Y)=0`$ という約束の下でも、有限の倍率の存在判定は $`\Sigma^0_2`$ 完全である。
+  最小の倍率を1か2に限っても、どちらであるかの判別は決定不能である。
+  同じ構成で、どの体上の線形階数でも同じ値を得る。
+  [Dugongue の階数錐の切断 §7](https://github.com/Dugongue/MathProofs/blob/2a1e5a5ff0a33bd616278199f1dfa36f52ed8fb6/UniversalRank/RankCone.md?plain=1#L146-L177) でも、指定した面の外まで評価する。
+  構成した式 $`g`$ と違反の和 $`\delta`$ について、次元を正規化した断面全体で $`g\ge -L\delta`$ となる整数 $`L`$ をプログラムから計算する。斉次化すれば錐全体で成り立つ。
+  違反を許したまま費用と比較する点は (12)、(15) と共通する。
+  T が求めるのは、積が有限種類の既存の実現を全て保つ拡張を観測より先に一度だけ作り、その後どの観測を選んでも必ず停止して倍率を計算することである。
+  有限恒等式ならその倍率が §7 の任意の可換代数と全件数で通用すればよく、最小値は要らない。
+  T を仮定した §9.3 の整数と固定有限体の例では、(18) を件数ごとに最小化したとき、一件あたりの費用の極限が $`0`$ と $`1/r`$ に分かれる。
   [Ryan の標数零での階数環](https://github.com/jackryan225/rank-rings-char0/blob/845af47a6d98402753f65458f676b2a1c4781975/README.md) の標数零の体上の超積への写像の障害も、全正標数と混合標数での (12) の成否を決めない。
 
 [開予想] **算術側。** [n1036 §15.13][n36] の構成は指定した非零のモノイドを実現する。
