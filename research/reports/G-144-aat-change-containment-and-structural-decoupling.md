@@ -5707,3 +5707,784 @@ $F=F_D(k,c;0)$ は以前の $F_D(k,c)$ である。同じ段で後から何回�
 特に十一要求で (15.24) の指数は 21、元の半径は 26 なので、
 $q=3,8,19$ で第二説に対応する予測は $26,29,40$、第一説なら $29,34,45$ である。
 これまでと同様、一例だけの小さい値では最悪値への反証としない。
+
+<a id="input-theorem"></a>
+### 16.8　入力の範囲を変えたときの正確な値
+
+[開予想] **無条件に得られる区間。** $E=E_D(k,c),\ g=\gamma_D(k,c)$ のとき
+$$
+   \max(F,q+E)\ \le\ F_D(k,c;q)\ \le\ \max(c-1+g,q+E).                       \tag{16.9}
+$$
+下限の左側は定数の入力を含むからである。$E$ を達成する有限個の $L_I$ を選び、
+$W_I=L_I\cap k[t]^D$ を使う (15.1) にする。半径 $r$ で発行できれば、
+初期変更と全候補の包 $X$ は (15.10) を満たし $t^q V$ を含む。
+$s^r R X$ は (15.24) の全ての更新で固定され、$s^{r-q}R^D$ を含むため $r\ge q+E$ である。
+
+[開予想] 上限には右端を $r$ として §16.1 の切り戻しを使う。
+$Y=t^r Z$ は $t^q R^D$ を含み、さらに $r\ge c-1+g$ なので同じ補正ができる。
+同じ証明は新しい入力を毎期の**全候補に別々に加える**場合も通る。
+局所の応答を (15.10) の係数倍で足した後、$k[t]_{\le q}^D$ にある任意の値を足しても
+$X$ から出ない。次回の入力型に合わせた射影も許される。
+従って従来の段階ごとの積算 $q+F$ と違って、最初の段で払った空き日付の費用を
+毎段加えるとは限らない。
+
+[開予想] $q\ge 2c-1$ なら $g\le E+c$ より無条件で下限と一致する。
+特に **$E$ は広い入力を受けた後の追加日数**でもある。
+有限の環なら §16.3 と同じ探索の最後に $B_e$ の代わりに $Z$ を調べて計算できる。
+候補 A なら全ての $q$ で
+$$
+           F_D(k,c;q)=\max(c-1+\gamma_D(k,c),q+E_D(k,c)).                    \tag{16.10}
+$$
+有界性だけ、あるいは (15.6) だけからは $q$ が小さい側の値が出ない。
+
+[反証済み no-go] **競合の判定。** §16.7 の三例は (16.9) の上下が一致し、
+答えは 6、9、6 である。第一説と第三説はそれぞれ一成分と二成分で退けられる。
+一系での最小値に (16.10) をそのまま使うこともできない。体で一成分、
+$W=\langle1,t^c\rangle$ だけなら $E(W)=0$、元の最小値は $c$。
+$c\ge2$ で $q=1$ なら、$t$ の表示で定数列に掛ける係数の一次項が消せないので、
+$t^c$ を掛ける候補で $c+1$ が必要である。
+
+[有限計算で支持された予想] 法 4、幅 2 の §15.22 の三方向では
+$q=0,1,2,3,4,6$ で $q+3$、十一要求では $q=3,8,19$ で $26,29,40$ が正確な値であった。
+二成分の体の例では $q=6$ の下限を一要求でも作れるが、$q=0$ の場合の一要求の 3 と
+全系での 5 は異なる。検算は [§17 の発行手続き](#word-construction)の末尾に合わせて載せた。
+
+<a id="same-position"></a>
+### 16.9　非線形な再計算を何段も繰り返す
+
+[開予想] **同じ一軸での合成。** [§14.14](evidence/G-144-cycles-07-12.md#cascade) の順序で
+各段 $b$ の全試験を幅 $c_b$ とする。段ごとに $D_b$ を指定し、要求数は全てを動かす。
+同じ外部の要求、同じ候補名を選び、各段の今の式を満たす候補それぞれに、
+前の諸段の現状態と確定済み候補からの値を加える。次の入力になるのはその加算後の値である。
+加える規則は、前の諸段の最大半径が $z$ なら半径 $g_b+d_b z$ 以内の任意の関数でよい。
+$g_b\ge0,\ d_b\ge1$ は整数。段の局所試験ではこの加算を外す。
+異なる日や部門の値の積、整数の多項式、条件に反応して変わる引当てなどが入る。
+局所試験を通すべき基本の式は (13.1) であり、補正は過去と時点を読むことも許す。
+その場合の $z$ はその時点までの低い段の最大である。
+
+[開予想] $F_b(q)=F_{D_b}(k,c_b;q)$ とする。次の $r_b$ は第 $b$ 段までを
+発行するのに必要な最良の一律半径である。
+$$
+  r_1=F_1(0),\quad q_b=g_b+d_b r_{b-1},\quad
+  r_b=F_b(q_b)
+      \ \overset{\text{候補 A}}{=}\,
+       \max\{c_b-1+\gamma_{D_b}(k,c_b),\ q_b+E_{D_b}(k,c_b)\}.                \tag{16.11}
+$$
+最初の $F_1$ は第一段を指す。無条件の中間の等式には任意の分岐を許し、
+最後の式では $q_b\ge2c_b-1$ の段を評価するだけなら (16.9) が使える。
+$E$ が主項のときも前段の未決値に $d_b$ を掛けている。
+一つの段の式だけ解けば済むという意味ではない。
+
+[開予想] **上界。** 第 $b$ 段単独で $q_b$ までの各単位入力から続けられる
+応答の包 $X$ を取る。全ての型の各入力について一つずつ戦略を取り、全ての到達状態を
+型ごとに足す。(13.1) よりこの包で応答でき、$k[t]_{\le q_b}^{D_b}$ を含むので、
+先に確定した値からの加算を何度受けても同じ $X$ に入る。$r_b\ge q_b\ge r_{b-1}$。
+この上界では補正を加える前の候補も同じ範囲に置ける。
+
+[開予想] **下界。** 一段で最悪値を実現する有限の系は常にあり、(15.1) の一つの型でよい。
+半径 $r_b-1$ で全ての入力から続けられなければ、ある一つの $t^i e_j$ から続けられない。
+各入力を実際に見てから個別の戦略を使えるからである。前段までの下限を使い切る系に、
+この段のそのような系を合わせる。要求名は和集合とし、自分の段に関係ない要求と
+余分な候補は零を返す。前段で費用が出た候補を読めるので、
+その段の今の状態 $x$ の半径を $r_{b-1}$ 以上にできる。
+ここで別の要求でその状態から、半径 $z$ の非零の訂正があり $i\le g_b+d_b z$ なら
+$t^i e_j$ の再計算を指示し、それ以外は零にする。必要な要求と候補は有限で、
+加算を外せば零を出すだけである。従って全ての局所試験が保たれ、
+この先の戦略に前段の履歴を与えても下界が出る。途中の失敗は必ず有限の履歴で起こせる。
+半径を一つ下げた有限長の加群から、続けられない値を順に除けばよい（次節）。
+
+[開予想] 帰納で維持する下界は、第 $b$ 段**自身**の候補に所定の半径が出ることである。
+一段目では $r_1\ge c_1>0$ なので入力自身では達しない。次からは引渡し用の候補自体が
+下界に達するか、その候補を選んだ後の単独の段で達する。
+他の段が既にもっと広がっていてもこの議論は使える。
+
+[開予想] **本当に積だけでも下限が出る範囲。** 体上では、単なる分岐を使わず
+[§14.16](evidence/G-144-cycles-07-12.md#nonlinear-cost) の多項式だけで (16.11) が正確である。
+一般の $k$ では、各日の非零を 1、零を 0 と読む値の積も許せば、(16.10) の下限まで同じである。
+実際、$F_b(0)$ の項にはこの段から始めればよい。
+$q_b+E$ の項には $E$ を達成する $L_I$ と (15.1) の発行を使う。
+前の段の最大次数 $z$ の成分を $u$ として
+$$
+                        t^{g_b}u^{d_b} e_j
+$$
+を全 $j$ に一つずつ追加の要求で選べるようにする。一般の $k$ で分岐を許す場合は
+$u$ の係数を上記の零と 1 に替えてから積を取る。
+こうして得る多項式の先頭は単元であり、$R$ 上では $t^{g_b+d_b z}$ と単元の積となる。
+全ての $j$ の先で続けられたなら、今後の全状態の包を取った §16.8 の証明が通り、
+$r\ge g_b+d_b z+E$ が必要である。冪零元にそのまま二乗を使うと、
+法 4 で $2t$ の二乗が零になり、この証明の一手が失敗する。
+
+[開予想] **境界。** 同じ段へ戻す入力に任意の積を許せば、一成分二要求で破れる。
+最初は $y=t$ を発行する定数多項式、もう一つは $y=x^2$ とするとどちらも単独で幅一である。
+零を保つ規則だけでも、最初を $y\equiv tx\bmod t^2$（局所では $y=t x(0)$ を選ぶ）とすればよい。
+$1$ から最初の要求の後に何度でも二乗を選べると、最小の非零次数が毎回倍になり、
+単位係数が残る。これは一成分で一つの局所試験を通しても足りない最小の要求数である。
+
+[開予想] **同じ積での実例。** 法 4 の一成分で、最低次数を固定する §15.8 の $c=2$ の
+$f,e,u_1$（$a_1=2$）を第一段とする。第二段は $y=2t^2x$ とし、
+別の要求で前段の現状態 $x$ から $t x^2$ を受け取る。各要求は自分の段以外は零を返す。
+$f,e$ の後に必ず三次で係数 1 が最初に現れ、ここから引き渡して第二段で 9 日目の
+値 2 が必要となる。$u_1$ の後なら二乗は消える。$f,e$ では法の次数で切り、
+その実装の全履歴で 9 以内にできる。
+同じ引渡しで $x$ の各日を訂正の有無に替えた後に二乗すると、$f,e,u_1$ の順で
+少なくとも五次まで残り、必要な日が $2\cdot5+1+2=13$ に延びる。
+これは (16.9) と (16.11) の上限にも一致する。
+
+[開予想] 体での検査は第一段が二成分 $(x,y)$、候補は一つずつで
+$(t^c y,0),(ty,0)$、または $x=t^c u+v$ の解 $(u,v)$ を発行する。
+三つ目では商と余りを取れば、初めの二つの片方だけとの組なら幅 $c$ に留まる。
+全要求では $y=1$ から二番目と三番目を $c-1$ 回繰り返すと、
+$y$ の $t^c$ 未満の部分が $t^{c-1}$ となる。最初の要求で少なくとも $2c-1$ に達する。
+$tx^2$ を第二段の一座標へ渡し、次に $t^3$ 倍で別の座標へ移して終えると、
+この成分は消えず $1+2(2c-1)+3$ になる。幅 3 の二成分で $E_2=3$、
+$F_2(0)=5$ なので、$c\ge2$ で (16.11) を使い切る。$c=1$ でもこの二段は 6 である。
+
+<details>
+<summary>二段を合わせた到達状態の全探索と同じ段に積を返した場合</summary>
+
+[有限計算で支持された予想] 前半は前記の商と余りによる戦略を固定して全ての要求を許し、状態数と最長の日付を出す。最後は単位変更に一回作用させ、同じ段に二乗を 7 回返す。
+
+```python
+# Breadth first over ALL requests. Each update is a polynomial in t with integer residues.
+from collections import deque
+def clean(p,m):
+    return tuple(x%m for x in p[:max([0]+[i+1 for i,x in enumerate(p) if x%m])])
+def scale(p,a,i,m):
+    return clean((0,)*i+tuple(a*x for x in p),m)
+def sq(p,i,m,flag):
+    p=tuple(int(bool(x)) for x in p) if flag else p
+    w=[0]*(i+2*len(p))
+    for a,u in enumerate(p):
+        for b,v in enumerate(p):w[a+b+i]+=u*v
+    return clean(w,m)
+def bfs(first,step):
+    seen=set()
+    Q=deque(first)
+    peak=[0,0]
+    while Q:
+        w=Q.popleft()
+        if w in seen:continue
+        seen.add(w)
+        for i,p in enumerate(w):
+            peak[int(i==len(w)-1)]=max(peak[int(i==len(w)-1)],len(p)-1)
+        Q.extend(step(*w))
+    return len(seen),peak
+def field(m,c,j,d):
+    # Third coordinate is the second coordinate of the second stage.
+    # Add a fourth for its shifted output, which never feeds back.
+    def step(x,y,z,w):
+        yield scale(y,1,c,m),(),(),()
+        yield scale(y,1,1,m),(),(),()
+        yield clean(x[c:],m),clean(x[:c],m),(),()
+        yield (),(),sq(x,j,m,False),()
+        yield (),(),(),scale(z,1,d,m)
+    n,p=bfs([(x,y,z,w) for x,y in (((),()),((1,),()),((),(1,)))
+             for z,w in (((),()),((1,),()),((),(1,)))],step)
+    assert p[1]==j+2*(2*c-1)+d
+    return n,p[1]
+def mod4(flag):
+    def step(x,y):
+        yield scale(x[:1],1,1,4),()
+        yield scale(x[:2],1,2,4),()
+        yield scale(x,2,2,4),()
+        yield (),sq(x,1,4,flag)
+        yield (),scale(y,2,2,4)
+    return bfs([(x,y) for x in ((),(1,)) for y in ((),(1,))],step)
+for m in (2,3,5):
+    print('field',m,[field(m,c,1,3) for c in range(1,6)])
+print('mod 4, values and flags',mod4(False),mod4(True))
+assert mod4(False)[1]==[5,9] and mod4(True)[1]==[5,13]
+for m in (2,3,4,8,9,65536):
+    x=(0,1)
+    for i in range(7):
+        assert len(x)==1+(1<<i)
+        x=sq(x,0,m,False)
+print('same-stage squaring starts at',len(x)-1)
+```
+
+```text
+field 2 [(15, 6), (22, 10), (29, 14), (36, 18), (43, 22)]
+field 3 [(15, 6), (22, 10), (29, 14), (36, 18), (43, 22)]
+field 5 [(15, 6), (22, 10), (29, 14), (36, 18), (43, 22)]
+mod 4, values and flags (20, [5, 9]) (24, [5, 13])
+same-stage squaring starts at 128
+```
+
+</details>
+
+<a id="history-price"></a>
+### 16.10　毎回の選択で、同じ履歴の全知の修復からどれだけ遅れるか
+
+[開予想] **問い。** [n1029 の (19) と §9.1 の (101)](../../docs/note/n1029_locality_of_irreversible_change.md)
+に戻る。前節の非線形の段を使い、全知なら一つの履歴 $w$ ごとに何日で済むかと、
+全履歴に先を見ずに答える**同じ戦略**がその $w$ で使う日数を比較する。
+$w$ には各段独立の零または単位の初期変更、要求、発行後の読取り名、次の読取り条件、
+停止時点を含める。任意の組と停止を許し、選んだ値にかかわらず同じ履歴を再生できる。
+戦略には履歴、内部の計算、今の値による分岐を許す。零の半径は 0 とする。
+$H_\sigma(w)$ は因果戦略 $\sigma$ での最大半径、
+$B(w)$ は全知でのその履歴の最小値である。両方で読まれなかった候補も数える。
+(19) が比べる履歴ごとの差の最善の定数を、この時間依存の発行について求める。
+(19) の固定した線形表示での $O(1)$ を改めて主張するものではない。
+
+[開予想] **最後の読取り。** 発行された一候補を外部が選び、その最終段の二つの成分の
+各日 $i$ の差を $a_i,b_i$ として、その日付に属する積の訂正
+$$
+       (l_i+a_i)(p_i+b_i)-l_i p_i=a_i b_i+l_i b_i+p_i a_i
+                        \quad\text{を日付 }d i+g\text{ に発行する。}          \tag{16.12}
+$$
+$d\ge1,\ g\ge0$。最終段は一つの型で二成分以上とし、異なる二座標も基準値 $(l_i,p_i)$ も
+最初の発行後に外部が決める。三通り $(0,0),(1,0),(0,1)$ があればよい。
+同じ二座標を全日に使える。選ばれた元の候補が次の状態となり、この報告も費用に入る。
+報告のない場合も扱い、そのときは $d=1,g=0$ と読み、型の制限も外す。
+
+[開予想] **答え。** $\ell$ 段、$k$ の加群としての長さを $L$、上限 $N$ 期までの非空履歴を使う。
+$N=\infty$ なら全ての有限の履歴と無限履歴をともに許す。
+$r_b$ は (16.11) の無条件の再帰である。すると
+$$
+       \boxed{\displaystyle
+       \max_{\text{系}}\ \min_\sigma\ \sup_w
+        (H_\sigma(w)-B(w))=d r_\ell+g,\qquad
+       N\ge \ell + L\sum_{b=1}^{\ell}D_b r_b .}                            \tag{16.13}
+$$
+特に通常の翌日訂正なら、一段では $F_D(k,c)+1$ そのものになる。
+これまでの [§14.26](evidence/G-144-cycles-07-12.md#foreknowledge) では、
+二つの最大値を別々に取った差と、全知の値が一定になる部分族を中心に扱った。
+ここでは個々の最小値が異なってよく、各履歴で先に差を取る。
+
+[開予想] **証明。** 上限は (16.11) と $B(w)\ge0$ から、一つの戦略で全期間に通用する。
+下限の一段分を見る。半径 $r_b-1$ 以下の全状態 $P_0$ から、
+どの要求にも全候補を $P_j$ に取れる $P_0$ の入力全体を $P_{j+1}$ とする。
+加算前の式が線形なので下降する部分加群列となり、$D_b r_b L$ 回で安定する。
+安定した部分からは続けられる。$P_{j+1}$ 外の入力なら既に半径超過か、
+一つの要求でどんな発行にも $P_j$ 外の候補を出させてそれを選べる。
+よって §16.9 の各段の下限までにこの回数、段間の引渡しは一回ずつでよい。
+
+[開予想] 第一段の下限を強制できる単位 $u$ を取り、最初に分配 $x=y_1+y_2$ を要求する。
+ほかの段は零から始め、この要求では零を出す。(13.1) の通常の一要求である。
+任意の $D_1$ 要求の試験は保たれる。この要求を除いた局所の包で $(x,0)$ を発行できる。
+どの分け方でも片方は先の安定部分の外なので、そこから前節の下限を最後まで出せる。
+最後の最大次数の非零の座標を含む対を取り、(16.12) の三つの値のどれかを非零にできる。
+三つとも零なら、差を取って $a_i=b_i=0$ になるからである。
+これは相手の戦略を固定して**一つの許された履歴を探す**議論である。
+この履歴を知っていれば初手で読まれる側に零、反対側に $u$ を置ける。
+以降、全て零で済む。下限で使った全ての引渡しは零を保つためである。
+したがって同じ履歴で $B(w)=0$。指示された停止または以後の任意の延長も許される。
+
+[開予想] **式の意味と鋭さ。** 基準値がともに零でも $a_i=b_i=1$ なら積は残り、
+一次の変化だけで近似すると見落とす。固定の零基準のままでは、片方だけに生じた変更は
+すべて見落とす。三つのうち二つだけとすると、欠けたものが $(0,0)$ なら
+$(-1,-1)$、$(1,0)$ なら $(0,1)$、$(0,1)$ なら $(1,0)$ が同時に消える。
+また一成分だけの $t^c$ 倍の二座標間の移動を使い固定の零基準で読むと、
+二座標の積のための翌日の費用は実際に消える。
+初手の読取りを発行前に知らせれば同じ初手での下限も消える。
+(101) そのものの発散はここの試験を前提にしていない。
+立てた問いは、**局所で閉じる変更からどれだけの全知との差までを一律に保証できるか**である。
+
+<details>
+<summary>要求行を直接動かす独立検査と、分け方の全探索</summary>
+
+[有限計算で支持された予想] 一行、候補一つと二つ、二元体で次数 1 以下、続いて一候補で次数 2 以下。幅 2 の後者では対で通り全体で失敗する三組を観測の型で数える。体と比較できない二つのイデアルを持つ環で、任意の戦略への下限、強制までの期間、三つの基準値も別に調べる。
+
+```python
+"""Run with plain Python 3. No repository imports or input files.
+
+Test small row relations exhaustively, then an Artin ring in which deleting
+any one demand strictly reduces the radius. Polynomial dates begin at 0.
+"""
+from collections import Counter, deque
+from itertools import combinations, combinations_with_replacement, product
+
+
+def artin_mul(a, b):
+    # F2[p,q]/(p^2,q^2), bit positions 0,1,2,3 denote 1,p,q,pq.
+    r = 0
+    for i, j in product(range(4), repeat=2):
+        if a >> i & 1 and b >> j & 1 and i & j == 0:
+            r ^= 1 << (i | j)
+    return r
+
+
+def publications():
+    rings = [(f'Z/{n}', n, lambda a, b, n=n: a*b % n,
+              lambda a, b, n=n: (a+b) % n) for n in (2, 3, 4, 8, 9, 25)]
+    rings.append(('F2[p,q]/(p^2,q^2)', 16, artin_mul, int.__xor__))
+    checked = 0
+    for name, n, mul, add in rings:
+        for a, b in product(range(n), repeat=2):
+            v = mul(a, b)
+            assert any((v, add(v, b), add(v, a))) == bool(a or b), (name, a, b)
+            checked += 1
+    print('publication triples:', len(rings), 'rings,', checked, 'pairs')
+
+
+def pmul(a, b):
+    # F2[t] with one bit per coefficient.
+    r = 0
+    while b:
+        if b & 1:
+            r ^= a
+        a, b = a << 1, b >> 1
+    return r
+
+
+def divisible(a, g):
+    if not g:
+        return not a
+    while a.bit_length() >= g.bit_length():
+        a ^= g << (a.bit_length() - g.bit_length())
+    return not a
+
+
+def all_inputs_solvable(a, bs):
+    # Since all entries have degree <=1, the only possible nonunit
+    # nonzero gcds are t and t+1.
+    entries = sum(bs, ())
+    g = 0 if not any(entries) else next(
+        (d for d in (2, 3) if all(divisible(v, d) for v in entries)), 1)
+    return all(divisible(v, g) for v in a)
+
+
+def dot(row, x):
+    return pmul(row[0], x[0]) ^ pmul(row[1], x[1])
+
+
+def output_image(bs, space):
+    image = {0}
+    for b in bs:
+        image = {u ^ dot(b, y) for u in image for y in space}
+    return image
+
+
+def row_relations():
+    # Every k-submodule of degree <=1 containing constants arises by
+    # choosing one of the five subspaces of F2^2 at date 1.
+    constants = tuple(product(range(2), repeat=2))
+    rows = tuple(product(range(4), repeat=2))
+    top = [((0, 0),)] + [((0, 0), v) for v in constants[1:]] + [constants]
+    spaces = [tuple((x+2*u, y+2*v) for x, y in constants for u, v in U) for U in top]
+    low, high = spaces[0], spaces[-1]
+    profiles = Counter()
+    tested = local = positive = split_cases = 0
+    for count in (1, 2):
+        for bs in combinations_with_replacement(rows, count):
+            images = [output_image(bs, M) for M in spaces]
+            for a in rows:
+                if not all_inputs_solvable(a, bs):
+                    continue
+                tested += 1
+                profile = sum(1 << i for i, M in enumerate(spaces)
+                              if all(dot(a, x) in images[i] for x in M))
+                if not profile:
+                    continue
+                local += 1
+                profiles[profile] += 1
+                if profile & 1:
+                    continue
+                positive += 1
+                # A hard basis vector for radius zero. Enumerate every
+                # first-stage output within radius 1 for the added splitter.
+                x = next(v for v in ((1, 0), (0, 1)) if dot(a, v) not in images[0])
+                for y in high:
+                    z = (x[0] ^ y[0], x[1] ^ y[1])
+                    # A branch either leaks at date 2 immediately or
+                    # requires at least one positive-degree output next.
+                    assert any(u not in low or dot(a, u) not in images[0] for u in (y, z))
+                    split_cases += 1
+    legal = hard = 0
+    for size in range(1, len(profiles)+1):
+        for family in combinations(profiles, size):
+            if not all(p & q for p, q in combinations(family, 2)):
+                continue
+            legal += 1
+            common = 31
+            for p in family:
+                common &= p
+            assert common, family
+            hard += int(not (common & 1))
+    print('F2 degree<=1 row relations, D=2, c=1, unordered candidate slots:',
+          tested, 'solvable,', local, 'local,', positive, 'radius 1')
+    print('invariance profiles:', dict(sorted(profiles.items())))
+    print('pairwise-legal profile sets:', legal, 'of which radius 1:', hard,
+          'splitter decompositions checked:', split_cases)
+
+
+def quadratic_rows():
+    # F2, D=2, c=2. Enumerate all 67 subspaces above the constants.
+    subspaces = [frozenset({0})]
+    seen = set(subspaces)
+    for U in subspaces:
+        for x in range(1, 16):
+            W = U.union(x ^ y for y in U)
+            if W not in seen:
+                seen.add(W)
+                subspaces.append(W)
+    assert len(subspaces) == 67
+    spaces = [[(2*(v%4)+a, 2*(v//4)+b) for v in U for a, b in product(range(2), repeat=2)]
+              for U in subspaces]
+    rows = list(product(range(8), repeat=2))
+    images = {a: [{dot(a, x) for x in M} for M in spaces] for a in rows}
+    profiles = {}
+    for a, b in product(rows, repeat=2):
+        p = sum(1 << i for i, (s, t) in enumerate(zip(images[a], images[b])) if s <= t)
+        if p:
+            # Inclusion on an invariant space implies solvability for
+            # every polynomial input, by linearly extending from the basis.
+            score = (sum(bin(v).count('1') for v in a+b), sum(v.bit_length() for v in a+b), a, b)
+            profiles[p] = min(score, profiles.get(p, score))
+    triples, lightest = 0, 100
+    for p, q, r in combinations(profiles, 3):
+        if p & q and p & r and q & r and not p & q & r:
+            triples += 1
+            lightest = min(lightest, sum(profiles[v][0] for v in (p, q, r)))
+    print('F2 degree<=2 rows, D=2, c=2:', len(profiles), 'profiles,', triples,
+          'triples with radius>2, least monomial count', lightest)
+    assert (len(profiles), triples, lightest) == (214, 3792, 7)
+
+
+def field_path(c):
+    # One candidate. Three rows y1=t^c x2, y1=t x2, x1=t^c y1+y2.
+    rows = (((0, 1 << c), (1, 0)), ((0, 2), (1, 0)), ((1, 0), (1 << c, 1)))
+
+    def survival(cap, requests):
+        live = set(product(range(1 << (cap+1)), repeat=2))
+        dimensions = [len(live).bit_length()-1]
+        while True:
+            old = live
+            for a, b in requests:
+                allowed = {dot(b, y) for y in old}
+                live = {x for x in live if dot(a, x) in allowed}
+            if live == old:
+                return dimensions, True
+            dimensions.append(len(live).bit_length()-1)
+            if (1, 0) not in live or (0, 1) not in live:
+                return dimensions, False
+
+    assert all(survival(c, pair)[1] for pair in combinations(rows, 2))
+    dims, works = survival(2*c-2, rows)
+    assert not works and len(dims) == 2*c
+    assert survival(2*c-1, rows)[1]
+    print('F2 three-row path c=%d: radius %d, failure below radius, live dimensions' %
+          (c, 2*c-1), dims)
+
+
+def path_test(D, c):
+    # t^c p E11, E21, E32, ..., E_D,D-1, t^c q E_DD.
+    # A state is (coordinate, scalar, degree). The zero state is omitted.
+    edges = [(0, 0, 2, c)] + [(i, i+1, 1, 0) for i in range(D-1)] + [(D-1, D-1, 4, c)]
+
+    def reachable(omit):
+        queue = deque(((i, 1, 0), 0) for i in range(D))
+        seen = set()
+        peak, first = 0, 0
+        while queue:
+            state, time = queue.popleft()
+            if state in seen:
+                continue
+            seen.add(state)
+            coord, a, degree = state
+            if degree > peak:
+                peak, first = degree, time
+            for index, (src, dst, b, shift) in enumerate(edges):
+                if index != omit and coord == src:
+                    ab = artin_mul(a, b)
+                    if ab:
+                        queue.append(((dst, ab, degree+shift), time+1))
+        return peak, first
+
+    maxima = [reachable(i)[0] for i in range(D+1)]
+    assert maxima == [c] * (D+1)
+    assert reachable(None) == (2*c, D+1)
+    print('Artin path D=%d c=%d: local radius %d, full %d, first reached at %d'
+          % (D, c, c, 2*c, D+1))
+
+
+def artin_splits():
+    # D=2,c=1. For any first-stage vector y, the complement is e1+y.
+    # Only the first coordinate survives t p E11. The second coordinate
+    # therefore contributes 16^3 identical copies of every test below.
+    last = [artin_mul(4, artin_mul(2, a)) for a in range(16)]
+    histogram = Counter()
+    for a, b, d in product(range(16), repeat=3):
+        best = 0
+        for first in ((a, b, d), (a ^ 1, b, d)):
+            # After the path the selected vector is (0, t^2 pq * first).
+            # The publication with (l,r)=(1,0) has one later date.
+            best = max([best] + [3+i for i, v in enumerate(first) if last[v]])
+        assert best >= 3
+        histogram[best] += 16**3
+    assert sum(histogram.values()) == 16**6
+    print('Artin path D=2 c=1: forced publication dates over all degree<=2 splits:',
+          dict(sorted(histogram.items())))
+
+
+if __name__ == '__main__':
+    publications()
+    row_relations()
+    quadratic_rows()
+    for c in (1, 2, 3, 4):
+        field_path(c)
+    for D, c in ((2, 1), (3, 2), (7, 4), (23, 17)):
+        path_test(D, c)
+    artin_splits()
+```
+
+```text
+publication triples: 7 rings, 1055 pairs
+F2 degree<=1 row relations, D=2, c=1, unordered candidate slots: 2114 solvable, 2078 local, 108 radius 1
+invariance profiles: {2: 36, 4: 36, 8: 36, 23: 210, 27: 210, 29: 210, 31: 1340}
+pairwise-legal profile sets: 39 of which radius 1: 24 splitter decompositions checked: 1728
+F2 degree<=2 rows, D=2, c=2: 214 profiles, 3792 triples with radius>2, least monomial count 7
+F2 three-row path c=1: radius 1, failure below radius, live dimensions [2, 1]
+F2 three-row path c=2: radius 3, failure below radius, live dimensions [6, 4, 3, 2]
+F2 three-row path c=3: radius 5, failure below radius, live dimensions [10, 7, 6, 5, 4, 2]
+F2 three-row path c=4: radius 7, failure below radius, live dimensions [14, 10, 9, 8, 7, 5, 4, 2]
+Artin path D=2 c=1: local radius 1, full 2, first reached at 3
+Artin path D=3 c=2: local radius 2, full 4, first reached at 4
+Artin path D=7 c=4: local radius 4, full 8, first reached at 8
+Artin path D=23 c=17: local radius 17, full 34, first reached at 24
+Artin path D=2 c=1: forced publication dates over all degree<=2 splits: {3: 4194304, 4: 4194304, 5: 8388608}
+```
+
+</details>
+
+<a id="barriers-13"></a>
+### 16.11　上界の証明をどこまで進めたか
+
+[反証済み no-go] **第一の方法、全成分を同じ日から用意する。**
+(15.25) の証明は、まずどの要求でもどの成分にも使える位置を確保し、
+その後で局所試験の幅だけシフトして一つの辺から係数を出す。
+(16.3) をこの方法で示すための $E_D\le c+d(k^-,c)$ は
+§15.22 の三方向で $2c>c$ となって破れる。しかもその例では $B_e$ の指数も $2c$ である。
+一つの制限を満たしているためにもう一つの制限も自動的に満たすという重なりを失った。
+**より強い補助命題の反証**であり、(16.3) の反証ではない。
+
+[反証済み no-go] **第二の方法、一成分で閉じるイデアルを各成分にそのまま使う。**
+$J=J(k,c)$ に対し、一成分の検査では全ての $L$ で $J=(J:L)L$ が成立する。
+任意の列から各座標を取り出したイデアルを $\widehat L$ とすると、
+$(J^{\oplus D}:L)=(J:\widehat L)$ である。従って各辺にこれを掛ければ、
+出力の全座標を合わせたイデアルは $J$ と一致する。全座標が別々に再使用可能なら
+$s^{c+d(k,c)}$ を一つの辺だけで出せる。しかし $D=2,\ c=1,\ k=\mathbb Z/8$ で
+$J=(s,2)$、$L=R^2+2s^{-1}R e_1$ とする。
+商は $(s,4)$ になり、第二成分の 2 が出ない。一辺でも非対称な列で壊れる。
+さらに $s^{c+d(k,c)}$ 自体が目標 $s^{2c+d(k^-,c)}$ より
+**早すぎる**ことがある。この環で前者の指数は 2、(15.5) の下限は 3 である。
+これは対角のイデアルの一律の充足を反証し、個別の $Z$ を求める方法は残す。
+
+[反証済み no-go] **第三の方法、付値での構成を鋭くする。** §15.8 は一度に全成分を扱える。
+ただし $A$ の代わりに同じ剰余を持つ小さい環を使い
+$s^{-d_I}M_I$ を全てその環に入れるには、定数と $s^{-c}\mathfrak m$ だけの試験でも
+$s^{-c}\mathfrak m$ を丸ごと添加する必要がある。積で閉じれば元の $A$ が必要になる。
+法 $2^{16}$、幅 3 では $\mathfrak m^{15}s^{-45}$ の極まで含み、
+(16.4) の 48 が残る。§15.13 の一成分の閉包 $Q$ への置換は、既に法 8、幅 1 で
+$Q=R+4s^{-1}R$ に $2s^{-1}$ が入らず止まる。個々の列を別の重みで扱う余地がある。
+**同じ正規化を使う一手の失敗**である。
+
+[開予想] **$b=d$ について。** §15.16 の単元の作用で $s$ の各次数を取り出せたのは、
+剰余で十分に異なる点があるときである。剰余体が二元体なら二つの次数の
+係数行列さえ剰余で階数 1 となる。無限体へ移ってから戻すには全ての
+$L$ についての試験の保存を別に示す必要がある。実際に $h=6,c=4$ の等標数で
+二元体の $F_1$ は 21 だが、十分大きい体では (15.11) の 22 になる。
+単項式の試験で生成しようとするもう一つの方法は、§15.15 の $h=11,c=6$ で
+任意の二項を許しても $Q$ の極が 39 と 40 に分かれた。
+前者は有限体への降下の一手、後者は閉包を計算する試験を減らす命題の失敗である。
+
+[有限計算で支持された予想] **もう一つの独立検査。** 幅 1 の場合に限って
+§16.3 の全要求数の探索を、更新の右辺全体を求めずに行った。
+各次数の $Z$ の部分加群を $X_i$ とする。$X_i$ の極大部分加群 $H$ にまで
+縮められるラベル集合を、$X_{i-1},X_i,X_{i+1}$ と各イデアルの作用で列挙する。
+$X_{-1}=0$、試す指数 $q$ 以上で $X_i=V$ と置く。
+全ラベル $B$ は $L=R^D+s^{-1}RB$ に対応し、
+$A_i=\{a:aV\subseteq X_i,\ aB\subseteq X_{i-1}\}$ とすると条件は
+$A_i V+A_{i+1}B\subseteq H$ である。
+$s^q$ が使えない要求は、全辺で $B\not\subseteq X_{q-1}$ となる要求と同値である。
+制約を満たす更新のたびに、その上限が後でさらに縮むことを許した。
+
+[有限計算で支持された予想] これにより (15.7) を剰余体が二元体の等標数、
+二成分で七層まで、三成分で三層まで比較し、全て予測の上限に収まった。
+$k=\mathbb F_2[x,y]/(x^4,xy,y^3)$ では二成分で全 3,031 ラベル、制約を区別して
+13,815 状態を調べ、$\gamma_2\le3$ を得た。
+この環の $k^-$ は $x^3=xy=y^2=0$ であり、$J=(s,x,y)$ となる。
+実際、$L=R+s^{-1}I$ で $I$ が極大イデアル以下なら
+$(J:L)$ は $s,y,x^2$ を含み、$I$ に $x$ の係数を持つ元があれば
+$s$ を掛けて残る $x$ を得られる。なければ $x$ 自体も商に入る。
+$I=k^-$ なら $L=s^{-1}R$ である。§15.23 と合わせ $b=d=1$ となり、
+(16.4) の下限も 3 である。
+
+<details>
+<summary>各日を一つずつ縮める検査</summary>
+
+[有限計算で支持された予想] 同じ $X$ でより緩い制約が既に探索済みなら省く。制約の集合を包含で整理し、同じかそれより小さい許可集合を持つ場合の通過だけを使う。出力の count は制約も区別した探索数、states は区別しない数、best は除いた長さの最大。探索を打ち切ると検査に失敗する。
+
+```python
+"""Exhaustive c=1, all labels (off-diagonal included), all n, all stars.
+Here k=F_2[t]/(t^l), or an indicated finite monomial local algebra.
+For c=1 every L has form R^D+s^-1 B, B <= k^D, and iteration is graded.
+A grade may shrink to a maximal submodule H only if a star forces it:
+for every B on this star, A_i k^D + A_(i+1) B <= H, where
+A_i = {a : a k^D <= X_i, a B <= X_(i-1)}.
+All such star constraints can coexist iff their allowed sets of labels have
+nonempty intersections in every family of <= D. They then give a complete
+D-uniform hypergraph by labeling each edge from the intersection. A star
+can exclude s^q exactly when no label on it satisfies B <= X_(q-1).
+"""
+import itertools as it
+from functools import lru_cache
+
+def bits(x):
+    while x:
+        b=x&-x
+        yield b.bit_length()-1
+        x^=b
+def vector_basis(vs):
+    rows={}
+    for u in vs:
+        while u and u.bit_length() in rows:u^=rows[u.bit_length()]
+        if u:rows[u.bit_length()]=u
+    return tuple(rows.values())
+def span(vs):
+    w=[0]
+    for v in vs:
+        w.extend([j^v for j in w])
+    return sum(1<<j for j in w)
+def ring_monomials(ell,ring):
+    if ring=='chain':return [(i,) for i in range(ell)]
+    if ring=='parallel':return [(i,0) for i in range(ell-1)]+[(0,1),(0,2)]
+    raise ValueError(ring)
+def main(d,ell,ring,q,limit,verbose,tail):
+    mons=ring_monomials(ell,ring);l=len(mons);dim=l*d
+    if dim>15:raise ValueError("large")
+    mats=[]
+    for m in mons:
+        r=[]
+        for i in range(dim):
+            prod=tuple(a+b for a,b in zip(m,mons[i%l]))
+            r.append(1<<(mons.index(prod)+l*(i//l)) if prod in mons else 0)
+        mats.append(r)
+    def mul(v,a):
+        x=0
+        for b in bits(a):
+            for i in bits(v):x^=mats[b][i]
+        return x
+    @lru_cache(None)
+    def basis(X):
+        return vector_basis(bits(X))
+    @lru_cache(None)
+    def downs(X):
+        v=basis(X)
+        t=vector_basis(mul(k,1<<i) for i in range(1,l) for k in v)
+        r=vector_basis(t+v)[len(t):]
+        out=[]
+        for j in range(1,1<<len(r)):
+            h=next(bits(j))
+            out.append(span(t+tuple(x^(r[h] if j>>i&1 else 0) for i,x in enumerate(r) if i!=h)))
+        return tuple(out)
+    top=(1<<(1<<dim))-1
+    cat=[top];vs=set(cat)
+    for X in cat:
+        for H in downs(X):
+            if H not in vs:
+                vs.add(H);cat.append(H)
+    full=(1<<len(cat))-1
+    print(f'{d=} {ell=} {ring=} {l=} labels={len(cat)}',flush=True)
+    # Representatives for principal ideals, since membership in ideals is all we test.
+    repre={}
+    for a in range(1,1<<l):
+        repre.setdefault(span(vector_basis(mul(a,1<<j) for j in range(l))),a)
+    aa=list(repre.values())
+    prod={a:[sum(1<<i for i in set(mul(v,a) for v in basis(X))) for X in cat] for a in aa}
+    @lru_cache(None)
+    def maps(a,X):
+        return sum(1<<i for i,B in enumerate(prod[a]) if B&X==B)
+    @lru_cache(None)
+    def core(X):
+        return tuple(a for a in aa if all(X>>(a<<(j*l))&1 for j in range(d)))
+    @lru_cache(None)
+    def op(Y,X,Z,H):
+        m=full
+        for a in core(X):
+            if a not in core(H):m&=~maps(a,Y)
+        for a in core(Z):
+            m&=~(maps(a,X)&~maps(a,H))
+        return m
+    def compatible(F,s):
+        if not s:return False
+        if d==2:return all(s&f for f in F)
+        for sub in it.combinations(F,min(d-1,len(F))):
+            a=s
+            for f in sub:a &= f
+            if not a:return False
+        return True
+    def restrict(F,s):
+        if any(s&f==f for f in F):return F
+        return tuple(sorted([f for f in F if s&f!=s]+[s]))
+    def show(F):
+        if d==2 and len(F)>=2:
+            return [(i,j,basis(cat[next(bits(F[i]&F[j]))])) for i,j in it.combinations(range(len(F)),2)]
+        return [[basis(b) for i,b in enumerate(cat) if f>>i&1] for f in F]
+    def fmt(x):return tuple(tuple(basis(y)) for y in x)
+    count=0;seen={};best=0
+    def dfs(x,F,path):
+        nonlocal count,best
+        if count>=limit:raise OverflowError
+        bad=full^maps(1,x[-1])
+        if tail>=0 and any(y!=top for y in x[tail:]):return path,show(F)
+        if tail<0 and compatible(F,bad):return path+[(fmt(x),-1)],show(restrict(F,bad))
+        ext=(1,)+x+(top,);o=[]
+        for i in range(q-1,-1,-1):
+            for H in downs(x[i]):
+                m=op(*ext[i:i+3],H)
+                if not compatible(F,m):continue
+                y=tuple(z&H if j<=i else z for j,z in enumerate(x))
+                if any(f&m==f for f in F):
+                    return dfs(y,F,path+[(fmt(x),i)])
+                o.append((i,m,y))
+        bucket=seen.setdefault(x,{})
+        def dominated(trie):
+            if -1 in trie:return True
+            for a,t in trie.items():
+                if any(a&b==b for b in F) and dominated(t):return True
+            return False
+        if dominated(bucket):return None
+        for a in sorted(F,key=int.bit_count):bucket=bucket.setdefault(a,{})
+        bucket[-1]=True;count+=1
+        h=sum(dim-len(basis(z)) for z in x)
+        if h>best:
+            best=h
+            if verbose:print('best',best,fmt(x),len(F),count,flush=True)
+        for i,s,y in o:
+            r=dfs(y,restrict(F,s),path+[(fmt(x),i)])
+            if r:return r
+    try:r=dfs((top,)*q,(),[])
+    except OverflowError:r='limit'
+    print(f'{d=} {ell=} {ring=} {q=} {count=} states={len(seen)} {best=}',flush=True)
+    assert r is None
+
+for d in (2,3):
+    for l in range(2,8 if d==2 else 4):
+        q=1+next(j for j in range(l) if j*(j+1)//2>=l-1)
+        main(d,l,'chain',q,100000,False,-1)
+main(2,5,'parallel',3,100000,False,-1)
+```
+
+```text
+d=2 ell=2 ring='chain' l=2 labels=15
+d=2 ell=2 ring='chain' q=2 count=13 states=11 best=2
+d=2 ell=3 ring='chain' l=3 labels=37
+d=2 ell=3 ring='chain' q=3 count=51 states=30 best=6
+d=2 ell=4 ring='chain' l=4 labels=83
+d=2 ell=4 ring='chain' q=3 count=191 states=73 best=7
+d=2 ell=5 ring='chain' l=5 labels=177
+d=2 ell=5 ring='chain' q=4 count=793 states=176 best=13
+d=2 ell=6 ring='chain' l=6 labels=367
+d=2 ell=6 ring='chain' q=4 count=3332 states=401 best=16
+d=2 ell=7 ring='chain' l=7 labels=749
+d=2 ell=7 ring='chain' q=4 count=14140 states=886 best=18
+d=3 ell=2 ring='chain' l=2 labels=129
+d=3 ell=2 ring='chain' q=2 count=478 states=114 best=4
+d=3 ell=3 ring='chain' l=3 labels=802
+d=3 ell=3 ring='chain' q=3 count=9120 states=703 best=9
+d=2 ell=5 ring='parallel' l=6 labels=3031
+d=2 ell=5 ring='parallel' q=3 count=13815 states=714 best=9
+```
+
+</details>
