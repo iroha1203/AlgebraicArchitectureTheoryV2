@@ -1146,7 +1146,7 @@ $`\displaystyle T_m=\{0\}\cup\{b:b\ge m\},\qquad T_{m+1}=\{0\}\cup\{b:b\ge m+1\}
 [反証済み no-go] **証明。** 任意の整数多項式 $`f`$ から、次の有限個の単位的 $`\mathbb Z`$ 代数の直積を作る。
 $`F`$ は各単項式の順を固定した $`f`$ の持ち上げである。$`L`$ を $`\mathbb Z\langle x_1,\ldots,x_s\rangle/(F)`$ とする。
 
-$`\displaystyle \mathbb Z[1/2]\ \times\ \mathbb Z[1/3]\ \times\ M_m(L)\ \times\ \prod_{j=m+1}^{2m+1} M_j(\mathbb Z). \tag{1}`$
+$`\displaystyle \mathbb Z[1/2]\ \times\ \mathbb Z[1/3]\ \times\ M_m(L)\ \times\ \prod_{j=m+1}^{2m+1} M_j(\mathbb Z). \qquad(1)`$
 
 [反証済み no-go] これは有限の行列方程式で提示できる。
 互いに直交し和が単位の冪等元で成分を分け、各成分内でだけその生成元を使う。
@@ -1168,7 +1168,7 @@ $`m+1`$ から $`2m+1`$ の後は $`m+1`$ を引く帰納法でよい。
 ここでは同じ構成の等号達成部分を使うため、整数での下降を示す。
 一般に、有限個の整数係数の非可換スカラー式 $`E`$ から、斉次二次の表 $`Y`$ と $`c`$ を作り、全 $`b`$ について
 
-$`\displaystyle \iota_{J_{\mathbb Z}}(Y^{\oplus b})\ge cb,\qquad \iota_{J_{\mathbb Z}}(Y^{\oplus b})=cb \iff E\text{ に } b\text{ 次の整数解がある} \tag{2}`$
+$`\displaystyle \iota_{J_{\mathbb Z}}(Y^{\oplus b})\ge cb,\qquad \iota_{J_{\mathbb Z}}(Y^{\oplus b})=cb \iff E\text{ に } b\text{ 次の整数解がある} \qquad(2)`$
 
 とできる。以下では出力用射影を使わず、[n1034 §§14.13–14.14][n34] の記号を簡略化する。
 
@@ -1203,7 +1203,7 @@ $`w,w_0`$ を順にその階数、$`w_*`$ を $`W'`$ の各剰余体での像の
 $`\delta`$ は各要求で $`V^{\oplus b}/(W'+K_\lambda)`$ に残る $`F_\lambda`$ の像の最少生成元数の和。
 このとき
 
-$`\displaystyle w_*\ge pb-\delta,\quad E'=r-p_0b-w_0\ge0,\quad \delta\le (6E'+w_0-w_*)/12. \tag{3}`$
+$`\displaystyle w_*\ge pb-\delta,\quad E'=r-p_0b-w_0\ge0,\quad \delta\le (6E'+w_0-w_*)/12. \qquad(3)`$
 
 [反証済み no-go] 最初の式は各単独枠の欠損を使う。$`d`$ 元生成の像への入力写像を自由加群 $`D^d`$ に持ち上げると、
 核は余次元 $`d`$ 以下の直和因子を含む。その上で要求を線形に解いたグラフは剰余体でも次元を保つ。
@@ -1294,7 +1294,7 @@ $`K(P)`$ の任意の有限個の語を関係に加えても、残るある語 $
 従って $`u`$ は巡回部分群上で $`3/2`$ 倍として働き、$`[x,x_i]\in K(P)`$。
 一般の語は $`x_i`$ の冪の積と末尾の $`u^h`$ に書け、$`K(P)`$ に入る必要十分条件は
 
-$`\displaystyle h=0,\qquad \sum_i e_i(3/2)^i=0, \tag{4}`$
+$`\displaystyle h=0,\qquad \sum_i e_i(3/2)^i=0, \qquad(4)`$
 
 ただし $`e_i`$ は $`x_i`$ の指数の和である。必要性は $`u`$ の任意の有限巡回像と、6 と互いに素な任意の大きな法の巡回群に
 $`3/2`$ 倍が作用する有限半直積で分かる。十分性は任意の有限像で同じ計算ができることによる。
@@ -1374,7 +1374,7 @@ $`DK-KD`$ は可逆であり、$`[UXU^{-1},X]-I`$ の階数は $`n`$ となる�
 [紙上証明済み・査読通過] **命題 3（予想 G の一族）。** $`p,q\ge2`$ は互いに素とし、$`P=\langle x,u\mid ux^pu^{-1}=x^q\rangle`$ とする。
 次で予想 G の二条件が成り立つ。
 
-$`\displaystyle Q=\langle x,a,b\mid axa^{-1}=x^p,\quad bxb^{-1}=x^q,\quad ab=ba\rangle, \qquad j(x)=x,\quad j(u)=ba^{-1}. \tag{5}`$
+$`\displaystyle Q=\langle x,a,b\mid axa^{-1}=x^p,\quad bxb^{-1}=x^q,\quad ab=ba\rangle, \qquad j(x)=x,\quad j(u)=ba^{-1}. \qquad(5)`$
 
 [紙上証明済み・査読通過] まず任意の有限像で $`x`$ の位数 $`N`$ は $`pq`$ と互いに素である。
 $`u`$ の位数と法 $`N`$ での $`p,q`$ の乗法位数の公倍数を $`s`$ とする（$`N=1`$ では $`u`$ の位数だけでよい）。
@@ -1417,7 +1417,7 @@ $`j(w)`$ の行列を $`W`$ とする。全ての行列は大きさ $`b`$、代�
 $`h`$ を関係語の長さの和、$`l`$ を $`j(w)`$ の長さ、$`C`$ を G の定数とし、
 $`D_0=C(1+h)+l`$ と置く。$`w\in K`$ のとき、任意の体で
 
-$`\displaystyle \operatorname{rk}(W-I)\le D_0 \sum_{e\in E}\operatorname{rk} e . \tag{6}`$
+$`\displaystyle \operatorname{rk}(W-I)\le D_0 \sum_{e\in E}\operatorname{rk} e . \qquad(6)`$
 
 [開予想] 実際、形式逆の組 $`X,Y`$ に対し $`r=\operatorname{rk}(YX-I)`$ とおく。
 $`X`$ を $`\ker(YX-I)`$ 上は保って可逆に延ばし、$`Y`$ を真の逆に替える。
@@ -1427,7 +1427,7 @@ $`X`$ を $`\ker(YX-I)`$ 上は保って可逆に延ばし、$`Y`$ を真の逆�
 
 [開予想] 新しい独立な端点 $`A_i,B_i`$ と目標行列 $`F`$ を用い、一件に直した費用の分子を
 
-$`\displaystyle H=M\sum_{e\in E}\iota(e)+ \iota\left(F-\sum_{i=1}^3 A_i(W-I)B_i\right),\qquad M=3D_0+1 \tag{7}`$
+$`\displaystyle H=M\sum_{e\in E}\iota(e)+ \iota\left(F-\sum_{i=1}^3 A_i(W-I)B_i\right),\qquad M=3D_0+1 \qquad(7)`$
 
 とする。$`M`$ は同一の残差を $`M`$ 回数えることでも実現できる。
 $`F`$ は $`b`$ 次正方行列で、$`E,W,A_i,B_i`$ と共有しない未知文字を含んでもよい。次の二つの現象が同じ $`E,W`$ で起きる。
@@ -1537,7 +1537,7 @@ $`\displaystyle L(E')=\{g^h:g\in E'\}\ \cup\ \{h^2-h\}\ \cup\ \{hZ-Z,\;Zh-Z: Z\t
 * **誤差。** $`R,E,f`$ から常に停止して整数 $`C\ge1`$ を計算できる。$`f`$ が有限恒等式なら、**任意の** $`D,b`$ と
   **制約を全く課さない**新旧操作と $`h`$ の代入について
 
-  $`\displaystyle s_D(f^h)\ \le\ C \sum_{e\in L(E^+)} s_D(e). \tag{8}`$
+  $`\displaystyle s_D(f^h)\ \le\ C \sum_{e\in L(E^+)} s_D(e). \qquad(8)`$
 
 [開予想] 保存は有限な表での実装を、配線の組替えと既存操作の合成だけで使い続けられることを言う。
 $`k`$ や積の長さには上限を置かない。特に $`(8)`$ の対象には、ブロック形でない代入、積が無限種類になる代入、零でも冪等でもない $`h`$ が全て含まれる。
@@ -1585,7 +1585,7 @@ $`z=rt`$ とする。長さの価格は $`1/4`$ である。実際、$`zV`$ の�
 その中に極大イデアル $`\mathfrak m`$ で消える非零元がある。$`D`$ で $`\mathfrak m`$ に消される部分は $`\mathbb F_2 z`$ だけだから基底に関係が生じてしまう。
 長さ4の正則加群で上界を達成する。一方、
 
-$`\displaystyle \binom r t \begin{pmatrix}t&r\end{pmatrix}=zI_2,\qquad \iota_D(zI_n)=\lceil n/2\rceil . \tag{9}`$
+$`\displaystyle \binom r t \left(t\quad r\right)=zI_2,\qquad \iota_D(zI_n)=\lceil n/2\rceil . \qquad(9)`$
 
 下界は任意の分解 $`zI_n=UV`$、幅 $`w`$ で示せる。$`U`$ に単元があれば行と中間の基底を替えて一つの単位成分を分離し、
 出力の基底変更の逆を入力に行う。残りの行と列は $`zI_{n-1}`$ の幅 $`w-1`$ の分解となる。$`V`$ でも同様である。
@@ -1595,7 +1595,7 @@ $`I_n=U_rV_t+U_tV_r`$ が $`\mathbb F_2`$ 上で成立する。ゆえに $`n\le2
 $`z`$ のみ $`(9)`$ で半分になる。多項式環での $`rt`$ は分数体での下界で1、二つの平方を消す非平坦な商で $`1/2`$、剰余体では0となる。
 
 [反証済み no-go] **三変数の独立な試験。** 体 $`k`$ 上の $`x,y,z`$ を使う交代行列
-$`B=\left(\begin{smallmatrix}0&x&-y\\-x&0&z\\y&-z&0\end{smallmatrix}\right)`$ は分数体で階数2である。
+$`B=\left(\begin{smallmatrix}\strut 0\\\strut -x\\\strut y\end{smallmatrix}\;\begin{smallmatrix}\strut x\\\strut 0\\\strut -z\end{smallmatrix}\;\begin{smallmatrix}\strut -y\\\strut z\\\strut 0\end{smallmatrix}\right)`$ は分数体で階数2である。
 多項式環でも $`(x,y,z)^2`$ で割っても反復幅は3である。
 実際、$`B^{\oplus n}=UV`$ の定数部は $`U_0V_0=0`$。
 一次部 $`U_0V_1+U_1V_0`$ に $`x=I_2,y=E_{12},z=E_{21}`$ を代入すると、左は階数 $`6n`$ になる。
@@ -1615,7 +1615,7 @@ $`\displaystyle s(I_j\oplus A)=j+s(A),\qquad s(I-XY)=s(I-YX).`$
 実際、恒等部分への射影とそこからの包含の間が恒等で、他の入力からの像はその射影の核 $`P`$ にある。
 $`P^{\oplus l}\oplus D^{nj}\simeq D^{l(w-nj)+nj}`$ だから、$`l`$ 回使って $`l`$ を無限にすれば $`n s(A)\le w-nj`$。
 $`w`$ の最小を取り $`n`$ についても極限を取る。上界は直和でよい。
-第二式は $`\left(\begin{smallmatrix}I&X\\Y&I\end{smallmatrix}\right)`$ に左右両方から可逆な行列を掛け、どちらの対角から消去してもよいことから従う。
+第二式は $`\left(\begin{smallmatrix}I\\Y\end{smallmatrix}\;\begin{smallmatrix}X\\I\end{smallmatrix}\right)`$ に左右両方から可逆な行列を掛け、どちらの対角から消去してもよいことから従う。
 これには射影加群の自由性も消去則も要らない。
 
 [反証済み no-go] $`E=\{xy-I\}`$、$`f=yx-I`$ では $`E^+=E`$ のままでも (8) が成立する。
@@ -1758,7 +1758,7 @@ $`\sum_i P_i=1`$ を課し、以下の11色に対応させる。
 
 [反証済み no-go] $`F_j=v^j F v^{-j}`$ と書く。距離1の禁止条件と三つの更新則を課す。
 
-$`\displaystyle \begin{aligned} P_{A_g}\, gP_{D_g}g^{-1}&=0\quad(g=a,v),\qquad C^2=I,\\ aLa^{-1}&=-LC,\qquad aMa^{-1}=C_{-1}MC,\qquad aBa^{-1}=C_{-1}B. \end{aligned}`$
+$`\displaystyle \begin{gathered} P_{A_g}\, gP_{D_g}g^{-1}=0\quad(g=a,v),\qquad C^2=I,\\ aLa^{-1}=-LC,\qquad aMa^{-1}=C_{-1}MC,\qquad aBa^{-1}=C_{-1}B. \end{gathered}`$
 
 $`n\ge3`$ に対して $`f_n=cL M_1\cdots M_{n-2} B_{n-1}`$ を取る。
 $`a`$ で共役すると隣り合う $`C_j`$ が順に相殺され、$`-f_n`$ になる。遠い位置の可換性は使っていない。
@@ -1977,7 +1977,7 @@ $`j`$ 回の交換と両端の二式で表示でき、$`h`$ に移したとき�
 [紙上証明済み・査読通過] **補題 5（§2.2 の等号以外も含む形）。** 整数係数の任意のリスト $`\mathcal P`$ に対して、斉次二次の整数観測表 $`Y`$ と整数 $`c`$ を作れて、
 任意の単項イデアル整域 $`D`$ と全ての $`b\ge1`$ について
 
-$`\displaystyle d(J_D,Y^{\oplus b})=\iota_{J_D}(Y^{\oplus b})=cb+r_D(b). \tag{10}`$
+$`\displaystyle d(J_D,Y^{\oplus b})=\iota_{J_D}(Y^{\oplus b})=cb+r_D(b). \qquad(10)`$
 
 表は空語も含む全語で同じ行列を返す。$`\mathcal P`$ は長方形を許す。
 これにより一件あたりの極限に $`c`$ が加わるだけで、**超過も達成件数も保存される**。
@@ -2016,7 +2016,7 @@ $`L=2C_1+1`$ 組の枠 $`V_j`$ を独立に作り、$`R=\bigoplus_i R_i`$ だけ
 各要求を試すとき、別の組は全て零と指定する。上の射影とグラフを使い $`w_0=w_*=Lpb+r_D(b),\ \delta=0`$ が得られる。
 一般の $`W'`$ については
 
-$`\displaystyle \tfrac12(w_0+w_*)+(1+C_1)\delta\ge Lpb+r_D(b) . \tag{11}`$
+$`\displaystyle \tfrac12(w_0+w_*)+(1+C_1)\delta\ge Lpb+r_D(b) . \qquad(11)`$
 
 [紙上証明済み・査読通過] 実際、単独枠の要求で得た各組の部分グラフの直和を $`H_j\subset W'\cap V_j`$ とする。
 分裂する入力部分で選んだので、全体で失った次元は $`\delta`$ 以下、各写像は全入力へ延長できる。
