@@ -11,7 +11,7 @@ ArchSig computes structures, Law verification, diagnostics, repair candidates, m
 
 | Platform | Asset |
 | --- | --- |
-| macOS (universal) | `archsig-vX.Y.Z-macos-universal.tar.gz` |
+| macOS (Apple Silicon / arm64) | `archsig-vX.Y.Z-macos-arm64.tar.gz` |
 | Linux x86_64 | `archsig-vX.Y.Z-linux-x86_64.tar.gz` |
 | Linux arm64 | `archsig-vX.Y.Z-linux-arm64.tar.gz` |
 | Windows x86_64 | `archsig-vX.Y.Z-windows-x86_64.zip` |
