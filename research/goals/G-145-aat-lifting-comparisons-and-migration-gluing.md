@@ -1,11 +1,11 @@
 # G-145-aat-lifting-comparisons-and-migration-gluing — 抽象化に沿う合流・比較の持ち上げと資源・退路制約下の移行経路貼り合わせ
 
 - `id`: `G-145-aat-lifting-comparisons-and-migration-gluing`
-- `status`: `active`
+- `status`: `completed`
 - `research mode`: `conjecture-discovery`
 - 実行スキル: [conjecture-discovery-loop](../../.codex/skills/conjecture-discovery-loop/SKILL.md)
 - 親プログラム: [n1040（AAT・SHIGUREが解くべき10の問題）](../../docs/note/n1040_ten_problems_of_aat_and_shigure.md) 第 6 問（抽象化に沿う変更の持ち上げと複雑性の下界）× 第 8 問（資源と退路を守る移行経路の貼り合わせ）
-- tracking Issue: 未作成（初回サイクル D0 で `Discovery Loop: G-145-aat-lifting-comparisons-and-migration-gluing` を作成する）
+- tracking Issue: [#8594](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/issues/8594)（`Discovery Loop: G-145-aat-lifting-comparisons-and-migration-gluing`）
 - 成果物: `research/reports/G-145-aat-lifting-comparisons-and-migration-gluing.md`
 
 ## 1. 研究目的と中心の問い

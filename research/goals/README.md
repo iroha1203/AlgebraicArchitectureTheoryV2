@@ -15,8 +15,6 @@ GOAL id は `G-<NNN>-<領域>-<テーマ>` とする。`<NNN>` は 101 から始
 
 ## active
 
-- [G-145-aat-lifting-comparisons-and-migration-gluing](G-145-aat-lifting-comparisons-and-migration-gluing.md)
-  (`conjecture-discovery`。抽象化に沿う合流・比較の持ち上げと資源・退路制約下の移行経路貼り合わせに関する大定理の予想発見)
 - [G-132-aat-visible-cycle-reflection](G-132-aat-visible-cycle-reflection.md)
   (可視閉路による既存修復障害の零性反映、整数補正と実貼り合わせ、有限判定と失敗入力)
 - [G-sft-conway-01](G-sft-conway-01.md)
@@ -52,6 +50,8 @@ G-142 Fで両者の比較定理を証明する。具体的な特殊化は
 
 - [G-146-aat-degenerate-separation-and-finite-word-bounds](G-146-aat-degenerate-separation-and-finite-word-bounds.md)
   (`grand-conjecture-forged`。幅上限 $e$ 以下の全局部 Artin 試験での消滅関係計算可能性予想 (96) を Cycle 13 で確定、あわせて `n1037 予想 Q`・`n1038 P029` 反証および幅 $0,1,\ge n+1$・ガード分類・準アフィン退路喪失長の無条件定理群を確立、[レポート](../reports/G-146-aat-degenerate-separation-and-finite-word-bounds.md))
+- [G-145-aat-lifting-comparisons-and-migration-gluing](G-145-aat-lifting-comparisons-and-migration-gluing.md)
+  (`grand-conjecture-forged`。H2 直交 2 成分対として比較混合積の位数予想 A2 `(148)` と全対の平坦個体輸送持ち上げ予想 C2 `(162)–(163)` を Cycle 10 で確定、あわせて `n1039 R13` 全次数反証と一律最良倍率 2・二元二段単読全冪・Hall＋劣モジュラ発注式 `(173)` と最小履歴二分法 `(179)`・非有界自由階数・監査兼用式 `(183)` の無条件定理群を確立、[レポート](../reports/G-145-aat-lifting-comparisons-and-migration-gluing.md))
 - [G-144-aat-change-containment-and-structural-decoupling](G-144-aat-change-containment-and-structural-decoupling.md)
   (`grand-conjecture-forged`。H2 直交 2 成分対として変更封じ込め予想 A `(16.3)` と三部門並列承認予想 B `(12.1)` 第三説を Cycle 13 で確定、あわせて一般可換 Artin 局所環上限 `(15.6)`・可換代数合流二分法 `(16.5)`・一成分完全解 `(16.14)`・一部門評価 `(17.4)` の無条件定理群と有限実働配備を確立、[レポート](../reports/G-144-aat-change-containment-and-structural-decoupling.md))
 - [G-143-aat-future-equivalence-and-preemptive-choice](G-143-aat-future-equivalence-and-preemptive-choice.md)
