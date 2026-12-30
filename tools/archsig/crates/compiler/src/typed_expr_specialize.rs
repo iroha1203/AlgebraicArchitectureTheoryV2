@@ -29,11 +29,10 @@ pub(crate) fn typed_expr_to_ir_value(expr: &TypedExpr) -> Option<IrValue> {
             IrRat::try_new(num.clone(), den.clone()).map(IrValue::Rat)
         }
         TypedExprKind::Fp { value, modulus } => {
-            let norm = if modulus.is_zero() {
-                value.clone()
-            } else {
-                value.mod_floor(&BigInt::from(modulus.clone()))
-            };
+            if modulus.is_zero() {
+                return None;
+            }
+            let norm = value.mod_floor(&BigInt::from(modulus.clone()));
             Some(IrValue::Fp {
                 value: norm,
                 modulus: modulus.clone(),
@@ -331,5 +330,14 @@ mod tests {
             modulus: BigUint::from(0u32),
         };
         assert!(match_typed_pattern(&p_fp0, &fp0, false).is_none());
+
+        let expr_fp0 = TypedExpr {
+            kind: TypedExprKind::Fp {
+                value: BigInt::from(0),
+                modulus: BigUint::from(0u32),
+            },
+            ty: ResolvedType::Fp(BigUint::from(0u32)),
+        };
+        assert!(typed_expr_to_ir_value(&expr_fp0).is_none());
     }
 }
