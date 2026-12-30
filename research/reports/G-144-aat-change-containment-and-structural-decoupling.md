@@ -3079,3 +3079,202 @@ $D=2,n=3$、$D=3,n=4$ で、幅 $c=2,3,4$ に対する第一説の上限は $4,6
 同じ試験で 29 日分以上を必要とする系があるという説を分ける。
 この行での日数の下限は既に §15.15、§15.17 から得た。
 有限メモリ・通信・生成計算量での一律上限と、先に選ぶ名前を知らされた場合の差を別々に調べる。
+
+### 15.19　要求数だけから試験幅を足す方法の限界
+
+[反証済み no-go] **整数でも $n-D+1$ 倍を超える。** $D=2,n=3$、基底を $u,v$ とし、
+三辺 $A,B,C$ に $V$ と次の列を加える。$c\ge2$。
+$$
+       A:\ t^c u,\qquad B:\ t v,\ldots,t^c v,\qquad C:\ 2t^c u.
+$$
+この一族の最小半径は $3c-1$ である。$c=2$ は $B$ も一列 $tu+t^2v$ だけにできる。
+一成分は全試験の積を使って $nc$ 以下、$n=D$ は試験そのものである。
+幅一の整数の場合は、§15.9 の証明を各素数で局所化して使う方法も下で検討する。
+
+[開予想] **下限。** 半径 $3c-2$ で解があったとする。整数上で全乗数が $2c-2$ 次以下となる。
+ここで乗数と解を二進の剰余体に写す。
+各次数の係数への射影を見る。$AC$ で生成すると $2c-1$ 次以上は $u$ の方向、
+$BC$ では $v$ の方向なので、両者とも零になる。
+従って $A,B$ の乗数は剰余で $c-2$ 次以下となる。
+$AB$ から $c-1$ 次は $v$ の方向だけである。
+$C$ の乗数にその次数があれば両方の方向を作れるので、その次数がない。
+$AC$ から $c-1$ 次は零となる。$B$ の列を順に掛ければ、$B$ の全乗数が零となる。
+すると $AB$ より $c$ 次以上は $u$ の方向しかない。
+$C$ の乗数はその範囲に係数を持てず、$BC$ よりそこも零、従って $A$ の乗数も零である。
+$AB$ で定数を作れない。$c=2$ の一列版では $c-1$ 次の方向が $u$ に替わるだけで、
+この次数が消えれば $B$ の定数乗数が消える点は同じである。
+
+[開予想] **上限。** $X$ を $2c-1$ 次までの全てと、
+$2c$ 次から $3c-1$ 次の $2u$ の倍数で作る。
+$C$ の乗数は $2c-1$ 次まで全て使える。$A,B$ の乗数は $c-1$ 次まで、
+さらに $A$ では $c$ 次から $2c-1$ 次の偶数係数も使える。
+$C$ だけでも、$AB$ でも $X$ を生成する。一列版では $tu+t^2v$ とその $t$ 倍から、
+既に得た $tu,t^2u$ を引く。
+
+[有限計算で支持された予想] 法 $2^{16}$ でも同じ下限と上限を確認した。
+剰余体だけでやり直すと $C$ が消え、$C$ の乗数への次数制限を失う。
+持ち上げを要する成分の桁と、低い次数にしか残らない方向を同時に見る必要がある。
+
+<details>
+<summary>三辺での最小例と任意幅への拡張</summary>
+
+[有限計算で支持された予想] 法 $2^{16}$ の全係数空間から下の §16 で説明する一桁ずつの消去で判定する。最後の二列が $3c-2,3c-1$ での消去回数。
+
+```python
+# Equal labels within one test set share one group. A vector uses key 2*i+d.
+from itertools import combinations
+from struct import pack,unpack
+from random import Random
+
+MOD=65536
+def plus(v,a,w):
+    if a%MOD:
+        for j,x in w.items():
+            b=(v.get(j,0)+a*x)%MOD
+            if b:v[j]=b
+            else:v.pop(j,None)
+def scale(v,a):
+    y={}
+    plus(y,a,v)
+    return y
+def restrict(columns,a,j,mask):
+    # Each z is [f, (UB_i f)_i]. Cut by one congruence.
+    p=[z[a+1].get(j,0)&mask for z in columns]
+    if not any(p):return
+    i=min((i for i,v in enumerate(p) if v),key=lambda i:p[i]&-p[i])
+    v=p[i]&-p[i]
+    inv=pow(p[i]//v,-1,MOD)
+    for k,b in enumerate(p):
+        if k!=i and b:
+            for x,y in zip(columns[k],columns[i]):plus(x,-(b//v)*inv,y)
+    columns[i]=[scale(z,(mask+1)//v) for z in columns[i]]
+    columns[:]=[z for z in columns if z[0]]
+def start(B,m):
+    C=[[{i:1}]+[{j+2*i:x for j,x in b.items()} for b in B] for i in range(m)]
+    for a,b in enumerate(B):
+        for j in range(2*m,2*m+2*c):restrict(C,a,j,MOD-1)
+    return C
+def missing(I,C,alpha):
+    target=sum(1<<i for i,a in enumerate(alpha) if a<16)
+    piv={}
+    for u in I:
+        for z in C[u]:
+            for a,x in enumerate(z[1:]):
+                b=sum(((t>>alpha[i])&1)<<i for i,t in x.items())
+                while b:
+                    i=b.bit_length()-1
+                    if i not in piv:
+                        piv[i]=b,(u,a,z)
+                        target^=1<<i
+                        if not target:return 0,[src for _,src in piv.values()]
+                        break
+                    b^=piv[i][0]
+    h=target&-target
+    for i,(v,_) in sorted(piv.items()):
+        if (h&v).bit_count()%2:h|=1<<i
+    return h,None
+def build(r,W,groups):
+    N=2*r+2
+    C=[start(w,r+1) for w in W]
+    U=[{i:1} for i in range(N)]
+    alpha=[0]*N
+    for it in range(16*N+1):
+        all_basis=[]
+        for I in groups:
+            h,B=missing(I,C,alpha)
+            if h:break
+            all_basis.append(B)
+        if not h:return (U,alpha,all_basis),it
+        S=[i for i in range(N) if h>>i&1]
+        j=max(S,key=lambda i:alpha[i])
+        J=[(i,1<<(alpha[j]-alpha[i])) for i in S if i!=j]
+        def change(x):
+            a=(x.get(j,0)+sum(v*x.get(i,0) for i,v in J))%MOD
+            if a:x[j]=a
+            else:x.pop(j,None)
+        for i,v in J:plus(U[j],v,U[i])
+        alpha[j]+=1
+        mask=(1<<alpha[j])-1
+        if any(U[j].get(i,0)&mask for i in (0,1)):return None,it+1
+        for w,P in zip(W,C):
+            for z in P:
+                for v in z[1:]:change(v)
+            for a in range(len(w)):restrict(P,a,j,mask)
+    raise AssertionError
+
+
+for k,c in enumerate([2]+list(range(2,10))):
+    single=(k==0)
+    e=({0:1},{1:1})
+    W=[e+({2*c:1},),e+(({2*c-2:1,2*c+1:1},) if single else tuple({2*i+1:1} for i in range(1,c+1))),e+({2*c:2},)]
+    I=[[0,1],[0,2],[1,2]]
+    R=3*c-1
+    a,n=build(R-1,W,I)
+    b,m=build(R,W,I)
+    assert a is None and b is not None
+    print(c,'single' if single else 'all','r',R,n,m)
+```
+
+```text
+2 single r 5 79 32
+2 all r 5 79 32
+3 all r 8 94 48
+4 all r 11 109 64
+5 all r 14 124 80
+6 all r 17 139 96
+7 all r 20 154 112
+8 all r 23 169 128
+9 all r 26 184 144
+```
+
+</details>
+
+<a id="reverse-width"></a>
+### 15.20　上限の二つの役割を分離する（追加の検算前）
+
+[開予想] **負の位置も残した試験。** 先を知る実装に限って一手の半径が試験の幅より小さいときは、
+全体で要する上限そのものから因果性の費用が読み取れない。
+§15.19 の反証で違いを生んだ二つの働きを分け、発行する日より前の値も許したまま、
+全ての組の共通の係数を測る。$L_I=R W_I$ とし $Z=R^D$ から
+$$
+        Z\ \longleftarrow\
+                \sum_{I\ni e}(Z:L_I)L_I                                  \tag{15.24}
+$$
+で真に縮む $e$ を選び、全てで止まったものを $Z(W)$ とする。
+$(Z:L_I)$ は係数一つの商である。最小の $q$ で $s^q R^D\subseteq Z(W)$ となるものを取り、
+$n,W$ にわたる上限を $E_D(k,c)$ とする。$E_1=d$。
+(15.6) の証明で得た多項式の解に $R$ を掛けて上限の日数だけ $s$ でずらせば、
+全更新で残る部分があり、停止と有界性は保証される。
+主イデアル環なら (15.13) の最大の極を読んで同じ数が得られる。
+
+[開予想] **多項式に切るときの損失。** 全系で各単位入力と各要求に、
+全出力を $p$ 日以内で満たす一手があれば
+$$
+          \text{因果的半径}\ \le\ E_D(k,c)+c-1+p.                         \tag{15.25}
+$$
+各試験の局所応答の包を $W_I$ とし、右辺を $r$、$Y=t^r Z(W)$ とする。
+$Y$ は $t^{c-1+p}R^D$ を含む。(15.24) での表示の係数を多項式部分で切っても、
+各列との積は $Y$ に残る。落とした分と列の積の和は、差し引きから多項式で $c-1$ 次以下。
+これを、仮定の一手の $0,\ldots,c-1$ 日のシフトで補う。これらの出力は $Y$ に入るから、
+同じ方法が続く。型が複数あれば各 $W_I$ を型ごとの直和で取り、
+(15.24) の全段でもその直和に分かれる。表示は入力型へ射影し、
+その型の列と局所応答だけを使う。
+$p=c$ は常に使え、先を知らせた場合の最小半径も $p$ として使える。
+
+
+[開予想] **検査。** $D\ge2,h\ge2$ で、$E_D$ はどこまで小さくできるか。
+全要求を固定して $Z(W)$ だけで比較し、次いで多項式の最小半径を別に測る。
+
+| 説 | $E_D$ の予測 | $k=\mathbb Z/4,\ c=1$ | $k=\mathbb Z/16,\ c=2$ | $k=\mathbb Z/65536,\ c=3$ |
+| --- | --- | --- | --- | --- |
+| 方向により最上層も利用 | $c+d(k,c)$ | 2 | 6 | 22 |
+| 一層を分ける | $c+d(k^-,c)$ | 1 | 5 | 21 |
+| 日付を結び直すと方向の費用が消える | $d(k,c)$ | 1 | 4 | 19 |
+
+[開予想] 第二説を破るには、低次数の空白で半径を節約できる場合も含めて、
+(15.24) だけで第二説の数より多く必要な入力を探せばよい。
+例えば第一行の数が出ても、(15.25) が鋭くなければ §15.18 の第二説が破れたことにはならない。
+幅一で要求数を変えるほか、幅二以上では方向と日付を同時に変え、
+整数の反例でも (15.24) と (15.10) の双方を計測する。
+また §15.19 の $3c-1$ が、三要求、二成分での整数の**全入力**の上限か、
+$3c$ まで必要な系があるかを比較する。後者なら (14.8) の上限に一致する。
