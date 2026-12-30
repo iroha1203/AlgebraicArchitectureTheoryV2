@@ -9,8 +9,8 @@
 > 移行順を一手ずつ変える試験で、容量を7から8へ増やしても6次の穴は残る。
 > 連結な単純グラフでも、**どの次数にも一律に必要な倍率の上限は2で鋭い**。
 
-**第7回の査読対象。** [第6回の完了判定を撤回](#return6) し、元の未解決問題に戻った。
-以下で [開予想] とした証明案は三担当の判定前である。
+**第7回は部分結果。** [第6回の完了判定を撤回](#return6) し、元の未解決問題に戻った。
+定理60–64は三担当の独立査読を通過。中心予想 A2 は差し戻し。
 
 - [第8問の R13](#blocks7) は12頂点で破れる。[定理62](#circle7) が全次数の最良係数を与える。
   [定理63](#indecomp7) では低次の積でも回収できない。さらに [定理64](#flags7) では4イベントずつの資源で任意の有限複体の変化を実現する。
@@ -40,7 +40,7 @@
 | A3　両端で一桁は共有できる | 上から1、3 | [反証済み no-go] 最小の奇素数3ですでに2。奇素数全てで同じ現象 |
 | C1　高次数は全て消える | $7\to8$ の6次、$13\to15$ の10次、二資源 $2\to3$ の2次が零 | [反証済み no-go] いずれも積が残る |
 | C2　低次の積を許せばよい | 1.5倍で、元の空間の0、1次の類から全て生成 | [反証済み no-go] 三資源9イベントの2次で一つ足りない |
-| C3　低次も大きい容量から戻る分でよい | 同じ入力で制限の像の0、1次から生成 | [反証済み no-go] 同じ例で破れる。ここでは両空間が等しく、両説の差は測っていない |
+| C3　低次も大きい容量から戻る分でよい | 同じ入力で制限の像の0、1次から生成 | [反証済み no-go] 同じ例で破れる。§65 の別入力で両説の差も測った |
 
 A1–3 はそれぞれ $d(d+3)/2,2d,2d-1$ を争う。三つの上限が異なる $d=2$ の最良値は上表だけからは決まらない。
 C1–3 で倍率 $\lambda>1$ のとき、$r$ は $r(\lambda-1)<1$ となる最大の非負整数とした。
@@ -83,7 +83,7 @@ $\log_2 F_\infty(a)\ge 1+\lceil m/2\rceil$ となる。$P^n$ や部分群ごと�
 
 ### 60.1　比較を忘れずに一桁に移す
 
-[開予想] **証明の準備。** 各二点間の同型を始点の全射の核で割る。共役に関する仮定から終点で割っても同じで、合成と各関手が降りる。各二点間の射は $k$ が自由かつ推移的に作用する集合となり、指定された二点間の射の輸送は全単射になる。元の自己同型が非可換でもよい。
+[紙上証明済み・査読通過] **証明の準備。** 各二点間の同型を始点の全射の核で割る。共役に関する仮定から終点で割っても同じで、合成と各関手が降りる。各二点間の射は $k$ が自由かつ推移的に作用する集合となり、指定された二点間の射の輸送は全単射になる。元の自己同型が非可換でもよい。
 各段で基点から各点への射を決めて表示すると、合成は加法、関手は対象の写像 $f:S\to S'$ と定数差を除いた関数 $a_f:S\to k$ によって
 $$
       (i\xrightarrow{b}j)\longmapsto
@@ -91,7 +91,7 @@ $$
 $$
 と書ける。基点からの射の像を使えばこの表示が得られる。$a_f+a_g\circ f-a_{gf}$ は定数で、向きの規約による符号を除きその類は $u$。符号は (130) に影響しない。
 
-[開予想] **旗を使う一般上界。** n1038 §61.29 の移送を各素数に使える。重心細分上の一点、すなわち非空の鎖 $S$ に対し、最初から最後への像を $I_S$、その大きさを $p^{r_S}$ とする。鎖を伸ばせば、もとの像を運んだ集合が新しい像を含む。よって $r_S$ は非増加で、等しい間は像が全単射で移る。
+[紙上証明済み・査読通過] **旗を使う一般上界。** n1038 §61.29 の移送を各素数に使える。重心細分上の一点、すなわち非空の鎖 $S$ に対し、最初から最後への像を $I_S$、その大きさを $p^{r_S}$ とする。鎖を伸ばせば、もとの像を運んだ集合が新しい像を含む。よって $r_S$ は非増加で、等しい間は像が全単射で移る。
 鎖の旗ごとに同じ値の区間の始めで像から一点を選び、区間内ではその点を送り比較を恒等にする。値が落ちるたびに次の区間の点への比較を一つ選ぶ。飛び越す比較は合成で決める。旗で使った値の集合を $I$ とすれば選択数は
 $$
                      p^{\sum_{r\in I}(r+1)-1}.
@@ -107,7 +107,7 @@ $d=0$ では零。この平均のままでは $d$ について二次までしか
 
 ### 60.2　同じ一段で二元と奇素数が分かれる
 
-[開予想] **定理60の証明案。** 定値と置換の両方を許した一段の正確な答えは
+[紙上証明済み・査読通過] **定理60。** 定値と置換の両方を許した一段の正確な答えは
 $$
             D_2(1)=1,\qquad D_p(1)=2\quad(p\text{ は奇素数}).
  \tag{134}
@@ -193,7 +193,7 @@ $W$ で得た整数サイクルは有限部分で表せる。有限本の特異�
 
 ### 60.3　非線形な補正を除くと、全ての素数で一段の指数は1
 
-[開予想] **補題60aの証明案。**
+[紙上証明済み・査読通過] **補題60a。**
 
 各対象集合に次元 0 または 1 のアフィン空間の構造があるとする。対象写像はアフィン、射の補正に使う関数も定数を除いて線形とする。このとき全ての素数で、全冪に必要な一様指数はちょうど 1 である。
 
@@ -220,7 +220,7 @@ $$
 
 #### 一段の結果が高い段に課す下限
 
-[開予想] **帰結60bの証明案。**
+[紙上証明済み・査読通過] **帰結60b。**
 
 奇素数の一段の反例を $d$ 個直積にする。対象は直積、比較への補正は各座標の関数の和、自己同型群は一つの $k$ とすればよい。直積半順序の神経の実現は空間の積であり、比較の類は各因子から来る類の和である。像の大きさは全て $p$ 冪で最大 $p^d$ である。各因子の整数 4 サイクルの外積を使うと、寄与する項は各因子を二乗する項だけである。従って
 $$
@@ -234,9 +234,9 @@ $$
 
 ### 60.4　奇素数の AAT 実現。交代形式の半階数で測る
 
-[開予想] **補題60cの証明案。**
+[紙上証明済み・査読通過] **補題60c。**
 
-n1038 §61.111 の設定で自己同型群が $k=\mathbf F_p$ の場合を扱う。$p$ は奇素数とする。対象数の対数の上限は引き続き $d$ とする。各点で $L_i$ 上の交代双加法形式を $\beta_i$、非退化商を $W_i=L_i/\operatorname{rad}\beta_i$、$\dim_k W_i=2r_i$ とする。$pL_i$ は根基に入るので商はベクトル空間になる。$R=\max_i r_i\le\lfloor d/2\rfloor$ とする。この節の $L_p(x,m,z)$ は整数にするのに必要な指数を表す。比較は (303gc) により、射 $f$ での移動 $v\mapsto U_f v+t_f$ に対し $c(g,f)=\beta(U_gt_f,t_g)$ と読める。線形部分は形式を保つ。全ての整数持ち上げと整数サイクルで
+n1038 §61.111 の設定で自己同型群が $k=\mathbf F_p$ の場合を扱う。$p$ は奇素数とする。§60 の読みで $K_i=k$ と同一視し、輸送 $G_f$ は恒等とする。対象数の対数の上限は引き続き $d$ とする。各点で $L_i$ 上の交代双加法形式を $\beta_i$、非退化商を $W_i=L_i/\operatorname{rad}\beta_i$、$\dim_k W_i=2r_i$ とする。$pL_i$ は根基に入るので商はベクトル空間になる。$R=\max_i r_i\le\lfloor d/2\rfloor$ とする。この節の $L_p(x,m,z)$ は整数にするのに必要な指数を表す。比較は (303gc) により、射 $f$ での移動 $v\mapsto U_f v+t_f$ に対し $c(g,f)=\beta(U_gt_f,t_g)$ と読める。線形部分は形式を保つ。全ての整数持ち上げと整数サイクルで
 $$
           L_p(x,m,z) \le R(R+3)/2 .
 $$
@@ -284,16 +284,16 @@ n1038 §61.43 の $r,h$ を使う。可視群が奇数位数なら (303bd) で $
 
 ### 60.5　持ち上げに効く向きと、二つの失敗
 
-[開予想] **向きを揃えられる場合。** 各射が対象上で全射で、各点の逆像数が一定なら $D$ の上限に $d$ を使える。鎖の最初で一様に選び、前へ送るだけで面への制限が一様であり、全比較を恒等にできるからである。特に置換だけならこの上限でよい。定理60の奇素数の例には、位数が同じでも定値と置換の混在が不可欠である。
+[紙上証明済み・査読通過] **向きを揃えられる場合。** 各射が対象上で全射で、各点の逆像数が一定なら $D$ の上限に $d$ を使える。鎖の最初で一様に選び、前へ送るだけで面への制限が一様であり、全比較を恒等にできるからである。特に置換だけならこの上限でよい。定理60の奇素数の例には、位数が同じでも定値と置換の混在が不可欠である。
 
 もっと一般に、$T$ から $s$ 点の鎖への順序写像があり、同じ段の中の各射は上記の等しい逆像数の全射とする。段をまたぐ写像には条件を加えない。各段での最大指数を $d_i$ とすると、上限に $\sum_i d_i+s-1$ を使える。各段の最初で独立に選び、隣の段への比較で $p$ 通りを使えば (133) と同じ面の計算ができる。段数が自由ならこれだけでは (131) は出ない。
 
 [反証済み no-go] **失敗1。** 対象の選択の重みを負にしてでも、対称性を保った一様な移送の分母を小さくする。$k^d$ の非空なアフィン部分空間を包含で並べ、各々の点を対象、各二点間の射を $k$ とし、輸送ではそのまま含める。n1038 §61.30 の二元の議論を各素数に使う。$U_d\supset\cdots\supset U_0$ を全ての次元を通る旗、$S_r$ を $U_d$ から $U_r$ までの部分とする。(133) の $I_{S_r}$ は $U_r$ そのものである。
-付け方を任意の整数係数で足し、各旗で係数和を共通の $N>0$ とし、面への制限および図式の自己同型と可換にしたとする。最初の頂点ではアフィン対称性により各係数は $N/p^d$。次に $U_r$ で選ぶとき、それまでに $x_j\in U_j\setminus U_{j-1}$ を取っていたとする。これらは $U_r$ のアフィン基底と合わせて全体のアフィン基底になる。以前の点と部分旗を保って $U_r$ を平行移動できる。また以前の点で零、$U_r$ 上で一定のアフィン関数を使い、射に終点と始点での値の差を加えれば、最後の比較だけ任意に動かせる。従って $p^{r+1}$ 通りの延長の係数は全て同じ。面に戻すと総和が以前の係数なので、最後まで繰り返せば $p^{d(d+3)/2}\mid N$。負の係数も救いにならない。ただしこの図式自体では比較のずれは零であり、これは一つの手法の破綻である。
+付け方を任意の整数係数で足し、各旗で係数和を共通の $N>0$ とし、面への制限および図式の自己同型（台半順序のアフィン対称性に伴う添字の置き換えも含む）と可換にしたとする。最初の頂点ではアフィン対称性により各係数は $N/p^d$。次に $U_r$ で選ぶとき、それまでに $x_j\in U_j\setminus U_{j-1}$ を取っていたとする。これらは $U_r$ のアフィン基底と合わせて全体のアフィン基底になる。以前の点と部分旗を保って $U_r$ を平行移動できる。また以前の点で零、$U_r$ 上で一定のアフィン関数を使い、射に終点と始点での値の差を加えれば、最後の比較だけ任意に動かせる。従って $p^{r+1}$ 通りの延長の係数は全て同じ。面に戻すと総和が以前の係数なので、最後まで繰り返せば $p^{d(d+3)/2}\mid N$。負の係数も救いにならない。ただしこの図式自体では比較のずれは零であり、これは一つの手法の破綻である。
 
 [反証済み no-go] **失敗2。** 一つの像の上で全ての補正を消せるようにして、二つの選択の片方の一桁を共通にする。$d=1$ の奇素数でも、§60.2 の $BV$ と $BC$ では個別に補正を消せるのに、その縮約を同時に使った空間で $u_Q^2$ が整数サイクルを検出する。従って上限 $2d-1$ を期待する強い版は偽である。特に二元の二次 Chern 類をそのまま全ての素数の軸で貼ることはできない。これは (131) の係数が全素数で一様には下げられないことを示す。一般の二方向への切り分けはまだ得ていない。
 
-[開予想] **二元での貼り合わせの障害。**
+[紙上証明済み・査読通過] **二元での貼り合わせの障害。**
 
 二元の一段の証明をそのまま区間ごとの移送に使うと、貼った類が比較の自明化を選んだ先でどれだけの捩れを残すかが問題になる。$Q=BC_2\wedge BC_2$ とし $u=ab$ とする。$\tau=\beta(a^2 b)$ は $H^4(Q;\mathbf Z)$ の非零な二捩れで、剰余が $u^2$ である。従って整数持ち上げの普遍空間 $W$ では、ある整数類 $f$ が $2f=x^2-\tau$ を満たす。一方、$Q_0=\operatorname{hofib}(u)$ 上への $\tau$ の制限は零ではない。ファイバー $BC_2$ の整数コホモロジー Serre スペクトル系列で $(4,0)$ に入る可能性がある微分の源は $H^1(Q;\mathbf F_2)=0$ だけである。$Q_0\to W$ を零の整数持ち上げで取ると $2f=-\tau\ne0$ が残る。さらに $H^4(W;\mathbf Z)$ の捩れは $\tau$ の生成する位数 2 の部分群に限られる。実際、$BS^1\to W\to Q$ の整数スペクトル系列で全次数 4 のうち $(2,2)$ は $H^2(Q;\mathbf Z)=0$ により零、$(0,4)$ の生き残りは自由であり、$(4,0)=H^4(Q;\mathbf Z)=\mathbf Z/2$ はそのまま残る。従って $x^2/2$ を表すどの整数類 $f$ を使っても $2f$ は同じである。比較を消した先で差が 2 で消えるという強い性質は、この普遍入力では達成できない。これは貼った類を次の区間へ使う特定の方法の障害にとどまり、$D_2(2)$ の下界を増やさない。
 
@@ -303,7 +303,7 @@ n1038 §61.43 の $r,h$ を使う。可視群が奇数位数なら (303bd) で $
 
 ## 61　容量を7から8にしても、二つの移行に由来する穴は塞がらない
 
-[開予想] **対象とする経路の空間。** [n1039 §§11.5–11.8](../../docs/note/n1039_dynamic_support_profiles_and_optimal_path_gluing.md) の幅一の規約を使う。イベント $v$ は旧世代から新世代へ一度切り替わる。実時刻 $t_v$ を選び、先行関係は厳守する。同時刻は任意の順に解消できなければいけない。資源 $i$ ごとに無向グラフを持ち、端の世代が違う間だけ、各辺は非負の重みを占有する。資源は両端が揃えば再使用できる。実行済みの集合を $S$ とし、横切る辺の重みを $f_i(S)$ とする。
+[紙上証明済み・査読通過] **対象とする経路の空間。** [n1039 §§11.5–11.8](../../docs/note/n1039_dynamic_support_profiles_and_optimal_path_gluing.md) の幅一の規約を使う。イベント $v$ は旧世代から新世代へ一度切り替わる。実時刻 $t_v$ を選び、先行関係は厳守する。同時刻は任意の順に解消できなければいけない。資源 $i$ ごとに無向グラフを持ち、端の世代が違う間だけ、各辺は非負の重みを占有する。資源は両端が揃えば再使用できる。実行済みの集合を $S$ とし、横切る辺の重みを $f_i(S)$ とする。
 全解消順の全ての前半集合で $f_i(S)\le b_i$ となる時刻の空間を $X_b$ と書く。各上限は正。単一グラフなら $X_b(G)$ とも書く。反例では先行関係も追加料金も要らない。
 
 この規約で固定した経路の各途中からは、逆順に戻せる変更なら、既に通った切断だけで引き返せる。経路を別の候補に換えるときはそれだけでは足りない。零次は候補間の移動、一次は入れ替えの二通りの比較、二次以上はそれらの比較の族を同時に埋める際の必要条件を検査する。ホモロジーの消滅だけで全ての退路の存在を結論しない。
@@ -333,7 +333,7 @@ $$
 
 ## 62　次数をいくら上げても、最良の一律倍率は2
 
-[開予想] **定理62の証明案。** 各整数 $k\ge0$ を一つ固定する。任意の $1\le\lambda<2$ に対し、ある連結単純グラフと整数 $b\ge1$ で
+[紙上証明済み・査読通過] **定理62。** 各整数 $k\ge0$ を一つ固定する。任意の $1\le\lambda<2$ に対し、ある連結単純グラフと整数 $b\ge1$ で
 $$
  \widetilde H_k(X_b;\mathbb F_2)\longrightarrow
  \widetilde H_k(X_{\lfloor\lambda b\rfloor};\mathbb F_2)
@@ -341,7 +341,7 @@ $$
 $$
 $k\ge1$ では同じことが任意の係数体で成り立つ。しかも $b$ はいくらでも大きくできる。これと n1039 の R7 を合わせると、R13 の次数依存の倍率は全ての $k\ge2$ で破れ、各次数の最良の一律倍率が決まる。
 
-上限2を確認する。空でなければ一つ許された時刻 $s$ を固定する。全時刻を順序を保って $(0,1)$ へ移してから $\min(t_v,s_v+c)$ を $c=1$ から $-1$ まで動かす。同時刻の解消順を両方の第二キーとすれば、新しい前半集合は二つの前半集合の和集合。各切断は和集合で劣加法的なので、全資源を二倍にすれば全てを一緒に縮められる。この議論は先行制約にも使える。$k=0$ の下限は三頂点の道の容量1で順と逆順しかないことによる。
+上限2を確認する。空でなければ一つ許された時刻 $s$ を固定する。全時刻を順序を保って $(0,1)$ へ移してから $\min(t_v,s_v+c)$ を $c=1$ から $-1$ まで動かす。同時刻の解消順を両方の第二キーとすれば、新しい前半集合は二つの前半集合の和集合。各切断は和集合で劣加法的なので、全資源を二倍にすれば全てを一緒に縮められる。この議論は先行制約にも使える。$k=0$ の下限は三頂点の道の容量1で順と逆順しかないことによる。各辺を内部点の異なる $q$ 本の長さ二の道に換えれば、各中継点を両端の間で処理して順、逆順とも容量 $q$ で実行できる。元の中央点が両端の両方より先または後に来る解消には $2q$ が必要である。よって $2q$ 未満で順と逆順をつなげない。
 
 ### 62.1　円周上で一周する候補
 
@@ -380,14 +380,14 @@ $$
 $$
 が恒等とホモトピックになる。従って (136) が成り立つ。各ブロックで別々に最大切断を見つけても、この直積の最高次を検出したことにはならない。
 
-[開予想] **12点ずつの例。** $s=2,n=12$ で $w=6$。一般証明の $n$ の見積もりを次の有限検査で置き換えられる。容量11以下で可能な六点集合を一つずつ取り、各々の円周上の和が非零であることを確認する。二つの集合 $U,V$ が同じ時刻割当ての解消で現れるには $U\cap V$ と $U\cup V$ の間が全て許される必要がある。実際、違う点は同じ一組の中にある。この条件を満たす全ての対で二つの和の内積は非負であった。計算は $\mathbb Z[\sqrt3]$ で厳密に行う。
+[紙上証明済み・査読通過] **12点ずつの例。** $s=2,n=12$ で $w=6$。一般証明の $n$ の見積もりを次の有限検査で置き換えられる。容量11以下で可能な六点集合を一つずつ取り、各々の円周上の和が非零であることを確認する。二つの集合 $U,V$ が同じ時刻割当ての解消で現れるには $U\cap V$ と $U\cup V$ の間が全て許される必要がある。実際、違う点は同じ一組の中にある。この条件を満たす全ての対で二つの和の内積は非負であった。計算は $\mathbb Z[\sqrt3]$ で厳密に行う。
 
-時刻の順序付き分割ごとに可能な六点の和を全部足す。許される分割の鎖で線形補間しても、細かい分割の可能性は粗い分割の部分集合なので零にならない。n1039 R6 の重心細分による変形で、元の空間上の連続な偏角が得られる。最初の同時刻を解消する方向だけの細分に台を取れる。円周から来た時刻ではその全ての六点集合が半円なので、元の向きとの内積は正である。
+時刻の順序付き分割ごとに可能な六点の和を全部足す。許される分割の鎖で線形補間しても、細かい分割の可能性は粗い分割の部分集合なので零にならない。n1039 R6 の重心細分による変形で、元の空間上の連続な偏角が得られる。ここで元の時刻の分割を**粗くした**分割にも重みが付く。円周から来た時刻で、元の解消の一つが与える六点の半円 $M$ を取る。台の各分割の解消にも $M$ があり、候補全部の和は $M$ のベクトルと正の内積を持つ。元の向きも $M$ のベクトルと正の内積を持つ。従って元の向きへの線形補間は零を通らない。補間自体は $M$ に依存しない。
 よって二ブロックの単純グラフ、容量 $7\to11$ でも2次の積が残る。これは **R13 の最初の未解決次数 $k=2$** に対する反例で、同式で予測した $7\to10$ よりさらに一つ増やしても残る。
 
 ### 62.3　別証明。四角形の一手を何本にも分ける
 
-[開予想] **平面二部グラフへの強化。** (136) は平面二部グラフでも鋭い。$k\ge1$ とし、四角形の四辺を各々、内部の一点が全て異なる $q$ 本の長さ二の道で置き換える。この一ブロックを $G_q$ と書く。元の両端が異世代なら、どの道でも少なくとも一本横切る。従って容量 $4q$ 未満で元の四点だけに時刻を制限すれば、必ず元の四角形の $X_2$ に入る。
+[紙上証明済み・査読通過] **平面二部グラフへの強化。** (136) は平面二部グラフでも鋭い。$k\ge1$ とし、四角形の四辺を各々、内部の一点が全て異なる $q$ 本の長さ二の道で置き換える。この一ブロックを $G_q$ と書く。元の両端が異世代なら、どの道でも少なくとも一本横切る。従って容量 $4q$ 未満で元の四点だけに時刻を制限すれば、必ず元の四角形の $X_2$ に入る。
 
 逆に $X_2$ のループの生成元を $G_q$ の容量 $2q$ で実行できる。R6 の隣接交換の表示を使う。四点の許される各順序を、各中継点を必ず両端の間に置いて細かくする。この順序のまま中継点を各自の両端の間で動かす選択は、開凸集合でつながり、途中のどの切断も元の切断の $q$ 倍である。二つの隣接点を交換できる場合を考える。
 
@@ -423,13 +423,13 @@ $$
 低次の積は全て $U$ から来て、$U$ の $m-1$ 次は一次の積で張れる。これで結論を得た。
 特に $m=3$ の9イベントでは $H^1$ が3次元、その積が3次元、$H^2$ 自体は4次元である。一資源での (136) には積を使ったが、多資源の一般の倍率を**積を取り除くだけで**下げることはできない。
 
-[開予想] **比較を保持する判断。** 例えば交換に沿った比較の不整合を一ビットの二次類として受け取る。一次の記録の線形結合とそのカップ積だけで全てを復元できるなら二次の新しい欄は不要である。上の例では任意の類を扱うために、積の三欄に加えて独立な一欄が必要十分となる。必要性は余次元、十分性は補空間の基底を一度共有することによる。同じ類を行列や分岐で符号化しても、全16類を区別するには16通りの読みが要る。これだけで個体対応を含む全移行費用が決まるとはしない。
+[紙上証明済み・査読通過] **比較を保持する判断。** 例えば交換に沿った比較の不整合を一ビットの二次類として受け取る。一次の記録の線形結合とそのカップ積だけで全てを復元できるなら二次の新しい欄は不要である。上の例では任意の類を扱うために、積の三欄に加えて独立な一欄が必要十分となる。必要性は余次元、十分性は補空間の基底を一度共有することによる。同じ類を行列や分岐で符号化しても、全16類を区別するには16通りの読みが要る。これだけで個体対応を含む全移行費用が決まるとはしない。
 
 <a id="flags7"></a>
 
 ## 64　二倍に達するまで、容量を増やしたときの変化にどんな制限があるか
 
-[開予想] **定理64の証明案。** 区間 $1\le h<2$ に有限段の増加列 $K_h$ を置く。値は共通の有限頂点集合の単体複体で、各変化点は変化後の値を取る。初めの空複体は許す。
+[紙上証明済み・査読通過] **定理64。** 区間 $1\le h<2$ に有限段の増加列 $K_h$ を置く。値は共通の有限頂点集合の単体複体で、各変化点は変化後の値を取る。初めの空複体は許す。
 先行制約と、**各々四イベントにしか関わらない切断資源**を使い、全上限を同じ $h$ にすると、空間の列 $X_h$ を $|K_h|$ の列とホモトピー同値にできる。同値は容量を緩める写像と可換な写像の列で、逆と両側のホモトピーも同時に取れる。$h=2$ 以降は全体が可縮になる。先行制約を使わない場合にも $h<2$ ではこの列の互いに逆順の二コピーを実現できる。
 
 **負担と不等式を同じ箇所に置く。** 各 $K_h$ を一回重心細分する。最後までに現れる非空面を $1,\dots,n$ とし、面 $i$ の登場時刻を $h_i$ とする。常に空なら矛盾する二条件を $h<2$ で課せばよい。面は出そろっても、包含で比べられない二面は同じ鎖に入らない。
@@ -468,7 +468,7 @@ $h\ge2$ では切断の制約は全て消え、残る厳密な順序の空間は
 | 4　水位 | 既知の二乗の上界 (133) と R7 には加点しない。補正の次数で変わる周期、任意の次数の下限、積でない高次の残存、容量列そのものの実現が第7回の部分結果 |
 | 5　波及 | A2 が真なら n1038 §63.1 へ直接。n1039 R13 自体を反証。両者を束ねる主張は保留 |
 | 6　工学 | R13 を予備の一律の発注根拠にはできない。§63 の一欄は比較の一部だけを測る。実装と常時復旧の採用判断をまだ認定しない |
-| 7　査読 | 独立判定前 |
+| 7　査読 | 三担当とも中心に重大指摘、部分結果は通過。下表に範囲を記す |
 
 | 固有要件 | 現在位置 |
 | --- | --- |
@@ -480,11 +480,29 @@ $h\ge2$ では切断の制約は全て消え、残る厳密な順序の空間は
 
 **引継ぎ。** 残すのは定理60–64のうち三担当が認めた部分。退けたのは、各段の選択の数だけで損失が決まること、低次の積を引けば予備の倍率が下がること。次の一問は、同時に使い回す比較と資源を実際の入力から測り、どれだけの追加で全ての指定が通ると判断できるかである。
 
+### 65.1　査読で分かった適用限界
+
+[独立査読] [対象原稿](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/blob/b04079eacc3795fe109cc5a60ed24b5392d71f37/research/reports/G-145-aat-lifting-comparisons-and-migration-gluing.md) の §§59–66 を構築に参加していない三担当が別々に読んだ。中心に対する重大指摘は、反例による (131) の否定とは区別する。
+
+| 担当 | 中心予想 | 部分結果 |
+| --- | --- | --- |
+| 厳密性 | Major findings。$d=2$ で4と5を分ける $m\ge5$ の試験に届かない。§60.5 の第二の失敗は強い版の反証。捩れの例も、一般の $2d$ を狙う第二の証明法の破綻にまでは数えない | No major findings。定理60–64と各補題、帰結、§60.5 の限定した主張。三元の相対4サイクルを52項で独立に構成。二元の捩れと、切断の別計算は検算10–12 |
+| 新規性・波及 | Major findings。核の非可換な部分が読みから消える。A2 を除いても R13 の結論は不変で、同じ設計からの二方向の除去検査もまだない | No major findings。一次と二次の補正の差、奇素数の一段、切断の直列化、積の不足、四イベントの切断での容量列の実現に限定。奇素数での一次成長は既知。一般の並行プログラムの実行空間の普遍性との網羅的な文献比較は未了 |
+| 工学 | Major findings。A2 は実装案を排除し得るが、通った場合に実装を与えない。前進の空間だけでは復旧の予備も比較も決められない | No major findings。三元の例の核の位数27、切断の一律倍率、既知の基底に対する比較一欄の範囲。追加の実装費や復旧が無料とはしない |
+
+**指摘の反映。** §62.2 の小さい十二角形では、重心細分で逆に粗くした時刻にも重みが付く。検算11の非円弧を受け、共通の候補一つと内積を取る論証に直した。零次での任意の容量、§60.4 の自己同型の輸送、§60.5 の対称性の範囲も明記した。
+
+- **同じ整数周期、違う実装費。** $\mathbb{RP}^2$ の零類と非零二次類は整数に持ち上がり、どの整数周期も零。非零のときだけ n1038 §61.7 により8を要し、零なら2で済む。さらに (292) では $\mathrm{Sq}^1u=\sum_i(x_i^2y_i+x_iy_i^2)\ne0$ なので整数持ち上げがない。
+- **元の積と、戻ってくる類の積。** §64 の増加列にトーラスと、その経度、緯度にそれぞれ円板を貼った空間を容量1と $3/2$ で取る。検算12の通り二次は同型で、元の一次の積で尽くせるが、後から戻る一次は零。この入力は C2 の予測と合い、C3 を退ける。
+- **同じ経路、違う復旧費。** §61 の12頂点で、各逆操作に前後の切断の最大値を使う場合と、さらに停止用一枠を要する場合を比べる。検算13で前者は容量5で41,472通り、後者は同じ容量で零、6で41,472通り。行きの空間は不変である。
+
+第7回の結論は **部分前進と再探索**。第6回の完了判定を復活させない。
+
 <a id="trial7"></a>
 
 ## 66　第7回の検算
 
-[開予想] **証明案の有限部分。** 各欄は Python 3.12 の標準ライブラリだけでそのまま再実行できる。出力は一部の有限入力と、証明中の算術や鎖の確認である。ホモトピー引き戻し、有限半順序への近似、上限の全称命題には紙上の論証が要る。
+[有限検算] **有限部分と独立の照合。** 各欄は Python 3.12 の標準ライブラリだけでそのまま再実行できる。出力は一部の有限入力と、証明中の算術や鎖の確認である。ホモトピー引き戻し、有限半順序への近似、上限の全称命題には紙上の論証が要る。
 
 <details>
 <summary>検算 1　定値と置換から相対4サイクルまで</summary>
@@ -1440,6 +1458,438 @@ print('admitted by capacity',[(b,sum(g<=4*b for g,d,c in cells)) for b in (4,6,7
 ```text
 orders 47293 nonzero bars [(0, 4, 6), (1, 7, 8)] infinite [(4, 0)]
 admitted by capacity [(4, 86), (6, 579), (7, 1072), (8, 47293)]
+```
+
+</details>
+
+<details>
+<summary>検算 10　査読での独立検査。相対サイクルを探索する</summary>
+
+三元の群で整数消去し、最初から外積や shuffle を指定せずに鎖を得る。次に二元の相対バーで二乗と捩れの剰余の一致を検査する。
+
+```python
+"""Search for integral relative bar cycles by sparse elimination, no assigned chains."""
+from itertools import product
+from collections import Counter
+from math import gcd
+P=3
+z=(0,0,0)
+def mult(g,h):
+    b,c,a=g
+    e,f,j=h
+    return ((b+e-2*a*f)%P,(c+f)%P,(a+j)%P)
+def t(g):
+    b,c,a=g
+    return a,(b+2*c*a)%P
+def beta(g,h):
+    x,y=t(mult(g,h))
+    u,v=t(g)
+    return (2*(x*v-y*u))%P
+def ext(g,h):
+    a=g[2]
+    b,c=h[:2]
+    return (a*a*c-a*b)%P
+def rel(w):return z not in w and any(g[2] for g in w) and any(g[0] or g[1] for g in w)
+def d(w):
+    return Counter({}) if not w else reduce_faces([w[1:]]+[w[:i]+(mult(g,h),)+w[i+2:] for i,(g,h) in enumerate(zip(w,w[1:]))]+[w[:-1]])
+def reduce_faces(c):
+    s=Counter()
+    for i,v in enumerate(c):
+        if rel(v):s[v]+=(-1)**i
+    return {v:a for v,a in s.items() if a}
+def lin(u,v,a,b):
+    w=Counter({i:a*k for i,k in u.items()})
+    for i,k in v.items():w[i]+=b*k
+    return {i:k for i,k in w.items() if k}
+def key(w):return any(g[2] and any(g[:2]) for g in w),w
+def search(n):
+    pivots={}
+    count=0
+    for w in product(letters,repeat=n):
+        if not rel(w):continue
+        count+=1
+        r,c=d(w),{w:1}
+        while r:
+            i=max(r,key=key)
+            if i not in pivots:
+                pivots[i]=r,c
+                break
+            s,t=pivots[i]
+            a,b=s[i],-r[i]
+            r=lin(r,s,a,b); c=lin(c,t,a,b)
+            f=gcd(*r.values(),*c.values())
+            if f>1:
+                r={j:k//f for j,k in r.items()};c={j:k//f for j,k in c.items()}
+        if r: continue
+        ev=[sum(k*prod(f(*v[j:j+2]) for j in range(0,n,2)) for v,k in c.items())%P for f in (ext,beta)]
+        if ev[0]:
+            assert ev[0]==ev[1]
+            b={}
+            for v,k in c.items():b=lin(b,d(v),1,k)
+            assert not b
+            print('degree',n,'columns',count,'support',len(c),'L1',sum(map(abs,c.values())),'residues',ev,'boundary',len(b))
+            return
+    raise AssertionError('nothing found')
+from math import prod
+letters=[g for g in product(range(P),repeat=3) if g!=z and (not g[2] or not any(g[:2]))]
+G=list(product(range(P),repeat=3))
+assert all((f(a,b)+f(mult(a,b),c)-f(b,c)-f(a,mult(b,c)))%P==0 for a,b,c in product(G,repeat=3) for f in (ext,beta))
+search(2)
+search(4)
+
+"""Integral Bockstein and mod-2 cup square via the finite relative bar complex."""
+from itertools import product
+def rank(cols):
+    base={}
+    for x in cols:
+        while x:
+            j=x.bit_length()
+            if j not in base:base[j]=x;break
+            x^=base[j]
+    return len(base)
+def faces(w):
+    return [w[1:]]+[w[:i]+(a^b,)+w[i+2:] for i,(a,b) in enumerate(zip(w,w[1:]))]+[w[:-1]]
+def cob(w,f):return sum((-1)**i*f(v) for i,v in enumerate(faces(w)))
+def words(n):
+    return [w for w in product((1,2,3),repeat=n) if not set(w)<={1} and not set(w)<={2}]
+def u(w):return (w[0]&1)*(w[1]>>1)
+def aab(w):return (w[0]&1)*u(w[1:])
+def tau(w):return cob(w,aab)//2
+assert all(cob(w,aab)%2==0 for w in words(4))
+assert all(cob(w,tau)==0 for w in words(5))
+D={w:0 for w in words(3)}
+U=0;T=0
+for i,w in enumerate(words(4)):
+    for v in faces(w):
+        if v in D:D[v]^=1<<i
+    U^=(u(w[:2])*u(w[2:]))<<i
+    T^=(tau(w)%2)<<i
+B=list(D.values())
+print('binary relative bars',len(D),len(words(4)),'ranks B,B+U,B+T,B+U+T',rank(B),rank(B+[U]),rank(B+[T]),rank(B+[U,T]))
+assert rank(B)+1==rank(B+[U])==rank(B+[T])==rank(B+[U,T])
+```
+
+標準出力
+```text
+degree 2 columns 17 support 2 L1 2 residues [2, 2] boundary 0
+degree 4 columns 2755 support 52 L1 52 residues [2, 2] boundary 0
+binary relative bars 25 79 ranks B,B+U,B+T,B+U+T 18 19 19 19
+```
+
+</details>
+
+<details>
+<summary>検算 11　査読での独立検査。順序付き分割、巻き数、粗い分割</summary>
+
+最初は全体の Betti 数。次は各束の中継点の名前順を一つ固定して残る隣接交換を探索する。巻き数の非零の検出には、この部分で十分。最後は整数座標の十二角形での検査で、粗い分割に半円以外が出る例も含む。
+
+```python
+from itertools import product,permutations
+from collections import Counter,defaultdict
+from functools import lru_cache
+def rank(columns):
+    B={}
+    for u in columns:
+        while u:
+            i=u.bit_length()
+            if i not in B:B[i]=u;break
+            u^=B[i]
+    return len(B)
+def bipartite(h):
+    N=2*h; total=(1<<N)-1
+    left=(1<<h)-1; right=total-left
+    def words(mask):
+        if not mask:
+            yield ();return
+        for t in range(1,mask+1):
+            if t&mask==t:
+                for u in words(mask^t): yield (t,)+u
+    C=[{} for _ in range(N)]
+    def valid(c):
+        prev=0
+        for t in c:
+            for bad in (left,right):
+                if (prev&bad)==prev and ((prev|t)&bad)==bad:return False
+            prev|=t
+        return True
+    for c in words(total):
+        if valid(c):
+            r=N-len(c);C[r][c]=len(C[r])
+    def boundary(c):
+        for i,t in enumerate(c):
+            q=(t-1)&t
+            while q:
+                yield c[:i]+(q,t^q)+c[i+1:];q=(q-1)&t
+    d=[rank(sum(1<<C[r-1][f] for f in boundary(c)) for c in layer) for r,layer in enumerate(C)]+[0]
+    print('K',h,'cells',list(map(len,C)),'Betti',[len(layer)-d[r]-d[r+1] for r,layer in enumerate(C)])
+bipartite(2)
+bipartite(3)
+def parallel(q,path=False):
+    pairs=[(0,1),(1,2)] if path else [(0,1),(1,2),(2,3),(3,0)]
+    count=3 if path else 4
+    n=count+q*len(pairs)
+    E=[(x,count+q*i+j) for i,p in enumerate(pairs) for x in p for j in range(q)]
+    low=q if path else 2*q
+    cut=[sum(((mask>>i)^(mask>>j))&1 for i,j in E) for mask in range(1<<n)]
+    pred={count+q*i+j:count+q*i+j-1 for i,p in enumerate(pairs) for j in range(1,q)}
+    def rec(mask):
+        if not mask:yield ();return
+        for i in range(n):
+            if (mask>>i)&1 and (i not in pred or not ((mask>>pred[i])&1)):
+                r=mask^(1<<i)
+                if cut[r]<=low:
+                    for v in rec(r):yield (i,)+v
+    words=set(rec((1<<n)-1))
+    def bat(w):
+        x,y=[w.index(j)-w.index(j+2) for j in range(2)]
+        return (x>0)+2*(y>0)
+    print('route',len(words),'q',q,'threshold',low,end=' ')
+    if path:
+        assert {tuple(j for j in w if j<count) for w in words}=={(0,1,2),(2,1,0)}
+        assert all(cut[s]>=2*q for s in range(1<<n) if (s&7) in [2,5])
+        print('path lower H0',low,2*low-1);return
+    assert all(cut[s]>=4*q for s in range(1<<n) if (s&15) in [5,10])
+    seen={};components=0
+    for w in sorted(words):
+        if w in seen:continue
+        components+=1
+        todo=[w];seen[w]=0
+        for v in todo:
+            for i in range(n-1):
+                u=v[:i]+(v[i+1],v[i])+v[i+2:]
+                if u not in words:continue
+                z=seen[v]+(1 if (bat(v),bat(u))==(0,1) else -1 if (bat(v),bat(u))==(1,0) else 0)
+                if u not in seen:todo.append(u);seen[u]=z
+                elif seen[u]!=z:
+                    print('square integral winding',abs(seen[u]-z),'bound',2*low-1);return
+    raise AssertionError(components)
+parallel(1);parallel(2);parallel(3,True)
+
+"""Admissible resolution intervals by breadth-first extension. Integer polygon test."""
+from itertools import combinations
+n=12
+E=[(i,(i+j)%n) for i in range(n) for j in [1,2]]
+def cap(s):return sum(((s>>i)^(s>>j))&1 for i,j in E)
+G={s for s in range(4096) if cap(s)<12}
+ok={(s,s) for s in G}
+for d in range(1,13):
+    prev=set(ok)
+    for a,b in prev:
+        if (b^a).bit_count()!=d-1:continue
+        for i in range(12):
+            c=b|1<<i
+            if c!=b and c in G and all((a,c^(1<<j)) in prev for j in range(12) if ((a^c)>>j)&1):
+                ok.add((a,c))
+M=[s for s in G if s.bit_count()==6]
+pairs=[(u,v) for u in M for v in M if u<=v and (u&v,u|v) in ok]
+pts=[(2,0),(2,1),(1,2),(0,2),(-1,2),(-2,1)]
+pts += [(-x,-y) for x,y in pts]
+vectors={u:tuple(sum(x for j,x in enumerate(row) if (u>>j)&1) for row in zip(*pts)) for u in M}
+assert all(x!=(0,0) for x in vectors.values())
+assert all(sum(x*y for x,y in zip(vectors[u],vectors[v]))>=0 for u,v in pairs)
+print('halfsets compatible_pairs',len(M),len(pairs))
+# A strict order for 0 < theta < pi/12, and an admitted coarsening of it.
+order=[0,1,11,2,10,3,9,4,8,5,7,6]
+def mask(js):return sum(1<<i for i in js)
+arcs={mask((i+j)%12 for i in range(6)) for j in range(12)}
+B=[mask(order[:4]+list(U)) for q in range(4) for U in combinations(order[4:7],q)]
+assert all(mask(order[:i]) in G for i in range(13)) and set(B)<=G
+print('tie',order[4:7],'peak',max(map(cap,B)),'nonarcs',[[j for j in range(12) if u>>j&1] for u in B if u in M and u not in arcs])
+```
+
+標準出力
+```text
+K 2 cells [16, 20, 4, 0] Betti [1, 1, 0, 0]
+K 3 cells [648, 1584, 1320, 420, 36, 0] Betti [1, 0, 0, 1, 0, 0]
+route 512 q 1 threshold 2 square integral winding 1 bound 3
+route 12312 q 2 threshold 4 square integral winding 1 bound 7
+route 8 q 3 threshold 3 path lower H0 3 5
+halfsets compatible_pairs 144 1080
+tie [10, 3, 9] peak 8 nonarcs [[0, 1, 2, 3, 9, 11]]
+```
+
+</details>
+
+<details>
+<summary>検算 12　査読での独立検査。開被覆、隣接交換、積</summary>
+
+(140) で各平面から四つの開半平面のどれかを選ぶ。共通部分は空または凸。神経の三次までを使って二次までの次元と積の像を求める。次に検算9の入力を四角形と六角形で調べる。最後は §65 の二本の円板である。
+
+```python
+"""Good cover by products of open halfplanes on the hyperplane sum x_i=0."""
+from itertools import product,combinations
+def rank(vs):
+    basis={}
+    for v in vs:
+        while v:
+            r=v.bit_length()
+            if r not in basis:
+                basis[r]=v; break
+            v ^= basis[r]
+    return len(basis)
+# The four choices read +x,+y,-x,-y.  A nonempty intersection takes
+# one or two adjacent signs at each coordinate, except all +x or all -x.
+opts=[(a,) for a in range(4)]+[(a,(a+1)%4) for a in range(4)]
+for m in [3]:
+    C=[set() for i in range(4)]
+    for box in product(opts,repeat=m):
+        if any(all(t in axis for axis in box) for t in (0,2)):continue
+        corners=sorted(product(*box))
+        for v in range(4):C[v].update(combinations(corners,v+1))
+    C=[{x:i for i,x in enumerate(sorted(layer))} for layer in C]
+    def d(v):
+        for s in C[v]:
+            yield sum(1<<C[v-1][f] for f in combinations(s,v))
+    r=[0]+[rank(d(v)) for v in (1,2,3)]
+    b=[len(C[i])-r[i]-r[i+1] for i in range(3)]
+    # Coboundaries of edges, circle coordinate generators, Alexander-Whitney products
+    B=[0]*len(C[1])
+    def hit(e,i):return {v[i] for v in e}=={0,1}
+    for f,j in C[2].items():
+        for e in combinations(f,2):B[C[1][e]] |= 1<<j
+        assert all(sum(hit(e,i) for e in combinations(f,2))%2==0 for i in range(m))
+    cups=[sum(1<<j for f,j in C[2].items() if hit(f[:2],a) and hit(f[1:],c)) for a,c in product(range(m),repeat=2)]
+    print('open-cover nerve',list(map(len,C)),'Betti',b,'cup span',rank(B+cups)-rank(B))
+
+"""Filter by single-swap graph and only square/hexagon relations, independent of all weak orders."""
+from itertools import permutations,combinations,product
+def rank(vs):
+    piv={}
+    for v in vs:
+        while v:
+            k=v.bit_length()
+            if k not in piv:
+                piv[k]=v
+                break
+            v ^= piv[k]
+    return len(piv)
+def swap(u,i):return u[:i]+(u[i+1],u[i])+u[i+2:]
+def edge(u,v):return (u,v) if u<v else (v,u)
+def check(n,birth,levels):
+    V={u:birth(u) for u in permutations(range(n))}
+    E={edge(u,swap(u,i)) for u in V for i in range(n-1)}
+    E=sorted(E,key=lambda p:max(V[p[0]],V[p[1]]))
+    ix={e:i for i,e in enumerate(E)}
+    faces={}
+    for u in V:
+        for i,j in combinations(range(n-1),2):
+            v=u; f=0; h=0
+            for a in (i,j)*(3 if j==i+1 else 2):
+                w=swap(v,a)
+                f|=1<<ix[edge(v,w)]
+                h=max(h,V[v]);v=w
+            assert v==u
+            faces[f]=h
+    forest={u:(u,0) for u in V}
+    def root(v):
+        val=0
+        while True:
+            p,e=forest[v]
+            if v==p:return v,val
+            val^=e;v=p
+    k=0;cycles=[]
+    for h in levels:
+        while k<len(E):
+            u,v=E[k]
+            if max(V[u],V[v])>h:break
+            r,x=root(u);s,y=root(v)
+            z=x^y^(1<<k)
+            if r==s:cycles.append(z)
+            else:forest[s]=(r,z)
+            k+=1
+        nc=len({root(v)[0] for v in V if V[v]<=h})
+        B=[f for f,g in faces.items() if g<=h]
+        print('h',h,'V E F',sum(g<=h for g in V.values()),k,len(B),'b0,b1',nc,len(cycles)-rank(B))
+def birth(u):
+    order=(-1,)+u+(7,)
+    A,B,P,Q,I,J,T=range(7)
+    gates=[((P,7),(T,-1),6),((Q,7),(T,-1),7),((A,B),(T,-1),8),((P,Q),(T,-1),8),
+           ((A,B),(I,7),8),((P,Q),(J,7),8),((I,J),(T,7),8)]
+    return max([4]+[w for X,Y,w in gates if max(map(order.index,X))<min(map(order.index,Y))
+                or max(map(order.index,Y))<min(map(order.index,X))])
+check(7,birth,[4,6,7,8])
+
+from itertools import combinations
+def vertex(i,j):
+    return i%3 + 3*(j%3)
+def tri(*verts):
+    return tuple(sorted(verts))
+K=set()
+for i in range(3):
+    for j in range(3):
+        a,b,c,d=vertex(i,j),vertex(i+1,j),vertex(i+1,j+1),vertex(i,j+1)
+        K.update((tri(a,b,c),tri(a,d,c)))
+L=K|{tri(9,vertex(i,0),vertex(i+1,0)) for i in range(3)}|{tri(10,vertex(0,i),vertex(0,i+1)) for i in range(3)}
+def edges(tris):
+    return sorted({e for t in tris for e in combinations(t,2)})
+def rank(vecs):
+    span={}
+    for x in vecs:
+        while x and (j:=x.bit_length()-1) in span:
+            x ^= span[j]
+        if x:
+            span[j]=x
+    return len(span)
+for faces in (K,L):
+    E=edges(faces)
+    V={v for e in E for v in e}
+    d1=[(1<<i)^(1<<j) for i,j in E]
+    d2=[sum(1<<E.index(e) for e in combinations(t,2)) for t in sorted(faces)]
+    r,s=rank(d1),rank(d2)
+    print('f-vector',len(V),len(E),len(faces),'Betti',len(V)-r,len(E)-r-s,len(faces)-s)
+    assert all(sum(v>>i&1 for v in d2[:len(d2)] if sorted(faces)[d2.index(v)] in K)%2==0 for i in range(len(E)))
+def seam(a,b,u):
+    return int(abs(u(a)-u(b))==2)
+x=lambda i,j:seam(i,j,lambda t:t%3)
+y=lambda i,j:seam(i,j,lambda t:t//3)
+for cocycle in (x,y):
+    assert all(sum(cocycle(i,j) for i,j in combinations(T,2))%2==0 for T in K)
+xy=sum(x(i,j)*y(j,k) for i,j,k in K)%2
+print('cup on surviving torus', xy)
+assert xy==1
+```
+
+標準出力
+```text
+open-cover nerve [62, 708, 2208, 3240] Betti [1, 3, 4] cup span 3
+h 4 V E F 32 42 12 b0,b1 2 0
+h 6 V E F 144 267 146 b0,b1 1 0
+h 7 V E F 256 492 280 b0,b1 1 1
+h 8 V E F 5040 15120 16800 b0,b1 1 0
+f-vector 9 27 18 Betti 1 2 1
+f-vector 11 33 24 Betti 1 0 1
+cup on surviving torus 1
+```
+
+</details>
+
+<details>
+<summary>検算 13　査読の例を追試する。実行可能性と復旧費</summary>
+
+各接頭辞の集合に達する通り数を、最後の一手ごとに足す。復旧時に追加の一枠を課すと、逆向きの各辺が使うのは前後の切断の最大に一を足した量となる。
+
+```python
+E=[(i+a,j+a) for i in range(3) for j in range(3,6) for a in (0,6)]+[(0,6)]
+cost=[sum(((i>>u)^(i>>v))&1 for u,v in E) for i in range(1<<12)]
+def count(b,extra):
+    ways=[1]+[0]*(len(cost)-1)
+    for i in range(1,len(cost)):
+        for j in range(12):
+            if i>>j&1:
+                u=i^(1<<j)
+                if max(cost[i],cost[u])+extra<=b:
+                    ways[i]+=ways[u]
+    return ways[-1]
+for b in (4,5,6):
+    print('capacity, forward, return with extra',b,count(b,0),count(b,1))
+assert count(4,0)==count(5,1)==0 and count(5,0)==count(6,1)==41472
+```
+
+標準出力
+```text
+capacity, forward, return with extra 4 0 0
+capacity, forward, return with extra 5 41472 0
+capacity, forward, return with extra 6 566208 41472
 ```
 
 </details>
