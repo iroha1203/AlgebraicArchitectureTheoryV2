@@ -3337,9 +3337,10 @@ $X=\sum_i P_i W_i$ は定数を含み二次以下である。どの辺 $i$ を�
 
 [有限計算で支持された予想] **どこまで有限の桁で読めるか。**
 (15.26) の例を $\pi=2$ として $2^h$ で読んだとき、$c=2,3,4,5,6$ に対し
-$3c$ を強制する最初の $h$ は順に $10,16,25,31,37$。
+$3c$ を強制する最初の $h$ は順に $13,19,28,34,42$。
 整数で使えた乗数の次数の上限 $2c-1$ は、法を取った後には課せない。
 例えば $c=2,h=9$ はこの上限を外すと半径 5 で通る。
+一辺の乗数を定数列にしか使わない別の検査が残っていたため、三辺全ての列を使って再計算した。
 後半は §15.19 の一列版で $t$ を $t^s$ に替え、半径 $5s-1$ での全体の消去と
 $5s$ での整数の生成を別の方法で確認する。
 
@@ -3388,7 +3389,7 @@ def missing(I,C,alpha):
     piv={}
     for u in I:
         for z in C[u]:
-            for a,x in enumerate(z[1:2+1] if u==0 else z[1:]):
+            for a,x in enumerate(z[1:]):
                 b=sum(((t>>alpha[i])&1)<<i for i,t in x.items())
                 while b:
                     i=b.bit_length()-1
@@ -3559,17 +3560,133 @@ for s in range(1,7):
 ```
 
 ```text
-c 2 min h 10
-c 3 min h 16
-c 4 min h 25
-c 5 min h 31
-c 6 min h 37
+c 2 min h 13
+c 3 min h 19
+c 4 min h 28
+c 5 min h 34
+c 6 min h 42
 shift 1 [10, 6, 4, 2, 0] [1, 1, 1]
 shift 2 [20, 12, 8, 4, 0] [1, 1, 1]
 shift 3 [30, 18, 12, 6, 0] [1, 1, 1]
 shift 4 [40, 24, 16, 8, 0] [1, 1, 1]
 shift 5 [50, 30, 20, 10, 0] [1, 1, 1]
 shift 6 [60, 36, 24, 12, 0] [1, 1, 1]
+```
+
+</details>
+
+<details>
+<summary>要求の生成と直交を入れ替えて再検査する</summary>
+
+[有限計算で支持された予想] 幅 2,3 で二進と三進について、整数から残した乗数次数の条件の有無を比較する。各対の全積の包の直交を足すことで、最大の解を一斉に縮める。
+
+```python
+"""Local maximal module iteration over Z/p^s, using its orthogonal dual."""
+from random import Random
+from itertools import combinations,product
+from math import gcd
+import sys
+
+def v(x):
+    if x==0:return s
+    if p==2:return (x&-x).bit_length()-1
+    e=0
+    while x%p==0:x//=p;e+=1
+    return min(s,e)
+
+def dual(A,n):
+    """Generators for orthogonal complement of rows of A."""
+    A=[list(a) for a in A if any(a)]
+    if not A:return [[int(i==j) for i in range(n)]for j in range(n)]
+    B=[[int(i==j)for i in range(n)]for j in range(n)]
+    for i in range(min(n,len(A))):
+        x=s
+        for j in range(i,len(A)):
+            for h in range(i,n):
+                d=v(A[j][h])
+                if d<x:
+                    x=d;y=j;z=h
+                    if not x:break
+            if not x:break
+        if x==s:break
+        A[i],A[y]=A[y],A[i]
+        if i!=z:
+            for a in A:a[i],a[z]=a[z],a[i]
+            B[i],B[z]=B[z],B[i]
+        D=p**x
+        inv=pow(A[i][i]//D,-1,q)
+        for j in range(i+1,len(A)):
+            if not A[j][i]:continue
+            f=A[j][i]//D*inv%q
+            A[j]=[(a-f*b)%q for a,b in zip(A[j],A[i])]
+        for j in range(i+1,n):
+            if not A[i][j]:continue
+            f=A[i][j]//D*inv%q
+            B[j]=[(a-f*b)%q for a,b in zip(B[j],B[i])]
+        B[i]=[(q//D*b)%q for b in B[i]] if D>1 else []
+    return [b for b in B if b]
+
+def image(W,n):
+    return [[(0,)*(2*j)+tuple(w)+(0,)*(2*n-len(w)-2*j) for j in range(n-len(w)//2+1)]for w in W]
+def shifts(W,n):
+    return [image([(1,0),(0,1)]+[tuple(w) for w in L],n) for L in W]
+def colon(ann,S,m):
+    if not ann:return dual([],m)
+    return dual([[sum(a*b for a,b in zip(u,row))%q for row in T[:m]] for u in ann for T in S],m)
+def mult(F,S,n):
+    return [[sum(a*b for a,b in zip(u,col))%q for col in zip(*T[:len(u)])]for T in S for u in F]
+
+def solve(W,c,r=None,show=False,integral=False):
+    if r is None:r=3*c-1
+    m=r+1 if not integral else r+1-c
+    n=r+1+c if not integral else r+1
+    S=shifts(W,n)
+    ann=[[int(j==i) for j in range(2*n)] for i in range(2*(r+1),2*n)]
+    prev=None
+    for it in range(2*n*s+2):
+        F=[colon(ann,T,m)for T in S]
+        dims=[sum(s-min(map(v,a))for a in L) for L in F]
+        if show:print("round",it,"dims",dims,"F",F,flush=True)
+        if dims==prev:return True
+        prev=dims
+        M=[mult(L,T,n)for L,T in zip(F,S)]
+        ann=sum([dual(M[i]+M[j],2*n)for i,j in combinations(range(3),2)],[])
+        if any(a[0]or a[1]for a in ann):
+            if show:print('failure witness',next(a for a in ann if a[0]or a[1]))
+            return False
+    raise AssertionError
+def ring(P,N):
+    global p,s,q
+    p=P;s=N;q=p**s
+def diagonal(c,P):
+    # g=P^(2c-1)t^c, h=t H(P^2 t), H=1+z [+z^(c-1) if c>2].
+    g=(0,)*c+(P**(2*c-1),)
+    h=(0,1,P**2)+(0,)*(c-2)
+    if c>2:h=h[:-1]+(P**(2*c-2),)
+    rows=lambda u,coord:[sum(((0,x) if coord else (x,0) for x in u),())]
+    return [rows(g,1),rows(h,0),rows(g,0)]
+
+
+for p,c in [(2,2),(2,3),(3,2),(3,3)]:
+    W=diagonal(c,p)
+    for shrink in [True,False]:
+        for N in range(1,12*c):
+            ring(p,N)
+            if not solve(W,c,integral=shrink):
+                assert solve(W,c,r=3*c)
+                print(p,c,'degree cut',shrink,N,flush=True)
+                break
+```
+
+```text
+2 2 degree cut True 9
+2 2 degree cut False 13
+2 3 degree cut True 13
+2 3 degree cut False 19
+3 2 degree cut True 9
+3 2 degree cut False 13
+3 3 degree cut True 13
+3 3 degree cut False 19
 ```
 
 </details>
