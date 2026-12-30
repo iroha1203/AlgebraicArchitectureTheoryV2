@@ -633,6 +633,7 @@ pub(crate) fn build_candidate_goal_states(
                         law_module: law_module.map(str::to_owned),
                         targets: target_qnames.clone(),
                         bindings: bindings.clone(),
+                        each_violating: false,
                         mode: crate::solve::SolveMode::default(),
                     };
                     let (env, ev) = crate::solve::compile_and_run_solve(&sub_ctx, &sub_req)

@@ -33,6 +33,7 @@ pub use solve::why_not::{
 };
 pub use solve::{
     SolveMode, SolveRequest, SolveRequestInput, WhyNotAssignment, compile_and_run_solve,
+    compile_and_run_solve_with_jobs,
 };
 pub use triage::{
     TriageRequest, compile_and_run_triage, compile_and_run_triage_with_dep_mode,

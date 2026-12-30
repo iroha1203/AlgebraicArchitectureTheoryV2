@@ -30,6 +30,7 @@ pub(crate) struct TriageLowerCtx<'a> {
     pub coeff_domain: &'a CoeffDomain,
     pub coord_domains: &'a BTreeMap<String, BTreeSet<ScalarLit>>,
     pub field_types: &'a BTreeMap<String, ResolvedType>,
+    pub text_codecs: &'a BTreeMap<String, Vec<String>>,
     pub covered_missing_coords: &'a BTreeSet<String>,
     pub control: &'a Control,
     pub dep_mode: crate::inv_support::DepAnalysisMode,
@@ -41,6 +42,7 @@ impl<'a> TriageLowerCtx<'a> {
             ir: self.ir,
             domain: self.coeff_domain,
             field_types: self.field_types,
+            text_codecs: Some(self.text_codecs),
             dep_mode: self.dep_mode,
             control: self.control,
         }
@@ -582,6 +584,7 @@ pub(crate) fn lower_triage_constraints_with_jobs(
                 let coeff_domain_ref = lc.coeff_domain;
                 let coord_domains_ref = lc.coord_domains;
                 let field_types_ref = lc.field_types;
+                let text_codecs_ref = lc.text_codecs;
                 let covered_ref = lc.covered_missing_coords;
                 let dep_mode_val = lc.dep_mode;
                 let env_ref = &inv_env;
@@ -605,6 +608,7 @@ pub(crate) fn lower_triage_constraints_with_jobs(
                                         coeff_domain: coeff_domain_ref,
                                         coord_domains: coord_domains_ref,
                                         field_types: field_types_ref,
+                                        text_codecs: text_codecs_ref,
                                         covered_missing_coords: covered_ref,
                                         control: &worker_ctrl,
                                         dep_mode: dep_mode_val,
@@ -750,6 +754,15 @@ fn try_lower_homogeneous_linear_for_subject(
     for fname in subj.fields.keys() {
         let coord = format!("{}.{fname}", subj.id);
         if lc.coord_domains.contains_key(&coord) {
+            // `Text` 座標は座標ごとに独立した離散インデックス表 (`text_codecs`) へ写像されているため、
+            // 異座標間の線形等式へ低下すると無関係な文字列番号を等置してしまう（Major-2 対策）。
+            // また Bool / 有限 enum も多項式等式ではなく AllowedTuples 経路で厳密評価する。
+            if !matches!(
+                lc.field_types.get(&coord),
+                Some(ResolvedType::Z | ResolvedType::Q | ResolvedType::Fp(_))
+            ) {
+                return Ok(None);
+            }
             field_to_var.push((fname.clone(), coord.clone()));
             var_names.push(coord);
         }
@@ -812,7 +825,31 @@ pub(crate) fn is_finite_nullary_enum_ty(ir: &UnifiedIr, ty: &ResolvedType) -> bo
 }
 
 pub(crate) fn is_triage_coord_ty(ir: &UnifiedIr, ty: &ResolvedType) -> bool {
-    is_scalar_coord_ty(ty) || is_finite_nullary_enum_ty(ir, ty)
+    is_scalar_coord_ty(ty) || is_finite_nullary_enum_ty(ir, ty) || matches!(ty, ResolvedType::Text)
+}
+
+pub(crate) fn scalar_from_triage_value_with_text(
+    ir: &UnifiedIr,
+    coord: &str,
+    val: &IrValue,
+    ty: &ResolvedType,
+    domain: &CoeffDomain,
+    text_codecs: &BTreeMap<String, Vec<String>>,
+) -> Option<ScalarLit> {
+    if matches!(ty, ResolvedType::Text) {
+        let IrValue::Str(s) = val else {
+            return None;
+        };
+        let codec = text_codecs.get(coord)?;
+        if let CoeffDomain::Fp(p) = domain
+            && &num_bigint::BigUint::from(codec.len()) > p
+        {
+            return None;
+        }
+        let idx = codec.iter().position(|entry| entry == s)?;
+        return crate::poly_lower::int_to_scalar(&num_bigint::BigInt::from(idx), domain).ok();
+    }
+    scalar_from_triage_value(ir, val, ty, domain)
 }
 
 pub(crate) fn scalar_from_value_or_bool(
@@ -911,6 +948,7 @@ mod tests {
             ("it1.a".to_owned(), BTreeSet::from([ScalarLit::Z(3.into())])),
             ("it1.c".to_owned(), BTreeSet::from([ScalarLit::Z(5.into())])),
         ]);
+        let empty_text_codecs = BTreeMap::new();
         let lc_ok = TriageLowerCtx {
             ir: &ir,
             snap_id: "s1",
@@ -919,6 +957,7 @@ mod tests {
             coeff_domain: &CoeffDomain::Z,
             coord_domains: &coord_domains_ok,
             field_types: &field_types,
+            text_codecs: &empty_text_codecs,
             covered_missing_coords: &covered,
             control: &ctrl,
             dep_mode: crate::inv_support::DepAnalysisMode::Pruned,

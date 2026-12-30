@@ -197,6 +197,7 @@ pub struct RecordOpts {
     pub removes: Vec<String>,
     pub interpretation: Option<String>,
     pub on: Option<String>,
+    pub adopt: Option<String>,
     pub branch: Option<String>,
     pub where_expr: Option<String>,
     pub branch_params: Vec<String>,
@@ -225,6 +226,7 @@ pub struct VerifyOpts {
     pub change: Option<String>,
     pub max_violations: Option<usize>,
     pub all_violations: bool,
+    pub include_optional: bool,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -247,6 +249,7 @@ pub struct SolveOpts {
     pub rational_relax: bool,
     pub max_candidates: Option<usize>,
     pub why_not: Vec<String>,
+    pub each_violating: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -280,6 +283,7 @@ pub struct TriageOpts {
     pub correspondence: Option<String>,
     pub exposes: Vec<String>,
     pub context_closed: bool,
+    pub compare_snapshots: Vec<String>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -313,6 +317,7 @@ pub struct PlanObsOpts {
 pub struct DiffOpts {
     pub impact: bool,
     pub changed: Vec<String>,
+    pub changed_diff: Vec<String>,
     pub snapshots: Vec<String>,
     pub on_handle: Option<String>,
     pub targets: Vec<String>,
@@ -896,7 +901,7 @@ fn is_repeatable_subcommand_flag(cmd_name: &str, key: &str) -> bool {
                 "plan-obs",
                 "--target" | "--max-state-dim" | "--expose" | "--observe" | "--predict"
             )
-            | ("diff", "--changed" | "--target")
+            | ("diff", "--changed" | "--changed-diff" | "--target")
             | (
                 "tla export",
                 "--subject"
@@ -1228,6 +1233,7 @@ fn build_record_opts(args: &[String]) -> IrResult<RecordOpts> {
             "--remove" => out.removes.push(v.into_string()),
             "--interpretation" => out.interpretation = Some(v.into_string()),
             "--on" => out.on = Some(v.into_string()),
+            "--adopt" => out.adopt = Some(v.into_string()),
             "--branch" => out.branch = Some(v.into_string()),
             "--where" => out.where_expr = Some(v.into_string()),
             "--param" => out.branch_params.push(v.into_string()),
@@ -1278,6 +1284,7 @@ fn build_verify_opts(args: &[String]) -> IrResult<VerifyOpts> {
                 out.max_violations = Some(n);
             }
             "--all-violations" => out.all_violations = true,
+            "--include-optional" => out.include_optional = true,
             _ => unreachable!(),
         }
     }
@@ -1346,6 +1353,12 @@ fn build_verify_opts(args: &[String]) -> IrResult<VerifyOpts> {
         return Err(IrError::usage(
             "conflicting_flags",
             "`--max-violations` / `--all-violations` on `archsig verify` cannot be combined with `--eval`, `--all-words`, or `--closed-scope`",
+        ));
+    }
+    if out.include_optional && (out.eval_view.is_some() || out.all_words || out.closed_scope) {
+        return Err(IrError::usage(
+            "conflicting_flags",
+            "`--include-optional` on `archsig verify` cannot be combined with `--eval`, `--all-words`, or `--closed-scope`",
         ));
     }
     Ok(out)
@@ -1456,6 +1469,7 @@ fn build_solve_opts(args: &[String]) -> IrResult<SolveOpts> {
                     ));
                 }
             }
+            "--each-violating" => out.each_violating = true,
             _ => unreachable!(),
         }
     }
@@ -1488,6 +1502,21 @@ fn build_solve_opts(args: &[String]) -> IrResult<SolveOpts> {
         return Err(IrError::usage(
             "conflicting_flags",
             "`archsig solve --from` cannot combine with `--diagnose`, `--rational-relax`, or `--why-not`",
+        ));
+    }
+    if out.each_violating
+        && (out.from_handle.is_some()
+            || out.on_handle.is_some()
+            || !out.bindings.is_empty()
+            || out.diagnose
+            || out.rational_relax
+            || !out.optimize.is_empty()
+            || out.future_req.is_some()
+            || !out.why_not.is_empty())
+    {
+        return Err(IrError::usage(
+            "conflicting_flags",
+            "`--each-violating` on `archsig solve` cannot be combined with `--bind`, `--from`, `--on`, `--diagnose`, `--rational-relax`, `--optimize`, `--future-req`, or `--why-not`",
         ));
     }
     if !out.why_not.is_empty()
@@ -1704,6 +1733,7 @@ fn build_compose_opts(args: &[String]) -> IrResult<ComposeOpts> {
 fn build_triage_opts(args: &[String]) -> IrResult<TriageOpts> {
     let parsed = parse_with_spec(args, "triage")?;
     let mut out = TriageOpts::default();
+    let mut compare_flag = false;
     for (k, v) in parsed.flags {
         match k {
             "--snapshot" => out.snapshot = Some(v.into_string()),
@@ -1713,8 +1743,33 @@ fn build_triage_opts(args: &[String]) -> IrResult<TriageOpts> {
             "--correspondence" => out.correspondence = Some(v.into_string()),
             "--expose" => push_csv(&mut out.exposes, v.as_str()),
             "--context-closed" => out.context_closed = true,
+            "--compare" => compare_flag = true,
             _ => unreachable!(),
         }
+    }
+    if compare_flag {
+        if out.aliases
+            || out.snapshot.is_some()
+            || out.correspondence.is_some()
+            || !out.exposes.is_empty()
+            || out.context_closed
+        {
+            return Err(IrError::usage(
+                "conflicting_flags",
+                "`--compare` on `archsig triage` cannot be combined with `--aliases`, `--snapshot`, `--correspondence`, `--expose`, or `--context-closed`",
+            ));
+        }
+        for pos in parsed.positionals {
+            push_csv(&mut out.compare_snapshots, pos.as_str());
+        }
+        if out.compare_snapshots.len() < 2 {
+            return Err(IrError::usage(
+                "invalid_flag_value",
+                "`archsig triage --compare` requires at least 2 snapshot IDs",
+            ));
+        }
+    } else if let Some(first_pos) = parsed.positionals.first() {
+        return Err(unknown_flag_or_pos(first_pos, "triage"));
     }
     if (out.correspondence.is_some() || !out.exposes.is_empty() || out.context_closed)
         && !out.aliases
@@ -1939,6 +1994,7 @@ fn build_diff_opts(args: &[String]) -> IrResult<DiffOpts> {
         match k {
             "--impact" => out.impact = true,
             "--changed" => push_csv(&mut out.changed, v.as_str()),
+            "--changed-diff" => out.changed_diff.push(v.into_string()),
             "--on" => out.on_handle = Some(v.into_string()),
             "--target" => push_csv(&mut out.targets, v.as_str()),
             "--snf-reuse" => out.snf_reuse = true,
@@ -1946,16 +2002,22 @@ fn build_diff_opts(args: &[String]) -> IrResult<DiffOpts> {
         }
     }
     out.snapshots = parsed.positionals;
-    if !out.changed.is_empty() && !out.impact {
+    if (!out.changed.is_empty() || !out.changed_diff.is_empty()) && !out.impact {
         return Err(IrError::usage(
             "conflicting_flags",
-            "`--changed` on `archsig diff` requires `--impact`",
+            "`--changed` and `--changed-diff` on `archsig diff` require `--impact`",
         ));
     }
-    if out.changed.iter().filter(|s| s.as_str() == "-").count() > 1 {
+    let stdin_count = out.changed.iter().filter(|s| s.as_str() == "-").count()
+        + out
+            .changed_diff
+            .iter()
+            .filter(|s| s.as_str() == "-")
+            .count();
+    if stdin_count > 1 {
         return Err(IrError::usage(
             "duplicate_stdin",
-            "`--changed -` may only be specified once",
+            "`--changed -` / `--changed-diff -` may read stdin at most once",
         ));
     }
     if out.impact && (out.snf_reuse || !out.snapshots.is_empty() || out.on_handle.is_some()) {

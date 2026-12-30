@@ -453,5 +453,20 @@ fn real_binary_group_g_diff_impact_changed_stdin_pipe() -> TRes {
         "combined -,src/tier.rs should impact both BankLaw.balance_nonneg and BankLaw.tier_valid"
     );
 
+    // 6. `#8589`: `--changed-diff -` が stdin パイプから Unified Diff を受理し影響宣言を正確に抽出する。
+    let piped_diff = run_bin_with_stdin(
+        &ws,
+        &["diff", "--impact", "--changed-diff", "-"],
+        "diff --git a/src/balance.rs b/src/balance.rs\n--- a/src/balance.rs\n+++ b/src/balance.rs\n@@ -1,1 +1,1 @@\n-pub const BALANCE: i64 = 10;\n+pub const BALANCE: i64 = 20;\n",
+    )?;
+    assert_eq!(piped_diff.exit_code, 0, "stderr: {}", piped_diff.stderr);
+    let piped_diff_doc = parse_envelope(&piped_diff)?;
+    let diff_cands = arr_field(&piped_diff_doc, "candidates")?;
+    assert_eq!(
+        diff_cands.len(),
+        1,
+        "stdin --changed-diff - must impact only BankLaw.balance_nonneg: {diff_cands:?}"
+    );
+
     Ok(())
 }

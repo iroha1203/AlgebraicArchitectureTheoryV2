@@ -21,6 +21,7 @@ impl<'a> SnfBuildInput<'a> {
             ir: self.ir,
             domain: self.domain,
             field_types: self.field_types,
+            text_codecs: None,
             dep_mode: self.dep_mode,
             control: self.control,
         }

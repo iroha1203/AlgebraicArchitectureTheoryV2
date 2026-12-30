@@ -73,7 +73,16 @@ pub(crate) fn run_record(
     }
 
     if opts.batch.is_some() {
+        if opts.adopt.is_some() {
+            return Err(IrError::usage(
+                "conflicting_flags",
+                "`--adopt` on `archsig record` cannot be combined with `--batch`",
+            ));
+        }
         return batch::run_record_batch(opts, global, cwd, control, stderr);
+    }
+    if opts.adopt.is_some() {
+        return from_handle::run_record_adopt(opts, global, cwd, control, stderr);
     }
     if opts.on.is_some() && opts.interpretation.is_none() && opts.trace.is_none() {
         return from_handle::run_record_from_handle(opts, global, cwd, control, stderr);

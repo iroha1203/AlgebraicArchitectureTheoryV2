@@ -50,7 +50,7 @@ Record only facts observed in production code (exclude test files from `observed
 ```sh
 "$cli" fmt --workspace "$ws/archsig.workspace" --check
 "$cli" status --workspace "$ws/archsig.workspace" --freshness
-"$cli" verify --workspace "$ws/archsig.workspace" --snapshot v1 -H
+"$cli" verify --workspace "$ws/archsig.workspace" --snapshot v1 [--include-optional] -H
 ```
 
 Handle the verdict deterministically:
@@ -59,7 +59,8 @@ Handle the verdict deterministically:
 - **`refuted` (exit `1`)**: Extract each violation's rule name, subject, and 1-based `findings[].locations` (`path:L1-L2`).
 - **`undetermined` (exit `2`)**:
   - Missing observations (`missing` / incomplete universal domain) -> run `archsig plan-obs --from <handle>` (or `record --complete` only after verifying domain completeness) to list the minimal observations needed, then observe those specific slots or report them as unverified.
-  - Conflicting sources (static analysis vs LLM reading vs spec) -> run `archsig triage --snapshot v1` to extract minimal unsatisfiable subsets (MUS) and `high_llm_candidate` priorities, then pause at `confirm_observation` for human adjudication.
+  - Conflicting sources (static analysis vs LLM reading vs spec, including finite `Text` candidates) or multi-observer snapshot divergence -> run `archsig triage --snapshot v1` or `archsig triage --compare snapA snapB [...]` to extract MUS / verdict-flipping slots, pause at `confirm_observation`, and promote the human-approved choice via `archsig record --map <MAP> --adopt <triage_handle>#<idx> --snapshot <v_adopted> --extends <base>`.
+  - For production hardening audits mixing blocking requirements (`invariant required`) with recommended/dev-default checks (`invariant optional`), pass `--include-optional` on `verify` (see starter asset `_shared/assets/profile-production-hardening/`).
   - Out-of-scope boundary (e.g., numeric-guarded `--all-words` -> `guarded_operation_requires_model_check`) -> report the exact `UndeterminedCode` and follow [TLA+ (TLC) Round-Trip Bridge](../_shared/references/tla-bridge.md) (`archsig tla export` -> TLC -> `archsig tla ingest`), or hand off to `$archsig-help`.
 
 ### Step 4: Deliver the Compliance Report

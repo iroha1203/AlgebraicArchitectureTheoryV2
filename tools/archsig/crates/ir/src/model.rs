@@ -427,6 +427,36 @@ pub struct DependencyGraph {
     baseline_anchor_origins: BTreeMap<String, Vec<IrNode>>,
 }
 
+fn parse_anchor_span_range(key: &str) -> Option<(&str, Option<(u32, u32)>)> {
+    let (path, suffix) = key.rsplit_once(':')?;
+    if path.is_empty() {
+        return None;
+    }
+    if suffix == "file" {
+        return Some((path, None));
+    }
+    if let Some((a, b)) = suffix.split_once('-') {
+        let start = a.parse::<u32>().ok()?;
+        let end = b.parse::<u32>().ok()?;
+        if start == 0 || end < start {
+            return None;
+        }
+        return Some((path, Some((start, end))));
+    }
+    let line = suffix.parse::<u32>().ok()?;
+    if line == 0 {
+        return None;
+    }
+    Some((path, Some((line, line))))
+}
+
+fn anchor_ranges_overlap(a: Option<(u32, u32)>, b: Option<(u32, u32)>) -> bool {
+    match (a, b) {
+        (None, _) | (_, None) => true,
+        (Some((as_, ae)), Some((bs, be))) => as_ <= be && bs <= ae,
+    }
+}
+
 fn parse_subject_derived_node(node: &IrNode) -> Option<(&str, &str)> {
     let IrNode::Derived(s) = node else {
         return None;
@@ -498,6 +528,30 @@ impl DependencyGraph {
     pub fn invalidation_cone(&self, seeds: &[IrNode]) -> BTreeSet<IrNode> {
         let mut visited = BTreeSet::new();
         let mut stack: Vec<IrNode> = seeds.to_vec();
+        // 0. 入力シードに直接含まれる行範囲アンカー（`path:s-e` や `path:file`）のみを 1 段だけ
+        //    同一ファイルの重なる登録済みアンカーへ展開する（DFS 内で再展開すると区間重なりが
+        //    推移閉包になり、`:file` や部分重なりアンカー経由で非重なり宣言へ誤波及するため）。
+        for seed in seeds {
+            if let IrNode::Anchor(span_key) = seed
+                && let Some((path, seed_range)) = parse_anchor_span_range(span_key)
+                && let Some(file_spans) = self.forward.get(&IrNode::Anchor(path.to_owned()))
+            {
+                for cand in file_spans {
+                    let IrNode::Anchor(cand_key) = cand else {
+                        continue;
+                    };
+                    if cand_key == span_key {
+                        continue;
+                    }
+                    if let Some((cpath, cand_range)) = parse_anchor_span_range(cand_key)
+                        && cpath == path
+                        && anchor_ranges_overlap(seed_range, cand_range)
+                    {
+                        stack.push(cand.clone());
+                    }
+                }
+            }
+        }
         while let Some(node) = stack.pop() {
             if !visited.insert(node.clone()) {
                 continue;

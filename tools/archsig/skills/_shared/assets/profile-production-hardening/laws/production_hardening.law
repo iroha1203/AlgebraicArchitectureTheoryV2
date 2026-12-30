@@ -1,0 +1,33 @@
+law ProductionHardeningProfile using ProductionHardening {
+  invariant required no_wildcard_cors_with_credentials(w: WebEndpoint) {
+    not w.cors_wildcard_with_credentials
+  }
+
+  invariant required cookie_http_only_required(w: WebEndpoint) {
+    w.cookie_http_only
+  }
+
+  invariant optional cookie_secure_prod_recommended(w: WebEndpoint) {
+    w.cookie_secure
+  }
+
+  invariant optional csp_default_recommended(w: WebEndpoint) {
+    w.csp_header_configured
+  }
+
+  invariant optional bounded_body_size_recommended(w: WebEndpoint) {
+    w.max_body_bytes > 0
+  }
+
+  invariant required timeout_budget_chain(c: TimeoutPoolChain) {
+    c.gateway_timeout_ms >= c.downstream_timeout_ms + c.db_query_timeout_ms
+  }
+
+  invariant required db_connection_pool_capacity(c: TimeoutPoolChain) {
+    c.replica_count * c.pool_per_replica <= c.db_max_connections
+  }
+
+  invariant required tenant_isolation_enforced(t: TenantAccessBoundary) {
+    t.tenant_filter_enforced and t.default_role_rank <= t.max_standard_role_rank
+  }
+}

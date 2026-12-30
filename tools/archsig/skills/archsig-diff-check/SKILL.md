@@ -42,9 +42,10 @@ Determine the changed file list (relative to `--root`) from the user's request, 
 
 ```sh
 "$cli" status --workspace "$ws/archsig.workspace" --root "$repo" --freshness
-git -C "$repo" diff --name-only | "$cli" diff --workspace "$ws/archsig.workspace" --root "$repo" --impact --changed -
-# Or pass explicit paths:
-# "$cli" diff --workspace "$ws/archsig.workspace" --root "$repo" --impact --changed "src/a.rs,src/b.rs"
+# Prefer hunk-level precision via unified diff so edits outside anchored line ranges do not trigger false fanout:
+git -C "$repo" diff -U0 | "$cli" diff --workspace "$ws/archsig.workspace" --root "$repo" --impact --changed-diff -
+# Or pass changed file paths:
+# git -C "$repo" diff --name-only | "$cli" diff --workspace "$ws/archsig.workspace" --root "$repo" --impact --changed -
 ```
 
 - Review `impacted_law_decl`, `unmodeled_changed_path` (changed files with no anchor in `.archmap`), and drifted anchors (`line_shifted`, `stale_content`).

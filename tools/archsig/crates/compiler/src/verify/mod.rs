@@ -82,6 +82,7 @@ pub struct VerifyRequest {
     pub on_handle: Option<String>,
     pub from_diff: Option<String>,
     pub baseline_handle: Option<String>,
+    pub include_optional: bool,
     pub mode: VerifyMode,
 }
 
@@ -225,6 +226,9 @@ impl VerifyRequest {
             }
             Some(ViolationLimit::FirstOnly) | None => {}
         }
+        if self.include_optional {
+            pairs.push(("include_optional", WireJson::Bool(true)));
+        }
         WireJson::obj(pairs).to_canonical_json_line()
     }
 }
@@ -271,6 +275,12 @@ fn compile_and_run_verify_with_jobs_inner(
         return Err(IrError::usage(
             "conflicting_flags",
             "`--from-diff` on `archsig verify` cannot be combined with `--eval`, `--all-words`, `--closed-scope`, or `--on`",
+        ));
+    }
+    if req.include_optional && !matches!(req.mode, VerifyMode::Invariants { .. }) {
+        return Err(IrError::usage(
+            "conflicting_flags",
+            "`--include-optional` on `archsig verify` cannot be combined with `--eval`, `--all-words`, or `--closed-scope`",
         ));
     }
     let mut eff_req = req.clone();
@@ -509,12 +519,35 @@ fn compile_and_run_verify_with_jobs_inner(
         None
     };
 
-    let eval_target_names: Vec<String> = match &incremental_plan {
-        Some(plan) => plan.reverify_invariants.clone(),
-        None => target_names.clone(),
+    let optional_target_names: Vec<String> = if req.include_optional {
+        let req_set: std::collections::BTreeSet<&str> =
+            target_names.iter().map(String::as_str).collect();
+        ctx.ir
+            .constraint_system
+            .invariants
+            .values()
+            .filter(|i| i.role == InvariantRole::Optional)
+            .filter(|i| req.law_module.as_deref().is_none_or(|lm| i.module == lm))
+            .filter(|i| !req_set.contains(i.qname.as_str()))
+            .map(|i| i.qname.clone())
+            .collect()
+    } else {
+        Vec::new()
+    };
+
+    let eval_target_names: Vec<String> = {
+        let mut names = match &incremental_plan {
+            Some(plan) => plan.reverify_invariants.clone(),
+            None => target_names.clone(),
+        };
+        names.extend(optional_target_names.iter().cloned());
+        names
     };
     let opts = VerifyEvalOptions {
-        targets: if incremental_plan.is_none() && req.targets.is_empty() && req.law_module.is_none()
+        targets: if incremental_plan.is_none()
+            && req.targets.is_empty()
+            && req.law_module.is_none()
+            && optional_target_names.is_empty()
         {
             Vec::new()
         } else {
@@ -612,7 +645,7 @@ fn compile_and_run_verify_with_jobs_inner(
                     },
                     snap_id: Some(&snap_id),
                     backends_used: vec![BackendKind::BasicEval],
-                    inputs_doc: WireJson::obj([("snapshot", WireJson::Str(snap_id.clone()))]),
+                    inputs_doc: verify_inputs_doc(&snap_id, req.include_optional),
                 },
                 e,
             );
@@ -843,6 +876,29 @@ fn compile_and_run_verify_with_jobs_inner(
         }
     }
 
+    // 1b. `--include-optional` 指定時、`invariant optional` を非ブロッキング警告として集計する（#8591, R8 Minor-2）。
+    let (optional_warning_findings, optional_cert_opt) = match collect_optional_invariant_warnings(
+        ctx,
+        &snap_id,
+        req.law_module.as_deref(),
+        req.include_optional,
+        &optional_target_names,
+        &eval_by_qname,
+    )? {
+        OptionalAuditStep::Interrupted(sig, detail) => {
+            return finalize_interrupted(
+                ctx,
+                "verify",
+                &canon,
+                sig,
+                detail,
+                vec![BackendKind::BasicEval, BackendKind::Partial],
+                verify_inputs_doc(&snap_id, true),
+            );
+        }
+        OptionalAuditStep::Done { findings, cert } => (findings, cert),
+    };
+
     let eff_cache_key = if incremental_plan.is_some() {
         None
     } else {
@@ -868,6 +924,9 @@ fn compile_and_run_verify_with_jobs_inner(
                     plan.to_certificate_wire_json(target_names.len()),
                 );
             }
+            if let Some(opt_cert) = &optional_cert_opt {
+                certs.insert("optional_invariants".to_owned(), opt_cert.clone());
+            }
         };
 
     let mut unpreserved_open_refutation: Option<crate::verify::open_domain::OpenDomainReport> =
@@ -886,7 +945,7 @@ fn compile_and_run_verify_with_jobs_inner(
                     sig,
                     detail,
                     vec![BackendKind::BasicEval, BackendKind::Partial],
-                    WireJson::obj([("snapshot", WireJson::Str(snap_id))]),
+                    verify_inputs_doc(&snap_id, req.include_optional),
                 );
             }
             crate::verify::open_domain::OpenDomainRefutationFilter::AllUnpreserved { report } => {
@@ -894,8 +953,13 @@ fn compile_and_run_verify_with_jobs_inner(
                     // 欠測あり不変条件が別にある場合は `partial` で確実な反証保存違反を検査するため引き継ぐ。
                     unpreserved_open_refutation = Some(report);
                 } else {
+                    let opt_set: std::collections::BTreeSet<&str> =
+                        optional_target_names.iter().map(String::as_str).collect();
                     let mut extra_actions = Vec::new();
                     for out in &eval_res {
+                        if opt_set.contains(out.qname.as_str()) {
+                            continue;
+                        }
                         if let InvariantStatus::Undetermined {
                             code,
                             limit_info,
@@ -919,6 +983,8 @@ fn compile_and_run_verify_with_jobs_inner(
                     }
                     let mut certs = BTreeMap::new();
                     attach_incremental_and_outcomes(&mut certs, Verdict::Undetermined);
+                    let mut extra_f = non_missing_undet_findings;
+                    extra_f.extend(optional_warning_findings);
                     return crate::verify::open_domain::finalize_open_domain_undetermined_with_extra(
                         ctx,
                         crate::verify::open_domain::OpenDomainUndetArgs {
@@ -930,8 +996,9 @@ fn compile_and_run_verify_with_jobs_inner(
                             extra_checks: Vec::new(),
                             backends_used: vec![BackendKind::BasicEval, BackendKind::Partial],
                             missing_slots: Vec::new(),
-                            extra_findings: non_missing_undet_findings,
+                            extra_findings: extra_f,
                             extra_next_actions: extra_actions,
+                            include_optional: req.include_optional,
                         },
                     );
                 }
@@ -1059,6 +1126,7 @@ fn compile_and_run_verify_with_jobs_inner(
                     }];
                     (mslots, acts)
                 };
+                preserved_findings.extend(optional_warning_findings);
                 return finalize_compute_outcome(
                     ctx,
                     eff_cache_key,
@@ -1082,7 +1150,7 @@ fn compile_and_run_verify_with_jobs_inner(
                         applicability_checks: checks,
                         certificates,
                         reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(true))]),
-                        inputs_doc: WireJson::obj([("snapshot", WireJson::Str(snap_id))]),
+                        inputs_doc: verify_inputs_doc(&snap_id, req.include_optional),
                     },
                 );
             }
@@ -1097,18 +1165,27 @@ fn compile_and_run_verify_with_jobs_inner(
             .iter()
             .filter_map(|qname| ctx.ir.constraint_system.invariants.get(qname))
             .collect();
+        let opt_set: std::collections::BTreeSet<&str> =
+            optional_target_names.iter().map(String::as_str).collect();
+        let req_eval_res: Vec<InvariantEvalOutcome> = eval_res
+            .iter()
+            .filter(|out| !opt_set.contains(out.qname.as_str()))
+            .cloned()
+            .collect();
         return run_verify_partial_with_jobs(
             ctx,
             PartialVerifyArgs {
                 snap_id: &snap_id,
                 canonical_args: &canon,
                 cache_key: eff_cache_key,
-                eval_outcomes: &eval_res,
+                eval_outcomes: &req_eval_res,
                 all_target_invs: ordered_target_invs,
                 extra_not_applicable: inherited_not_applicable_total,
                 extra_certificates: extra_certs,
                 opts: &opts,
                 non_missing_undet: &non_missing_undet_findings,
+                optional_warnings: &optional_warning_findings,
+                include_optional: req.include_optional,
                 unpreserved_open_refutation,
                 jobs,
             },
@@ -1117,9 +1194,14 @@ fn compile_and_run_verify_with_jobs_inner(
 
     // 2b. 欠測以外の Undetermined（ResourceLimitExceeded / FiniteEnumerationOutOfScope 等）をそのまま返す。
     if !non_missing_undet_findings.is_empty() {
+        let opt_set: std::collections::BTreeSet<&str> =
+            optional_target_names.iter().map(String::as_str).collect();
         let first_summary = non_missing_undet_findings[0].title.clone();
         let mut next_actions = Vec::new();
         for out in &eval_res {
+            if opt_set.contains(out.qname.as_str()) {
+                continue;
+            }
             if let InvariantStatus::Undetermined {
                 code,
                 limit_info,
@@ -1143,6 +1225,7 @@ fn compile_and_run_verify_with_jobs_inner(
         }
         let mut certificates = BTreeMap::new();
         attach_incremental_and_outcomes(&mut certificates, Verdict::Undetermined);
+        non_missing_undet_findings.extend(optional_warning_findings);
         return finalize_compute_outcome(
             ctx,
             eff_cache_key,
@@ -1168,7 +1251,7 @@ fn compile_and_run_verify_with_jobs_inner(
                 applicability_checks: Vec::new(),
                 certificates,
                 reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(false))]),
-                inputs_doc: WireJson::obj([("snapshot", WireJson::Str(snap_id))]),
+                inputs_doc: verify_inputs_doc(&snap_id, req.include_optional),
             },
         );
     }
@@ -1200,7 +1283,7 @@ fn compile_and_run_verify_with_jobs_inner(
             sig,
             detail,
             vec![BackendKind::BasicEval, BackendKind::Partial],
-            WireJson::obj([("snapshot", WireJson::Str(snap_id))]),
+            verify_inputs_doc(&snap_id, req.include_optional),
         );
     }
     if open_report.undetermined.is_some()
@@ -1218,8 +1301,9 @@ fn compile_and_run_verify_with_jobs_inner(
                 extra_checks: Vec::new(),
                 backends_used: vec![BackendKind::BasicEval, BackendKind::Partial],
                 missing_slots: Vec::new(),
-                extra_findings: Vec::new(),
+                extra_findings: optional_warning_findings,
                 extra_next_actions: Vec::new(),
+                include_optional: req.include_optional,
             },
         );
     }
@@ -1234,14 +1318,22 @@ fn compile_and_run_verify_with_jobs_inner(
         checks = open_report.checks;
     }
     attach_incremental_and_outcomes(&mut certificates, Verdict::Established);
+    let opt_suffix = if optional_warning_findings.is_empty() {
+        String::new()
+    } else {
+        format!(
+            " (with {} optional advisory warning(s))",
+            optional_warning_findings.len()
+        )
+    };
     let summary = if not_applicable_total > 0 {
         format!(
-            "all {} invariant(s) established on `{snap_id}` ({checked_total} assignment tuple(s) checked, {not_applicable_total} not_applicable)",
+            "all {} invariant(s) established on `{snap_id}` ({checked_total} assignment tuple(s) checked, {not_applicable_total} not_applicable){opt_suffix}",
             target_names.len()
         )
     } else {
         format!(
-            "all {} invariant(s) established on `{snap_id}` ({checked_total} assignment tuple(s) checked)",
+            "all {} invariant(s) established on `{snap_id}` ({checked_total} assignment tuple(s) checked){opt_suffix}",
             target_names.len()
         )
     };
@@ -1254,7 +1346,7 @@ fn compile_and_run_verify_with_jobs_inner(
             verdict: Verdict::Established,
             interrupt_kind: None,
             summary,
-            findings: Vec::new(),
+            findings: optional_warning_findings,
             candidates: Vec::new(),
             missing_slots: Vec::new(),
             next_actions: Vec::new(),
@@ -1268,9 +1360,314 @@ fn compile_and_run_verify_with_jobs_inner(
             applicability_checks: checks,
             certificates,
             reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(true))]),
-            inputs_doc: WireJson::obj([("snapshot", WireJson::Str(snap_id))]),
+            inputs_doc: verify_inputs_doc(&snap_id, req.include_optional),
         },
     )
+}
+
+fn verify_inputs_doc(snap_id: &str, include_optional: bool) -> WireJson {
+    if include_optional {
+        WireJson::obj([
+            ("snapshot", WireJson::Str(snap_id.to_owned())),
+            ("include_optional", WireJson::Bool(true)),
+        ])
+    } else {
+        WireJson::obj([("snapshot", WireJson::Str(snap_id.to_owned()))])
+    }
+}
+
+enum OptionalAuditStep {
+    Interrupted(archsig_common::control::Signal, String),
+    Done {
+        findings: Vec<Finding>,
+        cert: Option<WireJson>,
+    },
+}
+
+fn collect_optional_invariant_warnings(
+    ctx: &CompileCtx<'_>,
+    snap_id: &str,
+    law_module: Option<&str>,
+    include_optional: bool,
+    optional_target_names: &[String],
+    eval_by_qname: &BTreeMap<String, &InvariantEvalOutcome>,
+) -> IrResult<OptionalAuditStep> {
+    let mut optional_warning_findings: Vec<Finding> = Vec::new();
+    let mut optional_eval_docs: Vec<WireJson> = Vec::new();
+    let mut optional_violated_invs = 0usize;
+    let mut optional_undet_invs = 0usize;
+
+    for (opt_idx, qname) in optional_target_names.iter().enumerate() {
+        let Some(&out) = eval_by_qname.get(qname) else {
+            continue;
+        };
+        match &out.status {
+            InvariantStatus::Established {
+                checked_tuples,
+                not_applicable_tuples,
+            } => {
+                let opt_open_uncovered = ctx
+                    .ir
+                    .constraint_system
+                    .invariants
+                    .get(qname)
+                    .map(|inv| {
+                        crate::verify::open_domain::evaluate_open_domain_coverage(
+                            ctx,
+                            snap_id,
+                            &[inv],
+                        )
+                    })
+                    .transpose()?;
+                if let Some(opt_open) = opt_open_uncovered {
+                    if let Some((sig, detail)) = opt_open.interrupted {
+                        return Ok(OptionalAuditStep::Interrupted(sig, detail));
+                    }
+                    if let Some((code, limit_info, detail)) = opt_open.undetermined {
+                        optional_undet_invs += 1;
+                        optional_eval_docs.push(WireJson::obj([
+                            ("invariant", WireJson::Str(out.qname.clone())),
+                            ("role", WireJson::Str("optional".to_owned())),
+                            ("status", WireJson::Str("warning_undetermined".to_owned())),
+                            ("code", WireJson::Str(code.as_str().to_owned())),
+                        ]));
+                        let detail_doc = if let Some(info) = &limit_info {
+                            archsig_ir::finding_detail::undetermined_detail_with_extras(
+                                code,
+                                &detail,
+                                &[
+                                    ("invariant", WireJson::Str(out.qname.clone())),
+                                    ("role", WireJson::Str("optional".to_owned())),
+                                    ("limit_name", WireJson::Str(info.limit_name.clone())),
+                                    ("limit", WireJson::Nat(info.limit)),
+                                    ("observed", WireJson::Nat(info.observed)),
+                                ],
+                            )
+                        } else {
+                            archsig_ir::finding_detail::undetermined_detail_with_extras(
+                                code,
+                                &detail,
+                                &[
+                                    ("invariant", WireJson::Str(out.qname.clone())),
+                                    ("role", WireJson::Str("optional".to_owned())),
+                                ],
+                            )
+                        };
+                        optional_warning_findings.push(Finding {
+                            id: format!("f_opt_open_{opt_idx}"),
+                            kind: FindingKind::UndeterminedReason,
+                            severity: Severity::Warning,
+                            code: FindingCode::Undetermined(code),
+                            title: format!("[optional] {detail}"),
+                            detail: detail_doc,
+                            locations: Vec::new(),
+                        });
+                    } else if opt_open.has_type_wide_forall && !opt_open.all_covered {
+                        optional_undet_invs += 1;
+                        optional_eval_docs.push(WireJson::obj([
+                            ("invariant", WireJson::Str(out.qname.clone())),
+                            ("role", WireJson::Str("optional".to_owned())),
+                            ("status", WireJson::Str("warning_undetermined".to_owned())),
+                            (
+                                "code",
+                                WireJson::Str(
+                                    archsig_ir::UndeterminedCode::UnobservedDependency
+                                        .as_str()
+                                        .to_owned(),
+                                ),
+                            ),
+                        ]));
+                        let mut f = opt_open.build_uncovered_finding(ctx, snap_id, &[]);
+                        f.id = format!("f_opt_open_{opt_idx}");
+                        f.severity = Severity::Warning;
+                        f.title = format!("[optional] {}", f.title);
+                        if let WireJson::Obj(ref mut map) = f.detail {
+                            map.insert("invariant".to_owned(), WireJson::Str(out.qname.clone()));
+                            map.insert("role".to_owned(), WireJson::Str("optional".to_owned()));
+                        }
+                        optional_warning_findings.push(f);
+                    } else {
+                        let st = if *checked_tuples == 0 && *not_applicable_tuples > 0 {
+                            "not_applicable"
+                        } else {
+                            "established"
+                        };
+                        optional_eval_docs.push(WireJson::obj([
+                            ("invariant", WireJson::Str(out.qname.clone())),
+                            ("role", WireJson::Str("optional".to_owned())),
+                            ("status", WireJson::Str(st.to_owned())),
+                            ("checked_tuples", WireJson::Nat(*checked_tuples as u64)),
+                            (
+                                "not_applicable_tuples",
+                                WireJson::Nat(*not_applicable_tuples as u64),
+                            ),
+                        ]));
+                    }
+                } else {
+                    let st = if *checked_tuples == 0 && *not_applicable_tuples > 0 {
+                        "not_applicable"
+                    } else {
+                        "established"
+                    };
+                    optional_eval_docs.push(WireJson::obj([
+                        ("invariant", WireJson::Str(out.qname.clone())),
+                        ("role", WireJson::Str("optional".to_owned())),
+                        ("status", WireJson::Str(st.to_owned())),
+                        ("checked_tuples", WireJson::Nat(*checked_tuples as u64)),
+                        (
+                            "not_applicable_tuples",
+                            WireJson::Nat(*not_applicable_tuples as u64),
+                        ),
+                    ]));
+                }
+            }
+            InvariantStatus::Refuted {
+                violations,
+                total_violations,
+                truncated,
+                ..
+            } => {
+                optional_violated_invs += 1;
+                optional_eval_docs.push(WireJson::obj([
+                    ("invariant", WireJson::Str(out.qname.clone())),
+                    ("role", WireJson::Str("optional".to_owned())),
+                    ("status", WireJson::Str("warning_violated".to_owned())),
+                    (
+                        "reported_violations",
+                        WireJson::Nat(violations.len() as u64),
+                    ),
+                    ("total_violations", WireJson::Nat(*total_violations as u64)),
+                    ("truncated", WireJson::Bool(*truncated)),
+                ]));
+                for (v_idx, v) in violations.iter().enumerate() {
+                    let formatted_bindings: BTreeMap<String, String> = v
+                        .bindings
+                        .iter()
+                        .map(|(k, val)| (k.clone(), format_ir_value(val)))
+                        .collect();
+                    let fid = if violations.len() == 1 {
+                        format!("f_opt_viol_{opt_idx}")
+                    } else {
+                        format!("f_opt_viol_{opt_idx}_{v_idx}")
+                    };
+                    let mut detail_wire =
+                        archsig_ir::finding_detail::invariant_violated_detail_with_counts(
+                            &out.qname,
+                            &formatted_bindings,
+                            &v.detail,
+                            v_idx,
+                            *total_violations,
+                            *truncated,
+                        );
+                    if let WireJson::Obj(ref mut map) = detail_wire {
+                        map.insert("role".to_owned(), WireJson::Str("optional".to_owned()));
+                    }
+                    optional_warning_findings.push(Finding {
+                        id: fid,
+                        kind: FindingKind::Violation,
+                        severity: Severity::Warning,
+                        code: FindingCode::Domain(archsig_ir::DomainFindingCode::InvariantViolated),
+                        title: format!("[optional] {}", v.detail),
+                        detail: detail_wire,
+                        locations: v.locations.clone(),
+                    });
+                }
+            }
+            InvariantStatus::Undetermined {
+                code,
+                limit_info,
+                missing_slots,
+                detail,
+                locations,
+                ..
+            } => {
+                optional_undet_invs += 1;
+                optional_eval_docs.push(WireJson::obj([
+                    ("invariant", WireJson::Str(out.qname.clone())),
+                    ("role", WireJson::Str("optional".to_owned())),
+                    ("status", WireJson::Str("warning_undetermined".to_owned())),
+                    ("code", WireJson::Str(code.as_str().to_owned())),
+                ]));
+                let mut detail_doc = if *code == archsig_ir::UndeterminedCode::UnobservedDependency
+                {
+                    let slot_strs: Vec<String> = missing_slots
+                        .iter()
+                        .map(|s| format!("{}.{}", s.subject, s.field))
+                        .collect();
+                    archsig_ir::finding_detail::unobserved_dependency_detail(
+                        detail.clone(),
+                        slot_strs,
+                        &[("invariant", WireJson::Str(out.qname.clone()))],
+                    )
+                } else if *code == archsig_ir::UndeterminedCode::GuardedOperationRequiresModelCheck
+                {
+                    archsig_ir::finding_detail::guarded_ops_detail(
+                        detail,
+                        crate::shigure_bridge::collect_ir_guarded_operations_in_module(
+                            ctx.ir, law_module,
+                        ),
+                        Some(snap_id),
+                    )
+                } else if let Some(info) = limit_info {
+                    archsig_ir::finding_detail::undetermined_detail_with_extras(
+                        *code,
+                        detail,
+                        &[
+                            ("invariant", WireJson::Str(out.qname.clone())),
+                            ("limit_name", WireJson::Str(info.limit_name.clone())),
+                            ("limit", WireJson::Nat(info.limit)),
+                            ("observed", WireJson::Nat(info.observed)),
+                        ],
+                    )
+                } else {
+                    archsig_ir::finding_detail::undetermined_detail_with_extras(
+                        *code,
+                        detail,
+                        &[("invariant", WireJson::Str(out.qname.clone()))],
+                    )
+                };
+                if let WireJson::Obj(ref mut map) = detail_doc {
+                    map.insert("invariant".to_owned(), WireJson::Str(out.qname.clone()));
+                    map.insert("role".to_owned(), WireJson::Str("optional".to_owned()));
+                }
+                optional_warning_findings.push(Finding {
+                    id: format!("f_opt_undet_{opt_idx}"),
+                    kind: FindingKind::UndeterminedReason,
+                    severity: Severity::Warning,
+                    code: FindingCode::Undetermined(*code),
+                    title: format!("[optional] {detail}"),
+                    detail: detail_doc,
+                    locations: locations.clone(),
+                });
+            }
+        }
+    }
+
+    let cert = include_optional.then(|| {
+        WireJson::obj([
+            (
+                "checked_invariants",
+                WireJson::Nat(optional_target_names.len() as u64),
+            ),
+            (
+                "violated_invariants",
+                WireJson::Nat(optional_violated_invs as u64),
+            ),
+            (
+                "undetermined_invariants",
+                WireJson::Nat(optional_undet_invs as u64),
+            ),
+            (
+                "warning_count",
+                WireJson::Nat(optional_warning_findings.len() as u64),
+            ),
+            ("invariants", WireJson::Arr(optional_eval_docs)),
+        ])
+    });
+    Ok(OptionalAuditStep::Done {
+        findings: optional_warning_findings,
+        cert,
+    })
 }
 
 fn run_verify_eval_view(

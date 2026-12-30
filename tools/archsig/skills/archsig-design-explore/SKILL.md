@@ -48,8 +48,8 @@ Pick the command chain matching the user's design question (never select interna
   ```sh
   # Test an intuitive local fix BEFORE editing code to catch coupled-invariant regressions:
   "$cli" solve --workspace "$ws/archsig.workspace" --change <Law.chg> --snapshot <snap> --why-not s.slot=val,... -H
-  # Synthesize zero-regression candidates (if multiple subjects violate simultaneously, follow emitted `--bind` next_actions):
-  "$cli" solve --workspace "$ws/archsig.workspace" --change <Law.chg> --snapshot <snap> [--law-module <Mod>] [--bind p=@<snap>/<subj>]
+  # Synthesize zero-regression candidates (minimal-delta candidates rank first; pass `--each-violating` to repair multiple independent violating subjects in a single composed handle, or follow emitted `--bind` next_actions):
+  "$cli" solve --workspace "$ws/archsig.workspace" --change <Law.chg> --snapshot <snap> [--law-module <Mod>] [--bind p=@<snap>/<subj> | --each-violating]
   ```
 - **Reuse prior Ariadne/movable-image certificates (`--from`, with optional scope tightening or new requirement direction)**:
   ```sh
