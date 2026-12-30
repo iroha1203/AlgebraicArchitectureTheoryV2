@@ -2164,3 +2164,918 @@ $B+c-1>4c-3$ で、もう一項は $A+1$ 次から来るためである。
 $h=4,5$ の数は (15.11) による。全ての辺で列の位置と向きを独立に変え、
 一成分の最悪例を使う列と、余分な一成分に異なる遅れを課す列も組み合わせる。
 これらの説は、単に一例が予測より小さいだけでは退けない。
+
+<a id="sparse-columns"></a>
+### 15.15　二つの位置だけでは足りない
+
+[反証済み no-go] **§15.14 の一成分の三説。** $c=6$ とし、$k$ を
+$\mathbb F_2[\pi]/(\pi^h)$ または $\mathbb Z/(2^h)$（後者で $\pi=2$）とする。
+各欄を (15.14) の $(d,\operatorname{length}_k Q/R)$ で示す。
+
+| $h$ | 単項式 | 第一説 | 第二説 | 第三説（全入力） | 全入力での $F_1$ |
+| --- | --- | --- | --- | --- | --- |
+| 7 | $(24,73)$ | $(26,81)$ | $(27,86)$ | $(27,86)$ | 38 |
+| 11 | $(33,149)$ | $(36,165)$ | $(39,188)$ | $(40,197)$ | 51 |
+
+[有限計算で支持された予想] 単項式欄のうち等標数の場合の再現には、下の小さい順での検査の
+単項式直後の出力を使う。各欄で $b=d$ になるかは、最大次数の係数と、
+独立に $\pi^{h-1}t^j$ の所属で検査する。等標数の二進で $h\ge2,c\ge1,h+c\le17$
+の 120 組を全検査すると、全入力に届かない最小の $h+c$ は第一説で 13
+（$(7,6),(8,5)$）、第二説で 17（$(11,6)$）である。体は常に $Q=R$。
+
+[反証済み no-go] どこを変えれば反証できるかも一列に絞れる。第一説で作った $h=7$ の環、
+第二説で作った $h=11$ の環を順に $Q$ とする。次の各行に対し
+$x\notin Q,\ x,xw\in Q+Qw$。追加前に閉じていた補正に、同じ一列が二度効く。
+
+| $h$ | $w$ | $x$ |
+| --- | --- | --- |
+| 7 | $t+\pi t^5$ | $\pi^2 t^6 w$ |
+| 11 | $t^2+\pi t^5+\pi t^6$ | $\pi^9t^{34}+\pi^6t^{21}+\pi^4(t^{13}+t^{12})$ |
+
+[開予想] **有限検査の範囲。** (15.14) は $QL$ だけに依存する。
+従って $L$ に $Q\cap t^c R$ を加えてよい。単項式の後で
+$i_j=\min\{a:\pi^a t^j\in Q\}$ とすると、
+二位置 $j<l$ の列は、単項式のほかに
+$\pi^a t^j+u\pi^b t^l$、
+$0\le a<b,\ a<i_j,\ b<i_l$ で単元 $u$ を $\pi^{i_l-b}$ まで動かせば尽きる。
+$a\ge b$ では高い次数の単項式と $R$ の単元の積になり、片方が $Q$ にあれば取り除けるためである。
+
+[開予想] 全入力では加えた加群を $B$ と書き、有限長の $t^cR/B$ の全部分加群を作る。
+$B$ を一段広げる全ての方法は、商で $\pi,t^{-1}$ の両方が零を与える部分の直線である。
+可換な二つの冪零作用のもとで、任意の非零部分加群はこのような直線を含む。
+従って直線の逆像を順に使えば漏れがない。$B$ には純粋な単項式だけの部分を使ってもよい。
+等標数の検査では $t^{-c} B$ に含まれる単項式だけを先に取り、残る次数幅を桁ごとに並べた。
+整数の検査では、最大次数で最も低い桁を軸とし、単元でその係数を $\pi^i$ に直す。
+軸に掛けて消せる係数の生成元 $\pi^{h-i}$ を列全体に掛けて低い次数で再挿入する。
+これで各軸より後に残る関係も生成される。所属と射影はこの消去による。
+
+[有限計算で支持された予想] **独立計測。** $h=6,c=5$ でも二進の値は 27 で、§15.12 の
+29、28、28 のどれでもない。三進 $h=8,c=5$ も 34。$h=16,c=7$ の二進では
+純粋な単項式で残る幅が $7,4,1$、調べる部分加群は 225 個で、80 が得られた。
+以下では $Q$ を増やす方法と、次節の $J$ を縮める方法を併用する。
+
+
+<details>
+<summary>等標数の二進で最小の反例を求める</summary>
+
+[有限計算で支持された予想] 閉包の軸は正次数と桁の対で持つ。全入力に足りない最初の組と、二つの反証で上記の三つの所属検査を確認する。
+
+```python
+from itertools import combinations,product
+from functools import reduce
+from operator import xor
+from random import Random
+from time import perf_counter
+def rem(x,b):
+ while x:
+  key=x.bit_length()
+  y=b.get(key)
+  if y is None:return x
+  x^=y
+ return 0
+def add(b,x):
+ x=rem(x,b)
+ if not x:return 0
+ b[x.bit_length()]=x
+ return x
+def norm(x,b):
+ leftover=0
+ while x:
+  x=rem(x,b)
+  if x:
+   a=1<<(x.bit_length()-1)
+   leftover|=a
+   x^=a
+ return leftover
+def pivots(x):
+ while x:
+  i=x.bit_length()-1
+  yield i
+  x^=1<<i
+class Two:
+ def __init__(s,h,c):
+  s.h=h;s.c=c
+  s.H=H=2*c*h+3
+  s.mask=(1<<(h*H))-1
+  s.Q={}
+  s.rules=[(s.mon(a,i),) for i in reversed(range(1,c+1)) for a in range(1,h)]
+  s.lo=sum(1<<(a*H) for a in range(h))
+ def mon(s,a,i):return (1<<(a*s.H+i-1))&s.mask
+ def fmt(s,x):return [(k//s.H,k%s.H+1) for k in pivots(x)]
+ def down(s,x):return (x&~s.lo)>>1
+ def mul(s,x,ws):
+  return reduce(xor,[(x<<k) for k in ws],0)&s.mask
+ def span(s,w):
+  b=s.Q.copy()
+  for a in w:
+   x=a
+   while x:
+    z=x
+    while z:
+     if not add(b,z):break
+     z=(z<<s.H)&s.mask
+    x=s.down(x)
+   ks=list(i+1 for i in pivots(a))
+   for q in s.Q.values(): add(b,s.mul(q,ks))
+  return b
+ def enlarge(s,w,mut=True):
+  H=s.H;Q=s.Q
+  M=s.span(w)
+  ks=[list(i+1 for i in pivots(a)) for a in w]
+  B={};change=[]
+  for i,q in list(M.items()):
+   if i in Q:continue
+   y=sum(norm(s.mul(q,k),M)<<(j*H*s.h) for j,k in enumerate(ks))
+   while y:
+    k=y.bit_length();b=B.get(k)
+    if b is None:
+     B[k]=(y,q);break
+    y^=b[0];q^=b[1]
+   if not y:
+    assert rem(q,Q)
+    if not mut:return q
+    z=add(Q,q)
+    change.append(z)
+  return change
+ def inspect(s):
+  h=s.h;H=s.H
+  r=[]
+  d=0
+  for j in range(h):
+   r.append(next((i-1 for i in range(1,H) if rem(s.mon(j,i),s.Q)),H-1))
+  for q in s.Q.values():
+   d=max(d,max(i%H+1 for i in pivots(q)))
+  return (r,d,len(s.Q),[s.fmt(norm(x^(1<<(k-1)),s.Q)|(1<<(k-1))) for k,x in s.Q.items() if x.bit_count()>1 and rem(1<<(k-1),s.Q)])
+ def close(s,extra=None,show=False):
+  if extra is None: extra=[]
+  while True:
+   n=len(s.Q)
+   for w in s.rules+extra:
+    change=s.enlarge(w)
+    if show and change:print('w',s.fmt(w[0]),'chg',[s.fmt(z) for z in change])
+   if len(s.Q)==n:
+    return s.inspect()
+def rules2(a,r):
+ for i,j in combinations(range(1,a.c+1),2):
+  for b in range(1,a.h):
+   if r[b]>=j:break
+   k=next((u for u in range(b+1,a.h) if r[u]>=j),a.h)
+   for l in range(b):
+    if r[l]>=i:break
+    for v in range(1,1<<(k-b),2):
+     yield (a.mon(l,i)|sum(a.mon(b+m,j) for m in pivots(v)),)
+def all_ideals(q,widths):
+    """Enumerate ideals in the finite monomial quotient, starting at zero.
+    An immediate extension of U is a line in the socle of C/U.
+    """
+    from collections import deque
+    from itertools import product
+    b=[(i,j) for i,width in enumerate(widths) for j in range(width)]
+    n=len(b)
+    def pivot(v):
+        return next(i for i,x in enumerate(v) if x)
+    def sub(v,w,a):
+        return tuple((x-a*y)%q for x,y in zip(v,w))
+    def reduce(v,R):
+        for r in R:
+            k=pivot(r)
+            if v[k]:v=sub(v,r,v[k])
+        return v
+    def add(R,v):
+        v=reduce(v,R)
+        if not any(v):return R
+        k=pivot(v)
+        v=tuple(x*pow(v[k],-1,q)%q for x in v)
+        return tuple(sorted([sub(r,v,r[k]) for r in R]+[v],key=pivot))
+    def times(v,delta):
+        d={(i+delta[0],j+delta[1]):x for (i,j),x in zip(b,v)}
+        return tuple(d.get(m,0) for m in b)
+    sp=[(1,0),(0,1)]
+    todo=deque([()]);seen={()}
+    while todo:
+        R=todo.popleft()
+        m=()
+        for v in R:
+            for delta in sp:m=add(m,times(v,delta))
+        gens=[]
+        for v in R:
+            t=add(m,v)
+            if len(t)>len(m):
+                gens.append([(i,j,1 if x==1 else -1) for (i,j),x in zip(b,v) if x])
+                m=t
+        yield gens
+        cols={};null=[]
+        for idx in range(n):
+            if idx in {pivot(v) for v in R}:continue
+            v=tuple(int(i==idx) for i in range(n))
+            w=tuple(x for delta in sp for x in reduce(times(v,delta),R))
+            while any(w):
+                k=pivot(w)
+                if k not in cols:
+                    inv=pow(w[k],-1,q)
+                    cols[k]=(tuple(x*inv%q for x in w),tuple(x*inv%q for x in v))
+                    break
+                a,t=cols[k];v=sub(v,t,w[k]);w=sub(w,a,w[k])
+            else:null.append(v)
+        for coeff in product(range(q),repeat=len(null)):
+            if not any(coeff) or coeff[pivot(coeff)]!=1:continue
+            u=tuple(sum(a*x for a,x in zip(coeff,z))%q for z in zip(*null))
+            T=add(R,u)
+            if T not in seen:todo.append(T);seen.add(T)
+
+def small(h,c):
+ a=Two(h,c)
+ m=a.close()
+ r=m[0]
+ d=next((i for i in range(1,h) if r[i]>=c),h)
+ twists=[(a.mon(0,1)|sum(a.mon(1+j,c) for j in pivots(v)),)
+         for v in range(1,1<<(d-1),2)] if c>1 else []
+ tw=a.close(twists)[:3]
+ inputs=list(rules2(a,r))
+ bi=a.close(inputs)[:3]
+ if h in (7,11) and c==6:
+  z=Two(h,c)
+  if h==7:
+   z.close(twists)
+   w=z.mon(0,1)|z.mon(1,5)
+   x=z.mon(2,7)|z.mon(3,11)
+  else:
+   z.close(inputs)
+   w=z.mon(0,2)|z.mon(1,5)|z.mon(1,6)
+   x=z.mon(9,34)|z.mon(6,21)|z.mon(4,13)|z.mon(4,12)
+  M=z.span((w,))
+  assert rem(x,z.Q) and not rem(x,M) and not rem(z.mul(x,[j+1 for j in pivots(w)]),M)
+ n=0
+ while True:
+  r=a.inspect()[0]
+  for polys in all_ideals(2,[c-j for j in r if j<c]):
+   n+=1
+   W=tuple(sum(a.mon(i,c-j) for i,j,_ in poly) for poly in polys)
+   if a.enlarge(W):a.close(inputs);break
+  else:break
+ full=a.inspect()[:3]
+ assert all(val[0][-1]==val[1] for val in (m,tw,bi,full))
+ if h in (7,11) and c==6:print('certificate',h,c,m[1:3],tw[1:],bi[1:],full[1:])
+ return tw[2]!=full[2],bi[2]!=full[2],n
+first=[[],[]]
+num=0
+for total in range(3,18):
+ for h in range(2,total):
+  c=total-h
+  result=small(h,c)
+  num+=result[2]
+  for i in (0,1):
+   if result[i] and (not first[i] or sum(first[i][0])==total):
+    first[i].append((h,c))
+print('minimum h+c',first,'ideals',num)
+```
+
+```text
+certificate 7 6 (24, 73) (26, 81) (27, 86) (27, 86)
+certificate 11 6 (33, 149) (36, 165) (39, 188) (40, 197)
+minimum h+c [[(7, 6), (8, 5)], [(11, 6)]] ideals 4534
+```
+
+</details>
+
+<details>
+<summary>整数の剰余で全ての列を検査する</summary>
+
+[有限計算で支持された予想] 出力は順に最大の極、最終桁だけで出る最大の極、長さ。最後の行は §15.17 以降で使う七要求だけでも下限の極が得られるかを調べる。
+
+```python
+from functools import lru_cache
+from itertools import combinations, product
+def shift(f,s):
+    return {j+s:x for j,x in f.items() if j+s>0}
+def terms(f):
+    return tuple(sorted(f.items()))
+def g(w):
+    return (w,)
+class Solver:
+    def __init__(self,p,h,c):
+        self.p=p
+        self.h=h
+        self.c=c
+        self.m=p**h
+        self.width=(h+2)*c+2
+        @lru_cache(100000)
+        def piv(a):
+            l=1
+            while not a%p:l*=p;a//=p
+            return l,pow(a,-1,self.m)
+        self.piv=piv
+    def scale(self,f,b):
+        return {j:a for j,x in f.items() if (a:=x*b%self.m)}
+    def mul(self,f,w):
+        y={}
+        for i,a in f.items():
+            for j,b in w:
+                k=i+j
+                z=(y.get(k,0)+a*b)%self.m
+                if z:y[k]=z
+                elif k in y:del y[k]
+        return y
+    def axpy(self,u,a,v):
+        for j,b in v.items():
+            z=(u.get(j,0)+a*b)%self.m
+            if z:u[j]=z
+            elif j in u:del u[j]
+    def insert(self,B,v):
+        v=v.copy()
+        while v:
+            i=max(v); b=B.get(i)
+            if b and v[i]%b[i]==0:
+                self.axpy(v,-v[i]//b[i],b)
+                continue
+            d,x=self.piv(v[i])
+            v=self.scale(v,x)
+            B[i]=v
+            z=self.scale(v,self.m//d)
+            if z:self.insert(B,z)
+            if not b:return
+            v=b.copy()
+    def has(self,B,v):
+        if v in B.values():return True
+        v=v.copy()
+        while v:
+            i=max(v); b=B.get(i)
+            if not b or v[i]%b[i]:return False
+            self.axpy(v,-v[i]//b[i],b)
+        return True
+    def size(self,B):
+        m=1
+        for i,v in B.items():m*=self.m//v[i]
+        return m
+    def extend(self,Q,W):
+        B=Q.copy()
+        for w in W:
+            for x in Q.values():self.insert(B,self.mul(x,w))
+            x=dict(w)
+            while x:
+                self.insert(B,x)
+                x=shift(x,-1)
+        return B
+    def kernel(self,U,B,W):
+        # x in U satisfying xw in B for each w
+        E={};w=self.width
+        for i in range(len(W)):
+            for y in B.values():self.insert(E,shift(y,(i+1)*w))
+        for x in U.values():
+            z=x.copy()
+            for i,y in enumerate(W):z.update(shift(self.mul(x,y),(i+1)*w))
+            self.insert(E,z)
+        return {i:x for i,x in E.items() if i<w}
+    def step(self,Q,W):
+        B=self.extend(Q,W)
+        if self.size(Q)==self.size(B):return Q
+        Z=self.kernel(B,B,W)
+        return Z if self.size(Z)!=self.size(Q) else Q
+    def solve(self,G,Q=None,record=None):
+        if Q is None:Q={}
+        while True:
+            B=Q
+            for W in G:
+                Z=self.step(Q,W)
+                if Z is not Q and record is not None:record.append(W)
+                Q=Z
+            if B is Q:return Q
+    def dump(self,Q):
+        d=max(Q,default=0)
+        b=d
+        while b>0 and not self.has(Q,{b:self.m//self.p}):b-=1
+        return d,b,sum(self.h-self.val(x[i]) for i,x in Q.items())
+    def val(self,x):
+        if not x:return self.h
+        a=0
+        while x%self.p==0:a+=1;x//=self.p
+        return a
+
+
+def ideals(S,Q):
+    c=S.c;p=S.p
+    def canonical(B):
+        C={}
+        for i in sorted(B):
+            f=B[i].copy()
+            for j in reversed(C):
+                if j in f:S.axpy(f,-(f[j]//C[j][j]),C[j])
+            C[i]=f
+        return C
+    def key(B):return tuple(terms(f) for f in B.values())
+    P={i:{i:1} for i in range(1,c+1)}
+    B=canonical({i:x for i,x in Q.items() if i<=c})
+    todo=[(B,())];seen={key(B)}
+    while todo:
+        B,W=todo.pop()
+        yield W
+        V=S.kernel(P,B,(((0,p),),))
+        base=[];C=B.copy()
+        for i,x in sorted(V.items()):
+            if not S.has(C,x):
+                base.append(x);S.insert(C,x)
+        assert S.size(C)==S.size(B)*p**len(base)
+        for j,x in enumerate(base):
+            for a in product(range(p),repeat=j):
+                y=x.copy()
+                for u,v in zip(a,base):S.axpy(y,u,v)
+                if not S.has(B,shift(y,-1)):continue
+                F=B.copy()
+                S.insert(F,y)
+                F=canonical(F)
+                if key(F) in seen:continue
+                seen.add(key(F))
+                todo.append((F,W+(terms(y),)))
+def complete(S,G,report=False):
+    H=[]
+    Q=S.solve(G,record=H)
+    extra=[]
+    n=0
+    initial=S.dump(Q)
+    while True:
+        for W in ideals(S,Q):
+            n+=1
+            Z=S.step(Q,W)
+            if Z is not Q:
+                if report:print('extra',S.h,S.c,W,S.dump(Z),flush=True)
+                extra.append(W)
+                H.append(W)
+                Q=S.solve(G+extra,Z,H)
+                break
+        else:
+            if report:print('full',S.p,S.h,S.c,'pre',initial,'all',S.dump(Q),'F',2*S.c-1+S.dump(Q)[0],'extra',len(extra),'steps',n,'active',len(set(H)),flush=True)
+            return Q,H,n
+def fast(S):
+    h,c,p=S.h,S.c,S.p
+    m=[g(((j,p**a),)) for a in [1,2,3,4] if a<h for j in range(c,0,-1)]
+    t=[g(((i,1),(j,u*p))) for i,j in combinations(range(1,c+1),2) for u in range(1,p)]
+    return m+t
+
+def sparse(S):
+    p,h,c=S.p,S.h,S.c
+    mono=[g(((j,p**a),)) for a in range(h-1,-1,-1) for j in range(c,0,-1)]
+    M=S.solve(mono)
+    cuts=[0]+[next(a for a in range(h) if S.has(M,{j:p**a})) for j in range(1,c+1)]
+    W=[g(((1,1),(c,p*u))) for u in range(1,p**(cuts[c]-1)) if u%p]
+    T=[g(((j,p**a),(k,v*p**b))) for j,k in combinations(range(1,c+1),2)
+       for a in range(cuts[j]) for b in range(a+1,cuts[k])
+       for v in range(1,p**(cuts[k]-b)) if v%p]
+    B=S.solve(mono+W,M)
+    C=S.solve(mono+T,B)
+    print((p,h,c),cuts[1:],len(W),len(T),S.dump(M),S.dump(B),S.dump(C))
+    if h==7:
+        w=((1,1),(5,p))
+        x=S.mul({6:p**2},w)
+        Z=B
+    else:
+        w=((2,1),(5,p),(6,p))
+        x={34:p**9,21:p**6,13:p**4,12:p**4}
+        Z=C
+    P=S.extend(Z,g(w))
+    print('certificate',S.has(Z,x),S.has(P,x),S.has(P,S.mul(x,w)))
+    assert not S.has(Z,x) and S.has(P,x) and S.has(P,S.mul(x,w))
+    F,H,n=complete(S,mono+T+[g(w)],True)
+for h in (7,11):sparse(Solver(2,h,6))
+for p,h,c in [(2,6,4),(2,8,4),(3,8,5),(2,15,3),(2,16,3)]:
+    S=Solver(p,h,c)
+    complete(S,fast(S),True)
+
+
+for h,c in [(2,3),(3,3),(4,3),(4,4),(5,4),(5,5),(6,5),(8,6)]:
+ S=Solver(2,h,c)
+ Q,H,n=complete(S,fast(S))
+ print('scalar',h,c,S.dump(Q),2*c-1+S.dump(Q)[0],n)
+S=Solver(2,15,3)
+weights=[((3,2),),((2,2),),((3,4),),((2,4),),((3,8),),((3,16),),((1,1),(3,2))]
+print('star',S.dump(S.solve(list(map(g,weights)))))
+```
+
+```text
+(2, 7, 6) [1, 1, 1, 2, 2, 2] 1 12 (24, 24, 73) (26, 26, 81) (27, 27, 86)
+certificate False True True
+full 2 7 6 pre (27, 27, 86) all (27, 27, 86) F 38 extra 0 steps 48 active 20
+(2, 11, 6) [1, 1, 2, 2, 3, 3] 2 37 (33, 33, 149) (36, 36, 165) (39, 39, 188)
+certificate False True True
+full 2 11 6 pre (40, 40, 197) all (40, 40, 197) F 51 extra 0 steps 48 active 41
+full 2 6 4 pre (14, 14, 38) all (14, 14, 38) F 21 extra 0 steps 19 active 11
+full 2 8 4 pre (17, 17, 57) all (17, 17, 57) F 24 extra 0 steps 53 active 14
+full 3 8 5 pre (25, 25, 90) all (25, 25, 90) F 34 extra 0 steps 54 active 24
+full 2 15 3 pre (18, 18, 104) all (18, 18, 104) F 23 extra 0 steps 72 active 14
+full 2 16 3 pre (19, 19, 118) all (19, 19, 118) F 24 extra 0 steps 72 active 15
+scalar 2 3 (3, 3, 3) 8 4
+scalar 3 3 (5, 5, 7) 10 9
+scalar 4 3 (6, 6, 10) 11 12
+scalar 4 4 (9, 9, 16) 16 19
+scalar 5 4 (12, 12, 27) 19 19
+scalar 5 5 (16, 16, 37) 25 26
+scalar 6 5 (18, 18, 48) 27 33
+scalar 8 6 (30, 30, 108) 41 48
+star (18, 18, 99)
+```
+
+</details>
+
+
+<a id="scalar-ideal"></a>
+### 15.16　どの要求でも分け直せる係数
+
+[開予想] **一列に並ばないイデアルも扱う。** $k$ は §15.2 の任意の環とし、
+$s=t^{-1},\ R=k[[s]]$ とする。$J=R$ から出発して
+$$
+     J\ \longleftarrow\ (J:L)L,\qquad
+     R\subseteq L\subseteq s^{-c}R,\qquad
+     (J:L)=\{a\in R:aL\subseteq J\}                                      \tag{15.19}
+$$
+で真に小さくなる $R$ 部分加群 $L$ を一つずつ選ぶ。止まった $J=J(k,c)$ は、
+どの $L$ でも $L$ の倍数の和に分け直せる最大のイデアルである。無限に多い $L$ にも同じ定義を使う。
+
+[開予想] **停止と読み方。** §15.8 の $A$ に対し $AL=s^{-i}A$ が、剰余での最大次数 $i$ で成立する。
+実際、剰余で先頭が単元の列を $s^i$ 倍したものは $A$ の単元であり、全列が $s^{-i} A$ に入る。
+従って $s^{(h-1)c} A\subset R$ は (15.19) の全更新で固定される。
+残りの長さは有限で、包含を保つ各更新により最大の共通固定点で止まる。
+$$
+       b=\min_{f\in J}\operatorname{ord}_s(f\bmod\mathfrak m),\qquad
+       d=\min\{j:s^j\in J\}.                                                \tag{15.20}
+$$
+零の位数は無限大。剰余で残る最初の位置と、その位置だけを使える最初の日を別々に読む。
+主イデアル環なら (15.13) の直交で $J=(R:Q)$ である。従って (15.20) の $d$ は
+$Q$ の最大の極、$b$ は $\pi^{h-1} t^b\in Q$ となる最大の指数である。
+後者は $s^{b-1}$ までで打ち切った対で、$\pi^{h-1}$ が剰余だけを読むことからも分かる。
+正確には $\pi^{h-1}t^j J\subseteq R$ と、全ての剰余の位数が $j$ 以上であることが同値である。
+
+[開予想] **一成分。** 主イデアル環に限らず
+$$
+                2c-1+b(k,c)\ \le\ F_1(k,c)\ \le\ 2c-1+d(k,c).              \tag{15.21}
+$$
+上限は $r=2c-1+d,\ Y=t^r J,\ X=Y\cap k[t]$。全ての $L$ に対し
+$Y=(Y:L)L$ で、$t^{2c-1}R\subseteq Y$。§15.13 と同じく、$L=RW$ で
+$W$ の有限個の列に掛かる係数を多項式部分に切る。落とした分は $(Y:L)$ に入り、
+その積の多項式部分は $c-1$ 次以下で、定数の列を使える。
+下限には $J$ の計算で使った有限個の $L$ のそれぞれについて $W=L\cap k[t]$ を使う。
+これに $\langle1,t^c\rangle,\langle1,t^{c-1}\rangle$ を加える。
+解 $X$ があれば $s^r RX\subseteq R$ はこれらの $L$ の更新で固定される。
+従って計算の全段で残り $J$ に入る。$X$ の剰余の最大次数は $2c-1$ 以上である。
+$c>1$ なら、$1$ の表示から $t^{c-1}$ の要求でその次数に単元を持つ元を作り、
+次に $t^c$ の要求でその係数を $c$ 日先にも出せる。$c=1$ は $t$ の要求だけでよい。
+従って $r-(2c-1)\ge b$ となる。
+
+[開予想] 残る差 $b\le d$ は剰余体が十分大きいと消える。
+$J$ は $s\mapsto us$（$u\in k^\times$）で不変である。
+$N=(h-1)c>0$ として剰余体の非零元が $N$ 個以上なら、$s^N$ 未満の各項を
+Vandermonde 行列で分離できる。$b<N$ のとき単元を掛けた $s^b$ が残る。
+$N=0$ または $b=N$ のときは初めから $b=d$ である。
+
+
+<details>
+<summary>反対側からの独立な計算</summary>
+
+[有限計算で支持された予想] 等標数で (15.19) を直接計算する。$M=(h+1)c$ とし $s^M R$ を含むイデアルをその商で持つ。$s^c L$ による積を $s^{M+c}$ まで計算し、$s^c J$ に入る条件を消去する。$J$ を保つ単項式を $L$ に追加しても、$(J:L)$ を保つ作用でもあるため (15.19) の右辺は同じである。この商で全ての $L$ を尽くす。profile は各桁単独で入る最小指数である。
+
+```python
+"""Finite local divisibility certificate, standard Python. Equal-characteristic chain rings.
+Use blocks h*j+i for u^i s^j. Two bits per coordinate, 01=1, 10=-1.
+"""
+class Local:
+    def __init__(self,q,h,c,M):
+        assert q in (2,3)
+        self.q=q; self.h=h; self.c=c; self.M=M
+        self.N=2*h*(M+c)
+        self.s=2*h*c
+        self.A=(1<<self.N)-1
+        self.U=(1<<(self.N-self.s))-1
+        self.odd=self.A//3
+        self.mask=[self.A//((1<<(2*h))-1)*((1<<(2*(h-i)))-1) for i in range(h)]
+    def plus(self,a,b):
+        if self.q==2:return a^b
+        a0=a&self.odd;a1=(a>>1)&self.odd;b0=b&self.odd;b1=(b>>1)&self.odd
+        z=~(a0|a1);w=~(b0|b1)
+        return (a0&w)|(z&b0)|(a1&b1)|(((a1&w)|(z&b1)|(a0&b0))<<1)
+    def neg(self,a):
+        if self.q==2:return a
+        return ((a&self.odd)<<1)|((a>>1)&self.odd)
+    def coord(self,i,j,sign=1):
+        if i>=self.h or j>=self.M+self.c:return 0
+        return 1<<(2*(j*self.h+i)+(sign==-1 and self.q==3))
+    def form(self,terms):
+        v=0
+        for i,j,*sign in terms:v=self.plus(v,self.coord(i,j,*sign))
+        return v
+    def adjust(self,a,b):
+        if self.q==2:return a^b
+        if (a&-a)&self.odd:return self.plus(a,self.neg(b))
+        return self.plus(a,b)
+    def reduce(self,a,R):
+        while a:
+            k=(a&-a).bit_length()-1
+            b=R.get(k//2)
+            if b is None:break
+            a=self.adjust(a,b)
+        return a
+    def insert(self,a,R):
+        a=self.reduce(a,R)
+        if a:
+            k=(a&-a).bit_length()-1
+            R[k//2]=self.neg(a) if k%2 else a
+    def image(self,R,polys):
+        # Gaussian elimination in blocks of the quotient by s^c V, tracking all lifts.
+        piv={};out={};shift=self.s;low=(1<<shift)-1
+        for j in range(self.M+self.c):
+            for i in range(self.h):
+                f=self.coord(i,j)
+                g=[(f<<shift)&self.A]
+                for p in polys:g.append(self.form((i+u,j+v,*coef) for u,v,*coef in p))
+                a=g[:]
+                for t,b in enumerate(a):
+                    while b:
+                        if not b&low:
+                            b=self.reduce(b>>shift,R)<<shift
+                            if not b:break
+                        k=(b&-b).bit_length()-1; key=(t,k//2)
+                        if key not in piv:
+                            a[t]=b
+                            piv[key]=([self.neg(z) for z in a],[self.neg(z) for z in g]) if k%2 else (a,g)
+                            break
+                        prev,old=piv[key]
+                        if k%2:
+                            b=self.plus(b,prev[t])
+                            for z in range(t+1,len(a)):a[z]=self.plus(a[z],prev[z])
+                            for z in range(len(g)):g[z]=self.plus(g[z],old[z])
+                        else:
+                            b=self.plus(b,self.neg(prev[t]))
+                            for z in range(t+1,len(a)):a[z]=self.plus(a[z],self.neg(prev[z]))
+                            for z in range(len(g)):g[z]=self.plus(g[z],self.neg(old[z]))
+                    if b:break
+                else:
+                    for z in g:self.insert(z>>shift,out)
+        return out
+    def maximal(self,tests):
+        R={i:1<<(2*i) for i in range(self.h*self.M)}; desc=[]
+        while True:
+            start=len(R)
+            for idx,J in enumerate(tests):
+                V=self.image(R,J)
+                if len(V)<len(R):
+                    R=V; desc.append(idx)
+            if len(R)==start:return R,desc
+    def signature(self,R):
+        profile=[next((j for j in range(self.M) if not self.reduce(self.coord(i,j),R)),self.M) for i in range(self.h)]
+        def order_mod_u(v):
+            a=v&self.mask[self.h-1]
+            return ((a&-a).bit_length()-1)//(2*self.h)
+        mu=min((order_mod_u(v) for v in R.values() if v&self.mask[self.h-1]),default=self.M)
+        return mu,profile
+    def stable(self,R,i,d,target=None):
+        if target is None:target=R
+        for a in list(R.values())+[self.coord(0,self.M)]:
+            b=(a&self.mask[i])<<(2*i)
+            if b&((1<<(2*d*self.h))-1):return False
+            b=(b>>(2*d*self.h))&self.U
+            if self.reduce(b,target):return False
+        return True
+    def tests(self,extended=1):
+        c=self.c
+        js=[[[ (1,c-d) ]] for d in range(c,0,-1)]
+        for beta in ([1] if self.q==2 else [1,-1]):
+            js.append([[(0,c-1),(1,0,beta)]])
+            if extended:
+                js.append([[(0,c-2),(1,0,beta)],[(1,1)]])
+                for eta in ([0,1] if self.q==2 else [0,1,-1]):
+                    js.append([[(0,c-2),(1,0,beta)]+([(1,1,eta)] if eta else [])])
+        js.extend([[(i,0)]] for i in range(2,min(self.h,5)))
+        if (self.q,self.h,c)==(2,16,7):
+            js.extend([[[(0,6),(1,3)]],[[(2,2)]],[[(2,1)]],[[(0,6),(1,2)]],[[(0,5),(1,1)]]])
+        return js
+
+def all_ideals(q,widths):
+    """Enumerate ideals in the finite monomial quotient, starting at zero.
+    An immediate extension of U is a line in the socle of C/U.
+    """
+    from collections import deque
+    from itertools import product
+    b=[(i,j) for i,width in enumerate(widths) for j in range(width)]
+    n=len(b)
+    def pivot(v):
+        return next(i for i,x in enumerate(v) if x)
+    def sub(v,w,a):
+        return tuple((x-a*y)%q for x,y in zip(v,w))
+    def reduce(v,R):
+        for r in R:
+            k=pivot(r)
+            if v[k]:v=sub(v,r,v[k])
+        return v
+    def add(R,v):
+        v=reduce(v,R)
+        if not any(v):return R
+        k=pivot(v)
+        v=tuple(x*pow(v[k],-1,q)%q for x in v)
+        return tuple(sorted([sub(r,v,r[k]) for r in R]+[v],key=pivot))
+    def times(v,delta):
+        d={(i+delta[0],j+delta[1]):x for (i,j),x in zip(b,v)}
+        return tuple(d.get(m,0) for m in b)
+    sp=[(1,0),(0,1)]
+    todo=deque([()]);seen={()}
+    while todo:
+        R=todo.popleft()
+        m=()
+        for v in R:
+            for delta in sp:m=add(m,times(v,delta))
+        gens=[]
+        for v in R:
+            t=add(m,v)
+            if len(t)>len(m):
+                gens.append([(i,j,1 if x==1 else -1) for (i,j),x in zip(b,v) if x])
+                m=t
+        yield gens
+        cols={};null=[]
+        for idx in range(n):
+            if idx in {pivot(v) for v in R}:continue
+            v=tuple(int(i==idx) for i in range(n))
+            w=tuple(x for delta in sp for x in reduce(times(v,delta),R))
+            while any(w):
+                k=pivot(w)
+                if k not in cols:
+                    inv=pow(w[k],-1,q)
+                    cols[k]=(tuple(x*inv%q for x in w),tuple(x*inv%q for x in v))
+                    break
+                a,t=cols[k];v=sub(v,t,w[k]);w=sub(w,a,w[k])
+            else:null.append(v)
+        for coeff in product(range(q),repeat=len(null)):
+            if not any(coeff) or coeff[pivot(coeff)]!=1:continue
+            u=tuple(sum(a*x for a,x in zip(coeff,z))%q for z in zip(*null))
+            T=add(R,u)
+            if T not in seen:todo.append(T);seen.add(T)
+
+def certify(q,h,c):
+    # R represents an ideal modulo s^M, with s^M lifted back in the full ring.
+    ring=Local(q,h,c,(h+1)*c)
+    V,desc=ring.maximal(ring.tests())
+    mu,profile=ring.signature(V)
+    assert mu==profile[0]<ring.M
+    # Find d_i such that multiplication by u^i/s^d_i preserves the lifted ideal.
+    ds=[0]+[max(d for d in range(c+1) if ring.stable(V,i,d)) for i in range(1,h)]
+    assert ds==sorted(ds)
+    widths=[c-d for d in ds if d<c]
+    count=0
+    for J in all_ideals(q,widths):
+        W=ring.image(V,J)
+        assert len(W)==len(V), (q,h,c,J)
+        count+=1
+    H=(h+1)*c-h; u=max(0,h-q-3)
+    print((q,h,c),'F',mu+2*c-1,'pred',H,H-min(1,u),H-u,'mu',mu,'widths',widths,'ideals',count,'steps',len(desc),'profile',profile,flush=True)
+    return mu+2*c-1
+
+if __name__=='__main__':
+    for q,h,c in [(2,4,3),(2,5,3),(2,6,3),(2,6,4),(2,6,5),(2,7,6),(2,8,4),(3,8,5),(2,16,7)]:
+        certify(q,h,c)
+```
+
+```text
+(2, 4, 3) F 11 pred 11 11 11 mu 6 widths [3, 2] ideals 12 steps 6 profile [6, 3, 1, 0]
+(2, 5, 3) F 13 pred 13 13 13 mu 8 widths [3, 2] ideals 12 steps 11 profile [8, 5, 3, 1, 0]
+(2, 6, 3) F 15 pred 15 14 14 mu 10 widths [3, 2] ideals 12 steps 19 profile [10, 7, 5, 3, 1, 0]
+(2, 6, 4) F 21 pred 22 21 21 mu 14 widths [4, 2] ideals 19 steps 26 profile [14, 11, 8, 5, 2, 0]
+(2, 6, 5) F 27 pred 29 28 28 mu 18 widths [5, 3] ideals 33 steps 31 profile [18, 14, 10, 6, 2, 0]
+(2, 7, 6) F 38 pred 41 40 39 mu 27 widths [6, 3] ideals 48 steps 54 profile [27, 22, 17, 12, 7, 3, 0]
+(2, 8, 4) F 24 pred 28 27 25 mu 17 widths [4, 3, 1] ideals 53 steps 40 profile [17, 14, 11, 8, 5, 3, 1, 0]
+(3, 8, 5) F 34 pred 37 36 35 mu 25 widths [5, 3] ideals 54 steps 57 profile [25, 21, 17, 13, 9, 5, 2, 0]
+(2, 16, 7) F 80 pred 103 102 92 mu 67 widths [7, 4, 1] ideals 225 steps 308 profile [67, 62, 57, 52, 47, 42, 37, 32, 27, 22, 18, 14, 10, 6, 3, 0]
+```
+
+</details>
+
+<a id="star-lower"></a>
+### 15.17　成分数を増やしたときの下限
+
+[開予想] **最終層を分ける。** $D\ge2,\ h\ge2$ の全ての §15.2 の環で
+$k^-=k/\operatorname{Ann}_k\mathfrak m$ とする。
+$$
+                     F_D(k,c)\ \ge\ 3c-1+b(k^-,c).                        \tag{15.22}
+$$
+$\operatorname{Ann}_k\mathfrak m$ は $\mathfrak m$ の全ての元との積が消える部分であり、
+イデアルの包含が一列なら $(\pi^{h-1})$ である。
+これは特定の部品生成手順にだけ適用される下限ではない。(15.10) の必要性が、
+全履歴を使う任意の実装にも及ぶからである。
+
+[開予想] **構成。** 標準基底を $x_1,\ldots,x_{D-1},y$ とする。
+要求に $b_1,\ldots,b_{D-1}$ と $a$ を用意し、さらに各一成分試験 $W_i$ に要求 $i$ を一つずつ置く。
+$W_i$ は前節の下限に使った $k^-$ 上の有限個の試験の生成列を $k$ へ持ち上げた包で、
+定数 1 を含む。$t^c,t^{c-1}$ の試験は同じ単項式を使う。
+(15.1) の各 $D$ 元集合に、$V$ と一緒に次の列を入れる。
+
+| $D$ 元集合 | 加える列の包 |
+| --- | --- |
+| $b_j$ が一つ以上ない | 抜けた最初の $j$ に対して $t^c k x_j$ |
+| 全ての $b_j$ と $a$ | $t^c\mathfrak m x_1$ |
+| 全ての $b_j$ と $i$ | $W_i y$ |
+
+[開予想] **余分な一日幅。** 解 $X$ があるとし $H=\{f:fV\subseteq X\}$ とする。
+全ての要求の分解に使う係数は $H$ に入る。
+$a$ での分解では $y$ 座標に入るのは定数列経由だけであるから、
+$X$ の $y$ 座標への射影は $H$ に等しい。各係数 $f$ に対し
+$t^c\mathfrak m f$ の次数は $r$ 以下となる。従って $H$ の全ての元は
+$k^-$ で次数 $r-c$ 以下となる。
+
+[開予想] **各 $i$ からの読取り。** $b_j$ での分解を見ると $X$ の $x_j$ への射影は
+$H+t^c\mathfrak m H$ に入る。従って $i$ で $b_j$ が欠けたために $t^c x_j$ を持つ試験の
+係数は $s^c H+\mathfrak m H$ に入る。全ての $b_j$ を使った組では、係数 $f$ は
+$fW_i\subseteq H$ を満たす。$P=RH,\ L_i=RW_i$ として
+$$
+                 P\subseteq (P:L_i)L_i+s^c P+\mathfrak m P
+                     =(P:L_i)L_i+\mathfrak m P .
+$$
+ここで商は $k((s))$ 内で取る。$1\in L_i$ かつ $s^cL_i\subseteq R$ を使った。
+$\mathfrak m$ の冪零性より $P=(P:L_i)L_i$。この等式は $k^-$ へ写しても成立する。
+左辺を生成した積は右辺に入るままで、逆の包含は商の定義による。
+従って $s^{r-c}$ 倍した像は $J(k^-,c)$ に入る。
+
+[開予想] **残りの二日幅。** $H$ を剰余体へ写したときの最大次数を $n_0$ とする。
+$1\in H$。$t^c$ を使う $i$ の分解では、$b_j$ を欠く組の係数は剰余で次数 $n_0-c$ 以下、
+全て使う組も $t^c$ を掛けて $H$ に入るので同じ上限である。
+従って $n_0\ge c$ で、$n_0-c$ より大きく $c$ より小さい次数の係数は全て零となる。
+$c>1$ では $t^{c-1}$ を使う $i$ で最大次数の元を分解する。
+$n_0$ 次を出せるのは $t^{c-1}$ を掛けた項だけで、
+$n_0-c+1$ 次の係数が $H$ の剰余で非零になる。従って $n_0-c+1\ge c$。
+以上から $r-c-n_0\ge b(k^-,c)$ と合わせて (15.22) を得る。
+
+[開予想] **§15.14 の判別。** $D=2,h=4,c=3$ の場合に $k^-$ では §15.14 の四要求で
+$b\ge 2c-1$ となる。実際、(15.14) で $w=\pi t^c$ を使うと $\pi^2 t^c$ が入る。
+$\pi^2 t^{c+i-1}$ まであれば、$w=\pi t^{c-1}$ で $\pi t^i$、$w=\pi t^c$ で
+$\pi^2 t^{c+i}$ が入る（$1\le i\le c-1$）。従って 13 が必要で第三説の 12 は破れる。
+$h=5,c=4$ の $k=\mathbb Z/32$ では $k^-$ の $b=d=9$（§15.15 の整数検査）より 20 が必要。
+第一説の上限を退けるには、一例の半径を調べるだけでは足りない。
+
+[開予想] **有限の要求数と整数。** 全要求数を $n\ge D$ として固定したときの
+最悪半径を $F_{D,n}$ と書く。非零可換 Noether 環 $k$ が Artin 環でなければ
+$$
+                     F_{D,n}(k,c)\ \ge\ (n-D+1)c .                         \tag{15.23}
+$$
+実際、真に入れ子になった二素イデアルがある。小さい方で割り、
+大きい方で局所化した整域を使う。そこで非零の非単元になる $\pi$ を $k$ から取る。
+以下の列で $k$ 上の解があれば、写して生成した加群は同じ分解を持つ。
+
+[開予想] $D\ge2$ では上記の $a$ で $\mathfrak m$ に代えて $(\pi)$ を使う。
+$n-D$ 個の $i$ について $W_i=\langle1,\pi^{2^{i-1}}t^c\rangle$（$i$ は 1 から）。
+$H$ は次数 $r-c$ 以下となる。先の $P$ の等式は、$P/s^c P$ が局所整域上有限生成なので
+中山の補題で同様に得られる。$D=1$ ならば $n$ 個の $W_i$ を直接使い
+$P=RX$ の上限は $r$ とする。$P$ には $1$ があり、各 $i$ の前に
+$(i-1)c$ 次の係数が $\pi^{2^{i-1}-1}$ と単元との積である元があるとする。
+$P=(P:L_i)L_i$ のうち非定数列の寄与は $\pi^{2^{i-1}}$ の倍数なので、
+同じ桁を持つ係数が $(P:L_i)$ に残る。これに非定数列を掛ければ
+$ic$ 次に $\pi^{2^i-1}$ と単元の積が残る。最後まで零にはならない。
+
+[開予想] 従って全要求数を動かした $F_D$ は正次元では無限大である。
+一方、Artin 環は局所環の有限直積なので $F_D$ は各局所因子の値の最大となる。
+上限は各因子で別々に発行して合わせ、下限は一因子で作り、残りは零を発行して満たせる規則を使う。
+以上は各規則が有限半径を持つかという [§13](evidence/G-144-cycles-07-12.md#local-response) の問いとは
+量称が異なる。一つの $c$ で通った**全ての試験から一律に保証できる半径**を問う。
+
+<a id="width-predictions"></a>
+### 15.18　桁の種類と要求数を同時に変える（次の検算前）
+
+[開予想] **組み直し。** §15.15 の二反例を分けたのは先頭の位置でも列の項数でもなく、
+$J$ の中で他の位置の値も合わせて何度でも発行し直せるかであった。
+さらに、$k^-$ の全試験を $D$ 成分で再現するのに、余分な $D-1$ 成分のうち
+最後の一つにしか桁を消す作用が要らなかった。これを全ての $k$ の上限にも使えるか。
+$x$ を $y$ に引き渡すとき、何番目の桁を使えるかが成分ごとに違ってもよい。
+成分の向きも、日付を結ぶ合同も、複数の読取りへの影響も全て残す。
+
+[開予想] **同じ入力に対する三説。** 体では §15.8、一成分と多成分で既に解いた場合には
+その式を使う。未決の入力で比較する。$h\ge2,D\ge2$ とし、$F_1$ については
+$b=d$ が全ての $k$ で成り立ち (15.21) が等号になることも独立に問う。
+
+1. **各桁を独立に利用。** $c\ge2$ なら常に $(h+1)c-1$。幅の効果で制約が消える。
+2. **最後の一層を分ける。** 常に $3c-1+d(k^-,c)$ であり、
+   一成分の $k^-$ の検査値にちょうど $c$ を足すと全ての $D\ge2$ の値になる。
+3. **向きの違いを一段ずつ利用。** 成分を増やすごとにもう一層外せる。
+   $k_0=k,\ k_{j+1}=k_j^-$ とし、$a=\min(h-1,D-1)$ で
+   $(2+a)c-1+d(k_a,c)$。$D=2$ では第二説と一致するが三成分から分かれる。
+
+| 判別用の環と入力 | 第一説 | 第二説 | 第三説 |
+| --- | --- | --- | --- |
+| $\mathbb Z/2^7,\ D=3,\ c=5$ | 39 | 32 | 35 |
+| $\mathbb Z/3^9,\ D=2,\ c=5$ | 49 | 39 | 39 |
+| $\mathbb F_2[a,b]/(a^4,ab,b^2),\ D=3,\ c=3$ | 14 | 13 | 14 |
+| $\mathbb F_2[a,b]/(a^3,b^2),\ D=2,\ c=2$ | 9 | $5+d(k^-,2)$ | $5+d(k^-,2)$ |
+| 16 ビット、$D=2,\ c=3$（構成に使った入力） | 50 | 26 | 26 |
+
+[開予想] 第一行の数は §15.16 の二進の長さ 6 と §15.15 の整数の長さ 5 から来る。
+第三行の $k^-$ は $a^3=0$ の一変数である。第四行では $ab$ が残り、
+一成分で制約が既に消える場合を検出する。同じ商を与える環同士の比較、
+係数を三次以上で結んだ列、成分を独立に動かす列、全ての辺で同時に異なる列を使う。
+(15.22) と同じ値が出る族だけでは、第一・第三説を退けない。
+より大きい値を一例で強制するか、**全入力に通る上限**で退ける。
+三成分の上限には幅一の (15.7) も照合し、$D$ を増やすと層が減るという説明を検査する。
+
+[開予想] **整数への押し広げ。** (15.23) が整数では鋭いか。
+全ての主イデアル整域で $(n-D+1)c$ が上限になる説と、
+一次の幅でしかこの圧縮は通らない説を競わせる。
+$D=2,n=3$、$D=3,n=4$ で、幅 $c=2,3,4$ に対する第一説の上限は $4,6,8$。
+素数冪で上限を一度でも超えたら、同じ列を整数へ持ち上げて第一説を退けられる。
+独立変数の数を増やした係数環でも同様に比較し、単に位置が一軸であることだけで十分かを分ける。
+
+[開予想] **配備での判別。** 16 ビットの行では、第一段を日単位の二系列とし、
+選ばれた候補に対する翌日の積の訂正も課す。11 種類の要求で全 55 対が 3 日の試験を通る。
+全候補を今決めて合計 28 日分（当日を含む）で足りるという説と、
+同じ試験で 29 日分以上を必要とする系があるという説を分ける。
+この行での日数の下限は既に §15.15、§15.17 から得た。
+有限メモリ・通信・生成計算量での一律上限と、先に選ぶ名前を知らされた場合の差を別々に調べる。
