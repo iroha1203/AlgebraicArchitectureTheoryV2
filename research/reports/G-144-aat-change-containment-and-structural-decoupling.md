@@ -18712,3 +18712,1212 @@ $(F_D(k,1)+1)c-1$、位置が二つ以上あるだけで同じ桁の別の使い
 $(h+1)c-1$。一成分、$c=2$、法 8 と法 16 ではそれぞれ 5 と 7、7 と 9。
 次数が離れた二列、同じ列に複数の次数が共存する場合の双方で調べる。
 一つの例が中間の値を取ったら、下界と全入力の上界を区別する。
+
+<a id="artin-width"></a>
+### 15.8　一日の幅も、係数が一列に並ぶことも外す
+
+[開予想] **一様上限と等号を与える環。** §15.2 の全ての非零可換 Artin 局所環と
+全ての $D,c\ge1$ に対して
+$$
+                   F_D(k,c)\le (h+1)c-1.                                 \tag{15.6}
+$$
+各 $h,D,c$ で等号を取る環と規則がある。体なら常に $2c-1$ が最良である。
+この主張は試験での応答に次数ごとの分解を要求しない。
+
+[開予想] **反転して足す。** $z=t^{-1},\ \kappa=k/\mathfrak m$ として
+$$
+  A=\sum_{a=0}^{h-1}z^{-ac}\mathfrak m^a k[[z]]\subset k((z)).
+$$
+剰余は $\kappa[[z]]$、核は冪零で、$\mathfrak m k[[z]]\subset z^c A$。
+各試験の状態の包を $W_I\subseteq k[t]^D$ とする。$M_I=z^c W_I(z^{-1})$ の
+剰余の各成分の最小付値を $d_I$ と置く。定数の列から $0\le d_I\le c$。
+$\Lambda_I=z^{-d_I}A M_I$ は $A^D$ に入り、剰余で付値零の成分を持つ。
+要求 $e$ について、$e\in I$ である試験から取った
+$$
+   T=\sum_I z^{r_I}\Lambda_I,\qquad r_I\ge0,\qquad \min_I r_I=0
+$$
+という有限和の族を作る。一部の試験だけ使ってよい。この族は同じ条件の重み付きの和で閉じ、
+どの $D$ 族にも共通元がある。
+
+[開予想] **全族に共通の和。** この形の $D+1$ 個の加群 $T_i$ を取る。
+各 $T_j$ の生成列は $z^{q_j}x_j$ の形、$q_j=r_I-d_I,\ x_j\in M_I$。
+$i$ 以外の各 $T_j$ から一列ずつ取った剰余の行列式の最小付値を $p_i$ とする。
+定数由来の列を選べるため有限である。任意のそのような行列式は、剰余を取る前から
+$z^{p_i}A$ に入る。実際、重みを外した列の行列 $B$ の剰余の Smith 指数を $s_l$ とし、
+零には無限大を使う。剰余での行列操作を $k[[z]]$ に持ち上げると、
+各行が $z^{\min(c,s_l)} A$ に入る。持ち上げの誤差は $\mathfrak m k[[z]]$ に入るからである。
+一方 $[\bar B\mid z^c\mathrm{Id}]$ の最大次数の小行列式の付値の最小は
+$\sum_l\min(c,s_l)$。置き換えた各列には同じ重みを持つ同じ試験の定数由来の列を割り当てられる。
+従って $p_i\le\sum_{j\ne i} q_j+\sum_l\min(c,s_l)$ である。
+
+[開予想] 最小値を取る行列式は $z^{p_i}$ と $A$ の単元の積になる。
+選んだ第 $j$ 列を $T_i$ の任意の生成列に替えた行列式は $z^{p_j}A$ に入る。
+従って Cramer の公式で、$v_i=p_i-\min_j p_j$ と置けば
+$$
+         z^{v_i}T_i\subseteq\sum_{j\ne i}z^{v_j} T_j .
+$$
+総和はどの一項を除いても変わらず、剰余で付値零の成分があるため、
+どの表示にも重み零の項が残る。共通元のない極小な要求集合から $D+1$ 個を指定し、
+そのうち一つずつを外した残りの全要求に共通する加群を $T_i$ に使うと、
+この和は全ての要求の族に入って矛盾する。
+
+[開予想] **係数列に戻す。** 共通元 $T$ を取ると、各要求におけるその表示で
+$$
+ \{x\in k[t]^D:z^{2c-1}x\in T\}
+     =\sum_{I}\sum_{a=0}^{h-1}\mathfrak m^a
+        \sum_{0\le j\le (a+1)c-1+d_I-r_I}t^j W_I .
+$$
+右から左は代入。逆は級数を展開して $t$ の非負次数部分を取る。
+負のシフトから残る次数 $c-1$ 以下の部分は、重み零の試験の標準基底のシフトで作れる。
+従って左辺が定数を含み、どの要求でも型に合わせて局所応答を足して閉じられる。
+$T\subseteq A^D$ から次数は (15.6) 以内となる。
+
+[開予想] **等号。** 任意の体 $K$ で $k=K[a_1,\ldots,a_{h-1}]/(a_1^2,\ldots,a_{h-1}^2)$。
+一成分で次の各行を別の要求とする。合同はその法の任意の倍数を加えられる (13.7) の形である。
+$$
+ f:\ y\equiv t^{c-1}x\bmod t^c,\qquad
+ e:\ y\equiv t^c x\bmod t^{2c},\qquad
+ u_i:\ y=a_i t^c x .
+$$
+一つずつなら $c$ で済む。$1$ から $f,e,u_1,\ldots,u_{h-1}$ の順に要求すれば
+$(h+1)c-1$ 次の係数は $a_1\cdots a_{h-1}\ne0$ に固定される。
+$D>1$ では各作用で最終成分を読み先頭だけへ書く。
+隣り合う成分の間で一つの値だけを次に移す $D-1$ 個の別要求を足す。
+一つでも移動が抜ければ作用の出力に次の作用をつなげられない。
+移動が全部あれば一試験には作用は一種類までである。全要求では間に全移動を挟める。
+この下限には一候補で足りる。体上 $c=5$ の §15.2 の二列でも
+$1$ から $\{1,t^4\}$、次に $\{1,t^5\}$ の順で (15.1) の係数のどれかに
+非零の四次項が残るよう、最初は定数の係数を $t^4$ に掛けた候補を選ぶ。次に九次の候補が出る。
+
+<details>
+<summary>級数による上限を有限の制御と照合する</summary>
+
+[有限計算で支持された予想] (13.7) の各要求を行列として入れ、指定範囲の出力を保てる最大部分加群を消去で求める。有限多項式で制御するため指定範囲の後で過去の係数を零に戻せることも調べる。下記の cross は全状態・全候補の列挙との照合、sharp は 12 系での全部分集合・上限・一つ小さい値、scalar は二元体上の一成分の全対、random は種を固定した混標数・積や零化を含む系。前提が通った場合だけ (15.6) を検査する。
+
+```python
+"""Finite-state falsification, independent of any lattice proof. Python 3.10+.
+k = (Z/p^a)[u_i]/(u_i^caps[i]); optional truncation by total u degree.
+P,G are column lists of terms (output slot, t-degree, monomial number, coefficient).
+No external dependencies.
+"""
+from itertools import combinations, product
+from collections import Counter
+from random import Random
+from functools import lru_cache
+import sys
+
+class Ring:
+    def __init__(self,p,a=1,caps=(),cut=None):
+        self.p,self.a,self.q=p,a,p**a
+        M=[v for v in product(*(range(d) for d in caps)) if cut is None or sum(v)<cut]
+        self.h=a+max(map(sum,M))
+        self.s=len(M)
+        index={v:i for i,v in enumerate(M)}
+        self.units=[index[tuple(int(i==j) for j in range(len(caps)))] for i in range(len(caps))]
+        self.mul=[[index.get(tuple(x+y for x,y in zip(u,v))) for v in M] for u in M]
+        self.label=f'{p}^{a}/{caps}'+(f'<{cut}' if cut else '')
+        self.weight={p**i:a-i for i in range(a)}
+    def expand(self,cols,r):
+        def one(col,b):
+            v={}
+            for row,j,c,k in col:
+                z=self.mul[c][b]
+                if z is not None:
+                    i=(j*r+row)*self.s+z
+                    v[i]=(v.get(i,0)+k)%self.q
+            return {i:k for i,k in v.items() if k}
+        return [one(c,b) for c in cols for b in range(self.s)]
+
+def addmul(v,u,s,q,offs=0):
+    for i,b in u.items():
+        k=i+offs
+        d=(v.get(k,0)+s*b)%q
+        if d: v[k]=d
+        else: v.pop(k,None)
+
+def insert(B,v,R):
+    # Highest coordinate is pivot. Nonunit pivots have nonzero annihilators.
+    # Their multiples must be inserted as additional relations.
+    q=R.q
+    while v:
+        i=max(v); b=B.get(i)
+        if b is not None and v[i]%b[i]==0:
+            addmul(v,b,-(v[i]//b[i]),q)
+            continue
+        d=1
+        while v[i]%(d*R.p)==0: d*=R.p
+        lam=pow(v[i]//d,-1,q)
+        if lam!=1: v={k:(x*lam)%q for k,x in v.items()}
+        B[i]=v
+        if d!=1:
+            z={}
+            addmul(z,v,q//d,q)
+            insert(B,z,R)
+        if b is None: break
+        v=b.copy()
+
+def contains(B,v,R):
+    v=v.copy()
+    while v:
+        i=max(v); b=B.get(i)
+        if b is None or v[i]%b[i]: return False
+        addmul(v,b,-(v[i]//b[i]),R.q)
+    return True
+
+def length(B,R):
+    return sum(R.weight[v[i]] for i,v in B.items())
+
+class Request:
+    def __init__(self,R,D,m,P,G):
+        self.R=R; self.d=D*R.s; self.m=m; self.r=self.d*m
+        self.P=R.expand(P,D*m)
+        self.G=R.expand(G,D*m)
+        self.l=max((max(w)//self.r for w in self.G if w),default=0)
+        self.pdeg=max((max(w)//self.r for w in self.P if w),default=0)
+        self.memo={}
+    def controls(self,b):
+        # Exact polynomial input bound. Beyond output degree N, inputs follow
+        # a homogeneous zero-output relation on the last l control vectors.
+        # Histories reaching zero within j steps form an increasing chain of
+        # submodules in (Z/p^a)^(l*#cols). Its length is at most a*l*#cols.
+        # A polynomial control reaches zero history, hence can stop by N+length.
+        if b in self.memo: return self.memo[b]
+        B={}; n=(b+1)*self.d; N=b+self.pdeg
+        bound=N+self.R.a*self.l*len(self.G)
+        for j in range(bound+1):
+            for g in self.G:
+                insert(B,{n+j*self.r+i:x for i,x in g.items()},self.R)
+        self.memo[b]={i:v for i,v in B.items() if i<n+(N+1)*self.r}
+        return self.memo[b]
+    def step(self,W,b):
+        # Compute W intersect Pre(W), for ALL m outputs simultaneously.
+        n=(b+1)*self.d; B=self.controls(b).copy()
+        for w in W.values():
+            for a in range(self.m):
+                insert(B,{n+(i//self.d)*self.r+a*self.d+i%self.d:x for i,x in w.items()},self.R)
+        for w in W.values():
+            v=w.copy()
+            for i,x in w.items(): addmul(v,self.P[i%self.d],x,self.R.q,n+i//self.d*self.r)
+            insert(B,v,self.R)
+        return {i:v for i,v in B.items() if i<n}
+
+def win(reqs,b):
+    d,R=reqs[0].d,reqs[0].R
+    W={i:{i:1} for i in range(d*(b+1))}
+    while True:
+        old=length(W,R)
+        for e in reqs:
+            W=e.step(W,b)
+            if any(not contains(W,{i:1},R) for i in range(d)): return False
+        new=length(W,R)
+        if new==old: return True
+        assert new<old
+
+def shiftadd(v,w,j,k=1): return v+[(i,x+j,c,b*k) for i,x,c,b in w]
+def shape(R,D,m,rng,source,target,deg,mon,coef,mod,disguise=False,frame=None):
+    # Coupled candidates y, y+x, y-x (plus one shared free control).
+    if frame is None: row,col=source,target
+    else: row,col=frame[1][source], [r[target] for r in frame[0]]
+    def direction(j,z,u):
+        return [(h*D+i,j,z,x*u) for h in range(m) for i,x in enumerate(col) if x*u%R.q]
+    P=[]
+    for i,x in enumerate(row):
+        v=direction(deg,mon,x*coef)
+        for h in range(1,m): v.append((h*D+i,0,0,(-1)**(h+1)))
+        P.append(v)
+    G=[direction(mod,0,1)] if mod is not None else []
+    if m>1:
+        G.append([(h*D+rng.randrange(D),rng.randrange(2),0,1) for h in range(1,m)])
+    if disguise and G:
+        # Invertible polynomial column operations and an affine change of u.
+        if len(G)>1:
+            G[0]=shiftadd(G[0],G[1],5)
+            G[1]=shiftadd(G[1],G[0],3)
+        P=[shiftadd(v,G[0],2,i+1) for i,v in enumerate(P)]
+    return Request(R,D,m,P,G)
+
+def random_frame(R,D,rng):
+    M=[[int(i==j) for i in range(D)] for j in range(D)]
+    N=[r.copy() for r in M]
+    if D==1: return M,N
+    for _ in range(4*D):
+        i,j=rng.sample(range(D),2); x=rng.randrange(1,R.q)
+        M[i]=[(a+x*b)%R.q for a,b in zip(M[i],M[j])]
+        for r in N: r[j]=(r[j]-x*r[i])%R.q
+    assert all((sum(x*y for x,y in zip(r,c))-(i==j))%R.q==0 for i,r in enumerate(M) for j,c in enumerate(zip(*N)))
+    return M,N
+
+def sharp():
+    rng=Random(15013)
+    # Square-zero variables give one deterministic shift per nilpotent layer.
+    # An extra p mod p^2 acts as another square-zero variable in mixed char.
+    for R,D,c,m,mask in [
+        (Ring(2),1,1,1,False), (Ring(3),2,4,3,True),
+        (Ring(5),3,3,3,True), (Ring(7),4,5,2,True), (Ring(2),7,3,1,True),
+        (Ring(2,1,(2,)),2,2,2,True), (Ring(3,1,(2,2)),2,3,2,True),
+        (Ring(2,1,(2,2,2)),1,2,1,False), (Ring(2,2),3,3,3,True),
+        (Ring(3,2,(2,)),2,2,2,True), (Ring(2,2,(2,2)),2,2,2,False),
+        (Ring(5,1,(2,2)),2,1,2,False)
+    ]:
+        frame=random_frame(R,D,rng)
+        def term(i,j,g,s=0,x=1,u=None):
+            return shape(R,D,m,rng,i,j,g,s,x,u,mask,frame)
+        edges=[term(i,i+1,0) for i in range(D-1)]
+        actions=[term(D-1,0,c-1,u=c),term(D-1,0,c,u=2*c)]
+        actions.extend(term(D-1,0,c,s=j) for j in R.units)
+        if R.a==2: actions.append(term(D-1,0,c,x=R.p))
+        F=edges+actions
+        vals=[win(S,c) for S in combinations(F,D)]
+        b=(R.h+1)*c-1
+        z=(all(vals),win(F,b-1),win(F,b))
+        assert z==(True,False,True),(R.label,D,c,z)
+        print('sharp',R.label,'D,c,m,n',D,c,m,len(F),'subsets',len(vals),'minimum',b,flush=True)
+
+def rem(x,g):
+    if not g: return x
+    while x.bit_length()>=g.bit_length():
+        x^=g<<(x.bit_length()-g.bit_length())
+    return x
+
+def prod(x,y):
+    z=0
+    while y:
+        if y&1: z^=x
+        x<<=1; y>>=1
+    return z
+
+@lru_cache(maxsize=4096)
+def edges2(e,b):
+    # Explicit finite set semantics, no linear algebra or witness hypothesis.
+    a,g=e; n=1<<(b+1)
+    table={}
+    for y in range(n):
+        v=rem(y,g); table[v]=table.get(v,0)|(1<<y)
+    return tuple(table.get(rem(prod(a,x),g),0) for x in range(n))
+
+def explicit(E,b):
+    T=[edges2(e,b) for e in E]
+    n=1<<(b+1); live=(1<<n)-1
+    while live&2:
+        W=live
+        for r in T:
+            v=live
+            while v:
+                i=v&-v; v-=i
+                if not r[i.bit_length()-1]&live: live^=i
+        if W==live: return True
+    return False
+
+def scalar():
+    for c,deg in [(1,3),(2,4),(3,6)]:
+        allE=[(a,g) for g in range(1,1<<(deg+1)) for a in range(1<<(g.bit_length()-1))]
+        allE.extend((a,0) for a in range(1<<(deg+1)))
+        A=[e for e in allE if explicit([e],c)]
+        def terms(x): return [(0,j,0,1) for j in range(x.bit_length()) if x>>j&1]
+        R=Ring(2)
+        req={e:Request(R,1,1,[terms(e[0])],[terms(e[1])] if e[1] else []) for e in allE}
+        for e in allE: assert win([req[e]],c)==(e in A)
+        pairs=bad=tight=0
+        for pair in combinations(A,2):
+            pairs+=1
+            if explicit(pair,c): continue
+            bad+=1
+            assert explicit(pair,2*c-1),pair
+            tight+=int(not explicit(pair,2*c-2))
+            if bad%47==1:
+                for b in range(c,2*c):
+                    assert explicit(pair,b)==win([req[e] for e in pair],b)
+        print('scalar c',c,'relations',len(allE),'locally feasible',len(A),'pairs',pairs,'fail at c',bad,'sharp above c',tight,flush=True)
+
+def random_request(R,D,c,rng):
+    m=rng.choice([1,1,2,3])
+    row=[rng.randrange(R.q) for i in range(D)]; row[rng.randrange(D)]=1
+    col=[rng.randrange(R.q) for i in range(D)]; col[rng.randrange(D)]=1
+    deg=rng.randrange(c+1)
+    mod=rng.choice([c,c+1,c+1,2*c,None])
+    mon=rng.choice([0,0,rng.randrange(R.s)])
+    coef=rng.choice([1,1,rng.randrange(1,R.q)])
+    if rng.randrange(4):
+        return shape(R,D,m,rng,row,col,deg,mon,coef,mod,rng.randrange(12)==0)
+    # Non-separable batch constraints with sparse, gapped P and G.
+    slots=D*m
+    def column(maxdeg,k):
+        return [(rng.randrange(slots),rng.randrange(maxdeg+1),rng.randrange(R.s),
+                rng.randrange(1,R.q)) for _ in range(k)]
+    P=[column(c,rng.randrange(1,4)) for _ in range(D)]
+    G=[column(2*c+1,rng.randrange(1,4)) for _ in range(rng.randrange(3))]
+    return Request(R,D,m,P,G)
+
+def random_trials():
+    rng=Random(2026123013)
+    for R,count in [
+        (Ring(2),600),(Ring(3),400),(Ring(7),200),
+        (Ring(2,2),200),(Ring(3,3),120),(Ring(2,1,(3,)),120),
+        (Ring(2,1,(2,2),2),100),(Ring(3,1,(2,2)),80),
+        (Ring(2,2,(2,)),80),(Ring(2,1,(2,2,2),2),60)
+    ]:
+        C=Counter()
+        for _ in range(count):
+            D=rng.choice([1,2,2,3]); n=D+rng.choice([1,1,2]); c=rng.randrange(1,4)
+            F=[random_request(R,D,c,rng) for _ in range(n)]
+            if not all(win(S,c) for S in combinations(F,D)): continue
+            C['premise']+=1
+            if not win(F,c): C['exceed_c']+=1
+            b=(R.h+1)*c-1
+            assert win(F,b),(R.label,D,n,c)
+            C['confirmed']+=1
+        print('random',R.label,'h',R.h,'N',count,dict(C),flush=True)
+
+def explicit_batch(R,D,E,b):
+    # Direct enumeration. Each request has one control and a monic degree-1
+    # coefficient at its first output, and deg(P)<=1. Hence deg(u)<=b.
+    q=R.q; d=D*R.s; n=(b+1)*d
+    total=q**n
+    def images(A,step,width,size):
+        def image(idx):
+            v=[0]*size
+            for j in range(width):
+                x=idx%q; idx//=q
+                if x:
+                    for i,y in A[j%len(A)].items():
+                        k=i+(j//len(A))*step
+                        v[k]=(v[k]+x*y)%q
+            return v
+        return [image(i) for i in range(q**width)]
+    def transitions(e):
+        r=e.r; m=e.m; size=(b+2)*r
+        X=images(e.P,r,n,size)
+        U=images(e.G,r,(b+1)*R.s,size)
+        table=[]
+        for x in X:
+            opts=set()
+            for u in U:
+                if any((x[i]+u[i])%q for i in range(size-r,size)): continue
+                dest=0
+                for y in range(m):
+                    k=0
+                    for j in range(n-1,-1,-1):
+                        i=(j//d)*r+y*d+j%d
+                        k=k*q+(x[i]+u[i])%q
+                    dest|=1<<k
+                opts.add(dest)
+            table.append(opts)
+        return table
+    graphs=[transitions(e) for e in E]
+    live=(1<<total)-1
+    while True:
+        old=live
+        for g in graphs:
+            for i,opts in enumerate(g):
+                if live>>i&1 and not any(v&live==v for v in opts):
+                    live^=1<<i
+        if old==live:
+            return all(live>>(q**(R.s*j))&1 for j in range(D))
+
+def cross():
+    rng=Random(38013)
+    for R,D,b,count in [(Ring(2),2,1,200),(Ring(3),1,2,120),
+                        (Ring(2,2),1,2,100),(Ring(2,1,(2,)),1,2,100),
+                        (Ring(2,1,(2,2),2),1,1,40)]:
+        successes=0
+        for _ in range(count):
+            E=[]
+            for _ in range(rng.choice([1,2,3])):
+                m=rng.choice([1,2,3])
+                def col():
+                    return [(rng.randrange(m*D),rng.randrange(2),rng.randrange(R.s),rng.randrange(1,R.q))
+                            for _ in range(rng.randrange(1,5))]
+                P=[col() for j in range(D)]
+                G=[[(0,1,0,1)]+[t for t in col() if t[:2]!=(0,1)]]
+                E.append(Request(R,D,m,P,G))
+            expected=explicit_batch(R,D,E,b)
+            successes+=expected
+            assert expected==win(E,b),(R.label,D,b)
+        print('cross-validation',R.label,'D,b',D,b,'cases',count,'winning',successes,flush=True)
+
+if __name__=='__main__':
+    phases={'cross':cross,'sharp':sharp,'scalar':scalar,'random':random_trials}
+    for key in (sys.argv[1:] or phases): phases[key]()
+```
+
+```text
+cross-validation 2^1/() D,b 2 1 cases 200 winning 38
+cross-validation 3^1/() D,b 1 2 cases 120 winning 53
+cross-validation 2^2/() D,b 1 2 cases 100 winning 56
+cross-validation 2^1/(2,) D,b 1 2 cases 100 winning 53
+cross-validation 2^1/(2, 2)<2 D,b 1 1 cases 40 winning 29
+sharp 2^1/() D,c,m,n 1 1 1 2 subsets 2 minimum 1
+sharp 3^1/() D,c,m,n 2 4 3 3 subsets 3 minimum 7
+sharp 5^1/() D,c,m,n 3 3 3 4 subsets 4 minimum 5
+sharp 7^1/() D,c,m,n 4 5 2 5 subsets 5 minimum 9
+sharp 2^1/() D,c,m,n 7 3 1 8 subsets 8 minimum 5
+sharp 2^1/(2,) D,c,m,n 2 2 2 4 subsets 6 minimum 5
+sharp 3^1/(2, 2) D,c,m,n 2 3 2 5 subsets 10 minimum 11
+sharp 2^1/(2, 2, 2) D,c,m,n 1 2 1 5 subsets 5 minimum 9
+sharp 2^2/() D,c,m,n 3 3 3 5 subsets 10 minimum 8
+sharp 3^2/(2,) D,c,m,n 2 2 2 5 subsets 10 minimum 7
+sharp 2^2/(2, 2) D,c,m,n 2 2 2 6 subsets 15 minimum 9
+sharp 5^1/(2, 2) D,c,m,n 2 1 2 5 subsets 10 minimum 3
+scalar c 1 relations 101 locally feasible 39 pairs 741 fail at c 0 sharp above c 0
+scalar c 2 relations 373 locally feasible 135 pairs 9045 fail at c 768 sharp above c 768
+scalar c 3 relations 5589 locally feasible 599 pairs 179101 fail at c 16576 sharp above c 4864
+random 2^1/() h 1 N 600 {'premise': 160, 'confirmed': 160, 'exceed_c': 2}
+random 3^1/() h 1 N 400 {'premise': 93, 'confirmed': 93, 'exceed_c': 2}
+random 7^1/() h 1 N 200 {'premise': 48, 'confirmed': 48, 'exceed_c': 3}
+random 2^2/() h 2 N 200 {'premise': 48, 'confirmed': 48, 'exceed_c': 1}
+random 3^3/() h 3 N 120 {'premise': 34, 'confirmed': 34}
+random 2^1/(3,) h 3 N 120 {'premise': 41, 'confirmed': 41}
+random 2^1/(2, 2)<2 h 2 N 100 {'premise': 39, 'confirmed': 39, 'exceed_c': 2}
+random 3^1/(2, 2) h 3 N 80 {'premise': 30, 'confirmed': 30, 'exceed_c': 1}
+random 2^2/(2,) h 3 N 80 {'premise': 31, 'confirmed': 31}
+random 2^1/(2, 2, 2)<2 h 2 N 60 {'premise': 22, 'confirmed': 22, 'exceed_c': 1}
+```
+
+</details>
+
+<a id="fixed-words"></a>
+### 15.9　三成分以上と要求数を固定した場合
+
+[開予想] **一日動く場合の式。** イデアルが一列に並ぶ環で全要求数 $n\ge D$ も固定すると、最悪値は
+$$
+   \min(n-D+1,r_D),\quad r_1=\min\{r\ge1:T(r+1)\ge h\},\quad
+   r_D=\min\{r\ge1:1+T(r)\ge h\}\quad(D\ge2).                               \tag{15.7}
+$$
+§15.7 の第一説が残った。三成分、法 16 で第二説と第三説を同時に退ける。
+以下では二成分での向きの比較の代わりに、一桁だけ広げたとき残せる部分空間を使う。
+
+[開予想] **各要求の二つの役割。** $Z\subseteq V$ に対して
+$$
+ a_I(Z)=\min\{a\ge0:\pi^a U_I\subseteq Z\},\qquad
+ G_e(Z)=\sum_{I\ni e}\pi^{a_I(Z)} U_I .
+$$
+$G_e(Z)$ は $Z$ に入り、包含に関して単調である。
+$0\le s\le h$ で $C_s$ を全要求について $Z=G_e(Z)+\pi^sV$ を満たす最大の $Z$ とする。
+$V$ から一要求ずつ右辺で縮め、全てが止まったところが最大解である。
+$C_0=V,\ \pi C_s\subseteq C_{s+1}\subseteq C_s$。
+最初の包含は $\pi C_s$ が自身の各右辺に入ることから、
+二つ目は $C_{s+1}+\pi^s V$ に同じ論法を使えばよい。
+不足する要求と、どの辺も収まらない要求を
+$$
+      R_s=\{e:G_e(C_s)\ne C_s\},\qquad
+      A_s=\{e:\forall I\ni e,\ U_I\not\subseteq C_s\}
+$$
+と置く。$R_h$ は空である。鍵は
+$$
+             R_s\cap A_{s+1}=\varnothing,\qquad
+             A_s\ne\varnothing\ \Longrightarrow\ C_s\subseteq\pi V .        \tag{15.8}
+$$
+
+[開予想] **一桁の縮小。** $Z=C_{s+1}$ として $W=(Z:\pi)/Z$ を見る。
+$Z:\pi=\{v\in V:\pi v\in Z\}$ である。
+$W$ は剰余体上で次元が $D$ 以下、等号なら $Z\subseteq\pi V$。
+実際、$Z$ の列の最小の桁から行と列を消去して得る基本因子で、
+指数が正の座標だけが一次元ずつ寄与する。
+$Y/Z\subseteq W$ を
+$$
+           \phi_e(Y/Z)=(G_e(Y)+\pi^{s+1}V)/Z
+$$
+に縮める。分子は $Z$ を含む。零以外の共通固定点は $Z$ の最大性に反する。
+$W$ から始め、真に縮む要求を選んで零まで続ける。使った全ての要求を含む任意の辺 $I$ は
+$U_I\subseteq Z$ を満たす。実際 $a=a_I(Z)>0$ なら
+$(\pi^{a-1}U_I+Z)/Z$ という非零部分空間が初めから各縮小の後まで残る。
+
+[開予想] $e_0\in A_{s+1}$ があるとする。零までの列に使った要求と $e_0$ の合計が
+$D$ 種類以下なら共通辺があり矛盾する。どの列も $D$ 回かかり、各回で次元がちょうど一つ下がり、
+$e_0$ は一度も出ない。特に $C_{s+1}\subseteq\pi V$ である。$A_0$ は空なので二つ目が従う。
+次に $B=(\pi^sV+Z)/Z$ を毎回 $\phi_e$ の結果に足す。
+$\pi C_s\subseteq Z$ なので、$W$ から縮めると $C_s/Z$ で止まる。
+この列の真の縮小はどれも $B$ を足さずに同じ結果を得る。
+それ以前に同じ列が取れたとすると、次の真の縮小も $B$ を足す前に次元は一つしか下がらず、
+足してなお縮むには足す前に既に $B$ が含まれているからである。
+従って $C_s/Z$ でも $\phi_{e_0}$ は縮められない。すなわち
+$G_{e_0}(C_s)+\pi^{s+1}V=C_s$。後の項は $\pi C_s$ に入るから、
+$\pi^h=0$ まで繰り返して $G_{e_0}(C_s)=C_s$ を得る。これで (15.8) を示した。
+
+[開予想] **何桁ずつ進めるか。** 初回は全要求を対象に、次からは直前に選んだ $s$ に対する
+$R_s$ を対象にする。対象が空なら終える。空でなければ対象と $A_{s_j}$ が交わらない
+最大の $s_j$ を選ぶ。(15.8) から $s_1\ge0$、以後は一つ以上増える。
+$$
+              X_0=V,\qquad X_j=\pi^{s_1+\cdots+s_{j-1}} C_{s_j} .
+$$
+各要求の $G_e$ の部分は前日の位置からの列で出せる。不足する $\pi^{s_1+\cdots+s_j}V$ は、
+次に対象となる要求で、そのまま $C_{s_{j+1}}$ に収まる辺の定数の列で出せる。
+初めの定数全体にも同じ論法が使える。従って (15.2) に必要な生成ができる。
+$s_j<h$ なら $s_j+1$ で初めて使えなくなる対象の要求があり、
+それ以後の対象には一度も入れない。最後に対象の要求を一つ取れば、
+それ以前に使えなくなった全要求を避ける $D$ 元の辺がある。従って日数は $n-D+1$ 以下。
+$s_1<h$ なら $A_{s_1+1}\ne\varnothing$ より $j\ge2$ では
+$X_j\subseteq\pi^{1+T(j-1)}V$。これで $D\ge2$ の上限を得る。
+$D=1$ には (15.3) も使う。
+
+[開予想] **等号。** $m=\min(n-D+1,r_D)$ とする。$m=1$ は全辺で $U=V$ とする。
+一成分では指数 $0,\ldots,m-1$ の要求だけで (15.3) の帰納が最後まで通る。
+$D\ge2$ なら要求を $P,Y_1,\ldots,Y_{D-1},E_0,\ldots,E_{m-2}$、
+基底を $x,y_1,\ldots,y_{D-1}$ とする。いずれも余分な要求には恒等の応答を用意してよい。
+$$
+ U_I=
+ \begin{cases}
+       k x & P\notin I,\\
+       \pi k x & I=\{P,Y_1,\ldots,Y_{D-1}\},\\
+       \pi k x+\pi^i k y_l & \text{その他}.
+ \end{cases}                                                              \tag{15.9}
+$$
+最後の行では入っている $E_i$ の最小添字を $i$、抜けている $Y_l$ の最大添字を $l$ とする。
+
+[開予想] 半径 $m-1$ で (15.2) が定数を保つとし、$q_j$ を $\pi^{q_j}V\subseteq X_j$
+となる最小の桁とする。$q_0=0,\ q_m=h$。
+$Y_l$ の辺には $y_l$ 成分がないため、$X_j$ の各 $y_l$ 成分は $(\pi^{q_j})$ に入る。
+$P$ から $x$ 成分は $(\pi^{\min(q_j,q_{j-1}+1)})$ に入る。
+$E_0$ の全辺には単元成分があるので、$X_1$ にそのいずれかが入り $q_1=0$。
+$1\le j\le m-2$ で $q_j-q_{j-1}\le j-1$、$q_j\le T(j)<h$ と仮定する。
+$E_j$ で $y_1$ があるのは、欠けた $Y_l$ が $Y_1$ だけ、従って葉が $E_j$ だけの辺である。
+その係数の桁は $j$ なので、前日からは $y_1$ の桁 $q_j$ に届かない。
+このため $\pi^{q_j}U_I\subseteq X_{j+1}$ となる辺 $I\ni E_j$ がある。
+$P\notin I$ なら $x$ の制限から $q_{j+1}\le q_j$。
+$P\in I$ ならある $y_l$ から $q_{j+1}\le q_j+j$。これで帰納が進む。
+最後に $Y_1$ の全辺には $x$ の桁が 1 以下の列があり、$y_1$ はない。
+従って $h\le q_{m-1}+1\le T(m-1)+1<h$ となって矛盾する。
+
+<details>
+<summary>三成分以上で (15.7) と (15.8) を直接調べる</summary>
+
+[有限計算で支持された予想] 法 $2^h$ と二元体の切断多項式で生成部分加群の全要素を列挙し、(15.8) と (15.2) の停止位置を検査する。sheared は (15.9) に共通の基底変換を施した例、random は指定した個数の任意生成列を使ったときの最小半径の分布。対角 1,200 件は別に桁で (15.2) を計算し、$C_s$ を用いた構成の費用と照合する。tight は $D,h,n,m$ と、$m-1$ 日で定数の各成分に残った桁の下限。
+
+```python
+from itertools import combinations, product
+from random import choice, random, randrange, sample, seed
+from collections import Counter
+from functools import lru_cache
+def edges(n,d):
+    return list(combinations(range(n),d))
+def norm(U,n,d,h,g_verbose=False,depth=8):
+    vv=edges(n,d)
+    es=[[i for i,I in enumerate(vv) if e in I] for e in range(n)]
+    def G_e(z):
+        a=[max(0,max(x-y for x,y in zip(z,u))) for u in U]
+        b=[[min(h,v+t) for v in u] for u,t in zip(U,a)]
+        return [tuple(map(min,zip(*(b[i] for i in ie)))) for ie in es]
+    C=[]; R=[]
+    for s in range(h+1):
+        z=(0,)*d if s==0 else C[-1]
+        while True:
+            g=G_e(z)
+            y=tuple(min(s,max(k)) for k in zip(*g))
+            if y==z:break
+            z=y
+        C.append(z);R.append(tuple(e for e,ge in enumerate(g) if ge!=z))
+    def w(t):
+        return [max((s for s,z in enumerate(C) if all(x<=y for x,y in zip(z,u))),default=-1) if t else min(u) for u in U]
+    def bound(t):
+        bu=w(t)
+        be=[max(bu[i] for i in ie) for ie in es]
+        return [min((be[e] for e in r), default=h) for r in R+[tuple(range(n))]]
+    a=bound(1);b=bound(0)
+    if g_verbose:print('C',C,'R',R,'A',a,'B',b,sep='\n')
+    T=[b[-1]]; dp={-1:0}
+    for j in range(depth):
+        dp={s:max(v for i,v in dp.items() if a[i]>=s)+s for s in range(max(a[i] for i in dp)+1)}
+        T.append(min(h,max(v+b[i] for i,v in dp.items())))
+        if T[-1]>=h:break
+    return T
+def direct(U,n,d,h,r):
+    vv=edges(n,d);es=[[i for i,I in enumerate(vv) if e in I] for e in range(n)]
+    X=[(0,)*d]*(r+1)+[(h,)*d]
+    while True:
+        a=[[max(max(x),max(t-s for t,s in zip(y,u))) for u in U] for x,y in zip(X,X[1:])]
+        Y=[]
+        for j in range(r+1):
+            z=tuple(max(min(min(a[j][i],(a[j-1][i] if j else h)+U[i][k]) for i in ie) for ie in es) for k in range(d))
+            Y.append(z)
+        Y.append((h,)*d)
+        if X==Y:return X
+        X=Y
+def random_test(n,d,h,reps):
+    cnt=Counter();stored={}
+    for _ in range(reps):
+        U=[tuple(randrange(h+1) for j in range(d)) for i in edges(n,d)]
+        T=norm(U,n,d,h)
+        r=len(T)-1
+        if T[-1]<h:print('long',U,T);break
+        assert not any(direct(U,n,d,h,r)[0]),(U,T)
+        assert r==0 or any(direct(U,n,d,h,r-1)[0]),(U,T)
+        cnt[r]+=1
+        if r not in stored:stored[r]=U
+    print(n,d,h,sorted(cnt.items()))
+def family(d,h,k):
+    n=d+k+1
+    U=[]
+    for I in edges(n,d):
+        if 0 not in I:
+            u=[0]+[h]*(d-1)
+        else:
+            u=[1]+[h]*(d-1)
+            miss=[x for x in range(1,d) if x not in I]
+            if miss:
+                u[max(miss)]=min(i-d for i in I if i>=d)
+        U.append(tuple(u))
+    return U,n
+def best(h):
+    r=1
+    while 1+r*(r-1)//2<h:r+=1
+    return r
+
+"""Enumerate modules concretely over Z/(2^h) and F_2[t]/t^h."""
+from itertools import combinations
+from functools import lru_cache
+from collections import Counter
+from random import Random
+
+class Model:
+    def __init__(self,d,h,polynomial):
+        self.d=d;self.h=h;self.poly=polynomial
+        self.q=1<<h;self.mask=self.q-1;self.nv=1<<(h*d)
+        self.V=tuple(1<<(i*h) for i in range(d))
+        self.Top=(1<<self.nv)-1
+        self.layers=tuple(tuple(self.shift(x,s) for x in self.V) for s in range(h+1))
+        self.span=lru_cache(maxsize=1024)(self.span)
+    def add(self,x,y):
+        if self.poly: return x^y
+        return sum((x+(y&(self.mask<<(i*self.h))))&(self.mask<<(i*self.h)) for i in range(self.d))
+    def shift(self,x,s):
+        return (x<<s)&sum(((self.mask<<s)&self.mask)<<(i*self.h) for i in range(self.d))
+    def span(self,basis):
+        elements=[0];M=1
+        for x in basis:
+            if M>>x&1:continue
+            if self.poly:
+                for s in range(self.h):
+                    y=self.shift(x,s)
+                    if M>>y&1:continue
+                    extension=[z^y for z in elements]
+                    elements.extend(extension)
+                    M|=sum(1<<a for a in extension)
+            else:
+                old=elements[:];y=x
+                while not (M>>y&1):
+                    extension=[self.add(z,y) for z in old]
+                    elements.extend(extension)
+                    M|=sum(1<<a for a in extension)
+                    y=self.add(y,x)
+            if len(elements)==self.nv:break
+        assert len(elements)==M.bit_count()
+        return M
+    def solve(self,U,n,check=True):
+        d,h,V=self.d,self.h,self.V
+        H=list(combinations(range(n),d))
+        inc=[[i for i,I in enumerate(H) if e in I] for e in range(n)]
+        powers=[tuple(tuple(self.shift(x,s) for x in b) for s in range(h+1)) for b in U]
+        def val(M,v):
+            return next(i for i,gens in enumerate(v) if all(M>>x&1 for x in gens))
+        def join(e,q,p):
+            gens=set(self.layers[q])
+            for i in inc[e]:gens.update(powers[i][p[i]])
+            gens.discard(0)
+            if set(V)<=gens:return self.Top
+            return self.span(tuple(sorted(gens)))
+        def iterate(r):
+            X=[self.Top]*(r+1)+[1]
+            while True:
+                A=[[max(val(M,self.layers),val(N,v)) for v in powers] for M,N in zip(X,X[1:])]
+                Y=[]
+                for j in range(r+1):
+                    y=self.Top
+                    for e in range(n):
+                        y&=join(e,min(A[j][i] for i in inc[e]),A[j-1] if j else [h]*len(H))
+                    Y.append(y)
+                Y.append(1)
+                if Y==X:return X
+                assert all((x&y)==y for x,y in zip(X,Y))
+                X=Y
+        def C(s):
+            Z=self.Top
+            while True:
+                a=[val(Z,v) for v in powers]
+                W=self.Top
+                for e in range(n):W&=join(e,s,a)
+                if W==Z:break
+                Z=W
+            return Z,{e for e in range(n) if join(e,h,a)!=Z},{e for e in range(n) if min(a[i] for i in inc[e])>0}
+        if check:
+            cs=[C(s) for s in range(h+1)]
+            for s in range(h):
+                Z,R,_=cs[s];T,_,A=cs[s+1]
+                assert not R&A
+                if A:assert (T&self.span(self.layers[1]))==T
+                assert (T&Z)==T
+        for r in range(best(h)+1):
+            X=iterate(r)
+            if X[0]==self.Top:return r
+        raise AssertionError((d,h,self.poly,U))
+    def shear(self,u):
+        v=[]
+        for j,s in enumerate(u):
+            x=self.V[j]
+            if j+1<self.d:x=self.add(x,self.V[j+1])
+            if j>0:x=self.add(x,self.shift(self.V[0],1))
+            v.append(self.shift(x,s))
+        return tuple(v)
+def run(d,h,N):
+    rand=Random(d+11*h)
+    for poly in (False,True):
+        model=Model(d,h,poly)
+        r=best(h);U,n=family(d,h,max(0,r-2))
+        actual=model.solve(tuple(model.shear(u) for u in U),n)
+        assert actual==r
+        counts=Counter()
+        for _ in range(N):
+            n=d+1+rand.randrange(2)
+            U=[tuple(model.shift(rand.randrange(model.nv),rand.randrange(h+1)) for _ in range(rand.randrange(1,d+1))) for i in combinations(range(n),d)]
+            counts[model.solve(U,n)]+=1
+        print('D',d,'h',h,'ring','F2[t]' if poly else 'Z2','sheared',actual,'random',sorted(counts.items()))
+if __name__=='__main__':
+    for x in ((3,1,50),(3,2,150),(3,3,80),(3,4,20),(4,2,50),(4,3,8)):
+        run(*x)
+
+seed(14143)
+for d in (3,4):
+    for n in range(d+1,d+4):
+        random_test(n,d,5,200)
+for d,h in [(3,4),(3,5),(3,16),(4,5),(4,16),(5,8),(6,5)]:
+    r=best(h)
+    U,n=family(d,h,r-2)
+    z=direct(U,n,d,h,r-1)[0]
+    assert any(z) and not any(direct(U,n,d,h,r)[0])
+    print('tight',d,h,n,r,z)
+```
+
+```text
+D 3 h 1 ring Z2 sheared 1 random [(0, 32), (1, 18)]
+D 3 h 1 ring F2[t] sheared 1 random [(0, 22), (1, 28)]
+D 3 h 2 ring Z2 sheared 2 random [(0, 32), (1, 111), (2, 7)]
+D 3 h 2 ring F2[t] sheared 2 random [(0, 43), (1, 97), (2, 10)]
+D 3 h 3 ring Z2 sheared 3 random [(0, 16), (1, 61), (2, 3)]
+D 3 h 3 ring F2[t] sheared 3 random [(0, 11), (1, 65), (2, 4)]
+D 3 h 4 ring Z2 sheared 3 random [(0, 5), (1, 15)]
+D 3 h 4 ring F2[t] sheared 3 random [(1, 18), (2, 2)]
+D 4 h 2 ring Z2 sheared 2 random [(0, 19), (1, 28), (2, 3)]
+D 4 h 2 ring F2[t] sheared 2 random [(0, 15), (1, 32), (2, 3)]
+D 4 h 3 ring Z2 sheared 3 random [(1, 6), (2, 2)]
+D 4 h 3 ring F2[t] sheared 3 random [(0, 2), (1, 6)]
+4 3 5 [(1, 137), (2, 63)]
+5 3 5 [(1, 195), (2, 5)]
+6 3 5 [(1, 200)]
+5 4 5 [(1, 134), (2, 66)]
+6 4 5 [(1, 200)]
+7 4 5 [(1, 200)]
+tight 3 4 5 3 (2, 2, 2)
+tight 3 5 6 4 (1, 1, 1)
+tight 3 16 8 6 (5, 5, 5)
+tight 4 5 7 4 (1, 1, 1, 1)
+tight 4 16 9 6 (5, 5, 5, 5)
+tight 5 8 9 5 (1, 1, 1, 1, 1)
+tight 6 5 9 4 (1, 1, 1, 1, 1, 1)
+```
+
+</details>
+
+<a id="width-failure"></a>
+### 15.10　一つの係数で複数の日を動かす
+
+[開予想] **一般の幅の検査。** (15.1) の列を $V\subseteq W_I\subseteq k[t]^D_{\le c}$
+の任意の生成列とする。半径 $r$ で必要十分な条件は、$V\subseteq X\subseteq k[t]^D_{\le r}$ で
+$$
+          X=\sum_{I\ni e}(X:W_I)W_I\quad(\forall e),\qquad
+          (X:W)=\{f\in k[t]: f W\subseteq X\} .                            \tag{15.10}
+$$
+積は積の $k$ 線形包である。§14.11 と §15.4 の議論は列を替えても同じである。
+特に $D=1$ で全要求数を動かすなら、**全ての $W$ で同じ $X$ が使えるか**を問える。
+$X=k[t]_{\le r}$ から $X\mapsto(X:W)W$ で真に縮むものを一つずつ選ぶ。
+各段で全ての解を含み、$k$ 上の長さが有限だから有限個の要求で成否が決まる。
+失敗の証人に要する要求数は高々 $(r+1)\operatorname{length}_k k$ である。
+
+[反証済み no-go] **§15.7 後半の両説を同じ入力で落とす。**
+一成分、$h=3,c=2$。$W_{ab}=\langle 1,\pi^a t,\pi^b t^2\rangle$ と書く。
+$r=5$ で次数ごとの桁の下限を $000000$ から始める。$W_{01},W_{11},W_{01},W_{11},W_{10},W_{01}$
+の順で (15.10) の右辺を取ると
+$$
+           000001,\ 000011,\ 000012,\ 000112,\ 010112,\ 111112 .
+$$
+従って最初の単位が入らない。下記の上限から、実際は 6。予測は 5 と 7 であった。
+$h=4,c=2$ では 7。二成分へ広げると $h=4,c=2$ の比例説の 7 も破れる。
+五要求で、最初の四要求の間では全て $V+\langle t^2 e_2\rangle$、
+第五の要求からの四辺では $V$ に順に
+$\langle\pi t e_1\rangle,\langle t e_2,t^2 e_1\rangle,\langle\pi t^2e_1\rangle,\langle\pi t^2e_2\rangle$
+を加えれば 8 が必要である。
+
+[有限計算で支持された予想] さらに、$\mathbb F_2[\pi]/(\pi^9)$ では一成分、$c=2$ で、
+日ごとに別の係数を使える全 $W_{ab}$ なら 10、日を結ぶ任意の $W$ を許すと 11 である。
+どの次数にどの桁があるかに加え、同じ係数を動かしたとき他の次数との間に残る合同を測る必要がある。
+
+<details>
+<summary>日付ごとの制約を強制する最小の要求数</summary>
+
+[有限計算で支持された予想] 一成分、$c=2$ で全 $W_{ab}$ の部分族を小さい順に調べ、半径 5、6 を破る最小の要求集合と変化した桁だけを出す。次に全 $W_{ab}$ の必要日数を求め、二成分五要求の同じ検査を行う。
+
+```python
+from itertools import product, combinations
+from functools import lru_cache
+@lru_cache(None)
+def clamp(h,a,b):
+    r=len(a)-1
+    c=len(b)
+    a=a+(h,)*c
+    b=(0,)+b
+    u=[max(a[i+d]-b[d] for d in range(c+1)) for i in range(r+1)]
+    g=tuple(min(h,min(u[i-d]+b[d] for d in range(min(i,c)+1))) for i in range(r+1))
+    return g
+def trial1(h,r,F):
+    a=(0,)*(r+1)
+    reasons=[]
+    while 1:
+        old=a
+        for b in F:
+            g=clamp(h,a,b)
+            if g!=a:
+                reasons.append((b,g))
+                a=g
+                if a[0]: return reasons
+        if a==old: return None
+def minimal(h,c,r):
+    W=list(product(range(h+1),repeat=c))
+    for L in range(1,len(W)+1):
+        for F in combinations(W,L):
+            tr=trial1(h,r,F)
+            if tr: return F,tr
+from itertools import product,combinations
+from functools import lru_cache
+from random import Random
+from collections import Counter
+@lru_cache(None)
+def proj(h,a,b):
+    r=len(a)-1
+    c=len(b)
+    a=a+((h,h),)*c
+    b=((0,0),)+b
+    u=[max(a[i+d][x]-b[d][x] for d in range(c+1) for x in (0,1)) for i in range(r+1)]
+    g=tuple(tuple(min(h,min(u[i-d]+b[d][x] for d in range(min(i,c)+1))) for x in (0,1)) for i in range(r+1))
+    return g
+def trial(h,r,G,history=None):
+    a=((0,0),)*(r+1)
+    while 1:
+        old=a
+        for F in G:
+            Y=[proj(h,a,b) for b in F]
+            g=tuple((min(x[0] for x in T),min(x[1] for x in T)) for T in zip(*Y))
+            if g!=a:
+                if history!=None: history.append((F,g))
+                a=g
+                if a[0]!=(0,0): return False
+        if a==old: return True
+def makegraph(H,n):
+    G=[set() for _ in range(n)]
+    for b,(j,k) in zip(H,combinations(range(n),2)):
+        G[j].add(b);G[k].add(b)
+    return tuple(map(tuple,G))
+
+for h,c,r in [(3,2,5),(4,2,6)]:
+    W,trace=minimal(h,c,r)
+    print('minimal',h,c,r,W,trace)
+for h in (3,4,9):
+    W=list(product(range(h+1),repeat=2))
+    print('all separated',h,next(r for r in range(3,2*h+2) if not trial1(h,r,W)))
+h=4
+others=[((1,h),(h,h)),((h,0),(0,h)),((h,h),(1,h)),((h,h),(h,1))]
+G=makegraph([others[i] if j==4 else ((h,h),(h,0)) for i,j in combinations(range(5),2)],5)
+for r in range(7,10):print('two coordinates',r,trial(h,r,G))
+```
+
+```text
+minimal 3 2 5 ((0, 1), (1, 0), (1, 1)) [((0, 1), (0, 0, 0, 0, 0, 1)), ((1, 1), (0, 0, 0, 0, 1, 1)), ((0, 1), (0, 0, 0, 0, 1, 2)), ((1, 1), (0, 0, 0, 1, 1, 2)), ((1, 0), (0, 1, 0, 1, 1, 2)), ((0, 1), (1, 1, 1, 1, 1, 2))]
+minimal 4 2 6 ((0, 0), (1, 0), (1, 1), (1, 2)) [((1, 1), (0, 0, 0, 0, 0, 1, 1)), ((1, 2), (0, 0, 0, 0, 0, 1, 2)), ((1, 1), (0, 0, 0, 0, 1, 1, 2)), ((1, 2), (0, 0, 0, 0, 1, 2, 3)), ((1, 1), (0, 0, 0, 1, 1, 2, 3)), ((1, 0), (0, 1, 0, 1, 1, 2, 3)), ((0, 0), (1, 1, 1, 1, 1, 2, 3))]
+all separated 3 6
+all separated 4 7
+all separated 9 10
+two coordinates 7 False
+two coordinates 8 True
+two coordinates 9 True
+```
+
+</details>
+
+<details>
+<summary>次数間の合同を消さずに検査する</summary>
+
+[有限計算で支持された予想] 二元体上の $\pi^h=0$。二日では剰余類の代表を三角形に取り、全 $W$ について (15.10) を繰り返す。各 $h$ の列挙数、最小半径、次数の高い方から消去した先頭の桁。三日では $h=4,5$ で最初の座標への射影と核と持ち上げの剰余を全て取り、(15.11) の $X$ が閉じることを調べる。
+
+```python
+from itertools import product
+from functools import lru_cache
+def reduce_f2(B,x):
+    while x:
+        u=B.get(x.bit_length())
+        if not u: break
+        x ^= u
+    return x
+def normal(B,x):
+    rem=0
+    while x:
+        lead=x.bit_length()
+        u=B.get(lead)
+        if u: x ^= u
+        else:
+            u=1<<(lead-1)
+            rem |=u
+            x ^=u
+    return rem
+def add(B,x):
+    x=reduce_f2(B,x)
+    if x: B[x.bit_length()]=x
+def submod(h):
+    for a,b in product(range(h+1),repeat=2):
+        for y in range(0,1<<b,1<<max(0,a+b-h)):
+            yield a,b,y
+def matrix(h,r,triple):
+    a,b,y=triple
+    m=(1<<h)-1
+    return [( ((m & (1<<(i+a))) <<h) | ((m & (y<<i))<<(2*h)), (m & (1<<(i+b)))<<(2*h)) for i in range(h)]
+def image(h,r,B,triple):
+    P=matrix(h,r,triple)
+    gap=h*(r+3)
+    C={}
+    ker={}
+    for x in B.values():
+        q=x
+        y=z=0
+        while q:
+            i=q.bit_length()-1
+            d=i//h
+            y ^= P[i%h][0]<<(h*d)
+            z ^= P[i%h][1]<<(h*d)
+            q ^= 1<<i
+        cond=normal(B,y) | normal(B,z)<<gap
+        while cond:
+            u=ker.get(cond.bit_length())
+            if not u:
+                ker[cond.bit_length()]=(cond,x,y,z)
+                break
+            cond^=u[0]
+            x^=u[1];y^=u[2];z^=u[3]
+        else:
+            add(C,x);add(C,y);add(C,z)
+    return C
+def desc(h,r,B):
+    piv=[(i-1)//h for i in B]
+    a=''.join(str(h-piv.count(i)) for i in range(r+1))
+    nond=[(k,bin(v)) for k,v in B.items() if v&(v-1) and normal(B,1<<(k-1))]
+    return (a,nond) if nond else a
+def maximal(h,r,log=False,ordered=True):
+    B={i+1:1<<i for i in range(h*(r+1))}
+    W=sorted(submod(h),key=lambda x:x[2]) if ordered else list(submod(h))
+    while 1:
+        ln=len(B)
+        for triple in W:
+            C=image(h,r,B,triple)
+            if len(C)<len(B):
+                if log: print(triple,desc(h,r,C))
+                B=C
+                if normal(B,1): return None
+        if ln==len(B): return B
+from itertools import product,combinations
+def powersub(h,c):
+    if c==0:
+        yield ()
+        return
+    for a in range(h+1):
+        for G in powersub(h,c-1):
+            m=(1<<h)-1
+            vals=[(m&(p<<j))<<(h*i) for g in G for j in range(h) for i,p in enumerate(g)]
+            B={}
+            for g in G:
+                for j in range(h):
+                    add(B,sum((m&(p<<j))<<(h*i) for i,p in enumerate(g)))
+            nr=[tuple(0 for _ in range(c-1))]
+            for i in range(c-1):
+                for j in range(h):
+                    if h*i+j+1 not in B:
+                        nr += [v[:i]+(v[i] | (1<<j),)+v[i+1:] for v in nr]
+            for v in nr:
+                u=sum(((p<<(h-a))&m)<<(h*i) for i,p in enumerate(v))
+                if not normal(B,u):
+                    yield (((1<<a)&m,)+v,) + tuple((0,)+g for g in G)
+def calculate(h,a,W,check=True):
+    m=(1<<h)-1
+    c=len(W[0]); r=len(a)-1
+    b=tuple(min([h]+[(x&-x).bit_length()-1 for x in D if x]) for D in zip(*W))
+    gap=h*(r+c+1)
+    B={}
+    for j in range(r+1):
+        for i in range(a[j],h):
+            add(B,1<<(h*j+i))
+    mask=((1<<gap)-1)^sum(B.values())
+    C={}; ker={}
+    P=[tuple(sum(((v<<i)&m)<<(h*(k+1)) for k,v in enumerate(w)) for w in W) for i in range(h)]
+    for j in range(r+1):
+        for i in range(a[j],h):
+            z=[1<<(h*j+i)]+[p<<(h*j) for p in P[i]]
+            cond=sum((p&mask)<<(gap*d) for d,p in enumerate(z[1:]))
+            while cond:
+                u=ker.get(cond.bit_length())
+                if not u:
+                    ker[cond.bit_length()]=(cond,z)
+                    break
+                cond^=u[0]
+                z=[p^q for p,q in zip(z,u[1])]
+            else:
+                for w in z:
+                    add(C,w)
+    if len(C)<len(B):
+        return (W,b,desc(h,r,C),[i for i,v in enumerate(a) if normal(C,1<<(h*i+v))])
+
+for h in (1,2,3,4,5,6,7,8,9):
+    for r in range(3,2*h+2):
+        B=maximal(h,r)
+        if B:
+            print('pair',h,len(list(submod(h))),r,desc(h,r,B))
+            break
+for h,c in [(4,3),(5,3)]:
+    a=[0]*(2*c)+[1]*c+[s for s in range(2,h-1) for _ in range(c-1)]+[h-1]*(c-2)
+    for i,W in enumerate(powersub(h,c)):
+        assert not calculate(h,a,W)
+    print('triple',h,len(a)-1,i+1)
+```
+
+```text
+pair 1 5 3 0000
+pair 2 15 5 000011
+pair 3 37 6 0000112
+pair 4 83 7 00001123
+pair 5 177 8 000011234
+pair 6 367 8 000011234
+pair 7 749 9 0000112345
+pair 8 1515 10 00001123456
+pair 9 3049 11 000011234567
+triple 4 11 4387
+triple 5 13 22308
+```
+
+</details>
+
+<a id="residue-size"></a>
+### 15.11　位置の超過を次の一桁で相殺する
+
+[開予想] **一成分の強化。** イデアルが一列に並ぶ環で、剰余体の大きさを $q$ とする。
+有限とは限らない。
+$$
+ \begin{aligned}
+ h\ge3,\ c\ge2:\quad & F_1(k,c)\le (h+1)c-h+1 ,\\
+ h\ge4,\ c\ge3:\quad & F_1(k,c)\le H=(h+1)c-h .
+ \end{aligned}                                                             \tag{15.11}
+$$
+後者は $q\ge h-3$ なら等号。予想のために上限の立て方と下限の両方を述べる。
+
+[開予想] **上限。** 桁の下限 $\alpha_i$ を次数 $i=0,1,\ldots$ に並べ、
+0 を $2c$ 個、1 を $c$ 個、$2,\ldots,h-1$ を順に各 $c-1$ 個使う。
+二行目では末尾の $h-1$ を一個減らす。以降は $h$。最後の非零の位置を $r$ とし、
+$X$ を $E_i=\pi^{\alpha_i}t^i$ の包とする。任意の $W$ について $P=(X:W)$ と置く。
+$X/\pi X$ を、桁の下限が大きい順、同じ桁なら低い次数から順に $P W$ の像で生成する。
+これで $X=PW+\pi X$ から $\pi^h=0$ を使い $X=PW$ が従う。
+
+[開予想] $W$ の正次数の全係数のうち最小の桁を $b$ とし、これを取る最大の次数を $m$ とする。
+そのような列 $w$ は定数項を引いて使う。正次数がなければ自明である。
+$i$ を固定し $s=\alpha_i$ とする。
+
+- $b\ge2$ なら $c$ 歩での増加は高々 2 なので $E_i\in P$。
+- $b=1$ なら $E_i\notin P$ の場合だけ考える。$\alpha_{i+m}\ge s+2$ が必要である。
+  各桁の幅から $1\le s\le h-2$、$m=c$、ただし末尾を縮めたときの $s=h-2$ では
+  $m=c-1$ もある。いずれも $\alpha_{i-m}\le s-1$。
+  $f=\pi^{s-1}t^{i-m}$ は $P$ に入る。$m$ を超えた項がある場合も一歩だけで、
+  その項の桁は 2 以上である。$fw$ から $E_i$ の単元倍を取れる。
+  低次にある同じ桁の項と、高次のより大きい桁の項は順序で既に生成済みであり、
+  各位置で下限を超える項は剰余で消える。
+- $b=0$ なら $i<m$ では $E_i\in P$、$i\ge m$ では $f=\pi^s t^{i-m}$ を使う。
+  $m$ を超える項の桁は 1 以上、進む距離は $c-1$ 以下なので、
+  下の例外以外では $f\in P$。$fw$ の同じ順序の消去でよい。
+
+[開予想] **例外の一手。** 末尾を縮め、$m=1$、$i$ が桁 $h-2$ の最後で、
+$c$ 次の係数の最小の桁が 1 のときだけ、$i+c-1=r+1$ に達する。
+$W$ で一次の係数と $c$ 次の係数を $\pi$ で割ったものを、それぞれ剰余体で読む。
+両者が独立なら前者を 0、後者を 1 にした列に $\pi^{h-3}t^{i-c}\in P$ を掛ければよい。
+従属なら全列で後者が前者の $\lambda$ 倍なので、$\lambda$ を $k$ に持ち上げ、
+$$
+                f=\pi^{h-2}t^{i-1}-\lambda\pi^{h-1}t^r
+$$
+を使う。$r+1$ 次の二項が打ち消し合い、さらに先は全て零。よって $f\in P$ であり、
+一次の係数が単元の $w$ を使って同じ消去ができる。
+
+[開予想] **下限に必要な要求。** 二行目の条件、$q\ge h-3$ の下で $r=H-1$ として、
+全ての次の列 $w$ について $W=\langle 1,w\rangle$ を要求する。
+$$
+ t^c,\quad t^{c-1},\quad \pi t^c,\quad\pi t^{c-1},\quad \pi t^{c-2},\quad
+ t+\lambda\pi t^c .                                                        \tag{15.12}
+$$
+最後は剰余が互いに異なる $\max(1,h-4)$ 個の単元を使う。
+$X$ は任意の解とする。$\beta_i$ を $X$ の $i$ 次の係数の最小の桁とし、$i>r$ なら $h$。
+$j\ge0$ ごとに
+$$
+   A_1=2c-1+j,\qquad A_2=A_1+c,\qquad
+   A_s=A_{s-1}+c-1\quad(3\le s\le h-2),\qquad D'=A_{h-2}+c-2 .
+$$
+全ての $s$ で $\beta_{A_s}\ge s$ を $j$ の大きい方から示す。
+$\beta_{A_s+1}\ge s$ は使ってよい。
+$w=\pi t^{c-2}$ で $f\in(X:W)$ なら $f$ の $D'+1$ 次の係数は $(\pi^{h-1})$ に入る。
+$D'+1+c-2>r$ だからである。$wf$ の同じ次数には $A_{h-2}+1$ 次から一桁進んだものが入る。
+従って $\beta_{D'+1}\ge h-1$。
+
+[開予想] $w=t+\lambda\pi t^c,\ f\in (X:W),\ g=wf$ とする。
+係数を下添字で表す。$g_{A_s+1}$ を $s=1$ から順に見ると $f_{A_s}\in(\pi^s)$。
+$s=2$ では $f_{A_1+1}$、以後は $f_{A_{s-1}}$ を使う。
+また $g_{D'+c}=\lambda\pi f_{D'}=0$ と $g_{D'+1}\in(\pi^{h-1})$ から
+$f_{A_{h-2}-1}\in(\pi^{h-2})$。ここで
+$$
+          R_\lambda(x)=\sum_{s=2}^{h-2}(-\lambda\pi)^{h-2-s}x_{A_s}
+$$
+と置く。$R_\lambda(f)$ は $(\pi^{h-2})$ に入る。
+$R_\lambda(g)$ でも途中の項が消え、両端の $f_{A_{h-2}-1}$ と
+$(-\lambda\pi)^{h-4}\lambda\pi f_{A_1}$ だけなので同じである。
+(15.10) より全ての $x\in X$ でこの合同が成立する。
+
+[開予想] $h=4$ ならこれで $\beta_{A_2}\ge2$。
+$h\ge5$ では $w=\pi t^{c-1},\ u\in(X:W),\ v=wu$ とすれば
+$v_{A_2}=\pi u_{A_1+1}\in(\pi^2)$、それ以降は $v_{A_s}=\pi u_{A_{s-1}}$ である。
+$R_\lambda(v)$ の合同から
+$$
+             \sum_{s=2}^{h-3}(-\lambda\pi)^{h-3-s}u_{A_s}\in(\pi^{h-3}) .
+$$
+$\lambda$ の次数は $h-5$ 以下。異なる剰余の $h-4$ 点で行列式が単元だから、
+各係数は $(\pi^{h-3})$ に入り、$u_{A_s}\in(\pi^s)$。
+$R_\lambda(u)$ で $s=h-2$ も従う。$v$ でも同じ下限を満たし、従って
+$\beta_{A_s}\ge s$ が $s\ge2$ で分かった。$w=\pi t^c$ で $\beta_{A_1}\ge1$ となる。
+これで帰納が閉じる。最後に $j=0$ で $w=t^c$ を使うと
+$\beta_{c-1}\ge1$、さらに $w=t^{c-1}$ で $\beta_0\ge1$ となり矛盾する。
+
+
+### 15.12　合同が残す自由度を測る（追加の検算前）
+
+[開予想] 同じ桁の下限でも、(15.12) の最後の列は位置を結ぶ。
+下限の証明で、剰余体の全ての非零点で消える次数 $h-5$ 以下の多項式の空間は
+有限体なら次元 $u=\max(0,h-q-3)$。無限体では $u=0$ とする。
+これは試験を通過した場合に分離しきれなかった係数の数である。
+実際に何日減らせるかはまだ分からない。一成分、$h\ge4,c\ge3$ で
+次の三説を比較する。
+
+1. ほかの要求も試すと合同の残りを全て分離できる。$H$。
+2. 一度でも自由度が残ると先端を一日短くできる。$H-\min(1,u)$。
+3. 自由度一つごとに一日短くできる。$H-u$。
+
+[開予想] 小さい二元の例 $h=6,c=4$ の一部の列では次数 21 に
+日をまたぐ合同を持った $X$ が残った。これを構築に用いなかった次の入力で判別する。
+左から $q,h,c$。列を追加してなお予測値より小さい全域解があればその説の等号を退け、
+どんな有限個の列でも予測を超えればその説の上限を退ける。
+一部の列だけで成功しても上限とはしない。
+
+| 入力 | 第一説 | 第二説 | 第三説 |
+| --- | --- | --- | --- |
+| $2,7,6$ | 41 | 40 | 39 |
+| $2,8,4$ | 28 | 27 | 25 |
+| $3,8,5$ | 37 | 36 | 35 |
+| $2,16,7$ | 103 | 102 | 92 |
+
+[開予想] 一つの次数を動かす列、(15.12) の二つの次数を混ぜた列、
+三つ以上の次数と複数の列を混ぜた場合を比べる。
+同じ $q,h$ の整数と等標数の切断、二成分で一方から他方の値を読む場合にも押し広げる。
