@@ -18335,3 +18335,380 @@ $h$ を固定して別の要求数で調べ、次の三候補を競わせる。�
 全要求数を一つの有限検査へ戻せるかを、対角の例と、座標ごとのイデアルの和に分かれない例で調べる。
 特に係数の損失を測るため、(15.2) の一段でどの入力が初めて消えるかを、
 消える成分への制限を外向きの候補からたどる方法でも検査する。
+
+### 15.4　どの試験の係数を使い回せるか
+
+[開予想] **(15.1) での上限を移す。** $c=1$ で (15.2) が $X_0=V$ を保ったまま止まったとする。
+各 $I$ には、もとの試験で一手延ばせる状態のうち無期限に保てるものの $k$ 線形包
+$W_I=V+tU_I$ を使う。型が複数なら型ごとの直和。列は一つの型に属するように取れる。
+各 $X_j$ も型の直和である。$t^j a$ 倍した $B_I$ の列には
+同じ $t^j a$ 倍を施した局所応答を使う。$a\in P_{I,j}$ ならそれが発行する全候補も
+$\sum t^j X_j$ に入る。任意の入力を (15.2) の当該要求の和に分解し、
+必要な型への射影を取って応答を足せばよい。
+逆に (15.1) は標準基底の列で入力等式を消去でき、(13.7) の形になる。
+従ってこの最大値を測れば全規則に共通する最良上限が分かる。
+この段階では候補数を動かしている。配備で実際に必要な数は別に検査する。
+
+[開予想] **係数を比べられるとき。** 以後しばらく $\mathfrak m=(\pi)$、
+イデアルが $\pi^i k$（$0\le i\le h$）となる環を使う。
+体の場合は $\pi=0$ でよい。$T(j)=j(j-1)/2$ と置く。一成分について
+$$
+             F_1(k,1)=\min\{r\ge1:T(r+1)\ge h\}.                        \tag{15.3}
+$$
+実際 $X_j=\pi^{T(j)}k$ で足りる。$U_I=\pi^d k$ があれば、
+$j\ge1$ で $d\le j-1$ のときは前の次数から遅れた列で生成でき、
+$d\ge j$ のときはその次数の定数の列で生成できる。定数項からは $X_1=k$ を使う。
+逆に全イデアルを一つずつ要求する。$X_j=\pi^{a_j} k$ とすれば $a_0=a_1=0$、
+$a_j<h$ のとき $d=\max(0,a_j-a_{j-1}+1)$ の要求で遅れた列が届かず、
+$a_{j+1}\le a_j+d$ となる。よって初めて $h$ に達するまで
+$a_{j+1}-a_j\le j$。非零項の数え方が一致する。
+
+[反証済み no-go] §15.2 の第一説は法 8 の一成分、第二説も同じ一成分で破れた。
+第三説の全次元への延長は §15.3 で破れた。さらに各対の遅れを一本だけにしても破れる。
+頂点を $0,1,2,3$ として順に $01,02,03,12,13,23$ で
+$e_2,e_1,e_2,\pi e_1,e_2,\pi e_2$ を使う。
+$h=3$、半径 2 なら $P_{I,2}U_I=0$ より全て $P_{I,2}\subseteq(\pi)$。
+頂点 1、2 でそれぞれ第 1、2 成分を見れば $X_2\subseteq\pi V$。
+さらに頂点 3 で $X_2$ の第 1 成分は $(\pi^2)$ 以下である。
+頂点 1 では $P_{I,1}\subseteq(\pi)$ となり、$X_1$ の第 1 成分も $(\pi)$ 以下である。
+すると全辺で $P_{I,1}\subseteq(\pi)$。同様に第 2 成分も $(\pi)$ 以下になり、
+頂点 0 で $X_0=V$ に反する。
+
+<a id="rank-two-delay"></a>
+### 15.5　二成分では最初の一桁だけを二度使える
+
+[開予想] **§15.3 の三説の判別。** 二成分では次の等号を示せる。
+$$
+        F_2(k,1)=\min\{r\ge1: T(r)+1\ge h\}.                           \tag{15.4}
+$$
+法 16 では 3、法 128 では 4、8 ビット語では 5。順に第一説、第二説が消え、第三説が残る。
+
+[開予想] **上限の証明。** $U\subseteq V=k^2$ は
+$U=\pi^a(k v+\pi^l V)$、$0\le a\le a+l\le h$ と書ける。
+非零なら最小の桁 $a$ を持つ列を一つ取り、$\pi^a$ を除いた原始列 $v$ を基底に延ばし、
+他の列から第一成分を消せばよい。零のときは $a=h,l=0$。
+$v$ の向きは $\pi^l$ を法とする単数倍までの情報を持つ。
+最初の $d$ 桁の向きとは $d\le l$ に対する $k v+\pi^d V$ のこととする。
+各要求 $e$ から出る全辺に共通する最長の向きを $L_e$ とする（長さは $|L_e|$）。
+どの二要求も一辺を共有するから、二つの $L_e$ は短い方の長さまで一致する。
+全てを延ばす原始列 $v_*$ を固定し、$P_d=k v_*+\pi^d V$ と置く。
+「一致」は所定の長さまで情報を持つことも要求する。
+
+[開予想] 各 $e$ での $a$ の最大を $p_e$ とする。
+$p_e=0$ の要求での $|L_e|$ の最大を $b_0$ とする（なければ 0）。
+$b\ge b_0$ とする。$d\le b$ までの向きが $v_*$ と一致し、かつ $a\le b-d$ である辺が
+各要求に一つずつあるような最大の $d$ を $d_b$ とする。
+正の $d$ がなければ 0。$d$ は $\max_e |L_e|$ 以下に限る。
+$$
+      A_b=b-d_b,\qquad N_b=\pi^{A_b}P_{d_b}.
+$$
+$b_0$ を与える要求との共通辺により $d_{b_0}=b_0$、各要求は $N_{b_0}$ 内の辺を持つ。
+$b_0=0$ なら $N_0=V$ で同じ。$d_{b+1}-d_b$ は 0 または 1 である。
+長さを一つ減らせば前の $b$ で同じ条件が通るためである。
+
+[開予想] 各要求について、$N_b$ に入るように各辺の $U$ を個別にスカラー倍して張る和を $M$ とする。
+次の二点が鍵である。
+
+- $M+\pi^b V=N_b$。$d_b>0$ なら一致する辺で先頭を作れ、$d_b=0$ なら直ちに成り立つ。
+- $M\ne N_b$ なら $p_e\ge1$、かつ **ある辺がそのまま $N_{b+1}$ に入る**。
+
+[開予想] 二点目を示す。$M\ne N_b$ なら $b<h$ である。
+まず $a>A_b$ の辺があれば、その $U$ が $N_{b+1}$ に入る。
+実際、基底を $v_*$ とその補で取る。第一成分は既に $\pi^{A_b+1}$ の倍数である。
+第二成分に桁 $b$ 以下のものがあれば、この辺を必要なだけ $\pi$ 倍して第二成分の最小の桁を
+$b$ にできる。$d_b>0$ なら先頭の列を引いて第二成分の桁 $b$ を残せる。
+$d_b=0$ では $a>b$ に反する。従って第二成分も $\pi^{b+1}$ の倍数でよい。
+
+[開予想] 残る場合は全辺で $a\le A_b$ である。$d_b=0$ なら、
+正規化した列の剰余が全空間を張れば $\pi^b$ 倍で十分なので、
+全辺の向きが一桁以上一致する。$d_b>0$ なら全辺が $d_b+1$ 桁まで一致しなければならない。
+一致が $d_b$ 桁未満の辺は、第二成分の最小の桁を $b$ に合わせると第一成分が
+$\pi^{A_b+1}$ の倍数となる。一致がちょうど $d_b$ 桁までの辺しかない場合も含め、
+$\pi^{A_b}$ に合わせた第一成分と $\pi^b$ に合わせた第二成分を剰余で見て、
+異なる向きが二つ、または両成分を独立に作れる辺があれば $M=N_b$ になるからである。
+従って $|L_e|\ge d_b+1$、共通の向きは $v_*$ に沿う。
+この要求との共通辺は全要求で使える。もし $p_e<A_b$ なら $d_b$ の最大性に反し、
+$p_e=0$ かつ $A_b=0$ なら $b_0\le b$ に反する。
+よって $p_e=A_b\ge1$、$d_{b+1}=d_b+1$ であり、$a=p_e$ の辺を使えばよい。
+
+[開予想] $X_0=V$ とし、第 $j$ 日には $b=b_0+j-1$ について
+$X_j=\pi^{s}N_b$ を置く。$s$ はそれまでの $b$ の和。
+前日から遅れた列で $\pi^s M$ を出せる。足りないときだけ、当日の定数の列の係数に
+$\pi^{s+b}$ を使う。そのための辺は二点目にあり、翌日の全候補も保てる。
+最後の $r$ 日目には $s+b\ge T(r)\ge h-1$ だから、
+$p_e\ge1$ であることから $\pi^{s+b}U=0$ となる辺を使えば、翌日は零にできる。
+これで (15.2) の各次数を生成した。
+
+### 15.6　下限を使い切る族
+
+[開予想] $r\ge2$ で $h\ge T(r-1)+2$ とする。要求は $*,0,\ldots,r-1$ の $r+1$ 個。
+$(a,b)$ で $U=\pi^a k\oplus\pi^b k$ を表して
+$$
+ U_{*,0}=(0,0),\quad U_{*,i}=(1,i)\ (i\ge1),\qquad
+ U_{i,j}=(0,\max(1,j-1))\quad(0\le i<j\le r-1).                         \tag{15.5}
+$$
+$X_j=(s_j,b_j)$ と書く。対角の場合、(15.2) は対角のまま止まる。
+$X_0=V$ が保てて半径 $r-1$ で済むと仮定する。$s_0=b_0=0,\ s_r=b_r=h$ である。
+
+[開予想] 要求 0 から $s_1=0$。一般に $s_j\le b_{j-1}$ かつ $s_j<b_j$ なら、
+要求 $*$ で第一成分の桁 $s_j$ を作れない。
+定数の列にも遅れた $(0,0)$ にも第二成分の制限があり、
+残る $(1,i)$ には前日の係数が $\pi^{b_{j-1}}$ の倍数という制限がある。従って $b_1=0$。
+$j=1,\ldots,r-1$ で帰納的に $b_j\le T(j)$、$b_j-b_{j-1}\le j-1$ とする。
+$i=1+\max(0,b_j-b_{j-1})\le j$ を要求する。
+第二成分の桁 $b_j<h$ は、遅れた $(1,i)$ からは届かない。
+他の遅れた列も $i=1$ なら届かず、$i>1$ なら $s_j>b_{j-1}$ なので
+その列の第一成分を $X_j$ に入れるために余分な一桁が要り、やはり届かない。
+従って定数の列で係数の桁 $b_j$ が使える。
+$(1,i)$ の辺なら $s_{j+1}\le b_j+1,\ b_{j+1}\le b_j+i$、
+他の辺なら $s_{j+1}\le b_j$ なので上の要求 $*$ により $b_{j+1}\le b_j$。
+どちらでも帰納を進められるが、最後には $s_r\le T(r-1)+1<h$ となり矛盾する。
+$r=1$ の下限は一つの遅れ $U=V$ で十分である。
+
+<details>
+<summary>係数と部分群を直接列挙する</summary>
+
+[有限計算で支持された予想] 法 2、4、8、二成分。三要求は各三辺に重複を許す順不同の全割当て。四要求は §15.3 の入力を同じ整数から作る。各半径での停止可否と、法 8 では各次数に残る状態数を示す。
+
+```python
+from itertools import combinations, combinations_with_replacement, product
+from functools import lru_cache
+from collections import Counter
+
+def check(q):
+    V=frozenset(product(range(q), repeat=2))
+    zero=frozenset({(0,0)})
+    @lru_cache(None)
+    def plus(x,y):
+        if x<=y:return y
+        if y<=x:return x
+        return frozenset(((i+k)%q,(j+l)%q) for i,j in x for k,l in y)
+    @lru_cache(None)
+    def mult(x,c):
+        return frozenset((i*c%q,j*c%q) for i,j in x)
+    @lru_cache(None)
+    def row(u,x,y):
+        # All coefficients of one copy of the standard and delayed columns.
+        a=b=zero
+        for c in range(q):
+            v,w=mult(V,c),mult(u,c)
+            if v<=x and w<=y:
+                a=plus(a,v)
+                b=plus(b,w)
+        return a,b
+    @lru_cache(None)
+    def admissible(u,prev,x,nxt):
+        return plus(row(u,x,nxt)[0],row(u,prev,x)[1])
+    def run(n,d,r,trace=False):
+        ed=list(combinations(range(n),2))
+        W=[V]*(r+1)
+        while True:
+            if trace:print([len(w) for w in W])
+            if W[0]!=V:return False
+            A=[zero]+W+[zero]
+            fresh=[]
+            for j in range(1,r+2):
+                ok=V
+                for e in range(n):
+                    s=zero
+                    for I,u in zip(ed,d):
+                        if e in I:s=plus(s,admissible(u,*A[j-1:j+2]))
+                    ok=ok & s
+                fresh.append(ok)
+            if fresh==W:return True
+            W=fresh
+    # Generate the additive subgroups by closure under adding one element.
+    lines={frozenset((a*x%q,a*y%q) for a in range(q)) for x,y in V}
+    modules={zero}
+    while True:
+        new={plus(l,m) for l in lines for m in modules}
+        if new==modules:break
+        modules=new
+    count=Counter()
+    for d in combinations_with_replacement(modules,3):
+        count[next(r for r in range(4) if run(3,d,r))]+=1
+    print('modulus, modules, triangles',q,len(modules),sorted(count.items()))
+    B=frozenset((i,j) for i,j in V if j%2==0)
+    A=mult(V,2)
+    C=mult(B,2)
+    data=(A,B,B,C,V,B)
+    for r in range(4):
+        print('four',q,r,run(4,data,r,q==8 and r in (2,3)))
+for modulus in (2,4,8):
+    check(modulus)
+```
+
+```text
+modulus, modules, triangles 2 5 [(0, 5), (1, 30)]
+four 2 0 False
+four 2 1 True
+four 2 2 True
+four 2 3 True
+modulus, modules, triangles 4 15 [(0, 15), (1, 521), (2, 144)]
+four 4 0 False
+four 4 1 False
+four 4 2 True
+four 4 3 True
+modulus, modules, triangles 8 37 [(0, 37), (1, 6174), (2, 2928)]
+four 8 0 False
+four 8 1 False
+[64, 64, 64]
+[64, 64, 32]
+[64, 64, 16]
+[64, 64, 8]
+[64, 32, 8]
+[64, 16, 4]
+[16, 16, 4]
+four 8 2 False
+[64, 64, 64, 64]
+[64, 64, 64, 32]
+[64, 64, 64, 16]
+[64, 64, 64, 8]
+[64, 64, 32, 8]
+[64, 64, 16, 4]
+four 8 3 True
+```
+
+</details>
+
+<details>
+<summary>二成分の上限構成を検査する</summary>
+
+[有限計算で支持された予想] $h$、剰余体の要素数、要求数、部分加群数、検査数の順。向きは最初に $q+1$ 通り、以降各桁で $q$ 通り。三要求は同じ辺を重複させた全多重集合、四要求は多重集合を列挙した順で辺に置いた一配置ずつを調べる。後半は種 581、2–10 要求で近い向きと別方向を混ぜる。出力は $h,q$、(15.4) と件数。各要求・各次数の生成等式を個別に検査する。
+
+```python
+from itertools import combinations, product, combinations_with_replacement
+from random import Random
+
+def common(x,y):
+    return next((i for i,(s,t) in enumerate(zip(x,y)) if s!=t),min(len(x),len(y)))
+
+def times(u,p,h):
+    a,b,L=u
+    a,b=min(h,a+p),min(h,b+p)
+    return (a,b,L[:b-a])
+
+def need(u,x):
+    a,b,L=u
+    s,t,P=x
+    return max(0,s-a,t-b,t-a-common(P,L))
+
+def plus(x,y):
+    a,b,L=x
+    s,t,P=y
+    if s<a:return plus(y,x)
+    q=min(b,t,s+common(P,L))
+    return (a,q,L[:q-a])
+
+def radius(h):
+    r=1
+    while r*(r-1)//2+1<h:r+=1
+    return r
+
+def check(U,h,n):
+    V=(0,0,())
+    Z=(h,h,())
+    inc=[[u for I,u in zip(combinations(range(n),2),U) if e in I] for e in range(n)]
+    # The path shared by every incident direction, without the initial powers.
+    def stem(A):
+        l=A[0][2]
+        return l[:min(common(l,x) for a,b,x in A)]
+    paths=[stem(A) for A in inc]
+    P=max(paths,key=len)
+    assert all(P[:len(x)]==x for x in paths)
+    start=max([len(stem(A)) for A in inc if max(u[0] for u in A)==0]+[0])
+    X=[V]
+    past=0
+    for b in range(start,start+radius(h)):
+        if past>=h:
+            X.append(Z)
+            continue
+        l=max(d for d in range(min(b,len(P))+1)
+              if d==0 or all(any(a<=b-d and L[:d]==P[:d] for a,t,L in A) for A in inc))
+        X.append(times((b-l,b,P[:l]),past,h))
+        past+=b
+    X.append(Z)
+    for j,x in enumerate(X[:-1]):
+        for A in inc:
+            s=max(x[1],min(need(u,X[j+1]) for u in A))
+            span=(s,s,())
+            if j:
+                for u in A:
+                    span=plus(span,times(u,max(X[j-1][1],need(u,x)),h))
+            assert span==x,(n,h,j,x,span,U,X,A,start,P)
+    return True
+
+def allmods(h,q):
+    for a in range(h+1):
+        yield a,a,()
+        for b in range(a+1,h+1):
+            for L in product(range(q+1),*([range(q)]*(b-a-1))):
+                yield a,b,L
+
+rng=Random(581)
+for h,q,n in ((2,2,4),(3,2,3),(3,3,3),(4,2,3)):
+    M=list(allmods(h,q))
+    print('combinations',h,q,n,len(M),
+          sum(check(U,h,n) for U in combinations_with_replacement(M,n*(n-1)//2)))
+for h,q in ((4,3),(7,2),(8,2),(16,2),(32,2),(64,5),(81,17)):
+    C=0
+    for i in range(700):
+        n=rng.randint(2,10)
+        def path():
+            return (rng.randrange(q+1),)+tuple(rng.randrange(q) for j in range(h-1))
+        root=path()
+        def edge():
+            a=rng.choice([rng.randrange(h+1),0,0,1]) if i%3!=0 else 0
+            t=rng.randrange(h-a+1)
+            s=rng.choice([0,1,t,rng.randrange(t+1)]) if i%2==0 else i%9
+            return a,a+t,(root[:s]+path()[s:])[:t]
+        U=[edge() for _ in combinations(range(n),2)]
+        C+=check(U,h,n)
+    print('mixed',h,q,radius(h),C)
+```
+
+```text
+combinations 2 2 4 15 38760
+combinations 3 2 3 37 9139
+combinations 3 3 3 76 76076
+combinations 4 2 3 83 98770
+mixed 4 3 3 700
+mixed 7 2 4 700
+mixed 8 2 5 700
+mixed 16 2 6 700
+mixed 32 2 9 700
+mixed 64 5 12 700
+mixed 81 17 14 700
+```
+
+</details>
+
+### 15.7　成分、位置、桁を同時に増やす（次の検算前）
+
+[開予想] **対立の更新。** 先の反例が見たのは、ある成分のために選んだ係数が、
+同じ候補の束にある別の成分へも使えるかどうかである。
+二成分では先頭が一つと残りが一つだった。残りが複数あれば、そのうち一つずつを
+先頭へ回して同じ桁を節約できるのか。§15.6 の例に使わなかった入力で区別する。
+$D\ge2$、$\pi^h=0$、$c=1$ について $F_D(k,1)=\max\{r:L_D(r)<h\}$ と書いて比較する。
+いずれも $L_D(1)=0$。
+
+1. 先頭を一つ残せば成分の数によらない。$L_D(r)=1+T(r-1)$（$r\ge2$）。
+2. 一桁の損失のまま $D$ 回使える。その後は一つずつ増やす。
+   $L_D(r)=\min(D-1,r-1)+T(\max(1,r-D+1))$。
+3. 三成分以上では同じ向きの列を使い切った後も向きを回せる。$D\ge3$ で $L_D(r)=r-1$。
+
+| 同じ入力 | 1 | 2 | 3 |
+| --- | --- | --- | --- |
+| 三成分、法 16 | 3 | 4 | 4 |
+| 三成分、法 32 | 4 | 4 | 5 |
+| 三成分、16 ビット語 | 6 | 7 | 16 |
+| 四成分、法 32 | 4 | 5 | 5 |
+
+[開予想] 一つでも上限を超えればその説を退ける。ある成分だけを守る要求と
+残る成分の整合を迫る要求をどう混ぜるかを変える。どの成分にも共通に残る部分を
+求め、その部分が一桁進むたびどの列を使い直せるかでも調べる。
+位置の幅 $c$ も動かす。一桁に複数の位置があっても同じ損失列を使えるなら
+$(F_D(k,1)+1)c-1$、位置が二つ以上あるだけで同じ桁の別の使い方を任意回作れるなら
+$(h+1)c-1$。一成分、$c=2$、法 8 と法 16 ではそれぞれ 5 と 7、7 と 9。
+次数が離れた二列、同じ列に複数の次数が共存する場合の双方で調べる。
+一つの例が中間の値を取ったら、下界と全入力の上界を区別する。
