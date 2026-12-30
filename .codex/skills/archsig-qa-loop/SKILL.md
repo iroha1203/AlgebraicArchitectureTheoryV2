@@ -1,6 +1,6 @@
 ---
 name: archsig-qa-loop
-description: ArchSig v0.6.0の候補commitをMacで実測するQA（リリース前QAおよび主要マイルストーンでの代表題材・同梱SKILL通し実測）。現行仕様書（docs/tool/archsig_v0_6_0_io/ 等）からテストを設計し、tracking Issueへ項目・CLIの証拠・実行時間/最大RSS・finding・人間判断事項を集約する。「$archsig-qa-loop 候補commit」、ArchSigのリリース前QAやマイルストーン実測依頼で使う。機能実装はprd-loop、品質改善はrefactoring-loop、PR内容レビューはreview-prへ渡す。
+description: ArchSig v0.6.x（現行 v0.6.1）の候補commitをMacで実測するQA（リリース前QAおよび主要マイルストーンでの代表題材・同梱SKILL通し実測）。現行仕様書（docs/tool/archsig_v0_6_0_io/ 等）からテストを設計し、tracking Issueへ項目・CLIの証拠・実行時間/最大RSS・finding・人間判断事項を集約する。「$archsig-qa-loop 候補commit」、ArchSigのリリース前QAやマイルストーン実測依頼で使う。機能実装はprd-loop、品質改善はrefactoring-loop、PR内容レビューはreview-prへ渡す。
 ---
 
 # ArchSig QA Loop

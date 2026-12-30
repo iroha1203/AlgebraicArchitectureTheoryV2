@@ -64,6 +64,7 @@ You never select internal solver names manually. The problem compiler maps your 
 - `solve` -> `diff v0 --on <handle>#0` or `tla export --on <handle>#0`
 - **Snapshot binding & open-domain coverage**: Pass `--bind param=@snapshot/subject` to bind a parameter; type-wide `forall x: E` checks require matching `complete E` (or `complete E where field == subj`) records via `archsig record --complete ...`, returning `undetermined` (`unobserved_dependency`) when uncovered while preserving concrete refutations (`refuted`).
 - **Missing-slot quantifier analysis & migration path checks**: `solve` / `plan-obs` evaluate whether a valid or common unique repair exists across finite missing-slot completions and compute minimal separating observation sets; `compose --migrate` enumerates alternative equal-cost optimal paths and checks phase-guarded protocols against unsafe direct switching.
+- **`--jobs N` determinism**: `--jobs 1` and `--jobs 4` produce byte-identical JSON ordering and SHA-256 digests.
 
 ---
 
@@ -84,10 +85,25 @@ archsig record --map maps/topology.archmap --snapshot v1 \
 archsig verify --snapshot v1 --max-violations 10 -H
 archsig verify --snapshot v1 --all-violations -H
 
+# Audit blocking required invariants alongside non-blocking optional advisories (--locked requires existing archsig.lock)
+archsig verify --snapshot v_dev_defaults --include-optional --locked -H
+
 # Inspect why a specific complete-patch assignment is rejected (non-short-circuiting)
 # Unspecified fields stay pinned to their snapshot baseline; `=missing` tests a missing slot
 archsig solve --change TimeoutPolicy.retune_timeouts --snapshot v1 \
   --why-not t1.auth_ms=210,t1.db_ms=40 -H
+
+# Repair multiple independent violating subjects in a single composed handle
+archsig solve --change FleetLaw.fix_svc --snapshot v1 --each-violating --jobs 4 -H
+
+# Extract hunk-precise impacted laws from unified diff and run incremental re-verification
+git diff -U0 | archsig diff --impact --changed-diff -
+archsig verify --from-diff h_dif_XXXXXX --baseline h_ver_YYYYYY -H
+
+# Compare multiple observer snapshots and promote the human-confirmed choice via --adopt
+archsig triage --compare obs_auditor obs_architect obs_qa -H
+archsig record --map maps/cfg.archmap --adopt h_tri_XXXXXX#0 \
+  --snapshot v2_adopted --extends v1 --origin human_adjudicated
 
 # Offline explanation of a saved handle (4 sections with -H; reports ir_sync state)
 archsig explain h_sol_XXXXXX -H

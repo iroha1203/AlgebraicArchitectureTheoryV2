@@ -2,7 +2,7 @@
 
 [<- Chapter 4: Inputs & Outputs](04-inputs-and-outputs.md) | [Back to Contents](README.md) | [Next: CLI Reference ->](06-cli-and-queries.md)
 
-These 13 playbooks are organized into **three progressive stages**, taking you from everyday development basics (spec compliance, layered dependencies, PR diff impact, conflict triage) through repair/QA/cross-domain checks into advanced architectural computation (coupled non-regression repair, 3-branch PR merging, staged rollouts, and TLA+ bridging). The bundled [verify-assets.sh](../../skills/_shared/scripts/verify-assets.sh) script reproduces all bundled assets (UC-1..UC-12) end-to-end. For detailed diagnostic codes and production scaling tips, see [Chapter 7](07-troubleshooting.md).
+These 13 playbooks are organized into **three progressive stages**, taking you from everyday development basics (spec compliance, layered dependencies, PR diff impact, conflict triage) through repair/QA/cross-domain checks into advanced architectural computation (coupled non-regression repair, 3-branch PR merging, staged rollouts, and TLA+ bridging). The bundled [verify-assets.sh](../../skills/_shared/scripts/verify-assets.sh) script reproduces all bundled assets (UC-1..UC-12 and `profile-production-hardening`) end-to-end. For detailed diagnostic codes and production scaling tips, see [Chapter 7](07-troubleshooting.md).
 
 ## Quick Scenario Lookup
 
@@ -12,15 +12,15 @@ These 13 playbooks are organized into **three progressive stages**, taking you f
 | ---: | --- | --- | --- | --- |
 | 1 | Check whether code complies with specs, preconditions, or design conventions | [Scenario 1](#scenario-1-verify-code-against-specs-and-business-rules) | `record`, `verify` | `archsig-spec-check` |
 | 2 | Enforce layered architecture, ownership, dependency edges, and fanout caps | [Scenario 2](#scenario-2-enforce-layered-architecture-dependencies-and-fanout-caps) | `verify`, `solve` | `archsig-spec-check` / `archsig-design-explore` |
-| 5 | Pinpoint impacted rules after code edits and verify internal refactoring | [Scenario 5](#scenario-5-pinpoint-impact-after-code-edits-and-verify-internal-refactoring) | `status`, `lock`, `diff`, `verify --from-diff`, `compose --internal-replace` | `archsig-diff-check` |
-| 6 | Prioritize conflicts across static analysis, LLM readings, and specs | [Scenario 6](#scenario-6-prioritize-conflicts-across-static-analysis-llm-readings-and-specs) | `record --candidate`, `triage`, `diff` | `archsig-spec-check` |
+| 5 | Pinpoint impacted rules after code edits and verify internal refactoring | [Scenario 5](#scenario-5-pinpoint-impact-after-code-edits-and-verify-internal-refactoring) | `status`, `lock`, `diff --impact --changed-diff -`, `verify --from-diff`, `compose --internal-replace` | `archsig-diff-check` |
+| 6 | Prioritize and converge conflicts across static analysis, LLM readings, multiple observers, and specs | [Scenario 6](#scenario-6-prioritize-conflicts-across-static-analysis-llm-readings-and-specs) | `record --candidate`, `triage`, `triage --compare`, `record --adopt`, `diff` | `archsig-spec-check` |
 
 ### Stage 2: Repair, Quality Assurance (QA), Cross-Domain & Incremental Verification
 
 | # | Engineering Problem / Goal | Scenario | Primary Commands | Recommended SKILL |
 | ---: | --- | --- | --- | --- |
-| 3 | Find safe repair candidates and minimize edit scope and cost | [Scenario 3](#scenario-3-find-safe-repair-candidates-and-minimize-edit-scope-and-cost) | `solve`, `solve --optimize`, `solve --from`, `explain`, `verify --on` | `archsig-design-explore` |
-| 13 | Enforce cross-layer Terraform + K8s YAML + app hardening, close QA blind spots, compress PR tests, and block cross-origin overwrites | [Scenario 13](#scenario-13-cross-domain-iac--app-hardening-and-diff-scoped-qa-test-compression) | `verify`, `plan-obs --coverage`, `diff --impact`, `plan-obs --test-cases --from-diff` | `archsig-spec-check` / `archsig-test-design` |
+| 3 | Find safe repair candidates and minimize edit scope and cost (including multi-subject independent repair) | [Scenario 3](#scenario-3-find-safe-repair-candidates-and-minimize-edit-scope-and-cost) | `solve`, `solve --each-violating`, `solve --optimize`, `solve --from`, `explain`, `verify --on` | `archsig-design-explore` |
+| 13 | Enforce cross-layer Terraform + K8s YAML + app hardening (blocking vs. advisory), close QA blind spots, compress PR tests, and block cross-origin overwrites | [Scenario 13](#scenario-13-cross-domain-iac--app-hardening-and-diff-scoped-qa-test-compression) | `verify --include-optional`, `plan-obs --coverage`, `diff --impact --changed-diff -`, `plan-obs --test-cases --from-diff` | `archsig-spec-check` / `archsig-test-design` |
 | 7 | Verify incrementally without reading everything; check arbitrary-length ops or local fixability | [Scenario 7](#scenario-7-verify-incrementally-and-check-repeated-operations-or-local-fixability) | `verify`, `verify --all-words`, `verify --closed-scope`, `plan-obs` | `archsig-spec-check` / `archsig-observe` |
 | 9 | Enforce consistency and ID equivalence across polyglot microservices | [Scenario 9](#scenario-9-enforce-consistency-and-id-equivalence-across-polyglot-services) | `verify`, `triage --aliases` | `archsig-observe` |
 
@@ -62,12 +62,16 @@ These 13 playbooks are organized into **three progressive stages**, taking you f
 
 ## Scenario 3: Find Safe Repair Candidates and Minimize Edit Scope and Cost
 
-- **When to use**: A rule is violated, only specific fields/parameters may be changed, and you want to compare concrete fixes that preserve all existing rules and pick the smallest or lowest-cost edit before touching code.
+- **When to use**: A rule is violated, only specific fields/parameters may be changed, and you want to compare concrete fixes that preserve all existing rules and pick the smallest or lowest-cost edit before touching code—or synthesize a single composed repair handle when multiple independent subjects violate an invariant simultaneously.
 - **Assets**: `skills/_shared/assets/uc3-solve-optimize-future/`
 - **How it works**:
-  1. **Synthesize repair candidates**: `archsig solve --change Rules.fix_pair --snapshot v0` returns indexed candidates `h_...#0, #1, ...` (supporting mixed `Bool`/enum + `Z`/`Q`/`Fp` parameters and nonlinear constraints).
+  1. **Synthesize repair candidates**: `archsig solve --change Rules.fix_pair --snapshot v0` returns indexed candidates `h_...#0, #1, ...` (ranking minimal-delta candidates first, and supporting mixed `Bool`/enum + `Z`/`Q`/`Fp` parameters and nonlinear constraints).
   2. **Inspect reasoning and re-verify before editing**: Check candidate assignments with `archsig show h#0`, inspect observed facts and applicability with `archsig explain h -H`, and re-verify against the original rules via `archsig verify --on h#0`.
   3. **Minimize edit scope/cost and materialize a patch**: `archsig solve --change Rules.fix_pair --snapshot v0 --optimize scope,cost` computes inclusion-minimal edit scopes and Pareto-optimal tradeoffs; chain `archsig solve --from <pareto>#0` to materialize a concrete patch from a chosen Pareto point.
+  4. **Repair multiple independent violating subjects in one pass**: For a single-subject `change` when several subjects violate an invariant simultaneously, pass `--each-violating`. ArchSig automatically extracts the violating subjects, solves each independently (deterministically in parallel with `--jobs`), merges the disjoint patches, and re-evaluates all target invariants on the full snapshot (failing closed if coupled invariants or unfixable subjects remain):
+     ```sh
+     archsig solve --change FleetLaw.fix_svc --snapshot v1 --each-violating --jobs 4 -H
+     ```
 
 ## Scenario 4: Diagnose Rejected Edits and Compare Designs for Future Requirements
 
@@ -85,22 +89,38 @@ These 13 playbooks are organized into **three progressive stages**, taking you f
 - **How it works**:
   1. **Detect drift**: `archsig status --freshness` distinguishes pure line shifts (`line_shifted`) from edited code (`stale_content`) and exits `1`. Plain `archsig lock` refuses to overwrite drifted digests silently.
   2. **Auto-track pure line shifts**: `archsig lock --relocate` atomically updates moved line ranges across `.archmap` and `archsig.lock`.
-  3. **Narrow impact, verify impacted rules, and diff before/after**: `archsig diff --impact` (emitting `<h_dif>`) lists only the design rule declarations affected by changed files, and `archsig verify --from-diff <h_dif>` re-verifies only those impacted rules. After recording the updated snapshot, `archsig diff v0 v1 [--snf-reuse]` reports fixes (`invariant_fixed`) and regressions (`invariant_regression`).
+  3. **Narrow impact at unified-diff hunk precision, verify incrementally, and diff before/after**: Pipe `git diff -U0` into `diff --impact --changed-diff -` to extract only the design rule declarations whose anchored line ranges overlap changed hunks (edits outside anchored ranges do not fan out to unrelated laws and are classified under `unmodeled_changed_path`). Chain `verify --from-diff <h_dif>` to re-verify only those impacted declarations, then after recording the updated snapshot run `archsig diff v0 v1 [--snf-reuse]` to inspect fixes (`invariant_fixed`) and regressions (`invariant_regression`):
+     ```sh
+     git diff -U0 | archsig diff --impact --changed-diff -
+     archsig verify --from-diff <h_dif> [--baseline <h_ver_base>] -H
+     ```
+     > On small workspaces with only lightweight scalar invariants, full `verify` is already fast enough that baseline-loading overhead can dominate `verify --from-diff`. Incremental verification delivers its biggest speedups on heavy pairwise/quantified models and on diff-scoped QA test compression (`plan-obs --test-cases --from-diff`).
   4. **Verify boundary-preserving internal swaps**: `archsig compose --internal-replace --expose BeforeLaw.pub_api --before-law BeforeLaw --after-law AfterLaw` checks whether replacing an internal implementation preserves all exposed guarantees.
 
 ## Scenario 6: Prioritize Conflicts Across Static Analysis, LLM Readings, and Specs
 
-- **When to use**: Compiler/linter facts, LLM code readings, and written specifications disagree. You want a ranked checklist so an engineer checks the highest-leverage source lines first.
+- **When to use**: Compiler/linter facts, LLM code readings, and written specifications disagree—or multiple reviewers / independent LLM observers (security auditor, architect, QA) produce divergent verdicts on ambiguous semantic slots. You want a ranked checklist of the minimal disagreements and a safe path to promote the human-confirmed resolution.
 - **Assets**: `skills/_shared/assets/uc5-triage-conflicts/`
 - **How it works**:
-  1. Record disputed or tentative readings with `--candidate`, keeping `static_analysis` and `llm_candidate` strictly separated:
+  1. **Record tentative or disputed readings separately**: Capture tentative readings (including numeric, `Bool`, finite enum, and finite `Text` candidates) with `--candidate`, keeping `static_analysis` and `llm_candidate` strictly separated:
      ```sh
      archsig record --map maps/cfg.archmap --snapshot v1 --candidate \
        --origin o_llm --mode proposed --via llm_candidate --at src/cfg.rs:2-2 \
        --set o1.discount=10
      ```
-  2. Run `archsig triage --snapshot v1`. ArchSig extracts minimal conflict sets (MUS) and ranks what to verify first (`high_llm_candidate` at the top) with 1-based source locations.
-  3. After inspecting the cited lines, resolve the conflict with `record --remove candidate` or `record --snapshot v2 --extends v1`, then confirm improvement to `established` via `archsig diff v1 v2`.
+  2. **Triage single-snapshot conflicts or compare multi-observer snapshots**:
+     - Single-snapshot conflicts: Run `archsig triage --snapshot v1` to extract minimal conflict sets (MUS) and rank what to inspect first (`high_llm_candidate` at the top, with 1-based source locations).
+     - Multi-observer comparison: Run `archsig triage --compare obs_auditor obs_architect obs_qa` to compare slot values, provenance, and `verify` verdicts across snapshots. When observers agree, ArchSig returns `established` (exit `0`); when they diverge, it prioritizes verdict-flipping slots first and proposes adoption candidates (including majority options for 3+ observers):
+     ```sh
+     archsig triage --compare obs_auditor obs_architect obs_qa -H
+     ```
+  3. **Promote the human-confirmed choice to `human_adopted` and diff**: After inspecting the cited lines and operational boundary (e.g., direct HTTP vs. TLS proxy), promote the confirmed candidate with `record --adopt` into `observed via human_adopted` (automatically clearing competing candidates on that slot) and verify resolution with `diff`:
+     ```sh
+     archsig record --map maps/cfg.archmap --adopt <h_tri>#0 \
+       --snapshot v2 --extends v1 --origin human_adjudicated
+     archsig diff v1 v2 -H
+     ```
+     (`record --remove candidate` is also available when removing a single disputed candidate directly.)
 
 ## Scenario 7: Verify Incrementally and Check Repeated Operations or Local Fixability
 
@@ -180,19 +200,25 @@ These 13 playbooks are organized into **three progressive stages**, taking you f
 
 ## Scenario 13: Cross-Domain IaC + App Hardening and Diff-Scoped QA Test Compression
 
-- **When to use**: You want one unified Law to audit production security hardening across Terraform (`infra/storage.tf`), Kubernetes YAML (`deploy/app.yaml`), and TypeScript middleware (`src/session.ts`), uncover test blind spots, compress PR QA test specs to impacted rules only, and protect deterministic `static_analysis` facts from conflicting LLM overwrites.
-- **Assets**: `skills/_shared/assets/uc12-cross-domain-hardening/`
+- **When to use**: You want one unified Law to audit production security hardening across Terraform (`infra/storage.tf`), Kubernetes YAML (`deploy/app.yaml`), and TypeScript middleware (`src/session.ts`), separate blocking requirements from advisory checks, uncover test blind spots, compress PR QA test specs to impacted rules only, and protect deterministic `static_analysis` facts from conflicting LLM overwrites.
+- **Assets**: `skills/_shared/assets/uc12-cross-domain-hardening/` (cross-domain hardening & QA compression), `skills/_shared/assets/profile-production-hardening/` (blocking vs. advisory hardening starter)
 - **How it works**:
-  1. **Audit non-code and polyglot files under one Law**: `archsig verify --snapshot v1_dev_defaults -H` reports hardening gaps across all three files with exact 1-based source anchors (`infra/storage.tf`, `deploy/app.yaml`, `src/session.ts`). The hardened snapshot `v2_hardened` returns exit `0`.
+  1. **Audit non-code and polyglot files while separating blocking vs. advisory checks**: On `uc12-cross-domain-hardening`, `archsig verify --snapshot v1_dev_defaults -H` reports hardening gaps across all three files with exact 1-based source anchors (`infra/storage.tf`, `deploy/app.yaml`, `src/session.ts`), while `v2_hardened` returns exit `0`. With `profile-production-hardening`, separate mandatory gates (`invariant required`) from recommended/framework dev-default checks (`invariant optional`), initialize `archsig.lock` with `archsig lock`, and run `verify --include-optional --locked` to surface optional gaps as non-blocking `warning` findings while preserving exit `0` whenever all required invariants hold:
+     ```sh
+     archsig lock
+     archsig verify --snapshot v_dev_defaults --include-optional --locked -H
+     ```
+     > Production hardening profiles are built for continuous compliance auditing of gaps between your production security baseline and framework development defaults or semantic pitfalls (such as coercing `"false"` to `true`)—not as a replacement for upstream CVE fuzzers.
   2. **Derive Law-driven QA specs and expose coverage blind spots**:
      ```sh
      archsig plan-obs --test-cases --snapshot v2_hardened -H
      archsig plan-obs --coverage --snapshot v2_hardened --expose HardeningLaw.session_surface -H
      ```
      `--coverage` flags `fiber_unseparated` pairs hidden by missing exposed observations and recommends minimal additions (`web_sess.cookie_samesite`, `web_sess.cors_wildcard`).
-  3. **Compress PR QA test specs to impacted laws only**: Anchoring the snapshot base origin to a low-churn manifest (`config/manifest.yaml`) ensures editing `src/session.ts` narrows `diff --impact` -> `plan-obs --test-cases --from-diff` strictly to the 11 session-related test cases:
+  3. **Compress PR QA test specs to impacted laws at hunk precision**: Anchor the snapshot base origin to a low-churn manifest (`config/manifest.yaml`) and pipe `git diff -U0` into `diff --impact --changed-diff -` so edits outside anchored line ranges do not fan out; editing `src/session.ts` narrows `plan-obs --test-cases --from-diff` strictly to the 11 session-related test cases:
      ```sh
-     archsig diff --impact --changed src/session.ts
+     git diff -U0 | archsig diff --impact --changed-diff -
+     # Path-based scoping is also supported: archsig diff --impact --changed src/session.ts
      archsig plan-obs --test-cases --from-diff <h_dif> --snapshot v2_hardened -H
      ```
-  4. **Guard against cross-origin observation drift**: Attempting to overwrite a `static_analysis` slot with a conflicting `llm_candidate` value fails closed with exit `65` (`cross_origin_overwrite_blocked`) and guides you to `--candidate` + `archsig triage`.
+  4. **Guard against cross-origin observation drift**: Attempting to overwrite a `static_analysis` slot with a conflicting `llm_candidate` value fails closed with exit `65` (`cross_origin_overwrite_blocked`) and guides you to `--candidate` + `archsig triage` (or multi-observer `triage --compare` -> `record --adopt`).

@@ -8,17 +8,19 @@ For full walkthroughs, use cases, and command references, see the [English Manua
 
 ## Core Capabilities
 
-1. **Verify properties you want to preserve (architecture invariants, production hardening, business specs)** — `archsig verify` / `archsig plan-obs`
+1. **Verify properties you want to preserve and derive Law-driven QA tests (architecture invariants, production hardening, business specs)** — `archsig verify` / `archsig plan-obs`
    - Check cross-service timeout chains, connection-pool budgets, authorization/security boundaries, state-transition preconditions, public API compatibility boundaries, and IaC + application consistency against observed code facts (**Atoms**).
-   - Violations include 1-based source line ranges and auditable evidence. When required observations are missing, ArchSig never guesses—it returns `undetermined` with the minimal observations needed next (`plan-obs`), and also derives Evaluator-verified Law-driven QA test specifications and coverage diagnostics (`plan-obs --test-cases` / `--coverage`).
+   - Separate blocking requirements (`invariant required`) from advisory checks or framework development-default gaps (`invariant optional`) via `verify --include-optional` (with the bundled `profile-production-hardening` starter profile).
+   - Violations include 1-based source line ranges and auditable evidence. When required observations are missing, ArchSig never guesses—it returns `undetermined` with the minimal observations needed next (`plan-obs`), and derives Evaluator-verified Law-driven QA test specifications and coverage diagnostics (`plan-obs --test-cases` / `--coverage`).
 2. **Check multi-PR / concurrent change consistency and compose models** — `archsig compose`
-   - Determine whether changes from multiple concurrent PRs, teams, or AI agents can merge without violating preserved properties (`--merge`).
+   - Determine whether changes from multiple concurrent PRs, teams, or AI agents can merge without violating preserved properties (`--merge`, optionally scoped via `--law-module`).
    - Also supports assembling independently observed team/service models (`--assemble`), verifying internal replacements behind a fixed public boundary (`--internal-replace`), and validating staged migration plans (`--migrate`).
 3. **Search for code repair candidates and verify diffs incrementally** — `archsig solve` / `archsig diff`
-   - Declare what must stay fixed and what may change in your Law, and ArchSig searches for concrete candidates that satisfy all constraints (including bounded integer difference inequalities, `Q` strict inequalities, structural reuse via `--from`, and minimal linear realization / reconstruction handles).
-   - Enumerate multiple solutions, optimize for minimal change scope or cost (`--optimize`), diagnose unsatisfiable constraints or inspect why an assignment fails (`--diagnose` / `--why-not`), check resilience against future requirements (`--future-req`), analyze PR/file impact (`diff --impact --changed -`), and run single-pass incremental re-verification (`verify --from-diff`).
-4. **Integrate with TLA+ and existing static analysis tools** — `archsig triage` / `archsig tla`
-   - **Static analysis intake**: Ingest mechanically confirmed facts from compilers, type checkers, or linters into **ArchMaps (observation data)** with `static_analysis` provenance, and prioritize conflicts against specifications or LLM reading candidates (`archsig triage`).
+   - Declare what must stay fixed and what may change in your Law, and ArchSig computes concrete candidates satisfying all constraints—covering bounded integer difference inequalities, `Q` strict inequalities, multi-subject independent repair (`--each-violating`), structural reuse (`--from`), and minimal linear realization handles.
+   - Enumerate solutions (ranking minimal-delta candidates first), optimize scope or cost (`--optimize`), diagnose unsatisfiable constraints or rejected edits (`--diagnose` / `--why-not`), and test future-requirement resilience (`--future-req`).
+   - Analyze PR/file impact at line-hunk precision (`diff --impact --changed-diff -` / `--changed -`) and run single-pass incremental re-verification (`verify --from-diff`).
+4. **Converge multi-source observations and integrate with TLA+ and static analyzers** — `archsig triage` / `archsig record` / `archsig tla`
+   - **Static analysis intake & multi-observer convergence**: Ingest mechanically confirmed facts from compilers, type checkers, or linters as `static_analysis` and block conflicting `llm_candidate` overwrites. Prioritize disagreements (including finite enums and finite `Text` candidates) via `triage`, compare multiple observer snapshots via `triage --compare`, and promote human-confirmed choices to `observed via human_adopted` via `record --adopt`.
    - **TLA+ (TLC) round-trip integration**: Export guarded state transitions and multi-entity / multi-subject concurrent behaviors (`--op`, `--state-constraint`, `--eventually`/`--fairness`, `--from-mapping`) to TLA+ (`archsig tla export`) for bounded model checking with TLC, and ingest pass results, safety/deadlock/liveness counterexample timelines, or `TypeOK` bound-exceeded diagnostics back with provenance (`archsig tla ingest`).
 
 ## Key Characteristics (How ArchSig Differs)
@@ -43,12 +45,18 @@ ArchSig's strength is covering the **entire software development lifecycle—fro
 | Lifecycle Stage | Everyday Basics (Start Here) | Advanced Applications (Full Unified-IR Power) |
 | --- | --- | --- |
 | **1. Design & Specification** | Encode PRDs, design conventions, and API boundaries (`verify`); plan minimal next reads for missing facts (`plan-obs --from`) | Compare architecture resilience to upcoming requirements before coding (`solve --future-req --compare-law`); audit public boundary sufficiency (`compose --visibility`) |
-| **2. Implementation & Refactoring** | Enforce layer/dependency/cap rules, find simple repair candidates (`solve`), and compare before/after snapshots (`diff v1 v2`) | Block naive local fixes before coding (`--why-not`) -> synthesize minimal zero-regression patches (`--optimize`); verify boundary-preserving internal swaps (`--internal-replace`); prove integer/local impossibility (`--diagnose`) |
-| **3. PR Review & Parallel Dev** | Extract impacted rules (`diff --impact`), auto-track line shifts (`lock --relocate`), re-verify incrementally (`verify --from-diff`), and triage static-analysis vs. LLM disagreements (`triage`) | Catch higher-order (3+ branch Borromean) semantic merge conflicts across disjoint PRs (`compose --merge --law-module`); assemble per-team models (`--assemble`) |
+| **2. Implementation & Refactoring** | Enforce layer/dependency/cap rules, find repair candidates (`solve`, `--each-violating` for multiple independent violating subjects), and compare before/after snapshots (`diff v1 v2`) | Block naive local fixes before coding (`--why-not`) -> synthesize minimal zero-regression patches (`--optimize`); verify boundary-preserving internal swaps (`--internal-replace`); prove integer/local impossibility (`--diagnose`) |
+| **3. PR Review & Parallel Dev** | Extract hunk-precise impacted rules (`diff --impact --changed-diff -`), auto-track line shifts (`lock --relocate`), re-verify incrementally (`verify --from-diff`), and converge multi-source/multi-observer disagreements (`triage`, `triage --compare` -> `record --adopt`) | Catch higher-order (3+ branch Borromean) semantic merge conflicts across disjoint PRs (`compose --merge --law-module`); assemble per-team models (`--assemble`) |
 | **4. QA & Quality Assurance** | Derive Evaluator-verified boundary, partition, and guard test specs (`plan-obs --test-cases`) and compress PR regression suites (`--from-diff`) | Expose specification coverage blind spots (`--coverage`), prove arbitrary-length operation safety (`verify --all-words`), and run TLA+/TLC round-trips that auto-generate regression tests (`tla export`/`ingest` -> `--from-tla`) |
-| **5. Migration & Cross-Boundary Ops** | Visualize Layer 1 code structure + Layer 2+ Law geometry in standalone HTML (`$archsig-visualize`); audit polyglot + IaC (Terraform/K8s) production hardening (`uc12`) | Reject unsafe 1-step cutovers and plan zero-downtime staged rollouts (`compose --migrate`); reconstruct minimal black-box models from traces (`plan-obs --from-trace`) and adaptive question trees (`--interpretation --adaptive`) |
+| **5. Migration & Cross-Boundary Ops** | Visualize Layer 1 code structure + Layer 2+ Law geometry in standalone HTML (`$archsig-visualize`); audit polyglot + IaC (Terraform/K8s) production hardening (`uc12`, `profile-production-hardening` with `verify --include-optional`) | Reject unsafe 1-step cutovers and plan zero-downtime staged rollouts (`compose --migrate`); reconstruct minimal black-box models from traces (`plan-obs --from-trace`) and adaptive question trees (`--interpretation --adaptive`) |
 
-> Feed mechanically confirmed single-file facts from existing linters or type checkers via `static_analysis`, and focus ArchSig Laws on architectural boundaries, coupled invariants, state transitions, and cross-service consistency. Bundled assets `UC-1`..`UC-12` reproduce the full spectrum from basics to advanced workflows.
+> Feed mechanically confirmed single-file facts from existing linters or type checkers via `static_analysis`, and focus ArchSig Laws on architectural boundaries, coupled invariants, state transitions, and cross-service consistency. Bundled assets `UC-1`..`UC-12` and `profile-production-hardening` reproduce the full spectrum from basics to advanced workflows.
+
+### Scope and Practical Boundaries
+
+- **Production hardening, not CVE fuzzing**: ArchSig continuously audits gaps between your production security baseline and framework development defaults or semantic pitfalls (such as implicit type coercion) with source anchors, rather than replacing upstream CVE fuzzers or dynamic scanners. Split mandatory gates (`required`) from advisories (`optional`) to avoid false-blocking CI.
+- **Converging ambiguous semantic readings**: Independent LLM readings can diverge on ambiguous assumptions (e.g., proxy vs. direct HTTP). Ground mechanical facts in `static_analysis`, isolate verdict-flipping slots across observers, and adopt human-confirmed resolutions explicitly.
+- **Incremental verification workload fit**: Full `verify` is already fast on small scalar-only models where baseline-loading overhead dominates; incremental workflows shine on heavy pairwise/quantified checks and diff-scoped QA test compression. For concrete modeling and scaling guidelines (such as low-churn snapshot origins), see [Manual Chapter 7 §5](manual/en/07-troubleshooting.md#5-production-modeling--scaling-best-practices).
 
 ## Getting Started
 
@@ -168,7 +176,7 @@ archsig solve --change TimeoutPolicy.retune_timeouts --snapshot v1 \
 archsig solve --change TimeoutPolicy.retune_timeouts --snapshot v1 -H
 ```
 
-For all 13 practical scenarios—including 3-branch higher-order semantic PR merge conflicts and integer impossibility proofs (`uc11`), Terraform + Kubernetes + TypeScript hardening with diff-scoped QA compression and cross-origin overwrite protection (`uc12`), TLA+ bridging, and staged migrations—see [Practical Use Cases](manual/en/05-use-cases.md) and `skills/_shared/scripts/verify-assets.sh`.
+For all 13 practical scenarios—including 3-branch higher-order semantic PR merge conflicts and integer impossibility proofs (`uc11`), Terraform + Kubernetes + TypeScript hardening with diff-scoped QA compression and cross-origin overwrite protection (`uc12`), blocking vs. advisory hardening profiles (`profile-production-hardening` with `verify --include-optional`), TLA+ bridging, and staged migrations—see [Practical Use Cases](manual/en/05-use-cases.md) and `skills/_shared/scripts/verify-assets.sh`.
 
 ## Using the Results
 
@@ -228,7 +236,7 @@ Every command returns a deterministic single-line JSON envelope (`format: "archs
 - [archsig-visualize](skills/archsig-visualize/SKILL.md) — Interactive standalone HTML pairing Layer 1 code structure with Layer 2+ architectural geometry
 - [archsig-observe](skills/archsig-observe/SKILL.md) — All-in-one integrated SKILL (all 16 commands, TLA+ bridge, large modeling)
 - [archsig-help](skills/archsig-help/SKILL.md) — Read-only advisor for SKILL selection, DSL/CLI usage, and troubleshooting
-- Shared foundation: `skills/_shared/` (shared references including `advanced-patterns.md`, `verify-assets.sh`, and Unified DSL assets for UC-1..UC-12 and negatives; no Python or `jq` required)
+- Shared foundation: `skills/_shared/` (shared references including `advanced-patterns.md`, `verify-assets.sh`, and Unified DSL assets for UC-1..UC-12, `profile-production-hardening`, and negatives; no Python or `jq` required)
 
 ## Compatibility
 

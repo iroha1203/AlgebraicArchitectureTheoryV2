@@ -4,7 +4,7 @@
 リポジトリ全体の語彙基準である [語彙ルール](../workflow/vocabulary.md) を前提とし、ArchSig 領域で **「一般的なソフトウェアエンジニアリング用語でも、標準的な数学用語でもない独自造語」** を外向け文書へ持ち込まないための言い換えと使い分けを一元管理する。
 
 > **適用範囲と段階分離**
-> - **段階 A（本規約の即時適用範囲）**: 外向け文書（`tools/archsig/README.md`、`tools/archsig/manual/`、`docs/tool/`）、同梱 SKILL（`tools/archsig/skills/archsig-observe/`）、CLI の説明文（ヘルプ・テキスト出力・メッセージ）、および QA・レビュー・PR の報告文章。v0.6.0 の統一 DSL・16 コマンド・`archsig.response/1` 識別子と本規約の標準表現を対応表で結びつける。
+> - **段階 A（本規約の即時適用範囲）**: 外向け文書（`tools/archsig/README.md`、`tools/archsig/manual/`、`docs/tool/`）、同梱 SKILL（`tools/archsig/skills/`）、CLI の説明文（ヘルプ・テキスト出力・メッセージ）、および QA・レビュー・PR の報告文章。v0.6.x（現行 v0.6.1、プロトコル仕様 `archsig/0.6.0`）の統一 DSL・16 コマンド・`archsig.response/1` 識別子と本規約の標準表現を対応表で結びつける。
 > - **段階 B（別検討）**: 一部の内部実装名・証跡サブキーの将来整理は、互換性を考慮して別タスクで扱う。
 
 ---
@@ -99,14 +99,14 @@ ArchSig の外向け説明で残す固有語は、次の 6 語（ツール名・
 | 初期化・整形 | `archsig init` | `archsig.workspace` と `schemas/` / `laws/` / `maps/` ディレクトリを生成する |
 | 初期化・整形 | `archsig fmt` | 統一 DSL（`.workspace`/`.atoms`/`.law`/`.archmap`/`.lock`）を正規整形・検査する |
 | 鮮度・記録 | `archsig lock` | `archsig.lock` を検査・追従・承認付き再ハッシュする（`--check` / `--relocate` / `--rehash --anchor`） |
-| 鮮度・記録 | `archsig record` | `.archmap` と `archsig.lock` を排他ロック下で原子的に更新する（単発・`--batch`・`--extends`・`--candidate`） |
+| 鮮度・記録 | `archsig record` | `.archmap` と `archsig.lock` を排他ロック下で原子的に更新する（単発・`--batch`・`--extends`・`--candidate`・`--on`・`--adopt`） |
 | 鮮度・記録 | `archsig status` | 静的検証・IR ダイジェスト・未観測項目・`archsig.lock` の鮮度を報告する（`--freshness`） |
-| 計算 | `archsig verify` | ルール検証・`view` 評価・部分評価・全語安全検査・閉境界不能性を判定する |
-| 計算 | `archsig solve` | 修復解探索・最小変更範囲・多目的最適化・不能診断・将来要求耐性を計算する |
+| 計算 | `archsig verify` | ルール検証（`--include-optional` 含む）・`view` 評価・部分評価・増分再検証・全語安全検査・閉境界不能性を判定する |
+| 計算 | `archsig solve` | 修復解探索（`--each-violating` 含む）・最小変更範囲・多目的最適化・不能診断・将来要求耐性を計算する |
 | 計算 | `archsig compose` | 分担モデル統合（`--assemble`）・複数 PR 統合（`--merge`）・可視性補完（`--visibility`）・内部置換（`--internal-replace`）・段階移行（`--migrate`）・読解比較（`--compare-reading`）を行う |
-| 計算 | `archsig triage` | 複数情報源の競合優先度付けと文脈別名同値性（`--aliases`）を解析する |
-| 計算 | `archsig plan-obs` | 未観測補完計画（`--from`）・多解釈適応計画（`--interpretation`）・線形実現復元（`--from-trace`）・公開境界十分性検査（`--check-fibers`）を行う |
-| 計算 | `archsig diff` | 変更ファイルからの影響範囲抽出（`--impact`）とスナップショット／候補間の差分比較を行う |
+| 計算 | `archsig triage` | 複数情報源の競合優先度付け・複数観測者比較（`--compare`）・文脈別名同値性（`--aliases`）を解析する |
+| 計算 | `archsig plan-obs` | 未観測補完計画（`--from`）・多解釈適応計画（`--interpretation`）・線形実現復元（`--from-trace`）・公開境界十分性検査（`--check-fibers`）・Law 駆動テスト設計（`--test-cases` / `--coverage`）を行う |
+| 計算 | `archsig diff` | 変更ファイル／Unified Diff からの影響範囲抽出（`--impact`, `--changed`, `--changed-diff`）とスナップショット／候補間の差分比較を行う |
 | 参照・検査 | `archsig show` | 保存済みハンドル（`h_...#0`）の候補・割当・`evidence` を表示する |
 | 参照・検査 | `archsig explain` | 保存済みハンドルの判定根拠（観測事実・適用範囲・バックエンド・再評価検算・`ir_sync`）をオフライン照会する |
 | 外部モデル検査連携 | `archsig tla` | ガード付き操作の TLA+ 仕様導出（`tla export`）と TLC ログ還流（`tla ingest`）を行う |
@@ -119,12 +119,12 @@ ArchSig の外向け説明で残す固有語は、次の 6 語（ツール名・
 
 | 利用目的 | 主コマンドと主要オプション | 返却される主な結果・証拠 |
 | --- | --- | --- |
-| **1. ルール検査・部分評価・全語安全性** | `archsig verify`（`--eval`, `--all-words`, `--closed-scope`, `--on`） | 成立 / 反証（1 行目起算 `locations[]`） / `missing_slots[]`、安定語長 |
-| **2. 修復候補探索・最適化・診断・将来耐性** | `archsig solve`（`--change`, `--optimize`, `--diagnose`, `--future-req`, `--rational-relax`） | 複数候補解（`h#0, h#1, ...`）、パレート境界、素数冪障害、`empty_witness` |
-| **3. 複数情報源の競合トリアージ・別名解析** | `archsig triage`（`--aliases`, `--correspondence`） | 極小衝突集合（MUS）、確認優先順位（`high_llm_candidate` 等）、別名同値類 |
+| **1. ルール検査・部分評価・全語安全性** | `archsig verify`（`--include-optional`, `--from-diff`, `--eval`, `--all-words`, `--closed-scope`, `--on`） | 成立 / 反証（1 行目起算 `locations[]`） / `missing_slots[]`、非ブロッキング `optional` 警告、安定語長 |
+| **2. 修復候補探索・最適化・診断・将来耐性** | `archsig solve`（`--change`, `--each-violating`, `--optimize`, `--diagnose`, `--why-not`, `--future-req`, `--rational-relax`） | 複数候補解（`h#0, h#1, ...`）、パレート境界、素数冪障害、`empty_witness` |
+| **3. 複数情報源の競合トリアージ・別名解析** | `archsig triage`（`--compare`, `--aliases`, `--correspondence`）＋ `record --adopt` | 極小衝突集合（MUS）、確認優先順位（`high_llm_candidate` 等）、判定反転スロット、`human_adopted` 昇格、別名同値類 |
 | **4. チーム分担統合・複数 PR 統合・内部置換・段階移行** | `archsig compose`（`--assemble`, `--merge`, `--visibility`, `--internal-replace`, `--migrate`, `--compare-reading`） | 統合モデル、競合／橋渡し計画、最小追加公開境界、非等価置換反例 |
-| **5. 追加観測計画・多解釈・トレース復元** | `archsig plan-obs`（`--from`, `--interpretation`, `--from-trace`, `--check-fibers`） | 不足スロット計画、適応的決定木、最小線形実現、公開境界分離反例 |
-| **6. 変更影響分析・再検証差分** | `archsig diff`（`--impact`, `<s1> <s2>`, `<s1> --on <h>`） | 影響を受ける設計ルール宣言（`impacted_law_decl`）、改善・退行・SNF 再利用 |
+| **5. 追加観測計画・多解釈・トレース復元・QA テスト設計** | `archsig plan-obs`（`--from`, `--interpretation`, `--from-trace`, `--check-fibers`, `--test-cases`, `--coverage`） | 不足スロット計画、適応的決定木、最小線形実現、公開境界分離反例、Law 駆動テスト仕様 |
+| **6. 変更影響分析・再検証差分** | `archsig diff`（`--impact`, `--changed`, `--changed-diff`, `<s1> <s2>`, `<s1> --on <h>`） | 影響を受ける設計ルール宣言（`impacted_law_decl`）、改善・退行・SNF 再利用 |
 | **7. ガード付き状態遷移の有界モデル検査連携** | `archsig tla export` / `archsig tla ingest` | `.tla`/`.cfg`/`tla-mapping.json`、反例・デッドロック・境界超過還流、`TlcCheckRecord` |
 
 ---
@@ -163,7 +163,7 @@ QA 結果・完了報告・PR 本文・レビュー要約など、**判断や確
 
 - [語彙ルール（リポジトリ横断）](../workflow/vocabulary.md)
 - [Tooling 編集ガイドライン](guideline.md)
-- [ArchSig v0.6.0 I/O 仕様](archsig_v0_6_0_io/README.md)
+- [ArchSig v0.6.x I/O 仕様（`archsig/0.6.0`）](archsig_v0_6_0_io/README.md)
 - [ArchSig v0.6.1 実装 README](../../tools/archsig/README.md)
 - [同梱観測 SKILL](../../tools/archsig/skills/archsig-observe/SKILL.md)
 - [基礎概念（AGENTS.md）](../../AGENTS.md#基礎概念)

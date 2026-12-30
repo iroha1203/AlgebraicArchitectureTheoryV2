@@ -2,7 +2,7 @@
 
 [← 第 4 章: 入出力の仕組みと読み方](04-inputs-and-outputs.md) | [目次へ戻る](README.md) | [第 6 章: CLI コマンドリファレンスへ進む →](06-cli-and-queries.md)
 
-日常開発の仕様チェック・層構造・PR 差分といった基本ワークフローから、Law 駆動 QA テスト設計・越境監査・結合制約の無回帰修復・3 枝並行 PR 合流・段階移行・TLA+ 連携といった高度な実戦課題まで、全 13 シナリオを **3 段階** に整理しています。同梱の [アセット検証スクリプト](../../skills/_shared/scripts/verify-assets.sh) で全アセット（UC-1〜UC-12）をそのまま手元で再現できます。高度な診断コードと大規模チューニング指針は [第 7 章](07-troubleshooting.md) を参照してください。
+日常開発の仕様チェック・層構造・PR 差分といった基本ワークフローから、Law 駆動 QA テスト設計・越境監査・結合制約の無回帰修復・3 枝並行 PR 合流・段階移行・TLA+ 連携といった高度な実戦課題まで、全 13 シナリオを **3 段階** に整理しています。同梱の [アセット検証スクリプト](../../skills/_shared/scripts/verify-assets.sh) で全アセット（UC-1〜UC-12 および `profile-production-hardening`）をそのまま手元で再現できます。高度な診断コードと大規模チューニング指針は [第 7 章](07-troubleshooting.md) を参照してください。
 
 ## やりたいことから逆引きする早見表
 
@@ -12,15 +12,15 @@
 | ---: | --- | --- | --- | --- |
 | 1 | 仕様書・設計規約・前提条件をコードが守っているか確認したい | [シナリオ 1](#シナリオ-1-仕様書や業務ルールを実装コードが守っているか検証する) | `record`, `verify` | `archsig-spec-check` |
 | 2 | レイヤードアーキテクチャの依存方向・所有関係・ファンアウト上限を守りたい | [シナリオ 2](#シナリオ-2-レイヤードアーキテクチャの依存方向所有関係ファンアウト上限を守る) | `verify`, `solve` | `archsig-spec-check` / `archsig-design-explore` |
-| 5 | コード変更後に影響するルールだけ絞り込み、内部リファクタの安全性を確かめたい | [シナリオ 5](#シナリオ-5-コード変更後の影響範囲を絞り込みリファクタリングの安全性を確かめる) | `status`, `lock`, `diff`, `verify --from-diff`, `compose --internal-replace` | `archsig-diff-check` |
-| 6 | 静的解析・LLM 読解・仕様書の食い違いを優先順位付けして潰したい | [シナリオ 6](#シナリオ-6-静的解析llm-読解仕様書の食い違いを優先順位付けして潰す) | `record --candidate`, `triage`, `diff` | `archsig-spec-check` |
+| 5 | コード変更後に影響するルールだけ絞り込み、内部リファクタの安全性を確かめたい | [シナリオ 5](#シナリオ-5-コード変更後の影響範囲を絞り込みリファクタリングの安全性を確かめる) | `status`, `lock`, `diff --impact --changed-diff -`, `verify --from-diff`, `compose --internal-replace` | `archsig-diff-check` |
+| 6 | 静的解析・LLM 読解・複数観測者・仕様書の食い違いを優先順位付けして収束させたい | [シナリオ 6](#シナリオ-6-静的解析llm-読解仕様書の食い違いを優先順位付けして潰す) | `record --candidate`, `triage`, `triage --compare`, `record --adopt`, `diff` | `archsig-spec-check` |
 
 ### 第 2 段階: 修復・品質保証（QA）・越境監査・段階検証
 
 | # | 現場の課題・やりたいこと | シナリオ | 主コマンド | 推奨 SKILL |
 | ---: | --- | --- | --- | --- |
-| 3 | ルール違反を壊さず直す修正案を探し、最小の変更範囲・コストに絞りたい | [シナリオ 3](#シナリオ-3-ルール違反の修正案を探し最小の変更範囲コストに絞る) | `solve`, `solve --optimize`, `solve --from`, `explain`, `verify --on` | `archsig-design-explore` |
-| 13 | Terraform・K8s YAML・アプリ越境で本番硬化監査し、QA 盲点検出・差分 QA 圧縮・上書き保護を回したい | [シナリオ 13](#シナリオ-13-iac設定アプリ越境の本番硬化監査と差分駆動-qa-テスト圧縮) | `verify`, `plan-obs --coverage`, `diff --impact`, `plan-obs --test-cases --from-diff` | `archsig-spec-check` / `archsig-test-design` |
+| 3 | ルール違反を壊さず直す修正案を探し、最小の変更範囲・コストに絞りたい（複数個体の独立修復含む） | [シナリオ 3](#シナリオ-3-ルール違反の修正案を探し最小の変更範囲コストに絞る) | `solve`, `solve --each-violating`, `solve --optimize`, `solve --from`, `explain`, `verify --on` | `archsig-design-explore` |
+| 13 | Terraform・K8s YAML・アプリ越境で本番硬化監査（必須／推奨分離含む）し、QA 盲点検出・差分 QA 圧縮・上書き保護を回したい | [シナリオ 13](#シナリオ-13-iac設定アプリ越境の本番硬化監査と差分駆動-qa-テスト圧縮) | `verify --include-optional`, `plan-obs --coverage`, `diff --impact --changed-diff -`, `plan-obs --test-cases --from-diff` | `archsig-spec-check` / `archsig-test-design` |
 | 7 | 大規模コードを全部読まずに段階検証し、任意長操作や局所修正の安全性を確かめたい | [シナリオ 7](#シナリオ-7-コード全体を読まずに段階検証し操作や局所修正の安全性を確かめる) | `verify`, `verify --all-words`, `verify --closed-scope`, `plan-obs` | `archsig-spec-check` / `archsig-observe` |
 | 9 | Go・TypeScript・Rust 混在のサービス横断で整合性と ID 同一性を確認したい | [シナリオ 9](#シナリオ-9-多言語マイクロサービス横断で整合性と-id-同一性を確認する) | `verify`, `triage --aliases` | `archsig-observe` |
 
@@ -62,12 +62,16 @@
 
 ## シナリオ 3: ルール違反の修正案を探し、最小の変更範囲・コストに絞る
 
-- **こんな場面で**: 仕様違反が見つかったが、触ってよい設定やフィールドは限られている。既存のルールを壊さずに直せる具体的な修正案をいくつか比較し、変更箇所やコストが最小の案を選んでからコードへ反映したい。
+- **こんな場面で**: 仕様違反が見つかったが、触ってよい設定やフィールドは限られている。既存のルールを壊さずに直せる具体的な修正案をいくつか比較し、変更箇所やコストが最小の案を選んでからコードへ反映したい。また、複数サービス・複数エンティティが同時に違反しているときに、独立修復できる個体群を 1 回の実行でまとめてパッチ化したい。
 - **サンプルアセット**: `skills/_shared/assets/uc3-solve-optimize-future/`
 - **進め方**:
-  1. **修正候補を探索する**: `archsig solve --change Rules.fix_pair --snapshot v0` を実行すると、制約を満たす修正案がインデックス付きハンドル `h_...#0, #1, ...` として返ります（`Bool`/有限 `data` と `Z`/`Q`/`Fp` の混在パラメータや非線形制約にも対応）。
+  1. **修正候補を探索する**: `archsig solve --change Rules.fix_pair --snapshot v0` を実行すると、制約を満たす修正案がインデックス付きハンドル `h_...#0, #1, ...` として返ります（ベースライン維持で変更差分が最小の候補が優先され、`Bool`/有限 `data` と `Z`/`Q`/`Fp` の混在パラメータや非線形制約にも対応）。
   2. **根拠を確認し、適用前に元ルール上で再検証する**: `archsig show h#0` で割当値を確認し、`archsig explain h -H` で根拠・適用範囲を確認したうえで、`archsig verify --on h#0` を実行して全ルールが通ることを事前に確かめます。
   3. **変更範囲とコストを最小化し具体パッチへ実体化する**: `archsig solve --change Rules.fix_pair --snapshot v0 --optimize scope,cost` で最小変更範囲・コストのパレート最適案を比較し、選んだ候補を `archsig solve --from <pareto>#0` で具体パッチへ展開して再検証できます。
+  4. **複数個体の同時違反を一括独立修復する**: 単一エンティティ引数の `change` に対し複数個体が同時に違反している場合は、`--each-violating` を使います。違反個体を自動抽出して（`--jobs` 決定論並列に）個別修復・合成し、フルスナップショット上で全対象不変条件を再評価した単一ハンドルを返します（結合制約違反や修復不能個体がある場合は fail-closed で停止）。
+     ```sh
+     archsig solve --change FleetLaw.fix_svc --snapshot v1 --each-violating --jobs 4 -H
+     ```
 
 ## シナリオ 4: 手元の変更案が通らない理由を突き止め、将来の仕様変更に耐える設計を比べる
 
@@ -85,22 +89,38 @@
 - **進め方**:
   1. **陳腐化を検出する**: `archsig status --freshness` を実行すると、行位置だけずれた箇所（`line_shifted`）と中身が書き換わった箇所（`stale_content`）を区別して報告します（exit `1`）。この状態で通常の `archsig lock` は既存アンカーを無断上書きせず安全停止します。
   2. **行移動だけを安全に追従する**: `archsig lock --relocate` で、内容が変わっていない行移動だけを `.archmap` と `archsig.lock` の双方へ原子的に追従します。
-  3. **影響するルールだけを検証し、修正前後を比較する**: `archsig diff --impact`（ハンドル `<h_dif>` を発行）で変更ファイルから影響を受ける設計ルール宣言だけを抽出し、`archsig verify --from-diff <h_dif>` で対象ルールのみを高速に再検証します。修正後のスナップショットを記録したら `archsig diff v0 v1 [--snf-reuse]` で解消（`invariant_fixed`）や退行（`invariant_regression`）を確認します。
+  3. **Unified Diff ハンク行粒度で影響ルールを絞り込み、増分再検証・前後比較を行う**: PR やローカル変更では `git diff -U0` を `diff --impact --changed-diff -` へ渡すことで、登録アンカーと区間が重なる宣言だけを精密に抽出できます（アンカー外の変更は不要に巻き込まず `unmodeled_changed_path` として分離報告）。続けて `verify --from-diff <h_dif>` で影響宣言だけを再評価し、修正後のスナップショットを記録したら `archsig diff v0 v1 [--snf-reuse]` で解消（`invariant_fixed`）や退行（`invariant_regression`）を確認します。
+     ```sh
+     git diff -U0 | archsig diff --impact --changed-diff -
+     archsig verify --from-diff <h_dif> [--baseline <h_ver_base>] -H
+     ```
+     > 軽量な単一スカラー不変条件だけの小規模モデルでは全件 `verify` 自体が高速なため、ベースライン読込固定費が支配的になることがあります。増分経路はペアワイズ・多重全称評価を含む高負荷モデルでの高速化や、`plan-obs --test-cases --from-diff` による QA テスト仕様圧縮で特に大きな効果を発揮します。
   4. **公開 API を固定した内部差し替えを検証する**: `archsig compose --internal-replace --expose BeforeLaw.pub_api --before-law BeforeLaw --after-law AfterLaw` で、外部から見える振る舞いを保ったまま内部実装を置き換えられるか確認します。
 
 ## シナリオ 6: 静的解析・LLM 読解・仕様書の食い違いを優先順位付けして潰す
 
-- **こんな場面で**: コンパイラや Linter の出力、AI のコード読解結果、仕様書の記述が食い違っている。どれが正しいか人間が確認するにあたり、優先度の高い箇所から効率よく片付けたい。
+- **こんな場面で**: コンパイラや Linter の出力、AI のコード読解結果、仕様書の記述が食い違っている。あるいは、複数の担当者や独立した LLM 観測者（セキュリティ監査役・アーキテクト・QA など）が同じコードベースを読んだ結果、曖昧な意味スロットで判定が割れてしまった。確認すべき最小箇所を優先度付きで絞り込み、人間が確定した判断を安全に昇格させたい。
 - **サンプルアセット**: `skills/_shared/assets/uc5-triage-conflicts/`
 - **進め方**:
-  1. 確定前の読解結果や食い違う値を `--candidate` として記録します（`via static_analysis` と `via llm_candidate` を明確に分離）。
+  1. **未確定の読解候補を分離記録する**: 確定前の読解結果や食い違う値（数値・`Bool`・有限 enum・有限 `Text` 候補を含む）を `--candidate` として記録します（`via static_analysis` と `via llm_candidate` を明確に分離）。
      ```sh
      archsig record --map maps/cfg.archmap --snapshot v1 --candidate \
        --origin o_llm --mode proposed --via llm_candidate --at src/cfg.rs:2-2 \
        --set o1.discount=10
      ```
-  2. `archsig triage --snapshot v1` を実行すると、矛盾を引き起こしている最小セット（MUS）と、人間が確認すべき優先順位（未確定の LLM 読解候補 `high_llm_candidate` を最優先、1-based 実コード行範囲付き）が返ります。
-  3. 該当行を人間が確認して `record --remove candidate` または `record --snapshot v2 --extends v1` で確定値を記録し、`archsig diff v1 v2` で競合が解消し `established` になったことを確認します。
+  2. **競合トリアージまたは複数観測者スナップショット比較を実行する**:
+     - 単一スナップショット内の候補競合: `archsig triage --snapshot v1` を実行すると、矛盾を引き起こしている最小セット（MUS）と確認優先順位（`high_llm_candidate` を最優先、1-based 実コード行範囲付き）が返ります。
+     - 複数観測者のスナップショット比較: `archsig triage --compare obs_auditor obs_architect obs_qa` を実行すると、スナップショット間の値・由来の差分と `verify` 判定を比較し、一致時は `established`（exit `0`）、分裂時は `established`/`refuted` の判定反転を伴うスロットを最優先で抽出して採用候補（3 観測者以上の多数決案を含む）を提示します。
+     ```sh
+     archsig triage --compare obs_auditor obs_architect obs_qa -H
+     ```
+  3. **人間が確認した判断を `human_adopted` へ昇格して差分検証する**: 該当行と運用前提（例: 直接 HTTP か TLS プロキシ前提か）を人間が確認したら、`record --adopt` で `triage` / `triage --compare` の候補を `observed via human_adopted` として原子追記します（対象スロットの競合候補も自動整理されます）。
+     ```sh
+     archsig record --map maps/cfg.archmap --adopt <h_tri>#0 \
+       --snapshot v2 --extends v1 --origin human_adjudicated
+     archsig diff v1 v2 -H
+     ```
+     `archsig diff v1 v2 -H` で競合が解消し `established` になったことを確認できます（単発の候補除去には `record --remove candidate` も利用できます）。
 
 ## シナリオ 7: コード全体を読まずに段階検証し、操作や局所修正の安全性を確かめる
 
@@ -180,19 +200,25 @@
 
 ## シナリオ 13: IaC・設定・アプリ越境の本番硬化監査と差分駆動 QA テスト圧縮
 
-- **こんな場面で**: Terraform（`infra/storage.tf`）、Kubernetes YAML（`deploy/app.yaml`）、TypeScript アプリコード（`src/session.ts`）にまたがる本番セキュリティ硬化基準を 1 つの Law で継続監査し、テスト観測の盲点抽出・PR 差分に絞った QA テスト圧縮・LLM 候補による静的解析事実の誤上書き防止まで自動化したい。
-- **サンプルアセット**: `skills/_shared/assets/uc12-cross-domain-hardening/`
+- **こんな場面で**: Terraform（`infra/storage.tf`）、Kubernetes YAML（`deploy/app.yaml`）、TypeScript アプリコード（`src/session.ts`）にまたがる本番セキュリティ硬化基準を 1 つの Law で継続監査し、必須要件と推奨・開発用デフォルト設定の差分分離、テスト観測の盲点抽出、PR 差分に絞った QA テスト圧縮、LLM 候補による静的解析事実の誤上書き防止まで自動化したい。
+- **サンプルアセット**: `skills/_shared/assets/uc12-cross-domain-hardening/`（越境硬化・QA 圧縮）、`skills/_shared/assets/profile-production-hardening/`（必須／推奨分離スターター）
 - **進め方**:
-  1. **非コード＋多言語の越境監査を実行する**: `archsig verify --snapshot v1_dev_defaults -H` を実行すると、3 ファイルそれぞれ（`infra/storage.tf`, `deploy/app.yaml`, `src/session.ts`）の本番硬化ギャップを 1-based 行範囲付きで同時報告します。硬化済みスナップショット `v2_hardened` は exit `0` になります。
+  1. **必須要件と推奨チェックを分けて本番硬化監査を実行する**: `uc12-cross-domain-hardening` で `archsig verify --snapshot v1_dev_defaults -H` を実行すると、3 ファイルそれぞれ（`infra/storage.tf`, `deploy/app.yaml`, `src/session.ts`）の本番硬化ギャップを 1-based 行範囲付きで同時報告します（硬化済み `v2_hardened` は exit `0`）。また、`profile-production-hardening` のように必須要件（`invariant required`）と推奨・フレームワーク開発用デフォルト設定の確認（`invariant optional`）を分けて定義しておくと、`archsig lock` でロックを生成したうえで `verify --include-optional --locked` を実行し、`required` 全成立時に exit `0` を維持したまま `optional` の違反・未観測を非ブロッキング `warning` として併記監査できます。
+     ```sh
+     archsig lock
+     archsig verify --snapshot v_dev_defaults --include-optional --locked -H
+     ```
+     > 本番硬化プロファイルは上流 OSS のゼロデイ探索用 CVE ファザーの代替ではなく、自プロジェクトの本番セキュリティ／コンプライアンス基準とフレームワークの開発用デフォルト設定や仕様・解釈上の落とし穴（例: 文字列 `"false"` を真と評価する型変換の罠）との差分を継続監査する用途に適しています。
   2. **Law 駆動 QA テスト仕様と観測盲点を診断する**:
      ```sh
      archsig plan-obs --test-cases --snapshot v2_hardened -H
      archsig plan-obs --coverage --snapshot v2_hardened --expose HardeningLaw.session_surface -H
      ```
      `--coverage` は公開観測に含まれていないフィールドによる識別不能ペア（`fiber_unseparated`）と最小追加観測（`web_sess.cookie_samesite`, `web_sess.cors_wildcard`）を自動提案します。
-  3. **PR 差分に関係するテスト仕様だけへ圧縮する**: スナップショット起点オリジンを変更頻度の低いマニフェスト（`config/manifest.yaml`）に置くことで、`src/session.ts` 編集時の `diff --impact` → `plan-obs --test-cases --from-diff` が関係するセッション系ルールのテストケース（11 件）だけに絞り込まれます。
+  3. **PR 差分に関係するテスト仕様だけへ圧縮する**: スナップショット起点オリジンを変更頻度の低いマニフェスト（`config/manifest.yaml`）に置き、PR 差分では Unified Diff ハンク行粒度（`diff --impact --changed-diff -`）を使うことで、アンカー外ハンクの波及を防ぎつつ `src/session.ts` 編集時の `plan-obs --test-cases --from-diff` を関係するセッション系ルールのテストケース（11 件）だけに絞り込めます。
      ```sh
-     archsig diff --impact --changed src/session.ts
+     git diff -U0 | archsig diff --impact --changed-diff -
+     # ファイルパス指定も可能: archsig diff --impact --changed src/session.ts
      archsig plan-obs --test-cases --from-diff <h_dif> --snapshot v2_hardened -H
      ```
-  4. **異なる取得手段による上書き防止で LLM 観測ゆらぎを遮断する**: `static_analysis` で確定したスロットへ異なる値の `llm_candidate` を上書きしようとすると exit `65`（`cross_origin_overwrite_blocked`）で自動遮断され、`--candidate` ＋ `archsig triage` による安全な競合解決へ誘導されます。
+  4. **異なる取得手段による上書き防止で LLM 観測ゆらぎを遮断する**: `static_analysis` で確定したスロットへ異なる値の `llm_candidate` を上書きしようとすると exit `65`（`cross_origin_overwrite_blocked`）で自動遮断され、`--candidate` ＋ `archsig triage`（または複数観測者の `triage --compare` → `record --adopt`）による安全な競合解決へ誘導されます。
