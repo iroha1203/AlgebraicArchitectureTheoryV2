@@ -226,82 +226,14 @@ fn solve_observation_task_inner(
         raw_obs_matrix.push(row);
     }
 
-    let (obs_decls, obs_matrix): (
-        Vec<&crate::ir::observation::CandidateObservationDecl>,
-        Vec<Vec<Vec<ScalarVal>>>,
-    ) = if dedup_queries {
-        let mut groups: BTreeMap<Vec<Vec<usize>>, Vec<usize>> = BTreeMap::new();
-        for oi in 0..raw_obs_decls.len() {
-            let mut buckets: BTreeMap<Vec<String>, Vec<usize>> = BTreeMap::new();
-            for (ui, row) in raw_obs_matrix.iter().enumerate() {
-                let key: Vec<String> = row[oi].iter().map(ScalarVal::to_display).collect();
-                buckets.entry(key).or_default().push(ui);
+    let (obs_decls, obs_matrix) = if dedup_queries {
+        match dedup_observation_queries(raw_obs_decls, raw_obs_matrix, max_obs_indices, &mut checks)
+        {
+            Ok(res) => res,
+            Err(reason) => {
+                return undetermined_obs(coeff_domain, point_domain, checks, provenance, reason);
             }
-            if buckets.len() <= 1 {
-                continue;
-            }
-            let mut part: Vec<Vec<usize>> = buckets.into_values().collect();
-            part.sort();
-            groups.entry(part).or_default().push(oi);
         }
-        let mut kept: Vec<usize> = Vec::with_capacity(groups.len());
-        for mut members in groups.into_values() {
-            members.sort_by(|&a, &b| {
-                let ca = raw_obs_decls[a]
-                    .cost
-                    .clone()
-                    .unwrap_or_else(|| BigInt::from(1));
-                let cb = raw_obs_decls[b]
-                    .cost
-                    .clone()
-                    .unwrap_or_else(|| BigInt::from(1));
-                ca.cmp(&cb).then(a.cmp(&b))
-            });
-            kept.push(members[0]);
-        }
-        kept.sort_unstable();
-        if kept.len() > max_obs_indices {
-            let reason = SilenceReason::ResourceLimitExceeded {
-                limit_name: "max_obs_indices".to_owned(),
-                limit: max_obs_indices as u64,
-                observed: kept.len() as u64,
-                detail: format!(
-                    "deduplicated candidate observation count {} (from {}) exceeds enumeration index limit ({max_obs_indices})",
-                    kept.len(),
-                    raw_obs_decls.len()
-                ),
-            };
-            checks.push(ApplicabilityCheck::failed(
-                "observation_indices_within_limit",
-                MathClause::G142G6,
-                reason.code(),
-            ));
-            return undetermined_obs(coeff_domain, point_domain, checks, provenance, reason);
-        }
-        if kept.len() > u64::BITS as usize {
-            let reason = SilenceReason::FiniteEnumerationOutOfScope {
-                detail: format!(
-                    "deduplicated candidate observation count {} exceeds 64-bit observation index mask",
-                    kept.len()
-                ),
-            };
-            checks.push(ApplicabilityCheck::failed(
-                "observation_indices_within_limit",
-                MathClause::G142G6,
-                reason.code(),
-            ));
-            return undetermined_obs(coeff_domain, point_domain, checks, provenance, reason);
-        }
-        checks.push(ApplicabilityCheck::passed(
-            "observation_indices_within_limit",
-            MathClause::G142G6,
-        ));
-        let decls: Vec<_> = kept.iter().map(|&oi| &raw_obs_decls[oi]).collect();
-        let mat: Vec<Vec<Vec<ScalarVal>>> = raw_obs_matrix
-            .into_iter()
-            .map(|row| kept.iter().map(|&oi| row[oi].clone()).collect())
-            .collect();
-        (decls, mat)
     } else {
         (raw_obs_decls.iter().collect(), raw_obs_matrix)
     };
@@ -328,58 +260,23 @@ fn solve_observation_task_inner(
         }
     }
 
-    // 異判定対 D_R と各対の分離添字ビットマスク D_d を軽量インデックスで収集する。
-    // `max_pairs` 指定時は先頭 `max_pairs` 件のインデックスのみ保持し、総件数は `pair_count` で集計する。
-    let mut pair_count: usize = 0;
-    let mut pair_records: Vec<(u64, usize, usize, usize)> = match max_pairs {
-        Some(cap) => Vec::with_capacity(cap.min(64)),
-        None => Vec::new(),
-    };
-    let mut mask_to_rep: BTreeMap<u64, (usize, usize, usize)> = BTreeMap::new();
-    let mut first_insuff: Option<(usize, usize, usize)> = None;
-    for (ci, _) in c_list.iter().enumerate() {
-        if let Err(reason) = crate::control::check_cancelled_silence("observation_diff_pairs") {
+    let CollectedDistinguishingPairs {
+        pair_count,
+        pair_records,
+        mask_to_rep,
+        first_insuff,
+    } = match collect_distinguishing_pairs(
+        c_list.len(),
+        u_list.len(),
+        &chi_table,
+        &obs_matrix,
+        max_pairs,
+    ) {
+        Ok(res) => res,
+        Err(reason) => {
             return undetermined_obs(coeff_domain, point_domain, checks, provenance, reason);
         }
-        for ua in 0..u_list.len() {
-            if ua & 31 == 0
-                && let Err(reason) =
-                    crate::control::check_cancelled_silence("observation_diff_pairs")
-            {
-                return undetermined_obs(coeff_domain, point_domain, checks, provenance, reason);
-            }
-            for ub in (ua + 1)..u_list.len() {
-                if chi_table[ua][ci] == chi_table[ub][ci] {
-                    continue;
-                }
-                let (pass_idx, fail_idx) = if chi_table[ua][ci] {
-                    (ua, ub)
-                } else {
-                    (ub, ua)
-                };
-                let mut d_mask: u64 = 0;
-                for (oi, (vp, vf)) in obs_matrix[pass_idx]
-                    .iter()
-                    .zip(&obs_matrix[fail_idx])
-                    .enumerate()
-                {
-                    if vp != vf {
-                        d_mask |= 1u64 << oi;
-                    }
-                }
-                if d_mask == 0 && first_insuff.is_none() {
-                    first_insuff = Some((ci, pass_idx, fail_idx));
-                }
-                mask_to_rep
-                    .entry(d_mask)
-                    .or_insert((ci, pass_idx, fail_idx));
-                pair_count += 1;
-                if max_pairs.is_none_or(|cap| pair_records.len() < cap) {
-                    pair_records.push((d_mask, ci, pass_idx, fail_idx));
-                }
-            }
-        }
-    }
+    };
 
     let law_readout_cmp = match compute_law_readout_comparison(
         task,
@@ -513,9 +410,211 @@ fn solve_observation_task_inner(
         }
     };
 
+    let (minimal_sets, cost_ranked_sets) = build_minimal_observation_sets(
+        &minimal_masks,
+        &obs_decls,
+        &unique_masks,
+        &mask_to_rep,
+        has_costs,
+        &build_summary,
+    );
+
+    let pair_summaries: Vec<DistinguishingPairSummary> = pair_records
+        .iter()
+        .take(max_pairs.unwrap_or(usize::MAX))
+        .map(|&(dm, ci, p, f)| build_summary(dm, ci, p, f))
+        .collect();
+
+    SolverOutcome {
+        verdict: Verdict::Established,
+        coeff_domain,
+        point_domain,
+        applicability: checks,
+        provenance,
+        residual_ideal: vec![],
+        empty_witness: None,
+        restored: None,
+        interaction: None,
+        detail: SolverDetail::Observations(Box::new(ObservationOutcomeDetail {
+            sufficient: true,
+            distinguishing_pair_count: pair_count,
+            distinguishing_pairs: pair_summaries,
+            insufficiency_witness: None,
+            minimal_sufficient_sets: minimal_sets,
+            cost_ranked_sets,
+            law_readout_comparison: law_readout_cmp,
+        })),
+    }
+}
+
+type DedupObsResult<'a> = (
+    Vec<&'a crate::ir::observation::CandidateObservationDecl>,
+    Vec<Vec<Vec<ScalarVal>>>,
+);
+
+fn dedup_observation_queries<'a>(
+    raw_obs_decls: &'a [crate::ir::observation::CandidateObservationDecl],
+    raw_obs_matrix: Vec<Vec<Vec<ScalarVal>>>,
+    max_obs_indices: usize,
+    checks: &mut Vec<ApplicabilityCheck>,
+) -> Result<DedupObsResult<'a>, SilenceReason> {
+    let mut groups: BTreeMap<Vec<Vec<usize>>, Vec<usize>> = BTreeMap::new();
+    for oi in 0..raw_obs_decls.len() {
+        let mut buckets: BTreeMap<Vec<String>, Vec<usize>> = BTreeMap::new();
+        for (ui, row) in raw_obs_matrix.iter().enumerate() {
+            let key: Vec<String> = row[oi].iter().map(ScalarVal::to_display).collect();
+            buckets.entry(key).or_default().push(ui);
+        }
+        if buckets.len() <= 1 {
+            continue;
+        }
+        let mut part: Vec<Vec<usize>> = buckets.into_values().collect();
+        part.sort();
+        groups.entry(part).or_default().push(oi);
+    }
+    let mut kept: Vec<usize> = Vec::with_capacity(groups.len());
+    for mut members in groups.into_values() {
+        members.sort_by(|&a, &b| {
+            let ca = raw_obs_decls[a]
+                .cost
+                .clone()
+                .unwrap_or_else(|| BigInt::from(1));
+            let cb = raw_obs_decls[b]
+                .cost
+                .clone()
+                .unwrap_or_else(|| BigInt::from(1));
+            ca.cmp(&cb).then(a.cmp(&b))
+        });
+        kept.push(members[0]);
+    }
+    kept.sort_unstable();
+    if kept.len() > max_obs_indices {
+        let reason = SilenceReason::ResourceLimitExceeded {
+            limit_name: "max_obs_indices".to_owned(),
+            limit: max_obs_indices as u64,
+            observed: kept.len() as u64,
+            detail: format!(
+                "deduplicated candidate observation count {} (from {}) exceeds enumeration index limit ({max_obs_indices})",
+                kept.len(),
+                raw_obs_decls.len()
+            ),
+        };
+        checks.push(ApplicabilityCheck::failed(
+            "observation_indices_within_limit",
+            MathClause::G142G6,
+            reason.code(),
+        ));
+        return Err(reason);
+    }
+    if kept.len() > u64::BITS as usize {
+        let reason = SilenceReason::FiniteEnumerationOutOfScope {
+            detail: format!(
+                "deduplicated candidate observation count {} exceeds 64-bit observation index mask",
+                kept.len()
+            ),
+        };
+        checks.push(ApplicabilityCheck::failed(
+            "observation_indices_within_limit",
+            MathClause::G142G6,
+            reason.code(),
+        ));
+        return Err(reason);
+    }
+    checks.push(ApplicabilityCheck::passed(
+        "observation_indices_within_limit",
+        MathClause::G142G6,
+    ));
+    let decls: Vec<_> = kept.iter().map(|&oi| &raw_obs_decls[oi]).collect();
+    let mat: Vec<Vec<Vec<ScalarVal>>> = raw_obs_matrix
+        .into_iter()
+        .map(|row| kept.iter().map(|&oi| row[oi].clone()).collect())
+        .collect();
+    Ok((decls, mat))
+}
+
+struct CollectedDistinguishingPairs {
+    pair_count: usize,
+    pair_records: Vec<(u64, usize, usize, usize)>,
+    mask_to_rep: BTreeMap<u64, (usize, usize, usize)>,
+    first_insuff: Option<(usize, usize, usize)>,
+}
+
+fn collect_distinguishing_pairs(
+    c_len: usize,
+    u_len: usize,
+    chi_table: &[Vec<bool>],
+    obs_matrix: &[Vec<Vec<ScalarVal>>],
+    max_pairs: Option<usize>,
+) -> Result<CollectedDistinguishingPairs, SilenceReason> {
+    // 異判定対 D_R と各対の分離添字ビットマスク D_d を軽量インデックスで収集する。
+    // `max_pairs` 指定時は先頭 `max_pairs` 件のインデックスのみ保持し、総件数は `pair_count` で集計する。
+    let mut pair_count: usize = 0;
+    let mut pair_records: Vec<(u64, usize, usize, usize)> = match max_pairs {
+        Some(cap) => Vec::with_capacity(cap.min(64)),
+        None => Vec::new(),
+    };
+    let mut mask_to_rep: BTreeMap<u64, (usize, usize, usize)> = BTreeMap::new();
+    let mut first_insuff: Option<(usize, usize, usize)> = None;
+    for ci in 0..c_len {
+        crate::control::check_cancelled_silence("observation_diff_pairs")?;
+        for ua in 0..u_len {
+            if ua & 31 == 0 {
+                crate::control::check_cancelled_silence("observation_diff_pairs")?;
+            }
+            for ub in (ua + 1)..u_len {
+                if chi_table[ua][ci] == chi_table[ub][ci] {
+                    continue;
+                }
+                let (pass_idx, fail_idx) = if chi_table[ua][ci] {
+                    (ua, ub)
+                } else {
+                    (ub, ua)
+                };
+                let mut d_mask: u64 = 0;
+                for (oi, (vp, vf)) in obs_matrix[pass_idx]
+                    .iter()
+                    .zip(&obs_matrix[fail_idx])
+                    .enumerate()
+                {
+                    if vp != vf {
+                        d_mask |= 1u64 << oi;
+                    }
+                }
+                if d_mask == 0 && first_insuff.is_none() {
+                    first_insuff = Some((ci, pass_idx, fail_idx));
+                }
+                mask_to_rep
+                    .entry(d_mask)
+                    .or_insert((ci, pass_idx, fail_idx));
+                pair_count += 1;
+                if max_pairs.is_none_or(|cap| pair_records.len() < cap) {
+                    pair_records.push((d_mask, ci, pass_idx, fail_idx));
+                }
+            }
+        }
+    }
+    Ok(CollectedDistinguishingPairs {
+        pair_count,
+        pair_records,
+        mask_to_rep,
+        first_insuff,
+    })
+}
+
+fn build_minimal_observation_sets<F>(
+    minimal_masks: &[u64],
+    obs_decls: &[&crate::ir::observation::CandidateObservationDecl],
+    unique_masks: &[u64],
+    mask_to_rep: &BTreeMap<u64, (usize, usize, usize)>,
+    has_costs: bool,
+    build_summary: &F,
+) -> (Vec<MinimalObservationSet>, Vec<CostRankedObservationSet>)
+where
+    F: Fn(u64, usize, usize, usize) -> DistinguishingPairSummary,
+{
     let mut minimal_sets = Vec::with_capacity(minimal_masks.len());
     let mut ranked_entries: Vec<(BigInt, Vec<String>)> = Vec::new();
-    for &mask in &minimal_masks {
+    for &mask in minimal_masks {
         let mut obs_ids = Vec::new();
         let mut removals = Vec::new();
         let mut cost_sum = BigInt::zero();
@@ -561,33 +660,7 @@ fn solve_observation_task_inner(
             total_cost: cost.to_string(),
         })
         .collect();
-
-    let pair_summaries: Vec<DistinguishingPairSummary> = pair_records
-        .iter()
-        .take(max_pairs.unwrap_or(usize::MAX))
-        .map(|&(dm, ci, p, f)| build_summary(dm, ci, p, f))
-        .collect();
-
-    SolverOutcome {
-        verdict: Verdict::Established,
-        coeff_domain,
-        point_domain,
-        applicability: checks,
-        provenance,
-        residual_ideal: vec![],
-        empty_witness: None,
-        restored: None,
-        interaction: None,
-        detail: SolverDetail::Observations(Box::new(ObservationOutcomeDetail {
-            sufficient: true,
-            distinguishing_pair_count: pair_count,
-            distinguishing_pairs: pair_summaries,
-            insufficiency_witness: None,
-            minimal_sufficient_sets: minimal_sets,
-            cost_ranked_sets,
-            law_readout_comparison: law_readout_cmp,
-        })),
-    }
+    (minimal_sets, cost_ranked_sets)
 }
 
 fn enumerate_all_minimal_hitting_sets(

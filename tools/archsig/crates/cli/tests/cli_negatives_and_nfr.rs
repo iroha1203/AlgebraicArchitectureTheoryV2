@@ -2,15 +2,9 @@
 
 use crate::common;
 
-use archsig_cli::{CliOutput, run_cli_with_control};
 use archsig_common::control::Control;
 use archsig_ir::{InterruptKind, NextAction, UndeterminedCode, Verdict};
-use common::{TRes, TempWs, cli, parse_env};
-
-fn cli_ctrl(ws: &TempWs, args: &[&str], control: Control) -> CliOutput {
-    let owned: Vec<String> = args.iter().map(|s| (*s).to_owned()).collect();
-    run_cli_with_control(&owned, &ws.root, control)
-}
+use common::{TRes, TempWs, cli, cli_ctrl, parse_env};
 use std::fs;
 use std::path::Path;
 use std::sync::{

@@ -301,7 +301,54 @@ pub fn validate_diagnostics_task(
     )?;
     let ctx = format!("diagnostics_task `{}`", spec.name);
 
-    let (source_set, target_set, law_names, poly_base_vars) = match &spec.readout {
+    let validated_readout = validate_diagnostics_readout(&spec.readout, &ctx)?;
+    validate_supported_nerve(&spec.nerve, &validated_readout.target_set, &ctx)?;
+
+    if let Some(cc) = &spec.coeff_change {
+        validate_coeff_domain(&cc.target_domain, &format!("{ctx} coeff_change"))?;
+        if let Some(zc) = &cc.explicit_z_complex {
+            if zc.d0.len() != zc.dim1 || zc.d0.iter().any(|r| r.len() != zc.dim0) {
+                return Err(ValidationError::ConversionError {
+                    detail: "explicit_z_complex d0 matrix shape mismatch".to_owned(),
+                });
+            }
+            if let Some(coc) = &zc.designated_cocycle
+                && coc.len() != zc.dim1
+            {
+                return Err(ValidationError::ConversionError {
+                    detail: "explicit_z_complex designated_cocycle length mismatch".to_owned(),
+                });
+            }
+        }
+    }
+
+    validate_diagnostics_collisions(
+        &spec.collisions,
+        &validated_readout.source_set,
+        &validated_readout.law_names,
+    )?;
+    if let Some(rp) = &spec.r_point_probe {
+        validate_r_point_probe(rp, validated_readout.poly_base_vars.as_ref())?;
+    }
+    if let Some(dr) = &spec.dimension_realization {
+        validate_dimension_realization(dr, &ctx)?;
+    }
+
+    Ok(CheckedDiagnosticsTask { spec })
+}
+
+struct ValidatedDiagnosticsReadout<'a> {
+    source_set: BTreeSet<&'a str>,
+    target_set: BTreeSet<&'a str>,
+    law_names: BTreeSet<&'a str>,
+    poly_base_vars: Option<(BTreeSet<&'a str>, &'a CoeffDomain)>,
+}
+
+fn validate_diagnostics_readout<'a>(
+    readout: &'a DiagnosticsReadoutSpec,
+    ctx: &str,
+) -> Result<ValidatedDiagnosticsReadout<'a>, ValidationError> {
+    match readout {
         DiagnosticsReadoutSpec::Static {
             sources,
             targets,
@@ -425,7 +472,12 @@ pub fn validate_diagnostics_task(
                     });
                 }
             }
-            (s_set, t_set, l_names, None)
+            Ok(ValidatedDiagnosticsReadout {
+                source_set: s_set,
+                target_set: t_set,
+                law_names: l_names,
+                poly_base_vars: None,
+            })
         }
         DiagnosticsReadoutSpec::Polynomial {
             base_domain,
@@ -532,32 +584,23 @@ pub fn validate_diagnostics_task(
                     });
                 }
             }
-            (s_set.clone(), s_set, l_names, Some((bv_set, base_domain)))
-        }
-    };
-
-    validate_supported_nerve(&spec.nerve, &target_set, &ctx)?;
-
-    if let Some(cc) = &spec.coeff_change {
-        validate_coeff_domain(&cc.target_domain, &format!("{ctx} coeff_change"))?;
-        if let Some(zc) = &cc.explicit_z_complex {
-            if zc.d0.len() != zc.dim1 || zc.d0.iter().any(|r| r.len() != zc.dim0) {
-                return Err(ValidationError::ConversionError {
-                    detail: "explicit_z_complex d0 matrix shape mismatch".to_owned(),
-                });
-            }
-            if let Some(coc) = &zc.designated_cocycle
-                && coc.len() != zc.dim1
-            {
-                return Err(ValidationError::ConversionError {
-                    detail: "explicit_z_complex designated_cocycle length mismatch".to_owned(),
-                });
-            }
+            Ok(ValidatedDiagnosticsReadout {
+                source_set: s_set.clone(),
+                target_set: s_set,
+                law_names: l_names,
+                poly_base_vars: Some((bv_set, base_domain)),
+            })
         }
     }
+}
 
+fn validate_diagnostics_collisions(
+    collisions: &[CollisionComparisonSpec],
+    source_set: &BTreeSet<&str>,
+    law_names: &BTreeSet<&str>,
+) -> Result<(), ValidationError> {
     let mut col_labels = BTreeSet::new();
-    for col in &spec.collisions {
+    for col in collisions {
         if col.label.trim().is_empty() {
             return Err(ValidationError::EmptyName {
                 context: "collision.label".to_owned(),
@@ -578,12 +621,12 @@ pub fn validate_diagnostics_task(
         }
         validate_partition(
             &col.fine_partition,
-            &source_set,
+            source_set,
             &format!("collision `{}` fine", col.label),
         )?;
         validate_partition(
             &col.coarse_partition,
-            &source_set,
+            source_set,
             &format!("collision `{}` coarse", col.label),
         )?;
         check_coarsening(
@@ -595,7 +638,7 @@ pub fn validate_diagnostics_task(
             let mut prev: &[Vec<String>] = &col.fine_partition;
             for (s_idx, step) in path.iter().enumerate() {
                 let p_ctx = format!("collision `{}` path[{p_idx}][{s_idx}]", col.label);
-                validate_partition(step, &source_set, &p_ctx)?;
+                validate_partition(step, source_set, &p_ctx)?;
                 check_coarsening(prev, step, &p_ctx)?;
                 prev = step;
             }
@@ -606,178 +649,185 @@ pub fn validate_diagnostics_task(
             )?;
         }
     }
+    Ok(())
+}
 
-    if let Some(rp) = &spec.r_point_probe {
-        let Some((bv_set, poly_domain)) = &poly_base_vars else {
-            return Err(ValidationError::ConversionError {
-                detail: "r_point_probe requires Polynomial readout".to_owned(),
-            });
-        };
-        if rp.ring_var.trim().is_empty() {
-            return Err(ValidationError::EmptyName {
-                context: "r_point_probe.ring_var".to_owned(),
-            });
-        }
-        let Some(expected_len) = rp.ring_max_deg.checked_add(1) else {
-            return Err(ValidationError::ConversionError {
-                detail: "r_point_probe.ring_max_deg overflow".to_owned(),
-            });
-        };
-        let empty = BTreeSet::new();
-        let mut pt_labels = BTreeSet::new();
-        for pt in &rp.points {
-            if pt.label.trim().is_empty() {
-                return Err(ValidationError::EmptyName {
-                    context: "r_point_probe.point".to_owned(),
-                });
-            }
-            if !pt_labels.insert(pt.label.as_str()) {
-                return Err(ValidationError::DuplicateDecl {
-                    kind: "r_point",
-                    name: pt.label.clone(),
-                });
-            }
-            let mut seen_vars = BTreeSet::new();
-            for (v, coords) in &pt.coords {
-                if !bv_set.contains(v.as_str()) {
-                    return Err(ValidationError::UnknownRef {
-                        kind: "base_var",
-                        name: v.clone(),
-                        context: format!("r_point `{}`", pt.label),
-                    });
-                }
-                if !seen_vars.insert(v.as_str()) {
-                    return Err(ValidationError::DuplicateDecl {
-                        kind: "r_point_coord",
-                        name: v.clone(),
-                    });
-                }
-                if coords.len() != expected_len {
-                    return Err(ValidationError::ConversionError {
-                        detail: format!(
-                            "r_point `{}` coord `{v}` has length {}, expected {expected_len}",
-                            pt.label,
-                            coords.len()
-                        ),
-                    });
-                }
-                for c in coords {
-                    check_expr_refs(
-                        c,
-                        poly_domain,
-                        &empty,
-                        &empty,
-                        &empty,
-                        &format!("r_point `{}` coord `{v}`", pt.label),
-                    )?;
-                }
-            }
-            if seen_vars.len() != bv_set.len() {
-                return Err(ValidationError::ConversionError {
-                    detail: format!("r_point `{}` must assign every base_var", pt.label),
-                });
-            }
-        }
+fn validate_r_point_probe(
+    rp: &RPointProbeSpec,
+    poly_base_vars: Option<&(BTreeSet<&str>, &CoeffDomain)>,
+) -> Result<(), ValidationError> {
+    let Some((bv_set, poly_domain)) = poly_base_vars else {
+        return Err(ValidationError::ConversionError {
+            detail: "r_point_probe requires Polynomial readout".to_owned(),
+        });
+    };
+    if rp.ring_var.trim().is_empty() {
+        return Err(ValidationError::EmptyName {
+            context: "r_point_probe.ring_var".to_owned(),
+        });
     }
-
-    if let Some(dr) = &spec.dimension_realization {
-        validate_coeff_domain(&dr.base_domain, &format!("{ctx} dimension_realization"))?;
-        let mut dr_vars = BTreeSet::new();
-        for v in &dr.base_vars {
-            if v.trim().is_empty() {
-                return Err(ValidationError::EmptyName {
-                    context: "dimension_realization.base_var".to_owned(),
+    let Some(expected_len) = rp.ring_max_deg.checked_add(1) else {
+        return Err(ValidationError::ConversionError {
+            detail: "r_point_probe.ring_max_deg overflow".to_owned(),
+        });
+    };
+    let empty = BTreeSet::new();
+    let mut pt_labels = BTreeSet::new();
+    for pt in &rp.points {
+        if pt.label.trim().is_empty() {
+            return Err(ValidationError::EmptyName {
+                context: "r_point_probe.point".to_owned(),
+            });
+        }
+        if !pt_labels.insert(pt.label.as_str()) {
+            return Err(ValidationError::DuplicateDecl {
+                kind: "r_point",
+                name: pt.label.clone(),
+            });
+        }
+        let mut seen_vars = BTreeSet::new();
+        for (v, coords) in &pt.coords {
+            if !bv_set.contains(v.as_str()) {
+                return Err(ValidationError::UnknownRef {
+                    kind: "base_var",
+                    name: v.clone(),
+                    context: format!("r_point `{}`", pt.label),
                 });
             }
-            if !dr_vars.insert(v.as_str()) {
+            if !seen_vars.insert(v.as_str()) {
                 return Err(ValidationError::DuplicateDecl {
-                    kind: "dimension_realization_var",
+                    kind: "r_point_coord",
                     name: v.clone(),
                 });
             }
-        }
-        let empty = BTreeSet::new();
-        let mut vp_seen = BTreeSet::new();
-        for vp in &dr.vanishing_polys {
-            if vp.name.trim().is_empty() {
-                return Err(ValidationError::EmptyName {
-                    context: "dimension_realization.vanishing_poly".to_owned(),
+            if coords.len() != expected_len {
+                return Err(ValidationError::ConversionError {
+                    detail: format!(
+                        "r_point `{}` coord `{v}` has length {}, expected {expected_len}",
+                        pt.label,
+                        coords.len()
+                    ),
                 });
             }
-            if !vp_seen.insert(vp.name.as_str()) {
-                return Err(ValidationError::DuplicateDecl {
-                    kind: "vanishing_poly",
-                    name: vp.name.clone(),
-                });
+            for c in coords {
+                check_expr_refs(
+                    c,
+                    poly_domain,
+                    &empty,
+                    &empty,
+                    &empty,
+                    &format!("r_point `{}` coord `{v}`", pt.label),
+                )?;
             }
-            check_named_poly(
-                vp,
-                &dr.base_domain,
-                &dr_vars,
-                &empty,
-                &empty,
-                &format!("dimension_realization vanishing `{}`", vp.name),
-            )?;
         }
-        if dr.invertible_poly.name.trim().is_empty() {
+        if seen_vars.len() != bv_set.len() {
+            return Err(ValidationError::ConversionError {
+                detail: format!("r_point `{}` must assign every base_var", pt.label),
+            });
+        }
+    }
+    Ok(())
+}
+
+fn validate_dimension_realization(
+    dr: &DimensionRealizationSpec,
+    ctx: &str,
+) -> Result<(), ValidationError> {
+    validate_coeff_domain(&dr.base_domain, &format!("{ctx} dimension_realization"))?;
+    let mut dr_vars = BTreeSet::new();
+    for v in &dr.base_vars {
+        if v.trim().is_empty() {
             return Err(ValidationError::EmptyName {
-                context: "dimension_realization.invertible_poly".to_owned(),
+                context: "dimension_realization.base_var".to_owned(),
+            });
+        }
+        if !dr_vars.insert(v.as_str()) {
+            return Err(ValidationError::DuplicateDecl {
+                kind: "dimension_realization_var",
+                name: v.clone(),
+            });
+        }
+    }
+    let empty = BTreeSet::new();
+    let mut vp_seen = BTreeSet::new();
+    for vp in &dr.vanishing_polys {
+        if vp.name.trim().is_empty() {
+            return Err(ValidationError::EmptyName {
+                context: "dimension_realization.vanishing_poly".to_owned(),
+            });
+        }
+        if !vp_seen.insert(vp.name.as_str()) {
+            return Err(ValidationError::DuplicateDecl {
+                kind: "vanishing_poly",
+                name: vp.name.clone(),
             });
         }
         check_named_poly(
-            &dr.invertible_poly,
+            vp,
             &dr.base_domain,
             &dr_vars,
             &empty,
             &empty,
-            "dimension_realization.invertible_poly",
+            &format!("dimension_realization vanishing `{}`", vp.name),
         )?;
-        let mut probe_seen = BTreeSet::new();
-        for pt in &dr.probe_points {
-            if pt.label.trim().is_empty() {
-                return Err(ValidationError::EmptyName {
-                    context: "dimension_realization.probe_point".to_owned(),
+    }
+    if dr.invertible_poly.name.trim().is_empty() {
+        return Err(ValidationError::EmptyName {
+            context: "dimension_realization.invertible_poly".to_owned(),
+        });
+    }
+    check_named_poly(
+        &dr.invertible_poly,
+        &dr.base_domain,
+        &dr_vars,
+        &empty,
+        &empty,
+        "dimension_realization.invertible_poly",
+    )?;
+    let mut probe_seen = BTreeSet::new();
+    for pt in &dr.probe_points {
+        if pt.label.trim().is_empty() {
+            return Err(ValidationError::EmptyName {
+                context: "dimension_realization.probe_point".to_owned(),
+            });
+        }
+        if !probe_seen.insert(pt.label.as_str()) {
+            return Err(ValidationError::DuplicateDecl {
+                kind: "probe_point",
+                name: pt.label.clone(),
+            });
+        }
+        let mut seen_vars = BTreeSet::new();
+        for (v, expr) in &pt.coords {
+            if !dr_vars.contains(v.as_str()) {
+                return Err(ValidationError::UnknownRef {
+                    kind: "base_var",
+                    name: v.clone(),
+                    context: format!("probe_point `{}`", pt.label),
                 });
             }
-            if !probe_seen.insert(pt.label.as_str()) {
+            if !seen_vars.insert(v.as_str()) {
                 return Err(ValidationError::DuplicateDecl {
-                    kind: "probe_point",
-                    name: pt.label.clone(),
+                    kind: "probe_point_coord",
+                    name: v.clone(),
                 });
             }
-            let mut seen_vars = BTreeSet::new();
-            for (v, expr) in &pt.coords {
-                if !dr_vars.contains(v.as_str()) {
-                    return Err(ValidationError::UnknownRef {
-                        kind: "base_var",
-                        name: v.clone(),
-                        context: format!("probe_point `{}`", pt.label),
-                    });
-                }
-                if !seen_vars.insert(v.as_str()) {
-                    return Err(ValidationError::DuplicateDecl {
-                        kind: "probe_point_coord",
-                        name: v.clone(),
-                    });
-                }
-                check_expr_refs(
-                    expr,
-                    &dr.base_domain,
-                    &empty,
-                    &empty,
-                    &empty,
-                    &format!("probe_point `{}` `{v}`", pt.label),
-                )?;
-            }
-            if seen_vars.len() != dr_vars.len() {
-                return Err(ValidationError::ConversionError {
-                    detail: format!("probe_point `{}` must assign every base_var", pt.label),
-                });
-            }
+            check_expr_refs(
+                expr,
+                &dr.base_domain,
+                &empty,
+                &empty,
+                &empty,
+                &format!("probe_point `{}` `{v}`", pt.label),
+            )?;
+        }
+        if seen_vars.len() != dr_vars.len() {
+            return Err(ValidationError::ConversionError {
+                detail: format!("probe_point `{}` must assign every base_var", pt.label),
+            });
         }
     }
-
-    Ok(CheckedDiagnosticsTask { spec })
+    Ok(())
 }
 
 fn validate_partition(

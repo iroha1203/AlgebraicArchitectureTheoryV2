@@ -2,10 +2,9 @@
 
 use crate::common;
 
-use archsig_cli::{CliOutput, run_cli_with_control};
 use archsig_common::control::{Checkpoint, Control, Signal};
 use archsig_ir::{InterruptKind, Verdict};
-use common::{TRes, TempWs, cli, parse_env};
+use common::{TRes, TempWs, cli, cli_ctrl, parse_env};
 use std::fs;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -34,11 +33,6 @@ archmap M using S {
   }
 }
 "#;
-
-fn cli_ctrl(ws: &TempWs, args: &[&str], control: Control) -> CliOutput {
-    let owned: Vec<String> = args.iter().map(|s| (*s).to_owned()).collect();
-    run_cli_with_control(&owned, &ws.root, control)
-}
 
 #[test]
 fn f1_post_load_interrupt_preserves_exit_code() -> TRes {

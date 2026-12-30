@@ -210,16 +210,16 @@ pub(super) fn run_record_from_handle(
             ));
         }
         let ev = load_evidence(&ctx_loaded.state_dir, &href.handle)?;
-        build_actions_from_compose_assemble(
-            &ir,
-            &ev.certificates,
-            &loaded.stored.envelope.candidates,
-            href.candidate_index,
-            &snap_id,
-            &origin_id,
-            &at_anchor,
+        build_actions_from_compose_assemble(ComposeAssembleSpec {
+            ir: &ir,
+            certs: &ev.certificates,
+            candidates: &loaded.stored.envelope.candidates,
+            idx_opt: href.candidate_index,
+            snap_id: &snap_id,
+            origin_id: &origin_id,
+            at_anchor: &at_anchor,
             sp,
-        )?
+        })?
     } else {
         let ov = extract_overlay_from_handle(&loaded, &href)?;
         if let (Some(ext), Some(src)) = (opts.extends.as_deref(), ov.snapshot_id.as_deref())
@@ -658,17 +658,30 @@ fn build_actions_from_minimal_realization(
     Ok(actions)
 }
 
-#[allow(clippy::too_many_arguments)]
-fn build_actions_from_compose_assemble(
-    ir: &UnifiedIr,
-    certs: &BTreeMap<String, WireJson>,
-    candidates: &[archsig_ir::CandidateEntry],
+struct ComposeAssembleSpec<'a> {
+    ir: &'a UnifiedIr,
+    certs: &'a BTreeMap<String, WireJson>,
+    candidates: &'a [archsig_ir::CandidateEntry],
     idx_opt: Option<usize>,
-    snap_id: &str,
-    origin_id: &str,
-    at_anchor: &Option<archsig_lang::ast::archmap::SourceAnchor>,
+    snap_id: &'a str,
+    origin_id: &'a str,
+    at_anchor: &'a Option<archsig_lang::ast::archmap::SourceAnchor>,
     sp: Span,
+}
+
+fn build_actions_from_compose_assemble(
+    spec: ComposeAssembleSpec<'_>,
 ) -> IrResult<Vec<RecordAction>> {
+    let ComposeAssembleSpec {
+        ir,
+        certs,
+        candidates,
+        idx_opt,
+        snap_id,
+        origin_id,
+        at_anchor,
+        sp,
+    } = spec;
     let idx = idx_opt.unwrap_or(0);
     let payload = candidates
         .get(idx)

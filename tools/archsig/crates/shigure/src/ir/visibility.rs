@@ -753,8 +753,15 @@ pub fn validate_visibility_task(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_support::sample_prov;
+    use crate::ir::provenance::{OriginKind, Provenance, SourceRef};
     use num_bigint::BigInt;
+
+    fn sample_prov() -> Provenance {
+        Provenance::new(
+            vec![SourceRef::new("src", OriginKind::StaticAnalysis)],
+            vec![],
+        )
+    }
 
     #[test]
     fn visibility_affine_rejects_unreduced_rational() {

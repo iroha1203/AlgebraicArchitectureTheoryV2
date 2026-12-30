@@ -90,21 +90,26 @@ where
         cwd,
         control,
         stderr,
-        target_snapshot,
-        archsig_ir::LowerOptions::default(),
+        IrComputeOpts {
+            target_snapshot,
+            lower_opts: archsig_ir::LowerOptions::default(),
+        },
         f,
     )
 }
 
-#[allow(clippy::too_many_arguments)]
+pub(crate) struct IrComputeOpts<'a> {
+    pub(crate) target_snapshot: Option<&'a str>,
+    pub(crate) lower_opts: archsig_ir::LowerOptions,
+}
+
 pub(crate) fn run_ir_compute_for_snapshot_opts<F>(
     cmd_name: &str,
     global: &GlobalOpts,
     cwd: &Path,
     control: &Control,
     stderr: &mut String,
-    target_snapshot: Option<&str>,
-    lower_opts: archsig_ir::LowerOptions,
+    opts: IrComputeOpts<'_>,
     f: F,
 ) -> CmdResult
 where
@@ -118,12 +123,12 @@ where
         cwd,
         stderr,
         LockCheckMode::FastFreshness,
-        target_snapshot,
+        opts.target_snapshot,
     )?;
     if let Err(sig) = control.checkpoint(Checkpoint::Work) {
         return Ok((crate::interrupted_envelope(cmd_name, sig), None, true));
     }
-    let ir = ctx_loaded.lower_ir_with_options(control, lower_opts)?;
+    let ir = ctx_loaded.lower_ir_with_options(control, opts.lower_opts)?;
     let cctx = CompileCtx {
         ir: &ir,
         state_dir: Some(&ctx_loaded.state_dir),
@@ -190,9 +195,11 @@ pub(crate) fn run_verify(
         cwd,
         control,
         stderr,
-        opts.snapshot.as_deref(),
-        archsig_ir::LowerOptions {
-            build_dependency_graph: needs_dep_graph,
+        IrComputeOpts {
+            target_snapshot: opts.snapshot.as_deref(),
+            lower_opts: archsig_ir::LowerOptions {
+                build_dependency_graph: needs_dep_graph,
+            },
         },
         |_ir, cctx| compile_and_run_verify_with_jobs(cctx, &req, global.jobs),
     )

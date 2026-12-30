@@ -26,6 +26,19 @@ use crate::solver::preservation::{
 };
 use std::collections::{BTreeMap, BTreeSet};
 
+fn empty_diagram_detail(
+    direction: MorphismDirection,
+    commutativity_residuals: BTreeMap<String, Vec<String>>,
+    structural_mismatches: BTreeMap<String, String>,
+) -> DiagramOutcomeDetail {
+    DiagramOutcomeDetail {
+        direction,
+        commutativity_residuals,
+        structural_mismatches,
+        restored_diagram: None,
+    }
+}
+
 /// 検証済み図式タスク `CheckedDiagramTask` を解き、`DiagramOutcomeDetail` 付き `SolverOutcome` を返す。
 pub fn solve_diagram_task(task: &CheckedDiagramTask) -> SolverOutcome {
     let spec = task.spec();
@@ -53,12 +66,7 @@ pub fn solve_diagram_task(task: &CheckedDiagramTask) -> SolverOutcome {
             checks,
             provenance,
             vec![],
-            DiagramOutcomeDetail {
-                direction: spec.direction,
-                commutativity_residuals: BTreeMap::new(),
-                structural_mismatches: BTreeMap::new(),
-                restored_diagram: None,
-            },
+            empty_diagram_detail(spec.direction, BTreeMap::new(), BTreeMap::new()),
             reason,
         );
     }
@@ -73,12 +81,7 @@ pub fn solve_diagram_task(task: &CheckedDiagramTask) -> SolverOutcome {
                 checks,
                 provenance,
                 vec![],
-                DiagramOutcomeDetail {
-                    direction: spec.direction,
-                    commutativity_residuals: BTreeMap::new(),
-                    structural_mismatches: BTreeMap::new(),
-                    restored_diagram: None,
-                },
+                empty_diagram_detail(spec.direction, BTreeMap::new(), BTreeMap::new()),
                 reason,
             );
         }
@@ -93,12 +96,7 @@ pub fn solve_diagram_task(task: &CheckedDiagramTask) -> SolverOutcome {
             checks,
             provenance,
             vec![],
-            DiagramOutcomeDetail {
-                direction: spec.direction,
-                commutativity_residuals: BTreeMap::new(),
-                structural_mismatches: BTreeMap::new(),
-                restored_diagram: None,
-            },
+            empty_diagram_detail(spec.direction, BTreeMap::new(), BTreeMap::new()),
             reason,
         );
     }
@@ -122,12 +120,7 @@ pub fn solve_diagram_task(task: &CheckedDiagramTask) -> SolverOutcome {
                     checks,
                     provenance,
                     vec![],
-                    DiagramOutcomeDetail {
-                        direction: spec.direction,
-                        commutativity_residuals: BTreeMap::new(),
-                        structural_mismatches: BTreeMap::new(),
-                        restored_diagram: None,
-                    },
+                    empty_diagram_detail(spec.direction, BTreeMap::new(), BTreeMap::new()),
                     SilenceReason::ApplicabilityConditionNotMet {
                         condition: "sort_rank_one_required".to_owned(),
                         detail,
@@ -156,12 +149,7 @@ pub fn solve_diagram_task(task: &CheckedDiagramTask) -> SolverOutcome {
                 checks,
                 provenance,
                 vec![],
-                DiagramOutcomeDetail {
-                    direction: spec.direction,
-                    commutativity_residuals: BTreeMap::new(),
-                    structural_mismatches: BTreeMap::new(),
-                    restored_diagram: None,
-                },
+                empty_diagram_detail(spec.direction, BTreeMap::new(), BTreeMap::new()),
                 map_algebra_silence(e),
             );
         }
@@ -187,12 +175,7 @@ pub fn solve_diagram_task(task: &CheckedDiagramTask) -> SolverOutcome {
                 checks,
                 provenance,
                 vec![],
-                DiagramOutcomeDetail {
-                    direction: spec.direction,
-                    commutativity_residuals: BTreeMap::new(),
-                    structural_mismatches: BTreeMap::new(),
-                    restored_diagram: None,
-                },
+                empty_diagram_detail(spec.direction, BTreeMap::new(), BTreeMap::new()),
                 reason,
             );
         }
@@ -211,12 +194,11 @@ pub fn solve_diagram_task(task: &CheckedDiagramTask) -> SolverOutcome {
             provenance,
             vec![],
             None,
-            DiagramOutcomeDetail {
-                direction: spec.direction,
+            empty_diagram_detail(
+                spec.direction,
                 commutativity_residuals,
                 structural_mismatches,
-                restored_diagram: None,
-            },
+            ),
         );
     }
     checks.push(ApplicabilityCheck::passed(
@@ -241,12 +223,7 @@ pub fn solve_diagram_task(task: &CheckedDiagramTask) -> SolverOutcome {
             checks,
             provenance,
             solve_res.residual_display,
-            DiagramOutcomeDetail {
-                direction: spec.direction,
-                commutativity_residuals,
-                structural_mismatches: BTreeMap::new(),
-                restored_diagram: None,
-            },
+            empty_diagram_detail(spec.direction, commutativity_residuals, BTreeMap::new()),
             reason,
         ),
         Verdict::Refuted => refuted_diagram(
@@ -256,274 +233,273 @@ pub fn solve_diagram_task(task: &CheckedDiagramTask) -> SolverOutcome {
             provenance,
             solve_res.residual_display,
             solve_res.empty_witness,
-            DiagramOutcomeDetail {
-                direction: spec.direction,
-                commutativity_residuals,
-                structural_mismatches: BTreeMap::new(),
-                restored_diagram: None,
-            },
+            empty_diagram_detail(spec.direction, commutativity_residuals, BTreeMap::new()),
         ),
-        Verdict::Established => {
-            let Some(witness) = solve_res.witness else {
-                return undetermined_diagram(
-                    coeff_domain,
-                    &point_domain,
-                    checks,
-                    provenance,
-                    solve_res.residual_display,
-                    DiagramOutcomeDetail {
-                        direction: spec.direction,
-                        commutativity_residuals,
-                        structural_mismatches: BTreeMap::new(),
-                        restored_diagram: None,
-                    },
-                    SilenceReason::ApplicabilityConditionNotMet {
-                        condition: "witness_present".to_owned(),
-                        detail: "missing witness on established diagram".to_owned(),
-                    },
-                );
-            };
-            let param_subst = witness.to_param_subst(&param_vars);
-            let free_names = witness.unassigned_parameters();
-            let free_order = match VarOrder::new(free_names.clone()) {
-                Ok(v) => v,
-                Err(e) => {
-                    return undetermined_diagram(
-                        coeff_domain,
-                        &point_domain,
-                        checks,
-                        provenance,
-                        solve_res.residual_display,
-                        DiagramOutcomeDetail {
-                            direction: spec.direction,
-                            commutativity_residuals,
-                            structural_mismatches: BTreeMap::new(),
-                            restored_diagram: None,
-                        },
-                        map_algebra_silence(e),
-                    );
-                }
-            };
+        Verdict::Established => finalize_established_diagram(DiagramFinalizeArgs {
+            spec,
+            coeff_domain,
+            point_domain,
+            eval_conds: &eval_conds,
+            param_vars: &param_vars,
+            witness: solve_res.witness,
+            residual_display: solve_res.residual_display,
+            commutativity_residuals,
+            checks,
+            provenance,
+        }),
+    }
+}
 
-            let restored_vertices_ir: Vec<DiagramVertex> = spec
-                .vertices
-                .iter()
-                .map(|v| DiagramVertex {
-                    name: v.name.clone(),
-                    presentation: if v.is_fixed {
-                        v.presentation.clone()
-                    } else {
-                        substitute_presentation(&v.presentation, &param_subst)
-                    },
-                    is_fixed: v.is_fixed,
-                    provenance: v.provenance.clone(),
-                })
-                .collect();
-            let restored_edges_ir: Vec<DiagramEdge> = spec
-                .edges
-                .iter()
-                .map(|e| DiagramEdge {
-                    name: e.name.clone(),
-                    source: e.source.clone(),
-                    target: e.target.clone(),
-                    morphism: if e.is_fixed {
-                        e.morphism.clone()
-                    } else {
-                        substitute_state_morphism(&e.morphism, &param_subst)
-                    },
-                    is_fixed: e.is_fixed,
-                    provenance: e.provenance.clone(),
-                })
-                .collect();
+struct DiagramFinalizeArgs<'a> {
+    spec: &'a crate::ir::diagram::DiagramSpec,
+    coeff_domain: &'a CoeffDomain,
+    point_domain: crate::ir::change::PointDomain,
+    eval_conds: &'a [&'a EvalCondition],
+    param_vars: &'a VarOrder,
+    witness: Option<crate::solver::common_solve::ParamWitness>,
+    residual_display: Vec<String>,
+    commutativity_residuals: BTreeMap<String, Vec<String>>,
+    checks: Vec<ApplicabilityCheck>,
+    provenance: Provenance,
+}
 
-            let DiagramObligations {
-                obligations: re_obs,
-                commutativity_residuals: re_resids,
-                structural_mismatches: re_mismatches,
-            } = match collect_diagram_obligations(
-                &restored_vertices_ir,
-                &restored_edges_ir,
-                &spec.relations,
-                spec.direction,
-                &free_order,
-                coeff_domain,
-            ) {
-                Ok(data) => data,
-                Err(reason) => {
-                    return undetermined_diagram(
-                        coeff_domain,
-                        &point_domain,
-                        checks,
-                        provenance,
-                        solve_res.residual_display,
-                        DiagramOutcomeDetail {
-                            direction: spec.direction,
-                            commutativity_residuals,
-                            structural_mismatches: BTreeMap::new(),
-                            restored_diagram: None,
-                        },
-                        reason,
-                    );
-                }
-            };
+fn finalize_established_diagram(args: DiagramFinalizeArgs<'_>) -> SolverOutcome {
+    let DiagramFinalizeArgs {
+        spec,
+        coeff_domain,
+        point_domain,
+        eval_conds,
+        param_vars,
+        witness,
+        residual_display,
+        commutativity_residuals,
+        mut checks,
+        provenance,
+    } = args;
 
-            let re_eval_owned: Vec<EvalCondition> = eval_conds
-                .iter()
-                .map(|ec| substitute_eval_condition(ec, &param_subst))
-                .collect();
-            let re_eval_refs: Vec<&EvalCondition> = re_eval_owned.iter().collect();
-            let reeval = match reeval_obligations_and_constraints(
-                &re_obs,
-                &[],
-                &re_eval_refs,
-                &witness,
+    let Some(witness) = witness else {
+        return undetermined_diagram(
+            coeff_domain,
+            &point_domain,
+            checks,
+            provenance,
+            residual_display,
+            empty_diagram_detail(spec.direction, commutativity_residuals, BTreeMap::new()),
+            SilenceReason::ApplicabilityConditionNotMet {
+                condition: "witness_present".to_owned(),
+                detail: "missing witness on established diagram".to_owned(),
+            },
+        );
+    };
+    let param_subst = witness.to_param_subst(param_vars);
+    let free_names = witness.unassigned_parameters();
+    let free_order = match VarOrder::new(free_names.clone()) {
+        Ok(v) => v,
+        Err(e) => {
+            return undetermined_diagram(
                 coeff_domain,
                 &point_domain,
-                "diagram",
-            ) {
-                Ok(mut r) => {
-                    if !re_mismatches.is_empty() {
-                        r.matched = false;
-                        r.detail = "restored diagram relation structure mismatched".to_owned();
-                    }
-                    r
-                }
-                Err(reason) => {
-                    return undetermined_diagram(
-                        coeff_domain,
-                        &point_domain,
-                        checks,
-                        provenance,
-                        solve_res.residual_display,
-                        DiagramOutcomeDetail {
-                            direction: spec.direction,
-                            commutativity_residuals,
-                            structural_mismatches: BTreeMap::new(),
-                            restored_diagram: None,
-                        },
-                        reason,
-                    );
-                }
-            };
+                checks,
+                provenance,
+                residual_display,
+                empty_diagram_detail(spec.direction, commutativity_residuals, BTreeMap::new()),
+                map_algebra_silence(e),
+            );
+        }
+    };
 
-            if !reeval.matched {
+    let restored_vertices_ir: Vec<DiagramVertex> = spec
+        .vertices
+        .iter()
+        .map(|v| DiagramVertex {
+            name: v.name.clone(),
+            presentation: if v.is_fixed {
+                v.presentation.clone()
+            } else {
+                substitute_presentation(&v.presentation, &param_subst)
+            },
+            is_fixed: v.is_fixed,
+            provenance: v.provenance.clone(),
+        })
+        .collect();
+    let restored_edges_ir: Vec<DiagramEdge> = spec
+        .edges
+        .iter()
+        .map(|e| DiagramEdge {
+            name: e.name.clone(),
+            source: e.source.clone(),
+            target: e.target.clone(),
+            morphism: if e.is_fixed {
+                e.morphism.clone()
+            } else {
+                substitute_state_morphism(&e.morphism, &param_subst)
+            },
+            is_fixed: e.is_fixed,
+            provenance: e.provenance.clone(),
+        })
+        .collect();
+
+    let DiagramObligations {
+        obligations: re_obs,
+        commutativity_residuals: re_resids,
+        structural_mismatches: re_mismatches,
+    } = match collect_diagram_obligations(
+        &restored_vertices_ir,
+        &restored_edges_ir,
+        &spec.relations,
+        spec.direction,
+        &free_order,
+        coeff_domain,
+    ) {
+        Ok(data) => data,
+        Err(reason) => {
+            return undetermined_diagram(
+                coeff_domain,
+                &point_domain,
+                checks,
+                provenance,
+                residual_display,
+                empty_diagram_detail(spec.direction, commutativity_residuals, BTreeMap::new()),
+                reason,
+            );
+        }
+    };
+
+    let re_eval_owned: Vec<EvalCondition> = eval_conds
+        .iter()
+        .map(|ec| substitute_eval_condition(ec, &param_subst))
+        .collect();
+    let re_eval_refs: Vec<&EvalCondition> = re_eval_owned.iter().collect();
+    let reeval = match reeval_obligations_and_constraints(
+        &re_obs,
+        &[],
+        &re_eval_refs,
+        &witness,
+        coeff_domain,
+        &point_domain,
+        "diagram",
+    ) {
+        Ok(mut r) => {
+            if !re_mismatches.is_empty() {
+                r.matched = false;
+                r.detail = "restored diagram relation structure mismatched".to_owned();
+            }
+            r
+        }
+        Err(reason) => {
+            return undetermined_diagram(
+                coeff_domain,
+                &point_domain,
+                checks,
+                provenance,
+                residual_display,
+                empty_diagram_detail(spec.direction, commutativity_residuals, BTreeMap::new()),
+                reason,
+            );
+        }
+    };
+
+    if !reeval.matched {
+        return undetermined_diagram(
+            coeff_domain,
+            &point_domain,
+            checks,
+            provenance,
+            residual_display,
+            empty_diagram_detail(spec.direction, re_resids, re_mismatches),
+            SilenceReason::ApplicabilityConditionNotMet {
+                condition: "restored_model_reevaluation_matched".to_owned(),
+                detail: reeval.detail,
+            },
+        );
+    }
+
+    let vertices_by_name: BTreeMap<&str, &DiagramVertex> = restored_vertices_ir
+        .iter()
+        .map(|v| (v.name.as_str(), v))
+        .collect();
+    let mut formatted_vertices = Vec::with_capacity(restored_vertices_ir.len());
+    for v in &restored_vertices_ir {
+        let (ops, laws) = match format_presentation(&v.presentation, &free_names) {
+            Ok(fl) => fl,
+            Err(reason) => {
                 return undetermined_diagram(
                     coeff_domain,
                     &point_domain,
                     checks,
                     provenance,
-                    solve_res.residual_display,
-                    DiagramOutcomeDetail {
-                        direction: spec.direction,
-                        commutativity_residuals: re_resids,
-                        structural_mismatches: re_mismatches,
-                        restored_diagram: None,
-                    },
-                    SilenceReason::ApplicabilityConditionNotMet {
-                        condition: "restored_model_reevaluation_matched".to_owned(),
-                        detail: reeval.detail,
-                    },
+                    residual_display,
+                    empty_diagram_detail(spec.direction, re_resids, BTreeMap::new()),
+                    reason,
                 );
             }
-
-            let vertices_by_name: BTreeMap<&str, &DiagramVertex> = restored_vertices_ir
-                .iter()
-                .map(|v| (v.name.as_str(), v))
-                .collect();
-            let mut formatted_vertices = Vec::with_capacity(restored_vertices_ir.len());
-            for v in &restored_vertices_ir {
-                let (ops, laws) = match format_presentation(&v.presentation, &free_names) {
-                    Ok(fl) => fl,
-                    Err(reason) => {
-                        return undetermined_diagram(
-                            coeff_domain,
-                            &point_domain,
-                            checks,
-                            provenance,
-                            solve_res.residual_display,
-                            DiagramOutcomeDetail {
-                                direction: spec.direction,
-                                commutativity_residuals: re_resids,
-                                structural_mismatches: BTreeMap::new(),
-                                restored_diagram: None,
-                            },
-                            reason,
-                        );
-                    }
-                };
-                formatted_vertices.push(RestoredVertex {
-                    name: v.name.clone(),
-                    is_fixed: v.is_fixed,
-                    operations: ops,
-                    state_laws: laws,
-                });
+        };
+        formatted_vertices.push(RestoredVertex {
+            name: v.name.clone(),
+            is_fixed: v.is_fixed,
+            operations: ops,
+            state_laws: laws,
+        });
+    }
+    let mut formatted_edges = Vec::with_capacity(restored_edges_ir.len());
+    for e in &restored_edges_ir {
+        let morph_src_name = match spec.direction {
+            MorphismDirection::StateMap => e.source.as_str(),
+            MorphismDirection::TimeOrder => e.target.as_str(),
+        };
+        let src_pres = &vertices_by_name[morph_src_name].presentation;
+        let (scs, wt) = match format_state_morphism(&e.morphism, src_pres, &free_names) {
+            Ok(fl) => fl,
+            Err(reason) => {
+                return undetermined_diagram(
+                    coeff_domain,
+                    &point_domain,
+                    checks,
+                    provenance,
+                    residual_display,
+                    empty_diagram_detail(spec.direction, re_resids, BTreeMap::new()),
+                    reason,
+                );
             }
-            let mut formatted_edges = Vec::with_capacity(restored_edges_ir.len());
-            for e in &restored_edges_ir {
-                let morph_src_name = match spec.direction {
-                    MorphismDirection::StateMap => e.source.as_str(),
-                    MorphismDirection::TimeOrder => e.target.as_str(),
-                };
-                let src_pres = &vertices_by_name[morph_src_name].presentation;
-                let (scs, wt) = match format_state_morphism(&e.morphism, src_pres, &free_names) {
-                    Ok(fl) => fl,
-                    Err(reason) => {
-                        return undetermined_diagram(
-                            coeff_domain,
-                            &point_domain,
-                            checks,
-                            provenance,
-                            solve_res.residual_display,
-                            DiagramOutcomeDetail {
-                                direction: spec.direction,
-                                commutativity_residuals: re_resids,
-                                structural_mismatches: BTreeMap::new(),
-                                restored_diagram: None,
-                            },
-                            reason,
-                        );
-                    }
-                };
-                formatted_edges.push(RestoredEdge {
-                    name: e.name.clone(),
-                    source: e.source.clone(),
-                    target: e.target.clone(),
-                    is_fixed: e.is_fixed,
-                    state_comparisons: scs,
-                    word_translation: wt,
-                });
-            }
+        };
+        formatted_edges.push(RestoredEdge {
+            name: e.name.clone(),
+            source: e.source.clone(),
+            target: e.target.clone(),
+            is_fixed: e.is_fixed,
+            state_comparisons: scs,
+            word_translation: wt,
+        });
+    }
 
-            let restored = RestoredDiagram {
-                parameter_assignments: witness.display_assignments(),
-                free_parameters: witness.free_parameters(),
-                vertices: formatted_vertices,
-                edges: formatted_edges,
-                reeval,
-            };
+    let restored = RestoredDiagram {
+        parameter_assignments: witness.display_assignments(),
+        free_parameters: witness.free_parameters(),
+        vertices: formatted_vertices,
+        edges: formatted_edges,
+        reeval,
+    };
 
-            checks.push(ApplicabilityCheck::passed(
-                "restored_model_reevaluation_matched",
-                MathClause::G140F1,
-            ));
-            SolverOutcome {
-                verdict: Verdict::Established,
-                coeff_domain: coeff_domain.clone(),
-                point_domain,
-                applicability: checks,
-                provenance,
-                residual_ideal: solve_res.residual_display,
-                empty_witness: None,
-                restored: None,
-                interaction: None,
-                detail: SolverDetail::Diagram(Box::new(DiagramOutcomeDetail {
-                    direction: spec.direction,
-                    commutativity_residuals: re_resids,
-                    structural_mismatches: BTreeMap::new(),
-                    restored_diagram: Some(restored),
-                })),
-            }
-        }
+    checks.push(ApplicabilityCheck::passed(
+        "restored_model_reevaluation_matched",
+        MathClause::G140F1,
+    ));
+    SolverOutcome {
+        verdict: Verdict::Established,
+        coeff_domain: coeff_domain.clone(),
+        point_domain,
+        applicability: checks,
+        provenance,
+        residual_ideal: residual_display,
+        empty_witness: None,
+        restored: None,
+        interaction: None,
+        detail: SolverDetail::Diagram(Box::new(DiagramOutcomeDetail {
+            direction: spec.direction,
+            commutativity_residuals: re_resids,
+            structural_mismatches: BTreeMap::new(),
+            restored_diagram: Some(restored),
+        })),
     }
 }
 

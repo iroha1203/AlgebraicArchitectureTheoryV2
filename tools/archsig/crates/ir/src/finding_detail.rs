@@ -434,256 +434,252 @@ pub fn validate_finding_detail(finding: &Finding) -> IrResult<()> {
     }
 }
 
+enum FieldCheck {
+    Str(&'static str),
+    Nat(&'static str),
+    Bool(&'static str),
+    Obj(&'static str),
+    Arr(&'static str),
+    StrArr(&'static str),
+    OptStrOrNull(&'static str),
+    ObjOrNull(&'static str),
+    OptNat(&'static str),
+    OptBool(&'static str),
+    DomainWire(&'static str),
+    Any(&'static str),
+}
+
+fn check_fields(obj: &WireJsonObject, code: &str, specs: &[FieldCheck]) -> IrResult<()> {
+    for spec in specs {
+        match *spec {
+            FieldCheck::Str(k) => {
+                req_str(obj, k, code)?;
+            }
+            FieldCheck::Nat(k) => req_nat(obj, k, code)?,
+            FieldCheck::Bool(k) => req_bool(obj, k, code)?,
+            FieldCheck::Obj(k) => req_obj(obj, k, code)?,
+            FieldCheck::Arr(k) => req_arr(obj, k, code)?,
+            FieldCheck::StrArr(k) => req_str_arr(obj, k, code)?,
+            FieldCheck::OptStrOrNull(k) => opt_str_or_null(obj, k, code)?,
+            FieldCheck::ObjOrNull(k) => req_obj_or_null(obj, k, code)?,
+            FieldCheck::OptNat(k) => opt_nat(obj, k, code)?,
+            FieldCheck::OptBool(k) => opt_bool(obj, k, code)?,
+            FieldCheck::DomainWire(k) => req_domain_wire(obj, k, code)?,
+            FieldCheck::Any(k) => {
+                let _ = req_key(obj, k, code)?;
+            }
+        }
+    }
+    Ok(())
+}
+
 fn validate_domain_finding_detail(
     dc: DomainFindingCode,
     code: &str,
     obj: &WireJsonObject,
 ) -> IrResult<()> {
-    match dc {
-        DomainFindingCode::InvariantViolated => {
-            req_str(obj, "invariant", code)?;
-            req_str(obj, "target_kind", code)?;
-            req_obj(obj, "bindings", code)?;
-            req_str(obj, "detail", code)?;
-            opt_nat(obj, "violation_index", code)?;
-            opt_nat(obj, "total_violations", code)?;
-            opt_bool(obj, "truncated", code)?;
+    use DomainFindingCode as D;
+    use FieldCheck::{
+        Any, Arr, Bool, DomainWire, Nat, Obj, ObjOrNull, OptBool, OptNat, OptStrOrNull, Str, StrArr,
+    };
+
+    let specs: &[FieldCheck] = match dc {
+        D::InvariantViolated => &[
+            Str("invariant"),
+            Str("target_kind"),
+            Obj("bindings"),
+            Str("detail"),
+            OptNat("violation_index"),
+            OptNat("total_violations"),
+            OptBool("truncated"),
+        ],
+        D::PartialRefuted => &[Str("invariant"), Str("target_kind"), Str("detail")],
+        D::SafeSchemeCounterexampleWord => &[
+            Str("subject"),
+            StrArr("word"),
+            OptStrOrNull("violating_law"),
+        ],
+        D::SafeSchemeDualCounterexampleWord => &[
+            Str("probe_id"),
+            Str("subject"),
+            StrArr("word"),
+            OptStrOrNull("violating_law"),
+        ],
+        D::SyzygyLiftDiagnosis | D::ArtinDetectionOrder => &[
+            Nat("diagnosed_subset_len"),
+            Nat("total_laws_len"),
+            Obj("certificate"),
+        ],
+        D::RationalRelaxationComparison => &[
+            Bool("solvable_over_q"),
+            Str("particular"),
+            Nat("kernel_dim"),
+            Bool("verified"),
+        ],
+        D::FarkasHalfspaceInfeasible => &[
+            Arr("eq_multipliers"),
+            Arr("ineq_multipliers"),
+            Str("rhs_sum"),
+            StrArr("iis_constraints"),
+            Bool("verified"),
+        ],
+        D::InteractionAnalysis => &[Arr("minimal_failing_subsets"), StrArr("parameters")],
+        D::IntegerPrimePowerUnsolvable => &[Str("task_name"), Bool("all_reeval_verified")],
+        D::HenselLocalObstruction => &[
+            Str("kind"),
+            Str("math_clause"),
+            Nat("prime"),
+            Nat("exponent"),
+            Str("modulus"),
+            Nat("nodes_explored"),
+            Bool("verified"),
+        ],
+        D::TowerLim1Obstruction => &[
+            Str("kind"),
+            Str("math_clause"),
+            Nat("period"),
+            Bool("finite_stages_solvable"),
+            Bool("mittag_leffler_holds"),
+            Nat("prime"),
+            Nat("cech_torsion_order"),
+            Str("residue_class"),
+            Bool("verified"),
+        ],
+        D::GuardedOpDomainConflict => &[
+            Str("lhs_state"),
+            Str("rhs_state"),
+            Str("reason"),
+            StrArr("word"),
+            Bool("lhs_defined"),
+            Bool("rhs_defined"),
+            Bool("verified"),
+        ],
+        D::NormalizationSectionMissing => &[
+            Nat("class_index"),
+            StrArr("candidate_states"),
+            Str("op_name"),
+            Str("detail"),
+            Bool("verified"),
+        ],
+        D::NormalizationInfoLoss => &[
+            Nat("fiber_class_index"),
+            Str("fixed_rep"),
+            Nat("kernel_size"),
+            Str("detail"),
+            Bool("verified"),
+        ],
+        D::SymmetryLiftH2Obstruction => &[
+            Str("kind"),
+            StrArr("failing_pair"),
+            StrArr("failing_word"),
+            Nat("vertical_group_order"),
+            Bool("vertical_group_abelian"),
+            Str("detail"),
+            Bool("verified"),
+        ],
+        D::ModularDomainExpansionLeak => &[
+            Str("kind"),
+            Str("target_domain"),
+            Nat("intersection_growth_dim"),
+            Nat("tor1_coker_dim"),
+            StrArr("leaked_witness_vectors"),
+            Bool("value_map_descends"),
+            Bool("verified"),
+        ],
+        D::DerivedIntersectionTor1Nonzero => &[
+            Str("math_clause"),
+            StrArr("vars"),
+            Bool("common_solution_exists"),
+            Nat("intersection_gb_len"),
+            Nat("product_gb_len"),
+            StrArr("witness_polys"),
+            Bool("verified"),
+        ],
+        D::SpectralModeMismatch => &[
+            Str("math_clause"),
+            Str("coarse_char_poly"),
+            Str("fine_char_poly"),
+            Str("coarse_sqfree"),
+            Str("fine_sqfree"),
+            Bool("spectra_matched"),
+            Bool("sqfree_matched"),
+            Bool("verified"),
+        ],
+        D::SpectralMonodromyObstruction => &[
+            Str("math_clause"),
+            Str("param_var"),
+            Nat("total_degree_z"),
+            Nat("separable_degree_z"),
+            Str("discriminant"),
+            Nat("global_section_count"),
+            Bool("global_mode_selectable"),
+            Bool("all_roots_split"),
+            Bool("verified"),
+        ],
+        D::FutureReqLiftObstructed => &[
+            Str("id"),
+            Bool("base_point_valid"),
+            Nat("rank_jz"),
+            Nat("torsor_dim"),
+            Nat("coker_jz_dim"),
+            Bool("smooth_chart_exists"),
+            Nat("nonzero_minors"),
+        ],
+        D::FutureReqLostTangentDirections => &[
+            Str("name"),
+            Nat("old_tangent_dim"),
+            Nat("new_tangent_dim"),
+            Nat("lost_tangent_count"),
+        ],
+        D::IntegerObservationInsufficient => &[
+            Bool("empty_family"),
+            Bool("all_unsolvable"),
+            Bool("decidability_sufficient"),
+        ],
+        D::SlotChanged => &[
+            Str("subject"),
+            Str("field"),
+            OptStrOrNull("before"),
+            OptStrOrNull("after"),
+        ],
+        D::ImpactedLawDecl => &[Str("qname"), Str("decl_kind")],
+        D::InvariantRegression | D::InvariantStillRefuted => &[Str("invariant"), Str("detail")],
+        D::InvariantDegradedToUndetermined => &[Str("invariant"), Str("code"), Str("detail")],
+        D::InvariantFixed | D::GlobalLawViolated | D::NonScalarInvariantViolation => {
+            &[Str("invariant")]
         }
-        DomainFindingCode::PartialRefuted => {
-            req_str(obj, "invariant", code)?;
-            req_str(obj, "target_kind", code)?;
-            req_str(obj, "detail", code)?;
-        }
-        DomainFindingCode::SafeSchemeCounterexampleWord => {
-            req_str(obj, "subject", code)?;
-            req_str_arr(obj, "word", code)?;
-            opt_str_or_null(obj, "violating_law", code)?;
-        }
-        DomainFindingCode::SafeSchemeDualCounterexampleWord => {
-            req_str(obj, "probe_id", code)?;
-            req_str(obj, "subject", code)?;
-            req_str_arr(obj, "word", code)?;
-            opt_str_or_null(obj, "violating_law", code)?;
-        }
-        DomainFindingCode::SyzygyLiftDiagnosis | DomainFindingCode::ArtinDetectionOrder => {
-            req_nat(obj, "diagnosed_subset_len", code)?;
-            req_nat(obj, "total_laws_len", code)?;
-            req_obj(obj, "certificate", code)?;
-        }
-        DomainFindingCode::RationalRelaxationComparison => {
-            req_bool(obj, "solvable_over_q", code)?;
-            req_str(obj, "particular", code)?;
-            req_nat(obj, "kernel_dim", code)?;
-            req_bool(obj, "verified", code)?;
-        }
-        DomainFindingCode::FarkasHalfspaceInfeasible => {
-            req_arr(obj, "eq_multipliers", code)?;
-            req_arr(obj, "ineq_multipliers", code)?;
-            req_str(obj, "rhs_sum", code)?;
-            req_str_arr(obj, "iis_constraints", code)?;
-            req_bool(obj, "verified", code)?;
-        }
-        DomainFindingCode::InteractionAnalysis => {
-            req_arr(obj, "minimal_failing_subsets", code)?;
-            req_str_arr(obj, "parameters", code)?;
-        }
-        DomainFindingCode::IntegerPrimePowerUnsolvable => {
-            req_str(obj, "task_name", code)?;
-            req_bool(obj, "all_reeval_verified", code)?;
-        }
-        DomainFindingCode::HenselLocalObstruction => {
-            req_str(obj, "kind", code)?;
-            req_str(obj, "math_clause", code)?;
-            req_nat(obj, "prime", code)?;
-            req_nat(obj, "exponent", code)?;
-            req_str(obj, "modulus", code)?;
-            req_nat(obj, "nodes_explored", code)?;
-            req_bool(obj, "verified", code)?;
-        }
-        DomainFindingCode::TowerLim1Obstruction => {
-            req_str(obj, "kind", code)?;
-            req_str(obj, "math_clause", code)?;
-            req_nat(obj, "period", code)?;
-            req_bool(obj, "finite_stages_solvable", code)?;
-            req_bool(obj, "mittag_leffler_holds", code)?;
-            req_nat(obj, "prime", code)?;
-            req_nat(obj, "cech_torsion_order", code)?;
-            req_str(obj, "residue_class", code)?;
-            req_bool(obj, "verified", code)?;
-        }
-        DomainFindingCode::GuardedOpDomainConflict => {
-            req_str(obj, "lhs_state", code)?;
-            req_str(obj, "rhs_state", code)?;
-            req_str(obj, "reason", code)?;
-            req_str_arr(obj, "word", code)?;
-            req_bool(obj, "lhs_defined", code)?;
-            req_bool(obj, "rhs_defined", code)?;
-            req_bool(obj, "verified", code)?;
-        }
-        DomainFindingCode::NormalizationSectionMissing => {
-            req_nat(obj, "class_index", code)?;
-            req_str_arr(obj, "candidate_states", code)?;
-            req_str(obj, "op_name", code)?;
-            req_str(obj, "detail", code)?;
-            req_bool(obj, "verified", code)?;
-        }
-        DomainFindingCode::NormalizationInfoLoss => {
-            req_nat(obj, "fiber_class_index", code)?;
-            req_str(obj, "fixed_rep", code)?;
-            req_nat(obj, "kernel_size", code)?;
-            req_str(obj, "detail", code)?;
-            req_bool(obj, "verified", code)?;
-        }
-        DomainFindingCode::SymmetryLiftH2Obstruction => {
-            req_str(obj, "kind", code)?;
-            req_str_arr(obj, "failing_pair", code)?;
-            req_str_arr(obj, "failing_word", code)?;
-            req_nat(obj, "vertical_group_order", code)?;
-            req_bool(obj, "vertical_group_abelian", code)?;
-            req_str(obj, "detail", code)?;
-            req_bool(obj, "verified", code)?;
-        }
-        DomainFindingCode::ModularDomainExpansionLeak => {
-            req_str(obj, "kind", code)?;
-            req_str(obj, "target_domain", code)?;
-            req_nat(obj, "intersection_growth_dim", code)?;
-            req_nat(obj, "tor1_coker_dim", code)?;
-            req_str_arr(obj, "leaked_witness_vectors", code)?;
-            req_bool(obj, "value_map_descends", code)?;
-            req_bool(obj, "verified", code)?;
-        }
-        DomainFindingCode::DerivedIntersectionTor1Nonzero => {
-            req_str(obj, "math_clause", code)?;
-            req_str_arr(obj, "vars", code)?;
-            req_bool(obj, "common_solution_exists", code)?;
-            req_nat(obj, "intersection_gb_len", code)?;
-            req_nat(obj, "product_gb_len", code)?;
-            req_str_arr(obj, "witness_polys", code)?;
-            req_bool(obj, "verified", code)?;
-        }
-        DomainFindingCode::SpectralModeMismatch => {
-            req_str(obj, "math_clause", code)?;
-            req_str(obj, "coarse_char_poly", code)?;
-            req_str(obj, "fine_char_poly", code)?;
-            req_str(obj, "coarse_sqfree", code)?;
-            req_str(obj, "fine_sqfree", code)?;
-            req_bool(obj, "spectra_matched", code)?;
-            req_bool(obj, "sqfree_matched", code)?;
-            req_bool(obj, "verified", code)?;
-        }
-        DomainFindingCode::SpectralMonodromyObstruction => {
-            req_str(obj, "math_clause", code)?;
-            req_str(obj, "param_var", code)?;
-            req_nat(obj, "total_degree_z", code)?;
-            req_nat(obj, "separable_degree_z", code)?;
-            req_str(obj, "discriminant", code)?;
-            req_nat(obj, "global_section_count", code)?;
-            req_bool(obj, "global_mode_selectable", code)?;
-            req_bool(obj, "all_roots_split", code)?;
-            req_bool(obj, "verified", code)?;
-        }
-        DomainFindingCode::FutureReqLiftObstructed => {
-            req_str(obj, "id", code)?;
-            req_bool(obj, "base_point_valid", code)?;
-            req_nat(obj, "rank_jz", code)?;
-            req_nat(obj, "torsor_dim", code)?;
-            req_nat(obj, "coker_jz_dim", code)?;
-            req_bool(obj, "smooth_chart_exists", code)?;
-            req_nat(obj, "nonzero_minors", code)?;
-        }
-        DomainFindingCode::FutureReqLostTangentDirections => {
-            req_str(obj, "name", code)?;
-            req_nat(obj, "old_tangent_dim", code)?;
-            req_nat(obj, "new_tangent_dim", code)?;
-            req_nat(obj, "lost_tangent_count", code)?;
-        }
-        DomainFindingCode::IntegerObservationInsufficient => {
-            req_bool(obj, "empty_family", code)?;
-            req_bool(obj, "all_unsolvable", code)?;
-            req_bool(obj, "decidability_sufficient", code)?;
-        }
-        DomainFindingCode::SlotChanged => {
-            req_str(obj, "subject", code)?;
-            req_str(obj, "field", code)?;
-            opt_str_or_null(obj, "before", code)?;
-            opt_str_or_null(obj, "after", code)?;
-        }
-        DomainFindingCode::ImpactedLawDecl => {
-            req_str(obj, "qname", code)?;
-            req_str(obj, "decl_kind", code)?;
-        }
-        DomainFindingCode::InvariantRegression | DomainFindingCode::InvariantStillRefuted => {
-            req_str(obj, "invariant", code)?;
-            req_str(obj, "detail", code)?;
-        }
-        DomainFindingCode::InvariantDegradedToUndetermined => {
-            req_str(obj, "invariant", code)?;
-            req_str(obj, "code", code)?;
-            req_str(obj, "detail", code)?;
-        }
-        DomainFindingCode::InvariantFixed
-        | DomainFindingCode::GlobalLawViolated
-        | DomainFindingCode::NonScalarInvariantViolation => {
-            req_str(obj, "invariant", code)?;
-        }
-        DomainFindingCode::FiniteRepairUnsatisfiable
-        | DomainFindingCode::OperationNaturalityConflict
-        | DomainFindingCode::MergeSlotConflict
-        | DomainFindingCode::DiagramCommutativityRefuted
-        | DomainFindingCode::MergedInvariantViolated
-        | DomainFindingCode::InconsistentTraceEntries => {
-            req_str(obj, "detail", code)?;
-        }
-        DomainFindingCode::CechOverlapConflict => {
-            req_str(obj, "conflict", code)?;
-        }
-        DomainFindingCode::MigrateMigrationPlanRefuted
-        | DomainFindingCode::MigratePathRefuted
-        | DomainFindingCode::MigrateTransferRefuted
-        | DomainFindingCode::ComposeRefuted => {
-            req_str_arr(obj, "generators", code)?;
-            req_str_arr(obj, "cofactors", code)?;
-            req_bool(obj, "verified", code)?;
-        }
-        DomainFindingCode::InternalReplaceRefuted => {
-            req_str(obj, "reason", code)?;
-            req_str(obj, "detail", code)?;
-        }
-        DomainFindingCode::CompareReadingDiagnosticsRefuted
-        | DomainFindingCode::CompareReadingAtlasRefuted
-        | DomainFindingCode::CompareReadingIntegerObstructionRefuted
-        | DomainFindingCode::MigrateProtocolRefuted => {
-            req_str(obj, "verdict", code)?;
-            req_domain_wire(obj, "coeff_domain", code)?;
-            req_domain_wire(obj, "point_domain", code)?;
-        }
-        DomainFindingCode::AliasSortMismatch => {
-            req_str(obj, "lhs", code)?;
-            req_str(obj, "rhs", code)?;
-            req_str(obj, "lhs_sort", code)?;
-            req_str(obj, "rhs_sort", code)?;
-        }
-        DomainFindingCode::AliasUnknownSubject => {
-            req_str(obj, "lhs", code)?;
-            req_str(obj, "rhs", code)?;
-        }
-        DomainFindingCode::AliasCollision => {
-            req_str(obj, "kind", code)?;
-            req_str_arr(obj, "derivation_steps", code)?;
-        }
-        DomainFindingCode::SeparatingContext => {
-            req_str(obj, "sort", code)?;
-            req_str(obj, "lhs", code)?;
-            req_str(obj, "rhs", code)?;
-            req_str(obj, "context_expr", code)?;
-            req_bool(obj, "verified", code)?;
-        }
-        DomainFindingCode::MultisourceConflict => {
-            req_str_arr(obj, "sources", code)?;
-        }
-        DomainFindingCode::ConflictSet
-        | DomainFindingCode::SupportCandidate
-        | DomainFindingCode::InsufficientCandidates => {
+        D::FiniteRepairUnsatisfiable
+        | D::OperationNaturalityConflict
+        | D::MergeSlotConflict
+        | D::DiagramCommutativityRefuted
+        | D::MergedInvariantViolated
+        | D::InconsistentTraceEntries => &[Str("detail")],
+        D::CechOverlapConflict => &[Str("conflict")],
+        D::MigrateMigrationPlanRefuted
+        | D::MigratePathRefuted
+        | D::MigrateTransferRefuted
+        | D::ComposeRefuted => &[StrArr("generators"), StrArr("cofactors"), Bool("verified")],
+        D::InternalReplaceRefuted => &[Str("reason"), Str("detail")],
+        D::CompareReadingDiagnosticsRefuted
+        | D::CompareReadingAtlasRefuted
+        | D::CompareReadingIntegerObstructionRefuted
+        | D::MigrateProtocolRefuted => &[
+            Str("verdict"),
+            DomainWire("coeff_domain"),
+            DomainWire("point_domain"),
+        ],
+        D::AliasSortMismatch => &[Str("lhs"), Str("rhs"), Str("lhs_sort"), Str("rhs_sort")],
+        D::AliasUnknownSubject => &[Str("lhs"), Str("rhs")],
+        D::AliasCollision => &[Str("kind"), StrArr("derivation_steps")],
+        D::SeparatingContext => &[
+            Str("sort"),
+            Str("lhs"),
+            Str("rhs"),
+            Str("context_expr"),
+            Bool("verified"),
+        ],
+        D::MultisourceConflict => &[StrArr("sources")],
+        D::ConflictSet | D::SupportCandidate | D::InsufficientCandidates => {
             let prio = req_str(obj, "priority", code)?;
             if !matches!(
                 prio,
@@ -693,260 +689,186 @@ fn validate_domain_finding_detail(
                     "Finding({code}).detail.priority `{prio}` must be one of high_llm_candidate|medium_conflict|low_unverified"
                 )));
             }
-            req_str(obj, "kind", code)?;
-            req_str_arr(obj, "source_ids", code)?;
-            req_str_arr(obj, "candidate_ids", code)?;
-            req_str_arr(obj, "origin_kinds", code)?;
-            req_str(obj, "reason", code)?;
-            req_arr(obj, "locations", code)?;
+            &[
+                Str("kind"),
+                StrArr("source_ids"),
+                StrArr("candidate_ids"),
+                StrArr("origin_kinds"),
+                Str("reason"),
+                Arr("locations"),
+            ]
         }
-        DomainFindingCode::FiberSeparationCounterexample => {
-            req_str(obj, "target", code)?;
-            req_str(obj, "true_subject", code)?;
-            req_str(obj, "false_subject", code)?;
-            req_obj(obj, "expose_values", code)?;
+        D::FiberSeparationCounterexample => &[
+            Str("target"),
+            Str("true_subject"),
+            Str("false_subject"),
+            Obj("expose_values"),
+        ],
+        D::FiberCheckScopeWarning => &[Str("warning_kind"), Str("target"), Str("message")],
+        D::FalseMatchCounterexample => &[
+            Obj("local_selections"),
+            Str("mismatched_coord"),
+            Str("left_patch"),
+            Str("left_value"),
+            Str("right_patch"),
+            Str("right_value"),
+            Bool("verified"),
+        ],
+        D::HankelLongWordRefutation => &[StrArr("word"), StrArr("expected"), StrArr("predicted")],
+        D::ReconstructedLinearOperator => &[Str("op"), Str("src"), Str("dst"), Arr("matrix")],
+        D::NonIsomorphicRealizations => &[
+            StrArr("path"),
+            Str("src"),
+            Str("dst"),
+            Nat("length"),
+            Arr("left_value"),
+            Arr("right_value"),
+        ],
+        D::HankelRealizationRefuted => &[Str("trace")],
+        D::ObservationsNonFiniteScheme => &[Str("point_domain")],
+        D::InterpretationBranchAmbiguity => &[
+            Obj("u_pass"),
+            Obj("u_fail"),
+            Obj("candidate_assignments"),
+            StrArr("separating_observations"),
+        ],
+        D::AdaptiveTreeRefuted => &[
+            Nat("candidate_count"),
+            Nat("query_count"),
+            Bool("distinguishable"),
+            Bool("tree_verified"),
+            Nat("dp_states_visited"),
+        ],
+        D::TlaInvariantViolated
+        | D::TlaDeadlockReached
+        | D::TlaLivenessViolated
+        | D::TlaBoundExceeded => &[
+            Str("module"),
+            Str("correspondence_kind"),
+            Str("tlc_verdict"),
+            Str("snapshot_id"),
+            Bool("deadlock"),
+            Bool("type_ok_violated"),
+            Nat("states_generated"),
+            Nat("distinct_states"),
+            Nat("depth"),
+            Nat("counterexample_length"),
+        ],
+        D::HandleCandidate => &[Nat("index"), Str("kind"), Str("label"), Any("payload")],
+        D::StoredHandle => &[
+            Str("handle"),
+            Str("command"),
+            Str("ir_digest"),
+            Str("stored_verdict"),
+            Nat("candidates_count"),
+        ],
+        D::EvidenceDoc => &[
+            Any("inputs"),
+            Str("ir_digest"),
+            Arr("applicability_checks"),
+            Obj("certificates"),
+            Any("reevaluation"),
+        ],
+        D::CliHelp => &[Arr("commands"), Str("global_flags")],
+        D::VersionInfo => &[Str("version"), Str("format"), Str("semantics")],
+        D::WorkspaceInitialized => &[Str("workspace"), Str("root"), Str("gitignore_entry")],
+        D::WorkspaceStatus => &[
+            Str("ir_digest"),
+            Arr("schemas"),
+            Arr("snapshots"),
+            Arr("declarations"),
+            Str("freshness"),
+        ],
+        D::FormatDiff => &[Str("path")],
+        D::LockMissing => &[Bool("lock_present")],
+        D::SchemaDigestMismatch => &[Str("schema")],
+        D::UnlockedAnchor | D::LineShifted | D::StaleContent | D::MissingFile => {
+            &[Str("origin_id"), Str("path"), Str("range_label")]
         }
-        DomainFindingCode::FiberCheckScopeWarning => {
-            req_str(obj, "warning_kind", code)?;
-            req_str(obj, "target", code)?;
-            req_str(obj, "message", code)?;
+        D::RelocateSkipped | D::OrphanedLockAnchor | D::ExistingAnchorDriftPreserved => {
+            &[Str("path"), Str("range_label")]
         }
-        DomainFindingCode::FalseMatchCounterexample => {
-            req_obj(obj, "local_selections", code)?;
-            req_str(obj, "mismatched_coord", code)?;
-            req_str(obj, "left_patch", code)?;
-            req_str(obj, "left_value", code)?;
-            req_str(obj, "right_patch", code)?;
-            req_str(obj, "right_value", code)?;
-            req_bool(obj, "verified", code)?;
-        }
-        DomainFindingCode::HankelLongWordRefutation => {
-            req_str_arr(obj, "word", code)?;
-            req_str_arr(obj, "expected", code)?;
-            req_str_arr(obj, "predicted", code)?;
-        }
-        DomainFindingCode::ReconstructedLinearOperator => {
-            req_str(obj, "op", code)?;
-            req_str(obj, "src", code)?;
-            req_str(obj, "dst", code)?;
-            req_arr(obj, "matrix", code)?;
-        }
-        DomainFindingCode::NonIsomorphicRealizations => {
-            req_str_arr(obj, "path", code)?;
-            req_str(obj, "src", code)?;
-            req_str(obj, "dst", code)?;
-            req_nat(obj, "length", code)?;
-            req_arr(obj, "left_value", code)?;
-            req_arr(obj, "right_value", code)?;
-        }
-        DomainFindingCode::HankelRealizationRefuted => {
-            req_str(obj, "trace", code)?;
-        }
-        DomainFindingCode::ObservationsNonFiniteScheme => {
-            req_str(obj, "point_domain", code)?;
-        }
-        DomainFindingCode::InterpretationBranchAmbiguity => {
-            req_obj(obj, "u_pass", code)?;
-            req_obj(obj, "u_fail", code)?;
-            req_obj(obj, "candidate_assignments", code)?;
-            req_str_arr(obj, "separating_observations", code)?;
-        }
-        DomainFindingCode::AdaptiveTreeRefuted => {
-            req_nat(obj, "candidate_count", code)?;
-            req_nat(obj, "query_count", code)?;
-            req_bool(obj, "distinguishable", code)?;
-            req_bool(obj, "tree_verified", code)?;
-            req_nat(obj, "dp_states_visited", code)?;
-        }
-        DomainFindingCode::TlaInvariantViolated
-        | DomainFindingCode::TlaDeadlockReached
-        | DomainFindingCode::TlaLivenessViolated
-        | DomainFindingCode::TlaBoundExceeded => {
-            req_str(obj, "module", code)?;
-            req_str(obj, "correspondence_kind", code)?;
-            req_str(obj, "tlc_verdict", code)?;
-            req_str(obj, "snapshot_id", code)?;
-            req_bool(obj, "deadlock", code)?;
-            req_bool(obj, "type_ok_violated", code)?;
-            req_nat(obj, "states_generated", code)?;
-            req_nat(obj, "distinct_states", code)?;
-            req_nat(obj, "depth", code)?;
-            req_nat(obj, "counterexample_length", code)?;
-        }
-        DomainFindingCode::HandleCandidate => {
-            req_nat(obj, "index", code)?;
-            req_str(obj, "kind", code)?;
-            req_str(obj, "label", code)?;
-            let _ = req_key(obj, "payload", code)?;
-        }
-        DomainFindingCode::StoredHandle => {
-            req_str(obj, "handle", code)?;
-            req_str(obj, "command", code)?;
-            req_str(obj, "ir_digest", code)?;
-            req_str(obj, "stored_verdict", code)?;
-            req_nat(obj, "candidates_count", code)?;
-        }
-        DomainFindingCode::EvidenceDoc => {
-            let _ = req_key(obj, "inputs", code)?;
-            req_str(obj, "ir_digest", code)?;
-            req_arr(obj, "applicability_checks", code)?;
-            req_obj(obj, "certificates", code)?;
-            let _ = req_key(obj, "reevaluation", code)?;
-        }
-        DomainFindingCode::CliHelp => {
-            req_arr(obj, "commands", code)?;
-            req_str(obj, "global_flags", code)?;
-        }
-        DomainFindingCode::VersionInfo => {
-            req_str(obj, "version", code)?;
-            req_str(obj, "format", code)?;
-            req_str(obj, "semantics", code)?;
-        }
-        DomainFindingCode::WorkspaceInitialized => {
-            req_str(obj, "workspace", code)?;
-            req_str(obj, "root", code)?;
-            req_str(obj, "gitignore_entry", code)?;
-        }
-        DomainFindingCode::WorkspaceStatus => {
-            req_str(obj, "ir_digest", code)?;
-            req_arr(obj, "schemas", code)?;
-            req_arr(obj, "snapshots", code)?;
-            req_arr(obj, "declarations", code)?;
-            req_str(obj, "freshness", code)?;
-        }
-        DomainFindingCode::FormatDiff => {
-            req_str(obj, "path", code)?;
-        }
-        DomainFindingCode::LockMissing => {
-            req_bool(obj, "lock_present", code)?;
-        }
-        DomainFindingCode::SchemaDigestMismatch => {
-            req_str(obj, "schema", code)?;
-        }
-        DomainFindingCode::UnlockedAnchor
-        | DomainFindingCode::LineShifted
-        | DomainFindingCode::StaleContent
-        | DomainFindingCode::MissingFile => {
-            req_str(obj, "origin_id", code)?;
-            req_str(obj, "path", code)?;
-            req_str(obj, "range_label", code)?;
-        }
-        DomainFindingCode::RelocateSkipped
-        | DomainFindingCode::OrphanedLockAnchor
-        | DomainFindingCode::ExistingAnchorDriftPreserved => {
-            req_str(obj, "path", code)?;
-            req_str(obj, "range_label", code)?;
-        }
-        DomainFindingCode::ExplainObservedFacts => {
-            req_str(obj, "handle", code)?;
-            req_str(obj, "command", code)?;
-            req_str(obj, "stored_verdict", code)?;
-            req_str(obj, "ir_digest", code)?;
-            req_str(obj, "ir_sync", code)?;
-            req_nat(obj, "fact_count", code)?;
-            req_nat(obj, "total_fact_count", code)?;
-            req_bool(obj, "truncated", code)?;
-            req_nat(obj, "omitted_count", code)?;
-            req_nat(obj, "missing_fact_count", code)?;
-            req_str(obj, "facts_scope", code)?;
-            req_arr(obj, "facts", code)?;
-        }
-        DomainFindingCode::ExplainApplicability => {
-            req_bool(obj, "applicability_satisfied", code)?;
-            req_str(obj, "scope_kind", code)?;
-            req_str(obj, "source_freshness", code)?;
-            req_bool(obj, "bounded", code)?;
-            req_bool(obj, "vacuously_true_empty_fiber", code)?;
-            req_arr(obj, "checks", code)?;
-        }
-        DomainFindingCode::ExplainBackendAndEvidence => {
-            req_str_arr(obj, "backends_used", code)?;
-            req_arr(obj, "backend_reasons", code)?;
-            req_str_arr(obj, "certificate_keys", code)?;
-            req_obj(obj, "certificate_summaries", code)?;
-            req_str(obj, "caveat", code)?;
-        }
-        DomainFindingCode::ExplainReevaluation => {
-            req_bool(obj, "reevaluation_verified", code)?;
-            let _ = req_key(obj, "reevaluation", code)?;
-            req_str(obj, "stored_verdict", code)?;
-            req_nat(obj, "candidate_count", code)?;
-            req_nat(obj, "findings_count", code)?;
-            req_nat(obj, "missing_slots_count", code)?;
-        }
-        DomainFindingCode::WhyNotFixViolated => {
-            req_str(obj, "fix_kind", code)?;
-            req_str(obj, "target", code)?;
-            req_str(obj, "detail", code)?;
-        }
-        DomainFindingCode::WhyNotAllowOutOfScope => {
-            req_str(obj, "reason", code)?;
-            req_str(obj, "subject", code)?;
-            req_str(obj, "field", code)?;
-            req_str(obj, "assigned", code)?;
-            req_str(obj, "detail", code)?;
-        }
-        DomainFindingCode::WhyNotGoalViolated => {
-            req_str(obj, "goal_kind", code)?;
-            req_str(obj, "expression", code)?;
-            req_str(obj, "detail", code)?;
-        }
-        DomainFindingCode::WhyNotInvariantViolated => {
-            req_str(obj, "invariant", code)?;
-            req_obj(obj, "bindings", code)?;
-            req_str(obj, "detail", code)?;
-        }
-        DomainFindingCode::ClosedScopeRepairImpossible
-        | DomainFindingCode::RevisionRefuted
-        | DomainFindingCode::InterpretationRobustnessRefuted => {
-            req_str(obj, "detail", code)?;
-            req_obj_or_null(obj, "certificate", code)?;
-        }
-        DomainFindingCode::CompareReadingLawIncompatibility => {
-            req_str(obj, "detail", code)?;
-            req_obj(obj, "witness", code)?;
-        }
-        DomainFindingCode::ProtocolDirectSwitchRejected => {
-            req_bool(obj, "rejected", code)?;
-            req_str(obj, "detail", code)?;
-            req_obj_or_null(obj, "outcome", code)?;
-        }
-        DomainFindingCode::UnmodeledChangedPath => {
-            req_str(obj, "path", code)?;
-            req_str(obj, "detail", code)?;
-        }
-        DomainFindingCode::CoverageGap => {
-            req_str(obj, "gap_kind", code)?;
-            req_str(obj, "target", code)?;
-            req_str(obj, "detail", code)?;
-        }
-        DomainFindingCode::OpGraphSeparationDeficit => {
-            req_arr(obj, "global_component", code)?;
-            req_str(obj, "min_added_vertex", code)?;
-            req_str(obj, "detail", code)?;
-        }
-        DomainFindingCode::OpGraphExtensionObstruction => {
-            req_arr(obj, "global_component", code)?;
-            req_arr(obj, "split_local_components", code)?;
-            req_arr(obj, "min_bridge_vertices", code)?;
-            req_arr(obj, "min_bridge_edges", code)?;
-            req_str(obj, "detail", code)?;
-        }
-        DomainFindingCode::GoalReferencesPreStateOfAllowedSlot => {
-            req_str(obj, "change", code)?;
-            req_str(obj, "clause_kind", code)?;
-            req_nat(obj, "clause_index", code)?;
-            req_str_arr(obj, "slots", code)?;
-            req_str_arr(obj, "suggested_primed_slots", code)?;
-            req_str(obj, "detail", code)?;
-        }
-        DomainFindingCode::OutOfScopeSubjectViolations => {
-            req_str(obj, "change", code)?;
-            req_str(obj, "snapshot", code)?;
-            req_str_arr(obj, "out_of_scope_subjects", code)?;
-            req_str_arr(obj, "violated_invariants", code)?;
-            req_str(obj, "detail", code)?;
-        }
-    }
-    Ok(())
+        D::ExplainObservedFacts => &[
+            Str("handle"),
+            Str("command"),
+            Str("stored_verdict"),
+            Str("ir_digest"),
+            Str("ir_sync"),
+            Nat("fact_count"),
+            Nat("total_fact_count"),
+            Bool("truncated"),
+            Nat("omitted_count"),
+            Nat("missing_fact_count"),
+            Str("facts_scope"),
+            Arr("facts"),
+        ],
+        D::ExplainApplicability => &[
+            Bool("applicability_satisfied"),
+            Str("scope_kind"),
+            Str("source_freshness"),
+            Bool("bounded"),
+            Bool("vacuously_true_empty_fiber"),
+            Arr("checks"),
+        ],
+        D::ExplainBackendAndEvidence => &[
+            StrArr("backends_used"),
+            Arr("backend_reasons"),
+            StrArr("certificate_keys"),
+            Obj("certificate_summaries"),
+            Str("caveat"),
+        ],
+        D::ExplainReevaluation => &[
+            Bool("reevaluation_verified"),
+            Any("reevaluation"),
+            Str("stored_verdict"),
+            Nat("candidate_count"),
+            Nat("findings_count"),
+            Nat("missing_slots_count"),
+        ],
+        D::WhyNotFixViolated => &[Str("fix_kind"), Str("target"), Str("detail")],
+        D::WhyNotAllowOutOfScope => &[
+            Str("reason"),
+            Str("subject"),
+            Str("field"),
+            Str("assigned"),
+            Str("detail"),
+        ],
+        D::WhyNotGoalViolated => &[Str("goal_kind"), Str("expression"), Str("detail")],
+        D::WhyNotInvariantViolated => &[Str("invariant"), Obj("bindings"), Str("detail")],
+        D::ClosedScopeRepairImpossible
+        | D::RevisionRefuted
+        | D::InterpretationRobustnessRefuted => &[Str("detail"), ObjOrNull("certificate")],
+        D::CompareReadingLawIncompatibility => &[Str("detail"), Obj("witness")],
+        D::ProtocolDirectSwitchRejected => &[Bool("rejected"), Str("detail"), ObjOrNull("outcome")],
+        D::UnmodeledChangedPath => &[Str("path"), Str("detail")],
+        D::CoverageGap => &[Str("gap_kind"), Str("target"), Str("detail")],
+        D::OpGraphSeparationDeficit => &[
+            Arr("global_component"),
+            Str("min_added_vertex"),
+            Str("detail"),
+        ],
+        D::OpGraphExtensionObstruction => &[
+            Arr("global_component"),
+            Arr("split_local_components"),
+            Arr("min_bridge_vertices"),
+            Arr("min_bridge_edges"),
+            Str("detail"),
+        ],
+        D::GoalReferencesPreStateOfAllowedSlot => &[
+            Str("change"),
+            Str("clause_kind"),
+            Nat("clause_index"),
+            StrArr("slots"),
+            StrArr("suggested_primed_slots"),
+            Str("detail"),
+        ],
+        D::OutOfScopeSubjectViolations => &[
+            Str("change"),
+            Str("snapshot"),
+            StrArr("out_of_scope_subjects"),
+            StrArr("violated_invariants"),
+            Str("detail"),
+        ],
+    };
+    check_fields(obj, code, specs)
 }
