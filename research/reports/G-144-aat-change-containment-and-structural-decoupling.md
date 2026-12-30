@@ -18173,3 +18173,165 @@ $$
 最大値 $c$ だけでよいという予測と、次数の隙間を埋めるため $2c-1$ を要するという予測が分かれる。
 一成分で $B_I=\{1,t^5\},\{1,t^4\}$ を使い、別に二成分の非対角の列も調べる。
 整数係数、複数の移動、低い段の値を掛ける後続、次の読取りの有無でも条件を外して比較する。
+
+### 15.3　同じ遅れの中での違い（反例と次の検算前の比較）
+
+[反証済み no-go] **二成分での反例。** $k=\mathbb Z/8$、$V=k^2$。
+$A=2V,\ B=k\oplus 2k,\ C=2B$ とする。(15.1) の各対へ
+$$
+             (U_{12},U_{13},U_{14},U_{23},U_{24},U_{34})
+                          =(A,B,B,C,V,B)
+$$
+を入れる。一成分では全てのイデアルを使っても 2 日で足りるが、この例は 3 日を要する。
+
+[反証済み no-go] **再現。** 半径 $r$ を固定し、あと何期もつかを次数別に測る。
+最初は次数 $0,\ldots,r$ ごとに $X_j=V$、他の次数は零とする。
+$I$ のどの発行先も使えるよう、$u_{Ia}$ の $j$ 次の係数を
+$$
+       P_{I,j}=\{a\in k:aV\subseteq X_j,\ a U_I\subseteq X_{j+1}\}
+$$
+から取る。$j<0$ の $P_{I,j}$ は零である。一期延ばすには同時に
+$$
+       X'_j=\bigcap_e \sum_{I\ni e}\left(P_{I,j}V+P_{I,j-1}U_I\right)
+                                                                            \tag{15.2}
+$$
+に替える。一つの発行先には一つの係数と一つの列しか使わないので、次数を一つずつ処理できる。
+どの候補も後続として採用される可能性があり、逆に個々の候補から先は別々に続けられる。
+従ってこの計算は相殺、分岐、履歴を許した最小値を与える。
+降下が止まれば同じ分解を繰り返せる。$X_0$ が $V$ より小さくなればある標準基底で失敗する。
+
+[反証済み no-go] $r=2$ では $(X_1,X_2)$ が
+$(V,V),(V,B),(V,A),(V,C),(B,C),(A,4V)$ の順になり、次の要求 4 で定数全体を保てなくなる。
+$r=3$ では $(V,V,A,4V)$ を次数 0 から順に置けばよい。要求 1–3 では $A,C$ のいずれかを
+使い定数の列で表し、要求 4 では $V$ を使い正次数分を $t$ 倍の列から出せる。
+§15.2 の一成分との違いは、第 1 座標に使える係数が、
+**同時発行される第 2 座標の行先**によっても制限されることにある。
+
+<details>
+<summary>法 8 の反例と、三要求での全部分加群</summary>
+
+[有限計算で支持された予想] 整数の組を直接列挙し、同じ種類の対を置換でまとめる。三要求では辺の任意の置換が頂点の置換から来る。法 8 の 9,139 通りには 3 日を要するものがなく、要求数について (15.1) で最小となる。
+
+```python
+from itertools import combinations, combinations_with_replacement, product
+from functools import lru_cache
+from collections import Counter
+
+def check(q):
+    V=frozenset(product(range(q), repeat=2))
+    zero=frozenset({(0,0)})
+    @lru_cache(None)
+    def plus(x,y):
+        if x<=y:return y
+        if y<=x:return x
+        return frozenset(((i+k)%q,(j+l)%q) for i,j in x for k,l in y)
+    @lru_cache(None)
+    def mult(x,c):
+        return frozenset((i*c%q,j*c%q) for i,j in x)
+    @lru_cache(None)
+    def row(u,x,y):
+        # All coefficients of one copy of the standard and delayed columns.
+        a=b=zero
+        for c in range(q):
+            v,w=mult(V,c),mult(u,c)
+            if v<=x and w<=y:
+                a=plus(a,v)
+                b=plus(b,w)
+        return a,b
+    @lru_cache(None)
+    def admissible(u,prev,x,nxt):
+        return plus(row(u,x,nxt)[0],row(u,prev,x)[1])
+    def run(n,d,r,trace=False):
+        ed=list(combinations(range(n),2))
+        W=[V]*(r+1)
+        while True:
+            if trace:print([len(w) for w in W])
+            if W[0]!=V:return False
+            A=[zero]+W+[zero]
+            fresh=[]
+            for j in range(1,r+2):
+                ok=V
+                for e in range(n):
+                    s=zero
+                    for I,u in zip(ed,d):
+                        if e in I:s=plus(s,admissible(u,*A[j-1:j+2]))
+                    ok=ok & s
+                fresh.append(ok)
+            if fresh==W:return True
+            W=fresh
+    # Generate the additive subgroups by closure under adding one element.
+    lines={frozenset((a*x%q,a*y%q) for a in range(q)) for x,y in V}
+    modules={zero}
+    while True:
+        new={plus(l,m) for l in lines for m in modules}
+        if new==modules:break
+        modules=new
+    count=Counter()
+    for d in combinations_with_replacement(modules,3):
+        count[next(r for r in range(4) if run(3,d,r))]+=1
+    print('modulus, modules, triangles',q,len(modules),sorted(count.items()))
+    B=frozenset((i,j) for i,j in V if j%2==0)
+    A=mult(V,2)
+    C=mult(B,2)
+    data=(A,B,B,C,V,B)
+    for r in range(4):
+        print('four',q,r,run(4,data,r,q==8 and r in (2,3)))
+for modulus in (2,4,8):
+    check(modulus)
+```
+
+```text
+modulus, modules, triangles 2 5 [(0, 5), (1, 30)]
+four 2 0 False
+four 2 1 True
+four 2 2 True
+four 2 3 True
+modulus, modules, triangles 4 15 [(0, 15), (1, 521), (2, 144)]
+four 4 0 False
+four 4 1 False
+four 4 2 True
+four 4 3 True
+modulus, modules, triangles 8 37 [(0, 37), (1, 6174), (2, 2928)]
+four 8 0 False
+four 8 1 False
+[64, 64, 64]
+[64, 64, 32]
+[64, 64, 16]
+[64, 64, 8]
+[64, 32, 8]
+[64, 16, 4]
+[16, 16, 4]
+four 8 2 False
+[64, 64, 64, 64]
+[64, 64, 64, 32]
+[64, 64, 64, 16]
+[64, 64, 64, 8]
+[64, 64, 32, 8]
+[64, 64, 16, 4]
+four 8 3 True
+```
+
+</details>
+
+[開予想] **この反例に使わなかった判別。** 係数のイデアルが一列に並ぶ場合にも、
+一回の遅れに要する桁の損失は座標の数だけ同じ値を繰り返せるのか。
+積の効果が一つずつ増える一成分と、同じ減り方を二度使った法 8 の二成分をともに含める。
+$h$ を固定して別の要求数で調べ、次の三候補を競わせる。いずれも $F_D(k,1)$ の上限での等号を予測する。
+
+1. 二成分以上なら任意の $h$ で $h$ 日を使い切れる。
+2. 一つの損失を $D$ 回まで使えるとし、
+   $b_D(h)=\max\{r:\sum_{i=1}^{r-1}\lceil i/D\rceil<h\}$。
+3. 二成分で同じ損失を二度使えたのは最初の一桁だけで、
+   その後は一成分と同じく損失が増える。二成分で損失列は $1,1,2,3,4,\ldots$。
+
+| 判別入力（$D=2$） | 第一説 | 第二説 | 第三説 |
+| --- | --- | --- | --- |
+| 法 16 | 4 | 3 | 3 |
+| 法 128 | 7 | 5 | 4 |
+| 8 ビット語 | 8 | 5 | 5 |
+
+[開予想] 一つの具体的な列で上限を超えればその説は失敗。
+小さい要求数を試して上限に届かないだけでは失敗としない。
+全要求数を一つの有限検査へ戻せるかを、対角の例と、座標ごとのイデアルの和に分かれない例で調べる。
+特に係数の損失を測るため、(15.2) の一段でどの入力が初めて消えるかを、
+消える成分への制限を外向きの候補からたどる方法でも検査する。
