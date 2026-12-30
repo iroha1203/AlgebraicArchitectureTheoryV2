@@ -733,6 +733,28 @@ archmap DualMap using DualS {
         "wrong handle kind for --from-diff must exit 64: {}",
         out_wrong.stdout
     );
+    // `#idx` 付き `--from-diff` は共通ゲートで exit 64 (`invalid_diff_handle`) として拒否される
+    let out_with_idx = cli(
+        &ws,
+        &[
+            "plan-obs",
+            "--test-cases",
+            "--from-diff",
+            &format!("{diff_handle}#0"),
+            "--snapshot",
+            "v1",
+        ],
+    );
+    assert_eq!(
+        out_with_idx.exit_code, 64,
+        "--from-diff with #idx must exit 64: {}",
+        out_with_idx.stdout
+    );
+    assert!(
+        out_with_idx.stdout.contains("invalid_diff_handle"),
+        "expected invalid_diff_handle, got: {}",
+        out_with_idx.stdout
+    );
 
     // m2: `--target` と `--law-module` の矛盾は exit 64 (`conflicting_flags`)
     let out_tc_mod_conflict = cli(

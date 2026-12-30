@@ -69,34 +69,29 @@ pub(crate) fn ir_value_to_typed_expr(
     val: &IrValue,
     ty: &ResolvedType,
 ) -> Option<TypedExpr> {
-    let kind = match val {
-        IrValue::Unit => TypedExprKind::Unit,
-        IrValue::Bool(b) => TypedExprKind::Bool(*b),
-        IrValue::Str(s) => TypedExprKind::String(s.clone()),
-        IrValue::Int(n) => TypedExprKind::Int(n.clone()),
-        IrValue::Rat(r) => TypedExprKind::Rat {
+    let kind = match (val, ty) {
+        (IrValue::Unit, ResolvedType::Unit) => TypedExprKind::Unit,
+        (IrValue::Bool(b), ResolvedType::Bool) => TypedExprKind::Bool(*b),
+        (IrValue::Str(s), ResolvedType::Text) => TypedExprKind::String(s.clone()),
+        (IrValue::Int(n), ResolvedType::Z) => TypedExprKind::Int(n.clone()),
+        (IrValue::Rat(r), ResolvedType::Q) => TypedExprKind::Rat {
             num: r.num().clone(),
             den: r.den().clone(),
         },
-        IrValue::Fp { value, modulus } => TypedExprKind::Fp {
-            value: value.clone(),
-            modulus: modulus.clone(),
-        },
-        IrValue::None => TypedExprKind::None,
-        IrValue::Some(inner) => {
-            let ResolvedType::Option(inner_ty) = ty else {
-                return None;
-            };
+        (IrValue::Fp { value, modulus }, ResolvedType::Fp(expected_mod))
+            if modulus == expected_mod && !modulus.is_zero() =>
+        {
+            TypedExprKind::Fp {
+                value: value.clone(),
+                modulus: modulus.clone(),
+            }
+        }
+        (IrValue::None, ResolvedType::Option(_)) => TypedExprKind::None,
+        (IrValue::Some(inner), ResolvedType::Option(inner_ty)) => {
             let te = ir_value_to_typed_expr(ir, inner, inner_ty)?;
             TypedExprKind::Some(Box::new(te))
         }
-        IrValue::Tuple(vs) => {
-            let ResolvedType::Tuple(ts) = ty else {
-                return None;
-            };
-            if vs.len() != ts.len() {
-                return None;
-            }
+        (IrValue::Tuple(vs), ResolvedType::Tuple(ts)) if vs.len() == ts.len() => {
             let items = vs
                 .iter()
                 .zip(ts.iter())
@@ -104,10 +99,7 @@ pub(crate) fn ir_value_to_typed_expr(
                 .collect::<Option<Vec<_>>>()?;
             TypedExprKind::Tuple(items)
         }
-        IrValue::Ctor { path, args } => {
-            let ResolvedType::Data(dq) = ty else {
-                return None;
-            };
+        (IrValue::Ctor { path, args }, ResolvedType::Data(dq)) => {
             let dt = ir.object_model.data_types.get(dq)?;
             let ctor = dt
                 .ctors
@@ -170,7 +162,7 @@ fn match_typed_pattern_into(
                 modulus: vm,
             },
         ) => {
-            modulus == vm && {
+            !modulus.is_zero() && modulus == vm && {
                 let m = BigInt::from(modulus.clone());
                 value.mod_floor(&m) == vv.mod_floor(&m)
             }
@@ -252,7 +244,20 @@ mod tests {
         )
         .unwrap();
         let ir = archsig_ir::lower_bundle(&bundle, None).unwrap();
-        // Option value with non-Option expected type must fail closed (None), not substitute Unit.
+        // Primitive, None, and Fp modulus mismatches must fail closed (None).
+        assert!(ir_value_to_typed_expr(&ir, &IrValue::Bool(true), &ResolvedType::Z).is_none());
+        assert!(ir_value_to_typed_expr(&ir, &IrValue::None, &ResolvedType::Bool).is_none());
+        assert!(
+            ir_value_to_typed_expr(
+                &ir,
+                &IrValue::Fp {
+                    value: BigInt::from(2),
+                    modulus: BigUint::from(5u32),
+                },
+                &ResolvedType::Fp(BigUint::from(7u32))
+            )
+            .is_none()
+        );
         assert!(
             ir_value_to_typed_expr(
                 &ir,
@@ -261,7 +266,6 @@ mod tests {
             )
             .is_none()
         );
-        // Unsupported SubjectRef value must fail closed (None).
         assert!(
             ir_value_to_typed_expr(
                 &ir,
@@ -276,7 +280,7 @@ mod tests {
     }
 
     #[test]
-    fn match_typed_pattern_supports_string_int_rat_fp_literals() {
+    fn match_typed_pattern_supports_string_int_rat_fp_literals_and_guards_zero_modulus() {
         let p_str = TypedPattern {
             kind: TypedPatternKind::String("ok".to_owned()),
             ty: ResolvedType::Text,
@@ -313,5 +317,19 @@ mod tests {
             modulus: BigUint::from(5u32),
         };
         assert!(match_typed_pattern(&p_fp, &fp3, false).is_some());
+
+        // Zero modulus must return None instead of panicking on mod_floor(0).
+        let p_fp0 = TypedPattern {
+            kind: TypedPatternKind::Fp {
+                value: BigInt::from(0),
+                modulus: BigUint::from(0u32),
+            },
+            ty: ResolvedType::Fp(BigUint::from(0u32)),
+        };
+        let fp0 = IrValue::Fp {
+            value: BigInt::from(0),
+            modulus: BigUint::from(0u32),
+        };
+        assert!(match_typed_pattern(&p_fp0, &fp0, false).is_none());
     }
 }

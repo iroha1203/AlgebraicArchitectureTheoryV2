@@ -1440,56 +1440,98 @@ pub(crate) enum WhenEvalResult {
     Interrupted(Signal, String),
 }
 
+#[derive(Clone)]
+enum ConstPolyEval {
+    Val(ScalarLit),
+    NonConst,
+    DepthExceeded,
+}
+
 pub(crate) fn poly_expr_to_const_scalar(poly: &PolyExpr, depth: usize) -> Option<ScalarLit> {
     let mut memo: std::collections::HashMap<usize, Option<ScalarLit>> =
         std::collections::HashMap::new();
-    poly_expr_to_const_scalar_memo(poly, depth, &mut memo)
+    match poly_expr_to_const_scalar_memo(poly, depth, &mut memo) {
+        ConstPolyEval::Val(v) => Some(v),
+        ConstPolyEval::NonConst | ConstPolyEval::DepthExceeded => None,
+    }
 }
 
-pub(crate) fn poly_expr_to_const_scalar_memo(
+fn poly_expr_to_const_scalar_memo(
     poly: &PolyExpr,
     depth: usize,
     memo: &mut std::collections::HashMap<usize, Option<ScalarLit>>,
-) -> Option<ScalarLit> {
+) -> ConstPolyEval {
     if depth > 64 {
-        return None;
+        return ConstPolyEval::DepthExceeded;
     }
     let ptr = poly as *const PolyExpr as usize;
     if let Some(cached) = memo.get(&ptr) {
-        return cached.clone();
+        return match cached {
+            Some(v) => ConstPolyEval::Val(v.clone()),
+            None => ConstPolyEval::NonConst,
+        };
     }
-    let res = match poly {
+    let eval = match poly {
         PolyExpr::Const(lit) => {
-            crate::poly_lower::check_scalar_lit_bits(lit, "poly_expr_to_const_scalar const")
-                .ok()
-                .map(|()| lit.clone())
+            match crate::poly_lower::check_scalar_lit_bits(lit, "poly_expr_to_const_scalar const") {
+                Ok(()) => ConstPolyEval::Val(lit.clone()),
+                Err(_) => ConstPolyEval::NonConst,
+            }
         }
         PolyExpr::StateVar(_)
         | PolyExpr::ArgVar(_)
         | PolyExpr::ParamVar(_)
-        | PolyExpr::Unobserved { .. } => None,
-        PolyExpr::Neg(inner) => poly_expr_to_const_scalar_memo(inner, depth + 1, memo)
-            .and_then(|v| crate::poly_lower::fold_neg_const(&v).ok()),
+        | PolyExpr::Unobserved { .. } => ConstPolyEval::NonConst,
+        PolyExpr::Neg(inner) => match poly_expr_to_const_scalar_memo(inner, depth + 1, memo) {
+            ConstPolyEval::Val(v) => crate::poly_lower::fold_neg_const(&v)
+                .map_or(ConstPolyEval::NonConst, ConstPolyEval::Val),
+            other => other,
+        },
         PolyExpr::Add(a, b) | PolyExpr::Sub(a, b) => {
             let is_sub = matches!(poly, PolyExpr::Sub(_, _));
-            poly_expr_to_const_scalar_memo(a, depth + 1, memo)
-                .zip(poly_expr_to_const_scalar_memo(b, depth + 1, memo))
-                .and_then(|(la, lb)| crate::poly_lower::fold_add_sub_const(&la, &lb, is_sub).ok())
+            match poly_expr_to_const_scalar_memo(a, depth + 1, memo) {
+                ConstPolyEval::Val(la) => {
+                    match poly_expr_to_const_scalar_memo(b, depth + 1, memo) {
+                        ConstPolyEval::Val(lb) => {
+                            crate::poly_lower::fold_add_sub_const(&la, &lb, is_sub)
+                                .map_or(ConstPolyEval::NonConst, ConstPolyEval::Val)
+                        }
+                        other => other,
+                    }
+                }
+                other => other,
+            }
         }
-        PolyExpr::Mul(a, b) => poly_expr_to_const_scalar_memo(a, depth + 1, memo)
-            .zip(poly_expr_to_const_scalar_memo(b, depth + 1, memo))
-            .and_then(|(la, lb)| crate::poly_lower::fold_mul_const(&la, &lb).ok()),
+        PolyExpr::Mul(a, b) => match poly_expr_to_const_scalar_memo(a, depth + 1, memo) {
+            ConstPolyEval::Val(la) => match poly_expr_to_const_scalar_memo(b, depth + 1, memo) {
+                ConstPolyEval::Val(lb) => crate::poly_lower::fold_mul_const(&la, &lb)
+                    .map_or(ConstPolyEval::NonConst, ConstPolyEval::Val),
+                other => other,
+            },
+            other => other,
+        },
         PolyExpr::Pow(base, exp) => {
             if *exp > 64 {
-                None
+                ConstPolyEval::NonConst
             } else {
-                poly_expr_to_const_scalar_memo(base, depth + 1, memo)
-                    .and_then(|b| crate::poly_lower::fold_pow_const(&b, *exp).ok())
+                match poly_expr_to_const_scalar_memo(base, depth + 1, memo) {
+                    ConstPolyEval::Val(b) => crate::poly_lower::fold_pow_const(&b, *exp)
+                        .map_or(ConstPolyEval::NonConst, ConstPolyEval::Val),
+                    other => other,
+                }
             }
         }
     };
-    memo.insert(ptr, res.clone());
-    res
+    match &eval {
+        ConstPolyEval::Val(v) => {
+            memo.insert(ptr, Some(v.clone()));
+        }
+        ConstPolyEval::NonConst => {
+            memo.insert(ptr, None);
+        }
+        ConstPolyEval::DepthExceeded => {}
+    }
+    eval
 }
 
 fn scalar_lit_to_ir_value(lit: &ScalarLit, ty: &ResolvedType) -> Option<IrValue> {

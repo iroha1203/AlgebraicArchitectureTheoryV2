@@ -178,17 +178,22 @@ pub(crate) fn run_plan_obs_test_cases(
     req: &PlanObsRequest,
     cache_key: &CommandCacheKey,
     canonical_args: &str,
+    preloaded_diff: Option<crate::shigure_bridge::LoadedDiffImpact>,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
     // 1. `--from-tla <tla-ingest-handle>` 経路（B8）
     if let Some(raw_tla) = &req.from_tla {
         return run_test_cases_from_tla(ctx, req, raw_tla, cache_key, canonical_args);
     }
 
-    // 2. `--from-diff <diff-handle>` の読み込みと検証（B10）
+    // 2. `--from-diff <diff-handle>` の読み込みと検証（B10: `plan_obs/mod.rs` で事前検証済みなら再利用）
     let mut diff_affected_decls: Option<BTreeSet<String>> = None;
     let mut diff_unmodeled_paths: Vec<String> = Vec::new();
     let mut diff_matched_anchors: Vec<String> = Vec::new();
-    if let Some(raw_diff) = &req.from_diff {
+    if let Some(loaded_diff) = preloaded_diff {
+        diff_affected_decls = Some(loaded_diff.affected_law_decls);
+        diff_unmodeled_paths = loaded_diff.unmodeled_paths;
+        diff_matched_anchors = loaded_diff.matched_anchors;
+    } else if let Some(raw_diff) = &req.from_diff {
         let Some(sd) = ctx.state_dir else {
             return Err(IrError::usage(
                 "missing_state_dir",

@@ -151,50 +151,22 @@ pub(crate) fn run_plan_obs_test_cases_on_realization(
     }
 
     let max_bits = ctx.ir.limits.max_bigint_bits;
-    let parsed = match ParsedRealization::parse(sort_rec, &end_ops, &domain, max_bits) {
-        Ok(p) => p,
-        Err(EvalWordErr::Ir(e)) => return Err(e),
-        Err(EvalWordErr::Interrupted(sig)) => {
-            return finalize_interrupted(
-                ctx,
-                "plan-obs",
-                canonical_args,
-                sig,
-                "interrupted while parsing realization matrices".to_owned(),
-                vec![BackendKind::Observations, BackendKind::HankelRealization],
-                inputs_doc,
-            );
+    let mut used_ops = vec![false; end_ops.len()];
+    for word in &words {
+        for &oi in word {
+            used_ops[oi] = true;
         }
-        Err(EvalWordErr::BitLimitExceeded {
-            observed_bits,
-            limit_bits,
-        }) => {
-            return finalize_undetermined_outcome(
-                ctx,
-                Some(cache_key),
-                UndeterminedOutcomeArgs {
-                    command: "plan-obs",
-                    canonical_args,
-                    code: UndeterminedCode::ResourceLimitExceeded,
-                    detail: format!(
-                        "realization test-case evaluation exceeded max_bigint_bits ({observed_bits} > {limit_bits})"
-                    ),
-                    backends_used: vec![BackendKind::Observations, BackendKind::HankelRealization],
-                    scope_kind: ProofScopeKind::ExactAlgebraicModel,
-                    vacuously_true_empty_fiber: false,
-                    missing_slots: Vec::new(),
-                    next_actions: Vec::new(),
-                    inputs_doc,
-                    limit_info: Some(ResourceLimitInfo {
-                        limit_name: "max_bigint_bits".to_owned(),
-                        limit: limit_bits,
-                        observed: observed_bits,
-                    }),
-                },
-            );
-        }
-    };
-    let evaluated_words = match parsed.eval_bfs_words(&words, max_bits, ctx.control) {
+    }
+    let eval_result = ParsedRealization::parse(
+        sort_rec,
+        &end_ops,
+        &used_ops,
+        &domain,
+        max_bits,
+        ctx.control,
+    )
+    .and_then(|parsed| parsed.eval_bfs_words(&words, max_bits, ctx.control));
+    let evaluated_words = match eval_result {
         Ok(v) => v,
         Err(EvalWordErr::Ir(e)) => return Err(e),
         Err(EvalWordErr::Interrupted(sig)) => {
@@ -385,7 +357,7 @@ fn check_coeff_bits<C: RingCoeff>(c: &C, max_bits: u64, enforce: bool) -> Result
 struct TypedRealization<C: RingCoeff> {
     zero: C,
     init_state: Vec<C>,
-    op_mats: Vec<Vec<Vec<C>>>,
+    op_mats: Vec<Option<Vec<Vec<C>>>>,
     out_mat: Vec<Vec<C>>,
     enforce_bit_limit: bool,
 }
@@ -394,9 +366,11 @@ impl<C: RingCoeff> TypedRealization<C> {
     fn parse_from(
         sort_rec: &PersistedRealizationSort,
         end_ops: &[&PersistedRealizationOp],
+        used_ops: &[bool],
         zero: C,
         enforce_bit_limit: bool,
         max_bits: u64,
+        control: &archsig_common::control::Control,
         parse_elem: &impl Fn(&str) -> Result<C, EvalWordErr>,
     ) -> Result<Self, EvalWordErr> {
         let parse_checked = |s: &str| -> Result<C, EvalWordErr> {
@@ -404,25 +378,43 @@ impl<C: RingCoeff> TypedRealization<C> {
             check_coeff_bits(&v, max_bits, enforce_bit_limit)?;
             Ok(v)
         };
-        let init_state = sort_rec
-            .input_matrix
-            .iter()
-            .map(|r| parse_checked(&r[0]))
-            .collect::<Result<Vec<_>, _>>()?;
-        let op_mats = end_ops
-            .iter()
-            .map(|op| {
-                op.matrix
+        let mut init_state = Vec::with_capacity(sort_rec.input_matrix.len());
+        for r in &sort_rec.input_matrix {
+            control
+                .checkpoint(Checkpoint::Work)
+                .map_err(EvalWordErr::Interrupted)?;
+            init_state.push(parse_checked(&r[0])?);
+        }
+        let mut op_mats = Vec::with_capacity(end_ops.len());
+        for (i, op) in end_ops.iter().enumerate() {
+            if !used_ops.get(i).copied().unwrap_or(false) {
+                op_mats.push(None);
+                continue;
+            }
+            let mut mat = Vec::with_capacity(op.matrix.len());
+            for row in &op.matrix {
+                control
+                    .checkpoint(Checkpoint::Work)
+                    .map_err(EvalWordErr::Interrupted)?;
+                let parsed_row = row
                     .iter()
-                    .map(|row| row.iter().map(|c| parse_checked(c)).collect())
-                    .collect()
-            })
-            .collect::<Result<Vec<Vec<Vec<_>>>, _>>()?;
-        let out_mat = sort_rec
-            .output_matrix
-            .iter()
-            .map(|row| row.iter().map(|c| parse_checked(c)).collect())
-            .collect::<Result<Vec<Vec<_>>, _>>()?;
+                    .map(|c| parse_checked(c))
+                    .collect::<Result<Vec<_>, _>>()?;
+                mat.push(parsed_row);
+            }
+            op_mats.push(Some(mat));
+        }
+        let mut out_mat = Vec::with_capacity(sort_rec.output_matrix.len());
+        for row in &sort_rec.output_matrix {
+            control
+                .checkpoint(Checkpoint::Work)
+                .map_err(EvalWordErr::Interrupted)?;
+            let parsed_row = row
+                .iter()
+                .map(|c| parse_checked(c))
+                .collect::<Result<Vec<_>, _>>()?;
+            out_mat.push(parsed_row);
+        }
         Ok(Self {
             zero,
             init_state,
@@ -432,17 +424,40 @@ impl<C: RingCoeff> TypedRealization<C> {
         })
     }
 
-    fn mat_vec(&self, mat: &[Vec<C>], state: &[C], max_bits: u64) -> Result<Vec<C>, EvalWordErr> {
+    fn mat_vec(
+        &self,
+        mat: &[Vec<C>],
+        state: &[C],
+        max_bits: u64,
+        control: &archsig_common::control::Control,
+    ) -> Result<Vec<C>, EvalWordErr> {
         let mut next = Vec::with_capacity(mat.len());
         for row in mat {
+            control
+                .checkpoint(Checkpoint::Work)
+                .map_err(EvalWordErr::Interrupted)?;
             let mut acc = self.zero.clone();
             for (c, sv) in row.iter().zip(state) {
-                acc = acc.add_ref(&c.mul_ref(sv));
+                let prod = c.mul_ref(sv);
+                check_coeff_bits(&prod, max_bits, self.enforce_bit_limit)?;
+                acc = acc.add_ref(&prod);
                 check_coeff_bits(&acc, max_bits, self.enforce_bit_limit)?;
             }
             next.push(acc);
         }
         Ok(next)
+    }
+
+    fn op_mat(&self, oi: usize) -> Result<&[Vec<C>], EvalWordErr> {
+        self.op_mats
+            .get(oi)
+            .and_then(|m| m.as_deref())
+            .ok_or_else(|| {
+                EvalWordErr::Ir(IrError::invalid(
+                    "invalid_handle",
+                    format!("operator index {oi} was not parsed for realization evaluation"),
+                ))
+            })
     }
 
     /// BFS 接頭辞順に並んだ語リストに対して、親語の状態ベクトルを再利用して $O(1)$ 行列積/語で評価する。
@@ -461,21 +476,18 @@ impl<C: RingCoeff> TypedRealization<C> {
                 .map_err(EvalWordErr::Interrupted)?;
             let state = if let Some((&last_op, prefix)) = word.split_last() {
                 if let Some(prev) = state_by_word.get(prefix) {
-                    self.mat_vec(&self.op_mats[last_op], prev, max_bits)?
+                    self.mat_vec(self.op_mat(last_op)?, prev, max_bits, control)?
                 } else {
                     let mut st = self.init_state.clone();
                     for &oi in word {
-                        control
-                            .checkpoint(Checkpoint::Work)
-                            .map_err(EvalWordErr::Interrupted)?;
-                        st = self.mat_vec(&self.op_mats[oi], &st, max_bits)?;
+                        st = self.mat_vec(self.op_mat(oi)?, &st, max_bits, control)?;
                     }
                     st
                 }
             } else {
                 self.init_state.clone()
             };
-            let out = self.mat_vec(&self.out_mat, &state, max_bits)?;
+            let out = self.mat_vec(&self.out_mat, &state, max_bits, control)?;
             let state_strs = state.iter().map(fmt_elem).collect();
             let out_strs = out.iter().map(fmt_elem).collect();
             state_by_word.insert(word.as_slice(), state);
@@ -495,17 +507,21 @@ impl ParsedRealization {
     fn parse(
         sort_rec: &PersistedRealizationSort,
         end_ops: &[&PersistedRealizationOp],
+        used_ops: &[bool],
         domain: &CoeffDomain,
         max_bits: u64,
+        control: &archsig_common::control::Control,
     ) -> Result<Self, EvalWordErr> {
         match domain {
             CoeffDomain::Z => {
                 let typed = TypedRealization::parse_from(
                     sort_rec,
                     end_ops,
+                    used_ops,
                     BigInt::from(0),
                     true,
                     max_bits,
+                    control,
                     &|s| match parse_scalar_lit_str(s, domain).ok_or_else(|| {
                         EvalWordErr::Ir(IrError::invalid(
                             "invalid_handle",
@@ -525,9 +541,11 @@ impl ParsedRealization {
                 let typed = TypedRealization::parse_from(
                     sort_rec,
                     end_ops,
+                    used_ops,
                     Rat::zero(),
                     true,
                     max_bits,
+                    control,
                     &|s| {
                         let lit = parse_scalar_lit_str(s, domain).ok_or_else(|| {
                             EvalWordErr::Ir(IrError::invalid(
@@ -549,8 +567,15 @@ impl ParsedRealization {
                 let zero = FpElem::try_zero(p.clone()).map_err(|e| {
                     EvalWordErr::Ir(IrError::invalid("invalid_handle", e.to_string()))
                 })?;
-                let typed =
-                    TypedRealization::parse_from(sort_rec, end_ops, zero, false, max_bits, &|s| {
+                let typed = TypedRealization::parse_from(
+                    sort_rec,
+                    end_ops,
+                    used_ops,
+                    zero,
+                    false,
+                    max_bits,
+                    control,
+                    &|s| {
                         let lit = parse_scalar_lit_str(s, domain).ok_or_else(|| {
                             EvalWordErr::Ir(IrError::invalid(
                                 "invalid_handle",
@@ -581,7 +606,8 @@ impl ParsedRealization {
                                 format!("expected Fp({p}) literal, got {other}"),
                             ))),
                         }
-                    })?;
+                    },
+                )?;
                 Ok(Self::Fp(typed))
             }
         }

@@ -31,7 +31,7 @@ archmap ArchSigCrates using ArchSigArch {
 
   origin read_eval_entry observed via llm_candidate @ "crates/eval/src/lib.rs:1-28" note "archsig-eval module tree without external runtime/parser/codegen";
 
-  origin read_compiler_entry observed via llm_candidate @ "crates/compiler/src/lib.rs:1-43" note "archsig-compiler module tree without external runtime/parser/codegen";
+  origin read_compiler_entry observed via llm_candidate @ "crates/compiler/src/lib.rs:1-46" note "archsig-compiler module tree without external runtime/parser/codegen";
 
   origin read_tla_entry observed via llm_candidate @ "crates/tla/src/lib.rs:1-20" note "archsig-tla production module tree without external runtime/parser/codegen";
 
