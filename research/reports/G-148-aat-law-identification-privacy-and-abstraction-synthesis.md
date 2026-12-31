@@ -34,6 +34,314 @@
 | B | [n1027 §4.3][n27]。一様な $R$ と秘密 $S$ のとき $R$ と $R+S$ は各々 $S$ と独立。二件目で同じ $R$ を使うか新たに引くかで公開後の漏洩は全量と零に分かれる | 定理4.3 の持ち上げ障害は定性的。複数組織で原因を特定できることから、隠せる変位と漏洩量の限度を逆算したい。内部履歴は公開者が用意し、受け手は実際に出た履歴から判定する |
 | C | [n1034 §3.4 R16][n34]。二表とも全部の次数制限余次元は $(2,2,1,0)$。$F_1$ は一件で核率3、$F_2$ は何件でも3未満 | 忘れる前に記録し、復元時に一件ごとの消失位置と剰余が届く。記録は変更の合成を保つ。$F_2$ の三件・六件と極限の間、特に五件の値が残る |
 
+<a id="cap6"></a>
+## 22　第6回　同じ公開値に集められる数は、更新を保つかで変わる
+
+[開予想] **[三説の事前固定](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/issues/8639#issuecomment-8254092012)。** 有限ベクトル空間 $V$ と非空集合 $A$ に対し、和写像 $A\times B\to V$ が単射となる最大の $|B|$ を $M(A)$、部分空間に限るときを $L(A)$ と書く。$r=\log_p(|V|/L)$ とし、一件で使う割合を $\rho=|A|/p^r$ とする。積の場合は空間も集合も直積とする。
+
+[反証済み no-go] **前回の差。** 差が平面を埋めれば残る集合をその商に単射に投影できる。二元三点は $\rho=3/4$、前回の五点 $X$ は $\rho=5/8$ である。$X+X$ の補集合に二点とその和はないので $M=L=2$。しかし三件では $L\ge16>2^3$ だった。今回は、各件で余りが余次元2の部分空間の個数以下、すなわち $\rho\ge1-p^{-2}$ のときを判別する。
+
+| 予測 | 二元 $A=\{0,e_1,\ldots,e_5\}\subset\mathbb F_2^5$ を二件 | 結果 |
+| --- | --- | --- |
+| 任意集合も各件の $L$ の積まで | $M=16$ | 20個の配置で反証 |
+| 部分空間のみ積。さらに $M=L$ で $A-A$ が $r$ 次元部分空間を含まなければ二件で利得 | $L=16,\ M>16$ | この入力では成立。利得の一般則は八点で反証 |
+| 利得は平行移動で数える上限 $\lfloor M(A)|V|/|A|\rfloor$ に到達 | $M=21$ | 21個は不可能 |
+
+### 22.1　20個の構成と上限
+
+[反証済み no-go] 五ビットに偶数パリティの一ビットを足し、六ビットの偶数重み空間 $E$ と同一視する。$A+A$ は重み0と2。$B$ で任意の異なる二点の差は重み4以上を要する。$n$ 点の二点間距離の総和は各座標により高々 $6n^2/4$、必要量は $4\binom n2$ なので $n\le4$。六座標を三対に分け、二対ずつを合わせた重み4の三語と零は平面を成す。従って $L=M=4$。差集合中に三次元部分空間はない。五桁に戻して三つの独立な座標を指定すれば、その全てを1にできるからである。
+
+[反証済み no-go] 二件での独立反証による構成は短い。六座標を三つずつに分けて $a_{ij}=(e_i,e_j)$ と置き、添字を $\mathbb F_3$ とする。$u$ は全て1。
+$$
+ B=\big(\{(0,0)\}\ \cup\
+   \{(a_{ij},u+a_{i+j,i-j}):i,j\in\mathbb F_3\}\big)
+       +\langle(u,u)\rangle .                                      \tag{37}
+$$
+二つの添字の一方だけが違うことと両方違うことが、添字の変換で入れ替わる。二枠の距離は $(2,4),(4,2),(6,6)$ に限る。従って20点。別の探索から得た20点でも差を直接検算した。
+
+[反証済み no-go] 任意の $B$ の第1枠を $z+A$ に制限すると、第2枠の値は重ならず高々4個。
+$t_z=4-\#\{(x,y)\in B:x\in z+A\}$ とすれば
+$\sum_z t_z=128-6|B|$。21個なら余りは2。
+どの $w+A$ 上で足しても、二つの平行移動の交わりが常に偶数個だからこの和は偶数。異なる二点ならどちらか一方を含む平行移動があるので、余りは一点に集中する。一方、$\chi(x)=(-1)^{x_1+x_2+x_3}$ は $A$ で総和零、従って $\sum_z\chi(z)t_z=0$ となって矛盾する。これで $M=20$。部分空間の大きさは二の冪なので $L=16$ となる。
+
+[反証済み no-go] **利得がない例。** $A=\{0,e_1,\ldots,e_7\}$ に変える。差集合はやはり重み2以下、三次元部分空間を含まない。しかし三桁の非零列を並べた行列の核は重み1も2も含まず、$8\cdot16=128$ に達する。二件でも16の二乗を超せない。
+
+<details>
+<summary>二組の20点、距離の内訳、全平行移動と余りの全配置、八点に対する検査行列</summary>
+
+```python
+from itertools import combinations,product
+from collections import Counter
+A=[0,1,2,4,8,16]
+D={a^b for a in A for b in A}
+def ok(S,n):
+    return all(any(((x^y)>>(5*i))&31 not in D for i in range(n))
+               for x,y in combinations(S,2))
+def space(basis):
+    W={0}
+    for x in basis:
+        W.update([v^x for v in W])
+    return W
+T=31
+# Omit the sixth bit in the parity extension.
+def e(i,j):
+    return ((1<<i)|(8<<j))&31
+H={0}|{(e(i,j)<<5)^(T^e((i+j)%3,(i-j)%3))
+       for i,j in product(range(3),repeat=2)}
+H|={1023^x for x in H}
+assert ok(H,2) and len(H)==20
+J={0,78,117,219,281,318,355,391,468,488,
+   535,555,632,668,705,742,804,906,945,1023}
+assert ok(J,2)
+print('sizes and periods',[(len(Y),[x for x in Y if {x^z for z in Y}==Y])
+                            for Y in [H,J]])
+print('distances',sorted(Counter(tuple((d:=((x^y)>>(5*i)&31).bit_count())
+  +(d%2) for i in (0,1)) for x,y in combinations(H,2)).items()))
+Cs = [space((i,j)) for i,j in combinations(range(1,32),2)]
+Cs = {tuple(sorted(S)) for S in Cs if ok(S,1)}
+assert all(not ok([*S,x],1) for S in Cs for x in set(range(32))-set(S))
+print('planes, pair',len(Cs),max(map(len,Cs))**2,all(ok([x*32+y for x,y in product(c,d)],2)
+                                                    for c,d in product(Cs,Cs)))
+print('slack',Counter(len(set(A)&{x^y for x in A}) for y in range(32)),
+       sum((-1)**((x&7).bit_count()) for x in A))
+# Each pair of distinct possible deficits gives a translate of A
+# cutting their support in one point. A double deficit fails the sign check.
+def bad(a,b):
+    if a==b:
+        return sum((-1)**((u&7).bit_count()) for u in (a,b))!=0
+    return any(((a^x) in A)!=((b^x) in A) for x in range(32))
+print('deficit pairs excluded',sum(bad(a,b) for a in range(32) for b in range(a,32)))
+# Last 3-bit axis group. Columns for 1..7 make a single perfect code.
+C=[x for x in range(128) if all(sum((x>>(j-1)&1)*(j>>i&1) for j in range(1,8))%2==0
+                                   for i in range(3))]
+assert all((x^y).bit_count()>=3 for x,y in combinations(C,2))
+print('perfect',len(C),8*len(C),len(C)**2)
+```
+
+```text
+sizes and periods [(20, [0, 1023]), (20, [0, 1023])]
+distances [((2, 4), 90), ((4, 2), 90), ((6, 6), 10)]
+planes, pair 15 16 True
+slack Counter({0: 16, 2: 15, 6: 1}) 0
+deficit pairs excluded 528
+perfect 16 128 256
+```
+
+</details>
+
+<a id="transfer6"></a>
+### 22.2　非線形な集合を別の入力にすると、加法を守っても積を超す
+
+[反証済み no-go] **第2説前半への独立反証。** (37) の20点を二組並べ400点を得る。10点の代表を先頭の零から辞書式順に $b_0,\ldots,b_9$、$h=(u,u)$ とする。$b_1,\ldots,b_9,h$ が基底を成すことを下で検査する。各整数を七桁の二元ベクトルとして
+$$
+ \begin{aligned}
+ X&=(93,78,68,35,124,4,33,108,120,102),\\
+ Y&=(111,4,31,69,76,121,18,25,104,63).
+ \end{aligned}
+$$
+$(b_i+sh,b_j+th)$ を $(X_i+X_0+Y_j+Y_0,s,t)$ に送る線形写像の像は、この400点上で $96\cdot4=384$ 点。像ごとに一つずつ残す。得た $T\subset E^4$ は $L(T)=2^{11}$。九桁で分離でき、八桁では足りない。各件で $\rho=3/4$ である。
+
+$A^4$ と $T$ の各元の和から両方を一意に戻せる。このため40次元から20次元への加法の核により
+$$
+ L(A^4\times T)\ge2^{20}>2^{19}=L(A)^4 L(T).                         \tag{38}
+$$
+等号まで決まる。他の四因子で同時に読める集合の各平行移動に制限すると最初の一件には4点までしかない。平行移動について足すと $M(A^4\times T)\le4\cdot32^3\cdot 2^{20}/(6^3\cdot384)<2^{21}$。従って左辺の $L$ は $2^{20}$。ここでは別々の最適値の積が破れる。$T$ を九桁の像そのものに置き換えると、その差が九次元全体を埋めるため、$A^4$ とその像の間に追加の節約はない。両方式の総量まで違うかを決めるには $A^4$ だけで何桁必要かを検査する必要がある。
+
+[反証済み no-go] **他の標数と、使い切らない例。** $\mathbb F_7$ 上の値 $(0,0,0,1,1,1,2)$ のグラフには、差に直線がなくても二件での利得が出ない。縦軸を使い一件で全て埋まる。さらに二元10桁で重み $0,2,4,7,9$ の386点を $J$ とする。差に単位ベクトルと全1は現れず、従って超平面もない。$M(J)=L(J)=2$ で $\rho=193/256$。もし二件で5点を詰められれば、そのうち4点がアフィン平面を成す場合は残り1点との差で別の平行な平面も使え、8点になって体積に反する。他の場合はアフィン独立なので四次元に移すと零と単位ベクトル4個。各剰余類にある $J^2$ の点は距離3以上で高々2点となり、$386^2>2\cdot2^{16}$ に反する。よって $M(J^2)=4$ で、こちらでも二件の利得はない。
+
+<details>
+<summary>独立反証の配置、全ての差と像、他の標数と重みを変えた例</summary>
+
+```python
+"""Exact checks, no non-standard dependencies. Run with Python 3.10 or later."""
+from itertools import combinations, product
+
+
+def span(vectors):
+    table = {0}
+    for v in vectors:
+        table |= {a ^ v for a in table}
+    return table
+
+
+def differences(S):
+    return {x ^ y for x in S for y in S}
+
+
+def e(i, j):
+    # In E6 (length-six even weight space) puncture the final bit.
+    return ((1 << i) | (8 << j)) & 31
+
+
+def example20():
+    A = [0, 1, 2, 4, 8, 16]
+    D = differences(A)
+    assert D == {i for i in range(32) if i.bit_count() <= 2}
+    assert not any(len(S := span(U)) == 8 and S <= D
+                   for U in combinations(D - {0}, 3))
+    # L >= 4, while the Plotkin inequality 4*C(m,2) <= 6*floor(m^2/4)
+    # on parity-extended words excludes m = 5.
+    assert span([7, 25]) & D == {0}
+    assert 4 * 10 > 6 * (5**2 // 4)
+
+    base = [0] + [e(i, j) | ((31 ^ e((i+j) % 3, (i-j) % 3)) << 5)
+                  for i, j in product(range(3), repeat=2)]
+    B = [v ^ (1023 * t) for v in base for t in range(2)]
+    assert len(set(B)) == 20
+    assert all((z & 31) not in D or (z >> 5) not in D
+               for z in differences(B) - {0})
+    assert len(span(base + [1023])) == 1024
+    assert (4 * 32) // len(A) == 21
+    # A putative 21-packing has 2 units of unused capacity t(z) over
+    # all translates z+A.  All sums of t over these translates are even.
+    # Further, its signed sum using this character must vanish.
+    chi = lambda v: (-1)**((v & 7).bit_count())
+    assert sum(map(chi, A)) == 0
+    assert all(len(set(A) & {x ^ v for x in A}) % 2 == 0 for v in range(32))
+    assert all(any((x ^ v) not in A for x in A) for v in range(1, 32))
+    assert not any(chi(x) + chi(y) == 0 and
+                   all(((x ^ z) in A) == ((y ^ z) in A) for z in range(32))
+                   for x in range(32) for y in range(x, 32))
+    print('I, III: |V|=32, |A|=6, L=M=4, M(A^2)=20; proposed 16 and 21')
+    return A, D, base
+
+
+def linear_counterexample(A, D, base):
+    # Both arrays are found by a search over pairs of 10-subsets of F2^7.
+    # Arbitrary labels on base are affine-linear, independently of the
+    # remaining generator 1023, since base[1:] + [1023] is a basis.
+    X = [93, 78, 68, 35, 124, 4, 33, 108, 120, 102]
+    Y = [111, 4, 31, 69, 76, 121, 18, 25, 104, 63]
+    assert len({x ^ y for x in X for y in Y}) == 96
+    H = {}
+    for i, j, s, t in product(range(10), range(10), range(2), range(2)):
+        label = (X[i] ^ X[0] ^ Y[j] ^ Y[0]) | (s << 7) | (t << 8)
+        v = (base[i] ^ (1023*s)) | ((base[j] ^ (1023*t)) << 10)
+        H.setdefault(label, v)
+    T = set(H.values())
+    assert len(T) == 384 and len(H) == 384
+    # Rank 9, since the image contains 384 > 256 points.
+    assert len(span(H)) == 512
+    # T is a packing for A^4, so the sum map into F2^20 is one-to-one
+    # on A^4 x T. Its kernel has dimension 40 - 20 = 20.
+    assert all(any(((w >> j) & 31) not in D for j in (0, 5, 10, 15))
+               for w in differences(T) - {0})
+    assert len(A)**4 * len(T) == 497664
+    # Slice by a translate of the last four factors. Each such fiber
+    # contributes at most M(A)=4, so the upper bound is <2^21.
+    assert 4 * 32**3 * 2**20 < 2**21 * 6**3 * len(T)
+    print('II(a): 5 binary factors, all densities 3/4. L(T)=2^11, '
+          'L(A^4 x T) = 2^20 > 2^19 = L(A)^4 L(T)')
+
+
+def small_odd():
+    # For |V| < 49, p odd, a possible obstruction has (p,n,r) =
+    # (5,2,1) or (3,3,2), since any 2 points give a line over F3.
+    # Normalize away the affine part of each graph.
+    for p in (3, 5, 7):
+        count, first = 0, None
+        for rest in product(range(p), repeat=p-2):
+            f = (0, 0) + rest
+            slopes = [{(f[(i+t) % p] - f[i]) * pow(t, -1, p) % p
+                       for i in range(p)} for t in range(1, (p+1)//2)]
+            if not set.intersection(*slopes):
+                count += 1
+                if first is None:
+                    first = f
+        assert count == {3: 0, 5: 0, 7: 924}[p]
+        if p == 7:
+            print('II(b): F7^2 graph', first, 'M=L=7, M(A^2)=49')
+    for full in [False, True]:
+        P = [(1, 0), (0, 1), (1, 1)]
+        P.extend(q for q in product(range(3), repeat=2)
+                 if (full or q != (0, 0)) and q not in P)
+        for vec in product(range(3), repeat=len(P)-3):
+            f = (0, 0, 0) + vec
+            D = {((x-u) % 3, (y-v) % 3, (z-w) % 3)
+                 for (x, y), z in zip(P, f) for (u, v), w in zip(P, f)}
+            assert any(all((x, y, (a*x+b*y) % 3) in D
+                           for x, y in product(range(3), repeat=2))
+                       for a, b in product(range(3), repeat=2))
+
+
+def strict_counterexample():
+    # V=F2^10, choose even weight below 5 and odd weight above 5.
+    A = {x for x in range(1024) if x.bit_count() in (0, 2, 4, 7, 9)}
+    D = differences(A)
+    assert len(A) == 386
+    assert all((1 << i) not in D for i in range(10)) and 1023 not in D
+    # Any hyperplane avoiding all e_i is exactly the even-weight plane
+    # and contains 1023. In a 5-packing a 4-point affine plane would
+    # imply an 8-packing. Otherwise, the 5 points form an affine simplex.
+    # Each 4-space fiber of A^2 then has min distance 3, hence size <=2.
+    assert len(A)**2 > 2 * 2**16
+    assert all((x ^ y).bit_count() < 3 for x, y in combinations(
+        [z for z in range(16) if z.bit_count() >= 3], 2))
+    assert 2*1024 // len(A) == 5
+    print('II(b), III: strict example |V|=1024, |A|=386, '
+          'rho=193/256, M=L=2, M(A^2)=4 < 5')
+
+
+if __name__ == '__main__':
+    A, D, base = example20()
+    linear_counterexample(A, D, base)
+    small_odd()
+    strict_counterexample()
+```
+
+```text
+I, III: |V|=32, |A|=6, L=M=4, M(A^2)=20; proposed 16 and 21
+II(a): 5 binary factors, all densities 3/4. L(T)=2^11, L(A^4 x T) = 2^20 > 2^19 = L(A)^4 L(T)
+II(b): F7^2 graph (0, 0, 0, 1, 1, 1, 2) M=L=7, M(A^2)=49
+II(b), III: strict example |V|=1024, |A|=386, rho=193/256, M=L=2, M(A^2)=4 < 5
+```
+
+</details>
+
+[反証済み no-go] **反例の縮小と限度。** 二件では $2(3/4)^2>1$ より体積だけで第2説前半は破れない。(38) の構成で六択を二件に減らし、残りを一つの補助入力にまとめた場合にも、1桁節約には $2(3/4)4^2=24$ 点が必要で20を超える。実際、補助入力の平行移動について足すと、二件側の上限20に補助空間の大きさを掛けたものが、全体の詰められる数と補助入力数の積以上となる。同じ理由で二件の六択と他の二件なら $2(3/4)^2 4^2=18$ 点が必要となる。五件の絶対最小性は未決。反例そのものは、後ろの代表を一つでも落とすと $\rho\ge 3/4$ が九桁では崩れるところまで縮めた。
+
+[反証済み no-go] **全反転を落としてはいけない。** [R16 (12a)][n34] の二件で $H=\langle u\rangle^2$、$W$ を同じ記録に入る差の空間とし、$d=2-\dim(W\cap H)$ とする。$d=0$ なら $H+(A+A)^2=E^2$ より $W=H$ に限る。$d=1,2$ はどちらでも $|W|=16$ が可能。よって $\log_2 |W|+\dim(W\cap H)$ の各最大値は順に4、5、4。通常の次元だけの最大化では二件の最適性を決められない。
+
+<details>
+<summary>二件で全反転が何個独立に残るかを変え、上限に達する基底を探す</summary>
+
+```python
+from itertools import product,combinations
+def span(t):
+    S={0}
+    for v in t:S|={x^v for x in S}
+    return S
+D={x for x in range(32) if x.bit_count()<=2}
+pair={x+32*y for x,y in product(D,repeat=2)}
+def ok(W): return W&pair == {0}
+u=31
+H=span([u,u<<5])
+for d in range(3):
+    if d==0:
+        print('both',len(H),ok(H),len({i^x for i in H for x in pair}))
+    else:
+        cols=[1023] if d==1 else []
+        def dfs(L,S,start):
+            if len(S)==16:
+                print('d',d,L,len(S&H));return True
+            for v in range(start,1024):
+                if v in S:continue
+                T=S|{x^v for x in S}
+                if ok(T) and len(T&H)==2**(2-d) and dfs(L+[v],T,v+1):
+                    return True
+        assert dfs(cols,span(cols),1)
+```
+
+```text
+both 4 True 1024
+d 1 [1023, 7, 57, 218] 2
+d 2 [7, 25, 224, 800] 1
+```
+
+</details>
+
+[開予想] **引継ぎ。** 第6回は独立反証で三説を退け、部分空間と任意集合の差、平行移動での数え上げ、(37)–(38) を残す。全体の利得を一件の使用率だけで抑える説明は捨てる。次は別の入力が同時に隠せる変位の規模を変えると、いつ利得が現れるかを問う。条件1で棄却。一般性（2、固有1）・根拠と壁（3）・新規性（4）・二問への適用（5、固有2）・採否（6、固有3）は未認定。認定の三者査読（7）は未実施。
+
 <a id="round5"></a>
 ### 21.1　第5回　組織ごとに丸めるか、一括で丸めるか
 
