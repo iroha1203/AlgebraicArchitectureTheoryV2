@@ -9,6 +9,250 @@
 [n36]: ../../docs/note/n1036_nonlinear_minimal_realization_and_law_discovery.md
 [n40]: ../../docs/note/n1040_ten_problems_of_aat_and_shigure.md
 
+<a id="pairs"></a>
+## 20　第9回　同時に選べる集合と整数で達成できる倍率
+
+[開予想] **何を調べるか。** 第8回では、ある場所の出力に、別の場所でどの値を組み合わせられるかが費用に効いた。[§19.2](#listprice) の選択条件を**あらゆる第一表に対して**課す。四つの役割に二つずつ、異なる二値を割り振れるとする。例は、各仕事に複数の担当候補があり、同じ枠に入れた仕事から任意の四件に対応するときに、異なる二人が二件ずつを担当できるという保証である。同じ種類の仕事が複数件来てもよい。枠を決めた後で四件が決まり、その時点で担当を選び直せる。複数の四件を同時に処理する保証は求めていない。
+
+[紙上証明済み・査読通過] **候補の組を固定する。** $`V=\binom{[m]}d`$ の各元を一つの仕事と呼ぶ。$`d\ge2`$。一枠に入れられる仕事の族を調べる。部分族だけが入力ならその誘導制約を使う。まず全ての仕事を入力とする。許される枠は次の二種類の辺を避ける独立集合と一致する。この表を $`J_{m,d}`$ と書く。
+
+1. 交わらない二つの仕事。
+2. 四仕事の各二者の共通部分が全て同じ一元集合となるもの（ひまわり）。
+
+[紙上証明済み・査読通過] **証明。** 交わらない二つがあれば3対1で選んで失敗する。それ以外ではどの二つも交わる。四件を二組に分ける三通りのいずれかで、各組の共通部分から異なる二値を取れればよい。失敗するには各分け方で両方の共通部分が同じ一元集合でなければならない。その一元は四件全てに属し、分け方を変えても同じになる。$`d\ge2`$ なのでこの場合に反復はない。逆も従う。$`\square`$
+
+[開予想] **[事前予測](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/issues/8626#issuecomment-8242602577)。** $`m\ge4d-1`$ とする。$`N=\binom md,\ C=\binom m3`$ とおく。下段の $`q`$ は一仕事の登場回数である。上が点数、下が回数で、$`Ca=Nq`$。
+
+```math
+  a=3\binom{m-3}{d-2}+\binom{m-3}{d-3},\qquad
+  q=\binom d2(m-d)+\binom d3.                                          \tag{34}
+```
+
+[開予想] 三説とも一枠の最大点数を $`a`$ とする。$`d=2`$ の負の下添字の項は零。$`B`$ 枠で全仕事がそれぞれ $`k`$ 回ずつ入り $`aB=kN`$ となるときの最小の正の $`k`$ を比べる。
+
+| 第9回 | 最小倍率を決める条件 | 11値から3個 | 12値から3個 | 15値から4個 | 22値から4個 |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 第一説 | $`B`$ が整数 | 5 | 7 | 2 | 4 |
+| 第二説 | さらに $`\binom m2\mid 3B`$ | 25 | 14 | 70 | 28 |
+| 第三説 | $`C/\gcd(m,2)\mid B`$、下の最大集合の分類も主張 | 25 | 14 | 70 | 56 |
+| [定理34](#balances) と [命題35](#compression) | 証明と有限検算 | 25 | 14 | 70 | 56 |
+
+[反証済み no-go] 第一説は11値、第二説は22値の列で破れる。後者は検算でさらに小さい18値から4個の例も得た。第二説は11回102枠、実際は44回408枠である。**第三説も二要素で破れる。** $`m=7,d=2`$ で $`\{0,1,3\}`$ の七つの巡回移動について、各三角形の三辺を一枠に入れると全ての二者がちょうど一度選ばれる。三角形の順序付き差が法7で零以外を一度ずつ取るからである。予測35枠に対し7枠で済む。$`m\ge4d-1,d\ge2`$ での最小の $`m`$ である。違いは各仕事の中に三者が実際に現れるかどうかにあった。
+
+[紙上証明済み・査読通過] **二要素での回復。** 一枠で許せるのは三角形か三本の星またはその部分集合である。完全グラフの辺数が3の倍数なら1回で十分。頂点を三つずつ取り出し、その三角形と、外の各頂点から三頂点への星に分ける。毎回残るのは外の完全グラフで、最後は頂点数0か1になる。3の倍数でなければ3回が必要。5頂点を残すまで同じ分解を三重に使い、最後は5頂点上の全三角形で各辺を3回覆う。この場合は第一説が正確である。
+
+<a id="balances"></a>
+### 20.1　点数の等号から三者の係数を取り出す
+
+[開予想] **第9回に残った分類。** $`m\ge4d-1,\ d\ge3`$ のとき、一枠の点数は高々 (34) の $`a`$、等号は次の二つに限ると予想する。
+
+* 固定した三値のうち二つ以上を含む仕事の全体。
+* 固定した中心と別の三値を取り、中心と三値のうち一つ以上を含むか、三値を全て含む仕事の全体。
+
+[紙上証明済み・査読通過] どちらも互いに交わる。ひまわりの中心が固定値の外なら、その固定値の中で四つの互いに交わらない組を必要とする。内なら、第一の型では残り二値、第二で中心を共有するときは残り三値、第二で葉を共有するときは中心または他の二葉に四つを割り振る必要があり、いずれも不可能。第一の型の点数は $`a`$、第二の型も四値中の二つ、三つ、四つを使う選択が順に3、4、1通りで、第一の型に任意の四番目を添えたときと一致する。
+
+[紙上証明済み・査読通過] **補題33。** $`r\le d\le m-r`$ で、$`r`$ 元集合の有理係数が全ての $`d`$ 元集合内で同じ総和を持てば、各係数は等しい。$`r=0`$ は明らか。異なる二値を入れ替えて総和の差を取る。残る $`m-2`$ 値の $`r-1`$ 元集合上の係数差は、どの $`d-1`$ 元集合上でも総和が零。帰納法で全て零なので、一値ずつの交換で全て一致する。これは包含行列の標数零での階数定理の使う部分である。
+
+[紙上証明済み・査読通過] **定理34。** 上の二つの型の枠を使い全ての仕事に一律 $`k`$ 回を与えるとする。$`m\ge4d-1,\ d\ge3`$。一律の回数が得られる枠数と倍率の組は
+
+```math
+             (B,k)=t\left(\frac C{\gcd(m,2)},\frac q{\gcd(m,2)}\right),
+                  \qquad t\in\mathbb N .                             \tag{35}
+```
+
+[紙上証明済み・査読通過] 必要条件は負の係数を許した枠の整数結合でも (35) の $`t`$ を整数として成立する。従って上の最大集合の分類が成り立つ範囲で、(35) は全ての方式についての最適な倍率を与える。平均の最良値は $`N/a`$。どんな独立集合分布でも合計 $`a`$ を超せず、第一の型の全ての三値で等号になる。
+
+[紙上証明済み・査読通過] **必要性。** 一仕事が各値を含むかを $`x_i\in\{0,1\}`$ で表す。三値を $`i,j,l`$、第二の型の中心を $`c`$ とし、$`e_1,e_2,e_3`$ を三変数 $`x_i,x_j,x_l`$ の基本対称式とする。二つの枠の指示関数は順に
+
+```math
+                          e_2-2e_3,\qquad x_c(e_1-e_2)+e_3.
+```
+
+[紙上証明済み・査読通過] 全ての枠の和の二次係数を $`P_{ij}`$、三次係数を $`W_{ijl}`$ とする。添字は順序を問わない。各枠ごとに成り立つので
+$`\sum_{l\ne i,j}W_{ijl}=-2P_{ij},\quad \sum P_{ij}=3B,\quad \sum W_{ijl}=-2B`$。
+後二つは順序なしの組全体での和である。$`d`$ 値上の総和を三者で数え直すと
+
+```math
+                      P_{ij}+P_{il}+P_{jl}+(d-2)W_{ijl}
+```
+
+の和は $`(d-2)k`$。補題33により各三者でこの式は一定。$`P_i=\sum_{j\ne i}P_{ij}`$ とし、$`l`$ で足すと $`(m-2d)P_{ij}+P_i+P_j`$ が一定。さらに $`j`$ で足すと $`(2m-2d-2)P_i`$ が一定になる。従って二次、三次の係数がそれぞれ一定である。$`3B/\binom m2`$ と $`2B/C`$ がともに整数でなければならない。$`2B/C`$ を $`z`$ とすると前者は $`z(m-2)/2`$。これで (35) の必要性を得る。$`d=2`$ で消えるのは三次の係数を読む式である。
+
+[紙上証明済み・査読通過] **十分性。** 奇数なら第一の型を一度ずつ。偶数なら全ての三者の $`W`$ を $`-1`$ にすれば $`P`$ も一定になり、(34) の半分の回数となる。全値を二つずつ組に分ける。
+
+* 二組の和集合には第二の型の枠を一つ（中心はどれでもよい）、その三葉に第一の型を一つ使う。各三者で $`W=-1`$。
+* 異なる三組 $`A,B',C'`$ を取り、それぞれの二値を0,1で番号付けする。$`b\in B',c\in C'`$ の四通りに $`A\cup\{b,c\}`$ の第二の型を置く。番号が同じなら $`b`$ を中心、違えば $`c`$ を中心とする。三組から一つずつ取った三者にはちょうど一度 $`-1`$ が付き、$`A`$ を丸ごと含む三者では $`+1,-1`$ が相殺する。
+
+[紙上証明済み・査読通過] 各三組には一つの順序を固定し、一度だけ使う。これで全ての三者が済む。$`\square`$
+
+[開予想] **本命との区別。** (35) は二つの型の間で使い分けても必要な条件である。分類が壊れて別の最大集合を許せば、他の三次係数や四次以上が入り得る。最大点数だけを知ることと、最適な単位を知ることは異なる。
+
+<a id="compression"></a>
+### 20.2　最大点数だけでなく等号の型も検査する
+
+[紙上証明済み・査読通過] **命題35（有限計算を使う部分を含む）。** (34) の最大点数と二つの型の分類は $`3\le d\le6,\ m\ge4d-1`$ で成り立つ。従ってこの範囲の最適倍率は (35) である。
+
+[紙上証明済み・査読通過] **番号を小さくする。** $`i\lt j`$ とし、$`j`$ を含み $`i`$ を含まない仕事の $`j`$ を $`i`$ に替える。ただし替えたものが既にあるなら動かさない。これを族全体に一斉に行う。一回で点数は変わらず、次の理由で許される枠は許される枠に移る。
+
+* 互いに交わらない複数の集合が操作後にあれば、操作前にも同数ある。新しく入ったものは高々一つ。元に戻したとき別の一つと $`j`$ が重なれば、その別の一つは交換先が既にあったので $`i`$ に移せる。特に二つの場合を使う。
+* ひまわりの共通値が $`i,j`$ 以外なら、共通値を除いた集合にこの議論を使う。$`j`$ が共通なら全て元からある。$`i`$ が共通で新しく入ったものがあるとする。それを $`j`$ に戻したものは、元からある残りの各集合と交わらなければならない。$`i`$ 以外の部分が互いに素なので、元からあるものは全て $`j`$ を含む必要があり、高々一つである。新しいものを全て戻すと $`j`$ が共通のひまわりが元からあったことになる。
+
+[紙上証明済み・査読通過] 動かせば番号の総和が減る。止まった族は、各集合を昇順に並べたときの成分ごとの大小で下に閉じる。この族で等号の場合を調べれば十分である。以下は一回の操作で二つの型が**別の形から作られることがない**ことの確認である。
+
+[紙上証明済み・査読通過] **元に戻す。** 操作後の族で $`i`$ だけを含み $`j`$ と交換した相手がない集合だけが動いた可能性を持つ。これらから $`i`$ を外して残る集合を、互いに素なときに線で結ぶ。線の両端は両方を動かすか両方を止めるしかない。ちょうど一方だけ動かせば元に戻したとき交わらなくなる。以下の各場合でこのグラフは連結である。従って一つも動かさないか、番号の一括交換である。
+
+| 操作後の型 | $`i,j`$ の役割 | 残る集合の形 |
+| --- | --- | --- |
+| 三値 | 指定値、外 | 残りの二値の一つと外の $`d-2`$ 個 |
+| 中心と三葉 | 中心、葉 | 残りの二葉の一つと外の $`d-2`$ 個 |
+| 中心と三葉 | 葉、外 | 中心と外の $`d-2`$ 個、または残り二葉と外の $`d-3`$ 個 |
+| 中心と三葉 | 中心、外 | 一葉か二葉と、外から残りを補ったもの |
+
+[紙上証明済み・査読通過] 外からは $`i,j`$ を除く。指定部分は表の通りちょうどの個数を使う。役割が対称なら動く余地がなく、逆順は相手のない $`j`$ 側が残るため操作後には現れない。初めの三行では同じ側の二つに共通の隣を反対側で取れる。外は少なくとも $`m-5\ge3(d-2)`$ 個ある。最後の行も一葉の三群を同様に結べ、二葉なら残った一葉の群に隣がある。
+
+[紙上証明済み・査読通過] **端からの帰納。** $`m\gt4d-1`$ なら、動かない族を $`m`$ を含まない部分と含む部分に分け、後者では $`m`$ を除く。後者にも二つの制約が残る。互いに素な二組、または一値だけが共通の四組があれば、使っていない値をそれぞれ違うように補って元の大きさにできる。四組で使用済みの値は $`1+4(d-2)`$ 個で、$`m`$ 自身を含め四つ以上残っており、下に閉じる性質を使える。点数 (34) もこの分割での和になる。$`d-1=2`$ の場合は三角形と三本の星を使う。両部分が最大のとき、番号を下げ終えた三値は最初の三つ、中心は最初、葉は次の三つに限る。後者の集合はどれも、外から一つ追加したものが前者にある。従って指定された値に関して同じ型である。実際、二番と三番だけを含む組は三値の型だけ、一番と四番だけを含む組は中心と三葉の型だけで許される（ほかは五番以降で補う）。これで $`d=2`$ の結果から順に、各 $`d`$ では $`m=4d-1`$ の検査だけで足りる。
+
+[紙上証明済み・査読通過] **境界での上界の検算。** 最初の値を0、残りを $`1,\ldots,m-1`$ とする。0を含む仕事から0を外した $`r=d-1`$ 元集合の族を $`G`$ と書く。0の外に互いに素な四組を持てないため、下に閉じる $`G`$ には $`(4,8,\ldots,4r)`$ が入らない。入れば四つの剰余類が全て入る。0を含まない仕事 $`e`$ が入る必要条件は
+
+* $`i(e)=e\setminus\{\min e\}`$ が $`G`$ に属する。
+* $`j(e)`$ を正の番号のうち $`e`$ にない最初の $`r`$ 個として、$`j(e)`$ が $`G`$ に属さない。
+
+[紙上証明済み・査読通過] [検算](#check9) は $`T\subseteq G\subseteq A`$ の上下限を持ち、上界を $`A`$ の点数と、$`i(e)\in A,\ j(e)\notin T`$ の候補数の和とする。$`j(e)`$ が $`i(e)`$ 以下の場合は初めから不可能。候補数は $`j(e)`$ と $`\min e`$ で分けて別々に数える。同じ組の中では $`i(e)`$ で仕事を一意に特定できる。
+
+[紙上証明済み・査読通過] ある $`j(e)`$ の所属で二分するか、相異なる $`4r`$ 個の値を四つの $`r`$ 元集合に分け、どれを初めて不採用とするかで分岐する。四つの比較で小さい方は、極大なものを全て採れば自動的に入る。採用時はそれ以下を $`T`$ に加え、不採用時はそれ以上を $`A`$ から除く。上界が $`a`$ に届かない枝は捨てる。分割は全分割の一部だけでよく、選び方は速さにしか使わない。足りなければ最後に余分な枝が残って検査が失敗する。
+
+[紙上証明済み・査読通過] 最後まで残る枝では上界が全て $`a`$ であり、達するには $`G=A`$ かつ候補を全て入れる必要がある。残った $`A`$ は最小値が2以下の集合全体か3以下の集合全体である。それぞれ、0を含まない仕事では1と2の両方、または1,2,3の全てを含むことが必要で、上で示した二つの型が上界を達成する。境界の順に訪れた分岐点と末端の総数は7、23、96、2832であった。$`\square`$
+
+<a id="commonimage"></a>
+## 21　局所の射影から整数の修復に戻る障害
+
+[紙上証明済み・査読通過] **定理36。** 任意の有限の競合表 $`J`$ に対し、仕事 $`v`$ の Atom は $`B`$ 次の射影 $`P_v`$。$`k_v`$ は0から $`B`$ までの必要数。固定した対角行列 $`D`$ の下で、各辺 $`e`$ の全員に共通の方向がないことを次の Law で要求する。$`W_{ev}`$ は辺ごとに取り直せる $`B`$ 次の行列である。全員に共通する方向の検出を、$`I-P_v`$ の出力から全入力を復元できるという形で書いた。
+
+```math
+ \begin{gathered}
+ P_v^2=P_v,\quad DP_v=P_v^{\mathsf T}D,\quad
+ \det(I+tP_v)=(1+t)^{k_v},\\
+                     \sum_{v\in e} W_{ev}(I-P_v)=I.                    \tag{36}
+ \end{gathered}
+```
+
+[紙上証明済み・査読通過] **整数と多変数。** $`D`$ の対角成分 $`d_i`$ が正の整数なら、実現できることは $`B`$ 個の独立集合で各 $`v`$ を $`k_v`$ 回ずつ覆えることと同値である。実際
+$`d_i(P_{ii}-P_{ii}^2)=\sum_{j\ne i} d_j P_{ji}^2`$。整数なら両辺は零で、各射影は対角となる。一つの座標を全員が使えばその列からは復元できず、一人でも使っていなければその人からその座標をコピーできる。
+$`R=\mathbb Z[u,v,w]`$ 上で各成分が全ての正の整数点で正なら、成分を全ての正の整数点で読んで同じ結論を得る。非対角成分と $`P_{ii}^2-P_{ii}`$ が恒等的に零となり、整域性で対角成分は定数になる。
+
+[紙上証明済み・査読通過] **各場所の復元。** 局所環では、剰余体で各辺の像の共通部分が零なら復元できる。$`I-P_v`$ を縦に積んだ行列が剰余体で列独立となり、可逆な小行列を選べるからである。逆も明らか。これは $`P_v`$ がその環で既に与えられているときの判定である。
+
+[紙上証明済み・査読通過] $`D=I,\ k_v=1`$ では全局所可解と弱 $`2^{B-1}`$ 色可能性が同値となる。法2では奇数個の1を持つ直線だけが非退化なので色の上限を得る。逆に素数 $`p`$ ごとにこれだけの異なる非退化直線を取り、有理ベクトル $`x`$ に持ち上げて $`xx^{\mathsf T}/(x^{\mathsf T}x)`$ を使える。奇素数で $`p\nmid B`$ なら全座標が $`\pm1`$ のものを全体の符号を除いて取る。$`p\mid B`$ ならちょうど一か所を零にすると $`B2^{B-2}`$ 本になる。実数でも足りる。$`k_v=k\ge1`$ なら $`s=\lfloor B/k\rfloor\ge1`$ とし、弱 $`2^{s-1}`$ 色なら全局所可解である。$`s`$ 次の解を $`k`$ 個並べ、余った座標で射影を零にすればよい。逆向きはこの主張に含めない。
+
+[紙上証明済み・査読通過] **正の整数の対角成分に替えた場合。** 上の十分条件はそのまま使える。$`s`$ 次の一つの区画で、$`p`$ 進付値が最小の成分の数を $`a`$ とする。その付値の分だけ形式全体を割る。法 $`p`$ で最初の $`a`$ 成分に非退化対角形式、残りに零を持つよう並べる。前者で非等方的な直線は少なくとも $`2^{a-1}`$ 本ある。法2では上の通り。奇素数では $`a\ge3`$ のとき零点が高々 $`2p^{a-1}`$ 個なので $`(p-2)p^{a-1}/(p-1)\ge2^{a-1}`$、$`a\le2`$ では軸を使える。残りの成分を自由に選べば少なくとも $`2^{s-1}`$ 本。各々を $`x`$ に持ち上げ、割った形式を $`D'`$ として $`xx^{\mathsf T}D'/(x^{\mathsf T}D'x)`$ を使う。形式に共通因子を掛け戻しても等式は保たれる。$`\square`$
+
+<a id="sha"></a>
+### 21.1　同じ要求の何倍で解けるかを測る群
+
+[紙上証明済み・査読通過] [n1027 問題6.3](../../docs/note/n1027_shigure_v2_mathematical_foundations.md) のうち、全局所で解ける非線形系の整数修復の失敗を扱う。ここから $`D=I`$ とする。表と一枠の上限 $`a`$ を固定し、$`aB=\sum_v k_v`$ の上で (36) を実現できる全ての $`(B,(k_v)_v)`$ の生成する**群**を $`L_S\subseteq\mathbb Z^{1+N}`$ とする（$`S`$ は係数環、$`N`$ は頂点数）。各場所への像を使い
+
+```math
+ \mathcal K_a=
+ \ker\left[
+ \mathbb Z^{1+N}/L_{\mathbb Z}
+ \longrightarrow
+ \prod_{S\in\{\mathbb R,\mathbb Z_p\ (p\ {\rm prime})\}}
+                    \mathbb Z^{1+N}/L_S\right].                       \tag{37}
+```
+
+[紙上証明済み・査読通過] これはこの系の階数の差を測る群で、一般の算術導来スキームのコホモロジーを主張しない。$`L_{\mathbb Z}`$ は最大の各独立集合 $`F`$ に対する $`(1,\mathbf1_F)`$ の整数生成格子である。整数解の全座標が最大でなければ点数の和が合わず、逆に一枠ずつ使える。一般には群で零でも非負の組合せとは限らない。
+
+[紙上証明済み・査読通過] **系37。** $`d\ge3,\ m\ge4d-1`$ とする。$`J_{m,d}`$ で §20.1 の二つの型が全ての最大集合であるとする。$`s=\lfloor N/a\rfloor`$ とし、弱 $`2^{s-1}`$ 色可能とする。$`g=\gcd(N,a),\ B_0=N/g,\ k_0=a/g`$。原始的な一律要求 $`z=(B_0,k_0\mathbf1)`$ は (37) に類を持つ。その類の位数は
+
+```math
+                              \frac{C}{B_0\gcd(m,2)}.                 \tag{38}
+```
+
+[紙上証明済み・査読通過] 正の反復 $`jz`$ について、整数解があるためにはこの類が零になることが必要であり、**十分でもある**。局所解は定理36、符号を許した格子での必要性と非負での十分性は定理34から従う。最大集合の分類が未知のときに第9回の候補が担うのは、格子に足すべき他の生成元があるか、一枠の上限自体が変わるかである。$`\square`$
+
+[紙上証明済み・査読通過] **適用の境界。** $`m=7,d=2`$ では最大集合が二つの型に限られていても、§20 の七つの三角形により位数は1である。(38) をそのまま使うと5になってしまう。
+
+[紙上証明済み・査読通過] **固定した15値と22値。** $`d=4`$ とし、候補を三群に均等に分ける。どの仕事も同じ群から二値を含むので、その二値の組を一つ選んで色とする。同じ二値を含む仕事はどれだけあっても一枠に入る。15値では30色で $`2^5`$ 以下、22値では70色で $`2^{12}`$ 以下である。前者で $`(B_0,k_0)=(13,2)`$、後者で $`(55,4)`$。全局所で各一単位から通り、(37) の類の位数はそれぞれ35と14。最初に整数で通るのは70回と56回である。係数を体に移すだけで各頂点の要求が整数での座標の占有を意味しなくなる。整数でも自己共役条件を外せば、各色に相異なる法2の非零ベクトルを割り当て、先頭の1を読む射影で実現することができる。異なる二ベクトルの二次小行列式に $`\pm1`$ があり、各辺で二本の補射影から整数のまま復元できる。必要なだけ直和する。従って (38) の障害に自己共役性が実際に効く。
+
+<a id="basechange"></a>
+### 21.2　五方向での一次の記録と非平坦な係数変更
+
+[紙上証明済み・査読通過] **系38。** 今度は $`B\ge5`$ とし、$`D`$ の対角に最初の五方向 $`u,v,u+v,w,w+v`$、以後は $`u+iw`$（$`6\le i\le B`$）を順に使う。各 $`B`$ で (36) を同じ表に対して評価する。原点での値と、原点での一次までの記録は違う。
+
+* $`R`$ で解けること、正の整数点のいずれかで整数解があること、$`p\gt B`$ の一つの素数を取り $`\mathbb F_p[u,v,w]/(u,v,w)^2`$ で解けることはいずれも同値である。
+* これに対し、原点の値だけを見ると $`D=0`$ で、上の二例は全ての $`jz`$ で通る。任意の正の整数点への評価の後に、全ての $`\mathbb Z_p`$ と実数で試しても各 $`jz`$ で通る。
+
+[紙上証明済み・査読通過] 最初の二つは定理36。一次までの記録では相異なる二つの対角成分が一次式として一次独立である。$`d_iP_{ij}=d_jP_{ji}`$ により、射影の非対角成分の定数項が全て消える。原点での零一対角行列には階数条件があり、復元の条件で各座標が独立集合になる。従って整数の解を戻せる。逆は対角解を使う。原点だけの解には自己共役条件を外した直前の構成が使える。正の点では定理36を適用する。これは (36) の可否に関する半径0と1の差であり、(91) の一様な階数近似ではない。
+
+[紙上証明済み・査読通過] **[問題14.11](../../docs/aat/algebraic_geometric_theory/part_5/chapter_14_transport_along_readings_and_coefficients.md) の一族。** 階数1の自由加群の上で、入力 $`x`$ をそのまま返す部分操作を取る。定義域を、(36) の最後の式の右辺を $`xI`$ とした系に解があること、と翻訳する。行列成分への射影、積と和、指定係数を使う正の存在式である。原始構造ではこれらを全域演算とし、積には二入力のテンソル積からの乗法を使う。行列式の係数比較は有限個の成分式に展開する。翻訳した後で定義域をテンソルで移す場合と、原始演算を先に移して同じ存在式を評価する場合を比べる。証人は操作値に含めない。以下は両端で式が部分加群を定める場合についての主張である。
+
+[紙上証明済み・査読通過] $`R`$ 上の定義域は、整数で割り当てられれば全体、そうでなければ零である。非零の $`x`$ でも全員が占有する座標が一つあればその列で失敗する。零なら任意の必要数の対角射影と $`W=0`$ で足りる。固定した正の点を介して $`S=\mathbb Z_p`$、$`\mathbb Z/p^l\mathbb Z`$ または $`\mathbb R`$ に送る。各変更は $`R`$ 上非平坦である（例えば $`u`$ とその評価値との差による乗法）。定理36の十分条件の下で変更後は全体になる。よって係数変更とこの解釈が定義域を含めて交換するのは、元の整数で割り当てられる場合に限る。系37の一律要求では (38) が $`j`$ を割り切ることが必要十分である。
+
+[紙上証明済み・査読通過] 定義域の商が非平坦になる比較にも使える。右辺を $`(x-u y)I`$ として一つの補正量 $`y`$ の存在も許す。元で割当て不能なら定義域は $`uR`$ で、商 $`R/uR`$ は非平坦である。$`u=p`$ と評価して $`\mathbb Z_p`$ に送る場合、包含のテンソルは単射を保つが像は $`p\mathbb Z_p`$ に留まる。剰余環では単射さえ失う。変更後に式を評価すればどちらも全体である。割当て可能なら両順序で全体となる。この補正を入れる前に (38) は既に定まっている。
+
+<a id="cost9"></a>
+### 21.3　同じ仕事を匿名で観測したときの限界
+
+[紙上証明済み・査読通過] **系39。** $`J_{m,d}`$ の最大独立集合の大きさを $`a'`$ とする。点への置換が推移的であり、全ての最大独立集合での平均から分数彩色数は $`N/a'`$。二種類の辺を持つ表では各点が同数の二点辺に属し、分数横断率は $`1/2`$。二点辺の被覆条件を全て足すと下界が出て、各点に $`1/2`$ を置けば足りる。
+
+[紙上証明済み・査読通過] **一段だけ読む。** (24) の観測で辺に大きさの型を付ける。$`J_{m,d}`$ へ辺上単射で写る表に限定し、$`J_{m,d}`$ の二つのコピーと同じ半径1の観測を受け取る。最小横断率の範囲の両端は $`1/2`$ と $`1-a'/N`$ になる。二点辺の正則性は観測から分かり、上端は元の表から独立集合を引き戻し平均すれば超せず、二つのコピーで達する。下端には二枚の被覆を使う。各辺の頂点を二つの非空部分に分け、片方だけを別の枚に入れ替える。各辺が両方の枚に当たるので一枚全てで足りる。根の型、出現数、隣の型は変わらない。よって最良の一様な絶対誤差は両端の差の半分である。表を元の点に対応させる全体の識別子は観測者に与えない。
+
+[紙上証明済み・査読通過] **任意の固定半径。** こちらは $`d`$ 個の候補を持つ処理を任意の個数用意し、四つの相異なる処理で役割を割り振れないときにその四つ組を辺にしてよい、という (27) の族を使う。許容列の支持の極小元がちょうど $`J_{m,d}`$ の辺である。$`N/a'\ge4`$ なら (29) から $`L=3/4-a'/N`$。これは一段の例とは異なる観測の族であり、(24) の量化順を用いる。$`a'=a`$ は (34) の予想部分で、分類を使う前から (34) の二つの型が与えるのは $`a'\ge a`$ の向きだけである。
+
+[紙上証明済み・査読通過] **一つの仕様のまま確定した費用。** 15個の拠点のうち任意の4拠点が残る場合を一通りずつ試験する。1365種類を同じ回数だけ実行するために、各枠に入れられる仕事は §20 で決める。実際の四件を見た後の割当て、分岐、引数渡し、状態保持を許す。四件を見てから枠への登録を撤回することは、事前に選んだ仕事を全て処理できるという保証を失う。目的は一回あたりの枠数を最小にし、同率なら最も短い反復単位を選ぶこと。運用開始時から1周期分の枠表も保持する。
+
+[紙上証明済み・査読通過] 一段の横断数の例では、同じ観測を返す二つの入力が2730点で1365点と2310点の変更を要する。半径1での最小の最悪誤差率は $`9/52`$。各点の二点辺は330、四点辺は61600である。匿名の一段の観測は次数と型の個数で与えられる。これを復元する際に元の全表を一度読む実装なら、二枚の表全体で42492450辺、169068900接続の読取りが要る。
+
+[紙上証明済み・査読通過] 同じ15拠点の枠の運用では、平均 $`13/2`$ を達成するために、2回分13枠は不可、70回分455枠が最小となる。一枠を三値の16ビットのマスクで保存すると910バイト。全仕事のマスクは2730バイト。割当てを全点全枠で照合するなら621075回のマスクの積と個数比較が要る。所属の全ビットを別に持つなら77635バイトで、16ビットで番地が足りないので走査のカウンターや番地には32ビット以上を使う。依頼が来たら三通りの組分けごとに二組の共通値を計算し、異なる二つを選べるかを調べる。単位の根拠は整数の占有と四件の保証であり、符号の取り方にも全ての辺を常に保持することにも依存しない。行列を密に実装する必要はなく、ここでの記憶量は枠表等のデータ量に限る。以上は小規模での**無条件**の検査である。
+
+[開予想] **残る距離。** (34) が未決な場合、同じ一段の観測で提案した上端に達するか、同じ仕様のまま (38) より短い反復で済むかが残る。しかしこの回の第三説は既に二要素で反証された。未検算の大きな値に移すことだけで条件6を満たすとはしない。
+
+<a id="large9"></a>
+### 21.4　境界で残る問題と既知の結果
+
+[紙上証明済み・査読通過] **命題40。** §20.1 の分類は $`d\ge3,\ m\ge4d-1`$ の下で
+$`(m-d)/(d-2)\gt1+9d^2(d-1)(d-2)`$ なら成り立つ。
+
+[紙上証明済み・査読通過] **証明。** 非空な許される枠を取る。ある二値の組を含み、その二値を除くと互いに素になる仕事を $`3d+1`$ 個取れる場合にその組に印を付ける。全ての仕事が印の付いた各組に当たる。外せば残りの $`3d+1`$ 個全てに当たれない。印の組も互いに交わる。二組が交わらなければ、一方を含み他方に当たらない仕事を選べる。四本の星にも印は付かない。各組から一つずつ仕事を取り、共通値以外を避け合えるからである。各段階で他の三葉と既に選んだ高々 $`3(d-2)`$ 個の値を避ければよい。
+
+[紙上証明済み・査読通過] 印が三つなら三角形か三本の星。前者では全てに当たるので第一の型に含まれる。後者では中心を含まない仕事は全ての葉を含み、中心を含む仕事は少なくとも一葉を含む。そうでなければ残りの三つを先と同様に取り、ひまわりを作れる。
+
+[紙上証明済み・査読通過] 印が二つ以下とする。一つの仕事を固定し、その各値 $`x`$ で、$`x`$ を含む仕事から $`x`$ を外した族を考える。互いに素な極大な取り方は高々三つで、和集合の $`3(d-1)`$ 個以下の値のどれかを $`x`$ と共に使わなければならない。全ての仕事は固定した仕事と交わるので、これで高々 $`3d(d-1)`$ 組を調べればよい。印のない組では同様に、組を外した残りの互いに素な極大族の和集合が高々 $`3d(d-2)`$ 個。従って全点数は
+$`2\binom{m-2}{d-2}+9d^2(d-1)(d-2)\binom{m-3}{d-3}\lt a`$。
+$`\square`$
+
+[開予想] **直接の証明の二つの限界。** (i) 上の印は境界では一つも付かない。$`m=4d-1`$ で $`d\ge4`$ なら $`(3d+1)(d-2)\gt m-2`$。閾値だけを4に下げても保証は残らない。二値を避けた一仕事の各値を一つずつ含む四つの花弁なら、その仕事が全ての花弁に当たる。ここでは一仕事が四値である場合を取る。この五仕事だけでは、四つが同じ二値を含み、そこから三つと残りの仕事を選んでもひまわりにならない。証明の一手の失敗である。
+(ii) $`m=4d-1`$ の帰納を同じ式のまま小さい $`m`$ に下げると、$`m=9,d=3`$ で一値を固定して残りを七値から選ぶ21点が $`a=19`$ を超す。四つの互いに素な二組を七値から選べない。境界の外への強化の反証であり、域内の分類は退けていない。命題35では一つずつの境界を別に処理した。
+
+[有限計算で支持された予想] **独立反証からの検査。** 一つの値を外した $`r=d-1`$ 元集合の族について、四つの互いに素なものを禁じる条件だけを取り出した。$`n=4r+2`$、$`2\le r\le5`$ で大きさが $`\binom nr-\binom{n-3}r`$ 以上の下に閉じた族には、最初の三値を全て避ける集合がないことを別の分岐で確認した。さらに、下に閉じた族を、降順の非負整数費用で和が閾値 $`t`$ 以上になるものとし、総費用 $`4t-1`$ 以下で四組を防いだ。0を含まない仕事は §20.2 の二条件で補う。互いに素な二仕事があれば、片方から一値を落としたものと他方が既に衝突するので、これで交わりは保たれる。0以外にひまわりの共通値があれば、0を含まない仕事はその共通値を0に替えられるため、0を中心としたひまわりができてしまう。ここでは補った族も下に閉じる。$`i(e)`$ は番号を下げれば大きくならず、$`j(e)`$ は小さくならないためである。$`t\le6`$、$`d=4`$ から150までの指定した12種類、各5通りの $`m`$ で240691件を検査した。$`m=19,d=5`$ では1800点に対する1797点までの別例を得た。
+
+[開予想] **比較範囲。** Erdős–Ko–Rado の定理は交わりだけを扱う。Hilton–Milner の定理、最大次数・多様度を制限した Frankl 型の定理は共通の一値に集中しない場合に近い。共通の一値を持つ場合には、その値を外した族がちょうどマッチング数3以下となる。Erdős のマッチング予想での上界候補はこの場合、$`n=m-1,r=d-1`$ に対して
+$`\max\{\binom{4r-1}{r},\binom nr-\binom{n-3}r\}`$。最大次数の上界と交差族の多様度の定理を組み合わせて (34) の点数を導ける範囲があり得る。逆に (34) だけからそのマッチング予想全体は出ない。例えば各値の次数に後者の上界が使えれば、Frankl 型の最大次数制限（$`u=3`$）に対応する点数上界がまさに (34) になる。これらの近年の解決範囲と等号分類の網羅照合はできていない。点数予想単独の新規性は留保する。ここで既知の点数上界だけから出ないのは、三次係数を使った (35) と同じ整数格子で測る (37)、定義域の交換の判定である。
+
+<a id="review9"></a>
+### 21.5　第9回の査読と引継ぎ
+
+| 独立査読 | 中心の三説 | 補題33〜命題40 |
+| --- | --- | --- |
+| 厳密性 | Major finding。第三説は最小の二要素で破れた。系37にも同じ適用範囲の漏れを指摘 | 修正第1巡で No major findings。$`d\ge3,\ m\ge4d-1`$ を明記し境界を併記。別の分割探索で11値と12値の二型、直接列挙で1797点を確認 |
+| 新規性・一般性 | Major finding。残る点数予想が一様な候補と四件に留まり、最大次数の既知定理との照合が要る | No major findings。三次係数から正の実現を戻し、同じ位数で係数変更を検査。五方向だけが必要とはしていない |
+| 工学 | Major finding。15拠点の例は無条件で決まる | No major findings。枠表、所属、全体の読取り、局所誤差を再計算。系37の適用範囲の修正を確認 |
+
+[開予想] **第7〜9回の系譜。** 出現回数 → 同時に代用できる候補の集合 → 最大の集合を表す二次・三次係数 → 整数生成格子。支持の比較だけ、三つの合成上界、分母だけまたは対だけの周期、三次を読めない入力まで含む一律周期の順に反証された。今回の前進は構成的反証と問題横断である。第9回の検証から [改訂した自己点検表](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/blob/90ac1002ca8ad81452a2656012d5867d8f573c62/.codex/skills/conjecture-discovery-loop/references/counterexample-to-conjecture-examples.md) を適用した。
+
+| 点検 | 第9回の判定 |
+| --- | --- |
+| 1・3　有限反証と核心 | 枠数を明示して反証。$`d=6`$ まで境界で二型を確認し、$`d=7`$ の境界は未決。無制限な存在主張は置かない |
+| 2、GOAL §5 の1　一般性 | (36) は任意の辺・必要数・正の対角成分を扱う。予想部分が四件・一様な候補に限られる |
+| 4　未完成の補題への依存 | (35) は上界を仮定するだけでは決まらない。点数部分の新規性には留保 |
+| 5、GOAL §5 の2　既存問題と障害 | B の最小横断率、C の非線形整数修復と問題14.11の一族に直接適用。自己共役性を外すと同じ全ての整数単位で解ける。係数の固定スイッチは使わない |
+| 6、GOAL §5 の3　同じ仕様の工学判断 | 既に証明できた入力では匿名の誤差と最小単位を決定。未決の主判断の保証には未達 |
+| 7　査読 | 部分のみ通過 |
+
+* **残す結果**　点数・三次係数・位数の関係、法と原点での異なる判定、一段と任意半径の誤差。
+* **退けた説明**　分母、二者、三者のどれか一つを全入力に機械的に使うこと。
+* **次に判別する一問**　(37) が零となることと実際に非負で実現できることの差を、異なる最適枠の形が混ざる場合にも測れるか。
+
 <a id="lists"></a>
 ## 19　第8回　別の場所で使える値の集合を数える
 
@@ -548,6 +792,506 @@ $`a\in T`$ なら左が $`q_T`$ と外二軸、右が一本目と四、五本目
 * **残す結果**　必要数の混在で初めて容量5に下がる定理21と、基底に共通する行の選択。
 * **退けた説明**　反復すれば必ず整数化できる説と、一枠の要求だけ見れば足りる説。
 * **次に判別する一問**　全局所で使える向きの数と競合の重なりのどちらが、最悪の追加枠数と局所見積もりの誤差を決めるか。
+
+<a id="check9"></a>
+### 第9回の有限検算（§§20–21）
+
+<details>
+<summary>上界の枝を全て調べる。選択する分割は乱数の種を固定</summary>
+
+```python
+from itertools import combinations
+from math import comb
+from random import Random
+
+def check(m,d):
+    n=m-1;r=d-1
+    cap=3*comb(m-3,d-2)+comb(m-3,d-3)
+    Q=range(1,n+1)
+    E=list(combinations(Q,r))
+    idx={e:i for i,e in enumerate(E)}
+    L=len(E)
+    def closure(a):
+        Z=[0]*L
+        for i in (range(L-1,-1,-1) if a>0 else range(L)):
+            Z[i]=1<<i
+            e=E[i]
+            for j,x in enumerate(e):
+                y=e[:j]+(x+a,)+e[j+1:]
+                if y in idx: Z[i]|=Z[idx[y]]
+        return Z
+    up,dn=map(closure,[1,-1])
+    allA=((1<<L)-1)^up[idx[tuple(range(4,4*r+1,4))]]
+    # A U {e} forces e - min(e) in A, and first r points outside e not in A
+    bucket={}
+    for e in combinations(Q,d):
+        i=idx[e[1:]]
+        j=idx[tuple(x for x in Q if x not in e)[:r]]
+        if (allA>>i)&1 and not (dn[i]>>j)&1:
+            while len(bucket.setdefault(j,[]))<e[0]: bucket[j].append(0)
+            bucket[j][e[0]-1]|=1<<i
+    # Test necessary matching restrictions from any ordered partitions.
+    rng=Random(91)
+    S=list(range(1,4*r+1))
+    bad=set()
+    def record(s):
+        assert sorted(s)==list(range(1,4*r+1))
+        cells=sorted(idx[tuple(sorted(s[i:i+r]))] for i in range(0,4*r,r))
+        if all((allA>>i)&1 for i in cells):
+            bad.add(tuple(i for i in cells if not any(i!=j and dn[j]>>i&1 for j in cells)))
+    for _ in range(5000):
+        rng.shuffle(S); record(S)
+    # Deliberately group early and late choices
+    for c in range(1,4):
+        for k in range(r):
+            p=list(range(1,c*k+1))
+            q=list(range(c*k+1,4*r-c*(r-k)+1))
+            s=list(range(4*r-c*(r-k)+1,4*r+1))
+            for a in range(50):
+                record(sum([p[i::c]+s[i::c] for i in range(c)]+[q[i::4-c] for i in range(4-c)],[]))
+                rng.shuffle(p);rng.shuffle(s);rng.shuffle(q)
+    H=[(sum(1<<i for i in h),h) for h in sorted(bad)]
+    print(m,d,L,cap,len(bucket),len(H),flush=True)
+    cn=[0]; solutions=[]
+    def dfs(T,A,h):
+        cn[0]+=1
+        if T&~A: return
+        pot=A.bit_count()
+        cand=[]
+        for j,M in bucket.items():
+            if T>>j&1:continue
+            w=sum((x&A).bit_count() for x in M)
+            pot+=w
+            if w and A>>j&1:cand.append((w,j))
+        if pot<cap:return
+        if cand:
+            x=max(cand)[1]
+            dfs(T|dn[x],A,h)
+            dfs(T,A&~up[x],h)
+            return
+        h=[(z,row) for z,row in h if not z&~A]
+        if any(not z&~T for z,row in h):return
+        if not h:
+            solutions.append((pot,A))
+
+            return
+        cost={}
+        best=()
+        for z,row in h:
+            key=[]
+            for x in row:
+                if T>>x&1:continue
+                if x not in cost:cost[x]=(up[x]&A).bit_count()
+                key.append((cost[x],x))
+            order=sorted(key)
+            v=tuple(a for a,b in order)
+            if v[0]>pot-cap:return
+            if v>best:
+                best=v; branch=order
+        for _,x in branch:
+            dfs(T,A&~up[x],h)
+            T|=dn[x]
+    dfs(0,allA,H)
+    print('nodes',cn[0],'maxima',sorted((v,s.bit_count()) for v,s in solutions))
+    assert set(s for v,s in solutions)=={sum(1<<i for i,e in enumerate(E) if e[0]<=a) for a in [2,3]}
+    assert all(v==cap for v,s in solutions)
+
+for d in range(3,7):
+    check(4*d-1,d)
+for m,d in [(12,3),(22,4)]:
+    check(m,d)
+```
+
+```text
+11 3 45 25 5 27
+nodes 7 maxima [(25, 17), (25, 24)]
+15 4 364 210 21 2083
+nodes 23 maxima [(210, 144), (210, 199)]
+19 5 3060 1800 84 3838
+nodes 96 maxima [(1800, 1240), (1800, 1695)]
+23 6 26334 15675 330 4329
+nodes 2832 maxima [(15675, 10830), (15675, 14706)]
+12 3 55 28 5 27
+nodes 7 maxima [(28, 19), (28, 27)]
+22 4 1330 532 21 2083
+nodes 17 maxima [(532, 361), (532, 514)]
+```
+
+</details>
+
+<details>
+<summary>枠への割当て、四件の全選択、進整数、非平坦な商と近傍の型</summary>
+
+```python
+from itertools import combinations as trip, combinations_with_replacement as repeat, product
+from collections import Counter
+from math import comb, gcd, lcm
+
+def slots(m):
+    # Tuple of length 3: majority, length 4: pivot followed by leaves.
+    if m%2:
+        yield from trip(range(m),3)
+        return
+    pairs=[(v,v+1) for v in range(0,m,2)]
+    for a,b in trip(pairs,2):
+        yield a+b
+        yield (a+b)[1:]
+    for a,b,c in trip(pairs,3):
+        for i,j in product(range(2),repeat=2):
+            x,y=(b[i],c[j]) if i==j else (c[j],b[i])
+            yield (x,)+a+(y,)
+
+def accept(D,J):
+    if len(J)==3: return len(D.intersection(J))>=2
+    h=len(D.intersection(J[1:]))
+    return (J[0] in D and h>=1) or h==3
+
+def certificates(m,d):
+    N=comb(m,d)
+    a=3*comb(m-3,d-2)+comb(m-3,d-3)
+    B0=N//gcd(N,a)
+    B1=lcm(B0,comb(m,2)//gcd(3,comb(m,2)))
+    b=list(slots(m)); B=len(b)
+    assert B==comb(m,3)//gcd(2,m)
+    z=Counter()
+    for s in b:
+        if len(s)==3:
+            z[s]-=2
+        else:
+            for u in trip(s,3):z[tuple(sorted(u))]+=1 if s[0] not in u else -1
+    assert len(z)==comb(m,3) and set(z.values())=={-2//gcd(2,m)}
+    if m<=22:
+        # Check the actual incidences for each work item.
+        got=Counter(sum(accept(set(t),s) for s in b) for t in trip(range(m),d))
+        assert got=={B*a//N:N}
+    classes=sum(comb((m+i)//(d-1),2) for i in range(d-1))
+    assert classes<=2**(N//a-1)
+    print((m,d),N,a,classes,(B0,B1,B),[j*a//N for j in (B0,B1,B)])
+for m,d in [(11,3),(12,3),(15,4),(16,4),(22,4),(26,6),(29,7)]:
+    certificates(m,d)
+
+def split(L):
+    for y in product(*L):
+        if len(set(y))==2 and y.count(y[0])==2: return True
+    return False
+def pairwise(L):
+    I=[a&b for a,b in trip(L,2)]
+    return min(map(len,I))>0 and not (max(map(len,I))==1 and set.intersection(*I))
+for m,d in [(5,2),(6,3),(7,3)]:
+    count=Counter()
+    for t in repeat([set(e) for e in trip(range(m),d)],4):
+        # All ways to use four tickets with repetitions, including 3:1.
+        good=all(pairwise([t[i],t[i],t[i],t[j]]) for i,j in trip(range(4),2))
+        bad=any(not a&b for a,b in trip(t,2))
+        assert bool(good)==(not bad)
+        ok=split(t)
+        assert bool(pairwise(t))==(ok and not bad)
+        count[ok,not bad]+=1
+    print("tuples",m,d,sorted(count.items()))
+# Fano: direct partition, unordered representatives
+seven=[tuple((i+x)%7 for x in (0,1,3)) for i in range(7)]
+assert Counter(tuple(sorted(e)) for v in seven for e in trip(v,2))==Counter(trip(range(7),2))
+print('Fano',seven)
+```
+
+```text
+(11, 3) 165 25 25 (33, 165, 165) [5, 25, 25]
+(12, 3) 220 28 30 (55, 110, 110) [7, 14, 14]
+(15, 4) 1365 210 30 (13, 455, 455) [2, 70, 70]
+(16, 4) 1820 247 35 (140, 280, 280) [19, 38, 38]
+(22, 4) 7315 532 70 (55, 385, 770) [4, 28, 56]
+(26, 6) 230230 28336 55 (65, 325, 1300) [8, 40, 160]
+(29, 7) 1560780 212290 56 (522, 3654, 3654) [71, 497, 497]
+tuples 5 2 [((False, False), 100), ((False, True), 5), ((True, False), 420), ((True, True), 190)]
+tuples 6 3 [((False, False), 20), ((True, False), 2035), ((True, True), 6800)]
+tuples 7 3 [((False, False), 700), ((True, False), 34615), ((True, True), 38500)]
+Fano [(0, 1, 3), (1, 2, 4), (2, 3, 5), (3, 4, 6), (4, 5, 0), (5, 6, 1), (6, 0, 2)]
+```
+
+```python
+from itertools import combinations, product
+from math import comb
+from fractions import Fraction as F
+
+def directions(B):
+    return [(1,0,0),(0,1,0),(1,1,0),(0,0,1),(0,1,1)]+[(1,0,i) for i in range(6,B+1)]
+
+def lines(s,p,D):
+    q=p**3
+    rows=[]
+    for i in range(s):
+        for tail in product(range(p),repeat=s-1-i):
+            x=(0,)*i+(1,)+tail
+            w=[d*y for d,y in zip(D,x)]
+            h=sum(a*b for a,b in zip(w,x))
+            if h%p==0:continue
+            # rank-one lifts; verify the full matrix equations
+            P=[[a*b*pow(h,-1,q)%q for b in w] for a in x]
+            for j,k in product(range(s),repeat=2):
+                assert sum(P[j][v]*P[v][k] for v in range(s))%q==P[j][k]
+                assert (P[j][k]*D[j]-P[k][j]*D[k])%q==0
+            rows.append(x)
+            if len(rows)==2**(s-1):break
+        if len(rows)==2**(s-1):break
+    assert len(rows)==2**(s-1)
+    # Check the left-inverse condition via all distinct pairs of image lines
+    for x,y in combinations(rows,2):
+        assert any((x[a]*y[b]-x[b]*y[a])%p for a,b in combinations(range(s),2))
+    return len(rows)
+
+for B,k,p0 in [(13,2,17),(55,4,59),(65,8,67)]:
+    L=directions(B)
+    assert len(L)==B
+    assert all(any((x[a]*y[b]-x[b]*y[a])%p0 for a,b in combinations(range(3),2))
+               for x,y in combinations(L,2))
+    print("jets",B,k,p0,comb(B,2))
+for s in (6,8):
+    for p in (2,3,5,7):
+        D=[sum(x) for x in directions(s)]
+        print("lifts",s,p**3,lines(s,p,D))
+for p in (2,3,5):
+    for j in range(1,5):
+        w=p**j
+        assert len({(p*a)%w for a in range(w)})==w//p
+    print("ideal index",p,"all 4 quotients")
+for m,d in [(11,3),(15,4),(22,4),(26,6)]:
+    n,a=comb(m,d),3*comb(m-3,d-2)+comb(m-3,d-3)
+    D2=comb(m-d,d)
+    D4=d
+    for k in (1,2,3):D4*=comb(m-1-k*(d-1),d-1)
+    D4//=6
+    print("types",m,d,D2,D4,"gap",F(1,2)-F(a,n),"large-radius",F(3,4)-F(a,n))
+```
+
+```text
+jets 13 2 17 78
+jets 55 4 59 1485
+jets 65 8 67 2080
+lifts 6 8 32
+lifts 6 27 32
+lifts 6 125 32
+lifts 6 343 32
+lifts 8 8 128
+lifts 8 27 128
+lifts 8 125 128
+lifts 8 343 128
+ideal index 2 all 4 quotients
+ideal index 3 all 4 quotients
+ideal index 5 all 4 quotients
+types 11 3 56 1260 gap 23/66 large-radius 79/132
+types 15 4 330 61600 gap 9/26 large-radius 31/52
+types 22 4 3060 54454400 gap 47/110 large-radius 149/220
+types 26 6 38760 11732745024 gap 49/130 large-radius 163/260
+```
+
+</details>
+
+<details>
+<summary>独立反証　二値の反例、三者の係数、重みの全分割と一値固定時の上界</summary>
+
+```python
+"""Exact reproducible searches. Python >=3.10, standard library only."""
+from itertools import combinations as C, combinations_with_replacement as CR
+from itertools import product
+from collections import Counter
+from math import comb, gcd, lcm
+from random import Random
+from functools import lru_cache
+
+def fano():
+    jobs = list(C(range(7),2)); tri = [sorted((j+i)%7 for i in (0,1,3)) for j in range(7)]
+    frames = [list(C(t,2)) for t in tri]
+    assert sorted(e for f in frames for e in f)==jobs
+    assert all(any(len(set(v))==2 and v.count(v[0])==2 for v in product(*L))
+               for f in frames for L in CR(f,4))
+    print('Fano m=7,d=2,k=1,B=7: OK, claimed period=35', tri)
+
+def periods():
+    for m,d in [(11,3),(12,3),(15,4),(18,4),(22,4)]:
+        N=comb(m,d); a=3*comb(m-3,d-2)+comb(m-3,d-3)
+        b=N//gcd(N,a); c=lcm(b,comb(m,2)//gcd(comb(m,2),3))
+        p=comb(m,3)//gcd(2,m)
+        if m%2==0:
+            # Pair the labels. Check the signed triple coefficients exactly.
+            pairs=[(i,i+1) for i in range(0,m,2)]
+            weights=Counter()
+            def centered(o,u):
+                for triple in C(u,3):weights[triple]+=1 if o in triple else -1
+            for u,v in C(pairs,2):
+                centered(u[0],u+v)
+                weights[(u+v)[1:]]+=2
+            for u,v,w in C(pairs,3):
+                for j,x in enumerate(v):
+                    for k,y in enumerate(w):
+                        centered(x if j==k else y,u+(x,y))
+            assert weights==Counter(C(range(m),3))
+        print((m,d),'a,N, B_integer, B_integer+pair, B_period =',a,N,b,c,p)
+
+
+# Shifted q-link on n labels 0..n-1. If any row avoids 0,1,2 then
+# U={3,...,q+2} is compulsory. A full partition of [4q] into four rows
+# has an absent row. If e is absent, every successor up(e) is absent.
+# For each split we exhaust all four choices by the first absent row,
+# forcing every preceding row and every predecessor into D. The hill
+# climb chooses partitions only. A stalled search raises an exception.
+def emc(q, trials=2):
+    n=4*q+2; N=comb(n,q); target=N-comb(n-3,q)
+    V=list(C(range(n),q)); one=(1<<N)-1
+    U=tuple(range(3,3+q)); forced=1<<V.index(U)
+    thresholds=[[int(''.join('1' if x[j]>=a else '0' for x in reversed(V)),2)
+                 for a in range(n)] for j in range(q)]
+    @lru_cache(6000)
+    def up(x):
+        s=one
+        for j,a in enumerate(x): s &= thresholds[j][a]
+        return s
+    @lru_cache(6000)
+    def low(x):
+        s=0
+        for j,a in enumerate(x): s |= thresholds[j][a+1]
+        return one^s
+    rng=Random(4)
+    def randomM(t):
+        r=3 if t==1 else 4
+        S=[i for i in range(4*q) if r==4 or i not in U]
+        if t<2:
+            for j in range(r,len(S),r):
+                b=S[j:j+r];rng.shuffle(b);S[j:j+r]=b
+        else:rng.shuffle(S)
+        return tuple(tuple(sorted(S[j::r])) for j in range(r))+((U,) if r==3 else ())
+    nodes=0
+    def visit(I,D,old=(),depth=0):
+        nonlocal nodes
+        z=I.bit_count()-target
+        if z<0: return
+        nodes+=1
+        costs={}
+        def cost(x):
+            try:return costs[x]
+            except KeyError:pass
+            v=up(x)
+            costs[x]=c=N if D&v else (I&v).bit_count()
+            return c
+        def order(p):
+            return tuple(sorted(p,key=cost))
+        def score(p):
+            return tuple(map(cost,p))
+        best=(-1,-1,-1,-1);chosen=None
+        t=0
+        while t<trials or (best[0]==0 and t<20):
+            p=order(old if t==0 and old else randomM((t+1)%3 if old else t%3))
+            t+=1
+            for _ in range(q*3):
+                s=score(p)
+                if s[0]>z:
+                    assert sorted(v for row in p for v in row)==list(range(4*q))
+                    return
+                if s>best:best=s;chosen=p
+                t0=p[0]
+                friends=[(i,j,k) for i in range(1,4) for j,x in enumerate(t0) for k,y in enumerate(p[i]) if x>y]
+                rng.shuffle(friends)
+                changed=False
+                for i,j,k in friends:
+                    a=p[i];x=t0[j];y=a[k]
+                    a2=tuple(sorted(a[:k]+(x,)+a[k+1:]))
+                    if cost(a2)<s[0]:continue
+                    b2=tuple(sorted(t0[:j]+(y,)+t0[j+1:]))
+                    new=order((a2,b2)+p[1:i]+p[i+1:])
+                    if score(new)>s:
+                        changed=True;p=new;break
+                if not changed:break
+        if best[0]<=0:
+            raise RuntimeError("incomplete search")
+        assert sorted(v for row in chosen for v in row)==list(range(4*q))
+        for e in reversed(chosen):
+            if not up(e)&D:
+                visit(I&~up(e),D,chosen,depth+1)
+                D|=low(e)
+    visit(one^up(tuple(range(3,4*q,4))),forced)
+    print('certified',q,n,target,'nodes',nodes,flush=True)
+
+def weighted():
+    # Positive integer weight partitions sum<=4t-1. Link iff sum>=t.
+    # Complete by every admissible H. Track top q complement weights.
+    def patterns(remaining,cap):
+        yield ()
+        for a in range(1,min(cap,remaining)+1):
+            for w in patterns(remaining-a,a):yield (a,)+w
+    tests=[(d,m) for d in (4,5,6,7,8,10,12,16,25,40,80,150) for m in (4*d-1,4*d,5*d,8*d,25*d)]
+    best={}; cases=hits=0; terms={}
+    for t in range(1,7):
+        for w in patterns(4*t-1,t):
+            if not w: continue
+            s=len(w)
+            for d,m in tests:
+                q=d-1; n=m-1
+                if n<s:continue
+                key=w,t,min(q,s)
+                if key not in terms:
+                    # b=chosen number, x=sum, h=largest, y=sum of first q absent
+                    D=Counter({(0,0,0,0):1})
+                    for j,a in enumerate(w):
+                        K=Counter()
+                        for (b,x,h,y),v in D.items():
+                            K[b+1,x+a,h or a,y]+=v
+                            K[b,x,h,y+a*(j-b<q)]+=v
+                        D=K
+                    F=Counter();H=Counter()
+                    for (b,x,h,y),v in D.items():
+                        if x>=t:F[b]+=v
+                        if x-h>=t and y<t:H[b]+=v
+                    terms[key]=F,H
+                F,H=terms[key]
+                def coeff(i):
+                    if i<0:return 0
+                    return comb(n-s,i)
+                f=sum(v*coeff(q-b) for b,v in F.items())
+                h=sum(v*coeff(d-b) for b,v in H.items())
+                target=3*comb(m-3,d-2)+comb(m-3,d-3)
+                assert f+h<=target,(m,d,t,w,f,h,target)
+                cases+=1
+                if f+h==target:
+                    hits+=1
+                    a=3 if h==comb(n-3,d-3) else 2
+                    assert sum(w[a:][:q])<t<=w[a-1]+sum(w[n-q+1:]),(m,d,t,w,f,h)
+                elif 4*d-1==m and (d not in best or f+h>best[d][0]):
+                    best[d]=f+h,target,t,w
+    print('weighted',cases,hits,'closest non-maxima')
+    for d,(val,target,t,w) in best.items():
+        print(d,round(val/target,8),t,w)
+
+if __name__=='__main__':
+    fano(); periods(); weighted()
+    for q in range(2,6): emc(q)
+```
+
+```text
+Fano m=7,d=2,k=1,B=7: OK, claimed period=35 [[0, 1, 3], [1, 2, 4], [2, 3, 5], [3, 4, 6], [0, 4, 5], [1, 5, 6], [0, 2, 6]]
+(11, 3) a,N, B_integer, B_integer+pair, B_period = 25 165 33 165 165
+(12, 3) a,N, B_integer, B_integer+pair, B_period = 28 220 55 110 110
+(15, 4) a,N, B_integer, B_integer+pair, B_period = 210 1365 13 455 455
+(18, 4) a,N, B_integer, B_integer+pair, B_period = 330 3060 102 102 408
+(22, 4) a,N, B_integer, B_integer+pair, B_period = 532 7315 55 385 770
+weighted 240691 5746 closest non-maxima
+4 0.99047619 5 (5, 4, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1)
+5 0.99833333 6 (5, 5, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1)
+6 0.99330144 6 (5, 5, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1)
+7 0.93798231 6 (6, 6, 1, 1, 1, 1, 1, 1)
+8 0.93928287 6 (6, 6, 1, 1, 1, 1, 1, 1)
+10 0.94099726 6 (6, 6, 1, 1, 1, 1, 1, 1)
+12 0.94207664 6 (6, 6, 1, 1, 1, 1, 1, 1)
+16 0.9433602 6 (6, 6, 1, 1, 1, 1, 1, 1)
+25 0.94467075 6 (6, 6, 1, 1, 1, 1, 1, 1)
+40 0.94550397 6 (6, 6, 1, 1, 1, 1, 1, 1)
+80 0.94617511 6 (6, 6, 1, 1, 1, 1, 1, 1)
+150 0.94648138 6 (6, 6, 1, 1, 1, 1, 1, 1)
+certified 2 10 24 nodes 1
+certified 3 14 199 nodes 5
+certified 4 18 1695 nodes 24
+certified 5 22 14706 nodes 588
+```
+
+</details>
 
 <a id="check8"></a>
 ### 第8回の有限検算（§19）
