@@ -34,6 +34,165 @@
 | B | [n1027 §4.3][n27]。一様な $R$ と秘密 $S$ のとき $R$ と $R+S$ は各々 $S$ と独立。二件目で同じ $R$ を使うか新たに引くかで公開後の漏洩は全量と零に分かれる | 定理4.3 の持ち上げ障害は定性的。複数組織で原因を特定できることから、隠せる変位と漏洩量の限度を逆算したい。内部履歴は公開者が用意し、受け手は実際に出た履歴から判定する |
 | C | [n1034 §3.4 R16][n34]。二表とも全部の次数制限余次元は $(2,2,1,0)$。$F_1$ は一件で核率3、$F_2$ は何件でも3未満 | 忘れる前に記録し、復元時に一件ごとの消失位置と剰余が届く。記録は変更の合成を保つ。$F_2$ の三件・六件と極限の間、特に五件の値が残る |
 
+<a id="press7"></a>
+## 23　第7回　空きのない入力でも他の入力の情報を一緒に運べる
+
+[反証済み no-go] [二説の事前固定](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/issues/8639#issuecomment-8254330246)。第6回の $T$ を単独で圧縮したときに残る空きと、他の四件の差を避ける力の違いを測る。
+
+### 23.1　相手の隠せる変位を固定する
+
+[開予想] 素数 $p$、有限次元 $\mathbb F_p$ 空間 $V$。$D\subset V$ を零と任意個の直線の和集合とする。区別する必要があるのはこのうち零以外の差である。変更後にどの観測が残るか分からず、失われ得る差が各線であればこうなる。各件で一つずつ選べるなら区別すべき差は直積から零を除いたものになる。診断の可能な原因が $A$ なら $A-A\subset D$ という条件が出る。二元では $A-A$ 自体を取れる。
+
+[開予想] $\ell(D)$ は $D$ を原点以外で避ける部分空間の最大次元、$f(D)$ は $D$ が丸ごと含む部分空間の最大次元とする。$P\le V$ に対し $f_P=f(P\cap D)$ と置く。
+$$
+ g_D(j)=\max_{P\le V,\ f_P\le j}(\dim P-f_P)
+       =\max_{\ell(D')\le j}\big(\ell(D\times D')-\ell(D')\big).
+                                                                        \tag{39}
+$$
+右辺は任意の有限次元の相手を許す。左辺は $V$ 内だけの計算である。$j$ は相手が同じ値に入れられる独立な変位数の上限。
+
+[開予想] **導出。** 同時に避ける空間 $W$ を $V$ に射影して $P$ とし、射影の核の次元を $s$ とする。$P\cap D$ 内の最大部分空間の逆像は相手に単射に写り、$D'$ を原点以外で避ける。よって $s+f_P\le\ell(D')$。逆に $P$ 自体を相手の空間にして $D'=\{0\}\cup(P\setminus D)$ とすれば、$\ell(D')=f_P$ で対角部分空間が使える。特に $g_D(0)=\ell(D)$、$g_D(\dim V)=\dim V-f(D)$。後者は $P$ を一つ拡大しても $f_P$ は高々1しか増えないことから従う。
+
+[反証済み no-go] 五択と六択では $g_D(0),g_D(1),g_D(2)$ がそれぞれ $(1,1,2),(2,2,3)$ となる。どちらも最初の利得には相手に二方向が要る。これは相手を選べるときに限る。六択を二つ合わせても利得は零だった。
+
+### 23.2　相手を指定した場合の二説
+
+[反証済み no-go] $U_i\le V_i$、$n_i=\dim U_i$、$f_i=f_{U_i}$、$A_i\subset U_i$、$A_i-A_i\subset D_i$ とする。整数 $f_i\le r_i\le n_i$ を取り $p^{r_i-1}<|A_i|\le p^{r_i}$。空きの割合を $e_i=1-|A_i|/p^{r_i}$ とする。次のどちらか一方が全件で成立するとき、$\operatorname{codim}W\ge\sum_i r_i$ と予測した。$W$ は $\prod D_i$ を原点以外で避ける。
+
+| 検査 | 第6回の384択の $r=9$ で何を問題にするか |
+| --- | --- |
+| S　$e_i p^{2(r_i-f_i)}\le1$ | 相手を自由にしたときの余地 $r_i-f_i$ |
+| Q　$e_i^2p^{n_i-r_i}\le p^{-2}$ | 同じ値に入り得る変位の数で割り当てた二乗誤差。実際には $128>1/4$ |
+
+[反証済み no-go] **判別入力。** 先の六択の $D$ を六件。これと $D'=\{0\}\cup(\mathbb F_2^{30}\setminus D^6)$ を一件。後者には (37) の三組8,000点を取り、$f'\ge12$。$f'\ge13$ ならその13次元を使えばよく、$f'=12$ でも $r'=13$ で S を満たす。六択はどちらも等号。従って S は31桁以上を要求する。しかし二つの30桁の列の和は、核が対角部分空間であり30桁で済む。指定の8,000点で $r'=13$ の Q は $72>1/4$ で適用外。
+
+[反証済み no-go] **独立反証で96点まで圧縮。** 六択三件の差 $D^3$ に対して、96点の集合 $C$ を下に示す。二点の差のうち少なくとも一枠は重み3以上である。$D^\vee=\{0\}\cup(\mathbb F_2^{15}\setminus D^3)$ に含まれる部分空間は、各枠の平面三つの直積で六次元を取れる。逆に最初の二枠を $A^2$ の一つの平行移動に制限すると最終枠の値が全て違って高々4個になるので $36|W|\le32^2\cdot4$。七次元は入らない。従って $f(D^\vee)=6$。
+
+* 相手を $D^\vee$、$A'=C$ とすれば $r'=7$ で S の等号、合計16桁の予測に対し和は15桁。三枠を二枠に減らせば $M=20<24$ でこの方法は使えない。
+* 相手を $(D^\vee)^2$ とし、$C^2$ の9,216点から8,192点を取る。$f'=12$、$r'=13$、**空きは零**で S、Q とも成立。合計31桁の予測に対し和は30桁。相手の差をこの8,192点の差だけにしても破れる。空き零の一つの入力に同じ仕組みを使うには20点の二枠なら四組、96点の三枠なら二組が最少である。全ての入力での最小性は未決である。
+
+<details>
+<summary>独立反証。96点を24個の代表と二つの全反転から作り、一つの差も見落としていないことを検査する</summary>
+
+```python
+"""Python 3.10+ standard library.  Binary, fields represented by bit strings."""
+from itertools import product
+from fractions import Fraction
+L=[0,2958,3188,3526,1365,3803,1719,2625,2713,2156,1814,3135,1178,2509,389,740,1580,211,2295,3934,1090,3592,687,797]
+def make():
+    for v in L:
+        x,y,z = v&15, v>>4 & 15, v>>8
+        s = (x.bit_count()>=3) ^ (y.bit_count()>=3) ^ (z.bit_count()>=3) ^ (v!=0)
+        for a,b in product(range(2), repeat=2):
+            c=s^a^b
+            yield (x^(31*a)) + 32*(y^(31*b)) + 1024*(z^(31*c))
+B=list(make())
+assert len(B)==len(set(B))==96 and all(0<=b<32768 for b in B)
+A=(0,1,2,4,8,16)
+D={x^y for x in A for y in A}
+assert D=={x for x in range(32) if x.bit_count()<=2}
+# f(D)=2. A 3-space would have a vector of weight >=3 via pivot coordinates.
+assert set(range(4))<=D
+e=1-Fraction(len(A),8)
+assert e*4==1 and e**2*4==Fraction(1,4)
+DDD={x+32*y+1024*z for x,y,z in product(D,repeat=3)}
+E=(set(range(32768))-DDD)|{0}
+assert {x^y for x in B for y in B}<=E
+assert E & DDD=={0}
+P={0,7,25,7^25}
+assert P & D=={0} and {x+32*y+1024*z for x,y,z in product(P,repeat=3)}<=E
+# Hence f(E)>=6. If T<=E, restrict its first two blocks to any translate
+# of A^2. The last blocks have distance >=3. At most 4 such blocks exist:
+# for 5 codewords extended to even parity, total distance is >=4*C(5,2)
+# but <=6*2*3 by summing over the six coordinates. Double counting gives
+# |T|*36 <= 32^2 * 4, whence dim(T)<=6.
+assert 4*10>6*2*3 and 2**7*len(A)**2>32**2*4
+# D_0=E^k gives f_0=6k by projection and P^(3k).
+for k in [1,2]:
+    r0=6*k+1
+    A0=list(product(B,repeat=k))[:2**r0]
+    e0=1-Fraction(len(A0),2**r0)
+    assert 2**(r0-1)<len(A0)<=2**r0
+    assert e0*4<=1
+    if k==2:
+        assert e0==0 and e0**2*2**(15*k-r0)<=Fraction(1,4)
+    # W is diagonal between the central world and the 3*k leaves.
+    codim=15*k
+    total_r=r0+3*3*k
+    assert codim<total_r
+    print('worlds, size A0, e0, codim W, sum r:',3*k+1,len(A0),e0,codim,total_r)
+```
+
+```text
+worlds, size A0, e0, codim W, sum r: 4 96 1/4 15 16
+worlds, size A0, e0, codim W, sum r: 7 8192 0 30 31
+```
+
+</details>
+
+<details>
+<summary>別の20点からの同時反例と、五択・六択および相手の全ての部分空間による (39) 左辺</summary>
+
+```python
+from itertools import product
+def subspaces(n):
+    result={tuple([0])}
+    cur=result
+    while cur:
+        cur={tuple(sorted(P+tuple(v^u for u in P))) for P in cur for v in range(1<<n) if v not in P}
+        result=result|cur
+    return sorted(result,key=len)
+def profile(n,D):
+    allp=subspaces(n)
+    fs=[P for P in allp if set(P)<=D]
+    values={}
+    for P in allp:
+        f=max(len(F) for F in fs if set(F)<=set(P)).bit_length()-1
+        values[f]=max(values.get(f,0),len(P).bit_length()-1-f)
+    return [max(v for h,v in values.items() if h<=j) for j in range(n+1)]
+A={0,1,2,4,8,16}
+D={x^y for x in A for y in A}
+print('5,6',profile(4,{x for x in D if x<16}),profile(5,D))
+print('duals',profile(4,{0}|(set(range(16))-D)),
+             profile(5,{0}|(set(range(32))-D)))
+B=[0,39,124,154,207,241,285,339,362,452,571,661,684,
+   738,782,816,869,899,984,1023]
+BB={x^y for x,y in product(B,repeat=2)}
+D2={x+32*y for x,y in product(D,repeat=2)}
+assert BB&D2=={0} and len(set(B))==20
+assert 2**5*len(A)**2>1024
+for k in range(1,5):
+    print(k,len(B)**k,2**(4*k+1))
+    assert (len(B)**k>=2**(4*k+1))==(k==4)
+# Full linear dimension is also checked for the truncated subset.
+X=[sum(x<<(10*i) for i,x in enumerate(t)) for t in product(B,repeat=4)][:2**17]
+assert len(set(X))==2**17
+base={}
+for x in X:
+    while x:
+        i=x.bit_length()
+        if i not in base:base[i]=x;break
+        x^=base[i]
+print('size, rank, required, actual', len(X),len(base),8*3+17,40)
+print('S: six and thirty dimensions',len(B)**3,2**13,
+      (8192-len(B)**3)*2**2,8192)
+```
+
+```text
+5,6 [1, 1, 2, 2, 2] [2, 2, 3, 3, 3, 3]
+duals [2, 3, 3, 3, 3] [2, 3, 3, 3, 3, 3]
+1 20 32
+2 400 512
+3 8000 8192
+4 160000 131072
+size, rank, required, actual 131072 40 41 40
+S: six and thirty dimensions 8000 8192 768 8192
+```
+
+</details>
+
+[開予想] **引継ぎ。** (39) と96点の配置を残す。相手の空きが零なら自由な選択の効果は消える、という説明を退ける。相手が一件で隠せる変位の数と、実際に同じ値に集めてよい集合の数の関係を問う。条件1で中心二説は棄却、条件2〜6と固有要件1〜3は再検査。認定の三者査読（7）は未実施。
+
 <a id="cap6"></a>
 ## 22　第6回　同じ公開値に集められる数は、更新を保つかで変わる
 
