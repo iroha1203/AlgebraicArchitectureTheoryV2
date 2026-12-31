@@ -9,6 +9,182 @@
 [n36]: ../../docs/note/n1036_nonlinear_minimal_realization_and_law_discovery.md
 [n40]: ../../docs/note/n1040_ten_problems_of_aat_and_shigure.md
 
+<a id="summary12"></a>
+## 第12回の区切り　割当ての可否と費用に必要な検査が違う
+
+[開予想] **第4回の認定は[内容査読](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/pull/8635#issuecomment-8241497010)を受けて[撤回](#oldwithdraw)した。** その後の候補は、資源を正確に使い切る処理で何件分の割当てを同時に検査すればよいかを問う。[記号 (39)](#conductor) で $`A`$ は非零の非負整数列を並べた表、$`t`$ は列格子に入る最初の需要、$`\Delta`$ は列格子での基底の指数の最大である。全ての $`x\in\mathbb N^n,\ k\in\mathbb N`$ に対し、次の $`h`$ を事前に決めたい。
+
+```math
+  Ax=kt,\quad k\gt h
+     \quad\Longrightarrow\quad
+     \exists\,j\in\{1,\ldots,k-1\},\quad
+     \exists\,y\in\mathbb N^n,\quad y\le x,\quad Ay=jt .
+```
+
+[紙上証明済み・査読通過] **系譜と勝敗。** [第10回](#conductor) の欠番の末尾 → [第11回](#costwindow) の全費用 → [第12回](#residual) の各基底の剰余。末尾の数値上界は[外部資料](#prior11)と重なる。$`h=\Delta`$ は全表での主張なら既存の弱い Hilbert 基底予想と同値。端を取り出す方法、商からの持ち上げ、行列式の絶対値による平均の三つに反例がある。二点供給では対数の長さまで下がる。その増え方を基底ごとに使う (50) は二行四列で破れる。
+
+[反証済み no-go] **到達点。** [三者査読と個別判定](#review12)。1・3は反証と部分証明、2・5および GOAL §5 の1・2は、元の横断数の局所推定と[非線形な定義域の交換](#eleven)の一般化が残る。4は既存予想との区別、6および GOAL §5 の3は[八日で十分か](#capacity11)が未決。7は部分だけ通過。今回は中心を認定しない。
+
+[開予想] **次の選択。** 分母が最大になる基底と指数が最大になる基底が違うとき、両方が一つの割当てで効く可能性を調べる。B では近傍の等しい二つの入力、C では整数と変更先での二つの定義域を初めから比較に入れる。
+
+<a id="residual"></a>
+## 26　第12回　分母を払った後の剰余の数
+
+[反証済み no-go] **[二つの事前予測](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/issues/8626#issuecomment-8243690185)。** (39) で $`B^{-1}t\ge0`$ の基底だけを取る。零成分があってもよい。分母 $`d_B`$ は $`L/\mathbb ZB`$ での $`t`$ の位数である。その巡回部分群を払っても残る類を数える。
+
+```math
+ \begin{gathered}
+ \delta_B=[L:\mathbb Z B],\qquad
+ \eta_B=[L:\mathbb Z B+\mathbb Z t]=\delta_B/d_B,\qquad
+ \gamma(s)=1+\tfrac12\log_2 s,\\
+ h_1=\left\lfloor\max_B(d_B+\log_2\eta_B)\right\rfloor,\qquad
+ h_2=\left\lfloor\max_B d_B\gamma(\eta_B)\right\rfloor .
+ \end{gathered}                                                        \tag{50}
+```
+
+[反証済み no-go] 両説とも (45) の $`\Delta`$ をそれぞれの $`h_i`$ で置き換える。定理45のように分母2なら二説は同じ増え方をする。分母3以上なら、一回分を足すのと、基底解を整数にする長さの半分を足すのとで予測が割れる。下では一つの入力で第一説を、別の入力で両方を退ける。
+
+[紙上証明済み・査読通過] **判別入力。** 非負整数 $`x_1,\ldots,x_5,y_1,\ldots,y_4`$ に対し
+
+```math
+         x_i+x_{i+1}=2y_i\quad(1\le i\le4),\qquad
+         k=\sum x_i+y_1+y_3.
+```
+
+[紙上証明済み・査読通過] 件数の行と、それに各 $`2y_i-x_i-x_{i+1}`$ を足した行で非負の表を得る。需要は全て1。$`x`$ は全成分の偶奇が揃う。端は一か所に2を入れる五通りで、件数は順に3、3、3、3、2だから $`g=1`$。実現はこの五通りと全成分1の実現に分けられる。最後の実現は七回で、真の部分に偶数の正成分が入らないから分割不能。$`x_5`$ だけを費用とすると七回の費用は1。他の実現では $`3r+2s=7`$ により $`s=2`$ で費用4になる。
+
+[反証済み no-go] [検算](#check12) の全基底で $`\Delta=24,\ h_1=6,\ h_2=7`$。七回分の実現は五通りで、六回以下からの最小費用は実費の四倍。第一説は既にここで破れる。検算では全ての対数の床を整数の累乗と二進桁数で取った。
+
+<a id="jointres"></a>
+### 26.1　分割も最適費用も、可否さえも外れる
+
+[反証済み no-go] **独立反証で得た二行。** 行を資源、列を作業として、
+
+```math
+ A=\begin{pmatrix}1&3&0&0\\9&0&5&6\end{pmatrix},\qquad t=\binom1{10},
+ \qquad x=(4,1,2,4)^{\mathsf T},\qquad k=7.                           \tag{51}
+```
+
+[反証済み no-go] 最初の列と終わりの二列が作る二つの絶対行列式は5と6。$`L=\mathbb Z^2`$ で、$`x/7`$ が全列正の解である。基底13、14、23、24で $`(d_B,\eta_B)=(5,1),(6,1),(3,5),(3,6)`$。$`6^3\lt2^8`$ により $`h_1=h_2=6`$。ところが部分の個数には
+$`y_1+30y_2=5y_3+6y_4`$ が必要。左は0〜4か30〜34。右は零と34を除けば5〜29なので、零と全体以外の分割はない。$`x_2`$ を費用にすれば七回は1、短い二つなら三回と四回で各1必要。
+
+[反証済み no-go] 不足は任意に大きくできる。$`m\ge11`$ で表の二行を $`(m,3m-1,0,0)`$ と $`(m-1,3m-31,5,6)`$、需要を $`(1,1)`$ にする。列格子は全体。二行の差が同じなので同じ分割不能な $`x`$ が $`7m-1`$ 回分になる。上記の四対の第一成分は $`5m,6m,3m-1,3m-1`$、第二成分は変わらない。$`6^5\lt2^{13}`$ より $`h_1=6m,\ h_2\lt23(3m-1)/10`$。
+
+[反証済み no-go] **同じ基底の数値でも挙動は違う。** [検算](#check12) では次の一つの形を用いた。$`m,n,p,s,a,b,T`$ を正整数として $`mT\ge p,\ nT\ge s`$、$`m,n`$ および $`a,b`$ はそれぞれ互いに素とする。
+
+```math
+ A=\begin{pmatrix}m&n&0&0\\mT-p&nT-s&a&b\end{pmatrix},\quad
+ t=\binom1T,\qquad
+ k=mx+ny,\qquad px+sy=az+bw.                                         \tag{52}
+```
+
+[紙上証明済み・査読通過] 列格子は全体で正の有理解もある。$`(m,n,a,b,T)=(2,5,4,5,8)`$ として $`(p,s)=(1,20),(9,40)`$ を比べる。全ての二列の行列式まで一致する。いずれも上と同じ四基底で $`(8,1),(10,1),(5,4),(5,5)`$、$`h_2=10`$ である。差は需要の半直線を外れた量 $`p,s`$ に出る。
+
+| $`(p,s)`$ | 分割不能な割当ての全件数（重複あり） | 可能な件数の極小生成元 |
+| --- | --- | --- |
+| 1、20 | 5、5、7、8、9、10、11 | 5、7、8、9、11 |
+| 9、40 | 2、5、5、5、8、10 | 2、5 |
+
+[紙上証明済み・査読通過] 錐の次元は3、端の高さは高々10。独立な端を三本以下使って実現を表せば、30以上では一本取れる。従って29まで調べれば尽きる。検算では費用に頼らず、全ての $`x,y,z,w`$ の小さい方から座標ごとの包含で判定した。**可否の差は直接にも分かる。** 後者は9も40も4と5で作れる。前者は $`y\ge1`$ なら $`x+20y\ge20`$ で作れるが、$`y=0`$ では $`x=1,2,3`$ 全てが欠ける。$`11=2\cdot3+5`$ で $`3+20=4\cdot2+5\cdot3`$ は通り、11未満で可能な正の件数は5、7、8、9、10。従って10以下の成功を足す方法では11を実現できない。両基底の分母は正しくても、**小さい方の不足を他の種類の一回でまとめて払う**働きを、基底を一つずつ見る (50) は測れていない。
+
+[紙上証明済み・査読通過] **最小性の範囲。** 独立反証は一行で需要2〜13、使用列の値1〜21の最大公約数1の分割不能な多重集合（単独の倍数を除く）31579件を列挙した。第一説の反例4件。二行は (52) で $`m=1,\ s=nT,\ 1\le p\le T\le15,\ n\le8,\ 1\le a\lt b\le10`$ として全四列を使う九回以下の反例を調べた。第一説を破る割当てが67件、第二説を破る割当てが2件で、(51) は第二説に対しこの中で件数最小。別に、(52) の**可否だけ**では $`2\le a\lt b\le16,\ m+n\le11,\ h_2\le10`$ で十一回以下の反例を調べた。$`C=(a-1)(b-1)`$ 以上は全て作れるので $`p,s\ge C`$ は各々同じ剰余を持つ $`[C,C+ab)`$ 内の値に縮められる。両方が作れるなら失敗せず、順を替えて $`p`$ が作れない方だけ残す。48250通りの中で反例は表の第一行だけ。全行列中の最小性は主張しない。
+
+<a id="twoexact"></a>
+### 26.2　それでも対数が正確になる二つの理由
+
+[紙上証明済み・査読通過] **定理51。** 各列が相異なる二点に1ずつを供給するなら、(45) の上限を $`h_2`$ に下げられる。定理45との違いは、分数で実現を与える基底だけを使う点である。
+
+[紙上証明済み・査読通過] **証明。** 分割不能な実現が定める多重グラフを使う。二回のときは全ての次数が偶数。どの成分でも辺数が偶数ならオイラー閉路の一つおきに辺を取れば一回分になる。従って辺数が奇数の成分があり、その上の要求の和は奇数。使っている列に限って $`x/2`$ の属する一回分の多面体の頂点を取れば、整数ではない。使っていない列も含めて独立な列を基底に延ばせば $`d_B\ge2`$。
+
+[紙上証明済み・査読通過] $`k\ge3`$ とし、定理45の証明の $`U,V,W,q,a`$ を使う。$`U`$ に接しない奇成分のうち $`V`$ へ三本以上出すものは、一つごとに $`e(V,W)-q`$ に2以上を寄与するので高々 $`a-1`$ 個。従って **外へ一本しか辺を出さない** 成分が少なくとも
+
+```math
+                 (k-2)a+2-(a-1)=(k-3)a+3\ge k
+```
+
+[紙上証明済み・査読通過] 個ある。これらの個数を $`r`$ とする。各々は同じ証明で二部でなく、各々での次数の和が奇数なので、その上の要求の和も奇数。
+
+[紙上証明済み・査読通過] 使っている列に限り、$`x/k`$ を一回分の実現の頂点の凸結合にする。各頂点の正の台は独立なので、森および奇閉路一つに木を付けた連結成分からなる。葉を取り除く計算で、閉路外の辺には整数が乗る。従って先の $`r`$ 本の橋のうち、頂点で正になる本数の平均は高々 $`r/k`$。この本数が $`\lfloor r/k\rfloor`$ 以下の頂点を選ぶ。使わない橋の内側で要求の和が奇数だから、この頂点は非整数で分母は2である。
+
+[紙上証明済み・査読通過] この頂点の正の台を含む基底を選ぶ。使わない橋で切り離された各奇成分の内側では、正の台の独立な列を内部の基底まで延ばせる。各成分は連結で二部でないので、内部で少なくとも一つの奇閉路を得る。$`r\gt k`$ ならこれだけで $`r-\lfloor r/k\rfloor\ge k`$ 個。$`r=k`$ で一本だけ使う場合も、切り離した他の成分を除いた残りは、使った橋の先に奇閉路を含む連結グラフである。そこで正の台を基底に延ばせばもう一つ取れる。残りの列も元の表の基底まで延ばす。これらは元の同一連結成分内にあり、$`\delta_B\ge2^{k-1}`$。この基底での非負解は選んだ頂点のままなので $`d_B=2,\ \eta_B\ge2^{k-2}`$。よって $`h_2\ge k`$ となる。$`\square`$
+
+[紙上証明済み・査読通過] 三つ以上の奇数個 $`h`$ の三角形と共通の中心を各一本で結び、全点で毎回一つを要求する。中心への辺数は各三角形で回数と偶奇が一致するので、初めての奇数は $`h`$ である。全三角形と一本の橋を取る基底は非負解を与え、絶対行列式 $`2^h`$。奇閉路は三角形だけでこれが最大。従って $`\Delta=2^{h-1}`$、$`h_2=h`$ で鋭い。ここで $`\gamma`$ の係数 $`1/2`$ は下げられない。
+
+[紙上証明済み・査読通過] **定理52。** 実現の錐 $`K`$ が単体的とする。命題46で使った $`d`$ 個の座標の写像を $`T`$ とし、$`G=\mathbb Z^d/TM`$ が位数1または素数冪なら (45) の上限を $`h_2`$ に下げられる。
+
+[紙上証明済み・査読通過] **証明。** $`s_i`$ を第 $`i`$ 単位ベクトルの $`G`$ での位数とし、$`N=|G|`$。座標表示 $`s_i e_i`$ で与えられる原始元の件数を $`k_i`$ とする。他の $`d-1`$ 行を零とする基底 $`B_i`$ は非負解を与える。定理42で $`T`$ の第 $`i`$ 行を件数に替えた行列式を取ると
+
+```math
+          d_{B_i}=k_i,\qquad \delta_{B_i}=N k_i/s_i,\qquad
+                                  \eta_{B_i}=N/s_i .
+```
+
+[紙上証明済み・査読通過] 分割不能な実現は、命題46の通り各座標を一つずつ数えて得る極小零和列になる。一項なら明らか。二項以上なら使われた類の生成する群を $`H`$ とすると $`H\ne0`$。各項をその位数の逆数で数えた和を交差数（cross number）という。ここでは次の素数冪の場合の既存の評価を使い、必要な範囲を証明しておく。$`H`$ を位数 $`q_j`$ の巡回群の直和に分解し、$`E=\max q_j`$ とする。出現した項の位数の最大も $`E`$ である。
+
+```math
+   \sum_{\text{terms }i}\frac1{s_i}
+      \le \frac1E+\sum_j(1-1/q_j)
+      \le 1+\tfrac12\log_2(|H|/E).                                   \tag{53}
+```
+
+[紙上証明済み・査読通過] $`q_j`$ は同じ素数 $`p`$ の冪。群環 $`\mathbb F_p[H]`$ で各巡回群の生成元から1を引いた元を $`X_j`$ とすれば、$`X_j^{q_j}=0`$。これらの関係だけで群環が出ることは、生成と次元の比較から分かる。$`X_j`$ の重みを $`1/q_j`$ とする。群の元 $`g`$ の位数が $`s`$ なら、第 $`j`$ 成分は $`q_j/\gcd(q_j,s)`$ の倍数なので、$`[g]-1`$ の各単項式の重みは $`1/s`$ 以上。これは $`(1+X_j)^{p^a}=1+X_j^{p^a}`$ から従う。
+
+[紙上証明済み・査読通過] 位数 $`E`$ の一項を除き、残りの項に対して $`1-[g]`$ の積を取る。零和となる非空な部分列がなく、群環の単位元の係数は1。積が非零だから、その各因子に対する重みの下限の和は $`\sum_j(1-1/q_j)`$ 以下。除いた項を戻し、最大の $`q_j`$ 一つを除く全てに $`1-1/q\le(\log_2 q)/2`$ を用いれば (53) を得る。最後の不等式は $`q=2`$ と $`q=3`$ で直接、$`q\ge4`$ では右辺が1以上。
+
+[紙上証明済み・査読通過] 実現の件数は各項についての $`k_i/s_i`$ の和。使われた項のどれについても $`N/s_i\ge |H|/E`$ だから (53) で $`k\le\max_i k_i\gamma(N/s_i)`$。$`\square`$
+
+[紙上証明済み・査読通過] **限界。** [有限可換群の交差数の定義と既存問題](https://github.com/Toolbloxindex/solved-problems/blob/1f43f2f56d7e04782698f1c5e02177b4b6489d57/research/krause-zahlten-cross-number/README.md) と区別する。交差数そのものの最大値を新たに主張していない。[検算](#check12) では、五種類の群で非零元からなる極小零和列を重複を許して列挙し、出現した部分群ごとに (53) の両端を比較した。非単体では零和を与える部分が他の不等式で使えない。(51) では端は四本で次元は3。定理51のように端を一つ選ぶ証明も、どの端でも (50) の値が足りず破れる。
+
+<a id="eleven"></a>
+### 26.3　十一日分を分けたとき、費用と係数変更に同時に差が出る
+
+[反証済み no-go] **固定した表。** (52) の $`(m,n,p,s,a,b)=(2,5,1,20,4,5)`$ で $`T=4`$ を使う。$`T`$ は等式の消去で消える。一枠に必要な数が合計九になるよう、第三の種類で埋める。五つの形と一日分の需要は次の通り。
+
+```math
+ \begin{pmatrix}2&5&0&0&0\\7&0&4&5&0\\0&4&5&4&9\end{pmatrix},
+                 \qquad b=(1,4,40)^{\mathsf T}.                     \tag{54}
+```
+
+[紙上証明済み・査読通過] 一日五枠である。初めの二行の和から最初の四列の個数の和は $`5q/4`$ 以下。残る枠を最後の列で埋める。この列は分数でも必ず必要なので全ての非負解を与える基底に入る。最後の行を行の和へ替えて展開すれば、格子指数を求める分子分母とも9倍になり、最後の個数は他の個数と $`5q`$ から求まるため分母も変わらない。全列正の実現があり $`g=1`$。従って満杯の表の $`h_2=10`$ が保存される。
+
+[反証済み no-go] **設定 B。** 定理43と同様に各形の予約を一日五件ずつ用意する。極小の容量超過を辺とし、最小の取消し件数を求める。十一日なら55件を残せる。最初の四種類を3、1、2、3件、最後を46件とする。取消しは220件である。十日以内の精算に分けると満杯にならない部分が必ずあり、少なくとも221件を取り消す。五日と六日に分ければこれを達成する。一枠の個数は符号なし4ビット、十一日の種類別合計は最大440、取消し総数は275以内なので各9ビットで足りる。資源別の残量表は最大 $`12\cdot45\cdot441=238140`$ 通りである。これは満杯の表から下限の達成を推測する方法への反例で、余裕まで含めた (47) の表の $`h_2`$ が10という主張ではない。
+
+[反証済み no-go] **設定 C。** 同じ五種類の枠を使う。各成分は (54) のいずれか一列以下でよく、空きも許す。定理49でレーン数を5、7、40とし、各種類の合計を観測する。整数では各日数で満杯が必要で、十日までの成功は5、7、8、9、10だけ。そこから十一日の成功は足し合わせられない。正の点を介した全ての進整数、素数冪剰余環と実数では、第一・第二種を合わせた一色と、第三種を9、9、9、9、4件に分けた五色により常に通る。十一日では非線形な部分操作の定義域が係数変更と交換する。破れたのは、十日以内で交換する日数の和から十一日の成功を復元する主張である。各場所への評価ではその都度射影を取り直せる。整数側の実現を変更後に固定したままではない。
+
+[紙上証明済み・査読通過] [独立の測り方](#check12) では、(52) の可否の判定と別に、容量を超えない全ての予約数を数えた。射影では各区画の六色に自己共役な階数1の像を一つずつ割り当て、法8、27、125での冪等性と剰余体での二色ごとの独立性を検査した。使用しないレーンの射影は零。法59では五方向以上の一次式の独立性を対ごとに確かめた。いずれも十一日を含む。§25.2 の一枠八件とは違う入力であり、八日の採否を決めたことにはならない。
+
+<a id="classsame"></a>
+### 26.4　需要だけを動かす二つの再検査
+
+[紙上証明済み・査読通過] **新規性の査読から。** (52) の二行を $`((2,5,0,0),(7,0,4,5))`$ に固定し、需要を $`(1,4)`$ と $`(1,144)`$ で比べる。列を $`a_i`$ とする。差 $`(0,140)=4(5a_1-2a_2)=35a_3=28a_4`$ はどの基底の整数生成格子にも入る。従って**各基底で位数だけでなく需要の剰余類そのものまで同じ**で、非負解を与える基底の集合も同じ。ところが後者では $`281x+720y=4z+5w`$ となり、どの $`x,y`$ にも非負整数解がある。従って可否は $`\langle2,5\rangle`$ で決まり、前者だけが極小生成元11を要する。
+
+[紙上証明済み・査読通過] **定理51の改善幅。** 奇数 $`h\ge3`$ 個の三角形の例で中心の要求だけ $`h-2`$ にする。一回分では各橋に高々1しか流れず、非負の基底では少なくとも $`h-2`$ 本の橋を使う。基底の各連結成分は奇閉路を持ち、中心につながらない三角形は高々二つ。従って $`\delta_B\le4`$。橋を $`h-2`$ 本選び、最初の一つに対応する三角形と、選ばなかった二つの三角形では全辺、残りの各三角形では橋に接しない一辺に加えて橋に接する二辺の一つを取る。追加した辺は係数零でよい。これで三成分の基底で非負の解があり $`\delta_B=4,\ d_B=2`$ となる。元の表で全列を使えることは各橋に $`(h-2)/h`$ を流せば分かる。一回では全ての橋が必要で不可能。二回では上記の基底解の二倍、三回では三本の橋に1ずつ、他に3ずつ流せばよい。従って $`g=1,\ h_2=3`$ で三回は分割不能。[定理45](#pairfactor) の上限は依然 $`h`$。二つの保証の差はいくらでも大きくなる。[検算](#check12) では $`h=9`$ まで比較した。
+
+<a id="review12"></a>
+### 26.5　第12回の査読と引継ぎ
+
+| 独立査読 | 中心 (50) の両説 | 反例、定理51・52と限定された応用 |
+| --- | --- | --- |
+| 厳密性 | Major finding。両説とも弱い Hilbert 基底予想を含意する強化だが (51) が破る。(45) の反証にはならない | 当初の部分結果は No major findings。母関数と Hermite 標準形、独立の列挙で確認。追加の §26.4 に第1巡で基底の列不足を指摘。零係数の辺と行列の直接検算を追加し、第2巡で No major findings |
+| 新規性・一般性 | Major finding。可否でも破れ、局所で常に通る場合に限った適用も残る | No major findings。§26.4 の二点を提案。交差数の既知評価と移した箇所を区別した。公刊上の優先性は未確認 |
+| 工学 | Major finding。一律保証が七回と十一回の両方で破れる | No major findings。予約を一つずつ足して確認。修正第1巡で成功日の復元、ビット幅と状態数も確認 |
+
+[反証済み no-go] **前進は構成的反証。** 二つの基底の情報が異なる方法で一つの実現に効いた。定理51では非負実現を与える基底だけを用いる強化ができたが、(52) では基底ごとに見た数値から適切な分割を保証できなかった。
+
+| 点検 | 第12回の判定 |
+| --- | --- |
+| 1　反証 | 両説を棄却。射影と整数の判定も同じ入力で検査 |
+| 2、GOAL §5 の1　一般性 | 部分証明は二点供給と特定の商をもつ単体錐にとどまる |
+| 3　実在と壁 | 二つの証明の適用限界に二行の反例がある。証明手段だけの失敗ではない |
+| 4　新規性 | 既存予想より小さい数値を出すが誤った強化。完全な剰余類を知るだけでも不足 |
+| 5、GOAL §5 の2　既存問題 | B の満杯の下限の達成、C の係数変更の交換を同時に検査する短縮案を棄却。局所読解からの推定への新しい上界はまだなく、A も未決 |
+| 6、GOAL §5 の3　判断 | ① 取消しと ② 精算の十一日の反例。前回の登録仕様に対する八日の一律保証は未決 |
+| 7　査読 | 中心は全員が却下。部分のみ全員通過 |
+
+* **残す結果**　非負の基底だけを使う二点供給、素数冪の交差数の適用、需要の剰余類まで一致する二表、七回と十一回での失敗。
+* **退けた説明**　各基底で増分を決めて最大値を取る (50)。個々の費用を捨てても復元に失敗する。
+* **次に判別する一問**　異なる基底が持つ分母と指数を同時に使うとき、残る増分は二倍になるたびに整数段階で増えるか、途中でも増えるか。
+
 <a id="costwindow"></a>
 ## 24　第11回　何件の同時検証があればその先の全費用を復元できるか
 
@@ -1326,6 +1502,583 @@ $`a\in T`$ なら左が $`q_T`$ と外二軸、右が一本目と四、五本目
 * **残す結果**　必要数の混在で初めて容量5に下がる定理21と、基底に共通する行の選択。
 * **退けた説明**　反復すれば必ず整数化できる説と、一枠の要求だけ見れば足りる説。
 * **次に判別する一問**　全局所で使える向きの数と競合の重なりのどちらが、最悪の追加枠数と局所見積もりの誤差を決めるか。
+
+<a id="check12"></a>
+### 第12回の有限検算（§26）
+
+<details>
+<summary>事前の五変数、二つの費用、格子指数、予約の残量</summary>
+
+```python
+from itertools import combinations
+from math import gcd
+from collections import Counter
+
+def det(A):
+    if len(A)==1: return A[0][0]
+    return sum((-1)**i*r[0]*det([u[1:] for a,u in enumerate(A) if a!=i])
+               for i,r in enumerate(A) if r[0])
+
+def measures(A,t):
+    cols=list(zip(*A))
+    p=len(t)
+    forms=[([cols[i] for i in I]) for I in combinations(range(len(cols)),p)]
+    common=gcd(*(det(B) for B in forms))
+    G=gcd(common,*(det([t]+list(C)) for C in combinations(cols,p-1)))
+    assert common and common==G
+    data=Counter()
+    largest=0
+    for B in forms:
+        v=det(B)
+        if not v: continue
+        largest=max(largest,abs(v)//common)
+        nums=[det(B[:i]+[t]+B[i+1:]) for i in range(p)]
+        if all(n*v>=0 for n in nums):
+            d=abs(v)//gcd(v,*nums)
+            data[d,abs(v)//common//d]+=1
+    # bit_length gives exact floor(log2), even at powers of 2.
+    h1=max(d+e.bit_length()-1 for d,e in data)
+    h2=max(d+((e**d).bit_length()-1)//2 for d,e in data)
+    return largest,h1,h2,sorted(data.items())
+
+a=(1,1,1,1,1,1,0,1,0)
+A=[a]+[tuple(x-(j==i)-(j==i+1)+2*(j==5+i) for j,x in enumerate(a))
+       for i in range(4)]
+t=(1,)*5
+print('table',A,measures(A,t))
+def vectors(j,k,v):
+    if j==5:
+        y=tuple((s+r)//2 for s,r in zip(v,v[1:]))
+        if all(2*b==s+r for b,s,r in zip(y,v,v[1:])) and y[0]+y[2]==k:
+            yield v+y
+        return
+    for u in range(k+1):
+        yield from vectors(j+1,k-u,v+(u,))
+V=[set(vectors(0,k,())) for k in range(16)]
+for k,U in enumerate(V[1:],1):
+    D={tuple(a+b for a,b in zip(x,y)) for j in range(1,k//2+1)
+       for x in V[j] for y in V[k-j]}
+    assert D<=U
+    def price(S):return min((x[4] for x in S),default='-')
+    print(k,len(U),price(U),price(D),len(U-D))
+    if k==7:print('new',sorted(U-D))
+```
+
+```text
+table [(1, 1, 1, 1, 1, 1, 0, 1, 0), (0, 0, 1, 1, 1, 3, 0, 1, 0), (1, 0, 0, 1, 1, 1, 2, 1, 0), (1, 1, 0, 0, 1, 1, 0, 3, 0), (1, 1, 1, 0, 0, 1, 0, 1, 2)] (24, 6, 7, [((2, 1), 4), ((2, 2), 10), ((2, 4), 6), ((2, 8), 1), ((3, 1), 4), ((3, 2), 20), ((3, 4), 18), ((3, 8), 4)])
+1 0 - - 0
+2 1 2 - 1
+3 4 0 - 4
+4 1 4 4 0
+5 4 2 2 0
+6 11 0 0 0
+7 5 1 4 1
+new [(1, 1, 1, 1, 1, 1, 1, 1, 1)]
+8 11 2 2 0
+9 25 0 0 0
+10 15 1 1 0
+11 25 2 2 0
+12 50 0 0 0
+13 35 1 1 0
+14 50 2 2 0
+15 91 0 0 0
+```
+
+```python
+from itertools import combinations
+from math import gcd
+
+def dot(x,r):return sum(a*b for a,b in zip(x,r))
+def parts(a,b,s):
+    for x in range(s//a+1):
+        y,r=divmod(s-a*x,b)
+        if not r: yield x,y
+
+def run(m,u,a,b,T):
+    A=((m,u,0,0),(m*T-1,u*T-a*b,a,b))
+    t=(1,T)
+    assert min(A[1])>=0
+    cap=a-1,1,2,a-1
+    assert dot(cap,(1,a*b,-a,-b))==0
+    k=dot(A[0],cap)
+    W=[list((x,y,z,r) for x,y in parts(m,u,j)
+            for z,r in parts(a,b,x+a*b*y)) for j in range(k+1)]
+    sub=[w for B in W for w in B if all(x<=y for x,y in zip(w,cap))]
+    assert sub==[(0,)*4,cap]
+    f=[min((w[1] for w in B),default=999) for B in W]
+    price=[min(f[i]+f[j-i] for i in range(1,j)) for j in range(2,k+1)]
+    S=[j for j,fee in enumerate(f) if j and fee!=999]
+    generators=[j for j in S if all(j-i not in S for i in S)]
+    print(A,t,'k',k,'S',S,'generators to k',generators)
+    print('price at k',f[k],'split',price[-1] if price[-1]<999 else None,
+          'all optima',[w for w in W[k] if w[1]==f[k]])
+    return A,t
+
+run(1,3,5,6,10)
+run(2,5,5,6,6)
+A,t=run(2,5,4,5,4)
+B=5
+C=[(u,v,9-u-v) for u,v in zip(*A)]+[(0,0,9)]
+d=t+(40,)
+print('profiles',C,'demand',d)
+def det(c):
+    (x,y,z),(a,b,h),(r,s,t)=c
+    return x*(b*t-h*s)+y*(h*r-a*t)+z*(a*s-b*r)
+I=gcd(*(det(b) for b in combinations(C,3)))
+R=[]
+for b in combinations(C,3):
+    w=det(b)
+    if not w:continue
+    y=[det(b[:i]+(d,)+b[i+1:]) for i in range(3)]
+    if min(w*q for q in y)<0:continue
+    z=gcd(w,*y)
+    R.append((abs(w)//z,z//I))
+print('index',I,'pairs',R)
+assert R==[(8,1),(10,1),(5,4),(5,5)]
+
+def reservations(q):
+    # Maximize accepted reservations with C and budget q*d. No partial reservations.
+    D=[(0,0,0,0)] # resources 1,2,3 then number accepted
+    for u,v,w in C:
+        D=[(r+j*u,s+j*v,h+j*w,n+j) for r,s,h,n in D
+           for j in range(B*q+1) if r+j*u<=q and s+j*v<=4*q and h+j*w<=40*q]
+    return max(n for r,s,h,n in D)
+
+J=[reservations(q) for q in range(12)]
+print('accepted',J)
+print('cancellations',[25*q-i for q,i in enumerate(J)])
+print('11 split versus whole',275-max(J[i]+J[11-i] for i in range(1,11)),275-J[11])
+```
+
+```text
+((1, 3, 0, 0), (9, 0, 5, 6)) (1, 10) k 7 S [3, 4, 5, 6, 7] generators to k [3, 4, 5]
+price at k 1 split 2 all optima [(4, 1, 2, 4)]
+((2, 5, 0, 0), (11, 0, 5, 6)) (1, 6) k 13 S [5, 7, 9, 10, 11, 12, 13] generators to k [5, 7, 9, 11, 13]
+price at k 1 split None all optima [(4, 1, 2, 4)]
+((2, 5, 0, 0), (7, 0, 4, 5)) (1, 4) k 11 S [5, 7, 8, 9, 10, 11] generators to k [5, 7, 8, 9, 11]
+price at k 1 split None all optima [(3, 1, 2, 3)]
+profiles [(2, 7, 0), (5, 0, 4), (0, 4, 5), (0, 5, 4), (0, 0, 9)] demand (1, 4, 40)
+index 9 pairs [(8, 1), (10, 1), (5, 4), (5, 5)]
+accepted [0, 4, 9, 14, 19, 25, 29, 35, 40, 45, 50, 55]
+cancellations [0, 21, 41, 61, 81, 100, 121, 140, 160, 180, 200, 220]
+11 split versus whole 221 220
+```
+
+</details>
+
+<details>
+<summary>同じ行列式を持つ二表、可否の反例の最小化</summary>
+
+```python
+from itertools import combinations
+for p,s in ((1,20),(9,40)):
+    A=[(2,16-p),(5,40-s),(0,4),(0,5)]
+    def det(a,b):return a[0]*b[1]-a[1]*b[0]
+    print('columns',A,'minors',[abs(det(a,b)) for a,b in combinations(A,2)])
+    atoms=[]
+    # k >= 3*10 cannot give an atom if all primitive heights are <=10.
+    for k in range(1,30):
+        for y in range(k//5+1):
+            if (k-5*y)%2:continue
+            x=(k-5*y)//2
+            h=p*x+s*y
+            C=[(x,y,z,(h-4*z)//5) for z in range(h//4+1) if (h-4*z)%5==0]
+            for b in C:
+                if not any(all(u<=v for u,v in zip(a,b)) for a in atoms):atoms.append(b)
+    print('heights',sorted(2*x+5*y for x,y,z,w in atoms))
+    print('largest',sorted(atoms,key=lambda a: 2*a[0]+5*a[1])[-1])
+```
+
+```text
+columns [(2, 15), (5, 20), (0, 4), (0, 5)] minors [35, 8, 10, 20, 25, 0]
+heights [5, 5, 7, 8, 9, 10, 11]
+largest (3, 1, 2, 3)
+columns [(2, 7), (5, 0), (0, 4), (0, 5)] minors [35, 8, 10, 20, 25, 0]
+heights [2, 5, 5, 5, 8, 10]
+largest (5, 0, 0, 9)
+```
+
+```python
+from math import gcd
+from itertools import combinations
+best = []
+count=0
+for a,b in combinations(range(2,17),2):
+    if gcd(a,b)>1:continue
+    C=(a-1)*(b-1)
+    attainable={i*a+j*b for i in range(C//a+1) for j in range(C//b+1)}
+    def yes(n):return n>=C or n in attainable
+    def bound(m,u):
+        def f(q):
+            g=gcd(u,q)
+            d=q*m//g
+            return d+((g**d).bit_length()-1)//2
+        return max(f(a),f(b))
+    P=[(m,u,bound(m,u)) for m in range(1,11) for u in range(1,C+a*b)
+       if bound(m,u)<=10]
+    for m,p,h in P:
+        if yes(p):continue
+        for n,q,i in P:
+            if gcd(m,n)>1 or m+n>11:continue
+            count+=1
+            H=max(h,i)
+            S={m*x+n*y for x in range(12//m+1) for y in range(12//n+1)
+               if 0<m*x+n*y<=11 and yes(p*x+q*y)}
+            hit=[k for k in S if H<k and not any(k-j in S for j in S)]
+            if hit:best.append((min(hit),a,b,m,p,n,q,H,sorted(S)))
+print(count,len(best),sorted(best)[:4])
+```
+
+```text
+48250 1 [(11, 4, 5, 2, 1, 5, 20, 10, [5, 7, 8, 9, 10, 11])]
+```
+
+```python
+from itertools import combinations,product
+from fractions import Fraction
+A=[(2,7),(5,0),(0,4),(0,5)]
+def det(u,v):return u[0]*v[1]-u[1]*v[0]
+def obs(t):
+    data=[]
+    for a,b in combinations(A,2):
+        if (d:=det(a,b))==0:continue
+        v=[Fraction(det(t,b),d),Fraction(det(a,t),d)]
+        data.append((min(v)>=0,[x%1 for x in v]))
+    return data
+assert obs((1,4))==obs((1,144))
+for T in (4,144):
+    def hit(k):
+        for y in range(k//5+1):
+            x,r=divmod(k-5*y,2)
+            if r:continue
+            for w in range(T*k//5+1):
+                z,s=divmod(T*k-7*x-5*w,4)
+                if s==0 and z>=0:return True
+        return False
+    print('T',T,'first 11',[k for k in range(1,12) if hit(k)])
+
+# In each triangle denote the spoke by r, then the two adjacent edges
+# coincide at (1-r)/2 and the opposite edge equals (1+r)/2.
+for h in (3,5,7,9):
+    for demand in (1,h-2):
+        settings=[u for u in product((0,1),repeat=h) if sum(u)==demand]
+        # Every vertex of the capped simplex is binary here.
+        d=2 if any(0 in u for u in settings) else 1
+        delta=max(2**(h-sum(u)) for u in settings)
+        assert 1<d<=delta and delta%d==0
+        def feasible(k):
+            reach={0}
+            for _ in range(h):
+                reach={a+b for a in reach for b in range(k%2,k+1,2)}
+            return demand*k in reach
+        print(h,demand,len(settings),delta,
+              next(k for k in range(1,h+1,2) if feasible(k)))
+
+# Direct determinant and half-integral assignment for the extended basis.
+def eliminate(B):
+    d=1
+    L=[list(map(Fraction,row)) for row in B]
+    for j in range(len(B)):
+        k=next(i for i in range(j,len(B)) if L[i][j])
+        L[j],L[k]=L[k],L[j]
+        a=L[j][j]
+        d*=abs(a)
+        for i in range(j+1,len(B)):
+            if L[i][j]:
+                m=L[i][j]/a
+                L[i]=[x-y*m for x,y in zip(L[i],L[j])]
+    return d
+for h in (3,5,7,9):
+    edges=[]
+    for i in range(h):
+        x,y,z=3*i+1,3*i+2,3*i+3
+        if i<h-2:
+            edges.extend([(0,x,2),(y,z,2),(x,y,0)])
+            if i==0:edges.append((x,z,0))
+        else:
+            edges.extend([(x,y,1),(x,z,1),(y,z,1)])
+    M=[[int(r in (a,b)) for a,b,_ in edges] for r in range(3*h+1)]
+    assert len(edges)==len(M)
+    assert [sum(w*t for w,(_,_,t) in zip(row,edges)) for row in M]==[2*(h-2)]+[2]*(3*h)
+    print('basis',h,len(edges),eliminate(M),sum(t==0 for a,b,t in edges))
+```
+
+```text
+T 4 first 11 [5, 7, 8, 9, 10, 11]
+T 144 first 11 [2, 4, 5, 6, 7, 8, 9, 10, 11]
+3 1 3 4 3
+3 1 3 4 3
+5 1 5 16 5
+5 3 10 4 3
+7 1 7 64 7
+7 5 21 4 3
+9 1 9 256 9
+9 7 36 4 3
+basis 3 10 8 2
+basis 5 16 8 4
+basis 7 22 8 6
+basis 9 28 8 8
+```
+
+</details>
+
+<details>
+<summary>交差数と三角形、六色の局所解</summary>
+
+```python
+from itertools import product
+from math import lcm
+from fractions import Fraction
+from collections import Counter
+
+def test(G):
+    A=list(product(*(range(p) for p in G)))
+    plus=[[A.index(tuple((x+y)%p for x,y,p in zip(u,v,G))) for v in A] for u in A]
+    order=[next(j for j in range(1,len(A)+1) if all(j*x%p==0 for x,p in zip(v,G))) for v in A]
+    N=len(A)
+    counts=Counter()
+    def expand(i,group):
+        k=0
+        for x in group:
+            v=0
+            for a in range(order[i]):
+                k|=1<<plus[v][x]
+                v=plus[v][i]
+        return tuple(x for x in range(N) if k>>x&1)
+    def visit(first,s,total,weights,group,e,n):
+        for i in range(first,N):
+            u=plus[total][i]
+            w=weights+Fraction(1,order[i])
+            H=expand(i,group) if i not in group else group
+            m=lcm(e,order[i])
+            if u==0:
+                # 2*w-2 <= log2(|H|/m). Clear the exponent to compare integers.
+                b=2*w-2
+                assert (1<<max(0,b.numerator))<=(len(H)//m)**b.denominator
+                counts[n+1]+=1
+            elif all(plus[x][i] for x in s):
+                visit(i,s|{plus[x][i] for x in s},u,w,H,m,n+1)
+    visit(1,{0},0,Fraction(0),(0,),1,0)
+    print('prime powers',G,sum(counts.values()),sorted(counts.items()))
+for G in [(2,2,2),(2,4),(3,3),(2,2,2,2),(2,8)]:test(G)
+
+# A common center with h separate triangles. For k copies the spoke
+# multiplicities r sum to k, and each r must have the parity of k.
+for h in [3,5,7]:
+    def allowed(k):
+        T={0}
+        for i in range(h):
+            T={x+y for x in T for y in range(k%2,k+1,2) if x+y<=k}
+        return k in T
+    # At a vertex keep the full chosen triangle, including the two zero entries.
+    print('triangles',h,[k for k in range(1,h+4) if allowed(k)],'eta',2**(h-2))
+```
+
+```text
+prime powers (2, 2, 2) 21 [(2, 7), (3, 7), (4, 7)]
+prime powers (2, 4) 38 [(2, 5), (3, 9), (4, 16), (5, 8)]
+prime powers (3, 3) 68 [(2, 4), (3, 16), (4, 24), (5, 24)]
+prime powers (2, 2, 2, 2) 323 [(2, 15), (3, 35), (4, 105), (5, 168)]
+prime powers (2, 8) 1362 [(2, 9), (3, 41), (4, 154), (5, 350), (6, 424), (7, 224), (8, 112), (9, 48)]
+triangles 3 [2, 3, 4, 5, 6] eta 2
+triangles 5 [2, 4, 5, 6, 7, 8] eta 8
+triangles 7 [2, 4, 6, 7, 8, 9, 10] eta 32
+```
+
+```python
+from itertools import product,combinations
+
+profiles=[(2,7,0),(5,0,4),(0,4,5),(0,5,4),(0,0,9)]
+groups=[(1,4,0)]+[(0,0,i) for i in (9,9,9,9,4)]
+def allowed(z):
+    return any(all(x<=y for x,y in zip(z,v)) for v in profiles)
+assert all(map(allowed,groups))
+V=list(map(sum,zip(*groups)))
+E=[(x,y,z) for x,y,z in product(range(2),range(5),range(11))
+   if not allowed((x,y,z)) and
+   all(not n or allowed(tuple(s-(i==j) for j,s in enumerate((x,y,z))))
+       for i,n in enumerate((x,y,z)))]
+print('active edge types',E)
+assert all(all(not all(n<=m for n,m in zip(e,g)) for g in groups) for e in E)
+
+def test(q,p):
+    D=[p,1,p+1,p+2,p+3]+[p+j*(p+2) for j in range(6,5*q+1)]
+    pairs=0
+    for start in range(0,5*q,5):
+        w=D[start:start+5]
+        while all(not (v%p) for v in w): w=[v//p for v in w]
+        R=p**3
+        L=[]
+        for v in product(range(p),repeat=5):
+            n=sum(x*y*y for x,y in zip(w,v))
+            if n%p==0 or next(y for y in v if y)!=1:continue
+            J=list(product(range(5),repeat=2))
+            P={(i,j):v[i]*v[j]*w[j]*pow(n,-1,R)%R for i,j in J}
+            assert sum(P[i,i] for i in range(5))%R==1
+            assert all((w[i]*P[i,j]-w[j]*P[j,i])%R==0 and
+                       (sum(P[i,r]*P[r,j] for r in range(5))-P[i,j])%R==0 for i,j in J)
+            L.append(v)
+            if len(L)==6:break
+        assert len(L)==6
+        for u,v in combinations(L,2):
+            assert any((u[i]*v[j]-u[j]*v[i])%p for i,j in combinations(range(5),2))
+            pairs+=1
+    return pairs
+for q in [1,5,6,10,11]:
+    forms=[(1,0,0),(0,1,0),(1,1,0),(0,0,1),(0,1,1)]
+    forms.extend((1,0,i) for i in range(6,5*q+1))
+    assert all(any((u[i]*v[j]-u[j]*v[i])%59 for i,j in combinations(range(3),2))
+               for u,v in combinations(forms,2))
+    assert [sum(c*q for c in g) for g in zip(*groups)]==[q,4*q,40*q]
+    print(q,[test(q,p) for p in [2,3,5]],'degrees',[q,4*q,40*q])
+```
+
+```text
+active edge types [(0, 0, 10), (0, 1, 6), (1, 0, 5), (1, 1, 1)]
+1 [15, 15, 15] degrees [1, 4, 40]
+5 [75, 75, 75] degrees [5, 20, 200]
+6 [90, 90, 90] degrees [6, 24, 240]
+10 [150, 150, 150] degrees [10, 40, 400]
+11 [165, 165, 165] degrees [11, 44, 440]
+```
+
+</details>
+
+<details>
+<summary>独立反証　一行、二行、三行と全ての部分の有無</summary>
+
+```python
+"""Exact, fixed finite searches. Standard library only. All test matrices have full row rank."""
+from itertools import combinations, product
+from math import gcd, prod
+
+def bounds(pairs):
+    p = tuple(pairs)
+    return (max(d + e.bit_length() - 1 for d, e in p),
+            max(d + ((e**d).bit_length() - 1)//2 for d, e in p))
+
+# Independent check by maximal minors, Cramer's rule, and exhaustive box search.
+def det(cols):
+    if not cols:
+        return 1
+    return sum((-1)**i * c[0] * det(tuple(v[1:] for v in cols[:i]+cols[i+1:]))
+               for i, c in enumerate(cols))
+
+def check(A, t, x, k):
+    C = tuple(zip(*A))
+    assert all(len(r) == len(x) for r in A) and len(A) == len(t) and any(t)
+    assert all(min(c) >= 0 and any(c) for c in C) and min(x) > 0 and k > 0
+    B = tuple(combinations(C, len(A)))
+    index = gcd(*(det(b) for b in B))
+    assert index and gcd(index, *(det(b+(t,)) for b in combinations(C,len(A)-1))) == index
+    pairs = []
+    for b in B:
+        D = det(b)
+        if not D:
+            continue
+        u = [det(b[:i]+(t,)+b[i+1:]) for i in range(len(A))]
+        if min(z*D for z in u) >= 0:
+            g = gcd(D, *u)
+            pairs.append((abs(D)//g, g//index))
+    levels = {tuple(i*v for v in t): i for i in range(k+1)}
+    seen = [(levels[s],y) for y in product(*(range(i+1) for i in x))
+            if (s := tuple(sum(a*b for a,b in zip(r,y)) for r in A)) in levels]
+    assert seen == [(0, (0,)*len(x)), (k, x)]  # also t = A(x/k), strictly positive coefficients
+    print("A,t,x,k", (A,t,x,k) if index < 10**12 else "scaled", "index",index if index < 10**12 else "M^2", "(d,eta)",pairs, "h",bounds(pairs),
+          "box", prod(i+1 for i in x), "levels",[i for i,_ in seen])
+    return bounds(pairs)
+
+# Rank one. Nondecreasing lists encode positive multiplicities. A proper zero-sum
+# subsequence persists under extension. Stop as soon as the total residue vanishes.
+def cyclic(t):
+    hits = []
+    count = 0
+    def visit(seq, total, mask):
+        nonlocal count
+        for a in range(seq[-1] if seq else 1, 22):
+            r = a % t
+            if not r:  # a singleton multiple alone cannot violate either bound
+                continue
+            if (total+a) % t == 0:
+                u = seq + (a,)
+                if gcd(*u) != 1:
+                    continue
+                count += 1
+                h = bounds((v//g,g) for v in set(u) for g in (gcd(v,t),))
+                k = (total+a)//t
+                if k > min(h):
+                    hits.append((k,t,u,h))
+            elif not (mask >> (t-r)) & 1:
+                shifted = ((mask << r) & ((1 << t)-1)) | (mask >> (t-r))
+                visit(seq+(a,), total+a, mask | shifted)
+    visit((), 0, 1)
+    return count, hits
+
+# A=((1,u,0,0),(v,0,a,b)), t=(1,T), gcd(a,b)=1, 0<=v<T.
+# A subvector lies on the target ray iff (T-v)i + T*u*j = a*l + b*m.
+def split():
+    hits = []
+    for T,u in product(range(1,16),range(1,9)):
+        for v in range(T):
+            p,r = T-v,T*u
+            for a,b in combinations(range(1,11),2):
+                if gcd(a,b) != 1:
+                    continue
+                h = bounds((e*w//g,g) for e,q in ((1,p),(u,r))
+                           for w in (a,b) for g in (gcd(q,w),))
+                for k in range(max(1+u,min(h)+1),10):
+                    for y in range(1,(k-1)//u+1):
+                        x = k-u*y
+                        S = p*x+r*y
+                        left = {p*i+r*j for i in range(x+1) for j in range(y+1)}
+                        for z in range(1,(S-1)//a+1):
+                            w,rem = divmod(S-a*z,b)
+                            if rem or w < 1:
+                                continue
+                            if any(i*a+j*b in left for i in range(z+1) for j in range(w+1)
+                                   if 0 < i*a+j*b < S):
+                                continue
+                            hits.append((k,max(T,u,b),x+y+z+w,(u,v,a,b),T,(x,y,z,w),h))
+    return sorted(hits)
+
+world = [cyclic(t) for t in range(2,14)]
+print("cyclic primitive lists", sum(n for n,_ in world), "hits", sorted(q for _,s in world for q in s))
+assert check(((5,14,21),),(6,),(1,2,1),9) == (8,12)
+R = split()
+for i in range(2):
+    bad = [q for q in R if q[0] > q[-1][i]]
+    print("split", i+1, "hits", len(bad), "first", bad[0])
+    k,_,_,(u,v,a,b),T,x,h = bad[0]
+    assert check(((1,u,0,0),(v,0,a,b)), (1,T), x, k) == h
+assert len(R) == 67 and len([q for q in R if q[0]>q[-1][1]]) == 2
+
+# A non-saturated lattice and a rank-three lift.
+M = 10**60+7
+assert check(((M,3*M,0,0),(9*M,0,5*M,6*M)),(M,10*M),(4,1,2,4),7) == (6,6)
+assert check(((1,3,0,0,0),(9,0,5,6,0),(0,0,0,0,1)),(1,10,1),(4,1,2,4,7),7) == (6,6)
+# Degenerate feasible bases with a zero coefficient at t; equality k=h1=h2.
+assert check(((1,0,1),(0,1,1)), (2,2), (1,1,1), 1) == (1,1)
+# Same primitive partition with t=(1,1), unbounded additive gaps.
+for m in (11,101):
+    h1,h2 = check(((m,3*m-1,0,0),(m-1,3*m-31,5,6)),(1,1),(4,1,2,4),7*m-1)
+    assert h1 == 6*m and 10*h2 < 23*(3*m-1) and h2 < 7*m-1
+```
+
+```text
+cyclic primitive lists 31579 hits [(9, 6, (5, 14, 14, 21), (8, 12)), (9, 12, (5, 20, 20, 21, 21, 21), (8, 12)), (10, 6, (7, 16, 16, 21), (9, 12)), (12, 6, (11, 20, 20, 21), (11, 15))]
+A,t,x,k (((5, 14, 21),), (6,), (1, 2, 1), 9) index 1 (d,eta) [(5, 1), (7, 2), (7, 3)] h (8, 12) box 12 levels [0, 9]
+split 1 hits 67 first (7, 5, 9, (4, 4, 4, 5), 5, (3, 1, 2, 3), (6, 8))
+A,t,x,k (((1, 4, 0, 0), (4, 0, 4, 5)), (1, 5), (3, 1, 2, 3), 7) index 1 (d,eta) [(4, 1), (5, 1), (4, 4), (4, 5)] h (6, 8) box 96 levels [0, 7]
+split 2 hits 2 first (7, 10, 11, (3, 9, 5, 6), 10, (4, 1, 2, 4), (6, 6))
+A,t,x,k (((1, 3, 0, 0), (9, 0, 5, 6)), (1, 10), (4, 1, 2, 4), 7) index 1 (d,eta) [(5, 1), (6, 1), (3, 5), (3, 6)] h (6, 6) box 150 levels [0, 7]
+A,t,x,k scaled index M^2 (d,eta) [(5, 1), (6, 1), (3, 5), (3, 6)] h (6, 6) box 150 levels [0, 7]
+A,t,x,k (((1, 3, 0, 0, 0), (9, 0, 5, 6, 0), (0, 0, 0, 0, 1)), (1, 10, 1), (4, 1, 2, 4, 7), 7) index 1 (d,eta) [(5, 1), (6, 1), (3, 5), (3, 6)] h (6, 6) box 1200 levels [0, 7]
+A,t,x,k (((1, 0, 1), (0, 1, 1)), (2, 2), (1, 1, 1), 1) index 1 (d,eta) [(1, 1), (1, 1), (1, 1)] h (1, 1) box 8 levels [0, 1]
+A,t,x,k (((11, 32, 0, 0), (10, 2, 5, 6)), (1, 1), (4, 1, 2, 4), 76) index 1 (d,eta) [(55, 1), (66, 1), (32, 5), (32, 6)] h (66, 73) box 150 levels [0, 76]
+A,t,x,k (((101, 302, 0, 0), (100, 272, 5, 6)), (1, 1), (4, 1, 2, 4), 706) index 1 (d,eta) [(505, 1), (606, 1), (302, 5), (302, 6)] h (606, 692) box 150 levels [0, 706]
+```
+
+</details>
 
 <a id="check11"></a>
 ### 第11回の有限検算（§§24–25）
@@ -4471,6 +5224,7 @@ product 6 vertices 3784 edges 957940 frame overlap 1 PASS
 
 </details>
 
+<a id="oldwithdraw"></a>
 ## 付録　第4回の認定撤回と過去の証明・検査
 
 [開予想] **第4回に対する指摘。** [内容査読](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/pull/8635#issuecomment-8241497010)を受け、第4回の終了判定を撤回した。
