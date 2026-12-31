@@ -9,6 +9,160 @@
 [n36]: ../../docs/note/n1036_nonlinear_minimal_realization_and_law_discovery.md
 [n40]: ../../docs/note/n1040_ten_problems_of_aat_and_shigure.md
 
+<a id="localprice"></a>
+## 16　第6回　近傍から見分けられない費用差を求める
+
+[開予想] [三つの予測と検査順](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/issues/8626#issuecomment-8241819406)。第5回では同時に使える頂点の個数だけを数えると失敗した。同じ入力のまま、各頂点がどの費用で効くかを動かす。これから示す等式で、二者競合において測るべき量は**全局所可解な入力の分数彩色数の上限**に絞られる。
+
+[紙上証明済み・査読通過] **設定 B の観測。** [第11章定理11.8](../../docs/aat/algebraic_geometric_theory/part_4/chapter_11_ariadne_relative_repairs.md) の修復候補を頂点、包含極小な双対障害の台を辺とする。以下ではこの表が得られた後の読解を扱う。表を列挙する時間が小さいとは仮定しない。逆に、任意の有限な包含極小辺族がここで生じ得る。辺ごとに一座標を取り、欠陥 $`o`$ を全成分1、頂点 $`v`$ の修復像を $`v`$ を含む辺の座標部分空間とすればよい。双対汎関数の台から生じる辺は元の辺の和集合で、各単独の辺も現れる。これは同定を許した修復像を入力とする段階の話である。
+
+[紙上証明済み・査読通過] 有限ハイパーグラフ $`H`$ の頂点数 $`n\gt0`$、辺は空でなく重複なしとする。空辺なら全候補でも修復できない。単価は全頂点で1。費用 $`\tau`$ は全辺に当たる最小の頂点数、$`\tau^*`$ は各頂点を $`[0,1]`$ で選べる分数最小値である。
+観測は候補と障害を区別した二部接続グラフの、全ての根での誘導半径 $`R`$ の球の同型類の多重集合とする。同じ球内では頂点の一致を読める。球をまたいで同じ識別子で貼れると半径1で全表を復元でき、この設問は消える。全ての根を使うので、少数の標本からの推定誤差は含まない。
+
+[紙上証明済み・査読通過] $`\mathcal C`$ は次の操作で閉じる非空な族とする。頂点の写像 $`J\to H`$ が各辺上で単射で、その像が $`H`$ の辺なら、$`H\in\mathcal C`$ から $`J\in\mathcal C`$ が従う。候補を複数の場所に分け、競合を一部だけ残せるという意味である。包含極小辺だけを使うときは、行先に包含がなければ元にも真の包含はあり得ない。頂点や辺に固定の種類があり、写像でそれを保つ場合も含められる。
+
+[紙上証明済み・査読通過] **定理22。** $`L_{D,R}`$ を、各候補が高々 $`D`$ 辺に現れ、同じ観測を与える $`\mathcal C`$ の二つの表の間での $`\tau/n`$ の差の絶対値の上限とする。$`w\ge0`$ は頂点費用で、重み付き費用を添字で表す。このとき
+
+```math
+ \boxed{\displaystyle
+ L(\mathcal C)=\sup_{D\ge1}\lim_{R\to\infty}L_{D,R}
+  =\sup_{\substack{H\in\mathcal C\\\sum_v w_v=1,\ w\ge0}}
+          \big(\tau_w(H)-\tau^*_w(H)\big).}                           \tag{24}
+```
+
+[紙上証明済み・査読通過] 右辺を $`g`$ とすれば、半径 $`2T`$ で見積もりの絶対誤差を $`(g+D/(2\sqrt T))/2`$ 以内にできる。$`g`$ の保証された上界でもよい。従って任意精度で近傍から一様に見積もれるための必要十分条件は、この族が全ての費用で整数最適解を持つ被覆多面体からなること。ここで一様とは各次数上限を先に固定する意味であり、未知の次数への一つの半径ではない。最悪の二入力には誤差の半幅が必要になる。
+
+[紙上証明済み・査読通過] **上界の証明。** $`x\in[0,1]^n`$ 上で次の凸関数を使う。
+
+```math
+ F(x)=\sum_v x_v+\sum_e\max\{0,1-\textstyle\sum_{v\in e} x_v\}.
+```
+
+[紙上証明済み・査読通過] 最小値は $`\tau^*`$ である。足りない分をその辺の任意の一頂点に足せる。1を超えず、後の辺の不足は増えない。各成分 $`1/2`$ から出発し、成分が1からその位置の不足辺数を引いた値である劣勾配を使う。等号の辺は不足に数えない。これを $`\eta=1/(2D\sqrt T)`$ 倍して引き、各成分を区間へ射影する。各回の $`F/n`$ は二部接続グラフ上で二段ずつ読めば集計できる。初期点を含む $`T`$ 回の最小値を $`u`$ とする。
+最適点までの距離の二乗を一回ごとに展開し、射影で増えないことと劣勾配不等式を使って足すと
+$`0\le u-\tau^*/n\le (n/4+T\eta^2 nD^2)/(2T\eta n)=D/(2\sqrt T)`$。
+従って $`\tau/n`$ は $`[u-D/(2\sqrt T),u+g]`$ にある。同じ球の多重集合ではこの区間が共通なので、中点を使えばよい。
+
+[紙上証明済み・査読通過] **逆方向。** 右辺で任意の有限表 $`H`$ と有理費用を取る。両最小値は費用に連続で、これで十分。分母を払った整数費用を $`a_v`$、総和を $`W`$、$`H`$ の頂点数を $`m`$、分数最適解を $`x_v=l_v/q`$ とする。
+各頂点を $`Na_v`$ 個の頂点に分ける。各 $`s`$ 頂点辺から一つずつ複製を取る全ての候補辺を、$`s\ge2`$ なら独立に確率 $`C/N^{s-1}`$ で採用し、単点辺は全て採用する。零費用の頂点に関係する辺は消える。元への写像は各辺上で単射である。
+任意の小さい $`\epsilon\gt0`$ に対し、$`C`$ を十分大きく固定する。次の三つを同時に達成できる。
+
+1. 元の各辺について各頂点の複製を $`\epsilon N`$ 個以上ずつ選ぶと、その中に採用辺がある。失敗確率の上界は各辺で $`2^{NW}\exp(-C\epsilon^s N)`$ であり、単点辺では失敗しない。
+2. 任意に指定された $`R`$ に対し、長さ $`2R+1`$ 以下の二部接続グラフの単純閉路が $`o(N)`$ 個。長さ $`2t`$ の場合、候補頂点の選択は $`O(N^t)`$、各辺の残りの選択は $`O(N^{s-2})`$、採用確率を掛けると辺ごとに $`O(1/N)`$ となる。閉路内の辺は相異なる。従って期待値は $`R`$ 固定で有界である。
+3. 出現数の総和が $`K N`$ 以下。期待値が $`O(N)`$ なので、$`R`$ によらず一定の $`K`$ で違反確率を $`1/4`$ 以下にできる。
+
+[紙上証明済み・査読通過] $`D\gt K/\epsilon`$ を一度決める。出現数が $`D`$ を超える頂点と各短閉路の候補頂点一つを、接する辺ごと削除する。十分大きな $`N`$ なら削除数は $`2\epsilon N`$ 以下。残った表を $`J`$ とする。残った頂点だけで選ぶ限り第1条件は保たれる。独立集合（辺全体を含まない頂点集合）で $`\epsilon N`$ 個以上使った複製の元は $`H`$ の独立集合である。よって
+$`\tau(J)\ge N\tau_a(H)-(m+2)\epsilon N`$。
+
+[紙上証明済み・査読通過] $`J`$ の $`q`$ コピーと、次の $`q`$ 枚の被覆を比べる。各頂点を $`q`$ 枚にし、元が $`v`$ ならその最初の $`l_v`$ 枚を選ぶ。各辺も $`q`$ 枚にし、各接続をそれぞれ置換で対応させて、辺の各枚が少なくとも一つの選択に当たるようにする。これは $`\sum_{v\in e} l_v\ge q`$ により、選んだ枚を辺側で巡回的に続けて置き、残りを全単射に延ばせばよい。各接続ごとに選んでよい。どちらも族の条件を満たす。基底の球が木なので、どちらでも根の各複製で同じ誘導球が現れる。後者の費用は高々 $`qN\tau^*_a(H)`$ である。
+両者の共通の頂点数は高々 $`qNW`$。差が正のとき、正規化しても $`(\tau_a-\tau^*_a-(m+2)\epsilon)/W`$ 以上が残る。任意の $`R`$ に同じ $`D`$ で通り、最後に $`\epsilon`$ を小さくできる。差が零なら初めから下界は明らかである。$`\square`$
+
+[紙上証明済み・査読通過] **構造条件を外すと。** 三角形だけの非交和の族は全半径で費用が一定だが、右辺は少なくとも $`1/6`$。複製と競合の選び直しを許す条件は逆方向で必要である。費用の分数化だけでなく、見積もりに何を渡すかが (24) で効いている。
+
+<a id="jointprice"></a>
+## 17　同じ量が整数の必要枠数を支配する
+
+[紙上証明済み・査読通過] **定理23。** $`\mathcal C`$ が定理22の条件を満たすグラフ族で少なくとも一辺を含むとする。
+$`\chi_k(G)`$ を各頂点が相異なる $`k`$ 枠を必要とするときの最小総枠数とする。分数彩色数 $`\chi_f`$ は独立集合に非負の係数を付け、各頂点を総量1以上覆う最小の係数和である。このとき
+
+```math
+ \boxed{\displaystyle
+ A(\mathcal C)=\sup_{G\in\mathcal C}\chi_f(G)
+     =\sup_{G\in\mathcal C}\inf_{k\ge1}\frac{\chi_k(G)}k,
+ \qquad L(\mathcal C)=\frac12-\frac1{A(\mathcal C)}.}                  \tag{25}
+```
+
+[紙上証明済み・査読通過] 無限大の逆数は0とする。第一の等号は有理最適解の分母を払う通常の分数彩色である。整数の $`k`$ 倍実現の最小容量に一致することは定理21の対角化から従う。ここでは入力ごとに $`k`$ を選べる。全入力共通の最小倍率までは (25) から読めない。
+
+[紙上証明済み・査読通過] 第二の等号を示す。線形計画の双対性で $`\chi_f(G)`$ は非負の総費用1の下で独立集合の最大費用 $`\alpha_w`$ の逆数の最大値に等しい。分数被覆は全頂点 $`1/2`$ でよいから (24) の右辺は $`1/2-1/A`$ 以上。
+逆に分数最小頂点被覆の端点は半整数である。実際、成分が0と1の間である頂点に限り、端の和が1の辺で結ぶ。二部連結成分なら両部を逆向きに小さく動かせて端点に反する。残る各成分は奇閉路を含むので全て $`1/2`$ となる。1の頂点を選び、半分の頂点の誘導グラフでは総費用の $`1/A`$ 以上を取れる独立集合を残して他を選べばよい。費用増は半分の頂点の総費用に $`1/2-1/A`$ を掛けた量以下である。$`\square`$
+
+[紙上証明済み・査読通過] **算術への適用。** (22) の必要数を全て1とし、各場所で成功する入力の族を $`\mathcal C_b`$、その値を $`A(b)`$ とする。写像に沿って同じ射影を使えば定理22の条件が成り立つ。
+$`b\ge2`$ で $`A(b)\gt b`$ なら、(25) の下界で $`\alpha_w\lt1/b`$ と取れる。このとき比較する二表は**同じ近傍を返し、全局所可解であり、一方は整数で単発可能、他方は全倍率で不可能**ともできる。
+実際、分数被覆に全成分 $`1/2`$ を使って二枚の被覆を二部二重被覆にする。こちらは二色でよい。一方、複製した表側の独立率は証明中の損失を小さくすれば $`1/b`$ 未満であり、$`kb`$ 枠で各頂点を $`k`$ 回は覆えない。両表の局所解は元の同じ射影を使える。(25) の差にも任意に近づける。
+必要数が混在する定理21の容量5でも、分離した $`w`$ に対して $`\alpha_w\lt\sum w_v r_v/b`$ を同じ複製で保てる。二部の左右で先頭と末尾から $`r_v`$ 枠を使えばよい（各辺で必要数の和は $`b`$ 以下）。失敗側の独立率は $`2/5`$ 未満なので横断率の差は $`1/10`$ を超える。これは混在する場合の最悪差を等号で求めた主張ではない。
+
+[紙上証明済み・査読通過] **定理24（小容量の正確な値）。** 法2の奇ベクトルの直交グラフを $`B_b`$ とする。$`b\ge2`$ で
+
+```math
+ A(b)\le\chi_f(B_b)=\chi_1(B_b)
+     =U(b)=2^{\lfloor b/2\rfloor}+\mathbf1_{b\ {\rm odd}}.             \tag{26}
+```
+
+[紙上証明済み・査読通過] $`2\le b\le7`$ では**全て等号**である。各 $`k\ge1`$ で最悪の総枠数はちょうど $`kU(b)`$ で、近傍から見分けられない差は (25) で $`A=U(b)`$ とした値である。
+
+[紙上証明済み・査読通過] **上界。** 2進で得た各射影の像を法2に落とせば $`B_b`$ へのグラフ準同型となる。
+$`b=2m`$ では座標を対にして、各対が等しいベクトルの空間 $`W`$ を取る。$`W=W^\perp`$。奇ベクトルを含む各剰余類 $`x+W`$ の元 $`x+w`$ を $`x\cdot w`$ により二分すれば各組の内積は1である。計 $`2^m`$ 色になる。逆に独立集合の一点 $`x`$ との差は全等方で $`x^\perp`$ 内にあり、その線形包の次元は $`m-1`$ 以下である（非退化な $`2m-1`$ 次元の中で自分の直交補に含まれる）。よって独立数は高々 $`2^{m-1}`$。
+
+[紙上証明済み・査読通過] $`b=2m+1`$ では孤立点 $`\mathbf1`$ を除き、各点から $`\mathbf1`$ を引く。残るのは非退化な交代空間 $`\mathbf1^\perp`$ の非零点であり、独立集合は全等方部分空間の中に入る。大きさは $`2^m-1`$ 以下である。逆に $`K=\mathbb F_{2^m}`$ として $`K^2`$ 上の行列式に体の跡を施した非退化交代形式を使えば、同じ次元なので交代空間は同型である。$`K`$ 直線ごとに一色を使い、孤立点に任意の色を付ければ $`2^m+1`$ 色で済む。両場合とも点数を独立数で割った下界は分数彩色にも効く（奇数のときは孤立点を除いた点数で割り算をする）。
+
+[紙上証明済み・査読通過] **下界。** 容量5までは $`b`$ 頂点のクリークが使える。容量6では、第5回に使わなかった五座標の全符号を足し、大きさ1、3、5の台を持つ直線族 $`X_6`$ にそれぞれ一本あたり $`16,4,1`$ の費用を置く。大きさ1、2、4の台を持つ $`Y_6`$ には $`4,0,1`$ を置く。辺は直交対とする。頂点数は182と156である。総費用は512と144、独立集合の最大費用はそれぞれ64と18になる。
+
+[紙上証明済み・査読通過] 最後の有限補題は [§17 の検算](#check6) で再現する。各台の大きさで符号付き置換が推移的なので、使う最初の種類の一点を固定し、その前の種類を除いて探索する。第一の方法は候補を直交クリークに分割して各最大費用の和で枝を刈る。第二の方法は補グラフで極大クリークを列挙する。既選択の共通隣接集合を未試行 $`P`$ と試行済み $`Z`$ に分け、$`P\cup Z`$ の一点を取る。未報告の極大拡張はこの点自身かその非隣接点を $`P`$ 内から使うので、この分岐だけでよい。両方法とも有理数または整数で判定する。
+
+[紙上証明済み・査読通過] Zhu の分数彩色数の直積定理により、両成分で辺を要求するグラフ $`X_6\times Y_6`$ の分数彩色数は両者の小さい方、従って8以上である。実数と2進では左、奇素数では右の射影が使えるので上界8と一致する。容量7はこの例に全頂点と競合する頂点を一つ足せばよい。新頂点に使う独立集合は他を含められないため分数彩色数も1増える。上界の彩色を $`k`$ 回繰り返せば任意の $`k`$ で主張が従う。$`\square`$
+
+[紙上証明済み・査読通過] **有限規模の意味。** 容量6の上の一例には28,392頂点、28,923,300辺がある。入力の全てを頂点番号各16ビットの辺列とすると約110.3 MiB、8枠の予約表は一枠一ビットで28,392バイトである。これはこの格納形式の量である。この表の検査は各辺のマスクの論理積で済む。7枠で全局所可解な入力全てを引き受ける方針は、必要数を何倍してもこの例で破れる。8枠なら提出された法2の像を一回走査して割り当てられる。全素数の検査そのものを有限時間で終えられると仮定する必要はない。これは無条件の判断であり、以下の未決の予想からの判断に数えない。
+
+### 17.1　容量8で壊れる構成と、法4でも下がらない上界
+
+[開予想] **第6回の候補。** 全ての $`b\ge2`$ で $`A(b)=U(b)`$ か。もし真なら、最悪の局所誤差と全ての整数倍率での最悪の所要枠数が (25) と (26) だけで決まる。実数でも直線の直交グラフに分数彩色数 $`2^{\lfloor b/2\rfloor}`$ 以上の上限を要求する強い主張である。これは通常の頂点彩色の下界だけでは得られない。
+
+[反証済み no-go] **構成を強くした二説。** $`X_b,Y_b`$ を非零成分が $`\pm1`$ で台がそれぞれ奇数、2の冪である全直線の直交グラフとする。各説のうち一様説は $`X_b`$ の台に等しい総費用を置き、台内でも均等に分ける。奇数次の全台はここだけ費用0とする。重み説は台の大きさ別の費用も許す。どちらも $`Y_b`$ は任意の重みを許す。台の大きさごとに推移的なので、双対の重みは平均でこの形にできる。
+
+| 予測 | 容量6の判別 | 追加した判別 |
+| --- | --- | --- |
+| 一様な剰余類で両方 $`U`$ 以上 | $`X_6`$ の総費用512で独立費用64、$`Y_6`$ も通る | 容量8で $`547/64\gt8`$。棄却 |
+| 重みを最適化すれば両方 $`U`$ 以上 | 同じ。非一様にする必要はなかった | 容量8で両方とも16未満。棄却 |
+| 容量6で既に $`A\lt U`$ | 直積で $`A(6)=8`$。棄却 | 別の容量で $`A\lt U`$ かは未決 |
+
+[紙上証明済み・査読通過] **有限補題の最小性。** 容量2〜7で $`X_b`$ の台の大きさ1、3、5に $`16,4,1`$（全台を除く）と置き、$`Y_b`$ で5以下は軸のみ、6と7は軸と四座標にそれぞれ $`(4,1),(32,1)`$ を置いた。いずれも最大独立費用は総費用を $`U(b)`$ で割った値以下である。下の反証担当の有限全探索による。従って二説とも強化の最小反例は8である。
+
+[反証済み no-go] **証明方針1の限界。** 容量8で $`I_m`$ を、直線の向きを適切に取ると
+$`\sum_{i\le m}x_i\gt m/2+\#\{i\gt m:x_i=-1\}`$ となる直線全体とする。最初の座標群では $`xy\ge x+y-1`$、残りは $`xy\ge\min(x,0)+\min(y,0)`$ なので内積が正である。
+$`C`$ は台が最初の一点と残る三つの固定した互いに素な対のうち任意の組との和集合、$`D`$ は最初の一点または残り七点の Fano 平面の直線の八点での補集合とする。ともに全符号を取れる。台の交わりが常に奇数である。
+各独立集合を符号付き座標置換で一様に動かし、表の量を配分すると全ての直線が総量1以上覆われる。
+
+| 直線族と台別の本数 | 独立集合の順 | 分数彩色の係数（同じ順） | 総量 |
+| --- | --- | --- | --- |
+| $`X_8`$、8, 224, 896, 512 | $`I_1,I_3,C,D`$ | $`(9,31,18,5)/4`$ | $`63/4`$ |
+| $`Y_8`$、8, 56, 560, 128 | $`I_1,I_3,I_7`$ | $`(88,7,80)/11`$ | $`175/11`$ |
+
+[反証済み no-go] $`X_8`$ の $`I_1`$ だけで台別に1, 21, 35, 7本あり、台ごと総費用1なら $`547/64`$。別の検算でも、二つの球冠と二つの法2の独立集合を使って $`X_8`$ に $`1112/71`$ の上界を得た。球冠はある $`z`$ について $`2(x\cdot z)^2\gt(x\cdot x)(z\cdot z)`$ を満たす直線全体である。直交する二本が同時に入らないことは Bessel の不等式から従う。
+二つの族のどの部分グラフを取っても、それらの直積からは $`U(8)`$ を達成できない。これは**小成分の直線族だけによる達成**への反例である。
+
+[紙上証明済み・査読通過] **証明方針2の限界。** $`B_b`$ の全直交をそのまま持ち上げることもできない。法2の五軸と台123、124、125を取る。指定軸を保つと台外の成分は零。第一成分を1にして第二成分を奇数 $`a,b',c`$ とすれば、各二数の積が法4で $`-1`$ となる必要がある。奇数の平方は1なので無理である。これは特定の持ち上げ方の失敗である。しかし法4の許す実現を全てまとめても上界は一切下がらない。
+
+[紙上証明済み・査読通過] **補題25。** $`\mathbb Z/4`$ 上の階数1の対称冪等行列全体の直交グラフの分数彩色数は $`U(b)`$ である。
+各像の生成ベクトルを法2での最初の非零位置 $`i`$ で1に規格化する。像は非退化な自由直線で、逆に各奇ベクトル $`x`$ の上の $`x+2u`$（$`u_i=0`$、$`u`$ は法2）の全てが使える。上界は法2から従う。
+
+[紙上証明済み・査読通過] 下界では奇数次の孤立点の上は数えない。独立集合が使う剰余類全体を $`S`$ とし、その誘導グラフでの $`x`$ の次数を $`d_x`$ とする。
+隣接する $`y`$ について使った持ち上げを一つ固定すると、選ばれた $`x+2u`$ は全てその持ち上げとの内積が法4で2でなければならない。従って $`u\cdot y`$ は一定。これらの $`y`$ の張る次元を $`t`$ とすると、$`u_i=0`$ への制限でもその階数は変わらない。$`y`$ は $`x^\perp`$ にあり $`e_i`$ はそこにない。$`d_x\le2^t-1`$ なのでこの剰余類内で選べる割合は高々 $`2^{-t}\le1/(d_x+1)`$。
+これを $`S`$ で足すと、無作為順で全隣人より先に来る点数の期待値以下であり、従って $`S`$ の独立数以下。法2で使った点数と独立数の比がそのまま下界になる。$`\square`$
+
+[紙上証明済み・査読通過] **混在する必要数の検査。** §15.2 の各基底対の全頂点に1ずつ費用を足す。独立集合は各基底対で高々 $`b`$ 個を使い、等号なら一行か一列である。容量6では $`6\cdot121\cdot16=11616`$ から少なくとも1失う。容量5ではさらに $`T`$ ごとに使った四頂点のクリーク10個の所属頂点に1ずつ、$`q`$ の頂点にも1足す。$`q`$ を選べば基底対かクリークのどこかで1失うから独立費用は高々 $`5\cdot41\cdot14+10=2880`$。一方 $`\sum w_v r_v`$ は14401になる。従って容量5の $`k`$ 倍で実際に必要な枠数は少なくとも $`5k+\lceil k/2880\rceil`$。必要数を1にそろえるとこの余分は消える。
+
+[開予想] **区別すべき点。** 定理22・23は入力の全族に対する双対性で、有限個の場所から $`A`$ を計算する手続きはまだない。補題25は法4までの上界で、二つの構成の失敗は任意の2進直線、任意の実直線の上限を下げる証明にはならない。次の判別では許される直線族を固定しない。
+
+<a id="review6"></a>
+### 17.2　第6回の査読、既知との差と引継ぎ
+
+[開予想] **比較範囲。** 定理22には Yoshida の有界次数制約充足問題に対する基本線形計画と定数時間近似、定理23には頂点被覆の乗法的な線形計画ギャップと分数彩色数の関係（Singh）が近い。ここでは写像で引き戻せる族を固定し、不揃いな辺の大きさを許し、**全ての根の誘導球が多重度まで同じ**という観測で正規化加法誤差を測った。高内周化、線形計画、分数彩色、直積の定理自体に新規性は主張しない。これらの先行結果との比較は網羅的ではない。
+
+[開予想] **難しさと取り下げた範囲。** 単位球面上の直交対を含まない可測集合の面積率を $`\mu\gt0`$ とする。実数の各直線の単位代表を一斉に無作為回転し、この集合に入る頂点を取ると各頂点が確率 $`\mu`$ で選ばれる独立集合になる。従って $`A(b)\le1/\mu`$。候補は Witsenhausen の問題に $`\mu\le1/U(b)`$ を要求する。一方で実数や奇素数や高い2冪の試験を外したどの中間族でも、法2の試験を残す限り、候補が真なら同じ値になる。全ての場所が実際に必要になる状況をこの予想だけでは分類できない。
+
+| 独立査読 | 中心 $`A(b)=U(b)`$ | 定理22〜24・補題25 |
+| --- | --- | --- |
+| 厳密性 | No major findings。容量8の検査が退けた構成と本命を区別 | No major findings。削除後の被覆、量化順、4本の再現を確認 |
+| 新規性・一般性 | Major finding。場所の一部を外しても同じになる。必要数の混在と一般の係数変更に未到達 | No major findings。容量6の二つの費用下界と法2による回復を区別 |
+| 工学 | Major finding。容量8の最悪の拒否例の規模が定まらない | No major findings。匿名の全近傍と静的な枠に限定。保存量の丸めを修正 |
+
+[開予想] **前進の型は問題横断と構成的反証。** 7条件は1・3で小さい容量の核心を検査、2の一般性と4の独自性が部分的、5は (25) まで、6は主に無条件、7は部分のみ。GOAL §5 の1と3は未達、2は B の横断数と C の射影系で直接つながったが範囲が残る。
+
+* **残す結果**　(24) と (25)、容量7までの正確な値、法4の限界。
+* **退けた説明**　符号付きの小成分を全て集めれば足りるという説明。法2での上限を無条件に真値と同一視すること。
+* **次に判別する一問**　三者以上の競合で場所ごとに別々の二者が衝突を防ぐ場合、どの局所情報が横断費用と整数の処理枠数の両方を決めるか。
+
 <a id="capacity"></a>
 ## 15　第5回　同時に使えない資源を整数の枠に置く
 
@@ -121,6 +275,441 @@ $`a\in T`$ なら左が $`q_T`$ と外二軸、右が一本目と四、五本目
 * **残す結果**　必要数の混在で初めて容量5に下がる定理21と、基底に共通する行の選択。
 * **退けた説明**　反復すれば必ず整数化できる説と、一枠の要求だけ見れば足りる説。
 * **次に判別する一問**　全局所で使える向きの数と競合の重なりのどちらが、最悪の追加枠数と局所見積もりの誤差を決めるか。
+
+<a id="check6"></a>
+### 第6回の有限検算（§§16–17）
+
+<details>
+<summary>独立反証　容量2から7までの探索と8の二つの分数彩色</summary>
+
+```python
+"""Python 3.10+ standard library. Exact orthogonality and rational certificates."""
+from itertools import combinations
+from math import comb
+from fractions import Fraction
+
+def lines(b, k):
+    for indices in combinations(range(b), k):
+        s = sum(1 << i for i in indices)
+        for a in range(1 << (k-1)):
+            n = sum(1 << i for j,i in enumerate(indices[1:]) if a >> j & 1)
+            yield s,n  # support, negative mask. The first nonzero sign is +.
+
+def orth(x,y):
+    s,n = x
+    t,m = y
+    u = s & t
+    return u.bit_count() == 2*(u & (n ^ m)).bit_count()
+
+def U(b):
+    return (1 << (b//2)) + (b & 1)
+
+def check_field(b):
+    # Pairwise dot-1 families lie in x+D with D totally isotropic in
+    # nonsingular x^perp. For odd b, equality in dim D <= (b-1)/2
+    # forces 1+x in D since D is Lagrangian in the even-weight space.
+    # For odd b remove isolated 1. The remaining vertices are transitive
+    # by t_a(v)=v+(v.a)a for a even. We check this by a reachability test.
+    V = [v for v in range(1, (1 << b)-1) if v.bit_count() & 1]
+    seen = {1}
+    while True:
+        new = seen | {y for x in seen for y in V if (x & y).bit_count()%2 == 0}
+        if seen == new:
+            break
+        seen = new  # An edge xy is taken to y from x by t_(x+y).
+    assert len(seen) == len(V)
+    d = (b-1)//2
+    S = [1+sum(6 << (2*j) for j in range(d) if i >> j & 1)
+         for i in range(1 << d)]
+    S = [s for s in S if s in V]
+    assert len(set(S)) == (1 << d) - (b&1)
+    assert all((x & y).bit_count() & 1 for x,y in combinations(S,2))
+    assert len(V) == U(b)*len(S)
+
+def dual_check(b, weights):
+    # Find whether any independent set exceeds total weight/U(b).
+    # Sets with a fixed highest support orbit are symmetric under
+    # signed permutations, so only one representative is tried first.
+    V = [x for k in sorted(weights, key=lambda k: weights[k]) for x in lines(b,k)]
+    W = [weights[s.bit_count()] for s,n in V]
+    target = sum(W)//U(b)
+    assert sum(W) == target*U(b)
+    N = len(V)
+    full = (1 << N)-1
+    A = [sum(1 << j for j,y in enumerate(V) if orth(x,y)) for x in V]
+    B = [full ^ a ^ (1 << i) for i,a in enumerate(A)]
+    calls = 0
+
+    def branch(P,w):
+        nonlocal calls
+        calls += 1
+        if w > target:
+            raise AssertionError((b,weights,w,target))
+        # Greedily partition P into mutually orthogonal cliques.
+        # At most one vertex per clique can be used. Prefix sums of
+        # the clique maxima bound the weight of every unexplored tail.
+        colors = []
+        pool = P
+        upper = w
+        while pool:
+            R = pool
+            Q = best = 0
+            while R:
+                bit = R & -R
+                i = bit.bit_length()-1
+                R &= A[i]
+                Q |= bit
+                if W[i] > best:
+                    best = W[i]
+            pool ^= Q
+            upper += best
+            colors.append((Q,upper))
+        for Q,bound in reversed(colors):
+            if bound <= target:
+                return
+            while Q:
+                i = Q.bit_length()-1
+                Q ^= 1 << i
+                P ^= 1 << i
+                branch(P & B[i], w + W[i])
+
+    P = full
+    while P:
+        i = P.bit_length()-1
+        k = V[i][0].bit_count()
+        branch(P & B[i], W[i])
+        P &= ~sum(1 << j for j,(s,n) in enumerate(V) if s.bit_count() == k)
+    return target,calls
+
+def positive_family(s,n,m):
+    # c=1/2 on the first m coordinates and 0 elsewhere.
+    # f(+1)=c, f(0)=-c, f(-1)=-1-c. Then f(a)+f(b)<=ab.
+    # Pick either orientation of a line whose sum of f is positive.
+    M = (1 << m)-1
+    return any(2*((s&M).bit_count()-(t&M).bit_count()-t.bit_count()) > m
+               for t in (n,s^n))
+
+def certificate(name,K,coeffs,den):
+    N = [comb(8,k) * (1 << (k-1)) for k in K]
+    V = [x for k in K for x in lines(8,k)]
+    # C uses three disjoint pairs. D is the complement of the seven
+    # Fano triples {i,i+1,i+3} on the last seven coordinates, plus e_1.
+    C = {1 + sum(6 << (2*j) for j in range(3) if i >> j & 1)
+         for i in range(8)}
+    D = {1} | {255 ^ sum(2 << ((i+j)%7) for j in (0,1,3)) for i in range(7)}
+    groups = [[(s,n) for s,n in V if positive_family(s,n,m)]
+              for m in ([1,3] if name=='X' else [1,3,7])]
+    if name=='X':
+        groups += [[x for x in V if x[0] in masks] for masks in (C,D)]
+    profiles = []
+    for I in groups:
+        assert len(set(I)) == len(I)
+        assert all(not orth(x,y) for x,y in combinations(I,2))
+        profiles.append([sum(s.bit_count() == k for s,n in I) for k in K])
+    # The group of signed permutations is transitive within each
+    # support size. Average each independent set over this group.
+    assert len(coeffs)==len(profiles)
+    cover = [sum(c*p for c,p in zip(coeffs,col)) for col in zip(*profiles)]
+    needed = [den*n for n in N]
+    assert all(got>=want for got,want in zip(cover,needed))
+    bound = Fraction(sum(coeffs),den)
+    assert bound < U(8)
+    print(name,'b=8, K=',K,'N=',N,'profiles=',profiles)
+    print('  coefficients=',coeffs,'/',den,'cover=',cover,'needed=',needed,
+          'chi_f <=',bound,'<',U(8))
+    if name=='X':
+        w = sum(Fraction(v,1 << (k-1)) for k,v in zip(K,profiles[0]))
+        total = sum(comb(8,k) for k in K)
+        assert w>Fraction(total,U(8))
+        print('  equal-support weight of first set =',w,'>',Fraction(total,U(8)))
+
+if __name__=='__main__':
+    for b in range(2,9):
+        check_field(b)
+    print('U(2..8) =',[U(b) for b in range(2,9)])
+    certificate('X',[1,3,5,7],[9,31,18,5],4)
+    certificate('Y',[1,2,4,8],[88,7,80],11)
+    for b in range(2,8):
+        wx = {k:1 << (5-k) for k in range(1,b,2)}
+        wy = {1:1} if b<=5 else {1:(4 if b==6 else 32),4:1}
+        for family,w in [('X',wx),('Y',wy)]:
+            maximum,nodes = dual_check(b,w)
+            print(f'{family} b={b}, weights={w}, alpha_w <= {maximum}, '
+                  f'chi_f >= {U(b)}, nodes={nodes}', flush=True)
+```
+
+```text
+U(2..8) = [2, 3, 4, 5, 8, 9, 16]
+X b=8, K= [1, 3, 5, 7] N= [8, 224, 896, 512] profiles= [[1, 21, 35, 7], [0, 16, 60, 28], [1, 12, 48, 64], [1, 0, 112, 0]]
+  coefficients= [9, 31, 18, 5] / 4 cover= [32, 901, 3599, 2083] needed= [32, 896, 3584, 2048] chi_f <= 63/4 < 16
+  equal-support weight of first set = 547/64 > 8
+Y b=8, K= [1, 2, 4, 8] N= [8, 56, 560, 128] profiles= [[1, 7, 35, 1], [0, 3, 40, 6], [0, 0, 35, 16]]
+  coefficients= [88, 7, 80] / 11 cover= [88, 637, 6160, 1410] needed= [88, 616, 6160, 1408] chi_f <= 175/11 < 16
+X b=2, weights={1: 16}, alpha_w <= 16, chi_f >= 2, nodes=1
+Y b=2, weights={1: 1}, alpha_w <= 1, chi_f >= 2, nodes=1
+X b=3, weights={1: 16}, alpha_w <= 16, chi_f >= 3, nodes=1
+Y b=3, weights={1: 1}, alpha_w <= 1, chi_f >= 3, nodes=1
+X b=4, weights={1: 16, 3: 4}, alpha_w <= 32, chi_f >= 4, nodes=6
+Y b=4, weights={1: 1}, alpha_w <= 1, chi_f >= 4, nodes=1
+X b=5, weights={1: 16, 3: 4}, alpha_w <= 48, chi_f >= 5, nodes=14
+Y b=5, weights={1: 1}, alpha_w <= 1, chi_f >= 5, nodes=1
+X b=6, weights={1: 16, 3: 4, 5: 1}, alpha_w <= 64, chi_f >= 8, nodes=18636
+Y b=6, weights={1: 4, 4: 1}, alpha_w <= 18, chi_f >= 8, nodes=21046
+X b=7, weights={1: 16, 3: 4, 5: 1}, alpha_w <= 112, chi_f >= 9, nodes=315372
+Y b=7, weights={1: 32, 4: 1}, alpha_w <= 56, chi_f >= 9, nodes=36628
+```
+
+</details>
+
+<details>
+<summary>別の方法による検算　極大独立集合と球冠</summary>
+
+```python
+from itertools import combinations,product
+from fractions import Fraction
+
+def rays(b,L):
+    A=[]
+    for k in L:
+        for T in combinations(range(b),k):
+            for d in product((-1,1),repeat=k-1):
+                a=[0]*b
+                for i,x in zip(T,(1,)+d):
+                    a[i]=x
+                A.append(tuple(a))
+    return A
+
+def ids(P):
+    while P:
+        a=P&-P
+        yield a.bit_length()-1
+        P-=a
+
+def pro(b,L):
+    V=rays(b,L)
+    t=[L.index(sum(map(abs,x))) for x in V]
+    orb=[sum(1<<i for i in range(len(V)) if t[i]==r) for r in range(len(L))]
+    C=[sum(1<<j for j,y in enumerate(V) if i!=j and sum(p*q for p,q in zip(x,y))) for i,x in enumerate(V)]
+    Found={}
+    def go(P,Q,X):
+        if not P:
+            if not X:
+                k=tuple((Q&r).bit_count() for r in orb)
+                if k not in Found:
+                    Found[k]=Q
+            return
+        pivot=max(ids(P|X),key=lambda i:(C[i]&P).bit_count())
+        for i in ids(P&~C[pivot]):
+            go(P&C[i],Q|1<<i,X&C[i])
+            P^=1<<i
+            X|=1<<i
+    P=sum(orb)
+    for r in orb:
+        i=(r&-r).bit_length()-1
+        go(P&C[i],1<<i,0)
+        P^=r
+    M={k:list(ids(Q)) for k,Q in Found.items() if not any(h!=k and all(x>=y for x,y in zip(h,k)) for h in Found)}
+
+    counts=tuple(o.bit_count() for o in orb)
+    w=(16,4,1) if L[1]==3 else (4,0,1)
+    N=sum(x*y for x,y in zip(counts,w))
+    a=max(sum(x*y for x,y in zip(v,w)) for v in M)
+    assert N==8*a
+    print(b,L,counts,N,a,sorted(M))
+    return len(V),sum(len(V)-1-m.bit_count() for m in C)//2
+
+x,e=pro(6,[1,3,5])
+y,f=pro(6,[1,2,4])
+print("product",x*y,2*e*f)
+V=rays(8,[1,3,5,7])
+def cap(z):
+    return [v for v in V if 2*sum(x*y for x,y in zip(z,v))**2 >
+            sum(x*x for x in z)*sum(y*y for y in v)]
+
+C=[16,22,25,31,208,214,217,223]
+D=[16,31,117,122,179,188,214,217]
+def family(masks):
+    return [v for v in V if sum(1<<i for i,x in enumerate(v) if x) in masks]
+sets=[family(C),family(D),cap([1]*7+[3]),cap([1]*5+[3]*3)]
+counts=[]
+for S in sets:
+    assert all(sum(x*y for x,y in zip(u,v)) for u,v in combinations(S,2))
+    counts.append([sum(sum(map(abs,x))==r for x in S) for r in (1,3,5,7)])
+coeff=[2184,640,1152,3808]
+assert [sum(a*x for a,x in zip(coeff,col)) for col in zip(*counts)]==[
+    497*q for q in (8,224,896,512)]
+print("X8",counts,Fraction(sum(coeff),497))
+```
+
+```text
+6 [1, 3, 5] (6, 80, 96) 512 64 [(0, 10, 16), (0, 11, 10), (0, 12, 4), (0, 13, 3), (0, 16, 0), (1, 8, 16), (1, 9, 7), (1, 10, 5)]
+6 [1, 2, 4] (6, 30, 120) 144 18 [(0, 3, 18), (0, 4, 12), (1, 2, 14), (1, 3, 13), (1, 5, 10)]
+product 28392 28923300
+X8 [[1, 12, 48, 64], [1, 0, 112, 0], [1, 21, 35, 7], [0, 16, 60, 28]] 1112/71
+```
+
+</details>
+
+<details>
+<summary>候補と障害の誘導球・分数被覆・整数被覆。法4から法64と必要数の混在</summary>
+
+```python
+from collections import Counter
+from fractions import Fraction as F
+from functools import lru_cache
+from itertools import combinations
+
+def value(n,E):
+    # 最初の未被覆辺から分岐する
+    Inc=[sum(1<<j for j,e in enumerate(E) if i in e) for i in range(n)]
+    @lru_cache(None)
+    def cover(mask):
+        if not mask:
+            return 0
+        j=(mask&-mask).bit_length()-1
+        return 1+min(cover(mask&~Inc[i]) for i in E[j])
+    return F(cover((1<<len(E))-1),n)
+
+def obs(n,E,R):
+    adj=[[] for _ in range(n+len(E))]
+    for j,e in enumerate(E,n):
+        for v in e:
+            adj[v].append(j)
+            adj[j].append(v)
+    def tree(x):
+        seen=set()
+        def walk(i,r,p):
+            assert i not in seen
+            seen.add(i)
+            return (i<n,tuple(sorted(walk(j,r-1,i) for j in adj[i] if j!=p)) if r else ())
+        return walk(x,R,-1)
+    # 二部接続グラフなので同じ深さの頂点間に余分な辺はない
+    return Counter(map(tree,range(len(adj))))
+
+def compare(n,E,R):
+    ar=len(E[0])
+    deg=Counter(v for e in E for v in e)
+    assert len(deg)==n and len(set(deg.values()))==1 and all(len(e)==ar for e in E)
+    pairs=[]
+    for shift in (False,True):
+        L=[tuple(u*ar+(a+(j if shift else 0))%ar for j,u in enumerate(e))
+           for e in E for a in range(ar)]
+        pairs.append((obs(n*ar,L,R),value(n*ar,L)))
+    (u,a),(v,b)=pairs
+    assert u==v and b==F(1,ar) and a==value(n,E)
+    print(n,len(E),ar,R,sum(u.values()),a,b,a-b)
+    # 各候補と検査の0/1値から反復式を別計算する
+    x=[F(1,2)]*n
+    D=deg[0]
+    T=64
+    eta=F(1,16*D)
+    log=[]
+    for t in range(T):
+        d=[1]*n
+        cost=sum(x)
+        for e in E:
+            v=1-sum(x[i] for i in e)
+            if v>0:
+                cost+=v
+                for i in e: d[i]-=1
+        log.append(cost/n)
+        x=[max(F(0),min(F(1),xi-eta*di)) for xi,di in zip(x,d)]
+    assert b<=min(log)<=b+F(D,16)
+    print("LP",b,"best",min(log),"error",min(log)-b)
+
+for n in (3,5,7,9,11):
+    compare(n,[(i,(i+1)%n) for i in range(n)],n-1)
+compare(4,list(combinations(range(4),3)),1)
+compare(7,[tuple((j+i)%7 for i in (0,1,3)) for j in range(7)],2)
+compare(9,[tuple(3*x+(m*x+j)%3 for x in range(3))
+            for m in range(3) for j in range(3)],2)
+```
+
+```text
+3 3 2 2 12 2/3 1/2 1/6
+LP 1/2 best 1/2 error 0
+5 5 2 4 20 3/5 1/2 1/10
+LP 1/2 best 1/2 error 0
+7 7 2 6 28 4/7 1/2 1/14
+LP 1/2 best 1/2 error 0
+9 9 2 8 36 5/9 1/2 1/18
+LP 1/2 best 1/2 error 0
+11 11 2 10 44 6/11 1/2 1/22
+LP 1/2 best 1/2 error 0
+4 4 3 1 24 1/2 1/3 1/6
+LP 1/3 best 1/3 error 0
+7 7 3 2 42 3/7 1/3 2/21
+LP 1/3 best 1/3 error 0
+9 9 3 2 54 1/3 1/3 0
+LP 1/3 best 1/3 error 0
+```
+
+```python
+from itertools import product,combinations
+from collections import Counter
+
+# 台の奇偶と法4,8,16。x の最初の奇成分を1に規格化する
+def lifts(x,b,power):
+    r=1<<power
+    first=(x&-x).bit_length()-1
+    for v in product(*[[1] if j==first else range(x>>j&1,r,2) for j in range(b)]):
+        yield v
+
+for b in (4,5,6,7,8):
+    vertices=[x for x in range(1,(1<<b)-1) if x.bit_count()%2]
+    for x in vertices:
+        for y in vertices:
+            if (x&y).bit_count()%2:
+                continue
+            # y と直交する x の法4での持上げ条件を並べる
+            i=(x&-x).bit_length()-1
+            assert (y & ~(1<<i))!=0
+    counts=[]
+    for x in vertices:
+        axes=[1<<i for i in range(b) if not (x>>i&1)]
+        for t in range(len(axes)+1):
+            Y=set(axes[:t])
+            P=list(lifts(x,b,2))
+            cuts=[v for v in P if all(v[y.bit_length()-1]!=0 for y in Y)]
+            assert len(cuts)*(1<<t)==len(P)
+        counts.append(len(P))
+    print("mod4",b,len(counts),min(counts),max(counts))
+
+# 三つの奇線が共通2座標で直交する条件。軸を同時に固定する。
+for k in (1,2,3,4,5,6):
+    m=1<<k
+    # 最初の座標を1にして残りを a,b,c とする
+    triples=[(a,b,c) for a,b,c in product(range(1,m,2),repeat=3)
+             if not any((1+x*y)%m for x,y in combinations((a,b,c),2))]
+    print("lift",m,len(triples))
+
+# 容量5の基底計数から得る分離費用も確認
+for b,l,r in ((5,41,14),(6,121,16)):
+    M=b*l*r+10*(b==5)
+    W=b*b*l*r+41*(b==5)
+    Wr=b*M+(b==5)
+    bound=M-(b==6)
+    print("mixed" if b==5 else "unit",b,M,W,Wr,bound,Wr-b*bound)
+    assert Wr>b*bound
+```
+
+```text
+mod4 4 8 8 8
+mod4 5 15 16 16
+mod4 6 32 32 32
+mod4 7 63 64 64
+mod4 8 128 128 128
+lift 2 1
+lift 4 0
+lift 8 0
+lift 16 0
+lift 32 0
+lift 64 0
+mixed 5 2880 14391 14401 2880 1
+unit 6 11616 69696 69696 11615 6
+```
+
+</details>
 
 <a id="check5"></a>
 ### 第5回の有限検算（§15）
