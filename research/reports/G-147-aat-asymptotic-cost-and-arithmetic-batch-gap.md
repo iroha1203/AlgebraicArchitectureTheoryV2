@@ -9,6 +9,177 @@
 [n36]: ../../docs/note/n1036_nonlinear_minimal_realization_and_law_discovery.md
 [n40]: ../../docs/note/n1040_ten_problems_of_aat_and_shigure.md
 
+<a id="multiplicities"></a>
+## 18　第7回　局所で同じ値を何回使ったか
+
+[開予想] **第6回で消えた差。** 法2の直交関係だけで上限が決まるなら、奇素数と実数を外しても同じ値を予測する。今度は同じ $`h`$ 個の処理の間でも、各場所で許される値の**出現回数**が異なる場合を比べる。[検算前の三説](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/issues/8626#issuecomment-8242082570) はこの回数を落とす順序と横断率への換算が異なる。
+
+[紙上証明済み・査読通過] **実現。** 一辺は相異なる $`h\ge2`$ 個の処理を含む。各場所 $`s`$ が許す一処理の値の集合を $`V_s`$、同じ辺で許す値の列を $`T_s\subset V_s^h`$ とする。列内には同じ値が現れてよい。条件は位置を同時に置換しても不変とする。
+各処理の値はその場所の全辺で共用する。値の選び直しは場所どうしでのみ許す。
+例えば可換係数環の任意の族、任意の行列次数、非可換多項式の Law の解、係数変更後の解を使える。各場所で軸や値の名前が一致する必要はない。$`s`$ の集合も各 $`V_s`$ も無限でよい。
+
+[紙上証明済み・査読通過] 具体的な算術への適用では (22) の最初の二条件を課し、各場所で容量 $`b\ge2`$、必要数1を使う。ほかに単項の制約と辺の制約を許す。次の二つを確認してから適用する。
+
+* 全場所で標準座標への射影は単項の制約を満たし、同一でない二軸を両方使った全ての列を許す。
+* 整数では任意の総枠数と各頂点の必要数について、対角の座標射影が単項の制約を満たす。辺の条件は、その処理全部が使う枠が一つもないことと同値である。例えば非可換多項式をスカラーの0と1で評価し、全部が1のときに限り失敗すればよい。
+
+[紙上証明済み・査読通過] 第一は小さい共通の実現を確保する条件、第二は最小の競合を辺に取る条件である。整数の射影は定理21により自動的に対角である。従って全頂点が $`k`$ 回ずつ使う整数の最小総枠数は弱い $`k`$ 重彩色数 $`\chi_k`$、すなわち各頂点を少なくとも $`k`$ 回含む独立集合の最小個数である。独立集合は辺全体を含まない集合とする。個別の必要数なら覆う回数を頂点ごとに替える。
+
+[紙上証明済み・査読通過] **許容列を合わせる。** $`V=\prod_s V_s`$ 上の列 $`(v_1,\ldots,v_h)`$ が全ての場所で許容列に写るとき、その列を $`T`$ に入れる。全場所での受理は各処理から $`V`$ への一つの写像が各辺を $`T`$ に送ることと同値である。こうして受理する有限 $`h`$ 一様ハイパーグラフの族を $`\mathcal C_T`$ とする。$`T`$ から各列の**相異なる**値の集合を辺とする表 $`H(T)`$ を作る。全位置が同じ列は含まないとする。含めば任意の表を受理でき、整数の所要枠数の上限は無限大である。
+
+[紙上証明済み・査読通過] **定理26。** 無限の $`H(T)`$ についてはその有限誘導部分の値の上限を用いる。倍率 $`k`$ は先に固定してよい。
+
+```math
+ \sup_{J\in\mathcal C_T}\chi_k(J)=\chi_k(H(T)),\qquad
+ A=\sup_{J\in\mathcal C_T}\chi_f(J)=\chi_f(H(T)).                     \tag{27}
+```
+
+[紙上証明済み・査読通過] **証明。** 右から左に割当てを引き戻せるので左辺は右辺以下。逆に有限な値の集合を取り、各値を $`N`$ 個の処理に分け、相異なる処理のうち許容列に写るものを全て辺にする。整数で $`B\ge k`$ 枠では足りないと示すには
+
+```math
+                         N=1+(h-1)(B-k+1)                             \tag{28}
+```
+
+でよい。実際、$`B`$ 枠で実装できれば、一つの値の中で $`h`$ 個以上の処理が使う枠は $`k`$ 個以上ある。そうでなければ使用回数が高々 $`(k-1)N+(B-k+1)(h-1)\lt kN`$。そのような枠だけで各値に $`k`$ 枠を割り当てると、同じ枠で許容列が全部選ばれることはない。繰り返しがあっても相異なる処理でその辺を作れてしまうからである。
+
+[紙上証明済み・査読通過] 分数については有限な値に総費用1の双対最適費用を取り各複製に等分する。独立集合が $`h`$ 個以上取った値は元でも独立なので、最大独立費用は元の値に $`(h-1)/N`$ を足した量以下である。$`N`$ を増やして (27) を得る。各倍率での有限証人 (28) には極限を使わない。$`\square`$
+
+[紙上証明済み・査読通過] $`H(T)`$ が有限なら、どの入力にも通用する最悪の保証に対して、分数最適値を達成する倍率のモノイドもこの一表で決まる。独立集合 $`S`$ ごとの非負整数 $`a_S`$ に対して
+$`\sum_{S\ni v}a_S\ge k`$、$`\sum_S a_S=kA`$ を課した非負整数解の $`k`$ への射影である。余剰変数を入れ分母を払えば有理多面錐なので有限生成である。これは全入力で使う保証の最適倍率で、各入力が個別の最適率を達成する倍率の共通部分とは限らない。
+
+<a id="rounding"></a>
+### 18.1　横断率を決める二つの比
+
+[反証済み no-go] 第7回の三説は三者以上での費用差 $`L`$ について全て破れた。全ての弱二色可能な表の族は $`A=2`$ であり、$`h=3`$ で第一説の $`1/6`$、第二・第三説の $`1/2`$ に対し正確な差は $`1/4`$ である。$`h=2`$ では (25) が成り立つ。誤りは、分数被覆の小さい値を使う頂点と大きい値を使う頂点の**費用の配分**を無視した点にあった。
+
+[紙上証明済み・査読通過] **定理27。** 定理22の条件を満たす $`h`$ 一様な族について、$`A`$ を分数彩色数の上限、$`p=1/A`$ とする。各表に、どの頂点も確率 $`p`$ で選び、一辺から高々 $`r`$ 個を選ぶ無作為な部分集合が存在するとする。$`1\le r\lt h`$ であり、$`r=h-1`$ は常に使える。分数彩色を確率分布にして、余分な採用を頂点ごとに減らせばよい。
+
+```math
+ 1-\frac1h-p\ \le L\ \le
+ \max\left\{1-\frac1h-p,\ (1-p)\left(1-\frac1r\right)\right\}.            \tag{29}
+```
+
+[紙上証明済み・査読通過] 特に $`A\ge h`$ なら、許容列の形に関係なく $`L=1-1/h-1/A`$。
+逆に全ての弱 $`a`$ 色可能な表であれば（$`a\ge2`$）、$`A=a`$ で $`r=h-1`$ とした上界が等号になる。
+
+[紙上証明済み・査読通過] **証明。** 下界は総費用1の双対費用と一様な分数被覆 $`1/h`$ から従う。
+上界では任意の表と頂点費用 $`w`$ を固定し、最小分数被覆を $`x`$、最大独立費用を $`\alpha\ge p`$、$`F(t)=\sum_{x_v\lt t}w_v`$ とする。$`0\le t\le 1/h`$ に対して
+$`z=(1-(h-r)t)/r`$ と置く。無作為に選ばれた頂点には閾値 $`z`$、ほかには $`t`$ を割り当てる。各辺で閾値の和は高々1なので閾値未満の頂点は独立である。従って
+$`(1-p)F(t)+pF(z)\le\alpha`$。
+$`u=F(t),v=F(z)`$ と書けば $`0\le u\le v\le1`$ なので
+
+```math
+ u+\frac{h-r}{r}v\le
+ \begin{cases}
+ \displaystyle\frac{\alpha-p}{1-p}+\frac{h-r}{r} & (p\le1-r/h),\\
+ \displaystyle\frac{h}{r}\alpha & (p\ge1-r/h).
+ \end{cases}
+```
+
+[紙上証明済み・査読通過] 最初は $`u`$ を消去して $`v\le1`$、次は $`v`$ を消去して $`u\le\alpha`$ を使う。$`p=1`$ の場合は辺がないので初めから差は零である。
+$`t`$ で積分すると左は $`\int_0^{1/r} F(s)\,ds`$ となり、続く1までの積分は高々 $`1-1/r`$。
+$`\tau_w-\tau_w^*=\int_0^1 F(s)\,ds-\alpha`$ なので、第一の場合は $`1-1/h-\alpha+(\alpha-p)/(h(1-p))`$ 以下、第二の場合は $`(1-\alpha)(1-1/r)`$ 以下である。どちらも $`\alpha=p`$ で最大になる。(24) で結論を得る。
+
+[紙上証明済み・査読通過] **等号。** 弱 $`a`$ 色の族には、各色を十分多く複製して全ての単色でない $`h`$ 点集合を辺にする例があるので (27) により $`A=a`$。第二項のため、一色を一頂点、残り各色を $`N`$ 頂点とし、各色に費用 $`1/a`$ を均等に持たせる。一頂点に0、残りに $`1/(h-1)`$ で分数被覆になる。独立集合は一色だけか、高々 $`h-1`$ 頂点なので $`\alpha\to1/a`$。これが第二項を与える。$`\square`$
+
+[紙上証明済み・査読通過] **同じ $`A`$ でも異なる例。** $`h=4`$ で三色を許し、異なる二色を必ず2回ずつ使う表を取る。別成分として通常の弱二色を許す。積を取る場合と異なり、一つの辺はどちらか一方の成分だけを使う。各連結成分の費用差は総費用で平均される。前者は $`A=3`$ であり一色を無作為に選べば $`r=2`$ が使え、$`L=5/12`$。後者は $`L=1/3`$。従って合計でも $`A=3,L=5/12`$ だが、弱三色は $`A=3,L=4/9`$ である。
+
+[有限計算で支持された予想] **独立の反証経路。** 反証担当は別に、弱二色の例に加え、各辺で四色が相異なる九色の族を検査した。四点辺を全て使う九点の表から $`A=3`$。九色中の三色か二色を確率 $`5/8,3/8`$ で選び、上の証明と同じ閾値（$`r=3,2`$、$`t`$ は一様）で独立集合を作る。各頂点の採用率は $`1-17x_v/6`$ 以上となる。各区間で一次なので [検算](#check7) の折点で十分である。従って $`\tau_w\le(17/6)\tau_w^*`$ と $`\tau_w\le2/3`$ から差は $`22/51`$ 以下。弱二色との和集合でも $`4/9`$ に届かない。さらに五頂点で全辺族の同型類について、分数被覆の端点を含む候補を列挙し、各固定被覆で最大独立費用と被覆費用の和が最小の費用分布を有理線形計画で求めた。非空の辺族に限った検算である。
+
+<a id="angles"></a>
+### 18.2　同じ多項式を全ての場所で評価する
+
+[紙上証明済み・査読通過] **定理28。** 容量2で四つの処理が同時に使える組を検査する。次の整数係数の Law で、各場所の最小許容支持と分数彩色数を見ただけでは受理される全入力での最悪の必要枠数を決められない。使う $`n`$ は $`3,4,5,7`$。二つの列の先頭 $`n`$ 項を $`X,Y`$ とする。
+
+```math
+ X=(2,12,22,32,42,52,62),\qquad
+ Y=(1,5,11,15,19,25,29).
+```
+
+[紙上証明済み・査読通過] **単項条件。** (22) の対称冪等と階数指定に加え、各 $`i\lt j`$ に
+$`P_{ij}\prod_{t\in X\cup Y}(P_{ij}-tP_{ii})=0`$ を課す。
+体とその部分環では二次の階数1の解は二軸か、傾き $`t`$ の直線 $`(1,t)`$ への射影である。非対角成分があれば $`P_{11}(1-P_{11})=P_{12}^2\ne0`$ なので、傾きが決まり、$`P_{11}(1+t^2)=1`$ となる。この射影が $`\mathbb Z_p`$ 上で使えるのは $`p\nmid1+t^2`$ の場合に限る。二組の $`1+t^2`$ の積どうしは互いに素である。2進では $`X`$ のみ、5進では $`Y`$ のみが軸のほかに許される。その他の各場所には少なくとも一組が丸ごと残る。この差は同じ射影を作るための分母から生じる。
+
+[紙上証明済み・査読通過] **辺の条件。** 二方向の角の正弦の二乗を
+$`d(t,u)=(t-u)^2/((1+t^2)(1+u^2))`$ とし、$`c=3,4`$ で次を比較する。一つの仕様では全場所で同じ $`c`$ を使う。
+
+```math
+ \begin{aligned}
+ \Lambda_c&=\{3d(t,u):t,u\in X,\ t\ne u\}
+          \cup\{c\,d(t,u):t,u\in Y,\ t\ne u\},\\
+ F_c(Z)&=\prod_{\lambda=a/q\in\Lambda_c}(q Z-aI),\qquad
+ S=P_1+P_2+P_3+P_4,\quad Q=S(4I-S),\\
+ 0&=P_{\pi(1)}P_{\pi(2)}P_{\pi(3)}P_{\pi(4)} F_c(Q)
+                 \quad(\pi\text{ は全ての順列}).
+ \end{aligned}                                                       \tag{30}
+```
+
+[紙上証明済み・査読通過] 分数は既約、分母は正とする。二次の階数1では $`Q=(\det S)I`$、その値は四本の全六対の $`d`$ の和である。前者は跡4での Cayley–Hamilton、後者は $`S`$ を四つの外積にして行列式を展開すれば従う。軸についても同じ行列式の式を使える。
+軸だけなら二軸を両方使うときに限り通る。斜めの直線を含むときは、一方の軸の全て、斜めの全て、もう一方の軸の全ての順に並べれば積が非零である。斜めは全て正の傾きだからである。よって通るのは $`\det S\in\Lambda_c`$ のときに限る。
+
+[紙上証明済み・査読通過] [有限照合](#check7) の通り、斜めを含んで通る四つ組は、$`X`$ 内の二方向が3対1、または $`Y`$ 内の二方向が $`c=3`$ では3対1、$`c=4`$ では2対2のものに尽きる。二方向の重複数を $`a,4-a`$ とすれば行列式は $`a(4-a)d`$ となる。それ以外は全ての重複組合せを列挙して除いた。従ってどの場所でも許容列の支持だけを取ると両仕様は同じ表になり、各場所単独の分数彩色数は $`n`$ である。
+
+[紙上証明済み・査読通過] **整数での読み方。** サイズを変えても同じ単項条件と (30) を使う。整数での各射影は対角であり、四つの積が1の座標では $`Q=0`$ かつ $`F_c(0)\ne0`$。ほかの座標で積は零である。従って整数の実装では、四処理が全て同じ枠を使うことだけを禁じる。二つの仕様で整数の費用規則に変更はない。
+
+[紙上証明済み・査読通過] **全ての場所を同時に通る入力。** 2進と5進の表の積だけで十分である。他の各場所では、この二つの割当てのうち一方がそのまま使える。積の値を、どちらかが軸の成分と、両方が斜めの成分とに分けると、前者の各成分は軸へ写すことで二色で足りる。一つの辺は成分をまたがない。後者は $`n\times n`$ の格子となる。
+
+* $`c=3`$ では、行も列も異なる二点は同じ重複数で使える。独立集合は一行か一列の部分集合である。分数彩色数は $`n`$。
+* $`c=4`$ では、二行二列の長方形の任意の三隅が最小の禁止集合である。二点だけでは重複数が合わない。三隅なら例えば $`(i,j),(i,j'),(i',j)`$ のうち $`(i,j')`$ を2回、残る二点を1回ずつ使う。行が3対1なので四隅全ては現れない。
+  行と列を二部の頂点、選ばれた格子点を辺にすると、三隅を含まないことは長さ3の単純道を含まないことに等しい。各連結成分は星か孤立点である。全頂点を使う一つの星はないので高々 $`2n-2`$ 辺。一つの行と列を選び交点以外を取れば達成できる。全交点で平均すると、各点が一様に $`2n-2`$ 回選ばれる。
+
+[紙上証明済み・査読通過] よって (27) による値は、前者で $`n`$、後者で $`n^2/(2n-2)`$ である。両者とも積以外の場所や軸成分でさらに変わらない。$`\square`$
+
+| 判別入力 | 場所別の数値だけ | 支持を先に取る | 回数を保った積と実測 |
+| --- | ---: | ---: | ---: |
+| $`c=3`$ | $`n`$ | $`n`$ | $`n`$ |
+| $`c=4,\ n=3,4,5`$ | $`3,4,5`$ | $`3,4,5`$ | $`9/4,8/3,25/8`$ |
+| $`c=4,\ n=7`$ | 7 | 7 | $`49/12`$ |
+
+[紙上証明済み・査読通過] いずれも全局所で容量2の検査を通る入力を対象にしている。$`n=5,c=4`$ の最良の一回あたり所要枠数は最悪でも $`25/8`$ で、最適倍率は正の8の倍数に限る。上の25個の星の組で足り、分母から必要である。8回分の最悪値25枠に対し、$`c=3`$ では40枠を要する。いずれも (28) で、それぞれ各格子点に52、97個の処理を置けば、1枠減らしては足りない有限の入力が作れる。
+$`n=7`$ では両方とも $`A\ge4`$ であるから、(29) により観測差も $`c=3`$ の $`3/4-1/7`$ から $`c=4`$ の $`3/4-12/49`$ へ変わる。後者で2進の検査を外す場合は注意を要する。2以外でも $`Y`$ の全方向が使えるとは限らない。確実な切り分けは、全実数・全進整数の試験を、実数と2進だけ、または実数と5進だけに替えることである。いずれでも単独の $`A=7`$ に戻る。
+
+### 18.3　多変数の方向と非平坦な商
+
+[紙上証明済み・査読通過] **系29。** (30) を $`R=\mathbb Z[u,v,w]`$ で使う。$`n=7`$、次の七方向 $`\ell_i`$ を取り、傾きを
+$`x_i=2+5\ell_i,\quad G=\prod_{i=1}^7(1+x_i^2),\quad y_i=G Y_i`$
+に替える。ここで $`Y_i`$ は §18.2 の整数である。
+
+```math
+ (\ell_i)=(u,v,u+v,w,w+v,u+w,u+2v+w).
+```
+
+[紙上証明済み・査読通過] 各因子は約分せず、$`d(t,u)`$ の分子と分母を表示通りに使う。各極大イデアルでの局所環の全てで単発が可解な族は、定理28の二つの表の積を使う族とまったく同じである。$`G`$ が単元なら左の全方向が使える。非単元なら全ての $`1+y_i^2`$ は単元である。
+$`(2,u,v,w)`$ では左だけ、$`(5,u,v,w)`$ では右だけが軸に加わる。一般にどの方向が単独で欠け得るかも検査できる。法13で三座標を動かすと、左の七方向のうち指定したものだけが欠ける点の数は順に120,119,118,120,118,108,118である。
+
+[紙上証明済み・査読通過] どの局所環も同じ分数体に入る。余計な恒等式が生じないことは $`(u,v,w)=(2,4,10)`$ の一回の代入で確かめられる。そこでは $`x_i`$ は順に12,22,32,52,72,62,102となり、(30) の余分な四つ組はない。全分母は非零であり、正の傾きどうしの内積も消えない。この検算で元の環での非零が従う。逆に二方向で予定した値は恒等式として成立する。大域では対称冪等行列を全ての整数点で読むと各成分が0か1である。成分 $`f`$ に対し $`f^2-f`$ が全整数点で消えるので多項式として零、整域性で各成分が定数になる。整数点での対角性も戻る。従って任意のサイズで整数と同じ横断・彩色問題を得る。
+
+[紙上証明済み・査読通過] 上の整数値への評価 $`R\to\mathbb Z`$ は非平坦である（例えば $`u-2`$ 倍の単射が保たれない）。それでもこの点では整数と全進整数で同じ二表の計算が保たれる。一方 §18.2 の元の整数の七方向、約分した (30) を法 $`2^j`$ に移すと、四者に全て同じ一軸を使っても、$`c=3`$ なら $`j\le90`$、$`c=4`$ なら $`j\le132`$ で通る。法 $`5^j`$ では両方 $`j\le14`$ で通る。いずれもこの代入に限った必要十分条件で、$`F_c(0)`$ の素因子の指数を計算した。表示から法を取る前に係数を勝手に割る操作は許されない。
+
+[開予想] 五方向がここで動かすのは一つの実現を選べる局所環の集合である。[n1035][n35] の五方向ペンシルの一様近似 (92) はこの系からは出ない。第5問で直接扱うのは (24) の横断数である。
+
+### 18.4　各説の判定と残る問題
+
+[反証済み no-go] **独立の反証。** 反復列は全ての順列を含むとして、三者の二表 $`\{001,011,002,112\}`$ と $`\{001,112,022,003,033\}`$ でも、場所ごとに3、積では $`5/2`$、支持だけを残して全ての重複を許せば3に戻る。積の点を $`4i+j`$ とすると二点支持だけで $`1,4,2,8,6,1`$ の五閉路を含む。[検算](#check7) は五つの独立集合にそれぞれ $`1/2`$ を与えた上界、全位置の直接照合、有理線形計画による別計算も含む。有限個の有限表の二者競合では Zhu の定理でこの現象は起きない。これで最小の辺の大きさは3と分かる。
+
+[開予想] **反証の範囲。** 各場所の分数彩色数だけを取る第一説、各場所で先に支持を取る第二説を退けた。第三説のうち重複数を保つ (27) は証明されたが、横断率の式が壊れた。(29) は代わりになる鋭い上界である。これで全ての場所の選択肢を列挙する費用や、任意の無限表の分数彩色が決まったわけではない。
+
+[紙上証明済み・査読通過] **何を外すと変わるか。** (30) の $`F_c(Q)`$ を単位行列に替えると、斜めが一本でもあれば積が残る順序がある。二軸の混在だけとなり両方とも $`A=2,L=1/3`$。一方、進整数を全て進数体に替えると全ての方向が使え、どの場所も同じ表になる。対角写像と各成分への射影で $`A=n`$ に戻る。従ってこの反例には整数性と許容角の両方が必要である。同じ整数の競合表を固定すれば $`c`$ だけで最小枠数が変わることはない。$`F_c(0)`$ のビット数も運用時の必要語長とは区別する。
+
+<a id="review7"></a>
+### 18.5　第7回の判定と引継ぎ
+
+| 独立査読 | 中心の三説 | 部分結果 |
+| --- | --- | --- |
+| 厳密性 | Major finding。横断率の三説とも反証。反証を本命の証明の壁に数えない | No major findings。定理26〜28・系29。分母を払った行列で四つ組を再検査 |
+| 新規性・一般性 | Major finding。$`A`$ だけで横断率が決まらず、許容列を指定した例を越えた主張が要る | No major findings。各倍率での有限証人、(29)、係数変更が効く実例を残す |
+| 工学 | Major finding。25枠と40枠は受理する入力族を替えた無条件の差 | No major findings。匿名の観測、局所の割当てを提出できる族への静的な保証として確認 |
+
+[開予想] **前進の型は構成的反証と問題横断。** 7条件は1で反証、2の一般性を多変数と非平坦な商へ広げ、3は部分証明、4・5は (27) と (29) の適用範囲で前進、6・7は部分のみ。GOAL §5 の1は部分結果で検査、2は局所差と全倍率の直接のつながり、3は同一仕様で未決の採否が残る。
+
+* **残す結果**　異なる場所の出現回数が両方の費用に効く (27)〜(30)。特に $`A\ge h`$ なら (29) で両費用の変換ができる。
+* **退けた説明**　場所ごとの最小支持だけを使う方法。小さい $`A`$ でも $`A`$ だけから横断率を求める方法。
+* **次に判別する一問**　二つの場所で起きた分数彩色数の低下は何カ所まで繰り返せるか。場所の数によらない鋭い不等式を探す。
+
 <a id="localprice"></a>
 ## 16　第6回　近傍から見分けられない費用差を求める
 
@@ -275,6 +446,505 @@ $`a\in T`$ なら左が $`q_T`$ と外二軸、右が一本目と四、五本目
 * **残す結果**　必要数の混在で初めて容量5に下がる定理21と、基底に共通する行の選択。
 * **退けた説明**　反復すれば必ず整数化できる説と、一枠の要求だけ見れば足りる説。
 * **次に判別する一問**　全局所で使える向きの数と競合の重なりのどちらが、最悪の追加枠数と局所見積もりの誤差を決めるか。
+
+<a id="check7"></a>
+### 第7回の有限検算（§18）
+
+<details>
+<summary>角、重複数、関数環と混合標数、独立集合</summary>
+
+```python
+from itertools import combinations,combinations_with_replacement,permutations,product
+from fractions import Fraction as F
+from collections import Counter
+from math import gcd,prod
+
+X=[2,12,22,32,42,52,62]
+Y=[1,5,11,15,19,25,29]
+
+def line(t):
+    return (1,t) if t is not None else (0,1)
+
+def norm(t):
+    a,b=line(t)
+    return a*a+b*b
+
+def diff(u,v):
+    x,y=line(u)
+    s,t=line(v)
+    return F((x*t-y*s)**2,norm(u)*norm(v))
+
+def D(U):
+    return sum(diff(a,b) for a,b in combinations(U,2))
+
+def check(X,Y):
+    assert all(norm(t)%2 and not norm(t)%5 for t in X)
+    assert all(not norm(t)%2 and norm(t)%5 for t in Y)
+    assert gcd(prod(map(norm,X)),prod(map(norm,Y)))==1
+    V=[0,None]+X+Y
+    for c in (3,4):
+        # 各角は余弦の二乗を1から引いた値で指定
+        A={m*diff(x,y) for m,L in ((3,X),(c,Y)) for x,y in combinations(L,2)}
+        assert 0 not in A
+        types=Counter()
+        for T in combinations_with_replacement(V,4):
+            W=set(T)
+            if not W&set(X+Y):
+                continue
+            desired=3 if W<=set(X) else c
+            ok=len(W)==2 and (W<=set(X) or W<=set(Y)) and min(Counter(T).values())==desired-2
+            assert (D(T) in A)==ok
+            if ok: types[desired]+=1
+        print(len(X),c,len(A),sorted(types.items()))
+for n in (2,3,4,5,7):
+    check(X[:n],Y[:n])
+
+def directions(u,v,w):
+    return [2+5*i for i in (u,v,u+v,w,w+v,u+w,u+2*v+w)]
+A=directions(2,4,10)
+G=prod(map(norm,A))
+print("directions",A,G)
+check(A,[G*t for t in Y])
+hist=Counter()
+for args in product(range(13),repeat=3):
+    bad=tuple(i for i,t in enumerate(directions(*args)) if not norm(t)%13)
+    hist[bad]+=1
+    if bad:
+        assert all(norm(prod(map(norm,directions(*args)))*v)%13 for v in Y)
+print("one failed",hist[()], [hist[i,] for i in range(7)])
+assert all(hist[i,] for i in range(7))
+for c in (3,4):
+    val=prod((m*diff(x,y)).numerator for m,L in ((3,X),(c,Y)) for x,y in combinations(L,2))
+    def order(v,p):
+        k=0
+        while not v%p:
+            v//=p
+            k+=1
+        return k
+    print("axis",c,order(val,2),order(val,5))
+# n×n個の選択肢を4者で照合。二つの表の反復回数を区別
+def hyper(n,i,j):
+    def tuples(k):
+        return {p for u,v in permutations(range(n),2)
+                for p in permutations([u]*k+[v]*(4-k))}
+    E={sum(1<<a for a in {n*x+y for x,y in zip(p,q)}) for p in tuples(i) for q in tuples(j)}
+    return sorted(e for e in E if not any(f!=e and f&e==f for f in E))
+
+def exact(n,E):
+    # 非同一直線の二点を同時に含むかどうかで枝を分ける方法によらず、
+    # 各格子点を入れるかどうか再帰で決める
+    cells=n*n
+    adj=[[] for _ in range(cells)]
+    for e in E:
+        adj[e.bit_length()-1].append(e)
+    best=0
+    def dfs(i,S):
+        nonlocal best
+        w=S.bit_count()
+        if w+cells-i<=best: return
+        if i==cells:
+            best=w
+            return
+        A=S | (1<<i)
+        if all((e&A)!=e for e in adj[i]):
+            dfs(i+1,A)
+        dfs(i+1,S)
+    dfs(0,0)
+    return best
+for n in range(2,6):
+    for j in (1,2):
+        E=hyper(n,1,j)
+        alpha=exact(n,E)
+        assert alpha==(n if j==1 else 2*n-2)
+        print("grid",n,j,len(E),alpha,F(n*n,alpha))
+```
+
+```text
+2 3 2 [(3, 4)]
+2 4 2 [(3, 2), (4, 1)]
+3 3 6 [(3, 12)]
+3 4 6 [(3, 6), (4, 3)]
+4 3 12 [(3, 24)]
+4 4 12 [(3, 12), (4, 6)]
+5 3 20 [(3, 40)]
+5 4 20 [(3, 20), (4, 10)]
+7 3 42 [(3, 84)]
+7 4 42 [(3, 42), (4, 21)]
+directions [12, 22, 32, 52, 72, 62, 102] 40447162987573448828125
+7 3 42 [(3, 84)]
+7 4 42 [(3, 42), (4, 21)]
+one failed 693 [120, 119, 118, 120, 118, 108, 118]
+axis 3 90 14
+axis 4 132 14
+grid 2 1 2 2 2
+grid 2 2 4 2 2
+grid 3 1 18 3 3
+grid 3 2 36 4 9/4
+grid 4 1 72 4 4
+grid 4 2 144 6 8/3
+grid 5 1 200 5 5
+grid 5 2 400 8 25/8
+```
+
+</details>
+
+<details>
+<summary>射影の積を直接照合し、8回分の予約を検査</summary>
+
+```python
+from fractions import Fraction as F
+from itertools import combinations_with_replacement, combinations
+from math import prod
+
+def mul(A,B):
+    a,b,c,d=A
+    e,f,g,h=B
+    return (a*e+b*g,a*f+b*h,c*e+d*g,c*f+d*h)
+
+def S(P):
+    return tuple(map(sum,zip(*P)))
+
+one=(1,0,0,1)
+O=(0,0,0,0)
+def shift(A,t):
+    a,b,c,d=A
+    return a+t,b,c,d+t
+
+def line(t):
+    return (1,0,0,0) if not t else tuple(F(a,1+t*t) for a in [1,t,t,t*t])
+
+def B(P):
+    U=S(P)
+    return mul(U,tuple(4*x-y for x,y in zip(one,U)))
+
+def test(T,energy):
+    Q=B([P[j] for j in T])
+    assert Q[0]==Q[3] and Q[1]==Q[2]==0
+    if Q[0] in energy:
+        return True
+    # 全ての順の積を部分集合ごとに動的に列挙
+    layers={0:{one}}
+    for i in range(1,16):
+        layers[i]={mul(w,P[T[j]]) for j in range(4) if i>>j&1 for w in layers[i^(1<<j)]}
+    return layers[15]=={O}
+
+X=(2,12,22,32,42)
+Y=(1,5,11,15,19)
+P=[line(t) for t in X+Y]+[line(0),(0,0,0,1)]
+assert all(mul(p,p)==p for p in P)
+for a in (1,2):
+    energy={B([P[i]]*c+[P[j]]*(4-c))[0]
+            for c,V in ((1,range(5)),(a,range(5,10))) for i,j in combinations(V,2)}
+    alltuples=list(combinations_with_replacement(range(len(P)),4))
+    accepted=[t for t in alltuples if test(t,energy)]
+    assert all(len(set(t))==2 and (max(t)<5 or min(t)>=10 or (min(t)>=5 and max(t)<10))
+               for t in accepted)
+    print("min count",a,"test",len(alltuples),len(accepted))
+    for n in range(5):
+        val=n*(4-n)
+        product=int(n==4)*prod(val*q.denominator-q.numerator for q in energy)
+        assert (product==0)==(n<4)
+    print("bits of F(0)",abs(prod(q.numerator for q in energy)).bit_length())
+
+# k=8。1枠に同時に入れることができる処理を中心の行と列から取る
+n=5
+cell=[(i,j) for i in range(n) for j in range(n)]
+S=[{x for x in cell if (x[0]==i) != (x[1]==j)} for i,j in cell]
+assert all(len(A)==8 for A in S)
+assert all(sum(x in A for A in S)==8 for x in cell)
+for A in S:
+    assert all(len({x[0] for x in T})!=2 or len({x[1] for x in T})!=2
+               for T in combinations(A,3))
+print("calendar",len(S),sum(x in S[0] for x in cell))
+for k in (1,8):
+    for a in (5,F(25,8)):
+        B0=k*a
+        if B0.denominator==1:
+            L=int(B0)-1
+            print(k,L,1+3*(L-k+1))
+```
+
+```text
+min count 1 test 1365 43
+bits of F(0) 109
+min count 2 test 1365 33
+bits of F(0) 113
+calendar 25 8
+1 4 13
+8 39 97
+8 24 52
+```
+
+</details>
+
+<details>
+<summary>独立反証　最小の辺の大きさ、別の二表と五頂点での全費用</summary>
+
+```python
+"""Independent rational checks of the cover-gap and product formulae (Python 3)."""
+from fractions import Fraction as F
+from itertools import combinations, combinations_with_replacement, permutations, product
+from functools import lru_cache
+import sys
+
+def bits(s):
+    while s:
+        t = s & -s
+        yield t.bit_length() - 1
+        s -= t
+
+def mask(items):
+    m = 0
+    for v in items:
+        m |= 1 << v
+    return m
+
+def minimal(family):
+    out = []
+    for s in sorted(set(family), key=lambda x: (x.bit_count(), x)):
+        if all(s & t != t for t in out):
+            out.append(s)
+    return tuple(out)
+
+@lru_cache(None)
+def maximals(n, edges):
+    # Compare every surviving independent set against inclusion of each new edge.
+    pool = { (1 << n) - 1 }
+    for e in edges:
+        pool = {t for s in pool for t in ([s] if s & e != e else [s ^ (1 << v) for v in bits(e)])}
+        out = []
+        for s in sorted(pool, key=int.bit_count, reverse=True):
+            if not any(s & t == s for t in out):
+                out.append(s)
+        pool = set(out)
+    return tuple(sorted(pool))
+
+def pack(rows, rhs):
+    # max sum(x) subject to rows*x <= rhs, x >= 0. Bland's pivot rule.
+    m, n = len(rows), len(rows[0])
+    a = [list(map(F, r)) + [F(i==j) for j in range(m)] + [F(rhs[i])]
+         for i, r in enumerate(rows)]
+    a.append([F(-1)] * n + [F(0)] * (m + 1))
+    base = list(range(n, n+m))
+    while True:
+        k = next((j for j, x in enumerate(a[-1][:-1]) if x < 0), None)
+        if k is None:
+            break
+        i = min((i for i in range(m) if a[i][k] > 0), key=lambda i: (a[i][-1]/a[i][k], base[i]))
+        a[i] = [x / a[i][k] for x in a[i]]
+        for j in range(m+1):
+            if j != i and a[j][k]:
+                a[j] = [x - a[j][k]*y for x,y in zip(a[j], a[i])]
+        base[i] = k
+    x = [F(0)] * (n+m)
+    for i,j in enumerate(base):
+        x[j] = a[i][-1]
+    x = x[:n]
+    y = a[-1][n:n+m]
+    assert min(x+y) >= 0
+    assert all(sum(xi*ri for xi,ri in zip(x,r)) <= b for r,b in zip(rows,rhs))
+    assert all(sum(yi*ri for yi,ri in zip(y,col)) >= 1 for col in zip(*rows))
+    assert sum(x) == a[-1][-1] == sum(yi*b for yi,b in zip(y,rhs))
+    return sum(x), x, y
+
+@lru_cache(None)
+def chrom(n, edges):
+    I = maximals(n, edges)
+    return pack([[(s >> i) & 1 for i in range(n)] for s in I], [1]*len(I))
+
+def table(*rows):
+    return tuple(sorted({tuple(sorted(map(int, r))) for r in rows}))
+
+@lru_cache(None)
+def perm(t):
+    return tuple(set(permutations(t)))
+
+def times(p, t, q, u):
+    return p*q, tuple(sorted({tuple(sorted(a*q+b for a,b in zip(x,z)))
+                              for x in t for y in u for z in perm(y)}))
+
+def support(t):
+    return minimal(mask(r) for r in t)
+
+def complete_support(n, t):
+    supports = set(map(mask,t))
+    return tuple(r for r in combinations_with_replacement(range(n),len(t[0])) if mask(r) in supports)
+
+def three(h, a, b):
+    return table(*([ [0]*i+[1]*(h-i) for i in range(1,h)] +
+                   [ [0]*(h-a)+[2]*a, [1]*(h-b)+[2]*b ]))
+
+def high(n):
+    d = table(*([i,i,j] for i in range(n-1) for j in range(n) if i!=j))
+    t = table(*([i,i,j] for i in range(n) for j in range(n) if i!=j and (i-j)%n != 1))
+    size,u = times(n,d,n,t)
+    E = support(u)
+    I = maximals(size,E)
+    z = chrom(size,E)[0]
+    assert z == n - F(1,2)
+    assert all(chrom(n,support(s))[0] == n for s in [d,t])
+    _,w = times(n,complete_support(n,d),n,complete_support(n,t))
+    assert chrom(size,support(w))[0] == n
+    print(f'h=3 family n={n}: edges={len(E)}, maximalI={len(I)}, product={z}, filled={n}')
+
+def solve_unit(rows, k):
+    # A square nonsingular system of 0/1 rows with rhs = 1.
+    a = [[F((r>>i)&1) for i in range(k)] + [F(1)] for r in rows]
+    for j in range(k):
+        piv = next((i for i in range(j,k) if a[i][j]), None)
+        if piv is None:
+            return
+        a[piv], a[j] = a[j], a[piv]
+        a[j] = [x/a[j][j] for x in a[j]]
+        for i in range(k):
+            if i != j and a[i][j]:
+                a[i] = [x-a[i][j]*y for x,y in zip(a[i],a[j])]
+    return tuple(r[-1] for r in a)
+
+def cover_candidates(n,h,U):
+    # Every vertex of {x >= 0 : edge sums >= 1} is obtained by choosing
+    # a positive support and that many linearly independent tight equations.
+    P = set()
+    for k in range(1,n+1):
+        if k == n:
+            P.add((F(1,h),)*n)
+            continue
+        projected = {e & ((1<<k)-1) for e in U} - {0}
+        for eq in combinations(projected,k):
+            x = solve_unit(eq,k)
+            if x and min(x)>0:
+                P.add(tuple(sorted(x+(F(0),)*(n-k))))
+    out = []
+    for shape in P:
+        for x in sorted(set(permutations(shape))):
+            mass = [sum(x[i] for i in bits(e)) for e in U]
+            valid = mask(i for i,a in enumerate(mass) if a>=1)
+            tight = mask(i for i,a in enumerate(mass) if a==1)
+            out.append((x,valid,tight,sum(a>0 for a in x)))
+    return out
+
+def orbits(n,U):
+    pi = [[1 << U.index(mask(p[i] for i in bits(e))) for e in U] for p in permutations(range(n))]
+    seen = {0}
+    for g in range(1, 1<<len(U)):
+        if g in seen:
+            continue
+        yield g
+        ix = list(bits(g))
+        seen.update(sum(row[i] for i in ix) for row in pi)
+    assert len(seen) == 1<<len(U)
+
+def upper(h,A):
+    return 1 - min(F(1,h) + 1/A, F(1,h-1))
+
+def all_weights(n,h):
+    U = tuple(mask(e) for e in combinations(range(n),h))
+    C = cover_candidates(n,h,U)
+    count = lp = 0
+    maxgap = F(0)
+    for g in orbits(n,U):
+        count += 1
+        E = tuple(U[i] for i in bits(g))
+        I = maximals(n,E)
+        A = chrom(n,E)[0]
+        best = None
+        for x,valid,tight,k in C:
+            if g & ~valid or (g & tight).bit_count()<k:
+                continue
+            # At fixed x, gap = 1 - [max_I w(I) + w.x].
+            # Normalize the bracket to one, maximize total vertex weight.
+            R = [[xi + ((s>>i)&1) for i,xi in enumerate(x)] for s in I]
+            z,v,_ = pack(R,[1]*len(R))
+            lp += 1
+            if best is None or z>best:
+                best = z
+                w = [a/z for a in v]
+        gap = 1-1/best
+        # Recheck at the winning weights via fractional matching and direct alpha.
+        m,_,_ = pack([[(e>>i)&1 for e in E] for i in range(n)],w)
+        alpha = max(sum(w[i] for i in bits(s)) for s in I)
+        assert gap == 1 - m - alpha and gap <= max(1-F(1,h)-1/A, (1-1/A)*(1-F(1,h-1)))
+        if any(any(a | b == (1<<n)-1 for a in I) for b in I):
+            assert gap <= F(h-2,2*(h-1))
+        if h == 2:
+            assert gap == upper(h,A)
+        maxgap = max(maxgap,gap)
+    print(f'h={h}, n={n}: labelled={2**len(U)-1}, orbits={count}, LPs={lp}, max_gap={maxgap}')
+
+def stars():
+    for h in (2,3,4,11):
+        for n in (h-1, h+2, 10**6):
+            # n leaves of cost one, apex of cost k. All (h-1)-subsets + apex.
+            k = n-h+2
+            tau = F(k,n+k)
+            frac = min(tau,F(n,(h-1)*(n+k)))
+            if n <= 8:
+                E = tuple(1<<n | mask(s) for s in combinations(range(n),h-1))
+                w = [F(1,n+k)]*n + [tau]
+                assert pack([[(e>>i)&1 for e in E] for i in range(n+1)], w)[0] == frac
+                assert 1 - max(sum(w[i] for i in bits(s)) for s in maximals(n+1,E)) == tau
+            assert tau-frac <= F(h-2,2*(h-1))
+        print(f'weak-2 h={h}: star({n}) gap={tau-frac}, exact sup={F(h-2,2*(h-1))}, proposed={upper(h,F(2))}')
+
+def witness(h,p,t,q,u,cycle,color):
+    n, v = times(p,t,q,u)
+    _, w = times(p,complete_support(p,t),q,complete_support(q,u))
+    # Independent direct enumeration of all assignments to all h slots.
+    raw = {mask(r) for r in product(range(n),repeat=h)
+           if tuple(sorted(x//q for x in r)) in t and tuple(sorted(x%q for x in r)) in u}
+    assert raw == set(map(mask,v))
+    assert all(mask([cycle[i-1],cycle[i]]) in raw for i in range(5))
+    assert all(sum(i in s for s in color)>=2 for i in range(n))
+    assert all(not any(mask(s) & e == e for e in raw) for s in color)
+    vals = tuple(chrom(k,support(s))[0] for k,s in ((p,t),(q,u),(n,v),(n,w)))
+    assert vals == (3,3,F(5,2),3)
+    print(f'h={h} {p}x{q}: raw supports={len(raw)}, minimal edges={len(support(v))}, chi=',*vals)
+
+def equal_A():
+    # Strong 9-colouring: k high colour classes, chosen uniformly.
+    # t ~ uniform[0,1/4], high threshold (1-(4-k)t)/k, low threshold t.
+    def keep(x,k):
+        return (1-F(k,9))*max(0,1-4*x) + F(k,9)*max(0,min(1,4*(1-k*x)/(4-k)))
+    for x in (F(0),F(1,4),F(1,3),F(1,2),F(1)):
+        assert F(5,8)*keep(x,3)+F(3,8)*keep(x,2) >= 1-F(17,6)*x
+    n = 1000
+    # A weak 3-colouring: one apex, two parts of n vertices each.
+    # All 4-sets meeting both tail parts, plus apex + any 3 tail vertices.
+    gap_lb = 1 - F(n+2,3*n) - F(2,9)
+    assert gap_lb > F(22,51)
+    print(f'h=4 same A=3: weak-3 lower={gap_lb}, strong-9 union weak-2 upper={F(22,51)}')
+
+if __name__ == '__main__':
+    stars()
+    equal_A()
+    witness(3,3,three(3,1,1),4,table('001','112','022','003','033'),
+            (1,4,2,8,6),[(0,1,2,3),(4,5,6,7),(0,4,8,10),(1,5,8,9,11),(2,3,6,7,9,10,11)])
+    witness(4,3,three(4,1,1),3,three(4,1,2),
+            (1,3,2,4,6),[(0,1,2),(3,4,5),(0,3,6),(1,4,7,8),(2,5,6,7,8)])
+    high(4)
+    high(7)
+    n = 6 if '--full' in sys.argv else 5
+    for h in range(2,n+1):
+        all_weights(n,h)
+```
+
+```text
+weak-2 h=2: star(1000000) gap=0, exact sup=0, proposed=0
+weak-2 h=3: star(1000000) gap=499999/1999999, exact sup=1/4, proposed=1/2
+weak-2 h=4: star(1000000) gap=999997/2999997, exact sup=1/3, proposed=2/3
+weak-2 h=11: star(1000000) gap=899991/1999991, exact sup=9/20, proposed=9/10
+h=4 same A=3: weak-3 lower=1997/4500, strong-9 union weak-2 upper=22/51
+h=3 3x4: raw supports=38, minimal edges=24, chi= 3 3 5/2 3
+h=4 3x3: raw supports=34, minimal edges=18, chi= 3 3 5/2 3
+h=3 family n=4: edges=72, maximalI=8, product=7/2, filled=4
+h=3 family n=7: edges=882, maximalI=14, product=13/2, filled=7
+h=2, n=5: labelled=1023, orbits=33, LPs=183, max_gap=3/10
+h=3, n=5: labelled=1023, orbits=33, LPs=317, max_gap=4/15
+h=4, n=5: labelled=31, orbits=5, LPs=52, max_gap=3/20
+h=5, n=5: labelled=1, orbits=1, LPs=5, max_gap=0
+```
+
+</details>
 
 <a id="check6"></a>
 ### 第6回の有限検算（§§16–17）
