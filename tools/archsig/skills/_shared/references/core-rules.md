@@ -57,7 +57,8 @@ After source files change, follow this strict 4-stage discipline (never overwrit
 3. Inspect each `stale_content` anchor in source code:
    - If observed semantics/values changed -> record `v2 extends v1` (`archsig record --snapshot v2 --extends v1 ...`).
    - Only if verified unchanged semantically -> rehash that exact anchor: `archsig lock --rehash --anchor "rel/path:L1-L2"`.
-   - **Do not run bare `archsig lock --rehash` without `--anchor`** unless a human explicitly reviewed and approved all drifted anchors.
+   - If `archsig lock --check` (or a `record` warning) reports only `schema_digest_mismatch` after editing `*.atoms` with **0 drifted source anchors**, review the schema impact and run `archsig lock --rehash` once confirmed.
+   - **Do not run bare `archsig lock --rehash` without `--anchor`** when drifted source anchors remain unless a human explicitly reviewed and approved all drifted anchors.
 4. Compare revisions: `archsig diff v1 v2`.
 
 ## 5. Known Boundaries and the 4 Human Decision Gates

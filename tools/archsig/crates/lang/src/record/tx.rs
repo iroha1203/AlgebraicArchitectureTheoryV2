@@ -36,6 +36,8 @@ pub struct RecordWarning {
 pub struct RecordOutcome {
     pub map_path: PathBuf,
     pub warnings: Vec<RecordWarning>,
+    pub schema_mismatches: Vec<String>,
+    pub has_source_drift: bool,
 }
 
 pub struct WriteLockGuard(#[allow(dead_code)] cfs::WriteLockGuard);
@@ -335,6 +337,8 @@ impl RecordTransaction {
                     lock_write: None,
                     post_bundle: None,
                     warnings: Vec::new(),
+                    schema_mismatches: Vec::new(),
+                    has_source_drift: false,
                     source_cache,
                     no_fsync,
                 })
@@ -391,6 +395,8 @@ impl RecordTransaction {
                 )?;
 
                 let mut warnings = Vec::new();
+                let mut schema_mismatches = Vec::new();
+                let mut has_source_drift = false;
                 let mut drifted_paths: BTreeSet<String> = BTreeSet::new();
                 if !w.skip_lock && orig_lock.is_some() {
                     let rep = check_lock_with_root_opts(
@@ -399,6 +405,12 @@ impl RecordTransaction {
                         LockCheckMode::Full,
                         &mut w.parsed.source_cache,
                     )?;
+                    schema_mismatches = rep.schema_mismatches;
+                    if !rep.source_metadata_mismatches.is_empty()
+                        || !rep.stale_lock_only_anchors.is_empty()
+                    {
+                        has_source_drift = true;
+                    }
                     for (path, range_label) in &rep.stale_lock_only_anchors {
                         if !reobserved_keys.contains(&(path.clone(), range_label.clone())) {
                             drifted_paths.insert(path.clone());
@@ -417,6 +429,7 @@ impl RecordTransaction {
                                 | AnchorStatus::MissingFile
                         ) {
                             drifted_paths.insert(entry.path.clone());
+                            has_source_drift = true;
                         }
                         push_drift_warning(&entry, &mut warnings);
                     }
@@ -430,6 +443,7 @@ impl RecordTransaction {
                     let computed_schemas = compute_schema_lock_entries(&post_bundle.schemas);
                     for s in computed_schemas {
                         if !existing.schemas.iter().any(|es| es.name == s.name) {
+                            schema_mismatches.retain(|m| m != &s.name);
                             existing.schemas.push(s);
                             lock_mutated = true;
                         }
@@ -510,6 +524,8 @@ impl RecordTransaction {
                     lock_write,
                     post_bundle: Some(post_bundle),
                     warnings,
+                    schema_mismatches,
+                    has_source_drift,
                     source_cache: w.parsed.source_cache,
                     no_fsync,
                 })
@@ -530,6 +546,8 @@ pub struct PreparedRecordTx {
     lock_write: Option<(PathBuf, LockFile)>,
     post_bundle: Option<CheckedBundle>,
     warnings: Vec<RecordWarning>,
+    schema_mismatches: Vec<String>,
+    has_source_drift: bool,
     source_cache: SourceFileCache,
     no_fsync: bool,
 }
@@ -580,6 +598,8 @@ impl PreparedRecordTx {
             bundle: self.post_bundle,
             source_cache: self.source_cache,
             warnings: self.warnings,
+            schema_mismatches: self.schema_mismatches,
+            has_source_drift: self.has_source_drift,
         })
     }
 }
@@ -590,6 +610,8 @@ pub struct CommittedRecordTx {
     pub bundle: Option<CheckedBundle>,
     pub source_cache: SourceFileCache,
     pub warnings: Vec<RecordWarning>,
+    pub schema_mismatches: Vec<String>,
+    pub has_source_drift: bool,
 }
 
 fn push_drift_warning(entry: &crate::lock::AnchorCheckEntry, warnings: &mut Vec<RecordWarning>) {

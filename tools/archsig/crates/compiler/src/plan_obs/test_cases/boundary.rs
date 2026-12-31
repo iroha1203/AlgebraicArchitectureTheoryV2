@@ -276,6 +276,62 @@ pub(super) fn extract_boundary_candidates_from_expr(
                     &vdecl.body,
                     acc,
                 )?;
+            } else if args.len() == 1
+                && let TypedExprKind::FieldAccess {
+                    target,
+                    field,
+                    primed: false,
+                    ..
+                } = &args[0].kind
+                && matches!(&target.kind, TypedExprKind::Var(v) if v == pname)
+            {
+                if ctx
+                    .ir
+                    .visibility_cover
+                    .views
+                    .get(view_qname)
+                    .is_some_and(|vdecl| expr_contains_quant(ctx, &vdecl.body, 0))
+                {
+                    *acc.had_unbounded = true;
+                }
+                if matches!(subj.fields.get(field), Some(FieldState::Missing { .. })) {
+                    acc.missing_slots.insert(SlotKey::new(snap_id, sid, field));
+                }
+                match &args[0].ty {
+                    ResolvedType::Bool => {
+                        for b in [true, false] {
+                            acc.out.push((
+                                sid.to_owned(),
+                                field.clone(),
+                                IrValue::Bool(b),
+                                "enum_partition",
+                            ));
+                        }
+                    }
+                    ResolvedType::Data(dq)
+                        if ctx.ir.object_model.data_types.get(dq).is_some_and(|d| {
+                            !d.ctors.is_empty() && d.ctors.iter().all(|c| c.args.is_empty())
+                        }) =>
+                    {
+                        let data_decl = &ctx.ir.object_model.data_types[dq];
+                        for ctor in &data_decl.ctors {
+                            acc.out.push((
+                                sid.to_owned(),
+                                field.clone(),
+                                IrValue::Ctor {
+                                    path: ctor.qname.clone(),
+                                    args: Vec::new(),
+                                },
+                                "enum_partition",
+                            ));
+                        }
+                    }
+                    _ => {
+                        if matches!(expr.ty, ResolvedType::Bool) {
+                            *acc.had_unbounded = true;
+                        }
+                    }
+                }
             } else if matches!(expr.ty, ResolvedType::Bool) {
                 *acc.had_unbounded = true;
             }
@@ -1214,6 +1270,95 @@ fn eval_side_expr_with_ov(
             missing_slots.extend(ms);
             Ok(None)
         }
+    }
+}
+
+pub(crate) fn collect_when_guard_fields(
+    ctx: &CompileCtx<'_>,
+    subj_type_qname: &str,
+    pname: &str,
+    expr: &TypedExpr,
+) -> BTreeSet<String> {
+    collect_expr_param_deps_root(ctx, subj_type_qname, pname, &BTreeMap::new(), expr).fields
+}
+
+fn expr_contains_quant(ctx: &CompileCtx<'_>, expr: &TypedExpr, depth: usize) -> bool {
+    if depth >= 8 {
+        return true;
+    }
+    match &expr.kind {
+        TypedExprKind::Quant { .. } => true,
+        TypedExprKind::ViewCall { view_qname, args } => {
+            args.iter().any(|a| expr_contains_quant(ctx, a, depth + 1))
+                || ctx
+                    .ir
+                    .visibility_cover
+                    .views
+                    .get(view_qname)
+                    .is_some_and(|v| expr_contains_quant(ctx, &v.body, depth + 1))
+        }
+        TypedExprKind::Unary { expr: inner, .. }
+        | TypedExprKind::FieldAccess { target: inner, .. }
+        | TypedExprKind::TupleIndex { target: inner, .. }
+        | TypedExprKind::Some(inner)
+        | TypedExprKind::Count(inner)
+        | TypedExprKind::Sum(inner)
+        | TypedExprKind::Rem { expr: inner, .. }
+        | TypedExprKind::Pow { base: inner, .. } => expr_contains_quant(ctx, inner, depth + 1),
+        TypedExprKind::Binary { lhs, rhs, .. }
+        | TypedExprKind::Index {
+            target: lhs,
+            index: rhs,
+        } => expr_contains_quant(ctx, lhs, depth + 1) || expr_contains_quant(ctx, rhs, depth + 1),
+        TypedExprKind::If {
+            cond,
+            then_branch,
+            else_branch,
+        } => {
+            expr_contains_quant(ctx, cond, depth + 1)
+                || expr_contains_quant(ctx, then_branch, depth + 1)
+                || expr_contains_quant(ctx, else_branch, depth + 1)
+        }
+        TypedExprKind::Let { value, body, .. } => {
+            expr_contains_quant(ctx, value, depth + 1) || expr_contains_quant(ctx, body, depth + 1)
+        }
+        TypedExprKind::Match { scrutinee, arms } => {
+            expr_contains_quant(ctx, scrutinee, depth + 1)
+                || arms
+                    .iter()
+                    .any(|a| expr_contains_quant(ctx, &a.body, depth + 1))
+        }
+        TypedExprKind::Tuple(items)
+        | TypedExprKind::ListLit(items)
+        | TypedExprKind::SetLit(items)
+        | TypedExprKind::Ctor { args: items, .. } => {
+            items.iter().any(|x| expr_contains_quant(ctx, x, depth + 1))
+        }
+        TypedExprKind::ListComp {
+            elem, iter, filter, ..
+        }
+        | TypedExprKind::SetComp {
+            elem, iter, filter, ..
+        } => {
+            expr_contains_quant(ctx, elem, depth + 1)
+                || expr_contains_quant(ctx, iter, depth + 1)
+                || filter
+                    .as_deref()
+                    .is_some_and(|f| expr_contains_quant(ctx, f, depth + 1))
+        }
+        TypedExprKind::FnCall { callee, args } => {
+            expr_contains_quant(ctx, callee, depth + 1)
+                || args.iter().any(|a| expr_contains_quant(ctx, a, depth + 1))
+        }
+        TypedExprKind::OwnedAll { owner, .. } => expr_contains_quant(ctx, owner, depth + 1),
+        TypedExprKind::Unit
+        | TypedExprKind::Bool(_)
+        | TypedExprKind::String(_)
+        | TypedExprKind::Int(_)
+        | TypedExprKind::Rat { .. }
+        | TypedExprKind::Fp { .. }
+        | TypedExprKind::None
+        | TypedExprKind::Var(_) => false,
     }
 }
 

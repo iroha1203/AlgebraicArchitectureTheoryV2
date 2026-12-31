@@ -101,13 +101,14 @@ pub fn detect_conclusion_injection(ident: &str) -> Option<&'static str> {
     None
 }
 
-/// 宣言識別子を検査し、結論注入であれば `conclusion_injection` エラー（exit 65）を返す。
-pub fn reject_conclusion_injection(
+/// 宣言識別子を検査し、結論注入であれば `out` へ `conclusion_injection` エラーを追加する。
+pub fn check_conclusion_injection_into(
     ident: &str,
     decl_kind: &str,
     span: Span,
     files: &[SourceFile],
-) -> LangResult<()> {
+    out: &mut Vec<LangError>,
+) {
     if let Some(reason) = detect_conclusion_injection(ident) {
         let mut err = LangError::invalid(
             "conclusion_injection",
@@ -121,6 +122,20 @@ pub fn reject_conclusion_injection(
             let lc = f.line_col(span.start);
             err = err.with_location(f.path.clone(), lc.line, lc.col);
         }
+        out.push(err);
+    }
+}
+
+/// 宣言識別子を検査し、結論注入であれば `conclusion_injection` エラー（exit 65）を返す。
+pub fn reject_conclusion_injection(
+    ident: &str,
+    decl_kind: &str,
+    span: Span,
+    files: &[SourceFile],
+) -> LangResult<()> {
+    let mut errs = Vec::new();
+    check_conclusion_injection_into(ident, decl_kind, span, files, &mut errs);
+    if let Some(err) = errs.into_iter().next() {
         return Err(err);
     }
     Ok(())

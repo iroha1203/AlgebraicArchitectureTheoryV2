@@ -6,9 +6,11 @@ mod complete;
 mod snapshot;
 
 use crate::ast::archmap::{
-    ArchMapFile, ArchMapItem, OriginKind, OriginMode, SnapshotDecl, SourceAnchor,
+    ArchMapFile, ArchMapItem, OriginKind, OriginMode, SnapshotDecl, SnapshotItem, SourceAnchor,
 };
-use crate::check::conclusion_injection::reject_conclusion_injection;
+use crate::check::conclusion_injection::{
+    check_conclusion_injection_into, reject_conclusion_injection,
+};
 use crate::check::dag::topo_sort_dag;
 use crate::check::schema::{CheckedSchemaCatalog, ResolvedType, span_err};
 use crate::error::{LangError, LangResult};
@@ -181,12 +183,65 @@ impl CheckedArchMap {
     }
 }
 
+fn check_all_archmap_conclusion_injections(
+    archmap_files: &[ArchMapFile],
+    files: &[SourceFile],
+) -> LangResult<()> {
+    let mut errs = Vec::new();
+    for af in archmap_files {
+        for m in &af.modules {
+            check_conclusion_injection_into(&m.name, "archmap", m.span, files, &mut errs);
+            for item in &m.items {
+                match item {
+                    ArchMapItem::Origin(o) => {
+                        check_conclusion_injection_into(&o.id, "origin", o.span, files, &mut errs);
+                    }
+                    ArchMapItem::Snapshot(s) => {
+                        check_conclusion_injection_into(
+                            &s.id, "snapshot", s.span, files, &mut errs,
+                        );
+                        for si in &s.items {
+                            if let SnapshotItem::Subject(subj) = si {
+                                check_conclusion_injection_into(
+                                    &subj.id, "subject", subj.span, files, &mut errs,
+                                );
+                            }
+                        }
+                    }
+                    ArchMapItem::Interpretation(it) => {
+                        check_conclusion_injection_into(
+                            &it.id,
+                            "interpretation",
+                            it.span,
+                            files,
+                            &mut errs,
+                        );
+                        for b in &it.branches {
+                            check_conclusion_injection_into(
+                                &b.id, "branch", b.span, files, &mut errs,
+                            );
+                        }
+                    }
+                    ArchMapItem::Trace(tr) => {
+                        check_conclusion_injection_into(&tr.id, "trace", tr.span, files, &mut errs);
+                    }
+                }
+            }
+        }
+    }
+    if let Some(combined) = LangError::combine(errs) {
+        return Err(combined);
+    }
+    Ok(())
+}
+
 pub fn check_archmap_files(
     archmap_files: &[ArchMapFile],
     catalog: &CheckedSchemaCatalog,
     workspace_default_snapshot: Option<&str>,
     files: &[SourceFile],
 ) -> LangResult<CheckedArchMap> {
+    check_all_archmap_conclusion_injections(archmap_files, files)?;
     let mut origins = BTreeMap::new();
     let mut raw_snaps: BTreeMap<String, (&SnapshotDecl, Vec<String>)> = BTreeMap::new();
     let mut raw_interps = Vec::new();

@@ -31,6 +31,7 @@ pub(crate) struct RestoredCandidate {
     pub(crate) entry: CandidateEntry,
     pub(crate) cost: IrRat,
     pub(crate) changed_count: usize,
+    pub(crate) l1_delta: IrRat,
     pub(crate) reeval_ok: bool,
     pub(crate) detail_msg: String,
 }
@@ -75,6 +76,7 @@ pub(crate) fn restore_and_reeval_candidate(
     let mut assignments = BTreeMap::new();
     let mut changed_scope: BTreeSet<(String, String)> = BTreeSet::new();
     let mut total_cost = IrRat::from_int(BigInt::from(0));
+    let mut l1_delta = IrRat::from_int(BigInt::from(0));
 
     let reconstructed = if !prob.discrete_params.is_empty() {
         Some(reconstruct_discrete_assignments(prob, param_lits)?)
@@ -108,15 +110,26 @@ pub(crate) fn restore_and_reeval_candidate(
         let key = (slot.subject_id.clone(), slot.field_name.clone());
         overlay.insert_known(key.clone(), ir_val.clone());
         assignments.insert(key.clone(), ir_val.clone());
-        let is_changed = !slot.baseline.as_ref().is_some_and(|b| {
-            let norm_b = normalize_value_for_type(b, &slot.field_ty);
-            values_equal(&norm_b, &ir_val)
-        });
+        let norm_baseline = slot
+            .baseline
+            .as_ref()
+            .map(|b| normalize_value_for_type(b, &slot.field_ty));
+        let is_changed = !norm_baseline
+            .as_ref()
+            .is_some_and(|norm_b| values_equal(norm_b, &ir_val));
         if is_changed {
             changed_scope.insert(key);
             total_cost = total_cost
                 .checked_add(&slot.cost)
                 .ok_or_else(|| EvalError::invalid("zero denominator in rational"))?;
+            if let Some(delta) = norm_baseline
+                .as_ref()
+                .and_then(|norm_b| numeric_abs_diff(norm_b, &ir_val))
+            {
+                l1_delta = l1_delta
+                    .checked_add(&delta)
+                    .ok_or_else(|| EvalError::invalid("zero denominator in rational"))?;
+            }
         }
     }
 
@@ -189,6 +202,7 @@ pub(crate) fn restore_and_reeval_candidate(
         entry,
         cost: total_cost,
         changed_count: changed_scope.len(),
+        l1_delta,
         reeval_ok,
         detail_msg,
     })
@@ -423,11 +437,31 @@ fn is_unit_ir_value(val: &IrValue, domain: &CoeffDomain) -> bool {
     }
 }
 
+fn numeric_abs_diff(a: &IrValue, b: &IrValue) -> Option<IrRat> {
+    let to_rat = |v: &IrValue| -> Option<(BigInt, BigInt)> {
+        match v {
+            IrValue::Int(n) => Some((n.clone(), BigInt::from(1u8))),
+            IrValue::Rat(r) => Some((r.num().clone(), r.den().clone())),
+            _ => None,
+        }
+    };
+    let (an, ad) = to_rat(a)?;
+    let (bn, bd) = to_rat(b)?;
+    let diff_num = &an * &bd - &bn * &ad;
+    let abs_num = if diff_num < BigInt::zero() {
+        -diff_num
+    } else {
+        diff_num
+    };
+    IrRat::try_new(abs_num, &ad * &bd)
+}
+
 pub(crate) fn sort_and_reindex_candidates(items: &mut [RestoredCandidate]) {
     items.sort_by(|a, b| {
         a.cost
             .cmp_math(&b.cost)
             .then_with(|| a.changed_count.cmp(&b.changed_count))
+            .then_with(|| a.l1_delta.cmp_math(&b.l1_delta))
             .then_with(|| a.entry.label.cmp(&b.entry.label))
     });
     for (idx, item) in items.iter_mut().enumerate() {
@@ -504,6 +538,15 @@ mod tests {
     use archsig_ir::UndeterminedCode;
 
     fn dummy_cand(label: &str, cost: IrRat) -> RestoredCandidate {
+        dummy_cand_with_delta(label, cost, 0, IrRat::from_int(BigInt::from(0)))
+    }
+
+    fn dummy_cand_with_delta(
+        label: &str,
+        cost: IrRat,
+        changed_count: usize,
+        l1_delta: IrRat,
+    ) -> RestoredCandidate {
         RestoredCandidate {
             entry: CandidateEntry {
                 index: 99,
@@ -514,9 +557,26 @@ mod tests {
                 payload: WireJson::Null,
             },
             cost,
-            changed_count: 0,
+            changed_count,
+            l1_delta,
             reeval_ok: true,
             detail_msg: String::new(),
+        }
+    }
+
+    #[test]
+    fn sort_and_reindex_prefers_smaller_l1_delta_over_lexicographic_label() {
+        let cost = IrRat::from_int(BigInt::from(1));
+        let mut items = vec![
+            dummy_cand_with_delta("d_db=-100", cost.clone(), 1, IrRat::from_i64(100)),
+            dummy_cand_with_delta("d_db=-50", cost.clone(), 1, IrRat::from_i64(50)),
+            dummy_cand_with_delta("d_db=-51", cost.clone(), 1, IrRat::from_i64(51)),
+        ];
+        sort_and_reindex_candidates(&mut items);
+        let labels: Vec<&str> = items.iter().map(|c| c.entry.label.as_str()).collect();
+        assert_eq!(labels, vec!["d_db=-50", "d_db=-51", "d_db=-100"]);
+        for (i, c) in items.iter().enumerate() {
+            assert_eq!(c.entry.index, i);
         }
     }
 

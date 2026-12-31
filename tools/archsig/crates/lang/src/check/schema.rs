@@ -4,7 +4,9 @@ use crate::ast::schema::{
     AlignDecl, ArrowDecl, DataDecl, EntityDecl, FieldDecl, SchemaDecl, SchemaFile, SchemaItem,
 };
 use crate::ast::types::TypeRef;
-use crate::check::conclusion_injection::reject_conclusion_injection;
+use crate::check::conclusion_injection::{
+    check_conclusion_injection_into, reject_conclusion_injection,
+};
 use crate::check::dag::topo_sort_dag;
 use crate::check::type_resolve::{
     OwnerContext, ResolveTypeCtx, TypeDeclKind, check_recursive_data_types, resolve_type_expr,
@@ -211,10 +213,62 @@ struct OwnershipTables {
     arrow_owners: HashMap<String, String>,
 }
 
+fn check_all_schema_conclusion_injections(
+    schema_files: &[SchemaFile],
+    files: &[SourceFile],
+) -> LangResult<()> {
+    let mut errs = Vec::new();
+    for sf in schema_files {
+        for s in &sf.schemas {
+            check_conclusion_injection_into(&s.name, "schema", s.span, files, &mut errs);
+            for item in &s.items {
+                match item {
+                    SchemaItem::Entity(e) => {
+                        check_conclusion_injection_into(
+                            &e.name, "entity", e.span, files, &mut errs,
+                        );
+                        for f in &e.fields {
+                            check_conclusion_injection_into(
+                                &f.name, "field", f.span, files, &mut errs,
+                            );
+                        }
+                    }
+                    SchemaItem::Arrow(a) => {
+                        check_conclusion_injection_into(&a.name, "arrow", a.span, files, &mut errs);
+                        for f in &a.fields {
+                            check_conclusion_injection_into(
+                                &f.name, "field", f.span, files, &mut errs,
+                            );
+                        }
+                    }
+                    SchemaItem::Data(d) => {
+                        check_conclusion_injection_into(&d.name, "data", d.span, files, &mut errs);
+                        for c in &d.ctors {
+                            check_conclusion_injection_into(
+                                &c.name,
+                                "constructor",
+                                c.span,
+                                files,
+                                &mut errs,
+                            );
+                        }
+                    }
+                    SchemaItem::Align(_) => {}
+                }
+            }
+        }
+    }
+    if let Some(combined) = LangError::combine(errs) {
+        return Err(combined);
+    }
+    Ok(())
+}
+
 pub fn check_schema_files(
     schema_files: &[SchemaFile],
     files: &[SourceFile],
 ) -> LangResult<CheckedSchemaCatalog> {
+    check_all_schema_conclusion_injections(schema_files, files)?;
     let mut raw_schemas: BTreeMap<String, SchemaDecl> = BTreeMap::new();
     for sf in schema_files {
         for s in &sf.schemas {

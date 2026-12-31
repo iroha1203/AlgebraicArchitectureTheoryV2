@@ -341,6 +341,13 @@ fn infer_default_next_actions(
             reason: "inspect counterexample and violation details".to_owned(),
         }];
         let target_lm = infer_law_module_for_next_actions(ctx.ir, &args.inputs_doc, &args.findings);
+        let snap_opt = match &args.inputs_doc {
+            WireJson::Obj(m) => m.get("snapshot").and_then(|v| match v {
+                WireJson::Str(s) if !s.is_empty() => Some(s.as_str()),
+                _ => None,
+            }),
+            _ => None,
+        };
         if let Some(ch_qname) = ctx
             .ir
             .change_model
@@ -349,8 +356,12 @@ fn infer_default_next_actions(
             .find(|c| target_lm.as_deref().is_none_or(|lm| c.module == lm))
             .map(|c| c.qname.clone())
         {
+            let mut cmd = format!("archsig solve --change {ch_qname}");
+            if let Some(snap) = snap_opt {
+                cmd.push_str(&format!(" --snapshot {snap}"));
+            }
             acts.push(NextAction::RunCommand {
-                command: format!("archsig solve --change {ch_qname}"),
+                command: cmd,
                 reason: "synthesize a concrete repair patch for the violated invariant(s)"
                     .to_owned(),
             });
@@ -378,6 +389,28 @@ fn infer_default_next_actions(
         ];
     }
     Vec::new()
+}
+
+fn attach_non_default_limits(
+    mut inputs_doc: WireJson,
+    limits: &archsig_common::limits::ShigureLimitConfig,
+) -> WireJson {
+    let default_limits = archsig_common::limits::ShigureLimitConfig::default();
+    let mut overrides = archsig_ir::WireJsonObject::new();
+    for &key in archsig_common::limits::SHIGURE_LIMIT_KEYS {
+        if let (Some(cur), Some(def)) = (limits.get(key), default_limits.get(key))
+            && cur != def
+        {
+            overrides.insert(key.to_owned(), WireJson::Nat(cur));
+        }
+    }
+    if !overrides.is_empty()
+        && let WireJson::Obj(ref mut map) = inputs_doc
+        && map.get("limit_overrides").is_none()
+    {
+        map.insert("limit_overrides".to_owned(), WireJson::Obj(overrides));
+    }
+    inputs_doc
 }
 
 /// 統一出力封筒 + `EvidenceDoc` を構築・検証し、ハンドルストアと第 1 段キャッシュへ保存する。
@@ -422,6 +455,7 @@ pub fn finalize_compute_outcome(
         law_module.as_deref(),
         filtered_next_actions,
     );
+    let inputs_doc = attach_non_default_limits(args.inputs_doc, &ctx.ir.limits);
 
     finalize_and_persist_outcome(FinalizeOutcomeArgs {
         handle,
@@ -450,7 +484,7 @@ pub fn finalize_compute_outcome(
         applicability_checks: args.applicability_checks,
         certificates: args.certificates,
         reevaluation_doc: args.reevaluation_doc,
-        inputs_doc: args.inputs_doc,
+        inputs_doc,
     })
 }
 
@@ -465,6 +499,7 @@ pub fn finalize_interrupted(
     inputs_doc: WireJson,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
     let handle = compute_outcome_handle(ctx, command, canonical_args);
+    let inputs_doc = attach_non_default_limits(inputs_doc, &ctx.ir.limits);
     finalize_interrupted_outcome(InterruptedOutcomeArgs {
         handle,
         display_command: command,

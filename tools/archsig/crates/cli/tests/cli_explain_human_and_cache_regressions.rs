@@ -1100,3 +1100,146 @@ law FinLaw using Fin {
     );
     Ok(())
 }
+
+#[test]
+fn limit_override_preserves_ir_digest_handle_reusability_cache_isolation_and_explain_rerun() -> TRes
+{
+    let ws = TempWs::new("limit_ir_digest_stability")?;
+    let schema = r#"
+schema LimS version 1 {
+  entity Svc "service" {
+    db_ms: Z "db timeout";
+    req_ms: Z "request timeout";
+  }
+}
+"#;
+    let law = r#"
+law LimL using LimS {
+  invariant required within_budget(s: Svc) { s.db_ms <= s.req_ms and s.db_ms >= 50 }
+  change tune_db(s: Svc, d: Z) {
+    fix s.req_ms;
+    allow s.db_ms = s.db_ms + d cost 1;
+    goal d >= -200 and d <= 0;
+  }
+}
+"#;
+    let map = r#"
+archmap LimM using LimS {
+  origin o1 observed via static_analysis @ "src/main.rs:1-2";
+  snapshot s0 by o1 {
+    subject api: Svc { db_ms = 300; req_ms = 250; }
+  }
+}
+"#;
+    ws.setup_ws(schema, law, map)?;
+    assert_eq!(cli(&ws, &["lock"]).exit_code, 0);
+
+    // 1. Run solve with non-default --limit max_enum_points=4096
+    let solve_big = cli(
+        &ws,
+        &[
+            "solve",
+            "--limit",
+            "max_enum_points=4096",
+            "--change",
+            "LimL.tune_db",
+            "--snapshot",
+            "s0",
+        ],
+    );
+    assert_eq!(solve_big.exit_code, 0, "stdout={}", solve_big.stdout);
+    let env_big = parse_env(&solve_big)?;
+    let handle_big = env_big.handle.clone().expect("solve handle");
+
+    // 2. verify --on <h>#0 WITHOUT --limit must succeed (no stale_handle exit 65)
+    let ver_on = cli(
+        &ws,
+        &[
+            "verify",
+            "--snapshot",
+            "s0",
+            "--on",
+            &format!("{handle_big}#0"),
+        ],
+    );
+    assert_eq!(
+        ver_on.exit_code, 0,
+        "verify --on without --limit must not fail with stale_handle: {}",
+        ver_on.stdout
+    );
+
+    // 3. explain <h> WITHOUT --limit must report ir_sync=matched (no false drifted warning)
+    let exp_ok = cli(&ws, &["explain", &handle_big]);
+    assert_eq!(exp_ok.exit_code, 0, "stdout={}", exp_ok.stdout);
+    let env_exp_ok = parse_env(&exp_ok)?;
+    assert_eq!(
+        wire_field(&env_exp_ok.findings[0].detail, "ir_sync"),
+        Some(&WireJson::Str("matched".to_owned())),
+        "explain without --limit must match ir_digest: {:?}",
+        env_exp_ok.findings
+    );
+
+    // 4. Cache isolation: smaller --limit max_enum_points=4 must NOT reuse cached solve_big result
+    let solve_small = cli(
+        &ws,
+        &[
+            "solve",
+            "--limit",
+            "max_enum_points=4",
+            "--change",
+            "LimL.tune_db",
+            "--snapshot",
+            "s0",
+        ],
+    );
+    assert_eq!(
+        solve_small.exit_code, 2,
+        "smaller --limit must not hit larger-limit cache: {}",
+        solve_small.stdout
+    );
+    let env_small = parse_env(&solve_small)?;
+    assert_ne!(env_small.handle, env_big.handle);
+
+    // 5. After real .archmap drift, verify --on returns stale_handle (65) and explain includes --limit in rerun command
+    ws.write(
+        "maps/m.archmap",
+        r#"
+archmap LimM using LimS {
+  origin o1 observed via static_analysis @ "src/main.rs:1-2";
+  snapshot s0 by o1 {
+    subject api: Svc { db_ms = 320; req_ms = 250; }
+  }
+}
+"#,
+    )?;
+    let ver_stale = cli(
+        &ws,
+        &[
+            "verify",
+            "--snapshot",
+            "s0",
+            "--on",
+            &format!("{handle_big}#0"),
+        ],
+    );
+    assert_eq!(ver_stale.exit_code, 65, "stdout={}", ver_stale.stdout);
+    assert_eq!(parse_env(&ver_stale)?.issues[0].code, "stale_handle");
+
+    let exp_drift = cli(&ws, &["explain", &handle_big]);
+    assert_eq!(exp_drift.exit_code, 0, "stdout={}", exp_drift.stdout);
+    let env_drift = parse_env(&exp_drift)?;
+    assert_eq!(
+        wire_field(&env_drift.findings[0].detail, "ir_sync"),
+        Some(&WireJson::Str("drifted".to_owned()))
+    );
+    assert!(
+        env_drift.next_actions.iter().any(|a| matches!(
+            a,
+            archsig_ir::NextAction::RunCommand { command, .. }
+                if command.contains("--limit max_enum_points=4096")
+        )),
+        "drifted explain next_actions must preserve --limit override: {:?}",
+        env_drift.next_actions
+    );
+    Ok(())
+}
