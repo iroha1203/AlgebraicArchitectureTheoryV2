@@ -9,6 +9,194 @@
 [n36]: ../../docs/note/n1036_nonlinear_minimal_realization_and_law_discovery.md
 [n40]: ../../docs/note/n1040_ten_problems_of_aat_and_shigure.md
 
+<a id="conductor"></a>
+## 22　第10回　整除条件を満たしても実現できない最後の倍率
+
+[開予想] **問いと[事前予測](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/issues/8626#issuecomment-8242934831)。** [§21.1](#sha) の位数を払った後も、符号を許した実現しかないかもしれない。いつからなら必ず実現できるか。最適な枠の形は限定しない。
+
+[紙上証明済み・査読通過] **入力と測り方。** 一つの枠が供給する量を非零の非負整数列で表す。列を並べた有限行列 $`A`$ と非零の整数需要 $`b`$ を固定する。$`b`$ が列の張る錐にない場合は正の倍率では実現できない。そうでなければ、$`b`$ を含む最小の面の外の列を取り除く。支持する一次式を足してみれば、非負の実現には使えない。残った列はすべて同時に正の係数で使える。実際、$`b`$ は相対内部にあり、全列の和の十分小さい正の倍を引ける。
+
+[紙上証明済み・査読通過] 残った表を改めて $`A`$ と書く。全列が整数で生成する格子を $`L`$、$`b`$ の正の倍で初めて $`L`$ に入る倍率を $`g`$、$`t=gb`$ とする。$`g`$ は有理係数での実現の分母を払えば存在し、符号を許した実現の倍率は $`g`$ の倍数である。以下は正規化した後の量である。
+
+```math
+ \begin{aligned}
+ S&=\{k\in\mathbb N:\exists x\in\mathbb N^n,\ Ax=kt\},
+ & C&=\min\{c\in\mathbb N:c+\mathbb N\subset S\},\\
+ \Delta&=\max_{B}[L:\mathbb Z B],
+ & D&=\max_{B:\, B^{-1}t\ge0}
+            \min\{q\ge1:q B^{-1}t\in\mathbb Z^{\operatorname{rank}A}\}.
+
+ \end{aligned} \tag{39}
+```
+
+[紙上証明済み・査読通過] $`\mathbb N`$ は0を含み、$`n`$ は列数、$`B`$ は極大な独立列集合、$`B^{-1}t`$ はその基底での座標である。$`q`$ は整数とする。$`C`$ の存在も以下で示す。$`\Delta`$ は $`L`$ の基底で測った最大の絶対行列式である。元の表から独立な行を選んだ場合はその最大絶対値を非零な最大次数の小行列式の最大公約数で割る。これは行を選ぶ写像が列空間上で単射であり、最大公約数が像の格子指数になるためである。$`D\le\Delta`$ だが、等しいとは限らない。
+
+| $`C`$ の上界の予測 | 七つの五角形 | 一枠で0、4、5個 |
+| --- | ---: | ---: |
+| 分母だけで $`(D-1)(D-2)`$ | 0 | 12 |
+| 類の数だけで $`\Delta-1`$ | 63 | 4 |
+| 類と境界までの距離で $`(\Delta-1)(\Delta-2)`$ | 3906 | 12 |
+| 実測 | 6 | 12 |
+
+[反証済み no-go] **分母だけでは足りない。** 奇数個 $`h`$ の五角形を用意し、各五角形の一点と共通の中心を一本ずつで結ぶ。辺の両端に1を供給し、全員の需要を1とする。中心からある五角形への本数を $`a`$、各人の要求を $`k`$ とする。周上の本数は交互に $`(k-a)/2,(k+a)/2`$ となり、指定点で前者が二つ重なる。非負実数解は中心からの本数が非負で和が $`k`$ となる単体。全ての頂点の分母は $`h\gt1`$ で2。整数なら中心からの各本数は $`k`$ と同じ偶奇である。符号を許せば奇数 $`h`$ 個の奇数の和を1にできる。従って $`g=1,\ S=\langle 2,h\rangle,\ C=h-1`$。$`h=3`$ がこの族での最初の失敗である。
+
+[紙上証明済み・査読通過] このグラフで $`\Delta=2^{h-1}`$。連結非二部グラフの両端の列が生成する格子は総和が偶数の全ベクトル。実際、偶数長の歩道に沿って列を交互に足し引きすれば任意の二点の差が作れる。正方の非特異な部分表は各連結成分が頂点と同数の辺を持ち、唯一の閉路は奇数長である。葉を外して行列式を展開すると、残る閉路の絶対行列式は偶数長なら0、奇数長なら2である。全ての五角形と中心からの一本を選べば成分数は最大の $`h`$ になる。
+
+[反証済み no-go] **類の数だけでも足りない。** $`m\ge2`$ とし、
+$`A=((1,0),(1,m-1),(1,m))`$ と列を並べ、$`t=b=(1,1)`$ とする。$`L=\mathbb Z^2,\ \Delta=D=m`$。一枠平均一個ちょうどの実現では $`S=\langle m-1,m\rangle`$。品物を供給する枠の数が全枠数を超えないので、残りを供給数が零の枠で補える。$`m-1`$ を法とする剰余 $`j=0,\ldots,m-2`$ の最初の元は $`jm`$、従って $`C=(m-1)(m-2)`$。$`m=5`$ では11が欠ける。既に $`m=4`$ で第二説は破れ、下の上界により $`\Delta`$ に関して最小である。
+
+<a id="smallbasis"></a>
+### 22.1　どの列に零が現れても小さい件数で群を生成できる
+
+[紙上証明済み・査読通過] **補題41。** 階数 $`d\ge1`$ の格子 $`M`$ とその整数値一次式 $`u_1,\ldots,u_n`$ を取る。$`K=\{z\in M_{\mathbb R}:u_i(z)\ge0\ (\forall i)\}`$ は内部を持ち、直線を含まないとする。$`M`$ の基底を $`K`$ 内から選び、各基底元 $`z`$ について全ての一次式 $`l`$ に対し、同時に
+
+```math
+ |l(z)|\ \le\
+        H(l)=\max_{|I|=d-1}
+                   |\det(l,(u_i)_{i\in I})|                         \tag{40}
+```
+
+を満たせる。行列式は $`M`$ の基底で測る。$`l`$ は実係数でよい。
+
+[紙上証明済み・査読通過] **証明。** $`d=1`$ は錐に向いた原始元を取ればよい。以下 $`d\ge2`$。任意の端の半直線の原始元 $`r`$ を選ぶ。$`I_0=\{i:u_i(r)=0\}`$ の中に $`d-1`$ 本の独立な式があり、これらと $`l`$ の行列式は $`l(r)`$ の非零整数倍。よって $`r`$ は (40) を満たす。
+
+[紙上証明済み・査読通過] $`\bar M=M/\mathbb Zr`$ に移る。像の錐は $`I_0`$ の式だけで定まり、内部を持ち直線を含まない。実際、他の式は $`r`$ を十分足せば全て満たせて、$`I_0`$ の式は商の双対を張る。帰納法で選んだ商の基底元 $`\bar z`$ を一つ取り、任意の整数の持ち上げから $`r`$ の整数倍を足し引きして、錐に入る最初の $`z`$ を選ぶ。$`z-r`$ で破れる式を $`u_j`$ とすると
+
+```math
+        h=u_j(r)\ge1,\qquad 0\le u_j(z)\le h-1.
+```
+
+[紙上証明済み・査読通過] $`l'=hl-l(r)u_j`$ は商に降りる。$`I\subset I_0,\ |I|=d-2`$ について、$`r`$ と商の基底の持ち上げを並べた基底で最初の列を展開すると
+
+```math
+ \left|\det_{\bar M}(l',(u_i)_{i\in I})\right|
+   =\left|\det_M(u_j,l,(u_i)_{i\in I})\right|\le H(l).
+```
+
+[紙上証明済み・査読通過] 商での (40) から $`|l'(\bar z)|\le H(l)`$。従って
+$`h|l(z)|\le H(l)+(h-1)H(l)`$。各持ち上げと $`r`$ は格子の基底をなし、選び方は $`l`$ に依存しない。$`\square`$
+
+[紙上証明済み・査読通過] **定理42。** (39) の正の元のうち $`\Delta`$ 以下のものの最大公約数は1である。特に $`m=\min(S\setminus\{0\})`$ とおくと
+
+```math
+ \boxed{\quad C\le(m-1)(\Delta-1)\le(\Delta-1)(\Delta-2)
+                     \quad(\Delta\ge2).\quad}                     \tag{41}
+```
+
+[紙上証明済み・査読通過] $`\Delta=1`$ なら $`C=0`$。最後の上界は各 $`\Delta`$ で最良である。さらに $`m\ge2`$ のとき、$`S`$ の加法に関する極小生成元は全て $`(m-1)\Delta`$ 以下である。
+
+[紙上証明済み・査読通過] **証明。** $`A`$ を $`L`$ の基底で書く。写像 $`F=(A,-t):\mathbb Z^{n+1}\to L`$ は全射。核を $`M`$、座標を $`(x,k)`$ とし、$`u_i=x_i,\ l=k`$ として補題41を適用する。$`x\ge0`$ の錐には全ての $`x_i`$ が正の点があり、原点以外で $`k\gt0`$ である。$`d=n+1-\operatorname{rank}A`$。$`F`$ の行に $`k`$ と $`d-1`$ 本の座標を加えてできる正方行列の絶対行列式を二通りに読む。
+
+* $`L`$ の基底の持ち上げと $`M`$ の基底で書けば、左上が単位行列、右上が零。従って (40) の右辺で使った行列式の絶対値になる。
+* 座標の行で展開すれば、選ばなかった列の $`A`$ での最大次数の小行列式の絶対値になる。
+
+[紙上証明済み・査読通過] よって $`H(k)=\Delta`$。$`t\in L`$ なので $`k:M\to\mathbb Z`$ は全射。補題41の基底上の $`k`$ の値は1から $`\Delta`$ で、最大公約数は1となる。$`\Delta\ge2`$ なら $`m\le\Delta-1`$。$`m`$ を法としてこの基底の値を一つずつ足せば全ての剰余に到達し、最短なら同じ剰余を二度通らない。従って各剰余で最初の元は $`(m-1)\Delta`$ 以下。最後に欠け得るのはそこから $`m`$ を引いた値までであり、各剰余の最初の元と $`m`$ で全体が生成される。$`m=1`$ なら初めから全て通る。§22 の品物の例で等号、$`\Delta=1`$ なら一列 $`(1)`$ で足りる。$`\square`$
+
+[紙上証明済み・査読通過] **二つの行き詰まりと解消。** 基底解を別々に繰り返す証明では、五角形の頂点解が全て偶数倍を要求し、奇数を永久に作れない。これは分母だけの強化の反証である。次に符号を許したまま商の生成元を任意に戻すと、負の座標は $`k`$ を大きくしても消えないことがある。例えば $`x_1+x_2=2x_3`$ の錐で、$`r=(2,0,1)`$ に沿った商の正の原始元の持ち上げ $`(-1,1,0)`$ は何倍しても錐に入らない。$`r`$ を一つ足せば $`(1,1,1)`$ になる。任意の持ち上げを使う一手の失敗で、(40) は**最初の**整数の持ち上げを用いて解消した。第三説そのものには証明の壁は残らない。
+
+<a id="residueproof"></a>
+### 22.2　独立反証から得た別証と境界
+
+[紙上証明済み・査読通過] **法を一つ固定する別証。** 補題41を使わず、$`S\cap[1,\Delta]`$ の全てを割る素数 $`p`$ がないことを示す。定理42の $`K,M,k`$ を用いる。各端の半直線の原始元 $`r`$ は $`1\le k(r)\le\Delta`$ を満たす。そこで消える独立な $`d-1`$ 本の座標と $`k`$ の行列式が $`k(r)`$ の非零整数倍だからである。
+
+[紙上証明済み・査読通過] そのような素数があると仮定する。$`K`$ の面 $`F`$ で $`M_F=M\cap\operatorname{span}_{\mathbb R}F`$ 上の $`k\bmod p`$ が非零なもののうち、次元 $`s`$ が最小のものを取る。$`k`$ の全射性から存在し $`s\ge2`$ である。面 $`F`$ の各余次元一の面を切る座標は、$`M_F`$ 上で法 $`p`$ で $`k`$ に比例する。実際、座標を原始化した式の整数核がその小さい面の格子であり、法 $`p`$ でも余次元一。その上で $`k`$ が消える。
+
+[紙上証明済み・査読通過] $`F`$ 内の端の半直線 $`r`$ を取る。$`F`$ 上で消える独立な $`d-s`$ 座標と、$`r`$ を含む余次元一の面を $`F`$ 上で切る独立な $`s-1`$ 座標を選ぶ。$`M_F`$ は飽和しているので、$`r`$ を含むその基底を $`M`$ の基底に延ばせる。選んだ座標と $`k`$ の絶対行列式には、$`k(r)`$ と、後半の座標の $`M_F/\mathbb Zr`$ 上での絶対行列式とが因子として現れる。後者は法 $`p`$ で階数が高々1の行列なので $`p^{s-2}`$ の倍数。従って $`k(r)\le\Delta/p^{s-2}`$ である。
+
+[紙上証明済み・査読通過] $`F`$ 内の独立な $`s`$ 本の端の原始元により、$`p\nmid k(y)`$ を満たす $`y\in M_F`$ とその反対を実係数表示する。それぞれ係数の床を引く。二つの小数部分の和は各成分で高々1なので、片方の係数和は $`s/2`$ 以下。得られる格子点 $`y'`$ は $`F`$ 内にあり、$`p\nmid k(y')`$。しかも
+$`0\lt k(y')\le s\Delta/(2p^{s-2})\le\Delta`$ で矛盾する。$`\square`$
+
+[紙上証明済み・査読通過] **第一説を破る最小の指数。** $`\Delta\le2`$ は (41) で済む。$`\Delta=3`$ では $`D=3`$ なら同じ式、$`D=1`$ なら単発で通る。$`D=2`$ で単発が通らないと仮定すると、端の原始元の高さは全て2。実際、$`k=1`$ の切断の頂点では正の座標に対応する列が独立であり（従属なら両側に動く）、その分母が原始元の高さである。別証で $`p=2`$ とし、端で全て偶数であることだけを使って最小の面まで進む。$`2\le3/2^{s-2}`$ より $`s=2`$。端の高さが2なので正負の小数部分で得る奇数は2以下、従って1となり矛盾。三つの五角形で $`\Delta=4`$ の最小値を取る。
+
+[有限計算で支持された予想] **何を壊しにいったか。** [独立探索](#check10) は階数1から7の21546例。列の張る格子が真部分格子のもの915例、正の基底解を持たないもの269例、基底解の分母の最大公約数が1を超えるもの1420例、後二条件が重なるもの23例を含む。入力の半直線上で格子の原始元に直し、必要なときだけ自由変数を列挙して $`\Delta`$ 以下の最大公約数を検査した。例えば列 $`(2,4),(1,0),(2,1)`$、$`t=(1,1)`$ は基底解の分母が4と6で、三列を一度ずつ足した5が効く。全倍率の総当たりではない。原始元からその整数倍への (41) の最後の上界は、実現を整数倍すれば移る。
+
+[反証済み no-go] **構造条件の境界。** 列 $`(2)`$ と $`b=1`$ では $`g=2`$。元の単位のままでは奇数は永久に通らない。列 $`(2,0),(0,1),(1,1)`$ と $`b=(1,0)`$ では全列での格子は $`\mathbb Z^2`$ だが、最小面の列だけならやはり $`g=2`$ となる。全体での整除条件をそのまま使うには、相対内部という条件が効く。全格子で一つの面の格子を誤るには、錐の次元が少なくとも2で、面外の列が少なくとも二つ必要である。面外が一本だけならその方向の値を零にする符号付き和でも使えない。
+
+<a id="tworeadings"></a>
+## 23　枠を提供する側と受ける側で同じ表を使う
+
+[紙上証明済み・査読通過] **定理43。** 種類別の個数を列 $`a_j`$ に書いた全ての満杯の処理を固定する。全列は同じ正の単価ベクトル $`w`$ で $`w^{\mathsf T}a_j=1`$ を満たす。使える枠はこれらか、成分ごとにそれ以下のものとする。各単位の品目数を $`b`$、枠数を正の整数 $`B=w^{\mathsf T}b`$ とする。$`b`$ は錐に属し、(39) と同じく最小面で $`g,\Delta,S`$ を測る。変更後の需要が $`qb`$ になるとき、次の二つの可否はともに $`q\in gS`$ で決まる。ここで $`q\ge1`$、$`gS=\{gk:k\in S\}`$ とする。
+
+[紙上証明済み・査読通過] **B　予約の撤回。** 各列 $`a_j`$ の資源を使う予約が少なくとも $`qB`$ 件ずつある。総数を $`N_q`$ とする。各予約を残すか、単価1で取り消すか選ぶ。資源別の容量は $`qb`$。どれかの容量を超える極小の予約集合を辺とする。これは既に与えられた障害表がこの形である場合の [§16](#localprice) の最小横断数である。残った予約の列数ベクトルを $`x`$ とすれば
+
+```math
+ N_q-\tau=\max\{\mathbf1^{\mathsf T}x:Ax\le qb,\ x\in\mathbb N^n\}
+ \le qB,\qquad
+             \tau=N_q-qB\ \Longleftrightarrow\ q\in gS.             \tag{42}
+```
+
+[紙上証明済み・査読通過] ここでは面を取る前の全列を使う。最初の不等式は単価で足せば出る。従って各予約の数は十分で、等号は全ての容量を使い切ることと同値。列ごとに自分の予約を全て使える必要はなく、$`\min_{i:a_{ij}\gt0}\lfloor qb_i/a_{ij}\rfloor`$ 件まで用意すればよい。これより少ない供給では別に上限が要る。実際、一種類一列 $`(1)`$ でも二件を要求して一件しかなければ足りない。
+
+[紙上証明済み・査読通過] **C　整数での同時処理と係数変更。** 受ける側には同じ $`qb`$ 個の品目があり、各品目を一度ずつ、$`qB`$ 枠で処理する。どの枠にも収まらない極小の品目集合を辺とし、各品目を一つの Atom、階数1として [式 (36)](#commonimage) を使う。各枠の座標を選ぶのが整数の実現である。正の重みと総量の等号から全ての座標が満杯となり、どの列を何回用いたかを数えれば $`Ax=qb`$。逆にその回数だけ各列を使って同じ種類の品目を任意の順で埋めればよい。よって整数での実現があるのも $`q\in gS`$ の場合に限る。品目が一種類の中で交換可能であることをここで使った。
+
+[紙上証明済み・査読通過] $`B\ge5`$ で一単位の競合表が弱 $`2^{B-1}`$ 色で塗れるとする。各単位を別の色群で塗れば、$`q2^{B-1}\le2^{qB-1}`$ なので、定理36から任意の正の対角成分で全ての $`\mathbb Z_p`$ と実数で実現がある。従って $`\mathbb Z[u,v,w]`$ 上で [§21.2](#basechange) の方向を用いたとき、正の点を介した各係数変更で同節の補正なしの部分操作の定義域が交換する条件も $`q\in gS`$ である。交換しないときの定義域は元で零、変更後で全体。ここで補正量を許した形に替えると、元が $`uR`$ となる。$`u=p`$ として $`\mathbb Z_p`$ またはその非零な剰余環に移せば差が残り、$`u`$ が単元となる変更では補正で差が消える。一次までの原点の試験（$`p\gt qB`$）はこの差を検出する。$`\square`$
+
+<a id="read10"></a>
+### 23.1　いくつの予約を取り消すかが近傍から正確に読めるまで
+
+[紙上証明済み・査読通過] **読解条件。** $`g`$ と $`\Delta\le M`$ の保証、$`q,B`$ を固定しておく。$`q`$ が $`g`$ の倍数で $`q/g\ge(M-1)(M-2)`$ なら、根ごとの報告から予約数 $`N_q`$ を集計するだけで (42) の等号が分かる。$`g`$ が割り切らない場合は少なくとも一件多く要る。保証が与えられない未知の表の $`g,\Delta`$ が近傍から計算できるという主張は含まない。表を登録するときに全体で確認する。全列の同一価格も本質的で、列 $`(1),(2)`$ で $`w=1/2,\ b=2,\ q=B=1`$ とし各列に二件の予約があれば、一個の枠で使い切れるのに二個を残せて (42) の不等式が破れる。
+
+[紙上証明済み・査読通過] **同じ半径1、同じ $`g`$、異なる費用。** $`h=1,3,5,7`$ とし、$`h`$ 個の五角形と $`(7-h)/2`$ 個の十角形を使う。五角形には一点、十角形には向かい合う二点から中心に辺を引く。36点42辺、容量は各点 $`q`$。各辺に $`q`$ 件の予約があり、両端で一ずつ使う。$`w_i=1/2,\ B=18`$ である。五角形があるため全列格子は総和が偶数のベクトル全体。$`h=1`$ でも最小面の上で $`g=1`$ である。実際、中心からの本数を七方向に均等に分数で配り、周上の本数を各五角形で §22 の通り、十角形では二つの指定点の間の長さ5の各道に沿って $`3/7,4/7,3/7,4/7,3/7`$ とすれば全列が正になる。独立な奇閉路成分は高々七つで $`\Delta\le64`$。受ける側は一単位で36品目なので、各品目を別の色としても定理43を適用できる。
+
+[紙上証明済み・査読通過] 候補の次数は、端点の元の次数が $`d,e`$ なら
+$`\binom{qd-1}q+\binom{qe-1}q`$。障害はある一点に集まる $`q+1`$ 件であり、一種類の予約だけで $`q+1`$ 件にはならないので重複もない。次数対 $`(2,2),(2,3),(3,7)`$ の辺が21、14、7本ずつで、全ての障害は同じ大きさなので、[§16](#localprice) の二部接続グラフの誘導半径1の球は、全ての根の多重集合で一致する。それでも最小横断数は
+
+```math
+                  \tau=24q+
+              \mathbf1_{q\ {\rm odd}}\,\frac{(h-q)_+}{2}.            \tag{43}
+```
+
+[紙上証明済み・査読通過] **証明。** $`q`$ が奇数なら、中心から一本も来ない五角形は少なくとも一点分の空きを残す。そのような五角形は少なくとも $`(h-q)_+`$ 個。一本の予約が二点分を使うので右辺が下界。奇数で $`q\lt h`$ なら $`q`$ 個の五角形に一本ずつ渡し、他の五角形では指定点に一つ空ける。指定点の両隣の辺を $`(q-1)/2`$ 本ずつとし、交互に埋める。奇数で $`q\ge h`$ なら全ての五角形に正の奇数を合計 $`q`$ 本渡す。偶数なら一つに全て渡す。十角形はいずれも一つおきに $`q`$ 本で足りる。$`\square`$
+
+[紙上証明済み・査読通過] 従ってこの四つが候補のとき、一件あたり費用 $`\tau/(42q)`$ を一段の近傍で推定する最小の最悪絶対誤差は、奇数なら $`(7-q)_+/(168q)`$、偶数なら零。これは両端の中点で達する。$`q=1`$ では同じ観測のまま $`24,25,26,27`$ 件に分かれ、$`q=6`$ からは全て一致する。6回では252候補に対して障害は27223272個にもなる。これは各点の予約件数から7件を選ぶ組数を足せばよく、容量と予約の接続を直接読む方が小さい。同じ表の整数の枠割当てと、非平坦な変更の前後の定義域の合否は、余分の項が零かどうかで分かれる。
+
+<a id="lot10"></a>
+### 23.2　固定した量と費用での最小の保証
+
+[紙上証明済み・査読通過] **一枠五件。** 例えば、二種類の検査を一日あたり1件と24件、五台分を使う一括処理で実行する。一枠は第一種を0件、4件、5件含むときだけ満杯にでき、空きを許すときはその部分集合を選べる。この決め方と一枠単価は固定し、先の日の分とまとめるかどうかだけを選ぶ。整数で毎日五枠の率を守れる日数を求める。分岐、動的な再割当てや表の圧縮を許す。
+
+[紙上証明済み・査読通過] 列は $`(0,5),(4,1),(5,0)`$。総和が5の倍数の格子と $`\Delta=5`$ を持ち、$`b=(1,24)`$ は相対内部で $`g=1`$。$`S=\langle4,5\rangle`$ である。第一種を単独の一色、第二種を五件以下ずつの五色で塗れる。従って実数と全ての素数冪では毎日から通る。一方、整数で一日から11日までの欠番は1、2、3、6、7、11日である。欠番の場合も第一種を5件ずつ、次に余った分だけで一枠、第二種を5件ずつにすれば一枠の追加で足りる。最小の反復単位は4日、任意の日数を残業の枠なしで引き受けられる最初の日数は12日である。
+
+[紙上証明済み・査読通過] 同じ資源を使う予約の側では、各列に $`5q`$ 件を用意すると、$`q=11`$ では111件、12では120件の取消しが必要である。前者は第一種5件の枠を二つと第二種5件の枠を52個残せる。後者は第一種4件の枠を三つと第二種5件の枠を57個残せる。特に登録時に $`g=1,\ \Delta\le5`$ を確認した定理43の全表で、$`N_q-qB`$ を常に返してよい連続した末尾の始点は**12で最良**である。これはどの個別入力にも12日を要求するという意味ではない。
+
+[紙上証明済み・査読通過] **実際の大きさ。** 12日分は300件、60枠。二種類を1バイトずつで記録する一枠の個数表は120バイト。各検査に16ビットの番号を割り当て、枠順に全件を並べるとさらに600バイト。集計は16ビットで足り、アドレスや積を使う一般の計算にはその機械に合う語長が要る。全300件を別の固定長番号で呼ぶには最低9ビット、一欄で0から5の全個数を区別するには最低3ビットが要る。16ビットと1バイトは実装上の選択である。三列二行なら登録時の三つの行列式の絶対値は20、25、5。実行時には予約を列別に数え、定員を超えた極小集合や射影行列を展開しなくてよい。ここまでの数はデータそのものの量で、認証、原票の管理や実行器の容量は別に要る。
+
+[開予想] **ここから先。** (41) は無条件であり、12という末尾の始点を一律に下げることはできない。だが (41) の証明は小さい単位で生成する**部分**モノイドを与えただけである。実現できた個々の短い日数を取りこぼさずに復元するには、最大で何日分までの試験が要るか。さらに既に選んだ割当ての組合せを保ったままでも、同じ日数で分割できるか。固定した業務での残る設計判断はここにある。
+
+<a id="distance10"></a>
+### 23.3　先行結果との距離と検算方法
+
+[紙上証明済み・査読通過] **射程。** 数値半群で二元の最後の欠番を求めること（Sylvester 型）、最小元と最大生成元による上界（Schur 型）、各剰余の最初の元を調べること（Apéry 集合）は既知の手法である。(41) の後半はこれを使う。ここでは未知の最小生成系の代わりに、実現可能な少数の件数で**群**を生成することを (40) で示した。Gordan の補題だけでは小さい件数の上限は出ない。非負の実現を全てこの基底で非負に表せるとも主張しない。整数計画の小行列式による近接評価、Hilbert 基底の各要素を行列式で抑える問題と近いが、(40) は選んだ一つの格子基底に対する評価である。
+
+[開予想] $`\Delta=2`$ の可解性は、整数の等式を解いて得る自由変数の多面体で見ると、二を上限とする行列式を持つ全次元の多面体についての Veselov と Chirkov の結果とも関係する。一般の $`\Delta`$ での (40)、(41) と完全に同じ先行結果の有無は未確認で、世界初という主張はしない。任意の加法部分モノイドを指定して Law を作る [n1036 §15.13][n36] とも向きが違う。ここでは与えられた枠、価格と量から、全素数で解ける非線形系の整数での欠番の範囲と、同じ登録表で予約を何件取り消すかの誤差を求めた。一般の二次観測表の逆問題を解いたわけではない。
+
+[有限計算で支持された予想] **[有限検算](#check10)。** (40) とは別に、次元2から4で正の象限に追加の不等式を課し、制限した箱内の整数点から行列式が1の組を直接探した。座標に対する上限が14を超えるものはこの検査では除き、333例で係数が $`-1,0,1`$ の全一次式を同時に確認した。さらに (43) では閉路を切り、隣の予約本数を状態にして合計容量の範囲で最大化した。一枠の品目数は2から16まで変え、第一種の合計の動的計画法で欠番を調べた。非線形系では $`q=1,4,6,11,12`$ の各五枠ごとに $`p=2,3,5`$、$`(u,v,w)=(p,1,p+1)`$、法 $`p^3`$ で六色の射影と各二色の復元行列を計算した。区画の異なる二色なら相手の区画で補射影が恒等なので復元できる。一次の方向は法61で全ての対を検査した。
+
+<a id="review10"></a>
+### 23.4　第10回の査読と引継ぎ
+
+| 独立査読 | 中心の第三説として | 補題41〜定理43と反例 |
+| --- | --- | --- |
+| 厳密性 | Major finding。二つの障害はどちらも第三説の証明の壁としては解消した | No major findings。別の凸包判定、整数計画、二色の復元でも検査。第一説の最小指数と単元の場合を修正第1巡で確認 |
+| 新規性・一般性 | Major finding。登録時の全体の情報と満杯の処理の制限があり、格上げの余地が残る | No major findings。格子の生成と非負での生成を区別し、価格の反例を明確化 |
+| 工学 | Major finding。12日からの一律保証は (41) が効くが、四つの表の区別や個別設計に未決の採否が残っていない | No major findings。欠番、11日と12日の最小枠数56と60、取消し111件と120件を再計算。必要な幅と実装幅を分けた |
+
+[開予想] **前進は構成的反証と格上げ。** 分母 → 整数生成格子の指数 → 小さい正の件数での群生成 → 連続して欠番がなくなる位置、の順に更新した。主な二つの問題では同じ $`gS`$ が現れた。鋭い末尾が得られても、短い件数の構造が残るため完了とはしない。
+
+| 点検 | 第10回の判定 |
+| --- | --- |
+| 1　多世界 | 数値半群、退化、容量、局所環等で検査。第三説の一般証明も得た |
+| 2、GOAL §5 の1　一般性 | 任意の非負整数列。定理43の共通価格・供給条件と交換可能性の外での Law への適用が残る |
+| 3　核心と壁 | 正の基底解がなく分母が共通因子を持つ場合も別証。証明の壁は解消し、自然な強化が残る |
+| 4　新規性 | (40) から (41) を導く。既存の高さ評価との完全な照合は未了 |
+| 5、GOAL §5 の2　既存問題 | B の横断費用の等号、C の全局所と整数の差、非線形な定義域の交換が同じ末尾を持つ。一般の (91)、(92)、固定した任意の観測表の逆問題は扱わない |
+| 6、GOAL §5 の3　判断 | ① 登録後の保証と匿名観測の誤差。② 一律の連続保証と最小単位を分離。両方に効く未決の採否が残る |
+| 7　査読 | 部分のみ全員通過 |
+
+* **残す結果**　零成分を許す格子の基底、欠番の最良上界、同じ整数の表で決まる横断費用の等号と係数変更。
+* **退けた説明**　分母、または類の数だけで決まる末尾。小さい件数の最大公約数だけから、全ての費用を復元できるとはまだ言えない。
+* **次に判別する一問**　実現できる件数のほかに、列の使い方による費用も残すと、どこまでの一括検証で全件数の最小費用が分かるか。
+
 <a id="pairs"></a>
 ## 20　第9回　同時に選べる集合と整数で達成できる倍率
 
@@ -132,8 +320,8 @@ $`\sum_{l\ne i,j}W_{ijl}=-2P_{ij},\quad \sum P_{ij}=3B,\quad \sum W_{ijl}=-2B`$�
  \begin{gathered}
  P_v^2=P_v,\quad DP_v=P_v^{\mathsf T}D,\quad
  \det(I+tP_v)=(1+t)^{k_v},\\
-                     \sum_{v\in e} W_{ev}(I-P_v)=I.                    \tag{36}
- \end{gathered}
+                     \sum_{v\in e} W_{ev}(I-P_v)=I.
+ \end{gathered} \tag{36}
 ```
 
 [紙上証明済み・査読通過] **整数と多変数。** $`D`$ の対角成分 $`d_i`$ が正の整数なら、実現できることは $`B`$ 個の独立集合で各 $`v`$ を $`k_v`$ 回ずつ覆えることと同値である。実際
@@ -792,6 +980,410 @@ $`a\in T`$ なら左が $`q_T`$ と外二軸、右が一本目と四、五本目
 * **残す結果**　必要数の混在で初めて容量5に下がる定理21と、基底に共通する行の選択。
 * **退けた説明**　反復すれば必ず整数化できる説と、一枠の要求だけ見れば足りる説。
 * **次に判別する一問**　全局所で使える向きの数と競合の重なりのどちらが、最悪の追加枠数と局所見積もりの誤差を決めるか。
+
+<a id="check10"></a>
+### 第10回の有限検算（§§22–23）
+
+<details>
+<summary>小さい基底を直接探索する。正規化と原始的な需要も比較</summary>
+
+```python
+from itertools import combinations,product
+from functools import lru_cache
+from math import gcd
+from random import Random
+
+@lru_cache(50000)
+def det(R):
+    if len(R)==1:return R[0][0]
+    return sum(a*(-1)**j*det(tuple(r[:j]+r[j+1:] for r in R[1:]))
+               for j,a in enumerate(R[0]) if a)
+
+def dot(a,b):return sum(x*y for x,y in zip(a,b))
+
+def independent(U,l):
+    # Search all nonnegative coordinates up to the bound on each
+    # coordinate. A determinant-one family tests actual lattice generation.
+    d=len(l)
+    def H(y):
+        return max(abs(det((y,)+I)) for I in combinations(U,d-1))
+    b=H(l)
+    e=[tuple(int(i==j) for i in range(d)) for j in range(d)]
+    bounds=[H(x) for x in e]
+    if max(bounds)>14:return
+    rows=[(x,H(x)) for x in product(range(-1,2),repeat=d) if any(x)]
+    pts=[]
+    for v in sorted(product(*(range(a+1) for a in bounds)),key=sum):
+        if not 0<dot(l,v)<=b or any(dot(x,v)<0 for x in U):continue
+        if any(abs(dot(x,v))>h for x,h in rows):continue
+        for sub in combinations(pts,d-1):
+            if abs(det(sub+(v,)))==1:return b
+        pts.append(v)
+    raise AssertionError((U,l))
+
+rng=Random(1021)
+for d in range(2,5):
+    good=[]
+    for _ in range(120):
+        I=[tuple(int(i==j) for i in range(d)) for j in range(d)]
+        for j in range(3):
+            v=tuple(rng.randint(-2,3) for i in range(d))
+            if sum(v)>0:I.append(v)
+        h=independent(tuple(I),tuple(rng.randint(1,4) for i in range(d)))
+        if h:good.append(h)
+    print("direct basis",d,len(good),max(good))
+
+# A two-dimensional fibre with no strictly positive basic solution:
+# opposite pairs in independent directions, total cost h per pair.
+for h in (3,5,7):
+    A=((h,0,0),(1,1,0),(h-1,-1,0),(2,0,1),(h-2,0,-1))
+    mins=[abs(det(B)) for B in combinations(A,3)]
+    assert max(mins)==gcd(*mins)==h
+    print("normalise",h,"index",gcd(*mins),"delta",max(mins)//gcd(*mins))
+A=((2,4),(1,0),(2,1))
+path={k:[] for k in range(1,13)}
+for x in product(range(13),repeat=3):
+    a,b=(dot(v,x) for v in zip(*A))
+    if a==b and a in path:path[a].append(x)
+print("4 and 6",[(k,len(v)) for k,v in path.items() if v])
+```
+
+```text
+direct basis 2 120 18
+direct basis 3 118 60
+direct basis 4 95 65
+normalise 3 index 3 delta 1
+normalise 5 index 5 delta 1
+normalise 7 index 7 delta 1
+4 and 6 [(4, 1), (5, 1), (6, 1), (8, 1), (9, 1), (10, 1), (11, 1), (12, 2)]
+```
+
+</details>
+
+<details>
+<summary>閉路ごとの最大化、品目の個数、進整数での射影と復元</summary>
+
+```python
+from collections import Counter
+from functools import lru_cache
+from itertools import product
+from math import comb
+
+@lru_cache(None)
+def ring(n,k):
+    # Largest number accepted for each use of the central resource.
+    table={}
+    for spokes in product(range(k+1),repeat=n//5):
+        b=sum(spokes)
+        if b>k:continue
+        cap=[k]*n
+        for i,z in enumerate(spokes):cap[5*i]-=z
+        for end in range(1+min(cap[0],cap[-1])):
+            dp={end:b+end}
+            for c in cap[:-1]:
+                dp={v:v+max(w for u,w in dp.items() if u+v<=c)
+                    for v in range(1+c) if min(dp)+v<=c}
+            for u,w in dp.items():
+                if u+end<=cap[-1]:table[b]=max(table.get(b,0),w)
+    return sorted(table.items())
+
+def check(h,k):
+    dp={0:0}
+    edges=[]
+    nodes=[7]
+    for n in [5]*h+[10]*((7-h)//2):
+        v=len(nodes)
+        nodes.extend(2+(i%5==0) for i in range(n))
+        edges.extend((v+i,v+(i+1)%n) for i in range(n))
+        edges.extend((0,v+i) for i in range(0,n,5))
+        out={}
+        for i,w in dp.items():
+            for j,z in ring(n,k):
+                if i+j<=k:out[i+j]=max(out.get(i+j,0),w+z)
+        dp=out
+    assert Counter(v for e in edges for v in e)==dict(enumerate(nodes))
+    a=max(dp.values())
+    assert 18*k-a==(max(0,h-k)//2 if k%2 else 0)
+    cand=Counter()
+    for u,v in edges:
+        cand[comb(k*nodes[u]-1,k)+comb(k*nodes[v]-1,k)]+=k
+    m=sum(comb(k*d,k+1) for d in nodes)
+    assert sum(w*q for w,q in cand.items())==(k+1)*m
+    return 42*k-a,(sorted(cand.items()),m)
+for k in range(1,13):
+    costs,sigs=zip(*(check(h,k) for h in (1,3,5,7)))
+    assert len(set(str(s) for s in sigs))==1
+    if k<=3 or k==6:print("radius 1",k,sigs[0])
+    print("withdraw",k,*costs)
+
+# Find a maximum non-overloaded sublist; a full slot carries r items.
+def lot(A,k,target):
+    x,y=target
+    x*=k
+    y*=k
+    # dynamic programming by number of slots and reachable x totals
+    r=sum(A[0])
+    assert all(sum(a)==r for a in A) and (x+y)%r==0
+    limit=(x+y)//r
+    layer={0}
+    for j in range(limit):
+        nextrow={z+a for z in layer for a,b in A if z+a<=x and (j+1)*r-z-a<=y}
+        if not nextrow:return limit-j
+        layer=nextrow
+    return 0
+
+for r in range(2,17):
+    A=[(0,r),(r-1,1),(r,0)]
+    C=(r-1)*(r-2)
+    miss=[k for k in range(1,C+r) if lot(A,k,(1,5*r-1))]
+    assert max(miss,default=-1)==C-1
+    if r in (4,5,6):print("lot",r,miss)
+    if r==5:
+        for k in (1,4,5,6,11,12):
+            print(k,5*k,"withdraw",10*k+lot(A,k,(1,24)))
+print("sharp through",r)
+```
+
+```text
+radius 1 1 ([(2, 21), (3, 14), (8, 7)], 70)
+withdraw 1 24 25 26 27
+radius 1 2 ([(6, 42), (13, 28), (88, 14)], 616)
+withdraw 2 48 48 48 48
+radius 1 3 ([(20, 63), (66, 42), (1196, 21)], 7287)
+withdraw 3 72 72 73 74
+withdraw 4 96 96 96 96
+withdraw 5 120 120 120 121
+radius 1 6 ([(924, 126), (12838, 84), (4508764, 42)], 27223272)
+withdraw 6 144 144 144 144
+withdraw 7 168 168 168 168
+withdraw 8 192 192 192 192
+withdraw 9 216 216 216 216
+withdraw 10 240 240 240 240
+withdraw 11 264 264 264 264
+withdraw 12 288 288 288 288
+lot 4 [1, 2, 5]
+lot 5 [1, 2, 3, 6, 7, 11]
+1 5 withdraw 11
+4 20 withdraw 40
+5 25 withdraw 50
+6 30 withdraw 61
+11 55 withdraw 111
+12 60 withdraw 120
+lot 6 [1, 2, 3, 4, 7, 8, 9, 13, 14, 19]
+sharp through 16
+```
+
+```python
+from itertools import combinations,product
+
+def directions(n):
+    return [(1,0,0),(0,1,0),(1,1,0),(0,0,1),(0,1,1)]+[(1,0,i) for i in range(6,n+1)]
+
+def projectors(D,p):
+    q=p**3
+    while all(z%p==0 for z in D):D=[z//p for z in D]
+    out=[]
+    for a in range(5):
+        for b in product(range(p),repeat=4-a):
+            x=(0,)*a+(1,)+b
+            u=[z*y for z,y in zip(x,D)]
+            s=sum(z*y for z,y in zip(x,u))
+            if s%p==0:continue
+            P=[[z*y*pow(s,-1,q)%q for y in u] for z in x]
+            assert sum(P[i][i] for i in range(5))%q==1
+            assert all(sum(P[i][v]*P[v][j] for v in range(5))%q==P[i][j]
+                       and (D[i]*P[i][j]-D[j]*P[j][i])%q==0
+                       for i,j in product(range(5),repeat=2))
+            out.append([[((i==j)-P[i][j])%q for j in range(5)] for i in range(5)])
+            if len(out)==6:return out
+    raise AssertionError
+
+def restore(A,p):
+    # Row operations on the stacked complements also compute a left inverse.
+    q=p**3
+    b=[row+[int(i==j) for j in range(10)] for i,row in enumerate(A)]
+    for i in range(5):
+        h=next(h for h in range(i,10) if b[h][i]%p)
+        b[i],b[h]=b[h],b[i]
+        b[i]=[x*pow(b[i][i],-1,q)%q for x in b[i]]
+        for j in range(10):
+            if j!=i:b[j]=[(z-b[j][i]*y)%q for z,y in zip(b[j],b[i])]
+    assert all(sum(b[i][5+h]*A[h][j] for h in range(10))%q==(i==j)
+               for i,j in product(range(5),repeat=2))
+
+for k in (1,4,6,11,12):
+    D=directions(5*k)
+    assert all(any((x[i]*y[j]-x[j]*y[i])%61 for i,j in combinations(range(3),2))
+               for x,y in combinations(D,2))
+    pairs=0
+    for p in (2,3,5):
+        d=[u*p+v+w*(p+1) for u,v,w in D]
+        for i in range(k):
+            P=projectors(d[5*i:5*i+5],p)
+            for V,W in combinations(P,2):
+                restore(V+W,p)
+                pairs+=1
+        assert len({(p*z)%(p**3) for z in range(p**3)})==p*p
+    print("days",k,"slot directions",len(D),"recovered pairs",pairs)
+```
+
+```text
+days 1 slot directions 5 recovered pairs 45
+days 4 slot directions 20 recovered pairs 180
+days 6 slot directions 30 recovered pairs 270
+days 11 slot directions 55 recovered pairs 495
+days 12 slot directions 60 recovered pairs 540
+```
+
+</details>
+
+<details>
+<summary>独立反証　基底解だけで足りない場合に自由変数を全列挙する</summary>
+
+```python
+"""Exact tests of ray conductors. Columns are tuples."""
+from functools import lru_cache
+from itertools import combinations, product
+from math import gcd
+from random import Random
+from collections import Counter
+
+@lru_cache(100000)
+def det(M):
+    if len(M)==1: return M[0][0]
+    return sum((-1)**j*v*det(tuple(r[:j]+r[j+1:] for r in M[1:]))
+               for j,v in enumerate(M[0]) if v)
+
+def nums(B,v,sign):
+    return tuple(sign*det(B[:i]+(v,)+B[i+1:]) for i in range(len(B)))
+
+def solve(A,t,B,D):
+    # Enumerate free variables only. The chosen positive linear functional
+    # bounds their sum. Then solve for all basic coefficients by Cramer's rule.
+    h=(lambda a:a[0]) if min(a[0] for a in A)>0 else sum
+    assert min(map(h,A))>0
+    sign=1 if det(B)>0 else -1
+    N=tuple((h(a),nums(B,a,sign)) for a in A if a not in B)
+    a=nums(B,t,sign)
+    def visit(i,b,v):
+        if all(x>=0 and x%D==0 for x in v): return True
+        if i==len(N): return False
+        w,c=N[i]
+        for j in range(b//w+1):
+            if visit(i+1,b-j*w,v): return True
+            v=tuple(x-y for x,y in zip(v,c))
+        return False
+    return lambda k:visit(0,k*h(t),tuple(k*x for x in a))
+
+stats=Counter()
+dist=Counter()
+dims=Counter()
+def test(A,t):
+    A=tuple(dict.fromkeys(A))
+    d=len(t)
+    index=content=big=0
+    cover=set()
+    basic=[]
+    strict=False
+    for B in combinations(A,d):
+        v=det(B)
+        if not v: continue
+        D=abs(v)
+        a=nums(B,t,1 if v>0 else -1)
+        index=gcd(index,D)
+        content=gcd(content,*a)
+        if D>big: big=D; best=B
+        if min(a)<0: continue
+        cover.update(x for x,c in zip(B,a) if c)
+        strict |= min(a)>0
+        basic.append((D,a))
+    # Full rank, lattice membership and relative interior via BFS supports.
+    if not index or content%index or len(cover)<len(A): return
+    ord_t=content//index
+    t=tuple(x//ord_t for x in t) # primitive lattice vector along the ray
+    delta=big//index
+    q={D//gcd(D,*(x//ord_t for x in a)) for D,a in basic}
+    g=gcd(*q)
+    stats['valid']+=1
+    dims[d]+=1
+    dist[delta]+=1
+    if not strict: stats['degenerate']+=1
+    if index>1: stats['proper_lattice']+=1
+    if ord_t>1: stats['nonprimitive']+=1
+    if g>1:
+        stats['basic_gcd_gt_1']+=1
+        if not strict: stats['degenerate_and_basic_gcd_gt_1']+=1
+        feasible=solve(A,t,best,big)
+        for k in range(1,delta+1):
+            if k%g and feasible(k):
+                g=gcd(g,k)
+                stats['largest_added_degree']=max(stats['largest_added_degree'],k)
+                if g==1: break
+    # gcd one in [1,delta] suffices by shortest paths modulo min(q).
+    if g>1:
+        print('STRONGER CLAIM FAILS',A,t,delta,g,flush=True)
+        stats['stronger_fail']+=1
+        c=(delta-1)*(delta-2)
+        for k in range(c,c+min(q)): # one period implies all larger k
+            if not feasible(k):
+                print('COUNTEREXAMPLE',A,t,delta,k,flush=True)
+                stats['counterexample']+=1
+
+if __name__=='__main__':
+    for n in range(1,13):
+        for r in range(1,n+1):
+            for S in combinations(range(1,n),r-1):
+                test([(a,) for a in S+(n,)],(1,))
+    for d,b,m in [(2,3,4),(3,1,7)]:
+        grid=list(product(range(b+1),repeat=d))[1:]
+        for r in range(d,m+1):
+            for A in combinations(grid,r):
+                for t in product(range(1,6-d),repeat=d): test(A,t)
+    rng=Random(1031)
+    for d,count in [(3,1300),(4,800),(5,300),(6,100),(7,30)]:
+        grid=list(product(range(3 if d==3 else 2),repeat=d))[1:]
+        for _ in range(count):
+            A=rng.sample(grid,d+rng.randint(1,4))
+            test(A,(1,)*d)
+            test(A,tuple(rng.randint(1,3) for i in range(d)))
+    # Signed coordinates below are made nonnegative by adding a multiple of
+    # the strictly positive first row to the others, a unimodular operation.
+    for c in [(2,-1,-1),(3,-1,-1,-1),(2,2,-1,-1),(2,3,-2,-3),(3,3,-2,-2)]:
+        for w in product(range(1,5),repeat=len(c)):
+            for h in range(2,7): test([(h,0),*zip(w,c)],(1,0))
+    # Cross-polytopes with an extra column on one axis. No positive basic
+    # solution has full support. Some need a mixture of two opposite pairs.
+    for d in range(3,7):
+        for p,a,b,c,h in product((2,3),range(1,4),range(1,4),range(1,4),(2,3)):
+            if b>=c: continue
+            A=[(v,z)+(0,)*(d-2) for v,z in [(h,0),(a,p),(b,-1),(c,-1)]]
+            for i in range(2,d):
+                A.extend((v,)+tuple(z*(i==j) for j in range(1,d))
+                         for v,z in [(1,1),(h-1,-1)])
+            test(A,(1,)+(0,)*(d-1))
+    # Redundant coordinates enforce x_i == x_1 mod p. Primitive extreme
+    # rays alone generally miss lattice classes, including in high dimension.
+    for p in (2,3,5):
+        for s in range(2,7):
+            A=[(1,)+(p-1,)*(s-1)]
+            for i in range(s-1):
+                A.extend((a,)+tuple(b*(i==j) for j in range(s-1))
+                         for a,b in [(1,1),(p,-p)])
+            test(A,(1,)+(0,)*(s-1))
+    print(dict(stats))
+    print('dimensions',sorted(dims.items()))
+    print('delta <= 8',[(i,dist[i]) for i in range(1,9)],'max',max(dist))
+    print('stronger failures',stats['stronger_fail'],'counterexamples',stats['counterexample'])
+```
+
+```text
+{'valid': 21546, 'nonprimitive': 2408, 'proper_lattice': 915, 'basic_gcd_gt_1': 1420, 'largest_added_degree': 31, 'degenerate': 269, 'degenerate_and_basic_gcd_gt_1': 23}
+dimensions [(1, 4016), (2, 15185), (3, 1521), (4, 636), (5, 133), (6, 51), (7, 4)]
+delta <= 8 [(1, 466), (2, 938), (3, 1803), (4, 1169), (5, 602), (6, 2990), (7, 927), (8, 1136)] max 65625
+stronger failures 0 counterexamples 0
+```
+
+</details>
 
 <a id="check9"></a>
 ### 第9回の有限検算（§§20–21）
