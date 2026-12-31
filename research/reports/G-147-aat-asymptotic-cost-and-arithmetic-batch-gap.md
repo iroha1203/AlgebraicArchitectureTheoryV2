@@ -13,8 +13,8 @@
 
 ```math
  \boxed{\displaystyle
-  \text{分割不能な実現の高さ}\ \le\
-     H=\left\lfloor D\left(1+\tfrac12\log_2\frac{\Delta}{D}\right)\right\rfloor .}
+  \text{分割不能な実現の高さ}\ \le
+     \ H=\left\lfloor D\left(1+\tfrac12\log_2\frac{\Delta}{D}\right)\right\rfloor .}
 ```
 
 [開予想] 直線を含まない有理多面錐をその張る格子で $`Gx\ge0`$ と表す。高さ $`k`$ は非零点で正の整数値一次式。$`D`$ は端の最初の格子点の最大高さ。$`\Delta`$ は $`k`$ と $`G`$ の行で作る最大の絶対行列式で、錐の外の交点も数える。[弱い Hilbert 基底予想](#prior11) と [Davenport 定数の強い上界](#cubewall) を含む。一般には未証明。
@@ -44,8 +44,8 @@
  \begin{gathered}
   D=\max_{r\in\mathcal R}k(r),\qquad
   \Delta=\max_I |k(c_I)|,\qquad
-  H=\left\lfloor D\left(1+\tfrac12\log_2(\Delta/D)\right)\right\rfloor,\\
-  \boxed{\quad x\in K\cap M,\quad k(x)\gt H
+  H=\left\lfloor D\left(1+\tfrac12\log_2(\Delta/D)\right)\right\rfloor,
+  \\ \boxed{\quad x\in K\cap M,\quad k(x)\gt H
    \quad\Longrightarrow\quad
    \exists y\in K\cap M,\quad x-y\in K,\quad 0\lt k(y)\lt k(x).\quad}
  \end{gathered}                                                        \tag{68}
@@ -58,8 +58,8 @@
 ```math
  \begin{gathered}
  x_i+z=2u_i\quad(1\le i\le3),\qquad
- y_j+z=3v_j\quad(1\le j\le2),\\
- k=(3\textstyle\sum x_i+2\sum y_j+z)/6=\sum u_i+\sum v_j-2z .
+ y_j+z=3v_j\quad(1\le j\le2),
+ \\ k=(3\textstyle\sum x_i+2\sum y_j+z)/6=\sum u_i+\sum v_j-2z .
  \end{gathered}                                                        \tag{69}
 ```
 
@@ -163,8 +163,8 @@
 
 ```math
  \begin{aligned}
- k&=\alpha(X-C)+\beta(Y-C)+\theta W+rC\\
-  &\le \max\{X+Y+(g-3)C,\ W+(g-1)C\}.
+ k&=\alpha(X-C)+\beta(Y-C)+\theta W+rC
+  \\ &\le \max\{X+Y+(g-3)C,\ W+(g-1)C\}.
  \end{aligned}                                                        \tag{72}
 ```
 
@@ -255,8 +255,8 @@ $`(A+1)Y-X,\ (B+1)X-Y,\ gW\le\Delta`$。初めの二つを解き、また足し�
 ```math
  \begin{gathered}
  z_i=\sum_S x_{iS},\qquad q=\sum_i z_i=\sum_i z'_i,\qquad
- Oz=Oz',\\
- \sum_{i,S}w_{iS} x_{iS}\le q\mathbf1,\qquad
+ Oz=Oz',
+ \\ \sum_{i,S}w_{iS} x_{iS}\le q\mathbf1,\qquad
                   N_j(z)\le q\quad(j\in U).
  \end{gathered}                                                        \tag{74}
 ```
@@ -269,8 +269,8 @@ $`(A+1)Y-X,\ (B+1)X-Y,\ gW\le\Delta`$。初めの二つを解き、また足し�
   \inf_f\sup_z
        \left|f(q,\mathcal B_R(z))-\frac{\tau(z)}{n(z)}\right|
   =
-  \frac12\max_{\substack{1\le q\le L,\ \sum z_i=\sum z'_i=q\\
-                    \mathcal B_R(z)=\mathcal B_R(z')}}
+  \frac12\max_{\substack{1\le q\le L,\ \sum z_i=\sum z'_i=q
+                    \\ \mathcal B_R(z)=\mathcal B_R(z')}}
              \frac{|\tau(z)-\tau(z')|}{n(z)} .                         \tag{75}
 ```
 
@@ -407,8 +407,8 @@ $`(A+1)Y-X,\ (B+1)X-Y,\ gW\le\Delta`$。初めの二つを解き、また足し�
 
 ```math
  \begin{gathered}
-  S_{\mathbb Z}=3\mathbb N,\qquad S_{\rm all}=\mathbb N\setminus\{1\},\\
-  \alpha_2(1)=1,\quad \alpha_2(q)=0\quad(q\ge2),\qquad
+  S_{\mathbb Z}=3\mathbb N,\qquad S_{\rm all}=\mathbb N\setminus\{1\},
+  \\ \alpha_2(1)=1,\quad \alpha_2(q)=0\quad(q\ge2),\qquad
   \alpha_p(q)=0\quad(p\ne2,\ q\ge1).
  \end{gathered}                                                        \tag{80}
 ```
@@ -434,8 +434,8 @@ $`(A+1)Y-X,\ (B+1)X-Y,\ gW\le\Delta`$。初めの二つを解き、また足し�
  \begin{gathered}
  m=2^{s-1},\quad L\ge2,\quad L\in\mathbb Z,\qquad
  a=(m-1)L,\quad w=2a+1,\qquad
- \beta=sw-a,\\
- \boxed{\quad S_{\rm all}=\langle2,2L-1\rangle,\qquad
+ \beta=sw-a,
+ \\ \boxed{\quad S_{\rm all}=\langle2,2L-1\rangle,\qquad
                   S_{\mathbb Z}=\langle2,2a+1\rangle .\quad}
  \end{gathered}                                                        \tag{81}
 ```
@@ -483,8 +483,8 @@ $`(A+1)Y-X,\ (B+1)X-Y,\ gW\le\Delta`$。初めの二つを解き、また足し�
 
 ```math
  \begin{aligned}
-   q\in S_{\rm all}&\iff \sum_i(q\bmod c_i)\le q,\\
-   q\in S_{\mathbb Z}&\iff 2\sum_i(q\bmod c_i)\le q .
+   q\in S_{\rm all}&\iff \sum_i(q\bmod c_i)\le q,
+   \\ q\in S_{\mathbb Z}&\iff 2\sum_i(q\bmod c_i)\le q .
  \end{aligned}                                                        \tag{83}
 ```
 
@@ -634,10 +634,10 @@ $`(A+1)Y-X,\ (B+1)X-Y,\ gW\le\Delta`$。初めの二つを解き、また足し�
  \begin{gathered}
  D=\max_B d_B,\quad E=\max_B \delta_B,\qquad
  \Psi(D,E)=D\left(1+\tfrac12\log_2(E/D)\right),\quad
- H=\lfloor\Psi(D,E)\rfloor .\\
- \boxed{\ \ x\in\mathbb N^n,\quad Ax=kt,\quad k\in\mathbb N,\quad k\gt H
-  \ \Longrightarrow\
-  \exists\,y\in\mathbb N^n,\ y\le x,\quad
+ H=\lfloor\Psi(D,E)\rfloor .
+ \\ \boxed{\ \ x\in\mathbb N^n,\quad Ax=kt,\quad k\in\mathbb N,\quad k\gt H
+  \ \Longrightarrow
+  \ \exists\,y\in\mathbb N^n,\ y\le x,\quad
   Ay=jt\ \text{for some }1\le j\lt k,\ j\in\mathbb N.\ \ }
  \end{gathered}                                   \tag{55}
 ```
@@ -681,8 +681,8 @@ $`(A+1)Y-X,\ (B+1)X-Y,\ gW\le\Delta`$。初めの二つを解き、また足し�
 [紙上証明済み・査読通過] **2から1。** 定理44の (46) と同じく、分割不能な $`(x_0,k_0)`$ を一意にする件数 $`j=Nk+c^{\mathsf T}x`$ を使う。格子の同型では全ての座標と端の原始元、$`m_r`$ が保たれる。新しい正規化の倍率を $`g'`$ とすると、新しい $`D',E'`$ は (58) で $`j/g'`$ を使ったもの。大きい $`N`$ では指定した $`j_0/g'`$ が極小生成元となる。2と一次同次性から
 
 ```math
-             j_0/N\ \le\
-       \Psi\left(\max_r j(r)/N,\ \max_r m_r j(r)/N\right).
+             j_0/N\ \le
+       \ \Psi\left(\max_r j(r)/N,\ \max_r m_r j(r)/N\right).
 ```
 
 [紙上証明済み・査読通過] $`t`$ の成分の最大公約数と互いに素な $`N`$ で極限を取れば $`k_0\le\Psi(D,E)`$。よって1。
@@ -723,8 +723,8 @@ $`z=\sum_r a_r r,\ a_r\ge0,\ \sum_r a_r\min(1,s/m_r)\le\gamma(s)`$ と書ける�
  \begin{gathered}
  K(a,b)=\{(u,z,c)\in\mathbb R_{\ge0}^3 :
                   c\le au+z,\ c\le u+bz\},\quad
- M=\mathbb Z^3,\qquad h=(1,1,3),\\
- a,b\ge3,\quad a,b\in\mathbb Z,\qquad
+ M=\mathbb Z^3,\qquad h=(1,1,3),
+ \\ a,b\ge3,\quad a,b\in\mathbb Z,\qquad
  l(u,z,c)=4(u+z)-c .
  \end{gathered}                                                        \tag{60}
 ```
@@ -764,9 +764,9 @@ $`z=\sum_r a_r r,\ a_r\ge0,\ \sum_r a_r\min(1,s/m_r)\le\gamma(s)`$ と書ける�
  r\in\mathbb Z,\ r\ge5,\qquad
  A=\begin{pmatrix}
  0&2r-1&3r-1&3r&r\\1&r-1&3r&3r&r-1\\1&2r-2&3r-1&3r+1&0
- \end{pmatrix},\quad t=\mathbf1,\\
- L=3r^2+4r-1,\quad C=6r-1,\quad M_0=2L-(r+1)C=3r-1,\\
- D=E=L,\qquad
+ \end{pmatrix},\quad t=\mathbf1,
+ \\ L=3r^2+4r-1,\quad C=6r-1,\quad M_0=2L-(r+1)C=3r-1,
+ \\ D=E=L,\qquad
  k_0=2L-3C=6r^2-10r+1,\qquad x_0=(3,1,r-2,r-2,1)^{\mathsf T}.
  \end{gathered}                                                        \tag{63}
 ```
@@ -781,8 +781,8 @@ $`z=\sum_r a_r r,\ a_r\ge0,\ \sum_r a_r\min(1,s/m_r)\le\gamma(s)`$ と書ける�
  \begin{gathered}
  A=\begin{pmatrix}
   0&r+1&3r-3&3r&r+1\\1&0&3r-2&3r&r\\1&r&3r-3&3r+1&1
- \end{pmatrix},\qquad t=\mathbf1,\\
- L=3r^2+4r-2,\qquad C=6r-3,\qquad k=Ln-Cc .
+ \end{pmatrix},\qquad t=\mathbf1,
+ \\ L=3r^2+4r-2,\qquad C=6r-3,\qquad k=Ln-Cc .
  \end{gathered}
 ```
 
@@ -838,10 +838,10 @@ $`z=\sum_r a_r r,\ a_r\ge0,\ \sum_r a_r\min(1,s/m_r)\le\gamma(s)`$ と書ける�
 
 ```math
  P=\begin{pmatrix}
- 0&4&2&3&0&0\\
- 4&0&17&17&0&0\\
- 3&1&14&14&1&0\\
- 29&31&3&2&35&36
+ 0&4&2&3&0&0
+ \\ 4&0&17&17&0&0
+ \\ 3&1&14&14&1&0
+ \\ 29&31&3&2&35&36
  \end{pmatrix},\quad b=(1,6,5,168)^{\mathsf T},\quad
  X=(3,1,3,3,1,84)^{\mathsf T},\quad PX=19b .                           \tag{67}
 ```
@@ -912,8 +912,8 @@ $`z=\sum_r a_r r,\ a_r\ge0,\ \sum_r a_r\min(1,s/m_r)\le\gamma(s)`$ と書ける�
  \begin{gathered}
  \delta_B=[L:\mathbb Z B],\qquad
  \eta_B=[L:\mathbb Z B+\mathbb Z t]=\delta_B/d_B,\qquad
- \gamma(s)=1+\tfrac12\log_2 s,\\
- h_1=\left\lfloor\max_B(d_B+\log_2\eta_B)\right\rfloor,\qquad
+ \gamma(s)=1+\tfrac12\log_2 s,
+ \\ h_1=\left\lfloor\max_B(d_B+\log_2\eta_B)\right\rfloor,\qquad
  h_2=\left\lfloor\max_B d_B\gamma(\eta_B)\right\rfloor .
  \end{gathered}                                                        \tag{50}
 ```
@@ -1072,8 +1072,8 @@ $`y_1+30y_2=5y_3+6y_4`$ が必要。左は0〜4か30〜34。右は零と34を除
 
 ```math
  \begin{gathered}
- f_c(k)=\min\{c^{\mathsf T}x:Ax=kt,\ x\in\mathbb N^n\},\\
- f_c(0)=0,\qquad
+ f_c(k)=\min\{c^{\mathsf T}x:Ax=kt,\ x\in\mathbb N^n\},
+ \\ f_c(0)=0,\qquad
  f_c(k)=\min_{1\le j\le h}\{f_c(j)+f_c(k-j)\}\quad(k\gt h).
  \end{gathered}                                                      \tag{44}
 ```
@@ -1083,8 +1083,8 @@ $`y_1+30y_2=5y_3+6y_4`$ が必要。左は0〜4か30〜34。右は零と34を除
 ```math
  \boxed{\quad Ax=kt,\quad k\gt\Delta
  \quad\Longrightarrow\quad
-  \exists\,y\in\mathbb N^n,\ 0\le y\le x,\
-  \exists\,j\in\{1,\ldots,k-1\},\quad Ay=jt.\quad}                    \tag{45}
+  \exists\,y\in\mathbb N^n,\ 0\le y\le x,
+  \ \exists\,j\in\{1,\ldots,k-1\},\quad Ay=jt.\quad}                    \tag{45}
 ```
 
 [開予想] $`k,x`$ は非負整数である。(45) が真なら繰返しで実現を丸ごと分解でき、(44) は全ての単価に同時に成り立つ。分割で個数を保った最適解の各部分が最適でなければ差し替えて改善できるからである。逆の不等式には実現を足すだけでよい。$`k`$ が実現不能なら、右辺のどの組も両方同時には実現できない。
@@ -1228,8 +1228,8 @@ $`y_1+30y_2=5y_3+6y_4`$ が必要。左は0〜4か30〜34。右は零と34を除
 ```math
  \begin{gathered}
  (i,i+1,i)\quad(0\le i\le3),\qquad
- (j,j,j+1)\quad(0\le j\le2),\\
- (18+b,10+b,14+b),\quad(9,5,7).
+ (j,j,j+1)\quad(0\le j\le2),
+ \\ (18+b,10+b,14+b),\quad(9,5,7).
  \end{gathered}
 ```
 
@@ -1423,8 +1423,8 @@ $`y_1+30y_2=5y_3+6y_4`$ が必要。左は0〜4か30〜34。右は零と34を除
 ```math
  \begin{aligned}
  S&=\{k\in\mathbb N:\exists x\in\mathbb N^n,\ Ax=kt\},
- & C&=\min\{c\in\mathbb N:c+\mathbb N\subset S\},\\
- \Delta&=\max_{B}[L:\mathbb Z B],
+ & C&=\min\{c\in\mathbb N:c+\mathbb N\subset S\},
+ \\ \Delta&=\max_{B}[L:\mathbb Z B],
  & D&=\max_{B:\, B^{-1}t\ge0}
             \min\{q\ge1:q B^{-1}t\in\mathbb Z^{\operatorname{rank}A}\}.
 
@@ -1453,8 +1453,8 @@ $`A=((1,0),(1,m-1),(1,m))`$ と列を並べ、$`t=b=(1,1)`$ とする。$`L=\mat
 [紙上証明済み・査読通過] **補題41。** 階数 $`d\ge1`$ の格子 $`M`$ とその整数値一次式 $`u_1,\ldots,u_n`$ を取る。$`K=\{z\in M_{\mathbb R}:u_i(z)\ge0\ (\forall i)\}`$ は内部を持ち、直線を含まないとする。$`M`$ の基底を $`K`$ 内から選び、各基底元 $`z`$ について全ての一次式 $`l`$ に対し、同時に
 
 ```math
- |l(z)|\ \le\
-        H(l)=\max_{|I|=d-1}
+ |l(z)|\ \le
+        \ H(l)=\max_{|I|=d-1}
                    |\det(l,(u_i)_{i\in I})|                         \tag{40}
 ```
 
@@ -1723,8 +1723,8 @@ $`\sum_{l\ne i,j}W_{ijl}=-2P_{ij},\quad \sum P_{ij}=3B,\quad \sum W_{ijl}=-2B`$�
 ```math
  \begin{gathered}
  P_v^2=P_v,\quad DP_v=P_v^{\mathsf T}D,\quad
- \det(I+tP_v)=(1+t)^{k_v},\\
-                     \sum_{v\in e} W_{ev}(I-P_v)=I.
+ \det(I+tP_v)=(1+t)^{k_v},
+                     \\ \sum_{v\in e} W_{ev}(I-P_v)=I.
  \end{gathered} \tag{36}
 ```
 
@@ -2013,8 +2013,8 @@ $`u=F(t),v=F(z)`$ と書けば $`0\le u\le v\le1`$ なので
 ```math
  u+\frac{h-r}{r}v\le
  \begin{cases}
- \displaystyle\frac{\alpha-p}{1-p}+\frac{h-r}{r} & (p\le1-r/h),\\
- \displaystyle\frac{h}{r}\alpha & (p\ge1-r/h).
+ \displaystyle\frac{\alpha-p}{1-p}+\frac{h-r}{r} & (p\le1-r/h),
+ \\ \displaystyle\frac{h}{r}\alpha & (p\ge1-r/h).
  \end{cases}
 ```
 
@@ -2048,10 +2048,10 @@ $`d(t,u)=(t-u)^2/((1+t^2)(1+u^2))`$ とし、$`c=3,4`$ で次を比較する。�
 ```math
  \begin{aligned}
  \Lambda_c&=\{3d(t,u):t,u\in X,\ t\ne u\}
-          \cup\{c\,d(t,u):t,u\in Y,\ t\ne u\},\\
- F_c(Z)&=\prod_{\lambda=a/q\in\Lambda_c}(q Z-aI),\qquad
- S=P_1+P_2+P_3+P_4,\quad Q=S(4I-S),\\
- 0&=P_{\pi(1)}P_{\pi(2)}P_{\pi(3)}P_{\pi(4)} F_c(Q)
+          \cup\{c\,d(t,u):t,u\in Y,\ t\ne u\},
+ \\ F_c(Z)&=\prod_{\lambda=a/q\in\Lambda_c}(q Z-aI),\qquad
+ S=P_1+P_2+P_3+P_4,\quad Q=S(4I-S),
+ \\ 0&=P_{\pi(1)}P_{\pi(2)}P_{\pi(3)}P_{\pi(4)} F_c(Q)
                  \quad(\pi\text{ は全ての順列}).
  \end{aligned}                                                       \tag{30}
 ```
