@@ -34,6 +34,140 @@
 | B | [n1027 §4.3][n27]。一様な $R$ と秘密 $S$ のとき $R$ と $R+S$ は各々 $S$ と独立。二件目で同じ $R$ を使うか新たに引くかで公開後の漏洩は全量と零に分かれる | 定理4.3 の持ち上げ障害は定性的。複数組織で原因を特定できることから、隠せる変位と漏洩量の限度を逆算したい。内部履歴は公開者が用意し、受け手は実際に出た履歴から判定する |
 | C | [n1034 §3.4 R16][n34]。二表とも全部の次数制限余次元は $(2,2,1,0)$。$F_1$ は一件で核率3、$F_2$ は何件でも3未満 | 忘れる前に記録し、復元時に一件ごとの消失位置と剰余が届く。記録は変更の合成を保つ。$F_2$ の三件・六件と極限の間、特に五件の値が残る |
 
+<a id="rate8"></a>
+## 24　第8回　使い残した分は、別の入力の桁に渡せる
+
+[反証済み no-go] [検算前の二説](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/issues/8639#issuecomment-8254506693)。どちらも、同じ値に入る変位の空間 $W\le\bigoplus V_i$ が $\prod(A_i-A_i)$ を原点以外で避ける場合を扱う。$p$ は素数、$V_i$ は有限次元 $\mathbb F_p$ 空間、$A_i\subset V_i$ は空でなければよい。$x_i=|V_i|/|A_i|$ と置く。次の不等式の係数を争った。
+$$
+ \dim W\le \sum_i\max\{2,a_p x_i/p^2\}.                            \tag{40}
+$$
+一件で三次元を隠せる最初の点 $x=p^3$ から決めると $a_p=3/p$、この値の全標数での最大は $3/2$ となる。
+
+[反証済み no-go] **判別。** 以下の各件の入力は三次元。余った座標は零に固定する。出力の写像は線形で各出力に一つずつ独立な列を持つ。入力の直積に制限して単射であれば、その核が求める $W$ となる。
+
+| 素数・入力 | 第1説の上限 | 第2説の上限 | 得た次元 |
+| --- | --- | --- | --- |
+| 11、三点二件（事前指定） | 4 | 11 | 5 |
+| 5、二点二件 | 4 | $15/2$ | 5 |
+| 67、二つの桁を持つ24件 | 48 | 48 | 49 |
+| 37、二つの桁を持つ13件 | 26 | $26+397/450$ | 27 |
+| 11、非長方形を含む13件 | 26 | $26+3/8$ | 27 |
+
+[反証済み no-go] 最初の二行は $0\le i,j<m$ のとき $i+mj$ 一つに収める。$m=3,2$ の順。第1説は一件では次元 $k\ge3$ のとき $x\ge p^k$ より成立。単点の因子は他への射影で除ける（落とす次元はその因子の項以下）。従って二件・積4は最小である。
+
+[反証済み no-go] 第2説は離れた桁の組替えで破れる。長さ $d$ の桁というとき値は $0,\ldots,d-1$。いくつかの桁の長さの積が $p$ 以下なら、順に先行する長さの積を掛けて足すと一つの座標に入る。
+
+* $p=37$ では $(3,9),(4,7),(5,5)$ の桁の対を4件、6件、3件。これを $(3,3,4)$ 二組、$(4,9)$ 四組、$(5,7)$ 六組に組み替える。計12座標。
+* $p=11$ では出力二座標ごとに $b+(x,y)+z(1,2)$ を使う。$b$ は下記の非長方形の八点、$x,y$ は二択、$z$ は三択。96通りの和が異なる。この組を六組。入力では $b$ を六件、二択三つの積を四件、三択二つの積を三件にする。独立反証で得たこの機構では六組が最小である。各入力を三次元とし、八点を二次元、他の桁を各一次元として、入力への全配分で (40) の超過を最大化した。機構によらない最小性は未決。
+
+### 24.1　大きい標数で必要になる係数
+
+[開予想] **次に残す計算。** (40) が全ての有限入力で成り立つ最小の非負係数を $a_p^*$ とする。一件の単点で $a_p^*\ge3/p$。一方 $|W|\prod |A_i|\le\prod |V_i|$、$\log_p x\le\max(2,2x/p^2)$ より $a_p^*\le2$。後者は $x=p^2 y,\ y\ge1$ で $\log_p y\le(y-1)/\log_e p\le2(y-1)$ による。許される係数の集合は閉で最小値を持つ。
+
+[開予想] 二つの端を三本の道で結ぶ。各辺が一件の入力で、両端の頂点に一桁ずつ渡す。頂点ごとに桁をまとめると、辺が $N$ 本なら $N-1$ 座標で足りる。$p=67$ なら各道の桁の長さは順に
+$$
+ (4,13),(5,11),(6,9),(7,8),(8,7),(9,6),(11,5),(13,4).
+$$
+どの辺でも積は52以上。一般に $h=\lfloor p^{1/3}\rfloor\ge2$ とし、一つの道に
+$(s,\lfloor p/(s+1)\rfloor)$ を $s=h,\ldots,\lfloor p/h\rfloor$ の順に並べる。内点では受け取る桁の積が $p$ 以下、両端では $h^3$ 以下である。各辺での積 $m$ は
+$$
+ \frac m p\ge \frac{s}{s+1}-\frac{s}{p}
+      \ge 1-\frac1{h+1}-\frac1h.
+$$
+$2N+1$ 次元を隠せるから $a_p^*>2\min m/p$。従って $0\le 2-a_p^*=O(p^{-1/3})$ である。
+
+<details>
+<summary>二説の反証、長さの積、非長方形の写像、入力の全配分による縮小、三本の道の検算</summary>
+
+```python
+from fractions import Fraction as Q
+from itertools import product
+from math import prod
+from collections import Counter
+
+def test(p,blocks,rows,extra=(),t=0):
+    assert +Counter(d for r in rows for d in r)+Counter(extra)==Counter(
+        d for r in blocks for d in r)
+    assert all(0<len(r)<=3 for r in blocks)
+    for row in set(rows):
+        totals={0}
+        base=1
+        for a in row:
+            totals={(x+base*y)%p for x in totals for y in range(a)}
+            base*=a
+        assert len(totals)==base
+    # One pivot per ordinary row and two per special row.
+    n=3*len(blocks)-len(rows)-2*t
+    a=sum(max(2,Q(3,prod(row))) for row in blocks)
+    b=sum(max(2,Q(3*p,2*prod(row))) for row in blocks)
+    print(p,len(blocks),n,a,b)
+    assert n>a and (n>b)==(len(blocks)>2)
+    return n-b
+
+for p,d in [(11,3),(5,2)]:
+    test(p,[(d,)]*2,[(d,d)])
+test(37,[(3,9)]*4+[(4,7)]*6+[(5,5)]*3,
+        [(3,3,4)]*2+[(4,9)]*4+[(5,7)]*6)
+B={(0,0),(0,5),(2,0),(3,7),(5,2),(5,7),(7,2),(8,9)}
+sums={((u+x+z)%11,(v+y+2*z)%11)
+      for (u,v),x,y,z in product(B,range(2),range(2),range(3))}
+assert len(sums)==96
+print('two outputs:',len(sums))
+test(11,[(8,)]*6+[(2,2,2)]*4+[(3,3)]*3,[],(8,2,2,3)*6,6)
+# The special row uses B as a two-dimensional symbol of size 8.
+
+def three_paths(p,path):
+    assert path[0][0]**3<=p and path[-1][1]**3<=p
+    assert all(b*x<=p for (a,b),(x,y) in zip(path,path[1:]))
+    low=min(prod(z) for z in path)
+    return 3*len(path),Q(2*low,p)
+print(67,three_paths(67,[(4,13),(5,11),(6,9),(7,8),(8,7),(9,6),(11,5),(13,4)]))
+for p in (997,10007,100003,1000003):
+    assert all(p%i for i in range(2,int(p**0.5)+1))
+    h=1
+    while (h+1)**3<=p:h+=1
+    b,low=three_paths(p,[(a,p//(a+1)) for a in range(h,p//h+1)])
+    assert low>=2*(1-Q(1,h+1)-Q(1,h))
+    print('p, blocks, lower bound:',p,b,low)
+
+from functools import lru_cache
+
+@lru_cache(None)
+def gain(a,b,c):
+    if a+b+c==0:return 0
+    return max(3-max(2,Q(33,2*8**i*2**j*3**k))+gain(a-i,b-j,c-k)
+               for i,j,k in product(range(min(1,a)+1),
+                                    range(min(3,b)+1),range(min(3,c)+1))
+               if 1<=2*i+j+k<=3)
+for t in range(1,7):
+    v=gain(t,2*t,t)-2*t
+    print('rows, excess',t,v)
+    assert (v>0)==(t==6)
+```
+
+```text
+11 2 5 4 11
+5 2 5 4 15/2
+37 13 27 26 12097/450
+two outputs: 96
+11 13 27 26 213/8
+67 (24, Fraction(104, 67))
+p, blocks, lower bound: 997 306 1760/997
+p, blocks, lower bound: 10007 1368 19040/10007
+p, blocks, lower bound: 100003 6384 195570/100003
+p, blocks, lower bound: 1000003 29703 1980000/1000003
+rows, excess 1 -1/16
+rows, excess 2 -1/8
+rows, excess 3 -3/16
+rows, excess 4 -1/4
+rows, excess 5 -1/4
+rows, excess 6 3/8
+```
+
+</details>
+
+[開予想] **引継ぎ。** 一件の整数次元で引いた直線と、全標数に同じ節約を許す直線の双方を退ける。道の構成が強制する極限2を残す。素数なら一座標を複数の短い桁に割り当てると必ず一通り以上空く。この空きを相殺する仕組みが、任意の加法的な合成でも働くかを判別する。条件1で両説を棄却。条件2〜6と固有1〜3は未達、7の三者査読は未実施。
+
 <a id="press7"></a>
 ## 23　第7回　空きのない入力でも他の入力の情報を一緒に運べる
 
