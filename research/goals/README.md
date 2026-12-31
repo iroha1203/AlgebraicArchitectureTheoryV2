@@ -19,8 +19,6 @@ GOAL id は `G-<NNN>-<領域>-<テーマ>` とする。`<NNN>` は 101 から始
   (`conjecture-discovery`。動く語彙・担体における個体・比較の追跡、普遍最小共通拡張理論、および自己更新する検証網の安定性に関する大定理の予想発見)
 - [G-148-aat-law-identification-privacy-and-abstraction-synthesis](G-148-aat-law-identification-privacy-and-abstraction-synthesis.md)
   (`conjecture-discovery`。偽陽性を排する最小観測・介入による Law 発見と修復出力、秘密保存診断、および硬直化を解消する最適中間抽象の逆算に関する大定理の予想発見)
-- [G-147-aat-asymptotic-cost-and-arithmetic-batch-gap](G-147-aat-asymptotic-cost-and-arithmetic-batch-gap.md)
-  (`conjecture-discovery`。局所検査・バッチ試行からの大域最小コスト近似と、連続・局所緩和に対する離散整数実現ギャップに関する大定理の予想発見)
 - [G-132-aat-visible-cycle-reflection](G-132-aat-visible-cycle-reflection.md)
   (可視閉路による既存修復障害の零性反映、整数補正と実貼り合わせ、有限判定と失敗入力)
 - [G-sft-conway-01](G-sft-conway-01.md)
@@ -54,6 +52,8 @@ G-142 Fで両者の比較定理を証明する。具体的な特殊化は
 
 ## completed
 
+- [G-147-aat-asymptotic-cost-and-arithmetic-batch-gap](G-147-aat-asymptotic-cost-and-arithmetic-batch-gap.md)
+  (`grand-conjecture-forged`。端の最大高さ $D$ と錐の外の交点も含めた最大行列式 $\Delta$ による分割不能点の上界予想 `(68)`（全目盛凸包包含 `(70)`・単体錐上の切詰め交差数 `(71)` と同値）を Cycle 18 で確定、あわせて強い Hilbert 基底予想の 3 次元 5 面反例（定理 54）・二素数非巡回部分証明（定理 89・系 90）・全線形検査幅 $J \le H$（定理 100）・$D \le 2$ 完全解（定理 102）・局所読解誤差と圧縮／原本再読下界 $2^b 3^r \ge 3^L$（定理 111〜119）・単独復元 81 ビット下界（定理 120）の無条件定理群を確立、[レポート](../reports/G-147-aat-asymptotic-cost-and-arithmetic-batch-gap.md))
 - [G-146-aat-degenerate-separation-and-finite-word-bounds](G-146-aat-degenerate-separation-and-finite-word-bounds.md)
   (`grand-conjecture-forged`。幅上限 $e$ 以下の全局部 Artin 試験での消滅関係計算可能性予想 (96) を Cycle 13 で確定、あわせて `n1037 予想 Q`・`n1038 P029` 反証および幅 $0,1,\ge n+1$・ガード分類・準アフィン退路喪失長の無条件定理群を確立、[レポート](../reports/G-146-aat-degenerate-separation-and-finite-word-bounds.md))
 - [G-145-aat-lifting-comparisons-and-migration-gluing](G-145-aat-lifting-comparisons-and-migration-gluing.md)

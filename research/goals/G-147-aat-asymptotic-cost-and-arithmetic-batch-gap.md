@@ -1,11 +1,11 @@
 # G-147-aat-asymptotic-cost-and-arithmetic-batch-gap — 局所検査からの大域最小コスト近似と連続・局所緩和に対する離散整数バッチギャップ
 
 - `id`: `G-147-aat-asymptotic-cost-and-arithmetic-batch-gap`
-- `status`: `active`
+- `status`: `completed`
 - `research mode`: `conjecture-discovery`
 - 実行スキル: [conjecture-discovery-loop](../../.codex/skills/conjecture-discovery-loop/SKILL.md)
 - 親プログラム: [n1040（AAT・SHIGUREが解くべき10の問題）](../../docs/note/n1040_ten_problems_of_aat_and_shigure.md) 第 5 問（局所検査からの大域最小コスト近似）× 第 9 問（連続・局所緩和と離散整数実現のギャップ）
-- tracking Issue: 未作成（初回サイクル D0 で `Discovery Loop: G-147-aat-asymptotic-cost-and-arithmetic-batch-gap` を作成する）
+- tracking Issue: [#8626](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/issues/8626)（`Discovery Loop: G-147-aat-asymptotic-cost-and-arithmetic-batch-gap`）
 - 成果物: `research/reports/G-147-aat-asymptotic-cost-and-arithmetic-batch-gap.md`
 
 ## 1. 研究目的と中心の問い
