@@ -1173,3 +1173,1227 @@ calibration 3 3 pairs 7047 bad at 1 (q1,q2) 4538 26 bad at 2 (q1,q2) 0 0
 * **残す結果**　相対判定と (2) の貼り合わせ。V か T の一部を省く二説は §2.1 で棄却した。
 * **退けた説明**　全履歴での同値だけで両理論の元の端点も保つという説明と、一例の直接計算だけで登録規則の採否まで決まるという説明。
 * **次に判別する一問**　独立に指定した全端点と比較を固定して、有限の構文で書ける変更とその同一性を何段で保証できるか。同じ段数で版をまたぐ比較も戻せるか。
+
+<a id="c3"></a>
+
+## 4　履歴を読み戻す窓と、有限の変更規則で比較を作る窓
+
+[紙上証明済み・査読通過] [第3回の事前予測](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/issues/8641#issuecomment-8254371751)では、端点が消える反例を受け、**全ての元の端点を評価先に残したまま**、実際に有限回で使える規則を調べる。検査の長さについては、各問の最大、三問を解く長さの和、いくら長くしても足りない、の三説を比べる。
+
+**二方向の読み方。** §1.1 のまま各頂点から前後に無限に延長できるとする。孤立した初期版の影響を区別するためである。道の射を $F=X_w,G=Y_w$ とも書く。段数には零も許す。
+
+* 右に延ばすときは §3 の全整合列を使う。途中まで同じでも、後で違う続きがあり得る。
+* 左に延ばすときは、道 $\cdots\to v_2\to v_1\to v_0$ に沿い、$X_{v_0}(S)\to X_{v_1}(S)\to\cdots$ を使う。対象は有限の段番号とその段の対象の組。比較は双方を共通の有限段へ送って得た同型で、さらに有限段へ送って等しくなるものを同一視する。合成も共通の有限段で行う。これを $E_X(S)$ と書く。$E_Y(S)$ も同様である。ここには無限の構文式も、局所的にしか存在しない式を付け加える操作もない。
+
+**判定。** 有限図式において、次の四条件は同値である。
+
+1. ある長さで V と、相対接複体の**次数0と1だけ**の T が全ての道で通る。
+2. 各問 $i=0,1,2$ にそれぞれ長さ $a_i$ があり、その長さの全ての道で、全ての入力に対して fppf 局所的に通る。
+3. 全ての右への道で (3) が成り立つ。
+4. 全ての左への道と全てのアフィン $S$ で、$E_X(S)\to E_Y(S)$ が同値である。
+
+さらに、条件2が成り立つなら、**図式の大きさを問わず** R に次の長さが使える。どちらの行も、与えた非負整数に対してこれ以上短くできない例がある。
+
+$$
+ L=
+ \begin{cases}
+ a_1+a_2 & \text{全ての }Y_e\text{ が同値のとき},\\
+ a_0+a_1+a_2 & \text{一般の場合}.
+ \end{cases}
+ \tag{4}
+$$
+
+第一行では $a_0$ の値を引数に使わないが、問0がどこかで通るという仮定は使う。長さ零はその場での同値を表す。
+
+### 4.1　なぜ有限段と全ての履歴で同じ判定になるか
+
+[紙上証明済み・査読通過] **残る微小自己同型を検出する。** V では問2を幾何点に使う。$K$ の冪零根基の指数の全頂点での最大を $h$ とする。長さ $b$ の一段で、出力側の恒等切断のイデアルは $K$ の冪零根基に入る。任意の幾何点の、恒等を還元に持つ相対自己同型を $k'[\epsilon]/\epsilon^2$ 上に取る。$k'$ はこの点の代数閉体であり、対象は定値に延長しておく。
+
+$k'[\epsilon]/\epsilon^j$ から $k'[\epsilon]/\epsilon^{j+1}$ へこの比較を延長する障害は、その点での相対接の次数0にある。指定している $Y$ 側の比較は恒等である。$b$ 段戻すと消えるので、$h-1$ 回繰り返せば $\epsilon^{h+1}=0$ まで延長できる。最後に $b$ 段戻すと、恒等切断のイデアルの各値の $h$ 乗が零である。従って値は全て $(\epsilon^2)$ に入る。つまり $hb$ 段で元の微小自己同型は消え、T の次数 $-1$ が従う。§2 で1から2へ進める。
+
+**局所から大域へ。** 2を仮定する。問1の局所的な持ち上げは、さらに $a_2$ 段で重なり上の差が恒等になるので大域化する。重要なのは、同じ段数で、元の段での合成や恒等とも整合することである。局所的に選んだ「合成の持ち上げ」と「持ち上げの合成」の差にも問2を適用できる。これで $a_1+a_2$ 段後には、元の入力の比較から、それを持ち上げた比較を合成と整合して作れる。途中で使った被覆を細かくしても同じになる。
+
+$Y_z$ のアトラスで問0を使い $a_0$ 段戻す。得た局所解の間の指定同型に上の構成を使い、三重の重なりでの等式を同時に得て降下する。アトラスへの $X_z$ の引き戻しで、元の $X_z$ の対象を戻したものとの比較にも同じ構成を適用する。これで指定された外周を保つ相対的な R が (4) の第二行で得られる。全ての $Y_e$ が同値なら、任意の頂点から出る長さ $a_0$ の道に問0を使い、$Y$ 側の準逆でその頂点自身の全入力を局所的に持ち上げられる。従って $a_0=0$ に取り直せる。R から1と3へは §§2–3、3から R へは (3) の逆を使う。
+
+**有限回の規則。** R から4へは、共通の段で表した適用先や比較、比較どうしの等式に三問をそれぞれ適用する。任意の一件について有限段先でよい。逆に4なら、各問いの入力スタックの有限型アフィンの滑らかなアトラスで、一つの普遍入力を取る。左へ無限に延びる道ごとに、問0は本質的全射性、問1は充満性、問2は忠実性である有限段で通る。問1で指定した比較との一致も有限段先に求める。成功した道を左へ延ばしても成功する。有限分岐の木で通らない段の長さが無限に大きければ通らない無限路があるので、全ての道に共通の有限長になる。アトラスを引き戻して2を得る。
+
+従って、履歴の同値がすでに保たれている図式であれば、有限個の規則で提示した変更の解釈を**有限段だけで**確かめられる。$Y_e$ が同値でなければ、この「有限段」は元の要求も $Y$ 側の規則で運ぶ。§3.5 の反例を避けるには、元の端点の回復にこの一般の場合をそのまま使ってはいけない。
+
+### 4.2　最大で足りない理由と和の最良性
+
+[紙上証明済み・査読通過] **一般の三数。** $a,b,c\ge0,\ l=a+b+c$ とする。以下は一頂点一ループである。$H$ に対し $BH$ は群 $H$ の分類スタック、$C_q$ は位数 $q$ の定数巡回群とする。$Y$ は $j=0,\ldots,l-1$ に $BC_2$、最後の $j=l$ に一点を置いた直和。$X$ と $p$ は同じ番号で次の通りとする。
+
+| 番号 | $X$ | $p$ |
+|---|---|---|
+| $0\le j<a$ | 空 | 空からの射 |
+| $a\le j<a+b$ | 一点 | 自明な束 |
+| $a+b\le j<l$ | $BC_4$ | 法2 |
+| $l$ | 一点 | 恒等 |
+
+戻すと番号が一つ増え最後はそのまま。両側とも同種の成分の間は恒等、残りの群準同型は自明とする。問0の局所的な最小長は $a$。問1では指定した $C_2$ の元を出せない地点から抜けるまでの $b$。問2では核の元を最後まで運ぶ $c$。束は fppf 局所で自明なのでこれらは任意の入力の判定である。
+
+$l>0$ なら $l-1$ 段後にも先頭の $BC_2$ に対する $Y$ の射は恒等だが、行先の $p$ に切断がない。$C_2\to C_4$ の切断なら生成元を位数が2以下の奇数へ送る必要がある。残りの成分にも切断はない。代数閉体上の自明な束での自己同型への作用を見れば、2同型を許してもこの不可能性は変わらない。従って最小長は $l$。$l=0$ は恒等である。
+
+**意味を全て残す二数。** $Y=BC_2$ 上の $X$ に、$b$ 個の $BC_2$ と最後の $B(C_2^{1+c})$ を置き、最初の $b$ 個から恒等、最後から第一射影で読む。$Y$ の更新は恒等。前半は順に次へ移し、最後へ入るとき $x\mapsto(x,x,0,\ldots,0)$、最後では
+$$
+ (x,y_1,\ldots,y_c)\longmapsto (x,0,y_1,\ldots,y_{c-1})
+$$
+とする。$c=0$ なら $x$ だけを残す。問1には二対象が同じ成分に入る $b$、問2には $c$ 段が必要十分。$b,c>0$ では $b+c-1$ 段後、先頭と最後からの同じ $x$ の入力が、最後の座標で $x$ と零に分かれる。可換群なので共役でこの差を消せない。一つの $h$ は両者を実現できない。どちらかが零なら他方の局所的な長さが下界となる。
+
+[反証済み no-go] **一件の変更でも一段の局所比較はそのまま使えない。** $Y=\mathbb G_m$ 上、二つの記法を表す二コピーの $Y$ と、$Y\times B\mu_2$ の直和を $X$ とする。標数を2以外とする。前二者を後者へ、自明な二重被覆と $z^2=t$ の二重被覆により送る。最後は束を自明なものに替える。$Y$ の更新は恒等。$a_0=0,a_1=a_2=1$ だが、$k[t,t^{-1}]$ 上で最初の二記法を送った後に比較はない。単元の指数の偶奇で分かる。二段で比較はある。この例は大域的な比較の存在、直前の群の例は比較と合成の整合を区別している。
+
+**次数0も残る。** 標数 $p>0$、$\alpha_p=\ker(\mathbb G_a\xrightarrow{(-)^p}\mathbb G_a)$ で $B\alpha_p\to *$ を恒等で更新する。付値環上の束は根を加えて自明化でき、相対自己同型は整域上で自明。V は通り、次数1は零である。しかし群の関係 $x^p$ による次数0は消えず、$\epsilon^2=0$ の自己同型 $x=\epsilon$ が永遠に残る。次数1は §2.1 の閉埋め込みで、V は同節の原点と開部分で、それぞれ省けない。
+
+**有限性を外す。** $B\alpha_{p^n}\to *$ を高さ $n=1,2,\ldots$ の順に包含でつなぎ、反対側の端では自明な群の頂点を繰り返せるようにする。各辺で関係の次数が増すので T の次数0は零、次数1も零で V も通る。しかし $x=\epsilon$ は全段で残る。有限の高さ $N$ で零写像により最初へ戻す閉路なら、検査は一段で通っても R は最小で $N$ 段かかる。従って無限の候補を順次登録する場合には、各表で有限の長さがあることに加えて共通の数値を確認する必要がある。
+
+<a id="profile"></a>
+
+### 4.3　登録する各版の提示から窓を計算する
+
+[紙上証明済み・査読通過] **局所的な証拠からの上界。** 版や辺の個数が無限でもよい。右端の版の各問について、§2.2 の入力スタックの有限型アフィンの滑らかなアトラス $S$ を使う。次の証拠を取り、全ての版と全ての対象語で共通の数値を上から指定する。
+
+1. $S$ を被約化し、その上で $b_i$ 段後の解を fppf 局所的に与える。代わりに、稠密開の外を中心とするブローアップ上でこれを与えてもよい。その場合は (1) の $N$ を示し、厚い中心 $S_N$ に元の入力を制限して同じ手続きを繰り返す。この中で使う語は同じ $b_i$ 段であり、ブローアップごとに次の語を読まない。問2では被約化上での等号を直接確かめる。
+2. この操作に使うブローアップの回数を $r_i$ 以下、$S$ と経由した各厚い中心で、その被約化から元へ戻す平方零の拡大回数の合計を $\ell_i$ 以下とする。冪零根基の指数が $h$ のときはその $1,2,4,\ldots$ 乗を使って $\lceil\log_2 h\rceil$ 回で済む。
+3. 問 $i$ で、平方零の拡大一回の既存の局所解を延長するには、さらに $c_i$ 段戻せば局所で必ず可能であることを示す。§2.2 の $P/J^2$ で三問それぞれの一つの類を調べれば足りる。$\ell_i=0$ ならこの証拠は不要である。
+
+次の式を $i=2,1,0$ の順に使う。
+
+$$
+ d_2=0,\quad d_1=a_2,\quad d_0=a_1+a_2,\qquad
+ a_i=b_i+2r_i d_i+\ell_i(c_i+d_i).
+ \tag{5}
+$$
+
+既にある問の局所長が直接分かるときは、そちらを上式に使ってよい。例えば問2は、相対自己同型のアトラスの普遍元が恒等に戻るまでの段数を使える。
+
+**導出。** 問 $i$ の局所解を大域化する追加段は §4.1 により $d_i$ で足りる。被約化での解から一層上がるには、まず $d_i$ で被約化上の解を一つにする。次に $c_i$ で局所解に延長する。局所被覆そのものを平方零拡大に延ばす必要はない。従って一層の加算は $c_i+d_i$ である。
+
+一回のブローアップでは、ブローアップと厚い中心での局所解を長い方にそろえる。両者で同時に $d_i$ 段使って大域化し、重なりでさらに $d_i$ 段使って、問1では二つの比較を一致させ、問0では指定同型を持ち上げる。(2) で貼り、$2d_i$ の加算を得る。全ての中心についてこれを繰り返す。元のアトラスから任意の入力に移るときは局所的な解でよい。以上で (5) となる。最終的な大域化は (4) に含まれている。
+
+有限図式では §2.2 の一様化、§2.3 の平坦化、次元の低下により、V と T が通ればこうした有限の証拠が存在する。提示からの評価と、適切な提示の探索の計算量を区別する。(4) の最良性から (5) の各加数がいつでも最良とは言えない。実際に差が開く例を §6 に示す。
+
+### 4.4　A の復元と B の有限構文をどこまで同時に与えるか
+
+[紙上証明済み・査読通過] **A の側。** §3.1 では $Y$ に表があればよかった。ここでも $L$ とその表の長さを足せる。とくに全ての $Y_e$ が同値なら、$L$ 段の語に $D_w=Y_z,\ q_w=p_z,\ j_w=h_w$ を与えれば (G10),(G11) が得られる。実際、$L_Y$ は $Y_z$ への射影で同値である。$L=0$ で正の窓を求める場合は一辺へ延ばす。
+
+**B の側。** [問題8.10][H] の許容規則について、各版に次の入力を置く。
+
+* $Y$ は、両理論の端点の割当て、操作と翻訳、部分定義域・関係の保存、固定する観測、要求する証人を独立に指定した $\mathrm{Adm}_H$ とする。許容された全ての比較を含める。変更に先立って端点の亜群についても同じことをする。版ごとに別表示でもよいが、版間の意味の輸送は両方で同値とし、端点写像と固定データ、料金を保つ。
+* $X$ は各版で使える**実際の有限式と有限比較語**の亜群とする。各段で、全入力の型、適用域、解釈式、規則間の比較生成元・関係を与える。評価 $p$ の健全性と版間での輸送を [命題8.2][H] のように確認する。**段ごとの完全性は課さない。**
+* これらの亜群に §1.1 の有限型表示を与える。これは一版内での表示の仮定である。例えば有限個の式の型で、パラメータや比較の空間を有限表示の式で与え、合成が生成元に戻せる場合を含む。複数の書き方があり、指定した比較が取れない場合も含む。無限担体の操作も係数や写像の有限表示があれば使える。局所式の貼り合わせで新たな大域式が増える場合は、スタック化が元の式の亜群を保つかを確認する。必要なら貼り合わせの証拠を有限に記述し、規則で本当に許可したことを示す。
+* 版の利用法も構文として与える。ある左への運用で、各式を有限段の位置に置く。次の位置へ置き換える有限の比較を追加し、各段の比較との自然性、合成・恒等の関係を課す。逆向きの比較も使える。この規則による比較語は、全ての文字が現れた最大の位置へ運び、そこで一つの比較にできる。二語が等しいなら有限個の関係の適用をさらに先へ運べばその位置で等しい。逆方向は置換の比較を取り消せばよい。従ってこの構文亜群は $E_X$ である。各段の式と置換の列は全て有限である。意味側は全輸送が同値なので $E_Y\simeq Y_{v_0}$ となる。
+
+ここで使うのは運用を一つずつ指定したときの構文である。複数の運用を一つに合わせ、同じ式の間に独立な置換 $r,s$ を並べて関係を課さなければ、意味側で恒等になる $s^{-1}r$ が残り得る。例えば二対象を二本の同型で結ぶ自由亜群ではこのループは非自明である。
+
+これで §4 の4は、**元の全端点・全許容変更・全比較に対する有限構文の完全性**そのものである。とくに §3.5 の $d=1$ は消せない。この仮定は候補の側に同値を要求しない。問題8.10 に対して、補助 sort とフェーズの変更、非線形規則、比較語の関係を持つ上記の規則系の完全性に、意味の全入力についての無制限な構文探索を使わない判定を与える。
+
+**有限の表示を直接作る。** あらかじめ $\alpha=a_1$ 段とその先の $\beta=a_2$ 段の置換だけを指定する。$G$ で戻す意味側の同値を用いて同じ語彙の上で読む。このとき次の亜群が既に $\mathrm{Adm}_H$ と同値になる。
+
+* 対象は出発版の有限式。
+* 射は、二式を $\alpha$ 段置換した後の**局所的な**比較から、さらに $\beta$ 段後に作った大域比較である。$\alpha$ 段後の大域比較だけでは §4.2 の二重被覆で失敗する。
+
+アフィン試験では、有限表示の忠実平坦なアフィン被覆上の $\alpha$ 段後の比較で、二重の重なり上で $\beta$ 段後に一致するものを取る。これを $\alpha+\beta$ 段の実際の大域比較に降ろして、その段の等式で割る。被覆と比較の有限データを持つ大域比較だけを採用する。全ての元の指定比較はこの形で持ち上がる。被覆なしの表現が必要なら、**$\alpha+\beta$ 段後の全ての大域比較を取り、さらに $\beta$ 段後の等式で割る**ことでも同じ結果を得る。いずれも合成と逆は共通の段で取り、問2で等式の判定が完全になる。特に前者を使う場合、元の構文に被覆上だけの比較を増やさずに済む。対象については、右側から当該版へ到達する長さ $L$ の語の $h$ と意味の逆輸送を使えば、元の版で有限式を選べる。これは対象全体の回復であり、出発版で生成規則同士の比較がすでに十分とは仮定していない。
+
+同じ条件を端点にも変更にも確認すれば、評価による同値と端点写像の可換性を使い、**元の端点の指定同型を含む**変更の亜群の同値が得られる。固定条件を追加する場合も2引き戻しを使う。従って [付録E][E] の有限長の経路と全ての比較が保たれる。各辺の料金と同型を保つので、長さを固定しない費用の下限も、達成時の最適経路の亜群も保たれる。
+
+§3.2 の二理論からの自由な仕様 $P$ をこの規則で実装した場合には、保持する端点と変更についてもこの結果を使える。このとき、解釈と指定項に加えて版間の置換と比較の関係を保つ拡張の中で、自由にこれらを宣言したものが始対象である。比較の生成元と式の代入先が全て指定されているからである。**ここでの B の主な結論は問題8.10の有限構文の完全性と比較の有限表示である。** 比較の指定自体を変える拡張まで含む問題E.1の全面解決とは区別する。
+
+<a id="commission"></a>
+
+## 5　元の変更を残す登録規則
+
+### 5.1　局所式と大域式を区別する小さな規則系
+
+[紙上証明済み・査読通過] §4.2 の二重被覆が、有限の比較語の生成にどう現れるかを示す。標数は2以外。入力側は信号 $x$ を、出力側は二次の応答を使う二つの語彙を持つ。意味側では、固定した両端点間に、式 $y=t x^2$ を全ての代入で満たす変更を許す。$t$ は任意の可逆な校正係数。係数は観測であり、別の係数との比較を許さない。固定端点上での比較は等号とする。この定義に規則名や中間計算の表現を使っていない。$x=1$ の代入で $t$ は一意であり、意味側は $\mathbb G_m$ である。
+
+係数環 $A$ で次の三種類の原始規則を使う。規則の指定には、和が1の三つの直交冪等元 $e_i$ を含める。零も許して、開かつ閉な部分 $\operatorname{Spec}(e_i A)$ ごとに第 $i$ 種を用いる。以下の行列、比較、置換もこの分解に沿って与え、分解が一致するところで比較する。例えば $A=k\times k$ では、二成分で規則の種類を独立に選べるため、三通りでなく九通りが必要である。
+
+1. $x^2$ の後で $t$ 倍する。
+2. $tx$ と $x$ を掛ける。
+3. 階数1の有限射影加群 $L$ と自明化 $\tau:L^{\otimes 2}\simeq A$ を作業用の型として使う。$t x^2$ を $\tau^{-1}$ でこの型のテンソル積へ送り、$\tau$ で出力に戻す。
+
+三番目のデータは有限行列の冪等元の像と互いに逆な二つの写像で書ける。比較生成元は、同じ $t$ に対して自明化を保つ行列同型とする。像の間の行列は左右を指定冪等元で挟んだ形で読み、積・単位・逆と行列の等式を関係とする。前二者の規則の内部では恒等のみを置き、三者の間にはまだ比較を置かない。これで式の亜群は、最初の二コピーと $\mathbb G_m\times B\mu_2$ の直和である。後者の表示は局所フレームで $\tau$ を1にする選択が $\mu_2$ の束となることから従う。任意のアフィンで、逆にその束から作る線束は有限個の行列で記述できる。従ってここで大域式を増やす必要はない。各アフィンでの表示を使い、アフィンを越えた試験に対しては線束そのものを用いる。
+
+一種目からは $\tau(1\otimes1)=1$、二種目からは $\tau(1\otimes1)=t$ とする三種目への置換を許す。三種目の置換では入出力の式を維持し、作業型を標準の一つに戻す。$t$ は変えない。置換に対する比較の関係は §4.4 のものを用いる。各式の出力が同じだから健全である。この規則系の有限比較語で、異なる記法の同一視をいつ実現できるかを問う。
+
+$t$ が可逆変数のままでは、**先の二式は一段後には大域的に比較できない**。その比較行列があれば $t$ が平方になる。局所比較のずれが二段目で消え、同じ $t$ のどの二式も有限の比較語で一意に比較できる。正規形は三種目で標準の作業型を選んだもの。置換を三種目の恒等へ変えると、今度は $\mu_2$ の自己同型が消えず、比較語が余る。比較の生成をやめれば、乗算の順序だけが異なる二記法の比較も欠ける。これは [例8.3][H] の規則名の重複に、同じ結果を得る異なる大域的な型の問題も生じる例である。
+
+### 5.2　未知の次版を含む一括採否
+
+[紙上証明済み・査読通過] **登録基準。** §3.3 の校正機器二台に対し、機器のドライバを提供する側と係数表を配布する側が別に更新できるとする。以下は製品の実測値ではなく、保持期限を含めて固定した設計問題である。
+
+* 月次更新で直近一年、すなわち最大12回の版間の読取りが使える。登録時には次々版以降の式も、どの分割・統合を採るかも決まっていない。基準が許す全ての登録系列について同じ保証を要求する。機器の分割と統合、据置きも許す。有限の更新表を固定して使う場合を含む。
+* 公開する校正係数、論理識別子、実際の適用先、端点、許された変更とその比較を固定し、これらには全単射または亜群同値な表示変更を許す。各業務では配布回数と機器への書込み数の和を請求し、書込み一件の違いも保存する。元の端点を一つでも欠く、比較が余る、または必要な比較を作れない方式は採用しない。
+* 選択肢は、公開情報をキーとする共通方式と、各機器の表現にまたがる対応も別途保存する方式である。共通方式でも12回分の更新定義、公開データ、検査証拠を保存する。別途保存にはさらに、個別の対応を使うたびにその記録の書込みと管理が必要になる。同じ保証が得られれば追加の対応台帳を持たない案を採用する。台帳の有無で許容変更やその料金は変えない。照合、保管、実装の費用を無料とは置かず、総費用の優劣は結論にしない。
+
+**登録時に提出するもの。** 対象と一段変更のそれぞれについて §4.4 の型、等式、評価を提示する。表示は版ごとに異なってよく、式・変数の個数、行列の形や群は一つに固定しない。次の三項目を確認する。
+
+| 入力 | 実際に必要な証拠 | 参照する更新 |
+|---|---|---|
+| 意味側の一つの原始記録 | 意味側アトラスでの fppf 局所持ち上げ。指定端点と費用欄を含む | 現版 |
+| 指定した比較を持つ二式 | 入力アトラスの被約化上での局所的な比較。必要ならブローアップ一回とその中心の被約化で別々に与え、(1) の $N$ を示す。入力と厚い中心を通じ平方零の層は合計一層まで | 一回 |
+| 厚みと同一性 | 比較の延長を §2.2 の普遍平方零拡大で検査。相対自己同型が消えることはその普遍元で検査 | いずれも二回まで |
+
+新しい辺を登録するたびに、その辺を含む一辺と隣接する二辺の証拠を確認する。特定の二台用の式を強制せず、後から追加される規則にもこの同じ基準を使う。入力の全域性、意味との可換性、費用保存は別に型と Law で検証する。通常の条件分岐、引数渡し、表による実装も、それらを含む実現がこの表示と両立すれば使える。
+
+**その時点での採否。** 問0は $a_0=0$、問2は $a_2=2$ としてよい。問1には $b_1=1,r_1=1,\ell_1=1,c_1=2$ が使える。(5) と (4) より
+
+$$
+ a_1\le 1+2\cdot2+(2+2)=9,\qquad L\le 9+2=11 .
+ \tag{6}
+$$
+
+したがって **新しい表をこの基準だけで受け入れ、共通方式を採用できる**。A では台帳を使わず高々11回先から同一性と比較を読む。B では9回後の局所比較をあと2回で一つにする。§2.4 のように問1の大域化、合成の整合を順に見積もると $9+2+2=13$ 回を見込むことになり、一年に収まるとは分からない。これは従来の手順での十分長である。§4.1 では二つの作業に同じ2回を使う。11回をこの基準での下限とは主張しない。古い版で意味から式を復元するときも同じ窓の $h$ を使える。実際に選ばれた各区間で証拠を合成すればよく、将来の11回分の全ての組合せを登録時に列挙しない。長さが足りない初期・終端でまだ受け取っていない版の値を取り出せるという保証はない。
+
+**何がこの判断を決めたか。** 特定の式の実装試験だけなら §3.3 の二段で足りる。しかしここでの採否は、今後登録される任意の式について、上の三点の検査しか行っていない時点で個別対応を持たずに済むか、である。局所での持ち上げから一段での比較は出ない。付値環と T の成功だけでも、§4.2 の高さの例で一年は超え得る。個々の固定表で有限の保証があることからも、未登録の更新を含む共通の11回は出ない。**(5) で厚い中心を含めた段数を求め、(4) で合成を保つ一つの復元を実現する**ことが、この基準全体の採用を決める。これらは版の保持長の保証であり、処理時間、証拠のバイト数や総費用の上界ではない。式が巨大な場合の登録可否には別に製品の資源検査が必要である。
+
+### 5.3　特異な係数と補正の項が同時に効く入力
+
+[紙上証明済み・査読通過] §5.2 の各欄を実際に作れる例を示す。$\mathbb Q$ の代数閉包を使う。校正係数の式は有理数係数であり、ここで書く比較は同じ式で元の係数上でも使える。$s,t$ は §3.3 の二乗、三乗の係数で $t^2=s^3$。記号微分用の一次の補正 $\delta$ を入力に加え、$\delta^2=0$ とする。この補正の方向は記号計算に渡す共通の引数で、両端点、各機器、変更の前後で同じものを固定する。公開する係数環は $k[s,t,\delta]/(t^2-s^3,\delta^2)$ である。$d$ 欄の内部では $y\mapsto y+sg$、$g\in\mathbb G_a^d$ を比較とし、$\delta$ は保つ。$d$ は一欄と二欄の間で変わる。これを有限の構文で使う場合、欄の値が式のパラメータ、$g$ が比較生成元、合成は加法である。アフィンでは加法群の束は全て自明である。
+
+一回の読取りで、行列 $M$ と多項式ベクトル $Q$ を各辺で選び、$Q(0)=0$ として、
+$$
+ \delta'=\delta,\qquad y'=t(My+\delta Q(y)),\qquad
+ g'=t\left(Mg+\delta\frac{Q(y+sg)-Q(y)}s\right)
+ \tag{7}
+$$
+とする。最後の差商は変数の多項式として先に差を取り、各単項式から $s$ をくくったものである。入力時に $s$ の逆元を要求しない。二つの差を足せば合成を保つ。$\delta$ を落としてから原始式を計算すると補正が欠ける。端点を二つ使う変更と配布先には §3.3 の端点ごとの規則を使う。
+
+証拠は次のようになる。問0では零を選ぶ。問1の入力アトラスは係数曲線に二つの $y$ と共通の補正 $\delta$ を加えたもの。変更では前後の $y$ の組を使う。同じ $\delta$ を使うため、被約化から一層でよい。独立な二つの補正を許せば、その積は一般には消えず、この短い評価はそのままでは使えない。
+
+* 被約化で $(s,t)$ をブローアップすると $s=u^2,t=u^3$ の正規化になる。$s$ のチャートが全てを覆う。$j\ge1$ なら $(s,t)^j=u^{2j}k[u]$ で、ブローアップはアフィンだから (1) は $N=1$ で成立する。自由な欄を加えても同じである。そこで $g=u M(\bar y-y)$ を使い、被約な中心では零を使う。この二つが同時に要る。以下、一段での不成立を示すときには $M$ に係数1があるものを選ぶ。一段でこの比較が元の曲線上に存在するなら、差を単位ベクトルとし係数1の成分を取って $u\in k[u^2,u^3]$ となり矛盾する。
+* 二回の合成の $y$ の式は $t^2P(y)$ という多項式になる。$Q(0)=0$ による。比較は $t^2$ と $P$ の差商との積。平方零拡大のイデアルを $J$ とし、閉部分で指定済みの比較を $g$、その任意の延長を $\tilde g$ とする。$\bar y-y-s\tilde g=e\in J$ である。二回後に、指定済みの比較を戻した値の延長として
+  $$
+    s^2\big(P(\bar y)-P(y)\big)
+  $$
+  が使える。$s$ 倍が所要の差になり、$e=0$ として計算すれば閉部分での一致も分かる。$s g=0$ なら差商の各項が $g$ の成分を因子に持つため、二回後に自己同型は消える。
+* 一回では比較を延長できない場合がある。$s=\delta=0,\ t^2=0$ として $(t)$ で割れば零が比較になるが、$t M(\bar y-y)$ の一成分が $t$ なら持ち上がらない。補正を捨てることもできない。$s=t=1,\ Q(y)=y^2,\ y=1$ で補正項は $\delta$ そのものである。
+
+この例は $M,Q$ が変わるたびに一辺と二辺の証拠を作り直せる。二段の式が既に十分なことはこの族の特性である。§5.2 で受け入れる基準は、$t^2P(y)$ の形、既知の零切断、さらに係数曲線や加法群という表示も求めない。
+
+### 5.4　証明で残った論点と既知の窓との比較
+
+[紙上証明済み・査読通過] [G-143][143] §§21–23 の $W_{wv}$ は、二つの等長区間で比較を取ってからその像を残す。これに近いのは §4.4 の**被覆を使わない**構文表示である。§4 の新しい部分は、独立に与えた意味側に対し、付値環と二次数の写像で完全性を特徴づけ、異なる長さの局所試験から大域の比較を作って合成の整合まで取る (4) と、版ごとの提示からの (5) を与える点にある。有限分岐、直和、順極限の構文表示や、同値が分かってからの経路費用の保存自体には新規性を求めない。
+
+両極限を定義だけで交換する方針では、元の端点が消える §3.5 の例がある。片方の極限の代数性だけを仮定しても、個々の変更の復元にはならない。別の方針として局所的な同型を一斉に選んで直ちに合成しようとすると、§4.2 の群の拡大が妨げる。前者は元の意味を保たなくてもよいという強い主張への反証、後者は局所判定に必要な長さを最大で済ませられるという主張への反証である。§4 の主張にはどちらも解消できた。**各周期だけでこの検査が通る場合に、語を任意に切り替えても同じ保証を得られるか**は、§4 の範囲では決まらない。
+
+<a id="tests3"></a>
+
+## 6　異なる入力での反証と検算
+
+[有限計算で支持された予想] [第3回の三説](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/issues/8641#issuecomment-8254371751)のうち、最大だけの説は局所一段の失敗で、有限の和でも足りないとする説は §§4–5 の構成で退けられる。以下の数字はこの構成とは別に計算した。
+
+| 検査 | 観測結果 |
+|---|---|
+| 二重被覆と校正の入力 | 係数の平方根の有無と、128組の二更新を多項式のまま検算。88組では二更新後にも記号微分の補正が残る |
+| 分裂、合流、指定された比較 | 有限群の可換四角形76,760件。一段で比較が局所で持ち上がり核も消えるが R がないもの1,236件。問1の後に問2を通す組合せ26,779,776件には全て R がある |
+| 和の必要性 | 一般の三数343組と意味を保つ二数63組で最小長は (4) に一致 |
+| 非線形な切断環 | 4標数、31,817件。R を持つ冪がある14,168件とない17,649件を相対接で区別。$a_0,a_1>0$ で和の上限を達成するものは1,500件 |
+| 非平滑な群と分岐 | 31,112図のうち3,060図で条件1・4と R が同時に失敗。他は同時に成功 |
+| 非平坦な持ち上げ | 255曲線のうち254例で厚い中心が必要。84例で再帰の各段の次数を検査。射影曲線の錐125例では関数が貼れても $H^1$ が残った |
+
+<details>
+<summary>式 (7) の整数係数での検算と二重被覆</summary>
+
+分割時の行は $(x,\pm x)$ とその逆順、合流時は $x\pm y$ と入力の逆順とし、二次式を使うか選ぶ。$1,t,\delta,t\delta$ を $s$ と残りの変数の多項式上の基底とし、打切りなしで積を読む。比較式は $s$ による記号的な割算から別に作る。二重被覆のみ係数を $\mathbb F_p$ とし、$t^n$ の指数が $-16,\ldots,16$ で定数項を非零スカラー倍した全ての単元について、平方根を数える。ここでの非平方なスカラーによる失敗は代数閉包には持ち越さない。
+
+```python
+# Exact symbolic audit of (7). Keys are exponents of s,t,delta,y1,y2,g1,g2.
+from itertools import product
+class P(dict):
+    def __add__(a,b):
+        c=P(a)
+        for m,v in b.items():
+            c[m]=c.get(m,0)+v
+            if not c[m]:del c[m]
+        return c
+    def __neg__(a):return P({m:-v for m,v in a.items()})
+    def __sub__(a,b):return a+-b
+    def __mul__(a,b):
+        c=P()
+        for u,x in a.items():
+            for v,y in b.items():
+                w=[i+j for i,j in zip(u,v)]
+                if w[2]>=2:continue
+                w[0]+=3*(w[1]//2)
+                w[1]%=2
+                m=tuple(w)
+                c[m]=c.get(m,0)+x*y
+                if not c[m]:del c[m]
+        return c
+    def cancel_s(a):
+        # The symbolic ring is free over Z[s,y1,y2,g1,g2].
+        assert all(m[0]>0 for m in a)
+        return P({(m[0]-1,)+m[1:]:v for m,v in a.items()})
+def var(j):return P({tuple(int(i==j) for i in range(7)):1})
+s,t,d,x,y,g,h=map(var,range(7))
+def shift(X,H):return tuple(a+s*b for a,b in zip(X,H))
+def step(X,edge):
+    neg,swap,q=edge
+    def mix(a,b):return a-b if neg else a+b
+    if len(X)==1:
+        a=X[0]
+        b=-a if neg else a
+        U,V=(a,b),(a*a,b*a)
+        if swap:U=U[::-1]
+    else:
+        a,b=X[::-1] if swap else X
+        U,V=(mix(a,b),),(a*b,)
+    return tuple(t*(u+d*v if q else u) for u,v in zip(U,V))
+def compare(X,H,e):
+    return tuple((z-y).cancel_s() for z,y in zip(step(shift(X,H),e),step(X,e)))
+edges=list(product((False,True),repeat=3))
+for X,H in [((x,),(g,)),((x,y),(g,h))]:
+    outputs=set(); mixed=0
+    for e,f in product(edges,repeat=2):
+        A=step(X,e); B=compare(X,H,e)
+        assert shift(A,B)==step(shift(X,H),e)
+        C=step(A,f); D=compare(A,B,f)
+        assert shift(C,D)==step(step(shift(X,H),e),f)
+        # Check divisibility in the cusp ring before using the normalization.
+        assert any(m[0]==0 and m[1]==1 and m[2]==0 for w in A for m in w)
+        assert all(m[0]>=3 for w in C for m in w)
+        assert all(m[0]>=2 and (m[5] or m[6]) for w in D for m in w)
+        outputs.add(tuple(tuple(sorted(w.items())) for w in C))
+        mixed+=any(m[2] for w in C for m in w)
+    print("input",len(X),"pairs",len(edges)**2,"distinct",len(outputs),"with delta",mixed)
+# Laurent line with trivialization t^n. A change of generator t^k
+# modifies n by 2*k. Compare the two finite rewriting rules.
+for p in (3,5,7):
+    units=range(1,p)
+    good=bad=0
+    for n in range(-16,17):
+        for a in units:
+            hits=[(k,u) for k in range(-16,17) for u in units
+                  if 2*k==n and u*u%p==a]
+            if hits:good+=1
+            else:bad+=1
+            if n%2:assert not hits
+            if n==0 and a==1:assert len(hits)==2
+    print("Laurent prime",p,"solutions / failures",good,bad)
+print("local",1+2*2+1*(2+2),"window",1+2*2+1*(2+2)+2)
+```
+
+```text
+input 1 pairs 64 distinct 17 with delta 40
+input 2 pairs 64 distinct 32 with delta 48
+Laurent prime 3 solutions / failures 17 49
+Laurent prime 5 solutions / failures 34 98
+Laurent prime 7 solutions / failures 51 147
+local 9 window 11
+```
+
+</details>
+
+<details>
+<summary>有限群の全準同型と和を達成する二族</summary>
+
+一対象の亜群の四角形について構造同型は底の群準同型を共役して恒等にできる。二つの三角形を埋める同型のうち上のものは対角を共役して等号にでき、外周の式により下のものも等号にできる。代数閉体上の束の自明化でこの計算が使える。四群の位数の和でこの範囲の最小の一段失敗は $1,2,4,2$ である。
+
+```python
+"""Skeletal finite groupoids over an algebraically closed field, as constant classifying stacks.
+Only stdlib.  The maps in the squares have identity structural 2-cell. Arbitrary target
+conjugations in a one-object square can be absorbed into the bottom homomorphism.
+"""
+from itertools import product
+from functools import lru_cache
+from collections import Counter
+
+# Group operations as Cayley tables, identity numbered zero.
+def table(n,mul):
+    return tuple(tuple(mul(i,j) for j in range(n)) for i in range(n))
+def cyc(n): return table(n,lambda x,y:(x+y)%n)
+def vec(d): return table(2**d,lambda x,y:x^y)
+def dih(n): return table(2*n, lambda x,y: (x%n+(-1 if x>=n else 1)*(y%n))%n+n*((x//n)^(y//n)))
+one,two,four=cyc(1),cyc(2),cyc(4)
+def identity(A): return tuple(range(len(A)))
+def zero(A): return (0,)*len(A)
+@lru_cache(None)
+def comp(v,u): return tuple(v[x] for x in u)
+@lru_cache(None)
+def homs(A,B):
+    # generate homomorphisms from a choice of images of generators, by table closure
+    def rec(t):
+        if len(t)==len(A):
+            yield tuple(t[x] for x in range(len(A))); return
+        j=next(x for x in range(len(A)) if x not in t)
+        for y in range(len(B)):
+            w=t.copy(); w[j]=y
+            pending=[j]; ok=True
+            while ok and pending:
+                i=pending.pop()
+                for l in list(w):
+                    for u,v in [(i,l),(l,i)]:
+                        a=A[u][v]; b=B[w[u]][w[v]]
+                        if a in w:
+                            if w[a]!=b: ok=False; break
+                        else:
+                            w[a]=b;pending.append(a)
+            if ok: yield from rec(w)
+    return tuple(rec({0:0}))
+
+# Each skeletal square tracks objects and their isotropy homomorphisms.
+# p:X->Y represented by tuples (object, group hom) indexed by X components.
+def ident(X): return tuple((i,identity(A)) for i,A in enumerate(X))
+def compose(v,u): return tuple((v[j][0],comp(v[j][1],h)) for j,h in u)
+def validate(X,Y,p,F,G):
+    for U,V,t in [(X,Y,p),(X,X,F),(Y,Y,G)]:
+        assert len(U)==len(t)
+        for A,(j,h) in zip(U,t):
+            B=V[j]; assert len(h)==len(A) and max(h)<len(B)
+            assert all(h[A[i][j]]==B[h[i]][h[j]] for i in range(len(A)) for j in range(len(A)))
+    assert compose(p,F)==compose(G,p)
+def tests(X,Y,p,F,G):
+    q0=all(any(t==d for t,_ in p) for d,_ in G)
+    q1=all(F[i][0]==F[j][0] and set(G[y][1])<=set(p[F[i][0]][1])
+           for i,(y,_) in enumerate(p) for j,(z,_) in enumerate(p) if y==z)
+    q2=all(all(u[x]==0 for x,f in enumerate(h) if f==0)
+           for (_,h),(_,u) in zip(p,F))
+    # X is abelian-componentwise here. Even allowing natural isomorphisms,
+    # the two factors must coincide as group maps. Identity 2-cells suffice.
+    h=all(any(t==d and any(comp(f,s)==v and
+                    all(F[i]==(j,comp(s,r)) for i,(w,r) in enumerate(p) if w==y)
+                    for s in homs(Y[y],X[j]))
+                 for j,(t,f) in enumerate(p)) for y,(d,v) in enumerate(G))
+    return q0,q1,q2,h
+def least(example,limit):
+    X,Y,p,F,G=example; validate(X,Y,p,F,G)
+    u,v=ident(X),ident(Y)
+    values=[]
+    for n in range(limit+1):
+        values.append(tests(X,Y,p,u,v))
+        u,v=compose(F,u),compose(G,v)
+    return tuple(col.index(True) if any(col) else None for col in zip(*values))
+def delayed(a,b,c):
+    Y=[two]*(a+b+c)+[one]
+    X=[one]*b+[four]*c+[one]
+    p=[(a+j,tuple(x%2 for x in range(len(A)))) for j,A in enumerate(X)]
+    F=[(min(j+1,b+c),identity(A) if j+1<len(X) and X[j+1]==A else zero(A))
+       for j,A in enumerate(X)]
+    G=[(min(j+1,len(Y)-1),identity(A) if j+1<len(Y) and Y[j+1]==A else zero(A))
+       for j,A in enumerate(Y)]
+    return X,Y,p,F,G
+def equiv(b,c):
+    X=[two]*b+[vec(c+1)]
+    p=[(0,tuple(x%2 for x in range(len(A)))) for A in X]
+    F=[(j+1,(0,1+2*int(j+1==b and c>0))) for j in range(b)]
+    F.append((b,tuple((x&1)|((2*(x&~1))%len(X[-1])) for x in range(len(X[-1])))))
+    return X,[two],p,F,ident([two])
+def sharp():
+    for a,b,c in product(range(7),repeat=3):
+        assert least(delayed(a,b,c),a+b+c)==(a,b,c,a+b+c)
+    for b,c in product(range(9),range(7)):
+        assert least(equiv(b,c),b+c)==(0,b,c,b+c)
+    print("Sharpness: 343 triples in [0,6]^3 and 63 equivalence pairs in [0,8]x[0,6] attain all exact thresholds.")
+    print("Positive minimal examples:",least(delayed(1,1,1),3),least(equiv(1,1),2))
+
+def mixed():
+    # One-object squares p -> p' -> p''. For a specified structural isomorphism
+    # represented by c in K', strictify by replacing G by Ad_c G.
+    # A compatible h iff a strict group hom s with s p=F and p' s=G exists,
+    # since the triangle at X can be absorbed by conjugating s.
+    groups=(one,two,cyc(3),four,vec(2),dih(3))
+    objs=[(A,B,f) for A in groups for B in groups for f in homs(A,B)]
+    L=[[] for p in objs]; R=[[] for p in objs]
+    counts=Counter(); ex=None
+    for i,(A,B,f) in enumerate(objs):
+        for j,(C,D,g) in enumerate(objs):
+            lifts={(comp(h,f),comp(g,h)) for h in homs(B,C)}
+            for u in homs(A,C):
+                gf=comp(g,u)
+                q2=all(u[t]==0 for t,x in enumerate(f) if x==0)
+                for v in homs(B,D):
+                    if comp(v,f)!=gf: continue
+                    q1=set(v)<=set(g)
+                    h=(u,v) in lifts
+                    assert not h or q1 and q2
+                    if q1: L[j].append((i,u,v))
+                    if q2: R[i].append((j,u,v))
+                    counts['squares']+=1
+                    if q1 and q2 and not h:
+                        counts['one_step_failures']+=1
+                        size=sum(map(len,(A,B,C,D)))
+                        if ex is None or size<ex[0]: ex=size,tuple(map(len,(A,B,C,D))),f,g,u,v
+    @lru_cache(None)
+    def factorizations(i,j):
+        A,B,f=objs[i]; C,D,g=objs[j]
+        return {(comp(h,f),comp(g,h)) for h in homs(B,C)}
+    for k,(left,right) in enumerate(zip(L,R)):
+        for i,u,v in left:
+            for j,w,t in right:
+                assert (comp(w,u),comp(t,v)) in factorizations(i,j)
+        counts['q1_then_q2_pairs']+=len(left)*len(right)
+    print("Groups 1,C2,C3,C4,V4,S3; morphism objects",len(objs),dict(counts))
+    print("A smallest one-step failure by sum of orders (size,orders,f,g,u,v)",ex)
+    print("Every tested q1-then-q2 composite has a compatible diagonal.")
+if __name__=='__main__':
+    sharp(); mixed()
+```
+
+```text
+Sharpness: 343 triples in [0,6]^3 and 63 equivalence pairs in [0,8]x[0,6] attain all exact thresholds.
+Positive minimal examples: (1, 1, 1, 3) (0, 1, 1, 2)
+Groups 1,C2,C3,C4,V4,S3; morphism objects 102 {'squares': 76760, 'one_step_failures': 1236, 'q1_then_q2_pairs': 26779776}
+A smallest one-step failure by sum of orders (size,orders,f,g,u,v) (9, (1, 2, 4, 2), (0,), (0, 1, 0, 1), (0,), (0, 1))
+Every tested q1-then-q2 composite has a compatible diagonal.
+```
+
+</details>
+
+<details>
+<summary>切断環での fppf 局所解、通常の解、相対接を別々に求める</summary>
+
+$p^*:k[t]/t^m\to k[x]/x^n,\ t\mapsto q(x)$ とする。更新の $t$ の像を $g$ とする。問0の局所解は $g=0$ なら常に存在する。$g\ne0$ なら $q\ne0$ かつ $n\,\operatorname{ord}(g)\ge m\,\operatorname{ord}(q)$ が必要十分である。
+
+実際 $q=x^d u(x),g=t^e v(t)$ と単元を分ける。$t=z^d$ とし、$w^d u(z^e w)=v(z^d)$ を満たす $w$ を加えると、$x=z^e w$ が条件を満たす。$z$ で割ると方程式は単元倍を除きモニックで次数 $d$。$z$ の冪の層で順に多項式除算をすれば $1,\ldots,w^{d-1}$ の基底により自由である。逆に忠実平坦な代数はこの Artin 局所環上で非零自由加群である。解 $x$ の乗算作用素を同じ基底を持つ $k[[t]]$ 自由加群の $t$ 進完備化上に持ち上げる。作用素の $d$ 乗は $t^e$ と可逆作用素の積、$n$ 乗の像は $t^m$ 倍に含まれる。実際 $t^m$ で割った式から従い、$t$ で割って可逆な作用素の逆は逐次持ち上がる。$nd$ 乗を比べると必要性が得られる。
+
+問1は二変数の差のイデアル所属で検査する。R は両三角形を満たす多項式を探索する。局所両問を通って素体で解がない場合は、候補 $h$ の $h(q)$ の式で低次の係数を決め、$q(h)$ の式で未定係数から影響を受けない次数の不一致を調べる。先頭の $p$ 乗根が一意のときはそれも確定する。判定のつかない場合はアサーションが止まる。接では絶対接の長完全列により、次数0の核と余核、次数1の核の三つの上での冪零性を使う。
+
+```python
+"""Exhaust all endosquares over short Artin lines X_n -> Y_m.
+Fields for coefficients are F_p, the test stacks are base changed to Fpbar.
+Morphism p*:B=k[t]/t^m -> A=k[x]/x^n takes t to q(x).
+All valuative inputs factor through the unique reduced point.
+"""
+from functools import lru_cache
+from itertools import product
+from collections import Counter
+from math import comb
+
+inf=10**6
+def order(f): return next((i for i,x in enumerate(f) if x),inf)
+def var(n):return tuple(int(i==1) for i in range(n))
+@lru_cache(None)
+def polynomials(n): return tuple((0,)+c for c in product(range(P),repeat=n-1))
+@lru_cache(None)
+def sub(f,g): # f(g) mod x^len(g)
+    n=len(g); r=[0]*n
+    for a in reversed(f):
+        r=[a]+[sum(g[j]*r[i-j] for j in range(1,i+1))%P for i in range(1,n)]
+    return tuple(r)
+def equalizer(q):
+    """Check f(x)=f(y) in k[x,y]/(x^n,y^n,q(x)-q(y)) by exact row reduction."""
+    n=len(q); basis={}
+    def reduce(v):
+        for i in range(n*n):
+            if not v[i]: continue
+            if i not in basis: return i,v
+            v=[(a-v[i]*b)%P for a,b in zip(v,basis[i])]
+        return None,v
+    def diff(f,i=0,j=0):
+        v=[0]*(n*n)
+        for l,c in enumerate(f):
+            if i+l<n:v[n*(i+l)+j]=c
+            if j+l<n:v[n*i+j+l]=(-c)%P
+        return v
+    for i,j in product(range(n),repeat=2):
+        k,r=reduce(diff(q,i,j))
+        if k is not None:
+            inv=pow(r[k],-1,P)
+            basis[k]=[(x*inv)%P for x in r]
+    return {f for f in polynomials(n) if reduce(diff(f))[0] is None}
+
+def local0(q,g):
+    # q=x^d*u, g=t^e*v for units u,v. If g!=0, q(H)=g with H^n=0
+    # after fppf extension is equivalent to ne>=md.
+    # Sufficiency: take t=z^d then H=z^e*w and adjoin w satisfying
+    # w^d*u(z^e*w)=v(z^d). Mod z this is monic up to a unit.
+    # Nilpotent leading tails do not change finite freeness (division by
+    # induction along the z-adic filtration). Necessity: a nonzero flat
+    # B-algebra is free as a B-module, possibly of infinite rank. Lift the
+    # operator of multiplication by H to the t-adic completion of a free
+    # k[[t]]-module on that basis. Its d-th power is t^e times an automorphism
+    # (invertible modulo t); its n-th power maps into t^m. Raise both to nd.
+    if not any(g):return True
+    return any(q) and len(q)*order(g)>=len(g)*order(q)
+def no_lift_over_closure(q,u,v):
+    # A negative search for a factor over the prime field alone would not
+    # suffice. Certify impossibility over k by order and coefficient checks.
+    n,m=len(u),len(v); d=order(q)
+    if d==inf: return any(u) or any(v)
+    if any(v) and order(v)%d:return True
+    ell=order(v)//d if any(v) else (m+d-1)//d
+    r=max((n+d-1)//d,(m+n-1)//n,ell)
+    # These are linear restrictions over F_p. All coefficients of a
+    # candidate s in degrees <r are uniquely determined, since the q^i
+    # have mutually distinct leading orders until they vanish.
+    H=[s for s in polynomials(m) if sub(s,q)==u and order(s)>=ell and n*order(s)>=m]
+    if not H:return True
+    s=H[0]
+    if any(v) and r==ell and d==P:
+        # The leading coefficient is uniquely determined also in the closure.
+        H=[h for h in H if h[ell]==v[ell*d]*pow(q[d],-1,P)%P]
+        if not H:return True
+        s=H[0]; r+=1
+    # Expand q(s+t^r Z) in Z. Coefficients before 'fixed' are immutable.
+    fixed=min([m]+[r*i+order(sub(tuple(a*comb(j,i)%P for j,a in enumerate(q) if j>=i),s))
+                   for i in range(1,n)])
+    return v[:fixed]!=sub(q,s)[:fixed]
+
+def tangent(q,f,g):
+    # At the point T_X^0 and T_X^1 have dimension 1 for n>1, else 0.
+    # Their maps to T_Y are q'(0) and [x^n]q^m. Relative H^0 is the
+    # kernel in degree zero. Relative H^1 is an extension of the kernel in
+    # degree one by the cokernel in degree zero. Nilpotence on the graded
+    # terms is equivalent to eventual vanishing of H^0,H^1.
+    n,m=len(f),len(g)
+    d=(n>1 and m>1 and q[1]!=0)
+    r=(n>1 and m>1 and order(q)*m==n)
+    return not ((n>1 and (not d or not r) and f[1]) or (m>1 and not d and g[1]))
+def run(p,limit):
+    global P
+    P=p; sub.cache_clear(); polynomials.cache_clear()
+    counts=Counter(); maximum=-1; witness=None
+    for n,m in product(range(1,limit+1),repeat=2):
+        A=polynomials(n); B=polynomials(m)
+        for q in A:
+            if m*order(q)<n:continue
+            counts['morphisms']+=1
+            good1=equalizer(q)
+            good0={g for g in B if local0(q,g)}
+            # A solution over the prime field is also a solution over k.
+            lifts={(sub(h,q),sub(q,h)) for h in B if n*order(h)>=m}
+            gs={}
+            for g in B:gs.setdefault(sub(g,q),[]).append(g)
+            for f in A:
+                for g in gs.get(sub(q,f),[]):
+                    counts['squares']+=1
+                    a0=a1=ah=None
+                    u,v=var(n),var(m); orbit=set()
+                    while (u,v) not in orbit:
+                        j=len(orbit);orbit.add((u,v))
+                        if a0 is None and v in good0:a0=j
+                        if a1 is None and u in good1:a1=j
+                        if (u,v) in lifts:
+                            ah=j;break
+                        if v in good0 and u in good1:assert no_lift_over_closure(q,u,v)
+                        u,v=sub(u,f),sub(v,g)
+                    b=tangent(q,f,g)
+                    assert b==(ah is not None),(q,f,g,b,ah)
+                    assert b==(a0 is not None and a1 is not None)
+                    if b:
+                        assert max(a0,a1)<=ah<=a0+a1
+                        counts['eventual_h']+=1
+                        if ah>maximum: maximum=ah;witness=(n,m,q,f,g,a0,a1)
+                        if ah>max(a0,a1):counts['needs_more_than_max']+=1
+                        if a0*a1 and ah==a0+a1:counts['sharp_positive_pair']+=1
+                    else:counts['valuations_alone_fail']+=1
+    print('F_%d, 1<=n,m<=%d:'%(P,limit),dict(counts))
+    print('  largest first h:',maximum,'(n,m,q,f,g,a0,a1):',witness)
+if __name__=='__main__':
+    for p,L in [(2,6),(3,4),(5,3),(7,3)]:run(p,L)
+    print("No violation of (I) or (II) in the tested endosquares.")
+```
+
+```text
+F_2, 1<=n,m<=6: {'morphisms': 211, 'squares': 17155, 'eventual_h': 9066, 'valuations_alone_fail': 8089, 'needs_more_than_max': 1548, 'sharp_positive_pair': 972}
+  largest first h: 3 (n,m,q,f,g,a0,a1): (1, 5, (0,), (0,), (0, 0, 1, 0, 0), 3, 0)
+F_3, 1<=n,m<=4: {'morphisms': 82, 'squares': 4486, 'eventual_h': 1834, 'valuations_alone_fail': 2652, 'needs_more_than_max': 196, 'sharp_positive_pair': 196}
+  largest first h: 2 (n,m,q,f,g,a0,a1): (1, 3, (0,), (0,), (0, 0, 1), 2, 0)
+F_5, 1<=n,m<=3: {'morphisms': 45, 'squares': 2181, 'eventual_h': 709, 'valuations_alone_fail': 1472, 'needs_more_than_max': 80, 'sharp_positive_pair': 80}
+  largest first h: 2 (n,m,q,f,g,a0,a1): (1, 3, (0,), (0,), (0, 0, 1), 2, 0)
+F_7, 1<=n,m<=3: {'morphisms': 75, 'squares': 7995, 'eventual_h': 2559, 'valuations_alone_fail': 5436, 'needs_more_than_max': 252, 'sharp_positive_pair': 252}
+  largest first h: 2 (n,m,q,f,g,a0,a1): (1, 3, (0,), (0,), (0, 0, 1), 2, 0)
+No violation of (I) or (II) in the tested endosquares.
+```
+
+</details>
+
+<details>
+<summary>高さを変える無限小群と全ての分岐</summary>
+
+$\alpha_{p^h}$ の元を $p^s$ 乗で高さ $h'$ に送る。$s+h'\ge h$ が必要で、等号のときだけ関係の一次部分が残る。$h=1,2,3$ から各頂点を選び、三閉路の各辺と逆方向の任意の部分集合に、零写像を含む全ての異なるこうした射を置く。接での残存、残りの高さ、零でない自己同型が順極限まで残るかをそれぞれ別のグラフで調べる。
+
+```python
+"""Characteristic p. At vertex v use B(alpha_{p^h[v]}) -> point.
+Edges are written in the direction in which objects are transported, opposite
+to the statement. The edge label s means x |-> x^(p^s), s=h[source] means 0.
+These exponents also describe the lowest term for a nonzero additive polynomial.
+"""
+from itertools import product
+from collections import Counter
+def height(N,arrows):
+    # First integer L for which there are no paths of length L.
+    out=[[] for v in range(N)]
+    for a,b in arrows:out[a].append(b)
+    dp=[0]*N
+    def dfs(x):
+        if dp[x]<0:raise ValueError('cycle')
+        if not dp[x]:
+            dp[x]=-1
+            dp[x]=1+max((dfs(y) for y in out[x]),default=0)
+        return dp[x]
+    try:return max(map(dfs,range(N)))
+    except ValueError:return None
+def thresholds(h,E):
+    # T_{B(alpha)} has H^-1 Lie and H^0 the relation term, H^1=0.
+    # H^0 is nonzero iff x^(p^(s+h[w])) equals the defining relation.
+    b=height(len(h),[(v,w) for v,w,s in E if s+h[w]==h[v]])
+    # Actual survival of a nonzero infinitesimal automorphism over the
+    # affine universal test, by residual height. Remaining height never
+    # exceeds the target height. All states are reachable from initial
+    # tests of some height <=h[v].
+    offsets=[sum(h[:v]) for v in range(len(h))]
+    a=height(sum(h),[(offsets[v]+r-1,offsets[w]+r-s-1)
+                     for v,w,s in E for r in range(s+1,h[v]+1)])
+    # Failure of (c) requires a tail with accumulated exponent bounded,
+    # hence eventually zero increments; conversely a zero-increment cycle
+    # carries a nonzero automorphism forever. Independent Boolean test.
+    reach={(x,y) for x,y,s in E if s==0}
+    for z in range(len(h)):
+        reach|={(x,y) for x,y in product(range(len(h)),repeat=2) if (x,z) in reach and (z,y) in reach}
+    c=all((x,x) not in reach for x in range(len(h)))
+    assert c==(a is not None)==(b is not None),(h,E,a,b,c)
+    if c:assert b<=a<=sum(h)
+    return a,b
+def run():
+    # Every graph includes a directed 3-cycle, plus 3 optional branches.
+    pairs=[(0,1),(1,2),(2,0),(0,2),(1,0),(2,1)]
+    count=Counter()
+    for h in product(range(1,4),repeat=3):
+        labels=[list(range(max(0,h[v]-h[w]),h[v]+1))+([-1] if j>=3 else [])
+                for j,(v,w) in enumerate(pairs)]
+        for L in product(*labels):
+            E=[(v,w,s) for (v,w),s in zip(pairs,L) if s!=-1]
+            count[thresholds(h,E)]+=1
+    print('3-vertex graphs, all labels on a cycle plus 3 optional branches:',sum(count.values()))
+    print('Histogram (first h, first H^0=0):',dict(count))
+    print('No disagreement between (a), (b), and (c).')
+    for N in (1,2,8,64,256):
+        h=tuple(range(1,N+1))
+        E=[(j,j+1,0) for j in range(N-1)]+[(N-1,0,N)]
+        a,b=thresholds(h,E)
+        assert (a,b)==(N,1)
+        print('Cycle of heights 1..%d, final zero map: (first h, first H^0=0)=%s'%(N,(a,b)))
+    print('Infinite ascending chain: H^0 zero in one step yet nonzero Lie automorphisms persist.')
+if __name__=='__main__':run()
+```
+
+```text
+3-vertex graphs, all labels on a cycle plus 3 optional branches: 31112
+Histogram (first h, first H^0=0): {(None, None): 3060, (3, 3): 702, (2, 2): 2640, (1, 1): 216, (4, 3): 654, (3, 2): 6273, (2, 1): 4544, (5, 3): 957, (4, 2): 3531, (5, 2): 1962, (3, 1): 2484, (6, 3): 720, (6, 2): 2160, (7, 3): 588, (8, 3): 273, (9, 3): 348}
+No disagreement between (a), (b), and (c).
+Cycle of heights 1..1, final zero map: (first h, first H^0=0)=(1, 1)
+Cycle of heights 1..2, final zero map: (first h, first H^0=0)=(2, 1)
+Cycle of heights 1..8, final zero map: (first h, first H^0=0)=(8, 1)
+Cycle of heights 1..64, final zero map: (first h, first H^0=0)=(64, 1)
+Cycle of heights 1..256, final zero map: (first h, first H^0=0)=(256, 1)
+Infinite ascending chain: H^0 zero in one step yet nonzero Lie automorphisms persist.
+```
+
+</details>
+
+<details>
+<summary>厚い中心を必要とする単項曲線と、三問で平方零の層数が必要になる例</summary>
+
+標数2とし $\langle m,m+1\rangle$ の正規化を使う。$(u^m,u^{m+1})$ のブローアップは正規化である。§2.1 と同じ二乗の更新を使うと $c_i=1$ で足りる。指定した解の任意の延長を二乗すればよい。厚い中心は指数 $m-1$ が必要十分である。$j=m-2$ では $m(m-1)-1$ が抜け、$j\ge m-1$ では $jm$ 以上が全て現れる。
+
+問1の冪零根基は二つの変数の差で生成される。$2^L$ 乗が零になる最小の $L$ は $\lceil\log_2 m\rceil$ である。実際、次数 $D<m$ では差を結ぶ辺はなく、$D\ge m$ なら次数 $D$ で差 $m,m+1$ の辺を使い $0$ から $D$ へ進める。$D=m$ は一辺、$D>m$ は $0$ から $i\to i+m+1\to i+1$ を $i<D-m$ で繰り返し、最後に $m$ 進む。
+
+$s\ge1$ とし、$m=2^s+1$ なら $2^s<m$、$2^{s+j}$ の $m$ による商と余りは $0\le j\le s$ で $2^j-1$ と $m-2^j$ だから、初めて半群に入るのは $j=s$。従って真の R は $2s$、(5) の問0は $s^2+4s+2$。大きな指数の行はこの公式の整数計算で、小例でのイデアル列挙と区別した。
+
+問0で一点から $k[t]/t^m$ のスペクトルへの包含、問1で $2^L$ 乗写像、問2で $B\alpha_{2^L}$ を使うと、それぞれ二乗の更新で平方零の層数が必要になる。最初の例で求めるのは $t^{2^j}=0$、後二者では $2^L$ 乗で初めて消える差および普遍自己同型の消滅である。
+
+```python
+"""Reduced monomial cusps, their blow-ups and three nilpotent-layer equality examples.
+All examples over an algebraically closed field of characteristic two.
+Normalization p: Spec k[u] -> Spec k[t^m,t^(m+1)]; F,G double all exponents.
+"""
+from collections import Counter
+def ceil2(n):return (n-1).bit_length()
+def inH(m,d):return d//m>=d%m
+def ideal(m,d,j):
+    # Degree d in (t^m,t^(m+1))^j iff d in H and floor(d/m)>=j.
+    return d>=j*m and inH(m,d)
+def firstN(m):
+    # For j>=m-1 every exponent >=j*m belongs to H. The immediately
+    # preceding j fails at exponent m*(m-1)-1. Higher cohomology on this
+    # affine blow-up vanishes. Verify the transition by an independent test.
+    j=m-1
+    assert not ideal(m,j*m-1,j-1)
+    for d in range(j*m,(j+1)*m):
+        assert any(inH(m,d-j*m-i) for i in range(j+1))
+    return j
+def q1(m,d):
+    # In the homogeneous degree d part of the tensor product, two
+    # monomials are equal iff their u-exponents are connected by
+    # differences +/-m, +/-(m+1) within [0,d].
+    stack=[0];seen={0}
+    while stack:
+        i=stack.pop()
+        if i==d:return True
+        for j in (i-m,i+m,i-m-1,i+m+1):
+            if 0<=j<=d and j not in seen:seen.add(j);stack.append(j)
+    return False
+def cusp(m,full=True):
+    N=firstN(m) if full else m-1
+    # Reduced input atlas for q0 is the cusp itself. Blow-up in I is
+    # Spec k[t], with I^j O_Bl=t^(jm) k[t]. The thick center has nilideal
+    # I/I^N, exact exponent N, so log2-ceiling layers by successive squaring.
+    l0=ceil2(N)
+    # Q1 atlas is Spec k[u,v]/(u^m-v^m,u^(m+1)-v^(m+1)).
+    # Its reduction is the diagonal; the nilradical is generated by u-v.
+    # (u-v)^(2^L) vanishes precisely at the first passing q1 length.
+    if full:
+        l1=next(L for L in range(m+1) if q1(m,1<<L))
+        assert l1==ceil2(m)
+    else:l1=ceil2(m)
+    # b0=b1=0, r0=1, r1=0, c0=c1=1, a2=0.
+    # After one doubling, any partial lift modulo a square-zero ideal
+    # extends by squaring any representative. The same holds for equality.
+    a1=l1;d0=a1
+    a0=2*d0+l0*(1+d0)
+    # A lift on a faithfully flat cover forces t^d in the ring: the ratio
+    # t^((m+1)d)/t^(md) descends by faithful flatness and a nonzero divisor.
+    ah=next(L for L in range(2*ceil2(m)+1) if inH(m,1<<L))
+    assert l1<=ah<=a0 and inH(m,1<<a0)
+    return N,l0,l1,ah,a0
+def layers():
+    # Y_m=Spec k[t]/t^m, X_m likewise. q0: * -> Y_m, G(t)=t^2.
+    # q1: X_m -> *, F(x)=x^2. q2: B(alpha_{2^L}) -> *, F=Frobenius.
+    # All three have b=0 and c=1 for the respective question.
+    # q1: this atlas has nilideal (x,y), exact exponent 2m-1, one spare layer.
+    count=Counter()
+    for m in range(2,4097):
+        exact=next(L for L in range(14) if 2**L>=m)
+        assert exact==ceil2(m)
+        count[0,ceil2(m)-exact]+=1
+        count[1,ceil2(2*m-1)-exact]+=1
+        assert ceil2(2*m-1)>=exact
+    for L in range(1,257):
+        # Smooth atlas for the inertia stack is A^1 x alpha_{2^L}.
+        # Its nilideal has exponent 2^L. Frobenius^r is zero iff 2^r>=2^L.
+        assert ceil2(2**L)==L and (1<<(L-1))<2**L
+        count[2,0]+=1
+        # A second q1 family: p:A^1 -> A^1 given by t |-> t^(2^L).
+        # The input atlas has ideal (u-v) of exact exponent 2^L, and
+        # F=G=squaring kills all differences precisely after L steps.
+        count[1,0]+=1
+    print('Nilpotent layers: (question, bound - actual threshold):',dict(count))
+def run():
+    C=Counter()
+    for m in range(2,257):
+        N,l0,l1,ah,a0=cusp(m)
+        C['cases']+=1;C['h later than q1']+=int(ah>l1)
+        C['N=1 insufficient']+=int(N>1)
+    print('Blow-up normalization m=2..256:',dict(C))
+    for t in (1,2,3,5,7,16,32,64,128,256):
+        m=2**t+1
+        row=cusp(m,t<=7)
+        assert row==(2**t,t,t+1,2*t,t*t+4*t+2)
+        print('m=2^%d+1: (N,l0,l1,first h,a0)='%t,row)
+    layers()
+if __name__=='__main__':run()
+```
+
+```text
+Blow-up normalization m=2..256: {'cases': 255, 'h later than q1': 240, 'N=1 insufficient': 254}
+m=2^1+1: (N,l0,l1,first h,a0)= (2, 1, 2, 2, 7)
+m=2^2+1: (N,l0,l1,first h,a0)= (4, 2, 3, 4, 14)
+m=2^3+1: (N,l0,l1,first h,a0)= (8, 3, 4, 6, 23)
+m=2^5+1: (N,l0,l1,first h,a0)= (32, 5, 6, 10, 47)
+m=2^7+1: (N,l0,l1,first h,a0)= (128, 7, 8, 14, 79)
+m=2^16+1: (N,l0,l1,first h,a0)= (65536, 16, 17, 32, 322)
+m=2^32+1: (N,l0,l1,first h,a0)= (4294967296, 32, 33, 64, 1154)
+m=2^64+1: (N,l0,l1,first h,a0)= (18446744073709551616, 64, 65, 128, 4354)
+m=2^128+1: (N,l0,l1,first h,a0)= (340282366920938463463374607431768211456, 128, 129, 256, 16898)
+m=2^256+1: (N,l0,l1,first h,a0)= (115792089237316195423570985008687907853269984665640564039457584007913129639936, 256, 257, 512, 66562)
+Nilpotent layers: (question, bound - actual threshold): {(0, 0): 4095, (1, 1): 4095, (2, 0): 256, (1, 0): 256}
+```
+
+</details>
+
+<details>
+<summary>中心を厚くして次元を下げる手順を再帰的に使う</summary>
+
+上の曲線の環を $R_0$ とし、$A_d=k[u,t_1,\ldots,t_d]$、$R_d=R_{d-1}+t_d A_d$ とする。$d>0$ なら中心 $(t_d,t_du)$ のブローアップは $A_d$ のスペクトルで、$t_d$ のチャートだけで足りる。$u^m\in R_d$ を使った。$j$ 乗を $t_d^j$ で割った部分は $\sum_{i=0}^j u^i R_d$ であり、これが $A_d$ になる最小の $j$ は $m-1$。従って厚い中心の被約化は $R_{d-1}$ のスペクトルで、冪零根基の指数は $m-1$。この提示で $r_0=d+1$ となる。最後の5行は整数式の評価である。
+
+```python
+"""Recursion in (III) with a genuinely thick center at every depth, char. 2.
+
+A_d = k[u,t_1,...,t_d], R_0=k[u^m,u^(m+1)], R_d=R_{d-1}+t_d A_d.
+Equivalently R_d consists of all monomials except pure powers u^j for
+j outside the numerical semigroup H=<m,m+1>. Normalize Spec R_d by
+Spec A_d, and double exponents for F,G. For d>0 blow up I=(t_d,t_d u).
+The t_d chart is the entire blow-up since (t_d u)^m = t_d^m u^m,
+and has ring R_d[u]=A_d. On this affine chart I^j O=t_d^j A_d.
+The ideal I^j in R_d is t_d^j (R_d + ... + u^j R_d).
+Its saturation holds exactly from N=m-1 onward. The thick center
+R_d/(t_d^N A_d) has reduction R_{d-1}, and nilradical of exponent N.
+At d=0 use I=(u^m,u^(m+1)) as in the cusp example.
+
+Q1 has homogeneous ring k[u,v,t_1,...,t_d] modulo u^m-v^m,
+u^(m+1)-v^(m+1), and t_i(u-v). The extra relations do not change
+whether u^D=v^D. Thus the same q1 threshold as at d=0.
+"""
+from itertools import product
+
+def inH(m,e):
+    return e>=0 and e//m>=e%m
+def inR(m,e,t):
+    return e>=0 and (any(t) or inH(m,e))
+def member(m,e,t,j):
+    # t is an exponent vector for t_1,...,t_d.
+    if t and t[-1]<j:return False
+    if t:rest=t[:-1]+(t[-1]-j,)
+    else:rest=();e-=j*m
+    return any(inR(m,e-i,rest) for i in range(j+1))
+def normalized(m,e,t,j):
+    return t[-1]>=j if t else e>=j*m
+def audit(m,d):
+    N=m-1
+    # Check saturation and its failure one step before, including mixed
+    # monomials of earlier parameters. Exponents >=m(m-1) in u are automatic.
+    for j in (N-1,N,N+1):
+        discrepancies=0
+        for t0 in product(range(2),repeat=max(0,d-1)):
+            for last in ([j-1,j,j+1] if d else [0]):
+                if last<0:continue
+                t=t0+(last,) if d else ()
+                for e in range(m*(m-1)+2+(0 if d else m*j)):
+                    old=member(m,e,t,j);new=normalized(m,e,t,j)
+                    assert not old or new
+                    if new and not old:discrepancies+=1
+        assert (discrepancies==0)==(j>=N)
+    # Nonzero monomial in each power of the nilradical below N.
+    for j in range(1,N+1):
+        assert member(m,0,(0,)*(d-1)+(j,),N)==(j==N) if d else member(m,j*m,(),N)==(j==N)
+    return N
+def bounds(m,d):
+    L=(m-2).bit_length(); a1=(m-1).bit_length()
+    r=d+1;l=r*L
+    a0=2*r*a1+l*(1+a1)
+    # The first h is constrained by the pure u-coordinate, and it works
+    # simultaneously on all other coordinates since all t_i belong to R_d.
+    h=next(j for j in range(2*a1+1) if inH(m,1<<j))
+    assert h<=a0 and a1<=h
+    return r,l,a1,a0,h
+if __name__=='__main__':
+    count=0
+    for m,d in product(range(2,16),range(6)):
+        audit(m,d); bounds(m,d); count+=1
+    print('Monomial ideal comparison at N-1,N,N+1, including thick-center exponent:',count,'cases.')
+    for m,d in [(3,2),(7,5),(9,8),(257,63),(2**128+1,1023)]:
+        print('m, dimension, (r0,l0,a1,a0,first h):',m,d+1,bounds(m,d))
+```
+
+```text
+Monomial ideal comparison at N-1,N,N+1, including thick-center exponent: 84 cases.
+m, dimension, (r0,l0,a1,a0,first h): 3 3 (3, 3, 2, 21, 2)
+m, dimension, (r0,l0,a1,a0,first h): 7 6 (6, 18, 3, 108, 3)
+m, dimension, (r0,l0,a1,a0,first h): 9 9 (9, 27, 4, 207, 6)
+m, dimension, (r0,l0,a1,a0,first h): 257 64 (64, 512, 9, 6272, 16)
+m, dimension, (r0,l0,a1,a0,first h): 340282366920938463463374607431768211457 1024 (1024, 131072, 129, 17303552, 256)
+```
+
+</details>
+
+<details>
+<summary>高次コホモロジーだけが残る射影的な例</summary>
+
+[反証済み no-go] 標数零の滑らかな平面 Fermat 曲線 $C$（次数 $m\ge4$）のアフィン錐を頂点でブローアップする。これは $\mathcal O_C(-1)$ の全空間である。次数 $j$ 以上の関数の大域切断には不足がない。しかし次数 $r\ge j$ の一次コホモロジーには
+$$
+ H^1(C,\mathcal O_C(r))=H^2(\mathbb P^2,\mathcal O(r-m))
+$$
+がある。平面超曲面の短完全列で分かる。三変数の指数が全て負で和が $r-m$ の単項式が基底となる。従って $j=m-2$ から初めて消える。低次の非零類は対応する厚みで自明化できる加法群の束を与えるが、アフィンの元の空間には降りない。
+
+[有限計算で支持された予想] 各項の次元を列挙し、総和の二項係数と比較した。
+
+```python
+"""Non-affine blow-up guard test. Characteristic zero, smooth plane curve C of
+degree m and R=k[x,y,z]/(x^m+y^m+z^m), I=(x,y,z). Bl_I Spec R is the
+total space of O_C(-1) with exceptional zero section E. For j>=0:
+
+  H^i(Bl,O(j)) = direct sum over r>=j of H^i(C,O_C(r)).
+  H^0(C,O_C(r))=R_r, so Gamma(Bl,O(j))=I^j at all j.
+  H^1(C,O_C(r))=H^2(P^2,O(r-m)), by the plane hypersurface exact sequence.
+
+The Cech basis in H^2 consists exactly of Laurent monomials with three
+strictly negative exponents summing to r-m. Hence N=m-2 is forced by H^1.
+For N'<N, a nonzero class of weight N' in H^1(Bl,O) gives a G_a-torsor
+trivial on E_(N') but unable to descend from the affine base. This is a
+failure of an overly weak gluing lemma without the higher-cohomology
+condition, not a counterexample to the claimed bound.
+"""
+from math import comb
+
+def basis(m,r):
+    for x in range(1,m-r-1):
+        for y in range(1,m-r-x):
+            z=m-r-x-y
+            if z>=1:yield (-x,-y,-z)
+def rank(m,r):return comb(max(0,m-r-1),2)
+def compute(m):
+    dims=[]
+    for r in range(m+2):
+        d=sum(1 for _ in basis(m,r));dims.append(d)
+        assert d==rank(m,r)
+        # Normal forms mod x^m+y^m+z^m have x-degree <m.
+        nr=sum(r-x+1 for x in range(min(m,r+1)))
+        assert nr==comb(r+2,2)-comb(max(0,r-m+2),2)
+    # Classes vanishing on E_j have exactly weights >=j.
+    for j in range(m+1):assert sum(dims[j:])==comb(max(0,m-j),3)
+    N=next(j for j in range(1,m+1) if not sum(dims[j:]))
+    assert N==m-2
+    return N,sum(dims[1:]),sum(dims[N-1:]),sum(dims[N:])
+if __name__=='__main__':
+    cases=[compute(m) for m in range(4,129)]
+    print('Degree 4..128, global sections saturated at j=1 but H^1 fails in all',len(cases),'cases.')
+    print('m : (N, kernel at 1, kernel at N-1, kernel at N)')
+    for m in (4,5,10,31,64,128):print(m,cases[m-4])
+    print('Minimal guard witness m=4, r=1, Cech exponent:',list(basis(4,1)))
+```
+
+```text
+Degree 4..128, global sections saturated at j=1 but H^1 fails in all 125 cases.
+m : (N, kernel at 1, kernel at N-1, kernel at N)
+4 (2, 1, 1, 0)
+5 (3, 4, 1, 0)
+10 (8, 84, 1, 0)
+31 (29, 4060, 1, 0)
+64 (62, 39711, 1, 0)
+128 (126, 333375, 1, 0)
+Minimal guard witness m=4, r=1, Cech exponent: [(-1, -1, -1)]
+```
+
+</details>
+
+
+<details>
+<summary>査読1の別解法　連立方程式と冪等な像</summary>
+
+[有限計算で支持された予想] $X$ を $B(C_2^2)$ 二成分、$Y$ を $BC_2$ 一成分または二成分とする一頂点一辺で全ての可換な表を取った。$h$ の列を未知数とする階数判定と、周期に入った冪等元の像の上での同値判定が79,040件で一致。成功した10,304件中、最大を超えたもの364件、意味側一成分の同値で正の二数の和に達したもの36件。
+
+```python
+from itertools import product
+from collections import Counter
+from functools import lru_cache
+def rank(rows):
+    pivots={}
+    for n in rows:
+        while n:
+            i=n.bit_length()-1
+            if i not in pivots:
+                pivots[i]=n
+                break
+            n^=pivots[i]
+    return len(pivots)
+def dot(a,x):
+    return (a&x).bit_count()&1
+def apply(M,x):
+    return (M[0] if x&1 else 0) ^ (M[1] if x&2 else 0)
+def mapform(c,M):
+    return dot(c,M[0]) + 2*dot(c,M[1])
+def compose(M,N):
+    return (apply(M,N[0]),apply(M,N[1]))
+I=(1,2)
+V=range(4)
+mats=list(product(V,repeat=2))
+# One-loop examples with X two copies BV, Y one or two copies B(C_2).
+# p_i consists of an object index and a linear form. F and G arbitrary compatible.
+# First R via solving a simultaneous GF(2)-linear system for its unknown columns.
+# Limiting equivalence independently from eventual idempotent images of F,G.
+def examine(p,F,G):
+    limits=[None]*4
+    powers={}
+    X=tuple((i,I) for i in range(len(F)))
+    Y=tuple((i,1) for i in range(len(G)))
+    while (X,Y) not in powers:
+        powers[X,Y]=len(powers)
+        ok0=ok1=ok2=diag=True
+        for y,(w,g) in enumerate(Y):
+            target={i for i,(v,_) in enumerate(p) if v==w}
+            inputs=[(X[i],u) for i,(v,u) in enumerate(p) if v==y]
+            seen={j for (j,M),u in inputs}
+            if not target:ok0=False
+            if len(seen)>1 or (g and any(not p[j][1] for j in seen)):ok1=False
+            for (_,M),u in inputs:
+                if any(apply(M,x) for x in V if not dot(u,x)):ok2=False
+            def solve(j):
+                # H(1) unknown vector, equations in its two entries and RHS.
+                rows=[p[j][1]+4*g]
+                for (_,M),u in inputs:
+                    for bit,x in product(range(2),range(2)):
+                        rows.append((dot(u,1<<x)<<bit) + 4*dot(M[x],1<<bit))
+                return rank(rows)==rank(a&3 for a in rows)
+            if not any(seen<={j} and solve(j) for j in target):diag=False
+        for i,ok in enumerate((ok0,ok1,ok2,diag)):
+            if ok and limits[i] is None:limits[i]=len(powers)-1
+        X=tuple((F[j][0],compose(F[j][1],M)) for j,M in X)
+        Y=tuple((G[j][0],g*G[j][1]) for j,g in Y)
+    # Choose idempotent power and restrict p to its image.
+    onset=powers[X,Y]; cycle=len(powers)-onset
+    X,Y=next((U,W) for (U,W),d in powers.items() if d>=onset and d%cycle==0)
+    xs={i for i,_ in X};ys={i for i,_ in Y}
+    eq=len({p[i][0] for i in xs})==len(xs)==len(ys)
+    for i in xs:
+        z,u=p[i]
+        eq &= rank(X[i][1])==Y[z][1]==int(bool(mapform(u,X[i][1])))
+    a,b,c,L=limits
+    assert eq==(L!=None)==(None not in limits[:3]),(limits,p,F,G)
+    if eq:
+        equivG=len({j for j,g in G if g})==len(G)
+        assert max(a,b,c)<=L<=b+c+(0 if equivG else a)
+    return tuple(limits)
+def test():
+    C=Counter()
+    for n in (1,2):
+        options=list(product(range(n),V))
+        for p in product(options,repeat=2):
+            for G in product(product(range(n),range(2)),repeat=n):
+                maps=[]
+                for j,r in p:
+                    l,k=G[j]
+                    maps.append([(i,M) for i,(z,u) in enumerate(p) if z==l
+                                   for M in mats if mapform(u,M)==k*r])
+                for F in product(*maps):
+                    a,b,c,L=examine(p,F,G)
+                    C['total']+=1;C['pass' if L is not None else 'fail']+=1
+                    if L is not None:
+                        if L>max(a,b,c):C['beyond_max']+=1
+                        if a and b and c and L==a+b+c:C['sharp_triple']+=1
+                        if b and c and L==b+c and n==1 and G[0][1]:C['sharp_pair']+=1
+    print(C)
+if __name__=='__main__':test()
+```
+
+```text
+Counter({'total': 79040, 'fail': 68736, 'pass': 10304, 'beyond_max': 364, 'sharp_pair': 36})
+```
+
+</details>
+
+<details>
+<summary>査読1の別解法　巡回群、単項曲線の階数、直積環、校正式の値</summary>
+
+[有限計算で支持された予想] 巡回群は各剰余類の代表の選び方を直接探索する。単項曲線は次数ごとの関係の行列を使う。校正式の観測は、$t=1,8$ と各入力 $-1,0,1$ の双対数の値を使う。二更新後の補正は $t^2,t^3$ の線形結合で、各変数の次数は2以下なのでこれで区別できる。補正が残るのは $40+48=88$ 組。
+
+```python
+from itertools import product
+from collections import Counter
+def rank(rows):
+    pivots={}
+    for n in rows:
+        while n:
+            i=n.bit_length()-1
+            if i not in pivots:
+                pivots[i]=n
+                break
+            n^=pivots[i]
+    return len(pivots)
+# For cyclic components BH_j -> BC2 with the C4 non-split extension,
+# coherence of a lift is the inhomogeneous cocycle equation for (C2 -> C2).
+# If a value b in C2 is requested, the chart H with order d can
+# realize it by some local lifts l; for a section the 2-cocycle has to split.
+def chart(d,q):
+    if not d:return False,False,False
+    B=range(2 if q else 1)
+    lifts=[[i for i in range(d) if i%2==a] for a in B]
+    horn=any(all((f[i]+f[j])%d == f[(i+j)%len(B)]
+                 for i,j in product(B,repeat=2)) for f in product(*lifts))
+    return True,all(lifts),horn
+def check_cyclic(a,b,c):
+    n=a+b+c
+    H=[0]*a+[1]*b+[4]*c+[1]
+    ans=[]
+    for L in range(n+1):
+        q0=q1=q2=R=True
+        for i in range(n+1):
+            j=min(i+L,n)
+            obj,ar,horn=chart(H[j],j<n)
+            q0 &= obj
+            if H[i]:q1 &= ar
+            # Difference choices modulo 2 represented by bit 2.
+            if H[i]==H[j]==4:q2=False
+            R &= horn
+        ans.append((q0,q1,q2,R))
+    return tuple(r.index(True) for r in zip(*ans))
+for a,b,c in product(range(7),repeat=3):
+    assert check_cyclic(a,b,c)==(a,b,c,a+b+c)
+print('Cyclic q0,q1,q2,R passed 343 triples')
+# For a cusp, H homogeneous degree D relations by linear algebra over F2.
+# Use vector space with generators u^a v^(D-a), a=0..D.
+def rel(m,D):
+    rows=[(1<<a) ^ (1<<(a+i)) for i in (m,m+1) for a in range(D-i+1)]
+    return rank(rows)==rank(rows+[1^(1<<D)])
+def check_cusp(m):
+    T=4*m*m
+    R={i*m+j*(m+1) for i,j in product(range(T//m+1),repeat=2) if i*m+j*(m+1)<=T}
+    q1=next(i for i in range(m) if rel(m,2**i))
+    assert q1==(m-1).bit_length()
+    N=None
+    for j in range(m):
+        I={r+j*m+l for r in R for l in range(j+1) if r+j*m+l<=T}
+        if I==set(range(j*m,T+1)):N=j;break
+    assert N==m-1
+    h=next(i for i in range(m+2) if 2**i in R)
+    s=(m-1).bit_length()-1
+    if m==2**s+1:assert h==max(1,2*s)
+    return q1,h,N
+rows=[check_cusp(m) for m in range(2,50)]
+print('Cusp via independent ranks and sumsets:',len(rows), 'h>q1',sum(h>q for q,h,N in rows),'N>1',sum(N>1 for _,_,N in rows))
+# Distinct rule tags on Spec(k x k); descent can mix two tags.
+mixed=set(product(range(3),repeat=2))
+global_names={(x,x) for x in range(3)}
+assert len(mixed-global_names)==6
+print('Rule tags over k x k:',len(global_names),len(mixed))
+# Independent tallies for all named coefficients of the two-step Q-law.
+# Normalize s=u^2,t=u^3. At u=1 and 2, test values as pairs (body,delta)
+# at x,y=0,1,-1. The body is linear and the first correction quadratic;
+# after two steps their powers of u^3 are 2,3, so these samples separate all.
+edges=list(product((1,-1),(False,True),(False,True)))
+def step(t,vec,e):
+    a,s,q=e
+    if len(vec)==1:
+        (x,dx),=vec
+        body=(x,a*x)
+        tang=(dx,a*dx)
+        Q=(x*x,a*x*x)
+        if s:body=body[::-1];tang=tang[::-1]
+    else:
+        (x,dx),(y,dy)=vec[::-1] if s else vec
+        body=(x+a*y,)
+        tang=(dx+a*dy,)
+        Q=(x*y,)
+    return tuple((t*b,t*(d+q*z)) for b,d,z in zip(body,tang,Q))
+for num in (1,2):
+    tally=Counter()
+    for e,f in product(edges,repeat=2):
+        sig=tuple(step(t,step(t,[(x,0) for x in V],e),f)
+              for t in (1,8) for V in product((-1,0,1),repeat=num))
+        tally[sig]+=1
+    print('Q-law:',num,len(tally),sum(cnt for sig,cnt in tally.items() if any(d for out in sig for b,d in out)))
+```
+
+```text
+Cyclic q0,q1,q2,R passed 343 triples
+Cusp via independent ranks and sumsets: 48 h>q1 39 N>1 47
+Rule tags over k x k: 3 9
+Q-law: 1 17 40
+Q-law: 2 32 48
+```
+
+</details>
+
+<a id="review3"></a>
+
+### 6.1　第3回の判定と圧縮
+
+[紙上証明済み・査読通過] **系譜。** 第1回の精度別の成功と一様長の差 → 第2回の付値環と微小な変化による相対判定 → 元の端点が消える例 → 第3回の全ての許容変更を残す有限の構文と、同じ区間での履歴復元。三問の最大では群の拡大に敗れ、和なら必ず足りる。付値環と T の二次数は判定に、局所的な証拠は数値の評価に使う。
+
+| 独立査読 | 中心（§4 と適用） | 部分結果 | 確認と反映 |
+|---|---|---|---|
+| 1　厳密性 | No major findings | No major findings | §6 の七検算を再現し、別法でも照合。直積環の式の選択、係数1、指数の範囲を明記 |
+| 2　新規性と波及 | No major findings | No major findings | A の相対有限決定と B の有限規則。零段と一運用ごとの関係を明記 |
+| 3　工学 | No major findings | No major findings | 個別式の二段と登録全体の11回を区別。13回の見積りは下限でないことを明記 |
+
+| 照合 | 第3回での根拠 |
+|---|---|
+| 1 多世界、2 一般性 | §6 の独立反証・別解法と §4.2 の最良性。非可換群、任意標数、非被約な Law、可変な欄を含む |
+| 3 証明の壁、4 新規性 | §§2.1、4.2、5.4 の失敗を二方向の判定と段数の加算で解消 |
+| 5 波及、6 工学、7 査読 | §§4.4、5.1–5.3 と本節の三件 |
+| 固有1 | §1.1 の動く型と比較に同じ検査。B では意味の同値と各版の有限型表示が前提 |
+| 固有2 | A の問題13.10 の相対的な有限決定と (G10)–(G11)、B の問題8.10 を前進。問題E.1 の全範囲、C は含めない |
+| 固有3 | 二台の校正系で、履歴と許容変更の双方に同じ一年分の保存案を採用できる。§3.4 の横断照合も参照 |
+
+[開予想] **引継ぎ。** 残す結果は (4) の最良性と (5) の評価、退けた説明は局所の最大で済む説と無限の式が必要とする説である。次に判別する一問は、**各閉路を別々に繰り返して得る復元・完全性から、任意の切替えで同じ結論が従うか**。この強化はまだ自然に試せるため、ここでは最終認定を保留する。
