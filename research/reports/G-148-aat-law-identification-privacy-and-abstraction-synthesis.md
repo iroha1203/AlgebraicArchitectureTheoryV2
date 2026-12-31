@@ -360,6 +360,76 @@ H3 については、停止と予算を制限すれば (4) の有限上界があ
 [紙上証明済み・査読通過] **残す結果**は (1)–(3) の還元と下界、二点・三点の検査、(6) の零応答、(7) の軌道、(10) の中心。**退けた説明**は独立な要求の積と、設備の規模だけで同定や抽象の逆算が進むという見通し。
 **次の一問**は、同じ経路でどの変数が一緒に動き、どの係数の一致が必要かを数えると、必要な観測数と回復すべき方向数の双方を直接決められるか。
 
+<a id="two"></a>
+## 6　第2回　複数の箇所を同時に変えたときの差
+
+[開予想] 一か所ずつなら影響が見えなくても、二か所の同時操作で異常が起こりうる。例えば $x_1x_2$ と零は各軸上で一致する。
+[§1](#choices) の障害の族を $H$、全案を $\mathcal B$ とし、次の量を取る。
+
+```math
+ c(S)=\min\{|B|:B\in\mathcal B,\ S\subseteq B\},\qquad
+ \Delta_k=\{S:c(S)\le k\},\qquad
+ f_j=|\{S\in\Delta_k:|S|=j\}|.                                     \tag{11}
+```
+
+[開予想] 空の最小値は $\infty$。案 $B$ を設置すると、そこでだけ変数を自由に動かせ、零に戻した箇所も費用に含む。要求の都度 $B$ を選び直せる。
+包含極小性は構成の部分を外しても役割を全て果たせるなら外す運用を表す。不要な予備系も自由に動かす運用を区別する。
+許される入力の合併 $U=\bigcup_{B\in\mathcal B,\ |B|\le k}\mathbb A^B$ は各案の座標平面でできている。
+
+[有限計算で支持された予想] 体上で、総次数 $d$ 以下の応答を $U$ 上で一意にするスカラー観測数と、この範囲の全ての応答を設定するための独立な係数の数は、ともに
+```math
+                         M_d=\sum_{j=0}^{d}\binom d j f_j .           \tag{12}
+```
+各箇所で零を含む $d+1$ 個の相異なる値の直積を各案内で使えるとする。
+単項式が残るのは指数の台が $\Delta_k$ に入るときに限る。各台上で正の指数の和を $d$ 以下にする方法は $\binom d j$ 通り。
+零から始まる各変数の節点列で、指数を番号とする節点だけを選ぶと、Newton 基底では評価行列が三角で対角は非零。順序には指数の成分別の順序の任意の線形拡大を使う。
+不足すれば全応答が零の実行に対し非零の核が残る。同じ台を異なる案で別に数えてはいけない。
+これは多項式関数の同定までの議論で、正則解の貼り合わせや中間抽象の合成は別に要る。
+
+### 比較した三説
+
+[反証済み no-go] $r,k,d$ 固定で (12) を最大にする構造について、次を事前に比較した。
+
+| 説 | 最大を与えるとする構造 | $(2,6,2)$ | $(3,6,2)$ | $(4,4,2)$ |
+| --- | --- | ---: | ---: | ---: |
+| X | 独立な $r$ 択を $k$ 本 | 85 | 172 | 129 |
+| Y | X または次の対称な一成分 | 87 | 223 | 135 |
+| Z | 成分の任意の直和。全体で予算 $k$ を共有する | 87 | 223 | 136 |
+
+[有限計算で支持された予想] 対称な成分では $a+b$ 点の芯の各 $a$ 元集合に $h$ 行を置き、各行に $r-a$ 個ずつ別々の専用点を付ける。$1\le a<r,\ b\ge0,\ h\ge1$。単独の $r$ 択も成分とする。
+使わない芯の数を $u$ とすると、極小な案は $u=a-1$ で芯だけを使うか、$u\ge a$ で残った全ての行から専用点を一つずつ選ぶ。
+各採用済みの芯の点には、その点と不採用の $a-1$ 点を使う行があるので省けない。
+費用 $a+b-u+h\binom u a$ はこの範囲で単調非減少である。
+
+[有限計算で支持された予想] 指定集合 $S$ が芯だけなら高々 $b+1$ 点までで、費用は $b+1$。
+指定した専用点があれば同じ行に二つは取れず、それらの行の芯の和集合を不採用にする。その大きさを $u$ とすれば、残りの芯は全て使うのが最安。
+指定の専用点 $j$ 個がちょうど $u$ 点を覆う行の選び方を包除で数え、残りの芯の指定点数と合わせる。直和では $(|S|,c(S))$ を加算し、$c(S)>k$ を捨てる。
+他成分で最小費用を使ってなお $b+h$ を出せない成分は、$h=1$ にしても芯の選択を失わない。このため付録ではそうなる候補を飛ばせる。
+
+### 六行の反例
+
+[反証済み no-go] 入力 $(4,4,2)$ で全説を退けるには137あればよい。行を $1,\ldots,6$ とする。
+各組 $12,13,23$ と $45,46,56$ にその二行を兼ねる点を一つずつ置き、各行の点数が4になるまで専用点を置く。
+次に行3と4から専用点を一つずつ取り、同一の点にする。さらに同じ操作を行1と6に施す。
+
+| 同一視した組 | $(f_0,f_1,f_2,f_3,f_4)$ | 3点の案、4点の案 | $M_2$ |
+| --- | --- | --- | ---: |
+| なし | $(1,18,99,162,81)$ | 0、81 | 136 |
+| $34$ | $(1,17,102,167,82)$ | 1、82 | **137** |
+| $34,16$ | $(1,16,96,176,87)$ | 2、87 | 129 |
+
+[反証済み no-go] 二つの三角形を結ぶと $\{12,34,56\}$ が初めて3点で全六行を担当する。特に $34$ を使えば両側にまたがって予算を節約できる。変数が一つ減る一方、同時に使える対が差し引き三つ増える。二本目の追加は逆効果で、単調な同一視も、対称な直和への分割も極値を保たない。
+独立の反証担当による下界の数え方もある。共有点を $z=34$ とする。各側で $z$ を避ける2点の案が8通りあり、残り8点を使い尽くす（芯二つが3通り、芯一つと対向する行の専用点が5通り）。よって同じ側で $2\cdot8$ 対、左右にまたがって $8^2$ 対。
+$z$ と同時に使えるのは両側の芯と、$z$ に接しない行の専用点の少なくとも計14点。反対側で $z$ とその対向する芯を使えばよい。
+さらに各側で $z$ に接しない二行から専用点を一つずつ選ぶ4対も、$z$ と反対側の対向する芯で補える。計 $16+64+14+8=102$ 対に達する。
+
+[反証済み no-go] この反例は $r=k=4,d=2$ で行数最小。15点までなら $1+2\cdot15+\binom{15}2=136$ 以下。
+全行に新しい専用点を足して各行4点にしても既存の案は極小なまま。従って五行以下なら共有による減少は高々 $4\cdot5-16=4$ 点。各共有点を列としてこの範囲の多重集合を尽くした [付録 II](#checks2) では四行の最大129、五行の最大132である。二つの体での標本行列による独立計測でも階数は137。
+
+[開予想] **引継ぎ。** 残す結果は組ごとの最小費用 (11) と137の反例。退けた説明は総次数ごとの極値が独立な対称成分の直和で実現すること。
+次の一問は、$j\le d$ の一部だけを見ると失われる規則性が、全ての同時変更を最小費用ごとに数えたときに回復するか。
+条件1で三説とも反証。条件2–6と固有1–3は保留し、条件7の三者査読は中心・新しい部分とも反証段階なので実施しない。
+
 <a id="checks1"></a>
 ## 付録 I　第1回の検算
 
@@ -709,6 +779,409 @@ join 2 2 1.0 1.0
 join 4 22 0.311278 1.0
 join 7 160 0.062899 0.742169
 bias 0.188722
+```
+
+</details>
+
+<a id="checks2"></a>
+## 付録 II　第2回の検算
+
+[反証済み no-go] 最初の二つは事前予測と反例の行数・階数の確認。独立の反証担当は、点の所属を一、二行に限った別の列挙でも同じ反例を得た。
+二行に所属する点を辺とする単純グラフを同型を除いて頂点追加で求め、重複度を列挙し、残りを専用点とした。この範囲では六行と七行の最大はそれぞれ137と132。直和の上限136も成分内の全候補から独立に検算した。
+
+<details>
+<summary>予測 X, Y, Z。各説の値とそれを与える成分</summary>
+
+```python
+from math import comb
+def c(n,t):
+    return comb(n,t) if n>=t>=0 else 0
+def part(r,k,d,a,b,h):
+    if not a:
+        return {(0,1):1,(1,1):r}
+    n=a+b
+    t={(j,b+1):comb(n,j) for j in range(min(b+1,d)+1)}
+    for u in range(a,n+1):
+        cost=n-u+h*comb(u,a)
+        if cost>k:break
+        for j in range(1,d+1):
+            cover=sum((-1)**(u-v)*comb(u,v)*c(h*c(v,a),j)
+                      for v in range(a,u+1))
+            for p in range(min(n-u,d-j)+1):
+                key=j+p,cost
+                t[key]=t.get(key,0)+comb(n,u)*cover*(r-a)**j*comb(n-u,p)
+    return {key:t[key] for key in t if t[key]}
+def join(A,B,k,d):
+    z={}
+    for (j,g),a in A.items():
+        for (l,t),b in B.items():
+            key=j+l,g+t
+            if j+l<=d and g+t<=k:z[key]=z.get(key,0)+a*b
+    return z
+def score(T,d):
+    return sum(c(d,i)*v for (i,t),v in T.items())
+def preds(r,k,d):
+    x=sum(comb(d,i)*comb(k,i)*r**i for i in range(min(k,d)+1))
+    L=[(0,0,1)]+[(a,b,h) for a in range(1,r) for b in range(k)
+                 for h in range(1,k-b+1)]
+    parts=[part(r,k,d,*l) for l in L]
+    y=max([(x,(0,0,1))]+[(score(t,d),l) for t,l in zip(parts,L)])
+    def solve(start,rem,T,path):
+        z=score(T,d),path
+        for i in range(start,len(L)):
+            a,b,h=L[i]
+            if b+h<=rem and (not path or max(m for _,_,m in path)+b<=rem):
+                z=max(z,solve(i,rem-b-1,join(T,parts[i],k,d),path+((a,b,h),)))
+        return z
+    z=solve(0,k,{(0,0):1},())
+    return x,y,z
+if __name__=='__main__':
+    for args in ((4,4,2),(2,4,1),(2,6,2),(2,9,2),(3,6,2),(3,8,2),(3,6,3),(4,6,2)):
+        print(args,preds(*args),flush=True)
+```
+
+```text
+(4, 4, 2) (129, (135, (2, 2, 2)), (136, ((2, 1, 1), (2, 1, 1))))
+(2, 4, 1) (9, (10, (1, 2, 2)), (10, ((1, 2, 2),)))
+(2, 6, 2) (85, (87, (1, 3, 3)), (87, ((1, 3, 3),)))
+(2, 9, 2) (181, (239, (1, 6, 2)), (239, ((1, 6, 2),)))
+(3, 6, 2) (172, (223, (2, 4, 2)), (223, ((2, 4, 2),)))
+(3, 8, 2) (301, (540, (2, 5, 3)), (540, ((2, 5, 3),)))
+(3, 6, 3) (1000, (1043, (1, 3, 2)), (1043, ((1, 3, 2),)))
+(4, 6, 2) (289, (491, (3, 4, 2)), (491, ((3, 4, 2),)))
+```
+
+</details>
+
+<details>
+<summary>反例の面数、行数の最小性と二つの体での評価階数</summary>
+
+```python
+from itertools import combinations, product
+from math import comb
+from collections import Counter
+
+# A column in shared contains the numbers of the rows that can use it.
+def rows(shared,m):
+    n=len(shared)
+    H=[]
+    for i in range(m):
+        s=sum(1<<j for j,A in enumerate(shared) if (A>>i)&1)
+        a=4-s.bit_count()
+        H.append(s|(((1<<a)-1)<<n))
+        n+=a
+    return H
+
+def profile(H):
+    F=Counter()
+    shadow=set()
+    def add(T):
+        if not all(T&e for e in H):return
+        if any(not any(T&e==x for e in H) for x in bits(T)):return
+        F[T.bit_count()]+=1
+        v=T
+        while v:
+            shadow.add(v)
+            v=(v-1)&T
+    def bits(v):
+        while v:
+            yield v&-v
+            v^=v&-v
+    # A minimal transversal chooses a point on the first unhit row.
+    prev={0}
+    for e in H:
+        q=set()
+        for t in prev:
+            if t&e:q.add(t)
+            elif t.bit_count()<4:q.update(t|x for x in bits(e))
+        prev=q
+    for T in prev:add(T)
+    f=[1]+[sum(x.bit_count()==j for x in shadow) for j in range(1,5)]
+    return f,sorted(F.items()),1+2*f[1]+f[2]
+
+def small(m):
+    opts=[s for s in range(1,1<<m) if s.bit_count()>=2]
+    def step(j,T,slack):
+        yield T
+        for i in range(j,len(opts)):
+            s=opts[i]
+            if s.bit_count()>1+slack:continue
+            U=T+[s]
+            if any(sum(x>>v&1 for x in U)>4 for v in range(m)):continue
+            yield from step(i,U,slack-s.bit_count()+1)
+    scores=[profile(rows(L,m))[2] for L in step(0,[],4*m-16)]
+    return len(scores),max(scores)
+
+shared=[3,5,6,24,40,48]
+for extra in [[],[12],[12,33]]:
+    print(extra,profile(rows(shared+extra,6)))
+for m in [4,5]:
+    print("rows",m,small(m))
+
+# Test interpolation by direct evaluation over two different fields.
+def rank(A,p):
+    basis={}
+    for row in A:
+        for j in range(len(row)):
+            if not row[j]:continue
+            if j in basis:
+                row=[(a-row[j]*b)%p for a,b in zip(row,basis[j])]
+            else:
+                basis[j]=[a*pow(row[j],-1,p)%p for a in row]
+                break
+    return len(basis)
+
+H=rows(shared+[12],6)
+n=max(H).bit_length()
+hits=lambda T:all(T&e for e in H)
+B=[t for i in range(1,5) for u in combinations(range(n),i)
+   if hits(t:=sum(1<<j for j in u)) and all(not hits(t^(1<<j)) for j in u)]
+masks=sorted({sum(1<<j for j in I) for j0 in range(3)
+             for I in combinations(range(n),j0)
+             if any(all(b>>j&1 for j in I) for b in B)})
+tests=[[a*int(t>>j&1) for j in range(n)]
+       for t in masks for a in ([1,2] if t.bit_count()==1 else [1])]
+table=[[1]+x+[u*v for i,u in enumerate(x) for v in x[i:]] for x in tests]
+for p in [3,7]:
+    print(p,len(B),len(tests),rank([[x%p for x in v] for v in table],p))
+```
+
+```text
+[] ([1, 18, 99, 162, 81], [(4, 81)], 136)
+[12] ([1, 17, 102, 167, 82], [(3, 1), (4, 82)], 137)
+[12, 33] ([1, 16, 96, 176, 87], [(3, 2), (4, 87)], 129)
+rows 4 (1, 129)
+rows 5 (1772, 132)
+3 83 137 137
+7 83 137 137
+```
+
+</details>
+
+<details>
+<summary>六、七行で各点が高々二行を兼ねるときの独立探索</summary>
+
+```python
+"""r=k=4, d=2, 6 or 7 rows, 1 or 2 incidences per point, repeated columns OK."""
+from itertools import combinations, permutations, product
+from collections import Counter
+from math import comb
+
+def canonical(n,E):
+    nb=[[] for _ in range(n)]
+    for a,b in E: nb[a].append(b);nb[b].append(a)
+    colors=[len(N) for N in nb]
+    for _ in range(n):
+        S=[(colors[i],tuple(sorted(colors[j] for j in N))) for i,N in enumerate(nb)]
+        D={t:c for c,t in enumerate(sorted(set(S)))}
+        cols=[D[t] for t in S]
+        if cols==colors:break
+        colors=cols
+    classes=[[i for i,x in enumerate(colors) if x==c] for c in sorted(set(colors))]
+    best=None
+    for p in product(*(permutations(g) for g in classes)):
+        order=[v for g in p for v in g]
+        inv=[0]*n
+        for j,x in enumerate(order): inv[x]=j
+        res=tuple(sorted((min(inv[a],inv[b]),max(inv[a],inv[b])) for a,b in E))
+        if best is None or res<best:best=res
+    return best
+
+def bases(n):
+    B={()}
+    for j in range(n):
+        out=set()
+        for E in B:
+            allowed=[i for i in range(j) if sum(i in e for e in E)<4]
+            for q in range(min(4,len(allowed))+1):
+                for row in combinations(allowed,q):
+                    out.add(canonical(j+1,E+tuple((v,j) for v in row)))
+        B=out
+        print('simple degree<=4',j+1,len(B),flush=True)
+    return B
+
+def weights(n,E):
+    # Start at multiplicity 1 on all non-loop edges
+    remaining=[4]*n
+    M=[1]*len(E)
+    for a,b in E:remaining[a]-=1;remaining[b]-=1
+    def gen(i):
+        if i==len(E):
+            yield tuple(M+remaining)
+            return
+        a,b=E[i]
+        for extra in range(min(remaining[a],remaining[b])+1):
+            M[i]=extra+1
+            remaining[a]-=extra;remaining[b]-=extra
+            yield from gen(i+1)
+            remaining[a]+=extra;remaining[b]+=extra
+    yield from gen(0)
+
+def possible(n,E):
+    masks=[(1<<a)|(1<<b) for a,b in E]+[1<<v for v in range(n)]
+    for j in range((n+1)//2,5):
+        for T in combinations(range(len(masks)),j):
+            covered=twice=0
+            for i in T:
+                twice|=covered&masks[i]
+                covered|=masks[i]
+            if covered!=(1<<n)-1:continue
+            if all(masks[i]&~twice for i in T):yield T
+
+def check(n):
+    best=total=feasible=0
+    hist=Counter()
+    for E in sorted(bases(n)):
+        T=list(possible(n,E))
+        for W in weights(n,E):
+            total+=1
+            A=[t for t in T if all(W[i] for i in t)]
+            if not A:continue
+            feasible+=1
+            F1=sum(W[i] for i in {x for t in A for x in t})
+            F2=sum(W[i]*W[j] for i,j in {p for t in A for p in combinations(t,2)})
+            val=1+2*F1+F2
+            hist[val]+=1
+            if val>best:
+                best=val;winner=E,W,F1,F2,A
+    print('n',n,'assignments',total,'feasible',feasible,'best',best,'top',sorted(hist.items(),reverse=True)[:5],flush=True)
+    verify(n,winner,best)
+
+def verify(n,winner,best):
+    E,W,F1,F2,A=winner
+    rows=[set() for _ in range(n)]
+    for m,sites in zip(W,list(E)+[(v,) for v in range(n)]):
+        for _ in range(m):
+            z=len(set().union(*rows))
+            for u in sites:rows[u].add(z)
+    assert all(len(e)==4 for e in rows)
+    V=set().union(*rows)
+    sol=[]
+    for j in range(1,5):
+        for t in combinations(V,j):
+            U=set(t)
+            if all(e&U for e in rows) and all(any(e&U=={v} for e in rows) for v in U):
+                sol.append(t)
+    a=len({v for t in sol for v in t})
+    b=len({p for t in sol for p in combinations(t,2)})
+    assert (a,b,1+2*a+b)==(F1,F2,best)
+    print('expanded','transversals',len(sol),'f_1',a,'f_2',b,'M',best,flush=True)
+
+if __name__=='__main__':
+    for n in [6,7]:check(n)
+```
+
+```text
+simple degree<=4 1 1
+simple degree<=4 2 2
+simple degree<=4 3 4
+simple degree<=4 4 11
+simple degree<=4 5 34
+simple degree<=4 6 122
+n 6 assignments 2406 feasible 2379 best 137 top [(137, 1), (136, 3), (134, 2), (133, 3), (132, 8)]
+expanded transversals 83 f_1 17 f_2 102 M 137
+simple degree<=4 1 1
+simple degree<=4 2 2
+simple degree<=4 3 4
+simple degree<=4 4 11
+simple degree<=4 5 34
+simple degree<=4 6 122
+simple degree<=4 7 510
+n 7 assignments 11977 feasible 11084 best 132 top [(132, 2), (130, 2), (129, 16), (128, 17), (127, 36)]
+expanded transversals 52 f_1 16 f_2 99 M 132
+```
+
+</details>
+
+<details>
+<summary>六行の例の直接検算と、直和 2764 個の比較</summary>
+
+```python
+"""反例と全候補直和を、各成分の4点以下の集合の直接列挙で検算する。"""
+from collections import Counter
+from itertools import combinations, combinations_with_replacement
+from itertools import count
+
+K=R=4
+H=[{0,1,7,8},{0,2,9,10},{3,4,11,12},{3,5,13,14},{1,2,6,15},{4,5,6,16}]
+
+def block(a,b,h):
+    n=a+b
+    V=count(n)
+    return [set(S)|{next(V) for _ in range(R-a)}
+            for S in combinations(range(n),a) for _ in range(h)]
+
+def direct(edges):
+    V=sorted(set.union(*edges))
+    mins={}
+    hist=Counter()
+    for c in range(K+1):
+        for z in combinations(V,c):
+            hits=[set(z)&e for e in edges]
+            if not all(hits) or any({v} not in hits for v in z):continue
+            hist[c]+=1
+            for j in range(3):
+                for s in combinations(z,j):mins.setdefault(s,c)
+    P=Counter((len(s),c) for s,c in mins.items())
+    return P,hist
+
+def val(P):
+    f=tuple(sum(q for (i,c),q in P.items() if i==j) for j in range(3))
+    return f[0]+2*f[1]+f[2],f
+
+def combine(P,Q):
+    G=Counter()
+    for (j,c),x in P.items():
+        for (i,t),y in Q.items():
+            if i+j<=2 and c+t<=K:G[i+j,c+t]+=x*y
+    return G
+
+def main():
+    P,hist=direct(H)
+    print('H',val(P),'number by size',dict(hist),'extension counts',sorted(P.items()))
+    assert val(P)==(137,(1,17,102))
+    # b+1 is the minimum cost, and a private point costs at least b+h.
+    # For h>4-b no such point can appear. Replacing h by 1 keeps
+    # every all-core transversal of size b+1. A lone edge is (1,0,1).
+    tab={}
+    for a in range(1,R):
+        for b in range(K):
+            for h in range(1,K-b+1):
+                Q,_=direct(block(a,b,h))
+                assert Q[0,b+1]==1
+                tab[a,b,h]=Q
+    best={}
+    counts=Counter()
+    for n in range(1,K+1):
+        for G in combinations_with_replacement(tab,n):
+            part=tuple(sorted(b+1 for a,b,h in G))
+            if sum(part)>K:continue
+            counts[part]+=1
+            F=Counter({(0,0):1})
+            for t in G:F=combine(F,tab[t])
+            candidate=val(F),G
+            if part not in best or best[part]<candidate:best[part]=candidate
+    for part in sorted(best,key=lambda s:(sum(s),s)):
+        print(part,counts[part],best[part])
+    print('all',sum(counts.values()),'best',max(best.values()))
+    assert max(best.values())[0]==(136,(1,18,99))
+if __name__=='__main__':main()
+```
+
+```text
+H (137, (1, 17, 102)) number by size {3: 1, 4: 82} extension counts [((0, 3), 1), ((1, 3), 3), ((1, 4), 14), ((2, 3), 3), ((2, 4), 99)]
+(1,) 12 ((81, (1, 13, 54)), ((1, 0, 4),))
+(1, 1) 78 ((114, (1, 20, 73)), ((1, 0, 3), (1, 0, 3)))
+(2,) 9 ((114, (1, 20, 73)), ((1, 1, 3),))
+(1, 1, 1) 364 ((124, (1, 18, 87)), ((1, 0, 2), (1, 0, 2), (3, 0, 1)))
+(1, 2) 108 ((126, (1, 19, 87)), ((2, 1, 2), (3, 0, 1)))
+(3,) 6 ((135, (1, 28, 78)), ((2, 2, 2),))
+(1, 1, 1, 1) 1365 ((129, (1, 16, 96)), ((3, 0, 1), (3, 0, 1), (3, 0, 1), (3, 0, 1)))
+(1, 1, 2) 702 ((132, (1, 17, 97)), ((2, 1, 1), (3, 0, 1), (3, 0, 1)))
+(1, 3) 72 ((135, (1, 20, 94)), ((2, 2, 1), (3, 0, 1)))
+(2, 2) 45 ((136, (1, 18, 99)), ((2, 1, 1), (2, 1, 1)))
+(4,) 3 ((129, (1, 16, 96)), ((1, 3, 1),))
+all 2764 best ((136, (1, 18, 99)), ((2, 1, 1), (2, 1, 1)))
 ```
 
 </details>
