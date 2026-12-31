@@ -1,11 +1,11 @@
 # G-149-aat-evolving-vocabulary-bridges-and-governance-stability — 動く語彙・担体の同一性追跡・普遍最小共通拡張と自己更新検証の安定性
 
 - `id`: `G-149-aat-evolving-vocabulary-bridges-and-governance-stability`
-- `status`: `active`
+- `status`: `completed`
 - `research mode`: `conjecture-discovery`
 - 実行スキル: [conjecture-discovery-loop](../../.codex/skills/conjecture-discovery-loop/SKILL.md)
 - 親プログラム: [n1040（AAT・SHIGUREが解くべき10の問題）](../../docs/note/n1040_ten_problems_of_aat_and_shigure.md) 第 10 問（動く語彙・担体と自己更新する検証の安定性）
-- tracking Issue: 未作成（初回サイクル D0 で `Discovery Loop: G-149-aat-evolving-vocabulary-bridges-and-governance-stability` を作成する）
+- tracking Issue: [#8641](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/issues/8641)（`Discovery Loop: G-149-aat-evolving-vocabulary-bridges-and-governance-stability`）
 - 成果物: `research/reports/G-149-aat-evolving-vocabulary-bridges-and-governance-stability.md`
 
 ## 1. 研究目的と中心の問い

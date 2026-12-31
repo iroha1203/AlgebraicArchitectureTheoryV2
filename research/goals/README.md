@@ -15,8 +15,6 @@ GOAL id は `G-<NNN>-<領域>-<テーマ>` とする。`<NNN>` は 101 から始
 
 ## active
 
-- [G-149-aat-evolving-vocabulary-bridges-and-governance-stability](G-149-aat-evolving-vocabulary-bridges-and-governance-stability.md)
-  (`conjecture-discovery`。動く語彙・担体における個体・比較の追跡、普遍最小共通拡張理論、および自己更新する検証網の安定性に関する大定理の予想発見)
 - [G-132-aat-visible-cycle-reflection](G-132-aat-visible-cycle-reflection.md)
   (可視閉路による既存修復障害の零性反映、整数補正と実貼り合わせ、有限判定と失敗入力)
 - [G-sft-conway-01](G-sft-conway-01.md)
@@ -50,6 +48,8 @@ G-142 Fで両者の比較定理を証明する。具体的な特殊化は
 
 ## completed
 
+- [G-149-aat-evolving-vocabulary-bridges-and-governance-stability](G-149-aat-evolving-vocabulary-bridges-and-governance-stability.md)
+  (`proved-on-the-way`。印付き対象の像の同型類数 $\rho_1(F_w, T)$ の全有限局所環条件により、設定 A（`n1039 §17.1・§17.7` 北極星候補 Ⅰ の $(3)\Rightarrow(2)$（非簡約群商 $[\mathbb{A}^m/\mathbb{G}_a]$ を含む）と `G-143 §23.1` の壁を越える共通有限復元窓 `(G10)–(G11)`・中間代数スタック `(26)`）および設定 B（第 8 章 問題 8.10 の比較射込み有限構文完全性 `(27)`）を Cycle 5 で紙上完全証明し、最小正長 $\max(1,\beta)\le B_{\min}\le\max(1,\alpha+\beta)$ `(22)` と線束シフト族 `(29)–(30)` による全整数実現の最良性、ならびに 12 回保持・個別対応台帳不要の登録規約 `(31)` を確立、[レポート](../reports/G-149-aat-evolving-vocabulary-bridges-and-governance-stability.md))
 - [G-148-aat-law-identification-privacy-and-abstraction-synthesis](G-148-aat-law-identification-privacy-and-abstraction-synthesis.md)
   (`grand-conjecture-forged`。共通空間での差の交わり回避 `(41)`（直和空間での部分空間の差回避 `(42)` と同値）に対する次元上界予想 P を Cycle 9 で確定、あわせて全素数 2 件（$\mathbb{F}_3^5$ Fourier 二次モーメント含む）・3 元 6 択 3 件・5 元 4 択 8 件の部分証明、2 元一般 3 件全数検査、出力・変位保存核の定量集約漏洩式 `(47)`–`(48e)` と非可換経路交換子解析、観測切替 `R16` の 5 件（列多重度 `(3,1,1)` を補完し最小 17 ビット確定）・3 件符号 `(54)`・原本保持下界 `(56)` を確立、[レポート](../reports/G-148-aat-law-identification-privacy-and-abstraction-synthesis.md))
 - [G-147-aat-asymptotic-cost-and-arithmetic-batch-gap](G-147-aat-asymptotic-cost-and-arithmetic-batch-gap.md)
