@@ -9,7 +9,567 @@
 [n36]: ../../docs/note/n1036_nonlinear_minimal_realization_and_law_discovery.md
 [n40]: ../../docs/note/n1040_ten_problems_of_aat_and_shigure.md
 
-[開予想] **第5回へ戻した。** [内容査読](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/pull/8635#issuecomment-8241497010)を受け、第4回の終了判定を撤回した。
+<a id="capacity"></a>
+## 15　第5回　同時に使えない資源を整数の枠に置く
+
+[開予想] **出発点。** [第1回の三組](#examples) では各場所で行列を選び直せた。第4回の (18) で整数と局所を分けたのは分母だけだった。ここでは同じ Atom を複数の Law で使うとき、割当てを共有することの効果を測る。例えば各処理が一定の時間枠を確保し、同じデータを書き換える二処理は同じ枠を使えないとする。
+
+[開予想] **仕様。** 容量 $`b\ge1`$、有限単純グラフ $`G`$、各頂点の必要数 $`1\le r_v\le b`$ を固定する。可換環 $`D`$ の上で実現する各 Atom は $`b`$ 次の行列で、Law は
+
+```math
+ P_v^2=P_v=P_v^{\mathsf T},\qquad \det(I+zP_v)=(1+z)^{r_v},
+ \qquad P_vP_w=0\quad(vw\in E(G)).                                   \tag{22}
+```
+
+$`z`$ は不定元で、係数を一致させる。冪等元の像と核は各局所環で自由な直和因子なので、二式目は各点での階数指定である。これは非平坦な商にも移せる。標数が小さいときの跡だけでは代用できない。
+実数と各 $`\mathbb Z_p`$ で**別々に**解けることを「全局所可解」と呼ぶ。合同式だけを使う場合、各素数の全冪で解ければ有限分岐の木に一本の無限路があり、同じ条件となる。
+$`k`$ 倍では、グラフを保って $`(b,r)`$ を $`(kb,kr)`$ に替え、行列を全面的に選び直す。
+整数で可能な倍率と0は直和で加法部分モノイドになる。§1 の**率の最適値**を取る件数とは区別する。
+
+[紙上証明済み・査読通過] **定理21。** (22) で全局所可解でも**どの正の倍率でも整数解がない**例が存在する最小容量は次の通りである。これ未満なら必ず倍率1で整数解があり、これ以上なら各容量で上の現象が起きる。
+
+| 必要数 | 最小容量 | 失敗する例の頂点数の上界（最小容量で） |
+| --- | ---: | ---: |
+| 任意。1 と 2 だけでも同じ | 5 | 1766 |
+| 全て1 | 6 | 3784 |
+
+[紙上証明済み・査読通過] **整数での読み方。** $`P_{ii}=\sum_j P_{ij}^2`$ から対角成分は0か1であり、対角の外は零になる。従って各枠に入る頂点は独立集合で、その補集合が辺を横断する。逆に各頂点をちょうど $`kr_v`$ 回含む $`kb`$ 個の独立集合があれば整数実現である。席を余分に与えておいて後で減らしてもよい。
+この同値から、全倍率の失敗は $`r/b`$ が独立集合の指示ベクトルの凸包に入らないことと同値である。有理点を有理係数で書ければ分母を払え、実係数での所属からは一次独立な拡大列 $`(1,\mathbf1_S)`$ に台を減らして有理係数を得る。
+従って、ある非負の頂点費用では1枠の最大独立集合の費用が $`\sum_v w_v r_v/b`$ を**真に**下回る。実際、分離超平面の負の係数を零にしても独立集合族が部分集合で閉じるため左の最大は不変である。
+
+### 15.1　小さい容量では法2の結果から戻せる
+
+[紙上証明済み・査読通過] **容量4。** 法2で像は標準内積について非退化、異なる競合頂点の像は直交する。奇数個の1を持つ非零ベクトルを奇ベクトルと呼ぶ。
+座標軸 $`e_i`$ に色 $`i`$、補ベクトル $`\mathbf1+e_i`$ に色 $`i+1`$（巡回）を与える。異なる直交する奇ベクトルの色は異なる。これを全非退化部分空間へ延長し、次元だけ色を割り当てる。
+
+* 直線はその奇ベクトルの色、超平面は直交補の色以外、全空間は全色を使う。
+* 平面に奇ベクトルがあれば、それと平面内の直交補直線で正規直交基底ができる。その二本が唯一の奇ベクトルなので、その二色を使う。
+* 交代平面には直交補平面の二色以外を使う。両方が交代なら全空間が交代になってしまう。
+
+[紙上証明済み・査読通過] 直交する平面二枚で色は重ならない。直線と平面でも、両方の平面が非交代なら直交する奇ベクトルの性質から従い、交代平面とその直交補なら定義から従う。超平面と共存できる非零部分空間は直交補直線だけである。
+これで色を整数の枠に使える。より小さい容量は座標部分空間に入れれば余った軸の色は使わない。
+
+[紙上証明済み・査読通過] **容量5の直線。** 位置を $`\mathbb Z/5`$ で数える。軸にはその位置、零の位置が $`i,j`$ の三座標の奇ベクトルには $`(i+j)/2`$ を与える。後者は $`i,j`$ と異なる。二つの異なる三座標が直交するなら零の位置を一つだけ共有するので、色が異なる。全て1のベクトルは奇ベクトルと直交せず何色でもよい。
+この二つの小容量の証明には実数も他の素数も要らない。
+
+### 15.2　同じ競合仕様で各素数を通す
+
+[紙上証明済み・査読通過] **各枠の選択。** 有理直線を非零ベクトル $`x`$ で表し、$`L_x=xx^{\mathsf T}/(x^{\mathsf T}x)`$ とする。全体の符号を同一視する。互いに直交する $`b`$ 本を基底と呼ぶ。整数の一つの枠に注目し、選ばれた頂点に印を付ける。必要数の和が $`b`$ のクリークでは、倍率をどう取っても**各枠でちょうど一つ**印が付く。容量を全て使い切るからである。
+
+[紙上証明済み・査読通過] **右の直線族 $`Y`$。** $`b=5,6`$ で全座標軸を取り、先頭4座標と末尾4座標のそれぞれに、台の大きさが2または4で非零成分が $`\pm1`$ の全直線を入れる。軸の基底、二軸をその和と差に替えた基底、四軸を四座標の符号積が一定の四本に替えた基底を取る。どの基底も少なくとも一本の軸を含む。射影の分母は2の冪である。
+
+[紙上証明済み・査読通過] 直交対を同時に選ばず各基底をちょうど一度選ぶことはできない。選んだ軸を含む四座標を一つ取る。外の軸は使えない。選んだ軸と他の各軸の和と差からそれぞれ一本を選ぶ必要がある。それら三本が決める相対符号により、印を付けられる四座標の直線は高々一本となる。しかし符号積の異なる二基底のそれぞれで一本が必要である。
+
+[紙上証明済み・査読通過] **左の直線族 $`X`$。** 軸と、台の大きさが3で非零成分が $`\pm1`$ の全直線を取る。軸の基底に加え、任意の四座標で次の四行を用い、各列の符号を自由に変え、外の軸で補う。行は互いに直交し、どの三座標の直線も現れる。分母は1か3である。
+
+```math
+ \begin{pmatrix}0&1&1&1\\-1&0&-1&1\\-1&1&0&-1\\-1&-1&1&0\end{pmatrix}.
+```
+
+[紙上証明済み・査読通過] **同時に直交する対を競合辺とする。** まず全ての $`(x,y)\in X\times Y`$ を必要数1で使う。左の任意の指定基底 $`C`$ と右の任意の指定基底 $`D'`$ で、一対一対応の各対はクリークを作る。
+従って $`C\times D'`$ 内の印は全一行か全一列である。二つの異なる行かつ異なる列には印を置けず、どの一対一対応にも当たるためである。
+固定した $`C`$ で右の二基底が一列を共有すれば、行を選んだとき共有列の印は一つで、隣も同じ行になる。右は軸の基底を介してつながっている。一つも行がなければ、選ばれた列の集合が右の全基底を一度ずつ横断する。直交する二列が選ばれると異なる二行を使って衝突するため、これは右での不可能性に反する。
+よって各 $`C`$ で必ず一行、しかもその行は右の全ての直線で選ばれる。選ばれた左の直線にも直交対はない。これで左の各指定基底にちょうど一本の印が付いた。
+
+[紙上証明済み・査読通過] **容量6。** 選んだ軸 $`a`$ 以外の位置 $`i,j`$ に対し、台 $`\{a,i,j\}`$ の四本中の印の数を $`m_{ij}`$ とする。$`a`$ を含まない台は使えない。$`\{a,i,j,h\}`$ 上の列符号について一様に平均すると、残る三行の周辺分布はそれぞれ四本に一様だから
+
+```math
+                  m_{ij}+m_{jh}+m_{ih}=4 .                            \tag{23}
+```
+
+[紙上証明済み・査読通過] 残る五位置の全三角形で (23) が成立する。二位置 $`h,l`$ を比べると、残り三位置で差 $`m_{ih}-m_{il}`$ の任意の二つの和が零なので全て零である。対称性で全て同じになり、整数で $`4/3`$ は取れない。従ってどの整数の枠も存在し得ない。
+
+[紙上証明済み・査読通過] **容量5。** 左に全成分1の $`q`$ を一つ追加し、右では一本目の軸と組ませる。また三位置 $`T`$ ごとに二次元の頂点を一つ追加する。左は $`T`$ 内で $`q_T=\mathbf1_T`$ に垂直な平面（射影は座標射影から $`L_{q_T}`$ を引く）、右は二本目と三本目の軸の平面である。辺はやはり両側で同時に直交する対の全てとする。
+
+[紙上証明済み・査読通過] 追加した $`q`$ の頂点には少なくとも一枠の印が要る。その枠で前段の行の選択を読み、軸を $`a`$ とする。
+$`a\in T`$ なら左が $`q_T`$ と外二軸、右が一本目と四、五本目の軸の順である三頂点は、追加平面と合わせて必要数5のクリークとなる。平面は $`q`$ の頂点と競合し、外二軸の行は空なので $`q_T`$ の行に印がある。従って $`m_{ij}`$ は全て正である。さらに三位置の符号で $`i`$ と $`a`$ が異なると、別の $`h\ne i,j,a`$ について既に選んだ $`q_{\{a,i,h\}}`$ と直交する。$`j`$ も同様である。よって全て $`m_{ij}=1`$ となり、この場合も成り立つ (23) に反する。
+
+[紙上証明済み・査読通過] どちらの容量でも、実数と2進整数で左、奇素数の進整数で右の射影を取れば (22) を満たす。分母に関する選言も逆元を選ぶ変数も Law にはない。各辺で**同じ**二つの処理を直交させる。より大きな容量は増加分だけ全頂点と競合する必要数1の頂点をクリークとして追加する。倍率 $`k`$ でもその分の枠がちょうど除かれ、元の割当てを復元できる。これで定理を得た。$`\square`$
+
+### 15.3　判別結果と格上げ
+
+[反証済み no-go] [三説と判別入力の事前記録](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/issues/8626#issuecomment-8241633206)。表中の可は倍率1で可、不可は該当する族に全倍率で不可の例があることをいう。法2の検査だけを全局所の成功と取り違えないよう、成功する局所解を有理数で提示した。
+
+| 入力 | 平均説（ある倍率で可） | 一枠説 | 複数枠説 | 実際 |
+| --- | --- | --- | --- | --- |
+| 4 以下、必要数任意 | いつか可 | 可 | 可 | 可 |
+| 5、全て1 | いつか可 | 可 | 可 | 可 |
+| 5、1 と 2 | いつか可 | 可 | 不可 | 不可 |
+| 6 と 7、全て1 | いつか可 | 不可 | 不可 | 不可 |
+
+[反証済み no-go] **二つの失敗。** ① 2進の平面を直交する二直線に分ける方針は容量3の $`I-L_{\mathbf1}`$ で失敗する。法2の像が交代平面だからである。② 直線の総数を容量で割った値と独立数を比べるだけでは、容量6の左86本を排除できない。位置を0始まりで数えると台 013、024、125、345 の全符号16本は独立で、$`16\gt86/6`$。個数だけでなく異なる基底を同じ枠で使い切る条件が効いた。いずれも途中の強化への反例で、定理21は通った。
+
+[紙上証明済み・査読通過] **独立計測。** [検算](#check5) では一方で対称行列を全列挙し、他方で部分空間を列挙した。大きい側は (23) を使わず基底を全て一度ずつ横断する独立集合を探した。容量5の左45本には15解があるが、追加頂点 $`q`$ の枠で要求される印を含むものは零。反証担当はこれと独立に有理射影64個を選び、軸を指定しなければ13解、最初の軸を指定すると零という別の例を得た。そちらの積では左の階数 $`r`$ に対して右の一基底から $`r`$ 本の集合を割り当てる。直交は両側で要求する。各基底対で必要数の和が容量のクリーク全てに当たる独立集合は、一行全体か、一つの列を含む集合全てに限られることを全数検査した。共有する列が最大階数以上の基底どうしで行を識別でき、右の全基底がこの重なりでつながる。列だけなら階数1の一行から右の各基底を一度ずつ選べる。右の全直交対は基底に含まれ、これは不可能。行なら右に依存せず、隣接する左二頂点には同一右基底で互いに素な集合を割り当てられるので印は重ならない。最初の軸に印のある枠が必要となり矛盾する。主証明はこの追加の有限探索を使わない。
+
+[開予想] **既知との違いと持越し。** 実数上の一様階数なら射影階数で使う直交表現である。右の四座標は Peres の24直線による Kochen–Specker 型の矛盾、整数側の多重彩色と凸包は通常の分数彩色である。これら単独からは全素数で同じ容量を保つ最初の失敗は読めない。定理21は [n1027 問題6.3](../../docs/note/n1027_shigure_v2_mathematical_foundations.md) の整数修復障害のうち (22) の容量に関する分類である。障害群の一般構成、任意の多項式 Law の高さ、(91)・(92) は未解決である。
+
+[開予想] **次の一問。** 定理21で有無は決まった。各場所の直交関係から、任意の費用で失う独立集合の割合、従って最小横断費用と一括処理に足すべき枠数をどこまで鋭く予測できるか。
+
+<a id="review5"></a>
+### 15.4　第5回の査読、射程と引継ぎ
+
+[開予想] **先行研究についての留保。** 容量6の直積で分数彩色数が容量を上回ることは、両因子で示せば Zhu, *The fractional version of Hedetniemi's conjecture is true* (2011) からも従う。直積の性質自体を新規と数えない。実射影の規格化した階数と独立集合の凸包の比較も Cabello–Severini–Winter, *Graph-Theoretic Approach to Quantum Correlations* や Ramanathan–Horodecki, *Necessary and Sufficient Condition for State-Independent Contextual Measurement Scenarios* に近い。ここで調べた差は、全素数に同時に通る直線族、混在する階数での一段早い失敗、小容量の戻しである。進整数上の直交表現や Kochen–Specker 型の表現で同一の閾値を報じた先行例の有無は未確認である。
+
+| 独立査読 | 中心としての複数枠説 | 定理21を部分結果として |
+| --- | --- | --- |
+| 厳密性 | Major finding。主張は解けており、§15.3 の強化の反例は本命を阻む証明の壁には数えられない | No major findings。各対応の二項の交換からも行か列の二択を確認 |
+| 新規性・一般性 | Major finding。直積の既知結果と区別が必要。局所読解からの最小横断数には届かない | No major findings。(22) での容量の分類を残す |
+| 工学 | Major finding。一般の費用・読解半径に対する予想依存の採否は未達。最初から対角に限ると法2で整数に戻る | No major findings。非対角も許す (22) の範囲と3本の出力を確認 |
+
+[開予想] **前進の型は異常値の発掘と格上げ。** 7条件の1は記録済み、2は部分族、3は部分証明のみ、4は先行との差を限定、5・6・7は未達。GOAL §5 の1は多変数・五方向と一般の Law に未接続、2は C の一部、3①は局所半径が残り、3②は必要数の臨界だけである。全体の完了を主張しない。
+
+* **残す結果**　必要数の混在で初めて容量5に下がる定理21と、基底に共通する行の選択。
+* **退けた説明**　反復すれば必ず整数化できる説と、一枠の要求だけ見れば足りる説。
+* **次に判別する一問**　全局所で使える向きの数と競合の重なりのどちらが、最悪の追加枠数と局所見積もりの誤差を決めるか。
+
+<a id="check5"></a>
+### 第5回の有限検算（§15）
+
+<details>
+<summary>法2の全対称行列と、符号を付けた二つの直線族</summary>
+
+```python
+from itertools import combinations, combinations_with_replacement as cwr
+
+def dot(u,v):
+    return (u & v).bit_count() % 2
+
+def apply(P,v):
+    return sum(dot(x,v) << i for i,x in enumerate(P))
+
+def mats(n):
+    ix=list(cwr(range(n),2))
+    for bits in range(1 << len(ix)):
+        P=[0]*n
+        for t,(i,j) in enumerate(ix):
+            if bits >> t & 1:
+                P[i] |= 1 << j
+                P[j] |= 1 << i
+        if all(apply(P,v)==v for v in P):
+            yield tuple(P),{apply(P,v) for v in range(1<<n)}
+
+def color(x,n):
+    if x.bit_count()==1:
+        return x
+    if n==4:
+        return 1<<((15-x).bit_length()%4)
+    if x==31:
+        return 1
+    i,j=[i for i in range(5) if not (x>>i)&1]
+    return 1<<((3*(i+j))%5)
+
+def assign(P,V):
+    r=len(V).bit_length()-1
+    odd=[v for v in V if dot(v,v)]
+    if r==4: return 15
+    if r==3 or (r==2 and not odd):
+        return 15-sum(color(v,4) for v in range(16) if dot(v,v) and not apply(P,v))
+    return sum(color(v,4) for v in odd)
+
+for n in (4,5):
+    sub=dict(mats(n))
+    out={P:assign(P,V) if n==4 else color(next(iter(V-{0})),n)
+         for P,V in sub.items() if n==4 or len(V)==2}
+    assert all(1<<m.bit_count()==len(sub[P]) for P,m in out.items())
+    pairs=[(P,Q) for P,Q in combinations(out,2) if all(apply(P,q)==0 for q in Q)]
+    assert all(out[P] & out[Q]==0 for P,Q in pairs)
+    print(n,len(sub),len(out),len(pairs))
+
+for n in (4,5,6):
+    odd=[v for v in range(1<<n) if dot(v,v)]
+    # 前半で固定した彩色によらず、標準基底の色だけ決めて延長する
+    def extend(seq,labels):
+        if not seq:
+            return True
+        v=seq[0]
+        used={labels[u] for u in labels if not dot(u,v)}
+        return any(extend(seq[1:],{**labels,v:i}) for i in range(n) if i not in used)
+    print("lines",n,extend([v for v in odd if v.bit_count()>1],{1<<i:i for i in range(n)}))
+```
+
+```text
+4 38 38 103
+5 194 16 60
+lines 4 True
+lines 5 True
+lines 6 False
+```
+
+```python
+from itertools import combinations,product
+from math import gcd
+
+def dot(u,v):
+    return sum(x*y for x,y in zip(u,v))
+
+def line(u):
+    if next(x for x in u if x)<0:
+        return tuple(-x for x in u)
+    return tuple(u)
+
+def ray(T,s):
+    u=[0]*b
+    for i,a in zip(T,s):
+        u[i]=a
+    return line(u)
+
+def frame(F):
+    F=frozenset(F)
+    assert len(F)==b and all(not dot(x,y) for x,y in combinations(F,2))
+    return F
+
+def make(L):
+    out={frame(E)}
+    for T in combinations(range(b),4):
+        ext=[x for j,x in enumerate(E) if j not in T]
+        if L:
+            W=((0,1,1,1),(-1,0,-1,1),(-1,1,0,-1),(-1,-1,1,0))
+            for d in product((1,-1),repeat=4):
+                out.add(frame(ext+[ray(T,[a*c for a,c in zip(h,d)]) for h in W]))
+        elif T in (tuple(range(4)),tuple(range(b-4,b))):
+            for J in combinations(T,2):
+                out.add(frame([x for i,x in enumerate(E) if i not in J]+
+                              [ray(J,(1,s)) for s in (1,-1)]))
+            for s in (1,-1):
+                V=[ray(T,(1,)+d) for d in product((1,-1),repeat=3)
+                   if d[0]*d[1]*d[2]==s]
+                out.add(frame(ext+V))
+    return out
+
+def index(F):
+    V=sorted(set.union(*map(set,F)))
+    i={x:1<<j for j,x in enumerate(V)}
+    masks=[sum(i[x] for x in C) for C in F]
+    conflict={i[x]:sum(i[y] for y in V if not dot(x,y)) for x in V}
+    def hit(S):
+        if any(S&a and S&c for a,c in conflict.items()):
+            return 0
+        ban=0
+        for a,c in conflict.items():
+            if a&S:
+                ban |= c
+        left=[m&~ban for m in masks if not m&S]
+        if not left:
+            return 1
+        m=min(left,key=int.bit_count)
+        return sum(hit(S|a) for a in conflict if a&m)
+    return i,hit
+
+for b in (5,6,7):
+    E=[ray([i],[1]) for i in range(b)]
+    X,Y=make(True),make(False)
+    assert all(C&set(E) for C in X|Y)
+    l,left=index(X)
+    r,right=index(Y)
+    A=left(0)
+    if b==5:
+        # 追加した q を選んだ枠で必要になる三座標の射影
+        hits=[]
+        for j,e in enumerate(E):
+            S=l[e]
+            for T in combinations(range(5),3):
+                if j in T:
+                    S |= l[ray(T,(1,1,1))]
+            hits.append(left(S))
+        print("q",hits)
+        assert not any(hits) and A
+    else:
+        assert not A
+    B=right(0)
+    assert not B
+    print("b | left | right | pairs",b,(len(l),len(X),A),(len(r),len(Y),B),len(l)*len(r)+(11 if b==5 else 0))
+    # 片方ずつ分母を調べ、余分な2次元射影も公分母で一緒に検査
+    def proj(v):
+        return tuple(tuple(x*y for y in v) for x in v),dot(v,v)
+    LL=list(map(proj,l))
+    RR=list(map(proj,r))
+    if b==5:
+        LL.append(proj((1,)*5))
+        RR.append(proj(E[0]))
+        for T in combinations(range(5),3):
+            X1,d=proj(ray(T,(1,1,1)))
+            H=tuple(tuple(3*int(i==j and i in T)-X1[i][j] for j in range(b)) for i in range(b))
+            assert d==3 and all(sum(row)==0 for row in H)
+            assert all(dot(row,ray(T,(1,1,1)))==0 for row in H)
+            LL.append((H,d))
+            RR.append((tuple(tuple(int(i==j and i in (1,2)) for i in range(b)) for j in range(b)),1))
+    for m in (2,4,8,9,25,27,49,125,128):
+        for P,d in LL if m%2==0 else RR:
+            assert gcd(m,d)==1 and sum(P[i][i] for i in range(b)) in (d,2*d)
+            assert all((dot(u,v)-d*P[i][j])%m==0 for i,u in enumerate(P) for j,v in enumerate(P))
+    print("denoms",sorted({d for P,d in LL}),sorted({d for P,d in RR}))
+```
+
+```text
+q [0, 0, 0, 0, 0]
+b | left | right | pairs 5 (45, 41, 15) (39, 14, 0) 1766
+denoms [1, 3, 5] [1, 2, 4]
+b | left | right | pairs 6 (86, 121, 0) (44, 16, 0) 3784
+denoms [1, 3] [1, 2, 4]
+b | left | right | pairs 7 (147, 281, 0) (47, 17, 0) 6909
+denoms [1, 3] [1, 2, 4]
+```
+
+</details>
+
+<details>
+<summary>独立反証　部分空間からの再計算と、別の平面・基底対の全探索</summary>
+
+```python
+from itertools import combinations, product
+from math import gcd
+from collections import Counter
+
+def bits(m):
+    while m:
+        l=m&-m
+        yield l.bit_length()-1
+        m-=l
+
+def subsets(b,w):
+    return (sum(1<<i for i in X) for X in combinations(range(b),w))
+
+def graph(items,orth):
+    A=[0]*len(items)
+    for i,j in combinations(range(len(A)),2):
+        if orth(items[i],items[j]):
+            A[i] |= 1<<j
+            A[j] |= 1<<i
+    return A
+
+def frames(A,rank,b):
+    def walk(U,s,m):
+        if not s:
+            yield m
+            return
+        while U:
+            i=(U&-U).bit_length()-1
+            U ^= 1<<i
+            if rank[i]<=s:
+                yield from walk(U&A[i],s-rank[i],m|1<<i)
+    return list(walk((1<<len(A))-1,b,0))
+
+def states(A,F,force=0):
+    """All independent sets meeting every full frame, optionally containing force."""
+    allused=0
+    for f in F: allused |= f
+    def solve(S,blocked):
+        while True:
+            todo=[f&~blocked for f in F if not f&S]
+            if not todo:
+                yield S
+                return
+            q=min(todo,key=int.bit_count)
+            if not q: return
+            if q&(q-1): break
+            S|=q
+            blocked|=A[q.bit_length()-1]
+        for i in bits(q):
+            yield from solve(S|1<<i, blocked|A[i])
+    assert force.bit_count()<=1 and allused==(1<<len(A))-1
+    yield from solve(force,A[force.bit_length()-1] if force else 0)
+
+def F2(b,maxrank):
+    V=range(1<<b)
+    orth=[sum(1<<y for y in V if (x&y).bit_count()%2==0) for x in V]
+    def perp(W):
+        p=(1<<(1<<b))-1
+        for x in bits(W): p&=orth[x]
+        return p
+    L={1}
+    W=[]
+    for r in range(1,maxrank+1):
+        L={w|sum(1<<(x^y) for y in bits(w)) for w in L for x in V if not w>>x&1}
+        W+=sorted(w for w in L if w&perp(w)==1)
+    P={w:perp(w) for w in W}
+    R=[w.bit_count().bit_length()-1 for w in W]
+    A=graph(W,lambda w,u: not u&~P[w])
+    return W,R,A
+
+def lower():
+    for b in range(1,6):
+        W,R,A=F2(b,b if b<=4 else 1)
+        C=[0]*len(W)
+        allc=(1<<b)-1
+        for i,(w,r) in enumerate(zip(W,R)):
+            if r==1:
+                x=w.bit_length()-1
+                if x.bit_count()==1: C[i]=x
+                elif b==4: C[i]=1<<((allc^x).bit_length()%4)
+                elif b==5 and x.bit_count()==3:
+                    u,v=bits(allc^x)
+                    C[i]=1<<(3*(u+v)%5)
+                else: C[i]=1
+            else:
+                for j,k in combinations(range(i),2):
+                    if A[j]>>k&1 and not (W[j]|W[k])&~w and R[j]+R[k]==r:
+                        C[i]=C[j]|C[k]
+                        break
+                if not C[i]:
+                    C[i]=allc
+                    for j in bits(A[i]):
+                        if R[j]==1: C[i]&=~C[j]
+            assert C[i].bit_count()==r,(i,b,w,r,C[i])
+        assert all(not C[i]&C[j] for i,row in enumerate(A) for j in bits(row))
+        print('binary coloring', b,dict(Counter(R)),'edges',sum(x.bit_count() for x in A)//2, 'PASS')
+    for b,r in ((5,2),(6,1)):
+        W,R,A=F2(b,r)
+        F=frames(A,R,b)
+        S=list(states(A,F,1<<W.index(3)))
+        assert not S
+        print('binary obstruction',b,dict(Counter(R)),'frames',len(F),'states[e0]',len(S))
+
+def normalize(d,n):
+    g=gcd(d,*n)
+    return d//g,tuple(z//g for z in n)
+
+def line(v):
+    return normalize(sum(x*x for x in v),[x*y for x in v for y in v])
+
+def subtract(p,q):
+    d,u=p
+    e,v=q
+    return normalize(d*e,[e*x-d*y for x,y in zip(u,v)])
+
+def diag(b,T):
+    return 1,tuple(int(i==j and i in T) for i in range(b) for j in range(b))
+
+def signed(b,X,w):
+    for T in combinations(X,w):
+        for s in product((1,-1), repeat=w-1):
+            v=[0]*b
+            for i,x in zip(T,(1,)+s): v[i]=x
+            yield line(v)
+
+def z5():
+    b=5
+    V=list(signed(b,range(b),1))+list(signed(b,range(b),3))
+    Q=[[2,1,1,1],[-1,2,-1,1],[-1,1,2,-1],[-1,-1,1,2]]
+    for s,row in enumerate(Q):
+        V.append(line(row+[0]))
+        if not s: continue
+        n=[1 if x>0 else -1 for x in row]+[1]
+        V.append(line(n))
+        def H(T):
+            return subtract(diag(b,T),line([x if j in T else 0 for j,x in enumerate(n)]))
+        t=1+s%3
+        h=H([s,t,4])
+        j=subtract(subtract(diag(b,range(b)),h),line(n))
+        V.extend([H([0,1,2]),H([0,1,3]),h,j])
+    return list(dict.fromkeys(V))
+
+def z6():
+    return [p for w in (1,3) for p in signed(6,range(6),w)]
+
+def odd(b):
+    V=list(signed(b,range(b),1))
+    for X in (range(4),range(b-4,b)):
+        for w in (2,4): V.extend(signed(b,X,w))
+    return list(dict.fromkeys(V))
+
+def check(V,b,twolocal):
+    def mul(P,Q):
+        d,U=P
+        e,W=Q
+        return tuple(sum(U[i*b+k]*W[k*b+j] for k in range(b)) for i in range(b) for j in range(b))
+    R=[]
+    for p in V:
+        d,U=p
+        assert (d%2==1) if twolocal else (d&(d-1)==0)
+        assert all(U[i*b+j]==U[j*b+i] for i in range(b) for j in range(b))
+        assert mul(p,p)==tuple(d*x for x in U)
+        r,t=divmod(sum(U[::b+1]),d)
+        assert not t and r in (1,2)
+        R.append(r)
+    A=graph(V,lambda p,q:not any(mul(p,q)))
+    F=frames(A,R,b)
+    S=list(states(A,F,1 if twolocal else 0))
+    assert not S
+    print('Z2' if twolocal else 'Z[1/2]', b,'ranks',dict(Counter(R)),'denoms',sorted(set(d for d,U in V)), 'edges', sum(x.bit_count() for x in A)//2, 'frames',len(F),'states[e0]' if twolocal else 'states',len(S))
+    if twolocal and b==5:
+        counts=Counter((s&31).bit_length()-1 for s in states(A,F))
+        assert counts==Counter({1:1,2:3,3:3,4:6})
+        print('unforced b5 states by axis',sorted(counts.items()))
+    if twolocal and b==6:
+        D=[p for T in ((0,1,3),(0,2,4),(1,2,5),(3,4,5)) for p in signed(b,T,3)]
+        witness=sum(1<<V.index(p) for p in D)
+        assert witness.bit_count()==16 and all(not A[i]&witness for i in bits(witness))
+        print('b6 independent set',witness.bit_count(),'>',len(V),'/ 6')
+    return R,A,F
+
+def local_patterns(b,ranks):
+    V=[(i,x) for i,r in enumerate(ranks) for x in subsets(b,r)]
+    assert 1 in ranks  # A singleton row detects a global column assignment.
+    A=graph(V,lambda u,v:u[0]!=v[0] and not u[1]&v[1])
+    F=frames(A,[ranks[i] for i,x in V],b)
+    S=set(states(A,F))
+    rows={sum(1<<k for k,(i,x) in enumerate(V) if i==j) for j in range(len(ranks))}
+    cols={sum(1<<k for k,(i,x) in enumerate(V) if x>>j&1) for j in range(b)}
+    assert S==rows|cols and not rows&cols
+    for overlap in subsets(b,max(ranks)):
+        common=sum(1<<k for k,(i,x) in enumerate(V) if not x&~overlap)
+        seen={row&common for row in rows}
+        assert len(seen)==len(rows)
+        assert not seen & {c&common for c in cols}
+    print('local product',ranks,'frames',len(F),'states',len(S),'rows',len(rows),'columns',len(cols))
+
+def certify_product(b,V):
+    R,A,F=check(V,b,True)
+    _,B,E=check(odd(b),b,False)
+    for r in sorted({tuple(sorted(R[i] for i in bits(f))) for f in F}):
+        local_patterns(b,r)
+    B0=[0]*len(B)
+    for e in E:
+        for i in bits(e): B0[i]|=e^1<<i
+    assert B0==B  # Every edge of B is in a full frame.
+    K={E[0]}
+    while any(e not in K and any((e&f).bit_count()>=max(R) for f in K) for e in E):
+        K|={e for e in E if any((e&f).bit_count()>=max(R) for f in K)}
+    assert len(K)==len(E)
+    labels={r:{x for x in subsets(len(B),r) if any(e&x==x for e in E)} for r in set(R)}
+    rcount=Counter(R)
+    vertices=sum(n*len(labels[r]) for r,n in rcount.items())
+    def pair_count(r,s):
+        return sum(1 for x in labels[r] for y in labels[s] if not x&y and
+                   all(not y&~B[i] for i in bits(x)))
+    cnt={(r,s):pair_count(r,s) for r in labels for s in labels}
+    edges=sum(cnt[R[i],R[j]] for i in range(len(A)) for j in bits(A[i]) if i<j)
+    assert (vertices,edges)=={5:(5112,253072),6:(3784,957940)}[b]
+    print('product',b,'vertices',vertices,'edges',edges,'frame overlap',max(R),'PASS')
+
+if __name__=='__main__':
+    lower()
+    for b,V in ((5,z5()),(6,z6())):
+        certify_product(b,V)
+```
+
+```text
+binary coloring 1 {1: 1} edges 0 PASS
+binary coloring 2 {1: 2, 2: 1} edges 1 PASS
+binary coloring 3 {1: 4, 2: 4, 3: 1} edges 7 PASS
+binary coloring 4 {1: 8, 2: 20, 3: 8, 4: 1} edges 66 PASS
+binary coloring 5 {1: 16} edges 60 PASS
+binary obstruction 5 {1: 16, 2: 80} frames 246 states[e0] 0
+binary obstruction 6 {1: 32} frames 32 states[e0] 0
+Z2 5 ranks {1: 52, 2: 12} denoms [1, 3, 5, 7, 15] edges 423 frames 54 states[e0] 0
+unforced b5 states by axis [(1, 1), (2, 3), (3, 3), (4, 6)]
+Z[1/2] 5 ranks {1: 39} denoms [1, 2, 4] edges 257 frames 50 states 0
+local product (1, 1, 1, 1, 1) frames 120 states 10 rows 5 columns 5
+local product (1, 1, 1, 2) frames 60 states 9 rows 4 columns 5
+local product (1, 2, 2) frames 30 states 8 rows 3 columns 5
+product 5 vertices 5112 edges 253072 frame overlap 2 PASS
+Z2 6 ranks {1: 86} denoms [1, 3] edges 1135 frames 121 states[e0] 0
+b6 independent set 16 > 86 / 6
+Z[1/2] 6 ranks {1: 44} denoms [1, 2, 4] edges 422 frames 104 states 0
+local product (1, 1, 1, 1, 1, 1) frames 720 states 12 rows 6 columns 6
+product 6 vertices 3784 edges 957940 frame overlap 1 PASS
+```
+
+</details>
+
+## 付録　第4回の認定撤回と過去の証明・検査
+
+[開予想] **第4回に対する指摘。** [内容査読](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/pull/8635#issuecomment-8241497010)を受け、第4回の終了判定を撤回した。
 [旧候補 T](#transfer) は未証明であり、反証もまだない。以下の旧判定は当時の記録である。
 
 [紙上証明済み・査読通過] **残すもの。** [§2](#integer) の整数観測表の逆問題、§§5–7 の有限像・費用列・合流経路、補題13・14・16、定理18・命題19・補題20。§§8–9 と §11 の T を使う箇所は条件付きのままとする。
