@@ -1787,3 +1787,137 @@ fn p14_cli_verify_default_50_max_violations_all_violations_cache_and_errors() ->
     }
     Ok(())
 }
+
+#[test]
+fn verify_refuted_propagates_explicit_snapshot_to_solve_next_actions() -> TRes {
+    let ws = TempWs::new("verify_snapshot_next_action")?;
+    let schema = r#"
+schema SnapS version 1 {
+  entity Svc "svc" {
+    timeout: Z "timeout";
+  }
+}
+"#;
+    let law = r#"
+law SnapL using SnapS {
+  invariant required ok_timeout(s: Svc) { s.timeout <= 100 }
+  change fix_timeout(s: Svc, d: Z) {
+    allow s.timeout = s.timeout + d cost 1;
+    goal d >= -200 and d <= 0;
+  }
+}
+"#;
+    let map = r#"
+archmap SnapM using SnapS {
+  origin o1 observed via static_analysis @ "src/main.rs:1-2";
+  snapshot v1 by o1 {
+    subject s1: Svc { timeout = 80; }
+  }
+  snapshot v2 extends v1 by o1 {
+    update s1 { timeout = 150; }
+  }
+}
+"#;
+    ws.setup_ws(schema, law, map)?;
+    ws.write(
+        "archsig.workspace",
+        "workspace SnapWs {\n  root \".\";\n  schemas [\"schemas/s.atoms\"];\n  laws [\"laws/l.law\"];\n  maps [\"maps/m.archmap\"];\n  default_snapshot v1;\n}\n",
+    )?;
+    assert_eq!(cli(&ws, &["lock"]).exit_code, 0);
+
+    let ver_v2 = cli(&ws, &["verify", "--snapshot", "v2"]);
+    assert_eq!(ver_v2.exit_code, 1, "stdout={}", ver_v2.stdout);
+    let env_v2 = parse_env(&ver_v2)?;
+    assert!(
+        env_v2.next_actions.iter().any(|a| matches!(
+            a,
+            archsig_ir::NextAction::RunCommand { command, .. }
+                if command.contains("archsig solve --change SnapL.fix_timeout --snapshot v2")
+        )),
+        "verify --snapshot v2 next_actions must include --snapshot v2: {:?}",
+        env_v2.next_actions
+    );
+    Ok(())
+}
+
+#[test]
+fn record_warns_on_schema_digest_mismatch_with_zero_drifted_anchors() -> TRes {
+    let ws = TempWs::new("record_schema_mismatch_warn")?;
+    ws.setup_ws(
+        SCHEMA_BILLING,
+        LAW_BILLING,
+        r#"archmap M using Billing {
+  origin o1 observed via static_analysis @ "src/main.rs:1-1";
+  snapshot v1 by o1 {
+    subject inv1: Invoice { amount = 100; discount = 10; }
+  }
+}
+"#,
+    )?;
+    assert_eq!(cli(&ws, &["lock"]).exit_code, 0);
+
+    // Edit schema without changing source files -> schema_digest_mismatch only (0 drifted source anchors)
+    ws.write(
+        "schemas/s.atoms",
+        r#"schema Billing version 1 {
+  entity Invoice "invoice" {
+    amount: Q "amount";
+    discount: Q "discount";
+    memo: Option<Text> "optional memo";
+  }
+}
+"#,
+    )?;
+
+    let rec = cli(
+        &ws,
+        &[
+            "record",
+            "--snapshot",
+            "v2",
+            "--extends",
+            "v1",
+            "--origin",
+            "o1",
+            "--subject",
+            "inv1:Invoice",
+            "--set",
+            "discount=15",
+        ],
+    );
+    assert_eq!(rec.exit_code, 0, "stdout={}", rec.stdout);
+    let env_rec = parse_env(&rec)?;
+    assert!(
+        env_rec
+            .findings
+            .iter()
+            .any(|f| f.code == "schema_digest_mismatch"),
+        "record must warn on schema_digest_mismatch: {:?}",
+        env_rec.findings
+    );
+    assert!(
+        env_rec.next_actions.iter().any(|a| matches!(
+            a,
+            archsig_ir::NextAction::AskHuman { reason, .. }
+                if reason.contains("0 drifted source anchors")
+                    && reason.contains("archsig lock --rehash")
+        )),
+        "record next_actions must guide schema-only rehash: {:?}",
+        env_rec.next_actions
+    );
+
+    let lk_chk = cli(&ws, &["lock", "--check"]);
+    assert_eq!(lk_chk.exit_code, 1);
+    let env_chk = parse_env(&lk_chk)?;
+    assert!(
+        env_chk.next_actions.iter().any(|a| matches!(
+            a,
+            archsig_ir::NextAction::AskHuman { reason, .. }
+                if reason.contains("0 drifted source anchors")
+                    && reason.contains("archsig lock --rehash")
+        )),
+        "lock --check next_actions must clarify 0 drifted source anchors: {:?}",
+        env_chk.next_actions
+    );
+    Ok(())
+}

@@ -179,6 +179,8 @@ pub fn record_batch_opts(
     Ok(RecordOutcome {
         map_path: committed.map_path,
         warnings: committed.warnings,
+        schema_mismatches: committed.schema_mismatches,
+        has_source_drift: committed.has_source_drift,
     })
 }
 

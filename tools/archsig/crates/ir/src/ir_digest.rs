@@ -43,8 +43,10 @@ pub(crate) fn compute_ir_digest(
     h.write_field_key(&mut first, "invariants");
     h.write_json_value(&digest_invariants(ir));
 
-    h.write_field_key(&mut first, "limits");
-    h.write_json_str(&ir.limits.to_json().canonical());
+    // NOTE (#8627): `ir_digest` はワークスペースの意味的アーキテクチャモデル（Schema/Law/ArchMap）の
+    // 同一性を表すため、一時的な実行予算上書き（`--limit KEY=N`）を含む `ir.limits` は含めない。
+    // 実行上限によるキャッシュ分離・ハンドル区別・増分検証整合は `CommandCacheKey.limits_digest`、
+    // `compute_handle_id(..., &limits_digest)`、および `verify/incremental.rs` の `eval_digest` で独立管理する。
 
     h.write_field_key(&mut first, "operations");
     h.write_json_value(&digest_operations(ir));

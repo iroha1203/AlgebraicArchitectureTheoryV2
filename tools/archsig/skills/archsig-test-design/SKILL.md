@@ -34,12 +34,14 @@ Choose the entry point matching the task:
    ```sh
    archsig plan-obs --test-cases --snapshot <SNAP> -H
    ```
-   Generates Evaluator-verified cases across:
+   Generates Evaluator-verified cases across single-entity-parameter declarations (`invariant rule(x: E)` / `operation op(x: E)`):
    - `boundary_on_point` / `boundary_off_point` (inequalities & equalities)
    - `enum_partition` (`data` enum constructor equivalence classes)
    - `minimal_negative` (exclusively violates 1 `invariant required` while all others hold)
    - `guard_pass` / `guard_reject` (`operation` `when` guard boundaries)
    - `transition_sequence` (minimal reachable multi-step operation sequences)
+
+   > **Parameter scope**: `--test-cases` and `--coverage` currently target single-entity-parameter declarations (`invariant` / `operation` / `expose`); multi-entity-parameter declarations (e.g., `(s: System, m: Owned<Module, s>)`) are recorded in `omitted_cases[]` rather than fabricated. If QA test/coverage derivation is a primary goal, model those rules on a single entity parameter (e.g., via `Ref<Owner>` or flat fields).
 
 2. **PR / Diff minimal QA regression plan**:
    ```sh
@@ -59,9 +61,10 @@ Choose the entry point matching the task:
 ```sh
 archsig plan-obs --coverage --snapshot <SNAP> [--expose <DECL>...] [--interpretation <ID>] [--goal detect|decide|repair|identify] [--change <DECL>]
 ```
+- Targets single-entity-parameter `invariant` / `operation` / `expose` declarations (`TC-XX` IDs match `--test-cases` for the primary subject; additional subjects checked during coverage use `COV-XX`).
 - Exit `0` (`established`): All checked invariants, `when` guards, and fault hypotheses are observable and fiber-separated.
 - Exit `1` (`refuted`): Inspect `findings[]` (`coverage_gap`: `fiber_unseparated`) and `candidates[]` (`coverage_recommendation` with minimum `observe_cost`) to see which observation/assertion to add.
-- Exit `2` (`undetermined`): Observe listed `missing_slots[]` (and `archsig record`) or inspect out-of-scope/untested items (`untested_boundary` / `untested_branch`) before re-running.
+- Exit `2` (`undetermined`): Observe listed `missing_slots[]` (and `archsig record`) or inspect out-of-scope/untested items (`untested_boundary` / `untested_branch`) in `certificates.coverage_diagnosis` before re-running.
 
 ### Step 3: Materialize into Repo Tests or Manual QA Table
 - **Automated tests**: Map each `TC-XX` candidate from `evidence` (`certificates.test_cases.cases[]`) into the repository's native test framework. Keep `TC-XX` and `law_decl` in test names/comments for traceability.

@@ -13,8 +13,8 @@ use crate::plan_obs::goal::{
 };
 use crate::plan_obs::interp_lower::resolve_entity_type_name;
 use crate::plan_obs::test_cases::{
-    DerivedTestCase, GuardEval, derive_law_test_suite, eval_operation_guard,
-    evaluate_entity_invariants_for_subject,
+    DerivedTestCase, GuardEval, collect_when_guard_fields, derive_law_test_suite,
+    eval_operation_guard, evaluate_entity_invariants_for_subject,
 };
 use crate::plan_obs::{PlanObsGoal, PlanObsRequest};
 use crate::shigure_bridge::{
@@ -26,14 +26,14 @@ use archsig_common::control::Checkpoint;
 use archsig_eval::value_ops::format_ir_value;
 use archsig_eval::verify_eval::InvariantStatus;
 use archsig_eval::{SlotKey, resolve_target_snapshot};
-use archsig_ir::model::{IrInvariant, IrOperation, IrRat, IrSnapshot};
+use archsig_ir::model::{IrInvariant, IrOperation, IrRat, IrSnapshot, IrValue};
 use archsig_ir::overlay::SnapshotOverlay;
 use archsig_ir::provenance::provenance_to_location;
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
-    BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingCode, FindingKind, InvariantRole,
-    IrError, IrResult, NextAction, ProofScopeKind, ResponseEnvelope, Severity, UndeterminedCode,
-    Verdict, WireJson, resolve_named_decl,
+    ApplicabilityCheck, BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingCode,
+    FindingKind, InvariantRole, IrError, IrResult, NextAction, ProofScopeKind, ResponseEnvelope,
+    Severity, UndeterminedCode, Verdict, WireJson, resolve_named_decl,
 };
 use archsig_lang::check::schema::ResolvedType;
 use std::collections::{BTreeMap, BTreeSet};
@@ -460,7 +460,9 @@ fn diagnose_invariant_coverage(
 
         let mut first_unseparated: Option<UnseparatedGap> = None;
         let mut any_unobserved = false;
-        let mut first_untested: Option<String> = None;
+        let mut any_applicable_covered = false;
+        let mut first_untested_applicable: Option<String> = None;
+        let mut first_untested_inapplicable: Option<String> = None;
 
         for sid in &matching_sids {
             let (mut pass_cands, mut fail_cands) =
@@ -482,6 +484,7 @@ fn diagnose_invariant_coverage(
                     Ok(v) => v,
                     Err(e) => return Err(env.eval_err(e)),
                 };
+            let mut base_applicable = inv.when_expr.is_none();
             if let Some(rec) = base_eval.into_iter().find(|r| r.qname == inv.qname) {
                 let base_cand = GoalCandidate {
                     id: format!("base:{sid}"),
@@ -490,8 +493,16 @@ fn diagnose_invariant_coverage(
                     locations: Vec::new(),
                 };
                 match rec.status {
-                    InvariantStatus::Established { .. } => pass_cands.push(base_cand),
-                    InvariantStatus::Refuted { .. } => fail_cands.push(base_cand),
+                    InvariantStatus::Established { checked_tuples, .. } => {
+                        if checked_tuples > 0 {
+                            base_applicable = true;
+                        }
+                        pass_cands.push(base_cand);
+                    }
+                    InvariantStatus::Refuted { .. } => {
+                        base_applicable = true;
+                        fail_cands.push(base_cand);
+                    }
                     InvariantStatus::Undetermined {
                         missing_slots: ms, ..
                     } => {
@@ -501,14 +512,33 @@ fn diagnose_invariant_coverage(
                 }
             }
 
+            if inv.when_expr.is_some() && !fail_cands.is_empty() {
+                if let Err(e) = augment_when_guard_flip_witnesses(
+                    env,
+                    inv,
+                    sid,
+                    &mut pass_cands,
+                    &mut fail_cands,
+                    missing_slots,
+                    &mut any_unobserved,
+                ) {
+                    return Err(env.eval_err(e));
+                }
+            }
+
             if pass_cands.is_empty() || fail_cands.is_empty() {
-                if first_untested.is_none() {
-                    first_untested = Some(format!(
-                        "invariant `{}` on `{sid}` lacks both passing ({}) and violating ({}) concrete witness states under current Law/snapshot",
-                        inv.qname,
-                        pass_cands.len(),
-                        fail_cands.len()
-                    ));
+                let msg = format!(
+                    "invariant `{}` on `{sid}` lacks both passing ({}) and violating ({}) concrete witness states under current Law/snapshot",
+                    inv.qname,
+                    pass_cands.len(),
+                    fail_cands.len()
+                );
+                if base_applicable {
+                    if first_untested_applicable.is_none() {
+                        first_untested_applicable = Some(msg);
+                    }
+                } else if first_untested_inapplicable.is_none() {
+                    first_untested_inapplicable = Some(msg);
                 }
                 continue;
             }
@@ -572,7 +602,7 @@ fn diagnose_invariant_coverage(
                     }
                 }
                 FiberCheckOutcome::Separated => {
-                    // 非 Ref の全 support_fields（クロスエンティティ依存を含む）がテスト候補で実際に変動されたか検査
+                    // 非 Ref の全 support_fields（クロスエンティティ依存を含む）がテスト候補で実際に変動されたか厳密検査
                     let unmutated = find_unmutated_support_fields(
                         ctx,
                         snap,
@@ -580,16 +610,33 @@ fn diagnose_invariant_coverage(
                         &pass_cands,
                         &fail_cands,
                     );
-                    if !unmutated.is_empty() && first_untested.is_none() {
-                        first_untested = Some(format!(
+                    if unmutated.is_empty() {
+                        if base_applicable {
+                            any_applicable_covered = true;
+                        }
+                    } else {
+                        let msg = format!(
                             "invariant `{}` on `{sid}` could not perturb support field(s) outside finite boundary extraction: {}",
                             inv.qname,
                             unmutated.join(", ")
-                        ));
+                        );
+                        if base_applicable {
+                            if first_untested_applicable.is_none() {
+                                first_untested_applicable = Some(msg);
+                            }
+                        } else if first_untested_inapplicable.is_none() {
+                            first_untested_inapplicable = Some(msg);
+                        }
                     }
                 }
             }
         }
+
+        let first_untested = first_untested_applicable.or(if any_applicable_covered {
+            None
+        } else {
+            first_untested_inapplicable
+        });
 
         if let Some((p_id, f_id, obs_disp, best_add)) = first_unseparated {
             items.push(CoverageItem {
@@ -717,6 +764,8 @@ fn diagnose_operation_guard_coverage(
 
         let mut first_unseparated: Option<UnseparatedGap> = None;
         let mut any_unobserved = false;
+        let mut any_subject_fully_covered = false;
+        let mut inapplicable_sids: BTreeSet<&str> = BTreeSet::new();
         let mut first_untested: Option<String> = None;
         let empty_ov = SnapshotOverlay::for_snapshot(snap_id);
 
@@ -749,12 +798,15 @@ fn diagnose_operation_guard_coverage(
                     overlay: None,
                     locations: Vec::new(),
                 }),
-                Ok(GuardEval::False) => reject_cands.push(GoalCandidate {
-                    id: format!("base:{sid}"),
-                    subject_id: Some((*sid).clone()),
-                    overlay: None,
-                    locations: Vec::new(),
-                }),
+                Ok(GuardEval::False) => {
+                    inapplicable_sids.insert(sid.as_str());
+                    reject_cands.push(GoalCandidate {
+                        id: format!("base:{sid}"),
+                        subject_id: Some((*sid).clone()),
+                        overlay: None,
+                        locations: Vec::new(),
+                    });
+                }
                 Ok(GuardEval::Missing(ms)) => {
                     missing_slots.extend(ms);
                     any_unobserved = true;
@@ -832,7 +884,16 @@ fn diagnose_operation_guard_coverage(
                         first_unseparated = Some((p_id, r_id, obs_disp, best_add));
                     }
                 }
-                FiberCheckOutcome::Separated => {}
+                FiberCheckOutcome::Separated => {
+                    let sid_tag = format!(" on `{sid}` ");
+                    let sid_has_omission = suite
+                        .omitted
+                        .iter()
+                        .any(|o| o.law_decl == op.qname && o.detail.contains(&sid_tag));
+                    if !sid_has_omission {
+                        any_subject_fully_covered = true;
+                    }
+                }
             }
         }
 
@@ -858,7 +919,7 @@ fn diagnose_operation_guard_coverage(
                 ),
                 recommended_addition: None,
             });
-        } else if let Some(untested_detail) = first_untested {
+        } else if !any_subject_fully_covered && let Some(untested_detail) = first_untested {
             items.push(CoverageItem {
                 dimension: "operation_guard",
                 target: op.qname.clone(),
@@ -866,7 +927,15 @@ fn diagnose_operation_guard_coverage(
                 detail: untested_detail,
                 recommended_addition: None,
             });
-        } else if let Some(om) = suite.omitted.iter().find(|o| o.law_decl == op.qname) {
+        } else if let Some(om) = suite.omitted.iter().find(|o| {
+            let from_inapplicable_subject = inapplicable_sids
+                .iter()
+                .any(|sid| o.detail.contains(&format!(" on `{sid}` ")));
+            o.law_decl == op.qname
+                && !(any_subject_fully_covered
+                    && o.reason_code == "guard_branch_not_reached"
+                    && from_inapplicable_subject)
+        }) {
             items.push(CoverageItem {
                 dimension: "operation_guard",
                 target: op.qname.clone(),
@@ -1263,33 +1332,117 @@ fn finalize_coverage_outcome(
         .count();
     let gap_count = items.len().saturating_sub(covered_count);
 
-    // 評価対象項目が 0 件の場合は空疎真で Established にせず fail-closed Undetermined (exit 2)
+    let active_names: Vec<WireJson> = active_conditions
+        .iter()
+        .map(|c| WireJson::Str(c.name.clone()))
+        .collect();
+    let build_coverage_cert = |rec_wire: Vec<WireJson>| {
+        let mut certificates = BTreeMap::new();
+        certificates.insert(
+            "coverage_diagnosis".to_owned(),
+            WireJson::obj([
+                ("snapshot", WireJson::Str(snap_id.to_owned())),
+                ("goal", WireJson::Str(goal.as_str().to_owned())),
+                ("active_observations", WireJson::Arr(active_names.clone())),
+                ("total_items", WireJson::Nat(items.len() as u64)),
+                ("covered_count", WireJson::Nat(covered_count as u64)),
+                ("gap_count", WireJson::Nat(gap_count as u64)),
+                ("unobserved_count", WireJson::Nat(unobserved_count as u64)),
+                (
+                    "fiber_unseparated_count",
+                    WireJson::Nat(unseparated_count as u64),
+                ),
+                ("untested_count", WireJson::Nat(untested_count as u64)),
+                (
+                    "items",
+                    WireJson::Arr(items.iter().map(CoverageItem::to_wire_json).collect()),
+                ),
+                ("recommended_additions", WireJson::Arr(rec_wire)),
+            ]),
+        );
+        certificates
+    };
+    let append_gap_findings = |out: &mut Vec<Finding>, blocking_unseparated: bool| {
+        for (idx, item) in items.iter().enumerate() {
+            if item.status == "covered" {
+                continue;
+            }
+            out.push(Finding {
+                id: format!("plan-obs.coverage.gap.{idx}"),
+                kind: FindingKind::VisibilityGap,
+                severity: if blocking_unseparated && item.status == "fiber_unseparated" {
+                    Severity::Blocking
+                } else {
+                    Severity::Warning
+                },
+                code: FindingCode::Domain(archsig_ir::DomainFindingCode::CoverageGap),
+                title: format!("[{} / {}] {}", item.dimension, item.status, item.target),
+                detail: WireJson::obj([
+                    ("gap_kind", WireJson::Str(item.status.to_owned())),
+                    ("target", WireJson::Str(item.target.clone())),
+                    ("dimension", WireJson::Str(item.dimension.to_owned())),
+                    ("detail", WireJson::Str(item.detail.clone())),
+                ]),
+                locations: Vec::new(),
+            });
+        }
+    };
+
+    // 評価対象項目が 0 件の場合は空疎真で Established にせず、coverage_diagnosis を保持したまま fail-closed Undetermined (exit 2)
     if items.is_empty() {
-        return finalize_undetermined_outcome(
+        let code = UndeterminedCode::ApplicabilityConditionNotMet;
+        let detail = format!(
+            "coverage diagnosis on `{snap_id}` found 0 evaluable invariants, guarded operations, or interpretations"
+        );
+        return finalize_compute_outcome(
             ctx,
             Some(cache_key),
-            UndeterminedOutcomeArgs {
+            ComputeOutcomeArgs {
                 command: "plan-obs",
                 canonical_args,
-                code: UndeterminedCode::ApplicabilityConditionNotMet,
-                detail: format!(
-                    "coverage diagnosis on `{snap_id}` found 0 evaluable invariants, guarded operations, or interpretations"
-                ),
-                backends_used: vec![BackendKind::BasicEval, BackendKind::CheckFibers],
-                scope_kind: ProofScopeKind::BoundedModelCheck,
-                vacuously_true_empty_fiber: false,
+                verdict: Verdict::Undetermined,
+                interrupt_kind: None,
+                summary: detail.clone(),
+                findings: vec![Finding {
+                    id: "plan-obs.undetermined.0".to_owned(),
+                    kind: FindingKind::UndeterminedReason,
+                    severity: Severity::Blocking,
+                    code: FindingCode::Undetermined(code),
+                    title: format!("plan-obs: undetermined ({})", code.as_str()),
+                    detail: archsig_ir::finding_detail::undetermined_detail(code, detail.clone()),
+                    locations: Vec::new(),
+                }],
+                candidates: Vec::new(),
                 missing_slots: Vec::new(),
-                next_actions: Vec::new(),
+                next_actions: vec![NextAction::AskHuman {
+                    gate: archsig_ir::HumanGate::ReviewConstraintsOrScope,
+                    options: vec!["add_single_entity_declarations".to_owned()],
+                    reason: detail.clone(),
+                }],
+                scope_kind: ProofScopeKind::BoundedModelCheck,
+                backends_used: vec![BackendKind::BasicEval, BackendKind::CheckFibers],
+                applicability_satisfied: false,
+                bounded: true,
+                vacuously_true_empty_fiber: false,
+                reevaluation_verified: false,
+                caveat: "coverage diagnosis found 0 evaluable single-entity items".to_owned(),
+                applicability_checks: vec![ApplicabilityCheck {
+                    name: code.as_str().to_owned(),
+                    passed: false,
+                    detail,
+                }],
+                certificates: build_coverage_cert(Vec::new()),
+                reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(false))]),
                 inputs_doc: inputs_doc.clone(),
-                limit_info: None,
             },
         );
     }
 
-    // 確定反例（fiber_unseparated）が 0 件のまま未観測・適用範囲外（untested）が残る場合は fail-closed Undetermined (exit 2)
+    // 確定反例（fiber_unseparated）が 0 件のまま未観測・適用範囲外（untested）が残る場合は
+    // 診断明細（`certificates.coverage_diagnosis`）を保持したまま fail-closed Undetermined (exit 2) を返す。
     if unseparated_count == 0 && (unobserved_count > 0 || untested_count > 0) {
         let slots = slot_keys_to_missing_slots(ctx.ir, snap_id, &missing_slots);
-        let actions: Vec<NextAction> = slots
+        let mut actions: Vec<NextAction> = slots
             .iter()
             .map(|m| NextAction::RecordObservation {
                 snapshot: m.snapshot.clone(),
@@ -1324,49 +1477,72 @@ fn finalize_coverage_outcome(
                 ),
             )
         };
-        return finalize_undetermined_outcome(
+        if actions.is_empty() {
+            actions.push(NextAction::AskHuman {
+                gate: archsig_ir::HumanGate::ReviewConstraintsOrScope,
+                options: vec![
+                    "narrow_target_declarations".to_owned(),
+                    "expand_snapshot_subjects".to_owned(),
+                ],
+                reason: detail.clone(),
+            });
+        }
+        let mut undet_findings = vec![Finding {
+            id: "plan-obs.undetermined.0".to_owned(),
+            kind: FindingKind::UndeterminedReason,
+            severity: Severity::Blocking,
+            code: FindingCode::Undetermined(code),
+            title: format!("plan-obs: undetermined ({})", code.as_str()),
+            detail: if code == UndeterminedCode::UnobservedDependency {
+                let slot_strs: Vec<String> = slots
+                    .iter()
+                    .map(|m| format!("{}.{}", m.subject, m.field))
+                    .collect();
+                archsig_ir::finding_detail::unobserved_dependency_detail(
+                    detail.clone(),
+                    slot_strs,
+                    &[("snapshot", WireJson::Str(snap_id.to_owned()))],
+                )
+            } else {
+                archsig_ir::finding_detail::undetermined_detail(code, detail.clone())
+            },
+            locations: Vec::new(),
+        }];
+        append_gap_findings(&mut undet_findings, false);
+        return finalize_compute_outcome(
             ctx,
             Some(cache_key),
-            UndeterminedOutcomeArgs {
+            ComputeOutcomeArgs {
                 command: "plan-obs",
                 canonical_args,
-                code,
-                detail,
-                backends_used: vec![BackendKind::BasicEval, BackendKind::CheckFibers],
-                scope_kind: ProofScopeKind::BoundedModelCheck,
-                vacuously_true_empty_fiber: false,
+                verdict: Verdict::Undetermined,
+                interrupt_kind: None,
+                summary: detail.clone(),
+                findings: undet_findings,
+                candidates: Vec::new(),
                 missing_slots: slots,
                 next_actions: actions,
+                scope_kind: ProofScopeKind::BoundedModelCheck,
+                backends_used: vec![BackendKind::BasicEval, BackendKind::CheckFibers],
+                applicability_satisfied: false,
+                bounded: true,
+                vacuously_true_empty_fiber: false,
+                reevaluation_verified: false,
+                caveat: "coverage diagnosis is undetermined; inspect certificates.coverage_diagnosis for per-item status".to_owned(),
+                applicability_checks: vec![ApplicabilityCheck {
+                    name: code.as_str().to_owned(),
+                    passed: false,
+                    detail,
+                }],
+                certificates: build_coverage_cert(Vec::new()),
+                reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(false))]),
                 inputs_doc: inputs_doc.clone(),
-                limit_info: None,
             },
         );
     }
 
     let mut findings = Vec::new();
-    for (idx, item) in items.iter().enumerate() {
-        if item.status == "covered" {
-            continue;
-        }
-        findings.push(Finding {
-            id: format!("plan-obs.coverage.gap.{idx}"),
-            kind: FindingKind::VisibilityGap,
-            severity: if item.status == "fiber_unseparated" {
-                Severity::Blocking
-            } else {
-                Severity::Warning
-            },
-            code: FindingCode::Domain(archsig_ir::DomainFindingCode::CoverageGap),
-            title: format!("[{} / {}] {}", item.dimension, item.status, item.target),
-            detail: WireJson::obj([
-                ("gap_kind", WireJson::Str(item.status.to_owned())),
-                ("target", WireJson::Str(item.target.clone())),
-                ("dimension", WireJson::Str(item.dimension.to_owned())),
-                ("detail", WireJson::Str(item.detail.clone())),
-            ]),
-            locations: Vec::new(),
-        });
-    }
+    append_gap_findings(&mut findings, true);
 
     // 最小追加観測条件を費用順に候補出力
     let mut rec_sorted: Vec<(String, IrRat, Vec<String>)> = rec_additions
@@ -1418,33 +1594,7 @@ fn finalize_coverage_outcome(
         Verdict::Refuted
     };
 
-    let active_names: Vec<WireJson> = active_conditions
-        .iter()
-        .map(|c| WireJson::Str(c.name.clone()))
-        .collect();
-    let mut certificates = BTreeMap::new();
-    certificates.insert(
-        "coverage_diagnosis".to_owned(),
-        WireJson::obj([
-            ("snapshot", WireJson::Str(snap_id.to_owned())),
-            ("goal", WireJson::Str(goal.as_str().to_owned())),
-            ("active_observations", WireJson::Arr(active_names)),
-            ("total_items", WireJson::Nat(items.len() as u64)),
-            ("covered_count", WireJson::Nat(covered_count as u64)),
-            ("gap_count", WireJson::Nat(gap_count as u64)),
-            ("unobserved_count", WireJson::Nat(unobserved_count as u64)),
-            (
-                "fiber_unseparated_count",
-                WireJson::Nat(unseparated_count as u64),
-            ),
-            ("untested_count", WireJson::Nat(untested_count as u64)),
-            (
-                "items",
-                WireJson::Arr(items.iter().map(CoverageItem::to_wire_json).collect()),
-            ),
-            ("recommended_additions", WireJson::Arr(rec_wire)),
-        ]),
-    );
+    let certificates = build_coverage_cert(rec_wire);
 
     let summary = if gap_count == 0 {
         format!(
@@ -1952,6 +2102,139 @@ fn is_ref_like_field(ctx: &CompileCtx<'_>, ent_tq: &str, fld: &str) -> bool {
                 ResolvedType::Ref(_) | ResolvedType::Entity(_) | ResolvedType::Owned { .. }
             )
         })
+}
+
+const MAX_GUARD_FLIP_VALUES: usize = 64;
+
+fn finite_scalar_domain_values(
+    ctx: &CompileCtx<'_>,
+    ent_tq: &str,
+    fld: &str,
+) -> Option<Vec<IrValue>> {
+    let field = ctx
+        .ir
+        .object_model
+        .entities
+        .iter()
+        .find(|(k, _)| type_qname_matches(k, ent_tq))
+        .and_then(|(_, ent)| ent.fields.iter().find(|f| f.name == fld))?;
+    match &field.ty {
+        ResolvedType::Bool => Some(vec![IrValue::Bool(true), IrValue::Bool(false)]),
+        ResolvedType::Unit => Some(vec![IrValue::Unit]),
+        ResolvedType::Data(q) => {
+            let decl = ctx.ir.object_model.data_types.get(q)?;
+            if decl.ctors.is_empty()
+                || decl.ctors.len() > MAX_GUARD_FLIP_VALUES
+                || !decl.ctors.iter().all(|c| c.args.is_empty())
+            {
+                return None;
+            }
+            Some(
+                decl.ctors
+                    .iter()
+                    .map(|c| IrValue::Ctor {
+                        path: c.qname.clone(),
+                        args: Vec::new(),
+                    })
+                    .collect(),
+            )
+        }
+        _ => None,
+    }
+}
+
+/// `when` ガードを持つ単一エンティティ不変条件について、既存の反証候補（`fail_cands`）をベースに
+/// `when` 節が直接参照する有限ドメインフィールドを全値へ反転した 2-field 証人状態を Evaluator で検算生成する。
+/// これにより、(1) `when` ガードのフィールドが未観測（`--expose` 欠落）なら `fiber_unseparated` として確実に検出し、
+/// (2) `find_unmutated_support_fields` の厳密条件 `hit_pass && hit_fail` を一切緩和せずに済む。
+fn augment_when_guard_flip_witnesses(
+    env: &CoverageEnv<'_>,
+    inv: &IrInvariant,
+    sid: &str,
+    pass_cands: &mut Vec<GoalCandidate>,
+    fail_cands: &mut Vec<GoalCandidate>,
+    missing_slots: &mut BTreeSet<SlotKey>,
+    any_unobserved: &mut bool,
+) -> Result<(), archsig_eval::EvalError> {
+    if *any_unobserved || fail_cands.is_empty() {
+        return Ok(());
+    }
+    let Some(when_expr) = &inv.when_expr else {
+        return Ok(());
+    };
+    let Some((pname, _)) = inv.entity_params.first() else {
+        return Ok(());
+    };
+    let Some(subj) = env.snap.subjects.get(sid) else {
+        return Ok(());
+    };
+    let when_fields = collect_when_guard_fields(env.ctx, &subj.type_qname, pname, when_expr);
+    if when_fields.is_empty() {
+        return Ok(());
+    }
+    let fail_ov_base = fail_cands
+        .first()
+        .and_then(|c| c.overlay.clone())
+        .unwrap_or_else(|| SnapshotOverlay::for_snapshot(env.snap_id));
+    for wf in when_fields {
+        let Some(domain_vals) = finite_scalar_domain_values(env.ctx, &subj.type_qname, &wf) else {
+            continue;
+        };
+        let mut wf_pass = Vec::new();
+        let mut wf_fail = Vec::new();
+        for val in domain_vals {
+            env.ctx
+                .control
+                .checkpoint(Checkpoint::FiniteIteration)
+                .map_err(|s| {
+                    archsig_eval::EvalError::interrupted(s, "coverage guard-flip witness synthesis")
+                })?;
+            let mut ov = fail_ov_base.clone();
+            ov.insert_known((sid.to_owned(), wf.clone()), val.clone());
+            let eval_out = evaluate_entity_invariants_for_subject(
+                env.ctx,
+                env.snap_id,
+                sid,
+                &[inv],
+                Some(&ov),
+            )?;
+            let Some(rec) = eval_out.into_iter().find(|r| r.qname == inv.qname) else {
+                continue;
+            };
+            let cand = GoalCandidate {
+                id: format!("guard_flip:{sid}.{wf}={}", format_ir_value(&val)),
+                subject_id: Some(sid.to_owned()),
+                overlay: Some(ov),
+                locations: Vec::new(),
+            };
+            match rec.status {
+                InvariantStatus::Established { .. } => wf_pass.push(cand),
+                InvariantStatus::Refuted { .. } => wf_fail.push(cand),
+                InvariantStatus::Undetermined {
+                    missing_slots: ms, ..
+                } => {
+                    missing_slots.extend(ms);
+                    *any_unobserved = true;
+                }
+            }
+        }
+        // 当該 `wf` の反転で実際に `when` ガードの真偽が切り替わった場合（Established と Refuted の双方が得られた場合）
+        // のみ候補へ追加する。選言 `when x.a or x.b` のように単一反転でガード偽に到達しない `wf` を `fail_cands` へ
+        // 混入させると `mutated_fail` が偽陽性に汚染されるため、その場合は追加せず fail-closed (`untested_boundary`) を保つ。
+        if !wf_pass.is_empty() && !wf_fail.is_empty() {
+            for cand in wf_pass {
+                if !pass_cands.iter().any(|c| c.id == cand.id) {
+                    pass_cands.push(cand);
+                }
+            }
+            for cand in wf_fail {
+                if !fail_cands.iter().any(|c| c.id == cand.id) {
+                    fail_cands.push(cand);
+                }
+            }
+        }
+    }
+    Ok(())
 }
 
 fn find_unmutated_support_fields(

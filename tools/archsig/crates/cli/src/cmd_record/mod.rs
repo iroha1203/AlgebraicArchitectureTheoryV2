@@ -747,15 +747,7 @@ fn finish_record_outcome(
     global: &GlobalOpts,
     stderr: &mut String,
 ) -> CmdResult {
-    if global.verbose {
-        stderr.push_str(&format!(
-            "[archsig] recorded into `{}` ({} warning(s))\n",
-            outcome.map_path.display(),
-            outcome.warnings.len()
-        ));
-    }
-
-    let findings: Vec<Finding> = outcome
+    let mut findings: Vec<Finding> = outcome
         .warnings
         .iter()
         .enumerate()
@@ -771,24 +763,66 @@ fn finish_record_outcome(
             locations: Vec::new(),
         })
         .collect();
-    let next_actions = if findings.is_empty() {
-        Vec::new()
-    } else {
-        vec![NextAction::RunCommand {
+    for (i, schema_name) in outcome.schema_mismatches.iter().enumerate() {
+        findings.push(Finding {
+            id: format!("record.schema.{i}"),
+            kind: FindingKind::Violation,
+            severity: Severity::Warning,
+            code: archsig_ir::FindingCode::Domain(
+                archsig_ir::DomainFindingCode::SchemaDigestMismatch,
+            ),
+            title: format!(
+                "schema digest changed for `{schema_name}` in `archsig.lock`; review schema impact and run `archsig lock --rehash` once confirmed"
+            ),
+            detail: archsig_ir::WireJson::obj([(
+                "schema",
+                archsig_ir::WireJson::Str(schema_name.clone()),
+            )]),
+            locations: Vec::new(),
+        });
+    }
+    if global.verbose {
+        stderr.push_str(&format!(
+            "[archsig] recorded into `{}` ({} warning(s))\n",
+            outcome.map_path.display(),
+            findings.len()
+        ));
+    }
+    let mut next_actions = Vec::new();
+    if !outcome.warnings.is_empty() {
+        next_actions.push(NextAction::RunCommand {
             command: "archsig lock --relocate".to_owned(),
             reason:
                 "existing locked anchors drifted and were preserved; inspect before updating lock"
                     .to_owned(),
-        }]
-    };
+        });
+    }
+    if !outcome.schema_mismatches.is_empty() {
+        let reason = if !outcome.has_source_drift {
+            format!(
+                "schema digest changed for {} (0 drifted source anchors); after reviewing schema impact, run `archsig lock --rehash`",
+                outcome.schema_mismatches.join(", ")
+            )
+        } else {
+            format!(
+                "schema digest changed for {}; review schema impact and drifted source anchors before running `archsig lock --rehash`",
+                outcome.schema_mismatches.join(", ")
+            )
+        };
+        next_actions.push(NextAction::AskHuman {
+            gate: archsig_ir::HumanGate::ConfirmObservation,
+            options: vec!["review_schema_change_and_rehash".to_owned()],
+            reason,
+        });
+    }
     let summary = match batch_items {
         Some(n) => format!(
-            "recorded {n} batch item(s) atomically to `{}` ({} anchor drift warning(s))",
+            "recorded {n} batch item(s) atomically to `{}` ({} warning(s))",
             outcome.map_path.display(),
             findings.len()
         ),
         None => format!(
-            "recorded facts atomically to `{}` ({} anchor drift warning(s))",
+            "recorded facts atomically to `{}` ({} warning(s))",
             outcome.map_path.display(),
             findings.len()
         ),

@@ -204,7 +204,18 @@ pub fn resolve_provenance_with_anchor_cached(
         };
         if let Some(sf) = cached_sf {
             if let Some((bs, be)) = byte_span {
-                if let Some((ls, le)) = byte_span_to_line_range_in_source(&sf, bs, be) {
+                // NOTE (#8633): ロック済み `byte_span` の抜粋が現行ファイルと一致する場合（または
+                // ファイル全体アンカーで明示行範囲がない場合）のみバイト範囲から行範囲を逆写像する。
+                // `line_shifted` / `stale_content` 等の未追従ファイルへ旧 `byte_span` を再投影すると
+                // 宣言行範囲とも移動先行範囲とも異なる誤った行番号になるため、宣言済み行範囲を保持する。
+                let excerpt_fresh = locked_entry.is_none_or(|entry| {
+                    sf.text.as_bytes().get(bs..be).is_some_and(|slice| {
+                        archsig_common::canonical::sha256_digest(slice) == entry.excerpt_digest
+                    })
+                });
+                if (excerpt_fresh || line_start.is_none())
+                    && let Some((ls, le)) = byte_span_to_line_range_in_source(&sf, bs, be)
+                {
                     line_start = Some(ls);
                     line_end = Some(le);
                 }

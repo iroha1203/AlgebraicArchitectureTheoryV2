@@ -724,17 +724,32 @@ pub fn build_full_lock_with_cache(
     }
 
     let mut sources = Vec::new();
+    let mut anchor_errors = Vec::new();
     for (path, anc_list) in by_path {
         let mut fdig = String::new();
         let mut fbytes = 0;
         let mut seen_labels = BTreeSet::new();
         let mut entries = Vec::new();
         for anc in anc_list {
-            let (d, b, e) = compute_anchor_entry_cached(root_dir, &anc, cache)?;
-            fdig = d;
-            fbytes = b;
-            if seen_labels.insert(e.range_label.clone()) {
-                entries.push(e);
+            match compute_anchor_entry_cached(root_dir, &anc, cache) {
+                Ok((d, b, e)) => {
+                    fdig = d;
+                    fbytes = b;
+                    if seen_labels.insert(e.range_label.clone()) {
+                        entries.push(e);
+                    }
+                }
+                Err(mut err) => {
+                    if err.path.is_none()
+                        && let Some(sf) = bundle.files.get(anc.span.file_id)
+                    {
+                        let lc = sf.line_col(anc.span.start);
+                        err =
+                            err.with_span(anc.span)
+                                .with_location(sf.path.clone(), lc.line, lc.col);
+                    }
+                    anchor_errors.push(err);
+                }
             }
         }
         entries.sort_by(|a, b| a.range_label.cmp(&b.range_label));
@@ -745,6 +760,9 @@ pub fn build_full_lock_with_cache(
             anchors: entries,
             span: crate::span::Span::new(0, 0, 0),
         });
+    }
+    if let Some(combined) = LangError::combine(anchor_errors) {
+        return Err(combined);
     }
 
     Ok(LockFile {

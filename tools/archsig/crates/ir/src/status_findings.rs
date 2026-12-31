@@ -203,13 +203,27 @@ pub fn lock_drift_next_actions(rep: &LockCheckReport) -> Vec<NextAction> {
         });
     }
     if !rep.schema_mismatches.is_empty() {
+        let any_source_drift = rep
+            .anchors
+            .iter()
+            .any(|a| !matches!(a.status, AnchorStatus::Fresh | AnchorStatus::Unlocked))
+            || !rep.source_metadata_mismatches.is_empty()
+            || !rep.stale_lock_only_anchors.is_empty();
+        let reason = if any_source_drift {
+            format!(
+                "schema digest changed for {}; resolve or review drifted source anchors and schema impact before running `archsig lock --rehash`",
+                rep.schema_mismatches.join(", ")
+            )
+        } else {
+            format!(
+                "schema digest changed for {} (0 drifted source anchors); after reviewing schema impact, run `archsig lock --rehash`",
+                rep.schema_mismatches.join(", ")
+            )
+        };
         next_actions.push(NextAction::AskHuman {
             gate: crate::codes::HumanGate::ConfirmObservation,
             options: vec!["review_schema_change_and_rehash".to_owned()],
-            reason: format!(
-                "schema digest changed for {}; review schema impact before running `archsig lock --rehash`",
-                rep.schema_mismatches.join(", ")
-            ),
+            reason,
         });
     }
     if has_missing_file {

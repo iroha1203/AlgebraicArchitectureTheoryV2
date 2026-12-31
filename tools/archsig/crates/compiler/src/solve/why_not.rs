@@ -40,11 +40,12 @@ use archsig_ir::store::CommandCacheKey;
 use archsig_ir::typed_walk::{PolarityMode, collect_free_var_polarities};
 use archsig_ir::{
     ApplicabilityCheck, BackendKind, EvidenceDoc, Finding, FindingCode, FindingKind, IrChange,
-    IrError, IrResult, IrValue, MissingSlot, NextAction, ProofScopeKind, ResourceLimitInfo,
+    IrError, IrRat, IrResult, IrValue, MissingSlot, NextAction, ProofScopeKind, ResourceLimitInfo,
     ResponseEnvelope, Severity, SnapshotOverlay, UndeterminedCode, Verdict, WireJson,
     format_typed_expr_surface,
 };
 use archsig_shigure::ir::term::ScalarLit;
+use num_bigint::BigInt;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 /// 構文解析・重複検証済みの `--why-not` 割当中間表現。
@@ -1437,11 +1438,72 @@ fn resolve_verdict_and_independent_reeval(
             mslots,
         )
     } else {
+        let mut total_cost = IrRat::from_int(BigInt::from(0));
+        for a in &inputs.norm_assigns {
+            if !a.changed_from_baseline {
+                continue;
+            }
+            let slot_cost = state
+                .lowered_prob
+                .as_ref()
+                .and_then(|p| {
+                    p.allow_slots
+                        .iter()
+                        .find(|s| s.subject_id == a.subject && s.field_name == a.field)
+                        .map(|s| s.cost.clone())
+                })
+                .or_else(|| {
+                    let subj_type = wctx
+                        .snap
+                        .subjects
+                        .get(&a.subject)
+                        .map(|s| s.type_qname.as_str());
+                    let matched_rule = wctx
+                        .ch
+                        .allows
+                        .iter()
+                        .find(|rule| {
+                            rule.type_field.1 == a.field
+                                && wctx
+                                    .req
+                                    .bindings
+                                    .get(&rule.target_param)
+                                    .is_some_and(|(_, subj)| subj == &a.subject)
+                        })
+                        .or_else(|| {
+                            wctx.ch.allows.iter().find(|rule| {
+                                rule.type_field.1 == a.field
+                                    && subj_type.is_some_and(|tq| {
+                                        tq == rule.type_field.0
+                                            || tq.rsplit_once('.').is_some_and(|(_, short)| {
+                                                short == rule.type_field.0
+                                            })
+                                    })
+                            })
+                        });
+                    matched_rule.map(|rule| {
+                        rule.cost
+                            .clone()
+                            .or_else(|| wctx.ch.default_cost.clone())
+                            .unwrap_or_else(|| IrRat::from_int(BigInt::from(1)))
+                    })
+                })
+                .unwrap_or_else(|| {
+                    wctx.ch
+                        .default_cost
+                        .clone()
+                        .unwrap_or_else(|| IrRat::from_int(BigInt::from(1)))
+                });
+            if let Some(sum) = total_cost.checked_add(&slot_cost) {
+                total_cost = sum;
+            }
+        }
         let cand = build_established_candidate(
             wctx.snap_id,
             &inputs.norm_assigns,
             inputs.ov_json_items.clone(),
             &assigns_desc,
+            &total_cost.to_display_string(),
         );
         (
             Verdict::Established,
