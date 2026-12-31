@@ -9,6 +9,108 @@
 [n36]: ../../docs/note/n1036_nonlinear_minimal_realization_and_law_discovery.md
 [n40]: ../../docs/note/n1040_ten_problems_of_aat_and_shigure.md
 
+<a id="lists"></a>
+## 19　第8回　別の場所で使える値の集合を数える
+
+[開予想] 第7回には異なる場所の出現回数が効いた。次の問題は、試験場所を増やしたとき整数に直す最悪の費用がどこまで下がるかである。有限の表 $`T`$ に対し、$`p(T)=1/\chi_f(H(T))`$ とする。全ての値を同じ確率で採る無作為な独立集合の最大の採用率である。定理26の $`A`$ の逆数で、$`h p(T)\le1`$ のときは (29) の $`L`$ も決める。
+
+[反証済み no-go] **[検算前の三説](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/issues/8626#issuecomment-8242345275)。** $`p=p(T),q=p(U)`$ がともに $`1/2`$ 以下のときに、$`p(T\times U)`$ の鋭い上限を比べた。
+
+| 説 | 予測した上限 | 27点で上限を整数に丸めた値 | 実測 |
+| --- | --- | ---: | ---: |
+| 各場所で目印と一致した回数の偶奇 | $`p+q-2pq`$ | 13 | 13 |
+| 行にも列にも現れる部分を再配分 | $`(p+q-2pq)/(1-pq)`$ | 15 | 13 |
+| 一度だけ現れる値を優先 | $`p+q-pq`$ | 17 | 13 |
+
+[紙上証明済み・査読通過] 各場所に三値、$`h=8`$ とし、任意の二値を順に1対7、2対6、4対4で使う三表を合わせる。後二表の積は定理28と同じ三隅の条件で $`p=4/9`$、第一表は $`q=1/3`$。第一座標で切った一面の長方形に三隅があり、別の面にその長方形のどこか一点があれば失敗する。実際、第一座標が7回現れる面には、第二座標が多い方で第三座標の両方が必要で、少ない方でも少なくとも一点必要である。逆に別の面の一点に1回を与え、第二座標の少ない側を二回まで埋め、残りを第三座標の二値で4回ずつになるよう埋められる。
+[二つの独立計算](#check8) は、列の整列から禁止する極小の864組を求める方法と、長方形だけで三面を組み合わせる方法である。最大13点、面を区別すると最大のものが27組。各座標で目印を一つ決め、一致数が奇数の点を取ると13点となる。第一座標で目印以外の二面は同じ二つの星、残り一面はその補集合である。点に推移的なので $`p(T\times U)=13/27`$。
+
+[反証済み no-go] **偶奇が合わない最小の値数。** $`h=4`$ で二つの表がそれぞれ $`0001,0011`$ だけを全順列込みで許せば、各 $`1/2`$ に対して積は $`2/3`$。格子点の番号を $`2i+j`$ とし、$`\{0,1\},\{1,2,3\},\{0,2,3\}`$ を等確率で選べる。行0の各点に $`1/3`$、行1の各点に $`1/6`$ の費用を置くと上界も出る。有効な表には二値以上必要である。二値間の役割を入れ替えられないのが原因である。第二説も $`h=6`$ の四値と三値の表で $`5/11`$ に対して $`1/2`$ になる（[有理数での照合](#check8)）。ただし両軸の任意の混在を許す算術用の共通成分を追加すると積は高々 $`1/2`$ になる。次の反例にはこの制限が効かない。
+
+### 19.1　値を入れ替えられても三説とも破れる
+
+[反証済み no-go] **二要素集合とその要素。** $`h=4,\ m\ge7`$ とする。$`U_m`$ は $`[m]`$ の相異なる任意の二値を2回ずつ許す。$`T_m`$ の値は $`[m]`$ の二要素集合で、次だけを許す。各列は全ての順列を含む。
+
+* 交わらない二組を3回と1回。どちらが3回でもよい。
+* 一つの共通要素を持つ相異なる四組を1回ずつ。
+
+[紙上証明済み・査読通過] $`T_m`$ での独立集合は互いに交わり、共通要素を持つ四組を含まない。三角形か一つの星の部分集合であり最大は3。全ての三角形から一様に取ることができる。従って $`p=3/\binom m2,\ q=1/m`$。
+一方、積の中で $`(e,x),\ x\in e`$ を全て選べる。第一の場合は三つの位置に一つの値だけで足りず、二値使えば残りの位置が埋まらない。第二の場合は共通要素以外の値が1回しか使えない。第二座標だけを巡回置換すれば各点をちょうど2回選べる。よって
+
+```math
+              p(T_m\times U_m)\ \ge\ \frac2m
+               \ \gt\ p+q-pq=\frac1m+\frac6{m^2}.                    \tag{31}
+```
+
+[反証済み no-go] $`m=7`$ は (31) が厳密となる最小の $`m`$。$`p=q=1/7`$ で、三説は順に $`12/49,1/4,13/49`$ と予測する。独立反証では三つ目も破る例を $`h=4,6,10`$ で順に $`19\times7,\ 15\times8,\ 9\times5`$ 点まで縮めた。全表の中での最小性は主張しない。非交差対が7対1の場合と、各位置を二重にして6対2にした $`h=8`$ の例でも同じ矛盾がある。
+
+<a id="listprice"></a>
+### 19.2　値の集合から元の費用を回復する
+
+[紙上証明済み・査読通過] **定理30。** 任意の有限の二表 $`T,U`$ と $`H(T\times U)`$ の独立集合 $`S`$ を取る。一つ目の値 $`x`$ に対し
+$`D_x=\{y:(x,y)\in S\}`$ と書く。$`U`$ の値の部分集合族 $`\mathcal F`$ は次の性質を持つとする。
+
+> $`\mathcal F`$ から重複を許して任意に $`h`$ 個の集合を選んだとき、各集合から一つずつ選んで $`U`$ の許容列が作れる。
+
+[紙上証明済み・査読通過] このとき $`\{x:D_x\in\mathcal F\}`$ は $`H(T)`$ の独立集合である。そうでなければ $`T`$ の許容列と上の選択から $`S`$ 内に積の辺ができる。逆にこの独立性が**全ての第一表と全ての独立集合**で成り立てば性質が必要である。選べない $`h`$ 個があれば、それぞれを一つずつ頂点に対応させ、その $`h`$ 頂点を一度ずつ使う列だけを許す第一表で破れる。
+
+[紙上証明済み・査読通過] 例えば $`h`$ が偶数で、第二表 $`U_m`$ は $`m\ge3`$ 値から任意の二値を半々に許すとする。相異なる三値を指定して、そのうち二つ以上を含む集合の族が使える。$`h`$ 個の集合のうち選べない位置の数を各値で数えると合計は高々 $`h`$。少なくとも二値はそれぞれ $`h/2`$ 回以上選べ、どの位置でもその一方が使えるので半々にできる。第一表の全ての独立集合に高々 $`p(T)`$ の費用を与える総費用1の $`\mu`$ を取る。分数彩色の双対から存在する。三値を一様に選び
+
+```math
+ \sum_x\mu_x f_m(|D_x|)\ \le\ p(T),\qquad
+ f_m(j)=\frac{\binom j2(m-j)+\binom j3}{\binom m3}.                    \tag{32}
+```
+
+[紙上証明済み・査読通過] (32) が得られる。例えば $`f_m(j)`$ 以下の増加凸関数 $`g(j)`$ があれば、積でも全点の採用率を $`r=p(T\times U_m)`$ に揃えた上で Jensen の不等式により $`g(mr)\le p(T)`$ となる。$`U_m`$ がこの二値の列以外も許せば上界はなお成り立つ。
+
+[紙上証明済み・査読通過] **系31。** (31) の左の不等号は等号で、最適な倍率のモノイドは $`2\mathbb N`$ である。とくに $`m`$ が偶数でも同じである。
+
+[紙上証明済み・査読通過] **証明。** $`m\ge7`$ のとき
+$`f_m(j)\ge 6(j-1)/(m(m-1))`$ で、等号は $`j=1,2`$ に限る。両辺の差に $`m(m-1)(m-2)`$ を掛けると $`(j-1)(j-2)(3m-2j-6)`$ である。$`T_m`$ で一様な $`\mu`$ を使うと (32) から $`|D_e|`$ の平均は高々2、平均が2なら各 $`|D_e|=2`$。接続関係がこれを達成する。
+
+[紙上証明済み・査読通過] 平均2のとき $`e\mapsto D_e`$ は交わらない二組を交わらない二組に写す。交わっていたら3回の組で共通の値を1回、もう一方を2回使い、残りの組で共通の値を1回使えるからである。この写像は $`[m]`$ の置換から来る。実際、各値を含む組の逆像は互いに交わり、大きさは高々 $`m-1`$。総和は $`2\binom m2`$ だからどれも大きさ $`m-1`$ の星である。二つの星の中心が同じなら、第三の星と必ず交わるため三値を持つ組が必要になる。従って全ての中心が異なる。
+
+[紙上証明済み・査読通過] 最適な $`k`$ 回分に $`km/2`$ 枠を使うなら、全枠が最大で各点がちょうど $`k`$ 回選ばれる。第二座標の一値を固定し、その値の逆像の星が $`i`$ に中心を持つ枠数を $`c_i`$ とする。相異なる全ての $`i,j`$ について $`c_i+c_j=k`$ だから $`c_i=k/2`$。偶数なら (31) の巡回を繰り返せばよい。$`\square`$
+
+[紙上証明済み・査読通過] 値を入れ替えられることだけで二説目までを回復することもできない。$`m=8`$ なら、第一表だけで $`A=28/3`$、第二表だけで8、積で4なので、(29) の $`L`$ は順に $`9/14,\ 5/8,\ 1/2`$ になる。同じ受理例で単発4枠と2回分7枠を両方排除できる。積の各値は同じ列に高々2回しか現れないので、(28) の証明で $`h`$ を2に替え、各値を $`1+(7-2+1)=7`$ 個ずつ用意する。$`224\times 7=1568`$ 処理で足りる。2回分8枠ならどの受理例にも足りる。全ての四処理を列挙する負担はこの処理数とは別にある。
+
+### 19.3　任意の二表を同じ整数係数で検査できる
+
+[紙上証明済み・査読通過] **補題32。** 任意の有限の二表 $`T,U`$ について、定理26の整数の意味を保ち、全局所可解な入力を、各表に二軸の混在を許す別成分を付けた上での積で記述できる非線形 Law がある。
+
+[紙上証明済み・査読通過] **証明。** §18.2 の単項条件で $`T`$ の値に異なる正の整数の傾き $`x_i=2+10i`$、$`U`$ の値に $`y_j=(1+2j)G,\ G=\prod_i(1+x_i^2)`$ を割り当てる（番号は0から）。$`G`$ は奇数で、$`T`$ が空の値集合を持つ場合を除けば5の倍数である。両表の値集合は非空とする。$`2`$ 進と $`5`$ 進でそれぞれ一方だけが軸に加わり、それ以外の場所でも少なくとも一方の傾きが全て使える。
+
+[紙上証明済み・査読通過] 一つの辺について、$`z_l`$ を $`l`$ 番目の処理の行列の $`(1,2)`$ 成分とする。サイズ1なら零とする。$`\Lambda`$ を両表の許容列を傾きで書いたものの和集合とし、各順列での行列の積に次のスカラーを掛けて零になることを要求する。
+
+```math
+             \prod_{t\in\Lambda}
+             \left(\sum_{l=1}^h\big((1+t_l^2)z_l-t_l\big)^2\right).     \tag{33}
+```
+
+[紙上証明済み・査読通過] 容量2での全ての候補は有理成分であるので、進整数でも括弧の消滅は各項の同時消滅と同値である。$`t/(1+t^2)`$ は使った傾きでは単射で零にならない。軸の混在だけなら全ての積が零。斜めを含めば積が非零の順序があり、許された列を正確に検査できる。任意のサイズの整数では対角性で $`z_l=0`$、(33) は固定された非零整数となり、整数での競合は元のままである。
+各辺が同じ成分に入るため、積に軸の成分が一つでも入る部分は二色で足りる。よって全体の $`A`$ は $`\max(2,\chi_f(H(T\times U)))`$、倍率 $`k`$ の最悪の必要枠数も元の積の値と $`2k`$ の大きい方である。$`\square`$
+
+[紙上証明済み・査読通過] §18.3 と同じ七方向で最初の七つを $`2+5\ell_i`$ に替え、残りはその特殊化と衝突しない $`2+10i`$ に番号をずらせる。例えば残りの番号は $`11`$ から始める。七つより少ないときは必要なだけ取る。局所環は共通の有理関数体に入り、二乗和の消滅は各項の同時消滅である。傾きと軸の区別、内積の非零は同じ整数点への特殊化で分かる。対角性は §18.3 の全整数点の議論による。従って多変数と非平坦な評価でも補題32が使える。
+
+[開予想] **限界。** (33) は有限な列の記述力を調べる補題で、これを各業務で展開しても安価だとはしない。例えば $`m=8`$ での最後の傾きは375ビットに達する。§18.2 の角の制約では指定した出現回数が本当に現れるか別途検査した。どの整数多項式系でも二つの表だけで済むという含意はない。
+
+<a id="review8"></a>
+### 19.4　第8回の判定と引継ぎ
+
+[開予想] 定理30の選択条件は関係構造の直積と写像の対応、星を使うところは Kneser グラフの自己準同型や Erdős–Ko–Rado の定理に近い。これらの同値や分類自体は独自のものに数えない。ここで得たのは (32) の等号から全枠の形を拘束し、既約分母が1でも最適な倍率が2からとなる機構である。関連する極値集合論の先行例の網羅確認はしていない。
+
+| 独立査読 | 中心三説 | 部分結果 |
+| --- | --- | --- |
+| 厳密性 | Major finding。(31) は予想の反証で、証明の壁の数には入らない | No major findings。別の分岐で最大13、動的計画で二つの等号条件を再検査 |
+| 新規性・一般性 | Major finding。27点だけでは緩い二つの上限を退けられない。(33) での列挙自体は算術障害の分類にならない | No major findings。定理30、系31、補題32。8位置の検査に6対2を明記して追試 |
+| 工学 | Major finding。平均最適が単発で可能かは無条件の系31で決まる | No major findings。匿名の横断率の半幅と整数の固定割当てを確認。証人を1568処理へ縮小 |
+
+[開予想] **前進の型は構成的反証と水位上昇。** 1 は反証、2・3 では全ての二表での選択条件と倍率の必要性を獲得。4・5 は (32) を通じた費用比較まで、6・7 は部分結果に限る。GOAL §5 の1は構造条件の一般化が残り、2は B に (29)、C に系31が効くが、任意の観測表の達成件数を決めてはいない。3は未決の採否が残る。
+
+* **残す結果**　(31) の反例、(32) の上界、同じ入力での偶数倍率の必要性。
+* **退けた説明**　それぞれの表の分数彩色数を上の三通りで合成する方法。
+* **次に判別する一問**　積から一つの場所を外すとき、同時に代用できる値の集合が (32) の上限と整数の最小倍率をどこまで決めるか。
+
 <a id="multiplicities"></a>
 ## 18　第7回　局所で同じ値を何回使ったか
 
@@ -446,6 +548,346 @@ $`a\in T`$ なら左が $`q_T`$ と外二軸、右が一本目と四、五本目
 * **残す結果**　必要数の混在で初めて容量5に下がる定理21と、基底に共通する行の選択。
 * **退けた説明**　反復すれば必ず整数化できる説と、一枠の要求だけ見れば足りる説。
 * **次に判別する一問**　全局所で使える向きの数と競合の重なりのどちらが、最悪の追加枠数と局所見積もりの誤差を決めるか。
+
+<a id="check8"></a>
+### 第8回の有限検算（§19）
+
+<details>
+<summary>長方形での再計数、星と三角形、最適な割当てと整数の傾き</summary>
+
+```python
+from collections import Counter
+from itertools import combinations, product, permutations
+from math import comb, gcd, prod
+from fractions import Fraction as F
+
+def grid():
+    # Three in a rectangle on one face forbid its four cells on each other face.
+    rect=[sum(1<<(3*i+j) for i,j in product(A,B))
+          for A in combinations(range(3),2) for B in combinations(range(3),2)]
+    def ban(x):
+        z=0
+        for r in rect:
+            if (x&r).bit_count()>=3:
+                z |= r
+        return z
+    Z=range(512)
+    B=list(map(ban,Z))
+    def good(i,j):
+        return not (i&B[j] or j&B[i])
+    hi=[sum(1<<j for j in Z if good(i,j)) for i in Z]
+    hist=Counter()
+    for i in Z:
+        for j in Z:
+            if good(i,j):
+                k=hi[i]&hi[j]
+                x=i.bit_count()+j.bit_count()
+                while k:
+                    v=(k&-k).bit_length()-1
+                    hist[x+v.bit_count()]+=1
+                    k &= k-1
+    print("27 points",sum(hist.values()),sorted(hist.items())[-3:])
+    assert max(hist)==13 and hist[13]==27
+
+def split(t):
+    return any(len(set(y))==2 and all(a==2 for a in Counter(y).values())
+               for y in product(*t))
+
+def test(m):
+    V=range(m)
+    X=list(combinations(V,2))
+    T=[(e,e,e,f) for e,f in permutations(X,2) if set(e).isdisjoint(f)]
+    T.extend(v for x in V for v in combinations([e for e in X if x in e],4))
+    assert not any(split(t) for t in T)
+    # Independent in the first factor: an intersecting subfamily without 4 incident pairs.
+    def legal(c):
+        return (all(set(x)&set(y) for x,y in combinations(c,2))
+                and not set.intersection(*map(set,c)))
+    assert not any(legal(c) for c in combinations(X,4))
+    assert legal(((0,1),(0,2),(1,2)))
+    # No permutation image can be disjoint from every source edge.
+    fixed=min(sum(bool(set(e)&{w[x] for x in e}) for e in X) for w in permutations(V))
+    cols=Counter((e,(x+s)%m) for e in X for x in e for s in V)
+    assert fixed>0 and len(cols)==m*len(X) and set(cols.values())=={2}
+    print("m, words, overlap, vertices, rate",m,len(T),fixed,len(cols),F(m,2))
+
+grid()
+for m in (7,8):
+    test(m)
+for h in range(2,30,2):
+    # One omission among three per position, by number of omissions.
+    for i in range(h+1):
+        for j in range(h-i+1):
+            a,b,c=sorted([i,j,h-i-j])
+            assert a<=h//2 and b<=h//2
+for m in range(7,151):
+    for j in range(m+1):
+        f=F(comb(j,2)*(m-j)+comb(j,3),comb(m,3))
+        base=F(6*(j-1),m*(m-1))
+        assert f>=base and (f==base)==(j in (1,2))
+print("balanced arities 2..28, sizes 7..150 OK")
+
+# All ratio tests on both sides and the zero off-diagonal value.
+for m in (7,8):
+    X=[2+10*j for j in range(comb(m,2))]
+    g=prod(1+x*x for x in X)
+    Y=[(1+2*j)*g for j in range(m)]
+    assert gcd(g,prod(1+y*y for y in Y))==1
+    assert all((x*x+1)%2==1 and (x*x+1)%5==0 for x in X)
+    assert all((y*y+1)%2==0 and (y*y+1)%5==1 for y in Y)
+    for s,t in product([0]+X+Y,X+Y):
+        z=F(s,1+s*s)
+        assert ((1+t*t)*z==t)==(s==t)
+    print("m, g bits, max slope bits",m,g.bit_length(),max(Y).bit_length())
+```
+
+```text
+27 points 1258816 [(11, 15120), (12, 1206), (13, 27)]
+m, words, overlap, vertices, rate 7 315 5 147 7/2
+m, words, overlap, vertices, rate 8 700 4 224 4
+balanced arities 2..28, sizes 7..150 OK
+m, g bits, max slope bits 7 260 264
+m, g bits, max slope bits 8 371 375
+```
+
+</details>
+
+<details>
+<summary>独立反証　27点と小さい二表、出現回数の異なる四つの競合規模</summary>
+
+```python
+from itertools import product, combinations, permutations
+from functools import lru_cache
+from fractions import Fraction as F
+def mask(xs):
+    v=0
+    for x in xs:v|=1<<x
+    return v
+def bits(m):
+    while m:
+        b=m&-m
+        yield b.bit_length()-1
+        m-=b
+def reduced(es):
+    es=sorted(set(es),key=lambda v:(v.bit_count(),v))
+    e0=[]
+    bins={}
+    for e in es:
+        if not any(e&f==f for i in bits(e) for f in bins.get(i,()) if f.bit_count()<e.bit_count()):
+            e0.append(e)
+            bins.setdefault((e&-e).bit_length()-1,[]).append(e)
+    return e0
+def triple_edges(n=3,h=8,rs=(1,2,4)):
+    # Fix first axis tuple up to common permutation. Enumerate minor positions of both other axes.
+    a,b,c=rs
+    patterns=set()
+    for j in combinations(range(h),b):
+        for k in combinations(range(h),c):
+            patterns.add(mask((4*(l<a)+2*(l in j)+(l in k)) for l in range(h)))
+    patterns=reduced(patterns)
+    es=set()
+    for xyz in product(permutations(range(n),2),repeat=3):
+        m=list(product(*xyz))
+        es.update(mask((x*n+y)*n+z for x,y,z in map(m.__getitem__,bits(s))) for s in patterns)
+    return reduced(es)
+def indep_subsets(n,es):
+    forbid=[[] for _ in range(n)]
+    for e in es:
+        forbid[e.bit_length()-1].append(e)
+    xs=[0]
+    for k in range(n):
+        xs += [x | 1<<k for x in xs if all((x | 1<<k)&f!=f for f in forbid[k])]
+    return xs
+def triples(n=3,h=8,rs=(1,2,4)):
+    es=triple_edges(n,h,rs)
+    # group forbidden edges by last x-slice
+    nn=n*n
+    same=[f for f in es if f < 1<<nn]
+    pair=[(f&((1<<nn)-1), f>>nn) for f in es if (1<<nn)<=f<1<<(2*nn)]
+    xs=indep_subsets(nn,same)
+    # compatibility relation, cliques of order n with repetitions
+    xs.sort(key=int.bit_count,reverse=True)
+    compat=[]
+    for i,x in enumerate(xs):
+        banned=set(g for f,g in pair if x&f==f)
+        compat.append(mask(j for j,y in enumerate(xs) if j>=i and all(y&g!=g for g in banned)))
+    best=-1
+    ways=nodes=0
+    example=[]
+    def rec(valid,parts,a):
+        nonlocal best,ways,nodes,example
+        nodes+=1
+        if len(parts)==n:
+            if a>best:
+                best,ways,example=a,0,parts
+            if a==best:ways+=1
+            return
+        for i in bits(valid):
+            b=xs[i].bit_count()
+            if a+(n-len(parts))*b<best:break
+            rec(valid&compat[i],parts+[xs[i]],a+b)
+    rec((1<<len(xs))-1,[],0)
+    print('TRIPLE',n,h,rs,'edges',len(es),'best',best,'unordered extrema',ways,'nodes',nodes,'witness',[[divmod(i,n) for i in bits(x)] for x in example])
+def bruteprod(T,U,n,m):
+    return reduced(mask(x*m+y for x,y in zip(t,v)) for t in T for u in U for v in set(permutations(u)))
+def simplex(n,rows,exact=False,cert=False):
+    # maximize sum x with independent-set incidence rows A, A x<=1. Dual minimization over covers.
+    A=F if exact else float
+    eps=0 if exact else 1e-9
+    var=list(range(n)); basic=list(range(n,n+len(rows)))
+    obj=[A(1)]*n+[A(0)]
+    M=[[A( (r>>i)&1 ) for i in range(n)]+[A(1)] for r in rows]
+    count=0
+    while True:
+        # Bland
+        avail=[j for j in range(n) if obj[j]>eps]
+        if not avail:break
+        j=min(avail,key=var.__getitem__)
+        i=min((i for i,row in enumerate(M) if row[j]>eps),key=lambda i:(M[i][-1]/M[i][j],basic[i]))
+        a=M[i][j]
+        row=M[i]=[v/a for v in M[i]]
+        row[j]=1/a
+        for k,u in enumerate(M+[obj]):
+            if k==i:continue
+            f=u[j]
+            if not f:continue
+            for z,v in enumerate(row):
+                if v:u[z]-=f*v
+            u[j]=-f*row[j]
+        var[j],basic[i]=basic[i],var[j]
+        count+=1
+        assert count<20000
+    val=1/(-obj[-1])
+    if cert:
+        w=[A(0)]*n
+        for i,k in enumerate(basic):
+            if k<n:w[k]=M[i][-1]*val
+        g={rows[k-n]:-obj[j]*val for j,k in enumerate(var) if k>=n and obj[j]<-eps}
+        if exact:
+            assert sum(w)==sum(g.values())==1 and min(w)>=0
+            assert max(sum(w[i] for i in bits(r)) for r in rows)<=val
+            assert min(sum(z for r,z in g.items() if (r>>i)&1) for i in range(n))>=val
+        return val,w,g
+    return val
+@lru_cache(None)
+def cube(n):
+    mask=(1<<(1<<n))-1
+    vs=tuple((mask//((1<<(1<<i))+1))<<(1<<i) for i in range(n))
+    return mask,vs
+def maximalcube(n,es):
+    full,vs=cube(n)
+    possible=full
+    for e in es:
+        v=full
+        for i in bits(e):v &= vs[i]
+        possible &= ~v
+    maximal=possible
+    for i in range(n):maximal &= ~((possible&vs[i])>>(1<<i))
+    return list(bits(maximal))
+def validate(S,T,U,m,h,details=False):
+    n=len(S)
+    assert all(len(w)==h and len(set(w))>1 for w in T+U)
+    p,x,y=simplex(n,maximalcube(n,[mask(t) for t in T]),True,True)
+    q,_,_=simplex(m,maximalcube(m,[mask(u) for u in U]),True,True)
+    # For each row translation of incidence, derive all attainable U words modulo coordinate permutations.
+    # All T-coordinate permutations are redundant under simultaneous permutation of paired tuple.
+    permitted={tuple(sorted(u)) for u in U}
+    A=[]
+    for d in range(m):
+        M=[tuple((v+d)%m for v in edge) for edge in S]
+        A.append(mask(i*m+j for i,R in enumerate(M) for j in R))
+        for t in T:
+            # generate only distinct reachable count vectors to make larger h manageable
+            reachable={()}
+            for i in t:
+                reachable={tuple(sorted(v+(j,))) for v in reachable for j in M[i] if len(set(v+(j,)))<=2}
+            assert not (reachable&permitted),(t,d,reachable&permitted)
+    assert all(len(set(u))==2 for u in U)
+    val=F(min(sum(1 for a in A if a&(1<<i)) for i in range(n*m)),len(A))
+    print('INCIDENCE (n,m,h)',(n,m,h),'tuple counts',len(T),len(U),'p,q',p,q,'bounds',bounds(p,q),'achieved',val,'strict weak failure',val>bounds(p,q)[-1],flush=True)
+    if details:print('  S',S,'T',T,'U',U,'dual',x,'cover',y)
+    return val>bounds(p,q)[-1]
+def compressed5(h=10,skip=1):
+    m=5
+    S=list(combinations(range(m),2))[skip:]
+    def row(x,y):
+        return S.index(tuple(sorted((x%5,y%5))))
+    U=[(x,)*(h-3)+((x+1)%5,)*3 for x in range(m)] + [(x,)*(h//2)+((x+2)%5,)*(h//2) for x in range(m)]
+    T=[]
+    for i,j in combinations(range(len(S)),2):
+        if set(S[i]).isdisjoint(S[j]):T.append((i,)*(h-1)+(j,))
+    for x in range(m):
+        for y in [(x+2)%5,(x+3)%5]:
+            try:
+                i,j=row(x,x-1),row(x,y)
+            except ValueError:continue
+            T.append((i,)*(h//2+1)+(j,)*(h//2-1))
+        try:
+            i,j,k=row(x,x+1),row(x,x+2),row(x,x+3)
+        except ValueError:continue
+        T.append((i,)*2+(j,)*(h//2-1)+(k,)*(h//2-1))
+    assert validate(S,T,U,m,h)
+def symmetric(m=7,h=4,bip=False,skip=0):
+    S=list(combinations(range(m),2)) if not bip else list(product(range(m//2),range(m//2,m)))
+    S=S[skip:]
+    U=[(i,)*(h//2)+(j,)*(h//2) for i,j in combinations(range(m),2)]
+    T=[(i,)*(h-1)+(j,) for i,j in combinations(range(len(S)),2) if set(S[i]).isdisjoint(S[j])]
+    k=4 if h==4 else 3
+    for x in range(m):
+        for rows in combinations([i for i,e in enumerate(S) if x in e],k):
+            T.append(rows*(h//k))
+    assert validate(S,T,U,m,h)
+def bounds(p,q):
+    return (p+q-2*p*q,(p+q-2*p*q)/(1-p*q),p+q-p*q)
+
+def small():
+    for n,m,h,T,U,expected in [
+        (2,2,4,[(0,0,0,1)],[(0,0,1,1)],F(2,3)),
+        (4,3,6,[(i,)*5+((i+1)%4,) for i in range(4)]+[(i,)*3+(i+2,)*3 for i in range(2)],
+               [(i,)*4+(j,)*2 for i,j in combinations(range(3),2)],F(1,2))
+    ]:
+        E=bruteprod(T,U,n,m)
+        p,_,_=simplex(n,maximalcube(n,list(map(mask,T))),True,True)
+        q,_,_=simplex(m,maximalcube(m,list(map(mask,U))),True,True)
+        d,mu,cover=simplex(n*m,maximalcube(n*m,E),True,True)
+        assert d==expected
+        print('SMALL',(n,m,h),'p,q',p,q,'bounds',bounds(p,q),'exact product',d,'cover',cover)
+def h8case(a):
+    # The four-symbol example also lifts to h=8.
+    m=7
+    S=list(combinations(range(m),2))
+    U=[(i,)*4+(j,)*4 for i,j in S]
+    T=[(i,)*(8-a)+(j,)*a for i,j in permutations(range(len(S)),2) if set(S[i]).isdisjoint(S[j])]
+    for x in range(m):
+        T.extend(e*2 for e in combinations([i for i,p in enumerate(S) if x in p],4))
+    print('minor count',a)
+    assert validate(S,T,U,m,8)
+
+triples()
+small()
+symmetric(7,4)
+symmetric(7,4,False,2)
+symmetric(8,6,True,1)
+compressed5()
+h8case(1)
+h8case(2)
+```
+
+```text
+TRIPLE 3 8 (1, 2, 4) edges 864 best 13 unordered extrema 9 nodes 289 witness [[(0, 1), (0, 2), (1, 1), (1, 2), (2, 0)], [(0, 0), (1, 0), (2, 1), (2, 2)], [(0, 0), (1, 0), (2, 1), (2, 2)]]
+SMALL (2, 2, 4) p,q 1/2 1/2 bounds (Fraction(1, 2), Fraction(2, 3), Fraction(3, 4)) exact product 2/3 cover {3: Fraction(1, 3), 14: Fraction(1, 3), 13: Fraction(1, 3)}
+SMALL (4, 3, 6) p,q 1/4 1/3 bounds (Fraction(5, 12), Fraction(5, 11), Fraction(1, 2)) exact product 1/2 cover {2674: Fraction(1, 4), 917: Fraction(1, 4), 1358: Fraction(1, 4), 3241: Fraction(1, 4)}
+INCIDENCE (n,m,h) (21, 7, 4) tuple counts 210 21 p,q 1/7 1/7 bounds (Fraction(12, 49), Fraction(1, 4), Fraction(13, 49)) achieved 2/7 strict weak failure True
+INCIDENCE (n,m,h) (19, 7, 4) tuple counts 156 21 p,q 3/19 1/7 bounds (Fraction(34, 133), Fraction(17, 65), Fraction(37, 133)) achieved 2/7 strict weak failure True
+INCIDENCE (n,m,h) (15, 8, 6) tuple counts 89 28 p,q 2/15 1/8 bounds (Fraction(9, 40), Fraction(27, 118), Fraction(29, 120)) achieved 1/4 strict weak failure True
+INCIDENCE (n,m,h) (9, 5, 10) tuple counts 24 10 p,q 2/9 1/5 bounds (Fraction(1, 3), Fraction(15, 43), Fraction(17, 45)) achieved 2/5 strict weak failure True
+minor count 1
+INCIDENCE (n,m,h) (21, 7, 8) tuple counts 315 21 p,q 1/7 1/7 bounds (Fraction(12, 49), Fraction(1, 4), Fraction(13, 49)) achieved 2/7 strict weak failure True
+minor count 2
+INCIDENCE (n,m,h) (21, 7, 8) tuple counts 315 21 p,q 1/7 1/7 bounds (Fraction(12, 49), Fraction(1, 4), Fraction(13, 49)) achieved 2/7 strict weak failure True
+```
+
+</details>
 
 <a id="check7"></a>
 ### 第7回の有限検算（§18）
