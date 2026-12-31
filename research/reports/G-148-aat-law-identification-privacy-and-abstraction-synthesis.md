@@ -34,11 +34,11 @@ $$
 
 | 既存の問い | P によらない到達点 | P が正しければ初めて得る結論 |
 | --- | --- | --- |
-| 第2問 B、[集約漏洩](#leak9) | 出力・変位保存核の持ち上げ障害と事後分布から漏洩を分解する (47)–(48a) | 異なる障害類の必要数、原因の分解能と私的な持越しの限度。五つのフラグの正常・単一変更を判別し、旧値の追加漏洩を零にするには、原本を残さないとき私的記録が一件三ビット必要十分。[経路の入れ替え](#nonab9) も含む |
+| 第2問 B、[集約漏洩](#leak9) | 出力・変位保存核の持ち上げ障害と事後分布から漏洩を分解する (47)–(48a) | 私的な値も固定した障害類の必要数と、[公開だけを保つ場合](#public9) の下限。五つのフラグの正常・単一変更を判別し、旧値の追加漏洩を零にするには、原本を残さず共同処理しても、$b$ 件で私的記録が $3b$ ビット必要十分。[経路の入れ替え](#nonab9) も含む |
 | 第7問後半 C、[R16](#allcost9) | 全反転の次元を固定した構成、段ごとの評価。[五件の有限検査](#five9) では最大13ビットを隠せる | 任意の件数での次元と余次元の全範囲 (51)、巡回群の長さごとの式 (53)。元の極限は $8/3$ |
 | [運用](#deploy9) | 一件ごとの診断と三件ごとの記録が所定の量に収まる | 発行元をまたぐ共同処理を含めても、これ以上原本保持先を減らせない。追加枠を買う費用比 (56) と §31.3 |
 
-[紙上証明済み・査読通過] **部分結果。** [二件で全素数](#pair9)、三元の六択三件、五元の四択八件で P を示した。[式 (48d)](#leak9) で、共通の承認済み回答があるときの最悪漏洩量を正規部分群の最小指数で表した。
+[紙上証明済み・査読通過] **部分結果。** [二件で全素数](#pair9)、三元の六択三件、五元の四択八件で P を示した。[式 (48d)](#leak9) で、合成でき、全旧値に共通の承認済み回答があるときの最小の最悪漏洩量を正規部分群の最小指数で表した。
 
 [有限計算で支持された予想] [二元の三件](#three9) は集合の形を限らず検査した。[R16 の五件](#five9) の最小記録は17ビットとなった。
 
@@ -1848,6 +1848,81 @@ $$
 
 [開予想] P はその最小化を待たずに下限を与え、§28.5、§29.4、§31 で構成と一致することを予測する。
 
+<a id="public9"></a>
+### 28.8　公開だけを保つ持ち上げと、私的な記録の通り数
+
+[紙上証明済み・査読通過] **二つの数え方。** (47)–(48c) では旧記録に含めた私的な値も固定した。[n1027 設定4.3a][n27] の公開出力だけを保つ変換に戻すと、私的な値を変えながら持ち上がる変位も増え得る。この場合にも、三版を合成できれば次の評価がある。背景 $D_0$ は固定し、旧記録の公開が済んだ時点で調べる。許容変換は有効な実行全体に作用し、秘密には左から変位を掛ける。$\Theta$ を含む $P_0$ は変えてよい。こうして取り直した (47) の $L,W,\partial$ に添字 $\rm pub$ を付ける。
+
+[紙上証明済み・査読通過] 公開履歴 $Y$ と一つの右剰余類 $L_{\rm pub}s$ を決め、両方に整合する有効な実行が一つ以上あるとする。この中で現れる $P_0$ の値の数を $c$、可能な旧状態が占める $W_{\rm pub}$ の右剰余類の数を $m$ とすると
+$$
+ \log|\operatorname{im}\partial_{\rm pub}|-\log m
+ \ \ge\ b(L_{\rm pub}, D\cap L_{\rm pub})-\log c .                    \tag{48e}
+$$
+実際、任意の大域持ち上げを作用させても $Y$ と $L_{\rm pub}s$ は変わらない。従って各類が丸ごと現れ、旧状態の数は $m|W_{\rm pub}|$ である。一方、一つの $P_0$ の下では公開・非公開を合わせた旧記録が同じなので、旧状態は $J_\theta\cap L_{\rm pub}$ の一つの右剰余類に入る。これを $c$ 通り足した上限と比べ、$|\operatorname{im}\partial_{\rm pub}|=[L_{\rm pub}:W_{\rm pub}]$ を使えばよい。確率零でも有効な実行は数える。これは実際の漏洩ビット数を与える (48) 第一式とは区別する。
+
+[開予想] 例えば、§28.5 の一路で全ての変位が局所で持ち上がる二元六択 $b$ 件では、私的な持越しを $h$ ビットに限ると P により **公開だけを保つ場合でも** 障害は少なくとも $m\,2^{3b-h}$ 類になる。同じ公開値を返しても大域持ち上げでは行き来できない類が多いほど必要数が増える。
+
+[紙上証明済み・査読通過] **差が出る一件。** §28.3 で $Q$ を §29.4 の二元の写像とし、私的な $\Theta$ の値域を三ビットの非空な集合 $U$ とする。正常と五つの変更を全て受け付け、漏洩を測るときだけ原因列を正常で固定する。$S,R_0,\Theta$ は各々の値域で独立一様とする。初回の二報告で各変数に一定の変位を許す。$\Theta$ への加算は $V=\{v:U+v=U\}$ に限る。各領域単独ならどの秘密変位も許す。合わせると $R_0$ は動かせず、$Q$ が与える変位を $\Theta$ の変位で相殺する必要がある。従って、私的な値を固定すれば障害は八類、動かせば $W_{\rm pub}=Q^{-1}V$ なので $8/|V|$ 類である。公開値を固定して可能な $Q(S)$ は $U$ の平行移動だから $m=|U|/|V|,\ c=|U|$。一件なら $G/J$ は六択を含む二元空間なので、$Q$ による達成と合わせて $b(G,D)=3$ と取れ、(48e) は等号になる。値を二進表記の整数で表す。漏洩は $3-\log|U|$ なので $U=\{0,1,2,3\}$ と $\{0,1,2,4\}$ はどちらも一ビットだが、公開だけで数えた障害は二類と八類に分かれる。
+
+<details>
+<summary>私的な値域255通りについて、二報告を変えない変位、同じ公開を生む全旧状態、障害の像と漏洩を別々に集計する</summary>
+
+```python
+from collections import Counter,defaultdict
+from itertools import product
+from math import log2
+
+Q=[0]
+for col in [1,3,5,2,4]:
+    Q.extend([x^col for x in Q])
+G=range(32)
+B=range(8)
+assert len(set(Q[x] for x in (0,1,2,4,8,16)))==6
+seen=Counter()
+for mask in range(1,256):
+    U={t for t in B if mask>>t&1}
+    V={v for v in B if {t^v for t in U}==U}
+    # Translations preserving each public report separately.
+    a,b=set(),set()
+    for h,r,v in product(G,B,V):
+        if r==0:a.add((h,r,v))
+        if r^Q[h]^v==0:b.add((h,r,v))
+    assert {h for h,r,v in a}=={h for h,r,v in b}==set(G)
+    W={h for h,r,v in a&b}
+    fixed={h for h,r,v in a&b if v==0}
+    assert len(fixed)==4
+    classes={x:min(x^h for h in W) for x in G}
+    obstacles=len(set(classes.values()))
+    # One run for each choice of the old state and both random values.
+    fibers=defaultdict(list)
+    for x,r,t in product(G,B,U):
+        fibers[r,r^Q[x]^t].append((x,t))
+    assert len(fibers)==64
+    info=0
+    for f in fibers.values():
+        c=len({t for x,t in f})
+        m=len({classes[x] for x,t in f})
+        counts=Counter(x for x,t in f)
+        assert len(counts)==m*len(W) and obstacles*c==8*m
+        info+=sum(n*log2(32*n/len(f)) for n in counts.values())
+    info/=32*8*len(U)
+    assert abs(info-(3-log2(len(U))))<1e-10
+    if len(U)==4:seen[obstacles,m]+=1
+    if U in ({0,1,2,3},{0,1,2,4}):
+        print(sorted(U),'fixed, public, m, I',32//len(fixed),obstacles,m,info)
+print('checked',mask,'supports, 64 reports each')
+print('four values: (obstacles,m), number',sorted(seen.items()))
+```
+
+```text
+[0, 1, 2, 3] fixed, public, m, I 8 2 1 1.0
+[0, 1, 2, 4] fixed, public, m, I 8 8 4 1.0
+checked 255 supports, 64 reports each
+four values: (obstacles,m), number [((2, 1), 14), ((8, 4), 56)]
+```
+
+</details>
+
 <a id="switch9"></a>
 ## 29　設定 C　観測切替の前に残す記録を選ぶ
 
@@ -1868,8 +1943,8 @@ $$
 $$
  \begin{split}
  \beta_p(T,D)&=\max\Big\{0,\ \sum_i\big(\dim V_i-q_p(|V_i|/|A_i|)\big)\Big\},\\
- \log [G:J]&\ge\sum_{p,t}\beta_p(T_{pt},D)\log p .                   \tag{50}
- \end{split}
+ \log [G:J]&\ge\sum_{p,t}\beta_p(T_{pt},D)\log p .
+ \end{split}                                                     \tag{50}
 $$
 最大は全てのそのような検査にわたる。$W_p\cap T$ を $V$ に制限すると次元の損失は高々 $\dim T-\dim V$ だからである。各項では §25.1 の零による延長も許せる。$A_i=V_i$ の場合は延長で $\dim V_i$ 全てを要求できる。段を同時に達成する一つの $W_p$ が必要であり、(50) に単独の上限を代入しただけでは最適にならないことがある。(48) には (50) または次に示す同時の評価を $b_D$ として使う。
 
@@ -2181,7 +2256,18 @@ p, exact repairs, differences, distinct public changes per cause 1 3 486 31 2
 $$
        0\le 587454528+3\cdot6415008-(2^9-4)1199688<0 .
 $$
-従って四件では $t\le8$。六件の同種の上限と一件の追加により、五件で14に達するなら $d=2,t=11,m=8$ である。さらに同節末の行列式の議論により (52) の $g_i$ はどれも非零、その多重度は $(3,2,0)$ または $(2,2,1)$。前者では三項と二項に分け、後者では一つしかない列を二つの出力に共通な $(1,1)$ とする。そこで第一式は三項、第二式は残る二項と、高々一項の共有分になる。
+従って四件では $t\le8$。六件の同種の上限と一件の追加により、五件で14に達するなら $d=2,t=11,m=8$ である。ここからは列の分類を改めて行う。
+
+[紙上証明済み・査読通過] **列の多重度は三種類。** (52) の二出力を $F^{(1)},F^{(2)}$ とすると $(1+F^{(1)})(1+F^{(2)})$ の八変数全てを含む項の係数は1である。$\phi$ の最高次項は四変数の積なので、この係数は
+$$
+   \sum_{i<j}\det(g_i,g_j)\det\begin{pmatrix}P_i\\P_j\end{pmatrix}=1
+       \quad\text{in }\mathbb F_2 .
+$$
+二つの射影で八次元に単射になる対があり、その列も独立である。零列があればその一件を落としてもこの対と (52) は残り、四件で $t=8+4-2=10$ となり矛盾する。同じ非零列が四本以上なら、それを消す一次形式を出力に掛けると、高々一項の $\phi$ と一次式になる。残った短い射影を $\phi$ が消える平面 $\langle e_1+e_2,e_1+e_3\rangle$ に制限し、一次式も消せば五次元以上ある。残る一出力は次数4以下だから、その空間の原点だけを零点にはできない。従って同じ列は高々三本である。
+
+[反証済み no-go] **原典の列挙に足す場合。** [n1034 §12.2][n34] 末尾の列挙では $(3,2,0),(2,2,1)$ が挙がるが、ここまでの条件では $(3,1,1)$ も残る。実際、列を $(1,0)$ 三本、$(0,1),(1,1)$ の順に取り、四ビットずつの $x,y$ に対し射影を $x,x,x,y,x+y$ とすれば、上の和には1が七回現れる。一次項を零にすれば $x=0,y=e_1+e_2$ も零点になるので、これは (52) の解ではない。行列式の必要条件から二種類に限る推論だけを退ける。
+
+[紙上証明済み・査読通過] **残る検査の分け方。** $(3,2,0)$ では三項と二項に分け、$(2,2,1)$ では一つしかない列を二つの出力に共通な $(1,1)$ とする。これらは第一式が三項、第二式が残る二項と高々一項の共有分なので §§30.2–3 で扱える。$(3,1,1)$ は [§30.4](#three-one-one) で別に扱う。
 
 [紙上証明済み・査読通過] **五射影全てが全射。** 一つでも $W$ の像が $E$ の超平面に入れば、六択のうち三点以上がその超平面の同じ剰余類にある。その三点の差は超平面内に二次元空間を張り、その全点が禁止差。五件のうちこの位置の値をそこへ制限しても $W$ の次元は高々2しか下がらない。この一件を捨てる写像は単射であり、残る四件で禁止差を避ける。すると四件で9次元以上となり矛盾する。従って全ての短い射影 $P_i$ も階数4である。
 
@@ -2189,7 +2275,7 @@ $$
 $$
  \phi(x)=1+\chi_{\{0\}}(x)+\sum_{i<j}x_i x_j .
 $$
-二次の部分の極形式は対角が零、他が1の非退化交代形式である。従って $K_i=\ker P_i$ を決めると、$\phi(P_i z)$ は一次式を除いて $1+\chi_{K_i}+q_i$。ここで $q_i$ は根基が $K_i$ の二次形式で、八つの標準基底で零になるものを選ぶ。極形式の同じ二次式の差は一次式で、二出力それぞれの自由な一次項に吸収できる。商の四基底で上三角を $a,b,c,d',e,f$ の順に取れば非退化の条件は $af+be+cd'=1$。28通りであり、全て交代形式の基底の取り替えで実現できる。
+二次の部分の極形式は対角が零、他が1の非退化交代形式である。従って $K_i=\ker P_i$ を決めると、$\phi(P_i z)$ は一次式を除いて $1+\chi_{K_i}+q_i$。ここで $q_i$ は極形式の根基が $K_i$ の二次形式で、八つの標準基底で零になるものを選ぶ。この正規化の後に $q_i$ 自身が $K_i$ 上で零になるとは限らない。極形式の同じ二次式の差は一次式で、二出力それぞれの自由な一次項に吸収できる。商の四基底で上三角を $a,b,c,d',e,f$ の順に取れば非退化の条件は $af+be+cd'=1$。28通りであり、全て交代形式の基底の取り替えで実現できる。
 
 ### 30.2　三つの核を同時に調べる
 
@@ -2226,7 +2312,7 @@ $$
 2. 通った切片だけを八次元に戻す。三次元の切片には16通り、四次元なら一通りで、候補総数は片側200,787通り。$Z$ 全体で再び二次以下を法として照合する。
 3. さらに残った組で、各28通りの二次形式と、共有があれば許された全ての $q_i$ を使い、アフィン関数だけを法として (55) を調べる。いずれも制限した真理値表を二元の行基本変形で簡約する。
 
-[有限計算で支持された予想] **検算結果。** 41型の第一式の代表は計22,473個。うち 22,305個で (55) の探索まで進み、解は零。比較のため、解があるように作った右辺八つを同じ三段階で全て通した。また六項に増やすと、前半四変数と後半四変数に三つずつ、和の消える非退化極形式を使って原点を切り出せることも確かめた。五件で最も難しい組を含めて、検算は数十分を要することがある。`CASES` を一つに絞って各型を別々に再現できる。
+[有限計算で支持された予想] **多重度 $(3,2,0),(2,2,1)$ の検算結果。** 41型の第一式の代表は計22,473個。うち 22,305個で (55) の探索まで進み、解は零。比較のため、解があるように作った右辺八つを同じ三段階で全て通した。また六項に増やすと、前半四変数と後半四変数に三つずつ、和の消える非退化極形式を使って原点を切り出せることも確かめた。五件で最も難しい組を含めて、検算は数十分を要することがある。`CASES` を一つに絞って各型を別々に再現できる。
 
 <details>
 <summary>五件の核三つの分類、対称性、一次項、残る二核の照合、解がある対照入力の再現</summary>
@@ -2554,12 +2640,221 @@ total, searched, successful 22473 22305 0
 
 </details>
 
+<a id="three-one-one"></a>
+### 30.4　残る多重度 $(3,1,1)$ は、二項の式から調べる
+
+[紙上証明済み・査読通過] 三本ある列を $(1,0)^\top$ に取り、残る二つを $(0,1)^\top,(1,1)^\top$ とする。今度は二項と四項。二項の式の零点集合を $Z$ とすると、$Z$ 上で四項の式が $1+\chi_{\{0\}}$ と一致することが必要である。二項に使う核を順に $K_4,K_5$ とすると
+$$
+ \begin{aligned}
+ \chi_Z &= 1+\chi_{K_4}+\chi_{K_5}+q_4+q_5+\lambda,\\
+ \sum_{i=1}^3(\chi_{K_i}+q_i)
+   &\equiv \chi_{\{0\}}+\chi_{K_5}+q_5
+       \quad\text{（} Z \text{ 上、アフィン関数を法として）}.
+ \end{aligned}                                                       \tag{55a}
+$$
+第一式の $\lambda$ は任意の一次式。第二式では定数項は原点で決まる。$q_5$ は第一式で使ったものを再度使う。
+
+1. 二つの核を順序付きで固定する。共通の基底を各々の基底に延ばせば、同時の座標変換を除いて交わりの次元 $0,\ldots,4$ だけで決まる。各々28個の二次形式と256個の一次式で $\chi_Z$ の全候補を作る。両方の核を各々保つ座標加算によって移り合う真理値表は、代表を一つ残せばよい。変換によって二次形式に生じる一次項は $\lambda$ に入る。各代表では和 $q_4+q_5$ に整合する全ての $q_5$ を取り直す。
+2. 六次元、七次元、八次元の順に、二次以下を法として第二式を調べる。入れ子にした各空間と $Z$ との交わりで比較する。四次元の核が切り出す部分空間の次元は、$n$ 次元では $n-4$ 以上4以下。六次元での2,697通りを同じ剰余ごとにまとめ、二個を足して必要な第三の剰余を探す。重複も許す。次に各剰余を与える全ての切片の延長を試す。大きい方での一致は制限しても保たれるから、この検査で必要な組は消えない。
+3. 八次元まで残った各剰余の三つ組に対して、それぞれの剰余を与えた**全ての核**に戻る。極形式を各28通り試して一次以下を法とした集合を作り、二つの値と右辺から求めた第三の値が集合にあるかを調べる。元の $Z$ 上で (55a) そのものを課すのはこの最後の段階である。
+
+[有限計算で支持された予想] **結果。** 交わりの次元ごとに4、11、30、20、10、計75個の代表を得た。六、七、八次元の検査を通る代表は順に15、13、5個。最後の5個で二次以下を法とした剰余の三つ組は、順に28、810、810、113,152、113,152組。一つも (55a) を満たさなかった。検査の向きを確かめるため、三つの核、許される二次形式とアフィン関数から作った右辺で、解のある三つの対照も通した。これと (55) で列の**三種類の多重度**を尽くす。従って五件で14を達成する解は見つからず、構成の13と一致した。この有限計算を (51) の前提には用いていない。
+
+<details>
+<summary>多重度 (3,1,1) の全探索。二項の真理値表の全軌道と四項の照合、既知の解を入れた対照</summary>
+
+```python
+# R16. Three copies of 10, one of 01, one of 11.
+# Coefficient i of a truth table is stored in bit i, including i=0.
+from itertools import combinations,product
+from functools import lru_cache
+from collections import defaultdict,Counter
+e=[1<<i for i in range(8)]
+def span(bs):
+    a=[0]
+    for b in bs:a+=[x^b for x in a]
+    return a
+def mask(A):return sum(1<<x for x in A)
+low=mask(range(256))
+lin=span([mask(x for x in range(256) if x&b) for b in e])
+
+def spaces(n,d):
+    for piv in combinations(range(n),d):
+        free=[span([1<<j for j in range(i+1,n) if j not in piv]) for i in piv]
+        for v in product(*free):
+            yield tuple(x|(1<<i) for i,x in zip(piv,v))
+
+# Obtain a dual basis of the quotient from an echelon basis.
+def forms(K):
+    P=[v&-v for v in K]
+    A=[x+sum(t for y,t in zip(K,P) if y&x) for x in e if x not in P]
+    parts=[lin[u]&lin[v] for u,v in combinations(A,2)]
+    for i,q in enumerate(span(parts)):
+        if ((i&(i>>5))^((i>>1)&(i>>4))^((i>>2)&(i>>3)))&1:
+            yield q^lin[sum(v for v in e if q>>v&1)]
+
+# Fix the two kernels K_4,K_5 individually. Traverse the orbit
+# of each actual first function under elementary coordinate additions.
+def cases():
+    for a in range(5):
+        K=[tuple(e[:4]),tuple(e[:a]+e[4:8-a])]
+        A,B=[mask(span(k)) for k in K]
+        X,Y=[set(forms(k)) for k in K]
+        assert len(X)==len(Y)==28
+        moves=[]
+        for v in e:
+            for u in e:
+                if u!=v and all(u not in k or v in k for k in K):
+                    M=lin[u]&(low^lin[v])
+                    moves.append((v,M))
+        seen=set()
+        S={x^y for x in X for y in Y}
+        for q in sorted(S):
+            targets=[1^B^y for y in Y if q^y in X]
+            for l in lin:
+                f=A^B^q^l
+                if f in seen:continue
+                orbit=[f];seen.add(f)
+                for g in orbit:
+                    for v,M in moves:
+                        t=(g^(g>>v))&M
+                        w=g^t^(t<<v)
+                        if w not in seen:
+                            seen.add(w);orbit.append(w)
+                yield a,low^f,targets
+        assert len(seen)==len(S)*256
+
+def putfirst(Z,C):
+    for n in (8,7):
+        H=Z&((1<<(1<<n))-1)
+        a=max(range(1,1<<n),key=lambda b:(H&~lin[b]).bit_count())
+        h=a&-a
+        p=span([v^(h if a&v else 0) for v in e[:n] if v!=h]+[h]+e[n:])
+        assert len(set(p))==256
+        def ch(w):return mask(i for i,x in enumerate(p) if w>>x&1)
+        Z=ch(Z);C=list(map(ch,C))
+    return Z,C
+
+# Project to the quotient by polynomials of degree <= d on H.
+def reduce_on(H,n,d):
+    rows={}
+    for i in range(d+1):
+        for c in combinations(e[:n],i):
+            v=H
+            for j in c:v&=lin[j]
+            while v:
+                p=v&-v
+                if p not in rows:
+                    rows[p]=v;break
+                v^=rows[p]
+    E=sorted(rows.items())
+    def red(v):
+        v&=H
+        for p,w in E:
+            if v&p:v^=w
+        return v
+    return red
+
+def lift(vals,t):
+    A,B,C=sorted(vals,key=len)
+    for u in A:
+        a=t^u
+        for v in B:
+            w=a^v
+            if w in C:yield tuple(sorted((u,v,w)))
+
+@lru_cache(None)
+def level(n):
+    d={mask(span(k)):k for i in range(n-4,5) for k in spaces(n,i)}
+    assert len(d)=={6:2697,7:23622,8:200787}[n]
+    return d
+
+def check(Z,C):
+    Z,C=putfirst(Z,C)
+    counts=[0]*4
+    prev=None
+    for n in (6,7,8):
+        H=Z&((1<<(1<<n))-1)
+        red=reduce_on(H,n,2)
+        t=red(C[0])
+        assert all(red(c)==t for c in C)
+        vals={v:red(v) for v in level(n)}
+        if n==6:
+            V=set(vals.values())
+            A=sorted(V)
+            triples=set()
+            for j,u in enumerate(A):
+                b=t^u
+                for v in A[j:]:
+                    w=b^v
+                    if v<=w and w in V:triples.add((u,v,w))
+        else:
+            ext=defaultdict(set)
+            for v,x in vals.items():ext[prev[v&small]].add(x)
+            triples={z for k in triples for z in lift([ext[x] for x in k],t)}
+        counts[n-6]=len(triples)
+        if not triples:return counts
+        prev=vals;small=(1<<(1<<n))-1
+
+    red=reduce_on(Z,8,1)
+    need={x for k in triples for x in k}
+    choices={x:set() for x in need}
+    for v,x in vals.items():
+        if x in need:
+            choices[x].update(red(v^q) for q in forms(level(8)[v]))
+    T={red(c) for c in C}
+    for k in triples:
+        A,B,D=sorted([choices[x] for x in k],key=len)
+        for t in T:
+            if any((a^b^t) in D for a in A for b in B):
+                counts[3]=1
+                return counts
+    return counts
+
+def positive():
+    from random import Random
+    R=Random(311)
+    keys=list(level(8))
+    for _ in range(3):
+        Z=1|R.getrandbits(256)
+        v=lin[R.randrange(256)]^low
+        for u in R.sample(keys,3):
+            v^=u^R.choice(list(forms(level(8)[u])))
+        assert check(Z,[v])[3]==1
+
+if __name__=='__main__':
+    P=list(cases())
+    print('pair types',sorted(Counter(a for a,z,c in P).items()),flush=True)
+    hits=[0]*4
+    for i,(a,z,c) in enumerate(P):
+        v=check(z,c)
+        for j,x in enumerate(v):hits[j]+=int(x>0)
+        if v[2]:print(i,a,z.bit_count(),v,flush=True)
+        assert not v[3]
+    print('nonempty tests by level',hits,flush=True)
+    positive()
+    print('positive controls OK')
+```
+
+```text
+pair types [(0, 4), (1, 11), (2, 30), (3, 20), (4, 10)]
+0 0 130 [3996, 923, 28, 0]
+1 0 122 [880, 315, 810, 0]
+2 0 122 [880, 315, 810, 0]
+26 2 112 [3228, 10880, 113152, 0]
+35 2 112 [3228, 10880, 113152, 0]
+nonempty tests by level [15, 13, 5, 0]
+positive controls OK
+```
+
+</details>
+
 <a id="deploy9"></a>
 ## 31　実装の選択　どの発行元まで原本を残すか
 
 ### 31.1　固定する仕事と選択肢
 
-[開予想] **先に決めたいこと。** [第5回](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/issues/8639#issuecomment-8254092012) と [第7回](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/issues/8639#issuecomment-8254330246) の費用規則で、発行元を移行後に廃止してよいかを問う。一つの発行元が一件でも必要なら、権限、読出し口、過去の版を保持し、障害訓練で応答できなくてはならない。通常時の転送量が小さくてもこの責任は残る。次の二業務を別々に評価する。両方とも主な判断は **原本の保持が必要な発行元の最小数** と、それを実現するのに組織をまたいで記録を作る必要があるかである。数値は設計例であり、導入実績や料金調査ではない。
+[開予想] **先に決めたいこと。** [第5回](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/issues/8639#issuecomment-8253984093) と [第7回](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/issues/8639#issuecomment-8254330246) の費用規則で、発行元を移行後に廃止してよいかを問う。一つの発行元が一件でも必要なら、権限、読出し口、過去の版を保持し、障害訓練で応答できなくてはならない。通常時の転送量が小さくてもこの責任は残る。次の二業務を別々に評価する。両方とも主な判断は **原本の保持が必要な発行元の最小数** と、それを実現するのに組織をまたいで記録を作る必要があるかである。数値は設計例であり、導入実績や料金調査ではない。
 
 [開予想] $N$ 発行元、各 $T$ 時点、$b=NT$。各時点は別々の機器・版の検査結果でもよく、全ての組合せを受け付ける。訂正の二枝と共通の基準から、差分を重ねた結果を元の記録と同じ型で作る（§28.1）。例えば、ある時刻に遡って設定差を反映させた二つの集計から、重複する基準分を一度引く。全版でこの操作を提供し、後でどの版を照合するか決まる。ここで数えるのは各確定版の必要量で、生成中の入力版と出力版は別に数える。二つの訂正が意味上衝突するかの検出は別の仕事である。
 
@@ -2593,14 +2888,16 @@ $h,K$ は記録に利用できる非負整数のビット数である。合成�
 
 ### 31.3　原本の保持数と追加枠の比較
 
-[開予想] **例。** 2,048発行元、30日間、毎時一枚の基準。$T=720$、全部で1,474,560件。まず B は $I_*=0$。一発行元あたり B は原本450バイト、三桁記録270バイト。C は原本540バイト、三件ずつで300バイト。ビットを詰めればどちらも発行元ごとにバイトで割り切れる。表は、固定長の管理用領域として版ごとに4,096バイトと毎時16バイトを引く場合。発行元の選択は固定順で足りる。左二列の数字は、各方式を採ったときの必要な保持先の数である。
+[開予想] **一回の記録と一か月の記録。** 第7回の30〜3,000件の範囲で、一回に2,048発行元から各一件を受け取る。B はまず $I_*=0$ とする。原本を残さない場合、$T=1$ の本体だけでも既知の下界は B が662バイト、C が783バイト。P の下での最小量は B が768バイト、C が854バイトで、全件をまとめてからバイトに切り上げた。C は三件ずつと最後の二件を使う。目録4,096バイトとその時刻の欄16バイトも加えれば、後二者は4,880バイトと4,966バイトである。同じ管理情報で原本を一度複写しても B が5,392バイト、C が5,648バイト。どちらも一つの64 KiB 区画で原本への依存を解消できる。ここでは採否は変わらない。
+
+[開予想] 以下では、この一回分を毎時一枚、30日間残す設計を調べる。$T=720$、全部で1,474,560件。一発行元あたり B は原本450バイト、三桁記録270バイト。C は原本540バイト、三件ずつで300バイト。ビットを詰めればどちらも発行元ごとにバイトで割り切れる。表は、固定長の管理用領域として版ごとに4,096バイトと毎時16バイトを引く場合。発行元の選択は固定順で足りる。左二列の数字は、各方式を採ったときの必要な保持先の数である。
 
 | 業務と一版の総枠 | 原本をそのまま枠に複写 | 既知の小さい組で格納 | 既知の全件下界が要求する数 | P が要求する数 |
 | --- | ---: | --- | ---: | ---: |
 | B、512 KiB | 918 | 一件ずつ165 | 0 | **165** |
 | C、576 KiB | 985 | 一件ずつ453、二件ずつ226、三件ずつ134 | 0 | **134** |
 
-[開予想] 例えば B では、$524288-4096-720\cdot16=508672$ バイトで1,883発行元を収め、原本は残る165発行元に計74,250バイト。C の134発行元の原本は計72,360バイト。「0」は既知の下界で保持なしを排除できないという意味で、方式があるという意味ではない。原本を一切残さない場合に初めて必要十分と分かる総枠は B が555.25 KiB、C が615.25 KiB。B で512 KiB のまま原本を全て消す場合、最悪で最低354,304ビット分の追加漏洩を許す必要がある。例えば許容量が65,536ビットなら134発行元、262,144ビットなら43発行元は保持する。
+[開予想] 例えば B では、$524288-4096-720\cdot16=508672$ バイトで1,883発行元を収め、原本は残る165発行元に計74,250バイト。C の134発行元の原本は計72,360バイト。この二方式の空きは順に262バイト、8バイトである。管理領域が今よりそれぞれ263バイト、9バイト増えれば必要な保持先は166、135に変わる。以下で増設の判断が変わらない範囲を調べる際も、保持先の**数**にはこの感度がある。「0」は既知の下界で保持なしを排除できないという意味で、方式があるという意味ではない。原本を一切残さない場合に初めて必要十分と分かる総枠は B が555.25 KiB、C が615.25 KiB。B で512 KiB のまま原本を全て消す場合、最悪で最低354,304ビット分の追加漏洩を許す必要がある。例えば許容量が65,536ビットなら134発行元、262,144ビットなら43発行元は保持する。
 
 [開予想] 管理情報自体にデータを埋め込めるときは、全バイトを使えるとした場合の必要数と、別枠で管理する場合の達成数の間に入る。容量は実装単位の例として8区画と9区画、各区画64 KiB とし、その前後も動かした。KiB は1,024バイト。
 
@@ -2624,12 +2921,14 @@ $r_j+cj$ を最小にする。従ってこの例の中央では零漏洩の B �
 
 [開予想] 中央から総枠を上下8 KiB 動かし、管理領域を全て流用したとしても、増設なしでは B は76、C は55以上の発行元が残る。逆に毎時32バイトと目録を取っても一区画増でどちらも全廃できる。従って例えば $0<c\le32$ の範囲全体で一つ増やすことが最適となる。増設後に全廃できることは既知の構成で分かる。**増設しない方式を全て退けられること**が新しい判断である。中央の総枠と毎時16バイトでは、既知の下界のままだと増設不要の可能性も残った。大きい枠を自由に用意できるなら初めから原本なしを選べる。その場合でも (56) はどこまで他の用途に枠を戻してよいかを決める。
 
+[有限計算で支持された予想] **規模を変える。** $T=720$、目録4,096バイト、毎時16バイトで全廃するとき、$N=1,\ldots,3000$ を全て調べた。従来の下界と P による下界をそれぞれ64 KiB 区画単位に切り上げると、P がより多くの区画を要求する発行元数は B で2,122通り、C で1,684通り。ここでは各方式に総枠を先に与えず、全廃に幾つの区画が要るかを比較した。従来の下界に合う実装があるとは限らない。
+
 ### 31.4　位置、作業量、公開したものの費用
 
 [有限計算で支持された予想] 達成例は発行元、時刻の順で置く。2,048発行元は11ビット、時刻は10ビット。原本保持先のビット列256バイト、64発行元ごとの先頭までの個数32個を各2バイト、時刻と形式、版や範囲を示す数を4 KiB の目録に置ける。毎時の欄は例えば時刻・改訂番号・長さ・検査値を各4バイトとする。可変の値を索引に隠すことは要らない。発行元内の第 $i$ 件は三ビット刻み、または三件組番号 $\lfloor i/3\rfloor$ ごとに十ビット刻み。次の費用も生じる。
 
 - B で二組織による単一反転の前後を両方公開すれば、一件あたり各時点三ビットの報告二つと、原因三ビットで計15ビット、全件で2,764,800バイト。単一の全件照合なら四つの報告と一つの結果に同じ管理領域を各々足しても4 MiB に入る。追加一回につき新しい二報告と原因なら九ビットずつと三つの管理領域を追加する。発行元への再照会では一発行元あたり元の450バイトまでを内部で読み、全ての新値の処理には最大921,600バイトが入力される。原因だけを出す方式なら公開は三ビットずつと管理領域で済む。マスクは独立な分だけ新たに調達し、残す分の全量を $h$ に入れる。
-- C の後着入力は切替番号四ビットと剰余五ビットで計1,658,880バイト。出力は1,105,920バイト。いずれにも同じ目録と毎時の欄を追加できる。一発行元の原本は最大540バイト読み出す。全件を三件組にしたときでも491,520組、突合は各八候補、計3,932,160回以内。(54) は四桁の線形写像二つと一ビットの和で計算でき、各切替では消える一方向を使って二候補を作れる。
+- C の後着入力は外部から提供される。原本を廃棄した記録装置自身が後から全ての剰余を作る仕事は含めない。切替番号四ビットと剰余五ビットで計1,658,880バイト。出力は1,105,920バイト。いずれにも同じ目録と毎時の欄を追加できる。一発行元の原本は最大540バイト読み出す。全件を三件組にしたときでも491,520組、突合は各八候補、計3,932,160回以内。(54) は四桁の線形写像二つと一ビットの和で計算でき、各切替では消える一方向を使って二候補を作れる。
 - どちらも一回の照合を順次処理できる。入力が並べ替えられていれば位置で読むか、別途入力を並べ替える。全てのビット位置と個数が32ビットに入り、目録四つ、発行元一つ分ずつの入出力、上の固定の小表を含め64 KiB の作業枠で足りる。合成時は保存枠以外に三入力版を読む。全廃時に毎時16バイトの例なら入力三版だけで B は1,705,728バイト、C は1,890,048バイトを要する。出力に残すものを作業枠側に置き続ければ、それも持越しとなる。
 
 [開予想] これは情報量と原本への依存、処理の組の大きさを比較する。応答時間、障害率、計算量に基づく秘匿の強さは最適化していない。一回だけの照合で訂正の合成を要さないときは、§28.1 の20点の例のように別の選択肢が開く。任意の近似、誤診を許す率、別の原因分布だけに合わせる平均費用にも (56) を使わない。
@@ -2659,6 +2958,13 @@ def count(k,cap,loss=0):
     assert payload((N-r)*T)[k]<=bits
     if r:assert payload((N-r+1)*T)[k]>bits
     return r
+# One observation per issuer. The previous lower bounds inside a byte
+# are log2(6) and 2+(2/3)log2(3) bits, respectively.
+oldonce=[((6**N-1).bit_length()+7)//8, ((576**N-1).bit_length()+23)//24]
+once=[by(x) for x in payload(N)[:2]]
+print('one snapshot: old bounds, at P, with metadata',oldonce,once,
+      [x+4096+16 for x in once])
+assert oldonce==[662,783] and once==[768,854]
 print('full payload bytes',list(map(by,payload(b))))
 for k,cap0,old in [(0,512,oldB),(1,576,oldC)]:
     for d in (-16,0,16):
@@ -2705,10 +3011,32 @@ print('payload, snapshots and scratch')
 for k in (0,1):
     base=by(payload(b)[k])+fees(16)
     print('BC'[k],'three inputs, output, scratch',3*base,base,65536)
+
+# For every N in 1..3000, compare the whole number of blocks.
+# Rigorous upper and lower rational bounds for log2(3).
+q=1<<20
+a=(3**q).bit_length()-1
+def banks(den,num):
+    return (fees(16)*8*den+num+8*bank*den-1)//(8*bank*den)
+for k,cap0 in enumerate([512,576]):
+    cap=cap0*1024-fees(16)
+    used=by(payload((N-count(k,cap))*T)[k])
+    print('BC'[k],'bytes left',cap-used,'r after using up the spare bytes and one more',count(k,used-1))
+    changed=0
+    for n in range(1,3001):
+        z=n*T
+        old=[banks(q,(q+x)*z) if k==0 else banks(3*q,(6*q+2*x)*z)
+             for x in (a,a+1)]
+        assert old[0]==old[1]
+        need=banks(1,payload(z)[k])
+        assert old[0]<=need
+        changed+=int(old[0]<need)
+    print('BC'[k],'different block counts',changed,'of 3000')
 ```
 
 ```text
 old bit bounds per event 2.584963 3.056642
+one snapshot: old bounds, at P, with metadata [662, 783] [768, 854] [4880, 4966]
 full payload bytes [552960, 614400, 645120, 737280, 921600, 1105920]
 B 496 KiB, r (free fields then 8/16/24/32) [167, 204, 225, 247, 268] old r [0, 0, 0, 0, 0]
 B 512 KiB, r (free fields then 8/16/24/32) [107, 143, 165, 186, 207] old r [0, 0, 0, 0, 0]
@@ -2736,6 +3064,10 @@ source retention bytes at center 72360
 payload, snapshots and scratch
 B three inputs, output, scratch 1705728 568576 65536
 C three inputs, output, scratch 1890048 630016 65536
+B bytes left 262 r after using up the spare bytes and one more 166
+B different block counts 2122 of 3000
+C bytes left 8 r after using up the spare bytes and one more 135
+C different block counts 1684 of 3000
 ```
 
 </details>
@@ -2759,13 +3091,13 @@ C three inputs, output, scratch 1890048 630016 65536
 
 ### 32.2　最も近い既知の方法との比較
 
-[開予想] **代数と符号。** 部分群による更新、群層の完全列、エントロピーの連鎖則、指標の非負性、次数による零点の数え上げは既存の方法として使った。(42) は、差を辺とする Cayley グラフの強積における線形な独立集合を問う。特に二元の同じ六択を重ねる部分は [n1034 (12a)][n34] の同時訂正の問題そのものである。これを新しい翻訳とは数えない。一方、P は頂点集合も件数も変えた積全体の不等式である。個別の容量を知っても (38) のために合計の容量は決まらない。
+[開予想] **代数と符号。** 部分群による更新、群層の完全列、エントロピーの連鎖則、指標の非負性、次数による零点の数え上げは既存の方法として使った。(42) は、差を辺とする Cayley グラフの強積における線形な独立集合を問う。特に二元の同じ六択を重ねる部分は [n1034 (12a)][n34] の同時訂正の問題そのものである。これを新しい翻訳とは数えない。一方、P は頂点集合も件数も変えた積全体の不等式である。各入力を一度ずつ使う場合の個別の最大値 $L$ を知っても、(38) と §32.1 の比較のとおり、結合後の $L$ は決まらない。
 
-[紙上証明済み・査読通過] 通常の Shannon 容量や、それを上から抑える Lovász の $\vartheta$ の積だけで六択一件あたり4という上限を出すことはできない。二件に20点の一般の独立集合があるからである。逆に P はその20点の存在と両立する。線形部分空間に限った積の上限のうち、二元では定数 $3/8$ が単点で必要であり、同じ定数で問題の六択での整数値まで予測する。奇標数の係数は §24.1 の極限で強制される。標数ごとの最良値は確定していない。
+[紙上証明済み・査読通過] 通常の Shannon 容量や、それを上から抑える Lovász の $\vartheta$ の積だけで六択一件あたり4という上限を出すことはできない。二件に20点の一般の独立集合があるからである。逆に P はその20点の存在と両立する。線形部分空間に限った積の上限のうち、二元では定数 $3/8$ が単点で必要であり、同じ定数で問題の六択での整数値まで予測する。奇標数では §24.1 が $p^2c_p$ の下極限を少なくとも2とし、P の係数でこの極限が2になる。標数ごとの最良値は確定していない。
 
 [反証済み no-go] **仮定を外す。** 一件なら体積なので異なる組をつなぐ効果はない。部分群より広い集合を許せば二件の20点、基本可換の条件を外して一括すれば §25.2 の巡回群が反例である。差が重なってよいなら、二元五次元で同じ六択を二つ取ると共通差があって $5>4$ となる。三版の合成を単なる乱択の平行移動に弱めると §28.1 の例で下界を失う。局所の乱数を貼り合わせる条件を外せば §28.3 の公開は独立になり、事後分布を無視すれば同節の $e,\eta$ を落とす。C で切替を先に教えればその部分群内の二元を一ビットで区別でき、15通りを同時に守る上限とは異なる。全反転の重みを消すと §22.2 の二件で最適な記録を選べない。
 
-[開予想] **結果の強さと未調査範囲。** P には、R16 の極限に加えて、全ての二元六択で隠せる次元を $2b$ とするという、極限値だけより細かい主張が含まれる。これを既知の等式と扱っていない。証明のないまま情報量の言い換えで置き換えられないことは §§26–27 の計測と (53) の二本の上限に現れる。比較したのは上記の標準的な方法、[n1027][n27]、[n1034][n34] と関連する本リポジトリの議論である。線形符号に制限した零誤り容量、有限加法群の集合の和、同時訂正と集約時の情報漏洩に関する外部文献の網羅的な優先権調査はできていない。
+[開予想] **結果の強さと未調査範囲。** P には、R16 の極限に加えて、§29.2 の二元六択 $A=\{0,e_1,\ldots,e_5\}$ を任意の $b$ 件重ねた場合に隠せる最大次元を $2b$ とする、極限値だけより細かい主張が含まれる。任意の六点に対する P は上限を述べる。例えば $\{0,1,2,4,8,15\}$ を五桁に置くと低い四桁の空間が差で埋まり、一件で隠せる最大次元は1である。証明のないまま情報量の言い換えで置き換えられないことは §§26–27 の計測と (53) の二本の上限に現れる。比較したのは上記の標準的な方法、[n1027][n27]、[n1034][n34] と関連する本リポジトリの議論である。線形符号に制限した零誤り容量、有限加法群の集合の和、同時訂正と集約時の情報漏洩に関する外部文献の網羅的な優先権調査はできていない。
 
 ### 32.3　GOAL 固有の要件と横断点検
 
@@ -2774,7 +3106,7 @@ C three inputs, output, scratch 1890048 630016 65536
 | 固有要件 | 検査と適用限界 |
 | --- | --- |
 | 1　一般性 | Atom の状態と変更、診断・復元の Law、合成可能な記録を持つ実現。変更順で変わる原因と修復が §29.4、非可換群の変更が §28.5、任意の有限の事後分布・反復は (48)。合成なしの障害数は (48c)。任意の有限群の全ての商で鋭いとは主張しない。更新の合成のない診断も区別する |
-| 2　第2問 B | [n1027 §4.3][n27] で局所変位が貼れないかを判定するものから、何類のずれが不可避か、幾ら持ち越して何ビット漏れるかへ。情報量の恒等式は無条件。P が (48)、(48a) の下限に入り (48b) で全件数の最小数を要求する |
+| 2　第2問 B | [n1027 §4.3][n27] で局所変位が貼れないかを判定するものから、何類のずれが不可避か、幾ら持ち越して何ビット漏れるかへ。情報量の恒等式は無条件。P が (48)、(48a) の下限に入り (48b) で全件数の最小数を要求する。私的な値の変更も許した公開出力の障害に [式 (48e)](#public9) が効く |
 | 2　第7問後半 C | [n1034 R16][n34] の既存の $F_2$ をそのまま使う。別の診断器は加えない。P が (51) の一方を与え、次数と合わせて (53) を出す。次数だけでは届かない。五件を極限の証明には使わない |
 | 3　②・③の判断 | §31 の原本保持、漏洩枠と履歴の配分、追加枠の採否。正常を含む原因の識別、復元する内容と切替の時機は固定。①の一般 Law 発見や、中間抽象による硬直化の解消は今回の達成に含めない |
 
@@ -2964,13 +3296,85 @@ mask varying across all interpretations: possible xor outputs 260
 
 </details>
 
-[開予想] **独立三者の最終判定。** 判定は予想としての水準に対するもの。一般の P を証明済みとして扱わない。
+[反証済み no-go] **[PR の追加照合](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/pull/8640#issuecomment-8256087723) で退けた説明。** [§30.1](#five9) の行列式の必要条件だけから多重度を二種類に絞れない。極形式の根基上で二次形式そのものが零になるとも限らない。§32.2 の二つの六点集合は、差の数は同じで、隠せる平面が15個と零個に分かれる。§21 の二組織で $R=S$ を公平な一ビットとすれば、二つ目の乱数を引き直しても一報目から秘密が読める。これらを別々に検算した。
+
+<details>
+<summary>三種の列の数、行列式と共通零点、極形式の根基、六択に許される平面および一様性と独立性の違い</summary>
+
+```python
+from itertools import combinations, product
+from collections import Counter
+from math import log2
+# Looking only at nonzero columns, the determinant condition and at most 3 copies.
+mult=set()
+for gs in product((1,2,3),repeat=5):
+    a=tuple(sorted((gs.count(j) for j in range(1,4)),reverse=True))
+    if a[0]<=3:mult.add(a)
+assert mult=={(3,2,0),(2,2,1),(3,1,1)}
+g=(1,1,1,2,3);p=[(x,x,x,y,x^y) for x,y in product(range(16),repeat=2)]
+assert all(len({r[i] for r in p})==16 for i in range(5))
+T=[(i+1,j+1) for i,j in combinations(range(5),2) if g[i]!=g[j] and len({(r[i],r[j]) for r in p})==256]
+phi={1,2,4,8,15}
+S=[r for r in p if (r[0] in phi)==(r[3] in phi)==(r[4] in phi)]
+print('multiplicities',sorted(mult),'leading terms',len(T),'common zeros',len(S))
+assert len(T)==7 and (0,0,0,3,3) in S
+# Polar radical after removing the linear terms.
+def q(x):
+    a,b,c,d,f=[(x>>i)&1 for i in (0,1,2,6,7)]
+    return ((a^c)&(b^c))^(d&f)^c
+U=range(256)
+K=[x for x in U if all(q(x)^q(y)==q(x^y) for y in U)]
+assert K==sorted(i*7+j*8 for i in range(2) for j in range(8))
+assert q(7)==1 and all(q(1<<i)==0 for i in range(8))
+print('polar radical',len(K),'quadratic vanishes',sum(not q(x) for x in K))
+# Same cardinality, two different optima.
+lines=[frozenset((a,b,a^b)) for a,b in combinations(range(1,32),2)]
+for A in ((0,1,2,4,8,16),(0,1,2,4,8,15)):
+    D={x^y for x,y in product(A,repeat=2)}
+    print('D, planes',len(D),len({c for c in lines if not (c & D)}))
+# No unconditional claim for a shared R=S.
+def entropy(counts):
+    n=sum(counts.values())
+    return sum(a*log2(n/a)/n for a in counts.values())
+for tied in (True,False):
+    for reuse in (True,False):
+        X=[(s,s if tied else r,v) for s,r,v in product((0,1),repeat=3)]
+        Y=[(s,(r,s^(r if reuse else v))) for s,r,v in X]
+        I=1+entropy(Counter(y for s,y in Y))-entropy(Counter(Y))
+        print('R=S, reused, leakage',tied,reuse,I)
+        assert I==int(tied or reuse)
+```
+
+```text
+multiplicities [(2, 2, 1), (3, 1, 1), (3, 2, 0)] leading terms 7 common zeros 91
+polar radical 16 quadratic vanishes 8
+D, planes 16 15
+D, planes 16 0
+R=S, reused, leakage True True 1.0
+R=S, reused, leakage True False 1.0
+R=S, reused, leakage False True 1.0
+R=S, reused, leakage False False 0.0
+```
+
+</details>
+
+[開予想] **第9回の最初の独立査読。** 判定は予想としての水準に対するもの。一般の P を証明済みとして扱わない。
 
 | D3 | 中心 P | 部分結果 | 検査した点と反映した修正 |
 | --- | --- | --- | --- |
 | 厳密性と反証 | No major findings | No major findings | 二件の指標、三件の軌道と探索、五件の核の分類、(48c)–(48d)。§26.2 の一桁を奇素数での下限とし、§29.3 の射影の向き、三版で固定する私的設定、複数時点の核を明記して再確認 |
 | 新規性と二つの問い | No major findings | No major findings | [n1027 §4.3][n27] の一変位ごとの判定と (48a)–(48c)、[n1034 R16][n34] と (51)–(53) を比較。§28.3 で次の座標の選択も局所で見えることを反映し、最終的な障害数を四類と再確認 |
 | ソフトウェア工学 | No major findings | No major findings | 乱数の独立性と流用の反例、保持先が変わる場合、費用と三件の復元を検査。§28.5 の各時点の乱数と、§28.3 の公開順序、§28.7 の仮定を再確認 |
+
+[反証済み no-go] **[PR 第3回の指摘](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/pull/8640#issuecomment-8256425771) と再開。** 最初の査読で §30.1 の多重度の漏れを見逃したため、停止判断を保留した。行列式の条件から二種類に絞る議論を取り下げ、[§30.4](#three-one-one) の検査を加えた。極形式の根基、等号を実現する六択の指定、§21 の乱数の独立性、§31 の事前予測への参照も改めた。
+
+[開予想] **追加検査後の最終判定。** 新たな三者が独立に中心予想と部分結果を検査した。[公開だけを保つ変換](#public9) と [規模ごとの区画数](#prices9) も照合した。
+
+| D3 再確認 | 中心 P | 部分結果 | 反証試行と結果 |
+| --- | --- | --- | --- |
+| 厳密性と反証 | No major findings | No major findings | [n1034 §12.2][n34] の四・六件の指標和と列の分類を再計算。元の表の基底を替えて28通りを作り、三核の22,473代表と二核の75代表を照合。§30.4 の通過数は15、13、5、0。五件の値から一般の上限は出ない |
+| 新規性と二つの問い | No major findings | No major findings | [n1027 設定4.3a][n27] の公開出力だけを保つ場合に (48e) を照合。非正規な部分群でも右剰余類で数えられる。R16 の二表は一件の最大次元が3と2。§32.2 で個別の最大値と漸近容量を区別した |
+| ソフトウェア工学 | No major findings | No major findings | 私的な値域255通りと各64履歴、三件の復元、保持先の選択と再読を確認。一時点では採否が変わらず、720時点では従来の下界と必要区画数が変わる規模が2,122通りと1,684通り。保持数の感度と増設判断を区別した |
 
 [開予想] **停止判定。** 第9回で七条件と GOAL 固有三項目を満たし、`grand-conjecture-forged` とした。以後の証明を試みるなら、二元六択で相手を任意に取り替えずに、指定された全ての差を同時に扱う上限が第一の課題である。三元四件での反証探索も独立に進められる。前回の指摘への回答は [§32.1](#audit9)、残る範囲は §32.2–3 にまとめた。
 
@@ -2993,7 +3397,7 @@ mask varying across all interpretations: possible xor outputs 260
 | 設定 | 同じ応答と異なる結果 | 出発点と今回の扱い |
 | --- | --- | --- |
 | A | [n1036 §18.8][n36] の $uv-w^2=0$ と $1$。全周回は同じでも、基準点への変更試験が分ける | [問題20.12][ch20]・[21.10][ch21] は同定後の切断等も求める。既知の有限特徴に対する (27) のみでこれを満たすとはしない |
-| B | [n1027 §4.3][n27]。一様な $R$ と秘密 $S$ のとき $R$ と $R+S$ は各々 $S$ と独立。二件目で同じ $R$ を使うか新たに引くかで公開後の漏洩は全量と零に分かれる | 定理4.3 の持ち上げ障害は定性的。複数組織で原因を特定できることから、隠せる変位と漏洩量の限度を逆算したい。内部履歴は公開者が用意し、受け手は実際に出た履歴から判定する |
+| B | [n1027 §4.3][n27]。秘密 $S$ と独立な一様乱数 $R$ を使うと $R$ と $R+S$ は各々 $S$ と独立。二件目で同じ $R$ を使うか、$(S,R)$ と独立な一様乱数 $R'$ に替えるかで、公開後の漏洩は全量と零に分かれる | 定理4.3 の持ち上げ障害は定性的。複数組織で原因を特定できることから、隠せる変位と漏洩量の限度を逆算したい。内部履歴は公開者が用意し、受け手は実際に出た履歴から判定する |
 | C | [n1034 §3.4 R16][n34]。二表とも全部の次数制限余次元は $(2,2,1,0)$。$F_1$ は一件で核率3、$F_2$ は何件でも3未満 | 忘れる前に記録し、復元時に一件ごとの消失位置と剰余が届く。記録は変更の合成を保つ。$F_2$ の三件・六件と極限の間、特に五件の値が残る |
 
 <a id="rate8"></a>
