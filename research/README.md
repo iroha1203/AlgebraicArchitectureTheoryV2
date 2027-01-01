@@ -13,7 +13,7 @@
 | --- | --- | --- |
 | 探索型 (`score-phase`) | 研究で獲得したい能力。候補の貢献を既存手法との比較と SCORE で評価する | [research-loop](../.codex/skills/research-loop/SKILL.md) |
 | 大定理証明型 (`target-theorem`) | 固定された定理と、その証明・構成に必要な義務 | [target-theorem-loop](../.codex/skills/target-theorem-loop/SKILL.md) |
-| 工学発見型 (`engineering-discovery`、紙上探索の標準) | 仮説ドリブンな数学的検証と既存手法比較・独立査読を通して確立する、AAT 発のソフトウェア工学の新知見・異分野の橋渡し | [engineering-discovery-loop](../.codex/skills/engineering-discovery-loop/SKILL.md) |
+| 工学発見型 (`engineering-discovery`、紙上・計算探索の標準) | 仮説主導の数学的検証と既存手法比較・独立査読を通して確立する、AAT 発のソフトウェア工学の新知見・異分野の橋渡し | [engineering-discovery-loop](../.codex/skills/engineering-discovery-loop/SKILL.md) |
 | 予想発見型 (`conjecture-discovery`、旧標準・参照維持) | G-143〜149 で用いた、異常値発掘・反証・格上げ・独立査読による「大定理の予想」探索 | [conjecture-discovery-loop](../.codex/skills/conjecture-discovery-loop/SKILL.md) |
 
 GOAL の一覧と記載基準は [goals/README.md](goals/README.md) にある。
