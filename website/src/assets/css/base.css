@@ -229,7 +229,7 @@ body[data-world="archsig"] .lang-switch .lang-active {
 }
 .btn-arch-ghost:hover { border-color: var(--seiji-bright); color: var(--seiji-bright); }
 
-/* Version Badge (e.g. ArchSig v0.6.0) */
+/* Version Badge (e.g. ArchSig v0.6.1) */
 .version-badge {
   display: inline-flex;
   align-items: center;

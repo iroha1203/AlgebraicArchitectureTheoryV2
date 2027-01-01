@@ -153,7 +153,7 @@
             <li><a href="{{ (langPrefix + '/vision/') | relTo(page.url) }}">{{ '研究ビジョン' if isJaPage else 'Research Vision' }}</a></li>
             <li><a href="{{ (langPrefix + '/aat/') | relTo(page.url) }}">{{ 'AAT モノグラフ (SHIGURE)' if isJaPage else 'AAT Monograph (SHIGURE)' }}</a></li>
             <li><a href="{{ (langPrefix + '/aat/status/') | relTo(page.url) }}">{{ 'Lean 4 証明状況' if isJaPage else 'Lean 4 Status' }}</a></li>
-            <li><a href="{{ (langPrefix + '/archsig/') | relTo(page.url) }}">{{ 'ArchSig v0.6.0 へ ↗' if isJaPage else 'ArchSig v0.6.0 ↗' }}</a></li>
+            <li><a href="{{ (langPrefix + '/archsig/') | relTo(page.url) }}">{{ ('ArchSig ' + site.archsigVersion + ' へ ↗') if isJaPage else ('ArchSig ' + site.archsigVersion + ' ↗') }}</a></li>
           </ul>
         </div>
       </aside>

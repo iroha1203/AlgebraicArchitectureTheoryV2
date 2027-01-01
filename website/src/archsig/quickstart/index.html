@@ -4,7 +4,7 @@ lang: en
 navSection: quickstart
 docsLayout: false
 title: "Quick Start — Try ArchSig in 5 Minutes"
-description: "Try ArchSig v0.6.0 in 5 minutes: run one full development cycle—design search, test design (observation planning), verification & minimal repair, and spec-change impact—end to end."
+description: "Try ArchSig v0.6.1 in 5 minutes: run one full development cycle—design search, Law-driven QA test design, verification & minimal repair, and spec-change impact—end to end."
 order: 204
 llmsLabel: "ArchSig Quick Start (EN)"
 ---
@@ -54,24 +54,24 @@ $archsig-spec-check Verify src/ against our design rules.
 Report violations with exact line numbers and minimal repairs.</pre>
         </div>
         <div class="pane-actions" style="margin-top:14px;">
-          <a class="btn btn-arch-primary" href="../skills/">Set Up the 6 Bundled SKILLs →</a>
+          <a class="btn btn-arch-primary" href="../skills/">Set Up the 7 Bundled SKILLs →</a>
         </div>
       </div>
 
       <div class="cap-cell">
         <span class="coord">CLI PATH // 5 MINUTES</span>
         <h3>Walk the full dev cycle in <code>/tmp/demo-archsig</code></h3>
-        <p>Put <code>bin/archsig</code> on your <code>PATH</code> (or build from source) and verify it runs—then follow Steps 0–4 below:</p>
+        <p>Download the prebuilt archive (<code>macos-arm64</code>, <code>linux-x86_64</code>, <code>linux-arm64</code>, or <code>windows-x86_64</code>; Intel macOS users build from source), put <code>bin/archsig</code> on your <code>PATH</code>, and follow Steps 0–4 below:</p>
         <div class="code-block-wrap">
           <div class="code-block-bar">
             <span>Verify binary / build from source</span>
             <button class="copy-btn" type="button" data-copy-code>Copy</button>
           </div>
 <pre class="qs-code">archsig version
-<span class="tok-muted"># Or build from source:</span>
+<span class="tok-muted"># Or build from source (Rust 2024 edition):</span>
 cargo build --manifest-path tools/archsig/Cargo.toml --release --locked</pre>
         </div>
-        <p style="margin-top:12px; margin-bottom:0; font-size:0.84rem; color:var(--sumi-soft);">Checksums or platform notes: <a href="../docs/troubleshooting/">Troubleshooting</a>.</p>
+        <p style="margin-top:12px; margin-bottom:0; font-size:0.84rem; color:var(--sumi-soft);"><code>SHA256SUMS.txt</code> checksums &amp; platform notes: <a href="../docs/troubleshooting/">Troubleshooting</a>.</p>
       </div>
     </div>
   </div>
@@ -232,7 +232,7 @@ archsig plan-obs --from &lt;h_ver_...&gt; -H</pre>
 <pre class="qs-code"><span class="tok-type">[ESTABLISHED]</span> plan-obs — exit 0
 Next observation needed: <span class="tok-str">m_intro.budget</span>  (1 missing slot settles the verdict)</pre>
         </div>
-        <p class="arch-callout"><strong>Test design takeaway:</strong> Compute the minimal observations that decide compliance—and use <code>plan-obs --check-fibers</code> to verify that trimming tests never hides target faults.</p>
+        <p class="arch-callout"><strong>Test design takeaway:</strong> Compute the minimal observations that decide compliance—and use <code>plan-obs --test-cases</code>, <code>--coverage</code>, and <code>--check-fibers</code> to derive Law-driven QA test specs and verify that trimming tests never hides target faults.</p>
       </div>
 
       <div class="qs-step">
@@ -291,7 +291,7 @@ archsig diff v2 v3 -H             <span class="tok-type"># confirms invariant_fi
           <span class="qs-step-num">STEP 4 // 04 SPEC CHANGE</span>
           <h3>Check spec-change impact and decide whether to redesign or keep</h3>
         </div>
-        <p>Now suppose a season update raises <code>tutorial_budget</code> from <code>100</code> to <code>120</code>. Use <code>status --freshness</code> and <code>diff --impact</code> to pinpoint only the affected Laws, then verify <code>v4</code>:</p>
+        <p>Now suppose a season update raises <code>tutorial_budget</code> from <code>100</code> to <code>120</code>. Use <code>status --freshness</code> and <code>diff --impact</code> (or pipe <code>git diff -U0 | archsig diff --impact --changed-diff -</code> in real repos) to pinpoint only the affected Laws, then verify <code>v4</code>:</p>
         <div class="code-block-wrap">
           <div class="code-block-bar">
             <span>Spec-change impact &amp; next cycle</span>
@@ -325,21 +325,21 @@ archsig solve --change MissionRules.rebalance_reward --snapshot v4 --optimize sc
     <div class="arch-section-head" style="border-bottom-color:var(--kurotetsu-rule);">
       <div>
         <span class="coord">03 // NEXT: SCALE TO REAL REPOS</span>
-        <h2 style="color:#f4f7fa;">Same engine for multi-PR merges, API-safe refactors, and CI.</h2>
+        <h2 style="color:#f4f7fa;">Same engine for multi-PR merges, hardening, QA, and CI.</h2>
       </div>
       <span class="coord">-H FOR HUMANS · JSON FOR CI &amp; AI</span>
     </div>
     <p class="arch-manifesto-sub" style="margin-bottom:16px;">
-      Run all 31 bundled scenario checks (<code>compose --merge</code>, <code>compose --internal-replace</code>, triage, and negative cases) in one command, or review <a href="../architecture/" style="color:var(--seiji-bright); text-decoration:underline;">Architecture</a> and <a href="../docs/concepts/" style="color:var(--seiji-bright); text-decoration:underline;">Core Concepts</a>:
+      Run all 37 bundled scenario checks (<code>UC-1..UC-12</code>, <code>profile-production-hardening</code>, and negative contracts—zero Python or <code>jq</code> needed) in one command, or review <a href="../architecture/" style="color:var(--seiji-bright); text-decoration:underline;">Architecture</a> and <a href="../docs/concepts/" style="color:var(--seiji-bright); text-decoration:underline;">Core Concepts</a>:
     </p>
     <div class="code-block-wrap">
       <div class="code-block-bar">
-        <span>Run all 31 bundled scenarios</span>
+        <span>Run all 37 bundled scenarios</span>
         <button class="copy-btn" type="button" data-copy-code>Copy</button>
       </div>
-<pre class="qs-code"><span class="tok-muted"># Run all 31 bundled scenario cases (UC-1..UC-10 + negatives)</span>
+<pre class="qs-code"><span class="tok-muted"># Run all 37 bundled scenario cases (UC-1..UC-12 + profile-production-hardening + negatives)</span>
 sh skills/_shared/scripts/verify-assets.sh ./bin/archsig /tmp/archsig-smoke
-<span class="tok-type"># -&gt; ALL CHECKS PASSED (31 cases)</span></pre>
+<span class="tok-type"># -&gt; ALL CHECKS PASSED (37 cases)</span></pre>
     </div>
   </div>
 </section>
@@ -349,13 +349,13 @@ sh skills/_shared/scripts/verify-assets.sh ./bin/archsig /tmp/archsig-smoke
     <div class="arch-next-grid">
       <a class="arch-next-card" href="../skills/">
         <span class="coord">AI AGENT WORKFLOW</span>
-        <h3>6 Bundled AI SKILLs →</h3>
-        <p>Drop ArchSig into Claude Code, Codex, Cursor, or Antigravity and run checks on your repo.</p>
+        <h3>7 Bundled AI SKILLs →</h3>
+        <p>Drop ArchSig (including <code>archsig-test-design</code>) into Claude Code, Codex, Cursor, or Antigravity.</p>
       </a>
       <a class="arch-next-card" href="../docs/use-cases/">
         <span class="coord">PRACTICAL PLAYBOOKS</span>
-        <h3>12 Real-World Use Cases →</h3>
-        <p>Test design &amp; optimization, multi-PR merges, API-preserving refactors, and TLA+ bridging.</p>
+        <h3>13 Real-World Use Cases →</h3>
+        <p>Law-driven QA, coupled repairs, 3-branch PR merges, IaC hardening, and TLA+ bridging.</p>
       </a>
       <a class="arch-next-card" href="../docs/cli/">
         <span class="coord">MANUAL // REFERENCE</span>

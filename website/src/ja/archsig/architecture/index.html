@@ -3,8 +3,8 @@ layout: archsig.njk
 lang: ja
 navSection: architecture
 docsLayout: false
-title: "アーキテクチャ — Unified DSL・UnifiedIR・SHIGURE エンジン | ArchSig v0.6.0"
-description: "ArchSig v0.6.0 の内部構造：3 つの入力ファイル（.atoms / .law / .archmap）から UnifiedIR、SHIGURE エンジンの処理パイプラインまで。"
+title: "アーキテクチャ — Unified DSL・UnifiedIR・SHIGURE エンジン | ArchSig v0.6.1"
+description: "ArchSig v0.6.1 の内部構造：3 つの入力ファイル（.atoms / .law / .archmap）から UnifiedIR、SHIGURE エンジンの 38 バックエンド処理パイプラインまで。"
 order: 253
 llmsLabel: "ArchSig Architecture: Unified DSL, UnifiedIR & SHIGURE Engine (JA)"
 ---
@@ -13,14 +13,14 @@ llmsLabel: "ArchSig Architecture: Unified DSL, UnifiedIR & SHIGURE Engine (JA)"
     <div class="arch-meta-strip">
       <span class="version-badge">ARCHITECTURE</span>
       <span class="coord">UNIFIED DSL → UNIFIED IR → SHIGURE エンジン</span>
-      <span class="coord">8 クレート · 25 バックエンド</span>
+      <span class="coord">8 クレート · 38 バックエンド</span>
     </div>
     <h1 class="arch-display arch-display-ja">ArchSig を支える 2 つの柱。<br><span class="arch-accent">言語横断の 3 ファイルと、Rust 製 SHIGURE エンジン。</span></h1>
     <p class="arch-manifesto-sub">
-      スキーマ・Law・観測値を 3 つの DSL ファイルに書き、単一バイナリの <strong>SHIGURE エンジン</strong>が共通の中間表現（<code>UnifiedIR</code>）へ変換して計算します。
+      スキーマ・Law・観測値を 3 つの DSL ファイルに書き、単一バイナリの <strong>SHIGURE エンジン</strong>が共通の中間表現（<code>UnifiedIR</code>）へ変換して計算します（ArchSig 自身の規律も <a href="{{ site.repository }}/tree/main/tools/archsig/self_model" target="_blank" rel="noopener noreferrer" style="color:var(--seiji-bright); text-decoration:underline;"><code>tools/archsig/self_model/</code></a> でセルフホスティング検証しています）。
     </p>
 
-    <div class="blueprint-frame" role="img" aria-label="ArchSig v0.6.0 全体パイプライン図：1. 実コード、2. 観測層、3. 統一 DSL（.atoms / .law / .archmap）、4. SHIGURE エンジン、5. 監査可能出力と TLA+ 連携">
+    <div class="blueprint-frame" role="img" aria-label="ArchSig v0.6.1 全体パイプライン図：1. 実コード、2. 観測層、3. 統一 DSL（.atoms / .law / .archmap）、4. SHIGURE エンジン、5. 監査可能出力と TLA+ 連携">
       <svg viewBox="0 0 1120 330" fill="none" xmlns="http://www.w3.org/2000/svg">
         <defs>
           <marker id="arr-seiji-ja" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#4fd1c5"/></marker>
@@ -31,7 +31,7 @@ llmsLabel: "ArchSig Architecture: Unified DSL, UnifiedIR & SHIGURE Engine (JA)"
         <rect x="22" y="48" width="186" height="28" fill="#151f29"/>
         <text x="34" y="66" fill="#9bb0c4" font-family="IBM Plex Mono, monospace" font-size="11" letter-spacing="0.06em">01 // 実コード</text>
         <text x="34" y="102" fill="#f4f7fa" font-family="Noto Sans JP, sans-serif" font-size="15" font-weight="600">対象リポジトリ</text>
-        <text x="34" y="124" fill="#b4c4d4" font-family="IBM Plex Mono, monospace" font-size="11">TS · Py · Go · Rust · SQL</text>
+        <text x="34" y="124" fill="#b4c4d4" font-family="IBM Plex Mono, monospace" font-size="11">TS · Py · Go · Rust · IaC</text>
         <line x1="34" y1="142" x2="196" y2="142" stroke="#25303c"/>
         <text x="34" y="164" fill="#4fd1c5" font-family="IBM Plex Mono, monospace" font-size="11.5">archsig.lock</text>
         <text x="34" y="185" fill="#9bb0c4" font-family="Noto Sans JP, sans-serif" font-size="11">ハッシュと行範囲を記録</text>
@@ -43,7 +43,7 @@ llmsLabel: "ArchSig Architecture: Unified DSL, UnifiedIR & SHIGURE Engine (JA)"
         <text x="254" y="102" fill="#f4f7fa" font-family="Noto Sans JP, sans-serif" font-size="15" font-weight="600">コードの観測</text>
         <text x="254" y="128" fill="#5eead4" font-family="Noto Sans JP, sans-serif" font-size="11.5">· 型チェッカ / Linter</text>
         <text x="254" y="149" fill="#7cc4fa" font-family="Noto Sans JP, sans-serif" font-size="11.5">· 実行ログ / テスト結果</text>
-        <text x="254" y="170" fill="#ecc94b" font-family="Noto Sans JP, sans-serif" font-size="11.5">· 仕様書 / AI SKILL 読解</text>
+        <text x="254" y="170" fill="#ecc94b" font-family="Noto Sans JP, sans-serif" font-size="11.5">· 仕様書 / 7 AI SKILL 読解</text>
         <line x1="254" y1="186" x2="426" y2="186" stroke="#25303c"/>
         <text x="254" y="206" fill="#9bb0c4" font-family="Noto Sans JP, sans-serif" font-size="11">行番号付きの観測値だけ記録</text>
         <line x1="438" y1="136" x2="468" y2="136" stroke="#4fd1c5" stroke-width="1.8" marker-end="url(#arr-seiji-ja)"/>
@@ -61,11 +61,11 @@ llmsLabel: "ArchSig Architecture: Unified DSL, UnifiedIR & SHIGURE Engine (JA)"
         <rect x="694" y="36" width="196" height="30" fill="#18383a"/>
         <text x="706" y="55" fill="#4fd1c5" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="600" letter-spacing="0.06em">04 // SHIGURE エンジン</text>
         <text x="706" y="92" fill="#ffffff" font-family="Noto Sans JP, sans-serif" font-size="15.5" font-weight="700">SHIGURE エンジン</text>
-        <text x="706" y="114" fill="#b4c4d4" font-family="IBM Plex Mono, monospace" font-size="11">UnifiedIR → 25 バックエンド</text>
+        <text x="706" y="114" fill="#b4c4d4" font-family="IBM Plex Mono, monospace" font-size="11">UnifiedIR → 38 バックエンド</text>
         <line x1="706" y1="128" x2="878" y2="128" stroke="#284047"/>
         <text x="706" y="150" fill="#e6eef5" font-family="Noto Sans JP, sans-serif" font-size="11.5">· ルールの厳密検証</text>
         <text x="706" y="170" fill="#e6eef5" font-family="Noto Sans JP, sans-serif" font-size="11.5">· 最小修正案の計算</text>
-        <text x="706" y="190" fill="#e6eef5" font-family="Noto Sans JP, sans-serif" font-size="11.5">· 最小の観測計画</text>
+        <text x="706" y="190" fill="#e6eef5" font-family="Noto Sans JP, sans-serif" font-size="11.5">· QA テスト・観測計画</text>
         <text x="706" y="210" fill="#e6eef5" font-family="Noto Sans JP, sans-serif" font-size="11.5">· 複数 PR 合流・移行</text>
         <line x1="890" y1="136" x2="920" y2="136" stroke="#4fd1c5" stroke-width="1.8" marker-end="url(#arr-seiji-ja)"/>
         <rect x="924" y="48" width="174" height="176" fill="#0e141b" stroke="#304152" stroke-width="1.2"/>
@@ -74,16 +74,16 @@ llmsLabel: "ArchSig Architecture: Unified DSL, UnifiedIR & SHIGURE Engine (JA)"
         <text x="936" y="102" fill="#f4f7fa" font-family="Noto Sans JP, sans-serif" font-size="15" font-weight="600">監査可能な結果</text>
         <text x="936" y="128" fill="#5eead4" font-family="Noto Sans JP, sans-serif" font-size="11.5">1 行 JSON ＋ -H 要約</text>
         <text x="936" y="149" fill="#dce6ef" font-family="IBM Plex Mono, monospace" font-size="11">型付きハンドル (h_...)</text>
-        <text x="936" y="170" fill="#dce6ef" font-family="Noto Sans JP, sans-serif" font-size="11.5">反例・修正案・証跡</text>
+        <text x="936" y="170" fill="#dce6ef" font-family="Noto Sans JP, sans-serif" font-size="11.5">改ざん検知つき証跡</text>
         <line x1="936" y1="186" x2="1086" y2="186" stroke="#25303c"/>
         <text x="936" y="206" fill="#ecc94b" font-family="IBM Plex Mono, monospace" font-size="11">⇄ TLA+ / TLC 連携</text>
         <path d="M 1011 224 L 1011 282 L 340 282 L 340 230" stroke="#ecc94b" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arr-amber-ja)"/>
         <rect x="460" y="266" width="440" height="30" fill="#080c10" stroke="#5a4e28"/>
-        <text x="680" y="285" text-anchor="middle" fill="#ecc94b" font-family="IBM Plex Mono, monospace" font-size="11.5">plan-obs · diff --impact · tla ingest（必要な箇所だけ再観測）</text>
+        <text x="680" y="285" text-anchor="middle" fill="#ecc94b" font-family="IBM Plex Mono, monospace" font-size="11.5">plan-obs · diff --impact --changed-diff · tla ingest</text>
       </svg>
       <div class="blueprint-caption">
         <span>FIG. 01 — 実コード → 観測 → 統一 DSL → SHIGURE エンジン → 監査可能な結果・TLA+</span>
-        <span>単一 RUST バイナリ · 8 クレート · 25 バックエンド</span>
+        <span>単一 RUST バイナリ · 8 クレート · 38 バックエンド</span>
       </div>
     </div>
   </div>
@@ -98,7 +98,7 @@ llmsLabel: "ArchSig Architecture: Unified DSL, UnifiedIR & SHIGURE Engine (JA)"
       </div>
       <div class="pane-actions">
         <a class="btn btn-arch-ghost" href="../docs/dsl/">DSL リファレンス →</a>
-        <a class="btn btn-arch-ghost" href="../features/">全 31 機能 →</a>
+        <a class="btn btn-arch-ghost" href="../features/">全 32 機能 →</a>
       </div>
     </div>
 
@@ -145,7 +145,7 @@ llmsLabel: "ArchSig Architecture: Unified DSL, UnifiedIR & SHIGURE Engine (JA)"
     <div class="engine-card is-featured">
       <span class="coord" style="color:var(--seiji-bright);">STEP 02 // UNIFIED IR 変換</span>
       <h3>3 ファイルを検証し、8 要素の不変 <code>UnifiedIR</code> へ変換</h3>
-      <p style="margin-bottom:0;"><code>archsig-lang</code> が構文・型と <code>archsig.lock</code> の鮮度を確認し、<code>archsig-ir</code> が 8 要素の不変な中間表現 <code>UnifiedIR</code> を生成します。</p>
+      <p style="margin-bottom:0;"><code>archsig-lang</code> が構文・型・異由来上書き防止（競合する <code>llm_candidate</code> の上書き遮断）・<code>archsig.lock</code> の鮮度を確認し、<code>archsig-ir</code> が 8 要素の不変な中間表現 <code>UnifiedIR</code> を生成します。</p>
     </div>
 
     <div class="pipeline-arrow" aria-hidden="true">
@@ -154,8 +154,8 @@ llmsLabel: "ArchSig Architecture: Unified DSL, UnifiedIR & SHIGURE Engine (JA)"
 
     <div class="engine-card is-featured">
       <span class="coord" style="color:var(--seiji-bright);">STEP 03 // 自動ルーティング</span>
-      <h3>式の性質を見分け、25 の厳密バックエンドへ自動振り分け</h3>
-      <p style="margin-bottom:0;"><code>archsig-compiler</code> が制約を <code>Finite</code>・<code>AffineZ/Q/Fp</code>・<code>Polynomial</code> へ分類し、独立な部分問題を切り出してキャッシュを活用しながら最適なバックエンドへ振り分けます。</p>
+      <h3>式の性質を見分け、38 の厳密バックエンドへ自動振り分け</h3>
+      <p style="margin-bottom:0;"><code>archsig-compiler</code> が制約を <code>Finite</code>・<code>AffineZ/Q/Fp</code>・<code>Polynomial</code> へ分類し、独立な部分問題の切り出しや境界変数への局所消去の自動切替を行いながら、部分グラフキャッシュ付きで 38 の厳密バックエンドへ振り分けます。</p>
     </div>
 
     <div class="pipeline-arrow" aria-hidden="true">
@@ -164,15 +164,15 @@ llmsLabel: "ArchSig Architecture: Unified DSL, UnifiedIR & SHIGURE Engine (JA)"
 
     <div class="engine-grid" style="margin-top:0;">
       <div class="engine-card is-featured">
-        <span class="coord" style="color:var(--seiji-bright);">STEP 04a // 3 値評価と影響範囲 — archsig-eval</span>
+        <span class="coord" style="color:var(--seiji-bright);">STEP 04a // 3 値評価・QA 設計・影響範囲 — archsig-eval</span>
         <h3><code>missing</code> / <code>none</code> / <code>complete</code> の厳密評価</h3>
-        <p style="margin-bottom:0;">強クリーネ 3 値論理で <code>established</code> / <code>refuted</code> / <code>undetermined</code> を返し、矛盾の核（MUS）抽出・最小観測計画（<code>plan-obs</code>）・変更影響の絞り込みを行います。</p>
+        <p style="margin-bottom:0;">強クリーネ 3 値論理で <code>established</code> / <code>refuted</code> / <code>undetermined</code> を返し、矛盾の核（MUS）抽出・Law 駆動 QA テスト仕様（<code>--test-cases</code> / <code>--coverage</code>）・最小観測計画・ハンク粒度の影響抽出を行います。</p>
       </div>
 
       <div class="engine-card is-featured">
         <span class="coord" style="color:var(--seiji-bright);">STEP 04b // 厳密求解コア — archsig-shigure</span>
-        <h3><code>Z</code> / <code>Q</code> / <code>Fp</code>・多項式の厳密求解</h3>
-        <p style="margin-bottom:0;">浮動小数点を使わずに最小修復（Ariadne）・不能根拠（<code>empty_witness</code>）・複数 PR 合流を計算します。並行状態遷移は <code>archsig-tla</code> で TLA+/TLC と往復できます。</p>
+        <h3><code>Z</code> / <code>Q</code> / <code>Fp</code>・有界整数・トレース最小モデル復元の厳密求解</h3>
+        <p style="margin-bottom:0;">浮動小数点を使わずに最小変更範囲の修復・有界整数／差分不等式・厳密 <code>Q</code> 不等式・構造再利用（<code>--from</code>）・複数 PR 合流・入出力トレースからの最小モデル復元（ハンケル復元）を計算します。並行状態遷移は <code>archsig-tla</code> で TLA+/TLC と往復できます。</p>
       </div>
     </div>
 
@@ -182,8 +182,8 @@ llmsLabel: "ArchSig Architecture: Unified DSL, UnifiedIR & SHIGURE Engine (JA)"
 
     <div class="engine-card is-featured">
       <span class="coord" style="color:var(--seiji-bright);">STEP 05 // 監査可能な出力</span>
-      <h3>1 行 JSON（<code>archsig.response/1</code>）・<code>-H</code> 要約・型付きハンドル</h3>
-      <p style="margin-bottom:0;"><code>archsig-common</code> と <code>archsig-cli</code> が正規 JSON、人間向け要約（<code>-H</code>）、型付きハンドル（<code>h_...</code>）、証跡（<code>evidence.json</code>）、終了コード（<code>0 / 1 / 2</code>）を出力します。</p>
+      <h3>1 行 JSON（<code>archsig.response/1</code>）・<code>-H</code> 要約・改ざん検知つき証跡</h3>
+      <p style="margin-bottom:0;"><code>archsig-common</code> と <code>archsig-cli</code> が正規 JSON（<code>--jobs N</code> 並列でもバイト単位一致）、人間向け要約（<code>-H</code>）、型付きハンドル（<code>h_...</code>）、自己ダイジェスト検証済み証跡（<code>evidence.json</code>）、終了コード（<code>0 / 1 / 2</code>）を出力します。</p>
     </div>
   </div>
 </section>
@@ -193,8 +193,8 @@ llmsLabel: "ArchSig Architecture: Unified DSL, UnifiedIR & SHIGURE Engine (JA)"
     <div class="arch-next-grid">
       <a class="arch-next-card" href="../features/">
         <span class="coord">CAPABILITIES</span>
-        <h3>全 31 機能を見る →</h3>
-        <p>SHIGURE エンジンが支える 5 領域・31 機能の一覧。</p>
+        <h3>全 32 機能を見る →</h3>
+        <p>SHIGURE エンジンが支える 5 領域・32 機能の一覧。</p>
       </a>
       <a class="arch-next-card" href="../docs/dsl/">
         <span class="coord">DOCS // DSL</span>

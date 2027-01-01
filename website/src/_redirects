@@ -25,7 +25,7 @@
 /aat/representations-and-effects/* /aat/ch14-transport-along-readings/ 301
 /aat/canonical-examples-and-readings/* /aat/ 301
 
-# Legacy ArchSig v0.5.0 routes -> ArchSig v0.6.0 product & docs structure
+# Legacy ArchSig v0.5.0 routes -> ArchSig v0.6.x product & docs structure
 /archsig/examples/* /archsig/quickstart/ 301
 /archsig/getting-started/* /archsig/quickstart/ 301
 /archsig/concepts/* /archsig/docs/concepts/ 301

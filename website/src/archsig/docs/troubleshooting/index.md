@@ -3,15 +3,15 @@ layout: archsig.njk
 lang: en
 navSection: docs
 docsLayout: true
-title: "Troubleshooting — ArchSig v0.6.0"
+title: "Troubleshooting — ArchSig v0.6.1"
 heading: "Troubleshooting, Boundaries & Glossary"
 eyebrow: "DOCS // TROUBLESHOOTING"
-description: "Complete diagnostic reference for ArchSig v0.6.0: all 26 UndeterminedCode reasons, 5 non-confusion rules, all 50 SHIGURE limits, common CLI diagnostics, and EN/JA glossary."
+description: "Complete diagnostic reference for ArchSig v0.6.1: all 26 UndeterminedCode reasons, 5 non-confusion rules, all 50 SHIGURE limits, common CLI diagnostics, 7 production scaling habits, release checksums, and EN/JA glossary."
 order: 216
 llmsLabel: "ArchSig Docs: Troubleshooting & Limits (EN)"
 ---
 
-> **What you will learn**: Use this page whenever ArchSig returns `undetermined` (exit `2`), hits a solver limit, or reports a CLI/DSL error. It lists all 26 `UndeterminedCode`s with concrete fixes, all 50 `--limit` keys, common error recipes, and an EN/JA glossary.
+> **What you will learn**: Use this page whenever ArchSig returns `undetermined` (exit `2`), hits a solver limit, or reports a CLI/DSL error. It lists all 26 `UndeterminedCode`s with concrete fixes, all 50 `--limit` keys, common error recipes, 7 production scaling habits, release archive checksum verification, and an EN/JA glossary.
 
 ## 1. All 26 Undetermined Reason Codes (`UndeterminedCode`, exit `2`)
 
@@ -102,9 +102,44 @@ Override any limit with `limit KEY = N;` in `archsig.workspace` or repeatable `-
 - **`modular_domain_expansion_leak` (`compose --compare-reading --coeff-target` exit `1`)**: Quantizing linear `when`-guards to `Fp(p)` made mutually exclusive operations overlap on new concrete inputs (`detail.leaked_witness_vectors`) or broke unique output assignment (`value_map_descends: false`).
 - **`derived_intersection_tor1_nonzero` (`solve --diagnose` warning)**: A common solution exists, but multiple `invariant` groups overlap redundantly (`detail.witness_polys`, `evidence.json` `derived_tor1`), making the design fragile under small spec edits.
 - **`spectral_mode_mismatch` / `spectral_monodromy_obstruction` (`compose --compare-reading` exit `1` / `plan-obs --interpretation` warning)**: Coarse and fine linear transition operators have incompatible frame-invariant eigenmodes (`spectral_mode_mismatch`), or branches varying with a scalar parameter swap eigenvalues so no single global mode can be selected (`spectral_monodromy_obstruction`).
+- **`duplicate_field_assignment` / `cross_origin_overwrite_blocked` (exit `65`)**: Duplicate field assignments inside the same `subject`/`update` block, or conflicting `llm_candidate` overwrites on a `static_analysis`/`human_adopted` definite slot in the same snapshot, are rejected fail-closed. Prefer `archsig record` over hand-editing `.archmap`, record disagreements with `--candidate`, and resolve via `archsig triage` (or `triage --compare` -> `record --adopt` across observer snapshots) or record a new snapshot with `--extends`.
+- **`goal_references_pre_state_of_allowed_slot` / `out_of_scope_subject_violations` (`solve` exit `1`)**: Leaving an `allow`-targeted field unprimed (`x.f`) inside `goal`/`invertible` constrains the pre-change state; always prime post-change targets as `x.f'`. When multiple subjects simultaneously violate an invariant under a single-subject `change`, use `solve --each-violating` for independent multi-subject repair or follow the emitted per-subject `--bind p=@snap/subj` commands in `next_actions[]`.
 - **IR subgraph DAG cache (`.archsig/cache/subgraph/`)**: Reuses verified per-patch summaries after localized edits while keeping `stdout` and `evidence.json` byte-for-byte identical to `--no-cache`.
 
-## 5. EN / JA Quick Glossary
+## 5. Production Modeling & Scaling Quick Guide
+
+Use this checklist when scaling ArchSig from a small prototype to a multi-hundred-file production repository:
+
+| Goal | Recommended Practice | Primary Flag / Construct |
+| --- | --- | --- |
+| Exact file/line locations in reports | Model one `subject` per file, service, or component rather than merging unrelated files under one anchor. | `subject x: T by o_file` |
+| Prevent PR diff fan-out | Anchor the snapshot base origin (`o_base`) to a low-churn manifest (`Cargo.toml`, `package.json`, etc.) and pipe unified diffs at hunk precision. | `git diff -U0 \| archsig diff --impact --changed-diff -` |
+| Scale nested `forall` rules | Lift outer quantifiers into invariant parameters (e.g., `invariant check(s: System, m: Owned<Module, s>)`) so budgets reset per tuple and parallelize deterministically. | `--jobs N` |
+| Verify 257+ subjects cleanly | Raise `max_enum_points` (default `256`) alongside parallel workers, or persist it in `archsig.workspace`. | `--limit max_enum_points=4096 --jobs 4` |
+| Separate CI blockers from advisories | Split rules across purpose-specific `law` modules and mark mandatory gates `required` vs. recommended checks `optional`. | `--law-module`, `verify --include-optional` |
+| Guard deterministic facts & converge drift | Record extractor output as `static_analysis` (activating `cross_origin_overwrite_blocked`), isolate AI readings as `llm_candidate`, compare observers, and promote confirmed picks. | `triage --compare` → `record --adopt` |
+| Choose full vs. incremental `verify` | Run full `verify` on small scalar workspaces; use `verify --from-diff` and `plan-obs --test-cases --from-diff` for heavy quantified models, QA compression, and `unmodeled_changed_path` isolation. | `verify --from-diff`, `--test-cases --from-diff` |
+
+## 6. Release Archives & Checksum Verification
+
+ArchSig `v0.6.1` publishes four prebuilt platform archives plus `SHA256SUMS.txt` on GitHub Releases:
+
+- `archsig-v0.6.1-linux-x86_64.tar.gz` (Linux x86_64)
+- `archsig-v0.6.1-linux-arm64.tar.gz` (Linux arm64)
+- `archsig-v0.6.1-macos-arm64.tar.gz` (macOS Apple Silicon; on Intel x86_64 macOS, build from source with `cargo build --release` under `tools/archsig/`)
+- `archsig-v0.6.1-windows-x86_64.zip` (Windows x86_64)
+
+Verify any downloaded archive against `SHA256SUMS.txt` before extracting:
+
+```sh
+# Linux
+sha256sum -c SHA256SUMS.txt --ignore-missing
+
+# macOS (Apple Silicon)
+shasum -a 256 -c SHA256SUMS.txt --ignore-missing
+```
+
+## 7. EN / JA Quick Glossary
 
 | English | Japanese | Role |
 | --- | --- | --- |

@@ -20,7 +20,7 @@ llmsLabel: "Why ArchSig (EN)"
     </p>
     <div class="pane-actions">
       <a class="btn btn-arch-primary" href="../quickstart/">Try in 5 Minutes →</a>
-      <a class="btn btn-arch-ghost" href="../features/">Explore 31 Features</a>
+      <a class="btn btn-arch-ghost" href="../features/">Explore 32 Features</a>
       <a class="btn btn-arch-ghost" href="{{ site.archsigReleaseUrl }}" target="_blank" rel="noopener noreferrer">Download {{ site.archsigVersion }} ↗</a>
     </div>
   </div>
@@ -33,7 +33,7 @@ llmsLabel: "Why ArchSig (EN)"
         <span class="coord">01 // 12 REASONS</span>
         <h2>12 Properties of ArchSig</h2>
       </div>
-      <a class="btn btn-arch-ghost" href="../features/" style="color:var(--kurotetsu); border-color:var(--rule-arch-strong);">See All 31 Capabilities →</a>
+      <a class="btn btn-arch-ghost" href="../features/" style="color:var(--kurotetsu); border-color:var(--rule-arch-strong);">See All 32 Capabilities →</a>
     </div>
 
     <div class="cap-grid">
@@ -41,7 +41,7 @@ llmsLabel: "Why ArchSig (EN)"
         <span class="coord">01 // LANGUAGE-AGNOSTIC</span>
         <h3>Independent of languages &amp; frameworks</h3>
         <p style="margin:0;">
-          Computes over a dedicated DSL rather than parsing source code directly. One Law covers stacks mixing backend, frontend, SQL, and config files.
+          Computes over a dedicated DSL rather than parsing source code directly. One Law covers stacks mixing backend, frontend, SQL, Terraform, Kubernetes YAML, and config files.
         </p>
       </article>
 
@@ -49,7 +49,7 @@ llmsLabel: "Why ArchSig (EN)"
         <span class="coord">02 // SINGLE BINARY</span>
         <h3>Rust binary with zero runtime dependencies</h3>
         <p style="margin:0;">
-          Distributed as a single native binary for macOS, Linux, and Windows. No JVM, Python, or external solver setup is required—runs directly locally or in CI.
+          Distributed as a single native binary for Apple Silicon macOS (<code>arm64</code>), Linux (<code>x86_64</code>/<code>arm64</code>), and Windows (<code>x86_64</code>)—plus source builds via Cargo. No JVM, Python, or external solver setup is required.
         </p>
       </article>
 
@@ -57,7 +57,7 @@ llmsLabel: "Why ArchSig (EN)"
         <span class="coord">03 // LAWS AS ASSETS</span>
         <h3>Written Laws accumulate as project assets</h3>
         <p style="margin:0;">
-          Carry Laws written during design into test selection, verification, repair, and spec-change impact. Unlike throwaway prompts or stale design docs, Laws stay active and compound over time.
+          Carry Laws written during design into Law-driven QA test design, verification, repair, and spec-change impact. Unlike throwaway prompts or stale design docs, Laws stay active and compound over time.
         </p>
       </article>
 
@@ -65,15 +65,15 @@ llmsLabel: "Why ArchSig (EN)"
         <span class="coord">04 // EXACT ARITHMETIC</span>
         <h3>Zero floating-point rounding drift</h3>
         <p style="margin:0;">
-          Computes exactly over integers (<code>Z</code>), rationals (<code>Q</code>), finite fields (<code>Fp</code>), and sets. Billing splits and quota checks never suffer rounding errors or silent truncation.
+          Computes exactly over integers (<code>Z</code>), rationals (<code>Q</code>), finite fields (<code>Fp</code>), and sets—including bounded integer inequalities and strict <code>Q</code> inequalities—with zero rounding drift.
         </p>
       </article>
 
       <article class="cap-cell">
         <span class="coord">05 // AI-NATIVE</span>
-        <h3>6 bundled SKILLs for AI coding agents</h3>
+        <h3>7 bundled SKILLs for AI coding agents</h3>
         <p style="margin:0;">
-          Drop the bundled SKILLs into Claude Code, Codex, Cursor, or Antigravity. Commands return 1-line JSON and structured <code>next_actions</code> so agents act on computed facts instead of guesses.
+          Drop the 7 bundled SKILLs (including <code>archsig-test-design</code>) into Claude Code, Codex, Cursor, or Antigravity. Commands return 1-line JSON and structured <code>next_actions</code> so agents act on computed facts instead of guesses.
         </p>
       </article>
 
@@ -89,7 +89,7 @@ llmsLabel: "Why ArchSig (EN)"
         <span class="coord">07 // MINIMAL REPAIRS</span>
         <h3>Computes minimal repairs, not just errors</h3>
         <p style="margin:0;">
-          Keep fixed parts untouched while computing the smallest, lowest-cost repair candidate. When no repair exists, ArchSig reports which Laws conflict.
+          Keep fixed parts untouched while computing minimal-delta or lowest-cost repairs—including multi-subject batch repair (<code>--each-violating</code>) and structural reuse (<code>--from</code>). When no repair exists, ArchSig reports which Laws conflict.
         </p>
       </article>
 
@@ -97,7 +97,7 @@ llmsLabel: "Why ArchSig (EN)"
         <span class="coord">08 // MULTI-PR MERGES</span>
         <h3>Catch parallel PR collisions before merge</h3>
         <p style="margin:0;">
-          PRs that pass tests individually can still break shared properties when merged. Check merge safety, API-preserving internal refactors, and intermediate rollout steps up front.
+          PRs that pass tests individually—even 3+ disjoint branches—can still break shared properties when merged. Check merge safety, API-preserving internal refactors, and intermediate rollout steps up front.
         </p>
       </article>
 
@@ -105,7 +105,7 @@ llmsLabel: "Why ArchSig (EN)"
         <span class="coord">09 // CODE TRACKING</span>
         <h3>Tracks line shifts and prevents model drift</h3>
         <p style="margin:0;">
-          Observed values anchor to files, line ranges, and SHA-256 hashes. Routine line shifts relocate automatically, and only real code edits flag impacted Laws.
+          Observed values anchor to files, line ranges, and SHA-256 hashes. Routine line shifts relocate automatically, and hunk-precise diff impact (<code>--changed-diff -</code>) flags only affected Laws.
         </p>
       </article>
 
@@ -113,7 +113,7 @@ llmsLabel: "Why ArchSig (EN)"
         <span class="coord">10 // SOURCE SEPARATION</span>
         <h3>Separate static analysis from AI readings</h3>
         <p style="margin:0;">
-          Tracks whether each value came from static analysis, runtime logs, AI reading, or human sign-off. When sources disagree, ArchSig isolates the minimal conflicting set.
+          Blocks silent <code>llm_candidate</code> overwrites of <code>static_analysis</code> facts, compares multiple observer snapshots (<code>triage --compare</code>), isolates minimal conflict sets, and promotes human sign-off via <code>record --adopt</code>.
         </p>
       </article>
 
@@ -121,7 +121,7 @@ llmsLabel: "Why ArchSig (EN)"
         <span class="coord">11 // TLA+ BRIDGE</span>
         <h3>Export to TLA+ (TLC) and ingest results</h3>
         <p style="margin:0;">
-          Export concurrent state transitions directly to TLA+ for TLC checking, then ingest verdicts and counterexample traces back into <code>.archmap</code> without maintaining duplicate models by hand.
+          Export multi-entity guarded state transitions directly to TLA+ for TLC checking, ingest 6-outcome verdicts (safety, deadlock, liveness, bounds), and auto-derive regression test specs (<code>--from-tla</code>).
         </p>
       </article>
 
@@ -129,7 +129,7 @@ llmsLabel: "Why ArchSig (EN)"
         <span class="coord">12 // HTML VISUALIZATION</span>
         <h3>Offline interactive diagrams in any browser</h3>
         <p style="margin:0;">
-          Generate a single HTML file linking Laws to real source lines. Opens offline with zero server setup for design reviews and onboarding.
+          Generate a single HTML file linking Layer 1 code structure to Layer 2+ Law geometry. Opens offline with zero server setup for design reviews and onboarding.
         </p>
       </article>
     </div>
@@ -169,7 +169,7 @@ llmsLabel: "Why ArchSig (EN)"
             <td>Ad-hoc prompts per phase</td>
             <td>Focused on state-model checks</td>
             <td>Per-theorem proofs</td>
-            <td class="col-archsig">Carry shared Laws across design, tests, verification, repair &amp; spec changes</td>
+            <td class="col-archsig">Carry shared Laws across design, QA tests, verification, repair &amp; spec changes</td>
           </tr>
           <tr>
             <td><strong>Primary target</strong></td>
@@ -185,7 +185,7 @@ llmsLabel: "Why ArchSig (EN)"
             <td>Does this diff look reasonable?</td>
             <td>Does this state machine stay safe?</td>
             <td>Can this theorem be proved?</td>
-            <td class="col-archsig">What designs, tests, repairs, merges, or impacts follow from these Laws?</td>
+            <td class="col-archsig">What designs, QA tests, repairs, merges, or impacts follow from these Laws?</td>
           </tr>
           <tr>
             <td><strong>Test design &amp; fault separation</strong></td>
@@ -193,7 +193,7 @@ llmsLabel: "Why ArchSig (EN)"
             <td>Heuristic generation (no guarantee)</td>
             <td>Counterexample traces only</td>
             <td>Out of scope</td>
-            <td class="col-archsig">Finds fault-separating inputs &amp; checks test reductions for blind spots (<code>plan-obs</code>)</td>
+            <td class="col-archsig">Derives Evaluator-verified QA specs, coverage blind spots &amp; PR/TLC regressions (<code>plan-obs --test-cases</code> / <code>--coverage</code>)</td>
           </tr>
           <tr>
             <td><strong>Repair search</strong></td>
@@ -201,7 +201,7 @@ llmsLabel: "Why ArchSig (EN)"
             <td>Best-effort text suggestions</td>
             <td>Counterexample only (no repair solver)</td>
             <td>Constructed manually per case</td>
-            <td class="col-archsig">Minimal-scope &amp; lowest-cost repairs plus obstruction proofs (<code>solve</code>)</td>
+            <td class="col-archsig">Minimal-scope &amp; lowest-cost repairs, batch multi-subject fixes &amp; obstruction proofs (<code>solve</code>)</td>
           </tr>
           <tr>
             <td><strong>Multi-PR merge safety</strong></td>
@@ -209,7 +209,7 @@ llmsLabel: "Why ArchSig (EN)"
             <td>Often misses cross-PR interactions</td>
             <td>Must be modeled separately per case</td>
             <td>Constructed manually per case</td>
-            <td class="col-archsig">Checks parallel PR composition &amp; internal replacements (<code>compose</code>)</td>
+            <td class="col-archsig">Checks 2-way &amp; 3+ branch parallel PR composition &amp; internal replacements (<code>compose</code>)</td>
           </tr>
           <tr>
             <td><strong>Spec change &amp; impact</strong></td>
@@ -217,7 +217,7 @@ llmsLabel: "Why ArchSig (EN)"
             <td>Natural-language impact guesses</td>
             <td>Manual model update &amp; re-check</td>
             <td>Manual theorem &amp; proof rewrite</td>
-            <td class="col-archsig">Pinpoints impacted Laws to decide keep vs. redesign (<code>diff --impact</code>)</td>
+            <td class="col-archsig">Pinpoints hunk-precise impacted Laws &amp; runs incremental checks (<code>diff --impact --changed-diff -</code>)</td>
           </tr>
           <tr>
             <td><strong>Unread code handling</strong></td>
@@ -233,7 +233,7 @@ llmsLabel: "Why ArchSig (EN)"
             <td>Probabilistic; varies across runs</td>
             <td>Deterministic on the hand-written model</td>
             <td>Kernel-checked mathematical proof</td>
-            <td class="col-archsig">Deterministic 3-valued verdicts with auditable <code>evidence</code></td>
+            <td class="col-archsig">Deterministic 3-valued verdicts with tamper-checked <code>evidence</code></td>
           </tr>
         </tbody>
       </table>
@@ -250,7 +250,7 @@ llmsLabel: "Why ArchSig (EN)"
       </div>
       <div class="pane-actions">
         <a class="btn btn-arch-primary" href="../quickstart/">Try in 5 Minutes →</a>
-        <a class="btn btn-arch-ghost" href="../features/">Explore 31 Features</a>
+        <a class="btn btn-arch-ghost" href="../features/">Explore 32 Features</a>
         <a class="btn btn-arch-ghost" href="../architecture/">Under the Hood</a>
       </div>
     </div>

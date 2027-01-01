@@ -4,7 +4,7 @@ lang: ja
 navSection: quickstart
 docsLayout: false
 title: "クイックスタート — 5 分で試す ArchSig"
-description: "ArchSig v0.6.0 を 5 分で体験。設計探索・テスト設計（観測計画）・実装検証と最小修正・仕様変更の影響確認まで、開発サイクル全体を一周します。"
+description: "ArchSig v0.6.1 を 5 分で体験。設計探索・Law 駆動 QA テスト設計（観測計画）・実装検証と最小修正・仕様変更の影響確認まで、開発サイクル全体を一周します。"
 order: 254
 llmsLabel: "ArchSig Quick Start (JA)"
 ---
@@ -54,24 +54,24 @@ $archsig-spec-check で src/ が設計ルールを満たすか確認して。
 違反があれば該当ファイルと行番号と最小修正案を教えて。</pre>
         </div>
         <div class="pane-actions" style="margin-top:14px;">
-          <a class="btn btn-arch-primary" href="../skills/">同梱 AI SKILL 6 本をセットアップ →</a>
+          <a class="btn btn-arch-primary" href="../skills/">同梱 AI SKILL 7 本をセットアップ →</a>
         </div>
       </div>
 
       <div class="cap-cell">
         <span class="coord">CLI 体験コース // 5 分</span>
         <h3><code>/tmp/demo-archsig</code> で開発サイクルを一周する</h3>
-        <p><code>bin/archsig</code> に <code>PATH</code> を通す（またはソースからビルド）して動作確認し、下の STEP 0〜4 を順に実行します：</p>
+        <p>配布アーカイブ（<code>macos-arm64</code>・<code>linux-x86_64</code>・<code>linux-arm64</code>・<code>windows-x86_64</code>。Intel macOS はソースビルド）を展開して <code>bin/archsig</code> に <code>PATH</code> を通し、下の STEP 0〜4 を順に実行します：</p>
         <div class="code-block-wrap">
           <div class="code-block-bar">
             <span>動作確認 / ソースビルド</span>
             <button class="copy-btn" type="button" data-copy-code data-copied-label="コピー済み">コピー</button>
           </div>
 <pre class="qs-code">archsig version
-<span class="tok-muted"># ソースからビルドする場合:</span>
+<span class="tok-muted"># ソースからビルドする場合（Rust 2024 edition）:</span>
 cargo build --manifest-path tools/archsig/Cargo.toml --release --locked</pre>
         </div>
-        <p style="margin-top:12px; margin-bottom:0; font-size:0.84rem; color:var(--sumi-soft);">チェックサム確認や環境別の注意点は <a href="../docs/troubleshooting/">トラブルシューティング</a> へ。</p>
+        <p style="margin-top:12px; margin-bottom:0; font-size:0.84rem; color:var(--sumi-soft);"><code>SHA256SUMS.txt</code> の検証や環境別の注意点は <a href="../docs/troubleshooting/">トラブルシューティング</a> へ。</p>
       </div>
     </div>
   </div>
@@ -232,7 +232,7 @@ archsig plan-obs --from &lt;h_ver_...&gt; -H</pre>
 <pre class="qs-code"><span class="tok-type">[ESTABLISHED]</span> plan-obs — exit 0
 Next observation needed: <span class="tok-str">m_intro.budget</span>  (1 missing slot settles the verdict)</pre>
         </div>
-        <p class="arch-callout"><strong>テスト設計のポイント：</strong>「どの入力・観測点を押さえれば判定が確定するか」を計算で導けます。テスト削減時の見逃し検算（<code>plan-obs --check-fibers</code>）も同じ枠組みで行えます。</p>
+        <p class="arch-callout"><strong>テスト設計のポイント：</strong>「どの入力・観測点を押さえれば判定が確定するか」を計算で導けます。Law 駆動 QA テスト仕様導出（<code>plan-obs --test-cases</code>）・盲点診断（<code>--coverage</code>）・テスト削減の見逃し検算（<code>--check-fibers</code>）も同じ枠組みで行えます。</p>
       </div>
 
       <div class="qs-step">
@@ -291,7 +291,7 @@ archsig diff v2 v3 -H             <span class="tok-type"># invariant_fixed を�
           <span class="qs-step-num">STEP 4 // 04 仕様変更</span>
           <h3>仕様変更の影響を特定し、設計を維持するか再設計するか判定する</h3>
         </div>
-        <p>シーズン更新で <code>config/season2.json</code> の予算が <code>100 → 120</code> に変わったとします。<code>status --freshness</code> と <code>diff --impact</code> で影響を受ける Law だけを抽出し、新スナップショット <code>v4</code> を検証します：</p>
+        <p>シーズン更新で <code>config/season2.json</code> の予算が <code>100 → 120</code> に変わったとします。<code>status --freshness</code> と <code>diff --impact</code>（実リポジトリでは <code>git diff -U0 | archsig diff --impact --changed-diff -</code> でハンク粒度抽出）で影響を受ける Law だけを抽出し、新スナップショット <code>v4</code> を検証します：</p>
         <div class="code-block-wrap">
           <div class="code-block-bar">
             <span>仕様変更の影響確認と次サイクル</span>
@@ -325,21 +325,21 @@ archsig solve --change MissionRules.rebalance_reward --snapshot v4 --optimize sc
     <div class="arch-section-head" style="border-bottom-color:var(--kurotetsu-rule);">
       <div>
         <span class="coord">03 // 実プロジェクトへ広げる</span>
-        <h2 style="color:#f4f7fa;">複数 PR 合流、API 保存リファクタ、CI まで同じエンジンで。</h2>
+        <h2 style="color:#f4f7fa;">複数 PR 合流、本番硬化、QA テスト設計、CI まで同じエンジンで。</h2>
       </div>
       <span class="coord">人間向けは -H · CI / AI 向けは JSON</span>
     </div>
     <p class="arch-manifesto-sub" style="margin-bottom:16px;">
-      同梱の 31 シナリオ（<code>compose --merge</code>・<code>compose --internal-replace</code>・トリアージ等）を一括検証できます。詳細は <a href="../architecture/" style="color:var(--seiji-bright); text-decoration:underline;">アーキテクチャ</a> と <a href="../docs/concepts/" style="color:var(--seiji-bright); text-decoration:underline;">基本概念</a> を参照してください：
+      同梱の 37 ケース（<code>UC-1..UC-12</code>・<code>profile-production-hardening</code>・負例検証。Python / <code>jq</code> 不要）を一括検証できます。詳細は <a href="../architecture/" style="color:var(--seiji-bright); text-decoration:underline;">アーキテクチャ</a> と <a href="../docs/concepts/" style="color:var(--seiji-bright); text-decoration:underline;">基本概念</a> を参照してください：
     </p>
     <div class="code-block-wrap">
       <div class="code-block-bar">
-        <span>全 31 シナリオの一括スモークテスト</span>
+        <span>全 37 ケースの一括スモークテスト</span>
         <button class="copy-btn" type="button" data-copy-code data-copied-label="コピー済み">コピー</button>
       </div>
-<pre class="qs-code"><span class="tok-muted"># 同梱の実践シナリオアセット（全 31 ケース）を一時ディレクトリで一括検証</span>
+<pre class="qs-code"><span class="tok-muted"># 同梱の実践シナリオアセット（全 37 ケース：UC-1..UC-12 + profile-production-hardening + 負例）を一括検証</span>
 sh skills/_shared/scripts/verify-assets.sh ./bin/archsig /tmp/archsig-smoke
-<span class="tok-type"># -&gt; ALL CHECKS PASSED (31 cases)</span></pre>
+<span class="tok-type"># -&gt; ALL CHECKS PASSED (37 cases)</span></pre>
     </div>
   </div>
 </section>
@@ -349,13 +349,13 @@ sh skills/_shared/scripts/verify-assets.sh ./bin/archsig /tmp/archsig-smoke
     <div class="arch-next-grid">
       <a class="arch-next-card" href="../skills/">
         <span class="coord">AI AGENT WORKFLOW</span>
-        <h3>同梱 AI SKILL 6 本 →</h3>
-        <p>Claude Code・Codex・Cursor・Antigravity に配置して、手元のリポジトリで検証を始める。</p>
+        <h3>同梱 AI SKILL 7 本 →</h3>
+        <p><code>archsig-test-design</code> を含む 7 本の SKILL を Claude Code・Codex・Cursor・Antigravity へ配置。</p>
       </a>
       <a class="arch-next-card" href="../docs/use-cases/">
         <span class="coord">PRACTICAL PLAYBOOKS</span>
-        <h3>実践ユースケース 12 選 →</h3>
-        <p>テスト設計・最適化、複数 PR マージ、API を保つリファクタ、TLA+ 連携まで。</p>
+        <h3>実践ユースケース 13 選 →</h3>
+        <p>Law 駆動 QA・結合修復・3 枝 PR マージ・IaC 本番硬化・TLA+ 連携まで。</p>
       </a>
       <a class="arch-next-card" href="../docs/cli/">
         <span class="coord">MANUAL // REFERENCE</span>

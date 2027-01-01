@@ -14,7 +14,7 @@ SEO 用の `sitemap.xml`・`llms.txt`・`hreflang` は Eleventy collections と 
 
 | EN Route | JA Route | Layout | Role |
 | --- | --- | --- | --- |
-| `/` | `/ja/` | `portal.njk` | 50/50 スプリットポータル（左：SHIGURE Research / 右：ArchSig v0.6.0）＋ 下段に Featured Outreach & Profile |
+| `/` | `/ja/` | `portal.njk` | 50/50 スプリットポータル（左：SHIGURE Research / 右：ArchSig v0.6.1）＋ 下段に Featured Outreach & Profile |
 | `/outreach/` | `/ja/outreach/` | `portal.njk` + `outreach.css` | 一次発信ハブ（論文個別ページ・自前ブログ記事一覧・Atom フィード導線） |
 | `/outreach/papers/<slug>/` | `/ja/outreach/papers/<slug>/` | `paper.njk` | 論文個別ページ（`shigure` / `rising-sea` / `saga`：arXiv・Zenodo リンク、公式要旨・目次、BibTeX） |
 | `/outreach/blog/<slug>/` | `/ja/outreach/blog/<slug>/` | `blog-post.njk` | 自前ブログ記事（SAGA 以降全 30 本・KaTeX・ローカル図表・JSON-LD・連載ナビ） |
@@ -62,20 +62,20 @@ SEO 用の `sitemap.xml`・`llms.txt`・`hreflang` は Eleventy collections と 
 | `/aat/related-work/` | `/ja/aat/related-work/` | `research.njk` (`monographLayout`) | Related Work and Novelty |
 | `/aat/status/` | `/ja/aat/status/` | `research.njk` | Lean 4 Verification Status（`Formal/SHIGURE/` 基準・全 221 定理対応索引を統合） |
 
-## 3. サイトB：ArchSig v0.6.0（現代和建築のプロダクトサイト）
+## 3. サイトB：ArchSig v0.6.1（現代和建築のプロダクトサイト）
 
-ヘッダーナビ: `Why` / `Features` / `Architecture` / `Quick Start` / `SKILLs` / `Docs` ｜ 右端: `EN / 日本語` + `Research ↗`
+ヘッダーナビ: `Why` / `Features` / `Architecture` / `Quick Start` / `SKILLs` / `Docs` ｜ 右端: `EN / 日本語` + `Research (AAT) ↗`
 
 ### プロダクト面（6ページ × 日英）
 
 | EN Route | JA Route | Layout | Role |
 | --- | --- | --- | --- |
-| `/archsig/` | `/ja/archsig/` | `archsig.njk` | Landing（ヒーロー・ワークフロー図・4大機能サマリ・インストール・各面導線） |
+| `/archsig/` | `/ja/archsig/` | `archsig.njk` | Landing（ヒーロー・Law 解説・4 フェーズ開発サイクル図・3 ステップ・ダウンロード・各面導線） |
 | `/archsig/why/` | `/ja/archsig/why/` | `archsig.njk` | Why ArchSig?（`WHY_ARCHSIG.{md,jp.md}`） |
-| `/archsig/features/` | `/ja/archsig/features/` | `archsig.njk` | Features（6大機能領域：verify / plan-obs / solve / compose / diff・triage / TLA+・可視化） |
+| `/archsig/features/` | `/ja/archsig/features/` | `archsig.njk` | Features（5領域・32機能：スキーマ・観測・QAテスト設計・修復・複数PR・TLA+連携） |
 | `/archsig/architecture/` | `/ja/archsig/architecture/` | `archsig.njk` | Architecture（三層分離・Unified DSL 7プリミティブ・Rust SHIGURE エンジン・`archsig.lock` SSOT） |
-| `/archsig/quickstart/` | `/ja/archsig/quickstart/` | `archsig.njk` | Quick Start（最初の5分・billing デモ：`02-quickstart.md`） |
-| `/archsig/skills/` | `/ja/archsig/skills/` | `archsig.njk` | Bundled SKILLs（6本の同梱 SKILL ガイド・選択マトリクス・`archsig-visualize` 可視化デモ統合） |
+| `/archsig/quickstart/` | `/ja/archsig/quickstart/` | `archsig.njk` | Quick Start（最初の5分・mission デモ＋37ケース同梱アセット検証） |
+| `/archsig/skills/` | `/ja/archsig/skills/` | `archsig.njk` | Bundled SKILLs（7本の同梱 SKILL ガイド・選択マトリクス・セットアップ） |
 
 ### Docs ハブ（左サイドバー付き・7ページ × 日英）
 
@@ -84,7 +84,7 @@ SEO 用の `sitemap.xml`・`llms.txt`・`hreflang` は Eleventy collections と 
 | `/archsig/docs/` | `/ja/archsig/docs/` | `archsig.njk` (`docsLayout`) | Docs トップ（目的別読み順ガイド） |
 | `/archsig/docs/concepts/` | `/ja/archsig/docs/concepts/` | `archsig.njk` (`docsLayout`) | Concepts（三層分離・SSOT/`archsig.lock`・`undetermined` 規律） |
 | `/archsig/docs/dsl/` | `/ja/archsig/docs/dsl/` | `archsig.njk` (`docsLayout`) | Unified DSL & I/O（`.atoms` / `.law` / `.archmap` / `archsig.response/1`） |
-| `/archsig/docs/use-cases/` | `/ja/archsig/docs/use-cases/` | `archsig.njk` (`docsLayout`) | Use Cases（仕様検証・複数PRマージ・修復探索・段階移行） |
-| `/archsig/docs/tla/` | `/ja/archsig/docs/tla/` | `archsig.njk` (`docsLayout`) | TLA+ Bridge（`archsig tla export / ingest`） |
+| `/archsig/docs/use-cases/` | `/ja/archsig/docs/use-cases/` | `archsig.njk` (`docsLayout`) | Use Cases（全13シナリオ：仕様検証・QAテスト設計・複数PRマージ・本番硬化・段階移行） |
+| `/archsig/docs/tla/` | `/ja/archsig/docs/tla/` | `archsig.njk` (`docsLayout`) | TLA+ Bridge（`archsig tla export / ingest`・対応関係6区分） |
 | `/archsig/docs/cli/` | `/ja/archsig/docs/cli/` | `archsig.njk` (`docsLayout`) | CLI Reference（16コマンド・終了コード・スキーマ） |
-| `/archsig/docs/troubleshooting/` | `/ja/archsig/docs/troubleshooting/` | `archsig.njk` (`docsLayout`) | Troubleshooting（よくある詰まりと対処） |
+| `/archsig/docs/troubleshooting/` | `/ja/archsig/docs/troubleshooting/` | `archsig.njk` (`docsLayout`) | Troubleshooting（判定不能理由・計算上限・実運用ベストプラクティス） |

@@ -3,20 +3,20 @@ layout: archsig.njk
 lang: ja
 navSection: skills
 docsLayout: false
-title: "同梱 SKILL 6 本 — ArchSig v0.6.0"
-description: "ArchSig v0.6.0 の同梱 AI エージェント SKILL 6 本を Claude Code・Codex・Cursor・Antigravity に導入。手元のリポジトリで設計探索・テスト設計・実装検証・PR 合流・可視化を回す手順。"
+title: "同梱 SKILL 7 本 — ArchSig v0.6.1"
+description: "ArchSig v0.6.1 の同梱 AI エージェント SKILL 7 本を Claude Code・Codex・Cursor・Antigravity に導入。手元のリポジトリで設計探索・Law 駆動 QA テスト設計・実装検証・PR 合流・可視化を回す手順。"
 order: 255
 llmsLabel: "ArchSig Bundled SKILLs (JA)"
 ---
 <section class="arch-manifesto-hero surface-arch-dark">
   <div class="arch-shell">
     <div class="arch-meta-strip">
-      <span class="version-badge">AI AGENT WORKFLOW // 同梱 SKILL 6 本</span>
+      <span class="version-badge">AI AGENT WORKFLOW // 同梱 SKILL 7 本</span>
       <span class="coord">CLAUDE CODE · CODEX · CURSOR · ANTIGRAVITY</span>
     </div>
-    <h1 class="arch-display arch-display-ja">AI が読み、SHIGURE エンジンが解く。<br><span class="arch-accent">6 本の SKILL で開発を回す。</span></h1>
+    <h1 class="arch-display arch-display-ja">AI が読み、SHIGURE エンジンが解く。<br><span class="arch-accent">7 本の SKILL で開発を回す。</span></h1>
     <p class="arch-manifesto-sub">
-      同梱の 6 本の SKILL をエージェントに配置すれば、設計探索・テスト条件の選択・実装検証・最小修復・複数 PR 合流・HTML 可視化までを非破壊で回せます。判断は常に人間へ返します。
+      同梱の 7 本の SKILL をエージェントに配置すれば、設計探索・Law 駆動 QA テスト設計・仕様と本番硬化の検証・最小修復・複数 PR 合流・HTML 可視化までを非破壊で回せます。判断は常に人間へ返します。
     </p>
     <div class="pane-actions">
       <a class="btn btn-arch-primary" href="{{ site.archsigReleaseUrl }}" target="_blank" rel="noopener noreferrer">{{ site.archsigVersion }} バンドルをダウンロード ↗</a>
@@ -30,8 +30,8 @@ llmsLabel: "ArchSig Bundled SKILLs (JA)"
   <div class="arch-shell">
     <div class="arch-section-head">
       <div>
-        <span class="coord">01 // 開発サイクル × 同梱 SKILL 6 本</span>
-        <h2>フェーズと目的で選ぶ 6 本の SKILL。</h2>
+        <span class="coord">01 // 開発サイクル × 同梱 SKILL 7 本</span>
+        <h2>フェーズと目的で選ぶ 7 本の SKILL。</h2>
       </div>
       <span class="coord">曖昧な点・複数案は自動で人間へ確認</span>
     </div>
@@ -48,34 +48,40 @@ llmsLabel: "ArchSig Bundled SKILLs (JA)"
             <td class="col-archsig">最適な SKILL と手順の提案（読み取り専用）</td>
           </tr>
           <tr>
-            <td><strong>01 設計 / 03 修復</strong><br><span style="font-size:0.8rem; color:var(--sumi-faint);">設計案の探索・最小修復</span></td>
+            <td><strong>01 設計 / 03 修復</strong><br><span style="font-size:0.8rem; color:var(--sumi-faint);">設計案の探索・一括修復・移行</span></td>
             <td><code>archsig-design-explore</code></td>
-            <td><code>$archsig-design-explore 報酬上限ルールの最小修正案を探して</code></td>
-            <td class="col-archsig">設計候補・優先度つき修復案・不能原因・段階移行案</td>
+            <td><code>$archsig-design-explore タイムアウト連鎖ルールの最小修正案を探して</code></td>
+            <td class="col-archsig">優先度つき修復案（<code>--each-violating</code>・<code>--from</code> 再利用含む）・不能原因・将来耐性・段階移行案</td>
           </tr>
           <tr>
-            <td><strong>03 実装・検証</strong><br><span style="font-size:0.8rem; color:var(--sumi-faint);">PRD や Law とコード照合</span></td>
+            <td><strong>02 テスト設計・QA</strong><br><span style="font-size:0.8rem; color:var(--sumi-faint);">Law 駆動 QA 仕様・盲点診断</span></td>
+            <td><code>archsig-test-design</code></td>
+            <td><code>$archsig-test-design セッション Law から QA テスト仕様とカバレッジ盲点を導出して</code></td>
+            <td class="col-archsig">Evaluator 検算済み境界・ガードテスト仕様（<code>--test-cases</code>）、盲点診断（<code>--coverage</code>）、PR/TLC 回帰計画</td>
+          </tr>
+          <tr>
+            <td><strong>03 実装・検証</strong><br><span style="font-size:0.8rem; color:var(--sumi-faint);">PRD・仕様・本番硬化プロファイル</span></td>
             <td><code>archsig-spec-check</code></td>
-            <td><code>$archsig-spec-check src/ が docs/mission-prd.md を満たすか検証して</code></td>
-            <td class="col-archsig">行番号つき違反一覧 ＋ 次に確認すべき最小ファイル群</td>
+            <td><code>$archsig-spec-check src/ が docs/mission-prd.md と本番硬化基準を満たすか検証して</code></td>
+            <td class="col-archsig">行番号つき違反（<code>required</code> / <code>optional</code> 分離）、次に確認すべき最小ファイル群、複数観測者収束（<code>triage --compare</code> → <code>record --adopt</code>）</td>
           </tr>
           <tr>
-            <td><strong>03 複数 PR 合流 / 04 仕様変更</strong><br><span style="font-size:0.8rem; color:var(--sumi-faint);">影響抽出・マージ整合</span></td>
+            <td><strong>03 複数 PR 合流 / 04 仕様変更</strong><br><span style="font-size:0.8rem; color:var(--sumi-faint);">ハンク粒度影響抽出・マージ整合</span></td>
             <td><code>archsig-diff-check</code></td>
-            <td><code>$archsig-diff-check このブランチの影響範囲とマージ競合を調べて</code></td>
-            <td class="col-archsig">影響 Law 抽出・鮮度チェック・内部置換・複数 PR 合流可否</td>
+            <td><code>$archsig-diff-check この PR 差分の影響 Law と 3 枝マージ競合を調べて</code></td>
+            <td class="col-archsig">ハンク粒度影響 Law 抽出（<code>--changed-diff -</code>）・増分 <code>verify --from-diff</code>・内部置換・複数 PR 合流可否（既存ワークスペース必須）</td>
           </tr>
           <tr>
-            <td><strong>02 テスト設計 / 高度モデリング</strong><br><span style="font-size:0.8rem; color:var(--sumi-faint);">故障識別・静的解析・TLA+</span></td>
+            <td><strong>統合（オールインワン）</strong><br><span style="font-size:0.8rem; color:var(--sumi-faint);">大規模モデリング・トレース復元・TLA+</span></td>
             <td><code>archsig-observe</code></td>
             <td><code>$archsig-observe マッチング状態遷移をモデル化して TLA+ へ出力して</code></td>
-            <td class="col-archsig">全 16 コマンド・故障識別観測計画・静的解析取込・TLC 往復</td>
+            <td class="col-archsig">全 16 コマンド・サービス横断統合・トレース最小実現・6 区分 TLC 往復連携</td>
           </tr>
           <tr>
-            <td><strong>可視化・共有</strong><br><span style="font-size:0.8rem; color:var(--sumi-faint);">レビュー・オンボーディング</span></td>
+            <td><strong>可視化・共有</strong><br><span style="font-size:0.8rem; color:var(--sumi-faint);">Layer 1 実コード ＋ Layer 2+ 幾何</span></td>
             <td><code>archsig-visualize</code></td>
             <td><code>$archsig-visualize 層構造と実コードを結ぶ HTML 図を作って</code></td>
-            <td class="col-archsig">外部 CDN 不要の単体インタラクティブ HTML 図</td>
+            <td class="col-archsig">外部 CDN 不要の単体インタラクティブ HTML 図（読み取り専用）</td>
           </tr>
         </tbody>
       </table>
@@ -132,13 +138,13 @@ llmsLabel: "ArchSig Bundled SKILLs (JA)"
       </a>
       <a class="arch-next-card" href="../docs/use-cases/">
         <span class="coord">MANUAL // PLAYBOOKS</span>
-        <h3>実践ユースケース 12 選 →</h3>
-        <p>テスト最適化・複数 PR マージ・段階移行の具体的なワークフロー集。</p>
+        <h3>実践ユースケース 13 選 →</h3>
+        <p>Law 駆動 QA・結合修復・3 枝 PR マージ・本番硬化・段階移行の具体的なワークフロー集。</p>
       </a>
       <a class="arch-next-card" href="../docs/tla/">
         <span class="coord">CONCURRENCY // TLC</span>
         <h3>TLA+ 双方向連携 →</h3>
-        <p><code>archsig-observe</code> による状態遷移の TLA+ 出力と反例取り込み。</p>
+        <p><code>archsig-observe</code> による状態遷移の TLA+ 出力と 6 区分 TLC 結果取り込み。</p>
       </a>
     </div>
   </div>

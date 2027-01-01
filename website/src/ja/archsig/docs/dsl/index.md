@@ -3,17 +3,17 @@ layout: archsig.njk
 lang: ja
 navSection: docs
 docsLayout: true
-title: "Unified DSL と入出力仕様 — ArchSig v0.6.0"
+title: "Unified DSL と入出力仕様 — ArchSig v0.6.1"
 heading: "Unified DSL と入出力仕様"
 eyebrow: "DOCS // UNIFIED DSL"
-description: "ArchSig v0.6.0 の入出力契約：archsig.workspace、.atoms、.law（全 7 プリミティブ）、.archmap、archsig.lock、統一出力封筒 archsig.response/1、全 10 終了コード。"
+description: "ArchSig v0.6.1（v0.6.x 系列・semantics archsig/0.6.0）の入出力契約：archsig.workspace、.atoms、.law（全 7 プリミティブ）、.archmap、archsig.lock、統一出力封筒 archsig.response/1、全 10 終了コード。"
 order: 262
 llmsLabel: "ArchSig Docs: Unified DSL & I/O (JA)"
 ---
 
 > **このページでわかること**: ArchSig が使う 5 種類の入力ファイル（全 7 つの Law プリミティブと厳密な数値型を含む）の書き方と、全 16 コマンド共通の出力形式がわかります。`archsig.response/1` の各フィールドや終了コード、`-H` 表示・証跡ファイルの確認方法もここで引けます。
 
-ArchSig v0.6.0 では、すべての入力を 1 つの **統一 DSL（Unified DSL）** で書き、全 16 コマンドの出力を 1 つの決定論的な JSON 形式 **（`archsig.response/1`）** に揃えています。
+ArchSig v0.6.1 では、すべての入力を 1 つの **統一 DSL（Unified DSL）** で書き、全 16 コマンドの出力を 1 つの決定論的な JSON 形式 **（`archsig.response/1`・プロトコル `semantics: "archsig/0.6.0"`、`v0.6.x` 系列で互換維持）** に揃えています。
 
 ## 1. 入力ファイルの 5 つの役割
 
@@ -27,12 +27,13 @@ ArchSig v0.6.0 では、すべての入力を 1 つの **統一 DSL（Unified DS
 
 入力ファイルはすべて UTF-8（BOM なし）です。旧来の JSON 形式は syntax error（exit `65`）として拒否されます。通常の行コメント（`// ...`）は整形時に取り除かれますが、宣言の直前に書いたドキュメントコメント（`/// ...`）は `archsig fmt` や `archsig record` でもそのまま残ります。
 
-### 厳密な数値型と命名・禁止ルール
+### 厳密な数値型と命名・禁止・上書き保護ルール
 
 - **扱える数値型**: 任意精度の整数 `Z`、厳密な分数 `Q`（`3/2`。`Q` が期待される場所では整数リテラルもそのまま書けます）、素体 `Fp(p)`（`2 mod 7`、`p` は素数のみ）。
-- **エラーになる数値（exit `65`）**: 浮動小数点（`1.5`, `1e-3`）、`-0`、`-0/k`、`1/0`、先頭の不要なゼロ（`01`）、素数でない `mod`。
+- **エラーになる数値（exit `65`）**: 浮動小数点（`1.5`, `1e-3`）、`-0`、`-0/k`、`1/0`、先頭の不要なゼロ（`01`）、素数でない `mod`（巨大な合成数 `Fp` の DoS 入力も即拒否）。
 - **大文字・小文字のルール**: 型・モジュール・コンストラクタ名は大文字始まり（`UpperIdent`: `[A-Z]...`）。フィールド・変数・宣言・スナップショット／対象 ID は小文字始まり（`LowerIdent`: `[a-z]...`）。
 - **結論の先回り入力を禁止（exit `65`）**: `is_violation`, `has_mismatch`, `verdict`, `obstruction`, `residual_ideal`, `cohomology`, `syzygy` のような判定・診断用の名前は `.atoms` / `.archmap` で使えません（`is_valid` や `type_ok_violated` のような通常の業務・観測名は使えます）。また、`fix` で固定したフィールドを `allow` で書き換える記述も `conclusion_injection` として拒否されます。
+- **同一スナップショット重複・異由来上書きの禁止（exit `65`）**: 同一 `subject`/`update` 内の重複フィールド代入（`duplicate_field_assignment`）、および同一スナップショットで `static_analysis` / `human_adopted` の確定スロットを矛盾する `llm_candidate` で上書きする操作（`cross_origin_overwrite_blocked`）は安全停止します。食い違いは `--candidate`（有限列挙・有限 `Text` 候補含む）で記録し、`triage` / `triage --compare` と `record --adopt` で収束します。
 
 ## 2. ワークスペース設定（`archsig.workspace`）
 
@@ -61,7 +62,7 @@ workspace BillingAudit {
 - **構造のつながり**: `Ref<E>`, `Owned<E, self>` / `Owned<E, parent>`、有向辺 `arrow`（`from` / `to` 端点）
 
 ```text
-schema Billing "請求ドメインの共通語彙" {
+schema Billing version 1 {
   data InvoiceStatus "請求書の状態" {
     Draft "編集可能な下書き";
     Issued "確定済みの請求書";
@@ -84,9 +85,9 @@ schema Billing "請求ドメインの共通語彙" {
 | ---: | --- | --- |
 | 1 | `view` | 補助計算や派生値（`match`・`forall`・`exists`・算術・補助参照）。任意で `observe_cost` を指定可能 |
 | 2 | `expose` | 公開境界（`reads`・`optional_reads ... cost`・`observe_cost`）。共有インターフェースと局所被覆を定義 |
-| 3 | `invariant` | 守るべきルール（`required` / `optional`、任意の前提 `when`）。`required` は `verify` で検証され、`solve` でも必ず守られる |
+| 3 | `invariant` | 守るべきルール（`required` / `optional`、任意の前提 `when`）。`required` は `verify` の必須ゲート・`solve` の保存対象、`optional` は `verify --include-optional` で非ブロッキング `warning` として報告 |
 | 4 | `operation` | 状態遷移（`x.f' = expr;`、任意の前提 `when`）。無ガードや有限制御の遷移は `verify --all-words` で判定し、数値ガード付き遷移は `tla export` へ渡す |
-| 5 | `change` | 修正してよい範囲（変えない `fix`、変えてよい `allow x.f = expr [cost C]`、`observe_cost`、`x.f'` を使う `goal`、環単元条件 `D(g)` の `invertible`） |
+| 5 | `change` | 修正してよい範囲（変えない `fix`、変えてよい `allow x.f = expr [cost C]`、`observe_cost`、変更後の `x.f'` を使う `goal`、環単元条件 `D(g)` の `invertible`） |
 | 6 | `correspondence` | スキーマ間・サービス間・版間・粒度間の対応関係（`map`, `lift`, `domain`, `preserve`, `translate`, `check_word`, `lift_word`, `symmetry`, `transition`, `allow_symmetry`） |
 | 7 | `migration` | 段階移行の条件（`max_concurrent_changes`, `max_temporary_bridges`, `max_steps`, `bridge`, `phase`, `step`） |
 
@@ -116,7 +117,7 @@ law BillingRules using Billing {
 `.archmap` には結論やソルバ指示を入れず、外部から観測した次の 4 つだけを記録します。
 
 1. **`origin`**: `Origin.mode`（`observed` | `proposed` | `specification`）と `Origin.kind`（`static_analysis` | `runtime_observation` | `llm_candidate` | `human_adopted`）、任意の既定アンカー `@ "rel/path:L1-L2"` と `note` を宣言します。
-2. **`snapshot`（および `extends`）**: `subject`, `update`, `remove`、全称ルール `forall x: E` の確定に必要な網羅記録 `complete E [where field == subj]`、未確認の `candidate` 値や `candidate alias u1 == b1` を書きます。
+2. **`snapshot`（および `extends`）**: `subject`, `update`, `remove`、全称ルール `forall x: E` の確定に必要な網羅記録 `complete E [where field == subj]`、未確認の `candidate` 値（有限列挙・有限 `Text` 候補含む）や `candidate alias u1 == b1` を書きます。
 3. **`interpretation`**: 1 つのスナップショットに対する複数の解釈分岐（`branch`、任意パラメータと `where` 制約）を記録します。
 4. **`trace`**: ブラックボックス処理の入出力ログ（`[step1, step2] => value;`）を記録し、`plan-obs --from-trace` の最小線形モデル復元に使います。
 
@@ -157,7 +158,7 @@ archmap BillingObs using Billing {
       "severity": "blocking",
       "code": "integer_prime_power_unsolvable",
       "title": "整数修復障害（2^2 = 4 で局所非可解）",
-      "detail": { "modulo": "4", "rational_solution": "-1/2", "snf_agrees": true },
+      "detail": { "task_name": "adjust_discount", "all_reeval_verified": true, "modulo": "4", "rational_solution": "-1/2", "snf_agrees": true },
       "locations": [
         {
           "path": "services/ledger/balance.rs",
@@ -176,6 +177,7 @@ archmap BillingObs using Billing {
     {
       "action": "ask_human",
       "gate": "review_constraints_or_scope",
+      "options": ["relax_integer_constraint", "expand_allow_scope"],
       "reason": "整数制約を見直すか、許容変更に手数料調整フィールドを追加する判断が必要です"
     }
   ],

@@ -3,8 +3,8 @@ layout: archsig.njk
 lang: en
 navSection: architecture
 docsLayout: false
-title: "Architecture — Unified DSL, UnifiedIR & SHIGURE Engine | ArchSig v0.6.0"
-description: "Inside ArchSig v0.6.0: how 3 DSL files (.atoms, .law, .archmap) lower into UnifiedIR and run through the Rust SHIGURE engine pipeline."
+title: "Architecture — Unified DSL, UnifiedIR & SHIGURE Engine | ArchSig v0.6.1"
+description: "Inside ArchSig v0.6.1: how 3 DSL files (.atoms, .law, .archmap) lower into UnifiedIR and run through 38 exact backends in the Rust SHIGURE engine pipeline."
 order: 203
 llmsLabel: "ArchSig Architecture: Unified DSL, UnifiedIR & SHIGURE Engine (EN)"
 ---
@@ -13,14 +13,14 @@ llmsLabel: "ArchSig Architecture: Unified DSL, UnifiedIR & SHIGURE Engine (EN)"
     <div class="arch-meta-strip">
       <span class="version-badge">ARCHITECTURE</span>
       <span class="coord">UNIFIED DSL → UNIFIED IR → SHIGURE ENGINE</span>
-      <span class="coord">8 CRATES · 25 BACKENDS</span>
+      <span class="coord">8 CRATES · 38 BACKENDS</span>
     </div>
     <h1 class="arch-display">Two Core Building Blocks.<br><span class="arch-accent">3 Polyglot Files and the Rust SHIGURE Engine.</span></h1>
     <p class="arch-manifesto-sub">
-      Write schemas, Laws, and observations in 3 DSL files—then let the single-binary Rust <strong>SHIGURE Engine</strong> lower them into one immutable <code>UnifiedIR</code> for exact computation.
+      Write schemas, Laws, and observations in 3 DSL files—then let the single-binary Rust <strong>SHIGURE Engine</strong> lower them into one immutable <code>UnifiedIR</code> for exact computation (self-hosted in <a href="{{ site.repository }}/tree/main/tools/archsig/self_model" target="_blank" rel="noopener noreferrer" style="color:var(--seiji-bright); text-decoration:underline;"><code>tools/archsig/self_model/</code></a>).
     </p>
 
-    <div class="blueprint-frame" role="img" aria-label="ArchSig v0.6.0 five-stage pipeline: 1. Source Code, 2. Observation, 3. Unified DSL (.atoms, .law, .archmap), 4. SHIGURE Engine, 5. Auditable Output and TLA+">
+    <div class="blueprint-frame" role="img" aria-label="ArchSig v0.6.1 five-stage pipeline: 1. Source Code, 2. Observation, 3. Unified DSL (.atoms, .law, .archmap), 4. SHIGURE Engine, 5. Auditable Output and TLA+">
       <svg viewBox="0 0 1120 330" fill="none" xmlns="http://www.w3.org/2000/svg">
         <defs>
           <marker id="arr-seiji" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#4fd1c5"/></marker>
@@ -31,7 +31,7 @@ llmsLabel: "ArchSig Architecture: Unified DSL, UnifiedIR & SHIGURE Engine (EN)"
         <rect x="22" y="48" width="186" height="28" fill="#151f29"/>
         <text x="34" y="66" fill="#9bb0c4" font-family="IBM Plex Mono, monospace" font-size="11" letter-spacing="0.06em">01 // SOURCE CODE</text>
         <text x="34" y="102" fill="#f4f7fa" font-family="Inter, sans-serif" font-size="15" font-weight="600">Your Repository</text>
-        <text x="34" y="124" fill="#b4c4d4" font-family="IBM Plex Mono, monospace" font-size="11">TS · Py · Go · Rust · SQL</text>
+        <text x="34" y="124" fill="#b4c4d4" font-family="IBM Plex Mono, monospace" font-size="11">TS · Py · Go · Rust · IaC</text>
         <line x1="34" y1="142" x2="196" y2="142" stroke="#25303c"/>
         <text x="34" y="164" fill="#4fd1c5" font-family="IBM Plex Mono, monospace" font-size="11.5">archsig.lock</text>
         <text x="34" y="185" fill="#9bb0c4" font-family="Inter, sans-serif" font-size="11">File hashes &amp; line spans</text>
@@ -43,7 +43,7 @@ llmsLabel: "ArchSig Architecture: Unified DSL, UnifiedIR & SHIGURE Engine (EN)"
         <text x="254" y="102" fill="#f4f7fa" font-family="Inter, sans-serif" font-size="15" font-weight="600">Code Observation</text>
         <text x="254" y="128" fill="#5eead4" font-family="Inter, sans-serif" font-size="11.5">· Compilers / LSP / Lint</text>
         <text x="254" y="149" fill="#7cc4fa" font-family="Inter, sans-serif" font-size="11.5">· Runtime Logs &amp; Tests</text>
-        <text x="254" y="170" fill="#ecc94b" font-family="Inter, sans-serif" font-size="11.5">· Specs &amp; AI SKILLs</text>
+        <text x="254" y="170" fill="#ecc94b" font-family="Inter, sans-serif" font-size="11.5">· Specs &amp; 7 AI SKILLs</text>
         <line x1="254" y1="186" x2="426" y2="186" stroke="#25303c"/>
         <text x="254" y="206" fill="#9bb0c4" font-family="Inter, sans-serif" font-size="11">Line-anchored values only</text>
         <line x1="438" y1="136" x2="468" y2="136" stroke="#4fd1c5" stroke-width="1.8" marker-end="url(#arr-seiji)"/>
@@ -61,11 +61,11 @@ llmsLabel: "ArchSig Architecture: Unified DSL, UnifiedIR & SHIGURE Engine (EN)"
         <rect x="694" y="36" width="196" height="30" fill="#18383a"/>
         <text x="706" y="55" fill="#4fd1c5" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="600" letter-spacing="0.06em">04 // SHIGURE ENGINE</text>
         <text x="706" y="92" fill="#ffffff" font-family="Inter, sans-serif" font-size="15.5" font-weight="700">SHIGURE Engine</text>
-        <text x="706" y="114" fill="#b4c4d4" font-family="IBM Plex Mono, monospace" font-size="11">UnifiedIR → 25 Backends</text>
+        <text x="706" y="114" fill="#b4c4d4" font-family="IBM Plex Mono, monospace" font-size="11">UnifiedIR → 38 Backends</text>
         <line x1="706" y1="128" x2="878" y2="128" stroke="#284047"/>
         <text x="706" y="150" fill="#e6eef5" font-family="Inter, sans-serif" font-size="11.5">· Exact Rule Verification</text>
         <text x="706" y="170" fill="#e6eef5" font-family="Inter, sans-serif" font-size="11.5">· Minimal Repair Search</text>
-        <text x="706" y="190" fill="#e6eef5" font-family="Inter, sans-serif" font-size="11.5">· Minimal Obs Planning</text>
+        <text x="706" y="190" fill="#e6eef5" font-family="Inter, sans-serif" font-size="11.5">· QA Test &amp; Obs Planning</text>
         <text x="706" y="210" fill="#e6eef5" font-family="Inter, sans-serif" font-size="11.5">· Multi-PR &amp; Migration</text>
         <line x1="890" y1="136" x2="920" y2="136" stroke="#4fd1c5" stroke-width="1.8" marker-end="url(#arr-seiji)"/>
         <rect x="924" y="48" width="174" height="176" fill="#0e141b" stroke="#304152" stroke-width="1.2"/>
@@ -74,16 +74,16 @@ llmsLabel: "ArchSig Architecture: Unified DSL, UnifiedIR & SHIGURE Engine (EN)"
         <text x="936" y="102" fill="#f4f7fa" font-family="Inter, sans-serif" font-size="15" font-weight="600">Auditable Output</text>
         <text x="936" y="128" fill="#5eead4" font-family="Inter, sans-serif" font-size="11.5">1-line JSON + -H Summary</text>
         <text x="936" y="149" fill="#dce6ef" font-family="IBM Plex Mono, monospace" font-size="11">Typed Handles (h_...)</text>
-        <text x="936" y="170" fill="#dce6ef" font-family="Inter, sans-serif" font-size="11.5">Proofs &amp; Repair Trails</text>
+        <text x="936" y="170" fill="#dce6ef" font-family="Inter, sans-serif" font-size="11.5">Tamper-Checked Evidence</text>
         <line x1="936" y1="186" x2="1086" y2="186" stroke="#25303c"/>
         <text x="936" y="206" fill="#ecc94b" font-family="IBM Plex Mono, monospace" font-size="11">⇄ TLA+ / TLC Bridge</text>
         <path d="M 1011 224 L 1011 282 L 340 282 L 340 230" stroke="#ecc94b" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arr-amber)"/>
         <rect x="460" y="266" width="440" height="30" fill="#080c10" stroke="#5a4e28"/>
-        <text x="680" y="285" text-anchor="middle" fill="#ecc94b" font-family="IBM Plex Mono, monospace" font-size="11.5">plan-obs · diff --impact · tla ingest (re-observe only what changed)</text>
+        <text x="680" y="285" text-anchor="middle" fill="#ecc94b" font-family="IBM Plex Mono, monospace" font-size="11.5">plan-obs · diff --impact --changed-diff · tla ingest</text>
       </svg>
       <div class="blueprint-caption">
         <span>FIG. 01 — SOURCE CODE → OBSERVATION → UNIFIED DSL → SHIGURE ENGINE → AUDITABLE OUTPUT &amp; TLA+</span>
-        <span>SINGLE RUST BINARY · 8 CRATES · 25 BACKENDS</span>
+        <span>SINGLE RUST BINARY · 8 CRATES · 38 BACKENDS</span>
       </div>
     </div>
   </div>
@@ -98,7 +98,7 @@ llmsLabel: "ArchSig Architecture: Unified DSL, UnifiedIR & SHIGURE Engine (EN)"
       </div>
       <div class="pane-actions">
         <a class="btn btn-arch-ghost" href="../docs/dsl/">DSL Reference →</a>
-        <a class="btn btn-arch-ghost" href="../features/">All 31 Capabilities →</a>
+        <a class="btn btn-arch-ghost" href="../features/">All 32 Capabilities →</a>
       </div>
     </div>
 
@@ -145,7 +145,7 @@ llmsLabel: "ArchSig Architecture: Unified DSL, UnifiedIR & SHIGURE Engine (EN)"
     <div class="engine-card is-featured">
       <span class="coord" style="color:var(--seiji-bright);">STEP 02 // UNIFIED IR LOWERING</span>
       <h3>Check all 3 files &amp; build the immutable 8-element <code>UnifiedIR</code></h3>
-      <p style="margin-bottom:0;"><code>archsig-lang</code> checks syntax, types, and <code>archsig.lock</code> freshness; <code>archsig-ir</code> lowers the bundle into an immutable 8-element <code>UnifiedIR</code>.</p>
+      <p style="margin-bottom:0;"><code>archsig-lang</code> checks syntax, types, provenance guards (blocking conflicting <code>llm_candidate</code> overwrites), and <code>archsig.lock</code> freshness; <code>archsig-ir</code> lowers the bundle into an immutable 8-element <code>UnifiedIR</code>.</p>
     </div>
 
     <div class="pipeline-arrow" aria-hidden="true">
@@ -154,8 +154,8 @@ llmsLabel: "ArchSig Architecture: Unified DSL, UnifiedIR & SHIGURE Engine (EN)"
 
     <div class="engine-card is-featured">
       <span class="coord" style="color:var(--seiji-bright);">STEP 03 // AUTO-DISPATCH</span>
-      <h3>Classify expressions &amp; route across 25 exact backends</h3>
-      <p style="margin-bottom:0;"><code>archsig-compiler</code> classifies constraints into <code>Finite</code>, <code>AffineZ/Q/Fp</code>, or <code>Polynomial</code>, splits independent subproblems, and routes them with caching across 25 exact backends.</p>
+      <h3>Classify expressions &amp; route across 38 exact backends</h3>
+      <p style="margin-bottom:0;"><code>archsig-compiler</code> classifies constraints into <code>Finite</code>, <code>AffineZ/Q/Fp</code>, or <code>Polynomial</code>, splits independent subproblems, automatically switches local elimination for modular subproblems, and routes across 38 exact backends with subgraph caching.</p>
     </div>
 
     <div class="pipeline-arrow" aria-hidden="true">
@@ -164,15 +164,15 @@ llmsLabel: "ArchSig Architecture: Unified DSL, UnifiedIR & SHIGURE Engine (EN)"
 
     <div class="engine-grid" style="margin-top:0;">
       <div class="engine-card is-featured">
-        <span class="coord" style="color:var(--seiji-bright);">STEP 04a // 3-VALUED EVAL &amp; IMPACT — archsig-eval</span>
+        <span class="coord" style="color:var(--seiji-bright);">STEP 04a // 3-VALUED EVAL, QA &amp; IMPACT — archsig-eval</span>
         <h3>Strict <code>missing</code> / <code>none</code> / <code>complete</code> evaluation</h3>
-        <p style="margin-bottom:0;">Returns <code>established</code>, <code>refuted</code>, or <code>undetermined</code> under strong Kleene logic, plus MUS extraction, minimal observation plans (<code>plan-obs</code>), and edit impact.</p>
+        <p style="margin-bottom:0;">Returns <code>established</code>, <code>refuted</code>, or <code>undetermined</code> under strong Kleene logic, plus MUS extraction, Law-driven QA test derivation (<code>--test-cases</code> / <code>--coverage</code>), minimal observation plans, and hunk-precise diff impact.</p>
       </div>
 
       <div class="engine-card is-featured">
         <span class="coord" style="color:var(--seiji-bright);">STEP 04b // EXACT SOLVER CORE — archsig-shigure</span>
-        <h3>Exact <code>Z</code> / <code>Q</code> / <code>Fp</code> &amp; polynomial solving</h3>
-        <p style="margin-bottom:0;">Computes Ariadne minimal repairs, unfixability certificates (<code>empty_witness</code>), and multi-PR merges with zero floating-point drift. Concurrent transitions round-trip with TLA+/TLC via <code>archsig-tla</code>.</p>
+        <h3>Exact <code>Z</code> / <code>Q</code> / <code>Fp</code>, bounded integers &amp; trace reconstruction</h3>
+        <p style="margin-bottom:0;">Computes minimal-scope repairs, bounded integer/difference inequalities, strict <code>Q</code> inequalities, structural handle reuse (<code>--from</code>), multi-PR merges, and minimal state-model recovery from I/O traces (Hankel realization). Guarded transitions round-trip with TLA+/TLC via <code>archsig-tla</code>.</p>
       </div>
     </div>
 
@@ -182,8 +182,8 @@ llmsLabel: "ArchSig Architecture: Unified DSL, UnifiedIR & SHIGURE Engine (EN)"
 
     <div class="engine-card is-featured">
       <span class="coord" style="color:var(--seiji-bright);">STEP 05 // AUDITABLE OUTPUT</span>
-      <h3>1-line JSON (<code>archsig.response/1</code>), <code>-H</code> summaries &amp; typed handles</h3>
-      <p style="margin-bottom:0;"><code>archsig-common</code> and <code>archsig-cli</code> emit canonical JSON, human summaries (<code>-H</code>), typed handles (<code>h_...</code>), <code>evidence.json</code>, and strict exit codes (<code>0 / 1 / 2</code>).</p>
+      <h3>1-line JSON (<code>archsig.response/1</code>), <code>-H</code> summaries &amp; tamper-checked evidence</h3>
+      <p style="margin-bottom:0;"><code>archsig-common</code> and <code>archsig-cli</code> emit canonical JSON (byte-identical across <code>--jobs N</code>), human summaries (<code>-H</code>), typed handles (<code>h_...</code>), self-digest-verified <code>evidence.json</code>, and strict exit codes (<code>0 / 1 / 2</code>).</p>
     </div>
   </div>
 </section>
@@ -193,7 +193,7 @@ llmsLabel: "ArchSig Architecture: Unified DSL, UnifiedIR & SHIGURE Engine (EN)"
     <div class="arch-next-grid">
       <a class="arch-next-card" href="../features/">
         <span class="coord">CAPABILITIES</span>
-        <h3>All 31 CLI Capabilities →</h3>
+        <h3>All 32 CLI Capabilities →</h3>
         <p>5 capability areas powered by the SHIGURE engine.</p>
       </a>
       <a class="arch-next-card" href="../docs/dsl/">

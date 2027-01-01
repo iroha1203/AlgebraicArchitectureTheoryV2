@@ -9,9 +9,9 @@
 - 公開サイトは **「2つの世界、1人の作者（Two worlds, one author）」** をコンセプトに、1つのドメイン下に独立した2つのサイトが同居する構成をとる:
   - **ホーム（ポータル）**: `/`（EN）・`/ja/`（JA）および `/outreach/`・`/ja/outreach/`
   - **サイトA：SHIGURE Research（和紙モノグラフ）**: `/vision/`、`/aat/**`、`/aat/status/`（および `/ja/` 対称ルート）
-  - **サイトB：ArchSig v0.6.0（現代和建築プロダクトサイト）**: `/archsig/**`（プロダクト6面＋Docs 7面、および `/ja/archsig/**` 対称ルート）
+  - **サイトB：ArchSig v0.6.1（現代和建築プロダクトサイト）**: `/archsig/**`（プロダクト6面＋Docs 7面、および `/ja/archsig/**` 対称ルート）
 - SFT は現在公開サイトから一時除外している（`docs/sft/` はリポジトリに保持、旧 `/sft/*` は `_redirects` で `/vision/` へ 301）。
-- AAT の理論本体の一次ソースは `docs/aat/algebraic_geometric_theory/`（全7部24章＋付録A–E）、Lean 形式化は `Formal/SHIGURE/`、ArchSig v0.6.0 の一次ソースは `tools/archsig/` と `docs/tool/` である。
+- AAT の理論本体の一次ソースは `docs/aat/algebraic_geometric_theory/`（全7部24章＋付録A–E）、Lean 形式化は `Formal/SHIGURE/`、ArchSig v0.6.1 の一次ソースは `tools/archsig/` と `docs/tool/` である。
 
 ## 編集方針
 
@@ -31,7 +31,7 @@
   - `blog-post.njk`: 自前ブログ記事（`/outreach/blog/<slug>/`・`/ja/outreach/blog/<slug>/`）。カバー画像 OGP、`BlogPosting` + `BreadcrumbList` JSON-LD、自動 TOC、関連論文リンク、連載前後ナビを出力。
   - `paper.njk`: 論文個別ページ（`/outreach/papers/<slug>/`・`/ja/outreach/papers/<slug>/`）。`ScholarlyArticle` + `BreadcrumbList` JSON-LD（`citation_*` meta は出力しない）、公式要旨・目次、arXiv / Zenodo リンク、コピー可能 BibTeX を出力。
   - `research.njk`: サイトA（SHIGURE Research・和紙）。`monographLayout: true` で3カラム（左：7部24章ナビ、中央：本文＋KaTeX、右：自動TOC＆Leanアンカー）を有効化。
-  - `archsig.njk`: サイトB（ArchSig v0.6.0・現代和建築）。`docsLayout: true` で左サイドバー付き Docs ハブを有効化。
+  - `archsig.njk`: サイトB（ArchSig v0.6.1・現代和建築）。`docsLayout: true` で左サイドバー付き Docs ハブを有効化。
 - 言語切替（`altLangUrl` フィルタ）と `hreflang` は URL 規則（`/` ↔ `/ja/`）および `hasUrl` 実在チェックから自動生成し、片側言語のみのページでも 404 リンクを生成しない。
 - `sitemap.xml`（`<lastmod>` 付き）・`llms.txt`・EN/JA 別 Atom フィード（`/outreach/feed.xml`・`/ja/outreach/feed.xml`）は Eleventy collections（`pages`・`blogEn`・`blogJa`・`papersEn`・`papersJa`）から自動生成する。
 - 静的ファイル（`assets/`、`robots.txt`、`CNAME`、`_redirects`、`favicon.ico`、`.nojekyll`）は `eleventy.config.js` で passthrough copy する。
@@ -46,7 +46,7 @@
   - `outreach.css`: Outreach ハブ（黒鉄ダークギャラリーのブログタブ・和紙の論文タブ・スポットライト）および論文個別ページ
   - `blog-article.css`: ブログ記事個別ページ（読書進捗バー・エディトリアル本文・Scroll-spy 目次・コードコピー・画像ライトボックス・連載ナビ）
   - `research.css`: 和紙3カラムモノグラフ、数学環境（Definition / Theorem / Proof / Obstruction）、Vision / Lean Status
-  - `archsig.css`: 現代和建築 1px 格子グリッド、黒鉄ヒーロー、インタラクティブタブ、4大機能グリッド、Docs 2カラムシェル
+  - `archsig.css`: 現代和建築 1px 格子グリッド、黒鉄ヒーロー、インタラクティブタブ、プロダクト面カード・表、Docs 2カラムシェル
   - `archsig-cycle.css` / `archsig-ui.css`: ArchSig の開発サイクル図・UI コンポーネント補助スタイル
 - 1 ファイルが 800 行を超えたら分割を検討する。
 - 書体の役割分担:

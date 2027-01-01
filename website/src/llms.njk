@@ -4,7 +4,7 @@ eleventyExcludeFromCollections: true
 ---
 # AAT Research & ArchSig (iroha1203.dev)
 
-> Public home of Algebraic Architecture Theory (AAT / SHIGURE) and ArchSig v0.6.0.
+> Public home of Algebraic Architecture Theory (AAT / SHIGURE) and ArchSig {{ site.archsigVersion }}.
 > Fully bilingual: English canonical (`/`), Japanese (`/ja/`).
 
 ## Structure
@@ -16,10 +16,11 @@ eleventyExcludeFromCollections: true
   Algebraic Architecture Theory (SHIGURE) — a 7-part, 24-chapter monograph (plus Appendices A–E)
   formalizing Atoms, Laws, realizations, moduli, relative repairs (Ariadne), obstructions,
   observation sufficiency, and finite determination, verified in Lean 4 (`Formal/SHIGURE/`).
-- **Site B — ArchSig v0.6.0** (`/archsig/**` and `/ja/archsig/**`):
+- **Site B — ArchSig {{ site.archsigVersion }}** (`/archsig/**` and `/ja/archsig/**`):
   Standalone single-binary Rust CLI powered by the SHIGURE engine. Supports the Unified DSL
-  (`.atoms` / `.law` / `.archmap`), 16 commands, 6 bundled AI coding agent SKILLs, strict
-  `established / refuted / undetermined` discipline, `archsig.lock` SSOT tracking, and TLA+ round-tripping.
+  (`.atoms` / `.law` / `.archmap`), 16 commands, 7 bundled AI coding agent SKILLs, Law-driven QA
+  test design, strict `established / refuted / undetermined` discipline, `archsig.lock` SSOT tracking,
+  and TLA+ round-tripping.
 
 ## Papers & Preprints
 {% for p in collections.papersEn %}{% set jaUrl = '/ja' + p.url %}

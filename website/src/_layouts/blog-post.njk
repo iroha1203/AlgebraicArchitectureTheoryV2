@@ -146,7 +146,7 @@
           <div class="blog-rail-card">
             <div class="blog-rail-head">{{ '関連リンク' if isJaPage else 'Explore' }}</div>
             <ul class="blog-rail-links">
-              <li><a href="{{ (langPrefix + '/archsig/') | relTo(page.url) }}">{{ 'ArchSig v0.6.0（CLI ツール）' if isJaPage else 'ArchSig v0.6.0 (CLI Tool)' }}</a></li>
+              <li><a href="{{ (langPrefix + '/archsig/') | relTo(page.url) }}">{{ ('ArchSig ' + site.archsigVersion + '（CLI ツール）') if isJaPage else ('ArchSig ' + site.archsigVersion + ' (CLI Tool)') }}</a></li>
               <li><a href="{{ (langPrefix + '/aat/') | relTo(page.url) }}">{{ 'SHIGURE 理論モノグラフ' if isJaPage else 'SHIGURE Theory Monograph' }}</a></li>
               <li><a href="{{ (langPrefix + '/outreach/#blog') | relTo(page.url) }}">{{ 'すべての技術記事を見る' if isJaPage else 'All Technical Articles' }}</a></li>
               <li><a href="{{ (langPrefix + '/outreach/#papers') | relTo(page.url) }}">{{ '論文・プレプリント一覧' if isJaPage else 'Papers & Preprints' }}</a></li>

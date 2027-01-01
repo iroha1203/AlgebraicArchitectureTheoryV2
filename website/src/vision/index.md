@@ -48,4 +48,4 @@ All 7 parts of the SHIGURE monograph (Chapters 1–24 and Appendices A–E) are 
 - Read the [SHIGURE Paper (arXiv:2612.22869)](https://arxiv.org/abs/2612.22869) and [Zenodo reproduction package](https://zenodo.org/records/25205222)
 - Read the [SHIGURE Monograph](../aat/) (7 parts, 24 chapters, Appendices A–E)
 - Inspect [Lean 4 Verification Status](../aat/status/)
-- Try the [ArchSig v0.6.0 Engine](../archsig/)
+- Try the [ArchSig v0.6.1 Engine](../archsig/)

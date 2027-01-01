@@ -3,8 +3,8 @@ layout: archsig.njk
 lang: en
 navSection: features
 docsLayout: false
-title: "Features — 5 Capability Areas & 31 Capabilities of ArchSig v0.6.0"
-description: "Explore all 31 implemented capabilities of ArchSig v0.6.0 across 5 areas: modeling software meaning, deciding under incomplete information, computing minimal repairs, composing concurrent changes, and continuous verification."
+title: "Features — 5 Capability Areas & 32 Capabilities of ArchSig v0.6.1"
+description: "Explore all 32 implemented capabilities of ArchSig v0.6.1 across 5 areas: modeling software meaning, incomplete information & Law-driven QA, computing minimal repairs, composing concurrent changes, and continuous verification."
 order: 202
 llmsLabel: "ArchSig Features (EN)"
 ---
@@ -12,16 +12,16 @@ llmsLabel: "ArchSig Features (EN)"
   <div class="arch-shell">
     <div class="arch-meta-strip">
       <span class="version-badge">FEATURES // {{ site.archsigVersion }}</span>
-      <span class="coord">5 CAPABILITY AREAS · 31 IMPLEMENTED CAPABILITIES</span>
-      <span class="coord">16 CLI COMMANDS · 6 BUNDLED AI SKILLS · SHIGURE ENGINE</span>
+      <span class="coord">5 CAPABILITY AREAS · 32 IMPLEMENTED CAPABILITIES</span>
+      <span class="coord">16 CLI COMMANDS · 7 BUNDLED AI SKILLS · SHIGURE ENGINE</span>
     </div>
-    <h1 class="arch-display">Five pillars, 31 capabilities<br><span class="arch-accent">computed from your Laws and observations.</span></h1>
+    <h1 class="arch-display">Five pillars, 32 capabilities<br><span class="arch-accent">computed from your Laws and observations.</span></h1>
     <p class="arch-manifesto-sub">
-      ArchSig v0.6.0 connects observed facts and declared design rules in one offline Rust binary—from cross-language diagnosis and incomplete-information planning to Ariadne minimal repairs, multi-PR composition, and auditable CI trails.
+      ArchSig v0.6.1 connects observed facts and declared design rules in one offline Rust binary—from cross-language &amp; IaC hardening, Law-driven QA test design, and multi-observer convergence to minimal-scope repairs, 3-branch PR merges, and tamper-checked CI trails.
     </p>
     <div class="pillar-nav" aria-label="Jump to capability pillar">
       <a href="#pillar-a"><span class="pillar-nav-code">A</span> Modeling Meaning (5)</a>
-      <a href="#pillar-b"><span class="pillar-nav-code">B</span> Incomplete Info (5)</a>
+      <a href="#pillar-b"><span class="pillar-nav-code">B</span> Incomplete Info &amp; QA (6)</a>
       <a href="#pillar-c"><span class="pillar-nav-code">C</span> Computing Repairs (8)</a>
       <a href="#pillar-d"><span class="pillar-nav-code">D</span> Multiple Changes (6)</a>
       <a href="#pillar-e"><span class="pillar-nav-code">E</span> Continuous Dev (7)</a>
@@ -42,43 +42,44 @@ llmsLabel: "ArchSig Features (EN)"
 
     <div class="cap-grid">
       <article class="cap-cell">
-        <span class="coord">A1 // DECLARATIVE RULES</span>
-        <h3>Keep business &amp; layer rules independent of implementation</h3>
-        <p>Capture business rules and layer boundaries that must survive refactors or framework migrations—separate from your source code—using Atom schemas, Laws, and ArchMaps.</p>
+        <span class="coord">A1 // DECLARATIVE RULES &amp; HARDENING PROFILES</span>
+        <h3>Keep business, layer &amp; production-hardening rules independent of code</h3>
+        <p>Capture business rules, layer boundaries, and production hardening baselines in Atom schemas, Laws, and ArchMaps—splitting blocking <code>invariant required</code> gates from advisory <code>invariant optional</code> checks (<code>verify --include-optional</code>).</p>
         <div class="cmd-chips">
-          <span class="cmd-chip">atom</span>
-          <span class="cmd-chip">law</span>
-          <span class="cmd-chip">.archmap</span>
+          <span class="cmd-chip">.atoms / .law / .archmap</span>
+          <span class="cmd-chip">verify --include-optional</span>
+          <span class="cmd-chip">invariant required / optional</span>
         </div>
       </article>
 
       <article class="cap-cell">
-        <span class="coord">A2 // POLYGLOT SCHEMA</span>
-        <h3>Check the same rules across TypeScript, Go, SQL &amp; JSON</h3>
-        <p>Let AI agents and static analyzers read each language while ArchSig evaluates one shared Law schema over the extracted facts—no language-specific plugins needed.</p>
+        <span class="coord">A2 // POLYGLOT &amp; IAC SCHEMA</span>
+        <h3>Check one Law across TypeScript, Go, SQL, Terraform &amp; Kubernetes</h3>
+        <p>Let AI agents and static analyzers read each language or IaC manifest while ArchSig evaluates one shared Law schema over the extracted facts—no language-specific plugins needed.</p>
         <div class="cmd-chips">
           <span class="cmd-chip">shared schema</span>
-          <span class="cmd-chip">external extractors</span>
+          <span class="cmd-chip">polyglot + IaC</span>
         </div>
       </article>
 
       <article class="cap-cell">
-        <span class="coord">A3 // TRUST-LEVEL SEPARATION</span>
+        <span class="coord">A3 // TRUST-LEVEL SEPARATION &amp; OVERWRITE GUARD</span>
         <h3>Cross-check static analysis, runtime logs &amp; AI readings cleanly</h3>
-        <p>Tag every fact with its exact source line range, status (<code>observed</code>, <code>proposed</code>, <code>specification</code>), and source (<code>static_analysis</code>, <code>runtime_observation</code>, <code>llm_candidate</code>, <code>human_adopted</code>) so different trust levels never blur together.</p>
+        <p>Tag every fact with 1-based line spans, status (<code>observed</code>, <code>proposed</code>, <code>specification</code>), and source (<code>static_analysis</code>, <code>runtime_observation</code>, <code>llm_candidate</code>, <code>human_adopted</code>). Conflicting <code>llm_candidate</code> overwrites on <code>static_analysis</code> slots fail closed automatically.</p>
         <div class="cmd-chips">
           <span class="cmd-chip">archsig record</span>
-          <span class="cmd-chip">origin</span>
+          <span class="cmd-chip">cross_origin_overwrite_blocked</span>
           <span class="cmd-chip">candidate</span>
         </div>
       </article>
 
       <article class="cap-cell">
-        <span class="coord">A4 // CONFLICT &amp; ALIAS CHECK</span>
-        <h3>Surface disagreeing sources and accidental conflations</h3>
-        <p>Rank the minimal conflict core (MUS) when configs, analyzers, or AI readings disagree, and catch cases where treating two distinct concepts as identical changes system behavior.</p>
+        <span class="coord">A4 // CONFLICT, MULTI-OBSERVER &amp; ALIAS CHECK</span>
+        <h3>Converge multi-observer disagreements and accidental conflations</h3>
+        <p>Rank minimal conflict sets (MUS) across numeric, enum, and finite <code>Text</code> candidates, compare multiple observer snapshots (<code>triage --compare</code>) to isolate verdict-flipping slots, promote human sign-off via <code>record --adopt</code>, and test alias equivalence (<code>--aliases</code>).</p>
         <div class="cmd-chips">
-          <span class="cmd-chip">archsig triage</span>
+          <span class="cmd-chip">triage --compare</span>
+          <span class="cmd-chip">record --adopt</span>
           <span class="cmd-chip">triage --aliases</span>
         </div>
       </article>
@@ -86,11 +87,11 @@ llmsLabel: "ArchSig Features (EN)"
       <article class="cap-cell" style="grid-column: 1 / -1;">
         <span class="coord">A5 // AUTOMATIC SOLVER ROUTING</span>
         <h3>Compile rules into exact math and pick the right solver</h3>
-        <p>Automatically lower rules over integers (<code>Z</code>), rationals (<code>Q</code>), finite fields (<code>Fp</code>), <code>Bool</code>, <code>Enum</code>, <code>String</code>, and <code>Set</code> into exact algebraic systems, route to the matching solver, and report out-of-scope inputs explicitly.</p>
+        <p>Automatically lower rules over integers (<code>Z</code>, including bounded integer &amp; difference inequalities), rationals (<code>Q</code>, including strict <code>&lt;</code>/<code>&gt;</code>/<code>!=</code> and conditional specialization), finite fields (<code>Fp</code>), <code>Bool</code>, <code>Enum</code>, <code>Text</code>, and <code>Set</code> across 38 exact backends, reporting out-of-scope inputs explicitly.</p>
         <div class="cmd-chips">
           <span class="cmd-chip">Law DSL</span>
-          <span class="cmd-chip">problem compiler</span>
-          <span class="cmd-chip">exact solver routing</span>
+          <span class="cmd-chip">38 exact backends</span>
+          <span class="cmd-chip">bounded Z &amp; strict Q</span>
         </div>
       </article>
     </div>
@@ -102,8 +103,8 @@ llmsLabel: "ArchSig Features (EN)"
   <div class="arch-shell">
     <div class="arch-section-head" style="border-bottom-color: var(--kurotetsu-rule);">
       <div>
-        <span class="coord">PILLAR B · 5 CAPABILITIES // DECIDING UNDER INCOMPLETE INFORMATION</span>
-        <h2 style="color:#f4f7fa;">Settle what you can locally, and plan the minimal next observation for unread code.</h2>
+        <span class="coord">PILLAR B · 6 CAPABILITIES // INCOMPLETE INFORMATION &amp; LAW-DRIVEN QA</span>
+        <h2 style="color:#f4f7fa;">Settle what you can locally, plan minimal next reads, and derive QA test specs.</h2>
       </div>
       <a class="btn btn-arch-ghost" href="../docs/use-cases/">Use Cases →</a>
     </div>
@@ -142,20 +143,31 @@ llmsLabel: "ArchSig Features (EN)"
       <article class="engine-card">
         <span class="coord" style="color:var(--seiji-bright);">B4 // ADAPTIVE OBSERVATION</span>
         <h3>Compute what to read next and in what order</h3>
-        <p>Identify the minimal unread slots required to settle an <code>undetermined</code> verdict, and generate cost-aware adaptive decision trees (<code>--adaptive</code>) to disambiguate competing interpretations.</p>
+        <p>Identify the minimal unread slots required to settle an <code>undetermined</code> verdict, and generate cost-aware adaptive decision trees (<code>--adaptive</code>, <code>--observe</code>, <code>--goal</code>) to disambiguate competing interpretations.</p>
         <div class="engine-tags" style="margin-bottom:0; margin-top:auto;">
           <span class="engine-tag">archsig plan-obs</span>
           <span class="engine-tag">--adaptive</span>
         </div>
       </article>
 
-      <article class="engine-card" style="grid-column: 1 / -1;">
+      <article class="engine-card">
         <span class="coord" style="color:var(--seiji-bright);">B5 // FEASIBILITY VS. VALUES</span>
         <h3>Compare observations needed for fixability vs. concrete repair values</h3>
         <p>Distinguish the minimal facts required merely to decide <em>whether</em> a repair exists from the additional observations needed to compute the exact concrete repair values.</p>
         <div class="engine-tags" style="margin-bottom:0; margin-top:auto;">
           <span class="engine-tag">archsig plan-obs</span>
           <span class="engine-tag">solve --optimize scope,cost</span>
+        </div>
+      </article>
+
+      <article class="engine-card">
+        <span class="coord" style="color:var(--seiji-bright);">B6 // LAW-DRIVEN QA TEST DESIGN</span>
+        <h3>Derive Evaluator-verified QA specs, coverage blind spots &amp; PR regressions</h3>
+        <p>Synthesize boundary, partition, and guard test specifications directly from Laws (<code>--test-cases</code>), surface unseparated coverage blind spots (<code>--coverage</code>), compress PR regression suites (<code>--from-diff</code>), and turn TLC counterexamples into tests (<code>--from-tla</code>).</p>
+        <div class="engine-tags" style="margin-bottom:0; margin-top:auto;">
+          <span class="engine-tag">plan-obs --test-cases</span>
+          <span class="engine-tag">--coverage</span>
+          <span class="engine-tag">--from-diff / --from-tla</span>
         </div>
       </article>
     </div>
@@ -175,11 +187,12 @@ llmsLabel: "ArchSig Features (EN)"
 
     <div class="cap-grid">
       <article class="cap-cell">
-        <span class="coord">C1 // CONCRETE REPAIRS</span>
-        <h3>Search for exact repair values that preserve all Laws</h3>
-        <p>Compute concrete variable assignments satisfying every declared invariant and re-verify any proposed repair directly against the original Law module.</p>
+        <span class="coord">C1 // CONCRETE &amp; BATCH REPAIRS</span>
+        <h3>Search for exact repair values—single or multi-subject</h3>
+        <p>Compute concrete assignments satisfying every invariant (ranking minimal-delta candidates first), batch-repair multiple independent violating subjects in one handle (<code>--each-violating</code>), and re-verify before editing (<code>verify --on</code>).</p>
         <div class="cmd-chips">
           <span class="cmd-chip">archsig solve</span>
+          <span class="cmd-chip">--each-violating</span>
           <span class="cmd-chip">verify --on</span>
         </div>
       </article>
@@ -215,12 +228,12 @@ llmsLabel: "ArchSig Features (EN)"
       </article>
 
       <article class="cap-cell">
-        <span class="coord">C5 // LOCAL-TO-GLOBAL ASSEMBLY</span>
-        <h3>Assemble consistent global fixes from per-module summaries</h3>
-        <p>Simplify each module's private internals locally, compose the shared boundary constraints hierarchically, and map boundary solutions back to a consistent system-wide fix.</p>
+        <span class="coord">C5 // LOCAL ASSEMBLY &amp; STRUCTURAL REUSE</span>
+        <h3>Assemble global fixes and reuse prior solver certificates</h3>
+        <p>Automatically switch local elimination for modular boundary decomposition, and materialize concrete patches or explore scope/freeze variations directly from prior handles via <code>solve --from HANDLE</code>.</p>
         <div class="cmd-chips">
+          <span class="cmd-chip">solve --from</span>
           <span class="cmd-chip">local elimination</span>
-          <span class="cmd-chip">hierarchical composition</span>
           <span class="cmd-chip">lifting map</span>
         </div>
       </article>
@@ -237,7 +250,7 @@ llmsLabel: "ArchSig Features (EN)"
       <article class="cap-cell">
         <span class="coord">C7 // REJECTION EXPLANATIONS</span>
         <h3>Explain exactly why a candidate fix is rejected</h3>
-        <p>Distinguish why one specific proposed assignment fails (<code>--why-not</code>) from why the entire permitted scope is unsatisfiable (<code>--diagnose</code> minimal conflicting rules).</p>
+        <p>Distinguish why one specific proposed assignment fails (<code>--why-not</code>) from why the entire permitted scope is unsatisfiable (<code>--diagnose</code> minimal conflicting rules, plus <code>--rational-relax</code> integer diagnostics).</p>
         <div class="cmd-chips">
           <span class="cmd-chip">solve --why-not</span>
           <span class="cmd-chip">solve --diagnose</span>
@@ -247,9 +260,10 @@ llmsLabel: "ArchSig Features (EN)"
       <article class="cap-cell">
         <span class="coord">C8 // FUTURE REQUIREMENTS</span>
         <h3>Spot designs that will block upcoming requirements</h3>
-        <p>Compare fixes that all pass today's rules against a planned future requirement (<code>--future-req</code>) so you avoid dead-end choices before shipping.</p>
+        <p>Compare fixes that all pass today's rules against a planned future requirement (<code>--future-req --compare-law</code>) so you avoid dead-end choices before shipping.</p>
         <div class="cmd-chips">
           <span class="cmd-chip">solve --future-req</span>
+          <span class="cmd-chip">--compare-law</span>
         </div>
       </article>
     </div>
@@ -280,9 +294,10 @@ llmsLabel: "ArchSig Features (EN)"
       <article class="engine-card">
         <span class="coord" style="color:var(--seiji-bright);">D2 // PARALLEL PR MERGE</span>
         <h3>Check semantic mergeability of concurrent PRs</h3>
-        <p>Test whether two or more individually passing PR or agent handles can merge together without violating shared invariants—including three-way and higher-order conflicts.</p>
+        <p>Test whether two or more individually passing PR or agent handles can merge together without violating shared invariants—catching 3+ branch conflicts where every pair merges cleanly, and scoping checks via <code>--law-module</code>.</p>
         <div class="engine-tags" style="margin-bottom:0; margin-top:auto;">
           <span class="engine-tag">compose --merge</span>
+          <span class="engine-tag">--law-module</span>
         </div>
       </article>
 
@@ -342,7 +357,7 @@ llmsLabel: "ArchSig Features (EN)"
       <article class="cap-cell">
         <span class="coord">E1 // FRESHNESS LOCK</span>
         <h3>Detect stale observations automatically after source edits</h3>
-        <p>Track SHA-256 content hashes and 1-based line ranges in <code>archsig.lock</code> so harmless line shifts (<code>lock --relocate</code>) stay distinct from real semantic changes (<code>status</code>).</p>
+        <p>Track SHA-256 content hashes and 1-based line ranges in <code>archsig.lock</code> so harmless line shifts (<code>lock --relocate</code>) stay distinct from real semantic changes (<code>status</code>), with automatic lock sync on explicit <code>record --at</code>.</p>
         <div class="cmd-chips">
           <span class="cmd-chip">archsig lock</span>
           <span class="cmd-chip">archsig status</span>
@@ -350,11 +365,12 @@ llmsLabel: "ArchSig Features (EN)"
       </article>
 
       <article class="cap-cell">
-        <span class="coord">E2 // INCREMENTAL IMPACT</span>
+        <span class="coord">E2 // HUNK-PRECISE IMPACT &amp; INCREMENTAL CI</span>
         <h3>Compute exact edit impact and re-check targets</h3>
-        <p>Given changed source files, pinpoint only the impacted Laws and slots so incremental verification skips untouched parts of the model without blind spots.</p>
+        <p>Pipe <code>git diff -U0</code> into <code>diff --impact --changed-diff -</code> to extract only rules overlapping edited line hunks (separating <code>unmodeled_changed_path</code>), then run single-pass incremental re-verification via <code>verify --from-diff</code>.</p>
         <div class="cmd-chips">
-          <span class="cmd-chip">archsig diff --impact</span>
+          <span class="cmd-chip">diff --impact --changed-diff -</span>
+          <span class="cmd-chip">verify --from-diff</span>
         </div>
       </article>
 
@@ -369,45 +385,47 @@ llmsLabel: "ArchSig Features (EN)"
       </article>
 
       <article class="cap-cell">
-        <span class="coord">E4 // REPEATED OPS &amp; TRACE RECOVERY</span>
-        <h3>Verify repeated operation sequences and recover models from logs</h3>
-        <p>Check safety across arbitrary operation sequences (<code>verify --all-words</code>) and reconstruct minimal state models directly from I/O traces (<code>plan-obs --from-trace</code>).</p>
+        <span class="coord">E4 // TRACE RECONSTRUCTION &amp; ALL-WORDS SAFETY</span>
+        <h3>Verify repeated ops, operation graphs &amp; recover models from traces</h3>
+        <p>Check safety across arbitrary operation sequences (<code>verify --all-words</code>), reconstruct minimal state models and predict unseen words from I/O traces (<code>plan-obs --from-trace --predict</code>), and inspect operation-graph determination (<code>--op-graph</code>).</p>
         <div class="cmd-chips">
           <span class="cmd-chip">verify --all-words</span>
           <span class="cmd-chip">plan-obs --from-trace</span>
+          <span class="cmd-chip">--op-graph</span>
         </div>
       </article>
 
       <article class="cap-cell">
-        <span class="coord">E5 // TLA+ ROUND-TRIP</span>
+        <span class="coord">E5 // 6-OUTCOME TLA+ ROUND-TRIP</span>
         <h3>Integrate bidirectionally with TLA+ and TLC</h3>
-        <p>Export guarded concurrent transitions directly to TLA+/TLC (<code>tla export</code>) and ingest TLC pass verdicts or counterexample traces back into <code>.archmap</code> with bounded provenance (<code>tla ingest</code>).</p>
+        <p>Export multi-entity / multi-subject guarded transitions with <code>--op</code>, <code>--state-constraint</code>, <code>--eventually</code>/<code>--fairness</code>, and <code>--from-mapping</code>, ingest 6 TLC outcomes (incl. liveness lasso traces &amp; bound diagnostics), and derive regression tests via <code>--from-tla</code>.</p>
         <div class="cmd-chips">
           <span class="cmd-chip">archsig tla export</span>
           <span class="cmd-chip">archsig tla ingest</span>
+          <span class="cmd-chip">--from-tla</span>
         </div>
       </article>
 
       <article class="cap-cell">
         <span class="coord">E6 // HUMAN–AI HANDOFF</span>
         <h3>Hand off results cleanly between humans and AI agents</h3>
-        <p>Chain typed handles (<code>h_ver_...</code>, <code>h_sol_...#0</code>), structured <code>next_actions</code>, 6 bundled SKILLs, and standalone interactive HTML diagrams (<code>archsig-visualize</code>) without losing context.</p>
+        <p>Chain typed handles (<code>h_ver_...</code>, <code>h_sol_...#0</code>), structured <code>next_actions</code>, 7 bundled SKILLs (including <code>archsig-test-design</code>), and standalone interactive HTML diagrams (<code>archsig-visualize</code>) without losing context.</p>
         <div class="cmd-chips">
           <span class="cmd-chip">typed handles</span>
           <span class="cmd-chip">next_actions</span>
-          <span class="cmd-chip">6 SKILLs</span>
+          <span class="cmd-chip">7 SKILLs</span>
           <span class="cmd-chip">archsig-visualize</span>
         </div>
       </article>
 
       <article class="cap-cell" style="grid-column: 1 / -1;">
-        <span class="coord">E7 // AUDITABLE SINGLE BINARY</span>
-        <h3>Run a single offline CLI binary with machine-readable audit trails</h3>
-        <p>Ship zero runtime dependencies in CI or local environments while emitting deterministic JSON with <code>findings</code>, <code>proof_scope</code>, and <code>evidence.json</code> records for third-party verification.</p>
+        <span class="coord">E7 // AUDITABLE SINGLE BINARY &amp; SELF-HOSTING</span>
+        <h3>Run a single offline CLI binary with tamper-checked audit trails</h3>
+        <p>Ship zero runtime dependencies in CI or local environments while emitting 100% deterministic JSON across <code>--jobs N</code> with <code>findings</code>, <code>proof_scope</code>, and self-digest-verified <code>evidence.json</code> (ArchSig self-hosts its own architectural rules in <a href="{{ site.repository }}/tree/main/tools/archsig/self_model" target="_blank" rel="noopener noreferrer"><code>tools/archsig/self_model/</code></a>).</p>
         <div class="cmd-chips">
           <span class="cmd-chip">findings</span>
           <span class="cmd-chip">proof_scope</span>
-          <span class="cmd-chip">evidence.json</span>
+          <span class="cmd-chip">tamper-checked evidence.json</span>
           <span class="cmd-chip">exit 0 / 1 / 2</span>
         </div>
       </article>
@@ -424,7 +442,7 @@ llmsLabel: "ArchSig Features (EN)"
         <p>Run <code>verify</code>, <code>plan-obs</code>, and <code>solve --optimize</code> on a cross-file bug in 5 minutes.</p>
       </a>
       <a class="arch-next-card" href="../skills/">
-        <span class="coord">AI WORKFLOW // 6 SKILLS</span>
+        <span class="coord">AI WORKFLOW // 7 SKILLS</span>
         <h3>Bundled SKILLs →</h3>
         <p>Run these commands directly from Claude Code, Codex, Cursor, or Antigravity.</p>
       </a>

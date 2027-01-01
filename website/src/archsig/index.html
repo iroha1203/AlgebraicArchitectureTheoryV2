@@ -3,10 +3,10 @@
   "layout": "archsig.njk",
   "lang": "en",
   "navSection": "overview",
-  "title": "ArchSig v0.6.0 — One Geometry, One Engine Across the Entire Dev Loop",
-  "description": "Write your design rules once as Laws—then compute design search, test selection, cross-language verification, minimal repairs, multi-PR merges, and spec-change impact with one deterministic Rust engine (SHIGURE).",
+  "title": "ArchSig v0.6.1 — One Geometry, One Engine Across the Entire Dev Loop",
+  "description": "Write your design rules once as Laws—then compute design search, Law-driven QA test design, cross-language verification, minimal repairs, multi-PR merges, and spec-change impact with one deterministic Rust engine (SHIGURE).",
   "order": 200,
-  "llmsLabel": "ArchSig v0.6.0 Landing (EN)"
+  "llmsLabel": "ArchSig v0.6.1 Landing (EN)"
 }
 ---
     <section class="arch-hero surface-arch-dark">
@@ -20,7 +20,7 @@
           <div>
             <h1 class="arch-title">Shared Laws. One geometry. One engine.<br><span class="arch-accent">Compute the entire dev loop.</span></h1>
             <p class="arch-lede">
-              <strong>ArchSig</strong> is a single-binary Rust CLI powered by the deterministic <strong>SHIGURE engine</strong> and <strong>6 bundled AI SKILLs</strong>. Declare the properties you want to keep as <strong>Laws</strong> once—then reuse the same Laws across design search, test selection, cross-language verification, minimal repairs, and spec changes.
+              <strong>ArchSig</strong> is a single-binary Rust CLI powered by the deterministic <strong>SHIGURE engine</strong> and <strong>7 bundled AI SKILLs</strong>. Declare the properties you want to keep as <strong>Laws</strong> once—then reuse the same Laws across design search, Law-driven QA test design, cross-language verification, minimal repairs, and spec changes.
             </p>
 
             <div class="pane-actions">
@@ -61,7 +61,7 @@
               </div>
 <pre><span class="tok-type">[ESTABLISHED]</span> solve (exit 0) — minimal repair found
   <span class="tok-type">#0</span> m_intro.bonus = 40 <span class="tok-muted">(cost=1, budget=100 fixed)</span>
-  next_actions: <span class="tok-str">ask_human: confirm_repair [#0]</span></pre>
+  next_actions: <span class="tok-str">ask_human: choose_among_solutions [#0]</span></pre>
             </div>
           </div>
         </div>
@@ -155,11 +155,11 @@
               <div class="hub-node-rows">
                 <div class="hub-role-row">
                   <span class="hub-role-tag is-human">Human/AI</span>
-                  <span>List target faults and operations to distinguish</span>
+                  <span>List target faults, boundaries &amp; operations to check</span>
                 </div>
                 <div class="hub-role-row">
                   <span class="hub-role-tag is-archsig">ArchSig</span>
-                  <span>Find the minimal inputs &amp; checks that separate faults</span>
+                  <span>Derive Law-driven QA specs, blind spots &amp; minimal checks</span>
                 </div>
               </div>
               <span class="hub-mobile-next">↓ Next: 03 Verify &amp; Merge</span>
@@ -230,7 +230,7 @@
             <span class="coord">03 // HOW IT WORKS</span>
             <h2 style="color:#f4f7fa;">Write Laws, observe code, compute results.</h2>
           </div>
-          <a class="btn btn-arch-ghost" href="features/">See all 31 capabilities →</a>
+          <a class="btn btn-arch-ghost" href="features/">See all 32 capabilities →</a>
         </div>
 
         <div class="workflow-grid">
@@ -248,14 +248,14 @@
             <h3>Observe the codebase via AI SKILLs</h3>
             <p>Bundled AI SKILLs read your source code, configs, and static analyzer outputs, recording line-anchored facts into <code>.archmap</code>.</p>
             <div class="engine-links">
-              <a class="engine-link" href="skills/">6 Bundled AI SKILLs →</a>
+              <a class="engine-link" href="skills/">7 Bundled AI SKILLs →</a>
             </div>
           </div>
 
           <div class="engine-card is-featured">
             <span class="coord" style="color:var(--seiji-bright);">STEP 03 // COMPUTE</span>
             <h3>Compute with the SHIGURE engine</h3>
-            <p>Computes where code violates the properties you want to keep, designs and minimal repairs that satisfy them all, missing observations, and conflicts across parallel PRs.</p>
+            <p>Computes where code violates the properties you want to keep, Law-driven QA tests, minimal repairs, missing observations, and conflicts across parallel PRs.</p>
             <div class="engine-links">
               <a class="engine-link" href="quickstart/">Try in 5 Minutes →</a>
               <a class="engine-link" href="architecture/">Under the hood →</a>
@@ -283,15 +283,15 @@
           </a>
 
           <a class="arch-next-card" href="features/">
-            <span class="coord">02 // 5 AREAS · 31 CAPABILITIES</span>
+            <span class="coord">02 // 5 AREAS · 32 CAPABILITIES</span>
             <h3>Features →</h3>
-            <p>All 31 capabilities organized across 5 areas.</p>
+            <p>All 32 capabilities organized across 5 areas—including Law-driven QA and production hardening.</p>
           </a>
 
           <a class="arch-next-card" href="architecture/">
             <span class="coord">03 // UNDER THE HOOD</span>
             <h3>Architecture →</h3>
-            <p>How 3 Unified DSL files flow through the SHIGURE engine to deterministic results.</p>
+            <p>How 3 Unified DSL files flow through 38 exact backends in the SHIGURE engine.</p>
           </a>
 
           <a class="arch-next-card" href="quickstart/">
@@ -303,13 +303,13 @@
           <a class="arch-next-card" href="skills/">
             <span class="coord">05 // AI WORKFLOW</span>
             <h3>Bundled SKILLs →</h3>
-            <p>6 bundled SKILLs and setup for Claude Code, Codex, Cursor, and Antigravity.</p>
+            <p>7 bundled SKILLs (including <code>archsig-test-design</code>) for Claude Code, Codex, Cursor, and Antigravity.</p>
           </a>
 
           <a class="arch-next-card" href="docs/">
             <span class="coord">06 // REFERENCE</span>
             <h3>Docs →</h3>
-            <p>All 16 CLI commands, Unified DSL grammar, practical use cases, and TLA+ bridge.</p>
+            <p>All 16 CLI commands, Unified DSL grammar, 13 practical use cases, and 6-outcome TLA+ bridge.</p>
           </a>
         </div>
       </div>

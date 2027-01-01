@@ -3,15 +3,15 @@ layout: archsig.njk
 lang: ja
 navSection: docs
 docsLayout: true
-title: "トラブルシューティング — ArchSig v0.6.0"
+title: "トラブルシューティング — ArchSig v0.6.1"
 heading: "トラブルシューティング・制約・用語集"
 eyebrow: "DOCS // TROUBLESHOOTING"
-description: "ArchSig v0.6.0 の診断リファレンス：全 26 種の判定不能理由（UndeterminedCode）、5 つの混同禁止ルール、全 50 項目の SHIGURE 計算上限、よくあるエラーと日英用語対照表。"
+description: "ArchSig v0.6.1 の診断リファレンス：全 26 種の判定不能理由（UndeterminedCode）、5 つの混同禁止ルール、全 50 項目の SHIGURE 計算上限、よくあるエラー、実践スケーリング 7 箇条、配布アーカイブ検証、日英用語対照表。"
 order: 266
 llmsLabel: "ArchSig Docs: Troubleshooting & Limits (JA)"
 ---
 
-> **このページでわかること**: `undetermined`（exit `2`）が出たときの原因と対処法、計算上限の調整方法、よくある CLI / DSL エラーの解決手順を引けます。全 26 種の判定不能コード、全 50 個の `--limit` キー、日英用語対照表をここにまとめています。
+> **このページでわかること**: `undetermined`（exit `2`）が出たときの原因と対処法、計算上限の調整方法、よくある CLI / DSL エラーの解決手順、実戦リポジトリ向けのスケーリング 7 箇条、配布アーカイブのチェックサム検証手順を引けます。全 26 種の判定不能コード、全 50 個の `--limit` キー、日英用語対照表をここにまとめています。
 
 ## 1. 全 26 種の判定不能理由（`UndeterminedCode`, exit `2`）
 
@@ -99,12 +99,47 @@ llmsLabel: "ArchSig Docs: Troubleshooting & Limits (JA)"
 - **`tower_lim1_obstruction`（`compose --migrate` の exit `1` / `solve --diagnose` 診断）**: 有限ステップ単体では解けても、連鎖全体を一貫してつなぐ大域解が存在しない状態です。遷移係数や補償ルールを見直してください。
 - **`guarded_op_domain_conflict` / `normalization_section_missing` / `normalization_info_loss`（`triage --aliases`）**: `when` ガードの成立有無や後続状態の観測値が統合候補ペアで食い違うと反証（`refuted`）になります。統合自体は可能でも一意な代表値を選べない場合や背後に自由度（`|K_Y| > 1`）が残る場合は補助診断が記録されます。
 - **`symmetry_lift_h2_obstruction`（`compose --merge` / `--assemble` / `--migrate` の exit `1`）**: 個別の切替やフェイルオーバーは通っても、複数ステップを往復合成すると元の状態と整合しなくなる障害です（`evidence.json` の `holonomy_h2` に失敗手順 `failing_word` を記録）。
-- **`modular_domain_expansion_leak`（`compose --compare-reading --coeff-target` の exit `1`）**: 整数・有理仕様を剰余系（`Fp(p)` 等）へ丸めた結果、排他的な操作ガードが同時成立するすり抜け入力（`detail.leaked_witness_vectors`）が生じた、または出力値が一意に定まらなくなった状態です。
+- **`modular_domain_expansion_leak`（`compose --compare-reading --coeff-target` の exit `1`）**: 整数・有理仕様を剰余系（`Fp(p)` 等）へ丸めた結果、排他的な操作ガードが同時成立するすり抜け入力（`detail.leaked_witness_vectors`）が生じた、または出力値が一意に定まらなくなった状態（`value_map_descends: false`）です。
 - **`derived_intersection_tor1_nonzero`（`solve --diagnose` の warning 診断）**: 共通解はあっても複数ルールが冗長に重なっており、少しの仕様変更で解が消えやすい状態です（`detail.witness_polys` と `evidence.json` の `derived_tor1` を参照）。
 - **`spectral_mode_mismatch` / `spectral_monodromy_obstruction`（`compose --compare-reading` の exit `1` / `plan-obs --interpretation` の warning 診断）**: 線形遷移の固有モードが粗い仕様と細かい実装で一致しない、またはパラメータ変化で固有モードが入れ替わり単一の安定モードを選べない状態です。
+- **`duplicate_field_assignment` / `cross_origin_overwrite_blocked`（exit `65`）**: 同一の `subject`/`update` ブロック内での重複スロット代入、または同一スナップショット内で `static_analysis` / `human_adopted` の確定値へ異なる値の `llm_candidate` を上書きしようとすると拒否されます。`.archmap` の手編集ではなく `archsig record` 経由で記録し、食い違いは `--candidate` で併存させて `archsig triage`（複数観測者間は `triage --compare` → `record --adopt`）で解決するか、新スナップショット（`--extends`）へ記録してください。
+- **`goal_references_pre_state_of_allowed_slot` / `out_of_scope_subject_violations`（`solve` の exit `1`）**: `change` ブロック内の `goal`/`invertible` で `allow` 対象フィールドにプライム（`'`）を付け忘れると事前状態が制約され即座に不成立になるため、事後状態は `x.f'` と明記します。複数個体が同時に違反しているときに単一引数 `change` を実行した場合は、独立修復できるケースでは `solve --each-violating` を利用するか、出力された `next_actions` の個体別 `--bind p=@snap/subj` コマンドに沿って修復してください。
 - **部分グラフ DAG キャッシュ（`.archsig/cache/subgraph/`）**: 一部のパッチ編集後も未編集パッチの要約を決定論的に再利用します（`--no-cache` 実行時と stdout / `evidence.json` は 1 バイト単位で同一）。
 
-## 5. 日英用語対照表
+## 5. 実践モデリング＆スケーリング早見表
+
+小規模プロトタイプから数百ファイル規模の本番リポジトリへ展開する際の 7 つの実践ポイントです。
+
+| 目的 | 推奨する設計・運用 | 主な指定・構文 |
+| --- | --- | --- |
+| 違反の行位置をピンポイント化 | 複数ファイルを 1 つにまとめず、ファイル／コンポーネント単位で `subject` を分ける。 | `subject x: T by o_file` |
+| PR 差分の不要な波及を防止 | スナップショット起点（`o_base`）は変更頻度の低いマニフェストに置き、PR 差分はハンク行粒度で渡す。 | `git diff -U0 \| archsig diff --impact --changed-diff -` |
+| 大規模な二重 `forall` を高速化 | 外側量化子を不変条件の引数へリフト（例: `invariant check(s: System, m: Owned<Module, s>)`）し、タプル単位で決定論並列化する。 | `--jobs N` |
+| 257 対象以上の全称検証 | 既定 `max_enum_points = 256` を引き上げて `--jobs` と併用する（恒久設定は `archsig.workspace`）。 | `--limit max_enum_points=4096 --jobs 4` |
+| 必須ゲートと推奨監査を分離 | 役割別に `law` モジュールを分け、必須要件（`required`）と推奨・開発既定値確認（`optional`）を分離する。 | `--law-module`, `verify --include-optional` |
+| 事実保護と複数観測者の収束 | 機械抽出は `static_analysis`（`cross_origin_overwrite_blocked` 有効化）、AI 読解は `llm_candidate` へ分離し、分裂時は比較・昇格する。 | `triage --compare` → `record --adopt` |
+| 全件 `verify` と増分検証の使い分け | 小規模なスカラー規約は全件 `verify` で十分高速。増分経路は高負荷な多重全称モデル、差分 QA テスト圧縮、未モデル化変更（`unmodeled_changed_path`）の切り分けで効果を発揮する。 | `verify --from-diff`, `--test-cases --from-diff` |
+
+## 6. 配布アーカイブとチェックサム検証
+
+ArchSig `v0.6.1` の GitHub Releases では、以下 4 環境のビルド済みアーカイブと `SHA256SUMS.txt` を配布しています。
+
+- `archsig-v0.6.1-linux-x86_64.tar.gz`（Linux x86_64）
+- `archsig-v0.6.1-linux-arm64.tar.gz`（Linux arm64）
+- `archsig-v0.6.1-macos-arm64.tar.gz`（macOS Apple Silicon。Intel x86_64 macOS の場合は `tools/archsig/` で `cargo build --release` によりソースからビルドしてください）
+- `archsig-v0.6.1-windows-x86_64.zip`（Windows x86_64）
+
+展開前に `SHA256SUMS.txt` でハッシュを検証してください。
+
+```sh
+# Linux
+sha256sum -c SHA256SUMS.txt --ignore-missing
+
+# macOS（Apple Silicon）
+shasum -a 256 -c SHA256SUMS.txt --ignore-missing
+```
+
+## 7. 日英用語対照表
 
 | 日本語 | 英語 / 識別子 | 説明 |
 | --- | --- | --- |
