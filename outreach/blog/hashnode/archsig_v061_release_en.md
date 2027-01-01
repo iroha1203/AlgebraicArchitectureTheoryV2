@@ -11,7 +11,7 @@ Hashnode publishing settings (docs/website/OUTREACH.md Section 2 & 7)
 - Canonical URL (REQUIRED): https://iroha1203.dev/outreach/blog/archsig-v0-6-1/
 - Title: ArchSig v0.6.1 Released! Happy New Year 2027!
 - Subtitle: Law-driven QA test design, parallel AI development and incremental PR audits, an expanded SHIGURE solver, and a 6-way TLA+ bridge, backed by LLM and real-OSS benchmarks.
-- Cover image: website/src/assets/outreach/archsig_v061_cover.jpg (https://iroha1203.dev/assets/outreach/archsig_v061_cover.jpg)
+- Cover image: outreach/blog/assets/archsig_v061_cover.jpg (https://iroha1203.dev/assets/outreach/archsig_v061_cover.jpg)
 - Suggested slug: archsig-v0-6-1-released
 - Suggested tags: archsig, rust, software-architecture, formal-methods, ai
 -->
