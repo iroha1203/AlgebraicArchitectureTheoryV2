@@ -26,8 +26,6 @@
 
 Happy New Year 2027! To kick off the year, **ArchSig v0.6.1** is out today, January 1, with prebuilt binaries across four platforms.
 
-After releasing v0.6.0 on December 12 and wrapping up the 14-day Advent Calendar, I spent the rest of December testing ArchSig against real repositories and tightening its everyday workflows.
-
 ---
 
 ## 1. Introduction — Polished for Everyday Practice
