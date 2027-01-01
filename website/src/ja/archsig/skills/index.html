@@ -16,7 +16,7 @@ llmsLabel: "ArchSig Bundled SKILLs (JA)"
     </div>
     <h1 class="arch-display arch-display-ja">AI が読み、SHIGURE エンジンが解く。<br><span class="arch-accent">7 本の SKILL で開発を回す。</span></h1>
     <p class="arch-manifesto-sub">
-      同梱の 7 本の SKILL をエージェントに配置すれば、設計探索・Law 駆動 QA テスト設計・仕様と本番硬化の検証・最小修復・複数 PR 合流・HTML 可視化までを非破壊で回せます。判断は常に人間へ返します。
+      同梱の 7 本の SKILL をエージェントに配置すれば、設計探索・Law 駆動 QA テスト設計・仕様とセキュリティ基準の検証・最小修復・複数 PR 合流・HTML 可視化までを非破壊で回せます。判断は常に人間へ返します。
     </p>
     <div class="pane-actions">
       <a class="btn btn-arch-primary" href="{{ site.archsigReleaseUrl }}" target="_blank" rel="noopener noreferrer">{{ site.archsigVersion }} バンドルをダウンロード ↗</a>
@@ -60,9 +60,9 @@ llmsLabel: "ArchSig Bundled SKILLs (JA)"
             <td class="col-archsig">Evaluator 検算済み境界・ガードテスト仕様（<code>--test-cases</code>）、盲点診断（<code>--coverage</code>）、PR/TLC 回帰計画</td>
           </tr>
           <tr>
-            <td><strong>03 実装・検証</strong><br><span style="font-size:0.8rem; color:var(--sumi-faint);">PRD・仕様・本番硬化プロファイル</span></td>
+            <td><strong>03 実装・検証</strong><br><span style="font-size:0.8rem; color:var(--sumi-faint);">PRD・仕様・本番セキュリティ基準</span></td>
             <td><code>archsig-spec-check</code></td>
-            <td><code>$archsig-spec-check deploy/・src/・infra/ が docs/deploy-policy.md と本番硬化基準を満たすか検証して</code></td>
+            <td><code>$archsig-spec-check deploy/・src/・infra/ が docs/deploy-policy.md と本番セキュリティ基準を満たすか検証して</code></td>
             <td class="col-archsig">行番号つき違反（<code>required</code> / <code>optional</code> 分離）、次に確認すべき最小ファイル群、複数観測者収束（<code>triage --compare</code> → <code>record --adopt</code>）</td>
           </tr>
           <tr>
@@ -139,7 +139,7 @@ llmsLabel: "ArchSig Bundled SKILLs (JA)"
       <a class="arch-next-card" href="../docs/use-cases/">
         <span class="coord">MANUAL // PLAYBOOKS</span>
         <h3>実践ユースケース 13 選 →</h3>
-        <p>Law 駆動 QA・結合修復・3 枝 PR マージ・本番硬化・段階移行の具体的なワークフロー集。</p>
+        <p>Law 駆動 QA・結合修復・3 枝 PR マージ・本番セキュリティ監査・段階移行の具体的なワークフロー集。</p>
       </a>
       <a class="arch-next-card" href="../docs/tla/">
         <span class="coord">CONCURRENCY // TLC</span>

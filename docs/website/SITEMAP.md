@@ -74,7 +74,7 @@ SEO 用の `sitemap.xml`・`llms.txt`・`hreflang` は Eleventy collections と 
 | `/archsig/why/` | `/ja/archsig/why/` | `archsig.njk` | Why ArchSig?（`WHY_ARCHSIG.{md,jp.md}`） |
 | `/archsig/features/` | `/ja/archsig/features/` | `archsig.njk` | Features（5領域・32機能：スキーマ・観測・QAテスト設計・修復・複数PR・TLA+連携） |
 | `/archsig/architecture/` | `/ja/archsig/architecture/` | `archsig.njk` | Architecture（三層分離・Unified DSL 7プリミティブ・Rust SHIGURE エンジン・`archsig.lock` SSOT） |
-| `/archsig/quickstart/` | `/ja/archsig/quickstart/` | `archsig.njk` | Quick Start（最初の5分・K8s×TS×Terraform 越境デモ＋37ケース同梱アセット検証） |
+| `/archsig/quickstart/` | `/ja/archsig/quickstart/` | `archsig.njk` | Quick Start（最初の5分・K8s×TS×Terraform 3層横断デモ＋37ケース同梱アセット検証） |
 | `/archsig/skills/` | `/ja/archsig/skills/` | `archsig.njk` | Bundled SKILLs（7本の同梱 SKILL ガイド・選択マトリクス・セットアップ） |
 
 ### Docs ハブ（左サイドバー付き・7ページ × 日英）
@@ -84,7 +84,7 @@ SEO 用の `sitemap.xml`・`llms.txt`・`hreflang` は Eleventy collections と 
 | `/archsig/docs/` | `/ja/archsig/docs/` | `archsig.njk` (`docsLayout`) | Docs トップ（目的別読み順ガイド） |
 | `/archsig/docs/concepts/` | `/ja/archsig/docs/concepts/` | `archsig.njk` (`docsLayout`) | Concepts（三層分離・SSOT/`archsig.lock`・`undetermined` 規律） |
 | `/archsig/docs/dsl/` | `/ja/archsig/docs/dsl/` | `archsig.njk` (`docsLayout`) | Unified DSL & I/O（`.atoms` / `.law` / `.archmap` / `archsig.response/1`） |
-| `/archsig/docs/use-cases/` | `/ja/archsig/docs/use-cases/` | `archsig.njk` (`docsLayout`) | Use Cases（全13シナリオ：仕様検証・QAテスト設計・複数PRマージ・本番硬化・段階移行） |
+| `/archsig/docs/use-cases/` | `/ja/archsig/docs/use-cases/` | `archsig.njk` (`docsLayout`) | Use Cases（全13シナリオ：仕様検証・QAテスト設計・複数PRマージ・本番セキュリティ監査・段階移行） |
 | `/archsig/docs/tla/` | `/ja/archsig/docs/tla/` | `archsig.njk` (`docsLayout`) | TLA+ Bridge（`archsig tla export / ingest`・対応関係6区分） |
 | `/archsig/docs/cli/` | `/ja/archsig/docs/cli/` | `archsig.njk` (`docsLayout`) | CLI Reference（16コマンド・終了コード・スキーマ） |
 | `/archsig/docs/troubleshooting/` | `/ja/archsig/docs/troubleshooting/` | `archsig.njk` (`docsLayout`) | Troubleshooting（判定不能理由・計算上限・実運用ベストプラクティス） |

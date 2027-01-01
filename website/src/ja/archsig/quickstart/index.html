@@ -17,7 +17,7 @@ llmsLabel: "ArchSig Quick Start (JA)"
     </div>
     <h1 class="arch-display arch-display-ja">5 分で試す ArchSig。<br><span class="arch-accent">設計から仕様変更まで、手を動かして一周する。</span></h1>
     <p class="arch-manifesto-sub">
-      Kubernetes YAML・TypeScript・Terraform RDS の 3 層にまたがる本番構成を題材に、<strong>01 設計探索</strong>・<strong>02 テスト設計</strong>・<strong>03 越境検証と同時修復</strong>・<strong>04 インフラ変更と修復不能証明</strong>までを、同じ Law のまま 5 分で通し体験します。
+      Kubernetes YAML・TypeScript・Terraform RDS の 3 層にまたがる本番構成を題材に、<strong>01 設計探索</strong>・<strong>02 テスト設計</strong>・<strong>03 横断検証と同時修復</strong>・<strong>04 インフラ変更と修復不能証明</strong>までを、同じ Law のまま 5 分で通し体験します。
     </p>
     <div class="pane-actions">
       <a class="btn btn-arch-primary" href="{{ site.archsigReleaseUrl }}" target="_blank" rel="noopener noreferrer">{{ site.archsigVersion }} バイナリをダウンロード ↗</a>
@@ -82,7 +82,7 @@ cargo build --manifest-path tools/archsig/Cargo.toml --release --locked</pre>
     <div class="arch-section-head">
       <div>
         <span class="coord">02 // HANDS-ON CYCLE — K8S × TYPESCRIPT × TERRAFORM 本番構成</span>
-        <h2>3 層越境の構成で、設計 → テスト設計 → 検証・同時修復 → インフラ変更を一周する。</h2>
+        <h2>3 層横断の構成で、設計 → テスト設計 → 検証・同時修復 → インフラ変更を一周する。</h2>
       </div>
       <span class="coord">/TMP/DEMO-DEPLOY で完結</span>
     </div>
@@ -124,7 +124,7 @@ spec:
       <div class="qs-step">
         <div class="qs-step-head">
           <span class="qs-step-num">STEP 0 // 準備（1 分）</span>
-          <h3>ワークスペースと、全フェーズで使い回す越境 Law を用意する</h3>
+          <h3>ワークスペースと、全フェーズで使い回す横断 Law を用意する</h3>
         </div>
         <p>上の 3 ファイルはいずれも単体 Linter を通りますが、組み合わせると <code>8 × 20 = 160 &gt; 120</code> で RDS 接続数が枯渇し、<code>SameSite.None</code> がセキュリティ基準にも違反します。必須の <code>required</code> ルール 2 本・推奨の <code>optional</code> チェック・許容変更範囲を <code>laws/deploy.law</code> に宣言します：</p>
         <div class="code-block-wrap">
@@ -256,7 +256,7 @@ Next Actions (1):
       <div class="qs-step">
         <div class="qs-step-head">
           <span class="qs-step-num">STEP 2 // 02 テスト設計・未観測の特定</span>
-          <h3>不足している越境観測を特定し、Law 駆動 QA 仕様を導出する</h3>
+          <h3>不足している観測項目を特定し、Law 駆動 QA 仕様を導出する</h3>
         </div>
         <p>Terraform（<code>infra/rds.tf</code>）をまだ読んでいない状態で K8s と TypeScript だけを <code>v1</code> に記録して検証すると、ArchSig は未観測のまま推測せず <code>undetermined</code>（exit <code>2</code>）を返し、<code>plan-obs</code> で不足 1 箇所をピンポイントで示します：</p>
         <div class="code-block-wrap">
@@ -291,12 +291,12 @@ Candidates (1):
       <div class="qs-step">
         <div class="qs-step-head">
           <span class="qs-step-num">STEP 3 // 03 実装・検証・同時修復</span>
-          <h3>3 層越境の必須違反＋推奨警告を検出し、候補 <code>#0</code> を事前検算して直す</h3>
+          <h3>3 層横断の必須違反＋推奨警告を検出し、候補 <code>#0</code> を事前検算して直す</h3>
         </div>
-        <p><code>v2</code> に <code>infra/rds.tf</code> と未硬化の <code>SameSite.None</code> を追記して <code>verify --include-optional</code> を実行すると、3 ファイルにまたがる必須違反 2 件と非ブロッキング推奨警告 1 件を行番号つきで報告します：</p>
+        <p><code>v2</code> に <code>infra/rds.tf</code> と安全基準に反する <code>SameSite.None</code> を追記して <code>verify --include-optional</code> を実行すると、3 ファイルにまたがる必須違反 2 件と非ブロッキング推奨警告 1 件を行番号つきで報告します：</p>
         <div class="code-block-wrap">
           <div class="code-block-bar">
-            <span>3 層越境の違反を検出</span>
+            <span>3 層横断の違反を検出</span>
             <button class="copy-btn" type="button" data-copy-code data-copied-label="コピー済み">コピー</button>
           </div>
 <pre class="qs-code">archsig record --map maps/deploy.archmap --snapshot v2 --extends v1 \
@@ -385,7 +385,7 @@ archsig solve --change DeployRules.harden_and_fit --snapshot v4 -H
     <div class="arch-section-head" style="border-bottom-color:var(--kurotetsu-rule);">
       <div>
         <span class="coord">03 // 実プロジェクトへ広げる</span>
-        <h2 style="color:#f4f7fa;">複数 PR 合流、本番硬化、QA テスト設計、CI まで同じエンジンで。</h2>
+        <h2 style="color:#f4f7fa;">複数 PR 合流、本番セキュリティ監査、QA テスト設計、CI まで同じエンジンで。</h2>
       </div>
       <span class="coord">人間向けは -H · CI / AI 向けは JSON</span>
     </div>
@@ -415,7 +415,7 @@ sh skills/_shared/scripts/verify-assets.sh ./bin/archsig /tmp/archsig-smoke
       <a class="arch-next-card" href="../docs/use-cases/">
         <span class="coord">PRACTICAL PLAYBOOKS</span>
         <h3>実践ユースケース 13 選 →</h3>
-        <p>Law 駆動 QA・結合修復・3 枝 PR マージ・IaC 本番硬化・TLA+ 連携まで。</p>
+        <p>Law 駆動 QA・結合修復・3 枝 PR マージ・IaC セキュリティ監査・TLA+ 連携まで。</p>
       </a>
       <a class="arch-next-card" href="../docs/cli/">
         <span class="coord">MANUAL // REFERENCE</span>

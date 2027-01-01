@@ -74,7 +74,7 @@ schema DeploySchema version 1 {
     None "クロスサイト送信を許可";
   }
 
-  entity ProdService "3 層越境デプロイ境界（K8s × TS × Terraform）" {
+  entity ProdService "3 層横断のデプロイ境界（K8s × TS × Terraform）" {
     env: Env "対象デプロイ環境";
     replicas: Z "Kubernetes Deployment のレプリカ数";
     pool_per_replica: Z "1 レプリカあたりの DB 接続プール数";

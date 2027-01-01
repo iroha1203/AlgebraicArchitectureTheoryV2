@@ -4,7 +4,7 @@ lang: ja
 navSection: features
 docsLayout: false
 title: "機能一覧 — ArchSig v0.6.1 の 5 領域・全 32 機能"
-description: "ArchSig v0.6.1 が実装する 5 つの機能領域・全 32 機能を一覧紹介：スキーマと本番硬化、未読コードと Law 駆動 QA テスト設計、修復計算、複数 PR 合流、継続的な開発・検証。"
+description: "ArchSig v0.6.1 が実装する 5 つの機能領域・全 32 機能を一覧紹介：スキーマと本番セキュリティ基準、未読コードと Law 駆動 QA テスト設計、修復計算、複数 PR 合流、継続的な開発・検証。"
 order: 252
 llmsLabel: "ArchSig Features (JA)"
 ---
@@ -17,7 +17,7 @@ llmsLabel: "ArchSig Features (JA)"
     </div>
     <h1 class="arch-display arch-display-ja">5 つの領域、全 32 機能。<br><span class="arch-accent">Law と観測から、ここまで計算できる。</span></h1>
     <p class="arch-manifesto-sub">
-      ArchSig v0.6.1 は、Law と観測値（ArchMap）を単一バイナリの SHIGURE エンジンで計算します。言語・IaC 横断の本番硬化監査、Law 駆動 QA テスト設計、複数観測者の収束、最小修正案、3 枝 PR 合流、TLA+ 6 区分連携までの全 32 機能を 5 領域で紹介します。
+      ArchSig v0.6.1 は、Law と観測値（ArchMap）を単一バイナリの SHIGURE エンジンで計算します。言語・IaC 横断の本番セキュリティ監査、Law 駆動 QA テスト設計、複数観測者の収束、最小修正案、3 枝 PR 合流、TLA+ 6 区分連携までの全 32 機能を 5 領域で紹介します。
     </p>
     <div class="pillar-nav" aria-label="機能領域へのショートカット">
       <a href="#pillar-a"><span class="pillar-nav-code">A</span> スキーマ・Law・観測（5）</a>
@@ -42,9 +42,9 @@ llmsLabel: "ArchSig Features (JA)"
 
     <div class="cap-grid">
       <article class="cap-cell">
-        <span class="coord">A1 // 宣言的ルールと本番硬化プロファイル</span>
-        <h3>業務・層・本番硬化ルールをコードから独立して管理</h3>
-        <p>業務ルールやレイヤー依存・本番硬化基準を Atom 定義・Law・ArchMap でコード本体から切り離して記述でき、ブロッキング必須条件（<code>invariant required</code>）と推奨チェック（<code>invariant optional</code>）を <code>verify --include-optional</code> で分離できます。</p>
+        <span class="coord">A1 // 宣言的ルールと本番セキュリティ基準</span>
+        <h3>業務・層・本番セキュリティ規約をコードから独立して管理</h3>
+        <p>業務ルールやレイヤー依存・本番セキュリティ基準を Atom 定義・Law・ArchMap でコード本体から切り離して記述でき、ブロッキング必須条件（<code>invariant required</code>）と推奨チェック（<code>invariant optional</code>）を <code>verify --include-optional</code> で分離できます。</p>
         <div class="cmd-chips">
           <span class="cmd-chip">.atoms / .law / .archmap</span>
           <span class="cmd-chip">verify --include-optional</span>
@@ -419,9 +419,9 @@ llmsLabel: "ArchSig Features (JA)"
       </article>
 
       <article class="cap-cell" style="grid-column: 1 / -1;">
-        <span class="coord">E7 // 単一バイナリ・改ざん検知証跡・セルフホスティング</span>
+        <span class="coord">E7 // 単一バイナリ・改ざん検知証跡</span>
         <h3>オフライン完結の単一バイナリと、改ざん検知つき監査証跡</h3>
-        <p>外部ランタイム不要の Rust 単一バイナリでそのまま CI に組み込め、<code>--jobs N</code> 並列でも 100% 決定論的な JSON・<code>findings</code>・<code>proof_scope</code>・自己ダイジェスト検証済み <code>evidence.json</code> を出力します（ArchSig 自身も <a href="{{ site.repository }}/tree/main/tools/archsig/self_model" target="_blank" rel="noopener noreferrer"><code>tools/archsig/self_model/</code></a> で自己検証）。</p>
+        <p>外部ランタイム不要の Rust 単一バイナリでそのまま CI に組み込め、<code>--jobs N</code> 並列でも 100% 決定論的な JSON・<code>findings</code>・<code>proof_scope</code>・自己ダイジェスト検証済み <code>evidence.json</code> を出力します。</p>
         <div class="cmd-chips">
           <span class="cmd-chip">findings</span>
           <span class="cmd-chip">proof_scope</span>

@@ -17,7 +17,7 @@ llmsLabel: "ArchSig Architecture: Unified DSL, UnifiedIR & SHIGURE Engine (JA)"
     </div>
     <h1 class="arch-display arch-display-ja">ArchSig を支える 2 つの柱。<br><span class="arch-accent">言語横断の 3 ファイルと、Rust 製 SHIGURE エンジン。</span></h1>
     <p class="arch-manifesto-sub">
-      スキーマ・Law・観測値を 3 つの DSL ファイルに書き、単一バイナリの <strong>SHIGURE エンジン</strong>が共通の中間表現（<code>UnifiedIR</code>）へ変換して計算します（ArchSig 自身の規律も <a href="{{ site.repository }}/tree/main/tools/archsig/self_model" target="_blank" rel="noopener noreferrer" style="color:var(--seiji-bright); text-decoration:underline;"><code>tools/archsig/self_model/</code></a> でセルフホスティング検証しています）。
+      スキーマ・Law・観測値を 3 つの DSL ファイルに書き、単一バイナリの <strong>SHIGURE エンジン</strong>が共通の中間表現（<code>UnifiedIR</code>）へ変換して計算します。
     </p>
 
     <div class="blueprint-frame" role="img" aria-label="ArchSig v0.6.1 全体パイプライン図：1. 実コード、2. 観測層、3. 統一 DSL（.atoms / .law / .archmap）、4. SHIGURE エンジン、5. 監査可能出力と TLA+ 連携">
@@ -117,7 +117,7 @@ llmsLabel: "ArchSig Architecture: Unified DSL, UnifiedIR & SHIGURE Engine (JA)"
       <div class="arch-flow-step">
         <span class="qs-step-num">01b · Law</span>
         <h3><code>deploy.law</code></h3>
-        <p>越境の不変条件と許容する修復範囲を宣言。</p>
+        <p>レイヤー横断の不変条件と許容する修復範囲を宣言。</p>
 <pre class="engine-cmd" style="margin:14px 0 0;"><span class="tok-kw">invariant required</span> pool_exhaustion_safe(s: <span class="tok-type">ProdService</span>) {
   s.replicas * s.pool_per_replica &lt;= s.db_max_conns
 }

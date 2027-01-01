@@ -6,12 +6,12 @@ docsLayout: true
 title: "実践ユースケース — ArchSig v0.6.1"
 heading: "実践ユースケース集（全 13 シナリオ）"
 eyebrow: "DOCS // USE CASES"
-description: "ArchSig v0.6.1 の 13 の実践シナリオ：仕様検証、層構造、PR 差分影響分析、複数観測者トリアージ、Law 駆動 QA、越境本番硬化、結合修復、3 枝並行 PR 合流、段階移行、TLA+ 連携。"
+description: "ArchSig v0.6.1 の 13 の実践シナリオ：仕様検証、層構造、PR 差分影響分析、複数観測者トリアージ、Law 駆動 QA、本番セキュリティ監査、結合修復、3 枝並行 PR 合流、段階移行、TLA+ 連携。"
 order: 263
 llmsLabel: "ArchSig Docs: Practical Use Cases (JA)"
 ---
 
-> **このページでわかること**: 日常の仕様チェック・層構造・PR 差分・競合整理から、修復・Law 駆動 QA・越境本番硬化、さらに結合制約の無回帰修復・3 枝並行 PR 合流・段階移行・TLA+ 連携まで、共通の Law から選んで回せる全 13 シナリオを **3 段階** に整理しています。
+> **このページでわかること**: 日常の仕様チェック・層構造・PR 差分・競合整理から、修復・Law 駆動 QA・本番セキュリティ監査、さらに結合制約の無回帰修復・3 枝並行 PR 合流・段階移行・TLA+ 連携まで、共通の Law から選んで回せる全 13 シナリオを **3 段階** に整理しています。
 
 下の 3 段階の早見表から、今の課題に近いシナリオを選んでください（各行から対応するシナリオ詳細へ直接移動できます）。同梱の 37 ケース一括検証コマンドは [クイックスタート](../../quickstart/)、AI エージェント向け SKILL の選び方は [同梱 SKILLs](../../skills/)、診断コードとスケーリング指針は [トラブルシューティング](../troubleshooting/) にあります。
 
@@ -26,12 +26,12 @@ llmsLabel: "ArchSig Docs: Practical Use Cases (JA)"
 | [シナリオ 5](#シナリオ-5-コード変更後の影響範囲を絞り込みリファクタリングの安全性を確かめる) | コード変更後に影響するルールだけ絞り込み、内部リファクタの安全性を確かめたい | `status`, `lock`, `diff --impact --changed-diff -`, `verify --from-diff`, `compose --internal-replace` | `archsig-diff-check` |
 | [シナリオ 6](#シナリオ-6-静的解析llm-読解仕様書の食い違いを優先順位付けして潰す) | 静的解析・LLM 読解・複数観測者・仕様書の食い違いを優先順位付けして収束させたい | `record --candidate`, `triage`, `triage --compare`, `record --adopt`, `diff` | `archsig-spec-check` |
 
-### 第 2 段階: 修復・品質保証（QA）・越境監査・段階検証
+### 第 2 段階: 修復・品質保証（QA）・横断監査・段階検証
 
 | シナリオ | 現場の課題・やりたいこと | 主コマンド | 推奨 SKILL |
 | --- | --- | --- | --- |
 | [シナリオ 3](#シナリオ-3-ルール違反の修正案を探し最小の変更範囲コストに絞る) | ルール違反を壊さず直す修正案を探し、最小の変更範囲・コストに絞りたい（複数個体の独立修復含む） | `solve`, `solve --each-violating`, `solve --optimize`, `solve --from`, `explain`, `verify --on` | `archsig-design-explore` |
-| [シナリオ 13](#シナリオ-13-iac設定アプリ越境の本番硬化監査と差分駆動-qa-テスト圧縮) | Terraform・K8s YAML・アプリ越境で本番硬化監査（必須／推奨分離含む）し、QA 盲点検出・差分 QA 圧縮・上書き保護を回したい | `verify --include-optional`, `plan-obs --coverage`, `diff --impact --changed-diff -`, `plan-obs --test-cases --from-diff` | `archsig-spec-check` / `archsig-test-design` |
+| [シナリオ 13](#シナリオ-13-iac設定アプリ横断の本番セキュリティ監査と差分駆動-qa-テスト圧縮) | Terraform・K8s YAML・アプリ横断で本番セキュリティ監査（必須／推奨分離含む）し、QA 盲点検出・差分 QA 圧縮・上書き保護を回したい | `verify --include-optional`, `plan-obs --coverage`, `diff --impact --changed-diff -`, `plan-obs --test-cases --from-diff` | `archsig-spec-check` / `archsig-test-design` |
 | [シナリオ 7](#シナリオ-7-コード全体を読まずに段階検証し操作や局所修正の安全性を確かめる) | 大規模コードを全部読まずに段階検証し、連続操作や局所修正の安全性を確かめたい | `verify`, `verify --all-words`, `verify --closed-scope`, `plan-obs` | `archsig-spec-check` / `archsig-observe` |
 | [シナリオ 9](#シナリオ-9-多言語マイクロサービス横断で整合性と-id-同一性を確認する) | Go・TypeScript・Rust 混在のサービス横断で整合性と ID 同一性を確認したい | `verify`, `triage --aliases` | `archsig-observe` |
 
@@ -49,7 +49,7 @@ llmsLabel: "ArchSig Docs: Practical Use Cases (JA)"
 
 ## シナリオ 1: 仕様書や業務ルールを実装コードが守っているか検証する
 
-- **こんな場面で**: API 認証の前提条件、状態遷移ガード、Kubernetes × アプリ × DB の接続容量制約、TLS / Cookie の硬化規約といった仕様・設計規約が実装コードで守られているか確かめたい。「特定の環境・状態のときだけ適用されるルール（例: `when s.env == Env.Prod`）」で誤検出を出したくない。
+- **こんな場面で**: API 認証の前提条件、状態遷移ガード、Kubernetes × アプリ × DB の接続容量制約、TLS / Cookie のセキュリティ規約といった仕様・設計規約が実装コードで守られているか確かめたい。「特定の環境・状態のときだけ適用されるルール（例: `when s.env == Env.Prod`）」で誤検出を出したくない。
 - **進め方**:
   1. 静的解析・AI エージェント・人間がコードから読み取った事実を `archsig record`（1 件ずつ、または `--batch <FILE|->` で一括投入）で `.archmap` に記録します。行番号アンカーと `archsig.lock` は自動で管理されます。
      ```sh
@@ -60,7 +60,7 @@ llmsLabel: "ArchSig Docs: Practical Use Cases (JA)"
        --set tls_enforced=true --set cookie_samesite=SameSite.Strict
      ```
   2. `archsig verify --snapshot v1 -H` を実行します。ルールを満たしていれば `established`（exit `0`）、`when` 条件に当てはまらない対象（例: `env = Env.Dev`）は `not_applicable` と区別されます。
-  3. 越境違反（`replicas * pool_per_replica > db_max_conns` の接続枯渇や `cookie_samesite` 弱体化など）を `v2` に記録して `archsig verify --snapshot v2` を実行すると、`refuted`（exit `1`）と 1-based の該当行範囲（`findings[].locations`）が返ります。
+  3. レイヤー横断の違反（`replicas * pool_per_replica > db_max_conns` の接続枯渇や `cookie_samesite` 弱体化など）を `v2` に記録して `archsig verify --snapshot v2` を実行すると、`refuted`（exit `1`）と 1-based の該当行範囲（`findings[].locations`）が返ります。
 
 ## シナリオ 2: レイヤードアーキテクチャの依存方向・所有関係・ファンアウト上限を守る
 
@@ -198,11 +198,11 @@ llmsLabel: "ArchSig Docs: Practical Use Cases (JA)"
        --law-module ShardPolicy --diagnose --rational-relax -H
      ```
 
-## シナリオ 13: IaC・設定・アプリ越境の本番硬化監査と差分駆動 QA テスト圧縮
+## シナリオ 13: IaC・設定・アプリ横断の本番セキュリティ監査と差分駆動 QA テスト圧縮
 
-- **こんな場面で**: Terraform（`infra/storage.tf`）、Kubernetes YAML（`deploy/app.yaml`）、TypeScript ミドルウェア（`src/session.ts`）にまたがる本番セキュリティ硬化基準を 1 つの Law で継続監査し、必須ゲートと推奨警告の分離、QA カバレッジ盲点の抽出、PR 差分に絞ったテスト仕様圧縮、静的解析事実の誤上書き防止まで自動化したい。
+- **こんな場面で**: Terraform（`infra/storage.tf`）、Kubernetes YAML（`deploy/app.yaml`）、TypeScript ミドルウェア（`src/session.ts`）にまたがる本番セキュリティ基準を 1 つの Law で継続監査し、必須ゲートと推奨警告の分離、QA カバレッジ盲点の抽出、PR 差分に絞ったテスト仕様圧縮、静的解析事実の誤上書き防止まで自動化したい。
 - **進め方**:
-  1. **必須要件と推奨チェックを分けて越境監査する**: 必須ゲートを `invariant required`、推奨・開発既定値チェックを `invariant optional` として宣言し、`archsig lock` でロックを作成したうえで `verify --include-optional --locked` を実行します。必須違反は Terraform・YAML・TypeScript の 1-based 行範囲付きで exit `1`、推奨差分は非ブロッキング `warning` として報告されます。
+  1. **必須要件と推奨チェックを分けて横断監査する**: 必須ゲートを `invariant required`、推奨・開発既定値チェックを `invariant optional` として宣言し、`archsig lock` でロックを作成したうえで `verify --include-optional --locked` を実行します。必須違反は Terraform・YAML・TypeScript の 1-based 行範囲付きで exit `1`、推奨差分は非ブロッキング `warning` として報告されます。
      ```sh
      archsig lock
      archsig verify --snapshot v_dev_defaults --include-optional --locked -H

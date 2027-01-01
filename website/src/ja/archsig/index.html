@@ -30,10 +30,10 @@
             </div>
           </div>
 
-          <div class="arch-demo-card" aria-label="Kubernetes・TypeScript・Terraform にまたがる容量制約と硬化ルールの検証・同時修復例">
+          <div class="arch-demo-card" aria-label="Kubernetes・TypeScript・Terraform を横断する容量制約とセキュリティ規約の検証・同時修復例">
             <div class="arch-demo-step">
               <div class="arch-demo-label">
-                <span>01 · 越境の容量・硬化ルールを宣言</span>
+                <span>01 · 横断の容量・セキュリティ規約を宣言</span>
                 <span class="tok-muted">laws/deploy.law</span>
               </div>
 <pre><span class="tok-kw">invariant required</span> pool_exhaustion_safe(s: <span class="tok-type">ProdService</span>) {
@@ -47,7 +47,7 @@
 
             <div class="arch-demo-step is-fail">
               <div class="arch-demo-label">
-                <span>02 · 3 層越境の不整合を検出 (K8s × TS × Tf)</span>
+                <span>02 · 3 層横断の不整合を検出 (K8s × TS × Tf)</span>
                 <span class="tok-muted">archsig verify -H</span>
               </div>
 <pre><span class="tok-err">[REFUTED]</span> verify (exit 1) — 2 件の必須ルール違反
@@ -286,7 +286,7 @@
           <a class="arch-next-card" href="features/">
             <span class="coord">02 // 5 領域 · 32 機能</span>
             <h3>機能一覧 →</h3>
-            <p>Law 駆動 QA・本番硬化を含む全 32 機能を 5 つの領域で紹介。</p>
+            <p>Law 駆動 QA・本番セキュリティ監査を含む全 32 機能を 5 つの領域で紹介。</p>
           </a>
 
           <a class="arch-next-card" href="architecture/">
