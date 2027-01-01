@@ -3,17 +3,17 @@ layout: archsig.njk
 lang: en
 navSection: docs
 docsLayout: true
-title: "Unified DSL & I/O — ArchSig v0.6.0"
+title: "Unified DSL & I/O — ArchSig v0.6.1"
 heading: "Unified DSL & I/O Specification"
 eyebrow: "DOCS // UNIFIED DSL"
-description: "Complete syntax and contract for ArchSig v0.6.0: archsig.workspace, .atoms, .law (all 7 primitives), .archmap, archsig.lock, archsig.response/1, and all 10 exit codes."
+description: "Complete syntax and contract for ArchSig v0.6.1 (v0.6.x series, semantics archsig/0.6.0): archsig.workspace, .atoms, .law (all 7 primitives), .archmap, archsig.lock, archsig.response/1, and all 10 exit codes."
 order: 212
 llmsLabel: "ArchSig Docs: Unified DSL & I/O (EN)"
 ---
 
 > **What you will learn**: This page covers the exact syntax for ArchSig's 5 input files—including all 7 Law primitives and exact numeric types—and the output contract shared by all 16 commands. Use it as your reference for `archsig.response/1`, exit codes, and human-readable vs. audit output.
 
-ArchSig v0.6.0 uses one **Unified DSL** for all input files and one deterministic JSON response envelope (**`archsig.response/1`**) across all 16 commands.
+ArchSig v0.6.1 uses one **Unified DSL** for all input files and one deterministic JSON response envelope (**`archsig.response/1`**, protocol `semantics: "archsig/0.6.0"`, preserved across the `v0.6.x` series) across all 16 commands.
 
 ## 1. The 5 Input File Roles
 
@@ -27,21 +27,22 @@ ArchSig v0.6.0 uses one **Unified DSL** for all input files and one deterministi
 
 All input files must be UTF-8 without BOM. Legacy JSON inputs are rejected with exit `65`. Line comments (`// ...`) are dropped during formatting, while doc comments (`/// ...`) directly above a declaration are preserved cleanly by `archsig fmt` and `archsig record`.
 
-### Exact Numbers & Lexical Rules
+### Exact Numbers, Lexical Rules & Provenance Guards
 
 - **Exact numeric types only**: Arbitrary-precision integers `Z`, exact fractions `Q` (`3/2`; integer literals adapt to `Q` where `Q` is expected), and prime finite fields `Fp(p)` (`2 mod 7`, where `p` must be prime).
-- **Rejected literals (exit `65`)**: Floats (`1.5`, `1e-3`), `-0`, `-0/k`, `1/0`, leading zeros (`01`), and composite `mod` moduli.
+- **Rejected literals (exit `65`)**: Floats (`1.5`, `1e-3`), `-0`, `-0/k`, `1/0`, leading zeros (`01`), and composite `mod` moduli (including large composite `Fp` DoS inputs).
 - **Case conventions**: Types, modules, and constructors start with an uppercase letter (`UpperIdent`: `[A-Z]...`). Fields, variables, declarations, and snapshot/subject IDs start with a lowercase letter (`LowerIdent`: `[a-z]...`).
 - **No pre-baked conclusions (exit `65`)**: Verdict or diagnostic names (`is_violation`, `has_mismatch`, `verdict`, `obstruction`, `residual_ideal`, `cohomology`, `syzygy`, etc.) are blocked in `.atoms` and `.archmap` (normal domain names like `is_valid` and `type_ok_violated` are allowed). Trying to modify a `fix`ed field inside `allow` is also rejected as `conclusion_injection`.
+- **Same-snapshot duplication & cross-origin overwrite guard (exit `65`)**: Duplicate field assignments inside the same `subject`/`update` block (`duplicate_field_assignment`) and conflicting same-snapshot `llm_candidate` overwrites on `static_analysis` or `human_adopted` slots (`cross_origin_overwrite_blocked`) are rejected fail-closed. Record disagreements with `--candidate` (including finite enums and finite `Text` candidates), arbitrate via `triage` / `triage --compare`, and promote confirmed choices via `record --adopt`.
 
 ## 2. Workspace File (`archsig.workspace`)
 
 ```text
-workspace BillingAudit {
+workspace DeployGuard {
   root ".";
-  schemas ["schemas/billing.atoms"];
-  laws    ["laws/billing.law"];
-  maps    ["maps/billing.archmap"];
+  schemas ["schemas/deploy.atoms"];
+  laws    ["laws/deploy.law"];
+  maps    ["maps/deploy.archmap"];
   default_snapshot v2;
   limit max_buchberger_pairs = 4096;
   limit max_safe_scheme_word_length = 16;
@@ -61,17 +62,25 @@ Schemas define code-independent types, with a required plain-text description on
 - **Relationships**: `Ref<E>`, `Owned<E, self>` / `Owned<E, parent>`, and directed `arrow` edges (with `from` / `to` endpoints)
 
 ```text
-schema Billing "Billing domain vocabulary" {
-  data InvoiceStatus "Invoice lifecycle state" {
-    Draft "Editable draft";
-    Issued "Finalized invoice";
+schema DeploySchema version 1 {
+  data Env "Deployment environment" {
+    Dev "Non-production development environment";
+    Prod "Production environment";
   }
 
-  entity Invoice "Customer invoice record" {
-    status: InvoiceStatus "Current lifecycle state";
-    subtotal: Z "Pre-discount subtotal in cents";
-    discount: Z "Applied discount in cents";
-    total: Z "Final payable total in cents";
+  data SameSite "Session cookie SameSite policy" {
+    Strict "Strict same-site cookie isolation";
+    Lax "Top-level navigation allowed";
+    None "Cross-site cookie enabled";
+  }
+
+  entity ProdService "Cross-stack deployment boundary (K8s x TS x Terraform)" {
+    env: Env "Target deployment environment";
+    replicas: Z "Kubernetes Deployment replica count";
+    pool_per_replica: Z "DB connections opened per app replica";
+    db_max_conns: Z "Terraform RDS max_connections budget";
+    tls_enforced: Bool "Whether TLS transport enforcement is enabled";
+    cookie_samesite: SameSite "Session cookie SameSite attribute";
   }
 }
 ```
@@ -84,27 +93,35 @@ Every rule, API boundary, state transition, repair space, alignment, and migrati
 | ---: | --- | --- |
 | 1 | `view` | A pure helper or derived value (`match`, `forall`, `exists`, arithmetic, helper lookups), with optional `observe_cost` |
 | 2 | `expose` | A public boundary (`reads`, `optional_reads ... cost`, `observe_cost`) defining shared interfaces and local cover patches |
-| 3 | `invariant` | A rule that must hold (`required` or `optional`, optional `when` guard). `required` invariants are checked by `verify` and always preserved by `solve` |
+| 3 | `invariant` | A rule that must hold (`required` or `optional`, optional `when` guard). `required` invariants gate `verify` and are preserved by `solve`; `optional` invariants surface as non-blocking `warning` findings via `verify --include-optional` |
 | 4 | `operation` | A state transition (`x.f' = expr;`, optional `when` guard). Unguarded and finite-control transitions run in `verify --all-words`; numeric-guarded transitions hand off to `tla export` |
-| 5 | `change` | An allowed repair space (`fix` untouched slots/views, `allow x.f = expr [cost C]`, `observe_cost`, `goal` using `x.f'`, `invertible` ring-unit condition `D(g)`) |
+| 5 | `change` | An allowed repair space (`fix` untouched slots/views, `allow x.f = expr [cost C]`, `observe_cost`, `goal` using post-change `x.f'`, `invertible` ring-unit condition `D(g)`) |
 | 6 | `correspondence` | How two schemas, services, versions, or granularities line up (`map`, `lift`, `domain`, `preserve`, `translate`, `check_word`, `lift_word`, `symmetry`, `transition`, `allow_symmetry`) |
 | 7 | `migration` | A staged rollout plan (`max_concurrent_changes`, `max_temporary_bridges`, `max_steps`, `bridge`, `phase`, `step`) |
 
 ```text
-law BillingRules using Billing {
-  expose pub_api(inv: Invoice) {
-    reads inv.status, inv.total;
+law DeployRules using DeploySchema {
+  expose pub_surface(s: ProdService) {
+    reads s.env, s.replicas, s.tls_enforced, s.cookie_samesite;
   }
 
-  invariant required balance_eq(inv: Invoice) when inv.status == InvoiceStatus.Issued {
-    inv.subtotal - inv.discount == inv.total
+  invariant required pool_exhaustion_safe(s: ProdService) when s.env == Env.Prod {
+    s.replicas >= 4 and s.replicas <= 10 and
+    s.pool_per_replica >= 10 and s.pool_per_replica <= 20 and
+    s.replicas * s.pool_per_replica <= s.db_max_conns
   }
 
-  change adjust_discount(inv: Invoice, d: Z) {
-    fix inv.subtotal;
-    fix inv.status;
-    allow inv.discount = d cost 1;
-    allow inv.total = inv.subtotal - d cost 1;
+  invariant required session_transport_hardened(s: ProdService) when s.env == Env.Prod {
+    s.tls_enforced and s.cookie_samesite != SameSite.None
+  }
+
+  change harden_and_fit(s: ProdService, p: Z, ss: SameSite) {
+    fix s.env;
+    fix s.replicas;
+    fix s.db_max_conns;
+    fix s.tls_enforced;
+    allow s.pool_per_replica = p cost 1;
+    allow s.cookie_samesite = ss cost 1;
   }
 }
 ```
@@ -116,22 +133,26 @@ law BillingRules using Billing {
 `.archmap` stores pure observations recorded from outside ArchSig—never verdicts or solver hints—using four constructs:
 
 1. **`origin`**: Pairs `Origin.mode` (`observed` | `proposed` | `specification`) with `Origin.kind` (`static_analysis` | `runtime_observation` | `llm_candidate` | `human_adopted`), plus an optional default `@ "rel/path:L1-L2"` anchor and `note`.
-2. **`snapshot` (and `extends`)**: Records `subject`, `update`, `remove`, `complete E [where field == subj]` (needed to close open-domain `forall x: E` checks), and disputed `candidate` values or `candidate alias u1 == b1`.
+2. **`snapshot` (and `extends`)**: Records `subject`, `update`, `remove`, `complete E [where field == subj]` (needed to close open-domain `forall x: E` checks), and disputed `candidate` values (including finite enums and finite `Text` candidates) or `candidate alias u1 == b1`.
 3. **`interpretation`**: Holds competing interpretations (`branch`) on a snapshot, with optional parameters and `where` constraints.
 4. **`trace`**: Records black-box operation I/O logs (`[step1, step2] => value;`) for minimal linear model reconstruction (`plan-obs --from-trace`).
 
 ```text
-archmap BillingObs using Billing {
-  origin sa_core observed via static_analysis @ "src/invoice.rs:10-28";
+archmap DeployObs using DeploySchema {
+  origin sa_k8s observed via static_analysis @ "deploy/api.yaml:1-6";
+  origin sa_app observed via static_analysis @ "src/db-pool.ts:1-5";
+  origin sa_iac observed via static_analysis @ "infra/rds.tf:1-6";
 
-  snapshot v1 by sa_core {
-    subject inv1: Invoice @ "src/invoice.rs:12-20" {
-      status   = InvoiceStatus.Issued;
-      subtotal = 1000;
-      discount = 200;
-      total    = 800;
+  snapshot v2 by sa_k8s {
+    subject api: ProdService @ "deploy/api.yaml:1-6" {
+      env              = Env.Prod;
+      replicas         = 8 @ "deploy/api.yaml:6-6";
+      pool_per_replica = 15 by sa_app @ "src/db-pool.ts:2-2";
+      db_max_conns     = 120 by sa_iac @ "infra/rds.tf:4-4";
+      tls_enforced     = true by sa_app @ "src/db-pool.ts:3-3";
+      cookie_samesite  = SameSite.Strict by sa_app @ "src/db-pool.ts:4-4";
     }
-    complete Invoice by sa_core @ "src/invoice.rs:10-28";
+    complete ProdService by sa_k8s @ "deploy/api.yaml:1-6";
   }
 }
 ```
@@ -149,7 +170,7 @@ Every command writes one deterministic canonical JSON line to `stdout` (`format:
   "exit_code": 1,
   "interrupt_kind": null,
   "handle": "h_sol_9f2a4c",
-  "summary": "No integer repair exists under adjust_discount (solvable over Q, obstructed mod 4)",
+  "summary": "No integer repair exists under rebalance_shards (solvable over Q, obstructed mod 4)",
   "findings": [
     {
       "id": "f_01",
@@ -157,13 +178,13 @@ Every command writes one deterministic canonical JSON line to `stdout` (`format:
       "severity": "blocking",
       "code": "integer_prime_power_unsolvable",
       "title": "Integer repair obstruction (locally unsolvable mod 4)",
-      "detail": { "modulo": "4", "rational_solution": "-1/2", "snf_agrees": true },
+      "detail": { "task_name": "rebalance_shards", "all_reeval_verified": true, "modulo": "4", "rational_solution": "-1/2", "snf_agrees": true },
       "locations": [
         {
-          "path": "services/ledger/balance.rs",
+          "path": "services/cluster/shards.rs",
           "line_start": 42,
           "line_end": 58,
-          "origin_id": "sa_ledger",
+          "origin_id": "sa_cluster",
           "origin_mode": "observed",
           "origin_kind": "static_analysis"
         }
@@ -176,6 +197,7 @@ Every command writes one deterministic canonical JSON line to `stdout` (`format:
     {
       "action": "ask_human",
       "gate": "review_constraints_or_scope",
+      "options": ["relax_integer_constraint", "expand_allow_scope"],
       "reason": "Review integer constraint or expand change scope"
     }
   ],

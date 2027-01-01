@@ -3,17 +3,17 @@ layout: archsig.njk
 lang: ja
 navSection: docs
 docsLayout: true
-title: "Unified DSL と入出力仕様 — ArchSig v0.6.0"
+title: "Unified DSL と入出力仕様 — ArchSig v0.6.1"
 heading: "Unified DSL と入出力仕様"
 eyebrow: "DOCS // UNIFIED DSL"
-description: "ArchSig v0.6.0 の入出力契約：archsig.workspace、.atoms、.law（全 7 プリミティブ）、.archmap、archsig.lock、統一出力封筒 archsig.response/1、全 10 終了コード。"
+description: "ArchSig v0.6.1（v0.6.x 系列・semantics archsig/0.6.0）の入出力契約：archsig.workspace、.atoms、.law（全 7 プリミティブ）、.archmap、archsig.lock、統一出力封筒 archsig.response/1、全 10 終了コード。"
 order: 262
 llmsLabel: "ArchSig Docs: Unified DSL & I/O (JA)"
 ---
 
 > **このページでわかること**: ArchSig が使う 5 種類の入力ファイル（全 7 つの Law プリミティブと厳密な数値型を含む）の書き方と、全 16 コマンド共通の出力形式がわかります。`archsig.response/1` の各フィールドや終了コード、`-H` 表示・証跡ファイルの確認方法もここで引けます。
 
-ArchSig v0.6.0 では、すべての入力を 1 つの **統一 DSL（Unified DSL）** で書き、全 16 コマンドの出力を 1 つの決定論的な JSON 形式 **（`archsig.response/1`）** に揃えています。
+ArchSig v0.6.1 では、すべての入力を 1 つの **統一 DSL（Unified DSL）** で書き、全 16 コマンドの出力を 1 つの決定論的な JSON 形式 **（`archsig.response/1`・プロトコル `semantics: "archsig/0.6.0"`、`v0.6.x` 系列で互換維持）** に揃えています。
 
 ## 1. 入力ファイルの 5 つの役割
 
@@ -27,21 +27,22 @@ ArchSig v0.6.0 では、すべての入力を 1 つの **統一 DSL（Unified DS
 
 入力ファイルはすべて UTF-8（BOM なし）です。旧来の JSON 形式は syntax error（exit `65`）として拒否されます。通常の行コメント（`// ...`）は整形時に取り除かれますが、宣言の直前に書いたドキュメントコメント（`/// ...`）は `archsig fmt` や `archsig record` でもそのまま残ります。
 
-### 厳密な数値型と命名・禁止ルール
+### 厳密な数値型と命名・禁止・上書き保護ルール
 
 - **扱える数値型**: 任意精度の整数 `Z`、厳密な分数 `Q`（`3/2`。`Q` が期待される場所では整数リテラルもそのまま書けます）、素体 `Fp(p)`（`2 mod 7`、`p` は素数のみ）。
-- **エラーになる数値（exit `65`）**: 浮動小数点（`1.5`, `1e-3`）、`-0`、`-0/k`、`1/0`、先頭の不要なゼロ（`01`）、素数でない `mod`。
+- **エラーになる数値（exit `65`）**: 浮動小数点（`1.5`, `1e-3`）、`-0`、`-0/k`、`1/0`、先頭の不要なゼロ（`01`）、素数でない `mod`（巨大な合成数 `Fp` の DoS 入力も即拒否）。
 - **大文字・小文字のルール**: 型・モジュール・コンストラクタ名は大文字始まり（`UpperIdent`: `[A-Z]...`）。フィールド・変数・宣言・スナップショット／対象 ID は小文字始まり（`LowerIdent`: `[a-z]...`）。
 - **結論の先回り入力を禁止（exit `65`）**: `is_violation`, `has_mismatch`, `verdict`, `obstruction`, `residual_ideal`, `cohomology`, `syzygy` のような判定・診断用の名前は `.atoms` / `.archmap` で使えません（`is_valid` や `type_ok_violated` のような通常の業務・観測名は使えます）。また、`fix` で固定したフィールドを `allow` で書き換える記述も `conclusion_injection` として拒否されます。
+- **同一スナップショット重複・異由来上書きの禁止（exit `65`）**: 同一 `subject`/`update` 内の重複フィールド代入（`duplicate_field_assignment`）、および同一スナップショットで `static_analysis` / `human_adopted` の確定スロットを矛盾する `llm_candidate` で上書きする操作（`cross_origin_overwrite_blocked`）は安全停止します。食い違いは `--candidate`（有限列挙・有限 `Text` 候補含む）で記録し、`triage` / `triage --compare` と `record --adopt` で収束します。
 
 ## 2. ワークスペース設定（`archsig.workspace`）
 
 ```text
-workspace BillingAudit {
+workspace DeployGuard {
   root ".";
-  schemas ["schemas/billing.atoms"];
-  laws    ["laws/billing.law"];
-  maps    ["maps/billing.archmap"];
+  schemas ["schemas/deploy.atoms"];
+  laws    ["laws/deploy.law"];
+  maps    ["maps/deploy.archmap"];
   default_snapshot v2;
   limit max_buchberger_pairs = 4096;
   limit max_safe_scheme_word_length = 16;
@@ -61,17 +62,25 @@ workspace BillingAudit {
 - **構造のつながり**: `Ref<E>`, `Owned<E, self>` / `Owned<E, parent>`、有向辺 `arrow`（`from` / `to` 端点）
 
 ```text
-schema Billing "請求ドメインの共通語彙" {
-  data InvoiceStatus "請求書の状態" {
-    Draft "編集可能な下書き";
-    Issued "確定済みの請求書";
+schema DeploySchema version 1 {
+  data Env "デプロイ環境" {
+    Dev "非本番の開発環境";
+    Prod "本番環境";
   }
 
-  entity Invoice "顧客向けの請求レコード" {
-    status: InvoiceStatus "現在の状態";
-    subtotal: Z "割引前の小計（円）";
-    discount: Z "適用済みの割引額（円）";
-    total: Z "最終請求金額（円）";
+  data SameSite "セッション Cookie の SameSite 方針" {
+    Strict "同一サイトのみへ厳格制限";
+    Lax "トップレベル遷移のみ許可";
+    None "クロスサイト送信を許可";
+  }
+
+  entity ProdService "3 層横断のデプロイ境界（K8s × TS × Terraform）" {
+    env: Env "対象デプロイ環境";
+    replicas: Z "Kubernetes Deployment のレプリカ数";
+    pool_per_replica: Z "1 レプリカあたりの DB 接続プール数";
+    db_max_conns: Z "Terraform RDS の max_connections 上限";
+    tls_enforced: Bool "TLS 通信強制の有無";
+    cookie_samesite: SameSite "セッション Cookie の SameSite 属性";
   }
 }
 ```
@@ -84,27 +93,35 @@ schema Billing "請求ドメインの共通語彙" {
 | ---: | --- | --- |
 | 1 | `view` | 補助計算や派生値（`match`・`forall`・`exists`・算術・補助参照）。任意で `observe_cost` を指定可能 |
 | 2 | `expose` | 公開境界（`reads`・`optional_reads ... cost`・`observe_cost`）。共有インターフェースと局所被覆を定義 |
-| 3 | `invariant` | 守るべきルール（`required` / `optional`、任意の前提 `when`）。`required` は `verify` で検証され、`solve` でも必ず守られる |
+| 3 | `invariant` | 守るべきルール（`required` / `optional`、任意の前提 `when`）。`required` は `verify` の必須ゲート・`solve` の保存対象、`optional` は `verify --include-optional` で非ブロッキング `warning` として報告 |
 | 4 | `operation` | 状態遷移（`x.f' = expr;`、任意の前提 `when`）。無ガードや有限制御の遷移は `verify --all-words` で判定し、数値ガード付き遷移は `tla export` へ渡す |
-| 5 | `change` | 修正してよい範囲（変えない `fix`、変えてよい `allow x.f = expr [cost C]`、`observe_cost`、`x.f'` を使う `goal`、環単元条件 `D(g)` の `invertible`） |
+| 5 | `change` | 修正してよい範囲（変えない `fix`、変えてよい `allow x.f = expr [cost C]`、`observe_cost`、変更後の `x.f'` を使う `goal`、環単元条件 `D(g)` の `invertible`） |
 | 6 | `correspondence` | スキーマ間・サービス間・版間・粒度間の対応関係（`map`, `lift`, `domain`, `preserve`, `translate`, `check_word`, `lift_word`, `symmetry`, `transition`, `allow_symmetry`） |
 | 7 | `migration` | 段階移行の条件（`max_concurrent_changes`, `max_temporary_bridges`, `max_steps`, `bridge`, `phase`, `step`） |
 
 ```text
-law BillingRules using Billing {
-  expose pub_api(inv: Invoice) {
-    reads inv.status, inv.total;
+law DeployRules using DeploySchema {
+  expose pub_surface(s: ProdService) {
+    reads s.env, s.replicas, s.tls_enforced, s.cookie_samesite;
   }
 
-  invariant required balance_eq(inv: Invoice) when inv.status == InvoiceStatus.Issued {
-    inv.subtotal - inv.discount == inv.total
+  invariant required pool_exhaustion_safe(s: ProdService) when s.env == Env.Prod {
+    s.replicas >= 4 and s.replicas <= 10 and
+    s.pool_per_replica >= 10 and s.pool_per_replica <= 20 and
+    s.replicas * s.pool_per_replica <= s.db_max_conns
   }
 
-  change adjust_discount(inv: Invoice, d: Z) {
-    fix inv.subtotal;
-    fix inv.status;
-    allow inv.discount = d cost 1;
-    allow inv.total = inv.subtotal - d cost 1;
+  invariant required session_transport_hardened(s: ProdService) when s.env == Env.Prod {
+    s.tls_enforced and s.cookie_samesite != SameSite.None
+  }
+
+  change harden_and_fit(s: ProdService, p: Z, ss: SameSite) {
+    fix s.env;
+    fix s.replicas;
+    fix s.db_max_conns;
+    fix s.tls_enforced;
+    allow s.pool_per_replica = p cost 1;
+    allow s.cookie_samesite = ss cost 1;
   }
 }
 ```
@@ -116,22 +133,26 @@ law BillingRules using Billing {
 `.archmap` には結論やソルバ指示を入れず、外部から観測した次の 4 つだけを記録します。
 
 1. **`origin`**: `Origin.mode`（`observed` | `proposed` | `specification`）と `Origin.kind`（`static_analysis` | `runtime_observation` | `llm_candidate` | `human_adopted`）、任意の既定アンカー `@ "rel/path:L1-L2"` と `note` を宣言します。
-2. **`snapshot`（および `extends`）**: `subject`, `update`, `remove`、全称ルール `forall x: E` の確定に必要な網羅記録 `complete E [where field == subj]`、未確認の `candidate` 値や `candidate alias u1 == b1` を書きます。
+2. **`snapshot`（および `extends`）**: `subject`, `update`, `remove`、全称ルール `forall x: E` の確定に必要な網羅記録 `complete E [where field == subj]`、未確認の `candidate` 値（有限列挙・有限 `Text` 候補含む）や `candidate alias u1 == b1` を書きます。
 3. **`interpretation`**: 1 つのスナップショットに対する複数の解釈分岐（`branch`、任意パラメータと `where` 制約）を記録します。
 4. **`trace`**: ブラックボックス処理の入出力ログ（`[step1, step2] => value;`）を記録し、`plan-obs --from-trace` の最小線形モデル復元に使います。
 
 ```text
-archmap BillingObs using Billing {
-  origin sa_core observed via static_analysis @ "src/invoice.rs:10-28";
+archmap DeployObs using DeploySchema {
+  origin sa_k8s observed via static_analysis @ "deploy/api.yaml:1-6";
+  origin sa_app observed via static_analysis @ "src/db-pool.ts:1-5";
+  origin sa_iac observed via static_analysis @ "infra/rds.tf:1-6";
 
-  snapshot v1 by sa_core {
-    subject inv1: Invoice @ "src/invoice.rs:12-20" {
-      status   = InvoiceStatus.Issued;
-      subtotal = 1000;
-      discount = 200;
-      total    = 800;
+  snapshot v2 by sa_k8s {
+    subject api: ProdService @ "deploy/api.yaml:1-6" {
+      env              = Env.Prod;
+      replicas         = 8 @ "deploy/api.yaml:6-6";
+      pool_per_replica = 15 by sa_app @ "src/db-pool.ts:2-2";
+      db_max_conns     = 120 by sa_iac @ "infra/rds.tf:4-4";
+      tls_enforced     = true by sa_app @ "src/db-pool.ts:3-3";
+      cookie_samesite  = SameSite.Strict by sa_app @ "src/db-pool.ts:4-4";
     }
-    complete Invoice by sa_core @ "src/invoice.rs:10-28";
+    complete ProdService by sa_k8s @ "deploy/api.yaml:1-6";
   }
 }
 ```
@@ -149,7 +170,7 @@ archmap BillingObs using Billing {
   "exit_code": 1,
   "interrupt_kind": null,
   "handle": "h_sol_9f2a4c",
-  "summary": "許容変更 adjust_discount では整数解が存在しません（有理数上では可解、mod 4 で障害）",
+  "summary": "許容変更 rebalance_shards では整数解が存在しません（有理数上では可解、mod 4 で障害）",
   "findings": [
     {
       "id": "f_01",
@@ -157,13 +178,13 @@ archmap BillingObs using Billing {
       "severity": "blocking",
       "code": "integer_prime_power_unsolvable",
       "title": "整数修復障害（2^2 = 4 で局所非可解）",
-      "detail": { "modulo": "4", "rational_solution": "-1/2", "snf_agrees": true },
+      "detail": { "task_name": "rebalance_shards", "all_reeval_verified": true, "modulo": "4", "rational_solution": "-1/2", "snf_agrees": true },
       "locations": [
         {
-          "path": "services/ledger/balance.rs",
+          "path": "services/cluster/shards.rs",
           "line_start": 42,
           "line_end": 58,
-          "origin_id": "sa_ledger",
+          "origin_id": "sa_cluster",
           "origin_mode": "observed",
           "origin_kind": "static_analysis"
         }
@@ -176,7 +197,8 @@ archmap BillingObs using Billing {
     {
       "action": "ask_human",
       "gate": "review_constraints_or_scope",
-      "reason": "整数制約を見直すか、許容変更に手数料調整フィールドを追加する判断が必要です"
+      "options": ["relax_integer_constraint", "expand_allow_scope"],
+      "reason": "整数制約を見直すか、許容変更にシャード増設フィールドを追加する判断が必要です"
     }
   ],
   "proof_scope": {

@@ -3,10 +3,10 @@
   "layout": "archsig.njk",
   "lang": "ja",
   "navSection": "overview",
-  "title": "ArchSig v0.6.0 — ひとつの幾何、ひとつのエンジンで開発フロー全体を支える Rust CLI",
-  "description": "守りたい設計ルールを Law として一度書けば、設計探索・テスト設計・実装検証・最小修復・複数 PR 合流・仕様変更までひとつのエンジン（SHIGURE）で一貫して計算する AI ネイティブ Rust CLI。",
+  "title": "ArchSig v0.6.1 — ひとつの幾何、ひとつのエンジンで開発フロー全体を支える Rust CLI",
+  "description": "守りたい設計ルールを Law として一度書けば、設計探索・Law 駆動 QA テスト設計・実装検証・最小修復・複数 PR 合流・仕様変更までひとつのエンジン（SHIGURE）で一貫して計算する AI ネイティブ Rust CLI。",
   "order": 250,
-  "llmsLabel": "ArchSig v0.6.0 Landing (JA)"
+  "llmsLabel": "ArchSig v0.6.1 Landing (JA)"
 }
 ---
     <section class="arch-hero surface-arch-dark">
@@ -20,7 +20,7 @@
           <div>
             <h1 class="arch-title" style="line-height: 1.24;">共通の Law、ひとつの幾何、ひとつのエンジン。<br><span class="arch-accent">開発フロー全体を計算可能に。</span></h1>
             <p class="arch-lede">
-              <strong>ArchSig</strong> は、単一バイナリの Rust CLI に <strong>SHIGURE エンジン</strong>と <strong>6 本の AI SKILL</strong> を備えた開発ツールです。守りたい性質を <strong>Law</strong> として一度書けば、設計案の探索・テスト条件の選定・言語をまたぐ検証・最小修正案の算出・仕様変更の影響確認まで、同じ Law で一貫して計算できます。
+              <strong>ArchSig</strong> は、単一バイナリの Rust CLI に <strong>SHIGURE エンジン</strong>と <strong>7 本の AI SKILL</strong> を備えた開発ツールです。守りたい性質を <strong>Law</strong> として一度書けば、設計案の探索・Law 駆動 QA テスト設計・言語をまたぐ検証・最小修正案の算出・仕様変更の影響確認まで、同じ Law で一貫して計算できます。
             </p>
 
             <div class="pane-actions">
@@ -30,38 +30,39 @@
             </div>
           </div>
 
-          <div class="arch-demo-card" aria-label="TypeScript と JSON にまたがるルールの記述・検証・最小修正の実行例">
+          <div class="arch-demo-card" aria-label="Kubernetes・TypeScript・Terraform を横断する容量制約とセキュリティ規約の検証・同時修復例">
             <div class="arch-demo-step">
               <div class="arch-demo-label">
-                <span>01 · 守りたい性質を Law に書く</span>
-                <span class="tok-muted">laws/mission.law</span>
+                <span>01 · 横断の容量・セキュリティ規約を宣言</span>
+                <span class="tok-muted">laws/deploy.law</span>
               </div>
-<pre><span class="tok-kw">invariant required</span> budget_cap(m: <span class="tok-type">Mission</span>) {
-  m.base + m.bonus &lt;= m.budget
+<pre><span class="tok-kw">invariant required</span> pool_exhaustion_safe(s: <span class="tok-type">ProdService</span>) {
+  s.replicas * s.pool_per_replica &lt;= s.db_max_conns
+    <span class="tok-kw">and</span> s.pool_per_replica &gt;= 10
 }
-<span class="tok-kw">change</span> rebalance(m: <span class="tok-type">Mission</span>, b: <span class="tok-type">Z</span>) {
-  <span class="tok-kw">fix</span> m.budget; <span class="tok-kw">allow</span> m.bonus = b <span class="tok-kw">cost</span> 1;
+<span class="tok-kw">invariant required</span> session_transport_hardened(s: <span class="tok-type">ProdService</span>) {
+  s.tls_enforced <span class="tok-kw">and</span> s.cookie_samesite != <span class="tok-type">SameSite</span>.None
 }</pre>
             </div>
 
             <div class="arch-demo-step is-fail">
               <div class="arch-demo-label">
-                <span>02 · TS と JSON にまたがる不整合を検出</span>
-                <span class="tok-muted">archsig verify --snapshot v1 -H</span>
+                <span>02 · 3 層横断の不整合を検出 (K8s × TS × Tf)</span>
+                <span class="tok-muted">archsig verify -H</span>
               </div>
-<pre><span class="tok-err">[REFUTED]</span> verify (exit 1) — 1 件の不変条件違反
-  budget_cap violated: base(60) + bonus(90) &gt; budget(100)
-  at <span class="tok-str">src/missions.ts:4-6</span> &amp; <span class="tok-str">config/season2.json:2</span></pre>
+<pre><span class="tok-err">[REFUTED]</span> verify (exit 1) — 2 件の必須ルール違反
+  8 * 20 &gt; 120 (pool) · cookie_samesite = <span class="tok-type">SameSite</span>.None
+  at <span class="tok-str">deploy/api.yaml:4-5</span>, <span class="tok-str">src/db-pool.ts:1-4</span>, <span class="tok-str">infra/rds.tf:1-3</span></pre>
             </div>
 
             <div class="arch-demo-step is-fix">
               <div class="arch-demo-label">
-                <span>03 · コスト最小の修正案を自動算出</span>
-                <span class="tok-muted">archsig solve --change rebalance -H</span>
+                <span>03 · 整数 × 列挙型の最小差分修復を同時算出</span>
+                <span class="tok-muted">archsig solve -H</span>
               </div>
-<pre><span class="tok-type">[ESTABLISHED]</span> solve (exit 0) — 最小修正案を算出
-  <span class="tok-type">#0</span> m_intro.bonus = 40 <span class="tok-muted">(cost=1, budget=100 固定)</span>
-  next_actions: <span class="tok-str">ask_human: confirm_repair [#0]</span></pre>
+<pre><span class="tok-type">[ESTABLISHED]</span> solve (exit 0) — 最小差分の修復案を算出
+  <span class="tok-type">#0</span> pool_per_replica = 15, cookie_samesite = <span class="tok-type">SameSite</span>.Strict
+  next_actions: <span class="tok-str">ask_human: choose_among_solutions [#0..#7]</span></pre>
             </div>
           </div>
         </div>
@@ -155,11 +156,11 @@
               <div class="hub-node-rows">
                 <div class="hub-role-row">
                   <span class="hub-role-tag is-human">人・AI</span>
-                  <span>見つけたい故障や確認したい操作を挙げる</span>
+                  <span>見つけたい故障・境界条件・確認したい操作を挙げる</span>
                 </div>
                 <div class="hub-role-row">
                   <span class="hub-role-tag is-archsig">ArchSig</span>
-                  <span>故障を見分ける最小の入力と観測箇所を提案する</span>
+                  <span>Law 駆動 QA 仕様・カバレッジ盲点・最小観測を提案する</span>
                 </div>
               </div>
               <span class="hub-mobile-next">↓ 次は 03 実装・検証</span>
@@ -230,7 +231,7 @@
             <span class="coord">03 // HOW IT WORKS</span>
             <h2 style="color:#f4f7fa;">Law を書き、コードを観測し、結果を受け取る。</h2>
           </div>
-          <a class="btn btn-arch-ghost" href="features/">全 31 機能を見る →</a>
+          <a class="btn btn-arch-ghost" href="features/">全 32 機能を見る →</a>
         </div>
 
         <div class="workflow-grid">
@@ -248,14 +249,14 @@
             <h3>AI SKILL でコードを観測する</h3>
             <p>同梱の AI SKILL がソースコードや設定ファイル、静的解析の結果を読み取り、行番号つきで <code>.archmap</code> に記録します。</p>
             <div class="engine-links">
-              <a class="engine-link" href="skills/">同梱 AI SKILL 6 本 →</a>
+              <a class="engine-link" href="skills/">同梱 AI SKILL 7 本 →</a>
             </div>
           </div>
 
           <div class="engine-card is-featured">
             <span class="coord" style="color:var(--seiji-bright);">STEP 03 // 計算する</span>
             <h3>SHIGURE エンジンで計算する</h3>
-            <p>守りたい性質に違反している箇所の特定、すべてを満たす設計案や最小の修正案、判断に足りない観測箇所、複数 PR を合わせたときの衝突などを計算します。</p>
+            <p>守りたい性質に違反している箇所の特定、Law 駆動 QA テスト仕様、最小の修正案、判断に足りない観測箇所、複数 PR を合わせたときの衝突などを計算します。</p>
             <div class="engine-links">
               <a class="engine-link" href="quickstart/">5 分で試す →</a>
               <a class="engine-link" href="architecture/">内部の仕組み →</a>
@@ -283,15 +284,15 @@
           </a>
 
           <a class="arch-next-card" href="features/">
-            <span class="coord">02 // 5 領域 · 31 機能</span>
+            <span class="coord">02 // 5 領域 · 32 機能</span>
             <h3>機能一覧 →</h3>
-            <p>5 つの領域に分けて全 31 機能を紹介。</p>
+            <p>Law 駆動 QA・本番セキュリティ監査を含む全 32 機能を 5 つの領域で紹介。</p>
           </a>
 
           <a class="arch-next-card" href="architecture/">
             <span class="coord">03 // UNDER THE HOOD</span>
             <h3>アーキテクチャ →</h3>
-            <p>3 つの入力ファイルから SHIGURE エンジンが答えを返すまでの仕組み。</p>
+            <p>3 つの入力ファイルから SHIGURE エンジンの 38 バックエンドで答えを返す仕組み。</p>
           </a>
 
           <a class="arch-next-card" href="quickstart/">
@@ -303,13 +304,13 @@
           <a class="arch-next-card" href="skills/">
             <span class="coord">05 // AI WORKFLOW</span>
             <h3>同梱 SKILLs →</h3>
-            <p>Claude Code・Codex・Cursor・Antigravity 向けの 6 本の SKILL と導入手順。</p>
+            <p><code>archsig-test-design</code> を含む 7 本の SKILL と Claude Code・Codex・Cursor・Antigravity への導入手順。</p>
           </a>
 
           <a class="arch-next-card" href="docs/">
             <span class="coord">06 // REFERENCE</span>
             <h3>ドキュメント →</h3>
-            <p>全 16 コマンド、Unified DSL 文法、実践ユースケース、TLA+ 連携マニュアル。</p>
+            <p>全 16 コマンド、Unified DSL 文法、13 の実践ユースケース、6 区分 TLA+ 連携マニュアル。</p>
           </a>
         </div>
       </div>

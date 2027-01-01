@@ -3,20 +3,20 @@ layout: archsig.njk
 lang: en
 navSection: skills
 docsLayout: false
-title: "6 Bundled AI Agent SKILLs — ArchSig v0.6.0"
-description: "Install 6 ready-to-use ArchSig SKILLs into Claude Code, Codex, Cursor, or Antigravity in 30 seconds to run design search, test selection, verification, multi-PR merges, and HTML visualization."
+title: "7 Bundled AI Agent SKILLs — ArchSig v0.6.1"
+description: "Install 7 ready-to-use ArchSig SKILLs into Claude Code, Codex, Cursor, or Antigravity in 30 seconds to run design search, Law-driven QA test design, verification, multi-PR merges, and HTML visualization."
 order: 205
 llmsLabel: "ArchSig Bundled SKILLs (EN)"
 ---
 <section class="arch-manifesto-hero surface-arch-dark">
   <div class="arch-shell">
     <div class="arch-meta-strip">
-      <span class="version-badge">AI AGENT WORKFLOW // 6 BUNDLED SKILLS</span>
+      <span class="version-badge">AI AGENT WORKFLOW // 7 BUNDLED SKILLS</span>
       <span class="coord">CLAUDE CODE · CODEX · CURSOR · ANTIGRAVITY</span>
     </div>
-    <h1 class="arch-display">Let AI read the code. Let the SHIGURE engine compute.<br><span class="arch-accent">6 SKILLs across the entire dev cycle.</span></h1>
+    <h1 class="arch-display">Let AI read the code. Let the SHIGURE engine compute.<br><span class="arch-accent">7 SKILLs across the entire dev cycle.</span></h1>
     <p class="arch-manifesto-sub">
-      Drop 6 bundled SKILLs into your coding agent to run design search, test selection, spec verification, minimal repairs, multi-PR merges, and HTML visualization—non-destructively, with humans always making the final call.
+      Drop 7 bundled SKILLs into your coding agent to run design search, Law-driven QA test design, spec &amp; production-hardening verification, minimal repairs, multi-PR merges, and HTML visualization—non-destructively, with humans always making the final call.
     </p>
     <div class="pane-actions">
       <a class="btn btn-arch-primary" href="{{ site.archsigReleaseUrl }}" target="_blank" rel="noopener noreferrer">Download {{ site.archsigVersion }} Bundle ↗</a>
@@ -30,7 +30,7 @@ llmsLabel: "ArchSig Bundled SKILLs (EN)"
   <div class="arch-shell">
     <div class="arch-section-head">
       <div>
-        <span class="coord">01 // DEV CYCLE × 6 BUNDLED SKILLS</span>
+        <span class="coord">01 // DEV CYCLE × 7 BUNDLED SKILLS</span>
         <h2>Pick the right SKILL for each phase.</h2>
       </div>
       <span class="coord">PAUSES FOR HUMAN CALL ON AMBIGUITY</span>
@@ -48,34 +48,40 @@ llmsLabel: "ArchSig Bundled SKILLs (EN)"
             <td class="col-archsig">Plan &amp; SKILL pick (read-only, touches no files)</td>
           </tr>
           <tr>
-            <td><strong>01 Design / 03 Repair</strong><br><span style="font-size:0.8rem; color:var(--sumi-faint);">Search designs &amp; fixes</span></td>
+            <td><strong>01 Design / 03 Repair</strong><br><span style="font-size:0.8rem; color:var(--sumi-faint);">Search designs, batch fixes &amp; rollouts</span></td>
             <td><code>archsig-design-explore</code></td>
-            <td><code>$archsig-design-explore Find minimal repairs for the reward cap rule</code></td>
-            <td class="col-archsig">Design candidates, ranked repairs, obstruction proof &amp; migration plans</td>
+            <td><code>$archsig-design-explore Find minimal repairs for the timeout chain rules</code></td>
+            <td class="col-archsig">Ranked repairs (incl. <code>--each-violating</code> &amp; <code>--from</code> reuse), obstruction proofs, future resilience &amp; migration plans</td>
           </tr>
           <tr>
-            <td><strong>03 Implement &amp; Verify</strong><br><span style="font-size:0.8rem; color:var(--sumi-faint);">Check code against PRD/Laws</span></td>
+            <td><strong>02 Test Design &amp; QA</strong><br><span style="font-size:0.8rem; color:var(--sumi-faint);">Law-driven QA specs &amp; blind spots</span></td>
+            <td><code>archsig-test-design</code></td>
+            <td><code>$archsig-test-design Derive QA test specs and check coverage blind spots for our session Laws</code></td>
+            <td class="col-archsig">Evaluator-verified boundary/guard test specs (<code>--test-cases</code>), blind-spot diagnostics (<code>--coverage</code>) &amp; PR/TLC regression plans</td>
+          </tr>
+          <tr>
+            <td><strong>03 Implement &amp; Verify</strong><br><span style="font-size:0.8rem; color:var(--sumi-faint);">Specs, PRDs &amp; production hardening</span></td>
             <td><code>archsig-spec-check</code></td>
-            <td><code>$archsig-spec-check Verify src/ against docs/mission-prd.md</code></td>
-            <td class="col-archsig">Line-anchored violations + minimal next files to inspect</td>
+            <td><code>$archsig-spec-check Verify deploy/, src/, and infra/ against docs/deploy-policy.md and production hardening rules</code></td>
+            <td class="col-archsig">Line-anchored violations (<code>required</code> / <code>optional</code>), minimal next reads &amp; multi-observer convergence (<code>triage --compare</code> → <code>record --adopt</code>)</td>
           </tr>
           <tr>
-            <td><strong>03 Multi-PR Merge / 04 Spec Change</strong><br><span style="font-size:0.8rem; color:var(--sumi-faint);">Impact &amp; merge checks</span></td>
+            <td><strong>03 Multi-PR Merge / 04 Spec Change</strong><br><span style="font-size:0.8rem; color:var(--sumi-faint);">Hunk-precise impact &amp; merges</span></td>
             <td><code>archsig-diff-check</code></td>
-            <td><code>$archsig-diff-check Check this branch for impact and merge conflicts</code></td>
-            <td class="col-archsig">Impacted Laws, stale-lock check, internal replacement &amp; merge safety</td>
+            <td><code>$archsig-diff-check Check this PR diff for impacted Laws and 3-branch merge conflicts</code></td>
+            <td class="col-archsig">Hunk-precise impacted Laws (<code>--changed-diff -</code>), incremental <code>verify --from-diff</code>, internal swaps &amp; merge safety (existing workspace required)</td>
           </tr>
           <tr>
-            <td><strong>02 Test Design / Full Modeling</strong><br><span style="font-size:0.8rem; color:var(--sumi-faint);">Fault separation &amp; TLA+</span></td>
+            <td><strong>Integrated (All-in-One)</strong><br><span style="font-size:0.8rem; color:var(--sumi-faint);">Full modeling, trace recovery &amp; TLA+</span></td>
             <td><code>archsig-observe</code></td>
             <td><code>$archsig-observe Model our matchmaking state machine and export to TLA+</code></td>
-            <td class="col-archsig">All 16 CLI commands, fault-separating observation plans &amp; TLC round-trip</td>
+            <td class="col-archsig">All 16 CLI commands, multi-service assembly, trace realization &amp; 6-outcome TLC round-trip</td>
           </tr>
           <tr>
-            <td><strong>Visualization &amp; Review</strong><br><span style="font-size:0.8rem; color:var(--sumi-faint);">Share rules + code</span></td>
+            <td><strong>Visualization &amp; Review</strong><br><span style="font-size:0.8rem; color:var(--sumi-faint);">Layer 1 code + Layer 2+ geometry</span></td>
             <td><code>archsig-visualize</code></td>
             <td><code>$archsig-visualize Create an HTML diagram linking our layers to code</code></td>
-            <td class="col-archsig">Self-contained interactive HTML diagram (zero external CDN)</td>
+            <td class="col-archsig">Self-contained interactive HTML diagram (zero external CDN, read-only)</td>
           </tr>
         </tbody>
       </table>
@@ -132,13 +138,13 @@ Report every violation with exact file and line numbers.</pre>
       </a>
       <a class="arch-next-card" href="../docs/use-cases/">
         <span class="coord">MANUAL // PLAYBOOKS</span>
-        <h3>12 Practical Use Cases →</h3>
-        <p>End-to-end playbooks for test optimization, multi-PR merges, and staged migrations.</p>
+        <h3>13 Practical Use Cases →</h3>
+        <p>End-to-end playbooks for Law-driven QA, coupled repairs, 3-branch PR merges, hardening, and staged migrations.</p>
       </a>
       <a class="arch-next-card" href="../docs/tla/">
         <span class="coord">CONCURRENCY // TLC</span>
         <h3>TLA+ Bidirectional Bridge →</h3>
-        <p>Export guarded operations to TLA+ and ingest TLC counterexamples via <code>archsig-observe</code>.</p>
+        <p>Export guarded operations to TLA+ and ingest 6-outcome TLC results via <code>archsig-observe</code>.</p>
       </a>
     </div>
   </div>

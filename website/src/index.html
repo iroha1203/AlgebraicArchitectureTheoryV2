@@ -3,7 +3,7 @@
   "layout": "portal.njk",
   "lang": "en",
   "title": "iroha1203.dev — AAT & ArchSig",
-  "description": "Public home of Algebraic Architecture Theory (AAT / SHIGURE) and ArchSig v0.6.0 — a pure mathematical monograph and a deterministic Rust computation engine.",
+  "description": "Public home of Algebraic Architecture Theory (AAT / SHIGURE) and ArchSig v0.6.1 — a pure mathematical monograph and a deterministic Rust computation engine.",
   "order": 0,
   "llmsLabel": "Home Portal (EN)"
 }
@@ -65,7 +65,7 @@
         </div>
       </div>
 
-      <!-- SITE B: ARCHSIG v0.6.0 (MODERN JAPANESE ARCHITECTURE) -->
+      <!-- SITE B: ARCHSIG v0.6.1 (MODERN JAPANESE ARCHITECTURE) -->
       <div class="split-pane split-pane-arch surface-arch-dark">
         <svg class="shigure-bg" viewBox="0 0 600 800" preserveAspectRatio="none" aria-hidden="true">
           <g stroke="#4fd1c5" stroke-width="0.6" opacity="0.14">
@@ -84,22 +84,23 @@
           <p class="pane-lede">
             <strong>Shared Laws. One geometry. One engine across the entire dev loop.</strong>
             A single-binary Rust CLI powered by the SHIGURE engine. Declare what must hold as Laws once—then
-            reuse them across design search, test selection, cross-language verification,
+            reuse them across design search, Law-driven QA test design, cross-language verification,
             minimal repairs, and spec changes.
           </p>
 
           <div class="arch-terminal">
             <div class="arch-terminal-bar">
-              <span>laws/mission.law → verify / solve</span>
+              <span>laws/deploy.law → verify / solve</span>
               <span class="status-pill status-violated"><span class="status-dot"></span>refuted → repair</span>
             </div>
-            <pre><span class="tok-kw">invariant required</span> budget_cap(m: Mission) {
-  m.base + m.bonus &lt;= m.budget
+            <pre><span class="tok-kw">invariant required</span> pool_exhaustion_safe(s: ProdService) {
+  s.replicas * s.pool_per_replica &lt;= s.db_max_conns
+    <span class="tok-kw">and</span> s.tls_enforced <span class="tok-kw">and</span> s.cookie_samesite != SameSite.None
 }
 
-<span class="tok-muted">$ archsig verify --snapshot v1 -H</span>
-<span class="tok-err">[REFUTED]</span>      budget_cap <span class="tok-muted">60 + 90 &gt; 100 (missions.ts &amp; season2.json)</span>
-<span class="tok-type">[ESTABLISHED]</span>  solve #0   <span class="tok-muted">m_intro.bonus = 40 (cost=1, minimal)</span></pre>
+<span class="tok-muted">$ archsig verify --snapshot v2 -H</span>
+<span class="tok-err">[REFUTED]</span>      8 * 20 &gt; 120 &amp; SameSite.None <span class="tok-muted">(K8s × TS × Terraform)</span>
+<span class="tok-type">[ESTABLISHED]</span>  solve #0  <span class="tok-muted">pool_per_replica=15, SameSite.Strict</span></pre>
           </div>
 
           <div class="pane-actions">

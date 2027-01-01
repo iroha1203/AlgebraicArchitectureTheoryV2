@@ -20,7 +20,7 @@ llmsLabel: "Why ArchSig (JA)"
     </p>
     <div class="pane-actions">
       <a class="btn btn-arch-primary" href="../quickstart/">5 分で試す →</a>
-      <a class="btn btn-arch-ghost" href="../features/">31 の機能を見る</a>
+      <a class="btn btn-arch-ghost" href="../features/">32 の機能を見る</a>
       <a class="btn btn-arch-ghost" href="{{ site.archsigReleaseUrl }}" target="_blank" rel="noopener noreferrer">{{ site.archsigVersion }} をダウンロード ↗</a>
     </div>
   </div>
@@ -33,7 +33,7 @@ llmsLabel: "Why ArchSig (JA)"
         <span class="coord">01 // 12 REASONS</span>
         <h2>ArchSig の 12 の特徴</h2>
       </div>
-      <a class="btn btn-arch-ghost" href="../features/" style="color:var(--kurotetsu); border-color:var(--rule-arch-strong);">31 機能を見る →</a>
+      <a class="btn btn-arch-ghost" href="../features/" style="color:var(--kurotetsu); border-color:var(--rule-arch-strong);">32 機能を見る →</a>
     </div>
 
     <div class="cap-grid">
@@ -41,7 +41,7 @@ llmsLabel: "Why ArchSig (JA)"
         <span class="coord">01 // 言語非依存</span>
         <h3>言語・フレームワークに縛られない</h3>
         <p style="margin:0;">
-          ソースコードを直接パースせず、専用の DSL を経由して計算します。バックエンド・フロントエンド・SQL・設定ファイルが混在しても、ひとつの Law で扱えます。
+          ソースコードを直接パースせず、専用の DSL を経由して計算します。バックエンド・フロントエンド・SQL・Terraform・Kubernetes YAML・設定ファイルが混在しても、ひとつの Law で扱えます。
         </p>
       </article>
 
@@ -49,7 +49,7 @@ llmsLabel: "Why ArchSig (JA)"
         <span class="coord">02 // 単一バイナリ</span>
         <h3>外部ランタイム不要の Rust バイナリ</h3>
         <p style="margin:0;">
-          macOS・Linux・Windows 向けの単一バイナリとして配布されます。JVM や Python、外部ソルバの環境構築は不要で、ローカルでも CI でもそのまま動きます。
+          Apple Silicon macOS（<code>arm64</code>）・Linux（<code>x86_64</code>/<code>arm64</code>）・Windows（<code>x86_64</code>）向けの単一バイナリとして配布されます（Cargo によるソースビルドにも対応）。JVM や Python は不要です。
         </p>
       </article>
 
@@ -57,7 +57,7 @@ llmsLabel: "Why ArchSig (JA)"
         <span class="coord">03 // 資産になる Law</span>
         <h3>書いた Law がプロジェクトの資産になる</h3>
         <p style="margin:0;">
-          設計時に書いた Law を、テスト設計、検証、修正、仕様変更の影響確認にそのまま引き継げます。プロンプトや設計書のように使い捨てにならず、開発を続けるほど資産として蓄積します。
+          設計時に書いた Law を、Law 駆動 QA テスト設計、検証、修正、仕様変更の影響確認にそのまま引き継げます。プロンプトや設計書のように使い捨てにならず、開発を続けるほど資産として蓄積します。
         </p>
       </article>
 
@@ -65,15 +65,15 @@ llmsLabel: "Why ArchSig (JA)"
         <span class="coord">04 // 厳密計算</span>
         <h3>浮動小数点の丸め誤差がない</h3>
         <p style="margin:0;">
-          整数（<code>Z</code>）、有理数（<code>Q</code>）、有限体（<code>Fp</code>）、集合を厳密に計算します。金額配分や上限値のチェックで、誤差や暗黙の切り捨てが混ざりません。
+          整数（<code>Z</code>）・有理数（<code>Q</code>）・有限体（<code>Fp</code>）・集合を厳密に計算します。有界整数・差分不等式や <code>Q</code> 厳密不等式も丸め誤差や暗黙の切り捨てなしで判定します。
         </p>
       </article>
 
       <article class="cap-cell">
         <span class="coord">05 // AI ネイティブ</span>
-        <h3>AI エージェントからそのまま使える 6 本の SKILL</h3>
+        <h3>AI エージェントからそのまま使える 7 本の SKILL</h3>
         <p style="margin:0;">
-          Claude Code や Codex、Cursor、Antigravity に同梱 SKILL を配置して動かします。コマンドは 1 行 JSON と次の手（<code>next_actions</code>）を返し、AI が推測に頼らず処理を進められます。
+          <code>archsig-test-design</code> を含む 7 本の同梱 SKILL を Claude Code・Codex・Cursor・Antigravity に配置して動かします。1 行 JSON と次の手（<code>next_actions</code>）で AI が推測に頼らず処理を進められます。
         </p>
       </article>
 
@@ -89,7 +89,7 @@ llmsLabel: "Why ArchSig (JA)"
         <span class="coord">07 // 最小修復</span>
         <h3>違反の指摘だけでなく、最小の修正案まで出す</h3>
         <p style="margin:0;">
-          変更したくない箇所を固定したまま、変更範囲とコストが最小の修正案を計算します。解がないときは、どの Law 同士が矛盾しているかを返します。
+          変更したくない箇所を固定したまま、最小差分・最小コストの修正案を計算します。複数違反個体の一括独立修復（<code>--each-violating</code>）や先行ハンドルの構造再利用（<code>--from</code>）にも対応し、解がないときは矛盾する Law を返します。
         </p>
       </article>
 
@@ -97,7 +97,7 @@ llmsLabel: "Why ArchSig (JA)"
         <span class="coord">08 // 複数 PR 合流</span>
         <h3>並行する PR の衝突をマージ前に見つける</h3>
         <p style="margin:0;">
-          単体ではテストが通る複数の PR でも、合わせると守りたい性質が壊れることがあります。マージ前の合流可否や、公開 API を保った内部置換、段階移行の途中ステップを事前に判定します。
+          単体や 2 本ずつでは通る 3 枝以上の並行 PR でも、合わせると共有ルールが壊れることがあります。マージ前の合流可否や、公開 API を保った内部置換、段階移行の途中ステップを事前に判定します。
         </p>
       </article>
 
@@ -105,7 +105,7 @@ llmsLabel: "Why ArchSig (JA)"
         <span class="coord">09 // 実コード追従</span>
         <h3>行ズレに追従し、設計との乖離を防ぐ</h3>
         <p style="margin:0;">
-          観測した値はファイル・行範囲・SHA-256 ハッシュで実コードに紐づきます。単なる行ズレは自動で追従し、中身が変わったときだけ影響を受ける Law を通知します。
+          観測した値はファイル・行範囲・SHA-256 ハッシュで実コードに紐づきます。単なる行ズレは自動で追従し、ハンク粒度の差分影響（<code>--changed-diff -</code>）で影響する Law だけを抽出します。
         </p>
       </article>
 
@@ -113,7 +113,7 @@ llmsLabel: "Why ArchSig (JA)"
         <span class="coord">10 // 情報源の区別</span>
         <h3>静的解析と AI 読解の食い違いを切り分ける</h3>
         <p style="margin:0;">
-          静的解析、実行結果、AI 読解、人間確認のどれに由来する値かを区別して記録します。値が食い違ったときは、矛盾している最小の組み合わせだけを切り出します。
+          <code>static_analysis</code> への <code>llm_candidate</code> 無断上書きを遮断し、複数観測者のスナップショット比較（<code>triage --compare</code>）と最小矛盾抽出、人間承認の昇格（<code>record --adopt</code>）で収束できます。
         </p>
       </article>
 
@@ -121,7 +121,7 @@ llmsLabel: "Why ArchSig (JA)"
         <span class="coord">11 // TLA+ 連携</span>
         <h3>TLA+（TLC）へ出力し、結果を取り込める</h3>
         <p style="margin:0;">
-          並行な状態遷移をそのまま TLA+ 仕様へ書き出して TLC で検査し、結果や反例トレースを <code>.archmap</code> へ取り込めます。TLA+ モデルを手書きで二重管理する必要はありません。
+          多主体・条件付きの状態遷移を TLA+ 仕様へ書き出して TLC で検査し、安全性・デッドロック・活性・境界超過など 6 区分で取り込んで回帰テスト仕様（<code>--from-tla</code>）まで自動導出できます。
         </p>
       </article>
 
@@ -129,7 +129,7 @@ llmsLabel: "Why ArchSig (JA)"
         <span class="coord">12 // HTML 可視化</span>
         <h3>ブラウザだけで開ける構成図を出力</h3>
         <p style="margin:0;">
-          Law と実コードの対応関係を 1 枚の HTML ファイルとして出力します。サーバ不要・オフラインで開けるため、レビューやオンボーディングにそのまま共有できます。
+          Layer 1 のコード構造と Layer 2+ の Law 幾何を 1 枚の HTML ファイルとして出力します。サーバ不要・オフラインで開けるため、レビューやオンボーディングにそのまま共有できます。
         </p>
       </article>
     </div>
@@ -169,7 +169,7 @@ llmsLabel: "Why ArchSig (JA)"
             <td>各フェーズで都度プロンプト</td>
             <td>設計・状態遷移の検証中心</td>
             <td>個別定理の証明中心</td>
-            <td class="col-archsig">共通の Law を引き継ぎ、設計・テスト・検証・修復・仕様変更まで計算</td>
+            <td class="col-archsig">共通の Law を引き継ぎ、設計・QA テスト・検証・修復・仕様変更まで計算</td>
           </tr>
           <tr>
             <td><strong>主な対象</strong></td>
@@ -185,7 +185,7 @@ llmsLabel: "Why ArchSig (JA)"
             <td>この差分は妥当そうか？</td>
             <td>状態遷移は安全か？</td>
             <td>この命題は証明できるか？</td>
-            <td class="col-archsig">どんな設計・テスト・修復・合流・影響が成立するか？</td>
+            <td class="col-archsig">どんな設計・QA テスト・修復・合流・影響が成立するか？</td>
           </tr>
           <tr>
             <td><strong>テスト設計・故障識別</strong></td>
@@ -193,7 +193,7 @@ llmsLabel: "Why ArchSig (JA)"
             <td>推測生成（見逃し保証なし）</td>
             <td>反例トレースのみ</td>
             <td>対象外</td>
-            <td class="col-archsig">故障を見分ける入力・観測点を探し、テスト削減の見逃しを検算（<code>plan-obs</code>）</td>
+            <td class="col-archsig">Evaluator 検算済み QA 仕様・カバレッジ盲点・PR/TLC 回帰を導出（<code>plan-obs --test-cases</code> / <code>--coverage</code>）</td>
           </tr>
           <tr>
             <td><strong>修正案の探索</strong></td>
@@ -201,7 +201,7 @@ llmsLabel: "Why ArchSig (JA)"
             <td>推測ベースの修正提案</td>
             <td>反例のみ（修復計算なし）</td>
             <td>案件ごとに手動構成</td>
-            <td class="col-archsig">最小範囲・最小コストの修正案と不能原因を算出（<code>solve</code>）</td>
+            <td class="col-archsig">最小範囲・最小コストの修正案、複数個体一括修復、不能原因を算出（<code>solve</code>）</td>
           </tr>
           <tr>
             <td><strong>複数 PR の合流確認</strong></td>
@@ -209,7 +209,7 @@ llmsLabel: "Why ArchSig (JA)"
             <td>PR 間の隠れた衝突を見落とす</td>
             <td>案件ごとに別モデル化</td>
             <td>案件ごとに手動構成</td>
-            <td class="col-archsig">単体で通る並行 PR の合流可否・内部置換を判定（<code>compose</code>）</td>
+            <td class="col-archsig">2 枝・3 枝以上の並行 PR 合流可否・内部置換を判定（<code>compose</code>）</td>
           </tr>
           <tr>
             <td><strong>仕様変更・影響判定</strong></td>
@@ -217,7 +217,7 @@ llmsLabel: "Why ArchSig (JA)"
             <td>影響範囲を自然言語で推測</td>
             <td>モデルを手動更新して再検査</td>
             <td>定理と証明を手動で書き直し</td>
-            <td class="col-archsig">影響する Law を抽出し、設計維持か再設計かを判定（<code>diff --impact</code>）</td>
+            <td class="col-archsig">ハンク粒度で影響 Law を抽出し増分検証（<code>diff --impact --changed-diff -</code>）</td>
           </tr>
           <tr>
             <td><strong>未読コードの扱い</strong></td>
@@ -233,7 +233,7 @@ llmsLabel: "Why ArchSig (JA)"
             <td>確率的で実行ごとに揺れる</td>
             <td>手書きモデル上で決定論的</td>
             <td>証明カーネルで厳密検証</td>
-            <td class="col-archsig">検算可能な証跡（<code>evidence</code>）つきの決定論的 3 値判定</td>
+            <td class="col-archsig">改ざん検知可能な証跡（<code>evidence</code>）つきの決定論的 3 値判定</td>
           </tr>
         </tbody>
       </table>
@@ -250,7 +250,7 @@ llmsLabel: "Why ArchSig (JA)"
       </div>
       <div class="pane-actions">
         <a class="btn btn-arch-primary" href="../quickstart/">5 分で試す →</a>
-        <a class="btn btn-arch-ghost" href="../features/">31 の機能を見る</a>
+        <a class="btn btn-arch-ghost" href="../features/">32 の機能を見る</a>
         <a class="btn btn-arch-ghost" href="../architecture/">内部の仕組みを見る</a>
       </div>
     </div>

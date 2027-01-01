@@ -1,4 +1,4 @@
-/* archsig.css — Site B: ArchSig v0.6.0 (Modern Japanese Architecture: Koshi Grid + Kurotetsu). */
+/* archsig.css — Site B: ArchSig v0.6.1 (Modern Japanese Architecture: Koshi Grid + Kurotetsu). */
 
 .arch-shell {
   max-width: var(--max-shell);
@@ -227,6 +227,14 @@
   margin: 36px 0 12px;
   padding-bottom: 8px;
   border-bottom: 1px solid var(--rule-arch);
+}
+.docs-article :not(pre) > code {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.docs-article table code {
+  overflow-wrap: normal;
+  word-break: normal;
 }
 .docs-article pre {
   background: #0a0f14;
@@ -702,14 +710,6 @@
   overflow-x: auto;
   margin: 16px 0 0;
 }
-
-/* 6 SKILL Spotlight Cards & Visualize Panel */
-.skill-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
-.skill-card { background: rgba(250, 250, 248, 0.96); border: 1px solid var(--rule-arch-strong); padding: 24px 22px; display: flex; flex-direction: column; }
-.skill-card.is-featured { border-color: var(--seiji); box-shadow: inset 0 3px 0 var(--seiji); }
-.skill-name { font-family: var(--font-mono); font-size: 1.02rem; font-weight: 600; color: var(--kurotetsu); margin: 8px 0; }
-.skill-card p { margin: 0 0 14px; font-size: 0.89rem; color: var(--sumi-soft); flex: 1; }
-.viz-spotlight { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 32px; align-items: center; margin-top: 24px; }
 
 /* Continuous Architecture Pipeline Gradient Surface (Deep Slate -> Kurotetsu + Koshi Grid) */
 .surface-arch-pipeline {

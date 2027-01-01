@@ -48,4 +48,4 @@ SHIGURE モノグラフの全7部（第1〜24章・付録A–E）を **Lean 4** 
 - [SHIGURE 論文（arXiv:2612.22869）](https://arxiv.org/abs/2612.22869)と [Zenodo 再現パッケージ](https://zenodo.org/records/25205222)を読む
 - [SHIGURE モノグラフ](../aat/) を読む（全7部24章・付録A–E）
 - [Lean 4 証明状況](../aat/status/) を確認する
-- [ArchSig v0.6.0](../archsig/) を試す
+- [ArchSig v0.6.1](../archsig/) を試す
