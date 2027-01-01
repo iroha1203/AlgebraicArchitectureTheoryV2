@@ -74,7 +74,7 @@ SEO 用の `sitemap.xml`・`llms.txt`・`hreflang` は Eleventy collections と 
 | `/archsig/why/` | `/ja/archsig/why/` | `archsig.njk` | Why ArchSig?（`WHY_ARCHSIG.{md,jp.md}`） |
 | `/archsig/features/` | `/ja/archsig/features/` | `archsig.njk` | Features（5領域・32機能：スキーマ・観測・QAテスト設計・修復・複数PR・TLA+連携） |
 | `/archsig/architecture/` | `/ja/archsig/architecture/` | `archsig.njk` | Architecture（三層分離・Unified DSL 7プリミティブ・Rust SHIGURE エンジン・`archsig.lock` SSOT） |
-| `/archsig/quickstart/` | `/ja/archsig/quickstart/` | `archsig.njk` | Quick Start（最初の5分・mission デモ＋37ケース同梱アセット検証） |
+| `/archsig/quickstart/` | `/ja/archsig/quickstart/` | `archsig.njk` | Quick Start（最初の5分・K8s×TS×Terraform 越境デモ＋37ケース同梱アセット検証） |
 | `/archsig/skills/` | `/ja/archsig/skills/` | `archsig.njk` | Bundled SKILLs（7本の同梱 SKILL ガイド・選択マトリクス・セットアップ） |
 
 ### Docs ハブ（左サイドバー付き・7ページ × 日英）

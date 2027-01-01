@@ -17,7 +17,7 @@ llmsLabel: "ArchSig Quick Start (JA)"
     </div>
     <h1 class="arch-display arch-display-ja">5 分で試す ArchSig。<br><span class="arch-accent">設計から仕様変更まで、手を動かして一周する。</span></h1>
     <p class="arch-manifesto-sub">
-      TypeScript と JSON にまたがるミッション報酬を題材に、<strong>01 設計探索</strong>・<strong>02 テスト設計</strong>・<strong>03 実装検証と最小修正</strong>・<strong>04 仕様変更の影響確認</strong>までを、同じ Law のまま 5 分で通し体験します。
+      Kubernetes YAML・TypeScript・Terraform RDS の 3 層にまたがる本番構成を題材に、<strong>01 設計探索</strong>・<strong>02 テスト設計</strong>・<strong>03 越境検証と同時修復</strong>・<strong>04 インフラ変更と修復不能証明</strong>までを、同じ Law のまま 5 分で通し体験します。
     </p>
     <div class="pane-actions">
       <a class="btn btn-arch-primary" href="{{ site.archsigReleaseUrl }}" target="_blank" rel="noopener noreferrer">{{ site.archsigVersion }} バイナリをダウンロード ↗</a>
@@ -50,7 +50,7 @@ llmsLabel: "ArchSig Quick Start (JA)"
 <pre class="qs-code">cp -r /path/to/bundle/skills/_shared /path/to/bundle/skills/archsig-* .claude/skills/
 
 <span class="tok-muted"># エージェントへそのまま指示する</span>
-$archsig-spec-check で src/ が設計ルールを満たすか確認して。
+$archsig-spec-check で deploy/・src/・infra/ が本番ルールを満たすか確認して。
 違反があれば該当ファイルと行番号と最小修正案を教えて。</pre>
         </div>
         <div class="pane-actions" style="margin-top:14px;">
@@ -60,7 +60,7 @@ $archsig-spec-check で src/ が設計ルールを満たすか確認して。
 
       <div class="cap-cell">
         <span class="coord">CLI 体験コース // 5 分</span>
-        <h3><code>/tmp/demo-archsig</code> で開発サイクルを一周する</h3>
+        <h3><code>/tmp/demo-deploy</code> で開発サイクルを一周する</h3>
         <p>配布アーカイブ（<code>macos-arm64</code>・<code>linux-x86_64</code>・<code>linux-arm64</code>・<code>windows-x86_64</code>。Intel macOS はソースビルド）を展開して <code>bin/archsig</code> に <code>PATH</code> を通し、下の STEP 0〜4 を順に実行します：</p>
         <div class="code-block-wrap">
           <div class="code-block-bar">
@@ -81,30 +81,41 @@ cargo build --manifest-path tools/archsig/Cargo.toml --release --locked</pre>
   <div class="arch-shell">
     <div class="arch-section-head">
       <div>
-        <span class="coord">02 // HANDS-ON CYCLE — シーズン 2 報酬設計</span>
-        <h2>ひとつの題材で、01 設計 → 02 テスト設計 → 03 実装・修正 → 04 仕様変更を一周する。</h2>
+        <span class="coord">02 // HANDS-ON CYCLE — K8S × TYPESCRIPT × TERRAFORM 本番構成</span>
+        <h2>3 層越境の構成で、設計 → テスト設計 → 検証・同時修復 → インフラ変更を一周する。</h2>
       </div>
-      <span class="coord">/TMP/DEMO-ARCHSIG で完結</span>
+      <span class="coord">/TMP/DEMO-DEPLOY で完結</span>
     </div>
 
-    <div class="primitive-grid" style="margin-bottom:24px;" aria-label="題材の 2 ファイル">
+    <div class="arch-flow-grid" style="margin-bottom:24px;" aria-label="題材の 3 ファイル">
       <div class="primitive-card">
         <div class="primitive-head">
-          <span class="primitive-kw">src/missions.ts</span>
+          <span class="primitive-kw">deploy/api.yaml</span>
+          <span class="coord">KUBERNETES · 構文正常</span>
+        </div>
+        <pre class="primitive-code" style="margin:0;">apiVersion: apps/v1
+kind: Deployment
+spec:
+  replicas: 8
+  tlsEnforced: true</pre>
+      </div>
+      <div class="primitive-card">
+        <div class="primitive-head">
+          <span class="primitive-kw">src/db-pool.ts</span>
           <span class="coord">TYPESCRIPT · LINT 通過</span>
         </div>
-        <pre class="primitive-code" style="margin:0;"><span class="tok-kw">export const</span> tutorialMission = {
-  base:  60,  <span class="tok-muted">// 基礎バランス（変更コスト 3）</span>
-  bonus: 90,  <span class="tok-muted">// シーズン2加算（変更コスト 1）</span>
+        <pre class="primitive-code" style="margin:0;"><span class="tok-kw">export const</span> dbPoolConfig = {
+  poolPerReplica: 20,
+  cookieSameSite: <span class="tok-str">"None"</span>,
 };</pre>
       </div>
       <div class="primitive-card">
         <div class="primitive-head">
-          <span class="primitive-kw">config/season2.json</span>
-          <span class="coord">JSON 設定 · 構文エラーゼロ</span>
+          <span class="primitive-kw">infra/rds.tf</span>
+          <span class="coord">TERRAFORM · VALID HCL</span>
         </div>
-        <pre class="primitive-code" style="margin:0;">{
-  <span class="tok-str">"tutorial_budget"</span>: 100
+        <pre class="primitive-code" style="margin:0;">resource <span class="tok-str">"aws_db_parameter_group"</span> <span class="tok-str">"prod"</span> {
+  max_connections = 120
 }</pre>
       </div>
     </div>
@@ -113,64 +124,93 @@ cargo build --manifest-path tools/archsig/Cargo.toml --release --locked</pre>
       <div class="qs-step">
         <div class="qs-step-head">
           <span class="qs-step-num">STEP 0 // 準備（1 分）</span>
-          <h3>ワークスペースと、全フェーズで使い回す Law を用意する</h3>
+          <h3>ワークスペースと、全フェーズで使い回す越境 Law を用意する</h3>
         </div>
-        <p>守りたいルール（<code>base + bonus == budget</code>）と変更コスト（<code>bonus</code> はコスト 1、<code>base</code> はコスト 3、<code>budget</code> は固定）を <code>laws/mission.law</code> に宣言します。そのままコピーして実行できます：</p>
+        <p>上の 3 ファイルはいずれも単体 Linter を通りますが、組み合わせると <code>8 × 20 = 160 &gt; 120</code> で RDS 接続数が枯渇し、<code>SameSite.None</code> がセキュリティ基準にも違反します。必須の <code>required</code> ルール 2 本・推奨の <code>optional</code> チェック・許容変更範囲を <code>laws/deploy.law</code> に宣言します：</p>
         <div class="code-block-wrap">
           <div class="code-block-bar">
             <span>デモ環境と Law 一式を作成（bash / zsh）</span>
             <button class="copy-btn" type="button" data-copy-code data-copied-label="コピー済み">一括コピー</button>
           </div>
-<pre class="qs-code">mkdir -p /tmp/demo-archsig/src /tmp/demo-archsig/config &amp;&amp; cd /tmp/demo-archsig
+<pre class="qs-code">mkdir -p /tmp/demo-deploy/deploy /tmp/demo-deploy/src /tmp/demo-deploy/infra &amp;&amp; cd /tmp/demo-deploy
 
-cat &lt;&lt;'EOF' &gt; src/missions.ts
-export const tutorialMission = {
-  base: 60,   // 基礎バランス（変更コスト高）
-  bonus: 90,  // シーズン2加算（変更コスト低）
+cat &lt;&lt;'EOF' &gt; deploy/api.yaml
+apiVersion: apps/v1
+kind: Deployment
+spec:
+  replicas: 8
+  tlsEnforced: true
+EOF
+
+cat &lt;&lt;'EOF' &gt; src/db-pool.ts
+export const dbPoolConfig = {
+  poolPerReplica: 20,
+  cookieSameSite: "None",
 };
 EOF
 
-cat &lt;&lt;'EOF' &gt; config/season2.json
-{
-  "tutorial_budget": 100
+cat &lt;&lt;'EOF' &gt; infra/rds.tf
+resource "aws_db_parameter_group" "prod" {
+  max_connections = 120
 }
 EOF
 
-archsig init --name MissionDemo --root .
+archsig init --name DeployGuard --root .
 
-cat &lt;&lt;'EOF' &gt; schemas/mission.atoms
-schema MissionSchema version 1 {
-  entity Mission "season mission reward" {
-    base: Q "core base reward";
-    bonus: Q "season promo bonus";
-    budget: Q "tier reward budget from config";
+cat &lt;&lt;'EOF' &gt; schemas/deploy.atoms
+schema DeploySchema version 1 {
+  data SameSite "Session cookie SameSite policy" {
+    Strict "Same-site only";
+    Lax "Top-level navigation allowed";
+    None "Cross-site";
+  }
+
+  entity ProdService "K8s + TypeScript + Terraform deployment slice" {
+    replicas: Z "Kubernetes API pod count";
+    pool_per_replica: Z "DB pool connections per pod";
+    db_max_conns: Z "Terraform RDS max_connections cap";
+    tls_enforced: Bool "Ingress TLS termination enforced";
+    cookie_samesite: SameSite "Session cookie SameSite mode";
   }
 }
 EOF
 
-cat &lt;&lt;'EOF' &gt; laws/mission.law
-law MissionRules using MissionSchema {
-  invariant required budget_balanced(m: Mission) {
-    m.base + m.bonus == m.budget and m.base &gt;= 0 and m.bonus &gt;= 0
+cat &lt;&lt;'EOF' &gt; laws/deploy.law
+law DeployRules using DeploySchema {
+  invariant required pool_exhaustion_safe(s: ProdService) {
+    s.replicas * s.pool_per_replica &lt;= s.db_max_conns
+      and s.replicas &gt;= 4 and s.replicas &lt;= 10
+      and s.pool_per_replica &gt;= 10 and s.pool_per_replica &lt;= 20
   }
-  change rebalance_reward(m: Mission, db: Q, dn: Q) {
-    fix m.budget;
-    allow m.bonus = m.bonus + dn cost 1;
-    allow m.base  = m.base  + db cost 3;
+
+  invariant required session_transport_hardened(s: ProdService) {
+    s.tls_enforced and s.cookie_samesite != SameSite.None
+  }
+
+  invariant optional strict_cookie_recommended(s: ProdService) {
+    s.cookie_samesite == SameSite.Strict
+  }
+
+  change harden_and_fit(s: ProdService, p: Z, ss: SameSite) {
+    fix s.db_max_conns;
+    fix s.replicas;
+    fix s.tls_enforced;
+    allow s.pool_per_replica = p cost 1;
+    allow s.cookie_samesite = ss cost 1;
   }
 }
 EOF
 
-cat &lt;&lt;'EOF' &gt; maps/mission.archmap
-archmap MissionObs using MissionSchema {}
+cat &lt;&lt;'EOF' &gt; maps/deploy.archmap
+archmap DeployObs using DeploySchema {}
 EOF
 
 cat &lt;&lt;'EOF' &gt; archsig.workspace
-workspace MissionDemo {
+workspace DeployGuard {
   root ".";
-  schemas ["schemas/mission.atoms"];
-  laws ["laws/mission.law"];
-  maps ["maps/mission.archmap"];
+  schemas ["schemas/deploy.atoms"];
+  laws ["laws/deploy.law"];
+  maps ["maps/deploy.archmap"];
 }
 EOF</pre>
         </div>
@@ -179,49 +219,61 @@ EOF</pre>
       <div class="qs-step">
         <div class="qs-step-head">
           <span class="qs-step-num">STEP 1 // 01 設計</span>
-          <h3>実装前に Law を満たす設計案を探索する</h3>
+          <h3><code>--why-not</code> で不十分な案を弾き、整数 × 列挙型の同時修復を算出する</h3>
         </div>
-        <p>仮の設計値（<code>base=60, bonus=90, budget=100</code>）を <code>v_draft</code> に記録し、<code>solve</code> で Law を満たす設計案を変更範囲・コスト順に探索します：</p>
+        <p>初期設計案を <code>v_draft</code> に記録し、まず中途半端な変更（<code>pool_per_replica=18</code>）が却下される理由を <code>--why-not</code> で一括確認したうえで、RDS 上限と K8s レプリカ数を固定したまま両ルールを同時に満たす修正候補を <code>solve</code> で算出します：</p>
         <div class="code-block-wrap">
           <div class="code-block-bar">
             <span>実行コマンド</span>
             <button class="copy-btn" type="button" data-copy-code data-copied-label="コピー済み">コピー</button>
           </div>
-<pre class="qs-code">archsig record --map maps/mission.archmap --snapshot v_draft \
-  --origin draft_spec --mode proposed --via human_adopted --at config/season2.json:1-3 \
-  --subject m_intro:Mission --set base=60 --set bonus=90 --set budget=100
+<pre class="qs-code">archsig record --map maps/deploy.archmap --snapshot v_draft \
+  --origin draft_spec --mode proposed --via human_adopted --at deploy/api.yaml:1-5 \
+  --subject api_prod:ProdService --set replicas=8 --set pool_per_replica=20 \
+  --set db_max_conns=120 --set tls_enforced=true --set cookie_samesite=SameSite.None
 
-archsig solve --change MissionRules.rebalance_reward --snapshot v_draft --optimize scope,cost -H</pre>
+archsig solve --change DeployRules.harden_and_fit --snapshot v_draft \
+  --why-not api_prod.pool_per_replica=18 -H
+<span class="tok-err"># [REFUTED] exit 1 — pool_exhaustion_safe (8*18=144 &gt; 120) と session_transport_hardened の双方を報告</span>
+
+archsig solve --change DeployRules.harden_and_fit --snapshot v_draft -H</pre>
         </div>
         <div class="code-block-wrap is-output-ok">
           <div class="code-block-bar">
             <span>出力例</span>
           </div>
 <pre class="qs-code"><span class="tok-type">[ESTABLISHED]</span> solve (h_sol_...) — <span class="tok-type">exit 0</span>
-Candidates (2):
-  <span class="tok-type">#0: [repair] m_intro.bonus=40</span> (dn=-50, cost=1)   <span class="tok-muted">&lt;-- 最小変更範囲＆最小コスト（base 無変更）</span>
-  #1: [repair] m_intro.base=10  (db=-50, cost=3)   <span class="tok-muted">&lt;-- 基礎バランスへ影響する案</span></pre>
+Candidates (8):
+  <span class="tok-type">#0: [repair] p=15, ss=DeploySchema.SameSite.Strict</span> (cost=2)   <span class="tok-muted">&lt;-- 最小差分: 8*15=120（RDS・K8s 無変更）</span>
+  #1: [repair] p=14, ss=DeploySchema.SameSite.Strict (cost=2)
+  ...
+Next Actions (1):
+  - [ask_human: choose_among_solutions] options=[#0, #1, #2, #3, #4, #5, #6, #7]</pre>
         </div>
-        <p class="arch-callout"><strong>設計のポイント：</strong>コードを書く前に候補（<code>#0: bonus=40</code>）を比較でき、<code>--why-not</code> で「なぜ別案は通らないか」まで確認できます。</p>
+        <p class="arch-callout"><strong>設計のポイント：</strong>乗算の整数容量制約と列挙型セキュリティ制約を同時に解き、コード編集前に <code>--why-not</code> で却下理由を漏れなく確認できます。</p>
       </div>
 
       <div class="qs-step">
         <div class="qs-step-head">
-          <span class="qs-step-num">STEP 2 // 02 テスト設計</span>
-          <h3>判定に必要な観測条件を <code>plan-obs</code> で特定する</h3>
+          <span class="qs-step-num">STEP 2 // 02 テスト設計・未観測の特定</span>
+          <h3>不足している越境観測を特定し、Law 駆動 QA 仕様を導出する</h3>
         </div>
-        <p><code>src/missions.ts</code> だけを観測した <code>v1</code> を検証すると、ArchSig は未観測のまま合格にせず <code>undetermined</code> を返し、<code>plan-obs</code> で不足している確認箇所をピンポイントで示します：</p>
+        <p>Terraform（<code>infra/rds.tf</code>）をまだ読んでいない状態で K8s と TypeScript だけを <code>v1</code> に記録して検証すると、ArchSig は未観測のまま推測せず <code>undetermined</code>（exit <code>2</code>）を返し、<code>plan-obs</code> で不足 1 箇所をピンポイントで示します：</p>
         <div class="code-block-wrap">
           <div class="code-block-bar">
             <span>実行コマンド</span>
             <button class="copy-btn" type="button" data-copy-code data-copied-label="コピー済み">コピー</button>
           </div>
-<pre class="qs-code">archsig record --map maps/mission.archmap --snapshot v1 \
-  --origin obs_ts --mode observed --via static_analysis --at src/missions.ts:1-4 \
-  --subject m_intro:Mission --set base=60 --set bonus=90
+<pre class="qs-code">archsig record --map maps/deploy.archmap --snapshot v1 \
+  --origin obs_k8s --mode observed --via static_analysis --at deploy/api.yaml:4-5 \
+  --subject api_prod:ProdService --set replicas=8 --set tls_enforced=true
+
+archsig record --map maps/deploy.archmap --snapshot v1 \
+  --origin obs_ts --mode observed --via static_analysis --at src/db-pool.ts:1-4 \
+  --subject api_prod:ProdService --set pool_per_replica=20 --set cookie_samesite=SameSite.Strict
 
 archsig verify --snapshot v1 -H
-<span class="tok-str"># [UNDETERMINED] verify (h_ver_...) — exit 2 (missing_slots: m_intro.budget)</span>
+<span class="tok-str"># [UNDETERMINED] verify (h_ver_...) — exit 2 (missing_slots: api_prod.db_max_conns)</span>
 
 archsig plan-obs --from &lt;h_ver_...&gt; -H</pre>
         </div>
@@ -230,91 +282,99 @@ archsig plan-obs --from &lt;h_ver_...&gt; -H</pre>
             <span>出力例</span>
           </div>
 <pre class="qs-code"><span class="tok-type">[ESTABLISHED]</span> plan-obs — exit 0
-Next observation needed: <span class="tok-str">m_intro.budget</span>  (1 missing slot settles the verdict)</pre>
+Candidates (1):
+  #0: [needed_observation] <span class="tok-str">v1.api_prod.db_max_conns</span> (cost=1)</pre>
         </div>
-        <p class="arch-callout"><strong>テスト設計のポイント：</strong>「どの入力・観測点を押さえれば判定が確定するか」を計算で導けます。Law 駆動 QA テスト仕様導出（<code>plan-obs --test-cases</code>）・盲点診断（<code>--coverage</code>）・テスト削減の見逃し検算（<code>--check-fibers</code>）も同じ枠組みで行えます。</p>
+        <p class="arch-callout"><strong>テスト設計のポイント：</strong>Terraform を記録した <code>v2</code> で <code>archsig plan-obs --test-cases --snapshot v2 -H</code> を実行すると、3 ファイルの行アンカー付きの <strong>Evaluator 検算済み境界・列挙分割 QA テスト仕様（15 件）</strong>が同じ Law から自動生成されます。</p>
       </div>
 
       <div class="qs-step">
         <div class="qs-step-head">
-          <span class="qs-step-num">STEP 3 // 03 実装・検証・修正</span>
-          <h3>ファイル横断バグを行番号つきで検出し、最小修復して再検証する</h3>
+          <span class="qs-step-num">STEP 3 // 03 実装・検証・同時修復</span>
+          <h3>3 層越境の必須違反＋推奨警告を検出し、候補 <code>#0</code> を事前検算して直す</h3>
         </div>
-        <p>不足していた <code>config/season2.json</code> を <code>v2</code> に追記して <code>verify</code> すると、TypeScript と JSON にまたがる違反を行番号つきで検出します：</p>
+        <p><code>v2</code> に <code>infra/rds.tf</code> と未硬化の <code>SameSite.None</code> を追記して <code>verify --include-optional</code> を実行すると、3 ファイルにまたがる必須違反 2 件と非ブロッキング推奨警告 1 件を行番号つきで報告します：</p>
         <div class="code-block-wrap">
           <div class="code-block-bar">
-            <span>違反の検出</span>
+            <span>3 層越境の違反を検出</span>
             <button class="copy-btn" type="button" data-copy-code data-copied-label="コピー済み">コピー</button>
           </div>
-<pre class="qs-code">archsig record --map maps/mission.archmap --snapshot v2 --extends v1 \
-  --origin obs_cfg --mode observed --via static_analysis --at config/season2.json:1-3 \
-  --subject m_intro:Mission --set budget=100
+<pre class="qs-code">archsig record --map maps/deploy.archmap --snapshot v2 --extends v1 \
+  --origin obs_tf --mode observed --via static_analysis --at infra/rds.tf:1-3 \
+  --subject api_prod:ProdService --set db_max_conns=120
 
-archsig verify --snapshot v2 -H</pre>
+archsig record --map maps/deploy.archmap --snapshot v2 --extends v1 \
+  --origin obs_ts_bug --mode observed --via static_analysis --at src/db-pool.ts:1-4 \
+  --subject api_prod:ProdService --set cookie_samesite=SameSite.None
+
+archsig verify --snapshot v2 --include-optional -H</pre>
         </div>
         <div class="code-block-wrap is-output-err">
           <div class="code-block-bar">
             <span>出力例</span>
           </div>
 <pre class="qs-code"><span class="tok-err">[REFUTED]</span> verify (h_ver_...) — <span class="tok-err">exit 1</span>
-  1. [violation / blocking] invariant `MissionRules.budget_balanced` violated at m=@v2/m_intro
-     at <span class="tok-str">src/missions.ts:1-4</span> [observed / static_analysis]
-     at <span class="tok-str">config/season2.json:1-3</span> [observed / static_analysis]</pre>
+  1. [violation / blocking] invariant `DeployRules.pool_exhaustion_safe` violated at s=@v2/api_prod
+     at <span class="tok-str">deploy/api.yaml:4-5</span>, <span class="tok-str">infra/rds.tf:1-3</span>, <span class="tok-str">src/db-pool.ts:1-4</span> [observed / static_analysis]
+  2. [violation / blocking] invariant `DeployRules.session_transport_hardened` violated at s=@v2/api_prod
+     at <span class="tok-str">deploy/api.yaml:4-5</span>, <span class="tok-str">src/db-pool.ts:1-4</span> [observed / static_analysis]
+  3. [violation / warning]  [optional] invariant `DeployRules.strict_cookie_recommended` violated</pre>
         </div>
-        <p style="margin-top:14px;">同じ Law で最小修復案を計算し、<code>verify --on</code> で編集前に検算してから <code>src/missions.ts</code> を直し、<code>v3</code> と <code>diff</code> で解消を確認します：</p>
+        <p style="margin-top:14px;">同時修復案を算出し、編集前に <code>verify --on</code> で候補 <code>#0</code> の無回帰を検算してから TypeScript を更新し、<code>diff</code> で <code>invariant_fixed</code> を確認します：</p>
         <div class="code-block-wrap">
           <div class="code-block-bar">
-            <span>最小修復の計算・適用・再検証</span>
+            <span>同時修復の計算・事前検算・適用・差分確認</span>
             <button class="copy-btn" type="button" data-copy-code data-copied-label="コピー済み">コピー</button>
           </div>
-<pre class="qs-code">archsig solve --change MissionRules.rebalance_reward --snapshot v2 --optimize scope,cost -H
-archsig verify --on &lt;h_sol_...&gt;#0 -H   <span class="tok-type"># 編集前に候補 #0（bonus=40）を検算 -&gt; exit 0</span>
+<pre class="qs-code">archsig solve --change DeployRules.harden_and_fit --snapshot v2 -H
+archsig verify --on &lt;h_sol_...&gt;#0 --include-optional -H   <span class="tok-type"># 編集前に #0（pool=15, Strict）を検算 -&gt; exit 0</span>
 
-cat &lt;&lt;'EOF' &gt; src/missions.ts
-export const tutorialMission = {
-  base: 60,
-  bonus: 40,  // SHIGURE 候補 #0（cost=1）で修復
+cat &lt;&lt;'EOF' &gt; src/db-pool.ts
+export const dbPoolConfig = {
+  poolPerReplica: 15,        // SHIGURE 候補 #0 で修復（8 * 15 = 120）
+  cookieSameSite: "Strict",
 };
 EOF
 
-archsig record --map maps/mission.archmap --snapshot v3 --extends v2 \
-  --origin obs_ts_v3 --mode observed --via static_analysis --at src/missions.ts:1-4 \
-  --subject m_intro:Mission --set bonus=40
+archsig record --map maps/deploy.archmap --snapshot v3 --extends v2 \
+  --origin obs_ts_v3 --mode observed --via static_analysis --at src/db-pool.ts:1-4 \
+  --subject api_prod:ProdService --set pool_per_replica=15 --set cookie_samesite=SameSite.Strict
 
-archsig verify --snapshot v3 -H   <span class="tok-type"># exit 0（[ESTABLISHED]）</span>
-archsig diff v2 v3 -H             <span class="tok-type"># invariant_fixed を確認</span></pre>
+archsig verify --snapshot v3 --include-optional -H   <span class="tok-type"># exit 0（[ESTABLISHED]）</span>
+archsig diff v2 v3 -H                                <span class="tok-type"># invariant_fixed を確認</span></pre>
         </div>
       </div>
 
       <div class="qs-step">
         <div class="qs-step-head">
-          <span class="qs-step-num">STEP 4 // 04 仕様変更</span>
-          <h3>仕様変更の影響を特定し、設計を維持するか再設計するか判定する</h3>
+          <span class="qs-step-num">STEP 4 // 04 インフラ変更・修復不能証明</span>
+          <h3>影響ルールだけを絞り込み、局所修正が数学的に不可能な瞬間を検知する</h3>
         </div>
-        <p>シーズン更新で <code>config/season2.json</code> の予算が <code>100 → 120</code> に変わったとします。<code>status --freshness</code> と <code>diff --impact</code>（実リポジトリでは <code>git diff -U0 | archsig diff --impact --changed-diff -</code> でハンク粒度抽出）で影響を受ける Law だけを抽出し、新スナップショット <code>v4</code> を検証します：</p>
+        <p>コスト削減で Terraform の <code>max_connections</code> が <code>120 → 72</code> に縮小されたとします。<code>status --freshness</code> と <code>diff --impact</code>（実リポジトリでは <code>git diff -U0 | archsig diff --impact --changed-diff -</code> でハンク粒度抽出）で影響ルールだけを特定すると、<code>solve</code> は <strong><code>replicas=8</code> 固定のままでは TypeScript 側の修正（下限 10）だけでは絶対に直せない</strong>（<code>8 × 10 = 80 &gt; 72</code>）ことを厳密に証明します：</p>
         <div class="code-block-wrap">
           <div class="code-block-bar">
-            <span>仕様変更の影響確認と次サイクル</span>
+            <span>インフラ変更の影響確認と修復不能証明</span>
             <button class="copy-btn" type="button" data-copy-code data-copied-label="コピー済み">コピー</button>
           </div>
-<pre class="qs-code">cat &lt;&lt;'EOF' &gt; config/season2.json
-{
-  "tutorial_budget": 120
+<pre class="qs-code">cat &lt;&lt;'EOF' &gt; infra/rds.tf
+resource "aws_db_parameter_group" "prod" {
+  max_connections = 72
 }
 EOF
 
-archsig status --freshness -H     <span class="tok-str"># config/season2.json の変更（stale_content）を検知</span>
-archsig diff --impact -H          <span class="tok-muted"># 影響を受ける Law（MissionRules.budget_balanced）を抽出</span>
+archsig status --freshness -H     <span class="tok-str"># infra/rds.tf:1-3 の変更（stale_content）を検知</span>
+archsig diff --impact -H          <span class="tok-muted"># pool_exhaustion_safe と harden_and_fit のみ抽出</span>
 
-archsig record --map maps/mission.archmap --snapshot v4 --extends v3 \
-  --origin obs_cfg_v4 --mode observed --via static_analysis --at config/season2.json:1-3 \
-  --subject m_intro:Mission --set budget=120
+archsig record --map maps/deploy.archmap --snapshot v4 --extends v3 \
+  --origin obs_tf_v4 --mode observed --via static_analysis --at infra/rds.tf:1-3 \
+  --subject api_prod:ProdService --set db_max_conns=72
 
-archsig verify --snapshot v4 -H   <span class="tok-err"># exit 1（既存設計 60+40 != 120 のため 01 設計へ戻る）</span>
-archsig solve --change MissionRules.rebalance_reward --snapshot v4 --optimize scope,cost -H
-<span class="tok-type"># -&gt; #0: m_intro.bonus=60 (cost=1) を算出して次のサイクルへ</span></pre>
+archsig verify --snapshot v4 -H   <span class="tok-err"># exit 1（8 * 15 = 120 &gt; 72）</span>
+archsig solve --change DeployRules.harden_and_fit --snapshot v4 -H
+<span class="tok-err"># [REFUTED] exit 1 — all discrete coalgebra branches are unsatisfiable</span>
+<span class="tok-str"># next_actions: ask_human: review_constraints_or_scope options=[expand_allow, review_invariant]</span></pre>
         </div>
-        <p class="arch-callout"><strong>仕様変更のポイント：</strong>既存設計が新しい Law を満たせば <strong>02 テスト設計</strong>へ、満たさなければ <strong>01 設計（<code>solve</code>）</strong>へ――ずっと共通の Law のまま開発サイクルが閉じます。</p>
+        <p class="arch-callout"><strong>仕様変更のポイント：</strong>局所修正で解決不能と証明された時点で、無駄な試行錯誤をせず <strong>01 設計</strong>へ戻って <code>replicas</code> の許容変更解禁か RDS 増強を判断できます。</p>
       </div>
     </div>
   </div>

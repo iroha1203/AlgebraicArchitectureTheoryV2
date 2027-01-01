@@ -49,16 +49,18 @@ Pick a scenario from the three progressive stages below to jump straight to the 
 
 ## Scenario 1: Verify Code Against Specs and Business Rules
 
-- **When to use**: You want to confirm that specifications and design conventions (API auth preconditions, state-transition guards, service configuration caps, or domain limits such as an invoice discount cap) actually hold in code—without false positives when a rule's `when` precondition does not apply.
+- **When to use**: You want to confirm that specifications and cross-layer operational policies (API auth preconditions, state-transition guards, Kubernetes × app × DB capacity limits, or TLS/cookie hardening rules) actually hold in code—without false positives when a rule's `when` precondition (such as `when s.env == Env.Prod`) does not apply.
 - **How it works**:
   1. Record observed code facts into `.archmap` using `archsig record` (single call or atomic `--batch <FILE|->`). Source line anchors and `archsig.lock` are managed automatically:
      ```sh
-     archsig record --map maps/billing.archmap --snapshot v1 \
-       --origin sa_ok --mode observed --via static_analysis --at src/invoice.rs:1-1 \
-       --subject inv_ok:Invoice --set subtotal=1000 --set discount=200 --set total=800
+     archsig record --map maps/deploy.archmap --snapshot v1 \
+       --origin sa_k8s --mode observed --via static_analysis --at deploy/api.yaml:1-6 \
+       --subject api_prod:ProdService --set env=Env.Prod --set replicas=8 \
+       --set pool_per_replica=15 --set db_max_conns=120 \
+       --set tls_enforced=true --set cookie_samesite=SameSite.Strict
      ```
-  2. Run `archsig verify --snapshot v1 -H`. Passing snapshots return `established` (exit `0`), while entries excluded by a `when` guard are cleanly marked `not_applicable`.
-  3. Record an over-cap violation in `v2` and run `archsig verify --snapshot v2`. ArchSig returns `refuted` (exit `1`) with 1-based source file line ranges in `findings[].locations`.
+  2. Run `archsig verify --snapshot v1 -H`. Passing snapshots return `established` (exit `0`), while entries excluded by a `when` guard (for example `env = Env.Dev`) are cleanly marked `not_applicable`.
+  3. Record a cross-layer violation in `v2` (such as scaling `replicas` so `replicas * pool_per_replica > db_max_conns` or weakening `cookie_samesite`) and run `archsig verify --snapshot v2`. ArchSig returns `refuted` (exit `1`) with 1-based source file line ranges in `findings[].locations`.
 
 ## Scenario 2: Enforce Layered Architecture, Dependencies, and Fanout Caps
 

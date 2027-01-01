@@ -30,38 +30,39 @@
             </div>
           </div>
 
-          <div class="arch-demo-card" aria-label="TypeScript と JSON にまたがるルールの記述・検証・最小修正の実行例">
+          <div class="arch-demo-card" aria-label="Kubernetes・TypeScript・Terraform にまたがる容量制約と硬化ルールの検証・同時修復例">
             <div class="arch-demo-step">
               <div class="arch-demo-label">
-                <span>01 · 守りたい性質を Law に書く</span>
-                <span class="tok-muted">laws/mission.law</span>
+                <span>01 · 越境の容量・硬化ルールを宣言</span>
+                <span class="tok-muted">laws/deploy.law</span>
               </div>
-<pre><span class="tok-kw">invariant required</span> budget_cap(m: <span class="tok-type">Mission</span>) {
-  m.base + m.bonus &lt;= m.budget
+<pre><span class="tok-kw">invariant required</span> pool_exhaustion_safe(s: <span class="tok-type">ProdService</span>) {
+  s.replicas * s.pool_per_replica &lt;= s.db_max_conns
+    <span class="tok-kw">and</span> s.pool_per_replica &gt;= 10
 }
-<span class="tok-kw">change</span> rebalance(m: <span class="tok-type">Mission</span>, b: <span class="tok-type">Z</span>) {
-  <span class="tok-kw">fix</span> m.budget; <span class="tok-kw">allow</span> m.bonus = b <span class="tok-kw">cost</span> 1;
+<span class="tok-kw">invariant required</span> session_transport_hardened(s: <span class="tok-type">ProdService</span>) {
+  s.tls_enforced <span class="tok-kw">and</span> s.cookie_samesite != <span class="tok-type">SameSite</span>.None
 }</pre>
             </div>
 
             <div class="arch-demo-step is-fail">
               <div class="arch-demo-label">
-                <span>02 · TS と JSON にまたがる不整合を検出</span>
-                <span class="tok-muted">archsig verify --snapshot v1 -H</span>
+                <span>02 · 3 層越境の不整合を検出 (K8s × TS × Tf)</span>
+                <span class="tok-muted">archsig verify -H</span>
               </div>
-<pre><span class="tok-err">[REFUTED]</span> verify (exit 1) — 1 件の不変条件違反
-  budget_cap violated: base(60) + bonus(90) &gt; budget(100)
-  at <span class="tok-str">src/missions.ts:4-6</span> &amp; <span class="tok-str">config/season2.json:2</span></pre>
+<pre><span class="tok-err">[REFUTED]</span> verify (exit 1) — 2 件の必須ルール違反
+  8 * 20 &gt; 120 (pool) · cookie_samesite = <span class="tok-type">SameSite</span>.None
+  at <span class="tok-str">deploy/api.yaml:4-5</span>, <span class="tok-str">src/db-pool.ts:1-4</span>, <span class="tok-str">infra/rds.tf:1-3</span></pre>
             </div>
 
             <div class="arch-demo-step is-fix">
               <div class="arch-demo-label">
-                <span>03 · コスト最小の修正案を自動算出</span>
-                <span class="tok-muted">archsig solve --change rebalance -H</span>
+                <span>03 · 整数 × 列挙型の最小差分修復を同時算出</span>
+                <span class="tok-muted">archsig solve -H</span>
               </div>
-<pre><span class="tok-type">[ESTABLISHED]</span> solve (exit 0) — 最小修正案を算出
-  <span class="tok-type">#0</span> m_intro.bonus = 40 <span class="tok-muted">(cost=1, budget=100 固定)</span>
-  next_actions: <span class="tok-str">ask_human: choose_among_solutions [#0]</span></pre>
+<pre><span class="tok-type">[ESTABLISHED]</span> solve (exit 0) — 最小差分の修復案を算出
+  <span class="tok-type">#0</span> pool_per_replica = 15, cookie_samesite = <span class="tok-type">SameSite</span>.Strict
+  next_actions: <span class="tok-str">ask_human: choose_among_solutions [#0..#7]</span></pre>
             </div>
           </div>
         </div>

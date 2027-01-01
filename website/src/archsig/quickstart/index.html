@@ -17,7 +17,7 @@ llmsLabel: "ArchSig Quick Start (EN)"
     </div>
     <h1 class="arch-display">Try ArchSig in 5 Minutes.<br><span class="arch-accent">Run one full dev cycle end to end.</span></h1>
     <p class="arch-manifesto-sub">
-      Follow a mission-reward setup split across TypeScript and JSON through all four phases—<strong>01 Design Search</strong>, <strong>02 Test Design</strong>, <strong>03 Verification &amp; Minimal Repair</strong>, and <strong>04 Spec Change</strong>—reusing the exact same Laws at every step.
+      Follow a production deployment split across Kubernetes YAML, TypeScript, and Terraform RDS through all four phases—<strong>01 Design Search</strong>, <strong>02 Test Design</strong>, <strong>03 Verification &amp; Joint Repair</strong>, and <strong>04 Infra Change &amp; Impossibility</strong>—reusing the exact same Laws at every step.
     </p>
     <div class="pane-actions">
       <a class="btn btn-arch-primary" href="{{ site.archsigReleaseUrl }}" target="_blank" rel="noopener noreferrer">Download Prebuilt {{ site.archsigVersion }} ↗</a>
@@ -50,7 +50,7 @@ llmsLabel: "ArchSig Quick Start (EN)"
 <pre class="qs-code">cp -r /path/to/bundle/skills/_shared /path/to/bundle/skills/archsig-* .claude/skills/
 
 <span class="tok-muted"># Prompt your agent directly</span>
-$archsig-spec-check Verify src/ against our design rules.
+$archsig-spec-check Verify deploy/, src/, and infra/ against our production Laws.
 Report violations with exact line numbers and minimal repairs.</pre>
         </div>
         <div class="pane-actions" style="margin-top:14px;">
@@ -60,7 +60,7 @@ Report violations with exact line numbers and minimal repairs.</pre>
 
       <div class="cap-cell">
         <span class="coord">CLI PATH // 5 MINUTES</span>
-        <h3>Walk the full dev cycle in <code>/tmp/demo-archsig</code></h3>
+        <h3>Walk the full dev cycle in <code>/tmp/demo-deploy</code></h3>
         <p>Download the prebuilt archive (<code>macos-arm64</code>, <code>linux-x86_64</code>, <code>linux-arm64</code>, or <code>windows-x86_64</code>; Intel macOS users build from source), put <code>bin/archsig</code> on your <code>PATH</code>, and follow Steps 0–4 below:</p>
         <div class="code-block-wrap">
           <div class="code-block-bar">
@@ -81,30 +81,41 @@ cargo build --manifest-path tools/archsig/Cargo.toml --release --locked</pre>
   <div class="arch-shell">
     <div class="arch-section-head">
       <div>
-        <span class="coord">02 // HANDS-ON CYCLE — SEASON 2 REWARD DESIGN</span>
-        <h2>One example across 01 Design → 02 Test Design → 03 Verify &amp; Fix → 04 Spec Change.</h2>
+        <span class="coord">02 // HANDS-ON CYCLE — K8S × TYPESCRIPT × TERRAFORM DEPLOYMENT</span>
+        <h2>One cross-stack architecture across Design → QA → Verify &amp; Fix → Infra Change.</h2>
       </div>
-      <span class="coord">SELF-CONTAINED IN /TMP/DEMO-ARCHSIG</span>
+      <span class="coord">SELF-CONTAINED IN /TMP/DEMO-DEPLOY</span>
     </div>
 
-    <div class="primitive-grid" style="margin-bottom:24px;" aria-label="The two source files">
+    <div class="arch-flow-grid" style="margin-bottom:24px;" aria-label="The three cross-stack source files">
       <div class="primitive-card">
         <div class="primitive-head">
-          <span class="primitive-kw">src/missions.ts</span>
+          <span class="primitive-kw">deploy/api.yaml</span>
+          <span class="coord">KUBERNETES · VALID YAML</span>
+        </div>
+        <pre class="primitive-code" style="margin:0;">apiVersion: apps/v1
+kind: Deployment
+spec:
+  replicas: 8
+  tlsEnforced: true</pre>
+      </div>
+      <div class="primitive-card">
+        <div class="primitive-head">
+          <span class="primitive-kw">src/db-pool.ts</span>
           <span class="coord">TYPESCRIPT · PASSES LINT</span>
         </div>
-        <pre class="primitive-code" style="margin:0;"><span class="tok-kw">export const</span> tutorialMission = {
-  base:  60,  <span class="tok-muted">// core balance table (cost 3 to touch)</span>
-  bonus: 90,  <span class="tok-muted">// Season 2 promo bonus (cost 1 to adjust)</span>
+        <pre class="primitive-code" style="margin:0;"><span class="tok-kw">export const</span> dbPoolConfig = {
+  poolPerReplica: 20,
+  cookieSameSite: <span class="tok-str">"None"</span>,
 };</pre>
       </div>
       <div class="primitive-card">
         <div class="primitive-head">
-          <span class="primitive-kw">config/season2.json</span>
-          <span class="coord">JSON CONFIG · VALID SCHEMA</span>
+          <span class="primitive-kw">infra/rds.tf</span>
+          <span class="coord">TERRAFORM · VALID HCL</span>
         </div>
-        <pre class="primitive-code" style="margin:0;">{
-  <span class="tok-str">"tutorial_budget"</span>: 100
+        <pre class="primitive-code" style="margin:0;">resource <span class="tok-str">"aws_db_parameter_group"</span> <span class="tok-str">"prod"</span> {
+  max_connections = 120
 }</pre>
       </div>
     </div>
@@ -113,64 +124,93 @@ cargo build --manifest-path tools/archsig/Cargo.toml --release --locked</pre>
       <div class="qs-step">
         <div class="qs-step-head">
           <span class="qs-step-num">STEP 0 // SETUP (1 MIN)</span>
-          <h3>Create the workspace and the shared Law reused across all phases</h3>
+          <h3>Create the workspace and the shared cross-stack Laws</h3>
         </div>
-        <p>Declare the invariant (<code>base + bonus == budget</code>) and editable costs (<code>bonus</code> cost 1, <code>base</code> cost 3, <code>budget</code> fixed) in <code>laws/mission.law</code>. Copy and paste to set up the workspace in one shot:</p>
+        <p>Every file above passes its own linter, yet <code>8 × 20 = 160 &gt; 120</code> exhausts RDS connections and <code>SameSite.None</code> breaks session hardening. Declare both blocking <code>required</code> invariants, an advisory <code>optional</code> check, and the allowed repair scope in <code>laws/deploy.law</code>:</p>
         <div class="code-block-wrap">
           <div class="code-block-bar">
             <span>Create demo files &amp; Law bundle (bash / zsh)</span>
             <button class="copy-btn" type="button" data-copy-code>Copy all</button>
           </div>
-<pre class="qs-code">mkdir -p /tmp/demo-archsig/src /tmp/demo-archsig/config &amp;&amp; cd /tmp/demo-archsig
+<pre class="qs-code">mkdir -p /tmp/demo-deploy/deploy /tmp/demo-deploy/src /tmp/demo-deploy/infra &amp;&amp; cd /tmp/demo-deploy
 
-cat &lt;&lt;'EOF' &gt; src/missions.ts
-export const tutorialMission = {
-  base: 60,   // core balance table (expensive to touch)
-  bonus: 90,  // Season 2 promo bonus (cheap to adjust)
+cat &lt;&lt;'EOF' &gt; deploy/api.yaml
+apiVersion: apps/v1
+kind: Deployment
+spec:
+  replicas: 8
+  tlsEnforced: true
+EOF
+
+cat &lt;&lt;'EOF' &gt; src/db-pool.ts
+export const dbPoolConfig = {
+  poolPerReplica: 20,
+  cookieSameSite: "None",
 };
 EOF
 
-cat &lt;&lt;'EOF' &gt; config/season2.json
-{
-  "tutorial_budget": 100
+cat &lt;&lt;'EOF' &gt; infra/rds.tf
+resource "aws_db_parameter_group" "prod" {
+  max_connections = 120
 }
 EOF
 
-archsig init --name MissionDemo --root .
+archsig init --name DeployGuard --root .
 
-cat &lt;&lt;'EOF' &gt; schemas/mission.atoms
-schema MissionSchema version 1 {
-  entity Mission "season mission reward" {
-    base: Q "core base reward";
-    bonus: Q "season promo bonus";
-    budget: Q "tier reward budget from config";
+cat &lt;&lt;'EOF' &gt; schemas/deploy.atoms
+schema DeploySchema version 1 {
+  data SameSite "Session cookie SameSite policy" {
+    Strict "Same-site only";
+    Lax "Top-level navigation allowed";
+    None "Cross-site";
+  }
+
+  entity ProdService "K8s + TypeScript + Terraform deployment slice" {
+    replicas: Z "Kubernetes API pod count";
+    pool_per_replica: Z "DB pool connections per pod";
+    db_max_conns: Z "Terraform RDS max_connections cap";
+    tls_enforced: Bool "Ingress TLS termination enforced";
+    cookie_samesite: SameSite "Session cookie SameSite mode";
   }
 }
 EOF
 
-cat &lt;&lt;'EOF' &gt; laws/mission.law
-law MissionRules using MissionSchema {
-  invariant required budget_balanced(m: Mission) {
-    m.base + m.bonus == m.budget and m.base &gt;= 0 and m.bonus &gt;= 0
+cat &lt;&lt;'EOF' &gt; laws/deploy.law
+law DeployRules using DeploySchema {
+  invariant required pool_exhaustion_safe(s: ProdService) {
+    s.replicas * s.pool_per_replica &lt;= s.db_max_conns
+      and s.replicas &gt;= 4 and s.replicas &lt;= 10
+      and s.pool_per_replica &gt;= 10 and s.pool_per_replica &lt;= 20
   }
-  change rebalance_reward(m: Mission, db: Q, dn: Q) {
-    fix m.budget;
-    allow m.bonus = m.bonus + dn cost 1;
-    allow m.base  = m.base  + db cost 3;
+
+  invariant required session_transport_hardened(s: ProdService) {
+    s.tls_enforced and s.cookie_samesite != SameSite.None
+  }
+
+  invariant optional strict_cookie_recommended(s: ProdService) {
+    s.cookie_samesite == SameSite.Strict
+  }
+
+  change harden_and_fit(s: ProdService, p: Z, ss: SameSite) {
+    fix s.db_max_conns;
+    fix s.replicas;
+    fix s.tls_enforced;
+    allow s.pool_per_replica = p cost 1;
+    allow s.cookie_samesite = ss cost 1;
   }
 }
 EOF
 
-cat &lt;&lt;'EOF' &gt; maps/mission.archmap
-archmap MissionObs using MissionSchema {}
+cat &lt;&lt;'EOF' &gt; maps/deploy.archmap
+archmap DeployObs using DeploySchema {}
 EOF
 
 cat &lt;&lt;'EOF' &gt; archsig.workspace
-workspace MissionDemo {
+workspace DeployGuard {
   root ".";
-  schemas ["schemas/mission.atoms"];
-  laws ["laws/mission.law"];
-  maps ["maps/mission.archmap"];
+  schemas ["schemas/deploy.atoms"];
+  laws ["laws/deploy.law"];
+  maps ["maps/deploy.archmap"];
 }
 EOF</pre>
         </div>
@@ -179,49 +219,61 @@ EOF</pre>
       <div class="qs-step">
         <div class="qs-step-head">
           <span class="qs-step-num">STEP 1 // 01 DESIGN</span>
-          <h3>Search for valid designs before writing code</h3>
+          <h3>Reject naive tweaks with <code>--why-not</code> and synthesize joint Z + enum repairs</h3>
         </div>
-        <p>Record a draft proposal (<code>base=60, bonus=90, budget=100</code>) in <code>v_draft</code> and ask <code>solve</code> for valid designs ranked by edit scope and cost:</p>
+        <p>Record the draft topology in <code>v_draft</code>. First ask <code>--why-not</code> why a naive pool tweak (<code>pool_per_replica=18</code>) fails, then let <code>solve</code> compute valid joint integer + enum repairs with Terraform RDS and K8s replicas frozen:</p>
         <div class="code-block-wrap">
           <div class="code-block-bar">
             <span>Run commands</span>
             <button class="copy-btn" type="button" data-copy-code>Copy</button>
           </div>
-<pre class="qs-code">archsig record --map maps/mission.archmap --snapshot v_draft \
-  --origin draft_spec --mode proposed --via human_adopted --at config/season2.json:1-3 \
-  --subject m_intro:Mission --set base=60 --set bonus=90 --set budget=100
+<pre class="qs-code">archsig record --map maps/deploy.archmap --snapshot v_draft \
+  --origin draft_spec --mode proposed --via human_adopted --at deploy/api.yaml:1-5 \
+  --subject api_prod:ProdService --set replicas=8 --set pool_per_replica=20 \
+  --set db_max_conns=120 --set tls_enforced=true --set cookie_samesite=SameSite.None
 
-archsig solve --change MissionRules.rebalance_reward --snapshot v_draft --optimize scope,cost -H</pre>
+archsig solve --change DeployRules.harden_and_fit --snapshot v_draft \
+  --why-not api_prod.pool_per_replica=18 -H
+<span class="tok-err"># [REFUTED] exit 1 — reports BOTH pool_exhaustion_safe (8*18=144 &gt; 120) &amp; session_transport_hardened</span>
+
+archsig solve --change DeployRules.harden_and_fit --snapshot v_draft -H</pre>
         </div>
         <div class="code-block-wrap is-output-ok">
           <div class="code-block-bar">
             <span>Output</span>
           </div>
 <pre class="qs-code"><span class="tok-type">[ESTABLISHED]</span> solve (h_sol_...) — <span class="tok-type">exit 0</span>
-Candidates (2):
-  <span class="tok-type">#0: [repair] m_intro.bonus=40</span> (dn=-50, cost=1)   <span class="tok-muted">&lt;-- minimal scope &amp; lowest cost (base untouched)</span>
-  #1: [repair] m_intro.base=10  (db=-50, cost=3)   <span class="tok-muted">&lt;-- touches core balance table</span></pre>
+Candidates (8):
+  <span class="tok-type">#0: [repair] p=15, ss=DeploySchema.SameSite.Strict</span> (cost=2)   <span class="tok-muted">&lt;-- minimal delta: 8*15=120, RDS &amp; K8s fixed</span>
+  #1: [repair] p=14, ss=DeploySchema.SameSite.Strict (cost=2)
+  ...
+Next Actions (1):
+  - [ask_human: choose_among_solutions] options=[#0, #1, #2, #3, #4, #5, #6, #7]</pre>
         </div>
-        <p class="arch-callout"><strong>Design takeaway:</strong> Compare valid options (<code>#0: bonus=40</code>) up front, and use <code>--why-not</code> to see why rejected designs break the Laws.</p>
+        <p class="arch-callout"><strong>Design takeaway:</strong> ArchSig jointly solves multiplicative integer capacity and algebraic enum hardening while surfacing all rejected constraints via <code>--why-not</code> before a single line of code is edited.</p>
       </div>
 
       <div class="qs-step">
         <div class="qs-step-head">
-          <span class="qs-step-num">STEP 2 // 02 TEST DESIGN</span>
-          <h3>Pinpoint required observations with <code>plan-obs</code></h3>
+          <span class="qs-step-num">STEP 2 // 02 TEST DESIGN &amp; INCOMPLETE OBSERVATION</span>
+          <h3>Pinpoint missing cross-stack reads and derive Law-driven QA specs</h3>
         </div>
-        <p>Verify <code>v1</code> with only <code>src/missions.ts</code> recorded: ArchSig returns <code>undetermined</code> instead of guessing, and <code>plan-obs</code> identifies the exact observation needed to settle the verdict:</p>
+        <p>Observe only K8s and TypeScript in <code>v1</code> (omitting Terraform <code>infra/rds.tf</code>). ArchSig refuses to guess <code>db_max_conns</code>, returns <code>undetermined</code> (exit <code>2</code>), and pinpoints the exact 1 missing slot via <code>plan-obs</code>:</p>
         <div class="code-block-wrap">
           <div class="code-block-bar">
             <span>Run commands</span>
             <button class="copy-btn" type="button" data-copy-code>Copy</button>
           </div>
-<pre class="qs-code">archsig record --map maps/mission.archmap --snapshot v1 \
-  --origin obs_ts --mode observed --via static_analysis --at src/missions.ts:1-4 \
-  --subject m_intro:Mission --set base=60 --set bonus=90
+<pre class="qs-code">archsig record --map maps/deploy.archmap --snapshot v1 \
+  --origin obs_k8s --mode observed --via static_analysis --at deploy/api.yaml:4-5 \
+  --subject api_prod:ProdService --set replicas=8 --set tls_enforced=true
+
+archsig record --map maps/deploy.archmap --snapshot v1 \
+  --origin obs_ts --mode observed --via static_analysis --at src/db-pool.ts:1-4 \
+  --subject api_prod:ProdService --set pool_per_replica=20 --set cookie_samesite=SameSite.Strict
 
 archsig verify --snapshot v1 -H
-<span class="tok-str"># [UNDETERMINED] verify (h_ver_...) — exit 2 (missing_slots: m_intro.budget)</span>
+<span class="tok-str"># [UNDETERMINED] verify (h_ver_...) — exit 2 (missing_slots: api_prod.db_max_conns)</span>
 
 archsig plan-obs --from &lt;h_ver_...&gt; -H</pre>
         </div>
@@ -230,91 +282,99 @@ archsig plan-obs --from &lt;h_ver_...&gt; -H</pre>
             <span>Output</span>
           </div>
 <pre class="qs-code"><span class="tok-type">[ESTABLISHED]</span> plan-obs — exit 0
-Next observation needed: <span class="tok-str">m_intro.budget</span>  (1 missing slot settles the verdict)</pre>
+Candidates (1):
+  #0: [needed_observation] <span class="tok-str">v1.api_prod.db_max_conns</span> (cost=1)</pre>
         </div>
-        <p class="arch-callout"><strong>Test design takeaway:</strong> Compute the minimal observations that decide compliance—and use <code>plan-obs --test-cases</code>, <code>--coverage</code>, and <code>--check-fibers</code> to derive Law-driven QA test specs and verify that trimming tests never hides target faults.</p>
+        <p class="arch-callout"><strong>QA takeaway:</strong> Run <code>archsig plan-obs --test-cases --snapshot v2 -H</code> once Terraform is recorded to auto-derive <strong>15 Evaluator-verified boundary &amp; enum-partition QA test cases</strong> anchored across all three files.</p>
       </div>
 
       <div class="qs-step">
         <div class="qs-step-head">
           <span class="qs-step-num">STEP 3 // 03 IMPLEMENT, VERIFY &amp; REPAIR</span>
-          <h3>Catch the cross-file violation, compute the minimal fix, and re-verify</h3>
+          <h3>Catch 3-stack blocking + optional gaps, pre-check repair <code>#0</code>, and confirm fix</h3>
         </div>
-        <p>Extend <code>v1</code> with <code>config/season2.json</code> in <code>v2</code> and run <code>verify</code> to catch the cross-language bug with exact line spans:</p>
+        <p>Extend <code>v1</code> with <code>infra/rds.tf</code> and the unhardened cookie setting in <code>v2</code>, then run <code>verify --include-optional</code> to surface both blocking failures and non-blocking advisory warnings with 1-based anchors across all three files:</p>
         <div class="code-block-wrap">
           <div class="code-block-bar">
-            <span>Catch the violation</span>
+            <span>Catch the cross-stack violations</span>
             <button class="copy-btn" type="button" data-copy-code>Copy</button>
           </div>
-<pre class="qs-code">archsig record --map maps/mission.archmap --snapshot v2 --extends v1 \
-  --origin obs_cfg --mode observed --via static_analysis --at config/season2.json:1-3 \
-  --subject m_intro:Mission --set budget=100
+<pre class="qs-code">archsig record --map maps/deploy.archmap --snapshot v2 --extends v1 \
+  --origin obs_tf --mode observed --via static_analysis --at infra/rds.tf:1-3 \
+  --subject api_prod:ProdService --set db_max_conns=120
 
-archsig verify --snapshot v2 -H</pre>
+archsig record --map maps/deploy.archmap --snapshot v2 --extends v1 \
+  --origin obs_ts_bug --mode observed --via static_analysis --at src/db-pool.ts:1-4 \
+  --subject api_prod:ProdService --set cookie_samesite=SameSite.None
+
+archsig verify --snapshot v2 --include-optional -H</pre>
         </div>
         <div class="code-block-wrap is-output-err">
           <div class="code-block-bar">
             <span>Output</span>
           </div>
 <pre class="qs-code"><span class="tok-err">[REFUTED]</span> verify (h_ver_...) — <span class="tok-err">exit 1</span>
-  1. [violation / blocking] invariant `MissionRules.budget_balanced` violated at m=@v2/m_intro
-     at <span class="tok-str">src/missions.ts:1-4</span> [observed / static_analysis]
-     at <span class="tok-str">config/season2.json:1-3</span> [observed / static_analysis]</pre>
+  1. [violation / blocking] invariant `DeployRules.pool_exhaustion_safe` violated at s=@v2/api_prod
+     at <span class="tok-str">deploy/api.yaml:4-5</span>, <span class="tok-str">infra/rds.tf:1-3</span>, <span class="tok-str">src/db-pool.ts:1-4</span> [observed / static_analysis]
+  2. [violation / blocking] invariant `DeployRules.session_transport_hardened` violated at s=@v2/api_prod
+     at <span class="tok-str">deploy/api.yaml:4-5</span>, <span class="tok-str">src/db-pool.ts:1-4</span> [observed / static_analysis]
+  3. [violation / warning]  [optional] invariant `DeployRules.strict_cookie_recommended` violated</pre>
         </div>
-        <p style="margin-top:14px;">Compute the lowest-cost repair, pre-check candidate <code>#0</code> with <code>verify --on</code>, apply the edit, and confirm <code>invariant_fixed</code>:</p>
+        <p style="margin-top:14px;">Synthesize the joint patch, pre-verify candidate <code>#0</code> on all invariants with <code>verify --on</code> before touching code, apply the TypeScript fix, and confirm <code>invariant_fixed</code> via <code>diff</code>:</p>
         <div class="code-block-wrap">
           <div class="code-block-bar">
-            <span>Compute, apply &amp; re-verify</span>
+            <span>Synthesize, pre-verify, apply &amp; diff</span>
             <button class="copy-btn" type="button" data-copy-code>Copy</button>
           </div>
-<pre class="qs-code">archsig solve --change MissionRules.rebalance_reward --snapshot v2 --optimize scope,cost -H
-archsig verify --on &lt;h_sol_...&gt;#0 -H   <span class="tok-type"># pre-check candidate #0 (bonus=40) -&gt; exit 0</span>
+<pre class="qs-code">archsig solve --change DeployRules.harden_and_fit --snapshot v2 -H
+archsig verify --on &lt;h_sol_...&gt;#0 --include-optional -H   <span class="tok-type"># pre-check #0 (pool=15, Strict) -&gt; exit 0</span>
 
-cat &lt;&lt;'EOF' &gt; src/missions.ts
-export const tutorialMission = {
-  base: 60,
-  bonus: 40,  // repaired per SHIGURE candidate #0 (cost=1)
+cat &lt;&lt;'EOF' &gt; src/db-pool.ts
+export const dbPoolConfig = {
+  poolPerReplica: 15,        // repaired per SHIGURE candidate #0 (8 * 15 = 120)
+  cookieSameSite: "Strict",
 };
 EOF
 
-archsig record --map maps/mission.archmap --snapshot v3 --extends v2 \
-  --origin obs_ts_v3 --mode observed --via static_analysis --at src/missions.ts:1-4 \
-  --subject m_intro:Mission --set bonus=40
+archsig record --map maps/deploy.archmap --snapshot v3 --extends v2 \
+  --origin obs_ts_v3 --mode observed --via static_analysis --at src/db-pool.ts:1-4 \
+  --subject api_prod:ProdService --set pool_per_replica=15 --set cookie_samesite=SameSite.Strict
 
-archsig verify --snapshot v3 -H   <span class="tok-type"># exit 0 ([ESTABLISHED])</span>
-archsig diff v2 v3 -H             <span class="tok-type"># confirms invariant_fixed</span></pre>
+archsig verify --snapshot v3 --include-optional -H   <span class="tok-type"># exit 0 ([ESTABLISHED])</span>
+archsig diff v2 v3 -H                                <span class="tok-type"># confirms invariant_fixed</span></pre>
         </div>
       </div>
 
       <div class="qs-step">
         <div class="qs-step-head">
-          <span class="qs-step-num">STEP 4 // 04 SPEC CHANGE</span>
-          <h3>Check spec-change impact and decide whether to redesign or keep</h3>
+          <span class="qs-step-num">STEP 4 // 04 INFRA CHANGE &amp; IMPOSSIBILITY PROOF</span>
+          <h3>Detect stale anchors, narrow impact, and prove when no local fix exists</h3>
         </div>
-        <p>Now suppose a season update raises <code>tutorial_budget</code> from <code>100</code> to <code>120</code>. Use <code>status --freshness</code> and <code>diff --impact</code> (or pipe <code>git diff -U0 | archsig diff --impact --changed-diff -</code> in real repos) to pinpoint only the affected Laws, then verify <code>v4</code>:</p>
+        <p>Now suppose a cost-down Terraform edit cuts <code>max_connections</code> from <code>120</code> to <code>72</code>. Use <code>status --freshness</code> and <code>diff --impact</code> (or pipe <code>git diff -U0 | archsig diff --impact --changed-diff -</code> in real repos) to isolate only the impacted capacity Laws—and watch <code>solve</code> prove that <strong>no TypeScript pool tweak alone can fix it while <code>replicas=8</code> is frozen</strong> (<code>8 × 10 = 80 &gt; 72</code>):</p>
         <div class="code-block-wrap">
           <div class="code-block-bar">
-            <span>Spec-change impact &amp; next cycle</span>
+            <span>Infra change impact &amp; impossibility proof</span>
             <button class="copy-btn" type="button" data-copy-code>Copy</button>
           </div>
-<pre class="qs-code">cat &lt;&lt;'EOF' &gt; config/season2.json
-{
-  "tutorial_budget": 120
+<pre class="qs-code">cat &lt;&lt;'EOF' &gt; infra/rds.tf
+resource "aws_db_parameter_group" "prod" {
+  max_connections = 72
 }
 EOF
 
-archsig status --freshness -H     <span class="tok-str"># flags config/season2.json as stale_content</span>
-archsig diff --impact -H          <span class="tok-muted"># selects only affected Laws (MissionRules.budget_balanced)</span>
+archsig status --freshness -H     <span class="tok-str"># flags infra/rds.tf:1-3 as stale_content</span>
+archsig diff --impact -H          <span class="tok-muted"># selects ONLY pool_exhaustion_safe &amp; harden_and_fit</span>
 
-archsig record --map maps/mission.archmap --snapshot v4 --extends v3 \
-  --origin obs_cfg_v4 --mode observed --via static_analysis --at config/season2.json:1-3 \
-  --subject m_intro:Mission --set budget=120
+archsig record --map maps/deploy.archmap --snapshot v4 --extends v3 \
+  --origin obs_tf_v4 --mode observed --via static_analysis --at infra/rds.tf:1-3 \
+  --subject api_prod:ProdService --set db_max_conns=72
 
-archsig verify --snapshot v4 -H   <span class="tok-err"># exit 1 (60+40 != 120 -> return to 01 Design)</span>
-archsig solve --change MissionRules.rebalance_reward --snapshot v4 --optimize scope,cost -H
-<span class="tok-type"># -&gt; computes #0: m_intro.bonus=60 (cost=1) for the next cycle</span></pre>
+archsig verify --snapshot v4 -H   <span class="tok-err"># exit 1 (8 * 15 = 120 &gt; 72)</span>
+archsig solve --change DeployRules.harden_and_fit --snapshot v4 -H
+<span class="tok-err"># [REFUTED] exit 1 — all discrete coalgebra branches are unsatisfiable</span>
+<span class="tok-str"># next_actions: ask_human: review_constraints_or_scope options=[expand_allow, review_invariant]</span></pre>
         </div>
-        <p class="arch-callout"><strong>Spec change takeaway:</strong> If the existing design still satisfies the new Laws, move straight to <strong>02 Test Design</strong>; if not, loop back to <strong>01 Design</strong>—all using the same shared Laws.</p>
+        <p class="arch-callout"><strong>Spec-change takeaway:</strong> Instead of guessing or wasting review cycles, ArchSig proves when a local patch is mathematically impossible under frozen infra bounds—telling your team to return to <strong>01 Design</strong> and unlock <code>replicas</code> or raise RDS capacity.</p>
       </div>
     </div>
   </div>

@@ -49,16 +49,18 @@ llmsLabel: "ArchSig Docs: Practical Use Cases (JA)"
 
 ## シナリオ 1: 仕様書や業務ルールを実装コードが守っているか検証する
 
-- **こんな場面で**: API 認証の前提条件、状態遷移ガード、サービス設定や業務データ（請求書割引上限など）の上限・整合といった仕様・設計規約が実装コードで守られているか確かめたい。「特定の状態のときだけ適用されるルール」で誤検出を出したくない。
+- **こんな場面で**: API 認証の前提条件、状態遷移ガード、Kubernetes × アプリ × DB の接続容量制約、TLS / Cookie の硬化規約といった仕様・設計規約が実装コードで守られているか確かめたい。「特定の環境・状態のときだけ適用されるルール（例: `when s.env == Env.Prod`）」で誤検出を出したくない。
 - **進め方**:
   1. 静的解析・AI エージェント・人間がコードから読み取った事実を `archsig record`（1 件ずつ、または `--batch <FILE|->` で一括投入）で `.archmap` に記録します。行番号アンカーと `archsig.lock` は自動で管理されます。
      ```sh
-     archsig record --map maps/billing.archmap --snapshot v1 \
-       --origin sa_ok --mode observed --via static_analysis --at src/invoice.rs:1-1 \
-       --subject inv_ok:Invoice --set subtotal=1000 --set discount=200 --set total=800
+     archsig record --map maps/deploy.archmap --snapshot v1 \
+       --origin sa_k8s --mode observed --via static_analysis --at deploy/api.yaml:1-6 \
+       --subject api_prod:ProdService --set env=Env.Prod --set replicas=8 \
+       --set pool_per_replica=15 --set db_max_conns=120 \
+       --set tls_enforced=true --set cookie_samesite=SameSite.Strict
      ```
-  2. `archsig verify --snapshot v1 -H` を実行します。ルールを満たしていれば `established`（exit `0`）、`when` 条件に当てはまらない対象は `not_applicable` と区別されます。
-  3. 上限超過の変更を `v2` に記録して `archsig verify --snapshot v2` を実行すると、`refuted`（exit `1`）と 1-based の該当行範囲（`findings[].locations`）が返ります。
+  2. `archsig verify --snapshot v1 -H` を実行します。ルールを満たしていれば `established`（exit `0`）、`when` 条件に当てはまらない対象（例: `env = Env.Dev`）は `not_applicable` と区別されます。
+  3. 越境違反（`replicas * pool_per_replica > db_max_conns` の接続枯渇や `cookie_samesite` 弱体化など）を `v2` に記録して `archsig verify --snapshot v2` を実行すると、`refuted`（exit `1`）と 1-based の該当行範囲（`findings[].locations`）が返ります。
 
 ## シナリオ 2: レイヤードアーキテクチャの依存方向・所有関係・ファンアウト上限を守る
 

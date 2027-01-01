@@ -38,11 +38,11 @@ All input files must be UTF-8 without BOM. Legacy JSON inputs are rejected with 
 ## 2. Workspace File (`archsig.workspace`)
 
 ```text
-workspace BillingAudit {
+workspace DeployGuard {
   root ".";
-  schemas ["schemas/billing.atoms"];
-  laws    ["laws/billing.law"];
-  maps    ["maps/billing.archmap"];
+  schemas ["schemas/deploy.atoms"];
+  laws    ["laws/deploy.law"];
+  maps    ["maps/deploy.archmap"];
   default_snapshot v2;
   limit max_buchberger_pairs = 4096;
   limit max_safe_scheme_word_length = 16;
@@ -62,17 +62,25 @@ Schemas define code-independent types, with a required plain-text description on
 - **Relationships**: `Ref<E>`, `Owned<E, self>` / `Owned<E, parent>`, and directed `arrow` edges (with `from` / `to` endpoints)
 
 ```text
-schema Billing version 1 {
-  data InvoiceStatus "Invoice lifecycle state" {
-    Draft "Editable draft";
-    Issued "Finalized invoice";
+schema DeploySchema version 1 {
+  data Env "Deployment environment" {
+    Dev "Non-production development environment";
+    Prod "Production environment";
   }
 
-  entity Invoice "Customer invoice record" {
-    status: InvoiceStatus "Current lifecycle state";
-    subtotal: Z "Pre-discount subtotal in cents";
-    discount: Z "Applied discount in cents";
-    total: Z "Final payable total in cents";
+  data SameSite "Session cookie SameSite policy" {
+    Strict "Strict same-site cookie isolation";
+    Lax "Top-level navigation allowed";
+    None "Cross-site cookie enabled";
+  }
+
+  entity ProdService "Cross-stack deployment boundary (K8s x TS x Terraform)" {
+    env: Env "Target deployment environment";
+    replicas: Z "Kubernetes Deployment replica count";
+    pool_per_replica: Z "DB connections opened per app replica";
+    db_max_conns: Z "Terraform RDS max_connections budget";
+    tls_enforced: Bool "Whether TLS transport enforcement is enabled";
+    cookie_samesite: SameSite "Session cookie SameSite attribute";
   }
 }
 ```
@@ -92,20 +100,28 @@ Every rule, API boundary, state transition, repair space, alignment, and migrati
 | 7 | `migration` | A staged rollout plan (`max_concurrent_changes`, `max_temporary_bridges`, `max_steps`, `bridge`, `phase`, `step`) |
 
 ```text
-law BillingRules using Billing {
-  expose pub_api(inv: Invoice) {
-    reads inv.status, inv.total;
+law DeployRules using DeploySchema {
+  expose pub_surface(s: ProdService) {
+    reads s.env, s.replicas, s.tls_enforced, s.cookie_samesite;
   }
 
-  invariant required balance_eq(inv: Invoice) when inv.status == InvoiceStatus.Issued {
-    inv.subtotal - inv.discount == inv.total
+  invariant required pool_exhaustion_safe(s: ProdService) when s.env == Env.Prod {
+    s.replicas >= 4 and s.replicas <= 10 and
+    s.pool_per_replica >= 10 and s.pool_per_replica <= 20 and
+    s.replicas * s.pool_per_replica <= s.db_max_conns
   }
 
-  change adjust_discount(inv: Invoice, d: Z) {
-    fix inv.subtotal;
-    fix inv.status;
-    allow inv.discount = d cost 1;
-    allow inv.total = inv.subtotal - d cost 1;
+  invariant required session_transport_hardened(s: ProdService) when s.env == Env.Prod {
+    s.tls_enforced and s.cookie_samesite != SameSite.None
+  }
+
+  change harden_and_fit(s: ProdService, p: Z, ss: SameSite) {
+    fix s.env;
+    fix s.replicas;
+    fix s.db_max_conns;
+    fix s.tls_enforced;
+    allow s.pool_per_replica = p cost 1;
+    allow s.cookie_samesite = ss cost 1;
   }
 }
 ```
@@ -122,17 +138,21 @@ law BillingRules using Billing {
 4. **`trace`**: Records black-box operation I/O logs (`[step1, step2] => value;`) for minimal linear model reconstruction (`plan-obs --from-trace`).
 
 ```text
-archmap BillingObs using Billing {
-  origin sa_core observed via static_analysis @ "src/invoice.rs:10-28";
+archmap DeployObs using DeploySchema {
+  origin sa_k8s observed via static_analysis @ "deploy/api.yaml:1-6";
+  origin sa_app observed via static_analysis @ "src/db-pool.ts:1-5";
+  origin sa_iac observed via static_analysis @ "infra/rds.tf:1-6";
 
-  snapshot v1 by sa_core {
-    subject inv1: Invoice @ "src/invoice.rs:12-20" {
-      status   = InvoiceStatus.Issued;
-      subtotal = 1000;
-      discount = 200;
-      total    = 800;
+  snapshot v2 by sa_k8s {
+    subject api: ProdService @ "deploy/api.yaml:1-6" {
+      env              = Env.Prod;
+      replicas         = 8 @ "deploy/api.yaml:6-6";
+      pool_per_replica = 15 by sa_app @ "src/db-pool.ts:2-2";
+      db_max_conns     = 120 by sa_iac @ "infra/rds.tf:4-4";
+      tls_enforced     = true by sa_app @ "src/db-pool.ts:3-3";
+      cookie_samesite  = SameSite.Strict by sa_app @ "src/db-pool.ts:4-4";
     }
-    complete Invoice by sa_core @ "src/invoice.rs:10-28";
+    complete ProdService by sa_k8s @ "deploy/api.yaml:1-6";
   }
 }
 ```
@@ -150,7 +170,7 @@ Every command writes one deterministic canonical JSON line to `stdout` (`format:
   "exit_code": 1,
   "interrupt_kind": null,
   "handle": "h_sol_9f2a4c",
-  "summary": "No integer repair exists under adjust_discount (solvable over Q, obstructed mod 4)",
+  "summary": "No integer repair exists under rebalance_shards (solvable over Q, obstructed mod 4)",
   "findings": [
     {
       "id": "f_01",
@@ -158,13 +178,13 @@ Every command writes one deterministic canonical JSON line to `stdout` (`format:
       "severity": "blocking",
       "code": "integer_prime_power_unsolvable",
       "title": "Integer repair obstruction (locally unsolvable mod 4)",
-      "detail": { "task_name": "adjust_discount", "all_reeval_verified": true, "modulo": "4", "rational_solution": "-1/2", "snf_agrees": true },
+      "detail": { "task_name": "rebalance_shards", "all_reeval_verified": true, "modulo": "4", "rational_solution": "-1/2", "snf_agrees": true },
       "locations": [
         {
-          "path": "services/ledger/balance.rs",
+          "path": "services/cluster/shards.rs",
           "line_start": 42,
           "line_end": 58,
-          "origin_id": "sa_ledger",
+          "origin_id": "sa_cluster",
           "origin_mode": "observed",
           "origin_kind": "static_analysis"
         }

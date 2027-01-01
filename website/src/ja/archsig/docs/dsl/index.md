@@ -38,11 +38,11 @@ ArchSig v0.6.1 では、すべての入力を 1 つの **統一 DSL（Unified DS
 ## 2. ワークスペース設定（`archsig.workspace`）
 
 ```text
-workspace BillingAudit {
+workspace DeployGuard {
   root ".";
-  schemas ["schemas/billing.atoms"];
-  laws    ["laws/billing.law"];
-  maps    ["maps/billing.archmap"];
+  schemas ["schemas/deploy.atoms"];
+  laws    ["laws/deploy.law"];
+  maps    ["maps/deploy.archmap"];
   default_snapshot v2;
   limit max_buchberger_pairs = 4096;
   limit max_safe_scheme_word_length = 16;
@@ -62,17 +62,25 @@ workspace BillingAudit {
 - **構造のつながり**: `Ref<E>`, `Owned<E, self>` / `Owned<E, parent>`、有向辺 `arrow`（`from` / `to` 端点）
 
 ```text
-schema Billing version 1 {
-  data InvoiceStatus "請求書の状態" {
-    Draft "編集可能な下書き";
-    Issued "確定済みの請求書";
+schema DeploySchema version 1 {
+  data Env "デプロイ環境" {
+    Dev "非本番の開発環境";
+    Prod "本番環境";
   }
 
-  entity Invoice "顧客向けの請求レコード" {
-    status: InvoiceStatus "現在の状態";
-    subtotal: Z "割引前の小計（円）";
-    discount: Z "適用済みの割引額（円）";
-    total: Z "最終請求金額（円）";
+  data SameSite "セッション Cookie の SameSite 方針" {
+    Strict "同一サイトのみへ厳格制限";
+    Lax "トップレベル遷移のみ許可";
+    None "クロスサイト送信を許可";
+  }
+
+  entity ProdService "3 層越境デプロイ境界（K8s × TS × Terraform）" {
+    env: Env "対象デプロイ環境";
+    replicas: Z "Kubernetes Deployment のレプリカ数";
+    pool_per_replica: Z "1 レプリカあたりの DB 接続プール数";
+    db_max_conns: Z "Terraform RDS の max_connections 上限";
+    tls_enforced: Bool "TLS 通信強制の有無";
+    cookie_samesite: SameSite "セッション Cookie の SameSite 属性";
   }
 }
 ```
@@ -92,20 +100,28 @@ schema Billing version 1 {
 | 7 | `migration` | 段階移行の条件（`max_concurrent_changes`, `max_temporary_bridges`, `max_steps`, `bridge`, `phase`, `step`） |
 
 ```text
-law BillingRules using Billing {
-  expose pub_api(inv: Invoice) {
-    reads inv.status, inv.total;
+law DeployRules using DeploySchema {
+  expose pub_surface(s: ProdService) {
+    reads s.env, s.replicas, s.tls_enforced, s.cookie_samesite;
   }
 
-  invariant required balance_eq(inv: Invoice) when inv.status == InvoiceStatus.Issued {
-    inv.subtotal - inv.discount == inv.total
+  invariant required pool_exhaustion_safe(s: ProdService) when s.env == Env.Prod {
+    s.replicas >= 4 and s.replicas <= 10 and
+    s.pool_per_replica >= 10 and s.pool_per_replica <= 20 and
+    s.replicas * s.pool_per_replica <= s.db_max_conns
   }
 
-  change adjust_discount(inv: Invoice, d: Z) {
-    fix inv.subtotal;
-    fix inv.status;
-    allow inv.discount = d cost 1;
-    allow inv.total = inv.subtotal - d cost 1;
+  invariant required session_transport_hardened(s: ProdService) when s.env == Env.Prod {
+    s.tls_enforced and s.cookie_samesite != SameSite.None
+  }
+
+  change harden_and_fit(s: ProdService, p: Z, ss: SameSite) {
+    fix s.env;
+    fix s.replicas;
+    fix s.db_max_conns;
+    fix s.tls_enforced;
+    allow s.pool_per_replica = p cost 1;
+    allow s.cookie_samesite = ss cost 1;
   }
 }
 ```
@@ -122,17 +138,21 @@ law BillingRules using Billing {
 4. **`trace`**: ブラックボックス処理の入出力ログ（`[step1, step2] => value;`）を記録し、`plan-obs --from-trace` の最小線形モデル復元に使います。
 
 ```text
-archmap BillingObs using Billing {
-  origin sa_core observed via static_analysis @ "src/invoice.rs:10-28";
+archmap DeployObs using DeploySchema {
+  origin sa_k8s observed via static_analysis @ "deploy/api.yaml:1-6";
+  origin sa_app observed via static_analysis @ "src/db-pool.ts:1-5";
+  origin sa_iac observed via static_analysis @ "infra/rds.tf:1-6";
 
-  snapshot v1 by sa_core {
-    subject inv1: Invoice @ "src/invoice.rs:12-20" {
-      status   = InvoiceStatus.Issued;
-      subtotal = 1000;
-      discount = 200;
-      total    = 800;
+  snapshot v2 by sa_k8s {
+    subject api: ProdService @ "deploy/api.yaml:1-6" {
+      env              = Env.Prod;
+      replicas         = 8 @ "deploy/api.yaml:6-6";
+      pool_per_replica = 15 by sa_app @ "src/db-pool.ts:2-2";
+      db_max_conns     = 120 by sa_iac @ "infra/rds.tf:4-4";
+      tls_enforced     = true by sa_app @ "src/db-pool.ts:3-3";
+      cookie_samesite  = SameSite.Strict by sa_app @ "src/db-pool.ts:4-4";
     }
-    complete Invoice by sa_core @ "src/invoice.rs:10-28";
+    complete ProdService by sa_k8s @ "deploy/api.yaml:1-6";
   }
 }
 ```
@@ -150,7 +170,7 @@ archmap BillingObs using Billing {
   "exit_code": 1,
   "interrupt_kind": null,
   "handle": "h_sol_9f2a4c",
-  "summary": "許容変更 adjust_discount では整数解が存在しません（有理数上では可解、mod 4 で障害）",
+  "summary": "許容変更 rebalance_shards では整数解が存在しません（有理数上では可解、mod 4 で障害）",
   "findings": [
     {
       "id": "f_01",
@@ -158,13 +178,13 @@ archmap BillingObs using Billing {
       "severity": "blocking",
       "code": "integer_prime_power_unsolvable",
       "title": "整数修復障害（2^2 = 4 で局所非可解）",
-      "detail": { "task_name": "adjust_discount", "all_reeval_verified": true, "modulo": "4", "rational_solution": "-1/2", "snf_agrees": true },
+      "detail": { "task_name": "rebalance_shards", "all_reeval_verified": true, "modulo": "4", "rational_solution": "-1/2", "snf_agrees": true },
       "locations": [
         {
-          "path": "services/ledger/balance.rs",
+          "path": "services/cluster/shards.rs",
           "line_start": 42,
           "line_end": 58,
-          "origin_id": "sa_ledger",
+          "origin_id": "sa_cluster",
           "origin_mode": "observed",
           "origin_kind": "static_analysis"
         }
@@ -178,7 +198,7 @@ archmap BillingObs using Billing {
       "action": "ask_human",
       "gate": "review_constraints_or_scope",
       "options": ["relax_integer_constraint", "expand_allow_scope"],
-      "reason": "整数制約を見直すか、許容変更に手数料調整フィールドを追加する判断が必要です"
+      "reason": "整数制約を見直すか、許容変更にシャード増設フィールドを追加する判断が必要です"
     }
   ],
   "proof_scope": {
