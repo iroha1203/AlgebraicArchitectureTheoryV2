@@ -5,9 +5,6 @@
   "observability": {
     "enabled": true
   },
-  "build": {
-    "command": "sh -c '(test -d website/node_modules || npm --prefix website ci) && npm --prefix website run build'"
-  },
   "assets": {
     "directory": "website/_site",
     "html_handling": "force-trailing-slash"
