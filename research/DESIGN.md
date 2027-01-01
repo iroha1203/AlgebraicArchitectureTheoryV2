@@ -1,12 +1,14 @@
 # DESIGN — 設計の理由
 
-この文書は、研究ループ（候補生成、価値評価、Lean 検証・証拠固定、SCORE 確定、フェーズ区切り判定）の設計理由を記録する。探索型の手順は [`$research-loop` の定義](../.codex/skills/research-loop/SKILL.md)、大定理証明の手順は [`$target-theorem-loop` の定義](../.codex/skills/target-theorem-loop/SKILL.md)、全体の地図は [README](README.md) にある。
+この文書は、研究ループ（候補生成、価値評価、Lean 検証・証拠固定、SCORE 確定、フェーズ区切り判定）の設計理由を記録する。探索型の手順は [`$research-loop` の定義](../.codex/skills/research-loop/SKILL.md)、大定理証明の手順は [`$target-theorem-loop` の定義](../.codex/skills/target-theorem-loop/SKILL.md)、紙上・計算探索の標準手順は [`$engineering-discovery-loop` の定義](../.codex/skills/engineering-discovery-loop/SKILL.md)、全体の地図は [README](README.md) にある。
 
 **GOAL を、研究で成し遂げたい能力として据える。** GOAL は証明したい定理の一覧ではない。ループは、GOAL のもとで定理、反例、構成、不変量、比較、計算可能性結果、予想の精緻化を探索する。候補が真であるだけでは足りず、その候補によって GOAL の能力がどう増えたかを SCORE として読む。
 
 **SCORE を theorem count ではなく研究貢献に与える。** 定理数、ファイル数、証明の容易さは主報酬ではない。主報酬は、GOAL の見方を変えること、複数の現象を圧縮すること、新しい測定量や obstruction を作ること、次の研究を開くことに与える。証拠段階は multiplier であり、Lean proof は研究価値を検証する強い証拠として扱う。
 
 **大定理証明モードを、SCORE 積み上げとは別の skill として分離する。** SCORE phase は広い frontier を探索し、研究能力の増分を積み上げるのに向いている。一方で、特定の大定理へ向かう研究では、固定 target に対する証明・構成の進捗を管理する必要がある。このため `$research-loop` は探索型 GOAL 専用にし、`research mode: target-theorem` の GOAL は `$target-theorem-loop` で扱う。GOAL カードには target theorem、proof boundary、proof obligation priority、completion criteria を定義し、tracking Issue には proof state、完了 / 未完 proof obligation、blocker、PR、final review 結果を置く。target theorem の statement や completion criteria は人間が定める GOAL 定義であり、ループはそれを弱めて成功扱いしない。
+
+**紙上・計算探索の標準は、数学的難易度ではなくソフトウェア工学上の新知見と異分野の橋渡しで評価する。** `research mode: engineering-discovery` では、既存ツールの隙間に合わせたニッチ解への収束を防ぐため、前半は AAT らしい大胆な構造仮説と数学的検証（初等解から高次数学まで自由）に集中し、後半でテスト・直接検算・TLA+ / SMT・静的解析・既存 SE 理論との正面比較および独立 2 レーン査読を行う。事前準備が直接検算より重い構成や既存理論の言い換えを排し、広い適用範囲と `ArchSig` 等での実装見通しを備えた、AAT だからこそ成立する知見を主成果とする。未証明の予想や数学的副産物は主成果の根拠と分離して保存する。
 
 **PRレビューと大定理の完了判定を分ける。** 各PRは標準`$review-pr`で差分を監査する。完了候補は別の`$math-lean-review`4本で固定GOALと累積証拠を照合し、PRレビューの判定を代用しない。全査読を完了できない、coverage gapが残る、reviewer vetoがある、または`No major findings`以外ならcheckpointとする。
 
