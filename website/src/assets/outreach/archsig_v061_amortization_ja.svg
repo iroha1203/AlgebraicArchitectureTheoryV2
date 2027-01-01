@@ -1,0 +1,133 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 460" width="920" height="460" role="img" aria-labelledby="title-ja desc-ja">
+  <title id="title-ja">1 つのモデルを 7 つの用途に使い回したときの記述量比較</title>
+  <desc id="desc-ja">7 つの開発用途に対する記述行数の累積比較。個別スクリプトは 1 用途目の 24 行から 7 用途目の 371 行まで増える一方、ArchSig は 1 モデル 45 行で全 7 用途を完走し、2 用途目で逆転、7 用途目で 87.9% 削減を達成する。</desc>
+  <defs>
+    <style>
+      .bg { fill: #f7f4ec; }
+      .panel { fill: #fcfaf4; stroke: #dcd4c3; stroke-width: 1.2; }
+      .grid { stroke: #e5dfd0; stroke-width: 1; stroke-dasharray: 4 4; }
+      .axis { stroke: #7b776e; stroke-width: 1.4; }
+      .title { font-family: "Noto Sans JP", "Hiragino Sans", sans-serif; font-size: 18px; font-weight: 700; fill: #1c242c; }
+      .sub { font-family: "Noto Sans JP", "Hiragino Sans", sans-serif; font-size: 12px; fill: #5a636c; }
+      .label { font-family: "Noto Sans JP", "Hiragino Sans", sans-serif; font-size: 11.5px; fill: #37414b; }
+      .tick { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 11px; fill: #5a636c; }
+      .val-red { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 11.5px; font-weight: 700; fill: #b84a39; }
+      .val-teal { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 11.5px; font-weight: 700; fill: #1e6b5c; }
+      .badge-text { font-family: "Noto Sans JP", "Hiragino Sans", sans-serif; font-size: 11.5px; font-weight: 700; fill: #1e6b5c; }
+      .note { font-family: "Noto Sans JP", "Hiragino Sans", sans-serif; font-size: 11px; fill: #636b73; }
+    </style>
+  </defs>
+
+  <rect class="bg" width="920" height="460" rx="10"/>
+  <rect class="panel" x="20" y="18" width="880" height="424" rx="8"/>
+
+  <!-- Header -->
+  <text class="title" x="44" y="52">1 つのモデルを 7 つの用途に使い回したときの記述量比較</text>
+  <text class="sub" x="44" y="73">同じ 2 ファイルに対して、検証・説明・修復・原因診断・PR 合流・QA テスト 40 件・TLA+ 出力を順に実行した実測</text>
+
+  <!-- Legend -->
+  <g transform="translate(560, 88)">
+    <line x1="0" y1="7" x2="26" y2="7" stroke="#b84a39" stroke-width="3"/>
+    <circle cx="13" cy="7" r="4" fill="#b84a39"/>
+    <text class="label" x="34" y="11">個別スクリプト累計（ズレ検知 0/10）</text>
+    <line x1="0" y1="29" x2="26" y2="29" stroke="#247a6a" stroke-width="3"/>
+    <circle cx="13" cy="29" r="4" fill="#247a6a"/>
+    <text class="label" x="34" y="33">ArchSig 統一モデル（ズレ検知 10/10）</text>
+  </g>
+
+  <!-- Gridlines -->
+  <line class="grid" x1="95" y1="125" x2="855" y2="125"/>
+  <line class="grid" x1="95" y1="185" x2="855" y2="185"/>
+  <line class="grid" x1="95" y1="245" x2="855" y2="245"/>
+  <line class="grid" x1="95" y1="305" x2="855" y2="305"/>
+  <line class="axis" x1="95" y1="365" x2="855" y2="365"/>
+  <line class="axis" x1="95" y1="125" x2="95" y2="365"/>
+
+  <!-- Y ticks -->
+  <text class="tick" x="85" y="129" text-anchor="end">400</text>
+  <text class="tick" x="85" y="189" text-anchor="end">300</text>
+  <text class="tick" x="85" y="249" text-anchor="end">200</text>
+  <text class="tick" x="85" y="309" text-anchor="end">100</text>
+  <text class="tick" x="85" y="369" text-anchor="end">0</text>
+  <text class="label" x="40" y="245" transform="rotate(-90 40 245)" text-anchor="middle">累積記述行数（行）</text>
+
+  <!-- Shaded saving area -->
+  <polygon points="216,338 255,329.6 365,288.8 475,239.6 585,207.2 695,171.2 805,142.4 805,338" fill="#247a6a" opacity="0.10"/>
+
+  <!-- Break-even callout at Q2 -->
+  <line x1="255" y1="278" x2="255" y2="328" stroke="#c48f2d" stroke-width="1.3" stroke-dasharray="3 3"/>
+  <rect x="166" y="244" width="178" height="32" rx="5" fill="#fdf6e3" stroke="#c48f2d" stroke-width="1.2"/>
+  <text class="label" x="255" y="264" text-anchor="middle" style="font-weight:700; fill:#8a6116;">2 用途目で逆転（-23.7%）</text>
+
+  <!-- Q7 reduction badge -->
+  <line x1="805" y1="150" x2="805" y2="330" stroke="#247a6a" stroke-width="1.8" stroke-dasharray="4 3"/>
+  <rect x="646" y="218" width="148" height="46" rx="6" fill="#e6f3ef" stroke="#247a6a" stroke-width="1.4"/>
+  <text class="badge-text" x="720" y="238" text-anchor="middle">記述量 87.9% 削減</text>
+  <text class="note" x="720" y="255" text-anchor="middle" style="fill:#1e6b5c;">371 行 → 45 行（全 7 用途）</text>
+
+  <!-- Lines -->
+  <polyline fill="none" stroke="#b84a39" stroke-width="3" points="145,350.6 255,329.6 365,288.8 475,239.6 585,207.2 695,171.2 805,142.4"/>
+  <polyline fill="none" stroke="#247a6a" stroke-width="3" points="145,338 255,338 365,338 475,338 585,338 695,338 805,338"/>
+
+  <!-- Points & values: Individual -->
+  <g fill="#b84a39">
+    <circle cx="145" cy="350.6" r="4.5"/>
+    <circle cx="255" cy="329.6" r="4.5"/>
+    <circle cx="365" cy="288.8" r="4.5"/>
+    <circle cx="475" cy="239.6" r="4.5"/>
+    <circle cx="585" cy="207.2" r="4.5"/>
+    <circle cx="695" cy="171.2" r="4.5"/>
+    <circle cx="805" cy="142.4" r="5.5"/>
+  </g>
+  <text class="val-red" x="126" y="355" text-anchor="end">24</text>
+  <text class="val-red" x="255" y="320" text-anchor="middle">59</text>
+  <text class="val-red" x="365" y="278" text-anchor="middle">127</text>
+  <text class="val-red" x="475" y="229" text-anchor="middle">209</text>
+  <text class="val-red" x="585" y="196" text-anchor="middle">263</text>
+  <text class="val-red" x="695" y="160" text-anchor="middle">323</text>
+  <text class="val-red" x="805" y="132" text-anchor="middle">371 行</text>
+
+  <!-- Points & values: ArchSig -->
+  <g fill="#247a6a">
+    <circle cx="145" cy="338" r="4.5"/>
+    <circle cx="255" cy="338" r="4.5"/>
+    <circle cx="365" cy="338" r="4.5"/>
+    <circle cx="475" cy="338" r="4.5"/>
+    <circle cx="585" cy="338" r="4.5"/>
+    <circle cx="695" cy="338" r="4.5"/>
+    <circle cx="805" cy="338" r="5.5"/>
+  </g>
+  <text class="val-teal" x="145" y="328" text-anchor="middle">45</text>
+  <text class="val-teal" x="805" y="354" text-anchor="middle">45 行（一定）</text>
+
+  <!-- X axis labels -->
+  <g text-anchor="middle">
+    <text class="tick" x="145" y="384">1</text>
+    <text class="label" x="145" y="400">ルール検証</text>
+    <text class="note" x="145" y="415">21.4 ms</text>
+
+    <text class="tick" x="255" y="384">2</text>
+    <text class="label" x="255" y="400">根拠説明</text>
+    <text class="note" x="255" y="415">7.8 ms</text>
+
+    <text class="tick" x="365" y="384">3</text>
+    <text class="label" x="365" y="400">最小修復</text>
+    <text class="note" x="365" y="415">30.2 ms</text>
+
+    <text class="tick" x="475" y="384">4</text>
+    <text class="label" x="475" y="400">原因診断</text>
+    <text class="note" x="475" y="415">33.2 ms</text>
+
+    <text class="tick" x="585" y="384">5</text>
+    <text class="label" x="585" y="400">PR 合流</text>
+    <text class="note" x="585" y="415">27.1 ms</text>
+
+    <text class="tick" x="695" y="384">6</text>
+    <text class="label" x="695" y="400">QA 40 件</text>
+    <text class="note" x="695" y="415">52.0 ms</text>
+
+    <text class="tick" x="805" y="384">7</text>
+    <text class="label" x="805" y="400">TLA+ 出力</text>
+    <text class="note" x="805" y="415">43.0 ms</text>
+  </g>
+</svg>
