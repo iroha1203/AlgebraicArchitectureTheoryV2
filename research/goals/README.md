@@ -153,8 +153,11 @@ G-142 Fで両者の比較定理を証明する。具体的な特殊化は
 
 モードごとに型を分ける。`score-phase`（省略時のモード）の必須項目と欠陥判定は
 [探索型カードの検査基準](../../.codex/skills/research-loop/references/goal-card-contract.md)を、
-`conjecture-discovery`（紙上の予想発見モード）の運用と認定基準は
-[conjecture-discovery-loop](../../.codex/skills/conjecture-discovery-loop/SKILL.md)を参照する。
+新規の紙上・計算探索の標準である `engineering-discovery` の運用手順・テンプレート・査読基準は
+[engineering-discovery-loop](../../.codex/skills/engineering-discovery-loop/SKILL.md) および
+[GOAL カード・報告テンプレート](../../.codex/skills/engineering-discovery-loop/references/templates.md) を参照する。
+既存の G-143〜149 で用いた旧標準 `conjecture-discovery` の参照は
+[conjecture-discovery-loop](../../.codex/skills/conjecture-discovery-loop/SKILL.md) に維持する。
 以下は新規の`target-theorem`カードの記載基準である。
 
 ### 適用範囲
