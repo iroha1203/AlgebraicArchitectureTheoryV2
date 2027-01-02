@@ -4,7 +4,7 @@
 
 ## 1. 結論と判定
 
-**第 11 回は軸 A の候補。独立査読前で探索中。** 第 5 回の成立判定は撤回済み。軸 B 単独の成立は主張しない。
+**第 11 回は不採用。独立査読は両方とも `Major findings`。** 第 5 回の成立撤回を維持する。数学では乱択に関する反例が出た。設計では実例の費用差の多くが既存法でも分かる。特に、同じ規則を一箇所で管理するのか二箇所で別に管理するのかは、実行費用だけでは分からない。以下は [査読と訂正](#review11) を経て残す部分結果である。
 
 **同じ値を正しく返す二つの部品がある。** 一方でできる変更が他方でどれだけ高くなるか。共用先の実装も、呼ぶ側も、全部作り直してよい。費用は変更後に毎回払う検査・取得・受渡しの仕事で測る。次の三つを、同じ「二度目だから消す」という規則では決められない。
 
@@ -12,16 +12,16 @@
 - **共用のためにも重複は必要になる。** [気象データ](#gefs) の 6 索引で、元の分担のまま 81 件を 36 件にできる。受渡しを含む指定価格で 19.3% 減。単価を変えると、全体を再設計しても重複を消せないファイルが二つある。[X–X3](#exchange) は全件読取・適応的な購入・非線形通信を許しても残る量を求める。担当三人でさえ、重複を消せるかは単価に対し何度でも反転し得る。
 - **防御と無駄な再検査。** 同じ原因で壊れる二つの答えは一つと数える。一方、別々の複製を読むとき、全位置で判断に使える一つの違いがある。[V・V1](#reliability) は検出と訂正の費用差、確認すべき位置を求める。[三つの複製](#raid) から正しい内容を取り出すには、不一致の有無だけを渡すと第三も全読み。故障が一台に限られ、位置が一つ伝われば第三は一単位で足りる。
 
-**AAT の差分。** 実現を観測で区別できる範囲に分け、その後の変更で分離が必要になる対を追う。これを最終出力だけで行うと、途中で同じ実装・同じ局所情報を使う必要が抜け落ちる。[どの時点まで何を共通にするか](#against) を固定すると、**別々にはできる全ての変更を同時に通すのに必要な最小の中間情報**と、いくら情報を渡しても同じ費用ではできない変更が分かれる。[Zarr](#zarr) では値の返し方と取得方針を選ぶ場所、[ラッパー](#wrappers) では記録・中断の場所、[DataFusion](#dfcase) と [Arrow](#footer) では結果が判明する前後での取得を変えて検証した。
+**試した AAT の説明。** 実現を観測で区別できる範囲に分け、その後の変更で分離が必要になる対を追う。これを最終出力だけで行うと、途中で同じ実装・同じ局所情報を使う必要が抜け落ちる。[どの時点まで何を共通にするか](#against) を固定すると、**別々にはできる全ての変更を同時に通すのに必要な最小の中間情報**と、いくら情報を渡しても同じ費用ではできない変更が分かれる。[Zarr](#zarr) では値の返し方と取得方針を選ぶ場所、[ラッパー](#wrappers) では記録・中断の場所、[DataFusion](#dfcase) と [Arrow](#footer) では結果が判明する前後での取得を変えて検証した。
 
-**比較と限界。** 固定案は直接検算・TLC・Z3・最小費用流でも同じ値が出る。全ての実装についてこの固定案でどこまで足りるかは別途証明した。512 人の読取では、担当と位置の全組を展開せず最適な取得を復元した。無料で情報が分かる場合、放送、共有障害、別の副作用、履歴と将来の頻度の違いで判断は変わる。実時間・開発人日の削減率には換算しない。
+**比較と限界。** 固定案は直接検算・TLC・Z3・最小費用流でも同じ値が出る。全ての実装についてこの固定案でどこまで足りるかは別途証明した。512 人の読取では、最小費用流でも担当と位置の全組を展開せず最適な取得を復元した。無料で情報が分かる場合、放送、共有障害、別の副作用、履歴と将来の頻度の違いで判断は変わる。実時間・開発人日の削減率には換算しない。
 
 | 合格条件 | 判定 | 要点 |
 | --- | --- | --- |
-| 1. 既存手法との差と AAT 固有性 | 候補 | §2、§4。固定案、全実装の下界、全ての変更を別に比較 |
-| 2. SE 価値と一般性 | 候補 | §3。共通関数、ストア、ラッパー、複製を使う設計に適用 |
+| 1. 既存手法との差と AAT 固有性 | 未達 | §4。適応・乱択・全最適案を入れても実例での判断を既存法が再現 |
+| 2. SE 価値と一般性 | 未達 | §3。取得と照合の費用から規則の変更自由度までを結ぶ保証がない |
 | 3. 入口と実装 | 適用域内 | [§5](#entry)。呼出し・索引・履歴から抽出。一般の決定木は大きい |
-| 4. 数学、限界、実在根拠、独立査読 | 未達 | [需要確認済み] §3。[計算検証済み] §8。§6 の査読が残る |
+| 4. 数学、限界、実在根拠、独立査読 | 未達 | [需要確認済み] §3 の課題。[需要未確認] 全ての変更に対する追加保証。§6 で棄却 |
 
 **仮説の系譜。** [第 1 回](#c5) の四次の反例で、任意の非線形な変更を二次までで分類する H1 を退けた。第 5 回の線形な追加測定、[第 6 回以後](#c6) の変更・解除・再符号化の試みは補論に残す。[第 10 回](#c10) で現在値を保つ実装の余地を調べたところ、実例で求められた判断は直接検算でも得られた。今回の H11 は、たとえ個々の効果が全て分かっても、**どの組がそろって初めて仕事が失われ、どの組が残れば回復できるか**を変更の経路に沿って分ける、というもの。現在の効果を毎回更新する案、元の全記録を使って候補ごとに再最適化する案と比べた。[C](#shared)・[P](#packing) で何次でも起こる障害を取り出し、H2 の中間抽象の逆算に同時変更を入れ、H3 の境界を二次式を仮定せずに調べる。
 
@@ -497,11 +497,17 @@ d_{\rm mix}=\min_x\left[
 \tag{11}
 ```
 
-**最適実装**は、初回に一様乱数を一つ引き、その値以上の閾値を持つ欄（$`U\le x_a`$）をまとめて全て取得し、残りは後で求められたものだけ取る。混合でも $`d_{\rm mix}\le d_{\rm fix}\le 2d_{\rm mix}`$。任意に指定した $`T`$ の族や頻度であっても、(11) の内側の最小をその族での最小またはその頻度での平均に替えればよい（後者では 2 倍の主張は不要）。
+**最適実装**は、初回に一様乱数を一つ引き、その値以上の閾値を持つ欄（$`U\le x_a`$）をまとめて全て取得し、残りは後で求められたものだけ取る。全ての $`T`$ が候補なら $`d_{\rm mix}\le d_{\rm fix}\le 2d_{\rm mix}`$。指定した $`T`$ の部分族や、入力によらない既知の頻度であれば、(11) の内側の最小をその族での最小またはその頻度での平均に替えればよい。**2 倍の保証は任意の部分族には延びない。**
 
-**証明。** 入力を固定し、初回で欄 $`a`$ を取る確率を $`x_a`$ とする。各資源を初回で使う確率はその各欄の確率の最大以上、$`T`$ に必要な資源を次回でも使う確率は、関連する $`T`$ の欄の最小確率を 1 から引いたもの以上である。従って先見費用を引いた後に (11) の下界が残る。一つの乱数で比較すれば全ての和事象でこの下界に同時に達する。固定した $`T`$ と資源の超過は、二つの欄の $`x`$ の差の最大（$`T`$ に必要でなければ小さい側は 0）。閾値 $`1/2`$ で決めたときに 1 を払うなら、この差は少なくとも $`1/2`$。ゆえに 2 倍である。有限ゲームなので、同じ値を実装側に強制する $`T`$ の分布も存在する。□
+**証明。** 入力を固定し、初回で欄 $`a`$ を取る確率を $`x_a`$ とする。各資源を初回で使う確率はその各欄の確率の最大以上、$`T`$ に必要な資源を次回でも使う確率は、関連する $`T`$ の欄の最小確率を 1 から引いたもの以上である。従って先見費用を引いた後に (11) の下界が残る。一つの乱数で比較すれば全ての和事象でこの下界に同時に達する。全ての $`T`$ を許すとき、任意の初回集合 $`S`$ で、$`T=A`$ なら新資源 $`R(S)\setminus R(A)`$ の重みを、$`T=V`$ なら少なくとも二度払う旧資源 $`R(A)\cap R(V\setminus S)`$ の重みを超過する。和は (10) の最小値以上。従ってどんな混合でも二つの期待超過の大きい方は $`d_{\rm fix}/2`$ 以上。有限ゲームなので、同じ値を実装側に強制する $`T`$ の分布も存在する。□
 
-従って明示的なシナリオ表なら、各最大に上界、各最小に下界を置くだけの線形計画である。全ての $`T`$ を展開すると指数個になる。次節で範囲取得では三次の大きさに収まることを示す。
+**[反証済み・不可能性]** §2.8 の路の例で、そこでの $`d+1`$ 個の候補だけを許し全ての重みを 1 にする。決定的な最小超過は 1。0 は不可能で、全取得なら 1 で足りる。$`j=0,\ldots,d`$ の各々で、初回に資源 $`0,\ldots,j`$ だけで取れるものを全て取る。$`j\lt d`$ なら辺 $`\{j,j+1\}`$ を使う一候補だけで資源 $`j`$ が重複し、$`j=d`$ なら最後の候補だけで資源 $`d`$ が余る。これらの等確率混合なら最大期待超過 $`1/(d+1)`$、逆にどの初回集合も全候補の超過の和が 1 以上なのでこれが最小。[検算 K](#code-cw) の `limited`。閾値 $`1/2`$ で切っても、同じ資源を使う二欄が 0.49 と 0.51 では差は 0.02 しかない。各候補ごとに丸め損を 2 倍以内とする証明は使えない。
+
+**全候補でも丸めは失敗する。** §2.10 の生バイトを使う。一件価格 4、三欄 $`a,b,c`$ は位置 $`0,2,3`$ の各一バイト、$`A=\{a\}`$。初回・最終とも $`a,ab,ac,abc`$ の順にすると超過行は $`(0,3,2,3),(2,0,4,4),(3,6,0,5),(3,1,0,0)`$。行を $`(10,3,0,12)/25`$ で、列を $`(11,9,0,5)/25`$ で混ぜると上下が $`42/25`$ で一致。最適 $`x=(1,3/5,12/25)`$ を $`1/2`$ で切ると $`ab`$ の最大超過 $`4\gt 84/25`$。一方、$`a`$ なら 3 であり、最良の決定案に関する上の証明とは矛盾しない。
+
+**追加なしを含めても破れる最小列数の例。** 一件価格 6、三欄を $`[0,1),[2,4),[5,6)`$ に替え、最終 $`abc`$ の列を外す。下の部分取得の補題により初回は同じ四通りでよい。超過行は $`(0,5,2),(3,0,5),(5,10,0),(5,2,0)`$。決定的なら 5。行を $`(21,19,0,16)/56`$ で、列を $`(19,21,16)/56`$ で混ぜると上下が $`137/56`$ で一致し、2 倍でも 5 に届かない。二列以下なら最適混合による行和の平均が $`2d_{\rm mix}`$ 以下で、それ以下の和を持つ一行を使える。
+
+式 (11) は明示的なシナリオ表なら、各最大に上界、各最小に下界を置くだけの線形計画である。全ての $`T`$ を展開すると指数個になる。次節で範囲取得では三次の大きさに収まることを示す。
 
 
 <a id="range"></a>
@@ -661,7 +667,7 @@ $`B`$ を共用すれば $`O(nm^3+nm^2)`$ 遷移以内。回数無制限なら $
 
 ここでは上の層で既に分かる要求を、共用する下の層へどう渡すかを解く。読み取りに限らない。追加したいのは値そのものでも、検査結果、拒否理由、計算した属性など任意の出力でもよい。
 
-有限の実現 $`x`$ に対する公開出力を $`f_i(x)`$、これらの添字集合を $`V`$ とする。常時必要な出力もあってよい。必要な $`S\subseteq V`$ が上で分かり、共用先には $`S`$ から決めた一つのラベルを渡す。下では運用条件 $`\theta`$ が分かる。ラベル、$`\theta`$ と、実行しながら得る観測以外に $`S`$ や $`x`$ の情報はない。下からの戻り値には十分な情報を含めてよく、上で $`S`$ に応じて切り出す。各要求と観測の可能な実現は共通とする。適応的な読み、全データ読み、キャッシュ、通常の非線形処理、再最適化も許す。どれを無償で使えるかは比較する両案でそろえる。
+有限の実現 $`x`$ に対する公開出力を $`f_i(x)`$、これらの添字集合を $`V`$ とする。常時必要な出力もあってよい。必要な $`S\subseteq V`$ が上で分かり、共用先には $`S`$ から決めた一つのラベルを渡す。下では運用条件 $`\theta`$ が分かる。ラベル、$`\theta`$ と、実行しながら得る観測以外に $`S`$ や $`x`$ の情報はない。下からの戻り値には十分な情報を含めてよく、上で $`S`$ に応じて切り出す。各要求と観測の可能な実現は共通とする。適応的な読み、全データ読み、キャッシュ、通常の非線形処理、再最適化も許す。どれを無償で使えるかは比較する両案でそろえる。特に出力の生成、受渡し、切り出しには課金せず、同じ観測手順なら要求 $`S`$ によらず共通の評価を行う。
 
 $`\theta`$ の下で $`S`$ を知らせた場合の最少費用を $`c_\theta(S)`$ とする。全て有限、要らない出力を捨てて費用が増えないとする。例えば定理 21.20 の最悪費用、あるいは共通の分布での期待費用を使える。運用条件ごとに成分を並べたものを $`c(S)`$ と書く。ラベルやヒントの大きさは**何通りの区別が要るか**であり、結果サイズ、開発工数や実際のパケット長とは別である。
 
@@ -843,7 +849,7 @@ $`\beta_i\gt 0`$ の担当については、一様期待で最適なら (21) の
 
 ### 2.16 重複させる場所と取り除く場所を同時に逆算する
 
-**定理 X1（どの担当がどこを読むべきか）。** 定理 X で任意の範囲が買え、担当 $`i`$ では一件 $`\alpha_i\ge0`$ と長さに比例する価格を払う。ここでは上限なし。ファイルを全要求端と単価の変わり目で $`n`$ 個の区間に分ける。担当者が $`k`$ 人、各担当の単価が区分的に一定な部分の合計数が $`b`$（後述の受信分を引いた単価を使う）とする。次の時間内で、最適総費用と達成する各担当の具体的な読取範囲が得られる。加減・比較・乗算を一回と数え、端点の整列後の時間を示す。
+**定理 X1（どの担当がどこを読むべきか）。** 定理 X で任意の範囲が買え、担当 $`i`$ では一件 $`\alpha_i\ge0`$ と長さに比例する価格を払う。ここでは上限なし。ファイルを全要求端と単価の変わり目で $`n`$ 個の区間に分ける。担当者が $`k`$ 人、各担当の単価が区分的に一定な部分の合計数が $`b`$（後述の受信分を引いた単価を使う）とする。次の時間内で、最適総費用と達成する各担当の具体的な読取範囲が得られる。加減・比較・乗算を一回と数え、端点を整列し、要求と価格を走査して (22) の定数項・必須位置・担当ごとの単価一定部分を作った後の時間を示す。前処理には整列のほか、単価の相殺で消える端点を含む元の記録数に比例する作業が要る。
 
 - 任意の価格で $`O(kn)`$。結果の正しさは各担当の二状態の表だけで独立に検査できる。
 - 単価が全体で定数種類なら $`O(n+b\log(k+1))`$、空間 $`O(n+b)`$。特に長さ一単位の価格 1 と受渡し単価 $`\beta`$ が共通なら **単価は $`1,1-\beta`$ の二種類だけ**。要求を担当ごとに正規化した範囲の総数を $`m`$ とすると、$`n=O(m)`$、$`b\le 2m+k`$。読み直しも含む全ての区間の候補も、担当者ごとに他人の区間全てを分割した表も要らない。
@@ -1077,7 +1083,7 @@ a_{ij}=
 
 1. 異常停止を許す。正常時は必ず正答、故障時も誤った値を採用しない。ある正常な木をそのまま使える必要十分条件は、各 $`x`$ の正常経路上で、$`f(y)\ne f(x)`$ の各 $`y`$ と答えが違う観測が、**別々の故障単位で $`h+1`$ 個以上**あること。そのような木の最小の正常最悪費用を $`V_{\rm det}`$ とする。
 2. 故障があっても必ず正答したい。全体でこれが可能なのは、異なる出力の各対について、**全メニューの中で**別々の $`2h+1`$ 単位で区別できるときに限る。可能なら正常時には 1 と同じ木を使ってよい。出力が定数でなく、全ての観測の費用が $`d`$ 以上なら、故障を含む最小の最悪費用 $`V_{\rm cor}`$ は少なくとも $`V_{\rm det}+hd`$ である。
-3. **一括取得と個別確認を自由に組める場合。** 二値以上の欄の全ての組を許す。各観測が任意の欄集合を生で返す。出力は空でない既知の欄集合 $`S`$ の値。各欄について費用 $`d`$ でそれを含む観測を買える単位が $`2h+1`$ 個以上あるとする（全欄で同じ単位でなくてもよい）。$`C_t`$ を $`S`$ の各欄を別々の $`t`$ 単位で覆う最小購入費用とすると、
+3. **一括取得と個別確認を自由に組める場合。** 全てのメニュー項目の費用が $`d`$ 以上とする。二値以上の欄の全ての組を許す。各観測が任意の欄集合を生で返す。出力は空でない既知の欄集合 $`S`$ の値。各欄について費用 $`d`$ でそれを含む観測を買える単位が $`2h+1`$ 個以上あるとする（全欄で同じ単位でなくてもよい）。$`C_t`$ を $`S`$ の各欄を別々の $`t`$ 単位で覆う最小購入費用とすると、
 
 ```math
 \boxed{\quad V_{\rm det}=C_{h+1},\qquad
@@ -1484,15 +1490,22 @@ x_{it}-x_{i,t-1}\le y_{it},\qquad
 
 各断面で往路の流量合計と復路の流量が等しい。担当別の増減だけ出入りさせれば上の任意の解から同額以下の循環が作れる。逆に循環の往路と入口を採用できる。最小費用流の整数性で示された。復路の上限を 1 にすれば重複禁止、下限を $`h_t`$ にすれば指定数の別担当による取得にも対応する。最低・最高重複も §2.16 と同じ重み付けでよい。従って一つの既知の設定で、固定した読みの間での得失だけを求めるならこのモデルだけで十分である。
 
-**[計算検証済み]** [コード C](#code-orbit) は §3.1 と同一のソース、索引、価格から SciPy の HiGHS と Z3 の線形実数算術へ入れた。実行可能な整数解を検算し、それより安い**実数**解の存在が全て `unsat`。6 件合計 2,410 変数。$`\beta=1/2,1,3`$ の順に 108,136,149、120,683,232、139,765,369 で (24) と一致した。[コード N](#code-ort) は §3.2 と同じ二つの記録に OR-Tools の `SimpleMinCostFlow` を使い、4 KiB、$`\beta=2`$ で 52,441,568 と 2,148,007,936。全担当が全範囲の任意の取り方を選べる。集約役の数や配置を与えていない。
+**[計算検証済み]** [コード C](#code-orbit) は §3.1 と同一のソース、索引、価格から SciPy の HiGHS と Z3 の線形実数算術へ入れた。実行可能な整数解を検算し、それより安い**実数**解の存在が全て `unsat`。6 件合計 2,410 変数。$`\beta=1/2,1,3`$ の順に 108,136,149、120,683,232、139,765,369 で (24) と一致した。[コード N](#code-ort) は下記の縮約を用い、 §3.2 と同じ二つの記録に OR-Tools の `SimpleMinCostFlow` を使い、4 KiB、$`\beta=2`$ で 52,441,568 と 2,148,007,936。全担当が全範囲の任意の取り方を選べる。集約役の数や配置を与えていない。
 
-| 記録の読み込みから二つの価格を出すまで | 表の大きさ（512 の側） | 経過秒 | 最大常駐量 KiB |
+**さらに、査読で示された強い直接解。** 両記録と §3.1 は担当間で開始価格 $`\alpha\gt 0`$、原本単価 1、受渡単価 $`\beta\ge0`$ が共通。往路を全担当について持たず、次の形でよい。
+
+- 原本価格の**二本**の共通の道を端点に沿って前向きに置く。各 $`z_t`$ から一番目へは開始価格、二番目から $`z_t`$ へは無料。一番目から二番目へ同じ位置で無料で移れる。復路は元のまま。共通の辺の容量は $`k`$。
+- 担当の自分の需要に重なる所だけに容量 1、単価 $`1-\beta`$ の専用辺を作る。一番目の道から無料で入り、二番目の道へ無料で出る。同じ担当の連続する専用辺は途中の隙間を原本価格で直結する。初めは全端点で分割する。重複を許し $`\beta\ge1`$ なら自分の需要の各連続区間は一辺でよい。
+
+実際の一件は自分の需要を初めて通るまでと最後に通った後だけ共通の道を使えば表せる。重複可で、自分の需要内の単価が非正なら、触れた需要区間を埋めて合併しても価格は増えない。逆に整数解を端点から端点へ分解すると、一つの往路では高々一人分の専用辺しか通らない。その人の一件として実行し、誰の専用辺も通らなければ任意の人にする。空の取得は捨てる。二件を同じ人に割り当てても、同じ位置での専用の割引は容量で高々一回、共通の道では割り引いていない。合併した価格は流れから戻した値以下であり、被覆も残る。従って最適値が等しい。**積の表の回避はこの実例では (24) 固有の差にならない。** 重複禁止では復路を 1 にして細分する。
+
+| 取得済みの二記録の読込から計画の計算まで | 表の大きさ（512 の側） | CPU 秒 | 最大常駐量 KiB |
 | --- | --- | ---: | ---: |
-| 汎用の最小費用流（C++） | 2,630,664 節点、7,880,199 辺 | 366.754 | 925,436 |
-| (24) を密に展開（Python） | 2,625,024 欄 | 11.445 | 674,504 |
-| (24) を疎に計算（Python） | 15,848 部分と 5,127 区間 | 1.652 | 104,344 |
+| 共通の道を使う最小費用流（N） | 30,722 節点、60,929 辺 | 9.826 | 124,968 |
+| (24) を密に展開（B） | 2,625,024 欄 | 24.285 | 674,688 |
+| (24) を疎に計算（B） | 15,848 部分と 5,127 区間 | 3.624 | 104,460 |
 
-取得済みの公開記録から開始し、ライブラリの読込、位置の抽出、モデル作成、最適化を含む各一回の参考値。Xeon Platinum 8573C、各行別プロセス、`time.perf_counter` と `resource.getrusage(resource.RUSAGE_SELF).ru_maxrss`。N はそのまま、B の `for X in records()` 以後は `B` 作成の次に `(k,s,t,d),P=getall(B,4096,2)` として `4096*k+s+2*t` を出した。密な版は B 補の `colour` に `arrange(B,2,1)` の各 `(l,r,m)` を `W[t]*m`（`l<=t<r`）に展開して渡し、全要求バイトの二倍を戻した。後二者は計画も復元し、密な版では (25) も確認した。取得や設定の違いを含む実機 I/O の短縮率、他のソルバーに対する一様な倍率には使えない。確定した差は、価格が定数種類なら、担当数と区間数の**積の表を作るコストさえ不要**なことである。元から小さい GEFS 六件なら流れを解く方が実装は短い。
+Xeon Platinum 8573C。各回別プロセス、冒頭から `time.process_time`、`resource.getrusage(resource.RUSAGE_SELF).ru_maxrss` で各三回の中央値。ライブラリの読込、位置の抽出、最適化を含む。N はそのまま。B は前半の検算を省き、`for X in records()` 以後、`B` 作成に続けて `(k,s,t,d),P=getall(B,4096,2)` として `4096*k+s+2*t` を出した。密な版は `colour` に `arrange(B,2,1)` の各 `(l,r,m)` を `W[t]*m`（`l<=t<r`）に展開して渡し、(25) も検査し、全要求バイトの二倍を戻した。[旧 N](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/blob/10b4061ae2137d35fc8925069a42eb3d38a35c5e/research/reports/G-150-aat-abstraction-redundancy-geometry.md#code-ort) では 2,630,664 節点・7,880,199 辺を全て作っていた。旧 B には同一単価の木を何度も初期化する誤りもあった。実機 I/O の短縮率や一様な倍率は導けない。
 
 **二段目はどちらのソルバーの入力にも入っていない。** 一バイトずつ送る固定案だけ調べて済む根拠が (21) である。固定案に対する受信者ごとのエントロピー下界は直ちに出るが、読取が通信に依存し、通信が読み取った値に依存する。例えば未読にしたこと自体が値を表す。ここで購入計画を固定してからの下限を全実装に当てはめるのは誤りである。各担当の局所実行を、同じ値まで分かる実現のファイバーに分け、各分岐に Kraft の不等式の質量を配る。さらに等号条件を使うと、重複を避けた経路とそうでない経路を混ぜて元を取る案も判定できる。三段目の (27) はこの下限を保つまま、転送量についての正しい単調性から、重複を許すべき環境を推論する規則を反証する。単価ごとに実際に流れを解き、全ての折れ点を探す実装には同じ保証を持ち込める。
 
@@ -1534,9 +1547,7 @@ x_{it}-x_{i,t-1}\le y_{it},\qquad
 | 分担 | 各担当のその時点までの局所的な区別 | どこかで読めば全員が知る、あるいは送信後にも未読値が一様だと誤る (§2.15) | 全ての適応案を含めて残すべき重複、渡す位置と費用 |
 | 防御 | 正常な実行と同じに見える故障、複数の位置に同じ故障が及ぶ範囲 | 別の位置で判明した誤りを共有できず余計に読み直す、あるいは独立の誤りまで一括して採用する (§2.20–21) | 検出から訂正へ増やす最小の費用、確認する位置の情報 |
 
-単なる対ごとの区別なら AAT の従来の定理も既存の情報流解析も使える。全問い合わせの内容を見てよいとしても、上の同一視を捨てると表の第三列の対を分けられない。逆に、同じ構造を決定木、線形計画や専用プログラムに実装してよい。計算機言語の表現力に不可能性を主張するものではない。§2.8 の力学との対応は、値の空間を恣意的に滑らかとみなさず、**まだ分かれない変更の間で支払を共通にする変位**に一次元の拘束と両端固定を移した。仮想仕事で異なる将来をまたぐ路を一つ作れば、個々の変更は通っても同時には通らない理由を指せる。これは連結成分でも解けるため、力学の使用だけを独立の成功理由にしない。
-
-**追加保証が必要なとき。** §3.4 のように別の実装を後で挿せる API、§3.7 のように先読み量をまだ決められない複数ファイルや、§3.1–2 のように全担当の要求までは先に分かるが集約方法を決めていない段階で使う。一回の SQL の値や昨日の試験の成否しか必要なければ直接実行すればよい。§3.6 の時系列評価には、過去に最適だった手順をそのまま選んで悪化した例もある。全相手での限界が保証するのは、**明示した範囲で各変更後に実装も選び直した費用差**である。
+**限界。** 表の同一視を落とすと上記の問題が起こる。ただし、既存の決定木や非先見性制約も同一視を保てる。§2.8 では支払を共通にする一次元の変位を両端で固定し、仮想仕事で異なる将来をまたぐ矛盾を取り出した。同じ結論は連結性でも出る。未知の接続相手の保証が本当に必要かは §6 に戻る。
 
 
 <a id="entry"></a>
@@ -1571,7 +1582,21 @@ x_{it}-x_{i,t-1}\le y_{it},\qquad
 
 **E2 の独立反証。** 主張だけを渡し、対立する手続きと境界を探した。合否の全順序と凸包の同値から、後に分かれる処理の同値を出そうとした説明には §2.5 の反例がある。最適順の復元では同じ費用と失敗範囲を持つ別の群の検査も残した。重複を数えるときは各担当への受信を固定した入力ごとに見積もらず、全候補での平均と等号を使った。反例探索で、同じ台が複数回答する場合と別の台がそれぞれ答える場合、読取順で価格が変わる場合も分けた。故障を含む費用の下界は、正常時に終わる経路に固定した位置数をそのまま課せない。これが §2.20 で最後に分離できる対を追った理由である。
 
-**E5。** 数学・論理・再現性、既存手法・一般性・SE 価値の両レーンとも判定前。第 11 回の紙上結果にはこの時点で査読通過の表示を付けない。
+**E5 の対象は [第 11 回の候補](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/blob/10b4061ae2137d35fc8925069a42eb3d38a35c5e/research/reports/G-150-aat-abstraction-redundancy-geometry.md)。** 構築の経緯を渡さず、役割を分けた新規の二者が独立に検証した。ここに収録した訂正は次回への引継ぎであり、査読通過を表さない。
+
+**数学・論理・再現性　`Major findings`。** §2.9 の C4 で任意の候補族まで 2 倍の保証を読み取れる記述があり、証明の丸めは全候補でも偽。二つの行列、任意に開く比、全候補なら 2 倍となる二列の和の証明を同節に明記した。§2.16 の木の初期化は旧 B で部分ごとに繰り返されていた。単価ごとに一度ずつに直し、価格と需要の正規化に要する入力の大きさも区別した。V の 3 にも全メニューの費用下限を明記した。
+
+査読側も部分読取を含む初回 8・32 マスクから 4・6 バイトの反例を検算。ほかに S を 96 実現の直接の決定木と別の有理線形モデル、P を全区間列挙、GEFS を各区間の購入者集合の全候補と照合した。F の出力処理と評価の共通性も明記した。元版の 19 本中、旧 N を除く 18 本は数学側で標準出力まで再現した。旧 N の再実行の成否は棄却理由に使わない。
+
+
+**既存手法・一般性・SE 価値　`Major findings`。** 既存法との大きな差が実例で残らず（#1・#4）、規則の変更と防御の統一、及び追加保証の需要に不足がある（#3・#7）。
+
+- §4.1 の縮約した流れは査読側の代案。別に実装して最適案を確認した。必要バイトの購入と受信列を合わせる通常の符号長下界でも (21) は出る。故障の V は三複製なら直接の票決でも追える。分散取得の最適化で故障まで一緒には扱っていない。
+- 残りの失敗行に対する最小和集合被覆に最適な辺を残し、群をまたぐ回数と末尾を数えると 257 対の三通りの分布が一致した。未発見ごとの罰金を $`116330693/130`$ にした停止可能な被覆で、一括の最悪差の例も解けた。Zarr 841 番は全分割を解く通常の動的計画で 3,584 案と切断値 7 を確認。Arrow は 9 × 8 の表と線形計画で二種類・四種類のヒントの結果まで再現。ラッパーの記録の抜けも呼出先と試験から追えた。TLC、Z3 の結果も一致。
+- 共有する同じ履歴を重視しても、既存の決定木、情報集合、将来を先取りしない制約でも考慮する。制約を外すと、S は独立性、V の等号は生の欄に依存する。全参照と非線形処理を許しても X の下限は残る。ただし**一つの共通規則を二箇所から呼ぶ場合と、同じ規則を二箇所で独立に定義する場合は、実行時の観測・費用・故障単位を全て等しくできる**。一斉に更新すべき箇所数も、片方だけを変える自由度も異なるのに区別できない。ここが主題上の穴である。
+- 軸 B（#5）は仮想仕事の証明書を実際に移したものの、連結性でも決まる。入口と実装（#2・#6）は索引・履歴の範囲で別の重大指摘なし。S・U の一般の場合の探索量には限界がある。全外部での等号や X3 の任意回の反転自体が既知と確認されたわけではない。[需要未確認] この部分まで必要とする判断が実例に残らなかった。
+
+**次に調べる問い。** 実行の途中で同じに見えるものを追う方法を残す。実行費用から管理箇所の自由度が分かるという説明を退ける。不調時にもう一度試す共通処理などで、同じ規則の重複と、別個に変更すべき防御の重なりを、変更する箇所と変更後の呼出しを両方含めて識別し直す。
 
 
 <a id="open"></a>
@@ -1603,7 +1628,7 @@ $`q(x)=(x_2x_3,x_1x_3,x_1x_2)`$ とすると $`a\cdot(q(x+a)+q(x))=p(a)`$。従�
 
 ## 8. 補助検算と旧サイクル
 
-各節のコードは独立に実行できる。実行環境は Linux x86-64、CPython 3.12.14、`python3 -I`。外部入力が必要なものは直前の取得コマンドを同じ作業ディレクトリで一度実行する。`gh api` は公開ファイルを固定版から取得するために用いた。Python の次のブロックは標準出力である。特記した外部ライブラリのない数学検算は標準ライブラリのみ。
+各節に必要なデータとライブラリを用意し、同じ作業ディレクトリで記載順に実行する。実行環境は Linux x86-64、CPython 3.12.14、`python3 -I`。外部入力が必要なものは指定された取得コマンドを一度実行する。`gh api` は公開ファイルを固定版から取得するために用いた。Python の次のブロックは標準出力である。特記した外部ライブラリのない数学検算は標準ライブラリのみ。
 
 <a id="code-gefs"></a>
 <details>
@@ -1954,9 +1979,11 @@ endpoints [('11/5', (0, 0)), ('70/31', (0, 0)), ('5/2', (0, 0)), ('80/31', (0, 0
 
 <a id="code-dar"></a>
 <details>
-<summary>B　Darshan の公開記録からの抽出、疎な表での最適化と重複禁止の最適値</summary>
+<summary>B　Darshan の公開記録からの抽出、疎な表での最適化と重複禁止の最適値と全列挙による小例の照合</summary>
 
-各記録の最初はプロセス数、読取件数、区間数、各担当の単価の一定部分の合計、要求を担当ごとに正規化した時の値。各価格では、左から一件価格、独自、原本優先、全体、その場で前二者の良い方を採る案と全体との差、最も安い重複禁止と全体との差。各四つ組は取得件数、原本バイト、渡すバイト、必要位置の重複バイト（延べ）である。最後の重複禁止との比較部分だけ担当と区間の積の表を使う。
+前半（標準ライブラリのみ）。3 区間 2 担当では三つの単価、必須マスク全通り、開始価格の三組。さらに乱数で 3,000 件は全状態と比較し、長さが異なる 3,000 件は密な表と比較。各回で (25) と被覆も検査する。
+
+後半は各記録の先頭がプロセス数、読取件数、区間数、各担当の単価の一定部分の合計、要求を担当ごとに正規化した時の値。各価格では、左から一件価格、独自、原本優先、全体、その場で前二者の良い方を採る案と全体との差、最も安い重複禁止と全体との差。各四つ組は取得件数、原本バイト、渡すバイト、必要位置の重複バイト（延べ）である。最後の重複禁止との比較部分だけ担当と区間の積の表を使う。
 
 ```bash
 set -eo pipefail
@@ -1964,220 +1991,6 @@ python3 -m pip --disable-pip-version-check --no-cache-dir install --only-binary=
 mkdir -p g150-dar11
 gh api repos/darshan-hpc/darshan-logs/tarball/d3aa83c1873de55d0053e5724aff990529c9e776 | tar -xz -C g150-dar11 --strip-components=1 --wildcards '*/darshan_logs/e3sm_io_heatmaps_and_dxt/*' '*/darshan_logs/mpi_io_test_with_dxt/*'
 ```
-
-```python
-from itertools import accumulate
-def coalesce(L):
-    # Intervals sorted by left endpoint
-    A=[]
-    for l,r in L:
-        if A and l<=A[-1][1]:A[-1]=(A[-1][0],max(r,A[-1][1]))
-        else:A.append((l,r))
-    return A
-def base(S,Z,a):
-    u=0;v=a;pred=[]
-    for l,r,m in S:
-        pred.append((int(v<u),int(v<u+a)))
-        u,v=min(u,v),min(u+a,v)+m*(Z[r]-Z[l])
-    t=int(v<u);B=[]
-    for x in pred[::-1]:
-        B.append(t);t=x[t]
-    return min(u,v),B[::-1]
-def splits(S,b,Z,a):
-    # At t with l<=t<r, right cost is min(c0,c1+m*Z[t+1]).
-    T=[];P=0
-    for j,(l,r,m) in enumerate(S):
-        x=P-m*Z[l];P+=m*(Z[r]-Z[l])
-        if not b[j]:T.append((l,r,m,x,P))
-    end=None
-    for l,r,m,x,P in T[::-1]:
-        val=P-a*(r<len(Z)-1 and r!=end)
-        opt=min(future,(val,r)) if r==end else (val,r)
-        yield l,r,m,x,opt
-        future=opt;end=l
-class Tree:
-    def __init__(self,k):
-        self.n=1<<(k-1).bit_length()
-        self.best=[None]*(2*self.n)
-        self.bias=self.best[:]
-        self.lazy=self.best[:]
-    def put(self,h,param):
-        if self.best[h]==None:return
-        d,l=param
-        self.best[h]=tuple(min(old,(w+d,l,i))
-                           for old,(w,i) in zip(self.best[h],self.bias[h]))
-        if self.lazy[h]==None or self.lazy[h]>param:self.lazy[h]=param
-    def update(self,i,change=None):
-        x=i+self.n
-        for b in reversed(range(1,x.bit_length())):
-            h=x>>b
-            if self.lazy[h]!=None:
-                self.put(2*h,self.lazy[h])
-                self.put(2*h+1,self.lazy[h])
-                self.lazy[h]=None
-        prev=self.best[x]
-        self.lazy[x]=None
-        if change is None:
-            self.best[x]=self.bias[x]=None
-        else:
-            ((L,l),a,c)=change
-            self.best[x]=tuple((L+p,l,i) for p in c)
-            self.bias[x]=tuple((a+p,i) for p in c)
-        while x>1:
-            x//=2
-            for arr in (self.best,self.bias):
-                left,right=arr[2*x:2*x+2]
-                arr[x]=tuple(map(min,left,right)) if left and right else left or right
-        return prev
-from heapq import merge
-def sparse(W,rows,A,H):
-    n=len(W);k=len(A);Z=list(accumulate(W,initial=0))
-    trees={m:Tree(k) for S in rows for l,r,m in S}
-    enter=[[] for _ in W];leave=[[] for _ in range(n+1)]
-    gap=[0]*(n+1);B=[];ans=0
-    for i,(S,a) in enumerate(zip(rows,A)):
-        v,b=base(S,Z,a);ans+=v
-        B.append(coalesce((l,r) for h,(l,r,m) in zip(b,S) if h))
-        for l,r in B[-1]:gap[l]+=1;gap[r]-=1
-        for l,r,m,x,(c,q) in splits(S,b,Z,a):
-            enter[l].append((i,m,x,c,q))
-            leave[r].append((i,m,x))
-    tag=[0]*k;cnt=0;D=0;pre=[];dual=[]
-    for t in range(n):
-        prev={}
-        for i,m,x in leave[t]:
-            y,l,j=trees[m].update(i)[1]
-            prev[i]=(y-x,l)
-        for i,m,x,c,q in enter[t]:
-            start=prev.get(i,(D+(0 if t else A[i])-x-m*Z[t],t))
-            tag[i]=q
-            trees[m].update(i,(start,A[i]-x,(c,x)))
-        cnt+=gap[t];z=[]
-        for m,T in trees.items():
-            if T.best[1] is None:continue
-            T.put(1,(D-m*Z[t],t))
-            (u,a,i),(v,b,j)=T.best[1]
-            z.extend([(u,a,tag[i],i),(v+m*Z[t+1],b,t+1,j)])
-        old=D
-        if H[t] and not cnt:
-            D,l,r,i=min(z)
-            pre.append((l,r,i))
-        else:pre.append(None)
-        dual.append(D-old)
-    X=[[] for _ in B];j=n
-    while j:
-        if pre[j-1]==None:
-            j-=1
-        else:
-            j,r,i=pre[j-1]
-            X[i].append((j,r))
-    return ans+D,[coalesce(merge(h,reversed(x))) for h,x in zip(B,X)],dual
-def meet(L,R):
-    t=u=0;total=0
-    while t<len(L) and u<len(R):
-        a,b=L[t];x,y=R[u]
-        total+=max(0,min(y,b)-max(x,a))
-        if b<=y:t+=1
-        else:u+=1
-    return total
-def statg(B,P):
-    Z=coalesce(sorted(c for row in P for c in row))
-    N=coalesce(sorted(c for row in B for c in row))
-    S=sum(b-a for L in P for a,b in L)
-    vol=sum(b-a for L in B for a,b in L)
-    U=sum(b-a for a,b in N)
-    assert meet(Z,N)==U
-    return (sum(map(len,P)),S,vol-sum(meet(h,x) for h,x in zip(B,P)),
-            sum(meet(N,x) for x in P)-U)
-def arrange(B,u,v):
-    z=sorted({y for g in B for r in g for y in r})
-    idx={p:i for i,p in enumerate(z)}
-    W=[y-x for x,y in zip(z,z[1:])]
-    flags=[0]*len(z);rows=[]
-    for L in B:
-        R=[];t=0
-        for a,b in L:
-            l=idx[a];r=idx[b];flags[l]+=1;flags[r]-=1
-            if l>t:R.append((t,l,v))
-            R.append((l,r,v-u));t=r
-        if t<len(W):R.append((t,len(W),v))
-        rows.append(R)
-    H=[int(x>0) for x in list(accumulate(flags))[:-1]]
-    return W,rows,H,z
-def getall(B,alpha,u=1,v=1):
-    W,rows,H,z=arrange(B,u,v)
-    p,X,L=sparse(W,rows,[alpha*v]*len(B),H)
-    P=[[(z[l],z[r]) for l,r in x] for x in X]
-    k,s,t,d=statg(B,P)
-    assert p+u*sum(b-a for g in B for a,b in g)==v*(alpha*k+s)+u*t
-    return (k,s,t,d),P
-def local(B,alpha):
-    P=[]
-    for row in B:
-        L=[]
-        for a,b in row:
-            if L and a<=L[-1][1]+alpha:L[-1]=(L[-1][0],b)
-            else:L.append((a,b))
-        P.append(L)
-    return P
-def nodup(G,A,H):
-    k=len(A)
-    # states single reader or nobody
-    inf=1+sum(A)*len(H)+2*sum(sum(map(abs,g)) for g in G)
-    d=[inf]*k+[0]
-    for t,h in enumerate(H):
-        v=min(d)
-        d=[min(d[i],v+a)+G[i][t] for i,a in enumerate(A)]+[inf if h else v]
-    return min(d)
-def drystate(B,a,u,v=1):
-    W,rows,H,z=arrange(B,u,v)
-    G=[[m*W[t] for l,r,m in row for t in range(l,r)] for row in rows]
-    return nodup(G,[a*v]*len(rows),H)+u*sum(y-x for L in B for x,y in L)
-from pathlib import Path
-from collections import Counter
-import sys
-sys.path.insert(0,'g150-darp11')
-import darshan
-D=Path('g150-dar11/darshan_logs')
-def records():
-    for p in sorted(D.glob('*/*dxt.darshan'))+list((D/'mpi_io_test_with_dxt').glob('*.darshan')):
-        with darshan.DarshanReport(str(p),read_all=False) as report:
-            report.mod_read_all_dxt_records(mod='DXT_MPIIO')
-            tags=[(r["id"],r["rank"]) for r in report.records['DXT_MPIIO']
-                   if r['read_segments']]
-            assert len({x for x,i in tags})==1 and len({i for x,i in tags})==len(tags)
-            runs=[sorted((int(s["offset"]),int(s["length"])) for s in r["read_segments"] if s["length"]>0)
-                  for r in report.records['DXT_MPIIO'] if r['read_segments']]
-            assert min(a for g in runs for a,b in g)>=0
-            yield runs
-for X in records():
-    B=[coalesce((x,x+s) for x,s in g) for g in X]
-    W,rows,H,z=arrange(B,1,1)
-    print(len(X),sum(map(len,X)),len(W),sum(map(len,rows)),statg(B,B))
-    for a in [4096,2**20,2**24]:
-        score=lambda t:t[0]*a+t[1]+2*t[2]
-        ind=statg(B,local(B,a))
-        x=getall(B,a,1,1+sum(y-l for g in B for l,y in g))[0]
-        y=getall(B,a,2)[0]
-        print(a,ind,x,y,min(score(ind),score(x))-score(y),drystate(B,a,2)-score(y))
-```
-
-```text
-512 7681 5127 15848 (7669, 25707036, 0, 13979580)
-4096 (7621, 25813456, 0, 14086000) (1, 11727456, 25406144, 0) (5872, 25475264, 1457296, 13747808) 4587504 3291704
-1048576 (2790, 2106073360, 0, 2094345904) (1, 11727456, 25406144, 0) (1, 11727456, 25406144, 0) 0 0
-16777216 (512, 5558827960, 0, 5547100504) (1, 11727456, 25406144, 0) (1, 11727456, 25406144, 0) 0 0
-32 128 128 286 (128, 2147483648, 0, 0)
-4096 (128, 2147483648, 0, 0) (1, 2147483648, 2080374784, 0) (128, 2147483648, 0, 0) 0 0
-1048576 (128, 2147483648, 0, 0) (1, 2147483648, 2080374784, 0) (128, 2147483648, 0, 0) 0 0
-16777216 (128, 2147483648, 0, 0) (1, 2147483648, 2080374784, 0) (128, 2147483648, 0, 0) 0 0
-```
-
-</details>
-<details>
-<summary>B 補　密な表・疎な表・全状態の独立検算</summary>
-
-3 区間 2 担当では三つの単価、必須マスク全通り、開始価格の三組。さらに乱数で 3,000 件は全状態と比較し、長さが異なる 3,000 件は密な表と比較。各回で (25) と被覆も検査する。
 
 ```python
 def colour(G,A,H):
@@ -2308,7 +2121,7 @@ class Tree:
 from heapq import merge
 def sparse(W,rows,A,H):
     n=len(W);k=len(A);Z=list(accumulate(W,initial=0))
-    trees={m:Tree(k) for S in rows for l,r,m in S}
+    trees={m:Tree(k) for m in {c for row in rows for l,r,c in row}}
     enter=[[] for _ in W];leave=[[] for _ in range(n+1)]
     gap=[0]*(n+1);B=[];ans=0
     for i,(S,a) in enumerate(zip(rows,A)):
@@ -2348,6 +2161,68 @@ def sparse(W,rows,A,H):
             j,r,i=pre[j-1]
             X[i].append((j,r))
     return ans+D,[coalesce(merge(h,reversed(x))) for h,x in zip(B,X)],dual
+def meet(L,R):
+    t=u=0;total=0
+    while t<len(L) and u<len(R):
+        a,b=L[t];x,y=R[u]
+        total+=max(0,min(y,b)-max(x,a))
+        if b<=y:t+=1
+        else:u+=1
+    return total
+def statg(B,P):
+    Z=coalesce(sorted(c for row in P for c in row))
+    N=coalesce(sorted(c for row in B for c in row))
+    S=sum(b-a for L in P for a,b in L)
+    vol=sum(b-a for L in B for a,b in L)
+    U=sum(b-a for a,b in N)
+    assert meet(Z,N)==U
+    return (sum(map(len,P)),S,vol-sum(meet(h,x) for h,x in zip(B,P)),
+            sum(meet(N,x) for x in P)-U)
+def arrange(B,u,v):
+    z=sorted({y for g in B for r in g for y in r})
+    idx={p:i for i,p in enumerate(z)}
+    W=[y-x for x,y in zip(z,z[1:])]
+    flags=[0]*len(z);rows=[]
+    for L in B:
+        R=[];t=0
+        for a,b in L:
+            l=idx[a];r=idx[b];flags[l]+=1;flags[r]-=1
+            if l>t:R.append((t,l,v))
+            R.append((l,r,v-u));t=r
+        if t<len(W):R.append((t,len(W),v))
+        rows.append(R)
+    H=[int(x>0) for x in list(accumulate(flags))[:-1]]
+    return W,rows,H,z
+def getall(B,alpha,u=1,v=1):
+    W,rows,H,z=arrange(B,u,v)
+    p,X,L=sparse(W,rows,[alpha*v]*len(B),H)
+    P=[[(z[l],z[r]) for l,r in x] for x in X]
+    k,s,t,d=statg(B,P)
+    assert p+u*sum(b-a for g in B for a,b in g)==v*(alpha*k+s)+u*t
+    return (k,s,t,d),P
+def local(B,alpha):
+    P=[]
+    for row in B:
+        L=[]
+        for a,b in row:
+            if L and a<=L[-1][1]+alpha:L[-1]=(L[-1][0],b)
+            else:L.append((a,b))
+        P.append(L)
+    return P
+def nodup(G,A,H):
+    k=len(A)
+    # states single reader or nobody
+    inf=1+sum(A)*len(H)+2*sum(sum(map(abs,g)) for g in G)
+    d=[inf]*k+[0]
+    for t,h in enumerate(H):
+        v=min(d)
+        d=[min(d[i],v+a)+G[i][t] for i,a in enumerate(A)]+[inf if h else v]
+    return min(d)
+def drystate(B,a,u,v=1):
+    W,rows,H,z=arrange(B,u,v)
+    G=[[m*W[t] for l,r,m in row for t in range(l,r)] for row in rows]
+    return nodup(G,[a*v]*len(rows),H)+u*sum(y-x for L in B for x,y in L)
+
 def testsp(G,A,H,W=None):
     from itertools import groupby
     W=W or [1]*len(H)
@@ -2402,12 +2277,48 @@ for _ in range(3000):
     W=[rng.randrange(1,8) for _ in range(n)]
     testsp(G,[rng.randrange(50) for _ in range(k)],[rng.randrange(2) for _ in range(n)],W)
 print("weighted",3000)
+
+from pathlib import Path
+from collections import Counter
+import sys
+sys.path.insert(0,'g150-darp11')
+import darshan
+D=Path('g150-dar11/darshan_logs')
+def records():
+    for p in sorted(D.glob('*/*dxt.darshan'))+list((D/'mpi_io_test_with_dxt').glob('*.darshan')):
+        with darshan.DarshanReport(str(p),read_all=False) as report:
+            report.mod_read_all_dxt_records(mod='DXT_MPIIO')
+            tags=[(r["id"],r["rank"]) for r in report.records['DXT_MPIIO']
+                   if r['read_segments']]
+            assert len({x for x,i in tags})==1 and len({i for x,i in tags})==len(tags)
+            runs=[sorted((int(s["offset"]),int(s["length"])) for s in r["read_segments"] if s["length"]>0)
+                  for r in report.records['DXT_MPIIO'] if r['read_segments']]
+            assert min(a for g in runs for a,b in g)>=0
+            yield runs
+for X in records():
+    B=[coalesce((x,x+s) for x,s in g) for g in X]
+    W,rows,H,z=arrange(B,1,1)
+    print(len(X),sum(map(len,X)),len(W),sum(map(len,rows)),statg(B,B))
+    for a in [4096,2**20,2**24]:
+        score=lambda t:t[0]*a+t[1]+2*t[2]
+        ind=statg(B,local(B,a))
+        x=getall(B,a,1,1+sum(y-l for g in B for l,y in g))[0]
+        y=getall(B,a,2)[0]
+        print(a,ind,x,y,min(score(ind),score(x))-score(y),drystate(B,a,2)-score(y))
 ```
 
 ```text
 all 17496
 random 3000
 weighted 3000
+512 7681 5127 15848 (7669, 25707036, 0, 13979580)
+4096 (7621, 25813456, 0, 14086000) (1, 11727456, 25406144, 0) (5872, 25475264, 1457296, 13747808) 4587504 3291704
+1048576 (2790, 2106073360, 0, 2094345904) (1, 11727456, 25406144, 0) (1, 11727456, 25406144, 0) 0 0
+16777216 (512, 5558827960, 0, 5547100504) (1, 11727456, 25406144, 0) (1, 11727456, 25406144, 0) 0 0
+32 128 128 286 (128, 2147483648, 0, 0)
+4096 (128, 2147483648, 0, 0) (1, 2147483648, 2080374784, 0) (128, 2147483648, 0, 0) 0 0
+1048576 (128, 2147483648, 0, 0) (1, 2147483648, 2080374784, 0) (128, 2147483648, 0, 0) 0 0
+16777216 (128, 2147483648, 0, 0) (1, 2147483648, 2080374784, 0) (128, 2147483648, 0, 0) 0 0
 ```
 
 </details>
@@ -2645,9 +2556,11 @@ blocks 4 2481604 [(-1, 24004), (0, 819200), (4096000, 819200)] (8192000, 819200)
 
 <a id="code-zcap"></a>
 <details>
-<summary>E　実物の結合、件数を守る場合、全最適案の圧縮、重複の逆算</summary>
+<summary>E　実物の結合、件数を守る場合、全最適案の圧縮、重複の逆算と全列挙による小例の照合</summary>
 
-D と同じ環境。`save` は価格が下がる件数、最大、合計と、同じ取得件数に保った場合の三つ（未計算は `None`）。P は最小切断の度数（無限大を 0）、最大の最短路数、経路により選択が変わる隙間数の最大。G は最大の経路数、最大出次数、最適な取得件数の幅の最大、入力の分割を禁じた場合の価格上昇の頻度と最大。四つの例の配列は既定件数、価格差、件数固定の節約、切断値、P と G の経路数、最大出次数、幅、最小・最大件数、選択が変わる隙間数、分割を禁じる差額。`fee` の列は中点 0・1・2・31・32 件。
+前半（標準ライブラリのみ）。固定費 0〜3、長さ 1〜8、各正の上限と空でない必要位置集合。元の全区間を使う最小化、極大な共用先の組合せ、群の全分割と比較。
+
+後半は D と同じ環境。`save` は価格が下がる件数、最大、合計と、同じ取得件数に保った場合の三つ（未計算は `None`）。P は最小切断の度数（無限大を 0）、最大の最短路数、経路により選択が変わる隙間数の最大。G は最大の経路数、最大出次数、最適な取得件数の幅の最大、入力の分割を禁じた場合の価格上昇の頻度と最大。四つの例の配列は既定件数、価格差、件数固定の節約、切断値、P と G の経路数、最大出次数、幅、最小・最大件数、選択が変わる隙間数、分割を禁じる差額。`fee` の列は中点 0・1・2・31・32 件。
 
 ```python
 import random
@@ -2796,6 +2709,87 @@ def events(rr,a,M):
             high[i]=max(high[i],1+high[j])
             avail[i]+=1
     return d[-1],count[0],max(avail,default=0),low[0],high[0]
+def plan(rr,alpha,M):
+    # Disjoint, sorted, half-open intervals. Return price and fetches.
+    assert alpha>=0 and M>0
+    rem=sorted({x%M for x,y in rr}); k=len(rem)
+    small=[None]*(k+1); big=small[:]
+    def store(tree,i,pair):
+        while i<=k:
+            if tree[i] is None or pair<tree[i]:tree[i]=pair
+            i+=i&-i
+    def find(tree,i,extra):
+        while i:
+            if tree[i] is not None:yield tree[i][0]+extra,tree[i][1]
+            i-=i&-i
+    v=0; prev=[]
+    for i,(x,y) in enumerate(rr):
+        assert x<y and (not i or rr[i-1][1]<=x)
+        t=bisect_left(rem,x%M)
+        pair=(v-x-alpha*(x//M),i)
+        store(small,t+1,pair)
+        store(big,k-t,pair)
+        t=bisect_left(rem,y%M)
+        c,j=min([*find(small,t,alpha),*find(big,k-t,0)])
+        v=c+y+alpha*(y//M)
+        prev.append(j)
+    parts=[]; r=len(rr)
+    while r:
+        l=prev[r-1]; x=rr[l][0]; y=rr[r-1][1]
+        parts.append((x,y));r=l
+    f=[(a,min(y,a+M)) for x,y in parts[::-1] for a in range(x,y,M)]
+    assert v==sum(y-x+alpha for x,y in f)
+    return v,f
+from functools import cache
+from itertools import combinations
+def checkP(n,a,M):
+    X=range(1<<n)
+    def elems(x):return [i for i in range(n) if x>>i&1]
+    allreads=[(b-l+a,((1<<b)-1)^((1<<l)-1)) for l in range(n)
+              for b in range(l+1,min(l+M,n)+1)]
+    @cache
+    def brute(x):
+        if not x:return 0
+        return min(c+brute(x&~r) for c,r in allreads if x&r)
+    @cache
+    def labels(x):
+        return [u for u in X if u&x==x and brute(u)==brute(x)
+                and all(brute(u|1<<i)>brute(x) for i in range(n) if not u>>i&1)]
+    cnt=0
+    for x in X[1:]:
+        idx=elems(x);R=runs(idx)
+        v,I,g=tight(R,a,M)
+        N,C=classify(I,g)
+        assert v==brute(x)==plan(R,a,M)[0]
+        # Maximal sets can be fewer than paths at a tie.
+        gaps=[R[i][1] for i in range(len(R)-1)]
+        F={i+1 for i,h in enumerate(gaps) if brute(x|1<<h)==v}
+        assert F=={i for i,k in enumerate(C) if 0<i<len(R) and k<N}
+        jobs=[sum(1<<h for h in B) for t in range(len(F)+1)
+              for B in combinations([gaps[i-1] for i in F],t)]
+        z=min((y.bit_count() for y in jobs if brute(x|y)>v),default=None)
+        assert packing(I,g,F)[0]==z
+        P=labels(x)
+        for h in range(z or len(F)+1):
+            J=[u for u in jobs if u.bit_count()<=h]
+            least=next(t for t in range(1,len(P)+1) if any(
+                all(any(u&q==u for q in H) for u in J) for H in combinations(P,t)))
+            assert least==(h+1 if z else 1)
+        v,N,O,k,b=events([(i,i+1) for i in idx],a,M)
+        @cache
+        def walk(l):
+            if l==len(idx):return [(0,())]
+            return [(c+idx[i]-idx[l]+1+a,((l,i+1),)+p)
+                    for i in range(l,len(idx)) if idx[i]-idx[l]<M for c,p in walk(i+1)]
+        paths=[p for c,p in walk(0) if c==v]
+        assert v==brute(x) and len(paths)==N
+        assert {len(p) for p in paths}==set(range(k,b+1))
+        assert max(len({v for p in paths for u,v in p if u==l}) for l in range(len(idx)))==O
+        cnt+=1
+    return cnt
+print("P G",sum(checkP(n,a,M) for n in range(1,9)
+       for a in range(4) for M in range(1,n+1)))
+
 import sys,random
 sys.path.insert(0,'g150-zarr11')
 from zarr.core._coalesce import coalesce_ranges
@@ -2847,6 +2841,7 @@ print("literal", events([(0,1000),(1000,2000),(2000,3000),(100000,100005)],A,M))
 ```
 
 ```text
+P G 14200
 4096 save 0 0 0 None
 P [(0, 1000)] 1 0 G 1 1 0 0 0
 8192 save 0 0 0 None
@@ -2876,210 +2871,6 @@ fee 16 [1517, 1517, 1517, 1517, 1525]
 fee 64 [1613, 1613, 1613, 1613, 1621]
 fee 128 [1741, 1741, 1741, 1741, 1749]
 literal (1148581, 1, 1, 1, 1)
-```
-
-</details>
-<details>
-<summary>E 補　8 バイトまで全ての範囲を直接使った照合</summary>
-
-固定費 0〜3、長さ 1〜8、各正の上限と空でない必要位置集合。元の全区間を使う最小化、極大な共用先の組合せ、群の全分割と比較。
-
-```python
-from bisect import bisect_left
-from collections import deque
-def runs(idx):
-    out=[]
-    for p in idx:
-        if out and out[-1][1]==p:
-            out[-1]=(out[-1][0],p+1)
-        else:out.append((p,p+1))
-    return out
-def tight(rr,alpha,M):
-    # orig[j] means gap after j required runs. Other nodes encode ties.
-    pred=[[]]; orig=[0]; v=0
-    def node(t):
-        pred.append(t)
-        return len(pred)-1
-    def insert(tree,i,x,t):
-        while i<=k:
-            if tree[i] is None or x<tree[i][0]:
-                tree[i]=(x,t)
-            elif x==tree[i][0]:
-                tree[i]=(x,node([tree[i][1],t]))
-            i+=i&-i
-    def find(tree,i,extra):
-        while i:
-            if tree[i] is not None:
-                x,t=tree[i]
-                yield x+extra,t
-            i-=i&-i
-    R=sorted({x%M for x,y in rr});k=len(R)
-    lo=[None]*(k+1); hi=lo[:]
-    for x,y in rr:
-        q,t=divmod(x,M); i=bisect_left(R,t)
-        b=v-x-alpha*q
-        insert(lo,i+1,b,orig[-1])
-        insert(hi,k-i,b,orig[-1])
-        q,t=divmod(y,M); j=bisect_left(R,t)
-        z=[*find(lo,j,alpha),*find(hi,k-j,0)]
-        d=min(y0 for y0,t in z)
-        orig.append(node([t for y0,t in z if y0==d]))
-        v=d+y+alpha*q
-    return v,orig,pred
-def classify(orig,pred):
-    n=len(pred); total=[1]+[0]*(n-1)
-    for v in range(1,n):
-        total[v]=sum(total[i] for i in pred[v])
-    suffix=[0]*n;suffix[-1]=1
-    for v in reversed(range(1,n)):
-        for i in pred[v]:suffix[i]+=suffix[v]
-    return total[-1], [total[v]*suffix[v] for v in orig]
-def packing(orig,pred,E):
-    cap={}; g=[[] for _ in range(2*len(pred))]
-    big=len(E)+1
-    def add(i,j,c):
-        g[i].append(j);g[j].append(i)
-        cap[i,j]=c;cap[j,i]=0
-    unit={orig[i] for i in E}
-    for v,L in enumerate(pred):
-        add(2*v,2*v+1,1 if v in unit else big)
-        for i in L:add(2*i+1,2*v,big)
-    value=0;t=len(g)-1
-    while True:
-        par={0:-1};q=deque([0])
-        while q and t not in par:
-            i=q.popleft()
-            for j in g[i]:
-                if j not in par and cap[i,j]:
-                    par[j]=i;q.append(j)
-        if t not in par:
-            cut=[i for i in E if 2*orig[i] in par and 2*orig[i]+1 not in par]
-            assert len(cut)==value
-            return value,cut
-        j=t;path=[]
-        while j:
-            i=par[j];path.append((i,j));j=i
-        d=min(cap[e] for e in path)
-        for i,j in path:
-            cap[i,j]-=d;cap[j,i]+=d
-        value+=d
-        if value>=big:return None,[]
-from bisect import bisect_left
-def plan(rr,alpha,M):
-    # Disjoint, sorted, half-open intervals. Return price and fetches.
-    assert alpha>=0 and M>0
-    rem=sorted({x%M for x,y in rr}); k=len(rem)
-    small=[None]*(k+1); big=small[:]
-    def store(tree,i,pair):
-        while i<=k:
-            if tree[i] is None or pair<tree[i]:tree[i]=pair
-            i+=i&-i
-    def find(tree,i,extra):
-        while i:
-            if tree[i] is not None:yield tree[i][0]+extra,tree[i][1]
-            i-=i&-i
-    v=0; prev=[]
-    for i,(x,y) in enumerate(rr):
-        assert x<y and (not i or rr[i-1][1]<=x)
-        t=bisect_left(rem,x%M)
-        pair=(v-x-alpha*(x//M),i)
-        store(small,t+1,pair)
-        store(big,k-t,pair)
-        t=bisect_left(rem,y%M)
-        c,j=min([*find(small,t,alpha),*find(big,k-t,0)])
-        v=c+y+alpha*(y//M)
-        prev.append(j)
-    parts=[]; r=len(rr)
-    while r:
-        l=prev[r-1]; x=rr[l][0]; y=rr[r-1][1]
-        parts.append((x,y));r=l
-    f=[(a,min(y,a+M)) for x,y in parts[::-1] for a in range(x,y,M)]
-    assert v==sum(y-x+alpha for x,y in f)
-    return v,f
-from collections import defaultdict
-from bisect import bisect_left
-def events(rr,a,M):
-    # Each logical input belongs wholly to an actual transfer.
-    # Predecessor lists for live vertices only, via the prefix optimum.
-    k=len(rr); d=[0]; q=deque()
-    bucket=defaultdict(list)
-    for j,(x,y) in enumerate(rr):
-        assert 0<y-x<=M and (not j or rr[j-1][1]<=x)
-        val=d[j]-x
-        while q and q[-1][0]>val:q.pop()
-        q.append((val,j))
-        bucket[val].append(j)
-        while y-rr[q[0][1]][0]>M:q.popleft()
-        d.append(a+y+q[0][0])
-    count=[0]*(k+1);count[k]=1
-    low=[k]*(k+1);high=[0]*(k+1);low[k]=0
-    start=[x for x,y in rr]
-    avail=[0]*k
-    for j in range(k,0,-1):
-        if not count[j]:continue
-        y=rr[j-1][1]
-        H=bucket[d[j]-y-a]
-        l=bisect_left(H,bisect_left(start,y-M))
-        for t in range(l,bisect_left(H,j)):
-            i=H[t]
-            count[i]+=count[j]
-            low[i]=min(low[i],1+low[j])
-            high[i]=max(high[i],1+high[j])
-            avail[i]+=1
-    return d[-1],count[0],max(avail,default=0),low[0],high[0]
-from functools import cache
-from itertools import combinations
-def checkP(n,a,M):
-    X=range(1<<n)
-    def elems(x):return [i for i in range(n) if x>>i&1]
-    allreads=[(b-l+a,((1<<b)-1)^((1<<l)-1)) for l in range(n)
-              for b in range(l+1,min(l+M,n)+1)]
-    @cache
-    def brute(x):
-        if not x:return 0
-        return min(c+brute(x&~r) for c,r in allreads if x&r)
-    @cache
-    def labels(x):
-        return [u for u in X if u&x==x and brute(u)==brute(x)
-                and all(brute(u|1<<i)>brute(x) for i in range(n) if not u>>i&1)]
-    cnt=0
-    for x in X[1:]:
-        idx=elems(x);R=runs(idx)
-        v,I,g=tight(R,a,M)
-        N,C=classify(I,g)
-        assert v==brute(x)==plan(R,a,M)[0]
-        # Maximal sets can be fewer than paths at a tie.
-        gaps=[R[i][1] for i in range(len(R)-1)]
-        F={i+1 for i,h in enumerate(gaps) if brute(x|1<<h)==v}
-        assert F=={i for i,k in enumerate(C) if 0<i<len(R) and k<N}
-        jobs=[sum(1<<h for h in B) for t in range(len(F)+1)
-              for B in combinations([gaps[i-1] for i in F],t)]
-        z=min((y.bit_count() for y in jobs if brute(x|y)>v),default=None)
-        assert packing(I,g,F)[0]==z
-        P=labels(x)
-        for h in range(z or len(F)+1):
-            J=[u for u in jobs if u.bit_count()<=h]
-            least=next(t for t in range(1,len(P)+1) if any(
-                all(any(u&q==u for q in H) for u in J) for H in combinations(P,t)))
-            assert least==(h+1 if z else 1)
-        v,N,O,k,b=events([(i,i+1) for i in idx],a,M)
-        @cache
-        def walk(l):
-            if l==len(idx):return [(0,())]
-            return [(c+idx[i]-idx[l]+1+a,((l,i+1),)+p)
-                    for i in range(l,len(idx)) if idx[i]-idx[l]<M for c,p in walk(i+1)]
-        paths=[p for c,p in walk(0) if c==v]
-        assert v==brute(x) and len(paths)==N
-        assert {len(p) for p in paths}==set(range(k,b+1))
-        assert max(len({v for p in paths for u,v in p if u==l}) for l in range(len(idx)))==O
-        cnt+=1
-    return cnt
-print("P G",sum(checkP(n,a,M) for n in range(1,9)
-       for a in range(4) for M in range(1,n+1)))
-```
-
-```text
-P G 14200
 ```
 
 </details>
@@ -4673,12 +4464,28 @@ for _ in range(220):
                  for _ in range(2)]))
     waves(d,rng.randint(1,n),z)
 print('W',220)
+def limited(d):
+    G=[1<<i for i in range(d+1)]+[3<<i for i in range(d)]
+    R=table(G)
+    T=[(1<<(d+1))-1+(1<<(d+1+i)) for i in range(d)]+[(1<<d)-1]
+    J=range(1,len(R),2)
+    C=[r.bit_count() for r in R]
+    pay=[[C[s]+C[t&~s]-C[t] for t in T] for s in J]
+    assert min(map(max,pay))==1
+    assert min(map(sum,pay))==1
+    for i in range(d+1):
+        s=(1<<(i+1))-1+(((1<<i)-1)<<(d+1))
+        assert pay[s//2]==[int(i==j) for j in range(d+1)]
+    if d<=4:assert mix(pay)[0]==Q(1,d+1)
+    return len(pay),min(map(max,pay)),str(Q(1,d+1))
+print("limited",[limited(d) for d in range(1,8)])
 ```
 
 ```text
 C 140
 L 144
 W 220
+limited [(4, 1, '1/2'), (16, 1, '1/3'), (64, 1, '1/4'), (256, 1, '1/5'), (1024, 1, '1/6'), (4096, 1, '1/7'), (16384, 1, '1/8')]
 ```
 
 </details>
@@ -5095,7 +4902,7 @@ hints 18886.72 [11583.13, 2001.58, 127.96, 0.0]
 <details>
 <summary>N　512 プロセスを含む同じ記録を既存の最小費用流でも解く</summary>
 
-B の入力と環境を使う。取得位置だけから作り直して、各ファイルにつきプロセス数、節点数・辺数・最小価格を出す。CPU・メモリを要する比較で、今回の環境では数分を要した。
+B の入力と環境を使う。取得位置だけから §4.1 の縮約した流れを作り、各ファイルにつきプロセス数、節点数・辺数・最小価格、復元した計画を B と同じ四つ組で出す。
 
 ```bash
 python3 -m pip --disable-pip-version-check --no-cache-dir install --no-deps --only-binary=:all: --target g150-ort11 ortools==9.14.6206
@@ -5164,47 +4971,72 @@ def records():
 import numpy as np
 sys.path.insert(0,"g150-ort11")
 from ortools.graph.python import min_cost_flow
-def circulation(B,a,u,h=1,limit=None):
-    W,rows,H,z=arrange(B,u,1)
-    k,n=len(rows),len(W)
-    H=h*np.array(H,dtype=np.int64)
+
+def shortened(B,a,u,v=1,unique=False):
+    W,_,H,z=arrange(B,u,v)
+    k,n=len(B),len(z)
+    pos={p:j for j,p in enumerate(z)}
     f=min_cost_flow.SimpleMinCostFlow()
-    Z=np.arange(n+1,dtype=np.int32)
-    def edge(left,right,cap,cost):
-        return f.add_arcs_with_capacity_and_unit_cost(left,right,
-            np.broadcast_to(cap,len(left)).astype(np.int64),
-            np.broadcast_to(cost,len(left)).astype(np.int64))
-    edge(Z[1:],Z[:-1],(limit or k)-H,0)
-    f.set_nodes_supplies(Z,np.diff(np.r_[0,H,0]))
-    groups=[]
-    for i,row in enumerate(rows):
-        C=Z+(n+1)*(i+1)
-        edge(Z[:-1],C[:-1],1,a)
-        edge(C[1:],Z[1:],1,0)
-        price=np.repeat([m for l,r,m in row],[r-l for l,r,m in row])*W
-        groups.append(edge(C[:-1],C[1:],1,price))
-    status=f.solve()
-    assert status==f.OPTIMAL,status
-    Y=np.asarray([f.flows(g) for g in groups])
-    assert (Y.sum(axis=0)>=H).all()
-    if limit:assert (Y.sum(axis=0)<=limit).all()
-    cost=f.optimal_cost()+u*sum(y-l for g in B for l,y in g)
-    return f.num_nodes(),f.num_arcs(),cost
+    add=f.add_arc_with_capacity_and_unit_cost
+    tokens={}
+    P=[[] for _ in B]
+    for j,(lo,hi) in enumerate(zip([0]+H,H+[0])):
+        f.set_node_supply(j,hi-lo)
+        add(j,j+n,k,a*v)
+        add(j+n,j+2*n,k,0)
+        add(j+2*n,j,k,0)
+        if j:
+            add(j,j-1,(1 if unique else k)-lo,0)
+            for h in [n,2*n]:add(j+h-1,j+h,k,v*W[j-1])
+    node=3*n
+    for i,row in enumerate(B):
+        last=None
+        for x,y in row:
+            l,r=pos[x],pos[y]
+            cuts=range(l,r+1) if unique or u<v else [l,r]
+            for s,t in zip(cuts,cuts[1:]):
+                if last is not None:add(node-1,node,1,(z[s]-z[last])*v)
+                add(n+s,node,1,0)
+                tokens[add(node,node+1,1,(v-u)*(z[t]-z[s]))]=i
+                add(node+1,2*n+t,1,0)
+                last=t;node+=2
+    assert f.solve()==f.OPTIMAL
+    value=f.optimal_cost()+u*sum(y-x for row in B for x,y in row)
+    out=[[] for _ in range(node)]
+    for j,load in enumerate(f.flows(np.arange(f.num_arcs(),dtype=np.int32))):
+        if load:out[f.tail(j)].extend([j]*int(load))
+    for j in range(n):
+        for first in out[j]:
+            p=f.head(first)
+            if p<n:continue
+            i=None
+            while p>=n:
+                edge=out[p].pop()
+                if edge in tokens:
+                    assert i in (None,tokens[edge])
+                    i=tokens[edge]
+                p=f.head(edge)
+            assert j<p
+            P[i or 0].append((z[j],z[p]))
+    stats=statg(B,[coalesce(sorted(row)) for row in P])
+    g,s,t,d=stats
+    assert v*(a*g+s)+u*t==value and (not unique or not d)
+    return (f.num_nodes(),f.num_arcs(),value,stats)
 for X in records():
     B=[coalesce((x,x+s) for x,s in g) for g in X]
-    print(len(B),circulation(B,4096,2),flush=True)
+    print(len(B),shortened(B,4096,2),flush=True)
 ```
 
 ```text
-512 (2630664, 7880199, 52441568)
-32 (4257, 12416, 2148007936)
+512 (30722, 60929, 52441568, (5872, 25475264, 1457296, 13747808))
+32 (643, 1251, 2148007936, (128, 2147483648, 0, 0))
 ```
 
 </details>
 
 <a id="code-fault"></a>
 <details>
-<summary>O　故障単位を残す場合・握りつぶす場合、適応訂正と固定案</summary>
+<summary>O　異なる故障単位での適応訂正と固定案</summary>
 
 前半は二値欄。どの真値にも、その真値と今までに矛盾した台だけを故障とすればよい。全真値ごとにその台集合を持つ。全回答を分岐させ、相手が状態を変えない応答を選べる質問を省いて最小最悪を求める。最初の五行は検出・訂正。続いて各欄に初めに使う台もずらして、最大三故障まで全ての固定誤答を検算。整列した群では長さ 7 までの全分割と全ての空でない不一致集合を全取得範囲で照合した。最後の二行は §3.8 の一ブロックの単位数、場合の数、不一致で第三の値を使った回数、取得総バイト換算。
 
@@ -5418,17 +5250,14 @@ for n,init,inv,count in [(16,"Block","Good",360),(128,"Block","Good",24384),
 
 </details>
 
-
 <a id="c5"></a>
 <a id="c6"></a>
 <a id="c10"></a>
 <details>
 <summary>第 1〜10 回　反例、退けた仮説、査読・再検算への索引</summary>
 
-**[反証済み・不可能性]** [第 1〜5 回](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/blob/b91df01305df8c4281cd822606f65b8e6ed41f11/research/reports/G-150-aat-abstraction-redundancy-geometry.md#c5)。$`F_0=(z-t)^2`$ と $`F_1=(z-t)^2+t^4`$ は原点で二次まで同じでも、実数解が全要求に追従するのは前者だけ。$`2z=t`$ は整数上で $`t=1`$ に解がない。第 2 回の累積度数、[第 3 回の線形照合](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/blob/b91df01305df8c4281cd822606f65b8e6ed41f11/research/reports/G-150-aat-abstraction-redundancy-geometry.md#c3)、[第 4 回の再検査](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/blob/b91df01305df8c4281cd822606f65b8e6ed41f11/research/reports/G-150-aat-abstraction-redundancy-geometry.md#c4) は直接検算・被覆との比較で残らなかった。第 5 回の定理 A〜D は集計前の追加測定の制約を置いた結果であり、通常の全参照を許した比較には使えない。[差し戻し](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/pull/8652#issuecomment-8294133885)を受け、成立を撤回した。
+**[反証済み・不可能性]** [第 1〜5 回](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/blob/b91df01305df8c4281cd822606f65b8e6ed41f11/research/reports/G-150-aat-abstraction-redundancy-geometry.md#c5)。$`F_0=(z-t)^2`$ と $`F_1=(z-t)^2+t^4`$ は二次まで同じでも、実数解が全要求に追従するのは前者だけ。$`2z=t`$ は整数の $`t=1`$ で解なし。累積度数、線形照合、再検査は直接解・被覆で足りた。第 5 回の定理 A〜D は集計前の追加測定に制約を置いており、通常の全参照を許した比較には使えない。
 
-**[計算検証済み]** [第 6 回](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/blob/b91df01305df8c4281cd822606f65b8e6ed41f11/research/reports/G-150-aat-abstraction-redundancy-geometry.md#c6) は修正できる範囲の保存が既存の診断でも判定でき、E4 で不採用。[第 7 回](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/blob/b91df01305df8c4281cd822606f65b8e6ed41f11/research/reports/G-150-aat-abstraction-redundancy-geometry.md#c7) は検査の違いが呼出側で消え、[第 8 回](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/blob/b91df01305df8c4281cd822606f65b8e6ed41f11/research/reports/G-150-aat-abstraction-redundancy-geometry.md#c8) の全再編を検出する試験には実需が不足した。[第 9 回](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/blob/b91df01305df8c4281cd822606f65b8e6ed41f11/research/reports/G-150-aat-abstraction-redundancy-geometry.md#c9) の共同申告は列の包含関係の直接比較でも判定できた。第 7〜9 回の独立両レーンは `Major findings`。
-
-[第 10 回の査読](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/blob/b91df01305df8c4281cd822606f65b8e6ed41f11/research/reports/G-150-aat-abstraction-redundancy-geometry.md#review10) は数学 `No major findings`、SE `Major findings`。[応力による一意性](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/blob/b91df01305df8c4281cd822606f65b8e6ed41f11/research/reports/G-150-aat-abstraction-redundancy-geometry.md#stress) が出た 16,522 機械は全て制約伝播でも決まった。[他者の登録を読む数](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/blob/b91df01305df8c4281cd822606f65b8e6ed41f11/research/reports/G-150-aat-abstraction-redundancy-geometry.md#probes) による記憶の下限は、実例では登録集合の増順鎖でも得られた。[需要未確認] 連続配置や全最適案の分類まで実際に必要かが残り、今回は変更後の実費用に進んだ。リンク先に各回の詳しい結果と再現手順を保存している。
+[第 6〜9 回](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/blob/b91df01305df8c4281cd822606f65b8e6ed41f11/research/reports/G-150-aat-abstraction-redundancy-geometry.md#c6) は診断、呼出側で消える違い、全再編の需要、共同申告への直接解で不採用。第 7〜9 回は両レーンとも `Major findings`。[第 10 回](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/blob/b91df01305df8c4281cd822606f65b8e6ed41f11/research/reports/G-150-aat-abstraction-redundancy-geometry.md#review10) は数学 `No major findings`、SE `Major findings`。応力で一意性を示した 16,522 機械は全て制約伝播でも決まった。記憶の下限も実例では増順鎖で得られた。各リンクに旧回の証明と再現手順を保存した。
 
 </details>
