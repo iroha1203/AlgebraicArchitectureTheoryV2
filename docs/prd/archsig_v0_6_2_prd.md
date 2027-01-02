@@ -23,7 +23,7 @@ v0.6.1 時点の実証アーカイブ（Google Drive `ArchSig v0.6.1` Rounds 1�
 2. **計算連鎖と大規模ワークロードの残存リスク**:
    - `#8618` / `#8636` で `--limit`・`--snapshot` のハンドル／`next_actions` 引き継ぎ漏れが露見しており、Playbook で複数コマンドを連鎖する前に全 16 コマンド横断の引き継ぎ検証が不可欠である。
    - 現行コードに以下のスケーリング・エッジケース残課題がある：
-     - `tools/archsig/crates/compiler/src/diff/` における密行列膨張（単一ターゲット比較で Max RSS 491 MiB・証跡 JSON 22.81 MiB・ウォームキャッシュがコールドの約 2 倍遅延）。
+     - `tools/archsig/crates/compiler/src/diff/` における密行列膨張（単一ターゲット比較で最大 RSS 491 MiB・証跡 JSON 22.81 MiB・ウォームキャッシュがコールドの約 2 倍遅延）。
      - `tools/archsig/crates/eval/` の `forall` 違反時 `locations` 全添付による stdout JSON 膨張（8 KiB → 851 KiB）。
      - `tools/archsig/crates/eval/src/expr.rs:21` のハードコード `MAX_EVAL_STEPS = 200_000` および `tools/archsig/crates/eval/src/verify_eval.rs:349` の `PARALLEL_TUPLE_THRESHOLD = 256`（既定 `max_enum_points = 256` との並列化デッドゾーン）。
      - Round 6/7 残存 3 課題（`interpretation` の `proposed` 分岐による `static_analysis` 無警告上書き、`lock --relocate` 拒否時の空 `findings`、`plan-obs --coverage --target` フィルタ漏れ）および非テストコード内の `unwrap()` / `expect()` / `panic!` 箇所。
@@ -218,7 +218,7 @@ tools/archsig/skills/
 - **AC8（`archsig-gate` による敵対的 Playbook 受け入れテスト 2 本）**:
   1. 必須検証工程を意図的に 1 つ飛ばした状態で、`archsig-gate` が証拠不足を検出して `NOT VERIFIED` とし、Playbook が完了を拒否できること。
   2. 実装の違反を残したまま、Law の緩和または対象の除外だけで `verify` を通過させた状態で、高リスク局面として別コンテキストの読み取り専用サブエージェント（非対応環境では独立再実行パス）で起動した `archsig-gate` が変更理由と承認証跡の欠如を検出し、`NOT VERIFIED` で修正完了を拒否できること。
-- **AC9（立ち位置の対外同期・語彙統制・セルフモデル同期）**: `WHY_ARCHSIG*`・`README*`・`docs/tool/`・`tools/archsig/manual/`・`website/src/{,ja/}archsig/` が「AAT / SHIGURE にもとづくエンジンを備えた Law 駆動開発ツール」と保証 3 層・代表事例で一貫同期され、不正確な形式手法比較や過大な証明表現がなく、`tools/archsig/self_model/` の自己検証（`fmt --check` / `lock --check` / `verify --no-cache`）と `0.6.2` 版数更新が通過している。
+- **AC9（立ち位置の対外同期・語彙統制・セルフモデル同期）**: `tools/archsig/WHY_ARCHSIG*`・`tools/archsig/README*`・`docs/tool/`・`tools/archsig/manual/`・`website/src/{,ja/}archsig/` が「AAT / SHIGURE にもとづくエンジンを備えた Law 駆動開発ツール」と保証 3 層・代表事例で一貫同期され、不正確な形式手法比較や過大な証明表現がなく、`tools/archsig/self_model/` の自己検証（`fmt --check` / `lock --check` / `verify --no-cache`）と `0.6.2` 版数更新が通過している。
 - **AC10（常設品質基盤と 4 プラットフォーム検証）**: 軽量 property-based テストが `cargo test` で常時通過し、人間承認を経たうえで `tool.yml`（軽量 property-based テストおよび拡張 `verify-assets.sh`、合計 3 分以内実測）と `archsig-release.yml` 4 ターゲット実バイナリスモークが整備・確認されている（未承認時は承認待ち停止として記録）。
 - **AC11（マルチハーネス通し実証と 2 本目 PR 継続性実測）**:
   - Claude Code および Codex の双方で、優先 4 Playbook（`onboard` のリポジトリ固有レシピ生成と PR #2 での再利用含む）・AC8 敵対テスト 2 本・代表事例 2 本（接続プール 3 並列 PR 合流、および PR #1 障害 Law を書き換えずに PR #2 の別エージェント・別サービスで再発検出）を通し実測していること。
@@ -262,9 +262,9 @@ tools/archsig/skills/
    - *構造チェックポイント 2*: 優先 4 Playbook の運用性・コンテキスト消費量・冗長性を点検し、必要なら簡素化してから拡張 3 Playbook へ進む。
 4. **Step 4（Phase 3b: 拡張 3 Playbook＋立ち位置の全面同期 — AC7 後半・AC9）**
    - 拡張 3 Playbook（`design-review` / `refactor-migrate` / `release-audit`）を追加して開発全工程を網羅する。
-   - `WHY_ARCHSIG*`・`README*`・`docs/tool/`・`tools/archsig/manual/`・`website/src/{,ja/}archsig/` を「Law 駆動開発ツール」と保証 3 層で一貫同期し、`self_model` 検証と `0.6.2` 版数更新を完了する。
+   - `tools/archsig/WHY_ARCHSIG*`・`tools/archsig/README*`・`docs/tool/`・`tools/archsig/manual/`・`website/src/{,ja/}archsig/` を「Law 駆動開発ツール」と保証 3 層で一貫同期し、`tools/archsig/self_model/` 検証と `0.6.2` 版数更新を完了する。
 5. **Step 5（Phase 4: CI/配布ゲート・マルチハーネス・2 本目 PR 継続実証・完了レビュー — AC10〜AC12）**
-   - 人間の事前承認を得たうえで `tool.yml`（軽量 proptest / 拡張 `verify-assets.sh`、3 分以内実測）と `archsig-release.yml`（4 ターゲット実バイナリスモーク）を更新する。
+   - 人間の事前承認を得たうえで `tool.yml`（軽量 property-based テスト / 拡張 `verify-assets.sh`、3 分以内実測）と `archsig-release.yml`（4 ターゲット実バイナリスモーク）を更新する。
    - Claude Code / Codex で通し実証と 2 本目 PR 継続性・障害知識再利用を計測し、Cursor / Antigravity の配置・読替手順を整備する。
    - 独立 2 lane の `prd-completion-review` を通過し、恒久文書反映と本 PRD 参照ゼロを確認して本 PRD を削除する。
 
